@@ -189,6 +189,246 @@ module.exports = async function (t) {
     t.eq(A.cfg(D.db).freq, 'low', '設定存得住');
   }
 
+  t.section('計費：ANGEL 的模型呼叫一律帶 ywK = BILL_K（官方算「其他背景工作」，不吃記憶整理額度）');
+  {
+    const fs = require('fs');
+    const llm = mkLlm();
+    const D = mkD({ llm });
+    A.write(D, { text: '今天去看了海', vis: 'public' });
+    await A.tick(D);
+    const req = llm.calls[0] || {};
+    t.eq(A.BILL_K, 'angel', '對外的常數 YWAngel.BILL_K = angel（直播、電台、社團共用）');
+    t.ok(llm.calls.length === 1 && req.ywK === 'angel' && req.ywK === A.BILL_K, 'tick 的模型請求帶 ywK（' + req.ywK + '）');
+    t.ok(!req.mock && req.tag === 'angel' && req.purpose === 'task', '不再帶 mock.kind = extract；用量標籤 tag = angel');
+    const src = fs.readFileSync(path.join(t.root, 'yw-angel.js'), 'utf8');
+    t.ok(!/kind\s*:\s*'extract'/.test(src) && (src.match(/\.stream\(/g) || []).length === (src.match(/ywK\s*:\s*BILL_K/g) || []).length, '每個模型呼叫都帶同一個常數');
+    const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8'), at = app.indexOf('SyA = {');
+    t.ok(at > 0 && /angel: "ANGEL\.NET"/.test(app.slice(at, app.indexOf('};', at))), '用量頁的標籤：angel → ANGEL.NET');
+    t.ok(/warmth: \{ p: A\.purpose \|\| "", k: A\.ywK \|\| A\.mock\?\.kind/.test(app), 'index.app.js 把 ywK 轉成 warmth.k 送給官方服務');
+    // 官方服務的歸類（supabase/functions/llm/index.ts 的 catOf）：angel 算「其他背景工作」，不是記憶整理、社交生成或聊天
+    const ts = fs.readFileSync(path.join(t.root, 'supabase/functions/llm/index.ts'), 'utf8'), c0 = ts.indexOf('export function catOf(');
+    const catOf = new Function('return ' + ts.slice(c0 + 7, ts.indexOf('\n}\n', c0) + 2).replace(/\(w: any, adv: boolean\): Cat/, '(w, adv)'))();
+    t.ok(c0 > 0 && catOf({ p: 'task', k: A.BILL_K }, false) === 'other' && catOf({ p: 'task', k: 'extract' }, false) === 'memory', '官方歸類：angel → ' + catOf({ p: 'task', k: A.BILL_K }, false) + '（舊的 extract → memory）');
+  }
+
+  t.section('清理舊貼文：超過 800 則只刪沒人互動的舊 NPC 貼文；你互動過的、社群、活動的貼文連同留言和讚都留著');
+  {
+    const D = mkD();
+    A.sync(D);
+    const db = D.db, base = T0 - 20 * 864e5, who = ['c_a', 'c_b', 'official_xiatang', 'npc:lin'], id = (i) => 'n' + String(i).padStart(4, '0');
+    const ins = db.raw.prepare("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES(?,?,'post',?,'ai','{}','public',?)");
+    db.raw.exec('BEGIN'); for (let i = 0; i < 1000; i++) ins.run(id(i), who[i % 4], '舊貼文 ' + i, base + i * 6e4); db.raw.exec('COMMIT');
+    // 最舊的那 200 多則會落在「最新 800 則」外面；其中幾則有你的互動，或是社群、活動的貼文
+    t.ok(A.react(D, 'n0001', 'like', true).liked, '（準備）你按讚');
+    t.ok(A.react(D, 'n0002', 'fav', true).faved, '（準備）你收藏');
+    const myC = A.comment(D, 'n0003', { text: '這張我也喜歡' }).id;
+    const myQ = A.write(D, { text: '轉給大家看', quote: 'n0004' }).id;
+    const cm = db.get('SELECT id FROM an_communities LIMIT 1');
+    t.ok(myC && myQ && cm, '（準備）你留言、引用；有社群');
+    db.run('UPDATE an_posts SET community = ? WHERE id = ?', cm.id, 'n0005');
+    db.run("UPDATE an_posts SET author = 'news', kind = 'news', gen = 'sys', event = 'ev_old' WHERE id = 'n0006'");
+    db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES('m_old','me','post','我很久以前的貼文','user','{}','public',?)", base - 864e5);
+    // 角色在有你互動的貼文、沒有人理的貼文下都留過言、按過讚
+    db.run("INSERT INTO an_comments(id, post, author, text, gen, created_at) VALUES('ac_keep','n0001','c_b','拍得真好','ai',?)", base + 3e5);
+    db.run("INSERT INTO an_comments(id, post, author, text, gen, created_at) VALUES('ac_gone','n0010','c_a','路過','ai',?)", base + 3e5);
+    db.run("INSERT INTO an_reacts(post, actor, kind, why, created_at) VALUES('n0001','c_b','like','熟人',?), ('n0010','c_a','like','熟人',?)", base, base);
+    // 在最新 800 則裡、過期超過 7 天的限時動態：沒人理的刪，你按過讚、留過言的留
+    db.run("UPDATE an_posts SET kind = 'story', gen = 'sys', expires_at = created_at + 864e5 WHERE id IN ('n0500','n0501','n0502')");
+    db.run("INSERT INTO an_reacts(post, actor, kind, why, created_at) VALUES('n0501','me','like','',?)", base);
+    db.run("INSERT INTO an_comments(id, post, author, text, gen, created_at) VALUES('ac_story','n0502','me','好可愛','user',?)", base);
+    const r = await A.tick(D);
+    const has = (x) => !!db.get('SELECT 1 x FROM an_posts WHERE id = ?', x);
+    t.ok(['n0001', 'n0002', 'n0003', 'n0004', 'm_old', myQ].every(has), '你寫的、按讚、收藏、留言、引用過的貼文都在');
+    t.ok(has('n0005') && has('n0006'), '社群串和活動新聞都在');
+    t.ok(has('n0501') && has('n0502') && !has('n0500'), '過期很久的限時動態：沒人理的刪掉，你互動過的留著');
+    t.ok(db.get("SELECT 1 x FROM an_comments WHERE id = ? AND author = 'me'", myC) && db.get("SELECT 1 x FROM an_comments WHERE id = 'ac_story'"), '你的留言都在');
+    t.eq(cnt(db, "SELECT COUNT(*) n FROM an_reacts WHERE actor = 'me'"), 3, '你的讚和收藏都在（2 個讚、1 個收藏）');
+    t.ok(db.get("SELECT 1 x FROM an_comments WHERE id = 'ac_keep'") && db.get("SELECT 1 x FROM an_reacts WHERE post = 'n0001' AND actor = 'c_b'"), '留著的貼文底下，角色的留言和讚也在');
+    const old = Array.from({ length: 202 }, (_, i) => id(i)).filter((x) => !/^n000[1-6]$/.test(x));
+    t.eq(old.filter(has).length, 0, '沒人互動過的舊 NPC 貼文刪掉了（' + old.length + ' 則）');
+    t.ok(!db.get("SELECT 1 x FROM an_comments WHERE id = 'ac_gone'") && !db.get("SELECT 1 x FROM an_reacts WHERE post = 'n0010'"), '被刪的貼文底下的留言和讚一起刪');
+    t.eq(Array.from({ length: 798 }, (_, i) => id(i + 202)).filter((x) => x !== 'n0500' && !has(x)).length, 0, '最新的 800 則都還在');
+    t.eq(r.pruned, old.length + 1, '這次刪了 ' + r.pruned + ' 則');
+    t.eq(cnt(db, 'SELECT COUNT(*) n FROM an_comments WHERE post NOT IN (SELECT id FROM an_posts)') + cnt(db, 'SELECT COUNT(*) n FROM an_reacts WHERE post NOT IN (SELECT id FROM an_posts)'), 0, '沒有留下找不到貼文的留言或讚');
+    const again = await A.tick(D);
+    t.eq(again.pruned, 0, '再跑一次：留著的都不會被刪');
+  }
+  {
+    // 一次最多看 400 則：很舊的資料庫分幾次清完；每一句都走索引，不整張表掃描
+    const D = mkD();
+    A.sync(D);
+    const db = D.db, base = T0 - 30 * 864e5;
+    const ins = db.raw.prepare("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES(?,'npc:lin','post','舊','ai','{}','public',?)");
+    db.raw.exec('BEGIN'); for (let i = 0; i < 2000; i++) ins.run('b' + String(i).padStart(4, '0'), base + i * 6e4); db.raw.exec('COMMIT');
+    const seen = [], rec = Object.assign({}, db, {
+      all: (s, ...a) => { seen.push(s); return db.all(s, ...a); },
+      get: (s, ...a) => { seen.push(s); return db.get(s, ...a); },
+      run: (s, ...a) => { seen.push(s); return db.run(s, ...a); }
+    });
+    const runs = [A._.prune(Object.assign({}, D, { db: rec })), A._.prune(D), A._.prune(D), A._.prune(D)];
+    t.eq(runs, [400, 400, 400, 0], '1200 則多出來的舊貼文分三次清（每次最多 400 則）');
+    t.eq(cnt(db, "SELECT COUNT(*) n FROM an_posts WHERE author <> 'me'"), 800, '最後留最新的 800 則');
+    const plans = seen.filter((s) => /\ban_(posts|comments|reacts)\b/.test(s)).map((s) => ({ s: s.slice(0, 60), d: db.raw.prepare('EXPLAIN QUERY PLAN ' + s).all().map((x) => x.detail) }));
+    // 整張表掃描（SCAN 表名或別名，沒有 USING INDEX）或另外排序都不行；ANALYZE 之後（統計讓索引看起來不划算）也一樣
+    const badOf = () => plans.filter((p) => p.d.some((x) => /^SCAN \w+$/.test(x) || /TEMP B-TREE/.test(x)));
+    let bad = badOf();
+    t.ok(plans.length >= 6 && !bad.length, '清理用到的 ' + plans.length + ' 句都走索引' + (bad.length ? '：' + JSON.stringify(bad) : ''));
+    db.raw.exec('ANALYZE');
+    plans.forEach((p) => { p.d = db.raw.prepare('EXPLAIN QUERY PLAN ' + seen.find((s) => s.slice(0, 60) === p.s)).all().map((x) => x.detail); });
+    bad = badOf();
+    t.ok(!bad.length, 'ANALYZE 之後也都走索引' + (bad.length ? '：' + JSON.stringify(bad) : ''));
+  }
+  {
+    // 最新 800 則之後緊接著一大批留著的貼文（社群串、你按過讚的）：清理不會卡在那裡，下幾次會接著往後看，更舊的沒人理的照樣清掉
+    const D = mkD();
+    A.sync(D);
+    const db = D.db, base = T0 - 40 * 864e5, cm = db.get('SELECT id FROM an_communities LIMIT 1').id;
+    const ins = db.raw.prepare("INSERT INTO an_posts(id, author, kind, text, community, gen, basis, vis, created_at) VALUES(?,'npc:lin','post','舊',?,'ai','{}','public',?)");
+    const lk = db.raw.prepare("INSERT INTO an_reacts(post, actor, kind, why, created_at) VALUES(?,'me','like','',?)");
+    db.raw.exec('BEGIN');
+    for (let i = 0; i < 300; i++) ins.run('old' + String(i).padStart(4, '0'), null, base + i * 6e4);                 // 最舊：沒人理
+    for (let i = 0; i < 900; i++) { const pid = 'keep' + String(i).padStart(4, '0'); ins.run(pid, i % 2 ? cm : null, base + 864e5 + i * 6e4); if (!(i % 2)) lk.run(pid, base); }   // 一半社群串、一半你按過讚
+    for (let i = 0; i < 800; i++) ins.run('new' + String(i).padStart(4, '0'), null, base + 10 * 864e5 + i * 6e4);   // 最新 800 則
+    db.raw.exec('COMMIT');
+    const runs = [];
+    for (let i = 0; i < 6; i++) runs.push(A._.prune(D));
+    t.ok(runs.every((n) => n <= 400), '每次最多刪 400 則：' + runs.join('、'));
+    t.eq(cnt(db, "SELECT COUNT(*) n FROM an_posts WHERE id LIKE 'old%'"), 0, '最舊那 300 則沒人理的貼文最後都清掉了（沒有卡在留著的貼文前面）');
+    t.eq(cnt(db, "SELECT COUNT(*) n FROM an_posts WHERE id LIKE 'keep%'"), 900, '社群串和你按過讚的 900 則都留著');
+    t.eq(cnt(db, "SELECT COUNT(*) n FROM an_reacts WHERE actor = 'me'"), 450, '你的 450 個讚都在');
+    t.eq(cnt(db, "SELECT COUNT(*) n FROM an_posts WHERE id LIKE 'new%'"), 800, '最新的 800 則都在');
+  }
+
+  t.section('模型沒寫成：照實說原因（額度、沒有模型、網路），要你處理的先不自動重試');
+  {
+    // 用餘溫真正的錯誤分類（index.app.js 的 YWErr，和聊天室錯誤卡同一套）和 API 錯誤（cl）
+    const fs = require('fs'), vm = require('vm');
+    const src = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+    const lit = (name) => {   // 取出 index.app.js 裡的正規表示式字面值（ywErrOf 會用到）
+      const i = src.indexOf(name + ' = /'), j = i + name.length + 3;
+      if (i < 0) throw new Error('index.app.js 裡找不到 ' + name);
+      for (let k = j + 1, cls = false; k < src.length; k++) {
+        const ch = src[k];
+        if (ch === '\\') { k++; continue; }
+        if (cls) { if (ch === ']') cls = false; continue; }
+        if (ch === '[') { cls = true; continue; }
+        if (ch === '/') { let f = k + 1; while (/[a-z]/.test(src[f])) f++; return src.slice(j, f); }
+      }
+      throw new Error('讀不到 ' + name);
+    };
+    const ctx = {};
+    vm.runInNewContext(['ywCtxRe', 'Q3', 'bdA'].map((k) => 'const ' + k + ' = ' + lit(k) + ';').join('\n') + '\n' +
+      src.slice(src.indexOf('class GC extends Error'), src.indexOf('class QdA {')) +
+      src.slice(src.indexOf('const ywErrK ='), src.indexOf('globalThis.YWErr =')) +
+      '\nthis.out = { cl, YWErr: { classify: ywErrOf, scrub: ywErrScrub } };', ctx);
+    const { cl, YWErr } = ctx.out;
+    const prev = globalThis.YWErr;
+    globalThis.YWErr = YWErr;
+    const mkFail = (mk, ywSrc) => { const calls = []; return { calls, name: 'openai', model: 'test-model', ywSrc: ywSrc || { providerId: 'p1', official: false }, stream: async (req) => { calls.push(req); throw mk(); } }; };
+    const failTick = async (llm, o) => {
+      const D = mkD({ llm });
+      A.write(D, { text: '今天去看了海', vis: 'public' });   // 你剛發的貼文：角色一定有東西可以回（會呼叫模型）
+      const r = await A.tick(D, o);
+      return { D, r, n: A.home(D).model.notice };
+    };
+    const official = { providerId: 'warmth', official: true };
+    try {
+      {
+        const body = JSON.stringify({ error: { message: '今天的「其他背景工作」額度（100 次）用完了，明天 0 點（台北時間）重置。', type: 'quota', code: 'quota' }, warmth: { cat: 'other', used: 100, limit: 100 } });
+        const llm = mkFail(() => cl(402, body), official);
+        const { D, r, n } = await failTick(llm);
+        t.ok(r.fail && r.fail.kind === 'quota' && r.fail.cat === '其他背景工作', '402 官方額度用完：用後端寫的類別（' + (r.fail && r.fail.cat) + '）');
+        t.ok(n && n.title === '角色沒有寫成新內容' && n.text === '今天的「其他背景工作」額度（100 次）用完了，明天 0 點（台北時間）重置。', '橫幅照登後端的話：' + (n && n.text));
+        t.eq(n.acts, ['quota', 'ai', 'retry'], '按鈕：查看額度、去設定 AI、再試一次');
+        t.ok(r.model && r.model.notice && r.model.notice.kind === 'quota', 'tick 的回應就帶著橫幅（不用等下一次載入）');
+        D.set(T0 + 40 * 6e4);
+        const r2 = await A.tick(D);
+        t.ok(r2.why === 'held' && llm.calls.length === 1, '不自動重試：過了間隔，自動更新也先不呼叫（' + r2.why + '）');
+        D.set(T0 + 41 * 6e4);
+        await A.tick(D, { force: true });
+        t.eq(llm.calls.length, 2, '你按「再試一次」才再呼叫一次');
+        llm.model = 'other-model';
+        t.eq(A.home(D).model.notice, null, '換了模型：舊的原因不再顯示');
+        D.set(T0 + 90 * 6e4);
+        const r3 = await A.tick(D);
+        t.ok(r3.why === '' && llm.calls.length === 3, '換了模型就照常更新');
+        D.set(T0 + 26 * 3600e3);
+        t.eq(A.home(D).model.notice, null, '隔天：額度重置，昨天的原因不再擋');
+      }
+      {
+        const llm = mkFail(() => cl(429, JSON.stringify({ error: { message: '今天的「AI 社交生成」額度（3 次）用完了，明天 0 點（台北時間）重置。', code: 'quota' } })), official);
+        const { r, n } = await failTick(llm);
+        t.ok(r.fail.kind === 'quota' && r.fail.cat === 'AI 社交生成' && /「AI 社交生成」額度（3 次）用完了/.test(n.text), '429 的內容寫了是哪一類額度：照登（' + n.text + '）');
+      }
+      {
+        const llm = mkFail(() => cl(429, JSON.stringify({ error: { message: 'You exceeded your current quota, please check your plan and billing details.', type: 'insufficient_quota', code: 'insufficient_quota' } })));
+        const { r, n } = await failTick(llm);
+        t.ok(r.fail.kind === 'balance' && r.fail.hold && /這家服務商的額度用完了/.test(n.text), '429 自己的服務商沒額度：' + n.text);
+        t.eq(n.acts, ['ai', 'retry'], '按鈕：去設定 AI、再試一次');
+      }
+      {
+        const llm = mkFail(() => cl(429, JSON.stringify({ error: { message: 'Rate limit reached for requests', type: 'requests', code: 'rate_limit_exceeded' } })));
+        const { D, r, n } = await failTick(llm);
+        t.ok(r.fail.kind === 'rate' && !r.fail.hold && n.acts[0] === 'retry', '429 太頻繁：' + n.text);
+        D.set(T0 + 40 * 6e4);
+        await A.tick(D);
+        t.eq(llm.calls.length, 2, '一時的問題：照原本的頻率再試（不會一直連續重試）');
+      }
+      {
+        const llm = mkFail(() => new TypeError('Failed to fetch'));
+        const { D, r, n } = await failTick(llm);
+        t.ok(r.fail.kind === 'network' && /連不上這家服務商/.test(n.text), '網路問題：' + n.text);
+        t.eq(n.acts, ['retry', 'ai'], '按鈕：再試一次、去設定 AI');
+        llm.stream = mkLlm().stream;
+        D.set(T0 + 5 * 6e4);
+        const ok = await A.tick(D, { force: true });
+        t.ok(!ok.fail && ok.ai >= 1 && A.home(D).model.notice === null, '再試一次寫成了：橫幅消失');
+      }
+      {
+        // 送出後連線斷了（經過餘溫轉送服務，yw-relay.js 的 unconfirmed）：不確定有沒有送到，可能算過一次用量，所以不自動重送
+        const llm = mkFail(() => Object.assign(new Error('無法確認服務商是否已收到這次請求，已停止自動重送。請先查看服務商用量。'), { ywRelay: 'unconfirmed' }));
+        const { D, r, n } = await failTick(llm);
+        t.ok(r.fail.kind === 'network' && r.fail.hold && /連線中斷，不確定服務商有沒有收到這次請求/.test(n.text) && !/模型名稱/.test(n.text), '送出後斷線：' + n.text);
+        t.eq(n.acts, ['retry', 'ai'], '按鈕：再試一次、去設定 AI');
+        D.set(T0 + 40 * 6e4);
+        const r2 = await A.tick(D);
+        t.ok(r2.why === 'held' && llm.calls.length === 1, '過了間隔，自動更新也不重送（' + r2.why + '）');
+      }
+      {
+        const { r, n } = await failTick({ stream: () => new Promise(() => {}) }, { timeout: 30 });
+        t.ok(r.fail && r.fail.kind === 'timeout' && /等太久沒有回應/.test(n.text), '等太久：' + n.text);
+      }
+      {
+        const { r, n } = await failTick({ stream: async () => '好的，以下是貼文：今天天氣很好' });
+        t.ok(r.fail && r.fail.kind === 'format' && n.acts.includes('retry'), '回覆不是要的格式：' + n.text);
+      }
+      {
+        const { r, n } = await failTick(null);
+        t.ok(r.why === 'no-model' && !r.fail && n && n.kind === 'no-model' && /設定好模型/.test(n.text), '沒有模型：' + (n && n.title));
+        t.eq(n.acts, ['ai'], '按鈕：去設定 AI');
+      }
+      {
+        const D = mkD({ llm: mkFail(() => new TypeError('Failed to fetch')) });
+        A.setCfg(D.db, { freq: 'low' });
+        A.write(D, { text: '今天去看了海', vis: 'public' });
+        await A.tick(D, { force: true });
+        D.set(T0 + 6e4); await A.tick(D, { force: true });
+        const n = A.home(D).model.notice;
+        t.ok(!n.acts.includes('retry') && /今天的 2 次生成都用過了/.test(n.text), '今天的次數用完：不放沒有用的「再試一次」，說明明天再試');
+      }
+      delete globalThis.YWErr;
+      {
+        const llm = mkFail(() => Object.assign(new Error('今天的「其他背景工作」額度（100 次）用完了，明天 0 點（台北時間）重置。'), { status: 402, ywCode: 'quota' }), official);
+        const { r, n } = await failTick(llm);
+        t.ok(r.fail.kind === 'quota' && r.fail.cat === '其他背景工作' && n.acts[0] === 'quota', '沒有載入共用分類時也分得出額度用完');
+        const net = await failTick(mkFail(() => new TypeError('Load failed')));
+        t.ok(net.r.fail.kind === 'network' && net.n.acts[0] === 'retry', '沒有載入共用分類時也分得出連不上');
+      }
+    } finally {
+      if (prev === undefined) delete globalThis.YWErr; else globalThis.YWErr = prev;
+    }
+  }
+
   t.section('你的動作：發文、可見範圍、讚、收藏、留言、引用、刪除');
   {
     const D = mkD();
