@@ -7,6 +7,10 @@
 // - 「回到夢裡」先問、小記留著；示範句標「示範」、不寫進主線記憶；刪除的確認寫明會同步到雲端存檔
 // - 世界線（2026-12-17）：同一位角色 3 條世界線各自的對話分開；換線只記 seen、不改任何一句；舊存檔照樣列得出來；
 //   空間滿了換線也不丟資料；不同身分的存檔互不出現；從資料卡／生命檔案進來打開 TA 的清單或那一條；「現代」模板與分級照舊
+// - 每條世界線自己記得的事（2026-12-17）：校園線的經歷、關係不會出現在奇幻線（送給模型的、畫面上的都沒有），也不寫進主線的記憶；
+//   上限照實擋、舊版本最多 3 份會先說；經歷＋關係＋人格調配＋9 千字設定擠在預算上限時【分級】照樣第一段、整段；
+//   人格：性格版本、人格調配槽只讀，選了第二個槽送出去的就是那個；槽刪掉了照實說；校園鎖的角色不換版本；舊夢照舊不帶人格調配；
+//   讓 AI 整理：先說費用、送的提示【分級】第一段、存成 AI 生成；示範模式不送；分支／重來不把後面的經歷帶過去
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -170,7 +174,7 @@ function fakeEl(id) {
   };
   return e;
 }
-function boot({ chars, gate, provider, ls, gateHold, ss }) {
+function boot({ chars, gate, provider, ls, gateHold, ss, top }) {
   ls = ls || makeLS();
   const els = {}; const get = (id) => (els[id] = els[id] || fakeEl(id));
   const calls = [], waits = [];
@@ -194,7 +198,7 @@ function boot({ chars, gate, provider, ls, gateHold, ss }) {
     },
     listenHost() {}, back() {}, go() {}
   };
-  const window = { WOS: W, localStorage: ls, top: null };
+  const window = { WOS: W, localStorage: ls, top: top || null };
   const ctx = { window, document, localStorage: ls, sessionStorage: ss || { getItem: () => null, setItem() {}, removeItem() {} }, location: { hash: '' },
     matchMedia: () => ({ matches: true }), setTimeout, clearTimeout, setInterval, clearInterval, AbortController, Promise, JSON, Math, Date, Error, Blob, URL, console, navigator: {} };
   ctx.window.document = document;
@@ -564,6 +568,222 @@ const gate2 = { minor: false, adult: false, user: { name: '小雨' }, chars: [{ 
   T.sheetClick('del'); T.sheetClick('ok');
   ok(T.get('drtitle').textContent === '沈硯的世界線' && /3 條世界線/.test(T.get('drsub').textContent), '刪掉古風線：回到沈硯的世界線（3 條）');
   ok(JSON.parse(ls.getItem('warmth.dream.v1')).dreams.length === 4, '只刪了那一條');
+}
+
+// ---------- 8. 每條世界線自己記得的事：經歷、關係、人格（2026-12-17） ----------
+{
+  // 存檔這一層：只寫在那一條、上限照實擋、舊版本最多 3 份
+  const ls = makeLS(), D = storeIn(ls);
+  assert.ok(D.save({ v: 1, dreams: three(), mem: {} }).ok);
+  let r = D.setMemo('d1', { saga: { text: '校園線：社團博覽會那天你們一起撿傳單。', upto: 1, by: 'user' }, rel: { text: '剛認識的社團同學', upto: 1, by: 'user' } });
+  ok(r.ok && r.dropped === 0, 'setMemo：校園線存好了', r);
+  const m1 = byId(JSON.parse(ls.m.get(D.KEY)));
+  ok(m1.d1.saga.text.indexOf('撿傳單') > 0 && m1.d1.saga.by === 'user' && m1.d1.rel.text === '剛認識的社團同學', '經歷和關係存在校園線上');
+  ok(!m1.d2.saga && !m1.d2.rel && !m1.d3.saga && !m1.d4.saga, '別條線（現代、古風、別人的夢）都沒有');
+  ok(JSON.stringify(JSON.parse(ls.m.get(D.KEY)).mem) === '{}', '主線的「隱約記得」沒有多任何東西');
+  ok(D.lines('c1').lines.find((l) => l.id === 'd1').rel === '剛認識的社團同學' && !D.lines('c1').lines.find((l) => l.id === 'd2').rel, 'lines()：只有校園線帶著關係');
+  const raw = ls.m.get(D.KEY);
+  r = D.setMemo('d1', { saga: { text: '長'.repeat(D.SAGA_MAX + 1), upto: 1, by: 'user' } });
+  ok(r.ok === false && r.error === 'long' && r.field === 'saga' && r.max === 600 && r.n === 601 && ls.m.get(D.KEY) === raw, '經歷超過 600 字：不存、照實回報幾個字，存檔沒動', r);
+  r = D.setMemo('d1', { rel: { text: '關'.repeat(121), by: 'user' } });
+  ok(r.ok === false && r.field === 'rel' && r.max === 120, '關係超過 120 字：不存', r);
+  ok(D.setMemo('d1', { saga: { text: '校園線：社團博覽會那天你們一起撿傳單。', upto: 1, by: 'user' } }).same === true, '字一樣：不多存一份');
+  for (let k = 2; k <= 4; k++) D.setMemo('d1', { saga: { text: '第 ' + k + ' 版經歷', upto: 1, by: 'ai' } });
+  let mm = D.memoOf(D.load().dreams.find((d) => d.id === 'd1'));
+  ok(mm.hist.length === 3 && mm.saga.text === '第 4 版經歷' && mm.hist[2].saga.text.indexOf('撿傳單') > 0, '換了三次：三份舊版本都留著（新→舊）', mm.hist.map((h) => h.saga && h.saga.text));
+  r = D.setMemo('d1', { saga: { text: '第 5 版經歷', upto: 1, by: 'ai' } });
+  mm = D.memoOf(D.load().dreams.find((d) => d.id === 'd1'));
+  ok(r.ok && r.dropped === 1 && mm.hist.length === 3 && !mm.hist.some((h) => h.saga && /撿傳單/.test(h.saga.text)), '第四次：最舊的那份拿掉，回報 dropped=1（畫面先說）', r);
+  r = D.undoMemo('d1', 0);
+  mm = D.memoOf(D.load().dreams.find((d) => d.id === 'd1'));
+  ok(r.ok && mm.saga.text === '第 4 版經歷' && mm.hist[0].saga.text === '第 5 版經歷' && mm.hist.length === 3, '換回之前的版本：現在那份放回舊版本，一份都沒少', mm.hist.map((h) => h.saga && h.saga.text));
+  ok(D.setMemo('nope', { rel: { text: 'x' } }).error === 'gone', '找不到的線：照實回報');
+  r = D.setPersona('d2', { ver: 'v2', verName: '高中版', mix: 's2', mixName: '溫柔' });
+  ok(r.ok && D.memoOf(D.load().dreams.find((d) => d.id === 'd2')).persona.mix === 's2' && !D.load().dreams.find((d) => d.id === 'd1').persona, 'setPersona：只寫在那一條');
+  const legacy = D.memoOf({ id: 'x', msgs: [] });
+  ok(legacy.saga === null && legacy.rel === null && legacy.persona.ver === 'chat' && legacy.persona.mix === 'none' && legacy.persona.set === false, '舊夢（沒有這些欄位）：沒有經歷、性格跟著聊天、不帶人格調配（跟以前一樣）', legacy);
+  // VERK（夢境跟著性格版本換的欄位）都是後端 ywVerKeys 的欄位，也都是夢境人設 PF 的欄位
+  const IDX = readFileSync(new URL('../../index.app.js', import.meta.url), 'utf8');
+  const vk = JSON.parse(/const ywVerKeys = (\[[^\]]+\])/.exec(IDX)[1]), verk = JSON.parse(/var VERK = (\[[^\]]+\])/.exec(APP)[1].replace(/'/g, '"'));
+  const pf = [...(/var PF = \[([\s\S]*?)\];/.exec(APP)[1]).matchAll(/\['(\w+)'/g)].map((x) => x[1]);
+  ok(verk.length >= 8 && verk.every((k) => vk.indexOf(k) >= 0 && pf.indexOf(k) >= 0) && vk.filter((k) => pf.indexOf(k) >= 0).every((k) => verk.indexOf(k) >= 0), 'VERK＝ywVerKeys 和夢境人設欄位的交集', { verk, missing: vk.filter((k) => pf.indexOf(k) >= 0 && verk.indexOf(k) < 0) });
+}
+
+// 假的外殼人格調配（yw-persona.js 的 store／promptOf 只讀介面）
+const fakeTop = (slots, active) => ({ YWPersona: { store: { of: () => ({ active, slots: slots.slice() }), put() { throw new Error('夢境不應該改人格調配'); }, remove() { throw new Error('不應該刪'); }, setActive() { throw new Error('不應該換'); } },
+  promptOf: (rc, o) => '## 人格調配（玩家在 PERSONA STUDIO 調的「' + o.name + '」）\n- ' + (rc.say || '') + (rc.big ? '調'.repeat(rc.big) : '') } });
+const twoSlots = [{ id: 's1', name: '傲嬌調配', recipe: { say: '嘴硬心軟' } }, { id: 's2', name: '溫柔調配', recipe: { say: '說話很輕' } }];
+const verChar = (extra) => ({ id: 'c1', name: '沈硯', data: Object.assign({ age: '28', personality: '現在版本的個性ABC', activeVersion: 'v1',
+  versions: [{ id: 'v1', name: '原本的樣子' }, { id: 'v2', name: '高中版', fields: { personality: '高中版的個性XYZ', speech: '高中版的說話' } }] }, extra || {}) });
+const sendIn = async (T, id, text) => {
+  T.click('open', { 'data-id': id });
+  T.get('drmsg').value = text;
+  T.get('drroot').ls.submit.forEach((f) => f({ target: { id: 'drform' }, preventDefault() {} }));
+  await flush();
+};
+{
+  // 校園線的經歷不會出現在奇幻線：真的 os/dream.js 送給模型的提示
+  const ls = makeLS();
+  const ds = three(); ds[2] = dream(3, { world: W3('fantasy', '公會委託'), upd: 1000, msgs: [{ id: 'f1', r: 'u', t: '奇幻線的第一句', at: 1 }, { id: 'f2', r: 'a', t: '奇幻線 TA 的回覆', at: 2 }] });
+  ds[0].saga = { text: '校園線的經歷：你們在社團博覽會撿傳單，約好期中考一起去圖書館。', upto: 1, at: 1, by: 'user' };
+  ds[0].rel = { text: '剛認識的社團同學（校園線）', upto: 1, at: 1, by: 'ai' };
+  seed(ls, ds);
+  const T = boot({ chars: cast2, gate: gate2, provider: real, ls, ss: sess({ 'warmth.dream.char': 'c1' }) });
+  await flush();
+  ok(/剛認識的社團同學（校園線）/.test(T.view.innerHTML) && (T.view.innerHTML.match(/dr-card-rel/g) || []).length === 1, 'TA 的世界線：只有校園線的卡片寫著關係');
+  await sendIn(T, 'd3', '奇幻線新的一句');
+  const fq = T.waits[0].body;
+  ok(fq.system.indexOf('【這場夢的世界】公會委託') >= 0 && fq.system.startsWith('【分級】'), '奇幻線的系統提示：世界是公會委託、【分級】第一段');
+  ok(!/校園線的經歷|社團同學|圖書館/.test(fq.system + fq.prompt) && fq.system.indexOf('【這條世界線到目前為止') < 0 && fq.system.indexOf('【你們在這條世界線的關係') < 0, '奇幻線送出去的：沒有校園線的經歷和關係', fq.system.slice(0, 200));
+  ok(!/校園線的經歷|社團同學/.test(T.view.innerHTML) && /還沒有整理這條線的經歷/.test(T.view.innerHTML), '奇幻線的畫面：「這條線記得的事」是空的，沒有校園線的');
+  T.waits[0].res({ text: '奇幻線 TA 新的回覆' }); await flush(); await new Promise((r) => setTimeout(r, 20));
+  T.click('back');
+  await sendIn(T, 'd1', '校園線新的一句');
+  const cq = T.waits[1].body;
+  ok(cq.system.startsWith('【分級】') && cq.system.indexOf('【這條世界線到目前為止（只屬於這條線，跟你們的主線、其他世界線都無關）】\n校園線的經歷') > 0 && cq.system.indexOf('【你們在這條世界線的關係（只在這條線）】剛認識的社團同學') > 0, '校園線送出去的：帶著自己的經歷和關係、【分級】照樣第一段');
+  ok(cq.system.indexOf('【這場夢的世界】') < cq.system.indexOf('【這條世界線到目前為止'), '經歷接在世界設定後面');
+  T.waits[1].res({ text: '校園線 TA 新的回覆' }); await flush();
+  const after = JSON.parse(ls.getItem('warmth.dream.v1')), m = byId(after);
+  ok(!m.d3.saga && !m.d3.rel && m.d1.saga.text.indexOf('圖書館') > 0, '存檔：奇幻線沒有被寫進經歷，校園線的還在');
+  ok(JSON.stringify(after.mem) === '{}' && T.D.note('c1') === '', '主線聊天的提示（隱約記得）沒有經歷，記憶沒動');
+  ok(T.calls.every((c) => /^\/api\/(characters|providers|theater\/gate|ai\/design)/.test(c.path)), '沒有叫主線的記憶、關係或其他寫入的路由', T.calls.map((c) => c.path));
+}
+{
+  // 預算上限：9 千字設定＋600 字經歷＋120 字關係＋很長的人格調配，【分級】照樣第一段、整段，總長 ≤ 7900
+  const ls = makeLS();
+  seed(ls, [dream(1, { persona: { ver: 'chat', mix: 'big' }, saga: { text: '經'.repeat(600), upto: 1, at: 1, by: 'ai' }, rel: { text: '關'.repeat(120), upto: 1, at: 1, by: 'user' },
+    world: { tpl: 'custom', name: '長長的夢', desc: '設'.repeat(300), me: '我'.repeat(60), ta: '他'.replace('他', 'T').repeat(80), open: '開'.repeat(300), style: 'warm' }, msgs: [{ id: 'u1', r: 'u', t: '你好', at: 1 }] })]);
+  const T = boot({ chars: [char9k], gate, provider: real, ls, top: fakeTop([{ id: 'big', name: '超長調配', recipe: { say: '很長', big: 3000 } }], 'big') });
+  await flush();
+  T.click('open', { 'data-id': 'd1' });
+  ok(/部分設定因長度未送出/.test(T.view.innerHTML) && /人格調配/.test(T.view.innerHTML.slice(T.view.innerHTML.indexOf('部分設定因長度未送出'))), '畫面照實寫「部分設定因長度未送出」（含人格調配）');
+  T.click('reply'); await flush();
+  const sys = T.waits[0].body.system;
+  ok(sys.startsWith('【分級】\n') && sys.indexOf('界線不變：只有成年人之間才寫戀愛或親密內容') > 0 && sys.indexOf('使用者如果要的內容超出上面的分級') > 0, '預算上限：【分級】第一段、整段都在', sys.slice(0, 60));
+  ok(sys.length <= 7900, '預算上限：總長不超過 7900', sys.length);
+  ok(sys.indexOf('關'.repeat(120)) > 0 && sys.indexOf('經'.repeat(100)) > 0, '關係整段、經歷（至少前面）都送出了');
+  ok(sys.indexOf('調'.repeat(1300)) < 0, '人格調配被截短（最先讓出空間）');
+}
+{
+  // 人格：性格版本＋人格調配槽（只讀），選第二個槽、高中版；舊夢照舊；槽刪掉照實說；校園鎖不換版本
+  const ls = makeLS();
+  seed(ls, [dream(1, { msgs: [{ id: 'u1', r: 'u', t: '你好', at: 1 }] }), dream(2, { upd: 2000, persona: { ver: 'chat', mix: 'chat' }, msgs: [{ id: 'u2', r: 'u', t: '新線', at: 1 }] })]);
+  let slots = twoSlots.slice();
+  const top = { YWPersona: Object.assign({}, fakeTop(twoSlots, 's1').YWPersona, { store: Object.assign({}, fakeTop(twoSlots, 's1').YWPersona.store, { of: () => ({ active: 's1', slots: slots.slice() }) }) }) };
+  const T = boot({ chars: [verChar()], gate, provider: real, ls, top });
+  await flush();
+  T.click('open', { 'data-id': 'd1' });
+  ok(/不帶人格調配/.test(T.view.innerHTML), '舊夢：畫面寫「不帶人格調配」（跟以前一樣）');
+  T.click('reply'); await flush();
+  let sys = T.waits[0].body.system;
+  ok(sys.indexOf('人格調配') < 0 && sys.indexOf('現在版本的個性ABC') > 0 && sys.indexOf('高中版') < 0, '舊夢送出去的：沒有人格調配、用聊天現在的版本（跟以前一樣）');
+  T.waits[0].res({ text: '回覆一' }); await flush(); await new Promise((r) => setTimeout(r, 20));
+  // 從畫面選：這條線用「高中版」＋「溫柔調配」
+  T.click('memo');
+  ok(T.sheet.innerHTML.indexOf('只屬於這條世界線') >= 0 && T.sheet.innerHTML.indexOf('不會寫進你們主線聊天的記憶和關係') >= 0, '「這條線記得的事」：照實說只在這條線');
+  T.sheetClick('pz');
+  const ph = T.sheet.innerHTML;
+  ok(ph.indexOf('高中版') >= 0 && ph.indexOf('溫柔調配') >= 0 && ph.indexOf('傲嬌調配') >= 0 && ph.indexOf('不會改它們') >= 0, '人格抽屜：列出性格版本和人格調配槽、寫明只讀');
+  T.sheetClick('ver', { 'data-id': 'v2' });
+  T.sheetClick('mix', { 'data-id': 's2' });
+  const p1 = byId(JSON.parse(ls.getItem('warmth.dream.v1'))).d1.persona;
+  ok(p1.ver === 'v2' && p1.verName === '高中版' && p1.mix === 's2' && p1.mixName === '溫柔調配', '存在這條線：高中版＋溫柔調配', p1);
+  ok(!byId(JSON.parse(ls.getItem('warmth.dream.v1'))).d2.persona.mix.startsWith('s2'), '別條線的人格沒變');
+  T.sheetClick('back');
+  ok(T.sheet.innerHTML.indexOf('「你好」') < 0 && T.sheet.innerHTML.indexOf('記得的事') >= 0, '「回上一頁」回到這條線記得的事');
+  T.sheetClick('x');
+  T.get('drmsg').value = '第二句';
+  T.get('drroot').ls.submit.forEach((f) => f({ target: { id: 'drform' }, preventDefault() {} }));
+  await flush();
+  sys = T.waits[1].body.system;
+  ok(sys.startsWith('【分級】') && sys.indexOf('高中版的個性XYZ') > 0 && sys.indexOf('現在版本的個性ABC') < 0 && sys.indexOf('「高中版」這個性格版本') > 0, '送出去的人設是高中版那一版', sys.slice(sys.indexOf('【你原本的設定'), sys.indexOf('【你原本的設定') + 160));
+  ok(sys.indexOf('溫柔調配') > 0 && sys.indexOf('說話很輕') > 0 && sys.indexOf('傲嬌調配') < 0, '送出去的人格調配是選的第二個槽（不是聊天正在用的）');
+  T.waits[1].res({ text: '回覆二' }); await flush(); await new Promise((r) => setTimeout(r, 20));
+  // 槽刪掉了：照實說、不帶
+  slots = [twoSlots[0]];
+  T.click('memo');
+  ok(/選的人格調配不在了/.test(T.sheet.innerHTML), '槽刪掉了：抽屜照實說');
+  T.sheetClick('x');
+  T.click('regen'); await flush();
+  sys = T.waits[2].body.system;
+  ok(sys.indexOf('溫柔調配') < 0 && sys.indexOf('傲嬌調配') < 0 && sys.indexOf('高中版的個性XYZ') > 0, '槽刪掉了：這條線先不帶人格調配（不會偷偷換成聊天的）');
+  T.waits[2].res({ text: '回覆三' }); await flush();
+  // 新的世界線：跟著聊天（聊天正在用傲嬌調配）
+  T.click('back'); T.click('open', { 'data-id': 'd2' }); T.click('reply'); await flush();
+  sys = T.waits[3].body.system;
+  ok(sys.indexOf('傲嬌調配') > 0 && sys.indexOf('嘴硬心軟') > 0, '「跟著聊天」的線：帶聊天正在用的人格調配');
+  T.waits[3].res({ text: '回覆四' }); await flush();
+  // 校園鎖：不另外選版本
+  const ls2 = makeLS();
+  seed(ls2, [dream(1, { persona: { ver: 'v2', verName: '高中版', mix: 'none' }, msgs: [{ id: 'u1', r: 'u', t: '你好', at: 1 }] })]);
+  const T2 = boot({ chars: [verChar({ schoolLock: true })], gate, provider: real, ls: ls2, top: fakeTop(twoSlots, 's1') });
+  await flush();
+  T2.click('open', { 'data-id': 'd1' }); T2.click('reply'); await flush();
+  const s2 = T2.waits[0].body.system;
+  ok(s2.indexOf('高中版的個性XYZ') < 0 && s2.indexOf('現在版本的個性ABC') > 0, '校園鎖的角色：夢裡不換性格版本（分級跟著聊天現在的版本）');
+  T2.waits[0].res({ text: '回覆' }); await flush(); await new Promise((r) => setTimeout(r, 20));
+  T2.click('memo'); T2.sheetClick('pz');
+  ok(/有校園鎖/.test(T2.sheet.innerHTML) && T2.sheet.innerHTML.indexOf('data-s="ver"') < 0, '校園鎖：抽屜照實說原因、沒有版本可以選');
+}
+{
+  // 讓 AI 整理：先說費用、【分級】第一段、存成 AI 生成；很長的線分次整理
+  const ls = makeLS(), msgs = [];
+  for (let i = 0; i < 60; i++) msgs.push({ id: 'L' + i, r: i % 2 ? 'a' : 'u', t: (i % 2 ? 'TA 第 ' : '你第 ') + i + ' 句：' + '雨'.repeat(300), at: i });
+  seed(ls, [dream(1, { msgs })]);
+  const T = boot({ chars: [{ id: 'c1', name: '沈硯', data: { age: '28' } }], gate, provider: real, ls });
+  await flush();
+  T.click('open', { 'data-id': 'd1' });
+  ok(/前面有 \d+ 句沈硯回覆時已經看不到/.test(T.view.innerHTML), '很長的線：開頭照實寫前面幾句 TA 看不到了');
+  T.click('memo');
+  ok(T.sheet.innerHTML.indexOf('data-s="gen"') >= 0 && /還有 \d+ 句沒整理進經歷/.test(T.sheet.innerHTML), '抽屜：有「讓 AI 整理」、寫還有幾句沒整理');
+  T.sheetClick('gen');
+  ok(/讓 AI 整理這條線？/.test(T.sheet.innerHTML) && /整理一次算一句「短」的回覆/.test(T.sheet.innerHTML) && T.waits.length === 0, '整理前先問、寫明費用，還沒送');
+  ok(/這次先整理到第 \d+ 句/.test(T.sheet.innerHTML), '太長：照實說這次先整理到第幾句');
+  T.sheetClick('ok'); await flush();
+  ok(T.waits.length === 1, '確認了才送一次', T.waits.length);
+  const q = T.waits[0].body;
+  ok(q.system.startsWith('【分級】\n') && /只用在這條線/.test(q.system) && /第 1～\d+ 句/.test(q.prompt) && q.characterId === 'c1' && q.long === true, '整理的請求：【分級】第一段、只用在這條線、帶角色', { head: q.system.slice(0, 30), p: q.prompt.slice(0, 60) });
+  const to = +/第 1～(\d+) 句/.exec(q.prompt)[1];
+  ok(to > 20 && to < 60, '分次：這次整理到第 ' + to + ' 句');
+  T.waits[0].res({ text: '經歷：你們在雨裡走了很久，沈硯答應陪你找到那間舊書店。\n關係：並肩避雨的旅伴，慢慢熟起來' }); await flush();
+  const d = byId(JSON.parse(ls.getItem('warmth.dream.v1'))).d1;
+  ok(d.saga && d.saga.by === 'ai' && d.saga.upto === to && /舊書店/.test(d.saga.text) && d.rel.text === '並肩避雨的旅伴，慢慢熟起來', '存成這條線的經歷（AI 生成、寫到第幾句）', d.saga);
+  ok(/AI 生成/.test(T.sheet.innerHTML) && /寫到第 \d+ 句/.test(T.sheet.innerHTML), '整理好：抽屜標「AI 生成」、寫到第幾句');
+  T.sheetClick('gen');
+  ok(new RegExp('第 ' + (to + 1) + '～').test(T.sheet.innerHTML), '再整理：從上次整理到的下一句接著');
+  T.sheetClick('x');
+  // 分支在經歷寫到的句子前面：分支不帶經歷，原本那條還在
+  T.click('msg', { 'data-i': '4' }); T.sheetClick('branch'); await flush();
+  const all = JSON.parse(ls.getItem('warmth.dream.v1')).dreams, br = all.find((x) => x.from && x.from.id === 'd1');
+  ok(br && !br.saga && !br.rel && !br.mhist && byId({ dreams: all }).d1.saga, '分支在第 5 句：不帶寫到後面的經歷，原本那條的還在');
+  ok(/沒有帶過來/.test(T.toast.textContent), '分支：照實說經歷沒帶過來', T.toast.textContent);
+  if (T.waits.length > 1) { T.waits[T.waits.length - 1].res({ text: '分支的回覆' }); await flush(); }
+  // 從這句重來：經歷移到舊版本（不刪）
+  T.click('open', { 'data-id': 'd1' });
+  T.click('msg', { 'data-i': '9' }); T.sheetClick('rewind');
+  ok(/移到「之前的版本」/.test(T.sheet.innerHTML), '重來的確認：寫明經歷會移到之前的版本');
+  T.sheetClick('ok'); await flush();
+  const d1 = byId(JSON.parse(ls.getItem('warmth.dream.v1'))).d1;
+  ok(d1.msgs.length === 10 && !d1.saga && !d1.rel && d1.mhist && d1.mhist[0].saga && /舊書店/.test(d1.mhist[0].saga.text), '重來：經歷移到之前的版本，沒有刪', d1.mhist);
+}
+{
+  // 自己寫：存成「作者設定」；超過上限照實說不存；示範模式沒有「讓 AI 整理」
+  const ls = makeLS();
+  seed(ls, [dream(1, { demo: true, msgs: [{ id: 'u1', r: 'u', t: '你好', at: 1 }, { id: 'a1', r: 'a', t: '示範句', at: 2, demo: true }] })]);
+  const T = boot({ chars: [{ id: 'c1', name: '沈硯', data: { age: '28' } }], gate, provider: { providers: [], defaultId: '' }, ls });
+  await flush();
+  T.click('open', { 'data-id': 'd1' });
+  T.click('memo');
+  ok(T.sheet.innerHTML.indexOf('data-s="gen"') < 0 && /示範模式/.test(T.sheet.innerHTML) && T.sheet.innerHTML.indexOf('data-s="ai"') >= 0, '示範模式：沒有「讓 AI 整理」、照實說、給 AI 服務');
+  T.sheetClick('edit');
+  T.get('drsaga').value = '字'.repeat(601); T.get('drrel').value = '室友';
+  T.sheetClick('ok');
+  ok(/經歷最多 600 字，現在 601 字/.test(T.toast.textContent) && !byId(JSON.parse(ls.getItem('warmth.dream.v1'))).d1.saga, '超過 600 字：照實說、什麼都沒存', T.toast.textContent);
+  T.get('drsaga').value = '我們在雨夜的旅館裡認識。';
+  T.sheetClick('ok');
+  const d = byId(JSON.parse(ls.getItem('warmth.dream.v1'))).d1;
+  ok(d.saga.by === 'user' && d.saga.upto === 2 && d.rel.text === '室友' && /作者設定/.test(T.view.innerHTML), '自己寫的：存成作者設定、畫面標「作者設定」', d.saga);
+  ok(T.waits.length === 0, '示範模式：沒有送任何請求');
 }
 
 console.log('dream-store：' + pass + ' 項通過');
