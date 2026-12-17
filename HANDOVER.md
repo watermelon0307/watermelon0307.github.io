@@ -548,6 +548,21 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - **測試**：`PLAYWRIGHT_MODULE=… node tools/voice-music-test/voice-music.e2e.mjs`（整支 103 項，加進 `.github/workflows/check.yml`；只跑一起聽：`VM_ONLY=listen`）。新加三段：沒有模型（房間說話、點歌、放歌、投票、TA 點歌都沒有任何 TA 的話、畫面上沒有任何以前的固定句、「去設定 AI」真的打開 AI 設定、你點歌送的是 `mode:'pick'`、沒有任何模型呼叫）；假模型（開房、回覆、點歌、推薦、投票、換歌後每一句都標「AI 生成」，推薦附「加入佇列」，失敗顯示「TA 暫時無法回應」＋「再試一次」且按了會重送，結束後計時與提示清空）；設計稿模式（示範台詞都標「範例」）。截圖（390×844、820×1180：沒有模型、有模型、失敗，另有格子樣式、房間泡泡、播放器泡泡、示範）存到 `VM_SHOTS=資料夾`。
 - **遷移**：沒有（沒有資料表、沒有新的 localStorage 鍵）。**回滾**：還原這個提交即可；舊程式不送 `check`／`pick`，後端多的兩種 mode 不會被用到。
 
+## 7w2. 共用的網易雲用戶端：連不上照實說、放不了只給歌名（2026-12-17）
+
+- **新檔 `os/ncm-client.js`**（`window.YWNcmClient`；頁面裡還沒有 `YWNcm` 時也叫 `window.YWNcm`）：`call(路徑, 查詢, { timeout, signal })`、`search`、`playurl`、`lyric`、`health`、`getAuth`／`setAuth`、`onAuthInvalid`、`songUrl`（「在網易雲打開」的連結）、`abortAll`。以前這些只寫在 `os/adapters.js` 音樂 adapter 的 `call()` 裡；現在 adapter 的 `call()` 只是轉給它（`inst._ncm.call` 照舊給 music-3d.js、music-lyrics.js 用），請求一模一樣（e2e 用同一支測試在改之前的版本上跑過：開頁只問 `/api/chart?limit=100`、搜尋 `/api/search?q=…&limit=20`、點歌 `/api/playurl?id=…` 和 `/api/lyric?id=…`）。**注意**：外殼那一層的 `window.YWNcm` 是 `yw-ncm.js` 的「WARMTH 一起聽」浮動面板，是另一個東西；os/ 裡的頁面請用 `YWNcmClient`，不會互相蓋掉。
+- **位址**照舊讀 `ncm_web/public-config.js`（相對這支檔案載入）：github.io 連擁有者家裡那台；自架伺服器（`deploy/server`）回自己的 public-config.js、改走同網域 `/music` 轉送（中國大陸走的就是這條），兩條都有測試。設定可以多一個 `timeoutMs`（預設 15 秒，1–120 秒）。設定檔載不到不會打到 App 自己的 `/api`，直接說連不上，過 10 秒的下一次呼叫再載。
+- **錯誤**一律分類（`err.kind`）：`offline`（連不上、逾時、回應不是 JSON、502/503/504 沒說明，訊息以「音樂來源暫時連不上」開頭）、`busy`（429，照伺服器的話說）、`http`（伺服器回的錯誤，status 照實，掃碼的「伺服器是舊版」還是靠 404）、`abort`（取消，不顯示）。以前回應不是 JSON 會變成空結果，畫面說「找不到這首」；現在說連不上。
+- **登入**：通行證只放在 `X-NCM-Auth` 標頭（不在網址、不印 console、不在錯誤訊息），`health()` 不帶；伺服器說 `authInvalid` 就清掉並通知 adapter（當作沒登入）。切換帳號／身分（`yw:owner-leaving`）時還在路上的請求全部取消、之後不再寫 `warmth.ncm.auth`（掃碼結果不會寫進下一個身分），`YWIdn.isCurrent()` 為 false 也不寫。掃碼登入、VIP 試聽判斷、`warmth.ncm.auth` 的寫入流程沒改（e2e 走了一次掃碼）。
+- **音樂 App**（`os/adapters.js` 音樂 adapter）：
+  - 熱歌榜載不到：卡片寫「音樂來源暫時連不上：…」＋「重試」；伺服器忙寫「音樂伺服器忙…」；伺服器回錯誤照說。連不上時按播放也是「音樂來源暫時連不上，現在沒有歌可以放」。（`Music.dc.html` 主卡上原本的「連不上音樂伺服器」字樣這包沒動：那一頁同時有別的包在改。）
+  - **放不了的歌**（伺服器沒給播放地址、標著無版權、一直放不出來）：畫面下方一張提示寫《歌名》· 歌手、原因，按鈕「在網易雲打開」（`https://music.163.com/song?id=…`，新分頁），✕ 關掉（20 秒自己收）。停在那首，**不換成別首**；一起聽房間照舊照佇列放下一首（佇列裡本來就有的歌），提示也說「一起聽照佇列放下一首」。樣式用 `--wk-surface-solid`／`--wk-btn` 這些主題變數，換主題跟著換。
+  - 搜尋又搜一次：上一次還沒回來的直接取消。
+  - **順便修的舊問題**：停在一首拿不到播放地址（或連不上、429）的歌上時，`step()` 每 0.25 秒就再要一次播放地址，一直打伺服器直到被擋成「太頻繁」；預先拿下一首的地址失敗也是每 0.25 秒重問。現在停著的時候不重問（`failFor`），等你按播放才再試；預先拿失敗一分鐘內不再問（`preFail`）。
+- **ANGEL.NET**（`os/Angel.html`）載入 `ncm-client.js`，載入時不連網，之後的電台、音樂房直接用。`Music.dc.html` 只多一行 `<script src="ncm-client.js">`（在 adapters.js 前；沒有的話 adapter 自己補載）。沒加進 sw.js（離線測試不需要；音樂本來就要連網）。
+- **測試**：`PLAYWRIGHT_MODULE=… node tools/voice-music-test/voice-music.e2e.mjs`（已在 check.yml；只跑這段：`VM_ONLY=ncm`）。新加：用戶端的純邏輯（Node 裡跑，不連網：位址、/music 轉送、逾時、取消、429、不是 JSON、502、通行證失效與不外洩、health、切換身分、設定載不到、不蓋掉外殼的 YWNcm）；音樂 App（請求和以前一樣、放不了的歌只給歌名＋「在網易雲打開」且不換歌、不會連續重問、429 照實說、通行證在標頭且失效就清掉、掃碼登入照舊、ANGEL 頁面有同一個用戶端）；伺服器不回應（幾秒內說「音樂來源暫時連不上」、不卡住、恢復後重試就好）。截圖 390×844、820×1180。
+- **遷移**：沒有（沒有資料表、沒有新的 localStorage 鍵；`warmth.ncm.auth` 照舊）。**回滾**：還原這個提交即可（刪掉 `os/ncm-client.js`、兩個 html 各一行的 script，adapter 回到自己的 `call()`）。
+
 ## 7y. 共用的行事曆 GET /api/life/calendar，訂閱的 .ics 就是它的一段（2026-12-17）
 
 - **一支回答「某天有哪些事」的 API**（`index.app.js` 的 `ywLifeCalendar`／`ywLifeCalRoute`，路由在 `/api/life/plans` 旁邊）：`GET /api/life/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD&char=<角色>&src=<來源,…>&open=1&limit=&after=`。給 TA 的手機以外的地方用（設定›待辦與行程、工作空間、社團活動、生命檔案的計畫），還沒有畫面接它。
