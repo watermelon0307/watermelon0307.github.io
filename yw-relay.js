@@ -6,7 +6,10 @@
  *
  * ywFx 先照舊直接打。只有在那一下是「網路／CORS 層的失敗」（fetch 丟 TypeError，連狀態碼都沒有）時，
  * 才改走自己的 Supabase 函式 relay 轉一手——伺服器對伺服器沒有 CORS 這回事。
- * 某個網域一旦確定要走轉送，這次開著的期間就記住，之後直接走，不用每次都先失敗一次。
+ * 某個網域一旦確定要走轉送就記住 15 分鐘，之後直接走，不用每次都先失敗一次；時間到了再直接試一次。
+ * （以前是整段使用期間都記住。但網路連續晃兩下也會被當成 CORS：記住之後再也不會直接打，
+ *  經過 relay 多出來的登入、次數與時間限制就一直跟著。）
+ * 餘溫自己的後端（官方模型）不走 relay：它本來就允許這個網站直接呼叫，轉一手反而帶不到登入憑證，只會一直回「要先登入」。
  *
  * 不改變行為的地方：狀態碼、內容、串流（SSE）都原樣回來，打字機效果照舊；
  * 中途取消（AbortController）照樣取消；金鑰只是換一個標頭帶過去，函式不會記錄它。
@@ -151,9 +154,16 @@
     });
   }
 
+  var TTL = 15 * 60 * 1000;
+  // 記的是「什麼時候確定要走轉送」。舊版存的 1 當作已經過期：之前被記住的網域會自己恢復。
+  function needs(host) { var t = +need[host] || 0; return t > 1 && Date.now() - t < TTL; }
+  function own(url) {
+    var f = conf();
+    try { return !!f && new URL(url, location.href).host === new URL(f.url).host; } catch (e) { return false; }
+  }
   window.ywFx = function ywFx(url, init) {
-    var host = hostOf(url);
-    if (host && need[host]) {
+    var host = hostOf(url), self = own(url);
+    if (host && !self && needs(host)) {
       var pre = viaRelay(url, init);
       if (pre) return pre;
     }
@@ -164,7 +174,7 @@
       // 可能只是斷一下（切到背景、網路晃）：等畫面回來、隔一秒，直接再打一次；成功就不用改走 relay
       return pause(800, sig).then(function () { return visible(sig); }).then(function () { return fetch(url, init); }).catch(function (e2) {
         if (sig && sig.aborted) throw e2;
-        if (!(e2 instanceof TypeError)) throw e2;
+        if (!(e2 instanceof TypeError) || self) throw e2;   // 自己的後端：照實回報連不上，不改走 relay
         return null;
       });
     }).then(function (r) {
@@ -176,7 +186,8 @@
         throw e3;
       }
       return p.then(function (r) {
-        if (host) { need[host] = 1; save(); }
+        // relay 自己擋下的（網址不允許、次數用完）不代表這個網域要走轉送：不記
+        if (host && !r.headers.get('x-warmth-relay-error')) { need[host] = Date.now(); save(); }
         return r;
       });
     });
