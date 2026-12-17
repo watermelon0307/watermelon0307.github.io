@@ -21453,6 +21453,14 @@ async function eJ(e, A, t) {
     return { content: `工具執行失敗：${n.message}`, isError: true, chip: `${A} 沒成功` };
   }
 }
+// Anthropic 格式的中轉站也走 ywFx：瀏覽器連不上（多半是站方沒開跨網域）時改由餘溫轉送，跟「測試」按鈕、OpenAI 格式的站同一條路。
+// 轉送服務自己回的錯（登入過期、逾時、額度…）包成一個不重試的回應，免得 SDK 把可能已經執行的請求再送兩次；ywRun 再把它還原成原本的錯誤。
+function ywClaudeFx(e, A) {
+  return ywFx(typeof e == "string" ? e : e?.href ?? e?.url ?? String(e), A).catch((t) => {
+    if (!t?.ywRelay) throw t;
+    return new Response(JSON.stringify({ error: { type: "yw_relay", message: t.message, ywRelay: t.ywRelay, status: t.status ?? 0 } }), { status: 599, headers: { "content-type": "application/json", "x-should-retry": "false" } });
+  });
+}
 class QdA {
   name = "anthropic";
   model;
@@ -21465,7 +21473,7 @@ class QdA {
   apiKey;
   base;
   constructor(A, t, i, n, s) {
-    this.model = t, this.effortChat = i, this.effortTask = n, this.compat = !!s, this.apiKey = A, this.base = s ? C3(s) : "", this.client = new BdA({ apiKey: A, maxRetries: 2, dangerouslyAllowBrowser: true, ...s ? { baseURL: C3(s), defaultHeaders: { authorization: `Bearer ${A}` } } : {} });
+    this.model = t, this.effortChat = i, this.effortTask = n, this.compat = !!s, this.apiKey = A, this.base = s ? C3(s) : "", this.client = new BdA({ apiKey: A, maxRetries: 2, dangerouslyAllowBrowser: true, ...s ? { baseURL: C3(s), defaultHeaders: { authorization: `Bearer ${A}` }, fetch: ywClaudeFx } : {} });
   }
   blocks(A, t) {
     const n = (typeof A == "string" ? [{ type: "text", text: A }] : A).map((s) => s.type === "text" ? { type: "text", text: s.text || " " } : { type: "image", source: { type: "base64", media_type: s.mime, data: s.data } });
@@ -21516,7 +21524,8 @@ class QdA {
       });
       const c = await B.finalMessage().catch((ywE) => {
         if (A.signal?.aborted) return null;
-        throw ywSdk(ywE);
+        const ywRl = ywE?.error?.error;
+        throw ywRl?.type === "yw_relay" ? Object.assign(new Error(ywRl.message), { ywRelay: ywRl.ywRelay, ...ywRl.status ? { status: ywRl.status } : {} }) : ywSdk(ywE);
       });
       if (!c) return ywFl(), g;
       const E = c.usage;
