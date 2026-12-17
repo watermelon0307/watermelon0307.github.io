@@ -434,6 +434,7 @@ async function withModel() {
   await fr.click('.tp-noai [data-a="regen"]');
   const t1 = await toastText(fr);
   eq(t1, '重新生成好了', '按「重試」：這次寫好了');
+  await waitToastGone(fr);   // 這則提示留 2.6 秒；不等它消失，下面「重試還是失敗」會在跑得快的機器上讀到這一則
   await fr.waitForSelector('.tp-memos', { timeout: 15000 });
   t = await bodyText(fr);
   ok(/週末要買的/.test(t) && (await labels(fr)).ai >= 1 && !(await fr.$('.tp-noai')), '備忘錄換成 AI 寫的，標「AI 生成」', t.slice(0, 200));
