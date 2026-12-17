@@ -8,7 +8,19 @@
     v = Math.max(0, Math.min(1, +v || 0));
     return '<div class="an-meter' + (fr ? ' fr' : '') + '" role="meter" aria-label="' + label + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(v * 100) + '"><small>' + label + '</small><i><b style="transform:scaleX(' + v.toFixed(2) + ')"></b></i></div>';
   }
-  var ACT = { post: '發了動態', quote: '引用了貼文', comment: '留言給', like: '按讚給', follow: '追蹤了', join: '加入', leave: '離開', news: '報導', event: '發起活動', story: '更新了限時動態' };
+  var ACT = { post: '發了動態', quote: '引用了貼文', comment: '留言給', like: '按讚給', follow: '追蹤了', unfollow: '取消追蹤', join: '加入', leave: '退出', news: '報導', event: '發起活動', story: '更新了限時動態' };
+  // 「最近」一列的文字：社群寫出名字；不認得的動作不顯示英文代號
+  function logText(l) {
+    var t = l.target, g = t && t.kind === 'community', note = l.note ? '：' + l.note : '';
+    if (l.act === 'join' || l.act === 'leave') {
+      var verb = l.act === 'join' ? '加入' : '退出';
+      if (g) return verb + '社群「' + t.name + '」';
+      if (l.gone) return verb + '了一個社群（這個社群已經不在了）';
+      return l.note || (verb + ' ANGEL.NET');
+    }
+    if (l.act === 'post' && g) return '在社群「' + t.name + '」發了動態' + note;
+    return (ACT[l.act] || '有了新動作') + (t && !g ? ' ' + t.name : '') + note;
+  }
   function row(v, sub, extra) {
     return '<button type="button" class="an-row" data-a="profile" data-id="' + esc(v.id) + '">' + AN.av(v, 40) + '<span class="an-rm"><b>' + esc(v.name) + AN.badge(v) + '</b><small>' + esc(sub || '') + '</small></span>' + (extra || '') + svg(IC.chev) + '</button>';
   }
@@ -56,10 +68,10 @@
         }
         if (a.log && a.log.length) {
           h += '<section><div class="an-sec"><h2>最近</h2></div><ul class="an-log an-card" style="padding-top:6px;padding-bottom:6px">' + a.log.map(function (l) {
-            return '<li><span>' + esc(ACT[l.act] || l.act) + (l.target ? ' ' + esc(l.target.name) : '') + (l.note && l.act !== 'join' ? '：' + esc(l.note) : l.act === 'join' && !l.target ? ' ANGEL.NET' : '') + '</span><time>' + AN.when(l.at) + '</time></li>';
+            return '<li><span>' + esc(logText(l)) + '</span><time>' + AN.when(l.at) + '</time></li>';
           }).join('') + '</ul></section>';
         }
-        h += '<section><div class="an-sec"><h2>貼文</h2></div>' + (blocked ? '<p class="an-hint">封鎖中，不顯示貼文。</p>' : a.feed.length ? AN.listHTML(a.feed) : '<p class="an-hint">還沒有貼文。</p>') + '</section>';
+        h += '<section><div class="an-sec"><h2>貼文</h2></div>' + (blocked ? '<p class="an-hint">封鎖中，不顯示貼文。</p>' : a.feed.length ? AN.listHTML(a.feed) + AN.pageBtn('author', a.id, a, '載入更早的貼文') : '<p class="an-hint">還沒有貼文。</p>') + '</section>';
         box.innerHTML = h;
         const follow=box.querySelector('[data-op=follow]'), count=box.querySelector('[data-followers]');
         let target=!!a.followed, pending=false;
@@ -113,7 +125,7 @@
   AN.renderPeople = function (el) {
     return AN.api('/api/an/people').then(function (r) {
       var list = r.people || [];
-      if (!list.length) { el.innerHTML = AN.empty('還沒有其他帳號', '在餘溫建立或收藏角色後，他們會在這裡有自己的帳號。'); return; }
+      if (!list.length) { el.innerHTML = AN.empty('還沒有其他帳號', '在餘溫建立或收藏角色後，每位角色會在這裡有自己的帳號。'); return; }
       var g = [['我的角色', list.filter(function (a) { return a.mine; })], ['系統帳號', list.filter(function (a) { return a.sys; })], ['新霓市的居民', list.filter(function (a) { return !a.mine && !a.sys; })]];
       var h = '<p class="an-hint" style="margin-top:6px">除了你，這裡每個帳號都是 AI 角色，畫面上一律標「AI」；城市新聞是只整理真實事件的系統帳號。</p>';
       g.forEach(function (x) {
@@ -157,7 +169,7 @@
           '<div class="an-chips"><span class="an-chip">主題 · ' + esc(c.topic) + '</span><span class="an-chip">' + c.members.length + ' 位成員</span></div>' +
           '<div class="an-btns"><button type="button" class="an-btn sm' + (c.joined ? ' ghost' : '') + '" data-op="join">' + (c.joined ? '退出社群' : '加入社群') + '</button>' + (c.joined ? '<button type="button" class="an-btn sm" data-op="post">在這裡發文</button>' : '') + '</div></section>' +
           '<section><div class="an-sec"><h2>成員</h2></div><div class="an-rows">' + c.members.map(function (m) { return row(m, m.tag); }).join('') + '</div></section>' +
-          '<section><div class="an-sec"><h2>討論</h2></div>' + (c.posts.length ? AN.listHTML(c.posts) : '<p class="an-hint">還沒有討論。' + (c.joined ? '可以先開一串。' : '加入後就能在這裡發文。') + '</p>') + '</section>';
+          '<section><div class="an-sec"><h2>討論</h2></div>' + (c.posts.length ? AN.listHTML(c.posts) + AN.pageBtn('community', c.id, c, '載入更早的討論') : '<p class="an-hint">還沒有討論。' + (c.joined ? '可以先開一串。' : '加入後就能在這裡發文。') + '</p>') + '</section>';
         box.querySelectorAll('[data-op]').forEach(function (b) {
           b.addEventListener('click', function () {
             if (b.getAttribute('data-op') === 'post') { AN.compose({ community: c.id, done: function () { if (box.isConnected) load(); } }); return; }

@@ -182,6 +182,49 @@
   });
   AN.on('home', function () { if (W.back) W.back(); else location.href = 'Home.dc.html'; });
 
+  // ---------- 共用分頁：個人頁的貼文、社群的討論 ----------
+  // 後端每頁回 more／moreId（yw-angel.js 的 cursorOf 驗證），這裡原樣帶回 /api/an/feed，不解析。
+  // 只接在同一個 section 的 .an-list 後面；已經在畫面上的貼文不再加一次，頁面重畫後晚到的回應直接丟掉。
+  var PAGE_KEYS = { author: 1, community: 1 };
+  AN.pageBtn = function (k, id, r, label) {
+    if (!r || !r.more || !PAGE_KEYS[k]) return '';
+    return '<button type="button" class="an-btn ghost sm an-more" data-a="page" data-k="' + k + '" data-id="' + AN.esc(id) + '" data-before="' + AN.esc(String(r.more)) +
+      '" data-cursor="' + AN.esc(r.moreId || '') + '" data-label="' + AN.esc(label) + '">' + AN.esc(label) + '</button>';
+  };
+  AN.on('page', function (btn) {
+    var k = btn.getAttribute('data-k'), sec = btn.closest('section'), list = sec && sec.querySelector('.an-list');
+    if (btn.getAttribute('aria-busy') === 'true' || !list || !PAGE_KEYS[k]) return;
+    var before = btn.getAttribute('data-before'), cursor = btn.getAttribute('data-cursor') || '', label = btn.getAttribute('data-label') || '載入更早的';
+    var current = function () { return btn.isConnected && list.isConnected && btn.getAttribute('data-before') === before && (btn.getAttribute('data-cursor') || '') === cursor; };
+    btn.setAttribute('aria-busy', 'true');
+    btn.textContent = '載入中…';
+    AN.api('/api/an/feed?' + k + '=' + encodeURIComponent(btn.getAttribute('data-id')) + '&before=' + encodeURIComponent(before) + '&beforeId=' + encodeURIComponent(cursor)).then(function (r) {
+      if (!current()) return;
+      var have = new Set(Array.prototype.map.call(list.children, function (x) { return x.getAttribute('data-post'); }));
+      var fresh = (r.posts || []).filter(function (p) { return p && !have.has(p.id); });
+      AN.remember(fresh);
+      list.insertAdjacentHTML('beforeend', fresh.map(function (p) { return AN.postHTML(p); }).join(''));
+      if (r.more && (String(r.more) !== before || (r.moreId || '') !== cursor)) {
+        btn.setAttribute('data-before', String(r.more));
+        btn.setAttribute('data-cursor', r.moreId || '');
+        btn.textContent = label;
+      } else {
+        var had = document.activeElement === btn, end = document.createElement('p');
+        end.className = 'an-hint an-end'; end.tabIndex = -1; end.textContent = '沒有更早的了';
+        btn.replaceWith(end);
+        if (had) try { end.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
+      }
+    }).catch(function (e) {
+      if (!current()) return;
+      btn.textContent = e && e.kind === 'bad' ? label : '再試一次';
+      AN.toast('沒有載入：' + AN.why(e));
+    }).finally(function () {
+      btn.removeAttribute('aria-busy');
+      // 等待中疊了別的抽屜（這一頁暫時拿下來）：回來時按鈕恢復原樣，可以再按一次
+      if (btn.textContent === '載入中…') btn.textContent = label;
+    });
+  });
+
   // 確認框（刪除、封鎖這種收不回來的動作）
   AN.confirm = function (title, desc, yes, danger) {
     return new Promise(function (res) {

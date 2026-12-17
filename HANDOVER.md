@@ -399,6 +399,17 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 測試：`node tools/device-test/run.js angel`（清理、計費常數、各種錯誤的橫幅文字與按鈕）、`PERF_ONLY=angel node tools/perf-test/perf.mjs`（真的瀏覽器：沒有模型、402 額度用完、送出後斷線三種橫幅，手機 390×844 和平板 820×1180 截圖）。兩個都加進 `.github/workflows/check.yml`。
 - 遷移：沒有改資料表；新增一個設定鍵 `an:prune`（`rollback()` 本來就會刪 `an:%`）。回滾：還原程式即可（舊程式不讀 `an:prune`、`an:st.fail`，會忽略）。
 
+## 7p2. ANGEL.NET 2：個人頁、社群討論可以載入更早的；「最近」寫出社群名字（2026-12-17）
+
+- **共用分頁游標**：`yw-angel.js` 的 `feed()` 每頁回 `more`（最後一則的時間）和 `moreId`（最後一則的 id），依 `(created_at, id)` 由新到舊排，下一頁只取比游標舊的：翻頁途中有新貼文不會重複、同一毫秒的也不會漏（新貼文要重新打開才在最上面）。`account()` 和 `community()` 以前只回最新 20 則就沒了，現在一起回 `more`／`moreId`。之後的空間、角色主頁、社團（N3 以後）直接用同一個游標。
+- **游標在後端驗證**（`cursorOf`）：時間要是正整數、id 只能是 `[A-Za-z0-9_.:-]`、最長 80 字、只有 id 沒有時間都算不合格 → 回 400「載入更早的內容時，位置資料不對…」，不會默默從第一頁重來。只有時間的舊游標照舊接受。以前「時間比現在晚就丟掉 id」的規則拿掉了（手機時間被調回去時會漏同毫秒的貼文）。
+- **路由**（`index.app.js` 的 `ywAnApp`）：`GET /api/an/feed` 多收 `community`，before／beforeId 原樣交給引擎，改用 `out()`（不合格回 400）；`GET /api/an/community/:id` 多轉 `beforeId`。
+- **畫面**：`os/angel/an-core.js` 的 `AN.pageBtn`＋動作 `page`（個人頁「載入更早的貼文」、社群「載入更早的討論」，呼叫 `/api/an/feed?author=`／`?community=`）。游標原樣帶回不解析；已經在畫面上的不再加；頁面重畫、或載入中疊上別的抽屜時，晚到的回應丟掉，回來後按鈕恢復可以再按；讀完顯示「沒有更早的了」。`.an-more` 加了 `min-height: 44px`（動態分頁的按鈕也一起變 44px）。
+- **「最近」**（`an-people.js` 的 `logText`）：加入／退出顯示「加入社群「攝影同好」」「退出社群「攝影同好」」（`account()` 對 join／leave／post 的 target 另查 `an_communities`，回 `{kind:'community', id, name}`）；在社群發文寫社群名字；社群已經不在時照實說（`gone`）；`unfollow` →「取消追蹤」；不認得的動作不再顯示英文代號。角色建立帳號那列「加入 ANGEL.NET」照舊。
+- **設定頁**：「讓角色在聊天時知道這裡的事」的說明改成和 `ctxFor` 一致（你發起的活動名稱、TA 或 TA 熟人參加的活動、TA 自己最近發的貼文；你其他的貼文和留言不會帶進去；生成暫停時也不帶）。以前寫「你的公開貼文、他參加的活動」，和實作不符又用了「他」。
+- 測試：`node tools/device-test/run.js angel`（社群 45 則、個人頁 45 則各三頁讀完不重複不漏，翻頁途中進新貼文；靜音／封鎖；7 種不合格游標回 400；「最近」的社群名字、取消追蹤、沒有英文和他／她；設定文案）、`PERF_ONLY=angel node tools/perf-test/perf.mjs`（真的瀏覽器：你 75 則同毫秒貼文的個人頁、社群 45 則、途中發新貼文、竄改游標、載入中疊抽屜，手機和平板截圖、按鈕 44px、沒有橫向捲動）。兩支本來就在 `.github/workflows/check.yml`。
+- 遷移：沒有（不改資料表、不加設定鍵）。回滾：還原這個提交即可；舊畫面不讀 `more`／`moreId`；換版途中新畫面配到舊後端時，舊的 `account()`／`community()` 不回 `more`，「載入更早的」按鈕不會出現，不會拿到錯的貼文。
+
 ## 7q. 舊版社團：成員不再用範本句冒充，朋友圈入口改到新版（2026-12-17）
 
 - **朋友圈**（`os/Moments.dc.html`）：

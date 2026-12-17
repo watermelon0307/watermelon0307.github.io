@@ -35,7 +35,7 @@
       '</div></section>' +
       '<section><div class="an-sec"><h2>隱私</h2></div><div class="an-rows">' +
       '<div class="an-row col"><span class="an-rm"><b>發文預設誰看得到</b><small>每則貼文發的時候還可以再改。</small></span><div class="an-seg" role="group" aria-label="預設可見範圍">' + Object.keys(VIS).map(function (k) { return '<button type="button" data-vis="' + k + '" aria-pressed="' + (c.vis === k) + '">' + VIS[k] + '</button>'; }).join('') + '</div></div>' +
-      sw('ctx', c.ctx, '讓角色在聊天時知道這裡的事', '開著時，和角色聊天會帶上最多三行 TA 在 ANGEL.NET 看得到的事（例如你的公開貼文、他參加的活動）；關掉就完全不帶。') +
+      sw('ctx', c.ctx, '讓角色在聊天時知道這裡的事', '開著時，和角色聊天會帶上最多三行 ANGEL.NET 的近況：你發起的活動名稱、TA 或 TA 熟人參加的活動、TA 自己最近發的貼文。你其他的貼文和留言不會帶進去。關掉，或生成頻率暫停時，就完全不帶。') +
       '</div></section>' +
       '<section><div class="an-sec"><h2>封鎖與靜音</h2></div><div class="an-rows" data-bl><div class="an-row"><span class="an-hint">載入中…</span></div></div></section>' +
       '<section><div class="an-sec"><h2>資料</h2></div><div class="an-rows">' +
