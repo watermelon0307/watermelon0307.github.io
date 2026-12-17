@@ -224,6 +224,9 @@
       lastAt: settings.lastNudgeAt,
     }, Date.now());
     if (!allowed) return false;
+    // 一鍵暫停所有自主活動中（os/Proactive.html）：TA 不自己點歌；你按「請 TA 推薦」照常
+    const paused = await fetch("/api/autonomy/pause").then(r => (r.ok ? r.json() : null)).then(j => !!(j && j.paused), () => false);
+    if (paused) return false;
     return request("recommend", true);
   }
 

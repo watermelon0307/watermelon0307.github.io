@@ -4,14 +4,19 @@
  *   每位角色：allow（＝!data.proactiveOff，跟角色設定、聊天設定是同一個開關）、cap 每天最多幾則（null＝預設）、callOff 不主動打電話
  *   aiChats：角色之間私下聊天（跟「設定 → 陪伴」那一列同步：使用者資料 aiChats＋localStorage warmth.settings.priv）
  * 省多少：用每位角色的每天次數上限估（主動訊息）＋每位大約 2 次（動態、留言、生活紀錄），寫「大約」。
- * 角色名、頭像網址一律當純文字／屬性值跳脫（esc）。 */
+ * 角色名、頭像網址一律當純文字／屬性值跳脫（esc）。
+ * 最上面「暫停所有自主活動」（2026-12-17）：GET／PUT /api/autonomy/pause（index.app.js 的 ywPauseSet／ywPauseView）。
+ *   一次停：主動聯絡總開關→全部都不要、ANGEL.NET 生成→暫停、世界頻道→暫停、舊版動態廣場的世界回合→關，排好的主動工作取消；
+ *   外殼的 TA 設的鬧鐘不響、TA 的手機動作一律先問（os/phone-agent.js）、音樂陪伴不自己點歌。「恢復」還原暫停前的每一項，不補發。
+ *   暫停中總開關三選一不能改（先恢復）；每位角色自己的開關照常可以改，恢復時不會動到。
+ *   下面「今天的背景 AI 用量」是用量紀錄（usage 表）今天 00:00 起各功能的次數，只記真的模型；沒有就照實說沒有。 */
 (function () {
   'use strict';
   var W = window.WOS;
   var view = document.getElementById('pvview'), toastEl = document.getElementById('pvtoast');
   if (!W || !view) return;
   var EXTRA = 2;   // 每位角色每天除了主動訊息以外，大約還會在背景用幾次（動態、留言、生活紀錄、早晚安）
-  var S = { v: null, err: '', busy: '', focus: '' };
+  var S = { v: null, err: '', busy: '', focus: '', pause: null, pauseErr: '' };
   try { var m = /(?:^|[#&])c=([^&]+)/.exec(location.hash || ''); if (m) S.focus = decodeURIComponent(m[1]); } catch (e) { S.focus = ''; }
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -24,6 +29,7 @@
   function clearPrivateView() {
     detached = true;
     S.v = null;
+    S.pause = null;
     S.quietDraft = null;
     S.query = '';
     S.err = '';
@@ -196,6 +202,111 @@
   }
   view.addEventListener('input',editHours);
   view.addEventListener('change',editHours);
+  // ---------- 暫停所有自主活動 ----------
+  const MODE_NAME = { all: '都可以', chatted: '只有我主動聊過的角色', none: '全部都不要' };
+  const SRC = {
+    mode: { n: '誰可以主動找你', v: (x) => MODE_NAME[x] || x },
+    angel: { n: 'ANGEL.NET 自己發文', v: (x) => ({ off: '暫停', low: '少', normal: '一般', high: '多' })[x] || x },
+    world: { n: '世界頻道', v: (x) => (x ? '暫停' : '開著') },
+    legacy: { n: '舊版動態廣場的世界回合', v: (x) => (x ? '開著' : '關著') }
+  };
+  // TA 幫你設的鬧鐘在外殼（os/phone-agent.js，這台裝置）：還沒到、沒關掉的
+  function taAlarms() {
+    try {
+      const A = window.top && window.top.YWPhoneAgent, now = Date.now();
+      const list = A && typeof A.alarms === 'function' ? A.alarms() : [];
+      return list.filter((a) => a && !a.off && Number(a.at) > now).sort((x, y) => x.at - y.at);
+    } catch (e) { return []; }
+  }
+  function when(at) {
+    const d = new Date(at), now = new Date(S.v ? S.v.now : Date.now());
+    return (day(d) === day(now) ? '今天 ' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + clock(d);
+  }
+  const PAUSE_STOP = [
+    ['每位角色主動找你的事', '主動訊息、來電、發動態和留言、串門、角色之間私下聊天、寫信、留紙條、每天的生活紀錄（同下面「禁止之後，這些會停」），排好的也一起取消'],
+    ['ANGEL.NET', '帳號們不再自己發文、按讚、更新限時動態'],
+    ['世界頻道', '整個停下來，暫停時你也不能在那裡說話'],
+    ['TA 幫你設的鬧鐘', '到點不響，恢復之後也不補響'],
+    ['TA 自己點歌、操作手機', '音樂陪伴不會自己推薦歌；TA 回覆裡的手機動作一律先問你']
+  ];
+  const PAUSE_KEEP = '你傳訊息、打電話，TA 照常回；你自己設的鬧鐘、提醒、叫醒電話、約會、監督計畫、夜間門禁照常';
+  function pausePanel() {
+    const P = S.pause, busy = S.busy === 'pause';
+    if (!P) return S.pauseErr ? '<section class="pv-pause"><p class="pv-pz-err">' + esc(S.pauseErr) + '</p>' +
+      '<button type="button" class="pv-pz-btn ghost" data-b="pause-reload">再讀一次</button></section>' : '';
+    const alarms = taAlarms(), held = (P.sources || []).filter((x) => x.k !== 'legacy' || x.prev || x.now);
+    let h = '<section class="pv-pause' + (P.paused ? ' on' : '') + '" aria-labelledby="pv-pz-h">' +
+      '<div class="pv-pz-top"><span class="pv-pz-ic" aria-hidden="true">' +
+      (P.paused ? '<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M10 9v6M14 9v6"/></svg>') +
+      '</span><span class="pv-tx"><b id="pv-pz-h">' + (P.paused ? '所有自主活動已暫停' : '暫停所有自主活動') + '</b><small>' +
+      (P.paused ? esc('從 ' + when(P.at) + ' 起 · 暫停期間的不會補發') : 'TA 們先停下來，不自己傳訊息、打電話、發動態、寫生活紀錄；ANGEL.NET、世界頻道也停。你傳訊息，TA 照常回。') +
+      '</small></span></div>';
+    if (P.paused) {
+      h += '<ul class="pv-pz-list">' + held.map((x) => {
+        const n = SRC[x.k] || { n: x.k, v: String }, same = x.prev === x.now;
+        return '<li><span>' + esc(n.n) + '</span><b>' + (x.held ? esc(n.v(x.now)) + (same ? '' : '<small>恢復後：' + esc(n.v(x.prev)) + '</small>') :
+          esc(n.v(x.now)) + '<small class="warn">你暫停時自己改了，照你改的在跑</small>') + '</b></li>';
+      }).join('') +
+        (alarms.length ? '<li><span>TA 幫你設的鬧鐘</span><b>' + alarms.length + ' 個不會響<small>下一個 ' + esc(when(alarms[0].at)) + '</small></b></li>' : '') + '</ul>' +
+        '<button type="button" class="pv-pz-btn" data-b="resume"' + (busy ? ' disabled aria-busy="true"' : '') + '>' + (busy ? '恢復中…' : '恢復') + '</button>' +
+        '<p class="pv-pz-fine">恢復後每一項回到暫停前的設定，每位角色自己的開關不會變。</p>';
+    } else {
+      h += '<button type="button" class="pv-pz-btn" data-b="pause"' + (busy ? ' disabled aria-busy="true"' : '') + '>' + (busy ? '暫停中…' : '暫停所有自主活動') + '</button>' +
+        (alarms.length ? '<p class="pv-pz-fine">TA 幫你設的 ' + alarms.length + ' 個鬧鐘（下一個 ' + esc(when(alarms[0].at)) + '）暫停時不會響；你自己設的照常。</p>' : '');
+    }
+    h += '<details class="pv-help" data-help="pause"' + (view.querySelector('[data-help="pause"]')?.open ? ' open' : '') + '><summary>會停哪些、哪些照常</summary><div class="pv-list">' +
+      PAUSE_STOP.map((x) => '<div class="pv-li"><span class="pv-dot no" aria-hidden="true"></span><span><b>' + esc(x[0]) + '</b><small>' + esc(x[1]) + '</small></span></div>').join('') +
+      '<div class="pv-li"><span class="pv-dot ok" aria-hidden="true"></span><span><b>照常</b><small>' + esc(PAUSE_KEEP) + '</small></span></div></div>' +
+      (alarms.length ? '<button type="button" class="pv-link" data-b="go" data-v="Clock.dc.html"><span class="pv-tx"><b>打開時鐘</b><small>看 TA 設的鬧鐘；要照常響，可以自己設一個一樣的</small></span>' + svg('M9 6l6 6-6 6') + '</button>' : '') +
+      '</details></section>';
+    return h;
+  }
+  function usagePanel() {
+    const U = S.pause && S.pause.usage;
+    if (!U) return '';
+    let h = '<section class="pv-sec pv-use" aria-labelledby="pv-use-h"><div class="pv-h"><b id="pv-use-h">今天的背景 AI 用量</b><em class="pv-tag">依資料整理</em></div>';
+    h += U.items.length ? '<div class="pv-card pv-list">' + U.items.map((x) => '<div class="pv-urow"><span>' + esc(x.label) + '</span><b>' + x.n + ' 次</b></div>').join('') +
+      '<div class="pv-urow sum"><span>合計</span><b>' + U.total + ' 次</b></div></div>' :
+      '<div class="pv-card"><p class="pv-empty">今天還沒有背景 AI 呼叫。</p></div>';
+    h += '<p class="pv-note">這台裝置的用量紀錄，今天 00:00 起，只算真的送到模型的請求。' +
+      (U.foreground ? '你自己開始的聊天、通話、遊戲今天 ' + U.foreground + ' 次，沒有算在上面。' : '你自己開始的聊天、通話、遊戲不算在上面。') + '</p></section>';
+    return h;
+  }
+  function loadPause() {
+    if (detached) return Promise.resolve();
+    const owner = W.draftOwner?.();
+    return W.api('/api/autonomy/pause?usage=1').then((r) => {
+      if (detached || owner !== W.draftOwner?.()) return;
+      if (r && typeof r.paused === 'boolean') { S.pause = r; S.pauseErr = ''; }
+    }, (e) => {
+      if (detached) return;
+      S.pause = null;
+      S.pauseErr = e && e.message === 'offline' ? '請從 WARMTH OS 裡打開這一頁，才能暫停所有自主活動' : '讀不到暫停狀態：' + (e && e.message || '連線失敗');
+    });
+  }
+  function setPause(on) {
+    if (detached || S.busy) return;
+    const owner = W.draftOwner?.();
+    S.busy = 'pause'; render();
+    W.api('/api/autonomy/pause', { method: 'PUT', body: { paused: on } }).then((r) => {
+      S.busy = '';
+      if (detached) return;
+      if (owner !== W.draftOwner?.()) { toast('帳號或設定已變動，請重新核對'); return; }
+      S.pause = r;
+      // 外殼：TA 設的鬧鐘、推播排程馬上跟著改（不等下一輪）
+      try { window.top.YWPhoneAgent?.readPause?.(); } catch (e) { /* 略過 */ }
+      try { window.top.YWPushSched?.run?.(); } catch (e) { /* 略過 */ }
+      const kept = (r.kept || []).map((k) => (SRC[k] || { n: k }).n);
+      toast(on ? '所有自主活動都暫停了。你傳訊息，TA 照常回' :
+        '恢復了，回到暫停前的設定' + (kept.length ? '（' + kept.join('、') + '照你暫停時改的）' : ''));
+      return load();
+    }, (e) => {
+      S.busy = '';
+      if (detached) return;
+      render();
+      toast('沒有' + (on ? '暫停' : '恢復') + '成功：' + (e && e.message || '連線失敗，請再試一次'));
+    });
+  }
   function row(c, mode) {
     var st = stateOf(c, mode), cls = 'pv-row' + (st.ok ? ' ok' : ' no') + (st.wait ? ' wait' : '') + (S.focus === c.id ? ' focus' : '');
     var h = '<div class="' + cls + '" data-cid="' + esc(c.id) + '"><div class="pv-rh">' + av(c) +
@@ -266,21 +377,23 @@
     const tips=[];
     if (mode==='all' && options.chatted.x<now.x) tips.push('限聊過的角色，每天大約少 '+(now.x-options.chatted.x)+' 次');
     if (now.x>0) tips.push('全部關掉，每天大約少 '+now.x+' 次');
-    let h='<section class="pv-hero">'+envelope+
+    const locked=!!(S.pause && S.pause.paused);
+    let h=pausePanel()+'<section class="pv-hero">'+envelope+
       '<div class="pv-summary" role="status"><p class="pv-k">主動聯絡權限</p><p class="pv-big"><b>'+now.n+'</b> 位角色已獲准</p>'+
       '<p class="pv-sub">'+(now.n?'每天大約最多 <b>'+now.x+'</b> 次 AI 呼叫':mode==='none'?'已暫停主動聯絡':'目前沒有符合條件的角色')+'</p></div>'+
       '<details class="pv-help" data-help="usage"'+opened('usage')+'><summary>用量怎麼算</summary>'+
       '<p class="pv-fine">依每日聯絡上限估算，另加每位約 '+EXTRA+' 次動態、留言和生活紀錄。實際用量依模型及背景活動而異。</p>'+
-      (tips.length?'<p class="pv-save">'+tips.map(esc).join('。<br>')+'。</p>':'')+'</details></section>';
+      (tips.length?'<p class="pv-save">'+tips.map(esc).join('。<br>')+'。</p>':'')+'</details></section>'+usagePanel();
     h+='<div class="pv-policy"><section class="pv-sec"><div class="pv-h"><b>聯絡範圍</b></div>'+
       '<div class="pv-modes" role="radiogroup" aria-label="誰可以主動找你">';
     for(const m of MODES) {
       const chosen=mode===m.k, e=options[m.k];
-      h+='<button type="button" role="radio" class="pv-mode" data-b="mode" data-v="'+m.k+'" aria-checked="'+chosen+'" tabindex="'+(chosen?0:-1)+'">'+
-        '<i aria-hidden="true"></i><span class="pv-mt"><b>'+esc(m.n)+(m.tag?'<em>'+esc(m.tag)+'</em>':'')+'</b><small>'+esc(m.s)+'</small></span>'+
+      h+='<button type="button" role="radio" class="pv-mode" data-b="mode" data-v="'+m.k+'" aria-checked="'+chosen+'" tabindex="'+(chosen?0:-1)+'"'+
+        (locked?' aria-disabled="true"':'')+'><i aria-hidden="true"></i><span class="pv-mt"><b>'+esc(m.n)+(m.tag?'<em>'+esc(m.tag)+'</em>':'')+'</b><small>'+esc(m.s)+'</small></span>'+
         (m.k==='none'?'':'<small class="pv-me">'+e.n+' 位</small>')+'</button>';
     }
-    h+='</div><details class="pv-help" data-help="chatted"'+opened('chatted')+'><summary>哪些對話算我主動聊過</summary>'+
+    h+='</div>'+(locked?'<p class="pv-note pv-lock">所有自主活動暫停中，這裡固定是「全部都不要」。按最上面的「恢復」就回到暫停前的選擇。</p>':'')+
+      '<details class="pv-help" data-help="chatted"'+opened('chatted')+'><summary>哪些對話算我主動聊過</summary>'+
       '<p class="pv-note">你在一對一聊天中親自傳過至少一則訊息才算。角色的開場白、系統訊息、戳一戳、群組和匯入的記錄都不算。清空聊天之後要重新傳一則。</p></details></section>';
     h+=quietPanel(v.quiet)+'</div>';
     h+='<section class="pv-sec pv-people" aria-labelledby="pv-people"><div class="pv-h"><b id="pv-people" tabindex="-1">角色名單 · '+list.length+' 位</b>'+
@@ -324,7 +437,8 @@
 
   function load() {
     if (detached) return;
-    return window.YWPreferences.proactive().then(function (result) {
+    return Promise.all([window.YWPreferences.proactive(), loadPause()]).then(function (all) {
+      var result = all[0];
       if (!detached && !result.stale) { S.v = result.data; S.err = ''; render(); }
     }).catch(function (e) { S.err = e && e.message === 'offline' ? '請從 WARMTH OS 裡打開這一頁' : '讀不到設定：' + (e && e.message || ''); render(); });
   }
@@ -352,7 +466,14 @@
     else if (k === 'save-time') saveHours(false);
     else if (k === 'undo-time') { S.quietDraft=null; render(); }
     else if (k === 'refresh') load();
-    else if (k === 'mode') { var v = b.getAttribute('data-v'); if (S.v && v !== S.v.mode) put({ mode: v }, MODE_MSG[v]); }
+    else if (k === 'pause') setPause(true);
+    else if (k === 'resume') setPause(false);
+    else if (k === 'pause-reload') load();
+    else if (k === 'mode') {
+      var v = b.getAttribute('data-v');
+      if (S.pause && S.pause.paused) { if (v !== 'none') toast('所有自主活動暫停中：先按最上面的「恢復」'); return; }
+      if (S.v && v !== S.v.mode) put({ mode: v }, MODE_MSG[v]);
+    }
     else if (k === 'one') { var c = chOf(id); if (c) put({ chars: [{ id: id, allow: !c.allow }] }, (c.allow ? '不讓 ' : '允許 ') + c.name + (c.allow ? ' 主動找你了' : ' 主動找你')); }
     else if (k === 'all-on' || k === 'all-off') {
       if (normalize(S.query)) return;

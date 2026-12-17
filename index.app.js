@@ -24876,7 +24876,128 @@ function ywInitView(e) {
       used,remaining,nextAt,voiceAllowed:!!rs.voice};
   });
   return {mode,chars,capDefault:T.dailyCap,capMax:T.dailyCapMax,freeMax:YW_PRO_FREE_MAX,
-    aiChats:u.aiChats!==false,now:at,quiet:{...quiet,active:!!until,until:Number.isFinite(until)?until:null}};
+    aiChats:u.aiChats!==false,now:at,quiet:{...quiet,active:!!until,until:Number.isFinite(until)?until:null},
+    pause:{paused:ywPaused(e),at:ywPausedAt(e)||null}};
+}
+/* ── 一鍵暫停所有自主活動（2026-12-17；os/Proactive.html 最上面；GET／PUT /api/autonomy/pause）──────────
+   設定鍵 yw:pauseAll＝{ at, prev }（資料庫設定：每個身分自己一份，跟著雲端存檔走）。有這個鍵＝暫停中，ywPaused() 回 true。
+   暫停一次做完（同一個交易）：主動聯絡總開關 yw:initMode→none（所有問 ywInitOff 的事一起停：主動訊息、早安晚安、關心、追問約定、
+     節日、送禮、主動來電、自己發動態／留言、熟人留言、留紙條、感知叫醒、串門、角色之間私下聊天、寫信、情侶空間邀請、每天的生活紀錄）、
+     ANGEL.NET 生成頻率 an:cfg.freq→off、世界頻道 social:cfg.paused→true、舊版動態廣場的世界回合 angel:auto.on→false；
+     接著 ywInitSweep 取消排好的主動工作（送出 AI 請求前就取消，last_error＝init），叫停正在進行的「自己去串門」。
+   prev 記每一項暫停前「存著的原值」（沒存過＝had:false，恢復時把那一欄拿掉，回到原本的預設）。不動任何一位角色自己的設定。
+   恢復：每一項只有「現在還是暫停設的值」才還原成 prev；暫停期間你在別處自己改過的，照你改的留著。
+   不補發：取消的工作不復活；世界頻道、舊版世界回合從恢復那一刻起算；TA 的生活停在按下暫停那一刻（KwA），恢復時從恢復那一刻接著過，
+     暫停那晚的夢不補做（ywPauseThaw）。
+   之後的自動行為（直播自動開播、電台、社團、控制中心）先問 ywPaused(ctx 或 db)。 */
+const ywPauseKey = "yw:pauseAll";
+// [key, 欄位（null＝整個值）, 暫停時設成什麼, 沒存過時的預設值]
+const ywPauseSrc = {
+  mode: ["yw:initMode", null, "none", "all"],
+  angel: ["an:cfg", "freq", "off", "normal"],
+  world: ["social:cfg", "paused", true, false],
+  legacy: ["angel:auto", "on", false, false]
+};
+function ywPauseDb(e) { return e && e.db ? e.db : e; }
+function ywPauseRec(e) {
+  const db = ywPauseDb(e), r = db ? db.getSetting(ywPauseKey, null) : null;
+  return r && typeof r === "object" && !Array.isArray(r) && Number.isFinite(r.at) && r.prev && typeof r.prev === "object" ? r : null;
+}
+function ywPaused(e) { return !!ywPauseRec(e); }
+function ywPausedAt(e) { return ywPauseRec(e)?.at ?? 0; }
+// 讀一項現在存著的值：{ had, v }（had＝資料庫裡真的有這一欄）
+function ywPauseRead(db, k) {
+  const [key, field] = ywPauseSrc[k], row = db.get("SELECT value FROM settings WHERE key = ?", key);
+  const v = row ? st(row.value, undefined) : undefined;
+  if (field === null) return { had: v !== undefined, v };
+  return v && typeof v === "object" && !Array.isArray(v) && Object.hasOwn(v, field) ? { had: true, v: v[field] } : { had: false, v: undefined };
+}
+function ywPauseWrite(db, k, had, v) {
+  const [key, field] = ywPauseSrc[k];
+  if (field === null) {
+    if (had) db.setSetting(key, v); else db.run("DELETE FROM settings WHERE key = ?", key);
+    return;
+  }
+  const cur = db.getSetting(key, null), obj = cur && typeof cur === "object" && !Array.isArray(cur) ? { ...cur } : {};
+  if (had) obj[field] = v; else delete obj[field];
+  if (Object.keys(obj).length) db.setSetting(key, obj); else db.run("DELETE FROM settings WHERE key = ?", key);
+}
+// 這一項現在實際生效的值（沒存過就是預設）
+function ywPauseEff(db, k) {
+  const r = ywPauseRead(db, k), [, , , def] = ywPauseSrc[k];
+  if (k === "mode") return r.v === "all" || r.v === "chatted" ? r.v : r.had ? "none" : def;
+  if (k === "angel") return ["off", "low", "normal", "high"].includes(r.v) ? r.v : def;
+  return r.v === !def ? r.v : def;
+}
+const ywPauseHeld = (db, k) => ywPauseEff(db, k) === ywPauseSrc[k][2];
+// 今天的背景 AI 用量（usage 表，用量頁讀的同一份；只有真的模型會記）。你自己開始的（聊天、通話、遊戲…）另外算一個總數
+const ywPauseFg = new Set(["chat", "group", "call", "poke", "persona", "distill", "outfit", "vocab", "privacy", "phone", "diary", "pet"]);
+const ywPauseLabel = { social: "世界頻道", visit: "串門" };
+function ywPauseUsage(e) {
+  const now = e.now(), from = new Date(now);
+  from.setHours(0, 0, 0, 0);
+  const items = [];
+  let fg = 0;
+  for (const r of e.db.all("SELECT purpose, COUNT(*) AS n FROM usage WHERE at >= ? AND at <= ? GROUP BY purpose", from.getTime(), now.getTime())) {
+    const tag = String(r.purpose || ""), n = Number(r.n) || 0;
+    if (!n) continue;
+    if (ywPauseFg.has(tag) || tag.startsWith("neon_")) { fg += n; continue; }
+    const label = Object.hasOwn(SyA, tag) ? SyA[tag] : Object.hasOwn(ywPauseLabel, tag) ? ywPauseLabel[tag] : `其他（${tag || "未標示"}）`;
+    items.push({ tag, label, n });
+  }
+  items.sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
+  return { from: from.getTime(), items, total: items.reduce((s, x) => s + x.n, 0), foreground: fg };
+}
+function ywPauseView(e, usage) {
+  const db = e.db, rec = ywPauseRec(e);
+  const src = Object.keys(ywPauseSrc).map(k => {
+    const p = rec?.prev?.[k];
+    return { k, now: ywPauseEff(db, k), held: ywPauseHeld(db, k), prev: p ? (p.had ? p.v : ywPauseSrc[k][3]) : null };
+  });
+  return { paused: !!rec, at: rec ? rec.at : null, sources: src, ...(usage ? { usage: ywPauseUsage(e) } : {}) };
+}
+// 恢復時：TA 的生活從現在接著過，不補暫停那段（足跡、作品、夢都不補做）
+function ywPauseThaw(e, now) {
+  e.db.run(`UPDATE inner_state SET data = json_set(data,
+      '$.life.steppedAt', MAX(COALESCE(json_extract(data,'$.life.steppedAt'),0), ?),
+      '$.dreamTriedAt', MAX(COALESCE(json_extract(data,'$.dreamTriedAt'),0), ?))
+    WHERE json_valid(data) AND json_type(data,'$.life') = 'object'`, now, now);
+}
+function ywPauseSet(e, on) {
+  const db = e.db, rec = ywPauseRec(e), now = e.now().getTime();
+  if (on) {
+    if (rec) return { changed: false };   // 已經暫停：不能用「暫停」蓋掉原本記下的 prev
+    const prev = {};
+    for (const k of Object.keys(ywPauseSrc)) prev[k] = ywPauseRead(db, k);
+    db.tx(() => {
+      for (const k of Object.keys(ywPauseSrc)) ywPauseWrite(db, k, true, ywPauseSrc[k][2]);
+      db.setSetting(ywPauseKey, { at: now, prev: Object.fromEntries(Object.entries(prev).map(([k, p]) => [k, p.had ? { had: true, v: p.v } : { had: false }])) });
+    });
+    try { ywInitSweep(e); } catch (x) { console.warn("[pause] sweep", x); }
+    if (ywVisitCur && ywVisitCur.by === "auto" && !ywVisitCur.stop) {   // 正在「自己去串門」：叫停（你按的那種照常）
+      ywVisitCur.stop = true;
+      try { e.bus.publish({ type: "visit", ...ywVisitPub(ywVisitCur), st: "stopping" }); } catch { /* 略過 */ }
+    }
+    return { changed: true };
+  }
+  if (!rec) return { changed: false, kept: [] };
+  const kept = [];
+  db.tx(() => {
+    for (const k of Object.keys(ywPauseSrc)) {
+      if (!ywPauseHeld(db, k)) { kept.push(k); continue; }   // 暫停期間你自己改過：照你改的
+      const p = rec.prev[k] || { had: false };
+      ywPauseWrite(db, k, !!p.had, p.v);
+      if (k === "world" && ywPauseEff(db, k) === false) db.setSetting("social:state", { ...ywSocSt(e), at: now });   // 世界從現在起算，不補暫停那段
+      if (k === "legacy" && ywPauseEff(db, k) === true) {
+        const t = db.getSetting("angel:tick", null);
+        if (t && typeof t === "object") db.setSetting("angel:tick", { ...t, last: Math.max(Number(t.last) || 0, now) });
+      }
+    }
+    ywPauseThaw(e, now);
+    db.run("DELETE FROM settings WHERE key = ?", ywPauseKey);
+  });
+  try { ywInitSweep(e); } catch (x) { console.warn("[pause] sweep", x); }   // 依還原後的設定重新排下一次（從現在往後排，不補）
+  return { changed: true, kept };
 }
 // 動態（朋友圈、ANGEL.NET、推薦）：拉黑（有勾「同時隱藏動態與推薦」）、被拉黑、取消關注、隱藏、刪除好友
 function ywRelFeedOff(e, ch) {
@@ -29674,6 +29795,11 @@ function WwA(e) {
   i.life = I.state, e.lifeSteps = I.steps.length, I.moodImpulse !== 0 && e.impulses.push(I.moodImpulse), iAA(e, I.footprints, e.sched()), vwA(e, g, I.steps, e.sched()), RwA(e), I.steps.length && xwA(e), UwA(e), (e.fresh || a.steps > 0) && _wA(e), n - i.cursor >= r && (i.cursor = n);
 }
 function KwA(e) {
+  // 一鍵暫停中：TA 的生活停在按下暫停那一刻（聊天時也不往前走、不寫足跡）；恢復時 ywPauseThaw 從恢復那一刻接著過
+  const ywHold = ywPausedAt(e.ctx), ywTo = ywKwA(e);
+  return ywHold ? Math.min(ywTo, Math.max(e.doc.life.steppedAt, ywHold)) : ywTo;
+}
+function ywKwA(e) {
   if (!e.model()) return e.now;
   const A = Fs(new Date(e.now), e.ch.data.timezone);
   if (e.ctx.db.get("SELECT 1 FROM daily WHERE date = ? AND kind = 'schedule' AND ref = ?", Ye(A), e.ch.id)) return e.now;
@@ -29772,6 +29898,7 @@ ${oi(e, "使用者")}`, messages: [{ role: "user", content: rpA({ characterName:
 }
 async function RS(e, A) {
   try {
+    if (ywPaused(e)) return null;   // 一鍵暫停中：不補算生活、不做夢
     const t = jn(e, A, (n) => CAA(n) !== null);
     if (!t) return null;
     let i = null;
@@ -42612,6 +42739,7 @@ async function LY(e,A,active) {
     if (yr(e.db,A)) return;
     if (iZ(e,A)) await Wo(e,A,Mg(e,A)).catch(()=>{});
     if (active && !active()) return;
+    if (ywPaused(e)) return;   // 一鍵暫停中：不替 TA 記生活（足跡、作品、夢、自我描述都不寫，也不叫模型）
     await RS(e,A);
     if ((active && !active()) || !iZ(e,A)) return;
     await VwA(e,A,()=>!active || active() ? jxA(e,A) : undefined);
@@ -47489,6 +47617,9 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
         E.chars!==undefined && !Array.isArray(E.chars)) return c.json({error:"請重新核對主動聯絡設定"},400);
     if (E.quiet!==undefined && !ywQuietValid(E.quiet))
       return c.json({error:"請選擇不同的開始與結束時間"},400);
+    // 一鍵暫停中：總開關停在「全部都不要」，要先按「恢復」（恢復會還原暫停前的選擇）。每位角色自己的設定照常可以改
+    if (E.mode!==undefined && E.mode!=="none" && ywPaused(A))
+      return c.json({error:"所有自主活動都暫停了：到「誰可以主動找你」最上面按「恢復」，才會回到原本的設定",paused:true},409);
     const updates=new Map();
     for (const x of E.chars||[]) {
       if (!x || typeof x.id!=="string" || !x.id || updates.has(x.id) ||
@@ -47524,6 +47655,16 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     });
     ywInitSweep(A);
     return A.bus.publish({ type: "refresh", scope: "characters" }), c.json(ywInitView(A));
+  }), i.get("/api/autonomy/pause", (c) => c.json(ywPauseView(A, c.req.query("usage") === "1"))), i.put("/api/autonomy/pause", async (c) => {
+    // 一鍵暫停所有自主活動：{ paused: true|false }。回 { paused, at, sources, usage, changed, kept }（kept＝暫停期間你自己改過、恢復時照你改的那幾項）
+    const E = await c.req.json().catch(()=>null);
+    if (!E || typeof E.paused!=="boolean") return c.json({error:"請重新核對暫停設定"},400);
+    const r = ywPauseSet(A, E.paused);
+    if (r.changed) {
+      A.bus.publish({ type: "autonomy", paused: ywPaused(A) });
+      A.bus.publish({ type: "refresh", scope: "characters" });
+    }
+    return c.json({ ...ywPauseView(A, true), changed: r.changed, kept: r.kept || [] });
   }), i.get("/api/visits/now", (c) => c.json({ running: ywVisitPub(ywVisitCur) })), i.post("/api/visits/stop", async (c) => {
     // 叫停：馬上生效；正在寫的那一句可以寫完，但不會再接下去
     const E = await c.req.json().catch(() => null) ?? {}, V = ywVisitCur;
