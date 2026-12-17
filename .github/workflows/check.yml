@@ -135,6 +135,8 @@ jobs:
           node tools/perf-test/window-cost.e2e.mjs
           node tools/perf-test/home-widgets.e2e.mjs
           node tools/perf-test/home-clock.e2e.mjs
+          node tools/perf-test/mood.e2e.mjs
+          node tools/perf-test/state-history.e2e.mjs
           node tools/perf-test/library-input.e2e.mjs
           node tools/perf-test/tab-swap.e2e.mjs
           node tools/perf-test/motion.e2e.mjs
