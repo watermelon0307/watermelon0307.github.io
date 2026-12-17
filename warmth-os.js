@@ -638,7 +638,7 @@
     dreamArmT = 0;
     if (dream || !layer || (geom().tablet ? tabletStill() : !liveWall())) return;
     if (!booted) { dreamArmT = setTimeout(checkDream, 1200); return; }
-    if (wins.length !== 1) return;   // 開著 App：回到主畫面時 syncDream 會再排
+    if (!visible || wins.length !== 1) return;   // 開著 App、或桌面整層收起來：回來時 syncDream 會再排，不用每半秒問一次
     if (!dreamQuiet()) { dreamArmT = setTimeout(checkDream, Math.max(500, DREAM_QUIET - (Date.now() - lastPoke))); return; }
     const go = () => {
       dreamArmT = 0;
@@ -2041,7 +2041,7 @@
     if (w.crumb) w.crumb.hidden = true;
   }
   function lookCrumb(w, initial) {
-    if (!w.crumb || !w.ready || w.unloaded || w.childOpen || !wins.includes(w)) return;   // 已經關掉（收在背景）的量不到按鈕，會誤判成要補返回鍵
+    if (!w.crumb || !w.ready || w.unloaded || w.childOpen || w.el.classList.contains("warm")) return;   // 收在背景的視窗量不到按鈕，會誤判成要補返回鍵；預載中、正在關的還量得到，照常問
     if (!initial && !w.needCrumb) return;   // 定時那一次只會「收起」自己補的返回鍵：沒補就不用問（問一次要把整頁的按鈕量過一遍）
     let has = true;
     try { const W = w.frame.contentWindow.WOS; has = W && W.hasBack ? !!W.hasBack() : true; } catch { has = true; }
