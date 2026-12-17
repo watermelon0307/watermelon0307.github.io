@@ -47591,6 +47591,14 @@ function ywAnRoomApp(e) {
   t.delete("/api/an/fm/shows/:sid", wrap((c, R, D) => outShow(c, D.db.tx(() => R.fmDelete(D, c.req.param("sid"), true)))));
   t.post("/api/an/fm/shows/:sid/restore", wrap((c, R, D) => outShow(c, D.db.tx(() => R.fmDelete(D, c.req.param("sid"), false)))));
   t.post("/api/an/fm/shows/:sid/played", wrap((c, R, D) => outShow(c, D.db.tx(() => R.fmPlayed(D, c.req.param("sid"))))));
+  // 深夜故事（F2，yw-angel-room.js 的 fmStory）：POST /api/an/rooms/:id/fm/story { theme?, len:'s'|'m'|'l', force? }：主持人用自己的模型寫一個睡前故事，
+  //   存成這個電台的一集（basis.kind 'story'）；一次一個模型呼叫，和電台共用每天上限、計費 YWAngel.BILL_K。你離開（請求取消）就不存。
+  t.post("/api/an/rooms/:id/fm/story", wrap(async (c, R, D) => {
+    const b = await body(c), id = c.req.param("id");
+    const r = await R.fmStory(fm(D), id, { theme: typeof b.theme === "string" ? b.theme.slice(0, 200) : "", len: typeof b.len === "string" ? b.len : "", force: b.force === true, signal: c.req.raw.signal });
+    if (r && !r.error && r.crisis) r.help = ywCrisisRes(r.crisis);
+    return r && !r.error && r.made && pub(id), out(c, r);
+  }));
   return t;
 }
 /* ===================== ANGEL.NET 2 結束 ===================== */

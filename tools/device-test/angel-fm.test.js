@@ -299,7 +299,7 @@ module.exports = async function (t) {
     const ui = fs.readFileSync(path.join(t.root, 'os/angel/an-fm.js'), 'utf8'), html = fs.readFileSync(path.join(t.root, 'os/Angel.html'), 'utf8');
     t.ok(/AN\.addSub\('live', 'fm', SUB\)/.test(ui), '登記「直播」分頁的「電台」子頁');
     const at = (s) => html.indexOf(s);
-    t.ok(at('angel/an-fm.js?v=20261217fm') > at('angel/an-room.js') && at('angel/an-fm.js') < at('angel/an-main.js') && at('ncm-client.js') < at('angel/an-fm.js'), 'Angel.html：ncm-client.js、an-room.js 之後、an-main.js 之前載入 an-fm.js');
+    t.ok(Math.max(at('angel/an-fm.js?v=20261217fm'), at('angel/an-fm.js?v=20261217story')) > at('angel/an-room.js') && at('angel/an-fm.js') < at('angel/an-main.js') && at('ncm-client.js') < at('angel/an-fm.js'), 'Angel.html：ncm-client.js、an-room.js 之後、an-main.js 之前載入 an-fm.js');
     const halt = ui.slice(ui.indexOf('function halt('), ui.indexOf('function stopAll('));
     t.ok(/clearTimeout\(c\.timer\)/.test(halt) && /c\.ctl\.abort\(\)/.test(halt) && /\.pause\(\)/.test(halt) && /speechSynthesis/.test(halt), '停：清計時、取消請求、停聲音和系統朗讀');
     const stop = ui.slice(ui.indexOf('function stopAll('), ui.indexOf('function check('));
@@ -315,5 +315,112 @@ module.exports = async function (t) {
     t.ok(!/[他她]/.test((ui.match(/'[^'\n]*'/g) || []).join('').replace(/其他/g, '')), '畫面上的字沒有他／她');
     const room = fs.readFileSync(path.join(t.root, 'os/angel/an-room.js'), 'utf8');
     t.ok(/r\.room\.kind === 'radio' && AN\.fm && AN\.fm\.open\) \{ cur = null; AN\.fm\.open\(id, true\); return; \}/.test(room), '深連結 ?r= 指到電台：交給電台打開');
+  }
+  // ---------- 深夜故事（F2）：fmStory、/api/an/rooms/:id/fm/story、an-fm.js 的念故事／睡眠定時、yw-voice-out.js 的 speakLong ----------
+  t.section('深夜故事：只在你按的時候寫、主持人自己的模型、計費 angel、存成一集（kind story）、每段最多 600 字、gen ai＋根據');
+  {
+    const { D, db, calls, asked, L, id } = mkFm();
+    const para = (k) => '第' + k + '段，夜裡的書店還亮著一盞燈，雨慢慢小了，店裡的貓在櫃台上打了個呵欠，紙頁翻動的聲音很輕很輕。'.repeat(4);
+    const paras = Array.from({ length: 14 }, (_, k) => para(k + 1));
+    L.reply = JSON.stringify({ title: '「雨夜的書店」', paras });
+    const r = await R.fmStory(D, id, { theme: '下雨的書店 https://x.y/z', len: 'l' });
+    t.eq(r.made, 1, '寫成一個故事');
+    t.eq(calls.length, 1, '一次模型呼叫');
+    const a = calls[0];
+    t.ok(a.purpose === 'task' && a.ywK === A.BILL_K && a.ywK === 'angel' && a.tag === 'angel_fm' && a.maxTokens === R.STORY.lens.l[2], '計費：ywK = YWAngel.BILL_K（angel）、用量標籤同電台、長的故事 maxTokens ' + R.STORY.lens.l[2]);
+    t.eq(asked.slice(-1), ['c_a'], '用主持人自己的模型');
+    t.ok(a.system.includes('睡前的深夜故事') && a.system.includes('不談戀愛、親密、性') && a.system.includes('不寫恐怖、血腥、暴力、死亡、自傷') && a.system.includes('不要編你們的共同回憶') && a.system.includes('「下雨的書店 （連結）」') && !a.system.includes('https://x.y'), '提示詞：睡前、不談戀愛、不寫恐怖死亡自傷、不編共同回憶；你的主題先過 userText');
+    t.ok(a.system.includes('大約 3000 字') && a.system.includes('不要超過 3200 字'), '提示詞寫長度（長：約 3000 字、最多 3200 字）');
+    const row = shows(db, id)[0], segs = JSON.parse(row.segs), b = JSON.parse(row.basis);
+    t.ok(row.gen === 'ai' && b.kind === 'story' && b.len === 'l' && b.chars > 2500 && b.chars <= 3200 && row.ask === '下雨的書店 （連結）' && row.title === '雨夜的書店', '整個故事 gen=ai、basis.kind story、字數 ' + b.chars + '（最多 3200）、記著你想聽的主題');
+    t.ok(segs.length >= 5 && segs.every((g) => Array.from(g.text).length <= R.STORY.seg && g.gen === 'ai' && g.who === 'c_a' && g.song === null && g.basis.facts.length > 0), '合併成 ' + segs.length + ' 段、每段最多 600 字（朗讀一段送一次）、每段 gen=ai＋根據、沒有歌');
+    t.ok(segs[0].basis.facts[0].indexOf('虛構故事') >= 0 && segs[0].basis.facts.includes('你想聽的：下雨的書店 （連結）') && segs[0].basis.facts.includes('作息：在暗房沖洗底片（工作室）'), '根據：虛構故事、你想聽的、主持人的作息');
+    t.ok(r.show.kind === 'story' && r.show.chars === b.chars && r.show.segs.every((g) => g.genLabel === 'AI 生成'), '回給畫面的：kind story、字數、每段「AI 生成」');
+    const st = R.fmStatus(D, id);
+    t.ok(st.shows.length === 1 && st.shows[0].kind === 'story' && st.day.used === 1, '節目單有這個故事（kind story），今天用了 1 次（和電台共用）');
+    const g2 = await R.fmAir(D, id, {});
+    t.ok(g2.why === 'gap' && calls.length === 1, '和電台共用兩集間隔：剛寫完故事不能馬上播一集');
+    later();
+    L.reply = show('一集', ['開場白，晚上好。'], ['結尾，晚安。']);
+    t.ok((await R.fmAir(D, id, {})).made === 1 && R.fmStatus(D, id).shows.find((x) => x.kind === 'radio'), '電台節目照樣是 kind radio');
+    t.ok(A.exportAll(db).an_shows.length === 2, '故事也在匯出裡（an_shows）');
+    t.ok(R.fmDelete(D, r.show.id, true).deleted && R.fmDelete(D, r.show.id, false).deleted === false, '故事一樣是軟刪除、可以復原');
+  }
+
+  t.section('深夜故事：不寫的時候照實說、很難受的主題不交給模型、內容不適合整個不存、離開就不存');
+  {
+    const n0 = mkFm({ llm: null });
+    const x0 = await R.fmStory(n0.D, n0.id, {});
+    t.ok(x0.why === 'no-model' && x0.kind === 'story' && n0.calls.length === 0 && shows(n0.db, n0.id).length === 0, '沒有模型：0 次呼叫、沒有範本故事');
+    const cr = mkFm();
+    const x1 = await R.fmStory(cr.D, cr.id, { theme: '我不想活了' });
+    t.ok(x1.why === 'crisis' && x1.crisis === 'self' && cr.calls.length === 0 && /不會交給 AI 寫成故事/.test(x1.notice.text), '很難受的主題：不交給模型（路由附專線）');
+    const sl = mkFm();
+    sl.D.db.run("UPDATE an_accounts SET habit = ? WHERE id = 'c_a'", JSON.stringify({ sleep: 'always' }));
+    const x2 = await R.fmStory(sl.D, sl.id, {});
+    t.ok(x2.why === 'host-asleep' && sl.calls.length === 0 && /醒著的時候先請 TA 寫好/.test(x2.notice.text), '主持人在睡覺：不寫，說明可以先請 TA 寫好');
+    const pa = mkFm(); A.setCfg(pa.D.db, { freq: 'off' }); pa.D.db.setSetting('yw:pauseAll', { at: 1 });
+    t.ok((await R.fmStory(pa.D, pa.id, {})).why === 'paused-all' && pa.calls.length === 0, '暫停所有自主活動：不寫');
+    const cp = mkFm(); R.setFmCfg(cp.D, { dayCap: 0 });
+    t.ok((await R.fmStory(cp.D, cp.id, {})).why === 'fm-off' && cp.calls.length === 0, '電台每天上限 0：故事也不寫（共用上限）');
+    const bd = mkFm();
+    bd.L.reply = JSON.stringify({ title: '有一段不行', paras: ['很長的開頭，夜裡安安靜靜的，窗外的雨一直下。'.repeat(6), '這一段有不雅的話'.repeat(3), '結尾，晚安。'.repeat(10)] });
+    const x3 = await R.fmStory(bd.D, bd.id, {});
+    t.ok(x3.why === 'rejected' && shows(bd.db, bd.id).length === 0 && x3.notice.acts.includes('retry'), '有一段內容不適合（D.bad）：整個故事不存，照實說＋再試一次');
+    later();
+    bd.L.reply = JSON.stringify({ title: '有一段很難受', paras: ['開頭，夜裡安安靜靜的。'.repeat(10), '我不想活了'] });
+    t.ok((await R.fmStory(bd.D, bd.id, { force: true })).why === 'rejected' && shows(bd.db, bd.id).length === 0, '故事裡有讓人擔心的內容（D.crisis）：整個不存');
+    later();
+    bd.L.reply = JSON.stringify({ title: '太短', paras: ['晚安。'] });
+    t.eq((await R.fmStory(bd.D, bd.id, { force: true })).why, 'rejected', '太短（不到 ' + R.STORY.min + ' 字）：不存');
+    later();
+    bd.L.reply = '不是 JSON';
+    const x4 = await R.fmStory(bd.D, bd.id, { force: true });
+    t.ok(x4.why === 'held' && x4.fail.kind === 'format' && shows(bd.db, bd.id).length === 0, '格式不對：照實說、0 個');
+    later();
+    const ctl = new AbortController();
+    bd.L.reply = async () => { ctl.abort(); return JSON.stringify({ title: '寫到一半', paras: ['開頭，夜裡安安靜靜的。'.repeat(30)] }); };
+    const x5 = await R.fmStory(bd.D, bd.id, { force: true, signal: ctl.signal });
+    t.ok(x5.why === 'cancelled' && shows(bd.db, bd.id).length === 0, '你離開了／睡眠定時到了（請求取消）：寫好的也不存');
+    const s0 = mkFm();
+    s0.L.reply = JSON.stringify({ title: '短的', paras: ['夜裡安安靜靜的，雨一直下，書店的燈還亮著。'.repeat(40)] });
+    const x6 = await R.fmStory(s0.D, s0.id, { len: 'x' });
+    const b6 = JSON.parse(shows(s0.db, s0.id)[0].basis);
+    t.ok(x6.made === 1 && b6.len === 'm' && b6.chars <= R.STORY.lens.m[1] && s0.calls[0].maxTokens === R.STORY.lens.m[2], '不認得的長度當成中（最多 ' + R.STORY.lens.m[1] + ' 字）；超過的截在句子結束的地方');
+  }
+
+  t.section('深夜故事：路由、念故事（分段、帶 prev、念之前看費用）、睡眠定時、背景音（原始碼）');
+  {
+    const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+    const blk = app.slice(app.indexOf('function ywAnRoomApp('), app.indexOf('/* ===================== ANGEL.NET 2 結束'));
+    t.ok(blk.includes('t.post("/api/an/rooms/:id/fm/story"') && /R\.fmStory\(fm\(D\), id, \{ theme: /.test(blk) && /fmStory[\s\S]{0,400}signal: c\.req\.raw\.signal/.test(blk), '路由 POST /api/an/rooms/:id/fm/story：同電台的模型路、請求取消傳下去');
+    const story = roomSrc.slice(roomSrc.indexOf('// 深夜故事（F2）'));
+    t.ok(story.length > 2000 && !/Math\.random|templates|say\(D, /.test(story) && !/[他她]/.test((story.match(/'[^'\n]*'/g) || []).join('')), '故事這一段：沒有範本、沒有亂數、文字沒有他／她');
+    t.ok(!/\.age\b|年齡|未成年/.test(story.replace(/年齡為條件的門檻/g, '')), '沒有新增任何以角色年齡為條件的門檻');
+    const vo = fs.readFileSync(path.join(t.root, 'yw-voice-out.js'), 'utf8');
+    t.ok(/body\.prev = pv\.slice\(-240\)/.test(vo) && /speakLong: speakLong/.test(vo) && /parts: parts/.test(vo), 'yw-voice-out.js：speak 帶 prev 給 /api/tts；speakLong、parts 放在 YWVoiceOut 上');
+    const Media = function () {}; Media.prototype = { play() {}, pause() {}, load() {} };
+    const ctx = vm.createContext({ document: { addEventListener() {}, createElement() { return {}; }, readyState: 'loading' }, navigator: { userAgent: '', platform: '' }, HTMLMediaElement: Media,
+      btoa: (x) => Buffer.from(x, 'binary').toString('base64'), addEventListener() {}, setTimeout, clearTimeout, console, location: { href: 'http://x/', search: '' } });
+    ctx.window = ctx; ctx.top = ctx; ctx.YWSay = require(path.join(t.root, 'yw-say.js'));
+    let P = null;
+    try { vm.runInContext(vo, ctx, { filename: 'yw-voice-out.js' }); P = ctx.YWVoiceOut && ctx.YWVoiceOut.parts; } catch (e) { P = null; }
+    if (P) {
+      const long = '夜裡的書店還亮著一盞燈（輕聲），雨慢慢小了。'.repeat(150), ps = P(long, 600);
+      t.ok(ps.length >= 5 && ps.every((x) => Array.from(x).length <= 600) && ps.every((x) => /。$/.test(x)) && !ps.join('').includes('輕聲'), 'parts：' + Array.from(long).length + ' 字切成 ' + ps.length + ' 段、每段最多 600 字、切在句子結束、舞台指示拿掉');
+    } else t.ok(false, 'yw-voice-out.js 在 vm 裡載不進來（YWVoiceOut.parts 不見了）');
+    const ui = fs.readFileSync(path.join(t.root, 'os/angel/an-fm.js'), 'utf8');
+    t.ok(/VO\.speakLong\(\{ text: g\.text, prev: prev, characterId: hid, owner: window \}\)/.test(ui), '念故事：外殼的 speakLong、帶上一段 prev、owner 是這一頁（外殼收起就停）');
+    const halt = ui.slice(ui.indexOf('function halt('), ui.indexOf('function stopAll('));
+    t.ok(/c\.vo\.stop\(\)/.test(halt) && /bgOff\(c\)/.test(halt), '停：念到一半的故事、背景音一起停');
+    const stop = ui.slice(ui.indexOf('function stopAll('), ui.indexOf('function check('));
+    t.ok(/clearTimeout\(c\.sleepT\)/.test(stop), '離開：睡眠定時一起清掉');
+    const se = ui.slice(ui.indexOf('function sleepEnd('), ui.indexOf("AN.on('fm-night'"));
+    t.ok(/airCtl\.abort\(\)/.test(se) && /clearPlayer\(c\)/.test(se) && /bgOff\(c, T\.fade\)/.test(se), '睡眠定時到了：寫到一半的故事取消、播放器清掉、背景音淡出');
+    t.ok(/知道費用了，用 TA 的聲音念/.test(ui) && /虹幣/.test(ui) && /voiceLeft/.test(ui) && /今天剩的字數/.test(ui) && /改用系統朗讀（免費）/.test(ui), '念之前的費用抽屜：虹幣、今天剩的字數、改用系統朗讀（免費）');
+    t.ok(/timelab-sound\.js\?v=20261209e/.test(ui) && !/setInterval/.test(ui), '背景音沿用時光研究所的 TLSound（同一個網址）；沒有 setInterval');
+    t.ok(!/[他她]/.test((ui.match(/'[^'\n]*'/g) || []).join('').replace(/其他/g, '')), '畫面上的字沒有他／她');
+    const off = fs.readFileSync(path.join(t.root, 'yw-official.js'), 'utf8');
+    t.ok(/x-warmth-voice-left/.test(off.slice(off.indexOf('function watchVoice('))) && /voiceLeft: voiceLeft/.test(off), 'yw-official.js：記下官方語音今天剩的字數（只讀回應標頭）');
   }
 };

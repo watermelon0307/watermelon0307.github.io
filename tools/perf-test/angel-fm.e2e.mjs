@@ -67,6 +67,11 @@ function sse(model, text) {
     'data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', model, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }) + '\n\ndata: [DONE]\n\n';
 }
 let showN = 0;
+// F2 的假故事：13 段、約 3100 字（沒有他／她、沒有不適合的字）
+const STORY_LINES = ['雨停了以後，巷口那家舊書店還亮著一盞黃色的燈。', '店裡沒有別人，只有一隻橘色的貓趴在櫃台上，尾巴慢慢地掃過一疊明信片。', '書架很高，最上面那一層放著沒有人借過的詩集，紙頁有一點潮濕的味道。',
+  '推開門的時候，門上的小鈴鐺輕輕響了一下，貓抬起頭看了一眼，又把臉埋回手臂裡。', '窗外的路燈一盞一盞暗下來，只剩水窪裡還留著一點光。', '靠窗的位子很安靜，隨手翻開一本講星星的書，字很小，像一粒一粒的沙。',
+  '翻到第三頁的時候，已經不記得剛才讀了什麼，只記得那些句子很軟。', '貓走過來，在腳邊繞了一圈，找了一個最暖的地方躺下。', '雨又開始下了，很小很小，打在屋簷上像有人在遠處輕輕敲著木頭。', '書店的時鐘慢了十分鐘，可是沒有人在意，今晚也不用趕去哪裡。'];
+const STORY_PARAS = Array.from({ length: 13 }, (_, k) => Array.from({ length: 8 }, (_, j) => STORY_LINES[(k + j) % STORY_LINES.length]).join(''));
 async function mockModel(ctx) {
   await ctx.route('**/' + MOCK_HOST + '/**', async (route) => {
     const req = route.request();
@@ -85,6 +90,10 @@ async function mockModel(ctx) {
       LLM.calls.push({ at: Date.now(), sys, tag: body.tag });
       text = JSON.stringify({ title: '暗房夜話 ' + showN, segs });
       if (LLM.delay) await sleep(LLM.delay);
+    } else if (/睡前的深夜故事/.test(sys)) {   // F2：深夜故事（約 3000 字）
+      LLM.calls.push({ at: Date.now(), sys, tag: body.tag, kind: 'story', maxTokens: body.max_tokens || body.maxTokens });
+      text = JSON.stringify({ title: '雨夜的書店', paras: STORY_PARAS });
+      if (LLM.delay) await sleep(LLM.delay);
     }
     try {
       if (body.stream) return await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream; charset=utf-8', ...cors }, body: sse(body.model, text) });
@@ -101,7 +110,7 @@ function wav(sec, hz) {
   for (let i = 0; i < n; i++) buf.writeInt16LE(Math.round(Math.sin(i / rate * hz * 2 * Math.PI) * 2000), 44 + i * 2);
   return buf;
 }
-const SONG = wav(4, 440), VOICE = wav(0.6, 220);
+const SONG = wav(4, 440), VOICE = wav(0.6, 220), VOICE_LONG = wav(4, 196);   // F2：念故事的測試音檔放久一點（睡眠定時要在念的時候到）
 const NCM = { reqs: [], down: false };
 const SONGS = [{ id: 186016, name: '晴天', artists: ['周杰倫'], album: '葉惠美', cover: '', duration: 269000, fee: 0, noCopyright: false }, { id: 5257138, name: '晴天（Live）', artists: ['周杰倫'], album: '', cover: '', duration: 280000, fee: 0, noCopyright: false }];
 async function mockNcm(ctx) {
@@ -114,7 +123,7 @@ async function mockNcm(ctx) {
     if (u.pathname.endsWith('/api/search')) return j({ songs: /晴天/.test(u.searchParams.get('q') || '') ? SONGS : [], total: 2 });
     if (u.pathname.endsWith('/api/playurl')) return j({ id: +u.searchParams.get('id'), url: u.origin + '/fmncm/audio/' + u.searchParams.get('id') + '.wav', br: 128000, freeTrial: false });
     if (u.pathname.endsWith('/api/health')) return j({ ok: true });
-    if (/\/audio\//.test(u.pathname)) return route.fulfill({ status: 200, headers: { 'content-type': 'audio/wav', 'accept-ranges': 'none' }, body: /tts/.test(u.pathname) ? VOICE : SONG });
+    if (/\/audio\//.test(u.pathname)) return route.fulfill({ status: 200, headers: { 'content-type': 'audio/wav', 'accept-ranges': 'none' }, body: /tts-long/.test(u.pathname) ? VOICE_LONG : /tts/.test(u.pathname) ? VOICE : SONG });
     return route.fulfill({ status: 404, body: '{}' });
   });
 }
@@ -555,10 +564,249 @@ async function pad() {
   await ctx.close();
 }
 
+/* ====================================================================================================
+   深夜故事（F2）：寫一個 3000 字的故事 → 念之前先看費用 → 分段送 /api/tts（每段最多 600 字、帶上一段 prev）
+   → 睡眠定時到了全部停（聲音、朗讀、請求、背景音、寫到一半的故事）→ 外殼收起這一頁時停 → 離開電台時停
+   ==================================================================================================== */
+// 念故事的雲端語音：外殼 YWVoiceOut.speak 用的是最上層的 window.fetch；換成測試音檔（4 秒），記下每次送了什麼
+async function storyHook(p) {
+  await p.evaluate(() => {
+    if (window.__fmUnhook) window.__fmUnhook();
+    window.__tts = []; window.__ttsReal = [];
+    const of = window.fetch;
+    window.fetch = function (u, o) {
+      if (u === '/api/tts') {
+        let b = {}; try { b = JSON.parse(o.body); } catch (e) { b = {}; }
+        const e = { at: Date.now(), ...b, aborted: false };
+        window.__tts.push(e);
+        if (o && o.signal) o.signal.addEventListener('abort', () => { e.aborted = true; });
+        return of.call(window, location.origin + '/fmncm/audio/tts-long.wav', { signal: o && o.signal });
+      }
+      return of.apply(this, arguments);
+    };
+    window.__fmUnhook = () => { window.fetch = of; delete window.__fmUnhook; };
+  });
+}
+const voStat = (p) => p.evaluate(() => ({ speaking: window.YWVoiceOut ? YWVoiceOut.stats().speaking : -1, audios: [...document.querySelectorAll('audio')].filter((a) => !a.paused).length }));
+const bgPlaying = (f) => f.evaluate(() => (window.TLSound ? TLSound.playing() : []));
+async function storySetup(w, h) {
+  const o = await open(w, h), p = o.p;
+  await createChar(p, '江嶼', { voice: { provider: 'elevenlabs', voiceId: 'story-test-voice' } });
+  await api(p, '/api/an/tick', { body: { sync: true, syncOnly: true } });
+  const acc = await db(p, "SELECT id, name, habit FROM an_accounts WHERE mine = 1 AND active = 1");
+  const host = (acc.find((a) => a.name === '江嶼') || {}).id;
+  for (const a of acc) { const hb = JSON.parse(a.habit || '{}'); hb.sleep = null; await run(p, 'UPDATE an_accounts SET habit = ? WHERE id = ?', JSON.stringify(hb), a.id); }
+  await api(p, '/api/providers', { body: { kind: 'openai', name: '測試用模型', baseUrl: 'https://' + MOCK_HOST + '/v1', apiKey: 'fm-test-dummy', model: 'fm-test-model', makeDefault: true } });
+  await p.evaluate(() => { YWAngelRoom.FM.gap = 300; });
+  // 官方語音：當作已登入、上一句之後今天還剩 1200 字（只換掉外殼 YWOfficial 的兩個讀值，/api/tts 在上面已經換成測試音檔）
+  await p.evaluate(() => { YWOfficial.voiceOn = () => true; YWOfficial.voiceLeft = () => ({ left: 1200, rc: 250 }); });
+  const rid = (await api(p, '/api/an/rooms', { body: { kind: 'radio', title: '深夜書店電台', host, topic: '睡前故事' } })).body.id;
+  return { ...o, host, rid };
+}
+async function story() {
+  console.log('\n深夜故事 · 手機 390×844');
+  const { ctx, p, errs, host, rid } = await storySetup(390, 844);
+  ok(!!host && !!rid, '（準備）角色（有雲端聲音）、電台', [host, rid]);
+  const ch = (await api(p, '/api/characters/' + host)).body || {};
+  ok(ch.data && ch.data.voice && ch.data.voice.provider === 'elevenlabs', '（準備）江嶼的聲音是雲端語音', ch.data && ch.data.voice);
+  const f = await openAngel(p);
+  await fast(f);
+  await f.evaluate(() => Object.assign(AN.fm.T, { minute: 200, fade: 1 }));   // 睡眠定時：1 分鐘＝0.2 秒（15 分＝3 秒）；背景音淡出 1 秒
+  await liveTab(f);
+  await fmSub(f);
+  await openRow(f, rid);
+
+  // ---- 1 深夜故事的卡片 ----
+  const card = await f.textContent('.an-fm [data-story]');
+  ok(/深夜故事/.test(card) && /AI 生成/.test(card) && /虛構故事/.test(card) && /和電台節目共用每天的上限（今天還能 6 次）/.test(card) && /先告訴你語音的費用/.test(card), '電台頁有「深夜故事」：標 AI 生成、說明是虛構、共用每天上限、念之前會先說費用', card);
+  ok(await f.evaluate(() => document.querySelectorAll('.an-fm [data-story] [data-len]').length === 3 && document.querySelector('.an-fm [data-story] [data-len="m"]').getAttribute('aria-checked') === 'true'), '長度三個（短／中／長），預設中');
+  await layout(f, '深夜故事卡片', '#ansheet');
+  await f.evaluate(() => document.querySelector('.an-fm [data-story]').scrollIntoView({ block: 'center' }));
+  await shot(p, f, 'story-phone-card');
+
+  // ---- 2 很難受的主題：不交給模型 ----
+  const c0 = LLM.calls.length;
+  await f.fill('#an-fm-theme', '我不想活了');
+  await f.click('.an-fm [data-a=fm-story]');
+  await f.waitForSelector('#ansheet .an-help');
+  ok(LLM.calls.length === c0 && (await fmShows(p, rid)).shows.length === 0, '很難受的主題：沒有呼叫模型、沒有存，給可以聯絡的地方');
+  await closeSheetTop(f);
+  await f.waitForSelector('.an-fm .an-fm-stage');
+  await until(async () => (await fmNote(f) || {}).kind === 'crisis', '很難受的主題：說明列寫「先停一下」');
+
+  // ---- 3 寫一個長的故事（3000 字）：一次模型呼叫、存成一集、放進播放器但不自己出聲 ----
+  await storyHook(p);
+  await f.fill('#an-fm-theme', '下雨的書店');
+  await f.click('.an-fm [data-story] [data-len="l"]');
+  await f.click('.an-fm [data-a=fm-story]');
+  await until(async () => { const s = await fmState(f); return s && s.show && s.kind === 'story'; }, '寫好的故事放進播放器', 20000);
+  const sc = LLM.calls.filter((x) => x.kind === 'story');
+  ok(sc.length === 1 && /下雨的書店/.test(sc[0].sys) && /大約 3000 字/.test(sc[0].sys) && /不寫恐怖、血腥、暴力、死亡、自傷/.test(sc[0].sys), '一次模型呼叫：提示裡有你想聽的、長度約 3000 字、睡前不寫恐怖死亡自傷', sc.length);
+  const fs1 = await fmShows(p, rid), st1 = fs1.shows[0];
+  ok(st1 && st1.kind === 'story' && st1.gen === 'ai' && st1.chars >= 2900 && st1.chars <= 3200 && st1.ask === '下雨的書店', '存成一集：kind story、AI 生成、' + (st1 && st1.chars) + ' 字、記著你想聽的', st1 && [st1.kind, st1.chars, st1.ask]);
+  ok(st1.segs.length >= 5 && st1.segs.every((g) => Array.from(g.text).length <= 600 && g.genLabel === 'AI 生成' && /^根據：/.test(g.basis)), '分成 ' + st1.segs.length + ' 段，每段最多 600 字、標 AI 生成＋根據', st1.segs.map((g) => Array.from(g.text).length));
+  const s1 = await fmState(f);
+  ok(!s1.playing && (await ttsLog(p)).sent.length === 0, '寫好之後不自己出聲（按播放才念），沒有任何 /api/tts');
+  const row = await f.textContent('.an-fm [data-shows] .an-fm-show');
+  ok(/深夜故事/.test(row) && /AI 生成/.test(row) && /你想聽的：下雨的書店/.test(row) && /字/.test(row), '節目單那一列：深夜故事、AI 生成、你想聽的、字數', row);
+  ok(/深夜故事/.test(await f.textContent('.an-fm [data-player] .an-fm-ttl')), '播放器標「深夜故事」');
+  ok((await fmShows(p, rid)).day.used === 1, '和電台共用每天上限：今天用了 1 次');
+  await layout(f, '故事寫好了', '#ansheet');
+  await f.evaluate(() => document.querySelector('.an-fm [data-player]').scrollIntoView({ block: 'start' }));
+  await shot(p, f, 'story-phone-ready');
+
+  // ---- 4 用 TA 的聲音念：先看費用（段數、虹幣、今天剩的字數），按了才念 ----
+  await f.click('.an-fm [data-voice=voice]');
+  await f.click('.an-fm [data-a=fm-toggle]');
+  await f.waitForSelector('#ansheet [data-cost=voice]');
+  const cost = await f.textContent('#ansheet .an-fm-cost');
+  ok(new RegExp('分成 ' + st1.segs.length + ' 段').test(cost) && /每段最多 600 字/.test(cost) && new RegExp('最多約 ' + (st1.segs.length * 250) + ' 虹幣').test(cost) && /以錢包明細為準/.test(cost), '費用：段數、每段 250 虹幣、這個故事最多約 ' + (st1.segs.length * 250) + ' 虹幣（以錢包明細為準）', cost);
+  ok(/還剩 1200 字/.test(cost) && /比剩下的多/.test(cost) && /每天最多 20000 字/.test(cost), '今天剩的字數：1200 字，故事比剩下的多時照實說', cost);
+  ok((await ttsLog(p)).sent.length === 0 && !(await fmState(f)).playing, '還沒按「知道費用了」：沒有送任何雲端語音');
+  ok(await f.evaluate(() => [...document.querySelectorAll('#ansheet [data-cost]')].map((b) => b.textContent).join('|') === '知道費用了，用 TA 的聲音念|改用系統朗讀（免費）|只看文字'), '三個選擇：用 TA 的聲音念、改用系統朗讀（免費）、只看文字');
+  await layout(f, '念故事的費用', '#ansheet');
+  await shot(p, f, 'story-phone-cost');
+  await f.click('#ansheet [data-cost=voice]');
+  await until(async () => (await ttsLog(p)).sent.length >= 2, '按了才念：一段一段送 /api/tts', 25000);
+  let sent = (await ttsLog(p)).sent;
+  ok(sent[0].characterId === host && !sent[0].prev && Array.from(sent[0].text).length <= 600, '第一段：TA 的聲音、最多 600 字、沒有 prev', [sent[0].characterId, Array.from(sent[0].text).length, sent[0].prev]);
+  ok(sent[1].prev && sent[1].prev === sent[0].text.slice(-240) && Array.from(sent[1].text).length <= 600, '第二段：prev 是上一段（最後 240 字），語氣接得上', [sent[1].prev && sent[1].prev.slice(0, 30), Array.from(sent[1].text).length]);
+  ok((await voStat(p)).speaking === 1 && (await fmState(f)).vo, '念的時候用外殼的 YWVoiceOut（一次只念一段）');
+  ok(/an-fm-tale/.test(await f.evaluate(() => document.querySelector('.an-fm .an-fm-now .an-txt').className)), '播放器照段落顯示故事');
+  await layout(f, '念故事中', '#ansheet');
+  await shot(p, f, 'story-phone-reading');
+  // 念到最後：每段都送了、每段都帶上一段 prev（為了不等，把後面幾段直接跳過去）
+  const overlap = [];
+  for (let k = 2; k < st1.segs.length; k++) {
+    await f.click('.an-fm [data-a=fm-next]');
+    await until(async () => (await ttsLog(p)).sent.length >= k + 1, '第 ' + (k + 1) + ' 段送出', 15000);
+    await sleep(250);
+    overlap.push((await voStat(p)).speaking);
+  }
+  sent = (await ttsLog(p)).sent;
+  ok(sent.length === st1.segs.length && sent.every((x) => Array.from(x.text).length <= 600) && sent.slice(1).every((x, k) => x.prev === sent[k].text.slice(-240)), '3000 字的故事分成 ' + sent.length + ' 段送出，每段最多 600 字、第二段起每段都帶上一段 prev', sent.map((x) => [Array.from(x.text).length, !!x.prev]));
+  ok(overlap.every((n) => n <= 1), '跳到下一段時，上一段先停掉（外殼同時最多念一段）', overlap);
+  await f.click('.an-fm [data-a=fm-stop]');
+  await sleep(300);
+  ok((await voStat(p)).speaking === 0, '按停止：外殼沒有在念');
+
+  // ---- 5 睡眠定時（15 分＝測試的 3 秒）＋背景音：時間到全部停 ----
+  await f.click('.an-fm [data-a=fm-night]');
+  await f.waitForSelector('#ansheet [data-sleep="15"]');
+  await f.click('#ansheet [data-bg="rainlight"]');
+  await f.click('#ansheet [data-sleep="15"]');
+  ok(/會在 \d+:\d\d 停/.test(await f.textContent('#ansheet .an-fm-night')), '睡眠定時：寫出幾點停');
+  await layout(f, '睡眠定時與背景音', '#ansheet');
+  await shot(p, f, 'story-phone-night');
+  await closeSheetTop(f);
+  await f.waitForSelector('.an-fm .an-fm-stage');
+  ok(/定時 \d+:\d\d 停 · 細雨/.test(await f.textContent('.an-fm [data-bar]')), '工具列寫「定時 幾點 停 · 細雨」', await f.textContent('.an-fm [data-bar]'));
+  const n5 = (await ttsLog(p)).sent.length;
+  await f.click('.an-fm [data-a=fm-play][data-sid="' + st1.id + '"]');
+  ok(!(await f.$('#ansheet [data-cost]')), '看過費用的故事：不再問一次');
+  await until(async () => (await ttsLog(p)).sent.length > n5 && (await bgPlaying(f)).includes('rainlight'), '開始念，背景音（細雨）一起響', 10000);
+  await until(async () => (await fmState(f)).slept, '睡眠定時到了', 10000);
+  const tSlept = Date.now();
+  const sl = await fmState(f), vs = await voStat(p);
+  ok(!sl.playing && !sl.show && !sl.vo && !sl.sleepT && !sl.timer && !sl.busy, '睡眠定時到了：播放器清掉、沒有在念、沒有計時器、沒有進行中的請求', sl);
+  ok(vs.speaking === 0 && vs.audios === 0, '睡眠定時到了：外殼和電台都沒有在出聲的音檔', vs);
+  ok(await f.evaluate(() => [...document.querySelectorAll('audio')].every((a) => a.paused) && !(window.speechSynthesis && window.speechSynthesis.speaking)), '睡眠定時到了：系統朗讀也停了');
+  ok(/睡眠定時到了/.test(await f.textContent('.an-fm [data-player]')), '播放器寫「睡眠定時到了…晚安」');
+  await sleep(2600);
+  ok((await bgPlaying(f)).length === 0, '背景音淡出、停了');
+  ok((await ttsLog(p)).sent.filter((x) => x.at > tSlept).length === 0 && !(await reqs(f, tSlept)).some((r) => /\/fm/.test(r)), '之後沒有任何朗讀或電台的請求', await reqs(f, tSlept));
+  await shot(p, f, 'story-phone-slept');
+  // 睡眠定時到了也會取消寫到一半的故事（不存）
+  await f.click('.an-fm [data-a=fm-night]');
+  await f.waitForSelector('#ansheet [data-sleep="15"]');
+  await f.click('#ansheet [data-bg=""]');
+  await f.click('#ansheet [data-sleep="15"]');
+  await closeSheetTop(f);
+  await f.waitForSelector('.an-fm .an-fm-stage');
+  LLM.delay = 6000;
+  const tW = Date.now(), cnt0 = (await fmShows(p, rid)).count;
+  await f.fill('#an-fm-theme', '星星');
+  await f.click('.an-fm [data-a=fm-story]');
+  ok(/正在寫故事/.test(await f.textContent('.an-fm [data-a=fm-story]')) && await f.evaluate(() => document.querySelector('.an-fm [data-a=fm-air]').disabled), '寫故事的時候：按鈕寫「正在寫故事…」，「播一集」也先不能按');
+  await until(async () => (await fmState(f)).slept, '寫的時候睡眠定時到了', 10000);
+  await sleep(6500);
+  LLM.delay = 0;
+  const mid = await f.evaluate((t) => (window.__spy || []).filter((e) => e.at >= t && /\/fm\/story$/.test(e.path)), tW);
+  ok(mid.length === 1 && mid[0].aborted, '睡眠定時到了：寫到一半的故事請求取消', mid);
+  ok((await fmShows(p, rid)).count === cnt0, '寫到一半的故事沒有存');
+
+  // ---- 6 外殼把這一頁收起來（wos:park）：念到一半的馬上停，收著的時候不再送請求 ----
+  await f.click('.an-fm [data-a=fm-play][data-sid="' + st1.id + '"]');
+  await until(async () => (await voStat(p)).speaking === 1, '再念一次（不用再看費用）', 10000);
+  await f.evaluate(() => window.dispatchEvent(new CustomEvent('wos:park')));
+  await sleep(500);
+  const pk = await fmState(f), pv = await voStat(p), tPk = Date.now();
+  ok(pk && !pk.playing && !pk.vo && !pk.timer && pv.speaking === 0 && pv.audios === 0, '外殼收起來：念到一半的停了、沒有在出聲', { pk, pv });
+  await sleep(2000);
+  ok((await ttsLog(p)).sent.filter((x) => x.at > tPk).length === 0, '收著的時候沒有任何朗讀請求');
+  await f.evaluate(() => window.dispatchEvent(new CustomEvent('wos:unpark')));
+  await until(async () => (await fmState(f)).playing && (await voStat(p)).speaking === 1, '回到畫面：從這一段接著念');
+
+  // ---- 7 離開電台：全部停 ----
+  await f.click('.an-fm [data-a=fm-night]');
+  await f.waitForSelector('#ansheet [data-bg="wavesoft"]');
+  await f.click('#ansheet [data-bg="wavesoft"]');
+  await f.click('#ansheet [data-sleep=""]');
+  await closeSheetTop(f);
+  await until(async () => (await fmState(f)).playing && (await bgPlaying(f)).includes('wavesoft') && (await voStat(p)).speaking === 1, '念著、背景音（海浪）響著', 10000);
+  const tLv = Date.now();
+  await closeRoom(f);
+  await sleep(600);
+  const lv = await voStat(p);
+  ok((await fmState(f)) === null && lv.speaking === 0 && lv.audios === 0, '離開電台：狀態清空、外殼沒有在念、沒有在出聲的音檔', lv);
+  await sleep(2600);
+  ok((await bgPlaying(f)).length === 0, '離開電台：背景音停了');
+  ok((await ttsLog(p)).sent.filter((x) => x.at > tLv).length === 0 && !(await reqs(f, tLv + 50)).some((r) => /\/fm/.test(r)), '離開之後：沒有朗讀或電台的請求');
+  await unhook(p);
+  ok(errs.length === 0, '深夜故事（手機）：沒有程式錯誤', errs);
+  await ctx.close();
+}
+async function storyPad() {
+  console.log('\n深夜故事 · iPad 820×1180');
+  const { ctx, p, errs, rid } = await storySetup(820, 1180);
+  const made = (await api(p, '/api/an/rooms/' + rid + '/fm/story', { body: { theme: '會發光的貓', len: 'm' } })).body;
+  ok(made.made && made.show && made.show.kind === 'story', '（準備）寫好一個故事', made.why);
+  const f = await openAngel(p);
+  await fast(f);
+  await liveTab(f);
+  await fmSub(f);
+  await openRow(f, rid);
+  await layout(f, 'iPad 電台（有故事）', '#anroot');
+  await f.evaluate(() => document.querySelector('.an-fm [data-story]').scrollIntoView({ block: 'center' }));
+  await shot(p, f, 'story-pad-card');
+  await storyHook(p);
+  await f.click('.an-fm [data-voice=voice]');
+  await f.click('.an-fm [data-a=fm-play][data-sid="' + made.show.id + '"]');
+  await f.waitForSelector('#ansheet [data-cost=voice]');
+  await layout(f, 'iPad 念故事的費用', '#anroot');
+  await shot(p, f, 'story-pad-cost');
+  await f.click('#ansheet [data-cost=system]');
+  await sleep(800);
+  const sys = await fmState(f);
+  ok((await ttsLog(p)).sent.length === 0 && sys.show === made.show.id && (sys.playing || sys.phase === 'end'), '選「改用系統朗讀（免費）」：沒有送雲端語音，照樣念', sys);
+  ok(await f.evaluate(() => document.querySelector('.an-fm [data-voice=system]').getAttribute('aria-pressed') === 'true'), '朗讀方式切到「系統朗讀」');
+  await f.click('.an-fm [data-a=fm-night]');
+  await f.waitForSelector('#ansheet [data-sleep="30"]');
+  await layout(f, 'iPad 睡眠定時', '#anroot');
+  await shot(p, f, 'story-pad-night');
+  await closeSheetTop(f);
+  await closeRoom(f);
+  await sleep(400);
+  ok(await f.evaluate(() => AN.fm.state() === null), 'iPad：關掉之後沒有電台在跑');
+  await unhook(p);
+  ok(errs.length === 0, '深夜故事（iPad）：沒有程式錯誤', errs);
+  await ctx.close();
+}
+
 const chromium = await loadPlaywright();
 const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
 BR = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--autoplay-policy=no-user-gesture-required'] });
-try { await phone(); await pad(); }
+try { await phone(); await pad(); await story(); await storyPad(); }
 catch (e) { fail++; failed.push('測試中斷：' + (e && e.message)); console.log('  ✗ 測試中斷：' + (e && e.stack || e)); }
 await BR.close(); srv.close();
 console.log('\n截圖：' + SHOTS);
