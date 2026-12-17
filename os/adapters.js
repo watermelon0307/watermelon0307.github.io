@@ -3432,7 +3432,8 @@
         for (const id of ev.ids || []) streams.delete(id);
         if (key4) refreshAff(key4);
         if (key4) loadThread(key4).catch(function () {});
-      } else if (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'conversations')) {
+      } else if (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'conversations' || (ev.scope === 'characters' && ev.createdId))) {
+        // 新角色建好時，聊天視窗可能早就開著（收在背景，或閒置時預載好的）：補讀名單，不然要重開 App 才看得到新角色
         load();
       }
     });
