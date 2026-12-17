@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-17-v1521-world1";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-17-v1522-recovery1";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -198,7 +198,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-17-v1521-world1";
+const STARTUP_VERSION = "2026-12-17-v1522-recovery1";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15531,"4a5f36fd767bb4a5369ac2702ebc6053949f57e75a3fa1ad57b05cbaa48e7287"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -880,12 +880,95 @@ async function keep(url, res) {
     if (!shell) { const ks = await cache.keys(); for (let k = 0; k < ks.length - MAX_PAGES; k++) await cache.delete(ks[k]); }
   } catch { /* 空間不夠之類：不存，頁面照常 */ }
 }
-// 有存過：帶著 ETag 問伺服器（沒變＝304，用存的那份；變了＝新版，順便存起來）。沒存過：照一般方式拿。連不上：用存的那份。
+// 有些程式同時使用原始網址及帶版本的網址。只承認「這一版清單」中
+// 唯一的一對網址。不可用 ignoreSearch 猜測，否則可能拿到其他版本或
+// 帶有帳號參數的回應。所有回退都精確查詢本版 shell。
+const assetPairs = new Map();
+for (const version of IN_SHELL) {
+  if (!/\.(?:m?js|css|wasm)\?v=[a-z0-9._-]{1,96}$/i.test(version)) continue;
+  const plain=version.split("?")[0];
+  if (!IN_SHELL.has(plain)) continue;
+  if (assetPairs.has(plain)) {
+    assetPairs.delete(assetPairs.get(plain));
+    assetPairs.set(plain,null);
+    continue;
+  }
+  assetPairs.set(plain,version);
+  assetPairs.set(version,plain);
+}
+async function pairedAsset(key) {
+  const other=assetPairs.get(key);
+  if (!other) return null;
+  try {
+    const found=await caches.match(other,{cacheName:SHELL,ignoreVary:true});
+    return found?.url===other && found.type==="basic" && variesByEncoding(found) && sharedFile(other,found);
+  } catch { return null; }
+}
+// 只有使用者前景載入、沒命中快取的公開程式或指定靜態頁能重試一次。
+// 不重送表單、API、帶個人參數的頁面，也不延伸到安裝或預載流程。
+const retryDocuments=new Set([ANGEL_BUNDLE,WORKSPACE_BUNDLE,LIFE_BUNDLE,TA_PHONE_BUNDLE,SETTINGS_BUNDLE]
+  .map(bundle=>new URL(bundle[0],SCOPE).href));
+const retriedAssets=new Map();
+async function retryAsset(req,url,first) {
+  if (![502,503,504].includes(first.status) || !IN_SHELL.has(url) ||
+      first.type!=="basic" || first.url!==url || first.redirected ||
+      !mayStore(first) || !variesByEncoding(first) || first.headers.has("Content-Range")) return first;
+  const parsed=new URL(url);
+  const document=req.mode==="navigate" && (req.destination==="document" || req.destination==="iframe") &&
+    retryDocuments.has(url);
+  if (!document && (!/\.(?:m?js|css|wasm)$/i.test(parsed.pathname) ||
+      parsed.search && !/^\?v=[a-z0-9._-]{1,96}$/i.test(parsed.search))) return first;
+  if (req.method!=="GET" || req.url!==url || credentialed(req,parsed) ||
+      req.headers?.has("range") || /\bno-store\b/i.test(req.headers?.get("Cache-Control")||"")) return first;
+  // An application-specific header can identify an account even on a
+  // public path. Browser navigation and element headers use standard names.
+  for (const name of req.headers?.keys?.() || []) {
+    if (/^(?:x-|cookie$|proxy-authorization$)/i.test(name)) return first;
+  }
+  const local=await pairedAsset(url);
+  if (local) return local;
+  const allowed=()=>self.navigator?.onLine!==false && !self.navigator?.connection?.saveData && !req.signal?.aborted;
+  // Browsers use credentials "include" for ordinary same-origin script
+  // and link elements. Never copy those credentials to the recovery GET.
+  const element=document || req.destination==="script" || req.destination==="style";
+  if (!allowed() || first.headers.has("Retry-After") || (req.credentials==="include" && !element) ||
+      !["default","no-cache","reload"].includes(req.cache)) return first;
+  const now=self.performance?.now?.() ?? Date.now();
+  const path=parsed.pathname;   // A paired URL shares a single retry slot.
+  for (const [key,at] of retriedAssets) if (now-at>=30000 || now<at) retriedAssets.delete(key);
+  if (retriedAssets.has(path) || retriedAssets.size>=3) return first;
+  retriedAssets.set(path,now);
+  const ctrl=new AbortController();
+  let timer,wake;
+  const cancel=()=>{ ctrl.abort();wake?.(); };
+  req.signal?.addEventListener("abort",cancel,{once:true});
+  try {
+    await new Promise(resolve=>{
+      wake=resolve;
+      timer=setTimeout(resolve,180+Math.floor(Math.random()*121));
+    });
+    wake=null;
+    if (!allowed() || ctrl.signal.aborted) return first;
+    // Bound the wait for headers, then stream the successful body normally.
+    timer=setTimeout(cancel,1500);
+    const res=await fetch(url,{method:"GET",cache:"no-cache",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",signal:ctrl.signal});
+    if (!allowed() || ctrl.signal.aborted || res.type!=="basic" || res.url!==url || !variesByEncoding(res) ||
+        !sharedFile(url,res)) return first;
+    return res;
+  } catch { return first; }
+  finally { clearTimeout(timer);req.signal?.removeEventListener("abort",cancel); }
+}
+// 有存過先向伺服器核對，沒變或暫時連不上就用存的那份。
 async function viaNet(event, url, req, hit) {
   const conditional=hit && (req.cache==="default" || req.cache==="no-cache");
-  const res = conditional ? await checkNetwork(url, { headers: cond(hit), credentials: "same-origin" },hit)
+  let res = conditional ? await checkNetwork(url, { headers: cond(hit), credentials: "same-origin" },hit)
     : !updating() ? await checkNetwork(req,{},hit) : await checkNetwork(url, { cache: "no-cache", credentials: "same-origin" },hit);
   if (hit && (res.status === 304 || res.status >= 500 || res.status===200 && !validBody(url,res))) return hit;
+  if (!hit && (res.status===502 || res.status===503 || res.status===504)) {
+    const recovered=await retryAsset(req,url,res);
+    if (recovered.url!==url) return recovered;   // pairedAsset already belongs to the shell
+    res=recovered;
+  }
   if (res.status === 200 && res.type === "basic" && !res.redirected && cacheableAsset(new URL(url))) event.waitUntil(keep(url, res.clone()));
   return res;
 }
@@ -914,6 +997,7 @@ async function page(event, req, url) {
     } else {     // 沒存過：照一般的方式拿（用得到瀏覽器自己的快取）
       res = await fetch(req);
       if (res.type !== "basic") return res;   // 轉址之類：原樣交回
+      if (same && !res.redirected && res.status>=500) res=await retryAsset(req,key,res);
     }
     if (res.status === 200 && !key.startsWith(NO_KEEP)) event.waitUntil(keep(key, res.clone()));
     return asDoc(res, 0, same);
@@ -927,6 +1011,10 @@ async function page(event, req, url) {
 // 其他檔案（js、css、圖）：10 分鐘內存過的直接用（和 Pages 的快取時間一樣），之後先問網路，連不上才用存的
 async function asset(event, req, url) {
   const key = url.href, hit = await lookup(key);
+  if (!hit && self.navigator?.onLine===false) {
+    const other=await pairedAsset(key);
+    if (other) return other;
+  }
   if (hit && (useLocal(key) || req.cache==="default" && fresh(hit,FRESH_MS) && !updating())) return hit;
   try {
     return await viaNet(event,key,req,hit);
@@ -935,8 +1023,7 @@ async function asset(event, req, url) {
     // Never consult another worker, a partially installed release or a
     // different application's caches for a missing file.
     if (hit) return hit;
-    if (url.search && !/^\?v=[a-z0-9._-]{1,96}$/i.test(url.search)) throw err;
-    const back=sharedFile(key,await caches.match(key,{cacheName:SHELL,ignoreSearch:true,ignoreVary:true}).catch(()=>null));
+    const back=await pairedAsset(key);
     if (back) return back;
     throw err;
   }

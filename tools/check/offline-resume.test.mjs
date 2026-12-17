@@ -191,8 +191,12 @@ for(const filename of ['older-build','redirected','unreadable']) {
   t.opts.offline=true;
   await assert.rejects(t.get(path),/offline/);
   const slot=t.stores.get(t.state.SHELL);
-  slot.set(path+'?v=known',resource(path,old));
+  slot.set(path+'?v=stale',resource(path+'?v=stale',replaced));
+  await assert.rejects(t.get(path),/offline/);
+  const known=path+'?v=20261216-mobile1';
+  slot.set(known,resource(known,old));
   assert.equal((await t.get(path)).headers.get('ETag'),old);
+  await assert.rejects(t.get(path+'?v=unknown'),/offline/);
   await assert.rejects(t.get(path+'?account=other'),/offline/);
   console.log('✓ offline version aliases cannot read unrelated caches, other releases or arbitrary queries');
 }

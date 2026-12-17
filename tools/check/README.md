@@ -56,6 +56,9 @@ node tools/check/offline-install.test.mjs # 換版核對必要檔、前次未完
 node tools/check/offline-delay.test.mjs # 預載逾時與排程釋放
 node tools/check/offline-warm.test.mjs # 預載核對的有效期限、版本、斷網和異常回應
 node tools/check/offline-delay.e2e.mjs # 連線仍在但沒有回應時的前景讀取
+node tools/check/asset-recovery.test.mjs # 同版快取、重試條件、退避、取消及跨視窗共用上限
+node tools/check/asset-recovery.e2e.mjs # 502／503／504 後套用 CSS、僅執行一次程式、離線比對檔案
+node tools/check/document-recovery.e2e.mjs # 首次打開生活頁、無憑證重試、既有快取與不重送 API
 node tools/check/offline-resume.test.mjs # 換版暫存、當前版本隔離、空間限制、網路錯誤與無效回應
 node tools/check/offline-resume.e2e.mjs # 最後一個檔案連續兩次中斷，重新核對主程式
 REPLACE_STAGED=1 node tools/check/offline-resume.e2e.mjs # 伺服器替換了同版本的主程式
