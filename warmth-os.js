@@ -2041,7 +2041,7 @@
     if (w.crumb) w.crumb.hidden = true;
   }
   function lookCrumb(w, initial) {
-    if (!w.crumb || !w.ready || w.unloaded || w.childOpen) return;
+    if (!w.crumb || !w.ready || w.unloaded || w.childOpen || !wins.includes(w)) return;   // 已經關掉（收在背景）的量不到按鈕，會誤判成要補返回鍵
     if (!initial && !w.needCrumb) return;   // 定時那一次只會「收起」自己補的返回鍵：沒補就不用問（問一次要把整頁的按鈕量過一遍）
     let has = true;
     try { const W = w.frame.contentWindow.WOS; has = W && W.hasBack ? !!W.hasBack() : true; } catch { has = true; }
@@ -2246,7 +2246,8 @@
     if (!monitor?.enabled) return;
     const check = now => {
       if (topW() !== w || document.hidden || now - start > 8000) return;
-      if (Number(getComputedStyle(w.el).opacity) <= .5) { requestAnimationFrame(check); return; }
+      // 還帶著 pre（CSS 讓它全透明）就不用問樣式：少一次強制計算，量測本身不佔轉場的時間。
+      if (w.el.classList.contains("pre") || Number(getComputedStyle(w.el).opacity) <= .5) { requestAnimationFrame(check); return; }
       const ms = Math.max(0, now - start);
       monitor.observe("open", ms);
       monitor.observe(reused ? "open-warm" : "open-new", ms);
