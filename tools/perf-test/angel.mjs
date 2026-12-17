@@ -174,6 +174,7 @@ export async function verifyAngel({p,api,page,errs,shot}) {
   const f2=await verifyNav({p,api,f,shot});
   await (await import('./angel-space.mjs')).verifySpace({p,api,f:f2,shot});   // 我的空間：自訂資料、封面、主題色、從舊版帶入（N4）
   await (await import('./angel-club.mjs')).verifyClubs({p,api,f:f2,shot});   // 社團：建立、邀請角色、編輯、封存後照樣讀得到（K1）
+  await (await import('./angel-event.mjs')).verifyEvents({p,api,f:f2,shot});   // 社團活動：開始時間、表態、改時間一次通知、行事曆（K2）
   await verifyBanner({p,api,f:f2,shot});
   await shot(p,'angel');
   assert.deepEqual(errs,[]);

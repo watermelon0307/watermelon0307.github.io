@@ -5,7 +5,11 @@
  *   「載入更早的討論」）和「成員」（每位標 AI，寫出怎麼進來的：你邀請的、依資料整理、你加入的）。
  * - 你建立的社團：建立／編輯（名稱、主題、介紹、邀請或移出角色，最多 12 位）、封存（不刪任何東西，照樣可以閱讀）、恢復。
  *   後端：POST /api/an/community、/api/an/community/:id/edit、/api/an/community/:id/archive（index.app.js → yw-angel.js 的 createClub／editClub／archiveClub）。
- * 名稱、主題、介紹會交給模型讓成員照著開話題，表單上照實說。畫面對角色一律用「TA」。 */
+ * 名稱、主題、介紹會交給模型讓成員照著開話題，表單上照實說。畫面對角色一律用「TA」。
+ * 社團活動（K2）：社團頁的「活動」分頁。發起（名稱、開始時間、說明 → POST /api/an/post 帶 event＋community＋startsAt）、你的表態
+ *   （會到／還不確定／不能來 → POST /api/an/event/:id/rsvp）、改時間（帶看到的版本 → POST /api/an/event/:id/time；別處先改過 409，不蓋掉）、
+ *   取消（刪掉活動貼文，DELETE /api/an/post/:id）。成員的表態只列兩種：你按的、角色在活動貼文下真的寫的留言（標「AI 生成」）；
+ *   改期前的表態另外標、不算進人數。改期通知、開始前提醒只在你打開 ANGEL.NET 時送出，畫面照實說。 */
 (function () {
   'use strict';
   var AN = window.AN, esc = AN.esc, svg = AN.svg, IC = AN.IC;
@@ -64,7 +68,7 @@
     return '<button type="button" class="an-row" data-a="profile" data-id="' + esc(m.id) + '">' + AN.av(m, 40) + '<span class="an-rm"><b>' + esc(m.id === 'me' ? '你' : m.name) + AN.badge(m) + '</b>' +
       '<small>' + esc((HOW[m.how] || '') + (m.tag && m.id !== 'me' ? (HOW[m.how] ? ' · ' : '') + m.tag : '')) + '</small></span>' + svg(IC.chev) + '</button>';
   }
-  function pageHTML(c) {
+  function pageHTML(c, tab) {   // tab：重新載入時留在原本的分頁（K2：在「活動」按了表態、改了時間不會跳回「討論」）
     var ais = c.members.filter(function (m) { return m.id !== 'me'; }).length, acts = '';
     if (AN.LIVE) {
       if (c.mine && c.archived) acts = '<button type="button" class="an-btn sm" data-op="restore">' + svg(UNDO) + '恢復</button>';
@@ -79,11 +83,12 @@
     var posts = c.posts.length ? AN.listHTML(c.posts) + AN.pageBtn('community', c.id, c, '載入更早的討論')
       : AN.empty('還沒有討論', c.archived ? '封存前沒有人在這裡發過文。' : c.joined ? '可以先開一串。' + (ais >= 2 ? '' : '邀請兩位以上的角色，TA 們也會在這裡開話題。') : '加入後就能在這裡發文。');
     return AN.page({
-      key: 'comm:' + c.id, who: { id: c.id, name: c.name }, title: c.name, badge: tagsOf(c),
+      key: 'comm:' + c.id, who: { id: c.id, name: c.name }, title: c.name, badge: tagsOf(c), tab: tab || '',
       sub: [c.topic ? '主題 · ' + c.topic : '', c.members.length + ' 位成員'].filter(Boolean),
       bio: c.about, note: note, after: after, actions: acts,
       tabs: [
         { id: 'posts', label: '討論', html: posts },
+        { id: 'events', label: '活動', count: (c.events || []).filter(function (e) { return !e.started; }).length, html: eventsHTML(c) },
         { id: 'members', label: '成員', count: c.members.length, html: '<p class="an-hint an-ptip">除了你，成員都是 AI 角色帳號。</p><div class="an-rows">' + c.members.map(member).join('') + '</div>' }
       ]
     });
@@ -98,7 +103,10 @@
         if (!box.isConnected || my !== seq) return;
         var h = box.parentNode && box.parentNode.querySelector('.an-sh-h h2');
         if (h) h.textContent = c.mine ? '社團' : '社群';
-        box.innerHTML = pageHTML(c);
+        var on = box.querySelector('.an-ptabs [aria-selected="true"]'), st = box.scrollTop;
+        box.innerHTML = pageHTML(c, on ? on.getAttribute('data-tab') : '');
+        if (on) box.scrollTop = st;
+        bindEvents(box, c, function () { changed(); return box.isConnected ? load() : null; });
         box.querySelectorAll('[data-op]').forEach(function (b) {
           b.addEventListener('click', function () {
             var op = b.getAttribute('data-op');
@@ -221,6 +229,134 @@
         setTimeout(function () { if (m && m.isConnected) { m.scrollIntoView({ block: 'start' }); var f = box.querySelector('.an-cl-o:not([disabled])'); if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } } }, 120);
       }
     }).catch(function (e) { if (box.isConnected) box.innerHTML = AN.fail(e); });
+  }
+  // ---------- 社團活動（K2） ----------
+  var CAL = '<rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', CLOCK = '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>';
+  var RS = [['yes', '會到'], ['maybe', '還不確定'], ['no', '不能來']], WD = '日一二三四五六';
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function localVal(t) { var d = new Date(t); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + 'T' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+  function parseLocal(v) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(v || ''));
+    if (!m) return null;
+    var d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+    return isNaN(d.getTime()) ? null : d.getTime();
+  }
+  function genOff() {   // 成員為什麼現在不會回覆（照設定照實說）
+    var cf = AN.S && AN.S.cfg;
+    if (!cf) return '';
+    if (cf.freq === 'off') return 'ANGEL.NET 的生成暫停中：成員現在不會回覆，恢復後才會。';
+    if (cf.ai === false) return '你關掉了模型：成員不會回覆，只會有你自己的表態。';
+    return '';
+  }
+  function countLine(e) {
+    var k = e.counts || {}, out = [];
+    [['yes', '會到'], ['maybe', '還不確定'], ['no', '不能來'], ['said', '留言沒說來不來'], ['stale', '改期前的表態'], ['waiting', '還沒回覆']].forEach(function (x) { if (k[x[0]]) out.push(x[1] + ' ' + k[x[0]]); });
+    return out.join(' · ');
+  }
+  function rsvpRow(r) {
+    var me = r.who.id === 'me';
+    return '<li class="an-ev-p' + (r.stale ? ' stale' : '') + '">' + AN.av(r.who, 32) + '<span class="an-rm"><b>' + esc(me ? '你' : r.who.name) + AN.badge(r.who) +
+      '<span class="an-ev-st' + (r.state ? ' ' + r.state : '') + '">' + esc(r.stale ? '改期前：' + r.label : r.label) + '</span>' + (r.genLabel ? '<span class="an-gen an-cl-gen">' + esc(r.genLabel) + '</span>' : '') + '</b>' +
+      (r.text ? '<small>「' + esc(r.text) + '」</small>' : me && r.state ? '<small>你自己按的</small>' : '') + '</span></li>';
+  }
+  function eventCard(c, e) {
+    var d = new Date(e.startsAt), mineCan = AN.LIVE && e.mine && !e.started && !c.archived, my = e.my && !e.my.stale ? e.my.state : '';
+    var h = '<article class="an-card an-ev' + (e.started ? ' past' : '') + '" data-evid="' + esc(e.id) + '">' +
+      '<div class="an-ev-h"><span class="an-ev-day" aria-hidden="true"><small>' + (d.getMonth() + 1) + ' 月</small><b>' + d.getDate() + '</b><small>週' + WD.charAt(d.getDay()) + '</small></span>' +
+      '<span class="an-ev-t"><b>' + esc(e.title) + '</b><small>' + svg(CLOCK) + esc(e.when + (e.started ? ' · 已經開始' : ' 開始')) + '</small>' +
+      (e.ver > 1 ? '<small class="an-ev-v">改過時間（第 ' + e.ver + ' 版）' + (e.notice ? '：改期通知送到 ' + e.notice.told + '／' + e.notice.of + ' 位成員' : '') + '</small>' : '') + '</span></div>' +
+      (e.body && e.body !== e.title ? '<p class="an-ev-body">' + esc(e.body) + '</p>' : '') +
+      '<p class="an-ev-sum">' + esc(countLine(e) || '還沒有人回覆') + '</p>';
+    if (AN.LIVE && !e.started && !c.archived && e.member) h += '<div class="an-field an-ev-my"><span id="an-evm-' + esc(e.id) + '">你的表態</span><div class="an-seg an-ev-seg" role="group" aria-labelledby="an-evm-' + esc(e.id) + '">' +
+      RS.map(function (x) { return '<button type="button" data-ev="rsvp" data-v="' + x[0] + '" aria-pressed="' + (my === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      (e.my && e.my.stale ? '<p class="an-hint">活動改過時間：你之前的表態是改期前的，按一下新的。</p>' : '') + '</div>';
+    h += '<ul class="an-ev-ps" aria-label="成員的表態">' + e.rsvps.map(rsvpRow).join('') + '</ul>';
+    h += '<div class="an-btns an-ev-acts">' + (e.post ? '<button type="button" class="an-btn ghost sm an-cl-b" data-a="open" data-id="' + esc(e.post) + '">' + svg(IC.news) + '活動貼文和留言</button>' : '') +
+      (mineCan ? '<button type="button" class="an-btn ghost sm an-cl-b" data-ev="time">' + svg(CLOCK) + '改時間</button><button type="button" class="an-btn danger sm an-cl-b" data-ev="cancel">取消活動</button>' : '') + '</div>';
+    return h + '</article>';
+  }
+  function eventsHTML(c) {
+    var list = c.events || [], up = list.filter(function (e) { return !e.started; }), past = list.filter(function (e) { return e.started; }), off = genOff();
+    var add = AN.LIVE && c.canEvent ? '<button type="button" class="an-btn sm an-cl-b" data-ev="new">' + svg(CAL) + '發起活動</button>' : '';
+    var how = '<p class="an-hint an-ptip">成員的表態只有兩種：你自己按的，和角色在活動貼文下真的寫的留言（AI 生成，開始前三天內才會回）。改期通知、開始前兩小時的提醒在你打開 ANGEL.NET 時送出；有開始時間的活動也會排進「設定 › 待辦與行事曆」。</p>' +
+      (off ? '<p class="an-hint">' + esc(off) + '</p>' : '');
+    if (!list.length) return AN.empty('還沒有活動', c.archived ? '封存前沒有人在這裡發起活動。' : c.canEvent ? '定一個時間，邀社團成員一起。成員會在活動貼文下回覆要不要來（AI 生成）。' : '加入後就能在這裡發起活動。', add) + (c.canEvent ? how : '');
+    return (add ? '<div class="an-btns">' + add + '</div>' : '') + how +
+      (up.length ? up.map(function (e) { return eventCard(c, e); }).join('') : '<p class="an-hint">接下來沒有活動。</p>') +
+      (past.length ? '<div class="an-sec"><h2>已經開始的</h2></div>' + past.map(function (e) { return eventCard(c, e); }).join('') : '');
+  }
+  function bindEvents(box, c, reload) {
+    box.querySelectorAll('[data-ev]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var op = b.getAttribute('data-ev'), card = b.closest('[data-evid]'), id = card && card.getAttribute('data-evid');
+        var e = (c.events || []).filter(function (x) { return x.id === id; })[0];
+        if (op === 'new') { openEventEditor(c, null, reload); return; }
+        if (!e) return;
+        if (op === 'time') { openEventEditor(c, e, reload); return; }
+        if (op === 'rsvp') {
+          var v = b.getAttribute('data-v');
+          if (b.getAttribute('aria-pressed') === 'true') return;
+          card.querySelectorAll('[data-ev="rsvp"]').forEach(function (x) { x.disabled = true; });
+          AN.api('/api/an/event/' + encodeURIComponent(e.id) + '/rsvp', { state: v, ver: e.ver }).then(function () {
+            AN.toast('你的表態：' + RS.filter(function (x) { return x[0] === v; })[0][1]);
+            reload();
+          }).catch(function (er) { AN.toast('沒有成功：' + AN.why(er)); reload(); });
+          return;
+        }
+        if (op === 'cancel') {
+          AN.confirm('取消「' + e.title + '」？', '會刪掉這則活動貼文，城市新聞的報導一起拿掉，行事曆也不再列出；底下的留言和大家的表態不會再顯示。', '取消活動', true).then(function (ok) {
+            if (!ok || !e.post) return;
+            AN.api('/api/an/post/' + encodeURIComponent(e.post), undefined, 'DELETE').then(function () { AN.toast('已取消「' + e.title + '」'); reload(); })
+              .catch(function (er) { AN.toast('沒有成功：' + AN.why(er)); });
+          });
+        }
+      });
+    });
+  }
+  // 發起（e 是 null）或改時間（e 是那個活動）
+  function openEventEditor(c, e, done) {
+    var box = AN.panel({ title: e ? '改時間' : '發起活動', key: e ? 'club-ev-time' : 'club-ev-new', body: '' }), op = opId(), sending = false;
+    var min = localVal(Date.now() + 6e4);
+    box.innerHTML = (e ? '<p class="an-bio">「' + esc(e.title) + '」現在是 ' + esc(e.when) + '。</p>' :
+      '<div class="an-field"><label for="an-ev-n">活動名稱</label><input id="an-ev-n" maxlength="40" autocomplete="off" data-focus placeholder="例如：週六晚上去河堤散步"><span class="an-count" data-nc aria-live="polite"></span></div>') +
+      '<div class="an-field"><label for="an-ev-at">開始時間</label><input id="an-ev-at" type="datetime-local" class="an-ev-at" min="' + min + '"' + (e ? ' data-focus value="' + esc(localVal(e.startsAt)) + '"' : '') + '></div>' +
+      (e ? '' : '<div class="an-field"><label for="an-ev-d">說明（選填）</label><textarea id="an-ev-d" class="an-cl-about" maxlength="200" rows="3" placeholder="地點、要帶什麼、想找誰一起"></textarea><span class="an-count" data-dc aria-live="polite"></span></div>') +
+      '<p class="an-hint">' + (e ? '改了之後，每位成員只會收到最新時間的一則通知；改期前的表態會標成「改期前」，成員會照新的時間重新回覆（AI 生成）。'
+        : '活動貼文會發在「' + esc(c.name) + '」的討論裡，城市新聞也會報導（活動一律公開）。名稱、時間和說明會交給模型，讓成員回覆要不要來（AI 生成）。') + '</p>' +
+      '<p class="an-sp-err" data-err role="alert" hidden></p><div class="an-btns"><button type="button" class="an-btn wide an-cl-b" data-save>' + (e ? '儲存新的時間' : '發起活動') + '</button></div>';
+    var nIn = box.querySelector('#an-ev-n'), atIn = box.querySelector('#an-ev-at'), dIn = box.querySelector('#an-ev-d'), save = box.querySelector('[data-save]'), err = box.querySelector('[data-err]');
+    function showErr(m, el) { err.textContent = m || ''; err.hidden = !m; if (el) try { el.focus(); } catch (x) { /* 略過 */ } }
+    function paint() {
+      if (nIn) box.querySelector('[data-nc]').textContent = chars(nIn.value.trim()) + ' / 40';
+      if (dIn) box.querySelector('[data-dc]').textContent = chars(dIn.value) + ' / 200';
+      save.disabled = sending || (nIn && !nIn.value.trim()) || !atIn.value;
+      save.textContent = sending ? '送出中…' : e ? '儲存新的時間' : '發起活動';
+    }
+    [nIn, atIn, dIn].forEach(function (el) { if (el) { el.addEventListener('input', function () { showErr(''); paint(); }); el.addEventListener('change', paint); } });
+    save.addEventListener('click', function () {
+      if (save.disabled) return;
+      var at = parseLocal(atIn.value);
+      if (at == null) { showErr('選一個開始時間', atIn); return; }
+      if (at <= Date.now()) { showErr('開始時間要在現在之後', atIn); return; }
+      if (e && at === e.startsAt) { showErr('時間沒有變', atIn); return; }
+      sending = true; paint();
+      var req = e ? AN.api('/api/an/event/' + encodeURIComponent(e.id) + '/time', { startsAt: at, ver: e.ver })
+        : AN.api('/api/an/post', { event: true, community: c.id, title: nIn.value.trim(), text: (dIn.value.trim() || nIn.value.trim()), startsAt: at, vis: 'public', operationId: op });
+      req.then(function (r) {
+        sending = false;
+        if (box.isConnected) AN.closeSheet();
+        AN.toast(e ? (r && r.duplicate ? '已經是這個時間了' : '已改到新的時間：成員會收到一則通知') : '活動已發起，也排進了行事曆');
+        if (r && r.help) setTimeout(function () { AN.help(r.help); }, 380);
+        if (done) done();
+      }).catch(function (er) {
+        sending = false;
+        if (!box.isConnected) return;
+        paint();
+        showErr('沒有' + (e ? '改成' : '發起') + '：' + AN.why(er), er && er.data && er.data.field === 'startsAt' ? atIn : null);
+        if (er && er.status === 409 && done) done();   // 別處先改過：背後的社團頁先換成最新的
+      });
+    });
+    paint();
   }
   AN.openClubEditor = openEditor;
 })();

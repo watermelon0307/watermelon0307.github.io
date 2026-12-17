@@ -477,3 +477,31 @@ html.wk-night .an-toast { color: var(--wk-bg0, #141B24); background: color-mix(i
 .an-cl-o[aria-checked="true"] .an-cl-ck { color: var(--acc-ink); background: var(--acc); box-shadow: none; }
 .an-field .an-cl-about { min-height: 84px; }
 .an-cl-archbox { padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+/* 社團活動（K2，an-club.js 的「活動」分頁）：日期方塊、表態分段（44px）、成員表態列 */
+.an-ev { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; }
+.an-ev.past { opacity: .78; }
+.an-ev-h { display: flex; gap: 14px; align-items: flex-start; }
+.an-ev-day { flex: none; width: 54px; padding: 6px 0; border-radius: var(--rs); display: flex; flex-direction: column; align-items: center; color: var(--acc); background: var(--acc-soft); font-variant-numeric: tabular-nums; }
+.an-ev-day b { font: 600 22px/1.1 var(--serif); }
+.an-ev-day small { font-size: 11px; line-height: 1.4; }
+.an-ev-t { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.an-ev-t b { font: 600 16px/1.4 var(--serif); overflow-wrap: anywhere; }
+.an-ev-t small { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--ink2); }
+.an-ev-t small svg { width: 14px; height: 14px; flex: none; }
+.an-ev-t small.an-ev-v { color: var(--warn); font-size: 12.5px; }
+.an-ev-body { font-size: 14px; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; }
+.an-ev-sum { font-size: 13px; color: var(--ink2); }
+.an-ev-seg button { height: 44px; font-size: 14px; }
+.an-ev-ps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.an-ev-p { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
+.an-ev-p .an-rm { flex: 1; min-width: 0; }
+.an-ev-p .an-rm b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-weight: 600; font-size: 14px; }
+.an-ev-p .an-rm small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.5; color: var(--ink2); overflow-wrap: anywhere; }
+.an-ev-p.stale .an-rm small { color: var(--ink3); }
+.an-ev-st { font-size: 12px; font-weight: 600; color: var(--ink3); white-space: nowrap; }
+.an-ev-st.yes { color: var(--ok); }
+.an-ev-st.no { color: var(--bad); }
+.an-ev-st.maybe { color: var(--warn); }
+.an-ev-p.stale .an-ev-st { color: var(--ink3); font-weight: 500; }
+.an-ev-acts .an-cl-b svg { width: 16px; height: 16px; }
+.an-field .an-ev-at { min-height: 46px; }

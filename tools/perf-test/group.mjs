@@ -173,5 +173,90 @@ export async function verifyGroup({p,ch,api,page,errs}) {
   await idle();
   assert.ok(!(await all()).some(m=>m.content==='記憶已停用的舊回覆'));
   console.log('✓ 群組記憶停用後舊請求無法寫回');
+  await verifyActivity({p,api,room,stream,emit,idle,all,requestText,count});
   assert.deepEqual(errs,[]);
+}
+
+// 群活動（K2）：發起時可以寫開始時間、改時間只在群裡通知一次（同一版的 operationId 後端只記一次）、有開始時間的排進行事曆。
+// 成員要不要來是 TA 們真的回覆的群聊訊息（這裡用串流替身回一句）。手機 390×844、平板 820×1180 截圖；按鈕、輸入框至少 44px，沒有他／她。
+async function verifyActivity({p,api,room,stream,emit,idle,all,requestText,count}) {
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const dir=process.env.CHAT_SHOTS, snap=async n=>{ if(dir){ await wait(350); await p.screenshot({path:dir.replace(/\/$/,'')+'/group-'+n+'.png'}); } };
+  const p2=n=>String(n).padStart(2,'0');
+  const local=t=>{ const d=new Date(t); return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes()); };
+  const day=t=>{ const d=new Date(t); return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()); };
+  const fit=()=>room.evaluate(()=>{
+    const b=document.querySelector('#gsheet'), d=document.documentElement;
+    const small=[...b.querySelectorAll('button, input, textarea')].filter(x=>x.offsetParent && x.offsetHeight<44 && !x.closest('.g-shead'))
+      .map(x=>(x.textContent||x.getAttribute('data-in')||'').trim().slice(0,16)+' '+x.offsetHeight);
+    return {small,page:d.scrollWidth>d.clientWidth+1,he:/[他她]/.test(b.innerText.replace(/其他/g,''))};
+  });
+  const ok=async label=>{ const m=await fit(); assert.deepEqual(m.small,[],label+'：按鈕、輸入框至少 44px'); assert.ok(!m.page,label+'：沒有橫向捲動'); assert.ok(!m.he,label+'：沒有他／她'); };
+  const acts=()=>room.evaluate(()=>GR.S.conv.settings.activities||[]), vp0=p.viewportSize();
+  await p.setViewportSize({width:390,height:844}); await wait(500);
+  await room.click('.g-title[data-g=info]');
+  await room.click('.g-iquick [data-g=i-acts]');
+  await room.click('#gsheet [data-sx=new]');
+  await room.waitForSelector('#gsheet [data-in=ac-at]');
+  const at=new Date(); at.setDate(at.getDate()+2); at.setHours(20,0,0,0);
+  await room.click('#gsheet [data-sx=kind][data-v=桌遊之夜]');
+  await room.fill('#gsheet [data-in=ac-at]',local(at.getTime()));
+  await room.fill('#gsheet [data-in=ac-d]','帶一盒新的');
+  await ok('發起群活動');
+  await snap('activity-new');
+  const n0=await count();
+  await room.click('#gsheet [data-sx=go]');
+  await room.waitForFunction(()=>(GR.S.conv.settings.activities||[]).some(a=>a.title==='桌遊之夜'));
+  const [a1]=(await acts()).filter(a=>a.title==='桌遊之夜');
+  assert.ok(a1.startsAt===at.getTime() && a1.ver===1 && a1.told===1,'存了開始時間：'+JSON.stringify(a1));
+  await stream(n0+1);
+  assert.match(await requestText(n0),/桌遊之夜」，時間是 /,'發起的群事件帶開始時間');
+  await emit(n0,'【樺】好，我那天晚上可以');
+  await idle();
+  // 行事曆
+  const cal=await api(p,'/api/life/calendar?from='+day(at)+'&to='+day(at)+'&src=event');
+  const it=(cal.body.items||[]).find(x=>x.id==='event:group:perf_group:'+a1.id);
+  assert.ok(it && it.at===at.getTime() && /群聊「風向研究會」/.test(it.note||''),'群活動排進行事曆：'+JSON.stringify(cal.body.items));
+  // 改時間：晚一小時 → 第 2 版、群裡一則改期通知
+  await room.click('.g-iquick [data-g=i-acts]');
+  await room.waitForSelector('#gsheet [data-sx=time][data-id="'+a1.id+'"]');
+  assert.match(await room.evaluate(()=>document.querySelector('#gsheet').innerText),/20:00 開始/);
+  await ok('群活動列表');
+  await snap('activity-list');
+  await room.click('#gsheet [data-sx=time][data-id="'+a1.id+'"]');
+  await room.waitForSelector('#gsheet [data-sx=ok]');
+  assert.equal(await room.inputValue('#gsheet [data-in=ac-at]'),local(at.getTime()));
+  await room.fill('#gsheet [data-in=ac-at]',local(at.getTime()+3600e3));
+  await ok('群活動改時間');
+  await snap('activity-time');
+  const n1=await count();
+  await room.click('#gsheet [data-sx=ok]');
+  await room.waitForFunction(id=>(GR.S.conv.settings.activities||[]).some(a=>a.id===id&&a.ver===2&&a.told===2),a1.id);
+  await stream(n1+1);
+  assert.match(await requestText(n1),/改成 .*21:00（原本是 .*20:00）/,'改期通知帶新舊時間');
+  await emit(n1,'【栩】九點也可以');
+  await idle();
+  const notes=()=>all().then(ms=>ms.filter(m=>m.kind==='system' && /你把「桌遊之夜」改到/.test(m.content)).length);
+  assert.equal(await notes(),1,'群裡一則改期通知');
+  // 同一版重送（例如網路斷了再按一次）：後端只記一次，不再叫模型
+  const op='act-'+a1.id+'-v2';
+  const again=await api(p,'/api/conversations/perf_group/event',{body:{note:'重送',system:'你把「桌遊之夜」改到 重送',operationId:op}});
+  assert.ok(again.status===200 && again.body.duplicate,'同一版重送：'+JSON.stringify(again.body));
+  assert.equal(await notes(),1,'重送不會多一則');
+  assert.equal(await count(),n1+1,'重送不叫模型');
+  // 平板
+  await p.setViewportSize({width:820,height:1180}); await wait(700);
+  if (!(await room.isVisible('#gsheet [data-sx=time]'))) await room.click('.g-iquick [data-g=i-acts]');   // 改完時間後列表會自己重開
+  await room.evaluate(()=>document.querySelectorAll('.g-toast,.toast').forEach(t=>t.remove())).catch(()=>{});
+  await room.waitForSelector('#gsheet [data-sx=time]');
+  assert.match(await room.evaluate(()=>document.querySelector('#gsheet').innerText),/21:00 開始 · 改過時間/);
+  await ok('平板群活動列表');
+  await snap('activity-list-tablet');
+  await room.click('#gsheet [data-sx=new]');
+  await room.waitForSelector('#gsheet [data-in=ac-at]');
+  await ok('平板發起群活動');
+  await snap('activity-new-tablet');
+  await room.click('#gsheet .g-shead button[data-sx=close]');
+  if (vp0) await p.setViewportSize(vp0); await wait(400);
+  console.log('✓ 群活動：開始時間存進設定、排進行事曆；改時間第 2 版只在群裡通知一次，重送不多一則；手機和平板 44px');
 }

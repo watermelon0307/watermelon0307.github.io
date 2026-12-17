@@ -982,7 +982,7 @@
     if (a === 'gp') { gpDetail(b.getAttribute('data-id')); return; }
     if (a === 't-chain') { $('#gtools').hidden = true; startChain(); return; }
     if (a === 'chain') { chainSheet(b.getAttribute('data-id')); return; }
-    if (a === 't-act') { $('#gtools').hidden = true; startActivity(); return; }
+    if (a === 't-act') { $('#gtools').hidden = true; (window.GR.newActivity || startActivity)(); return; }   // K2：group-info.js 的版本多了開始時間
     if (a === 't-story') { $('#gtools').hidden = true; storyBeat(); return; }
     if (a === 't-sing') { $('#gtools').hidden = true; try { var Y = window.top.YWSing; if (Y) Y.open({ characterId: S.conv.members[0] }); else toast('唱歌功能還沒載入'); } catch (er) { toast('唱歌功能還沒載入'); } return; }
   });

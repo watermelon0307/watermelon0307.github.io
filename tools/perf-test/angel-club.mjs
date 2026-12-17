@@ -1,5 +1,5 @@
 // 社團（K1）：真的瀏覽器裡建立社團、邀請兩位角色、編輯、在社團發文、封存（封存後照樣讀得到、不能發文）、恢復；
-// 依資料整理的興趣小組每一張都寫出依據。社團頁用 AN.page（討論／成員兩個分頁）。
+// 依資料整理的興趣小組每一張都寫出依據。社團頁用 AN.page（討論／活動／成員三個分頁；活動見 angel-event.mjs）。
 // 由 tools/perf-test/angel.mjs 的 verifyAngel 呼叫（PERF_ONLY=angel node tools/perf-test/perf.mjs）。
 // 手機 390×844、平板 820×1180 截圖；按鈕和輸入框至少 44px、沒有橫向捲動、文字沒有他／她（「其他」不算）。
 import assert from 'node:assert/strict';
@@ -56,7 +56,7 @@ export async function verifyClubs({p,api,f,shot}) {
   await ok(sheet,'社團頁');
   const pg=await f.evaluate(()=>({h:document.querySelector('#ansheet .an-sh-h h2').textContent,acts:[...document.querySelectorAll('#ansheet .an-page-acts button')].map(b=>b.textContent),tabs:[...document.querySelectorAll('#ansheet .an-ptabs button')].map(b=>b.textContent),note:document.querySelector('#ansheet .an-cl-thread')?.innerText||''}));
   assert.deepEqual(pg.acts,['編輯','發文']); assert.equal(pg.h,'社團');
-  assert.ok(pg.tabs[0]==='討論' && /^成員/.test(pg.tabs[1]),'AN.page 的分頁：'+pg.tabs);
+  assert.ok(pg.tabs[0]==='討論' && /^活動/.test(pg.tabs[1]) && /^成員/.test(pg.tabs[2]),'AN.page 的分頁（K2 加了活動）：'+pg.tabs);
   assert.match(pg.note,/每天最多在這裡開一串/);
   await snap('angel-club-page');
   await f.click('#ansheet .an-ptabs button[data-tab=members]');
