@@ -31,10 +31,12 @@
   // 工具的確認只在原裝置成立。舊備份不能恢復待執行參數、結果快取或提高權限。
   // 動態桌布、開場的自動降級取決於本機效能。保留使用者明確選的外觀設定。
   // 編譯比對、即時天氣是裝置快取。待補刪的論壇操作不能在別台或還原後重播。
-  const EXCL = /^(yw\.percept\.seen$|warmth\.membership\.v1$|dc\.tpl\.same$|warmth\.(bottle\.wx|chargone\.forum)$|warmth\.(livewall|intro)\.auto$|yw\.phonetools\.v1$|warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
+  // 裝置權限、感知開關、位置圍欄、歷史和紙條由這台裝置管理。讀舊存檔也不能自動授權。
+  // 通知排程綁定裝置代號。手機操作權與兩種本機鎖的驗證值不能從別台移入或被其他存檔清除。
+  const EXCL = /^(yw\.percept\.|yw\.device\.(id|v1)$|yw\.push\.|yw\.screen\.|yw\.android\.notifApps$|yw\.visit\.lock$|yw_phone_v1$|warmth\.(gallery\.pin|archive\.lock\.v1)$|yw\.inbox\.|warmth\.membership\.v1$|dc\.tpl\.same$|warmth\.(bottle\.wx|chargone\.forum)$|warmth\.(livewall|intro)\.auto$|yw\.phonetools\.v1$|warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
   // 設定照樣同步、但裡面的金鑰只留在這台：上傳前拿掉這些欄位，取回時補回這台原本的值（雲端那份就算有，也不拿來用）
   const SECRET = {
-    'warmth.connect.servers': { list: true, fields: ['auth', 'session', 'vaultRef', 'memSrc', 'memWrite', 'tools', 'err', 'info'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理
+    'warmth.connect.servers': { list: true, fields: ['auth', 'session', 'vaultRef', 'connectionId', 'memSrc', 'memWrite', 'tools', 'err', 'info'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理
     'warmth.ocr': { fields: ['key'] },                             // 讀字用的 Google Vision／Gemini 金鑰（os/ocr.js）
     'warmth.ncm.cloud': { fields: ['token'] },                     // 網易雲雲端播放器的鑰匙 MUSIC_SECRET（warmth-os.js）
     'warmth.sing.server': { fields: ['token'] },                   // 自己架的唱歌服務的密碼（os/sing-client.js）；網址照常同步
@@ -85,7 +87,7 @@
     cf_local: ['雲端的存檔會被這台的資料蓋掉。', '云端的存档会被这台的数据盖掉。', 'クラウドのセーブがこの端末のデータで上書きされます。', '클라우드 저장본이 이 기기의 데이터로 덮어써집니다.', 'The cloud save will be overwritten by this device.'],
     cf_del: ['雲端的存檔會刪掉並停止同步；這台的資料不會動。', '云端的存档会删掉并停止同步；这台的数据不会动。', 'クラウドのセーブを削除して同期を止めます。この端末のデータはそのままです。', '클라우드 저장본을 삭제하고 동기화를 중지합니다. 이 기기의 데이터는 그대로입니다.', 'The cloud save is deleted and syncing stops. Data on this device stays.'],
     cf_undo: ['會換回被取代之前的那一份。', '会换回被取代之前的那一份。', '置き換え前のデータに戻します。', '교체 전 데이터로 되돌립니다.', 'This brings back the copy from before the replacement.'],
-    n_scope: ['同步範圍也包含各 App 的偏好設定。相簿、畫板和記帳等 App 另存的檔案，以及語音快取會留在本機。', '同步范围也包含各 App 的偏好设置。相册、画板和记账等 App 另存的文件，以及语音缓存会留在本机。', 'アプリの設定も同期します。アルバム、お絵かき、家計簿などの個別ファイルと音声キャッシュはこの端末に残ります。', '앱 환경설정도 동기화됩니다. 앨범, 그림판, 가계부 등의 별도 파일과 음성 캐시는 이 기기에 남습니다.', 'App preferences also sync. Separate files from apps such as albums, drawing and accounting, and the voice cache stay on this device.'],
+    n_scope: ['多數 App 偏好會同步。感知設定和原始紀錄、各 App 另存的檔案及語音快取留在本機。', '多数 App 偏好会同步。感知设置和原始记录、各 App 另存的文件及语音缓存留在本机。', '多くのアプリ設定を同期します。感知の設定と元の記録、各アプリの個別ファイル、音声キャッシュはこの端末に残ります。', '대부분의 앱 설정은 동기화됩니다. 감지 설정과 원본 기록, 앱별 파일 및 음성 캐시는 이 기기에 남습니다.', 'Most app preferences sync. Sensing settings and raw records, separate app files and the voice cache stay on this device.'],
     n_priv: ['新存檔不含 AI 服務、MCP、文字辨識及網易雲的金鑰。換裝置要重新設定。舊版備份仍可能保有金鑰。雲端存檔沒有端對端加密。', '新存档不含 AI 服务、MCP、文字识别及网易云的密钥。换设备要重新设置。旧版备份仍可能保有密钥。云端存档没有端到端加密。', '新しいセーブには AI、MCP、文字認識、NetEase のキーが含まれません。別の端末では再設定してください。古いバックアップにはキーが残っている場合があります。エンドツーエンド暗号化はありません。', '새 저장본에는 AI, MCP, 문자 인식, NetEase 키가 포함되지 않아요. 새 기기에서 다시 설정해 주세요. 이전 백업에는 키가 남아 있을 수 있어요. 종단 간 암호화는 적용되지 않아요.', 'New saves exclude AI, MCP, OCR and NetEase keys. Set them up again on each device. Older backups may still contain keys. Cloud saves have no end-to-end encryption.'],
     tp_pull: ['已換成雲端較新的資料（{d}）', '已换成云端较新的数据（{d}）', 'クラウドの新しいデータに切り替えました（{d}）', '클라우드의 최신 데이터로 교체했습니다 ({d})', 'Switched to the newer cloud data ({d})'],
     tp_undo: ['復原', '恢复', '元に戻す', '되돌리기', 'Undo'],
@@ -318,59 +320,93 @@
   }
   function pipe(bytes, Stream) { return new Response(new Blob([bytes]).stream().pipeThrough(new Stream('gzip'))).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
   function isShared(k) { const I = W.YWIdn; return I && typeof I.shared === 'function' ? !!I.shared(k) : SHARED_FALLBACK.test(k); }
-  function physicalKey(k) { return W.WMCPVault?.physicalKey ? W.WMCPVault.physicalKey(k) : k; }
+  function requireVault(k) {
+    // 缺少帳號對應或遮蔽規則時，無法判斷是否應使用帶帳號前綴的記錄。
+    if ((k === 'warmth.connect.servers' || k.startsWith('warmth.local.mcp-account.')) &&
+        typeof W.WMCPVault?.inspectUrl !== 'function') throw mkErr('SAVE_LOCAL');
+  }
+  function physicalKey(k) {
+    requireVault(k);
+    return W.WMCPVault?.physicalKey ? W.WMCPVault.physicalKey(k) : k;
+  }
+  // 出錯的快照不可當成一份空設定上傳。讀取本機舊值也必須成功，才能在還原中斷時完整回復。
+  function readSetting(key, required) {
+    try {
+      const value = localStorage.getItem(key);
+      if (required && value == null) throw Error();
+      return value;
+    } catch (_) { throw mkErr('SAVE_LOCAL'); }
+  }
   function lsKeys() {
     const keys = new Set();
     try {
       const visible = W.YWIdn?.keys ? W.YWIdn.keys() :
         Array.from({length:localStorage.length},(_,i)=>localStorage.key(i));
       for (const raw of visible) {
-        if (raw == null) continue;
+        if (typeof raw !== 'string') throw Error();
+        requireVault(raw);
         const k=W.WMCPVault?.logicalKey ? W.WMCPVault.logicalKey(raw) : raw;
         if (k!=null && !isShared(k) && !EXCL.test(k)) keys.add(k);
       }
-    } catch (_) { return []; }
+    } catch (_) { throw mkErr('SAVE_LOCAL'); }
     return [...keys].sort();
   }
-  // 滴滴的 key、百度的 ak 等留空，方便另一台在原來的欄位重填。逐項處理也能認出重複或經過編碼的參數名。
-  function mcpPublicUrl(raw) {
-    if (!raw || typeof raw !== 'string') return '';
-    let u; try { u = new URL(raw); } catch (e) { return ''; }
-    if (!/^https?:$/.test(u.protocol)) return '';
-    u.username = u.password = u.hash = '';
-    const hidden = /^(?:key|ak|(?:api|app|access)[_-]?key|(?:access[_-]?)?token|auth(?:orization)?|(?:client[_-]?)?secret|password|session(?:[_-]?id)?)$/i;
-    const params = new URLSearchParams();
-    for (const [name, value] of u.searchParams) params.append(name, hidden.test(name) ? '' : value);
-    u.search = params.toString();
-    return u.href;
+  // 網址檢查與加密共用同一份規則。若更新不完整，不能把未處理的網址寫入備份。
+  function serviceAddress(raw) {
+    if (typeof raw !== 'string' || !raw) return null;
+    if (typeof W.WMCPVault?.inspectUrl !== 'function') throw mkErr('SAVE_LOCAL');
+    return W.WMCPVault.inspectUrl(raw);
   }
-  // 拿掉 SECRET 列的欄位（mine＝這台的值：有就補回這台的，沒有就留空）；解不開的值回 null＝不上傳／不寫入
-  function secretFix(k, v, mine) {
-    const d = SECRET[k]; if (!d || v == null) return v;
+  function serviceBase(raw) {
+    const base = serviceAddress(raw)?.publicBase || '';
+    return base.includes('~device-key~') ? '' : base;
+  }
+  function mcpPublicUrl(raw) { return serviceAddress(raw)?.publicUrl || ''; }
+  // mine 是這台裝置現有的設定。復原時只允許同一個服務沿用憑證。
+  function secretFix(k, v, mine, restoring) {
+    if (!Object.hasOwn(SECRET,k) || v == null) return v;
+    const d = SECRET[k];
     let o; try { o = JSON.parse(v); } catch (e) { return null; }
     const isObj = function (x) { return !!x && typeof x === 'object' && !Array.isArray(x); };
     const put = function (x, m) {
-      if (!isObj(x)) return x;
-      const y = Object.assign({}, x);
-      if (k === 'warmth.connect.servers') {
-        // 同一個 id 可能已經改連別處。端點或傳輸方式變更時，不把這台的憑證帶過去。
+      let y = { ...x };
+      if (k === 'warmth.ncm.cloud' || k === 'warmth.sing.server') {
+        const field = k === 'warmth.ncm.cloud' ? 'base' : 'url';
+        const base = serviceBase(y[field]);
+        if (!base || !isObj(m) || base !== serviceBase(m[field])) m = null;
+        y = { [field]:base };
+      } else if (k === 'warmth.ocr') {
+        // 讀字服務會用到登入授權。網址留在這台，不能由另一份備份改寫。
+        if (Object.hasOwn(y,'server') || m?.server) y.server = typeof m?.server === 'string' ? m.server : '';
+        // 本機明確選擇的辨識方式優先，避免另一台裝置開啟遠端傳圖或改用個人計費金鑰。
+        if (m?.w3 === 1) {
+          for (const field of ['w3','mode','modeAuto','local','engine','model']) {
+            if (Object.hasOwn(m,field)) y[field]=m[field]; else delete y[field];
+          }
+        }
+      } else if (k === 'warmth.connect.servers') {
         const url = mcpPublicUrl(y.url);
         if (!m || !url || mcpPublicUrl(m.url) !== url || (m.via || 'relay') !== (y.via || 'relay') ||
-            (m.transport || 'http') !== (y.transport || 'http') || m.authType !== y.authType) m = null;
+            (m.transport || 'http') !== (y.transport || 'http') || m.authType !== y.authType ||
+            (m.protocol || 'legacy') !== (y.protocol || 'legacy') || m.marketId !== y.marketId) m = null;
         y.url = m ? m.url : url;
-        // 不允許外部伺服器從備份取得內建工具身分。已在本機停用的端點仍維持停用。
         delete y.builtin;
-        if (m && m.on === false) y.on = false;
+        // 開啟的連線進入萬物互聯就會自動探測。新來源不沿用另一台的啟用決定。
+        if (m?.on === false || (restoring && ((y.on && m?.on !== true) ||
+            (!m && (!url || url.includes('~device-key~')))))) y.on = false;
       }
       d.fields.forEach(function (f) { if (isObj(m) && m[f] != null && m[f] !== '') y[f] = m[f]; else delete y[f]; });
       return y;
     };
-    if (!d.list) return JSON.stringify(put(o, mine));
-    if (!Array.isArray(o)) return null;
+    if (!d.list) return isObj(o) ? JSON.stringify(put(o, mine)) : null;
+    if (!Array.isArray(o) || !o.every(x=>x===null || isObj(x))) return null;
     const byId = new Map(); (Array.isArray(mine) ? mine : []).forEach(function (m) { if (isObj(m) && m.id != null) byId.set(String(m.id), m); });
-    return JSON.stringify(o.map(function (x) { return put(x, isObj(x) && x.id != null ? byId.get(String(x.id)) : null); }));
+    return JSON.stringify(o.map(function (x) { return x===null ? null : put(x, x.id != null ? byId.get(String(x.id)) : null); }));
   }
-  function secretMine(k) { if (!SECRET[k]) return null; try { return JSON.parse(lsGet(physicalKey(k)) || 'null'); } catch (e) { return null; } }
+  function secretMine(k, previous) {
+    if (!Object.hasOwn(SECRET,k)) return null;
+    try { return JSON.parse(previous || 'null'); } catch (e) { return null; }
+  }
   // 已提交的角色設定及版本可備份。編輯中的本機草稿永不輸出，也不接受舊備份的草稿。
   function characterSources(value, localValue) {
     const records = value ? JSON.parse(value) : {};
@@ -392,7 +428,7 @@
   // A missing cycle snapshot can mean the source device opted out. Never
   // interpret that omission as a request to wipe the destination's health log.
   function privateCycle() {
-    try { return localStorage.getItem('warmth.local.cyclePrivate')==='1'; } catch (_) { return true; }
+    return readSetting('warmth.local.cyclePrivate')==='1';
   }
   function cycleKey(k) { return k==='warmth.cycle' || k.startsWith('warmth.cycle.img.'); }
   function cycleSnapshot(value,local,photo) {
@@ -420,16 +456,16 @@
   }
   function lsExport() {
     const o = {};
-    const log=privateCycle() ? null : lsGet('warmth.cycle');
-    const cycle=log && cycleSnapshot(log,null,lsGet);
+    const log=privateCycle() ? null : readSetting('warmth.cycle');
+    const cycle=log && cycleSnapshot(log,null,key=>readSetting(key,true));
     lsKeys().forEach(function (k) {
       if (cycleKey(k)) {
         if (!cycle) return;
         if (k==='warmth.cycle') o[k]=cycle.text;
-        else if (cycle.keys.has(k)) o[k]=lsGet(k);
+        else if (cycle.keys.has(k)) o[k]=readSetting(k,true);
         return;
       }
-      const value = lsGet(physicalKey(k));
+      const value = readSetting(physicalKey(k),true);
       const v = k === 'warmth.char.src' ? characterSources(value) : secretFix(k,value,null);
       if (v != null) o[k] = v;
     });
@@ -438,27 +474,29 @@
   function lsApply(o) {
     const changes = [];
     const log=privateCycle() ? null : o['warmth.cycle'];
-    const cycle=typeof log==='string' && cycleSnapshot(log,lsGet('warmth.cycle'),k=>o[k]);
-    for (const key of lsKeys()) {
+    const cycle=typeof log==='string' && cycleSnapshot(log,readSetting('warmth.cycle'),k=>o[k]);
+    const localKeys = new Set(lsKeys());
+    for (const key of localKeys) {
       if (cycleKey(key) && !cycle) continue;
       if (!Object.hasOwn(o, key)) {
-        const previous = localStorage.getItem(physicalKey(key));
+        const previous = readSetting(physicalKey(key),true);
+        if (key==='warmth.ocr' && secretMine(key,previous)?.w3===1) continue;
         const next = key === 'warmth.char.src' ? characterSources(null,previous) : null;
         if (previous !== next) changes.push([physicalKey(key),previous,next]);
       }
     }
     for (const [key, value] of Object.entries(o)) {
       if (isShared(key) || EXCL.test(key) || typeof value !== 'string') continue;
-      const previous = localStorage.getItem(physicalKey(key));
+      const previous = readSetting(physicalKey(key),localKeys.has(key));
       if (cycleKey(key) && (!cycle || (key!=='warmth.cycle' && !cycle.keys.has(key)))) continue;
       const next = key==='warmth.cycle' ? cycle.text :
-        key === 'warmth.char.src' ? characterSources(value, previous) : secretFix(key, value, secretMine(key));
+        key === 'warmth.char.src' ? characterSources(value, previous) : secretFix(key, value, secretMine(key,previous),true);
       if (next !== null && next !== previous) changes.push([physicalKey(key), previous, next]);
     }
     if (cycle && changes.some(([k])=>k==='warmth.cycle')) {
       // A cached character summary belongs to the previous record revision.
       const key='warmth.cycle.share';
-      changes.push([key,lsGet(key),JSON.stringify({v:1,mode:'chosen',chars:{},snap:{}})]);
+      changes.push([key,readSetting(key),JSON.stringify({v:1,mode:'chosen',chars:{},snap:{}})]);
     }
     const write = (key, value) => value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value);
     let applied = 0;

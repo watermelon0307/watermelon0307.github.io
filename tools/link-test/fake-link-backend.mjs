@@ -412,6 +412,79 @@ export class FakeLink {
   }
 }
 
+// 聯機瀏覽器測試需要新版的授權範圍和歷史查詢。原始 FakeLink 繼續核對舊版 SQL。
+// 此處只模擬測試會使用的 RPC。完整權限及跨工作階段競爭另由獨立 PostgreSQL 測試驗證。
+export class FriendsLink extends FakeLink {
+  scope(room) {
+    const state=JSON.stringify([[...room.members.keys()], [...room.guests].map(([id,g])=>[id,g.key,g.name])]);
+    if (room.aiState !== state) {
+      room.aiState=state;
+      room.epoch=randomUUID();
+      for (const member of room.members.values()) member.after=null;
+      room.rev++;
+    }
+    const members=[...room.members];
+    return room.guests.size>0 && members.every(([id,m])=>m.after!=null &&
+      !members.some(([other])=>this.isBlocked(id,other))) ?
+      Math.max(...members.map(([,m])=>Math.max(m.after,m.cleared||0))) : null;
+  }
+  fn_ai(uid,a) {
+    const me=this.me(uid), [room,m]=this.member(a.p_room,me);
+    this.scope(room);
+    if (a.p_book!=null) throw new E('LINK_BAD','這個測試沒有編輯世界書');
+    if (a.p_consent && (!room.guests.size || a.p_expected!==room.epoch))
+      throw new E('LINK_GONE','授權範圍已變更');
+    if (a.p_consent!=null && !!a.p_consent!==(m.after!=null)) {
+      m.after=a.p_consent ? room.last?.id||0 : null;
+      if (!a.p_consent) room.epoch=randomUUID();
+      room.rev++;
+    }
+    const cutoff=this.scope(room);
+    if (a.p_context && (cutoff==null || !room.guests.has(me)))
+      throw new E('LINK_FORBIDDEN','所有成員同意後，AI 才能讀取新對話');
+    const lines=a.p_context ? room.msgs.filter(x=>x.id>cutoff && !x.recalled && ['text','bot'].includes(x.kind))
+      .slice(-20).map(x=>({id:x.id,who:x.kind==='bot'?x.meta.name:this.name(x.sender),
+        bot:x.kind==='bot',me:x.sender===me,text:x.body.slice(0,300)})) : [];
+    return {epoch:room.epoch, consent:m.after!=null, enabled:cutoff!=null, lines, book:'',pin:null,
+      guests:[...room.guests].map(([owner,g])=>({owner,name:g.name}))};
+  }
+  fn_send(uid,a) {
+    if (a.p_kind==='bot') {
+      const [room]=this.member(a.p_room,this.me(uid));
+      if (this.scope(room)==null || room.epoch!==a.p_meta?.epoch)
+        throw new E('LINK_FORBIDDEN','需要有效的全員授權');
+    }
+    return super.fn_send(uid,a);
+  }
+  fn_manage(uid,a) {
+    if (a.p_action!=='get') throw new E('LINK_BAD','這個測試只讀取原訊息');
+    const me=this.me(uid);
+    for (const room of this.rooms.values()) {
+      const m=room.msgs.find(x=>x.id===a.p_id);
+      if (!m) continue;
+      const [,member]=this.member(room.id,me);
+      if (m.id<=member.cleared || m.recalled ||
+          (m.kind!=='system' && this.blocks.has(me+'|'+m.sender))) break;
+      return this.mj(m);
+    }
+    throw new E('LINK_GONE','找不到這一則訊息');
+  }
+  fn_history(uid,a) {
+    const me=this.me(uid),[room,member]=this.member(a.p_room,me);
+    const q=String(a.p_query||'').toLowerCase(),kind=a.p_filter||'all';
+    if (q.length>80 || !['all','images','files'].includes(kind)) throw new E('LINK_BAD','請檢查搜尋條件');
+    return room.msgs.filter(m=>m.id>member.cleared && (a.p_before==null || m.id<a.p_before) && !m.recalled &&
+      (!a.p_since || m.at>=Date.parse(a.p_since)) && (!a.p_until || m.at<Date.parse(a.p_until)) &&
+      (kind==='all' || kind==='images' && (m.kind==='image'||m.kind==='asset'&&m.meta.mime?.startsWith('image/')) ||
+        kind==='files' && m.kind==='asset') &&
+      (m.kind==='system'||!this.blocks.has(me+'|'+m.sender)) &&
+      (m.body+' '+(m.meta.name||'')).toLowerCase().includes(q))
+      .slice(-100).reverse().map(m=>({id:m.id,at:new Date(m.at).toISOString(),kind:m.kind,body:m.body,
+        author:m.kind==='system'?'系統':m.kind==='bot'?'AI · '+m.meta.name:this.name(m.sender),
+        filename:['asset','sticker'].includes(m.kind)?m.meta.name:null}));
+  }
+}
+
 /** 同一個介面，但每次呼叫都交給真的 PostgreSQL（要先套用過 stub-auth.sql 與遷移；uid 要是 auth.users 裡有的 uuid） */
 export class PgLink {
   constructor(db) { this.db = db; this.calls = []; this.deployed = true; }
