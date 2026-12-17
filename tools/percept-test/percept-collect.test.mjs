@@ -60,7 +60,7 @@ function world(opt = {}) {
 }
 let n = 0, bad = 0;
 const t = async (name, f) => {   // 一項沒過不擋後面的：全部跑完再一起算
-  try { await f(); n++; console.log("✓", name); } catch (e) { bad++; console.log("✗", name, "──", String(e && e.message || e).split("\n")[0]); }
+  try { await f(); n++; console.log("✓", name); } catch (e) { bad++; console.log("✗", name, "──", String(e && e.message || e).replace(/\s*\n\s*/g, " ").slice(0, 220)); }
 };
 const src = (...ids) => Object.fromEntries(ids.map((id) => [id, { on: true }]));
 
@@ -151,6 +151,62 @@ await t("全部暫停中改了月汐的紀錄：暫停時不回報，恢復後�
   assert.deepEqual(w.cur("cycle"), null, "暫停中不回報");
   w.pause(false);
   assert.deepEqual(w.cur("cycle"), { phase: "period", day: 1 });
+});
+
+/* ---------- 月汐的生理期：要跟月汐自己畫面上的算法（os/cycle.js 的 perOf）一樣 ---------- */
+const moon = { localStorage: { getItem: () => null, setItem() {}, removeItem() {} } };
+vm.runInNewContext(readFileSync(new URL("../../os/cycle-core.js", import.meta.url), "utf8"), { window: moon, document: { documentElement: { getAttribute: () => null } } });
+const M = moon.MoonCore;
+const perOfSrc = /\n\s*(function perOf\(d\) \{[^\n]*\})\n/.exec(readFileSync(new URL("../../os/cycle.js", import.meta.url), "utf8"));
+const perOf = (db, T) => new Function("S", "M", perOfSrc[1] + "\nreturn perOf(S.T);")({ db, T }, M);   // 月汐說「今天」在不在經期
+const moonDb = (periods, periodLen = 0) => ({ v: 2, periods, days: {}, cfg: { periodLen } });
+const onDay = (T, db) => { const a = T.split("-").map(Number); return world({ at: new Date(a[0], a[1] - 1, a[2], 10, 0).getTime(), ls: { "warmth.cycle": JSON.stringify(db) }, setup: (P) => P.configure({ on: true, src: src("cycle") }) }); };
+
+await t("生理期沒記結束日期：前 10 天算，第 11 天起不再說「生理期中」", () => {
+  const db = moonDb([{ s: "2026-12-01", e: null }]);
+  assert.deepEqual(onDay("2026-12-10", db).cur("cycle"), { phase: "period", day: 10 });
+  assert.deepEqual(onDay("2026-12-11", db).cur("cycle"), { phase: "none" });
+  const w = onDay("2026-12-28", db);
+  assert.deepEqual(w.cur("cycle"), { phase: "none" });
+  assert.doesNotMatch(w.P.note(), /生理期/, "聊天時的近況不能一直帶著「生理期中」");
+});
+
+await t("生理期沒記結束日期：過了第 10 天「生理期結束了」報得出去", () => {
+  const w = onDay("2026-12-10", moonDb([{ s: "2026-12-01", e: null }]));
+  assert.equal(w.last("cycle").text, "這幾天是生理期");
+  w.clock.t += 864e5;
+  w.W.YWPerceptCollect.sync();
+  assert.equal(w.last("cycle").text, "生理期結束了");
+});
+
+await t("生理期有記結束日期：照她記的算，超過 10 天也一樣", () => {
+  const db = moonDb([{ s: "2026-12-01", e: "2026-12-12" }]);
+  assert.deepEqual(onDay("2026-12-11", db).cur("cycle"), { phase: "period", day: 11 });
+  assert.deepEqual(onDay("2026-12-12", db).cur("cycle"), { phase: "period", day: 12 });
+  assert.deepEqual(onDay("2026-12-13", db).cur("cycle"), { phase: "none" });
+});
+
+await t("很久以前沒記結束的那一次，不會蓋掉這一次", () => {
+  const db = moonDb([{ s: "2026-11-05", e: null }, { s: "2026-12-15", e: null }]);
+  assert.deepEqual(onDay("2026-12-17", db).cur("cycle"), { phase: "period", day: 3 });
+});
+
+await t("生理期：每一種紀錄都跟月汐自己的判斷一樣", () => {
+  assert.ok(M && perOfSrc, "找不到月汐的 perOf");
+  const T = "2026-12-17", diffs = [];
+  let seen = 0;
+  const check = (db, what) => {
+    const want = perOf(db, T), got = onDay(T, db).cur("cycle");
+    const exp = want ? { phase: "period", day: M.diff(want.s, T) + 1 } : { phase: "none" };
+    seen++;
+    if (JSON.stringify(got) !== JSON.stringify(exp)) diffs.push(what + " → 感知 " + JSON.stringify(got) + "、月汐 " + JSON.stringify(exp));
+  };
+  for (const len of [0, 3, 7, 10, 12, 14]) for (let off = 0; off <= 16; off++) {
+    const s = M.add(T, -off);
+    for (const e of [null, M.add(s, 2), T, M.add(T, 1), M.add(s, 12)]) check(moonDb([{ s, e }], len), `平常 ${len} 天、${off} 天前開始、結束 ${e}`);
+    check(moonDb([{ s: M.add(T, -45), e: null }, { s, e: null }], len), `平常 ${len} 天、45 天前一次沒記結束、${off} 天前又開始`);
+  }
+  assert.equal(diffs.length, 0, `${seen} 種裡有 ${diffs.length} 種不一樣，例如：${diffs[0]}`);
 });
 
 console.log(bad ? `\n${bad} 項沒過（${n} 項通過）` : `\n${n} 項全部通過`);

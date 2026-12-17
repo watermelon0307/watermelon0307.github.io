@@ -169,9 +169,13 @@
     if (!db) return;
     var T = iso(new Date());
     if (on("cycle") && !NAT) {
-      var per = (db.periods || []).filter(function (p) { return p && p.s && p.s <= T && (!p.e || p.e >= T); })[0];
-      var day = per ? Math.round((new Date(T) - new Date(per.s)) / 864e5) + 1 : undefined;
-      var ph = per && (!per.e || day <= 10) ? "period" : "none";
+      // 跟月汐畫面上同一套（os/cycle.js 的 perOf）：有記結束日期就照那天；沒記的，前 10 天當作還在經期，之後當成照平常天數結束了。
+      // 不然忘了記結束的那一次會一直被當成「生理期中」，TA 每次聊天都帶著這句
+      var dayOf = function (p) { return Math.round((new Date(T) - new Date(p.s)) / 864e5) + 1; };
+      var cap = Math.max(10, (db.cfg && db.cfg.periodLen) || 5);
+      var per = (db.periods || []).filter(function (p) { return p && p.s && p.s <= T && (p.e ? p.e >= T : dayOf(p) <= cap); })[0];
+      var day = per ? dayOf(per) : undefined;
+      var ph = per ? "period" : "none";
       if (ph + T !== cycLast && !paused()) { cycLast = ph + T; rep("cycle", { phase: ph, day: day }, undefined, "web"); }   // 暫停中不記「報過了」，恢復後當天的狀態才報得出去
     }
     if (on("mood")) {
