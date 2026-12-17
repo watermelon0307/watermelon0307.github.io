@@ -1271,7 +1271,7 @@
       if (pending.page !== page) continue;
       if (pending.ready && !pending.unloaded && !NO_WARM.has(page) && (!url || pending.url===url)) {
         const resumed=finish(true);
-        if (resumed) return revisited(resumed);
+        if (resumed) { sizeWin(resumed); return revisited(resumed); }
       } else finish();
     }
     const w = warm.get(page);
@@ -1280,6 +1280,7 @@
     clearTimeout(w.warmT);
     if (w.unloaded || (url && w.url !== url)) { removeWin(w); return null; }
     w.el.classList.remove("warm");
+    sizeWin(w);   // 收著的這段時間視窗大小可能變了（轉向、縮放），layout() 只會更新開著的
     w.spare = false;
     if (w.page === "Main") w.el.inert = false;
     try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:unpark")); } catch { /* 略過 */ }
