@@ -23391,6 +23391,17 @@ class LdA {
     }
   }
 }
+// 效能監控中心（os/monitor-core.js）：只送固定分類與毫秒數。不含模型、服務商、內容或錯誤文字。監控出錯不可影響回覆。
+// 放在 class LdA 後面：上面的 stream 包裝每次回覆都會叫它，兩個要待在同一段（測試把這一段切出來單獨跑時才找得到）。
+function ywModelSeen(src, input, opts, started, ttft, error) {
+  try {
+    const monitor = globalThis.WarmthMonitor;
+    if (!monitor) return;
+    const official = src.ywSrc?.official === true;
+    const aborted = !!error && (error.name === "AbortError" || error.name === "APIUserAbortError" || input?.signal?.aborted === true || opts?.signal?.aborted === true);
+    monitor.model({ purpose: input?.purpose === "chat" ? "chat" : "task", ok: !error, ms: performance.now() - started, ttft, aborted, official, kind: error && !aborted ? ywErrOf(error, { official }).kind : "" });
+  } catch { /* 略過 */ }
+}
 const NdA = { key: "金鑰不對、已失效，或沒有使用這個服務的權限。重新複製一次金鑰，注意前後不要多貼空白。", url: "網址不對：確認填的是 API 網址（通常以 /v1 結尾），不是網站首頁；中轉站請試試切換「OpenAI 格式／Claude 格式」。", model: "模型名稱不對，或這把金鑰不能用這個模型。名稱要和服務商清單上的一模一樣（大小寫、連字號都要對），可以先留空只查模型清單。" };
 function kdA(e, A = {}) {
   if (e?.ywRelay === "unconfirmed" || e?.ywRelay === "account") {
@@ -43748,16 +43759,7 @@ function FxA(e, A) {
   return e.db.get("SELECT id FROM jobs WHERE id = ? AND status = 'pending' AND type = 'promise_checkin'", A) ? (e.db.run("UPDATE jobs SET status = 'cancelled' WHERE id = ?", A), true) : false;
 }
 const xxA = { proactive: 3 * 36e5, netizen_comment: 24 * 36e5, char_comment: 24 * 36e5, char_post: 6 * 36e5, call_timeout: 24 * 36e5, call_retry: 30 * 6e4, greeting: 2 * 36e5, promise_checkin: 26 * 36e5, care: 24 * 36e5 };
-// 效能監控中心（os/monitor-core.js）：只送固定分類與毫秒數。不含模型、服務商、內容或錯誤文字。監控出錯不可影響回覆與排程。
-function ywModelSeen(src, input, opts, started, ttft, error) {
-  try {
-    const monitor = globalThis.WarmthMonitor;
-    if (!monitor) return;
-    const official = src.ywSrc?.official === true;
-    const aborted = !!error && (error.name === "AbortError" || error.name === "APIUserAbortError" || input?.signal?.aborted === true || opts?.signal?.aborted === true);
-    monitor.model({ purpose: input?.purpose === "chat" ? "chat" : "task", ok: !error, ms: performance.now() - started, ttft, aborted, official, kind: error && !aborted ? ywErrOf(error, { official }).kind : "" });
-  } catch { /* 略過 */ }
-}
+// 效能監控中心（os/monitor-core.js）：背景工作只送固定分類與毫秒數。監控出錯不可影響排程。（模型那一支 ywModelSeen 緊跟在 class LdA 後面。）
 function ywJobSeen(type, started, ok) {
   try { globalThis.WarmthMonitor?.job(type, performance.now() - started, ok); } catch { /* 略過 */ }
 }
