@@ -40525,7 +40525,9 @@ function onA(e, A) {
   if (!i.length) return [];
   const n = e.now().getTime();
   return e.db.tx(() => {
-    for (const s of i) e.db.run("UPDATE messages SET deleted_at = ? WHERE id = ?", n, s), e.db.run("UPDATE memories SET retracted_at = ? WHERE source_message_id = ? AND retracted_at IS NULL", n, s), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND json_extract(payload, '$.sourceMessageId') = ?", s);
+    // 一次處理整批。以前一則一則做，每一則都把整張記憶表掃一遍：回溯兩千則、記憶兩萬筆要好幾秒。
+    const ywIds = JSON.stringify(i);
+    e.db.run("UPDATE messages SET deleted_at = ? WHERE id IN (SELECT value FROM json_each(?))", n, ywIds), e.db.run("UPDATE memories SET retracted_at = ? WHERE retracted_at IS NULL AND source_message_id IN (SELECT value FROM json_each(?))", n, ywIds), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND json_extract(payload, '$.sourceMessageId') IN (SELECT value FROM json_each(?))", ywIds);
   }), e.bus.publish({ type: "messages_removed", conversationId: t.conversation_id, ids: i }), i;
 }
 // 聊天列表的「刪除聊天」（os/wx-manage.js）：清空這段對話——不先整理成記憶（和 jx 的「清空」不同），訊息內容一起抹掉、對話摘要刪掉，刪了不能復原；

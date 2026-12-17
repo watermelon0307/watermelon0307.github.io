@@ -153,6 +153,7 @@ jobs:
           node tools/perf-test/notes-photos.e2e.mjs
           node tools/perf-test/notes-purge.e2e.mjs
           node tools/perf-test/notes-derived.e2e.mjs
+          node tools/perf-test/rollback-batch.e2e.mjs
           node tools/check/notes-merge.test.mjs
           node tools/check/benchmarks-v151.test.mjs
           node tools/check/offline-reconnect.test.mjs
