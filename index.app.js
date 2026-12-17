@@ -25246,11 +25246,24 @@ function ywPauseView(e, usage) {
   return { paused: !!rec, at: rec ? rec.at : null, sources: src, ...(usage ? { usage: ywPauseUsage(e) } : {}) };
 }
 // 恢復時：TA 的生活從現在接著過，不補暫停那段（足跡、作品、夢都不補做）
-function ywPauseThaw(e, now) {
+function ywPauseThaw(e, now, ids = null) {
+  if (ids && !ids.length) return;
+  const filter = ids ? " AND character_id IN (SELECT value FROM json_each(?))" : "";
   e.db.run(`UPDATE inner_state SET data = json_set(data,
       '$.life.steppedAt', MAX(COALESCE(json_extract(data,'$.life.steppedAt'),0), ?),
+      '$.life.resumedAt', MAX(COALESCE(json_extract(data,'$.life.steppedAt'),0), ?),
       '$.dreamTriedAt', MAX(COALESCE(json_extract(data,'$.dreamTriedAt'),0), ?))
-    WHERE json_valid(data) AND json_type(data,'$.life') = 'object'`, now, now);
+    WHERE json_valid(data) AND json_type(data,'$.life') = 'object'${filter}`, now, now, now, ...(ids ? [JSON.stringify(ids)] : []));
+}
+function ywSoulMode(e, next) {
+  const before = ywInitMode(e);
+  if (before === next) return;
+  if (before === "none") ywPauseThaw(e,e.now().getTime());
+  else if (before === "chatted" && next === "all") {
+    const chatted = ywChattedSet(e);
+    const ids = e.db.all("SELECT character_id FROM inner_state").map(r=>r.character_id).filter(id=>!chatted.has(JSON.stringify([id])));
+    ywPauseThaw(e,e.now().getTime(),ids);
+  }
 }
 function ywPauseSet(e, on) {
   const db = e.db, rec = ywPauseRec(e), now = e.now().getTime();
@@ -29377,13 +29390,17 @@ function l0A(e, A, t, i) {
   const n = k$(A.moment.item?.activity, t);
   if (n) return { action: n, reason: "schedule" };
   const s = o0A(A.hour, t);
+  const choice = A.moment.rhythm?.(A.now);
+  const candidates = choice ? [] : null;
   let a = null, r = -1 / 0;
   for (const [g, I] of Object.entries(t.actions)) {
     if (!I.free || I.outdoor && s || I.cost > 0 && e.energy - I.cost < t.sleepBelow) continue;
     let C = (I.need ? e.needs[I.need] : 0) + i() * t.needJitter;
     A.dims && (C += ywDimBias(A.dims, g));   // 建角的多維人格（data.dims）：外向的多出門、好奇的多逛多看書…；沒有 dims 照舊
-    C > r && (a = g, r = C);
+    if (candidates) candidates.push({ action: g, score: C, outdoor: !!I.outdoor });
+    else C > r && (a = g, r = C);
   }
+  if (candidates) return globalThis.YWLivingSoul.decide(candidates, choice);
   return { action: a ?? XF, reason: "need" };
 }
 function v$(e, A, t, i = 1) {
@@ -29411,7 +29428,7 @@ function I0A(e, A, t, i, n) {
   const E = r === g ? e.doing : null, d = R$(B, { day: e.day, footprints: e.footprintsToday, copy: e.copyToday, continuing: E }, t.timeZone, i), f = C.day === e.day, m = d.filter((p) => p.day === C.day);
   return C = { ...C, steppedAt: e.steppedAt + r * s, footprintsToday: (f ? e.footprintsToday : 0) + m.length, copyToday: (f ? e.copyToday : 0) + m.filter((p) => p.copy).length }, { state: C, steps: B, moodImpulse: gf(c, -i.moodCap, i.moodCap), footprints: d };
 }
-const Kw = { instruction: 0, need: 1, energy: 1, fatigue: 1, schedule: 2 };
+const Kw = { instruction: 0, need: 1, energy: 1, fatigue: 1, weather: 1, mood: 1, goal: 1, interest: 1, event: 1, schedule: 2 };
 function R$(e, A, t, i) {
   const n = [];
   for (const C of e) {
@@ -30006,9 +30023,11 @@ function uwA(e, A) {
 function BwA(e) {
   const A = {};
   for (const t of Ym) A[t] = e.needs[t];
-  return { energy: e.energy, fatigue: e.fatigue, needs: A, doing: e.doing, steppedAt: e.steppedAt, day: e.day, footprintsToday: e.footprintsToday, copyToday: e.copyToday, hold: e.hold ? { action: e.hold.action, until: e.hold.until } : null };
+  return { energy: e.energy, fatigue: e.fatigue, needs: A, doing: e.doing, steppedAt: e.steppedAt, day: e.day, footprintsToday: e.footprintsToday, copyToday: e.copyToday, hold: e.hold ? { action: e.hold.action, until: e.hold.until } : null,
+    ...(e.resumedAt === e.steppedAt ? {resumedAt:e.resumedAt} : {}),
+    ...(Array.isArray(e.trail) && globalThis.YWLivingSoul ? { trail: globalThis.YWLivingSoul.trail(e.trail, e.steppedAt) } : {}) };
 }
-const EwA = ["schedule", "energy", "fatigue", "instruction", "need"];
+const EwA = ["schedule", "energy", "fatigue", "instruction", "need", "weather", "mood", "goal", "interest", "event"];
 function QwA(e, A) {
   const t = /* @__PURE__ */ new Set(), i = [];
   for (const n of au(e)) {
@@ -30069,7 +30088,7 @@ function ywA(e, A) {
     const I = n(g);
     return I.promotedAt > A ? { ...I, promotedAt: A } : I;
   }), steppedAt: t(s.steppedAt) }, r = e.awareness;
-  return { ...e, bornAt: t(e.bornAt), cursor: t(e.cursor), dreams: e.dreams.filter((g) => g.at <= A), dreamTriedAt: i(e.dreamTriedAt), thoughts: a, life: e.life.steppedAt > A ? { ...e.life, steppedAt: A, hold: null } : e.life, lifeLog: e.lifeLog.filter((g) => g.at <= A), interestsAt: t(e.interestsAt), interestHistory: e.interestHistory.filter((g) => g.at <= A), artifacts: e.artifacts.map((g) => g.at > A ? { ...g, at: A } : g), shareTimes: e.shareTimes.filter((g) => g <= A), share: e.share && e.share.at > A ? null : e.share, awareness: { ...r, events: r.events.filter((g) => g.at <= A), lastAt: i(r.lastAt), current: r.current && r.current.at > A ? { ...r.current, at: A } : r.current }, self: e.self.map((g) => g.at > A ? { ...g, at: A } : g), selfTriedAt: i(e.selfTriedAt), seen: { ...e.seen, postAt: t(e.seen.postAt) } };
+  return { ...e, bornAt: t(e.bornAt), cursor: t(e.cursor), dreams: e.dreams.filter((g) => g.at <= A), dreamTriedAt: i(e.dreamTriedAt), thoughts: a, life: e.life.steppedAt > A ? { ...e.life, steppedAt: A, hold: null, ...(e.life.trail ? { trail:e.life.trail.filter(x=>x.at<A) } : {}) } : e.life, lifeLog: e.lifeLog.filter((g) => g.at <= A), interestsAt: t(e.interestsAt), interestHistory: e.interestHistory.filter((g) => g.at <= A), artifacts: e.artifacts.map((g) => g.at > A ? { ...g, at: A } : g), shareTimes: e.shareTimes.filter((g) => g <= A), share: e.share && e.share.at > A ? null : e.share, awareness: { ...r, events: r.events.filter((g) => g.at <= A), lastAt: i(r.lastAt), current: r.current && r.current.at > A ? { ...r.current, at: A } : r.current }, self: e.self.map((g) => g.at > A ? { ...g, at: A } : g), selfTriedAt: i(e.selfTriedAt), seen: { ...e.seen, postAt: t(e.seen.postAt) } };
 }
 function Hm(e, A) {
   return e.db.get("SELECT data FROM inner_state WHERE character_id = ?", A)?.data ?? null;
@@ -30105,7 +30124,22 @@ function SwA(e, A) {
     return 1;
   }
 }
-function UJ(e, A, t) {
+// V2.0 只在空檔需要決策時讀該角色已存的心情，不替 TA 生成過去的作息。
+function ywSoulRhythm(e, ch, doc) {
+  const tu = e.data.tuning, now = e.now().getTime();
+  let sky = null;
+  const world = xs(e) ? xt(e) : null;
+  if (world && Number.isSafeInteger(world.day) && world.day > 0 && world.day <= 36600) sky = Ap(e)?.id;
+  const row = e.db.get("SELECT data FROM char_state WHERE character_id = ?",ch.id);
+  const state = row && st(row.data, null);
+  return globalThis.YWLivingSoul.rhythm({
+    state: hJ(state) ? state : null, now, label:(v,a)=>wQ(v,a,tu.emotion), likes:ch.data.likes,
+    goals:doc.goals, goalOf:tu.inner.interests.goals.actionGoal, weather:sky
+  });
+}
+function UJ(e, A, t, doc) {
+  let reader;
+  const rhythm = doc && globalThis.YWLivingSoul ? (ms => (reader ??= ywSoulRhythm(e, A, doc))(ms)) : null;
   const i = /* @__PURE__ */ new Map(), n = (s) => {
     const a = Fs(new Date(s), A.data.timezone), r = Ye(a);
     let g = i.get(r);
@@ -30114,7 +30148,7 @@ function UJ(e, A, t) {
   return { timeZone: A.data.timezone ?? null, recoverMul: SwA(e, A.id), dims: ywDimsN(A.data.dims), at: (s) => {
     const { local: a, items: r } = n(s), g = fg(r, a);
     let I = ES(r, a, A.data.routine);
-    return I === "free" && g?.busy === true && !k$(g.activity, t.life) && (I = "busy"), { presence: I, item: g };
+    return I === "free" && g?.busy === true && !k$(g.activity, t.life) && (I = "busy"), { presence: I, item: g, rhythm };
   }, activityAt: (s) => {
     const { local: a, items: r } = n(s);
     return fg(r, a)?.activity ?? null;
@@ -30302,7 +30336,7 @@ function OwA(e, A) {
     return C;
   };
   let c = null;
-  const E = () => c ??= UJ(e, t, i);
+  const E = () => c ??= UJ(e, t, i, I);
   let d = null;
   return { w: { ctx: e, ch: t, now: n, t: i, doc: I, fresh: r, impulses: [], drives: {}, lifeSteps: 0, thoughtSteps: 0, sleep: B, sched: E, model: () => d ??= cAA(e, t) }, stored: s };
 }
@@ -30359,11 +30393,14 @@ function WwA(e) {
   i.goals = ywGx.goals;
   for (const C of ywGx.expired) ywGoalFp(e, C, C.deadline, false);
   const g = i.life, I = I0A(g, KwA(e), e.sched(), s.life, A.rand);
+  if (I.steps.length && globalThis.YWLivingSoul) I.state.trail = globalThis.YWLivingSoul.trail([...(g.trail || []), ...I.steps], I.state.steppedAt);
   i.life = I.state, e.lifeSteps = I.steps.length, I.moodImpulse !== 0 && e.impulses.push(I.moodImpulse), iAA(e, I.footprints, e.sched()), vwA(e, g, I.steps, e.sched()), RwA(e), I.steps.length && xwA(e), UwA(e), (e.fresh || a.steps > 0) && _wA(e), n - i.cursor >= r && (i.cursor = n);
 }
 function KwA(e) {
   // 一鍵暫停中：TA 的生活停在按下暫停那一刻（聊天時也不往前走、不寫足跡）；恢復時 ywPauseThaw 從恢復那一刻接著過
-  const ywHold = ywPausedAt(e.ctx), ywTo = ywKwA(e);
+  const ywHold = ywPausedAt(e.ctx);
+  if (!ywHold && !e.local && ywSoulPermission(e.ctx,e.ch)!=="running") return e.doc.life.steppedAt;
+  const ywTo = e.local ? e.now : ywKwA(e);
   return ywHold ? Math.min(ywTo, Math.max(e.doc.life.steppedAt, ywHold)) : ywTo;
 }
 function ywKwA(e) {
@@ -30438,8 +30475,18 @@ function uAA(e, A, t) {
 function VwA(e, A, t) {
   return uAA(e, `work:${A}`, t);
 }
-async function PwA(e, A) {
-  if (!ywMemoryReady(e,A)) return null;
+function ywSoulReader(e,id,guard) {
+  if (!guard) return ywMemoryReader(e,id);
+  const ctrl=new AbortController(), stop=()=>ctrl.abort(), read=ywMemoryReader(e,id,ctrl);
+  guard.signal.addEventListener("abort",stop,{once:true});
+  if (guard.signal.aborted) stop();
+  return { signal:read.signal, current:()=>read.current() && guard.current(), close:()=>{
+    guard.signal.removeEventListener("abort",stop);
+    read.close();
+  }};
+}
+async function PwA(e, A, guard) {
+  if (guard && !guard.current() || !ywMemoryReady(e,A)) return null;
   const i = jn(e, A, (E) => {
     const d = CAA(E);
     return d ? { plan: d, images: gpA(E.doc.dreams, E.t.dream), name: E.ch.name, persona: E.ch.data.persona } : null;
@@ -30447,7 +30494,7 @@ async function PwA(e, A) {
   if (!i) return null;
   const { plan: n, images: s } = i, a = e.data.tuning.inner, r = Go(e);
   let g = null, ywSrc = "template";
-  const I = e.llm.get({ characterId: A }), read=ywMemoryReader(e,A);
+  const I = e.llm.get({ characterId: A }), read=ywSoulReader(e,A,guard);
   try {
     if (I.name !== "mock") {
       const E = npA(ywRecallRows(e, A), n.at, n.depth, a.dream, e.rand), d = await I.stream({ signal:read.signal, purpose: "task", tag: "dream", maxTokens: a.state.dreamMaxTokens, system: `${opA(n.depth, a.dream)}
@@ -30468,11 +30515,14 @@ ${oi(e, "使用者")}`, messages: [{ role: "user", content: rpA({ characterName:
 }
 async function RS(e, A) {
   try {
-    if (ywPaused(e)) return null;   // 一鍵暫停中：不補算生活、不做夢
+    if (ywSoulPermission(e,zA(e.db,A))!=="running") return null;   // 停用、封鎖或暫停時不補算生活、不做夢
     const t = jn(e, A, (n) => CAA(n) !== null);
     if (!t) return null;
     let i = null;
-    return t.out ? i = await uAA(e, A, () => PwA(e, A)) : await tx.get(e.db)?.get(A)?.catch(() => {
+    const signature = ywDayCharacter(t.w.ch);
+    const allowed = ch=>ywSoulPermission(e,ch)==="running" && ywDayCharacter(ch)===signature;
+    return t.out ? i = await uAA(e, A, () => ywBackgroundWrite(e,A,["soul","dream"],allowed,
+      (signal,current)=>PwA(e,A,{signal,current}))) : await tx.get(e.db)?.get(A)?.catch(() => {
     }), { lifeSteps: t.w.lifeSteps, thoughtSteps: t.w.thoughtSteps, dream: i };
   } catch (t) {
     return console.error("[inner] catch-up failed", t), null;
@@ -30691,6 +30741,26 @@ function ywLifeRel(e, ch) {
   enabled && (n = ufA(n, e.now().getTime(), Ye(e.now()), t).state);
   return { enabled, started: true, track, points: n.points, stage: n.stage, stageName: io(n.stage, track), stageNames: names, stageSince: n.stageSince, days, log: enabled ? CfA(n, n.log.length) : [] };
 }
+// 同一份生命狀態給生命檔案與授權的個人工作區。GET 不會推進時間或呼叫模型。
+function ywSoulPermission(e, ch) {
+  if (!ch || hg(ch.kind) || ch.data?.sandbox || !hc(ch)) return "off";
+  if (ywPaused(e)) return "paused";
+  if (!ywInitOf(e, ch).ok || !ywRelOf(e, ch).proactive) return "off";
+  return "running";
+}
+function ywSoulView(e, ch, stored) {
+  const soul = globalThis.YWLivingSoul;
+  if (!soul) return null;
+  let status = ywSoulPermission(e, ch);
+  if (status === "running" && pi(ch) && !QS("schedule", bg(e,ch,true,false).stage,true)) status = "locked";
+  if (status !== "running") return soul.snapshot({ status });
+  const raw = stored === undefined ? _m(Hm(e,ch.id)) : stored;
+  if (!g0A(raw?.life)) return soul.snapshot({ status:"pending" });
+  const tu = e.data.tuning, showMood = ch.data.emotion?.showMood !== false;
+  const mood = showMood ? mc(e, ch.id)?.state : null;
+  return soul.snapshot({ status, life:raw.life, mood, showMood, now:e.now().getTime(), dims:ywDimsN(ch.data.dims),
+    base:ywEmoBaseOf(ch.data,tu.emotion) || { v:tu.emotion.valence.baseline }, names:tu.inner.life.actions });
+}
 function ywLifeView(e, ch, q = {}) {
   const now = e.now().getTime(), d = ch.data ?? {}, tu = e.data.tuning.inner, id = ch.id, raw = _m(Hm(e, id)), started = !!raw && typeof raw == "object" && !Array.isArray(raw);
   const doc = started ? vS(raw, now, { timeZone: d.timezone, likes: d.likes, latestDiaryDate: "" }, tu) : null, tl = ywTLView(d), sec = Array.isArray(d.secrets) ? d.secrets : [];
@@ -30722,6 +30792,7 @@ function ywLifeView(e, ch, q = {}) {
   return { id, name: ch.name, kind: ch.kind, now, story, growth: { self, relationship: ywLifeRel(e, ch), interestHistory: doc ? doc.interestHistory : [] }, experiences,
     interests: doc ? LS(doc.interests, tu.interests).map((x) => ({ name: x.name, value: Math.round(x.value), loved: x.loved })) : [],
     goals: doc ? doc.goals.map((g) => ({ id: g.id, type: g.type, title: g.title, progress: g.progress, total: g.total, deadline: g.deadline, createdAt: g.createdAt })) : [],
+    ...(!q.before && !q.kinds ? { soul:ywSoulView(e,ch,raw) } : {}),
     artifacts, dreams, engine: { npc, emotion, chatted, model, dailyLife: ini.ok, lifeWhy: ini.why, started, since: doc ? doc.bornAt : null, why } };
 }
 // ───────── 生命檔案：查看來源、這段不對（2026-12-17，L2） ─────────
@@ -35191,10 +35262,20 @@ function sc(e, A, t, batchReview=false) {
   if (t.data && Object.hasOwn(t.data,"memoryPrefs") &&
       JSON.stringify(i.data.memoryPrefs)!==JSON.stringify(n.memoryPrefs)) ywMemoryChanged(e,A);
   const s = t.kind !== void 0 && t.kind !== i.kind;
+  if (s || t.data && ["proactiveOff","emotion","blocked","blockedMe","rel","sandbox"].some(k=>Object.hasOwn(t.data,k))) {
+    // 停用或封鎖期間不可補算成新的經歷。只移動這一位的時間，不更動其他人的歷史。
+    const next = { ...i, kind:t.kind ?? i.kind, data:n };
+    const local = ch=>hc(ch) && ywInitOf(e,ch,"all").ok && ywRelOf(e,ch).proactive;
+    const auto = i.data.rel?.pause;
+    if (local(next)) {
+      if (!local(i)) ywPauseThaw(e,e.now().getTime(),[A]);
+      else if (auto?.until && !n.rel?.pause && auto.until<=e.now().getTime()) ywPauseThaw(e,auto.until,[A]);
+    }
+  }
   if (s || (t.name!==undefined && t.name!==i.name) || n.persona!==i.data.persona ||
     n.sandbox!==i.data.sandbox || (t.data && ["rel","blocked","blockedMe"].some(k=>Object.hasOwn(t.data,k)) &&
       ywRelOf(e,i).group!==ywRelOf(e,{data:n}).group)) ywGuestChanged(e,A);
-  if (!batchReview && (s || t.data && ["rel","blocked","blockedMe","proactiveOff","proactiveCallOff","proactiveDailyCap","activeness","autoOff","quietOff"].some(k=>Object.hasOwn(t.data,k)))) ywReviewContacts(e,A);
+  if (!batchReview && (s || t.data && ["rel","blocked","blockedMe","proactiveOff","proactiveCallOff","proactiveDailyCap","activeness","autoOff","quietOff","emotion","sandbox","timezone","routine","occupation","persona","background","likes","district"].some(k=>Object.hasOwn(t.data,k)))) ywReviewContacts(e,A);
   return s && hg(t.kind) && h7(e, A), (t.data?.activeness !== void 0 || t.data?.personality || s && hg(i.kind)) && ur(e, A), zA(e.db, A);
 }
 function CMA(e, A) {
@@ -36520,7 +36601,7 @@ function ywNowSim(e,ch) {
     const now=e.now().getTime(), tu=e.data.tuning.inner, doc=vS(raw,now,{timeZone:ch.data.timezone,likes:ch.data.likes,latestDiaryDate:""},tu);
     const at=doc.life?.steppedAt, act=doc.life?.doing;
     // 存著的生活讀不懂時 vS() 會補一份新的（休息、時間是現在）：那不是 TA 真的在做的事，不顯示
-    if (!act || act!==raw.life?.doing || at!==raw.life?.steppedAt || !(at>0) || now-at>ywNowSimMaxMs) return null;
+    if (!act || act!==raw.life?.doing || at!==raw.life?.steppedAt || raw.life?.resumedAt===at || !(at>0) || at>now || now-at>ywNowSimMaxMs) return null;
     const a=tu.life.actions[act];
     return {action:act,label:a?.label ?? act,emoji:a?.emoji ?? "",at};
   } catch (error) { console.error("[now] sim",error); return null; }
@@ -44365,6 +44446,7 @@ class GxA {
     } finally {
       this.busy = false;
     }
+    if (!A) try { ywSoulPulse(this.ctx); } catch (err) { console.warn("[soul] tick",err?.name); }
     return A;
   }
 }
@@ -44446,16 +44528,83 @@ class UxA {
 }
 async function LY(e,A,active) {
   try {
-    if (yr(e.db,A)) return;
-    if (iZ(e,A)) await Wo(e,A,Mg(e,A)).catch(()=>{});
-    if (active && !active()) return;
-    if (ywPaused(e)) return;   // 一鍵暫停中：不替 TA 記生活（足跡、作品、夢、自我描述都不寫，也不叫模型）
-    await RS(e,A);
-    if ((active && !active()) || !iZ(e,A)) return;
-    await VwA(e,A,()=>!active || active() ? jxA(e,A) : undefined);
+    const ch=zA(e.db,A);
+    if (!ch || active && !active()) return;
+    const signature=ywDayCharacter(ch);
+    const check=role=>(!active || active()) && ywSoulPermission(e,role)==="running" && ywDayCharacter(role)===signature;
+    // 以角色為單位合併同時抵達的背景整理。撤權先取消目前的讀者，手動排作息的其他讀者不受影響。
+    return await ywBackgroundWrite(e,A,["soul","daily"],check,async (signal,current)=>{
+      if (iZ(e,A)) await Wo(e,A,Mg(e,A),{ signal }).catch(()=>{});
+      if (!current()) return;
+      await RS(e,A);
+      if (!current() || !iZ(e,A)) return;
+      await VwA(e,A,()=>current() ? jxA(e,A,{signal,current}) : undefined);
+    });
   } catch (t) {
     console.error("[inner] settle failed",t);
   }
+}
+// L0 生活模擬和 L2 的日記、夢境分開。沿用既有排程器的空檔，沒有每個角色一個計時器。
+// 以角色索引分頁，步進使用 inner_state.life.steppedAt，同一筆進度在重開/重試時只會結算一次。
+const ywSoulQueues = new WeakMap();
+function ywSoulStep(e, id, now) {
+  const ch = zA(e.db, id);
+  if (ywSoulPermission(e, ch) !== "running") return false;
+  const step = e.data.tuning.inner.life.stepMin * 6e4;
+  if (!Number.isFinite(step) || step < 6e4) return false;
+  const raw = _m(Hm(e, id));
+  if (raw && (!g0A(raw.life) || now - raw.life.steppedAt < step)) return false;
+  const events = [];
+  const ctx = { ...e, now:()=>new Date(now), bus:{ publish:ev=>events.push(ev) } };
+  // 全程同步；不排作息、不寫模型文案、不觸發通知。若中途寫入失敗，足跡、情緒和進度一起回滾。
+  e.db.tx(()=>{
+    const job = OwA(ctx,id);
+    if (!job) return;
+    job.w.local = true;
+    WwA(job.w);
+    qwA(job.w,job.stored);
+  });
+  for (const ev of events) e.bus.publish(ev);
+  e.bus.publish({ type:"refresh", scope:"soul:"+id });
+  return true;
+}
+function ywSoulPulse(e) {
+  const tasks=globalThis.WarmthTasks;
+  if (!tasks || !globalThis.YWLivingSoul || document.hidden || gF || !ywBurstCurrent(e)) return;
+  const epoch=Go(e), now=e.now().getTime();
+  let q=ywSoulQueues.get(e.db);
+  if (!q || q.epoch!==epoch) {
+    q={ epoch, after:"", next:0, working:false };
+    ywSoulQueues.set(e.db,q);
+  }
+  if (q.working || (now < q.next && q.next-now <= 300000)) return;
+  const owner=ywSessionOwner();
+  const current=signal=>!signal?.aborted && !document.hidden && !gF && Go(e)===epoch &&
+    ywSessionOwner()===owner && ywBurstCurrent(e);
+  const work=signal=>{
+    if (!current(signal)) return;
+    if (ywPaused(e) || ywInitMode(e)==="none") { q.after=""; return; }
+    const at=e.now().getTime(), step=e.data.tuning.inner.life.stepMin*6e4;
+    const rows=e.db.all(`SELECT c.id,
+        CASE WHEN json_valid(s.data) THEN json_extract(s.data,'$.life.steppedAt') END AS last_step
+        FROM characters c LEFT JOIN inner_state s ON s.character_id=c.id
+        WHERE c.id>? AND c.kind<>'npc' ORDER BY c.id LIMIT 32`,q.after);
+    const until=performance.now()+6;
+    let count=0;
+    for (const row of rows) {
+      if (!current(signal)) return;
+      q.after=row.id;
+      if (Number.isFinite(row.last_step) && at-row.last_step<step) continue;
+      try { if (ywSoulStep(e,row.id,at)) ++count; }
+      catch (err) { console.warn("[soul] local step skipped",err?.name); }
+      if (count>=6 || performance.now()>=until) return;
+    }
+    if (rows.length<32) { q.after=""; q.next=at+300000; }
+  };
+  q.working=true;
+  return tasks.run(work,{owner:e,key:"soul:local",priority:4,tag:"persona",disposable:true,timeout:20000})
+    .catch(err=>{ if (!["AbortError","QuotaExceededError","TimeoutError"].includes(err?.name)) console.warn("[soul] queue",err?.name); })
+    .finally(()=>{ q.working=false; });
 }
 // 開機、首次 bootstrap、每日結算可能同時抵達。同一份資料庫只保留一輪。
 // 本機行程的補排不等待模型。個別角色整理則重用共用背景佇列的前台優先與取消。
@@ -44543,9 +44692,12 @@ function Tx(e,boot=false) {
   ywCatchups.set(e.db,job);
   return job.result;
 }
-async function jxA(e, A) {
+async function jxA(e, A, guard) {
   const t = zA(e.db, A), i = JJ(e, A);
-  !t || !i || (await JxA(e, t, i), await YxA(e, t, i), await TxA(e, t));
+  if (!t || !i || !guard.current()) return;
+  await JxA(e,t,i,guard);
+  if (guard.current()) await YxA(e,t,i,guard);
+  if (guard.current()) await TxA(e,t,guard);
 }
 function db(e, A, t, i) {
   return i !== void 0 && Go(e) !== i ? null : QAA(e, A.id, (n, s) => t({ ctx: e, ch: A, doc: n, now: s, t: e.data.tuning.inner }));
@@ -44554,23 +44706,26 @@ function RnA(e, A) {
   const t = (A.data.persona ?? "").replace(/\s+/g, " ").trim();
   return t ? `人設：${[...t].slice(0, Math.max(0, e.data.tuning.inner.state.personaChars)).join("")}` : "";
 }
-async function JxA(e, A, t) {
+async function JxA(e, A, t, guard) {
   const i = e.data.tuning.inner, n = e.now().getTime(), s = t.lifeLog.filter((I) => I.writtenAt == null && I.at <= n);
   if (!s.length) return;
   const a = e.llm.get({ characterId: A.id }), r = UJ(e, A, i), g = aAA(e, A, i.life);
   for (const I of s) {
+    if (!guard.current()) return;
     const C = JJ(e, A.id), B = C?.lifeLog.find((f) => f.id === I.id);
     if (!C || !B || B.writtenAt != null) continue;
     let c = B.text, ywAi = false;
     const E = Go(e);
     if (nAA(C, B, i)) try {
       const f = [RnA(e, A), u0A({ characterName: A.name, footprint: B, scheduleActivity: r.activityAt(B.at), knownRelatives: g }, i.life), B.interest ? `這件事和 TA 喜歡的「${B.interest}」有關，可以寫進去。` : ""].filter(Boolean).join(`
-`), m = await a.stream({ purpose: "task", tag: "life", maxTokens: i.state.copyMaxTokens, system: `${C0A(i.life)}
+`), m = await a.stream({ signal:guard.signal, purpose: "task", tag: "life", maxTokens: i.state.copyMaxTokens, system: `${C0A(i.life)}
 ${oi(e, "使用者")}`, messages: [{ role: "user", content: f }], mock: { kind: "summary" } });
       c = B0A(m, B.text, g, i.life), ywAi = a.name !== "mock" && c !== B.text;
     } catch (f) {
+      if (!guard.current()) return;
       console.error("[inner] footprint copy failed, using the plain line", f);
     }
+    if (!guard.current()) return;
     const d = c, ywSrc = ywAi ? "ai" : "template";
     db(e, A, (f) => {
       const m = f.doc.lifeLog.find((p) => p.id === I.id);
@@ -44578,21 +44733,24 @@ ${oi(e, "使用者")}`, messages: [{ role: "user", content: f }], mock: { kind: 
     }, E);
   }
 }
-async function YxA(e, A, t) {
+async function YxA(e, A, t, guard) {
   const i = e.data.tuning.inner, n = e.now().getTime(), s = t.artifacts.filter((g) => !g.text && g.at <= n);
   if (!s.length) return;
   const a = e.llm.get({ characterId: A.id }), r = aAA(e, A, i.life);
   for (const g of s) {
+    if (!guard.current()) return;
     const I = rAA(g, i.interests), C = Go(e);
     let B = "";
     try {
       const E = [RnA(e, A), F0A({ characterName: A.name, goal: I, loved: D0A(t.interests, i.interests) }), `可以提到的親屬：${r.length ? r.join("、") : "（沒有，不要寫到家人或親戚）"}`].filter(Boolean).join(`
-`), d = await a.stream({ purpose: "task", tag: "artifact", maxTokens: i.state.artifactMaxTokens, system: `${R0A(g, i.interests)}
+`), d = await a.stream({ signal:guard.signal, purpose: "task", tag: "artifact", maxTokens: i.state.artifactMaxTokens, system: `${R0A(g, i.interests)}
 ${oi(e, "使用者")}`, messages: [{ role: "user", content: E }], mock: { kind: "summary" } });
       B = G0A(d, i.interests), G$(B, r, i.life).length && (B = "");
     } catch (E) {
+      if (!guard.current()) return;
       console.error("[inner] artifact failed, using the plain text", E);
     }
+    if (!guard.current()) return;
     const c = B || K$(I, i.interests), ywSrc = B && a.name !== "mock" ? "ai" : "template";
     db(e, A, (E) => {
       const d = E.doc.artifacts.find((f) => f.id === g.id);
@@ -44600,11 +44758,11 @@ ${oi(e, "使用者")}`, messages: [{ role: "user", content: E }], mock: { kind: 
     }, C);
   }
 }
-async function TxA(e, A) {
-  if (!ywMemoryReady(e,A.id)) return;
+async function TxA(e, A, guard) {
+  if (guard && !guard.current() || !ywMemoryReady(e,A.id)) return;
   const t = e.data.tuning.inner, i = db(e, A, (r) => ex(r) ? { previous: q$(r.doc.self), awareness: r.doc.awareness.current?.line ?? "" } : null);
   if (!i) return;
-  const n = Go(e), read=ywMemoryReader(e,A.id);
+  const n = Go(e), read=ywSoulReader(e,A.id,guard);
   let s = null, ywReal = false;
   try {
     const ywL = e.llm.get({ characterId: A.id });
@@ -50031,7 +50189,10 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       updates.set(x.id,d);
     }
     A.db.tx(()=>{
-      if (E.mode!==undefined) A.db.setSetting("yw:initMode",E.mode);
+      if (E.mode!==undefined) {
+        ywSoulMode(A,E.mode);
+        A.db.setSetting("yw:initMode",E.mode);
+      }
       if (E.quiet) {
         const {enabled,start,end}=E.quiet;
         A.db.setSetting(ywQuietKey,{enabled,start,end});
@@ -51157,6 +51318,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.get("/api/characters/:id/life", (c) => {
     // 角色生命檔案（只讀，不叫模型、不跑 LY()）：見 ywLifeView
     const E = zA(A.db, c.req.param("id"));
+    if (E && c.req.query("view") === "soul") return c.json({ id:E.id, soul:ywSoulView(A,E) });
     return E ? c.json(ywLifeView(A, E, { before: c.req.query("before"), kinds: c.req.query("kinds"), limit: c.req.query("limit") })) : c.json({ error: "not found" }, 404);
   }), i.get("/api/characters/:id/life/source", (c) => {
     // 生命檔案「查看來源」（只讀）：見 ywLifeSource
