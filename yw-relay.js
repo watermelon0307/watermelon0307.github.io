@@ -17,6 +17,8 @@
  * 偶爾斷一下（12/10）：iPad 切到背景、螢幕鎖起來、網路晃一下，fetch 也會丟同一種 TypeError。
  * 以前這一下就直接改走 relay，而且整段使用期間都記住「這個網域要轉送」；relay 也晃到的話，畫面就說「連不上這家服務商」。
  * 現在：先等畫面回到前面，再直接重打一次；第二次也失敗才當作 CORS 改走 relay，relay 本身也多給一次機會。
+ * 等重打的這一段會在請求的 signal 上發 yw-hold、重新送出時發 yw-go：index.app.js 的 ywWait（等服務商開始回應的 120 秒上限）
+ * 聽到就暫停／重新計時。不然人還沒回來就先逾時，這裡的重打永遠等不到。
  * relay 只給登入的帳號用（2026-12-09 審計 H2）：沒登入或登入過期時，relay 回 401 並帶 X-Warmth-Relay-Error: login，
  * 這裡把它講清楚（要重新登入），不讓人以為是中轉站的金鑰錯了。
  */
@@ -75,6 +77,8 @@
       if (sig) { if (sig.aborted) { ab(); return; } sig.addEventListener('abort', ab, { once: true }); }
     });
   }
+  // 告訴等回應的那一方（index.app.js 的 ywWait）：現在手上沒有送出去的請求（等畫面回來、隔一下再試），先別算逾時；重新送出時再開始算
+  function tell(sig, type) { try { if (sig && typeof Event === 'function') sig.dispatchEvent(new Event(type)); } catch (e) { /* 沒有 Event 的環境：照舊 */ } }
   function hostOf(u) { try { return new URL(u, location.href).host; } catch (e) { return ''; } }
 
   var SKIP = { authorization: 1, 'content-type': 1, accept: 1, 'content-length': 1 };
@@ -106,7 +110,8 @@
     var sendRetry = function (tok) {
       return send(tok).catch(function (e) {
         if (init.signal && init.signal.aborted) throw e;
-        return pause(1200, init.signal).then(function () { return visible(init.signal); }).then(function () { return send(tok); });
+        tell(init.signal, 'yw-hold');
+        return pause(1200, init.signal).then(function () { return visible(init.signal); }).then(function () { tell(init.signal, 'yw-go'); return send(tok); });
       });
     };
     return token().then(function (tok) {
@@ -172,7 +177,8 @@
       if (sig && sig.aborted) throw e;
       if (!(e instanceof TypeError)) throw e;          // 有狀態碼的錯誤是真的 API 錯誤，不要蓋掉
       // 可能只是斷一下（切到背景、網路晃）：等畫面回來、隔一秒，直接再打一次；成功就不用改走 relay
-      return pause(800, sig).then(function () { return visible(sig); }).then(function () { return fetch(url, init); }).catch(function (e2) {
+      tell(sig, 'yw-hold');
+      return pause(800, sig).then(function () { return visible(sig); }).then(function () { tell(sig, 'yw-go'); return fetch(url, init); }).catch(function (e2) {
         if (sig && sig.aborted) throw e2;
         if (!(e2 instanceof TypeError) || self) throw e2;   // 自己的後端：照實回報連不上，不改走 relay
         return null;

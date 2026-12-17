@@ -22206,14 +22206,24 @@ function ywWaitMs() {
 }
 function ywWait(go, sig, on = true) {
   if (!on) return go(sig);
-  const ac2 = new AbortController(), ms = ywWaitMs();
-  let hit = 0;
+  const ac2 = new AbortController(), ms = ywWaitMs(), s2 = ac2.signal;
+  let hit = 0, tm = 0, at = 0;
   sig && (sig.aborted ? ac2.abort() : sig.addEventListener("abort", () => ac2.abort(), { once: true }));
-  const tm = setTimeout(() => {
+  // 只在「請求真的送出去、還在等」的時候算時間。ywFx 斷線後等畫面回來再重送的那一段（yw-hold → yw-go）不算：
+  // 不然傳完訊息就切走、連線在背景斷掉的人，回來時只看到逾時，原本會幫她重送的那一次根本沒機會送。
+  // 計時器晚了很多才響（分頁被凍結過）：多等 3 秒，讓已經斷掉的那個請求先把錯誤報回來、走重送。
+  const fire = () => {
     hit = 1, ac2.abort();
-  }, ms);
-  return go(ac2.signal).then((r) => (clearTimeout(tm), r), (e) => {
-    if (clearTimeout(tm), hit && !sig?.aborted) throw Object.assign(new GC(`等了 ${Math.round(ms / 1e3)} 秒，服務商都沒有回應`, 408), { ywWhy: "timeout" });
+  }, arm = () => {
+    clearTimeout(tm), at = Date.now(), tm = setTimeout(() => {
+      Date.now() - at > ms + 5e3 ? tm = setTimeout(fire, 3e3) : fire();
+    }, ms);
+  }, hold = () => clearTimeout(tm), end = () => {
+    clearTimeout(tm), s2.removeEventListener("yw-hold", hold), s2.removeEventListener("yw-go", arm);
+  };
+  s2.addEventListener("yw-hold", hold), s2.addEventListener("yw-go", arm), arm();
+  return go(s2).then((r) => (end(), r), (e) => {
+    if (end(), hit && !sig?.aborted) throw Object.assign(new GC(`等了 ${Math.round(ms / 1e3)} 秒，服務商都沒有回應`, 408), { ywWhy: "timeout" });
     throw e;
   });
 }
