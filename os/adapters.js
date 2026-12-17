@@ -2936,10 +2936,16 @@
         // older snapshot returns. It was never part of that snapshot.
         const prior = new Set(had.filter(m=>m.srv || !m.operationId).map(m=>m.id));
         const restored = new Set(list.filter(m=>m.operationId).map(m=>m.id));
+        var floor = list.length ? Number(list[0].ts) : NaN, head = [];
         live.forEach(function (m) {
           if ((m.sid && ids.has(m.sid)) || (m.operationId && restored.has(m.id))) return;
-          if (!prior.has(m.id) || unsaved(m)) list.push(m);
+          if (!prior.has(m.id) || unsaved(m)) {
+            // 重讀期間往上翻、跳到引用補進來的更早一頁：比這次讀到的每一則都早，留在最上面，不能接在最新訊息後面。
+            if (m.srv && m.sid && !m.failed && Number.isFinite(m.ts) && m.ts <= floor) head.push(m);
+            else list.push(m);
+          }
         });
+        if (head.length) list = head.concat(list);
         if (olderEnd) { olderEnd[conv.id] = false; olderCur[conv.id] = 0; }
         var th = Object.assign({}, inst.state.threads); th[key] = list;
         keepThread(key,th);
@@ -3029,7 +3035,13 @@
         rows = all.filter(function (m) { return m && !have[m.id]; });
         // A simultaneous quote jump may already have inserted this entire
         // page. Only a short response proves there is no earlier history.
-        if (!rows.length) { if (all.length < OLDER_PAGE) olderEnd[conv.id] = true; return 0; }
+        // 整頁都已經在畫面上時把游標往前推，下一次才不會一直重問同一頁。
+        if (!rows.length) {
+          var top = all.find(Boolean);
+          if (all.length < OLDER_PAGE) olderEnd[conv.id] = true;
+          else if (top) olderCur[conv.id] = { ts: Number(top.createdAt), sid: top.id };
+          return 0;
+        }
         olderCur[conv.id] = { ts: Number(rows[0].createdAt), sid: rows[0].id };
         if (all.length < OLDER_PAGE) olderEnd[conv.id] = true;
         var add = withIds(rows.map(read.map).filter(Boolean));
