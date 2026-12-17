@@ -6,7 +6,7 @@
  *     dreams:[{ id, cid, cname, at, upd, title, wall, level, len, demo,
  *               world:{ tpl, name, desc, me, ta, open, style },
  *               msgs:[{ id, r:'u'|'a', t, at, demo（示範模式的內建句）, alt（上一個版本）, alts:[其他版本，新→舊] }],
- *               from:{ id, n }（從哪個夢的第幾句分出來的分支）,
+ *               from:{ id, n }（從哪個夢的第幾句分出來的分支）, seen（上次換到這條世界線的時間；只給清單標「上次在這裡」，不算活動）,
  *               woke:{ at, title, text, ta, keep, demo }（醒來後的小記；keep＝讓 TA 隱約記得）,
  *               wakes:[{ at, title, text, ta, demo, n, back }]（「回到夢裡」之前的小記：n＝寫的時候有幾句，back＝什麼時候回到夢裡） }],
  *     other:[讀不懂的舊項目，原樣留著],
@@ -17,6 +17,7 @@
  * 上限（MAXD 個夢、每個夢 MAXM 句）只是「建議」：超過了一個字都不刪，save() 回 over，畫面請使用者匯出或封存舊的夢。
  * save() 一律回結果物件 { ok, over:'dreams'|'lines'|null, count, long:{id,n}|null, quota, error, db }，
  *   ok=false 時 error＝quota（空間滿了）／write（不讓寫）／read（讀不到原本的存檔，為了不蓋掉它所以沒寫）／newer（新版 App 寫的存檔）。
+ * 世界線：每個夢就是那位角色的一條世界線。lines(cid)／cast() 只讀整理（給夢境清單、聊天資料卡、生命檔案），mark(id) 只寫 seen。
  * 這支檔案在外殼（index.html，給聊天的 Vi.actionNote 用）和 os/Dream.html 都會載入。 */
 (function (root) {
   'use strict';
@@ -140,6 +141,54 @@
     return { app: 'warmth.dream', v: 1, exported: new Date().toISOString(), dreams: db.dreams, archive: loadArchive().dreams, mem: db.mem, other: db.other || [] };
   }
 
+  // ---------- 世界線：每位角色的夢＝那位角色的世界線（只讀整理，不搬資料、不改格式） ----------
+  // 每個夢本來就是一條世界線（world.tpl＝哪一種世界、msgs＝這條線自己的對話），這裡只是照角色整理出清單：
+  // 沒有「預設世界線」要遷移，舊存檔（沒有 tpl、seen、from 的夢）照樣列得出來；換線只是打開另一個夢，不會動到別條線的內容。
+  // KINDS：世界的種類名稱（給外殼、生命檔案、聊天資料卡顯示用；os/dream.js 的 TPL 要跟這裡一致，dream-store.test 會檢查）
+  var KINDS = { campus: '校園', modern: '現代', ancient: '古風', apoc: '末日', cyber: '賽博', fantasy: '西幻', office: '職場', nomeet: '如果當初沒相遇', swap: '角色立場互換',
+    fairy: '童話', detective: '偵探', star: '星際', contract: '契約戀人', reunion: '久別重逢', custom: '自己寫', ai: 'AI 想的' };
+  function act(d) { return Math.max(+d.upd || 0, +d.at || 0); }
+  function lineOf(d, depth) {
+    var w = d.world || {}, last = d.msgs[d.msgs.length - 1];
+    return { id: d.id, cid: d.cid, cname: String(d.cname || ''), name: clip(w.name || '平行世界', 24), tpl: String(w.tpl || ''), kind: KINDS[w.tpl] || '', n: d.msgs.length,
+      at: +d.at || 0, upd: act(d), seen: +d.seen || 0, from: d.from && d.from.id ? { id: d.from.id, n: +d.from.n || 0 } : null, depth: depth || 0,
+      woke: !!d.woke, demo: !!d.demo, wall: d.wall || '', hue: d.hue || '', last: last ? clip(last.t, 60) : '' };
+  }
+  // 一位角色的世界線：依最近的活動排；分支接在原本那條下面（原本那條刪掉或封存了，就自己算一條）
+  // 回傳 { cid, count, lines:[{ id, name, tpl, kind, n, upd, seen, from, depth, … }], cur（上次在哪一條）, archived（封存了幾條） }
+  function lines(cid, db) {
+    db = db ? clean(db) : load();
+    var mine = db.dreams.filter(function (d) { return d.cid === cid; }), has = {}, kids = {}, roots = [], out = [], seen = {};
+    mine.forEach(function (d) { has[d.id] = 1; });
+    mine.forEach(function (d) { var p = d.from && d.from.id; if (p && has[p] && p !== d.id) (kids[p] = kids[p] || []).push(d); else roots.push(d); });
+    var by = function (a, b) { return act(b) - act(a); };
+    roots.sort(by);
+    function walk(d, depth) { if (seen[d.id]) return; seen[d.id] = 1; out.push(lineOf(d, depth)); (kids[d.id] || []).slice().sort(by).forEach(function (k) { walk(k, depth + 1); }); }
+    roots.forEach(function (d) { walk(d, 0); });
+    mine.slice().sort(by).forEach(function (d) { walk(d, 0); });   // 分支互相指來指去（雲端合併等）：一條都不漏
+    var cur = null;
+    out.forEach(function (l) { if (!cur || Math.max(l.seen, l.upd) > Math.max(cur.seen, cur.upd)) cur = l; });
+    var arc = 0; try { arc = loadArchive().dreams.filter(function (d) { return d.cid === cid; }).length; } catch (e) { arc = 0; }
+    return { cid: cid, count: out.length, lines: out, cur: cur, archived: arc };
+  }
+  // 有世界線的角色（「我的夢」上方的角色列）：[{ cid, cname, count, upd }]，最近有動的在前
+  function cast(db) {
+    db = db ? clean(db) : load();
+    var m = {}, list = [];
+    db.dreams.forEach(function (d) {
+      var x = m[d.cid]; if (!x) { x = m[d.cid] = { cid: d.cid, cname: String(d.cname || ''), count: 0, upd: 0 }; list.push(x); }
+      x.count++; if (act(d) >= x.upd) { x.upd = act(d); if (d.cname) x.cname = String(d.cname); }
+    });
+    return list.sort(function (a, b) { return b.upd - a.upd; });
+  }
+  // 換到這條線：只記「上次在這條」（seen），不改 upd、不動任何一句；存不進去（空間滿了）也照樣能打開，只是下次不會記得
+  function mark(id) {
+    var db = load(), d = db.dreams.filter(function (x) { return x.id === id; })[0];
+    if (!d) return { ok: false, quota: false, error: 'gone' };
+    d.seen = Date.now();
+    return save(db);
+  }
+
   // ---------- 系統提示的組裝：固定的部分（分級）一定整段送出，其他照優先順序放，放不下的截掉並回報 ----------
   // parts：[{ k, t, fixed, p（數字越小越先放）, tail（放不下時可以只放前面）, min, label }]；輸出照陣列順序，用空一行接起來
   function fit(parts, max) {
@@ -212,5 +261,6 @@
 
   root.YWDream = { v: 1, KEY: KEY, AKEY: AKEY, BKEY: BKEY, MAXD: MAXD, MAXM: MAXM, load: load, save: save, status: status, health: function () { return health; }, newId: newId, clip: clip,
     loadArchive: loadArchive, archive: archive, oldest: oldest, restore: restore, dropArchived: dropArchived, exportData: exportData,
-    fit: fit, ask: ask, remember: remember, forget: forget, remembered: remembered, note: note };
+    fit: fit, ask: ask, remember: remember, forget: forget, remembered: remembered, note: note,
+    KINDS: KINDS, lines: lines, cast: cast, mark: mark };
 })(window);

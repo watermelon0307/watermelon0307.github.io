@@ -5,7 +5,9 @@
    - 換一個回覆：等待中舊的那句還在；「■ 停」讓外殼 fetch 的 signal 變成 aborted（AbortSignal 從 iframe 傳到外殼也有效），舊的留著
    - 9 千字的角色設定：送出的系統提示第一段是【分級】，夢裡寫「部分設定因長度未送出」
    - 刪除的確認寫明會同步到雲端存檔；回到夢裡先問、小記留著；示範句標「示範」
-   - 每個畫面：沒有左右捲動、新加的按鈕至少 44px、字至少 11px */
+   - 每個畫面：沒有左右捲動、新加的按鈕至少 44px、字至少 11px
+   - 世界線（2026-12-17）：聊天資料卡「進入夢境」寫真的世界線數、打開 TA 的世界線；換一條後兩條的對話分開；開一條新的「現代」（標「範例」）；
+     生命檔案的「TA 的其他世界線」列出來、點一條在夢境打開那一條。DREAM_ONLY=safety 或 lines 只跑其中一段 */
 import { createServer } from 'node:http';
 import { createReadStream, mkdirSync, mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -265,13 +267,155 @@ async function run(w, h) {
   await ctx.close();
 }
 
+// ---------- 世界線（2026-12-17）：聊天資料卡 → TA 的世界線 → 換一條；生命檔案列出世界線、點一條打開 ----------
+async function waitFrame(p, name) { return until(() => frameOf(p, name), '打開 ' + name, 15000); }
+async function chatOf(p, name) {
+  await p.evaluate(() => WarmthOS.nav('Main.dc.html', {}));
+  const mf = await waitFrame(p, 'Main.dc.html');
+  await sleep(1800);
+  await until(() => mf.evaluate((n) => { const I = WOS.instance(), L = I && I.__live; if (!L || !L.charOf) return false; const k = Object.keys(L.charOf).find((x) => L.charOf[x] && L.charOf[x].name === n); if (k) I.openChat(k); return !!k; }, name), '聊天列表裡的 ' + name, 15000);
+  await sleep(1200);
+  return mf;
+}
+const lineLayout = (fr) => fr.evaluate(() => {
+  const vw = innerWidth, root = document.getElementById('drroot'), view = document.getElementById('drview');
+  const over = view.scrollWidth > view.clientWidth + 1 || document.documentElement.scrollWidth > vw + 1;
+  const sel = '.dr-pc, .dr-card, .dr-lh .dr-btn, .dr-sw, .dr-line, .dr-sheet .dr-row, .dr-sheet .dr-ghost, .dr-row[data-t]';
+  const small = [...root.querySelectorAll(sel)].filter((b) => { const r = b.getBoundingClientRect(); const vis = r.width && r.right > 0 && r.left < vw; return vis && (r.height < 43.5 || r.width < 43.5); }).map((b) => (b.textContent || '').trim().slice(0, 12) + ' ' + Math.round(b.getBoundingClientRect().width) + '×' + Math.round(b.getBoundingClientRect().height));
+  const tiny = [...root.querySelectorAll('.dr-pc, .dr-pc em, .dr-tag, .dr-meta, .dr-lh small, .dr-lh p, .dr-wsrc, .dr-line small')].filter((e) => e.getBoundingClientRect().width && parseFloat(getComputedStyle(e).fontSize) < 11).map((e) => e.className + ' ' + getComputedStyle(e).fontSize).slice(0, 5);
+  const heShe = /[他她]/.test(root.innerText.replace(/其他/g, ''));
+  const rowOut = [...root.querySelectorAll('.dr-castrow')].some((r) => r.getBoundingClientRect().right > vw + 1 || r.getBoundingClientRect().left < -1);
+  return { over, small, tiny, heShe, rowOut };
+});
+async function checkLines(fr, label) {
+  const L = await lineLayout(fr);
+  ok(!L.over && !L.rowOut, label + '：沒有左右捲動（角色列在自己的格子裡滑）', L);
+  ok(!L.small.length, label + '：按鈕至少 44px', L.small);
+  ok(!L.tiny.length, label + '：字至少 11px', L.tiny);
+  ok(!L.heShe, label + '：沒有「他／她」');
+}
+async function worldLines(w, h) {
+  const tag = w + 'x' + h;
+  console.log('\n世界線 ' + (w < 600 ? '手機' : 'iPad') + ' ' + w + '×' + h);
+  const { ctx, p, errs } = await open(w, h);
+  await p.evaluate(() => { window.__dr.auto = (b) => /醒來後的小記/.test(b.prompt) ? '醒來\n\n小記\n\nTA：片段' : '（' + (b.prompt.match(/【使用者剛剛說／做】\n([^\n]+)/) || [0, '開場'])[1] + '）「我聽到了。」'; });
+  const mk = async (name, data) => { const r = await api(p, '/api/characters', { body: { name, kind: 'custom', data } }); return r.body.character || r.body; };
+  const A = await mk('沈硯', { age: '28', personality: '話少，記得每個細節' }), B = await mk('林見', { age: '25', personality: '開朗' });
+  ok(A && A.id && B && B.id, '建立兩位角色');
+  const T0 = Date.now() - 5 * 864e5, mkd = (id, cid, cname, tpl, name, wall, k, extra) => Object.assign({ id, cid, cname, at: T0 + k * 36e5, upd: T0 + k * 36e5, len: 'daily', wall, hue: '200,180,240',
+    world: { tpl, name, desc: name + '的世界設定', me: '你', ta: 'TA', open: name + '的開場', style: 'warm' }, msgs: [{ id: id + 'u', r: 'u', t: name + '線：你的第一句', at: 1 }, { id: id + 'a', r: 'a', t: '（' + name + '線）「' + name + '線的回覆」', at: 2 }] }, extra || {});
+  const seeded = [mkd('wl1', A.id, A.name, 'campus', '社團博覽會', 'valentine-live', 30), mkd('wl2', A.id, A.name, 'modern', '末班捷運', 'christmas-live', 20), mkd('wl3', A.id, A.name, 'ancient', '上元燈節', 'abyss', 10),
+    mkd('wl4', A.id, A.name, 'modern', '末班捷運（分支 1）', 'christmas-live', 5, { from: { id: 'wl2', n: 1 } }), mkd('wl5', B.id, B.name, 'fantasy', '公會委託', 'gothic-live', 25)];
+  await p.evaluate(([ds]) => localStorage.setItem('warmth.dream.v1', JSON.stringify({ v: 1, dreams: ds, mem: {} })), [seeded]);
+
+  // 1. 聊天資料卡：「進入夢境」的副標寫真的世界線數，點了打開 TA 的世界線
+  const mf = await chatOf(p, A.name);
+  await mf.evaluate(() => WOS.instance().setState({ prof: true }));
+  const card = mf.locator('[role="dialog"][aria-label$=" 的資料卡"]');
+  await card.waitFor({ timeout: 10000 });
+  const btn = card.locator('button[aria-label^="進入夢境"]');
+  await btn.scrollIntoViewIfNeeded(); await sleep(400);
+  const sub = await btn.innerText();
+  ok(/4 條世界線/.test(sub) && /上次在「社團博覽會」/.test(sub), '資料卡「進入夢境」：寫真的世界線數和上次在哪一條', sub);
+  await shot(p, tag + '-lines-profile-card');
+  await btn.click();
+  const fr = await waitFrame(p, 'Dream.html');
+  await until(() => fr.evaluate(() => document.getElementById('drtitle').textContent === '沈硯的世界線' && document.querySelectorAll('#drview .dr-card').length === 4), '打開沈硯的世界線', 20000);
+  ok(await fr.evaluate(() => ['wl1', 'wl2', 'wl3', 'wl4'].every((id) => !!document.querySelector('[data-t=open][data-id=' + id + ']')) && !document.querySelector('[data-id=wl5]')), '只有沈硯的 4 條（林見的不在）');
+  ok(await fr.evaluate(() => /上次在這裡/.test(document.querySelector('.dr-card.cur').innerText) && document.querySelector('.dr-card.cur').getAttribute('data-id') === 'wl1'), '最近有動的那條標「上次在這裡」');
+  ok(await fr.evaluate(() => { const s = document.querySelector('.dr-card.sub'); return s && s.getAttribute('data-id') === 'wl4' && s.previousElementSibling.getAttribute('data-id') === 'wl2'; }), '分支縮排在原本那條（末班捷運）下面');
+  await checkLines(fr, 'TA 的世界線');
+  await shot(p, tag + '-lines-list');
+
+  // 2. 打開校園線說一句，再換到現代線說一句：兩條的對話分開
+  await tap(fr, '[data-t=open][data-id=wl1]');
+  await fr.locator('#drmsg').fill('校園線新的一句');
+  await tap(fr, '.dr-send');
+  await until(async () => (await stored(fr)).dreams.find((d) => d.id === 'wl1').msgs.length === 4, '校園線 TA 回了');
+  await sleep(2800);
+  ok(await fr.evaluate(() => /沈硯的世界線：4 條・換一條/.test(document.querySelector('.dr-open').innerText) && /作者設定/.test(document.querySelector('.dr-open .dr-wsrc').innerText)), '夢的開頭：「換一條」入口、世界設定標「作者設定」');
+  await fr.evaluate(() => { document.getElementById('drview').scrollTop = 0; });
+  await checkLines(fr, '夢裡（換一條的入口）');
+  await shot(p, tag + '-lines-in-dream');
+  await tap(fr, '[data-t=switch]');
+  ok(/現在這條/.test(await sheetText(fr)) && await fr.evaluate(() => document.querySelectorAll('#drsheet [data-s=go]').length === 3), '換一條世界線：列出另外 3 條、現在這條標出來');
+  const hl = await fr.evaluate(() => { const st = (e) => e && getComputedStyle(e).boxShadow + '|' + getComputedStyle(e).backgroundColor; return { on: st(document.querySelector('#drsheet .dr-line.on')), other: st(document.querySelector('#drsheet .dr-line:not(.on)')) }; });
+  ok(hl.on && hl.on !== hl.other, '換一條世界線：現在這條的外框和底色跟別條不一樣', hl);
+  await checkLines(fr, '換一條世界線');
+  await shot(p, tag + '-lines-switch-sheet');
+  await tap(fr, '#drsheet [data-s=go][data-id=wl2]');
+  ok(await fr.evaluate(() => document.getElementById('drtitle').textContent === '末班捷運' && /末班捷運線的回覆/.test(document.getElementById('drview').innerText) && !/校園線新的一句/.test(document.getElementById('drview').innerText)), '換到現代線：畫面是現代線自己的對話');
+  const n0 = (await reqs(p)).length;
+  await fr.locator('#drmsg').fill('現代線新的一句');
+  await tap(fr, '.dr-send');
+  await until(async () => (await stored(fr)).dreams.find((d) => d.id === 'wl2').msgs.length === 4, '現代線 TA 回了');
+  const rq = (await reqs(p))[n0];
+  ok(rq && /現代線新的一句/.test(rq.prompt) && !/校園線/.test(rq.prompt) && rq.system.startsWith('【分級】'), '現代線送出的只有現代線的對話、【分級】第一段');
+  const s = await stored(fr), m = {}; s.dreams.forEach((d) => { m[d.id] = d; });
+  ok(m.wl1.msgs.map((x) => x.t).indexOf('校園線新的一句') === 2 && !m.wl1.msgs.some((x) => /現代線新的一句/.test(x.t)), '校園線：自己的那幾句，沒有混進現代線');
+  ok(m.wl2.msgs[2].t === '現代線新的一句' && !m.wl2.msgs.some((x) => /校園線新的一句/.test(x.t)) && m.wl2.seen > 0, '現代線：自己的那幾句、記了 seen');
+  ok(m.wl3.msgs.length === 2 && m.wl4.msgs.length === 2 && m.wl5.msgs.length === 2 && s.dreams.length === 5, '其他世界線一句都沒動、5 個夢都在');
+  await sleep(2800);
+  await tap(fr, '[data-t=back]');
+  ok(await fr.evaluate(() => document.getElementById('drtitle').textContent === '沈硯的世界線' && document.querySelector('.dr-card.cur').getAttribute('data-id') === 'wl2'), '返回：沈硯的世界線，上次在現代線');
+
+  // 3. 開一條新的「現代」世界線：模板文字標「範例」
+  await tap(fr, '[data-t=newfor]');
+  ok(await fr.evaluate(() => !!document.querySelector('[data-t=tpl][data-id=modern]') && !document.querySelector('[data-t=tpl][data-id=contract]') && /第 5 條世界線/.test(document.getElementById('drsub').textContent)), '開新的一條：有「現代」、一般向沒有戀愛模板、寫第 5 條');
+  await checkLines(fr, '選世界（含現代）');
+  await shot(p, tag + '-lines-pick-modern');
+  await tap(fr, '[data-t=tpl][data-id=modern]');
+  ok(await fr.evaluate(() => /範例/.test(document.querySelector('.dr-wsrc.form').innerText) && /不是沈硯寫的/.test(document.querySelector('.dr-wsrc.form').innerText)), '設定頁：「現代」的欄位標「範例」、不是 TA 寫的');
+  await checkLines(fr, '現代的設定');
+  await shot(p, tag + '-lines-modern-form');
+  await tap(fr, '[data-t=start]');
+  await until(async () => (await stored(fr)).dreams.some((d) => d.world.tpl === 'modern' && d.world.name === '現代' && d.msgs.length === 1), '現代線開場');
+  await sleep(2800);
+  ok(await fr.evaluate(() => /範例/.test(document.querySelector('.dr-open .dr-wsrc').innerText) && /不是沈硯說的話/.test(document.querySelector('.dr-open .dr-wsrc').innerText) && getComputedStyle(document.getElementById('drbg')).backgroundImage.indexOf('christmas-live') >= 0), '新的現代線：開頭標「範例」、桌布載得到');
+  const wallOk = await fr.evaluate(() => fetch('dream-wall/christmas-live.webp').then((r) => r.ok));
+  ok(wallOk, '「現代」的桌布檔案存在');
+  await fr.evaluate(() => { document.getElementById('drview').scrollTop = 0; });
+  await shot(p, tag + '-lines-modern-dream');
+  await tap(fr, '[data-t=back]');
+  ok(await fr.evaluate(() => document.getElementById('drtitle').textContent === '沈硯的世界線' && document.querySelectorAll('#drview .dr-card').length === 5), '返回：沈硯的世界線多了一條（5 條）');
+  await tap(fr, '[data-t=back]');
+  ok(await fr.evaluate(() => document.getElementById('drtitle').textContent === '夢境' && !!document.querySelector('.dr-castrow [data-t=lines]')), '再返回：「我的夢」上方有角色列');
+  await checkLines(fr, '我的夢（角色列）');
+  await shot(p, tag + '-lines-all');
+
+  // 4. 生命檔案：「TA 的其他世界線」只讀列出、點一條在夢境打開那一條
+  await p.evaluate((id) => { sessionStorage.setItem('warmth.life.char', id); WarmthOS.nav('LifeFile.html', {}); }, A.id);
+  const lf = await waitFrame(p, 'LifeFile.html');
+  await until(() => lf.evaluate((n) => { const h2 = document.querySelector('.lf-cv-n h2'); return !!(h2 && h2.textContent === n && document.querySelector('#lf-panel .lf-sh')); }, A.name), '生命檔案打開沈硯', 20000);
+  await lf.click('#lf-t-dreams');
+  await until(() => lf.evaluate(() => !!document.querySelector('.lf-lines')), '夢境分頁的世界線', 8000);
+  const lt = await lf.evaluate(() => ({ h: document.querySelector('.lf-lines h3').textContent, src: document.querySelector('.lf-lines .lf-src').textContent.trim(), rows: [...document.querySelectorAll('.lf-lines [data-a=wl]')].map((b) => b.getAttribute('data-id')), cur: (document.querySelector('.lf-lines [data-a=wl]') || {}).innerText || '' }));
+  ok(lt.h === 'TA 的其他世界線' && lt.src === '依資料整理' && lt.rows.length === 5 && lt.rows.indexOf('wl5') < 0, '生命檔案：「TA 的其他世界線」列出沈硯的 5 條、標「依資料整理」', lt);
+  const ll = await lf.evaluate(() => {
+    const vw = innerWidth, sc = document.getElementById('lf-scroll');
+    const small = [...document.querySelectorAll('.lf-lines button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && (r.height < 43.5 || r.width < 43.5); }).map((b) => b.textContent.trim().slice(0, 10));
+    return { over: sc.scrollWidth > sc.clientWidth + 1 || document.documentElement.scrollWidth > vw + 1, small, heShe: /[他她]/.test(document.getElementById('lf').innerText.replace(/其他/g, '')) };
+  });
+  ok(!ll.over && !ll.small.length && !ll.heShe, '生命檔案的世界線：沒有左右捲動、按鈕至少 44px、沒有「他／她」', ll);
+  await lf.evaluate(() => document.querySelector('.lf-lines').scrollIntoView({ block: 'start' }));
+  await shot(p, tag + '-lines-lifefile');
+  const apiBefore = await p.evaluate(() => window.__dr.reqs.length);
+  await lf.click('.lf-lines [data-a=wl][data-id=wl3]');
+  await until(() => { const d = frameOf(p, 'Dream.html'); return d && d.evaluate(() => document.getElementById('drtitle').textContent === '上元燈節' && /上元燈節線的回覆/.test(document.getElementById('drview').innerText)); }, '從生命檔案打開古風線', 12000);
+  ok(true, '生命檔案點古風線：夢境直接打開那一條');
+  ok((await p.evaluate(() => window.__dr.reqs.length)) === apiBefore, '只是打開：沒有叫模型');
+  await shot(p, tag + '-lines-from-lifefile');
+  ok(errs.length === 0, '世界線：沒有頁面錯誤', errs);
+  await ctx.close();
+}
+
 const chromium = await loadPlaywright();
 const srv = await serve();
 BASE = 'http://127.0.0.1:' + srv.address().port;
 BR = await chromium.launch();
 try {
-  await run(390, 844);
-  await run(820, 1180);
+  if (!process.env.DREAM_ONLY || /safety/.test(process.env.DREAM_ONLY)) { await run(390, 844); await run(820, 1180); }
+  if (!process.env.DREAM_ONLY || /lines/.test(process.env.DREAM_ONLY)) { await worldLines(390, 844); await worldLines(820, 1180); }
 } catch (e) { fail++; failed.push(String(e && e.message || e)); console.log('  ✗ ' + (e && e.stack || e)); }
 await BR.close(); srv.close();
 console.log('\n截圖：' + SHOTS);

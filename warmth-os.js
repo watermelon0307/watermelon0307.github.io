@@ -2296,7 +2296,7 @@
     gestures(w, edge, bar);
     recentsChanged();
   }
-  // 小鍵的觸控範圍是 44×44，上半截會蓋到 App 底部一點點：點在 App 的按鈕、輸入框上時照舊交給 App，點在小鍵本身才打開
+  // 小鍵只佔 Home 條範圍內、橫線右邊的空位（不多蓋 App 的畫面）。保險起見：點在小膠囊外、底下又剛好是 App 的按鈕或輸入框時，照舊交給 App
   function recentsTap(w, e) {
     if (busy || w !== topW() || w.recents.dataset.swiped) return;
     if (e.detail > 0 && e.clientX != null) {

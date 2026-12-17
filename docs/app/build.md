@@ -26,6 +26,24 @@
 
 > 注意：倉庫是公開的，Artifacts 任何登入 GitHub 的人都下載得到。APK 裡沒有任何金鑰（網站本來就公開），這點跟網站一致。
 
+### 手機安裝包的離線資源
+
+Android Gradle Plugin 在合併 assets 時會移除最後一個 `.gz` 副檔名並解壓一次。這會改變 Live2D 模型和本機文字辨識語言檔的路徑。`capacitor:copy:after` 在 Android 建置副本多包一層 gzip，合併後就保有原本的檔名與位元組。網站、`native/www` 與 iOS 副本都沿用原內容。更新 Android 工具鏈後請用實際產物重新確認。
+
+預先發行版在上傳 APK 和 IPA 之前，逐一比對 `native/www` 內的檔名、大小和 SHA-256，並讀取完整壓縮檔檢查校驗碼。缺檔、重名、外層未移除或混入桌面專用的執行檔時會停止。手機包仍保留桌面部署說明、下載用 ZIP 和授權聲明，桌面端需要的個別程式由部署包從網站取得。
+
+在儲存庫根目錄執行 `node --test native/scripts/android-assets.test.mjs` 與 `python3 native/scripts/test_verify_assets.py` 可重跑模擬測試。使用同一次編譯的 `native/www`，執行 `python3 native/scripts/verify_assets.py <安裝包路徑>` 可檢查 APK、AAB 或 IPA。這項檢查只比對內含的網頁資源，裝置相容性、系統簽章與啟動仍須分別驗證。
+
+### 發布中斷時
+
+兩個平台都在 `main` 的發布工作執行 `native/scripts/publish-preview.mjs`。建立草稿、上傳、公開後會重新讀取 GitHub 狀態。如果 GitHub 已寫入卻回傳 500 或斷線，確認結果後就能接續。讀取失敗只做有限次重試，同一次發布遇到不確定的寫入結果，會停下並保留草稿。
+
+- 重新執行失敗的發布工作時，沿用該次的建置編號與原始 Artifacts。只有同一提交、名稱、說明和發布帳號都相符的唯一草稿才能接續。空草稿補上傳，已有附件時核對檔名、上傳狀態、大小和 SHA-256。若該版已公開，僅核對結果及標籤。
+- 若出現 403、同名不同提交、額外附件、未完成的上傳或無法確認雜湊，請先檢查該次 Actions 紀錄與 Releases。程式不會覆蓋原檔。重新編譯可能改變簽章及檔案內容，此時應使用新的建置編號。
+- 保留最近五個自動公開的預先發行版。清理時不計入草稿，也會保留本次與較新的建置。
+
+可在儲存庫根目錄執行 `node --test native/scripts/publish-preview.test.mjs`。測試用本機的臨時檔案及回送位址，不需要 GitHub 憑證。
+
 ### Android 固定簽章（建議設定一次）
 
 不設定也編得出來，但每次 GitHub 都用那台雲端機器一次性的金鑰簽章，**新版 APK 不能直接覆蓋舊版**，要先移除舊版（會清掉 App 裡的資料）。設定一把固定金鑰之後，新版就能直接覆蓋。

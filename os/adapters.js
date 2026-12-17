@@ -2185,6 +2185,23 @@
         }).catch(function (er) { W.toast('沒有清除成功：' + (er && er.message || '請再試一次')); });
       };
     }
+
+    // 待辦與行事曆（2026-12-17）：TA 在聊天裡用 add_todo／complete_todo 改了待辦（後端發 refresh todos）、
+    // 別的視窗改了「讓 TA 知道你的行程」（refresh life:share）、角色或全部重新整理：設定頁看得到時馬上重讀，看不到時等回來再讀
+    if (W.live && inst && typeof inst.lifeLoad === 'function') {
+      var lifeShown = true, lifeDirty = false;
+      if (W.onVisibility) W.onVisibility(function (show) { lifeShown = show; if (show && lifeDirty) { lifeDirty = false; inst.lifeLoad(); } });
+      W.on(function (ev) {
+        if (!ev || ev.type !== 'refresh' || (ev.scope && !/^(all|todos|life:share|characters?)$/.test(ev.scope))) return;
+        if (lifeShown) inst.lifeLoad(); else lifeDirty = true;
+      });
+      if (W.onOwnerChange) W.onOwnerChange(function () {
+        // 換了身分：還沒回來的請求作廢、先清掉上一個身分的待辦，再照新身分讀
+        if (inst.lv) Object.keys(inst.lv).forEach(function (k) { inst.lv[k]++; });
+        inst.setState({ todoList: [], todoSt: 'idle', names: {}, delAsk: '', cal: { st: 'idle', err: '', key: '', items: [], notes: [], total: 0, more: 0 }, sumN: null, share: { todos: true, saved: false, st: 'idle' } });
+        inst.lifeLoad();
+      });
+    }
   });
 
   // 主畫面：開場主題的桌布（warmth.wallpaper 的 id 是 dream:主題）上不疊星星和光暈，看起來就是開場的那個畫面

@@ -196,7 +196,7 @@ const layout = (fr) => fr.evaluate(() => {
   const out = [...document.querySelectorAll('#lf *')].filter((e) => { if (e.closest('.lf-kinds, .lf-tbl-w, .lf-sheet')) return false; const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > vw + 1 || r.left < -1); }).map((e) => String(e.className || e.tagName)).slice(0, 6);
   const small = [...document.querySelectorAll('#lf button, #lf summary')].filter((b) => { const r = b.getBoundingClientRect(); if (!r.width) return false; const pad = b.classList.contains('wk-round') ? 6 : 0; return r.height + pad < 43.5 || r.width + pad < 43.5; }).map((b) => (b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 14) + ' ' + Math.round(b.getBoundingClientRect().width) + '×' + Math.round(b.getBoundingClientRect().height));
   const tiny = [...document.querySelectorAll('#lf *')].filter((e) => { if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return false; const r = e.getBoundingClientRect(); return r.width > 0 && parseFloat(getComputedStyle(e).fontSize) < 11; }).map((e) => String(e.className || e.tagName) + ' ' + getComputedStyle(e).fontSize).slice(0, 6);
-  return { over, out, small, tiny, heShe: /[他她]/.test(document.getElementById('lf').innerText) };
+  return { over, out, small, tiny, heShe: /[他她]/.test(document.getElementById('lf').innerText.replace(/其他/g, '')) };
 });
 async function checkLayout(fr, label) {
   const L = await layout(fr);

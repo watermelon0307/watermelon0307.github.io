@@ -69,6 +69,20 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
 .fld::placeholder{color:var(--wk-ink-3)}
 .fld:focus{box-shadow:var(--wk-inset),inset 0 0 0 1.5px var(--wk-acc)}
 .flab{display:block;margin:16px 2px 8px;font-size:13px;font-weight:500;color:var(--wk-ink-2)}
+/* 待辦與行事曆（2026-12-17）。來源標記 .tag 跟主畫面小組件、心情日曆同一種小框；.by＝誰幫你加的 */
+.tag{flex:none;display:inline-block;padding:0 7px;border-radius:9px;font-size:10.5px;line-height:18px;font-weight:600;letter-spacing:.04em;color:var(--wk-ink-2);box-shadow:inset 0 0 0 1px var(--wk-line-2);white-space:nowrap}
+.by{display:inline-block;padding:0 8px;border-radius:9px;font-size:11.5px;line-height:19px;font-weight:600;color:var(--sel-ink);background:var(--wk-acc-soft)}
+.note{font-size:12.5px;line-height:18px;color:var(--wk-ink-2);overflow-wrap:anywhere}
+.hit{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:14px;color:var(--wk-ink-2)}
+.hit:disabled{opacity:.45}
+.tdr{display:flex;align-items:center;gap:2px;min-height:56px;box-shadow:inset 0 -1px 0 var(--wk-line)}
+.tdn{flex:1;min-width:0;padding:8px 0;overflow-wrap:anywhere}
+.ev{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:14px;background:var(--wk-surface-2)}
+.ev .tag{margin-top:1px}
+.evn{display:block;font-size:14px;line-height:20px;overflow-wrap:anywhere}
+/* 開關的外觀照舊（52×32），可以點的範圍上下各多 6px，湊滿 44px */
+.sw44{position:relative}.sw44::after{content:'';position:absolute;inset:-6px -4px}
+.sw44:disabled{cursor:default}
 </style>
 </helmet>
 <div data-wos-root="Settings" id="stroot" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: var(--wk-ink); background: var(--wk-bg)">
@@ -190,43 +204,91 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
       <span style="flex: 1; text-align: center; margin-right: 76px; font-size: 16px; font-weight: 600">{{pg.title}}</span>
     </div>
     <div id="stpage" class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 72px 16px 40px; box-sizing: border-box">
+      <!-- 待辦與行事曆（2026-12-17）：本週讀 GET /api/life/calendar（每一筆標出處），待辦讀寫 /api/todos，「讓 TA 知道你的行程」存在 /api/life/share。
+           沒有示範資料：單獨打開這一頁（不在餘溫裡）時照實說讀不到。 -->
       <sc-if value="{{pg.todo}}" hint-placeholder-val="{{false}}">
-        <div class="in">
-          <div class="gc" style="padding: 14px; border-radius: 14px">
-            <div style="display: flex; align-items: baseline; justify-content: space-between"><b style="font-size: 16px">{{wk.title}}</b><span style="font-size: 12px; color: var(--wk-ink-2)">點一天看安排</span></div>
-            <div data-wk-capsule="st-days" class="wk-cap-soft" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 12px">
+        <div class="in" data-life="page">
+          <div class="gc" data-life="week" style="padding: 12px; border-radius: 22px">
+            <div style="display: flex; align-items: center; gap: 2px">
+              <span style="flex: 1; min-width: 0; padding-left: 6px"><b style="display: block; font-size: 16px; line-height: 22px">{{wk.title}}</b><span style="display: block; font-size: 12px; line-height: 17px; color: var(--wk-ink-2)">{{wk.sub}}</span></span>
+              <sc-if value="{{wk.back}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{wk.toNow}}" class="hit" style="width: auto; padding: 0 12px; font-size: 13px; font-weight: 600; color: var(--sel-ink)">回本週</button></sc-if>
+              <button sc-camel-on-click="{{wk.prev}}" aria-label="上一週" class="hit"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button>
+              <button sc-camel-on-click="{{wk.next}}" aria-label="下一週" class="hit"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
+            </div>
+            <div data-wk-capsule="st-calsrc" class="wk-cap-soft" role="group" aria-label="要看哪些安排" style="position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px">
+              <sc-for list="{{wk.modes}}" as="r" hint-placeholder-count="2"><button sc-camel-on-click="{{r.pick}}" aria-pressed="{{r.on}}" data-mode="{{r.k}}" style="height: 44px; border-radius: 22px; font-size: 13.5px; font-weight: 500; background: {{r.bg}}; color: {{r.ink}}; box-shadow: inset 0 0 0 1px {{r.ring}}">{{r.n}}</button></sc-for>
+            </div>
+            <div data-wk-capsule="st-days" class="wk-cap-soft" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-top: 10px">
               <sc-for list="{{wk.days}}" as="d" hint-placeholder-count="7">
-                <button sc-camel-on-click="{{d.pick}}" aria-pressed="{{d.on}}" aria-label="{{d.aria}}" style="height: 64px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: {{d.bg}}; box-shadow: {{d.ring}}; color: {{d.ink}}">
-                  <span style="font-size: 11px; opacity: .75">{{d.w}}</span><b style="font-size: 16px; font-variant-numeric: tabular-nums">{{d.n}}</b><span style="width: 5px; height: 5px; border-radius: 3px; background: var(--wk-warn); opacity: {{d.dot}}"></span>
+                <button sc-camel-on-click="{{d.pick}}" aria-pressed="{{d.on}}" aria-label="{{d.aria}}" data-day="{{d.ymd}}" style="height: 64px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: {{d.bg}}; box-shadow: {{d.ring}}; color: {{d.ink}}">
+                  <span style="font-size: 11px; opacity: .75">{{d.w}}</span><b style="font-size: 16px; font-variant-numeric: tabular-nums">{{d.n}}</b><span style="width: 5px; height: 5px; border-radius: 3px; background: var(--wk-acc); opacity: {{d.dot}}"></span>
                 </button>
               </sc-for>
             </div>
-            <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 8px">
-              <sc-for list="{{wk.events}}" as="e" hint-placeholder-count="2">
-                <div class="in" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--wk-surface-2)"><span style="width: 4px; height: 30px; border-radius: 2px; background: {{e.c}}"></span><span style="font-size: 12.5px; font-weight: 600; color: var(--wk-acc); font-variant-numeric: tabular-nums">{{e.t}}</span><span style="flex: 1; min-width: 0; font-size: 13.5px">{{e.n}}</span></div>
+            <div data-life="events" aria-live="polite" style="margin-top: 12px; display: flex; flex-direction: column; gap: 8px">
+              <sc-for list="{{wk.events}}" as="e" hint-placeholder-count="0">
+                <div class="ev" data-src="{{e.src}}" data-id="{{e.id}}"><span aria-hidden="true" style="flex: none; width: 4px; align-self: stretch; border-radius: 2px; background: {{e.c}}"></span><span style="flex: none; width: 42px; font-size: 12.5px; line-height: 20px; font-weight: 600; color: var(--sel-ink); font-variant-numeric: tabular-nums">{{e.t}}</span><span style="flex: 1; min-width: 0"><span class="evn" style="text-decoration: {{e.strike}}">{{e.n}}</span><span class="note" style="display: block">{{e.sub}}</span></span><span class="tag">{{e.label}}</span></div>
               </sc-for>
-              <sc-if value="{{wk.empty}}" hint-placeholder-val="{{false}}"><div style="padding: 12px; text-align: center; font-size: 13px; color: var(--wk-ink-2)">這天還沒有安排</div></sc-if>
+              <sc-if value="{{wk.hasMsg}}" hint-placeholder-val="{{false}}"><div data-life="week-msg" class="note" style="padding: 10px 8px; text-align: center; font-size: 13px; line-height: 20px">{{wk.msg}}</div></sc-if>
+              <sc-if value="{{wk.retry}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{wk.reload}}" class="gbtn" style="align-self: center; height: 44px; padding: 0 20px; border-radius: 22px; font-size: 14px; font-weight: 600">再讀一次</button></sc-if>
+              <sc-if value="{{wk.hasNote}}" hint-placeholder-val="{{false}}"><div data-life="week-note" class="note" style="padding: 0 4px">{{wk.note}}</div></sc-if>
             </div>
           </div>
+
           <div class="sec">待辦</div>
-          <div class="gc" style="padding: 6px 14px; border-radius: 14px">
-            <sc-for list="{{todos}}" as="t" hint-placeholder-count="3">
-              <div style="display: flex; align-items: center; gap: 12px; min-height: 50px; box-shadow: inset 0 -1px 0 var(--wk-line)">
-                <button role="checkbox" aria-checked="{{t.on}}" aria-label="{{t.n}}" sc-camel-on-click="{{t.tog}}" style="width: 26px; height: 26px; flex: none; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: {{t.bg}}; box-shadow: inset 0 0 0 1.5px {{t.ring}}"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-btn-ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="opacity: {{t.ck}}; transition: opacity .2s"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button>
-                <span style="position: relative; flex: 1; min-width: 0; font-size: 14.5px; color: {{t.ink}}; transition: color .3s">{{t.n}}<span aria-hidden="true" style="position: absolute; left: 0; top: 50%; height: 1.5px; width: {{t.strike}}; background: var(--wk-ink-2); transition: width .35s cubic-bezier(.2,.9,.2,1)"></span></span>
-                <button sc-camel-on-click="{{t.del}}" aria-label="刪除 {{t.n}}" style="width: 32px; height: 32px; flex: none; border-radius: 16px; color: var(--wk-ink-3); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+          <div class="gc" data-life="todos" style="padding: 0 4px; border-radius: 22px">
+            <sc-for list="{{td.open}}" as="t" hint-placeholder-count="0">
+              <div class="tdr" data-todo="{{t.id}}">
+                <sc-if value="{{t.ask}}" hint-placeholder-val="{{false}}">
+                  <span style="flex: 1; min-width: 0; padding: 8px 0 8px 10px; font-size: 14px; line-height: 20px; overflow-wrap: anywhere">刪掉「{{t.n}}」？刪掉就找不回來</span>
+                  <button sc-camel-on-click="{{t.no}}" class="gbtn" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 13.5px">留著</button>
+                  <button sc-camel-on-click="{{t.yes}}" data-act="del-yes" style="flex: none; height: 44px; margin-right: 8px; padding: 0 14px; border-radius: 22px; font-size: 13.5px; font-weight: 600; background: var(--wk-bad-soft); color: var(--wk-bad)">刪除</button>
+                </sc-if>
+                <sc-if value="{{t.row}}" hint-placeholder-val="{{true}}">
+                  <button role="checkbox" aria-checked="{{t.on}}" aria-label="{{t.n}}" sc-camel-on-click="{{t.tog}}" disabled="{{t.busy}}" class="hit"><span style="width: 26px; height: 26px; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: {{t.bg}}; box-shadow: inset 0 0 0 1.5px {{t.ring}}"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-btn-ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="opacity: {{t.ck}}; transition: opacity .2s"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></button>
+                  <span class="tdn"><span style="display: block; font-size: 15px; line-height: 21px; color: {{t.ink}}; text-decoration: {{t.strike}}">{{t.n}}</span><sc-if value="{{t.meta}}" hint-placeholder-val="{{false}}"><span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px"><sc-if value="{{t.hasDue}}" hint-placeholder-val="{{false}}"><span class="note" style="color: {{t.dueInk}}">{{t.due}}</span></sc-if><sc-if value="{{t.byTa}}" hint-placeholder-val="{{false}}"><span class="by">{{t.by}}</span></sc-if></span></sc-if></span>
+                  <button sc-camel-on-click="{{t.del}}" aria-label="刪除 {{t.n}}" class="hit" style="color: var(--wk-ink-3)"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+                </sc-if>
               </div>
             </sc-for>
-            <div style="display: flex; align-items: center; gap: 10px; min-height: 52px">
-              <span style="width: 26px; height: 26px; flex: none; border-radius: 9px; box-shadow: inset 0 0 0 1.5px var(--wk-ink-3); display: flex; align-items: center; justify-content: center; color: var(--wk-acc); font-size: 18px; line-height: 1">+</span>
+            <sc-if value="{{td.hasMsg}}" hint-placeholder-val="{{false}}"><div data-life="todo-msg" class="note" style="padding: 14px 12px; font-size: 13px; line-height: 20px; box-shadow: inset 0 -1px 0 var(--wk-line)">{{td.msg}}</div></sc-if>
+            <sc-if value="{{td.retry}}" hint-placeholder-val="{{false}}"><div style="padding: 8px 8px 0"><button sc-camel-on-click="{{td.reload}}" class="gbtn" style="height: 44px; padding: 0 20px; border-radius: 22px; font-size: 14px; font-weight: 600">再讀一次</button></div></sc-if>
+            <div style="display: flex; align-items: center; gap: 6px; min-height: 56px; opacity: {{td.addOp}}">
+              <span aria-hidden="true" class="hit" style="color: var(--wk-acc)"><span style="width: 26px; height: 26px; border-radius: 9px; box-shadow: inset 0 0 0 1.5px var(--wk-ink-3); display: flex; align-items: center; justify-content: center; font-size: 18px; line-height: 1">+</span></span>
               <label for="sttodo" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">新增待辦</label>
-              <input id="sttodo" value="{{todoDraft}}" sc-camel-on-change="{{onTodo}}" sc-camel-on-key-down="{{todoKey}}" placeholder="新增一件事，按 Enter" autocomplete="off" style="flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; font-size: 14.5px">
-              <button sc-camel-on-click="{{addTodo}}" class="pbtn" style="height: 34px; padding: 0 14px; border-radius: 17px; font-size: 13px; font-weight: 600; opacity: {{todoOp}}">加入</button>
+              <input id="sttodo" value="{{todoDraft}}" sc-camel-on-change="{{onTodo}}" sc-camel-on-key-down="{{todoKey}}" disabled="{{td.cantAdd}}" placeholder="新增一件事，按 Enter" autocomplete="off" maxlength="120" style="flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: transparent; font-size: 16px">
+              <button sc-camel-on-click="{{addTodo}}" class="pbtn" disabled="{{td.cantGo}}" style="flex: none; height: 44px; margin-right: 6px; padding: 0 16px; border-radius: 22px; font-size: 14px; font-weight: 600; opacity: {{todoOp}}">加入</button>
             </div>
+            <sc-if value="{{td.drafting}}" hint-placeholder-val="{{false}}">
+              <div style="display: flex; align-items: center; gap: 10px; padding: 0 10px 12px 50px">
+                <label for="sttododue" class="note" style="flex: none">到期（可不填）</label>
+                <input id="sttododue" type="datetime-local" value="{{td.due}}" sc-camel-on-change="{{td.onDue}}" style="flex: 1; min-width: 0; height: 44px; padding: 0 10px; box-sizing: border-box; border: 0; outline: 0; border-radius: 12px; background: var(--wk-well); box-shadow: var(--wk-inset); font-size: 16px; color: var(--wk-ink)">
+              </div>
+            </sc-if>
+            <sc-if value="{{td.hasDone}}" hint-placeholder-val="{{false}}">
+              <button sc-camel-on-click="{{td.togDone}}" aria-expanded="{{td.doneExp}}" data-act="done-toggle" style="width: 100%; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 12px; box-sizing: border-box; box-shadow: inset 0 1px 0 var(--wk-line); font-size: 13.5px; color: var(--wk-ink-2); text-align: left"><span style="flex: 1">{{td.doneLabel}}</span><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate({{td.doneRot}}deg); transition: transform .3s"><path d="M6 9l6 6 6-6"></path></svg></button>
+            </sc-if>
+            <sc-for list="{{td.done}}" as="t" hint-placeholder-count="0">
+              <div class="tdr" data-todo="{{t.id}}">
+                <sc-if value="{{t.ask}}" hint-placeholder-val="{{false}}">
+                  <span style="flex: 1; min-width: 0; padding: 8px 0 8px 10px; font-size: 14px; line-height: 20px; overflow-wrap: anywhere">刪掉「{{t.n}}」？刪掉就找不回來</span>
+                  <button sc-camel-on-click="{{t.no}}" class="gbtn" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 13.5px">留著</button>
+                  <button sc-camel-on-click="{{t.yes}}" data-act="del-yes" style="flex: none; height: 44px; margin-right: 8px; padding: 0 14px; border-radius: 22px; font-size: 13.5px; font-weight: 600; background: var(--wk-bad-soft); color: var(--wk-bad)">刪除</button>
+                </sc-if>
+                <sc-if value="{{t.row}}" hint-placeholder-val="{{true}}">
+                  <button role="checkbox" aria-checked="{{t.on}}" aria-label="{{t.n}}" sc-camel-on-click="{{t.tog}}" disabled="{{t.busy}}" class="hit"><span style="width: 26px; height: 26px; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: {{t.bg}}; box-shadow: inset 0 0 0 1.5px {{t.ring}}"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-btn-ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="opacity: {{t.ck}}; transition: opacity .2s"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></button>
+                  <span class="tdn"><span style="display: block; font-size: 15px; line-height: 21px; color: {{t.ink}}; text-decoration: {{t.strike}}">{{t.n}}</span><sc-if value="{{t.meta}}" hint-placeholder-val="{{false}}"><span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px"><sc-if value="{{t.hasDue}}" hint-placeholder-val="{{false}}"><span class="note" style="color: {{t.dueInk}}">{{t.due}}</span></sc-if><sc-if value="{{t.byTa}}" hint-placeholder-val="{{false}}"><span class="by">{{t.by}}</span></sc-if></span></sc-if></span>
+                  <button sc-camel-on-click="{{t.del}}" aria-label="刪除 {{t.n}}" class="hit" style="color: var(--wk-ink-3)"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+                </sc-if>
+              </div>
+            </sc-for>
+            <sc-if value="{{td.doneMore}}" hint-placeholder-val="{{false}}"><div class="note" style="padding: 10px 12px 12px">{{td.doneMoreText}}</div></sc-if>
           </div>
-          <div class="gc" style="margin-top: 12px; padding: 0; border-radius: 22px">
-            <div class="row"><span style="flex: 1; min-width: 0"><span class="rt">讓 TA 知道你的行程</span><span class="rs">他們會在約好的時間前提醒你</span></span>
-              <button role="switch" aria-checked="{{sync.on}}" aria-label="讓 TA 知道你的行程" sc-camel-on-click="{{sync.tog}}" style="width: 52px; height: 32px; flex: none; border-radius: 16px; padding: 3px; box-sizing: border-box; background: {{sync.bg}}"><span style="display: block; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; transform: translateX({{sync.kx}}px); transition: transform .38s cubic-bezier(.3,1.5,.5,1)"></span></button>
+          <div class="note" style="margin: 8px 12px 0">聊天時說「幫我記一下」，TA 也會幫你加進來；TA 加的會寫是誰加的。</div>
+
+          <div class="gc" data-life="share" style="margin-top: 20px; padding: 0; border-radius: 22px">
+            <div class="row"><span style="flex: 1; min-width: 0"><span class="rt">讓 TA 知道你的行程</span><span class="rs" data-life="share-sub">{{lsh.sub}}</span></span>
+              <button role="switch" aria-checked="{{lsh.on}}" aria-label="讓 TA 知道你的行程" sc-camel-on-click="{{lsh.tog}}" disabled="{{lsh.dis}}" class="sw44" style="width: 52px; height: 32px; flex: none; border-radius: 16px; padding: 3px; box-sizing: border-box; background: {{lsh.bg}}; opacity: {{lsh.op}}"><span style="display: block; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; transform: translateX({{lsh.kx}}px); transition: transform .38s cubic-bezier(.3,1.5,.5,1)"></span></button>
             </div>
           </div>
         </div>
@@ -647,7 +709,9 @@ class Component extends DCLogic {
     { n: 'jieba 詞頻 · pinyin-data · phrase-pinyin-data', l: 'MIT' }, { n: 'OpenCC 繁簡對照', l: 'Apache-2.0' }, { n: 'Unihan 字音', l: 'Unicode License' },
     { n: 'mecab-ipadic 日文詞典', l: 'NAIST / ICOT' }, { n: 'Make Me a Hanzi 筆畫（文鼎字型衍生）', l: 'Arphic PL' },
     { n: 'PTT 中文語料（詞組統計）', l: 'Apache-2.0' }, { n: 'Tatoeba 例句 tatoeba.org（詞組統計）', l: 'CC BY 2.0 FR' }];
-  EVENTS = { 0: [['19:30', '和沈硯一起聽〈餘溫〉', '#9D8CFF']], 2: [['15:00', '去轉角冰室', 'var(--wk-warn)'], ['21:00', '顧醫師下班，打電話', 'var(--wk-ok)']], 4: [['10:00', '整理相簿', 'var(--wk-acc)']], 5: [['18:30', '雨季來信 · 第三章', '#FF9FCF']] };
+  // 待辦與行事曆（2026-12-17）：「你的安排」不含 TA 自己的一天（AI 排的行程），「加上 TA 的一天」全部來源（GET /api/life/calendar 的 src）
+  LIFE_SRC = { mine: 'todo,plan,reminder,date,birthday,anniversary,event', all: '' };
+  LIFE_C = { todo: 'var(--wk-acc)', plan: 'var(--wk-ok)', reminder: 'var(--wk-warn)', date: '#E87FB0', schedule: '#9D8CFF', birthday: '#E3A25B', anniversary: '#E3A25B', event: 'var(--wk-ink-3)' };
   PROVS = [
     { k: 'claude', n: 'Claude（Anthropic）', short: 'Claude', d: '長對話穩定，角色不容易走樣', vis: true, ini: 'C', c: ['#E8A07A', '#C46A4E'], host: 'https://api.anthropic.com', sug: ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'], site: 'Anthropic 開發者後台' },
     { k: 'relay', n: '中轉站（API 代理）', short: '中轉站', d: '填代理商給的網址和金鑰，多家模型都能接', vis: true, ini: '轉', c: ['#8FA8FF', '#5E74FF'], host: '', needUrl: true, sug: [], site: '代理商的後台' },
@@ -666,10 +730,13 @@ class Component extends DCLogic {
   SYM = { USD: 'US$', TWD: 'NT$', CNY: 'CN¥', JPY: 'JP¥', HKD: 'HK$' };
   timers = [];
   STARS = (() => { let sd = 23; const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; }; let a = ''; for (let i = 0; i < 46; i++) { const x = rnd() * 390, y = rnd() * 844, r = +(0.4 + rnd() * 0.8).toFixed(2); a += 'M' + (x - r).toFixed(1) + ' ' + y.toFixed(1) + 'a' + r + ' ' + r + ' 0 1 0 ' + (2 * r).toFixed(2) + ' 0a' + r + ' ' + r + ' 0 1 0 ' + (-2 * r).toFixed(2) + ' 0Z'; } return a; })();
-  DEF = { low: false, notify: true, dnd: true, ring: 'rain', preview: 'full', priv: true, tone: 'mine', widgets: { status: true, mood: false, listen: true }, model: 'deepseek-flash', voiceOn: true, voice: 'soft', speed: 100, len: 1, vivid: 70, mcp: { map: true, coffee: false, weather: true, cal: false, music: true }, sync: true, prov: '', provModel: '', provUrl: '', keyTail: '', bud: null, dndFrom: '23:00', dndTo: '08:00', mcpx: [] };
+  DEF = { low: false, notify: true, dnd: true, ring: 'rain', preview: 'full', priv: true, tone: 'mine', widgets: { status: true, mood: false, listen: true }, model: 'deepseek-flash', voiceOn: true, voice: 'soft', speed: 100, len: 1, vivid: 70, mcp: { map: true, coffee: false, weather: true, cal: false, music: true }, prov: '', provModel: '', provUrl: '', keyTail: '', bud: null, dndFrom: '23:00', dndTo: '08:00', mcpx: [] };
   state = Object.assign({}, this.DEF, {
     page: null, pdx: 0, pdrag: false, sheet: '', menu: false, menuY: 300, menuUp: false, themeId: 'midnight-dream',
-    todos: [{ id: 1, n: '回覆顧醫師的晚餐提醒', done: false }, { id: 2, n: '買一把新雨傘', done: true }, { id: 3, n: '寫一封信給江逾白', done: false }], todoDraft: '', tseq: 4, day: null,
+    // 待辦與行事曆：只放真的資料（/api/todos、/api/life/calendar、/api/life/share），讀到之前是空的
+    todoList: [], todoSt: 'idle', todoErr: '', names: {}, todoDraft: '', todoDue: '', delAsk: '', busy: {}, showDone: false, adding: false,
+    cal: { st: 'idle', err: '', key: '', items: [], notes: [], total: 0, more: 0 }, wkOff: 0, wkMode: 'mine', day: null, sumN: null,
+    share: { todos: true, saved: false, st: 'idle' },
     playing: false, connecting: {}, dg: { run: false, step: -1, done: false }, bk: { pct: 0, done: false }, rs: { step: 0, name: '', pct: 0 },
     hold: false, savedAt: 0, toast: { text: '', on: false },
     aw: { step: 0, view: 1, p: '', url: '', key: '', model: '', show: false, how: false, test: null, touched: false },
@@ -713,8 +780,12 @@ class Component extends DCLogic {
     };
     window.addEventListener('storage', this._onStore);
     ['wos:shown', 'wos:uncovered'].forEach((ev) => document.addEventListener(ev, this._onStore));
+    // 待辦、本週安排、分享開關：打開設定、回到設定時讀一次（TA 在聊天裡加了待辦，轉接器收到 refresh todos 也會叫 lifeLoad）
+    this._onLife = () => this.lifeLoad();
+    ['wos:shown', 'wos:uncovered'].forEach((ev) => document.addEventListener(ev, this._onLife));
+    this.lifeLoad();
   }
-  componentWillUnmount() { window.removeEventListener('storage', this._onStore); ['wos:shown', 'wos:uncovered'].forEach((ev) => document.removeEventListener(ev, this._onStore)); this.timers.forEach(clearTimeout); clearInterval(this.dgI); clearInterval(this.bkI); clearInterval(this.rsI); clearInterval(this.awI); }
+  componentWillUnmount() { this.dead = true; clearTimeout(this.lifeT); window.removeEventListener('storage', this._onStore); ['wos:shown', 'wos:uncovered'].forEach((ev) => { document.removeEventListener(ev, this._onStore); document.removeEventListener(ev, this._onLife); }); this.timers.forEach(clearTimeout); clearInterval(this.dgI); clearInterval(this.bkI); clearInterval(this.rsI); clearInterval(this.awI); }
   save(patch) {
     const changes = {};
     Object.keys(patch).forEach((k) => { if (Object.hasOwn(this.DEF,k) && k !== 'low' && k !== 'priv') changes[k] = patch[k]; });
@@ -740,7 +811,7 @@ class Component extends DCLogic {
     try { const M = window.parent.WMCP || window.WMCP; if (M && M.servers) return M.servers().filter((x) => x.on && (x.tools || []).length).length; } catch (x) {}
     return 0;
   }
-  push(page) { this.setState({ page, pdx: 0, pdrag: false, menu: false }); this.later(20, () => { const el = document.getElementById('stpage'); if (el) el.scrollTop = 0; }); if (page === 'diag' && !this.state.dg.done && !this.state.dg.run) this.later(500, () => this.runDiag()); }
+  push(page) { if (page === 'todo') { this.setState({ delAsk: '', day: null }); this.lifeLoad(); } this.setState({ page, pdx: 0, pdrag: false, menu: false }); this.later(20, () => { const el = document.getElementById('stpage'); if (el) el.scrollTop = 0; }); if (page === 'diag' && !this.state.dg.done && !this.state.dg.run) this.later(500, () => this.runDiag()); }
   runDiag() {
     if (this.state.dg.run) return;
     clearInterval(this.dgI);
@@ -951,12 +1022,14 @@ class Component extends DCLogic {
   renderVals() {
     const L = this.labels(this.state);
     const s = this.state;
-    const DAY = 86400000, today = new Date(); today.setHours(0, 0, 0, 0);
-    const dow = (today.getDay() + 6) % 7, mon = new Date(today.getTime() - dow * DAY);
-    const sel = s.day === null ? dow : s.day;
+    const lifeLive = !!this.lifeApi();
+    const wkv = this.weekOf(s.wkOff), wdays = wkv.days, isNow = s.wkOff === 0, today = wkv.today;
+    const sel = s.day === null ? (isNow ? wkv.dow : 0) : s.day;
     const WD = ['一', '二', '三', '四', '五', '六', '日'];
-    const evs = (this.EVENTS[(sel - dow + 7) % 7] || []);
-    const doneN = s.todos.filter((t) => t.done).length;
+    const byDay = {};
+    s.cal.items.forEach((it) => { (byDay[it.date] = byDay[it.date] || []).push(it); });
+    const selYmd = this.ymd(wdays[sel]), evs = byDay[selYmd] || [];
+    const openTd = s.todoList.filter((t) => t.doneAt == null), doneTd = s.todoList.filter((t) => t.doneAt != null).sort((a, b) => b.doneAt - a.doneAt);
     const dg = s.dg, nDiag = this.DIAG.length;
     const diagItems = this.DIAG.map((c, i) => {
       const st = !dg.run && !dg.done ? 'wait' : (i < dg.step || dg.done ? (c.ok ? 'good' : 'bad') : (i === dg.step ? 'busy' : 'wait'));
@@ -1038,7 +1111,7 @@ class Component extends DCLogic {
       wg: (() => { const w = s.widgets, n = Object.keys(w).filter((k) => w[k]).length, b = (on) => (on ? 'color-mix(in srgb, var(--wk-ok) 12%, transparent)' : 'var(--wk-btn)'), i = (on) => (on ? 'var(--wk-ok)' : 'var(--wk-btn-ink)'), l = (on) => (on ? '✓ 已在主畫面' : '加入主畫面'), t = (k) => () => { const nw = Object.assign({}, w, { [k]: !w[k] }); this.ls('warmth.widgets', JSON.stringify(nw)); this.save({ widgets: nw }); };
         return { sub: n ? L.wgN.replace('{n}', n) : L.wgSub, b1: b(w.status), i1: i(w.status), l1: l(w.status), t1: t('status'), b2: b(w.mood), i2: i(w.mood), l2: l(w.mood), t2: t('mood'), b3: b(w.listen), i3: i(w.listen), l3: l(w.listen), t3: t('listen') }; })(),
       openWidgets: () => this.setState({ sheet: 'widgets' }),
-      td: { sub: L.tdSub.replace('{a}', s.todos.length - doneN).replace('{b}', Object.keys(this.EVENTS).length) },
+      td: this.todoVals(s, L, lifeLive, openTd, doneTd),
       goVoice: () => { if (window.WOS && window.WOS.go) window.WOS.go('Voice.html'); },
       goTodo: () => this.push('todo'), goAI: () => this.push('ai'), goMCP: () => { try { window.WOS.go('Connect.html#mcp'); } catch (x) {} }, goDiag: () => this.push('diag'), goAbout: () => this.push('about'),
       pv: this.sw(s.priv, () => this.changePriv(L)),
@@ -1076,17 +1149,242 @@ class Component extends DCLogic {
       pg: { x: px.toFixed(1), vis: s.page || s.pdrag ? 'visible' : 'hidden', tr: s.pdrag ? 'none' : 'transform .48s cubic-bezier(.2,.9,.2,1), visibility .48s', title: { todo: '待辦與行事曆', ai: 'AI 與語音', mcp: '外部服務（MCP）', diag: '連線診斷', about: '關於與安全' }[s.page] || '', todo: s.page === 'todo', ai: s.page === 'ai', mcp: s.page === 'mcp', diag: s.page === 'diag', about: s.page === 'about' },
       back: () => this.setState({ page: null }),
       pgd: this.pgd, pgm: this.pgm, pgu: this.pgu,
-      wk: { title: (today.getMonth() + 1) + ' 月 · 本週', empty: evs.length === 0, events: evs.map((e) => ({ t: e[0], n: e[1], c: e[2] })), days: WD.map((w, i) => { const d = new Date(mon.getTime() + i * DAY), on = i === sel, isT = i === dow; return { w, n: d.getDate(), on: on ? 'true' : 'false', aria: (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 星期' + w, bg: on ? 'var(--wk-acc-soft)' : (isT ? 'var(--wk-surface-2)' : 'transparent'), ring: 'none', ink: on ? 'var(--sel-ink)' : 'var(--wk-ink-2)', dot: this.EVENTS[(i - dow + 7) % 7] ? 1 : 0, pick: () => this.setState({ day: i }) }; }) },
-      todos: s.todos.map((t) => ({ n: t.n, on: t.done ? 'true' : 'false', bg: t.done ? 'var(--wk-acc)' : 'transparent', ring: t.done ? 'rgba(0,0,0,0)' : 'var(--wk-ink-3)', ck: t.done ? 1 : 0, ink: t.done ? 'var(--wk-ink-2)' : 'var(--wk-btn)', strike: t.done ? '100%' : '0%', tog: () => this.setState({ todos: this.state.todos.map((x) => (x.id === t.id ? Object.assign({}, x, { done: !x.done }) : x)) }), del: () => this.setState({ todos: this.state.todos.filter((x) => x.id !== t.id) }) })),
-      todoDraft: s.todoDraft, todoOp: s.todoDraft.trim() ? 1 : 0.4,
-      onTodo: (e) => this.setState({ todoDraft: e.target.value.slice(0, 60) }),
+      wk: this.weekVals(s, lifeLive, wkv, sel, byDay, evs),
+      todoDraft: s.todoDraft, todoOp: s.todoDraft.trim() && lifeLive && !s.adding ? 1 : 0.4,
+      onTodo: (e) => this.setState({ todoDraft: e.target.value.slice(0, 120) }),
       todoKey: (e) => { if (e.key === 'Enter' && !(e.nativeEvent && e.nativeEvent.isComposing)) { e.preventDefault(); this.addTodo(); } },
       addTodo: () => this.addTodo(),
-      sync: this.sw(s.sync, () => this.save({ sync: !s.sync })),
+      lsh: this.shareVals(s, lifeLive),
       toast: { t: s.toast.on ? 'translateY(0)' : 'translateY(-80px)', op: s.toast.on ? 1 : 0, text: s.toast.text }
     };
   }
-  addTodo() { const t = this.state.todoDraft.trim(); if (!t) return; this.setState({ todos: this.state.todos.concat([{ id: this.state.tseq, n: t, done: false }]), tseq: this.state.tseq + 1, todoDraft: '' }); }
+  weekVals(s, live, wkv, sel, byDay, evs) {
+    const d0 = wkv.days[0], d6 = wkv.days[6], WD = ['一', '二', '三', '四', '五', '六', '日'], c = s.cal;
+    const title = (d0.getFullYear() !== wkv.today.getFullYear() ? d0.getFullYear() + ' 年 ' : '') + (d0.getMonth() + 1) + ' 月 ' + d0.getDate() + ' 日 – ' + (d6.getMonth() !== d0.getMonth() ? (d6.getMonth() + 1) + ' 月 ' : '') + d6.getDate() + ' 日';
+    const sub = s.wkOff === 0 ? '本週 · 點一天看安排' : (s.wkOff < 0 ? -s.wkOff + ' 週前' : s.wkOff + ' 週後') + ' · 點一天看安排';
+    let msg = '';
+    if (!live) msg = '要從餘溫主畫面打開，才讀得到你的行事曆。';
+    else if (c.st === 'err') msg = '讀不到這週的安排：' + c.err;
+    else if (c.st !== 'ok' && !evs.length) msg = '正在讀這週的安排…';
+    else if (c.st === 'ok' && !evs.length) msg = c.items.length ? '這天沒有安排。' : (s.wkMode === 'mine' ? '這週沒有安排。有到期日的待辦、你的計畫、TA 答應的提醒和約會、生日和紀念日，都會排在這裡。' : '這週沒有安排，TA 們這週也還沒有排好的行程。');
+    // 讀不到的照實說：還沒到能看行程的關係、那天是沒接上 AI 的範本（API 的 notes），這週超過 2000 筆沒載入完
+    const notes = [];
+    if (c.st === 'ok') {
+      const gate = c.notes.filter((n) => n.why === 'gate'), tpl = c.notes.filter((n) => n.why === 'template' && n.date === this.ymd(wkv.days[sel]));
+      if (gate.length) notes.push(gate.slice(0, 2).map((n) => n.charName + '：' + n.text).join('；') + (gate.length > 2 ? '；還有 ' + (gate.length - 2) + ' 位也還看不到行程' : ''));
+      tpl.forEach((n) => notes.push(n.charName + '：' + n.text));
+      if (c.more) notes.push('這週還有 ' + c.more + ' 筆沒有載入');
+    }
+    return {
+      title, sub, back: s.wkOff !== 0,
+      toNow: () => this.weekGo(0), prev: () => this.weekGo(s.wkOff - 1), next: () => this.weekGo(s.wkOff + 1), reload: () => this.calLoad(),
+      modes: [['mine', '你的安排'], ['all', '加上 TA 的一天']].map((m) => Object.assign({ k: m[0], n: m[1], pick: () => this.weekMode(m[0]) }, this.chip(s.wkMode === m[0]))),
+      days: WD.map((w, i) => {
+        const d = wkv.days[i], ymd = this.ymd(d), on = i === sel, isT = ymd === this.ymd(wkv.today), n = (byDay[ymd] || []).length;
+        return { w, n: d.getDate(), ymd, on: on ? 'true' : 'false', aria: (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 星期' + w + (isT ? '（今天）' : '') + (n ? '，' + n + ' 個安排' : '，沒有安排'), bg: on ? 'var(--wk-acc-soft)' : (isT ? 'var(--wk-surface-2)' : 'transparent'), ring: isT && !on ? 'inset 0 0 0 1px var(--wk-line-2)' : 'none', ink: on ? 'var(--sel-ink)' : 'var(--wk-ink-2)', dot: n ? 1 : 0, pick: () => this.setState({ day: i }) };
+      }),
+      events: evs.map((it) => ({ id: it.id, src: it.src, t: it.allDay ? '整天' : it.time, n: it.title, sub: this.evSub(it), label: it.label || '依資料整理', c: this.LIFE_C[it.src] || 'var(--wk-ink-3)', strike: it.done ? 'line-through' : 'none' })),
+      hasMsg: !!msg, msg, retry: live && c.st === 'err', hasNote: notes.length > 0, note: notes.join('。')
+    };
+  }
+  todoVals(s, L, live, openTd, doneTd) {
+    const now = Date.now(), DONE_MAX = 50;
+    const row = (t) => {
+      const done = t.doneAt != null, by = t.createdBy && t.createdBy !== 'user' ? t.createdBy : '', nm = by ? (s.names[by] || '') : '';
+      const due = t.dueAt ? this.whenText(t.dueAt) : '', late = !!t.dueAt && !done && t.dueAt < now;
+      return {
+        id: t.id, n: t.title, on: done ? 'true' : 'false', bg: done ? 'var(--wk-acc)' : 'transparent', ring: done ? 'rgba(0,0,0,0)' : 'var(--wk-ink-3)', ck: done ? 1 : 0,
+        ink: done ? 'var(--wk-ink-2)' : 'var(--wk-ink)', strike: done ? 'line-through' : 'none', busy: !!s.busy[t.id], ask: s.delAsk === t.id, row: s.delAsk !== t.id,
+        meta: !!(due || by), hasDue: !!due, due: late ? due + ' · 過期了' : due, dueInk: late ? 'var(--wk-bad)' : 'var(--wk-ink-2)',
+        byTa: !!by, by: nm ? 'TA（' + nm + '）幫你加的' : 'TA 幫你加的',
+        tog: () => this.togTodo(t), del: () => this.setState({ delAsk: t.id }), no: () => this.setState({ delAsk: '' }), yes: () => this.delTodo(t)
+      };
+    };
+    let msg = '';
+    if (!live) msg = '要從餘溫主畫面打開，才讀得到你的待辦。';
+    else if (s.todoSt === 'err') msg = '讀不到你的待辦：' + s.todoErr;
+    else if (s.todoSt !== 'ok') msg = '正在讀你的待辦…';
+    else if (!openTd.length) msg = doneTd.length ? '待辦都做完了。' : '還沒有待辦。在下面寫一件，或在聊天時請 TA 幫你記。';
+    const showDone = s.showDone && s.todoSt === 'ok';
+    let sub = '你的待辦、這週的安排、TA 能不能看';
+    if (live && s.todoSt === 'ok') sub = s.sumN == null ? openTd.length + ' 件待辦' : L.tdSub.replace('{a}', openTd.length).replace('{b}', s.sumN);
+    return {
+      sub, open: s.todoSt === 'ok' ? openTd.map(row) : [], hasMsg: !!msg, msg, retry: live && s.todoSt === 'err', reload: () => this.todosLoad(),
+      cantAdd: !live, cantGo: !live || s.adding || !s.todoDraft.trim(), addOp: live ? 1 : 0.5, drafting: live && !!s.todoDraft.trim(), due: s.todoDue,
+      onDue: (e) => this.setState({ todoDue: String(e.target.value || '').slice(0, 16) }),
+      hasDone: s.todoSt === 'ok' && doneTd.length > 0, doneExp: showDone ? 'true' : 'false', doneRot: showDone ? 180 : 0,
+      doneLabel: (showDone ? '收起' : '看') + '做完的 ' + doneTd.length + ' 件', togDone: () => this.setState({ showDone: !this.state.showDone }),
+      done: showDone ? doneTd.slice(0, DONE_MAX).map(row) : [], doneMore: showDone && doneTd.length > DONE_MAX, doneMoreText: '只列出最近做完的 ' + DONE_MAX + ' 件；其他的還在，沒有刪掉'
+    };
+  }
+  shareVals(s, live) {
+    const sh = s.share, on = sh.todos;
+    let sub;
+    if (!live) sub = '要從餘溫主畫面打開才能設定。';
+    else if (sh.st === 'err') sub = '讀不到目前的設定，等一下再回來看看。';
+    else if (sh.st === 'idle') sub = '正在讀目前的設定…';
+    else if (on) sub = '開著：聊天時 TA 可以翻你的待辦，只看得到你自己記的和這位 TA 幫你記的，別的 TA 幫你記的不給看。';
+    else sub = '關著：TA 翻不到你的待辦清單，問起時只會知道你沒有開放；TA 還是可以幫你新增待辦。';
+    const dis = !live || sh.st !== 'ok';
+    return Object.assign(this.sw(on && live && sh.st !== 'err', () => this.shareTog()), { sub, dis, op: dis && sh.st !== 'saving' ? 0.5 : 1 });
+  }
+  // ---------- 待辦與行事曆（2026-12-17）：都讀寫本機後端，單獨打開這一頁（沒有 WOS.live）時什麼都不讀、照實說 ----------
+  lifeApi() { const W = window.WOS; return W && W.live && typeof W.api === 'function' ? W : null; }
+  lifeErr(e) { const m = e && (e.message || e.error); return m ? String(m).slice(0, 80) : '本機資料暫時打不開'; }
+  ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  // 第 off 週（0＝本週，週一開始）。用年月日建日期，不加毫秒：夏令時間換日那天也不會錯一天
+  weekOf(off) {
+    const n = new Date(), today = new Date(n.getFullYear(), n.getMonth(), n.getDate()), dow = (today.getDay() + 6) % 7, days = [];
+    for (let i = 0; i < 7; i++) days.push(new Date(today.getFullYear(), today.getMonth(), today.getDate() - dow + off * 7 + i));
+    return { days, dow, today };
+  }
+  whenText(ms) {
+    const d = new Date(ms), n = new Date(), p2 = (x) => String(x).padStart(2, '0'), hm = p2(d.getHours()) + ':' + p2(d.getMinutes());
+    const day = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5);
+    if (day === 0) return '今天 ' + hm;
+    if (day === 1) return '明天 ' + hm;
+    if (day === -1) return '昨天 ' + hm;
+    return (d.getFullYear() !== n.getFullYear() ? d.getFullYear() + '/' : '') + (d.getMonth() + 1) + '/' + d.getDate() + '（' + '日一二三四五六'[d.getDay()] + '）' + hm;
+  }
+  lifeLoad() { clearTimeout(this.lifeT); this.lifeT = setTimeout(() => { if (this.dead || !this.lifeApi()) return; this.todosLoad(); this.shareLoad(); this.calLoad(); }, 40); }
+  lv = { todo: 0, cal: 0, share: 0, sum: 0 };
+  async todosLoad() {
+    const W = this.lifeApi(); if (!W) return;
+    const v = ++this.lv.todo;
+    if (this.state.todoSt !== 'ok') this.setState({ todoSt: 'loading' });
+    try {
+      const r = await W.api('/api/todos');
+      if (v !== this.lv.todo || this.dead) return;
+      const list = Array.isArray(r && r.todos) ? r.todos : [];
+      let names = this.state.names;
+      // TA 幫你加的（createdBy 是角色 id）：寫出是哪一位。角色刪掉了就只寫「TA」
+      if (list.some((t) => t.createdBy && t.createdBy !== 'user' && !Object.hasOwn(names, t.createdBy))) {
+        names = Object.assign({}, names);
+        try { const cs = await W.api('/api/characters'); (Array.isArray(cs) ? cs : []).forEach((c) => { if (c && c.id) names[c.id] = String(c.name || ''); }); } catch (x) { /* 名字讀不到就寫 TA */ }
+        list.forEach((t) => { if (t.createdBy && t.createdBy !== 'user' && !Object.hasOwn(names, t.createdBy)) names[t.createdBy] = ''; });
+        if (v !== this.lv.todo || this.dead) return;
+      }
+      this.setState({ todoList: list, names, todoSt: 'ok', todoErr: '' });
+    } catch (e) { if (v === this.lv.todo && !this.dead) this.setState({ todoSt: 'err', todoErr: this.lifeErr(e) }); }
+  }
+  // 本週：GET /api/life/calendar 那一週（跟 API 一模一樣，不另外整理）。一頁 500 筆，最多讀 4 頁，再多照實寫還有幾筆沒載入
+  async calLoad(off = this.state.wkOff, mode = this.state.wkMode) {
+    const W = this.lifeApi(); if (!W) return;
+    const wk = this.weekOf(off), from = this.ymd(wk.days[0]), to = this.ymd(wk.days[6]), key = from + '|' + mode, v = ++this.lv.cal, c0 = this.state.cal;
+    if (c0.key !== key || c0.st !== 'ok') this.setState({ cal: { st: 'loading', err: '', key, items: c0.key === key ? c0.items : [], notes: c0.key === key ? c0.notes : [], total: 0, more: 0 } });
+    try {
+      let items = [], notes = [], total = 0, after = '', pages = 0, next = null;
+      do {
+        const r = await W.api('/api/life/calendar?from=' + from + '&to=' + to + (this.LIFE_SRC[mode] ? '&src=' + this.LIFE_SRC[mode] : '') + '&limit=500' + (after ? '&after=' + encodeURIComponent(after) : ''));
+        if (v !== this.lv.cal || this.dead) return;
+        items = items.concat(Array.isArray(r && r.items) ? r.items : []);
+        if (!pages) { notes = Array.isArray(r && r.notes) ? r.notes : []; total = Number(r && r.total) || 0; }
+        next = r && r.next; after = next || ''; pages++;
+      } while (next && pages < 4);
+      this.setState({ cal: { st: 'ok', err: '', key, items, notes, total, more: Math.max(0, total - items.length) } });
+      if (off === 0 && mode === 'mine') this.setState({ sumN: total }); else this.sumLoad();
+    } catch (e) { if (v === this.lv.cal && !this.dead) this.setState({ cal: { st: 'err', err: this.lifeErr(e), key, items: [], notes: [], total: 0, more: 0 } }); }
+  }
+  // 設定首頁那一列的「本週 N 個安排」：本週、你的安排（只要筆數）
+  async sumLoad() {
+    const W = this.lifeApi(); if (!W) return;
+    const wk = this.weekOf(0), v = ++this.lv.sum;
+    try {
+      const r = await W.api('/api/life/calendar?from=' + this.ymd(wk.days[0]) + '&to=' + this.ymd(wk.days[6]) + '&src=' + this.LIFE_SRC.mine + '&limit=1');
+      if (v === this.lv.sum && !this.dead) this.setState({ sumN: Number(r && r.total) || 0 });
+    } catch (e) { /* 首頁那一列就只寫待辦件數 */ }
+  }
+  async shareLoad() {
+    const W = this.lifeApi(); if (!W) return;
+    if (this.state.share.st === 'saving') { this.shareAgain = true; return; }   // 正在存：等存完再讀，免得先讀到舊值
+    const v = ++this.lv.share;
+    try {
+      let r = await W.api('/api/life/share');
+      if (v !== this.lv.share || this.dead) return;
+      r = await this.shareMove(W, r);
+      if (v !== this.lv.share || this.dead) return;
+      this.setState({ share: { todos: !r || r.todos !== false, saved: !!(r && r.saved), st: 'ok' } });
+    } catch (e) { if (v === this.lv.share && !this.dead) this.setState({ share: Object.assign({}, this.state.share, { st: 'err' }) }); }
+  }
+  // 舊版的開關只存在這台裝置（warmth.settings 的 sync），沒有任何程式讀它。第一次載入搬上去一次：
+  // 後端還沒存過才寫（ifUnset，後端那邊也再檢查一次），已經存過（比較新）的不蓋掉。搬過就在 warmth.settings 記 lifeShareMoved，不再搬
+  async shareMove(W, r) {
+    let p = {};
+    try { p = window.YWPreferences.read() || {}; } catch (x) { p = {}; }
+    if (p.lifeShareMoved || typeof p.sync !== 'boolean') return r;
+    const out = r && r.saved ? r : await W.api('/api/life/share', { method: 'PUT', body: { todos: p.sync, ifUnset: true } });
+    try { window.YWPreferences.save({ lifeShareMoved: Date.now() }); } catch (x) { /* 下次再搬一次也不會蓋掉後端的值 */ }
+    return out;
+  }
+  async shareTog() {
+    const W = this.lifeApi(), sh = this.state.share;
+    if (!W || sh.st !== 'ok') return;
+    const want = !sh.todos, v = ++this.lv.share;
+    this.setState({ share: Object.assign({}, sh, { st: 'saving' }) });
+    try {
+      const r = await W.api('/api/life/share', { method: 'PUT', body: { todos: want } });
+      if (v !== this.lv.share || this.dead) return;
+      if (!r || r.todos !== want) throw new Error('後端沒有確認');
+      this.setState({ share: { todos: r.todos, saved: true, st: 'ok' }, savedAt: Date.now() });
+      this.flash(want ? '已開啟：TA 聊天時看得到你的待辦' : '已關閉：TA 翻不到你的待辦');
+    } catch (e) {
+      if (v !== this.lv.share || this.dead) return;
+      this.setState({ share: Object.assign({}, sh, { st: 'ok' }) });
+      this.flash('沒有存成功：' + this.lifeErr(e));
+    }
+    if (this.shareAgain && !this.dead) { this.shareAgain = false; this.shareLoad(); }
+  }
+  async addTodo() {
+    const W = this.lifeApi(), s = this.state, title = s.todoDraft.trim();
+    if (!W || !title || s.adding) return;
+    let due;
+    if (s.todoDue) { const d = new Date(s.todoDue); if (!isNaN(d.getTime())) due = d.toISOString(); }   // datetime-local 是這台裝置的時間
+    this.setState({ adding: true });
+    try {
+      await W.api('/api/todos', { method: 'POST', body: { title, due } });
+      if (this.dead) return;
+      this.setState({ todoDraft: '', todoDue: '', adding: false });
+      this.todosLoad(); this.calLoad();
+    } catch (e) { if (!this.dead) { this.setState({ adding: false }); this.flash('沒有加進去：' + this.lifeErr(e)); } }
+  }
+  async togTodo(t) {
+    const W = this.lifeApi(); if (!W || this.state.busy[t.id]) return;
+    const done = t.doneAt == null;
+    this.setState({ busy: Object.assign({}, this.state.busy, { [t.id]: true }), todoList: this.state.todoList.map((x) => (x.id === t.id ? Object.assign({}, x, { doneAt: done ? Date.now() : null }) : x)) });
+    try { await W.api('/api/todos/' + encodeURIComponent(t.id), { method: 'PUT', body: { done } }); }
+    catch (e) { if (!this.dead) this.flash('沒有改成功：' + this.lifeErr(e)); }
+    if (this.dead) return;
+    const b = Object.assign({}, this.state.busy); delete b[t.id];
+    this.setState({ busy: b });
+    this.todosLoad(); this.calLoad();
+  }
+  // 刪除一定先問（列上換成「刪掉「…」？」），按了「刪除」才真的刪
+  async delTodo(t) {
+    const W = this.lifeApi(); if (!W || this.state.delAsk !== t.id) return;
+    this.setState({ delAsk: '', busy: Object.assign({}, this.state.busy, { [t.id]: true }) });
+    try { await W.api('/api/todos/' + encodeURIComponent(t.id), { method: 'DELETE' }); }
+    catch (e) { if (!this.dead) this.flash('沒有刪掉：' + this.lifeErr(e)); }
+    if (this.dead) return;
+    const b = Object.assign({}, this.state.busy); delete b[t.id];
+    this.setState({ busy: b });
+    this.todosLoad(); this.calLoad();
+  }
+  weekGo(off) { this.setState({ wkOff: off, day: null }); this.calLoad(off, this.state.wkMode); }
+  weekMode(mode) { if (mode === this.state.wkMode) return; this.setState({ wkMode: mode }); this.calLoad(this.state.wkOff, mode); }
+  // 一筆安排下面那一行：誰的、出處說明；TA 在別的時區時寫 TA 那邊幾點
+  evSub(it) {
+    const cut = (x) => { x = String(x || ''); return x.length > 60 ? x.slice(0, 59) + '…' : x; };
+    const parts = [];
+    if (it.src === 'todo') parts.push(it.ref && it.ref.by && it.ref.by !== 'user' ? 'TA（' + (it.charName || 'TA') + '）幫你加的待辦' : '你的待辦');
+    else if (it.src === 'schedule') { parts.push(it.whoName + '的一天'); if (it.note) parts.push(cut(it.note)); }
+    else if (it.src === 'event') { parts.push('ANGEL.NET'); if (it.note) parts.push(cut(it.note)); }
+    else if (it.note) parts.push(cut(it.note));
+    else if (it.whoName && it.whoName !== '你') parts.push(it.whoName);
+    if (it.state === 'failed') parts.push('沒有送出');
+    if (it.done) parts.push('做完了');
+    if (it.local && it.local.time && (it.local.time !== it.time || it.local.date !== it.date)) parts.push((it.charName || 'TA') + '那邊 ' + (it.local.date !== it.date ? it.local.date.slice(5).replace('-', '/') + ' ' : '') + it.local.time);
+    return parts.join(' · ');
+  }
 }
 </script>
 

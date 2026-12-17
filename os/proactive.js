@@ -9,7 +9,10 @@
  *   一次停：主動聯絡總開關→全部都不要、ANGEL.NET 生成→暫停、世界頻道→暫停、舊版動態廣場的世界回合→關，排好的主動工作取消；
  *   外殼的 TA 設的鬧鐘不響、TA 的手機動作一律先問（os/phone-agent.js）、音樂陪伴不自己點歌。「恢復」還原暫停前的每一項，不補發。
  *   暫停中總開關三選一不能改（先恢復）；每位角色自己的開關照常可以改，恢復時不會動到。
- *   下面「今天的背景 AI 用量」是用量紀錄（usage 表）今天 00:00 起各功能的次數，只記真的模型；沒有就照實說沒有。 */
+ *   下面「今天的背景 AI 用量」是用量紀錄（usage 表）今天 00:00 起各功能的次數，只記真的模型；沒有就照實說沒有。
+ * 每位角色自己關掉的（2026-12-17，建角／角色設定的「TA 自己會做的事」「免打擾」：autoOff、quietOff）列在那一列下面，
+ *   「到角色設定改」打開那位角色的角色設定（sessionStorage warmth.charset.open，跟聊天室資料卡同一條）。
+ *   sleep：你睡覺的時段（後端 zE），沒關免打擾的角色這段時間不主動找你；寫在安靜時段那張卡下面。 */
 (function () {
   'use strict';
   var W = window.WOS;
@@ -70,6 +73,7 @@
   function perDay(c) { return (c.still ? 0 : Math.max(0, +c.capEff || 0)) + EXTRA; }
   function est(mode) { var n = 0, x = 0; (S.v ? S.v.chars : []).forEach(function (c) { if (okIn(c, mode)) { n++; x += perDay(c); } }); return { n: n, x: x }; }
 
+  const OWN = { share: '不主動分享生活', music: '不傳歌', moments: '不發朋友圈', diary: '不寫日記', world: '不聊城市新聞' };
   var REL = { blocked: '你把 TA 拉黑了，TA 不會主動找你', blockedMe: 'TA 現在把你拉黑了，不會主動找你', paused: '你們正在暫停互動，TA 不會主動找你', unfriend: '你刪除了 TA 的好友，TA 不會主動找你', restrict: '你在「關係管理」限制了 TA 主動找你' };
   function stateOf(c, mode) {
     if (c.rel) return { ok: false, t: REL[c.rel] || REL.restrict };
@@ -153,7 +157,15 @@
       '<p class="pv-info" aria-live="polite"></p>'+
       '<div class="pv-actions" hidden><button type="button" class="pv-btn" data-b="undo-time">取消修改</button>'+
       '<button type="button" class="pv-btn" data-b="save-time">儲存時段</button></div></div>'+
-      '<p class="pv-note">安靜時段內仍會回覆你，預約提醒與叫醒電話照常。動態和其他通知各自設定。</p></section>';
+      '<p class="pv-note">安靜時段內仍會回覆你，預約提醒與叫醒電話照常。動態和其他通知各自設定。</p>'+sleepNote()+'</section>';
+  }
+  // 另一段：你睡覺的時間（跟著你的作息）本來就不主動找你；角色設定關掉「免打擾」的角色例外
+  function sleepNote() {
+    const z=S.v && S.v.sleep;
+    if (!z || !z.start || !z.end) return '';
+    const n=(S.v.chars||[]).filter(c=>c.quietOff).length;
+    return '<p class="pv-note">另外，你睡覺的時間（目前 '+esc(z.start)+'–'+(z.start>z.end?'隔天 ':'')+esc(z.end)+'，'+(z.source==='learned'?'從你聊天的時間學到的':'照你設定的睡覺時間')+
+      '）TA 們本來就不主動找你'+(n?'；有 '+n+' 位在角色設定關掉了「免打擾」，這段時間也可能找你':'')+'。</p>';
   }
   function showHours() {
     const panel=view.querySelector('.pv-quiet');
@@ -315,6 +327,11 @@
     h += frequency(c,st.ok);
     if (c.allow && !c.rel) h += '<div class="pv-rd"><label class="pv-cap"><span>每天最多</span>' + capSel(c) + '</label>' +
       '<label class="pv-ck"><input type="checkbox" data-b="call" data-id="' + esc(c.id) + '"' + (c.callOff ? '' : ' checked') + '><span>允許來電</span></label></div>';
+    // 角色設定裡關掉的「TA 自己會做的事」、免打擾（跟建角頁、角色設定同一組欄位）
+    const own = (c.autoOff || []).filter((k) => OWN[k]).map((k) => OWN[k]);
+    if (c.quietOff) own.push('你睡覺的時間也可能找你');
+    if (own.length) h += '<div class="pv-own"><span>角色設定：' + esc(own.join('、')) + '</span>' +
+      '<button type="button" class="pv-own-go" data-b="cset" data-id="' + esc(c.id) + '" aria-label="到 ' + esc(c.name) + ' 的角色設定改">到角色設定改</button></div>';
     return h + '</div>';
   }
   const envelope=`<svg class="pv-letter" viewBox="0 0 158 110" focusable="false" aria-hidden="true">
@@ -483,6 +500,10 @@
     }
     else if (k === 'ai') put({ aiChats: !S.v.aiChats }, S.v.aiChats ? '角色之間不再私下聊天了' : '角色之間又會私下聊天了');
     else if (k === 'go') W.go(b.getAttribute('data-v'), b);
+    else if (k === 'cset' && id) {
+      try { sessionStorage.setItem('warmth.charset.open', JSON.stringify({ id: id, t: Date.now(), owner: W.draftOwner?.() })); } catch (e) { /* 略過 */ }
+      W.go('Create.html', b);
+    }
   });
   view.addEventListener('change', function (e) {
     var el = e.target, k = el && el.getAttribute && el.getAttribute('data-b'), id = el && el.getAttribute && el.getAttribute('data-id'), c = chOf(id);

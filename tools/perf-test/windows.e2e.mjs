@@ -460,7 +460,25 @@ async function phoneSwitcher(base){
   await recents.waitFor()
   assert.equal(await recents.innerText(),'3')
   const chip=await recents.boundingBox()
-  assert.ok(chip.width>=44&&chip.height>=44,'「最近」小鍵的觸控範圍至少 44px')
+  assert.ok(chip.width>=24&&chip.height>=24,'「最近」小鍵的觸控範圍至少 24px')
+  // 小鍵絕不蓋住 App：它整個在 Home 條原本的範圍裡；畫面最下面 60px（Home 條以外）點下去都是 App 的 iframe
+  const cover=await phone.evaluate(()=>{
+    const w=document.querySelector('.wos-win.top'), bar=w.querySelector('.wos-homebar').getBoundingClientRect()
+    const chip=w.querySelector('.wos-recents').getBoundingClientRect(), frame=w.querySelector('iframe').getBoundingClientRect()
+    const inBar=(x,y)=>x>=bar.left&&x<=bar.right&&y>=bar.top&&y<=bar.bottom
+    const bad=[]
+    for(let y=frame.bottom-60;y<frame.bottom;y+=6)for(let x=frame.left+3;x<frame.right;x+=9){
+      const el=document.elementFromPoint(x,y)
+      if(inBar(x,y))continue   // Home 條本來就在那裡（觸控點一下會交給底下的 App）
+      if(el&&el.closest('.wos-recents'))bad.push('chip@'+Math.round(x)+','+Math.round(y))
+      else if(el!==w.querySelector('iframe'))bad.push((el?el.className||el.tagName:'none')+'@'+Math.round(x)+','+Math.round(y))
+    }
+    const inside=chip.left>=bar.left-.5&&chip.right<=bar.right+.5&&chip.top>=bar.top-.5&&chip.bottom<=bar.bottom+.5
+    return {bad:bad.slice(0,8),inside}
+  })
+  assert.equal(cover.inside,true,'「最近」小鍵只在 Home 條原本的範圍裡')
+  assert.deepEqual(cover.bad.filter(b=>b.startsWith('chip')),[],'小鍵不攔 App 的點擊')
+  assert.deepEqual(cover.bad,[],'畫面最下面（Home 條以外）點到的是 App')
   console.log('✓ phone: recents button appears with 3 apps')
   // 長按 Home 條：打開切換器，不回主畫面
   const sw=phone.locator('dialog.wos-sw')

@@ -166,7 +166,7 @@
     growth: ['ii.', '成長', '你們的關係走到哪裡、TA 怎麼看自己、在意的事怎麼變。'],
     exp: ['iii.', '經歷', 'TA 做過的事、你們一起經歷的事，照時間排好；夢不算經歷，另外放在「夢境」。'],
     aims: ['iv.', '興趣與目標', 'TA 自己的生活裡在意什麼、正在練什麼、寫下了什麼。'],
-    dreams: ['v.', '夢境', 'TA 睡著時自己做的夢，最多留最近 14 個。']
+    dreams: ['v.', '夢境', 'TA 睡著時自己做的夢，最多留最近 14 個；最後面是你們在「夢境」裡一起演的其他世界線。']
   };
   function head(k, extra) {
     const h = HEADS[k];
@@ -455,15 +455,57 @@
   }
 
   /* ───────── v. 夢 ───────── */
+  /* TA 的其他世界線：你和 TA 在「夢境」App 一起演的平行世界（os/dream-store.js 存在這台裝置、這個身分的 warmth.dream.v1）。
+     只讀：外殼的 YWDream.lines(角色 id)（舊版外殼沒有就自己讀存檔、不分層）；不叫 /api、不叫模型、不寫任何東西。點一條＝在夢境打開那一條。 */
+  const WL_MAX = 6;
+  function worldLines(id) {
+    let Y = null;
+    try { Y = window.top && window.top.YWDream; } catch (e) { Y = null; }
+    if (!Y) Y = window.YWDream || null;
+    try { if (Y && typeof Y.lines === 'function') { const L = Y.lines(id); return { ok: !(Y.health && Y.health() === 'read'), count: L.count, lines: L.lines, cur: L.cur, archived: L.archived || 0 }; } } catch (e) { /* 改讀存檔 */ }
+    let raw = null;
+    try { raw = localStorage.getItem('warmth.dream.v1'); } catch (e) { return { ok: false, count: 0, lines: [], cur: null, archived: 0 }; }
+    let db = null; try { db = raw ? JSON.parse(raw) : null; } catch (e) { return { ok: false, count: 0, lines: [], cur: null, archived: 0 }; }
+    const ls = (db && Array.isArray(db.dreams) ? db.dreams : []).filter((d) => d && d.cid === id && d.world && Array.isArray(d.msgs))
+      .map((d) => ({ id: d.id, name: String(d.world.name || '平行世界').slice(0, 24), kind: '', n: d.msgs.length, upd: Math.max(+d.upd || 0, +d.at || 0), seen: +d.seen || 0, from: d.from || null, depth: 0 }))
+      .sort((a, b) => b.upd - a.upd);
+    const cur = ls.slice().sort((a, b) => Math.max(b.seen, b.upd) - Math.max(a.seen, a.upd))[0] || null;
+    return { ok: true, count: ls.length, lines: ls, cur, archived: 0 };
+  }
+  function linesHtml(L) {
+    const nm = esc(nameOf());
+    const intro = '<p class="lf-note">你和' + nm + '在「夢境」裡一起演的平行世界。每一條各自存自己的對話；都是夢，不算' + nm + '真的經歷，也不會寫進你們的聊天記錄。</p>';
+    if (!L.ok) return card('TA 的其他世界線', 'record', intro + '<div class="lf-empty"><b>讀不到這台裝置的夢境存檔</b><p>瀏覽器擋住了網站資料（例如無痕模式），所以這裡列不出來；世界線沒有被刪。</p></div>', 'lf-lines');
+    if (!L.count) return card('TA 的其他世界線', 'record', intro + '<div class="lf-empty"><b>你們還沒有一起做過夢</b><p>' + (L.archived ? '有 ' + L.archived + ' 條封存在夢境的「封存的夢」。' : '在夢境選一個世界（校園、現代、古風……），就是你們的第一條世界線。') + '</p>' +
+      '<div class="lf-acts"><button type="button" class="wk-btn-ghost lf-act" data-a="wl-all">去夢境開一條</button></div></div>', 'lf-lines');
+    const shown = L.lines.slice(0, WL_MAX), more = L.count - shown.length;
+    const rows = shown.map((l) => {
+      const meta = [l.kind, l.n + ' 句', md(l.upd)].filter(Boolean).join('・') + (l.from ? '・分支' : '') + (L.cur && L.cur.id === l.id && L.count > 1 ? '・上次在這裡' : '');
+      return '<li><button type="button" class="lf-wl' + (l.depth ? ' sub' : '') + '" data-a="wl" data-id="' + esc(l.id) + '">' + svg('moon') + '<span><b>' + esc(l.name) + '</b><small>' + esc(meta) + '</small></span>' + svg('right', 'lf-wl-go') + '</button></li>';
+    }).join('');
+    return card('TA 的其他世界線', 'record', intro + '<ul class="lf-wls">' + rows + '</ul>' +
+      '<div class="lf-acts"><button type="button" class="lf-link" data-a="wl-all">' + (more > 0 ? '在夢境看全部 ' + L.count + ' 條（還有 ' + more + ' 條）' : '在夢境看' + nm + '的世界線') + '</button></div>' +
+      (L.archived ? '<p class="lf-foot">另有 ' + L.archived + ' 條封存在夢境的「封存的夢」，沒有刪掉。</p>' : ''), 'lf-lines');
+  }
+  function openDream(lineId) {
+    try {
+      if (lineId) sessionStorage.setItem('warmth.dream.open', JSON.stringify({ id: lineId, cid: S.id }));
+      else sessionStorage.setItem('warmth.dream.char', S.id);
+    } catch (e) { toast('這台裝置不讓暫存，請直接打開夢境'); return; }
+    if (W && W.go) W.go('Dream.html'); else toast('要從餘溫主畫面打開才能去夢境');
+  }
   function dreamsHtml() {
-    const list = S.d.dreams || [];
-    let h = head('dreams') + '<div class="lf-dnote">' + svg('moon') + '<p>這只是夢，不是真的發生過的事。</p></div>';
-    if (!list.length) return h + card('夢境', 'ai', empty(reason('ai', '夢') || { t: '還沒有夢', p: 'TA 睡著的時候偶爾會做夢，做了會記在這裡。' }));
+    const list = S.d.dreams || [], npc = S.d.kind === 'npc' || ((S.d.engine || {}).npc);
+    const L = npc ? null : worldLines(S.id);
+    const jump = L && L.count && list.length ? '<button type="button" class="lf-link lf-sh-src" data-a="wl-jump">看你們的其他世界線（' + L.count + ' 條）</button>' : '';
+    let h = head('dreams', jump) + '<div class="lf-dnote">' + svg('moon') + '<p>這只是夢，不是真的發生過的事。</p></div>';
+    const tail = L ? linesHtml(L) : '';
+    if (!list.length) return h + card('夢境', 'ai', empty(reason('ai', '夢') || { t: '還沒有夢', p: 'TA 睡著的時候偶爾會做夢，做了會記在這裡。' })) + tail;
     return h + list.map((x) => '<article class="lf-card lf-dream"><header class="lf-ch"><h3>' + esc(ymd(x.at)) + '夜裡</h3>' + tag(x.hidden ? 'tpl' : 'ai') + '</header>' +
       '<p class="lf-dr-depth">' + (x.depth === 'light' ? '很淺、很碎的一個夢' : '睡得很沉時做的夢') + '</p>' +
       (x.hidden ? '<p class="lf-muted">只留下日期，這裡不顯示內容。</p>'
         : (x.image ? '<p class="lf-dr-img">「' + esc(x.image) + '」</p>' : '') + (x.text ? '<p class="lf-dr-text">' + esc(x.text) + '</p>' : '') + (x.residue ? '<p class="lf-dr-res"><span>醒來還留著</span>' + esc(x.residue) + '</p>' : '')) +
-      '<p class="lf-dr-said">' + (x.mentioned ? 'TA 跟你提過這個夢。' : 'TA 還沒跟你提起。') + '</p></article>').join('');
+      '<p class="lf-dr-said">' + (x.mentioned ? 'TA 跟你提過這個夢。' : 'TA 還沒跟你提起。') + '</p></article>').join('') + tail;
   }
 
   /* ───────── 畫面 ───────── */
@@ -725,6 +767,9 @@
     else if (a === 'retry') { if (S.id) load(S.id, false, S.tab); else start(); }
     else if (a === 'who') openSheet();
     else if (a === 'pick') pick(b.dataset.id);
+    else if (a === 'wl') openDream(b.dataset.id || '');
+    else if (a === 'wl-all') openDream('');
+    else if (a === 'wl-jump') { const el = document.querySelector('.lf-lines'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing && closeSheet()) e.preventDefault(); });
   if (W) { const prev = W.handleBack; W.handleBack = () => closeSheet() || (prev ? prev.call(W) : false); }
@@ -766,6 +811,7 @@
     if (t && t.id !== S.id) { closeSheet(); if (draftJob) { draftJob.abort(); draftJob = null; } S.draft = null; load(t.id, false, t.tab); return; }
     if (t && TAB_HTML[t.tab] && S.d) { closeSheet(); setTab(t.tab); }
     if (S.stale && S.id) { S.stale = false; load(S.id, true); }
+    else if (S.d && S.tab === 'dreams') renderPanel(true);   // 從夢境回來：世界線可能多了一條或換了一條
   }
   document.addEventListener('wos:hidden', () => { parked = true; });
   document.addEventListener('wos:covered', () => { covered = true; });

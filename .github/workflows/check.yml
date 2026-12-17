@@ -57,6 +57,8 @@ jobs:
         run: node tools/lifefile-test/life-api.test.mjs
       - name: 共用的行事曆：GET /api/life/calendar 的來源標示、日期範圍、只讀、身分與分頁，.ics 就是它的那一段
         run: node tools/check/life-calendar.test.mjs
+      - name: 讓 TA 知道你的行程：yw:lifeShare 預設開著、不蓋掉比較新的值；list_todos 只給你的和這位 TA 記的、有上限，關掉只回「對方沒有開放待辦」
+        run: node tools/check/life-share.test.mjs
       - name: 感知（她的生活有動靜才叫醒 TA）：判斷層與叫醒工作
         run: |
           node tools/percept-test/percept.test.mjs
@@ -152,6 +154,8 @@ jobs:
           node tools/perf-test/monitor.e2e.mjs
           node tools/perf-test/home-widgets.e2e.mjs
           node tools/check/life-calendar.e2e.mjs
+          # 設定 › 待辦與行事曆：真的待辦、本週＝行事曆 API、TA 加的寫是誰加的、關掉「讓 TA 知道你的行程」後送給模型的內容沒有待辦（手機與 iPad）
+          node tools/perf-test/todos.e2e.mjs
           node tools/perf-test/home-clock.e2e.mjs
           node tools/perf-test/mood.e2e.mjs
           node tools/perf-test/state-history.e2e.mjs
@@ -219,15 +223,17 @@ jobs:
         run: node tools/moments-test/moments.e2e.mjs
       - name: 語音效果、唱歌、音樂與一起聽（不放冒名台詞、每句標 AI 生成、沒設定 AI 照實說）
         run: node tools/voice-music-test/voice-music.e2e.mjs
-      - name: 誰可以主動找你：背景排程數 AI 請求、雲端存檔還原、一鍵暫停所有自主活動與恢復（手機與 iPad）
+      - name: 誰可以主動找你：背景排程數 AI 請求、雲端存檔還原、一鍵暫停所有自主活動與恢復（手機與 iPad）、建角的自主行為開關真的接到後端
         run: node tools/proactive-test/proactive.e2e.mjs
+      - name: 角色設定：三個入口、改了真的生效、還原、刪除、建角與角色設定的「TA 自己會做的事」與免打擾（手機與 iPad）
+        run: node tools/char-test/settings.e2e.mjs
       - name: 角色生命檔案：建立與設定的人生時間軸、只讀的生命檔案、重置關係（手機與 iPad）
         run: node tools/lifefile-test/life.e2e.mjs
       - name: 角色生命檔案頁：五個分頁、出處標記、經歷往下載入、這不像 TA、沒聊過的空狀態、AI 整理時間軸草稿、三個入口（手機與 iPad）
         run: node tools/lifefile-test/lifefile.e2e.mjs
       - name: TA 的手機：不顯示範本、標示來源、重試、相冊、行事曆、動態、音樂收藏
         run: node tools/char-test/ta-phone.e2e.mjs
-      - name: 夢境：超過上限不刪、匯出與封存、分級先組裝、「■ 停」真的中止、回到夢裡留著小記（手機與 iPad）
+      - name: 夢境：超過上限不刪、匯出與封存、分級先組裝、「■ 停」真的中止、回到夢裡留著小記、世界線清單與切換、「現代」模板、生命檔案的其他世界線（手機與 iPad）
         run: node tools/check/dream.e2e.mjs
       - name: 夢境和小劇場用 TA 綁定的模型：落在綁定的服務、計價照聊天、沒用上照實寫、角色刪了照常（手機與 iPad）
         run: node tools/check/design-char.e2e.mjs
