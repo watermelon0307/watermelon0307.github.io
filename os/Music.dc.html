@@ -1683,6 +1683,16 @@ class Component extends DCLogic {
   lsGet(k) { try { return window.localStorage.getItem(k); } catch (x) { return null; } }
   lsSet(k, v) { try { if (v === null) window.localStorage.removeItem(k); else window.localStorage.setItem(k, v); } catch (x) {} }
   lsJson(k, d) { try { const v = JSON.parse(this.lsGet(k) || 'null'); return v == null ? d : v; } catch (x) { return d; } }
+  // 正在播放的紀錄 warmth.np（主畫面、手帳、短信讀它）。dc-runtime 呼叫 componentDidUpdate 時不給前一個 state，
+  // 那裡的寫入一直沒跑過：改成每次 setState 套用後比對歌、播放／暫停、一起聽，有變才寫（換歌、暫停、繼續都會記）
+  setState(u, cb) { return super.setState(u, () => { this.npWrite(); if (cb) cb(); }); }
+  npWrite() {
+    const s = this.state, so = s && s.cur != null ? this.song(s.cur) : null;
+    const key = so ? [so.id, !!s.playing, s.together || ''].join('|') : '';
+    if (key === (this._npKey || '')) return;
+    this._npKey = key;
+    this.lsSet('warmth.np', so ? JSON.stringify({ id: so.id, t: so.t, a: (so.a || []).join(' / '), playing: !!s.playing, with: s.together, pos: Math.round(s.pos || 0), at: Date.now() }) : null);
+  }
   flash(text) { this.setState({ toast: { text, on: true } }); clearTimeout(this.toastT); this.toastT = this.later(2300, () => this.setState({ toast: { text: this.state.toast.text, on: false } })); }
   song(id) { return this.SONGS.find((x) => x.id === id) || null; }
   fmt(sec) { sec = Math.max(0, Math.floor(sec || 0)); const m = Math.floor(sec / 60), r = sec % 60; return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r; }

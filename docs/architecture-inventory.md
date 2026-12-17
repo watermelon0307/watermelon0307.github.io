@@ -24,7 +24,7 @@
 | 儲存寫入 | `sessionStorage setItem warmth.intro.session` | [intro/index.html#L1052](../intro/index.html#L1052)、[os/amethyst.js#L267](../os/amethyst.js#L267)、[warmth-os.js#L180](../warmth-os.js#L180)、[warmth-os.js#L695](../warmth-os.js#L695)、[warmth-os.js#L842](../warmth-os.js#L842)、[warmth-os.js#L2508](../warmth-os.js#L2508) |
 | 儲存寫入 | `sessionStorage setItem wos.openConv` | [os/adapters.js#L1801](../os/adapters.js#L1801)、[os/island.js#L671](../os/island.js#L671)、[yw-device-android.js#L110](../yw-device-android.js#L110)、[yw-device-ios.js#L81](../yw-device-ios.js#L81)、[yw-device-web.js#L478](../yw-device-web.js#L478)、[yw-tutorial.js#L211](../yw-tutorial.js#L211) |
 | 儲存寫入 | `sessionStorage setItem warmth.charset.open` | [os/char-plus.js#L62](../os/char-plus.js#L62)、[os/chat-menu.js#L195](../os/chat-menu.js#L195)、[os/hub-ui.js#L784](../os/hub-ui.js#L784)、[os/lifefile.js#L556](../os/lifefile.js#L556)、[os/recovery.js#L96](../os/recovery.js#L96) |
-| 儲存寫入 | `localStorage setItem warmth.kb` | [os/Diary.dc.html#L760](../os/Diary.dc.html#L760)、[os/Keyboard.dc.html#L779](../os/Keyboard.dc.html#L779)、[os/Messages.dc.html#L629](../os/Messages.dc.html#L629)、[os/Moments.dc.html#L1258](../os/Moments.dc.html#L1258) |
+| 儲存寫入 | `localStorage setItem warmth.kb` | [os/Diary.dc.html#L768](../os/Diary.dc.html#L768)、[os/Keyboard.dc.html#L779](../os/Keyboard.dc.html#L779)、[os/Messages.dc.html#L629](../os/Messages.dc.html#L629)、[os/Moments.dc.html#L1258](../os/Moments.dc.html#L1258) |
 | 儲存寫入 | `sessionStorage setItem warmth.memory.char` | [os/char-plus.js#L78](../os/char-plus.js#L78)、[os/chat-menu.js#L1309](../os/chat-menu.js#L1309)、[os/create-edit.js#L1051](../os/create-edit.js#L1051)、[os/memory.js#L276](../os/memory.js#L276) |
 | 儲存寫入 | `sessionStorage setItem warmth.store.center` | [os/adapters.js#L2658](../os/adapters.js#L2658)、[os/chat-err.js#L97](../os/chat-err.js#L97)、[os/chat-plus.js#L923](../os/chat-plus.js#L923)、[os/wx.js#L845](../os/wx.js#L845) |
 | 儲存寫入 | `localStorage setItem warmth.chat.look` | [os/IconStudio.html#L254](../os/IconStudio.html#L254)、[os/IconStudio.html#L320](../os/IconStudio.html#L320)、[os/Main.dc.html#L1895](../os/Main.dc.html#L1895) |
@@ -171,7 +171,7 @@
 | [Cycle](../os/Cycle.dc.html) | 8 | 5 | 106 | 21 | 6 | 6 | 0 | 1 | 0 |
 | [Debate](../os/Debate.html) | 2 | 9 | 151 | 22 | 3 | 26 | 0 | 1 | 0 |
 | [Device](../os/Device.html) | 9 | 3 | 38 | 8 | 3 | 9 | 1 | 1 | 0 |
-| [Diary](../os/Diary.dc.html) | 6 | 7 | 191 | 20 | 25 | 65 | 2 | 7 | 0 |
+| [Diary](../os/Diary.dc.html) | 6 | 7 | 192 | 20 | 25 | 65 | 2 | 7 | 0 |
 | [Dream](../os/Dream.html) | 4 | 5 | 69 | 8 | 3 | 0 | 2 | 1 | 0 |
 | [Eats](../os/Eats.html) | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | [EternalNight](../os/EternalNight.html) | 1 | 9 | 67 | 6 | 6 | 10 | 0 | 1 | 0 |
@@ -206,12 +206,12 @@
 | [Messages](../os/Messages.dc.html) | 3 | 13 | 161 | 12 | 10 | 45 | 2 | 7 | 0 |
 | [Moments](../os/Moments.dc.html) | 9 | 15 | 373 | 27 | 40 | 109 | 2 | 7 | 0 |
 | [Mood](../os/Mood.dc.html) | 7 | 7 | 51 | 6 | 3 | 3 | 1 | 7 | 0 |
-| [Music](../os/Music.dc.html) | 13 | 11 | 215 | 32 | 4 | 67 | 1 | 10 | 0 |
+| [Music](../os/Music.dc.html) | 14 | 11 | 215 | 32 | 4 | 67 | 1 | 10 | 0 |
 | [MyApp](../os/MyApp.html) | 3 | 4 | 10 | 1 | 2 | 0 | 0 | 1 | 0 |
 | [Mystery](../os/Mystery.html) | 1 | 16 | 180 | 36 | 8 | 21 | 0 | 1 | 0 |
 | [NeonCity](../os/NeonCity.dc.html) | 8 | 17 | 212 | 13 | 9 | 128 | 1 | 7 | 0 |
 | [NeonEntry](../os/NeonEntry.html) | 1 | 39 | 162 | 21 | 22 | 9 | 0 | 0 | 0 |
-| [Notes](../os/Notes.dc.html) | 4 | 8 | 230 | 29 | 9 | 76 | 1 | 7 | 0 |
+| [Notes](../os/Notes.dc.html) | 4 | 8 | 231 | 29 | 10 | 76 | 1 | 7 | 0 |
 | [OST](../os/OST.html) | 2 | 3 | 16 | 4 | 3 | 0 | 1 | 1 | 0 |
 | [Paint](../os/Paint.html) | 7 | 6 | 214 | 161 | 35 | 2 | 0 | 1 | 0 |
 | [Pay](../os/Pay.html) | 4 | 3 | 79 | 28 | 10 | 0 | 0 | 1 | 0 |

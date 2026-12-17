@@ -35,6 +35,8 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
 .gt{background:linear-gradient(120deg,#FFFFFF 20%,#9FCAFF);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800;letter-spacing:.06em}
 .num{font-variant-numeric:tabular-nums;font-feature-settings:'tnum'}
 .hw{font-family:'Iansui','Noto Sans TC',serif}
+/* 「範例」：設計稿示範角色預先寫好的句子，不是 TA 說的話 */
+.smp{display:inline-flex;align-items:center;flex:none;height:18px;padding:0 7px;border-radius:9px;font-family:-apple-system,BlinkMacSystemFont,'PingFang TC','Noto Sans TC',sans-serif;font-size:10.5px;font-weight:700;line-height:18px;letter-spacing:.04em;white-space:nowrap;vertical-align:2px;color:inherit;box-shadow:inset 0 0 0 1px currentColor;opacity:.7}
 .wh{position:relative;height:200px;overflow-y:auto;scroll-snap-type:y mandatory;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 34%,#000 66%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 34%,#000 66%,transparent 100%)}
 .wi{height:40px;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;font-weight:600;transition:opacity .2s,font-size .2s,color .2s}
 @keyframes sweep{to{transform:rotate(360deg)}}
@@ -218,7 +220,8 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
           </button>
         </sc-for>
       </div>
-      <div class="hw in" style="margin-top: 10px; padding: 9px 12px; border-radius: 14px; background: var(--wk-surface-2, rgba(255,255,255,.05)); font-size: 14.5px; line-height: 21px; color: var(--wk-ink, #DBE6FF)">{{ed.line}}</div>
+      <sc-if value="{{ed.hasLine}}" hint-placeholder-val="{{false}}"><div class="hw in" style="margin-top: 10px; padding: 9px 12px; border-radius: 14px; background: var(--wk-surface-2, rgba(255,255,255,.05)); font-size: 14.5px; line-height: 21px; color: var(--wk-ink, #DBE6FF)">{{ed.line}} <span class="smp" title="設計稿預先寫好的句子">範例</span></div></sc-if>
+      <sc-if value="{{ed.hasNote}}" hint-placeholder-val="{{false}}"><div style="margin-top: 10px; padding: 0 2px; font-size: 12px; line-height: 18px; color: var(--wk-ink-3, #8C9BC2)">{{ed.note}}</div></sc-if>
     </div>
     <div class="gc" style="margin-top: 10px; padding: 4px 12px; border-radius: 20px">
       <div style="display: flex; align-items: center; gap: 10px; min-height: 48px">
@@ -249,7 +252,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
     </div>
   </div>
 
-  <div role="alertdialog" aria-label="{{rg.title}}" style="position: absolute; inset: 0; overflow: hidden; background: radial-gradient(110% 60% at 50% 30%, {{rg.tint}}, rgba(8,12,30,0) 70%), linear-gradient(180deg, #0E1638, #050916); color: #F2F6FF; opacity: {{rg.op}}; visibility: {{rg.vis}}; transform: {{rg.t}}; transition: opacity .45s, visibility .45s, transform .55s cubic-bezier(.2,1,.3,1)">
+  <div role="alertdialog" aria-label="{{rg.title}}" style="position: absolute; inset: 0; z-index: 8; overflow: hidden; background: radial-gradient(110% 60% at 50% 30%, {{rg.tint}}, rgba(8,12,30,0) 70%), linear-gradient(180deg, #0E1638, #050916); color: #F2F6FF; opacity: {{rg.op}}; visibility: {{rg.vis}}; transform: {{rg.t}}; transition: opacity .45s, visibility .45s, transform .55s cubic-bezier(.2,1,.3,1)">
     <div style="position: absolute; left: 0; right: 0; top: 70px; text-align: center">
       <div style="font-size: 15px; font-weight: 700; letter-spacing: .2em; color: #C9D3F0">{{rg.title}}</div>
       <div style="margin-top: 6px; font-size: 80px; line-height: 88px; font-weight: 200; font-variant-numeric: tabular-nums; color: #F2F6FF">{{rg.time}}</div>
@@ -261,7 +264,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
     </div>
     <div style="position: absolute; left: 28px; right: 28px; top: 452px; text-align: center">
       <div style="font-size: 14px; font-weight: 800; color: #C9D3F0">{{rg.name}}</div>
-      <div class="hw gls" style="display: inline-block; margin-top: 10px; padding: 12px 16px; border-radius: 20px; font-size: 17px; line-height: 25px; color: #F2F6FF">{{rg.line}}</div>
+      <sc-if value="{{rg.hasLine}}" hint-placeholder-val="{{false}}"><div class="gls" style="display: inline-block; max-width: 100%; box-sizing: border-box; margin-top: 10px; padding: 12px 16px; border-radius: 20px; color: #F2F6FF"><span class="hw" style="font-size: 17px; line-height: 25px">{{rg.line}}</span> <span class="smp" title="設計稿預先寫好的句子，不是 TA 說的話">範例</span></div></sc-if>
     </div>
     <div style="position: absolute; left: 32px; right: 32px; bottom: 150px; display: flex; justify-content: center">
       <sc-if value="{{rg.canSnz}}" hint-placeholder-val="{{true}}"><button sc-camel-on-click="{{rgSnz}}" style="height: 52px; padding: 0 26px; border-radius: 26px; font-size: 15px; font-weight: 800; white-space: nowrap; color: #FFD9A8; background: linear-gradient(rgba(255,255,255,.07), rgba(255,255,255,0) 60px), rgba(20,32,68,.62); box-shadow: 0 18px 40px -14px rgba(0,0,0,.75), inset 0 0 0 1px rgba(190,215,255,.16)">{{rg.snzTxt}}</button></sc-if>
@@ -283,7 +286,7 @@ class Component extends DCLogic {
     yan: { n: '沈硯', mark: '硯', bg: '#6E6A8A', ink: 'var(--wk-ink, #F4F1FA)', tint: 'rgba(130,120,190,.5)', line: '起來了。傘在門把上，記得帶。', tline: '時間到了。休息一下，別一直盯著螢幕。' },
     bai: { n: '江逾白', mark: '白', bg: '#F0A868', ink: '#3A2410', tint: 'rgba(240,168,104,.45)', line: '早安～今天的第一球冰淇淋等你來吃！', tline: '叮！時間到～該起來動一動囉！' },
     zhou: { n: '顧聞舟', mark: '舟', bg: '#7FA59B', ink: '#0E2420', tint: 'rgba(127,165,155,.45)', line: '該起床了。早餐一定要吃，我會問。', tline: '時間到了，記得喝水。' },
-    sys: { n: '鈴聲', mark: '♪', bg: '#3A4A80', ink: '#EAF1FF', tint: 'rgba(111,180,255,.4)', line: '早安，新的一天開始了。', tline: '計時結束。' }
+    sys: { n: '鈴聲', mark: '♪', bg: '#3A4A80', ink: '#EAF1FF', tint: 'rgba(111,180,255,.4)', line: '', tline: '' }
   };
   // 鈴聲＝外殼 yw-ring.js 真的會響的那幾首（代號一樣），試響、時間到都放得出來
   SNDS = [{ k: 'marimba', n: '雨夜木琴' }, { k: 'nocturne', n: '夜曲鋼琴' }, { k: 'harp', n: '晨光豎琴' }, { k: 'heartbeat', n: '溫柔心跳' }];
@@ -360,6 +363,12 @@ class Component extends DCLogic {
   }
   protoNote() { if (this.noted) return; this.noted = true; this.later(2400, () => this.flash('預覽模式：鬧鐘不會存起來')); }
   defWho() { return Object.keys(this.WHO).find((k) => k !== 'sys') || 'sys'; }
+  /** 設計稿示範角色（沈硯、江逾白、顧聞舟）預先寫好的那句；其他人沒有。計時器不是誰設的，也沒有 */
+  demoLine(who, kind) {
+    if (kind === 'timer' || ['yan', 'bai', 'zhou'].indexOf(who) < 0) return '';
+    const w = this.WHO[who];
+    return (w && typeof w.line === 'string' && w.line) || '';
+  }
   lastChar(s) { const a = Array.from(String(s || '').trim()); return a.length ? a[a.length - 1] : 'TA'; }
   /** TA 設的鬧鐘是哪一天：今天、明天，或週幾 */
   dayOf(at, now) { const a0 = new Date(at), d = new Date(now), dd = Math.round((new Date(a0.getFullYear(), a0.getMonth(), a0.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000); return dd <= 0 ? '今天' : (dd === 1 ? '明天' : '週' + this.WD[a0.getDay()]); }
@@ -475,7 +484,7 @@ class Component extends DCLogic {
     const left = Math.max(0, t.endAt - Date.now());
     if (left <= 0) {
       clearInterval(this.tmI);
-      this.setState({ tm: Object.assign({}, t, { run: false, paused: false, left: 0 }), ring: { kind: 'timer', who: 'zhou', label: '計時結束', snz: true }, kx: 0 });
+      this.setState({ tm: Object.assign({}, t, { run: false, paused: false, left: 0 }), ring: { kind: 'timer', who: 'sys', label: '計時結束', snz: true }, kx: 0 });
       return;
     }
     this.setState({ tm: Object.assign({}, t, { left }) });
@@ -509,7 +518,11 @@ class Component extends DCLogic {
     const laps = sw.laps, lapVals = laps.map((l, i) => l - (i ? laps[i - 1] : 0));
     const mn = lapVals.length > 1 ? Math.min.apply(null, lapVals) : -1, mx = lapVals.length > 1 ? Math.max.apply(null, lapVals) : -1;
     const lastLap = laps.length ? laps[laps.length - 1] : 0;
-    const e = s.ed, rg = s.ring, rw = rg ? this.WHO[rg.who] || this.WHO.sys : this.WHO.sys;
+    const e = s.ed, rg = s.ring, rw0 = rg ? this.WHO[rg.who] || this.WHO.sys : this.WHO.sys;
+    // TA 設的鬧鐘：頭像用 TA 名字的最後一個字（跟清單一樣），不借鈴聲的樣子
+    const rw = rg && rg.ta ? Object.assign({}, rw0, { mark: this.lastChar(rg.name), bg: '#F2C894', ink: '#3A2410', tint: 'rgba(255,201,138,.4)' }) : rw0;
+    // 只有設計稿三位示範角色有預先寫好的句子，標「範例」；TA 設的、自己建立的角色、一般鈴聲、計時器都不放
+    const rgLine = rg && !rg.ta ? this.demoLine(rg.who, rg.kind) : '';
     const edNext = e ? this.nextOf(Object.assign({}, e, { rep: e.rep }), now) : null;
     const chipC = (on) => ({ bg: on ? 'var(--wk-acc-soft, rgba(111,180,255,.24))' : 'var(--wk-surface-2, rgba(255,255,255,.05))', ink: on ? 'var(--wk-acc, #DCEBFF)' : 'var(--wk-ink-2, #AEBCDC)' });
     return {
@@ -553,13 +566,15 @@ class Component extends DCLogic {
       ed: (() => {
         const on = !!e;
         const base = { scrim: on ? 1 : 0, vis: on ? 'visible' : 'hidden', t: on ? 'none' : 'translateY(105%)', title: e && e.id ? '編輯鬧鐘' : '新增鬧鐘', editing: !!(e && e.id), cols: e && e.id ? '1fr 1fr' : '1fr' };
-        if (!e) return Object.assign(base, { inTxt: '', presets: [], days: [], whos: [], line: '', label: '', snds: [], snzOn: 'false', snzBg: '', snzX: 0 });
+        if (!e) return Object.assign(base, { inTxt: '', presets: [], days: [], whos: [], line: '', hasLine: false, note: '', hasNote: false, label: '', snds: [], snzOn: 'false', snzBg: '', snzX: 0 });
+        const eLine = this.demoLine(e.who, 'alarm'), eW = e.who !== 'sys' && this.WHO[e.who];
         return Object.assign(base, {
           inTxt: edNext ? this.inTxt(edNext - now) + ' · ' + this.repTxt(e.rep) : '',
           presets: [['每天', [0, 1, 2, 3, 4, 5, 6]], ['平日', [1, 2, 3, 4, 5]], ['週末', [0, 6]]].map((p) => { const onp = e.rep.slice().sort().join() === p[1].join(); return Object.assign({ n: p[0], go: () => this.setState({ ed: Object.assign({}, this.state.ed, { rep: p[1].slice() }) }) }, chipC(onp)); }),
           days: this.WD.map((n, i) => { const onp = e.rep.indexOf(i) >= 0; return { n, on: onp ? 'true' : 'false', bg: onp ? 'var(--wk-acc, #6FB4FF)' : 'var(--wk-surface-2, rgba(255,255,255,.05))', ink: onp ? 'var(--wk-acc-ink, #06102A)' : 'var(--wk-ink-2, #AEBCDC)', ring: onp ? 'rgba(0,0,0,0)' : 'var(--wk-line, rgba(190,215,255,.14))', tog: () => { const r = this.state.ed.rep; this.setState({ ed: Object.assign({}, this.state.ed, { rep: r.indexOf(i) >= 0 ? r.filter((x) => x !== i) : r.concat([i]) }) }); } }; }),
           whos: Object.keys(this.WHO).filter((k) => k !== 'sys').concat(['sys']).map((k) => { const w = this.WHO[k], onp = e.who === k; return { n: w.n, mark: w.mark, bg: w.bg, mk: w.ink, on: onp ? 'true' : 'false', ink: onp ? 'var(--wk-ink, #FFFFFF)' : 'var(--wk-ink-3, #8C9BC2)', ring: onp ? '0 0 0 2.5px #0F1A3E, 0 0 0 4.5px #8FC0FF' : 'none', pick: () => this.setState({ ed: Object.assign({}, this.state.ed, { who: k }) }) }; }),
-          line: (e.who === 'sys' || !this.WHO[e.who] ? '' : this.WHO[e.who].n + '：') + '「' + (this.WHO[e.who] || this.WHO.sys).line + '」',
+          line: eLine ? this.WHO[e.who].n + '：「' + eLine + '」' : '', hasLine: !!eLine,
+          note: eW && !eLine ? '響的時候顯示 ' + eW.n + ' 的名字、你設的標籤和時間；不放預先寫好的台詞。' : '', hasNote: !!(eW && !eLine),
           label: e.label, snds: this.SNDS.map((o) => Object.assign({ n: o.n, on: e.snd === o.k ? 'true' : 'false', pick: () => this.setState({ ed: Object.assign({}, this.state.ed, { snd: o.k }) }) }, chipC(e.snd === o.k))),
           snzOn: e.snz ? 'true' : 'false', snzBg: e.snz ? 'var(--wk-acc, #6FB4FF)' : 'var(--wk-line-2, rgba(255,255,255,.1))', snzX: e.snz ? 20 : 0
         });
@@ -613,7 +628,7 @@ class Component extends DCLogic {
         if (x.run) { const tot = x.acc + n - x.start; this.setState({ sw: Object.assign({}, x, { laps: x.laps.concat([tot]) }) }); }
         else this.setState({ sw: { run: false, start: 0, acc: 0, laps: [] } });
       },
-      rg: { op: rg ? 1 : 0, vis: rg ? 'visible' : 'hidden', t: rg ? 'none' : 'scale(1.06)', title: rg ? rg.label : '', time: this.p2(H) + ':' + this.p2(M), tint: rw.tint, ripC: rw.bg, bg: rw.bg, ink: rw.ink, mark: rw.mark, name: rg && rg.ta ? (rg.name || 'TA') + ' 幫你設的鬧鐘' : (rg && rg.who !== 'sys' && this.WHO[rg.who] ? rw.n + ' 打來叫你' : '鬧鐘'), line: rg && rg.kind === 'timer' ? rw.tline : rw.line, canSnz: !!(rg && rg.snz), snzTxt: rg && rg.kind === 'timer' ? '再 1 分鐘' : '稍後提醒 · 9 分鐘', kx: s.kx.toFixed(1), ktr: s.kdrag ? 'none' : 'transform .45s cubic-bezier(.3,1.4,.5,1)', hintOp: Math.max(0, 1 - s.kx / 120).toFixed(2) },
+      rg: { op: rg ? 1 : 0, vis: rg ? 'visible' : 'hidden', t: rg ? 'none' : 'scale(1.06)', title: rg ? rg.label : '', time: this.p2(H) + ':' + this.p2(M), tint: rw.tint, ripC: rw.bg, bg: rw.bg, ink: rw.ink, mark: rw.mark, name: !rg ? '' : rg.kind === 'timer' ? '計時器' : rg.ta ? (rg.name || 'TA') + ' 幫你設的鬧鐘' : '你設的鬧鐘' + (rg.who !== 'sys' && this.WHO[rg.who] ? ' · ' + rw.n : ''), line: rgLine, hasLine: !!rgLine, canSnz: !!(rg && rg.snz), snzTxt: rg && rg.kind === 'timer' ? '再 1 分鐘' : '稍後提醒 · 9 分鐘', kx: s.kx.toFixed(1), ktr: s.kdrag ? 'none' : 'transform .45s cubic-bezier(.3,1.4,.5,1)', hintOp: Math.max(0, 1 - s.kx / 120).toFixed(2) },
       rgSnz: () => {
         const r = this.state.ring; if (!r) return;
         this.setState({ ring: null, kx: 0 });
