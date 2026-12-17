@@ -13269,6 +13269,9 @@ class dCA {
   }
 }
 QCA.push(["stickers_ai", "cat_id", "TEXT"]);   // 表情包分類：舊的表情包沒有這欄＝落在「未分類」
+// 朋友圈貼文是誰寫的（2026-12-17，TA 的手機「動態」）：角色的貼文記 'ai'（真的模型）或 'mock'（沒接上 AI 時的範本）；
+// 舊的貼文、你和網友的貼文是 NULL（舊的角色貼文一律當 AI 生成）。回滾：舊程式不讀這一欄；真的要拿掉就 ALTER TABLE posts DROP COLUMN gen
+QCA.push(["posts", "gen", "TEXT"]);
 function Ze(e = "") {
   return e + Date.now().toString(36) + Lo.randomBytes(5).toString("hex");
 }
@@ -32585,7 +32588,7 @@ function F1(e, A, hidden = ywHidAuth(e), page) {
   }));
   return { id: String(A.id), authorType: A.author_type, authorId: String(A.author_id), content: String(A.content), mood: A.mood ?? null,
     images: st(A.images, []), likes: (page ? page.likes.get(A.id) : ywLikedBy(A)).filter(id => !hidden.has(String(id))), createdAt: Number(A.created_at), comments,
-    category: A.category ?? null, clubId: A.club_id ?? null, art: A.art ?? null, saved: Number(A.saved ?? 0) === 1, shares: Number(A.shares ?? 0), repost };
+    category: A.category ?? null, clubId: A.club_id ?? null, art: A.art ?? null, saved: Number(A.saved ?? 0) === 1, shares: Number(A.shares ?? 0), repost, gen: A.gen ?? null };
 }
 // 朋友圈看不到的角色：TA 把你拉黑了（看不到 TA 的朋友圈），或你把 TA 拉黑了
 function ywHidAuth(e, ids) {
@@ -32935,10 +32938,10 @@ async function ywWriteMoment(e,A,t,epoch,signal) {
   if (!ywMomentActive(e,epoch,signal)) return false;
   const a = ot(e.db), r = await Cc(e, A);
   if (!ywMomentActive(e,epoch,signal) || !ywMomentAuthor(e,A)) return false;
-  const g = Zl({ nl: "post", character: i, user: a, rules: [], relations: dc(e.db, i.id), allowActions: false, scene: "chat", speechLine: oi(e), worldLine: Lg(e, i) }), C = (await e.llm.get({ characterId: A }).stream({ signal, purpose: "chat", maxTokens: 400, system: g, messages: [{ role: "user", content: t.topic ? `（導演提示）${t.topic}只輸出動態內容。` : `（導演提示）你想在社群平台發一則動態（像隨手發的一小段近況）。你現在在：${r ?? "日常"}。寫一則符合你性格、有生活感的短動態（一到三句），可以有一點只有對方看得懂的暗示。只輸出動態內容。` }], mock: { nl: ywNL.code(i), kind: "post", name: i.name } })).replace(/\[\[[^\]]*\]\]/g, "").trim();
+  const L = e.llm.get({ characterId: A }), g = Zl({ nl: "post", character: i, user: a, rules: [], relations: dc(e.db, i.id), allowActions: false, scene: "chat", speechLine: oi(e), worldLine: Lg(e, i) }), C = (await L.stream({ signal, purpose: "chat", maxTokens: 400, system: g, messages: [{ role: "user", content: t.topic ? `（導演提示）${t.topic}只輸出動態內容。` : `（導演提示）你想在社群平台發一則動態（像隨手發的一小段近況）。你現在在：${r ?? "日常"}。寫一則符合你性格、有生活感的短動態（一到三句），可以有一點只有對方看得懂的暗示。只輸出動態內容。` }], mock: { nl: ywNL.code(i), kind: "post", name: i.name } })).replace(/\[\[[^\]]*\]\]/g, "").trim();
   if (!C || !ywMomentActive(e,epoch,signal) || !ywMomentAuthor(e,A)) return false;
-  const B = Ze("p_");
-  return e.db.run("INSERT INTO posts(id, author_type, author_id, content, created_at) VALUES(?, 'character', ?, ?, ?)", B, A, C.slice(0, 1e3), e.now().getTime()), x1(e, B, A), e.bus.publish({ type: "feed", postId: B }), Wi(e, A, "post", "發了一則動態", C), true;
+  const B = Ze("p_"), gen = ["mock", "sandbox"].includes(L.name) ? "mock" : "ai";   // 沒接上 AI（或新手教學的劇本）寫的是範本
+  return e.db.run("INSERT INTO posts(id, author_type, author_id, content, created_at, gen) VALUES(?, 'character', ?, ?, ?, ?)", B, A, C.slice(0, 1e3), e.now().getTime(), gen), x1(e, B, A), e.bus.publish({ type: "feed", postId: B }), Wi(e, A, "post", "發了一則動態", C), true;
 }
 const DSA = Object.freeze(Object.defineProperty({ __proto__: null, addUserComment: gtA, catchUpMoments: EtA, characterComment: ctA, characterPost: KS, createUserPost: G1, feedUnread: QtA, listFeed: rtA, markFeedSeen: dtA, netizenComment: U1, npcComment: CtA, plannedPostTimes: nb, scheduleMoments: BtA, scheduleReactions: x1, toPostView: F1, toggleLike: ltA }, Symbol.toStringTag, { value: "Module" }));
 async function bSA(e, A) {
@@ -35831,7 +35834,7 @@ function TkA(e, A) {
   }
   return g;
 }
-const OkA = ["schedule", "memo", "search", "music", "diary", "chatlog", "photos", "track", "wallet", "pet"], HkA = 3, kiA = 864e5, aq = (e) => `peek_anomaly_week:${e}`;
+const OkA = ["schedule", "calendar", "memo", "search", "music", "feed", "diary", "chatlog", "photos", "track", "wallet", "pet"], HkA = 3, kiA = 864e5, aq = (e) => `peek_anomaly_week:${e}`;
 function viA(e, A, t) {
   const i = e.db.get("SELECT data FROM daily WHERE date = ? AND kind = 'phone_extra' AND ref = ?", t, A);
   if (!i) return null;
@@ -42553,7 +42556,7 @@ const lGA = async (e, A, t) => {
 }, fGA = (e, A, t, i) => {
   const n = hGA(A, t, i);
   e.header("Set-Cookie", n, { append: true });
-}, mGA = [{ id: "schedule", label: "日程", feature: "schedule", built: true }, { id: "memo", label: "備忘錄", feature: "memo", built: true }, { id: "search", label: "搜尋紀錄", feature: "memo", built: true }, { id: "music", label: "音樂", feature: "music", built: true }, { id: "diary", label: "日記", feature: "diary", built: true }, { id: "chatlog", label: "聊天記錄", feature: "chatlog", built: true }, { id: "photos", label: "相冊", feature: "photos", built: true }, { id: "track", label: "軌跡", feature: "track", built: true }, { id: "wallet", label: "錢包", feature: "redpacket", built: true }, { id: "pet", label: "寵物", feature: "pet", built: false }];
+}, mGA = [{ id: "schedule", label: "日程", feature: "schedule", built: true }, { id: "calendar", label: "行事曆", feature: "schedule", built: true }, { id: "memo", label: "備忘錄", feature: "memo", built: true }, { id: "search", label: "搜尋紀錄", feature: "memo", built: true }, { id: "music", label: "音樂", feature: "music", built: true }, { id: "feed", label: "動態", feature: "feed", built: true }, { id: "diary", label: "日記", feature: "diary", built: true }, { id: "chatlog", label: "聊天記錄", feature: "chatlog", built: true }, { id: "photos", label: "相冊", feature: "photos", built: true }, { id: "track", label: "軌跡", feature: "track", built: true }, { id: "wallet", label: "錢包", feature: "redpacket", built: true }, { id: "pet", label: "寵物", feature: "pet", built: false }];
 function pGA(e, A) {
   const t = su(e, A);
   if (!t) return "";
@@ -48047,6 +48050,63 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     if (pi(ch) && !ba(A, id, "music")) return c.json({ gate: { feature: "music", hint: mQ("music", wi(A, ch)) } });
     const now = Mg(A, id), today = Ye(now), m = await yGA(A, id, now), r = TP.music(A.db, { id, convId: _1(A, id), today, days: 30 });
     return c.json({ today: { date: m.date, src: m.src, why: m.src === "ai" ? "" : m.why || "template", playlist: TP.publicDay(m, m.src).playlist }, ...r, ai: A.llm.get({ characterId: id }).name !== "mock", retry: TP.retryState(A.db, id, today) });
+  }), /* TA 的手機（2026-12-17）：行事曆（一個月份裡真的發生、真的約好的事，唯讀，不替未來先編行程）、
+     動態（朋友圈和 ANGEL.NET 裡 TA 自己的貼文；朋友圈照封鎖規則 rtA，ANGEL.NET 照它自己的 feed 和 genLabel）。都先過隱私鎖再過養成階段 */
+  i.get("/api/characters/:id/phone/calendar", (c) => {
+    const id = c.req.param("id"), ch = zA(A.db, id), TP = globalThis.YWTaPhone;
+    if (!ch) return c.json({ error: "找不到這位角色" }, 404);
+    const pv = ac(A, id, "phone");
+    if (pv.locked) return c.json({ locked: true, privacy: pv });
+    const tr = wi(A, ch);
+    if (pi(ch) && !ba(A, id, "schedule")) return c.json({ gate: { feature: "schedule", hint: mQ("schedule", tr) } });
+    const today = Ye(Mg(A, id)), q = String(c.req.query("month") || ""), month = TP.monthOf(q) ? q : today.slice(0, 7);
+    const conv = _1(A, id), tq = String(c.req.query("together") || ""), dl = ac(A, id, "diary"), dOpen = cnA(A, id), memo = ch.kind === "memorial";
+    let couple = null;
+    try {
+      const live = ywCplLive(A, id);   // 情侶空間：能用才列（門檻跟情侶空間自己一樣，每次重算）
+      if (live) { const d = ywCplData(live.row); couple = { start: ywCplStart(live.row, d), dates: d.dates }; }
+    } catch {
+      couple = null;
+    }
+    const diary = { shown: !dl.locked && dOpen, why: dl.locked ? "privacy" : dOpen ? "" : "stage", hint: !dl.locked && !dOpen ? mQ("diary", tr) : "" };
+    const r = TP.calendar(A.db, {
+      id, month, today, convId: conv, name: ch.name, track: tr,
+      schedSrc: (rows, date) => ywTpSchedSrc(A, ch, rows, new Date(`${date}T12:00:00`)),
+      scene: (sid) => { const s = SQ(A, sid); return s ? cu(s, tr).name : ""; },
+      birthday: typeof ch.data.birthday == "string" ? ch.data.birthday : "", userBirthday: String(ot(A.db).birthday || ""), anniversaries: Array.isArray(ch.data.anniversaries) ? ch.data.anniversaries : [],
+      // 認識（在一起）第 N 天跟 os/bond.js 一樣；紀念的角色不算「認識」的日子
+      met: memo || !ch.createdAt ? "" : Ye(new Date(Number(ch.createdAt))), together: !memo && /^\d{4}-\d{2}-\d{2}$/.test(tq) && tq >= "1950-01-01" && tq <= Ye(A.now()) ? tq : "",
+      couple, diary
+    });
+    return c.json({ ...r, today, conversationId: conv, diary, ai: A.llm.get({ characterId: id }).name !== "mock" });
+  }), i.get("/api/characters/:id/phone/feed", (c) => {
+    const id = c.req.param("id"), ch = zA(A.db, id), TP = globalThis.YWTaPhone;
+    if (!ch) return c.json({ error: "找不到這位角色" }, 404);
+    const pv = ac(A, id, "phone");
+    if (pv.locked) return c.json({ locked: true, privacy: pv });
+    if (pi(ch) && !ba(A, id, "feed")) return c.json({ gate: { feature: "feed", hint: mQ("feed", wi(A, ch)) } });
+    const src = c.req.query("src") === "angel" ? "angel" : "moments", lim = 20, before = Math.max(0, Number(c.req.query("before")) || 0), beforeId = String(c.req.query("beforeId") || "").slice(0, 120);
+    if (src === "moments") {
+      // 你把 TA 拉黑了、TA 封鎖了你、取消關注、隱藏、刪除好友：朋友圈本來就看不到 TA，照實說原因（不是錯誤）
+      if (ywRelFeedOff(A, ch)) return c.json({ src, off: TP.feedWhy(ch.data, A.now().getTime()) || { why: "off" }, posts: [], next: null });
+      const rows = rtA(A, lim + 1, before || void 0, id, before && beforeId ? beforeId : void 0), more = rows.length > lim, page = rows.slice(0, lim), last = page[page.length - 1];
+      return c.json({ src, posts: page.map((p) => ({
+        id: p.id, text: p.content, at: p.createdAt, likes: p.likes.length, comments: p.comments.length, gen: TP.postGen(p.gen), genLabel: TP.postGenLabel(p.gen),
+        images: (Array.isArray(p.images) ? p.images : []).filter((u) => typeof u == "string" && /^(https:\/\/|data:image\/|\/uploads\/[\w.-]+$)/.test(u)).slice(0, 3)
+      })), next: more && last ? { before: last.createdAt, beforeId: last.id } : null });
+    }
+    const N = globalThis.YWAngel;
+    if (!N) return c.json({ error: "ANGEL.NET 還沒載入完成，重新整理一次再試" }, 503);
+    if (!Ib(ch)) return c.json({ src, none: "memorial", account: null, posts: [], next: null });   // 紀念的角色不會有 ANGEL.NET 帳號
+    try {
+      const D = ywAnD(A), r = N.feed(D, { author: id, limit: lim, before, beforeId }), acc = D.db.get("SELECT id, handle, active FROM an_accounts WHERE id = ?", id), blk = D.db.get("SELECT kind FROM an_blocks WHERE target = ?", id);
+      return c.json({ src, account: acc ? { id: acc.id, handle: "@" + acc.handle, active: !!acc.active } : null, block: blk ? blk.kind : null, posts: r.posts.map((p) => ({
+        id: p.id, kind: p.kind, text: p.text, at: p.at, likes: p.likes, comments: p.comments, gen: p.gen, genLabel: p.genLabel, basis: p.basis || "",
+        quote: p.quote ? p.quote.gone ? { gone: true } : { text: p.quote.text, name: p.quote.author ? p.quote.author.name : "" } : null
+      })), next: r.more ? { before: r.more, beforeId: r.moreId } : null });
+    } catch (er) {
+      return console.error("[taphone feed]", er), c.json({ error: "ANGEL.NET 暫時出了點問題，等一下再試" }, 500);
+    }
   }), i.get("/api/facts", (c) => c.json(ywFactEditorRows(A, c.req.query("characterId")))), i.put("/api/facts/:slot", async (c) => {
     const slot = c.req.param("slot"), input = await c.req.json().catch(() => null);
     if (!_D(slot)) return c.json({ error: "沒有這個欄位" }, 400);

@@ -7,6 +7,13 @@
      GET  /api/characters/:id/phone/extras   聊天記錄、軌跡、錢包、互相開放手機（開放的才有內容；一樣帶 src／why）
      GET  /api/characters/:id/phone/album    相冊：生圖服務畫的照片、TA 在聊天傳的照片、最近 30 天手機裡 AI 寫的文字照片（分頁）
      GET  /api/characters/:id/phone/music    音樂：今天的歌單、最近常聽、分享過、一起聽過
+     GET  /api/characters/:id/phone/calendar?month=YYYY-MM(&together=YYYY-MM-DD)
+                                             行事曆：這個月真的約好、真的發生的事（約會、TA 答應的提醒、你的計畫、生日、紀念日、
+                                             情侶空間的日子、認識第 N 天、一起聽、日記沒鎖時 TA 寫日記的日子）＋已經生成過的行程。
+                                             唯讀；不替還沒到的日子先編行程。together＝你在「綁定」選的在一起那天（只存在這台裝置）
+     GET  /api/characters/:id/phone/feed?src=moments|angel(&before=&beforeId=)
+                                             動態：TA 在朋友圈（照封鎖規則）和 ANGEL.NET 發的貼文；看不到時給原因（不是錯誤）。
+                                             「在 ANGEL.NET 打開」用 sessionStorage「an:open」＝{ account } 交給 os/angel/an-main.js 打開 TA 的個人頁
      POST /api/characters/:id/phone/retry    「重試」：只重寫還是範本的那一塊；每位角色每天 3 次，AI 寫好的不會被蓋掉
      POST /api/characters/:id/phone/open     打開某個 App（後端記一筆「你看了」）
      POST /api/characters/:id/phone/mutual   互相開放手機（關係到了才能開）
@@ -33,6 +40,10 @@
   // ---------- 圖示（App 的 SVG） ----------
   var IC = {
     schedule: 'M5 5.5h14v14H5zM5 9.5h14M9 3.5v4M15 3.5v4M8.5 13h3M8.5 16h6',
+    calendar: 'M4.5 5.5h15v14h-15zM4.5 9.5h15M8.5 3.5v4M15.5 3.5v4M13 13h3.5v3.5H13z',
+    feed: 'M5 4.5h14v7H5zM5 14.5h14v5H5zM8 8h5M8 17h3',
+    heart: 'M12 19.5s-7-4.4-7-9.6A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 2.3c0 5.2-7 9.6-7 9.6z',
+    cmt: 'M5 5.5h14v10h-7.5L7.5 19v-3.5H5z',
     memo: 'M6 3.5h9l3 3v14H6zM15 3.5v3h3M9 10h6M9 13.5h6M9 17h4',
     search: 'M10.5 4.5a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM15 15l4.5 4.5',
     music: 'M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM20 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM9 18V6.5l11-2V16',
@@ -59,6 +70,8 @@
   var D = null;    // 日記：{ list, err, date, res, busy, ans }
   var AL = null;   // 相冊：{ items, next, busy, loaded, err, bad, canTake, take, conv, gate, tk }
   var MU = null;   // 音樂：{ r, err, tab }
+  var CAL = null;  // 行事曆：{ m:{ 'YYYY-MM': 回應 }, busy, err, view:'week'|'month', sel, mon, today, conv, diary, gate }
+  var FD = null;   // 動態：{ tab:'moments'|'angel', d:{ moments, angel }, busy, err, bad }
   var RB = '';     // 正在「重試」的那一塊（block＋日期），同一塊不會同時送兩次
   var AIOK = null, RT = null;   // 現在有沒有接上 AI、今天還能重試幾次：每次讀到後端的回應就更新
   var song = { id: '', audio: null, note: {}, url: {} };
@@ -76,7 +89,7 @@
   function cpath(tail) { return '/api/characters/' + encodeURIComponent(cid) + (tail || ''); }
 
   function load() {
-    err = ''; P = null; X = null; app = ''; sub = null; D = null; AL = null; MU = null; RB = ''; ask.reply = ''; ask.notice = ''; hint = '';
+    err = ''; P = null; X = null; app = ''; sub = null; D = null; AL = null; MU = null; CAL = null; FD = null; RB = ''; ask.reply = ''; ask.notice = ''; hint = '';
     stopSong();
     paint();
     if (!cid) { pick(); return; }
@@ -121,7 +134,7 @@
     view.innerHTML = html;
     var nb = $('#tpbody');
     if (nb) { nb.setAttribute('data-k', key()); if (top) nb.scrollTop = top; }
-    if (app === 'photos') lazyUp(nb);
+    if (app === 'photos' || app === 'feed') lazyUp(nb);
   }
   // 桌布：後端依角色挑一個名字；認得的有自己的顏色，不認得的照名字分到六組備用色
   var WP = { dawn: 1, dusk: 1, ocean: 1, sunset: 1, sea: 1, mint: 1, peach: 1, night: 1, lilac: 1, sand: 1, rose: 1, forest: 1, ink: 1 };
@@ -217,6 +230,8 @@
       return '<div class="tp-sbar">' + svg('search') + '搜尋</div>' + (day.searches.length ? srcLine('ai', '依 TA 的設定和今天的心情寫的') + '<ul class="tp-list">' + day.searches.map(function (q) { return '<li>' + svg('search', 'li') + esc(q) + '</li>'; }).join('') + '</ul>' : empty('最近沒有搜尋什麼。'));
     }
     if (app === 'music') return musicBody();
+    if (app === 'calendar') return calendarBody();
+    if (app === 'feed') return feedBody();
     if (app === 'diary') return diaryBody();
     if (!X) return empty('讀取中…');
     if (X.failed) return '<div class="tp-pad"><p class="tp-sub">讀不到 ' + esc(name()) + ' 手機裡的這些資料。</p><button type="button" class="tp-pbtn pri" data-a="xreload">再讀一次</button></div>';
@@ -367,8 +382,9 @@
       var im = document.createElement('img');
       im.alt = el.getAttribute('data-alt') || ''; im.decoding = 'async'; im.setAttribute('data-id', id || ''); im.src = b;
       el.parentNode.replaceChild(im, el);
-    }, function () { if (AL) AL.bad[id] = 1; var p = el.parentNode; if (p) broken(p, el); });
+    }, function () { markBad(id); var p = el.parentNode; if (p) broken(p, el); });
   }
+  function markBad(id) { if (!id) return; if (AL) AL.bad[id] = 1; if (FD) FD.bad[id] = 1; }
   function lazyUp(root) {
     if (io) { io.disconnect(); io = null; }
     var els = view.querySelectorAll('[data-up]');
@@ -382,8 +398,7 @@
   document.addEventListener('error', function (e) {
     var t = e.target;
     if (!t || t.tagName !== 'IMG' || !t.closest || !t.closest('.tp-app')) return;
-    var id = t.getAttribute('data-id');
-    if (id && AL) AL.bad[id] = 1;
+    markBad(t.getAttribute('data-id'));
     var p = t.closest('.pic');
     if (p) broken(p, t);
   }, true);
@@ -486,6 +501,259 @@
     });
   }
 
+  // ---------- 行事曆：一個月裡真的約好、真的發生的事（唯讀） ----------
+  // 每一筆都標來源（依資料整理／AI 生成）。約會、提醒、一起聽點了回到聊天；TA 寫日記的日子點了翻開那一頁日記；
+  // 你的計畫、生日、紀念日只是列出來（不是按鈕）。TA 的行程只看已經生成過的那幾天：還沒到的日子不先編。
+  var WDS = '日一二三四五六', CK = { date: 'date', remind: 'remind', plan: 'plan', listen: 'listen', diary: 'diary' };   // 其他（生日、紀念日、情侶空間、第 N 天）都算「日子」
+  function ymdNow() { var n = new Date(); return n.getFullYear() + '-' + p2(n.getMonth() + 1) + '-' + p2(n.getDate()); }
+  function wdOf(d) { return new Date(d + 'T12:00:00').getDay(); }
+  function wkStart(d) { return dayShift(d, -wdOf(d)); }
+  function monAdd(k, n) { var t = new Date(+k.slice(0, 4), +k.slice(5, 7) - 1 + n, 1); return t.getFullYear() + '-' + p2(t.getMonth() + 1); }
+  function calOk(k) { return /^\d{4}-\d{2}$/.test(k) && k >= '1950-01' && k <= '2999-12'; }
+  function kcls(k) { return CK[k] || 'day'; }
+  // 你在「綁定」選的在一起那天（os/bond.js；只存在這台裝置），行事曆的「在一起第 N 天」從那天算
+  function together() { var v = ''; try { v = localStorage.getItem('warmth.together.' + cid) || ''; } catch (e) { v = ''; } return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; }
+  function openCalendar() {
+    var t = /^\d{4}-\d{2}-\d{2}$/.test(String(P && P.date)) ? P.date : ymdNow();
+    CAL = { m: {}, busy: {}, err: {}, view: 'week', sel: t, mon: t.slice(0, 7), today: t, conv: null, diary: null, gate: null };
+    calNeed();
+  }
+  function calKeys() {
+    if (CAL.view === 'month') return [CAL.mon];
+    var s = wkStart(CAL.sel), e = dayShift(s, 6);
+    return s.slice(0, 7) === e.slice(0, 7) ? [s.slice(0, 7)] : [s.slice(0, 7), e.slice(0, 7)];
+  }
+  // 畫面要用到的月份沒讀過就讀（一週跨兩個月就讀兩個月）
+  function calNeed() {
+    var c = CAL;
+    if (!c) return;
+    calKeys().forEach(function (k) {
+      if (c.m[k] || c.busy[k] || !calOk(k)) return;
+      c.busy[k] = 1; c.err[k] = '';
+      var tg = together();
+      api(cpath('/phone/calendar?month=' + k + (tg ? '&together=' + tg : ''))).then(function (r) {
+        if (CAL !== c) return;
+        delete c.busy[k];
+        if (r && r.locked) { CAL = null; app = ''; sub = null; reloadPhone(); return; }
+        if (r && r.gate) { c.gate = r.gate; paint(); return; }
+        seen(r); r = r || {};
+        c.m[k] = { items: Array.isArray(r.items) ? r.items : [], days: r.days || {} };
+        if (/^\d{4}-\d{2}-\d{2}$/.test(String(r.today))) c.today = r.today;
+        c.conv = r.conversationId || c.conv; c.diary = r.diary || c.diary;
+        paint();
+      }, function (e) { if (CAL !== c) return; delete c.busy[k]; c.err[k] = (e && e.message) || '讀不到行事曆'; paint(); });
+    });
+  }
+  function calDay(d) {
+    var r = CAL && CAL.m[d.slice(0, 7)];
+    return r ? { items: r.items.filter(function (x) { return x.date === d; }), sched: r.days[d] || null } : null;
+  }
+  function calendarBody() {
+    if (!CAL) return empty('讀取中…');
+    if (CAL.gate) return empty(CAL.gate.hint || '現在還看不到。');
+    var h = '<div class="tp-chead"><div class="tp-tabs two" role="tablist" aria-label="行事曆的看法">' + [['week', '週'], ['month', '月']].map(function (t) {
+      var on = t[0] === CAL.view;
+      return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-a="cview" data-v="' + t[0] + '">' + t[1] + '</button>';
+    }).join('') + '</div><button type="button" class="tp-ctoday" data-a="ctoday">今天</button></div>' + calNav();
+    return h + (CAL.view === 'week' ? calWeek() : calMonth()) + calAgenda() + calFoot();
+  }
+  function calNav() {
+    var wk = CAL.view === 'week', t;
+    if (wk) {
+      var s = wkStart(CAL.sel), e = dayShift(s, 6);
+      t = '<b>' + mdOf(s) + ' – ' + mdOf(e) + '</b><small>' + Number(s.slice(0, 4)) + ' 年' + (s.slice(0, 4) !== e.slice(0, 4) ? '–' + Number(e.slice(0, 4)) + ' 年' : '') + '</small>';
+    } else t = '<b>' + Number(CAL.mon.slice(0, 4)) + ' 年 ' + Number(CAL.mon.slice(5, 7)) + ' 月</b>';
+    return '<div class="tp-cnav"><button type="button" data-a="cmove" data-n="-1" aria-label="' + (wk ? '上一週' : '上個月') + '">' + svg('back') + '</button><div class="tt" aria-live="polite">' + t + '</div>' +
+      '<button type="button" class="nx" data-a="cmove" data-n="1" aria-label="' + (wk ? '下一週' : '下個月') + '">' + svg('back') + '</button></div>';
+  }
+  function calWeek() {
+    var s = wkStart(CAL.sel), h = '<div class="tp-cweek" role="group" aria-label="這一週">';
+    for (var i = 0; i < 7; i++) h += calCell(dayShift(s, i), true);
+    return h + '</div>';
+  }
+  function calMonth() {
+    var k = CAL.mon, lead = wdOf(k + '-01'), len = new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate();
+    var h = '<div class="tp-cmon" role="group" aria-label="' + Number(k.slice(0, 4)) + ' 年 ' + Number(k.slice(5, 7)) + ' 月">' + WDS.split('').map(function (w) { return '<span class="wd" aria-hidden="true">' + w + '</span>'; }).join('');
+    for (var i = 0; i < lead; i++) h += '<span aria-hidden="true"></span>';
+    for (var j = 1; j <= len; j++) h += calCell(k + '-' + p2(j), false);
+    return h + '</div>';
+  }
+  // 一天一格：寬 40px（手機螢幕只放得下七格 40px），高至少 44px；小圓點是這天有哪幾類事（最多三種顏色）
+  function calCell(d, wk) {
+    var x = calDay(d), on = d === CAL.sel, td = d === CAL.today, got = {}, dots = '', n = 0;
+    (x ? x.items : []).forEach(function (it) { var k = kcls(it.kind); if (!got[k] && n < 3) { got[k] = 1; n++; dots += '<i class="k-' + k + '"></i>'; } });
+    var lbl = Number(d.slice(5, 7)) + ' 月 ' + Number(d.slice(8)) + ' 日，星期' + WDS.charAt(wdOf(d)) + (td ? '，今天' : '') + (x ? (x.items.length ? '，' + x.items.length + ' 件事' : '，沒有排什麼') : '');
+    return '<button type="button" class="tp-cday' + (on ? ' on' : '') + (td ? ' td' : '') + '" data-a="cday" data-d="' + d + '" aria-pressed="' + on + '"' + (td ? ' aria-current="date"' : '') + ' aria-label="' + esc(lbl) + '">' +
+      (wk ? '<small aria-hidden="true">' + WDS.charAt(wdOf(d)) + '</small>' : '') + '<b aria-hidden="true">' + Number(d.slice(8)) + '</b><span class="dots" aria-hidden="true">' + dots + '</span></button>';
+  }
+  function calAgenda() {
+    var d = CAL.sel, k = d.slice(0, 7), x = calDay(d);
+    var h = '<h3 class="tp-cdh">' + Number(d.slice(5, 7)) + ' 月 ' + Number(d.slice(8)) + ' 日<span>星期' + WDS.charAt(wdOf(d)) + '</span>' + (d === CAL.today ? '<i class="tag">今天</i>' : '') + '</h3>';
+    if (!x) return h + (CAL.err[k] ? '<div class="tp-pad"><p class="tp-sub">' + esc(CAL.err[k]) + '</p><button type="button" class="tp-pbtn pri" data-a="creload">再讀一次</button></div>' : empty('讀取中…'));
+    if (x.items.length) h += '<ul class="tp-cag">' + x.items.map(calRow).join('') + '</ul>';
+    else {
+      var nx = calNext(d);
+      h += '<p class="tp-cnone">這天沒有約好的事，也沒有留下紀錄。</p>' + (nx ? '<button type="button" class="tp-cnext" data-a="cday" data-d="' + esc(nx.date) + '"><span>下一件<b>' + esc(mdOf(nx.date)) + '・' + esc(nx.title) + '</b></span>' + svg('back') + '</button>' : '');
+    }
+    return h + calSched(d, x.sched);
+  }
+  // 讀過的月份裡，這天之後的第一件事（空白的日子給一個「下一件」，點了跳過去）
+  function calNext(d) {
+    var best = null;
+    Object.keys(CAL.m).forEach(function (k) { CAL.m[k].items.forEach(function (it) { if (it.date > d && (!best || it.date < best.date)) best = it; }); });
+    return best;
+  }
+  function calRow(it) {
+    var k = kcls(it.kind), conv = it.ref && it.ref.conv, tap = '', st = '';
+    if (it.kind === 'remind' && it.state === 'failed') st = '<i class="tag no">沒有送出</i>';
+    else if (it.kind === 'plan' && it.state === 'done') st = '<i class="tag ok">完成了</i>';
+    if ((it.kind === 'date' || it.kind === 'remind' || it.kind === 'listen') && conv) tap = 'data-a="tochat" data-c="' + esc(conv) + '"';
+    else if (it.kind === 'diary' && it.ref && it.ref.date) tap = 'data-a="cdiary" data-d="' + esc(it.ref.date) + '"';
+    var inner = '<span class="t">' + esc(it.time || '整天') + '</span><span class="w"><b>' + esc(it.title) + '</b>' + (it.sub ? '<small>' + esc(it.sub) + '</small>' : '') +
+      '<span class="cs">' + chip(it.src === 'ai' ? 'ai' : 'sys') + st + (tap ? '<i class="to">' + (it.kind === 'diary' ? '翻開日記' : '回到聊天') + '</i>' : '') + '</span></span>';
+    return '<li class="k-' + k + '">' + (tap ? '<button type="button" ' + tap + '>' + inner + svg('back', 'go') + '</button>' : '<div class="row">' + inner + '</div>') + '</li>';
+  }
+  function calSched(d, s) {
+    var h = '<h3 class="tp-sech">' + esc(name()) + ' 這天的行程</h3>';
+    if (s && s.sched === 'ai' && s.rows && s.rows.length) return h + srcLine('ai', '依 TA 的作息和個性排的') + '<ol class="tp-tl tp-csch">' + s.rows.map(function (x) {
+      return '<li><span class="t">' + esc(x.time) + '</span><div><b>' + esc(x.activity) + (x.place ? '<em>＠' + esc(x.place) + '</em>' : '') + '</b></div></li>';
+    }).join('') + '</ol>';
+    if (s && s.sched === 'template') return h + (d === CAL.today ? noAI('今天的行程', 'schedule', P && P.why && P.why.schedule) : '<p class="tp-cnote">這天留下的是沒接上 AI 時的範本行程，不是 TA 排的，所以不顯示。</p>');
+    if (d > CAL.today) return h + '<p class="tp-cnote">TA 的行程到了那天才會排，不會先替還沒到的日子編好。</p>';
+    return h + '<p class="tp-cnote">這天沒有留下 TA 的行程。</p>';
+  }
+  function calFoot() {
+    var dy = CAL.diary, n = [];
+    if (dy && !dy.shown) n.push(dy.why === 'privacy' ? esc(name()) + ' 的日記上鎖了，所以這裡不列 TA 寫日記的日子。' : '日記還沒解鎖' + (dy.hint ? '（' + esc(dy.hint) + '）' : '') + '；解鎖之後，這裡也會列出 TA 寫日記的日子。');
+    n.push('這裡只整理真的紀錄：你們約好和去過的地方、TA 答應的提醒、你的計畫、生日和紀念日、一起聽的歌、TA 寫的日記。');
+    return '<div class="tp-cfoot">' + n.map(function (t) { return '<p>' + t + '</p>'; }).join('') + '</div>';
+  }
+  function calMove(n) {
+    if (!CAL || !n) return;
+    if (CAL.view === 'week') {
+      var s = dayShift(CAL.sel, 7 * n);
+      if (!calOk(s.slice(0, 7))) return;
+      CAL.sel = s; CAL.mon = s.slice(0, 7);
+    } else {
+      var k = monAdd(CAL.mon, n);
+      if (!calOk(k)) return;
+      CAL.mon = k; CAL.sel = CAL.today.slice(0, 7) === k ? CAL.today : k + '-01';
+    }
+    calNeed(); paint();
+  }
+  function calPick(d) {
+    if (!CAL || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+    CAL.sel = d;
+    if (CAL.view === 'month') CAL.mon = d.slice(0, 7);
+    calNeed(); paint();
+  }
+  // TA 寫日記的那天：直接翻開那一頁日記（「返回」回到行事曆）；日記的規則照日記自己的（沒解鎖的那天要答一題）
+  function calDiary(d) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+    var a = (P.apps || []).filter(function (x) { return x.id === 'diary'; })[0];
+    if (!a || a.state !== 'open') { toast((a && a.hint) || '日記現在還看不到'); return; }
+    api(cpath('/phone/open'), { body: { app: 'diary' } }).catch(function () { /* 只是記一筆 */ });
+    app = 'diary'; sub = null; openDiary(); D.from = 'calendar'; openDay(d);
+    var b = $('#tpbody'); if (b) b.scrollTop = 0;
+  }
+
+  // ---------- 動態：TA 在朋友圈和 ANGEL.NET 發的貼文 ----------
+  // 朋友圈照朋友圈自己的封鎖規則（看不到就照實說原因、帶到黑名單）；ANGEL.NET 照它自己的動態（封鎖的看不到，每則標 genLabel）。
+  // 朋友圈貼文的來源：posts.gen（'ai' 模型寫的、'mock' 沒接上 AI 時的範本；舊的沒有記，當 AI 生成）。範本照實標，不當成 TA 寫的。
+  var FTABS = [['moments', '朋友圈'], ['angel', 'ANGEL.NET']];
+  function openFeed(tab) {
+    FD = { tab: tab === 'angel' ? 'angel' : 'moments', d: {}, busy: {}, err: {}, bad: FD ? FD.bad : {} };
+    feedLoad(FD.tab, false);
+  }
+  function feedLoad(src, more) {
+    var f = FD;
+    if (!f || f.busy[src]) return;
+    var cur = f.d[src], nx = more && cur ? cur.next : null;
+    if (more && !nx) return;
+    f.busy[src] = 1; f.err[src] = '';
+    if (more) paint();
+    api(cpath('/phone/feed?src=' + src + (nx ? '&before=' + encodeURIComponent(nx.before) + '&beforeId=' + encodeURIComponent(nx.beforeId) : ''))).then(function (r) {
+      if (FD !== f) return;
+      delete f.busy[src];
+      if (r && r.locked) { FD = null; app = ''; sub = null; reloadPhone(); return; }
+      r = r || {};
+      r.posts = Array.isArray(r.posts) ? r.posts : [];
+      if (nx && cur) { cur.posts = cur.posts.concat(r.posts); cur.next = r.next || null; } else f.d[src] = r;
+      paint();
+    }, function (e) { if (FD !== f) return; delete f.busy[src]; f.err[src] = (e && e.message) || '讀不到動態'; paint(); });
+  }
+  function feedBody() {
+    var tab = FD ? FD.tab : 'moments';
+    var h = '<div class="tp-tabs two" role="tablist" aria-label="動態">' + FTABS.map(function (t) {
+      var on = t[0] === tab;
+      return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-a="ftab" data-t="' + t[0] + '">' + t[1] + '</button>';
+    }).join('') + '</div>';
+    if (!FD) return h + empty('讀取中…');
+    var r = FD.d[tab];
+    if (!r) return h + (FD.err[tab] ? '<div class="tp-pad"><p class="tp-sub">' + esc(FD.err[tab]) + '</p><button type="button" class="tp-pbtn pri" data-a="freload">再讀一次</button></div>' : empty('讀取中…'));
+    if (r.gate) return h + empty(r.gate.hint || '現在還看不到。');
+    return h + (tab === 'angel' ? angelBody(r) : momentsBody(r));
+  }
+  function when(ts) {
+    var d = new Date(Number(ts) || 0);
+    return (d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + '/' : '') + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hm(d.getTime());
+  }
+  function thumb(u, id) {
+    if (FD && FD.bad[id]) return '<span class="pic broken"><span class="txt">這張圖讀不到了</span></span>';
+    var up = /^\/uploads\//.test(u);
+    return '<span class="pic">' + (up && !IMG[u] ? '<i class="ld" data-up="' + esc(u) + '" data-id="' + esc(id) + '" data-alt=""></i>' : '<img alt="" src="' + esc(up ? IMG[u] : u) + '" loading="lazy" decoding="async" data-id="' + esc(id) + '">') + '</span>';
+  }
+  function postCard(p, ang) {
+    var mock = !ang && p.gen === 'mock', ck = mock ? 'tpl' : ang && p.gen === 'sys' ? 'sys' : 'ai', likes = Number(p.likes) || 0, cmts = Number(p.comments) || 0;
+    var lab = p.genLabel || (mock ? '沒接上 AI 時的範本' : ck === 'sys' ? '依資料整理' : 'AI 生成');
+    var th = (Array.isArray(p.images) ? p.images : []).slice(0, 3).map(function (u, i) { return thumb(String(u), p.id + ':' + i); }).join('');
+    return '<li class="tp-post' + (mock ? ' tpl' : '') + '"><header><time>' + esc(when(p.at)) + '</time><i class="tp-chip ' + ck + '">' + esc(lab) + '</i></header>' +
+      (mock ? '<p class="tp-tplnote">' + svg('info') + '<span>沒接上 AI 時留下的範本，不是 ' + esc(name()) + ' 寫的。</span></p>' : '') +
+      '<p class="tx">' + nl(p.text) + '</p>' + (p.basis ? '<p class="bs">' + esc(p.basis) + '</p>' : '') +
+      (p.quote ? '<div class="qt">' + (p.quote.gone ? '<span class="gone">引用的貼文已經看不到了</span>' : (p.quote.name ? '<b>' + esc(p.quote.name) + '</b>' : '') + esc(p.quote.text)) + '</div>' : '') +
+      (th ? '<div class="th">' + th + '</div>' : '') +
+      '<footer><span>' + svg('heart') + likes + '<span class="sr"> 個讚</span></span><span>' + svg('cmt') + cmts + '<span class="sr"> 則留言</span></span></footer></li>';
+  }
+  function feedMore(src, r) {
+    if (!r.next) return '';
+    var busy = !!FD.busy[src];
+    return '<button type="button" class="tp-more" data-a="fmore"' + (busy ? ' disabled' : '') + '>' + (busy ? '讀取中…' : '載入更早的貼文') + '</button>';
+  }
+  // 朋友圈看不到 TA：照實說是哪一種（拉黑、被封鎖、刪除好友、取消關注、隱藏），帶到黑名單（設定 → 隱私與安全）
+  function feedOff(o) {
+    var n = esc(name()), why = o && o.why, t, fix;
+    if (why === 'blocked') { t = '你把 ' + n + ' 拉黑了，也勾了「同時隱藏動態與推薦」，所以朋友圈看不到 TA 的貼文。'; fix = '到黑名單可以解除拉黑。'; }
+    else if (why === 'blockedMe') { t = n + ' 把你拉黑了' + (o.until ? '（到 ' + esc(when(o.until)) + '）' : '') + '，這段時間朋友圈看不到 TA 的貼文。'; fix = '黑名單裡看得到還剩多久，也可以送朋友驗證。'; }
+    else if (why === 'unfriend') { t = '你刪除了 ' + n + ' 的好友，所以朋友圈看不到 TA 的貼文。'; fix = '到黑名單可以加回好友。'; }
+    else if (why === 'unfollow') { t = '你取消關注了 ' + n + '，所以朋友圈看不到 TA 的貼文。'; fix = '到黑名單可以恢復。'; }
+    else if (why === 'hidden') { t = '你隱藏了 ' + n + ' 的動態，所以朋友圈看不到 TA 的貼文。'; fix = '到黑名單可以取消隱藏。'; }
+    else { t = '朋友圈現在看不到 ' + n + ' 的貼文。'; fix = '到黑名單看看是哪一種限制。'; }
+    return '<div class="tp-noai tp-off" role="status"><b>朋友圈看不到 TA</b><p class="why">' + t + '</p><div class="acts"><button type="button" class="tp-pbtn" data-a="fblock">打開黑名單</button></div><p class="left">' + fix + '（設定 → 隱私與安全 → 黑名單）</p></div>';
+  }
+  function momentsBody(r) {
+    var go = '<div class="tp-fact"><button type="button" class="tp-pbtn pri wide" data-a="fmoments">在朋友圈打開</button></div>';
+    if (r.off) return feedOff(r.off);
+    if (!r.posts.length) return empty(name() + ' 還沒在朋友圈發過動態。') + go;
+    return '<p class="tp-fnote">' + esc(name()) + ' 自己發的朋友圈。看留言、按讚要到朋友圈。</p><ul class="tp-feed">' + r.posts.map(function (p) { return postCard(p, false); }).join('') + '</ul>' + feedMore('moments', r) + go;
+  }
+  function angelBody(r) {
+    if (r.none === 'memorial') return empty('紀念的角色不會有 ANGEL.NET 帳號。');
+    if (!r.account) return '<div class="tp-noai tp-off" role="status"><b>' + esc(name()) + ' 在 ANGEL.NET 還沒有帳號</b><p class="why">ANGEL.NET 開著的時候，會把你的角色整理成帳號，之後 TA 才會在那裡發文。</p><div class="acts"><button type="button" class="tp-pbtn pri" data-a="fangel">打開 ANGEL.NET</button></div></div>';
+    var acc = r.account, open = '<div class="tp-fact"><button type="button" class="tp-pbtn pri wide" data-a="fangel" data-id="' + esc(acc.id) + '">在 ANGEL.NET 打開</button></div>';
+    var h = '<p class="tp-fhead"><b>' + esc(acc.handle) + '</b><span>' + esc(name()) + ' 在 ANGEL.NET 的帳號</span></p>';
+    if (r.block === 'block') return h + '<div class="tp-noai tp-off" role="status"><b>你在 ANGEL.NET 封鎖了 TA</b><p class="why">封鎖的帳號看不到貼文。到 TA 的個人頁可以解除封鎖。</p><div class="acts"><button type="button" class="tp-pbtn pri" data-a="fangel" data-id="' + esc(acc.id) + '">到 TA 的個人頁</button></div></div>';
+    if (r.block === 'mute') h += '<p class="tp-fnote">你把 TA 靜音了：ANGEL.NET 的首頁不會出現 TA 的貼文，這裡照樣列出。</p>';
+    if (!acc.active) h += '<p class="tp-fnote">TA 的帳號現在停用中，這裡是以前發的貼文。</p>';
+    if (!r.posts.length) return h + empty(name() + ' 還沒在 ANGEL.NET 發過貼文。') + open;
+    return h + '<ul class="tp-feed">' + r.posts.map(function (p) { return postCard(p, true); }).join('') + '</ul>' + feedMore('angel', r) + open;
+  }
+  function goPage(p, where) { stopSong(); try { W.go(p); } catch (er) { toast(where); } }
+  // 「在 ANGEL.NET 打開」：把 TA 的帳號交給 ANGEL.NET（sessionStorage「an:open」，用過就清掉），它打開時直接開 TA 的個人頁
+  function openAngel(id) {
+    if (id) { try { sessionStorage.setItem('an:open', JSON.stringify({ account: id })); } catch (e) { /* 存不了就只打開首頁 */ } }
+    goPage('Angel.html', '從主畫面打開 ANGEL.NET');
+  }
+
   // ---------- 日記 ----------
   function openDiary() {
     D = { list: null, err: '', date: '', res: null, busy: false, ans: '' };
@@ -565,12 +833,19 @@
     if (id === 'diary') openDiary();
     if (id === 'music') openMusic(false);
     if (id === 'photos') openAlbum(false);
+    if (id === 'calendar') openCalendar();
+    if (id === 'feed') openFeed('moments');
     if (/^(chatlog|photos|track|wallet)$/.test(id) && !X) loadExtras();
     paint();
     var b = $('#tpbody'); if (b) b.scrollTop = 0;
   }
-  function home() { stopSong(); app = ''; sub = null; D = null; AL = null; MU = null; paint(); }
-  function up() { if (app === 'diary' && D) { D.date = ''; D.res = null; } sub = null; paint(); }
+  function home() { stopSong(); app = ''; sub = null; D = null; AL = null; MU = null; CAL = null; FD = null; paint(); }
+  function up() {
+    // 從行事曆翻開的日記：「返回」回到行事曆（同一週、同一天）
+    if (app === 'diary' && D && D.from === 'calendar' && CAL) { D = null; app = 'calendar'; sub = null; paint(); return; }
+    if (app === 'diary' && D) { D.date = ''; D.res = null; }
+    sub = null; paint();
+  }
   function goAI(hash) {
     try { W.go('AI.html' + (hash || '')); } catch (er) { toast(hash ? '到「設定 → AI 服務」的「TA 傳的照片」設定' : '到「設定 → AI 服務」設定'); }
   }
@@ -585,6 +860,7 @@
       if (block === 'extra' || block === 'schedule') { X = null; xBusy = false; loadExtras(); }   // 軌跡是照行程畫的
       if (block === 'day' && app === 'music') openMusic(true);
       if (block === 'extra' && app === 'photos') openAlbum(false);
+      if (block === 'schedule' && CAL) { CAL.m = {}; CAL.err = {}; calNeed(); }   // 行事曆裡今天的行程
       if (block === 'diary' && D && D.date === date) openDay(date);
       paint();
     }, function (e) {
@@ -664,6 +940,18 @@
     else if (a === 'take') { if (AL) { AL.tk = null; sub = 'take'; paint(); var tb = $('#tpbody'); if (tb) tb.scrollTop = 0; } }
     else if (a === 'scene') { if (AL && AL.tk && !AL.tk.busy) { AL.tk.pick = b.getAttribute('data-v') || ''; AL.tk.want = ''; paint(); } }
     else if (a === 'tochat') toChat(b.getAttribute('data-c') || '');
+    else if (a === 'cview') { if (CAL) { var v = b.getAttribute('data-v') === 'month' ? 'month' : 'week'; if (v !== CAL.view) { CAL.view = v; CAL.mon = CAL.sel.slice(0, 7); calNeed(); paint(); } } }
+    else if (a === 'cmove') calMove(Number(b.getAttribute('data-n')) || 0);
+    else if (a === 'ctoday') { if (CAL) calPick(CAL.today); }
+    else if (a === 'cday') calPick(b.getAttribute('data-d') || '');
+    else if (a === 'creload') { if (CAL) { CAL.err = {}; calNeed(); paint(); } }
+    else if (a === 'cdiary') calDiary(b.getAttribute('data-d') || '');
+    else if (a === 'ftab') { if (FD) { FD.tab = b.getAttribute('data-t') === 'angel' ? 'angel' : 'moments'; if (!FD.d[FD.tab]) feedLoad(FD.tab, false); paint(); } }
+    else if (a === 'fmore') { if (FD) feedLoad(FD.tab, true); }
+    else if (a === 'freload') { if (FD) { feedLoad(FD.tab, false); paint(); } }
+    else if (a === 'fmoments') goPage('Moments.dc.html', '從主畫面打開朋友圈');
+    else if (a === 'fangel') openAngel(b.getAttribute('data-id') || '');
+    else if (a === 'fblock') goPage('Blocklist.html', '到「設定 → 隱私與安全 → 黑名單」');
   });
   document.addEventListener('submit', function (e) {
     var f = e.target.closest('form[data-f]');
@@ -686,12 +974,15 @@
     api(cpath('/phone')).then(function (r) {
       var was = P.privacy && P.privacy.locked;
       P = seen(r);
-      if (r.privacy.locked || (app && !(r.apps || []).some(function (x) { return x.id === app && x.state === 'open'; }))) { stopSong(); app = ''; sub = null; D = null; AL = null; MU = null; }
+      if (r.privacy.locked || (app && !(r.apps || []).some(function (x) { return x.id === app && x.state === 'open'; }))) { stopSong(); app = ''; sub = null; D = null; AL = null; MU = null; CAL = null; FD = null; }
       paint();
       if (!r.privacy.locked) {
         X = was ? null : X; xBusy = false; loadExtras();
         if (app === 'music' && !song.audio) openMusic(true);
         if (app === 'photos' && !(AL && AL.tk && AL.tk.busy)) { if (sub !== 'take') sub = null; openAlbum(false); }
+        // 行事曆、動態：回來時重新讀（約會、提醒、你選的在一起那天、封鎖、新貼文都可能變了），停在原本那一週、那個分頁
+        if (app === 'calendar' && CAL) { CAL.m = {}; CAL.err = {}; CAL.gate = null; calNeed(); }
+        if (app === 'feed' && FD) openFeed(FD.tab);
       }
     }, function () { /* 留著原本的 */ });
   });

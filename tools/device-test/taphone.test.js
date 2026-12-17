@@ -1,8 +1,11 @@
-/* TA 的手機（yw-taphone.js）：來源標示、範本判別、重試次數、同時只跑一次、相冊與音樂收藏。
+/* TA 的手機（yw-taphone.js）：來源標示、範本判別、重試次數、同時只跑一次、相冊與音樂收藏、行事曆、動態。
    用 Node 內建的 SQLite 跑一個真的資料庫（資料表和 index.app.js 一樣的欄位）；角色、訊息、每天的內容都是測試自己編的，不碰網路。
+   動態的作者篩選和封鎖規則直接執行 index.app.js 裡的 rtA／ywRelFeedOff（不是比對文案），ANGEL.NET 的用 yw-angel.js 的 feed。
    node tools/device-test/run.js taphone */
 'use strict';
+const fs = require('fs');
 const path = require('path');
+const vm = require('node:vm');
 
 module.exports = async function (t) {
   let Sqlite = null;
@@ -18,7 +21,12 @@ module.exports = async function (t) {
       CREATE TABLE messages (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, turn_id TEXT, variant INTEGER NOT NULL DEFAULT 0, sender TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'text', content TEXT NOT NULL, meta TEXT NOT NULL DEFAULT '{}', created_at INTEGER NOT NULL, deleted_at INTEGER);
       CREATE TABLE turns (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, user_message_id TEXT, active_variant INTEGER NOT NULL DEFAULT 0, variant_count INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL);
       CREATE TABLE daily (date TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL DEFAULT '', data TEXT NOT NULL, PRIMARY KEY (date, kind, ref));
-      CREATE TABLE ai_photos (id TEXT PRIMARY KEY, character_id TEXT NOT NULL, message_id TEXT, url TEXT NOT NULL, caption TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);`);
+      CREATE TABLE ai_photos (id TEXT PRIMARY KEY, character_id TEXT NOT NULL, message_id TEXT, url TEXT NOT NULL, caption TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
+      CREATE TABLE jobs (id TEXT PRIMARY KEY, type TEXT NOT NULL, character_id TEXT, run_at INTEGER NOT NULL, payload TEXT NOT NULL DEFAULT '{}', status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, created_at INTEGER NOT NULL);
+      CREATE TABLE plans (id TEXT PRIMARY KEY, character_id TEXT NOT NULL, title TEXT NOT NULL, repeat TEXT NOT NULL DEFAULT 'once', time TEXT NOT NULL, date TEXT, weekday INTEGER, kind TEXT NOT NULL DEFAULT 'message', streak INTEGER NOT NULL DEFAULT 0, done_dates TEXT NOT NULL DEFAULT '[]', active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL);
+      CREATE TABLE characters (id TEXT PRIMARY KEY, data TEXT NOT NULL DEFAULT '{}');
+      CREATE TABLE posts (id TEXT PRIMARY KEY, author_type TEXT NOT NULL, author_id TEXT NOT NULL, content TEXT NOT NULL, mood TEXT, likes TEXT NOT NULL DEFAULT '[]', created_at INTEGER NOT NULL, images TEXT, repost_of TEXT, gen TEXT);
+      CREATE TABLE comments (id TEXT PRIMARY KEY, post_id TEXT NOT NULL, author_type TEXT NOT NULL, author_id TEXT NOT NULL, content TEXT NOT NULL, reply_to TEXT, created_at INTEGER NOT NULL);`);
     return {
       raw,
       all: (s, ...a) => raw.prepare(s).all(...a),
@@ -251,5 +259,258 @@ module.exports = async function (t) {
     t.ok(r.together.every((x) => !('note' in x)), 'TA 自己的感想不給畫面');
     const none = TP.music(db, { id: 'ch1', convId: null, today, days: 30 });
     t.eq([none.shared.length, none.together.length], [0, 0], '還沒有聊天：分享過、一起聽過都是空的');
+  }
+
+  // ---------------------------------------------------------------
+  // 行事曆（GET /phone/calendar）：只排真的資料
+  const job = (db, id, type, runAt, payload, status) => db.run('INSERT INTO jobs (id, type, character_id, run_at, payload, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    id, type, 'ch1', runAt, JSON.stringify(payload || {}), status || 'pending', 1);
+  const plan = (db, o) => db.run('INSERT INTO plans (id, character_id, title, repeat, time, date, weekday, kind, done_dates, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    o.id, o.ch || 'ch1', o.title, o.repeat, o.time || '08:00', o.date || null, o.weekday == null ? null : o.weekday, o.kind || 'message', JSON.stringify(o.done || []), o.active === false ? 0 : 1, o.created || at('2026-11-01', 9));
+  const cal = (db, month, o) => TP.calendar(db, Object.assign({ id: 'ch1', month: month, today: '2026-12-17', convId: 'c_dm', name: '江嶼', track: 'romance' }, o || {}));
+  const kinds = (r, k) => r.items.filter((x) => x.kind === k);
+  const titles = (r, k) => kinds(r, k).map((x) => x.date + ' ' + x.title);
+  const dd = (r, k, title) => kinds(r, k).filter((x) => x.title === title).map((x) => x.date.slice(8));
+
+  t.section('行事曆：月份（二月、閏年）、每年的那一天（2/29 遇到平年算 2/28）');
+  {
+    t.eq([TP.monthOf('2024-02').days, TP.monthOf('2026-02').days, TP.monthOf('2000-02').days, TP.monthOf('2100-02').days], [29, 28, 29, 28], '二月：閏年 29 天、平年 28 天（2000 年是閏年、2100 年不是）');
+    t.eq([TP.monthOf('2026-12').first, TP.monthOf('2026-12').last, TP.monthOf('2026-04').last], ['2026-12-01', '2026-12-31', '2026-04-30'], '月初、月底');
+    t.eq([TP.monthOf('2026-13'), TP.monthOf('2026-00'), TP.monthOf('26-12'), TP.monthOf(''), TP.monthOf('2026-12-01')], [null, null, null, null, null], '不合法的月份');
+    t.eq([TP.monthAdd('2026-12', 1), TP.monthAdd('2026-01', -1), TP.monthAdd('2024-02', 12)], ['2027-01', '2025-12', '2025-02'], '跨年加減月份');
+    t.eq([TP.yearDay(2025, '2024-02-29'), TP.yearDay(2028, '2024-02-29'), TP.yearDay(2026, '12-31'), TP.yearDay(2026, '02-30')], ['2025-02-28', '2028-02-29', '2026-12-31', ''], '每年的那一天');
+    t.eq(cal(mkDb(), '2026-13'), null, '月份不對就不算');
+  }
+
+  t.section('行事曆：你的計畫照重複規則展開（每天、平日、每週、一次），建立之前的日子不算，停掉的不列');
+  {
+    const db = mkDb();
+    plan(db, { id: 'p_daily', title: '早睡', repeat: 'daily', time: '23:00', created: at('2026-12-10', 9), done: ['2026-12-12'] });
+    plan(db, { id: 'p_wd', title: '背單字', repeat: 'weekdays', time: '07:30' });
+    plan(db, { id: 'p_wk', title: '打掃房間', repeat: 'weekly', weekday: 0, time: '10:00' });
+    plan(db, { id: 'p_once', title: '交報告', repeat: 'once', date: '2026-12-24', time: '09:00', kind: 'call' });
+    plan(db, { id: 'p_jan', title: '明年的事', repeat: 'once', date: '2027-01-05' });
+    plan(db, { id: 'p_off', title: '停掉的每日計畫', repeat: 'daily', active: false });
+    plan(db, { id: 'p_fired', title: '已經提醒過的', repeat: 'once', date: '2026-12-15', active: false });
+    plan(db, { id: 'p_cancel', title: '取消的', repeat: 'once', date: '2026-12-28', active: false });
+    plan(db, { id: 'p_other', ch: 'ch2', title: '別的角色', repeat: 'daily' });
+    const r = cal(db, '2026-12');
+    t.eq(dd(r, 'plan', '早睡'), Array.from({ length: 22 }, (_, i) => String(10 + i)), '每天：從建立那天（12/10）排到月底');
+    t.eq(dd(r, 'plan', '背單字'), ['01', '02', '03', '04', '07', '08', '09', '10', '11', '14', '15', '16', '17', '18', '21', '22', '23', '24', '25', '28', '29', '30', '31'], '平日：週一到週五');
+    t.eq(dd(r, 'plan', '打掃房間'), ['06', '13', '20', '27'], '每週：只在週日（weekday 0）');
+    t.eq(kinds(r, 'plan').filter((x) => x.title === '交報告').map((x) => [x.date, x.time, x.call]), [['2026-12-24', '09:00', true]], '一次：只在那天（打電話的計畫帶 call）');
+    t.eq([dd(r, 'plan', '已經提醒過的'), dd(r, 'plan', '取消的'), dd(r, 'plan', '停掉的每日計畫'), dd(r, 'plan', '明年的事'), dd(r, 'plan', '別的角色')], [['15'], [], [], [], []],
+      '提醒過的一次性計畫照列；還沒到就停掉的、停掉的重複計畫、別的月份、別的角色都不列');
+    const p12 = kinds(r, 'plan').filter((x) => x.title === '早睡');
+    t.eq([p12[2].date, p12[2].state, p12[3].state], ['2026-12-12', 'done', ''], '打卡過的那天標「完成了」');
+    t.ok(kinds(r, 'plan').every((x) => x.sub === '你的計畫（TA 幫你記著）' && x.src === 'data'), '寫明是你的計畫（TA 幫你記著），標「依資料整理」');
+    t.eq(dd(cal(db, '2027-01'), 'plan', '明年的事'), ['05'], '下個月才有的就在下個月');
+    // 月份邊界：二月（平年 28 天、閏年 29 天），每週的規則跨月照樣對
+    t.eq([dd(cal(db, '2026-11'), 'plan', '早睡').length, dd(cal(db, '2028-02'), 'plan', '早睡').length], [0, 29], '建立之前的月份一天都不列；之後的月份照排（2028 年 2 月有 29 天）');
+    const db2 = mkDb();
+    plan(db2, { id: 'q1', title: '喝水', repeat: 'daily', created: at('2025-01-01', 9) });
+    plan(db2, { id: 'q2', title: '週日散步', repeat: 'weekly', weekday: 0, created: at('2025-01-01', 9) });
+    t.eq([dd(cal(db2, '2026-02'), 'plan', '喝水').length, dd(cal(db2, '2028-02'), 'plan', '喝水').length, dd(cal(db2, '2026-02'), 'plan', '喝水').pop(), dd(cal(db2, '2028-02'), 'plan', '喝水').pop()], [28, 29, '28', '29'], '每天的計畫：平年二月 28 天、閏年 29 天');
+    t.eq(dd(cal(db2, '2026-02'), 'plan', '週日散步'), ['01', '08', '15', '22'], '每週：2026 年 2 月的四個週日（2/1 是週日）');
+    t.eq(dd(cal(db2, '2026-03'), 'plan', '週日散步'), ['01', '08', '15', '22', '29'], '下個月接著算（3/1 也是週日）');
+  }
+
+  t.section('行事曆：生日跨年（12/31、1/1）、紀念日的週年、2/29 的紀念日');
+  {
+    const db = mkDb();
+    const o = { birthday: '1998-12-31', userBirthday: '01-01', anniversaries: [{ date: '2024-02-29', label: '第一次見面' }, { date: '2025-12-31', label: '跨年夜' }, { date: 'bad', label: '壞的' }, null] };
+    const ann = (r) => kinds(r, 'anniv').map((x) => [x.date, x.title, x.sub]);
+    t.eq(titles(cal(db, '2026-12', o), 'bday'), ['2026-12-31 江嶼 的生日'], '12 月：TA 的生日在 12/31，你的生日（1/1）不會跑進來');
+    t.eq(titles(cal(db, '2027-01', o), 'bday'), ['2027-01-01 你的生日'], '隔年 1 月：你的生日；TA 的生日不會跑進來');
+    t.eq(titles(cal(db, '1997-12', o), 'bday'), [], '出生之前的年份不列 TA 的生日');
+    t.eq(ann(cal(db, '2026-12', o)), [['2026-12-31', '跨年夜', '你們的紀念日・1 週年']], '每年的紀念日算週年');
+    t.eq(ann(cal(db, '2025-02', o)), [['2025-02-28', '第一次見面', '你們的紀念日・1 週年']], '2/29 的紀念日：平年算 2/28');
+    t.eq(ann(cal(db, '2028-02', o)), [['2028-02-29', '第一次見面', '你們的紀念日・4 週年']], '閏年照樣在 2/29');
+    t.eq(ann(cal(db, '2024-02', o)), [['2024-02-29', '第一次見面', '你們的紀念日']], '第一年：就是那一天，不算週年');
+    t.eq(ann(cal(db, '2023-02', o)), [], '那一天之前的年份不列');
+    t.ok(cal(db, '2026-12', o).items.every((x) => x.src === 'data' && x.title), '生日、紀念日都是真的資料（依資料整理）');
+  }
+
+  t.section('行事曆：約會（約好的、去過的）、TA 答應的提醒、一起聽；取消的不列、找不到地點的約好的約會不列、月份邊界');
+  {
+    const db = mkDb();
+    conv(db, 'c_dm', 'direct', ['ch1'], { listenHist: [
+      { at: at('2026-12-16', 23, 10), songs: ['晴天', '倔強', '', '稻香', '夜曲', '七里香'], minutes: 18.4 },
+      { at: 0, songs: ['壞的'] }, { at: at('2026-11-30', 22), songs: ['上個月的歌'] }, { at: at('2026-12-02', 22), songs: [] }
+    ] });
+    const scene = (sid) => ({ s_sea: '海邊', s_cafe: '咖啡店' }[sid] || '');
+    job(db, 'j_date', 'date_start', at('2026-12-20', 19), { sceneId: 's_sea' });
+    job(db, 'j_date_x', 'date_start', at('2026-12-21', 19), { sceneId: 's_gone' });
+    job(db, 'j_date_c', 'date_start', at('2026-12-22', 19), { sceneId: 's_cafe' }, 'cancelled');
+    job(db, 'j_date_prep', 'reminder', at('2026-12-20', 18, 30), { kind: 'message', label: '約會：海邊', reason: '提醒對方晚上的約會' });
+    job(db, 'j_wake', 'reminder', at('2026-12-18', 7), { kind: 'call', label: '起床', reason: '叫對方起床' });
+    job(db, 'j_ask', 'reminder', at('2026-12-10', 21), { kind: 'message', label: '提醒', reason: '對方請你這個時間提醒他：交報告' }, 'done');
+    job(db, 'j_fail', 'reminder', at('2026-12-11', 21), { kind: 'call', callKind: 'ask', label: '打電話', reason: '' }, 'failed');
+    job(db, 'j_cx', 'reminder', at('2026-12-12', 21), { kind: 'message', label: '取消的' }, 'cancelled');
+    job(db, 'j_nov', 'reminder', at('2026-11-30', 23, 59), { kind: 'message', label: '上個月的提醒' });
+    job(db, 'j_jan', 'reminder', at('2027-01-01', 0, 1), { kind: 'message', label: '下個月的提醒' });
+    job(db, 'j_pro', 'proactive', at('2026-12-19', 9), {});
+    msg(db, { id: 'm_went', conv: 'c_dm', sender: 'system', kind: 'system', content: '你們到了「海邊」', meta: { date: { sceneId: 's_sea', phase: 'start' } }, at: at('2026-12-05', 15) });
+    msg(db, { id: 'm_end', conv: 'c_dm', sender: 'system', kind: 'system', content: '約會結束', meta: { date: { sceneId: 's_sea', phase: 'end' } }, at: at('2026-12-05', 18) });
+    msg(db, { id: 'm_old', conv: 'c_dm', sender: 'system', kind: 'system', content: '你們到了「舊地點」', meta: { date: { sceneId: 's_old', phase: 'start' } }, at: at('2026-12-06', 15) });
+    msg(db, { id: 'm_del', conv: 'c_dm', sender: 'system', kind: 'system', content: '你們到了「海邊」', meta: { date: { sceneId: 's_sea', phase: 'start' } }, at: at('2026-12-07', 15), deleted: at('2026-12-07', 16) });
+    const r = cal(db, '2026-12', { scene });
+    t.eq(kinds(r, 'date').map((x) => [x.date, x.time, x.title, x.sub, x.state]), [
+      ['2026-12-05', '15:00', '約會：海邊', '你們去過了', 'done'],
+      ['2026-12-06', '15:00', '約會：舊地點', '你們去過了', 'done'],
+      ['2026-12-20', '19:00', '約會：海邊', '你們約好了', 'planned']
+    ], '去過的（聊天裡「你們到了」那一則）、約好的；取消的、地點找不到的約好的約會、刪掉的訊息都不列');
+    t.eq([kinds(r, 'date')[0].ref, kinds(r, 'date')[2].ref], [{ conv: 'c_dm', msg: 'm_went' }, { conv: 'c_dm' }], '點了回到聊天（去過的帶那一則訊息）');
+    t.eq(kinds(r, 'remind').map((x) => [x.date, x.time, x.title, x.sub, x.state]), [
+      ['2026-12-10', '21:00', 'TA 傳訊息提醒了你', '你說：「交報告」', 'done'],
+      ['2026-12-11', '21:00', 'TA 原本要打電話給你', '', 'failed'],
+      ['2026-12-18', '07:00', 'TA 會打電話叫你起床', '', 'planned']
+    ], 'TA 答應的提醒：送出的、沒送出的、還沒到的說法不一樣；約會那天的約會提醒不重複；取消的不列');
+    t.eq(kinds(r, 'listen').map((x) => [x.date, x.time, x.title, x.sub]), [['2026-12-16', '23:10', '一起聽了 18 分鐘', '晴天、倔強、稻香、夜曲']], '一起聽：分鐘取整、最多列 4 首；壞的紀錄、沒有歌的、別的月份不列');
+    t.eq(titles(cal(db, '2026-12', { scene, track: 'bond' }), 'date').map((x) => x.slice(11)), ['出門：海邊', '出門：舊地點', '出門：海邊'], '親情線叫「出門」');
+    t.eq([titles(cal(db, '2026-11', { scene }), 'remind'), titles(cal(db, '2027-01', { scene }), 'remind')], [['2026-11-30 TA 會傳訊息提醒你'], ['2027-01-01 TA 會傳訊息提醒你']], '月底 23:59、月初 00:01 的提醒各在自己的月份');
+    t.eq(kinds(cal(db, '2026-11', { scene }), 'remind')[0].sub, '上個月的提醒', '提醒的內容是 TA 記下來的那句');
+    const nc = cal(db, '2026-12', { scene, convId: null });
+    t.eq([kinds(nc, 'date').map((x) => x.state), kinds(nc, 'listen').length, kinds(nc, 'date')[0].ref], [['planned'], 0, { conv: null }], '還沒有聊天：只有約好的約會（不能點回聊天）');
+    t.ok(r.items.every((x) => (x.src === 'data' || x.src === 'ai') && x.title), '每一筆都有來源（給畫面標「依資料整理」或「AI 生成」）和標題');
+  }
+
+  t.section('行事曆：日記上鎖或還沒解鎖就不列，只列 AI 寫的日記；行程只看已經生成過的（範本不給內容，不替未來先編）');
+  {
+    const db = mkDb();
+    daily(db, '2026-12-15', 'diary', 'ch1', { text: '今天下雨。\n雨聲讓人想起以前住的地方。', src: 'ai' });
+    daily(db, '2026-12-16', 'diary', 'ch1', { text: '今天在公司加班。\n晚上想起小雨說的話，忍不住笑了一下。\n明天也想早點聽到小雨的聲音。' });
+    daily(db, '2026-12-14', 'diary', 'ch2', { text: '別的角色的日記', src: 'ai' });
+    daily(db, '2026-12-17', 'schedule', 'ch1', [{ time: '13:00', activity: '午休', source: 'ai' }, { time: '08:00', activity: '晨跑', place: '河堤', source: 'ai' }]);
+    daily(db, '2026-12-16', 'schedule', 'ch1', [{ time: '08:00', activity: '起床', source: 'local' }]);
+    daily(db, '2026-12-13', 'schedule', 'ch1', []);
+    const shown = cal(db, '2026-12', { diary: { shown: true } }), hidden = cal(db, '2026-12', { diary: { shown: false } }), none = cal(db, '2026-12');
+    t.eq(kinds(shown, 'diary').map((x) => [x.date, x.title, x.src, x.ref]), [['2026-12-15', '江嶼 寫了日記', 'ai', { date: '2026-12-15' }]], '沒鎖：只列 AI 寫的那一天（示範日記、別的角色的不算），標 AI 生成，點了翻開那一頁');
+    t.eq([kinds(hidden, 'diary').length, kinds(none, 'diary').length], [0, 0], '上鎖或還沒解鎖：一天都不列');
+    t.eq(shown.days['2026-12-17'], { sched: 'ai', rows: [{ time: '08:00', activity: '晨跑', place: '河堤' }, { time: '13:00', activity: '午休', place: '' }] }, 'AI 排的行程：照時間排好');
+    t.eq(shown.days['2026-12-16'], { sched: 'template', rows: [] }, '範本行程：只說是範本，不給內容');
+    t.ok(!('2026-12-13' in shown.days) && !Object.keys(shown.days).some((d) => d > '2026-12-17'), '空的、還沒到的日子沒有行程');
+    t.eq(cal(db, '2026-12', { schedSrc: () => 'template' }).days['2026-12-17'], { sched: 'template', rows: [] }, '後端說是範本（ywTpSchedSrc）就照後端的');
+    t.eq([db.get("SELECT COUNT(*) n FROM daily").n, db.get("SELECT COUNT(*) n FROM jobs").n], [6, 0], '行事曆只讀，不新增任何資料');
+  }
+
+  t.section('行事曆：認識（在一起）第 N 天、情侶空間的日子；同一天同名的只留一筆；排序（整天的在前）');
+  {
+    const db = mkDb();
+    t.eq(titles(cal(db, '2026-12', { met: '2026-12-01' }), 'mile'), ['2026-12-07 認識第 7 天', '2026-12-30 認識第 30 天'], '認識第 7、30 天（跟 os/bond.js 一樣，認識那天是第 1 天）');
+    const cp = { start: '2026-09-09', dates: [{ id: 'd1', title: '第一次牽手', date: '2025-12-24', yearly: true }, { id: 'd2', title: '看展', date: '2026-12-26', yearly: false }, { id: 'd3', title: '明年的', date: '2027-12-26', yearly: false }, { id: 'x', title: '壞的', date: '2026-02-30' }] };
+    const b = cal(db, '2026-12', { met: '2026-12-01', together: '2026-09-09', couple: cp });
+    t.eq(b.items.filter((x) => x.date === '2026-12-17' && /第 100 天/.test(x.title)).map((x) => x.title), ['在一起第 100 天'], '你選的在一起那天和情侶空間算出同一個「在一起第 100 天」：只留一筆');
+    t.ok(!titles(b, 'mile').some((x) => /認識/.test(x)), '選了在一起的日子，就不算「認識第 N 天」');
+    t.eq(kinds(b, 'couple').map((x) => [x.date, x.title, x.sub]), [['2026-12-24', '第一次牽手', '情侶空間・1 週年'], ['2026-12-26', '看展', '情侶空間']], '情侶空間你加的日子：每年的算週年、一次的只在那天、別的年份和壞的日期不列');
+    t.eq(titles(cal(db, '2026-09', { couple: cp }), 'couple'), ['2026-09-09 在一起'], '在一起的第一天');
+    t.ok(titles(cal(db, '2027-09', { couple: { start: '2026-09-09', dates: [] } }), 'couple').includes('2027-09-09 在一起 1 週年'), '週年');
+    t.eq(titles(cal(db, '2026-12', { couple: null, together: '' }), 'couple'), [], '情侶空間不能用（沒有、沒解鎖）就不列');
+    // 同一天好幾件事：整天的在前（生日、紀念日、情侶空間），再照時間
+    plan(db, { id: 'p1', title: '交報告', repeat: 'once', date: '2026-12-24', time: '09:00' });
+    job(db, 'j1', 'reminder', at('2026-12-24', 8), { kind: 'message', label: '帶傘' });
+    const s = cal(db, '2026-12', { birthday: '12-24', anniversaries: [{ date: '2020-12-24', label: '平安夜' }], couple: cp });
+    t.eq(s.items.filter((x) => x.date === '2026-12-24').map((x) => x.kind + ' ' + (x.time || '整天')), ['bday 整天', 'anniv 整天', 'couple 整天', 'remind 08:00', 'plan 09:00'], '整天的在前，再照時間');
+  }
+
+  // ---------------------------------------------------------------
+  // 動態（GET /phone/feed）
+  const src = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+  const fn = (name) => {
+    const start = src.indexOf('function ' + name + '(');
+    const end = src.indexOf('\n}', start);
+    if (start < 0 || end < 0) throw new Error('找不到 ' + name);
+    return src.slice(start, end + 2);
+  };
+  const fnames = ['ywRelFeedOff', 'ywHidAuth', 'ywFeedCursor', 'ywFeedAuthorVisible', 'ywLikedBy', 'ywVisiblePosts', 'rtA', 'st'];
+  const ctx = {};
+  // F1（貼文的畫面資料）換成只帶測試要看的欄位；其他照 index.app.js 原本的程式跑
+  vm.runInNewContext(fnames.map(fn).join('\n') + '\nfunction F1(e, A) { return { id: String(A.id), authorId: String(A.author_id), createdAt: Number(A.created_at), gen: A.gen ?? null }; }\nthis.F = { ' + fnames.join(', ') + ' };', ctx);
+  const F = ctx.F;
+
+  t.section('動態：朋友圈貼文的來源標示（posts.gen）；看不到 TA 的原因跟 index.app.js 的 ywRelFeedOff 一致');
+  {
+    t.eq([TP.postGen(null), TP.postGen('ai'), TP.postGen('mock'), TP.postGen('???')], ['ai', 'ai', 'mock', 'ai'], '舊的（NULL）當 AI 生成；mock 是範本');
+    t.eq([TP.postGenLabel(null), TP.postGenLabel('ai'), TP.postGenLabel('mock')], ['AI 生成', 'AI 生成', '沒接上 AI 時的範本'], '標籤文字');
+    const NOW = at('2026-12-17', 12), E = { now: () => new Date(NOW) };
+    const cases = [
+      [{}, null], [{ blocked: { at: 1 } }, 'blocked'], [{ blocked: { at: 1, hideFeed: false } }, null], [{ blocked: { hideFeed: true } }, 'blocked'],
+      [{ blockedMe: { until: NOW + 3600e3 } }, 'blockedMe'], [{ blockedMe: { until: NOW - 1 } }, null], [{ blockedMe: {} }, 'blockedMe'],
+      [{ rel: { unfriend: true } }, 'unfriend'], [{ rel: { unfollow: true } }, 'unfollow'], [{ rel: { hidden: true } }, 'hidden'],
+      [{ rel: { mute: true } }, null], [{ rel: { pause: { until: NOW + 1 } } }, null], [{ blocked: { at: 1 }, rel: { unfollow: true } }, 'blocked']
+    ];
+    t.eq(cases.map((c) => { const w = TP.feedWhy(c[0], NOW); return w ? w.why : null; }), cases.map((c) => c[1]), '原因：拉黑（同時隱藏動態）、被拉黑（還沒到期）、刪除好友、取消關注、隱藏；只是靜音、暫停不算');
+    t.eq(cases.map((c) => F.ywRelFeedOff(E, { data: c[0] })), cases.map((c) => !!c[1]), '跟 index.app.js 的 ywRelFeedOff 判斷一致（那邊說看不到，這邊才說原因）');
+    t.eq(TP.feedWhy({ blockedMe: { until: NOW + 5 } }, NOW), { why: 'blockedMe', until: NOW + 5 }, '被拉黑：帶到期時間');
+  }
+
+  t.section('動態（朋友圈）：只列 TA 自己的貼文（index.app.js 的 rtA）、照封鎖規則、可以往前翻頁');
+  {
+    const db = mkDb(), E = { db, now: () => new Date(at('2026-12-17', 12)) };
+    const chr = (id, data) => db.run('INSERT OR REPLACE INTO characters (id, data) VALUES (?, ?)', id, JSON.stringify(data || {}));
+    const post = (id, type, author, ts, gen) => db.run('INSERT INTO posts (id, author_type, author_id, content, created_at, gen) VALUES (?, ?, ?, ?, ?, ?)', id, type, author, '貼文 ' + id, ts, gen == null ? null : gen);
+    chr('ch1'); chr('ch2');
+    post('p1', 'character', 'ch1', at('2026-12-15', 9), 'ai');
+    post('p2', 'character', 'ch1', at('2026-12-16', 9), 'mock');
+    post('p3', 'character', 'ch1', at('2026-12-10', 9), null);
+    post('p4', 'character', 'ch2', at('2026-12-16', 10), 'ai');
+    post('p5', 'user', 'ch1', at('2026-12-16', 11), null);   // 你的貼文（作者 id 剛好一樣也不算）
+    post('p6', 'character', 'ch1', at('2026-12-16', 9), 'ai');
+    const ids = (rows) => rows.map((p) => p.id);
+    t.eq(ids(F.rtA(E, 10, undefined, 'ch1')), ['p6', 'p2', 'p1', 'p3'], '只有 TA 的（別的角色、你的貼文都不算），新的在前；同一個時間照 id 排');
+    const pg = F.rtA(E, 2, undefined, 'ch1'), last = pg[pg.length - 1];
+    t.eq(ids(pg).concat(ids(F.rtA(E, 2, last.createdAt, 'ch1', last.id))), ['p6', 'p2', 'p1', 'p3'], '往前翻頁（時間＋id 的游標）不漏不重複');
+    t.eq(F.rtA(E, 10, undefined, 'ch1').map((p) => TP.postGenLabel(p.gen)), ['AI 生成', '沒接上 AI 時的範本', 'AI 生成', 'AI 生成'], '來源：範本照實標，舊的（NULL）當 AI 生成');
+    chr('ch1', { blocked: { at: 1 } });
+    t.eq([F.rtA(E, 10, undefined, 'ch1').length, F.ywRelFeedOff(E, { data: { blocked: { at: 1 } } })], [0, true], '你把 TA 拉黑了（同時隱藏動態）：一則都沒有，路由先照 ywRelFeedOff 說原因');
+    chr('ch1', { blocked: { at: 1, hideFeed: false } });
+    t.eq(F.rtA(E, 10, undefined, 'ch1').length, 4, '拉黑時沒勾「同時隱藏動態」：照樣看得到');
+    chr('ch1', { rel: { unfollow: true } });
+    t.eq(F.rtA(E, 10, undefined, 'ch1').length, 0, '取消關注：看不到');
+    chr('ch1', { blockedMe: { until: at('2026-12-17', 11) } });
+    t.eq(F.rtA(E, 10, undefined, 'ch1').length, 4, 'TA 的拉黑到期了：又看得到');
+    t.eq(ids(F.rtA(E, 10, undefined, 'ch2')), ['p4'], '別的角色各自算');
+  }
+
+  t.section('動態（ANGEL.NET）：只列 TA 的貼文（yw-angel.js 的作者篩選），每則都有 genLabel；封鎖的看不到、靜音的照樣列');
+  {
+    const AN = require(path.join(t.root, 'yw-angel.js'));
+    const db = mkDb();
+    let n = 0;
+    const D = {
+      db, now: () => at('2026-12-17', 12), id: (p) => p + (++n).toString(36).padStart(4, '0'),
+      cast: () => [{ id: 'ch1', name: '江嶼', mine: true, kind: 'char', tag: '你的角色', job: '攝影師', persona: '嘴硬心軟' }, { id: 'ch2', name: '沈霖', mine: true, kind: 'char', tag: '你的角色', job: '主唱', persona: '安靜' }],
+      me: () => ({ name: '小雨' }), rels: () => [], bond: () => 0.5, worldFriends: () => []
+    };
+    AN.sync(D);
+    const ap = (id, author, gen, ts, extra) => db.run("INSERT INTO an_posts (id, author, kind, text, gen, basis, vis, deleted, created_at) VALUES (?, ?, 'post', ?, ?, ?, ?, ?, ?)",
+      id, author, '貼文 ' + id, gen, gen === 'sys' ? JSON.stringify({ facts: ['江嶼今天在暗房'] }) : '{}', (extra && extra.vis) || 'public', (extra && extra.deleted) || 0, ts);
+    ap('a1', 'ch1', 'ai', at('2026-12-16', 9));
+    ap('a2', 'ch1', 'sys', at('2026-12-15', 9));
+    ap('a3', 'ch2', 'ai', at('2026-12-16', 10));
+    ap('a4', 'ch1', 'ai', at('2026-12-14', 9), { deleted: 1 });
+    const f = AN.feed(D, { author: 'ch1', limit: 20 });
+    t.eq(f.posts.map((p) => [p.id, p.gen, p.genLabel]), [['a1', 'ai', 'AI 生成'], ['a2', 'sys', '依資料整理']], '只有 TA 的（別人的、刪掉的不算）；AI 寫的標「AI 生成」、照真的資料整理的標「依資料整理」');
+    t.ok(/江嶼今天在暗房/.test(f.posts[1].basis), '依資料整理的帶「根據」');
+    const p1 = AN.feed(D, { author: 'ch1', limit: 1 });
+    t.eq([p1.posts.map((p) => p.id), AN.feed(D, { author: 'ch1', limit: 1, before: p1.more, beforeId: p1.moreId }).posts.map((p) => p.id)], [['a1'], ['a2']], '往前翻頁');
+    db.run("INSERT INTO an_blocks (target, kind, created_at) VALUES ('ch1', 'mute', 1)");
+    t.eq(AN.feed(D, { author: 'ch1' }).posts.length, 2, '靜音：ANGEL.NET 首頁看不到，TA 的頁面照樣列');
+    db.run("UPDATE an_blocks SET kind = 'block' WHERE target = 'ch1'");
+    t.eq(AN.feed(D, { author: 'ch1' }).posts.length, 0, '封鎖：一則都沒有');
+    t.eq(AN.feed(D, { author: 'ch2' }).posts.map((p) => p.id), ['a3'], '別的帳號不受影響');
+  }
+
+  t.section('App 清單、養成門檻、遷移：行事曆跟日程同一個門檻，動態照「動態」門檻（熟人）；/phone/open 收得下；posts.gen 用追加遷移');
+  {
+    t.ok(src.includes('{ id: "calendar", label: "行事曆", feature: "schedule", built: true }'), '行事曆：門檻跟日程一樣（schedule）');
+    t.ok(src.includes('{ id: "feed", label: "動態", feature: "feed", built: true }'), '動態：門檻是 feed');
+    t.ok(/WE = \{ feed: 1,/.test(src), '動態在「熟人」解鎖（WE.feed = 1），關係清單的「動態」解鎖現在是真的');
+    const ok = /const OkA = (\[[^\]]*\])/.exec(src), list = ok ? JSON.parse(ok[1]) : [];
+    t.ok(list.includes('calendar') && list.includes('feed'), '/phone/open 的白名單有行事曆和動態');
+    t.ok(src.includes('if (pi(ch) && !ba(A, id, "schedule")) return c.json({ gate: { feature: "schedule"') && src.includes('if (pi(ch) && !ba(A, id, "feed")) return c.json({ gate: { feature: "feed"'), '兩個路由都先過養成門檻');
+    t.ok(src.indexOf('if (pv.locked) return c.json({ locked: true, privacy: pv });\n    if (pi(ch) && !ba(A, id, "feed"))') > 0, '動態先過隱私鎖再過門檻');
+    t.ok(src.includes('QCA.push(["posts", "gen", "TEXT"]);'), 'posts.gen 用既有的追加遷移（舊資料是 NULL）');
+    t.ok(/INSERT INTO posts\(id, author_type, author_id, content, created_at, gen\) VALUES\(\?, 'character', \?, \?, \?, \?\)/.test(src), '角色發朋友圈時記下 gen');
   }
 };
