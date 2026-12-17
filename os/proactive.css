@@ -121,6 +121,10 @@
 .pv-sel { height: 40px; max-width: 130px; padding: 0 8px; border-radius: 10px; border: 0; background: var(--well); color: var(--ink); font: inherit; font-size: 13px; flex: none; width: auto; min-width: 84px; }
 .pv-ck { display: flex; min-height: 40px; align-items: center; gap: 6px; font-size: 12.5px; color: var(--sub); cursor: pointer; white-space: nowrap; }
 .pv-ck input { width: 18px; height: 18px; margin: 0; accent-color: var(--fill); }
+/* 角色設定裡關掉的「TA 自己會做的事」（2026-12-17） */
+.pv-own { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; margin: 6px 0 0 56px; font-size: 12px; line-height: 1.6; color: var(--sub); }
+.pv-own span { min-width: 0; flex: 1 1 160px; }
+.pv-own-go { min-height: 44px; padding: 0 2px; font-size: 12.5px; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 
 /* 開關 */
 .pv-sw { width: 52px; height: 32px; flex: none; border-radius: 16px; padding: 3px; background: var(--well); box-shadow: inset 0 0 0 1px var(--wk-line-2, var(--line)); transition: background var(--wk-t-fast, 160ms) var(--ease); }
@@ -173,7 +177,7 @@
   .pv-mode { padding: 12px; gap: 9px; }
   .pv-times { gap: 8px; }
   .pv-times input { padding-inline: 5px; }
-  .pv-usage,.pv-rd { margin-left: 0; }
+  .pv-usage,.pv-rd,.pv-own { margin-left: 0; }
   .pv-moon { display: none; }
 }
 /* 暫停所有自主活動（最上面）：沒暫停是一張安靜的卡＋主要按鈕；暫停中換成強調色的邊、列出每一項暫停前後，按「恢復」。 */

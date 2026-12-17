@@ -136,9 +136,11 @@
       }
       else if (b.indexOf('平常的情緒（') === 0) C.MOODS.forEach(function (x) { var q = b.match(new RegExp(reEsc(x[1]) + ' (\\d+)')); if (q) d.mood[x[0]] = +q[1]; });
       else if (b.indexOf('自己會做的事：') === 0) {
+        // 這段只是提示詞；真正的開關讀角色資料（rebuild 最後的 C.autoFromData）。舊版的免打擾那句是固定的「22:00 到 08:00」，兩種都認得
         hasAuto = true;
-        d.dnd = /；22:00 到 08:00 不主動打擾對方$/.test(rest);
-        var names = rest.replace(/；22:00 到 08:00 不主動打擾對方$/, '').split('、');
+        var tail = [C.DND_TXT, C.DND_OLD].filter(function (t) { return rest.slice(-t.length) === t; })[0] || '';
+        d.dnd = !!tail; d.dndOld = tail === C.DND_OLD;
+        var names = rest.slice(0, rest.length - tail.length).split('、');
         C.AUTO.forEach(function (x) { d.auto[x[0]] = names.indexOf(x[1]) >= 0; });
       }
       else if (b.indexOf('社交帳號：') === 0) rest.split('；').forEach(function (p) {
@@ -195,15 +197,19 @@
     if (typeof p.empathy === 'number') d.dims.stab = cl(50 + (p.empathy - 55 - (has('溫柔') ? 15 : 0) + (has('毒舌') ? 10 : 0)) / 0.3);
     // 補充設定：創建時寫的那一段能讀回來就讀回來；整段對得起來才算數，不然原文整段留著
     var ex = String(dt.systemExtra || '');
+    // 「TA 自己會做的事」「免打擾」照角色資料（後端真的在用的）；提示詞那段只用來判斷整段補充設定讀不讀得回來。
+    // 整段讀得回來（xMode ''）：之後存檔時那一行照真的開關重寫；讀不回來（delta）：先換成真的開關再記 xBase，沒改到就不會多接一行
     if (ex.indexOf(C.EXTRA_HEAD + '\n') === 0) {
       var left = parseExtra(ex.slice(C.EXTRA_HEAD.length + 1), d);
       var again = withD(d, function () { return C.EXTRA_HEAD + '\n' + C.extraList(d).join('\n'); });
-      if (!left.length && again === ex) { d.xMode = ''; d.xKeep = ''; }
-      else { d.xMode = 'delta'; d.xKeep = ex; d.xBase = withD(d, function () { return C.extraList(d); }); }
+      var same = again === ex || (d.dndOld && again.split(C.DND_TXT).join(C.DND_OLD) === ex);
+      delete d.dndOld;
+      if (!left.length && same) { d.xMode = ''; d.xKeep = ''; C.autoFromData(d, dt); }
+      else { C.autoFromData(d, dt); d.xMode = 'delta'; d.xKeep = ex; d.xBase = withD(d, function () { return C.extraList(d); }); }
     } else if (ex) {
-      d.xMode = 'delta'; d.xKeep = ex; d.xBase = withD(d, function () { return C.extraList(d); });
+      C.autoFromData(d, dt); d.xMode = 'delta'; d.xKeep = ex; d.xBase = withD(d, function () { return C.extraList(d); });
     } else {
-      d.xMode = 'delta'; d.xKeep = ''; d.xBase = withD(d, function () { return C.extraList(d); });
+      C.autoFromData(d, dt); d.xMode = 'delta'; d.xKeep = ''; d.xBase = withD(d, function () { return C.extraList(d); });
     }
     return d;
   }
@@ -215,6 +221,7 @@
     var was = d.proactive === 'off' ? 0 : d.proactive === 'low' ? 2 : d.proactive === 'high' ? C.HIGH_CAP : d.proactive === 'custom' ? +d.cap : 4, now = dt.proactiveOff ? 0 : +dt.proactiveDailyCap || 4;
     if (was !== now) { d.proactive = pr.proactive; if (pr.cap) d.cap = pr.cap; }
     if (dt.speech && typeof dt.speech.callUser === 'string') d.callUser = dt.speech.callUser;
+    C.autoFromData(d, dt);   // 「允許來電」也能在「誰可以主動找你」改；建立時的草稿（改版前預設不打電話）不算數，照角色資料
     return d;
   }
 
@@ -292,7 +299,12 @@
     if (E.damaged) C.toast('角色草稿校驗失敗，已保留原檔，請核對後再編輯');
     E.baseSnap = snap(d); E.baseP = payloadOf(d);
     E.d = clone(d); E.d.id = d.id;
-    if (!locked && !E.damaged && rec && rec.wip && (!Object.hasOwn(rec,'wipOwner') || rec.wipOwner === E.owner)) { var w = C.normalize(clone(rec.wip)); if (snap(w) !== E.baseSnap) { E.d = w; E.resumed = true; } }
+    if (!locked && !E.damaged && rec && rec.wip && (!Object.hasOwn(rec,'wipOwner') || rec.wipOwner === E.owner)) {
+      var w = C.normalize(clone(rec.wip));
+      // 改版前留下的未儲存修改：那時這幾個開關沒有作用，照角色資料，免得一存就悄悄改掉 TA 的行為
+      if (rec.wip.autoReal !== 1) { w.auto = clone(d.auto); w.dnd = d.dnd; }
+      if (snap(w) !== E.baseSnap) { E.d = w; E.resumed = true; }
+    }
     E.dirty = snap(E.d) !== E.baseSnap;
     S.edit = E; S.d = E.d;
     return E;
@@ -387,7 +399,10 @@
       case 'rel': return [r.k === 'custom' ? one(d.relText, 16) || '自訂關係' : r.family ? '家人' + (d.relText ? '：' + one(d.relText, 12) : '') : r.n, '養成模式' + (d.growth ? '開' : '關'), d.circle.length && '身邊的人 ' + d.circle.length + ' 位'].filter(Boolean).join('・');
       case 'habit': return d.interests.slice(0, 3).join('、') || '作息、喜歡與不喜歡、雷點';
       case 'emo': return d.showMood ? '聊天室會顯示 TA 的心情' : '聊天室不顯示 TA 的心情';
-      case 'auto': return '主動傳訊息：' + (d.proactive === 'off' ? '關閉' : d.proactive === 'low' ? '偶爾' : d.proactive === 'high' ? '高頻率（會員）' : d.proactive === 'custom' ? '每天最多 ' + d.cap + ' 次' : '一般');
+      case 'auto':
+        L = C.AUTO.filter(function (x) { return x[0] !== 'shopping' && d.auto[x[0]] === false; }).map(function (x) { return x[1].replace(/^主動/, ''); });
+        return ['主動傳訊息：' + (d.proactive === 'off' ? '關閉' : d.proactive === 'low' ? '偶爾' : d.proactive === 'high' ? '高頻率（會員）' : d.proactive === 'custom' ? '每天最多 ' + d.cap + ' 次' : '一般'),
+          L.map(function (x) { return '不' + x; }).join('、'), d.dnd === false && '睡覺時間也可能找你'].filter(Boolean).join('・');
       case 'social': return [d.social.nick, d.social.id && '@' + d.social.id].filter(Boolean).join(' ') || '朋友圈的名字、帳號、簽名';
       case 'world': return (C.WORLDS.filter(function (w) { return w[0] === d.world; })[0] || C.WORLDS[0])[1];
       case 'ooc': L = d.rules.filter(function (x) { return String(x || '').trim(); }).length; return [d.opening.trim() ? '第一句話：' + one(d.opening, 12) : '沒有寫第一句話', L && '核心規則 ' + L + ' 條'].filter(Boolean).join('・');
@@ -518,7 +533,7 @@
       backup: '<button type="button" class="cr-btn ce-b" data-act="draft-download">下載表單草稿</button>',
       pill: '<button type="button" class="cr-pill p ce-pill" data-act="esave"' + (busy ? ' disabled' : '') + '>' + (busy ? '儲存中…' : '儲存') + '</button>',
       after: function (k) {
-        if (k === 'auto') return '<p class="cr-hint ce-left">「關閉主動訊息」跟角色設定頁的「讓 TA 主動找你」、設定 → 陪伴與聊天 →「誰可以主動找你」是同一個開關；那一頁還可以選「只有我主動聊過的角色」才會主動找你。</p>';
+        if (k === 'auto') return '<p class="cr-hint ce-left">「關閉主動訊息」跟角色設定頁的「讓 TA 主動找你」、設定 → 陪伴與聊天 →「誰可以主動找你」是同一個開關；那一頁還可以選「只有我主動聊過的角色」才會主動找你。「主動打電話」跟那一頁每位角色的「允許來電」也是同一個。按「儲存修改」之後才生效。</p>';
         if (k !== 'ooc' || S.d.xMode !== 'delta' || !(String(S.d.xKeep || '').trim() || String(E.base.xKeep || '').trim())) return '';
         return '<div class="cr-card"><label class="cr-f"><span>原本的補充設定（原文）</span><textarea class="cr-in" data-f="xKeep" rows="6" maxlength="12000">' + esc(S.d.xKeep || '') + '</textarea>' +
           '<p class="cr-hint">這是 TA 建立時就帶著的一段設定，沒辦法拆回上面的欄位，所以整段放在這裡。TA 聊天時會照著演；你在其他欄位新填的內容會接在它後面，兩邊不一樣時以新填的為準。</p></label></div>';

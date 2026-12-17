@@ -24907,11 +24907,30 @@ function ywTLView(d) {
   if (cut.clean) return { timeline: cut.nodes, from: "background", background: cut.body };
   return { timeline: [], from: null, background: bg };
 }
+/* 建角「TA 自己會做的事」接到真的後端（2026-12-17，os/create.js 的 toPayload 寫、os/create-edit.js 讀回）：
+   data.autoOff＝{ share?, music?, moments?, diary?, world? }，只存「關掉」的那幾項（true）；沒有這個欄位＝跟以前一樣全部照常。
+     share：主動找你時不挑「分享生活」類話題（今天的小事、現在在做什麼、昨晚的夢）—— PeA
+     music：回覆裡不傳歌（music 動作）—— 回覆動作迴圈＋oRA 提示
+     moments：不自己發朋友圈 —— ywMomentAuthor（排程的 char_post、朋友圈 App 的自動發文都問它）
+     diary：不再寫新的日記（已經寫好的照樣看得到）—— sm／Eb／ywTpDiaryDue
+     world：主動找你時不聊新霓市新聞 —— PeA
+   data.proactiveCallOff（既有）＝不主動打電話；data.quietOff＝你睡覺的時段（zE 學到的作息或手動 sleepStart／End）也可能主動找你；
+   data.busyReplies（既有）＝忙的時候晚點回（_FA）。全域的「暫停所有自主活動」與「誰可以主動找你」永遠優先，這些開關只會再少做、不會多做。 */
+const ywAutoKeys = ["share", "music", "moments", "diary", "world"];
+function ywAutoOffN(x) {
+  if (!x || typeof x !== "object" || Array.isArray(x)) return void 0;
+  const o = {};
+  for (const k of ywAutoKeys) if (x[k] === true) o[k] = true;
+  return Object.keys(o).length ? o : void 0;
+}
+function ywAutoOff(ch, k) { return ch?.data?.autoOff?.[k] === true; }
+// 這位角色的「睡覺時段」：quietOff 的角色沒有（回 null），其他照 zE
+function ywSleepOf(e, ch, hours) { return ch?.data?.quietOff === true ? null : hours ?? zE(e); }
 function Q7(e) {
   return { id: String(e.id), kind: e.kind, name: String(e.name), avatar: e.avatar ?? null, data: BS(ywKinFix(e.id, st(e.data, {}))), wallet: Number(e.wallet), pinned: !!e.pinned, createdAt: Number(e.created_at) };
 }
 function BS(e) {
-  return { memoryPrefs: e.memoryPrefs && typeof e.memoryPrefs == "object" ? { longTerm: e.memoryPrefs.longTerm !== false, prefs: e.memoryPrefs.prefs !== false, share: e.memoryPrefs.share === true, sensitive: e.memoryPrefs.sensitive !== false, trace: e.memoryPrefs.trace !== false } : void 0, relation: e.familyLock === true && !ywKinRelOk(e.relation) ? "家人" : e.relation ?? "", gender: e.gender ?? "", age: e.age, occupation: e.occupation, appearance: e.appearance ?? "", persona: e.persona ?? "", background: e.background ?? "", timeline: ywTLN(e.timeline), personality: jhA(e.personality), speech: { catchphrases: [], emojis: [], length: "short", callUser: "", notes: "", ...e.speech ?? {} }, voice: { provider: "browser", rate: 1, pitch: 1, ...e.voice ?? {} }, opening: e.opening ?? "", activeness: e.activeness, distilled: e.distilled, anniversaries: e.anniversaries ?? [], frame: e.frame, frameFit: RF(e.frameFit), cover: e.cover, tagline: e.tagline, deepThinking: e.deepThinking ?? false, proactiveOff: e.proactiveOff ?? false, model: e.model, toolsOff: e.toolsOff ?? false, alive: { ...iJ, ...e.alive ?? {} }, nativeLang: ywNL.norm(e.nativeLang), systemExtra: e.systemExtra ? String(e.systemExtra).slice(0, 3e4) : void 0, emotion: { showMood: true, ...e.emotion ?? {} }, attachment: ["secure", "anxious", "avoidant", "disorganized"].includes(e.attachment) ? e.attachment : void 0, growth: { enabled: true, ...e.growth ?? {}, ...e.familyLock === true || e.schoolLock === true && e.gradVer !== true ? { track: "bond" } : {} }, neverDo: uh(e.neverDo, 3, 80), birthday: JhA(e.birthday), zodiac: MB(e.zodiac, 10), district: MB(e.district, 40), tags: e.tags ? { core: uh(e.tags.core, 10, 12), contrast: MB(e.tags.contrast, 40) ?? "" } : void 0, likes: uh(e.likes, 12, 40), dislikes: uh(e.dislikes, 12, 40), landmines: uh(e.landmines, 6, 60), secrets: (Array.isArray(e.secrets) ? e.secrets : []).filter((A) => A && typeof A.text == "string" && A.text.trim()).slice(0, 10).map((A) => ({ text: A.text.trim().slice(0, 600), revealed: !!A.revealed })), routine: uS(e.routine), timezone: MB(e.timezone, 40), economy: e.economy ? { incomeTier: MB(e.economy.incomeTier, 20) ?? "", spending: MB(e.economy.spending, 60) ?? "" } : void 0, circle: (Array.isArray(e.circle) ? e.circle : []).filter((A) => A && typeof A.name == "string" && A.name.trim()).slice(0, 6).map((A) => ({ name: A.name.trim().slice(0, 20), role: String(A.role ?? "").trim().slice(0, 20), personaLine: String(A.personaLine ?? "").trim().slice(0, 80) })), privacyLock: { phone: e.privacyLock?.phone ?? true, diary: e.privacyLock?.diary ?? false }, busyReplies: e.busyReplies === true, homeStyle: GhA.includes(e.homeStyle) ? e.homeStyle : void 0, cohabit: e.cohabit, proactiveDailyCap: typeof e.proactiveDailyCap == "number" && Number.isFinite(e.proactiveDailyCap) ? Math.min(12, Math.max(0, Math.round(e.proactiveDailyCap))) : void 0, pronunciation: Array.isArray(e.pronunciation) ? e.pronunciation.filter((A) => A && typeof A.from == "string" && typeof A.to == "string" && A.from && A.to).map((A) => ({ from: A.from, to: A.to })) : void 0, familyLock: e.familyLock === true || void 0, schoolLock: e.schoolLock === true || void 0, gradVer: e.gradVer === true || void 0, virtualSelf: e.virtualSelf === true || void 0, proactiveCallOff: e.proactiveCallOff === true || void 0, voiceSamples: ywKinList(e.voiceSamples), stage: ywKinStage(e.stage), blocked: ywBlkN(e.blocked), blockedMe: ywBlkN(e.blockedMe), rel: ywRelN(e.rel), visit: ywVisitN(e.visit), saveProfile: ywSaveProfN(e.saveProfile), sandbox: e.sandbox === true || void 0, ...ywVerBS(e) };   // sandbox：新手教學的練習角色（照劇本回覆，見 ywSandboxFor）
+  return { memoryPrefs: e.memoryPrefs && typeof e.memoryPrefs == "object" ? { longTerm: e.memoryPrefs.longTerm !== false, prefs: e.memoryPrefs.prefs !== false, share: e.memoryPrefs.share === true, sensitive: e.memoryPrefs.sensitive !== false, trace: e.memoryPrefs.trace !== false } : void 0, relation: e.familyLock === true && !ywKinRelOk(e.relation) ? "家人" : e.relation ?? "", gender: e.gender ?? "", age: e.age, occupation: e.occupation, appearance: e.appearance ?? "", persona: e.persona ?? "", background: e.background ?? "", timeline: ywTLN(e.timeline), personality: jhA(e.personality), speech: { catchphrases: [], emojis: [], length: "short", callUser: "", notes: "", ...e.speech ?? {} }, voice: { provider: "browser", rate: 1, pitch: 1, ...e.voice ?? {} }, opening: e.opening ?? "", activeness: e.activeness, distilled: e.distilled, anniversaries: e.anniversaries ?? [], frame: e.frame, frameFit: RF(e.frameFit), cover: e.cover, tagline: e.tagline, deepThinking: e.deepThinking ?? false, proactiveOff: e.proactiveOff ?? false, model: e.model, toolsOff: e.toolsOff ?? false, alive: { ...iJ, ...e.alive ?? {} }, nativeLang: ywNL.norm(e.nativeLang), systemExtra: e.systemExtra ? String(e.systemExtra).slice(0, 3e4) : void 0, emotion: { showMood: true, ...e.emotion ?? {} }, attachment: ["secure", "anxious", "avoidant", "disorganized"].includes(e.attachment) ? e.attachment : void 0, growth: { enabled: true, ...e.growth ?? {}, ...e.familyLock === true || e.schoolLock === true && e.gradVer !== true ? { track: "bond" } : {} }, neverDo: uh(e.neverDo, 3, 80), birthday: JhA(e.birthday), zodiac: MB(e.zodiac, 10), district: MB(e.district, 40), tags: e.tags ? { core: uh(e.tags.core, 10, 12), contrast: MB(e.tags.contrast, 40) ?? "" } : void 0, likes: uh(e.likes, 12, 40), dislikes: uh(e.dislikes, 12, 40), landmines: uh(e.landmines, 6, 60), secrets: (Array.isArray(e.secrets) ? e.secrets : []).filter((A) => A && typeof A.text == "string" && A.text.trim()).slice(0, 10).map((A) => ({ text: A.text.trim().slice(0, 600), revealed: !!A.revealed })), routine: uS(e.routine), timezone: MB(e.timezone, 40), economy: e.economy ? { incomeTier: MB(e.economy.incomeTier, 20) ?? "", spending: MB(e.economy.spending, 60) ?? "" } : void 0, circle: (Array.isArray(e.circle) ? e.circle : []).filter((A) => A && typeof A.name == "string" && A.name.trim()).slice(0, 6).map((A) => ({ name: A.name.trim().slice(0, 20), role: String(A.role ?? "").trim().slice(0, 20), personaLine: String(A.personaLine ?? "").trim().slice(0, 80) })), privacyLock: { phone: e.privacyLock?.phone ?? true, diary: e.privacyLock?.diary ?? false }, busyReplies: e.busyReplies === true, autoOff: ywAutoOffN(e.autoOff), quietOff: e.quietOff === true || void 0, homeStyle: GhA.includes(e.homeStyle) ? e.homeStyle : void 0, cohabit: e.cohabit, proactiveDailyCap: typeof e.proactiveDailyCap == "number" && Number.isFinite(e.proactiveDailyCap) ? Math.min(12, Math.max(0, Math.round(e.proactiveDailyCap))) : void 0, pronunciation: Array.isArray(e.pronunciation) ? e.pronunciation.filter((A) => A && typeof A.from == "string" && typeof A.to == "string" && A.from && A.to).map((A) => ({ from: A.from, to: A.to })) : void 0, familyLock: e.familyLock === true || void 0, schoolLock: e.schoolLock === true || void 0, gradVer: e.gradVer === true || void 0, virtualSelf: e.virtualSelf === true || void 0, proactiveCallOff: e.proactiveCallOff === true || void 0, voiceSamples: ywKinList(e.voiceSamples), stage: ywKinStage(e.stage), blocked: ywBlkN(e.blocked), blockedMe: ywBlkN(e.blockedMe), rel: ywRelN(e.rel), visit: ywVisitN(e.visit), saveProfile: ywSaveProfN(e.saveProfile), sandbox: e.sandbox === true || void 0, ...ywVerBS(e) };   // sandbox：新手教學的練習角色（照劇本回覆，見 ywSandboxFor）
 }
 // 拉黑（2026-12）：blocked＝你把 TA 拉黑（TA 的訊息、主動來找你都收不到，你也傳不出去）；blockedMe＝TA 把你拉黑（block_user 工具，到 until 自動解除；
 // 這段時間你傳的訊息會被拒收）。兩個都只能從專用的路由或工具改，PUT /api/characters/:id 會把它們拿掉。
@@ -25072,10 +25091,14 @@ function ywInitView(e) {
     const nextAt=next && next>at && !ywQuietEnd(quiet,new Date(next)) ? next : null;
     return {id:c.id,name:c.name,avatar:c.avatar??null,kind:c.kind,allow:!d.proactiveOff,
       cap,capEff,still:d.activeness===0,callOff:d.proactiveCallOff===true,chatted,ok,
+      autoOff:Object.keys(ywAutoOffN(d.autoOff)||{}),quietOff:d.quietOff===true,busyReplies:d.busyReplies===true,
       why:st0.ok ? rel?"rel":"" : st0.why,rel,visit:ywVisitCfg(c).freq,
       used,remaining,nextAt,voiceAllowed:!!rs.voice};
   });
+  // sleep：你睡覺的時段（zE：學到的作息或手動設定），沒關「免打擾」的角色這段時間不主動找你（建角頁、角色設定照這個寫）
+  const sl=zE(e);
   return {mode,chars,capDefault:T.dailyCap,capMax:T.dailyCapMax,freeMax:YW_PRO_FREE_MAX,
+    sleep:{start:sl.start,end:sl.end,source:sl.source},
     aiChats:u.aiChats!==false,now:at,quiet:{...quiet,active:!!until,until:Number.isFinite(until)?until:null},
     pause:{paused:ywPaused(e),at:ywPausedAt(e)||null}};
 }
@@ -32946,7 +32969,8 @@ function ywNextContact(e,role,state,t,explicitMinutes,missing) {
   const n=e.data.tuning.proactive, a=S1.multiplier(e,A,missing?.motivation);
   const r=mpA(i,(state??HC(e,A)).unanswered,n,e.rand)*(Number.isFinite(a)&&a>0 ? a : 1);
   // 補排時只需從近兩週的訊息推算一次作息。單次重排仍即時讀取。
-  const g = missing ? (missing.rhythm ??= zE(e)) : zE(e);
+  // quietOff（建角「免打擾」關掉）：這位角色不避開你睡覺的時段；你在「誰可以主動找你」設的安靜時段（q）照樣避開
+  const g = ywSleepOf(e, role, missing ? (missing.rhythm ??= zE(e)) : void 0);
   const delay = explicitMinutes ?? globalThis.WarmthExtras?.delay(A,r,e.rand) ?? r;
   let I = new Date(e.now().getTime() + delay * 6e4);
   if (t && I.getTime()<t) I = new Date(t + e.rand()*n.morningGreetingSpreadMin*6e4);
@@ -32954,12 +32978,12 @@ function ywNextContact(e,role,state,t,explicitMinutes,missing) {
   // 也避免反覆重排。若全天沒有交集，隔天再核對作息，送出時仍檢查即時設定。
   const q = missing ? (missing.quiet ??= ywQuietHours(e)) : ywQuietHours(e), start = I.getTime();
   if (q.invalid) return null;
-  I = ppA(I,g.start,g.end,n.morningGreetingSpreadMin,e.rand);
+  if (g) I = ppA(I,g.start,g.end,n.morningGreetingSpreadMin,e.rand);
   for (let step=0;step<4;step++) {
     const end=ywQuietEnd(q,I);
-    if (!end && !d$(I,g.start,g.end)) return Number.isFinite(I.getTime()) ? I.getTime() : null;
+    if (!end && !(g && d$(I,g.start,g.end))) return Number.isFinite(I.getTime()) ? I.getTime() : null;
     if (I.getTime()-start>864e5) break;
-    I=ppA(end ? new Date(end) : I,g.start,g.end,0,()=>0);
+    I=g ? ppA(end ? new Date(end) : I,g.start,g.end,0,()=>0) : new Date(end);
   }
   // 合併起來一整天都不能發訊息。只在使用者指定的靜音時段外複查，避免同時喚醒所有人。
   const check=new Date(start);
@@ -33168,7 +33192,9 @@ async function PeA(e, A, t) {
     const f = ASA(e, A);
     f && a.push({ kind: "news", seed: f });
   }
-  return a;
+  // 建角「TA 自己會做的事」（data.autoOff）：關掉「主動分享生活」不挑今天的小事、現在在做什麼、昨晚的夢；關掉「參與世界事件」不聊城市新聞
+  const role = zA(e.db, A), noShare = ywAutoOff(role, "share"), noWorld = ywAutoOff(role, "world");
+  return noShare || noWorld ? a.filter((x) => !(noShare && (x.kind === "share" || x.kind === "schedule" || x.kind === "dream")) && !(noWorld && x.kind === "news")) : a;
 }
 const ywPushKey = "yw_push_promised";
 function ywPushPrepare(e, o10) {
@@ -33192,9 +33218,9 @@ function ywPushPrepare(e, o10) {
       let g = null;
       try {
         e.now = () => new Date(j.run_at);
-        const hours = zE(e);
+        const hours = ywSleepOf(e, c);
         const booked = out.filter(x=>x.kind==="message" && j.run_at-x.at<WeA).length;
-        if (!d$(e.now(),hours.start,hours.end)) g = Dc(e,c.id,undefined,undefined,booked);
+        if (!hours || !d$(e.now(),hours.start,hours.end)) g = Dc(e,c.id,undefined,undefined,booked);
       } catch (x) {
         g = null;
       } finally {
@@ -33225,12 +33251,12 @@ function ywPushDeliver(e, id) {
 // 排程和離線推送回來後的補送走同一條路。推送只是預告，不能越過最新權限或上限。
 async function zeA(e, A, t = "", promised = false) {
   if (!ip(e,A) || ywContacting.get(e.db)?.has(A)) return false;
-  const n = e.data.tuning.proactive, s = HC(e,A), a = e.now(), hours = zE(e);
+  const n = e.data.tuning.proactive, s = HC(e,A), a = e.now(), hours = ywSleepOf(e, zA(e.db,A));
   const recent = () => {
     const at = HC(e,A).lastUserAt;
     return at && e.now().getTime()-at < n.skipIfUserActiveWithinMin*6e4;
   };
-  if (recent() || d$(a,hours.start,hours.end)) return ur(e,A), false;
+  if (recent() || hours && d$(a,hours.start,hours.end)) return ur(e,A), false;
   const gate = Dc(e,A);
   if (!gate.ok) return ur(e,A,gate.retryAt), false;
   const ticket = ywBeginContact(e,A);
@@ -33241,8 +33267,8 @@ async function zeA(e, A, t = "", promised = false) {
     const valid=ywRecallGuard(e.db,A);
     const topics = await PeA(e,A,s);
     if (!valid() || !ticket.current(true) || recent()) return false;
-    const now=e.now(), wake=zE(e), c=ip(e,A), role=ywContactRole(e,A);
-    if (!role || !c || d$(now,wake.start,wake.end)) return false;
+    const now=e.now(), c=ip(e,A), role=ywContactRole(e,A), wake=ywSleepOf(e,role);
+    if (!role || !c || wake && d$(now,wake.start,wake.end)) return false;
     const state = VeA(e,A);
     const choices = topics.filter(f=>(!promised || f.kind!=="pet") && ZF({...state,topic:f.kind,seed:f.seed},n).ok);
     const C = ypA(choices,{...n.topicWeights,pet:e.data.tuning.pet.remind.topicWeight},e.rand);
@@ -33973,7 +33999,8 @@ function ywMomentActive(e, epoch, signal) {
 }
 function ywMomentAuthor(e, id) {
   const ch=zA(e.db,id);
-  if (!ch || globalThis.YWMomentsFeed?.includesCharacter?.(ch)===false || ywInitOff(e,ch) || ywRelOff(e,ch,'proactive') || ywRelFeedOff(e,ch)) return null;
+  // ywAutoOff：建角／角色設定裡關掉「發布朋友圈」的角色（2026-12-17）
+  if (!ch || globalThis.YWMomentsFeed?.includesCharacter?.(ch)===false || ywInitOff(e,ch) || ywRelOff(e,ch,'proactive') || ywRelFeedOff(e,ch) || ywAutoOff(ch,'moments')) return null;
   return ch;
 }
 async function EtA(e) {
@@ -34899,7 +34926,7 @@ function sc(e, A, t, batchReview=false) {
   if (t.data && Object.hasOwn(t.data,"memoryPrefs") &&
       JSON.stringify(i.data.memoryPrefs)!==JSON.stringify(n.memoryPrefs)) ywMemoryChanged(e,A);
   const s = t.kind !== void 0 && t.kind !== i.kind;
-  if (!batchReview && (s || t.data && ["rel","blocked","blockedMe","proactiveOff","proactiveCallOff","proactiveDailyCap","activeness"].some(k=>Object.hasOwn(t.data,k)))) ywReviewContacts(e,A);
+  if (!batchReview && (s || t.data && ["rel","blocked","blockedMe","proactiveOff","proactiveCallOff","proactiveDailyCap","activeness","autoOff","quietOff"].some(k=>Object.hasOwn(t.data,k)))) ywReviewContacts(e,A);
   return s && hg(t.kind) && h7(e, A), (t.data?.activeness !== void 0 || t.data?.personality || s && hg(i.kind)) && ur(e, A), zA(e.db, A);
 }
 function CMA(e, A) {
@@ -36232,6 +36259,7 @@ async function ywSchedView(e,id,lock,regen,signal,request={}) {
   const pad=n=>String(n).padStart(2,"0");
   return {
     id:ch.id,name:ch.name,avatar:ch.avatar ?? null,kind:ch.kind,timezone:ch.data.timezone || null,
+    busyReplies:ch.data.busyReplies===true,   // 忙的時候晚點回（_FA）；Schedule 頁的開關與「忙，回覆會晚一點」文案照這個
     routine:locked ? null : ch.data.routine || null, ai:e.llm.get({characterId:id}).name!=="mock",
     date:Ye(now),tomorrowDate:Ye(tmr),clock:pad(now.getHours())+":"+pad(now.getMinutes()),
     weekday:now.getDay(), locked, today,tomorrow:tomorrow.length ? tomorrow : null,now:fg(today,now)?.time ?? null,
@@ -37229,6 +37257,7 @@ async function ywTpRetry(e, ch, block, date) {
     const o = e.db.get("SELECT data FROM daily WHERE date = ? AND kind = 'diary' AND ref = ?", date, id);
     return !o || TP.diarySrc(st(o.data, null)) !== "ai";
   };
+  if (block === "diary" && ywAutoOff(ch, "diary")) return { status: "off" };
   if (!tpl()) return { status: "already" };
   return TP.once(e.db, `phone-retry:${id}:${block}:${block === "diary" ? date : today}`, async () => {
     if (!tpl()) return { status: "already" };
@@ -39618,7 +39647,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
     // 自主開場不能代替使用者預約提醒或執行額外的影像生成。
     if (contact && (hA.type === "remind" || hA.type === "photo")) continue;
     const mA = sRA[hA.type];
-    if (mA && !ba(e, i.id, mA) || A.turnId && (hA.type === "transfer" || hA.type === "redpacket")) continue;
+    if (mA && !ba(e, i.id, mA) || A.turnId && (hA.type === "transfer" || hA.type === "redpacket") || hA.type === "music" && ywAutoOff(i, "music")) continue;
     const IA = await inA(e, t, i, hA, I, C);
     IA && (nA.push(IA), BA = true);
   }
@@ -40216,9 +40245,13 @@ function aRA(e, A, t, i) {
 【關係事件｜只有你看得到】${n.seed}（這幾輪找一個自然的時機帶出來，不要生硬、不要一次說完；對方現在聊的事比較重要時就先接住對方）`) : "";
 }
 function oRA(e, A) {
-  const t = [];
-  return ba(e, A, "redpacket") || t.push("轉帳、發紅包（transfer／redpacket）"), ba(e, A, "music") || t.push("分享歌曲（music）"), t.length ? `
-你們現在的關係還沒熟到會${t.join("、")}，這輪不要用這些動作，也不要說你轉了錢或傳了歌。` : "";
+  const t = [], music = ba(e, A, "music");
+  ba(e, A, "redpacket") || t.push("轉帳、發紅包（transfer／redpacket）"), music || t.push("分享歌曲（music）");
+  // 建角「推薦音樂」關掉（data.autoOff.music）：不傳歌；對方想聊音樂用文字聊
+  const off = music && ywAutoOff(zA(e.db, A), "music");
+  return (t.length ? `
+你們現在的關係還沒熟到會${t.join("、")}，這輪不要用這些動作，也不要說你轉了錢或傳了歌。` : "") + (off ? `
+你不會自己傳歌給對方：這輪不要用分享歌曲（music）的動作；對方想聊音樂，用文字聊就好。` : "");
 }
 function AnA(e, A, t) {
   return Math.min(t, Math.max(0, Math.round(e * (Number.isFinite(A) && A > 0 ? A : 1))));
@@ -42360,6 +42393,8 @@ async function sm(e, A, t, opt = {}) {
   if (t > s || t === s && n.getHours() < 21) return null;
   const a = zA(e.db, A);
   if (!a || hg(a.kind) || (/* @__PURE__ */ new Date(`${t}T23:59:59`)).getTime() < a.createdAt) return null;
+  // 建角「寫日記」關掉（data.autoOff.diary）：不寫新的日記、不叫模型；已經寫好的上面就回了
+  if (ywAutoOff(a, "diary")) return ywTpNoDiary(t, "off");
   const L = e.llm.get({ characterId: A });
   if (L.name === "mock") return ywTpNoDiary(t, "no-model");
   return TP.once(e.db, `diary:${A}:${t}`, async () => {
@@ -42440,7 +42475,7 @@ function Eb(e, A, t) {
   const i = e.now(), n = Ye(i);
   if (t > n || t === n && i.getHours() < 21) return false;
   const s = zA(e.db, A);
-  return !!s && (/* @__PURE__ */ new Date(`${t}T23:59:59`)).getTime() >= s.createdAt;
+  return !!s && !ywAutoOff(s, "diary") && (/* @__PURE__ */ new Date(`${t}T23:59:59`)).getTime() >= s.createdAt;
 }
 // 最近一篇「該寫了」的日記（今天 21 點以後是今天，不然是昨天）。日記只在點開那一天時才請 AI 寫，
 // 以前清單只列已經寫好的，新角色永遠是空的；現在把這一天也列出來（點開才寫；沒接上 AI 就照實說，不寫示範日記）
@@ -42450,7 +42485,7 @@ function ywTpDiaryDue(e, A) {
 }
 function BRA(e, A) {
   const t = cnA(e, A), lim = e.data.tuning.privacy.listLimit, ds = cRA(e, A, t ? null : lim), due = ywTpDiaryDue(e, A), dates = due && !ds.includes(due) ? [due, ...ds] : ds;
-  return { dates: t ? dates : dates.slice(0, lim), due: due && !ds.includes(due) ? due : null, keys: oc(e), privacy: ac(e, A, "diary"), full: t, opened: t ? [] : om(e, A).opened, ai: e.llm.get({ characterId: A }).name !== "mock" };
+  return { dates: t ? dates : dates.slice(0, lim), due: due && !ds.includes(due) ? due : null, keys: oc(e), privacy: ac(e, A, "diary"), full: t, opened: t ? [] : om(e, A).opened, ai: e.llm.get({ characterId: A }).name !== "mock", off: ywAutoOff(zA(e.db, A), "diary") };
 }
 const ERA = "TA 還不夠了解你，出不了題。先多聊聊，讓 TA 記住一些你的事，再回來試試。";
 function ywQuizFact(row) {
@@ -49944,6 +49979,8 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     const E = await c.req.json().catch(() => null) ?? {}, block = String(E.block ?? ""), today = Ye(Mg(A, id));
     if (!["day", "extra", "schedule", "diary"].includes(block)) return c.json({ error: "沒有這一塊可以重試" }, 400);
     const date = block === "diary" ? String(E.date ?? "") : today;
+    // 建角「寫日記」關掉（data.autoOff.diary）：照實說是設定關的，不是「還不能寫」
+    if (block === "diary" && ywAutoOff(ch, "diary") && !A.db.get("SELECT 1 FROM daily WHERE date = ? AND kind = 'diary' AND ref = ?", date, id)) return c.json({ error: "TA 設定成不寫日記（角色設定 → 自主行為 → 寫日記）。", why: "off", retry: TP.retryState(A.db, id, today) }, 409);
     if (block === "diary" && !Eb(A, id, date)) return c.json({ error: "這天的日記還不能寫" }, 400);
     const lock = ac(A, id, block === "diary" ? "diary" : "phone");
     if (lock.locked) return c.json({ error: "要先問過 TA 才能看", state: lock }, 403);
@@ -49956,6 +49993,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     }
     if (A.llm.get({ characterId: id }).name === "mock") return c.json({ error: "還沒有接上 AI：先到「AI 設定」連一家服務，再回來按重試。", why: "no-model", retry: TP.retryState(A.db, id, today) }, 409);
     const r = await ywTpRetry(A, ch, block, date), retry = TP.retryState(A.db, id, today);
+    if (r.status === "off") return c.json({ error: "TA 設定成不寫日記（角色設定 → 自主行為 → 寫日記）。", why: "off", retry }, 409);
     return r.status === "ok" || r.status === "already" ? c.json({ ok: true, already: r.status === "already", retry }) : r.status === "limit" ? c.json({ error: `今天已經重試 ${TP.MAX_RETRY} 次了，明天會重新生成。`, why: "limit", retry }, 429) : c.json({ error: "AI 這次還是沒有回應，等一下再試一次。", why: "failed", retry }, 502);
   }), i.get("/api/characters/:id/phone/album", (c) => {
     const id = c.req.param("id"), ch = zA(A.db, id);

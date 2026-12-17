@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 /* 誰可以主動找你 · 在真的瀏覽器裡走一遍（Playwright／Chromium，手機 390×844，本機假 AI，不連外）
-   用法：node tools/proactive-test/proactive.e2e.mjs [engine|cloud|ui|pause]（PROACTIVE_SHOTS=資料夾 可以指定截圖位置）
+   用法：node tools/proactive-test/proactive.e2e.mjs [engine|cloud|ui|pause|toggles]（PROACTIVE_SHOTS=資料夾 可以指定截圖位置）
+   第五段 toggles（2026-12-17）：建角的「TA 自己會做的事」、免打擾、忙的時候晚點回，存在角色資料（autoOff／proactiveCallOff／quietOff／busyReplies），
+   後端真的照著做：關掉發朋友圈＝0 個發動態請求、關掉打電話＝0 通來電、關掉分享生活／世界事件＝不挑那些話題、關掉寫日記＝不寫、
+   關掉免打擾＝你睡覺的時段（跨午夜）也排得到；忙碌回覆開著＝忙的時段排一個 busy_reply，關著＝照常回。沒有這些欄位的角色照舊。
    第四段 pause：一鍵暫停所有自主活動（GET／PUT /api/autonomy/pause）：背景 0 請求、ANGEL.NET 與世界頻道不動、TA 的生活停住、
    重新整理和雲端存檔還原後還在、恢復回到暫停前存的樣子、不補發、今天的背景用量＝用量紀錄；手機與 iPad 截圖。
    後端：index.app.js 的 ywInitOf／ywInitJobOff／ywInitSweep、GET／PUT /api/proactive；畫面：os/Proactive.html、角色設定的「主動找你」、串門頁的說明、設定的那一列。
@@ -587,6 +590,192 @@ async function partPause() {
   await ctx.close();
 }
 
+/* ================= 第五段：建角的開關接到真的後端 ================= */
+const POST_MARK = '你想在社群平台發一則動態';
+const inWin = (hm, w) => { const m = (x) => +x.slice(0, 2) * 60 + +x.slice(3, 5); const t = m(hm), a = m(w.start), b = m(w.end); return a <= b ? t >= a && t < b : t >= a || t < b; };
+async function runJobs(p, list) {
+  const now = await p.evaluate(() => YWVecMemApp.now().getTime()), ids = [];   // 照 App 的時間（測試會把時間撥到白天／半夜），不然會被當成過期的工作
+  for (const [cid, type, pl] of list) {
+    const id = 'jt_' + Math.random().toString(36).slice(2); ids.push(id);
+    await run(p, "INSERT INTO jobs(id, type, character_id, run_at, payload, created_at) VALUES(?,?,?,?,?,?)", id, type, cid, now - 1000, JSON.stringify(pl || {}), now);
+  }
+  for (let i = 0; i < 160; i++) {
+    const left = (await sql(p, 'SELECT COUNT(*) n FROM jobs WHERE id IN (' + ids.map(() => '?').join(',') + ") AND status IN ('pending','running')", ...ids))[0].n;
+    if (!left) break;
+    await sleep(500);
+  }
+  await quiet(2500);
+  return sql(p, 'SELECT id, type, character_id cid, status, last_error err FROM jobs WHERE id IN (' + ids.map(() => '?').join(',') + ')', ...ids);
+}
+const freshState = (p, ids) => p.evaluate((ids) => { const db = YWVecMemApp.db; for (const id of ids) { const k = 'pstate:' + id, s = db.getSetting(k, {}) || {}; s.lastUserAt = null; s.unanswered = 0; s.lastProactiveAt = null; s.lastCallAt = null; db.setSetting(k, s); } db.run("DELETE FROM jobs WHERE type = 'proactive_log'"); }, ids);
+async function partToggles() {
+  console.log('\n第五段：建角的「TA 自己會做的事」、免打擾、忙的時候晚點回（後端真的照角色資料做）');
+  const ctx = await newCtx(), p = await ctx.newPage(), errs = []; watchErrs(p, errs);
+  await boot(p);
+  await api(p, '/api/providers', { body: { kind: 'openai', name: '測試用模型', baseUrl: 'https://' + MOCK_HOST + '/v1', apiKey: 'pro-dummy', model: 'pro-model', makeDefault: true } });
+  const open = { proactiveCallOff: false, growth: { enabled: false } };
+  const A = await mkChar(p, '晴川', '溫柔的花店老闆，喜歡分享路上的小事。', open);                                    // 照預設：沒有任何自主行為的欄位
+  const M = await mkChar(p, '夜嵐', '話不多的夜班護理師。', { ...open, autoOff: { moments: true } });               // 不發朋友圈
+  const N = await mkChar(p, '白榆', '熱血的社團學長。', { proactiveCallOff: true, growth: { enabled: false } });     // 不打電話
+  const S = await mkChar(p, '海音', '喜歡看海的研究生。', { ...open, autoOff: { share: true, world: true, diary: true } });   // 不分享生活、不聊新聞、不寫日記
+  const Q = await mkChar(p, '星禾', '夜貓子插畫家。', { ...open, quietOff: true });                                   // 你睡覺的時間也可能找你
+  const chars = [{ key: 'A', tag: '晴川', ...A }, { key: 'M', tag: '夜嵐', ...M }, { key: 'N', tag: '白榆', ...N }, { key: 'S', tag: '海音', ...S }, { key: 'Q', tag: '星禾', ...Q }];
+  const data = async (c) => (await api(p, '/api/characters/' + c.id)).body.data;
+  const dA = await data(A), dS = await data(S);
+  ok(dA.autoOff === undefined && dA.quietOff === undefined && dA.busyReplies === false, '照預設的角色：角色資料裡沒有多出自主行為的欄位', [dA.autoOff, dA.quietOff, dA.busyReplies]);
+  ok(JSON.stringify(dS.autoOff) === JSON.stringify({ share: true, diary: true, world: true }), '關掉的幾項存成 data.autoOff（只存關掉的）', dS.autoOff);
+  const bad = (await api(p, '/api/characters/' + A.id, { method: 'PUT', body: { data: { autoOff: { share: 'yes', music: true, hack: true }, quietOff: 'x' } } })).body.data;
+  ok(JSON.stringify(bad.autoOff) === JSON.stringify({ music: true }) && bad.quietOff === undefined, '寫進來的值會被整理：只留認得的項目、只認 true', [bad.autoOff, bad.quietOff]);
+  await api(p, '/api/characters/' + A.id, { method: 'PUT', body: { data: { autoOff: null } } });
+  ok((await data(A)).autoOff === undefined, '傳 null 就拿掉（回到全部開著）');
+  let v = await view(p);
+  const vc = (c) => v.chars.find((x) => x.id === c.id);
+  ok(JSON.stringify(vc(S).autoOff) === JSON.stringify(['share', 'diary', 'world']) && vc(Q).quietOff === true && vc(N).callOff === true && vc(A).autoOff.length === 0 && vc(A).quietOff === false, '「誰可以主動找你」讀得到每位角色自己的開關', v.chars.map((c) => [c.name, c.autoOff, c.quietOff, c.callOff]));
+  ok(v.sleep && /^\d\d:\d\d$/.test(v.sleep.start) && /^\d\d:\d\d$/.test(v.sleep.end), '「誰可以主動找你」帶著你現在的睡覺時段（建角頁的免打擾照這個寫）', v.sleep);
+
+  // ---- 發朋友圈：關掉的 0 個發動態請求；照預設的照常 ----
+  await run(p, "DELETE FROM posts WHERE author_type = 'character'");
+  let t0 = Date.now();
+  let st = await runJobs(p, [[A.id, 'char_post'], [M.id, 'char_post'], [M.id, 'proactive']]);
+  const postReq = (c) => LLM.reqs.filter((r) => r.at >= t0 && r.raw.indexOf(POST_MARK) >= 0 && r.raw.indexOf(c.name) >= 0).length;
+  const posts = async (c) => (await sql(p, "SELECT COUNT(*) n FROM posts WHERE author_type = 'character' AND author_id = ?", c.id))[0].n;
+  ok(postReq(A) > 0 && await posts(A) > 0, '照預設的角色照常發動態（有發動態的請求、真的發了）', { req: postReq(A), posts: await posts(A) });
+  ok(postReq(M) === 0 && await posts(M) === 0, '關掉「發布朋友圈」：一個發動態的 AI 請求都沒有，也沒有動態', { req: postReq(M), posts: await posts(M) });
+  ok(LLM.reqs.some((r) => r.at >= t0 && r.raw.indexOf('夜嵐') >= 0 && r.raw.indexOf(POST_MARK) < 0), '…其他的事（主動訊息）照常', st.map((j) => j.type + ':' + j.status));
+
+  // ---- 打電話、分享生活／世界事件：白天、亂數固定，讓「會打電話」「挑第一個話題」一定發生 ----
+  await p.evaluate(() => {
+    const app = YWVecMemApp, r0 = Date.now(), t = new Date(r0); t.setHours(14, 0, 0, 0); if (t.getTime() < r0) t.setDate(t.getDate() + 1);
+    const d = t.getTime() - r0, n0 = app.now.bind(app); app.__now0 = app.now; app.__rand0 = app.rand; app.now = () => new Date(n0().getTime() + d); app.rand = () => 0;
+  });
+  await api(p, '/api/characters/' + S.id + '/memories', { body: { content: '我們上次一起去看了海邊的煙火', importance: 4 } });
+  const calls = async (c) => (await sql(p, "SELECT COUNT(*) n FROM collection WHERE kind = 'call' AND json_extract(data, '$.characterId') = ? AND json_extract(data, '$.autonomous') = 1", c.id))[0].n;
+  const logs = async (c) => (await sql(p, "SELECT payload FROM jobs WHERE type = 'proactive_log' AND character_id = ?", c.id)).map((x) => JSON.parse(x.payload));
+  // 一次只跑一位（每小時的總上限也算在 proactive_log 裡），跑之前清掉上一位的紀錄
+  const one = async (c) => {
+    // 時間撥快之後，之前排好的送禮暗示、早安等也會一起到期、先找你（算進最短間隔）：先全部取消，只看這一則主動訊息
+    await run(p, "UPDATE jobs SET status = 'cancelled', last_error = 'test-reset' WHERE status = 'pending' AND type IN (" + INIT.map(() => '?').join(',') + ')', ...INIT);
+    await freshState(p, [c.id]);
+    const jobs = await runJobs(p, [[c.id, 'proactive']]);
+    return { log: await logs(c), jobs: jobs.map((j) => j.status + ':' + (j.err || '')) };
+  };
+  // 亂數固定成很小的值：打電話的骰子一定過（照預設的那位真的打了＝對照），回覆也不會被亂數變成只有動作
+  await p.evaluate(() => { YWVecMemApp.rand = () => 0.02; });
+  const rA = await one(A), rN = await one(N);
+  ok(await calls(A) > 0 && rA.log.some((x) => x.call), '對照：照預設（會打電話）的角色，這時候會直接打給你', { calls: await calls(A), ...rA });
+  ok(await calls(N) === 0 && rN.log.length > 0 && rN.log.every((x) => !x.call), '關掉「主動打電話」：0 通來電，改成傳訊息', { calls: await calls(N), ...rN });
+  // 話題：亂數換三個值，各跑一次；關掉分享生活／世界事件的那位，挑到的永遠不是今天的小事、在做什麼、夢、新聞
+  const topics = { A: [], S: [] };
+  for (const x of [0, 0.5, 0.97]) {
+    await p.evaluate((x) => { YWVecMemApp.rand = () => x; }, x);
+    for (const c of [{ key: 'A', ...A }, { key: 'S', ...S }]) topics[c.key].push(...(await one(c)).log.map((l) => l.topic));
+  }
+  await p.evaluate(() => { YWVecMemApp.rand = () => 0; });
+  ok(topics.S.length === 3 && topics.S.every((t) => !['share', 'schedule', 'dream', 'news'].includes(t)), '關掉「主動分享生活」「參與世界事件」：主動找你時照樣會找，但挑別的話題（問候、你們的回憶），不聊今天的小事、在做什麼、夢、新聞', topics);
+  ok(topics.A.some((t) => t === 'share' || t === 'schedule'), '對照：照預設的角色，同樣的條件會聊今天的小事／在做什麼', topics);
+
+  // ---- 寫日記：關掉的不列「該寫的那天」、重試照實說是設定關的、不叫模型 ----
+  await run(p, 'UPDATE characters SET created_at = ? WHERE id IN (?, ?)', Date.now() - 5 * 864e5, A.id, S.id);
+  const dlA = (await api(p, '/api/characters/' + A.id + '/diary')).body, dlS = (await api(p, '/api/characters/' + S.id + '/diary')).body;
+  ok(!!dlA.due && !dlA.off, '對照：照預設的角色有一篇「該寫了」的日記', { due: dlA.due, off: dlA.off });
+  ok(dlS.off === true && !dlS.due && dlS.dates.length === 0, '關掉「寫日記」：日記本照實標著「不寫」，沒有該寫的那天', { due: dlS.due, off: dlS.off, dates: dlS.dates });
+  t0 = Date.now();
+  const rs = await api(p, '/api/characters/' + S.id + '/phone/retry', { body: { block: 'diary', date: dlA.due } });
+  ok(rs.status === 409 && rs.body.why === 'off' && /不寫日記/.test(rs.body.error), '在 TA 的手機按「重寫日記」：照實說是設定關的', rs);
+  const de = (await api(p, '/api/characters/' + S.id + '/diary?date=' + dlA.due)).body;
+  ok(!de.entry, '直接讀那天的日記：沒有寫', de);
+  await quiet(1500);
+  ok(!LLM.reqs.some((r) => r.at >= t0 && r.raw.indexOf('海音') >= 0 && /日記/.test(r.raw)), '…而且沒有送出任何寫日記的 AI 請求', LLM.reqs.filter((r) => r.at >= t0).map((r) => r.raw.slice(0, 120)));
+
+  // ---- 免打擾：你睡覺的時段（跨午夜）。照預設的排到醒來之後；關掉的排得到夜裡，夜裡到期也真的會找你 ----
+  v = await view(p);
+  const win = v.sleep;
+  ok(win.start > win.end, '（準備）睡覺時段跨過午夜', win);
+  await p.evaluate(() => {
+    const app = YWVecMemApp, r0 = Date.now(), t = new Date(r0); t.setHours(1, 0, 0, 0); if (t.getTime() < r0) t.setDate(t.getDate() + 1);
+    const d = t.getTime() - r0, n0 = app.__now0.bind(app); app.now = () => new Date(n0().getTime() + d);
+  });
+  await freshState(p, [A.id, Q.id]);
+  await run(p, "UPDATE jobs SET status = 'cancelled', last_error = 'test-reset' WHERE status = 'pending' AND type = 'proactive'");
+  await setPro(p, { mode: 'all' });   // 重新核對名單＋補排下一次主動訊息（ywInitSweep → M1 → ywNextContact）
+  const next = async (c) => { const r = (await sql(p, "SELECT run_at FROM jobs WHERE type = 'proactive' AND status = 'pending' AND character_id = ?", c.id))[0]; return r ? await p.evaluate((t) => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }, r.run_at) : null; };
+  const nA = await next(A), nQ = await next(Q);
+  ok(nA && !inWin(nA, win), '照預設：凌晨一點排下一次主動訊息，排到你醒來之後', { next: nA, win });
+  ok(nQ && inWin(nQ, win), '關掉免打擾：凌晨一點排的下一次就在夜裡（跨午夜的時段也照算）', { next: nQ, win });
+  await run(p, "UPDATE jobs SET status = 'cancelled', last_error = 'test-reset' WHERE status = 'pending' AND type = 'proactive'");
+  await freshState(p, [A.id, Q.id]);
+  await run(p, "UPDATE jobs SET status = 'cancelled', last_error = 'test-reset' WHERE status = 'pending' AND type IN (" + INIT.map(() => '?').join(',') + ')', ...INIT);
+  const said = async (c) => (await sql(p, "SELECT COUNT(*) n FROM messages WHERE conversation_id = ? AND sender = ?", c.conv, c.id))[0].n;
+  const sA0 = await said(A), sQ0 = await said(Q);
+  st = await runJobs(p, [[A.id, 'proactive']]);
+  await freshState(p, [Q.id]);   // 一次一位（每小時的總上限）
+  st = st.concat(await runJobs(p, [[Q.id, 'proactive']]));
+  ok(await said(A) === sA0 && (await logs(A)).length === 0, '照預設：夜裡到期的主動訊息不送（延到醒來之後）', { n: await said(A) - sA0, st });
+  ok(await said(Q) > sQ0, '關掉免打擾：夜裡到期的主動訊息照送', { n: await said(Q) - sQ0, st });
+  // 你自己設的安靜時段（「誰可以主動找你」）照樣優先
+  await setPro(p, { quiet: { enabled: true, start: '00:00', end: '06:00' } });
+  await run(p, "UPDATE jobs SET status = 'cancelled', last_error = 'test-reset' WHERE status = 'pending' AND type = 'proactive'");
+  await freshState(p, [Q.id]);
+  await setPro(p, { mode: 'all' });
+  const nQ2 = await next(Q);
+  ok(nQ2 && nQ2 >= '06:00', '你自己設的安靜時段照樣優先：關掉免打擾的角色也排在安靜時段之後', nQ2);
+  await setPro(p, { quiet: { enabled: false } });
+
+  // ---- 忙的時候晚點回 ----
+  await p.evaluate(() => { const app = YWVecMemApp; app.now = app.__now0; });
+  const B1 = await mkChar(p, '沐言', '上班族工程師。', { busyReplies: true });
+  const B0 = await mkChar(p, '安然', '上班族設計師。');
+  const busyDay = [{ time: '00:00', activity: '上班開會', place: '公司', mood: '專心', busy: true }];
+  await p.evaluate(([ids, slots]) => { const app = YWVecMemApp, d = app.now(), pad = (v) => String(v).padStart(2, '0'), date = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); for (const id of ids) app.db.run("INSERT OR REPLACE INTO daily(date, kind, ref, data) VALUES(?, 'schedule', ?, ?)", date, id, JSON.stringify(slots)); }, [[B1.id, B0.id], busyDay]);
+  const sch1 = (await api(p, '/api/characters/' + B1.id + '/schedule')).body, sch0 = (await api(p, '/api/characters/' + B0.id + '/schedule')).body;
+  ok(sch1.busyReplies === true && sch0.busyReplies === false, '行程 API 帶著「忙的時候晚點回」開了沒', [sch1.busyReplies, sch0.busyReplies]);
+  const busyJobs = async (c) => (await sql(p, "SELECT payload FROM jobs WHERE type = 'busy_reply' AND status = 'pending'")).filter((j) => JSON.parse(j.payload).conversationId === c.conv).length;
+  const replies = async (c, since) => (await sql(p, "SELECT COUNT(*) n FROM messages WHERE conversation_id = ? AND sender = ? AND created_at >= ?", c.conv, c.id, since))[0].n;
+  t0 = Date.now();
+  await api(p, '/api/conversations/' + encodeURIComponent(B1.conv) + '/messages', { body: { text: '在忙嗎？' } });
+  await api(p, '/api/conversations/' + encodeURIComponent(B0.conv) + '/messages', { body: { text: '在忙嗎？' } });
+  for (let i = 0; i < 60; i++) { if (await replies(B0, t0) > 0) break; await sleep(250); }
+  await quiet(1500);
+  ok(await busyJobs(B1) === 1 && await replies(B1, t0) === 0, '開著「忙的時候晚點回」：忙的時段先已讀，排了一個晚點回的工作（busy_reply）', { jobs: await busyJobs(B1), replies: await replies(B1, t0) });
+  ok(await busyJobs(B0) === 0 && await replies(B0, t0) > 0, '關著（預設）：忙的時段也照常馬上回，沒有 busy_reply', { jobs: await busyJobs(B0), replies: await replies(B0, t0) });
+  await p.evaluate(() => { const app = YWVecMemApp; app.rand = app.__rand0; });
+
+  // ---- TA 的一天（Schedule 頁）：開關與文案 ----
+  await p.evaluate((id) => sessionStorage.setItem('warmth.schedule.char', id), B0.id);
+  const sf = await page(p, 'Schedule.html');
+  await sf.waitForSelector('#sd-busy-on', { timeout: 15000 }); await sleep(400);
+  const ui = () => sf.evaluate(() => ({ sw: document.querySelector('#sd-busy-on').getAttribute('aria-checked'), tag: (document.querySelector('#sd-now .sd-busy') || {}).textContent || '', line: [...document.querySelectorAll('#sd-line .sd-busy')].map((e) => e.textContent), foot: document.querySelector('#sd-foot').textContent, h: document.querySelector('#sd-busy-on').getBoundingClientRect().height, over: document.querySelector('#sd-scroll').scrollWidth > document.querySelector('#sd-scroll').clientWidth + 1 }));
+  let u = await ui();
+  ok(u.sw === 'false' && u.tag === '忙碌中（仍會照常回覆）' && !/回覆會慢|會晚一點/.test(u.foot + u.line.join('')), 'TA 的一天：關著的時候寫「忙碌中（仍會照常回覆）」，不說回覆會慢', u);
+  ok(!u.over, 'TA 的一天：沒有左右溢出', u);
+  await sf.evaluate(() => document.querySelector('#sd-reply').scrollIntoView({ block: 'center' }));
+  await shot(p, 'schedule-busy-off');
+  await sf.click('#sd-busy-on');
+  for (let i = 0; i < 40; i++) { if ((await data(B0)).busyReplies === true) break; await sleep(200); }
+  await sleep(300);
+  u = await ui();
+  ok((await data(B0)).busyReplies === true && u.sw === 'true' && u.tag === '忙，回覆會晚一點', 'TA 的一天：打開開關就存進角色資料，文案改成「忙，回覆會晚一點」', u);
+  await sf.evaluate(() => document.querySelector('#sd-reply').scrollIntoView({ block: 'center' }));
+  await shot(p, 'schedule-busy-on');
+  await sf.click('#sd-busy-on');
+  for (let i = 0; i < 40; i++) { if ((await data(B0)).busyReplies === false) break; await sleep(200); }
+  ok((await data(B0)).busyReplies === false, 'TA 的一天：再按一次就關掉');
+  // 內建角色：只能看
+  const met = (await api(p, '/api/officials/official_shenyan/add', { body: {} })).body;
+  ok(!!met && !!met.character, '（準備）認識一位內建角色', met && Object.keys(met));
+  if (met && met.character) {
+    await api(p, '/api/characters/' + met.character.id, { method: 'PUT', body: { data: { growth: { enabled: false } } } });   // 不用等關係，看得到行程
+    await p.evaluate((id) => sessionStorage.setItem('warmth.schedule.char', id), met.character.id);
+    await p.evaluate(() => WarmthOS.home && WarmthOS.home()); await sleep(800);
+    const sf2 = await page(p, 'Schedule.html');
+    await sf2.waitForSelector('#sd-busy-on', { timeout: 15000 }); await sleep(300);
+    const o = await sf2.evaluate(() => ({ dis: document.querySelector('#sd-busy-on').disabled, txt: document.querySelector('#sd-reply').innerText }));
+    ok(o.dis && /只能查看/.test(o.txt), 'TA 的一天：內建角色照原本的規則，開關只能看', o);
+  }
+  ok(!errs.length, '第五段：沒有錯誤訊息', errs);
+  await ctx.close();
+}
+
 async function main() {
   const chromium = await loadPlaywright();
   const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
@@ -597,6 +786,7 @@ async function main() {
     if (!only || only === 'cloud') await partCloud();
     if (!only || only === 'ui') await partUI();
     if (!only || only === 'pause') await partPause();
+    if (!only || only === 'toggles') await partToggles();
   }
   catch (e) { fail++; failed.push('例外：' + e.message); console.log('  ✗ 例外：' + (e.stack || e.message)); }
   finally { await BR.close(); srv.close(); }

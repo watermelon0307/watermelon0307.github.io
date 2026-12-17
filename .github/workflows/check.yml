@@ -195,8 +195,10 @@ jobs:
         run: node tools/moments-test/moments.e2e.mjs
       - name: 語音效果、唱歌、音樂與一起聽（不放冒名台詞、每句標 AI 生成、沒設定 AI 照實說）
         run: node tools/voice-music-test/voice-music.e2e.mjs
-      - name: 誰可以主動找你：背景排程數 AI 請求、雲端存檔還原、一鍵暫停所有自主活動與恢復（手機與 iPad）
+      - name: 誰可以主動找你：背景排程數 AI 請求、雲端存檔還原、一鍵暫停所有自主活動與恢復（手機與 iPad）、建角的自主行為開關真的接到後端
         run: node tools/proactive-test/proactive.e2e.mjs
+      - name: 角色設定：三個入口、改了真的生效、還原、刪除、建角與角色設定的「TA 自己會做的事」與免打擾（手機與 iPad）
+        run: node tools/char-test/settings.e2e.mjs
       - name: 角色生命檔案：建立與設定的人生時間軸、只讀的生命檔案、重置關係（手機與 iPad）
         run: node tools/lifefile-test/life.e2e.mjs
       - name: 角色生命檔案頁：五個分頁、出處標記、經歷往下載入、這不像 TA、沒聊過的空狀態、AI 整理時間軸草稿、三個入口（手機與 iPad）

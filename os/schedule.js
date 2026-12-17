@@ -2,7 +2,9 @@
    資料：GET /api/characters/:id/schedule → { name, today:[{time, activity, place, mood, busy}], tomorrow（排好了才有）, now（現在那一段的 time）,
          clock（TA 那邊現在幾點）, locked（關係還沒到，看不到行程時的說明）, routine（固定作息）, ai（false＝沒設定 AI，用範本排） }
    重新安排：POST /api/characters/:id/schedule/regen { day, date, revision }。通過檢查後才寫入。
-   固定作息：PUT /api/characters/:id { data:{ routine } }（關掉＝routine:null）；只有自己建立的角色能改。 */
+   固定作息：PUT /api/characters/:id { data:{ routine } }（關掉＝routine:null）；只有自己建立的角色能改。
+   忙的時候晚點回：GET 回傳 busyReplies；開關寫 PUT /api/characters/:id { data:{ busyReplies } }（後端 _FA 照這個在忙的時段晚點回）。
+         只有自己建立的角色能改；官方角色照原本的規則，只能查看。關著的時候畫面不說「回覆會慢」，因為真的不會慢。 */
 (function () {
   'use strict';
   var W = window.WOS || null;
@@ -39,7 +41,7 @@
   function begin(kind) {
     cancel();
     active = { id:id, kind:kind, ctrl:new AbortController() };
-    $('sd-line').setAttribute('aria-busy', String(kind !== 'save'));
+    $('sd-line').setAttribute('aria-busy', String(kind !== 'save' && kind !== 'busy'));
     $('sd-cancel').hidden = kind !== 'regen' && kind !== 'load';
     if (kind !== 'refresh') notice('');
     return active;
@@ -164,6 +166,8 @@
     $('sd-day').parentNode.hidden=true;
     $('sd-empty').hidden=true;
     $('sd-foot').textContent='';
+    const reply=$('sd-reply');
+    if (reply) { reply.hidden=true; reply._k=null; reply.replaceChildren(); }
   }
   function renderLoading(msg) {
     clearView();
@@ -186,6 +190,9 @@
   }
   function localClock() { var d = new Date(); return p2(d.getHours()) + ':' + p2(d.getMinutes()); }
   function mins(s) { var p = String(s || '').split(':'); return (+p[0] || 0) * 60 + (+p[1] || 0); }
+  // 忙碌標籤：只有開了「忙的時候晚點回」才說回覆會晚；沒開就照常回，不嚇人。
+  function busyOn() { return data?.busyReplies === true; }
+  function busyTag(full) { return busyOn() ? '忙，回覆會晚一點' : full ? '忙碌中（仍會照常回覆）' : '忙碌中'; }
   function render() {
     var d = data;
     if (!d) return;
@@ -202,7 +209,7 @@
 
     // 上面那張「現在」
     var now = $('sd-now');
-    const currentKey=JSON.stringify([d.id,d.name,d.clock,d.now,d.locked,d.revisions?.today,d.ai,d.timezone]);
+    const currentKey=JSON.stringify([d.id,d.name,d.clock,d.now,d.locked,d.revisions?.today,d.ai,d.timezone,busyOn()]);
     if (now._dayKey!==currentKey) {
       now._dayKey=currentKey;
       if (d.locked) {
@@ -211,7 +218,7 @@
         var ci = curIndex(d.today), it = ci >= 0 ? d.today[ci] : null;
         var away = d.timezone && Math.abs(mins(d.clock) - mins(localClock())) > 30 ? '（' + name + ' 那邊）' : '';
         if (it) {
-          now.innerHTML = '<div class="sd-now-k"><span>現在 ' + esc(d.clock) + esc(away) + '</span>' + (it.busy ? '<em class="sd-busy">忙，回覆會慢</em>' : '<em class="sd-free">有空，回得比較快</em>') + '</div>' +
+          now.innerHTML = '<div class="sd-now-k"><span>現在 ' + esc(d.clock) + esc(away) + '</span>' + (it.busy ? '<em class="sd-busy">' + busyTag(true) + '</em>' : '<em class="sd-free">' + (busyOn() ? '有空，回得比較快' : '有空') + '</em>') + '</div>' +
             '<div class="sd-now-m">' + avatar({ name: name, avatar: d.avatar }, 'sd-av sd-av-l') + '<div><b>' + esc(it.activity) + '</b>' +
             '<span>' + (it.place ? IC.pin + esc(it.place) : '') + (it.mood ? '<i class="sd-mood">' + esc(it.mood) + '</i>' : '') + '</span></div></div>';
         } else {
@@ -223,7 +230,7 @@
     // 時間軸
     var list = d.locked ? [] : day === 'today' ? d.today : (d.tomorrow || []);
     var idx = day === 'today' ? curIndex(list) : -1;
-    const line=$('sd-line'), lineKey=JSON.stringify([d.id,day,d.revisions?.[day],idx,d.locked,list]);
+    const line=$('sd-line'), lineKey=JSON.stringify([d.id,day,d.revisions?.[day],idx,d.locked,list,busyOn()]);
     if (line._dayKey!==lineKey) {
       line._dayKey=lineKey;
       line.innerHTML = list.map(function (x, i) {
@@ -235,7 +242,7 @@
             (i === idx ? '<em class="sd-tag-now">現在</em>' : '') +
             (x.place ? '<span class="sd-place">' + IC.pin + esc(x.place) + '</span>' : '') +
             (x.mood ? '<i class="sd-mood">' + esc(x.mood) + '</i>' : '') +
-            (x.busy ? '<em class="sd-busy">忙，回覆會慢</em>' : '') + '</span>' : '') +
+            (x.busy ? '<em class="sd-busy">' + busyTag(false) + '</em>' : '') + '</span>' : '') +
           '</div></li>';
       }).join('');
     }
@@ -253,11 +260,57 @@
     // 按鈕與說明
     var acts = $('sd-acts'), rb = $('sd-regen');
     acts.hidden = !!d.locked;
+    renderReply();
     rb.querySelector('span').textContent = working() ? '停止安排' : day === 'today' ? '重新安排今天' : d.tomorrow ? '重新安排明天' : '先幫 TA 排明天';
     $('sd-foot').textContent = d.locked ? '' : d.sources?.[day]==='fallback' ? '這次無法取得 AI 行程，暫時按角色的職業與作息安排。可以稍後再重排。' : d.ai && d.sources?.[day]==='local'
       ? '這份行程是依照角色的職業與作息安排的。可以使用目前的 AI 服務重新安排。' : !d.ai
       ? '現在沒有接上 AI：行程照職業的範本排。到「設定 → AI 服務」接上之後，' + name + ' 會照自己的性格排一天。'
-      : '行程每天排一次，聊天時 ' + name + ' 會照著說自己在做什麼；忙的時段回覆會慢一點。' + (d.routine ? '有固定作息：' + d.routine.wake + ' 起床、' + d.routine.sleep + ' 睡覺。' : '');
+      : '行程每天排一次，聊天時 ' + name + ' 會照著說自己在做什麼' + (busyOn() ? '；忙的時段回覆會晚一點。' : '。') + (d.routine ? '有固定作息：' + d.routine.wake + ' 起床、' + d.routine.sleep + ' 睡覺。' : '');
+  }
+
+  /* ───────── 忙的時候晚點回 ───────── */
+  function renderReply() {
+    let box = $('sd-reply');
+    if (!box) {   // 舊的 Schedule.html（快取）沒有這一塊：補在說明文字前面
+      box = document.createElement('section');
+      box.id = 'sd-reply'; box.className = 'sd-reply wk-card'; box.setAttribute('aria-label', '忙碌時的回覆');
+      $('sd-foot').before(box);
+    }
+    const d = data;
+    box.hidden = !d || !!d.locked;
+    if (box.hidden) { box._k = null; box.replaceChildren(); return; }
+    const can = editable(), on = busyOn(), saving = active?.kind === 'busy', name = d.name || 'TA';
+    const key = JSON.stringify([d.id, on, can, saving, name]);
+    if (box._k === key) return;
+    box._k = key;
+    const focused = box.contains(document.activeElement);
+    box.innerHTML = '<div class="sd-row"><div><b>忙的時候晚點回</b><span>' +
+      (on ? esc(name) + ' 在上班、開會、上課的時段收到訊息，可能先已讀，過一陣子才回，並說一聲剛才在忙。'
+          : '關著：' + esc(name) + ' 忙的時候也照常回覆。打開後，忙的時段可能先已讀、晚一點才回。') +
+      '</span></div><button type="button" class="wk-switch" id="sd-busy-on" role="switch" aria-checked="' + on + '" aria-label="忙的時候晚點回"' +
+      (can && !saving ? '' : ' disabled') + '></button></div>' +
+      (can ? '' : '<p class="sd-p sd-dim">這位角色照原本的規則回覆，這裡只能查看。</p>');
+    if (focused) $('sd-busy-on')?.focus({ preventScroll: true });
+  }
+  async function saveBusy() {
+    if (!valid() || !editable() || sheet || (active && active.kind !== 'refresh')) return;   // 背景更新中也能按（begin 會先停掉它）
+    const want = !busyOn(), t = begin('busy');
+    renderReply();
+    try {
+      const saved = await api(path(t.id), { method: 'PUT', signal: t.ctrl.signal, body: { data: { busyReplies: want } } });
+      if (!current(t)) return;
+      if (saved?.id !== t.id || (saved.data?.busyReplies === true) !== want) throw Error('無法核對儲存結果，請重新讀取');
+      finish(t);
+      data.busyReplies = want;
+      lsSet('warmth.char.rev', JSON.stringify({ id: t.id, t: Date.now() }));
+      render();
+      toast(want ? (data.name || 'TA') + ' 忙的時候會晚點回' : (data.name || 'TA') + ' 忙的時候也照常回覆');
+    } catch (e) {
+      if (!finish(t)) return;
+      if (e?.status === 403 || e?.status === 404) { data = null; renderError(message(e, '已無法修改這位角色')); return; }
+      render();
+      notice(message(e, '沒有存成功，請稍後重試'));
+    }
   }
 
   /* ───────── 重新安排 ───────── */
@@ -449,6 +502,7 @@
   $('sd-back').addEventListener('click',()=>{ if (!closeSheet()) { cancel(); if(W?.back) W.back(); else history.back(); } });
   $('sd-routine').addEventListener('click',openRoutine);
   $('sd-regen').addEventListener('click',askRegen);
+  $('sd-scroll').addEventListener('click',e=>{ if (e.target.closest('#sd-busy-on:not([disabled])')) saveBusy(); });
   $('sd-scrim').addEventListener('click',closeSheet);
   $('sd-sheet-x').addEventListener('click',closeSheet);
   $('sd-retry').addEventListener('click',()=>data ? load() : start(id));
