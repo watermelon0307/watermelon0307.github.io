@@ -1,67 +1,45 @@
-# 後端圖片文字辨識（Supabase Edge Function「ocr」）
+# 餘溫圖片文字辨識後端
 
-餘溫的讀字設定（設定 → AI 與語音 → 圖片文字辨識 → 進階：用哪一種辨識）選「自動」或「只用後端」時，會先送到這個後端：
+第 4 版把同一個帳號的請求去重、60 秒滾動上限及台北日期上限交給資料庫。收據表不保存圖片、圖片雜湊、辨識文字、登入憑證或 Google 金鑰。
 
-- Google 金鑰放在 Supabase 的 Secrets，網頁裡沒有、別人也看不到；換手機、加到主畫面都不用再貼金鑰。
-- 只有登入餘溫的帳號能用（每次都向 Supabase 確認登入），每個帳號每分鐘最多 30 張、每天 800 張（可以調）。
-- 先用 Google Cloud Vision 讀字；這把金鑰沒開 Vision（或專案沒綁帳單）就自動改用 Gemini。
-- 後端還沒架好時，餘溫會改用「這台裝置的金鑰」或「離線辨識」，不會壞掉。
+## 啟用順序
 
-## 目前狀態
+1. 在測試環境確認 `20261237_warmth_fn_quota.sql` 已套用，再套用 `20270112_warmth_ocr_receipts.sql`。兩個檔案都在 `supabase/migrations/`。新版 RPC 只允許 `service_role` 執行，使用 PostgREST 預設的 `READ COMMITTED` 隔離層級。
+2. 在部署環境設定金鑰。只在後端讀取 `SUPABASE_SERVICE_ROLE_KEY`，不可放入網站或 App。確認 `SUPABASE_URL` 和 `SUPABASE_PUBLISHABLE_KEYS` 或 `SUPABASE_ANON_KEY` 可用。
+3. 由專案根目錄部署 `ocr`，包含同一版本的 `_shared/origins.ts` 與 `_shared/user.ts`。可用儲存庫的手動後端部署流程，或在已連結正確專案的 Supabase CLI 執行 `supabase functions deploy ocr --no-verify-jwt`。函式會自行向 Auth 驗證每次 POST 的登入狀態，拒絕未登入與匿名帳號。
+4. 在隔離環境驗證正常讀取、重複編號與超額阻擋後再切換正式服務。合併到 `main` 只更新儲存庫內容，無法取代資料庫遷移和函式部署。
 
-已經部署到餘溫的 Supabase 專案（函式名稱 `ocr`，JWT 驗證關閉、登入在函式裡檢查）。只差在 Secrets 加上 `GOOGLE_API_KEY`：
-<https://supabase.com/dashboard/project/lsgxrixqabdtlabjqyuz/functions/secrets>（Key 填 `GOOGLE_API_KEY`，Value 貼金鑰，Save；不用重新部署）。
+只還原前端不會移除後端的收據。回退函式時保留資料表，避免未完成的請求在換版時失去紀錄。舊版沒有跨執行個體的收據保護。
 
-### 第 3 版（2026-12）：要重新部署一次
+## 環境設定
 
-這一版只升級讀字的品質，**用途沒有變**（一樣只讀圖上的字，不描述照片、不做別的事），所以不需要重新同意什麼；但要照下面「部署」的步驟**重新部署一次**，新的讀法才會生效（沒重新部署也不會壞，只是照舊版讀）。
-
-- 照片、截圖、文件、手寫、菜單改用 Cloud Vision 的 `DOCUMENT_TEXT_DETECTION`（段落和密集的字比較準），語言提示 `zh-Hant`、`en`；表情包照舊用 `TEXT_DETECTION`。
-- Gemini 型號換成 `gemini-flash-lite-latest` → `gemini-flash-latest` → `gemini-3.5-flash-lite` → `gemini-3.8-flash`（2.0、2.5 已停用）；思考壓到最低、看圖用高解析度。
-- 問法依照片種類分開寫：字形照抄、不做繁簡轉換、不改錯字；直排由右往左讀；手寫看不清楚的字標「？」；菜單保留分組與價格。
-- 餘溫的讀字設定預設「只在我按的時候讀」，用的是這台裝置的離線辨識（照片不出裝置；第一次要下載約 10MB 的辨識資料，比較慢）——**照預設不會用到這個函式**。
-- 要用這個函式：設定 → AI 與語音 → 圖片文字辨識，改成「需要時自動讀」（模型看不到圖、上傳表情包時）或「每張都讀」，辨識方式會自動換成「自動」；或者在「進階：用哪一種辨識」直接選「自動」「只用後端」，按「讀出圖片文字」時就走這裡。經過這個函式的照片會送到 Google（要登入餘溫）。
-
-## 部署（二選一）
-
-### A. 在 Supabase 後台貼上（不用安裝任何東西）
-
-1. 打開 [Supabase 後台](https://supabase.com/dashboard) → 餘溫的專案（`lsgxrixqabdtlabjqyuz`）→ 左邊的 **Edge Functions**。
-2. 按 **Deploy a new function** → **Via Editor**。
-3. 名稱填 `ocr`，把 [`index.ts`](./index.ts) 的內容整個貼上，按 **Deploy function**。
-4. 部署好後打開這個函式的設定，把 **Enforce JWT Verification**（驗證 JWT）**關掉**：登入會在函式裡自己檢查，關掉才不會擋到新版的登入憑證。
-5. Edge Functions → **Secrets** → 新增 `GOOGLE_API_KEY`，值貼你的 Google API Key → **Save**。
-6. 回到餘溫 → 設定 → AI 與語音 → 圖片文字辨識：看到「已連上」，按「測試辨識」試一次。
-
-### B. 用指令（電腦有 Node.js）
-
-```bash
-npx supabase login
-npx supabase functions deploy ocr --project-ref lsgxrixqabdtlabjqyuz --no-verify-jwt
-npx supabase secrets set GOOGLE_API_KEY=你的金鑰 --project-ref lsgxrixqabdtlabjqyuz
-```
-
-## Google 金鑰
-
-- **最準**：[Google Cloud 主控台](https://console.cloud.google.com/) → 啟用 **Cloud Vision API** → 建立 API Key。Cloud Vision 要先幫專案綁定帳單（每月前 1000 張免費）。
-- **不想綁帳單**：用 [Google AI Studio](https://aistudio.google.com/) 的 Gemini 金鑰也可以，後端會自動改用 Gemini 讀字。注意：Gemini **免費層**送去的內容可能被 Google 拿去改進產品，也可能有人工審閱；私人照片建議用付費層的金鑰（或用 Cloud Vision）。
-- **限制金鑰**：給後端用的金鑰請加「API 限制」（只開 Cloud Vision API，要用 Gemini 再加 Generative Language API），**不要**設「網站（HTTP 參照網址）限制」——後端呼叫 Google 時沒有網址，會被擋下來。之前貼在聊天裡的那把建議作廢，另外建一把新的放進 Secrets。
-
-## 可以調整的 Secrets
-
-| 名稱 | 說明 |
+| 設定 | 用途 |
 | --- | --- |
-| `GOOGLE_API_KEY` | 必填。Google 的 API Key |
-| `GOOGLE_VISION_KEY` | 選填。Vision 用另一把金鑰 |
-| `GEMINI_API_KEY` | 選填。Gemini 用另一把金鑰（例如 AI Studio 的） |
-| `OCR_ENGINE` | `auto`（預設：先 Vision，不能用改 Gemini）、`vision`、`gemini` |
-| `OCR_ORIGINS` | 允許呼叫的網站，逗號分隔（預設 `https://watermelon0307.github.io`） |
-| `OCR_PER_MIN`、`OCR_PER_DAY` | 每個帳號每分鐘、每天最多讀幾張（預設 30、800） |
+| `GOOGLE_API_KEY` | 可供兩種引擎共用，或使用下面兩個獨立設定 |
+| `GOOGLE_VISION_KEY` | 優先供 Cloud Vision 使用 |
+| `GEMINI_API_KEY` | 優先供 Gemini 使用 |
+| `OCR_ENGINE` | `auto` 預設先試 Vision，另可指定 `vision` 或 `gemini` |
+| `OCR_ORIGINS` | 逗號分隔的網站來源，預設採用 `WARMTH_ORIGINS` 或專案網站，另支援本機與 App 來源 |
+| `OCR_PER_MIN` | 每帳號最近 60 秒最多受理幾張，預設 30 |
+| `OCR_PER_DAY` | 每帳號台北當日最多受理幾張，預設 800 |
 
-## 檢查有沒有架好
+兩個上限皆使用正整數。空值、0、負數及無效設定採用預設值。Google 金鑰使用 `X-Goog-Api-Key` 標頭，僅開啟實際需要的 API。部署前應確認所選服務方案的資料使用條款和費用。金鑰在伺服器端保管時，使用者送出的圖片仍會交給選定的辨識服務。
 
-用瀏覽器打開 <https://lsgxrixqabdtlabjqyuz.supabase.co/functions/v1/ocr>：
+## 請求和回應
 
-- `{"ok":true,"ready":true,...}`：好了。
-- `"ready":false`：函式部署好了，但還沒設定 `GOOGLE_API_KEY`。
-- 找不到（404）：函式還沒部署，或名稱不是 `ocr`。
+- `GET /functions/v1/ocr` 回傳版本、引擎和 `ready`。`ready` 僅表示已設定至少一把服務金鑰，不能證明金鑰、資料庫收據或供應商正常。
+- `POST /functions/v1/ocr` 使用 `Authorization` Bearer 登入憑證。JSON 本文包含 `image`（Base64 或 data URL）、`mime`、`kind` 和 `dispatch`。一般照片、表情包、文件、手寫、菜單分別使用 `photo`、`sticker`、`doc`、`hand`、`menu`。
+- 新客戶端每次操作隨機建立一個 UUIDv4。網路傳輸副本須保留相同的 `dispatch`。缺少欄位時後端替舊客戶端產生新編號，仍適用額度上限，但無法辨認它的網路副本。無效編號回傳 400。
+- 確認受理後才向 Google 送圖。回傳 `text`、`engine`、`ms`、`v`。Vision 明確不能使用時，自動模式可切換至 Gemini。遇到連線中斷、禁止重試、伺服器故障或回應格式錯誤，不猜測是否計費。
+- 重複請求回傳 409，上限已滿回傳 429，收據無法確認回傳 503。這些回應帶有 `x-should-retry: false`。辨識沒有保存結果可重播。若要求已受理，但之後斷線、取消或供應商失敗，該筆仍計入餘溫的請求上限，實際費用以服務商為準。
+- 收據至少保留 24 小時。每次後續登記最多順帶移除 32 筆過期收據。刪除帳號時透過外鍵清除。沒有常駐排程。
+
+## 本機驗證
+
+使用 Node.js 22.22 或更新版本，安裝 `pg`、Playwright 和 Chromium，並把 PostgreSQL 的 `initdb`、`postgres` 放進 PATH 或提供 `PG_BIN`。在非 root 的帳號下執行。測試只使用新建的暫存 PostgreSQL 和合成圖片。
+
+```sh
+node tools/cloud-save-test/ocr-receipts.test.mjs
+node tools/cloud-save-test/ocr-privacy.e2e.mjs
+node tools/cloud-save-test/ocr-wire.e2e.mjs
+```

@@ -12,7 +12,11 @@ const file = process.argv[2] ? path.resolve(process.argv[2]) : path.join(ROOT, '
 const src = fs.readFileSync(file, 'utf8');
 
 function cut(re, name) { const m = src.match(re); if (!m) throw new Error('在 ' + file + ' 找不到 ' + name); return m[0]; }
+const vault = fs.readFileSync(path.join(ROOT,'os/mcp-vault.js'),'utf8');
+const inspect = vault.match(/^  function inspectUrl\(raw\) \{[\s\S]*?^  \}$/m)?.[0];
+assert.ok(inspect,'承接實際憑證庫的網址規則');
 const parts = [
+  inspect, 'W.WMCPVault = {inspectUrl};',
   cut(/^ {2}const EXCL = .*$/m, 'EXCL'),
   cut(/^ {2}const SHARED_FALLBACK = .*$/m, 'SHARED_FALLBACK'),
   (src.match(/^ {2}const SECRET = \{[\s\S]*?^ {2}\};$/m) || ['const SECRET = {};'])[0],
@@ -30,16 +34,18 @@ function make(init, failSet = () => false) {
   };
   const ctx = vm.createContext({ localStorage, W: {}, JSON, Object, Map, Array, String, URL, URLSearchParams });
   vm.runInContext(parts.join('\n') + `
+    function mkErr(code) { return Object.assign(new Error(code), {code}); }
     function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
     function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
     function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
     this.api = { lsExport: lsExport, lsApply: lsApply };`, ctx);
-  return { store, ...ctx.api, withVault(){
+  return { store, ...ctx.api, localStorage, W:ctx.W, withVault(){
+    delete ctx.W.WMCPVault;
     ctx.window=ctx.W
     ctx.W.addEventListener=()=>{}
     ctx.TextEncoder=TextEncoder
     ctx.TextDecoder=TextDecoder
-    vm.runInContext(fs.readFileSync(path.join(ROOT,'os/mcp-vault.js'),'utf8'),ctx)
+    vm.runInContext(vault,ctx)
     return ctx.W.WMCPVault
   } };
 }
@@ -84,16 +90,16 @@ const mine = {
     'warmth.sing.server': J({ url: 'https://pc2.example.ts.net/sing' }),
     'warmth.theme': 'paper',
   });
-  assert.deepEqual(P(d.store.get('warmth.connect.servers')), [{ id: 'a', name: 'A2', url: 'https://a.example/mcp', on: false, auth: 'sk-mcp-AAA' }, { id: 'c', name: 'C', url: 'https://c.example/mcp', on: true }], 'MCP：照 id 補回這台的 auth；別台刪掉的 b 跟著刪，新的 c 沒有金鑰（要重新填）');
+  assert.deepEqual(P(d.store.get('warmth.connect.servers')), [{ id: 'a', name: 'A2', url: 'https://a.example/mcp', on: false, auth: 'sk-mcp-AAA' }, { id: 'c', name: 'C', url: 'https://c.example/mcp', on: false }], 'MCP：照 id 補回這台的 auth；別台刪掉的 b 跟著刪，新的 c 沒有金鑰（要重新填）');
   assert.equal(P(d.store.get('warmth.ocr')).key, 'AIzaFAKEocrKEY', '讀字金鑰保留這台的');
   assert.equal(P(d.store.get('warmth.ocr')).when, 'need', '讀字設定換成雲端的');
-  assert.deepEqual(P(d.store.get('warmth.ncm.cloud')), { base: 'https://music2.example', token: 'music-secret-0123456789' }, '播放器鑰匙保留這台的');
+  assert.deepEqual(P(d.store.get('warmth.ncm.cloud')), { base: 'https://music2.example' }, '播放器改連另一台主機，不轉交本機金鑰');
   assert.equal(d.store.get('warmth.ncm.auth'), 'ncm-pass-XYZ', '網易雲通行證不受取回影響');
-  assert.deepEqual(P(d.store.get('warmth.sing.server')), { url: 'https://pc2.example.ts.net/sing', token: 'sing-pass-0123456789' }, '唱歌服務密碼保留這台的');
+  assert.deepEqual(P(d.store.get('warmth.sing.server')), { url: 'https://pc2.example.ts.net/sing' }, '唱歌服務改連另一台主機，不轉交本機密碼');
   assert.equal(d.store.get('warmth.theme'), 'paper');
   // 取回之後馬上再算一次上傳內容：要跟雲端那份一樣（不會因為補回金鑰就以為這台又改了）
   const again = d.lsExport();
-  assert.deepEqual(P(again['warmth.connect.servers']), [{ id: 'a', name: 'A2', url: 'https://a.example/mcp', on: false }, { id: 'c', name: 'C', url: 'https://c.example/mcp', on: true }]);
+  assert.deepEqual(P(again['warmth.connect.servers']), [{ id: 'a', name: 'A2', url: 'https://a.example/mcp', on: false }, { id: 'c', name: 'C', url: 'https://c.example/mcp', on: false }]);
   assert.deepEqual(P(again['warmth.ncm.cloud']), { base: 'https://music2.example' });
 }
 
@@ -124,6 +130,22 @@ const mine = {
   assert.ok(!d.store.has('warmth.ocr'));
   assert.equal(d.store.get('warmth.ncm.auth'), 'ncm-pass-XYZ');
   assert.equal(d.store.get('yowen_supabase_auth_v1'), mine['yowen_supabase_auth_v1'], '共用的登入狀態不受影響');
+}
+
+// 舊頁面離線更新中，尚未載入憑證模組。不能把空清單當成使用者刪除伺服器。
+{
+  const key='warmth.connect.servers';
+  for (const raw of [key,'warmth.local.mcp-account.owner.'+key]) {
+    const d=make({[raw]:'[]'});
+    delete d.W.WMCPVault;
+    assert.throws(()=>d.lsExport(),e=>e.code==='SAVE_LOCAL');
+    assert.throws(()=>d.lsApply({}),e=>e.code==='SAVE_LOCAL');
+    assert.equal(d.store.get(raw),'[]');
+  }
+  const d=make({'warmth.notes':'stay'});
+  delete d.W.WMCPVault;
+  assert.throws(()=>d.lsApply({[key]:'[]'}),e=>e.code==='SAVE_LOCAL');
+  assert.equal(d.store.get('warmth.notes'),'stay');
 }
 
 // 5. 壞掉的值：不上傳、也不拿來蓋掉這台的
@@ -168,7 +190,7 @@ const mine = {
   for (const changed of [
     { id: 'different' }, { url: 'https://other.example/mcp?tenant=a&key=' },
     { url: 'https://server.example/other?tenant=a&key=' }, { url: 'https://server.example/mcp?tenant=b&key=' },
-    { via: 'relay' }, { transport: 'sse' },
+    { via: 'relay' }, { transport: 'sse' }, { protocol: 'auto' }, { marketId: 'other' },
   ]) {
     const d = make({ [key]: J([{ ...s, url: s.url + 'local-key', auth: 'local-auth', session: 'local-session' }]) });
     const update = { ...s, ...changed };
@@ -177,6 +199,117 @@ const mine = {
   }
 }
 
+// 音樂與唱歌支援公開網址同步。只有同一個端點可取回原機憑證。
+for (const [key, field] of [['warmth.ncm.cloud', 'base'], ['warmth.sing.server','url']]) {
+  const local = { [field]: 'https://Audio.example:443/home/', token:'from-device' };
+  const d = make({[key]:J(local)});
+  const url = 'https://audio.example/home';
+  const plain = { [field]:url };
+  assert.deepEqual(P(d.lsExport()[key]),plain);
+  assert.equal(d.store.get(key),J(local));
+  const undo = d.lsApply({[key]:J({...plain,token:'from-backup'})});
+  assert.deepEqual(P(d.store.get(key)),{...plain,token:local.token});
+  assert.deepEqual(P(d.lsExport()[key]),plain);
+  undo();
+  assert.equal(d.store.get(key),J(local));
+  for (const target of ['http://audio.example/home','https://audio.example:8443/home',
+    'https://audio.example/home2','https://elsewhere.example/home','', 'malformed']) {
+    const revert=d.lsApply({[key]:J({[field]:target,token:'from-backup'})});
+    assert.ok(!P(d.store.get(key)).token);
+    revert();
+    assert.equal(d.store.get(key),J(local));
+  }
+  const text = 'https://u:private@audio.example/home?token=private#private';
+  const other = make({[key]:J({[field]:text,token:'private'})});
+  assert.deepEqual(P(other.lsExport()[key]),plain);
+  const clean=make();
+  clean.lsApply({[key]:J({[field]:text,token:'private'})});
+  assert.deepEqual(P(clean.store.get(key)),plain);
+  for (const invalid of [[], null, 'private', 3]) {
+    assert.ok(!(key in make({[key]:J(invalid)}).lsExport()));
+    d.lsApply({[key]:J(invalid)});
+    assert.equal(d.store.get(key),J(local));
+  }
+}
+console.log('✓ 音樂、唱歌只在同協定、主機、連接埠和路徑復用裝置密碼，取消還原可回復原設定');
+{
+  const key='warmth.ocr';
+  const here={when:'tap',mode:'auto',server:'https://local.example/ocr',key:'device-only'};
+  const next={when:'need',mode:'auto',server:'https://other.example/ocr',key:'must-ignore'};
+  const d=make({[key]:J(here)});
+  assert.deepEqual(P(d.lsExport()[key]),{when:'tap',mode:'auto',server:''});
+  d.lsApply({[key]:J(next)});
+  assert.deepEqual(P(d.store.get(key)),{...here,when:'need'});
+  const fresh=make();
+  fresh.lsApply({[key]:J(next)});
+  assert.deepEqual(P(fresh.store.get(key)),{when:'need',mode:'auto',server:''});
+  for(const mode of ['local','server','key']){
+    const explicit={...here,w3:1,mode};
+    const target=make({[key]:J(explicit)});
+    target.lsApply({[key]:J({...next,w3:1})});
+    assert.deepEqual(P(target.store.get(key)),{...explicit,when:'need'});
+    target.lsApply({});
+    assert.deepEqual(P(target.store.get(key)),{...explicit,when:'need'});
+  }
+  console.log('✓ 讀字時機可同步，雲端無法更換這台的讀字服務、指定模式和金鑰');
+}
+
+{
+  const key='warmth.connect.servers', secret='SyntheticLocalDeviceKey';
+  for (const [addr,redacted] of [
+    ['/mcp-'+secret+'/mcp','/mcp-~device-key~/mcp'],
+    ['/v1/mcp-'+secret+'/mcp/','/v1/mcp-~device-key~/mcp/'],
+    ['/mcp/'+secret,'/mcp/~device-key~'],['/mcp%2D'+secret+'/mcp','/mcp-~device-key~/mcp']
+  ]) {
+    const service={id:'n',on:true,url:'https://music.example'+addr,via:'direct',session:'local-session'};
+    const d=make({[key]:J([service])}), out=d.lsExport();
+    const safe={id:'n',on:true,url:'https://music.example'+redacted,via:'direct'};
+    assert.deepEqual(P(out[key]),[safe]);
+    d.lsApply(out);
+    assert.deepEqual(P(d.store.get(key)),[service]);
+    assert.equal(d.lsExport()[key],out[key]);
+    const fresh=make();
+    fresh.lsApply({[key]:J([service])});
+    assert.deepEqual(P(fresh.store.get(key)),[{...safe,on:false}]);
+  }
+  const d=make({[key]:J([{id:'x',url:'https://a.example/mcp?x-api-key=private&tenant=x&sig=private&client_secret=private'}])});
+  assert.equal(P(d.lsExport()[key])[0].url,'https://a.example/mcp?x-api-key=&tenant=x&sig=&client_secret=');
+  const added=make({[key]:J([{id:'x',url:'https://example.test/mcp?X-Goog-Api-Key=private&x_auth_token=private&pwd=private'}])});
+  assert.doesNotMatch(J(added.lsExport()),/private/);
+  const bad=make({[key]:J(['private'])});
+  assert.ok(!(key in bad.lsExport()));
+  console.log('✓ MCP 音樂路徑和網址中的憑證不上傳，復原到新裝置時不會自動啟用');
+}
+
+// 無法列舉、個別讀取失敗或讀取中鍵消失時，不把部分結果當成完整快照。
+for (const failure of ['list','value','missing','owner','cycle']) {
+  const d=make({'warmth.theme':'paper','warmth.sound':'on'});
+  const read=d.localStorage.getItem;
+  if (failure==='list') d.localStorage.key=()=>{throw Error('storage unavailable');};
+  if (failure==='owner') d.W.YWIdn={keys:()=>{throw Error('storage unavailable');}};
+  if (failure==='value'||failure==='missing') d.localStorage.getItem=k=>{
+    if(k!=='warmth.sound')return read(k);
+    if(failure==='missing')return null;
+    throw Error('read failed');
+  };
+  if (failure==='cycle') d.localStorage.getItem=k=>{
+    if(k==='warmth.local.cyclePrivate')throw Error('unknown local sharing preference');
+    return read(k);
+  };
+  assert.throws(()=>d.lsExport(),e=>e.code==='SAVE_LOCAL');
+  assert.throws(()=>d.lsApply({'warmth.theme':'other'}),e=>e.code==='SAVE_LOCAL');
+  assert.deepEqual(Object.fromEntries(d.store),{'warmth.theme':'paper','warmth.sound':'on'});
+}
+console.log('✓ 設定讀取失敗會中止備份和還原，不把缺漏內容當作刪除指令');
+{
+  const key='warmth.ncm.cloud';
+  const d=make({[key]:J({base:'https://audio.example',token:'local'})});
+  delete d.W.WMCPVault;
+  assert.throws(()=>d.lsExport(),e=>e.code==='SAVE_LOCAL');
+  assert.throws(()=>d.lsApply({[key]:J({base:'https://other.example'})}),e=>e.code==='SAVE_LOCAL');
+  assert.equal(P(d.store.get(key)).token,'local');
+  console.log('✓ 缺少裝置憑證庫時，備份不輸出接收端網址');
+}
 console.log('cloud-save ok');
 
 // 寫入到一半配額不足，及後續檔案交易中斷時，還原所有受影響的設定。
@@ -261,11 +394,11 @@ console.log('✓ 角色草稿隔離，延遲回執、帳號切換與本機寫入
     'warmth.mcp.flows','warmth.mcp.calls','warmth.mcp.roles','warmth.mcp.chat','warmth.mcp.mem','yw_mcp_agent_v1'];
   const key = 'warmth.connect.servers';
   const meta = {id:'m',url:'https://server.example/mcp',on:false};
-  const here = {...meta,memSrc:true,memWrite:false,tools:[{name:'local'}],session:'mine'};
+  const here = {...meta,connectionId:'original',memSrc:true,memWrite:false,tools:[{name:'local'}],session:'mine'};
   const d = make({...Object.fromEntries(privateKeys.map(k=>[k,'here'])),[key]:J([here])});
   assert.deepEqual(Object.keys(d.lsExport()),[key]);
   assert.deepEqual(P(d.lsExport()[key]),[meta]);
-  d.lsApply({...Object.fromEntries(privateKeys.map(k=>[k,'other'])),[key]:J([{...meta,on:true,memWrite:true,builtin:true,tools:[{name:'other'}]}])});
+  d.lsApply({...Object.fromEntries(privateKeys.map(k=>[k,'other'])),[key]:J([{...meta,connectionId:'replacement',on:true,memWrite:true,builtin:true,tools:[{name:'other'}]}])});
   assert.deepEqual(P(d.store.get(key)),[here]);
   for (const k of privateKeys) assert.equal(d.store.get(k),'here');
   const fresh=make();
@@ -343,7 +476,7 @@ console.log('✓ 角色草稿隔離，延遲回執、帳號切換與本機寫入
 }
 
 {
-  const privateKeys=['dc.tpl.same','warmth.bottle.wx','warmth.chargone.forum','yw.percept.seen'];
+  const privateKeys=['yw.screen.v1','yw.screen.pending','yw.screen.pill','yw.android.notifApps','yw.visit.lock','yw.device.id','yw.push.v1','yw_phone_v1','warmth.gallery.pin','warmth.archive.lock.v1','dc.tpl.same','warmth.bottle.wx','warmth.chargone.forum','yw.percept.seen','yw.percept.v1','yw.percept.v2','yw.device.v1','yw.inbox.to','yw.inbox.h','yw.inbox.d','yw.inbox.events'];
   const local=Object.fromEntries(privateKeys.map(key=>[key,'here']));
   const shared={'warmth.bottle.v1':'my preferences','warmth.bottle.home1':'1'};
   const device=make({...local,...shared});
@@ -356,5 +489,5 @@ console.log('✓ 角色草稿隔離，延遲回執、帳號切換與本機寫入
   const fresh=make({});
   fresh.lsApply(legacy);
   for(const key of privateKeys) assert.equal(fresh.store.has(key),false);
-  console.log('✓ 裝置快取與論壇待清理佇列留在原機，天氣瓶偏好與首次加入紀錄照常同步');
+  console.log('✓ 推播、手機授權、本機鎖、感知資料、裝置快取與論壇待清理佇列留在原機，天氣瓶偏好與首次加入紀錄照常同步');
 }

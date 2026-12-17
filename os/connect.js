@@ -127,7 +127,7 @@
       { n: '微信朋友圈', s: 'self', w: '手機可複製草稿或用系統分享。連接個人 Mac 橋接器可在微信視窗填入動態。', mk: 'wechat-moments' },
       { n: 'QQ Bot', s: 'self', w: '用 QQ 開放平台的機器人查看訊息與回覆事件。', mk: 'qq-bot' },
       { n: 'QQBot 好友私訊', s: 'self', w: '透過 telppa/QQBot 和本機 NapCat，收發指定 QQ 好友的文字和圖片。每次傳送都需確認。', mk: 'telppa-qqbot' },
-      { n: '微信', u: 'https://weixin.qq.com/', s: 'self', w: '官方沒有給個人的聊天介面。社群的 MCP Server：iLink Bot（跨平台，推薦），或操作電腦版微信視窗的兩台（只限 Windows）。傳訊息每一次都要你確認；有被微信限制或封號的風險', k: 'wechat', mk: 'wxi' },
+      { n: '微信', u: 'https://weixin.qq.com/', s: 'self', w: '官方沒有給個人的聊天介面。社群的 MCP Server：走 iLink 的兩台（mcp-wechat-server 輕量、推薦；微信桥功能多：多帳號、附件、送達回執，都跨平台），或操作電腦版微信視窗的兩台（只限 Windows）。傳訊息每一次都要你確認；有被微信限制或封號的風險', k: 'wechat', mk: 'wxi' },
       { n: 'QQ', u: 'https://im.qq.com/', s: 'self', w: '官方沒有給個人的聊天介面。社群的 Xadeus-QQ-MCP 經 NapCat（OneBot v11）用你自己的 QQ：讀訊息、傳訊息、群組管理。傳出去與群組管理每一次都要你確認；有被凍結的風險', k: 'qq', mk: 'qq' }
     ] },
     { k: 'shop', n: '電商購物', d: '商品搜尋、比價、購物車、物流追蹤', items: [
@@ -181,11 +181,11 @@
       ['自己登入一次', '在「自動化」新增一步 xhs_login（action 填 qrcode）執行：電腦上會開一個瀏覽器，用小紅書 App 掃。xhs_login 只有你自己能用，角色叫不動。建議用小號']
     ],
     wechat: [
-      ['挑一台', 'iLink Bot（Howardzhangdqs/mcp-wechat-server，Windows／macOS／Linux 都行，推薦）；或只限 Windows、操作電腦版微信視窗的 1052666／panxingfeng 那兩台。都是社群寫的、非官方，建議用小號'],
-      ['包成 HTTP', 'node tools/mcp-bridge/services.mjs wechat-ilink --token 自己取一組字（要先裝 Bun；另外兩台是 wechat-win、wechat-pyw）'],
+      ['挑一台', '走 iLink 的兩台，Windows／macOS／Linux 都行：Howardzhangdqs/mcp-wechat-server（輕量，推薦）或微信桥 Weixin Bridge（多帳號、附件、送達回執）；或只限 Windows、操作電腦版微信視窗的 1052666／panxingfeng 那兩台。都是社群寫的、非官方，建議用小號'],
+      ['包成 HTTP', 'node tools/mcp-bridge/services.mjs wechat-ilink --token 自己取一組字（要先裝 Bun）。微信桥是 weixin-bridge：要 Node.js 22.13 以上，先在一個資料夾 npm install weixin-bridge-mcp@0.2.9，WARMTH_WXBRIDGE_DIR 設成那個資料夾。另外兩台是 wechat-win、wechat-pyw'],
       ['開一條 HTTPS 通道', 'Cloudflare Tunnel 或 ngrok 之類，拿到一個 https 網址（在同一台電腦上用可以直連 http://localhost）'],
-      ['加進來', '到工具市集「微信（iLink Bot）」一鍵帶入，Bearer Token 填同一組 token，按「測連線」'],
-      ['自己登入一次', '在「自動化」新增一步 login_qrcode 執行（只有你自己能用，會先問你），打開電腦上的 ~/.mcp-wechat-server/qrcode.png 用微信掃，再跑一次 check_qrcode_status。對方要先傳一則訊息給這個 Bot，TA 才回得了']
+      ['加進來', '到工具市集「微信（iLink Bot）」或「微信桥（Weixin Bridge）」一鍵帶入，Bearer Token 填同一組 token，按「測連線」'],
+      ['自己登入一次', '在「自動化」新增一步 login_qrcode 執行（只有你自己能用，會先問你），打開電腦上的 ~/.mcp-wechat-server/qrcode.png 用微信掃，再跑一次 check_qrcode_status。微信桥是 weixin_connect（route_type 填 personal、window_id 填 warmth），電腦上會直接開掃碼頁，掃完在微信對小桥傳一句「你好」。對方要先傳一則訊息給這個 Bot，TA 才回得了']
     ],
     qq: [
       ['裝 NapCat', 'NapCatQQ（第三方的 QQ 協定端），開 OneBot v11：HTTP 3000、WebSocket 3001，用你自己的 QQ 掃碼登入。建議用小號；這一步餘溫不插手'],
@@ -255,6 +255,7 @@
        internal 餘溫自己的資料，還沒包成 MCP Server
        device   手機上的功能，走 WARMTH Remote（yw-phone-tools.js），不是 MCP
        builtin  餘溫自己的後端函式，不是 MCP Server，但用同一套權限與紀錄
+       link     不是 MCP Server：在微信裡遙控你電腦上的 AI 程式（Codex、Claude Code…）。餘溫的角色接不到，只放連結，沒有「加進來」
        none     官方沒有開放給個人的介面 */
   // 同機直連只送橋接器的 token，各平台的帳號憑證由本機程序管理。
   function localMarket(id, port, name, dom, repo, opts) {
@@ -341,9 +342,15 @@
     // 通訊（2026-12-05 照倉庫原始碼讀過；程式碼沒有複製進餘溫，只放連結與接法）。
     // 都是社群寫的、非官方，用你自己的帳號登入：有被平台限制、凍結或封號的風險。shuakami/mcp-qq 目前是空倉庫，沒有列。
     // oil-oil/kimi 不是 MCP Server（是叫本機 Kimi Code CLI 的 Agent Skill），萬物互聯接不到，也沒有列。
-    { id: 'wxi', n: '微信（iLink Bot）', dom: 'chat', kind: 'self', src: 'https://github.com/Howardzhangdqs/mcp-wechat-server', tr: 'STDIO → 本機橋接器（bunx mcp-wechat-server）', cred: '你自己用微信掃碼登入（login_qrcode）；Bot Token 存在你電腦的 ~/.mcp-wechat-server/account.json', os: 'Windows／macOS／Linux，要 Bun 1.0 以上', warn: '社群寫的、非官方，走微信 iLink Bot 的介面；有被微信限制或封號的風險，建議用小號。對方要先傳一則訊息給這個 Bot，它才回得了。get_messages 固定 wait=false，不會一直等。', how: '推薦：不用開電腦版微信。TypeScript，MIT，6 個工具：登入 QR code、確認掃碼、登出、拉新訊息、傳文字、「正在輸入」。登入、掃碼、登出只有你自己能用；傳文字和「正在輸入」每一次都要你確認。用 tools/mcp-bridge/services.mjs wechat-ilink 啟動。', preset: { name: '微信 iLink（本機橋接）', dom: 'chat', transport: 'http', via: 'direct', url: 'http://localhost:8793/mcp', authType: 'bearer' }, match: /^(?!.*(localhost:879[45]|pywechat|mcp_server_wechat|wechat-mcp-server|電腦版|电脑版)).*(wechat|weixin|微信)/i },
+    { id: 'wxi', n: '微信（iLink Bot）', dom: 'chat', kind: 'self', src: 'https://github.com/Howardzhangdqs/mcp-wechat-server', tr: 'STDIO → 本機橋接器（bunx mcp-wechat-server）', cred: '你自己用微信掃碼登入（login_qrcode）；Bot Token 存在你電腦的 ~/.mcp-wechat-server/account.json', os: 'Windows／macOS／Linux，要 Bun 1.0 以上', warn: '社群寫的、非官方，走微信 iLink Bot 的介面；有被微信限制或封號的風險，建議用小號。對方要先傳一則訊息給這個 Bot，它才回得了。get_messages 固定 wait=false，不會一直等。', how: '推薦：不用開電腦版微信。TypeScript，MIT，6 個工具：登入 QR code、確認掃碼、登出、拉新訊息、傳文字、「正在輸入」。登入、掃碼、登出只有你自己能用；傳文字和「正在輸入」每一次都要你確認。用 tools/mcp-bridge/services.mjs wechat-ilink 啟動。', preset: { name: '微信 iLink（本機橋接）', dom: 'chat', transport: 'http', via: 'direct', url: 'http://localhost:8793/mcp', authType: 'bearer' }, match: /^(?!.*(localhost:879[45]|localhost:8809|pywechat|mcp_server_wechat|wechat-mcp-server|weixin-bridge|微信桥|微信橋|電腦版|电脑版)).*(wechat|weixin|微信)/i },
     { id: 'wxw', n: '微信電腦版（視窗自動化）', dom: 'chat', kind: 'self', src: 'https://github.com/1052666/WeChat-MCP-Server', tr: 'STDIO → 本機橋接器（python src/mcp_server.py）', cred: '已經登入的電腦版微信（它直接操作你的微信視窗）', os: '只限 Windows 10／11', warn: '社群寫的、非官方，是操作微信視窗的 UI 自動化：跑的時候別動滑鼠鍵盤；作者寫明中文訊息可能變亂碼。有被微信限制的風險。', how: 'Python，MIT，2 個工具：傳文字給聯絡人或群、過幾秒再傳。每一次都要你確認，確認時寫出傳給誰。用 tools/mcp-bridge/services.mjs wechat-win 啟動（WARMTH_WECHAT_DIR＝你 clone 的資料夾）。', preset: { name: '微信電腦版（本機橋接）', dom: 'chat', transport: 'http', via: 'direct', url: 'http://localhost:8794/mcp', authType: 'bearer' }, match: /localhost:8794|wechat-mcp-server/i },
     { id: 'wxp', n: '微信電腦版（pywechat）', dom: 'chat', kind: 'self', src: 'https://github.com/panxingfeng/mcp_server_wechat', tr: 'STDIO → 本機橋接器（python -m mcp_server_wechat）', cred: '已經登入的電腦版微信（pywechat127 操作你的微信視窗）', os: '只限 Windows', warn: '社群寫的、非官方，UI 自動化，有被微信限制的風險。只用 stdio 版：它另外附的 SSE／HTTP 版聽 0.0.0.0，而且沒有任何驗證。群發每一次都要你確認，確認時列出每一個收件人。', how: 'Python，MIT，4 個工具：讀某一天的聊天記錄、傳一則、連傳幾則、群發給好幾個好友。讀聊天記錄算「讀取帳號資料」。pip install mcp_server_wechat，用 tools/mcp-bridge/services.mjs wechat-pyw 啟動（WARMTH_WECHAT_HISTORY＝聊天記錄存哪裡，你自己選）。', preset: { name: '微信電腦版 pywechat（本機橋接）', dom: 'chat', transport: 'http', via: 'direct', url: 'http://localhost:8795/mcp', authType: 'bearer' }, match: /localhost:8795|pywechat|mcp_server_wechat/i },
+    // 微信桥（2026-12-15 讀過 npm 上 weixin-bridge-mcp 0.2.9 的原始碼，沒有執行；程式碼沒有複製進餘溫，只放連結與接法）
+    { id: 'wxb', n: '微信桥（Weixin Bridge）', dom: 'chat', kind: 'self', src: 'https://github.com/joinwell52-AI/weixin-bridge', tr: 'STDIO → 本機橋接器（node 跑 npm 裝的 weixin-bridge-mcp）', cred: '你自己用微信掃碼（weixin_connect，電腦上會開掃碼頁）；授權和 token 存在你電腦的 Weixin-Bridge-Setup 資料夾', os: 'Windows／macOS／Linux，要 Node.js 22.13 以上', warn: '社群寫的、非官方，走微信 iLink（ClawBot）的介面；有被微信限制或封號的風險，建議用小號。角色讀得到、回得到的只有你傳給「小桥」這個 ClawBot 的訊息，不是你跟朋友的聊天。它的工作台會用 Cloudflare 免費臨時轉發，把你電腦上的頁面和檔案開成公開網址：services.mjs 預設關掉（WX_BRIDGE_AUTO_WORKSPACE=0），工作台、檔案連結的工具也只有你自己能按。', how: '跟上面的 iLink Bot 是同一種接法，功能多一些：多個微信號、群聊線路、圖片與檔案（單檔 16 MiB）、送達回執。MIT，作者寫明有登記在官方 MCP Registry。8 個工具：看帳號狀態、讀訊息、標成已處理、傳文字／連結／圖片／檔案、查送達、存附件，加上掃碼配對、建新設定檔（這兩個只有你自己能按）。傳出去、存檔、標成已處理，每一次都要你確認（標成已處理跟 QQ Bot 丟棄事件一樣，算「領券與帳號操作」）。它另外附的 weixin-bridge-conversation 能讓你在微信續聊 Codex 的指定會話（也接 Cursor CLI、ACP、HTTP 會話事件），那是給你電腦上的 AI 程式用的，不經過餘溫。npm install weixin-bridge-mcp@0.2.9，用 tools/mcp-bridge/services.mjs weixin-bridge 啟動（WARMTH_WXBRIDGE_DIR）。', preset: { name: '微信桥（本機橋接）', dom: 'chat', transport: 'http', via: 'direct', url: 'http://localhost:8809/mcp', authType: 'bearer', ms: 60 }, match: /localhost:8809|weixin-bridge|微信桥|微信橋/i },
+    // 下面三個不是 MCP Server：是讓你在微信裡指揮自己電腦上的 Codex／Claude Code。餘溫的角色接不到，只放連結（2026-12-15 查過 npm、PyPI 與倉庫簡介）
+    { id: 'wxcx', n: '微信遙控 Codex（weixin-codex-bridge）', dom: 'chat', kind: 'link', src: 'https://github.com/zktww/weixin-codex-bridge', tr: '微信（iLink）→ 你電腦上的常駐程式 → codex app-server（結構化協議；codex exec 備用）', cred: '你自己用微信掃碼（login-weixin），掃碼的人自動進白名單；Codex 用你自己登入的帳號', os: 'Windows／macOS／Linux，Node.js 22 以上＋已安裝並登入的 Codex CLI（npm：@zk-experiment/weixin-codex-bridge，MIT）', warn: '社群寫的實驗專案、非官方，走微信 iLink 的介面，有被限制的風險。白名單裡的微信等於能叫你電腦上的 Codex 讀寫檔案、跑指令（照你 Codex 的權限設定），不要加別人。它預設會改寫 Codex Desktop 的會話索引並置頂（codex-weixin desktop-index auto off 可以關）；Codex 的 app-server 介面官方標為實驗性。', how: '在手機微信裡指揮電腦上的 Codex：每個微信使用者綁一個 Codex 對話，/new 開新的、/use 切換、/interrupt 中斷、/approve 與 /deny 審批。可以傳圖片給 Codex；圖片傳回微信還在實驗。--cwd 限定 Codex 能進的資料夾。先 npx -y @zk-experiment/weixin-codex-bridge init --cwd 你的專案資料夾 --adapter app-server，再跑 login-weixin 掃碼、start 啟動。它不是 MCP Server，餘溫的角色接不到，這裡只放連結；裝在你自己的電腦上，餘溫不經手。' },
+    { id: 'wxgw', n: '微信 Codex 閘道（codex-weixin-gateway）', dom: 'chat', kind: 'link', src: 'https://github.com/getinslow/codex-weixin-gateway', tr: '微信 → 獨立的閘道程式 → 常駐的 Codex App Server', cred: '你自己用微信掃碼登入；Codex 用你自己登入的帳號', warn: '社群寫的、非官方，有被微信限制的風險。餘溫只讀到倉庫簡介（MIT），沒有讀過原始碼；下面的功能照專案自己的介紹寫，裝之前先自己看過它的程式。它預設只收你本人或白名單、Codex 預設唯讀沙盒：要放寬之前想清楚，放寬之後，能傳訊息給它的人就能叫 Codex 改你的檔案。', how: '一個獨立的微信頻道閘道，後端是常駐的 Codex App Server：微信掃碼登入、文字與控制命令、傳圖片給 Codex、生成的圖片傳回微信，每個微信對話各自對應一個 Codex 對話。npm、PyPI 上都沒有這個套件，要照它的 README 從 GitHub 裝。它不是 MCP Server，餘溫的角色接不到，這裡只放連結；裝在你自己的電腦上，餘溫不經手。' },
+    { id: 'wxsdk', n: '微信 Agent SDK（wechat-agent-sdk，Python）', dom: 'chat', kind: 'link', src: 'https://github.com/AIhubmix/wechat-agent-sdk', tr: '微信（iLink Bot API）→ 你自己寫的 Python 程式 →（選）ACP：Claude Code、Codex、Kimi CLI', cred: '你自己用微信掃碼登入；接的 AI 用你自己的帳號或金鑰', os: 'Python 3.11 以上：pip install "wechat-agent-sdk[acp]"（PyPI 0.2.1，MIT）', warn: '不是微信官方的專案，作者寫明只供學習研究；有被微信限制的風險。它 README 的 Claude Code 範例用 permission_mode="bypassPermissions"：等於讓微信那一頭叫 Claude Code 直接跑指令、改檔案，不再問你。不要照抄，留著要你確認的那一步。', how: '給開發者的 Python SDK，分兩層：Bot 層（WeChatBot，寫一個 Agent.chat() 就能跑一個微信機器人）和 Transport 層（WeChatTransport：連線、收訊息、傳文字與媒體、掃碼登入，給已經有自己平台的人嵌進去）。裝 [acp] 就能經 ACP（Agent Client Protocol）把 Claude Code、Codex、Kimi CLI 接到微信；也能接 OpenAI 相容的模型、多個帳號。它不是 MCP Server，餘溫的角色接不到，這裡只放連結；裝在你自己的電腦上，餘溫不經手。' },
     // 餘溫自己帶的：phone_mcp/（改自 Phone Screen MCP，MIT），放在家裡的 Windows 電腦，經 Tailscale Funnel 開成 https，瀏覽器直連
     { id: 'phone', n: '我的手機（Phone MCP）', dom: 'mobile', kind: 'self', src: 'https://github.com/watermelon0307/watermelon0307.github.io/tree/main/phone_mcp', tr: 'Streamable HTTP（家裡電腦 https://你的電腦名稱.ts.net:8443/mcp，已開 CORS）', cred: '啟動檔自動產生的 Token（記事本「手機MCP設定.txt」）', os: 'Windows＋Tailscale（和音樂伺服器同一台）；iPhone 用捷徑回報', warn: 'Token 等於密碼，只填在這裡和你自己的捷徑。資料只從你的手機送到你自己的電腦。', how: '讓 TA 知道你的 iPhone 現在開著哪個 App、最近開過哪些、今天用了多久，也能在你同意下叫 Jomo 鎖 App。7 個工具：手機狀態、最近的 App 紀錄、今天的螢幕時間、鎖定／解鎖、指令狀態、最新截圖（截圖 TA 看不到，只收文字）。一鍵帶入後把網址換成記事本裡那行、貼上 Token，按「測連線」。鎖定／解鎖每一次都要你確認。安裝步驟看 phone_mcp/README.md。', preset: { name: '我的手機', dom: 'mobile', transport: 'http', via: 'direct', url: 'https://你的電腦名稱.ts.net:8443/mcp', authType: 'bearer' }, match: /:8443\/mcp|phone.?mcp|手機MCP/i },
     { id: 'qq', n: 'QQ（NapCat）', dom: 'chat', kind: 'self', src: 'https://github.com/mouse114514/Xadeus-QQ-MCP', tr: 'STDIO → 本機橋接器', cred: 'NapCat 登入你自己的 QQ（掃碼）', os: 'Windows／macOS／Linux（NapCat，加上 Python 3.11 以上）', warn: '社群寫的、非官方（NapCat 是第三方的 QQ 協定端），有被 QQ 限制或凍結的風險，建議用小號。一定要設 WARMTH_QQ：沒設的話它會用作者寫死的號碼，services.mjs 不讓它啟動。send_message 固定 wait_reply=false，wait_for_reply 最多等 20 秒。', how: 'Python FastMCP，MIT，33 個工具：讀群／好友清單與最近訊息、傳文字／圖片／語音／檔案、群公告、收回、禁言、踢人、改群名片、喚醒規則、定時器。傳出去與群組管理每一次都要你確認，確認時寫出對象；喚醒規則與定時器只有你自己能用。用 tools/mcp-bridge/services.mjs qq 啟動。', preset: { name: 'QQ（NapCat 本機橋接）', dom: 'chat', transport: 'http', via: 'direct', url: 'http://localhost:8796/mcp', authType: 'bearer' }, match: /napcat|onebot|xadeus|localhost:8796|qq[\s_-]*(agent|mcp|bot)|^qq(?![\s_-]*(music|音樂|音乐|mail|郵箱|邮箱))(\s|[（(]|$)/i },
@@ -371,7 +378,8 @@
     device: ['App 功能', '走 WARMTH Remote，不是 MCP'],
     none: ['做不到', '官方沒有開放給個人的介面'],
     official: ['官方', '服務商自己提供的 MCP'],
-    builtin: ['餘溫後端', '經由餘溫自己的 Supabase 函式']
+    builtin: ['餘溫後端', '經由餘溫自己的 Supabase 函式'],
+    link: ['只放連結', '不是 MCP Server：在微信裡遙控你電腦上的 AI 程式，餘溫接不到']
   };
 
   /* ---------- 餘溫自己的後端服務（不是 MCP Server，但用同一套權限、確認與紀錄） ---------- */
@@ -484,6 +492,7 @@
       if (!opt.quiet) addCall({ at: Date.now(), sid: s.id, sname: s.name, tool: (r.info?.proto==='2026-07-28'?'server/discover':'initialize')+' + tools/list', ms: ms, ok: true, note: (r.tools || []).length + ' 個工具' });
       return { ok: true, ms: ms, info: r.info, tools: r.tools || [] };
     }, function (e) {
+      if (opt.signal?.aborted || M.stopped()) return { ok:false, cancelled:true };
       var ms = Math.round(performance.now() - t0);
       s.err = (e && e.message) || '連不上'; s.failures=(s.failures||0)+1;
       addCall({ at: Date.now(), sid: s.id, sname: s.name, tool: 'initialize', ms: ms, ok: false, note: '服務握手失敗' });
@@ -964,7 +973,7 @@
       '<div class="cn-mkgrid">' + (list.length ? list.map(function (m) {
         var d = DOMK[m.dom], st = marketStatus(m), on = fv.indexOf(m.id) >= 0;
         var badge = st === 'on' ? ['已連接', 'ok'] : st === 'err' ? ['連線錯誤', 'no'] : st === 'off' ? ['已停用', 'off'] : st === 'nofn' ? ['未連接', 'off'] : [KIND[m.kind][0], 'k-' + m.kind];
-        var origin = m.kind === 'official' ? '官方' : m.kind === 'self' ? '社群／非官方' : m.kind === 'builtin' ? '餘溫自己的後端' : '';
+        var origin = m.kind === 'official' ? '官方' : m.kind === 'self' || m.kind === 'link' ? '社群／非官方' : m.kind === 'builtin' ? '餘溫自己的後端' : '';
         return '<article class="cn-mk" id="mk-' + m.id + '"><header><span class="cn-ti">' + svg(IC.star) + '</span><div><b>' + esc(m.n) + '</b><small>' + esc(d.z) + '</small></div>' +
           '<button type="button" class="cn-fav' + (on ? ' on' : '') + '" data-a="fav" data-fav="' + m.id + '" aria-pressed="' + on + '" aria-label="收藏「' + esc(m.n) + '」">' + svg(IC.heart) + '</button></header>' +
           (m.id === 'didi' ? didi.panel() + '<h4 class="cn-alternate">進階 · 手動設定官方 MCP</h4>' : readerPanel(m.id) + mobile.panel(m.id)) +
@@ -1005,10 +1014,8 @@
     return '<div class="cn-form"><label>搜尋已連線的外部工具<input type="search" id="toolquery" value="'+esc(toolQuery)+'" placeholder="名稱、服務或關鍵字"></label></div><div id="toolresults">'+explorerResults()+'</div>';
   };
   function exportServers(){
-    var configs=M.servers().filter(function(s){return s.transport!=='stdio'&&s.url;}).map(function(s){
-      var url=new URL(s.url);
-      return {name:s.name,url:url.origin+url.pathname,via:s.via,transport:s.transport,ms:s.ms,protocol:s.protocol||'legacy',authType:s.authType};
-    });
+    var configs;
+    try { configs=M.exportPublicServers(); } catch (_) { return storageError(); }
     var a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([JSON.stringify({servers:configs},null,2)],{type:'application/json'}));
     a.download='warmth-connect.json';a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
@@ -1031,7 +1038,7 @@
           }
           return {id:uid(),name:e.name,url:url.href,via:e.via==='direct'?'direct':'relay',transport:e.transport==='sse'?'sse':'http',protocol:['legacy','auto','2026-07-28'].includes(e.protocol)?e.protocol:'auto',ms:Math.max(5,Math.min(300,Number(e.ms)||30)),authType:['none','apikey','oauth'].includes(e.authType)?e.authType:'bearer',on:false,tools:[]};
         });
-        rows.forEach(function(row){M.putServer(row);});
+        if(!M.importPublicServers(rows))throw Error();
         closeSheet();paint(true);toast('已新增 '+rows.length+' 台停用的服務');
       }catch(e){toast('請檢查 JSON 格式、服務數量與網址（不接受網址內含憑證）');}
       return true;
@@ -1582,7 +1589,7 @@
   function openDom(k) {
     var d = DOMK[k]; if (!d) return;
     var ss = allServers().filter(function (s) { return domOf(s) === k; });
-    var mk = MARKET.filter(function (m) { return m.dom === k; });
+    var mk = MARKET.filter(function (m) { return m.dom === k && m.kind !== 'link'; });   // 只放連結的那幾個不算「可以接的」
     openSheet('<h3 class="cn-sh3">' + esc(d.z) + '</h3><p class="cn-p">' + esc(d.d) + '</p>' +
       '<h4>你接上的 Server</h4>' + (ss.length ? '<div class="cn-list">' + ss.map(srvRow).join('') + '</div>' : '<p class="cn-empty">這個領域還沒有 Server · 未連接</p>') +
       (k === 'food' ? '<button type="button" class="cn-link" data-a="go" data-p="food">' + svg(IC.bag) + '打開「外賣」：美團外賣與各地官方平台</button>' : '') +
@@ -2001,11 +2008,11 @@
       openForm(Object.assign({ marketId: local.id }, local.preset)); return;
     }
     if(a==='next-tool'||a==='prev-tool'){toolPage=Math.max(0,toolPage+(a==='next-tool'?1:-1));paint();return;}
-    if(a==='mcp-stop'){M.stop(!M.stopped());paint(true);toast(M.stopped()?'已停用裝置 MCP':'裝置 MCP 已恢復');return;}
+    if(a==='mcp-stop'){if(M.stop(!M.stopped())===false){paint(true);return storageError();}paint(true);toast(M.stopped()?'已停用裝置 MCP':'裝置 MCP 已恢復');return;}
     if(a==='config-import'){importServers();return;}
     if(a==='config-export'){exportServers();return;}
     if(a==='vault-upgrade'){
-      var rows=M.servers().filter(function(s){return !s.vaultRef&&(s.auth||s.session||/[?#]/.test(s.url));});
+      var rows=M.servers().filter(function(s){return !s.vaultRef&&M.needsVault(s);});
       if(!rows.length){toast('沒有需要轉移的舊憑證');return;}
       el.disabled=true;
       rows.reduce(function(p,s){return p.then(function(){return M.saveSecure(s);});},Promise.resolve()).then(function(){paint(true);toast('已加密 '+rows.length+' 台服務的憑證');},function(){el.disabled=false;toast('部分憑證無法加密，請檢查儲存空間');});
@@ -2024,10 +2031,20 @@
       return;
     }
     if (a === 'old-import') {
-      var got = (olds || []).map(function (o) { return M.putServer({ name: o.name, url: o.url, desc: '從舊版帶過來', transport: 'http', via: 'relay', ms: 30, authType: o.token ? 'bearer' : 'none', auth: '', on: o.enabled, tools: [], err: o.token ? '舊版的 Token 帶不過來：按「編輯」重填一次再測連線' : '' }); });
-      if (got.some(x=>!x)) { olds = olds.filter((o,i)=>!got[i]); paint(true); return storageError(); }
-      M.log({ kind: 'server', ok: true, note: '從舊版帶過來 ' + got.length + ' 台' });
-      olds = []; paint(true); toast('帶過來 ' + got.length + ' 台，記得測連線' + (got.some(function (x) { return x.err; }) ? '、重填 Token' : ''));
+      if (el.disabled) return;
+      el.disabled=true;
+      var pending=(olds || []).slice(), got=[];
+      pending.reduce(function(p,o){return p.then(async function(){
+        var s=await M.saveSecure({name:o.name,url:o.url,desc:'從舊版帶過來',transport:'http',via:'relay',ms:30,
+          authType:o.token?'bearer':'none',auth:'',on:o.enabled,tools:[],
+          err:o.token?'舊版的 Token 帶不過來：按「編輯」重填一次再測連線':''});
+        got.push(s);
+      });},Promise.resolve()).then(function(){
+        M.log({kind:'server',ok:true,note:'從舊版帶過來 '+got.length+' 台'});
+        olds=[];paint(true);toast('帶過來 '+got.length+' 台，記得測連線'+(got.some(x=>x.err)?'、重填 Token':''));
+      },function(){
+        olds=pending.slice(got.length);paint(true);storageError();
+      }).finally(function(){el.disabled=false;});
       return;
     }
     if (a === 'srv-tog') {
@@ -2138,12 +2155,27 @@
   Promise.resolve(window.WMCPVault && window.WMCPVault.ready).then(function(){return M.ready();}).then(function (r) {
     relay = r; soft();
     // 開著的 Server 進來時靜靜重問一次工具清單，才不會是舊的（連不上的方式就不試，免得把工具清單洗掉）
+    if(M.stopped() || !M.watchServer)return;
     M.servers().forEach(function (s, i) {
-      if (!s.on || !s.url || s.transport === 'stdio' || s.transport === 'sse' || s.authType === 'oauth') return;
+      if (!s.on || !s.url || M.credentialError(s) || s.transport === 'stdio' || s.transport === 'sse' || s.authType === 'oauth') return;
       if (s.via !== 'direct' && !r.ok) return;
-      setTimeout(function () {
-        var cur = M.server(s.id); if (!cur || !cur.on) return;
-        testServer(cur, { quiet: true }).then(async function () { await saveTest(cur); soft(); });
+      setTimeout(async function () {
+        var cur = M.server(s.id);
+        if (!cur || !cur.on || cur.locked || M.credentialError(cur) || cur.vaultRef!==s.vaultRef ||
+            cur.connectionId!==s.connectionId || cur.url!==s.url || cur.via!==s.via) return;
+        var probe = M.watchServer(cur);
+        if (!probe) return;
+        try {
+          const result=await testServer(cur,{quiet:true,signal:probe.signal});
+          if (result.cancelled || !probe.valid()) return;
+          if (result.ok) await saveTest(cur);
+          else {
+            // 暫時離線只更新狀態，不必重新加密同一把金鑰或丟掉原本的工作階段。
+            const latest=M.server(cur.id);
+            if (latest && latest.on && !latest.locked) M.putServer({...latest,err:cur.err,failures:cur.failures});
+          }
+          soft();
+        } finally {probe.close();}
       }, 500 + i * 300);
     });
   });
