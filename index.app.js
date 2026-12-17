@@ -35614,7 +35614,8 @@ async function ywSchedView(e,id,lock,regen,signal,request={}) {
       if (request.date!=null && request.date!==Ye(day))
         throw ywDayError(409,"角色當地日期已變更，請重新讀取");
       await Wo(e,id,day,{signal,lock,regen:true,expected:request.revision});
-    } else if (ywDayRaw(e.db,id,Ye(start))==null) {
+    } else if (!request.peek && ywDayRaw(e.db,id,Ye(start))==null) {
+      // peek（主畫面的「TA 的近況」）：只看已經排好的行程。今天還沒排就回空的，不替 TA 排、不呼叫模型、不寫資料庫
       await Wo(e,id,start,{signal,lock});
     }
     ywDayGuard(signal);
@@ -35641,7 +35642,7 @@ async function ywSchedView(e,id,lock,regen,signal,request={}) {
 async function ywScheduleResponse(c,e,lock,post) {
   const id=c.req.param("id"), signal=c.req.raw.signal;
   try {
-    const body=post ? await c.req.json().catch(()=>null) : {};
+    const body=post ? await c.req.json().catch(()=>null) : {peek:c.req.query("peek")==="1"};
     if (!body || typeof body!=="object" || Array.isArray(body) || (body.day!==undefined && !["today","tomorrow"].includes(body.day)))
       return c.json({error:"請選擇今天或明天"},400);
     if (post && body.revision!=null && typeof body.revision!=="string")

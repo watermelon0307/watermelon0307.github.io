@@ -150,6 +150,8 @@
       if (ev?.type==='refresh' && (!ev.scope || /^(all$|characters?($|:))/.test(ev.scope))) load();
     });
     inst.WHO=Object.create(null);
+    // 設計稿的五筆示範通話（編號 1–5）和電話圖示上那個「1」未接不是真的：一開始就拿掉，只留這次真的打進打出的
+    inst.setState({rec:(inst.state.rec || []).filter(r=>r.id>5),missed:0});
     load();
   });
 
@@ -214,9 +216,10 @@
     var idOf = {};
     function apply() {
       chars().then(function (list) {
-        if (!list) return;
+        // 讀不到：名單不動（之前讀到的保留），沒有讀到過就說讀不到
+        if (!list) { if (inst.state.peopleSt !== 'ok') inst.setState({ peopleSt: 'err' }); return; }
         idOf = {};
-        inst.setState({ people: list.map(function (ch, i) {
+        inst.setState({ peopleSt: 'ok', people: list.map(function (ch, i) {
           var c = colorsOf(ch), T = { yan: ['#6E6A8A', '#F4F1FA'], bai: ['#F0A868', '#3A2410'], zhou: ['#7FA59B', '#0E2420'] }[keyOf(ch)];
           idOf[i + 1] = ch.id;
           return { id: i + 1, cid: ch.id, name: ch.name, mark: lastChar(ch.name), color: T ? T[0] : c.bg, ink: T ? T[1] : c.ink, blocked: !!(ch.data && ch.data.blocked) };
