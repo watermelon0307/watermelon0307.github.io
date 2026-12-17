@@ -768,6 +768,7 @@
     if (D.date) {
       if (!D.res) return empty('翻到那一頁…');
       var e = D.res.entry, lk = D.res.lock || {};
+      if (e && e.why === 'off') return diaryOff();
       if (e && (e.src === 'template' || !e.text)) return noAI('這天的日記', 'diary', e.why, D.date);
       if (e) return '<article class="tp-entry"><header><b>' + esc(String(e.date || D.date).replace(/-/g, '/')) + '</b>' + (e.mood ? '<i class="tag">' + esc(e.mood) + '</i>' : '') + chip('ai') + '</header><p>' + nl(e.text) + '</p></article>';
       if (lk.locked && lk.reason === 'quiz') {
@@ -778,15 +779,21 @@
       return empty('這天的日記還沒寫好（TA 晚上九點以後才寫當天的日記）。');
     }
     var ds = D.list.dates || [];
+    if (D.list.off && !ds.length) return diaryOff();
     if (!ds.length) {
       if (D.list.ai === false) return '<div class="tp-noai" role="status"><b>還沒有日記</b><p class="why">' + esc(name()) + ' 的日記要接上 AI 才寫得出來；現在沒有設定 AI 服務，所以不會有示範日記。</p><div class="acts"><button type="button" class="tp-pbtn" data-a="setai">去設定 AI</button></div></div>';
       return empty(name() + ' 還沒寫日記：每天晚上九點以後，才會寫當天的日記。');
     }
     var opened = D.list.full ? null : (D.list.opened || []);
-    return '<ul class="tp-list tp-dates">' + ds.map(function (d) {
+    return (D.list.off ? '<p class="tp-sub">' + esc(name()) + ' 設定成不寫日記，不會再有新的；下面是以前寫的。</p>' : '') + '<ul class="tp-list tp-dates">' + ds.map(function (d) {
       var open = !opened || opened.indexOf(d) >= 0, due = d === D.list.due;
       return '<li><button type="button" data-a="dday" data-d="' + esc(d) + '">' + svg(open ? 'diary' : 'lock', 'li') + esc(d.replace(/-/g, '/')) + (!open ? '<small>要答一題</small>' : due ? '<small>還沒寫，點開才寫</small>' : '') + '</button></li>';
     }).join('') + '</ul>';
+  }
+  // 角色設定「TA 自己會做的事」關掉了「寫日記」（後端 data.autoOff.diary，2026-12-17）：照實說，給真的去處
+  function diaryOff() {
+    return '<div class="tp-noai tp-off" role="status"><b>' + esc(name()) + ' 設定成不寫日記</b><p class="why">角色設定 → 自主行為 →「TA 自己會做的事」關掉了「寫日記」，所以不會再寫新的日記；以前寫的照樣看得到。</p>' +
+      '<div class="acts"><button type="button" class="tp-pbtn" data-a="cset">打開角色設定</button></div></div>';
   }
   function openDay(d) {
     D.date = d; D.res = null; D.ans = ''; D.wrong = false; sub = d; paint();
@@ -931,6 +938,7 @@
     else if (a === 'dday') openDay(b.getAttribute('data-d'));
     else if (a === 'regen') regen(b.getAttribute('data-b') || '', b.getAttribute('data-d') || '');
     else if (a === 'setai') goAI('');
+    else if (a === 'cset') { try { sessionStorage.setItem('warmth.charset.open', JSON.stringify({ id: cid, t: Date.now(), owner: W.draftOwner && W.draftOwner() })); } catch (er) { /* 略過 */ } goPage('Create.html', '到聊天室點 TA 的頭像 →「角色設定」'); }
     else if (a === 'setimg') goAI('#photos');
     else if (a === 'xreload') { X = null; xBusy = false; loadExtras(); paint(); }
     else if (a === 'mtab') { if (MU) { MU.tab = b.getAttribute('data-t') || 'today'; paint(); } }

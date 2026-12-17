@@ -648,6 +648,37 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 測試：`PLAYWRIGHT_MODULE=… node tools/perf-test/windows.e2e.mjs` 後段（寬螢幕長按 Home 條不打開、不載切換器；390×844 觸控：小鍵與數字、長按打開 3 張卡、名字、44px、沒有橫向捲動、點卡片回去狀態還在、往上滑關閉、橫滑不關、沒存好先問、Esc、只剩一個 App 小鍵消失、點 Home 條照舊點穿、返回只收起切換器、左緣返回與往上推回主畫面照舊、全部關掉的空狀態、手機打開工作區、減少動態沒有動畫、從小鍵往上推回主畫面）。`check.yml` 加了 `node --check os/app-switcher.js`。
 - 遷移：沒有新的儲存、沒有資料表。`sw.js` 的預先快取（`SHELL_LIST`、`REOPEN`）加了 `os/app-switcher.js`，版本號沒動。回滾：還原這次提交（`warmth-os.js`、`warmth-os.css`、刪掉 `os/app-switcher.js` 和 `sw.js` 那兩筆），沒有資料要清。
 
+## 7ag. 建角的「TA 自己會做的事」、免打擾、忙的時候晚點回：接到真的後端（2026-12-17）
+
+- **以前的問題**：建角頁（`os/Create.html` →「自主行為」）七個開關、免打擾只寫進提示詞那一行，後端不看；表單上「主動打電話」預設顯示關，其實後端照樣會打（`data.proactiveCallOff` 沒寫就是會打）；免打擾寫死「22:00 到隔天 08:00」，實際一直是跟著你的作息；「忙的時候晚點回」（`data.busyReplies`，`_FA`）只有舊版 React 編輯頁有開關。
+- **做法：照實顯示、不偷偷改行為**。表單的預設＝新角色什麼都不動時後端本來就會做的事：分享生活、推薦音樂、發朋友圈、寫日記、主動打電話、參與世界事件全開；免打擾開。全部照預設時 `toPayload` **一個新欄位都不寫**，跟改版前建的角色一模一樣。關掉的才寫：
+  - 主動打電話 → `data.proactiveCallOff = true`（跟「誰可以主動找你」每位角色的「允許來電」同一個欄位，兩邊互相看得到）。
+  - 分享生活／推薦音樂／發朋友圈／寫日記／世界事件 → `data.autoOff = { share?, music?, moments?, diary?, world? }`（只存關掉的那幾項，`true`；後端 `BS` 用 `ywAutoOffN` 整理：只留認得的項目、只認 `true`，全空就拿掉）。
+  - 免打擾關 → `data.quietOff = true`。
+  - 「模擬購物與外出」後端沒有對應的行為：從「TA 自己會做的事」拿出來，另一張卡「聊天時的樣子 →聊到購物與外出」，照實寫「只寫進 TA 的人設…背景不會真的去做」。名字（寫進提示詞的那個）沒改。
+- **後端的閘**（`index.app.js`，`Q7` 前面 `ywAutoOff`／`ywSleepOf` 一段的註解列了全部）：
+  - moments → `ywMomentAuthor`（排程的 `char_post`、朋友圈 App 的自動發文、補發都問它）。
+  - share → `PeA` 不給「分享生活」類話題（`share`、`schedule` 現在在做什麼、`dream`）；world → `PeA` 不給 `news`。`timeOfDay`（時段問候）、回憶、還沒結束的事等照常，所以 TA 照樣會主動找你，只是聊別的。
+  - music → 回覆的動作迴圈跳過 `music` 動作，`oRA` 提示多一句「這輪不要用分享歌曲的動作」。
+  - diary → `Eb`（哪天該寫）、`sm`（寫日記）、`ywTpRetry` 與 `/phone/retry`（回 409 `why:"off"`）、日記清單多 `off`；已經寫好的照樣看得到。TA 的手機（`os/ta-phone.js`）照實寫「設定成不寫日記」＋「打開角色設定」。
+  - calls → 本來就有（`zeA` 的來電分支、`ywCanRing`）。
+  - quietOff → `ywSleepOf`：這位角色的睡覺時段回 `null`，`ywNextContact`（排下一次）、`zeA`（到期送出前兩次檢查）、`ywPushPrepare`（推播預告）都照它。**只跳過「你睡覺的時段」**（`zE`：從你聊天時間學到的作息，或「我的資料」的睡覺時間；用裝置的時間，跨午夜照算）；你在「誰可以主動找你」設的安靜時段、晚安後的安靜照樣擋。
+  - 一鍵暫停（7aa）、「誰可以主動找你」的總開關與每位角色的允許永遠優先：這些開關只會讓 TA 少做，`quietOff` 也只是不避開睡覺時段，不會越過暫停。
+  - `sc` 的 `ywReviewContacts` 也看 `autoOff`／`quietOff`（改了之後正在寫的朋友圈會停）。
+  - `GET /api/proactive` 每位角色多 `autoOff`（關掉的項目陣列）、`quietOff`、`busyReplies`，最外層多 `sleep:{start,end,source}`（建角頁免打擾那一行照這個寫「目前 23:30–隔天 08:00，照你設定的睡覺時間／從你聊天的時間學到的」，一分鐘內不重讀）。`GET /api/characters/:id/schedule` 多 `busyReplies`。
+- **畫面**：
+  - 建角（`os/create.js`）：說明改成真的會發生的事；卡片底下寫「「誰可以主動找你」不讓 TA 主動、或暫停所有自主活動的時候，這裡開著的也一樣會停」。提示詞那一行免打擾改寫「對方睡覺的時間不主動打擾」（`DND_TXT`；舊的 `DND_OLD` 角色設定也讀得懂）。改版前存的建角草稿（沒有 `autoReal`）：主動打電話照當時真的會發生的帶成開。
+  - 角色設定（`os/create-edit.js`）：開關一律讀角色資料（`C.autoFromData`），不再從提示詞那段猜；在「誰可以主動找你」改了來電也跟著。總覽那一列寫「不發布朋友圈、不寫日記…」「睡覺時間也可能找你」。改版前留下的未儲存修改（沒有 `autoReal`）：這幾個開關照角色資料，不會一存就悄悄改掉。只改別的欄位時，提示詞那一行不會被重寫（`payloadOf` 只送有變的）。
+  - 誰可以主動找你（`os/proactive.js`、`os/proactive.css`）：每位角色底下寫「角色設定：不發朋友圈、不寫日記、你睡覺的時間也可能找你」＋「到角色設定改」（44px）；安靜時段卡片底下寫你現在的睡覺時段、幾位關了免打擾。
+  - TA 的一天（`os/schedule.js`、`os/Schedule.html`、`os/schedule.css`，`?v=20261217c`）：行程下面一張卡「忙的時候晚點回」開關，寫 `PUT /api/characters/:id {data:{busyReplies}}`，存好之後發 `warmth.char.rev`。自己建立的角色（custom、memorial）能改；內建角色照原本的規則（`busyReplies` 不變），開關只能看。忙碌標籤：開著＝「忙，回覆會晚一點」、空檔「有空，回得比較快」；關著＝現在那張「忙碌中（仍會照常回覆）」、時間軸「忙碌中」、空檔「有空」，下面的說明也不說回覆會慢。舊的 HTML（快取）沒有那張卡時由 JS 補上。
+- **在規格檔案清單外動到的**：`os/ta-phone.js`（日記「設定成不寫」的說明＋「打開角色設定」）、`os/proactive.css`、`os/schedule.css`（樣式）。`os/moments-feed.js` 沒有改（它的 `canPostAs` 最後問的就是 `ywMomentAuthor`）。朋友圈 App 自己的「哪些角色會發」清單（`warmth.moments`）、一起聽每 30 分鐘的「主動點歌」（`yw-music-companion.js` 自己的開關）、世界頻道都**沒有**跟這幾個開關連在一起。
+- **測試**：
+  - `node tools/char-test/settings.e2e.mjs`（加進 CI；`AUTO_ONLY=1` 只跑這段，`CHAR_SHOTS=資料夾` 存截圖）：手機 390×844 與 iPad 820×1180。建角預設照實（主動打電話開、聊到購物關）、免打擾寫的是真的時段、開關至少 44px、沒有左右溢出；關掉打電話、朋友圈、日記、免打擾 → 角色資料真的寫上 → 「誰可以主動找你」的「允許來電」是關的、列出關掉的項目、「到角色設定改」打開的是這位 → 角色設定讀回來 → 改回、改別的 → 存進去、提示詞那行也跟著 → 再打開一樣；在「誰可以主動找你」關來電，角色設定也是關的；沒有這些欄位的舊角色顯示全開、只改職業不多寫欄位。
+  - `node tools/proactive-test/proactive.e2e.mjs toggles`（第五段，CI 跑整支）：沒動的角色沒有新欄位、寫進來的值會被整理；關掉朋友圈＝0 個發動態請求、0 則動態（對照：照預設的照發）；關掉打電話＝0 通來電、改傳訊息（對照：同條件照預設的真的打）；關掉分享生活／世界事件，三種亂數都不挑今天的小事／在做什麼／夢／新聞（對照會）；關掉日記＝清單標 `off`、沒有該寫的那天、重試 409、沒有寫日記的請求；凌晨一點補排：照預設排到醒來之後、關掉免打擾的排在夜裡，夜裡到期照預設不送、關掉的照送，你自己設的安靜時段照樣優先；`busyReplies` 開著＝忙的時段排一個 `busy_reply`、先不回，關著＝馬上回；TA 的一天的開關和文案、內建角色只能看（截圖 390×844）。
+- **遷移**：沒有資料表變更；新欄位都在角色資料 JSON 裡（`autoOff`、`quietOff`），沒有這些欄位＝跟以前一樣。**回滾**：退掉這次提交。舊程式的 `BS` 不認得 `autoOff`／`quietOff`，讀的時候忽略、下次存角色時丟掉；`proactiveCallOff`、`busyReplies` 本來就有，舊程式照用。提示詞那一行若已經是新說法（「對方睡覺的時間不主動打擾」），舊的角色設定讀不回免打擾那個勾，會把那段補充設定當成「讀不回欄位、原文保留」，不會遺失內容。
+- **已知限制**：關掉「分享生活」的新角色，主動找你時多半是時段問候（沒有回憶、還沒結束的事可聊時），次數不變；「免打擾」只管主動訊息與主動來電，早安晚安、節日等各自原本的時間規則照舊；免打擾的時段用的是這台裝置的時間（跟主動訊息一樣），角色的時區不影響你的睡覺時間。
+- **留給你決定**：新角色「主動打電話」要不要預設關？（這次照「不偷偷改行為」讓表單顯示後端本來的預設＝開；另一個做法是新角色預設寫 `proactiveCallOff:true`，表單顯示關，但這是改了新角色的行為。）
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.mood.v1`（心情日曆你自己的心情；`.bak` 是讀不懂時整份另存的舊資料；os/mood-store.js）、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）

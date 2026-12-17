@@ -35,7 +35,7 @@
 
 /* 現在 */
 #sd .sd-now { margin: 0 20px; padding: 16px 18px 18px; border-radius: var(--wk-r, 24px); min-height: 118px; }
-.sd-now-k { display: flex; align-items: center; justify-content: space-between; gap: 10px; font: 500 12.5px/1.3 var(--wk-sans); color: var(--wk-ink-2); font-variant-numeric: tabular-nums; }
+.sd-now-k { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; font: 500 12.5px/1.3 var(--wk-sans); color: var(--wk-ink-2); font-variant-numeric: tabular-nums; }
 .sd-now-m { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
 .sd-now-m > div { min-width: 0; display: grid; gap: 5px; }
 .sd-now-m b { font: 600 18px/1.4 var(--wk-serif, serif); letter-spacing: .02em; overflow-wrap: anywhere; }
@@ -81,6 +81,11 @@
 .sd-acts { display: flex; justify-content: center; padding: 12px 20px 0; }
 #sd .sd-acts .wk-btn-ghost { height: 46px; padding: 0 20px; gap: 8px; display: inline-flex; align-items: center; font-size: 14px; }
 #sd .sd-acts svg { width: 18px; height: 18px; }
+/* 忙的時候晚點回（busyReplies）：在行程下面一張小卡 */
+#sd .sd-reply { margin: 16px 20px 0; padding: 2px 18px; border-radius: var(--wk-r, 24px); }
+#sd .sd-reply .sd-row { margin: 0; border: 0; }
+#sd .sd-reply .sd-row span { line-height: 1.6; }
+#sd .sd-reply .sd-dim { margin: 0 0 12px; font-size: 12.5px; }
 .sd-foot { padding: 14px 28px 0; font: 400 12px/1.7 var(--wk-sans); color: var(--wk-ink-3); text-align: center; }
 
 /* 抽屜 */

@@ -8,6 +8,9 @@
      改名字、人設、背景、說話風格、關係、開場白 → 回聊天傳一句話，確認送給 AI 的人設已經是新的（假的模型，只在測試瀏覽器裡）→ 重新整理後還在 → 還原 → 刪除要先確認。
      另外：匯入角色卡之後能改、沒有留到建立內容的舊角色能讀回欄位、內建角色說明為什麼不能改＋複製成自己的、
      角色年齡限制生效、手機與桌機都不溢出、新加的按鈕都至少 44px 高。
+     「自主行為」（2026-12-17）：建角的「TA 自己會做的事」、免打擾預設照後端真的會做的顯示（主動打電話是開的）；關掉的真的寫進角色資料
+     （proactiveCallOff／autoOff／quietOff），「誰可以主動找你」看得到同一份；角色設定讀得回來、改得回去；舊角色沒有這些欄位＝全部開著、只改別的不會多寫欄位。
+     390×844 與 820×1180 都截圖。只跑這段：AUTO_ONLY=1 node tools/char-test/settings.e2e.mjs
    需要 Playwright（Chromium）：本機沒有的話 npm i --no-save playwright && npx playwright install chromium。 */
 import { createServer } from 'node:http';
 import { createReadStream, mkdirSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';
@@ -79,13 +82,13 @@ const chatPrompts = (name) => LLM.calls.filter((c) => !c.json && c.sys.indexOf('
 
 /* ---------- 開瀏覽器、進 App ---------- */
 let BR, BASE;
-async function open(w, h) {
+async function open(w, h, extra) {
   const ctx = await BR.newContext({ viewport: { width: w, height: h }, locale: 'zh-TW', colorScheme: 'light', serviceWorkers: 'block' });
   await mockModel(ctx);
   const p = await ctx.newPage(), errs = [];
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.message).slice(0, 240)));
   // 不自動跳出「先建立角色」、不看開場（這裡自己打開角色創建）
-  const ls = { 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.create.auto': 'off', yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }) };
+  const ls = { 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.create.auto': 'off', yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }), ...(extra || {}) };
   await p.addInitScript((ls) => { try { if (window.top === window) { if (!sessionStorage.getItem('__seeded')) { for (const k in ls) localStorage.setItem(k, ls[k]); sessionStorage.setItem('__seeded', '1'); } sessionStorage.setItem('warmth.intro.session', '1'); } Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get() { return {}; }, set() {}, configurable: false }); } catch (e) { /* 略過 */ } }, ls);
   await boot(p);
   return { ctx, p, errs };
@@ -541,10 +544,113 @@ async function desktop() {
   await ctx.close();
 }
 
+/* ================= 自主行為：建角的開關接到真的後端（2026-12-17） ================= */
+const swState = (fr) => fr.evaluate(() => Object.fromEntries([...document.querySelectorAll('.cr-sw[data-f]')].map((b) => [b.dataset.f, b.getAttribute('aria-checked') === 'true'])));
+/** 自主行為那一節的兩張截圖：「TA 自己會做的事」那張卡、免打擾與「聊天時的樣子」 */
+async function autoShots(fr, p, name) {
+  await fr.evaluate(() => document.querySelector('.cr-sw[data-f="auto.share"]').scrollIntoView({ block: 'start' })); await sleep(200); await fr.evaluate(() => { const m = document.querySelector('.cr-sw[data-f="auto.share"]'); let el = m.parentElement; while (el && el.scrollHeight <= el.clientHeight + 1) el = el.parentElement; if (el) el.scrollTop -= 70; });
+  await shot(p, name + '-auto-own');
+  await fr.evaluate(() => document.querySelector('.cr-sw[data-f="dnd"]').scrollIntoView({ block: 'center' }));
+  await shot(p, name + '-auto-dnd');
+}
+async function autonomy(w, h, full) {
+  console.log('\n自主行為 ' + w + '×' + h + '：預設照實、關掉的真的存進去、角色設定讀回來');
+  const { ctx, p, errs } = await open(w, h, { 'warmth.tutorial': JSON.stringify({ steps: {}, hints: false }) });
+  const tag = w + 'x' + h;
+  let fr = await page(p, 'Create.html');
+  await fr.evaluate(() => { const C = window.YWCreate; C.S.edit = null; C.S.d = null; C.S.view = 'entry'; C.render(); C.start('adv'); }); await sleep(300);
+  const nm = '自主' + w;
+  await fr.fill('[data-f="name"]', nm); await fr.fill('[data-f="age"]', '26');
+  await fr.click('.cr-nav [data-v="auto"]'); await sleep(400);
+  for (let i = 0; i < 30; i++) { if (/目前 \d\d:\d\d–/.test(await text(fr, '[data-f="dnd"] small'))) break; await sleep(150); }
+  const s0 = await swState(fr);
+  eq([s0['auto.share'], s0['auto.music'], s0['auto.moments'], s0['auto.diary'], s0['auto.calls'], s0['auto.world'], s0.dnd, s0['auto.shopping']],
+    [true, true, true, true, true, true, true, false], tag + ' 建角：預設就是後端本來會做的（主動打電話是開的、聊到購物預設關）');
+  const dndTxt = await text(fr, '[data-f="dnd"] small');
+  ok(/跟著你的作息（目前 \d\d:\d\d–(隔天 )?\d\d:\d\d/.test(dndTxt) && !/22:00 到隔天 08:00/.test(dndTxt), tag + ' 免打擾寫的是你現在真的作息時間，不是固定的 22:00–08:00', dndTxt);
+  ok(/只寫進 TA 的人設/.test(await text(fr, '[data-f="auto.shopping"]')), tag + ' 「聊到購物與外出」照實說只影響聊天');
+  let lay = await layout(fr, '.cr-sw');
+  eq(lay.over, [], tag + ' 建角・自主行為：沒有左右溢出'); eq(lay.small, [], tag + ' 建角・自主行為：每個開關至少 44px');
+  await shot(p, tag + '-create-auto');
+  await autoShots(fr, p, tag + '-create');
+  for (const f of ['auto.calls', 'auto.moments', 'auto.diary', 'dnd']) { await fr.click('.cr-sw[data-f="' + f + '"]'); await sleep(120); }
+  await fr.click('#bar [data-act="create"]'); await fr.waitForSelector('.cr-done', { timeout: 15000 }); await sleep(400);
+  const me = await byName(p, nm);
+  ok(!!me, tag + ' 角色建好了');
+  if (!me) { await ctx.close(); return; }
+  eq([me.data.proactiveCallOff, me.data.autoOff, me.data.quietOff], [true, { moments: true, diary: true }, true], tag + ' 關掉的寫進角色資料：不打電話、不發朋友圈、不寫日記、睡覺時間也可能找你');
+  ok(/自己會做的事：主動分享生活、推薦音樂、參與世界事件；?/.test(me.data.systemExtra || '') && !/22:00 到 08:00/.test(me.data.systemExtra || ''), tag + ' 提示詞那一句跟著開關，沒有固定時段', me.data.systemExtra);
+  if (full) {
+    // 「誰可以主動找你」看到同一份
+    const pf = await page(p, 'Proactive.html');
+    await pf.waitForSelector('[data-cid="' + me.id + '"]', { timeout: 15000 }); await sleep(300);
+    const r = await pf.evaluate((id) => { const el = document.querySelector('[data-cid="' + id + '"]'); const c = el.querySelector('[data-b="call"]'); return { call: c ? c.checked : null, own: (el.querySelector('.pv-own') || {}).innerText || '' }; }, me.id);
+    ok(r.call === false, tag + ' 「誰可以主動找你」：建角時關掉的主動打電話，這裡的「允許來電」也是關的', r);
+    ok(/不發朋友圈/.test(r.own) && /不寫日記/.test(r.own) && /睡覺的時間也可能找你/.test(r.own), tag + ' 「誰可以主動找你」：寫出角色設定裡關掉的那幾項', r.own);
+    ok(await pf.evaluate((id) => { const b = document.querySelector('[data-cid="' + id + '"] .pv-own-go'); return !!b && b.offsetHeight >= 44; }, me.id), tag + ' 「到角色設定改」至少 44px');
+    await pf.evaluate((id) => document.querySelector('[data-cid="' + id + '"]').scrollIntoView({ block: 'center' }), me.id);
+    await shot(p, tag + '-proactive-own');
+    await pf.click('[data-cid="' + me.id + '"] .pv-own-go');
+    fr = await waitFrame(p, 'Create.html'); await hubReady(fr); await sleep(400);
+    let head = '';
+    for (let i = 0; i < 25; i++) { head = await text(fr, '.ce-head').catch(() => ''); if (head.indexOf(nm) >= 0) break; await sleep(200); }
+    ok(head.indexOf(nm) >= 0, tag + ' 「到角色設定改」打開的是這位角色的角色設定', head.slice(0, 40));
+  } else {
+    await fr.evaluate((id) => window.YWCharSet.open(id, 'ext'), me.id); await hubReady(fr);
+  }
+  { const sum = await fr.evaluate(() => (document.querySelector('.ce-row[data-act="csec"][data-v="auto"]') || {}).innerText || '');
+    ok(/不發布朋友圈、不寫日記、不打電話/.test(sum) && /睡覺時間也可能找你/.test(sum), tag + ' 角色設定總覽寫出關掉的事', sum); }
+  await openSection(fr, 'auto'); await sleep(300);
+  const s1 = await swState(fr);
+  eq([s1['auto.share'], s1['auto.music'], s1['auto.moments'], s1['auto.diary'], s1['auto.calls'], s1['auto.world'], s1.dnd, s1['auto.shopping']],
+    [true, true, false, false, false, true, false, false], tag + ' 角色設定讀回來：跟建角時關的一樣');
+  lay = await layout(fr, '.cr-sw');
+  eq(lay.over, [], tag + ' 角色設定・自主行為：沒有左右溢出'); eq(lay.small, [], tag + ' 角色設定・自主行為：每個開關至少 44px');
+  await autoShots(fr, p, tag + '-edit');
+  // 改回來＋改別的：打電話、朋友圈、免打擾打開；分享生活、世界事件關掉；聊到購物打開
+  for (const f of ['auto.calls', 'auto.moments', 'dnd', 'auto.share', 'auto.world', 'auto.shopping']) { await fr.click('.cr-sw[data-f="' + f + '"]'); await sleep(120); }
+  await saveForm(fr);
+  const me2 = (await api(p, '/api/characters/' + me.id)).body;
+  eq([me2.data.proactiveCallOff, me2.data.autoOff, me2.data.quietOff], [undefined, { share: true, diary: true, world: true }, undefined], tag + ' 角色設定改的真的存進去（打開的欄位拿掉，關掉的寫上）');
+  ok(/模擬購物與外出/.test(me2.data.systemExtra || '') && /對方睡覺的時間不主動打擾/.test(me2.data.systemExtra || '') && !/主動分享生活/.test(me2.data.systemExtra || ''), tag + ' 提示詞那一句也跟著改', me2.data.systemExtra);
+  await hubReady(fr);   // 存好之後回到角色設定總覽
+  await openSection(fr, 'auto'); await sleep(300);
+  const s2 = await swState(fr);
+  eq([s2['auto.share'], s2['auto.music'], s2['auto.moments'], s2['auto.diary'], s2['auto.calls'], s2['auto.world'], s2.dnd, s2['auto.shopping']],
+    [false, true, true, false, true, false, true, true], tag + ' 再打開一次：每個開關都是剛存的樣子');
+  await fr.click('#bar [data-act="back"]'); await sleep(300);
+  if (full) {
+    // 「誰可以主動找你」的允許來電改了，角色設定也跟著
+    const put = await api(p, '/api/proactive', { method: 'PUT', body: { chars: [{ id: me.id, callOff: true }] } });
+    ok(put.status === 200, tag + ' （準備）在「誰可以主動找你」關掉來電', put.status);
+    await fr.evaluate((id) => window.YWCharSet.open(id, 'ext'), me.id); await hubReady(fr);
+    await openSection(fr, 'auto'); await sleep(300);
+    eq((await swState(fr))['auto.calls'], false, tag + ' 在「誰可以主動找你」關掉來電，角色設定的「主動打電話」也是關的');
+    await fr.click('#bar [data-act="back"]'); await sleep(300);
+    // 舊角色（沒有這些欄位）：全部開著；只改職業，不會多寫欄位、行為不變
+    const legacy = (await api(p, '/api/characters', { body: { name: '舊的自主角色', kind: 'custom', data: { persona: '很安靜。', age: '30', relation: '朋友' } } })).body.character;
+    await fr.evaluate((id) => window.YWCharSet.open(id, 'ext'), legacy.id); await hubReady(fr);
+    await openSection(fr, 'auto'); await sleep(300);
+    const s3 = await swState(fr);
+    eq([s3['auto.share'], s3['auto.music'], s3['auto.moments'], s3['auto.diary'], s3['auto.calls'], s3['auto.world'], s3.dnd],
+      [true, true, true, true, true, true, true], tag + ' 舊角色沒有這些欄位：角色設定照實顯示全部開著（後端本來就會做）');
+    await fr.click('.cr-nav [data-v="basic"]'); await sleep(250);
+    await fr.fill('[data-f="occupation"]', '花店老闆');
+    await saveForm(fr);
+    const lg = (await api(p, '/api/characters/' + legacy.id)).body;
+    eq([lg.data.occupation, lg.data.proactiveCallOff, lg.data.autoOff, lg.data.quietOff, lg.data.systemExtra || ''], ['花店老闆', undefined, undefined, undefined, legacy.data.systemExtra || ''], tag + ' 舊角色只改職業：沒有多寫自主行為的欄位，補充設定也沒動');
+  }
+  eq(errs, [], tag + ' 自主行為：沒有程式錯誤');
+  await ctx.close();
+}
+
 const chromium = await loadPlaywright();
 const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
 BR = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
-try { await phone(); if (!process.env.EDIT_ONLY) await desktop(); }
+try {
+  if (!process.env.AUTO_ONLY) { await phone(); if (!process.env.EDIT_ONLY) await desktop(); }
+  if (!process.env.EDIT_ONLY) { await autonomy(390, 844, true); await autonomy(820, 1180, false); }
+}
 catch (e) { fail++; failed.push('測試中斷：' + (e && e.message)); console.log('  ✗ 測試中斷：' + (e && e.stack || e)); }
 await BR.close(); srv.close();
 console.log('\n截圖：' + SHOTS);

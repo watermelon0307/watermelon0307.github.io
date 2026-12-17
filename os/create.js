@@ -86,7 +86,14 @@
   var SPECIES = ['人類', '精靈', '獸人', '仿生人', '天使', '吸血鬼', '自訂'];
   var DIMS = [['ext', '外向程度', '內向', '外向'], ['emo', '情感表達', '含蓄', '直接'], ['rat', '理性程度', '感性', '理性'], ['stab', '情緒穩定', '敏感', '平穩'], ['soc', '社交主動', '被動', '主動'], ['hum', '幽默程度', '嚴肅', '幽默'], ['ord', '生活秩序', '隨性', '規律'], ['cur', '好奇程度', '保守', '好奇']];
   var MOODS = [['joy', '愉悅', '#8FD9B6'], ['calm', '平靜', '#8FB8FF'], ['curious', '好奇', '#C2B0FF'], ['tired', '疲倦', '#A9B3CC'], ['stress', '壓力', '#E6C29A'], ['sad', '難過', '#8C9FD6'], ['angry', '生氣', '#E8A0A8']];
-  var AUTO = [['share', '主動分享生活', '拍照、日常的小事'], ['music', '推薦音樂', '照興趣分享歌'], ['moments', '發布朋友圈', '有自己的動態'], ['diary', '寫日記', '記錄自己的一天'], ['calls', '主動打電話', '偶爾直接打給你'], ['world', '參與世界事件', '跟著城市裡發生的事'], ['shopping', '模擬購物與外出', '逛街、吃東西、旅行']];
+  // TA 自己會做的事（2026-12-17 接到真的後端；說明寫的就是後端真的會做／不做的事）。
+  // 名字（第二格）會寫進提示詞「自己會做的事：…」，角色設定（create-edit.js）也照名字讀舊資料，不要改名字。
+  // 存的欄位（toPayload）：calls → data.proactiveCallOff（跟「誰可以主動找你」的「允許來電」同一個）；share／music／moments／diary／world → data.autoOff.<k>＝true（只存關掉的）；
+  //   shopping 後端沒有對應的行為，只寫進提示詞（畫面上獨立一張卡、照實說只影響聊天）。預設值＝新角色不動時後端本來就會做的事（全部開，shopping 關）。
+  var AUTO = [['share', '主動分享生活', '主動找你時，會聊今天的小事、正在做什麼、昨晚的夢'], ['music', '推薦音樂', '聊天時會直接傳歌給你'], ['moments', '發布朋友圈', '自己發動態'], ['diary', '寫日記', '每晚寫一篇，在 TA 的手機裡看得到'], ['calls', '主動打電話', '偶爾直接打給你'], ['world', '參與世界事件', '主動找你時，會聊新霓市的新聞'], ['shopping', '模擬購物與外出', '逛街、吃東西、旅行']];
+  var AUTO_REAL = ['share', 'music', 'moments', 'diary', 'world'];   // 存在 data.autoOff 的那幾項
+  // 提示詞裡「免打擾」那一句；舊版寫的是固定的 22:00 到 08:00（實際一直是跟著你的作息），角色設定兩種都讀得懂
+  var DND_TXT = '；對方睡覺的時間不主動打擾', DND_OLD = '；22:00 到 08:00 不主動打擾對方';
   var CP_MAX = 100; // 口頭禪最多幾個（表單、存檔、匯入共用）
   // 欄位上限（表單、存檔、匯入、角色設定共用；後端 index.app.js 的 BS 也照這些數字收）
   var TAG_MAX = 10, DEEP_LEN = 2000, BG_LEN = 3000, TL_LEN = 1000, WORLD_LEN = 3000, SECRET_MAX = 10, SECRET_LEN = 600;
@@ -145,7 +152,7 @@
       routine: { wake: '07:30', work: '09:00', lunch: '12:30', off: '18:00', sleep: '23:30' }, income: '', spending: '', homeStyle: '',
       mood: { joy: 65, calm: 70, curious: 55, tired: 30, stress: 20, sad: 12, angry: 5 }, showMood: true,
       memories: [''],
-      proactive: 'normal', cap: 4, auto: { share: true, music: true, moments: true, diary: true, calls: false, world: true, shopping: false }, dnd: true,
+      proactive: 'normal', cap: 4, auto: { share: true, music: true, moments: true, diary: true, calls: true, world: true, shopping: false }, dnd: true, autoReal: 1,
       social: { nick: '', id: '', sig: '', theme: 'night', alpha: 75, private: true, accounts: [] },
       neverDo: [], rules: [], opening: ''
     };
@@ -155,6 +162,10 @@
     // 改版前的草稿沒有 pub：照當時選的「私人／開放」，不自動幫使用者公開
     if (x && typeof x === 'object' && x.pub === undefined) d.pub = x.share === 'public';
     ['dims', 'routine', 'mood', 'auto', 'social'].forEach(function (k) { d[k] = Object.assign(blank()[k], (x && x[k]) || {}); });
+    // 改版前的草稿（沒有 autoReal）：「主動打電話」以前預設顯示關、其實後端照樣會打。那時的關沒有作用，照當時真的會發生的（會打）帶過來，
+    // 不會因為更新就讓角色突然不打電話；其他幾項以前的預設就是開，草稿裡關掉的是你自己關的，照你的
+    if (x && typeof x === 'object' && x.autoReal !== 1) d.auto.calls = true;
+    d.autoReal = 1;
     ['tags', 'interests', 'dislikes', 'landmines', 'catchphrases', 'banned', 'examples', 'circle', 'memories', 'neverDo', 'rules', 'timeline', 'secrets'].forEach(function (k) { if (!Array.isArray(d[k])) d[k] = blank()[k]; });
     if (!Array.isArray(d.social.accounts)) d.social.accounts = [];
     while (d.secrets.length < 3) d.secrets.push('');
@@ -783,8 +794,11 @@
       h += '<div class="cr-card">' + F('主動傳訊息', radios('proactive', [{ k: 'off', n: '關閉主動訊息' }, { k: 'low', n: '低頻率 · 偶爾分享' }, { k: 'normal', n: '一般 · 每天少量訊息' }, { k: 'high', n: '高頻率 · 每天常常找你', s: '每天最多 ' + HIGH_CAP + ' 次 · 會員' + (lockHi ? '才能用' : '') }, { k: 'custom', n: '自訂每天上限', s: lockHi ? '超過 ' + FREE_PRO_MAX + ' 次是會員功能' : '' }]), { div: true }) +
         (d.proactive === 'custom' ? '<div style="margin-top:12px">' + slider('cap', '每天最多主動找你幾次', '', '', 1, lockHi ? FREE_PRO_MAX : 12, 1, function (v) { return v + ' 次'; }) + '</div>' : '') +
         (lockHi && proCap(d) > FREE_PRO_MAX ? '<p class="cr-hint">高頻率（每天超過 ' + FREE_PRO_MAX + ' 次）是會員功能：你現在是' + esc(S.tierName || '初見') + '，TA 實際每天最多主動找你 ' + FREE_PRO_MAX + ' 次；開通會員就照這裡的設定。</p>' : '') + '</div>' +
-        '<div class="cr-card">' + sec('TA 自己會做的事') + AUTO.map(function (x) { return sw('auto.' + x[0], x[1], x[2]); }).join('') + '</div>' +
-        '<div class="cr-card">' + sw('dnd', '開啟免打擾時段', '22:00 到隔天 08:00 不主動傳訊息（會跟著你的作息調整）') + '</div>';
+        '<div class="cr-card">' + sec('TA 自己會做的事') + AUTO.filter(function (x) { return x[0] !== 'shopping'; }).map(function (x) { return sw('auto.' + x[0], x[1], x[2]); }).join('') +
+        '<p class="cr-hint">這些只管 TA 自己。「誰可以主動找你」不讓 TA 主動、或暫停所有自主活動的時候，這裡開著的也一樣會停。</p></div>' +
+        '<div class="cr-card">' + sw('dnd', '免打擾時段', sleepText()) + '</div>' +
+        '<div class="cr-card">' + sec('聊天時的樣子') + sw('auto.shopping', '聊到購物與外出', '只寫進 TA 的人設：聊天時會說自己去逛街、吃東西、旅行。背景不會真的去做。') + '</div>';
+      loadSleep();
     } else if (k === 'social') {
       h += socialCard() + '<div class="cr-card" style="margin-top:12px">' + F('朋友圈顯示名稱', inp('social.nick', d.name || '眠川。', { max: 24 })) +
         F('帳號 ID', inp('social.id', 'nemukawa_', { max: 24 })) + F('個人簽名', area('social.sig', '把日常收藏在無人知曉的地方。', { rows: 2, max: 60 })) +
@@ -1134,7 +1148,7 @@
     add('世界觀：' + wn + (d.worldNote.trim() ? '。' + d.worldNote.trim() : ''));
     add('平常的情緒（0–100）：' + MOODS.map(function (x) { return x[1] + ' ' + d.mood[x[0]]; }).join('、') + '。情緒會隨生活和聊天慢慢變，但絕不用負面情緒逼對方回覆、花錢或一直在線。');
     var au = AUTO.filter(function (x) { return d.auto[x[0]]; }).map(function (x) { return x[1]; });
-    add(au.length && '自己會做的事：' + au.join('、') + (d.dnd ? '；22:00 到 08:00 不主動打擾對方' : ''));
+    add(au.length && '自己會做的事：' + au.join('、') + (d.dnd ? DND_TXT : ''));
     var s = d.social, acc = [s.nick || s.id ? 'ANGEL.NET 主帳「' + (s.nick || d.name) + '」' + (s.id ? '@' + s.id : '') + (s.sig ? '（簽名：' + s.sig + '）' : '') + (s.private ? '，私人帳號' : '') : ''].concat(s.accounts.filter(function (a) { return a.nick || a.id; }).map(function (a) { return (a.type || '小帳') + '「' + (a.nick || '') + '」' + (a.id ? '@' + a.id : '') + (a.use ? '（' + a.use + '）' : ''); })).filter(Boolean);
     add(acc.length && '社交帳號：' + acc.join('；'));
     var ru = d.rules.map(function (r) { return String(r || '').trim(); }).filter(Boolean);
@@ -1144,6 +1158,39 @@
   function memberSheet() {
     openSheet('<h3 id="sh-title">高頻率主動訊息是會員功能</h3><p class="sub">每天主動找你超過 ' + FREE_PRO_MAX + ' 次，要開通會員（晨曦以上）才能用' + (S.tierName ? '；你現在是「' + esc(S.tierName) + '」' : '') + '。沒開通的話，可以選「一般」或自訂每天 1–' + FREE_PRO_MAX + ' 次。</p>' +
       '<div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="cr-btn" style="flex:1" data-act="shclose">先不要</button><button type="button" class="cr-btn p" style="flex:1" data-act="tomember">看會員方案</button></div>', '#sh-title');
+  }
+  /** data.autoOff：只放關掉的那幾項；全部開著＝undefined（不寫這個欄位） */
+  function autoOffOf(d) {
+    var o = {}, n = 0;
+    AUTO_REAL.forEach(function (k) { if (d.auto && d.auto[k] === false) { o[k] = true; n++; } });
+    return n ? o : undefined;
+  }
+  /** 角色資料 → 表單的「TA 自己會做的事」「免打擾」（角色設定讀回用；shopping 只在提示詞裡，不動） */
+  function autoFromData(d, dt) {
+    dt = dt || {};
+    AUTO.forEach(function (x) {
+      if (x[0] === 'calls') d.auto.calls = dt.proactiveCallOff !== true;
+      else if (AUTO_REAL.indexOf(x[0]) >= 0) d.auto[x[0]] = !(dt.autoOff && dt.autoOff[x[0]] === true);
+    });
+    d.dnd = dt.quietOff !== true;
+    d.autoReal = 1;
+    return d;
+  }
+  // 免打擾：真的安靜時段＝你的作息（GET /api/proactive 的 sleep：從你聊天的時間學到的，或「我的資料」裡的睡覺時間）
+  function sleepText() {
+    var z = S.sleep, tail = '這段時間 TA 不主動傳訊息、不打電話。關掉的話，你睡覺的時候 TA 也可能找你。';
+    if (!z || !z.start || !z.end) return '跟著你的作息' + (S.sleepErr ? '（現在讀不到時間）' : '') + '：' + tail;
+    var span = z.start + '–' + (z.start > z.end ? '隔天 ' : '') + z.end;
+    return '跟著你的作息（目前 ' + span + (z.source === 'learned' ? '，從你聊天的時間學到的' : '，照你設定的睡覺時間') + '）：' + tail;
+  }
+  function loadSleep() {
+    if (S.sleepAsk && Date.now() - S.sleepAsk < 60000) return;
+    S.sleepAsk = Date.now();
+    api('/api/proactive').then(function (r) {
+      S.sleep = r && r.sleep && r.sleep.start ? r.sleep : null; S.sleepErr = !S.sleep;
+      var el = main.querySelector('[data-f="dnd"] small');
+      if (el) el.textContent = sleepText();
+    }, function () { S.sleepErr = true; var el = main.querySelector('[data-f="dnd"] small'); if (el) el.textContent = sleepText(); });
   }
   function proCap(d) { return d.proactive === 'off' ? 0 : d.proactive === 'low' ? 2 : d.proactive === 'high' ? HIGH_CAP : d.proactive === 'custom' ? clamp(Math.round(+d.cap || 3), 1, 12) : 4; }
   function isMember() { return S.tier == null || (TIER_RANK[S.tier] || 0) >= 1; }
@@ -1211,6 +1258,8 @@
       voice: draftVoice(d),
       opening: d.opening.trim(),
       proactiveOff: d.proactive === 'off', proactiveDailyCap: cap,
+      // TA 自己會做的事（後端真的照這些做，見 AUTO 上面的說明）；全部照預設時一個欄位都不寫，跟改版前建的角色一模一樣
+      proactiveCallOff: d.auto.calls === false ? true : undefined, autoOff: autoOffOf(d), quietOff: d.dnd === false ? true : undefined,
       activeness: d.proactive === 'off' ? 0 : d.proactive === 'low' ? 30 : d.proactive === 'custom' || d.proactive === 'high' ? 65 : 55,
       growth: { enabled: !!d.growth, startRelation: rel.start || undefined, track: rel.family ? 'bond' : RT.resolveTrack({ romance: rel.romance, relText: rel.k === 'custom' ? d.relText : '', age: d.age }) },
       rating: RT.stamp({ romance: rel.romance, relText: rel.k === 'custom' ? d.relText : '', age: d.age }),
@@ -2023,6 +2072,7 @@
     main: main, foot: foot, RT: RT, REL: REL, RELS: RELS, TAGS: TAGS, WORLDS: WORLDS, lsGet: lsGet, lsSet: lsSet, paintImgs: paintImgs, imgURL: imgURL, HKEY: HKEY,
     // 角色設定（create-edit.js）用
     historyPreview: historyPreview, reviewCharacter: reviewCharacter, toPayload: toPayload, validate: validate, extraList: extraList, EXTRA_HEAD: EXTRA_HEAD, SECS: SECS, DIMS: DIMS, MOODS: MOODS, AUTO: AUTO, GENDERS: GENDERS, STYLES: STYLES,
+    autoFromData: autoFromData, DND_TXT: DND_TXT, DND_OLD: DND_OLD,
     TL_HEAD: TL_HEAD, tlNodes: tlNodes, tlText: tlText, tlSplit: tlSplit, tlStrip: tlStrip, tlBackground: tlBackground,
     publishLib: publishLib, goBack: goBack, leave: leave, chars: chars, ageNum: ageNum, voicePick: VP, hostFetch: hostFetch,
     TAG_MAX: TAG_MAX, SECRET_MAX: SECRET_MAX, SECRET_LEN: SECRET_LEN, HIGH_CAP: HIGH_CAP, FREE_PRO_MAX: FREE_PRO_MAX, isMember: isMember
