@@ -24127,7 +24127,7 @@ function ywLoadMig(e) {
 // 目前在用的那一版內容就在 data 本身（提示詞照舊從 data 讀）；其他版本的內容收在 data.versions[i].fields。只能走 /versions 路由改，PUT 會拿掉。
 const ywGradVers = /* @__PURE__ */ new Set(["load_grad", "load_cage", "load_true"]);
 const YW_VER_MAX = 5, YW_VER_FIELD_MAX = 6e4;
-const ywVerKeys = ["occupation", "appearance", "persona", "background", "personality", "speech", "opening", "distilled", "systemExtra", "attachment", "neverDo", "tags", "likes", "dislikes", "landmines", "secrets", "routine", "tagline", "voiceSamples"];
+const ywVerKeys = ["occupation", "appearance", "persona", "background", "personality", "speech", "opening", "distilled", "systemExtra", "attachment", "neverDo", "tags", "likes", "dislikes", "landmines", "secrets", "routine", "tagline", "voiceSamples", "dims", "emotionBase"];   // dims／emotionBase：多維人格、平常的情緒的數字（2026-12-17），跟人設文字一起換
 function ywVerName(s) {
   return String(s ?? "").replace(/[\u0000-\u001f\u007f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 16);
 }
@@ -24996,7 +24996,7 @@ function Q7(e) {
   return { id: String(e.id), kind: e.kind, name: String(e.name), avatar: e.avatar ?? null, data: BS(ywKinFix(e.id, st(e.data, {}))), wallet: Number(e.wallet), pinned: !!e.pinned, createdAt: Number(e.created_at) };
 }
 function BS(e) {
-  return { memoryPrefs: e.memoryPrefs && typeof e.memoryPrefs == "object" ? { longTerm: e.memoryPrefs.longTerm !== false, prefs: e.memoryPrefs.prefs !== false, share: e.memoryPrefs.share === true, sensitive: e.memoryPrefs.sensitive !== false, trace: e.memoryPrefs.trace !== false } : void 0, relation: e.familyLock === true && !ywKinRelOk(e.relation) ? "家人" : e.relation ?? "", gender: e.gender ?? "", age: e.age, occupation: e.occupation, appearance: e.appearance ?? "", persona: e.persona ?? "", background: e.background ?? "", timeline: ywTLN(e.timeline), personality: jhA(e.personality), speech: { catchphrases: [], emojis: [], length: "short", callUser: "", notes: "", ...e.speech ?? {} }, voice: { provider: "browser", rate: 1, pitch: 1, ...e.voice ?? {} }, opening: e.opening ?? "", activeness: e.activeness, distilled: e.distilled, anniversaries: e.anniversaries ?? [], frame: e.frame, frameFit: RF(e.frameFit), cover: e.cover, tagline: e.tagline, deepThinking: e.deepThinking ?? false, proactiveOff: e.proactiveOff ?? false, model: e.model, toolsOff: e.toolsOff ?? false, alive: { ...iJ, ...e.alive ?? {} }, nativeLang: ywNL.norm(e.nativeLang), systemExtra: e.systemExtra ? String(e.systemExtra).slice(0, 3e4) : void 0, emotion: { showMood: true, ...e.emotion ?? {} }, attachment: ["secure", "anxious", "avoidant", "disorganized"].includes(e.attachment) ? e.attachment : void 0, growth: { enabled: true, ...e.growth ?? {}, ...e.familyLock === true || e.schoolLock === true && e.gradVer !== true ? { track: "bond" } : {} }, neverDo: uh(e.neverDo, 3, 80), birthday: JhA(e.birthday), zodiac: MB(e.zodiac, 10), district: MB(e.district, 40), tags: e.tags ? { core: uh(e.tags.core, 10, 12), contrast: MB(e.tags.contrast, 40) ?? "" } : void 0, likes: uh(e.likes, 12, 40), dislikes: uh(e.dislikes, 12, 40), landmines: uh(e.landmines, 6, 60), secrets: (Array.isArray(e.secrets) ? e.secrets : []).filter((A) => A && typeof A.text == "string" && A.text.trim()).slice(0, 10).map((A) => ({ text: A.text.trim().slice(0, 600), revealed: !!A.revealed })), routine: uS(e.routine), timezone: MB(e.timezone, 40), economy: e.economy ? { incomeTier: MB(e.economy.incomeTier, 20) ?? "", spending: MB(e.economy.spending, 60) ?? "" } : void 0, circle: (Array.isArray(e.circle) ? e.circle : []).filter((A) => A && typeof A.name == "string" && A.name.trim()).slice(0, 6).map((A) => ({ name: A.name.trim().slice(0, 20), role: String(A.role ?? "").trim().slice(0, 20), personaLine: String(A.personaLine ?? "").trim().slice(0, 80) })), privacyLock: { phone: e.privacyLock?.phone ?? true, diary: e.privacyLock?.diary ?? false }, busyReplies: e.busyReplies === true, autoOff: ywAutoOffN(e.autoOff), quietOff: e.quietOff === true || void 0, homeStyle: GhA.includes(e.homeStyle) ? e.homeStyle : void 0, cohabit: e.cohabit, proactiveDailyCap: typeof e.proactiveDailyCap == "number" && Number.isFinite(e.proactiveDailyCap) ? Math.min(12, Math.max(0, Math.round(e.proactiveDailyCap))) : void 0, pronunciation: Array.isArray(e.pronunciation) ? e.pronunciation.filter((A) => A && typeof A.from == "string" && typeof A.to == "string" && A.from && A.to).map((A) => ({ from: A.from, to: A.to })) : void 0, familyLock: e.familyLock === true || void 0, schoolLock: e.schoolLock === true || void 0, gradVer: e.gradVer === true || void 0, virtualSelf: e.virtualSelf === true || void 0, proactiveCallOff: e.proactiveCallOff === true || void 0, voiceSamples: ywKinList(e.voiceSamples), stage: ywKinStage(e.stage), blocked: ywBlkN(e.blocked), blockedMe: ywBlkN(e.blockedMe), rel: ywRelN(e.rel), visit: ywVisitN(e.visit), saveProfile: ywSaveProfN(e.saveProfile), sandbox: e.sandbox === true || void 0, ...ywVerBS(e) };   // sandbox：新手教學的練習角色（照劇本回覆，見 ywSandboxFor）
+  return { memoryPrefs: e.memoryPrefs && typeof e.memoryPrefs == "object" ? { longTerm: e.memoryPrefs.longTerm !== false, prefs: e.memoryPrefs.prefs !== false, share: e.memoryPrefs.share === true, sensitive: e.memoryPrefs.sensitive !== false, trace: e.memoryPrefs.trace !== false } : void 0, relation: e.familyLock === true && !ywKinRelOk(e.relation) ? "家人" : e.relation ?? "", gender: e.gender ?? "", age: e.age, occupation: e.occupation, appearance: e.appearance ?? "", persona: e.persona ?? "", background: e.background ?? "", timeline: ywTLN(e.timeline), personality: jhA(e.personality), speech: { catchphrases: [], emojis: [], length: "short", callUser: "", notes: "", ...e.speech ?? {} }, voice: { provider: "browser", rate: 1, pitch: 1, ...e.voice ?? {} }, opening: e.opening ?? "", activeness: e.activeness, distilled: e.distilled, anniversaries: e.anniversaries ?? [], frame: e.frame, frameFit: RF(e.frameFit), cover: e.cover, tagline: e.tagline, deepThinking: e.deepThinking ?? false, proactiveOff: e.proactiveOff ?? false, model: e.model, toolsOff: e.toolsOff ?? false, alive: { ...iJ, ...e.alive ?? {} }, nativeLang: ywNL.norm(e.nativeLang), systemExtra: e.systemExtra ? String(e.systemExtra).slice(0, 3e4) : void 0, emotion: { showMood: true, ...e.emotion ?? {} }, attachment: ["secure", "anxious", "avoidant", "disorganized"].includes(e.attachment) ? e.attachment : void 0, growth: { enabled: true, ...e.growth ?? {}, ...e.familyLock === true || e.schoolLock === true && e.gradVer !== true ? { track: "bond" } : {} }, neverDo: uh(e.neverDo, 3, 80), birthday: JhA(e.birthday), zodiac: MB(e.zodiac, 10), district: MB(e.district, 40), tags: e.tags ? { core: uh(e.tags.core, 10, 12), contrast: MB(e.tags.contrast, 40) ?? "" } : void 0, likes: uh(e.likes, 12, 40), dislikes: uh(e.dislikes, 12, 40), landmines: uh(e.landmines, 6, 60), secrets: (Array.isArray(e.secrets) ? e.secrets : []).filter((A) => A && typeof A.text == "string" && A.text.trim()).slice(0, 10).map((A) => ({ text: A.text.trim().slice(0, 600), revealed: !!A.revealed })), routine: uS(e.routine), timezone: MB(e.timezone, 40), economy: e.economy ? { incomeTier: MB(e.economy.incomeTier, 20) ?? "", spending: MB(e.economy.spending, 60) ?? "" } : void 0, circle: (Array.isArray(e.circle) ? e.circle : []).filter((A) => A && typeof A.name == "string" && A.name.trim()).slice(0, 6).map((A) => ({ name: A.name.trim().slice(0, 20), role: String(A.role ?? "").trim().slice(0, 20), personaLine: String(A.personaLine ?? "").trim().slice(0, 80) })), privacyLock: { phone: e.privacyLock?.phone ?? true, diary: e.privacyLock?.diary ?? false }, busyReplies: e.busyReplies === true, autoOff: ywAutoOffN(e.autoOff), quietOff: e.quietOff === true || void 0, emotionBase: ywEmoBaseN(e.emotionBase), dims: ywDimsN(e.dims), homeStyle: GhA.includes(e.homeStyle) ? e.homeStyle : void 0, cohabit: e.cohabit, proactiveDailyCap: typeof e.proactiveDailyCap == "number" && Number.isFinite(e.proactiveDailyCap) ? Math.min(12, Math.max(0, Math.round(e.proactiveDailyCap))) : void 0, pronunciation: Array.isArray(e.pronunciation) ? e.pronunciation.filter((A) => A && typeof A.from == "string" && typeof A.to == "string" && A.from && A.to).map((A) => ({ from: A.from, to: A.to })) : void 0, familyLock: e.familyLock === true || void 0, schoolLock: e.schoolLock === true || void 0, gradVer: e.gradVer === true || void 0, virtualSelf: e.virtualSelf === true || void 0, proactiveCallOff: e.proactiveCallOff === true || void 0, voiceSamples: ywKinList(e.voiceSamples), stage: ywKinStage(e.stage), blocked: ywBlkN(e.blocked), blockedMe: ywBlkN(e.blockedMe), rel: ywRelN(e.rel), visit: ywVisitN(e.visit), saveProfile: ywSaveProfN(e.saveProfile), sandbox: e.sandbox === true || void 0, ...ywVerBS(e) };   // sandbox：新手教學的練習角色（照劇本回覆，見 ywSandboxFor）
 }
 // 拉黑（2026-12）：blocked＝你把 TA 拉黑（TA 的訊息、主動來找你都收不到，你也傳不出去）；blockedMe＝TA 把你拉黑（block_user 工具，到 until 自動解除；
 // 這段時間你傳的訊息會被拒收）。兩個都只能從專用的路由或工具改，PUT /api/characters/:id 會把它們拿掉。
@@ -26659,8 +26659,55 @@ function wQ(e, A, t) {
 function fS(e, A, t, i) {
   A === e.label ? (e.pendingLabel = null, e.pendingSince = null) : e.pendingLabel === A && e.pendingSince != null ? t - e.pendingSince >= i.labels.holdMin * Er && (e.label = A, e.pendingLabel = null, e.pendingSince = null) : (e.pendingLabel = A, e.pendingSince = t);
 }
-function EmA(e, A, t) {
-  const i = Object.fromEntries(Br.map((a) => [a, H7(a, A, t)])), n = Object.fromEntries(Br.map((a) => [a, Xy(i[a] * t.interaction.relaxFloorOfCeil)])), s = { version: 1, valence: t.valence.baseline, arousal: t.arousal.baseline, drives: n, events: { hurt: 0, anger: 0, jealousy: 0 }, fatigue: 0, security: t.security.baseline, confidence: t.confidence.baseline, label: wQ(t.valence.baseline, t.arousal.baseline, t), pendingLabel: null, pendingSince: null, ceils: i, satedUntil: { miss: 0, worry: 0, share: 0, curious: 0 }, log: [], grudge: null, perfunctory: 0, makeupCandidateAt: null, lastMakeupAt: null, samples: [], lastSampleAt: e, settledAt: e };
+// 建角的「平常的情緒」與「多維人格」接進引擎（2026-12-17）
+//   data.emotionBase＝「平常的情緒」七格滑桿（0–100）；data.dims＝八個人格維度（0–100）。都是建角／角色設定存的，後端 BS 只留認得的格子、只收 0–100 的數字。
+//   沒有這兩個欄位的角色（改版前建的、內建角色、沒在角色設定動過這兩張卡的）完全照舊：回歸點＝tuning 的 baseline、挑活動不加權、情緒起伏不變。
+//   emotionBase → ywEmoBaseOf：心情平靜下來時回到的那一點（愉快度 v、激動度 a）。跟表單預設（ywEmoDef）比，多出來的照權重換算，
+//     最多比 baseline 亮／暗 0.15、有精神 0.15／慵懶 0.1：再怎麼調，平常也不會停在「低落」「煩躁」「緊繃」（不用負面情緒逼你回覆）。
+//   dims.stab（情緒穩定）→ ywVolOf：聊天帶來的心情起伏大小（k，0.7–1.3 倍）和多快平復（h，半衰期 0.6–1.4 倍；敏感的平復得慢）。
+//   dims → ywDimBias：TA 空閒時挑哪件事（l0A），每件事加減最多 12（需求是 0–100、隨機擾動 0–24）。
+//   兩個都跟表單預設（ywDimDef）比：照預設存的八項＝不加權、起伏不變，跟改版前一樣；只有你拉過的那幾項才讓 TA 不一樣。
+//   權重和範圍跟 os/create.js 的 EMO_W／DIM_ACT 一樣（預覽用；兩邊要一起改，tools/check/emotion-base.test.mjs 會比對）。
+const ywEmoKeys = ["joy", "calm", "curious", "tired", "stress", "sad", "angry"], ywEmoDef = { joy: 65, calm: 70, curious: 55, tired: 30, stress: 20, sad: 12, angry: 5 };
+const ywEmoW = { v: { joy: 0.5, calm: 0.3, sad: -0.5, stress: -0.3, angry: -0.3 }, a: { curious: 0.5, stress: 0.4, angry: 0.3, joy: 0.2, tired: -0.5, calm: -0.3 }, k: 0.004, vLo: -0.15, vHi: 0.15, aLo: -0.1, aHi: 0.15 };
+const ywDimKeys = ["ext", "emo", "rat", "stab", "soc", "hum", "ord", "cur"], ywDimDef = { ext: 50, emo: 50, rat: 50, stab: 55, soc: 50, hum: 50, ord: 50, cur: 60 };
+const ywDimAct = { go_out: { ext: 0.6, soc: 0.6 }, walk: { ext: 0.3, cur: 0.2 }, reflect: { ext: -0.5, stab: -0.4, rat: 0.2 }, browse: { cur: 0.7 }, study: { cur: 0.4, ord: 0.4, rat: 0.3 }, create: { emo: 0.4, rat: -0.4, cur: 0.2 }, chores: { ord: 0.8 }, watch_show: { hum: 0.5, ord: -0.3 }, rest: { ext: -0.3 } };
+function ywNum100(v) {
+  const n = typeof v == "string" && v.trim() ? Number(v) : v;
+  return typeof n == "number" && Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : void 0;
+}
+function ywPick100(x, keys) {
+  if (!x || typeof x != "object" || Array.isArray(x)) return void 0;
+  const o = {};
+  for (const k of keys) { const n = ywNum100(x[k]); n !== void 0 && (o[k] = n); }
+  return Object.keys(o).length ? o : void 0;
+}
+function ywEmoBaseN(x) { return ywPick100(x, ywEmoKeys); }
+function ywDimsN(x) { return ywPick100(x, ywDimKeys); }
+/** 角色資料 → 情緒的回歸點 { v, a }；沒有 emotionBase 回 null（照 tuning 的 baseline） */
+function ywEmoBaseOf(d, t) {
+  const b = ywEmoBaseN(d?.emotionBase);
+  if (!b) return null;
+  const sum = (w) => Object.keys(w).reduce((s, k) => s + w[k] * ((b[k] ?? ywEmoDef[k]) - ywEmoDef[k]), 0) * ywEmoW.k;
+  return { v: gc(t.valence.baseline + vl(sum(ywEmoW.v), ywEmoW.vLo, ywEmoW.vHi)), a: gc(t.arousal.baseline + vl(sum(ywEmoW.a), ywEmoW.aLo, ywEmoW.aHi)) };
+}
+/** 情緒穩定 → { k：起伏倍數, h：平復半衰期倍數 }；沒有 dims.stab 回 null（照舊） */
+function ywVolOf(dims) {
+  const st = ywDimsN(dims)?.stab;
+  if (st === void 0) return null;
+  const s = vl((ywDimDef.stab - st) / 50, -1, 1);
+  return { k: 1 + 0.3 * s, h: 1 + 0.4 * s };
+}
+/** 人格維度 → 這件事的加權（需求的單位，±12）；沒有 dims 或這件事不看人格＝0 */
+function ywDimBias(dims, act) {
+  const w = ywDimAct[act];
+  if (!dims || !w) return 0;
+  let s = 0;
+  for (const k of Object.keys(w)) s += w[k] * (((dims[k] ?? ywDimDef[k]) - ywDimDef[k]) / 50);
+  return vl(s * 10, -12, 12);
+}
+function EmA(e, A, t, b = null) {
+  const i = Object.fromEntries(Br.map((a) => [a, H7(a, A, t)])), n = Object.fromEntries(Br.map((a) => [a, Xy(i[a] * t.interaction.relaxFloorOfCeil)])), v0 = b ? b.v : t.valence.baseline, a0 = b ? b.a : t.arousal.baseline, s = { version: 1, valence: v0, arousal: a0, drives: n, events: { hurt: 0, anger: 0, jealousy: 0 }, fatigue: 0, security: t.security.baseline, confidence: t.confidence.baseline, label: wQ(v0, a0, t), pendingLabel: null, pendingSince: null, ceils: i, satedUntil: { miss: 0, worry: 0, share: 0, curious: 0 }, log: [], grudge: null, perfunctory: 0, makeupCandidateAt: null, lastMakeupAt: null, samples: [], lastSampleAt: e, settledAt: e };
   return s.samples.push(O7(s, e)), s;
 }
 function hJ(e) {
@@ -26691,14 +26738,15 @@ function nu(e, A, t, i) {
   return n.samples.length > i.sampleKeep && n.samples.splice(0, n.samples.length - i.sampleKeep), n.settledAt = A, n;
 }
 function QmA(e, A) {
-  const t = e.valenceShift;
-  return typeof t == "number" && Number.isFinite(t) && t < 0 ? gc(A.valence.baseline + t) : A.valence.baseline;
+  const t = e.valenceShift, b = e.ywBase ? e.ywBase.v : A.valence.baseline;   // ywBase：建角「平常的情緒」換算的回歸點（ywEmoBaseOf），沒有就是 baseline
+  return typeof t == "number" && Number.isFinite(t) && t < 0 ? gc(b + t) : b;
 }
 function G3(e, A, t, i, n, s) {
   const a = (t - A) / wa;
   if (a <= 0) return;
   const r = A + (t - A) / 2, g = i.asleepAt(r), I = i.hourAt(r), C = x3(I, n.nightStartH, n.nightEndH), B = x3(I, n.freezeStartH, n.freezeEndH), c = (S, b) => S > b ? b + (S - b) * Math.exp(-n.overCeilFallPerH * a) : S, E = typeof i.recoverMul == "number" && Number.isFinite(i.recoverMul) && i.recoverMul > 0 ? i.recoverMul : 1, d = a * (g ? n.sleepDecayMult : 1) * E, f = QmA(i, n);
-  e.valence = gc(f + (e.valence - f) * Math.pow(0.5, d / n.valence.halfLifeH)), e.arousal = gc(n.arousal.baseline + (e.arousal - n.arousal.baseline) * Math.pow(0.5, d / n.arousal.halfLifeH));
+  const ab = i.ywBase ? i.ywBase.a : n.arousal.baseline, vh = i.ywVolH ? n.valence.halfLifeH * i.ywVolH : n.valence.halfLifeH, ah = i.ywVolH ? n.arousal.halfLifeH * i.ywVolH : n.arousal.halfLifeH;   // 情緒穩定（ywVolOf）：敏感的平復得慢
+  e.valence = gc(f + (e.valence - f) * Math.pow(0.5, d / vh)), e.arousal = gc(ab + (e.arousal - ab) * Math.pow(0.5, d / ah));
   const m = e.events.anger;
   for (const S of dJ) {
     const b = n.events[S], L = S === "jealousy" && T7(i.personality?.candor, 50) <= n.personality.lowCandorAtOrBelow, x = b.halfLifeH * (L ? n.personality.jealousyHalfLifeMult : 1);
@@ -26822,7 +26870,8 @@ function Z7(e, A, t, i, n) {
   const s = n.interaction;
   for (const [a, r] of Object.entries(A)) {
     if (typeof r != "number" || r === 0) continue;
-    const g = r * t.factor;
+    let g = r * t.factor;
+    t.vol && (a === "valence" || a === "arousal") && (g *= t.vol);   // 情緒穩定（ywVolOf）：只放大／縮小心情和精神的起伏
     if (a === "valence") e.valence = YF(e.valence, g, n);
     else if (a === "arousal") e.arousal = YF(e.arousal, g, n);
     else if (a === "security") e.security = vl(e.security + g, n.security.min, n.security.max);
@@ -26875,7 +26924,7 @@ function TF(e, A, t, i, n, s = {}) {
     c *= Math.pow(n.conflict.stepFactor, f - 1), a.grudge = { cause: a.grudge?.cause || mS(A.cause, n), since: a.grudge?.since ?? t, lastAt: t, count: f, soothedAt: null, soothes: a.grudge?.soothes ?? 0 }, a.makeupCandidateAt = null, a.perfunctory = 0;
   }
   const E = A.warmth == null ? 1 : r.warmthBase + gc(A.warmth), d = C ? (A.tension == null ? 1 : r.tensionBase + gc(A.tension)) * (g === "slighted" ? vl(A.weight ?? 1, 0, r.maxWeight) : 1) : 1;
-  return Z7(a, I, { factor: c, relaxFactor: E, riseFactor: d, relaxCap: r.relaxCap }, t, n), a.log.push(s.instant ? { at: t, type: g, rule: true } : { at: t, type: g }), !s.skipSoothe && n.conflict.sootheTypes.includes(g) && yQ(a, n) && WD(a, t, n), fS(a, wQ(a.valence, a.arousal, n), t, n), a;
+  return Z7(a, I, { factor: c, relaxFactor: E, riseFactor: d, relaxCap: r.relaxCap, vol: i?.ywVol }, t, n), a.log.push(s.instant ? { at: t, type: g, rule: true } : { at: t, type: g }), !s.skipSoothe && n.conflict.sootheTypes.includes(g) && yQ(a, n) && WD(a, t, n), fS(a, wQ(a.valence, a.arousal, n), t, n), a;
 }
 function OF(e, A, t, i, n) {
   const s = iu(nu(e, t, i, n)), a = n.conflict;
@@ -27071,6 +27120,8 @@ function pJ(e, A, t, i) {
     return C <= B ? J >= C && J < B : J >= C || J < B;
   }, f = (L) => E.some((x) => x <= L && x > L - c), m = { personality: A.data.personality, hourAt: (L) => new Date(L + a).getHours(), asleepAt: (L) => d(L) && !f(L) }, p = _mA(e, A.id);
   p < 0 && (m.valenceShift = p);
+  const ywB = ywEmoBaseOf(A.data, n), ywV = ywVolOf(A.data.dims);
+  ywB && (m.ywBase = ywB), ywV && (m.ywVol = ywV.k, m.ywVolH = ywV.h);
   const y = WmA(e, A.id);
   y !== 1 && (m.recoverMul = y);
   const S = ES(r, s, A.data.routine), b = S === "asleep" && f(i.getTime()) ? "free" : S;
@@ -27102,7 +27153,7 @@ function fc(e, A, t) {
 function mc(e, A) {
   const t = zA(e.db, A);
   if (!t || !hc(t)) return null;
-  const i = e.data.tuning.emotion, n = e.now(), s = n.getTime(), a = e.db.get("SELECT data FROM char_state WHERE character_id = ?", A), r = a ? st(a.data, null) : null, g = hJ(r) ? r : null, I = g ?? EmA(s, t.data.personality, i), { env: C, presence: B } = pJ(e, t, I.settledAt, n), c = nu(I, s, C, i);
+  const i = e.data.tuning.emotion, n = e.now(), s = n.getTime(), a = e.db.get("SELECT data FROM char_state WHERE character_id = ?", A), r = a ? st(a.data, null) : null, g = hJ(r) ? r : null, I = g ?? EmA(s, t.data.personality, i, ywEmoBaseOf(t.data, i)), { env: C, presence: B } = pJ(e, t, I.settledAt, n), c = nu(I, s, C, i);
   return { ch: t, state: c, env: C, now: s, presence: B, dirty: !g || c !== I };
 }
 function Rl(e, A, t) {
@@ -29329,7 +29380,8 @@ function l0A(e, A, t, i) {
   let a = null, r = -1 / 0;
   for (const [g, I] of Object.entries(t.actions)) {
     if (!I.free || I.outdoor && s || I.cost > 0 && e.energy - I.cost < t.sleepBelow) continue;
-    const C = (I.need ? e.needs[I.need] : 0) + i() * t.needJitter;
+    let C = (I.need ? e.needs[I.need] : 0) + i() * t.needJitter;
+    A.dims && (C += ywDimBias(A.dims, g));   // 建角的多維人格（data.dims）：外向的多出門、好奇的多逛多看書…；沒有 dims 照舊
     C > r && (a = g, r = C);
   }
   return { action: a ?? XF, reason: "need" };
@@ -29353,7 +29405,7 @@ function I0A(e, A, t, i, n) {
   for (let p = 0; p < g; p++) {
     const y = I + p * s, S = Dg(y, t.timeZone);
     S !== C.day && (C = { ...C, day: S, footprintsToday: 0, copyToday: 0 }), C.hold && y >= C.hold.until && (C = { ...C, hold: null });
-    const b = Fs(new Date(y), t.timeZone).getHours(), L = l0A(C, { now: y, moment: t.at(y), hour: b }, i, n), x = v$(C, L.action, i, t.recoverMul ?? 1);
+    const b = Fs(new Date(y), t.timeZone).getHours(), L = l0A(C, { now: y, moment: t.at(y), hour: b, dims: t.dims }, i, n), x = v$(C, L.action, i, t.recoverMul ?? 1);
     C = x.state, c += x.mood, B.push({ at: y, action: L.action, reason: L.reason, energy: C.energy, mood: x.mood });
   }
   const E = r === g ? e.doing : null, d = R$(B, { day: e.day, footprints: e.footprintsToday, copy: e.copyToday, continuing: E }, t.timeZone, i), f = C.day === e.day, m = d.filter((p) => p.day === C.day);
@@ -30059,7 +30111,7 @@ function UJ(e, A, t) {
     let g = i.get(r);
     return g || i.set(r, g = bwA(e, A, a)), { local: a, items: g };
   };
-  return { timeZone: A.data.timezone ?? null, recoverMul: SwA(e, A.id), at: (s) => {
+  return { timeZone: A.data.timezone ?? null, recoverMul: SwA(e, A.id), dims: ywDimsN(A.data.dims), at: (s) => {
     const { local: a, items: r } = n(s), g = fg(r, a);
     let I = ES(r, a, A.data.routine);
     return I === "free" && g?.busy === true && !k$(g.activity, t.life) && (I = "busy"), { presence: I, item: g };

@@ -86,6 +86,58 @@
   var SPECIES = ['人類', '精靈', '獸人', '仿生人', '天使', '吸血鬼', '自訂'];
   var DIMS = [['ext', '外向程度', '內向', '外向'], ['emo', '情感表達', '含蓄', '直接'], ['rat', '理性程度', '感性', '理性'], ['stab', '情緒穩定', '敏感', '平穩'], ['soc', '社交主動', '被動', '主動'], ['hum', '幽默程度', '嚴肅', '幽默'], ['ord', '生活秩序', '隨性', '規律'], ['cur', '好奇程度', '保守', '好奇']];
   var MOODS = [['joy', '愉悅', '#8FD9B6'], ['calm', '平靜', '#8FB8FF'], ['curious', '好奇', '#C2B0FF'], ['tired', '疲倦', '#A9B3CC'], ['stress', '壓力', '#E6C29A'], ['sad', '難過', '#8C9FD6'], ['angry', '生氣', '#E8A0A8']];
+  // ---------- 多維人格、平常的情緒接進引擎（2026-12-17） ----------
+  // 存成角色資料 data.dims（八項 0–100）、data.emotionBase（七格 0–100）；後端 index.app.js 的 ywEmoBaseOf／ywVolOf／ywDimBias 照它們算：
+  //   平常的情緒 → 心情平靜下來時回到的那一點；情緒穩定 → 心情起伏多大、多快平復；多維人格 → TA 空閒時比較常做什麼。
+  // 草稿的 dimsReal／moodReal＝1：存的時候寫這兩個欄位。新角色一律是 1；改版前建的角色（沒有這兩個欄位）在角色設定裡是 0，
+  //   要動過一格或按「照這組數字」才變 1，只改別的不會多寫欄位，TA 的行為一點都不變。
+  // 下面的權重和範圍只給預覽用，跟後端的 ywEmoW／ywDimAct 一樣（兩邊要一起改；tools/check/emotion-base.test.mjs 會比對）。
+  var EMO_DEF = { joy: 65, calm: 70, curious: 55, tired: 30, stress: 20, sad: 12, angry: 5 };   // ＝表單預設；照預設存＝心情底色跟改版前一樣
+  var EMO_W = { v: { joy: 0.5, calm: 0.3, sad: -0.5, stress: -0.3, angry: -0.3 }, a: { curious: 0.5, stress: 0.4, angry: 0.3, joy: 0.2, tired: -0.5, calm: -0.3 }, k: 0.004, vLo: -0.15, vHi: 0.15, aLo: -0.1, aHi: 0.15 };
+  var DIM_DEF = { ext: 50, emo: 50, rat: 50, stab: 55, soc: 50, hum: 50, ord: 50, cur: 60 };   // ＝表單預設；照預設存＝空閒時不加權、起伏不變（跟改版前一樣）
+  var DIM_ACT = { go_out: { ext: 0.6, soc: 0.6 }, walk: { ext: 0.3, cur: 0.2 }, reflect: { ext: -0.5, stab: -0.4, rat: 0.2 }, browse: { cur: 0.7 }, study: { cur: 0.4, ord: 0.4, rat: 0.3 }, create: { emo: 0.4, rat: -0.4, cur: 0.2 }, chores: { ord: 0.8 }, watch_show: { hum: 0.5, ord: -0.3 }, rest: { ext: -0.3 } };
+  var ACT_NAME = { go_out: '出門走走', walk: '散步', reflect: '發呆想事情', browse: '隨手逛逛', study: '看書學東西', create: '做點東西', chores: '整理家裡', watch_show: '看劇', rest: '休息' };   // ＝後端 tuning 的 label
+  /** 0–100 的整數；讀不懂回 undefined */
+  function num100(v) { var n = typeof v === 'string' && v.trim() ? Number(v) : v; return typeof n === 'number' && isFinite(n) ? clamp(Math.round(n), 0, 100) : undefined; }
+  /** 物件裡認得的格子 → { k: 0–100 }；一格都沒有回 null */
+  function pick100(x, keys) {
+    if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
+    var o = {}, n = 0;
+    keys.forEach(function (k) { var v = num100(x[k]); if (v !== undefined) { o[k] = v; n++; } });
+    return n ? o : null;
+  }
+  var DIM_KEYS = DIMS.map(function (x) { return x[0]; }), MOOD_KEYS = MOODS.map(function (x) { return x[0]; });
+  /** 表單 → 要存的 data.dims／data.emotionBase（每一格都有、都是 0–100 的整數；壞掉的格子用預設） */
+  function dimsOf(d) { var b = blank().dims, x = pick100(d && d.dims, DIM_KEYS) || {}; var o = {}; DIM_KEYS.forEach(function (k) { o[k] = x[k] !== undefined ? x[k] : b[k]; }); return o; }
+  function moodOf(d) { var x = pick100(d && d.mood, MOOD_KEYS) || {}; var o = {}; MOOD_KEYS.forEach(function (k) { o[k] = x[k] !== undefined ? x[k] : EMO_DEF[k]; }); return o; }
+  /** 改版前寫進補充設定的那一行「多維人格（0–100…）：外向程度 30（內向↔外向）、…」→ { ext: 30, … }；讀不到回 null（原文不動） */
+  function dimsFromText(text) {
+    var m = String(text == null ? '' : text).match(/(?:^|\n)多維人格（[^\n]*/);
+    if (!m) return null;
+    var o = {}, n = 0;
+    DIMS.forEach(function (x) { var q = m[0].match(new RegExp(x[1] + ' (\\d+)（')); if (q) { o[x[0]] = clamp(+q[1], 0, 100); n++; } });
+    return n ? o : null;
+  }
+  /** 同上：「平常的情緒（0–100）：愉悅 65、平靜 70、…」→ { joy: 65, … } */
+  function moodFromText(text) {
+    var m = String(text == null ? '' : text).match(/(?:^|\n)平常的情緒（[^\n]*/);
+    if (!m) return null;
+    var o = {}, n = 0;
+    MOODS.forEach(function (x) { var q = m[0].match(new RegExp(x[1] + ' (\\d+)')); if (q) { o[x[0]] = clamp(+q[1], 0, 100); n++; } });
+    return n ? o : null;
+  }
+  /** 照這組情緒，平常的心情（v＝愉快度、a＝精神，跟一般比差多少）；raw 是還沒限制範圍的值 */
+  function emoShift(mood) {
+    var b = moodOf({ mood: mood }), sum = function (w) { return Object.keys(w).reduce(function (s, k) { return s + w[k] * (b[k] - EMO_DEF[k]); }, 0) * EMO_W.k; };
+    var rv = sum(EMO_W.v), ra = sum(EMO_W.a);
+    return { v: clamp(rv, EMO_W.vLo, EMO_W.vHi), a: clamp(ra, EMO_W.aLo, EMO_W.aHi), rv: rv, ra: ra };
+  }
+  /** 照這組人格，空閒時每件事加減多少（跟需求同一個單位，±12） */
+  function dimBias(dims) {
+    var dm = dimsOf({ dims: dims }), o = {};
+    Object.keys(DIM_ACT).forEach(function (k) { var w = DIM_ACT[k], s = 0; Object.keys(w).forEach(function (x) { s += w[x] * ((dm[x] - DIM_DEF[x]) / 50); }); o[k] = clamp(s * 10, -12, 12); });
+    return o;
+  }
   // TA 自己會做的事（2026-12-17 接到真的後端；說明寫的就是後端真的會做／不做的事）。
   // 名字（第二格）會寫進提示詞「自己會做的事：…」，角色設定（create-edit.js）也照名字讀舊資料，不要改名字。
   // 存的欄位（toPayload）：calls → data.proactiveCallOff（跟「誰可以主動找你」的「允許來電」同一個）；share／music／moments／diary／world → data.autoOff.<k>＝true（只存關掉的）；
@@ -150,7 +202,7 @@
       voice: 'auto', voicePreset: '', voiceLang: 'zh-TW', rate: 1, pitch: 1, vsel: null, vt: {},
       rel: 'friend', relText: '', growth: true, circle: [], attach: '',
       routine: { wake: '07:30', work: '09:00', lunch: '12:30', off: '18:00', sleep: '23:30' }, income: '', spending: '', homeStyle: '',
-      mood: { joy: 65, calm: 70, curious: 55, tired: 30, stress: 20, sad: 12, angry: 5 }, showMood: true,
+      mood: { joy: 65, calm: 70, curious: 55, tired: 30, stress: 20, sad: 12, angry: 5 }, showMood: true, dimsReal: 1, moodReal: 1,
       memories: [''],
       proactive: 'normal', cap: 4, auto: { share: true, music: true, moments: true, diary: true, calls: true, world: true, shopping: false }, dnd: true, autoReal: 1,
       social: { nick: '', id: '', sig: '', theme: 'night', alpha: 75, private: true, accounts: [] },
@@ -478,6 +530,48 @@
     return '';
   }
 
+  // ---------- 照這組數字，TA 會怎樣（多維人格、平常的情緒的預覽；算法跟後端一樣，見 EMO_W 上面的說明） ----------
+  function engRow(k, v) { return '<div class="r"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>'; }
+  /** 改版前建的角色：這張卡的數字還沒接到引擎，照實說＋「照這組數字」 */
+  function engOld(act, what) {
+    return '<p class="old">這位角色是改版前建的：這些數字現在只寫在人設裡，' + what + '還沒照它。動任何一格、或按下面的按鈕，儲存之後就會照這裡。</p>' +
+      '<button type="button" class="cr-btn sm" data-act="' + act + '">照這組數字</button>';
+  }
+  /** 角色設定：這位角色的情緒引擎關著（生命檔案可以打開） */
+  function engOff() {
+    var ch = S.edit && S.edit.ch, off = !!(ch && ch.data && ch.data.emotion && ch.data.emotion.off);
+    return off ? '<p class="old">這位角色的情緒引擎現在關著，心情不會跟著變；數字會先存著，打開之後就照這裡。</p><button type="button" class="cr-btn sm" data-act="emolife">到生命檔案打開情緒引擎</button>' : '';
+  }
+  function dimPreview(d) {
+    var b = dimBias(d.dims), ks = Object.keys(b), more = ks.filter(function (k) { return b[k] >= 3; }).sort(function (x, y) { return b[y] - b[x]; }).slice(0, 3),
+      less = ks.filter(function (k) { return b[k] <= -3; }).sort(function (x, y) { return b[x] - b[y]; }).slice(0, 2);
+    var st = dimsOf(d).stab, vol = st <= DIM_DEF.stab - 15 ? '大一點，也平復得比較慢' : st >= DIM_DEF.stab + 15 ? '小一點，平復得比較快' : '跟一般差不多';
+    var real = d.dimsReal === 1;
+    return '<div class="cr-eng">' + (real ? '' : engOld('dimsreal', 'TA 空閒時做什麼、心情起伏')) +
+      '<p class="t">' + (real ? '照這組數字，TA 會' : '套用之後，TA 會') + '</p>' +
+      engRow('空閒時比較常', more.length ? more.map(function (k) { return ACT_NAME[k]; }).join('、') : '沒有特別偏好，看當下想做什麼') +
+      (less.length ? engRow('比較少', less.map(function (k) { return ACT_NAME[k]; }).join('、')) : '') +
+      engRow('心情起伏', vol) + '</div>' +
+      '<p class="cr-hint">八項都會寫進人設。外向、社交主動、好奇、生活秩序、幽默、理性、情感表達決定 TA 空閒時比較常做什麼（行程上在忙、在睡的時候照行程）；情緒穩定決定心情起伏多大、多快平復。</p>';
+  }
+  function emoPreview(d) {
+    var e = emoShift(d.mood), real = d.moodReal === 1;
+    var v = e.v >= 0.08 ? '明顯比一般開朗' : e.v > 0.02 ? '比一般開朗一點' : e.v <= -0.08 ? '明顯比一般低沉' : e.v < -0.02 ? '比一般低沉一點' : '跟一般差不多';
+    var a = e.a >= 0.08 ? '很有精神' : e.a > 0.02 ? '比一般有精神一點' : e.a <= -0.06 ? '明顯比一般慵懶' : e.a < -0.02 ? '比一般慵懶一點' : '跟一般差不多';
+    var cap = e.rv < EMO_W.vLo ? '心情的底色最低就到這裡：TA 平常不會一直停在低落或煩躁。' : e.rv > EMO_W.vHi ? '心情的底色已經是最亮的了，再往上拉也不會更亮。' : '';
+    if (e.ra > EMO_W.aHi) cap += '精神已經到最高了，平常不會一直很緊繃。';
+    else if (e.ra < EMO_W.aLo) cap += '精神最懶也就到這裡。';
+    return '<div class="cr-eng">' + engOff() + (real ? '' : engOld('moodreal', '心情的底色')) +
+      '<p class="t">' + (real ? '照這組數字，TA 平常' : '套用之後，TA 平常') + '</p>' +
+      engRow('心情', v) + engRow('精神', a) + (cap ? '<p class="cap">' + esc(cap) + '</p>' : '') + '</div>' +
+      '<p class="cr-hint">心情被聊天或生活裡的事帶走之後，會慢慢回到這個底色。</p>';
+  }
+  function updateEngPv() {
+    var a = $('[data-dimpv]'), b = $('[data-emopv]');
+    if (a && S.d) a.innerHTML = dimPreview(S.d);
+    if (b && S.d) b.innerHTML = emoPreview(S.d);
+  }
+
   // ---------- 雷達圖 ----------
   function radarPts(dm, r0) {
     return DIMS.map(function (x, i) {
@@ -744,7 +838,7 @@
       h += '<div class="cr-card">' + F('角色簡介', area('intro', 'TA 是怎樣的人？個性、習慣、在意的事…（這一段就是 TA 的人設）', { rows: 4, max: 800 })) + '</div>' +
         '<div class="cr-card">' + F('人格標籤', chipsMulti('tags', TAGS, TAG_MAX), { div: true, em: '最多 ' + TAG_MAX + ' 個' }) +
         '<div class="cr-2">' + '<div class="cr-f"><span>MBTI</span>' + sel('mbti', MBTI) + '</div>' + F('反差', inp('contrast', '例：看起來冷，其實很怕寂寞', { max: 40 })) + '</div></div>' +
-        '<div class="cr-card">' + sec('多維人格') + radar(d.dims) + DIMS.map(function (x) { return slider('dims.' + x[0], x[1], x[2], x[3], 0, 100, 1); }).join('') + '</div>' +
+        '<div class="cr-card">' + sec('多維人格') + radar(d.dims) + DIMS.map(function (x) { return slider('dims.' + x[0], x[1], x[2], x[3], 0, 100, 1); }).join('') + '<div data-dimpv>' + dimPreview(d) + '</div></div>' +
         '<div class="cr-card">' + sec('深層人格') + F('優點', area('strengths', '擅長的事、正面特質', { rows: 3, max: DEEP_LEN }), { em: '最多 ' + DEEP_LEN + ' 字' }) + F('缺點', area('flaws', '固執、健忘、容易緊張…', { rows: 3, max: DEEP_LEN }), { em: '最多 ' + DEEP_LEN + ' 字' }) +
         F('恐懼', area('fears', '孤獨、失敗、失去重要的人…', { rows: 3, max: DEEP_LEN }), { em: '最多 ' + DEEP_LEN + ' 字' }) + F('願望', area('wishes', '短期目標和長期夢想', { rows: 3, max: DEEP_LEN }), { em: '最多 ' + DEEP_LEN + ' 字' }) + '</div>' +
         '<div class="cr-card">' + attachBlock() +
@@ -785,6 +879,7 @@
     } else if (k === 'emo') {
       h += '<div class="cr-card">' + sw('showMood', '在聊天室顯示 TA 的心情', '') + '</div>' +
         '<div class="cr-card">' + sec('平常的情緒') + MOODS.map(function (x) { return slider('mood.' + x[0], x[1], '', '', 0, 100, 1); }).join('') +
+        '<div data-emopv>' + emoPreview(d) + '</div>' +
         '<p class="cr-hint">情緒會隨生活事件、休息和聊天慢慢變化，影響 TA 的語氣和想做的事；但不會用負面情緒逼你回覆、花錢或一直在線。</p></div>';
     } else if (k === 'mem') {
       h += '<div class="cr-card">' + sec('核心記憶') + '<p class="cr-hint" style="margin-top:-4px">TA 一開始就記得的事：你們的過去、重要的約定、TA 自己的經歷。建立後會寫進 TA 的長期記憶，聊再久都不會忘。</p>' +
@@ -987,6 +1082,10 @@
     if (dt.neverDo && dt.neverDo.length) x.neverDo = dt.neverDo.slice(0, 3);
     if (dt.economy) { if (dt.economy.incomeTier) x.income = dt.economy.incomeTier; if (dt.economy.spending) x.spending = dt.economy.spending; }
     if (dt.personality) { var p = dt.personality; x.dims = Object.assign({}, S.d.dims, { rat: p.rational, hum: p.humor, emo: p.candor, soc: p.clingy, stab: clamp(Math.round(40 + (p.empathy || 50) * 0.3), 0, 100) }); }
+    // 存成數字的多維人格、平常的情緒（2026-12-17）優先：有就照它
+    var dn = pick100(dt.dims, DIM_KEYS), mn = pick100(dt.emotionBase, MOOD_KEYS);
+    if (dn) x.dims = Object.assign({}, x.dims || S.d.dims, dn);
+    if (mn) x.mood = Object.assign({}, S.d.mood, mn);
     return x;
   }
   function isEmpty(k) {
@@ -1274,6 +1373,8 @@
       homeStyle: d.homeStyle || undefined,
       tagline: d.social.sig.trim() || undefined,
       emotion: { showMood: !!d.showMood },
+      // 多維人格、平常的情緒的數字（引擎在用，見 EMO_W 上面的說明）；改版前的角色沒動過這兩張卡＝不寫，TA 照舊
+      dims: d.dimsReal === 1 ? dimsOf(d) : undefined, emotionBase: d.moodReal === 1 ? moodOf(d) : undefined,
       attachment: d.attach || undefined,
       distilled: typeof d.distilled === 'string' && d.distilled.trim() ? d.distilled.trim().slice(0, 8000) : undefined,
       systemExtra: extra(d) || undefined
@@ -1960,6 +2061,9 @@
       case 'vauto': d.voice = 'auto'; d.vsel = null; d.vt = {}; d.voicePreset = ''; saveDraft(); render(); toast('改回 AI 自動匹配了'); break;
       case 'vsvc': saveDraft(true); if (W && W.go) W.go('Voice.html#services', b); break;
       case 'sw': set(f, !get(f)); saveDraft(); render(); break;
+      case 'dimsreal': d.dimsReal = 1; saveDraft(); updateEngPv(); toast('好了，儲存之後 TA 就照這組多維人格'); break;
+      case 'moodreal': d.moodReal = 1; saveDraft(); updateEngPv(); toast('好了，儲存之後 TA 的心情就回到這個底色'); break;
+      case 'emolife': { var lc = S.edit && S.edit.ch; if (!lc) break; try { sessionStorage.setItem('warmth.life.char', lc.id); } catch (er) { /* 略過 */ } if (W && W.go) W.go('LifeFile.html'); else toast('請從 WARMTH 手機裡打開'); break; }
       case 'impsw': if (S.imp && S.imp.parsed) { S.imp.parsed[f] = !S.imp.parsed[f]; render(); } break;
       case 'theme': d.social.theme = v; saveDraft(); render(); break;
       case 'untag': { var L2 = (get(f) || []).slice(); L2.splice(+b.getAttribute('data-i'), 1); set(f, L2); saveDraft(); render(); break; }
@@ -2015,7 +2119,9 @@
     if (t.type === 'range') {
       var mn = +t.min, mx = +t.max; t.style.setProperty('--p', ((v - mn) / (mx - mn) * 100).toFixed(1) + '%');
       var o = $('[data-out="' + f + '"]'); if (o) o.textContent = /rate/.test(f) ? Number(v).toFixed(2) + 'x' : /pitch/.test(f) ? Number(v).toFixed(2) : /alpha/.test(f) ? v + '%' : f === 'cap' ? v + ' 次' : v;
-      if (/^dims\./.test(f)) updateRadar();
+      if (/^dims\./.test(f)) { updateRadar(); S.d.dimsReal = 1; }
+      if (/^mood\./.test(f)) S.d.moodReal = 1;
+      if (/^(dims|mood)\./.test(f)) updateEngPv();
       if (f === 'social.alpha') { var bg = $('.cr-social .bg'); if (bg) bg.style.opacity = (v / 100).toFixed(2); }
     }
     $$('[data-live="' + f + '"]').forEach(function (el) { el.textContent = String(v || '').trim() || el.getAttribute('data-fb') || ''; });
@@ -2073,6 +2179,7 @@
     // 角色設定（create-edit.js）用
     historyPreview: historyPreview, reviewCharacter: reviewCharacter, toPayload: toPayload, validate: validate, extraList: extraList, EXTRA_HEAD: EXTRA_HEAD, SECS: SECS, DIMS: DIMS, MOODS: MOODS, AUTO: AUTO, GENDERS: GENDERS, STYLES: STYLES,
     autoFromData: autoFromData, DND_TXT: DND_TXT, DND_OLD: DND_OLD,
+    dimsOf: dimsOf, moodOf: moodOf, dimsFromText: dimsFromText, moodFromText: moodFromText, pick100: pick100, DIM_KEYS: DIM_KEYS, MOOD_KEYS: MOOD_KEYS, emoShift: emoShift, dimBias: dimBias,
     TL_HEAD: TL_HEAD, tlNodes: tlNodes, tlText: tlText, tlSplit: tlSplit, tlStrip: tlStrip, tlBackground: tlBackground,
     publishLib: publishLib, goBack: goBack, leave: leave, chars: chars, ageNum: ageNum, voicePick: VP, hostFetch: hostFetch,
     TAG_MAX: TAG_MAX, SECRET_MAX: SECRET_MAX, SECRET_LEN: SECRET_LEN, HIGH_CAP: HIGH_CAP, FREE_PRO_MAX: FREE_PRO_MAX, isMember: isMember

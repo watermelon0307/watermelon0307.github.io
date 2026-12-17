@@ -57,6 +57,8 @@ jobs:
         run: node tools/lifefile-test/life-api.test.mjs
       - name: 共用的行事曆：GET /api/life/calendar 的來源標示、日期範圍、只讀、身分與分頁，.ics 就是它的那一段
         run: node tools/check/life-calendar.test.mjs
+      - name: 建角的平常的情緒、多維人格接進引擎：底色不同 24 小時後停在不同地方、挑活動跟著人格、舊角色每一步都跟以前一樣
+        run: node tools/check/emotion-base.test.mjs
       - name: 感知（她的生活有動靜才叫醒 TA）：判斷層與叫醒工作
         run: |
           node tools/percept-test/percept.test.mjs
@@ -200,7 +202,7 @@ jobs:
         run: node tools/voice-music-test/voice-music.e2e.mjs
       - name: 誰可以主動找你：背景排程數 AI 請求、雲端存檔還原、一鍵暫停所有自主活動與恢復（手機與 iPad）、建角的自主行為開關真的接到後端
         run: node tools/proactive-test/proactive.e2e.mjs
-      - name: 角色設定：三個入口、改了真的生效、還原、刪除、建角與角色設定的「TA 自己會做的事」與免打擾（手機與 iPad）
+      - name: 角色設定：三個入口、改了真的生效、還原、刪除、建角與角色設定的「TA 自己會做的事」與免打擾、多維人格與平常的情緒存成數字（手機與 iPad）
         run: node tools/char-test/settings.e2e.mjs
       - name: 角色生命檔案：建立與設定的人生時間軸、只讀的生命檔案、重置關係（手機與 iPad）
         run: node tools/lifefile-test/life.e2e.mjs

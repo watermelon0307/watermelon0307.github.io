@@ -11,6 +11,9 @@
      「自主行為」（2026-12-17）：建角的「TA 自己會做的事」、免打擾預設照後端真的會做的顯示（主動打電話是開的）；關掉的真的寫進角色資料
      （proactiveCallOff／autoOff／quietOff），「誰可以主動找你」看得到同一份；角色設定讀得回來、改得回去；舊角色沒有這些欄位＝全部開著、只改別的不會多寫欄位。
      390×844 與 820×1180 都截圖。只跑這段：AUTO_ONLY=1 node tools/char-test/settings.e2e.mjs
+     「多維人格、平常的情緒」（2026-12-17）：拉滑桿時預覽照實寫空閒時比較常做什麼、心情底色；建好之後存成 data.dims／data.emotionBase，
+     引擎（char_state）真的從那個底色開始；角色設定讀回數字、數字優先；舊角色從人設文字讀回、照實說還沒接到引擎，只改別的不寫欄位，
+     按「照這組數字」或動一格才寫。390×844 與 820×1180 都截圖。只跑這段：C2_ONLY=1 node tools/char-test/settings.e2e.mjs
    需要 Playwright（Chromium）：本機沒有的話 npm i --no-save playwright && npx playwright install chromium。 */
 import { createServer } from 'node:http';
 import { createReadStream, mkdirSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';
@@ -644,14 +647,152 @@ async function autonomy(w, h, full) {
   await ctx.close();
 }
 
+/* ================= 多維人格、平常的情緒：存成數字、引擎在用（2026-12-17） ================= */
+const setRange = (fr, f, v) => fr.evaluate(([f, v]) => { const el = document.querySelector('input[type="range"][data-f="' + f + '"]'); el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); }, [f, v]);
+const rangeVals = (fr, pre) => fr.evaluate((pre) => Object.fromEntries([...document.querySelectorAll('input[type="range"][data-f^="' + pre + '."]')].map((el) => [el.dataset.f.slice(pre.length + 1), +el.value])), pre);
+/** 引擎真的在用：叫一次 GET /state（第一次會建情緒狀態），再從這台的資料庫讀 char_state */
+const engineState = async (p, id) => { await api(p, '/api/characters/' + id + '/state'); return p.evaluate((id) => { const r = window.YWVecMemApp && YWVecMemApp.db.get('SELECT data FROM char_state WHERE character_id = ?', id); return r ? JSON.parse(r.data) : null; }, id); };
+const noGender = (t) => !/[他她]/.test(t);
+/** 截圖前把預覽那一塊捲到下方按鈕列的上面（整塊看得到） */
+const showEng = (fr, sel) => fr.evaluate((sel) => { const el = document.querySelector(sel), sc = document.querySelector('#main'), foot = document.querySelector('#foot'); const r = el.getBoundingClientRect(), k = sc.getBoundingClientRect().height / sc.clientHeight || 1, fb = foot && foot.getBoundingClientRect().height ? foot.getBoundingClientRect().top : innerHeight; sc.scrollTop += (r.bottom - fb) / k + 16; }, sel).then(() => sleep(200));
+const OLD_EXTRA = '【角色詳細設定（創建時填寫）】\n多維人格（0–100，越高越偏右）：外向程度 30（內向↔外向）、情感表達 35（含蓄↔直接）、理性程度 65（感性↔理性）、情緒穩定 55（敏感↔平穩）、社交主動 40（被動↔主動）、幽默程度 35（嚴肅↔幽默）、生活秩序 70（隨性↔規律）、好奇程度 80（保守↔好奇）\n說話方式：說話風格：自然日常；訊息形式：自動判斷；emoji：自然；敬語：隨意；動作描寫：少量；文字：日常口語\n世界觀：現代都市\n平常的情緒（0–100）：愉悅 40、平靜 80、好奇 60、疲倦 35、壓力 25、難過 30、生氣 5。情緒會隨生活和聊天慢慢變，但絕不用負面情緒逼對方回覆、花錢或一直在線。';
+async function personalityC2(w, h, full) {
+  console.log('\n多維人格、平常的情緒 ' + w + '×' + h + '：存成數字、引擎照它走、角色設定讀回來、舊角色不變');
+  const { ctx, p, errs } = await open(w, h, { 'warmth.tutorial': JSON.stringify({ steps: {}, hints: false }) });
+  const tag = w + 'x' + h;
+  let fr = await page(p, 'Create.html');
+  await fr.evaluate(() => { const C = window.YWCreate; C.S.edit = null; C.S.d = null; C.S.view = 'entry'; C.render(); C.start('adv'); }); await sleep(300);
+  const nm = '人格' + w;
+  await fr.fill('[data-f="name"]', nm); await fr.fill('[data-f="age"]', '26');
+  await fr.click('.cr-nav [data-v="persona"]'); await sleep(350);
+  { const t0 = await text(fr, '[data-dimpv]'); ok(/照這組數字，TA 會/.test(t0) && /空閒時比較常\s*沒有特別偏好/.test(t0) && /心情起伏\s*跟一般差不多/.test(t0), tag + ' 建角・多維人格：預設照實說「沒有特別偏好」「跟一般差不多」', t0); }
+  const DM = { ext: 92, emo: 50, rat: 50, stab: 20, soc: 88, hum: 50, ord: 85, cur: 20 };
+  for (const k of Object.keys(DM)) await setRange(fr, 'dims.' + k, DM[k]);
+  await sleep(150);
+  const dpv = await text(fr, '[data-dimpv]');
+  ok(/空閒時比較常\s*[^\n]*出門走走/.test(dpv) && /整理家裡/.test(dpv), tag + ' 拉了滑桿，預覽馬上寫出空閒時比較常出門走走、整理家裡', dpv);
+  ok(/心情起伏\s*大一點，也平復得比較慢/.test(dpv), tag + ' 情緒穩定低：寫「心情起伏大一點，也平復得比較慢」', dpv);
+  await setRange(fr, 'dims.ext', 8); await setRange(fr, 'dims.soc', 10); await sleep(120);
+  const dpv2 = await text(fr, '[data-dimpv]');
+  ok(/比較少\s*[^\n]*出門走走/.test(dpv2) && !/空閒時比較常[^\n]*出門走走/.test(dpv2), tag + ' 改成內向、被動：出門走走換到「比較少」', dpv2);
+  await setRange(fr, 'dims.ext', DM.ext); await setRange(fr, 'dims.soc', DM.soc); await sleep(120);
+  ok(noGender(dpv) && !(await fr.$('[data-dimpv] [data-act="dimsreal"]')), tag + ' 新角色：預覽沒有「他／她」，也沒有「照這組數字」（新角色本來就照）', dpv);
+  let lay = await layout(fr, '[data-dimpv] button, input[type="range"]');
+  eq(lay.over, [], tag + ' 多維人格：沒有左右溢出');
+  await showEng(fr, '[data-dimpv]'); await shot(p, tag + '-c2-dims');
+  await fr.click('.cr-nav [data-v="emo"]'); await sleep(350);
+  ok(/心情\s*跟一般差不多/.test(await text(fr, '[data-emopv]')), tag + ' 建角・平常的情緒：預設七格＝跟一般差不多', await text(fr, '[data-emopv]'));
+  const MD = { joy: 20, calm: 35, curious: 30, tired: 70, stress: 60, sad: 80, angry: 30 };
+  for (const k of Object.keys(MD)) await setRange(fr, 'mood.' + k, MD[k]);
+  await sleep(150);
+  const epv = await text(fr, '[data-emopv]');
+  ok(/心情\s*明顯比一般低沉/.test(epv) && /精神\s*明顯比一般慵懶|精神\s*比一般慵懶一點/.test(epv), tag + ' 調成低沉：預覽寫「明顯比一般低沉」、精神比較懶', epv);
+  ok(/最低就到這裡：TA 平常不會一直停在低落或煩躁/.test(epv) && noGender(epv), tag + ' 拉到底：照實說底色有下限，平常不會一直低落（沒有「他／她」）', epv);
+  lay = await layout(fr, '[data-emopv] button, input[type="range"]');
+  eq(lay.over, [], tag + ' 平常的情緒：沒有左右溢出');
+  await showEng(fr, '[data-emopv]'); await shot(p, tag + '-c2-emo');
+  await fr.click('#bar [data-act="create"]'); await fr.waitForSelector('.cr-done', { timeout: 15000 }); await sleep(400);
+  const me = await byName(p, nm);
+  ok(!!me, tag + ' 角色建好了');
+  if (!me) { await ctx.close(); return; }
+  eq(me.data.dims, DM, tag + ' 八個人格維度存成數字（data.dims）');
+  eq(me.data.emotionBase, MD, tag + ' 平常的情緒七格存成數字（data.emotionBase）');
+  ok(/外向程度 92（/.test(me.data.systemExtra || '') && /愉悅 20、/.test(me.data.systemExtra || ''), tag + ' 人設裡那兩行文字照舊也寫了（提示詞看得到）');
+  const st = await engineState(p, me.id);
+  ok(!!st && Math.abs(st.valence - 0.40) < 1e-9 && st.arousal < 0.3, tag + ' 引擎真的照它：第一次的心情就從低沉的底色開始（愉快度 ' + (st && st.valence) + '，一般是 0.55）', st && [st.valence, st.arousal]);
+  // 角色設定讀回來
+  await fr.evaluate((id) => window.YWCharSet.open(id, 'ext'), me.id); await hubReady(fr);
+  const sum = await fr.evaluate(() => (document.querySelector('.ce-row[data-act="csec"][data-v="emo"]') || {}).innerText || '');
+  ok(/心情底色偏低沉/.test(sum), tag + ' 角色設定總覽：寫出心情底色偏低沉', sum);
+  await openSection(fr, 'persona');
+  eq(await rangeVals(fr, 'dims'), DM, tag + ' 角色設定：八個人格滑桿讀回存的數字');
+  ok(!(await fr.$('[data-dimpv] .old')), tag + ' 角色設定：新角色沒有「改版前建的」說明');
+  await fr.click('.cr-nav [data-v="emo"]'); await sleep(300);
+  eq(await rangeVals(fr, 'mood'), MD, tag + ' 角色設定：七格情緒讀回存的數字');
+  if (full) {
+    await fr.click('.cr-nav [data-v="persona"]'); await sleep(300);
+    await setRange(fr, 'dims.ext', 30); await sleep(150);
+    await saveForm(fr);
+    const me2 = (await api(p, '/api/characters/' + me.id)).body;
+    eq(me2.data.dims, { ...DM, ext: 30 }, tag + ' 角色設定改了外向：數字真的存進去');
+    ok(/外向程度 30（/.test(me2.data.systemExtra || '') && JSON.stringify(me2.data.emotionBase) === JSON.stringify(MD), tag + ' 人設那一行跟著改、沒動的情緒不變');
+    // 數字優先：別的地方改了數字（例如性格版本），角色設定照數字顯示
+    const put = await api(p, '/api/characters/' + me.id, { method: 'PUT', body: { data: { dims: { ...DM, ext: 77 } } } });
+    ok(put.status === 200, tag + ' （準備）直接改角色資料的 dims', put.status);
+    await fr.evaluate((id) => window.YWCharSet.open(id, 'ext'), me.id); await hubReady(fr);
+    await openSection(fr, 'persona');
+    eq((await rangeVals(fr, 'dims')).ext, 77, tag + ' 角色資料的數字跟人設文字不一樣時：照數字（引擎在用的那個）');
+    await fr.click('#bar [data-act="back"]'); await sleep(300);
+    // 亂寫的值：後端整理
+    const bad = await api(p, '/api/characters/' + me.id, { method: 'PUT', body: { data: { dims: { ext: 900, cur: 'x', stab: -4, zz: 3 }, emotionBase: 'oops' } } });
+    const bd = (await api(p, '/api/characters/' + me.id)).body.data;
+    ok(bad.status === 200 && JSON.stringify(bd.dims) === JSON.stringify({ ext: 100, stab: 0 }) && bd.emotionBase === undefined, tag + ' 亂寫的 dims／emotionBase：後端只留認得的、夾回 0–100，讀不懂的拿掉', { dims: bd.dims, eb: bd.emotionBase });
+    await api(p, '/api/characters/' + me.id, { method: 'PUT', body: { data: { dims: DM, emotionBase: MD } } });
+
+    // ---- 舊角色：沒有數字，表單照文字讀回來；只改別的不會多寫欄位；按「照這組數字」或動一格才寫 ----
+    const legacy = (await api(p, '/api/characters', { body: { name: '舊的人格角色', kind: 'custom', data: { persona: '很安靜。', age: '30', relation: '朋友', systemExtra: OLD_EXTRA } } })).body.character;
+    const stOld = await engineState(p, legacy.id);
+    ok(!!stOld && stOld.valence === 0.55 && stOld.arousal === 0.3, '舊角色：引擎照舊用一般的底色（0.55／0.3）', stOld && [stOld.valence, stOld.arousal]);
+    await fr.evaluate((id) => window.YWCharSet.open(id, 'ext'), legacy.id); await hubReady(fr);
+    const sumOld = await fr.evaluate(() => (document.querySelector('.ce-row[data-act="csec"][data-v="emo"]') || {}).innerText || '');
+    ok(/心情底色照一般/.test(sumOld), '舊角色：總覽照實寫「心情底色照一般」', sumOld);
+    await openSection(fr, 'persona');
+    eq(await rangeVals(fr, 'dims'), { ext: 30, emo: 35, rat: 65, stab: 55, soc: 40, hum: 35, ord: 70, cur: 80 }, '舊角色：人格滑桿從人設文字讀回來');
+    const oldTxt = await text(fr, '[data-dimpv]');
+    ok(/改版前建的：這些數字現在只寫在人設裡/.test(oldTxt) && /套用之後，TA 會/.test(oldTxt) && noGender(oldTxt), '舊角色：照實說這些數字還沒接到引擎', oldTxt);
+    lay = await layout(fr, '[data-dimpv] button');
+    eq(lay.small, [], '舊角色：「照這組數字」至少 44px'); eq(lay.over, [], '舊角色・多維人格：沒有左右溢出');
+    await showEng(fr, '[data-dimpv]'); await shot(p, tag + '-c2-legacy-dims');
+    await fr.click('.cr-nav [data-v="emo"]'); await sleep(300);
+    eq(await rangeVals(fr, 'mood'), { joy: 40, calm: 80, curious: 60, tired: 35, stress: 25, sad: 30, angry: 5 }, '舊角色：情緒滑桿從人設文字讀回來');
+    ok(/改版前建的/.test(await text(fr, '[data-emopv]')), '舊角色・平常的情緒：也照實說還沒接到引擎');
+    await showEng(fr, '[data-emopv]'); await shot(p, tag + '-c2-legacy-emo');
+    await fr.click('.cr-nav [data-v="basic"]'); await sleep(250);
+    await fr.fill('[data-f="occupation"]', '燈塔管理員');
+    await saveForm(fr);
+    const lg1 = (await api(p, '/api/characters/' + legacy.id)).body;
+    eq([lg1.data.occupation, lg1.data.dims, lg1.data.emotionBase, lg1.data.systemExtra], ['燈塔管理員', undefined, undefined, OLD_EXTRA], '舊角色只改職業：沒有多寫 dims／emotionBase，人設文字一個字都沒變');
+    const stOld2 = await engineState(p, legacy.id);
+    ok(stOld2 && stOld2.valence === 0.55, '舊角色只改職業：引擎的底色還是一般的', stOld2 && stOld2.valence);
+    await openSection(fr, 'persona');
+    await fr.click('[data-dimpv] [data-act="dimsreal"]'); await sleep(250);
+    ok(/照這組數字，TA 會/.test(await text(fr, '[data-dimpv]')) && !(await fr.$('[data-dimpv] .old')), '按「照這組數字」：說明換成「照這組數字，TA 會」');
+    ok(/還沒儲存/.test(await text(fr, '[data-saved]')), '按了之後標出有還沒儲存的修改');
+    await saveForm(fr);
+    const lg2 = (await api(p, '/api/characters/' + legacy.id)).body;
+    eq([lg2.data.dims, lg2.data.emotionBase, lg2.data.systemExtra], [{ ext: 30, emo: 35, rat: 65, stab: 55, soc: 40, hum: 35, ord: 70, cur: 80 }, undefined, OLD_EXTRA], '存了之後：人格寫成數字（就是人設裡寫的那組），情緒沒動、人設文字不變');
+    await openSection(fr, 'emo');
+    await setRange(fr, 'mood.joy', 50); await sleep(150);
+    ok(!(await fr.$('[data-emopv] .old')), '動了一格情緒：「改版前建的」說明拿掉了');
+    await saveForm(fr);
+    const lg3 = (await api(p, '/api/characters/' + legacy.id)).body;
+    eq(lg3.data.emotionBase, { joy: 50, calm: 80, curious: 60, tired: 35, stress: 25, sad: 30, angry: 5 }, '動了一格情緒再存：七格都寫成數字（其他六格是人設裡寫的）');
+    ok(/愉悅 50、/.test(lg3.data.systemExtra || ''), '人設裡那一行也跟著改成 50', lg3.data.systemExtra);
+    // 情緒引擎關著：照實說，連到生命檔案打開
+    await api(p, '/api/characters/' + legacy.id, { method: 'PUT', body: { data: { emotion: { off: true, showMood: true } } } });
+    await fr.evaluate((id) => window.YWCharSet.open(id, 'ext'), legacy.id); await hubReady(fr);
+    await openSection(fr, 'emo');
+    const offTxt = await text(fr, '[data-emopv]');
+    ok(/情緒引擎現在關著/.test(offTxt) && noGender(offTxt), '情緒引擎關著的角色：照實說心情不會跟著變', offTxt);
+    lay = await layout(fr, '[data-emopv] button');
+    eq(lay.small, [], '「到生命檔案打開情緒引擎」至少 44px');
+    await fr.click('[data-emopv] [data-act="emolife"]');
+    const lf = await waitFrame(p, 'LifeFile.html'); await sleep(1500);
+    ok(/情緒引擎關著/.test(await lf.evaluate(() => document.body.innerText)), '按了打開的是這位角色的生命檔案，那裡有「打開情緒引擎」');
+  }
+  eq(errs, [], tag + ' 多維人格、平常的情緒：沒有程式錯誤');
+  await ctx.close();
+}
+
 const chromium = await loadPlaywright();
 const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
 BR = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
-try {
-  if (!process.env.AUTO_ONLY) { await phone(); if (!process.env.EDIT_ONLY) await desktop(); }
-  if (!process.env.EDIT_ONLY) { await autonomy(390, 844, true); await autonomy(820, 1180, false); }
-}
-catch (e) { fail++; failed.push('測試中斷：' + (e && e.message)); console.log('  ✗ 測試中斷：' + (e && e.stack || e)); }
+// 每一段自己接住錯誤：前面一段中斷，後面的照樣跑（失敗一樣會讓整支是紅的）
+async function part(name, run) { try { await run(); } catch (e) { fail++; failed.push(name + '測試中斷：' + (e && e.message)); console.log('  ✗ ' + name + '測試中斷：' + (e && e.stack || e)); } }
+const ONLY = process.env.C2_ONLY ? 'c2' : process.env.AUTO_ONLY ? 'auto' : process.env.EDIT_ONLY ? 'edit' : '';
+if (!ONLY || ONLY === 'edit') { await part('手機：', phone); if (!ONLY) await part('桌機：', desktop); }
+if (!ONLY || ONLY === 'auto') { await part('自主行為 390：', () => autonomy(390, 844, true)); await part('自主行為 820：', () => autonomy(820, 1180, false)); }
+if (!ONLY || ONLY === 'c2') { await part('人格 390：', () => personalityC2(390, 844, true)); await part('人格 820：', () => personalityC2(820, 1180, false)); }
 await BR.close(); srv.close();
 console.log('\n截圖：' + SHOTS);
 console.log('結果：' + pass + ' 項通過，' + fail + ' 項失敗' + (fail ? '\n沒過的：\n  ' + failed.join('\n  ') : ''));
