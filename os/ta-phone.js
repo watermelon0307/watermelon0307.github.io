@@ -22,6 +22,7 @@
      POST /api/characters/:id/phone/open     打開某個 App（後端記一筆「你看了」）
      POST /api/characters/:id/phone/mutual   互相開放手機（關係到了才能開）
      POST /api/characters/:id/photos/take    請 TA 拍一張（要先在「AI 設定」填生圖服務；跟相簿 os/album.js 同一條路）
+     POST /api/characters/:id/privacy/revoke   結束這次查看，或把手機、日記分別上鎖
      POST /api/characters/:id/privacy/request  手機（或日記）上鎖時向 TA 申請查看；TA 答不答應看關係與心情。
                                              有接上 AI 才有 TA 自己說的話（reply）；沒有的話只有一行系統通知（notice），不替 TA 說話
      GET  /api/characters/:id/diary(?date=)、POST …/diary/answer  日記（沒解鎖的那天要答一題）
@@ -36,7 +37,10 @@
   var view = $('#tpview'), toastEl = $('#tptoast'), titleEl = $('#tptitle'), subEl = $('#tpsub');
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function p2(n) { return (n < 10 ? '0' : '') + n; }
-  function api(path, opts) { return W && W.api ? W.api(path, opts) : Promise.reject(new Error('請從 WARMTH OS 主畫面打開')); }
+  function api(path, opts) {
+    if (!ownerCurrent() || !W || !W.api) return Promise.reject(new Error('請從 WARMTH OS 主畫面打開'));
+    return W.api(path, Object.assign({ signal: requests.signal }, opts || {}));
+  }
   function safeImg(u) { return typeof u === 'string' && /^(https?:|data:image\/|blob:|\/|\.\/)/i.test(u.trim()) ? u.trim() : ''; }
   var toastT = 0;
   function toast(t) { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('on'); }, 2600); }
@@ -92,14 +96,90 @@
   function seen(r) { if (r && typeof r.ai === 'boolean') AIOK = r.ai; if (r && r.retry && typeof r.retry.left === 'number') RT = r.retry; return r; }
   function cpath(tail) { return '/api/characters/' + encodeURIComponent(cid) + (tail || ''); }
 
-  function load() {
-    err = ''; P = null; X = null; app = ''; sub = null; D = null; AL = null; MU = null; CAL = null; FD = null; RB = ''; ask.reply = ''; ask.notice = ''; hint = '';
+  // 同一個視窗會重用。切換角色、登出、撤回或期限到了，先丟掉
+  // 這次借閱的畫面和資源，遲到的回覆不得寫回另一位角色。
+  var revision = 0, retired = false, expires = 0, pending = false, watching = true;
+  var phoneOwner = W && W.draftOwner ? W.draftOwner() : '';
+  var requests = new AbortController();
+  function ownerCurrent() {
+    return !retired && (!W || ((!W.isCurrentProfile || W.isCurrentProfile()) &&
+      (!W.draftOwner || W.draftOwner() === phoneOwner)));
+  }
+  function discard() {
+    revision++;
+    requests.abort();
+    requests = new AbortController();
+    clearTimeout(expires); clearTimeout(backT); clearInterval(tick); clearTimeout(toastT);
+    toastEl.classList.remove('on'); toastEl.textContent = '';
     stopSong();
+    song = { id: '', audio: null, note: {}, url: {} };
+    if (io) { io.disconnect(); io = null; }
+    Object.keys(IMG).forEach(function (key) { URL.revokeObjectURL(IMG[key]); });
+    IMG = {}; UPQ = {};
+    ask = { busy: false, reply: '', notice: '', target: '' };
+    ch = P = X = D = AL = MU = CAL = FD = RT = AIOK = sub = null;
+    xBusy = mBusy = false;
+    app = hint = err = RB = '';
+    view.replaceChildren(); titleEl.textContent = 'TA 的手機'; subEl.textContent = '';
+  }
+  function retire() {
+    if (retired) return;
+    retired = true; cid = ''; discard();
+    view.textContent = '帳號已變更，請重新打開角色手機。';
+  }
+  function nextExpiry() {
+    var when = Infinity;
+    [P && P.privacy, D && D.list && D.list.privacy].forEach(function (state) {
+      if (state && state.enabled && !state.locked && Number.isFinite(state.until)) when = Math.min(when, state.until);
+    });
+    return when;
+  }
+  function changed() {
+    if (watching && ownerCurrent()) load();
+    else { discard(); pending = true; }
+  }
+  function expired() {
+    if (!ownerCurrent()) { retire(); return true; }
+    if (nextExpiry() > Date.now()) return false;
+    changed();
+    return true;
+  }
+  function planExpiry() {
+    clearTimeout(expires);
+    var left = nextExpiry() - Date.now();
+    if (Number.isFinite(left)) expires = setTimeout(function () {
+      if (!expired()) planExpiry();
+    }, Math.max(0, Math.min(2147483647, left)));
+  }
+  function receive(promise, done, fail) {
+    var stamp = revision, id = cid;
+    function current() { return stamp === revision && id === cid && !expired(); }
+    return promise.then(function (value) {
+      if (current()) return done(value);
+    }, function (reason) {
+      if (current() && fail) return fail(reason);
+    });
+  }
+  function revoke(target) {
+    // 一次只結束指定的授權，日記和手機各自獨立。
+    var id = cid;
+    discard();
+    receive(api(cpath('/privacy/revoke'), { body: { target: target } }), function () {
+      if (id === cid) load();
+    }, function () {
+      err = '這次沒有完成上鎖，請重新打開後再確認。';
+      paint();
+    });
+  }
+  function load() {
+    if (!ownerCurrent()) { retire(); return; }
+    pending = false;
+    discard();
     paint();
     if (!cid) { pick(); return; }
     try { sessionStorage.setItem('warmth.taphone.char', cid); } catch (e) { /* 略過 */ }
-    api(cpath()).then(function (c) { ch = c; paint(); }, function () { /* 只用來看養成模式，拿不到就算了 */ });
-    api(cpath('/phone')).then(function (r) {
+    receive(api(cpath()), function (c) { ch = c; paint(); }, function () { /* 只用來看養成模式，拿不到就算了 */ });
+    receive(api(cpath('/phone')), function (r) {
       P = seen(r); paint();
       if (r && r.privacy && !r.privacy.locked) loadExtras();
     }, function (e) { err = (e && e.status === 404) ? '找不到這位角色' : ((e && e.message) || '打不開'); paint(); });
@@ -107,14 +187,18 @@
   function loadExtras() {
     if (xBusy) return;
     xBusy = true;
-    api(cpath('/phone/extras')).then(function (r) { X = seen(r); }, function () { X = X || { failed: true }; }).then(function () { xBusy = false; paint(); });
+    receive(api(cpath('/phone/extras')), function (r) {
+      xBusy = false;
+      if (r && r.locked) { changed(); return; }
+      X = seen(r); paint();
+    }, function () { X = X || { failed: true }; xBusy = false; paint(); });
   }
 
   // ---------- 換角色 ----------
   function pick() {
     view.innerHTML = '<p class="tp-loading" role="status">讀取角色…</p>';
     titleEl.textContent = 'TA 的手機'; subEl.textContent = '';
-    api('/api/characters').then(function (list) {
+    receive(api('/api/characters'), function (list) {
       list = (Array.isArray(list) ? list : []).filter(function (c) { return c && c.id && c.kind !== 'npc'; });
       if (!list.length) { view.innerHTML = '<div class="tp-empty"><b>還沒有角色</b><p>先在聊天裡認識一位角色，才看得到 TA 的手機。</p></div>'; return; }
       view.innerHTML = '<div class="tp-pick"><h2>要看誰的手機？</h2><ul>' + list.map(function (c) {
@@ -126,6 +210,8 @@
 
   // ---------- 畫面 ----------
   function paint() {
+    if (expired()) return;
+    planExpiry();
     titleEl.textContent = P ? name() + ' 的手機' : 'TA 的手機';
     subEl.textContent = P ? (P.privacy && P.privacy.locked ? '上鎖中' : app ? appLabel(app) : '桌面') : '';
     var wp = wall(P && P.wallpaper);
@@ -287,7 +373,7 @@
   var MTABS = [['today', '今天'], ['recent', '最近常聽'], ['shared', '分享過'], ['together', '一起聽過']];
   function openMusic(keepTab) {
     var m = MU = { r: null, err: '', tab: keepTab && MU ? MU.tab : 'today' };
-    api(cpath('/phone/music')).then(function (r) {
+    receive(api(cpath('/phone/music')), function (r) {
       if (MU !== m) return;
       seen(r);
       if (r && r.locked) { reloadPhone(); return; }
@@ -361,9 +447,10 @@
     if (known) { song.note[k] = ''; paint(); start(known); return; }
     try { au.src = SILENT; var p0 = au.play(); if (p0 && p0.catch) p0.catch(function () { /* 換網址時會被打斷，正常 */ }); } catch (e) { /* 略過 */ }
     song.note[k] = '找試聽中…'; paint();
-    api('/api/music/search?q=' + encodeURIComponent((x.title + ' ' + (x.artist || '')).trim())).then(function (list) {
+    receive(api('/api/music/search?q=' + encodeURIComponent((x.title + ' ' + (x.artist || '')).trim())), function (list) {
       var u = (Array.isArray(list) ? list : []).filter(function (s) { return s && s.previewUrl; })[0];
       if (!u) { fail('找不到試聽'); return; }
+      if (song.audio !== au) return;
       song.url[k] = u.previewUrl;
       start(u.previewUrl);
     }, function () { fail('找不到試聽'); });
@@ -375,15 +462,24 @@
   function getUp(u) {
     if (IMG[u]) return Promise.resolve(IMG[u]);
     if (UPQ[u]) return UPQ[u];
-    UPQ[u] = hostFetch(u).then(function (r) { if (!r || !r.ok) throw new Error('x'); return r.blob(); }).then(function (b) { IMG[u] = URL.createObjectURL(b); delete UPQ[u]; return IMG[u]; }, function (e) { delete UPQ[u]; throw e; });
+    var queue = UPQ;
+    queue[u] = hostFetch(u).then(function (r) {
+      if (!r || !r.ok) throw new Error('x');
+      return r.blob();
+    }).then(function (b) {
+      delete queue[u];
+      if (UPQ !== queue || expired()) return null;
+      IMG[u] = URL.createObjectURL(b);
+      return IMG[u];
+    }, function (e) { delete queue[u]; throw e; });
     return UPQ[u];
   }
   function fetchUp(el) {
     var u = el.getAttribute('data-up'), id = el.getAttribute('data-id');
     if (!u) return;
     el.removeAttribute('data-up');
-    getUp(u).then(function (b) {
-      if (!el.parentNode) return;
+    receive(getUp(u), function (b) {
+      if (!b || !el.isConnected) return;
       var im = document.createElement('img');
       im.alt = el.getAttribute('data-alt') || ''; im.decoding = 'async'; im.setAttribute('data-id', id || ''); im.src = b;
       el.parentNode.replaceChild(im, el);
@@ -412,7 +508,7 @@
     var a = AL;
     if (a.busy) return;
     a.busy = true; paint();
-    api(cpath('/phone/album' + (more && a.next ? '?before=' + encodeURIComponent(a.next) : ''))).then(function (r) {
+    receive(api(cpath('/phone/album' + (more && a.next ? '?before=' + encodeURIComponent(a.next) : ''))), function (r) {
       if (AL !== a) return;
       a.busy = false; a.loaded = true; a.err = '';
       if (r && r.locked) { reloadPhone(); return; }
@@ -486,7 +582,7 @@
     paint();
     var c = ch || { name: name(), data: {} }, d = (c && c.data) || {}, prof = ['名字：' + name()], now = new Date();
     ['persona', 'personality', 'occupation', 'relation'].forEach(function (k) { if (d[k] && typeof d[k] === 'string') prof.push(k + '：' + d[k].slice(0, 200)); });
-    api('/api/ai/design', { body: { fast: true, maxTokens: 200, system: '你在扮演這個角色。使用者請你用手機拍一張你現在眼前的東西給對方看。只拍景物、食物、物品或風景，不能拍到任何人、臉或手。只輸出 JSON：{"desc":"照片畫面，一句話，具體寫出拍到什麼、光線與地點","caption":"你配的一句話，角色口吻，20 字以內"}\n' + prof.join('\n') + '\n現在時間：' + (now.getMonth() + 1) + '月' + now.getDate() + '日 ' + hm(now.getTime()), prompt: want ? '想看：' + want : '隨你拍一張今天的日常' } }).then(function (r) {
+    receive(api('/api/ai/design', { body: { fast: true, maxTokens: 200, system: '你在扮演這個角色。使用者請你用手機拍一張你現在眼前的東西給對方看。只拍景物、食物、物品或風景，不能拍到任何人、臉或手。只輸出 JSON：{"desc":"照片畫面，一句話，具體寫出拍到什麼、光線與地點","caption":"你配的一句話，角色口吻，20 字以內"}\n' + prof.join('\n') + '\n現在時間：' + (now.getMonth() + 1) + '月' + now.getDate() + '日 ' + hm(now.getTime()), prompt: want ? '想看：' + want : '隨你拍一張今天的日常' } }), function (r) {
       var m = /\{[\s\S]*\}/.exec(String((r && r.text) || '')), j = null;
       try { j = m ? JSON.parse(m[0]) : null; } catch (x) { j = null; }
       return String((j && j.desc) || want || SCENES[Math.floor(Math.random() * SCENES.length)]);
@@ -537,7 +633,7 @@
       if (c.m[k] || c.busy[k] || !calOk(k)) return;
       c.busy[k] = 1; c.err[k] = '';
       var tg = together();
-      api(cpath('/phone/calendar?month=' + k + (tg ? '&together=' + tg : ''))).then(function (r) {
+      receive(api(cpath('/phone/calendar?month=' + k + (tg ? '&together=' + tg : ''))), function (r) {
         if (CAL !== c) return;
         delete c.busy[k];
         if (r && r.locked) { CAL = null; app = ''; sub = null; reloadPhone(); return; }
@@ -685,7 +781,7 @@
     if (more && !nx) return;
     f.busy[src] = 1; f.err[src] = '';
     if (more) paint();
-    api(cpath('/phone/feed?src=' + src + (nx ? '&before=' + encodeURIComponent(nx.before) + '&beforeId=' + encodeURIComponent(nx.beforeId) : ''))).then(function (r) {
+    receive(api(cpath('/phone/feed?src=' + src + (nx ? '&before=' + encodeURIComponent(nx.before) + '&beforeId=' + encodeURIComponent(nx.beforeId) : ''))), function (r) {
       if (FD !== f) return;
       delete f.busy[src];
       if (r && r.locked) { FD = null; app = ''; sub = null; reloadPhone(); return; }
@@ -787,7 +883,7 @@
   function openDiary() {
     D = { list: null, err: '', date: '', res: null, busy: false, ans: '' };
     var d0 = D;
-    api(cpath('/diary')).then(function (r) { if (D === d0) { D.list = seen(r); paint(); } }, function (e) { if (D === d0) { D.err = (e && e.message) || '打不開'; paint(); } });
+    receive(api(cpath('/diary')), function (r) { if (D === d0) { D.list = seen(r); paint(); } }, function (e) { if (D === d0) { D.err = (e && e.message) || '打不開'; paint(); } });
   }
   function diaryBody() {
     if (!D) return empty('讀取中…');
@@ -826,13 +922,13 @@
   }
   function openDay(d) {
     D.date = d; D.res = null; D.ans = ''; D.wrong = false; sub = d; paint();
-    api(cpath('/diary?date=' + encodeURIComponent(d))).then(function (r) { if (D && D.date === d) { D.res = r; paint(); } }, function (e) { if (D && D.date === d) { D.res = { entry: null, lock: { locked: true } }; toast((e && e.message) || '翻不開'); paint(); } });
+    receive(api(cpath('/diary?date=' + encodeURIComponent(d))), function (r) { if (D && D.date === d) { D.res = r; paint(); } }, function (e) { if (D && D.date === d) { D.res = { entry: null, lock: { locked: true } }; toast((e && e.message) || '翻不開'); paint(); } });
   }
   function answer(a) {
     if (!D || D.busy || !a.trim()) return;
     D.busy = true; D.ans = a; paint();
     var d = D.date;
-    api(cpath('/diary/answer'), { body: { date: d, answer: a } }).then(function (r) {
+    receive(api(cpath('/diary/answer'), { body: { date: d, answer: a } }), function (r) {
       if (!D || D.date !== d) return;
       D.busy = false;
       if (r && r.correct) { D.res = { entry: r.entry, lock: r.lock }; if (D.list && D.list.opened) D.list.opened.push(d); toast('答對了'); }
@@ -848,6 +944,13 @@
     if (!P.privacy.locked && X && X.mutual && X.mutual.available) {
       var on = !!X.mutual.on;
       out += '<button type="button" class="tp-row" data-a="mutual" role="switch" aria-checked="' + on + '"' + (mBusy ? ' disabled' : '') + '><span><b>互相開放手機</b><small>' + esc(name()) + ' 知道你會看，也不會介意。</small></span><i class="tp-sw' + (on ? ' on' : '') + '" aria-hidden="true"></i></button>';
+    }
+    if (!P.privacy.locked) {
+      out += '<button type="button" class="tp-row" data-a="revoke" data-t="phone"><span><b>' +
+        (P.privacy.enabled ? '結束這次查看' : '將手機上鎖') + '</b><small>下次查看需要重新申請</small></span>' + svg('lock') + '</button>';
+      if (app === 'diary' && D && D.list && D.list.privacy && !D.list.privacy.locked) {
+        out += '<button type="button" class="tp-row" data-a="revoke" data-t="diary"><span><b>將日記上鎖</b><small>手機其他內容的權限維持原設定</small></span>' + svg('lock') + '</button>';
+      }
     }
     var locked = (P.apps || []).some(function (a) { return a.state === 'locked'; });
     var notes = [];
@@ -889,7 +992,7 @@
   function regen(block, date) {
     if (RB) return;
     RB = block + (date || ''); paint();
-    api(cpath('/phone/retry'), { body: date ? { block: block, date: date } : { block: block } }).then(function (r) {
+    receive(api(cpath('/phone/retry'), { body: date ? { block: block, date: date } : { block: block } }), function (r) {
       seen(r); RB = '';
       toast(r && r.already ? '這一塊已經是 AI 寫的了' : '重新生成好了');
       if (block === 'day' || block === 'schedule') reloadPhone();
@@ -910,7 +1013,7 @@
     if (ask.busy) return;
     ask.busy = true; ask.target = target; ask.reply = ''; ask.notice = ''; paint();
     var what = target === 'diary' ? '日記' : '手機';
-    api(cpath('/privacy/request'), { body: { target: target } }).then(function (r) {
+    receive(api(cpath('/privacy/request'), { body: { target: target } }), function (r) {
       ask.busy = false;
       ask.reply = (r && r.reply) || '';
       // 沒接上 AI：不替 TA 編一句話，只說結果（後端也只在聊天裡記一行系統通知）
@@ -927,7 +1030,11 @@
     });
   }
   function reloadPhone() {
-    api(cpath('/phone')).then(function (r) { P = seen(r); paint(); if (!r.privacy.locked) loadExtras(); }, function () { /* 留著原本的 */ });
+    receive(api(cpath('/phone')), function (r) {
+      if (r.privacy.locked) discard();
+      P = seen(r); paint();
+      if (!r.privacy.locked) loadExtras();
+    }, function () { discard(); err = '無法確認查看權限，請重試。'; paint(); });
   }
   function coolTick() {
     clearInterval(tick);
@@ -938,10 +1045,11 @@
     if (mBusy || !X || !X.mutual) return;
     var next = !X.mutual.on;
     mBusy = true; paint();
-    api(cpath('/phone/mutual'), { body: { on: next } }).then(function (r) {
+    receive(api(cpath('/phone/mutual'), { body: { on: next } }), function (r) {
       X.mutual = { available: !!r.available, on: !!r.on };
       toast(r.on ? '互相開放了：' + name() + ' 知道你會看' : '關掉了互相開放');
-    }, function (e) { toast((e && e.message) || '沒有改成功'); }).then(function () { mBusy = false; paint(); });
+      mBusy = false; paint();
+    }, function (e) { mBusy = false; toast((e && e.message) || '沒有改成功'); paint(); });
   }
   function toChat(conv) {
     if (!(W && W.conversationIntent && W.go)) { toast('從 WARMTH 主畫面打開，才回得去聊天'); return; }
@@ -953,8 +1061,10 @@
     var b = e.target.closest('[data-a]');
     if (!b || b.disabled) return;
     var a = b.getAttribute('data-a');
+    if (a !== 'back' && expired()) return;
     if (a === 'back') { stopSong(); if (W) W.back(); else history.back(); }
-    else if (a === 'pick') { stopSong(); cid = ''; P = null; pick(); }
+    else if (a === 'pick') { cid = ''; load(); }
+    else if (a === 'revoke') revoke(b.getAttribute('data-t'));
     else if (a === 'choose') { cid = b.getAttribute('data-id') || ''; ch = null; load(); }
     else if (a === 'retry') load();
     else if (a === 'home') home();
@@ -994,7 +1104,7 @@
   });
   document.addEventListener('submit', function (e) {
     var f = e.target.closest('form[data-f]');
-    if (!f) return;
+    if (!f || expired()) return;
     e.preventDefault();
     if (f.getAttribute('data-f') === 'ans') answer(String((f.elements.a && f.elements.a.value) || ''));
     else if (f.getAttribute('data-f') === 'take') takeGo(String((f.elements.w && f.elements.w.value) || ''));
@@ -1012,11 +1122,12 @@
   function refresh() {
     var q = ''; try { q = sessionStorage.getItem('warmth.taphone.char') || ''; } catch (e) { q = ''; }
     if (q && q !== cid) { cid = q; ch = null; load(); return; }
-    if (!cid || !P) return;
+    if (!cid || !P || expired()) return;
     ask.reply = ''; ask.notice = ''; hint = '';
-    api(cpath()).then(function (c) { ch = c; paint(); }, function () { /* 略過 */ });
-    api(cpath('/phone')).then(function (r) {
-      var was = P.privacy && P.privacy.locked;
+    receive(api(cpath()), function (c) { ch = c; paint(); }, function () { /* 略過 */ });
+    receive(api(cpath('/phone')), function (r) {
+      var was = P && P.privacy && P.privacy.locked;
+      if (r.privacy.locked) discard();
       P = seen(r);
       if (r.privacy.locked || (app && !(r.apps || []).some(function (x) { return x.id === app && x.state === 'open'; }))) { stopSong(); app = ''; sub = null; D = null; AL = null; MU = null; CAL = null; FD = null; }
       paint();
@@ -1028,10 +1139,24 @@
         if (app === 'calendar' && CAL) { CAL.m = {}; CAL.err = {}; CAL.gate = null; calNeed(); }
         if (app === 'feed' && FD) openFeed(FD.tab);
       }
-    }, function () { /* 留著原本的 */ });
+    }, function () { discard(); err = '無法確認查看權限，請重試。'; paint(); });
   }
   window.addEventListener('wos:park', function () { if (song.audio) { stopSong(); paint(); } });
 
-  cid = readId();
-  load();
+  if (W && W.onOwnerChange) W.onOwnerChange(retire);
+  if (W && W.listenHost) W.listenHost('yw:phone-permission', function (event) {
+    if (cid && event.detail === cid && ownerCurrent()) changed();
+  });
+  if (W && W.onVisibility) W.onVisibility(function (visible) {
+    watching = visible;
+    if (!visible) { stopSong(); return; }
+    if (expired()) return;
+    if (pending) load();
+  });
+  window.addEventListener('pagehide', function () { discard(); pending = true; });
+  window.addEventListener('pageshow', function () { if (pending && ownerCurrent()) load(); });
+  if (!retired) {
+    cid = readId();
+    load();
+  }
 })();
