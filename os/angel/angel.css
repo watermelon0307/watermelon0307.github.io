@@ -477,3 +477,27 @@ html.wk-night .an-toast { color: var(--wk-bg0, #141B24); background: color-mix(i
 .an-cl-o[aria-checked="true"] .an-cl-ck { color: var(--acc-ink); background: var(--acc); box-shadow: none; }
 .an-field .an-cl-about { min-height: 84px; }
 .an-cl-archbox { padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+
+/* ---------- 角色主頁（an-people.js，N7）：頭像當封面、去生命檔案／TA 的手機／聊天、精選、編輯主頁；只用既有的代號，按鈕都至少 44px ---------- */
+.an-cover.av { position: relative; overflow: hidden; background: hsl(var(--h, 210) 24% 82%); }
+.an-cover.av img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.35); filter: blur(16px) saturate(1.15); opacity: .9; }
+.an-cover.av::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 30%, color-mix(in srgb, var(--solid) 38%, transparent)); }
+html.wk-night .an-cover.av { background: hsl(var(--h, 210) 18% 22%); }
+html.wk-night .an-cover.av img { opacity: .55; }
+.an-pf-gos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.an-pf-go { min-height: 64px; padding: 10px 6px; border-radius: var(--rs); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--ink); background: var(--card); box-shadow: var(--edge), var(--shadow); transition: transform var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+.an-pf-go svg { width: 22px; height: 22px; color: var(--acc); }
+.an-pf-go span { white-space: nowrap; }
+.an-pf-go:active { transform: scale(.97); background: var(--s2); }
+.an-pf-go:disabled { opacity: .55; }
+.an-pf-gonote, .an-pf-nogo { margin-top: -4px; }
+.an-pf-feat .an-sp-note { margin-bottom: 8px; }
+.an-pf-feat .an-sp-note > span { padding: 10px 0; }
+.an-pf-edit svg { width: 15px; height: 15px; margin-right: 4px; }
+.an-pf-prev .an-pf-pv { position: relative; display: flex; align-items: flex-end; gap: 12px; margin-top: -24px; padding: 0 14px; min-width: 0; }
+.an-pf-prev .an-pf-pv .an-av { box-shadow: 0 0 0 3px var(--solid); }
+.an-pf-prev .an-pf-pv b { font: 600 16px/1.3 var(--serif); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-bottom: 2px; }
+.an-pf-pick .an-pf-pt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
+.an-pf-pick .an-rm small .an-gen { color: var(--ink2); font-weight: 600; }
+.an-pf-pick .an-cl-o:disabled { opacity: .5; }
+.an-sw-o > .an-av { --sz: 36px; }

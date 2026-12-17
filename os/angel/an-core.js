@@ -238,7 +238,8 @@
   // 「我的空間」先用；角色個人頁、社團之後改用同一個（N3）。回傳 HTML，放進 AN.panel 回傳的元素即可。
   // o = { key, who: 帳號（頭像、封面的顏色）, title, badge, sub: [字], bio, chips: [字], stats: [[數字, 名稱, 屬性]],
   //       actions: 按鈕 HTML（每一顆都要真的能用）, note: 說明, after: 說明下面、分頁上面的 HTML, tabs: [{ id, label, count, html }], tab: 先開哪一個,
-  //       cover: { kind: 'auto'|'color'|'image', a, b: 純色的深淺兩色, url: 上傳的照片 /uploads/… }, accent: 主題色（#rrggbb） }
+  //       cover: { kind: 'auto'|'color'|'image'|'avatar', a, b: 純色的深淺兩色, url: 上傳的照片 /uploads/…（avatar：角色的頭像） }, accent: 主題色（#rrggbb）,
+  //       cls: 外層多加的 class（角色主頁加 an-prof，和舊版個人頁同一個鉤子） }
   // 每個分頁是一個 <section role="tabpanel">：貼文分頁裡放 AN.listHTML(...) + AN.pageBtn(...)，「載入更早的」照 N2 的游標接在同一個 section 後面。
   // 封面預設是用帳號的顏色畫的底色；「我的空間」可以換成純色或你自己上傳的照片（AN.coverHTML，編輯抽屜的預覽也用它）。
   var pageSeq = 0, HEX = /^#[0-9a-f]{6}$/i, UP = /^\/uploads\/(?!\.)[\w.-]{1,180}$/;
@@ -246,6 +247,8 @@
     c = c || {};
     var k = ' class="an-cover' + (cls ? ' ' + cls : '');
     if (c.kind === 'image' && UP.test(c.url || '')) return '<div' + k + ' img" aria-hidden="true"><img alt="" decoding="async" src="' + AN.esc(c.url) + '"></div>';
+    // 角色主頁（N7）：TA 既有的頭像放大、模糊當封面（不是生成的圖）；網址規則和 AN.av 一樣
+    if (c.kind === 'avatar' && typeof c.url === 'string' && /^(https?:|data:image\/|blob:|\/|\.\.?\/)/.test(c.url)) return '<div' + k + ' img av" style="--h:' + hue(who && who.id) + '" aria-hidden="true"><img alt="" decoding="async" src="' + AN.esc(c.url) + '"></div>';
     if (c.kind === 'color' && HEX.test(c.a || '') && HEX.test(c.b || '')) return '<div' + k + ' solid" style="--cv-a:' + c.a + ';--cv-b:' + c.b + '" aria-hidden="true"></div>';
     return '<div' + k + '" style="--h:' + hue(who && who.id) + '" aria-hidden="true"></div>';
   };
@@ -253,7 +256,7 @@
     var n = ++pageSeq, who = o.who || {}, tabs = (o.tabs || []).filter(function (t) { return t && t.id; });
     var cur = tabs.some(function (t) { return t.id === o.tab; }) ? o.tab : tabs.length ? tabs[0].id : '';
     var acc = HEX.test(o.accent || '') ? o.accent : '';
-    var h = '<div class="an-page' + (acc ? ' has-acc' : '') + '" data-key="' + AN.esc(o.key || '') + '"' + (acc ? ' style="--pa:' + acc + '"' : '') + '>' +
+    var h = '<div class="an-page' + (o.cls ? ' ' + AN.esc(o.cls) : '') + (acc ? ' has-acc' : '') + '" data-key="' + AN.esc(o.key || '') + '"' + (acc ? ' style="--pa:' + acc + '"' : '') + '>' +
       AN.coverHTML(who, o.cover) +
       '<div class="an-page-h">' + AN.av(who, 84) + (o.actions ? '<div class="an-btns an-page-acts">' + o.actions + '</div>' : '') + '</div>' +
       '<div class="an-page-t"><h3>' + AN.esc(o.title || who.name || '') + (o.badge || '') + '</h3>' +

@@ -1612,4 +1612,114 @@ module.exports = async function (t) {
     t.ok(A._.similar('今天天氣很好', '今天天氣很好呀') > 0.8 && A._.similar('今天天氣很好', '晚上去練團') < 0.2, '相似度');
     t.eq(A._.pickJson('前言 {"a":1} 後記').a, 1, '從模型回覆裡挑出 JSON');
   }
+
+  t.section('角色主頁（N7）：封面、精選只取真的貼文，只有你的角色可以設定；連到生命檔案／TA 的手機／聊天的條件');
+  {
+    const fs = require('fs');
+    const D = mkD(), db = D.db;
+    A.sync(D);
+    const H = 36e5, DAYMS = 864e5;
+    const post = (id, author, at, o = {}) => db.run('INSERT INTO an_posts(id, author, kind, text, gen, vis, deleted, expires_at, created_at) VALUES(?,?,?,?,?,?,?,?,?)', id, author, o.kind || 'post', o.text || ('貼文 ' + id), o.gen || 'ai', o.vis || 'public', o.deleted ? 1 : 0, o.exp || null, at);
+    const likes = (id, n) => { for (let i = 0; i < n; i++) db.run("INSERT INTO an_reacts(post, actor, kind, created_at) VALUES(?, ?, 'like', ?)", id, 'x' + i, T0); };
+    let a = A.account(D, 'c_a');
+    t.ok(a.prof && a.prof.can === true && a.prof.links.ok === true, '你的角色：可以設定、有生命檔案／手機／聊天的出口');
+    t.eq([a.prof.cover.kind, a.prof.coverBy, a.prof.featured.length, a.prof.featBy], ['auto', 'default', 0, ''], '沒有頭像、沒有讚：封面用帳號顏色，沒有精選（不補）');
+    t.eq(A.account(D, 'official_xiatang').prof.links, { ok: false, why: 'other' }, '不是你的角色：照實說為什麼沒有出口');
+    t.eq(A.account(D, 'npc:lin').prof.links, { ok: false, why: 'npc' }, '新霓市居民：沒有生命檔案、手機、聊天');
+    t.eq(A.account(D, 'news').prof.links, { ok: false, why: 'sys' }, '城市新聞：系統帳號');
+    t.ok(!A.account(D, 'official_xiatang').prof.can && !A.account(D, 'official_xiatang').prof.palettes, '不是你的角色：不能設定、不給配色');
+    t.ok(!A.account(D, 'me').prof, '你自己的帳號不帶角色主頁的資料（我的空間另外一套）');
+    // 精選（自動）：最近 7 天按讚最多的一則；限時動態、刪掉的、只有 TA 自己看得到的、7 天以前的都不算
+    post('pf1', 'c_a', T0 - 2 * DAYMS); likes('pf1', 3);
+    post('pf2', 'c_a', T0 - 1 * DAYMS); likes('pf2', 1);
+    post('pf3', 'c_a', T0 - 10 * DAYMS); likes('pf3', 9);
+    post('pf4', 'c_a', T0 - H, { kind: 'story', exp: T0 + H }); likes('pf4', 8);
+    post('pf5', 'c_a', T0 - H, { deleted: true }); likes('pf5', 8);
+    post('pf6', 'c_a', T0 - H, { vis: 'private' }); likes('pf6', 8);
+    post('pfb', 'c_b', T0 - H); likes('pfb', 2);
+    a = A.account(D, 'c_a');
+    t.eq([a.prof.featured.map((p) => p.id), a.prof.featBy, a.prof.featured[0].likes, a.prof.featured[0].genLabel], [['pf1'], 'likes', 3, 'AI 生成'], '自動精選＝最近 7 天最多讚（真的計數）、貼文照舊標「AI 生成」');
+    t.eq(A.account(D, 'official_xiatang').prof.featured.length, 0, '別的角色沒有讚：沒有精選');
+    // 設定只收你的角色
+    t.eq(A.setProf(D, 'official_xiatang', { rev: 0, feat: [] }).status, 403, '官方角色（不是你的）403');
+    t.eq(A.setProf(D, 'npc:lin', { rev: 0, cover: { kind: 'auto' } }).status, 403, '新霓市居民 403');
+    t.eq(A.setProf(D, 'news', { rev: 0, feat: [] }).status, 403, '城市新聞 403');
+    t.eq(A.setProf(D, 'nobody', { rev: 0 }), null, '找不到的帳號回 null（路由 404）');
+    const before = JSON.stringify(db.all('SELECT * FROM settings ORDER BY key'));
+    const bad = [
+      [{ feat: [] }, 409, '沒帶 rev'], [{ rev: 3, feat: [] }, 409, 'rev 對不上'],
+      [{ rev: 0, feat: ['pf1', 'pf2', 'pf3', 'pfb'] }, 400, '超過 3 則'], [{ rev: 0, feat: ['pfb'] }, 400, '別的角色的貼文'],
+      [{ rev: 0, feat: ['pf4'] }, 400, '限時動態'], [{ rev: 0, feat: ['pf5'] }, 404, '刪掉的'], [{ rev: 0, feat: ['pf6'] }, 400, '你看不到的'],
+      [{ rev: 0, feat: ['nope'] }, 404, '不存在的'], [{ rev: 0, feat: ['a b'] }, 400, '代號格式'], [{ rev: 0, feat: 'pf1' }, 400, '不是陣列'],
+      [{ rev: 0, cover: { kind: 'avatar' } }, 400, '沒有頭像卻選頭像'], [{ rev: 0, cover: { kind: 'color', i: 9 } }, 400, '沒有這組配色'], [{ rev: 0, cover: { kind: 'image', url: '/uploads/x.png' } }, 400, '不收別的圖片']
+    ];
+    bad.forEach(([b, code, why]) => { const r = A.setProf(D, 'c_a', b); t.eq(r && r.status, code, '不合格：' + why + ' → ' + code); });
+    t.eq(JSON.stringify(db.all('SELECT * FROM settings ORDER BY key')), before, '不合格的都沒有寫入，也沒有默默截斷');
+    t.ok(/最多 3 則（現在選了 4 則）/.test(A.setProf(D, 'c_a', { rev: 0, feat: ['pf1', 'pf2', 'pf3', 'pfb'] }).error), '超過時照實說選了幾則');
+    let r = A.setProf(D, 'c_a', { rev: 0, feat: ['pf2', 'pf3', 'pf2'], cover: { kind: 'color', i: 1 } });
+    t.eq([r.ok, r.rev, r.feat], [true, 1, ['pf2', 'pf3']], '存好：重複的去掉、照你排的順序');
+    a = A.account(D, 'c_a');
+    t.eq([a.prof.featured.map((p) => p.id), a.prof.featBy, a.prof.cover, a.prof.coverBy, a.prof.rev, a.prof.palettes.length], [['pf2', 'pf3'], 'you', { kind: 'color', i: 1 }, 'you', 1, 4], '主頁讀到你挑的精選和配色（7 天以前的也可以挑）');
+    t.eq(A.setProf(D, 'c_a', { rev: 0, feat: [] }).status, 409, '另一個視窗拿舊的 rev 存：409，不蓋掉');
+    // 精選的貼文被刪了：讀取不改設定，照實回 featGone
+    db.run("UPDATE an_posts SET deleted = 1 WHERE id = 'pf2'");
+    const s0 = JSON.stringify(db.getSetting('an:prof', null));
+    a = A.account(D, 'c_a');
+    t.eq([a.prof.featured.map((p) => p.id), a.prof.featGone], [['pf3'], 1], '刪掉的那則不顯示、回 featGone');
+    t.eq(JSON.stringify(db.getSetting('an:prof', null)), s0, '讀取不改設定（你按了才重挑）');
+    // 封鎖：主頁不放精選
+    db.run("INSERT INTO an_blocks(target, kind, created_at) VALUES('c_a', 'block', ?)", T0);
+    t.eq(A.account(D, 'c_a').prof.featured.length, 0, '封鎖時不顯示精選');
+    db.run("DELETE FROM an_blocks WHERE target = 'c_a'");
+    // 頭像：有頭像時預設用頭像當封面，也能選
+    db.run("UPDATE an_accounts SET avatar = '/uploads/cb.png' WHERE id = 'c_b'");
+    const b0 = A.account(D, 'c_b');
+    t.eq([b0.prof.cover, b0.prof.avatar, b0.prof.coverBy], [{ kind: 'avatar' }, true, 'default'], '有頭像：預設封面是 TA 的頭像（既有的圖片，不生成）');
+    t.eq(A.setProf(D, 'c_b', { rev: 0, cover: { kind: 'avatar' } }).rev, 1, '可以明確選頭像');
+    db.run("UPDATE an_accounts SET avatar = NULL WHERE id = 'c_b'");
+    t.eq(A.account(D, 'c_b').prof.cover, { kind: 'auto' }, '頭像拿掉後：不顯示壞圖，回到帳號顏色');
+    // 清理舊貼文不刪你挑的精選
+    post('pfold', 'c_a', T0 - 40 * DAYMS); post('pfold2', 'c_a', T0 - 40 * DAYMS + 1);
+    r = A.setProf(D, 'c_a', { rev: 1, feat: ['pf3', 'pfold'] });
+    t.eq(r.rev, 2, '挑一則很舊的當精選');
+    db.raw.exec('BEGIN'); for (let i = 0; i < 820; i++) post('pfn' + i, 'npc:lin', T0 - 5 * DAYMS + i); db.raw.exec('COMMIT');
+    A._.prune(D);
+    t.ok(!!db.get("SELECT id FROM an_posts WHERE id = 'pfold'") && !db.get("SELECT id FROM an_posts WHERE id = 'pfold2'"), '清理舊貼文：你挑的精選留著，旁邊沒人碰過的舊貼文照常清掉');
+    // 都改回預設：不留一筆空的
+    r = A.setProf(D, 'c_a', { rev: 2, cover: null, feat: [] });
+    t.eq([r.rev, Object.keys(db.getSetting('an:prof', {}).chars).sort()], [0, ['c_b']], '全部改回預設：這位的設定拿掉（rev 回 0）');
+    t.eq(A.account(D, 'c_a').prof.featBy, 'likes', '回到自動的「最多讚」');
+    // 上限：照實說，不擠掉別位的
+    const chars = db.getSetting('an:prof', {}).chars;
+    for (let i = 0; i < A.PROF_MAX; i++) chars['z' + i] = { cover: { kind: 'auto' }, feat: [], rev: 1, at: 1 };
+    db.setSetting('an:prof', { v: 1, chars });
+    r = A.setProf(D, 'c_a', { rev: 0, cover: { kind: 'auto' } });
+    t.ok(r.status === 409 && /上限/.test(r.error) && Object.keys(db.getSetting('an:prof', {}).chars).length === A.PROF_MAX + 1, '設定滿 ' + A.PROF_MAX + ' 位：409 照實說，不擠掉別位');
+    t.eq(A.setProf(D, 'c_b', { rev: 1, cover: { kind: 'color', i: 0 } }).rev, 2, '已經有設定的那位照樣能改');
+    // 壞資料：讀取時當作沒設定
+    db.setSetting('an:prof', { v: 1, chars: { c_a: { cover: { kind: 'zzz' }, feat: 'pf1', rev: 'x' } } });
+    a = A.account(D, 'c_a');
+    t.eq([a.prof.cover.kind, a.prof.coverBy, a.prof.featBy, a.prof.rev], ['auto', 'default', 'likes', 0], '壞掉的設定讀起來就是預設');
+    db.setSetting('an:prof', [1, 2]);
+    t.eq(A.account(D, 'c_a').prof.rev, 0, '整個格式不對也照樣讀得出來');
+    // 匯出、回滾
+    A.setProf(D, 'c_a', { rev: 0, feat: ['pf1'] });
+    t.ok(A.exportAll(db).prof && A.exportAll(db).prof.chars.c_a.feat[0] === 'pf1', '匯出帶 an:prof');
+    A.rollbackProf(db);
+    t.ok(db.getSetting('an:prof', null) === null && !!db.get("SELECT id FROM an_posts WHERE id = 'pf1'"), 'rollbackProf 只刪 an:prof，貼文都在');
+    // 畫面與路由（原始碼）
+    const src = fs.readFileSync(path.join(t.root, 'os/angel/an-people.js'), 'utf8');
+    const css = fs.readFileSync(path.join(t.root, 'os/angel/angel.css'), 'utf8');
+    const html = fs.readFileSync(path.join(t.root, 'os/Angel.html'), 'utf8');
+    const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+    const strs = (src.match(/'[^'\n]*'/g) || []).join('');
+    t.ok(!/[他她]/.test(strs.replace(/其他/g, '')), '畫面文字沒有「他／她」（「其他」不算）');
+    t.ok(/AN\.page\(\{[\s\S]*cls: 'an-prof'/.test(src) && /AN\.pageBtn\('author'/.test(src), '角色主頁用 AN.page，貼文用共用的游標');
+    t.ok(/'LifeFile\.html\?c='/.test(src) && /'warmth\.life\.char'/.test(src), '「生命檔案」打開 LifeFile.html（sessionStorage 和 ?c= 都帶角色）');
+    t.ok(/'TaPhone\.html\?c='/.test(src) && /'warmth\.taphone\.char'/.test(src) && !/\/phone'/.test(src), '「TA 的手機」只打開 TaPhone.html，鎖不鎖由那一頁照原本的規則決定（這裡不讀手機內容）');
+    t.ok(/home\?view=conversation/.test(src) && /conversationIntent\.send/.test(src), '「和 TA 聊天」走既有的聊天室入口');
+    t.ok(/\/prof'/.test(src) && /t\.post\("\/api\/an\/account\/:id\/prof", wrap/.test(app) && /D\.db\.tx\(\(\) => N\.setProf\(D/.test(app), '設定路由寫入包在交易裡');
+    t.ok(/\.an-pf-go \{[^}]*min-height: 64px/.test(css) && /\.an-sp-blk \.an-sec \.an-link \{[^}]*min-height: 44px/.test(css), '出口按鈕、編輯主頁至少 44px');
+    t.ok(/angel\/an-people\.js\?v=20261217prof/.test(html) && /angel\/an-core\.js\?v=20261217prof/.test(html) && /angel\/angel\.css\?v=20261217prof/.test(html), 'Angel.html 換了改到的三個檔的 ?v=');
+  }
 };

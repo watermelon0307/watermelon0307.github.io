@@ -586,6 +586,33 @@ K1。檔案：`yw-angel.js`（引擎）、`index.app.js`（只在 `ywAnApp` 的 
 - **測試**：`node tools/device-test/run.js angel`（`angel.test.js` 新五段：舊表沒有新欄位 → migrate 補上、資料不動、重跑不 ALTER、`rollbackStep('clubs')` 只刪鍵；**18 位角色 → 自動成組超過 13 類，每一組都有 `basis` 和「依資料整理」**、喜好組的依據寫出是誰、「咖啡」歸主題不重複、重跑不重建、`AUTO_MAX`；建立的各種 400／409、重送、成員和 how、列表、還沒邀人也列、建立者不能退出、別人的 403、`base` 409、編輯增減成員、停用的角色不被移出；**封存後仍然可讀**（貼文、留言、成員都在、匯出帶）、發文／加入／編輯 409、thread 不再排、恢復後又排、貼文一則不少；你的社團的 thread 提示照名稱主題介紹、網址換掉、根據文字、真的 tick 寫成一串；畫面原始碼：`AN.page`、沒有他／她、44px、載入順序、三條路由）。`PERF_ONLY=angel node tools/perf-test/perf.mjs`（新的 `angel-club.mjs`：真的瀏覽器裡建立社團、勾兩位角色、資料庫 how 正確、AN.page 的分頁和動作、成員標 AI、編輯改介紹移出一位後照實說不會有討論串、發三則、從編輯封存（確認）→ 三則照樣讀得到、只剩「恢復」、`/api/an/post` 409、列表標已封存、發文框不列；興趣小組每一列都有依據；手機 390×844、平板 820×1180 截圖，按鈕和輸入框 44px、沒有橫向捲動、沒有他／她）。回歸：全部 device-test、`moments.e2e.mjs --angel`、`perf-test/angel-query.mjs`、`char-test/ta-phone.e2e.mjs`、`split.mjs --check`、`architecture.mjs --check`、`offline*.test.mjs`。CI 本來就跑 `angel` 篩選和 `PERF_ONLY=angel`，不用加。
 - **已知限制**：角色被邀請就直接成為成員（標「你邀請的」），沒有「TA 接受邀請」這一步，也不會通知角色。自動成員還是只加不減（7az 之前就這樣）：依據只列現在資料還對得上的成員，但成員數照舊算全部。喜好只有你自己的角色才有（後端只讀自己角色的 `likes`），所以喜好組只會出現在你的角色之間。社規、社團封面、社團活動（K2）、讀書會（K3）、舊版社團搬家（K4b）還沒做。編輯抽屜沒有草稿，關掉就沒了。分頁名稱還是「社群」。
 
+## 7bd. ANGEL.NET 2：角色主頁改用頁面骨架，連到生命檔案、TA 的手機和聊天；精選和封面（2026-12-17）
+
+N7。檔案：`yw-angel.js`（新的一段「角色主頁（N7）」、`account()` 多回 `prof`、`prune` 留下你挑的精選、`exportAll` 帶 `prof`）、`index.app.js`（只在 `ywAnApp` 的 `GET /api/an/account/:id` 後面加一條路由）、`os/angel/an-people.js`（`AN.openProfile` 改用 `AN.page`、新的編輯主頁抽屜）、`os/angel/an-core.js`（`AN.coverHTML` 多 `avatar`、`AN.page` 多 `cls`）、`os/angel/angel.css`（檔尾一段）、`os/Angel.html`（這三個檔的 `?v=20261217prof`）、`tools/device-test/angel.test.js`（檔尾一段）、`tools/perf-test/angel-prof.mjs`（新）、`tools/perf-test/angel.mjs`（呼叫它，一行）。沒有改 `an-main.js`、`sw.js`、`index.html`、版本號、自主行為的預設和頻率。
+
+- **角色主頁用 `AN.page()`**（和我的空間、社團同一個骨架）：封面、頭像、名字＋AI 標示、@帳號、簡介、興趣、數字；動作照舊是追蹤／靜音／封鎖；下面是出口、「TA 和你」、作息說明、精選；分頁「貼文（N2 的「載入更早的貼文」）／TA 的關係／最近」。外層多一個 `an-prof` class（舊測試和 TA 的手機的 e2e 都用 `.an-prof h3` 找名字，版面規則兩者一樣）。深連結照 7af：`Angel.html?u=角色 id`、`an:open { account }` 打開的就是這個新版面（沒有改 `an-main.js`）。
+- **三個出口，只給你的角色**（帳號 `mine`、還在你的角色清單裡）：
+  - 「生命檔案」：寫 sessionStorage `warmth.life.char`＝角色 id 再 `WOS.go('LifeFile.html?c=…')`。生命檔案已經開著（外殼留著那一頁）時，回到前景照 7r 讀 sessionStorage，換成這一位。
+  - 「TA 的手機」：寫 `warmth.taphone.char` 再 `WOS.go('TaPhone.html?c=…')`，和聊天室資料卡同一個入口。**ANGEL.NET 不讀手機的任何內容**；上鎖、親密度、日記鎖全部由 TaPhone 那一頁照 7t 的規則決定（上鎖時先看到鎖定畫面和「向 TA 申請查看」）。按鈕下面寫「TA 的手機照 TA 的隱私設定：上鎖時，打開後要先問過 TA。」
+  - 「和 TA 聊天」：`GET /api/characters/:id/home?view=conversation`（生命檔案「去跟 TA 聊天」同一條，`Rt()` 找到和 TA 的一對一聊天室）→ `WOS.conversationIntent.send` → `WOS.go('Main.dc.html')`。
+  - 不是你的角色照實說、不放按鈕：新霓市居民（「只住在 ANGEL.NET 和新霓市裡，沒有生命檔案、手機和聊天室」）、還沒加入的官方角色（「在角色搜尋加入 TA 之後，這裡就會出現」）、已經不在角色清單裡（帳號停用）；城市新聞什麼都不寫。條件由後端 `prof.links = { ok, why: 'sys'|'npc'|'other'|'gone' }` 給。
+- **封面只讀角色既有的圖片**：預設是 TA 的頭像放大、模糊（`AN.coverHTML` 的新 `kind:'avatar'`，網址規則和 `AN.av` 一樣；`/uploads/` 的圖照 bridge 的規則換成外殼給的 blob），沒有頭像就是原本用帳號顏色畫的底色；深色模式頭像封面壓暗。你的角色可以改成「帳號的顏色」或我的空間那四組配色（`PALETTES`）。不生成圖片；角色資料的 `data.cover` 是聊天主題代號，不是圖片，沒有用。
+- **精選只取真的貼文**：
+  - 你挑的：你的角色最多 3 則，只能是 TA 自己、還在、你看得到（`seenBy(…, 'me')`）的動態或引用；照你挑的順序放，標「你挑的」。貼文本身照舊標「AI 生成」／「依資料整理」。
+  - 沒有挑的時候（以及別人的角色）：最近 7 天按讚最多的一則（`an_reacts` 真的計數，至少 1 個讚，同數取新的），標「最近 7 天最多讚 · 依資料整理」；沒有就不顯示（你的角色會寫為什麼、可以自己挑）。查詢走 `idx_an_posts_author`＋`an_reacts` 的主鍵。封鎖的帳號不放精選。
+  - 挑的貼文被刪了或你看不到了：不顯示，寫「你挑的精選裡有 n 則已經不在了」＋「重新挑選」；**讀取不改設定**，你存了才改。
+  - **清理舊貼文（`prune`）不刪你挑的精選**（別的規則照 7p）。
+- **編輯主頁**（只有你的角色，精選標題旁「編輯主頁」）：抽屜最上面即時預覽；封面是 44px 的圓形選項（TA 的頭像／帳號的顏色／四組配色，`role=radio`，左右鍵可以換）；精選是 TA 最近 20 則動態和引用的勾選列（`role=checkbox`，每列寫標示、時間、讚數），寫「最多 3 則，現在選了 n 則」，滿了其他的停用；「儲存」「全部改回預設」。存的時候帶 `rev`，別處改過回 409，抽屜照實說「剛剛的選擇沒有存」。
+- **存在哪**：設定鍵 `an:prof` = `{ v:1, chars: { 角色 id: { cover, feat:[貼文 id], rev, at } } }`（`yw-angel.js` 的 `profOf`／`setProf`／`profView`）。**不加資料表、不改 DDL、沒有新的遷移步驟**。全部改回預設時那一位的紀錄拿掉（不留空的）。最多 200 位角色有設定，滿了回 409 照實說，不擠掉別位。讀到壞掉的格式就當作沒設定。
+- **路由**：`POST /api/an/account/:id/prof { rev, cover?, feat? }`（寫入包 `D.db.tx`）。不是你的角色 403、找不到 404、`rev` 不對 409、精選超過 3 則（「現在選了 n 則」）、別人的貼文、限時動態、你看不到的、格式不對 400、刪掉的 404、沒有頭像卻選頭像 400；錯誤附 `field`。**不默默截斷**。`GET /api/an/account/:id` 多回 `prof`（你自己的帳號不回，我的空間另外一套）。
+- **測試**：
+  - `node tools/device-test/run.js angel`（angel.test.js 檔尾新的一段）：出口條件四種、自動精選（7 天外、限時動態、刪掉的、只有 TA 看得到的都不算）、403×3、13 種不合格輸入都不寫入、存好的順序和去重、409、刪掉後 `featGone` 而且讀取不改設定、封鎖不放精選、頭像預設與拿掉頭像、**`prune` 留下你挑的精選、旁邊沒人碰過的照常清掉**、改回預設拿掉紀錄、200 位上限、壞資料、匯出、`rollbackProf`；原始碼檢查（`AN.page`、LifeFile／TaPhone 的入口、聊天入口、不讀 `/phone`、路由在交易裡、44px、`?v=`、沒有他／她）。
+  - `PERF_ONLY=angel node tools/perf-test/perf.mjs`（新的 `angel-prof.mjs`）：真的外殼裡建兩位角色（晚晴手機上鎖、有頭像；書遠沒頭像）→ 主頁封面是頭像、三個出口、最多讚的精選；**點「生命檔案」打開晚晴的 LifeFile；生命檔案已經開著時從書遠的主頁點，換成書遠；晚晴的手機上鎖，點「TA 的手機」先看到鎖定畫面和「向 TA 申請查看」、沒有任何 App**；「和 TA 聊天」打開聊天、只有一間聊天室；編輯主頁換純色、挑兩則 → 主頁和 `an:prof` 都對、舊 rev 409、不是你的角色 403、找不到 404；新霓市居民、官方角色沒有出口和編輯、照實說；`an:open` 打開新版面；手機 390×844、平板 820×1180、淺色深色截圖，按鈕 44px、沒有橫向捲動、沒有他／她。
+  - 回歸：全部 `node tools/device-test/run.js`、`angel-room`、`moments.e2e.mjs --angel`、`perf-test/angel-query.mjs`、`char-test/ta-phone.e2e.mjs`、`split.mjs --check`、`architecture.mjs --check`、`offline*.test.mjs`。CI 本來就跑 `angel` 篩選和 `PERF_ONLY=angel`，不用加。
+- **遷移**：沒有改資料表；新增設定鍵 `an:prof`（舊程式不讀，會忽略）。
+- **回滾**：只拿掉角色主頁的設定：`YWAngel.rollbackProf(db)`（刪 `an:prof`，封面回到預設、精選回到「最多讚」，貼文都在）；整個 ANGEL.NET 的 `rollback()` 本來就刪 `an:%`。還原程式：revert 這個提交即可；舊畫面不讀 `prof`，`an:prof` 留著無害（之後清理舊貼文就不會再留你挑的精選）。
+- **還沒做／已知限制**：精選只能從 TA 最近 20 則裡挑（更早的要先讓它出現在第一頁；已經挑的永遠列在抽屜裡）；不能從貼文的「⋯」直接設成精選（那是 `an-feed.js`，不在這包）。「和 TA 聊天」對還沒有聊天室的角色會照既有的 `Rt()` 建一間空的（和生命檔案的「去跟 TA 聊天」一樣）。生命檔案和 TA 的手機裡還沒有「在 ANGEL.NET 看 TA 的主頁」的反向連結（TA 的手機「動態」本來就有「在 ANGEL.NET 打開」）。封面不能用 TA 傳給你的照片（那些是私聊的照片，不放在社群頁）。編輯抽屜沒有草稿，關掉就沒了。
+
 ## 7q. 舊版社團：成員不再用範本句冒充，朋友圈入口改到新版（2026-12-17）
 
 - **朋友圈**（`os/Moments.dc.html`）：

@@ -41,7 +41,7 @@
 
   var SCHEMA = 1;
   var BILL_K = 'angel';   // 計費類別：每個 ANGEL 的模型呼叫都帶這個 ywK（index.app.js 轉成 warmth.k，官方歸「其他背景工作」）
-  var K = { cfg: 'an:cfg', st: 'an:st', schema: 'an:schema', prune: 'an:prune', space: 'an:space' };   // an:prune：清理舊貼文看到哪裡｜an:space：我的空間（簡介、帳號名稱、興趣、封面、主題色）
+  var K = { cfg: 'an:cfg', st: 'an:st', schema: 'an:schema', prune: 'an:prune', space: 'an:space', prof: 'an:prof' };   // an:prune：清理舊貼文看到哪裡｜an:space：我的空間（簡介、帳號名稱、興趣、封面、主題色）
   var ME = 'me', NEWS = 'news';
   // 前 11 張是 base 步驟建的；後面是其他檔登記的步驟建的（an_rooms、an_room_msgs：yw-angel-room.js 的 rooms 步驟）。
   // 全部列在這裡：rollback 一定清得掉、exportAll 一定帶得到（還沒建的表略過）。
@@ -813,6 +813,7 @@
     // 貼文第一頁；more／moreId 給畫面「載入更早的貼文」用（/api/an/feed?author=）
     var f = feed(D, { author: id, limit: 20 });
     v.feed = f.posts; v.more = f.more; v.moreId = f.moreId;
+    if (id !== ME) v.prof = profView(D, a, b[id] === 'block');   // 角色主頁（N7）：封面、精選、連到生命檔案／TA 的手機／聊天的條件
     return v;
   }
   // ---------- 我的空間：簡介、帳號名稱、興趣、封面、主題色（設定 an:space，不加資料表） ----------
@@ -1129,6 +1130,113 @@
     if (hasTable(db, 'an_accounts')) db.run("UPDATE an_accounts SET handle = ?, bio = '', interests = '[]' WHERE id = ?", handleOf(ME), ME);
     return { ok: true, handle: handleOf(ME) };
   }
+
+  // ---------- 角色主頁（N7）：封面、精選；只有你的角色可以由你設定（設定 an:prof，不加資料表） ----------
+  // an:prof = { v:1, chars: { <帳號 id>: { cover:{kind:'avatar'|'auto'|'color', i?}, feat:[貼文 id…], rev, at } } }。
+  // 封面只讀角色既有的圖片：預設是 TA 的頭像（放大、模糊，沒有頭像就用帳號顏色的漸層），也可以換成四組配色之一；不生成任何圖。
+  // 精選只取真的貼文：你為自己的角色挑的（最多 3 則、要是 TA 自己還在的動態或引用、你看得到的），
+  //   沒有挑時是「最近 7 天按讚最多的一則」（an_reacts 真的計數，至少 1 個讚；沒有就不顯示）。
+  // 你挑的精選，清理舊貼文（prune）不會刪。刪掉的不默默從設定拿掉：畫面說有幾則不在了，你按了才重挑。
+  var PROF_FEAT = 3, PROF_MAX = 200, PROF_DAYS = 7, AV_SRC = /^(https?:|data:image\/|blob:|\/|\.\.?\/)/;
+  function profRaw(db) { var s = db.getSetting(K.prof, null); return s && typeof s === 'object' && !Array.isArray(s) && s.chars && typeof s.chars === 'object' && !Array.isArray(s.chars) ? s : null; }
+  function profCover(c) {
+    c = c && typeof c === 'object' ? c : {};
+    if (c.kind === 'color' && palIdx(c.i)) return { kind: 'color', i: c.i };
+    return c.kind === 'auto' || c.kind === 'avatar' ? { kind: c.kind } : null;
+  }
+  function profOf(db, id) {   // 讀取時整理；沒寫過、格式壞掉的欄位都回預設（null＝跟著預設）
+    var all = profRaw(db), r = all && Object.prototype.hasOwnProperty.call(all.chars, id) ? all.chars[id] : null;
+    r = r && typeof r === 'object' && !Array.isArray(r) ? r : {};
+    return { cover: profCover(r.cover), feat: pinsOf(r.feat), rev: Number(r.rev) > 0 ? Math.floor(Number(r.rev)) : 0, at: Number(r.at) || 0 };
+  }
+  function featKeep(db) {   // 你為角色挑的精選（清理舊貼文時留著）
+    var all = profRaw(db), out = new Set();
+    if (all) Object.keys(all.chars).forEach(function (k) { var r = all.chars[k]; if (r && typeof r === 'object') pinsOf(r.feat).forEach(function (x) { out.add(x); }); });
+    return out;
+  }
+  function hasAvatar(a) { return !!(a && typeof a.avatar === 'string' && AV_SRC.test(a.avatar)); }
+  function featProblem(db, row, id, now) {   // 這則能不能當這位角色的精選
+    if (!row || row.deleted) return { error: '找不到這則貼文，可能已經刪除了', status: 404, field: 'feat' };
+    if (row.author !== id) return { error: '精選只能挑這位角色自己的貼文', status: 400, field: 'feat' };
+    if (row.kind !== 'post' && row.kind !== 'quote') return { error: '精選只能挑動態和引用，限時動態不行', status: 400, field: 'feat' };
+    if (!seenBy(db, row, ME, now)) return { error: '這則貼文你看不到，不能當精選', status: 400, field: 'feat' };
+    return null;
+  }
+  function viewsOf(D, rows) {   // 依給的順序整理成貼文卡（和動態同一套 postView）
+    var db = D.db, now = D.now(), acc = keyed(db, 'an_accounts', rows.map(function (p) { return p.author; })), cnt = counts(db, rows.map(function (p) { return p.id; }));
+    return rows.map(function (p) { return postView(db, p, acc, cnt, false, null, now); });
+  }
+  // 帳號頁（account）用：封面、精選、能不能由你設定、連到生命檔案／TA 的手機／聊天的條件
+  function profView(D, a, blocked) {
+    var db = D.db, now = D.now(), p = profOf(db, a.id), can = !!(a.mine && a.ai && a.active && a.kind !== 'news');
+    var mineSet = can ? p : { cover: null, feat: [], rev: p.rev };
+    var cover = mineSet.cover && (mineSet.cover.kind !== 'avatar' || hasAvatar(a)) ? mineSet.cover : null;
+    var out = {
+      can: can, rev: p.rev, cover: cover || (hasAvatar(a) ? { kind: 'avatar' } : { kind: 'auto' }), coverBy: cover ? 'you' : 'default', avatar: hasAvatar(a),
+      featured: [], featBy: '', featGone: 0, featMax: PROF_FEAT, days: PROF_DAYS
+    };
+    if (can) out.palettes = PALETTES;
+    // 生命檔案、TA 的手機、聊天只有你的角色才有（角色還在你的角色清單裡）；其他的照實說為什麼
+    out.links = a.kind === 'news' ? { ok: false, why: 'sys' } : !a.mine ? { ok: false, why: a.kind === 'npc' ? 'npc' : 'other' } : !a.active ? { ok: false, why: 'gone' } : { ok: true };
+    if (blocked) return out;
+    if (can && mineSet.feat.length) {
+      var rows = keyed(db, 'an_posts', mineSet.feat), ok = [];
+      mineSet.feat.forEach(function (x) { var r = rows.get(x); if (!featProblem(db, r, a.id, now)) ok.push(r); });
+      out.featured = viewsOf(D, ok); out.featBy = 'you'; out.featGone = mineSet.feat.length - ok.length;
+      return out;
+    }
+    // 最近 7 天按讚最多的一則（真的計數；同數取新的）。只看這位作者的貼文（作者索引），再用你的角度確認看得到
+    var top = qa(db, "SELECT p.id, COUNT(*) n FROM an_posts p INDEXED BY idx_an_posts_author JOIN an_reacts r ON r.post = p.id AND r.kind = 'like' WHERE p.author = ? AND p.created_at >= ? AND p.deleted = 0 AND p.kind IN ('post','quote') GROUP BY p.id ORDER BY n DESC, p.created_at DESC, p.id DESC LIMIT 6",
+      [a.id, now - PROF_DAYS * DAY]);
+    var got = keyed(db, 'an_posts', top.map(function (t) { return t.id; }));
+    for (var i = 0; i < top.length; i++) {
+      var row = got.get(top[i].id);
+      if (row && seenBy(db, row, ME, now)) { out.featured = viewsOf(D, [row]); out.featBy = 'likes'; break; }
+    }
+    return out;
+  }
+  // POST /api/an/account/:id/prof { rev, cover?, feat? }：只收你的角色；rev 對不上回 409（不蓋掉別處的修改）；不默默截斷
+  function setProf(D, id, b) {
+    var db = migrate(D.db), now = D.now();
+    b = b && typeof b === 'object' ? b : {};
+    var a = db.get('SELECT * FROM an_accounts WHERE id = ?', id);
+    if (!a) return null;
+    if (!(a.mine && a.ai && a.active && a.kind !== 'news')) return { error: '只能設定你自己的角色的主頁（這個帳號不是你的角色，或已經不在角色清單裡）', status: 403 };
+    var cur = profOf(db, id);
+    if (typeof b.rev !== 'number' || b.rev !== cur.rev) return { error: '這個主頁在別的地方改過了：重新打開再改一次', status: 409, rev: cur.rev };
+    var next = { cover: cur.cover, feat: cur.feat };
+    if (b.cover !== undefined) {
+      if (b.cover === null) next.cover = null;   // 回到預設
+      else {
+        var cv = profCover(b.cover);
+        if (!cv) return { error: '封面只能是 TA 的頭像、帳號顏色或四組配色之一', status: 400, field: 'cover' };
+        if (cv.kind === 'avatar' && !hasAvatar(a)) return { error: 'TA 還沒有頭像圖片，不能用頭像當封面', status: 400, field: 'cover' };
+        next.cover = cv;
+      }
+    }
+    if (b.feat !== undefined) {
+      if (!Array.isArray(b.feat)) return { error: '精選的格式不對', status: 400, field: 'feat' };
+      var ids = [];
+      for (var i = 0; i < b.feat.length; i++) {
+        var x = b.feat[i];
+        if (typeof x !== 'string' || !PIN_ID.test(x)) return { error: '精選的貼文代號格式不對', status: 400, field: 'feat' };
+        if (ids.indexOf(x) < 0) ids.push(x);
+      }
+      if (ids.length > PROF_FEAT) return { error: '精選最多 ' + PROF_FEAT + ' 則（現在選了 ' + ids.length + ' 則）：先拿掉幾則再存', status: 400, field: 'feat' };
+      var rows = keyed(db, 'an_posts', ids);
+      for (var j = 0; j < ids.length; j++) { var pr = featProblem(db, rows.get(ids[j]), id, now); if (pr) return pr; }
+      next.feat = ids;
+    }
+    var all = profRaw(db) || { v: 1, chars: {} }, chars = {};
+    Object.keys(all.chars).forEach(function (k) { chars[k] = all.chars[k]; });
+    var empty = !next.cover && !next.feat.length;
+    if (!empty && !Object.prototype.hasOwnProperty.call(chars, id) && Object.keys(chars).length >= PROF_MAX) return { error: '已經設定了 ' + PROF_MAX + ' 位角色的主頁，到上限了：先把別位角色的封面和精選改回預設再設定這位', status: 409 };
+    if (empty) delete chars[id];   // 都回到預設：不留一筆空的（上限只算真的有設定的角色）
+    else chars[id] = { cover: next.cover, feat: next.feat, rev: cur.rev + 1, at: now };
+    db.setSetting(K.prof, { v: 1, chars: chars });
+    return { ok: true, rev: empty ? 0 : cur.rev + 1, cover: next.cover, feat: next.feat };
+  }
+  function rollbackProf(db) { db.run('DELETE FROM settings WHERE key = ?', K.prof); return { ok: true }; }
 
   function notes(D) {
     var db = migrate(D.db), acc = accounts(db, true);
@@ -1677,6 +1785,8 @@
     // 還在最新那批裡、過期超過 7 天的限時動態（建立時間一定比到期早，所以用建立時間的索引框範圍；最多看最新那批）
     db.all("SELECT x.id FROM an_posts x WHERE x.created_at >= ? AND x.created_at < ? AND x.kind = 'story' AND x.author <> 'me' AND x.expires_at < ?" + UNTOUCHED + ' ORDER BY x.created_at LIMIT ' + PRUNE_STORY,
       cut ? cut.created_at : 0, now - 7 * DAY, now - 7 * DAY).forEach(add);
+    var keep = featKeep(db);   // 你為角色挑的精選（N7）不刪
+    if (keep.size) ids = ids.filter(function (x) { return !keep.has(x); });
     var drop = function () {
       for (var i = 0; i < ids.length; i += 100) {
         var part = ids.slice(i, i + 100), q = part.map(function () { return '?'; }).join(',');
@@ -1847,7 +1957,7 @@
   }
   function exportAll(db) {
     migrate(db);
-    var o = { app: 'ANGEL.NET 2', schema: SCHEMA, migrations: migrations(db).filter(function (m) { return m.done; }).map(function (m) { return m.name; }), cfg: cfg(db), space: spaceRaw(db) };
+    var o = { app: 'ANGEL.NET 2', schema: SCHEMA, migrations: migrations(db).filter(function (m) { return m.done; }).map(function (m) { return m.name; }), cfg: cfg(db), space: spaceRaw(db), prof: profRaw(db) };
     TABLES.forEach(function (t) { if (hasTable(db, t)) o[t] = db.all('SELECT * FROM ' + t); });   // 沒載入的功能還沒建表：略過
     return o;
   }
@@ -1863,6 +1973,8 @@
     slotKind: function (name, o) { return slotKind(name, o, false); }, slotKinds: slotKinds, SLOTS: SLOTS,
     space: space, spaceView: spaceView, setSpace: setSpace, importLegacy: importLegacy, rollbackSpace: rollbackSpace, PALETTES: PALETTES,
     pinPost: pinPost, PIN_MAX: PIN_MAX, BLOCKS: BLOCKS,
+    // 角色主頁（N7）：你的角色的封面和精選（設定 an:prof）
+    setProf: setProf, profOf: profOf, rollbackProf: rollbackProf, PROF_FEAT: PROF_FEAT, PROF_MAX: PROF_MAX,
     // 誰看得到（N6）：唯一的規則和它的兩個用法；訪客預覽；改單則可見範圍；聊天近況的來源
     allows: allows, seenBy: seenBy, visFor: visFor, spacePreview: spacePreview, setVis: setVis, ctxLines: ctxLines, VIS_ALL: VIS_ALL,
     // 給 yw-angel-room.js 等同一套引擎的檔用（帳號的畫面資料、AI 標示、游標驗證），不要各寫一份
