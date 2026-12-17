@@ -217,6 +217,9 @@
       ai: c.ai !== false,
       soul: c.soul === true,
       library: c.library === true,
+      world: c.world === true,
+      worldActors: c.world === true && c.worldActors === true,
+      worldSince: Number.isSafeInteger(c.worldSince) ? c.worldSince : 0,
       participate: c.participate === true,
       participateSince: Number.isSafeInteger(c.participateSince) ? c.participateSince : 0,
       ctx: c.ctx !== false
@@ -237,6 +240,12 @@
       if (mins(p.quiet.from) != null) n.quiet.from = p.quiet.from;
       if (mins(p.quiet.to) != null) n.quiet.to = p.quiet.to;
     }
+    if (typeof p.world==='boolean') n.world=p.world;
+    if (typeof p.worldActors==='boolean') n.worldActors=p.worldActors;
+    if (!n.world) n.worldActors=false;
+    if (!n.worldActors || n.freq==='off') n.worldSince=0;
+    else if (!c.worldActors || !c.worldSince || c.freq==='off' ||
+             JSON.stringify(c.quiet)!==JSON.stringify(n.quiet)) n.worldSince=at;
     if (typeof p.participate==='boolean') n.participate=p.participate;
     if (!n.participate || n.freq==='off') n.participateSince=0;
     else if (!c.participate || !c.participateSince || c.freq==='off' ||
@@ -665,6 +674,158 @@
   }
   TABLES.push('an_visits');
   addStep({name:'attendance',tables:['an_visits'],src:'yw-angel.js',up:attendanceSchema});
+  // V2.5 動態世界事件。主鍵、時間、回覆與出席沿用社團事件，這張表只記本集的分支與結局。
+  TABLES.push('an_world');
+  addStep({name:'world',tables:['an_world'],src:'yw-angel.js',up:function(db) {
+    db.raw.exec("CREATE TABLE IF NOT EXISTS an_world (event TEXT PRIMARY KEY, day TEXT UNIQUE NOT NULL, parent TEXT, "+
+      "scene TEXT NOT NULL, topic TEXT NOT NULL, level TEXT NOT NULL, left_label TEXT NOT NULL, right_label TEXT NOT NULL, "+
+      "choice TEXT NOT NULL DEFAULT '', result TEXT NOT NULL DEFAULT '', resolved_at INTEGER, opened_at INTEGER NOT NULL);"+
+      "CREATE INDEX IF NOT EXISTS idx_an_world_time ON an_world(opened_at DESC);");
+  }});
+  // 每個篇章有兩個方向。結果會改變下一個篇章，沒有人參與時沿用預設路線。
+  const WORLD_LEVEL={city:'城市事件',season:'季節事件',net:'網路事件',story:'世界劇情'};
+  const SEASONS=['冬日窗花','春日花路','夏夜螢火','秋葉步道'];
+  const WORLD_SCENES={
+    square: ['city','art','廣場上空白的牆','這面牆要留下街坊的哪一段記憶？','畫一張街區地圖','畫出熟悉的星空','letters','sky'],
+    letters:['net','books','散步地圖徵稿','大家想替地圖上的地點加一段故事。','徵集散文','徵集聲音','page','radio'],
+    sky:    ['season','stars','季節觀測日','觀測站收到一張缺了角的星圖，準備辦一場夜間展覽。','尋找星圖原稿','記下今晚的天空','page','camera'],
+    page:   ['story','books','消失的第七頁','圖書館找到一本舊手帳，第七頁只剩下兩條線索。','尋找鐘樓的刻字','追查車票的去向','tower','rail'],
+    radio:  ['city','music','橋下聲音展','橋洞裡的聲音裝置要換一段新的錄音。','收錄車站廣播','收錄鐘樓的鐘聲','rail','tower'],
+    camera: ['net','photo','同一片天空','線上攝影接力收到了許多城市的照片。','把照片拼成牆面','替照片寫一行字','square','letters'],
+    tower:  ['story','music','鐘樓的回音','鐘聲裡藏著一串節拍，最後兩聲要怎麼接？','接上市集的樂聲','接上樹葉的聲音','radio','garden'],
+    rail:   ['season','city','季節列車','舊月台重新開放一日，旅客一起決定終點站。','到植物園散步','去觀測站看星星','garden','sky'],
+    garden: ['city','green','屋頂種子交換日','屋頂的空地可以種下一小片綠意。','留下四季觀察圖','開一場寫生會','camera','square']
+  };
+  const WORLD_GRACE=30*60000, WORLD_VISIT_MAX=8;
+  function worldTitle(key,now) {
+    const [level,,name]=WORLD_SCENES[key];
+    return level==='season' ? SEASONS[Math.floor(((new Date(now).getMonth()+1)%12)/3)]+' · '+name : name;
+  }
+  function worldRoles(D,c) {
+    return !!(c.world && c.worldActors && c.worldSince>0 && c.worldSince<=D.now() &&
+      typeof D.current==='function' && typeof D.allowed==='function' && activeNow(D,c));
+  }
+  function worldNews(w) {
+    return JSON.stringify({src:'city',facts:['本機規則模擬',WORLD_LEVEL[w.level]||'世界事件',w.result?'已結算':'活動預告']});
+  }
+  function worldNext(w) {
+    const def=Object.hasOwn(WORLD_SCENES,w.scene) && WORLD_SCENES[w.scene];
+    return def && def[w.result==='b'?7:6] || 'square';
+  }
+  function worldResult(w) {
+    return w.result==='a' ? w.left_label : w.result==='b' ? w.right_label : w.result==='quiet' ? '自由觀展' : '';
+  }
+  function worldOutcome(w) {
+    return w.result ? '結果：'+worldResult(w)+'。下一站：'+WORLD_SCENES[worldNext(w)][2]+'。' : '';
+  }
+  // 只有實際到場的角色選擇才有效。玩家有決定權，觀察時由角色投票，同票沿用最早到場的一票。
+  function worldBranch(a,w,topics) {
+    const scene=WORLD_SCENES[w.scene];
+    const likes=key=>topics.some(x=>interestOf(x)===WORLD_SCENES[key][1]);
+    if(scene && likes(scene[6])!==likes(scene[7]))return likes(scene[6])?'a':'b';
+    let seed=0;
+    for(const ch of a.id+'|'+w.event) seed=(seed*31+ch.charCodeAt(0))>>>0;
+    return seed%2?'a':'b';
+  }
+  function worldFinish(D,w,now) {
+    const db=D.db;
+    const c=cfg(db);
+    // 結算前再確認權限。看得到歷史紀錄，不代表能將已撤回的角色投票用於新的公開結果。
+    const rows=worldRoles(D,c) ? db.all("SELECT r.text AS pick,a.id,a.ai,a.mine,a.active FROM an_visits v "+
+      "JOIN an_accounts a ON a.id=v.account AND a.active=1 AND a.mine=1 AND a.ai=1 "+
+      "JOIN an_rsvp r ON v.event=r.event AND v.ver=r.ver AND v.account=r.account "+
+      "WHERE v.event=? AND v.ver=1 AND v.source='rule' AND r.gen='sys' AND r.text IN ('a','b') AND v.arrived_at>=? "+
+      "AND NOT EXISTS(SELECT 1 FROM an_blocks b WHERE b.target=v.account) ORDER BY v.arrived_at,v.account LIMIT 8",
+      w.event,c.worldSince).filter(a=>allowed(D,a,'world')) : [];
+    const a=rows.filter(r=>r.pick==='a').length;
+    const result=w.choice || (!rows.length ? 'quiet' : a*2===rows.length ? rows[0].pick : a*2>rows.length ? 'a' : 'b');
+    const note=worldOutcome({...w,result});
+    db.run("UPDATE an_world SET result=?, resolved_at=? WHERE event=? AND resolved_at IS NULL",result,now,w.event);
+    db.run("UPDATE an_posts SET text=?,basis=? WHERE id=? AND event=? AND author=? AND deleted=0",
+      clip('【'+w.title+'】'+w.body+'\n'+note,220),worldNews({...w,result}),w.ref,w.event,NEWS);
+    log(D,NEWS,'world_result',w.event,note);
+  }
+  function worldOpen(D,day,previous,now) {
+    const db=D.db, id='ev_city_'+day, post='ap_city_'+day;
+    if(!db.get("SELECT 1 FROM an_accounts WHERE id=? AND active=1",NEWS))return null;
+    if (db.get('SELECT 1 FROM an_events WHERE id=?',id) || db.get('SELECT 1 FROM an_world WHERE day=?',day))return null;
+    const key=previous?worldNext(previous):'square';
+    const [level,topic,,body,left,right]=WORLD_SCENES[key];
+    const start=Math.ceil((now+WORLD_GRACE)/WORLD_GRACE)*WORLD_GRACE, end=start+2*H;
+    const title=worldTitle(key,start);
+    const info={event:id,day,scene:key,level,topic,left_label:left,right_label:right,starts_at:start,ends_at:end,opened_at:now,ref:post,title,body};
+    db.run("INSERT INTO an_events(id,title,body,src,ref,actors,spread,created_at,starts_at,ends_at,ver) VALUES(?,?,?,'city',?,'[]',1,?,?,?,1)",
+      id,title,body,post,now,start,end);
+    db.run("INSERT INTO an_world(event,day,parent,scene,topic,level,left_label,right_label,opened_at) VALUES(?,?,?,?,?,?,?,?,?)",
+      id,day,previous?.event||null,key,topic,level,left,right,now);
+    db.run("INSERT INTO an_posts(id,author,kind,text,event,gen,basis,vis,created_at) VALUES(?,?,'news',?,?,'sys',?,'public',?)",
+      post,NEWS,'【'+title+'】'+body+'\n'+whenText(start)+' 開始 · 在「事件」選擇故事走向。',id,worldNews(info),now);
+    log(D,NEWS,'world_open',id,title);
+    return info;
+  }
+  const WORLD_ROW="SELECT w.*,e.starts_at,e.ends_at,e.ref,e.title,e.body,e.ver,e.spread FROM an_world w "+
+    "JOIN an_events e ON e.id=w.event AND e.src='city' AND e.ver=1 ";
+  // 邀請有授權的自有角色。每場最多八個回覆，每次最多詢問四位，依篇章輪流取樣。
+  function worldInvite(D,w,c,now) {
+    if(!worldRoles(D,c) || now>=Number(w.starts_at) || typeof D.decideEvent!=='function')return 0;
+    const db=D.db, occupied=+db.get("SELECT COUNT(*) n FROM an_rsvp WHERE event=? AND gen='sys'",w.event).n;
+    if(occupied>=WORLD_VISIT_MAX)return 0;
+    const candidates=" FROM an_accounts a WHERE a.mine=1 AND a.active=1 AND a.ai=1 AND a.kind IN ('char','official') "+
+      "AND NOT EXISTS (SELECT 1 FROM an_blocks b WHERE b.target=a.id) "+
+      "AND NOT EXISTS (SELECT 1 FROM an_rsvp r WHERE r.event=? AND r.account=a.id) ";
+    const size=+db.get("SELECT COUNT(*) n"+candidates,w.event).n;
+    if(!size)return 0;
+    const off=(Math.floor(w.opened_at/DAY)*4+Math.floor(now/(15*60000)))%size;
+    const select="SELECT a.id,a.mine,a.ai,a.active,a.interests,a.habit"+candidates+"ORDER BY a.id LIMIT ? OFFSET ?";
+    const list=db.all(select,w.event,Math.min(size,12),off);
+    if(list.length<Math.min(size,12))list.push(...db.all(select,w.event,Math.min(size,12)-list.length,0));
+    let tried=0,used=0;
+    for(const a of list) {
+      if(tried>=4 || occupied+used>=WORLD_VISIT_MAX)break;
+      if(!awakeAt(a,now) || !awakeAt(a,w.starts_at) || !allowed(D,a,'world'))continue;
+      tried++;
+      const raw=J(a.interests,[]), topics=Array.isArray(raw)?raw:[];
+      const state=D.decideEvent(a.id,{start:Number(w.starts_at),end:Number(w.ends_at),interested:topics.some(x=>interestOf(x)===w.topic)});
+      if(!worldRoles(D,cfg(db)) || !allowed(D,a,'world'))break;
+      if(!['yes','maybe','no'].includes(state))continue;
+      putRsvp(db,w.event,a.id,{state,gen:'sys',ver:1,ref:null,text:worldBranch(a,w,topics),told:1},now);
+      used++;
+    }
+    return used;
+  }
+  // 一筆交易最多結算一場並開啟今天的一場。錯過的日期不補發，倒轉時鐘也不會重啟已經結束的篇章。
+  function advanceWorld(D) {
+    const db=D.db, now=D.now(), c=cfg(db), out={opened:0,closed:0,invited:0};
+    if(!c.world || typeof D.current!=='function' || !activeNow(D,c) || !Number.isSafeInteger(now) || now<1 || now>864e13-2*DAY)return out;
+    migrate(db);
+    let w=db.get(WORLD_ROW+"ORDER BY w.opened_at DESC LIMIT 1");
+    if(w && (now<w.opened_at || now<Number(w.resolved_at)))return out;
+    if(w && !w.resolved_at && now>=Number(w.ends_at)+WORLD_GRACE) {
+      worldFinish(D,w,now); out.closed=1;
+      w=db.get(WORLD_ROW+"WHERE w.event=?",w.event);
+    }
+    const day=dayKey(now);
+    if(!w || (w.resolved_at && w.day!==day && Number(w.opened_at)+6*H<=now)) {
+      const opened=worldOpen(D,day,w,now);
+      if(opened){w=opened;out.opened=1;}
+    }
+    if(w && !w.resolved_at && w.spread!==2)out.invited=worldInvite(D,w,c,now);
+    return out;
+  }
+  function chooseWorld(D,id,p) {
+    const db=migrate(D.db), now=D.now(), w=db.get(WORLD_ROW+"WHERE w.event=? AND e.spread<>2",id);
+    if(!w)return null;
+    if(typeof D.current!=='function' || !current(D))return {status:409,error:'帳號已切換，請重新開啟事件'};
+    if(!cfg(db).world)return {status:403,error:'世界事件目前已關閉'};
+    if(p?.ver!==1 || (p.choice!=='a' && p.choice!=='b'))return {status:400,error:'請從目前這一場選擇一個方向'};
+    if(w.choice)return w.choice===p.choice ? {id,choice:w.choice,duplicate:true} : {status:409,error:'已經選定這一場的方向'};
+    if(w.resolved_at || eventWindow(w,now).phase!=='running')return {status:409,error:'請在活動進行中參與'};
+    db.run("INSERT INTO an_visits(event,ver,account,arrived_at,until_at,source) VALUES(?,1,'me',?,?,'user')",id,now,w.ends_at);
+    db.run("UPDATE an_world SET choice=? WHERE event=?",p.choice,id);
+    log(D,ME,'check_in',id,'世界事件 · 本人選擇');
+    return {id,choice:p.choice};
+  }
+
   function eventWindow(e,now) {
     const start=Number(e.starts_at), proposed=Number(e.ends_at);
     const timed=Number.isSafeInteger(start) && start>0 && start<864e13-MAX_EVENT;
@@ -761,25 +922,39 @@
   }
   function changedPermission(db,at,id,club) {
     // 只調整尚待執行的時間下限。離開再加入、取消靜音或恢復權限，都不回填缺席期間。
-    if(!db.getSetting(K.cfg,null)?.participate || !hasTable(db,'an_rsvp'))return;
+    const c=db.getSetting(K.cfg,null);
+    if((!c?.participate && !c?.worldActors) || !hasTable(db,'an_rsvp'))return;
     const where=id ? ' AND account=?' : '', filter=club ? ' AND community=?' : '';
     qr(db,"UPDATE an_rsvp SET updated_at=? WHERE account<>'me' AND state='yes' AND updated_at<?"+where+
       " AND event IN (SELECT id FROM an_events WHERE starts_at>? AND spread<>2"+filter+")",
       [at,at,...(id?[id]:[]),at-MAX_EVENT,...(club?[club]:[])]);
   }
-  // 只讀最近一天，沒有開啟社團參與的舊存檔不建表。每次有交集的半小時至多選一項活動。
+  // 世界事件與社團共用限額、空閒區間和出席交易。兩種授權分開檢查，既有邀約優先。
+  const WORLD_FROM=" FROM an_events e JOIN an_world w ON w.event=e.id AND w.resolved_at IS NULL "+
+    "JOIN an_posts p ON p.id=e.ref AND p.event=e.id AND p.author='news' AND p.kind='news' AND p.vis='public' AND p.deleted=0 "+
+    "JOIN an_rsvp r ON r.event=e.id AND r.gen='sys' AND r.state='yes' AND r.ver=e.ver "+
+    "JOIN an_accounts a ON a.id=r.account AND a.kind IN ('char','official') AND a.active=1 AND a.mine=1 AND a.ai=1 "+
+    "WHERE e.src='city' AND e.ver=1 AND e.spread<>2 AND r.updated_at>=w.opened_at "+
+    "AND NOT EXISTS(SELECT 1 FROM an_blocks b WHERE b.target=a.id) ";
   function plansFor(D,id,from,to) {
-    const db=D.db, c=cfg(db), now=D.now();
-    if (!participating(D,c) || !hasTable(db,'an_visits') || !hasTable(db,'an_rsvp') || !(to>from))return null;
-    const since=Math.max(from,now-DAY,c.participateSince);
+    const db=D.db, c=cfg(db), now=D.now(), club=participating(D,c), city=worldRoles(D,c);
+    if (!(club || city) || !hasTable(db,'an_visits') || !hasTable(db,'an_rsvp') || !(to>from))return null;
+    const since=Math.max(from,now-DAY,Math.min(club?c.participateSince:now,city?c.worldSince:now));
     if(since>=to)return null;
-    const rows=db.all('SELECT e.id,e.ver,e.starts_at,e.ends_at,c.topic,p.basis,r.updated_at'+EVENT_FROM+AGREED+
-      "AND a.id=? AND e.starts_at>? AND e.starts_at<? AND r.updated_at<? "+
+    const pending=" AND a.id=? AND e.starts_at>? AND e.starts_at<? AND r.updated_at<? "+
       "AND NOT EXISTS(SELECT 1 FROM an_visits v WHERE v.account=a.id AND v.event=e.id AND v.ver=e.ver) "+
-      "ORDER BY e.starts_at,e.id LIMIT 16",id,since-MAX_EVENT,to,to);
-    if(!rows.length)return null;
+      "ORDER BY e.starts_at,e.id LIMIT 16";
+    const clubs=club?db.all('SELECT e.id,e.ver,e.starts_at,e.ends_at,c.topic,p.basis,r.updated_at'+EVENT_FROM+AGREED+pending,
+      id,since-MAX_EVENT,to,to):[];
+    const worlds=city && hasTable(db,'an_world')?db.all('SELECT e.id,e.ver,e.starts_at,e.ends_at,w.topic,p.basis,r.updated_at'+WORLD_FROM+pending,
+      id,since-MAX_EVENT,to,to):[];
+    if(!clubs.length && !worlds.length)return null;
     const actor=db.get('SELECT id,habit,mine,active,ai FROM an_accounts WHERE id=?',id);
-    if(!actor || !allowed(D,actor,'event'))return null;
+    if(!actor)return null;
+    const rows=[];
+    if(clubs.length && allowed(D,actor,'event'))for(const row of clubs)rows.push({...row,since:c.participateSince});
+    if(worlds.length && allowed(D,actor,'world'))for(const row of worlds)rows.push({...row,since:c.worldSince});
+    if(!rows.length)return null;
     const recent=db.all('SELECT arrived_at,until_at FROM an_visits WHERE account=? AND arrived_at>?',id,since-DAY)
       .map(r=>({at:Number(r.arrived_at),until:Number(r.until_at)}));
     const taken=new Set(), cap=VISIT_CAP[c.freq]||0;
@@ -789,7 +964,7 @@
           recent.filter(r=>r.at>at-DAY && r.at<=at).length>=cap || !awakeAt(actor,at))return null;
       for(const e of rows) {
         const end=eventWindow(e,at).endsAt;
-        if(taken.has(e.id) || J(e.basis,{})?.crisis || at<Number(e.updated_at) || at<Number(e.starts_at) || at>=end)continue;
+        if(taken.has(e.id) || at<e.since || J(e.basis,{})?.crisis || at<Number(e.updated_at) || at<Number(e.starts_at) || at>=end)continue;
         const until=Math.min(end,at+tuning.stepMin*60000,to);
         if(until<=at || recent.some(r=>r.at<until && r.until>at))continue;
         const topic=interestOf(e.topic), action=Object.hasOwn(actions,topic) ? actions[topic] : 'browse', v=tuning.actions[action];
@@ -803,14 +978,14 @@
   }
 
   function acceptedAt(D,id,visit) {
-    const {at,until,ver}=visit,db=D.db,c=cfg(db),now=D.now();
-    if (!participating(D,c) || !Number.isSafeInteger(at) || !Number.isSafeInteger(until) ||
-        at<Math.max(c.participateSince,now-DAY) || !Number.isSafeInteger(ver) ||
-        until<=at || until>now || quietNow(c,at))return false;
-    const a=db.get('SELECT a.id,a.mine,a.ai,a.active,a.habit,e.starts_at,e.ends_at,p.basis'+EVENT_FROM+AGREED+
-      'AND a.id=? AND e.id=? AND e.ver=? AND r.updated_at<=?',id,visit.id,ver,at);
+    const {at,until,ver}=visit,db=D.db,c=cfg(db),now=D.now(),city=String(visit.id).startsWith('ev_city_');
+    if (!(city ? worldRoles(D,c) && hasTable(db,'an_world') : participating(D,c)) ||
+        !Number.isSafeInteger(at) || !Number.isSafeInteger(until) || !Number.isSafeInteger(ver) ||
+        at<Math.max(city?c.worldSince:c.participateSince,now-DAY) || until<=at || until>now || quietNow(c,at))return false;
+    const a=db.get('SELECT a.id,a.mine,a.ai,a.active,a.habit,e.starts_at,e.ends_at,p.basis'+(city?WORLD_FROM:EVENT_FROM+AGREED)+
+      ' AND a.id=? AND e.id=? AND e.ver=? AND r.updated_at<=?',id,visit.id,ver,at);
     return !!(a && !J(a.basis,{})?.crisis && at>=Number(a.starts_at) && until<=eventWindow(a,at).endsAt &&
-      awakeAt(a,at) && allowed(D,a,'event'));
+      awakeAt(a,at) && allowed(D,a,city?'world':'event'));
   }
   function meet(D,id,v) {
     const db=D.db;
@@ -962,6 +1137,7 @@
     if (!/^(yes|maybe|no)$/.test(p.state || '')) return { error: '表態只能是「會到」「還不確定」「不能來」', field: 'state', status: 400 };
     if (e.starts_at == null) return { error: '這個活動沒有開始時間，不收表態', status: 400 };
     if (Number(e.starts_at) <= now) return { error: '活動已經開始了，不再收表態', status: 409 };
+    if (e.src==='city') return {error:'世界事件在進行中才開放選擇',status:409};
     if (e.community) {
       var cm = db.get('SELECT archived_at FROM an_communities WHERE id = ?', e.community);
       if (cm && cm.archived_at) return { error: '這個社團已經封存：恢復後才能表態', status: 409 };
@@ -1212,13 +1388,22 @@
   var COMM_ACT = { join: 1, leave: 1, post: 1 };
   // 「最近」只顯示仍可見的活動。共同出席的對方被封鎖、退社或移除時不帶出名字或代號。
   const JOURNAL_EVENT=new Set(['event_decision','event_visit','event_meet','check_in']);
-  function eventJournal(db,actor,r,acc,blocked) {
+  function eventJournal(D,actor,r,acc,blocked) {
+    const db=D.db;
     const meeting=r.act==='event_meet', key=meeting ? r.note : r.target;
     if(!key || blocked[actor] || (meeting && (blocked[r.target] || !acc.get(r.target)?.active)))return null;
-    const e=db.get("SELECT e.id,e.community,e.ver,e.title FROM an_events e "+
+    const e=db.get("SELECT e.id,e.community,e.ver,e.title,e.src FROM an_events e "+
       "JOIN an_posts p ON p.event=e.id AND p.id=e.ref AND p.vis='public' AND p.deleted=0 "+
       "WHERE e.id=? AND e.spread<>2",key);
     if(!e)return null;
+    if(e.src==='city' && actor!==ME) {
+      const c=cfg(db);
+      const visible=id=>c.worldSince>0 && allowed(D,db.get(
+        "SELECT a.id,a.active,a.ai,a.mine FROM an_accounts a JOIN an_visits v ON v.account=a.id "+
+        "WHERE a.id=? AND a.mine=1 AND v.event=? AND v.ver=? AND v.source='rule' AND v.arrived_at>=? AND v.until_at<=?",
+        id,e.id,e.ver,c.worldSince,D.now()),'world');
+      if(!c.worldActors || !current(D) || typeof D.allowed!=='function' || !visible(actor) || (meeting && !visible(r.target)))return null;
+    }
     const inClub=id=>!e.community || db.get('SELECT 1 FROM an_members m JOIN an_communities c ON c.id=m.community '+
       'WHERE m.community=? AND m.account=? AND m.created_at<=? AND c.archived_at IS NULL',e.community,id,r.created_at);
     if(!inClub(ME) || !inClub(actor) || (meeting && !inClub(r.target)))return null;
@@ -1248,7 +1433,7 @@
     var toMe = tie(db, id, ME);
     v.toMe = toMe ? { fam: +toMe.fam.toFixed(2), trust: +toMe.trust.toFixed(2), follow: !!toMe.follow } : null;
     v.log = entries.map(function (r) {
-      if(JOURNAL_EVENT.has(r.act))return eventJournal(db,id,r,acc,b);
+      if(JOURNAL_EVENT.has(r.act))return eventJournal(D,id,r,acc,b);
       var t = r.target && acc.get(r.target), g = !t && r.target && COMM_ACT[r.act] && grp.get(r.target);
       var o = { act: r.act, note: r.note, at: Number(r.created_at), target: t ? view(t) : g ? { kind: 'community', id: g.id, name: g.name } : null };
       // 加入／退出的社群已經不在了（例如回滾後）：照實說，不要冒充「加入 ANGEL.NET」
@@ -1696,19 +1881,47 @@
     if (!c.notify || quietNow(c, D.now())) return;
     D.db.run('INSERT INTO an_notes(id, kind, actor, post, text, read, created_at) VALUES(?,?,?,?,?,0,?)', D.id('an_'), kind, actor || null, postId || null, clip(text, 90), D.now());
   }
+  function worldCards(D,rows,acc,now) {
+    const ids=rows.filter(e=>e.src==='city').map(e=>e.id), out=new Map();
+    if(!ids.length)return out;
+    const marks=ids.map(()=>'?').join(','), db=D.db, c=cfg(db);
+    for(const w of qa(db,WORLD_ROW+" WHERE w.event IN ("+marks+")",ids)){
+      const stage=eventWindow(w,now);
+      const info={level:WORLD_LEVEL[w.level]||'世界事件',parent:w.parent,left:w.left_label,right:w.right_label,
+        enabled:c.world,canChoose:!!(c.world && current(D) && !w.choice && !w.resolved_at && stage.phase==='running'),
+        mine:w.choice==='a'?w.left_label:w.choice==='b'?w.right_label:'',
+        result:w.resolved_at?worldOutcome(w):'',closeAt:Number(w.ends_at)+WORLD_GRACE};
+      out.set(w.event,{info,actors:w.choice?[ME]:[]});
+    }
+    if(!c.worldActors || !c.worldSince || !current(D) || typeof D.allowed!=='function')return out;
+    const checked=new Map();
+    for(const v of qa(db,"SELECT v.event,v.account FROM an_visits v "+
+        "WHERE v.source='rule' AND v.ver=1 AND v.event IN ("+marks+") AND v.arrived_at>=? AND v.until_at<=? "+
+        "AND NOT EXISTS (SELECT 1 FROM an_blocks b WHERE b.target=v.account) ORDER BY v.arrived_at,v.account",
+        [...ids,c.worldSince,now])){
+      const entry=out.get(v.event), actor=acc.get(v.account);
+      if(!entry || !actor?.mine)continue;
+      if(!checked.has(v.account))checked.set(v.account,allowed(D,actor,'world'));
+      if(checked.get(v.account))entry.actors.push(v.account);
+    }
+    return out;
+  }
   function events(D) {
     var db = edb(D), acc = accounts(db, true), cmName = {};
     db.all('SELECT id, name FROM an_communities').forEach(function (c) { cmName[c.id] = c.name; });
-    const rows = db.all("SELECT * FROM an_events WHERE spread<>2 ORDER BY created_at DESC LIMIT 30");
+    const now=D.now();
+    const rows = db.all("SELECT * FROM an_events WHERE spread<>2 ORDER BY CASE WHEN src='city' AND ends_at>? THEN 0 ELSE 1 END,created_at DESC,id LIMIT 30",now);
+    const world=worldCards(D,rows,acc,now);
     const ids = rows.map(r=>r.id);
     const linked = new Map(ids.length ? qa(db,"SELECT id,event FROM an_posts WHERE kind='news' AND deleted=0 AND event IN ("+ids.map(()=>'?').join(',')+")",ids).map(r=>[r.event,r]) : []);
     return rows.map(function (e) {
       var np = linked.get(e.id);
-      const stage=eventWindow(e,D.now());
+      const stage=eventWindow(e,now), chapter=world.get(e.id);
       // K2：社團活動、有開始時間的活動，在來源那一行寫出社團和時間（「事件」分頁照原樣顯示 srcLabel）
       var st0 = e.starts_at == null ? null : Number(e.starts_at), cmN = e.community ? cmName[e.community] || '' : '';
-      var lab = e.src === 'world' ? '世界頻道' : e.src === 'user' ? (cmN ? '你在社團「' + cmN + '」發起的活動' : '你發起的活動') : '社群';
-      return { id: e.id, title: e.title, body: e.body, src: e.src, at: Number(e.created_at), actors: J(e.actors, []).map(function (x) { return view(acc.get(x)); }), news: np ? np.id : null,
+      var lab = chapter ? chapter.info.level+' · 本機模擬' : e.src === 'world' ? '世界頻道' : e.src === 'user' ? (cmN ? '你在社團「' + cmN + '」發起的活動' : '你發起的活動') : '社群';
+      return { id: e.id, title: e.title, body: e.body, src: e.src, at: Number(e.created_at), actors: (chapter ? chapter.actors : J(e.actors, [])).map(function (x) { return view(acc.get(x)); }), news: np ? np.id : null,
+        ...(chapter?{world:chapter.info,asOf:now}:{}),
         ...stage, srcLabel: lab + (st0 ? ' · ' + whenText(st0) + (stage.phase==='upcoming' ? ' 開始' : ' · '+stage.phaseLabel) + (Number(e.ver) > 1 ? '（改過時間）' : '') : ''), startsAt: st0, community: e.community || null, ver: Number(e.ver) || 1, post: e.ref || null };
     });
   }
@@ -2374,6 +2587,7 @@
       if (c.freq === 'off' || (D.canGenerate && !D.canGenerate())) { res.paused = true; return res; }
       if (quietNow(c, now)) { res.quiet = true; return res; }
       if (c.participate)res.decisions=db.tx(()=>decideEvents(D));
+      if (c.world)res.world=db.tx(()=>advanceWorld(D));
       res.told = eventNotices(D);   // K2：改期通知（每位成員只收最新那一版）；暫停時不送，恢復後只送那時最新的一版
       var acc = accounts(db), b = blocks(db);
       var nStory0 = Number((db.get("SELECT COUNT(*) n FROM an_posts WHERE kind = 'story'") || {}).n) || 0;
@@ -2467,11 +2681,17 @@
   var CTX_MAX = 3;
   // 只在「參與社團」和「聊天近況」都允許時提及自己的模擬出席。預覽與聊天使用同一份資料。
   function recentVisits(db,id,now,c,D) {
-    if (!c.participate || !D || D.db!==db || !current(D) || typeof D.allowed!=='function' ||
+    if(!(c.participate || c.worldActors) || !D || D.db!==db || !current(D) || typeof D.allowed!=='function' ||
         !hasTable(db,'an_visits') || !hasTable(db,'an_rsvp'))return [];
     const actor=db.get("SELECT id,active,ai,mine FROM an_accounts WHERE id=?",id);
-    if(!allowed(D,actor,'event'))return [];
-    return db.all("SELECT v.event,e.title,p.basis FROM an_visits v "+
+    const city=c.worldActors && c.worldSince>0 && actor?.mine && allowed(D,actor,'world') ? db.all(
+      "SELECT v.event,e.title,p.basis,v.arrived_at,e.src FROM an_visits v "+
+      "JOIN an_events e ON e.id=v.event AND e.ver=v.ver AND e.spread<>2 AND e.src='city' "+
+      "JOIN an_posts p ON p.id=e.ref AND p.event=e.id AND p.vis='public' AND p.deleted=0 AND p.author='news' "+
+      "WHERE v.account=? AND v.source='rule' AND v.arrived_at>=? AND v.until_at<=? "+
+      "ORDER BY v.arrived_at DESC LIMIT 2",id,Math.max(c.worldSince,now-2*DAY),now) : [];
+    if(!c.participate || !allowed(D,actor,'event'))return city;
+    return db.all("SELECT v.event,e.title,p.basis,v.arrived_at,e.src FROM an_visits v "+
       "JOIN an_events e ON e.id=v.event AND e.ver=v.ver AND e.spread<>2 "+
       "JOIN an_posts p ON p.id=e.ref AND p.event=e.id AND p.vis='public' AND p.deleted=0 AND p.author='me' "+
       "JOIN an_communities c ON c.id=e.community AND c.archived_at IS NULL "+
@@ -2479,7 +2699,7 @@
       "JOIN an_members u ON u.community=c.id AND u.account='me' AND u.created_at<=v.arrived_at "+
       "WHERE v.account=? AND v.source='rule' AND v.arrived_at>=? AND v.until_at<=? "+
       "ORDER BY v.arrived_at DESC LIMIT 2",id,Math.max(c.participateSince,now-2*DAY),now)
-      .filter(r=>!J(r.basis,{})?.crisis);
+      .filter(r=>!J(r.basis,{})?.crisis).concat(city).sort((a,b)=>b.arrived_at-a.arrived_at).slice(0,2);
   }
   function sharedNotice(db,e,id,now) {
     if (e.community && (!isMember(db,e.community,id) || !isMember(db,e.community,ME) ||
@@ -2495,7 +2715,7 @@
     if (!db.get('SELECT id FROM an_accounts WHERE id = ? AND active = 1 AND id <> ?', charId, ME)) return { off: 'account', items: [] };
     if (db.get("SELECT 1 FROM an_blocks WHERE target=?",charId))return {off:'account',items:[]};
     const recent=recentVisits(db,charId,now,c,D), recorded=new Set(recent.map(r=>r.event));
-    var items = recent.map(r=>({kind:'event-in',text:'社團活動「'+clip(r.title,30)+'」（規則模擬）'}));
+    var items = recent.map(r=>({kind:'event-in',text:(r.src==='city'?'世界事件':'社團活動')+'「'+clip(r.title,30)+'」（規則模擬）'}));
     db.all('SELECT * FROM an_events WHERE spread<>2 AND created_at>=? AND created_at<=? ORDER BY created_at DESC LIMIT 6', now-2*DAY,now).some(function (e) {
       if(items.length>=2)return true;
       if (recorded.has(e.id) || (e.src==='user' && !sharedNotice(db,e,charId,now))) return false;
@@ -2688,6 +2908,7 @@
     events: events, communities: communities, community: community, join: join, write: write,
     // 社團活動（K2）：開始時間、你的表態、改時間（版本）、改期通知、開始前提醒；遷移步驟 an:mig:events
     eventWindow, checkIn, plansFor, recordVisits, changedPermission, planInvitations:decideEvents,
+    advanceWorld, chooseWorld,
     event: eventOf, rsvp: rsvp, reschedule: reschedule, eventNotices: eventNotices, eventReminders: eventReminders, tellEvent: tellEvent, REMIND_LEAD: REMIND_LEAD, RSVP_AHEAD: RSVP_AHEAD,
     // 社團（K1）：你建立的社團（建立、編輯、邀請角色、封存／恢復）；遷移步驟 an:mig:clubs
     createClub: createClub, editClub: editClub, archiveClub: archiveClub, CLUB_LIM: CLUB_LIM, AUTO_MAX: AUTO_MAX, remove: remove, react: react, comment: comment, favs: favs,

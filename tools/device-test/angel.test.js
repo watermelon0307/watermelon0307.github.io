@@ -1723,7 +1723,7 @@ module.exports = async function (t) {
     t.ok(/home\?view=conversation/.test(src) && /conversationIntent\.send/.test(src), '「和 TA 聊天」走既有的聊天室入口');
     t.ok(/\/prof'/.test(src) && /t\.post\("\/api\/an\/account\/:id\/prof", wrap/.test(app) && /D\.db\.tx\(\(\) => N\.setProf\(D/.test(app), '設定路由寫入包在交易裡');
     t.ok(/\.an-pf-go \{[^}]*min-height: 64px/.test(css) && /\.an-sp-blk \.an-sec \.an-link \{[^}]*min-height: 44px/.test(css), '出口按鈕、編輯主頁至少 44px');
-    t.ok(/angel\/an-people\.js\?v=20261217visit1/.test(html) && /angel\/an-core\.js\?v=20261217prof/.test(html) && /angel\/angel\.css\?v=20261217(?:prof|lp|lpe|lpf|fm|book|bkf)/.test(html), 'Angel.html 換了改到的三個檔的 ?v=');
+    t.ok(/angel\/an-people\.js\?v=20261217world1/.test(html) && /angel\/an-core\.js\?v=20261217prof/.test(html) && /angel\/angel\.css\?v=20261217(?:prof|lp|lpe|lpf|fm|book|bkf)/.test(html), 'Angel.html 換了改到的三個檔的 ?v=');
   }
 
   // ---------- K2：社團活動（開始時間、真的表態、改期只通知一次、退社後不提醒） ----------

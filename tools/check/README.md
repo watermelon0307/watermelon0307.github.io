@@ -73,6 +73,9 @@ node tools/check/angel-events-guard.e2e.mjs # 交易中斷、撤回、恢復與�
 node tools/check/agenda.test.mjs # 行事曆更新的時限、帳號與可見範圍
 node tools/check/agenda.e2e.mjs # 工作空間、社團、本週、群聊與重新進入
 ANGEL_DESKTOP=1 node tools/check/agenda.e2e.mjs # 桌面視窗重跑
+node tools/check/angel-world.test.mjs # 章節、分支、授權、千人上限與回滾
+node tools/check/angel-world.e2e.mjs # 世界事件、出席、行事曆、玩家選擇與下個篇章
+ANGEL_DESKTOP=1 node tools/check/angel-world.e2e.mjs # 桌面視窗重跑
 node tools/check/angel-events.e2e.mjs # 手機社團表態、臨時改期、報到、重開存檔
 ANGEL_DESKTOP=1 node tools/check/angel-events.e2e.mjs # 桌面重跑同一流程
 node tools/check/angel-sharing.test.mjs # ANGEL.NET 生活分享、輪替、安靜時段與遲到的模型回覆

@@ -41,6 +41,10 @@ module.exports = async function (t) {
     t.eq(L('?tab=x'), null, '沒有深連結參數');
     t.eq(L('', JSON.stringify({ account: 'c_b' })), { kind: 'account', id: 'c_b' }, 'an:open 舊格式 { account }（TA 的手機）照收');
     t.eq(L('', JSON.stringify({ community: 'cm_x' })), { kind: 'community', id: 'cm_x' }, 'an:open { community }');
+    const worldLink = extra => L('',JSON.stringify({world:'ev_city_2026-12-8',owner:'alice',t:1e12,...extra}),'alice');
+    t.eq(worldLink({}),{kind:'world',id:'ev_city_2026-12-8'},'世界事件只能由當前帳號前往');
+    for (const bad of [{world:'not-a-city'},{world:'ev_city_2026-12-8/extra'},{owner:'bob'},{t:1e12-600001},{owner:undefined},{t:undefined}])
+      t.eq(worldLink(bad),null,'拒絕失效的世界事件連結 '+JSON.stringify(bad));
     const link = extra => L('', JSON.stringify({ community:'cm_x',owner:'alice',t:1e12,...extra }), 'alice');
     t.eq(link({event:'ev_1'}), {kind:'community',id:'cm_x',event:'ev_1'},'行事曆帶到指定活動');
     t.eq(link({book:'bk_1',chapter:2}), {kind:'community',id:'cm_x',book:'bk_1',chapter:2}, '讀書會連到指定章節');

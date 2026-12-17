@@ -49,7 +49,7 @@ module.exports = async function (t) {
     X.migrate(db);
     t.ok(tables(db).includes('an_shows') && db.getSetting('an:mig:fm', null), 'an_shows 建好、記下 an:mig:fm');
     t.ok(X.TABLES.includes('an_shows'), 'an_shows 列在 YWAngel.TABLES（沒載入電台時回滾、匯出也找得到）');
-    t.eq(X.migrations(db).map((m) => m.name), ['base', 'clubs', 'events', 'books', 'attendance', 'rooms', 'fm'], '步驟順序：base、clubs、events、books、rooms、fm');
+    t.eq(X.migrations(db).map((m) => m.name), ['base', 'clubs', 'events', 'books', 'attendance', 'world', 'rooms', 'fm'], '步驟順序含出席、世界事件、房間和電台');
     t.eq(Y.FM_STEP.tables, ['an_shows'], '這一步只有一張表');
     db.run("INSERT INTO an_rooms(id, kind, host, title, created_at) VALUES('rm1','radio','me','留著',1)");
     db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES('p1','me','post','我的貼文','user','{}','public',1)");

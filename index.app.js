@@ -29426,7 +29426,9 @@ function ywEventBridge(e) {
 }
 function ywSoulPlans(e,start,end) {
   const ctx=e.ctx,N=globalThis.YWAngel;
-  if (!N?.plansFor || end-start<e.t.life.stepMin*60000 || !ctx.db.getSetting("an:cfg",null)?.participate) return null;
+  if (!N?.plansFor || end-start<e.t.life.stepMin*60000) return null;
+  const cfg=ctx.db.getSetting("an:cfg",null);
+  if (!cfg?.participate && !(cfg?.world && cfg.worldActors))return null;
   const D=ywEventBridge(ctx), plan=N.plansFor(D,e.ch.id,start,end);
   if (!plan) return null;
   e.angel=D;
@@ -39024,10 +39026,10 @@ function ywLifeCalAngel(e, t0, t1, nowMs = e.now ? e.now().getTime() : Date.now(
         const checkedIn = r.my_arrival != null && Number(r.my_arrival) >= at && Number(r.my_arrival) < end && Number(r.my_arrival) <= nowMs;
         const label = checkedIn ? "已報到" : answer === "stale" ? "已改期，待重新表態" : RS[answer] || "";
         out.push({
-          id: `event:${r.id}`, src: "event", gen: r.gen ? (r.gen === "ai" ? "ai" : "data") : r.src === "user" ? "data" : "ai",
+          id: `event:${r.id}`, src: "event", gen: r.gen ? (r.gen === "ai" ? "ai" : "data") : ["user","city"].includes(r.src) ? "data" : "ai",
           title: String(r.title).slice(0, 80), note: [label, r.community ? `ANGEL.NET 社團「${String(r.cm_name).slice(0, 20)}」的活動` : String(r.body ?? "")].filter(Boolean).join(" · ").slice(0, 200),
           at, end, who: r.src === "user" ? "user" : "world", char: null, state: phase === "upcoming" ? "planned" : phase,
-          event: { origin: r.community ? "club" : "angel", phase, answer, checkedIn, ver },
+          event: { origin: r.community ? "club" : r.src === "city" ? "world" : "angel", phase, answer, checkedIn, ver },
           ref: { event: String(r.id), ...(r.post_id && !r.community ? { post: String(r.post_id) } : {}), ...(r.community ? { community: String(r.community) } : {}) }
         });
       }
@@ -44721,13 +44723,18 @@ function ywSoulPulse(e) {
       q.after=""; q.next=at+300000;
       const N=globalThis.YWAngel;
       // 使用者沒有開啟社群分頁時，沿用既有低優先序佇列，最多每 15 分鐘檢查一次邀約。
+      const consent=e.db.getSetting("an:cfg",null);
       if (N?.planInvitations && current(signal) && (!q.inviteAt || at>=q.inviteAt || q.inviteAt-at>900000) &&
-          e.db.getSetting("an:cfg",null)?.participate) {
+          (consent?.participate || consent?.world)) {
         q.inviteAt=at+900000;
         N.migrate(e.db);
         const D=ywEventBridge(e);
-        const made=e.db.tx(()=>N.planInvitations(D));
+        const made=consent.participate && e.db.tx(()=>N.planInvitations(D));
         if (made && current(signal))e.bus.publish({type:"refresh",scope:"an:events"});
+        if (consent.world && N.advanceWorld && current(signal)) {
+          const world=e.db.tx(()=>N.advanceWorld(D));
+          if (current(signal))ywWorldChanged(e,world);
+        }
       }
     }
   };
@@ -47611,8 +47618,9 @@ function ywAnPermit(e, a, kind) {
   if (!a.mine) return true;
   const ch=ywMomentAuthor(e,a.id);
   if (!ch) return false;
-  if (kind==="event") {
-    if (!globalThis.YWAngel?.cfg(e.db).participate || ywAutoOff(ch,"share") || ywSoulPermission(e,ch)!=="running") return false;
+  if (kind==="event" || kind==="world") {
+    const consent=globalThis.YWAngel?.cfg(e.db);
+    if (!(kind==="world" ? consent?.worldActors : consent?.participate) || ywAutoOff(ch,"share") || ywSoulPermission(e,ch)!=="running") return false;
     if (pi(ch) && !QS("schedule",bg(e,ch,true,false).stage,true)) return false;
   }
   if (kind==="library") {
@@ -47757,6 +47765,12 @@ function ywCalendarChanged(ctx) {
   try { if (ywBurstCurrent(ctx)) ctx.bus?.publish({ type: "refresh", scope: "life:calendar" }); }
   catch { /* 訂閱端失效不能令已提交的寫入重試 */ }
 }
+function ywWorldChanged(ctx,world,force=false) {
+  if (!world?.opened && !world?.closed && !force) return;
+  if (!ywBurstCurrent(ctx)) return;
+  if (world?.opened || world?.closed || world?.joined)ywCalendarChanged(ctx);
+  try { ctx.bus?.publish({ type:"refresh",scope:"an:world" }); } catch {}
+}
 function ywAnApp(e) {
   const A = e.ctx, t = new wU(), body = (c) => c.req.json().catch(() => ({}));
   const wrap = (fn) => async (c) => {
@@ -47779,6 +47793,7 @@ function ywAnApp(e) {
     const b = await body(c);
     const result=await N.tick(D,{signal:c.req.raw.signal,force:b.force===true,sync:b.sync===true,syncOnly:b.syncOnly===true});
     if (result.decisions && D.current())A.bus.publish({type:"refresh",scope:"an:events"});
+    if (result.world && D.current())ywWorldChanged(A,result.world);
     return c.json(result);
   }));
   // 動態、個人頁（author）、社群討論（community）共用游標：before＋beforeId 原樣交給 yw-angel.js 的 cursorOf 驗證，不合格回 400
@@ -47887,7 +47902,34 @@ function ywAnApp(e) {
     return r.error ? c.json({ error: r.error, field: r.field || "" }, r.status || 400) : c.json(r);
   }));
   t.get("/api/an/cfg", wrap((c, N, D) => (N.migrate(D.db), c.json(N.cfg(D.db)))));
-  t.post("/api/an/cfg", wrap(async (c, N, D) => (N.migrate(D.db), c.json(N.setCfg(D.db, await body(c), D.now())))));
+  t.post("/api/an/cfg", wrap(async (c, N, D) => {
+    const p=await body(c);
+    if(!D.current())return c.json({error:"請重新開啟目前帳號的設定"},409);
+    N.migrate(D.db);
+    const settings=N.setCfg(D.db,p,D.now());
+    if (p && (Object.hasOwn(p,"world") || Object.hasOwn(p,"worldActors") || (settings.world && Object.hasOwn(p,"freq")))) {
+      let step;
+      // 開關已落地。若暫時沒有空間寫入新篇章，下次前景排程可以重試，不復原已撤回的同意。
+      try { if(settings.world && N.advanceWorld)step=D.db.tx(()=>N.advanceWorld(D)); }
+      catch(err) { console.warn("[world] update deferred",err?.name); }
+      if(D.current())ywWorldChanged(A,step,true);
+    }
+    return c.json(settings);
+  }));
+  t.post("/api/an/world/advance", wrap((c,N,D)=>{
+    if(!D.current() || !N.advanceWorld)return c.json({error:"請重新整理事件"},409);
+    N.migrate(D.db);
+    const step=D.db.tx(()=>N.advanceWorld(D));
+    if(D.current())ywWorldChanged(A,step);
+    return c.json(step);
+  }));
+  t.post("/api/an/world/:id/choice",wrap(async(c,N,D)=>{
+    const p=await body(c);
+    if(!D.current() || !N.chooseWorld)return c.json({error:"請重新整理事件"},409);
+    const result=D.db.tx(()=>N.chooseWorld(D,c.req.param("id"),p));
+    if(result && !result.error && !result.duplicate && D.current())ywWorldChanged(A,{joined:true},true);
+    return out(c,result);
+  }));
   t.get("/api/an/export", wrap((c, N, D) => (c.header("content-disposition", `attachment; filename="angel-net-${new Date().toISOString().slice(0, 10)}.json"`), c.json(N.exportAll(D.db)))));
   return t;
 }

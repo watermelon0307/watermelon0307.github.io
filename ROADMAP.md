@@ -13,7 +13,7 @@
 ### V2.0 至 V3.0 網頁開發順序
 
 1. [V2.0 · LIVING SOUL](docs/warmth-v2.0-living-soul.md) 首批接通角色人格、心情、目標、日程與生活檔案。前景不用開聊天室，頁面恢復運行時按已保存的時間補算。測試涵蓋撤權、舊回覆、寫入失敗和跨日。
-2. [V2.5 · ANGEL.NET](docs/warmth-v2.5-angel-sharing.md) 首批接通角色生活、朋友圈與電台的分享權限。[第二批社團活動](docs/warmth-v2.5-club-events.md) 分開記錄邀請、表態、實際到場與角色共同經歷。群聊與城市事件仍需各別接入。
+2. [V2.5 · ANGEL.NET](docs/warmth-v2.5-angel-sharing.md) 首批接通角色生活、朋友圈與電台的分享權限。[第二批社團活動](docs/warmth-v2.5-club-events.md) 分開記錄邀請、表態、實際到場與角色共同經歷。[動態世界事件](docs/warmth-v2.5-world-events.md) 串起城市、網路、季節和世界劇情。社團與世界共用角色日程及出席額度。
 3. [V3.0 · WARMTH OS](docs/warmth-v3.0-agenda.md) 首批接通本週行事曆、工作空間、社團活動、群聊安排與讀書會。改期和本人報到即時更新，跨日延續沿用同一場活動。
 
 ### V1.5.2 至 V1.5.16 主線更新
