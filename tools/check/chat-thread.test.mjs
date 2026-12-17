@@ -3,7 +3,7 @@
 // 2. 送出失敗後重送成功、或事件證實其實已送達：「未確認送達」的提示跟著拿掉，重新讀取後也不再冒出來；還沒送到的照樣留著。
 // 3. 訊息免打擾的聊天，即時收到訊息也不算未讀數。
 // 4. 一輪回覆結束後，「正在輸入」不會卡著。
-// 用 CHAT_ONLY=reload,jump,notice,mute,typing 可以只跑其中幾項。
+// 用 CHAT_ONLY=reload,arrive,jump,notice,mute,typing 可以只跑其中幾項。
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -82,7 +82,7 @@ function setup({count = 400, rel = {}, other = false} = {}) {
   return {inst, W, backend, key, emit: event => handler(event), sids: () => Array.from(inst.state.threads[key()] || [], m => m.sid),
     hold(test) { hold = test; }, release() { hold = null; held.splice(0).forEach(run => run()); }};
 }
-const only = new Set((process.env.CHAT_ONLY || 'reload,jump,notice,mute,typing').split(','));
+const only = new Set((process.env.CHAT_ONLY || 'reload,arrive,jump,notice,mute,typing').split(','));
 const inOrder = list => list.every((sid, i) => !i || +sid.slice(2) > +list[i - 1].slice(2));
 
 // 1a. 往上翻過兩頁之後刪一則：重新讀取還沒回來時又往上翻一頁。
@@ -108,6 +108,26 @@ if (only.has('reload')) {
   assert.deepEqual([await t.inst.__loadOlder('yan'), await t.inst.__loadOlder('yan')], [40, 40], '之後還能繼續往上翻');
   assert.ok(inOrder(t.sids()));
   console.log('✓ 重新讀取期間往上翻：更早的一頁留在最上面，之後還能繼續翻');
+}
+// 1a'. 重新讀取還沒回來時剛好收到一則新訊息、又送出一則還沒送到的：就算時間比快照裡的還早，也排在最後面。
+if (only.has('arrive')) {
+  const t = setup();
+  await sleep(30);
+  t.inst.openChat('yan');
+  await sleep(30);
+  assert.equal(t.sids().length, 60);
+  let n = 0;
+  t.hold(path => /c1\/messages\?limit=60/.test(path) && n++ === 0);
+  t.emit({type: 'messages_removed', conversationId: 'c1', ids: []});
+  await sleep(20);
+  t.inst.push('yan', [{from: 'npc', srv: true, sid: 'x_arrival', text: '剛到', ts: 900}, {from: 'me', text: '待重送', failed: true, ts: 901}]);
+  t.release();
+  await sleep(40);
+  const rows = t.inst.state.threads.yan.map(m => m.sid || m.text);
+  assert.equal(rows.length, 62);
+  assert.deepEqual(rows.slice(-2), ['x_arrival', '待重送'], '剛收到的、還沒送到的都留在最後面：' + rows.slice(0, 2).concat(rows.slice(-2)).join(','));
+  assert.equal(rows[0], 'm_341');
+  console.log('✓ 重新讀取期間剛收到的訊息留在最後面，不會被排到最上面');
 }
 // 1b. 從搜尋結果跳到很久以前的一則：第一頁還在路上。
 if (only.has('jump')) {

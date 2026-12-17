@@ -2936,14 +2936,17 @@
         // older snapshot returns. It was never part of that snapshot.
         const prior = new Set(had.filter(m=>m.srv || !m.operationId).map(m=>m.id));
         const restored = new Set(list.filter(m=>m.operationId).map(m=>m.id));
-        var floor = list.length ? Number(list[0].ts) : NaN, head = [];
-        live.forEach(function (m) {
+        var floor = list.length ? Number(list[0].ts) : NaN, head = [], anchor = -1;
+        // 請求送出時就在列表裡的第一則：排在它前面的新列是往上補進來的，排在後面的是剛收到／剛送出的
+        for (var a = 0; a < live.length; a++) if (prior.has(live[a].id)) { anchor = a; break; }
+        live.forEach(function (m, at) {
           if ((m.sid && ids.has(m.sid)) || (m.operationId && restored.has(m.id))) return;
           // 那一則已經確認送達（伺服器那份回來了）：它的「未確認送達」提示不用再留。
           if (m.from === 'sys' && m.failed && m.failFor != null && list.some(function (x) { return x.id === m.failFor && x.srv; })) return;
           if (!prior.has(m.id) || unsaved(m)) {
-            // 重讀期間往上翻、跳到引用補進來的更早一頁：比這次讀到的每一則都早，留在最上面，不能接在最新訊息後面。
-            if (m.srv && m.sid && !m.failed && Number.isFinite(m.ts) && m.ts <= floor) head.push(m);
+            // 重讀期間往上翻、跳到引用補進來的更早一頁：排在原本那些前面、又比這次讀到的每一則都早，留在最上面，不能接在最新訊息後面。
+            // 只看時間不夠：重讀期間剛收到的訊息時間可能比快照裡的還早一點，它要留在最後面。
+            if (at < anchor && m.srv && m.sid && !m.failed && Number.isFinite(m.ts) && m.ts <= floor) head.push(m);
             else list.push(m);
           }
         });
