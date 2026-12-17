@@ -33,8 +33,9 @@ export async function verifyBooks({p,api,f,shot}) {
   // ---- 1 沒有書：不能建立 ----
   assert.deepEqual((await api(p,'/api/an/books')).body.books,[],'一開始沒有書');
   const people=(await api(p,'/api/an/people')).body.people.filter(a=>!a.sys && a.block!=='block');
-  assert.ok(people.length>=2,'有角色可以邀請');
-  const pick=people.slice(0,2);
+  // 沿用前一段角色主頁建立的成員，勿選到測試額度用的帳號或其他居民。
+  const pick=people.filter(a=>a.mine && ['晚晴','書遠'].includes(a.name));
+  assert.equal(pick.length,2,'這兩位讀書會成員都已建立');
   const nob=await api(p,'/api/an/bookclub',{body:{name:'空的讀書會',members:[],start:Date.now()+864e5,every:7}});
   assert.ok(nob.status===400 && nob.body.field==='book','沒有書：後端 400 field book：'+JSON.stringify(nob));
   await close();
@@ -162,41 +163,67 @@ export async function verifyBooks({p,api,f,shot}) {
   await ok(sheet,'討論室（還沒有人說話）');
   await snap('angel-book-room-empty');
 
-  await f.click('#ansheet [data-bkr=ask]');
-  await f.waitForFunction(()=>document.querySelectorAll('#ansheet .an-bk-room .an-lv-m').length>=2,null,{timeout:20000});
-  const ai=await db("SELECT author, text, gen, basis FROM an_room_msgs WHERE room=? AND gen='ai'",rid);
-  assert.ok(ai.length>=2 && ai.every(m=>m.gen==='ai'),'成員寫了心得：'+JSON.stringify(ai));
-  assert.ok(ai.every(m=>{ const b=JSON.parse(m.basis||'{}'); return Array.isArray(b.facts) && b.facts.some(x=>/《燈塔與貓》「第一章 出發」/.test(x)) && b.facts.some(x=>/讀書會「《燈塔與貓》讀書會」的成員/.test(x)); }),'每一句都附根據（哪一章的哪段摘錄、讀書會的成員）：'+JSON.stringify(ai.map(m=>m.basis)));
-  assert.deepEqual(ai.map(m=>m.author).sort(),pick.map(a=>a.id).sort(),'說話的是讀書會的角色成員');
-  const ui=await f.evaluate(()=>[...document.querySelectorAll('#ansheet .an-bk-room .an-lv-m:not(.mine)')].map(m=>({gen:m.querySelector('.an-gen')?.textContent||'',why:m.querySelector('.an-lv-meta')?.innerText||''})));
-  assert.ok(ui.length>=2 && ui.every(x=>x.gen==='AI 生成' && /《燈塔與貓》/.test(x.why)),'畫面上每一句標「AI 生成」並寫出根據：'+JSON.stringify(ui));
-  assert.ok(LLM.sys.every(s=>s.indexOf('第二章')<0 && s.indexOf('回去的路上')<0),'模型只讀到這一章的摘錄（沒有後面的章節）');
-  assert.ok(LLM.sys.every(s=>!/[他她]/.test(s.split('\n帳號：')[0].replace(/其他/g,''))),'提示的規則段沒有他／她');
-  assert.match(await f.textContent('#ansheet [data-cost]'),/這一章 1\/8 次 · 今天 1\/12 次/);
-  await ok(sheet,'討論室（成員說了話）');
-  await snap('angel-book-room');
+  // 兩位角色沿用真實作息。只在測試副本移動本機引擎的時鐘，
+  // 將「都在休息」及「醒後交談」分開驗證，避免取決於 CI 執行的小時。
+  const clock=await p.evaluateHandle(()=>{
+    const app=YWVecMemApp, original=app.now, date=original.call(app);
+    return {
+      at(hour,minute,running=false){
+        const instant=new Date(date).setHours(hour,minute,0,0), start=Date.now();
+        app.now=()=>new Date(instant+(running?Date.now()-start:0));
+      },
+      restore(){app.now=original;}
+    };
+  });
+  try {
+    await clock.evaluate(c=>c.at(7,29));
+    await f.click('#ansheet [data-bkr=ask]');
+    await f.waitForFunction(()=>document.querySelector('#ansheet [data-wait]')?.hidden &&
+      document.querySelector('#ansheet [data-note]')?.innerText.includes('沒有醒著的角色成員'));
+    assert.equal(LLM.calls,0,'休息中的角色不呼叫模型');
+    assert.equal((await db("SELECT COUNT(*) n FROM an_room_msgs WHERE room=? AND gen='ai'",rid))[0].n,0);
+    assert.match(await f.textContent('#ansheet [data-cost]'),/這一章 0\/8 次 · 今天 0\/12 次/);
+    console.log('✓ 讀書會 07:29 成員仍在休息，不發言、不占用額度');
+    await clock.evaluate(c=>c.at(7,30,true));
+    await f.click('#ansheet [data-bkr=ask]');
+    await f.waitForFunction(()=>document.querySelectorAll('#ansheet .an-bk-room .an-lv-m').length>=2,null,{timeout:20000});
+    const ai=await db("SELECT author, text, gen, basis FROM an_room_msgs WHERE room=? AND gen='ai'",rid);
+    assert.ok(ai.length>=2 && ai.every(m=>m.gen==='ai'),'成員寫了心得：'+JSON.stringify(ai));
+    assert.ok(ai.every(m=>{ const b=JSON.parse(m.basis||'{}'); return Array.isArray(b.facts) && b.facts.some(x=>/《燈塔與貓》「第一章 出發」/.test(x)) && b.facts.some(x=>/讀書會「《燈塔與貓》讀書會」的成員/.test(x)); }),'每一句都附根據（哪一章的哪段摘錄、讀書會的成員）：'+JSON.stringify(ai.map(m=>m.basis)));
+    assert.deepEqual(ai.map(m=>m.author).sort(),pick.map(a=>a.id).sort(),'說話的是讀書會的角色成員');
+    const ui=await f.evaluate(()=>[...document.querySelectorAll('#ansheet .an-bk-room .an-lv-m:not(.mine)')].map(m=>({gen:m.querySelector('.an-gen')?.textContent||'',why:m.querySelector('.an-lv-meta')?.innerText||''})));
+    assert.ok(ui.length>=2 && ui.every(x=>x.gen==='AI 生成' && /《燈塔與貓》/.test(x.why)),'畫面上每一句標「AI 生成」並寫出根據：'+JSON.stringify(ui));
+    assert.ok(LLM.sys.every(s=>s.indexOf('第二章')<0 && s.indexOf('回去的路上')<0),'模型只讀到這一章的摘錄（沒有後面的章節）');
+    assert.ok(LLM.sys.every(s=>!/[他她]/.test(s.split('\n帳號：')[0].replace(/其他/g,''))),'提示的規則段沒有他／她');
+    assert.match(await f.textContent('#ansheet [data-cost]'),/這一章 1\/8 次 · 今天 1\/12 次/);
+    await ok(sheet,'討論室（成員說了話）');
+    await snap('angel-book-room');
 
-  // 你說一句：一位成員回你
-  await f.fill('#an-bk-say','你們覺得釣魚的人在等什麼？');
-  await f.click('#ansheet [data-bkr=say]');
-  await f.waitForFunction(()=>!!document.querySelector('#ansheet .an-bk-room .an-lv-re'),null,{timeout:20000});
-  const re=(await db("SELECT author, ref, basis FROM an_room_msgs WHERE room=? AND gen='ai' AND ref IS NOT NULL",rid));
-  assert.ok(re.length===1 && JSON.parse(re[0].basis).facts.some(x=>/你在讀書會說的話/.test(x)),'回你的那一句根據寫上「你在讀書會說的話」：'+JSON.stringify(re));
-  await snap('angel-book-room-reply');
+    // 你說一句：一位成員回你
+    await f.fill('#an-bk-say','你們覺得釣魚的人在等什麼？');
+    await f.click('#ansheet [data-bkr=say]');
+    await f.waitForFunction(()=>!!document.querySelector('#ansheet .an-bk-room .an-lv-re'),null,{timeout:20000});
+    const re=(await db("SELECT author, ref, basis FROM an_room_msgs WHERE room=? AND gen='ai' AND ref IS NOT NULL",rid));
+    assert.ok(re.length===1 && JSON.parse(re[0].basis).facts.some(x=>/你在讀書會說的話/.test(x)),'回你的那一句根據寫上「你在讀書會說的話」：'+JSON.stringify(re));
+    await snap('angel-book-room-reply');
 
-  // 寫到一半關掉：請求取消、一句都不寫、之後不再呼叫
-  const n0=(await db("SELECT COUNT(*) n FROM an_room_msgs WHERE room=? AND gen='ai'",rid))[0].n, c0=LLM.calls;
-  LLM.delay=2500;
-  await wait(500);
-  await f.click('#ansheet [data-bkr=ask]');
-  await f.waitForFunction(()=>!document.querySelector('#ansheet [data-wait]')?.hidden);
-  for(let i=0;i<40 && LLM.calls===c0;i++) await wait(100);
-  assert.equal(LLM.calls,c0+1,'模型正在寫');
-  await close();
-  await wait(3500);
-  assert.equal((await db("SELECT COUNT(*) n FROM an_room_msgs WHERE room=? AND gen='ai'",rid))[0].n,n0,'關掉之後一句都沒寫進去');
-  assert.equal(LLM.calls,c0+1,'關掉之後沒有再呼叫模型');
-  LLM.delay=0;
+    // 寫到一半關掉：請求取消、一句都不寫、之後不再呼叫
+    const n0=(await db("SELECT COUNT(*) n FROM an_room_msgs WHERE room=? AND gen='ai'",rid))[0].n, c0=LLM.calls;
+    LLM.delay=2500;
+    await wait(500);
+    await f.click('#ansheet [data-bkr=ask]');
+    await f.waitForFunction(()=>!document.querySelector('#ansheet [data-wait]')?.hidden);
+    for(let i=0;i<40 && LLM.calls===c0;i++) await wait(100);
+    assert.equal(LLM.calls,c0+1,'模型正在寫');
+    await close();
+    await wait(3500);
+    assert.equal((await db("SELECT COUNT(*) n FROM an_room_msgs WHERE room=? AND gen='ai'",rid))[0].n,n0,'關掉之後一句都沒寫進去');
+    assert.equal(LLM.calls,c0+1,'關掉之後沒有再呼叫模型');
+    LLM.delay=0;
+  } finally {
+    await clock.evaluate(c=>c.restore());
+    await clock.dispose();
+  }
 
   // ---- 7 去讀這章：打開一起看書到那一章 ----
   await f.evaluate(id=>AN.openComm(id),b1.community);

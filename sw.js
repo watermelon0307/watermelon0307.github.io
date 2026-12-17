@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-17-v1523-call0";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-17-v1524-contacts1";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -66,7 +66,7 @@ const CLOCK_BUNDLE = ["os/Clock.dc.html", "os/clock3d.js", "os/slash.js", "os/sk
 // 用過 ANGEL.NET 才保留整套程式，斷網可管理分享權限。無影音串流、使用者貼文或 API 快取。
 const ANGEL_BUNDLE = [
   "os/Angel.html", "os/ncm-client.js", "os/angel/angel.css?v=20261217bkf",
-  "os/angel/an-core.js?v=20261217prof", "os/angel/an-feed.js?v=20261217vis", "os/angel/an-people.js?v=20261217world1",
+  "os/angel/an-core.js?v=20261217contacts1", "os/angel/an-feed.js?v=20261217vis", "os/angel/an-people.js?v=20261217contacts1",
   "os/angel/an-club.js?v=20261217agenda1", "os/angel/an-room.js?v=20261217af", "os/angel/an-fm.js?v=20261217sb2",
   "os/angel/an-space.js?v=20261217vis", "os/angel/an-settings.js?v=20261217world1", "os/angel/an-main.js?v=20261217world1"
 ];
@@ -198,7 +198,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-17-v1523-call0";
+const STARTUP_VERSION = "2026-12-17-v1524-contacts1";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15531,"4a5f36fd767bb4a5369ac2702ebc6053949f57e75a3fa1ad57b05cbaa48e7287"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],

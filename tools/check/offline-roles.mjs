@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises';
 
 const files=[
   "os/Angel.html", "os/ncm-client.js", "os/angel/angel.css?v=20261217bkf",
-  "os/angel/an-core.js?v=20261217prof", "os/angel/an-feed.js?v=20261217vis", "os/angel/an-people.js?v=20261217world1",
+  "os/angel/an-core.js?v=20261217contacts1", "os/angel/an-feed.js?v=20261217vis", "os/angel/an-people.js?v=20261217contacts1",
   "os/angel/an-club.js?v=20261217agenda1", "os/angel/an-room.js?v=20261217af", "os/angel/an-fm.js?v=20261217sb2",
   "os/angel/an-space.js?v=20261217vis", "os/angel/an-settings.js?v=20261217world1", "os/angel/an-main.js?v=20261217world1",
   'yw-angel.js','yw-angel-room.js',
@@ -64,6 +64,15 @@ export async function visit(page,build=null){
   const phone=await enter(page,'TaPhone.html?c=offline_char');
   await phone.waitForFunction(()=>!!document.querySelector('.tp-grid,.tp-lock')&&
     document.getElementById('tptitle')?.textContent.includes('小禾'));
+  if(build) {
+    assert.ok(await page.evaluate(()=>typeof YWAngel.phonePeers==='function'));
+    const locked=await phone.evaluate(async()=>{
+      const values=await Promise.all(['contacts','activity'].map(t=>WOS.api('/api/characters/offline_char/phone/'+t)));
+      return values.every(x=>x.locked && !x.contacts && !x.items);
+    });
+    assert.ok(locked,'離線升級後預設仍須先申請查看聯絡人與 App 紀錄');
+    assert.equal(await phone.locator('[data-a="directory"]').count(),0);
+  }
   const dream=await enter(page,'Dream.html');
   await dream.waitForFunction(()=>!!window.YWDream?.load && !!document.querySelector('#drview [data-t="new"]'));
   if (build) {

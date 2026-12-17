@@ -303,6 +303,29 @@ test('public profile journal resolves the event, hiding removed or blocked peopl
   assert.deepEqual(history(),[]);
   assert.equal(A.exportAll(db).an_visits.length,2);
 });
+test('社團歷史在退出、重新加入、封存或失去共同出席憑據後隱藏，保留存檔',t=>{
+  for(const mode of ['leave','rejoin','me','archive','pair','version']){
+    const {D,db,env,T,create,pick,commit,club,cfg}=fixture(t);
+    const {event}=create();env.now=T+2*H;
+    for(const who of ['r0','r1'])assert.equal(commit(who,pick(who).visit),1);
+    assert.deepEqual(A.phonePeers(D,'r0'),['r1']);
+    cfg({participate:false});
+    assert.deepEqual(A.phonePeers(D,'r0'),[]);
+    assert.equal(A.account(D,'r0').ties[0].who.id,'r1');
+    switch(mode){
+      case 'leave':db.run("DELETE FROM an_members WHERE community=? AND account='r1'",club.id);break;
+      case 'rejoin':db.run("UPDATE an_members SET created_at=? WHERE community=? AND account='r1'",env.now+1,club.id);break;
+      case 'me':db.run("DELETE FROM an_members WHERE community=? AND account='me'",club.id);break;
+      case 'archive':A.archiveClub(D,club.id,true);break;
+      case 'pair':db.run("DELETE FROM an_visits WHERE account='r1'");break;
+      case 'version':db.run("UPDATE an_events SET ver=ver+1 WHERE id=?",event);break;
+    }
+    const a=A.account(D,'r0');
+    assert.deepEqual(a.ties,[],mode);
+    assert.ok(!a.log.some(r=>r.act==='event_meet'),mode);
+    assert.equal(db.get("SELECT COUNT(*) n FROM an_log WHERE act='event_meet'").n,2);
+  }
+});
 test('community loads 30 activities with one batched read per event table',t=>{
   const {D,db,club,create}=fixture(t,12,false);
   const trace=()=>{

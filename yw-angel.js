@@ -399,21 +399,24 @@
       db.run('INSERT INTO an_ties(a, b, follow, fam, trust, coop, friction, src, note, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)', a, b, p.follow ? 1 : 0, clamp01(p.fam || 0), clamp01(p.trust || 0), clamp01(p.coop || 0), clamp01(p.friction || 0), src || '', clip(p.note || '', 70), now);
       return;
     }
-    db.run('UPDATE an_ties SET follow = ?, fam = ?, trust = ?, coop = ?, friction = ?, note = ?, updated_at = ? WHERE a = ? AND b = ?',
-      p.follow == null ? cur.follow : (p.follow ? 1 : 0), clamp01(p.fam == null ? cur.fam : p.fam), clamp01(p.trust == null ? cur.trust : p.trust),
+    const origin=src && src!=='meeting' && mayBeMeeting(cur) ? (src==='interact'?'social':src) : cur.src;
+    db.run('UPDATE an_ties SET src = ?, follow = ?, fam = ?, trust = ?, coop = ?, friction = ?, note = ?, updated_at = ? WHERE a = ? AND b = ?',
+      origin, p.follow == null ? cur.follow : (p.follow ? 1 : 0), clamp01(p.fam == null ? cur.fam : p.fam), clamp01(p.trust == null ? cur.trust : p.trust),
       clamp01(p.coop == null ? cur.coop : p.coop), clamp01(p.friction == null ? cur.friction : p.friction), p.note == null ? cur.note : clip(p.note, 70), now, a, b);
   }
-  function bump(D, a, b, k) {   // 互動讓關係往前走一點（k：{fam, trust, coop, friction} 的增量）
+  function bump(D, a, b, k, src='interact') {   // 互動讓關係往前走一點（k：{fam, trust, coop, friction} 的增量）
     if (a === b) return;
     var c = tie(D.db, a, b) || { fam: 0, trust: 0, coop: 0, friction: 0 };
-    putTie(D, a, b, { fam: c.fam + (k.fam || 0), trust: c.trust + (k.trust || 0), coop: c.coop + (k.coop || 0), friction: c.friction + (k.friction || 0) }, 'interact');
+    putTie(D, a, b, { fam: c.fam + (k.fam || 0), trust: c.trust + (k.trust || 0), coop: c.coop + (k.coop || 0), friction: c.friction + (k.friction || 0) }, src);
   }
   function seedTies(D) {
     var db = D.db, acc = accounts(db);
     (D.rels() || []).forEach(function (r) {
-      if (!acc.has(r.a) || !acc.has(r.b) || r.a === r.b || tie(db, r.a, r.b)) return;
+      if (!acc.has(r.a) || !acc.has(r.b) || r.a === r.b) return;
+      const previous=tie(db,r.a,r.b);
+      if(previous && !mayBeMeeting(previous))return;
       var d = String(r.desc || '');
-      putTie(D, r.a, r.b, { follow: 1, fam: 0.6, trust: TRUST.test(d) ? 0.75 : 0.5, coop: 0.2, friction: FRICTION.test(d) ? 0.3 : 0, note: d }, 'relations');
+      putTie(D, r.a, r.b, { follow: 1, fam: Math.max(.6,previous?.fam||0), trust: TRUST.test(d) ? 0.75 : 0.5, coop: Math.max(.2,previous?.coop||0), friction: FRICTION.test(d) ? 0.3 : 0, note: d }, 'relations');
     });
     (D.worldFriends() || []).forEach(function (f) {
       if (!acc.has(f.a) || !acc.has(f.b)) return;
@@ -421,7 +424,7 @@
       [[f.a, f.b], [f.b, f.a]].forEach(function (p) {
         var c = tie(db, p[0], p[1]);
         if (!c) putTie(D, p[0], p[1], { follow: 1, fam: fam, trust: 0.4, coop: 0.3, note: '在世界頻道認識的朋友' }, 'world');
-        else if (c.fam < fam) putTie(D, p[0], p[1], { fam: fam, follow: 1 }, 'world');
+        else if (c.fam < fam || mayBeMeeting(c)) putTie(D, p[0], p[1], { fam: Math.max(fam,c.fam), follow: 1 }, 'world');
       });
     });
     acc.forEach(function (a) {
@@ -997,7 +1000,7 @@
       if(!acceptedAt(D,peer,{id:v.id,ver:v.ver,at:Number(other.arrived_at),until:Number(other.until_at)}))continue;
       for(const [a,b] of [[id,peer],[peer,id]]) {
         db.run("UPDATE an_visits SET peer=? WHERE event=? AND ver=? AND account=? AND peer IS NULL",b,v.id,v.ver,a);
-        bump(D,a,b,{fam:.01,coop:.01});
+        bump(D,a,b,{fam:.01,coop:.01},'meeting');
         log(D,a,'event_meet',b,v.id);
       }
       break;
@@ -1386,31 +1389,109 @@
     return v;
   }
   var COMM_ACT = { join: 1, leave: 1, post: 1 };
-  // 「最近」只顯示仍可見的活動。共同出席的對方被封鎖、退社或移除時不帶出名字或代號。
+  // 公開頁和手機都回到原活動查證。關係分數留在存檔，不能單憑分數推論現在可以公開誰。
   const JOURNAL_EVENT=new Set(['event_decision','event_visit','event_meet','check_in']);
-  function eventJournal(D,actor,r,acc,blocked) {
-    const db=D.db;
-    const meeting=r.act==='event_meet', key=meeting ? r.note : r.target;
-    if(!key || blocked[actor] || (meeting && (blocked[r.target] || !acc.get(r.target)?.active)))return null;
-    const e=db.get("SELECT e.id,e.community,e.ver,e.title,e.src FROM an_events e "+
-      "JOIN an_posts p ON p.event=e.id AND p.id=e.ref AND p.vis='public' AND p.deleted=0 "+
-      "WHERE e.id=? AND e.spread<>2",key);
-    if(!e)return null;
-    if(e.src==='city' && actor!==ME) {
-      const c=cfg(db);
-      const visible=id=>c.worldSince>0 && allowed(D,db.get(
-        "SELECT a.id,a.active,a.ai,a.mine FROM an_accounts a JOIN an_visits v ON v.account=a.id "+
-        "WHERE a.id=? AND a.mine=1 AND v.event=? AND v.ver=? AND v.source='rule' AND v.arrived_at>=? AND v.until_at<=?",
-        id,e.id,e.ver,c.worldSince,D.now()),'world');
-      if(!c.worldActors || !current(D) || typeof D.allowed!=='function' || !visible(actor) || (meeting && !visible(r.target)))return null;
+  const PEER_JOIN=" LEFT JOIN an_visits z ON z.event=v.event AND z.ver=v.ver AND z.account=v.peer AND z.peer=v.account "+
+    "AND z.source='rule' AND v.source='rule' AND z.account<>v.account "+
+    "AND z.arrived_at<z.until_at AND v.arrived_at<v.until_at AND z.arrived_at<v.until_at AND v.arrived_at<z.until_at "+
+    "LEFT JOIN an_communities h ON e.community=h.id AND h.archived_at IS NULL "+
+    "LEFT JOIN an_members u ON u.community=h.id AND u.account='me' "+
+    "LEFT JOIN an_members m ON m.community=h.id AND m.account=v.account "+
+    "LEFT JOIN an_members f ON f.community=h.id AND f.account=z.account ";
+  // 舊存檔：每次相遇同時增加 .01 的熟悉和合作。另有互動、主動追蹤或已有設定的關係獨立保留。
+  function mayBeMeeting(t) {
+    return t.src==='meeting' || (t.src==='interact' && !t.follow && !t.note && !t.trust && !t.friction &&
+      t.fam>0 && Math.abs(t.fam-t.coop)<1e-8);
+  }
+  function encounterView(D,actor,blocked,phone=false) {
+    const db=D.db,id=actor.id,now=D.now(),c=cfg(db),checks=new Map();
+    const session=typeof D.current==='function' && current(D) && typeof D.allowed==='function';
+    function permit(a,kind) {
+      if(!a?.active || !a.mine || !a.ai || blocked[a.id])return false;
+      // 公開社團歷史可留在個人頁。手機新增的聯絡人只接受本次授權期間內的相遇。
+      if(kind==='event' && !phone)return true;
+      if(!session)return false;
+      const key=kind+':'+a.id;
+      if(!checks.has(key))checks.set(key,allowed(D,a,kind));
+      return checks.get(key);
     }
-    const inClub=id=>!e.community || db.get('SELECT 1 FROM an_members m JOIN an_communities c ON c.id=m.community '+
-      'WHERE m.community=? AND m.account=? AND m.created_at<=? AND c.archived_at IS NULL',e.community,id,r.created_at);
-    if(!inClub(ME) || !inClub(actor) || (meeting && !inClub(r.target)))return null;
-    const v=r.act==='event_decision' ? null : db.get("SELECT * FROM an_visits WHERE event=? AND ver=? AND account=?",e.id,e.ver,actor);
-    if(r.act!=='event_decision' && (!v || (meeting && v.peer!==r.target)))return null;
-    return {act:r.act,at:Number(v?.arrived_at||r.created_at),target:meeting ? view(acc.get(r.target)) : null,
-      note:'「'+clip(e.title,40)+'」'+(r.act==='event_decision'?' · '+clip(r.note,30):'')};
+    const world=c.worldActors && c.worldSince>0 && permit(actor,'world') ? c.worldSince : null;
+    const club=(!phone || (c.participate && c.participateSince>0)) && permit(actor,'event') ? (phone?c.participateSince:0) : null;
+    function pairs(ids) {
+      if(ids && !ids.length || phone && world==null && club==null)return new Map();
+      // 聚合後每位只取一列，舊版關係的計數包含事後撤下的活動，但這些活動不能成為可見依據。
+      const marks=ids ? ' AND v.peer IN ('+ids.map(()=>'?').join(',')+')' : '';
+      const rows=qa(db,"SELECT v.peer,COUNT(*) AS n,"+
+        "MAX(CASE WHEN p.id IS NOT NULL AND z.account IS NOT NULL AND MAX(z.until_at,v.until_at)<=? AND e.src='city' "+
+        "AND MIN(v.arrived_at,z.arrived_at)>=? THEN v.arrived_at END) AS city,"+
+        "MAX(CASE WHEN p.id IS NOT NULL AND z.account IS NOT NULL AND MAX(z.until_at,v.until_at)<=? AND e.src='user' "+
+        "AND MIN(v.arrived_at,z.arrived_at)>=MAX(?,m.created_at,u.created_at,f.created_at) THEN v.arrived_at END) AS club "+
+        "FROM an_visits v LEFT JOIN an_events e ON e.id=v.event AND e.ver=v.ver AND e.spread<>2 "+
+        "LEFT JOIN an_posts p ON p.id=e.ref AND p.event=e.id AND p.vis='public' AND p.deleted=0 "+PEER_JOIN+
+        "WHERE v.account=? AND v.peer IS NOT NULL "+marks+" GROUP BY v.peer "+
+        (phone?"HAVING city IS NOT NULL OR club IS NOT NULL ORDER BY MAX(COALESCE(city,0),COALESCE(club,0)) DESC,v.peer LIMIT 32":""),
+        [now,world,now,club,id,...(ids||[])]);
+      return new Map(rows.map(r=>[r.peer,r]));
+    }
+    function visible(r,a) {
+      return (r?.city && permit(a,'world')) || (r?.club && permit(a,'event'));
+    }
+    function ties(rows,acc) {
+      const evidence=pairs(rows.filter(mayBeMeeting).map(t=>t.b));
+      return rows.filter(t=>{
+        const peer=acc.get(t.b),r=evidence.get(t.b);
+        if(blocked[id] || blocked[t.b] || !peer?.active)return false;
+        const only=t.src==='meeting' || (r && Math.abs(Math.min(1,r.n*.01)-t.fam)<1e-8);
+        return !only || visible(r,peer);
+      });
+    }
+    function journal(entries,acc) {
+      const key=r=>r.act==='event_meet'?r.note:r.target;
+      const keys=Array.from(new Set(entries.filter(r=>JOURNAL_EVENT.has(r.act)).map(key).filter(Boolean)));
+      if(!keys.length || blocked[id])return ()=>null;
+      const rows=qa(db,"SELECT e.id,e.title,e.src,e.community,v.peer,v.arrived_at,v.until_at,v.source,"+
+        "z.arrived_at AS other_at,z.until_at AS other_end,u.created_at AS joined,"+
+        "f.created_at AS other_member,"+
+        "(SELECT b.created_at FROM an_members b WHERE b.community=h.id AND b.account=?) AS decided "+
+        "FROM an_events e JOIN an_posts p ON p.id=e.ref AND p.event=e.id AND p.vis='public' AND p.deleted=0 "+
+        "LEFT JOIN an_visits v ON v.event=e.id AND v.ver=e.ver AND v.account=? "+PEER_JOIN+
+        "WHERE e.spread<>2 AND e.id IN ("+keys.map(()=>'?').join(',')+")",[id,id,...keys]);
+      const events=new Map(rows.map(r=>[r.id,r]));
+      return r=>{
+        const e=events.get(key(r)),meet=r.act==='event_meet',decision=r.act==='event_decision';
+        if(!e || (!decision && (e.arrived_at==null || e.arrived_at>now || id!==ME && e.until_at>now)))return null;
+        const peer=meet && acc.get(r.target);
+        if(meet && (!peer?.active || blocked[r.target] || e.peer!==r.target || e.other_at==null || e.other_end>now))return null;
+        if(e.src==='city' && id!==ME && (!world || e.source!=='rule' || e.arrived_at<world ||
+            (meet && (e.other_at<world || !permit(peer,'world')))))return null;
+        if(e.community){
+          const at=decision?r.created_at:e.arrived_at;
+          if(e.joined==null || e.joined>at || e.decided==null || e.decided>at ||
+            (meet && (e.other_member==null || e.other_member>e.other_at || e.joined>e.other_at)))return null;
+        }
+        return {act:r.act,at:Number(e.arrived_at||r.created_at),target:meet?view(peer):null,
+          note:'「'+clip(e.title,40)+'」'+(decision?' · '+clip(r.note,30):'')};
+      };
+    }
+    return {pairs,visible,ties,journal};
+  }
+  // 手機端只取曾確實相遇的角色鍵，再由手機檢查雙方的通訊設定。
+  // 不用 migrate 或 sync，尚未啟用 ANGEL.NET 的舊存檔只會得到空清單。
+  function phonePeers(D,id) {
+    const db=D.db;
+    if(typeof D.current!=='function' || !current(D) || typeof D.allowed!=='function')return [];
+    const tables=db.get("SELECT COUNT(*) n FROM sqlite_master WHERE type='table' AND name IN "+
+      "('an_visits','an_events','an_accounts','an_members','an_communities','an_blocks','an_posts')");
+    if(Number(tables.n)!==7)return [];
+    const actor=db.get("SELECT id,ai,mine,active FROM an_accounts WHERE id=? AND active=1 AND ai=1 AND mine=1 "+
+      "AND NOT EXISTS(SELECT 1 FROM an_blocks WHERE target=?)",id,id);
+    if(!actor)return [];
+    const context=encounterView(D,actor,Object.create(null),true),rows=context.pairs();
+    if(!rows.size)return [];
+    const peers=qa(db,"SELECT id,ai,mine,active FROM an_accounts a WHERE id IN ("+Array(rows.size).fill('?').join(',')+
+      ") AND active=1 AND ai=1 AND mine=1 AND NOT EXISTS(SELECT 1 FROM an_blocks b WHERE b.target=a.id)",[...rows.keys()]);
+    const permitted=new Map(peers.map(a=>[a.id,a]));
+    return [...rows.keys()].filter(k=>context.visible(rows.get(k),permitted.get(k)));
   }
   function account(D, id) {
     var db = migrate(D.db), a = db.get('SELECT * FROM an_accounts WHERE id = ?', id);
@@ -1427,13 +1508,14 @@
     const acc = keyed(db,'an_accounts',ties.map(t=>t.b).concat(entries.map(e=>e.target)));
     // 加入、退出、在社群發文的 target 是社群 id，不在 an_accounts 裡：另外查社群名字
     const grp = keyed(db,'an_communities',entries.filter(e=>COMM_ACT[e.act] && !acc.has(e.target)).map(e=>e.target));
-    v.ties = ties.filter(function (t) { return !b[id] && !b[t.b] && acc.get(t.b)?.active; }).map(function (t) {
+    const history=encounterView(D,a,b), eventJournal=history.journal(entries,acc);
+    v.ties = history.ties(ties,acc).map(function (t) {
       return { who: view(acc.get(t.b)), fam: +t.fam.toFixed(2), trust: +t.trust.toFixed(2), coop: +t.coop.toFixed(2), friction: +t.friction.toFixed(2), note: t.note, follow: !!t.follow };
     });
     var toMe = tie(db, id, ME);
     v.toMe = toMe ? { fam: +toMe.fam.toFixed(2), trust: +toMe.trust.toFixed(2), follow: !!toMe.follow } : null;
     v.log = entries.map(function (r) {
-      if(JOURNAL_EVENT.has(r.act))return eventJournal(D,id,r,acc,b);
+      if(JOURNAL_EVENT.has(r.act))return eventJournal(r);
       var t = r.target && acc.get(r.target), g = !t && r.target && COMM_ACT[r.act] && grp.get(r.target);
       var o = { act: r.act, note: r.note, at: Number(r.created_at), target: t ? view(t) : g ? { kind: 'community', id: g.id, name: g.name } : null };
       // 加入／退出的社群已經不在了（例如回滾後）：照實說，不要冒充「加入 ANGEL.NET」
@@ -2912,7 +2994,7 @@
     event: eventOf, rsvp: rsvp, reschedule: reschedule, eventNotices: eventNotices, eventReminders: eventReminders, tellEvent: tellEvent, REMIND_LEAD: REMIND_LEAD, RSVP_AHEAD: RSVP_AHEAD,
     // 社團（K1）：你建立的社團（建立、編輯、邀請角色、封存／恢復）；遷移步驟 an:mig:clubs
     createClub: createClub, editClub: editClub, archiveClub: archiveClub, CLUB_LIM: CLUB_LIM, AUTO_MAX: AUTO_MAX, remove: remove, react: react, comment: comment, favs: favs,
-    follow: follow, block: block, exportAll: exportAll, ctxFor: ctxFor,
+    follow: follow, block: block, phonePeers:phonePeers, exportAll: exportAll, ctxFor: ctxFor,
     // 要寫的格子（N8）：之後的直播、電台、社團、讀書會只登記自己的種類（優先序、每天上限、plan、put），不改 planSlots
     slotKind: function (name, o) { return slotKind(name, o, false); }, slotKinds: slotKinds, SLOTS: SLOTS,
     space: space, spaceView: spaceView, setSpace: setSpace, importLegacy: importLegacy, rollbackSpace: rollbackSpace, PALETTES: PALETTES,

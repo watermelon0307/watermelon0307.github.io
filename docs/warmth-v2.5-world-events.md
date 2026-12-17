@@ -16,6 +16,12 @@
 - 同一時段實際相遇的兩名角色才會各自留下共同經歷。聊天只在現有社群脈絡權限開啟時讀得到仍可見的近期事件。關閉角色參與、封鎖或撤回授權後，不再公開該角色的出席姓名或使用尚未結算的票。已公開的結局保留。關閉動態世界事件也會關閉角色參與，重新啟用時須重新選擇。
 - 每個本機日最多建立一場，與上一場預告至少相隔 6 小時。關掉分頁後沒有常駐服務。長時間離線再回來，最多結算上一場和開啟今天的一場。最終以實際完成的生活步驟為準，不重播錯過的日期或主動催促玩家回來。
 
+## 主頁與手機
+
+網頁版本 `2026-12-17-v1524-contacts1` 起，角色主頁的「TA 的關係」和「最近」也會核對最新的活動版本、公開貼文、雙向出席和目前的授權。僅在世界事件相遇的兩人，撤權後不再公開彼此的名字。重新開啟時只採用新授權期間的活動。既有好友、設定的關係與獨立互動不受此操作影響。
+
+社團的公開歷史沿用原規則，關閉參與只停止後續活動。退社、封存、封鎖或活動失效後，不再顯示單憑該次相遇建立的關聯。手機的[聯絡人](warmth-v3.0-phone.md)只使用目前同意期間內的相遇。兩處都保留本機出席歷史，匯出和還原後也會重新核對可見性。
+
 ## 實作和驗收
 
 `an_world` 連結上一章、分支和結局。`an_events`、`an_rsvp`、`an_visits`、`an_log` 共用事件、表態、出席和共同經歷。`an_posts` 中的原新聞直接更新。向外送出的刷新訊號只標示模組，沒有原文和個人資料。世界規則不呼叫模型，ANGEL.NET 其他已獲授權的生成仍由原有配額管理。
@@ -27,6 +33,8 @@ node tools/check/angel-world.test.mjs
 node tools/check/angel-world.e2e.mjs
 ANGEL_DESKTOP=1 node tools/check/angel-world.e2e.mjs
 node tools/check/angel-events.test.mjs
+node tools/check/angel-contacts.e2e.mjs
+PHONE_DESKTOP=1 node tools/check/angel-contacts.e2e.mjs
 node tools/check/agenda.e2e.mjs
 node tools/device-test/run.js angel angel-nav angel-room angel-fm
 ```

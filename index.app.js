@@ -35349,6 +35349,8 @@ function sc(e, A, t, batchReview=false) {
   if (s || (t.name!==undefined && t.name!==i.name) || n.persona!==i.data.persona ||
     n.sandbox!==i.data.sandbox || (t.data && ["rel","blocked","blockedMe"].some(k=>Object.hasOwn(t.data,k)) &&
       ywRelOf(e,i).group!==ywRelOf(e,{data:n}).group)) ywGuestChanged(e,A);
+  if (s || (t.name!==undefined && t.name!==i.name) || t.data && ["rel","blocked","blockedMe","proactiveOff","autoOff","emotion","growth","sandbox"].some(k=>
+    Object.hasOwn(t.data,k) && JSON.stringify(i.data[k])!==JSON.stringify(n[k]))) ywContactsChanged(e);
   if (!batchReview && (s || t.data && ["rel","blocked","blockedMe","proactiveOff","proactiveCallOff","proactiveDailyCap","activeness","autoOff","quietOff","emotion","sandbox","privacyLock","timezone","routine","occupation","persona","background","likes","district"].some(k=>Object.hasOwn(t.data,k)))) ywReviewContacts(e,A);
   return s && hg(t.kind) && h7(e, A), (t.data?.activeness !== void 0 || t.data?.personality || s && hg(i.kind)) && ur(e, A), zA(e.db, A);
 }
@@ -37604,6 +37606,90 @@ function _kA(e, A, t) {
 // 每一塊記 src（'ai'／'template'）、why（no-model／failed）；track 記寫的時候是戀愛線還是親情線（相冊用來分開「偷拍你」）。
 // 範本只留在快取裡，不給畫面（zkA、qkA、PkA、相冊都會濾掉）。opt.regen（「重試」）：只重寫還是範本的那幾塊，'ai' 的不動；
 // 同一位角色同一天同時只跑一次。舊快取沒有 src 的，ywTpExtraSrc 用同樣的種子重算範本比對。
+// 聯絡人與 App 紀錄共用手機鎖。只讀取本機已經存在的關係與活動，
+// 不會開起其他 App、產生日程或對話，也不會把點閱動作寫回角色生活。
+function ywTpDirectory(A,id,mode) {
+  const db=A.db, ch=zA(db,id);
+  if(!ch)return [{error:"找不到這位角色"},404];
+  if(!ywMemoryReady(A,id))return [{error:"目前的存檔已變更，請重新開啟手機"},409];
+  const privacy=ac(A,id,"phone");
+  if(privacy.locked)return [{locked:true,privacy},200];
+  const contacts=mode==="contacts", gate=key=>!pi(ch) || QS(key,bg(A,ch,true,false).stage,true);
+  if(contacts && !gate("chatlog"))return [{gate:{feature:"chatlog",hint:mQ("chatlog",wi(A,ch))}},200];
+  const visible=who=>{
+    if(!Ib(who))return false;
+    const rel=ywRelOf(A,who);
+    return rel.group && !rel.paused && !rel.hidden && !rel.muted;
+  };
+  const empty=contacts?{contacts:[]}:{items:[]};
+  if(!visible(ch))return [empty,200];
+  const tables=new Set(db.all("SELECT name FROM sqlite_master WHERE type='table' AND name IN "+
+    "('social_friends','an_accounts','an_blocks','an_posts')").map(r=>r.name));
+  const blocks=tables.has("an_blocks");
+  if(blocks && db.get("SELECT 1 FROM an_blocks WHERE target=?",id))return [empty,200];
+  const valid=id=>typeof id==="string" && id.length>0 && id.length<=120;
+  if(contacts){
+    const sources=new Map();
+    function add(peer,source) {
+      if(valid(peer) && peer!==id && !sources.has(peer))sources.set(peer,source);
+    }
+    if(tables.has("social_friends")){
+      for(const r of db.all("SELECT a,b FROM social_friends WHERE status='friends' AND (a=? OR b=?) "+
+          "ORDER BY updated_at DESC,a,b LIMIT 32",id,id))add(r.a===id?r.b:r.a,"friend");
+    }
+    const relations=db.all("SELECT b,description FROM relations WHERE a=? ORDER BY b LIMIT 32",id);
+    for(const r of relations)add(r.b,"relation");
+    for(const peer of globalThis.YWAngel?.phonePeers?.(ywEventBridge(A),id)||[])add(peer,"meeting");
+    if(!sources.size)return [empty,200];
+    const peers=db.all("SELECT id,name,data,kind FROM characters c WHERE c.id IN (SELECT value FROM json_each(?))"+
+      (blocks?" AND NOT EXISTS(SELECT 1 FROM an_blocks b WHERE b.target=c.id)":"")+
+      (tables.has("an_accounts")?" AND NOT EXISTS(SELECT 1 FROM an_accounts a WHERE a.id=c.id AND a.active=0)":""),
+      JSON.stringify([...sources.keys()]));
+    const allowed=new Map();
+    for(const row of peers){
+      const peer=Q7(row);
+      if(!visible(peer))continue;
+      const desc=relations.find(x=>x.b===peer.id)?.description;
+      if(desc && (ch.data.familyLock || peer.data.familyLock) && (u7(desc) || ywKinRomRe.test(desc)))continue;
+      allowed.set(peer.id,peer.name);
+    }
+    const items=[];
+    for(const [peer,source] of sources){
+      if(allowed.has(peer))items.push({name:allowed.get(peer),source});
+      if(items.length===32)break;
+    }
+    return [{contacts:items},200];
+  }
+  // 依本地曆日（今天及前六天），不將存取時間、範本或角色未曾參與的排程算成 App 使用。
+  const date=A.now(), now=date.getTime(), start=new Date(now);
+  start.setHours(0,0,0,0);start.setDate(start.getDate()-6);
+  const since=start.getTime(),items=[];
+  function record(app,at) {
+    if(Number.isSafeInteger(at) && at>=since && at<=now)items.push({app,at});
+  }
+  if(gate("feed") && !ywRelFeedOff(A,ch) && !ywHidAuth(A,[id]).has(id)){
+    const TP=globalThis.YWTaPhone, shown=TP.postShownSql(!!ch.data.sandbox);
+    for(const row of db.all("SELECT created_at FROM posts WHERE author_id=? AND author_type='character' "+
+        "AND created_at BETWEEN ? AND ? AND "+shown.sql+" ORDER BY created_at DESC,id DESC LIMIT 32",id,since,now,...shown.args))
+      record("moments",row.created_at);
+    if(blocks && tables.has("an_posts") && tables.has("an_accounts") && globalThis.YWAngel){
+      for(const row of db.all("SELECT p.created_at,p.author,p.kind,p.vis,p.gen FROM an_posts p "+
+          "JOIN an_accounts a ON p.author=a.id AND a.active=1 AND a.mine=1 AND a.ai=1 "+
+          "WHERE p.author=? AND p.vis='public' AND p.deleted=0 AND p.kind<>'story' AND p.gen IN ('ai','sys') "+
+          "AND p.created_at BETWEEN ? AND ? ORDER BY p.created_at DESC,p.id DESC LIMIT 32",id,since,now)){
+        if(TP.angelShown(row,globalThis.YWAngel))record("angel",row.created_at);
+      }
+    }
+  }
+  if(gate("music") && ywRelOf(A,ch).dm){
+    const conv=_1(A,id), settings=conv && db.get("SELECT settings FROM conversations WHERE id=?",conv);
+    const history=settings && st(settings.settings,{})?.listenHist;
+    if(Array.isArray(history))for(const h of history){
+      if(Array.isArray(h?.songs) && h.songs.some(x=>typeof x==="string" && x.trim()))record("music",h.at);
+    }
+  }
+  return [{items:items.sort((a,b)=>b.at-a.at).slice(0,32)},200];
+}
 // TA 的手機「動態」（GET /api/characters/:id/phone/feed?src=moments|angel(&before=&beforeId=)）→ [回應, 狀態碼]。
 // 順序：找不到角色 → 隱私鎖（手機上鎖就只回 locked，不讀任何貼文）→ 養成門檻（WE.feed）→ 讀貼文。tools/device-test/taphone.test.js 直接跑這一段。
 // 朋友圈：跟 rtA 同一套（ywFeedCursor＋ywVisiblePosts，封鎖規則照舊），多一個條件只讀模型寫的。沒接上 AI 時的範本（posts.gen='mock'，
@@ -47887,6 +47973,18 @@ function ywCalendarChanged(ctx) {
   try { if (ywBurstCurrent(ctx)) ctx.bus?.publish({ type: "refresh", scope: "life:calendar" }); }
   catch { /* 訂閱端失效不能令已提交的寫入重試 */ }
 }
+const ywContactsQueued=new WeakSet();
+function ywContactsChanged(ctx) {
+  if(!ctx?.db || !ctx.bus || ywContactsQueued.has(ctx.db))return;
+  const db=ctx.db, epoch=Go(ctx);
+  ywContactsQueued.add(db);
+  queueMicrotask(()=>{
+    ywContactsQueued.delete(db);
+    try {
+      if(ctx.db===db && Go(ctx)===epoch && ywBurstCurrent(ctx))ctx.bus.publish({type:"refresh",scope:"an:contacts"});
+    } catch { /* 交易已結束，等待下次開啟讀取。 */ }
+  });
+}
 function ywWorldChanged(ctx,world,force=false) {
   if (!world?.opened && !world?.closed && !force) return;
   if (!ywBurstCurrent(ctx)) return;
@@ -47903,7 +48001,12 @@ function ywAnApp(e) {
       if (response?.ok && D.current() && (
         (c.req.method === "POST" && /^\/api\/an\/(event\/[^/]+\/(time|checkin|rsvp)|community\/[^/]+\/(join|edit|archive))$/.test(c.req.path)) ||
         (c.req.method === "DELETE" && /^\/api\/an\/post\/[^/]+$/.test(c.req.path))
-      )) ywCalendarChanged(A);
+      )) {
+        ywCalendarChanged(A);
+        // 變更社團、活動或刪文可能讓相遇失去依據。通知只含模組，沒有角色及活動資料。
+        ywContactsChanged(A);
+      } else if (response?.ok && D.current() && c.req.method==="POST" && c.req.path==="/api/an/block")
+        ywContactsChanged(A);
       return response;
     } catch (er) {
       return console.error("[angel2]", er), c.json({ error: "ANGEL.NET 暫時出了點問題，等一下再試" }, 500);
@@ -48035,7 +48138,7 @@ function ywAnApp(e) {
       try { if(settings.world && N.advanceWorld)step=D.db.tx(()=>N.advanceWorld(D)); }
       catch(err) { console.warn("[world] update deferred",err?.name); }
       if(D.current())ywWorldChanged(A,step,true);
-    }
+    } else if(p && ["freq","participate","quiet"].some(key=>Object.hasOwn(p,key)) && D.current())ywContactsChanged(A);
     return c.json(settings);
   }));
   t.post("/api/an/world/advance", wrap((c,N,D)=>{
@@ -52012,7 +52115,13 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     return c.json({ today: { date: m.date, src: m.src, why: m.src === "ai" ? "" : m.why || "template", playlist: TP.publicDay(m, m.src).playlist }, ...r, ai: A.llm.get({ characterId: id }).name !== "mock", retry: TP.retryState(A.db, id, today) });
   }), /* TA 的手機（2026-12-17）：行事曆（一個月份裡真的發生、真的約好的事，唯讀，不替未來先編行程）、
      動態（朋友圈和 ANGEL.NET 裡 TA 自己的貼文；朋友圈照封鎖規則 rtA，ANGEL.NET 照它自己的 feed 和 genLabel）。都先過隱私鎖再過養成階段 */
-  i.get("/api/characters/:id/phone/calendar", (c) => {
+  i.get("/api/characters/:id/phone/contacts", (c)=>{
+    const [body,status]=ywTpDirectory(A,c.req.param("id"),"contacts");
+    return c.json(body,status);
+  }), i.get("/api/characters/:id/phone/activity", (c)=>{
+    const [body,status]=ywTpDirectory(A,c.req.param("id"),"activity");
+    return c.json(body,status);
+  }), i.get("/api/characters/:id/phone/calendar", (c) => {
     const [body, status] = ywTpCalendar(A, c.req.param("id"), (k) => c.req.query(k));
     return c.json(body, status);
   }), i.get("/api/characters/:id/phone/feed", (c) => {

@@ -13,6 +13,8 @@
                                              跟 TA 有關的讀共用的行事曆（/api/life/calendar 的 char=TA）；你自己記的待辦要你開著
                                              「讓 TA 知道你的行程」才列（share.todos）。closed.schedule＝TA 的行程還看不到（寫「TA 沒有公開」）。
                                              唯讀；不替還沒到的日子先編行程。together＝你在「綁定」選的在一起那天（只存在這台裝置）
+     GET  /api/characters/:id/phone/contacts  已確認的聯絡人，不傳送聊天紀錄
+     GET  /api/characters/:id/phone/activity  最近七天的發文和一起聽，只取類別與時間
      GET  /api/characters/:id/phone/feed?src=moments|angel(&before=&beforeId=)
                                              動態：TA 在朋友圈（照封鎖規則）和 ANGEL.NET 發的公開貼文；看不到時給原因（不是錯誤）。
                                              沒接上 AI 時的範本不列出（hidden＝有幾則）；ANGEL.NET 只列公開（vis='public'）的。
@@ -79,6 +81,7 @@
   var AL = null;   // 相冊：{ items, next, busy, loaded, err, bad, canTake, take, conv, gate, tk }
   var MU = null;   // 音樂：{ r, err, tab }
   var CAL = null;  // 行事曆：{ m:{ 'YYYY-MM': 回應 }, busy, err, view:'week'|'month', sel, mon, today, conv, diary, gate }
+  var directory = null;
   var FD = null;   // 動態：{ tab:'moments'|'angel', d:{ moments, angel }, busy, err, bad }
   var RB = '';     // 正在「重試」的那一塊（block＋日期），同一塊不會同時送兩次
   var AIOK = null, RT = null;   // 現在有沒有接上 AI、今天還能重試幾次：每次讀到後端的回應就更新
@@ -117,7 +120,7 @@
     Object.keys(IMG).forEach(function (key) { URL.revokeObjectURL(IMG[key]); });
     IMG = {}; UPQ = {};
     ask = { busy: false, reply: '', notice: '', target: '' };
-    ch = P = X = D = AL = MU = CAL = FD = RT = AIOK = sub = null;
+    ch = P = X = D = AL = MU = CAL = FD = directory = RT = AIOK = sub = null;
     xBusy = mBusy = false;
     app = hint = err = RB = '';
     view.replaceChildren(); titleEl.textContent = 'TA 的手機'; subEl.textContent = '';
@@ -241,7 +244,7 @@
     var w = Math.max(1, Math.min(13, Math.round((Number(v) || 0) / 100 * 13)));
     return '<svg class="batt' + (v <= 20 ? ' low' : '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + IC.batt + '"/><rect x="5" y="9.5" width="' + w + '" height="5" rx="1"/></svg>';
   }
-  function appLabel(id) { var a = P && P.apps ? P.apps.filter(function (x) { return x.id === id; })[0] : null; return a ? a.label : ''; }
+  function appLabel(id) { if (id === 'directory') return '聯絡人與紀錄'; var a = P && P.apps ? P.apps.filter(function (x) { return x.id === id; })[0] : null; return a ? a.label : ''; }
 
   function body() {
     if (err) return '<div class="tp-center"><p>打不開 ' + esc(name()) + ' 的手機。</p><p class="tp-sub">' + esc(err) + '</p><button type="button" class="tp-pbtn" data-a="retry">再試一次</button></div>';
@@ -323,6 +326,7 @@
     if (app === 'music') return musicBody();
     if (app === 'calendar') return calendarBody();
     if (app === 'feed') return feedBody();
+    if (app === 'directory') return directoryBody();
     if (app === 'diary') return diaryBody();
     if (!X) return empty('讀取中…');
     if (X.failed) return '<div class="tp-pad"><p class="tp-sub">讀不到 ' + esc(name()) + ' 手機裡的這些資料。</p><button type="button" class="tp-pbtn pri" data-a="xreload">再讀一次</button></div>';
@@ -937,6 +941,54 @@
     }, function (e) { if (D) D.busy = false; toast((e && e.message) || '沒有送出去'); paint(); });
   }
 
+  // 聯絡人只提供稱呼和來處。切換分頁後不快取上一頁的記錄。
+  function openDirectory(which) {
+    if (!P || P.privacy.locked || expired()) return;
+    stopSong();
+    app = 'directory'; sub = null;
+    var request = directory = { mode: which === 'activity' ? 'activity' : 'contacts', result: null };
+    paint();
+    var screen = $('#tpbody'); if (screen) screen.scrollTop = 0;
+    if (!watching) return;
+    receive(api(cpath('/phone/' + request.mode)), function (value) {
+      if (request !== directory || app !== 'directory') return;
+      if (!value || value.locked) { changed(); return; }
+      request.result = value;
+      paint();
+    }, function () {
+      if (request !== directory || app !== 'directory') return;
+      request.failed = true;
+      paint();
+    });
+  }
+  function directoryBody() {
+    var mode = directory && directory.mode || 'contacts', data = directory && directory.result;
+    var h = '<div class="tp-tabs two" role="tablist" aria-label="手機紀錄">' + [['contacts','聯絡人'],['activity','App 紀錄']].map(function (tab) {
+      var on = mode === tab[0];
+      return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') +
+        '" data-a="directory" data-t="' + tab[0] + '">' + tab[1] + '</button>';
+    }).join('') + '</div>';
+    if (directory && directory.failed) return h + empty('這次沒有讀到資料。') +
+      '<div class="tp-pad"><button type="button" class="tp-pbtn" data-a="directory" data-t="' + mode + '">重試</button></div>';
+    if (!data) return h + empty('讀取中…');
+    if (data.gate) return h + empty(data.gate.hint || '現在還看不到。');
+    if (mode === 'contacts') {
+      var labels = { friend:'已確認的好友', relation:'角色關係', meeting:'曾在活動中相遇' };
+      if (!data.contacts.length) return h + empty('目前沒有可顯示的聯絡人。');
+      return h + srcLine('sys', '好友、角色關係與可查看的活動相遇，最多列出 32 位。') +
+        '<div class="tp-memos">' + data.contacts.map(function (contact) {
+          return '<article><b>' + esc(contact.name) + '</b><p>' + esc(labels[contact.source] || '') + '</p></article>';
+        }).join('') + '</div>';
+    }
+    var names = { angel:'ANGEL.NET · 公開發文', moments:'朋友圈 · 發布動態', music:'音樂 · 一起聽' };
+    h += srcLine('sys', '最近 7 天的發文和一起聽紀錄，最多 32 筆。只記錄餘溫內的活動。');
+    if (!data.items.length) return h + empty('這段時間沒有可顯示的 App 紀錄。');
+    return h + '<ol class="tp-tl">' + data.items.map(function (item) {
+      return '<li><span class="t">' + md(item.at) + '</span><div><b>' + esc(names[item.app] || '') +
+        '</b><small>' + hm(item.at) + '</small></div></li>';
+    }).join('') + '</ol>';
+  }
+
   // ---------- 手機下面：互相開放、說明 ----------
   function below() {
     if (!P) return '';
@@ -946,6 +998,8 @@
       out += '<button type="button" class="tp-row" data-a="mutual" role="switch" aria-checked="' + on + '"' + (mBusy ? ' disabled' : '') + '><span><b>互相開放手機</b><small>' + esc(name()) + ' 知道你會看，也不會介意。</small></span><i class="tp-sw' + (on ? ' on' : '') + '" aria-hidden="true"></i></button>';
     }
     if (!P.privacy.locked) {
+      if (!app) out += '<button type="button" class="tp-row" data-a="directory" data-t="contacts"><span><b>聯絡人與 App 紀錄</b>' +
+        '<small>查看角色關係和最近 7 天的活動</small></span>' + svg('chatlog') + '</button>';
       out += '<button type="button" class="tp-row" data-a="revoke" data-t="phone"><span><b>' +
         (P.privacy.enabled ? '結束這次查看' : '將手機上鎖') + '</b><small>下次查看需要重新申請</small></span>' + svg('lock') + '</button>';
       if (app === 'diary' && D && D.list && D.list.privacy && !D.list.privacy.locked) {
@@ -978,7 +1032,7 @@
     paint();
     var b = $('#tpbody'); if (b) b.scrollTop = 0;
   }
-  function home() { stopSong(); app = ''; sub = null; D = null; AL = null; MU = null; CAL = null; FD = null; paint(); }
+  function home() { stopSong(); app = ''; sub = null; D = null; AL = null; MU = null; CAL = null; FD = null; directory = null; paint(); }
   function up() {
     // 從行事曆翻開的日記：「返回」回到行事曆（同一週、同一天）
     if (app === 'diary' && D && D.from === 'calendar' && CAL) { D = null; app = 'calendar'; sub = null; paint(); return; }
@@ -1069,6 +1123,7 @@
     else if (a === 'retry') load();
     else if (a === 'home') home();
     else if (a === 'up') up();
+    else if (a === 'directory') openDirectory(b.getAttribute('data-t'));
     else if (a === 'app') openApp(b.getAttribute('data-id'));
     else if (a === 'sub') { sub = Number(b.getAttribute('data-i')); paint(); var bd = $('#tpbody'); if (bd) bd.scrollTop = 0; }
     else if (a === 'ask') askTA(b.getAttribute('data-t') || 'phone');
@@ -1129,7 +1184,7 @@
       var was = P && P.privacy && P.privacy.locked;
       if (r.privacy.locked) discard();
       P = seen(r);
-      if (r.privacy.locked || (app && !(r.apps || []).some(function (x) { return x.id === app && x.state === 'open'; }))) { stopSong(); app = ''; sub = null; D = null; AL = null; MU = null; CAL = null; FD = null; }
+      if (r.privacy.locked || (app && app !== 'directory' && !(r.apps || []).some(function (x) { return x.id === app && x.state === 'open'; }))) { stopSong(); app = ''; sub = null; D = null; AL = null; MU = null; CAL = null; FD = null; }
       paint();
       if (!r.privacy.locked) {
         X = was ? null : X; xBusy = false; loadExtras();
@@ -1138,6 +1193,7 @@
         // 行事曆、動態：回來時重新讀（約會、提醒、你選的在一起那天、封鎖、新貼文都可能變了），停在原本那一週、那個分頁
         if (app === 'calendar' && CAL) { CAL.m = {}; CAL.err = {}; CAL.gate = null; calNeed(); }
         if (app === 'feed' && FD) openFeed(FD.tab);
+        if (app === 'directory') openDirectory(directory && directory.mode);
       }
     }, function () { discard(); err = '無法確認查看權限，請重試。'; paint(); });
   }
@@ -1147,11 +1203,21 @@
   if (W && W.listenHost) W.listenHost('yw:phone-permission', function (event) {
     if (cid && event.detail === cid && ownerCurrent()) changed();
   });
+  if (W && W.on) W.on(function (event) {
+    if (app !== 'directory' || event?.type !== 'refresh' || !ownerCurrent()) return;
+    if (['an:contacts','an:events','an:world','all','characters','social','feed'].includes(event.scope))
+      openDirectory(directory && directory.mode);
+  });
   if (W && W.onVisibility) W.onVisibility(function (visible) {
     watching = visible;
-    if (!visible) { stopSong(); return; }
+    if (!visible) {
+      stopSong();
+      if (app === 'directory') { directory = {mode:directory && directory.mode}; paint(); }
+      return;
+    }
     if (expired()) return;
     if (pending) load();
+    else if (app === 'directory') openDirectory(directory && directory.mode);
   });
   window.addEventListener('pagehide', function () { discard(); pending = true; });
   window.addEventListener('pageshow', function () { if (pending && ownerCurrent()) load(); });

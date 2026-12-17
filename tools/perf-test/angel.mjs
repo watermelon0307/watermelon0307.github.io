@@ -231,6 +231,10 @@ async function verifyBanner({p,api,f,shot}) {
   await p.evaluate(()=>{
     const db=YWVecMemApp.db, now=Date.now();
     db.tx(()=>{
+      // 自有角色要同時有有效角色檔及發文權限。其餘角色可能已進入休息時段，不能依賴他們幫測試回覆。
+      db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES('e2e_char','測試角色','custom',?,?,?)",
+        JSON.stringify({growth:{enabled:false},persona:'喜歡自然觀察',likes:['散步']}),now,now);
+      db.run("INSERT INTO an_posts(id,author,kind,text,gen,vis,created_at) VALUES('banner_fixture','me','post','今天在河畔看到了兩隻白鷺鷥。','user','public',?)",now);
       db.run("INSERT OR REPLACE INTO an_accounts(id,kind,tag,name,handle,avatar,bio,interests,style,habit,ai,mine,family,active,created_at,updated_at) VALUES('e2e_char','char','你的角色','測試角色','e2echar',NULL,'','[]','','{}',1,1,0,1,?,?)",now,now);
       db.run("INSERT OR REPLACE INTO an_ties(a,b,follow,fam,trust,coop,friction,src,note,updated_at) VALUES('e2e_char','me',1,0.8,0.6,0,0,'bond','',?)",now);
       const s=db.getSetting('an:st',{})||{}; s.syncAt=now; db.setSetting('an:st',s);
@@ -238,7 +242,9 @@ async function verifyBanner({p,api,f,shot}) {
   });
   await f.evaluate(()=>AN.reload(true));
   await f.waitForFunction(()=>!/還沒有可用的模型/.test(document.getElementById('anbanner').textContent));
-  await f.evaluate(()=>AN.tick({force:true}));
+  await f.waitForFunction(()=>!AN.S.ticking);
+  const tick=await f.evaluate(()=>AN.tick({force:true}));
+  assert.ok(calls>0,'額度情境應發出測試請求，這次 '+JSON.stringify({why:tick?.why,slots:tick?.slots,skip:tick==null}));
   await f.waitForFunction(()=>/其他背景工作/.test(document.getElementById('anbanner').textContent),null,{timeout:45000});
   b=await state();
   assert.match(b.text,/角色沒有寫成新內容/);

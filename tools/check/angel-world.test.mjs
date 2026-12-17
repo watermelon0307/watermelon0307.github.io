@@ -205,6 +205,110 @@ test('在場相遇後才增加兩邊合作，撤權後移除角色姓名、最�
   assert.equal(top().id,id);
   assert.equal(count('an_visits'),2);
 });
+test('單純因世界活動認識的角色隨授權隱藏。舊版紀錄、關閉再開、未封鎖的角色都適用',t=>{
+  for(const legacy of [false,true]){
+    const {D,db,env,T,step,set,save,pick,count}=fixture(t);
+    step();env.now=T+H;
+    for(const who of ['r0','r1'])assert.equal(save(who,pick(who).visit),1);
+    if(legacy)db.run("UPDATE an_ties SET src='interact' WHERE a<>'me' AND b<>'me'");
+    const linked=()=>A.account(D,'r0').ties.map(t=>t.who.id);
+    assert.deepEqual(linked(),['r1']);
+    env.denied.add('r1');
+    assert.deepEqual(linked(),[]);
+    env.denied.clear();
+    assert.deepEqual(linked(),['r1']);
+    env.owner=false;
+    assert.deepEqual(linked(),[]);
+    env.owner=true;
+    set({worldActors:false});
+    assert.deepEqual(linked(),[]);
+    assert.deepEqual(A.account(D,'r1').ties,[]);
+    env.now+=H;set({worldActors:true});
+    assert.deepEqual(linked(),[]);
+    assert.equal(count('an_visits'),2);
+    assert.equal(count('an_log',"WHERE act='event_meet'"),2);
+    assert.equal(count('an_ties',"WHERE a<>'me' AND b<>'me'"),2);
+  }
+});
+test('原有關係、不相關的互動及事後建立的好友不因活動撤權被抹去',t=>{
+  const {D,db,env,T,step,set,save,pick}=fixture(t,4);
+  D.rels=()=>[{a:'r0',b:'r1',desc:'同學'}];
+  A.sync(D);
+  step();env.now=T+H;
+  for(const who of ['r0','r1'])assert.equal(save(who,pick(who).visit),1);
+  db.run("INSERT INTO an_ties(a,b,src,fam,coop,updated_at) VALUES('r0','r2','interact',.01,.01,?)",env.now);
+  set({worldActors:false});
+  const a=A.account(D,'r0');
+  assert.deepEqual(a.ties.map(t=>t.who.id),['r1','r2']);
+  assert.equal(a.ties[0].note,'同學');
+  assert.ok(!a.log.some(x=>x.act==='event_meet'));
+  assert.deepEqual(A.account(D,'r1').ties,[]);
+  D.worldFriends=()=>[{a:'r1',b:'r0',points:6}];
+  A.sync(D);
+  assert.deepEqual(A.account(D,'r1').ties.map(t=>t.who.id),['r0']);
+});
+test('缺少對方報到、錯誤的活動版本或撤下的貼文無法顯示相遇',t=>{
+  for(const mode of ['peer','time','version','post']){
+    const {D,db,env,T,step,top,save,pick}=fixture(t);
+    step();env.now=T+H;
+    const id=top().id;
+    for(const who of ['r0','r1'])assert.equal(save(who,pick(who).visit),1);
+    switch(mode){
+      case 'peer':db.run("UPDATE an_visits SET peer=NULL WHERE account='r1'");break;
+      case 'time':db.run("UPDATE an_visits SET arrived_at=until_at WHERE account='r1'");break;
+      case 'version':db.run("UPDATE an_events SET ver=ver+1 WHERE id=?",id);break;
+      case 'post':db.run("UPDATE an_posts SET deleted=1 WHERE event=?",id);break;
+    }
+    const a=A.account(D,'r0');
+    assert.deepEqual(a.ties,[],mode);
+    assert.ok(!a.log.some(r=>r.act==='event_meet'),mode);
+  }
+});
+test('角色手機依本次同意列相遇者，使用唯讀資料庫，重開時不回填',t=>{
+  const {D,env,db,step,T,save,pick,set}=fixture(t,4);
+  step();env.now=T+H;
+  for(const who of ['r0','r1','r2'])assert.equal(save(who,pick(who).visit),1);
+  const peers=()=>A.phonePeers(D,'r0');
+  db.raw.exec('PRAGMA query_only=ON');
+  assert.deepEqual(peers(),['r1']);
+  assert.deepEqual(A.phonePeers(D,'r1'),['r0']);
+  assert.deepEqual(A.phonePeers(D,'r2'),[],'同一場卻沒有實際相遇');
+  assert.deepEqual(A.phonePeers(D,'r3'),[],'只有事前表態');
+  env.owner=false;assert.deepEqual(peers(),[]);
+  env.owner=true;env.denied.add('r0');assert.deepEqual(peers(),[]);
+  env.denied.clear();env.denied.add('r1');assert.deepEqual(peers(),[]);
+  env.denied.clear();assert.deepEqual(peers(),['r1']);
+  assert.deepEqual(A.phonePeers({...D,allowed:undefined},'r0'),[]);
+  db.raw.exec('PRAGMA query_only=OFF');
+  set({world:false});assert.deepEqual(peers(),[]);
+  env.now+=H;set({world:true,worldActors:true});assert.deepEqual(peers(),[]);
+  assert.deepEqual(env.requests,[]);
+});
+test('舊存檔還沒建立出席資料時，查閱手機不新增資料表、不觸發移轉',t=>{
+  const {D,db}=fixture(t);
+  db.raw.exec('DROP TABLE an_visits; PRAGMA query_only=ON');
+  assert.deepEqual(A.phonePeers(D,'r0'),[]);
+  assert.equal(db.get("SELECT COUNT(*) n FROM sqlite_master WHERE name='an_visits'").n,0);
+});
+test('多筆相遇共用查詢，最近 12 筆日誌以外的已確認關係仍有效',t=>{
+  const {D,db,env,T,step,top,save,pick,set}=fixture(t,40);
+  step();env.now=T+H;
+  for (const who of ['r0','r1'])assert.equal(save(who,pick(who).visit),1);
+  const id=top().id;
+  for(let n=0;n<20;n++)db.run("INSERT INTO an_log(id,actor,act,target,note,created_at) VALUES(?,'r0','event_visit',?,'',?)",
+    'log_'+n,id,env.now+n+1);
+  const queries=[], get=db.get,all=db.all;
+  for(const k of ['get','all'])db[k]=function(sql,...args){queries.push(sql);return (k==='get'?get:all).call(this,sql,...args);};
+  try {
+    const a=A.account(D,'r0');
+    assert.equal(a.log.filter(r=>r.act==='event_visit').length,12);
+    assert.equal(a.ties[0].who.id,'r1');
+    const visits=queries.filter(q=>/\b(?:FROM|JOIN) an_visits\b/i.test(q));
+    assert.equal(visits.length,2,JSON.stringify(visits));
+  } finally {db.get=get;db.all=all;}
+  set({worldActors:false});
+  assert.deepEqual(A.account(D,'r0').ties,[]);
+});
 test('一千個帳號依次抽取，每輪決策上限 4、每場最多 8，不載入私人作息',t=>{
   const {step,count,decisions,env}=fixture(t,1000);
   assert.equal(step().invited,4);assert.equal(decisions(),4);

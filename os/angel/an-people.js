@@ -111,11 +111,23 @@
     if (!id) { if (raw) AN.panel({ title: '個人頁', aside: true, key: 'acc:bad', body: AN.gone('bad') }); return; }
     if (id === 'me' && AN.openSpace) { AN.openSpace(); return; }   // 頂部頭像、「帳號」第一列、你貼文旁的頭像、?u=me 都到我的空間
     var box = AN.panel({ title: '個人頁', aside: true, key: 'acc:' + id, body: AN.skel(2) });
-    let revision=0;
+    let revision=0, pendingRefresh=false, tab='posts';
+    box.refreshProfile=visible=>{
+      const current=++revision;
+      tab=box.querySelector('.an-ptabs [aria-selected=true]')?.dataset.tab || tab;
+      pendingRefresh=true;
+      box.innerHTML=AN.skel(2);
+      if(visible)queueMicrotask(()=>{
+        if(current===revision && box.isConnected && !worldDead)load();
+      });
+    };
+    box.resumeProfile=()=>{ if(pendingRefresh && box.isConnected)load(); };
     function load() {
+      pendingRefresh=true;
       const current=++revision;
       return AN.api('/api/an/account/' + encodeURIComponent(id)).then(function (a) {
-        if (!box.isConnected || current!==revision) return;
+        if (!box.isConnected || current!==revision || worldDead) return;
+        pendingRefresh=false;
         AN.remember(a.feed);
         if (a.prof && a.prof.featured) AN.remember(a.prof.featured);
         var me = a.id === 'me', blocked = a.block === 'block', muted = a.block === 'mute';   // an-space.js 沒載入時的退路：自己的頁面不放追蹤、封鎖
@@ -138,7 +150,7 @@
         if (!me) after += featHTML(a, blocked);
         var sub = [a.handle]; if (a.tag) sub.push(a.tag); if (a.gone) sub.push('已停用');
         box.innerHTML = AN.page({
-          key: 'acc:' + a.id, cls: 'an-prof', who: a, title: a.name, badge: AN.badge(a), sub: sub,
+          key: 'acc:' + a.id, cls: 'an-prof', who: a, title: a.name, badge: AN.badge(a), tab: tab, sub: sub,
           cover: coverSpec(a), bio: a.bio, chips: a.interests,
           stats: [[a.posts, '貼文'], [a.followers, '追蹤者', 'data-followers'], [a.following, '追蹤中']],
           actions: acts, after: after,
@@ -189,7 +201,8 @@
         });
         box.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function () { goOut(a, b.getAttribute('data-go'), b); }); });
       }).catch(function (e) {
-        if (!box.isConnected || current!==revision) return;
+        if (!box.isConnected || current!==revision || worldDead) return;
+        pendingRefresh=false;
         if (e && e.kind === 'missing') { box.innerHTML = AN.gone('account'); return; }
         box.innerHTML = AN.fail(e, 'retry-acc');
         var r = box.querySelector('[data-a="retry-acc"]');
@@ -379,10 +392,16 @@
     } else if(jump)AN.toast('這一章已不在最近的事件中');
     worldWake();
   };
-  if(W?.onVisibility)W.onVisibility(show=>{worldVisible=!!show;worldWake();});
-  if(W?.onOwnerChange)W.onOwnerChange(()=>{worldDead=true;clearTimeout(worldTimer);});
+  if(W?.onVisibility)W.onVisibility(show=>{
+    const returned=!worldVisible && !!show;
+    worldVisible=!!show;worldWake();
+    if(returned && !worldDead)AN.refreshProfiles(true);
+  });
+  if(W?.onOwnerChange)W.onOwnerChange(()=>{worldDead=true;clearTimeout(worldTimer);AN.refreshProfiles(false);});
   if(W?.on)W.on(function(e) {
-    if(worldDead || e?.type!=='refresh' || !['an:world','an:events','all'].includes(e.scope))return;
+    if(worldDead || e?.type!=='refresh')return;
+    if(['an:contacts','an:world','an:events','characters','all'].includes(e.scope))AN.refreshProfiles(worldVisible);
+    if(!['an:world','an:events','all'].includes(e.scope))return;
     if(AN.S.tab==='events') { worldPending=true;worldWake(); }
     if(e.scope==='an:world' && AN.worldChanged)AN.worldChanged();
   });
