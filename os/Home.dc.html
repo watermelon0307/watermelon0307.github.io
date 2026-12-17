@@ -168,9 +168,9 @@ html[data-wos-tone="mint"] .wml svg rect{fill:#9ED7C1}html[data-wos-tone="mint"]
 .wxf{grid-column:2;grid-row:1 / span 3;display:grid;grid-template-columns:repeat(4,1fr);align-items:center;border-left:1px solid var(--wl);padding-left:8px}
 .wxf span{display:flex;flex-direction:column;align-items:center;gap:8px}.wxf i{font-style:normal;font-size:11px}.wxf b{font-size:13px}
 /* 天氣小組件只讀天氣瓶存在這台裝置的資料：城市名太長就截斷；沒有資料時是一段說明（.wxe），中尺寸跨兩欄 */
-.wxh .wxc{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wxb>div{min-width:0}.wxb .wsub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wxh .wxct{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wxb>div{min-width:0}.wxb .wsub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wxn.wxw{font-size:34px;letter-spacing:.04em}
-.wxe{margin-top:auto;display:flex;flex-direction:column;gap:3px}.wxe b{font-size:14px;line-height:1.35}.wxe .wsub{font-size:12px;line-height:1.45}
+.wxe{margin-top:auto;display:flex;flex-direction:column;gap:3px}.wxe .wxei{flex:none;margin:0 0 6px -2px;color:var(--ws);opacity:.8}.wxe b{font-size:14px;line-height:1.35}.wxe .wsub{font-size:12px;line-height:1.45}
 .wgt.m .wwx.wxz .wxh{grid-column:1 / span 2}.wgt.m .wxe{grid-column:1 / span 2;grid-row:2 / span 2}
 .wxf .wxfn{grid-column:1 / -1;display:block;text-align:center;font-size:12px}
 /* mail */
@@ -1035,11 +1035,11 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
                 <sc-if value="{{x.l}}" hint-placeholder-val="{{false}}"><div class="dmh"><i>日</i><i>一</i><i>二</i><i>三</i><i>四</i><i>五</i><i>六</i></div><div class="dmon"><sc-for list="{{x.dt.days}}" as="q" hint-placeholder-count="35"><span aria-current="{{q.on}}" style="opacity: {{q.op}}">{{q.d}}</span></sc-for></div></sc-if>
               </div></sc-if>
               <sc-if value="{{x.isWx}}" hint-placeholder-val="{{false}}"><div class="wbody wwx {{x.wx.cls}}">
-                <div class="wxh"><span class="wxc">{{x.wx.city}}</span><sc-if value="{{x.wx.canSync}}" hint-placeholder-val="{{false}}"><button data-nog="1" class="wxs" sc-camel-on-click="{{x.wx.sync}}" aria-label="{{x.wx.syncLabel}}" aria-busy="{{x.wx.busy}}" style="pointer-events: {{x.pe}}"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="animation: {{x.wx.anim}}"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5"></path></svg></button></sc-if></div>
+                <div class="wxh"><span class="wxct">{{x.wx.city}}</span><sc-if value="{{x.wx.canSync}}" hint-placeholder-val="{{false}}"><button data-nog="1" class="wxs" sc-camel-on-click="{{x.wx.sync}}" aria-label="{{x.wx.syncLabel}}" aria-busy="{{x.wx.busy}}" style="pointer-events: {{x.pe}}"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="animation: {{x.wx.anim}}"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5"></path></svg></button></sc-if></div>
                 <sc-if value="{{x.wx.has}}" hint-placeholder-val="{{false}}"><div class="{{x.wx.bigCls}}">{{x.wx.big}}</div>
                 <div class="wxb"><svg aria-hidden="true" width="24" height="24" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFD98A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{x.wx.d}}"></path></svg><div><b>{{x.wx.name}}</b><span class="wsub">{{x.wx.sub}}</span></div></div>
                 <sc-if value="{{x.m}}" hint-placeholder-val="{{false}}"><div class="wxf"><sc-for list="{{x.wx.fc}}" as="q" hint-placeholder-count="4"><span><i class="wsub">{{q.t}}</i><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFD98A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{q.d}}"></path></svg><b>{{q.n}}</b></span></sc-for><sc-if value="{{x.wx.fcNone}}" hint-placeholder-val="{{false}}"><span class="wsub wxfn">{{x.wx.fcNote}}</span></sc-if></div></sc-if></sc-if>
-                <sc-if value="{{x.wx.none}}" hint-placeholder-val="{{true}}"><div class="wxe"><b>{{x.wx.et}}</b><span class="wsub">{{x.wx.es}}</span></div></sc-if>
+                <sc-if value="{{x.wx.none}}" hint-placeholder-val="{{true}}"><div class="wxe"><svg class="wxei" aria-hidden="true" width="44" height="44" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2.2 2.4"><path d="M7 18a4.5 4.5 0 0 1 .7-9 6 6 0 0 1 11.3 1.8A3.6 3.6 0 0 1 18 18z"></path></svg><b>{{x.wx.et}}</b><span class="wsub">{{x.wx.es}}</span></div></sc-if>
               </div></sc-if>
               <sc-if value="{{x.isMail}}" hint-placeholder-val="{{false}}"><div class="wbody wml">
                 <div class="mlh"><i class="mld"></i></div>
@@ -2102,7 +2102,7 @@ class Component extends DCLogic {
     if (!window.WOS || !window.WOS.live) return { et: what, es: '連上餘溫後才看得到' };
     if (!P || P.status === 'loading' || P.status === 'closed') return { et: '讀取中…', es: '正在讀取你的角色' };
     if (P.status === 'error') return { et: '角色名單讀不到', es: '稍後再試一次' };
-    return { et: '還沒有角色', es: '建立角色之後會出現在這裡', href: 'Create.html' };
+    return { et: '還沒有角色', es: '建立角色後就會出現', href: 'Create.html' };
   }
   lifeSlot(rows, m) {
     const mins = (t) => { const p = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return p ? +p[1] * 60 + +p[2] : 0; };
@@ -2116,7 +2116,7 @@ class Component extends DCLogic {
     const row = { id: ch ? ch.id : '', who: W.who, mark: W.mark, color: W.color, ink: W.ink, act: '', dot: 'var(--wk-line-2)', tag: '', hasTag: false };
     const q = r.st === 'ok' ? this.lifeSlot(r.rows, r.clock == null ? null : r.clock + Math.floor((now - r.at) / 60000)) : null;
     if (q) Object.assign(row, { act: q.activity + (q.place ? ' · ' + q.place : ''), dot: /睡/.test(q.activity) ? '#7889B0' : q.busy ? '#F2B84B' : '#5FE0B0', tag: r.ai ? 'AI 生成' : '依資料整理', hasTag: true });
-    else row.act = ({ loading: '讀取中…', none: '今天還沒有行程', locked: '還看不到 TA 的行程', bad: '今天的行程讀不到' })[r.st] || '近況暫時讀不到';
+    else row.act = r.st === 'locked' && r.msg ? r.msg : ({ loading: '讀取中…', none: '今天還沒有行程', locked: '還看不到 TA 的行程', bad: '今天的行程讀不到' })[r.st] || '近況暫時讀不到';
     return row;
   }
   moodFace(label) {
@@ -2219,7 +2219,8 @@ class Component extends DCLogic {
       }
     } else if (x.k === 'todo') {
       const items = x.c.items, max = x.sz === 'l' ? 8 : 3;
-      Object.assign(base.td, { items: items.slice(0, max).map((it, i) => ({ t: it.t, smp: this.WSAMPLE.todo.indexOf(it.t) >= 0, done: it.d ? 'true' : 'false', tog: () => this.wCfg(x.id, { items: this.state.wl.find((w) => w.id === x.id).c.items.map((y, j) => (j === i ? { t: y.t, d: !y.d } : y)) }) })), left: items.filter((it) => !it.d).length + ' 件未完成', none: !items.length });
+      const S = this.WSAMPLE.todo, seeded = items.filter((it) => S.indexOf(it.t) >= 0).length >= 2;   // 至少還留著兩件舊版的示範待辦，才把它們標「範例」（自己打的「買牛奶」不標）
+      Object.assign(base.td, { items: items.slice(0, max).map((it, i) => ({ t: it.t, smp: seeded && S.indexOf(it.t) >= 0, done: it.d ? 'true' : 'false', tog: () => this.wCfg(x.id, { items: this.state.wl.find((w) => w.id === x.id).c.items.map((y, j) => (j === i ? { t: y.t, d: !y.d } : y)) }) })), left: items.filter((it) => !it.d).length + ' 件未完成', none: !items.length });
     } else if (x.k === 'sms') {
       const rows = this.smsRows(x.sz === 'l' ? 5 : 3), ban = x.c.mode === 'banner', bi = rows.length ? Math.floor(now / 4000) % rows.length : 0, b = rows[bi];
       Object.assign(base.sm, { rows: rows.map((r) => ({ who: r.who, mark: r.mark, color: r.color, ink: r.ink, text: r.text, time: this.relT(r.at, now), un: r.un })), none: !rows.length, list: !ban, banner: ban, bn: b ? { who: b.who, text: b.text, mark: b.mark, color: b.color, ink: b.ink, time: this.relT(b.at, now) } : base.sm.bn });

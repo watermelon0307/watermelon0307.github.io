@@ -462,6 +462,72 @@
     }
   });
 
+  // ============================================================
+  // 主畫面：「TA 的近況」「TA 的心情」小組件的真資料（Home.dc.html 的 lifeRow／mood 呼叫 inst.wosLife）
+  //   近況：GET /api/characters/:id/schedule?peek=1 —— 只看今天已經排好的行程；還沒排就回空的，不替 TA 排、不呼叫 AI、不寫資料庫
+  //   心情：GET /api/characters/:id/state —— 角色設定「不顯示心情」時後端不給表情，這裡就只說「已設定不顯示心情」
+  //   每位角色快取 10 分鐘（失敗 1 分鐘後再試）；主畫面看不到時不發請求；桌面上沒有這兩種小組件時不發請求
+  // ============================================================
+  W.adapt('Home', function (inst) {
+    if (!LIVE || !inst || inst.wosLife) return;
+    const TTL=10*60000, RETRY=60000, cache=new Map(), flying=new Map();
+    let ended=false, era=0;
+    const wants=kind=>!!inst.state?.wl?.some(w=>w.k===(kind==='sched' ? 'status' : 'mood'));
+    const mins=t=>{ const m=/^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? +m[1]*60 + +m[2] : null; };
+    async function read(kind,id,signal) {
+      const path='/api/characters/'+encodeURIComponent(id)+(kind==='sched' ? '/schedule?peek=1' : '/state');
+      const v=await W.api(path,{signal});
+      if (!v || typeof v!=='object' || v.error) throw new Error('格式不正確');
+      if (kind==='mood') {
+        if (v.enabled===false) return {st:'off'};
+        // 後端只在 showMood 為真時給表情（跟聊天頁頁首同一個判斷）
+        if (!v.emoji) return {st:'hidden'};
+        return typeof v.label==='string' && v.label ? {st:'ok',label:v.label} : {st:'bad'};
+      }
+      if (v.locked) return {st:'locked',msg:typeof v.locked==='string' ? v.locked.slice(0,40) : ''};   // 關係還沒到：說到哪一階才看得到
+      const rows=(Array.isArray(v.today) ? v.today : []).filter(r=>r && typeof r.activity==='string' && mins(r.time)!=null)
+        .map(r=>({time:r.time,activity:String(r.activity).slice(0,40),place:String(r.place || '').slice(0,24),busy:!!r.busy}));
+      if (!rows.length) return {st:v.unreadable?.today ? 'bad' : 'none'};
+      // 沒有 source＝AI 排的；local／fallback＝依職業與作息的規則排的
+      return {st:'ok',rows,clock:mins(v.clock),ai:!v.sources?.today};
+    }
+    function fetchOne(kind,id,key) {
+      const turn=era, ctrl=new AbortController();
+      flying.set(key,ctrl);
+      read(kind,id,ctrl.signal).then(r=>{
+        if (ended || turn!==era || W.isCurrentProfile?.()===false) return;
+        cache.set(key,Object.assign(r,{at:Date.now()}));
+        W.refresh();
+      },()=>{
+        if (ended || turn!==era || ctrl.signal.aborted || W.isCurrentProfile?.()===false) return;
+        cache.set(key,{st:'error',at:Date.now()});
+        W.refresh();
+      }).finally(()=>{ if (flying.get(key)===ctrl) flying.delete(key); });
+    }
+    inst.wosLife=function (k,kind) {
+      const ch=inst.wosPhone?.rows?.get(k);
+      if (!ch || (kind!=='sched' && kind!=='mood')) return {st:'loading'};
+      const key=kind+':'+ch.id, c=cache.get(key), now=Date.now();
+      const rolled=!!c && c.at>0 && c.st==='ok' && c.clock!=null && c.clock+Math.floor((now-c.at)/60000)>=1440;   // TA 那邊已經過了午夜：舊的一天不算
+      const stale=!c || rolled || !c.at || now-c.at>=(c.st==='error' ? RETRY : TTL);
+      if (stale && !flying.has(key) && !ended && homeVisible() && wants(kind) && W.isCurrentProfile?.()!==false)
+        setTimeout(()=>{ if (!flying.has(key) && !ended && homeVisible()) fetchOne(kind,ch.id,key); },0);   // 不在畫面計算途中發請求
+      return rolled ? {st:'loading'} : c || {st:'loading'};
+    };
+    function reset() { era++; flying.forEach(c=>c.abort()); flying.clear(); cache.clear(); }
+    // 看不到主畫面：停掉還在路上的請求（回來時過期的會重抓）
+    homeLifetime(()=>W.refresh(),()=>{ era++; flying.forEach(c=>c.abort()); flying.clear(); });
+    // 角色改了設定（例如關掉「顯示心情」）或名單變了：畫面上的舊資料先留著（不閃「讀取中」），標成過期，下次畫面需要時重抓
+    W.on(ev=>{
+      if (ev?.type!=='refresh' || ev.scope && !/^(all$|characters?($|:))/.test(ev.scope)) return;
+      era++; flying.forEach(c=>c.abort()); flying.clear();
+      cache.forEach(c=>{ c.at=0; });
+      W.refresh();
+    });
+    window.addEventListener('wos:discard',()=>{ ended=true; reset(); });
+    W.onOwnerChange?.(()=>{ ended=true; reset(); });
+  });
+
   // 聊天的好感等級和養成關係有不同的門檻。沿用原本每天第一次聊天 +1，
   // 以已落盤的私聊核對。warmth.aff.* 由 yw-idn 依帳號和身分隔離。
   const checkedAff = new Set(), unsavedAff = new Map();

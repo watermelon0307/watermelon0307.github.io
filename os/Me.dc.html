@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="bridge.css">
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
+<script src="preferences.js"></script><!-- 在線／隱身＝「誰可以主動找你」的總開關 -->
 <script src="bridge.js" data-page="Me"></script>
 <script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 示範角色換成 App 裡真的角色（刪掉的不出現、自己建立的會出現） -->
 <script src="badge.js?v=20261209a" data-page="Me"></script>
@@ -51,9 +52,10 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
       <div style="flex: 1; min-width: 0">
         <div style="font: 700 20px/26px var(--wk-serif); letter-spacing: .02em">{{me.name}}</div>
         <div style="font-size: 13px; color: {{t.muted}}">{{me.role}} · {{statusLabel}}</div>
+        <div role="status" aria-live="polite" style="margin-top: 2px; font-size: 12px; line-height: 17px; color: {{t.muted}}; opacity: .85">{{olNote}}</div>
       </div>
-      <button role="switch" aria-checked="{{onlineStr}}" aria-label="在線狀態" sc-camel-on-click="{{toggleOnline}}" style="width: 56px; height: 44px; flex: none; display: flex; align-items: center">
-        <span style="position: relative; width: 56px; height: 32px; border-radius: 16px; background: {{swBg}}; box-shadow: {{t.swSh}}; transition: background .3s">
+      <button role="switch" aria-checked="{{onlineStr}}" aria-disabled="{{olOff}}" aria-busy="{{olBusy}}" aria-label="{{olAria}}" sc-camel-on-click="{{toggleOnline}}" style="width: 56px; height: 44px; flex: none; display: flex; align-items: center; opacity: {{olOp}}; cursor: {{olCur}}">
+        <span style="position: relative; width: 56px; height: 32px; border-radius: 16px; background: {{swBg}}; box-shadow: {{t.swSh}}; transition: background .3s, opacity .3s">
           <span style="position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 13px; background: {{t.knob}}; box-shadow: {{t.knobSh}}; transform: {{swT}}; transition: transform .44s {{t.spring}}"></span>
         </span>
       </button>
@@ -100,7 +102,7 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
           </div>
         </sc-for>
         <sc-if value="{{empty}}" hint-placeholder-val="{{false}}">
-          <div class="in" style="height: 60px; display: flex; align-items: center; font-size: 15px; color: {{t.muted}}">這裡目前沒有人</div>
+          <div class="in" style="min-height: 60px; padding: 10px 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 2px"><span style="font-size: 15px; line-height: 21px">{{emptyT}}</span><span style="font-size: 12px; line-height: 17px; color: {{t.muted}}">{{emptyS}}</span></div>
         </sc-if>
       </div>
     </div>
@@ -162,7 +164,44 @@ class Component extends DCLogic {
     if (O && O.switchIdentity) { O.switchIdentity(id); return; }
     const Y = this.idnApi(); if (Y && Y.switchTo) Y.switchTo(id).catch((e) => { if (window.WOS && window.WOS.toast) window.WOS.toast((e && e.message) || '沒有切換成功'); });
   }
+  // 在線狀態＝「誰可以主動找你」的總開關（GET／PUT /api/proactive 的 mode，os/preferences.js 的 YWPreferences.online）
+  // 隱身＝none（TA 們不會主動找你，照常回你的訊息）；回到在線時還原隱身前的選擇。讀不到時開關停用並說原因，不假裝在線
+  OLMODE = { all: '每位角色照自己的開關主動找你', chatted: '只有你主動聊過的角色會主動找你', none: 'TA 們暫時不會主動找你，照常回你的訊息' };
+  olLive() { return !!(window.WOS && window.WOS.live && window.YWPreferences && window.YWPreferences.online); }
+  loadOnline() {
+    if (!this.olLive() || this.state.olBusy) return;   // 正在存：以存完的回覆為準（存的時候後端也會發 refresh）
+    const turn = this.__olTurn = (this.__olTurn || 0) + 1;
+    if (this.state.olErr) this.setState({ olErr: '' });
+    window.YWPreferences.online().then((r) => {
+      if (turn !== this.__olTurn || !r || r.stale) return;
+      const m = r.data && r.data.mode;
+      this.setState(this.OLMODE[m] ? { olMode: m, olErr: '' } : { olErr: 'bad' });
+    }, () => { if (turn === this.__olTurn) this.setState({ olErr: 'load' }); });
+  }
+  toggleOnline() {
+    const s = this.state, W = window.WOS, toast = (m) => { if (W && W.toast) W.toast(m); };
+    if (!this.olLive() || s.olBusy) return;
+    if (!s.olMode) { if (s.olErr) this.loadOnline(); return; }
+    const on = s.olMode === 'none', turn = this.__olTurn = (this.__olTurn || 0) + 1;
+    this.setState({ olBusy: true });
+    window.YWPreferences.online(on, s.olMode).then((r) => {
+      if (turn !== this.__olTurn) return;
+      const m = r && !r.stale && r.data && r.data.mode;
+      if (!this.OLMODE[m]) { this.setState({ olBusy: false }); this.loadOnline(); return; }
+      this.setState({ olBusy: false, olMode: m });
+      toast(m === 'none' ? '已隱身：TA 們暫時不會主動找你' : '已回到在線：' + this.OLMODE[m]);
+    }, (e) => {
+      if (turn !== this.__olTurn) return;
+      this.setState({ olBusy: false });
+      toast('沒有切換成功：' + ((e && e.message) || '連線失敗，請稍後再試'));
+    });
+  }
   componentDidMount() {
+    this.__olRe = () => this.loadOnline();
+    document.addEventListener('wos:shown', this.__olRe);
+    try { if (window.WOS && window.WOS.on) window.WOS.on((ev) => { if (ev && ev.type === 'refresh' && (!ev.scope || ev.scope === 'all' || ev.scope === 'characters')) this.loadOnline(); }); } catch (e) { /* 略過 */ }
+    try { if (window.WOS && window.WOS.onOwnerChange) window.WOS.onOwnerChange(() => { this.__olTurn = (this.__olTurn || 0) + 1; this.setState({ olMode: '', olBusy: false, olErr: '' }); }); } catch (e) { /* 略過 */ }
+    this.loadOnline();
     this.__idnRe = () => this.setState({ idnV: Date.now() });
     this.__idnSt = (e) => { if (!e || e.key === 'yw.idn' || e.key === 'yowen_session') this.__idnRe(); };
     window.addEventListener('storage', this.__idnSt);
@@ -172,17 +211,15 @@ class Component extends DCLogic {
   componentWillUnmount() {
     window.removeEventListener('storage', this.__idnSt);
     document.removeEventListener('wos:shown', this.__idnRe);
+    document.removeEventListener('wos:shown', this.__olRe);
+    this.__olTurn = (this.__olTurn || 0) + 1;
     clearTimeout(this.__lp);
     try { if (this.__idnOff) this.__idnOff(); } catch (e) { /* 略過 */ }
   }
   state = {
-    online: true, seg: 0, idnV: 0,
-    people: [
-      { id: 1, name: '沈硯', mark: '硯', color: '#6E6A8A', ink: '#F4F1FA', blocked: false },
-      { id: 2, name: '江逾白', mark: '白', color: '#F0A868', ink: '#3A2410', blocked: false },
-      { id: 3, name: '顧聞舟', mark: '舟', color: '#7FA59B', ink: '#0E2420', blocked: false },
-      { id: 4, name: '陌生帳號', mark: '？', color: '#8A8FA8', ink: '#14182C', blocked: true }
-    ]
+    olMode: '', olBusy: false, olErr: '', seg: 0, idnV: 0,
+    // 好友／黑名單＝App 裡的角色（demo-chars.js 讀進來後 peopleSt 變成 ok 或 err）；不放示範名單
+    people: [], peopleSt: 'load'
   };
   renderVals() {
     const s = this.state;
@@ -195,12 +232,18 @@ class Component extends DCLogic {
     const me = curV || { id: '', name: mainName, mark: Array.from(mainName)[0] || '我', color: 'var(--me-av,#D5E0EC)', ink: 'var(--me-avk,#3E5A7A)', img: '', hasImg: false, noImg: true, role: '主帳號' };
     const shown = curV ? views : [me];
     const list = s.people.filter((p) => p.blocked === (s.seg === 1));
+    const live = this.olLive(), on = !!s.olMode && s.olMode !== 'none', known = !!s.olMode;
+    const olNote = !live ? '連上餘溫後才能切換在線狀態' : s.olBusy ? '正在儲存…' : known ? this.OLMODE[s.olMode] : s.olErr ? '在線狀態讀不到，點右邊的開關重試' : '正在讀取在線狀態…';
+    const pst = !(window.WOS && window.WOS.live) ? 'off' : s.peopleSt;
     return {
       t, me,
-      onlineStr: s.online ? 'true' : 'false', statusLabel: s.online ? '在線' : '隱身',
-      dotColor: s.online ? 'var(--wk-ok)' : 'var(--wk-ink-3)', dotAnim: 'none',
-      swBg: s.online ? t.swOn : t.swOff, swT: s.online ? 'translateX(24px)' : 'translateX(0)',
-      toggleOnline: () => this.setState({ online: !s.online }),
+      onlineStr: on ? 'true' : 'false', statusLabel: !live ? '在線狀態' : known ? (on ? '在線' : '隱身') : s.olErr ? '讀不到' : '讀取中',
+      olNote, olOff: live && (known || s.olErr) && !s.olBusy ? 'false' : 'true', olBusy: s.olBusy ? 'true' : 'false',
+      olOp: live && (known || s.olErr) ? 1 : 0.45, olCur: live && (known || s.olErr) && !s.olBusy ? 'pointer' : 'default',
+      olAria: '在線狀態：' + (!live ? '連上餘溫後才能切換' : known ? (on ? '在線，' : '隱身，') + this.OLMODE[s.olMode] : s.olErr ? '讀不到，點一下重試' : '讀取中'),
+      dotColor: on ? 'var(--wk-ok)' : 'var(--wk-ink-3)', dotAnim: 'none',
+      swBg: on ? t.swOn : t.swOff, swT: on ? 'translateX(24px)' : 'translateX(0)',
+      toggleOnline: () => this.toggleOnline(),
       avLabel: '我的頭像：長按切換身份，點兩下回到上一個身份',
       avDown: (e) => {
         clearTimeout(this.__lp); this.__lpFired = false;
@@ -239,6 +282,8 @@ class Component extends DCLogic {
         act: () => this.setState({ people: s.people.map((x) => (x.id === p.id ? Object.assign({}, x, { blocked: !x.blocked }) : x)) })
       })),
       empty: list.length === 0,
+      emptyT: pst === 'off' ? '連上餘溫後才看得到' : pst === 'load' ? '讀取中…' : pst === 'err' ? '角色名單讀不到' : s.seg === 1 ? '黑名單是空的' : '還沒有角色',
+      emptyS: pst === 'off' ? '好友和黑名單是你在 App 裡的角色' : pst === 'load' ? '正在讀取你的角色' : pst === 'err' ? '稍後再回來看看' : s.seg === 1 ? '在好友裡按「加入黑名單」的角色會出現在這裡' : '建立角色之後會出現在這裡',
       goStudio: () => { try { window.localStorage.setItem('warmth.studio.open', 'quick'); } catch (e) {} }
     };
   }
