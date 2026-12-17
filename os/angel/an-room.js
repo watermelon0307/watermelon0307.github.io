@@ -32,6 +32,9 @@
   var ROUTE_WHY = { gone: '綁定的服務已經刪掉', locked: '目前的方案只能用餘溫官方', official: '用官方服務時由官方決定模型', nokey: '綁定的服務沒有金鑰', model: '綁定的模型沒用上' };
   function opId() { var s = ''; for (var i = 0; i < 24; i++) s += 'abcdefghijklmnopqrstuvwxyz0123456789'.charAt(Math.floor(Math.random() * 36)); return 'live' + s; }
   function nameOf(a) { return a && a.id === 'me' ? '你' : a ? a.name : ''; }
+  // 掛勾（RL3 的舞台聲音與形象用，見檔尾）：stop(c, why)、resume(c)、paint(c)、msgs(c, 新訊息)；出錯不影響直播間
+  var HOOKS = { stop: [], resume: [], paint: [], msgs: [] };
+  function fire(k) { var a = Array.prototype.slice.call(arguments, 1); HOOKS[k].forEach(function (f) { try { f.apply(null, a); } catch (e) { /* 略過 */ } }); }
 
   // ======================================================================
   // 「直播」子頁：直播中、已結束、開直播、每天上限
@@ -40,6 +43,7 @@
   function row(r) {
     var host = r.host || {}, n = (r.here || []).filter(function (p) { return p.id !== 'me'; }).length;
     var sub = r.open ? [nameOf(host) + ' 主持', n ? '在場 ' + n + ' 個 AI 帳號' : '', AN.when(r.at) + ' 開始'] : [nameOf(host) + ' 主持', r.count + ' 則訊息', (r.closedAt ? AN.when(r.closedAt) : '') + ' 結束'];
+    if (r.auto) sub.splice(1, 0, r.open ? '照作息自己開的' : r.auto.end === 'idle' ? '沒人進來，自動結束' : r.auto.end ? '還沒人進來就結束了' : '照作息自己開的');   // RL3（依資料整理）
     return '<button type="button" class="an-row an-lv-row" data-a="lv-open" data-id="' + esc(r.id) + '"><span class="an-lv-av' + (r.open ? ' on' : '') + '">' + AN.av(host, 44) + '</span>' +
       '<span class="an-rm"><b><span class="an-lv-nm">' + esc(r.title) + '</span>' + (r.open ? '<span class="an-lv-pill">直播中</span>' : '<span class="an-tag">已結束</span>') + '</b>' +
       '<small>' + esc(sub.filter(Boolean).join(' · ')) + '</small>' + (r.topic ? '<small class="an-lv-topic">主題 · ' + esc(r.topic) + '</small>' : '') + '</span>' + svg(IC.chev) + '</button>';
@@ -201,6 +205,7 @@
     try { c.box.querySelectorAll('audio,video').forEach(function (m) { if (!m.paused) m.pause(); }); } catch (e) { /* 略過 */ }
     try { if (window.speechSynthesis && window.speechSynthesis.speaking) window.speechSynthesis.cancel(); } catch (e) { /* 略過 */ }
     if (why === 'tab' && AN.aside.contains(c.box)) { AN.closeAside(); why = 'leave'; }
+    fire('stop', c, why);   // 舞台的聲音、形象（RL3）一起停
     if (why === 'leave') {
       cur = null;
       if (c.open) AN.api('/api/an/rooms/' + encodeURIComponent(c.id) + '/leave', {}).catch(function () { /* 15 分鐘後自己不算在場 */ });
@@ -213,6 +218,7 @@
     var c = cur;
     if (!c || !c.stopped || !c.open || !shown()) return;
     c.stopped = false;
+    fire('resume', c);
     var ctl = newCtl(c);
     AN.api('/api/an/rooms/' + encodeURIComponent(c.id) + '/join', {}, 'POST', ctl.signal).then(function () {
       if (c !== cur || c.stopped) return;
@@ -328,6 +334,7 @@
     }
     paintNote(c);
     toBottom(c, true);
+    fire('paint', c);
   }
   function grow(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight + 2) + 'px'; }
   function nearBottom(c) { var s = c.box; return s.scrollHeight - s.scrollTop - s.clientHeight < 120; }
@@ -350,6 +357,7 @@
     }
     paintBar(c);
     if (stick) toBottom(c, true);
+    fire('msgs', c, fresh);
     return fresh.length;
   }
   // 後端 notice（RL1）→ 直播間上方的說明列；按鈕都真的能用
@@ -634,5 +642,230 @@
     });
   });
 
-  AN.room = { stopAll: stopAll, open: openRoom, sub: SUB, state: function () { return cur ? { id: cur.id, stopped: cur.stopped, open: cur.open, timer: !!cur.timer, busy: !!cur.ctl, nextAt: cur.nextAt || 0 } : null; } };
+  AN.room = { stopAll: stopAll, open: openRoom, sub: SUB, hook: function (k, fn) { if (HOOKS[k] && typeof fn === 'function') HOOKS[k].push(fn); }, state: function () { return cur ? { id: cur.id, stopped: cur.stopped, open: cur.open, timer: !!cur.timer, busy: !!cur.ctl, nextAt: cur.nextAt || 0 } : null; } };
+})();
+
+/* ---------- 舞台的聲音與形象（RL3）；依作息開的直播的說明 ----------
+ * 都預設關（ANGEL.NET 設定 › 直播，存在 /api/an/live/cfg 的 stage），而且只在主持人是角色、已經有聲音或形象時才出現。
+ * - 聲音：舞台多一顆「念出來」；按了先看費用（系統聲音不花錢；雲端語音用官方時每句扣 250 虹幣、用自己的金鑰由服務商計費），按「開始念」才念。
+ *   之後每一批新的主持人段落（同一批的幾句合成一段）念一次；角色的聲音是雲端語音 → 外殼的 YWVoiceOut.speak（這個畫面收起來或關掉就停），
+ *   是系統聲音、或雲端沒成功 → 這個畫面的 speechSynthesis（不花錢）。一場最多念 VOICE_MAX 段；觀眾留言不念。
+ * - 形象：主持人在「形象」頁綁了你導入的 Live2D／VRM（warmth.avatar.bind，和通話同一份；通話設定關掉自己導入的形象時也不出現）時，
+ *   舞台多一顆「形象」，按了才載入 avatar-stage.html（和通話同一個舞台）；新的主持段落照那句話換表情、嘴巴開合。
+ * - 退出即停：AN.room.stopAll（hook 'stop'）時停掉正在念的、形象暫停不畫；離開直播間時形象整個拿掉（顯示記憶體放掉）、念出來回到關。
+ *   回到畫面只念之後的新段落，不補念。
+ * - 依作息開的直播（room.auto）：舞台上寫「照作息自己開的」（依資料整理）、作息、怎麼結束的，連到設定。 */
+(function () {
+  'use strict';
+  var AN = window.AN;
+  if (!AN || !AN.room || !AN.room.hook) return;
+  var esc = AN.esc, svg = AN.svg;
+  var VOICE_MAX = 12, PROV = { elevenlabs: 'ElevenLabs', fish: 'Fish Audio', openai: 'OpenAI', minimax: 'MiniMax', azure: 'Azure' };
+  var I = {
+    voice: '<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>',
+    face: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20c1-3.7 3.8-5.6 7.2-5.6s6.2 1.9 7.2 5.6"/>'
+  };
+  // 這個直播間的舞台：room 房間 id、c 直播間（an-room.js 的 cur）、hi 主持人的聲音和形象、voice 念出來開著、pending 開了還沒念第一段、n 念了幾段、h 正在念的、face 形象開著、av 掛上的形象
+  var S = { room: '' }, cfgP = null, cfgAt = 0, infoP = {};
+
+  (function css() {   // 只有幾條：跟 angel.css 的 .an-lv-* 同一套變數
+    if (document.querySelector('style[data-an-stage]')) return;
+    var st = document.createElement('style'); st.setAttribute('data-an-stage', '1');
+    st.textContent = '.an-lv-av3d{position:relative;height:clamp(200px,32vh,320px);border-radius:var(--rs);overflow:hidden;background:color-mix(in srgb,var(--solid) 40%,transparent)}' +
+      '.an-lv-av3d iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;color-scheme:normal}' +
+      '.an-lv-av3d p{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;font-size:13px;color:var(--ink3);white-space:nowrap}' +
+      '.an-lv-chipb[aria-pressed=true]{color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--solid))}.an-lv-chipb[aria-pressed=true] svg{color:var(--acc)}' +
+      '.an-lv-auto{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0;font-size:12.5px;line-height:1.5;color:var(--ink2)}.an-lv-auto .an-gen{font-weight:600}' +
+      '.an-lv-auto button{min-height:44px;min-width:44px;padding:0 6px;color:var(--acc);font-weight:600}';
+    document.head.appendChild(st);
+  })();
+
+  function topWin() { try { return window.top; } catch (e) { return null; } }
+  function hostId(c) { return c && c.room && c.room.host ? c.room.host.id : ''; }
+  function stopped() { var s = AN.room.state(); return !s || s.stopped; }
+  function getCfg() {
+    if (!cfgP || Date.now() - cfgAt > 20000) { cfgAt = Date.now(); cfgP = AN.api('/api/an/live/cfg').catch(function () { cfgP = null; return null; }); }
+    return cfgP;
+  }
+  function bindOf(id) {   // 你在「形象」頁替這位角色綁的 Live2D／VRM（和通話同一份）；通話設定關掉自己導入的形象時不用
+    try {
+      if (localStorage.getItem('yw_call_avatar') === 'off') return null;
+      var all = JSON.parse(localStorage.getItem('warmth.avatar.bind') || '{}') || {}, b = all[id];
+      return b && b.model && (b.kind === 'live2d' || b.kind === 'vrm') ? b : null;
+    } catch (e) { return null; }
+  }
+  function hostInfo(id) {   // 主持人（角色）的聲音設定和形象；不是你 App 裡的角色時兩個都沒有
+    if (!infoP[id]) infoP[id] = AN.api('/api/characters/' + encodeURIComponent(id)).then(function (ch) {
+      var vo = ch && ch.data && ch.data.voice;
+      return { id: id, name: ch && ch.name || '', voice: vo && typeof vo === 'object' ? vo : null };
+    }, function () { delete infoP[id]; return { id: id, name: '', voice: null }; });
+    return infoP[id].then(function (x) { return { id: x.id, name: x.name, voice: x.voice, bind: bindOf(id) }; });
+  }
+
+  // ---------- 依作息開的直播：舞台上照實寫 ----------
+  function autoNote(c) {
+    var r = c.room, a = r && r.auto, top = c.box.querySelector('.an-lv-top');
+    if (!a || !top) return;
+    var t = r.open ? (r.host ? r.host.name : 'TA') + ' 照作息「' + a.act + '」自己開的直播（你在設定打開了「角色依作息自己開播」）。'
+      : a.end === 'idle' ? '照作息自己開的直播：沒有人進來，開播 2 小時後自動結束了。' : a.end ? '照作息自己開的直播：還沒人進來，你關掉開關或按了暫停，就結束了。' : '照作息自己開的直播。';
+    top.insertAdjacentHTML('afterend', '<p class="an-lv-auto"><span class="an-gen">依資料整理</span><span>' + esc(t) + '</span><button type="button" data-a="settings">設定</button></p>');
+  }
+
+  // ---------- 舞台的按鈕 ----------
+  function chips(c) {
+    var r = c.room, bar = c.box.querySelector('.an-lv-bar');
+    if (!r || !r.open || !bar || !r.host || r.host.id === 'me') return;
+    getCfg().then(function (lc) {
+      var st = lc && lc.stage;
+      if (!st || (!st.voice && !st.avatar) || c.room !== r) return;
+      return hostInfo(r.host.id).then(function (hi) {
+        if (c.room !== r || !bar.isConnected) return;
+        S.hi = hi;
+        bar.querySelectorAll('[data-stage]').forEach(function (x) { x.remove(); });
+        var h = '';
+        if (st.voice && hi.voice) h += '<button type="button" class="an-lv-chipb" data-stage data-a="lv-st-voice" aria-pressed="' + !!S.voice + '">' + svg(I.voice) + '<span>' + (S.voice ? '念出來 · ' + S.n + '/' + VOICE_MAX : '念出來') + '</span></button>';
+        if (st.avatar && hi.bind) h += '<button type="button" class="an-lv-chipb" data-stage data-a="lv-st-face" aria-pressed="' + !!S.face + '">' + svg(I.face) + '<span>形象</span></button>';
+        var end = bar.querySelector('.an-lv-end');
+        if (end) end.insertAdjacentHTML('beforebegin', h); else bar.insertAdjacentHTML('beforeend', h);
+        if (S.face && hi.bind && !S.av) mountAv(c, hi.bind);
+        if (!S.face && S.av) dropAv();
+      });
+    });
+  }
+  function repaintChips() { if (S.c && S.c.box.isConnected) chips(S.c); }
+
+  // ---------- 聲音 ----------
+  function stopVoice() { var h = S.h; S.h = null; if (h && h.stop) { try { h.stop(); } catch (e) { /* 略過 */ } } }
+  function lastSeg(c) {   // 最新的一段主持人的話（連著的幾句）
+    var out = [], hid = hostId(c);
+    for (var i = c.msgs.length - 1; i >= 0; i--) {
+      var m = c.msgs[i];
+      if (m.author && m.author.id === hid && m.gen === 'ai') out.unshift(m.text); else if (out.length) break;
+    }
+    return out.join('\n');
+  }
+  function speak(c, text) {
+    if (!text || !S.hi || !S.hi.voice) return;
+    if (S.n >= VOICE_MAX) { S.voice = false; repaintChips(); AN.toast('這一場已經念了 ' + VOICE_MAX + ' 段，先停在這裡'); return; }
+    stopVoice();
+    S.n++;
+    var my = {}, T = topWin(), cloud = S.hi.voice.provider && S.hi.voice.provider !== 'browser';
+    S.h = my;
+    if (cloud && T && T.YWVoiceOut && T.YWVoiceOut.speak) {
+      var h = T.YWVoiceOut.speak({ text: text, characterId: S.hi.id, owner: window, onaudio: function (blob, el) { if (S.h === my) avTalk(text, el); } });
+      my.stop = h.stop;
+      h.done.then(function (r) { if (S.h === my && r === 'none') sys(text, my); });   // 雲端沒成功：改用系統聲音（不花錢）
+    } else sys(text, my);
+    repaintChips();
+  }
+  function sys(text, my) {
+    var SS = window.speechSynthesis;
+    if (!SS || typeof SpeechSynthesisUtterance !== 'function') return;
+    var u = new SpeechSynthesisUtterance(text); u.lang = 'zh-TW';
+    my.stop = function () { try { SS.cancel(); } catch (e) { /* 略過 */ } };
+    avTalk(text);
+    try { SS.cancel(); SS.speak(u); } catch (e) { /* 略過 */ }
+  }
+  AN.on('lv-st-voice', function () {
+    var c = S.c;
+    if (!c || !S.hi || !S.hi.voice) return;
+    if (S.voice) { S.voice = false; S.pending = false; stopVoice(); repaintChips(); AN.toast('不念了'); return; }
+    var vo = S.hi.voice, cloud = vo.provider && vo.provider !== 'browser', nm = S.hi.name || (c.room.host && c.room.host.name) || 'TA';
+    AN.panel({ title: '用 ' + nm + ' 的聲音念', key: 'live-voice', body:
+      '<div class="an-card an-lv-capnote">' + (cloud
+        ? '<p><b>費用：</b>' + esc(nm) + ' 的聲音是雲端語音（' + esc(PROV[vo.provider] || vo.provider) + '）。每念一段算一句語音：用餘溫官方語音時每句扣 250 虹幣（官方預設，以錢包明細為準）；用你自己填的金鑰時，由那家服務商照它的價格計費。</p>'
+        : '<p><b>費用：</b>' + esc(nm) + ' 的聲音設成這台裝置的系統聲音，念出來不花虹幣，也不用連網。</p>') +
+      '<p class="an-hint">每一段主持人的話念一次（同一段的幾句合在一起），這一場最多念 ' + VOICE_MAX + ' 段' + (S.n ? '，已經念了 ' + S.n + ' 段' : '') + '；觀眾留言不念。念的是 AI 依角色資料寫的話，不是 TA 本人說的。離開直播間、切到別的畫面、打開別的抽屜就停，回來只念之後的新段落。</p></div>' +
+      '<div class="an-btns"><button type="button" class="an-btn wide an-lv-b" data-a="lv-voice-go">' + (cloud ? '知道費用了，開始念' : '開始念') + '</button></div>' });
+  });
+  AN.on('lv-voice-go', function () {
+    var c = S.c;
+    if (!c) return;
+    S.voice = true; S.pending = true;
+    AN.closeSheet(true);   // 回到直播間；直播間回到畫面時（hook 'resume'）或馬上（沒被停掉時）念最新的一段
+    setTimeout(function () { if (S.pending && S.c === c && !stopped()) { S.pending = false; speak(c, lastSeg(c)); } }, 400);
+    repaintChips();
+  });
+
+  // ---------- 形象 ----------
+  function mountAv(c, b) {
+    var stage = c.box.querySelector('.an-lv-stage'), top = stage && stage.querySelector('.an-lv-top');
+    if (!stage || !b) return;
+    dropAv();
+    var el = document.createElement('div'), f = document.createElement('iframe'), p = document.createElement('p');
+    el.className = 'an-lv-av3d'; el.setAttribute('aria-hidden', 'true');
+    f.title = '形象'; f.tabIndex = -1; f.setAttribute('allowtransparency', 'true'); f.src = 'avatar-stage.html?mode=call';
+    p.textContent = '正在載入形象…';
+    el.appendChild(f); el.appendChild(p);
+    var after = stage.querySelector('.an-lv-auto') || top;
+    if (after) after.insertAdjacentElement('afterend', el); else stage.insertBefore(el, stage.firstChild);
+    var av = S.av = { el: el, stage: null, ready: false };
+    f.addEventListener('load', function () {
+      if (S.av !== av) return;
+      var st = null;
+      try { st = f.contentWindow && f.contentWindow.YWAvatarStage; } catch (e) { st = null; }
+      if (!st) { avFail(av, '形象的畫面打不開'); return; }
+      av.stage = st;
+      st.onstate = function (d) {
+        if (S.av !== av) return;
+        if (d.state === 'ready') { av.ready = true; p.remove(); try { st.emotion('neutral'); if (stopped()) st.pause(true); } catch (e) { /* 略過 */ } }
+        else if (d.state === 'error') avFail(av, d.message);
+      };
+      try { Promise.resolve(st.open(b.model, b, { charId: hostId(c), inset: { top: 0.02, bottom: 0.02 } })).then(function (ok) { if (ok === false) avFail(av, '形象載入失敗'); }, function () { avFail(av, '形象載入失敗'); }); }
+      catch (e) { avFail(av, '形象載入失敗'); }
+    });
+  }
+  function dropAv() {
+    var av = S.av; S.av = null;
+    if (!av) return;
+    try { if (av.stage) { av.stage.onstate = null; av.stage.destroy(); } } catch (e) { /* 已經拿掉了 */ }
+    av.el.remove();
+  }
+  function avFail(av, m) {
+    if (S.av !== av) return;
+    dropAv(); S.face = false; repaintChips();
+    AN.toast('形象載不起來：' + String(m || '').slice(0, 40) + '（舞台照舊顯示頭像）');
+  }
+  function avTalk(text, el) {
+    var av = S.av, st = av && av.ready && av.stage;
+    if (!st) return;
+    try {
+      st.react(text, { hold: 0 });
+      if (el && el.addEventListener) el.addEventListener('loadedmetadata', function () { if (S.av === av && isFinite(el.duration)) { try { st.talk(text, el.duration * 1000); } catch (e) { /* 略過 */ } } }, { once: true });
+      else st.talk(text);
+    } catch (e) { /* 略過 */ }
+  }
+  AN.on('lv-st-face', function () {
+    var c = S.c;
+    if (!c || !S.hi || !S.hi.bind) return;
+    S.face = !S.face;
+    if (S.face) mountAv(c, S.hi.bind); else dropAv();
+    repaintChips();
+  });
+
+  // ---------- 跟著直播間走（an-room.js 的掛勾） ----------
+  AN.room.hook('paint', function (c) {
+    if (S.room !== c.id) { stopVoice(); dropAv(); S = { room: c.id, n: 0 }; }   // 換了一個直播間：念出來、形象都回到關
+    S.c = c; S.av = null;   // 重畫把舞台整個換掉了：舊的形象跟著不見，照 S.face 掛回去
+    autoNote(c);
+    chips(c);
+  });
+  AN.room.hook('msgs', function (c, fresh) {
+    if (S.c !== c) return;
+    var hid = hostId(c), text = (fresh || []).filter(function (m) { return m.gen === 'ai' && m.author && m.author.id === hid; }).map(function (m) { return m.text; }).join('\n');
+    if (!text) return;
+    if (S.voice && !stopped()) { S.pending = false; speak(c, text); } else avTalk(text);
+  });
+  AN.room.hook('stop', function (c, why) {
+    stopVoice();
+    if (why === 'leave') { dropAv(); S = { room: '' }; return; }
+    var st = S.av && S.av.stage;
+    if (st) { try { st.quiet(); st.pause(true); } catch (e) { /* 略過 */ } }
+  });
+  AN.room.hook('resume', function (c) {
+    if (S.c !== c) return;
+    var st = S.av && S.av.ready && S.av.stage;
+    if (st) { try { st.pause(false); } catch (e) { /* 略過 */ } }
+    if (S.voice && S.pending) { S.pending = false; speak(c, lastSeg(c)); }
+  });
 })();

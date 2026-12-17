@@ -589,6 +589,27 @@ RL2。接在 7al（房間引擎 R0）和 7bb（直播內容 RL1）上面，只�
 - **回滾**：revert 這個提交。「直播」分頁跟著消失（沒有子頁登記就不出現），`?r=` 回到「直播還沒開放」；已經開的房間和訊息留在 `an_rooms`／`an_room_msgs`（R0 的表），可以匯出；還開著的房間沒有畫面會來叫 `/live`，所以不會再花額度，要關掉可以 `POST /api/an/rooms/:id/close`。
 - **還沒做／限制**：限時動態列沒有「LIVE」外圈（an-feed.js 不在這一包）；設定頁沒有「直播」段，每天上限在直播分頁和說明列裡調、已檢舉只能在各直播間看；舞台沒有聲音和形象（TTS、Live2D 之後再接，stopAll 已經會停 audio／video 和朗讀）；在場名單是「15 分鐘內有出現」，不是即時連線；同一個身分開兩個分頁看同一場時，兩邊各自照自己的節奏叫（後端有 `busy` 和間隔把關）；看別人主持的直播不能禁言（後端規則）。
 
+## 7bh. ANGEL Live：角色依作息自己開播（預設關閉）、舞台可以用 TA 的聲音念、顯示 TA 的形象（都預設關閉）（2026-12-17）
+
+RL3。接在 7bb（RL1 直播內容）和 7be（RL2 直播畫面）上面。改了 `yw-angel-room.js`（檔尾 `var API` 前面新的一段「角色依作息自己開播（RL3）」＋`cfgOf`／`roomView`／`list`／`get`／`join`／`liveCfg`／`setLiveCfg` 的小改動）、`os/angel/an-room.js`（四個掛勾 `AN.room.hook` ＋檔尾新的一段「舞台的聲音與形象（RL3）」）、`os/angel/an-settings.js`（新的「直播」段、通知的 `live` 種類）、`os/Angel.html`（這兩個檔 `?v=20261217auto`）、`tools/device-test/angel-room.test.js`（檔尾 RL3 一段）。清單以外的兩個小改動：`index.app.js` 只有 `POST /api/an/live/cfg` 那一行多傳 `auto`／`stage`（和註解）；`tools/device-test/angel.test.js` 的 N8 內建種類清單只看 `builtin`（`live_open` 是外掛種類）。沒有改 `yw-angel.js`、資料表、`sw.js`、`index.html`、版本號、其他任何預設值。
+
+- **依作息自己開播（預設關閉）**：ANGEL.NET 設定 › 直播 › 「角色依作息自己開播」。打開後，ANGEL.NET 的 tick（你打開 ANGEL.NET 才會跑）照 N8 的格子登記 `YWAngel.slotKind('live_open', { prio: 70, dailyCap: 3, perTick: 1 })`：你的角色現在的作息（`D.schedule` 快取，不另外叫模型）是音樂、畫畫、料理、遊戲、觀星、攝影、閱讀、戲劇、咖啡這類可以直播的事、TA 醒著、今天還沒依作息開過，就在**同一次 tick 呼叫**裡請模型寫一句開場白；寫成了才開房（`create(…, { by:'sys' })`，標題＝作息、主題＝那一類），主持人那句 `gen='ai'`、根據「江嶼的作息：…」「依作息開播（你在設定打開了）」，通知「某某 依作息開了直播：…」（`an_notes.kind='live'`，`post`＝房間 id，點了打開直播間）。開了之後的內容照 RL1：你點進來才往下播、才用直播的每天上限。
+  - **為什麼登記成 N8 的格子**（7bb 說直播不登記）：開播本身只需要一句開場白，和 tick 其他格子一樣是「一次呼叫、背景、tick 的節奏」，所以放進格子就不必多叫一次模型，計費、暫停、安靜時段、模型關掉、每天 tick 上限都直接跟 tick 走；直播間裡的互動照舊是 RL1 的 `liveStep`。
+  - **閘門**（照實寫在設定頁「現在不會開：…」，`GET /api/an/live/cfg` 的 `auto.why`）：`paused-all`（一鍵暫停所有自主活動 `yw:pauseAll`）、`paused`（ANGEL.NET 生成暫停）、`ai-off`、`quiet`（安靜時段）、`live-off`（直播每天上限 0）、`day-cap`（今天直播用完）、`cap`（今天依作息開的場數到了；每天 1～3 場，預設 1）、`open`（還有一場依作息開的開著）、`gap`（兩場至少隔 3 小時）、`full`（房間滿 12 間）。另外每位角色再問 `D.life`（`index.app.js` 的 `ywAnLife`，和 N9 同一套）：「誰可以主動找你」不讓 TA 主動、拉黑或限制主動、關了「分享生活」、教學角色、一鍵暫停都不開；**問不到 `D.life` 就不開**。封鎖、靜音、睡著、不是你的角色、作息裡有不適合的字（`D.bad`）也不開。生成期間你關掉開關、按暫停、到上限：寫好的開場白不用、不開房。
+  - **沒人進來就結束**：你從沒進來過的依作息直播，開播 2 小時後自動結束；你關掉開關或按暫停時，還沒人進來的那一場馬上結束（`an_rooms.cfg.auto.end = 'idle'|'off'|'paused'`，不寫任何訊息）。結束是在讀直播列表／直播間、tick 開下一場、改設定時順手做的（`autoSweep`）。你進來過（`join` 記 `auto.seen`）的照 RL1／RL2，不會被自動結束。**重新打開開關只看那一刻的作息，關著時錯過的不補開。**
+  - 畫面：直播列表那一列多「照作息自己開的」／「沒人進來，自動結束」；直播間舞台多一行「依資料整理　江嶼 照作息「練團」自己開的直播（你在設定打開了…）」＋「設定」按鈕。
+- **舞台的聲音（預設關閉）**：設定打開「舞台：用 TA 的聲音念主持人的話」，而且主持人有聲音（`/api/characters/:id` 的 `voice`；每個角色至少有系統聲音）時，直播間多一顆「念出來」。按了先開抽屜寫清楚費用：雲端語音時「用餘溫官方語音時每句扣 250 虹幣（官方預設，以錢包明細為準）；用你自己填的金鑰時由那家服務商計費」，系統聲音時「不花虹幣、不用連網」；按「知道費用了，開始念」才念。只念主持人的 AI 話（連著的幾句合成一段），觀眾留言不念；一場最多 12 段（按鈕寫 n/12）。雲端走外殼的 `YWVoiceOut.speak`（`characterId`），沒成功改用系統聲音（不花錢）。
+- **舞台的形象（預設關閉）**：設定打開「舞台：顯示 TA 的形象」，而且 TA 在「形象」頁綁了你導入的 Live2D／VRM（`warmth.avatar.bind`）時，多一顆「形象」；按了才在舞台載入 `avatar-stage.html?mode=call`（`YWAvatarStage`），念的時候跟著動嘴。載不起來照實說「形象載不起來：…（舞台照舊顯示頭像）」。
+- **退出即停**：`AN.room.stopAll()` 現在會通知 RL3（`AN.room.hook('stop')`）：停掉念的（雲端 `stop()`／`speechSynthesis.cancel()`），形象先暫停；真的離開（`leave`）時形象拿掉、這一場的念出來回到關。回到畫面時形象恢復，只念之後的新段落。
+- **設定存在哪**：`an:live.cfg` 多兩個欄位 `auto: { on, cap, since }`、`stage: { voice, avatar }`（`POST /api/an/live/cfg` 可以只給一部分，不合格 400，`dayCap` 照舊）；房間 `an_rooms.cfg.auto = { by:'schedule', act, topic, at, seen?, end? }`。
+- **測試**：
+  - `node tools/device-test/run.js angel-room`（331 過）：**預設不會自動開播**；開啟後開一場（一次模型呼叫、AI 生成＋根據、通知）、**不超過每日上限**、3 小時間隔、同時只一場、沒人進來 2 小時結束、隔天再開；**G1 暫停期間 0 場**（`paused-all`、生成暫停）；「誰可以主動找你」、安靜時段、不是直播主題、直播上限 0、睡著、靜音封鎖、沒有 `D.life` 都不開；關掉時沒人進來的那場結束、生成到一半關掉不開、重新打開不補開、你進來過的不關；設定驗證；原始碼檢查（路由、設定頁、an-room.js 的舞台）。`node tools/device-test/run.js angel`（949 過）。
+  - 真的瀏覽器（Playwright，頁內後端，只把服務商換成假的；暫存腳本沒有進版控）390×844 和 820×1180：預設關、設定頁文字、打開後 tick 開一場、每天 1 場、列表與通知、舞台說明、「念出來」先看費用、念的是開場白、綁形象按了才載入、收起直播間念的馬上停、離開形象拿掉、一鍵暫停 0 場；新做的按鈕都 ≥44px、沒有左右捲動、沒有他／她、沒有程式錯誤（47 過）。
+  - 回歸：`perf-test/angel-live.e2e.mjs`、`PERF_ONLY=angel node tools/perf-test/perf.mjs`、`moments.e2e.mjs --angel`、`perf-test/angel-query.mjs`、`char-test/ta-phone.e2e.mjs`、全部 device-test、`offline*.test.mjs`、`split.mjs --check`、`architecture.mjs --check`。
+- **遷移**：沒有資料表變更。新欄位都在既有的 JSON 裡（`an:live.cfg`、`an_rooms.cfg`），舊程式會忽略（RL1 舊的 `cfgOf` 不保留 `auto`，回滾後房間再被寫一次就少了 `auto` 標記，房間本身照常）。
+- **回滾**：revert 這個提交即可。依作息開過的房間和訊息留著（gen='ai'、有根據）；還開著的那場不會再有人叫 `/live`，要關掉可以 `POST /api/an/rooms/:id/close`；設定可以留著或在設定頁關掉。
+- **還沒做／限制**：依作息開播只在你打開 ANGEL.NET、tick 有跑的時候發生（和 ANGEL 其他自主內容一樣，不在背景排程）；沒人進來的那場是在讀列表／改設定／下一次 tick 時才標結束（不是準時 2 小時整）。形象只支援你導入的 Live2D／VRM（內建的通話 Live2D 沒有接）；雲端語音的費用寫的是官方預設價，實際以錢包明細為準；念出來不會跨直播間續念。作息分類用關鍵字，沒對上的事（例如「整理房間」）不會開播。
+
 ## 7ba. ANGEL.NET 2：自己建立社團、邀請角色、編輯、封存（不刪）；興趣小組不再只限 13 類，每組寫出依據（2026-12-17）
 
 K1。檔案：`yw-angel.js`（引擎）、`index.app.js`（只在 `ywAnApp` 的 `/api/an/community/:id/join` 後面加三條路由）、`os/angel/an-club.js`（新）、`os/angel/angel.css`、`os/Angel.html`（`an-club.js` 排在 `an-people.js` 後面；`angel.css`、`an-club.js` 的 `?v=20261217club`）、`tools/device-test/angel.test.js`。另外為了測試改到：`tools/device-test/angel-room.test.js`（步驟清單多了 `clubs`，三行）、`tools/perf-test/angel.mjs`（社群頁的標題改在 `.an-page-t h3`，兩行，再呼叫新的 `tools/perf-test/angel-club.mjs`）。沒有改 `an-people.js`、`an-main.js`、`sw.js`、`index.html`、版本號；分頁名稱照舊叫「社群」（`angel-nav.test.js` 和 7af 的規則不動）。

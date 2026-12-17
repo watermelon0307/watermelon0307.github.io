@@ -47532,12 +47532,12 @@ function ywAnRoomApp(e) {
   // 直播的內容（yw-angel-room.js 的 liveStep／liveStatus）：後端不會自己跑，畫面來叫才往下。
   //   GET  /api/an/rooms/:id/live：這一場、今天用了幾次、用哪個模型（route，同 /api/ai/design）、自動段落什麼時候能再叫、現在為什麼不說話（不呼叫模型）
   //   POST /api/an/rooms/:id/live { by:'auto'|'reply', msg?, visible, typing?, force? }：auto 只在畫面看得見（visible:true）時叫；reply 在你說了話之後叫。
-  //   GET／POST /api/an/live/cfg { dayCap }：直播每天最多用幾次模型（0＝不寫直播內容）。
+  //   GET／POST /api/an/live/cfg { dayCap, auto:{on,cap}, stage:{voice,avatar} }：直播每天最多用幾次模型（0＝不寫直播內容）；RL3 的依作息開播與舞台（都預設關）。
   const live = (D) => (D.llmFor = (id) => ywAnLiveLlm(A, id), D);
   t.get("/api/an/live/cfg", wrap((c, R, D) => c.json(R.liveCfg(D))));
   t.post("/api/an/live/cfg", wrap(async (c, R, D) => {
     const b = await body(c);
-    return out(c, D.db.tx(() => R.setLiveCfg(D, { dayCap: b.dayCap })));
+    return out(c, D.db.tx(() => R.setLiveCfg(D, { dayCap: b.dayCap, auto: b.auto, stage: b.stage })));   // RL3：角色依作息自己開播（預設關）、舞台的聲音和形象
   }));
   t.get("/api/an/rooms/:id/live", wrap((c, R, D) => out(c, R.liveStatus(live(D), c.req.param("id")))));
   t.post("/api/an/rooms/:id/live", wrap(async (c, R, D) => {

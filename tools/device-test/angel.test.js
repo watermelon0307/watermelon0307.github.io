@@ -1097,7 +1097,7 @@ module.exports = async function (t) {
 
   t.section('N8 格子：優先序（回覆你＞社團討論串＞一般發文＞留言）、每一種一天有上限、外掛種類只要登記');
   {
-    const kinds = A.slotKinds();
+    const kinds = A.slotKinds().filter((k) => k.builtin);   // 外掛種類（例如 yw-angel-room.js 的 live_open，RL3）另外測
     t.eq(kinds.map((k) => k.name), ['reply_me', 'reply_comment', 'thread', 'quote', 'post', 'comment'], '內建種類照優先序排');
     t.ok(kinds.every((k, i) => !i || kinds[i - 1].prio >= k.prio) && kinds.every((k) => k.builtin && k.dailyCap > 0), '優先序由高到低、每一種都有每天上限');
     t.ok(A.slotKind('thread').perTick === 1, '社團討論串一次 tick 最多一串');

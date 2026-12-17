@@ -114,7 +114,7 @@
 | 設定 | `warmth.neon.save` | 10 | os/Arrival.dc.html、os/Components.dc.html、os/Diary.dc.html |
 | 設定 | `warmth.charset.open` | 9 | os/Mood.dc.html、os/char-plus.js、os/chat-menu.js |
 | API | `/api/characters` | 87 | index.app.js、os/Forum.dc.html、os/Mood.dc.html |
-| API | `/api/characters/` | 56 | index.app.js、os/Mood.dc.html、os/Read.html |
+| API | `/api/characters/` | 57 | index.app.js、os/Mood.dc.html、os/Read.html |
 | API | `/api/conversations/` | 45 | index.app.js、os/Read.html、os/adapters.js |
 | API | `/api/ai/design` | 41 | index.app.js、os/Forum.dc.html、os/academy.js |
 | API | `/api/providers` | 36 | index.app.js、os/Forum.dc.html、os/Read.html |
@@ -148,7 +148,7 @@
 | [Album](../os/Album.html) | 4 | 8 | 202 | 26 | 11 | 0 | 1 | 1 | 0 |
 | [Alts](../os/Alts.html) | 3 | 4 | 37 | 5 | 3 | 0 | 1 | 1 | 0 |
 | [Amethyst](../os/Amethyst.html) | 1 | 3 | 13 | 0 | 4 | 1 | 0 | 0 | 0 |
-| [Angel](../os/Angel.html) | 3 | 11 | 156 | 20 | 9 | 7 | 2 | 1 | 0 |
+| [Angel](../os/Angel.html) | 3 | 11 | 163 | 20 | 9 | 7 | 2 | 1 | 0 |
 | [Anima](../os/Anima.html) | 4 | 7 | 153 | 67 | 3 | 0 | 0 | 1 | 0 |
 | [AppLab](../os/AppLab.html) | 3 | 6 | 39 | 10 | 1 | 1 | 1 | 1 | 0 |
 | [Arrival](../os/Arrival.dc.html) | 4 | 6 | 179 | 10 | 6 | 82 | 1 | 7 | 0 |
@@ -253,7 +253,7 @@
 | [World](../os/World.html) | 3 | 5 | 61 | 4 | 5 | 10 | 0 | 1 | 0 |
 | [WorldBook](../os/WorldBook.html) | 5 | 5 | 6 | 14 | 10 | 0 | 0 | 1 | 0 |
 | [XiangqiClub](../os/XiangqiClub.html) | 1 | 10 | 84 | 4 | 1 | 2 | 1 | 1 | 0 |
-| [avatar-stage](../os/avatar-stage.html) | 2 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| [avatar-stage](../os/avatar-stage.html) | 3 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | [bg-cards-demo](../os/bg-cards-demo.html) | 0 | 5 | 17 | 1 | 5 | 1 | 0 | 1 | 0 |
 | [bg-mini-demo](../os/bg-mini-demo.html) | 0 | 4 | 39 | 1 | 5 | 1 | 0 | 1 | 0 |
 | [bg-play-demo](../os/bg-play-demo.html) | 0 | 19 | 39 | 3 | 9 | 10 | 1 | 1 | 0 |

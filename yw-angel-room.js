@@ -68,6 +68,7 @@
     var c = J(r && r.cfg, {}) || {};
     var o = { topic: typeof c.topic === 'string' ? c.topic : '', muted: c.muted && typeof c.muted === 'object' ? c.muted : {}, here: c.here && typeof c.here === 'object' ? c.here : {} };
     if (c.live && typeof c.live === 'object' && !Array.isArray(c.live)) o.live = c.live;   // 直播這一場的生成次數與狀態（liveStep）：加入、發言、關房時照樣留著
+    if (c.auto && typeof c.auto === 'object' && !Array.isArray(c.auto)) o.auto = c.auto;   // 角色依作息自己開的直播（RL3）：作息、開播時間、你進來過沒有、怎麼結束的
     return o;
   }
   function putCfg(db, id, c) { db.run('UPDATE an_rooms SET cfg = ? WHERE id = ?', JSON.stringify(c), id); }
@@ -102,7 +103,8 @@
       host: lib.view(acc.get(r.host)), community: cm ? { id: cm.id, name: cm.name } : null,
       at: Number(r.created_at), closedAt: r.closed_at == null ? null : Number(r.closed_at),
       here: people, joined: !!here.me, muted: Object.keys(c.muted).map(function (k) { return lib.view(acc.get(k)); }),
-      canManage: canManage(db, r), count: msgCount(db, r.id)
+      canManage: canManage(db, r), count: msgCount(db, r.id),
+      auto: c.auto ? { act: clip(c.auto.act || '', 40), topic: clip(c.auto.topic || '', 12), at: +c.auto.at || 0, seen: !!c.auto.seen, end: typeof c.auto.end === 'string' ? c.auto.end : '' } : null   // RL3：依作息自己開的（依資料整理）
     };
   }
   function msgView(m, acc) {
@@ -145,6 +147,7 @@
   function list(D, q) {
     var db = ensure(D.db), lib = L(), now = D.now();
     q = q || {};
+    if (!q.kind || q.kind === 'live') autoSweep(D);   // RL3：沒人進來的依作息直播到時間就結束（只動依作息開的）
     var cur = lib.cursorOf(q);
     if (cur.bad) return err(lib.BAD_CURSOR);
     var lim = Math.max(1, Math.min(40, Math.floor(+q.limit || 20))), where = ['deleted_at IS NULL'], args = [];
@@ -167,6 +170,7 @@
   function get(D, id, q) {
     var db = ensure(D.db), lib = L(), now = D.now(), r = roomRow(db, id);
     if (!r) return null;
+    if (r.kind === 'live' && r.state === 'open' && autoSweep(D)) r = roomRow(db, id);   // RL3：沒人進來的依作息直播到時間就結束
     q = q || {};
     var b = lib.blocks(db), acc = lib.accounts(db, true);
     if (b[r.host] === 'block') return null;
@@ -209,6 +213,7 @@
     }
     var c = cfgOf(r), here = hereNow(r, c, now), prev = here[who];
     here[who] = { at: now, why: clip(why || (prev && prev.why) || (who === 'me' ? '你' : ''), 40) };
+    if (who === 'me' && c.auto && !c.auto.seen) c.auto.seen = now;   // RL3：你進來過的依作息直播不會被自動結束
     c.here = here; putCfg(db, r.id, c);
     return { ok: true, room: roomView(db, roomRow(db, r.id), now) };
   }
@@ -361,8 +366,13 @@
 
   function dayKey(t) { var d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function liveCfg(db) {
-    var c = db.getSetting(LIVE_KEY.cfg, null) || {}, n = c.dayCap;
-    return { dayCap: typeof n === 'number' && n % 1 === 0 && n >= 0 && n <= LIVE.dayMax ? n : LIVE.dayCap };
+    var c = db.getSetting(LIVE_KEY.cfg, null) || {}, n = c.dayCap, a = c.auto || {}, s = c.stage || {};
+    return {
+      dayCap: typeof n === 'number' && n % 1 === 0 && n >= 0 && n <= LIVE.dayMax ? n : LIVE.dayCap,
+      // RL3：角色依作息自己開播（預設關）、每天最多幾場；舞台的聲音和形象（預設關）
+      auto: { on: a.on === true, cap: typeof a.cap === 'number' && a.cap % 1 === 0 && a.cap >= 1 && a.cap <= AUTO.capMax ? a.cap : AUTO.capDef, since: +a.since || 0 },
+      stage: { voice: s.voice === true, avatar: s.avatar === true }
+    };
   }
   function liveDay(db, now) {
     var s = db.getSetting(LIVE_KEY.st, null) || {}, d = dayKey(now);
@@ -637,21 +647,148 @@
   }
   function liveCfgView(D) {
     var db = ensure(D.db), now = D.now(), d = liveDay(db, now), lc = liveCfg(db);
-    return { dayCap: lc.dayCap, dayMax: LIVE.dayMax, roomCap: LIVE.roomCap, used: d.calls };
+    return { dayCap: lc.dayCap, dayMax: LIVE.dayMax, roomCap: LIVE.roomCap, used: d.calls, auto: autoView(D, lc, now), stage: lc.stage };
   }
-  function setLiveCfg(D, p) {   // 每天的上限（0～LIVE.dayMax，0＝不寫直播內容）；只有你在設定裡改
-    var db = ensure(D.db), n = p && p.dayCap;
-    if (typeof n !== 'number' || n % 1 !== 0 || n < 0 || n > LIVE.dayMax) return err('每天的上限要是 0～' + LIVE.dayMax + ' 的整數（0＝直播間的 AI 帳號不說話）');
-    db.setSetting(LIVE_KEY.cfg, { dayCap: n });
+  // 每天的上限（0～LIVE.dayMax，0＝不寫直播內容）；RL3 另外收 auto { on, cap }、stage { voice, avatar }（都可以只給一部分）。只有你在設定裡改
+  function setLiveCfg(D, p) {
+    var db = ensure(D.db), cur = liveCfg(db), was = cur.auto.on, n = p && p.dayCap, a = p && p.auto, s = p && p.stage, any = false;
+    if (n !== undefined) {
+      if (typeof n !== 'number' || n % 1 !== 0 || n < 0 || n > LIVE.dayMax) return err('每天的上限要是 0～' + LIVE.dayMax + ' 的整數（0＝直播間的 AI 帳號不說話）');
+      cur.dayCap = n; any = true;
+    }
+    if (a !== undefined) {
+      if (!a || typeof a !== 'object' || Array.isArray(a) || (a.on !== undefined && typeof a.on !== 'boolean')) return err('「角色依作息自己開播」只能開或關');
+      if (a.cap !== undefined && !(typeof a.cap === 'number' && a.cap % 1 === 0 && a.cap >= 1 && a.cap <= AUTO.capMax)) return err('依作息開播每天最多 1～' + AUTO.capMax + ' 場');
+      if (a.on !== undefined) cur.auto.on = a.on;
+      if (a.cap !== undefined) cur.auto.cap = a.cap;
+      if (cur.auto.on && !was) cur.auto.since = D.now();   // 從現在開始算：關著的時候錯過的不補開
+      any = true;
+    }
+    if (s !== undefined) {
+      if (!s || typeof s !== 'object' || Array.isArray(s) || [s.voice, s.avatar].some(function (v) { return v !== undefined && typeof v !== 'boolean'; })) return err('舞台的聲音和形象只能開或關');
+      if (s.voice !== undefined) cur.stage.voice = s.voice;
+      if (s.avatar !== undefined) cur.stage.avatar = s.avatar;
+      any = true;
+    }
+    if (!any) return err('每天的上限要是 0～' + LIVE.dayMax + ' 的整數（0＝直播間的 AI 帳號不說話）');
+    db.setSetting(LIVE_KEY.cfg, cur);
+    if (was && !cur.auto.on) autoSweep(D);   // 停用：還沒人進來過的依作息直播一起結束（排著的不再開、重開後也不補）
     return liveCfgView(D);
   }
+
+  // ======================================================================
+  // 角色依作息自己開播（RL3）：預設關閉
+  // ======================================================================
+  // 開關在 an:live.cfg.auto（ANGEL.NET 設定 › 直播；預設關）。開著時，ANGEL.NET 的 tick（yw-angel.js，你打開 ANGEL.NET 才會跑）照 N8 的格子
+  // 登記 slotKind('live_open') 排一格：你的角色現在的作息（D.schedule 快取）是音樂、畫畫、料理…這類可以直播的事、TA 醒著、今天還沒依作息開過，
+  // 就在那一次呼叫裡請模型寫一句開場白（AI 生成，附根據）；寫成了才開房（create by:'sys'）、記 cfg.auto、通知你。不另外多叫一次模型；
+  // 開了之後的內容照 RL1：你點進直播間才開始往下播、才用直播的每天上限。
+  // 閘門：暫停（freq off；一鍵暫停所有自主活動也是設這個）、安靜時段、關掉模型時 tick 根本不排格子；這裡再擋：
+  //  - 「誰可以主動找你」不讓 TA 主動、拉黑或限制主動、關了「分享生活」、教學角色、一鍵暫停：問 D.life（index.app.js 的 ywAnLife，N9 同一套）；問不到就不開
+  //  - 每天最多 auto.cap 場（1～AUTO.capMax，預設 AUTO.capDef）、任兩場至少隔 AUTO.gap、同時只開著一場；直播每天的上限是 0 或今天用完時不開
+  //  - 封鎖、靜音、睡著（h.ok）、不是你的角色、今天已經依作息開過的角色不開；生成期間你關掉開關、暫停了，寫好的開場白也不用（不開房）
+  // 沒人進來：開播 AUTO.idle 後自動結束（不寫任何訊息，房間標 auto.end）；你關掉開關或按暫停時，還沒人進來的那一場馬上結束；
+  // 重新打開後只看那一刻的作息，關著時錯過的不補開。
+  var AUTO = { capDef: 1, capMax: 3, gap: 3 * 36e5, idle: 2 * 36e5 };
+  var AUTO_TOPIC = { music: '音樂', art: '插畫與設計', food: '料理', games: '遊戲', stars: '觀星', photo: '攝影', books: '閱讀與寫作', stage: '戲劇', coffee: '咖啡' };
+  var AUTO_WHY = {
+    off: '「角色依作息自己開播」關著', paused: 'ANGEL.NET 的生成暫停中', 'paused-all': '所有自主活動暫停中', 'ai-off': 'ANGEL.NET 的模型關著',
+    quiet: '現在是安靜時段', 'live-off': '直播每天的生成次數設成 0', 'day-cap': '今天直播的生成用完了', cap: '今天依作息開播的場數到了',
+    open: '還有一場依作息開的直播開著', gap: '兩場之間至少隔 3 小時', full: '同時開著的房間已經滿了'
+  };
+  function dayStart(t) { var d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function autoRooms(db, since) {   // since 之後依作息開的直播（新的在前）
+    return db.all("SELECT * FROM an_rooms WHERE kind = 'live' AND deleted_at IS NULL AND created_at >= ? ORDER BY created_at DESC, id DESC LIMIT 200", since).filter(function (r) { return !!cfgOf(r).auto; });
+  }
+  function pausedAll(db) { var p = db.getSetting('yw:pauseAll', null); return !!(p && typeof p === 'object'); }
+  function autoWhy(D, lc, now) {   // 現在能不能依作息開一場（不寫資料）；'' ＝可以
+    var db = D.db, n = core(), c = n.cfg(db), d = liveDay(db, now);
+    if (!lc.auto.on) return 'off';
+    if (pausedAll(db)) return 'paused-all';
+    if (c.freq === 'off') return 'paused';
+    if (!c.ai) return 'ai-off';
+    if (n.quietNow(c, now)) return 'quiet';
+    if (!lc.dayCap) return 'live-off';
+    if (d.calls >= lc.dayCap) return 'day-cap';
+    var d0 = dayStart(now), rs = autoRooms(db, Math.min(d0, now - AUTO.gap));
+    if (rs.filter(function (r) { return +r.created_at >= d0; }).length >= lc.auto.cap) return 'cap';
+    if (rs.some(function (r) { return r.state === 'open'; })) return 'open';
+    if (rs.length && now - +rs[0].created_at < AUTO.gap) return 'gap';
+    if ((Number((db.get("SELECT COUNT(*) AS n FROM an_rooms WHERE state = 'open' AND deleted_at IS NULL") || {}).n) || 0) >= MAX_OPEN) return 'full';
+    return '';
+  }
+  function autoView(D, lc, now) {
+    var why = autoWhy(D, lc, now), today = autoRooms(D.db, dayStart(now)).length;
+    return { on: lc.auto.on, cap: lc.auto.cap, capMax: AUTO.capMax, gapH: AUTO.gap / 36e5, idleH: AUTO.idle / 36e5, today: today, why: why, whyText: why ? AUTO_WHY[why] || '' : '' };
+  }
+  // 依作息開的直播該結束的：你從沒進來過，而且開了 AUTO.idle、開關關了、或暫停中。回這次結束了幾場。只動依作息開的房間。
+  function autoSweep(D) {
+    var db = D.db, now = D.now(), lc = liveCfg(db), c = core().cfg(db), stop = !lc.auto.on ? 'off' : pausedAll(db) || c.freq === 'off' ? 'paused' : '', n = 0;
+    db.all("SELECT * FROM an_rooms WHERE kind = 'live' AND state = 'open' AND deleted_at IS NULL ORDER BY created_at LIMIT 40").forEach(function (r) {
+      var rc = cfgOf(r);
+      if (!rc.auto || rc.auto.seen) return;
+      var end = stop || (now - +r.created_at >= AUTO.idle ? 'idle' : '');
+      if (!end) return;
+      rc.auto.end = end; rc.here = {};
+      db.run("UPDATE an_rooms SET state = 'closed', closed_at = ?, cfg = ? WHERE id = ? AND state = 'open'", now, JSON.stringify(rc), r.id);
+      n++;
+    });
+    return n;
+  }
+  // 作息裡的事 → 可以直播的主題：先用 ANGEL 的 13 類主題（TOPICS），再補幾個作息常見的說法（練團、畫畫、做飯…）
+  var AUTO_MORE = [['music', /練團|排練|練琴|彈琴|練歌|錄音/], ['art', /畫畫|素描|手繪|上色/], ['food', /做飯|煮飯|下廚|烤/], ['games', /打遊戲|玩遊戲|開黑/], ['stars', /看星星/]];
+  function autoTopic(act) {
+    var ts = core()._.topicsOf(act || '');
+    for (var i = 0; i < ts.length; i++) if (AUTO_TOPIC[ts[i]]) return ts[i];
+    for (var j = 0; j < AUTO_MORE.length; j++) if (AUTO_MORE[j][1].test(act || '')) return AUTO_MORE[j][0];
+    return '';
+  }
+  (function () {
+    var n = core();
+    if (!n || typeof n.slotKind !== 'function' || n.slotKind('live_open')) return;
+    n.slotKind('live_open', { prio: 70, dailyCap: AUTO.capMax, perTick: 1, label: '依作息開直播',
+      plan: function (D, h) {
+        var db = D.db, now = h.now, lc = liveCfg(db);
+        if (typeof D.life !== 'function' || autoWhy(D, lc, now)) return;   // 問不到「誰可以主動找你」那一套閘門：寧可不開
+        var had = {}; autoRooms(db, dayStart(now)).forEach(function (r) { had[r.host] = 1; });
+        h.sched.some(function (x) {
+          var a = h.acc.get(x.id), tp = autoTopic(x.act), g = null;
+          if (!h.room()) return true;
+          if (!a || !a.mine || had[x.id] || !tp || !h.ok(x.id) || h.used(x.id) >= 1 || (D.bad && D.bad(x.act))) return false;
+          try { g = D.life(x.id, now); } catch (e) { g = null; }
+          if (!g || !g.ok) return false;   // 暫停所有自主活動、不讓 TA 主動、限制主動、關了分享生活、教學角色
+          return h.push({ who: [x.id], max: 50, autoLive: { act: x.act, topic: AUTO_TOPIC[tp] },
+            desc: h.name(x.id) + ' 照自己現在的作息開了一場 ANGEL.NET 直播（作息：「' + x.act + '」）。寫主持人的開場白：像對著鏡頭打招呼，說說現在在做什麼；只能寫作息裡有的事，不要說有多少人在看、不要假裝已經有人留言',
+            facts: [h.name(x.id) + '的作息：' + x.act] });
+        });
+      },
+      put: function (D, x, lib) {
+        var db = D.db, s = x.slot, who = s.who[0], line = x.lines[0], now = D.now();
+        autoSweep(D);
+        if (!s.autoLive || !line || line.who !== who || autoWhy(D, liveCfg(db), now)) return false;   // 生成期間你關掉了、暫停了、到上限了：不開
+        if (autoRooms(db, dayStart(now)).some(function (r) { return r.host === who; })) return false;
+        var r = create(D, { kind: 'live', host: who, title: s.autoLive.act, topic: s.autoLive.topic }, { by: 'sys' });
+        if (!r || r.error) return false;
+        var rc = cfgOf(roomRow(db, r.id));
+        rc.auto = { by: 'schedule', act: clip(s.autoLive.act, 40), topic: s.autoLive.topic, at: now };
+        putCfg(db, r.id, rc);
+        var m = say(D, r.id, { author: who, gen: 'ai', text: line.text, basis: { facts: s.facts.concat(['依作息開播（你在設定打開了）']) } });
+        if (!m || m.error) { db.run("UPDATE an_rooms SET state = 'closed', closed_at = ? WHERE id = ?", now, r.id); return false; }
+        var nm = (account(db, who) || {}).name || '';
+        lib.note(D, 'live', who, r.id, nm + ' 依作息開了直播：' + clip(s.autoLive.act, 30));
+        lib.log(D, who, 'live', r.id, '依作息開播：' + clip(s.autoLive.act, 30));
+        return true;
+      } });
+  })();
 
   var API = {
     KINDS: KINDS, KIND_LABEL: KIND_LABEL, MAX_OPEN: MAX_OPEN, MAX_MSGS: MAX_MSGS, HERE_TTL: HERE_TTL, STEP: STEP,
     migrate: ensure, create: create, list: list, get: get, join: join, leave: leave, say: say, mute: mute, close: close, remove: remove,
     report: report, reports: reports,
     // 直播的內容（RL1）：liveStep 往下一步（auto／reply）、liveStatus 現在的狀態、每天上限的設定
-    LIVE: LIVE, LIVE_TAG: LIVE_TAG, liveStep: liveStep, liveStatus: liveStatus, liveCfg: liveCfgView, setLiveCfg: setLiveCfg
+    LIVE: LIVE, LIVE_TAG: LIVE_TAG, liveStep: liveStep, liveStatus: liveStatus, liveCfg: liveCfgView, setLiveCfg: setLiveCfg,
+    // 角色依作息自己開播（RL3）：slot 種類 live_open（N8）、沒人進來就結束
+    AUTO: AUTO, autoSweep: autoSweep
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (G) G.YWAngelRoom = API;
