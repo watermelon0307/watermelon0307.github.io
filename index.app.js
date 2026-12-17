@@ -47366,6 +47366,11 @@ function ywAnApp(e) {
     return r.error ? out(c, r) : c.json(k ? { ...r, crisis: k, help: ywCrisisRes(k) } : r);
   }));
   t.get("/api/an/account/:id", wrap((c, N, D) => out(c, N.account(D, c.req.param("id")))));
+  // 角色主頁（N7）：你的角色的封面和精選（設定 an:prof，yw-angel.js 的 setProf）。不是你的角色 403、rev 不對 409、精選超過 3 則或不是 TA 的貼文 400（附 field）
+  t.post("/api/an/account/:id/prof", wrap(async (c, N, D) => {
+    const b = await body(c), r = D.db.tx(() => N.setProf(D, c.req.param("id"), b));
+    return r == null ? out(c, r) : r.error ? c.json({ error: r.error, field: r.field || "", rev: r.rev }, r.status || 400) : c.json(r);
+  }));
   t.get("/api/an/people", wrap((c, N, D) => c.json({ people: N.people(D) })));
   t.post("/api/an/follow", wrap(async (c, N, D) => {
     const b = await body(c);
