@@ -17,6 +17,9 @@
  * - 音樂收藏：最近常聽只算 AI 歌單；分享過、一起聽過是聊天裡真的紀錄（依資料整理）。
  * - 行事曆：只排真的資料（約好的和去過的約會、TA 答應的提醒、你的計畫照重複規則展開、生日、紀念日、情侶空間的日子、
  *   認識第 N 天、一起聽、日記沒鎖時 AI 寫的日記）；行程只讀已經生成過的那幾天，不替未來先編；不收經期之類的健康紀錄。
+ *   2026-12-17（T2）起，共用的行事曆 GET /api/life/calendar 有的（待辦、計畫、提醒、約好的約會、行程、生日、紀念日）由
+ *   index.app.js 的 ywTpCalendar 用 char=TA 讀好交給 calendar(o.life)，這裡只換成手機的格式，不再自己查一次；
+ *   只屬於你的（你自己記的待辦）要你開著「讓 TA 知道你的行程」才列（shareOf 讀 yw:lifeShare，新舊格式都認得）。
  * - 動態：朋友圈貼文的來源標示（posts.gen：'ai'／'mock'，舊的 NULL 當 AI 生成）、朋友圈看不到 TA 的原因。
  *
  * db：all(sql, ...args)／get(sql, ...args)／getSetting(key, def)／setSetting(key, value)
@@ -312,15 +315,20 @@
 
   // ---------- 行事曆（GET /phone/calendar?month=YYYY-MM） ----------
   // 只把真的資料排進月曆，不新增資料、不替未來先編行程。每一筆：
-  //   { date:'YYYY-MM-DD', time:'HH:MM'（''＝整天）, kind, title, sub, src:'data'|'ai', ref, state }
-  //   kind：date 約會（親情線叫出門）｜remind TA 答應的提醒｜plan 你的計畫（TA 幫你記著）｜bday 生日｜anniv 你們的紀念日｜
+  //   { id?, date:'YYYY-MM-DD', time:'HH:MM'（''＝整天）, kind, title, sub, src, gen, label, from?, ref, state }
+  //   kind：date 約會（親情線叫出門）｜remind TA 答應的提醒｜todo 待辦（TA 幫你記的；你自己記的要你允許分享）｜
+  //         plan 你的計畫（TA 幫你記著）｜bday 生日｜anniv 你們的紀念日｜
   //         couple 情侶空間的日子｜mile 認識（在一起）第 N 天｜listen 一起聽｜diary TA 寫了日記
-  //   src：'data'＝照真的紀錄整理（依資料整理）、'ai'＝AI 寫的（日記）
-  //   state：'planned' 還沒到／'done' 做過了（約會去過、提醒送出、計畫打卡）／'failed' 提醒沒有送出
-  // days：{ 'YYYY-MM-DD': { sched:'ai'|'template', rows } }：已經生成過的行程（AI 寫的才給內容；範本只說是範本）
+  //   src／gen：'data'＝照真的紀錄整理（依資料整理）、'ai'＝AI 寫的（日記）、'author'＝角色設定裡寫的（作者設定：TA 的生日、紀念日）；
+  //   label 是畫面上的字；from＝共用的行事曆的來源（todo／plan／reminder／date／birthday／anniversary），手機自己整理的沒有
+  //   state：'planned' 還沒到／'done' 做過了（約會去過、提醒送出、計畫打卡、待辦做完）／'failed' 提醒沒有送出
+  // days：{ 'YYYY-MM-DD'（TA 那邊的日期）: { sched:'ai'|'template', rows } }：已經生成過的行程（AI 寫的才給內容；範本只說是範本）
+  // closed：{ schedule: 原因 }｜{}：共用的行事曆說還看不到 TA 的行程（養成門檻），畫面寫「TA 沒有公開」
   // 不收經期之類的健康紀錄。
   var MILES = [7, 30, 100, 200, 365, 500, 1000];   // 跟 os/bond.js 的紀念日一樣
-  var KORD = { bday: 0, anniv: 1, couple: 2, mile: 3, diary: 4, date: 5, remind: 6, plan: 7, listen: 8 };
+  var KORD = { bday: 0, anniv: 1, couple: 2, mile: 3, diary: 4, date: 5, remind: 6, todo: 7, plan: 8, listen: 9 };
+  var LABELS = { ai: 'AI 生成', data: '依資料整理', author: '作者設定' };   // 跟 index.app.js 的 ywLifeCalLabels 一樣
+  var LIFE_KIND = { todo: 'todo', plan: 'plan', reminder: 'remind', date: 'date', birthday: 'bday', anniversary: 'anniv' };
   var GENERIC = ['提醒', '打電話', '起床'];
   function isLeap(y) { return y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0); }
   function ymdOk(s) {
@@ -385,14 +393,47 @@
     if (lb && !has(GENERIC, lb)) return lb;
     return m ? '你說：「' + m[1] + '」' : '';
   }
-  function schedRows(raw) {
-    var l = parse(raw);
-    return Array.isArray(l) ? l.filter(function (x) { return x && typeof x.time === 'string' && typeof x.activity === 'string'; }) : [];
+  // 「讓 TA 知道你的行程」（設定鍵 yw:lifeShare）讀成 { todos, plans, journal, mood, saved }。
+  // W1 存的是 { todos, at, from? }；個人工作空間之後可能多 plans／journal／mood；更舊的布林值當成 todos。
+  // 沒存過（或讀不懂）＝開著，跟 index.app.js 的 ywLifeShare 一樣。沒寫的那幾類是 null（＝沒有說，用的地方照它原本的規則）。
+  function shareOf(v) {
+    var o = { todos: true, plans: null, journal: null, mood: null, saved: false };
+    if (typeof v === 'boolean') { o.todos = v; o.saved = true; return o; }
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return o;
+    if (typeof v.todos === 'boolean') { o.todos = v.todos; o.saved = true; }
+    ['plans', 'journal', 'mood'].forEach(function (k) { if (typeof v[k] === 'boolean') o[k] = v[k]; });
+    return o;
+  }
+  // 共用的行事曆（ywLifeCalendar）的一筆 → 手機的一筆。行程另外收進 days（照 TA 那邊的日期），這裡不處理
+  //   dated：這天已經列了約會（約會前那一則提醒不重複）；o：{ name, convId }
+  function lifeRow(it, o, dated) {
+    var kind = LIFE_KIND[it.src], gen = LABELS[it.gen] ? it.gen : 'data', title = norm(it.title), sub = norm(it.note), ref = null, state = str(it.state);
+    if (!kind || !ymdOk(it.date)) return null;
+    if (kind === 'remind') {
+      // 標題是「某某會傳訊息提醒你：內容」（內容是你說的那句時放在 note）：手機上標題和內容分兩行
+      var who = norm(it.charName), k = title.indexOf('：', who.length);
+      if (k > 0) { sub = title.slice(k + 1); title = title.slice(0, k); }
+      if (/^約會：/.test(sub) && dated[it.date]) return null;
+      ref = { conv: o.convId || null };
+    } else if (kind === 'date') {
+      sub = '你們約好了'; ref = { conv: o.convId || null };
+    } else if (kind === 'todo') {
+      var by = it.ref && it.ref.by;
+      sub = by && by !== 'user' ? (norm(o.name) || 'TA') + ' 幫你記的待辦' : '你自己記的待辦';
+      ref = { todo: it.ref && it.ref.todo ? str(it.ref.todo) : null };
+      if (it.done) state = 'done';
+    } else if (kind === 'plan') {
+      state = it.done ? 'done' : '';
+      ref = { plan: it.ref && it.ref.plan ? str(it.ref.plan) : null };
+    }
+    return { id: str(it.id), from: it.src, date: it.date, time: it.allDay ? '' : str(it.time), kind: kind, title: title, sub: sub, src: gen, gen: gen, label: LABELS[gen], ref: ref, state: state, call: false };
   }
   // o：{ id, month:'YYYY-MM', today, convId（和 TA 的私聊）, name（TA 的名字）, track:'romance'|'bond',
-  //      local(ms)（見 localOf）, schedSrc(rows, date) → 'ai'|'template'|'none'（行程是不是 AI 寫的；沒給就只看 rows[0].source）,
-  //      scene(id) → 約會地點的名字（找不到回 ''，那筆約會就不列，跟 index.app.js 的 ORA 一樣）,
-  //      birthday（TA 的生日 'YYYY-MM-DD' 或 'MM-DD'）, userBirthday（你的生日）, anniversaries:[{ date, label }],
+  //      local(ms)（見 localOf）,
+  //      life：{ items, notes }＝共用的行事曆 ywLifeCalendar 這個月前後多一天的結果（char=TA 那一段，加上你允許分享的、只屬於你的；
+  //            index.app.js 的 ywTpCalendar 挑好）。待辦、計畫、提醒、約好的約會、行程、生日、紀念日都從這裡來，這裡不再查一次；
+  //            沒給就沒有這幾類（不會自己去讀）。
+  //      scene(id) → 約會地點的名字（只給去過的約會用；找不到就用聊天那一則裡寫的地名）,
   //      met（認識那天）, together（你選的在一起那天，os/bond.js）,
   //      couple:{ start, dates:[{ id, title, date, yearly }] }｜null（情侶空間：能用才給）,
   //      diary:{ shown }（日記沒鎖、也解鎖了才列 AI 寫的日記；範本的不算） }
@@ -405,7 +446,8 @@
     var inM = function (d) { return d >= from && d <= to; };
     var put = function (it) {
       if (!inM(it.date)) return;
-      items.push({ date: it.date, time: it.time || '', kind: it.kind, title: it.title, sub: it.sub || '', src: it.src || 'data', ref: it.ref || null, state: it.state || '', call: !!it.call });
+      var g = it.src || 'data';
+      items.push({ date: it.date, time: it.time || '', kind: it.kind, title: it.title, sub: it.sub || '', src: g, gen: g, label: LABELS[g], ref: it.ref || null, state: it.state || '', call: !!it.call });
     };
     // 每年的這一天落在這個月（since：第一次的那天，之前的年份不列）
     var yearly = function (md, since, fn) {
@@ -415,16 +457,7 @@
     var scene = function (sceneId) { return typeof o.scene === 'function' ? norm(o.scene(str(sceneId))) : ''; };
     var dateWord = o.track === 'bond' ? '出門' : '約會';
 
-    // 約會：約好的（jobs date_start，還沒開始）＋去過的（聊天裡「你們到了「…」」那一則系統訊息）
-    var jobs = qa(db, "SELECT id, type, run_at, payload, status FROM jobs WHERE character_id = ? AND type IN ('date_start', 'reminder') AND status <> 'cancelled' " +
-      "AND run_at >= ? AND run_at < ? ORDER BY run_at, id", [id, t0, t1]);
-    jobs.forEach(function (j) {
-      if (j.type !== 'date_start' || (j.status !== 'pending' && j.status !== 'running')) return;
-      var p = parse(j.payload) || {}, l = localOf(o, +j.run_at), place = scene(p.sceneId);
-      if ((typeof o.scene === 'function' && !place) || !inM(l.date)) return;
-      dated[l.date] = 1;
-      put({ date: l.date, time: l.time, kind: 'date', title: dateWord + (place ? '：' + place : ''), sub: '你們約好了', ref: { conv: o.convId || null }, state: 'planned' });
-    });
+    // 去過的約會（聊天裡「你們到了「…」」那一則系統訊息）。約好的（jobs date_start）在共用的行事曆裡
     if (o.convId) {
       qa(db, "SELECT id, created_at AS at, content, meta FROM messages WHERE conversation_id = ? AND kind = 'system' AND deleted_at IS NULL " +
         "AND created_at >= ? AND created_at < ? AND json_valid(meta) AND json_extract(meta, '$.date.phase') = 'start' ORDER BY created_at, id", [o.convId, t0, t1]).forEach(function (r) {
@@ -435,31 +468,28 @@
         put({ date: l.date, time: l.time, kind: 'date', title: dateWord + (place ? '：' + place : ''), sub: '你們去過了', ref: { conv: o.convId, msg: r.id }, state: 'done' });
       });
     }
-    // TA 答應的提醒（約會前那一則提醒：那天已經有約會這一筆，就不重複）
-    jobs.forEach(function (j) {
-      if (j.type !== 'reminder') return;
-      var p = parse(j.payload) || {}, l = localOf(o, +j.run_at);
-      if (!inM(l.date) || (/^約會：/.test(norm(p.label)) && dated[l.date])) return;
-      var stt = j.status === 'done' ? 'done' : j.status === 'failed' ? 'failed' : 'planned';
-      put({ date: l.date, time: l.time, kind: 'remind', title: remindTitle(p, stt), sub: remindSub(p), ref: { conv: o.convId || null }, state: stt, call: p.kind === 'call' });
+    // 共用的行事曆（char=TA）：約好的約會、TA 答應的提醒、待辦、你的計畫、生日、紀念日、行程
+    var life = o.life && typeof o.life === 'object' ? o.life : null, closed = {};
+    (life && Array.isArray(life.items) ? life.items : []).forEach(function (it) { if (it && it.src === 'date' && inM(it.date)) dated[it.date] = 1; });
+    (life && Array.isArray(life.items) ? life.items : []).forEach(function (it) {
+      if (!it || typeof it !== 'object') return;
+      if (it.src === 'schedule') {
+        // 行程照 TA 那邊的日期和時間（TA 在別的時區時共用的行事曆放在 local）
+        var lc = it.local && typeof it.local === 'object' && ymdOk(it.local.date) ? it.local : null, d = lc ? lc.date : str(it.date);
+        if (!inM(d)) return;
+        var x = days[d] || (days[d] = { sched: 'ai', rows: [] });
+        if (x.sched === 'ai') x.rows.push({ time: lc ? str(lc.time) : str(it.time), activity: norm(it.title), place: norm(it.note) });
+        return;
+      }
+      var row = inM(it.date) ? lifeRow(it, { name: name, convId: o.convId }, dated) : null;
+      if (row) items.push(row);
     });
-    // 你的計畫：照重複規則展開；停掉的重複計畫不列，還沒到就停掉（你取消了）的一次性計畫也不列
-    qa(db, "SELECT id, title, repeat, time, date, weekday, kind, done_dates, active, created_at FROM plans WHERE character_id = ? ORDER BY time, id", [id]).forEach(function (r) {
-      var rep = str(r.repeat), active = +r.active === 1, done = parse(r.done_dates);
-      if (!active && (rep !== 'once' || !o.today || str(r.date) > o.today)) return;
-      done = Array.isArray(done) ? done : [];
-      planDays({ repeat: rep, date: str(r.date), weekday: r.weekday }, from, to, r.created_at ? localOf(o, +r.created_at).date : '').forEach(function (d) {
-        put({ date: d, time: /^\d{2}:\d{2}$/.test(str(r.time)) ? str(r.time) : '', kind: 'plan', title: norm(r.title) || '你的計畫', sub: '你的計畫（TA 幫你記著）',
-          state: done.indexOf(d) >= 0 ? 'done' : '', call: r.kind === 'call' });
-      });
+    (life && Array.isArray(life.notes) ? life.notes : []).forEach(function (n) {
+      if (!n || n.src !== 'schedule') return;
+      if (n.why === 'template' && inM(n.date) && !days[n.date]) days[n.date] = { sched: 'template', rows: [] };
+      else if (n.why === 'gate') closed.schedule = norm(n.text) || '還沒到能看 TA 行程的關係';
     });
-    // 生日、紀念日
-    if (/\d{2}-\d{2}$/.test(str(o.birthday))) yearly(o.birthday, o.birthday, function (d) { put({ date: d, kind: 'bday', title: name + ' 的生日' }); });
-    if (/\d{2}-\d{2}$/.test(str(o.userBirthday))) yearly(o.userBirthday, o.userBirthday, function (d) { put({ date: d, kind: 'bday', title: '你的生日' }); });
-    (Array.isArray(o.anniversaries) ? o.anniversaries : []).forEach(function (a) {
-      if (!a || !/\d{2}-\d{2}$/.test(str(a.date))) return;
-      yearly(a.date, a.date, function (d, k) { put({ date: d, kind: 'anniv', title: norm(a.label) || '紀念日', sub: '你們的紀念日' + (k > 0 ? '・' + k + ' 週年' : '') }); });
-    });
+    Object.keys(days).forEach(function (d) { days[d].rows.sort(function (x, y) { return x.time < y.time ? -1 : x.time > y.time ? 1 : 0; }); });
     // 認識（在一起）第 N 天：跟 os/bond.js 的紀念日一樣（有你選的在一起那天就從那天算）
     var tg = ymdOk(o.together) ? o.together : '', base = tg || (ymdOk(o.met) ? o.met : ''), tw = tg ? '在一起' : '認識';
     if (base) MILES.forEach(function (n) {
@@ -494,14 +524,6 @@
         if (d && diarySrc(d) === 'ai') put({ date: r.date, kind: 'diary', title: name + ' 寫了日記', sub: '點開看這一頁', src: 'ai', ref: { date: r.date } });
       });
     }
-    // 已經生成過的行程（不替還沒到的日子先編）
-    qa(db, "SELECT date, data FROM daily WHERE kind = 'schedule' AND ref = ? AND date >= ? AND date <= ? ORDER BY date", [id, from, to]).forEach(function (r) {
-      var rows = schedRows(r.data);
-      if (!rows.length) return;
-      var s = typeof o.schedSrc === 'function' ? o.schedSrc(rows, r.date) : scheduleSrc(rows, null);
-      days[r.date] = s === 'ai' ? { sched: 'ai', rows: rows.slice().sort(function (x, y) { return x.time < y.time ? -1 : x.time > y.time ? 1 : 0; }).map(function (x) { return { time: x.time, activity: norm(x.activity), place: norm(x.place) }; }) }
-        : { sched: 'template', rows: [] };
-    });
     // 同一天同一個名字的紀念日只留一筆（例如情侶空間和你選的在一起那天算出同一個「在一起第 100 天」）
     var seen = {};
     items = items.filter(function (it) {
@@ -513,7 +535,7 @@
     }).sort(function (x, y) {
       return x.date < y.date ? -1 : x.date > y.date ? 1 : x.time < y.time ? -1 : x.time > y.time ? 1 : KORD[x.kind] - KORD[y.kind];
     });
-    return { month: mo.key, first: from, last: to, items: items, days: days };
+    return { month: mo.key, first: from, last: to, items: items, days: days, closed: closed };
   }
 
   // ---------- 動態（GET /phone/feed） ----------
@@ -562,7 +584,7 @@
     isTplSong: isTplSong, isTplCaption: isTplCaption, daySrc: daySrc, extraSrc: extraSrc, scheduleSrc: scheduleSrc, aiChatSrc: aiChatSrc, diarySrc: diarySrc,
     publicDay: publicDay, mergeExtra: mergeExtra, retryState: retryState, retryUse: retryUse, once: once, running: running,
     album: album, music: music, kindLabel: kindLabel, addDays: addDays, cursorOf: cursorOf,
-    calendar: calendar, monthOf: monthOf, monthAdd: monthAdd, yearDay: yearDay, planDays: planDays, weekdayOf: weekdayOf, MILES: MILES,
+    calendar: calendar, monthOf: monthOf, monthAdd: monthAdd, yearDay: yearDay, planDays: planDays, weekdayOf: weekdayOf, MILES: MILES, shareOf: shareOf, lifeRow: lifeRow,
     ymdOk: ymdOk, remindTitle: remindTitle, remindSub: remindSub,   // GET /api/life/calendar（index.app.js 的 ywLifeCal*）也用
     postGen: postGen, postGenLabel: postGenLabel, feedWhy: feedWhy, TPL_POSTS: TPL_POSTS, tplPosts: tplPosts, isTplPost: isTplPost, postShownSql: postShownSql, angelShown: angelShown
   };

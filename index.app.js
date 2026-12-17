@@ -37406,6 +37406,49 @@ function ywTpFeed(A, id, q) {
     return console.error("[taphone feed]", er), [{ error: "ANGEL.NET 暫時出了點問題，等一下再試" }, 500];
   }
 }
+// TA 的手機「行事曆」（GET /api/characters/:id/phone/calendar?month=YYYY-MM(&together=YYYY-MM-DD)）→ [回應, 狀態碼]（2026-12-17，T2）。
+// 順序跟動態一樣：找不到角色 → 隱私鎖（手機上鎖只回 locked，不讀任何行程、待辦、計畫）→ 養成門檻（跟日程同一個 schedule）→ 讀。
+// 跟 TA 有關的都讀共用的行事曆 ywLifeCalendar（char=TA），不再自己查一次：TA 排好的行程、TA 的生日、你們的紀念日、TA 答應的提醒、
+//   你們約好的約會、TA 幫你記的待辦、你請 TA 盯的計畫（plans 本來就是你和 TA 約好的，照舊列）。
+// 只屬於你的：你自己記的待辦，要你開著「讓 TA 知道你的行程」（yw:lifeShare 的 todos，YWTaPhone.shareOf 讀，舊的布林值、W1 的
+//   { todos }、之後多 plans／journal／mood 的格式都認得）才列；關著就一件都不讀進來。你的生日照列（TA 本來就知道）。
+//   別的角色幫你記的待辦永遠不列（跟 list_todos 的 ywTodosFor 一樣）。
+// 共用的行事曆沒有的（去過的約會、一起聽、TA 寫日記的日子、情侶空間、認識第 N 天）照舊由 YWTaPhone.calendar 整理。
+// 前後多讀一天：TA 在別的時區時，TA 那邊的這個月比你這邊早或晚一天（行程照 TA 那邊的日期排）。唯讀：不寫資料、不叫模型。
+// tools/device-test/taphone.test.js 直接跑這一段（加上真的 ywLifeCalendar）。
+function ywTpCalendar(A, id, q) {
+  const ch = zA(A.db, id), TP = globalThis.YWTaPhone;
+  if (!ch) return [{ error: "找不到這位角色" }, 404];
+  const pv = ac(A, id, "phone");
+  if (pv.locked) return [{ locked: true, privacy: pv }, 200];
+  const tr = wi(A, ch);
+  if (pi(ch) && !ba(A, id, "schedule")) return [{ gate: { feature: "schedule", hint: mQ("schedule", tr) } }, 200];
+  const today = Ye(Mg(A, id)), mq = String(q("month") || ""), month = TP.monthOf(mq) ? mq : today.slice(0, 7), mo = TP.monthOf(month);
+  const from = TP.addDays(mo.first, -1), to = TP.addDays(mo.last, 1), share = TP.shareOf(A.db.getSetting(ywLifeShareKey, null));
+  const life = ywLifeCalendar(A, { from, to, char: id, all: true });
+  if (life.error) return [{ error: life.error }, life.status];
+  const mine = ywLifeCalendar(A, { from, to, src: share.todos ? "todo,birthday" : "birthday", all: true });
+  if (mine.error) return [{ error: mine.error }, mine.status];
+  const own = mine.items.filter((it) => it.who === "user" && !it.char && (it.src === "birthday" || (share.todos && it.src === "todo" && it.ref?.by === "user")));
+  const conv = _1(A, id), tq = String(q("together") || ""), dl = ac(A, id, "diary"), dOpen = cnA(A, id), memo = ch.kind === "memorial";
+  let couple = null;
+  try {
+    const live = ywCplLive(A, id);   // 情侶空間：能用才列（門檻跟情侶空間自己一樣，每次重算）
+    if (live) { const d = ywCplData(live.row); couple = { start: ywCplStart(live.row, d), dates: d.dates }; }
+  } catch {
+    couple = null;
+  }
+  const diary = { shown: !dl.locked && dOpen, why: dl.locked ? "privacy" : dOpen ? "" : "stage", hint: !dl.locked && !dOpen ? mQ("diary", tr) : "" };
+  const r = TP.calendar(A.db, {
+    id, month, today, convId: conv, name: ch.name, track: tr,
+    life: { items: life.items.concat(own), notes: life.notes },
+    scene: (sid) => { const s = SQ(A, sid); return s ? cu(s, tr).name : ""; },
+    // 認識（在一起）第 N 天跟 os/bond.js 一樣；紀念的角色不算「認識」的日子
+    met: memo || !ch.createdAt ? "" : Ye(new Date(Number(ch.createdAt))), together: !memo && /^\d{4}-\d{2}-\d{2}$/.test(tq) && tq >= "1950-01-01" && tq <= Ye(A.now()) ? tq : "",
+    couple, diary
+  });
+  return [{ ...r, today, conversationId: conv, diary, share: { todos: share.todos, saved: share.saved }, truncated: !!(life.next || mine.next), ai: A.llm.get({ characterId: id }).name !== "mock" }, 200];
+}
 function ywTpExtraRow(e, A, t) {
   const o = viA(e, A.id, t);
   return o && typeof o == "object" ? { ...o, src: ywTpExtraSrc(e, A, o) } : null;
@@ -50731,32 +50774,8 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), /* TA 的手機（2026-12-17）：行事曆（一個月份裡真的發生、真的約好的事，唯讀，不替未來先編行程）、
      動態（朋友圈和 ANGEL.NET 裡 TA 自己的貼文；朋友圈照封鎖規則 rtA，ANGEL.NET 照它自己的 feed 和 genLabel）。都先過隱私鎖再過養成階段 */
   i.get("/api/characters/:id/phone/calendar", (c) => {
-    const id = c.req.param("id"), ch = zA(A.db, id), TP = globalThis.YWTaPhone;
-    if (!ch) return c.json({ error: "找不到這位角色" }, 404);
-    const pv = ac(A, id, "phone");
-    if (pv.locked) return c.json({ locked: true, privacy: pv });
-    const tr = wi(A, ch);
-    if (pi(ch) && !ba(A, id, "schedule")) return c.json({ gate: { feature: "schedule", hint: mQ("schedule", tr) } });
-    const today = Ye(Mg(A, id)), q = String(c.req.query("month") || ""), month = TP.monthOf(q) ? q : today.slice(0, 7);
-    const conv = _1(A, id), tq = String(c.req.query("together") || ""), dl = ac(A, id, "diary"), dOpen = cnA(A, id), memo = ch.kind === "memorial";
-    let couple = null;
-    try {
-      const live = ywCplLive(A, id);   // 情侶空間：能用才列（門檻跟情侶空間自己一樣，每次重算）
-      if (live) { const d = ywCplData(live.row); couple = { start: ywCplStart(live.row, d), dates: d.dates }; }
-    } catch {
-      couple = null;
-    }
-    const diary = { shown: !dl.locked && dOpen, why: dl.locked ? "privacy" : dOpen ? "" : "stage", hint: !dl.locked && !dOpen ? mQ("diary", tr) : "" };
-    const r = TP.calendar(A.db, {
-      id, month, today, convId: conv, name: ch.name, track: tr,
-      schedSrc: (rows, date) => ywTpSchedSrc(A, ch, rows, new Date(`${date}T12:00:00`)),
-      scene: (sid) => { const s = SQ(A, sid); return s ? cu(s, tr).name : ""; },
-      birthday: typeof ch.data.birthday == "string" ? ch.data.birthday : "", userBirthday: String(ot(A.db).birthday || ""), anniversaries: Array.isArray(ch.data.anniversaries) ? ch.data.anniversaries : [],
-      // 認識（在一起）第 N 天跟 os/bond.js 一樣；紀念的角色不算「認識」的日子
-      met: memo || !ch.createdAt ? "" : Ye(new Date(Number(ch.createdAt))), together: !memo && /^\d{4}-\d{2}-\d{2}$/.test(tq) && tq >= "1950-01-01" && tq <= Ye(A.now()) ? tq : "",
-      couple, diary
-    });
-    return c.json({ ...r, today, conversationId: conv, diary, ai: A.llm.get({ characterId: id }).name !== "mock" });
+    const [body, status] = ywTpCalendar(A, c.req.param("id"), (k) => c.req.query(k));
+    return c.json(body, status);
   }), i.get("/api/characters/:id/phone/feed", (c) => {
     const [body, status] = ywTpFeed(A, c.req.param("id"), (k) => c.req.query(k));
     return c.json(body, status);
