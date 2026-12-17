@@ -150,6 +150,74 @@ assert.equal(alt.YWIdn.exportLocal(main)['warmth.notes'],'甲的便箋');
 assert.equal(alt.YWIdn.exportLocal(side)['warmth.notes'],'小號的便箋');
 assert.deepEqual(await dbNames(alt),['anima']);
 assert.equal(alt.indexedDB.open('anima'),'anima~'+side);
+// Run the actual identity download handler with a synthetic filename and blob.
+// Never print an exported identity (even the sample one) on a failed check.
+{
+  const identityJs=readFileSync(new URL('../../os/identity.js',import.meta.url),'utf8');
+  const fn=identityJs.match(/^  function exportId\(d\) \{[\s\S]*?^  \}/m)?.[0];
+  assert.ok(fn);
+  const files=[], statuses=[];
+  const save=vm.runInNewContext(fn+'\n;exportId',{
+    I:alt.YWIdn,Blob,URL:{createObjectURL:b=>{files.push(b);return 'blob:sample';}},
+    document:{createElement:()=>({click(){},remove(){}}),body:{appendChild(){}}},
+    pad:n=>n,setTimeout(){},toast:(_,status)=>statuses.push(status)
+  });
+  const marker='fixture-private-value',target=alt.localStorage;
+  const keys=['warmth.ocr','warmth.connect.servers','warmth.connect.perms','warmth.mcp.flows',
+    'warmth.ncm.cloud','warmth.ncm.auth','warmth.sing.server','warmth.gallery.pin','warmth.archive.lock.v1',
+    'warmth.local.mcp-account.another.warmth.connect.servers','warmth.local.remote-grants.here',
+    'warmth.cycle.share','warmth.cycle.v1bak','warmth.cloud.sync','warmth.session',
+    'yw.device.id','yw.device.v1','yw.push.v1','yw.percept.v1','yw.screen.v1','yw.screen.pending',
+    'yw.android.notifApps','yw.inbox.h','yw_phone_v1','yw.phonetools.v1','yw_mcp_agent_v1'];
+  for(const k of keys)target.setItem(k,marker);
+  const rec={identity_id:side,handle:'fixture',nickname:'保留暱稱',
+    pin_hash:marker,unlock_token:marker,req_id:marker,secret:marker,access_token:marker};
+  const day='2026-02-03',img='warmth.cycle.img.'+day;
+  const diary={v:2,days:{[day]:{text:'已寫的日誌',img:true}},periods:[],privacy:{pin:marker},ai:{chars:{[marker]:true}}};
+  target.setItem('warmth.cycle',JSON.stringify(diary));
+  target.setItem(img,'data:image/png;base64,QQ==');
+  target.setItem(img+'.000000000000000000000000',marker);
+  target.setItem('warmth.tokens','配色偏好');
+  const origin={...rec,identity_id:main};
+  entries.set('warmth.ocr',marker);
+  for(const id of [main,side]){
+    const copy=alt.YWIdn.exportLocal(id);
+    assert.deepEqual(keys.filter(k=>Object.hasOwn(copy,k)),[]);
+    assert.ok(!JSON.stringify(copy).includes(marker));
+  }
+  save(origin);
+  save(rec);
+  assert.deepEqual(statuses,['ok','ok']);
+  for(const item of files)assert.ok(!(await item.text()).includes(marker));
+  const original=JSON.parse(await files[0].text()),result=JSON.parse(await files[1].text());
+  assert.equal(result.format,'warmth-identity');
+  assert.equal(result.identity.nickname,rec.nickname);
+  assert.equal(original.local['warmth.notes'],'甲的便箋');
+  assert.equal(result.local['warmth.notes'],'小號的便箋');
+  assert.equal(result.local['warmth.tokens'],'配色偏好');
+  assert.equal(result.local['warmth.cycle'],undefined);
+  assert.equal(result.local[img],undefined);
+  for(const k of keys)assert.ok(target.getItem(k)===marker,'export changed a source record');
+  assert.ok(target.getItem('warmth.cycle')===JSON.stringify(diary));
+  diary.privacy.pin='';
+  target.setItem('warmth.cycle',JSON.stringify(diary));
+  save(rec);
+  const raw=await files[2].text();
+  assert.ok(!raw.includes(marker));
+  const local=JSON.parse(raw).local;
+  assert.equal(JSON.parse(local['warmth.cycle']).days[day].text,'已寫的日誌');
+  assert.equal(local[img],target.getItem(img));
+  for(const input of ['{','false','{"v":1,"pin":"locked"}','{"v":3,"privacy":{}}']){
+    target.setItem('warmth.cycle',input);
+    assert.ok(!Object.keys(alt.YWIdn.exportLocal(side)).some(k=>k.startsWith('warmth.cycle')));
+  }
+  const originalExport=alt.YWIdn.exportLocal;
+  alt.YWIdn.exportLocal=()=>{throw Error('storage unavailable');};
+  try{save(rec);}finally{alt.YWIdn.exportLocal=originalExport;}
+  assert.equal(files.length,3);
+  assert.equal(statuses.at(-1),'bad');
+  console.log('✓ 主副身分 JSON 分離，金鑰、授權和已上鎖的月汐資料未匯出，讀取失敗不會下載空白存檔');
+}
 // A local-only profile predating the first login cannot be reassigned to
 // that account. Subsequent guest and authenticated data both survive reloads.
 const visitor=makeStorage();

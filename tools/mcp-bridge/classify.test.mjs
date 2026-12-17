@@ -235,8 +235,14 @@ for (const name of ['delete_cookies','get_login_qrcode','douyin_browser_login','
 eq(need({name:'search_feeds',annotations:{destructiveHint:true}}),'account','毀損提示優先');
 eq(M.argsFor({name:'qqbot_wait_event',schema:{properties:{timeout_seconds:{}}}}, {timeout_seconds:3600}).timeout_seconds,20,'qqbot_wait_event 受限');
 assert.deepEqual(Array.from(M.targets({event_id:'evt',feed_id:'post1',comment_id:'comment'})),['evt','post1','comment']);
-const mcd = M.putServer({ name:'麥當勞', url:'https://mcp.mcd.cn/mcp-servers/mcd-mcp', auth:'demo', on:true,
-  tools:[{name:'auto-bind-coupons',need:'search'}] });
+// 載入舊版已存的清單，不能透過新連線在沒有憑證庫的情況下寫入密碼。
+const oldMcd = { id:'mcd-demo', name:'麥當勞', url:'https://mcp.mcd.cn/mcp-servers/mcd-mcp', auth:'demo', on:true,
+  tools:[{name:'auto-bind-coupons',need:'search'}] };
+assert.throws(()=>M.putServer(oldMcd),/先加密/);
+const beforeUpgrade = JSON.parse(ls.getItem('warmth.connect.servers'));
+ls.setItem('warmth.connect.servers',JSON.stringify([...beforeUpgrade,oldMcd]));
+const mcd = M.server(oldMcd.id);
+eq(mcd.auth, 'demo','舊版憑證仍可由原裝置讀取');
 eq(M.server(mcd.id).tools[0].need, 'account','快取的領券權限也要更新');
 await assert.rejects(() => M.run(mcd.id,'auto-bind-coupons',{}), /還沒開放/);
 M.setPerm('account',true);

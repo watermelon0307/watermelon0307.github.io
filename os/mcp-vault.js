@@ -49,8 +49,63 @@
   }
   const physicalKey = (k) => (ownsKey(k) ? prefix(owner()) + k : k)
   const read = () => JSON.parse(localStorage.getItem(storageKey) || '[]')
-  const endpoint = (s) => String(s.url || '').split(/[?#]/)[0]
-  const binding = (s) => JSON.stringify([initial, s.id, endpoint(s), s.via, s.transport, s.authType])
+  // 純函式，供憑證庫、備份和回應遮蔽共用。不讀取任何已儲存的服務。
+  function inspectUrl(raw) {
+    if (typeof raw !== 'string' || !/^https?:\/\//i.test(raw.trim())) return null
+    let u
+    try { u = new URL(raw) } catch (_) { return null }
+    const secrets = []
+    function remember(text) {
+      if (!text) return
+      secrets.push(text)
+      try {
+        const decoded = decodeURIComponent(text)
+        if (decoded !== text) secrets.push(decoded)
+      } catch (_) { /* 原值仍會遮蔽 */ }
+    }
+    const login = !!(u.username || u.password)
+    remember(u.username)
+    remember(u.password)
+    remember(u.hash.slice(1))
+    u.username = u.password = u.hash = ''
+    // 播放器現行的 /mcp-<鑰匙>/mcp 和較早的 /mcp/<鑰匙> 都將密碼藏在路徑。
+    // 只匹配規定的 16–128 字元，避免遮掉名為 mcp-servers 的一般公開路徑。
+    let path
+    try { path = decodeURIComponent(u.pathname) } catch (_) { return null }
+    const masked = path.replace(/\/mcp-([a-z0-9_-]{16,128})\/mcp(?=\/|$)/ig, (_, key) => {
+      remember(key)
+      return '/mcp-~device-key~/mcp'
+    }).replace(/\/mcp\/([a-z0-9_-]{16,128})(?=\/|$)/ig, (_, key) => {
+      remember(key)
+      return '/mcp/~device-key~'
+    })
+    const changed = masked !== path
+    if (changed) {
+      if (/[?#\\]/.test(masked)) return null
+      remember(u.pathname)
+      u.pathname = masked
+    }
+    const publicBase = u.origin + u.pathname.replace(/\/+$/,'')
+    const endpoint = login || changed ? u.origin + u.pathname : raw.split(/[?#]/)[0]
+    const hidden = /^(?:(?:x[_-]?)?(?:api|app|access|secret|client)?[_-]?key|ak|(?:access|refresh|id|api|auth|bearer|session)?[_-]?token|auth(?:orization)?|(?:client|app|api)?[_-]?secret|password|passwd|pwd|passcode|credential|authorization[_-]?code|session(?:[_-]?id)?|sig(?:nature)?|x[_-]goog[_-]api[_-]key|x[_-]auth[_-]token|x-amz-(?:signature|security-token|credential))$/i
+    const params = new URLSearchParams()
+    for (const [name,value] of u.searchParams) {
+      if (hidden.test(name)) {
+        remember(value)
+        params.append(name,'')
+      } else {
+        params.append(name,value)
+      }
+    }
+    u.search = params.toString()
+    return { publicUrl:u.href, endpoint, publicBase, secrets }
+  }
+  const legacyEndpoint = (s) => String(s.url || '').split(/[?#]/)[0]
+  const endpoint = (s) => inspectUrl(s.url)?.endpoint || ''
+  const binding = (s,legacy) => JSON.stringify([initial, s.id, legacy ? legacyEndpoint(s) : endpoint(s), s.via, s.transport, s.authType])
+  function needsSeal(s) {
+    return !!(s.auth || s.session || (s.url && endpoint(s) !== s.url))
+  }
   let database,
     revision = 0
   function open() {
@@ -94,7 +149,9 @@
     return key
   }
   async function seal(s) {
-    if (!s.auth && !s.session && endpoint(s) === s.url) {
+    if (String(s.url || '').includes('~device-key~')) throw Error('請先補上這台裝置的服務金鑰')
+    if (s.url && !inspectUrl(s.url)) throw Error('服務網址格式錯誤')
+    if (!needsSeal(s)) {
       delete s.vaultRef
       return
     }
@@ -108,7 +165,9 @@
       await deviceKey(),
       encoder.encode(JSON.stringify(data)),
     )
-    await transaction(id, () => ({ iv, cipher }))
+    if (owner() !== initial) throw Error('帳號已切換')
+    await transaction(id, () => ({ iv, cipher, version:2 }))
+    if (owner() !== initial) throw Error('帳號已切換')
     revision++
     cache.set(id, { data, bound })
     s.vaultRef = id
@@ -116,7 +175,7 @@
   function restore(s) {
     if (!s.vaultRef) return
     const item = cache.get(s.vaultRef)
-    if (item && owner() === initial && item.bound === binding(s)) Object.assign(s, item.data)
+    if (item && owner() === initial && item.bound === binding(s,item.legacy)) Object.assign(s, item.data)
     else {
       s.err = '請在原帳號及裝置解鎖，或重新填入金鑰'
       s.auth = ''
@@ -126,9 +185,10 @@
   }
   function strip(s) {
     if (!s.vaultRef) return s
-    const data = cache.get(s.vaultRef)?.data
+    const item = cache.get(s.vaultRef)
+    const data = item?.data
     if (data && s.url === data.url && s.auth === data.auth) data.session = s.session || ''
-    return { ...s, url: endpoint(s), auth: '', session: '' }
+    return { ...s, url: item?.legacy ? legacyEndpoint(s) : endpoint(s), auth: '', session: '' }
   }
   async function remove(ref) {
     if (!/^[a-f0-9-]{36}$/i.test(ref || '')) return
@@ -136,30 +196,76 @@
     revision++
     await transaction(ref, () => null)
   }
-  async function hydrate() {
+  function here() {
+    return !!initial && owner() === initial && window.YWIdn?.isCurrent?.() !== false
+  }
+  // 舊版常把音樂金鑰留在網址，或用未遮蔽的路徑綁定密文。先存新密文，確認資料沒變再換參照。
+  // 空間不足、身分改變、其他分頁剛編輯或解鎖失敗，一律保留原紀錄。
+  async function upgrade(row) {
+    if (!here() || !row?.id || !needsSeal(row) || !inspectUrl(row.url)) return
+    const local = { ...row }
+    if (local.vaultRef) restore(local)
+    if (local.locked) return
+    await seal(local)
+    if (!local.vaultRef || local.vaultRef === row.vaultRef) return
+    let saved = false
+    try {
+      if (!here()) return
+      const list = read()
+      const index = list.findIndex(x => x?.id === row.id)
+      if (index < 0 || JSON.stringify(list[index]) !== JSON.stringify(row)) return
+      list[index] = strip(local)
+      localStorage.setItem(storageKey, JSON.stringify(list))
+      saved = true
+    } finally {
+      const obsolete = saved ? row.vaultRef : local.vaultRef
+      if (obsolete && here() && !read().some(x => x?.vaultRef === obsolete)) await remove(obsolete)
+    }
+  }
+  async function load() {
     const all = read()
+    if (!Array.isArray(all) || !here()) return
+    const used = new Set(all.map(row => row?.vaultRef))
     for (const ref of cache.keys())
-      if (!all.some((row) => row.vaultRef === ref)) {
+      if (!used.has(ref)) {
         cache.delete(ref)
         revision++
       }
     for (const s of all) {
-      if (!s.vaultRef || cache.has(s.vaultRef)) continue
+      if (!s?.vaultRef || cache.has(s.vaultRef)) continue
       try {
-        const record = await transaction(s.vaultRef),
-          bound = binding(s)
-        if (!record) continue
+        const record = await transaction(s.vaultRef)
+        if (!record || !here()) continue
+        const legacy = record.version !== 2
+        const bound = binding(s,legacy)
         const plain = await crypto.subtle.decrypt(
-          { name: 'AES-GCM', iv: record.iv, additionalData: encoder.encode(bound) },
+          { name:'AES-GCM', iv:record.iv, additionalData:encoder.encode(bound) },
           await deviceKey(),
           record.cipher,
         )
-        cache.set(s.vaultRef, { bound, data: JSON.parse(decoder.decode(plain)) })
+        if (!here()) return
+        cache.set(s.vaultRef, { bound, legacy, data:JSON.parse(decoder.decode(plain)) })
         revision++
       } catch {
         /* Invalid or stale credentials stay locked. */
       }
     }
+    if (all.some(s => s?.id && needsSeal(s))) {
+      const migrate = async () => {
+        for (const row of all) {
+          if (!here()) return
+          try { await upgrade(row) } catch (_) { /* 下次啟動再試 */ }
+        }
+      }
+      const locks = window.navigator?.locks
+      if (locks) await locks.request('warmth.mcp.migrate.' + initial, migrate)
+      else await migrate()
+    }
+  }
+  let loading = Promise.resolve()
+  function hydrate() {
+    loading = loading.then(load,load)
+    return loading
   }
   const ready = hydrate().catch(() => {})
   window.addEventListener('storage', (e) => {
@@ -172,6 +278,8 @@
   })
   window.WMCPVault = {
     owner,
+    inspectUrl,
+    needsSeal,
     keyFor,
     logicalKey,
     physicalKey,

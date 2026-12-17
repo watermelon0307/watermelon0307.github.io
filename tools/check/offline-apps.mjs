@@ -6,6 +6,11 @@ import {readFile} from 'node:fs/promises';
 
 const title='離線世界書測試';
 const files=[
+  'yw-cloud-save.js','os/mcp-vault.js','os/mcp.js','os/ocr.js','yw-idn.js',
+  'os/Connect.html','os/connect.css?v=20261216-mobile1','os/mcp.js?v=20261216-mobile1',
+  'os/mcp-cards.js?v=20261215-flow3','os/didi.js?v=20261216-mobile1',
+  'os/connect-mobile.js?v=20261216-mobile1','os/connect.js?v=20261216-mobile1',
+  'os/Identity.html','os/identity.css?v=20261207b','os/identity.js?v=20261208a',
   'os/home-library.js','os/home-sticky.js','os/Settings.dc.html','os/skin/Settings.css','os/recovery.js',
   'os/recovery.css','os/sing-settings.js','os/settings-hub.js','os/fluid-panel.js','os/fluid-panel.css',
   'os/Device.html','os/device-page.js','os/Percept.html','os/Proactive.html','os/proactive.js?v=20261217b',
@@ -106,9 +111,13 @@ export async function prepareApps(page,previousKey){
     }
   });
   await album.locator('.th[data-id="sample"]').first().waitFor();
+  // Cache only the old, same-origin app entry documents. The replacement must
+  // discover and fetch their current, version-specific dependencies by itself.
+  assert.deepEqual(await page.evaluate(()=>Promise.all(['os/Connect.html','os/Identity.html']
+    .map(async path=>(await fetch(path)).status))),[200,200]);
   await page.waitForFunction(async id=>{
     const stores=(await caches.keys()).filter(k=>k.endsWith('-'+id));
-    for(const path of ['os/Album.html','os/WorldBook.html','os/Settings.dc.html']){
+    for(const path of ['os/Album.html','os/WorldBook.html','os/Settings.dc.html','os/Connect.html','os/Identity.html']){
       let found=false;
       for(const k of stores)if(await (await caches.open(k)).match(path,{ignoreVary:true}))found=true;
       if(!found)return false;

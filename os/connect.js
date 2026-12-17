@@ -492,6 +492,7 @@
       if (!opt.quiet) addCall({ at: Date.now(), sid: s.id, sname: s.name, tool: (r.info?.proto==='2026-07-28'?'server/discover':'initialize')+' + tools/list', ms: ms, ok: true, note: (r.tools || []).length + ' 個工具' });
       return { ok: true, ms: ms, info: r.info, tools: r.tools || [] };
     }, function (e) {
+      if (opt.signal?.aborted || M.stopped()) return { ok:false, cancelled:true };
       var ms = Math.round(performance.now() - t0);
       s.err = (e && e.message) || '連不上'; s.failures=(s.failures||0)+1;
       addCall({ at: Date.now(), sid: s.id, sname: s.name, tool: 'initialize', ms: ms, ok: false, note: '服務握手失敗' });
@@ -1013,10 +1014,8 @@
     return '<div class="cn-form"><label>搜尋已連線的外部工具<input type="search" id="toolquery" value="'+esc(toolQuery)+'" placeholder="名稱、服務或關鍵字"></label></div><div id="toolresults">'+explorerResults()+'</div>';
   };
   function exportServers(){
-    var configs=M.servers().filter(function(s){return s.transport!=='stdio'&&s.url;}).map(function(s){
-      var url=new URL(s.url);
-      return {name:s.name,url:url.origin+url.pathname,via:s.via,transport:s.transport,ms:s.ms,protocol:s.protocol||'legacy',authType:s.authType};
-    });
+    var configs;
+    try { configs=M.exportPublicServers(); } catch (_) { return storageError(); }
     var a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([JSON.stringify({servers:configs},null,2)],{type:'application/json'}));
     a.download='warmth-connect.json';a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
@@ -1039,7 +1038,7 @@
           }
           return {id:uid(),name:e.name,url:url.href,via:e.via==='direct'?'direct':'relay',transport:e.transport==='sse'?'sse':'http',protocol:['legacy','auto','2026-07-28'].includes(e.protocol)?e.protocol:'auto',ms:Math.max(5,Math.min(300,Number(e.ms)||30)),authType:['none','apikey','oauth'].includes(e.authType)?e.authType:'bearer',on:false,tools:[]};
         });
-        rows.forEach(function(row){M.putServer(row);});
+        if(!M.importPublicServers(rows))throw Error();
         closeSheet();paint(true);toast('已新增 '+rows.length+' 台停用的服務');
       }catch(e){toast('請檢查 JSON 格式、服務數量與網址（不接受網址內含憑證）');}
       return true;
@@ -2009,11 +2008,11 @@
       openForm(Object.assign({ marketId: local.id }, local.preset)); return;
     }
     if(a==='next-tool'||a==='prev-tool'){toolPage=Math.max(0,toolPage+(a==='next-tool'?1:-1));paint();return;}
-    if(a==='mcp-stop'){M.stop(!M.stopped());paint(true);toast(M.stopped()?'已停用裝置 MCP':'裝置 MCP 已恢復');return;}
+    if(a==='mcp-stop'){if(M.stop(!M.stopped())===false){paint(true);return storageError();}paint(true);toast(M.stopped()?'已停用裝置 MCP':'裝置 MCP 已恢復');return;}
     if(a==='config-import'){importServers();return;}
     if(a==='config-export'){exportServers();return;}
     if(a==='vault-upgrade'){
-      var rows=M.servers().filter(function(s){return !s.vaultRef&&(s.auth||s.session||/[?#]/.test(s.url));});
+      var rows=M.servers().filter(function(s){return !s.vaultRef&&M.needsVault(s);});
       if(!rows.length){toast('沒有需要轉移的舊憑證');return;}
       el.disabled=true;
       rows.reduce(function(p,s){return p.then(function(){return M.saveSecure(s);});},Promise.resolve()).then(function(){paint(true);toast('已加密 '+rows.length+' 台服務的憑證');},function(){el.disabled=false;toast('部分憑證無法加密，請檢查儲存空間');});
@@ -2032,10 +2031,20 @@
       return;
     }
     if (a === 'old-import') {
-      var got = (olds || []).map(function (o) { return M.putServer({ name: o.name, url: o.url, desc: '從舊版帶過來', transport: 'http', via: 'relay', ms: 30, authType: o.token ? 'bearer' : 'none', auth: '', on: o.enabled, tools: [], err: o.token ? '舊版的 Token 帶不過來：按「編輯」重填一次再測連線' : '' }); });
-      if (got.some(x=>!x)) { olds = olds.filter((o,i)=>!got[i]); paint(true); return storageError(); }
-      M.log({ kind: 'server', ok: true, note: '從舊版帶過來 ' + got.length + ' 台' });
-      olds = []; paint(true); toast('帶過來 ' + got.length + ' 台，記得測連線' + (got.some(function (x) { return x.err; }) ? '、重填 Token' : ''));
+      if (el.disabled) return;
+      el.disabled=true;
+      var pending=(olds || []).slice(), got=[];
+      pending.reduce(function(p,o){return p.then(async function(){
+        var s=await M.saveSecure({name:o.name,url:o.url,desc:'從舊版帶過來',transport:'http',via:'relay',ms:30,
+          authType:o.token?'bearer':'none',auth:'',on:o.enabled,tools:[],
+          err:o.token?'舊版的 Token 帶不過來：按「編輯」重填一次再測連線':''});
+        got.push(s);
+      });},Promise.resolve()).then(function(){
+        M.log({kind:'server',ok:true,note:'從舊版帶過來 '+got.length+' 台'});
+        olds=[];paint(true);toast('帶過來 '+got.length+' 台，記得測連線'+(got.some(x=>x.err)?'、重填 Token':''));
+      },function(){
+        olds=pending.slice(got.length);paint(true);storageError();
+      }).finally(function(){el.disabled=false;});
       return;
     }
     if (a === 'srv-tog') {
@@ -2146,12 +2155,27 @@
   Promise.resolve(window.WMCPVault && window.WMCPVault.ready).then(function(){return M.ready();}).then(function (r) {
     relay = r; soft();
     // 開著的 Server 進來時靜靜重問一次工具清單，才不會是舊的（連不上的方式就不試，免得把工具清單洗掉）
+    if(M.stopped() || !M.watchServer)return;
     M.servers().forEach(function (s, i) {
-      if (!s.on || !s.url || s.transport === 'stdio' || s.transport === 'sse' || s.authType === 'oauth') return;
+      if (!s.on || !s.url || M.credentialError(s) || s.transport === 'stdio' || s.transport === 'sse' || s.authType === 'oauth') return;
       if (s.via !== 'direct' && !r.ok) return;
-      setTimeout(function () {
-        var cur = M.server(s.id); if (!cur || !cur.on) return;
-        testServer(cur, { quiet: true }).then(async function () { await saveTest(cur); soft(); });
+      setTimeout(async function () {
+        var cur = M.server(s.id);
+        if (!cur || !cur.on || cur.locked || M.credentialError(cur) || cur.vaultRef!==s.vaultRef ||
+            cur.connectionId!==s.connectionId || cur.url!==s.url || cur.via!==s.via) return;
+        var probe = M.watchServer(cur);
+        if (!probe) return;
+        try {
+          const result=await testServer(cur,{quiet:true,signal:probe.signal});
+          if (result.cancelled || !probe.valid()) return;
+          if (result.ok) await saveTest(cur);
+          else {
+            // 暫時離線只更新狀態，不必重新加密同一把金鑰或丟掉原本的工作階段。
+            const latest=M.server(cur.id);
+            if (latest && latest.on && !latest.locked) M.putServer({...latest,err:cur.err,failures:cur.failures});
+          }
+          soft();
+        } finally {probe.close();}
       }, 500 + i * 300);
     });
   });
