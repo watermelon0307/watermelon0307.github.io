@@ -633,3 +633,22 @@ button.an-lv-m:active { background: var(--s2); }
 .an-ev-p.stale .an-ev-st { color: var(--ink3); font-weight: 500; }
 .an-ev-acts .an-cl-b svg { width: 16px; height: 16px; }
 .an-field .an-ev-at { min-height: 46px; }
+
+/* ---------- 讀書會（K3，an-club.js）：社團頁的「讀書會」分頁、章節卡、建立讀書會、討論室 ---------- */
+.an-ev-day.an-bk-ic { justify-content: center; min-height: 54px; }
+.an-bk-ic svg { width: 24px; height: 24px; }
+.an-row .an-ev-day.an-bk-ic { width: 40px; min-height: 40px; padding: 0; border-radius: var(--rs); }
+.an-row .an-bk-ic svg { width: 20px; height: 20px; }
+.an-bk { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; margin-bottom: 12px; }
+.an-bk-chs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.an-bk-ch { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+.an-bk-ch.past { opacity: .82; }
+.an-bk-ct { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.an-bk-ct b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: 600 15.5px/1.45 var(--serif); overflow-wrap: anywhere; }
+.an-bk-ct small { font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.an-bk-done[aria-pressed="true"] { color: var(--ok); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 40%, transparent); }
+.an-bk-sec { margin-bottom: 4px; }
+.an-bk-ex { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; }
+.an-bk-ex b { font: 600 16px/1.4 var(--serif); overflow-wrap: anywhere; }
+.an-bk-cost { color: var(--ink3); }
+.an-seg.an-bk-every { padding: 2px; }

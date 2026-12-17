@@ -177,6 +177,7 @@ export async function verifyAngel({p,api,page,errs,shot}) {
   await (await import('./angel-prof.mjs')).verifyProf({p,api,f:f2,shot});   // 角色主頁：生命檔案、TA 的手機（上鎖先問）、聊天、精選、封面（N7）
   await (await import('./angel-event.mjs')).verifyEvents({p,api,f:f2,shot});   // 社團活動：開始時間、表態、改時間一次通知、行事曆（K2）
   await verifyBanner({p,api,f:f2,shot});
+  await (await import('./angel-book.mjs')).verifyBooks({p,api,f:f2,shot});   // 讀書會：只讀你帶過來的書、章節排程進行事曆、討論每一句附根據、關掉就停（K3）
   await shot(p,'angel');
   assert.deepEqual(errs,[]);
 }
