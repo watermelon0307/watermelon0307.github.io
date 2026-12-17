@@ -137,14 +137,14 @@
 
 | 頁面 | 引用 | 腳本 | 按鈕 | 輸入 | 選單與彈窗 | 列表 | 載入 | 語音 | 角色卡 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| [AI](../os/AI.html) | 19 | 5 | 46 | 12 | 7 | 0 | 1 | 1 | 0 |
+| [AI](../os/AI.html) | 20 | 5 | 46 | 12 | 7 | 0 | 1 | 1 | 0 |
 | [Abyss](../os/Abyss.html) | 6 | 4 | 56 | 9 | 2 | 2 | 3 | 0 | 0 |
 | [Academy](../os/Academy.html) | 3 | 5 | 81 | 12 | 1 | 3 | 0 | 1 | 0 |
 | [Account](../os/Account.dc.html) | 1 | 3 | 22 | 9 | 6 | 4 | 6 | 1 | 0 |
 | [Album](../os/Album.html) | 3 | 8 | 202 | 26 | 11 | 0 | 1 | 1 | 0 |
 | [Alts](../os/Alts.html) | 3 | 4 | 37 | 5 | 3 | 0 | 1 | 1 | 0 |
 | [Amethyst](../os/Amethyst.html) | 1 | 3 | 13 | 0 | 4 | 1 | 0 | 0 | 0 |
-| [Angel](../os/Angel.html) | 1 | 7 | 63 | 7 | 5 | 3 | 0 | 1 | 0 |
+| [Angel](../os/Angel.html) | 1 | 7 | 65 | 7 | 5 | 3 | 2 | 1 | 0 |
 | [Anima](../os/Anima.html) | 4 | 7 | 153 | 67 | 3 | 0 | 0 | 1 | 0 |
 | [AppLab](../os/AppLab.html) | 3 | 6 | 39 | 10 | 1 | 1 | 1 | 1 | 0 |
 | [Arrival](../os/Arrival.dc.html) | 4 | 6 | 178 | 10 | 6 | 82 | 1 | 7 | 0 |
@@ -229,7 +229,7 @@
 | [Sing](../os/Sing.html) | 3 | 4 | 17 | 8 | 4 | 3 | 2 | 1 | 0 |
 | [SingLab](../os/SingLab.html) | 3 | 3 | 29 | 6 | 3 | 4 | 0 | 3 | 0 |
 | [Space](../os/Space.html) | 3 | 4 | 16 | 1 | 1 | 0 | 0 | 1 | 0 |
-| [Store](../os/Store.html) | 14 | 12 | 89 | 5 | 3 | 8 | 2 | 1 | 0 |
+| [Store](../os/Store.html) | 15 | 12 | 89 | 5 | 3 | 8 | 2 | 1 | 0 |
 | [Studio](../os/Studio.dc.html) | 12 | 8 | 129 | 17 | 4 | 74 | 1 | 7 | 0 |
 | [StudioPro](../os/StudioPro.dc.html) | 1 | 8 | 231 | 34 | 4 | 101 | 1 | 7 | 0 |
 | [TaPhone](../os/TaPhone.html) | 1 | 3 | 18 | 2 | 1 | 11 | 2 | 1 | 0 |

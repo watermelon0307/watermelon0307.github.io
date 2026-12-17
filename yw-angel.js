@@ -37,7 +37,7 @@
 
   var SCHEMA = 1;
   var BILL_K = 'angel';   // 計費類別：每個 ANGEL 的模型呼叫都帶這個 ywK（index.app.js 轉成 warmth.k，官方歸「其他背景工作」）
-  var K = { cfg: 'an:cfg', st: 'an:st', schema: 'an:schema' };
+  var K = { cfg: 'an:cfg', st: 'an:st', schema: 'an:schema', prune: 'an:prune' };   // an:prune：清理舊貼文看到哪裡
   var ME = 'me', NEWS = 'news';
   var TABLES = ['an_accounts', 'an_ties', 'an_posts', 'an_reacts', 'an_comments', 'an_events', 'an_communities', 'an_members', 'an_blocks', 'an_log', 'an_notes'];
   var DDL = [
@@ -224,6 +224,11 @@
     var msg = String(e && e.message || e || '').replace(/^API 錯誤 \d{3}:\s*/, '').replace(/（[a-z_]+）\s*$/, '').trim(), named = /「([^」]{1,12})」額度/.exec(msg), st = statusOf(e);
     if (named && (f.kind === 'quota' || st === 402 || st === 429)) {
       f.kind = 'quota'; f.cat = named[1]; f.title = clip(msg, 90); f.hint = ''; f.hold = true; acts = ['quota', 'settings'];
+    }
+    // 送出後連線斷了（餘溫轉送服務回報「無法確認服務商是否已收到」）：聊天室的說法是給 AI 設定用的，這裡講 ANGEL.NET 自己的情況；
+    // 可能已經算了一次用量，所以跟聊天室一樣不自動重送，等你按「再試一次」
+    if (e && e.ywRelay === 'unconfirmed') {
+      f.kind = 'network'; f.title = '連線中斷，不確定服務商有沒有收到這次請求'; f.hint = '可能已經算了一次用量，所以不會自己重送；檢查網路後再按「再試一次」。'; f.hold = true; acts = ['retry', 'settings'];
     }
     if (f.kind === 'unknown' && x.detail) f.hint = clip(f.hint + '（' + clip(x.detail, 60) + '）', 120);   // 分不出來：附上服務商的原話（已遮掉金鑰）
     acts.forEach(function (a) { var m = ACT_OF[a]; if (m && f.acts.indexOf(m) < 0) f.acts.push(m); });
@@ -886,21 +891,31 @@
     return made;
   }
   // ---------- 清理舊貼文：只刪沒有人互動過的舊 NPC 貼文 ----------
-  // 留最新的 KEEP_POSTS 則非你的貼文；更舊的，一次最多看緊接在後的 PRUNE_SCAN 則（每一步都走索引，不掃整張表）。
+  // 留最新的 KEEP_POSTS 則非你的貼文；更舊的從最舊往新看，一次最多看 PRUNE_SCAN 則，看到哪裡記在 an:prune，下次接著看，
+  // 看到頭再從最舊重來：留著的貼文再多也不會卡住，每次的工作量有上限，每一步都走索引（不掃整張表）。
   // 不刪（UNTOUCHED 以外）：你寫的；你按讚、收藏、留言、引用過的；社群串（community）和活動（event）的貼文。
   // 留言和讚只跟著真的被刪掉的貼文一起刪，所以留著的貼文底下的留言和讚都還在。
   var KEEP_POSTS = 800, PRUNE_SCAN = 400, PRUNE_STORY = 200;
   var UNTOUCHED = " AND x.community IS NULL AND x.event IS NULL" +
     " AND NOT EXISTS (SELECT 1 FROM an_reacts r WHERE r.post = x.id AND r.actor = 'me')" +
     " AND NOT EXISTS (SELECT 1 FROM an_comments c WHERE c.post = x.id AND c.author = 'me')" +
-    " AND x.id NOT IN (SELECT q.ref FROM an_posts q WHERE q.author = 'me' AND q.ref IS NOT NULL)";
+    " AND x.id NOT IN (SELECT q.ref FROM an_posts q INDEXED BY idx_an_posts_author WHERE q.author = 'me' AND q.ref IS NOT NULL)";   // 你引用過的：只看你的貼文（固定走 author 索引）
   function prune(D) {
-    var db = D.db, now = D.now(), ids = [], seen = {};
+    var db = D.db, now = D.now(), ids = [], seen = {}, pos = null;
     var add = function (r) { if (!seen[r.id]) { seen[r.id] = 1; ids.push(r.id); } };
     var cut = db.get("SELECT created_at, id FROM an_posts WHERE author <> 'me' ORDER BY created_at DESC, id DESC LIMIT 1 OFFSET " + (KEEP_POSTS - 1));
-    if (cut) db.all("SELECT x.id FROM (SELECT id, community, event FROM an_posts WHERE author <> 'me' AND (created_at, id) < (?, ?) ORDER BY created_at DESC, id DESC LIMIT " + PRUNE_SCAN + ') x WHERE 1 = 1' + UNTOUCHED, cut.created_at, cut.id).forEach(add);
-    // 還在最新那批裡、過期超過 7 天的限時動態（建立時間一定比到期早，所以用建立時間的索引框範圍）
-    db.all("SELECT x.id FROM (SELECT id, community, event FROM an_posts WHERE created_at >= ? AND created_at < ? AND kind = 'story' AND author <> 'me' AND expires_at < ? ORDER BY created_at LIMIT " + PRUNE_STORY + ') x WHERE 1 = 1' + UNTOUCHED,
+    if (cut) {
+      var p0 = db.getSetting(K.prune, null), from = p0 && Number.isFinite(+p0.at) && typeof p0.id === 'string' ? { at: +p0.at, id: p0.id } : { at: -1, id: '' };
+      // 這次看的範圍：上次看到的地方之後、最新 KEEP_POSTS 則之前的 PRUNE_SCAN 則
+      var end = db.get("SELECT created_at, id FROM an_posts WHERE author <> 'me' AND (created_at, id) > (?, ?) AND (created_at, id) < (?, ?) ORDER BY created_at, id LIMIT 1 OFFSET " + (PRUNE_SCAN - 1),
+        from.at, from.id, cut.created_at, cut.id);
+      var to = end || cut;
+      db.all("SELECT x.id FROM an_posts x WHERE x.author <> 'me' AND (x.created_at, x.id) > (?, ?) AND (x.created_at, x.id) " + (end ? '<=' : '<') + ' (?, ?)' + UNTOUCHED,
+        from.at, from.id, to.created_at, to.id).forEach(add);
+      pos = end ? { at: Number(end.created_at), id: end.id } : null;   // 看到頭（沒有更多了）：下次從最舊重來
+    }
+    // 還在最新那批裡、過期超過 7 天的限時動態（建立時間一定比到期早，所以用建立時間的索引框範圍；最多看最新那批）
+    db.all("SELECT x.id FROM an_posts x WHERE x.created_at >= ? AND x.created_at < ? AND x.kind = 'story' AND x.author <> 'me' AND x.expires_at < ?" + UNTOUCHED + ' ORDER BY x.created_at LIMIT ' + PRUNE_STORY,
       cut ? cut.created_at : 0, now - 7 * DAY, now - 7 * DAY).forEach(add);
     var drop = function () {
       for (var i = 0; i < ids.length; i += 100) {
@@ -913,6 +928,7 @@
       db.run('DELETE FROM an_notes WHERE id NOT IN (SELECT id FROM an_notes ORDER BY created_at DESC LIMIT 200)');
     };
     if (typeof db.tx === 'function') db.tx(drop); else drop();   // 一起成功或一起不做：不會只刪了留言、貼文還在
+    if (cut || db.getSetting(K.prune, null)) db.setSetting(K.prune, pos);
     return ids.length;
   }
   var busy = typeof WeakSet === 'function' ? new WeakSet() : null;

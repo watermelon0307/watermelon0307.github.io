@@ -204,6 +204,11 @@ module.exports = async function (t) {
     t.ok(!/kind\s*:\s*'extract'/.test(src) && (src.match(/\.stream\(/g) || []).length === (src.match(/ywK\s*:\s*BILL_K/g) || []).length, '每個模型呼叫都帶同一個常數');
     const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8'), at = app.indexOf('SyA = {');
     t.ok(at > 0 && /angel: "ANGEL\.NET"/.test(app.slice(at, app.indexOf('};', at))), '用量頁的標籤：angel → ANGEL.NET');
+    t.ok(/warmth: \{ p: A\.purpose \|\| "", k: A\.ywK \|\| A\.mock\?\.kind/.test(app), 'index.app.js 把 ywK 轉成 warmth.k 送給官方服務');
+    // 官方服務的歸類（supabase/functions/llm/index.ts 的 catOf）：angel 算「其他背景工作」，不是記憶整理、社交生成或聊天
+    const ts = fs.readFileSync(path.join(t.root, 'supabase/functions/llm/index.ts'), 'utf8'), c0 = ts.indexOf('export function catOf(');
+    const catOf = new Function('return ' + ts.slice(c0 + 7, ts.indexOf('\n}\n', c0) + 2).replace(/\(w: any, adv: boolean\): Cat/, '(w, adv)'))();
+    t.ok(c0 > 0 && catOf({ p: 'task', k: A.BILL_K }, false) === 'other' && catOf({ p: 'task', k: 'extract' }, false) === 'memory', '官方歸類：angel → ' + catOf({ p: 'task', k: A.BILL_K }, false) + '（舊的 extract → memory）');
   }
 
   t.section('清理舊貼文：超過 800 則只刪沒人互動的舊 NPC 貼文；你互動過的、社群、活動的貼文連同留言和讚都留著');
@@ -264,8 +269,34 @@ module.exports = async function (t) {
     t.eq(runs, [400, 400, 400, 0], '1200 則多出來的舊貼文分三次清（每次最多 400 則）');
     t.eq(cnt(db, "SELECT COUNT(*) n FROM an_posts WHERE author <> 'me'"), 800, '最後留最新的 800 則');
     const plans = seen.filter((s) => /\ban_(posts|comments|reacts)\b/.test(s)).map((s) => ({ s: s.slice(0, 60), d: db.raw.prepare('EXPLAIN QUERY PLAN ' + s).all().map((x) => x.detail) }));
-    const bad = plans.filter((p) => p.d.some((x) => /^SCAN (an_posts|an_comments|an_reacts)$/.test(x) || /TEMP B-TREE/.test(x)));
+    // 整張表掃描（SCAN 表名或別名，沒有 USING INDEX）或另外排序都不行；ANALYZE 之後（統計讓索引看起來不划算）也一樣
+    const badOf = () => plans.filter((p) => p.d.some((x) => /^SCAN \w+$/.test(x) || /TEMP B-TREE/.test(x)));
+    let bad = badOf();
     t.ok(plans.length >= 6 && !bad.length, '清理用到的 ' + plans.length + ' 句都走索引' + (bad.length ? '：' + JSON.stringify(bad) : ''));
+    db.raw.exec('ANALYZE');
+    plans.forEach((p) => { p.d = db.raw.prepare('EXPLAIN QUERY PLAN ' + seen.find((s) => s.slice(0, 60) === p.s)).all().map((x) => x.detail); });
+    bad = badOf();
+    t.ok(!bad.length, 'ANALYZE 之後也都走索引' + (bad.length ? '：' + JSON.stringify(bad) : ''));
+  }
+  {
+    // 最新 800 則之後緊接著一大批留著的貼文（社群串、你按過讚的）：清理不會卡在那裡，下幾次會接著往後看，更舊的沒人理的照樣清掉
+    const D = mkD();
+    A.sync(D);
+    const db = D.db, base = T0 - 40 * 864e5, cm = db.get('SELECT id FROM an_communities LIMIT 1').id;
+    const ins = db.raw.prepare("INSERT INTO an_posts(id, author, kind, text, community, gen, basis, vis, created_at) VALUES(?,'npc:lin','post','舊',?,'ai','{}','public',?)");
+    const lk = db.raw.prepare("INSERT INTO an_reacts(post, actor, kind, why, created_at) VALUES(?,'me','like','',?)");
+    db.raw.exec('BEGIN');
+    for (let i = 0; i < 300; i++) ins.run('old' + String(i).padStart(4, '0'), null, base + i * 6e4);                 // 最舊：沒人理
+    for (let i = 0; i < 900; i++) { const pid = 'keep' + String(i).padStart(4, '0'); ins.run(pid, i % 2 ? cm : null, base + 864e5 + i * 6e4); if (!(i % 2)) lk.run(pid, base); }   // 一半社群串、一半你按過讚
+    for (let i = 0; i < 800; i++) ins.run('new' + String(i).padStart(4, '0'), null, base + 10 * 864e5 + i * 6e4);   // 最新 800 則
+    db.raw.exec('COMMIT');
+    const runs = [];
+    for (let i = 0; i < 6; i++) runs.push(A._.prune(D));
+    t.ok(runs.every((n) => n <= 400), '每次最多刪 400 則：' + runs.join('、'));
+    t.eq(cnt(db, "SELECT COUNT(*) n FROM an_posts WHERE id LIKE 'old%'"), 0, '最舊那 300 則沒人理的貼文最後都清掉了（沒有卡在留著的貼文前面）');
+    t.eq(cnt(db, "SELECT COUNT(*) n FROM an_posts WHERE id LIKE 'keep%'"), 900, '社群串和你按過讚的 900 則都留著');
+    t.eq(cnt(db, "SELECT COUNT(*) n FROM an_reacts WHERE actor = 'me'"), 450, '你的 450 個讚都在');
+    t.eq(cnt(db, "SELECT COUNT(*) n FROM an_posts WHERE id LIKE 'new%'"), 800, '最新的 800 則都在');
   }
 
   t.section('模型沒寫成：照實說原因（額度、沒有模型、網路），要你處理的先不自動重試');
@@ -352,6 +383,16 @@ module.exports = async function (t) {
         D.set(T0 + 5 * 6e4);
         const ok = await A.tick(D, { force: true });
         t.ok(!ok.fail && ok.ai >= 1 && A.home(D).model.notice === null, '再試一次寫成了：橫幅消失');
+      }
+      {
+        // 送出後連線斷了（經過餘溫轉送服務，yw-relay.js 的 unconfirmed）：不確定有沒有送到，可能算過一次用量，所以不自動重送
+        const llm = mkFail(() => Object.assign(new Error('無法確認服務商是否已收到這次請求，已停止自動重送。請先查看服務商用量。'), { ywRelay: 'unconfirmed' }));
+        const { D, r, n } = await failTick(llm);
+        t.ok(r.fail.kind === 'network' && r.fail.hold && /連線中斷，不確定服務商有沒有收到這次請求/.test(n.text) && !/模型名稱/.test(n.text), '送出後斷線：' + n.text);
+        t.eq(n.acts, ['retry', 'ai'], '按鈕：再試一次、去設定 AI');
+        D.set(T0 + 40 * 6e4);
+        const r2 = await A.tick(D);
+        t.ok(r2.why === 'held' && llm.calls.length === 1, '過了間隔，自動更新也不重送（' + r2.why + '）');
       }
       {
         const { r, n } = await failTick({ stream: () => new Promise(() => {}) }, { timeout: 30 });

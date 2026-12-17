@@ -248,11 +248,16 @@ async function verifyBanner({p,api,f,shot}) {
   mode='network';
   const before=calls;
   await f.click('#anbanner [data-a="tick"]');
-  await f.waitForFunction(()=>/連不上這家服務商/.test(document.getElementById('anbanner').textContent),null,{timeout:60000});
+  // 送出後連線被切斷：直接連或經過餘溫轉送服務都一樣，照實說「不確定有沒有送到」，不自己重送
+  await f.waitForFunction(()=>/連線中斷，不確定服務商有沒有收到這次請求|連不上這家服務商/.test(document.getElementById('anbanner').textContent),null,{timeout:60000});
   b=await state();
   assert.deepEqual(b.buttons.map(x=>x.t),['再試一次','去設定 AI']);
   fit(b,'連不上');
   assert.ok(calls>before,'按「再試一次」才又呼叫模型');
+  // 自動更新不會再打一次（要你自己按；剛呼叫過所以先是間隔沒到，過了間隔也是 held，見 angel.test.js）
+  const held=calls, auto=(await api(p,'/api/an/tick',{body:{}})).body;
+  assert.ok(['gap','held'].includes(auto.why),JSON.stringify(auto.why));
+  assert.equal(calls,held,'自動更新沒有再呼叫模型');
   await shot(p,'angel-network');
   await p.setViewportSize({width:820,height:1180});
   await wait(900);
@@ -261,5 +266,5 @@ async function verifyBanner({p,api,f,shot}) {
   await p.setViewportSize({width:390,height:844});
   await wait(600);
   await p.unroute('**/'+host+'/**',route);
-  console.log('✓ 連不上：說明網路問題，「再試一次」由你按；手機和平板版面都沒有溢出');
+  console.log('✓ 連線中斷：照實說不確定有沒有送到，不自動重送，「再試一次」由你按；手機和平板版面都沒有溢出');
 }
