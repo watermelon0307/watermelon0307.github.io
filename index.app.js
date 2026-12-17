@@ -47648,6 +47648,14 @@ function ywAnRoomApp(e) {
   t.delete("/api/an/fm/shows/:sid", wrap((c, R, D) => outShow(c, D.db.tx(() => R.fmDelete(D, c.req.param("sid"), true)))));
   t.post("/api/an/fm/shows/:sid/restore", wrap((c, R, D) => outShow(c, D.db.tx(() => R.fmDelete(D, c.req.param("sid"), false)))));
   t.post("/api/an/fm/shows/:sid/played", wrap((c, R, D) => outShow(c, D.db.tx(() => R.fmPlayed(D, c.req.param("sid"))))));
+  // 深夜故事（F2，yw-angel-room.js 的 fmStory）：POST /api/an/rooms/:id/fm/story { theme?, len:'s'|'m'|'l', force? }：主持人用自己的模型寫一個睡前故事，
+  //   存成這個電台的一集（basis.kind 'story'）；一次一個模型呼叫，和電台共用每天上限、計費 YWAngel.BILL_K。你離開（請求取消）就不存。
+  t.post("/api/an/rooms/:id/fm/story", wrap(async (c, R, D) => {
+    const b = await body(c), id = c.req.param("id");
+    const r = await R.fmStory(fm(D), id, { theme: typeof b.theme === "string" ? b.theme.slice(0, 200) : "", len: typeof b.len === "string" ? b.len : "", force: b.force === true, signal: c.req.raw.signal });
+    if (r && !r.error && r.crisis) r.help = ywCrisisRes(r.crisis);
+    return r && !r.error && r.made && pub(id), out(c, r);
+  }));
   // 讀書會（K3，yw-angel-room.js 的「讀書會」一段）：書只來自你在一起看書（os/Read.html）按「帶到讀書會」帶過來的那一本；沒有匯入的書不能建立讀書會。
   //   GET  /api/an/books?community=：你的書（不含全文）｜POST /api/an/books { title, author?, text, ref }：從一起看書帶過來（同一份文字回 duplicate）
   //   GET  /api/an/books/:id?text=1：書、章節（未開始／討論中／已討論、討論則數）、排程、你的進度；text=1 才帶全文（一起看書打開伺服器那一份時用）
