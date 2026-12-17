@@ -2609,20 +2609,41 @@ function ywWriteLarge(owner, bytes) {
   });
 }
 let ywRestoreTransaction = null;
-function AS(e, A, force, device) {
+// This device's first key might still be in flight or its own transaction
+// may have failed. Never commit new ciphertext without the corresponding key.
+// An earlier successful transaction is fine. A different key must be preserved.
+let ywPendingSecret=null;
+function ywPairSecret(tx, pending) {
+  const store=tx.objectStore(XI), req=store.get(pending.path);
+  req.onsuccess=()=>{
+    try {
+      if (req.result===undefined) {
+        store.add(pending.bytes,pending.path);
+        return;
+      }
+      const bytes=req.result instanceof Uint8Array ? req.result : new Uint8Array(req.result);
+      if (bytes.length!==pending.bytes.length || bytes.some((v,i)=>v!==pending.bytes[i])) tx.abort();
+    } catch { try { tx.abort(); } catch {} }
+  };
+}
+function AS(e, A, force, device, deviceOnly=false) {
   // 舊畫面的寫入只在還原失敗時補寫，避免蓋掉剛還原的資料。
-  if (ywRestoreTransaction) return ywRestoreTransaction.then(() => {}, () => AS(e, A, force));
+  if (ywRestoreTransaction) return ywRestoreTransaction.then(() => {}, () => AS(e, A, force, device));
   if (!ywLoadOk && !force) {
     if (!ywWarned) ywWarned = true, console.warn("[存檔保護] 這次啟動沒有完整讀到存檔，先不寫入，免得蓋掉原本的資料");
     return Promise.resolve();
   }
   try {
-    window.__yuwenDirty && window.__yuwenDirty(e);
+    if (!deviceOnly) window.__yuwenDirty?.(e);
   } catch {
   }
   return JE ? new Promise((t) => {
     const i = JE.transaction(XI, "readwrite");
+    const pending=ywPendingSecret, first=pending && pending.path===e && pending.bytes===A;
+    // Push settings and ordinary chat saves do not depend on this key.
+    const pair=pending && (first || device && Object.values(device).some(v=>typeof v==="string" && v.includes("enc:v1:")));
     i.oncomplete = () => {
+      if (pair && ywPendingSecret===pending) ywPendingSecret=null;
       if (device) ywDeviceRecords.set(e, device);
       t(true);
     };
@@ -2632,15 +2653,90 @@ function AS(e, A, force, device) {
     };
     try {
       const store = i.objectStore(XI);
-      if (typeof e === "string" && e.startsWith("sqlite:")) store.delete(ywSaveToken(e));
+      if (pair) ywPairSecret(i,pending);
       if (device) store.put(device, ywDeviceKey(e));
-      if (A) store.put(A, e);
-      else store.delete(e);
+      if (deviceOnly && typeof store.getKey==="function") {
+        // Only a confirmed snapshot can take this path. Check existence
+        // without reading the whole database back into the JS heap.
+        const found=store.getKey(e);
+        found.onsuccess=()=>{
+          if (found.result===e) return;
+          try {
+            store.delete(ywSaveToken(e));
+            store.put(A,e);
+          } catch { try { i.abort(); } catch {} }
+        };
+      } else if (!first) {
+        if (typeof e==="string" && e.startsWith("sqlite:")) store.delete(ywSaveToken(e));
+        if (A) store.put(A,e);
+        else store.delete(e);
+      }
     } catch {
       // A synchronous structured-clone error must not commit just one half.
       try { i.abort(); } catch { t(false); }
     }
   }) : Promise.resolve();
+}
+// Never advertise a local media URL until its file transaction has committed.
+// Reading the file and decoding a model response can outlive an account,
+// a restore, a writer handoff or even a newer avatar request.
+let ywFileEpoch=0;
+const ywMediaWrites=new Set();
+function ywStopMediaWrites() {
+  ++ywFileEpoch;
+  ywStopServiceWork();
+  for (const cancel of ywMediaWrites) cancel();
+}
+function ywMediaFailure(stale=false) {
+  const status=stale ? 409 : 507;
+  const error=stale ? "操作已取消或存檔已變更，請重新確認。" : "檔案未能儲存，請檢查裝置的可用空間和瀏覽器的儲存權限。";
+  const body=JSON.stringify({error,code:stale ? "MEDIA_STALE" : "MEDIA_SAVE"});
+  return new ok(status,{message:error,res:new Response(body,{status,headers:{"Content-Type":"application/json; charset=utf-8"}})});
+}
+function ywMediaLease(signal, allowed) {
+  const store=JE, epoch=ywFileEpoch, owner=ywSessionOwner();
+  const check=()=>{
+    if (signal?.aborted || epoch!==ywFileEpoch || store!==JE || gF || ywRestoreTransaction ||
+        !owner || owner!==ywSessionOwner() || globalThis.YWIdn?.isCurrent?.()===false ||
+        globalThis.ywLock?.writable?.()===false || (allowed && !allowed())) throw ywMediaFailure(true);
+    if (!store || !ywLoadOk) throw ywMediaFailure();
+  };
+  check();
+  return {store,signal,check};
+}
+async function ywCommitMedia(path, bytes, lease) {
+  const {store,signal,check}=lease;
+  check();
+  if (zs.has(path)) throw ywMediaFailure();
+  try {
+    await new Promise((resolve,reject)=>{
+      const tx=store.transaction(XI,"readwrite");
+      const cancel=()=>{ try { tx.abort(); } catch {} };
+      const done=()=>{
+        ywMediaWrites.delete(cancel);
+        signal?.removeEventListener("abort",cancel);
+      };
+      tx.oncomplete=()=>{ done(); resolve(); };
+      tx.onabort=()=>{ done(); reject(tx.error); };
+      ywMediaWrites.add(cancel);
+      signal?.addEventListener("abort",cancel,{once:true});
+      try {
+        // A name collision must never replace an older file.
+        const request=tx.objectStore(XI).add(bytes,path);
+        request.onsuccess=()=>{ try { check(); } catch { cancel(); } };
+      } catch (error) {
+        done();
+        cancel();
+        reject(error);
+      }
+    });
+  } catch {
+    check();
+    throw ywMediaFailure();
+  }
+  check();
+  zs.set(path,bytes);
+  try { window.__yuwenDirty?.(path); } catch {}
 }
 async function ywRestoreFiles(entries, replace = true, signal) {
   if (signal?.aborted) throw new DOMException("存檔還原已取消","AbortError");
@@ -2717,6 +2813,8 @@ async function ywRestoreFiles(entries, replace = true, signal) {
   }
 }
 async function Dz() {
+  ywStopMediaWrites();
+  ywPendingSecret=null;
   ywDeviceRecords.clear();
   zs.clear(), JE && await new Promise((e) => {
     const A = JE.transaction(XI, "readwrite");
@@ -2738,6 +2836,7 @@ function ywAutoSave() {
 }
 function bz() {
   gF = true;
+  ywStopMediaWrites();
   for (const e of DD) e.cancel();
 }
 const vIA = (e) => typeof e == "bigint" ? Number(e) : e === void 0 ? null : e;
@@ -2823,7 +2922,9 @@ class FIA {
   saveFailed = false;
   messageRevision = 0;
   listRevision = 0;
-  dirty(sql) {
+  sqlChanged = true;
+  dirty(sql, deviceOnly=false) {
+    if (!deviceOnly) this.sqlChanged=true;
     if (!sql || /\b(characters|conversations|messages|turns|rollback)\b/i.test(sql)) ++this.listRevision;
     if (!sql || /\b(messages|turns|rollback)\b/i.test(sql)) {
       ++this.messageRevision;
@@ -2869,12 +2970,12 @@ class FIA {
     this.device = legacy ? { ...legacy, ...this.savedDevice } : this.savedDevice;
     if (legacy) this.dirty("settings");
   }
-  writeSnapshot(bytes, automatic) {
+  writeSnapshot(bytes, automatic, deviceOnly) {
     if (this.device !== this.savedDevice) {
       // The first upgrade and credential changes use one atomic foreground
       // transaction. Ordinary large chat writes still use the worker.
       const device = this.device;
-      return AS(this.key, bytes, false, device).then(ok => {
+      return AS(this.key,bytes,false,device,deviceOnly).then(ok => {
         if (ok) this.savedDevice = device;
         return ok;
       });
@@ -2919,11 +3020,16 @@ class FIA {
     let writing;
     try {
       const started = performance.now();
-      const bytes = this.exportSnapshot();
-      this.changed = false;
+      // Device credentials are outside SQLite. A confirmed, unchanged
+      // database does not need another export, clone or cloud dirty mark.
+      const deviceOnly=!!(this.device!==this.savedDevice && !this.sqlChanged && !this.pendingSave &&
+        !this.saveFailed && !ywPendingSecret && this.savedBytes && this.savedBytes===zs.get(this.key));
+      const bytes=deviceOnly ? this.savedBytes : this.exportSnapshot();
+      this.changed=false;
+      this.sqlChanged=false;
       this.savedBytes=null;
-      zs.set(this.key, bytes);
-      writing = this.pendingSave = this.writeSnapshot(bytes, automatic).then(ok => {
+      zs.set(this.key,bytes);
+      writing=this.pendingSave=this.writeSnapshot(bytes,automatic,deviceOnly).then(ok => {
         if (ok === false) throw new Error("本機存檔未完成");
         if (ok && this.pendingSave===writing) this.savedBytes=bytes;
       });
@@ -11991,7 +12097,12 @@ function DcA(e, A) {
 }
 function bcA(e, A, t) {
   const i = $C(e), n = typeof A == "string" ? new TextEncoder().encode(A) : new Uint8Array(A);
-  zs.set(i, n), AS(i, n);
+  zs.set(i,n);
+  if (ywSecretFile(i)) {
+    ywPendingSecret={path:i,bytes:n};
+    // A failed initial write is retried in the first device transaction.
+    AS(i,n).catch(()=>{});
+  } else AS(i,n);
 }
 function Tz(e) {
   const A = $C(e);
@@ -13277,7 +13388,7 @@ class dCA {
   setSetting(A, t) {
     if (this.raw.device && ywDeviceKeys.has(A)) {
       this.raw.device = { ...this.raw.device, [A]: JSON.stringify(t) };
-      this.raw.dirty("settings");
+      this.raw.dirty("settings",true);
       return;
     }
     this.run("INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", A, JSON.stringify(t));
@@ -21992,10 +22103,12 @@ const ywNap = (ms2, sig) => new Promise((res, rej) => {
     for (const v of B) s += String.fromCharCode(v);
     return btoa(s);
   },
-  async vtest(A, m) {
+  async vtest(A, m, job) {
     const P = A.llm.create({ ...m, vision: true, tools: false }, m.model || (m.kind === "anthropic" ? A.cfg.llm.anthropicModel : A.cfg.llm.openaiModel)), C = [["紅", [214, 48, 49]], ["綠", [46, 160, 67]], ["藍", [37, 99, 235]]], o10 = C.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).slice(0, 2).map((x) => x[1]), ans = [];
     for (const [c, rgb] of o10) {
-      const out = String(await P.stream({ purpose: "task", fast: true, maxTokens: 64, ywVt: 1, system: "你在幫忙測試看圖功能。只回答一個字。", messages: [{ role: "user", content: [{ type: "image", mime: "image/png", data: this.png(rgb) }, { type: "text", text: "這張圖是什麼顏色？只回一個字：紅、綠或藍。" }] }] }) || ""), h = [["紅", /紅|红|red/i], ["綠", /綠|绿|green/i], ["藍", /藍|蓝|blue/i]].map(([n, re]) => [n, out.search(re)]).filter((x) => x[1] >= 0).sort((p, q) => p[1] - q[1])[0];
+      job.check();
+      const out = String(await P.stream({ signal:job.signal, purpose: "task", fast: true, maxTokens: 64, ywVt: 1, system: "你在幫忙測試看圖功能。只回答一個字。", messages: [{ role: "user", content: [{ type: "image", mime: "image/png", data: this.png(rgb) }, { type: "text", text: "這張圖是什麼顏色？只回一個字：紅、綠或藍。" }] }] }) || ""), h = [["紅", /紅|红|red/i], ["綠", /綠|绿|green/i], ["藍", /藍|蓝|blue/i]].map(([n, re]) => [n, out.search(re)]).filter((x) => x[1] >= 0).sort((p, q) => p[1] - q[1])[0];
+      job.check();
       ans.push({ want: c, got: h ? h[0] : "", said: out.trim().slice(0, 40) });
     }
     const v = ans.every((x) => x.want === x.got);
@@ -22972,6 +23085,79 @@ function ywErrSay(e) {
 }
 globalThis.YWErr = { classify: ywErrOf, scrub: ywErrScrub, meta: ywErrMeta, say: ywErrSay, kinds: ywErrK };
 const sv = "llm:no-stream-usage", d3 = (e, A) => ["low", "medium", "high", "xhigh", "max"].includes(e) ? e : A;
+// Masked and omitted values mean "use this saved connection", never a
+// credential for a different destination. Compare what the URL parser will
+// send, including custom ports, path case and query values. Only model and
+// image base URLs strip a trailing slash before appending their route.
+function ywServiceTarget(url, fallback="", exact=false) {
+  const raw=String(url??"").trim();
+  if (!raw) return fallback ? "default:"+fallback : null;
+  if (!/^https?:\/\//i.test(raw) || /[\\\u0000-\u001f\u007f]/.test(raw)) return null;
+  try {
+    const u=new URL(raw);
+    if (u.username || u.password) return null;
+    return JSON.stringify([u.origin,exact ? u.pathname : u.pathname.replace(/\/+$/,""),u.search,u.hash]);
+  } catch { return null; }
+}
+function ywSameService(from,to,exact=false) {
+  const old=ywServiceTarget(from?.baseUrl,from?.kind,exact);
+  return old!==null && old===ywServiceTarget(to?.baseUrl,to?.kind,exact);
+}
+function ywEnteredKey(value) {
+  const key=typeof value==="string" ? value.trim() : "";
+  return !key || key.includes("…") || /^•{4,}$/.test(key) ? "" : key;
+}
+function ywSaveServiceKey(box,previous,submitted,from,to,exact=false) {
+  const key=ywEnteredKey(submitted);
+  if (key) return box.encrypt(key);
+  if (previous && !ywSameService(from,to,exact)) {
+    const error="連線位址已變更，請輸入新服務的金鑰。原設定已保留。";
+    const res=new Response(JSON.stringify({error,code:"KEY_REQUIRED"}),{status:400,headers:{"Content-Type":"application/json; charset=utf-8"}});
+    throw new ok(400,{res,message:error});
+  }
+  return previous||"";
+}
+function ywProbeSettings(d,E) {
+  const draft={id:d?.id??"probe",preset:E.preset??d?.preset??"custom",name:E.name??d?.name??"test",
+    kind:E.kind??d?.kind??"openai",baseUrl:String(E.baseUrl??d?.baseUrl??"").trim(),
+    model:String(E.model??d?.model??"").trim(),extra:E.extra!==undefined?ywSx(E.extra):d?.extra};
+  draft.apiKey=ywEnteredKey(E.apiKey) || (d && ywSameService(d,draft) ? d.apiKey : "");
+  return draft;
+}
+function ywProbeMatches(d,m) {
+  return !!d && d.kind===m.kind && d.model===m.model && d.apiKey===m.apiKey && ywSameService(d,m);
+}
+// Service checks can involve several network operations. Re-entering the
+// exact same key does not re-authorize an older probe or initialization.
+const ywServiceWork=new Set();
+function ywWatchService(kind,id,outer) {
+  const ac=new AbortController(), owner=ywSessionOwner(), epoch=ywFileEpoch;
+  const cancel=()=>ac.abort();
+  const current=()=>{
+    if (!owner || owner!==ywSessionOwner() || epoch!==ywFileEpoch || gF ||
+        globalThis.YWIdn?.isCurrent?.()===false || globalThis.ywLock?.writable?.()===false) cancel();
+    return !ac.signal.aborted;
+  };
+  const job={kind,id,current,cancel,signal:ac.signal,
+    check(){ if (!current()) throw new DOMException("連線設定已變更或操作已取消","AbortError"); },
+    done(){ ywServiceWork.delete(job); outer?.removeEventListener("abort",cancel); }};
+  ywServiceWork.add(job);
+  if (outer?.aborted) cancel();
+  else outer?.addEventListener("abort",cancel,{once:true});
+  current();
+  return job;
+}
+function ywStopServiceWork(kind,id) {
+  for (const task of ywServiceWork) {
+    if ((!kind || task.kind===kind) && (id===undefined || id===task.id)) task.cancel();
+  }
+  if (!kind || kind==="mcp") {
+    for (const [key,entry] of nm) if (id===undefined || id===key) {
+      entry.client.stop();
+      nm.delete(key);
+    }
+  }
+}
 class LdA {
   cache = /* @__PURE__ */ new Map();
   db;
@@ -23021,10 +23207,17 @@ class LdA {
     return A.find((n) => n.id === i)?.id ?? A[0]?.id ?? null;
   }
   save(A) {
-    const t = this.db.getSetting("providers", []), i = A.id ? t.findIndex((g) => g.id === A.id) : -1, n = i >= 0 ? t[i] : null, s = A.apiKey ?? "", a = !s || s.includes("…") || s === "••••" ? n?.apiKey ?? "" : this.box.encrypt(s.trim()), r = { id: n?.id ?? Ze("pv_"), preset: A.preset ?? n?.preset ?? "custom", name: (A.name ?? n?.name ?? "AI").slice(0, 40), kind: A.kind, baseUrl: (A.baseUrl ?? n?.baseUrl ?? "").trim(), model: (A.model ?? n?.model ?? "").trim(), apiKey: a, vision: A.vision ?? n?.vision, tools: A.tools ?? n?.tools, extra: A.extra !== void 0 ? ywSx(A.extra) : n?.extra };
+    const t=this.db.getSetting("providers",[]), i=A.id?t.findIndex(g=>g.id===A.id):-1, n=i>=0?t[i]:null;
+    const baseUrl=String(A.baseUrl??n?.baseUrl??"").trim();
+    const apiKey=ywSaveServiceKey(this.box,n?.apiKey,A.apiKey,n,{kind:A.kind,baseUrl});
+    const r={id:n?.id??Ze("pv_"),preset:A.preset??n?.preset??"custom",name:(A.name??n?.name??"AI").slice(0,40),
+      kind:A.kind,baseUrl,model:(A.model??n?.model??"").trim(),apiKey,vision:A.vision??n?.vision,tools:A.tools??n?.tools,
+      extra:A.extra!==void 0?ywSx(A.extra):n?.extra};
+    if (n) ywStopServiceWork("provider",n.id);
     return i >= 0 ? t[i] = r : t.push(r), this.db.setSetting("providers", t), this.db.getSetting("default_provider", null) || this.db.setSetting("default_provider", r.id), this.reset(), { ...r, apiKey: this.box.decrypt(r.apiKey) };
   }
   remove(A) {
+    ywStopServiceWork("provider",A);
     this.db.setSetting("providers", this.db.getSetting("providers", []).filter((t) => t.id !== A)), this.db.getSetting("default_provider", null) === A && this.db.setSetting("default_provider", null), this.reset();
   }
   setDefault(A) {
@@ -37617,9 +37810,12 @@ function KiA(e) {
 function GvA(e, A) {
   const t = CY(e), i = A.baseUrl === void 0 ? t.baseUrl ?? "" : String(A.baseUrl).trim().replace(/\/+$/, "");
   if (i && !/^https?:\/\//i.test(i)) throw new Error("網址要是 http(s) 開頭");
-  const n = A.model === void 0 ? t.model ?? "" : String(A.model).trim().slice(0, 80), s = A.apiKey === void 0 ? void 0 : String(A.apiKey), a = s === void 0 || s.includes("…") || s === "••••" ? t.apiKey : s.trim() ? e.box.encrypt(s.trim()) : "";
+  const n = A.model === void 0 ? t.model ?? "" : String(A.model).trim().slice(0, 80);
+  const clear=typeof A.apiKey==="string" && !A.apiKey.trim();
+  const a=clear ? "" : ywSaveServiceKey(e.box,t.apiKey,A.apiKey,t,{baseUrl:i});
   // 預設提示詞（例如「水彩風格，柔和光」）：每次生圖接在提示詞後面；送空字串＝清掉
   const ywSp = A.stylePrompt === void 0 ? String(t.stylePrompt ?? "") : String(A.stylePrompt).replace(/[\r\n]+/g, " ").trim().slice(0, 200);
+  if (i!==t.baseUrl || n!==t.model || a!==t.apiKey) ywStopServiceWork("image");
   return e.db.setSetting(_iA, { baseUrl: i, model: n, apiKey: a, stylePrompt: ywSp }), KiA(e);
 }
 function UvA(e) {
@@ -37627,11 +37823,15 @@ function UvA(e) {
   for (let i = 0; i < A.length; i++) t[i] = A.charCodeAt(i);
   return t;
 }
-async function ZiA(e, A, t) {
-  const i = e.data.tuning.media, n = new AbortController(), s = setTimeout(() => n.abort(), i.timeoutMs);
+async function ZiA(e, A, t, signal) {
+  const i=e.data.tuning.media, n=ywWatchService("image",null,signal);
+  let expired=false;
+  const s=setTimeout(()=>{ expired=true; n.cancel(); },i.timeoutMs);
   try {
+    n.check();
     const a = await ywFx(`${A.baseUrl}/images/generations`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${A.apiKey}` }, body: JSON.stringify({ model: A.model, prompt: A.style ? `${t}，${A.style}` : t, n: 1, size: i.size }), signal: n.signal }), r = await a.text();
-    if (!a.ok) throw new Error(`生圖服務回應 ${a.status}：${r.replace(/\s+/g, " ").slice(0, 160)}`);
+    n.check();
+    if (!a.ok) throw new Error(`生圖服務回應 ${a.status}`);
     let g;
     try {
       g = JSON.parse(r);
@@ -37641,27 +37841,33 @@ async function ZiA(e, A, t) {
     const I = oNA(g);
     if (!I) throw new Error("生圖服務沒有回圖片");
     if ("b64" in I) return UvA(I.b64);
-    const C = await fetch(I.url, { signal: n.signal });
+    const C=await fetch(I.url,{signal:n.signal,credentials:"omit",referrerPolicy:"no-referrer"});
     if (!C.ok) throw new Error(`圖片下載失敗（${C.status}）`);
-    return new Uint8Array(await C.arrayBuffer());
+    const bytes=new Uint8Array(await C.arrayBuffer());
+    n.check();
+    return bytes;
   } catch (a) {
-    throw a.name === "AbortError" ? new Error("生圖服務太久沒有回應") : a instanceof TypeError ? new Error("連不到生圖服務（網址或網路有問題）") : a;
+    if (expired) throw new Error("生圖服務太久沒有回應");
+    n.check();
+    throw a instanceof TypeError ? new Error("連不到生圖服務（網址或網路有問題）") : a;
   } finally {
+    n.done();
     clearTimeout(s);
   }
 }
-function jvA(e, A) {
+async function jvA(e, A, lease) {
   const t = oiA(A);
   if (!t) throw new Error("生圖服務回的不是圖片");
   if (A.length > 8 * 1024 * 1024) throw new Error("生成的圖片太大");
   const i = Xs.join(e.cfg.dataDir, "uploads"), n = `${Ze("g_")}.${t}`;
-  return Dn.writeFileSync(Xs.join(i, n), A), `/uploads/${n}`;
+  await ywCommitMedia(Xs.join(i,n),A,lease);
+  return `/uploads/${n}`;
 }
-async function JvA(e) {
+async function JvA(e,signal) {
   const A = uY(e);
   if (!A) return { ok: false, message: "還沒填完整：網址、金鑰、模型都要有" };
   try {
-    const t = await ZiA(e, A, "一杯放在木桌上的熱茶，自然光。no people, no text.");
+    const t = await ZiA(e, A, "一杯放在木桌上的熱茶，自然光。no people, no text.",signal);
     return oiA(t) ? { ok: true, message: "連線成功，生成了一張測試圖" } : { ok: false, message: "有回應，但回的不是圖片" };
   } catch (t) {
     return { ok: false, message: t.message };
@@ -37675,9 +37881,10 @@ function YvA(e, A) {
 ${aNA}` : "";
 }
 async function TvA(e, A, t, i, n, s) {
-  const a = Go(e), r = await ZiA(e, A, n);
-  if (Go(e) !== a) return;
-  const g = jvA(e, r);
+  const lease=ywMediaLease(null,()=>!!e.db.get("SELECT 1 FROM messages WHERE id=? AND deleted_at IS NULL",i));
+  xvA(e);
+  const g=await jvA(e,await ZiA(e,A,n),lease);
+  lease.check();
   e.db.run("INSERT INTO ai_photos (id, character_id, message_id, url, caption, created_at) VALUES (?, ?, ?, ?, ?, ?)", Ze("ph_"), t.id, i, g, s, e.now().getTime());
   const I = e.db.get("SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL", i);
   if (!I) return;
@@ -37691,7 +37898,6 @@ function OvA(e, A, t, i, n = null, s = 0) {
   if (r.reason === "empty") return null;
   const g = Et(e, { conversationId: A.id, sender: t.id, kind: "action", content: `傳了一張照片：${r.caption}`, meta: { action: { type: "photo", caption: r.caption, gradient: r.gradient } }, turnId: n, variant: s });
   if (r.generate && r.prompt && a) {
-    xvA(e);
     const I = TvA(e, a, t, g.id, r.prompt, r.caption).catch((C) => console.error("[photo]", C.message)).finally(() => cq.delete(I));
     cq.add(I);
   }
@@ -37814,34 +38020,78 @@ class XvA {
   sessionId = null;
   nextId = 1;
   ready = false;
-  url;
-  token;
-  constructor(A, t) {
-    this.url = A, this.token = t;
+  constructor(app,server,signal) {
+    this.app=app;
+    this.id=server.id;
+    this.url=server.url;
+    this.token=server.token;
+    this.enabled=server.enabled;
+    this.job=ywWatchService("mcp",this.id,signal);
+  }
+  current() {
+    if (!this.job.current() || nm.get(this.id)?.client!==this) return false;
+    const row=this.app.db.getSetting("mcp_servers",[]).find(x=>x.id===this.id);
+    return !!row && row.enabled===this.enabled && row.url===this.url && this.app.box.decrypt(row.token)===this.token;
+  }
+  check() {
+    if (!this.current()) throw new DOMException("工具連線已變更或取消","AbortError");
+  }
+  stop() {
+    this.job.cancel();
+    this.job.done();
+    this.token="";
+    this.sessionId=null;
   }
   headers() {
-    const A = { "content-type": "application/json", accept: "application/json, text/event-stream" };
-    return this.token && (A.authorization = /^bearer /i.test(this.token) ? this.token : `Bearer ${this.token}`), this.sessionId && (A["mcp-session-id"] = this.sessionId), this.ready && (A["mcp-protocol-version"] = uq), A;
+    const h={"content-type":"application/json",accept:"application/json, text/event-stream"};
+    if (this.token) h.authorization=/^bearer /i.test(this.token) ? this.token : `Bearer ${this.token}`;
+    if (this.sessionId) h["mcp-session-id"]=this.sessionId;
+    if (this.ready) h["mcp-protocol-version"]=uq;
+    return h;
   }
-  async rpc(A, t) {
-    const i = this.nextId++, n = await fetch(this.url, { method: "POST", headers: this.headers(), body: JSON.stringify({ jsonrpc: "2.0", id: i, method: A, params: t }), signal: AbortSignal.timeout(2e4) }), s = n.headers.get("mcp-session-id");
-    s && (this.sessionId = s);
-    const a = await n.text();
-    if (!n.ok) throw new Error(`MCP ${A} 失敗（HTTP ${n.status}）：${a.slice(0, 200)}`);
-    const r = VvA(a, n.headers.get("content-type") ?? "", i);
-    if (!r) throw new Error(`MCP ${A} 沒有回應`);
-    if (r.error) throw new Error(`MCP ${A}：${r.error.message}`);
-    return r.result;
+  async rpc(method,params,notify=false) {
+    this.check();
+    const id=notify ? undefined : this.nextId++;
+    const ac=new AbortController(), stop=()=>ac.abort();
+    const timeout=setTimeout(stop,notify ? 10000 : 20000);
+    this.job.signal.addEventListener("abort",stop,{once:true});
+    try {
+      const response=await fetch(this.url,{method:"POST",headers:this.headers(),signal:ac.signal,
+        redirect:"error",credentials:"omit",referrerPolicy:"no-referrer",
+        body:JSON.stringify({jsonrpc:"2.0",id,method,params})});
+      this.check();
+      if (!response.ok || notify) {
+        response.body?.cancel().catch(()=>{});
+        if (!response.ok) throw new Error(`MCP ${method} 失敗（HTTP ${response.status}）`);
+        return;
+      }
+      const text=await response.text();
+      this.check();
+      const result=VvA(text,response.headers.get("content-type")??"",id);
+      if (!result) throw new Error(`MCP ${method} 沒有回應`);
+      if (result.error) throw new Error(`MCP ${method} 執行失敗`);
+      const session=response.headers.get("mcp-session-id");
+      if (session) this.sessionId=session;
+      return result.result;
+    } finally {
+      clearTimeout(timeout);
+      this.job.signal.removeEventListener("abort",stop);
+    }
   }
   async init() {
-    this.ready || (await this.rpc("initialize", { protocolVersion: uq, capabilities: {}, clientInfo: { name: "yuwen", version: "0.2.0" } }), this.ready = true, await fetch(this.url, { method: "POST", headers: this.headers(), body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }), signal: AbortSignal.timeout(1e4) }).catch(() => {
-    }));
+    this.check();
+    if (this.ready) return;
+    await this.rpc("initialize",{protocolVersion:uq,capabilities:{},clientInfo:{name:"yuwen",version:"0.2.0"}});
+    this.ready=true;
+    await this.rpc("notifications/initialized",undefined,true);
   }
   async listTools() {
-    return await this.init(), (await this.rpc("tools/list", {})).tools ?? [];
+    await this.init();
+    return (await this.rpc("tools/list",{})).tools??[];
   }
-  async callTool(A, t) {
-    return await this.init(), this.rpc("tools/call", { name: A, arguments: t });
+  async callTool(name,args) {
+    await this.init();
+    return this.rpc("tools/call",{name,arguments:args});
   }
 }
 const nm = /* @__PURE__ */ new Map();
@@ -37852,27 +38102,52 @@ function $w(e) {
   return EY(e).map((A) => ({ ...A, token: kf(A.token) }));
 }
 function $vA(e, A) {
-  const t = e.db.getSetting("mcp_servers", []), i = A.id ? t.findIndex((r) => r.id === A.id) : -1, n = i >= 0 ? t[i] : null, s = A.token ?? "", a = { id: n?.id ?? Ze("mcp_"), name: A.name.slice(0, 30), url: A.url.trim(), token: !s || s.includes("…") || s === "••••" ? n?.token ?? "" : e.box.encrypt(s.trim()), enabled: A.enabled ?? n?.enabled ?? true };
-  return i >= 0 ? t[i] = a : t.push(a), e.db.setSetting("mcp_servers", t), nm.delete(a.id), { ...a, token: e.box.decrypt(a.token) };
+  const t=e.db.getSetting("mcp_servers",[]), i=A.id?t.findIndex(r=>r.id===A.id):-1, n=i>=0?t[i]:null;
+  const url=A.url.trim(), token=ywSaveServiceKey(e.box,n?.token,A.token,{baseUrl:n?.url},{baseUrl:url},true);
+  const a={id:n?.id??Ze("mcp_"),name:A.name.slice(0,30),url,token,enabled:A.enabled??n?.enabled??true};
+  return i >= 0 ? t[i] = a : t.push(a), e.db.setSetting("mcp_servers", t), ywStopServiceWork("mcp",a.id), { ...a, token: e.box.decrypt(a.token) };
 }
 function ARA(e, A) {
-  e.db.setSetting("mcp_servers", e.db.getSetting("mcp_servers", []).filter((t) => t.id !== A)), nm.delete(A);
+  e.db.setSetting("mcp_servers", e.db.getSetting("mcp_servers", []).filter((t) => t.id !== A)), ywStopServiceWork("mcp",A);
 }
-async function XiA(e) {
-  const A = `${e.url}|${e.token.slice(-6)}`, t = nm.get(e.id);
-  if (t && t.key === A && Date.now() - t.at < 10 * 6e4) return t;
-  const i = new XvA(e.url, e.token), n = await i.listTools(), s = { client: i, tools: n, at: Date.now(), key: A };
-  return nm.set(e.id, s), s;
+async function XiA(app,server,signal) {
+  const old=nm.get(server.id);
+  if (old && old.client.current() && Date.now()-old.at<600000) return old.pending??old;
+  if (old) ywStopServiceWork("mcp",server.id);
+  const client=new XvA(app,server,signal);
+  const entry={client,at:Date.now()};
+  nm.set(server.id,entry);
+  // Join simultaneous discovery from different conversations. A cancelled
+  // callback cannot overwrite a later connection with the same service ID.
+  entry.pending=(async()=>{
+    try {
+      const tools=await client.listTools();
+      client.check();
+      if (!Array.isArray(tools)) throw new Error("工具清單格式錯誤");
+      entry.tools=tools;
+      entry.at=Date.now();
+      return entry;
+    } catch (error) {
+      if (nm.get(server.id)===entry) nm.delete(server.id);
+      client.stop();
+      throw error;
+    } finally {
+      client.job.done();
+      delete entry.pending;
+    }
+  })();
+  return entry.pending;
 }
-async function eRA(e, A) {
-  const t = EY(e).find((i) => i.id === A);
-  if (!t) return { ok: false, tools: [], error: "找不到這個服務" };
-  nm.delete(A);
+async function eRA(e,id,signal) {
+  const server=EY(e).find(x=>x.id===id);
+  if (!server) return {ok:false,tools:[],error:"找不到這個服務"};
+  ywStopServiceWork("mcp",id);
   try {
-    const { tools: i } = await XiA(t);
-    return { ok: true, tools: i.map((n) => n.name) };
-  } catch (i) {
-    return { ok: false, tools: [], error: i.message };
+    const {client,tools}=await XiA(e,server,signal);
+    client.check();
+    return {ok:true,tools:tools.map(x=>x.name)};
+  } catch (error) {
+    return {ok:false,tools:[],error:error.name==="AbortError"?"工具連線已變更或取消":"工具服務未能完成連線"};
   }
 }
 const ywMcpRN = /(submit|checkout|check_out|pay(?!load)|purchase|buy|place_?order|create_?order|confirm_?order|order_?(create|submit|confirm|pay)|cancel|refund|address|transfer|delete)/i, ywMcpRD = /(下單|下单|支付|付款|扣款|結帳|结账|結算|结算|提交訂單|提交订单|取消訂單|取消订单|退款|收貨地址|收货地址|送出地址|place (an )?order|check ?out|payment)/i;
@@ -37888,14 +38163,16 @@ function ywMcpRisky(s, a) {
 async function tRA(e) {
   const A = [];
   for (const t of EY(e).filter((i) => i.enabled && i.url)) try {
-    const { client: i, tools: n } = await XiA(t);
+    const { client: i, tools: n } = await XiA(e,t);
+    i.check();
     for (const s of n.slice(0, 30)) A.push({ name: PvA(t.id.slice(-6), s.name), description: `【${t.name}】${s.description ?? s.name}`.slice(0, 1e3), schema: s.inputSchema && typeof s.inputSchema == "object" ? s.inputSchema : { type: "object", properties: {} }, run: async (a) => {
+      if (!i.current()) return {content:"工具連線已變更，本次未執行。",isError:true};
       if (ywMcpRisky(s, a)) return { content: "這一步可能會下單、付款、取消訂單或送出地址電話，這個舊版外部服務沒有確認卡，所以沒有執行。請告訴對方：要做這類操作，請到「萬物互聯」加這台服務，那裡每一次都會先問過對方。", isError: true, chip: `沒有執行 ${s.name}（要先確認）` };
       const r = zvA(await i.callTool(s.name, a));
       return { content: r.text, isError: r.isError, chip: `用了${t.name}的 ${s.name}` };
     } });
   } catch (i) {
-    console.error(`[mcp ${t.name}]`, i.message);
+    if (i.name!=="AbortError") console.warn("[mcp] 工具清單未載入");
   }
   return A;
 }
@@ -43518,6 +43795,7 @@ function HGA() {
   kE.clear();
 }
 function _GA(e, A) {
+  ywStopMediaWrites();
   UhA(e);
   const t = e.db.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").map((i) => i.name);
   e.db.tx(() => {
@@ -46626,7 +46904,54 @@ function ywCoupleApi(e) {
   }), t;
 }
 // ===== 情侶空間 end =====
+// Explicit service edits are infrequent. Serialize them per app and wait
+// for the device record before acknowledging success. A rejected edit must
+// not become a second provider on the user's next attempt.
+function ywDeviceEditor(app) {
+  let tail=Promise.resolve();
+  return (c,edit)=>{
+    const owner=ywSessionOwner(), epoch=ywFileEpoch;
+    const stale=()=>!owner || owner!==ywSessionOwner() || epoch!==ywFileEpoch || gF ||
+      ywRestoreTransaction || globalThis.YWIdn?.isCurrent?.()===false || globalThis.ywLock?.writable?.()===false;
+    const run=tail.then(async()=>{
+      const raw=app.db.raw;
+      const fail=()=>c.json({error:"這台裝置未能保存服務設定，請檢查儲存空間和權限。",code:"DEVICE_SAVE"},507);
+      if (stale() || c.req.raw.signal.aborted) return c.json({error:"存檔已變更或操作已取消。",code:"DEVICE_STALE"},409);
+      if (!JE || !ywLoadOk || !raw?.key || raw.inTx) return fail();
+      const before=raw.device;
+      let response;
+      const rollback=()=>{
+        const failed=raw.device;
+        raw.device=before;
+        if (failed.providers!==before.providers) {
+          app.llm.reset();
+          ywStopServiceWork("provider");
+        }
+        if (failed.mcp_servers!==before.mcp_servers) ywStopServiceWork("mcp");
+        if (failed.image_gen!==before.image_gen) ywStopServiceWork("image");
+      };
+      try { response=edit(); }
+      catch (error) {
+        if (raw.device!==before) rollback();
+        throw error;
+      }
+      const next=raw.device;
+      if (!response.ok || next===before) return response;
+      try {
+        await raw.flush();
+        if (raw.savedDevice!==next && raw.savedDevice!==raw.device) return fail();
+      } catch {
+        if (raw.device===next && raw.savedDevice!==next) rollback();
+        return fail();
+      }
+      return stale() ? c.json({error:"存檔已變更，請重新核對設定。",code:"DEVICE_STALE"},409) : response;
+    });
+    tail=run.then(()=>{},()=>{});
+    return run;
+  };
+}
 function zUA(e) {
+  const ywAvatarPending=new Map(), saveDevice=ywDeviceEditor(e.ctx);
   const { ctx: A, tts: t } = e, i = new wU(), s = Xs.join(A.cfg.dataDir, "uploads"), a = A.cfg.appPassword ? Lo.createHash("sha256").update(`yuwen|${A.cfg.appPassword}`).digest("hex") : "", r = (c, E) => !zA(A.db, c) || ba(A, c, E) ? null : mQ(E, GZ(A, c).track), g = A.data.dressup.frames.map((c) => c.id), I = (c) => {
     if (!c) return false;
     const E = A.data.dressup, d = [...E.frames, ...E.bubbles, ...E.backgrounds].find((f) => f.id === c);
@@ -47099,17 +47424,32 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     const d = await Kf(A, c.req.param("id"), { reason: "想聽聽對方的聲音", kind: "proactive" });
     return c.json(d);
   }), i.post("/api/characters/:id/avatar", async (c) => {
-    const E = await Uv(c, s, "image/");
-    if (!E) return c.json({ error: "請上傳 5MB 以內的圖片" }, 400);
-    const d = sc(A, c.req.param("id"), { avatar: E });
-    return c.json(d);
+    const id=c.req.param("id"), read=()=>A.db.get("SELECT avatar,created_at FROM characters WHERE id=?",id);
+    const before=read();
+    if (!before) return c.json({error:"找不到這位角色"},404);
+    const token={};
+    ywAvatarPending.set(id,token);
+    try {
+      const lease=ywMediaLease(c.req.raw.signal,()=>{
+        const row=read();
+        return ywAvatarPending.get(id)===token && row && row.created_at===before.created_at && row.avatar===before.avatar;
+      });
+      const url=await Uv(c,s,"image/",lease);
+      if (!url) return c.json({error:"請上傳 5MB 以內的圖片"},400);
+      lease.check();
+      return c.json(sc(A,id,{avatar:url}));
+    } finally {
+      if (ywAvatarPending.get(id)===token) ywAvatarPending.delete(id);
+    }
   }), i.post("/api/upload", async (c) => {
-    const E = await Uv(c, s, "image/");
+    const lease=ywMediaLease(c.req.raw.signal), E=await Uv(c,s,"image/",lease);
     // 動圖（GIF、動態 WebP、APNG）先在背景轉好第一格，TA 看圖時用（有些服務不收動圖）
     E && /\.(gif|webp|png)$/i.test(E) && await ywStkStill.get(A, E).catch(() => null);
+    lease.check();
     return E ? c.json({ url: E }) : c.json({ error: "請上傳 5MB 以內的圖片" }, 400);
   }), i.post("/api/upload/audio", async (c) => {
-    const E = await Uv(c, s, "audio/", 26214400);
+    const lease=ywMediaLease(c.req.raw.signal), E=await Uv(c,s,"audio/",lease,26214400);
+    lease.check();
     return E ? c.json({ url: E }) : c.json({ error: "請上傳 25MB 以內的音樂檔" }, 400);
   }), i.post("/api/relations", async (c) => {
     const E = await c.req.json();
@@ -48099,27 +48439,46 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.post("/api/push/test", async (c) => (await A.push?.send({ title: "餘溫", body: "推播設定成功！之後 TA 會在這裡找你。", url: "/" }), c.json({ ok: true }))), i.get("/api/providers/presets", (c) => c.json(qUA())), i.get("/api/providers", (c) => c.json(A.llm.providerStatus("group"))), i.post("/api/providers", async (c) => {
     const E = await c.req.json();
     if (E.kind !== "anthropic" && E.kind !== "openai") return c.json({ error: "kind 錯誤" }, 400);
-    const d = A.llm.save(E);
-    return E.makeDefault && A.llm.setDefault(d.id), c.json({ id: d.id, ...A.llm.providerStatus() });
+    return saveDevice(c,()=>{
+      const d=A.llm.save(E);
+      if (E.makeDefault) A.llm.setDefault(d.id);
+      return c.json({id:d.id,...A.llm.providerStatus()});
+    });
   }), i.get("/api/providers/:id/models", async (c) => {
     // 角色讀取可用模型不做測試生成，也不把儲存的模型名稱帶入 probe。
     const config = A.llm.configs().find(p => p.id === c.req.param("id"));
     if (!config?.apiKey) return c.json({models:[]});
-    const signal = c.req.raw.signal;
-    const result = await A.llm.test({...config, model:""}, signal);
-    const active = !signal.aborted && globalThis.YWIdn?.isCurrent?.() !== false;
-    return c.json({models: active && result.ok ? result.models : []});
-  }), i.delete("/api/providers/:id", (c) => (A.llm.remove(c.req.param("id")), c.json(A.llm.providerStatus("list")))), i.post("/api/providers/:id/default", (c) => (A.llm.setDefault(c.req.param("id")), c.json(A.llm.providerStatus()))), i.post("/api/providers/test", async (c) => {
-    const E = await c.req.json(), d = E.id ? A.llm.configs().find((y) => y.id === E.id) : void 0, f = E.apiKey && !E.apiKey.includes("…") ? E.apiKey.trim() : "", m = { id: d?.id ?? "probe", preset: E.preset ?? d?.preset ?? "custom", name: E.name ?? d?.name ?? "test", kind: E.kind ?? d?.kind ?? "openai", baseUrl: (E.baseUrl ?? d?.baseUrl ?? "").trim(), model: (E.model ?? d?.model ?? "").trim(), apiKey: f || d?.apiKey || "", extra: E.extra !== void 0 ? ywSx(E.extra) : d?.extra };
+    const job=ywWatchService("provider",config.id,c.req.raw.signal);
+    try {
+      if (!job.current()) return c.json({models:[]});
+      const result=await A.llm.test({...config,model:""},job.signal);
+      return c.json({models:job.current() && result.ok ? result.models : []});
+    } finally { job.done(); }
+  }), i.delete("/api/providers/:id", c=>saveDevice(c,()=>{
+    A.llm.remove(c.req.param("id"));
+    return c.json(A.llm.providerStatus("list"));
+  })), i.post("/api/providers/:id/default", c=>saveDevice(c,()=>{
+    A.llm.setDefault(c.req.param("id"));
+    return c.json(A.llm.providerStatus());
+  })), i.post("/api/providers/test", async (c) => {
+    const E = await c.req.json(), d = E.id ? A.llm.configs().find((y) => y.id === E.id) : void 0, m=ywProbeSettings(d,E);
     if (!m.apiKey) return c.json({ ok: false, latencyMs: 0, models: [], error: { code: "NO_KEY", message: "還沒有金鑰", hint: "問題在「金鑰」。先貼上金鑰再測試。", cause: "key", causeLabel: "金鑰" } });
-    const signal = c.req.raw.signal;
-    const p = await A.llm.test(m, signal);
-    // 只查清單時才可自動切換協定。已測試生成時，錯頁可能來自已收到本文的閘道。
-    if (!p.ok && !m.model && !signal.aborted && m.preset === "relay" && /^HTTP (400|404|405)|網頁/.test(p.error?.code ?? "")) {
-      const y = m.kind === "openai" ? "anthropic" : "openai", S = await A.llm.test({ ...m, kind: y }, signal);
-      if (S.ok) return c.json({ ...S, kind: y });
-    }
-    return c.json({ ...p, kind: m.kind });
+    const job=ywWatchService("provider",d?.id,c.req.raw.signal);
+    const stopped=()=>c.json({ok:false,models:[],error:{code:"CANCELLED",message:"連線設定已變更或操作已取消"}});
+    try {
+      if (!job.current()) return stopped();
+      const p=await A.llm.test(m,job.signal);
+      if (!job.current()) return stopped();
+      // Only an explicit server base may be shared between discovery protocols.
+      if (!p.ok && !m.model && m.preset==="relay" && ywServiceTarget(m.baseUrl) &&
+          /^HTTP (400|404|405)|網頁/.test(p.error?.code??"")) {
+        const kind=m.kind==="openai"?"anthropic":"openai";
+        const next=await A.llm.test({...m,kind},job.signal);
+        if (!job.current()) return stopped();
+        if (next.ok) return c.json({...next,kind});
+      }
+      return c.json({...p,kind:m.kind});
+    } finally { job.done(); }
   }), i.get("/api/settings/voice-messages", c => c.json({enabled:ywCanSendVoice(A.db,c.req.query("conversation"))})),
   i.put("/api/settings/voice-messages", async c => {
     const data = await c.req.json().catch(()=>null);
@@ -48133,14 +48492,23 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     const E = A.db.getSetting("voice_keys", {});
     return c.json({ elevenlabsKey: kf(A.box.decrypt(E.elevenlabsKey)), fishKey: kf(A.box.decrypt(E.fishKey)), env: { elevenlabs: !!A.cfg.tts.elevenlabsKey, fish: !!A.cfg.tts.fishKey } });
   }), i.put("/api/settings/voice", async (c) => {
-    const E = await c.req.json(), d = A.db.getSetting("voice_keys", {}), f = (m, p) => m === void 0 || m.includes("…") || m === "••••" ? p : m.trim() ? A.box.encrypt(m.trim()) : "";
-    return A.db.setSetting("voice_keys", { elevenlabsKey: f(E.elevenlabsKey, d.elevenlabsKey), fishKey: f(E.fishKey, d.fishKey) }), c.json({ ok: true, tts: t.available() });
+    const E=await c.req.json();
+    return saveDevice(c,()=>{
+      const d=A.db.getSetting("voice_keys", {}), f=(m,p)=>m===void 0 || m.includes("…") || m==="••••" ? p : m.trim() ? A.box.encrypt(m.trim()) : "";
+      A.db.setSetting("voice_keys",{elevenlabsKey:f(E.elevenlabsKey,d.elevenlabsKey),fishKey:f(E.fishKey,d.fishKey)});
+      return c.json({ok:true,tts:t.available()});
+    });
   }), i.get("/api/mcp", (c) => c.json($w(A))), i.post("/api/mcp", async (c) => {
     const E = await c.req.json();
     if (!E.name?.trim() || !/^https?:\/\//.test(E.url ?? "")) return c.json({ error: "請填名稱和 http(s) 開頭的網址" }, 400);
-    const d = $vA(A, { ...E, token: E.token ?? "" });
-    return c.json({ id: d.id, servers: $w(A) });
-  }), i.delete("/api/mcp/:id", (c) => (ARA(A, c.req.param("id")), c.json($w(A)))), i.post("/api/mcp/:id/test", async (c) => c.json(await eRA(A, c.req.param("id")))), i.get("/api/todos", (c) => c.json({ todos: ub(A), calendarUrl: `/api/calendar.ics?k=${Cq(A)}` })), i.post("/api/todos", async (c) => {
+    return saveDevice(c,()=>{
+      const d=$vA(A,{...E,token:E.token ?? ""});
+      return c.json({id:d.id,servers:$w(A)});
+    });
+  }), i.delete("/api/mcp/:id", c=>saveDevice(c,()=>{
+    ARA(A,c.req.param("id"));
+    return c.json($w(A));
+  })), i.post("/api/mcp/:id/test", async (c) => c.json(await eRA(A,c.req.param("id"),c.req.raw.signal))), i.get("/api/todos", (c) => c.json({ todos: ub(A), calendarUrl: `/api/calendar.ics?k=${Cq(A)}` })), i.post("/api/todos", async (c) => {
     const E = await c.req.json();
     if (!E.title?.trim()) return c.json({ error: "寫點什麼吧" }, 400);
     const d = E.due ? new Date(E.due).getTime() : null;
@@ -48481,14 +48849,21 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     const t10 = String(E.ocr ?? "").trim().slice(0, 4e3), { ocr: _o2, ...m } = f.meta;
     return c.json(pa(A, f.id, f.content, t10 ? { ...m, ocr: t10 } : m));
   }), i.get("/api/characters/:id/sees", (c) => c.json(ywNI.sees(A, c.req.param("id")))), i.post("/api/providers/test-vision", async (c) => {
-    const E = await c.req.json().catch(() => null) ?? {}, d = E.id ? A.llm.configs().find((y) => y.id === E.id) : void 0, f = E.apiKey && !E.apiKey.includes("…") ? E.apiKey.trim() : "", m = { id: d?.id ?? "probe", preset: E.preset ?? d?.preset ?? "custom", name: E.name ?? d?.name ?? "test", kind: E.kind ?? d?.kind ?? "openai", baseUrl: (E.baseUrl ?? d?.baseUrl ?? "").trim(), model: (E.model ?? d?.model ?? "").trim(), apiKey: f || d?.apiKey || "", extra: E.extra !== void 0 ? ywSx(E.extra) : d?.extra };
+    const E = await c.req.json().catch(() => null) ?? {}, d = E.id ? A.llm.configs().find((y) => y.id === E.id) : void 0, m=ywProbeSettings(d,E);
     if (!m.apiKey) return c.json({ ok: false, vision: null, error: "還沒有金鑰" });
+    const job=ywWatchService("provider",d?.id,c.req.raw.signal);
     try {
-      const r10 = await ywNI.vtest(A, m);
-      return d && !E.noSave && !d.id.startsWith("env-") && A.llm.save({ id: d.id, kind: d.kind, vision: r10.vision }), c.json(r10);
+      const r10=await ywNI.vtest(A,m,job);
+      job.check();
+      if (E.noSave || !ywProbeMatches(d,m) || d.id.startsWith("env-")) return c.json(r10);
+      return saveDevice(c,()=>{
+        const current=A.llm.configs().find(y=>y.id===d.id);
+        if (ywProbeMatches(current,m)) A.llm.save({id:d.id,kind:d.kind,vision:r10.vision});
+        return c.json(r10);
+      });
     } catch (e10) {
       return c.json({ ok: false, vision: null, error: String(e10?.message || e10).slice(0, 200) });
-    }
+    } finally { job.done(); }
   }), i.post("/api/providers/:id/vision-ok", (c) => {
     const d = A.llm.configs().find((y) => y.id === c.req.param("id"));
     if (!d) return c.json({ error: "找不到這個服務" }, 404);
@@ -48674,12 +49049,11 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     return c.json({ freq: f });
   }), i.get("/api/settings/image", (c) => c.json(KiA(A))), i.put("/api/settings/image", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {};
-    try {
-      return c.json(GvA(A, E));
-    } catch (d) {
-      return c.json({ error: d.message }, 400);
-    }
-  }), i.post("/api/settings/image/test", async (c) => c.json(await JvA(A))), /* 相簿（os/Album.html）「請 TA 拍一張」：用使用者自己設定的生圖服務，規則和聊天裡 TA 傳照片一樣（sNA：只拍景物、不拍人臉，擋掉性內容與真人；每日上限照舊），存進 ai_photos（沒有對應訊息） */
+    return saveDevice(c,()=>{
+      try { return c.json(GvA(A,E)); }
+      catch (d) { if (d instanceof ok) throw d; return c.json({error:d.message},400); }
+    });
+  }), i.post("/api/settings/image/test", async (c) => c.json(await JvA(A,c.req.raw.signal))), /* 相簿（os/Album.html）「請 TA 拍一張」：用使用者自己設定的生圖服務，規則和聊天裡 TA 傳照片一樣（sNA：只拍景物、不拍人臉，擋掉性內容與真人；每日上限照舊），存進 ai_photos（沒有對應訊息） */
   i.post("/api/characters/:id/photos/take", async (c) => {
     const ch = zA(A.db, c.req.param("id"));
     if (!ch) return c.json({ error: "找不到這位角色" }, 404);
@@ -48687,12 +49061,15 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     if (!cfg) return c.json({ error: "還沒設定生圖服務：到「AI 設定 → 生圖」填網址、金鑰和模型。", why: "not-configured" }, 400);
     const r = sNA({ desc: String(E.desc ?? "").slice(0, 200), recreated: ch.kind === "memorial", canGenerate: true, usedToday: BY(A) }, A.data.tuning.media);
     if (!r.generate) return c.json({ error: r.reason === "cap" ? "今天的生圖次數用完了，明天再請 TA 拍。" : r.reason === "empty" ? "要說拍了什麼" : "這個畫面不能生成（只拍景物和東西，不拍人臉、真人或成人內容）。", why: r.reason }, 400);
-    xvA(A);
     try {
-      const g = jvA(A, await ZiA(A, cfg, r.prompt)), id = Ze("ph_"), at = A.now().getTime();
+      const lease=ywMediaLease(c.req.raw.signal,()=>!!A.db.get("SELECT 1 FROM characters WHERE id=?",ch.id));
+      xvA(A);
+      const g=await jvA(A,await ZiA(A,cfg,r.prompt,lease.signal),lease), id=Ze("ph_"), at=A.now().getTime();
+      lease.check();
       A.db.run("INSERT INTO ai_photos (id, character_id, message_id, url, caption, created_at) VALUES (?, ?, ?, ?, ?, ?)", id, ch.id, null, g, r.caption, at);
       return c.json({ id, url: g, caption: r.caption, createdAt: at });
     } catch (d) {
+      if (d instanceof ok) throw d;
       return c.json({ error: String(d && d.message || "生成失敗").slice(0, 200) }, 502);
     }
   }), i.get("/api/characters/:id/photos", (c) => {
@@ -48987,20 +49364,21 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     m();
   })), i;
 }
-async function Uv(e, A, t, i = 5 * 1024 * 1024) {
+async function Uv(e, A, t, lease, i = 5 * 1024 * 1024) {
   const s = (await e.req.parseBody()).file;
   if (!(s instanceof File) || !s.type.startsWith(t) || s.size > i) return null;
   let a = (s.type.split("/")[1] ?? "bin").toLowerCase(), r = { jpeg: "jpg", mpeg: "mp3", "x-m4a": "m4a", mp4: "m4a", "svg+xml": "svg" }[a] ?? (a.replace(/[^a-z0-9]/gi, "").slice(0, 5) || "bin");
   if (r === "svg") return null;
-  const b = Buffer.from(await s.arrayBuffer());
+  const b = new Uint8Array(await s.arrayBuffer());
   if (t === "image/") {
     // 看檔頭認格式（表情包的 GIF／PNG／WebP／JPG）：副檔名照真的格式；自稱是這四種卻不是圖片的檔案不收
-    const f = ywNI.fmt(new Uint8Array(b.subarray(0, 48))), x = { jpeg: "jpg", png: "png", gif: "gif", webp: "webp" }[f];
+    const f = ywNI.fmt(b.subarray(0, 48)), x = { jpeg: "jpg", png: "png", gif: "gif", webp: "webp" }[f];
     if (x) r = x;
     else if (["jpg", "png", "gif", "webp"].includes(r)) return null;
   }
   const g = `${Ze("u_")}.${r}`;
-  return Dn.writeFileSync(Xs.join(A, g), b), `/uploads/${g}`;
+  await ywCommitMedia(Xs.join(A,g),b,lease);
+  return `/uploads/${g}`;
 }
 var jv = { exports: {} }, dh = {};
 var Uq;
@@ -57748,6 +58126,8 @@ function uKA() {
   }, backups: ywBackupList, backupNow: () => ywBackupNow("manual"), restoreBackup: ywBackupRestore, openBackups: ywBackupsUI };
 }
 function BKA() {
+  document.addEventListener("yw:writer-paused",ywStopMediaWrites);
+  document.addEventListener("yw:owner-leaving",ywStopMediaWrites);
   const e = oGA(IF), A = new wU();
   window.WarmthFavorites?.watchMessages(e.ctx, ZoA);
   globalThis.YWMomentsFeed = window.WarmthMomentsFeed.install(e.ctx, G1, writeAngelBackupTable,

@@ -4,13 +4,15 @@
       但只要發現頁面有新版，接下來的 js／css 也一律重問。連不上網路時才拿這台上次存下的那一份，所以沒網路也打得開主畫面、
       看得到聊天（聊天本身存在 IndexedDB）。存的那份不會一直卡在舊版。
       快取的名字帶著 VERSION：換了這個檔案的規則就換 VERSION，舊的在 activate 時刪掉。
+      已有副本時，等候回應標頭至多 1.5 秒。如果同一份檔案正由背景更新，直接取用已經存好的副本。
+      換版失敗時另存有檔案版本標記（ETag）的公開主程式。下次安裝會先向伺服器確認內容沒有變動。
    2. 推播：每一則都跳通知（iPhone 規定不能靜默；內容只有「沈硯傳了一則訊息」這類固定的話）
    3. 點通知：已經開著的餘溫就帶到前面、打開那段聊天；沒開就開一個新的
    4. 推播服務換了訂閱：在這裡先重新訂閱，開著的頁面再把新的存到伺服器
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-17-v154-dream1";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-17-v156-dream7";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -129,7 +131,7 @@ const REOPEN = [
   "os/island.css", "os/island.js", "os/call-pill.js",
   "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css",
   "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "yw-save-worker.js", "offline.html",
-  "os/mcp-vault.js", "os/mcp.js", "os/ocr.js",
+  "os/mcp-vault.js", "os/mcp.js", "os/ocr.js", "os/link-api.js", "os/link-guests.js",
   "yw-idn.js", "yw-lock.js", "yw-composer.js", "yw-cloud-save.js", "yw-chat-sync.js", "yw-relay.js",
   "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "yw-angel.js", "yw-taphone.js", "yw-shadow.js", "yw-nl.js", "yw-tone.js",
   "yw-device.js", "yw-device-web.js", "yw-native-runtime.js", "os/moments-stories.js", "os/moments-feed.js",
@@ -146,6 +148,65 @@ const REOPEN = [
   "os/chat-live.css", "os/chat-live.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-menu.js", "os/chat-menu.css",
   "os/chat-styles-art.css", "os/chat-taisho.css", "os/chat-taisho.js", "os/skin/aero.css", "os/skin/motion.js"
 ].map(p => new URL(p, SCOPE).href);
+// A failed upgrade may already have downloaded the large public bundle.
+// A separate URL keeps it out of normal lookups, including older workers'
+// cross-cache fallbacks. This is a validator candidate, never a direct hit.
+const RETRY_CACHE="yw-update-core-v1:"+new URL(SCOPE).pathname;
+const RETRY_URL=new URL(".update/"+encodeURIComponent(VERSION)+"/index.app.js",SCOPE).href;
+// A proxy can return an error document with status 200. Reject it on
+// both the installer and the ordinary refresh path before any cache write.
+function validBody(url,file) {
+  const path=new URL(url).pathname;
+  if (!/\.(?:m?js|css|wasm|html)$/i.test(path)) return true;
+  const type=(file.headers.get("Content-Type")||"").split(";",1)[0].trim().toLowerCase();
+  if (file.body===null || file.headers.has("Content-Range") ||
+      file.headers.has("Content-Length") && !(Number(file.headers.get("Content-Length"))>0)) return false;
+  if (/\.m?js$/i.test(path)) return /^(?:text|application)\/(?:x-)?(?:java|ecma)script$/.test(type);
+  if (/\.html$/i.test(path)) return type==="text/html";
+  if (/\.css$/i.test(path)) return type==="text/css";
+  return type==="application/wasm";
+}
+function reusableCore(file) {
+  if (!file || file.url!==CORE_APP || file.status!==200 || file.type!=="basic" || file.redirected ||
+      !mayStore(file) || !validBody(CORE_APP,file)) return false;
+  const vary=file.headers.get("Vary")||"", tag=file.headers.get("ETag")||"";
+  return (!vary || vary.trim().toLowerCase()==="accept-encoding") &&
+    /^(?:W\/)?"[!#-~]{1,250}"$/.test(tag) && +(file.headers.get("Content-Length")||0)<=24*1024*1024;
+}
+async function clearRetry() {
+  try { await caches.delete(RETRY_CACHE); } catch { /* optional */ }
+}
+async function retryCore(names,cache) {
+  // Power loss may have left a complete response, but no index.html.
+  if (names.includes(SHELL)) {
+    try {
+      const file=await cache.match(CORE_APP,{ignoreVary:true});
+      if (reusableCore(file)) {
+        if (names.includes(RETRY_CACHE)) await clearRetry();
+        return {file,fromSlot:false};
+      }
+    } catch {}
+  }
+  if (names.includes(RETRY_CACHE)) {
+    try {
+      const retry=await caches.open(RETRY_CACHE);
+      const file=await retry.match(RETRY_URL,{ignoreVary:true});
+      if (reusableCore(file)) return {file,fromSlot:true};
+    } catch {}
+    await clearRetry();
+  }
+  return null;
+}
+async function rememberCore(cache) {
+  try {
+    const file=await cache.match(CORE_APP,{ignoreVary:true});
+    if (!reusableCore(file)) return;
+    checkedAt=0;
+    if (await lowSpace()) { await clearRetry(); return; }
+    const retry=await caches.open(RETRY_CACHE);
+    await retry.put(RETRY_URL,file);
+  } catch { /* a failed optional copy cannot block rollback */ }
+}
 async function installShell() {
   // 異常中斷的下載可能比仍在使用的版本更新。不能讓空的暫存區
   // 掩蓋已安裝的完整版本，也不能把快取查詢錯誤當作首次安裝。
@@ -159,12 +220,26 @@ async function installShell() {
     break;
   }
   if (!prior) {
-    await caches.open(SHELL).then(c => c.add(OFFLINE_URL)).catch(() => {});
+    // A redirected or private response must not become the fallback.
+    // A stalled optional page must not hold up the first installation.
+    const control=new AbortController();
+    const timeout=setTimeout(()=>control.abort(),6000);
+    try {
+      const fallback=await fetch(OFFLINE_URL,{cache:"no-cache",credentials:"same-origin",signal:control.signal});
+      if (fallback.type==="basic" && sharedFile(OFFLINE_URL,fallback)) {
+        await (await caches.open(SHELL)).put(OFFLINE_URL,fallback);
+      }
+    } catch { /* fetch it again during a later warm-up */ }
+    finally { clearTimeout(timeout); }
     return;
   }
   // 先前的網路優先版本仍可使用，下一次更新檢查再試。不能為了安裝新程式
   // 擠掉本機資料，也不在省流量模式下主動下載主程式。
-  if (self.navigator?.connection?.saveData || await lowSpace()) throw Error("Offline update deferred");
+  if (self.navigator?.connection?.saveData) throw Error("Offline update deferred");
+  if (await lowSpace()) {
+    if (names.includes(RETRY_CACHE)) await clearRetry();
+    throw Error("Offline update deferred");
+  }
   // 舊版的入口可能仍放在一般頁面快取。沒有快取的應用不增加換版流量。
   const pages = previous.replace(/^yw-shell-/, "yw-pages-");
   const priorPages = names.includes(pages) ? await caches.open(pages) : null;
@@ -181,31 +256,41 @@ async function installShell() {
   const cache = await caches.open(SHELL);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 60000);
-  let index = 0;
+  const retry=await retryCore(names,cache);
+  let index = 0, saveCore = false;
   async function download(url) {
-    const hit = await prior.match(url, {ignoreVary:true}) || await priorPages?.match(url, {ignoreVary:true});
+    const resume=url===CORE_APP && retry;
+    const previousFile=resume?.file || await prior.match(url,{ignoreVary:true}) || await priorPages?.match(url,{ignoreVary:true});
+    const hit=sharedFile(url,previousFile);
     const res = await fetch(url, {headers:hit ? cond(hit) : {}, cache:"no-cache", credentials:"same-origin", signal:controller.signal});
+    if (res.status===304 && !mayStore(res)) throw Error("Non-public revalidation");
+    if (resume && res.status===304 && (res.redirected ||
+        res.headers.has("ETag") && res.headers.get("ETag")!==hit.headers.get("ETag"))) {
+      await clearRetry();
+      throw Error("Unexpected offline validator");
+    }
     const file = res.status === 304 && hit ? hit : res;
     if (file.status !== 200 || file.type !== "basic" || file.redirected || !mayStore(file)) throw Error("Offline update incomplete");
-    const mime = file.headers.get("Content-Type") || "", path = new URL(url).pathname;
-    if ((/\.m?js$/.test(path) && !/(java|ecma)script/i.test(mime)) ||
-        (path.endsWith(".html") && !/text\/html/i.test(mime)) ||
-        (path.endsWith(".css") && !/text\/css/i.test(mime)) ||
-        (path.endsWith(".wasm") && !/application\/wasm/i.test(mime))) throw Error("Unexpected offline resource type");
+    if (!validBody(url,file)) throw Error("Unexpected offline resource type");
     if (url === ROOT_DOC && !(await file.clone().text()).includes('name="yw-build" content="' + VERSION + '"')) throw Error("Offline build mismatch");
     await cache.put(url, file);
+    if (url===CORE_APP) saveCore=res.status===200 || (resume && !resume.fromSlot);
   }
   async function stage() {
     while (!controller.signal.aborted && index < required.length) {
       await download(required[index++]);
     }
   }
+  const jobs=[stage(),stage(),stage(),stage()];
   try {
-    await Promise.all([stage(), stage(), stage(), stage()]);
+    await Promise.all(jobs);
     if (!controller.signal.aborted) await download(ROOT_DOC);
     if (controller.signal.aborted) throw Error("Offline update timed out");
   } catch (e) {
     controller.abort();
+    // Close all writers before checking for a fully committed response.
+    await Promise.allSettled(jobs);
+    if (saveCore) await rememberCore(cache);
     await caches.delete(SHELL).catch(() => {});
     throw e;
   } finally { clearTimeout(timer); }
@@ -219,6 +304,7 @@ self.addEventListener("activate", (event) => event.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(keys.filter((k) => /^yw-(offline|shell|pages)-/.test(k) && k !== SHELL && k !== PAGES).map((k) => caches.delete(k)));
   } catch { /* 略過 */ }
+  await clearRetry();
   // 以前開過 navigation preload；現在頁面都由下面自己跟伺服器確認，留著會讓同一頁多下載一次
   try { if (self.registration.navigationPreload) await self.registration.navigationPreload.disable(); } catch { /* 略過 */ }
   await self.clients.claim();
@@ -240,8 +326,22 @@ async function lowSpace() {
   })().finally(() => { checking = null; });
   return checking;
 }
+// Cache Storage is shared by all profiles on this origin. A Vary rule
+// for account data must survive our ignoreVary lookups for static files.
 function mayStore(res) {
-  return !/\bno-store\b/i.test(res.headers.get("Cache-Control") || "");
+  return !/\b(?:no-store|private)\b/i.test(res.headers.get("Cache-Control")||"") &&
+    !/(?:^|,)\s*(?:\*|cookie|authorization|proxy-authorization|x-api-key|x-goog-api-key)\s*(?:,|$)/i.test(res.headers.get("Vary")||"");
+}
+function sharedFile(url,file) {
+  if (file?.url?.includes("?") && credentialed({},new URL(file.url))) return null;
+  return file?.status===200 && !file.redirected && mayStore(file) && validBody(url,file) ? file : null;
+}
+function credentialed(req,url) {
+  if (req.headers?.has("authorization") || req.headers?.has("x-api-key") || req.headers?.has("x-goog-api-key")) return true;
+  if (url.search) for (const key of url.searchParams.keys()) {
+    if (/^(?:(?:access|refresh|id)[_-]?token|token|(?:api[_-]?)?key|authorization|sig(?:nature)?|x-amz-signature|x-goog-signature)$/i.test(key)) return true;
+  }
+  return false;
 }
 const inflight = new Map();   // yw-warm 正在下載的：頁面剛好也要同一個檔案時，等它，不重複下載
 self.addEventListener("message", (event) => {
@@ -257,23 +357,33 @@ async function warm() {
     if (await lowSpace()) return;   // 空間快滿了：不預先存（聊天資料在 IndexedDB，共用同一份空間，優先留給它）
   } catch { /* 略過 */ }
   const cache = await shellCache();
-  let i = 0;
+  let i = 0, stopped = false;
   const one = async () => {
-    while (i < WARM_LIST.length) {
+    while (!stopped && i < WARM_LIST.length) {
       if (self.navigator?.onLine === false || self.navigator?.connection?.saveData) return;
       const url = WARM_LIST[i++];
       try {
-        const hit = await cache.match(url, { ignoreVary: true });
+        const hit = sharedFile(url,await cache.match(url,{ignoreVary:true}));
         if (hit && fresh(hit, 60 * 60 * 1000)) continue;   // 一小時內確認過的不再問
         if (!hit && url === ROOT_DOC) {   // 這一頁剛從「/」打開（還沒經過這裡）：瀏覽器手上那份就是 index.html，不再下載一次
           const r = await fetch(SCOPE, { cache: "only-if-cached", mode: "same-origin" }).catch(() => null);
-          if (r && r.status === 200 && r.type === "basic" && mayStore(r) && fresh(r, FRESH_MS)) { await cache.put(url, r); continue; }
+          if (r?.type==="basic" && sharedFile(url,r) && fresh(r,FRESH_MS)) { await cache.put(url, r); continue; }
         }
-        const job = fetch(url, hit ? { headers: cond(hit) } : { cache: "no-cache" }).then((res) => {
-          if (res.status === 200 && res.type === "basic" && !res.redirected && mayStore(res)) return cache.put(url, res);
-        });
+        // One silent connection must not keep all future warm-ups bound
+        // to this batch. Stop queuing work on timeout and retain good files.
+        const control=new AbortController();
+        const expire=()=>{ stopped=true;control.abort(); };
+        let timer=setTimeout(expire,15000);
+        const options=hit ? {headers:cond(hit)} : {cache:"no-cache"};
+        const job=(async()=>{
+          const res=await fetch(url,{...options,signal:control.signal});
+          clearTimeout(timer);
+          if (res.status!==200 || res.type!=="basic" || res.redirected || !mayStore(res) || !validBody(url,res)) return;
+          timer=setTimeout(expire,120000);
+          await cache.put(url,res);
+        })();
         inflight.set(url, job);
-        try { await job; } finally { inflight.delete(url); }
+        try { await job; } finally { clearTimeout(timer);inflight.delete(url); }
       } catch { /* 這一個沒存到：下次再試 */ }
     }
   };
@@ -295,16 +405,37 @@ let shellC = null, pagesC = null;
 const shellCache = () => shellC || (shellC = caches.open(SHELL).catch((e) => { shellC = null; throw e; }));
 const pagesCache = () => pagesC || (pagesC = caches.open(PAGES).catch((e) => { pagesC = null; throw e; }));
 async function lookup(url) {
-  const job = inflight.get(url);
-  if (job) await job.catch(() => {});
   try {
     const opt = { ignoreVary: true };
-    return (await (await shellCache()).match(url, opt)) || (await (await pagesCache()).match(url, opt)) || null;
+    const shell=await shellCache();
+    const read=async()=>sharedFile(url,await shell.match(url,opt)) ||
+      sharedFile(url,await (await pagesCache()).match(url,opt));
+    const hit=await read(), job=inflight.get(url);
+    // Never queue a foreground read behind a background refresh. A real
+    // cache miss can still share a download already in progress.
+    if (hit || !job) return hit;
+    await job.catch(()=>{});
+    return await read();
   } catch { return null; }
+}
+function useLocal(url) {
+  return self.navigator?.onLine===false || inflight.has(url);
+}
+// Only the wait for response headers on a cache hit is bounded. A larger
+// download that has started, or a first visit, keeps its normal lifetime.
+async function checkNetwork(input,options,hit) {
+  if (!hit) return fetch(input,options);
+  const control=new AbortController(), parent=input.signal;
+  const abort=()=>control.abort();
+  if (parent?.aborted) abort();
+  else parent?.addEventListener("abort",abort,{once:true});
+  const timer=setTimeout(abort,1500);
+  try { return await fetch(input,{...options,signal:control.signal}); }
+  finally { clearTimeout(timer);parent?.removeEventListener("abort",abort); }
 }
 async function keep(url, res) {
   try {
-    if (url.startsWith(NO_KEEP) || !mayStore(res)) return;
+    if (url.startsWith(NO_KEEP) || !mayStore(res) || !validBody(url,res)) return;
     const len = +(res.headers.get("Content-Length") || 0);
     // 未壓縮的主程式已超過 12 MiB。只允許精確的主程式網址例外。
     if (len > (url === CORE_APP ? 24 : 12) * 1024 * 1024) return;
@@ -317,9 +448,10 @@ async function keep(url, res) {
 }
 // 有存過：帶著 ETag 問伺服器（沒變＝304，用存的那份；變了＝新版，順便存起來）。沒存過：照一般方式拿。連不上：用存的那份。
 async function viaNet(event, url, req, hit) {
-  const res = hit ? await fetch(url, { headers: cond(hit), credentials: "same-origin" })
-    : req && !updating() ? await fetch(req) : await fetch(url, { cache: "no-cache", credentials: "same-origin" });
-  if (hit && (res.status === 304 || res.status >= 500)) return hit;
+  const conditional=hit && (req.cache==="default" || req.cache==="no-cache");
+  const res = conditional ? await checkNetwork(url, { headers: cond(hit), credentials: "same-origin" },hit)
+    : !updating() ? await checkNetwork(req,{},hit) : await checkNetwork(url, { cache: "no-cache", credentials: "same-origin" },hit);
+  if (hit && (res.status === 304 || res.status >= 500 || res.status===200 && !validBody(url,res))) return hit;
   if (res.status === 200 && res.type === "basic" && !res.redirected && cacheableAsset(new URL(url))) event.waitUntil(keep(url, res.clone()));
   return res;
 }
@@ -339,9 +471,11 @@ async function page(event, req, url) {
   try {
     let res;
     if (hit) {   // 存過：帶著 ETag 問（沒變＝304，用存的這份）
-      res = await fetch(key, { headers: cond(hit), credentials: "same-origin" });
+      if (useLocal(key)) return asDoc(hit,0,same);
+      res = await checkNetwork(key, { headers: cond(hit), credentials: "same-origin" },hit);
       if (res.status === 304 || res.status >= 500) return asDoc(hit, 0, same);   // 沒變；或伺服器暫時出錯：用上次那份
       if (res.redirected || res.type !== "basic") return fetch(req);
+      if (res.status===200 && !validBody(key,res)) return asDoc(hit,0,same);
       if (res.status === 200) newAt = Date.now();   // 頁面有新版：接下來的 js／css 也都重問
     } else {     // 沒存過：照一般的方式拿（用得到瀏覽器自己的快取）
       res = await fetch(req);
@@ -350,7 +484,8 @@ async function page(event, req, url) {
     if (res.status === 200 && !key.startsWith(NO_KEEP)) event.waitUntil(keep(key, res.clone()));
     return asDoc(res, 0, same);
   } catch {
-    const back = hit || (await caches.match(OFFLINE_URL, { cacheName: SHELL })) || (await caches.match(OFFLINE_URL, { cacheName: OFFLINE_CACHE }));
+    const fallback=async name=>sharedFile(OFFLINE_URL,await caches.match(OFFLINE_URL,{cacheName:name}).catch(()=>null));
+    const back=hit || await fallback(SHELL) || await fallback(OFFLINE_CACHE);
     if (back) return asDoc(back, 200);
     return new Response("現在連不上餘溫，請確認網路之後再打開一次。", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }
@@ -358,12 +493,16 @@ async function page(event, req, url) {
 // 其他檔案（js、css、圖）：10 分鐘內存過的直接用（和 Pages 的快取時間一樣），之後先問網路，連不上才用存的
 async function asset(event, req, url) {
   const key = url.href, hit = await lookup(key);
-  if (hit && req.cache === "default" && fresh(hit, FRESH_MS) && !updating()) return hit;
-  const ask = hit && (req.cache === "default" || req.cache === "no-cache") ? hit : null;   // 頁面要求 reload 時照它的意思重新拿
+  if (hit && (useLocal(key) || req.cache==="default" && fresh(hit,FRESH_MS) && !updating())) return hit;
   try {
-    return await viaNet(event, key, ask ? null : req, ask);
+    return await viaNet(event,key,req,hit);
   } catch (err) {
-    const back = hit || (await caches.match(key, { ignoreSearch: true, ignoreVary: true }).catch(() => null));
+    // Versioned script aliases exist in this build's allowlisted shell.
+    // Never consult another worker, a partially installed release or a
+    // different application's caches for a missing file.
+    if (hit) return hit;
+    if (url.search && !/^\?v=[a-z0-9._-]{1,96}$/i.test(url.search)) throw err;
+    const back=sharedFile(key,await caches.match(key,{cacheName:SHELL,ignoreSearch:true,ignoreVary:true}).catch(()=>null));
     if (back) return back;
     throw err;
   }
@@ -409,9 +548,10 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET" || req.cache === "no-store" || (req.headers && req.headers.has("range"))) return;   // 音樂、影片的分段下載不經過這裡
   let url;
   try { url = new URL(req.url); } catch { return; }
+  if (credentialed(req,url)) return;
   if (url.protocol === "https:" && COVER_HOST.test(url.hostname) && (req.destination === "image" || /\.(jpe?g|png|webp)$/i.test(url.pathname))) { event.respondWith(cover(event, req)); return; }
   if (url.origin !== self.location.origin || !req.url.startsWith(SCOPE)) return;   // 外部的 API、字型、登入：不碰
-  if (url.pathname.endsWith("/sw.js")) return;
+  if (url.pathname.endsWith("/sw.js") || /^api(?:\/|\?|$)/i.test(url.href.slice(SCOPE.length))) return;
   if (req.mode === "navigate") {
     if (!/(\/|\.html)$/.test(url.pathname)) return;   // 不是頁面檔（例：/intro 會被轉到 /intro/）：交給瀏覽器
     event.respondWith(page(event, req, url));

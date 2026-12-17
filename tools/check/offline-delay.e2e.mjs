@@ -1,0 +1,106 @@
+// Header stalls: a real Chromium worker must serve the committed copy
+// without making a cache miss, uncached request or manual refresh disappear.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {localBrowser} from './browser-fixture.mjs';
+const worker=await readFile(new URL('../../sw.js',import.meta.url),'utf8');
+const build=worker.match(/const VERSION = "([^"]+)"/)[1];
+const shell='yw-shell-'+build;
+let mode='ready';
+const paths=['index.html','index.app.js'];
+const waiting=Promise.withResolvers(),history=[];
+const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWorkers:'allow',
+  async serve(req,res,path,type){
+    if(path==='sw.js'){
+      res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-cache'}).end(worker);
+      return true;
+    }
+    if(path==='empty.html'){
+      res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end('<!doctype html><title>Local cache</title>');
+      return true;
+    }
+    const phase=mode;
+    const tag=phase==='live'?'fresh':'stored';
+    const finish=()=>{
+      const body=path==='index.html'?'<meta name="yw-build" content="'+build+'"><title>'+tag+'</title>':'/* '+tag+' */';
+      res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-cache',
+        ETag:'"'+tag+'"',Date:new Date(Date.now()-7200000).toUTCString()}).end(body);
+    };
+    if(phase==='miss'){
+      const timer=setTimeout(finish,2500);
+      res.once('close',()=>clearTimeout(timer));
+    } else if(paths.includes(path)&&(phase==='stalled'||phase==='warm')){
+      const note={path,phase,aborted:false};
+      history.push(note);
+      if(phase==='warm'&&paths.every(name=>history.some(h=>h.phase===phase&&h.path===name)))waiting.resolve();
+      const timer=setTimeout(()=>res.writeHead(503).end('unavailable'),4800);
+      res.once('close',()=>{clearTimeout(timer);note.aborted=!res.writableEnded;});
+    } else if(phase==='warm'){
+      // Keep the other preload slots busy until this test ends.
+      const timer=setTimeout(()=>res.writeHead(503).end(),12000);
+      res.once('close',()=>clearTimeout(timer));
+    } else finish();
+    return true;
+  }
+});
+async function visit(tab,cache) {
+  const since=performance.now();
+  const [script,document]=await Promise.all([
+    page.evaluate(async cache=>{
+      const res=await fetch('/index.app.js',{cache});
+      return {status:res.status,body:await res.text()};
+    },cache),
+    tab.goto(base+'/index.html?phase='+mode,{waitUntil:'domcontentloaded'})
+  ]);
+  const duration=Math.round(performance.now()-since);
+  return {ms:duration,script,doc:document.status(),title:await tab.title()};
+}
+try {
+  await page.goto(base+'/empty.html');
+  await page.evaluate(async key=>{
+    await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});
+    await navigator.serviceWorker.ready;
+    const files=await caches.open(key);
+    await files.addAll(['/index.app.js','/index.html']);
+  },shell);
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  const tab=await context.newPage();
+  await tab.goto(base+'/empty.html');
+  await tab.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  mode='stalled';
+  const blocked=await visit(tab,'no-cache');
+  mode='miss';
+  const miss=await page.evaluate(async()=>{
+    const r=await fetch('/not-yet-cached.js');
+    return {status:r.status,body:await r.text()};
+  });
+  mode='live';
+  const live=await visit(tab,'reload');
+  await page.waitForFunction(async name=>{
+    const files=await caches.open(name);
+    return (await files.match('/index.app.js'))?.headers.get('ETag')==='"fresh"'&&
+      (await files.match('/index.html'))?.headers.get('ETag')==='"fresh"';
+  },shell);
+  mode='warm';
+  await page.evaluate(()=>navigator.serviceWorker.controller.postMessage({type:'yw-warm'}));
+  const deadline=AbortSignal.timeout(15000);
+  await Promise.race([waiting.promise,new Promise((_,reject)=>deadline.addEventListener('abort',()=>reject(Error('preload did not run')),{once:true}))]);
+  const warming=await visit(tab,'default');
+  console.log(JSON.stringify({browser:browser.version(),blocked,miss,live,warming,history}));
+  for(const [result,tag] of [[blocked,'stored'],[live,'fresh'],[warming,'fresh']]){
+    assert.deepEqual(result.script,{status:200,body:'/* '+tag+' */'});
+    assert.equal(result.doc,200);
+    assert.equal(result.title,tag);
+  }
+  assert.deepEqual(miss,{status:200,body:'/* stored */'});
+  assert.equal(history.filter(h=>h.phase==='stalled'&&h.aborted).length,2);
+  assert.equal(history.filter(h=>h.phase==='warm').length,2);
+  assert.ok(blocked.ms<3500,'cached requests waited for the stalled connection');
+  assert.ok(warming.ms<2000,'background work blocked a cached foreground request');
+  console.log('✓ 網路遲遲沒有回應時沿用已存的頁面與主程式。未存過的檔案仍能正常下載，連線恢復後可更新');
+  console.log('✓ 同一檔案正在背景預載時，前景立即取用先前完整的內容');
+}finally{
+  await browser.close();
+  srv.closeAllConnections();
+  srv.close();
+}

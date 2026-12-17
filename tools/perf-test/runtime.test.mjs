@@ -25,6 +25,7 @@ const ctx=vm.createContext({
   }},
   clearTimeout:fn=>timers.delete(fn),
   performance,AbortController,DOMException,zs:new Map(),
+  nm:new Map(),ywSessionOwner:()=>'storage-fixture',
   document:{getElementById(id){return liveNotice?.id===id?liveNotice:null;}},
   ywBanner(text,actions){
     warnings.push(text);
@@ -32,10 +33,12 @@ const ctx=vm.createContext({
   },
   AS(key,bytes){return new Promise(resolve=>writes.push({key,bytes,resolve}));}
 });
-vm.runInContext(section('let _y = null;','var tk = { exports: {} }')+
+vm.runInContext(section('let ywFileEpoch=0;', 'function ywMediaFailure(')+
+  section('const ywServiceWork=', 'class LdA {')+
+  section('let _y = null;','var tk = { exports: {} }')+
   section('function ywWriteWarning()', 'const ywWhyName')+
   section('const ywScopes =',', ywOn = (c) =>')+
-  ';globalThis.runtime={FIA,ywReg,ywUnreg,ywStopConversation,bD,bz,ywAutoSave,NIA}',ctx);
+  ';globalThis.runtime={ywWatchService,ywMediaWrites,epoch:()=>ywFileEpoch,FIA,ywReg,ywUnreg,ywStopConversation,bD,bz,ywAutoSave,NIA}',ctx);
 const {FIA,ywReg,ywUnreg,ywStopConversation,bD,bz,ywAutoSave,NIA}=ctx.runtime;
 NIA({Database});
 const db=new FIA('chat');
@@ -138,7 +141,25 @@ writes.at(-1).resolve(true);
 await confirmed;
 assert.equal(liveNotice,null);
 assert.equal(writes.length,14);
+// Run the real restore pause. Older async work must no longer have
+// permission to commit, even if it predates a pending SQLite snapshot.
+let mediaCancelled=0, clientStopped=0;
+const connection=new AbortController();
+const probe=ctx.runtime.ywWatchService('provider','fixture',connection.signal);
+ctx.nm.set('service',{client:{stop(){++clientStopped;}}});
+ctx.runtime.ywMediaWrites.add(()=>mediaCancelled++);
+const epoch=ctx.runtime.epoch();
+assert.equal(probe.current(),true);
+assert.equal(getEventListeners(connection.signal,'abort').length,1);
 db.dirty();ywAutoSave();db.dirty();bz();
+assert.equal(ctx.runtime.epoch(),epoch+1);
+assert.equal(mediaCancelled,1);
+assert.equal(clientStopped,1);
+assert.equal(ctx.nm.size,0);
+assert.equal(probe.signal.aborted,true);
+assert.throws(()=>probe.check(),{name:'AbortError'});
+probe.done();
+assert.equal(getEventListeners(connection.signal,'abort').length,0);
 writes.at(-1).resolve(true);
 await tick();
 assert.equal(writes.length,15);
@@ -154,7 +175,7 @@ assert.equal(getEventListeners(parent.signal,'abort').length,0);
 assert.equal(ctx.__ywGen.size,0);
 parent.abort();
 assert.equal(active[1].signal.aborted,false);
-console.log('✓ 10,000 次寫入合併、強制提交、失敗重試、還原停寫、對話取消與事件釋放');
+console.log('✓ 10,000 次寫入合併、強制提交、失敗重試、還原停寫、附件和連線中止、對話取消與事件釋放');
 
 {
   let mode="daily";
