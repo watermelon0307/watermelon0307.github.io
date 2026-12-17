@@ -96,7 +96,7 @@
       ]
     });
   }
-  AN.openComm = function (raw) {
+  AN.openComm = function (raw, target) {
     var id = AN.cleanId(raw);
     if (!id) { if (raw) AN.panel({ title: '社群', aside: true, key: 'comm:bad', body: AN.gone('bad') }); return; }
     var box = AN.panel({ title: '社群', aside: true, key: 'comm:' + id, body: AN.skel(2) }), seq = 0;
@@ -108,7 +108,19 @@
         var h = box.parentNode && box.parentNode.querySelector('.an-sh-h h2');
         if (h) h.textContent = c.mine ? '社團' : '社群';
         var on = box.querySelector('.an-ptabs [aria-selected="true"]'), st = box.scrollTop;
-        box.innerHTML = pageHTML(c, on ? on.getAttribute('data-tab') : '');
+        var jump = !on && target && target.id === id && target.kind === 'community' ? target : null;
+        target = null;
+        var tab = jump && jump.event ? 'events' : jump && jump.book && jump.book === c.book?.id ? 'book' : '';
+        box.innerHTML = pageHTML(c, on ? on.getAttribute('data-tab') : tab);
+        if (tab) {
+          var key = tab === 'book' ? 'data-no' : 'data-evid';
+          var list = box.querySelectorAll(tab === 'book' ? '.an-bk-ch[data-no]' : 'article[data-evid]');
+          var match = Array.from(list).find(function (el) { return el.getAttribute(key) === String(tab === 'book' ? jump.chapter : jump.event); });
+          if (match) {
+            match.tabIndex = -1; match.focus({ preventScroll: true });
+            match.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          } else AN.toast('這個安排已不在社團目前的清單中');
+        }
         if (on) box.scrollTop = st;
         watchEvents(box,c,load,version);
         bindEvents(box, c, function () { changed(); return box.isConnected ? load() : null; });

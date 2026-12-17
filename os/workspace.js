@@ -339,10 +339,14 @@
   /* ───────── 接下來 7 天（GET /api/life/calendar） ───────── */
   function evSub(it) {
     if (it.src === 'todo') return it.ref && it.ref.by && it.ref.by !== 'user' ? 'TA（' + (it.charName || 'TA') + '）幫你加的待辦' : '你的待辦';
-    if (it.src === 'event') return 'ANGEL.NET';
+    if (it.src === 'event') return TC.eventText(it);
     if (it.src === 'plan') return '監督計畫' + (it.charName ? ' · ' + it.charName : '');
     return it.whoName || it.charName || '';
   }
+  const agenda = TC.agenda(W, loadWeek, () => {
+    guard('week'); S.week = null;
+    renderWeek(); hero();
+  });
   function renderWeek() {
     if (!body('week')) return;
     right('week', go('Settings.dc.html#todo', '完整的一週'));
@@ -357,17 +361,19 @@
     const items = w.d.items.filter((x) => x.date === sel.k);
     let list;
     if (!items.length) list = '<p class="ws-muted ws-pad">' + (S.weekDay === 0 ? '今天' : (sel.d.getMonth() + 1) + '/' + sel.d.getDate()) + '沒有排定的安排。</p>';
-    else list = '<ul class="ws-evs">' + items.slice(0, 12).map((it) => '<li class="ws-ev" data-src="' + esc(it.src) + '"><span class="ws-ev-t wk-num">' + esc(it.allDay ? '整天' : it.time || '') + '</span><div class="ws-ev-m"><span' + (it.done ? ' class="done"' : '') + '>' + esc(it.title) + '</span>' + (evSub(it) ? '<small>' + esc(evSub(it)) + '</small>' : '') + '</div>' + tag(it.label || '依資料整理', it.gen) + '</li>').join('') + '</ul>' + (items.length > 12 ? '<p class="ws-more">這天還有 ' + (items.length - 12) + ' 筆，' + go('Settings.dc.html#todo', '到完整的一週看') + '</p>' : '');
+    else list = '<ul class="ws-evs">' + items.slice(0, 12).map((it) => '<li class="ws-ev" data-src="' + esc(it.src) + '"><span class="ws-ev-t wk-num">' + esc(it.allDay ? '整天' : it.time || '') + '</span><div class="ws-ev-m"><span' + (it.done ? ' class="done"' : '') + '>' + esc(it.title) + '</span>' + (evSub(it) ? '<small>' + esc(evSub(it)) + '</small>' : '') + '</div>' + tag(it.label || '依資料整理', it.gen) + (TC.eventLink(it) ? '<button type="button" class="wk-btn-ghost ws-act" data-a="event" data-id="' + esc(it.id) + '" aria-label="開啟' + esc(it.title) + '">查看</button>' : '') + '</li>').join('') + '</ul>' + (items.length > 12 ? '<p class="ws-more">這天還有 ' + (items.length - 12) + ' 筆，' + go('Settings.dc.html#todo', '到完整的一週看') + '</p>' : '');
     const more = w.d.total > w.d.items.length ? '<p class="ws-more">這 7 天一共 ' + w.d.total + ' 筆，只載入了前 ' + w.d.items.length + ' 筆。</p>' : '';
     set('week', strip + list + more);
   }
   async function loadWeek() {
     if (!live()) { renderWeek(); return; }
+    agenda.begin();
     const ok = guard('week'), t0 = today();
     try {
-      const d = await api('/api/life/calendar?from=' + ymdOf(t0) + '&to=' + ymdOf(addDays(t0, 6)) + '&src=' + WEEK_SRC + '&limit=300');
+      const d = await api('/api/life/calendar?from=' + ymdOf(t0) + '&to=' + ymdOf(addDays(t0, 6)) + '&src=' + WEEK_SRC + '&limit=300&carry=1');
       if (!ok()) return;
       S.week = { d: { items: Array.isArray(d && d.items) ? d.items : [], total: Number(d && d.total) || 0 } };
+      agenda.update(S.week.d.items, d?.now);
     } catch (e) { if (!ok()) return; S.week = { err: msg(e) }; }
     renderWeek(); hero();
   }
@@ -794,6 +800,7 @@
     else if (a === 'today') { S.today = null; hero(); loadToday(); }
     else if (a === 'todos') { S.todos = null; renderTodos(); loadTodos(); }
     else if (a === 'week') { S.week = null; renderWeek(); loadWeek(); }
+    else if (a === 'event' && valid()) TC.openEvent(W, S.week?.d?.items.find(it => it.id === id));
     else if (a === 'remind') { S.remind = null; renderRemind(); loadRemind(); }
     else if (a === 'journal') { S.journal = null; renderJournal(); loadJournal(); }
     else if (a === 'share' && b.dataset.k) shareTog(b.dataset.k);
@@ -861,6 +868,7 @@
   function retirePage() {
     if (retired) return;
     retired = true;
+    agenda.stop();
     clearTimeout(scratchT);
     discardHeld();
     draft = null; scratchBase = ''; S.todoInput = ''; S.doc = blank(); S.jText = null;

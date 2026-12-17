@@ -51,5 +51,84 @@
       return out;
     });
   }
-  window.YWTodoCore = { list: list, add: add, setDone: setDone, remove: remove, names: names, byText: byText, byOf: byOf, whenText: whenText, late: late };
+  // 行事曆的可見狀態由兩個入口共用。只聽日程異動與最近一次時間邊界，不用輪詢。
+  function agenda(W, load, invalidate) {
+    var timer = null, timerAt = 0, visible = true, pending = false, dead = false;
+    var owner = W && W.draftOwner && W.draftOwner(), off = [];
+    function current() {
+      return !dead && W && W.live && (!W.isCurrentProfile || W.isCurrentProfile() !== false) &&
+        (!W.draftOwner || owner === W.draftOwner());
+    }
+    function clear() { clearTimeout(timer); timer = null; }
+    function stop() {
+      if (dead) return;
+      dead = true; clear();
+      off.splice(0).forEach(function (fn) { if (typeof fn === 'function') fn(); });
+    }
+    function wake() {
+      clear();
+      if (!current() || !visible) return;
+      if (pending || (timerAt && timerAt <= Date.now())) {
+        timer = setTimeout(function () {
+          if (!current() || !visible) return;
+          pending = false; timerAt = 0;
+          load();
+        }, 70);
+      } else if (timerAt) {
+        timer = setTimeout(wake, Math.min(2147483000, Math.max(1, timerAt - Date.now())));
+      }
+    }
+    function begin() { clear(); pending = false; timerAt = 0; }
+    function update(items, now) {
+      if (!current() || pending) return;
+      var base = Number.isFinite(now) ? now : Date.now(), next = new Date(base);
+      next.setHours(24, 0, 0, 0);
+      var at = next.getTime();
+      items.forEach(function (it) {
+        if (it.src !== 'event') return;
+        var start = it.event && it.event.continued ? it.event.startsAt : it.at;
+        if (start > base && start < at) at = start;
+        if (it.end > base && it.end < at) at = it.end;
+      });
+      timerAt = Date.now() + Math.max(1, at - base);
+      wake();
+    }
+    if (W && W.live) {
+      if (W.on) off.push(W.on(function (ev) {
+        if (!current() || !ev || ev.type !== 'refresh' || ev.scope !== 'life:calendar') return;
+        if (!pending) invalidate();
+        pending = true; wake();
+      }));
+      if (W.onVisibility) off.push(W.onVisibility(function (show) { visible = !!show; wake(); }));
+      if (W.onOwnerChange) off.push(W.onOwnerChange(stop));
+    }
+    return { begin: begin, update: update, stop: stop };
+  }
+  function eventText(it) {
+    var evt = it.event || {}, ref = it.ref || {};
+    var name = ref.conv ? '群聊' : ref.book ? '讀書會' : ref.community ? '社團活動' : 'ANGEL.NET';
+    var state = { upcoming: '尚未開始', running: '進行中', started: '已開始', finished: '已結束' }[evt.phase];
+    var end = it.end && new Date(it.end);
+    var until = end ? '至 ' + (new Date(it.at).toDateString() !== end.toDateString() ? '隔日 ' : '') + p2(end.getHours()) + ':' + p2(end.getMinutes()) : '';
+    return [name, evt.continued ? '跨日延續' : '', ref.book && it.done ? '' : state, until, String(it.note || '').slice(0, 80)].filter(Boolean).join(' · ');
+  }
+  function eventLink(it) {
+    if (!it || it.src !== 'event' || !it.ref) return null;
+    var r = it.ref;
+    if (r.community && r.book) return { community: r.community, book: r.book, chapter: r.chapter };
+    if (r.community && r.event) return { community: r.community, event: r.event };
+    if (r.post) return { post: r.post };
+    return null;
+  }
+  function openEvent(W, it) {
+    var target = eventLink(it);
+    if (!target || !W || !W.live || !W.go || !W.draftOwner || (W.isCurrentProfile && !W.isCurrentProfile())) return;
+    try {
+      var owner = W.draftOwner();
+      if (typeof owner !== 'string') throw new Error('no owner');
+      sessionStorage.setItem('an:open', JSON.stringify(Object.assign(target, { owner: owner, t: Date.now() })));
+    } catch (e) { if (W.toast) W.toast('無法開啟這個連結，請從 ANGEL.NET 查看活動'); return; }
+    W.go('Angel.html');
+  }
+  window.YWTodoCore = { agenda: agenda, eventText: eventText, eventLink: eventLink, openEvent: openEvent, list: list, add: add, setDone: setDone, remove: remove, names: names, byText: byText, byOf: byOf, whenText: whenText, late: late };
 })();

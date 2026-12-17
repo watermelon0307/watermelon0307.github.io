@@ -7,8 +7,8 @@ import {readFile} from 'node:fs/promises';
 const files=[
   "os/Angel.html", "os/ncm-client.js", "os/angel/angel.css?v=20261217bkf",
   "os/angel/an-core.js?v=20261217prof", "os/angel/an-feed.js?v=20261217vis", "os/angel/an-people.js?v=20261217visit1",
-  "os/angel/an-club.js?v=20261217visit1", "os/angel/an-room.js?v=20261217af", "os/angel/an-fm.js?v=20261217sb2",
-  "os/angel/an-space.js?v=20261217vis", "os/angel/an-settings.js?v=20261217visit1", "os/angel/an-main.js?v=20261217live",
+  "os/angel/an-club.js?v=20261217agenda1", "os/angel/an-room.js?v=20261217af", "os/angel/an-fm.js?v=20261217sb2",
+  "os/angel/an-space.js?v=20261217vis", "os/angel/an-settings.js?v=20261217visit1", "os/angel/an-main.js?v=20261217agenda1",
   'yw-angel.js','yw-angel-room.js',
   'yw-living-soul.js','yw-taphone.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js',
   'os/LifeFile.html','os/lifefile.css?v=20261217b','os/lifefile.js?v=20261217soul','os/skin/LifeFile.css',

@@ -8,9 +8,18 @@ const pin={type:'todo',ref:'test-one',at:1,extra:'kept'};
 const initial={v:1,pins:[pin],scratch:'初稿',layout:{hidden:['files'],position:4},updatedAt:1,extra:{future:true}};
 const notice=()=>page.locator('#ws-note').textContent();
 const field=()=>page.locator('#ws-s').inputValue();
-const state=()=>peer.evaluate(k=>localStorage.getItem(k),key);
+// Chromium 可讓不同分頁的 localStorage 快取在不同程序生效。先向寫入端取到同步結果，仍要求另一分頁在期限內逐字一致。
+// 寫入端若根本沒寫成功，下面比對預期值的斷言仍會失敗。故障測試時觀察用的是故障注入之前的讀取函式。
+async function replicated(k) {
+  const localText=await page.evaluate(k=>window.workTest?.read ? workTest.read(k) : localStorage.getItem(k),k);
+  await peer.waitForFunction(([k,exact])=>localStorage.getItem(k)===exact,[k,localText],{timeout:3000});
+  const peerText=await peer.evaluate(k=>localStorage.getItem(k),k);
+  assert.equal(peerText,localText,'原分頁和其他分頁必須一致');
+  return peerText;
+}
+const state=()=>replicated(key);
 const value=async()=>JSON.parse(await state());
-const backup=()=>peer.evaluate(k=>localStorage.getItem(k),bak);
+const backup=()=>replicated(bak);
 const peer=await context.newPage();
 const url=base+'/raw-workspace';
 let passes=0;
@@ -43,6 +52,7 @@ async function open(record=initial,previous=null,backupFault=''){
     };
     const el=()=>document.getElementById('ws-s');
     window.workTest={
+      read:k=>read.call(localStorage,k),
       hide:()=>dispatchEvent(new Event('pagehide')),
       blur:()=>el().dispatchEvent(new FocusEvent('focusout',{bubbles:true})),
       edit:text=>{el().value=text;el().dispatchEvent(new Event('input',{bubbles:true}));},
@@ -227,6 +237,9 @@ try{
   });
   assert.ok(await page.evaluate(k=>!!sessionStorage.getItem(k),held));
   await peer.evaluate(()=>localStorage.setItem('yowen_session',JSON.stringify({id:'another-owner'})));
+  // yw-idn 的 sessionView 會對上一個帳號隱藏新帳號。只確認舊帳號已失效，且無法取得新身分。
+  await page.waitForFunction(()=>WOS.isCurrentProfile()===false,null,{timeout:3000});
+  assert.equal(await page.evaluate(()=>localStorage.getItem('yowen_session')),null);
   await page.evaluate(()=>dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
   assert.equal(await page.locator('#ws-s').count(),0);
   assert.equal(await page.evaluate(k=>sessionStorage.getItem(k),held),null);

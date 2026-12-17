@@ -38978,23 +38978,57 @@ function ywLifeCalWall(date, time, tz) {
 // 活動（src 'event'）的掛勾：ANGEL 的公共事件和社團活動（an_events 有 starts_at 的；K2 的 an:mig:events 加上這欄），以及群聊的群活動（有開始時間的）。
 // 沒有 starts_at 的舊資料庫回 []。社團活動只列你現在還是成員的社團（退社了就不在你的行事曆），note 寫社團名稱和你的表態。
 // 群活動存在群聊設定（conversations.settings.activities，os/group-info.js 寫 startsAt）；兩邊分開讀，一邊讀不到不影響另一邊。
-function ywLifeCalAngel(e, t0, t1) {
+// 活動採讀取投影。只取本人的回覆和當版報到，絕不為了打開行事曆而跑遷移、排程或模型。
+function ywLifeCalAngel(e, t0, t1, nowMs = e.now ? e.now().getTime() : Date.now()) {
   const out = [];
   try {
-    if (e.db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_events'")) {
-      const cols = e.db.all("PRAGMA table_info(an_events)").map((r) => r.name);
-      if (cols.includes("starts_at")) {
-        const ends = cols.includes("ends_at"), gen = cols.includes("gen"), cm = cols.includes("community");
-        const clubs = cm && e.db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_members'") && e.db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_communities'");
-        const rsvp = cm && e.db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_rsvp'"), RS = { yes: "你說會到", maybe: "你還不確定", no: "你說不能來" };
-        const rows = e.db.all(`SELECT e.id, e.title, e.body, e.src, e.starts_at${ends ? ", e.ends_at" : ""}${gen ? ", e.gen" : ""}${cm ? ", e.community" : ""}${clubs ? ", c.name AS cm_name" : ""}${rsvp ? ", r.state AS my_state" : ""}
-          FROM an_events e${clubs ? " LEFT JOIN an_communities c ON c.id = e.community" : ""}${rsvp ? " LEFT JOIN an_rsvp r ON r.event = e.id AND r.account = 'me' AND r.gen = 'user'" : ""}
-          WHERE e.spread <> 2 AND e.starts_at >= ? AND e.starts_at < ?${cm ? (clubs ? " AND (e.community IS NULL OR EXISTS (SELECT 1 FROM an_members m WHERE m.community = e.community AND m.account = 'me'))" : " AND e.community IS NULL") : ""} ORDER BY e.starts_at, e.id LIMIT 500`, t0, t1);
-        for (const r of rows) out.push({
-          id: `event:${r.id}`, src: "event", gen: gen && r.gen ? (r.gen === "ai" ? "ai" : "data") : r.src === "user" ? "data" : "ai",
-          title: String(r.title ?? "").slice(0, 80), note: [r.cm_name ? `ANGEL.NET 社團「${String(r.cm_name).slice(0, 20)}」的活動` : "", RS[r.my_state] || "", r.cm_name ? "" : String(r.body ?? "")].filter(Boolean).join(" · ").slice(0, 200),
-          at: Number(r.starts_at), end: ends && r.ends_at != null ? Number(r.ends_at) : null,
-          who: r.src === "user" ? "user" : "world", char: null, state: "planned", ref: { event: String(r.id), ...(r.community ? { community: String(r.community) } : {}) }
+    const db = e.db, tables = new Set(db.all("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'an_%'").map((r) => r.name));
+    const cols = (table) => tables.has(table) ? db.all(`PRAGMA table_info(${table})`).map((r) => r.name) : [];
+    const events = cols("an_events");
+    if (events.includes("starts_at")) {
+      const clubs = events.includes("community") && tables.has("an_members") && tables.has("an_communities");
+      const arch = clubs && cols("an_communities").includes("archived_at");
+      const replies = cols("an_rsvp"), rsvp = replies.includes("state") && replies.includes("gen");
+      const version = events.includes("ver") ? "COALESCE(e.ver,1)" : "1";
+      const visits = events.includes("ver") && tables.has("an_visits");
+      const posts = events.includes("ref") && tables.has("an_posts");
+      const select = ["e.id", "e.title", "e.body", "e.src", "e.starts_at", "e.spread", version + " AS ver"];
+      const joins = [], where = ["e.spread <> 2", "e.starts_at >= ?", "e.starts_at < ?"];
+      for (const name of ["ends_at", "gen", "community"]) if (events.includes(name)) select.push("e." + name);
+      if (clubs) {
+        joins.push("LEFT JOIN an_communities c ON c.id=e.community");
+        select.push("c.name AS cm_name");
+        where.push(`(e.community IS NULL OR (c.id IS NOT NULL ${arch ? "AND c.archived_at IS NULL" : ""} AND EXISTS (SELECT 1 FROM an_members m WHERE m.community=e.community AND m.account='me')))`);
+      } else if (events.includes("community")) where.push("e.community IS NULL");
+      if (posts) select.push("CASE WHEN e.src='user' THEN e.ref END AS post_id");
+      if (posts) where.push("(e.src <> 'user' OR EXISTS (SELECT 1 FROM an_posts p WHERE p.id=e.ref AND p.event=e.id AND p.author='me' AND p.deleted=0 AND p.vis='public'))");
+      if (rsvp) {
+        joins.push("LEFT JOIN an_rsvp r ON r.event=e.id AND r.account='me' AND r.gen='user'");
+        select.push("r.state AS my_state", (replies.includes("ver") ? "r.ver" : "1") + " AS my_ver");
+      }
+      if (visits) {
+        joins.push("LEFT JOIN an_visits v ON v.event=e.id AND v.ver=e.ver AND v.account='me' AND v.source='user'");
+        select.push("v.arrived_at AS my_arrival");
+      }
+      // 不在資料源提早截斷，讓跨群聊、社團與讀書會的排序、總數和 next 一致。
+      const rows = db.all(`SELECT ${select.join(", ")} FROM an_events e ${joins.join(" ")} WHERE ${where.join(" AND ")}`, t0, t1);
+      const RS = { yes: "你說會到", maybe: "你還不確定", no: "你說不能來" };
+      for (const r of rows) {
+        const at = Number(r.starts_at), ver = Number(r.ver) || 1;
+        if (!Number.isSafeInteger(at) || at <= 0 || at >= 864e13 - 108e5 || !String(r.title || "").trim()) continue;
+        // 正式頁面跟 ANGEL.NET 共用同一條時間線。舊版尚未載入模組時也能唯讀開啟。
+        const stage = globalThis.YWAngel?.eventWindow?.(r, nowMs);
+        const end = stage?.endsAt ?? (at + ([30,60,90,120,180].includes((Number(r.ends_at) - at) / 60000) ? Number(r.ends_at) - at : 36e5));
+        const phase = stage?.phase ?? (at > nowMs ? "upcoming" : end > nowMs ? "running" : "finished");
+        const answer = Object.hasOwn(RS, r.my_state) ? (Number(r.my_ver) === ver ? r.my_state : "stale") : "";
+        const checkedIn = r.my_arrival != null && Number(r.my_arrival) >= at && Number(r.my_arrival) < end && Number(r.my_arrival) <= nowMs;
+        const label = checkedIn ? "已報到" : answer === "stale" ? "已改期，待重新表態" : RS[answer] || "";
+        out.push({
+          id: `event:${r.id}`, src: "event", gen: r.gen ? (r.gen === "ai" ? "ai" : "data") : r.src === "user" ? "data" : "ai",
+          title: String(r.title).slice(0, 80), note: [label, r.community ? `ANGEL.NET 社團「${String(r.cm_name).slice(0, 20)}」的活動` : String(r.body ?? "")].filter(Boolean).join(" · ").slice(0, 200),
+          at, end, who: r.src === "user" ? "user" : "world", char: null, state: phase === "upcoming" ? "planned" : phase,
+          event: { origin: r.community ? "club" : "angel", phase, answer, checkedIn, ver },
+          ref: { event: String(r.id), ...(r.post_id && !r.community ? { post: String(r.post_id) } : {}), ...(r.community ? { community: String(r.community) } : {}) }
         });
       }
     }
@@ -39007,10 +39041,12 @@ function ywLifeCalAngel(e, t0, t1) {
       try { s = JSON.parse(g.settings || "{}"); } catch { s = null; }
       for (const a of Array.isArray(s?.activities) ? s.activities : []) {
         const at = Number(a?.startsAt);
-        if (!a || typeof a.title !== "string" || !Number.isFinite(at) || at < t0 || at >= t1) continue;
+        if (!a || a.cancelled || a.deleted || !a.id || typeof a.title !== "string" || !a.title.trim() || !Number.isSafeInteger(at) || at <= 0 || at < t0 || at >= t1) continue;
         out.push({ id: `event:group:${g.id}:${String(a.id ?? "")}`, src: "event", gen: "data", title: a.title.slice(0, 80),
           note: [`群聊「${String(g.title ?? "群組").slice(0, 20)}」的群活動`, typeof a.desc == "string" ? a.desc.slice(0, 120) : ""].filter(Boolean).join(" · "),
-          at, end: null, who: "user", char: null, state: "planned", ref: { conv: String(g.id), activity: String(a.id ?? "") } });
+          at, end: null, who: "user", char: null, state: at <= nowMs ? "started" : "planned",
+          event: { origin: "group", phase: at <= nowMs ? "started" : "upcoming", ver: Number(a.ver) || 1 },
+          ref: { conv: String(g.id), activity: String(a.id) } });
       }
     }
   } catch {
@@ -39021,24 +39057,26 @@ function ywLifeCalAngel(e, t0, t1) {
     if (e.db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_books'") && e.db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_communities'")) {
       const ccols = e.db.all("PRAGMA table_info(an_communities)").map((r) => r.name), arch = ccols.includes("archived_at");
       for (const b of e.db.all(`SELECT b.id, b.title, b.chapters, b.plan, b.progress, b.community, c.name AS cm_name FROM an_books b JOIN an_communities c ON c.id = b.community
-        WHERE EXISTS (SELECT 1 FROM an_members m WHERE m.community = b.community AND m.account = 'me')${arch ? " AND c.archived_at IS NULL" : ""} LIMIT 40`)) {
+        WHERE EXISTS (SELECT 1 FROM an_members m WHERE m.community = b.community AND m.account = 'me')${arch ? " AND c.archived_at IS NULL" : ""} AND b.plan IS NOT NULL`)) {
         let pl = null, ch = [], pr = {};
         try { pl = JSON.parse(b.plan || "{}"); ch = JSON.parse(b.chapters || "[]"); pr = JSON.parse(b.progress || "{}"); } catch { continue; }
         if (!pl || !Number.isFinite(pl.start) || !(pl.every > 0) || !Array.isArray(ch)) continue;
         const done = Array.isArray(pr?.done) ? pr.done : [];
         ch.forEach((c, i) => {
           const at = pl.start + i * pl.every * 864e5;
-          if (!c || at < t0 || at >= t1) return;
+          if (!c || !Number.isSafeInteger(Number(c.no)) || !Number.isSafeInteger(at) || at < t0 || at >= t1) return;
           out.push({ id: `book:${b.id}:${c.no}`, src: "event", gen: "data", title: `讀書會：《${String(b.title ?? "").slice(0, 30)}》${String(c.title ?? "").slice(0, 30)}`.slice(0, 80),
             note: [`ANGEL.NET 讀書會「${String(b.cm_name ?? "").slice(0, 20)}」的章節排程（每 ${pl.every} 天一章）`, done.includes(c.no) ? "你讀完這章了" : ""].filter(Boolean).join(" · "),
-            at, end: null, who: "user", char: null, state: "planned", ref: { book: String(b.id), chapter: Number(c.no), community: String(b.community) } });
+            at, end: null, who: "user", char: null, done: done.includes(c.no), state: done.includes(c.no) ? "done" : at <= nowMs ? "started" : "planned",
+            event: { origin: "book", phase: done.includes(c.no) ? "finished" : at <= nowMs ? "started" : "upcoming" },
+            ref: { book: String(b.id), chapter: Number(c.no), community: String(b.community) } });
         });
       }
     }
   } catch {
     /* 讀不到讀書會：只少這一段 */
   }
-  return out.sort((x, y) => x.at - y.at || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)).slice(0, 500);
+  return out.sort((x, y) => x.at - y.at || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
 }
 // q：{ from, to, char, src（陣列或逗號字串）, open, limit, after, all（.ics 用：不分頁，最多 ywLifeCalMaxItems 筆）}
 // 回結果，或 { status, error }
@@ -39070,7 +39108,8 @@ function ywLifeCalendar(e, q = {}) {
   if (charId && !only) return { status: 404, error: "找不到這位角色" };
   const from = Ye(f), to = Ye(t), end = new Date(t);
   end.setDate(end.getDate() + 1);
-  const t0 = f.getTime(), t1 = end.getTime(), open = !!q.open, want = (s) => srcs.includes(s), chars = only ? [only] : En(e.db);
+  const t0 = f.getTime(), t1 = end.getTime(), open = !!q.open, want = (s) => srcs.includes(s);
+  const chars = only ? [only] : want("schedule") || want("birthday") || want("anniversary") ? En(e.db) : [];
   const items = [], notes = [], names = new Map(), p2 = (n) => String(n).padStart(2, "0");
   const nameOf = (id) => {
     if (!id) return null;
@@ -39082,13 +39121,15 @@ function ywLifeCalendar(e, q = {}) {
     if (it.at == null || !Number.isFinite(it.at) || it.at < t0 || it.at >= t1) return;
     if (charId && it.char !== charId) return;   // 只看一位角色：別的角色、只屬於你的事都不給
     // open：做完的不要；除了待辦（過期沒做還是要做），已經過去的也不要
-    if (open && (it.done || (it.src !== "todo" && (it.allDay ? it.end ?? it.at + 864e5 : it.at) <= nowMs))) return;
+    const until = it.allDay ? it.end ?? it.at + 864e5 : it.src === "event" ? it.end ?? it.at : it.at;
+    if (open && (it.done || (it.event?.answer === "no" && !it.event?.checkedIn) || (it.src !== "todo" && until <= nowMs))) return;
     const d = new Date(it.at), cn = it.char ? nameOf(it.char) ?? "TA" : null;
     items.push({
       id: it.id, src: it.src, gen: it.gen, label: ywLifeCalLabels[it.gen], title: it.title, note: it.note || "",
       at: it.at, end: it.end ?? null, allDay: !!it.allDay, date: Ye(d), time: it.allDay ? "" : p2(d.getHours()) + ":" + p2(d.getMinutes()),
       who: it.who, whoName: it.who === "user" ? "你" : it.who === "both" ? `你和${cn ?? "TA"}` : it.who === "world" ? "ANGEL.NET" : cn ?? "TA",
       char: it.char ?? null, charName: cn, editable: !!it.editable, done: !!it.done, state: it.state || "", ref: it.ref || null,
+      ...(it.event ? { event: it.event } : {}),
       ...(it.local ? { local: it.local } : {})
     });
   };
@@ -39182,7 +39223,17 @@ function ywLifeCalendar(e, q = {}) {
         note: `你和${ch.name}的紀念日${k > 0 ? `・${k} 週年` : ""}`, at: dayAt(d), end: nextDay(d), allDay: true, who: "both", char: ch.id }));
     });
   }
-  if (want("event")) for (const ev of ywLifeCalAngel(e, t0, t1)) put(ev);
+  // 個人行事曆預設按開始日分頁。工作空間和本週可以要求跨日延續，使用不同 id，不改原始開始時間或重複可報到紀錄。
+  if (!only && want("event")) for (const ev of ywLifeCalAngel(e, q.carry ? t0 - 108e5 : t0, t1, nowMs)) {
+    put(ev);
+    if (q.carry && ev.end != null) {
+      const next = new Date(ev.at);
+      next.setHours(24, 0, 0, 0);
+      const midnight = next.getTime();
+      if (midnight > ev.at && midnight < ev.end) put({ ...ev, id: ev.id + ":continued", at: midnight,
+        event: { ...ev.event, continued: true, startsAt: ev.at } });
+    }
+  }
   items.sort((x, y) => x.at - y.at || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
   const counts = {};
   for (const s of srcs) counts[s] = 0;
@@ -39198,7 +39249,7 @@ function ywLifeCalendar(e, q = {}) {
   };
 }
 function ywLifeCalRoute(e, c) {
-  const q = c.req.query(), r = ywLifeCalendar(e, { from: q.from, to: q.to, char: q.char, src: q.src, open: q.open === "1" || q.open === "true", limit: q.limit, after: q.after });
+  const q = c.req.query(), r = ywLifeCalendar(e, { from: q.from, to: q.to, char: q.char, src: q.src, open: q.open === "1" || q.open === "true", carry: q.carry === "1", limit: q.limit, after: q.after });
   return r.error ? c.json({ error: r.error }, r.status) : c.json(r);
 }
 // 訂閱的行事曆：ywLifeCalendar 那一段（ywLifeCalIcsQuery）原樣寫成 iCalendar。UID 沿用舊的寫法（待辦 id、提醒的 job id、計畫 id-時間），
@@ -47701,13 +47752,23 @@ function ywV1List(e, moved) {
   });
   return { clubs, hidden: rows.length - clubs.length };
 }
+// 只有成功、已提交且仍屬本帳號的日程異動需要通知。事件不附人名、內容、社團或存檔識別資料。
+function ywCalendarChanged(ctx) {
+  try { if (ywBurstCurrent(ctx)) ctx.bus?.publish({ type: "refresh", scope: "life:calendar" }); }
+  catch { /* 訂閱端失效不能令已提交的寫入重試 */ }
+}
 function ywAnApp(e) {
   const A = e.ctx, t = new wU(), body = (c) => c.req.json().catch(() => ({}));
   const wrap = (fn) => async (c) => {
     const N = globalThis.YWAngel;
     if (!N) return c.json({ error: "ANGEL.NET 還沒載入完成，重新整理一次再試" }, 503);
     try {
-      return await fn(c, N, ywAnD(A));
+      const D = ywAnD(A), response = await fn(c, N, D);
+      if (response?.ok && D.current() && (
+        (c.req.method === "POST" && /^\/api\/an\/(event\/[^/]+\/(time|checkin|rsvp)|community\/[^/]+\/(join|edit|archive))$/.test(c.req.path)) ||
+        (c.req.method === "DELETE" && /^\/api\/an\/post\/[^/]+$/.test(c.req.path))
+      )) ywCalendarChanged(A);
+      return response;
     } catch (er) {
       return console.error("[angel2]", er), c.json({ error: "ANGEL.NET 暫時出了點問題，等一下再試" }, 500);
     }
@@ -47726,6 +47787,7 @@ function ywAnApp(e) {
   t.get("/api/an/post/:id", wrap((c, N, D) => out(c, N.post(D, c.req.param("id")))));
   t.post("/api/an/post", wrap(async (c, N, D) => {
     const input=await body(c), r=D.db.tx(() => N.write(D, input));
+    if (r?.event && !r.error && !r.duplicate && D.current()) ywCalendarChanged(A);
     return r.error ? out(c, r) : c.json(r.crisis ? { ...r, help: ywCrisisRes(r.crisis) } : r);
   }));
   t.delete("/api/an/post/:id", wrap((c, N, D) => out(c, D.db.tx(() => N.remove(D, c.req.param("id"))))));
@@ -47875,7 +47937,9 @@ function ywAnRoomApp(e) {
     const R = globalThis.YWAngelRoom;
     if (!globalThis.YWAngel || !R) return c.json({ error: "ANGEL.NET 還沒載入完成，重新整理一次再試" }, 503);
     try {
-      return await fn(c, R, ywAnD(A));
+      const D = ywAnD(A), response = await fn(c, R, D);
+      if (c.req.method === "POST" && response?.ok && /^\/api\/an\/(bookclub|books\/[^/]+\/(plan|progress))$/.test(c.req.path) && D.current()) ywCalendarChanged(A);
+      return response;
     } catch (er) {
       return console.error("[angel-room]", er), c.json({ error: "ANGEL.NET 的房間暫時出了點問題，等一下再試" }, 500);
     }
@@ -50203,16 +50267,20 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       if (JSON.stringify(current) !== JSON.stringify(d.ifVnSaves))
         return c.json({error:"劇情書籤已有更新",vnSaves:current}, 409);
     }
-    return f ? (d.title !== void 0 && A.db.run("UPDATE conversations SET title = ? WHERE id = ?", d.title, E), d.settings && (I(d.settings.background) && delete d.settings.background, I(d.settings.bubbleMine?.preset) && delete d.settings.bubbleMine, I(d.settings.bubbleTheirs?.preset) && delete d.settings.bubbleTheirs, d.settings.style !== void 0 && !fb(d.settings.style) && delete d.settings.style, d.settings.styleScan !== void 0 && (d.settings.styleScan = !!d.settings.styleScan), A.db.run("UPDATE conversations SET settings = ? WHERE id = ?", JSON.stringify({ ...f.settings, ...d.settings }), E), d.settings.burst === "manual" && ywBurstHold(A, E), d.settings.sealAt && ywBurstTrim(A, E)), d.pinned !== void 0 && A.db.run("UPDATE conversations SET pinned = ? WHERE id = ?", d.pinned ? 1 : 0, E), d.members && f.type === "group" && A.db.run("UPDATE conversations SET members = ? WHERE id = ?", JSON.stringify(d.members.filter((m) => zA(A.db, m))), E), c.json(Xn(A.db, E))) : c.json({ error: "not found" }, 404);
+    return f ? (d.title !== void 0 && A.db.run("UPDATE conversations SET title = ? WHERE id = ?", d.title, E), d.settings && (I(d.settings.background) && delete d.settings.background, I(d.settings.bubbleMine?.preset) && delete d.settings.bubbleMine, I(d.settings.bubbleTheirs?.preset) && delete d.settings.bubbleTheirs, d.settings.style !== void 0 && !fb(d.settings.style) && delete d.settings.style, d.settings.styleScan !== void 0 && (d.settings.styleScan = !!d.settings.styleScan), A.db.run("UPDATE conversations SET settings = ? WHERE id = ?", JSON.stringify({ ...f.settings, ...d.settings }), E), d.settings.burst === "manual" && ywBurstHold(A, E), d.settings.sealAt && ywBurstTrim(A, E)), d.pinned !== void 0 && A.db.run("UPDATE conversations SET pinned = ? WHERE id = ?", d.pinned ? 1 : 0, E), d.members && f.type === "group" && A.db.run("UPDATE conversations SET members = ? WHERE id = ?", JSON.stringify(d.members.filter((m) => zA(A.db, m))), E),
+      f.type === "group" && (d.settings?.activities !== undefined || (d.title !== undefined && f.settings?.activities?.length)) && ywCalendarChanged(A),
+      c.json(Xn(A.db, E))) : c.json({ error: "not found" }, 404);
   }), i.delete("/api/conversations/:id", async (c) => {
     const E = c.req.param("id");
-    if (Xn(A.db, E)?.type === "direct") await jx(A, E);
+    const conv = Xn(A.db, E);
+    if (conv?.type === "direct") await jx(A, E);
     else {
       const ids = A.db.all("SELECT id FROM messages WHERE conversation_id = ?", E).map(row=>row.id);
       A.db.tx(()=>{
         A.db.run("DELETE FROM messages WHERE conversation_id = ?", E);
         A.db.run("DELETE FROM conversations WHERE id = ?", E);
       });
+      if (conv?.type === "group" && conv.settings?.activities?.length) ywCalendarChanged(A);
       A.bus.publish({type:"messages_removed", conversationId:E, ids, purged:true});
     }
     return c.json({ok:true});

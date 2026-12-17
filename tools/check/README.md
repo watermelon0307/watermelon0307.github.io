@@ -70,6 +70,9 @@ ROOM_CASE=burst node tools/perf-test/chat-recovery.e2e.mjs # 手動連發、舊�
 PERF_ONLY=stream PERF_CPU=1 node tools/perf-test/perf.mjs # 在聊天室驗證斷線、逾時保留部分回覆、手動接續與過時寫入
 node tools/check/angel-events.test.mjs # 社團日期、時長、參與、關係、權限與讀取次數
 node tools/check/angel-events-guard.e2e.mjs # 交易中斷、撤回、恢復與背景邀約判斷
+node tools/check/agenda.test.mjs # 行事曆更新的時限、帳號與可見範圍
+node tools/check/agenda.e2e.mjs # 工作空間、社團、本週、群聊與重新進入
+ANGEL_DESKTOP=1 node tools/check/agenda.e2e.mjs # 桌面視窗重跑
 node tools/check/angel-events.e2e.mjs # 手機社團表態、臨時改期、報到、重開存檔
 ANGEL_DESKTOP=1 node tools/check/angel-events.e2e.mjs # 桌面重跑同一流程
 node tools/check/angel-sharing.test.mjs # ANGEL.NET 生活分享、輪替、安靜時段與遲到的模型回覆

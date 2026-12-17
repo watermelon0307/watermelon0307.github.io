@@ -54,7 +54,7 @@ const retained={
 };
 const outage={
   'people-outage':'os/angel/an-people.js?v=20261217visit1',
-  'angel-outage':'os/angel/an-settings.js?v=20261217visit1','club-outage':'os/angel/an-club.js?v=20261217visit1',
+  'angel-outage':'os/angel/an-settings.js?v=20261217visit1','club-outage':'os/angel/an-club.js?v=20261217agenda1',
   'music-outage':'os/ost-page.js','music-style-outage':'os/skin/OST.css',
   'shortcuts-outage':'os/shortcuts-page.js','shortcuts-style-outage':'os/skin/Shortcuts.css',
   'device-style-outage':'os/skin/Device.css','weather-outage':weather,

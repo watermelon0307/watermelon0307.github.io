@@ -311,7 +311,17 @@
     if (!o || typeof o !== 'object') return null;
     if (Object.prototype.hasOwnProperty.call(o, 'owner') && o.owner !== owner) return null;
     if (Object.prototype.hasOwnProperty.call(o, 't') && !(typeof o.t === 'number' && now - o.t >= -60000 && now - o.t <= 600000)) return null;
-    for (var j = 0; j < LINK_Q.length; j++) if (Object.prototype.hasOwnProperty.call(o, LINK_Q[j][1])) return hit(LINK_Q[j][1], o[LINK_Q[j][1]]);
+    for (var j = 0; j < LINK_Q.length; j++) if (Object.prototype.hasOwnProperty.call(o, LINK_Q[j][1])) {
+      var l = hit(LINK_Q[j][1], o[LINK_Q[j][1]]);
+      // 只有同帳號、本次新寫入的行事曆捷徑可以指定社團內的位置。無副作用。
+      if (!l.bad && l.kind === 'community' && o.owner === owner && typeof o.t === 'number') {
+        if (clean(o.event)) l.event = clean(o.event);
+        else if (clean(o.book) && Number.isSafeInteger(o.chapter) && o.chapter > 0) {
+          l.book = clean(o.book); l.chapter = o.chapter;
+        }
+      }
+      return l;
+    }
     return null;
   }
   // </an-link>
@@ -341,7 +351,7 @@
     AN.closeSheet(true, true); AN.closeAside();
     if (l.kind === 'post') { if (l.bad) AN.panel({ title: '貼文', aside: true, key: 'post:bad', body: AN.gone('bad') }); else AN.openPost(l.id); }   // 看不到、刪掉的：貼文頁自己說「找不到」
     else if (l.kind === 'account') { if (l.bad) AN.panel({ title: '個人頁', aside: true, key: 'acc:bad', body: AN.gone('bad') }); else AN.openProfile(l.id); }
-    else if (l.kind === 'community') { if (l.bad) AN.panel({ title: '社群', aside: true, key: 'comm:bad', body: AN.gone('bad') }); else AN.openComm(l.id); }
+    else if (l.kind === 'community') { if (l.bad) AN.panel({ title: '社群', aside: true, key: 'comm:bad', body: AN.gone('bad') }); else AN.openComm(l.id, l); }
     else if (l.kind === 'room') {
       // 直播間由 an-room.js 的 AN.openRoom 打開（RL2）；那個檔沒載入時照實說還沒開放（不放假的直播間、不放按鈕）
       if (!l.bad && typeof AN.openRoom === 'function') AN.openRoom(l.id);
