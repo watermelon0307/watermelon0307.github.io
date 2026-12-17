@@ -496,6 +496,22 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 資料：除了 `posts.gen` 沒有改資料表，只在 `daily.data` 的 JSON 多 src／why（ai_chats 每一則多 src），多一個設定鍵 `taphone:retry:<角色 id>`。回滾：revert 即可；舊程式不認得這些欄位，會照舊把範本內容當成 TA 的顯示。
 - 沒做：「和 TA 一起聽」按鈕（見上）；月曆不顯示農曆和節日（沒有真的資料來源）。
 
+## 7p. 夢境資料安全：不靜默刪除、可以匯出、分級規則先組裝（2026-12-17）
+
+- **不再靜默刪除**（`os/dream-store.js`）：以前 `save()` 只留最近 40 個夢、每個夢最後 400 句，照樣回 `true`。現在 40／400 只是「建議」，超過了一個字都不刪；`save()` 一律回 `{ ok, over:'dreams'|'lines'|null, count, long, quota, error, db }`。`ok:false` 時 `error`：`quota`（QuotaExceededError）、`write`（瀏覽器不讓寫）、`read`（讀不到原本的存檔：為了不用空白蓋掉它，所以不寫）、`newer`（新版 App 寫的存檔，不蓋）。存檔 JSON 壞掉時，覆寫前先原樣搬到 `warmth.dream.broken.v1`；讀不懂的舊項目放進 `other` 原樣留著。清單是空的時候照實說原因（`YWDream.health()`）。
+- **超過建議上限**（`os/dream.js` 的 `saved`／`flushOver`／`overSheet`／`overBox`）：手上的回覆寫完後跳出「夢存得有點多了」，照實說幾個夢／幾句、沒刪任何東西，兩個真的動作：「匯出 JSON」（`exportFile`：下載 `warmth-dreams-日期.json`，內容 `{ app:'warmth.dream', v:1, dreams, archive, mem, other }`）和「封存舊的夢」（夢太多＝移到剩 35 個；句子太多＝最舊的 5 個；不含正在看的這個）。按「之後再說」這次打開不再跳，但「我的夢」上方一直有提示框和同樣兩個按鈕。
+- **空間滿了**（`quotaSheet`）：照實說「剛剛的變更沒有存起來，但什麼都沒刪」，「匯出 JSON」匯出的是**剛剛沒存成功的那份**（沒存到的那句也在檔案裡），「再存一次」空出空間後重存。輸入框裡的字留著、沒存成功就不送給模型。
+- **封存**：`warmth.dream.archive.v1`＝`{ v:1, dreams:[…，多一個 arc＝封存時間] }`（同一個身分，yw-idn.js 自動加前綴；不在雲端存檔的排除清單，會跟著雲端走）。`YWDream.archive(ids)`／`restore(ids)`／`oldest(n, skip)`／`dropArchived(id)`：兩個 key 都寫成功才算，第二個寫失敗就把第一個還原。入口：「我的夢」最下面「存檔」區（匯出 JSON、封存的夢（N））、夢的選單「封存這個夢」「匯出 JSON」、刪除確認裡的「改成封存」。封存的夢清單點一個 →「拿回「我的夢」」或刪除。
+- **回到夢裡**（`resume`）：先問；醒來後的小記不刪，移到 `wakes:[{ at, title, text, ta, demo, n, back }]`，在夢裡當時那一句後面顯示「上次醒來」的小記。再醒來寫新的小記。
+- **換一個回覆／■ 停**（`regen`、`turn`、`newLive`／`stopLive`、`YWDream.ask`）：每次請求一個 `AbortController`，`signal` 經 `W.api` → 外殼 `fetch` → `new Request` → 後端 `/api/ai/design` 的 `c.req.raw.signal`，後端收到就中止模型請求；畫面上 `ask` 也馬上結束，晚到的回覆不寫。換一個回覆**不先刪舊的**：等待中舊的那句照樣在存檔裡（畫面變淡、寫「新的寫好之前，這一句都留著」），新的回來才換上，舊的進 `alts`（新→舊，`alt` 仍是上一個，舊程式看得懂）；同一句最多 10 個版本，到了就請你開分支，不刪舊版本。選單「看這句的其他版本」。打字中按停：停在已出現的地方，完整的那句留在版本裡。
+- **刪除的確認照實說**：刪除夢、從這句重來、刪封存的夢都寫「開著雲端存檔的話，下次同步時雲端和你其他裝置上的也會一起刪掉」，並給「先匯出 JSON」「改成封存」。
+- **示範模式**：示範句存 `demo:true`，畫面標「示範」（沿用 `.dr-tag`），送給模型時標成「示範模式的內建句，不是 TA 說的」；示範模式醒來的小記標「示範」、不寫進「隱約記得」（`remember()` 也擋），舊版示範固定句寫進記憶的那筆留在存檔但 `note()` 不注入主線。AI 寫的小記標「AI 生成」。
+- **分級先組裝**（`buildSystem` → `YWDream.fit`）：【分級】（`rateLines`，內容沒改）固定第一段、整段送出，接著是夢的前提；其他欄位照優先順序（你是誰／怎麼回覆 → 世界 → 你的身分 → 開場 → 基調 → TA 原本的設定）放進 7900 字（後端收 8000），放不下的截掉；有截掉（含 TA 設定裡超過 320 字的欄位、超過 2600 字的部分）就在夢的開頭卡片和設定頁寫「部分設定因長度未送出」。讓 AI 想三個、醒來小記的提示也改成【分級】第一段。之後 D3–D6 加的欄位照 `fit` 的優先順序排，不會擠掉分級。
+- **順手修正**：後端 `/api/ai/design` 沒帶 `long` 時只收提示的前 4000 字，長的夢 TA 會看不到你最新那句；`callAI` 在提示超過 3900 字時帶 `long:true`（只影響長度上限，不影響計價）。
+- 檔案：`os/dream-store.js`、`os/dream.js`、`os/dream.css`、`os/Dream.html`（`?v=20261217a`）。沒有改 `index.app.js`、`sw.js`。
+- 測試（CI 都會跑）：`node tools/check/dream-store.test.mjs`（77 項，node vm 跑真的 `os/dream-store.js`＋`os/dream.js`＋假 DOM）：第 41 個夢／第 401 句不刪、QuotaExceededError、讀不到不寫、壞 JSON 先備份、封存來回（兩邊有同一個 id 時兩份都留）、9 千字設定【分級】第一段、停真的中止（假 fetch 的 signal）、換一個回覆等待中舊的還在、連按兩下、示範不進記憶、刪除確認寫雲端。`node tools/check/dream.e2e.mjs`（136 項，真的瀏覽器，手機 390×844 和 iPad 820×1180，`DREAM_SHOTS=資料夾` 存截圖）：從畫面做第 41 個夢、提示、真的下載 JSON、封存與拿回、「■ 停」讓外殼收到的 signal 中止、刪除與回到夢裡的確認、上次醒來的小記、截掉設定的提示、每個畫面沒有左右捲動、按鈕至少 44px、字至少 11px。
+- **遷移**：沒有資料表變更；`warmth.dream.v1` 格式不變（只多了選填欄位 `alts`、`demo`、`wakes`、`other`），新 key `warmth.dream.archive.v1`、`warmth.dream.broken.v1`。**回滾**：還原程式即可，封存資料留著（舊程式不讀它，要拿回來只能用新版或手動搬）。**注意**：舊版 `save()` 會把超過 40 個夢、400 句的部分刪掉——已經存了超過 40 個夢的使用者，整個退版後第一次存檔就會丟資料；比較安全的退法是只退 `os/dream.js`／`os/dream.css`／`os/Dream.html`，保留新的 `os/dream-store.js`（舊畫面跟新的 store 一起也能用，只是存檔失敗時舊畫面不會提示）。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）

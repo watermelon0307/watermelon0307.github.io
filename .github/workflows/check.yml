@@ -85,6 +85,7 @@ jobs:
           node tools/check/offline.test.mjs
           node tools/check/offline-install.test.mjs
           node tools/check/diagnostics.test.mjs
+          node tools/check/dream-store.test.mjs
       - name: 核對 V1.5 歷史量測資料
         run: node tools/perf-test/verify-v15.mjs
       - name: 安裝 Playwright（Chromium）
@@ -193,6 +194,8 @@ jobs:
         run: node tools/lifefile-test/lifefile.e2e.mjs
       - name: TA 的手機：不顯示範本、標示來源、重試、相冊、行事曆、動態、音樂收藏
         run: node tools/char-test/ta-phone.e2e.mjs
+      - name: 夢境：超過上限不刪、匯出與封存、分級先組裝、「■ 停」真的中止、回到夢裡留著小記（手機與 iPad）
+        run: node tools/check/dream.e2e.mjs
       - name: 角色庫全名、別名、作品與手機搜尋
         run: |
           node tools/hub-test/engine.test.mjs
