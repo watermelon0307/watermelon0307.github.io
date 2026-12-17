@@ -163,14 +163,9 @@ async function installShell() {
   const required = [...selected].filter(url => url !== ROOT_DOC);
   const cache = await caches.open(SHELL);
   const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60000);
   let index = 0;
-  // 每個檔案各自計時，不是整批共用 60 秒：連線完全不動照樣會放棄；慢但有在動的連線可以把主程式下載完，
-  // 不會每次開機都花 60 秒又整批丟掉。主程式比較大，給久一點。
   async function download(url) {
-    const timer = setTimeout(() => controller.abort(), url === CORE_APP ? 240000 : 60000);
-    try { await fetchInto(url); } finally { clearTimeout(timer); }
-  }
-  async function fetchInto(url) {
     const hit = await prior.match(url, {ignoreVary:true}) || await priorPages?.match(url, {ignoreVary:true});
     const res = await fetch(url, {headers:hit ? cond(hit) : {}, cache:"no-cache", credentials:"same-origin", signal:controller.signal});
     const file = res.status === 304 && hit ? hit : res;
@@ -198,7 +193,7 @@ async function installShell() {
     checked.clear();
     await caches.delete(SHELL).catch(() => {});
     throw e;
-  }
+  } finally { clearTimeout(timer); }
   await saveChecked().catch(() => {});
 }
 
@@ -397,7 +392,7 @@ async function page(event, req, url) {
     let res;
     if (hit) {   // 存過：帶著 ETag 問（沒變＝304，用存的這份）
       const net = fetch(key, { headers: cond(hit), credentials: "same-origin" });
-      res = await within(net, NET_WAIT);
+      res = updating() ? await net : await within(net, NET_WAIT);   // 剛換版的那兩分鐘照舊等網路，整批檔案才會是同一版
       if (!res) {   // 網路卡住：先開存的這份；晚到的新版存起來，下次打開就是新的
         event.waitUntil(net.then((late) => {
           if (late.status === 200 && late.type === "basic" && !late.redirected) { fresher(); return keep(key, late); }
