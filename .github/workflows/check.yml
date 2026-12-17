@@ -92,6 +92,7 @@ jobs:
           node tools/check/offline-install.test.mjs
           node tools/check/diagnostics.test.mjs
           node tools/check/dream-store.test.mjs
+          node tools/check/design-char.test.mjs
       - name: 核對 V1.5 歷史量測資料
         run: node tools/perf-test/verify-v15.mjs
       - name: 安裝 Playwright（Chromium）
@@ -126,7 +127,7 @@ jobs:
           FLOW_MOBILE_TEST=1 node tools/check/flow-cloud.test.mjs
           node tools/check/flow-wallet.test.mjs
           node tools/relay-test/chat-ledger.test.mjs
-      - name: 架構索引、聊天、共用介面、視窗與復原
+      - name: 架構索引、聊天、共用介面、視窗（含手機多工切換）與復原
         run: |
           node tools/check/architecture.mjs --check
           node tools/check/chat-quality.test.mjs
@@ -139,6 +140,8 @@ jobs:
           ROADMAP_EXHAUSTIVE=1 node tools/check/roadmap.e2e.mjs
           node tools/check/review-2027.e2e.mjs
           for test in shared-ui preferences character-theme recovery-panel card-recovery chat-import-recovery help-review; do node "tools/check/$test.e2e.mjs"; done
+          node --check os/app-switcher.js
+          # 視窗測試也涵蓋手機寬度（390×844 觸控）的多工切換器與工作區；寬螢幕的長按 Home 條照舊
           node tools/perf-test/windows.e2e.mjs
           node tools/perf-test/window-ready.e2e.mjs
           node tools/perf-test/window-roots.e2e.mjs
@@ -225,6 +228,8 @@ jobs:
         run: node tools/char-test/ta-phone.e2e.mjs
       - name: 夢境：超過上限不刪、匯出與封存、分級先組裝、「■ 停」真的中止、回到夢裡留著小記（手機與 iPad）
         run: node tools/check/dream.e2e.mjs
+      - name: 夢境和小劇場用 TA 綁定的模型：落在綁定的服務、計價照聊天、沒用上照實寫、角色刪了照常（手機與 iPad）
+        run: node tools/check/design-char.e2e.mjs
       - name: 一起看書：選一位角色一起看、「聊這段」把段落帶進那位的聊天（read_*）、沒有模型不編回覆、watch_* 照舊（手機與 iPad）
         run: node tools/perf-test/read-together.e2e.mjs
       - name: 角色庫全名、別名、作品與手機搜尋

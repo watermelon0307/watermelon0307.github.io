@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-/* 語音的聲音效果、唱歌、一起聽換歌、一起聽不放冒名台詞、收藏的語音、生圖預設提示詞、桌面主題卡片 · 在真的瀏覽器裡走一遍（Playwright／Chromium，手機 390×844）
+/* 語音的聲音效果、唱歌、一起聽換歌、一起聽不放冒名台詞、共用的網易雲用戶端、收藏的語音、生圖預設提示詞、桌面主題卡片 · 在真的瀏覽器裡走一遍（Playwright／Chromium，手機 390×844）
    用法：node tools/voice-music-test/voice-music.e2e.mjs（VM_SHOTS=資料夾 指定截圖位置）
    不連外：AI 模型、ElevenLabs、網易雲、生圖服務全部在測試瀏覽器裡攔下來回假的（金鑰也是假的字串），其他外部網址一律擋掉。 */
 import { createServer } from 'node:http';
-import { createReadStream, mkdirSync, mkdtempSync, statSync } from 'node:fs';
+import { createReadStream, mkdirSync, mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
+import vm from 'node:vm';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
@@ -69,8 +70,8 @@ const LLM = { calls: [], replies: [], failListen: false };
 const EL = { tts: [], sing: [] };
 const IMG = { calls: [] };
 // 0.6 秒的無聲 WAV（RIFF）：ElevenLabs 假回應
-function wav() {
-  const n = 8000 * 0.6 | 0, b = Buffer.alloc(44 + n * 2);
+function wav(sec) {
+  const n = 8000 * (sec || 0.6) | 0, b = Buffer.alloc(44 + n * 2);
   b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVE', 8); b.write('fmt ', 12); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
   b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
   return b;
@@ -672,6 +673,296 @@ async function listenDemo() {
   await ctx.close();
 }
 
+/* ================= 共用的網易雲用戶端（os/ncm-client.js，2026-12-17） ================= */
+// 純邏輯：在 Node 裡用假的 window／fetch 跑 os/ncm-client.js（不連網）
+async function ncmUnit() {
+  console.log('\n共用的網易雲用戶端（os/ncm-client.js）：位址、登入、逾時、取消、錯誤分類');
+  const src = readFileSync(join(ROOT, 'os/ncm-client.js'), 'utf8');
+  function env(o) {
+    o = o || {};
+    const store = new Map(Object.entries(o.ls || {})), reqs = [], logs = [], loaded = [], listeners = {};
+    const win = {
+      localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
+      setTimeout, clearTimeout, AbortController, URL, Promise, Object, Array, JSON, String, Number, Math, Date, Error, encodeURIComponent,
+      console: { log: (...a) => logs.push(a.join(' ')), warn: (...a) => logs.push(a.join(' ')), error: (...a) => logs.push(a.join(' ')), info: (...a) => logs.push(a.join(' ')) }
+    };
+    if (o.existing) win.YWNcm = o.existing;
+    if (o.idn) win.YWIdn = o.idn;
+    win.document = {
+      currentScript: { src: o.scriptSrc || 'https://site.example/os/ncm-client.js?v=1' }, baseURI: 'https://site.example/os/Music.dc.html',
+      // 載入 public-config.js：照 o.cfg 設好 WARMTH_NCM_PUBLIC_CONFIG；cfgFailOnce＝第一次載不到（斷線）
+      head: { appendChild(s) { loaded.push(s.src); const bad = !o.cfg || (o.cfgFailOnce && loaded.length === 1); setTimeout(() => { if (!bad) win.WARMTH_NCM_PUBLIC_CONFIG = Object.freeze(o.cfg); (bad ? s.onerror : s.onload)(); }, 1); } },
+      createElement: () => ({}),
+      addEventListener(t, fn) { (listeners[t] = listeners[t] || []).push(fn); }
+    };
+    win.fetch = (url, init) => {
+      const rec = { url, init, h: Object.assign({}, init && init.headers) }; reqs.push(rec);
+      return new Promise((res, rej) => {
+        if (init && init.signal) init.signal.addEventListener('abort', () => { const e = new Error('aborted'); e.name = 'AbortError'; rej(e); });
+        const r = o.respond ? o.respond(rec) : { status: 200, body: '{}' };
+        if (r === 'hang') return;
+        if (r === 'neterr') { rej(new TypeError('Failed to fetch')); return; }
+        setTimeout(() => res(new Response(r.body, { status: r.status, headers: { 'content-type': 'application/json' } })), 2);
+      });
+    };
+    win.window = win;
+    vm.runInNewContext(src, win, { filename: 'os/ncm-client.js' });
+    return { win, C: win.YWNcmClient, reqs, logs, loaded, store, fire: (t) => (listeners[t] || []).forEach((f) => f()) };
+  }
+  const CFG = { apiBase: 'https://home.example.ts.net/' };
+  const cap = async (p) => { try { return { v: await p }; } catch (e) { return { e }; } };
+  // 1. 位址：照 public-config.js（相對這支檔案載入）；請求的樣子跟以前 adapter 的 call 一樣
+  let t = env({ cfg: CFG, ls: { 'warmth.ncm.auth': 'pass-SECRET-1' }, respond: () => ({ status: 200, body: JSON.stringify({ songs: [{ id: 1, name: '晴天' }] }) }) });
+  ok(t.win.YWNcm === t.C && typeof t.C.call === 'function' && ['search', 'playurl', 'lyric', 'health', 'ready'].every((k) => typeof t.C[k] === 'function') && Object.isFrozen(t.C), '頁面裡有 window.YWNcmClient（也叫 YWNcm）：call、search、playurl、lyric、health');
+  let r = await cap(t.C.search('  周杰倫 晴天 ', { limit: 20 }));
+  ok(t.loaded[0] === 'https://site.example/ncm_web/public-config.js', '設定照舊讀 ncm_web/public-config.js（跟這支檔案的相對位置，自架伺服器換掉這個檔就改走它的 /music）', t.loaded);
+  const q0 = t.reqs[0];
+  ok(r.v && r.v.songs.length === 1 && q0.url === 'https://home.example.ts.net/api/search?q=%E5%91%A8%E6%9D%B0%E5%80%AB%20%E6%99%B4%E5%A4%A9&limit=20' && q0.init.credentials === 'omit' && q0.init.cache === 'no-store' && q0.h['X-NCM-Auth'] === 'pass-SECRET-1',
+    '搜尋：同一個網址格式、帶 X-NCM-Auth、不帶 Cookie、不用快取', q0 && { url: q0.url, cred: q0.init.credentials, h: Object.keys(q0.h) });
+  await t.C.playurl(186001); await t.C.playurl(186001, { level: 'standard' }); await t.C.lyric(186001);
+  ok(t.reqs.slice(1).map((x) => x.url.replace('https://home.example.ts.net', '')).join(' ') === '/api/playurl?id=186001 /api/playurl?id=186001&level=standard /api/lyric?id=186001', 'playurl／lyric 的查詢跟以前一樣（id、level）', t.reqs.map((x) => x.url));
+  ok(t.C.songUrl(-186001) === 'https://music.163.com/song?id=186001', '「在網易雲打開」連到網易雲自己的歌曲頁', t.C.songUrl(-186001));
+  // 自架伺服器的轉送（同網域 /music）
+  t = env({ cfg: { apiBase: 'https://warmth.example.cn/music' } });
+  await t.C.lyric(5);
+  ok(t.reqs[0].url === 'https://warmth.example.cn/music/api/lyric?id=5', '設定指到自架伺服器的 /music 轉送：請求就走那裡（中國大陸的路線不變）', t.reqs[0].url);
+  // 2. 逾時：不會卡住，訊息是「音樂來源暫時連不上」
+  t = env({ cfg: { apiBase: 'https://home.example.ts.net', timeoutMs: 1000 }, respond: () => 'hang' });
+  let t0 = Date.now(); r = await cap(t.C.search('晴天'));
+  ok(r.e && r.e.kind === 'offline' && r.e.timeout === true && /^音樂來源暫時連不上（等了 1 秒沒有回應）/.test(r.e.message) && Date.now() - t0 < 2500 && t.reqs[0].init.signal.aborted, '伺服器不回應：約 1 秒（設定的 timeoutMs）就放棄，說「音樂來源暫時連不上」，請求也真的取消', r.e && { k: r.e.kind, m: r.e.message, ms: Date.now() - t0 });
+  t = env({ cfg: CFG, respond: () => 'hang' });
+  t0 = Date.now(); r = await cap(t.C.call('/api/chart', { limit: 100 }, { timeout: 300 }));
+  ok(r.e && r.e.timeout === true && Date.now() - t0 < 1500, '每次呼叫也可以指定自己的逾時（例：0.3 秒）', r.e && { m: r.e.message, ms: Date.now() - t0 });
+  // 3. 取消
+  const ac = new AbortController();
+  t = env({ cfg: CFG, respond: () => 'hang' });
+  const pa = cap(t.C.search('晴天', { signal: ac.signal })); await sleep(20); ac.abort(); r = await pa;
+  ok(r.e && r.e.kind === 'abort' && r.e.name === 'AbortError' && t.reqs[0].init.signal.aborted, '呼叫的人取消（signal）：請求取消，錯誤是 AbortError（畫面不用顯示）', r.e && { k: r.e.kind, n: r.e.name });
+  // 4. 錯誤分類：照實說
+  const one = async (resp, call) => { const e = env({ cfg: CFG, respond: () => resp }); return cap(call ? call(e.C) : e.C.search('晴天')); };
+  r = await one({ status: 429, body: JSON.stringify({ error: '太頻繁了，等一下再試' }) });
+  ok(r.e && r.e.kind === 'busy' && r.e.status === 429 && r.e.message === '太頻繁了，等一下再試', '太頻繁（429）：busy、照伺服器的話說', r.e && { k: r.e.kind, s: r.e.status, m: r.e.message });
+  r = await one('neterr');
+  ok(r.e && r.e.kind === 'offline' && /^音樂來源暫時連不上（音樂伺服器沒有回應）/.test(r.e.message), '連不上（網路錯誤）：「音樂來源暫時連不上」', r.e && r.e.message);
+  r = await one({ status: 200, body: '<html>captive</html>' });
+  ok(r.e && r.e.kind === 'offline' && /格式不對/.test(r.e.message), '回應不是 JSON（例如被網路攔下來換成網頁）：當成連不上，不當成「找不到這首」', r.e && r.e.message);
+  r = await one({ status: 502, body: '<html>bad gateway</html>' });
+  ok(r.e && r.e.kind === 'offline' && r.e.status === 502, '閘道錯誤（家裡電腦關機）：連不上', r.e && { k: r.e.kind, s: r.e.status });
+  r = await one({ status: 404, body: JSON.stringify({ error: 'not found' }) });
+  ok(r.e && r.e.kind === 'http' && r.e.status === 404 && r.e.message === 'not found', '伺服器回的錯誤：照原本的訊息和狀態（掃碼的「伺服器是舊版」靠 status 404 判斷）', r.e && { k: r.e.kind, s: r.e.status, m: r.e.message });
+  r = await one({ status: 502, body: JSON.stringify({ error: '網易雲回應錯誤 -460' }) });
+  ok(r.e && r.e.kind === 'http' && r.e.message === '網易雲回應錯誤 -460', '網易雲那邊出錯（502＋說明）：照說明顯示', r.e && r.e.message);
+  r = await one({ status: 200, body: JSON.stringify({ url: null, message: '這首暫時無法播放（版權或地區限制）' }) }, (C) => C.playurl(9));
+  ok(r.v && r.v.url === null && /版權/.test(r.v.message), '拿不到播放地址：原樣交給畫面（不會換成別首的網址）', r.v);
+  // 5. 登入通行證：失效就清掉、通知；不出現在網址、錯誤和紀錄裡
+  t = env({ cfg: CFG, ls: { 'warmth.ncm.auth': 'pass-SECRET-2' }, respond: () => ({ status: 200, body: JSON.stringify({ songs: [], authInvalid: true }) }) });
+  let fired = 0; t.C.onAuthInvalid(() => fired++);
+  await t.C.search('晴天');
+  ok(!t.store.has('warmth.ncm.auth') && fired === 1, '伺服器說通行證失效：清掉 warmth.ncm.auth、通知畫面（當作沒登入）', { left: t.store.get('warmth.ncm.auth'), fired });
+  t = env({ cfg: CFG, ls: { 'warmth.ncm.auth': 'pass-SECRET-3' }, respond: (rec) => (/health/.test(rec.url) ? { status: 200, body: JSON.stringify({ ok: true, rev: 'r9' }) } : 'neterr') });
+  r = await cap(t.C.search('晴天'));
+  const hv = await t.C.health();
+  ok(!/SECRET/.test(r.e.message + JSON.stringify(t.reqs.map((x) => x.url)) + t.logs.join('')) && t.logs.length === 0, '通行證不在網址、錯誤訊息裡，也不印到 console', { m: r.e.message, logs: t.logs });
+  ok(hv.ok === true && hv.rev === 'r9' && !t.reqs[1].h['X-NCM-Auth'] && /\/api\/health$/.test(t.reqs[1].url), 'health()：問 /api/health，不帶登入通行證', { hv, h: t.reqs[1].h });
+  t = env({ cfg: { apiBase: 'https://home.example.ts.net', timeoutMs: 1000 }, respond: () => 'hang' });
+  const hv2 = await t.C.health();
+  ok(hv2.ok === false && hv2.kind === 'offline' && /^音樂來源暫時連不上/.test(hv2.message), 'health()：連不上就回 ok:false 和原因（不丟錯）', hv2);
+  // 6. 切換身分：還在路上的請求取消；之後不寫通行證（不會寫進下一個身分）
+  t = env({ cfg: CFG, ls: { 'warmth.ncm.auth': 'pass-A' }, respond: () => 'hang' });
+  const pl = cap(t.C.call('/api/check', { key: 'k' })); await sleep(20);
+  t.fire('yw:owner-leaving'); r = await pl;
+  const wrote = t.C.setAuth('pass-B');
+  ok(r.e && r.e.kind === 'abort' && t.reqs[0].init.signal.aborted && !wrote && t.store.get('warmth.ncm.auth') === 'pass-A', '切換帳號／身分：還在等的請求（掃碼結果）取消、不再寫入通行證', { k: r.e && r.e.kind, wrote, auth: t.store.get('warmth.ncm.auth') });
+  t = env({ cfg: CFG, idn: { isCurrent: () => false } });
+  ok(t.C.setAuth('pass-C') === false && !t.store.has('warmth.ncm.auth'), '這一頁已經不是目前的身分（YWIdn.isCurrent 為 false）：不寫通行證');
+  // 7. 設定載不到（斷線）：說連不上；過一會兒再試會重新載入
+  t = env({ cfg: CFG, cfgFailOnce: true });
+  r = await cap(t.C.search('晴天'));
+  ok(r.e && r.e.kind === 'offline' && /^音樂來源暫時連不上/.test(r.e.message) && t.reqs.length === 0, '連設定檔都載不到：說「音樂來源暫時連不上」，不會打到 App 自己的 /api', r.e && r.e.message);
+  // 8. 外殼的 YWNcm（yw-ncm.js 的浮動面板）不會被蓋掉
+  const shellNcm = { open() {}, isOpen: false };
+  t = env({ cfg: CFG, existing: shellNcm });
+  ok(t.win.YWNcm === shellNcm && t.win.YWNcmClient && t.win.YWNcmClient !== shellNcm, '同一頁已經有別的 YWNcm（外殼的浮動面板）：不蓋掉，用 YWNcmClient');
+}
+
+// 音樂 App：搜尋、播放跟以前送一樣的請求；放不了的歌只給歌名和「在網易雲打開」；登入通行證；ANGEL 也載得到
+const NCM_HOST = 'desktop-6tgjjt7.tailf2f8b0.ts.net';
+const NCM_PLAY = [{ id: 186001, name: '晴天', artists: ['周杰倫'], album: '葉惠美', cover: '', duration: 269000 },
+  { id: 186002, name: '晴天（Live）', artists: ['周杰倫'], album: '現場', cover: '', duration: 280000 },
+  { id: 186003, name: '晴天（伴奏）', artists: ['周杰倫'], album: '伴奏', cover: '', duration: 260000, noCopyright: true }];
+async function ncmRoute(ctx, H) {
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  await ctx.route(/tailf2f8b0\.ts\.net\//, async (route) => {
+    const req = route.request(), u = new URL(req.url());
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (u.pathname.startsWith('/media/')) return route.fulfill({ status: 200, headers: { 'content-type': 'audio/wav', ...cors }, body: wav(60) });
+    const hd = await req.allHeaders();
+    H.reqs.push({ host: u.host, path: u.pathname + u.search, auth: hd['x-ncm-auth'] || '' });
+    const j = (o, st) => route.fulfill({ status: st || 200, headers: { 'content-type': 'application/json', ...cors }, body: JSON.stringify(o) });
+    if (H.busy && u.pathname === '/api/search') return j({ error: '太頻繁了，等一下再試' }, 429);
+    if (u.pathname === '/api/chart') return j({ songs: NCM_PLAY.slice(0, 2) });
+    if (u.pathname === '/api/search' && u.searchParams.get('q') === '夜曲') return j({ songs: [{ id: 186005, name: '夜曲', artists: ['周杰倫'], album: '十一月的蕭邦', cover: '', duration: 226000 }] });
+    if (u.pathname === '/api/search') return j(Object.assign({ songs: NCM_PLAY }, H.authBad ? { authInvalid: true } : {}));
+    if (u.pathname === '/api/playurl' && u.searchParams.get('id') === '186005') return j({ error: '太頻繁了，等一下再試' }, 429);
+    if (u.pathname === '/api/playurl') { const id = u.searchParams.get('id'); return j(id === '186001' ? { url: 'https://' + NCM_HOST + '/media/186001.wav', freeTrial: false } : { url: null, message: '這首暫時無法播放（版權或地區限制）' }); }
+    if (u.pathname === '/api/lyric') return j({ lrc: '[00:01.00]晴天的第一句\n[00:05.00]晴天的第二句' });
+    if (u.pathname === '/api/radar') return j({ lists: [] });
+    if (u.pathname === '/api/unikey') return j({ unikey: 'qr-key-1', qrurl: 'https://music.163.com/login?codekey=qr-key-1', s: 'sig1' });
+    if (u.pathname === '/api/check') { H.checks = (H.checks || 0) + 1; return j(H.checks < 2 ? { code: 801 } : { code: 803, auth: 'pass-QR-NEW' }); }
+    if (u.pathname === '/api/status') return j(hd['x-ncm-auth'] === 'pass-QR-NEW' ? { loggedIn: true, nickname: '測試帳號' } : { loggedIn: false });
+    if (u.pathname === '/api/daily' || u.pathname === '/api/playlist') return j({ songs: [] });
+    if (u.pathname === '/api/playlists') return j({ lists: [] });
+    return j({});
+  });
+}
+const ncmState = (fr) => fr.evaluate(() => { const i = WOS.instance(), n = i._ncm, m = document.querySelector('.wos-ncm-miss'); return { cur: i.state.cur, playing: i.state.playing, src: n && n.au ? n.au.src : '', lr: (i.song(i.state.cur) || {}).lr, miss: m && !m.hidden ? { t: m.innerText, href: (m.querySelector('a') || {}).href || '', target: (m.querySelector('a') || {}).target || '', rel: (m.querySelector('a') || {}).rel || '', ah: m.querySelector('a') ? m.querySelector('a').offsetHeight : 0, xh: m.querySelector('button') ? m.querySelector('button').offsetHeight : 0, w: m.getBoundingClientRect().width } : null, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }; });
+async function ncmShared() {
+  console.log('\n音樂（共用的網易雲用戶端）：搜尋、播放的請求和以前一樣；放不了的歌只給歌名＋「在網易雲打開」');
+  const c = await open(390, 844), { ctx, p, errs } = c;
+  const H = { reqs: [] }, logs = [];
+  p.on('console', (m) => logs.push(m.text()));
+  await ncmRoute(ctx, H);
+  const fr = await page(p, 'Music.dc.html');
+  await fr.waitForSelector('.wos-ncm .nsrc', { timeout: 15000 });
+  for (let i = 0; i < 40 && !H.reqs.some((x) => x.path.indexOf('/api/chart') === 0); i++) await sleep(250);
+  await sleep(800);
+  const boot = H.reqs.map((x) => x.path);
+  ok(boot.join(' ') === '/api/chart?limit=100' && H.reqs.every((x) => x.host === NCM_HOST && !x.auth), '打開音樂：只問熱歌榜（/api/chart?limit=100），連的是設定裡的音樂伺服器，沒登入不帶通行證', H.reqs);
+  const chart = await fr.evaluate(() => { const i = WOS.instance(); return (i.ncmChart || []).map((id) => (i.song(id) || {}).t); });
+  ok(chart.join() === '晴天,晴天（Live）', '熱歌榜的歌照伺服器給的（一首都沒多、沒少）', chart);
+  // 搜尋 → 點第一首：拿播放地址、歌詞，<audio> 換成那個網址
+  await fr.click('.wos-ncm [data-n="more"]'); await sleep(400);
+  await fr.click('.wos-ncm .ntab [data-v="search"]'); await sleep(300);
+  await fr.fill('.wos-ncm .ns2 input', '晴天');
+  H.reqs.length = 0;
+  await fr.click('.wos-ncm .ns2 button[type="submit"]');
+  await fr.waitForSelector('.wos-ncm .ni[data-i="2"]', { timeout: 10000 });
+  const list = await fr.$$eval('.wos-ncm .ni[data-i]', (a) => a.map((b) => b.innerText.replace(/\s+/g, ' ')));
+  ok(H.reqs.map((x) => x.path).join(' ') === '/api/search?q=%E6%99%B4%E5%A4%A9&limit=20' && list.length === 3 && /暫時無法播放/.test(list[2]), '搜尋：送 /api/search?q=晴天&limit=20，結果照伺服器的三首列出（無版權的那首標「暫時無法播放」）', { reqs: H.reqs, list });
+  H.reqs.length = 0;
+  await fr.click('.wos-ncm .ni[data-i="0"]');
+  let st = null;
+  for (let i = 0; i < 40; i++) { st = await ncmState(fr); if (st.src.indexOf('/media/186001.wav') > 0 && st.lr && st.lr.length === 2) break; await sleep(250); }
+  const pr = H.reqs.map((x) => x.path).sort().join(' ');
+  ok(st.cur === -186001 && st.src === 'https://' + NCM_HOST + '/media/186001.wav' && pr === '/api/lyric?id=186001 /api/playurl?id=186001' && st.lr[0][1] === '晴天的第一句', '點《晴天》：送 /api/playurl?id=186001 和 /api/lyric?id=186001，放的就是伺服器給的網址、歌詞也是那首的', { st, reqs: H.reqs });
+  await fr.evaluate(() => WOS.instance().setState({ playing: false })); await sleep(300);
+  // 放不了的歌（伺服器沒給網址）：停在那首，只給歌名和「在網易雲打開」
+  H.reqs.length = 0;
+  await fr.click('.wos-ncm .ni[data-i="1"]');
+  for (let i = 0; i < 40; i++) { st = await ncmState(fr); if (st.miss) break; await sleep(250); }
+  ok(st.miss && /《晴天（Live）》/.test(st.miss.t) && /周杰倫/.test(st.miss.t) && /版權或地區限制/.test(st.miss.t) && st.miss.href === 'https://music.163.com/song?id=186002' && st.miss.target === '_blank' && /noopener/.test(st.miss.rel),
+    '放不了的歌：提示寫歌名、歌手、原因，按鈕「在網易雲打開」連到網易雲的那首', st.miss);
+  ok(st.cur === -186002 && !st.playing && st.src.indexOf('186002') < 0 && H.reqs.filter((x) => /playurl/.test(x.path)).map((x) => x.path).join() === '/api/playurl?id=186002', '不換成別首：停在《晴天（Live）》、不播放，沒有去拿別首的播放地址', { st, reqs: H.reqs });
+  ok(st.miss.ah >= 44 && st.miss.xh >= 44 && st.sw <= st.cw, '提示的按鈕夠大（44px），畫面沒有橫向捲動', st.miss);
+  await sleep(2000);
+  ok(H.reqs.filter((x) => /playurl/.test(x.path)).length === 1, '停在放不了的歌上：不會每 0.25 秒再問一次伺服器（以前會一直問，最後被擋成「太頻繁」）', H.reqs);
+  await shot(p, 'ncm-miss');
+  await wide(p, 'ncm-miss');
+  await fr.click('.wos-ncm-miss [data-miss="x"]'); await sleep(200);
+  ok(!(await ncmState(fr)).miss, '按 ✕ 關掉提示');
+  // 無版權的搜尋結果：不送播放請求，同一個提示
+  H.reqs.length = 0;
+  await fr.click('.wos-ncm .ni[data-i="2"]'); await sleep(500);
+  st = await ncmState(fr);
+  ok(st.miss && /《晴天（伴奏）》/.test(st.miss.t) && st.miss.href === 'https://music.163.com/song?id=186003' && H.reqs.length === 0 && st.cur === -186002, '標著無版權的歌：直接說放不了＋「在網易雲打開」，不送請求、不換歌', { miss: st.miss, reqs: H.reqs, cur: st.cur });
+  await fr.click('.wos-ncm-miss [data-miss="x"]'); await sleep(200);
+  // 再點一次已知放不了的那首（佇列、封面牆也一樣）：同一個提示
+  await fr.evaluate(() => WOS.instance().play(-186002)); await sleep(300);
+  st = await ncmState(fr);
+  ok(st.miss && /《晴天（Live）》/.test(st.miss.t) && !st.playing, '再點一次已知放不了的歌：同一個提示，不會開始「播放」一首沒有聲音的歌', st.miss);
+  // 登入通行證：帶在標頭；伺服器說失效就清掉
+  await fr.evaluate(() => localStorage.setItem('warmth.ncm.auth', 'pass-E2E-SECRET'));
+  H.reqs.length = 0; H.authBad = true;
+  await fr.fill('.wos-ncm .ns2 input', '七里香'); await fr.click('.wos-ncm .ns2 button[type="submit"]'); await sleep(1500);
+  const au = await fr.evaluate(() => localStorage.getItem('warmth.ncm.auth'));
+  ok(H.reqs[0] && H.reqs[0].auth === 'pass-E2E-SECRET' && H.reqs[0].path.indexOf('pass') < 0 && au === null, '登入了：通行證放在 X-NCM-Auth 標頭（不在網址）；伺服器說失效就清掉', { reqs: H.reqs, au });
+  ok(!logs.some((l) => /pass-E2E-SECRET/.test(l)), 'console 裡沒有通行證', logs.filter((l) => /pass/.test(l)));
+  H.authBad = false;
+  // 伺服器忙（429）：照實說
+  H.busy = true;
+  await fr.fill('.wos-ncm .ns2 input', '稻香'); await fr.click('.wos-ncm .ns2 button[type="submit"]'); await sleep(1200);
+  const busyTxt = await fr.evaluate(() => document.querySelector('.wos-ncm').innerText);
+  ok(/太頻繁了，等一下再試/.test(busyTxt), '伺服器說太頻繁（429）：照實顯示，不說「找不到這首」', busyTxt);
+  H.busy = false;
+  // 拿播放地址時伺服器忙（429）：照實說、停下來，不會一直重試
+  H.reqs.length = 0;
+  await fr.fill('.wos-ncm .ns2 input', '夜曲'); await fr.click('.wos-ncm .ns2 button[type="submit"]');
+  await fr.waitForSelector('.wos-ncm .ni[data-i="0"]', { timeout: 8000 });
+  await fr.click('.wos-ncm .ni[data-i="0"]'); await sleep(2500);
+  st = await ncmState(fr);
+  const bz = await fr.evaluate(() => document.querySelector('.wos-toast') ? document.querySelector('.wos-toast').textContent : '');
+  ok(st.cur === -186005 && !st.playing && /音樂伺服器忙/.test(bz) && H.reqs.filter((x) => /playurl/.test(x.path)).length === 1, '拿播放地址時伺服器說太頻繁：說「音樂伺服器忙」、停下來，不會連續重試', { st, bz, reqs: H.reqs });
+  // ANGEL.NET 也載入同一個用戶端：載入時不連網，叫了才問
+  H.reqs.length = 0;
+  const af = await page(p, 'Angel.html');
+  await sleep(800);
+  const quiet = H.reqs.length;
+  const ang = await af.evaluate(async () => { const C = window.YWNcmClient; if (!C) return null; const d = await C.search('晴天'); const pu = await C.playurl(186001); const ly = await C.lyric(186001); return { same: window.YWNcm === C, n: d.songs.length, url: pu.url, lrc: !!ly.lrc }; });
+  const shellNcm = await p.evaluate(() => !!(window.YWNcm && typeof window.YWNcm.open === 'function' && !window.YWNcm.search));
+  ok(ang && ang.same && ang.n === 3 && /186001\.wav$/.test(ang.url) && ang.lrc && quiet === 0 && H.reqs.map((x) => x.path).join(' ') === '/api/search?q=%E6%99%B4%E5%A4%A9&limit=20 /api/playurl?id=186001 /api/lyric?id=186001',
+    'ANGEL.NET 頁面有同一個用戶端（search、playurl、lyric 送一樣的請求；打開時不連網）', { ang, quiet, reqs: H.reqs });
+  ok(shellNcm, '外殼的 YWNcm（浮動面板）照舊，沒被蓋掉');
+  // 掃碼登入照舊：拿二維碼、等確認、把通行證寫進 warmth.ncm.auth、之後的請求帶它
+  const mf2 = await page(p, 'Music.dc.html');
+  await mf2.waitForSelector('.wos-ncm [data-n="qr"]', { timeout: 10000 });
+  H.reqs.length = 0;
+  await mf2.click('.wos-ncm [data-n="qr"]');
+  let qr = null;
+  for (let i = 0; i < 40; i++) { qr = await mf2.evaluate(() => ({ auth: localStorage.getItem('warmth.ncm.auth'), img: !!document.querySelector('.wos-ncm .qr img'), out: !!document.querySelector('.wos-ncm [data-n="logout"]') })); if (qr.auth) break; await sleep(250); }
+  await sleep(1200);
+  const qrReq = H.reqs.map((x) => x.path + (x.auth ? ' +auth' : ''));
+  ok(qr.auth === 'pass-QR-NEW' && qrReq[0] === '/api/unikey' && qrReq.filter((x) => x.indexOf('/api/check?key=qr-key-1&s=sig1') === 0).length === 2 && qrReq.indexOf('/api/status +auth') > 0,
+    '掃碼登入照舊：/api/unikey → /api/check（帶 key 和 s）→ 確認後通行證寫進 warmth.ncm.auth，接著 /api/status 帶著它', { qr, qrReq });
+  ok(errs.filter((e) => !/AbortError|aborted/i.test(e)).length === 0, '這段沒有程式錯誤', errs);
+  await ctx.close();
+}
+
+// 伺服器不回應：音樂 App 說「音樂來源暫時連不上」，不會卡在載入中；自架伺服器的 /music 轉送照樣用
+async function ncmTimeout() {
+  console.log('\n音樂（伺服器不回應）：說「音樂來源暫時連不上」、不卡住，重試就好；設定指到 /music 轉送就走那裡');
+  const c = await open(390, 844), { ctx, p, errs } = c;
+  const H = { reqs: [], hang: true, waiting: [] };
+  await ctx.route(/\/ncm_web\/public-config\.js$/, (route) => route.fulfill({ status: 200, headers: { 'content-type': 'text/javascript' }, body: 'window.WARMTH_NCM_PUBLIC_CONFIG = Object.freeze({ apiBase: location.origin + "/music", timeoutMs: 2500 });' }));
+  await ctx.route(/\/music\/api\//, async (route) => {
+    const u = new URL(route.request().url());
+    H.reqs.push(u.pathname + u.search);
+    if (H.hang) { H.waiting.push(route); return; }   // 不回應（等用戶端自己放棄）
+    const j = (o) => route.fulfill({ status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) });
+    if (u.pathname === '/music/api/chart') return j({ songs: NCM_PLAY.slice(0, 2) });
+    if (u.pathname === '/music/api/search') return j({ songs: NCM_PLAY });
+    return j({});
+  });
+  const fr = await page(p, 'Music.dc.html');
+  await fr.waitForSelector('.wos-ncm .nsrc', { timeout: 15000 });
+  const t0 = Date.now();
+  let card = null;
+  for (let i = 0; i < 40; i++) { card = await fr.evaluate(() => { const c = document.querySelector('.wos-ncm'); return { t: c.innerText, retry: !!c.querySelector('[data-n="retry"]') }; }); if (card.retry) break; await sleep(250); }
+  const waited = Date.now() - t0;
+  ok(H.reqs[0] === '/music/api/chart?limit=100', '設定指到同網域的 /music（自架伺服器的轉送）：請求就送到那裡', H.reqs);
+  ok(card.retry && /音樂來源暫時連不上/.test(card.t) && waited < 9000, '伺服器一直不回應：幾秒內就說「音樂來源暫時連不上」，留「重試」（不會一直載入中）', { card, waited });
+  const alive = await fr.evaluate(() => 1 + 1);
+  await fr.evaluate(() => WOS.instance().play(null)); await sleep(300);
+  const flash = await fr.evaluate(() => (WOS.instance().state.toast || {}).text || '');
+  ok(alive === 2 && /音樂來源暫時連不上，現在沒有歌可以放/.test(flash), '畫面沒卡住：按播放也說「音樂來源暫時連不上」', flash);
+  await shot(p, 'ncm-offline');
+  await wide(p, 'ncm-offline');
+  // 搜尋也一樣
+  await fr.click('.wos-ncm [data-n="retry"]').catch(() => null);
+  await sleep(3200);
+  const fakeView = await fr.evaluate(() => !!document.querySelector('.wos-ncm [data-n="retry"]'));
+  ok(fakeView, '重試時還是不回應：再一次說連不上、留著「重試」');
+  // 恢復了：按「重試」就有歌
+  H.hang = false;
+  H.waiting.splice(0).forEach((r) => r.abort().catch(() => null));
+  await fr.click('.wos-ncm [data-n="retry"]');
+  let n = 0;
+  for (let i = 0; i < 40; i++) { n = await fr.evaluate(() => (WOS.instance().ncmChart || []).length); if (n) break; await sleep(250); }
+  const after = await fr.evaluate(() => ({ err: WOS.instance().ncmErr, retry: !!document.querySelector('.wos-ncm [data-n="retry"]') }));
+  ok(n === 2 && !after.err && !after.retry, '伺服器回來了：按「重試」就載入熱歌榜，提示消失', { n, after });
+  ok(errs.filter((e) => !/AbortError|aborted/i.test(e)).length === 0, '這段沒有程式錯誤', errs);
+  await ctx.close();
+}
+
 // 只跑後面幾段時（VM_SKIPVOICE=1，開發用）：建好小夏、傳一則語音就好
 async function quickVoice(ctx0) {
   const { p } = ctx0;
@@ -690,7 +981,13 @@ async function quickVoice(ctx0) {
 }
 async function run() {
   unit();
+  await ncmUnit();
   await swUnit();
+  if (process.env.VM_ONLY === 'ncm') {   // 開發用：只跑網易雲用戶端
+    await ncmShared();
+    await ncmTimeout();
+    return;
+  }
   if (process.env.VM_ONLY === 'listen') {   // 開發用：只跑一起聽
     await listenDemo();
     await listenNoModel();
@@ -709,6 +1006,8 @@ async function run() {
   await c0.ctx.close();
   await listenNoModel();
   await listenDemo();
+  await ncmShared();
+  await ncmTimeout();
 }
 
 const chromium = await loadPlaywright();

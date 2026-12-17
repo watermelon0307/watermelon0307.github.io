@@ -523,6 +523,20 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 測試（CI 都會跑）：`node tools/check/dream-store.test.mjs`（77 項，node vm 跑真的 `os/dream-store.js`＋`os/dream.js`＋假 DOM）：第 41 個夢／第 401 句不刪、QuotaExceededError、讀不到不寫、壞 JSON 先備份、封存來回（兩邊有同一個 id 時兩份都留）、9 千字設定【分級】第一段、停真的中止（假 fetch 的 signal）、換一個回覆等待中舊的還在、連按兩下、示範不進記憶、刪除確認寫雲端。`node tools/check/dream.e2e.mjs`（136 項，真的瀏覽器，手機 390×844 和 iPad 820×1180，`DREAM_SHOTS=資料夾` 存截圖）：從畫面做第 41 個夢、提示、真的下載 JSON、封存與拿回、「■ 停」讓外殼收到的 signal 中止、刪除與回到夢裡的確認、上次醒來的小記、截掉設定的提示、每個畫面沒有左右捲動、按鈕至少 44px、字至少 11px。
 - **遷移**：沒有資料表變更；`warmth.dream.v1` 格式不變（只多了選填欄位 `alts`、`demo`、`wakes`、`other`），新 key `warmth.dream.archive.v1`、`warmth.dream.broken.v1`。**回滾**：還原程式即可，封存資料留著（舊程式不讀它，要拿回來只能用新版或手動搬）。**注意**：舊版 `save()` 會把超過 40 個夢、400 句的部分刪掉——已經存了超過 40 個夢的使用者，整個退版後第一次存檔就會丟資料；比較安全的退法是只退 `os/dream.js`／`os/dream.css`／`os/Dream.html`，保留新的 `os/dream-store.js`（舊畫面跟新的 store 一起也能用，只是存檔失敗時舊畫面不會提示）。
 
+## 7ae. 夢境和小劇場用 TA 綁定的模型（2026-12-17）
+
+- **以前**：夢境、小劇場呼叫 `/api/ai/design` 不帶角色，後端用 `A.llm.get()`（預設的 AI），角色設定裡「TA 用的模型」在夢裡、番外裡都沒用。
+- **後端 `POST /api/ai/design` 多一個選填欄位 `characterId`**（`index.app.js`，只動這條路由＋新函式 `ywDesignCid`／`ywDesignRoute`）：字串、1～64 字才收，`ywRoutingRole` 在這個身分的資料庫找得到才用 `A.llm.get({ characterId })`——跟聊天同一條路（綁定的服務和模型、會員只能用官方的 `ywOfficialPick`、新手教學角色、親情鎖的 `ywKinWrap`、國服的 `ywCnWrap`）。找不到（刪掉了、別的身分的、亂填的）就跟沒帶一樣用預設；沒帶時送給模型的選項一個字都沒變。計價不變：帶 `len` 才加 `ywK:'chat'`＋`ywLen`，所以綁定了餘溫官方就照聊天扣（每日額度／虹幣），綁定了自己的服務商就不扣，跟那位角色的聊天一樣；沒有另外的扣點。看圖（`image`）改看實際用的那個模型能不能看圖。
+- **回應多一個 `route`**（成功、502、504 都有）：`{ mode:'demo'|'official'|'own', provider, model, bound, honoured?, char?:'ok'|'gone', fallback?:{ why, provider, model } }`。`why`：`gone`（綁定的服務刪了）、`locked`（方案只能用餘溫官方）、`official`（官方自己安排模型）、`nokey`（綁定的服務沒填金鑰→示範）、`model`。`route.model` 一定是實際送出的那個。
+- **`GET /api/ai/design?characterId=`**：只回 `{ route }`，不叫模型、不計費。前端只在角色有 `data.model` 或 `data.sandbox` 時問（沒綁定＝預設的 AI，不用問），每次打開每位角色問一次，`wos:shown` 重讀 AI 設定時清掉。
+- **夢境**（`os/dream.js`）：`callAI(…, cid)`，回覆、換一個回覆、讓 AI 想三個、醒來小記都帶這場夢的 `d.cid`。示範模式、價格框（`costBox(l, what, c)`）、入夢按鈕的虹幣、醒來抽屜都照這位角色實際用的模型（`aiFor(cid)`）。綁定的用上了：價格框寫「跟聊天一樣，用 X 綁定的模型」；沒用上：設定頁多一張「X 綁定的模型沒用上」卡（寫原因、實際用哪個、去哪裡改），夢的開頭也一直寫著，第一次遇到再跳一次提示；角色刪掉了：舊的夢照常繼續，開頭寫「找不到這位角色」。
+- **小劇場**（`os/theater.js`）：只有一位角色時帶 `characterId`（寫、重新生成、續寫）；兩位以上用預設的 AI，畫面寫「幾位角色一起寫：用預設的 AI」（只在有人綁定了模型時出現）。舊的番外裡的角色刪掉了，重新生成照常（用預設、提示找不到這位角色）。
+- **之後的套件**（直播主持 RL1、電台旁白 F1／F2、筆記的 AI 批註 H4）：某位角色在說話的請求，`/api/ai/design` 的 body 加 `characterId: 角色 id`；要顯示價格就先 `GET /api/ai/design?characterId=` 看 `route.mode`，`route.fallback` 有值就照實寫。ANGEL 一次 tick 多位角色，維持現狀。
+- **行為改變**：新手教學角色（`data.sandbox`）的夢和番外現在跟 TA 的聊天一樣是示範（不連網、不計費），以前會用預設的 AI。
+- **已知（沒改，屬於聊天的模型選擇 `LdA.#select`）**：綁定的服務刪掉後，聊天（現在也包括夢境）會把綁定的「模型名稱」帶到預設服務上送出，預設服務多半不認得那個名字而報錯；畫面會照實寫「改用 預設服務・那個模型名稱」，錯誤也照實顯示。要修請在 `#select` 改（會影響聊天），另外開套件。
+- 測試（CI 都會跑）：`node tools/check/design-char.test.mjs`（61 項，node:sqlite＋vm 跑 index.app.js 裡真的路由、`LdA`、親情鎖：綁定的服務和模型、沒帶／找不到／SQL 字串／超長／非字串／空字串都用預設、計價標記兩邊一樣、刪掉的服務、沒金鑰、只能用官方、官方安排模型、新手教學、看圖、GET 不叫模型、角色刪掉、錯誤也帶 route）；`node tools/check/design-char.e2e.mjs`（94 項，真的外殼和頁內後端，只把服務商連線換成假的；手機 390×844、iPad 820×1180，`DESIGN_SHOTS=資料夾` 存截圖）。夢境原本的 `dream-store.test.mjs`、`dream.e2e.mjs` 照常全過。
+- **遷移**：沒有資料表、沒有新的 localStorage 鍵，存檔格式不變。**回滾**：還原 `index.app.js` 這條路由與兩個新函式、`os/dream.js`、`os/theater.js` 即可；舊的前端不帶 `characterId`、不問 GET，新的後端照舊用預設，兩邊可以分開退。
+
 ## 7v. 心情日曆存檔，聊天的心情月曆改讀真實快照（2026-12-17）
 
 - **你的心情會存起來**：新的 `os/mood-store.js`（`window.YWMoodStore`）存在 `localStorage warmth.mood.v1`＝`{v:1, days:{'YYYY-MM-DD':{mood:0–7, note, lock, at}}}`。依身分隔離（`yw-idn.js` 自動加前綴，小號是 `idn:<id>:warmth.mood.v1`），不在雲端存檔的排除清單裡，照常同步。最多 1500 天：滿了不再新增、照實說（統計頁也會寫），已經有的那天照樣能改、能刪（某一天的面板「刪除這天的紀錄」要按兩次）。整份讀不懂的舊資料先整份另存 `warmth.mood.v1.bak`；讀不懂的某幾天、不認得的欄位原樣留在存檔裡（在那天重新記時舊的收進 `replaced`）；空間不足時說原因、原本的不動。所有存取都包 try/catch。
@@ -547,6 +561,21 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - **後端**（`index.app.js` 的 `/api/listen/say`，只改這支）：多 `mode:'check'`（回 `{ ready, mock }`，不呼叫模型）和 `mode:'pick'`（`pickSong` 或 `cands`；候選時解析第一行的編號，沒編號就找回覆裡的歌名，都沒有回 `{ text:null, error }`）。計費照舊：`purpose:"chat"`、mock kind `chat`。注意：有模型時多了「TA 自己點歌」（一個房間一次）、「投票」（打開投票分頁才問）、「你點歌的回應」三種呼叫，算在原本這支的同一個類別。
 - **測試**：`PLAYWRIGHT_MODULE=… node tools/voice-music-test/voice-music.e2e.mjs`（整支 103 項，加進 `.github/workflows/check.yml`；只跑一起聽：`VM_ONLY=listen`）。新加三段：沒有模型（房間說話、點歌、放歌、投票、TA 點歌都沒有任何 TA 的話、畫面上沒有任何以前的固定句、「去設定 AI」真的打開 AI 設定、你點歌送的是 `mode:'pick'`、沒有任何模型呼叫）；假模型（開房、回覆、點歌、推薦、投票、換歌後每一句都標「AI 生成」，推薦附「加入佇列」，失敗顯示「TA 暫時無法回應」＋「再試一次」且按了會重送，結束後計時與提示清空）；設計稿模式（示範台詞都標「範例」）。截圖（390×844、820×1180：沒有模型、有模型、失敗，另有格子樣式、房間泡泡、播放器泡泡、示範）存到 `VM_SHOTS=資料夾`。
 - **遷移**：沒有（沒有資料表、沒有新的 localStorage 鍵）。**回滾**：還原這個提交即可；舊程式不送 `check`／`pick`，後端多的兩種 mode 不會被用到。
+
+## 7ad. 共用的網易雲用戶端：連不上照實說、放不了只給歌名（2026-12-17）
+
+- **新檔 `os/ncm-client.js`**（`window.YWNcmClient`；頁面裡還沒有 `YWNcm` 時也叫 `window.YWNcm`）：`call(路徑, 查詢, { timeout, signal })`、`search`、`playurl`、`lyric`、`health`、`getAuth`／`setAuth`、`onAuthInvalid`、`songUrl`（「在網易雲打開」的連結）、`abortAll`。以前這些只寫在 `os/adapters.js` 音樂 adapter 的 `call()` 裡；現在 adapter 的 `call()` 只是轉給它（`inst._ncm.call` 照舊給 music-3d.js、music-lyrics.js 用），請求一模一樣（e2e 用同一支測試在改之前的版本上跑過：開頁只問 `/api/chart?limit=100`、搜尋 `/api/search?q=…&limit=20`、點歌 `/api/playurl?id=…` 和 `/api/lyric?id=…`）。**注意**：外殼那一層的 `window.YWNcm` 是 `yw-ncm.js` 的「WARMTH 一起聽」浮動面板，是另一個東西；os/ 裡的頁面請用 `YWNcmClient`，不會互相蓋掉。
+- **位址**照舊讀 `ncm_web/public-config.js`（相對這支檔案載入）：github.io 連擁有者家裡那台；自架伺服器（`deploy/server`）回自己的 public-config.js、改走同網域 `/music` 轉送（中國大陸走的就是這條），兩條都有測試。設定可以多一個 `timeoutMs`（預設 15 秒，1–120 秒）。設定檔載不到不會打到 App 自己的 `/api`，直接說連不上，過 10 秒的下一次呼叫再載。
+- **錯誤**一律分類（`err.kind`）：`offline`（連不上、逾時、回應不是 JSON、502/503/504 沒說明，訊息以「音樂來源暫時連不上」開頭）、`busy`（429，照伺服器的話說）、`http`（伺服器回的錯誤，status 照實，掃碼的「伺服器是舊版」還是靠 404）、`abort`（取消，不顯示）。以前回應不是 JSON 會變成空結果，畫面說「找不到這首」；現在說連不上。
+- **登入**：通行證只放在 `X-NCM-Auth` 標頭（不在網址、不印 console、不在錯誤訊息），`health()` 不帶；伺服器說 `authInvalid` 就清掉並通知 adapter（當作沒登入）。切換帳號／身分（`yw:owner-leaving`）時還在路上的請求全部取消、之後不再寫 `warmth.ncm.auth`（掃碼結果不會寫進下一個身分），`YWIdn.isCurrent()` 為 false 也不寫。掃碼登入、VIP 試聽判斷、`warmth.ncm.auth` 的寫入流程沒改（e2e 走了一次掃碼）。
+- **音樂 App**（`os/adapters.js` 音樂 adapter）：
+  - 熱歌榜載不到：卡片寫「音樂來源暫時連不上：…」＋「重試」；伺服器忙寫「音樂伺服器忙…」；伺服器回錯誤照說。連不上時按播放也是「音樂來源暫時連不上，現在沒有歌可以放」。（`Music.dc.html` 主卡上原本的「連不上音樂伺服器」字樣這包沒動：那一頁同時有別的包在改。）
+  - **放不了的歌**（伺服器沒給播放地址、標著無版權、一直放不出來）：畫面下方一張提示寫《歌名》· 歌手、原因，按鈕「在網易雲打開」（`https://music.163.com/song?id=…`，新分頁），✕ 關掉（20 秒自己收）。停在那首，**不換成別首**；一起聽房間照舊照佇列放下一首（佇列裡本來就有的歌），提示也說「一起聽照佇列放下一首」。樣式用 `--wk-surface-solid`／`--wk-btn` 這些主題變數，換主題跟著換。
+  - 搜尋又搜一次：上一次還沒回來的直接取消。
+  - **順便修的舊問題**：停在一首拿不到播放地址（或連不上、429）的歌上時，`step()` 每 0.25 秒就再要一次播放地址，一直打伺服器直到被擋成「太頻繁」；預先拿下一首的地址失敗也是每 0.25 秒重問。現在停著的時候不重問（`failFor`），等你按播放才再試；預先拿失敗一分鐘內不再問（`preFail`）。
+- **ANGEL.NET**（`os/Angel.html`）載入 `ncm-client.js`，載入時不連網，之後的電台、音樂房直接用。`Music.dc.html` 只多一行 `<script src="ncm-client.js">`（在 adapters.js 前；沒有的話 adapter 自己補載）。沒加進 sw.js（離線測試不需要；音樂本來就要連網）。
+- **測試**：`PLAYWRIGHT_MODULE=… node tools/voice-music-test/voice-music.e2e.mjs`（已在 check.yml；只跑這段：`VM_ONLY=ncm`）。新加：用戶端的純邏輯（Node 裡跑，不連網：位址、/music 轉送、逾時、取消、429、不是 JSON、502、通行證失效與不外洩、health、切換身分、設定載不到、不蓋掉外殼的 YWNcm）；音樂 App（請求和以前一樣、放不了的歌只給歌名＋「在網易雲打開」且不換歌、不會連續重問、429 照實說、通行證在標頭且失效就清掉、掃碼登入照舊、ANGEL 頁面有同一個用戶端）；伺服器不回應（幾秒內說「音樂來源暫時連不上」、不卡住、恢復後重試就好）。截圖 390×844、820×1180。
+- **遷移**：沒有（沒有資料表、沒有新的 localStorage 鍵；`warmth.ncm.auth` 照舊）。**回滾**：還原這個提交即可（刪掉 `os/ncm-client.js`、兩個 html 各一行的 script，adapter 回到自己的 `call()`）。
 
 ## 7y. 共用的行事曆 GET /api/life/calendar，訂閱的 .ics 就是它的一段（2026-12-17）
 
@@ -595,6 +624,17 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 測試（都在 check.yml）：`PLAYWRIGHT_MODULE=… node tools/perf-test/notes-pages.e2e.mjs`（新的 samples 段：390×844，`NOTE_SHOTS=資料夾` 時另跑 820×1180 並存截圖。範例都標「範例」、橫幅數字、自己的和改過的留著、自己建立的角色只有閱讀、強制設成可批註也不產生批註、清除後只剩你的、復原、手帳翻開不算改、清除只剩你的兩本、沒有播放紀錄時手帳和短信是空狀態、在真的「音樂」頁 `play()` 一首歌和暫停後 `warmth.np` 有寫、手帳和短信列出那首歌並能貼上／傳出）。`PLAYWRIGHT_MODULE=… node tools/perf-test/home-clock.e2e.mjs`（第 8 段：沈硯有台詞＋「範例」、日光沒有台詞、名字是「你設的鬧鐘 · …」、頁首按鈕在響鈴畫面底下；`CLOCK_SHOTS=資料夾` 存 ring-demo／ring-own 截圖）。
 - **遷移**：沒有資料表變更；`warmth.notes` 的筆記／資料夾／標籤、`warmth.diary` 的手帳多選填欄位 `sample`，兩個 key 多 `sampleV`；舊資料第一次讀取時補記號（只補沒動過的）。`warmth.np` 格式不變，只是現在真的會寫。**回滾**：還原程式即可；舊程式忽略 `sample`／`sampleV`（範例就不再標示、不能一鍵清除），`warmth.np` 回到不會更新。
 - 沒做／已知：其他頁在 `os/demo-chars.js` 裡替自己建立的角色準備的固定句子（相簿回覆「看到了，拍得很好。」、衣櫥、工作室的填充句）還在，沒標「範例」；備忘錄示範角色的「正在看」仍是模擬的；舊資料裡被打開過或改過的範例不會補記號，只能自己刪。
+
+## 7ac. 手機寬度（<640）的多工切換器與工作區（2026-12-17）
+
+- **打開方式**：手機寬度時，長按 Home 條 0.42 秒（按 0.14 秒起 Home 條會變長變亮，提示「按住了」；手指往上推 6px 或往旁邊 10px 就取消，照舊是回主畫面／不動），或點 Home 條右邊的「最近」小鍵（開著＋背景保留的 App 有 2 個以上才出現，上面寫數字）。小鍵觸控範圍 44×44，上半截蓋到 App 底部時，點在 App 自己的按鈕、輸入框上照舊交給 App；從小鍵上往上推一樣是回主畫面。`WarmthOS.switcher()` 也能打開（寬螢幕回 `false`）。
+- **介面**：新檔 `os/app-switcher.js`（`window.WarmthSwitcher`，手機上閒置時才載，平板、電腦不載），樣式在 `warmth-os.css`「手機多工切換器」一段。卡片＝`wins.slice(1)`＋`warm`（背景保留），最近用的在前（`markTop` 記 `usedAt`）；名字一律 `nameOf`（主畫面改過的名字也算，和 7q／87 的共用名稱同一個來源），縮圖是主畫面那顆圖示的圖形與漸層（換成照片的圖示也照用），讀不到就用開啟畫面的顏色。狀態寫在卡片上：目前畫面／開著／背景保留中／已暫停，打開時重新載入。
+- **操作**：點卡片＝切換，狀態保留（開著的走 `switchRecent`；背景保留的直接接回來，原本最上面那個能保留就放進背景）。卡片往上滑（明確往上才算，左右交給捲動）或點 × 關閉；關之前先問那一頁：`beforeunload` 會擋下來的（備忘錄、圖示工作室、背景工作室、流程工作室有沒存好的內容）或 `__wosKeep()` 還在背景工作（放歌）時，卡片上出現「仍要關閉／先不要，回去存好（讓它繼續）」。全部關掉顯示「沒有開著的 App」。鍵盤：左右鍵換卡、Delete 關、Esc 收起。返回（iOS 左緣滑回、Android 返回鍵）在切換器開著時只收起切換器。系統「減少動態」或 App 的減少動態設定開著時，沒有任何動畫。
+- **不蓋住靈動島**：用一般的 `dialog.show()` 疊在視窗層裡（z-index 9000，靈動島 10039 以上），切換器開著時底下的 `.wos-win` 暫時 `inert`，收起時還原；來電時外殼 `hide()` 會先收起切換器。
+- **工作區**：切換器下方列出工作區，清單和寬螢幕布局對話框（◫）同一份——`desktopControls` 的讀法抽成 `loadDesktops(owner, alive)` 兩邊共用，名稱就是存檔的名稱（`warmth.local.workspace.<帳號>.<名稱>`）。手機上 `restoreDesktop` 走 `restorePhone`：只打開主視窗，其他 App 在背景保留的名額內先載好放進背景（不擠掉你原本留著的），放不進去的在提示裡寫出來；不分割畫面、不改工作區範本。寬螢幕的虛擬桌面（`YWPreferences.desktopNames`）手機上不顯示。
+- **寬度 ≥640 完全不變**：Home 條不接長按、小鍵不顯示、不載 `app-switcher.js`；820×1180 截圖與改前逐像素相同（只有時鐘指針不同）。轉成寬螢幕時切換器自動收起。
+- 測試：`PLAYWRIGHT_MODULE=… node tools/perf-test/windows.e2e.mjs` 後段（寬螢幕長按 Home 條不打開、不載切換器；390×844 觸控：小鍵與數字、長按打開 3 張卡、名字、44px、沒有橫向捲動、點卡片回去狀態還在、往上滑關閉、橫滑不關、沒存好先問、Esc、只剩一個 App 小鍵消失、點 Home 條照舊點穿、返回只收起切換器、左緣返回與往上推回主畫面照舊、全部關掉的空狀態、手機打開工作區、減少動態沒有動畫、從小鍵往上推回主畫面）。`check.yml` 加了 `node --check os/app-switcher.js`。
+- 遷移：沒有新的儲存、沒有資料表。`sw.js` 的預先快取（`SHELL_LIST`、`REOPEN`）加了 `os/app-switcher.js`，版本號沒動。回滾：還原這次提交（`warmth-os.js`、`warmth-os.css`、刪掉 `os/app-switcher.js` 和 `sw.js` 那兩筆），沒有資料要清。
 
 ## 8. localStorage 一覽
 

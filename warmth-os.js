@@ -490,6 +490,9 @@
     hs.setProperty("--wos-w", g.w + "px"); hs.setProperty("--wos-s", String(g.s));
 
     wins.forEach(sizeWin);
+    // 轉成寬螢幕（平板橫放、分割畫面拉寬）：手機的多工切換器收起來，「最近」小鍵也跟著藏起來
+    if (switcherOpen() && !phoneWide()) switcherUI.close(true);
+    recentsChanged();
   }
 
   function build() {
@@ -1240,7 +1243,7 @@
     try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:park")); } catch { /* 略過 */ }   // 讓畫面停掉還在播的聲音
     warm.delete(w.page); warm.set(w.page, w);
     clearTimeout(w.warmT);
-    const expire = () => { if (warm.get(w.page) !== w) return; if (keepsAlive(w)) { w.warmT = setTimeout(expire, 60000); return; } warm.delete(w.page); removeWin(w); };
+    const expire = () => { if (warm.get(w.page) !== w) return; if (keepsAlive(w)) { w.warmT = setTimeout(expire, 60000); return; } warm.delete(w.page); removeWin(w); recentsChanged(); };
     w.warmT = setTimeout(expire, 240000);
     // 太多留著的畫面：先收最久沒用的，但正在背景放歌的（一起聽）不收，歌才不會斷
     const cap = window.WarmthFluid?.config.mode === "eco" ? 1 : WARM_MAX;
@@ -1249,6 +1252,7 @@
       if (k == null) break;
       const v = warm.get(k); warm.delete(k); removeWin(v);
     }
+    recentsChanged();
   }
   // 畫面自己說「我在背景還有事（例如正在放歌）」：window.__wosKeep() 回 true 就先不收
   function keepsAlive(w) { try { const f = w && !w.unloaded && w.frame.contentWindow; return !!(f && typeof f.__wosKeep === "function" && f.__wosKeep()); } catch { return false; } }
@@ -1391,6 +1395,9 @@
       labelWindow(w);
       w.el.style.zIndex=String(w.el.classList.contains('wos-pinned')?wins.length+1:i+1);
     });
+    const front=topW();
+    if(front)front.usedAt=Date.now();   // 手機多工切換器依最近使用的時間排卡片
+    recentsChanged();
     rememberDesktop();
     syncDream();
     try { window.WarmthIsland && window.WarmthIsland.refresh(); } catch { /* 略過 */ }   // 換畫面：靈動島重新判斷要不要顯示（例如回到時鐘時藏起計時器）
@@ -1646,6 +1653,8 @@
     return {items:restored,mode,active:focus.win,activePage:active,persistent:true};
   }
   async function restoreDesktop(state){
+    // 手機寬度（<640）沒有分割畫面：只打開工作區的主視窗，其他 App 放進背景，從多工切換器回去。
+    if(!busy&&visible&&layer.clientWidth<640)return restorePhone(state);
     if(busy||layer.clientWidth<640||layer.clientHeight<340)return false;
     for(const item of state.items){
       if(item.win)continue;
@@ -1802,11 +1811,11 @@
     };
     group.append(bar,edit);
   }
-  function desktopControls(dialog){
-    const owner=desktopOwner();
+  // 工作區清單只有這一個讀法：布局對話框（≥640）和手機的多工切換器顯示同一份名稱與內容。
+  function loadDesktops(owner,alive=win=>wins.includes(win)){
     const prefix=owner?'warmth.local.workspace.'+encodeURIComponent(owner)+'.':desktopPrefix;
     for(const [name,state] of desktops){
-      if(state.owner!==owner||state.persistent||state.items.some(item=>!wins.includes(item.win)))desktops.delete(name);
+      if(state.owner!==owner||state.persistent||state.items.some(item=>!alive(item.win)))desktops.delete(name);
     }
     try{
       for(const key of window.YWIdn?.keys?.() || Object.keys(localStorage)){
@@ -1823,6 +1832,11 @@
     }catch{
       // 停用儲存時仍可使用暫存工作區。
     }
+    return prefix;
+  }
+  function desktopControls(dialog){
+    const owner=desktopOwner();
+    const prefix=loadDesktops(owner);
     const group=document.createElement('details');
     group.innerHTML='<summary>工作區</summary><form><input required maxlength="32" aria-label="工作區名稱" placeholder="工作區名稱"><label><input type="checkbox">在此瀏覽器保留範本與位置</label><button>儲存目前布局</button></form>';
     virtualDesktopControls(dialog,group);
@@ -2037,6 +2051,207 @@
     });
     w.el.append(button);
   }
+  // ---------- 手機（寬度 <640）的多工切換器：長按 Home 條，或點 Home 條右邊的「最近」小鍵 ----------
+  // 介面與手勢在 os/app-switcher.js（window.WarmthSwitcher）；這裡只提供視窗資料和切換、關閉、工作區的動作。
+  // 卡片＝開著的視窗（wins.slice(1)）＋背景保留的視窗（warm）；名字一律用 nameOf（主畫面改過的名字也算），縮圖是 App 圖示和底色。
+  // 寬度 ≥640 完全不經過這裡：Home 條不接長按、「最近」小鍵不顯示，布局與工作區照舊用 ◫。
+  const phoneWide = () => !!layer && layer.clientWidth < 640;
+  const HOLD_MS = 420;   // 長按多久打開（比 iOS 的長按選單短一點，比一般點一下長很多）
+  let switcherLoad = null, switcherUI = null, recentsQueued = false, phoneSkipped = [];
+  function loadSwitcher() {
+    if (window.WarmthSwitcher) return Promise.resolve(window.WarmthSwitcher);
+    if (switcherLoad) return switcherLoad;
+    switcherLoad = new Promise((ok) => {
+      const s = document.createElement("script");
+      s.src = OS_BASE + "app-switcher.js";
+      s.async = true;
+      s.onload = () => ok(window.WarmthSwitcher || null);
+      s.onerror = () => { s.remove(); switcherLoad = null; ok(null); };
+      document.head.appendChild(s);
+    });
+    return switcherLoad;
+  }
+  const switcherOpen = () => !!switcherUI?.isOpen();
+  function recentsChanged() {
+    if (recentsQueued) return;
+    recentsQueued = true;
+    queueMicrotask(() => { recentsQueued = false; syncRecents(); });
+  }
+  // 「最近」小鍵：手機寬度、有 2 個以上 App（開著＋背景保留）時才出現在最上面那個視窗的 Home 條右邊
+  function syncRecents() {
+    const n = wins.length - 1 + warm.size, phone = phoneWide(), on = phone && n >= 2;
+    for (const w of wins) {
+      if (!w.recents) continue;
+      w.recents.hidden = !on;
+      w.recents.querySelector("b").textContent = String(n);
+      w.recents.setAttribute("aria-label", "多工切換：最近使用的 " + n + " 個 App");
+      w.homebar?.setAttribute("aria-label", phone ? "回主畫面（點一下或往上滑；長按看最近使用的 App）" : "回主畫面（點一下或往上滑）");
+    }
+  }
+  const swIds = new WeakMap();
+  let swSeq = 0;
+  const swId = (w) => { let id = swIds.get(w); if (!id) { id = "w" + (++swSeq); swIds.set(w, id); } return id; };
+  function recentWindows() {
+    const front = topW(), list = wins.slice(1);
+    for (const w of warm.values()) if (!list.includes(w)) list.push(w);
+    return list.sort((a, b) => (b === front) - (a === front) || (b.usedAt || 0) - (a.usedAt || 0));
+  }
+  const byId = (id) => recentWindows().find((w) => swIds.get(w) === id) || null;
+  const COLOR = /^(#[0-9a-f]{3,8}|rgba?\([\d.,\s%]+\))$/i, PATH = /^[MmLlHhVvCcSsQqTtAaZz0-9.,\s-]+$/;
+  // 縮圖：主畫面那顆圖示的圖形與漸層（改過的照片圖示也照用），沒有就用開啟畫面的底色與圖形
+  function appLook(page) {
+    const L = LAUNCH[page] || {}, look = { a: L.a || "", b: L.b || "", d: L.d || "", img: "" };
+    try {
+      const doc = wins[0]?.frame.contentDocument;
+      const files = [pageFile(page), ...Object.keys(MERGED).filter((k) => MERGED[k][0] === page).map(pageFile)];
+      let tile = null;
+      for (const a of doc ? doc.querySelectorAll("a.app[href]") : []) {
+        if (files.includes((a.getAttribute("href") || "").split(/[?#]/)[0]) && (tile = a.querySelector(".tile"))) break;
+      }
+      const pic = tile?.querySelector(".tpic"), bg = pic ? doc.defaultView.getComputedStyle(pic).backgroundImage : "";
+      if (bg && bg !== "none" && /^url\(/.test(bg)) look.img = bg;
+      const svg = tile?.querySelector("svg"), ref = svg && /url\(["']?#([\w-]+)/.exec(svg.getAttribute("stroke") || "");
+      const d = ref && svg.querySelector("path")?.getAttribute("d");
+      if (d && PATH.test(d)) {
+        look.d = d;
+        const stops = doc.getElementById(ref[1])?.querySelectorAll("stop") || [];
+        const a = stops[0]?.getAttribute("stop-color"), b = stops[stops.length - 1]?.getAttribute("stop-color");
+        if (stops.length > 1 && COLOR.test(a) && COLOR.test(b)) { look.a = a; look.b = b; }
+      }
+    } catch { /* 主畫面還沒好：用開啟畫面的顏色 */ }
+    return look;
+  }
+  function windowState(w) {
+    if (w === topW()) return "current";
+    if (warm.get(w.page) === w) return "warm";
+    return w.unloaded ? "paused" : "open";
+  }
+  function switcherEntries() {
+    return recentWindows().map((w) => ({ id: swId(w), page: w.page, name: nameOf(w.page), state: windowState(w), look: appLook(w.page) }));
+  }
+  // 點卡片：開著的視窗用 switchRecent 換到最上面；背景保留的直接接回來（不重新載入）。
+  // 背景的換上來時，原本最上面那個能保留就也放進背景（狀態留著）；不能保留的（遊戲、3D、還沒載好）留在視窗堆疊裡，不會被關掉。
+  function switchTo(id) {
+    const w = byId(id);
+    if (!w || busy || !visible) return false;
+    if (w === topW()) return true;
+    if (wins.includes(w)) { switchRecent(w); return topW() === w; }
+    const cur = topW(), got = unpark(w.page, w.url);
+    if (!got) return false;
+    setCover(got, false);
+    got.el.classList.remove("hid", "pre");
+    const replace = cur !== wins[0] && cur.ready && !cur.unloaded && !NO_WARM.has(cur.page);
+    if (replace) wins[wins.length - 1] = got; else wins.push(got);
+    resetWin(got); showWin(got);
+    if (replace) park(cur); else hideWin(cur);
+    markTop(); relabel();
+    if (!replace) pushHistory();
+    trimDeep();
+    return true;
+  }
+  // 關掉前先問那一頁：還有沒存好的內容（beforeunload 會擋下來的）或還在背景工作（例如正在放歌）
+  function unsavedOf(id) {
+    const w = byId(id);
+    if (!w || !w.ready || w.unloaded) return "";
+    try {
+      const f = w.frame.contentWindow, ev = new f.Event("beforeunload", { cancelable: true });
+      f.dispatchEvent(ev);
+      if (ev.defaultPrevented) return "draft";
+    } catch { /* 讀不到就當沒有 */ }
+    return keepsAlive(w) ? "busy" : "";
+  }
+  function closeById(id) {
+    const w = byId(id);
+    if (!w || busy) return false;
+    if (warm.get(w.page) === w) {
+      warm.delete(w.page); clearTimeout(w.warmT); removeWin(w); recentsChanged();
+      return true;
+    }
+    const i = wins.indexOf(w);
+    if (i < 1) return false;
+    const front = w === topW();
+    wins.splice(i, 1);
+    removeWin(w);
+    if (front) { const next = topW(); wake(next); resetWin(next); showWin(next); }
+    markTop(); relabel(); syncHistory();
+    return true;
+  }
+  // 手機的工作區清單：和布局對話框同一份（loadDesktops），背景保留中的視窗也算還開著
+  const liveWin = (w) => !!w && (wins.includes(w) || warm.get(w.page) === w);
+  function phoneDesktops() {
+    loadDesktops(desktopOwner(), liveWin);
+    const openable = (p) => !!p && (wins.some((w) => w.page === p) || warm.has(p) || desktopApps.has(p));
+    return [...desktops].map(([name, state]) => ({
+      name, saved: !!state.persistent,
+      apps: state.items.map((i) => nameOf(i.page || i.win?.page)),
+      ready: openable(state.persistent ? state.activePage : state.active?.page),
+    }));
+  }
+  async function openDesktopPhone(name) {
+    const owner = desktopOwner();
+    loadDesktops(owner, liveWin);
+    const state = desktops.get(name);
+    if (!state || state.owner !== owner) return { ok: false, text: "找不到這個工作區，可能已經被移除" };
+    const ok = await restoreDesktop(state);
+    if (!ok) return { ok: false, text: "工作區沒有打開：請先回到主畫面再試一次" };
+    const skipped = phoneSkipped.splice(0);
+    return { ok: true, text: skipped.length ? "已打開「" + name + "」；" + skipped.join("、") + " 這次沒放進背景（手機一次能保留的 App 有限），需要時從主畫面打開" : "已打開「" + name + "」，其他 App 在多工切換器裡" };
+  }
+  // 工作區在手機上：只打開主視窗，其他 App 盡量放進背景保留（不擠掉你原本留著的 App），從多工切換器回去
+  async function restorePhone(state) {
+    const pageOf = (i) => i.page || i.win?.page;
+    const activePage = state.persistent ? state.activePage : state.active?.page;
+    const focus = state.items.find((i) => pageOf(i) === activePage) || state.items[0];
+    const page = focus && pageOf(focus);
+    if (!page) return false;
+    phoneSkipped = [];
+    const open = wins.slice(1).find((w) => w === focus.win) || wins.slice(1).find((w) => w.page === page);
+    if (open) switchRecent(open);
+    else {
+      const kept = warm.get(page);
+      if (!kept && !desktopApps.has(page)) return false;
+      await push(page, kept ? kept.url : urlOf(page));
+    }
+    if (topW()?.page !== page) return false;
+    for (const item of state.items) {
+      const p = pageOf(item);
+      if (!p || p === page || wins.some((w) => w.page === p) || warm.has(p)) continue;
+      if (!desktopApps.has(p) || !(await preloadWarm(p))) phoneSkipped.push(nameOf(p));
+    }
+    return true;
+  }
+  async function preloadWarm(page) {
+    const cap = () => (window.WarmthFluid?.config.mode === "eco" ? 1 : WARM_MAX);
+    if (warm.size >= cap() || NO_WARM.has(page) || !visible) return false;
+    const w = makeWin(page, urlOf(page));
+    w.usedAt = 0;
+    w.el.classList.add("hid");
+    layer.appendChild(w.el);
+    hideWin(w);
+    const ok = await waitReady(w, 8000);
+    if (!ok || !visible || wins.some((x) => x.page === page) || warm.has(page) || warm.size >= cap()) { removeWin(w); return false; }
+    park(w);
+    return warm.get(page) === w;
+  }
+  async function openSwitcher(from) {
+    if (!visible || busy || !phoneWide() || switcherOpen()) return false;
+    const ui = await loadSwitcher();
+    if (!ui) { toast("多工切換器沒有載入，請確認網路後再試一次"); return false; }
+    if (!visible || busy || !phoneWide() || ui.isOpen()) return false;
+    switcherUI = ui;
+    ui.open({
+      host: layer, from, entries: switcherEntries, activate: switchTo, close: closeById, unsaved: unsavedOf,
+      workspaces: phoneDesktops, openWorkspace: openDesktopPhone, home, reduced, busy: () => busy > 0,
+      toast: (msg) => setTimeout(() => toast(msg), 60),
+    });
+    return true;
+  }
+  // 手機上用得到才先載介面（第一次長按就不用等網路）；平板、電腦不載
+  function warmSwitcher() {
+    if (!phoneWide() || window.WarmthSwitcher || switcherLoad) return;
+    const go = () => { if (phoneWide()) loadSwitcher(); };
+    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 2500);
+  }
   function chrome(w) {
     tileButton(w);
     const crumb = document.createElement("button");
@@ -2054,9 +2269,46 @@
     const edge = document.createElement("div");
     edge.className = "wos-edge";
     edge.setAttribute("aria-hidden", "true");
-    w.el.append(crumb, bar, edge);
+    // 手機寬度、有 2 個以上 App 時，Home 條右邊多一顆「最近」小鍵（看得到的多工切換入口；長按 Home 條也可以）
+    const recents = document.createElement("button");
+    recents.type = "button";
+    recents.className = "wos-recents";
+    recents.hidden = true;
+    recents.innerHTML = '<span aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="6.5" y="3" width="10.5" height="12" rx="2.6"/><path d="M3.5 6.8v7.6A2.6 2.6 0 0 0 6.1 17h7.1"/></svg><b>0</b></span>';
+    recents.addEventListener("click", (e) => recentsTap(w, e));
+    w.el.append(crumb, bar, edge, recents);
     w.crumb = crumb;
+    w.homebar = bar;
+    w.recents = recents;
     gestures(w, edge, bar);
+    recentsChanged();
+  }
+  // 小鍵的觸控範圍是 44×44，上半截會蓋到 App 底部一點點：點在 App 的按鈕、輸入框上時照舊交給 App，點在小鍵本身才打開
+  function recentsTap(w, e) {
+    if (busy || w !== topW() || w.recents.dataset.swiped) return;
+    if (e.detail > 0 && e.clientX != null) {
+      const pill = w.recents.firstChild.getBoundingClientRect();
+      const onPill = e.clientX >= pill.left - 6 && e.clientX <= pill.right + 6 && e.clientY >= pill.top - 8 && e.clientY <= pill.bottom + 8;
+      if (!onPill && appTarget(w, e.clientX, e.clientY)) { tapThrough(w, e.clientX, e.clientY); return; }
+    }
+    openSwitcher("button");
+  }
+  // 這一點底下（包含聊天裡的內層頁面）是不是 App 自己可以點的東西
+  function appTarget(w, cx, cy) {
+    try {
+      let f = w.frame, x = cx, y = cy;
+      for (let n = 0; n < 3 && f; n++) {
+        const r = f.getBoundingClientRect(), d = f.contentDocument;
+        if (!d || !r.width || !r.height) return null;
+        x = (x - r.left - (f.clientLeft || 0)) * ((f.clientWidth || r.width) / r.width);
+        y = (y - r.top - (f.clientTop || 0)) * ((f.clientHeight || r.height) / r.height);
+        const el = d.elementFromPoint(x, y);
+        if (!el) return null;
+        if (el.tagName === "IFRAME") { f = el; continue; }
+        return el.closest("button,a[href],input,textarea,select,label,[role=button],[role=tab],[onclick],[contenteditable=true],[contenteditable='']");
+      }
+    } catch { /* 讀不到就交給小鍵 */ }
+    return null;
   }
   function resetCrumb(w) {
     w.childOpen = w.sub = w.needCrumb = w.clash = false;
@@ -2409,6 +2661,8 @@
     if (ignorePop > 0) { ignorePop--; return; }
     if (!visible || !booted || wins.length < 2) return;
     const d = e.state && typeof e.state.wos === "number" ? e.state.wos : 0;
+    // 多工切換器開著時，返回（iOS 左緣滑回、Android 返回鍵）只收起切換器，不退出 App
+    if (switcherOpen()) { switcherUI.close(true); if (d === wins.length - 2) { pushHistory(); return; } }
     // 手機／瀏覽器的返回鍵只退一格時，跟外殼的返回一樣先問畫面：有疊開的一層（聊天的表情面板…）就先收起來，補回剛被退掉的那格歷史
     if (d === wins.length - 2 && !busy) { try { const tw = topWin(); if (tw && tw.WOS && tw.WOS.handleBack && tw.WOS.handleBack()) { pushHistory(); return; } } catch { /* 略過 */ } }
     // iOS 的左滑返回自己會播一段動畫，這裡就直接切；其他平台（Android 返回鍵）播正常的返回動畫
@@ -2464,23 +2718,39 @@
     edge.addEventListener("lostpointercapture", up);
 
     let h = null;
+    // 手機寬度：按住不動 0.42 秒＝打開多工切換器。手指一往上推（6px）就是原本的回主畫面，往旁邊滑或放開就取消，不影響點一下
+    const stopHold = (s) => { if (!s) return; clearTimeout(s.hold); clearTimeout(s.hint); bar.classList.remove("wos-hold"); };
     bar.addEventListener("pointerdown", (e) => {
       if (e.pointerType !== "mouse") e.preventDefault();   // 觸控：Home 條不要搶走焦點（點穿下去的輸入框才叫得出鍵盤）
       if (h || busy || w !== topW()) return;
-      h = { id: e.pointerId, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false };
+      h = { id: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false };
       try { bar.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
+      if (phoneWide() && (e.pointerType !== "mouse" || e.button === 0)) {
+        const s = h;
+        s.hint = setTimeout(() => { if (h === s && !s.on) bar.classList.add("wos-hold"); }, 140);
+        s.hold = setTimeout(() => {
+          if (h !== s || s.on || busy) return;
+          h = null;
+          stopHold(s);
+          try { bar.releasePointerCapture(s.id); } catch { /* 略過 */ }
+          try { navigator.vibrate?.(8); } catch { /* 不支援震動 */ }
+          openSwitcher("hold");
+        }, HOLD_MS);
+      }
     });
     bar.addEventListener("pointermove", (e) => {
       if (!h || e.pointerId !== h.id) return;
       const dt = Math.max(8, e.timeStamp - h.t);
       h.v = h.v * 0.5 + ((h.y - e.clientY) / dt) * 0.5; h.y = e.clientY; h.t = e.timeStamp;
       const dy = Math.max(0, h.y0 - e.clientY);
+      if (h.hold && (dy >= 6 || Math.abs(e.clientX - h.x0) > 10)) { stopHold(h); h.hold = 0; }
       if (!h.on) { if (dy < 6) return; h.on = liftStart(w); if (!h.on) { h = null; return; } }
       queueMove(h, liftMove, dy);
     });
     bar.addEventListener("pointerup", (e) => {
       if (!h || e.pointerId !== h.id) return;
       const s = h; h = null;
+      stopHold(s);
       if (s.on) { finishMove(s, liftMove); liftEnd(Math.max(0, s.y0 - e.clientY), e.timeStamp - s.t < 100 ? s.v : 0); return; }
       // 手指點一下（沒往上推）：Home 條蓋在畫面最底下，常常剛好壓在輸入框、送出鍵上——
       // 以前點一下就回主畫面，在聊天點輸入框準備打字會整個退回桌面。現在觸控的點一下交給底下的東西，往上推才回主畫面；滑鼠點照舊
@@ -2489,10 +2759,49 @@
     const cancelLift = (e) => {
       if (!h || e.pointerId !== h.id) return;
       const s = h; h = null;
+      stopHold(s);
       if (s.on) { finishMove(s, liftMove); liftEnd(0, 0); }
     };
     bar.addEventListener("pointercancel", cancelLift);
     bar.addEventListener("lostpointercapture", cancelLift);
+    // 多工小鍵就在 Home 條旁邊：從它身上往上推，一樣是回主畫面（不會因為手指偏了一點就沒反應）；推過之後那一下不算點擊
+    const chip = w.recents;
+    let c = null;
+    if (chip) {
+      chip.addEventListener("pointerdown", (e) => {
+        if (c?.on) return;
+        c = null;   // 上一次沒收到放開（手指滑出去）也不卡住
+        if (busy || w !== topW() || e.pointerType === "mouse") return;
+        c = { id: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false };
+      });
+      chip.addEventListener("pointermove", (e) => {
+        if (!c || e.pointerId !== c.id) return;
+        const dt = Math.max(8, e.timeStamp - c.t);
+        c.v = c.v * 0.5 + ((c.y - e.clientY) / dt) * 0.5; c.y = e.clientY; c.t = e.timeStamp;
+        const dy = Math.max(0, c.y0 - e.clientY);
+        if (!c.on) {
+          if (dy < 8 || dy < Math.abs(e.clientX - c.x0)) return;
+          c.on = liftStart(w);
+          if (!c.on) { c = null; return; }
+          try { chip.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
+        }
+        queueMove(c, liftMove, dy);
+      });
+      const chipUp = (e) => {
+        if (!c || e.pointerId !== c.id) return;
+        if (e.type === "lostpointercapture" && e.target !== chip) return;   // 小鍵裡的圖形交出隱含捕捉，不是手勢結束
+        const s = c; c = null;
+        if (!s.on) return;
+        chip.dataset.swiped = "1";
+        setTimeout(() => { delete chip.dataset.swiped; }, 400);
+        finishMove(s, liftMove);
+        if (e.type === "pointerup") liftEnd(Math.max(0, s.y0 - e.clientY), e.timeStamp - s.t < 100 ? s.v : 0);
+        else liftEnd(0, 0);
+      };
+      chip.addEventListener("pointerup", chipUp);
+      chip.addEventListener("pointercancel", chipUp);
+      chip.addEventListener("lostpointercapture", chipUp);
+    }
     bar.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); home(); } });
   }
   // 把一次點擊交給視窗裡、這個位置底下的東西（輸入框就聚焦叫出鍵盤，其他就當作點了它）
@@ -2654,6 +2963,7 @@
   }
   /** 收起桌面，借舊 App 的系統畫面用一下（只在 openApp 允許的路由） */
   function hide() {
+    if (switcherOpen()) switcherUI.close(true);   // 借舊介面的畫面（來電…）時，切換器一定先收起來
     leaveTiles();
     build();
     const tok = ++layerTok, wasVisible = visible;
@@ -2828,6 +3138,7 @@
     if (!callHash) legacyHome();
     show();
     if(!callHash)resumeDesktop();
+    warmSwitcher();
     if (callHash) {
       // 網址帶著通話：還在通話中才打開通話畫面；響鈴中交給靈動島；已經結束就回桌面
       const id = decodeURIComponent(callHash.slice(7).split(/[/?#]/)[0] || "");
@@ -3564,6 +3875,8 @@
     nav,
     back,
     home,
+    /** 手機寬度（<640）打開多工切換器（和長按 Home 條相同）；寬螢幕回傳 false */
+    switcher: () => openSwitcher("api"),
     openApp,
     show,
     hide,
