@@ -101,6 +101,29 @@ node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新
 外部網址一律擋掉，結果不受網路影響；所以登入、雲端存檔、付款這些要連後端的功能不在這裡檢查。
 用的是 Chromium，不是 iPhone／iPad 的 Safari：Safari 特有的問題（捲動、輸入框放大、安全區域）這裡測不到。
 
+## V1.5.14 裝置設定、捷徑與天氣的離線更新
+
+在倉庫根目錄執行。安裝策略與連線判定的單元測試不需瀏覽器。手機測試以暫存目錄產生 APK、AAB、IPA 的合成封裝。詳見[手機包檢查](../../docs/app/build.md)。
+
+```sh
+node tools/check/offline-install.test.mjs
+node --test tools/check/offline-device.test.mjs
+python3 -B native/scripts/test_verify_assets.py
+node --test native/scripts/*.test.mjs
+```
+
+瀏覽器測試使用 Playwright 和 Chromium，僅連到本機測試站。可將 `OFFLINE_BASE` 指向先前版本的完整原始碼目錄，建議使用 V1.5.13。省略時會從目前的檔案建立前一版測試資料。`OFFLINE_OUT` 可指定輸出 JSON 紀錄的路徑。
+
+```sh
+OFFLINE_DEVICE=1 node tools/check/offline-upgrade.e2e.mjs
+OFFLINE_DEVICE=bottle OFFLINE_APPS=1 OFFLINE_WORKSPACE=1 OFFLINE_CLOUD=1 node tools/check/offline-upgrade.e2e.mjs
+```
+
+1. 僅執行閒時預載時，不應先下載捷徑頁及天氣瓶的額外繪圖程式。開啟裝置設定後，實際點入捷徑。測試帳號不配置收件匣連線。
+2. 使用虛構的城市和 21 度的歷史紀錄，檢查首頁能讀到本機資料並識別離線狀態。`bottle` 模式另載入天氣瓶 2D 相依檔，不要求裝置定位或對外查天氣。
+3. 分別中斷捷徑程式和天氣模組的更新。核對新版本未啟用、舊快取保留。成功換版後立即斷網，從設定進入捷徑，逐檔核對 SHA-256。
+4. 在隔離的測試環境移除一個捷徑程式並保留另一個快取的副本。核對目前版本依序回報可用、缺檔、復原。測試會放回原本的程式。
+
 ## V1.5.13 工作空間存檔與隱私
 
 請在專案根目錄執行。瀏覽器驗收使用 Playwright 和 Chromium，僅開啟本機測試站。`profiles.e2e.mjs` 另需本機 PostgreSQL 工具和 `pg`，可用 `PG_BIN` 和 `PG_MODULE` 指定位置，使用測試程式建立的臨時資料庫。

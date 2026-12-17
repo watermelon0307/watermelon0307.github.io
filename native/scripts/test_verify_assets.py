@@ -7,7 +7,7 @@ import warnings
 from pathlib import Path
 from zipfile import ZipFile
 
-from verify_assets import PREFIX, REQUIRED, verify
+from verify_assets import OFFLINE_ASSETS, OFFLINE_GROUPS, PREFIX, REQUIRED, verify
 
 
 class VerifyAssets(unittest.TestCase):
@@ -71,6 +71,68 @@ class VerifyAssets(unittest.TestCase):
                     verify(self.bundle(), self.web)
                 self.contents[name] = body
                 (self.web / name).write_bytes(body)
+
+    def test_dynamic_routes_are_required_even_when_missing_from_both_copies(self):
+        self.assertTrue({
+            'os/Workspace.html', 'os/workspace.js', 'os/todo-core.js', 'os/album-store.js',
+            'os/mood-store.js', 'os/device-page.js', 'os/skin/Device.css', 'os/Shortcuts.html',
+            'os/shortcuts-page.js', 'os/weather-bottle/wb-core.js',
+        } <= OFFLINE_ASSETS)
+        self.assertEqual(len(OFFLINE_ASSETS), sum(map(len, OFFLINE_GROUPS.values())))
+        for name in sorted(OFFLINE_ASSETS):
+            with self.subTest(name=name):
+                (self.web / name).unlink()
+                body = self.contents.pop(name)
+                with self.assertRaisesRegex(ValueError, '網站副本缺少必要檔案') as raised:
+                    verify(self.bundle(), self.web)
+                self.assertIn(name, str(raised.exception))
+                self.contents[name] = body
+                (self.web / name).write_bytes(body)
+
+    def test_empty_route_even_when_archive_matches(self):
+        name = 'os/workspace.js'
+        self.contents[name] = b''
+        (self.web / name).write_bytes(b'')
+        with self.assertRaisesRegex(ValueError, '離線資源為空'):
+            verify(self.bundle('.ipa'), self.web)
+
+    def test_same_length_stale_copies_of_lazy_code(self):
+        for ext in ('.mjs', '.js', '.css', '.html', '.wasm'):
+            name = 'os/extra' + ext
+            self.contents[name] = b'old'
+            (self.web / name).write_bytes(b'old')
+        source = self.folder / 'source'
+        shutil.copytree(self.web, source)
+        for suffix in PREFIX:
+            archive = self.bundle(suffix)
+            verify(archive, self.web, source)
+            for name in sorted(OFFLINE_ASSETS | {k for k in self.contents if k.startswith('os/extra')}):
+                with self.subTest(name=name, suffix=suffix):
+                    (source / name).write_bytes(b'x' * len(self.contents[name]))
+                    with self.assertRaisesRegex(ValueError, '網站來源不同') as raised:
+                        verify(archive, self.web, source)
+                    self.assertIn(name, str(raised.exception))
+                    (source / name).write_bytes(self.contents[name])
+
+    def test_generated_ocr_code_must_match_the_bundle(self):
+        source = self.folder / 'source'
+        shutil.copytree(self.web, source)
+        name = 'vendor/tesseract/worker.min.js'
+        self.contents[name] = b'worker'
+        (self.web / name).write_bytes(self.contents[name])
+        verify(self.bundle(), self.web, source)
+        self.contents[name] = b'broken'
+        with self.assertRaisesRegex(ValueError, 'SHA-256'):
+            verify(self.bundle(), self.web, source)
+
+    def test_ocr_exceptions_are_specific_to_generated_files(self):
+        source = self.folder / 'source'
+        shutil.copytree(self.web, source)
+        name = 'vendor/tesseract/extra.js'
+        self.contents[name] = b'fixture'
+        (self.web / name).write_bytes(self.contents[name])
+        with self.assertRaisesRegex(ValueError, '網站來源缺少'):
+            verify(self.bundle('.ipa'), self.web, source)
 
     def test_entry_cannot_omit_sync_load(self):
         self.replace_entry(b'<script defer src="./yw-cloud-save.js"></script>', b'')

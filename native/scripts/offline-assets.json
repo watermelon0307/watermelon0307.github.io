@@ -1,0 +1,13 @@
+{
+  "common": ["os/bridge.js", "os/bridge.css", "os/ai.css", "os/phone-theme.css"],
+  "workspace": [
+    "os/Workspace.html", "os/workspace.js", "os/workspace.css", "os/skin/Workspace.css",
+    "os/todo-core.js", "os/mood-store.js", "os/album-store.js"
+  ],
+  "device": ["os/Device.html", "os/device-page.js", "os/device.css", "os/skin/Device.css"],
+  "shortcuts": ["os/Shortcuts.html", "os/shortcuts-page.js", "os/shortcuts.css", "os/skin/Shortcuts.css"],
+  "weather": [
+    "os/weather-bottle/home-widget.js", "os/weather-bottle/wb-core.js",
+    "os/weather-bottle/wb.js", "os/weather-bottle/wb-shapes.js", "os/weather-bottle/wb-2d.js"
+  ]
+}
