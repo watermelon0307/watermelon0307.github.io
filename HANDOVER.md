@@ -549,7 +549,7 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 測試（CI 都會跑）：`node tools/check/design-char.test.mjs`（61 項，node:sqlite＋vm 跑 index.app.js 裡真的路由、`LdA`、親情鎖：綁定的服務和模型、沒帶／找不到／SQL 字串／超長／非字串／空字串都用預設、計價標記兩邊一樣、刪掉的服務、沒金鑰、只能用官方、官方安排模型、新手教學、看圖、GET 不叫模型、角色刪掉、錯誤也帶 route）；`node tools/check/design-char.e2e.mjs`（94 項，真的外殼和頁內後端，只把服務商連線換成假的；手機 390×844、iPad 820×1180，`DESIGN_SHOTS=資料夾` 存截圖）。夢境原本的 `dream-store.test.mjs`、`dream.e2e.mjs` 照常全過。
 - **遷移**：沒有資料表、沒有新的 localStorage 鍵，存檔格式不變。**回滾**：還原 `index.app.js` 這條路由與兩個新函式、`os/dream.js`、`os/theater.js` 即可；舊的前端不帶 `characterId`、不問 GET，新的後端照舊用預設，兩邊可以分開退。
 
-## 7ag. 夢境的世界線：每位角色的清單、換一條、「現代」模板（2026-12-17）
+## 7ai. 夢境的世界線：每位角色的清單、換一條、「現代」模板（2026-12-17）
 
 - **世界線＝夢**：每個夢本來就是那位角色的一條世界線（`world.tpl` 是哪一種世界、`msgs` 是這條線自己的對話）。**沒有另外的世界線資料、沒有「預設世界線」要搬**：清單是從 `warmth.dream.v1` 照角色整理出來的（`os/dream-store.js` 的 `YWDream.lines(cid, db?)`、`cast(db?)`，只讀）。舊存檔（沒有 `tpl`、`seen`、`from` 的夢）照樣列得出來，讀的時候一個字都不改。
   - `lines(cid)` 回 `{ cid, count, lines:[{ id, name, tpl, kind, n, upd, seen, from, depth, … }], cur, archived }`：依最近的活動（`upd`）排，分支接在原本那條下面（`depth`；原本那條刪了或封存了就自己算一條；互相指來指去的也一條不漏），`cur`＝上次在哪一條（`seen` 和 `upd` 取新的），`archived`＝這位角色有幾條在封存裡。`cast()`＝有世界線的角色 `[{ cid, cname, count, upd }]`。`YWDream.KINDS`＝世界種類的名稱（跟 `os/dream.js` 的 `TPL` 一致，測試會比對）。
