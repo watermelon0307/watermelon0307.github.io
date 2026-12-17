@@ -31376,7 +31376,7 @@ function RAA(e, A) {
   const n = [...String(t.currency ?? "").trim()].slice(0, 8).join("") || A, s = Number(t.rate);
   return { amount: i, currency: n, rate: Number.isFinite(s) && s > 0 && n !== A ? s : 1 };
 }
-const FAA = 864e5, nx = "usage_budget", IZ = "usage_pruned", SyA = { chat: "聊天回覆", proactive: "主動找你", percept: "感知叫醒（看紙條、決定要不要開口）", group: "群聊", call: "通話", poke: "戳一戳的反應", extract: "整理記憶", summary: "摘要與評分", diary: "日記", letter: "寫信", schedule: "排行程", note: "便條", homenote: "小家留言", post: "發動態", comment: "動態留言", netizen: "網友留言", persona: "生成人設", distill: "蒸餾人設", outfit: "挑穿搭", vocab: "背單詞", phone: "手機內容", privacy: "隱私回覆", dream: "做夢", life: "生活足跡", artifact: "TA 的作品", self: "自我描述", task: "背景整理", angel: "ANGEL.NET", pet: "寵物說話", pet_diary: "育兒日記", neon_npc: "新霓市居民的場景與回話", neon_outing: "新霓市出門感想", neon_news: "新霓市新聞潤飾", neon_ta_line: "新霓市 TA 的一句話", neon_move: "新霓市搬家的舊物故事", neon_forum: "新霓市論壇", neon_group: "新霓市群聊", neon_social: "新霓圈留言", neon_family: "新霓市家人來電", neon_trip: "新霓市旅行遊記", neon_therapy: "新霓市心理師", neon_flavor: "新霓市職場、店鋪、股市潤飾", neon_ent: "新霓市評委與彈幕", neon_grey: "新霓市灰線台詞", neon_once: "新霓市一次性事件", neon_guard_block: "新霓市內容檢查擋下" };
+const FAA = 864e5, nx = "usage_budget", IZ = "usage_pruned", SyA = { chat: "聊天回覆", proactive: "主動找你", percept: "感知叫醒（看紙條、決定要不要開口）", group: "群聊", call: "通話", poke: "戳一戳的反應", extract: "整理記憶", summary: "摘要與評分", diary: "日記", letter: "寫信", schedule: "排行程", note: "便條", homenote: "小家留言", post: "發動態", comment: "動態留言", netizen: "網友留言", persona: "生成人設", distill: "蒸餾人設", outfit: "挑穿搭", vocab: "背單詞", phone: "手機內容", privacy: "隱私回覆", dream: "做夢", life: "生活足跡", artifact: "TA 的作品", self: "自我描述", task: "背景整理", angel: "ANGEL.NET", angel_live: "ANGEL Live 直播", pet: "寵物說話", pet_diary: "育兒日記", neon_npc: "新霓市居民的場景與回話", neon_outing: "新霓市出門感想", neon_news: "新霓市新聞潤飾", neon_ta_line: "新霓市 TA 的一句話", neon_move: "新霓市搬家的舊物故事", neon_forum: "新霓市論壇", neon_group: "新霓市群聊", neon_social: "新霓圈留言", neon_family: "新霓市家人來電", neon_trip: "新霓市旅行遊記", neon_therapy: "新霓市心理師", neon_flavor: "新霓市職場、店鋪、股市潤飾", neon_ent: "新霓市評委與彈幕", neon_grey: "新霓市灰線台詞", neon_once: "新霓市一次性事件", neon_guard_block: "新霓市內容檢查擋下" };
 function MyA(e) {
   return SyA[e] ?? e;
 }
@@ -47410,7 +47410,22 @@ function ywAnApp(e) {
 }
 /* ANGEL.NET 2 房間（直播、電台、深夜故事、讀書會、聊天室共用）：/api/an/rooms…
    引擎在 yw-angel-room.js（globalThis.YWAngelRoom，index.html 排在 yw-angel.js 後面）；資料表 an_rooms／an_room_msgs 是 yw-angel.js 的具名遷移步驟 an:mig:rooms。
-   這裡只接路由、共用 ywAnD，不生成任何內容（之後的直播、電台…自己寫，計費一律 YWAngel.BILL_K）。寫入都包在交易裡。 */
+   這裡只接路由、共用 ywAnD。房間本身不生成內容；直播的內容（RL1）由 yw-angel-room.js 的 liveStep 寫，計費一律 YWAngel.BILL_K。寫入都包在交易裡。
+   直播用主持人自己的模型：ywAnLiveLlm 走和 /api/ai/design 帶 characterId 同一條路（ywRoutingRole → A.llm.get({ characterId })：綁定的服務和模型、
+   親情鎖、國服規範都一樣）；你自己開播、或主持人不是你的角色時用預設的模型。示範用的假模型（mock）和新手教學角色（sandbox）算「沒有模型」，一句都不寫。 */
+function ywAnLiveLlm(A, id) {
+  const role = id && id !== "me" ? ywRoutingRole(A.db, id) : null;
+  let l = null;
+  try {
+    l = A.llm.get(role ? { characterId: id } : {});
+  } catch {
+    l = null;
+  }
+  const route = l ? ywDesignRoute(A, role ? id : "", l, role) : null;
+  if (!l || l.name === "mock" || A.llm.forceMock) return { llm: null, route, why: "no-model" };
+  if (l.name === "sandbox") return { llm: null, route, why: "sandbox" };
+  return { llm: l, route };
+}
 function ywAnRoomApp(e) {
   const A = e.ctx, t = new wU(), body = (c) => c.req.json().catch(() => ({}));
   const wrap = (fn) => async (c) => {
@@ -47455,6 +47470,22 @@ function ywAnRoomApp(e) {
   t.delete("/api/an/rooms/:id", wrap((c, R, D) => {
     const id = c.req.param("id"), r = D.db.tx(() => R.remove(D, id));
     return r && !r.error && pub(id), out(c, r);
+  }));
+  // 直播的內容（yw-angel-room.js 的 liveStep／liveStatus）：後端不會自己跑，畫面來叫才往下。
+  //   GET  /api/an/rooms/:id/live：這一場、今天用了幾次、用哪個模型（route，同 /api/ai/design）、自動段落什麼時候能再叫、現在為什麼不說話（不呼叫模型）
+  //   POST /api/an/rooms/:id/live { by:'auto'|'reply', msg?, visible, typing?, force? }：auto 只在畫面看得見（visible:true）時叫；reply 在你說了話之後叫。
+  //   GET／POST /api/an/live/cfg { dayCap }：直播每天最多用幾次模型（0＝不寫直播內容）。
+  const live = (D) => (D.llmFor = (id) => ywAnLiveLlm(A, id), D);
+  t.get("/api/an/live/cfg", wrap((c, R, D) => c.json(R.liveCfg(D))));
+  t.post("/api/an/live/cfg", wrap(async (c, R, D) => {
+    const b = await body(c);
+    return out(c, D.db.tx(() => R.setLiveCfg(D, { dayCap: b.dayCap })));
+  }));
+  t.get("/api/an/rooms/:id/live", wrap((c, R, D) => out(c, R.liveStatus(live(D), c.req.param("id")))));
+  t.post("/api/an/rooms/:id/live", wrap(async (c, R, D) => {
+    const b = await body(c), id = c.req.param("id");
+    const r = await R.liveStep(live(D), id, { by: b.by === "reply" ? "reply" : "auto", msg: typeof b.msg === "string" ? b.msg : "", visible: b.visible === true, typing: b.typing === true, force: b.force === true, signal: c.req.raw.signal });
+    return r && !r.error && r.made && pub(id), out(c, r);
   }));
   return t;
 }

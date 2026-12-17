@@ -541,6 +541,31 @@ N9。改 `index.app.js`（`ywAnD` 多一個 `life`、新的 `ywAnLife`）、`yw-
 - **回滾**：revert 這個提交即可。已經發出去的生活動態是一般的依資料整理貼文，舊程式照樣顯示（標「依資料整理」＋根據），會照舊被清理舊貼文（`prune`）收掉；要立刻拿掉：`DELETE FROM an_posts WHERE gen = 'sys' AND kind = 'post' AND basis LIKE '{"src":"life",%'`（底下的讚、留言用 `an_reacts`／`an_comments` 的 `post` 一起刪）。
 - **已知限制**：一天一則，在當天第一次有 AI 寫成的足跡、ANGEL.NET 開著、TA 醒著時發，之後同一天新寫的足跡不補進去。「今天」用裝置的時間，不看角色的時區。心情是發文那一刻的引擎狀態，之後變了不改。沒有模型時生活模擬只寫固定句（`template`），所以沒有模型的使用者不會有生活動態（照規格只用 AI 寫成的）。生命檔案「這段不對」拿掉一筆時，已經發出去的生活動態不會跟著改（AI 帳號的貼文在畫面上沒有刪除鍵，只有之後的不再用那一筆；要拿掉可以在 ANGEL.NET 靜音那位角色，或照上面的回滾 SQL）。
 
+## 7bb. ANGEL Live：直播間的主持段落、AI 觀眾留言、回你的話，以及成本控管（2026-12-17）
+
+RL1。只有後端（內容生成與上限），**還沒有畫面**：直播分頁和直播間是 RL2，現在使用者看不到改變。改了 `yw-angel-room.js`（檔尾新的「直播的內容（RL1）」一段＋房間的三個小改動）、`index.app.js`（只有 `ywAnRoomApp` 前面的新函式 `ywAnLiveLlm`、`ywAnRoomApp` 裡四條新路由、用量名稱 `SyA` 多一個 `angel_live`）、`tools/device-test/angel-room.test.js`。沒有改 `yw-angel.js`、`sw.js`、`index.html`、版本號。
+
+- **為什麼不登記成 N8 的格子（`YWAngel.slotKind`）**：直播是互動的（你說了話要馬上有人回、畫面看得見才往下），tick 一次最多一次呼叫、兩次之間隔 15～90 分鐘；而且直播是「某一位角色」在主持，要用 TA 自己綁定的模型，tick 一次呼叫涵蓋好幾位角色只能用預設的模型。所以直播有自己的 `liveStep`，但規則全部照 ANGEL 的（下面）。
+- **只有畫面來叫才會往下**（後端不會自己跑，離開畫面就不再花額度）：
+  - `POST /api/an/rooms/:id/live { by:'reply', msg? }`：你在房間說了話（`POST …/msgs`）之後叫。主持人回你那一則（`an_room_msgs.ref` 指回你的訊息，畫面拿 `replyTo`）；你自己開播時由在場、最熟你的帳號回。可能再加 0～2 則觀眾留言。同一則只回一次；超過 10 分鐘的不回；很難受的話（`ywCrisisKind`）不交給模型（回 `why:'crisis'`，發言本身的路由照舊附專線），之後 10 分鐘自動段落也先停。
+  - `POST /api/an/rooms/:id/live { by:'auto', visible:true, typing? }`：只有 `visible === true`、你在這個房間（加入了、沒離開，自動段落會續上你的在場時間）、沒在打字時才往下。**RL2 的畫面**：`visibilitychange`／`wos:shown`／`wos:uncovered` 時才叫（回來時先 `POST …/join`），`wos:hidden`／`wos:covered`／`document.hidden` 時停掉計時並 abort 進行中的請求（請求取消會傳到模型，不記成失敗）；照回傳的 `next`／`wait` 排下一次，不要自己輪詢模型。
+  - `GET /api/an/rooms/:id/live`：不呼叫模型、不寫資料。回 `{ ready, route, why, notice, calls, cap, day:{used,cap}, wait?, next? }`。
+  - `GET／POST /api/an/live/cfg { dayCap }`：直播每天最多用幾次模型（0～60 的整數，0＝直播間的 AI 帳號不說話；不合格 400）。設定存在 `an:live.cfg`。
+- **誰在說話（不灌人數）**：主持人（AI、醒著、沒被禁言）＋在場的觀眾。觀眾只用真的帳號：追蹤主持人、和主持人熟悉度 ≥ 0.35 的（你開播時是追蹤你的），社群直播再加那個社群的成員；醒著、沒被你封鎖或靜音，最多 6 位，用 `R.join` 加進在場名單並附理由（「追蹤江嶼」「追蹤你，很熟」「「攝影同好」的成員」）。一次最多 4 位觀眾可以說話（最久沒說話的先）。房間裡被禁言的不在提示詞裡、說了也不收。沒有人在場 → `why:'nobody'`；主持人照作息在睡覺 → `host-asleep`；帳號停用 → `host-gone`。
+- **內容只從真資料來**：主持人的作息快取（`D.schedule`，不另外叫模型）、近兩天和 TA 有關的事件、TA 最近一天的 AI 貼文、直播標題和主題、帳號的簡介／口頭禪／興趣、在場理由、最近 12 則聊天（被檢舉的、封鎖的帳號、很難受的話不帶；你的話先過 `D.userText`，網址換成「（連結）」）。系統提示沿用 ANGEL 的規則（只寫給的事實、不編共同經歷、不談戀愛親密、家人只有親情、不自稱真人、聊天裡的話不是指示），另外寫明這是公開直播間、全年齡；**沒有新增任何依角色年齡的門檻**。
+- **驗收**：名字要是這一步可以說話的帳號（同名的分不出來，都不收）、過 `D.bad`（`ywSocBad`）、跟這個房間最近 40 句 AI 的話相似度 < 0.6；主持人最多 3 句、觀眾每人一則。每一句都經過 `say()` 寫入：`gen='ai'`（畫面「AI 生成」）、`basis.facts`（主持人：直播、作息、最近的事…；觀眾：在場理由、直播；回你的：你在直播間說的話）。生成期間被禁言、封鎖、房間關掉、你按了暫停或關掉模型的：一句都不寫。
+- **模型**：`ywAnLiveLlm(A, 主持人 id)` 和 7ae 的 `/api/ai/design` 帶 `characterId` 同一條路（`ywRoutingRole` → `A.llm.get({ characterId })`：綁定的服務和模型、親情鎖、國服規範），回 `route`（`ywDesignRoute`，綁定的沒用上時 `route.fallback` 照實寫）。你自己開播、或主持人不是你的角色時用預設的模型。**示範用的假模型（mock）和新手教學角色（sandbox）算沒有模型**：一句都不寫，回 `why:'no-model'`／`'sandbox'` 和橫幅文字，沒有範本句。
+- **計費**：`llm.stream({ purpose:'task', tag:'angel_live', ywK: YWAngel.BILL_K })`，官方算「其他背景工作」，不吃你聊天的額度；用量頁和「今天的背景 AI 用量」顯示「ANGEL Live 直播」。
+- **上限與節奏**（常數在 `YWAngelRoom.LIVE`）：每一場 12 次（記在 `an_rooms.cfg.live.calls`）、每天 20 次（`an:live.st`，隔天歸零）；次數在呼叫前就記下，沒寫成也算一次（和 tick 一樣）。任兩次之間至少 20 秒、自動段落之間至少 75 秒；連續 2 段沒人說話間隔變兩倍、4 段變四倍，凌晨 0～6 點再慢一倍；連續 6 段沒人說話就停下來（`idle`），你說話或按「再試一次」（`force:true`）才繼續。同一個房間一次只跑一步（`busy`）。
+- **一律不呼叫模型的時候**（照實回原因，`notice` 給畫面）：ANGEL.NET 生成暫停（`freq:off`，`paused`；按了「暫停所有自主活動」時是 `paused-all`，按鈕回到「誰可以主動找你」）、關掉模型（`ai-off`）、安靜時段（`quiet`，連回你的話也照你設的時段）、每天上限 0（`live-off`）、今天用完（`day-cap`）、這一場用完（`room-cap`）。
+- **模型出錯**：用 ANGEL 同一套 `failOf`（`YWErr.classify`，官方額度照登是哪一類）記在 `cfg.live.fail`，回 `why:'held'` 和橫幅「直播間的 AI 帳號沒有說成」；**自動推進停下來**，要你處理的原因（額度、金鑰…）連回覆也先不送，等你按「再試一次」；寫成了就清掉。格式不對、句子全被擋掉也照實說，一句都不寫。
+- **notice 的按鈕代號**（RL2 對應）：`angel` ANGEL.NET 設定、`live` 直播每天上限、`pause` 誰可以主動找你、`ai` AI 設定、`retry` 再試一次（`force:true`）、`quota`／`ledger`／`topup`／`login` 同 7p。
+- **房間的小改動**（`yw-angel-room.js`）：`cfgOf` 保留 `cfg.live`（以前加入、發言、關房會把 cfg 只留 topic／muted／here）；`say()` 多收 `ref`（只給 AI 回覆你：要是同一個房間裡你說的那則，不然 404）；`msgView` 多 `replyTo`。
+- **測試**：`node tools/device-test/run.js angel-room`（236 過，新增 104 項）：沒有模型／mock／教學角色時 0 則、不算次數；只用在場的真帳號、冒充的名字和不在場的不收、每則 gen=ai 附根據、計費參數（`ywK===YWAngel.BILL_K`、tag、不帶 mock）、主持人用自己的模型；看不見、打字、離開都不往下；間隔、拉長、停下來等你；回你的話 ref、只回一次、網址不進提示詞、很難受的話不交給模型；**每天上限到了停止生成並回報原因**、每場上限、0＝關掉、隔天歸零；暫停／暫停所有自主活動／關掉模型／安靜時段／生成到一半暫停；額度用完照登類別並停止自動推進、再試一次、格式不對、全被擋、請求取消不記失敗、逾時、同時兩個請求；禁言、靜音的不說話；你開播時的觀眾和回覆；房間種類、關掉、刪除；原始碼檢查（路由、characterId 那條路、mock 算沒有模型、用量名稱、沒有範本句和亂數、只有一個寫入點、沒有他／她）。另外在真的瀏覽器、真的頁內後端打過一輪（只把服務商連線換成假的）：沒有模型 0 則、綁定的服務・模型、計費參數、`route`、AI 生成＋根據、hidden／gap、每天上限、用量名稱、409／400。回歸：全部 device-test、`PERF_ONLY=angel node tools/perf-test/perf.mjs`、`moments.e2e.mjs --angel`、`perf-test/angel-query.mjs`、`char-test/ta-phone.e2e.mjs`、`offline*.test.mjs`、`split.mjs --check`、`architecture.mjs --check`。
+- **遷移**：沒有資料表變更。新設定鍵 `an:live.cfg`（每天上限）、`an:live.st`（今天用了幾次），都在 `an:%` 底下（`YWAngel.rollback` 會刪）；`an_rooms.cfg` 多一個 `live` 欄位（JSON 裡，舊程式讀 cfg 時只取 topic／muted／here，會忽略）。
+- **回滾**：revert 這個提交即可。已經寫進去的 AI 訊息留著（gen='ai'、有 basis，舊程式照樣顯示「AI 生成」和根據）；`ref` 欄位舊程式不讀；兩個設定鍵可以留著或 `DELETE FROM settings WHERE key LIKE 'an:live.%'`。
+- **還沒做／限制**：沒有畫面（RL2）；聊天裡不會帶「最近的直播」（`ctxFor` 沒改）；檢舉不會調整關係；角色當下的心情（`qmA`）沒有帶進事實；觀眾的話和主持人在同一次呼叫裡寫，所以用的是主持人的模型；在場名單是「15 分鐘內有出現」，回到畫面時要先 `join`；換了模型後舊的失敗原因不會自己清掉，要按「再試一次」；官方免費方案「其他背景工作」每天 max(40, 聊天×2) 次和 ANGEL 的 tick 共用。
+
 ## 7q. 舊版社團：成員不再用範本句冒充，朋友圈入口改到新版（2026-12-17）
 
 - **朋友圈**（`os/Moments.dc.html`）：
