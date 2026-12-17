@@ -8,12 +8,12 @@
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="Angel" data-fit="flex"></script>
 <script src="ncm-client.js"></script><!-- 共用的網易雲用戶端（window.YWNcmClient）：電台、音樂房之後用它找歌、拿播放地址；載入時不連網 -->
-<link rel="stylesheet" href="angel/angel.css?v=20261217vis">
+<link rel="stylesheet" href="angel/angel.css?v=20261217club">
 </head>
 <body>
 <!-- ANGEL.NET 2：餘溫裡的角色社群。除了你，每個帳號都是 AI 角色（畫面上一律標「AI」）。
      後端 /api/an/*（index.app.js 的 ywAnApp → yw-angel.js）；畫面分成 angel/an-core.js（共用）、an-feed.js（動態、貼文、發文、限時動態）、
-     an-people.js（個人頁、帳號、社群、事件）、an-space.js（我的空間：簡介、帳號名稱、興趣、封面、主題色、從舊版帶入、置頂、可以排序的區塊、最近互動）、an-settings.js（通知、設定）、an-main.js（分頁、深連結與啟動）。
+     an-people.js（個人頁、帳號、事件）、an-club.js（社群分頁和社團頁：你建立的社團、依資料整理的興趣小組、封存）、an-space.js（我的空間：簡介、帳號名稱、興趣、封面、主題色、從舊版帶入、置頂、可以排序的區塊、最近互動）、an-settings.js（通知、設定）、an-main.js（分頁、深連結與啟動）。
      深連結：Angel.html?u=帳號（u=me 是我的空間）、?c=社群、?r=直播間（保留，直播上線前照實說還沒開放）；
      ANGEL.NET 已經開著時，別的 App 寫 sessionStorage「an:open」＝{ account | community | room } 再打開這一頁。 -->
 <div id="anroot" data-wos-root>
@@ -36,6 +36,7 @@
 <script src="angel/an-core.js?v=20261217vis"></script>
 <script src="angel/an-feed.js?v=20261217vis"></script>
 <script src="angel/an-people.js?v=20261217space"></script>
+<script src="angel/an-club.js?v=20261217club"></script><!-- 社團（K1）：接手 an-people.js 的社群列表和社群頁；建立、編輯、邀請角色、封存 -->
 <script src="angel/an-space.js?v=20261217vis"></script>
 <script src="angel/an-settings.js?v=20261217vis"></script>
 <script src="angel/an-main.js?v=20261215turbo"></script>

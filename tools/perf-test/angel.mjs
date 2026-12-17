@@ -173,6 +173,7 @@ export async function verifyAngel({p,api,page,errs,shot}) {
   await verifyPaging({p,api,f,shot});
   const f2=await verifyNav({p,api,f,shot});
   await (await import('./angel-space.mjs')).verifySpace({p,api,f:f2,shot});   // 我的空間：自訂資料、封面、主題色、從舊版帶入（N4）
+  await (await import('./angel-club.mjs')).verifyClubs({p,api,f:f2,shot});   // 社團：建立、邀請角色、編輯、封存後照樣讀得到（K1）
   await verifyBanner({p,api,f:f2,shot});
   await shot(p,'angel');
   assert.deepEqual(errs,[]);
@@ -555,7 +556,7 @@ async function verifyNav({p,api,f,shot}) {
   assert.equal(await f.evaluate(()=>window.__sameDoc),1);
   await close();
   await reopen(JSON.stringify({community:'cm_e2e'}));
-  await f.waitForFunction(()=>/攝影同好/.test(document.querySelector('#ansheet .an-prof h3')?.textContent||''));
+  await f.waitForFunction(()=>/攝影同好/.test(document.querySelector('#ansheet .an-page-t h3')?.textContent||''));   // 社團頁用 AN.page（K1）
   await close();
   // 別的登入帳號寫的、太舊的：不開
   await reopen(JSON.stringify({account:'e2e_pg',owner:'someone-else'}));
@@ -602,7 +603,7 @@ async function verifyNav({p,api,f,shot}) {
   await snap('angel-deeplink-missing');
   await fresh('Angel.html?u=%3Cimg%3E',()=>!!document.querySelector('#ansheet .an-gone[data-gone=bad]'));
   assert.match(await sheetText(),/這個連結打不開/);
-  await fresh('Angel.html?c=cm_e2e',()=>/攝影同好/.test(document.querySelector('#ansheet .an-prof h3')?.textContent||''));
+  await fresh('Angel.html?c=cm_e2e',()=>/攝影同好/.test(document.querySelector('#ansheet .an-page-t h3')?.textContent||''));
   await fresh('Angel.html?c=cm_nope',()=>!!document.querySelector('#ansheet .an-gone[data-gone=community]'));
   await fresh('Angel.html?r=room_1',()=>!!document.querySelector('#ansheet .an-gone[data-gone=room]'));
   assert.match(await sheetText(),/直播還沒開放/);

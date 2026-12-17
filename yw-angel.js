@@ -25,7 +25,7 @@
  * 資料表（全部 an_ 開頭，第一次用到時 CREATE IF NOT EXISTS；舊版 ANGEL.NET 的 angel_* 不動）
  *   an_accounts 帳號｜an_ties 關係（a 怎麼看 b：熟悉 fam、信任 trust、合作 coop、分歧 friction，0～1）｜an_posts 貼文
  *   （kind：post 動態、quote 引用、story 限時動態、news 城市新聞）｜an_reacts 讚與收藏｜an_comments 留言｜an_events 公共事件
- *   an_communities／an_members 主題社群｜an_blocks 封鎖與靜音｜an_log 活動紀錄｜an_notes 通知
+ *   an_communities／an_members 社群（依資料整理的興趣小組；你建立的社團 owner='me'、封存 archived_at：K1 的 an:mig:clubs）｜an_blocks 封鎖與靜音｜an_log 活動紀錄｜an_notes 通知
  *   an_rooms／an_room_msgs 房間（直播、電台、深夜故事、讀書會、聊天室共用；生命週期在 yw-angel-room.js）
  * 遷移：具名步驟，各記在設定 an:mig:<name>（見「遷移與回滾」）；an:schema 照舊寫 1。回滾：rollbackStep(db, name) 只刪那一步的表，
  *   rollback(db) 只刪 an_* 資料表與 an:* 設定，其他資料都不碰。
@@ -410,50 +410,182 @@
     });
   }
 
-  // ---------- 主題社群 ----------
+  // ---------- 社群與社團（K1）：依資料整理的興趣小組、你建立的社團、封存 ----------
+  // 兩種，都存在 an_communities／an_members（成員沿用 an_members，不另開表）：
+  //  - 依資料整理的興趣小組（owner 是 NULL）：兩個以上 AI 帳號有同一個興趣就成立。興趣是 sync() 從職業、介紹、喜好整理的：
+  //    13 類主題（TOPICS），加上你的角色在建角時寫的喜好標籤（以前只認 13 類，其他喜好不會成組）。每組回 basis（哪幾位、哪個興趣，
+  //    讀取時照帳號現在的資料算），畫面標「依資料整理」。興趣很分散時最多整理 AUTO_MAX 組（人多的先）。
+  //  - 你建立的社團（owner = 'me'）：名稱、主題、介紹，邀請哪幾位角色（an_members.how = 'invite'；你是 'owner'）；可以編輯、封存、恢復。
+  //    封存不刪任何東西：社團、成員、討論都留著，照樣打開閱讀、匯出；只是不能再發文、改成員，角色也不會再開新的討論串（thread 格子）。
+  // 遷移：具名步驟 an:mig:clubs（下面登記）：先看 PRAGMA table_info，再 ALTER an_communities 加 owner TEXT、archived_at INTEGER。
+  // 回滾：舊程式不讀這兩欄（讀到也不用），換回舊檔就能用；不刪欄位、不改既有資料。rollbackStep(db, 'clubs') 只刪 an:mig:clubs 這個鍵。
+  var CLUB_LIM = { name: 20, topic: 10, about: 80, members: 12, open: 20 }, AUTO_MAX = 40;
+  function clubCols(db) {   // 可以重跑：遷移步驟和每個讀寫社團的地方都先對一次（base 被單獨回滾重建時也補得回來）
+    var c = columns(db, 'an_communities');
+    if (c.indexOf('owner') < 0) addColumn(db, 'an_communities', 'owner', 'TEXT');
+    if (c.indexOf('archived_at') < 0) addColumn(db, 'an_communities', 'archived_at', 'INTEGER');
+    return db;
+  }
+  addStep({ name: 'clubs', tables: [], src: 'yw-angel.js', up: function (db) { clubCols(db); } });
+  function cdb(D) { return clubCols(migrate(D.db)); }
+  function isTopic(k) { return TOPICS.some(function (t) { return t[0] === k; }); }
+  function likeKey(s) {   // 喜好標籤 → 小組的鑰匙（小寫）；已經屬於 13 類主題的（例如「咖啡」）歸到主題那一組，不另開
+    s = oneLine(typeof s === 'string' ? s : '');
+    return !s || len(s) > 10 || topicsOf(s).length ? '' : s.toLowerCase();
+  }
+  function interestKeys(a) {   // 鑰匙 → 帳號資料裡原本的字
+    var out = {};
+    J(a.interests, []).forEach(function (k) { var key = typeof k !== 'string' ? '' : isTopic(k) ? k : likeKey(k); if (key && !out[key]) out[key] = k; });
+    return out;
+  }
+  function autoId(k) { var x = 0; for (var i = 0; i < k.length; i++) x = (x * 31 + k.charCodeAt(i)) >>> 0; return isTopic(k) ? 'cm_' + k : 'cm_i_' + x.toString(36); }
   function syncCommunities(D) {
-    var db = D.db, now = D.now(), by = {};
+    var db = clubCols(D.db), now = D.now(), by = {}, text = {};
     accounts(db).forEach(function (a) {
-      if (a.kind === 'me' || a.kind === 'news') return;
-      J(a.interests, []).forEach(function (k) { if (TOPICS.some(function (t) { return t[0] === k; })) (by[k] = by[k] || []).push(a.id); });
+      if (a.kind === 'me' || a.kind === 'news' || !a.ai) return;
+      var ks = interestKeys(a);
+      Object.keys(ks).forEach(function (k) { (by[k] = by[k] || []).push(a.id); if (!text[k]) text[k] = ks[k]; });
     });
-    Object.keys(by).forEach(function (k) {
-      if (by[k].length < 2) return;
-      var id = 'cm_' + k;
-      if (!db.get('SELECT id FROM an_communities WHERE id = ?', id)) {
-        db.run('INSERT INTO an_communities(id, name, topic, about, last_thread, created_at) VALUES(?,?,?,?,0,?)', id, topicName(k) + '同好', k, '依帳號的職業、介紹和喜好整理出來的「' + topicName(k) + '」主題社群', now);
-      }
-      by[k].forEach(function (aid) { db.run("INSERT OR IGNORE INTO an_members(community, account, how, created_at) VALUES(?,?,'auto',?)", id, aid, now); });
-    });
+    var n = Number((db.get('SELECT COUNT(*) n FROM an_communities WHERE owner IS NULL') || {}).n) || 0;
+    Object.keys(by).filter(function (k) { return by[k].length >= 2; })
+      .sort(function (x, y) { return by[y].length - by[x].length || isTopic(y) - isTopic(x) || (x < y ? -1 : x > y ? 1 : 0); })
+      .forEach(function (k) {
+        var id = autoId(k), cur = db.get('SELECT topic, owner FROM an_communities WHERE id = ?', id), t = isTopic(k);
+        if (cur && (cur.owner || String(cur.topic).toLowerCase() !== k)) return;   // 同一個代號是別的東西（理論上的撞號）：不動它
+        if (!cur) {
+          if (n >= AUTO_MAX) return;
+          var nm = t ? topicName(k) : text[k];
+          db.run('INSERT INTO an_communities(id, name, topic, about, last_thread, created_at) VALUES(?,?,?,?,0,?)', id, nm + '同好', t ? k : text[k],
+            t ? '依帳號的職業、介紹和喜好整理出來的「' + nm + '」主題社群' : '依角色的喜好標籤整理出來的「' + nm + '」興趣小組', now);
+          n++;
+        }
+        by[k].forEach(function (aid) { db.run("INSERT OR IGNORE INTO an_members(community, account, how, created_at) VALUES(?,?,'auto',?)", id, aid, now); });
+      });
+  }
+  function autoBasis(c, mem, acc) {   // 依資料整理的小組：哪幾位帳號的哪個興趣（讀取時照帳號現在的資料算）
+    var t = isTopic(c.topic), k = t ? c.topic : likeKey(c.topic), nm = t ? topicName(c.topic) : c.topic, who = [];
+    mem.forEach(function (id) { var a = acc.get(id); if (a && a.ai && k && interestKeys(a)[k]) who.push(a.name); });
+    var names = who.slice(0, 3).join('、') + (who.length > 3 ? ' 等 ' + who.length + ' 位' : '');
+    return { interest: nm, from: t ? 'topic' : 'like', who: who.length,
+      text: who.length ? names + (t ? '的職業、介紹或喜好和「' + nm + '」有關' : '的喜好標籤都寫了「' + nm + '」') : '成員現在的資料裡已經沒有「' + nm + '」（可能改過設定）' };
+  }
+  function clubInfo(c, mem, acc) {
+    var mine = c.owner === ME, v = { owner: c.owner || '', mine: mine, archived: !!c.archived_at, archivedAt: c.archived_at ? Number(c.archived_at) : null, gen: mine ? 'user' : 'sys', genLabel: mine ? '' : '依資料整理' };
+    if (!mine) v.basis = autoBasis(c, mem, acc);
+    return v;
   }
   function communities(D) {
-    var db = migrate(D.db), acc = accounts(db);
+    var db = cdb(D), acc = accounts(db);
     return db.all('SELECT * FROM an_communities ORDER BY name').map(function (c) {
       var mem = db.all('SELECT account FROM an_members WHERE community = ?', c.id).map(function (r) { return r.account; }).filter(function (x) { return acc.has(x); });
       var n = db.get('SELECT COUNT(*) n, MAX(created_at) t FROM an_posts WHERE community = ? AND deleted = 0', c.id) || {};
-      return { id: c.id, name: c.name, topic: topicName(c.topic), about: c.about, members: mem.length, joined: mem.indexOf(ME) >= 0, posts: Number(n.n) || 0, last: Number(n.t) || 0, faces: mem.filter(function (x) { return x !== ME; }).slice(0, 4).map(function (x) { return view(acc.get(x)); }) };
-    }).filter(function (c) { return c.members >= 2; });
+      return Object.assign({ id: c.id, name: c.name, topic: c.owner ? c.topic : topicName(c.topic), about: c.about, members: mem.length, joined: mem.indexOf(ME) >= 0, posts: Number(n.n) || 0, last: Number(n.t) || 0, faces: mem.filter(function (x) { return x !== ME; }).slice(0, 4).map(function (x) { return view(acc.get(x)); }) }, clubInfo(c, mem, acc));
+    }).filter(function (c) { return c.mine || c.members >= 2; });   // 你建立的社團還沒邀人也列出來
   }
   function community(D, id, q) {
-    var db = migrate(D.db), c = db.get('SELECT * FROM an_communities WHERE id = ?', id);
+    var db = cdb(D), c = db.get('SELECT * FROM an_communities WHERE id = ?', id);
     if (!c) return null;
     var acc = accounts(db), mem = db.all('SELECT account, how FROM an_members WHERE community = ?', id).filter(function (r) { return acc.has(r.account); });
     // 討論和動態、個人頁用同一個游標（more＋moreId），畫面拿去 /api/an/feed?community= 載入更早的
     var f = feed(D, { community: id, before: q && q.before, beforeId: q && q.beforeId, limit: 20 });
     if (f.error) return f;
-    return {
-      id: c.id, name: c.name, topic: topicName(c.topic), about: c.about, joined: mem.some(function (r) { return r.account === ME; }),
-      members: mem.map(function (r) { return view(acc.get(r.account)); }),
-      posts: f.posts, more: f.more, moreId: f.moreId
-    };
+    var ids = mem.map(function (r) { return r.account; }), ais = ids.filter(function (x) { return x !== ME; }).length, info = clubInfo(c, ids, acc);
+    return Object.assign({
+      id: c.id, name: c.name, topic: c.owner ? c.topic : topicName(c.topic), about: c.about, joined: ids.indexOf(ME) >= 0,
+      members: mem.map(function (r) { var v = view(acc.get(r.account)); v.how = r.how; return v; }),
+      posts: f.posts, more: f.more, moreId: f.moreId,
+      // 角色會不會在這裡開討論串：照實說（thread 格子的條件）
+      threadNote: info.archived ? '已經封存：角色不會再開新的討論串。' : ais < 2 ? '要有兩位以上的角色成員，角色才會在這裡開討論串（現在 ' + ais + ' 位）。'
+        : '成員每天最多在這裡開一串討論：要醒著、沒被你封鎖或靜音；生成暫停或安靜時段時不會有。'
+    }, info, info.mine ? { limits: CLUB_LIM, invited: mem.filter(function (r) { return r.how === 'invite'; }).map(function (r) { return r.account; }) } : {});
   }
   function join(D, id, on) {
-    var db = migrate(D.db);
-    if (!db.get('SELECT id FROM an_communities WHERE id = ?', id)) return null;
+    var db = cdb(D), c = db.get('SELECT id, owner, archived_at FROM an_communities WHERE id = ?', id);
+    if (!c) return null;
+    if (c.archived_at) return { error: '這個社團已經封存：恢復後才能加入或退出', status: 409 };
+    if (c.owner === ME) return { error: '這是你建立的社團，你一直是成員；不想要了可以封存（資料都會留著）', status: 400 };
     if (on) db.run("INSERT OR IGNORE INTO an_members(community, account, how, created_at) VALUES(?,?,'user',?)", id, ME, D.now());
     else db.run('DELETE FROM an_members WHERE community = ? AND account = ?', id, ME);
     log(D, ME, on ? 'join' : 'leave', id, '');
     return { joined: !!on };
+  }
+  // 你建立的社團：建立、編輯（名稱、主題、介紹、邀請或移出角色）、封存／恢復。都只收你自己的（owner = 'me'）
+  function clubFields(D, p, cur) {   // 驗證；回整理好的值，或 { error, field, status }（不默默截斷）
+    var db = D.db, o = {}, bad = null;
+    ['name', 'topic', 'about'].forEach(function (k) {
+      if (bad) return;
+      if (p[k] == null && cur) { o[k] = cur[k] || ''; return; }
+      if (p[k] != null && typeof p[k] !== 'string') { bad = { error: '格式不對：' + k, field: k, status: 400 }; return; }
+      o[k] = oneLine(p[k] || '');
+      var lab = { name: '名稱', topic: '主題', about: '介紹' }[k];
+      if (len(o[k]) > CLUB_LIM[k]) bad = { error: lab + '最多 ' + CLUB_LIM[k] + ' 個字（現在 ' + len(o[k]) + ' 個）', field: k, status: 400 };
+    });
+    if (bad) return bad;
+    if (!o.name) return { error: '社團要有名稱', field: 'name', status: 400 };
+    if (db.get("SELECT id FROM an_communities WHERE owner = 'me' AND archived_at IS NULL AND name = ? AND id <> ?", o.name, cur ? cur.id : ''))
+      return { error: '你已經有一個叫「' + o.name + '」的社團了，換個名字吧', field: 'name', status: 409 };
+    if (p.members == null) return o;
+    if (!Array.isArray(p.members) || p.members.some(function (x) { return typeof x !== 'string'; })) return { error: '成員的格式不對', field: 'members', status: 400 };
+    var ids = p.members.filter(function (x, i) { return p.members.indexOf(x) === i; }), blk = blocks(db);
+    if (ids.length > CLUB_LIM.members) return { error: '一個社團最多邀請 ' + CLUB_LIM.members + ' 位角色（現在選了 ' + ids.length + ' 位）', field: 'members', status: 400 };
+    var no = ids.filter(function (x) { var a = db.get('SELECT ai, kind, active FROM an_accounts WHERE id = ?', x); return x === ME || !a || !a.active || !a.ai || a.kind === 'news'; });
+    if (no.length) return { error: '有 ' + no.length + ' 位不能邀請：帳號不在、已經停用，或是系統帳號', field: 'members', status: 400 };
+    var had = cur ? membersOf(db, cur.id) : [];   // 已經是成員、之後才被封鎖的：留著或移出都可以，只是不能新邀請
+    if (ids.some(function (x) { return blk[x] === 'block' && had.indexOf(x) < 0; })) return { error: '已封鎖的帳號不能邀請：先到 TA 的個人頁解除封鎖', field: 'members', status: 400 };
+    o.members = ids;
+    return o;
+  }
+  function createClub(D, p) {
+    var db = cdb(D), now = D.now(); p = p || {};
+    var token = typeof p.operationId === 'string' && /^[a-zA-Z0-9_-]{16,64}$/.test(p.operationId) ? p.operationId : '';
+    var id = token ? 'cmu_req_' + token : D.id('cmu_'), old = token && db.get('SELECT * FROM an_communities WHERE id = ?', id);
+    if (old) return old.name === oneLine(p.name || '') ? { id: id, name: old.name, duplicate: true } : { error: '這次建立已經有不同的紀錄，請先看看社群分頁', status: 409 };
+    if ((Number((db.get("SELECT COUNT(*) n FROM an_communities WHERE owner = 'me' AND archived_at IS NULL") || {}).n) || 0) >= CLUB_LIM.open)
+      return { error: '你建立的社團最多同時開著 ' + CLUB_LIM.open + ' 個：先封存一個再建立（封存的都還在，可以恢復）', status: 409 };
+    var o = clubFields(D, p, null);
+    if (o.error) return o;
+    db.run("INSERT INTO an_communities(id, name, topic, about, last_thread, created_at, owner, archived_at) VALUES(?,?,?,?,0,?,'me',NULL)", id, o.name, o.topic, o.about, now);
+    db.run("INSERT INTO an_members(community, account, how, created_at) VALUES(?,?,'owner',?)", id, ME, now);
+    (o.members || []).forEach(function (a) { db.run("INSERT OR IGNORE INTO an_members(community, account, how, created_at) VALUES(?,?,'invite',?)", id, a, now); });
+    log(D, ME, 'join', id, '');
+    return { id: id, name: o.name, members: (o.members || []).length };
+  }
+  function ownClub(db, id) {
+    var c = db.get('SELECT * FROM an_communities WHERE id = ?', id);
+    if (!c) return { c: null };
+    if (c.owner !== ME) return { error: '這是依資料整理的興趣小組，不能修改；可以自己建立一個社團', status: 403 };
+    return { c: c };
+  }
+  function editClub(D, id, p) {
+    var db = cdb(D), w = ownClub(db, id), c = w.c; p = p || {};
+    if (w.error) return w;
+    if (!c) return null;
+    if (c.archived_at) return { error: '這個社團已經封存：先恢復才能編輯', status: 409 };
+    var base = p.base && typeof p.base === 'object' ? p.base : null;   // 打開編輯時看到的內容：別處先改過就不蓋掉
+    if (base && ['name', 'topic', 'about'].some(function (k) { return typeof base[k] === 'string' && base[k] !== (c[k] || ''); }))
+      return { error: '這個社團剛剛在別的地方改過了：關掉再打開，看過最新的內容再改', status: 409 };
+    var o = clubFields(D, p, c);
+    if (o.error) return o;
+    db.run('UPDATE an_communities SET name = ?, topic = ?, about = ? WHERE id = ?', o.name, o.topic, o.about, id);
+    var added = 0, removed = 0, now = D.now();
+    if (o.members) {   // 只動還在的 AI 帳號：已經停用的角色留著（TA 回來就恢復），你自己一直在
+      var act = accounts(db), cur = db.all('SELECT account FROM an_members WHERE community = ?', id).map(function (r) { return r.account; });
+      cur.forEach(function (a) { if (a !== ME && act.has(a) && o.members.indexOf(a) < 0) { db.run('DELETE FROM an_members WHERE community = ? AND account = ?', id, a); removed++; } });
+      o.members.forEach(function (a) { if (cur.indexOf(a) < 0) { db.run("INSERT INTO an_members(community, account, how, created_at) VALUES(?,?,'invite',?)", id, a, now); added++; } });
+    }
+    return { id: id, name: o.name, added: added, removed: removed };
+  }
+  function archiveClub(D, id, on) {
+    var db = cdb(D), w = ownClub(db, id), c = w.c;
+    if (w.error) return w;
+    if (!c) return null;
+    if (!!c.archived_at === !!on) return { id: id, archived: !!on, same: true };
+    if (!on && (Number((db.get("SELECT COUNT(*) n FROM an_communities WHERE owner = 'me' AND archived_at IS NULL") || {}).n) || 0) >= CLUB_LIM.open)
+      return { error: '你建立的社團最多同時開著 ' + CLUB_LIM.open + ' 個：先封存另一個再恢復', status: 409 };
+    if (!on && db.get("SELECT id FROM an_communities WHERE owner = 'me' AND archived_at IS NULL AND name = ? AND id <> ?", c.name, id))
+      return { error: '你已經有一個開著的社團也叫「' + c.name + '」：先把那一個改名或封存', status: 409 };
+    db.run('UPDATE an_communities SET archived_at = ? WHERE id = ?', on ? D.now() : null, id);
+    return { id: id, archived: !!on };
   }
 
   // ---------- 封鎖、靜音、追蹤 ----------
@@ -1032,7 +1164,12 @@
       vis = restrict(vis,q.vis);
       kind = 'quote'; ref = q.id;
     }
-    if (body.community) { if (!db.get('SELECT id FROM an_communities WHERE id = ?', body.community)) return { error: '找不到這個社群' }; community = body.community; }
+    if (body.community) {
+      var cmRow = clubCols(db).get('SELECT id, archived_at FROM an_communities WHERE id = ?', body.community);
+      if (!cmRow) return { error: '找不到這個社群' };
+      if (cmRow.archived_at) return { error: '這個社團已經封存：可以閱讀，但不能再發文。恢復後才能發文。', status: 409 };   // K1
+      community = body.community;
+    }
     var token = typeof body.operationId === 'string' && /^[a-zA-Z0-9_-]{16,64}$/.test(body.operationId) ? body.operationId : '';
     var id = token ? 'ap_request_' + token : D.id('ap_');
     if (token) {
@@ -1337,7 +1474,8 @@
   //    last_thread 只在真的寫進去之後才更新（put），模型失敗、句子被擋掉時不會白等 24 小時。
   slotKind('thread', { prio: 80, dailyCap: 8, perTick: 1, label: '社團討論串', plan: function (D, h) {
     var db = D.db, now = h.now;
-    db.all('SELECT * FROM an_communities WHERE last_thread < ? ORDER BY last_thread LIMIT 3', now - DAY).some(function (cm) {
+    // 封存的社團不再排（K1）；你建立的社團照你寫的名稱、主題、介紹開話題
+    clubCols(db).all('SELECT * FROM an_communities WHERE last_thread < ? AND archived_at IS NULL ORDER BY last_thread LIMIT 3', now - DAY).some(function (cm) {
       if (!h.room()) return true;
       var mem = membersOf(db, cm.id).filter(function (id) { return h.ok(id) && h.used(id) < 2; });
       if (mem.length < 2) return false;
@@ -1345,7 +1483,15 @@
       var a = mem.slice().sort(function (x, y) { return last[x] - last[y] || h.used(x) - h.used(y); })[0];
       var bb = mem.filter(function (id) { return id !== a; }).sort(function (x, y) { return famTo(db, y, a) - famTo(db, x, a) || h.used(x) - h.used(y); })[0];
       var t = tie(db, bb, a);
-      return h.push({ who: [a, bb], community: cm.id, max: 60, desc: '主題社群「' + cm.name + '」：' + h.name(a) + ' 開一串跟「' + topicName(cm.topic) + '」有關的話題（從自己的職業或喜好出發），' + h.name(bb) + ' 接著回一句' + (t && t.note ? '（' + h.name(bb) + ' 怎麼看 ' + h.name(a) + '：' + clip(t.note, 40) + '）' : ''), facts: ['社群主題：' + topicName(cm.topic)] });
+      var tn = t && t.note ? '（' + h.name(bb) + ' 怎麼看 ' + h.name(a) + '：' + clip(t.note, 40) + '）' : '';
+      if (cm.owner === ME) {
+        // 你寫的名稱、主題、介紹（建立時畫面就說會交給模型）；網址換成「（連結）」，很難受的介紹不帶
+        var ut = function (x, n) { return clip(D.userText ? D.userText(x || '') : x || '', n); }, ab = cm.about && !(D.crisis && D.crisis(cm.about)) ? ut(cm.about, 80) : '';
+        var used = [cm.topic ? '主題' : '', ab ? '介紹' : ''].filter(Boolean);
+        return h.push({ who: [a, bb], community: cm.id, max: 60, desc: '使用者建立的社團「' + ut(cm.name, 20) + '」' + (cm.topic ? '（主題：' + ut(cm.topic, 10) + '）' : '') + (ab ? '，社團介紹：「' + ab + '」' : '') + '：' + h.name(a) + ' 開一串跟這個社團有關的話題（從社團的主題、介紹和自己的職業或喜好出發），' + h.name(bb) + ' 接著回一句' + tn,
+          facts: ['你建立的社團「' + cm.name + '」的' + (used.length ? used.join('和') : '名稱')] });
+      }
+      return h.push({ who: [a, bb], community: cm.id, max: 60, desc: '主題社群「' + cm.name + '」：' + h.name(a) + ' 開一串跟「' + topicName(cm.topic) + '」有關的話題（從自己的職業或喜好出發），' + h.name(bb) + ' 接著回一句' + tn, facts: ['社群主題：' + topicName(cm.topic)] });
     });
   } }, true);
   // 3) 一般發文：公共事件的參與者引用新聞發心得；自己的角色依作息發近況（一天有上限、兩則之間至少 4 小時）
@@ -1663,7 +1809,9 @@
   var API = {
     SCHEMA: SCHEMA, BILL_K: BILL_K, TABLES: TABLES, FREQ: FREQ, migrate: migrate, rollback: rollback, addStep: addStep, rollbackStep: rollbackStep, migrations: migrations, addColumn: addColumn, cfg: cfg, setCfg: setCfg, quietNow: quietNow,
     sync: sync, tick: tick, home: home, feed: feed, stories: stories, post: post, account: account, people: people, notes: notes, readNotes: readNotes,
-    events: events, communities: communities, community: community, join: join, write: write, remove: remove, react: react, comment: comment, favs: favs,
+    events: events, communities: communities, community: community, join: join, write: write,
+    // 社團（K1）：你建立的社團（建立、編輯、邀請角色、封存／恢復）；遷移步驟 an:mig:clubs
+    createClub: createClub, editClub: editClub, archiveClub: archiveClub, CLUB_LIM: CLUB_LIM, AUTO_MAX: AUTO_MAX, remove: remove, react: react, comment: comment, favs: favs,
     follow: follow, block: block, exportAll: exportAll, ctxFor: ctxFor,
     // 要寫的格子（N8）：之後的直播、電台、社團、讀書會只登記自己的種類（優先序、每天上限、plan、put），不改 planSlots
     slotKind: function (name, o) { return slotKind(name, o, false); }, slotKinds: slotKinds, SLOTS: SLOTS,

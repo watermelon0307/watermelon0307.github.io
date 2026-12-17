@@ -1290,6 +1290,153 @@ module.exports = async function (t) {
     t.ok(r.kinds && r.kinds.reply_me >= 1, '算在「回覆你」');
   }
 
+  t.section('K1 遷移 an:mig:clubs：先看 PRAGMA 再 ALTER an_communities（owner、archived_at）；舊資料一筆不動；回滾只刪鍵');
+  {
+    const cols = (db) => db.all('PRAGMA table_info(an_communities)').map((r) => r.name);
+    // 照舊版的樣子：an_communities 沒有新欄位、已經有一個主題社群和成員
+    const db = mkDb();
+    db.raw.exec("CREATE TABLE an_communities (id TEXT PRIMARY KEY, name TEXT NOT NULL, topic TEXT NOT NULL, about TEXT NOT NULL DEFAULT '', last_thread INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);");
+    db.run("INSERT INTO an_communities VALUES('cm_photo','攝影同好','photo','舊的說明',123,1)");
+    t.ok(!cols(db).includes('owner'), '前提：舊表沒有 owner');
+    A.migrate(db);
+    t.ok(cols(db).includes('owner') && cols(db).includes('archived_at'), 'migrate 後多了 owner、archived_at');
+    t.ok(db.getSetting('an:mig:clubs', null), '記下 an:mig:clubs');
+    t.eq(db.get("SELECT name, about, last_thread, owner, archived_at FROM an_communities WHERE id = 'cm_photo'"), { name: '攝影同好', about: '舊的說明', last_thread: 123, owner: null, archived_at: null }, '舊的社群一個字不動，新欄位是 NULL');
+    const spy = [], raw = db.raw, wrapped = Object.assign({}, db, { raw: { exec: (s) => { spy.push(s); return raw.exec(s); } } });
+    A.migrate(wrapped);
+    t.ok(!spy.some((s) => /ALTER/i.test(s)), '再跑一次：欄位已經有了，不會再 ALTER');
+    const r = A.rollbackStep(db, 'clubs');
+    t.ok(r.dropped.length === 0 && db.getSetting('an:mig:clubs', null) === null, 'rollbackStep(clubs)：不刪任何表，只刪 an:mig:clubs');
+    t.ok(cols(db).includes('owner') && db.get("SELECT id FROM an_communities WHERE id = 'cm_photo'"), '回滾不刪欄位、不動資料（舊程式會忽略新欄位）');
+    A.migrate(db);
+    t.ok(db.getSetting('an:mig:clubs', null), '之後再 migrate：重新記下，不重複加欄位');
+  }
+
+  t.section('K1 依資料整理的興趣小組：不限 13 類，依角色的喜好標籤成組，每組都有依據');
+  {
+    const L = ['跑步', '象棋', '書法', '茶道', '編織', '釣魚', '滑板', '游泳', '瑜伽', '露營', '陶藝', '魔術', '香水', '拼圖', '溜冰', '刺繡'];
+    const cast = L.map((x, i) => ({ id: 'k' + i, name: '角色' + i, mine: true, kind: 'char', tag: '你的角色', job: '', persona: '', cp: [], sleep: ['03:00', '04:00'], likes: [x, L[(i + 1) % L.length]] }));
+    cast.push({ id: 'k_cafe1', name: '咖啡甲', mine: true, kind: 'char', tag: '你的角色', job: '', persona: '', cp: [], sleep: ['03:00', '04:00'], likes: ['咖啡'] });
+    cast.push({ id: 'k_cafe2', name: '咖啡乙', mine: true, kind: 'char', tag: '你的角色', job: '咖啡師', persona: '', cp: [], sleep: ['03:00', '04:00'], likes: [] });
+    const D = mkD({ cast });
+    A.sync(D);
+    const list = A.communities(D), auto = list.filter((c) => !c.mine);
+    t.ok(auto.length > 13, '超過 13 組（' + auto.length + ' 組）：' + auto.map((c) => c.name).slice(0, 6).join('、') + '…');
+    t.ok(auto.every((c) => c.genLabel === '依資料整理' && c.gen === 'sys' && c.basis && c.basis.text && c.basis.who >= 2), '每一組都標「依資料整理」，而且都有依據（哪幾位、哪個興趣）');
+    const run = list.find((c) => c.name === '跑步同好');
+    t.ok(run && run.id.startsWith('cm_i_') && /角色0/.test(run.basis.text) && /角色15/.test(run.basis.text) && /「跑步」/.test(run.basis.text), '喜好標籤成組，依據寫出是誰、哪個興趣：' + (run && run.basis.text));
+    t.ok(list.some((c) => c.id === 'cm_coffee' && c.basis.from === 'topic' && /咖啡甲/.test(c.basis.text) && /咖啡乙/.test(c.basis.text)), '已經屬於 13 類的喜好（咖啡）歸到主題那一組');
+    t.ok(!list.some((c) => c.name === '咖啡同好' && c.id !== 'cm_coffee'), '不會另開一個重複的「咖啡同好」');
+    const n0 = cnt(D.db, 'SELECT COUNT(*) n FROM an_communities');
+    A.sync(D);
+    t.eq(cnt(D.db, 'SELECT COUNT(*) n FROM an_communities'), n0, '再整理一次不會重複建立');
+    const one = A.community(D, run.id);
+    t.ok(one.basis.text === run.basis.text && one.members.every((m) => m.how === 'auto') && one.threadNote, '社團頁也帶依據、成員怎麼來的、會不會有討論串');
+    // 興趣很分散：最多整理 AUTO_MAX 組（人多的先），不會無限長
+    const many = []; for (let i = 0; i < 60; i++) many.push({ id: 'm' + i, name: '路人' + i, mine: true, kind: 'char', tag: '', job: '', persona: '', cp: [], sleep: ['03:00', '04:00'], likes: ['興趣' + i, '興趣' + (i + 1)] });
+    const D2 = mkD({ cast: many });
+    A.sync(D2);
+    t.eq(cnt(D2.db, 'SELECT COUNT(*) n FROM an_communities WHERE owner IS NULL'), A.AUTO_MAX, '最多 ' + A.AUTO_MAX + ' 組');
+  }
+
+  t.section('K1 你建立的社團：建立、邀請角色、編輯；規則照實說（不默默截斷）');
+  {
+    const D = mkD();
+    A.sync(D);
+    const bad = (p) => { const r = A.createClub(D, p); return [r.status, r.field || '']; };
+    t.eq(bad({ name: '  ' }), [400, 'name'], '沒有名稱 → 400');
+    t.eq(bad({ name: '一二三四五六七八九十一二三四五六七八九十一' }), [400, 'name'], '名稱超過 20 字 → 400');
+    t.eq(bad({ name: '夜拍', about: 'x'.repeat(81) }), [400, 'about'], '介紹超過 80 字 → 400');
+    t.eq(bad({ name: '夜拍', members: ['news'] }), [400, 'members'], '系統帳號不能邀請');
+    t.eq(bad({ name: '夜拍', members: ['me'] }), [400, 'members'], '不能邀請你自己');
+    t.eq(bad({ name: '夜拍', members: Array.from({ length: 13 }, (_, i) => 'x' + i) }), [400, 'members'], '超過 12 位 → 400');
+    A.block(D, 'npc:lin', 'block');
+    t.eq(bad({ name: '夜拍', members: ['npc:lin'] }), [400, 'members'], '封鎖的帳號不能邀請');
+    A.block(D, 'npc:lin', '');
+    t.eq(cnt(D.db, "SELECT COUNT(*) n FROM an_communities WHERE owner = 'me'"), 0, '失敗的都沒有寫入');
+    const op = 'k1op_' + 'a'.repeat(20);
+    const r = A.createClub(D, { name: ' 夜拍社 ', topic: '夜景', about: '週末一起拍城市的夜景，分享怎麼調白平衡', members: ['c_a', 'c_b', 'c_a'], operationId: op });
+    t.ok(r.id && r.name === '夜拍社' && r.members === 2, '建立成功，重複的成員只算一次');
+    t.ok(A.createClub(D, { name: '夜拍社', operationId: op }).duplicate, '同一次建立重送不會建兩個');
+    t.eq(A.createClub(D, { name: '夜拍社' }).status, 409, '已經有同名的社團 → 409');
+    const c = A.community(D, r.id);
+    t.ok(c.mine && c.owner === 'me' && !c.archived && c.gen === 'user' && !c.basis, '你建立的：owner = me，不標「依資料整理」');
+    t.eq(c.members.map((m) => m.id + ':' + m.how).sort(), ['c_a:invite', 'c_b:invite', 'me:owner'], '你是建立者，兩位角色是你邀請的');
+    t.ok(c.members.filter((m) => m.id !== 'me').every((m) => m.ai), '成員除了你都標 AI');
+    t.ok(A.communities(D).some((x) => x.id === r.id && x.joined && x.mine), '列表裡有，算你加入的');
+    const solo = A.createClub(D, { name: '還沒邀人' });
+    t.ok(A.communities(D).some((x) => x.id === solo.id && x.members === 1), '還沒邀人的社團也列出來（以前少於兩位成員的不列）');
+    t.ok(/兩位以上的角色成員/.test(A.community(D, solo.id).threadNote), '照實說要兩位以上的角色才會有討論串');
+    t.eq(A.join(D, r.id, false).status, 400, '建立者不能退出自己的社團（可以封存）');
+    t.eq(A.editClub(D, 'cm_photo', { name: '改名' }).status, 403, '依資料整理的小組不能改');
+    t.eq(A.editClub(D, r.id, { name: '夜拍', base: { name: '別處的名字', topic: '夜景', about: c.about } }).status, 409, '打開編輯後別處改過 → 409，不蓋掉');
+    const e = A.editClub(D, r.id, { name: '夜拍俱樂部', about: '城市夜景', members: ['c_a', 'official_xiatang'], base: { name: '夜拍社', topic: '夜景', about: c.about } });
+    t.ok(e.added === 1 && e.removed === 1, '編輯：邀請夏棠、移出沈霖');
+    const c2 = A.community(D, r.id);
+    t.ok(c2.name === '夜拍俱樂部' && c2.about === '城市夜景' && c2.topic === '夜景', '名稱、介紹改了，沒給的主題留著');
+    t.eq(c2.members.map((m) => m.id).sort(), ['c_a', 'me', 'official_xiatang'], '成員照改');
+    D.db.run("UPDATE an_accounts SET active = 0 WHERE id = 'official_xiatang'");
+    A.editClub(D, r.id, { members: ['c_a'] });
+    t.ok(D.db.get("SELECT 1 x FROM an_members WHERE community = ? AND account = 'official_xiatang'", r.id), '停用的角色不在選單上，存檔不會把 TA 移出（TA 回來就恢復）');
+    D.db.run("UPDATE an_accounts SET active = 1 WHERE id = 'official_xiatang'");
+  }
+
+  t.section('K1 封存：不刪任何東西、照樣可以讀；不能發文；成員驅動的討論串不再排；可以恢復');
+  {
+    const llm = mkLlm();
+    const D = mkD({ llm });
+    A.sync(D);
+    const r = A.createClub(D, { name: '夜拍社', topic: '夜景', about: '週末一起拍城市的夜景 https://example.com/x', members: ['c_a', 'c_b'] });
+    D.db.run('UPDATE an_communities SET last_thread = ? WHERE id <> ?', T0, r.id);   // 只讓你的社團排到
+    const acc = A.lib.accounts(D.db), b = A.lib.blocks(D.db), cf = A.cfg(D.db);
+    const plan = () => A._.planSlots(D, { acc, b, cfg: cf, spread: [], sched: [], day: {} }).filter((s) => s.kind === 'thread');
+    const th = plan();
+    t.ok(th.length === 1 && th[0].community === r.id && th[0].who.every((w) => ['c_a', 'c_b'].includes(w)), '你邀請的成員開討論串（N8 的 thread 格子）');
+    t.ok(/使用者建立的社團「夜拍社」/.test(th[0].desc) && /夜景/.test(th[0].desc) && /週末一起拍城市的夜景/.test(th[0].desc) && !/example\.com/.test(th[0].desc), '照你寫的名稱、主題、介紹開話題（網址換掉）');
+    t.ok(/^你建立的社團「夜拍社」的主題和介紹$/.test(th[0].facts[0]), '根據寫成「你建立的社團…的主題和介紹」');
+    const res = await A.tick(D);
+    const tp = D.db.get("SELECT * FROM an_posts WHERE community = ? AND gen = 'ai'", r.id);
+    t.ok(tp && res.kinds && res.kinds.thread === 1 && JSON.parse(tp.basis).facts[0].includes('夜拍社'), '真的寫成一串（AI 生成，附根據）');
+    A.write(D, { text: '有人想去港口拍嗎', community: r.id });
+    const before = cnt(D.db, 'SELECT COUNT(*) n FROM an_posts WHERE community = ?', r.id);
+    const a = A.archiveClub(D, r.id, true);
+    t.ok(a.archived && D.db.get('SELECT archived_at FROM an_communities WHERE id = ?', r.id).archived_at === T0, '封存：記下時間');
+    t.eq(A.archiveClub(D, 'cm_photo', true).status, 403, '依資料整理的小組不能封存');
+    const c = A.community(D, r.id);
+    t.ok(c && c.archived && c.archivedAt === T0 && c.posts.length === before && c.members.length === 3, '封存後仍然可讀：' + c.posts.length + ' 則討論、' + c.members.length + ' 位成員都在');
+    t.ok(A.communities(D).some((x) => x.id === r.id && x.archived), '列表裡還在（標已封存）');
+    t.eq(cnt(D.db, 'SELECT COUNT(*) n FROM an_comments WHERE post = ?', tp.id), 1, '討論串底下的留言也在');
+    t.ok(A.exportAll(D.db).an_communities.some((x) => x.id === r.id && x.archived_at === T0), '匯出帶得到');
+    t.eq(A.write(D, { text: '還能發嗎', community: r.id }).status, 409, '封存後不能發文（409）');
+    t.eq(A.join(D, r.id, true).status, 409, '封存後不能加入或退出');
+    t.eq(A.editClub(D, r.id, { name: '新名字' }).status, 409, '封存後不能編輯');
+    t.ok(/封存/.test(c.threadNote), '照實說不會再有新的討論串');
+    D.db.run('UPDATE an_communities SET last_thread = 0 WHERE id = ?', r.id);
+    t.eq(plan().length, 0, '封存的社團不再排討論串');
+    t.eq(A.archiveClub(D, r.id, false).archived, false, '恢復');
+    t.ok(!A.community(D, r.id).archived && plan().length === 1, '恢復後又會排');
+    t.eq(cnt(D.db, 'SELECT COUNT(*) n FROM an_posts WHERE community = ?', r.id), before, '整個過程一則貼文都沒少');
+  }
+
+  t.section('K1 畫面：社團頁用 AN.page、44px、沒有他／她、載入順序');
+  {
+    const fs = require('fs');
+    const src = fs.readFileSync(path.join(t.root, 'os/angel/an-club.js'), 'utf8');
+    const css = fs.readFileSync(path.join(t.root, 'os/angel/angel.css'), 'utf8');
+    const html = fs.readFileSync(path.join(t.root, 'os/Angel.html'), 'utf8');
+    const strs = (src.match(/'[^'\n]*'/g) || []).join('');
+    t.ok(!/[他她]/.test(strs.replace(/其他/g, '')), '畫面文字沒有「他／她」（「其他」不算）');
+    t.ok(/AN\.page\(\{/.test(src) && /AN\.pageBtn\('community'/.test(src), '社團頁用 AN.page，討論用共用的游標');
+    t.ok(/AN\.gone\('community'\)/.test(src) && /AN\.gone\('bad'\)/.test(src), '找不到、代號不對都照實說');
+    t.ok(/依資料整理/.test(src) && /AI 生成/.test(src), '標示「依資料整理」，也說討論是 AI 生成');
+    t.ok(/\.an-cl-b\.an-btn[^{]*\{[^}]*height: 44px/.test(css) && /\.an-cl-new \{[^}]*min-height: 44px/.test(css), '按鈕至少 44px');
+    const ip = html.indexOf('angel/an-people.js'), ic = html.indexOf('angel/an-club.js'), ib = html.indexOf('angel/an-main.js');
+    t.ok(ip > 0 && ic > ip && ib > ic, 'an-club.js 排在 an-people.js 後面、an-main.js 前面');
+    t.ok(/\/api\/an\/community'/.test(src) && /\/edit'/.test(src) && /\/archive'/.test(src), '建立、編輯、封存都打真的路由');
+    const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+    t.ok(/t\.post\("\/api\/an\/community", wrap/.test(app) && /\/api\/an\/community\/:id\/edit"/.test(app) && /\/api\/an\/community\/:id\/archive"/.test(app) && /N\.createClub\(D, b\)\)/.test(app), 'index.app.js 有三條路由，寫入包在交易裡');
+  }
+
   t.section('匯出與回滾：只動 an_* 和 an:*');
   {
     const D = mkD();
