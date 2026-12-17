@@ -13218,6 +13218,9 @@ class dCA {
     // Sleep rhythm, goodnight and last-activity lookups span every conversation,
     // so the per-conversation indexes cannot serve them. Rhythm runs on each send.
     this.raw.exec("CREATE INDEX IF NOT EXISTS idx_messages_user_at ON messages(created_at) WHERE sender = 'user'");
+    // The open chat asks which turns were regenerated after every message.
+    // Few turns ever are, so index only those instead of scanning every chat.
+    this.raw.exec("CREATE INDEX IF NOT EXISTS idx_turns_variants ON turns(conversation_id) WHERE variant_count > 1");
   }
   all(A, ...t) {
     const measure = window.ywMeasureSQL;
