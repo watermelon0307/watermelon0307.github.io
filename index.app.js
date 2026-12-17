@@ -13288,6 +13288,9 @@ QCA.push(["stickers_ai", "cat_id", "TEXT"]);   // 表情包分類：舊的表情
 // record＝依資料整理的紀錄（例如目標完成）。改版前的足跡這欄是 NULL，讀的時候由 ywFpSrc() 判斷（生活／作品足跡當成 unknown）。
 // 回滾：舊版程式不讀也不寫這一欄（INSERT 有列欄位名），留著沒有影響；真的要拿掉：ALTER TABLE footprints DROP COLUMN src。
 QCA.push(["footprints", "src", "TEXT"]);
+// 朋友圈貼文是誰寫的（2026-12-17，TA 的手機「動態」）：角色的貼文記 'ai'（真的模型）或 'mock'（沒接上 AI 時的範本）；
+// 舊的貼文、你和網友的貼文是 NULL（舊的角色貼文一律當 AI 生成）。回滾：舊程式不讀這一欄；真的要拿掉就 ALTER TABLE posts DROP COLUMN gen
+QCA.push(["posts", "gen", "TEXT"]);
 function Ze(e = "") {
   return e + Date.now().toString(36) + Lo.randomBytes(5).toString("hex");
 }
@@ -29638,10 +29641,15 @@ function _wA(e) {
   for (const C of r) EE(e, t0A(C.content, a)), i.seen.postAt = Math.max(i.seen.postAt, C.created_at);
   const g = A.db.all("SELECT date, data FROM daily WHERE kind = 'diary' AND ref = ? AND date > ? ORDER BY date LIMIT ?", t.id, i.seen.diaryDate, a.lingeringMax);
   for (const C of g) {
-    let B = "";
+    let B = "", D = null;
     try {
-      B = String(JSON.parse(C.data).text ?? "");
+      D = JSON.parse(C.data), B = String(D.text ?? "");
     } catch {
+    }
+    // 以前沒接上 AI 時存下的示範日記不是 TA 寫的：不放進 TA 的心事
+    if (D && globalThis.YWTaPhone?.diarySrc(D) === "template") {
+      C.date > i.seen.diaryDate && (i.seen.diaryDate = C.date);
+      continue;
     }
     EE(e, i0A(HwA(B, a.textMaxChars), a)), C.date > i.seen.diaryDate && (i.seen.diaryDate = C.date);
   }
@@ -33146,7 +33154,7 @@ function F1(e, A, hidden = ywHidAuth(e), page) {
   }));
   return { id: String(A.id), authorType: A.author_type, authorId: String(A.author_id), content: String(A.content), mood: A.mood ?? null,
     images: st(A.images, []), likes: (page ? page.likes.get(A.id) : ywLikedBy(A)).filter(id => !hidden.has(String(id))), createdAt: Number(A.created_at), comments,
-    category: A.category ?? null, clubId: A.club_id ?? null, art: A.art ?? null, saved: Number(A.saved ?? 0) === 1, shares: Number(A.shares ?? 0), repost };
+    category: A.category ?? null, clubId: A.club_id ?? null, art: A.art ?? null, saved: Number(A.saved ?? 0) === 1, shares: Number(A.shares ?? 0), repost, gen: A.gen ?? null };
 }
 // 朋友圈看不到的角色：TA 把你拉黑了（看不到 TA 的朋友圈），或你把 TA 拉黑了
 function ywHidAuth(e, ids) {
@@ -33511,10 +33519,10 @@ async function ywWriteMoment(e,A,t,epoch,signal) {
   if (!ywMomentActive(e,epoch,signal)) return false;
   const a = ot(e.db), r = await Cc(e, A);
   if (!ywMomentActive(e,epoch,signal) || !ywMomentAuthor(e,A)) return false;
-  const g = Zl({ nl: "post", character: i, user: a, rules: [], relations: dc(e.db, i.id), allowActions: false, scene: "chat", speechLine: oi(e), worldLine: Lg(e, i) }), C = (await e.llm.get({ characterId: A }).stream({ signal, purpose: "chat", maxTokens: 400, system: g, messages: [{ role: "user", content: t.topic ? `（導演提示）${t.topic}只輸出動態內容。` : `（導演提示）你想在社群平台發一則動態（像隨手發的一小段近況）。你現在在：${r ?? "日常"}。寫一則符合你性格、有生活感的短動態（一到三句），可以有一點只有對方看得懂的暗示。只輸出動態內容。` }], mock: { nl: ywNL.code(i), kind: "post", name: i.name } })).replace(/\[\[[^\]]*\]\]/g, "").trim();
+  const L = e.llm.get({ characterId: A }), g = Zl({ nl: "post", character: i, user: a, rules: [], relations: dc(e.db, i.id), allowActions: false, scene: "chat", speechLine: oi(e), worldLine: Lg(e, i) }), C = (await L.stream({ signal, purpose: "chat", maxTokens: 400, system: g, messages: [{ role: "user", content: t.topic ? `（導演提示）${t.topic}只輸出動態內容。` : `（導演提示）你想在社群平台發一則動態（像隨手發的一小段近況）。你現在在：${r ?? "日常"}。寫一則符合你性格、有生活感的短動態（一到三句），可以有一點只有對方看得懂的暗示。只輸出動態內容。` }], mock: { nl: ywNL.code(i), kind: "post", name: i.name } })).replace(/\[\[[^\]]*\]\]/g, "").trim();
   if (!C || !ywMomentActive(e,epoch,signal) || !ywMomentAuthor(e,A)) return false;
-  const B = Ze("p_");
-  return e.db.run("INSERT INTO posts(id, author_type, author_id, content, created_at) VALUES(?, 'character', ?, ?, ?)", B, A, C.slice(0, 1e3), e.now().getTime()), x1(e, B, A), e.bus.publish({ type: "feed", postId: B }), Wi(e, A, "post", "發了一則動態", C), true;
+  const B = Ze("p_"), gen = ["mock", "sandbox"].includes(L.name) ? "mock" : "ai";   // 沒接上 AI（或新手教學的劇本）寫的是範本
+  return e.db.run("INSERT INTO posts(id, author_type, author_id, content, created_at, gen) VALUES(?, 'character', ?, ?, ?, ?)", B, A, C.slice(0, 1e3), e.now().getTime(), gen), x1(e, B, A), e.bus.publish({ type: "feed", postId: B }), Wi(e, A, "post", "發了一則動態", C), true;
 }
 const DSA = Object.freeze(Object.defineProperty({ __proto__: null, addUserComment: gtA, catchUpMoments: EtA, characterComment: ctA, characterPost: KS, createUserPost: G1, feedUnread: QtA, listFeed: rtA, markFeedSeen: dtA, netizenComment: U1, npcComment: CtA, plannedPostTimes: nb, scheduleMoments: BtA, scheduleReactions: x1, toPostView: F1, toggleLike: ltA }, Symbol.toStringTag, { value: "Module" }));
 async function bSA(e, A) {
@@ -36150,7 +36158,9 @@ async function skA(e, A, t) {
   if (s.cooldownUntil) return { granted: false, reply: "", state: s, cooling: true };
   const a = e.now().getTime(), r = KNA(await ikA(e, A), e.rand, i);
   e.db.setSetting(Fx(A, t), { until: null, askedAt: a });
-  let g = ywNL.alt(n, nkA(t, r), r ? "yes" : "no"), I = i.hours.default;
+  // 答不答應（r）照舊由 KNA 決定；TA 的那句話只用模型真的寫出來的。沒接上 AI（或這次失敗）就不拿範本句冒充 TA 說話，
+  // 改在聊天裡留一行系統說明（2026-12-17）
+  let g = "", I = i.hours.default;
   const C = e.llm.get({ characterId: A });
   if (C.name !== "mock") try {
     const d = ot(e.db), f = await C.stream({ purpose: "task", tag: "privacy", maxTokens: 300, system: Zl({ nl: "chat", character: n, user: d, rules: mr(e, n.id).map((p) => p.content), relations: [], allowActions: false, scene: "chat", speechLine: oi(e), worldLine: Lg(e, n) }), messages: [{ role: "user", content: `（導演提示）對方剛剛問你：能不能看你的${yv[t]}。你的決定是：${r ? "答應" : "不答應"}（這個決定不能改）。用你的口吻回一兩句話${r ? "，並決定可以看多久" : "；可以婉拒或不好意思，但不要責備、不要讓對方有罪惡感"}。只輸出 JSON：{"reply":"你要說的話","hours":${r ? `${i.hours.min} 到 ${i.hours.max} 之間的數字` : "0"}}` }] }), m = ms(f);
@@ -36159,9 +36169,10 @@ async function skA(e, A, t) {
   }
   I = $Z(I, i), r && e.db.setSetting(Fx(A, t), { until: a + I * 36e5, askedAt: a });
   const B = Rt(e, A);
-  Et(e, { conversationId: B.id, sender: "system", kind: "system", content: `你問 ${n.name}：可以看你的${yv[t]}嗎？` }), Et(e, { conversationId: B.id, sender: A, content: g });
+  const notice = g ? "" : r ? `${n.name} 同意讓你看${yv[t]}` : `${n.name} 這次沒有答應讓你看${yv[t]}`;
+  Et(e, { conversationId: B.id, sender: "system", kind: "system", content: `你問 ${n.name}：可以看你的${yv[t]}嗎？` }), g ? Et(e, { conversationId: B.id, sender: A, content: g }) : Et(e, { conversationId: B.id, sender: "system", kind: "system", content: notice });
   const c = `privacy_mem:${A}:${t}`, E = Ye(new Date(a));
-  return e.db.getSetting(c, "") !== E && (e.db.setSetting(c, E), $s(e, A, { content: `對方問能不能看我的${yv[t]}，我${r ? "答應了" : "沒有答應"}`, state: "", importance: 2, kind: "event", source: "chat" })), { granted: r, reply: ywNL.show(g), state: ac(e, A, t) };
+  return e.db.getSetting(c, "") !== E && (e.db.setSetting(c, E), $s(e, A, { content: `對方問能不能看我的${yv[t]}，我${r ? "答應了" : "沒有答應"}`, state: "", importance: 2, kind: "event", source: "chat" })), { granted: r, reply: g ? ywNL.show(g) : "", notice, state: ac(e, A, t) };
 }
 const DiA = (e, A, t) => Math.min(t, Math.max(A, e)), nq = (e) => {
   const A = new Date(e);
@@ -36405,14 +36416,14 @@ function YkA(e, A) {
 }
 function TkA(e, A) {
   if (!A.gradients.length) return [];
-  const t = eM(`album:${e.characterId}:${e.date}`), i = e.likes?.length ? e.likes[Math.floor(t() * e.likes.length)] : "", n = e.track === "bond", s = [{ kind: "food", caption: i ? `今天的${i}，拍得不太好看但很好吃` : "午餐，隨手拍的" }, { kind: "scenery", caption: "回家路上的天空，顏色很好看" }, { kind: "selfie", caption: "鏡子前拍了一張，頭髮有點亂" }, { kind: "you", caption: n ? "你上次傳來的那張照片，我存起來了" : "你認真說話的樣子，忍不住拍了一張" }, { kind: "scenery", caption: "窗邊的光，下午四點" }, { kind: "food", caption: "路過買的甜點，只剩最後一個" }], a = Math.min(A.max, Math.max(A.min, A.min + Math.floor(t() * (A.max - A.min + 1)))), r = Math.floor(t() * s.length), g = [];
+  const t = eM(`album:${e.characterId}:${e.date}`), i = e.likes?.length ? e.likes[Math.floor(t() * e.likes.length)] : "", n = e.track === "bond", s = [{ kind: "food", caption: i ? `今天的${i}，拍得不太好看但很好吃` : "午餐，隨手拍的" }, { kind: "scenery", caption: "回家路上的天空，顏色很好看" }, { kind: "selfie", caption: "鏡子前拍了一張，頭髮有點亂" }, { kind: "you", caption: n ? "你低頭看手機的樣子，順手拍下來了" : "你認真說話的樣子，忍不住拍了一張" }, { kind: "scenery", caption: "窗邊的光，下午四點" }, { kind: "food", caption: "路過買的甜點，只剩最後一個" }], a = Math.min(A.max, Math.max(A.min, A.min + Math.floor(t() * (A.max - A.min + 1)))), r = Math.floor(t() * s.length), g = [];
   for (let I = 0; I < a; I++) {
     const C = s[(r + I) % s.length], B = NiA(C.caption, A.maxCaption);
     g.push({ kind: C.kind, caption: B, gradient: A.gradients[AM(B) % A.gradients.length] });
   }
   return g;
 }
-const OkA = ["schedule", "memo", "search", "music", "diary", "chatlog", "photos", "track", "wallet", "pet"], HkA = 3, kiA = 864e5, aq = (e) => `peek_anomaly_week:${e}`;
+const OkA = ["schedule", "calendar", "memo", "search", "music", "feed", "diary", "chatlog", "photos", "track", "wallet", "pet"], HkA = 3, kiA = 864e5, aq = (e) => `peek_anomaly_week:${e}`;
 function viA(e, A, t) {
   const i = e.db.get("SELECT data FROM daily WHERE date = ? AND kind = 'phone_extra' AND ref = ?", t, A);
   if (!i) return null;
@@ -36426,8 +36437,34 @@ function _kA(e, A, t) {
   const i = new Date(t);
   return i.setHours(23, 59, 0, 0), MiA(A, i, e.data.tuning.peek.track);
 }
-async function WkA(e, A, t) {
-  const i = e.data.tuning.peek, n = Ye(t), s = ot(e.db), a = A.data.speech.callUser || s.nickname || s.name || "", r = wi(e, A), g = A.data.circle ?? [], I = await Wo(e, A.id, t), C = _kA(e, I, t), B = su(e, A.id);
+// 手機的生活痕跡（daily 'phone_extra'）：和身邊的人的聊天 npc、今天的花費 ledger、相冊的文字照片 photos，一次模型呼叫寫好。
+// 每一塊記 src（'ai'／'template'）、why（no-model／failed）；track 記寫的時候是戀愛線還是親情線（相冊用來分開「偷拍你」）。
+// 範本只留在快取裡，不給畫面（zkA、qkA、PkA、相冊都會濾掉）。opt.regen（「重試」）：只重寫還是範本的那幾塊，'ai' 的不動；
+// 同一位角色同一天同時只跑一次。舊快取沒有 src 的，ywTpExtraSrc 用同樣的種子重算範本比對。
+function ywTpExtraRow(e, A, t) {
+  const o = viA(e, A.id, t);
+  return o && typeof o == "object" ? { ...o, src: ywTpExtraSrc(e, A, o) } : null;
+}
+function ywTpExtraSrc(e, A, o) {
+  const s = o.src;
+  if (s && typeof s == "object" && ["npc", "ledger", "photos"].every((k) => s[k] === "ai" || s[k] === "template")) return { npc: s.npc, ledger: s.ledger, photos: s.photos };
+  const i = e.data.tuning.peek, u = ot(e.db), g = A.data.circle ?? [];
+  let rerun = null;
+  try {
+    rerun = { npc: g.length ? UkA(g, A.data.speech?.callUser || u.nickname || u.name || "", `${A.id}:${o.date}`, i.aichat) : [], photos: TkA({ characterId: A.id, date: o.date, likes: A.data.likes ?? [], track: o.track || wi(e, A) }, i.album), ledger: null };
+  } catch {
+    rerun = null;
+  }
+  return globalThis.YWTaPhone.extraSrc(o, { rerun, purposes: [...i.ledger.templates, ...i.ledger.revenge].map((x) => x.purpose) });
+}
+const ywTpAllAi = (x) => !!x && x.src.npc === "ai" && x.src.ledger === "ai" && x.src.photos === "ai";
+async function WkA(e, A, t, opt = {}) {
+  const n0 = Ye(t), pre = ywTpExtraRow(e, A, n0);
+  if (pre && (!opt.regen || ywTpAllAi(pre))) return pre;
+  return globalThis.YWTaPhone.once(e.db, `phone-extra:${A.id}:${n0}`, async () => {
+  const old = ywTpExtraRow(e, A, n0);
+  if (old && (!opt.regen || ywTpAllAi(old))) return old;
+  const i = e.data.tuning.peek, n = n0, s = ot(e.db), a = A.data.speech.callUser || s.nickname || s.name || "", r = wi(e, A), g = A.data.circle ?? [], I = await Wo(e, A.id, t), C = _kA(e, I, t), B = su(e, A.id);
   let c = null, E = null, d = null;
   const f = e.llm.get({ characterId: A.id });
   if (f.name !== "mock") try {
@@ -36449,22 +36486,32 @@ ${y ? `今天心情有點低落。
     L && typeof L == "object" && (c = g.length ? GkA(L.chats, g, i.aichat) : null, E = ykA(L.ledger, i.ledger), d = YkA(L.photos, i.album));
   } catch {
   }
+  const src = { npc: !g.length || c ? "ai" : "template", ledger: E ? "ai" : "template", photos: d ? "ai" : "template" }, why = src.npc === "ai" && src.ledger === "ai" && src.photos === "ai" ? "" : f.name === "mock" ? "no-model" : "failed";
   g.length ? c || (c = UkA(g, a, `${A.id}:${n}`, i.aichat)) : c = [], E || (E = wkA({ characterId: A.id, date: n, stops: C, economy: A.data.economy ?? null, valence: B?.valence ?? null }, i.ledger)), d || (d = TkA({ characterId: A.id, date: n, likes: A.data.likes ?? [], track: r }, i.album));
+  const fresh = { date: n, at: e.now().getTime(), npc: c, ledger: E, photos: d, src, why, track: r };
+  if (old) {
+    const p = globalThis.YWTaPhone.mergeExtra(old, fresh);
+    return e.db.run("INSERT OR REPLACE INTO daily(date, kind, ref, data) VALUES(?, 'phone_extra', ?, ?)", n, A.id, JSON.stringify(p)), p;
+  }
   const m = EkA(C, { date: t, lastWeek: e.db.getSetting(aq(A.id), null), rand: e.rand }, i.track);
   m && e.db.setSetting(aq(A.id), m.week);
-  const p = { date: n, at: e.now().getTime(), npc: c, ledger: E, photos: d, anomaly: m };
+  const p = { ...fresh, anomaly: m };
   return e.db.run("INSERT OR REPLACE INTO daily(date, kind, ref, data) VALUES(?, 'phone_extra', ?, ?)", n, A.id, JSON.stringify(p)), p;
+  });
 }
 function KkA(e, A) {
   const t = e.data.tuning.peek;
   return LkA(A.data.relation ?? "", t.aichat) ? true : pi(A) ? $S(_o(e, A.id)?.stage ?? 0, t.snoop) : false;
 }
-async function ZkA(e, A) {
+// 角色之間的私聊（ai_chats）：沒接上 AI 就不寫（以前寫一段範本，手機上當成真的聊天）；模型這次失敗才留一段範本當今天的紀錄
+// （每一行標 src:'template'，畫面不顯示，只用來避免一直重叫模型）。opt.regen（「重試」）：今天的範本不算數，重新寫一段。
+async function ZkA(e, A, opt = {}) {
   const t = e.data.tuning.peek.aichat, i = e.now().getTime(), n = new Date(i);
   n.setHours(0, 0, 0, 0);
-  const s = e.db.all("SELECT a, b, created_at FROM ai_chats WHERE created_at >= ?", n.getTime() - kiA).map((y) => ({ a: y.a, b: y.b, at: y.created_at }));
+  const s0 = e.db.all("SELECT a, b, created_at, lines FROM ai_chats WHERE created_at >= ?", n.getTime() - kiA).map((y) => ({ a: y.a, b: y.b, at: y.created_at, tpl: globalThis.YWTaPhone.aiChatSrc(st(y.lines, [])) === "template" })), s = opt.regen ? s0.filter((y) => !y.tpl) : s0;
   if (s.some((y) => y.at >= n.getTime() && (y.a === A.id || y.b === A.id))) return;
   if (ywInitOff(e, A)) return;   // 誰可以主動找你：被擋下的角色不寫新的私下聊天，也不會被找來聊
+  if (e.llm.get({ characterId: A.id }).name === "mock") return;
   const a = En(e.db).filter((y) => y.id !== A.id && ywRelOf(e, y).group && !ywInitOff(e, y));   // 被你拉黑、刪除好友的角色不會在角色之間的聊天裡出現
   if (!a.length) return;
   const r = e.db.all("SELECT a, b, description FROM relations WHERE a = ? OR b = ?", A.id, A.id), g = (y, S) => r.find((b) => b.a === y && b.b === S)?.description ?? "", I = a.map((y) => ({ a: A.id, b: y.id, aSeesB: g(A.id, y.id), bSeesA: g(y.id, A.id) })), C = I.filter((y) => y.aSeesB || y.bSeesA), B = new Set(e.db.all("SELECT DISTINCT c.members FROM conversations c JOIN messages m ON m.conversation_id = c.id WHERE c.type = 'direct' AND m.sender = 'user'").flatMap((y) => {
@@ -36491,13 +36538,13 @@ ${c.pair.aSeesB ? `${A.name}怎麼看${E.name}：${c.pair.aSeesB}
 `)}
 ` : ""}${RkA(t)}
 輸出：{"lines":[{"speaker":"${A.name}","text":"…"},{"speaker":"${E.name}","text":"…"}]}（speaker 只能是「${A.name}」或「${E.name}」）` }], mock: { kind: "extract" } });
-    m = FkA(ms(S), [A.name, E.name], t)?.map((b) => ({ speaker: b.speaker === A.name ? A.id : E.id, text: b.text })) ?? null;
+    m = FkA(ms(S), [A.name, E.name], t)?.map((b) => ({ speaker: b.speaker === A.name ? A.id : E.id, text: b.text, src: "ai" })) ?? null;
   } catch {
   }
-  m || (m = xkA(A.id, E.id, c.aboutUser, f, `${A.id}:${E.id}:${Ye(new Date(i))}`, t)), e.db.run("INSERT INTO ai_chats(id, a, b, lines, about_user, created_at) VALUES(?,?,?,?,?,?)", Ze("aic_"), A.id, E.id, JSON.stringify(m), c.aboutUser ? 1 : 0, i);
+  m || (m = xkA(A.id, E.id, c.aboutUser, f, `${A.id}:${E.id}:${Ye(new Date(i))}`, t).map((b) => ({ ...b, src: "template" }))), e.db.run("INSERT INTO ai_chats(id, a, b, lines, about_user, created_at) VALUES(?,?,?,?,?,?)", Ze("aic_"), A.id, E.id, JSON.stringify(m), c.aboutUser ? 1 : 0, i);
 }
 function qkA(e, A, t) {
-  const i = A.data.circle ?? [], n = t.npc.map((r, g) => ({ id: `npc:${t.date}:${g}`, kind: "npc", with: r.with, role: i.find((I) => I.name === r.with)?.role, lines: r.lines.map((I) => ({ who: I.who === "ta" ? "ta" : r.with, text: I.text })), at: t.at - g })), s = e.now().getTime() - HkA * kiA, a = [];
+  const i = A.data.circle ?? [], n = (t.src?.npc === "template" ? [] : t.npc).map((r, g) => ({ id: `npc:${t.date}:${g}`, kind: "npc", with: r.with, role: i.find((I) => I.name === r.with)?.role, lines: r.lines.map((I) => ({ who: I.who === "ta" ? "ta" : r.with, text: I.text })), at: t.at - g })), s = e.now().getTime() - HkA * kiA, a = [];
   for (const r of e.db.all("SELECT * FROM ai_chats WHERE (a = ? OR b = ?) AND created_at >= ? ORDER BY created_at DESC", A.id, A.id, s)) {
     const g = r.a === A.id ? r.b : r.a, I = zA(e.db, g);
     if (!I) continue;
@@ -36507,12 +36554,14 @@ function qkA(e, A, t) {
     } catch {
       continue;
     }
+    if (globalThis.YWTaPhone.aiChatSrc(C) !== "ai") continue;   // 範本（沒接上 AI 時留的）不給看
     a.push({ id: r.id, kind: "ai", with: I.name, lines: C.map((B) => ({ who: B.speaker === A.id ? "ta" : I.name, text: B.text })), at: r.created_at });
   }
   return [...n, ...a].sort((r, g) => g.at - r.at);
 }
 const VkA = { transfer: "轉帳給你", redpacket: "發紅包給你", order: "幫你點外賣" };
 function PkA(e, A, t) {
+  t = t.src?.ledger === "template" ? { ...t, ledger: [] } : t;   // 範本花費不給看；「為你花的」是錢包的真紀錄
   const i = e.db.all("SELECT direction, kind, amount, note, created_at FROM wallet_tx WHERE character_id = ?", A).map((s) => ({ direction: s.direction, kind: s.kind, amount: s.amount, note: s.note, createdAt: s.created_at })), n = bkA(i);
   return { entries: t.ledger.map((s) => ({ time: s.time, place: s.place, amount: s.amount, purpose: s.purpose })), total: t.ledger.reduce((s, a) => s + a.amount, 0), forYou: { total: n.total, recent: n.recent.map((s) => ({ label: (s.note ?? "").trim() || VkA[s.kind] || "為你花的", amount: s.amount, at: s.createdAt })) } };
 }
@@ -36527,20 +36576,79 @@ function FiA(e, A) {
 async function zkA(e, A) {
   const t = zA(e.db, A);
   if (!t) return null;
-  const i = Mg(e, A), n = Ye(i), s = FiA(e, t), a = { date: n, chats: null, photos: null, track: null, wallet: null, mutual: s };
+  const i = Mg(e, A), n = Ye(i), s = FiA(e, t), ai = e.llm.get({ characterId: A }).name !== "mock", a = { date: n, chats: null, photos: null, track: null, wallet: null, mutual: s, ai, retry: globalThis.YWTaPhone.retryState(e.db, A, n) };
   if (ac(e, A, "phone").locked) return a;
   const r = (c) => !pi(t) || ba(e, A, c), g = { chats: r("chatlog"), photos: r("photos"), track: r("track"), wallet: r("redpacket") };
   if (!g.chats && !g.photos && !g.track && !g.wallet) return a;
-  const I = viA(e, A, n) ?? await WkA(e, t, i);
+  const I = await WkA(e, t, i);
   g.chats && ot(e.db).aiChats !== false && await ZkA(e, t).catch(() => {
   });
-  let C = null;
-  if (g.track) {
-    const c = e.data.tuning.peek.track, E = QkA(MiA(await Wo(e, A, i), i, c), I.anomaly), d = BkA(E, c);
+  let C = null, ts = null;
+  const rows = g.track ? await Wo(e, A, i) : [];
+  if (g.track) ts = ywTpSchedSrc(e, t, rows, i);
+  if (g.track && ts !== "template") {   // 軌跡是照今天的行程畫的：行程是範本就不畫
+    const c = e.data.tuning.peek.track, E = QkA(MiA(rows, i, c), I.anomaly), d = BkA(E, c);
     C = { nodes: d.nodes.map((f) => ({ place: f.place, x: f.x, y: f.y })), path: d.path, stops: E.map((f) => ({ place: f.place, from: f.from, to: f.to, minutes: f.minutes, activity: f.activity })) };
   }
-  const B = wi(e, t);
-  return { date: n, chats: g.chats ? qkA(e, t, I) : null, photos: g.photos ? I.photos.map((c, E) => ({ id: `${n}:${E}`, kindLabel: JkA(c.kind, B), caption: c.caption, gradient: c.gradient })) : null, track: C, wallet: g.wallet ? PkA(e, A, I) : null, mutual: s };
+  const B = wi(e, t), chats = g.chats ? qkA(e, t, I) : null;
+  // src：每一塊是 AI 寫的（'ai'）還是這次沒接上 AI（'template'，內容已經清空，畫面說明原因並給「重試」「去設定 AI」）
+  const src = { chats: !g.chats ? null : chats.length || ai && I.src.npc !== "template" ? "ai" : "template", photos: g.photos ? I.src.photos : null, wallet: g.wallet ? I.src.ledger : null, track: !g.track ? null : ts === "template" ? "template" : "ai" };
+  return { date: n, chats, photos: g.photos ? I.src.photos === "ai" ? I.photos.map((c, E) => ({ id: `${n}:${E}`, kindLabel: JkA(c.kind, B), caption: c.caption, gradient: c.gradient })) : [] : null, track: C, wallet: g.wallet ? PkA(e, A, I) : null, mutual: s, ai, retry: a.retry, src, why: I.why || "" };
+}
+// 行程是 AI 排的還是範本：rows[0].source（2026-12-15 起）或用同一個種子重算範本（IJ）比對；'none'＝還沒有行程
+function ywTpSchedSrc(e, ch, rows, day) {
+  if (!Array.isArray(rows) || !rows.length) return "none";
+  const date = Ye(day);
+  let tpl = null;
+  try {
+    tpl = IJ(`${ch.data.occupation ?? ""}${ch.data.persona}`, Number(date.replace(/-/g, "")) % 97, ch.data.routine);
+  } catch {
+    tpl = null;
+  }
+  return globalThis.YWTaPhone.scheduleSrc(rows, tpl);
+}
+// 今天角色之間的私聊是不是只有範本（模型那次失敗留下的）
+function ywTpChatTpl(e, id) {
+  const n = new Date(e.now().getTime());
+  n.setHours(0, 0, 0, 0);
+  const rows = e.db.all("SELECT lines FROM ai_chats WHERE (a = ? OR b = ?) AND created_at >= ?", id, id, n.getTime());
+  return rows.length > 0 && rows.every((r) => globalThis.YWTaPhone.aiChatSrc(st(r.lines, [])) === "template");
+}
+// 「重試」（POST /phone/retry）：只重寫今天還是範本的那一塊（day 備忘錄＋搜尋＋歌單、extra 聊天＋花費＋相冊文字照片、
+// schedule 行程＋軌跡、diary 那天的日記）；'ai' 的不動。每位角色每天最多 3 次（真的叫了模型才算一次），同一塊同時按好幾次只跑一次。
+async function ywTpRetry(e, ch, block, date) {
+  const TP = globalThis.YWTaPhone, id = ch.id, now = Mg(e, id), today = Ye(now), aiChats = ot(e.db).aiChats !== false;
+  const tpl = () => {
+    if (block === "day") return (ywTpDay(e, id, today, ch)?.src ?? "template") !== "ai";
+    if (block === "extra") {
+      const x = ywTpExtraRow(e, ch, today);
+      return !ywTpAllAi(x) || aiChats && ywTpChatTpl(e, id);
+    }
+    if (block === "schedule") return ywTpSchedSrc(e, ch, BNA(e, id, now), now) !== "ai";
+    const o = e.db.get("SELECT data FROM daily WHERE date = ? AND kind = 'diary' AND ref = ?", date, id);
+    return !o || TP.diarySrc(st(o.data, null)) !== "ai";
+  };
+  if (!tpl()) return { status: "already" };
+  return TP.once(e.db, `phone-retry:${id}:${block}:${block === "diary" ? date : today}`, async () => {
+    if (!tpl()) return { status: "already" };
+    if (!TP.retryUse(e.db, id, today)) return { status: "limit" };
+    let ok = false;
+    try {
+      if (block === "day") ok = (await yGA(e, id, now, { regen: true })).src === "ai";
+      else if (block === "extra") {
+        const x = await WkA(e, ch, now, { regen: true });
+        if (aiChats && ywTpChatTpl(e, id)) await ZkA(e, ch, { regen: true }).catch(() => {
+        });
+        ok = ywTpAllAi(x);
+      } else if (block === "schedule") {
+        await Wo(e, id, now, { regen: true });
+        ok = ywTpSchedSrc(e, ch, BNA(e, id, now), now) === "ai";
+      } else ok = (await sm(e, id, date, { regen: true }))?.src === "ai";
+    } catch {
+      ok = false;
+    }
+    return { status: ok ? "ok" : "failed" };
+  });
 }
 function XkA(e, A, t) {
   if (!t) return "";
@@ -41310,25 +41418,47 @@ const lnA = Object.freeze(Object.defineProperty({ __proto__: null, adjustUserBal
 function cRA(e, A, t = 60) {
   return (t === null ? e.db.all("SELECT date FROM daily WHERE kind = 'diary' AND ref = ? ORDER BY date DESC", A) : e.db.all("SELECT date FROM daily WHERE kind = 'diary' AND ref = ? ORDER BY date DESC LIMIT ?", A, t)).map((n) => n.date);
 }
-async function sm(e, A, t) {
-  const i = e.db.get("SELECT data FROM daily WHERE date = ? AND kind = 'diary' AND ref = ?", t, A);
-  if (i) return JSON.parse(i.data);
+// TA 的日記（daily 'diary'）：只有模型真的寫出來的才存、才給看（src:'ai'）。沒接上 AI 不寫示範日記（不存、不留足跡），
+// 這次失敗也不存，回 { src:'template', why } 讓手機說明原因；以前存下來的示範日記（YWTaPhone.diarySrc 認得出來）不給看。
+// opt.regen（「重試」）：那天還是範本才重寫；同一天同時只寫一次。
+function ywTpNoDiary(t, why) {
+  return { date: t, mood: "", text: "", src: "template", why };
+}
+async function sm(e, A, t, opt = {}) {
+  const TP = globalThis.YWTaPhone, read = () => {
+    const o = e.db.get("SELECT data FROM daily WHERE date = ? AND kind = 'diary' AND ref = ?", t, A);
+    if (!o) return null;
+    const d = st(o.data, null) ?? {};
+    return TP.diarySrc(d) === "ai" ? { ...d, src: "ai" } : { had: true };
+  }, i = read();
+  if (i && (i.src === "ai" || !opt.regen)) return i.src === "ai" ? i : ywTpNoDiary(t, "template");
   const n = e.now(), s = Ye(n);
   if (t > s || t === s && n.getHours() < 21) return null;
   const a = zA(e.db, A);
   if (!a || hg(a.kind) || (/* @__PURE__ */ new Date(`${t}T23:59:59`)).getTime() < a.createdAt) return null;
+  const L = e.llm.get({ characterId: A });
+  if (L.name === "mock") return ywTpNoDiary(t, "no-model");
+  return TP.once(e.db, `diary:${A}:${t}`, async () => {
+  const had = read();
+  if (had && (had.src === "ai" || !opt.regen)) return had.src === "ai" ? had : ywTpNoDiary(t, "template");
+  try {
   const r = ot(e.db), g = (/* @__PURE__ */ new Date(`${t}T00:00:00`)).getTime(), I = g + 864e5, C = Rt(e, A), c = ta(e.db, C.id, I, 120).filter((b) => b.createdAt >= g && (b.kind === "text" || b.kind === "voice" || b.kind === "call")).map((b) => `${b.sender === "user" ? "對方" : "我"}：${b.content}`).join(`
 `), E = (await Wo(e, A, new Date(g))).map((b) => `${b.time} ${b.activity}`).join("；"), d = CRA(e, A, { from: g, to: I }), f = d.length ? `
 這幾件事也在你心裡，有感覺的可以寫進去，不必每一件都寫：
 ${d.map((b) => `- ${b}`).join(`
-`)}` : "", p = (await e.llm.get({ characterId: A }).stream({ purpose: "task", tag: "diary", maxTokens: 1200, system: Zl({ character: a, user: r, rules: mr(e, a.id).map((b) => b.content), relations: [], allowActions: false, scene: "chat", speechLine: oi(e), worldLine: Lg(e, a) }), messages: [{ role: "user", content: `（導演提示）現在是 ${t} 晚上，寫一篇只給自己看的日記（150–300 字），用你的語氣。寫你今天的生活（行程：${E}），以及今天和對方之間的事、你沒說出口的感受。${c ? "" : a.data.familyLock ? "今天你們沒怎麼聊，就寫你自己今天做了什麼、發現了什麼。" : "今天你們沒怎麼聊，寫你的想念或擔心。"}${e.db.getSetting(`diary_must:${a.id}:${t}`, null) ?? ""}${f}
+`)}` : "", p = (await L.stream({ purpose: "task", tag: "diary", maxTokens: 1200, system: Zl({ character: a, user: r, rules: mr(e, a.id).map((b) => b.content), relations: [], allowActions: false, scene: "chat", speechLine: oi(e), worldLine: Lg(e, a) }), messages: [{ role: "user", content: `（導演提示）現在是 ${t} 晚上，寫一篇只給自己看的日記（150–300 字），用你的語氣。寫你今天的生活（行程：${E}），以及今天和對方之間的事、你沒說出口的感受。${c ? "" : a.data.familyLock ? "今天你們沒怎麼聊，就寫你自己今天做了什麼、發現了什麼。" : "今天你們沒怎麼聊，寫你的想念或擔心。"}${e.db.getSetting(`diary_must:${a.id}:${t}`, null) ?? ""}${f}
 第一行只寫一個詞代表今天的心情，第二行開始是日記內容。
 
 今天的聊天：
 ${c.slice(-6e3) || "（沒有）"}` }], mock: { kind: "diary", callUser: a.data.speech.callUser || r.nickname, extra: { activity: E.split("；")[3]?.replace(/^\S+\s/, "") } } })).replace(/\[\[[^\]]*\]\]/g, "").trim().split(`
 `), y = p.length > 1 && p[0].length <= 8 ? p.shift().replace(/[：:心情]/g, "").trim() : "平靜", S = { date: t, mood: y, text: p.join(`
-`).trim() };
-  return e.db.run("INSERT OR REPLACE INTO daily(date, kind, ref, data) VALUES(?, 'diary', ?, ?)", t, A, JSON.stringify(S)), Wi(e, A, "diary", `寫了 ${t.slice(5)} 的日記`, S.mood), S;
+`).trim(), src: "ai" };
+  if (!S.text) return ywTpNoDiary(t, "failed");
+  return e.db.run("INSERT OR REPLACE INTO daily(date, kind, ref, data) VALUES(?, 'diary', ?, ?)", t, A, JSON.stringify(S)), had || Wi(e, A, "diary", `寫了 ${t.slice(5)} 的日記`, S.mood), S;
+  } catch {
+    return ywTpNoDiary(t, "failed");
+  }
+  });
 }
 const Bb = { onPeekCaught: (e, A, t) => {
 }, material: (e, A, t) => [] };
@@ -41367,9 +41497,15 @@ function Eb(e, A, t) {
   const s = zA(e.db, A);
   return !!s && (/* @__PURE__ */ new Date(`${t}T23:59:59`)).getTime() >= s.createdAt;
 }
+// 最近一篇「該寫了」的日記（今天 21 點以後是今天，不然是昨天）。日記只在點開那一天時才請 AI 寫，
+// 以前清單只列已經寫好的，新角色永遠是空的；現在把這一天也列出來（點開才寫；沒接上 AI 就照實說，不寫示範日記）
+function ywTpDiaryDue(e, A) {
+  const n = e.now(), t = n.getHours() >= 21 ? Ye(n) : Ye(new Date(n.getTime() - 864e5));
+  return Eb(e, A, t) ? t : null;
+}
 function BRA(e, A) {
-  const t = cnA(e, A);
-  return { dates: cRA(e, A, t ? null : e.data.tuning.privacy.listLimit), keys: oc(e), privacy: ac(e, A, "diary"), full: t, opened: t ? [] : om(e, A).opened };
+  const t = cnA(e, A), lim = e.data.tuning.privacy.listLimit, ds = cRA(e, A, t ? null : lim), due = ywTpDiaryDue(e, A), dates = due && !ds.includes(due) ? [due, ...ds] : ds;
+  return { dates: t ? dates : dates.slice(0, lim), due: due && !ds.includes(due) ? due : null, keys: oc(e), privacy: ac(e, A, "diary"), full: t, opened: t ? [] : om(e, A).opened, ai: e.llm.get({ characterId: A }).name !== "mock" };
 }
 const ERA = "TA 還不夠了解你，出不了題。先多聊聊，讓 TA 記住一些你的事，再回來試試。";
 async function QRA(e, A, t, i) {
@@ -41432,6 +41568,9 @@ async function fRA(e, A, t) {
   const i = e.data.tuning.privacy, n = await Qb(e, A, t);
   if (!n.locked) return { entry: Eb(e, A, t) ? await sm(e, A, t) : null, caught: false, keys: oc(e), used: false };
   if (n.reason !== "quiz" || !Eb(e, A, t)) return { entry: null, caught: false, keys: oc(e), used: false };
+  // 這天沒有 TA 真的寫的日記、現在也沒接上 AI：不扣備用鑰匙，直接說明（以前會打開一篇示範日記）
+  const tp = e.db.get("SELECT data FROM daily WHERE date = ? AND kind = 'diary' AND ref = ?", t, A);
+  if ((!tp || globalThis.YWTaPhone.diarySrc(st(tp.data, null)) !== "ai") && e.llm.get({ characterId: A }).name === "mock") return { entry: ywTpNoDiary(t, "no-model"), caught: false, keys: oc(e), used: false };
   const s = AkA(e.db.getSetting(am, null), sY(e.now()), i);
   if (!s) return { entry: null, caught: false, keys: 0, used: false };
   e.db.setSetting(am, s), CnA(e, A, t);
@@ -43107,7 +43246,7 @@ const lGA = async (e, A, t) => {
 }, fGA = (e, A, t, i) => {
   const n = hGA(A, t, i);
   e.header("Set-Cookie", n, { append: true });
-}, mGA = [{ id: "schedule", label: "日程", feature: "schedule", built: true }, { id: "memo", label: "備忘錄", feature: "memo", built: true }, { id: "search", label: "搜尋紀錄", feature: "memo", built: true }, { id: "music", label: "音樂", feature: "music", built: true }, { id: "diary", label: "日記", feature: "diary", built: true }, { id: "chatlog", label: "聊天記錄", feature: "chatlog", built: true }, { id: "photos", label: "相冊", feature: "photos", built: true }, { id: "track", label: "軌跡", feature: "track", built: true }, { id: "wallet", label: "錢包", feature: "redpacket", built: true }, { id: "pet", label: "寵物", feature: "pet", built: false }];
+}, mGA = [{ id: "schedule", label: "日程", feature: "schedule", built: true }, { id: "calendar", label: "行事曆", feature: "schedule", built: true }, { id: "memo", label: "備忘錄", feature: "memo", built: true }, { id: "search", label: "搜尋紀錄", feature: "memo", built: true }, { id: "music", label: "音樂", feature: "music", built: true }, { id: "feed", label: "動態", feature: "feed", built: true }, { id: "diary", label: "日記", feature: "diary", built: true }, { id: "chatlog", label: "聊天記錄", feature: "chatlog", built: true }, { id: "photos", label: "相冊", feature: "photos", built: true }, { id: "track", label: "軌跡", feature: "track", built: true }, { id: "wallet", label: "錢包", feature: "redpacket", built: true }, { id: "pet", label: "寵物", feature: "pet", built: false }];
 function pGA(e, A) {
   const t = su(e, A);
   if (!t) return "";
@@ -43118,15 +43257,28 @@ function wGA(e, A, t) {
   const i = ot(e.db);
   return $hA(t, { characterId: A.id, userName: A.data.speech.callUser || i.nickname || i.name, userBirthday: i.birthday, likes: A.data.likes ?? [], occupation: A.data.occupation, track: wi(e, A) }, e.data.tuning.phone);
 }
-async function yGA(e, A, t) {
-  const i = Ye(t), n = e.db.get("SELECT data FROM daily WHERE date = ? AND kind = 'phone' AND ref = ?", i, A);
-  if (n) return JSON.parse(n.data);
-  const s = zA(e.db, A);
-  if (!s) return { date: i, memos: [], searches: [], playlist: [] };
-  const a = e.data.tuning.phone;
-  let r = null;
-  const g = e.llm.get({ characterId: A });
-  if (g.name !== "mock") {
+// TA 的手機：今天的備忘錄、搜尋紀錄、歌單（daily 'phone'）。src：'ai'＝模型寫的、'template'＝沒接上 AI 時的範本（why：no-model 沒設定、failed 這次失敗）。
+// 範本只留在快取裡，不會當成 TA 的內容給畫面（DGA、/phone/music 會清空）。opt.regen（「重試」）：現在是範本才重新請模型寫，寫成功才覆蓋；
+// src 已經是 'ai' 的永遠不動。同一位角色同一天同時只跑一次（YWTaPhone.once），不會兩邊各叫一次模型、互相蓋掉。
+function ywTpDay(e, A, t, ch) {
+  const n = e.db.get("SELECT data FROM daily WHERE date = ? AND kind = 'phone' AND ref = ?", t, A), d = n ? st(n.data, null) : null;
+  if (!d || typeof d != "object") return null;
+  if (d.src === "ai" || d.src === "template") return d;
+  const c = ch ?? zA(e.db, A);
+  return { ...d, src: globalThis.YWTaPhone.daySrc(d, c ? wGA(e, c, t) : null) };
+}
+async function yGA(e, A, t, opt = {}) {
+  const i = Ye(t), TP = globalThis.YWTaPhone, old = ywTpDay(e, A, i);
+  if (old && (!opt.regen || old.src === "ai")) return old;
+  return TP.once(e.db, `phone-day:${A}:${i}`, async () => {
+    const cur = ywTpDay(e, A, i);
+    if (cur && (!opt.regen || cur.src === "ai")) return cur;
+    const s = zA(e.db, A);
+    if (!s) return { date: i, memos: [], searches: [], playlist: [], src: "template", why: "missing" };
+    const a = e.data.tuning.phone;
+    let r = null;
+    const g = e.llm.get({ characterId: A });
+    if (g.name !== "mock") {
     const I = wi(e, s), C = ot(e.db), B = `phone_clue:${A}`, c = (s.data.secrets ?? []).filter((m) => !m.revealed), E = c.length && efA(e.db.getSetting(B, null), i, a) ? c[0].text : null, d = ywMP(e,A).longTerm ? ywMindThread(e,Rt(e,A).id) : null, f = pGA(e, A);
     try {
       const m = await g.stream({ purpose: "task", tag: "phone", maxTokens: 1400, system: `你在替小說角色寫「他手機裡今天的內容」：備忘錄、搜尋紀錄、正在聽的歌。要像真人的手機，瑣碎、具體、有生活感。${oi(e, "使用者")}只輸出 JSON。`, messages: [{ role: "user", content: `角色：${s.name}
@@ -43148,21 +43300,33 @@ ${f ? `今天的心情：${f}
       r = VhA(ms(m), i, a), r && E && e.db.setSetting(B, i);
     } catch {
     }
-  }
-  return r || (r = wGA(e, s, i)), e.db.run("INSERT OR REPLACE INTO daily(date, kind, ref, data) VALUES(?, 'phone', ?, ?)", i, A, JSON.stringify(r)), r;
+    }
+    const why = g.name === "mock" ? "no-model" : "failed", now = ywTpDay(e, A, i, s);
+    if (r) {
+      if (now && now.src === "ai") return now;
+      r = { ...r, src: "ai" };
+    } else {
+      if (now) return { ...now, why: now.src === "ai" ? "" : why };
+      r = { ...wGA(e, s, i), src: "template", why };
+    }
+    return e.db.run("INSERT OR REPLACE INTO daily(date, kind, ref, data) VALUES(?, 'phone', ?, ?)", i, A, JSON.stringify(r)), r;
+  });
 }
 async function DGA(e, A) {
   const t = zA(e.db, A);
   if (!t) return null;
   const i = e.data.tuning.phone, n = Mg(e, A), s = (f) => String(f).padStart(2, "0"), a = await Wo(e, A, n), r = lJ(a, t.data.routine), g = ac(e, A, "phone"), I = wi(e, t), C = (f) => !f || !pi(t) || ba(e, A, f), B = mGA.map((f) => f.built ? C(f.feature) ? { id: f.id, label: f.label, state: "open" } : { id: f.id, label: f.label, state: "locked", hint: mQ(f.feature, I) } : { id: f.id, label: f.label, state: "soon" }), c = (f) => B.find((m) => m.id === f)?.state === "open";
-  let E = null, d = null;
+  let E = null, d = null, src = null, why = null;
   if (!g.locked) {
-    const f = fg(a, n);
-    E = c("schedule") ? [...a].sort((p, y) => p.time.localeCompare(y.time)).map((p) => ({ ...p, now: p === f })) : [];
-    const m = await yGA(e, A, n);
-    d = { date: m.date, memos: c("memo") ? m.memos : [], searches: c("search") ? m.searches : [], playlist: c("music") ? m.playlist : [] };
+    const f = fg(a, n), ss = ywTpSchedSrc(e, t, a, n);
+    // 範本（沒接上 AI 時的行程、歌單、備忘錄、搜尋紀錄）不給畫面：清空，src／why 讓手機說明原因
+    E = c("schedule") && ss !== "template" ? [...a].sort((p, y) => p.time.localeCompare(y.time)).map((p) => ({ ...p, now: p === f })) : [];
+    const m = await yGA(e, A, n), dp = globalThis.YWTaPhone.publicDay(m, m.src);
+    d = { date: m.date, memos: c("memo") ? dp.memos : [], searches: c("search") ? dp.searches : [], playlist: c("music") ? dp.playlist : [] };
+    src = { schedule: ss, day: m.src };
+    why = { schedule: ss !== "template" ? "" : a[0]?.source === "fallback" ? "failed" : a[0]?.source === "local" ? "no-model" : "template", day: m.src === "ai" ? "" : m.why || "template" };
   }
-  return { character: { id: t.id, name: t.name, avatar: t.avatar }, clock: `${s(n.getHours())}:${s(n.getMinutes())}`, date: Ye(n), battery: tfA(n.getHours() * 60 + n.getMinutes(), r.end, r.start, i), wallpaper: ifA(t.id, i), privacy: g, apps: B, schedule: E, day: d };
+  return { character: { id: t.id, name: t.name, avatar: t.avatar }, clock: `${s(n.getHours())}:${s(n.getMinutes())}`, date: Ye(n), battery: tfA(n.getHours() * 60 + n.getMinutes(), r.end, r.start, i), wallpaper: ifA(t.id, i), privacy: g, apps: B, schedule: E, day: d, src, why, ai: e.llm.get({ characterId: A }).name !== "mock", retry: globalThis.YWTaPhone.retryState(e.db, A, Ye(n)) };
 }
 const bGA = /^(\d{4})[./-](\d{1,2})[./-](\d{1,2})(?:\s*[（(]?[一二三四五六日週星期a-zA-Z]*[)）]?)?\s*$/, HnA = /^(上午|下午)?\s?(\d{1,2}):(\d{2})\t([^\t]+)\t(.*)$/, _nA = /^(\d{4}-\d{2}-\d{2}\s\d{1,2}:\d{2}(?::\d{2})?)\s+(.+?)[:：]\s?(.*)$/, WnA = /^(.+?)\s+\(?(\d{4}-\d{2}-\d{2}\s\d{1,2}:\d{2}:\d{2})\)?$/, SGA = /^([^：:\t]{1,20})[：:]\s?(.+)$/;
 function MGA(e) {
@@ -48628,6 +48792,100 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
   }), i.post("/api/characters/:id/phone/mutual", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = tvA(A, c.req.param("id"), E.on === true);
     return d ? d.available ? c.json({ available: d.available, on: d.on }) : c.json({ error: d.hint ?? "還不能開", available: false, on: false }, 403) : c.json({ error: "not found" }, 404);
+  }), /* TA 的手機（2026-12-17）：「重試」、相冊、音樂收藏。都先過隱私鎖（要先問過 TA）再過養成階段，跟 /phone、/phone/extras 一樣 */
+  i.post("/api/characters/:id/phone/retry", async (c) => {
+    const id = c.req.param("id"), ch = zA(A.db, id), TP = globalThis.YWTaPhone;
+    if (!ch) return c.json({ error: "找不到這位角色" }, 404);
+    const E = await c.req.json().catch(() => null) ?? {}, block = String(E.block ?? ""), today = Ye(Mg(A, id));
+    if (!["day", "extra", "schedule", "diary"].includes(block)) return c.json({ error: "沒有這一塊可以重試" }, 400);
+    const date = block === "diary" ? String(E.date ?? "") : today;
+    if (block === "diary" && !Eb(A, id, date)) return c.json({ error: "這天的日記還不能寫" }, 400);
+    const lock = ac(A, id, block === "diary" ? "diary" : "phone");
+    if (lock.locked) return c.json({ error: "要先問過 TA 才能看", state: lock }, 403);
+    if (block === "diary") {
+      // 日記跟 /diary?date= 一樣：整本打開（cnA），或這一天用答題／備用鑰匙打開過，才可以重寫這一天
+      if (!cnA(A, id) && !om(A, id).opened.includes(date)) return c.json({ error: "這篇日記還鎖著" }, 403);
+    } else {
+      const feats = { day: ["memo", "music"], extra: ["chatlog", "photos", "redpacket"], schedule: ["schedule", "track"] }[block];
+      if (pi(ch) && !feats.some((f) => ba(A, id, f))) return c.json({ error: mQ(feats[0], wi(A, ch)) }, 403);
+    }
+    if (A.llm.get({ characterId: id }).name === "mock") return c.json({ error: "還沒有接上 AI：先到「AI 設定」連一家服務，再回來按重試。", why: "no-model", retry: TP.retryState(A.db, id, today) }, 409);
+    const r = await ywTpRetry(A, ch, block, date), retry = TP.retryState(A.db, id, today);
+    return r.status === "ok" || r.status === "already" ? c.json({ ok: true, already: r.status === "already", retry }) : r.status === "limit" ? c.json({ error: `今天已經重試 ${TP.MAX_RETRY} 次了，明天會重新生成。`, why: "limit", retry }, 429) : c.json({ error: "AI 這次還是沒有回應，等一下再試一次。", why: "failed", retry }, 502);
+  }), i.get("/api/characters/:id/phone/album", (c) => {
+    const id = c.req.param("id"), ch = zA(A.db, id);
+    if (!ch) return c.json({ error: "找不到這位角色" }, 404);
+    const pv = ac(A, id, "phone");
+    if (pv.locked) return c.json({ locked: true, privacy: pv });
+    const tr = wi(A, ch);
+    if (pi(ch) && !ba(A, id, "photos")) return c.json({ gate: { feature: "photos", hint: mQ("photos", tr) } });
+    const cfg = uY(A), pk = A.data.tuning.peek.ledger, r = globalThis.YWTaPhone.album(A.db, { id, track: tr, today: Ye(Mg(A, id)), days: 30, before: c.req.query("before") || "", limit: Number(c.req.query("limit")) || 40, skipCaptions: Object.values(A.data.tuning.pet?.remind?.captions ?? {}), purposes: [...pk.templates, ...pk.revenge].map((x) => x.purpose) });
+    return c.json({ ...r, canTake: !!cfg, take: { cap: A.data.tuning.media.imageDailyCap, used: cfg ? BY(A) : 0 }, conversationId: _1(A, id) });
+  }), i.get("/api/characters/:id/phone/music", async (c) => {
+    const id = c.req.param("id"), ch = zA(A.db, id), TP = globalThis.YWTaPhone;
+    if (!ch) return c.json({ error: "找不到這位角色" }, 404);
+    const pv = ac(A, id, "phone");
+    if (pv.locked) return c.json({ locked: true, privacy: pv });
+    if (pi(ch) && !ba(A, id, "music")) return c.json({ gate: { feature: "music", hint: mQ("music", wi(A, ch)) } });
+    const now = Mg(A, id), today = Ye(now), m = await yGA(A, id, now), r = TP.music(A.db, { id, convId: _1(A, id), today, days: 30 });
+    return c.json({ today: { date: m.date, src: m.src, why: m.src === "ai" ? "" : m.why || "template", playlist: TP.publicDay(m, m.src).playlist }, ...r, ai: A.llm.get({ characterId: id }).name !== "mock", retry: TP.retryState(A.db, id, today) });
+  }), /* TA 的手機（2026-12-17）：行事曆（一個月份裡真的發生、真的約好的事，唯讀，不替未來先編行程）、
+     動態（朋友圈和 ANGEL.NET 裡 TA 自己的貼文；朋友圈照封鎖規則 rtA，ANGEL.NET 照它自己的 feed 和 genLabel）。都先過隱私鎖再過養成階段 */
+  i.get("/api/characters/:id/phone/calendar", (c) => {
+    const id = c.req.param("id"), ch = zA(A.db, id), TP = globalThis.YWTaPhone;
+    if (!ch) return c.json({ error: "找不到這位角色" }, 404);
+    const pv = ac(A, id, "phone");
+    if (pv.locked) return c.json({ locked: true, privacy: pv });
+    const tr = wi(A, ch);
+    if (pi(ch) && !ba(A, id, "schedule")) return c.json({ gate: { feature: "schedule", hint: mQ("schedule", tr) } });
+    const today = Ye(Mg(A, id)), q = String(c.req.query("month") || ""), month = TP.monthOf(q) ? q : today.slice(0, 7);
+    const conv = _1(A, id), tq = String(c.req.query("together") || ""), dl = ac(A, id, "diary"), dOpen = cnA(A, id), memo = ch.kind === "memorial";
+    let couple = null;
+    try {
+      const live = ywCplLive(A, id);   // 情侶空間：能用才列（門檻跟情侶空間自己一樣，每次重算）
+      if (live) { const d = ywCplData(live.row); couple = { start: ywCplStart(live.row, d), dates: d.dates }; }
+    } catch {
+      couple = null;
+    }
+    const diary = { shown: !dl.locked && dOpen, why: dl.locked ? "privacy" : dOpen ? "" : "stage", hint: !dl.locked && !dOpen ? mQ("diary", tr) : "" };
+    const r = TP.calendar(A.db, {
+      id, month, today, convId: conv, name: ch.name, track: tr,
+      schedSrc: (rows, date) => ywTpSchedSrc(A, ch, rows, new Date(`${date}T12:00:00`)),
+      scene: (sid) => { const s = SQ(A, sid); return s ? cu(s, tr).name : ""; },
+      birthday: typeof ch.data.birthday == "string" ? ch.data.birthday : "", userBirthday: String(ot(A.db).birthday || ""), anniversaries: Array.isArray(ch.data.anniversaries) ? ch.data.anniversaries : [],
+      // 認識（在一起）第 N 天跟 os/bond.js 一樣；紀念的角色不算「認識」的日子
+      met: memo || !ch.createdAt ? "" : Ye(new Date(Number(ch.createdAt))), together: !memo && /^\d{4}-\d{2}-\d{2}$/.test(tq) && tq >= "1950-01-01" && tq <= Ye(A.now()) ? tq : "",
+      couple, diary
+    });
+    return c.json({ ...r, today, conversationId: conv, diary, ai: A.llm.get({ characterId: id }).name !== "mock" });
+  }), i.get("/api/characters/:id/phone/feed", (c) => {
+    const id = c.req.param("id"), ch = zA(A.db, id), TP = globalThis.YWTaPhone;
+    if (!ch) return c.json({ error: "找不到這位角色" }, 404);
+    const pv = ac(A, id, "phone");
+    if (pv.locked) return c.json({ locked: true, privacy: pv });
+    if (pi(ch) && !ba(A, id, "feed")) return c.json({ gate: { feature: "feed", hint: mQ("feed", wi(A, ch)) } });
+    const src = c.req.query("src") === "angel" ? "angel" : "moments", lim = 20, before = Math.max(0, Number(c.req.query("before")) || 0), beforeId = String(c.req.query("beforeId") || "").slice(0, 120);
+    if (src === "moments") {
+      // 你把 TA 拉黑了、TA 封鎖了你、取消關注、隱藏、刪除好友：朋友圈本來就看不到 TA，照實說原因（不是錯誤）
+      if (ywRelFeedOff(A, ch)) return c.json({ src, off: TP.feedWhy(ch.data, A.now().getTime()) || { why: "off" }, posts: [], next: null });
+      const rows = rtA(A, lim + 1, before || void 0, id, before && beforeId ? beforeId : void 0), more = rows.length > lim, page = rows.slice(0, lim), last = page[page.length - 1];
+      return c.json({ src, posts: page.map((p) => ({
+        id: p.id, text: p.content, at: p.createdAt, likes: p.likes.length, comments: p.comments.length, gen: TP.postGen(p.gen), genLabel: TP.postGenLabel(p.gen),
+        images: (Array.isArray(p.images) ? p.images : []).filter((u) => typeof u == "string" && /^(https:\/\/|data:image\/|\/uploads\/[\w.-]+$)/.test(u)).slice(0, 3)
+      })), next: more && last ? { before: last.createdAt, beforeId: last.id } : null });
+    }
+    const N = globalThis.YWAngel;
+    if (!N) return c.json({ error: "ANGEL.NET 還沒載入完成，重新整理一次再試" }, 503);
+    if (!Ib(ch)) return c.json({ src, none: "memorial", account: null, posts: [], next: null });   // 紀念的角色不會有 ANGEL.NET 帳號
+    try {
+      const D = ywAnD(A), r = N.feed(D, { author: id, limit: lim, before, beforeId }), acc = D.db.get("SELECT id, handle, active FROM an_accounts WHERE id = ?", id), blk = D.db.get("SELECT kind FROM an_blocks WHERE target = ?", id);
+      return c.json({ src, account: acc ? { id: acc.id, handle: "@" + acc.handle, active: !!acc.active } : null, block: blk ? blk.kind : null, posts: r.posts.map((p) => ({
+        id: p.id, kind: p.kind, text: p.text, at: p.at, likes: p.likes, comments: p.comments, gen: p.gen, genLabel: p.genLabel, basis: p.basis || "",
+        quote: p.quote ? p.quote.gone ? { gone: true } : { text: p.quote.text, name: p.quote.author ? p.quote.author.name : "" } : null
+      })), next: r.more ? { before: r.more, beforeId: r.moreId } : null });
+    } catch (er) {
+      return console.error("[taphone feed]", er), c.json({ error: "ANGEL.NET 暫時出了點問題，等一下再試" }, 500);
+    }
   }), i.get("/api/facts", (c) => c.json(ywFactEditorRows(A, c.req.query("characterId")))), i.put("/api/facts/:slot", async (c) => {
     const slot = c.req.param("slot"), input = await c.req.json().catch(() => null);
     if (!_D(slot)) return c.json({ error: "沒有這個欄位" }, 400);
@@ -48689,7 +48947,7 @@ ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${d.name}）說話：回�
     const d = await c.req.json().catch(() => null) ?? {};
     if (!tkA(d.target)) return c.json({ error: "只能申請看手機或日記" }, 400);
     const f = await skA(A, E, d.target);
-    return f.cooling ? c.json({ error: "剛問過，等一下再問", state: f.state }, 429) : c.json({ granted: f.granted, reply: f.reply, state: f.state });
+    return f.cooling ? c.json({ error: "剛問過，等一下再問", state: f.state }, 429) : c.json({ granted: f.granted, reply: f.reply, notice: f.notice || "", state: f.state });
   }), i.post("/api/characters/:id/diary/answer", async (c) => {
     const E = c.req.param("id");
     if (!zA(A.db, E)) return c.json({ error: "not found" }, 404);
@@ -52976,7 +53234,7 @@ function _8() {
     gA.key === "Enter" && !gA.nativeEvent.isComposing && (gA.preventDefault(), EA());
   } }), o.jsx("button", { type: "button", className: "btn primary", onClick: () => {
     EA();
-  }, disabled: !!O, children: O === "all" ? "生成中…" : "生成" })] }), o.jsxs("p", { className: "ve-note tight", children: ["AI 會照這句話補完下面的人設；已經填好的會當作參考，頭像和聲線不會動。每一欄旁邊的 ", o.jsx(IT, { size: 11, "aria-hidden": "true" }), " 可以只重新生成那一欄。", Te ? "目前是離線示範模式，只會回一組固定範例；接上自己的 AI 之後才會照你寫的生成。" : "（離線示範模式下只會回一組固定範例。）"] }), O && O !== "all" && o.jsx("p", { className: "ve-note tight", role: "status", children: "正在重新生成這一欄…" }), z && o.jsx("div", { className: "ve-err", role: "alert", children: z })] }), o.jsx("div", { className: "section-title", children: "基本資料" }), o.jsxs("div", { className: "card", children: [o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["名字", cA("name", "名字")] }), o.jsx("input", { className: "input", value: n, onChange: (gA) => s(gA.target.value), placeholder: "TA 叫什麼名字" })] }), x !== "official" && o.jsxs("div", { className: "row", style: { marginBottom: 14 }, children: [o.jsxs("div", { className: "grow", children: ["這是已經離開的人", o.jsx("div", { className: "small muted", children: "用你記得的樣子重現 TA；會標示「AI 重現」" })] }), o.jsx(Ci, { on: g, onChange: I })] }), o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["你們的關係", cA("relation", "你們的關係")] }), o.jsx("input", { className: "input", value: c.relation, onChange: (gA) => _("relation", gA.target.value), placeholder: g ? "例：外婆，從小帶我長大" : "例：在一起三年的男朋友" })] }), o.jsxs("div", { className: "row", style: { gap: 10 }, children: [o.jsxs("label", { className: "field grow", children: [o.jsx("span", { children: "性別" }), o.jsx("input", { className: "input", value: c.gender, onChange: (gA) => _("gender", gA.target.value), placeholder: "男／女／…" })] }), o.jsxs("label", { className: "field grow", children: [o.jsx("span", { children: "年齡" }), o.jsx("input", { className: "input", value: c.age ?? "", onChange: (gA) => _("age", gA.target.value) })] })] }), yA && o.jsx("p", { className: "ve-note", children: yA }), o.jsxs("label", { className: "field", style: { marginBottom: 0 }, children: [o.jsx("span", { children: "職業／身份" }), o.jsx("input", { className: "input", value: c.occupation ?? "", onChange: (gA) => _("occupation", gA.target.value), placeholder: "會影響 TA 每天的行程" })] })] }), o.jsx("div", { className: "section-title", children: "關係與情緒" }), o.jsxs(wo, { title: "養成模式", status: DA ? "開啟" : "關閉", open: true, children: [o.jsxs("div", { className: "ve-row", children: [o.jsxs("div", { className: "grow", children: ["養成模式", o.jsx("div", { className: "small muted", children: "親密度慢慢累積，關係一階一階往前走，功能跟著解鎖。關掉＝所有功能直接全開，不計親密度。" })] }), o.jsx(Ci, { on: DA, onChange: (gA) => hA({ enabled: gA }), label: "養成模式" })] }), o.jsxs("label", { className: "field", style: DA ? void 0 : { opacity: 0.5 }, children: [o.jsx("span", { children: "初始關係" }), o.jsxs("select", { className: "select", value: c.growth?.startRelation ?? "", disabled: !DA, onChange: (gA) => hA({ startRelation: gA.target.value || void 0 }), children: [o.jsx("option", { value: "", children: "依「你們的關係」自動判斷" }), ZaA.map((gA) => o.jsx("option", { value: gA.value, children: gA.label }, gA.value))] })] }), i && o.jsx("p", { className: "ve-note", children: "初始關係只決定一開始的起點。這個角色已經建立，改這裡不會移動你們現在累積的親密度。" }), o.jsxs("label", { className: "field", style: { marginBottom: 0, opacity: DA ? void 0 : 0.5 }, children: [o.jsxs("span", { children: ["關係路線", o.jsx("em", { children: "戀愛路線的角色必須成年" })] }), o.jsx("select", { className: "select", value: c.growth?.track ?? "", disabled: !DA, onChange: (gA) => hA({ track: gA.target.value || void 0 }), children: s5A.map((gA) => o.jsx("option", { value: gA.value, children: gA.label }, gA.value)) })] })] }), o.jsxs(wo, { title: "情緒", status: FA ? "開啟" : "關閉", children: [o.jsxs("div", { className: "ve-row", children: [o.jsxs("div", { className: "grow", children: ["情緒引擎", o.jsx("div", { className: "small muted", children: "TA 會有自己的心情起伏，影響說話的語氣和回覆的快慢。關掉就不計算、也不顯示。" })] }), o.jsx(Ci, { on: FA, onChange: (gA) => mA({ off: !gA }), label: "情緒引擎" })] }), o.jsxs("div", { className: `ve-row${FA ? "" : " off"}`, style: { marginBottom: 0 }, children: [o.jsxs("div", { className: "grow", children: ["聊天頁顯示心情", o.jsx("div", { className: "small muted", children: FA ? "在聊天頁首 TA 的名字旁顯示現在的心情" : "情緒引擎關閉時不會顯示" })] }), o.jsx(Ci, { on: FA && c.emotion?.showMood !== false, onChange: (gA) => FA && mA({ showMood: gA }), label: "聊天頁顯示心情" })] }), o.jsxs("div", { className: "ve-row", style: { marginTop: 14 }, children: [o.jsxs("div", { className: "grow", children: ["看 TA 的手機要先問過 TA", o.jsx("div", { className: "small muted", children: "打開後，要先在手機頁向 TA 申請；TA 會依你們的關係和當下的心情決定給不給看" })] }), o.jsx(Ci, { on: c.privacyLock?.phone !== false, onChange: (gA) => E((YA) => ({ ...YA, privacyLock: { phone: gA, diary: !!YA.privacyLock?.diary } })), label: "看 TA 的手機要先問過 TA" })] }), o.jsxs("div", { className: "ve-row", style: { marginBottom: 0 }, children: [o.jsxs("div", { className: "grow", children: ["看 TA 的日記要先問過 TA", o.jsx("div", { className: "small muted", children: "打開後，整本日記都要 TA 同意才能翻；關閉時只有每篇一題的小問題" })] }), o.jsx(Ci, { on: !!c.privacyLock?.diary, onChange: (gA) => E((YA) => ({ ...YA, privacyLock: { phone: YA.privacyLock?.phone !== false, diary: gA } })), label: "看 TA 的日記要先問過 TA" })] }), o.jsxs("div", { className: "ve-row", style: { marginTop: 14, marginBottom: 0 }, children: [o.jsxs("div", { className: "grow", children: ["忙的時候晚點回", o.jsx("div", { className: "small muted", children: "預設關閉。打開後，TA 正在上班、開會、上課時可能先已讀，過一陣子才回，並說一聲剛才在忙" })] }), o.jsx(Ci, { on: !!c.busyReplies, onChange: (gA) => E((YA) => ({ ...YA, busyReplies: gA })), label: "忙的時候晚點回" })] })] }), o.jsx("div", { className: "section-title", children: "人設" }), o.jsxs("div", { className: "card", children: [o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["性格與為人", o.jsx("em", { children: "寫具體的行為比形容詞有用" }), cA("persona", "性格與為人")] }), o.jsx("textarea", { className: "textarea", value: c.persona, onChange: (gA) => _("persona", gA.target.value), placeholder: "例：嘴上說不在意，其實比誰都在意。生氣時會已讀不回，需要你主動問怎麼了。" })] }), o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["外貌", cA("appearance", "外貌")] }), o.jsx("input", { className: "input", value: c.appearance, onChange: (gA) => _("appearance", gA.target.value), placeholder: "例：短髮、戴銀框眼鏡，笑起來有酒窩" })] }), o.jsxs("label", { className: "field", style: { marginBottom: 0 }, children: [o.jsxs("span", { children: ["背景故事與共同回憶", cA("background", "背景故事")] }), o.jsx("textarea", { className: "textarea", value: c.background, onChange: (gA) => _("background", gA.target.value), placeholder: "你們怎麼認識、一起經歷過的事、TA 的家庭與過去…" })] })] }), i && o.jsxs("button", { className: "card row", style: { width: "100%", textAlign: "left", marginTop: 12 }, onClick: () => A(`/character/${e}/persona`), children: [o.jsxs("div", { className: "grow", children: [o.jsx("div", { style: { fontWeight: 600 }, children: "完整人設（自由書寫）" }), o.jsx("div", { className: "small muted", children: c.distilled ? `已寫 ${c.distilled.length} 字` : "想讓 TA 怎樣說話、記得什麼，都寫在這裡。可以不寫。" })] }), o.jsx(Ft, { size: 18, color: "var(--ink-3)" })] }), o.jsx("div", { className: "section-title", children: "更多人設（點開填寫，都可以留空）" }), o.jsxs(wo, { title: "基本", status: [ne, c.district?.trim()].filter(Boolean).join("・"), children: [o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["生日", o.jsx("em", { children: ne || "月-日，例如 03-14" })] }), o.jsx("input", { className: "input", value: c.birthday ?? "", maxLength: 10, placeholder: "03-14", onChange: (gA) => _("birthday", gA.target.value), onBlur: (gA) => {
+  }, disabled: !!O, children: O === "all" ? "生成中…" : "生成" })] }), o.jsxs("p", { className: "ve-note tight", children: ["AI 會照這句話補完下面的人設；已經填好的會當作參考，頭像和聲線不會動。每一欄旁邊的 ", o.jsx(IT, { size: 11, "aria-hidden": "true" }), " 可以只重新生成那一欄。", Te ? "目前是離線示範模式，只會回一組固定範例；接上自己的 AI 之後才會照你寫的生成。" : "（離線示範模式下只會回一組固定範例。）"] }), O && O !== "all" && o.jsx("p", { className: "ve-note tight", role: "status", children: "正在重新生成這一欄…" }), z && o.jsx("div", { className: "ve-err", role: "alert", children: z })] }), o.jsx("div", { className: "section-title", children: "基本資料" }), o.jsxs("div", { className: "card", children: [o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["名字", cA("name", "名字")] }), o.jsx("input", { className: "input", value: n, onChange: (gA) => s(gA.target.value), placeholder: "TA 叫什麼名字" })] }), x !== "official" && o.jsxs("div", { className: "row", style: { marginBottom: 14 }, children: [o.jsxs("div", { className: "grow", children: ["這是已經離開的人", o.jsx("div", { className: "small muted", children: "用你記得的樣子重現 TA；會標示「AI 重現」" })] }), o.jsx(Ci, { on: g, onChange: I })] }), o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["你們的關係", cA("relation", "你們的關係")] }), o.jsx("input", { className: "input", value: c.relation, onChange: (gA) => _("relation", gA.target.value), placeholder: g ? "例：外婆，從小帶我長大" : "例：在一起三年的男朋友" })] }), o.jsxs("div", { className: "row", style: { gap: 10 }, children: [o.jsxs("label", { className: "field grow", children: [o.jsx("span", { children: "性別" }), o.jsx("input", { className: "input", value: c.gender, onChange: (gA) => _("gender", gA.target.value), placeholder: "男／女／…" })] }), o.jsxs("label", { className: "field grow", children: [o.jsx("span", { children: "年齡" }), o.jsx("input", { className: "input", value: c.age ?? "", onChange: (gA) => _("age", gA.target.value) })] })] }), yA && o.jsx("p", { className: "ve-note", children: yA }), o.jsxs("label", { className: "field", style: { marginBottom: 0 }, children: [o.jsx("span", { children: "職業／身份" }), o.jsx("input", { className: "input", value: c.occupation ?? "", onChange: (gA) => _("occupation", gA.target.value), placeholder: "會影響 TA 每天的行程" })] })] }), o.jsx("div", { className: "section-title", children: "關係與情緒" }), o.jsxs(wo, { title: "養成模式", status: DA ? "開啟" : "關閉", open: true, children: [o.jsxs("div", { className: "ve-row", children: [o.jsxs("div", { className: "grow", children: ["養成模式", o.jsx("div", { className: "small muted", children: "親密度慢慢累積，關係一階一階往前走，功能跟著解鎖。關掉＝功能不用等親密度解鎖，直接可以用；設了「看 TA 的手機／日記要先問過 TA」的話，還是要先問 TA。" })] }), o.jsx(Ci, { on: DA, onChange: (gA) => hA({ enabled: gA }), label: "養成模式" })] }), o.jsxs("label", { className: "field", style: DA ? void 0 : { opacity: 0.5 }, children: [o.jsx("span", { children: "初始關係" }), o.jsxs("select", { className: "select", value: c.growth?.startRelation ?? "", disabled: !DA, onChange: (gA) => hA({ startRelation: gA.target.value || void 0 }), children: [o.jsx("option", { value: "", children: "依「你們的關係」自動判斷" }), ZaA.map((gA) => o.jsx("option", { value: gA.value, children: gA.label }, gA.value))] })] }), i && o.jsx("p", { className: "ve-note", children: "初始關係只決定一開始的起點。這個角色已經建立，改這裡不會移動你們現在累積的親密度。" }), o.jsxs("label", { className: "field", style: { marginBottom: 0, opacity: DA ? void 0 : 0.5 }, children: [o.jsxs("span", { children: ["關係路線", o.jsx("em", { children: "戀愛路線的角色必須成年" })] }), o.jsx("select", { className: "select", value: c.growth?.track ?? "", disabled: !DA, onChange: (gA) => hA({ track: gA.target.value || void 0 }), children: s5A.map((gA) => o.jsx("option", { value: gA.value, children: gA.label }, gA.value)) })] })] }), o.jsxs(wo, { title: "情緒", status: FA ? "開啟" : "關閉", children: [o.jsxs("div", { className: "ve-row", children: [o.jsxs("div", { className: "grow", children: ["情緒引擎", o.jsx("div", { className: "small muted", children: "TA 會有自己的心情起伏，影響說話的語氣和回覆的快慢。關掉就不計算、也不顯示。" })] }), o.jsx(Ci, { on: FA, onChange: (gA) => mA({ off: !gA }), label: "情緒引擎" })] }), o.jsxs("div", { className: `ve-row${FA ? "" : " off"}`, style: { marginBottom: 0 }, children: [o.jsxs("div", { className: "grow", children: ["聊天頁顯示心情", o.jsx("div", { className: "small muted", children: FA ? "在聊天頁首 TA 的名字旁顯示現在的心情" : "情緒引擎關閉時不會顯示" })] }), o.jsx(Ci, { on: FA && c.emotion?.showMood !== false, onChange: (gA) => FA && mA({ showMood: gA }), label: "聊天頁顯示心情" })] }), o.jsxs("div", { className: "ve-row", style: { marginTop: 14 }, children: [o.jsxs("div", { className: "grow", children: ["看 TA 的手機要先問過 TA", o.jsx("div", { className: "small muted", children: "打開後，要先在手機頁向 TA 申請；TA 會依你們的關係和當下的心情決定給不給看" })] }), o.jsx(Ci, { on: c.privacyLock?.phone !== false, onChange: (gA) => E((YA) => ({ ...YA, privacyLock: { phone: gA, diary: !!YA.privacyLock?.diary } })), label: "看 TA 的手機要先問過 TA" })] }), o.jsxs("div", { className: "ve-row", style: { marginBottom: 0 }, children: [o.jsxs("div", { className: "grow", children: ["看 TA 的日記要先問過 TA", o.jsx("div", { className: "small muted", children: "打開後，整本日記都要 TA 同意才能翻；關閉時只有每篇一題的小問題" })] }), o.jsx(Ci, { on: !!c.privacyLock?.diary, onChange: (gA) => E((YA) => ({ ...YA, privacyLock: { phone: YA.privacyLock?.phone !== false, diary: gA } })), label: "看 TA 的日記要先問過 TA" })] }), o.jsxs("div", { className: "ve-row", style: { marginTop: 14, marginBottom: 0 }, children: [o.jsxs("div", { className: "grow", children: ["忙的時候晚點回", o.jsx("div", { className: "small muted", children: "預設關閉。打開後，TA 正在上班、開會、上課時可能先已讀，過一陣子才回，並說一聲剛才在忙" })] }), o.jsx(Ci, { on: !!c.busyReplies, onChange: (gA) => E((YA) => ({ ...YA, busyReplies: gA })), label: "忙的時候晚點回" })] })] }), o.jsx("div", { className: "section-title", children: "人設" }), o.jsxs("div", { className: "card", children: [o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["性格與為人", o.jsx("em", { children: "寫具體的行為比形容詞有用" }), cA("persona", "性格與為人")] }), o.jsx("textarea", { className: "textarea", value: c.persona, onChange: (gA) => _("persona", gA.target.value), placeholder: "例：嘴上說不在意，其實比誰都在意。生氣時會已讀不回，需要你主動問怎麼了。" })] }), o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["外貌", cA("appearance", "外貌")] }), o.jsx("input", { className: "input", value: c.appearance, onChange: (gA) => _("appearance", gA.target.value), placeholder: "例：短髮、戴銀框眼鏡，笑起來有酒窩" })] }), o.jsxs("label", { className: "field", style: { marginBottom: 0 }, children: [o.jsxs("span", { children: ["背景故事與共同回憶", cA("background", "背景故事")] }), o.jsx("textarea", { className: "textarea", value: c.background, onChange: (gA) => _("background", gA.target.value), placeholder: "你們怎麼認識、一起經歷過的事、TA 的家庭與過去…" })] })] }), i && o.jsxs("button", { className: "card row", style: { width: "100%", textAlign: "left", marginTop: 12 }, onClick: () => A(`/character/${e}/persona`), children: [o.jsxs("div", { className: "grow", children: [o.jsx("div", { style: { fontWeight: 600 }, children: "完整人設（自由書寫）" }), o.jsx("div", { className: "small muted", children: c.distilled ? `已寫 ${c.distilled.length} 字` : "想讓 TA 怎樣說話、記得什麼，都寫在這裡。可以不寫。" })] }), o.jsx(Ft, { size: 18, color: "var(--ink-3)" })] }), o.jsx("div", { className: "section-title", children: "更多人設（點開填寫，都可以留空）" }), o.jsxs(wo, { title: "基本", status: [ne, c.district?.trim()].filter(Boolean).join("・"), children: [o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["生日", o.jsx("em", { children: ne || "月-日，例如 03-14" })] }), o.jsx("input", { className: "input", value: c.birthday ?? "", maxLength: 10, placeholder: "03-14", onChange: (gA) => _("birthday", gA.target.value), onBlur: (gA) => {
     const YA = gA.target.value.trim().match(/^(\d{2})(\d{2})$/);
     YA && _("birthday", `${YA[1]}-${YA[2]}`);
   }, "aria-invalid": se })] }), se && o.jsx("p", { className: "ve-note", children: "看不懂這個日期，請用「月-日」（例如 03-14）或「年-月-日」。" }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "住在哪一區" }), o.jsx("input", { className: "input", value: c.district ?? "", maxLength: 40, placeholder: "例：台北大安區", onChange: (gA) => _("district", gA.target.value) })] }), o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["時區", o.jsx("em", { children: "TA 的時間、作息依這個算" })] }), o.jsxs("select", { className: "select", value: c.timezone ?? "", onChange: (gA) => _("timezone", gA.target.value || void 0), children: [o.jsx("option", { value: "", children: "跟我一樣" }), m3.map((gA) => o.jsx("option", { value: gA.id, children: gA.label }, gA.id)), c.timezone && !m3.some((gA) => gA.id === c.timezone) && o.jsx("option", { value: c.timezone, children: c.timezone })] })] })] }), o.jsxs(wo, { title: "標籤", status: [...pe, c.tags?.contrast ?? ""].map((gA) => gA.trim()).filter(Boolean).join("・"), children: [o.jsxs("div", { className: "ve-head", children: [o.jsx("p", { className: "ve-note", children: "三個核心特質，加一個讓人意外的反差。" }), cA("tags", "標籤")] }), o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "核心特質" }), o.jsx("div", { className: "ve-tags", children: pe.map((gA, YA) => o.jsx("input", { className: "input", value: gA, maxLength: Za.tagLen, "aria-label": `核心特質 ${YA + 1}`, placeholder: ["溫柔", "嘴硬", "愛乾淨"][YA], onChange: (eA) => IA({ core: [...pe.map((k, v) => v === YA ? eA.target.value : k), ...(c.tags?.core ?? []).slice(3)] }) }, YA)) })] }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "反差" }), o.jsx("input", { className: "input", value: c.tags?.contrast ?? "", maxLength: 40, placeholder: "例：看起來很兇，其實怕黑", onChange: (gA) => IA({ contrast: gA.target.value }) })] })] }), o.jsxs(wo, { title: "喜好與雷點", status: [c.likes?.length ? `喜歡 ${c.likes.length}` : "", c.dislikes?.length ? `討厭 ${c.dislikes.length}` : "", c.landmines?.length ? `雷點 ${c.landmines.length}` : ""].filter(Boolean).join("・"), children: [o.jsxs("div", { className: "field", children: [o.jsxs("span", { children: ["喜歡的東西", cA("likes", "喜歡的東西")] }), o.jsx(Xv, { items: c.likes ?? [], onChange: (gA) => _("likes", gA), max: Za.likes, maxLength: 40, label: "喜歡的東西", placeholder: "例：手沖咖啡、下雨天" })] }), o.jsxs("div", { className: "field", children: [o.jsxs("span", { children: ["不喜歡的東西", cA("dislikes", "不喜歡的東西")] }), o.jsx(Xv, { items: c.dislikes ?? [], onChange: (gA) => _("dislikes", gA), max: Za.dislikes, maxLength: 40, label: "不喜歡的東西", placeholder: "例：香菜、被催" })] }), o.jsxs("div", { className: "field", children: [o.jsxs("span", { children: ["雷點", o.jsx("em", { children: "踩到會生氣" }), cA("landmines", "雷點")] }), o.jsx(Xv, { items: c.landmines ?? [], onChange: (gA) => _("landmines", gA), max: Za.landmines, maxLength: 60, label: "雷點", placeholder: "例：拿 TA 跟別人比較" })] })] }), o.jsxs(wo, { title: "秘密", status: de.filter((gA) => gA.text.trim()).length ? `${de.filter((gA) => gA.text.trim()).length} 個` : "", children: [o.jsxs("div", { className: "ve-head", children: [o.jsxs("p", { className: "ve-note", children: ["最多 ", Za.secrets, " 個。關係夠近的時候，TA 會自己找機會告訴你一個還沒說過的。"] }), cA("secrets", "秘密")] }), de.map((gA, YA) => o.jsxs("div", { className: "ve-secret", children: [o.jsxs("div", { className: "ve-line", style: { alignItems: "flex-start", marginBottom: 0 }, children: [o.jsx("textarea", { className: "textarea", value: gA.text, maxLength: 600, "aria-label": `秘密 ${YA + 1}`, placeholder: "例：其實很怕打雷，每次都假裝在整理書架", onChange: (eA) => _("secrets", de.map((k, v) => v === YA ? { ...k, text: eA.target.value } : k)) }), o.jsx("button", { type: "button", className: "icon-btn", "aria-label": `移除秘密 ${YA + 1}`, onClick: () => _("secrets", de.filter((eA, k) => k !== YA)), children: o.jsx(rn, { size: 16 }) })] }), o.jsxs("label", { className: "ve-check", children: [o.jsx("input", { type: "checkbox", checked: !!gA.revealed, onChange: (eA) => _("secrets", de.map((k, v) => v === YA ? { ...k, revealed: eA.target.checked } : k)) }), o.jsx("span", { children: "已經告訴過我" })] })] }, YA)), de.length < Za.secrets && o.jsxs("button", { type: "button", className: "btn sm", style: { marginTop: de.length ? 10 : 0 }, onClick: () => _("secrets", [...de, { text: "", revealed: false }]), children: [o.jsx(ks, { size: 14 }), " 新增秘密"] })] }), o.jsxs(wo, { title: "頭像框", status: CS(c.frame) ? "自訂" : t.dressup.frames.find((gA) => gA.id === c.frame)?.name ?? "", children: [o.jsx("div", { className: "fr-grid", role: "radiogroup", "aria-label": "頭像框", children: t.dressup.frames.filter((gA) => !yb(gA, t.ownedDressup)).map((gA) => o.jsxs("button", { type: "button", role: "radio", "aria-checked": (c.frame ?? "frame-none") === gA.id, className: `fr-item ${(c.frame ?? "frame-none") === gA.id ? "on" : ""}`, onClick: () => _("frame", gA.id), children: [o.jsx(go, { src: a, name: n || "?", size: 42, frame: gA.id }), o.jsx("span", { children: gA.name })] }, gA.id)) }), o.jsx(KaA, { avatar: a, name: n || "?", frame: c.frame, fit: c.frameFit, onChange: (gA) => {

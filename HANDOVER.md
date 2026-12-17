@@ -464,6 +464,29 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 測試：`PLAYWRIGHT_MODULE=… node tools/perf-test/home-widgets.e2e.mjs`（真的 SQLite：天氣等於天氣瓶的資料、按同步不輪播、近況等於排好的行程和標籤、`peek=1` 不寫 `daily` 也不呼叫模型〔對照組不帶 peek 會排〕、showMood=false／情緒引擎關掉不顯示心情、徽章失敗沒有數字／回 3 和 2 就顯示 3 和 2、「我的」切隱身後後端 mode 跟著變、回到在線還原、空狀態；`HOME_WIDGETS_SHOTS=<資料夾>` 另存 390×844 與 820×1180 空狀態／有資料的截圖）。已加進 `.github/workflows/check.yml`。
 - 遷移：沒有改資料表，沒有新的設定鍵；`warmth.settings` 多一個欄位 `onlinePrev`。回滾：還原程式即可（舊程式不讀 `peek`、`onlinePrev`，會忽略）。
 
+## 7p. TA 的手機：誠實標示、相冊、行事曆、公開動態、音樂收藏（2026-12-17）
+
+- **範本不當成 TA 的內容**：每天生成的手機內容（歌單、備忘錄、搜尋紀錄、行程、軌跡、相冊的文字照片、花費、和身邊的人的聊天、角色之間的私聊、日記）都記 `src:'ai'|'template'`＋`why`（`no-model` 沒設定模型／`failed` 這次 AI 沒回應／`template` 以前留下的範本）。範本那一塊後端直接清空不給畫面（`YWTaPhone.publicDay` 等），手機照實說「這次沒有接上 AI」，給兩顆真的按鈕「重試」「去設定 AI」。
+  舊快取沒有 src：用同一個種子重算範本比對，對不上再看範本句子（`yw-taphone.js` 的 daySrc／extraSrc／scheduleSrc／aiChatSrc／diarySrc）。
+- **重試** `POST /api/characters/:id/phone/retry {block:'day'|'extra'|'schedule'|'diary', date?}`：只重寫還是範本的那一塊；每位角色每天 3 次（設定 `taphone:retry:<角色 id>`＝{date,n}，失敗也算一次，免得一直打 AI）；已經是 AI 寫的不重寫、不扣次數；同時按好幾次只跑一次（`YWTaPhone.once`）。沒有模型回 409（不扣）、用完 429、還是失敗 502。上鎖、親密度、日記的鎖都照原本的規則檢查。
+- **標籤**：AI 寫的標「AI 生成」，照真的紀錄整理的標「依資料整理」（跟 ANGEL.NET 同一套字）。
+- **向 TA 申請查看**：沒接上 AI 時不替 TA 編台詞，只回 `notice`（「TA 同意讓你看手機」／「TA 這次沒有答應讓你看手機」），聊天裡也只記系統訊息；答不答應的規則沒改。
+- **日記**：沒接上 AI 不寫示範日記。日記清單會列出「該寫的那天」（21 點以後是今天，不然是昨天），點開才請 AI 寫。
+- **相冊** `GET /phone/album`（分頁 `?before=時間:id`）：ai_photos、TA 在聊天傳的照片（刪掉的、被換掉的版本、虛構模式、寵物提醒的範本都不算；同一則只出現一次）、最近 30 天 AI 寫的文字照片（親情線不收戀愛線時期的「偷拍你」）。`/uploads/…` 的圖用外殼抓成 blob、捲到才抓；讀不到寫「這張圖讀不到了」；文字照片寫「文字描述・沒有實際影像」。大圖有「回到聊天看這張」（打開那段聊天，不會捲到那一則）。有生圖服務才有「請 TA 拍一張」（跟相簿同一條：`/api/ai/design` → `/photos/take`）；沒有就說明＋「去設定生圖服務」（開 `AI.html#photos`，`os/ai.js` 會捲到「TA 傳的照片」那一段）。
+- **音樂** `GET /phone/music`：今天（帶 src）、最近常聽（30 天內 AI 歌單合併天數，範本不算）、分享過（聊天裡雙方分享的歌，方向＋日期，刪掉的不算）、一起聽過（聊天室 `settings.listenHist`）。iPhone 試聽：Audio 在點的當下建立；有 previewUrl 直接播，沒有就先放一段無聲解鎖再搜尋換網址；被擋寫「再點一下播放」、找不到寫「找不到試聽」。
+  **沒有做「和 TA 一起聽」按鈕**：`os/Music.dc.html` 的邀請只認得三位示範角色，接過來會是假的按鈕；一起聽照舊從聊天室開。
+- 文案：親情線「拍了你」的範本說明改成「你低頭看手機的樣子，順手拍下來了」（以前那句跟標籤對不上）；手機下面、`os/char-plus.js`、`os/create.js`、角色設定頁（`index.app.js`）的養成模式說明改成「關掉不用等關係解鎖，但 TA 設了要先問過，還是要先問」（只改字，年齡／戀愛線的檢查沒動）。手機底部回桌面的橫條、「桌面／返回」都改成 44px 高。
+- **行事曆**（新 App `calendar`，跟「日程」同一個養成門檻；「日程」保留）`GET /phone/calendar?month=YYYY-MM(&together=)`：先過隱私鎖、再過門檻，唯讀整理一個月裡真的紀錄（`YWTaPhone.calendar`）：約好的約會（jobs `date_start`，地點找不到的不列）和去過的約會（聊天裡 `meta.date.phase='start'` 的系統訊息，刪掉的不算）、TA 答應的提醒（jobs `reminder`，還沒到／送出了／沒送出；約會前那則提醒不重複）、你的計畫（plans 照 once／daily／weekdays／weekly 展開，建立前的日子不算，標「你的計畫（TA 幫你記著）」）、TA 和你的生日、紀念日（2/29 平年算 2/28）、情侶空間的日子（能用才列）、認識／在一起第 N 天（跟 os/bond.js 一樣，`together` 是你在綁定選的那天，只存在這台裝置）、一起聽、TA 寫日記的日子（日記沒上鎖也解鎖了才列，範本日記不算）。行程只讀已經生成過的那幾天，AI 寫的才給內容，範本照實說，不替未來先編。不收經期等健康紀錄。
+  畫面：週條＋這天的清單，可切月曆（格子 40×44 以上、小圓點表示有哪幾類事），每一筆有來源標示；約會、提醒、一起聽點了回到聊天，日記那天點了直接翻開那一頁（「返回」回到行事曆），其他只是列出來不是按鈕。
+- **動態**（新 App `feed`，照養成清單的「動態」門檻 `WE.feed`，關係清單裡的「動態」解鎖現在是真的）`GET /phone/feed?src=moments|angel(&before=&beforeId=)`：先過隱私鎖、再過門檻。朋友圈走 `rtA`（封鎖規則照舊），看不到 TA 時回原因（拉黑、被拉黑到何時、刪除好友、取消關注、隱藏），畫面照實說＋「打開黑名單」，不是錯誤；ANGEL.NET 走 `yw-angel.js` 的 feed（作者篩選，封鎖的不回貼文、靜音的照列），每則帶 genLabel。卡片：文字、最多三張縮圖、時間、讚和留言數、來源標示。「在朋友圈打開」開 `Moments.dc.html`；「在 ANGEL.NET 打開」寫 sessionStorage `an:open`＝{account}，`os/angel/an-main.js` 開機（或回到前景）時讀一次就清掉，呼叫 `AN.openProfile`。聊天資料卡「看 TA 的手機」的說明（`os/snoop-chat.js` peekSub）加上行事曆、動態。
+  手機從蓋在上面的畫面返回（`wos:uncovered`，以前只聽 `wos:shown`）也會重新讀，所以在黑名單、朋友圈改了東西回來就看得到。
+- **遷移 `posts.gen`**（QCA 追加遷移，`ALTER TABLE posts ADD COLUMN gen TEXT`，新舊資料庫都只加一次）：角色發朋友圈時記 `'ai'`（真的模型）或 `'mock'`（沒接上 AI／新手教學劇本）；你的、網友的貼文和舊的角色貼文是 NULL。手機上 NULL 和 'ai' 標「AI 生成」，'mock' 標「沒接上 AI 時的範本」並寫明不是 TA 寫的。
+  回滾：revert 提交即可，舊程式不讀這一欄（所有 INSERT 都有寫欄位名稱，SELECT * 多一欄沒關係）；真的要拿掉才 `ALTER TABLE posts DROP COLUMN gen`，不需要搬資料。
+- 檔案：`yw-taphone.js`（新，index.html 載入、sw.js 預存）、`index.app.js`（`ywTp*`、DGA／yGA／WkA／ZkA／skA／sm／BRA、ywWriteMoment、F1、OkA、mGA、五條新路由）、`os/ta-phone.js`、`os/ta-phone.css`、`os/TaPhone.html`、`os/ai.js`＋`os/ai.css`、`os/angel/an-main.js`、`os/snoop-chat.js`。
+- 測試：`node tools/device-test/run.js taphone`（node:sqlite 真的資料庫：src、重試、相冊、音樂、行事曆展開與月份邊界、閏年、生日跨年、日記鎖、動態作者篩選／封鎖、posts.gen）、`node tools/char-test/ta-phone.e2e.mjs`（390×844、820×1180、上鎖申請、假模型重試、行事曆與動態的門檻／上鎖／點擊去向／an:open；`TAPHONE_SHOTS=資料夾` 存截圖、`TAPHONE_ONLY=offline,privacy,model,calfeed,tablet` 只跑某幾段），都在 check.yml。
+- 資料：除了 `posts.gen` 沒有改資料表，只在 `daily.data` 的 JSON 多 src／why（ai_chats 每一則多 src），多一個設定鍵 `taphone:retry:<角色 id>`。回滾：revert 即可；舊程式不認得這些欄位，會照舊把範本內容當成 TA 的顯示。
+- 沒做：「和 TA 一起聽」按鈕（見上）；月曆不顯示農曆和節日（沒有真的資料來源）。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）

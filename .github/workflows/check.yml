@@ -80,7 +80,7 @@ jobs:
           node tools/relay-test/stream-reader.test.mjs
           node tools/relay-test/response-body.test.mjs
           node tools/relay-test/websearch.test.mjs
-          node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy tools websearch angel
+          node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy tools websearch angel taphone
           node tools/device-test/run.js legacy-clubs
           node tools/check/offline.test.mjs
           node tools/check/offline-install.test.mjs
@@ -190,6 +190,8 @@ jobs:
         run: node tools/lifefile-test/life.e2e.mjs
       - name: 角色生命檔案頁：五個分頁、出處標記、經歷往下載入、這不像 TA、沒聊過的空狀態、AI 整理時間軸草稿、三個入口（手機與 iPad）
         run: node tools/lifefile-test/lifefile.e2e.mjs
+      - name: TA 的手機：不顯示範本、標示來源、重試、相冊、行事曆、動態、音樂收藏
+        run: node tools/char-test/ta-phone.e2e.mjs
       - name: 角色庫全名、別名、作品與手機搜尋
         run: |
           node tools/hub-test/engine.test.mjs

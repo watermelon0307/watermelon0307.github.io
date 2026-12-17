@@ -1,7 +1,8 @@
 /* ANGEL.NET 2 · 啟動與分頁（an-main.js）：分頁（動態／追蹤／社群／事件／帳號）、載入首頁、背景更新（POST /api/an/tick，
  * 看得到這一頁時每 5 分鐘一次；一次最多一個模型呼叫，由後端照頻率和安靜時段把關）、頂部狀態、橫幅（離線、暫停、安靜時段、
  * 沒有模型、角色為什麼沒寫成：哪一類額度用完、金鑰、網路…，原因由後端 yw-angel.js 整理成 S.model.notice）、未讀數、返回。
- * 失敗不會自動連續重試：橫幅上的「再試一次」要你自己按。 */
+ * 失敗不會自動連續重試：橫幅上的「再試一次」要你自己按。
+ * 別的 App 指定要打開的個人頁（sessionStorage「an:open」，TA 的手機「動態」用）。 */
 (function () {
   'use strict';
   var AN = window.AN, W = AN.W, esc = AN.esc, svg = AN.svg, IC = AN.IC, S = AN.S;
@@ -207,6 +208,26 @@
     W.handleBack = function () { if (AN.closeSheet()) return true; if (AN.closeAside()) return true; return hb.apply(this, arguments); };
   }
 
+  // ---------- 從別的 App 直接打開某個帳號的個人頁 ----------
+  // TA 的手機「動態」→「在 ANGEL.NET 打開」：sessionStorage「an:open」＝{ account: 角色 id }。只用一次（讀到就清掉）；
+  // 第一次打開等帳號整理好、首頁畫出來之後才開；這一頁已經開著（外殼留著）就在回到前景時開。帳號不存在時個人頁自己會說找不到。
+  var booted = false;
+  function takeOpen() {
+    var raw = null, o = null;
+    try { raw = sessionStorage.getItem('an:open'); if (raw != null) sessionStorage.removeItem('an:open'); } catch (e) { raw = null; }
+    if (!raw) return '';
+    try { o = JSON.parse(raw); } catch (e) { o = null; }
+    var id = o && typeof o.account === 'string' ? o.account.trim() : '';
+    return id && id.length <= 120 ? id : '';
+  }
+  function openPending() {
+    if (!booted) return;
+    var id = takeOpen();
+    if (id && typeof AN.openProfile === 'function') AN.openProfile(id);
+  }
+  document.addEventListener('wos:shown', openPending);
+  document.addEventListener('wos:uncovered', openPending);   // ANGEL.NET 本來就開在下面一層，蓋在上面的畫面關掉時
+
   // ---------- 啟動 ----------
   paintNav();
   chrome();
@@ -219,11 +240,11 @@
   AN.main.innerHTML = AN.skel(3);
   S.firstTick = true;
   refreshHome().then(function (h) {
-    if (h.seeded) { render(S.tab, true,h); planTick(); return; }
+    if (h.seeded) { render(S.tab, true,h); planTick(); booted = true; openPending(); return; }
     // 第一次打開：先把角色整理成帳號（不呼叫模型，很快），畫出來，再在背景寫第一批內容
     S.syncing = true; chrome();
     AN.main.innerHTML = '<div class="an-state"><h3>正在建立角色帳號</h3><p>第一次打開：把你的角色、他們之間的關係和興趣整理成帳號，幾秒就好。</p></div>' + AN.skel(2);
-    return AN.api('/api/an/tick', { sync: true, syncOnly: true }).catch(noop).then(function () { S.syncing = false; return render(S.tab, true); }).then(function () { planTick(); });
+    return AN.api('/api/an/tick', { sync: true, syncOnly: true }).catch(noop).then(function () { S.syncing = false; return render(S.tab, true); }).then(function () { planTick(); booted = true; openPending(); });
   }).catch(function (e) {
     AN.main.innerHTML = AN.fail(e, 'reload');
     stat.textContent = '沒有載入成功';

@@ -599,7 +599,7 @@
         F('人格標籤・可複選', chipsMulti('tags', TAGS, TAG_MAX), { div: true, em: '最多 ' + TAG_MAX + ' 個' }) + '</div>' +
         '<div class="cr-card">' + F('初始關係', radios('rel', RELS, 'rel', 'two'), { div: true }) +
         relTextField(d) + '<div data-relwarn>' + relWarn() + '</div>' +
-        sw('growth', '養成模式', d.growth ? '開著：親密度慢慢累積，關係一階一階往前走，通話、紅包等功能跟著解鎖' : '關了：通話、視訊、紅包、看手機都直接全開，不計親密度') + '</div>';
+        sw('growth', '養成模式', d.growth ? '開著：親密度慢慢累積，關係一階一階往前走，通話、紅包等功能跟著解鎖' : '關了：通話、視訊、紅包、看手機都不用等親密度解鎖（手機設成要先問過的話，還是要先問 TA）') + '</div>';
     } else if (st === 1) {
       h += '<div class="cr-card">' + F('角色簡介', area('intro', 'TA 是怎樣的人？寫一兩句也可以，按「AI 幫我寫」會幫你補完…', { rows: 4, max: 800 })) +
         F('興趣', tagIn('interests', '輸入後按加入，例如：雨天', 12, shuffle(R.likes)), { div: true }) +
@@ -764,7 +764,7 @@
     } else if (k === 'rel') {
       h += '<div class="cr-card">' + F('你們的關係', radios('rel', RELS, 'rel', 'two'), { div: true }) +
         relTextField(d) + '<div data-relwarn>' + relWarn() + '</div>' +
-        sw('growth', '養成模式', d.growth ? '開著：親密度慢慢累積，關係一階一階往前走，通話、紅包等功能跟著解鎖' : '關了：通話、視訊、紅包、看手機都直接全開，不計親密度') + '</div>' +
+        sw('growth', '養成模式', d.growth ? '開著：親密度慢慢累積，關係一階一階往前走，通話、紅包等功能跟著解鎖' : '關了：通話、視訊、紅包、看手機都不用等親密度解鎖（手機設成要先問過的話，還是要先問 TA）') + '</div>' +
         '<div class="cr-card">' + sec('身邊的人') + listEd('circle', [['name', '名字'], ['role', '和 TA 的關係（媽媽、好友、同事…）'], ['line', '一句話：這個人怎樣、怎麼相處']], '新增一個人', 6) + '</div>';
     } else if (k === 'habit') {
       h += '<div class="cr-card">' + sec('每天的作息') + '<div class="cr-times">' + [['wake', '起床'], ['work', '開始工作'], ['lunch', '午餐'], ['off', '下班'], ['sleep', '睡覺']].map(function (x) { return '<label>' + x[1] + '<input type="time" data-f="routine.' + x[0] + '" value="' + esc(d.routine[x[0]] || '') + '"></label>'; }).join('') + '</div></div>' +

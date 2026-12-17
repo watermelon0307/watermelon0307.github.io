@@ -73,14 +73,20 @@
 .tp-bt .batt.low rect { fill: #FF6B6B; }
 .tp-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
 .tp-body::-webkit-scrollbar { display: none; }
-.tp-homebar { flex: none; height: 22px; display: grid; place-items: center; width: 100%; }
+/* 底部的橫條：點了回桌面，所以整條至少 44px 高（手指點得到）；打開 App 時跟 App 同底色、橫條改深色 */
+.tp-homebar { flex: none; height: 44px; display: grid; place-items: end center; padding-bottom: 10px; width: 100%; }
 .tp-homebar i { width: 104px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .85); }
+.tp-scr.in-app .tp-homebar { background: #F5F6FA; }
+.tp-scr.in-app .tp-homebar i { background: rgba(31, 36, 51, .42); }
 .tp-center { padding: 120px 20px 0; text-align: center; }
 .tp-sub { color: var(--ph-sub); font-size: 12.5px; line-height: 1.6; }
 .tp-pad { padding: 20px 18px; text-align: center; }
 .tp-pbtn { min-height: 44px; margin-top: 14px; padding: 0 20px; border-radius: 22px; font-size: 14px; font-weight: 700; color: #1B2240; background: rgba(255, 255, 255, .9); }
 .tp-pbtn:disabled { opacity: .55; cursor: default; }
 .tp-reply { margin: 12px 18px 0; padding: 10px 14px; border-radius: 16px; font-size: 13.5px; background: rgba(255, 255, 255, .16); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+/* 系統通知（沒接上 AI 時「TA 同意讓你看手機」這類）：不加引號、跟 TA 說的話分開 */
+.tp-notice { margin: 12px 18px 0; padding: 8px 12px; border-radius: 12px; display: flex; gap: 6px; align-items: flex-start; justify-content: center; font-size: 12.5px; line-height: 1.55; text-align: left; color: var(--ph-ink); background: rgba(0, 0, 0, .3); }
+.tp-notice svg { width: 15px; height: 15px; margin-top: 2px; }
 .tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 8px; font-size: 10.5px; font-style: normal; font-weight: 700; vertical-align: 1px; color: #1B2240; background: rgba(255, 255, 255, .82); }
 .tag.busy { background: #FFD9A8; }
 
@@ -90,7 +96,7 @@
 .tp-day { display: block; margin-top: 10px; font-size: 13px; color: var(--ph-sub); }
 .tp-big { display: block; font: 300 64px/1.05 var(--sans); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .tp-lock > p { margin-top: 18px; font-size: 14px; }
-.tp-lock .tp-reply { margin: 12px 0 0; }
+.tp-lock .tp-reply, .tp-lock .tp-notice { margin: 12px 0 0; }
 .tp-lock .tp-sub { margin-top: 12px; }
 
 /* 桌面 */
@@ -118,6 +124,8 @@
 .ic-photos .ico { background: conic-gradient(from 20deg, #FFB86B, #FF6FA5, #9D7BFF, #5FC8FF, #7FE3A4, #FFB86B); }
 .ic-track .ico { background: linear-gradient(160deg, #9FE6E0, #2F9C9A); }
 .ic-wallet .ico { background: linear-gradient(160deg, #3C4256, #15171F); }
+.ic-calendar .ico { background: linear-gradient(160deg, #FFFFFF, #E3E7F1); color: #E0485A; }
+.ic-feed .ico { background: linear-gradient(160deg, #C9B8FF, #6E56D8); }
 .tp-hint { margin: 14px 16px 0; padding: 10px 12px; border-radius: 14px; display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.55; background: rgba(0, 0, 0, .32); }
 .tp-hint svg { width: 15px; height: 15px; margin-top: 2px; }
 .tp-until { margin: 12px 18px 0; text-align: center; font-size: 12px; color: var(--ph-sub); }
@@ -125,12 +133,30 @@
 /* App 畫面：手機裡是淺色的紙 */
 .tp-app { min-height: 100%; color: #1F2433; background: #F5F6FA; --ph-sub: #6A7186; }
 .tp-ah { position: sticky; top: 0; z-index: 2; padding: 6px 12px 10px; background: rgba(245, 246, 250, .94); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 1px 0 rgba(30, 40, 70, .08); }
-.tp-aback { min-height: 36px; padding-right: 10px; display: inline-flex; align-items: center; gap: 2px; font-size: 14px; color: #3B62C4; }
+.tp-aback { min-height: 44px; padding-right: 10px; display: inline-flex; align-items: center; gap: 2px; font-size: 14px; color: #3B62C4; }
 .tp-aback svg { width: 18px; height: 18px; stroke-width: 2.2; }
 .tp-ah h2 { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 21px; font-weight: 800; }
 .tp-ah .ai { width: 22px; height: 22px; color: #6A7186; }
 .tp-app .tag { color: #FFF; background: #5B7FE0; }
 .tp-app .tag.busy { color: #5A3B00; background: #FFD9A8; }
+.tp-app .tp-pbtn { color: #1F2433; background: #E6E8EF; }
+.tp-app .tp-pbtn.pri { color: #FFF; background: #4A7BE8; }
+.tp-pbtn.wide { display: block; width: 100%; text-align: center; }
+/* 來源標示：AI 寫的「AI 生成」、照真實紀錄整理的「依資料整理」 */
+.tp-chip { display: inline-block; flex: none; margin-left: 6px; padding: 0 8px; border-radius: 9px; font-size: 11px; font-style: normal; font-weight: 700; line-height: 18px; letter-spacing: .02em; white-space: nowrap; vertical-align: 1px; }
+.tp-chip.ai { color: #5B47B8; background: #ECE8FF; }
+.tp-chip.sys { color: #2D6B5E; background: #DCF0EA; }
+.tp-src { display: flex; align-items: center; gap: 8px; margin: 12px 14px 0; font-size: 12px; line-height: 1.5; color: #6A7186; }
+.tp-src .tp-chip { margin-left: 0; }
+.tp-wid .tp-chip.ai { color: #F3F0FF; background: rgba(91, 71, 184, .62); }
+/* 這次沒有接上 AI：照實說原因＋「重試」「去設定 AI」 */
+.tp-noai { margin: 14px 14px 8px; padding: 16px 14px 12px; border-radius: 18px; text-align: center; background: #FFF; box-shadow: 0 1px 2px rgba(30, 40, 70, .08), inset 0 0 0 1px rgba(30, 40, 70, .06); }
+.tp-noai b { display: block; font-size: 15px; }
+.tp-noai p { margin-top: 6px; font-size: 13px; line-height: 1.6; color: #4A4F60; }
+.tp-noai p.why { font-size: 12.5px; color: #6A7186; }
+.tp-noai .acts { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+.tp-noai .acts .tp-pbtn { flex: 1; max-width: 140px; margin: 0; padding: 0 10px; }
+.tp-noai p.left { margin-top: 8px; font-size: 11.5px; color: #8A90A2; }
 /* 日程 */
 .tp-tl { padding: 10px 14px 18px; }
 .tp-tl li { display: flex; gap: 10px; padding: 9px 0; box-shadow: inset 0 -1px 0 rgba(30, 40, 70, .07); }
@@ -169,6 +195,15 @@
 .tp-songs p { margin-top: 3px; font-size: 12.5px; color: #4A4F60; }
 .tp-songs p.n { color: #8A90A2; }
 .tp-songs li.on b { color: #3B62C4; }
+.tp-songs p.dir { color: #3B62C4; }
+.tp-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin: 10px 12px 0; padding: 3px; border-radius: 14px; background: #E6E8EF; }
+.tp-tabs button { min-height: 44px; padding: 0 2px; border-radius: 11px; font-size: 12.5px; font-weight: 700; text-align: center; white-space: nowrap; color: #6A7186; }
+.tp-tabs button.on { color: #1F2433; background: #FFF; box-shadow: 0 1px 3px rgba(30, 40, 70, .14); }
+.tp-tog { padding: 8px 14px 18px; }
+.tp-tog li { display: flex; gap: 10px; padding: 10px 0; box-shadow: inset 0 -1px 0 rgba(30, 40, 70, .07); }
+.tp-tog .t { flex: none; width: 40px; padding-top: 1px; font-size: 12.5px; font-weight: 700; color: #6A7186; font-variant-numeric: tabular-nums; }
+.tp-tog b { display: block; font-size: 14px; }
+.tp-tog small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.6; color: #4A4F60; }
 /* 聊天記錄 */
 .tp-chats { padding: 4px 8px 18px; }
 .tp-chats button { width: 100%; min-height: 62px; padding: 8px 6px; display: flex; align-items: center; gap: 10px; box-shadow: inset 0 -1px 0 rgba(30, 40, 70, .07); }
@@ -185,14 +220,44 @@
 .tp-thread li.me { align-self: flex-end; color: #FFF; background: #4A7BE8; border-bottom-right-radius: 6px; }
 .tp-thread .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 /* 相冊 */
-.tp-album { padding: 12px 12px 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tp-album { padding: 10px 12px 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tp-sech { margin: 16px 16px 0; font-size: 12.5px; font-weight: 800; letter-spacing: .04em; color: #6A7186; }
+.tp-takebar { margin: 12px 12px 0; padding: 12px; border-radius: 16px; display: flex; flex-direction: column; gap: 6px; text-align: center; background: #FFF; box-shadow: 0 1px 2px rgba(30, 40, 70, .08); }
+.tp-takebar .tp-pbtn { margin: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.tp-takebar .tp-pbtn svg { width: 18px; height: 18px; }
+.tp-takebar small, .tp-takebar p { font-size: 12px; line-height: 1.6; color: #6A7186; }
+.tp-more { display: block; width: calc(100% - 24px); min-height: 44px; margin: 6px 12px 18px; border-radius: 14px; font-size: 13.5px; font-weight: 700; text-align: center; color: #3B62C4; background: #E6E8EF; }
+.tp-more:disabled { opacity: .6; }
 .tp-pol { width: 100%; padding: 7px 7px 10px; border-radius: 4px; display: flex; flex-direction: column; gap: 6px; background: #FFF; box-shadow: 0 6px 14px -8px rgba(30, 40, 70, .45); }
 .tp-pol .pic { position: relative; aspect-ratio: 1; border-radius: 2px; display: block; }
-.tp-pol .pic .tag { position: absolute; left: 4px; top: 6px; margin: 0; }
+.tp-pol .pic { overflow: hidden; }
+.tp-pol .pic.ph { background: #E6E8EF; }
+.tp-pol .pic img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+.tp-pol .pic .ld { position: absolute; inset: 0; background: linear-gradient(100deg, #E6E8EF 30%, #F1F2F6 50%, #E6E8EF 70%); }
+.tp-pol .pic .chips { position: absolute; z-index: 1; left: 4px; right: 4px; top: 5px; display: flex; flex-wrap: wrap; gap: 4px; }
+.tp-pol .pic .chips .tag, .tp-pol .pic .chips .tp-chip { margin: 0; }
+.tp-pol .pic .chips .tp-chip.ai { color: #FFF; background: rgba(60, 44, 140, .66); }
+.tp-pol .pic .txt { position: absolute; left: 6px; right: 6px; bottom: 6px; padding: 3px 6px; border-radius: 8px; font-size: 10.5px; line-height: 1.4; text-align: center; color: #FFF; background: rgba(20, 24, 40, .42); }
+.tp-pol .pic.broken { background: #DDE1EA; }
+.tp-pol .pic.broken .txt { color: #4A4F60; background: rgba(255, 255, 255, .72); }
 .tp-pol .cap { font-size: 11.5px; line-height: 1.45; color: #4A4F60; text-align: left; }
 .tp-pol.big { width: 100%; padding: 10px 10px 16px; }
 .tp-pol.big .cap { font-size: 14px; }
 .tp-viewer { padding: 14px 18px 18px; }
+.tp-viewer .tp-pbtn.wide { margin-top: 12px; }
+.tp-vmeta { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: #6A7186; }
+.tp-vmeta .tp-chip { margin-left: 0; }
+.tp-vwhen { margin-top: 4px; font-size: 12px; color: #8A90A2; }
+/* 請 TA 拍一張 */
+.tp-take { padding: 14px 14px 18px; }
+.tp-take h3 { font-size: 16px; font-weight: 800; }
+.tp-take > .tp-sub { margin-top: 6px; }
+.tp-scenes { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+.tp-scenes button { min-height: 44px; padding: 0 12px; border-radius: 22px; font-size: 13px; color: #1F2433; background: #E6E8EF; }
+.tp-scenes button.on { color: #FFF; background: #4A7BE8; }
+.tp-take form { margin-top: 12px; }
+.tp-take .tp-pbtn { margin-top: 10px; }
+.tp-st { min-height: 1.6em; margin-top: 10px; }
 .tp-vnav { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #6A7186; }
 .tp-vnav button { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; background: #E6E8EF; color: #1F2433; }
 .tp-vnav .nx svg { transform: scaleX(-1); }
@@ -224,7 +289,8 @@
 .tp-wallet section { padding: 12px 14px; border-radius: 16px; background: #FFF; box-shadow: 0 1px 2px rgba(30, 40, 70, .08); }
 .tp-wallet section.fy { background: #FFF2F5; }
 .tp-wallet header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
-.tp-wallet h3 { font-size: 13px; color: #6A7186; }
+.tp-wallet h3 { display: flex; align-items: center; font-size: 13px; color: #6A7186; }
+.tp-wallet .tp-noai { margin: 0; }
 .tp-wallet header b { font-size: 18px; font-variant-numeric: tabular-nums; }
 .tp-wallet li { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 13px; box-shadow: inset 0 -1px 0 rgba(30, 40, 70, .06); }
 .tp-wallet li:last-child { box-shadow: none; }
@@ -235,6 +301,7 @@
 /* 日記 */
 .tp-entry { margin: 12px 14px 18px; padding: 16px; border-radius: 6px; background: #FFFBF2; box-shadow: 0 1px 3px rgba(90, 60, 0, .12); }
 .tp-entry header { display: flex; align-items: center; margin-bottom: 8px; font-family: var(--serif); }
+.tp-entry header .tp-chip { margin-left: auto; font-family: var(--sans); }
 .tp-entry p { font: 400 14px/1.85 var(--serif); color: #3A3428; }
 .tp-quiz { padding: 24px 18px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13.5px; }
 .tp-quiz .lk { width: 22px; height: 22px; color: #6A7186; }
@@ -243,6 +310,90 @@
 .tp-in { width: 100%; height: 44px; margin-top: 6px; padding: 0 12px; border: 0; border-radius: 12px; font: inherit; font-size: 16px; color: #1F2433; background: #E6E8EF; outline: none; }
 .tp-quiz .tp-pbtn { color: #FFF; background: #4A7BE8; }
 .tp-bad { color: #C2465A; font-weight: 700; }
+
+/* 行事曆：週／月切換、一天一格（寬 40px：手機螢幕只放得下七格 40px；高至少 44px）、這天的事（每一筆都有來源標示） */
+.tp-tabs.two { grid-template-columns: repeat(2, 1fr); }
+.k-date { --k: #E2477F; } .k-remind { --k: #4A7BE8; } .k-plan { --k: #2DB55E; } .k-day { --k: #E5A21F; } .k-listen { --k: #9D7BFF; } .k-diary { --k: #9C7A4E; }
+.tp-chead { display: flex; align-items: center; gap: 8px; margin: 10px 12px 0; }
+.tp-chead .tp-tabs { flex: 1; margin: 0; }
+.tp-ctoday { flex: none; min-width: 72px; min-height: 50px; padding: 0 12px; border-radius: 14px; font-size: 13.5px; font-weight: 800; text-align: center; color: #3B62C4; background: #E6E8EF; }
+.tp-cnav { display: flex; align-items: center; margin: 6px 4px 0; }
+.tp-cnav button { flex: none; width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; color: #3B62C4; }
+.tp-cnav button svg { width: 18px; height: 18px; stroke-width: 2.2; }
+.tp-cnav .nx svg { transform: scaleX(-1); }
+.tp-cnav .tt { flex: 1; min-width: 0; text-align: center; }
+.tp-cnav .tt b { display: block; font-size: 15.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.tp-cnav .tt small { display: block; font-size: 11.5px; color: #6A7186; }
+.tp-cweek, .tp-cmon { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 0 1px; }
+.tp-cweek { padding-bottom: 4px; box-shadow: 0 1px 0 rgba(30, 40, 70, .07); }
+.tp-cmon { padding-bottom: 6px; box-shadow: 0 1px 0 rgba(30, 40, 70, .07); }
+.tp-cmon .wd { height: 22px; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #8A90A2; }
+.tp-cday { min-width: 40px; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: 12px; font-variant-numeric: tabular-nums; }
+.tp-cweek .tp-cday { min-height: 62px; }
+.tp-cday small { font-size: 11px; font-weight: 700; color: #8A90A2; }
+.tp-cday b { width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center; font-size: 14.5px; font-weight: 600; }
+.tp-cday.td b { color: #E0485A; font-weight: 800; }
+.tp-cday.on b { color: #FFF; background: #1F2433; }
+.tp-cday.td.on b { background: #E0485A; }
+.tp-cday .dots { height: 5px; display: flex; gap: 3px; }
+.tp-cday .dots i { width: 5px; height: 5px; border-radius: 3px; background: var(--k); }
+.tp-cdh { display: flex; align-items: baseline; margin: 14px 16px 6px; font-size: 16px; font-weight: 800; }
+.tp-cdh span { margin-left: 6px; font-size: 12.5px; font-weight: 600; color: #6A7186; }
+.tp-cdh .tag { align-self: center; }
+.tp-cag { padding: 0 12px; display: grid; gap: 8px; }
+.tp-cag li > :is(button, div) { position: relative; width: 100%; min-height: 56px; padding: 10px 10px 10px 14px; border-radius: 14px; display: flex; align-items: flex-start; gap: 8px; text-align: left; background: #FFF; box-shadow: 0 1px 2px rgba(30, 40, 70, .08); overflow: hidden; }
+.tp-cag li > :is(button, div)::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--k); }
+.tp-cag .t { flex: none; width: 38px; padding-top: 1px; font-size: 12px; font-weight: 700; color: #6A7186; font-variant-numeric: tabular-nums; }
+.tp-cag .w { flex: 1; min-width: 0; }
+.tp-cag b { display: block; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.tp-cag small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.5; color: #6A7186; overflow-wrap: anywhere; }
+.tp-cag .cs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; }
+.tp-cag .cs .tp-chip, .tp-cag .cs .tag { margin-left: 0; }
+.tp-cag .tag.ok { color: #1F6B45; background: #DDF3E6; }
+.tp-cag .tag.no { color: #9A2E3E; background: #FBE1E5; }
+.tp-cag .to { font-size: 11.5px; font-weight: 700; font-style: normal; color: #3B62C4; }
+.tp-cag .go { align-self: center; width: 16px; height: 16px; transform: scaleX(-1); color: #8A90A2; }
+.tp-cnone { margin: 0 16px; font-size: 13px; color: #6A7186; }
+.tp-cnext { width: calc(100% - 24px); min-height: 48px; margin: 8px 12px 0; padding: 6px 10px 6px 14px; border-radius: 14px; display: flex; align-items: center; gap: 8px; text-align: left; color: #3B62C4; background: #E8EEFF; }
+.tp-cnext span { flex: 1; min-width: 0; font-size: 11.5px; font-weight: 700; }
+.tp-cnext b { display: block; font-size: 13.5px; color: #1F2433; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tp-cnext svg { width: 16px; height: 16px; transform: scaleX(-1); }
+.tp-cnote { margin: 8px 12px 0; padding: 10px 12px; border-radius: 12px; font-size: 12.5px; line-height: 1.6; color: #6A7186; background: #ECEEF4; }
+.tp-csch { padding-top: 4px; padding-bottom: 0; }
+.tp-cfoot { margin: 16px 16px 0; padding-bottom: 18px; }   /* 最後一塊用 padding：margin 會穿出 .tp-app，底下露出一條桌布 */
+.tp-cfoot p + p { margin-top: 6px; }
+.tp-cfoot p { font-size: 11.5px; line-height: 1.6; color: #8A90A2; }
+/* 動態：朋友圈／ANGEL.NET 兩個分頁、精簡的貼文卡（文字、最多三張縮圖、時間、讚和留言數、來源標示） */
+.tp-chip.tpl { color: #7A5200; background: #FFEDC2; }
+.tp-fnote { margin: 12px 16px 0; font-size: 12px; line-height: 1.6; color: #6A7186; }
+.tp-fhead { margin: 12px 16px 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
+.tp-fhead b { font-size: 15px; font-weight: 800; overflow-wrap: anywhere; }
+.tp-fhead span { font-size: 12px; color: #6A7186; }
+.tp-feed { padding: 10px 12px 4px; display: grid; gap: 10px; }
+.tp-post { padding: 12px 12px 8px; border-radius: 16px; background: #FFF; box-shadow: 0 1px 2px rgba(30, 40, 70, .08); }
+.tp-post header { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #8A90A2; font-variant-numeric: tabular-nums; }
+.tp-post header .tp-chip { margin-left: auto; }
+.tp-post .tx { margin-top: 6px; font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.tp-post .bs { margin-top: 4px; font-size: 11.5px; line-height: 1.55; color: #2D6B5E; }
+.tp-post .qt { margin-top: 8px; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; line-height: 1.55; color: #4A4F60; background: #F1F2F6; overflow-wrap: anywhere; }
+.tp-post .qt b { display: block; font-size: 12px; color: #1F2433; }
+.tp-post .qt .gone { color: #8A90A2; }
+.tp-post.tpl { background: #FBFBFD; box-shadow: inset 0 0 0 1px rgba(30, 40, 70, .08); }
+.tp-post.tpl .tx { color: #8A90A2; }
+.tp-tplnote { margin-top: 8px; padding: 6px 10px; border-radius: 10px; display: flex; gap: 6px; align-items: flex-start; font-size: 12px; line-height: 1.55; color: #7A5200; background: #FFF6E0; }
+#tproot .tp-tplnote svg { width: 14px; height: 14px; margin-top: 2px; }
+.tp-post .th { margin-top: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.tp-post .pic { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: #E6E8EF; }
+.tp-post .pic img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+.tp-post .pic .ld { position: absolute; inset: 0; background: linear-gradient(100deg, #E6E8EF 30%, #F1F2F6 50%, #E6E8EF 70%); }
+.tp-post .pic.broken { background: #DDE1EA; }
+.tp-post .pic .txt { position: absolute; left: 4px; right: 4px; bottom: 4px; font-size: 10px; line-height: 1.35; text-align: center; color: #4A4F60; }
+.tp-post footer { display: flex; gap: 16px; margin-top: 8px; font-size: 12px; color: #6A7186; font-variant-numeric: tabular-nums; }
+.tp-post footer > span { display: inline-flex; align-items: center; gap: 4px; }
+#tproot .tp-post footer svg { width: 15px; height: 15px; }
+.tp-app .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tp-fact { padding: 4px 12px 18px; }
+.tp-fact .tp-pbtn { margin-top: 8px; }
 
 /* 手機下面 */
 .tp-below { width: 330px; margin: 16px auto 0; }
