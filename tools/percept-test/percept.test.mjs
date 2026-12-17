@@ -228,4 +228,26 @@ t("兩個分頁共用一份資料：另一個分頁關掉的項目，不會被�
   assert.match(A.look("battery").text, /40%/, "A 也看得到 B 記的那一筆");
 });
 
+t("重送去重的記號不跟著兩個星期的回報一直累積；「同一件事只提醒一次」照樣算 14 天", () => {
+  const { k, adv, mem, clock } = kit();
+  k.configure({ on: true, src: { heart: { on: true }, workout: { on: true }, sleep: { on: true } } });
+  assert.ok(k.report({ source: "workout", value: { type: "swimming", minutes: 40, id: "w1" } }).event);
+  const woke = clock.t, night = { hours: 5, night: "2026-12-11" };
+  assert.ok(k.report({ source: "sleep", value: night, at: woke }).event);
+  for (let i = 0; i < 30 * 12; i++) { adv(5); k.report({ source: "heart", value: { bpm: 58 + (i * 7) % 45 } }); }   // 手錶每 5 分鐘一筆心率
+  // 原生 App 每次同步都把「最近一晚」整筆重送，最長到睡醒後 36 小時：30 小時後這一筆還是要認得出是重送
+  assert.equal(k.report({ source: "sleep", value: night, at: woke }).code, "dup");
+  for (let i = 0; i < 12 * 288; i++) { adv(5); k.report({ source: "heart", value: { bpm: 58 + (i * 7) % 45 } }); }   // 一共 13 天多
+  const keys = Object.keys(JSON.parse(mem["yw.percept.v1"]).keys);
+  const plain = keys.filter((x) => !x.startsWith("ev:"));
+  assert.ok(plain.length <= 2 * 288 + 10, `重送去重的記號只留兩天份，現在有 ${plain.length} 個（整份資料 ${Math.round(mem["yw.percept.v1"].length / 1024)} KB，每一筆回報都要整份重寫）`);
+  assert.ok(keys.includes("ev:workout:w1"), "事件的記號留 14 天");
+  const again = k.report({ source: "workout", value: { type: "swimming", minutes: 41, id: "w1" } });   // 快兩個星期後同一筆運動又送來
+  assert.ok(again.ok && !again.event, "同一件事不再提醒一次");
+  adv(1);
+  const hr = { source: "heart", value: { bpm: 77 } };
+  assert.equal(k.report(hr).ok, true);
+  assert.equal(k.report(hr).code, "dup", "剛送過的重送照樣擋掉");
+});
+
 console.log(`\n${n} 項全部通過`);

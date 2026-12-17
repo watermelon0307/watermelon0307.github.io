@@ -301,7 +301,9 @@
         var h = d.hist[s.id];
         if (h && h.length) d.hist[s.id] = h.filter(function (r) { return now - r.at <= s.keep; }).slice(-200);
       });
-      for (var k in d.keys) if (now - d.keys[k] > 14 * DAY) delete d.keys[k];
+      // 「同一件事只提醒一次」的記號（ev:）留 14 天。每一筆回報的重送記號只留 2 天：它只擋剛送過又重送的（原生端最久會把最近一晚的睡眠重送到睡醒後 36 小時），
+      // 留 14 天的話，戴手錶的人會累積上萬個，而每一筆回報都要把整份資料重寫一次
+      for (var k in d.keys) if (now - d.keys[k] > (k.slice(0, 3) === "ev:" ? 14 * DAY : 2 * DAY)) delete d.keys[k];
       d.out = d.out.filter(function (e) { return now - e.at <= 2 * DAY; }).slice(-120);
       d.wakes = d.wakes.slice(-40);
       d.reads = d.reads.filter(function (r) { return now - r.at <= 30 * DAY; }).slice(-200);
