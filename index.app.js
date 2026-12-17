@@ -25599,6 +25599,24 @@ function ywListenSwapCard(e, cv, so, from) {
   if (lm && lm.kind === "system" && lm.meta?.listenSwap && now - (Number(lm.createdAt) || 0) < 10 * 6e4) return pa(e, lm.id, text, meta);
   return Et(e, { conversationId: cv.id, sender: "system", kind: "system", content: text, meta });
 }
+// 一起聽結束寫紀錄（/api/listen/log 和 ANGEL 音樂房 F3 的 bandEnd 共用）：聊天室留一行、listenHist／lastListen、TA 的記憶（source listen）。
+// E：{ songs, minutes, chat:[{k:'me'|'them', t}], where?（在哪裡一起聽，例如 ANGEL.NET 電台的音樂房）, with?（一起聽的其他角色名字） }；沒有歌就只清掉 listenNow
+function ywListenLogDo(A, d, E) {
+  const songs = (Array.isArray(E.songs) ? E.songs : []).map((x) => String(x ?? "").trim().slice(0, 80)).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 20);
+  const minutes = Math.max(0, Math.min(600, Math.round(Number(E.minutes) || 0)));
+  const chat = (Array.isArray(E.chat) ? E.chat : []).filter((x) => x && (x.k === "me" || x.k === "them") && typeof x.t == "string" && x.t.trim()).slice(-8).map((x) => ({ k: x.k, t: x.t.trim().slice(0, 80) }));
+  const where = typeof E.where == "string" ? E.where.replace(/\s+/g, " ").trim().slice(0, 40) : "", wth = (Array.isArray(E.with) ? E.with : []).filter((x) => typeof x == "string" && x.trim()).slice(0, 3).map((x) => x.trim().slice(0, 12)).join("、");
+  const cv = Rt(A, d.id);
+  if (!songs.length) return ywConvSet(A, cv.id, { listenNow: null }), { ok: true, skipped: true };
+  const now = A.now().getTime();
+  const note = chat.length ? chat.slice(-2).map((x) => `${x.k === "me" ? "對方" : "你"}說「${x.t.slice(0, 16)}」`).join("，") : "";
+  const hist = [...(Array.isArray(cv.settings?.listenHist) ? cv.settings.listenHist : []), { at: now, songs: songs.slice(0, 8), minutes, note }].slice(-12);
+  ywConvSet(A, cv.id, { listenNow: null, lastListen: { at: now, songs, minutes, chat }, listenHist: hist });
+  const list = songs.slice(0, 5).map((x) => `《${x}》`).join("、") + (songs.length > 5 ? ` 等 ${songs.length} 首` : "");
+  Et(A, { conversationId: cv.id, sender: "system", kind: "system", content: `🎧 你和${d.name}${wth ? `、${wth}` : ""}${where ? `在${where}` : ""}一起聽了${minutes ? ` ${minutes} 分鐘的` : ""}歌：${list}`, meta: { listenLog: true } });
+  try { $s(A, d.id, { kind: "event", content: `和對方${wth ? `（還有${wth}）` : ""}${where ? `在${where}` : "在「一起聽」裡"}一起聽了${list}${minutes ? `（${minutes} 分鐘）` : ""}${chat.length ? `，聊到：${chat.slice(-3).map((x) => `${x.k === "me" ? "對方" : "我"}說「${x.t.slice(0, 30)}」`).join("，")}` : ""}`, source: "listen", importance: 4 }); } catch (x) { /* 記憶關著或寫不進去：聊天室的紀錄還在 */ }
+  return A.bus.publish({ type: "refresh", scope: "conversations" }), { ok: true };
+}
 function ywListenCtx(e, t) {
   const now = e.now().getTime(), ln = t.settings?.listenNow, ll = t.settings?.lastListen;
   if (ln && now - (ln.at || 0) < 20 * 6e4 && ln.title) return `
@@ -31449,6 +31467,7 @@ function RAA(e, A) {
 }
 const FAA = 864e5, nx = "usage_budget", IZ = "usage_pruned", SyA = { chat: "聊天回覆", proactive: "主動找你", percept: "感知叫醒（看紙條、決定要不要開口）", group: "群聊", call: "通話", poke: "戳一戳的反應", extract: "整理記憶", summary: "摘要與評分", diary: "日記", letter: "寫信", schedule: "排行程", note: "便條", homenote: "小家留言", post: "發動態", comment: "動態留言", netizen: "網友留言", persona: "生成人設", distill: "蒸餾人設", outfit: "挑穿搭", vocab: "背單詞", phone: "手機內容", privacy: "隱私回覆", dream: "做夢", life: "生活足跡", artifact: "TA 的作品", self: "自我描述", task: "背景整理", angel: "ANGEL.NET", angel_live: "ANGEL Live 直播", angel_book: "ANGEL.NET 讀書會", pet: "寵物說話", pet_diary: "育兒日記", neon_npc: "新霓市居民的場景與回話", neon_outing: "新霓市出門感想", neon_news: "新霓市新聞潤飾", neon_ta_line: "新霓市 TA 的一句話", neon_move: "新霓市搬家的舊物故事", neon_forum: "新霓市論壇", neon_group: "新霓市群聊", neon_social: "新霓圈留言", neon_family: "新霓市家人來電", neon_trip: "新霓市旅行遊記", neon_therapy: "新霓市心理師", neon_flavor: "新霓市職場、店鋪、股市潤飾", neon_ent: "新霓市評委與彈幕", neon_grey: "新霓市灰線台詞", neon_once: "新霓市一次性事件", neon_guard_block: "新霓市內容檢查擋下" };
 SyA.angel_fm = "ANGEL FM 電台";   // F1：ANGEL FM 電台的節目（yw-angel-room.js 的 fmAir，tag angel_fm）
+SyA.angel_band = "ANGEL FM 音樂房";   // F3：音樂房裡角色對正在放的歌說的話（yw-angel-room.js 的 bandStep，tag angel_band）
 function MyA(e) {
   return SyA[e] ?? e;
 }
@@ -47814,6 +47833,27 @@ function ywAnRoomApp(e) {
     if (r && !r.error && r.crisis) r.help = ywCrisisRes(r.crisis);
     return r && !r.error && r.made && pub(id), out(c, r);
   }));
+  // 音樂房（F3，yw-angel-room.js 的 band*）：在電台裡和 2～4 位你的角色一起聽歌單裡的網易雲歌曲。只有畫面看得見、歌真的在放時才往下，
+  //   一次一位角色、用 TA 自己的模型說一句（計費 YWAngel.BILL_K）；結束時每位角色各寫一筆一起聽的紀錄（ywListenLogDo，和 /api/listen/log 同一個）。
+  //   GET  /api/an/rooms/:id/band：這一段、你可以選的角色、歌單、今天用了幾次（不呼叫模型、不寫資料）｜POST …/band { cast }：開始一起聽
+  //   POST …/band/step { song:{ncm}, pos, dur, visible, only?, force? }｜POST …/band/end { song?, pos? }｜GET／POST /api/an/band/cfg { dayCap }
+  const band = (D) => (fm(D), D.listenLog = (cid, E) => { const d = zA(A.db, cid); return d ? ywListenLogDo(A, d, E) : { ok: false }; }, D);
+  t.get("/api/an/band/cfg", wrap((c, R, D) => c.json(R.bandCfg(D))));
+  t.post("/api/an/band/cfg", wrap(async (c, R, D) => { const b = await body(c); return out(c, D.db.tx(() => R.setBandCfg(D, { dayCap: b.dayCap }))); }));
+  t.get("/api/an/rooms/:id/band", wrap((c, R, D) => out(c, R.bandStatus(band(D), c.req.param("id")))));
+  t.post("/api/an/rooms/:id/band", wrap(async (c, R, D) => {
+    const b = await body(c), id = c.req.param("id"), r = D.db.tx(() => R.bandStart(band(D), id, { cast: b.cast }));
+    return r && !r.error && pub(id), out(c, r);
+  }));
+  t.post("/api/an/rooms/:id/band/step", wrap(async (c, R, D) => {
+    const b = await body(c), id = c.req.param("id");
+    const r = await R.bandStep(band(D), id, { song: b.song && typeof b.song == "object" ? { ncm: b.song.ncm } : null, pos: b.pos, dur: b.dur, visible: b.visible === true, only: b.only === "heard" ? "heard" : "", force: b.force === true, signal: c.req.raw.signal });
+    return r && !r.error && r.made && pub(id), out(c, r);
+  }));
+  t.post("/api/an/rooms/:id/band/end", wrap(async (c, R, D) => {
+    const b = await body(c), id = c.req.param("id"), r = D.db.tx(() => R.bandEnd(band(D), id, { song: b.song && typeof b.song == "object" ? { ncm: b.song.ncm } : null, pos: b.pos }));
+    return r && !r.error && pub(id), out(c, r);
+  }));
   // 讀書會（K3，yw-angel-room.js 的「讀書會」一段）：書只來自你在一起看書（os/Read.html）按「帶到讀書會」帶過來的那一本；沒有匯入的書不能建立讀書會。
   //   GET  /api/an/books?community=：你的書（不含全文）｜POST /api/an/books { title, author?, text, ref }：從一起看書帶過來（同一份文字回 duplicate）
   //   GET  /api/an/books/:id?text=1：書、章節（未開始／討論中／已討論、討論則數）、排程、你的進度；text=1 才帶全文（一起看書打開伺服器那一份時用）
@@ -49636,22 +49676,10 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     try { ywListenSwapCard(A, cv, so, from); } catch (ywE) { console.warn("[listen] 換歌小卡", ywE && ywE.message); }
     return c.json({ ok: true, to: cv.id });
   }), i.post("/api/listen/log", async (c) => {
-    // 一起聽結束：在聊天室留一行紀錄、寫進 TA 的記憶，接下來 12 小時聊天時 TA 會記得剛剛一起聽了什麼、聊了什麼
+    // 一起聽結束：在聊天室留一行紀錄、寫進 TA 的記憶，接下來 12 小時聊天時 TA 會記得剛剛一起聽了什麼、聊了什麼（內容在 ywListenLogDo；ANGEL 的音樂房 F3 也走它）
     const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, String(E.characterId ?? ""));
     if (!d) return c.json({ error: "not found" }, 404);
-    const songs = (Array.isArray(E.songs) ? E.songs : []).map((x) => String(x ?? "").trim().slice(0, 80)).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 20);
-    const minutes = Math.max(0, Math.min(600, Math.round(Number(E.minutes) || 0)));
-    const chat = (Array.isArray(E.chat) ? E.chat : []).filter((x) => x && (x.k === "me" || x.k === "them") && typeof x.t == "string" && x.t.trim()).slice(-8).map((x) => ({ k: x.k, t: x.t.trim().slice(0, 80) }));
-    const cv = Rt(A, d.id);
-    if (!songs.length) return ywConvSet(A, cv.id, { listenNow: null }), c.json({ ok: true, skipped: true });
-    const now = A.now().getTime();
-    const note = chat.length ? chat.slice(-2).map((x) => `${x.k === "me" ? "對方" : "你"}說「${x.t.slice(0, 16)}」`).join("，") : "";
-    const hist = [...(Array.isArray(cv.settings?.listenHist) ? cv.settings.listenHist : []), { at: now, songs: songs.slice(0, 8), minutes, note }].slice(-12);
-    ywConvSet(A, cv.id, { listenNow: null, lastListen: { at: now, songs, minutes, chat }, listenHist: hist });
-    const list = songs.slice(0, 5).map((x) => `《${x}》`).join("、") + (songs.length > 5 ? ` 等 ${songs.length} 首` : "");
-    Et(A, { conversationId: cv.id, sender: "system", kind: "system", content: `🎧 你和${d.name}一起聽了${minutes ? ` ${minutes} 分鐘的` : ""}歌：${list}`, meta: { listenLog: true } });
-    try { $s(A, d.id, { kind: "event", content: `和對方在「一起聽」裡一起聽了${list}${minutes ? `（${minutes} 分鐘）` : ""}${chat.length ? `，聊到：${chat.slice(-3).map((x) => `${x.k === "me" ? "對方" : "我"}說「${x.t.slice(0, 30)}」`).join("，")}` : ""}`, source: "listen", importance: 4 }); } catch (x) { /* 記憶關著或寫不進去：聊天室的紀錄還在 */ }
-    return A.bus.publish({ type: "refresh", scope: "conversations" }), c.json({ ok: true });
+    return c.json(ywListenLogDo(A, d, E));
   }), i.post("/api/characters/:id/block-write", async (c) => {
     // 「未讀的另一面」的「讓 TA 多寫一點」：使用者自己按、自己花一次 AI 額度，請角色的模型寫一則日記／沒寄出的草稿／動態。
     // 只存在檔案頁（data.blocked.extra），TA 不會因此傳訊息、打電話或找使用者；完全封鎖模式不能用；每個角色每天最多 3 則。
