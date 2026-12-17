@@ -615,6 +615,9 @@
   // 取回雲端資料時整個畫面蓋著進度：pullCtl 讓使用者按「先不取回」時停得下來；按過之後這次開啟就不再自動取回
   let pullCtl = null, noAutoPull = false, slowT = 0;
   let retryAt = 0, throttledUntil = 0;
+  // 目前的 retryAt 是因為雲端明確拒收（空間滿了、存檔太大），不是連不上：重傳一樣不會過，所以等得久；
+  // 這段等待只擋自動同步，使用者手動按同步、或剛登入的那一次照常馬上跑
+  let refused = false;
   function wake(reason, delay) {
     const epoch = sessionEpoch, uid = S.uid, identity = scope();
     clearTimeout(timer);
@@ -692,7 +695,7 @@
   }
   function run(reason, opt) {
     if (busy) { again = true; return busy; }
-    const wait = (reason === 'manual' ? throttledUntil : retryAt) - Date.now();
+    const wait = (reason === 'manual' || (refused && reason === 'boot') ? throttledUntil : retryAt) - Date.now();
     if (wait > 0 && isOn()) { wake('retry', wait); return Promise.resolve(); }
     firstDirty = 0;
     return queue(() => doSync(reason, opt || {}));
@@ -708,15 +711,22 @@
     try { console.warn('[雲端存檔]', c || '', e && e.message); } catch (x) { /* 略過 */ }
     const transient = c === 'SAVE_NET' || (c === 'SAVE_HTTP' &&
       [408,425,429,500,502,503,504,520,522,524].includes(e.status));
-    retryAt = throttledUntil = 0;
+    const before = refused;
+    retryAt = throttledUntil = 0; refused = false;
     if (transient && isOn()) {
       // Reconcile the latest revision first. Never replay an upload, commit
       // or deletion directly when its original receipt may have been lost.
-      retryMs = Math.min(retryMs ? retryMs * 2 : 5000, 600000);
+      retryMs = Math.min(retryMs && !before ? retryMs * 2 : 5000, 600000);
       const now = Date.now();
       if (e.retryAfter) throttledUntil = now + e.retryAfter;
       retryAt = Math.max(throttledUntil, now + Math.round(retryMs * (0.8 + Math.random() * 0.2)));
       wake('retry', retryAt - now);
+    } else if (isOn() && (c === 'SAVE_FULL' || c === 'SAVE_TOO_BIG' || (c === 'SAVE_HTTP' && e.status))) {
+      // The service answered and refused this save. Sending it again after
+      // every local write repeats the whole upload for the same refusal.
+      refused = true;
+      retryMs = Math.min(before && retryMs ? retryMs * 2 : 300000, 3600000);
+      retryAt = Date.now() + retryMs;
     } else retryMs = 0;
   }
 
@@ -1306,7 +1316,7 @@
   });
   W.addEventListener('pagehide', flushAct);
   W.addEventListener('online', function () {
-    if (!retryAt || !isOn() || busy) return;
+    if (!retryAt || refused || !isOn() || busy) return;
     const now = Date.now();
     retryAt = Math.max(throttledUntil, Math.min(retryAt, now + 250 + Math.random() * 750));
     wake('retry', retryAt - now);
