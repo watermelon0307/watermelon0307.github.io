@@ -160,6 +160,7 @@ jobs:
           node tools/perf-test/motion.e2e.mjs
           node tools/perf-test/chat-launch.e2e.mjs
           node tools/perf-test/notes-pages.e2e.mjs
+          node tools/perf-test/messages-contacts.e2e.mjs
           node tools/perf-test/notes-privacy.e2e.mjs
           node tools/perf-test/notes-photos.e2e.mjs
           node tools/perf-test/notes-purge.e2e.mjs
