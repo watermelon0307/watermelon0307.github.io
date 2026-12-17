@@ -684,6 +684,136 @@ module.exports = async function (t) {
     t.eq(A.ctxFor(mkDb(), 'c_a', D.now()), '', '沒用過 ANGEL.NET 的資料庫：什麼都不帶、不會出錯');
   }
 
+  t.section('我的空間：簡介、帳號名稱、興趣、封面、主題色存在 an:space；舊版資料只有按了才帶入；簡介不進提示詞');
+  {
+    const D = mkD();
+    A.sync(D);
+    const def = A._.handleOf('me');
+    let sp = A.space(D.db);
+    t.eq([sp.bio, sp.handle, sp.interests, sp.cover, sp.accent, sp.rev], ['', '', [], { kind: 'auto' }, -1, 0], '沒寫過：讀取時補預設值');
+    t.eq(D.db.getSetting('an:space', null), null, '只讀不寫：沒有存任何東西');
+    t.eq(A.spaceView(D).legacy, null, '沒有舊版資料：不出「從舊版帶入」');
+    // 驗證
+    const bad = (p, why) => { const r = A.setSpace(D, Object.assign({ rev: A.space(D.db).rev }, p)); t.ok(r.error && r.status >= 400, why + '：' + (r.error || '沒有擋')); return r; };
+    bad({ bio: '字'.repeat(81) }, '簡介超過 80 字');
+    bad({ handle: 'ab' }, '帳號名稱太短');
+    bad({ handle: '中文名字' }, '帳號名稱不能用中文');
+    t.eq(bad({ handle: 'xiatang' }, '帳號名稱和角色撞名').status, 409, '撞名回 409');
+    bad({ interests: ['一', '二', '三', '四', '五', '六', '七'] }, '興趣超過 6 個');
+    bad({ interests: '這個興趣的名字實在太長了' }, '興趣超過 10 字');
+    bad({ cover: { kind: 'image', url: 'https://example.com/a.jpg' } }, '封面不是你上傳的照片');
+    bad({ cover: { kind: 'color', i: 9 } }, '沒有這種純色');
+    bad({ accent: 7 }, '沒有這種主題色');
+    t.eq(A.setSpace(D, { rev: 5, bio: '舊頁面' }).status, 409, 'rev 不對（別處改過）回 409，不蓋掉');
+    t.eq(A.setSpace(D, { bio: '沒帶 rev' }).status, 409, '沒帶 rev 也不寫');
+    t.eq(D.db.getSetting('an:space', null), null, '被擋下的都沒有寫入');
+    // 存檔
+    let r = A.setSpace(D, { rev: 0, bio: '  喜歡夜裡  散步\n的人  ', handle: '@XiaoYu', interests: '攝影、爵士樂 photo', cover: { kind: 'color', i: 1 }, accent: 2 });
+    t.ok(!r.error, '存檔成功');
+    sp = A.space(D.db);
+    t.eq([sp.bio, sp.handle, sp.interests, sp.cover, sp.accent, sp.rev], ['喜歡夜裡 散步 的人', 'xiaoyu', ['攝影', '爵士樂', 'photo'], { kind: 'color', i: 1 }, 2, 1], '存下簡介、帳號名稱（小寫、去掉 @）、興趣、封面、主題色，rev 加一');
+    let me = A.account(D, 'me');
+    t.eq([me.handle, me.bio, me.interests], ['@xiaoyu', '喜歡夜裡 散步 的人', ['攝影', '爵士樂', 'photo']], '個人頁馬上換成新的（興趣是你寫的字，不換成主題名）');
+    A.write(D, { text: '今天的晚霞' });
+    t.eq(A.feed(D, { author: 'me' }).posts[0].author.handle, '@xiaoyu', '你的貼文也寫新的帳號名稱');
+    A.sync(D); A.sync(D);
+    me = A.account(D, 'me');
+    t.eq([me.handle, me.bio, me.interests.length], ['@xiaoyu', '喜歡夜裡 散步 的人', 3], '整理帳號（sync）不會再把簡介、興趣、帳號名稱清掉');
+    t.eq(cnt(D.db, "SELECT COUNT(*) n FROM an_members WHERE account = 'me'"), 0, '你寫 photo 不會被自動拉進攝影社群');
+    t.eq(A.setSpace(D, { rev: 1, handle: 'xiaoyu' }).error, undefined, '換成自己原本的名字不算撞名');
+    r = A.setSpace(D, { rev: 2, cover: { kind: 'image', url: '/uploads/cover_1.jpg' }, accent: -1 });
+    t.eq([A.space(D.db).cover, A.space(D.db).accent], [{ kind: 'image', url: '/uploads/cover_1.jpg' }, -1], '封面換成上傳的照片、主題色跟著主題');
+    A.setSpace(D, { rev: 3, cover: { kind: 'color', i: 0 } });
+    t.eq([A.space(D.db).cover.kind, A.space(D.db).photo], ['color', '/uploads/cover_1.jpg'], '換成純色後記得上次的照片（可以點回來）');
+    t.eq(A.setSpace(D, { rev: 4, bio: '最近不想活了' }).crisis, 'self', '簡介寫到很難受：回 crisis（路由附專線）');
+    A.setSpace(D, { rev: 5, bio: '喜歡夜裡散步的人XYZ' });
+    // 簡介不進提示詞
+    const llm = mkLlm();
+    const D2 = mkD({ db: D.db, llm, now: T0 + 3 * 3600e3 });
+    D2.id = (p) => p + Math.random().toString(36).slice(2, 8);
+    A.setCfg(D.db, { freq: 'high' });
+    await A.tick(D2, { sync: true });
+    t.ok(llm.calls.length > 0, '有呼叫模型（才測得到提示詞）');
+    t.ok(llm.calls.every((c) => !JSON.stringify(c).includes('喜歡夜裡散步的人XYZ')), '你的簡介不在任何提示詞裡');
+    const acc = new Map(D.db.all('SELECT * FROM an_accounts').map((a) => [a.id, a]));
+    const sys = A._.promptFor(acc, [{ id: 's1', desc: '測試', who: ['c_a'], max: 40 }, { id: 's2', desc: '測試', who: ['me'], max: 40 }], D.me());
+    t.ok(!sys.includes('XYZ') && !/- 小雨（你）/.test(sys), 'promptFor 不列你的帳號和簡介');
+    // 匯出、只回滾我的空間
+    t.eq(A.exportAll(D.db).space.handle, 'xiaoyu', '匯出帶 an:space');
+    const rb = A.rollbackSpace(D.db);
+    t.eq(rb.handle, def, '回滾我的空間');
+    t.eq(D.db.getSetting('an:space', null), null, 'an:space 刪掉了');
+    me = A.account(D, 'me');
+    t.eq([me.handle, me.bio, me.interests], ['@' + def, '', []], '回滾後帳號名稱還原成 handleOf(me)、簡介和興趣清空');
+    A.sync(D);
+    t.eq(A.account(D, 'me').handle, '@' + def, '回滾後再整理帳號也是原本的名字');
+    A.setSpace(D, { rev: 0, bio: '再寫一次' });
+    A.rollback(D.db);
+    t.eq(D.db.getSetting('an:space', null), null, '整個 ANGEL.NET 回滾也刪 an:space');
+  }
+
+  t.section('我的空間：從舊版 ANGEL.NET 帶入，不自動覆蓋');
+  {
+    let legacy = { name: '小雨', handle: 'rainy', bio: '舊版寫的自我介紹', colors: ['#000000', '#ffffff'] };
+    const D = mkD();
+    D.legacy = () => legacy;
+    A.sync(D); await A.tick(D, { sync: true }); A.space(D.db);
+    const def = A._.handleOf('me');
+    let v = A.spaceView(D);
+    t.eq(v.legacy, { handle: 'rainy', bio: '舊版寫的自我介紹', handleTaken: false }, '舊版有帳號名稱和簡介、這裡還空著 → 給「從舊版帶入」');
+    t.eq(D.db.getSetting('an:space', null), null, '讀取、整理帳號、tick 都沒有自動寫入');
+    t.eq([v.account.handle, v.account.bio], ['@' + def, ''], '帳號名稱和簡介還是原本的（不自動覆蓋）');
+    t.eq(A.importLegacy(D, { rev: 3 }).status, 409, '帶入也要 rev 對');
+    let r = A.importLegacy(D, { rev: 0 });
+    t.ok(!r.error && r.imported.handle && r.imported.bio && !r.skipped, '按了「帶入」：帳號名稱和簡介都帶入');
+    v = A.spaceView(D);
+    t.eq([v.account.handle, v.account.bio, v.space.legacy, v.legacy], ['@rainy', '舊版寫的自我介紹', 'done', null], '帶入後 handle 正確，之後不再問');
+    t.eq(legacy.handle, 'rainy', '舊版的資料沒有被動');
+    A.sync(D);
+    t.eq(A.account(D, 'me').handle, '@rainy', '整理帳號後還是帶入的名字');
+    t.eq(A.importLegacy(D, { rev: 1 }).status, 409, '已經有了：再帶一次回 409，不蓋掉');
+    A.rollbackSpace(D.db);
+    t.eq(A.account(D, 'me').handle, '@' + def, '回滾後 handle 還原');
+    t.ok(A.spaceView(D).legacy, '回滾後又會問一次（只是問，不寫）');
+
+    // 自己寫過簡介：舊版不出現、不能帶
+    A.setSpace(D, { rev: 0, bio: '我自己寫的' });
+    t.eq(A.spaceView(D).legacy, null, '你已經寫了簡介：不再問');
+    t.eq(A.importLegacy(D, { rev: 1 }).status, 409, '硬帶也不行（409）');
+    t.eq(A.space(D.db).bio, '我自己寫的', '你寫的簡介沒有被舊版蓋掉');
+    A.rollbackSpace(D.db);
+
+    // 舊版帳號名稱已經有角色在用：只帶簡介，照實說
+    legacy = { handle: 'xiatang', bio: '舊版簡介' };
+    t.eq(A.spaceView(D).legacy.handleTaken, true, '先說舊版帳號名稱已經有人用');
+    r = A.importLegacy(D, { rev: 0 });
+    t.ok(r.skipped && /xiatang/.test(r.skipped.why) && r.imported.bio && !r.imported.handle, '撞名：只帶簡介，說明帳號名稱沒帶');
+    t.eq(A.account(D, 'me').handle, '@' + def, '帳號名稱維持原本的');
+    A.rollbackSpace(D.db);
+
+    // 「不用了」
+    legacy = { handle: 'me', bio: '' };
+    t.eq(A.spaceView(D).legacy, null, '舊版只有預設的 me（不合格）、沒有簡介：沒有東西可以帶');
+    legacy = { bio: '只有簡介' };
+    t.ok(A.spaceView(D).legacy, '只有簡介也會問');
+    A.setSpace(D, { rev: 0, legacy: 'skip' });
+    t.eq(A.spaceView(D).legacy, null, '按「不用了」之後不再問');
+    t.eq(A.space(D.db).bio, '', '「不用了」不寫任何資料');
+  }
+
+  t.section('我的空間：畫面文字（an-space.js）');
+  {
+    const fs = require('fs');
+    const src = fs.readFileSync(path.join(t.root, 'os/angel/an-space.js'), 'utf8');
+    const html = fs.readFileSync(path.join(t.root, 'os/Angel.html'), 'utf8');
+    const strs = (src.match(/'[^'\n]*[\u4e00-\u9fff][^'\n]*'/g) || []).join('');
+    t.ok(!/[他她]/.test(strs), '畫面文字沒有他／她');
+    t.ok(/W\.draftStore\('angel-space', 1024\)/.test(src), '草稿用 W.draftStore(\'angel-space\', 1024)');
+    t.ok(/從舊版 ANGEL\.NET 帶入/.test(src) && /data-op="import"/.test(src), '「從舊版 ANGEL.NET 帶入」是真的按鈕（POST /api/an/space/import）');
+    t.ok(/角色寫貼文、和你聊天時都拿不到/.test(src), '編輯抽屜說明簡介不會給角色');
+    t.ok(html.indexOf('angel/an-people.js') < html.indexOf('angel/an-space.js') && html.indexOf('angel/an-space.js') < html.indexOf('angel/an-main.js'), 'Angel.html 依序載入 an-people.js → an-space.js → an-main.js');
+  }
+
   t.section('匯出與回滾：只動 an_* 和 an:*');
   {
     const D = mkD();

@@ -1,5 +1,5 @@
 /* ANGEL.NET 2 · 人與社群（an-people.js）：個人頁（追蹤、靜音、封鎖、和你的關係、和別人的關係、最近做了什麼）、
- * 我的空間（你自己的個人頁，用 an-core.js 的 AN.page 骨架：封面、頭像、數字、貼文／關係／最近三個分頁）、
+ * 我的空間的入口（你自己的個人頁在 an-space.js：AN.openSpace；這裡把 openProfile('me') 轉過去）、
  * 帳號列表（第一列是我的空間）、主題社群（加入、在社群發文）、公共事件（連到城市新聞）。
  * 連結或舊頭像指到不在的帳號、社群：AN.gone 照實說找不到。 */
 (function () {
@@ -39,23 +39,8 @@
     }).join('') + '</ul>';
   }
 
-  // ---------- 我的空間：你自己的個人頁（頂部頭像、「帳號」第一列、你貼文旁的頭像都開這裡） ----------
-  // 只放真的資料：名字和頭像跟餘溫的個人資料同一份，數字、貼文、關係、最近都是 /api/an/account/me 回的。
-  // 唯一的動作是「發一則動態」（跟右下角的按鈕同一個）；還沒做的（封面、簡介、置頂）不放按鈕。
-  function mySpace(a) {
-    var posts = a.feed.length ? AN.listHTML(a.feed) + AN.pageBtn('author', a.id, a, '載入更早的貼文')
-      : AN.empty('你還沒有發過動態', '發的動態會出現在這裡；設成「只有自己」或「熟人」的會標鎖頭。');
-    return AN.page({
-      key: 'me', who: a, title: a.name || '你', sub: ['你的個人頁'], note: '名字和頭像跟你在餘溫的個人資料同一份。',
-      stats: [[a.posts, '貼文'], [a.followers, '追蹤者', 'data-followers'], [a.following, '追蹤中']],
-      actions: AN.LIVE ? '<button type="button" class="an-btn sm" data-op="compose">' + svg('<path d="M12 5v14M5 12h14"/>') + '發一則動態</button>' : '',
-      tabs: [
-        { id: 'posts', label: '貼文', count: a.posts, html: posts },
-        { id: 'ties', label: '關係', count: (a.ties || []).length, html: a.ties && a.ties.length ? '<p class="an-hint an-ptip">你和角色們之間：來自你們在餘溫的相處，和在這裡的互動。</p>' + tiesHTML(a.ties) : AN.empty('還沒有關係紀錄', '在餘溫和角色聊天、在這裡互動之後，會在這裡看到你們有多熟。') },
-        { id: 'log', label: '最近', html: a.log && a.log.length ? logHTML(a.log) : AN.empty('還沒有動作紀錄', '你在這裡追蹤、加入社群、發文之後會記在這裡。') }
-      ]
-    });
-  }
+  // 關係、最近：我的空間（an-space.js）也用同一套
+  AN.tiesHTML = tiesHTML; AN.logHTML = logHTML;
 
   // ---------- 個人頁 ----------
   AN.on('profile', function (el) { AN.openProfile(el.getAttribute('data-id')); });
@@ -63,21 +48,15 @@
   AN.openProfile = function (raw) {
     var id = AN.cleanId(raw);
     if (!id) { if (raw) AN.panel({ title: '個人頁', aside: true, key: 'acc:bad', body: AN.gone('bad') }); return; }
-    var box = AN.panel({ title: id === 'me' ? '我的空間' : '個人頁', aside: true, key: 'acc:' + id, body: AN.skel(2) });
+    if (id === 'me' && AN.openSpace) { AN.openSpace(); return; }   // 頂部頭像、「帳號」第一列、你貼文旁的頭像、?u=me 都到我的空間
+    var box = AN.panel({ title: '個人頁', aside: true, key: 'acc:' + id, body: AN.skel(2) });
     let revision=0;
     function load() {
       const current=++revision;
       return AN.api('/api/an/account/' + encodeURIComponent(id)).then(function (a) {
         if (!box.isConnected || current!==revision) return;
         AN.remember(a.feed);
-        if (a.id === 'me') {
-          box.innerHTML = mySpace(a);
-          // 發完回到這一頁時重讀，新貼文和數字馬上看得到
-          var c = box.querySelector('[data-op="compose"]');
-          if (c) c.addEventListener('click', function () { AN.compose({ done: function () { if (box.isConnected) load(); } }); });
-          return;
-        }
-        var me = false, blocked = a.block === 'block', muted = a.block === 'mute';
+        var me = a.id === 'me', blocked = a.block === 'block', muted = a.block === 'mute';   // an-space.js 沒載入時的退路：自己的頁面不放追蹤、封鎖
         var h = '<section class="an-prof"><div class="an-prof-h">' + AN.av(a, 72) + '<div style="min-width:0"><h3>' + esc(a.name) + AN.badge(a) + '</h3><div class="an-sub">' + esc(a.handle) + (a.tag ? '<span aria-hidden="true">·</span>' + esc(a.tag) : '') + (a.gone ? '<span aria-hidden="true">·</span>已停用' : '') + '</div></div></div>';
         if (a.bio) h += '<p class="an-bio">' + esc(a.bio) + '</p>';
         if (a.interests && a.interests.length) h += '<div class="an-chips">' + a.interests.map(function (x) { return '<span class="an-chip">' + esc(x) + '</span>'; }).join('') + '</div>';

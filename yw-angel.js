@@ -39,7 +39,7 @@
 
   var SCHEMA = 1;
   var BILL_K = 'angel';   // 計費類別：每個 ANGEL 的模型呼叫都帶這個 ywK（index.app.js 轉成 warmth.k，官方歸「其他背景工作」）
-  var K = { cfg: 'an:cfg', st: 'an:st', schema: 'an:schema', prune: 'an:prune' };   // an:prune：清理舊貼文看到哪裡
+  var K = { cfg: 'an:cfg', st: 'an:st', schema: 'an:schema', prune: 'an:prune', space: 'an:space' };   // an:prune：清理舊貼文看到哪裡｜an:space：我的空間（簡介、帳號名稱、興趣、封面、主題色）
   var ME = 'me', NEWS = 'news';
   // 前 11 張是 base 步驟建的；後面是其他檔登記的步驟建的（an_rooms、an_room_msgs：yw-angel-room.js 的 rooms 步驟）。
   // 全部列在這裡：rollback 一定清得掉、exportAll 一定帶得到（還沒建的表略過）。
@@ -328,6 +328,9 @@
       var interests = topicsOf(text);
       (a.likes || []).slice(0, 4).forEach(function (l) { var c = clip(l, 8); if (c && interests.indexOf(c) < 0) interests.push(c); });
       var bio = clip([a.job, a.persona].filter(Boolean).join('｜'), 80);
+      // 你自己：簡介、興趣、帳號名稱只來自「我的空間」（an:space）。以前這裡每次都把 me 的簡介覆蓋成空字串。
+      var sp = a.id === ME ? space(db) : null;
+      if (sp) { bio = sp.bio; interests = sp.interests.slice(); }
       var style = a.cp && a.cp.length ? '口頭禪：' + a.cp.slice(0, 2).join('、') : '';
       var habit = J(cur && cur.habit, {});
       habit.perDay = a.kind === 'me' ? 0 : a.mine ? 2 : 1;
@@ -337,9 +340,10 @@
           a.kind, a.tag || '', a.name, a.avatar || null, bio, JSON.stringify(interests), style, JSON.stringify(habit), a.kind === 'me' ? 0 : 1, a.mine ? 1 : 0, a.family ? 1 : 0, now, a.id);
       } else {
         db.run('INSERT INTO an_accounts(id, kind, tag, name, handle, avatar, bio, interests, style, habit, ai, mine, family, active, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)',
-          a.id, a.kind, a.tag || '', a.name, handleOf(a.id), a.avatar || null, bio, JSON.stringify(interests), style, JSON.stringify(habit), a.kind === 'me' ? 0 : 1, a.mine ? 1 : 0, a.family ? 1 : 0, now, now);
+          a.id, a.kind, a.tag || '', a.name, sp && sp.handle || handleOf(a.id), a.avatar || null, bio, JSON.stringify(interests), style, JSON.stringify(habit), a.kind === 'me' ? 0 : 1, a.mine ? 1 : 0, a.family ? 1 : 0, now, now);
         if (a.kind !== 'me' && a.kind !== 'news') log(D, a.id, 'join', null, '加入 ANGEL.NET');
       }
+      if (sp && cur) db.run('UPDATE an_accounts SET handle = ? WHERE id = ?', sp.handle || handleOf(ME), ME);
     };
     up({ id: ME, kind: 'me', tag: '你', name: me.name || '我', avatar: me.avatar || null });
     up({ id: NEWS, kind: 'news', tag: '系統帳號', name: '新霓市城市新聞', job: '把世界頻道、活動和大家的動態整理成新聞', persona: '只報導真的發生過的事' });
@@ -359,7 +363,7 @@
   function view(a, extra) {
     if (!a) return { id: '', name: '已停用的帳號', handle: '', ai: true, tag: '', gone: true };
     var v = { id: a.id, name: a.name, handle: '@' + a.handle, avatar: a.avatar || null, tag: a.tag, kind: a.kind, ai: !!a.ai, mine: !!a.mine, sys: a.kind === 'news', gone: !a.active };
-    if (extra) { v.bio = a.bio; v.interests = J(a.interests, []).map(topicName); v.style = a.style; }
+    if (extra) { v.bio = a.bio; v.interests = a.id === ME ? J(a.interests, []) : J(a.interests, []).map(topicName); v.style = a.style; }   // 你的興趣是你自己寫的字，不換成主題名
     return v;
   }
 
@@ -627,6 +631,150 @@
     v.feed = f.posts; v.more = f.more; v.moreId = f.moreId;
     return v;
   }
+  // ---------- 我的空間：簡介、帳號名稱、興趣、封面、主題色（設定 an:space，不加資料表） ----------
+  // 讀取時補預設值（space），存檔時驗證（setSpace），同一個交易裡寫回 an_accounts 的 me 那一列（簡介、帳號名稱、興趣），
+  // 所以個人頁、貼文的 @帳號 馬上跟著換；sync() 之後只從這裡讀，不會再把簡介清空。
+  // 舊版 ANGEL.NET（設定 angel:me，D.legacy()）有帳號名稱或簡介、而這裡還沒寫過時，畫面給「從舊版 ANGEL.NET 帶入」：
+  // 只有你按了（importLegacy）才寫入，任何讀取、整理都不會自動帶、也不會蓋掉你已經寫的。
+  // 簡介只給你看：promptFor 不收你的帳號，ctxFor 不讀 an_accounts，模型永遠拿不到。
+  var SPACE_LIM = { bio: 80, handle: [3, 16], interests: 6, interest: 10 };   // 和舊版 angel.json 的 limits 一樣
+  // 封面純色和主題色：沿用舊版 ANGEL.NET 的四組配色（angel.json 的 paletteNames），[深, 淺]
+  var PALETTES = [
+    { id: 'blue', name: '幻光藍', colors: ['#7ab8cd', '#d7f2fa'] },
+    { id: 'pink', name: '甜心粉', colors: ['#db91b7', '#f7dbea'] },
+    { id: 'mint', name: '薄荷綠', colors: ['#638f78', '#d7ebdf'] },
+    { id: 'violet', name: '電子紫', colors: ['#a9a1e1', '#dce0fa'] }
+  ];
+  var HANDLE = /^[a-z0-9_.]{3,16}$/, UPLOAD = /^\/uploads\/(?!\.)[\w.-]{1,180}$/;
+  function palIdx(i) { return typeof i === 'number' && i % 1 === 0 && i >= 0 && i < PALETTES.length; }
+  function oneLine(s) { return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function len(s) { return Array.from(s).length; }
+  function handleOk(h) { return HANDLE.test(h) && /[a-z0-9]/.test(h); }
+  function splitTags(v) {
+    var a = Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[,，、;；\s]+/) : [];
+    var out = [];
+    a.forEach(function (x) { x = oneLine(typeof x === 'string' ? x : ''); if (x && out.indexOf(x) < 0) out.push(x); });
+    return out;
+  }
+  function coverOf(c) {
+    c = c && typeof c === 'object' ? c : {};
+    if (c.kind === 'color' && palIdx(c.i)) return { kind: 'color', i: c.i };
+    if (c.kind === 'image' && typeof c.url === 'string' && UPLOAD.test(c.url)) return { kind: 'image', url: c.url };
+    return { kind: 'auto' };
+  }
+  function spaceRaw(db) { var s = db.getSetting(K.space, null); return s && typeof s === 'object' && !Array.isArray(s) ? s : null; }
+  function space(db) {   // 讀取時補預設值；舊程式沒寫過、或格式壞掉的欄位都回預設
+    var s = spaceRaw(db) || {}, bio = typeof s.bio === 'string' ? oneLine(s.bio) : '';
+    return {
+      v: 1,
+      bio: len(bio) > SPACE_LIM.bio ? Array.from(bio).slice(0, SPACE_LIM.bio).join('') : bio,
+      handle: typeof s.handle === 'string' && handleOk(s.handle) ? s.handle : '',
+      interests: splitTags(s.interests).filter(function (x) { return len(x) <= SPACE_LIM.interest; }).slice(0, SPACE_LIM.interests),
+      cover: coverOf(s.cover),
+      photo: typeof s.photo === 'string' && UPLOAD.test(s.photo) ? s.photo : '',   // 上次用過的照片：換成純色後還能點回來
+      accent: palIdx(s.accent) ? s.accent : -1,
+      legacy: s.legacy === 'done' || s.legacy === 'skip' ? s.legacy : '',
+      rev: Number(s.rev) > 0 ? Math.floor(Number(s.rev)) : 0,
+      at: Number(s.at) || 0
+    };
+  }
+  function handleTaken(db, h) { return !!db.get('SELECT id FROM an_accounts WHERE handle = ? AND id <> ?', h, ME); }
+  function applyMe(db, sp, now) {   // 寫回 an_accounts 的 me（還沒整理過帳號時沒有這一列：下次 sync 會照 an:space 建）
+    db.run('UPDATE an_accounts SET bio = ?, handle = ?, interests = ?, updated_at = ? WHERE id = ?', sp.bio, sp.handle || handleOf(ME), JSON.stringify(sp.interests), now, ME);
+  }
+  function putSpace(D, sp) {
+    var db = D.db, now = D.now();
+    sp.rev = sp.rev + 1; sp.at = now;
+    if (sp.cover.kind === 'image') sp.photo = sp.cover.url;
+    db.setSetting(K.space, { v: 1, bio: sp.bio, handle: sp.handle, interests: sp.interests, cover: sp.cover, photo: sp.photo || '', accent: sp.accent, legacy: sp.legacy, rev: sp.rev, at: sp.at });
+    applyMe(db, sp, now);
+    return sp;
+  }
+  // 舊版 ANGEL.NET 的帳號名稱、簡介（只讀，不改舊版的資料）。沒有可以帶的就回 null。
+  function legacyOf(D) {
+    var o = null;
+    try { o = D.legacy ? D.legacy() : null; } catch (e) { o = null; }
+    if (!o || typeof o !== 'object') return null;
+    var h = typeof o.handle === 'string' ? o.handle.trim().replace(/^@/, '').toLowerCase() : '', bio = typeof o.bio === 'string' ? oneLine(o.bio) : '';
+    if (!handleOk(h)) h = '';
+    if (len(bio) > SPACE_LIM.bio) bio = Array.from(bio).slice(0, SPACE_LIM.bio).join('');
+    return h || bio ? { handle: h, bio: bio } : null;
+  }
+  // 「從舊版帶入」只在這裡還沒寫過簡介和帳號名稱、也沒按過「不用了」時出現
+  function legacyOffer(D, sp) {
+    if (sp.legacy || sp.bio || sp.handle) return null;
+    var l = legacyOf(D);
+    if (!l) return null;
+    return { handle: l.handle, bio: l.bio, handleTaken: !!(l.handle && handleTaken(D.db, l.handle)) };
+  }
+  function spaceView(D) {
+    var db = migrate(D.db), a = account(D, ME);
+    if (!a) return null;
+    var sp = space(db);
+    return { space: sp, account: a, legacy: legacyOffer(D, sp), palettes: PALETTES, limits: SPACE_LIM, defaultHandle: handleOf(ME) };
+  }
+  var REV_CLASH = '我的空間在別的地方改過了：重新打開再改，免得蓋掉那邊的修改。';
+  function setSpace(D, p) {
+    var db = migrate(D.db), sp = space(db), next = JSON.parse(JSON.stringify(sp)), hurt = '';
+    p = p && typeof p === 'object' ? p : {};
+    if (typeof p.rev !== 'number' || p.rev !== sp.rev) return { error: REV_CLASH, status: 409 };
+    if (p.bio !== undefined) {
+      if (p.bio !== null && typeof p.bio !== 'string') return { error: '簡介要是文字', status: 400 };
+      var bio = oneLine(p.bio), n = len(bio);
+      if (n > SPACE_LIM.bio) return { error: '簡介最多 ' + SPACE_LIM.bio + ' 個字（現在 ' + n + ' 個字）', status: 400 };
+      next.bio = bio;
+      hurt = bio && D.crisis ? D.crisis(bio) || '' : '';
+    }
+    if (p.handle !== undefined) {
+      var h = typeof p.handle === 'string' ? p.handle.trim().replace(/^@/, '').toLowerCase() : '';
+      if (p.handle !== null && typeof p.handle !== 'string') return { error: '帳號名稱要是文字', status: 400 };
+      if (h && !handleOk(h)) return { error: '帳號名稱要 3～16 個字，只能用英文字母、數字、底線（_）和點（.）', status: 400, field: 'handle' };
+      if (h && h !== sp.handle && handleTaken(db, h)) return { error: '@' + h + ' 已經有帳號在用了，換一個', status: 409, field: 'handle' };
+      next.handle = h;
+    }
+    if (p.interests !== undefined) {
+      var tags = splitTags(p.interests), long = tags.filter(function (x) { return len(x) > SPACE_LIM.interest; });
+      if (long.length) return { error: '每個興趣最多 ' + SPACE_LIM.interest + ' 個字：「' + long[0] + '」太長了', status: 400, field: 'interests' };
+      if (tags.length > SPACE_LIM.interests) return { error: '興趣最多 ' + SPACE_LIM.interests + ' 個（現在 ' + tags.length + ' 個）', status: 400, field: 'interests' };
+      next.interests = tags;
+    }
+    if (p.cover !== undefined) {
+      var cv = coverOf(p.cover);
+      if (!p.cover || cv.kind !== p.cover.kind) return { error: '封面只能用預設、四種純色，或你上傳的照片', status: 400, field: 'cover' };
+      next.cover = cv;
+    }
+    if (p.accent !== undefined) {
+      if (p.accent !== -1 && !palIdx(p.accent)) return { error: '主題色只能用跟著主題或四種配色', status: 400, field: 'accent' };
+      next.accent = p.accent;
+    }
+    if (p.legacy !== undefined) {
+      if (p.legacy !== 'skip') return { error: '格式不對', status: 400 };
+      next.legacy = 'skip';
+    }
+    putSpace(D, next);
+    return { space: next, crisis: hurt };
+  }
+  // 按了「從舊版 ANGEL.NET 帶入」：只在這裡還空著時寫入；帳號名稱已經有人用就只帶簡介，並說是哪個沒帶
+  function importLegacy(D, p) {
+    var db = migrate(D.db), sp = space(db);
+    p = p && typeof p === 'object' ? p : {};
+    if (typeof p.rev !== 'number' || p.rev !== sp.rev) return { error: REV_CLASH, status: 409 };
+    if (sp.bio || sp.handle) return { error: '你已經寫了自己的簡介或帳號名稱，舊版的不會蓋過去', status: 409 };
+    var l = legacyOf(D);
+    if (!l) return { error: '舊版 ANGEL.NET 沒有可以帶入的帳號名稱或簡介', status: 404 };
+    var skipped = null;
+    if (l.handle && handleTaken(db, l.handle)) { skipped = { handle: l.handle, why: '@' + l.handle + ' 已經有帳號在用了，帳號名稱沒有帶入' }; l.handle = ''; }
+    sp.bio = l.bio; sp.handle = l.handle; sp.legacy = 'done';
+    putSpace(D, sp);
+    return { space: sp, imported: { bio: !!l.bio, handle: !!l.handle }, skipped: skipped };
+  }
+  // 只回滾我的空間：刪掉 an:space，me 的帳號名稱還原成 handleOf('me')、簡介和興趣清空（整個 ANGEL.NET 的 rollback 會刪 an:% 和表）
+  function rollbackSpace(db) {
+    db.run('DELETE FROM settings WHERE key = ?', K.space);
+    if (hasTable(db, 'an_accounts')) db.run("UPDATE an_accounts SET handle = ?, bio = '', interests = '[]' WHERE id = ?", handleOf(ME), ME);
+    return { ok: true, handle: handleOf(ME) };
+  }
+
   function notes(D) {
     var db = migrate(D.db), acc = accounts(db, true);
     return db.all('SELECT * FROM an_notes ORDER BY created_at DESC LIMIT 60').map(function (n) { return { id: n.id, kind: n.kind, text: n.text, post: n.post, read: !!n.read, at: Number(n.created_at), who: n.actor ? view(acc.get(n.actor)) : null }; });
@@ -914,7 +1062,7 @@
   }
   function promptFor(acc, slots, me) {
     var ids = []; slots.forEach(function (s) { s.who.forEach(function (w) { if (ids.indexOf(w) < 0) ids.push(w); }); });
-    var who = ids.map(function (id) {
+    var who = ids.filter(function (id) { return id !== ME; }).map(function (id) {   // 你的簡介（我的空間）永遠不進提示詞
       var a = acc.get(id);
       return '- ' + a.name + '（' + (a.tag || 'AI 角色') + '）：' + (a.bio || '個性溫和') + (a.style ? '；' + a.style : '') + (a.family ? '；是使用者的家人，對使用者只有親情' : '');
     }).join('\n');
@@ -1131,7 +1279,7 @@
   }
   function exportAll(db) {
     migrate(db);
-    var o = { app: 'ANGEL.NET 2', schema: SCHEMA, migrations: migrations(db).filter(function (m) { return m.done; }).map(function (m) { return m.name; }), cfg: cfg(db) };
+    var o = { app: 'ANGEL.NET 2', schema: SCHEMA, migrations: migrations(db).filter(function (m) { return m.done; }).map(function (m) { return m.name; }), cfg: cfg(db), space: spaceRaw(db) };
     TABLES.forEach(function (t) { if (hasTable(db, t)) o[t] = db.all('SELECT * FROM ' + t); });   // 沒載入的功能還沒建表：略過
     return o;
   }
@@ -1141,6 +1289,7 @@
     sync: sync, tick: tick, home: home, feed: feed, stories: stories, post: post, account: account, people: people, notes: notes, readNotes: readNotes,
     events: events, communities: communities, community: community, join: join, write: write, remove: remove, react: react, comment: comment, favs: favs,
     follow: follow, block: block, exportAll: exportAll, ctxFor: ctxFor,
+    space: space, spaceView: spaceView, setSpace: setSpace, importLegacy: importLegacy, rollbackSpace: rollbackSpace, PALETTES: PALETTES,
     // 給 yw-angel-room.js 等同一套引擎的檔用（帳號的畫面資料、AI 標示、游標驗證），不要各寫一份
     lib: { ME: ME, json: J, clip: clip, view: view, accounts: accounts, blocks: blocks, genLabel: genLabel, basisText: basisText, cursorOf: cursorOf, BAD_CURSOR: BAD_CURSOR, hasTable: hasTable },
     _: { similar: similar, topicsOf: topicsOf, inWindow: inWindow, planSlots: planSlots, accept: accept, promptFor: promptFor, pickJson: pickJson, handleOf: handleOf, prune: prune, failOf: failOf, modelInfo: modelInfo }
