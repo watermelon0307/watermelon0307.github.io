@@ -2289,7 +2289,9 @@
       else if (i === 0) await closeZoom(cur, iconRect(cur.page));
       else await closeSlide(cur, target);
     } finally {
-      wins.pop();
+      // 只拿掉自己這一個視窗：就算有另一個轉場同時在跑，也不會把主畫面一起拿掉。
+      const at = wins.lastIndexOf(cur);
+      if (at > 0) wins.splice(at, 1);
       cur.el.classList.remove("top");
       cur.el.style.visibility = "hidden";
       parkAfterTransition(cur);   // 動畫結束後的第一幀先畫主畫面，關掉的 App 晚一點再收起來
@@ -2486,6 +2488,7 @@
     } catch { /* 略過 */ }
   }
   function dragStart(w) {
+    if (busy || w !== topW()) return false;   // 按下之後、開始拖之前已經有別的轉場
     const i = wins.indexOf(w), below = wins[i - 1];
     if (!below) return false;
     begin();
@@ -2519,7 +2522,7 @@
           frames(below.shade, [{ opacity: s0 }, { opacity: 0 }], T, E, { opacity: "" }),
         ]);
         const i = wins.indexOf(below);
-        wins.splice(i + 1).forEach(park);
+        if (i >= 0) wins.splice(i + 1).forEach(park);
         resetWin(below); showWin(below); markTop(); relabel(); syncHistory();
       } else {
         await Promise.all([
@@ -2533,7 +2536,7 @@
     } finally { end(); }
   }
   function liftStart(w) {
-    if (wins.length < 2) return false;
+    if (busy || w !== topW() || wins.length < 2) return false;
     begin();
     const home0 = wins[0];
     wins.slice(1, -1).forEach(hideWin);
@@ -2559,7 +2562,9 @@
     lift = null;
     if (!L) return;
     const go = dy > 70 || v > 0.35;
-    if (go) { end(); popTo(0); return; }
+    // 先讓 popTo 接手（它一開始就 begin），再放掉手勢這一份 busy：busy 不會中途歸零，
+    // 手勢期間排隊的導航等 popTo 收尾才跑，不會兩個轉場同時動同一個視窗。
+    if (go) { popTo(0); end(); return; }
     const E = "cubic-bezier(.2,.8,.25,1)";
     try {
       await Promise.all([
