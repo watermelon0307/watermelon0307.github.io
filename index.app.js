@@ -37371,7 +37371,7 @@ function _kA(e, A, t) {
 // 順序：找不到角色 → 隱私鎖（手機上鎖就只回 locked，不讀任何貼文）→ 養成門檻（WE.feed）→ 讀貼文。tools/device-test/taphone.test.js 直接跑這一段。
 // 朋友圈：跟 rtA 同一套（ywFeedCursor＋ywVisiblePosts，封鎖規則照舊），多一個條件只讀模型寫的。沒接上 AI 時的範本（posts.gen='mock'，
 //   或加欄位以前寫進去、跟範本句一字不差的；新手教學的角色全部）不是 TA 寫的：不列出，第一頁另外數有幾則（hidden），畫面照實說。
-// ANGEL.NET：yw-angel.js 的作者篩選（封鎖的不回、靜音的照列），只列公開（vis='public'）、來源認得的（YWTaPhone.angelShown）。
+// ANGEL.NET：yw-angel.js 的作者篩選（封鎖的不回、靜音的照列），只列公開訪客看得到的（feed 的 as:'public'＝YWAngel.allows，和 ANGEL.NET 同一套）、來源認得的（YWTaPhone.angelShown）。
 function ywTpFeed(A, id, q) {
   const ch = zA(A.db, id), TP = globalThis.YWTaPhone;
   if (!ch) return [{ error: "找不到這位角色" }, 404];
@@ -37395,10 +37395,11 @@ function ywTpFeed(A, id, q) {
   if (!N) return [{ error: "ANGEL.NET 還沒載入完成，重新整理一次再試" }, 503];
   if (!Ib(ch)) return [{ src, none: "memorial", account: null, posts: [], next: null }, 200];   // 紀念的角色不會有 ANGEL.NET 帳號
   try {
-    const D = ywAnD(A), r = N.feed(D, { author: id, limit: lim, before, beforeId }), acc = D.db.get("SELECT id, handle, active FROM an_accounts WHERE id = ?", id), blk = D.db.get("SELECT kind FROM an_blocks WHERE target = ?", id);
+    const D = ywAnD(A), r = N.feed(D, { author: id, as: "public", limit: lim, before, beforeId }), acc = D.db.get("SELECT id, handle, active FROM an_accounts WHERE id = ?", id), blk = D.db.get("SELECT kind FROM an_blocks WHERE target = ?", id);
     if (r.error) return [{ error: r.error }, r.status || 400];
-    // 翻頁照 ANGEL.NET 自己的游標（next 跟著原本那一頁的最後一則，篩掉非公開的也不會漏）
-    return [{ src, account: acc ? { id: acc.id, handle: "@" + acc.handle, active: !!acc.active } : null, block: blk ? blk.kind : null, posts: r.posts.filter(TP.angelShown).map((p) => ({
+    // 可見範圍和 ANGEL.NET 同一套規則（YWAngel.allows）：as:"public"＝沒有和 TA 互相追蹤的人看到的，在 SQL 的 LIMIT 之前就篩掉；
+    // angelShown 再擋認不得的來源（也問同一個 seenBy）。翻頁照 ANGEL.NET 自己的游標
+    return [{ src, account: acc ? { id: acc.id, handle: "@" + acc.handle, active: !!acc.active } : null, block: blk ? blk.kind : null, posts: r.posts.filter((p) => TP.angelShown(p, N)).map((p) => ({
       id: p.id, kind: p.kind, text: p.text, at: p.at, likes: p.likes, comments: p.comments, gen: p.gen, genLabel: p.genLabel, basis: p.basis || "",
       quote: p.quote ? p.quote.gone ? { gone: true } : { text: p.quote.text, name: p.quote.author ? p.quote.author.name : "" } : null
     })), next: r.more ? { before: r.more, beforeId: r.moreId } : null }, 200];
@@ -47311,13 +47312,19 @@ function ywAnApp(e) {
     return c.json(await N.tick(D, { signal:c.req.raw.signal, force: b.force === true, sync: b.sync === true, syncOnly: b.syncOnly === true }));
   }));
   // 動態、個人頁（author）、社群討論（community）共用游標：before＋beforeId 原樣交給 yw-angel.js 的 cursorOf 驗證，不合格回 400
-  t.get("/api/an/feed", wrap((c, N, D) => out(c, N.feed(D, { tab: c.req.query("tab") || "", beforeId: c.req.query("beforeId") || "", before: c.req.query("before") || "", author: c.req.query("author") || "", community: c.req.query("community") || "" }))));
+  // as（配 author）：用別人的角度看（我的空間的訪客預覽「載入更早的」），規則是 yw-angel.js 的 allows／visFor
+  t.get("/api/an/feed", wrap((c, N, D) => out(c, N.feed(D, { tab: c.req.query("tab") || "", beforeId: c.req.query("beforeId") || "", before: c.req.query("before") || "", author: c.req.query("author") || "", community: c.req.query("community") || "", as: c.req.query("as") || "" }))));
   t.get("/api/an/post/:id", wrap((c, N, D) => out(c, N.post(D, c.req.param("id")))));
   t.post("/api/an/post", wrap(async (c, N, D) => {
     const input=await body(c), r=D.db.tx(() => N.write(D, input));
     return r.error ? out(c, r) : c.json(r.crisis ? { ...r, help: ywCrisisRes(r.crisis) } : r);
   }));
   t.delete("/api/an/post/:id", wrap((c, N, D) => out(c, D.db.tx(() => N.remove(D, c.req.param("id"))))));
+  // 改你自己一則貼文的可見範圍（公開／熟人／只有自己）：別人的 403、活動和超過原文的引用 400（yw-angel.js 的 setVis）
+  t.post("/api/an/post/:id/vis", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return out(c, D.db.tx(() => N.setVis(D, c.req.param("id"), String(b.vis || ""))));
+  }));
   t.post("/api/an/post/:id/react", wrap(async (c, N, D) => {
     const b = await body(c);
     return out(c, D.db.tx(() => N.react(D, c.req.param("id"), b.kind, b.on !== false)));
@@ -47348,6 +47355,8 @@ function ywAnApp(e) {
   t.get("/api/an/favs", wrap((c, N, D) => c.json({ posts: N.favs(D) })));
   // 我的空間：簡介、帳號名稱、興趣、封面、主題色（設定 an:space，yw-angel.js 的 setSpace 驗證；rev 不對回 409，不蓋掉別處的修改）
   t.get("/api/an/space", wrap((c, N, D) => out(c, N.spaceView(D))));
+  // 訪客預覽（唯讀）：?as=public｜friends｜帳號 id。和角色按讚、留言、聊天時帶的近況同一套可見規則（yw-angel.js 的 spacePreview）
+  t.get("/api/an/space/preview", wrap((c, N, D) => out(c, N.spacePreview(D, { as: c.req.query("as") || "" }))));
   t.post("/api/an/space", wrap(async (c, N, D) => {
     const b = await body(c), r = D.db.tx(() => N.setSpace(D, b));
     return r.error ? c.json({ error: r.error, field: r.field || "" }, r.status || 400) : c.json(r.crisis ? { ...r, help: ywCrisisRes(r.crisis) } : r);

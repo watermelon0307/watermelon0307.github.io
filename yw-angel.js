@@ -477,17 +477,52 @@
     return { follow: !!on };
   }
 
-  // ---------- 讀取 ----------
-  // 首頁、收藏、直接網址和引用套用同一個可見範圍。熟人須雙方追蹤。
+  // ---------- 誰看得到一則貼文（N6）：整個 ANGEL.NET 只有這一套規則 ----------
+  // allows() 是唯一的規則；seenBy()（一則）和 visFor()（給 SQL 的 vis IN (…)）都從它來。用到的地方：
+  //   你看到的（首頁、個人頁、收藏、直接網址、引用：canSee）、我的空間的訪客預覽（spacePreview、feed 的 as）、
+  //   角色按讚（likesFor）、留言（planSlots、put）、聊天時帶進去的近況（ctxLines → ctxFor）、TA 的手機（index.app.js 的 ywTpFeed 用 as:'public'，
+  //   yw-taphone.js 的 angelShown 也問 seenBy）。畫面、角色實際的行為、TA 的手機因此一致。
+  // as：ME（你）、'public'（沒有和作者互相追蹤的任何帳號）、'friends'（和作者互相追蹤的帳號）、或某個帳號 id。
+  // 規則：作者本人都看得到；公開：誰都看得到；熟人：只有雙方互相追蹤的帳號；只有自己：只有作者。
+  //       你封鎖的帳號看不到你的任何貼文；你也看不到你封鎖的帳號的貼文。（ME 以外兩個帳號之間只看可見範圍和互相追蹤。）
+  // 刪除、過期的限時動態誰都看不到（seenBy 另外判斷）。
+  var VIS_ALL = ['public', 'friends', 'private'], AS_KIND = { public: 1, friends: 1 };
   const mutual = "EXISTS (SELECT 1 FROM an_ties t JOIN an_ties u ON u.a=t.b AND u.b=t.a AND u.follow=1 WHERE t.a='me' AND t.b=p.author AND t.follow=1)";
+  // allows() 在 as = ME 時的 SQL 寫法（首頁、計數要在 LIMIT 之前篩）：angel.test.js 逐一比對兩者結果相同
   const visible = "(p.author='me' OR p.vis='public' OR (p.vis='friends' AND "+mutual+"))";
-  function canSee(p,b,db,now,knownFriends) {
-    if (!p || p.deleted || b[p.author] === 'block' || (p.kind === 'story' && !(p.expires_at > now))) return false;
-    if (p.author === ME || p.vis === 'public') return true;
-    if (p.vis !== 'friends') return false;
-    if (knownFriends) return knownFriends.has(p.author);
-    return !!(tie(db,ME,p.author)?.follow && tie(db,p.author,ME)?.follow);
+  function mutualOf(db, a, b) { var x = tie(db, a, b), y = tie(db, b, a); return !!(x && x.follow && y && y.follow); }
+  function mutualSet(db) {   // 和你互相追蹤的帳號（一次讀好，給一批貼文用）
+    return new Set(db.all("SELECT t.b FROM an_ties t JOIN an_ties u ON u.a = t.b AND u.b = 'me' AND u.follow = 1 WHERE t.a = 'me' AND t.follow = 1").map(function (r) { return r.b; }));
   }
+  // known（選填）：{ blocks: blocks(db), friends: mutualSet(db) }，一批貼文共用，免得每則都查
+  function allows(db, vis, as, author, known) {
+    if (!as || !author) return false;
+    if (as === author) return true;
+    if (!AS_KIND[as] && (as === ME || author === ME)) {
+      var b = known && known.blocks ? known.blocks : blocks(db);
+      if (b[as === ME ? author : as] === 'block') return false;
+    }
+    if (vis === 'public') return true;
+    if (vis !== 'friends' || as === 'public') return false;
+    if (as === 'friends') return true;
+    var other = as === ME ? author : author === ME ? as : null;
+    if (other && known && known.friends) return known.friends.has(other);
+    return mutualOf(db, as, author);
+  }
+  function seenBy(db, p, as, now, known) {
+    if (!p || p.deleted || (p.kind === 'story' && !(p.expires_at > now))) return false;
+    return allows(db, p.vis, as, p.author && typeof p.author === 'object' ? p.author.id : p.author, known);
+  }
+  function visFor(db, as, author, known) { return VIS_ALL.filter(function (v) { return allows(db, v, as, author, known); }); }
+  // 畫面送來的「用誰的角度看」：'public'、'friends'、或一個還在的帳號 id（不合格 400、找不到 404）
+  function asOf(db, raw) {
+    var s = typeof raw === 'string' ? raw.trim() : '';
+    if (AS_KIND[s] || s === ME) return { as: s };
+    if (!s || s.length > 120 || /[\s\u0000-\u001f\u007f<>"'`\\]/.test(s)) return { error: '要用誰的角度看？格式不對', status: 400 };
+    var a = db.get('SELECT id FROM an_accounts WHERE id = ? AND active = 1', s);
+    return a ? { as: a.id } : { error: '找不到這個帳號，可能已經不在 ANGEL.NET 了', status: 404 };
+  }
+  function canSee(p,b,db,now,knownFriends) { return seenBy(db, p, ME, now, { blocks: b, friends: knownFriends }); }
   function restrict(vis, original) {
     if (original === 'private') return 'private';
     return original === 'friends' && vis === 'public' ? 'friends' : vis;
@@ -552,9 +587,22 @@
     var before = cur.first ? now + 1 : cur.before, cursor = cur.first ? '' : cur.id;
     var args = cursor ? [before, cursor] : [before];
     var where = cursor ? '(p.created_at,p.id) < (?,?)' : 'p.created_at < ?';
+    // as（只配 author）：用「誰看得到」同一套規則，換成那位看的人（訪客預覽、TA 的手機用 'public'）；在 LIMIT 之前篩
+    var as = null;
+    if (q.as != null && q.as !== '' && q.as !== ME) {
+      var aw = asOf(db, q.as);
+      if (aw.error) return { error: aw.error, status: aw.status, posts: [], more: null, moreId: null };
+      if (!q.author) return { error: '用別人的角度看，要指定是誰的貼文', status: 400, posts: [], more: null, moreId: null };
+      as = aw.as;
+    }
     // Apply visibility and follow rules BEFORE the page limit. Muted accounts
     // remain visible on their own profile, just as in the original feed.
-    where += " AND p.deleted=0 AND p.kind<>'story' AND "+visible;
+    where += " AND p.deleted=0 AND p.kind<>'story' AND ";
+    if (as) {
+      var vs = visFor(db, as, String(q.author));
+      where += vs.length ? 'p.vis IN (' + vs.map(function () { return '?'; }).join(',') + ')' : '0';
+      args = args.concat(vs);
+    } else where += visible;
     where += " AND NOT EXISTS (SELECT 1 FROM an_blocks b WHERE b.target=p.author" +
       (q.author ? " AND b.kind='block'" : " AND b.kind IN ('block','mute')") + ")";
     if (!q.author) where += " AND (p.author='me' OR EXISTS (SELECT 1 FROM an_accounts a WHERE a.id=p.author AND a.active=1))";
@@ -748,17 +796,73 @@
       recent: { items: recent(D, RECENT_MAX), max: RECENT_MAX, paused: c.freq === 'off', ai: !!c.ai }
     };
   }
+  // ---------- 訪客預覽（N6）：用別人的角度看我的空間（唯讀） ----------
+  // as：'public'（沒有和你互相追蹤的帳號）、'friends'（和你互相追蹤的帳號）、或某個帳號 id。
+  // 貼文、置頂、計數都走 allows()／visFor()（和角色按讚、留言、聊天時帶的近況同一套）；收藏、社群、活動、最近互動、關係、動作紀錄
+  // 本來就只在你自己的空間顯示，預覽不回。指定角色時附上 ctxLines：和 TA 聊天時實際會帶進去的那幾行（依資料整理）。
+  function spacePreview(D, q) {
+    var db = migrate(D.db), w = asOf(db, q && q.as);
+    if (w.error) return w;
+    var as = w.as;
+    if (as === ME) return { error: '這是你自己看到的樣子：關掉預覽就是了', status: 400 };
+    var me = db.get("SELECT * FROM an_accounts WHERE id = 'me'");
+    if (!me) return null;
+    var sp = space(db), now = D.now(), b = blocks(db), vs = visFor(db, as, ME), who = null;
+    var byVis = { public: 0, friends: 0, private: 0 };
+    db.all("SELECT vis, COUNT(*) n FROM an_posts WHERE author = 'me' AND deleted = 0 AND kind <> 'story' GROUP BY vis").forEach(function (r) { if (byVis[r.vis] != null) byVis[r.vis] = Number(r.n) || 0; });
+    if (!AS_KIND[as]) {
+      var a = db.get('SELECT * FROM an_accounts WHERE id = ?', as);
+      var mine = tie(db, ME, as), theirs = tie(db, as, ME);
+      who = view(a); who.followed = !!(mine && mine.follow); who.followsMe = !!(theirs && theirs.follow); who.mutual = who.followed && who.followsMe; who.block = b[as] || '';
+    }
+    var f = vs.length ? feed(D, { author: ME, as: as, limit: 20 }) : { posts: [], more: null, moreId: null };
+    var pin = pinned(D, sp, as);
+    var out = {
+      as: AS_KIND[as] ? as : 'account', who: who, vis: vs, counts: byVis,
+      shown: vs.reduce(function (n, v) { return n + byVis[v]; }, 0),
+      me: view(me), space: { bio: sp.bio, interests: sp.interests, cover: sp.cover, accent: sp.accent }, palettes: PALETTES,
+      followers: Number((db.get("SELECT COUNT(*) n FROM an_ties WHERE b = 'me' AND follow = 1") || {}).n) || 0,
+      following: Number((db.get("SELECT COUNT(*) n FROM an_ties WHERE a = 'me' AND follow = 1") || {}).n) || 0,
+      pinned: pin.posts, pinsHidden: pin.hidden, feed: f.posts, more: f.more, moreId: f.moreId
+    };
+    if (who) { var cx = ctxLines(db, as, now); out.chat = { off: cx.off, items: cx.items }; }
+    return out;
+  }
+  // 改一則貼文的可見範圍（只能是你的動態或引用；活動一律公開；引用不能比原文更公開，沿用 restrict）。
+  // 之後角色按讚、留言、聊天帶近況、訪客預覽都照新的範圍（同一套 allows）；改之前已經按的讚、寫的留言留著，回 likes／comments 讓畫面照實說。
+  // 別人引用這則的貼文：引用框照 restrict 改顯示「原貼文看不到」（quotedBy 幾則），那些貼文本身不改。
+  var VIS_NAME = { public: '公開', friends: '熟人', private: '只有自己' };
+  function setVis(D, id, vis) {
+    var db = migrate(D.db);
+    if (!Object.prototype.hasOwnProperty.call(VIS_NAME, vis)) return { error: '可見範圍只能是公開、熟人或只有自己', status: 400 };
+    var p = typeof id === 'string' && PIN_ID.test(id) ? db.get('SELECT * FROM an_posts WHERE id = ?', id) : null;
+    if (!p || p.deleted) return { error: '找不到這則貼文，可能已經刪除了', status: 404 };
+    if (p.author !== ME) return { error: '只能改你自己的貼文', status: 403 };
+    if (p.kind !== 'post' && p.kind !== 'quote') return { error: '這種貼文不能改可見範圍', status: 400 };
+    if (p.event) return { error: '活動一律公開（城市新聞已經報導了）。不想讓人看到，可以刪除這則活動。', status: 400 };
+    if (p.kind === 'quote' && p.ref) {
+      var o = db.get('SELECT vis FROM an_posts WHERE id = ?', p.ref);
+      if (o && restrict(vis, o.vis) !== vis) return { error: '引用的範圍不能比原文更公開：原文是「' + VIS_NAME[o.vis] + '」，這則最多只能是「' + VIS_NAME[restrict('public', o.vis)] + '」', status: 400, max: restrict('public', o.vis) };
+    }
+    var c = counts(db, [p.id])[p.id] || {}, res = { id: p.id, vis: vis, was: p.vis, likes: c.like || 0, comments: c.comments || 0 };
+    res.quotedBy = Number((db.get("SELECT COUNT(*) n FROM an_posts WHERE ref = ? AND kind = 'quote' AND deleted = 0 AND author <> 'me'", p.id) || {}).n) || 0;
+    if (p.vis === vis) { res.same = true; return res; }
+    db.run('UPDATE an_posts SET vis = ? WHERE id = ?', vis, p.id);
+    return res;
+  }
   // 置頂的貼文：照存的順序；已經刪除（或不再是你的動態）的不顯示，只回數量讓畫面說明
-  function pinned(D, sp) {
-    var db = D.db, out = [], gone = 0;
-    if (!sp.pins.length) return { posts: out, gone: 0 };
+  // as（訪客預覽）：那位看的人看不到的置頂也不列（同一套 seenBy），hidden 是幾則被藏起來
+  function pinned(D, sp, as) {
+    var db = D.db, out = [], gone = 0, hidden = 0;
+    if (!sp.pins.length) return { posts: out, gone: 0, hidden: 0 };
     var rows = keyed(db, 'an_posts', sp.pins), acc = accounts(db, true), cnt = counts(db, sp.pins), pins = new Set(sp.pins);
     sp.pins.forEach(function (id) {
       var r = rows.get(id);
       if (pinProblem(r)) { gone++; return; }
+      if (as && !seenBy(db, r, as, D.now())) { hidden++; return; }
       out.push(postView(db, r, acc, cnt, false, { pins: pins, quotes: keyed(db, 'an_posts', [r.kind === 'quote' && r.ref]), groups: keyed(db, 'an_communities', [r.community]), blocks: blocks(db) }, D.now()));
     });
-    return { posts: out, gone: gone };
+    return { posts: out, gone: gone, hidden: hidden };
   }
   // 我的活動：你發起的（還在的）和你在名單裡的公共事件
   function myEvents(D) {
@@ -1065,7 +1169,7 @@
   function likesFor(D, p, ctx) {
     if (!p || p.deleted || p.vis === 'private' || J(p.basis, {}).crisis) return 0;
     const postId=p.id, db=D.db, now=D.now();
-    const {acc,b,myFol,already,followers} = ctx;
+    const {acc,b,already,followers} = ctx;
     let n=0;
     if (!followers.has(p.author)) followers.set(p.author,db.all('SELECT * FROM an_ties WHERE b = ? AND follow = 1 AND fam >= 0.35 ORDER BY fam DESC LIMIT 12',p.author));
     const cand=followers.get(p.author).slice();
@@ -1075,7 +1179,7 @@
     }
     cand.forEach(function (t) {
       var a = acc.get(t.a);
-      if (!a || t.a === ME || b[t.a] === 'block' || (p.author === ME && p.vis === 'friends' && !myFol[t.a])) return;
+      if (!a || t.a === ME || b[t.a] === 'block' || !seenBy(db, p, t.a, now, ctx.known)) return;   // 看不到的貼文不按讚（allows：熟人要互相追蹤）
       var h = J(a.habit, {});
       if (h.sleep && D.awake && !D.awake({ sleep: h.sleep }, now)) return;
       var why = t.why || (t.note ? '關係：' + clip(t.note, 24) : '熟悉度 ' + Math.round(t.fam * 100));
@@ -1100,9 +1204,8 @@
         started=Date.now();
       }
       if (signal?.aborted || cfg(db).freq === 'off') break;
-      const part=ids.slice(i,i+40), already=new Map(), myFol=Object.create(null);
-      db.all("SELECT b FROM an_ties WHERE a='me' AND follow=1").forEach(r=>{myFol[r.b]=1;});
-      const ctx = {acc, b:blocks(db),myFol,already,followers:new Map()};
+      const part=ids.slice(i,i+40), already=new Map(), b=blocks(db);
+      const ctx = {acc, b, known:{blocks:b, friends:mutualSet(db)}, already, followers:new Map()};
       qa(db,"SELECT post,actor FROM an_reacts WHERE kind='like' AND post IN ("+part.map(()=>'?').join(',')+")",part).forEach(r=>{
         if (!already.has(r.post)) already.set(r.post,new Set());
         already.get(r.post).add(r.actor);
@@ -1124,14 +1227,14 @@
     var ok = function (id) { var a = acc.get(id); return a && a.active && a.ai && a.kind !== 'news' && !b[id] && awake(a); };
     var name = function (id) { return acc.get(id).name; };
     var push = function (s) { if (slots.length < SLOTS) { s.id = 's' + (slots.length + 1); slots.push(s); s.who.forEach(function (w) { used[w] = (used[w] || 0) + 1; }); } };
-    // 1) 使用者的貼文：自己的角色（關係夠、有追蹤你）留言
+    // 1) 使用者的貼文：自己的角色（關係夠、有追蹤你、看得到這則）留言
+    var known = { blocks: b, friends: mutualSet(db) };
     db.all("SELECT * FROM an_posts WHERE author = 'me' AND deleted = 0 AND vis <> 'private' AND kind IN ('post','quote') AND created_at >= ? ORDER BY created_at DESC LIMIT 4", now - 2 * DAY).forEach(function (p) {
       if (J(p.basis, {}).crisis) return;
       var done = {}; db.all("SELECT author FROM an_comments WHERE post = ? AND gen = 'ai'", p.id).forEach(function (r) { done[r.author] = 1; });
       if (Object.keys(done).length >= 2) return;
-      var myFol = {}; db.all("SELECT b FROM an_ties WHERE a = 'me' AND follow = 1").forEach(function (r) { myFol[r.b] = 1; });
       db.all("SELECT * FROM an_ties WHERE b = 'me' AND follow = 1 AND fam >= 0.4 ORDER BY fam DESC LIMIT 6").filter(function (t) {
-        return ok(t.a) && !done[t.a] && (used[t.a] || 0) < 2 && (p.vis !== 'friends' || myFol[t.a]);
+        return ok(t.a) && !done[t.a] && (used[t.a] || 0) < 2 && seenBy(db, p, t.a, now, known);   // 看不到這則的角色不來留言
       }).slice(0, 2 - Object.keys(done).length).forEach(function (t) {
         push({ kind: 'reply_me', who: [t.a], post: p.id, max: 50, desc: name(t.a) + ' 在使用者的貼文下留言。貼文：「' + clip(D.userText ? D.userText(p.text) : p.text, 120) + '」。只回應貼文本身；你們之間的共同經歷，只能說貼文裡提到的', facts: ['你的貼文'] });
       });
@@ -1235,8 +1338,8 @@
     } else if (s.kind === 'comment' || s.kind === 'reply_me') {
       var p = db.get('SELECT * FROM an_posts WHERE id = ?', s.post), l = x.lines[0];
       // 背景生成期間，貼文可能被刪除、取消追蹤或改為封鎖。
-      if (!p || p.deleted || p.vis === 'private' || J(p.basis,{}).crisis || blocks(db)[p.author] === 'block') return made;
-      if (p.vis === 'friends' && !(tie(db,p.author,s.who[0])?.follow && tie(db,s.who[0],p.author)?.follow)) return made;
+      // 留言的人要看得到這則（seenBy：寫入當下再查一次，期間改成只有自己、取消互相追蹤就不寫）
+      if (!p || J(p.basis,{}).crisis || blocks(db)[p.author] === 'block' || !seenBy(db, p, s.who[0], now)) return made;
       db.run("INSERT INTO an_comments(id, post, author, text, gen, stance, created_at) VALUES(?,?,?,?,'ai',?,?)", D.id('ac_'), s.post, s.who[0], l.text, l.stance || '', now);
       bump(D, s.who[0], p.author, { fam: 0.02, trust: l.stance === 'agree' ? 0.02 : 0, friction: l.stance === 'disagree' ? 0.04 : 0 });
       log(D, s.who[0], 'comment', p.author, clip(l.text, 40));
@@ -1359,25 +1462,38 @@
   }
 
   // ---------- 給聊天用：這位角色最近在 ANGEL.NET 上看得到的事（L8 場景事件，最多三行） ----------
+  // ctxLines 是唯一的來源：ctxFor 把它寫成給模型的提示，我的空間的訪客預覽（指定角色）把同一份寫成給你看的說明。
+  // 你的貼文只放「這位角色看得到的」最新一則（seenBy，和按讚、留言同一套規則）：改成只有自己、或沒有互相追蹤的熟人貼文都不帶；
+  // 很難受的貼文（basis.crisis）不帶。off：為什麼什麼都不帶（ctx 關掉、生成暫停、不是 ANGEL.NET 的帳號）。
+  var CTX_MAX = 3;
+  function ctxLines(db, charId, now) {
+    if (!db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_posts'")) return { off: 'none', items: [] };
+    var c = cfg(db);
+    if (!c.ctx) return { off: 'ctx', items: [] };
+    if (c.freq === 'off') return { off: 'paused', items: [] };
+    if (!db.get('SELECT id FROM an_accounts WHERE id = ? AND active = 1 AND id <> ?', charId, ME)) return { off: 'account', items: [] };
+    var items = [];
+    db.all('SELECT title, body, actors, created_at FROM an_events WHERE spread<>2 AND created_at >= ? ORDER BY created_at DESC LIMIT 6', now - 2 * DAY).some(function (e) {
+      var act = J(e.actors, []), me = act.indexOf(charId) >= 0, fr = !me && act.some(function (x) { var t = db.get('SELECT fam FROM an_ties WHERE a = ? AND b = ?', charId, x); return t && t.fam >= 0.45; });
+      if (act.indexOf(ME) >= 0) items.push({ kind: 'event-mine', text: clip(e.title, 30) });
+      else if (me) items.push({ kind: 'event-in', text: clip(e.title + '，' + e.body, 50) });
+      else if (fr) items.push({ kind: 'event-friend', text: clip(e.title, 40) });
+      return items.length >= 2;
+    });
+    var vs = visFor(db, charId, ME), mine = null;   // 這位角色看得到你哪幾種可見範圍（封鎖了就一種都沒有）
+    if (vs.length) mine = qa(db, "SELECT * FROM an_posts INDEXED BY idx_an_posts_author WHERE author = 'me' AND deleted = 0 AND kind IN ('post','quote') AND created_at >= ? AND vis IN (" + vs.map(function () { return '?'; }).join(',') + ') ORDER BY created_at DESC LIMIT 6', [now - 2 * DAY].concat(vs))
+      .find(function (p) { return !J(p.basis, {}).crisis && seenBy(db, p, charId, now); });
+    if (mine) items.push({ kind: 'my-post', post: mine.id, vis: mine.vis, text: clip(String(mine.text).replace(/https?:\/\/\S+/g, '（連結）'), 40) });
+    var own = db.get("SELECT text FROM an_posts WHERE author = ? AND gen = 'ai' AND kind IN ('post','quote') AND deleted = 0 AND created_at >= ? ORDER BY created_at DESC LIMIT 1", charId, now - DAY);
+    if (own) items.push({ kind: 'own-post', text: clip(own.text, 40) });
+    return { off: '', items: items.slice(0, CTX_MAX) };
+  }
+  var CTX_PROMPT = { 'event-mine': '使用者在 ANGEL.NET 發起了活動「{}」', 'event-in': '你參加了：{}', 'event-friend': '你朋友的消息：{}', 'my-post': '使用者在 ANGEL.NET 發了：「{}」', 'own-post': '你在 ANGEL.NET 發過：「{}」' };
   function ctxFor(db, charId, now) {
     try {
-      if (!db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_posts'")) return '';
-      var c = cfg(db);
-      if (!c.ctx || c.freq === 'off') return '';
-      var a = db.get('SELECT id FROM an_accounts WHERE id = ? AND active = 1', charId);
-      if (!a) return '';
-      var lines = [];
-      db.all('SELECT title, body, actors, created_at FROM an_events WHERE spread<>2 AND created_at >= ? ORDER BY created_at DESC LIMIT 6', now - 2 * DAY).some(function (e) {
-        var act = J(e.actors, []), me = act.indexOf(charId) >= 0, fr = !me && act.some(function (x) { var t = db.get('SELECT fam FROM an_ties WHERE a = ? AND b = ?', charId, x); return t && t.fam >= 0.45; });
-        if (act.indexOf(ME) >= 0) lines.push('使用者在 ANGEL.NET 發起了活動「' + clip(e.title, 30) + '」');
-        else if (me) lines.push('你參加了：' + clip(e.title + '，' + e.body, 50));
-        else if (fr) lines.push('你朋友的消息：' + clip(e.title, 40));
-        return lines.length >= 2;
-      });
-      var own = db.get("SELECT text FROM an_posts WHERE author = ? AND gen = 'ai' AND kind IN ('post','quote') AND deleted = 0 AND created_at >= ? ORDER BY created_at DESC LIMIT 1", charId, now - DAY);
-      if (own) lines.push('你在 ANGEL.NET 發過：「' + clip(own.text, 40) + '」');
-      if (!lines.length) return '';
-      return '\nANGEL.NET（餘溫裡的角色社群）最近：\n- ' + lines.slice(0, 3).join('\n- ') + '\n（對方不一定看過；想到再自然帶一句，不用每次提）';
+      var r = ctxLines(db, charId, now);
+      if (!r.items.length) return '';
+      return '\nANGEL.NET（餘溫裡的角色社群）最近：\n- ' + r.items.map(function (x) { return CTX_PROMPT[x.kind].replace('{}', x.text); }).join('\n- ') + '\n（對方不一定看過；想到再自然帶一句，不用每次提）';
     } catch (e) { return ''; }
   }
 
@@ -1391,8 +1507,10 @@
   }
   function people(D) {
     var db = migrate(D.db), b = blocks(db), fol = {};
+    var fme = {};
     db.all("SELECT b FROM an_ties WHERE a = 'me' AND follow = 1").forEach(function (r) { fol[r.b] = 1; });
-    return db.all("SELECT * FROM an_accounts WHERE active = 1 AND id <> 'me' ORDER BY mine DESC, kind = 'news' DESC, name").map(function (a) { var v = view(a, true); v.followed = !!fol[a.id]; v.block = b[a.id] || ''; return v; });
+    db.all("SELECT a FROM an_ties WHERE b = 'me' AND follow = 1").forEach(function (r) { fme[r.a] = 1; });   // TA 追蹤你（訪客預覽挑角色時看得出誰和你互相追蹤）
+    return db.all("SELECT * FROM an_accounts WHERE active = 1 AND id <> 'me' ORDER BY mine DESC, kind = 'news' DESC, name").map(function (a) { var v = view(a, true); v.followed = !!fol[a.id]; v.followsMe = !!fme[a.id]; v.block = b[a.id] || ''; return v; });
   }
   function exportAll(db) {
     migrate(db);
@@ -1408,6 +1526,8 @@
     follow: follow, block: block, exportAll: exportAll, ctxFor: ctxFor,
     space: space, spaceView: spaceView, setSpace: setSpace, importLegacy: importLegacy, rollbackSpace: rollbackSpace, PALETTES: PALETTES,
     pinPost: pinPost, PIN_MAX: PIN_MAX, BLOCKS: BLOCKS,
+    // 誰看得到（N6）：唯一的規則和它的兩個用法；訪客預覽；改單則可見範圍；聊天近況的來源
+    allows: allows, seenBy: seenBy, visFor: visFor, spacePreview: spacePreview, setVis: setVis, ctxLines: ctxLines, VIS_ALL: VIS_ALL,
     // 給 yw-angel-room.js 等同一套引擎的檔用（帳號的畫面資料、AI 標示、游標驗證），不要各寫一份
     lib: { ME: ME, json: J, clip: clip, view: view, accounts: accounts, blocks: blocks, genLabel: genLabel, basisText: basisText, cursorOf: cursorOf, BAD_CURSOR: BAD_CURSOR, hasTable: hasTable },
     _: { similar: similar, topicsOf: topicsOf, inWindow: inWindow, planSlots: planSlots, accept: accept, promptFor: promptFor, pickJson: pickJson, handleOf: handleOf, prune: prune, failOf: failOf, modelInfo: modelInfo }

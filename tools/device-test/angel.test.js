@@ -930,6 +930,143 @@ module.exports = async function (t) {
     t.eq(A.spaceView(D).events.length, 0, '活動那則刪了：不再列');
   }
 
+  t.section('誰看得到（N6）：只有一套規則 allows()；你看到的、訪客預覽、角色按讚留言、聊天近況都照它');
+  {
+    const D = mkD();
+    A.sync(D);
+    const ids = (l) => l.map((p) => p.id);
+    // 你和 c_a、c_b 互相追蹤（sync 依關係建立）；你追蹤夏棠、夏棠沒追蹤你；林叔和你互相追蹤（直接寫關係）；封鎖 c_b
+    A.follow(D, 'official_xiatang', true);
+    D.db.run("INSERT OR REPLACE INTO an_ties(a,b,follow,fam,updated_at) VALUES('me','npc:lin',1,0.5,?),('npc:lin','me',1,0.5,?)", T0, T0);
+    let k = 0;
+    for (const au of ['c_a', 'c_b', 'official_xiatang', 'npc:lin']) for (const v of A.VIS_ALL) D.db.run("INSERT INTO an_posts(id,author,kind,text,gen,basis,vis,created_at) VALUES(?,?,'post',?,'ai','{}',?,?)", 'm' + (++k), au, au + v, v, T0 - k);
+    A.block(D, 'c_b', 'block');
+    const others = D.db.all("SELECT * FROM an_posts WHERE author <> 'me'");
+    let same = true;
+    for (const au of ['c_a', 'c_b', 'official_xiatang', 'npc:lin']) {
+      const sql = ids(A.feed(D, { author: au, limit: 40 }).posts).sort();
+      const rule = others.filter((p) => p.author === au && A.seenBy(D.db, p, 'me', D.now())).map((p) => p.id).sort();
+      if (JSON.stringify(sql) !== JSON.stringify(rule)) { same = false; t.ok(false, au + '：SQL ' + sql + ' ≠ 規則 ' + rule); }
+    }
+    t.ok(same, '你看到的（feed 的 SQL）和 seenBy(你) 逐則相同：公開都看得到、熟人只看互相追蹤的、只有自己的看不到、封鎖的一則都沒有');
+    t.eq(A.visFor(D.db, 'npc:lin', 'me'), ['public', 'friends'], '互相追蹤的角色：看得到你的公開、熟人');
+    t.eq(A.visFor(D.db, 'official_xiatang', 'me'), ['public'], '你追蹤、對方沒追蹤：只看得到公開');
+    t.eq(A.visFor(D.db, 'c_b', 'me'), [], '你封鎖的帳號：一種都看不到');
+    t.eq([A.visFor(D.db, 'public', 'me'), A.visFor(D.db, 'friends', 'me'), A.visFor(D.db, 'me', 'me')], [['public'], ['public', 'friends'], ['public', 'friends', 'private']], '公開訪客、熟人、你自己');
+    t.ok(!A.seenBy(D.db, { vis: 'public', author: 'me', kind: 'post', deleted: 1 }, 'public', D.now()) && !A.seenBy(D.db, { vis: 'public', author: 'c_a', kind: 'story', expires_at: D.now() - 1 }, 'public', D.now()), '刪掉的、過期的限時動態誰都看不到');
+  }
+  {
+    const D = mkD();
+    A.sync(D);
+    const ids = (l) => l.map((p) => p.id);
+    const pub = A.write(D, { text: '大家好，今天去看海', vis: 'public' }).id; D.set(T0 + 1000);
+    const fr = A.write(D, { text: '只給熟人：新歌的小樣', vis: 'friends' }).id; D.set(T0 + 2000);
+    const pr = A.write(D, { text: '只有我：今天的日記', vis: 'private' }).id; D.set(T0 + 3000);
+    A.follow(D, 'c_b', false);   // c_b 追蹤你、你沒追蹤 c_b → 不是熟人
+    t.section('訪客預覽：公開訪客、熟人、指定角色各看得到哪幾則；封鎖的一則都沒有；預覽只讀不寫');
+    let v = A.spacePreview(D, { as: 'public' });
+    t.eq([ids(v.feed), v.counts, v.shown, v.vis], [[pub], { public: 1, friends: 1, private: 1 }, 1, ['public']], '公開訪客：只有公開那一則；三種各幾則照實說');
+    t.ok(!('favs' in v) && !('recent' in v) && !('comms' in v) && !('account' in v), '收藏、最近互動、社群、關係這些只屬於你的，預覽不回');
+    v = A.spacePreview(D, { as: 'friends' });
+    t.eq(ids(v.feed), [fr, pub], '熟人：公開＋熟人');
+    v = A.spacePreview(D, { as: 'c_a' });
+    t.ok(v.who && v.who.mutual && v.who.name === '江嶼', '指定角色：帶 TA 的帳號和你們是不是互相追蹤');
+    t.eq(ids(v.feed), [fr, pub], '和你互相追蹤的江嶼：看得到熟人貼文');
+    t.ok(v.chat && v.chat.off === '' && v.chat.items.some((x) => x.kind === 'my-post' && x.post === fr), '「和 TA 聊天時會帶上的」：TA 看得到的最新一則（熟人那則）');
+    v = A.spacePreview(D, { as: 'c_b' });
+    t.eq([ids(v.feed), v.who.mutual, v.who.followsMe], [[pub], false, true], 'TA 追蹤你、你沒追蹤 TA：只看得到公開的');
+    t.ok(v.chat.items.every((x) => x.kind !== 'my-post' || x.post === pub), '聊天近況也只會是公開那一則');
+    A.block(D, 'c_b', 'block');
+    v = A.spacePreview(D, { as: 'c_b' });
+    t.eq([ids(v.feed), v.vis, v.who.block, v.shown], [[], [], 'block', 0], '封鎖的帳號：一則都沒有，回 block 讓畫面說原因');
+    t.ok(!v.chat.items.some((x) => x.kind === 'my-post'), '封鎖的帳號：聊天時也不會帶你的貼文');
+    A.block(D, 'c_b', 'none');
+    t.eq(A.spacePreview(D, { as: 'me' }).status, 400, '用你自己的角度：400（關掉預覽就是）');
+    t.eq(A.spacePreview(D, { as: 'nope' }).status, 404, '找不到的帳號 404');
+    t.eq(A.spacePreview(D, { as: 'a b' }).status, 400, '格式不對 400');
+    t.eq(A.feed(D, { as: 'public' }).status, 400, 'feed 的 as 一定要配 author');
+    t.eq(A.feed(D, { author: 'me', as: 'nope' }).status, 404, 'feed 的 as 找不到帳號 404');
+    // 置頂也照同一套：公開訪客看不到熟人、只有自己的置頂
+    A.pinPost(D, { post: fr }); A.pinPost(D, { post: pr }); A.pinPost(D, { post: pub });
+    v = A.spacePreview(D, { as: 'public' });
+    t.eq([ids(v.pinned), v.pinsHidden], [[pub], 2], '置頂：公開訪客只看到公開那則，另外 2 則照實說藏起來');
+    // 翻頁：as 一起帶，45 則裡只有公開的
+    for (let i = 0; i < 45; i++) D.db.run("INSERT INTO an_posts(id,author,kind,text,gen,basis,vis,created_at) VALUES(?,'me','post',?,'user','{}',?,?)", 'pg' + String(i).padStart(2, '0'), '第 ' + i + ' 則', i % 3 ? 'public' : 'friends', T0 - 1e6 - i);
+    let page = A.feed(D, { author: 'me', as: 'public', limit: 20 }), got = ids(page.posts);
+    while (page.more) { page = A.feed(D, { author: 'me', as: 'public', limit: 20, before: page.more, beforeId: page.moreId }); got.push(...ids(page.posts)); }
+    const want = D.db.all("SELECT id FROM an_posts WHERE author = 'me' AND deleted = 0 AND vis = 'public' ORDER BY created_at DESC, id DESC").map((r) => r.id);
+    t.eq(got, want, '公開訪客翻頁：每一頁都在 LIMIT 之前篩，' + want.length + ' 則公開的不漏不重複，熟人的一則都不出現');
+    const snap = JSON.stringify(D.db.all('SELECT * FROM settings ORDER BY key')) + JSON.stringify(D.db.all('SELECT * FROM an_posts ORDER BY id'));
+    for (const as of ['public', 'friends', 'c_a', 'c_b']) A.spacePreview(D, { as });
+    t.eq(JSON.stringify(D.db.all('SELECT * FROM settings ORDER BY key')) + JSON.stringify(D.db.all('SELECT * FROM an_posts ORDER BY id')), snap, '預覽本身不寫設定、不寫貼文');
+  }
+  {
+    t.section('改單則可見範圍：只能改你自己的；改成「只有自己」後，訪客預覽和角色的 ctxFor 都讀不到它');
+    const llm = mkLlm();
+    const D = mkD({ llm });
+    A.sync(D);
+    const fr = A.write(D, { text: '只給熟人：新歌的小樣', vis: 'friends' }).id; D.set(T0 + 1000);
+    t.ok(A.ctxFor(D.db, 'c_a', D.now()).includes('新歌的小樣'), '改之前：和你互相追蹤的江嶼，聊天時的近況帶得到這則');
+    t.ok(A.spacePreview(D, { as: 'c_a' }).feed.some((p) => p.id === fr), '改之前：訪客預覽（江嶼）看得到');
+    const read = JSON.stringify(D.db.all('SELECT * FROM an_posts ORDER BY id'));
+    A.spacePreview(D, { as: 'friends' }); A.ctxLines(D.db, 'c_a', D.now());
+    t.eq(JSON.stringify(D.db.all('SELECT * FROM an_posts ORDER BY id')), read, '預覽和讀近況都不寫資料');
+    let r = A.setVis(D, fr, 'private');
+    t.eq([r.vis, r.was, r.likes, r.comments], ['private', 'friends', 0, 0], '改成只有自己（回原本的範圍和現在的讚、留言數）');
+    t.eq(D.db.get('SELECT vis FROM an_posts WHERE id = ?', fr).vis, 'private', '存進資料庫');
+    for (const as of ['public', 'friends', 'c_a', 'c_b']) t.ok(!A.spacePreview(D, { as }).feed.some((p) => p.id === fr), '訪客預覽（' + as + '）讀不到它');
+    t.ok(!A.ctxFor(D.db, 'c_a', D.now()).includes('新歌的小樣') && !A.ctxFor(D.db, 'c_b', D.now()).includes('新歌的小樣'), '角色的 ctxFor 讀不到它（聊天時不會提到）');
+    t.ok(!A.ctxLines(D.db, 'c_a', D.now()).items.some((x) => x.kind === 'my-post'), 'ctxLines 也沒有');
+    t.ok(A.post(D, fr) && A.account(D, 'me').feed.some((p) => p.id === fr), '你自己照樣看得到');
+    await A.tick(D);
+    t.eq(cnt(D.db, "SELECT COUNT(*) n FROM an_reacts WHERE post = ? AND actor <> 'me'", fr) + cnt(D.db, "SELECT COUNT(*) n FROM an_comments WHERE post = ? AND author <> 'me'", fr), 0, '改成只有自己後跑一次 tick：沒有角色按讚、留言');
+    t.ok(llm.calls.every((c) => !/新歌的小樣/.test(c.system)), '也沒有拿去給模型寫留言');
+    // 熟人：互相追蹤的才看得到；改回熟人後，你取消追蹤的角色不會來按讚或留言
+    r = A.setVis(D, fr, 'friends');
+    t.eq([r.vis, r.was], ['friends', 'private'], '改回熟人');
+    A.follow(D, 'c_a', false);
+    D.set(T0 + 7200e3);
+    await A.tick(D, { force: true });
+    t.eq(cnt(D.db, "SELECT COUNT(*) n FROM an_reacts WHERE post = ? AND actor = 'c_a'", fr) + cnt(D.db, "SELECT COUNT(*) n FROM an_comments WHERE post = ? AND author = 'c_a'", fr), 0, '你取消追蹤的江嶼（不再互相追蹤）不會對熟人貼文按讚、留言');
+    t.ok(!A.ctxFor(D.db, 'c_a', D.now()).includes('新歌的小樣'), '江嶼的聊天近況也不帶');
+    // 權限與規則
+    D.db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES('px','c_a','post','別人的','ai','{}','public',?)", T0);
+    t.eq(A.setVis(D, 'px', 'private').status, 403, '別人的貼文：403');
+    t.eq(A.setVis(D, 'nope', 'private').status, 404, '不存在：404');
+    t.eq(A.setVis(D, fr, 'everyone').status, 400, '不認得的範圍：400');
+    const ev = A.write(D, { text: '週六河邊野餐', event: true, title: '河邊野餐' });
+    r = A.setVis(D, ev.id, 'private');
+    t.ok(r.status === 400 && /活動一律公開/.test(r.error), '活動一律公開：400，說可以刪除');
+    const q = A.write(D, { text: '轉一下', quote: fr, vis: 'friends' }).id;
+    r = A.setVis(D, q, 'public');
+    t.ok(r.status === 400 && r.max === 'friends' && /不能比原文更公開/.test(r.error), '引用不能比原文更公開（沿用 restrict）：' + r.error);
+    t.eq(A.setVis(D, q, 'private').vis, 'private', '引用改得更不公開可以');
+    t.ok(A.setVis(D, q, 'private').same, '一樣的範圍：不寫，回 same');
+    const pub = A.write(D, { text: '公開的一則', vis: 'public' }).id;
+    D.db.run("INSERT INTO an_posts(id, author, kind, text, ref, gen, basis, vis, created_at) VALUES('aq','c_b','quote','引用你的',?,'ai','{}','public',?)", pub, T0);
+    D.db.run("INSERT INTO an_reacts(post, actor, kind, why, created_at) VALUES(?, 'c_b', 'like', '熟悉度 60', ?)", pub, T0);
+    r = A.setVis(D, pub, 'private');
+    t.eq([r.likes, r.quotedBy], [1, 1], '回現在的讚數和別人引用了幾則（畫面照實說之前的回應會留著）');
+    t.ok(cnt(D.db, "SELECT COUNT(*) n FROM an_reacts WHERE post = ? AND actor = 'c_b'", pub) === 1, '之前的讚留著，不默默刪');
+    t.ok(A.post(D, 'aq').quote.gone, '別人的引用框改顯示看不到原文（restrict），那則貼文本身不改');
+    t.eq(D.db.get("SELECT vis FROM an_posts WHERE id = 'aq'").vis, 'public', '別人的貼文本身沒有被改');
+    t.ok(A.ctxLines(D.db, 'c_a', D.now()).items.every((x) => x.kind !== 'my-post' || x.vis !== 'private'), '聊天近況永遠不會是只有自己的貼文');
+  }
+  {
+    const fs = require('fs');
+    const feedSrc = fs.readFileSync(path.join(t.root, 'os/angel/an-feed.js'), 'utf8');
+    const seg = feedSrc.slice(feedSrc.indexOf('// ---------- 改一則貼文的可見範圍'), feedSrc.indexOf('// 右鍵（電腦）與長按'));
+    const strs = (seg.match(/'[^'\n]*[\u4e00-\u9fff][^'\n]*'/g) || []).join('');
+    t.ok(seg.length > 500 && !/[他她]/.test(strs), '「誰看得到」的文字沒有他／她');
+    t.ok(/\/api\/an\/post\/' \+ encodeURIComponent\(p\.id\) \+ '\/vis'/.test(seg) && /AN\.confirm\(/.test(seg) && /之前已經看到的 AI 帳號可能已經回應了/.test(seg), '改得更不公開先確認，照實說之前的回應會留著；按了真的打後端');
+    t.ok(/AN\.canVis\(p\)\) rows\.push\(\['vis'/.test(feedSrc), '貼文「⋯」和長按選單有「誰看得到」');
+    const sp = fs.readFileSync(path.join(t.root, 'os/angel/an-space.js'), 'utf8');
+    t.ok(/\/api\/an\/space\/preview\?as=/.test(sp) && /data-op="endpv"/.test(sp) && /以訪客身分查看/.test(sp) && /預覽是唯讀的/.test(sp), '我的空間：「以訪客身分查看」、預覽標明唯讀和看的是誰、「結束預覽」');
+    const ta = fs.readFileSync(path.join(t.root, 'yw-taphone.js'), 'utf8'), app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+    t.ok(/N\.seenBy\(null, p, 'public'\)/.test(ta) && /N\.feed\(D, \{ author: id, as: "public"/.test(app), 'TA 的手機用同一個函式（feed 的 as:"public" 和 seenBy），不另寫 vis 規則');
+    t.ok(/t\.get\("\/api\/an\/space\/preview"/.test(app) && /t\.post\("\/api\/an\/post\/:id\/vis"/.test(app), '路由：GET /api/an/space/preview、POST /api/an/post/:id/vis');
+  }
+
   t.section('我的空間：畫面文字（an-space.js）');
   {
     const fs = require('fs');
