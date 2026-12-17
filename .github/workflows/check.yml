@@ -154,6 +154,8 @@ jobs:
           node tools/perf-test/notes-purge.e2e.mjs
           node tools/perf-test/notes-derived.e2e.mjs
           node tools/perf-test/rollback-batch.e2e.mjs
+          node tools/perf-test/sql-indexes.e2e.mjs
+          node tools/perf-test/jobs-prune.e2e.mjs
           node tools/check/notes-merge.test.mjs
           node tools/check/benchmarks-v151.test.mjs
           node tools/check/offline-reconnect.test.mjs
@@ -188,6 +190,9 @@ jobs:
           node tools/cloud-save-test/portable.e2e.mjs
           node tools/cloud-save-test/restore.e2e.mjs
           node tools/cloud-save-test/worker.e2e.mjs
+          node tools/cloud-save-test/backoff.e2e.mjs
+          node tools/cloud-save-test/reopen.e2e.mjs
+          node tools/cloud-save-test/backup-boot.e2e.mjs
       - name: Theme Studio 切換草稿、儲存與衝突
         run: node tools/check/studio-draft.e2e.mjs
       - name: 世界書案例與長對話撤回
