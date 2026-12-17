@@ -29399,12 +29399,49 @@ function k$(e, A) {
   for (const [i, n] of Object.entries(A.actions)) if (n.words.some((s) => s && t.includes(s))) return i;
   return null;
 }
+function ywEventFree(moment, tuning) {
+  if (moment.presence!=="free" || moment.item?.busy) return false;
+  const fixed=k$(moment.item?.activity,tuning);
+  return !["sleep","work","eat"].includes(fixed);
+}
+function ywEventDecision(e,id,{start,end,interested}) {
+  const ch=ywMomentAuthor(e,id);
+  if (!ch) return null;
+  const info=ywSoulView(e,ch);
+  if (info?.status!=="running") return null;
+  const tu=e.data.tuning.inner, calendar=UJ(e,ch,tu);
+  // 只回傳表態，不把精力、私人行程或拒絕的原因寫到社團。
+  const {energy,social}=info.metrics;
+  if (energy<30 || !ywEventFree(calendar.at(start),tu.life)) return "no";
+  const check=Math.min(start+tu.life.stepMin*60000,end)-1;
+  if (!ywEventFree(calendar.at(check),tu.life) || energy<45) return "maybe";
+  return interested || social>=50 || (social==null && energy>=65) ? "yes" : "maybe";
+}
+function ywEventBridge(e) {
+  const owner=ywSessionOwner(), epoch=Go(e);
+  return { db:e.db,now:()=>e.now().getTime(),id:p=>Ze(p),
+    current:()=>epoch===Go(e) && owner===ywSessionOwner() && ywBurstCurrent(e),
+    canGenerate:()=>!ywPaused(e),allowed:(a,kind)=>ywAnPermit(e,a,kind),
+    decideEvent:(id,request)=>ywEventDecision(e,id,request) };
+}
+function ywSoulPlans(e,start,end) {
+  const ctx=e.ctx,N=globalThis.YWAngel;
+  if (!N?.plansFor || end-start<e.t.life.stepMin*60000 || !ctx.db.getSetting("an:cfg",null)?.participate) return null;
+  const D=ywEventBridge(ctx), plan=N.plansFor(D,e.ch.id,start,end);
+  if (!plan) return null;
+  e.angel=D;
+  return plan;
+}
 function l0A(e, A, t, i) {
   if (A.moment.presence === "asleep") return { action: zF, reason: "schedule" };
   if (A.moment.presence === "busy") return { action: a0A, reason: "schedule" };
   if (e.hold && A.now < e.hold.until && t.actions[e.hold.action]) return { action: e.hold.action, reason: "instruction" };
   if (e.energy < t.sleepBelow) return { action: zF, reason: "energy" };
   if (e.fatigue > t.restAboveFatigue) return { action: XF, reason: "fatigue" };
+  if (A.plan && ywEventFree(A.moment,t)) {
+    const visit=A.plan(A.now,e,t);
+    if (visit) return visit;
+  }
   const n = k$(A.moment.item?.activity, t);
   if (n) return { action: n, reason: "schedule" };
   const s = o0A(A.hour, t);
@@ -29440,8 +29477,8 @@ function I0A(e, A, t, i, n) {
   for (let p = 0; p < g; p++) {
     const y = I + p * s, S = Dg(y, t.timeZone);
     S !== C.day && (C = { ...C, day: S, footprintsToday: 0, copyToday: 0 }), C.hold && y >= C.hold.until && (C = { ...C, hold: null });
-    const b = Fs(new Date(y), t.timeZone).getHours(), L = l0A(C, { now: y, moment: t.at(y), hour: b, dims: t.dims }, i, n), x = v$(C, L.action, i, t.recoverMul ?? 1);
-    C = x.state, c += x.mood, B.push({ at: y, action: L.action, reason: L.reason, energy: C.energy, mood: x.mood });
+    const b = Fs(new Date(y), t.timeZone).getHours(), L = l0A(C, { now: y, moment: t.at(y), plan:t.plan, hour: b, dims: t.dims }, i, n), x = v$(C, L.action, i, t.recoverMul ?? 1);
+    C = x.state, c += x.mood, B.push({ at: y, action: L.action, reason: L.reason, energy: C.energy, mood: x.mood, ...(L.visit ? { visit:L.visit } : {}) });
   }
   const E = r === g ? e.doing : null, d = R$(B, { day: e.day, footprints: e.footprintsToday, copy: e.copyToday, continuing: E }, t.timeZone, i), f = C.day === e.day, m = d.filter((p) => p.day === C.day);
   return C = { ...C, steppedAt: e.steppedAt + r * s, footprintsToday: (f ? e.footprintsToday : 0) + m.length, copyToday: (f ? e.copyToday : 0) + m.filter((p) => p.copy).length }, { state: C, steps: B, moodImpulse: gf(c, -i.moodCap, i.moodCap), footprints: d };
@@ -30410,7 +30447,9 @@ function WwA(e) {
   const ywGx = N0A(i.goals, n);
   i.goals = ywGx.goals;
   for (const C of ywGx.expired) ywGoalFp(e, C, C.deadline, false);
-  const g = i.life, I = I0A(g, KwA(e), e.sched(), s.life, A.rand);
+  const g = i.life, until = KwA(e), agenda = e.sched(), plan = ywSoulPlans(e,g.steppedAt,until);
+  const I = I0A(g,until,plan ? {...agenda,plan} : agenda,s.life,A.rand);
+  if (plan) e.visits=I.steps.filter(row=>row.visit).map(row=>row.visit);
   if (I.steps.length && globalThis.YWLivingSoul) I.state.trail = globalThis.YWLivingSoul.trail([...(g.trail || []), ...I.steps], I.state.steppedAt);
   i.life = I.state, e.lifeSteps = I.steps.length, I.moodImpulse !== 0 && e.impulses.push(I.moodImpulse), iAA(e, I.footprints, e.sched()), vwA(e, g, I.steps, e.sched()), RwA(e), I.steps.length && xwA(e), UwA(e), (e.fresh || a.steps > 0) && _wA(e), n - i.cursor >= r && (i.cursor = n);
 }
@@ -30444,7 +30483,14 @@ function qwA(e, A) {
   const a = vS(e.doc, n, { timeZone: i.data.timezone, likes: i.data.likes, latestDiaryDate: e.doc.seen.diaryDate }, s);
   e.doc = a;
   const r = JSON.stringify(a);
-  r !== A && P$(t, i.id, r, n);
+  if (e.visits?.length) {
+    t.db.tx(()=>{
+      const count=globalThis.YWAngel.recordVisits(e.angel,i.id,e.visits);
+      if (count!==e.visits.length)throw Error("活動或參與權限已更動，稍後重新核對");
+      P$(t,i.id,r,n);
+    });
+    t.bus.publish({type:"refresh",scope:"an:events"});
+  } else if (r!==A) P$(t,i.id,r,n);
   for (const g of e.impulses) Y3(t, i.id, { valence: g });
   Object.keys(e.drives).length && Y3(t, i.id, { drives: e.drives });
 }
@@ -33442,6 +33488,7 @@ function ywContactRole(e, id) {
 const ywContacting = new WeakMap();
 function ywReviewContacts(e, id) {
   globalThis.YWAngel?.review?.(e.db,id);
+  globalThis.YWAngel?.changedPermission?.(e.db,e.now().getTime(),id);
   ywReviewRinging(e,id);
   for (const t of ywBackgroundWriters.get(e.db)?.values()||[]) if (!id || t.id===id) t.current();
   for (const [actor,t] of ywMomentWriters.get(e.db)||[]) if ((!id || actor===id) && !ywMomentAuthor(e,actor)) t.abort();
@@ -39971,7 +40018,7 @@ async function Ul(e, A) {
     episodes: mayRecall && !A.crisis ? ywPMEpisodes(e,t.id) : "",
     unresolved: mayRecall ? ywMindLoops(e,i.id) : "", thread: mayRecall ? ywMindThread(e,t.id) : null,
     fixes: mayRecall && !A.crisis ? ywMindFixNote(e,i.id,rows) : "", careHints: t.type === "group" ? "" : CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock, localTime: uNA(e, i.id), facts: c && t.type === "direct" ? QJ(e, i.id) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
-${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAngel ? globalThis.YWAngel.ctxFor(e.db, i.id, e.now().getTime()) : "") + ywQuoteCtx(e, t, i, d, a, c && r === "chat" && !A.crisis && ({ ...iJ, ...i.data.alive ?? {} }).quote !== false) + (c && !A.crisis ? XkA(e, i.id, [...d].reverse().find((hA) => hA.sender === "user")?.content ?? "") : "") + (c && !A.crisis && !t.settings.chapterId ? mvA(e, i.id) : "") + (B ? `
+${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAngel ? globalThis.YWAngel.ctxFor(e.db, i.id, e.now().getTime(), ywEventBridge(e)) : "") + ywQuoteCtx(e, t, i, d, a, c && r === "chat" && !A.crisis && ({ ...iJ, ...i.data.alive ?? {} }).quote !== false) + (c && !A.crisis ? XkA(e, i.id, [...d].reverse().find((hA) => hA.sender === "user")?.content ?? "") : "") + (c && !A.crisis && !t.settings.chapterId ? mvA(e, i.id) : "") + (B ? `
 你手上的零錢：${i.wallet} 元` : "") + (B ? oRA(e, i.id) : "") + (B && c && !A.crisis && !contact ? Vi.actionNote(e, i, d.filter(h => h.sender === "user").at(-1)?.content || "") : "") + S + (b?.length ? `
 需要時可以使用工具（查天氣、記下重要的事、翻事件簿、待辦、換頭像、布置小家…），用完自然地接著聊，不要說「我呼叫了工具」。` : ""), J = [...d].reverse().find((hA) => hA.sender === "user"), R = J ? J.kind === "image" ? `${J.meta.caption ?? ""} [圖片]` : J.content : "", Y = { ...iJ, ...i.data.alive ?? {} }, O = e.data.tuning.alive, P = t.type === "direct" && r === "chat" && !A.crisis && !A.ywVisit, z = P && !A.directorNote && !!J;
   if (z && Y.react && J && (J.kind === "text" || J.kind === "voice") && !J.meta.reactions?.[i.id]) {
@@ -44619,7 +44666,19 @@ function ywSoulPulse(e) {
       catch (err) { console.warn("[soul] local step skipped",err?.name); }
       if (count>=6 || performance.now()>=until) return;
     }
-    if (rows.length<32) { q.after=""; q.next=at+300000; }
+    if (rows.length<32) {
+      q.after=""; q.next=at+300000;
+      const N=globalThis.YWAngel;
+      // 使用者沒有開啟社群分頁時，沿用既有低優先序佇列，最多每 15 分鐘檢查一次邀約。
+      if (N?.planInvitations && current(signal) && (!q.inviteAt || at>=q.inviteAt || q.inviteAt-at>900000) &&
+          e.db.getSetting("an:cfg",null)?.participate) {
+        q.inviteAt=at+900000;
+        N.migrate(e.db);
+        const D=ywEventBridge(e);
+        const made=e.db.tx(()=>N.planInvitations(D));
+        if (made && current(signal))e.bus.publish({type:"refresh",scope:"an:events"});
+      }
+    }
   };
   q.working=true;
   return tasks.run(work,{owner:e,key:"soul:local",priority:4,tag:"persona",disposable:true,timeout:20000})
@@ -47501,6 +47560,10 @@ function ywAnPermit(e, a, kind) {
   if (!a.mine) return true;
   const ch=ywMomentAuthor(e,a.id);
   if (!ch) return false;
+  if (kind==="event") {
+    if (!globalThis.YWAngel?.cfg(e.db).participate || ywAutoOff(ch,"share") || ywSoulPermission(e,ch)!=="running") return false;
+    if (pi(ch) && !QS("schedule",bg(e,ch,true,false).stage,true)) return false;
+  }
   if (kind==="library") {
     // 同意臨時查看手機不等於同意電台拿去做節目。
     if (!globalThis.YWAngel?.cfg(e.db).library || ch.data?.privacyLock?.phone || ac(e,a.id,"phone").locked ||
@@ -47543,11 +47606,8 @@ function ywAnPublicLife(e,id,since) {
 }
 function ywAnD(e) {
   ywSocDb(e);
-  const owner=ywSessionOwner(), epoch=Go(e);
   return {
-    db: e.db,
-    now: () => e.now().getTime(),
-    id: (p) => Ze(p),
+    ...ywEventBridge(e),
     cast: () => [...ywSocCast(e).values()].map((a) => {
       let likes = [];
       if (a.mine) {
@@ -47562,9 +47622,6 @@ function ywAnD(e) {
     }),
     me: () => ywSocMeInfo(e),
     awake: (a, t) => ywSocAwake(a, t),
-    current: () => epoch===Go(e) && owner===ywSessionOwner() && ywBurstCurrent(e),
-    canGenerate: () => !ywPaused(e),
-    allowed: (a,kind) => ywAnPermit(e,a,kind),
     schedule: (id) => ywAnSchedule(e,id),
     rels: () => {
       const out = e.db.all("SELECT a, b, description FROM relations").map((r) => ({ a: r.a, b: r.b, desc: r.description })), has = new Set(out.map((r) => `${r.a}|${r.b}`));
@@ -47659,7 +47716,9 @@ function ywAnApp(e) {
   t.get("/api/an/home", wrap((c, N, D) => c.json(N.home(D, { tab: c.req.query("tab") || "", beforeId:c.req.query("beforeId"), before: Number(c.req.query("before")) || 0 }))));
   t.post("/api/an/tick", wrap(async (c, N, D) => {
     const b = await body(c);
-    return c.json(await N.tick(D, { signal:c.req.raw.signal, force: b.force === true, sync: b.sync === true, syncOnly: b.syncOnly === true }));
+    const result=await N.tick(D,{signal:c.req.raw.signal,force:b.force===true,sync:b.sync===true,syncOnly:b.syncOnly===true});
+    if (result.decisions && D.current())A.bus.publish({type:"refresh",scope:"an:events"});
+    return c.json(result);
   }));
   // 動態、個人頁（author）、社群討論（community）共用游標：before＋beforeId 原樣交給 yw-angel.js 的 cursorOf 驗證，不合格回 400
   // as（配 author）：用別人的角度看（我的空間的訪客預覽「載入更早的」），規則是 yw-angel.js 的 allows／visFor
@@ -47736,6 +47795,10 @@ function ywAnApp(e) {
     const b = await body(c);
     return evOut(c, D.db.tx(() => N.reschedule(D, c.req.param("id"), b)));
   }));
+  t.post("/api/an/event/:id/checkin", wrap(async (c, N, D) => {
+    const b=await body(c);
+    return evOut(c,D.db.tx(()=>N.checkIn(D,c.req.param("id"),b)));
+  }));
   t.post("/api/an/event/:id/rsvp", wrap(async (c, N, D) => {
     const b = await body(c);
     return evOut(c, D.db.tx(() => N.rsvp(D, c.req.param("id"), b)));
@@ -47762,7 +47825,7 @@ function ywAnApp(e) {
     return r.error ? c.json({ error: r.error, field: r.field || "" }, r.status || 400) : c.json(r);
   }));
   t.get("/api/an/cfg", wrap((c, N, D) => (N.migrate(D.db), c.json(N.cfg(D.db)))));
-  t.post("/api/an/cfg", wrap(async (c, N, D) => (N.migrate(D.db), c.json(N.setCfg(D.db, await body(c))))));
+  t.post("/api/an/cfg", wrap(async (c, N, D) => (N.migrate(D.db), c.json(N.setCfg(D.db, await body(c), D.now())))));
   t.get("/api/an/export", wrap((c, N, D) => (c.header("content-disposition", `attachment; filename="angel-net-${new Date().toISOString().slice(0, 10)}.json"`), c.json(N.exportAll(D.db)))));
   return t;
 }

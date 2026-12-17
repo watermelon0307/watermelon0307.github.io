@@ -38,7 +38,7 @@ const retained={
   shortcuts:[shortcuts],'shortcuts-shell':[shortcuts],'shortcuts-outage':[shortcuts],
   'shortcuts-style-outage':[shortcuts],'device-style-outage':[],'weather-outage':[weather],
   'weather-bottle-outage':[bottle[0]],'weather-home-outage':[],
-  angel:[angel],'angel-outage':[angel],'club-outage':[angel],
+  angel:[angel],'angel-outage':[angel],'club-outage':[angel],'people-outage':[angel],
   workspace:[workspace],'workspace-shell':[workspace],'workspace-outage':[workspace],
   'workspace-style-outage':[workspace],'workspace-mood-outage':[workspace],'workspace-album-outage':[workspace],
   dream:[dream],'dream-outage':[dream],'dream-shell-outage':[],life:[life],phone:[phone],clock:[clock],'life-outage':[life],'phone-outage':[phone],'clock-outage':[clock],
@@ -53,7 +53,8 @@ const retained={
   'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
 };
 const outage={
-  'angel-outage':'os/angel/an-settings.js?v=20261217soul','club-outage':'os/angel/an-club.js?v=20261217bkm',
+  'people-outage':'os/angel/an-people.js?v=20261217visit1',
+  'angel-outage':'os/angel/an-settings.js?v=20261217visit1','club-outage':'os/angel/an-club.js?v=20261217visit1',
   'music-outage':'os/ost-page.js','music-style-outage':'os/skin/OST.css',
   'shortcuts-outage':'os/shortcuts-page.js','shortcuts-style-outage':'os/skin/Shortcuts.css',
   'device-style-outage':'os/skin/Device.css','weather-outage':weather,

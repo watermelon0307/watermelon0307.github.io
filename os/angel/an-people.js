@@ -15,6 +15,10 @@
   // 「最近」一列的文字：社群寫出名字；不認得的動作不顯示英文代號
   function logText(l) {
     var t = l.target, g = t && t.kind === 'community', note = l.note ? '：' + l.note : '';
+    if (l.act==='event_decision') return '社團表態（規則模擬）'+note;
+    if (l.act==='event_visit') return '參與活動（規則模擬）'+note;
+    if (l.act==='event_meet') return '與'+t.name+'共同參與（規則模擬）'+note;
+    if (l.act==='check_in') return '本人報到'+note;
     if (l.act === 'join' || l.act === 'leave') {
       var verb = l.act === 'join' ? '加入' : '退出';
       if (g) return verb + '社群「' + t.name + '」';

@@ -1723,7 +1723,7 @@ module.exports = async function (t) {
     t.ok(/home\?view=conversation/.test(src) && /conversationIntent\.send/.test(src), '「和 TA 聊天」走既有的聊天室入口');
     t.ok(/\/prof'/.test(src) && /t\.post\("\/api\/an\/account\/:id\/prof", wrap/.test(app) && /D\.db\.tx\(\(\) => N\.setProf\(D/.test(app), '設定路由寫入包在交易裡');
     t.ok(/\.an-pf-go \{[^}]*min-height: 64px/.test(css) && /\.an-sp-blk \.an-sec \.an-link \{[^}]*min-height: 44px/.test(css), '出口按鈕、編輯主頁至少 44px');
-    t.ok(/angel\/an-people\.js\?v=20261217prof/.test(html) && /angel\/an-core\.js\?v=20261217prof/.test(html) && /angel\/angel\.css\?v=20261217(?:prof|lp|lpe|lpf|fm|book|bkf)/.test(html), 'Angel.html 換了改到的三個檔的 ?v=');
+    t.ok(/angel\/an-people\.js\?v=20261217visit1/.test(html) && /angel\/an-core\.js\?v=20261217prof/.test(html) && /angel\/angel\.css\?v=20261217(?:prof|lp|lpe|lpf|fm|book|bkf)/.test(html), 'Angel.html 換了改到的三個檔的 ?v=');
   }
 
   // ---------- K2：社團活動（開始時間、真的表態、改期只通知一次、退社後不提醒） ----------
@@ -1987,7 +1987,7 @@ module.exports = async function (t) {
     t.ok(/genLabel/.test(src) && /AI 生成/.test(src) && /改期前/.test(src), '角色的表態標 AI 生成；改期前的另外標');
     t.ok(/\.an-ev-seg button \{[^}]*height: 44px/.test(css) && /\.an-field \.an-ev-at \{[^}]*min-height: 46px/.test(css), '表態按鈕 44px、時間欄 46px');
     t.ok(/t\.post\("\/api\/an\/event\/:id\/time", wrap[\s\S]{0,120}D\.db\.tx\(\(\) => N\.reschedule/.test(app) && /t\.post\("\/api\/an\/event\/:id\/rsvp", wrap[\s\S]{0,120}D\.db\.tx\(\(\) => N\.rsvp/.test(app) && /t\.get\("\/api\/an\/event\/:id"/.test(app), 'index.app.js 有三條路由，寫入包在交易裡');
-    t.ok(/an-club\.js\?v=20261217(?:evt|book|merge|bkm)/.test(html) && /angel\.css\?v=20261217(?:evt|lpe|lpf|book|bkf)/.test(html), 'Angel.html 的版本標籤換成 20261217evt（K3 之後是 20261217book）');
+    t.ok(/an-club\.js\?v=20261217visit1/.test(html) && /angel\.css\?v=20261217(?:evt|lpe|lpf|book|bkf)/.test(html), '活動分頁載入有出席功能的版本');
     t.ok(/type="datetime-local"/.test(gi) && /G\.newActivity = function/.test(gi) && /opOf\(a\)/.test(gi), '群活動：開始時間欄、改期通知帶每一版的 operationId');
     t.ok(/\(window\.GR\.newActivity \|\| startActivity\)\(\)/.test(fs.readFileSync(path.join(t.root, 'os/group.js'), 'utf8')), '群聊工具列的「群活動」也走有時間的版本');
   }
@@ -2200,7 +2200,7 @@ module.exports = async function (t) {
       t.ok(new RegExp(r.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + ', wrap\\(async[\\s\\S]{0,200}D\\.db\\.tx\\(').test(app), '路由包在交易裡：' + r);
     t.ok(/t\.post\("\/api\/an\/rooms\/:id\/book"[\s\S]{0,300}signal: c\.req\.raw\.signal/.test(app) && /angel_book: "ANGEL\.NET 讀書會"/.test(app), '請成員聊聊的請求取消會傳下去；用量頁有「ANGEL.NET 讀書會」');
     t.ok((rk3.match(/say\(D, /g) || []).length === 1 && /gen: 'ai', text: g1\.text, basis: \{ facts: g1\.facts \}/.test(rk3) && !/Math\.random|templates/.test(rk3), '讀書會只有一個寫入點（gen=ai＋basis），沒有範本句和亂數');
-    t.ok(/an-club\.js\?v=20261217(?:book|bkm)/.test(html) && /angel\.css\?v=20261217(?:book|bkf)/.test(html), 'Angel.html 改到的兩個檔換成 20261217book');
+    t.ok(/an-club\.js\?v=20261217visit1/.test(html) && /angel\.css\?v=20261217(?:book|bkf)/.test(html), '讀書會頁載入新版社團程式與既有樣式');
   }
 
   // ---------- K4b：舊版社團搬到新版（不刪舊功能） ----------
@@ -2396,7 +2396,7 @@ module.exports = async function (t) {
       t.ok((club.slice(club.indexOf('舊版社團搬到新版（K4b）')).match(/class="an-btn [^"]*"/g) || []).every((c) => /an-cl-b/.test(c)), '新版的按鈕都是 44px（an-cl-b）');
       const k4 = club.slice(club.indexOf('舊版社團搬到新版（K4b）')) + app.slice(app.indexOf('function ywV1Open'), app.indexOf('function XOA()'));
       t.ok(!/[他她]/.test(strs(k4).replace(/其他/g, '')), '新的文字沒有「他／她」');
-      t.ok(/an-club\.js\?v=20261217(?:evt|merge|bkm)/.test(fs.readFileSync(path.join(t.root, 'os/Angel.html'), 'utf8')), 'Angel.html 的 an-club.js 換了版本標籤');
+      t.ok(/an-club\.js\?v=20261217visit1/.test(fs.readFileSync(path.join(t.root, 'os/Angel.html'), 'utf8')), 'Angel.html 的 an-club.js 換了版本標籤');
     }
   }
 };

@@ -1,12 +1,13 @@
 // Disposable profile, simulated clock, loopback-only network, real IndexedDB + SQLite.
 import assert from 'node:assert/strict';
 import {localBrowser} from './browser-fixture.mjs';
-export async function withAngel(run,viewport) {
+export async function withAngel(run,viewport,prepare) {
   const {browser,page,base,srv}=await localBrowser(viewport);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if (/^\[angel2\]/.test(m.text())) errors.push(m.text().slice(0,200));});
   try {
+    if(prepare)await prepare(page);
     await page.addInitScript(()=>{
       if (window!==top) return;
       Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});

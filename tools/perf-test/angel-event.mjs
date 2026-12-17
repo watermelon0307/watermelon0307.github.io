@@ -38,7 +38,7 @@ export async function verifyEvents({p,api,f,shot}) {
   await f.click('#ansheet .an-ptabs button[data-tab=events]');
   const empty=await f.evaluate(()=>document.querySelector('#ansheet .an-ppanel[data-tab=events]').innerText);
   assert.match(empty,/還沒有活動/);
-  assert.match(empty,/你自己按的，和角色在活動貼文下真的寫的留言（AI 生成/,'照實說表態從哪裡來');
+  assert.match(empty,/表態來源分為本人、AI 生成留言和規則模擬/,'照實說表態從哪裡來');
   await ok(sheet,'活動分頁（空）');
   await snap('angel-event-empty');
 
@@ -70,11 +70,11 @@ export async function verifyEvents({p,api,f,shot}) {
     return {t:c.innerText,rows:[...c.querySelectorAll('.an-ev-p')].map(r=>({t:r.innerText,ai:!!r.querySelector('.an-gen'),stale:r.classList.contains('stale')})),
       pressed:[...c.querySelectorAll('[data-ev=rsvp][aria-pressed=true]')].map(b=>b.dataset.v),time:!!c.querySelector('[data-ev=time]')}; });
   let c1=await card();
-  assert.match(c1.t,/明晚河堤夜跑/); assert.match(c1.t,/19:30 開始/);
+  assert.match(c1.t,/明晚河堤夜跑/); assert.match(c1.t,/19:30 開始 · 60 分鐘 · 尚未開始/);
   assert.deepEqual(c1.pressed,['yes']);
   const ai=c1.rows.find(r=>/好啊，我帶水過去/.test(r.t));
   assert.ok(ai && ai.ai && /AI 生成/.test(ai.t) && /會到/.test(ai.t),'角色的表態標 AI 生成：'+JSON.stringify(c1.rows));
-  assert.ok(c1.rows.some(r=>/你自己按的/.test(r.t) && !r.ai),'你的表態不標 AI：'+JSON.stringify(c1.rows));
+  assert.ok(c1.rows.some(r=>/發起時預設/.test(r.t) && !r.ai),'你的表態不標 AI：'+JSON.stringify(c1.rows));
   assert.match(c1.t,/會到 2/); assert.match(c1.t,/還沒回覆 1/);
   await ok(sheet,'活動卡片');
   await f.evaluate(()=>document.querySelector('#ansheet .an-ppanel[data-tab=events] .an-ev').scrollIntoView({block:'start'}));

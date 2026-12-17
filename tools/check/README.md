@@ -68,6 +68,10 @@ node tools/relay-test/stream-reader.test.mjs # 首字等待、保活訊號、語
 node tools/relay-test/chat-burst.test.mjs # 重送「說完了」、不同資料庫、重疊批次、計時器與失敗復原
 ROOM_CASE=burst node tools/perf-test/chat-recovery.e2e.mjs # 手動連發、舊回執、封檔、刪除及兩次重開，核對等待數和操作按鈕
 PERF_ONLY=stream PERF_CPU=1 node tools/perf-test/perf.mjs # 在聊天室驗證斷線、逾時保留部分回覆、手動接續與過時寫入
+node tools/check/angel-events.test.mjs # 社團日期、時長、參與、關係、權限與讀取次數
+node tools/check/angel-events-guard.e2e.mjs # 交易中斷、撤回、恢復與背景邀約判斷
+node tools/check/angel-events.e2e.mjs # 手機社團表態、臨時改期、報到、重開存檔
+ANGEL_DESKTOP=1 node tools/check/angel-events.e2e.mjs # 桌面重跑同一流程
 node tools/check/angel-sharing.test.mjs # ANGEL.NET 生活分享、輪替、安靜時段與遲到的模型回覆
 node tools/check/angel-sharing.e2e.mjs # 開啟與撤回授權、活動類別與心情隱藏
 node tools/check/angel-revoke.e2e.mjs # 生成期間停用再恢復，原請求不得發布

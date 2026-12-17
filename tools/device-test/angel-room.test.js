@@ -52,7 +52,7 @@ module.exports = async function (t) {
     t.eq(tables(db), A.TABLES.slice().sort(), '13 張 an_* 表（含 an_rooms、an_room_msgs）');
     t.ok(db.getSetting('an:mig:base', null) && db.getSetting('an:mig:rooms', null), '設定裡有 an:mig:base、an:mig:rooms');
     t.eq(db.getSetting('an:schema', 0), 1, 'an:schema 照舊是 1（舊程式只看它）');
-    t.eq(X.migrations(db).map((m) => [m.name, m.done, m.present.length]), [['base', true, 11], ['clubs', true, 0], ['events', true, 1], ['books', true, 1], ['rooms', true, 2], ['fm', true, 1]], 'migrations() 回每一步的狀態（clubs 是 K1 的補欄位步驟，沒有自己的表；events 是 K2 的 an_rsvp）');
+    t.eq(X.migrations(db).map((m) => [m.name, m.done, m.present.length]), [['base', true, 11], ['clubs', true, 0], ['events', true, 1], ['books', true, 1], ['attendance', true, 1], ['rooms', true, 2], ['fm', true, 1]], 'migrations() 回每一步的狀態（clubs 是 K1 的補欄位步驟，沒有自己的表；events 是 K2 的 an_rsvp）');
     db.run("INSERT INTO an_rooms(id, kind, host, title, created_at) VALUES('rm_keep','chat','me','留著',1)");
     const at = db.getSetting('an:mig:rooms', {}).at;
     const spy = [], db2 = wrap(raw, spy);   // 新的包裝＝不走快取，真的再對一次
@@ -100,10 +100,10 @@ module.exports = async function (t) {
     db.setSetting('an:cfg', { freq: 'high' }); db.setSetting('other:key', 7);
     const ex = X.exportAll(db);
     t.ok(Array.isArray(ex.an_rooms) && ex.an_rooms.length === 1 && Array.isArray(ex.an_room_msgs), '回滾前先匯出：exportAll 帶 an_rooms、an_room_msgs');
-    t.eq(ex.migrations, ['base', 'clubs', 'events', 'books', 'rooms', 'fm'], '匯出也記下跑過哪些步驟');
+    t.eq(ex.migrations, ['base', 'clubs', 'events', 'books', 'attendance', 'rooms', 'fm'], '匯出也記下跑過哪些步驟');
     const r = X.rollbackStep(db, 'rooms');
     t.eq(r.dropped, ['an_rooms', 'an_room_msgs'], 'rollbackStep(rooms) 回報刪了哪兩張');
-    t.eq(tables(db), BASE.concat(['an_rsvp', 'an_books', 'an_shows']).sort(), '只剩 base 的 11 張、K2 的 an_rsvp 、K3 的 an_books 和電台步驟 fm 自己的 an_shows');
+    t.eq(tables(db), BASE.concat(['an_rsvp', 'an_books', 'an_visits', 'an_shows']).sort(), '只剩 base 的 11 張、K2 的 an_rsvp 、K3 的 an_books、出席的 an_visits 和電台步驟 fm 自己的 an_shows');
     t.eq(db.getSetting('an:mig:rooms', null), null, 'an:mig:rooms 刪了');
     t.ok(db.getSetting('an:mig:base', null), 'an:mig:base 還在');
     t.eq(cnt(db, 'SELECT COUNT(*) n FROM an_posts'), 1, '貼文還在');
@@ -113,7 +113,7 @@ module.exports = async function (t) {
     t.ok(Array.isArray(ex2.an_rooms) && ex2.an_rooms.length === 0, '程式還在的話，下次用到會重新建立（空的）');
     Y.create({ db, now: () => 5, id: (p) => p + 'x' }, { kind: 'chat', title: '再開一間' });
     const all = X.rollback(db);
-    t.eq(all.steps, ['fm', 'rooms', 'books', 'events', 'clubs', 'base'], '整個回滾倒著跑每一步');
+    t.eq(all.steps, ['fm', 'rooms', 'attendance', 'books', 'events', 'clubs', 'base'], '整個回滾倒著跑每一步');
     t.eq(tables(db), [], 'an_* 都刪了');
     t.eq(db.all("SELECT key FROM settings WHERE key LIKE 'an:%'").length, 0, 'an:* 設定（含 an:mig:*）都清掉');
     t.eq(db.getSetting('other:key', 0), 7, '其他設定還在');

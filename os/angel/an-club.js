@@ -101,7 +101,7 @@
     if (!id) { if (raw) AN.panel({ title: '社群', aside: true, key: 'comm:bad', body: AN.gone('bad') }); return; }
     var box = AN.panel({ title: '社群', aside: true, key: 'comm:' + id, body: AN.skel(2) }), seq = 0;
     function load() {
-      var my = ++seq;
+      var my = ++seq, version=eventVersion;
       return Promise.all([AN.api('/api/an/community/' + encodeURIComponent(id)), clubBook(id)]).then(function (res) {
         var c = res[0]; c.book = res[1];   // K3：這個社團是讀書會的話，連著那本書（章節、排程、你的進度）
         if (!box.isConnected || my !== seq) return;
@@ -110,6 +110,7 @@
         var on = box.querySelector('.an-ptabs [aria-selected="true"]'), st = box.scrollTop;
         box.innerHTML = pageHTML(c, on ? on.getAttribute('data-tab') : '');
         if (on) box.scrollTop = st;
+        watchEvents(box,c,load,version);
         bindEvents(box, c, function () { changed(); return box.isConnected ? load() : null; });
         if (c.book) bindBook(box, c, function () { changed(); return box.isConnected ? load() : null; });
         box.querySelectorAll('[data-op]').forEach(function (b) {
@@ -246,11 +247,52 @@
     var d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
     return isNaN(d.getTime()) ? null : d.getTime();
   }
+  // 只在活動分頁顯示時排下一個開始或結束時間。抽屜換層、縮小或關閉時撤掉計時器。
+  const eventPanels=new WeakMap();
+  let eventTimer, eventVersion=0, eventVisible=true, retired=false;
+  function refreshEvents() {
+    clearTimeout(eventTimer);
+    if (retired || !eventVisible || document.hidden) return;
+    const now=Date.now();
+    let next=Infinity;
+    for (const host of [AN.sheetEl,AN.aside]) {
+      if (!host || host.hidden)continue;
+      const box=host.querySelector('.an-sh-b'), job=eventPanels.get(box);
+      if (!job || job.busy || !box.querySelector('[data-tab="events"][aria-selected="true"]')) continue;
+      if (job.at>now && job.version===eventVersion) { next=Math.min(next,job.at); continue; }
+      job.busy=true;
+      const focus=document.activeElement, id=focus?.closest('[data-evid]')?.dataset.evid;
+      job.reload().then(()=>{
+        if (id && box.isConnected && document.activeElement===document.body) {
+          const article=Array.from(box.querySelectorAll('[data-evid]')).find(x=>x.dataset.evid===id);
+          article?.querySelector('button')?.focus({preventScroll:true});
+        }
+      });
+    }
+    if (Number.isFinite(next)) eventTimer=setTimeout(refreshEvents,Math.max(10,Math.min(2147483000,next-now+50)));
+  }
+  if (AN.W?.on)AN.W.on(ev=>{
+    if (ev?.type==='refresh' && (ev.scope==='an:events'||ev.scope==='all')) { ++eventVersion;refreshEvents(); }
+  });
+  if (AN.W?.onVisibility)AN.W.onVisibility(v=>{eventVisible=!!v;refreshEvents();});
+  if (AN.W?.onOwnerChange)AN.W.onOwnerChange(()=>{retired=true;clearTimeout(eventTimer);});
+  document.addEventListener('visibilitychange',refreshEvents);
+  window.addEventListener('pagehide',()=>clearTimeout(eventTimer));
+  window.addEventListener('pageshow',refreshEvents);
+  const eventObserver=new MutationObserver(refreshEvents);
+  for (const pane of [AN.sheetEl,AN.aside])if(pane)eventObserver.observe(pane,{childList:true,attributes:true,attributeFilter:['hidden']});
+  document.addEventListener('click',e=>{if(e.target.closest?.('[data-tab]'))queueMicrotask(refreshEvents);});
+  function watchEvents(box,c,reload,version) {
+    const at=Math.min(...(c.events||[]).map(e=>e.phase==='upcoming'?e.startsAt:e.phase==='running'?e.endsAt:Infinity));
+    eventPanels.set(box,{at:Number.isFinite(at)?Date.now()+Math.max(0,at-c.events[0].asOf):Infinity,reload,version});
+    refreshEvents();
+  }
   function genOff() {   // 成員為什麼現在不會回覆（照設定照實說）
     var cf = AN.S && AN.S.cfg;
     if (!cf) return '';
     if (cf.freq === 'off') return 'ANGEL.NET 的生成暫停中：成員現在不會回覆，恢復後才會。';
-    if (cf.ai === false) return '你關掉了模型：成員不會回覆，只會有你自己的表態。';
+    if (cf.participate) return '已開啟社團參與。獲准角色會在活動前一天內按自己的日程表態，規則模擬不使用模型。';
+    if (cf.ai === false) return '目前沒有開啟模型回覆和角色社團參與。';
     return '';
   }
   function countLine(e) {
@@ -258,24 +300,30 @@
     [['yes', '會到'], ['maybe', '還不確定'], ['no', '不能來'], ['said', '留言沒說來不來'], ['stale', '改期前的表態'], ['waiting', '還沒回覆']].forEach(function (x) { if (k[x[0]]) out.push(x[1] + ' ' + k[x[0]]); });
     return out.join(' · ');
   }
-  function rsvpRow(r) {
+  function rsvpRow(r,arrivals) {
     var me = r.who.id === 'me';
     return '<li class="an-ev-p' + (r.stale ? ' stale' : '') + '">' + AN.av(r.who, 32) + '<span class="an-rm"><b>' + esc(me ? '你' : r.who.name) + AN.badge(r.who) +
       '<span class="an-ev-st' + (r.state ? ' ' + r.state : '') + '">' + esc(r.stale ? '改期前：' + r.label : r.label) + '</span>' + (r.genLabel ? '<span class="an-gen an-cl-gen">' + esc(r.genLabel) + '</span>' : '') + '</b>' +
-      (r.text ? '<small>「' + esc(r.text) + '」</small>' : me && r.state ? '<small>你自己按的</small>' : '') + '</span></li>';
+      (arrivals.has(r.who.id) ? '<small>' + (me ? '你已報到' : '已到場 · 規則模擬') + '</small>' : '') +
+      (r.text ? '<small>「' + esc(r.text) + '」</small>' : me && r.state ? '<small>'+(r.organizerDefault ? '發起時預設' : '本人表態')+'</small>' : '') + '</span></li>';
   }
   function eventCard(c, e) {
-    var d = new Date(e.startsAt), mineCan = AN.LIVE && e.mine && !e.started && !c.archived, my = e.my && !e.my.stale ? e.my.state : '';
+    const attendance=e.attendance||{}, arrivals=new Set((attendance.people||[]).map(p=>p.id));
+    var d = new Date(e.startsAt), mineCan = AN.LIVE && e.member && e.mine && !e.started && !c.archived, my = e.my && !e.my.stale ? e.my.state : '';
     var h = '<article class="an-card an-ev' + (e.started ? ' past' : '') + '" data-evid="' + esc(e.id) + '">' +
       '<div class="an-ev-h"><span class="an-ev-day" aria-hidden="true"><small>' + (d.getMonth() + 1) + ' 月</small><b>' + d.getDate() + '</b><small>週' + WD.charAt(d.getDay()) + '</small></span>' +
-      '<span class="an-ev-t"><b>' + esc(e.title) + '</b><small>' + svg(CLOCK) + esc(e.when + (e.started ? ' · 已經開始' : ' 開始')) + '</small>' +
+      '<span class="an-ev-t"><b>' + esc(e.title) + '</b><small>' + svg(CLOCK) + esc(e.when + ' 開始 · ' + e.durationMin + ' 分鐘 · ' + e.phaseLabel) + '</small>' +
       (e.ver > 1 ? '<small class="an-ev-v">改過時間（第 ' + e.ver + ' 版）' + (e.notice ? '：改期通知送到 ' + e.notice.told + '／' + e.notice.of + ' 位成員' : '') + '</small>' : '') + '</span></div>' +
       (e.body && e.body !== e.title ? '<p class="an-ev-body">' + esc(e.body) + '</p>' : '') +
       '<p class="an-ev-sum">' + esc(countLine(e) || '還沒有人回覆') + '</p>';
     if (AN.LIVE && !e.started && !c.archived && e.member) h += '<div class="an-field an-ev-my"><span id="an-evm-' + esc(e.id) + '">你的表態</span><div class="an-seg an-ev-seg" role="group" aria-labelledby="an-evm-' + esc(e.id) + '">' +
       RS.map(function (x) { return '<button type="button" data-ev="rsvp" data-v="' + x[0] + '" aria-pressed="' + (my === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       (e.my && e.my.stale ? '<p class="an-hint">活動改過時間：你之前的表態是改期前的，按一下新的。</p>' : '') + '</div>';
-    h += '<ul class="an-ev-ps" aria-label="成員的表態">' + e.rsvps.map(rsvpRow).join('') + '</ul>';
+    if (e.started && !c.archived && e.member)
+      h+='<p class="an-ev-sum" aria-live="polite">實際報到 ' + arrivals.size + ' 人 · 角色共同參與 ' + (attendance.pairs||0) + ' 組</p>';
+    if (AN.LIVE && attendance.canCheckIn)
+      h+='<button type="button" class="an-btn sm an-cl-b" data-ev="checkin">本人報到</button>';
+    h += '<ul class="an-ev-ps" aria-label="成員的表態">' + e.rsvps.map(r=>rsvpRow(r,arrivals)).join('') + '</ul>';
     h += '<div class="an-btns an-ev-acts">' + (e.post ? '<button type="button" class="an-btn ghost sm an-cl-b" data-a="open" data-id="' + esc(e.post) + '">' + svg(IC.news) + '活動貼文和留言</button>' : '') +
       (mineCan ? '<button type="button" class="an-btn ghost sm an-cl-b" data-ev="time">' + svg(CLOCK) + '改時間</button><button type="button" class="an-btn danger sm an-cl-b" data-ev="cancel">取消活動</button>' : '') + '</div>';
     return h + '</article>';
@@ -283,7 +331,7 @@
   function eventsHTML(c) {
     var list = c.events || [], up = list.filter(function (e) { return !e.started; }), past = list.filter(function (e) { return e.started; }), off = genOff();
     var add = AN.LIVE && c.canEvent ? '<button type="button" class="an-btn sm an-cl-b" data-ev="new">' + svg(CAL) + '發起活動</button>' : '';
-    var how = '<p class="an-hint an-ptip">成員的表態只有兩種：你自己按的，和角色在活動貼文下真的寫的留言（AI 生成，開始前三天內才會回）。改期通知、開始前兩小時的提醒在你打開 ANGEL.NET 時送出；有開始時間的活動也會排進「設定 › 待辦與行事曆」。</p>' +
+    var how = '<p class="an-hint an-ptip">表態來源分為本人、AI 生成留言和規則模擬。「會到」是事前表態。活動開始後可本人報到，角色出席會標示為規則模擬。活動會同步到「待辦與行事曆」。</p>' +
       (off ? '<p class="an-hint">' + esc(off) + '</p>' : '');
     if (!list.length) return AN.empty('還沒有活動', c.archived ? '封存前沒有人在這裡發起活動。' : c.canEvent ? '定一個時間，邀社團成員一起。成員會在活動貼文下回覆要不要來（AI 生成）。' : '加入後就能在這裡發起活動。', add) + (c.canEvent ? how : '');
     return (add ? '<div class="an-btns">' + add + '</div>' : '') + how +
@@ -298,6 +346,14 @@
         if (op === 'new') { openEventEditor(c, null, reload); return; }
         if (!e) return;
         if (op === 'time') { openEventEditor(c, e, reload); return; }
+        if (op === 'checkin') {
+          if (b.disabled) return;
+          b.disabled=true;
+          AN.api('/api/an/event/'+encodeURIComponent(e.id)+'/checkin',{ver:e.ver}).then(function() {
+            AN.toast('你已報到');reload();
+          }).catch(function(er){AN.toast(AN.why(er));reload();});
+          return;
+        }
         if (op === 'rsvp') {
           var v = b.getAttribute('data-v');
           if (b.getAttribute('aria-pressed') === 'true') return;
@@ -325,9 +381,11 @@
     box.innerHTML = (e ? '<p class="an-bio">「' + esc(e.title) + '」現在是 ' + esc(e.when) + '。</p>' :
       '<div class="an-field"><label for="an-ev-n">活動名稱</label><input id="an-ev-n" maxlength="40" autocomplete="off" data-focus placeholder="例如：週六晚上去河堤散步"><span class="an-count" data-nc aria-live="polite"></span></div>') +
       '<div class="an-field"><label for="an-ev-at">開始時間</label><input id="an-ev-at" type="datetime-local" class="an-ev-at" min="' + min + '"' + (e ? ' data-focus value="' + esc(localVal(e.startsAt)) + '"' : '') + '></div>' +
+      (e ? '' : '<div class="an-field"><label for="an-ev-length">活動長度</label><select id="an-ev-length" class="an-ev-at">'+
+        [30,60,90,120,180].map(n=>'<option value="'+n+'"'+(n===60?' selected':'')+'>'+n+' 分鐘</option>').join('')+'</select></div>')+
       (e ? '' : '<div class="an-field"><label for="an-ev-d">說明（選填）</label><textarea id="an-ev-d" class="an-cl-about" maxlength="200" rows="3" placeholder="地點、要帶什麼、想找誰一起"></textarea><span class="an-count" data-dc aria-live="polite"></span></div>') +
       '<p class="an-hint">' + (e ? '改了之後，每位成員只會收到最新時間的一則通知；改期前的表態會標成「改期前」，成員會照新的時間重新回覆（AI 生成）。'
-        : '活動貼文會發在「' + esc(c.name) + '」的討論裡，城市新聞也會報導（活動一律公開）。名稱、時間和說明會交給模型，讓成員回覆要不要來（AI 生成）。') + '</p>' +
+        : '活動貼文會發在「' + esc(c.name) + '」的討論裡，城市新聞也會報導（活動一律公開）。開啟模型回覆時，模型可能讀取名稱、時間和說明。規則模擬不產生留言。') + '</p>' +
       '<p class="an-sp-err" data-err role="alert" hidden></p><div class="an-btns"><button type="button" class="an-btn wide an-cl-b" data-save>' + (e ? '儲存新的時間' : '發起活動') + '</button></div>';
     var nIn = box.querySelector('#an-ev-n'), atIn = box.querySelector('#an-ev-at'), dIn = box.querySelector('#an-ev-d'), save = box.querySelector('[data-save]'), err = box.querySelector('[data-err]');
     function showErr(m, el) { err.textContent = m || ''; err.hidden = !m; if (el) try { el.focus(); } catch (x) { /* 略過 */ } }
@@ -346,7 +404,7 @@
       if (e && at === e.startsAt) { showErr('時間沒有變', atIn); return; }
       sending = true; paint();
       var req = e ? AN.api('/api/an/event/' + encodeURIComponent(e.id) + '/time', { startsAt: at, ver: e.ver })
-        : AN.api('/api/an/post', { event: true, community: c.id, title: nIn.value.trim(), text: (dIn.value.trim() || nIn.value.trim()), startsAt: at, vis: 'public', operationId: op });
+        : AN.api('/api/an/post', { event: true, community: c.id, title: nIn.value.trim(), text: (dIn.value.trim() || nIn.value.trim()), startsAt: at, durationMin:Number(box.querySelector('#an-ev-length').value), vis: 'public', operationId: op });
       req.then(function (r) {
         sending = false;
         if (box.isConnected) AN.closeSheet();
