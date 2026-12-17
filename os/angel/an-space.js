@@ -276,7 +276,7 @@
       '<button type="button" data-op="pv" data-as="friends" aria-pressed="' + (pv.as === 'friends') + '">熟人</button>' +
       '<button type="button" data-op="pick" aria-pressed="' + !PV_WHO[pv.as] + '"><span>' + esc(!PV_WHO[pv.as] && name ? name : '指定角色') + '</span>' + svg(AN.IC.chev) + '</button></div></div>';
   }
-  var CHAT_TXT = { 'event-mine': '你發起的活動「{}」', 'event-in': 'TA 參加的：{}', 'event-friend': 'TA 熟人的消息：{}', 'my-post': '你的貼文「{}」', 'own-post': 'TA 自己發的「{}」' };
+  var CHAT_TXT = { 'event-mine': '你發起的活動「{}」', 'event-in': 'TA 參加的：{}', 'event-friend': 'TA 熟人的消息：{}', 'my-post': '你的貼文「{}」', 'own-post': 'TA 自己發的「{}」', 'club': 'TA 最近參與的社群：在{}' };
   function chatHTML(r) {
     var c = r.chat;
     if (!c) return '';

@@ -1084,6 +1084,212 @@ module.exports = async function (t) {
     t.ok(html.indexOf('angel/an-people.js') < html.indexOf('angel/an-space.js') && html.indexOf('angel/an-space.js') < html.indexOf('angel/an-main.js'), 'Angel.html 依序載入 an-people.js → an-space.js → an-main.js');
   }
 
+  // ---------- N8：格子的優先序與每天上限、回覆你的留言、社團討論串由成員回、聊天記得社團 ----------
+  // 每次都給不一樣的句子（不然會被「跟最近的句子太像」擋掉）：從一大串字裡用固定的亂數挑
+  function mkVaried() {
+    const pool = Array.from('山海雲霧燈橋巷貓狗茶書紙筆窗門鐘月星花草樹葉河岸船帆沙石鹽糖鍋碗盤刀線針布鞋帽傘雨雪冰火煙光影聲琴鼓弦歌舞畫框牆磚瓦屋頂樓梯車站票路口市場麵包米豆菜果桃梨杏梅竹松柏蘭菊荷柳鳥魚蝦蟹貝珠玉金銀銅鐵錫鏡盒箱櫃桌椅床枕被毯');
+    let seed = 7, u = 0;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const line = () => Array.from({ length: 14 }, () => pool[Math.floor(rnd() * pool.length)]).join('');
+    return mkLlm((s, w) => w + '：' + line() + (++u));
+  }
+  const st8 = (D) => D.db.getSetting('an:st', {});
+
+  t.section('N8 格子：優先序（回覆你＞社團討論串＞一般發文＞留言）、每一種一天有上限、外掛種類只要登記');
+  {
+    const kinds = A.slotKinds();
+    t.eq(kinds.map((k) => k.name), ['reply_me', 'reply_comment', 'thread', 'quote', 'post', 'comment'], '內建種類照優先序排');
+    t.ok(kinds.every((k, i) => !i || kinds[i - 1].prio >= k.prio) && kinds.every((k) => k.builtin && k.dailyCap > 0), '優先序由高到低、每一種都有每天上限');
+    t.ok(A.slotKind('thread').perTick === 1, '社團討論串一次 tick 最多一串');
+    let threw = 0;
+    for (const bad of [['Bad Name', { prio: 1, dailyCap: 1, plan() {} }], ['zz_noplan', { prio: 1, dailyCap: 1 }], ['zz_cap', { prio: 1, dailyCap: 1.5, plan() {} }], ['reply_me', { prio: 1, dailyCap: 1, plan() {} }]]) {
+      try { A.slotKind(bad[0], bad[1]); } catch (e) { threw++; }
+    }
+    t.eq(threw, 4, '名字不合格、沒有 plan、上限不是整數、和內建撞名都拒絕');
+    A.slotKind('reply_me', null);
+    t.ok(A.slotKind('reply_me'), '內建種類拿不掉');
+
+    // 外掛一種：優先序最高、一天 2 格、一次 1 格；寫入交給自己的 put
+    const wrote = [];
+    A.slotKind('zz_test', { prio: 999, dailyCap: 2, perTick: 1, label: '測試', plan(D, h) { for (let i = 0; i < 3; i++) h.push({ who: ['c_a'], max: 30, desc: '測試格子' + i, facts: ['測試'] }); }, put(D, x) { wrote.push(x.lines[0].text); return true; } });
+    t.eq(A.slotKinds()[0].name, 'zz_test', '登記後照優先序排到最前面');
+    const llm = mkVaried();
+    const D = mkD({ llm });
+    A.setCfg(D.db, { freq: 'high' });
+    const perPrompt = [];
+    for (let i = 0; i < 6; i++) {
+      D.set(T0 + i * 16 * 6e4);
+      const r = await A.tick(D);
+      if (i === 0) t.ok(r.kinds && r.kinds.zz_test === 1, 'tick 的回應帶這次每一種寫成了幾格（' + JSON.stringify(r.kinds) + '）');
+    }
+    llm.calls.forEach((c) => perPrompt.push((c.system.match(/測試格子/g) || []).length));
+    t.ok(perPrompt.every((n) => n <= 1), '一次 tick 最多一格（perTick）：' + perPrompt.join(','));
+    t.eq(wrote.length, 2, '一天最多寫成 2 格（dailyCap），之後的 tick 不再排');
+    t.eq(st8(D).slots.zz_test, 2, '今天寫成幾格記在 an:st.slots');
+    const caps = Object.fromEntries(A.slotKinds().map((k) => [k.name, k.dailyCap]));
+    t.ok(Object.entries(st8(D).slots).every(([k, n]) => n <= caps[k]), '每一種都沒超過自己的上限：' + JSON.stringify(st8(D).slots));
+    D.set(T0 + 864e5 + 6e4);
+    await A.tick(D);
+    t.eq(wrote.length, 3, '隔天歸零，又可以寫');
+    A.slotKind('zz_test', null);
+    t.ok(!A.slotKind('zz_test') && !A.slotKinds().some((k) => k.name === 'zz_test'), '外掛種類可以拿掉（功能關掉時）');
+    // 外掛種類的 plan 出錯：只略過那一種，其他照排
+    A.slotKind('zz_boom', { prio: 500, dailyCap: 1, plan() { throw new Error('壞掉了'); } });
+    const D2 = mkD({ llm: mkVaried() });
+    A.write(D2, { text: '今天整理了相機', vis: 'public' });
+    const r2 = await A.tick(D2);
+    A.slotKind('zz_boom', null);
+    t.ok(r2.asked >= 1 && r2.slotErr && /zz_boom/.test(r2.slotErr[0]), '外掛的 plan 拋錯只略過那一種（' + JSON.stringify(r2.slotErr) + '）');
+  }
+  {
+    // 內建種類：今天已經到上限的就不排；排出來的格子照優先序
+    const D = mkD();
+    A.sync(D);
+    D.db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES('np1','npc:lin','post','店裡換了新的豆子，酸味比較明亮','ai','{}','public',?)", T0 - 6e4);
+    A.comment(D, 'np1', { text: '下次想去喝喝看' });
+    A.write(D, { text: '今天去看了海', vis: 'public' });
+    const acc = A.lib.accounts(D.db), b = A.lib.blocks(D.db), c = A.cfg(D.db);
+    const sched = [{ id: 'c_a', act: '在暗房沖洗底片' }, { id: 'c_b', act: '練團' }];
+    const plan = (day) => A._.planSlots(D, { acc, b, cfg: c, spread: [], sched, day });
+    const all = plan({});
+    const prio = Object.fromEntries(A.slotKinds().map((k) => [k.name, k.prio]));
+    t.ok(all.length > 3 && all.every((s, i) => !i || prio[all[i - 1].kind] >= prio[s.kind]), '排出來的格子照優先序：' + all.map((s) => s.kind).join('→'));
+    t.ok(all.some((s) => s.kind === 'reply_comment') && all.some((s) => s.kind === 'thread'), '有回你留言的格子、有社團討論串');
+    const capped = plan({ reply_comment: A.slotKind('reply_comment').dailyCap, thread: A.slotKind('thread').dailyCap, reply_me: A.slotKind('reply_me').dailyCap - 1 });
+    t.ok(!capped.some((s) => s.kind === 'reply_comment' || s.kind === 'thread'), '今天已經到上限的種類不排');
+    t.eq(capped.filter((s) => s.kind === 'reply_me').length, 1, '只剩 1 格額度的種類最多排 1 格');
+    t.ok(all.length <= A.SLOTS && capped.length <= A.SLOTS, '一次最多 ' + A.SLOTS + ' 格');
+    t.eq(D.db.all('SELECT last_thread FROM an_communities').map((r) => r.last_thread), [0, 0], '排格子不寫資料庫（last_thread 等真的寫成才更新）');
+  }
+
+  t.section('N8 回覆你的留言：你在角色貼文下的留言會有人回（看得到那則的人、每則最多一次、封鎖靜音和暫停都照規則）');
+  {
+    const llm = mkVaried();
+    const D = mkD({ llm });
+    A.sync(D);
+    D.db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES('lp','npc:lin','post','店裡換了新的豆子，酸味比較明亮','ai','{}','public',?)", T0 - 6e4);
+    const mine = A.comment(D, 'lp', { text: '下次想去喝喝看 https://example.com/menu' }).id;
+    const r = await A.tick(D);
+    const rep = D.db.all("SELECT * FROM an_comments WHERE post = 'lp' AND gen = 'ai' AND reply_to = ?", mine);
+    t.eq(rep.map((c) => c.author), ['npc:lin'], '貼文的作者（林叔）回了你的留言（reply_to 指到你的留言）');
+    t.ok(r.kinds && r.kinds.reply_comment === 1, '這次寫成一格「回覆你的留言」');
+    const sys = llm.calls[0].system;
+    t.ok(/回覆使用者在自己貼文下的留言/.test(sys) && /下次想去喝喝看/.test(sys) && !/example\.com/.test(sys), '提示詞帶你的留言（網址換掉）');
+    const th = A.post(D, 'lp').thread.find((c) => c.replyTo === mine);
+    t.ok(th && th.genLabel === 'AI 生成' && th.author.id === 'npc:lin', '畫面上這則回覆標「AI 生成」、寫「回覆」你');
+    t.ok(D.db.get("SELECT 1 AS x FROM an_notes WHERE kind = 'comment' AND actor = 'npc:lin' AND post = 'lp'"), '通知你：有人回了你的留言');
+    D.set(T0 + 31 * 6e4); await A.tick(D);
+    D.set(T0 + 62 * 6e4); await A.tick(D);
+    t.eq(cnt(D.db, "SELECT COUNT(*) n FROM an_comments WHERE reply_to = ? AND gen = 'ai'", mine), 1, '同一則留言最多回一次');
+  }
+  {
+    // 回某位角色的留言：TA 看不到那則（熟人可見、沒有互相追蹤）→ 不由 TA 回，改由看得到的作者回
+    const llm = mkVaried();
+    const D = mkD({ llm });
+    A.sync(D);
+    D.db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES('fp','c_b','post','新歌的鼓點改好了','ai','{}','friends',?)", T0 - 6e4);
+    D.db.run("INSERT INTO an_comments(id, post, author, text, gen, created_at) VALUES('xc','fp','official_xiatang','節奏很好聽','ai',?)", T0 - 5e4);
+    t.ok(!A.seenBy(D.db, D.db.get("SELECT * FROM an_posts WHERE id = 'fp'"), 'official_xiatang', D.now()), '前提：夏棠看不到沈霖的熟人貼文');
+    const mine = A.comment(D, 'fp', { text: '我也覺得副歌很好聽', replyTo: 'xc' }).id;
+    await A.tick(D);
+    const rep = D.db.all("SELECT author FROM an_comments WHERE reply_to = ? AND gen = 'ai'", mine).map((r) => r.author);
+    t.eq(rep, ['c_b'], '看不到貼文的夏棠不回；由看得到的作者沈霖回');
+  }
+  {
+    // 你回的是某位角色的留言、TA 看得到 → 由 TA 回
+    const D = mkD({ llm: mkVaried() });
+    A.sync(D);
+    D.db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES('pp','c_b','post','今天在地下室練到很晚','ai','{}','public',?)", T0 - 6e4);
+    D.db.run("INSERT INTO an_comments(id, post, author, text, gen, created_at) VALUES('ac0','pp','c_a','又吵到樓上了吧','ai',?)", T0 - 5e4);
+    const mine = A.comment(D, 'pp', { text: '江嶼你也太直接了', replyTo: 'ac0' }).id;
+    await A.tick(D);
+    t.eq(D.db.all("SELECT author FROM an_comments WHERE reply_to = ? AND gen = 'ai'", mine).map((r) => r.author), ['c_a'], '你回江嶼的留言 → 江嶼回你');
+  }
+  {
+    // 靜音、封鎖的作者不回；很難受的留言不拿去接話；暫停時什麼都不寫
+    const D = mkD({ llm: mkVaried() });
+    A.sync(D);
+    D.db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES('lp','npc:lin','post','店裡換了新的豆子','ai','{}','public',?)", T0 - 6e4);
+    D.db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES('cp','c_a','post','暗房的燈又壞了','ai','{}','public',?)", T0 - 6e4);
+    const m1 = A.comment(D, 'lp', { text: '想去喝喝看' }).id;
+    const m2 = A.comment(D, 'cp', { text: '我真的不想活了' }).id;
+    A.block(D, 'npc:lin', 'mute');
+    A.setCfg(D.db, { freq: 'off' });
+    const r0 = await A.tick(D);
+    t.ok(r0.paused && cnt(D.db, "SELECT COUNT(*) n FROM an_comments WHERE gen = 'ai'") === 0, '暫停（一鍵暫停所有自主活動也是設成這個）：一則都不回');
+    A.setCfg(D.db, { freq: 'normal' });
+    await A.tick(D);
+    t.eq(cnt(D.db, "SELECT COUNT(*) n FROM an_comments WHERE reply_to = ? AND gen = 'ai'", m1), 0, '靜音的作者不回你');
+    t.eq(cnt(D.db, "SELECT COUNT(*) n FROM an_comments WHERE reply_to = ? AND gen = 'ai'", m2), 0, '很難受的留言不拿去給角色接話');
+  }
+
+  t.section('N8 社團討論串：成員依熟悉度接話；模型失敗或沒寫成時 last_thread 不變；你在社團的貼文由成員回');
+  {
+    let mode = 'fail';
+    const good = mkVaried();
+    const llm = { calls: [], stream: async (req) => { llm.calls.push(req); if (mode === 'fail') throw new Error('network down'); if (mode === 'empty') return '{}'; return good.stream(req); } };
+    const D = mkD({ llm });
+    A.sync(D);
+    // 攝影同好多兩位成員；沈霖最熟江嶼（0.9），夏棠 0.6、林叔 0.2
+    D.db.run("INSERT INTO an_members(community, account, how, created_at) VALUES('cm_photo','c_b','auto',?),('cm_photo','npc:lin','auto',?)", T0, T0);
+    D.db.run("INSERT OR REPLACE INTO an_ties(a,b,follow,fam,updated_at) VALUES('c_b','c_a',1,0.9,?),('npc:lin','c_a',1,0.2,?)", T0, T0);
+    D.db.run("UPDATE an_communities SET last_thread = ? WHERE id = 'cm_coffee'", T0);   // 只讓攝影同好排到
+    const r = await A.tick(D);
+    t.ok(r.err && /network down/.test(r.err) && /主題社群「攝影同好」/.test(llm.calls[0].system), '前提：這次排了攝影同好的討論串，模型失敗');
+    t.eq(D.db.get("SELECT last_thread FROM an_communities WHERE id = 'cm_photo'").last_thread, 0, '模型失敗：last_thread 不變（不會白等 24 小時）');
+    mode = 'empty';
+    D.set(T0 + 6e4); await A.tick(D, { force: true });
+    t.eq(D.db.get("SELECT last_thread FROM an_communities WHERE id = 'cm_photo'").last_thread, 0, '模型回了但沒寫成（格子被丟掉）：last_thread 也不變');
+    mode = 'ok';
+    D.set(T0 + 2 * 6e4); const r3 = await A.tick(D, { force: true });
+    const tp = D.db.get("SELECT * FROM an_posts WHERE community = 'cm_photo' AND gen = 'ai'");
+    t.ok(tp && r3.kinds && r3.kinds.thread === 1, '寫成了一串');
+    t.eq(D.db.get("SELECT last_thread FROM an_communities WHERE id = 'cm_photo'").last_thread, T0 + 2 * 6e4, '寫成了才把 last_thread 記成現在');
+    const re = D.db.all('SELECT author FROM an_comments WHERE post = ?', tp.id).map((x) => x.author);
+    const mem = D.db.all("SELECT account FROM an_members WHERE community = 'cm_photo'").map((x) => x.account);
+    t.ok([tp.author].concat(re).every((x) => mem.includes(x)), '開頭和接話的都是社團成員');
+    t.eq([tp.author, re[0]], ['c_a', 'c_b'], '接話的是最熟開頭那位的成員（沈霖 0.9，不是排在前面的夏棠）');
+    // 聊天記得社團：江嶼開過串、沈霖接過話
+    const ca = A.ctxLines(D.db, 'c_a', T0 + 3 * 6e4), cb = A.ctxLines(D.db, 'c_b', T0 + 3 * 6e4);
+    t.ok(ca.items.some((x) => x.kind === 'club' && x.name === '攝影同好') && cb.items.some((x) => x.kind === 'club' && x.community === 'cm_photo'), '開過串的、接過話的，聊天近況都有「最近參與的社團」');
+    const cf = A.ctxFor(D.db, 'c_b', T0 + 3 * 6e4);
+    t.ok(/你最近參與的 ANGEL\.NET 社團：在「攝影同好」說過：「/.test(cf), 'ctxFor 寫成一行：' + cf.replace(/\n/g, ' / '));
+    t.ok(!ca.items.some((x) => x.kind === 'own-post'), '「最近參與的社團」和「TA 自己發的」合成同一行（有社團就不再另列）');
+    t.eq(A.ctxLines(D.db, 'npc:lin', T0 + 3 * 6e4).items.filter((x) => x.kind === 'club').length, 0, '沒在社團說過話的角色沒有這一行');
+    t.eq(A.ctxLines(D.db, 'c_a', T0 + 3 * 6e4 + 3 * 864e5).items.filter((x) => x.kind === 'club').length, 0, '超過 48 小時就不帶');
+    // 隔天：換最久沒在這裡開串的成員開頭
+    D.db.run("UPDATE an_communities SET last_thread = ? WHERE id = 'cm_coffee'", T0 + 864e5);
+    D.set(T0 + 864e5 + 3 * 6e4); await A.tick(D);
+    const t2 = D.db.get("SELECT * FROM an_posts WHERE community = 'cm_photo' AND gen = 'ai' AND id <> ? ORDER BY created_at DESC LIMIT 1", tp.id);
+    t.ok(t2 && t2.author !== 'c_a' && mem.includes(t2.author), '隔天換別的成員開頭（' + (t2 && t2.author) + '）');
+    A.setCfg(D.db, { ctx: false });
+    t.eq(A.ctxFor(D.db, 'c_b', T0 + 3 * 6e4), '', '關掉「讓角色在聊天時知道」就不帶');
+  }
+  {
+    // 最多還是三行：兩則活動＋你的貼文＋社團
+    const D = mkD();
+    A.sync(D);
+    D.db.run("INSERT INTO an_posts(id, author, kind, text, community, gen, basis, vis, created_at) VALUES('tp','c_a','post','底片的顆粒感怎麼留','cm_photo','ai','{}','public',?)", T0 - 6e4);
+    for (const [id, ti] of [['e1', '霧港組隊'], ['e2', '海堤探險']]) D.db.run("INSERT INTO an_events(id, title, body, src, actors, spread, created_at) VALUES(?,?,'平安回來了','world','[\"c_a\"]',1,?)", id, ti, T0 - 6e4);
+    A.write(D, { text: '今天去看了海', vis: 'public' });
+    const lines = A.ctxLines(D.db, 'c_a', D.now()).items;
+    t.ok(lines.length === 3 && (A.ctxFor(D.db, 'c_a', D.now()).match(/\n- /g) || []).length === 3, '聊天近況總共還是最多三行（' + lines.map((x) => x.kind).join('、') + '）');
+    const D2 = mkD(); A.sync(D2);
+    D2.db.run("INSERT INTO an_posts(id, author, kind, text, community, gen, basis, vis, created_at) VALUES('tp','c_a','post','底片的顆粒感怎麼留','cm_photo','ai','{}','public',?)", T0 - 6e4);
+    t.eq(A.ctxLines(D2.db, 'c_a', D2.now()).items.map((x) => x.kind), ['club'], '沒有別的事時就是「最近參與的社團」一行');
+  }
+  {
+    // 你在社團發的貼文：由那個社團的成員回（不是追蹤你的其他角色）
+    const D = mkD({ llm: mkVaried() });
+    A.sync(D);
+    A.join(D, 'cm_photo', true);
+    const id = A.write(D, { text: '有人推薦適合夜景的鏡頭嗎', vis: 'public', community: 'cm_photo' }).id;
+    const r = await A.tick(D);
+    const re = D.db.all("SELECT author FROM an_comments WHERE post = ? AND gen = 'ai'", id).map((x) => x.author);
+    t.ok(re.length >= 1 && re.every((x) => ['c_a', 'official_xiatang'].includes(x)) && !re.includes('c_b'), '只有攝影同好的成員回（' + re.join('、') + '），追蹤你但不是成員的沈霖不回');
+    t.ok(r.kinds && r.kinds.reply_me >= 1, '算在「回覆你」');
+  }
+
   t.section('匯出與回滾：只動 an_* 和 an:*');
   {
     const D = mkD();
