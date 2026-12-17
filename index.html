@@ -328,6 +328,8 @@
   <body>
     <div id="boot"><div><div class="logo">餘溫</div><div>載入中…</div><noscript><div class="boot-msg">這裡不能執行程式。請用 Chrome、Edge 或 Safari 直接打開這個檔案。</div></noscript></div></div>
     <div id="root"></div>
+    <!-- 錯誤記錄器排在主程式前面：主程式或後面的腳本載入時就出錯（例如快取到壞掉的檔案）也記得到，錯誤回報才不會是空的。 -->
+    <script src="./yw-diag.js" defer></script>
     <!-- 主程式（index.app.js，約 5 MB）放在載入畫面後面。type="module" 等整頁讀完才執行，順序和以前相同（在下面所有 defer 腳本之前）。
          以前整包內嵌在這個檔案裡（index.html 約 6.3 MB）；拆出去之後跟下面的腳本同時下載，index.html 改了也不用整包重下載。拆法見 tools/app-bundle/split.mjs -->
     <script type="module" src="./index.app.js"></script>
@@ -342,7 +344,6 @@
       <script src="./yowen-id.js" defer></script>
       <script src="./yw-cloud-save.js" defer></script>
       <script src="./yw-profile-sync.js" defer></script><!-- 「我的資料」跟著帳號走：換瀏覽器登入不用再填 -->
-    <script src="./yw-diag.js" defer></script>
     <script src="./yw-official.js" defer></script>
     <script src="./yw-cores.js" defer></script><!-- 智能核心（拾光／雙星／失序）：風格調配、狀態動畫、提示音；要排在 yw-official.js 後面 -->
     <script src="./yw-share.js?v=20261209b" defer></script><!-- 新人見面禮：轉發給 QQ／微信好友的偵測 -->

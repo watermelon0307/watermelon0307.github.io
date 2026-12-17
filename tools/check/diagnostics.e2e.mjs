@@ -114,6 +114,19 @@ try {
   assert.ok(await page.evaluate(() => copiedReport.build && copiedReport.services.cache));
   assert.deepEqual(errors, []);
   console.log('連線診斷載入失敗、無效回應、本機資料重讀、模型測試失敗與重試通過');
+
+  // 主程式一載入就出錯（例如快取到壞掉的檔案）：錯誤記錄器排在它前面，照樣記得到。
+  const broken = await browser.newPage({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
+  await broken.route('**/*', async route => {
+    const url = new URL(route.request().url()), path = resolve(root, '.' + url.pathname);
+    if (url.origin !== 'https://warmth.test' || !path.startsWith(resolve(root) + sep)) return route.abort();
+    if (url.pathname === '/index.app.js') return route.fulfill({ contentType: 'text/javascript', body: 'const missing = null;\nmissing.boot();' });
+    try { await route.fulfill({ path }); } catch { await route.abort(); }
+  });
+  await broken.goto('https://warmth.test/index.html?from=intro');
+  await broken.waitForFunction(() => window.YWDiag?.errors.length);
+  assert.deepEqual(await broken.evaluate(() => YWDiag.errors.filter(e => e.s === 'index.app.js').map(e => e.m + ' ' + e.s + ':' + e.l)), ['TypeError index.app.js:2']);
+  console.log('主程式載入時的錯誤也記得到');
 } finally {
   await browser.close();
 }
