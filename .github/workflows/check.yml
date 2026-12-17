@@ -79,6 +79,7 @@ jobs:
           node tools/relay-test/response-body.test.mjs
           node tools/relay-test/websearch.test.mjs
           node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy tools websearch
+          node tools/device-test/run.js legacy-clubs
           node tools/check/offline.test.mjs
           node tools/check/offline-install.test.mjs
           node tools/check/diagnostics.test.mjs
