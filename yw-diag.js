@@ -1,5 +1,5 @@
 /* 錯誤回報用的診斷資訊（外殼這一層）
- * 記下最近 20 個程式錯誤（外殼和各 App 的都算；各 App 的由 os/bridge.js 轉過來）、最近開過的畫面。
+ * 記下最近 20 種程式錯誤（外殼和各 App 的都算；各 App 的由 os/bridge.js 轉過來；同一個錯誤重複發生只佔一筆、累加次數）、最近開過的畫面。
  * 使用者送出錯誤回報時，經他同意才附上 YWDiag.snapshot()：版本、裝置、畫面、最近的錯誤、模型連線類型。
  * 不會附上：任何金鑰、聊天內容、角色資料、帳號密碼。
  * 版本：網頁版本＝index.html 的 <meta name="yw-build">（跟 sw.js 的 VERSION 一樣，node tools/app-bundle/split.mjs --check 會擋）；
@@ -38,9 +38,18 @@
     if (!e || !e.m) return;
     var item = record({ t: Date.now(), m: e.m, s: e.s, l: e.l, p: e.p });
     try { if (window.WarmthMonitor) window.WarmthMonitor.error(item.m); } catch (err) { /* 監控中心只收固定分類（os/monitor-core.js） */ }
-    var last = list[list.length - 1];
-    if (last && last.m === item.m && last.s === item.s && last.l === item.l && last.p === item.p && item.t - last.t < 3000) {
-      last.n++;
+    // 同一個錯誤不管隔多久、中間有沒有夾著別的錯誤，都併成一筆：次數加一、時間改成最近這一次、移到最後面。
+    // 只跟前一筆比的話，一直重複的錯誤會佔滿 20 筆，把最早那個真正的原因擠掉。
+    var same = -1;
+    for (var i = list.length - 1; i >= 0; i--) {
+      var x = list[i];
+      if (x.m === item.m && x.s === item.s && x.l === item.l && x.p === item.p) { same = i; break; }
+    }
+    if (same >= 0) {
+      var hit = list.splice(same, 1)[0];
+      hit.n++;
+      hit.t = item.t;
+      list.push(hit);
     } else {
       list.push(item);
       if (list.length > 20) list.shift();

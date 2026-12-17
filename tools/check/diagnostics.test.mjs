@@ -6,7 +6,7 @@ const source = await readFile(new URL('../../yw-diag.js', import.meta.url), 'utf
 const secret = 'private-chat-value';
 let value = JSON.stringify([{ m: 'TypeError: ' + secret, p: secret, s: 'https://example.test/store.js?key=' + secret, extra: secret }]);
 const sessionStorage = { getItem: () => value, setItem: (_, data) => { value = data; } };
-function load() {
+function load(globals = {}) {
   const listeners = {};
   const window = {
     caches: { keys: async () => ['yw-shell-test', secret] },
@@ -18,7 +18,7 @@ function load() {
     YWOfficial: { base: 'fixture', health: { at: 123, status: 503, problem: 'unavailable', raw: secret }, usage: { used: 1, limit: 7, cat: secret } }
   };
   runInNewContext(source, { window, sessionStorage, navigator: {}, document: { querySelector: () => ({ getAttribute: () => "test" }) },
-    innerWidth: 400, innerHeight: 800, setInterval() {}, setTimeout: (fn, ms) => setTimeout(fn, ms).unref() });
+    innerWidth: 400, innerHeight: 800, setInterval() {}, setTimeout: (fn, ms) => setTimeout(fn, ms).unref(), ...globals });
   return { diag: window.YWDiag, listeners };
 }
 const { diag, listeners } = load();
@@ -62,4 +62,35 @@ for (const reason of [Symbol(secret), undefined, secret, { get stack() { throw n
 assert.equal(rejection.diag.errors.length, 7);
 assert.deepEqual((({ m, s, l, n }) => ({ m, s, l, n }))(rejection.diag.errors.at(-1)), { m: 'Promise', s: '', l: 0, n: 5 });
 assert.ok(!value.includes(secret) && !value.includes('example.test') && !value.includes('capacitor'));
-console.log('診斷舊紀錄、錯誤、Promise（含出錯的檔案與行號）、模型設定脫敏及去重與上限通過');
+
+// 同一個錯誤一直重複、或幾個錯誤輪流出現，都只佔一筆並累加次數；不能佔滿 20 筆，把最早那個真正的原因擠掉。
+let now = 1_700_000_000_000;
+class Clock extends Date { static now() { return now; } }
+value = '[]';
+const repeat = load({ Date: Clock });
+const brief = list => Array.from(list, e => e.m + ' ' + e.s + ':' + e.l + ' ×' + e.n);   // Array.from：紀錄來自 vm 的另一個環境
+const sourceUrl = 'https://example.test/index.app.js?' + secret;
+repeat.diag.push({ m: 'ReferenceError: ' + secret, s: sourceUrl, l: 7, p: 'Main' });
+for (let i = 0; i < 90; i++) { now += 1000; repeat.diag.push({ m: 'TypeError: ' + secret, s: sourceUrl, l: 99, p: 'Main' }); }
+assert.deepEqual(brief(repeat.diag.errors), ['ReferenceError index.app.js:7 ×1', 'TypeError index.app.js:99 ×90']);
+assert.equal(repeat.diag.errors.at(-1).t, now, '時間是最近一次發生的時間');
+for (let i = 0; i < 30; i++) {
+  now += 1000; repeat.diag.push({ m: '資源載入失敗', s: 'https://example.test/' + secret + '.webp', p: 'Main' });
+  now += 1000; repeat.diag.push({ m: 'TypeError: ' + secret, s: sourceUrl, l: 99, p: 'Main' });
+}
+assert.deepEqual(brief(repeat.diag.errors), ['ReferenceError index.app.js:7 ×1', '資源載入失敗 :0 ×30', 'TypeError index.app.js:99 ×120']);
+// 最近發生的排最後（外殼卡住時的提示、監控中心的「最近的錯誤」都從最後面看），存檔跟記憶體裡的同步一致，重新載入後接著累加。
+now += 1000; repeat.diag.push({ m: 'ReferenceError: ' + secret, s: sourceUrl, l: 7, p: 'Main' });
+const merged = ['資源載入失敗 :0 ×30', 'TypeError index.app.js:99 ×120', 'ReferenceError index.app.js:7 ×2'];
+assert.deepEqual(brief(repeat.diag.errors), merged);
+assert.deepEqual(brief(JSON.parse(value)), merged);
+const reloaded = load({ Date: Clock });
+now += 60000; reloaded.diag.push({ m: '資源載入失敗', p: 'Main' });
+assert.deepEqual(brief(reloaded.diag.errors), ['TypeError index.app.js:99 ×120', 'ReferenceError index.app.js:7 ×2', '資源載入失敗 :0 ×31']);
+// 不同畫面、不同行是不同的錯誤；超過 20 種時留最近的 20 種。
+reloaded.diag.push({ m: '資源載入失敗', p: 'Notes' });
+assert.equal(reloaded.diag.errors.length, 4);
+for (let i = 0; i < 24; i++) { now += 1000; reloaded.diag.push({ m: 'RangeError: ' + secret, l: i }); }
+assert.deepEqual(Array.from(reloaded.diag.errors, e => e.l), Array.from({ length: 20 }, (_, i) => i + 4));
+assert.ok(!value.includes(secret) && !value.includes('example.test'));
+console.log('診斷舊紀錄、錯誤、Promise（含出錯的檔案與行號）、模型設定脫敏、重複錯誤合併及上限通過');
