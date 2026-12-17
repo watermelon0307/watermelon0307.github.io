@@ -49,7 +49,7 @@ module.exports = async function (t) {
     X.migrate(db);
     t.ok(tables(db).includes('an_shows') && db.getSetting('an:mig:fm', null), 'an_shows 建好、記下 an:mig:fm');
     t.ok(X.TABLES.includes('an_shows'), 'an_shows 列在 YWAngel.TABLES（沒載入電台時回滾、匯出也找得到）');
-    t.eq(X.migrations(db).map((m) => m.name), ['base', 'clubs', 'events', 'rooms', 'fm'], '步驟順序：base、clubs、events、rooms、fm');
+    t.eq(X.migrations(db).map((m) => m.name), ['base', 'clubs', 'events', 'books', 'rooms', 'fm'], '步驟順序：base、clubs、events、books、rooms、fm');
     t.eq(Y.FM_STEP.tables, ['an_shows'], '這一步只有一張表');
     db.run("INSERT INTO an_rooms(id, kind, host, title, created_at) VALUES('rm1','radio','me','留著',1)");
     db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES('p1','me','post','我的貼文','user','{}','public',1)");
@@ -293,7 +293,7 @@ module.exports = async function (t) {
     const fs0 = app.slice(app.indexOf('function ywAnFmSongs('), b);
     t.ok(fs0.length > 200 && /d\.src === "ai"/.test(fs0) && /listenHist/.test(fs0) && !/\.llm\b|Rt\(|INSERT|UPDATE/.test(fs0), 'ywAnFmSongs 只讀：一起聽聽過的、TA 手機裡模型真的寫成的歌單；不叫模型、不建聊天室、不寫資料');
     t.ok(/SyA\.angel_fm = "ANGEL FM 電台"/.test(app), '用量頁有「ANGEL FM 電台」的名稱');
-    const fm = roomSrc.slice(roomSrc.indexOf('// 電台（F1）：ANGEL FM'));
+    const fm = roomSrc.slice(roomSrc.indexOf('// 電台（F1）：ANGEL FM'), roomSrc.indexOf('讀書會（K3）：書目') > 0 ? roomSrc.indexOf('讀書會（K3）：書目') : undefined);   // 讀書會（K3）接在電台後面，切到它為止
     t.ok(fm.length > 2000 && !/Math\.random|templates|say\(D, /.test(fm), '電台這一段沒有範本句、沒有亂數、不寫進聊天訊息');
     t.ok(!/[他她]/.test((fm.match(/'[^'\n]*'/g) || []).join('')), '電台的文字沒有他／她');
     const ui = fs.readFileSync(path.join(t.root, 'os/angel/an-fm.js'), 'utf8'), html = fs.readFileSync(path.join(t.root, 'os/Angel.html'), 'utf8');

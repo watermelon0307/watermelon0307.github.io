@@ -176,7 +176,9 @@ export async function verifyAngel({p,api,page,errs,shot}) {
   await (await import('./angel-club.mjs')).verifyClubs({p,api,f:f2,shot});   // 社團：建立、邀請角色、編輯、封存後照樣讀得到（K1）
   await (await import('./angel-prof.mjs')).verifyProf({p,api,f:f2,shot});   // 角色主頁：生命檔案、TA 的手機（上鎖先問）、聊天、精選、封面（N7）
   await (await import('./angel-event.mjs')).verifyEvents({p,api,f:f2,shot});   // 社團活動：開始時間、表態、改時間一次通知、行事曆（K2）
+  await (await import('./angel-v1.mjs')).verifyV1({p,api,f:f2,shot});   // 舊版社團搬到新版：按了才搬、再搬不重複、舊路由照樣讀得到、移除帶入的紀錄（K4b）
   await verifyBanner({p,api,f:f2,shot});
+  await (await import('./angel-book.mjs')).verifyBooks({p,api,f:f2,shot});   // 讀書會：只讀你帶過來的書、章節排程進行事曆、討論每一句附根據、關掉就停（K3）
   await shot(p,'angel');
   assert.deepEqual(errs,[]);
 }
