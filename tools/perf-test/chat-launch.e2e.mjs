@@ -15,7 +15,7 @@ async function check({delay='',fail='',disabled=false,data=''}={}) {
   const context=await browser.newContext({serviceWorkers:'block',locale:'zh-TW',viewport:{width:390,height:844}});
   let release;
   const gate=new Promise(resolve=>{release=resolve;});
-  const requests=[],errors=[];
+  const requests=[],shellRequests=[],errors=[];
   try {
     const page=await context.newPage();
     page.setDefaultTimeout(16000);
@@ -40,6 +40,12 @@ async function check({delay='',fail='',disabled=false,data=''}={}) {
       }
       const file=url.pathname.split('/').pop();
       if (!assets.includes(file)) return route.continue();
+      // The shell now loads its own Link client for guests while the
+      // inbox is closed. A blocked iframe asset must not break shell boot.
+      if (route.request().frame()===page.mainFrame()) {
+        shellRequests.push(file);
+        return route.continue();
+      }
       requests.push(file);
       if (file===delay) await gate;
       if (file===fail) return route.abort('failed');
@@ -102,7 +108,10 @@ async function check({delay='',fail='',disabled=false,data=''}={}) {
       if (delay==='link-api.js') assert.equal(await frame.evaluate(()=>!!window.WarmthFriends),false);
       release();
     }
-    await page.waitForFunction(()=>document.querySelector('.wos-win.top.ready[data-page="Main"]') &&
+    // An outer window can show after the shell's 1500ms fallback timer
+    // even if an intentionally delayed resource is still loading.
+    await page.waitForFunction(()=>inboxSignals.length>0 &&
+      document.querySelector('.wos-win.top.ready[data-page="Main"]') &&
       !document.querySelector('.wos-moving,.wos-slash'));
     const signals=await page.evaluate(()=>inboxSignals);
     assert.equal(signals.length,1,JSON.stringify({signals,requests,errors}));
@@ -124,6 +133,7 @@ async function check({delay='',fail='',disabled=false,data=''}={}) {
       if (!disabled) await frame.locator('[data-wx="open"]').filter({hasText:'測試用角色'}).first().waitFor();
       assert.equal(await page.evaluate(()=>inboxSignals.length),1);
     }
+    assert.deepEqual(shellRequests,['link-api.js'],'主程式只載入混合群聊共用的聯機模組');
     if (disabled) assert.ok(requests.every(file=>file==='wx-themes.js'));
     if (fail) assert.ok(requests.includes(fail));
     if (signals[0].themed) {
@@ -151,7 +161,7 @@ async function check({delay='',fail='',disabled=false,data=''}={}) {
       await frame.locator('[data-wos-tab="inbox"].on').waitFor();
     }
     assert.deepEqual(errors,[]);
-    console.log(JSON.stringify({delay,fail,disabled,data,requests,signal:signals[0]}));
+    console.log(JSON.stringify({delay,fail,disabled,data,shellRequests,requests,signal:signals[0]}));
   } finally { release();await context.close(); }
 }
 try {

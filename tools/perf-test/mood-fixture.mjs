@@ -19,8 +19,9 @@ export async function boot(viewport,{seed=true,pin='a'}={}) {
   const {browser,context,page,base,srv}=await localBrowser(viewport);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.addInitScript(user=>{
-    if (window!==top) return;
+  await page.addInitScript(({user,origin})=>{
+    // 切換測試身分時舊分頁可能回到空白頁，只有本機網站能讀寫這份測試資料。
+    if (window!==top || location.origin!==origin) return;
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});
     Object.defineProperty(navigator,'deviceMemory',{value:8});
     sessionStorage.setItem('warmth.intro.session','1');
@@ -29,7 +30,7 @@ export async function boot(viewport,{seed=true,pin='a'}={}) {
       'warmth.guide.offer.v1':'1','warmth.create.auto':'off',
       yowen_session:JSON.stringify({id:user,login:'tester',nick:'測試'})
     })) if (localStorage.getItem(key)==null) localStorage.setItem(key,value);
-  },USER);
+  },{user:USER,origin:new URL(base).origin});
   const ready=async()=>{
     await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.__yuwenLocal && window.WarmthOS?.homeReady && WarmthOS.visible,null,{timeout:45000})

@@ -1,0 +1,221 @@
+// Run the shipped worker in a small CacheStorage fixture. The real two-
+// interruption and replacement tests live in offline-resume.e2e.mjs.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import vm from 'node:vm';
+
+const src=await readFile(new URL('../../sw.js',import.meta.url),'utf8');
+const scope='https://test.invalid/reader/', previous='yw-shell-before-resume';
+const app=scope+'index.app.js', root=scope+'index.html';
+const old='"installed"', current='"retry"', replaced='"replaced"';
+function resource(url,tag=current,headers={},body='asset') {
+  const path=new URL(url).pathname;
+  const type=path.endsWith('.wasm')?'application/wasm':path.endsWith('.html')?'text/html':
+    path.endsWith('.css')?'text/css':'application/javascript; charset=utf-8';
+  const file=new Response(body,{headers:{'Content-Type':type,...tag&&{ETag:tag},...headers}});
+  return Object.defineProperties(file,{type:{value:'basic'},url:{value:url}});
+}
+function fixture() {
+  const stores=new Map([[previous,new Map([[app,resource(app,old)],[root,resource(root,old)]])]]);
+  const calls=[],listeners={},opts={tag:current,headers:{},fail:true,putFailure:false,usage:0};
+  const caches={
+    async keys(){return [...stores.keys()];},
+    async delete(name){return stores.delete(name);},
+    async open(name) {
+      if(!stores.has(name))stores.set(name,new Map());
+      const data=stores.get(name);
+      return {
+        async match(url,options={}) {
+          if(name===state.RETRY_CACHE&&opts.badRead)throw Error('retry unreadable');
+          if(options.ignoreSearch) {
+            for(const [key,entry] of data)if(key.split('?')[0]===url.split('?')[0])return entry;
+          }
+          return data.get(url);
+        },
+        async put(url,res){
+          if((opts.putFailure && name===state.RETRY_CACHE) || (opts.mainFailure && url===app)) {
+            throw new DOMException('quota','QuotaExceededError');
+          }
+          if(url===app&&opts.recheck)opts.usage=85;
+          data.set(url,res);
+        },
+        async keys(){return [...data.keys()];}
+      };
+    },
+    async match(url,options={}) {
+      const keys=options.cacheName?[options.cacheName]:[...stores.keys()];
+      for(const key of keys) if(stores.has(key)){
+        const entry=await (await caches.open(key)).match(url,options);
+        if(entry)return entry;
+      }
+    }
+  };
+  const self={registration:{scope},location:new URL(scope),clients:{async claim(){}},skipWaiting(){},
+    navigator:{connection:{},storage:{async estimate(){return {quota:100,usage:opts.usage};}}},
+    addEventListener(event,fn){listeners[event]=fn;}};
+  async function fetch(addr,init={}) {
+    const url=typeof addr==='string'?addr:addr.url;
+    if(opts.offline)throw Error('offline');
+    if(opts.response)return opts.response;
+    if(url===root){
+      if(opts.fail)return new Response('gateway',{status:503});
+      return resource(url,current,{},'<meta name="yw-build" content="'+state.VERSION+'">');
+    }
+    if (url!==app)return resource(url);
+    const match=init.headers?.['If-None-Match']||'';
+    calls.push(match);
+    if(opts.mismatch)return new Response(null,{status:304,headers:{ETag:replaced}});
+    if(match && match===opts.tag)return new Response(null,{status:304,headers:{ETag:match}});
+    return resource(url,opts.tag,opts.headers);
+  }
+  const state=vm.runInNewContext(src+'\n;({VERSION,SHELL,PAGES,RETRY_CACHE,RETRY_URL,REOPEN,asset,keep})',
+    {self,caches,fetch,URL,Response,AbortController,setTimeout,clearTimeout});
+  async function dispatch(event) {
+    const tasks=[];
+    listeners[event]({waitUntil(p){tasks.push(p);}});
+    await Promise.all(tasks);
+  }
+  async function interrupt(){
+    await assert.rejects(dispatch('install'));
+    assert.equal(stores.has(state.SHELL),false);
+    assert.equal(stores.get(previous).get(app).headers.get('ETag'),old);
+  }
+  async function finish(){
+    opts.fail=false;
+    await dispatch('install');
+    await dispatch('activate');
+    assert.ok(!stores.has(previous)&&!stores.has(state.RETRY_CACHE));
+    assert.equal(stores.get(state.SHELL).get(app).headers.get('ETag'),opts.tag);
+  }
+  function saved() {
+    const bucket=stores.get(state.RETRY_CACHE);
+    if (!bucket?.size)return null;
+    assert.deepEqual([...bucket.keys()],[state.RETRY_URL]);
+    assert.notEqual(new URL(state.RETRY_URL).pathname,new URL(app).pathname);
+    return bucket.get(state.RETRY_URL).headers.get('ETag');
+  }
+  async function get(url,cache='default'){
+    const work=[];
+    const result=await state.asset({waitUntil(p){work.push(p);}},new Request(url,{cache}),new URL(url));
+    await Promise.all(work);
+    return result;
+  }
+  return {stores,opts,state,calls,interrupt,finish,saved,get};
+}
+
+for(const [name,options] of Object.entries({
+  'missing validator':{tag:null},
+  'wildcard':{tag:'*'},
+  'malformed validator':{tag:'not-quoted'},
+  'private':{headers:{'Cache-Control':'private'}},
+  'varies by user':{headers:{Vary:'Cookie'}},
+  'oversize':{headers:{'Content-Length':String(25*1024**2)}},
+  'main cache write failed':{mainFailure:true},
+  'optional copy failed':{putFailure:true},
+  'limited space after staging':{recheck:true},
+  'empty':{headers:{'Content-Length':'0'}},
+  'partial body':{headers:{'Content-Range':'bytes 0-99/200'}},
+  'wrong type':{headers:{'Content-Type':'text/html'}},
+  'no-store':{headers:{'Cache-Control':'no-store'}}
+})) {
+  const test=fixture();
+  Object.assign(test.opts,options);
+  await test.interrupt();
+  assert.equal(test.saved(),null,name);
+  assert.deepEqual(test.calls,[old]);
+  console.log('✓ no retained file:',name);
+}
+for(const tag of [current,'W/'+current]){
+  const t=fixture();
+  Object.assign(t.opts,{tag,headers:{Vary:'Accept-Encoding'}});
+  await t.interrupt();
+  assert.equal(t.saved(),tag);
+  await t.interrupt();
+  assert.equal(t.saved(),tag);
+  await t.finish();
+  assert.deepEqual(t.calls,[old,tag,tag]);
+  console.log('✓ conditional validation and activation cleanup',tag);
+}
+{
+  const t=fixture();
+  await t.interrupt();
+  t.opts.tag=replaced;
+  await t.interrupt();
+  assert.equal(t.saved(),replaced);
+  await t.finish();
+  assert.deepEqual(t.calls,[old,current,replaced]);
+  console.log('✓ replaced asset supersedes the single retry slot');
+}
+{
+  const t=fixture();
+  await t.interrupt();
+  t.opts.badRead=true;
+  await t.finish();
+  assert.deepEqual(t.calls,[old,old]);
+  console.log('✓ optional cache read failure does not prevent a clean installation');
+}
+{
+  const t=fixture();
+  await t.interrupt();
+  t.opts.mismatch=true;
+  await t.interrupt();
+  assert.equal(t.saved(),null);
+  t.opts.mismatch=false;
+  await t.finish();
+  assert.deepEqual(t.calls,[old,current,old]);
+  console.log('✓ a contradictory 304 cannot activate a retained file');
+}
+{
+  const t=fixture();
+  t.stores.set(t.state.SHELL,new Map([[app,resource(app)]]));
+  await t.interrupt();
+  assert.equal(t.saved(),current);
+  await t.finish();
+  assert.deepEqual(t.calls,[current,current]);
+  console.log('✓ interrupted process with a complete main file');
+}
+for(const filename of ['older-build','redirected','unreadable']) {
+  const t=fixture();
+  const slot=filename==='older-build'?t.state.RETRY_URL.replace(t.state.VERSION,'older-build'):t.state.RETRY_URL;
+  const file=filename==='redirected'?resource(scope+'other.js'):filename==='unreadable'?new Response('partial'):resource(app);
+  t.stores.set(t.state.RETRY_CACHE,new Map([[slot,file]]));
+  await t.finish();
+  assert.deepEqual(t.calls,[old]);
+  console.log('✓ ignore unexpected candidate',filename);
+}
+{
+  const t=fixture();
+  const path=scope+'os/mcp.js';
+  t.stores.set('unrelated',new Map([[path+'?v=stale',resource(path)]]));
+  t.stores.set('yw-shell-other',new Map([[path,resource(path)]]));
+  t.opts.offline=true;
+  await assert.rejects(t.get(path),/offline/);
+  const slot=t.stores.get(t.state.SHELL);
+  slot.set(path+'?v=known',resource(path,old));
+  assert.equal((await t.get(path)).headers.get('ETag'),old);
+  await assert.rejects(t.get(path+'?account=other'),/offline/);
+  console.log('✓ offline version aliases cannot read unrelated caches, other releases or arbitrary queries');
+}
+for (const [kind,headers,query] of [
+  ['private',{'Cache-Control':'private'},''],
+  ['account-varying',{Vary:'Origin, Cookie'},''],
+  ['credential URL',{},'?access_token=fixture']
+]) {
+  const t=fixture(), path=scope+'yw-idn.js';
+  t.opts.offline=true;
+  const asset=resource(path+query,current,headers);
+  t.stores.set(t.state.SHELL,new Map([[path+query,asset]]));
+  t.stores.set(t.state.PAGES,new Map([[path,asset]]));
+  await assert.rejects(t.get(path),/offline/);
+  console.log('✓ ignore previously cached',kind);
+}
+{
+  const t=fixture(), url=scope+'yw-chat-sync.js';
+  t.stores.set(t.state.SHELL,new Map([[url,resource(url,old)]]));
+  t.opts.response=new Response(null,{status:503});
+  assert.equal((await t.get(url,'reload')).headers.get('ETag'),old);
+  t.opts.response=resource(url,current,{'Content-Type':'text/html'},'<html>busy</html>');
+  assert.equal((await t.get(url,'reload')).headers.get('ETag'),old);
+  assert.equal(t.stores.get(t.state.SHELL).get(url).headers.get('ETag'),old);
+  console.log('✓ explicit reload cannot replace a working script with an error page');
+}

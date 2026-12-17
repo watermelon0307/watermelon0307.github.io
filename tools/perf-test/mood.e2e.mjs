@@ -177,10 +177,10 @@ const past=D>3 ? D-3 : 0, past2=D>4 ? D-4 : 0;   // 這個月已經過去的兩�
     assert.deepEqual(errors,[]);
 
     // ---------- 切換身分：小號看不到主身分的紀錄，反過來也一樣 ----------
-    await page.route(base+'/raw-storage',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>raw</title>'}));
     const raw2=await context.newPage();
+    await raw2.route(base+'/raw-storage',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>raw</title>'}));
     raw2.on('pageerror',e=>errors.push(e.message));
-    await raw2.goto(base+'/raw-storage');   // 這一頁沒有 yw-idn：看得到真正的鍵
+    assert.equal((await raw2.goto(base+'/raw-storage'))?.status(),200);   // 這一頁沒有 yw-idn：看得到真正的鍵
     const asIdn=active=>raw2.evaluate(({user,active})=>{
       localStorage.setItem('yowen_supabase_auth_v1',JSON.stringify({user:{id:user},access_token:'x'}));
       localStorage.setItem('yw.idn',JSON.stringify({acct:user,active,origin:'main',list:[{identity_id:'main',status:'active',is_origin:true},{identity_id:'side',status:'active'}]}));

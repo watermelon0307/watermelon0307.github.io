@@ -74,54 +74,65 @@ module.exports = function (t) {
 
   t.section('忘記一條記憶，出處訊息也不再被想起');
   {
-    const run = (rows) => {
-      const meta = {}, sql = [], forgot = [], scoped = [], refreshed = [];
-      const c2 = { e: null, globalThis: { YWVecMem: { forget: (type,id,owner) => { forgot.push(type + ':' + id); if (owner) scoped.push([id,owner]); } } }, st: (x, d) => { try { return JSON.parse(x); } catch { return d; } }, console };
-      vm.runInNewContext(fn('ywMemForgetSrc') + '\nthis.f = ywMemForgetSrc;', c2);
-      const e = { now: () => new Date(1000), bus: { publish: (x) => refreshed.push(x.scope) }, db: {
-        get: (q, id) => rows[id] ? { conversation_id: 'c1', meta: rows[id] } : null,
-        run: (q, m, id) => { sql.push(q); meta[id] = JSON.parse(m); },
-      } };
-      c2.f(e, ['m1', 'm1', null, 'm2', 'gone'], 'role1');
-      return { meta, sql, forgot, scoped, refreshed };
-    };
-    const r = run({ m1: '{"quote":1}', m2: '{"noMem":5}' });
-    t.eq(r.forgot, ['msg:m1', 'msg:m2', 'msg:gone'], '向量記憶裡的出處訊息都刪掉（同一則只刪一次）');
-    t.eq(r.scoped, [['gone','role1']], '出處不存在或非角色可見，只清理本角色殘留向量');
-    t.ok(r.meta.m1 && r.meta.m1.noMem === 1000 && r.meta.m1.forgot === true && r.meta.m1.quote === 1, '出處訊息標成不納入記憶，原本的資料留著');
-    t.ok(!r.meta.m2, '已經不納入記憶的不重寫');
-    t.eq(r.refreshed, ['conversation:c1'], '聊天室重新整理一次');
-    // 執行真正的刪除流程，核對所有版本的來源及角色範圍，不綁定區域變數的名稱。
-    const removed = [], sources = [], purged = [];
-    const probe = {
-      ywPMForget: (e, owner, texts) => purged.push([owner, ...texts]),
-      ywMemForgetSrc: (e, ids) => sources.push([...ids])
-    };
-    vm.runInNewContext(fn('ywMemHard') + '\nthis.remove = ywMemHard;', probe);
+    // Exercise the production transaction against SQLite. A stub for every
+    // SELECT cannot detect a partial trigger update or a cross-owner join.
+    const { DatabaseSync } = require('node:sqlite');
+    const raw = new DatabaseSync(':memory:');
     const db = {
-      tx: f => f(),
-      all(sql, ...args) {
-        t.eq(args, ['new', 'a', 'a'], '目前與歷史版本都限定同一角色');
-        t.ok(/source_message_id/.test(sql), '一併讀取出處');
-        return [
-          {id:'new', content:'新內容', source_message_id:'m1'},
-          {id:'old', content:'舊內容', source_message_id:'m2'}
-        ];
+      tx(f) {
+        raw.exec('BEGIN');
+        try { const r = f(); raw.exec('COMMIT'); return r; }
+        catch (err) { raw.exec('ROLLBACK'); throw err; }
       },
-      run(sql, id, owner) { if (/DELETE FROM memories/.test(sql)) removed.push([id, owner]); }
+      run(q, ...args) { raw.prepare(q).run(...args); },
+      get(q, ...args) { return raw.prepare(q).get(...args); },
+      all(q, ...args) { return raw.prepare(q).all(...args); }
     };
-    t.eq([...probe.remove({db}, 'new', 'a')], ['new','old'], '回傳連帶刪除的記憶編號');
-    t.eq(removed, [['new','a'],['old','a']], '刪除版本時核對擁有者');
-    t.eq(purged, [['a','新內容','舊內容']], '足跡移除兩種版本的內容');
-    t.eq(sources, [['m1','m2']], '永久刪除連帶處理每一版的出處訊息');
-    const archive = {};
-    vm.runInNewContext(fn('l$') + '\nthis.archive = l$;', archive);
-    const archived = [];
-    archive.archive({ now: () => new Date(1000), db: { run: (sql,...args) => archived.push([sql,...args]) } }, 'new');
-    t.eq(archived, [['UPDATE memories SET retracted_at = ? WHERE id = ?',1000,'new']], '一般封存只更新封存時間');
-    t.ok(/query\("hard"\) === "1"\)[^;]*ywMemHard\([^;]+;\s*else l\$\(/.test(src), '只有明確要求永久刪除時才清除出處');
+    raw.exec(`CREATE TABLE memories(id TEXT PRIMARY KEY, character_id TEXT, content TEXT, source_message_id TEXT, superseded_by TEXT, retracted_at INTEGER);
+      CREATE TABLE messages(id TEXT PRIMARY KEY, conversation_id TEXT, meta TEXT);
+      CREATE TABLE conversations(id TEXT PRIMARY KEY, type TEXT, members TEXT);
+      INSERT INTO conversations VALUES('c1','direct','["a"]'),('c2','direct','["b"]'),('c3','group','["a","b"]');
+      INSERT INTO messages VALUES('m1','c1','{"quote":1}'),('m2','c1','{"noMem":5}'),('other','c2','{}'),('shared','c3','{}');
+      INSERT INTO memories VALUES('new','a','新內容','m1',NULL,NULL),('old','a','舊內容','m2','new',1),
+        ('dedup','a','新內容','m1','old',1),('missing','a','新內容','gone','new',1),
+        ('bad','a','新內容','other','old',1),('both','a','新內容','shared','old',1),
+        ('foreign','b','別人的','other','new',1),('peer','b','同一來源','shared',NULL,NULL);
+      CREATE TRIGGER hold BEFORE UPDATE OF meta ON messages WHEN OLD.id='shared' BEGIN SELECT RAISE(IGNORE); END;`);
+    const purged = [], notifications = [];
+    const probe = {
+      ywPMForget: (e, owner, texts) => purged.push([owner, ...texts.sort()]),
+      YWVecMem: { forget: () => notifications.push('index') }
+    };
+    const env = { db, now: () => new Date(1000), bus: { publish: () => notifications.push('event') } };
+    vm.runInNewContext(['ywMemForgetSrc','ywMemHard','l$'].map(fn).join('\n') + '\nthis.remove=ywMemHard;this.archive=l$;', probe);
+    const meta = id => JSON.parse(db.get('SELECT meta FROM messages WHERE id=?', id).meta);
+    try {
+      let failed = false;
+      try { probe.remove(env, 'new', 'a'); } catch { failed = true; }
+      t.ok(failed && !meta('m1').noMem && db.get('SELECT count(*) n FROM memories').n === 8, '只要有一則出處標記被略過，所有記憶版本和訊息一起回復');
+      t.eq(notifications, [], '回復時不能先清理向量或發出通知');
+      raw.exec('DROP TRIGGER hold');
+      purged.length = 0;
+      const result = probe.remove(env, 'new', 'a');
+      t.eq(result.ids.sort(), ['bad','both','dedup','missing','new','old'], '回傳連帶刪除的每個記憶版本，同來源不漏刪');
+      t.eq(db.all('SELECT id FROM memories ORDER BY id').map(x => x.id), ['foreign','peer'], '版本和群聊來源不會連帶刪除其他角色的記憶');
+      t.eq(purged, [['a','新內容','舊內容']], '足跡處理新舊版本，各處理一次');
+      t.eq(meta('m1'), {quote:1,noMem:1000,forgot:true}, '出處訊息標成不納入記憶，原本的資料留著');
+      t.eq(meta('m2'), {noMem:5}, '已經不納入記憶的不重寫');
+      t.eq(meta('other'), {}, '跨角色來源不修改');
+      t.eq(meta('shared'), {noMem:1000,forgot:true}, '同一則群聊來源也不再納入記憶');
+      const {byOwner,refresh} = result.cleanup;
+      t.eq([...byOwner.get('a').messages].sort(), ['gone','m1','m2','other','shared'], '來源去重，缺失或跨角色只清理本角色殘留向量');
+      t.eq([...byOwner.get('b').messages], ['shared'], '同群角色只需清理共用的訊息向量');
+      t.eq([...byOwner.get('b').memories], ['peer'], '同來源的其他記憶退出索引');
+      t.eq([...refresh].sort(), ['c1','c3'], '提交後每個有更新的聊天室只會刷新一次');
+      probe.archive(env,'peer');
+      t.eq(db.get("SELECT retracted_at FROM memories WHERE id='peer'").retracted_at,1000,'一般封存更新封存時間');
+      t.ok(/const hard=c\.req\.query\("hard"\)==="1";[\s\S]{0,250}if\(hard\)removal=ywMemHard\([^;]+;\s*else l\$\(/.test(src),'只有明確要求永久刪除時才清除出處');
+    } finally {
+      raw.close();
+    }
   }
-
   t.section('人設與世界書');
   {
     t.ok(src.includes('和上面的身分、性格、說話方式衝突時以這裡為準，但最前面的核心規則與安全規則永遠優先'), '完整人設不能蓋過核心與安全規則');
