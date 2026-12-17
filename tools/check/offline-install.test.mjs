@@ -25,7 +25,7 @@ const retained={
   'vault-outage':[], 'mcp-outage':[], 'ocr-outage':[]
 };
 const outage={
-  'dream-outage':'os/dream.js?v=20261217a','dream-shell-outage':'os/dream-store.js',
+  'dream-outage':'os/dream.js?v=20261217b','dream-shell-outage':'os/dream-store.js',
   'life-outage':'os/lifefile.js?v=20261217b','phone-outage':'os/ta-phone.js','clock-outage':'os/clock3d.js',
   'agent-outage':'os/phone-agent.js','ring-outage':'yw-ring.js','taphone-outage':'yw-taphone.js',
   'connect-outage':'os/connect.js?v=20261216-mobile1','identity-outage':'os/identity.js?v=20261208a',
