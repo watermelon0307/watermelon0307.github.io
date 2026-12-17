@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-17-v1513-evt1";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-17-v1514-offline1";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -40,8 +40,14 @@ const SETTINGS_BUNDLE = [
 const PRIVACY_BUNDLE = [
   "os/Proactive.html", "os/proactive.css?v=20261217b", "os/proactive.js?v=20261217b",
   "os/Percept.html", "os/liquid-glass.css", "os/liquid-glass.js",
-  "os/Device.html", "os/ai.css", "os/device.css", "os/device-page.js"
+  "os/Device.html", "os/ai.css", "os/device.css", "os/device-page.js", "os/skin/Device.css"
 ];
+// 裝置頁只探測捷徑是否存在。只在實際開過時保留捷徑頁的相依檔，不快取收件匣的 API。
+const SHORTCUTS_BUNDLE = ["os/Shortcuts.html", "os/shortcuts-page.js", "os/shortcuts.css", "os/skin/Shortcuts.css"];
+const SHORTCUTS_FILES = [...SHORTCUTS_BUNDLE, "yw-idn.js", "os/bridge.js", "os/bridge.css", "os/ai.css", "os/phone-theme.css"];
+// 主畫面文字天氣只需要 core。用過天氣瓶時另保留其資料層與 2D 模組，3D 資源仍按需載入。
+const WEATHER_CORE = "os/weather-bottle/wb-core.js";
+const WEATHER_CODE = ["os/weather-bottle/wb.js", WEATHER_CORE, "os/weather-bottle/wb-shapes.js", "os/weather-bottle/wb-2d.js"];
 // 這兩頁使用帶版本參數的實際網址。只在舊版已快取該入口時保留完整相依檔。
 const CONNECT_BUNDLE = [
   "os/Connect.html", "os/connect.css?v=20261216-mobile1", "os/mcp.js?v=20261216-mobile1",
@@ -56,7 +62,7 @@ const TA_PHONE_BUNDLE = ["os/TaPhone.html", "os/ta-phone.css", "os/ta-phone.js",
 const DREAM_BUNDLE = ["os/Dream.html", "os/dream.css?v=20261217b", "os/dream-store.js?v=20261217d", "os/dream.js?v=20261217e", "os/skin/Dream.css"];
 const CLOCK_BUNDLE = ["os/Clock.dc.html", "os/clock3d.js", "os/slash.js", "os/skin/Clock.css"];
 const APP_REOPEN = [
-  NOTES_BUNDLE, [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"], CONNECT_BUNDLE, IDENTITY_BUNDLE,
+  SHORTCUTS_BUNDLE, NOTES_BUNDLE, [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"], CONNECT_BUNDLE, IDENTITY_BUNDLE,
   [...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js"],
   LIFE_BUNDLE, TA_PHONE_BUNDLE, [...CLOCK_BUNDLE,"os/demo-chars.js"], [...DREAM_BUNDLE,"os/rating.js"]
 ];
@@ -74,6 +80,7 @@ const CHAT_REOPEN = [
   ["os/chat-topics.js"],
   ["os/topics-data.js", "os/chat-topics.js", "yw-hans.js"]
 ];
+const LAZY_REOPEN = [...CHAT_REOPEN, [WEATHER_CORE], WEATHER_CODE];
 const SHELL_LIST = [
   "os/topics-data.js",
   "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "yw-save-worker.js", "offline.html", "manifest.webmanifest",
@@ -110,7 +117,7 @@ const SHELL_LIST = [
   "os/w3d-gpu.js", "os/Manor.html", "os/manor/map.css", "os/manor/map.js", "os/manor/explore.js", "os/manor/furniture.js", "os/manor/surfaces.js", "vendor/three/three.min.js", "os/manor/study.webp", "os/manor/garden.webp", "os/manor/hall.webp",
   "os/manor/atmosphere.js", "os/manor/interior.js", "os/manor/suites.js", "os/manor/reef.js", "os/manor/frost.webp", "os/manor/tide.webp",
   "os/Beta.html", "os/experiments.js", "os/beta.js?v=20261215b", "os/beta.css?v=20261215b", "os/skin/Beta.css",
-  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE,
+  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, ...SHORTCUTS_BUNDLE, ...WEATHER_CODE,
   "os/Home.dc.html", "os/bridge.css", "os/bridge.js", "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
   "os/icons.js", "os/adapters.js", "os/letter-box.js", "os/home-library.js", "os/home-sticky.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
   "os/fonts/jost-300.woff2", "os/fonts/jost-400.woff2", "os/fonts/jost-500.woff2", "os/fonts/cormorant-garamond-300.woff2", "os/fonts/cormorant-garamond-400.woff2", "os/fonts/playfair-display-900.woff2",
@@ -138,6 +145,7 @@ const IN_SHELL = new Set(SHELL_LIST);
 // 莊園的佈景、樓層與 3D 引擎在實際使用時才下載，保留離線快取資格（包括 .bin）。
 const WARM_LIST = SHELL_LIST.filter(url => {
   const path = url.slice(SCOPE.length);
+  if (SHORTCUTS_BUNDLE.includes(path) || WEATHER_CODE.includes(path)) return false;
   if (path === "os/topics-data.js" || WORKSPACE_BUNDLE.includes(path)) return false;
   if (ALBUM_BUNDLE.includes(path) || IDENTITY_BUNDLE.includes(path) || CONNECT_BUNDLE.includes(path) ||
       TA_PHONE_BUNDLE.includes(path) || CLOCK_BUNDLE.includes(path) || DREAM_BUNDLE.includes(path)) return false;
@@ -153,7 +161,7 @@ const CORE_APP = new URL("index.app.js", SCOPE).href;
 // 已經能離線讀取對話的使用者，換版前先確認啟動、身分與聊天的必要資源。
 // 其餘頁面仍交給 yw-warm。首次安裝只取小型離線頁，不和開機競爭。
 const REOPEN = [
-  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, "os/phone-theme.css",
+  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, "os/phone-theme.css", "os/weather-bottle/home-widget.js",
   "yw-percept-collect.js", "yw-device-android.js", "yw-device-ios.js", "yw-device-iphone.js",
   "os/island.css", "os/island.js", "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js",
   "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css",
@@ -289,11 +297,11 @@ async function installShell() {
     return checked(await prior.match(url, {ignoreVary:true})) ||
       checked(await priorPages?.match(url, {ignoreVary:true})) || null;
   }
-  const entries = new Map(await Promise.all(CHAT_REOPEN.map(async ([path]) => {
+  const entries = new Map(await Promise.all(LAZY_REOPEN.map(async ([path]) => {
     const url = new URL(path, SCOPE).href;
     return [url, await previousFile(url)];
   })));
-  for (const bundle of CHAT_REOPEN) {
+  for (const bundle of LAZY_REOPEN) {
     if (!entries.get(new URL(bundle[0], SCOPE).href)) continue;
     for (const path of bundle) selected.add(new URL(path, SCOPE).href);
   }
@@ -396,8 +404,26 @@ function credentialed(req,url) {
   return false;
 }
 const inflight = new Map();   // yw-warm 正在下載的：頁面剛好也要同一個檔案時，等它，不重複下載
+// Ask the active worker, never an older worker or a partially installed one.
+// Return a boolean for this fixed list only, without probing user-provided URLs.
+async function shortcutsReady() {
+  const ready=await Promise.all(SHORTCUTS_FILES.map(async path=>{
+    const url=new URL(path,SCOPE).href;
+    const file=await lookup(url);
+    return file?.type==="basic" && (file.url===url ||
+      (path===SHORTCUTS_BUNDLE[0] && file.url.startsWith(url+"?")));
+  }));
+  return ready.every(Boolean);
+}
 self.addEventListener("message", (event) => {
   const d = event.data;
+  if (d?.type==="yw-shortcuts-ready") {
+    const port=event.ports?.[0];
+    if (port) event.waitUntil(shortcutsReady().catch(()=>false).then(ok=>{
+      try { port.postMessage(ok); } finally { port.close(); }
+    }));
+    return;
+  }
   if (!d || d.type !== "yw-warm") return;
   if (!warming) warming = warm().finally(() => { warming = null; });
   event.waitUntil(warming);

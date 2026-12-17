@@ -13,6 +13,10 @@ const ordinary='yw-pages-older';
 const notes='os/Notes.dc.html',world='os/WorldBook.html',album='os/Album.html',settings='os/Settings.dc.html';
 const connect='os/Connect.html', identity='os/Identity.html';
 const workspace='os/Workspace.html';
+const shortcuts='os/Shortcuts.html';
+const shortcutFiles=[shortcuts,'os/shortcuts-page.js','os/shortcuts.css','os/skin/Shortcuts.css'];
+const weather='os/weather-bottle/wb-core.js';
+const bottle=['os/weather-bottle/wb.js',weather,'os/weather-bottle/wb-shapes.js','os/weather-bottle/wb-2d.js'];
 const dedicated=[workspace,'os/workspace.js','os/workspace.css','os/skin/Workspace.css'];
 const life='os/LifeFile.html',phone='os/TaPhone.html',clock='os/Clock.dc.html',dream='os/Dream.html';
 const chatFiles=[
@@ -27,12 +31,15 @@ const chatFiles=[
 ];
 const topics=['os/topics-data.js','os/chat-topics.js','yw-hans.js'];
 const retained={
+  shortcuts:[shortcuts],'shortcuts-shell':[shortcuts],'shortcuts-outage':[shortcuts],
+  'shortcuts-style-outage':[shortcuts],'device-style-outage':[],'weather-outage':[weather],
+  'weather-bottle-outage':[bottle[0]],'weather-home-outage':[],
   workspace:[workspace],'workspace-shell':[workspace],'workspace-outage':[workspace],
   'workspace-style-outage':[workspace],'workspace-mood-outage':[workspace],'workspace-album-outage':[workspace],
   dream:[dream],'dream-outage':[dream],'dream-shell-outage':[],life:[life],phone:[phone],clock:[clock],'life-outage':[life],'phone-outage':[phone],'clock-outage':[clock],
   connect:[connect],identity:[identity],'connect-outage':[connect],'identity-outage':[identity],
   notes:[notes],'notes-shell':[notes],'notes-outage':[notes],
-  album:[album],settings:[settings],world:[world],combined:[notes,world,album,settings,connect,identity,life,phone,clock,dream,workspace],
+  album:[album],settings:[settings],world:[world],combined:[notes,world,album,settings,connect,identity,life,phone,clock,dream,workspace,shortcuts],
   abandoned:[notes,album],
   'album-outage':[album,world],'world-outage':[world,settings],'settings-outage':[settings,notes],
   'privacy-outage':[], 'device-outage':[notes], 'collector-outage':[],
@@ -41,6 +48,9 @@ const retained={
   'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
 };
 const outage={
+  'shortcuts-outage':'os/shortcuts-page.js','shortcuts-style-outage':'os/skin/Shortcuts.css',
+  'device-style-outage':'os/skin/Device.css','weather-outage':weather,
+  'weather-bottle-outage':bottle[3],'weather-home-outage':'os/weather-bottle/home-widget.js',
   'workspace-outage':'os/workspace.js','workspace-style-outage':'os/skin/Workspace.css',
   'workspace-mood-outage':'os/mood-store.js','workspace-album-outage':'os/album-store.js',
   'tidy-outage':'os/chat-tidy.js','voice-outage':'os/chat-voice.css','topic-outage':'os/topics-data.js',
@@ -55,7 +65,7 @@ const outage={
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js','ocr-outage':'os/ocr.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -70,7 +80,7 @@ function fixture(mode){
     stores.set(previous,new Map(['index.html','index.app.js','yw-sqlite.wasm'].map(path=>[scope+path,resource(path,path)])));
     stores.set('yw-pages-older',new Map());
     for(const entry of retained[mode]||[]){
-      const fromShell=mode==='notes-shell'||mode==='workspace-shell'||(mode==='combined'&&[world,settings].includes(entry));
+      const fromShell=mode==='shortcuts-shell'||mode==='notes-shell'||mode==='workspace-shell'||(mode==='combined'&&[world,settings].includes(entry));
       stores.get(fromShell?previous:ordinary).set(scope+entry,resource(entry));
     }
   }
@@ -144,9 +154,9 @@ function fixture(mode){
     return resource(path,path);
   }
   const required=vm.runInNewContext(src+'\n;({REOPEN,SHELL_LIST,APP_REOPEN,ALBUM_BUNDLE,WARM_LIST})',{self,caches,fetch,URL,Response,AbortController,setTimeout,clearTimeout});
-  async function dispatch(name,data){
+  async function dispatch(name,data,ports=[]){
     const jobs=[];
-    listeners[name]({data,waitUntil(job){jobs.push(job);}});
+    listeners[name]({data,ports,waitUntil(job){jobs.push(job);}});
     await Promise.all(jobs);
   }
   return {required,network,validators,stores,dispatch,previous,verify(){
@@ -192,7 +202,17 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     assert.equal(new Set(SHELL_LIST).size,SHELL_LIST.length);
     const listed=new Set(SHELL_LIST);
     const {APP_REOPEN,ALBUM_BUNDLE,WARM_LIST}=t.required;
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,connect,identity,life,phone,clock,dream,workspace].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts].sort());
+    const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
+    const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
+    for(const path of Object.values(dynamic).flat()) {
+      assert.ok(available.has(scope+path),'the site also needs the mobile resource '+path);
+      assert.ok(listed.has(scope+path)&&statSync(new URL('../../'+path,import.meta.url)).isFile(),path);
+    }
+    for(const path of [...shortcutFiles,...bottle]) {
+      assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'optional '+path);
+    }
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===shortcuts)),shortcutFiles);
     const bundle=APP_REOPEN.find(b=>b[0]===workspace);
     for(const path of dedicated){
       assert.ok(bundle.includes(path));
@@ -294,7 +314,7 @@ for(const [entry,area] of [[phone,'pages'],[life,'shell'],[workspace,'pages']]){
 }
 // Verify only previously usable groups are staged. The topic data is a
 // lazy asset stored in the ordinary pages cache on older installations.
-const keepChat=async(t,groups)=>{
+const keepGroups=async(t,groups)=>{
   const expected=new Set([...t.required.REOPEN,...groups.flat().map(p=>scope+p)]);
   await t.dispatch('install');
   const bucket=t.stores.get(current);
@@ -304,10 +324,82 @@ const keepChat=async(t,groups)=>{
   await t.dispatch('activate');
   assert.ok(!t.stores.has(t.previous)&&!t.stores.has(ordinary));
 };
+// Text weather must not pull the larger animation code. An old partial
+// response or a storage key that belongs to a different URL is not a hit.
+for(const [kind,paths,wanted] of [
+  ['core',[weather],[weather]], ['bottle',[bottle[0]],bottle],
+  ['shared',[bottle[0],weather],bottle], ['shape only',[bottle[2]],[]]
+]){
+  const t=fixture('ok');
+  for(const [i,path] of paths.entries())t.stores.get(i?t.previous:ordinary).set(scope+path,resource(path,'old'));
+  await keepGroups(t,[wanted]);
+  for(const path of paths)assert.equal(t.validators.has(path),wanted.includes(path));
+  assert.ok(!t.network.some(path=>path.endsWith('wb-3d.js')));
+  console.log('✓ weather selection',kind);
+}
+for(const [kind,old] of [
+  ['private',resource(weather,'old',{'Cache-Control':'private'})],
+  ['credential',resource(weather+'?token=test','old')],
+  ['wrong path',resource('os/other.js','old')],
+  ['HTML',resource(weather,'oops',{'Content-Type':'text/html'})]
+]){
+  const t=fixture('ok');
+  t.stores.get(ordinary).set(scope+weather,old);
+  await keepGroups(t,[]);
+  assert.ok(!t.network.includes(weather));
+  console.log('✓ ignore unusable weather core',kind);
+}
+// Simulate a MessagePort. This check may neither fetch URLs nor consult
+// a different app, a failed upgrade, or an obsolete worker's cache.
+async function probe(t){
+  const sent=[];
+  await t.dispatch('message',{type:'yw-shortcuts-ready',url:scope+'other'},[{
+    postMessage(result){sent.push(result);}, close(){sent.push('closed');}
+  }]);
+  assert.deepEqual(sent,[sent[0],'closed']);
+  assert.equal(typeof sent[0],'boolean');
+  return sent[0];
+}
+{
+  const t=fixture('shortcuts'),files=[...shortcutFiles,'yw-idn.js','os/bridge.js','os/bridge.css','os/ai.css','os/phone-theme.css'];
+  await t.dispatch('message',{type:'yw-shortcuts-ready'});
+  assert.equal(await probe(t),false);
+  await t.dispatch('install');
+  await t.dispatch('activate');
+  const before=t.network.length;
+  const shell=t.stores.get(current),pages=t.stores.get('yw-pages-'+version);
+  const stale=new Map(shell);
+  t.stores.set('yw-shell-different',stale);
+  assert.equal(await probe(t),true);
+  for(const path of files){
+    const key=scope+path,hit=shell.get(key);
+    shell.delete(key);
+    assert.equal(await probe(t),false,'missing '+path);
+    pages.set(key,hit);
+    assert.equal(await probe(t),true,'page cache '+path);
+    pages.delete(key);
+    shell.set(key,hit);
+  }
+  const key=scope+shortcuts;
+  for(const [kind,reply] of [
+    ['private',resource(shortcuts,'page',{'Cache-Control':'private'})],
+    ['token',resource(shortcuts+'?access_token=x','page')],
+    ['wrong path',resource('os/other.html','page')],
+    ['wrong type',resource(shortcuts,'oops',{'Content-Type':'text/plain'})],
+    ['redirect',Object.defineProperty(resource(shortcuts,'page'),'redirected',{value:true})],
+  ]){
+    shell.set(key,reply);
+    assert.equal(await probe(t),false,kind);
+  }
+  shell.set(key,resource(shortcuts+'?from=settings','page'));
+  assert.equal(await probe(t),true);
+  assert.equal(t.network.length,before);
+  console.log('✓ only complete, current public shortcut files are available offline');
+}
 for(const [i,group] of [...chatFiles,topics].entries()){
   const t=fixture('ok'), path=group[0];
   t.stores.get(i%2 || group===topics?ordinary:t.previous).set(scope+path,resource(path,'old'));
-  await keepChat(t,[group]);
+  await keepGroups(t,[group]);
   assert.equal(t.validators.get(path),'"fixture"');
   assert.equal(t.network.includes(topics[0]),group===topics);
   console.log('✓ retain chat group',path);
@@ -316,7 +408,7 @@ for(const [i,group] of [...chatFiles,topics].entries()){
   const t=fixture('ok');
   for(const [path] of chatFiles)t.stores.get(t.previous).set(scope+path,resource(path,'old'));
   t.stores.get(ordinary).set(scope+topics[0],resource(topics[0],'data'));
-  await keepChat(t,[...chatFiles,topics]);
+  await keepGroups(t,[...chatFiles,topics]);
   assert.equal(t.network.filter(p=>p===topics[1]).length,1);
   console.log('✓ shared topic script and data use one copy');
 }
@@ -335,7 +427,7 @@ for(const [kind,make] of [
 ]){
   const t=fixture('ok');
   t.stores.get(t.previous).set(scope+(kind==='style only'?'os/chat-tidy.css':path),make());
-  await keepChat(t,[]);
+  await keepGroups(t,[]);
   assert.ok(!t.validators.has(path));
   console.log('✓ ignore cached chat entry',kind);
 }
@@ -343,7 +435,7 @@ for(const [kind,make] of [
   const t=fixture('ok');
   t.stores.get(t.previous).set(scope+path,resource('os/other.js','other',{etag:'"other"'}));
   t.stores.get(ordinary).set(scope+path,resource(path,'valid'));
-  await keepChat(t,[chatFiles[0]]);
+  await keepGroups(t,[chatFiles[0]]);
   assert.equal(t.validators.get(path),'"fixture"','use only a validator for this exact URL');
   console.log('✓ valid ordinary copy behind an unrelated shell entry');
 }
@@ -357,7 +449,7 @@ for(const kind of ['mismatched','private','vary','redirect','unconditional','wea
   if(kind==='list')file.headers.set('etag','"a", "b"');
   t.stores.get(t.previous).set(scope+path,file);
   if(kind==='weak'||kind==='modified'){
-    await keepChat(t,[chatFiles[0]]);
+    await keepGroups(t,[chatFiles[0]]);
     assert.equal(t.stores.get(current).get(scope+path),file);
   }else {
     await assert.rejects(t.dispatch('install'),/validator|revalidation/);

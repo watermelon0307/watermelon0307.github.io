@@ -53,20 +53,23 @@ const SKIP_ANY_NAME = new Set(['Dockerfile', 'Caddyfile', 'README.md', 'report.j
 const SKIP_ANY_EXT = new Set(['.py', '.sh', '.pyc', '.blend', '.blend1', '.psd', '.map']);
 
 // 網站一定要有的檔案：少了就是排除清單寫錯，直接失敗，不要做出一個打不開的 App
+// 延後載入的頁面不會出現在首頁。複製前和成品驗收共用同一份必要檔案清單。
+const offlineAssets = JSON.parse(fs.readFileSync(path.join(HERE, 'offline-assets.json'), 'utf8'));
 const MUST_HAVE = [
+  ...Object.values(offlineAssets).flat(),
   'index.html', 'index.app.js', 'index.app.css', 'yw-sqlite.wasm', 'manifest.webmanifest', 'warmth-os.js', 'warmth-os.css',
   'yw-native-runtime.js', 'yw-native.css', 'yw-screen.js', 'yw-screen.css',
   // 帳號隔離、同步和離線還原要一起進入手機副本。
   'sw.js', 'yw-idn.js', 'yw-lock.js', 'yw-cloud-save.js',
   'yowen-supabase.js', 'yowen-auth-config.js', 'vendor/supabase-js.2.119.2.js',
-  'os/bridge.js', 'os/adapters.js', 'os/Main.dc.html', 'os/screen-chat.js', 'icons/icon-512.png',
+  'os/adapters.js', 'os/Main.dc.html', 'os/screen-chat.js', 'icons/icon-512.png',
   // 角色休息與解鎖申請由擴充工具授權，手機版和網頁版共用同一套介面。
   'os/chat-tools.js', 'os/chat-tools-ui.js', 'os/chat-tools.css', 'os/settings-hub.js',
   // Mobile MCP discovery, account-specific credentials, forms and tool validation.
   'os/Connect.html', 'os/connect.js', 'os/connect-mobile.js', 'os/connect.css', 'os/didi.js',
   'os/mcp.js', 'os/mcp-vault.js', 'os/mcp-cards.js', 'os/mcp-agent.js', 'os/flow/schema.mjs', 'os/flow/graph.mjs',
   // 「這台手機」（YWDevice）：核心＋各平台轉接檔；App 版的分享進來、收件匣在 yw-device-iphone.js
-  'yw-device.js', 'yw-device-android.js', 'yw-device-ios.js', 'yw-device-iphone.js', 'yw-device-web.js', 'os/Device.html', 'os/device-page.js',
+  'yw-device.js', 'yw-device-android.js', 'yw-device-ios.js', 'yw-device-iphone.js', 'yw-device-web.js',
   // 感知（她的生活有動靜才叫醒 TA）：核心、採集端（原生外掛 WarmthPercept 的網頁那一側）、感知頁
   'yw-percept.js', 'yw-percept-collect.js', 'os/Percept.html', 'os/liquid-glass.js', 'os/liquid-glass.css',
   // WARMTH Remote：工具登記表＋閘門＋執行迴圈（原生做法在 WarmthDevice 外掛的 controlStatus／controlRun）

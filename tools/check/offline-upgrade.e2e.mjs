@@ -144,6 +144,7 @@ async function sendWhileOffline(chat){
   pass('斷網按送出，完成本機寫入後再斷網重開，草稿已清空，保留一個氣泡與一則手動等待');
 }
 const checkNotes=process.env.OFFLINE_NOTES==='1';
+const deviceApps=['1','bottle'].includes(process.env.OFFLINE_DEVICE)?await import('./offline-device.mjs'):null;
 const workspace=process.env.OFFLINE_WORKSPACE==='1'?await import('./offline-workspace.mjs'):null;
 const roleApps=process.env.OFFLINE_ROLES==='1'?await import('./offline-roles.mjs'):null;
 const applications=process.env.OFFLINE_APPS==='1'?await import('./offline-apps.mjs'):null;
@@ -217,6 +218,10 @@ async function checkChat(expected) {
       return db.get('SELECT content FROM messages WHERE id=?','offline_msg')?.content;
     });
     assert.equal(restored,message);
+    if (deviceApps && expected===build) {
+      report.device=await deviceApps.verify(page,build,auditCache);
+      pass('換版後立即斷網，裝置設定可進入捷徑，主畫面能讀取先前的天氣，程式逐一符合新版');
+    }
     if (workspace && expected===build) {
       report.workspace=await workspace.verify(page,build,()=>boot(build));
       pass('工作空間離線更新後重開，釘選待辦和隨手記可讀寫、停用分享仍生效');
@@ -467,6 +472,7 @@ try {
     localStorage.setItem('yowen_session',JSON.stringify({id:'u_offline',nick:'離線測試',login:'offline'}));
   });
   await page.goto(base+'/check.html');
+  if(deviceApps)await deviceApps.profile(page);
   await page.evaluate(async()=>{
     await navigator.serviceWorker.register('sw.js');
     await navigator.serviceWorker.ready;
@@ -489,6 +495,7 @@ try {
   },message);
   await warmCache(old,chatApps?[...complete,...chatApps.ensure]:complete);
   if (chatApps) report.chatBefore=await chatApps.prepare(page,old);
+  if (deviceApps) report.deviceBefore=await deviceApps.prepare(page,old);
   if (workspace) report.workspaceBefore=await workspace.prepare(page,old);
   if (roleApps) report.roleBefore=await roleApps.visit(page);
   if (checkNotes) await prepareNotes();
@@ -536,6 +543,19 @@ try {
     }
     await page.goto(base+'/check.html');
     pass('工作空間腳本中斷，斷網後舊版仍保留待辦、釘選與分享設定');
+  }
+  if(deviceApps){
+    report.deviceInterrupted={};
+    for(const file of deviceApps.interrupted){
+      drop=file;
+      const state=await update();
+      const previous=await shell(old);
+      report.deviceInterrupted[file]={state,previous};
+      assert.equal(state,'redundant',file);
+      assert.deepEqual(previous,report.original);
+      assert.equal((await shell(build)).files,0);
+    }
+    pass('捷徑或已使用的天氣模組下載中斷時保留完整舊版');
   }
   if(chatApps){
     report.chatInterrupted={};

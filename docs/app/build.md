@@ -32,6 +32,8 @@ Android Gradle Plugin 在合併 assets 時會移除最後一個 `.gz` 副檔名�
 
 手機副本建立前，先檢查身分、鎖定、雲端存檔和離線程式是否在複製清單內。檢查成品時，`verify_assets.py` 讀取 `index.html` 的本機腳本和連結，比對首頁與 `sw.js` 的版本，確認帳號初始化、憑證庫和同步腳本的順序。接著對照本次提交的網站來源，防止手機副本與安裝包一起漏掉同一個檔案，或一起使用舊版。這項檢查只讀取本機檔案，不會請求外部網址。
 
+首頁之外，`native/scripts/offline-assets.json` 列出工作空間、裝置、捷徑與天氣瓶需要的本機檔案。複製前和成品驗收都會檢查這份清單。打包時還會將網站副本內的 HTML、JavaScript、CSS 與 WebAssembly 逐一與原始檔比對。即使舊檔長度剛好相同，或副本和安裝包一起缺了清單內的某一檔，也會停止發布。商店版的啟動旗標沿用原有例外。文字辨識的四份程式由 `native/node_modules` 產生，與安裝包逐位元組核對，不要求出現在網站來源。
+
 預先發行版在上傳 APK 和 IPA 之前，逐一比對 `native/www` 內的檔名、大小和 SHA-256，並讀取完整壓縮檔檢查校驗碼。缺檔、重名、外層未移除或混入桌面專用的執行檔時會停止。手機包仍保留桌面部署說明、下載用 ZIP 和授權聲明，桌面端需要的個別程式由部署包從網站取得。
 
 在儲存庫根目錄執行 `node --test native/scripts/android-assets.test.mjs` 與 `python3 native/scripts/test_verify_assets.py` 可重跑模擬測試。使用同一次編譯的網站原始碼與 `native/www`，執行 `python3 native/scripts/verify_assets.py <安裝包路徑>` 可檢查 APK、AAB 或 IPA。這項檢查只比對內含的網頁資源，裝置相容性、系統簽章與啟動仍須分別驗證。
