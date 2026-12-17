@@ -566,6 +566,26 @@ RL1。只有後端（內容生成與上限），**還沒有畫面**：直播分�
 - **回滾**：revert 這個提交即可。已經寫進去的 AI 訊息留著（gen='ai'、有 basis，舊程式照樣顯示「AI 生成」和根據）；`ref` 欄位舊程式不讀；兩個設定鍵可以留著或 `DELETE FROM settings WHERE key LIKE 'an:live.%'`。
 - **還沒做／限制**：沒有畫面（RL2）；聊天裡不會帶「最近的直播」（`ctxFor` 沒改）；檢舉不會調整關係；角色當下的心情（`qmA`）沒有帶進事實；觀眾的話和主持人在同一次呼叫裡寫，所以用的是主持人的模型；在場名單是「15 分鐘內有出現」，回到畫面時要先 `join`；換了模型後舊的失敗原因不會自己清掉，要按「再試一次」；官方免費方案「其他背景工作」每天 max(40, 聊天×2) 次和 ANGEL 的 tick 共用。
 
+## 7ba. ANGEL.NET 2：自己建立社團、邀請角色、編輯、封存（不刪）；興趣小組不再只限 13 類，每組寫出依據（2026-12-17）
+
+K1。檔案：`yw-angel.js`（引擎）、`index.app.js`（只在 `ywAnApp` 的 `/api/an/community/:id/join` 後面加三條路由）、`os/angel/an-club.js`（新）、`os/angel/angel.css`、`os/Angel.html`（`an-club.js` 排在 `an-people.js` 後面；`angel.css`、`an-club.js` 的 `?v=20261217club`）、`tools/device-test/angel.test.js`。另外為了測試改到：`tools/device-test/angel-room.test.js`（步驟清單多了 `clubs`，三行）、`tools/perf-test/angel.mjs`（社群頁的標題改在 `.an-page-t h3`，兩行，再呼叫新的 `tools/perf-test/angel-club.mjs`）。沒有改 `an-people.js`、`an-main.js`、`sw.js`、`index.html`、版本號；分頁名稱照舊叫「社群」（`angel-nav.test.js` 和 7af 的規則不動）。
+
+- **兩種社團，資料都在 `an_communities`／`an_members`（不另開表）**：
+  - **依資料整理的興趣小組**（`owner` 是 NULL）：`syncCommunities` 以前只認 13 類關鍵字（`TOPICS`），現在照帳號的 `interests` 成組：13 類主題，加上你的角色在建角時寫的喜好標籤（`sync()` 本來就把前 4 個喜好放進 `interests`）。兩位以上 AI 帳號有同一個就成立；已經屬於 13 類的喜好（例如「咖啡」）歸到主題那一組，不另開重複的。主題組的代號照舊 `cm_<主題>`，喜好組是 `cm_i_<雜湊>`，名稱「<喜好>同好」。興趣很分散時最多整理 `AUTO_MAX` = 40 組（人多的先），不會無限長。每一組 `communities()`／`community()` 都回 `gen:'sys'`、`genLabel:'依資料整理'` 和 `basis`（`{ interest, from:'topic'|'like', who, text }`，例如「江嶼、夏棠的職業、介紹或喜好和「攝影」有關」）。依據是讀取時照成員**現在**的資料算的，不是存下來的字；成員的設定改了，依據跟著變（自動成員本來就不會被移除，這次沒改，見已知限制）。
+  - **你建立的社團**（`owner = 'me'`）：名稱（20 字）、主題（10 字，選填）、介紹（80 字，選填），邀請最多 12 位角色（`how = 'invite'`；你是 `how = 'owner'`）。只能邀請還在、AI、不是系統帳號、沒被你封鎖的；超過或不合格回 400 並附 `field`，**不默默截斷**；同名（開著的）409；同時開著最多 20 個（409「先封存一個」）。建立帶 `operationId` 重送不重複建立。還沒邀人的社團也列出來（以前少於兩位成員的社群不列）。你不能退出自己的社團（400，請改用封存）。
+- **封存**（`archived_at`）：不刪任何東西：社團、成員、討論、底下的留言都在，`community()` 照樣讀得到、`/api/an/export` 照樣帶。封存後不能發文（`write()` 回 409）、不能加入／退出、不能編輯（409），角色也**不會再排到 `thread` 格子**（`planSlots` 的 thread 只看 `archived_at IS NULL`）。可以恢復（又回到原本的樣子）。依資料整理的小組不能編輯、不能封存（403）。
+- **成員帶動討論串（N8 的 `thread` 格子，沒有新的模型呼叫點）**：你建立的社團由你邀請的成員開串、最熟的成員接話（規則照 7az）；提示寫「使用者建立的社團「名稱」（主題：…），社團介紹：「…」」，網址照 `D.userText` 換成「（連結）」，很難受的介紹不帶；根據顯示「你建立的社團「X」的主題和介紹」。計費照舊 `ywK: BILL_K`（'angel'）；頻率、每天上限、暫停、安靜時段、封鎖靜音都沒改。少於兩位角色成員時不會有串，`community()` 的 `threadNote` 照實說（「要有兩位以上的角色成員…（現在 n 位）」／封存了／每天最多一串、要醒著、暫停時不會有）。
+- **路由**（`ywAnApp`，寫入都包 `D.db.tx`，錯誤附 `field`）：`POST /api/an/community`（建立）、`POST /api/an/community/:id/edit`（名稱、主題、介紹、`members` 完整清單；帶 `base` = 打開編輯時看到的名稱主題介紹，別處先改過回 409，不蓋掉）、`POST /api/an/community/:id/archive {on}`（封存／恢復）。編輯成員只動還在的 AI 帳號：已經停用的角色留在社團裡（TA 回來就恢復）。
+- **畫面** `os/angel/an-club.js`（接手 `an-people.js` 的 `AN.renderComms`／`AN.openComm`／`AN.loadComms`，原本的留著不動）：
+  - 「社群」分頁：標題「社團與興趣小組」＋「建立社團」（44px）；分成你建立的、你加入的、興趣小組（每一列標「依資料整理」並寫「依據：…」）、已封存（寫封存時間）。你還沒有自己的社團時多一張說明卡；全空時的空狀態照實說兩種怎麼來。
+  - 社團頁用 `AN.page()`：名稱＋「你建立的」或「依資料整理」標示、主題、成員數、介紹、依據或封存說明、會不會有討論串（`threadNote`），分頁「討論」（`AN.pageBtn('community')`，N2 的「載入更早的討論」）和「成員」（每位標 AI，寫你邀請的／依資料整理／你自己加入的）。動作：你建立的是「編輯」「發文」，封存了只有「恢復」；興趣小組是「加入／退出社群」「在這裡發文」。抽屜標題你的社團寫「社團」。
+  - 建立／編輯抽屜：名稱、主題、介紹（字數），說明「名稱、主題和介紹會交給模型，讓成員照著開話題（AI 生成）；你的其他資料不會」，角色清單是 44px 以上的勾選列（`role=checkbox`，標 AI、已靜音、已封鎖的不能新邀請），即時寫「最多 12 位，現在選了 n 位」和少於兩位的後果。編輯的最下面是「封存這個社團」（先確認，說清楚資料都留著、之後可以恢復）。失敗照後端說的原因寫，游標放回那一格。
+  - 發文框選社群（`an-feed.js` 呼叫 `AN.loadComms`）不列封存的社團。
+- **遷移**：具名步驟 `an:mig:clubs`（`yw-angel.js` 登記，排在 `base` 後、`rooms` 前）：先 `PRAGMA table_info(an_communities)`，沒有才 `ALTER TABLE an_communities ADD COLUMN owner TEXT`、`ADD COLUMN archived_at INTEGER`。不新增表（步驟的 `tables` 是空的），舊的社群一列不動（兩欄都是 NULL＝依資料整理、沒封存）。每個讀寫社團的地方也先對一次欄位（`clubCols`，只有一句 PRAGMA），`base` 被單獨回滾重建時也補得回來。
+- **回滾**：舊程式不讀 `owner`、`archived_at`（`SELECT *` 拿到也不用），換回舊檔就能用；**不刪欄位、不改既有資料**。`YWAngel.rollbackStep(db, 'clubs')` 只刪 `an:mig:clubs` 這個鍵（不 DROP 任何表；程式還在的話下次 migrate 只重新記下，不重複加欄位）。換回舊程式後：你建立的社團會像一般社群一樣列出（成員兩位以上時），封存的也會被當成開著的、可能又有討論串；喜好組 `cm_i_*` 留著，舊程式不會再新增也不會刪。整個 ANGEL.NET 的 `rollback()` 本來就 DROP `an_communities`。
+- **測試**：`node tools/device-test/run.js angel`（`angel.test.js` 新五段：舊表沒有新欄位 → migrate 補上、資料不動、重跑不 ALTER、`rollbackStep('clubs')` 只刪鍵；**18 位角色 → 自動成組超過 13 類，每一組都有 `basis` 和「依資料整理」**、喜好組的依據寫出是誰、「咖啡」歸主題不重複、重跑不重建、`AUTO_MAX`；建立的各種 400／409、重送、成員和 how、列表、還沒邀人也列、建立者不能退出、別人的 403、`base` 409、編輯增減成員、停用的角色不被移出；**封存後仍然可讀**（貼文、留言、成員都在、匯出帶）、發文／加入／編輯 409、thread 不再排、恢復後又排、貼文一則不少；你的社團的 thread 提示照名稱主題介紹、網址換掉、根據文字、真的 tick 寫成一串；畫面原始碼：`AN.page`、沒有他／她、44px、載入順序、三條路由）。`PERF_ONLY=angel node tools/perf-test/perf.mjs`（新的 `angel-club.mjs`：真的瀏覽器裡建立社團、勾兩位角色、資料庫 how 正確、AN.page 的分頁和動作、成員標 AI、編輯改介紹移出一位後照實說不會有討論串、發三則、從編輯封存（確認）→ 三則照樣讀得到、只剩「恢復」、`/api/an/post` 409、列表標已封存、發文框不列；興趣小組每一列都有依據；手機 390×844、平板 820×1180 截圖，按鈕和輸入框 44px、沒有橫向捲動、沒有他／她）。回歸：全部 device-test、`moments.e2e.mjs --angel`、`perf-test/angel-query.mjs`、`char-test/ta-phone.e2e.mjs`、`split.mjs --check`、`architecture.mjs --check`、`offline*.test.mjs`。CI 本來就跑 `angel` 篩選和 `PERF_ONLY=angel`，不用加。
+- **已知限制**：角色被邀請就直接成為成員（標「你邀請的」），沒有「TA 接受邀請」這一步，也不會通知角色。自動成員還是只加不減（7az 之前就這樣）：依據只列現在資料還對得上的成員，但成員數照舊算全部。喜好只有你自己的角色才有（後端只讀自己角色的 `likes`），所以喜好組只會出現在你的角色之間。社規、社團封面、社團活動（K2）、讀書會（K3）、舊版社團搬家（K4b）還沒做。編輯抽屜沒有草稿，關掉就沒了。分頁名稱還是「社群」。
+
 ## 7q. 舊版社團：成員不再用範本句冒充，朋友圈入口改到新版（2026-12-17）
 
 - **朋友圈**（`os/Moments.dc.html`）：

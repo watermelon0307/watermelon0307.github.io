@@ -47382,6 +47382,21 @@ function ywAnApp(e) {
     const b = await body(c);
     return out(c, N.join(D, c.req.param("id"), b.on !== false));
   }));
+  // 你建立的社團（K1，yw-angel.js 的 createClub／editClub／archiveClub）：建立、編輯名稱主題介紹和邀請的角色、封存（不刪）／恢復。
+  // 只收你自己的社團（依資料整理的興趣小組 403）；錯誤附 field，畫面把游標放回那一格；寫入都包在交易裡。
+  const clubOut = (c, r) => r == null ? out(c, r) : r.error ? c.json({ error: r.error, field: r.field || "" }, r.status || 400) : c.json(r);
+  t.post("/api/an/community", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return clubOut(c, D.db.tx(() => N.createClub(D, b)));
+  }));
+  t.post("/api/an/community/:id/edit", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return clubOut(c, D.db.tx(() => N.editClub(D, c.req.param("id"), b)));
+  }));
+  t.post("/api/an/community/:id/archive", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return clubOut(c, D.db.tx(() => N.archiveClub(D, c.req.param("id"), b.on !== false)));
+  }));
   t.get("/api/an/notes", wrap((c, N, D) => c.json({ notes: N.notes(D) })));
   t.post("/api/an/notes/read", wrap((c, N, D) => c.json(N.readNotes(D))));
   t.get("/api/an/favs", wrap((c, N, D) => c.json({ posts: N.favs(D) })));
