@@ -2599,7 +2599,20 @@ function ywWriteLarge(owner, bytes) {
   });
 }
 let ywRestoreTransaction = null;
-function AS(e, A, force, device) {
+// 瀏覽器會自己關掉連線（裝成 App 後從背景回來、儲存空間被清理）。舊的 JE 之後每次開交易都丟
+// InvalidStateError，「重試儲存」也一樣失敗，只能重新整理、丟掉這段時間的變更。
+// 同時撞到的寫入共用同一次重開，再照原本的先後順序各自重寫。
+let ywReopening = null;
+function ywReopen(error) {
+  const name = JE.name;
+  return ywReopening ||= MIA().then(db => {
+    ywReopening = null;
+    // 同一頁的資料庫名稱（含帳號範圍）不會變。萬一不同，寧可這次存檔失敗，也不寫進別的資料庫。
+    if (db.name !== name) { db.close(); throw error; }
+    JE = db;
+  }, failure => { ywReopening = null; throw failure; });
+}
+function AS(e, A, force, device, reopened) {
   // 舊畫面的寫入只在還原失敗時補寫，避免蓋掉剛還原的資料。
   if (ywRestoreTransaction) return ywRestoreTransaction.then(() => {}, () => AS(e, A, force));
   if (!ywLoadOk && !force) {
@@ -2611,7 +2624,14 @@ function AS(e, A, force, device) {
   } catch {
   }
   return JE ? new Promise((t) => {
-    const i = JE.transaction(XI, "readwrite");
+    let i;
+    try {
+      i = JE.transaction(XI, "readwrite");
+    } catch (error) {
+      if (reopened || !ywLoadOk || error?.name !== "InvalidStateError") throw error;
+      t(ywReopen(error).then(() => AS(e, A, force, device, true)));
+      return;
+    }
     i.oncomplete = () => {
       if (device) ywDeviceRecords.set(e, device);
       t(true);
