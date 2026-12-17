@@ -1,0 +1,104 @@
+// Only pin named, public, optional assets. No enumeration of a user's Cache Storage.
+// Run from any directory with Node 22+. The default mode checks without writing.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFile,writeFile} from 'node:fs/promises';
+const root=new URL('../../',import.meta.url);
+const args=process.argv.slice(2);
+assert.ok(!args.length||args.length===1&&args[0]==='--write','usage: node tools/check/offline-carry.mjs [--write]');
+const worker=new URL('sw.js',root);
+const src=await readFile(worker,'utf8');
+const themes=['abyss','amethyst','christmas','gothic','valentine','vapor'];
+const graphics=['vendor/three/three.min.js','os/weather-bottle/wb-3d-glsl.js','os/weather-bottle/wb-3d-parts.js','os/weather-bottle/wb-3d.js'];
+const paths=[
+  'icons/apple-touch-icon.png','icons/icon-96.png',
+  ...themes.flatMap(name=>['','-tab','-tab-l'].map(kind=>'os/dream-wall/'+name+kind+'.webp')),
+  ...['christmas','gothic','valentine'].map(name=>'os/dream-wall/'+name+'-live.webp'),
+  ...graphics
+];
+assert.equal(new Set(paths).size,paths.length);
+const lines=[];
+let total=0;
+for(const path of paths){
+  const body=await readFile(new URL(path,root));
+  assert.ok(body.length>0 && body.length<=1024*1024,path);
+  total+=body.length;
+  const digest=createHash('sha256').update(body).digest('hex');
+  const fields=[path,body.length,digest];
+  if(graphics.includes(path))fields.push('weather');
+  lines.push('  '+JSON.stringify(fields));
+}
+assert.ok(total<2*1024*1024,'Optional carry-over exceeds 2 MiB');
+const prefix='const PUBLIC_COPIES = [\n',suffix='\n]; // public copies';
+assert.equal(src.split(prefix).length,2);
+assert.equal(src.split(suffix).length,2);
+const from=src.indexOf(prefix)+prefix.length;
+const to=src.indexOf(suffix);
+assert.ok(to>=from);
+// Only the common entry points and their lazy dependencies are eligible.
+// New pages, personal data, URLs with queries and arbitrary stored files
+// are out of scope. Review additions against the offline browser trace.
+const startup=[
+  'os/char-plus.js', 'os/mcp-chat.js', 'os/shop-chat.js', 'os/snoop-chat.js',
+  'os/fx.css', 'os/fx.js', 'os/vn.css', 'os/tutorial.json', 'yw-hans.js',
+
+  'os/chat-sing.css', 'os/chat-sing.js', 'os/sing-client.js', 'yw-audio.css',
+  'yw-audio.js', 'yw-call-avatar.js', 'yw-call-l2d.css', 'yw-call-l2d.js',
+  'yw-call-monitor.css', 'yw-call-monitor.js', 'yw-call-turn.js', 'yw-say.js',
+  'yw-sing.css', 'yw-sing.js', 'yw-singlab-api.js', 'yw-stt.js',
+  'yw-voice-api.js', 'yw-voice-form.js', 'yw-voice-out.js',
+
+  'os/fonts/cormorant-garamond-300.woff2', 'os/fonts/cormorant-garamond-400.woff2', 'os/fonts/jost-300.woff2', 'os/fonts/jost-400.woff2',
+  'os/fonts/jost-500.woff2',
+
+  'os/badge.js', 'os/bond.js', 'os/char-alts.js', 'os/char-gone.js',
+  'os/chat-vfx.js', 'os/chat-visit.css', 'os/chat-visit.js',
+  'os/douyin-together.js', 'os/emoji-art.js', 'os/emoji.js', 'os/friends.js',
+  'os/ja-reading.js', 'os/ledger-agent.js', 'os/lumina/lumina-icon-256.webp', 'os/mcp-agent.js',
+  'os/me-avatar.js', 'os/meituan-agent.js', 'os/pet.js', 'os/pinch-view.js',
+  'os/screen-chat.js', 'os/shop-agent.js', 'os/snoop.js', 'os/stk-plus.js',
+  'os/together.js', 'os/vn.js', 'os/write-style.css', 'os/write-style.js',
+  'os/wx-liquid.css', 'os/wx-liquid.js', 'os/wx-manage.js', 'os/wx-themes.js',
+  'os/wx.css', 'os/wx.js',
+
+  'neon-galgame.css', 'neon-galgame.js', 'neon-iso25d.css', 'neon-iso25d.js',
+  'neon-rpg.css', 'neon-rpg.js', 'neon-upgrade.css', 'neon-upgrade.js',
+  'theme-studio/bootstrap.mjs', 'yowen-id.css', 'yw-ads-config.js', 'yw-ads.js',
+  'yw-city3d-guard.js', 'yw-closet.css', 'yw-closet.js', 'yw-cohab.css',
+  'yw-cohab.js', 'yw-cover-api.js', 'yw-diag.js', 'yw-discover.css',
+  'yw-discover.js', 'yw-gift.js', 'yw-listen-log.js', 'yw-moss-live.js',
+  'yw-music-account.js', 'yw-music-companion.css', 'yw-music-companion.js', 'yw-music-core.js',
+  'yw-native.css', 'yw-ncm.js', 'yw-notice.js', 'yw-pcstudio.js',
+  'yw-profile-sync.js', 'yw-share.js', 'yw-theme-tokens.css', 'yw-timelab.js',
+  'yw-tutorial.css', 'yw-tutorial.js', 'yw-vfx.js', 'yw-visit.js',
+  'yw-visual.css', 'yw-websearch.js',
+];
+assert.equal(new Set([...paths,...startup]).size,paths.length+startup.length);
+const version=src.match(/^const VERSION = "([a-zA-Z0-9._-]+)"/m)?.[1];
+assert.ok(version);
+const document=await readFile(new URL('index.html',root),'utf8');
+assert.equal(document.match(/name="yw-build" content="([^"]+)"/)?.[1],version,
+  'Check the build in index.html and sw.js before generating hashes.');
+const rows=[];
+let size=0;
+for(const path of startup){
+  assert.match(path,/^(?:[a-z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(?:m?js|css|woff2|webp|json)$/);
+  if(path.endsWith('.json'))assert.equal(path,'os/tutorial.json');
+  const body=await readFile(new URL(path,root));
+  assert.ok(body.length>0 && body.length<=256*1024,path);
+  size+=body.length;
+  rows.push('  '+JSON.stringify([path,body.length,createHash('sha256').update(body).digest('hex')]));
+}
+assert.ok(size<=3*1024*1024 && rows.length<=120,'Startup copy limit exceeded');
+const start='const STARTUP_VERSION = ',end=']; // startup copies';
+const main=src.slice(0,from)+lines.join(',\n')+src.slice(to);
+assert.equal(main.split(start).length,2);
+assert.equal(main.split(end).length,2);
+const begin=main.indexOf(start)+start.length;
+const stop=main.indexOf(end);
+assert.ok(stop>begin);
+const next=main.slice(0,begin)+JSON.stringify(version)+';\nconst STARTUP_COPIES = [\n'+rows.join(',\n')+'\n'+main.slice(stop);
+if(next!==src&&args[0]==='--write')await writeFile(worker,next);
+else assert.ok(next===src,'Optional offline assets changed. Run node tools/check/offline-carry.mjs --write and review sw.js.');
+console.log(paths.length+' optional assets, '+total+' bytes');
+console.log(rows.length+' startup files, '+size+' bytes, '+version);

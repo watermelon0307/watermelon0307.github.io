@@ -14,6 +14,8 @@ const build=current.match(/const VERSION = "([^"]+)"/)[1];
 const old='previous-offline-fixture';
 const report={checks:[],errors:[],requests:{},realPrevious:previous!==root};
 const chatApps=['1','topics'].includes(process.env.OFFLINE_CHAT)?await import('./offline-chat.mjs'):null;
+const startup=process.env.OFFLINE_STARTUP?await import('./offline-startup.mjs'):null;
+const startupFiles=startup?.setup(current);
 let release=old,offline=false,drop='',loaded=0;
 const versions=new Map();
 let chatRequests=null;
@@ -28,9 +30,15 @@ async function serve(req,res,path,type){
     res.writeHead(200,{'content-type':'text/html','cache-control':'no-store'}).end('<!doctype html><title>本機更新測試</title>');
     return true;
   }
+  if (release===build && chatRequests && path===startup?.unavailable) {
+    chatRequests.push({name:path,status:503,bytes:0});
+    res.writeHead(503).end('offline profile script');
+    return true;
+  }
   if (path===drop) {res.writeHead(503).end('unavailable');return true;}
   const source=release===old?previous:root;
   let body=await readFile(resolve(source,path));
+  if (startup && release===old) body=startup.oldVersion(path,body);
   if (path==='sw.js' && release===old) body=Buffer.from(body.toString().replace(/const VERSION = "[^"]+"/,'const VERSION = "'+old+'"'));
   if (path==='index.html' && release===old) body=Buffer.from(body.toString().replace(/(<meta name="yw-build" content=")[^"]+/, '$1'+old));
   // Even a CI run with a single checkout needs two distinguishable bundles.
@@ -144,6 +152,9 @@ async function sendWhileOffline(chat){
   pass('斷網按送出，完成本機寫入後再斷網重開，草稿已清空，保留一個氣泡與一則手動等待');
 }
 const checkNotes=process.env.OFFLINE_NOTES==='1';
+const audio=process.env.OFFLINE_AUDIO==='1'?await import('./offline-audio.mjs'):null;
+const deviceApps=['1','bottle'].includes(process.env.OFFLINE_DEVICE)?await import('./offline-device.mjs'):null;
+const workspace=process.env.OFFLINE_WORKSPACE==='1'?await import('./offline-workspace.mjs'):null;
 const roleApps=process.env.OFFLINE_ROLES==='1'?await import('./offline-roles.mjs'):null;
 const applications=process.env.OFFLINE_APPS==='1'?await import('./offline-apps.mjs'):null;
 const imports=['os/Notes.dc.html','os/notes-merge.js','os/skin/Notes.css','os/demo-chars.js'];
@@ -216,6 +227,20 @@ async function checkChat(expected) {
       return db.get('SELECT content FROM messages WHERE id=?','offline_msg')?.content;
     });
     assert.equal(restored,message);
+    if (audio && expected===build) {
+      report.audio=await audio.verify(page,auditCache,report.audioBefore);
+      assert.deepEqual(report.audio.imported,report.audioBefore.imported);
+      pass('本機匯入的測試音檔在離線換版後仍指派給聊天，音檔雜湊一致，快取網址無該音檔');
+      pass('離線重開配樂設定仍維持關閉，可修改播放模式，已下載且未變更的公開資源沒有重新下載');
+    }
+    if (deviceApps && expected===build) {
+      report.device=await deviceApps.verify(page,build,auditCache);
+      pass('換版後立即斷網，裝置設定可進入捷徑，主畫面能讀取先前的天氣，程式逐一符合新版');
+    }
+    if (workspace && expected===build) {
+      report.workspace=await workspace.verify(page,build,()=>boot(build));
+      pass('工作空間離線更新後重開，釘選待辦和隨手記可讀寫、停用分享仍生效');
+    }
     if (roleApps && expected===build) {
       report.roleApps=await roleApps.visit(page,build);
       pass('斷網重開角色生命檔案、角色手機、夢境和時鐘，鬧鐘設定保持且程式檔案逐一符合新版');
@@ -245,6 +270,10 @@ async function checkChat(expected) {
       pass('更新後立即斷網，對話浮窗和擴充工具模組、樣式均可用');
     }
     const chat=await openOfflineChat();
+    if(startup && expected===build){
+      report.startup=await startup.verify(chat,startupFiles,auditCache);
+      pass('離線開啟角色資料卡程式，逐檔核對啟動資源，未沿用已變更的檔案');
+    }
     if(chatApps){
       const loadedApps=await chatApps.inspect(chat,expected===old);
       if(expected===old)report.chatPrevious=loadedApps;
@@ -287,6 +316,10 @@ async function checkChat(expected) {
         return !navigator.onLine && nav?.loadEventEnd>0 && performance.now()-nav.loadEventEnd>=16000;
       },null,{timeout:45000});
       assert.deepEqual(await page.evaluate(()=>window.warmEvents),[]);
+      if(process.env.OFFLINE_AUDIT==='1'){
+        const paths=[...missing].sort();
+        report.audit={paths,before:await auditCache(paths)};
+      }
       pass('啟動後離線超過 16 秒，頁面沒有請求背景預載');
     }
   } finally {
@@ -308,6 +341,33 @@ async function warmCache(name,files,request=true){
     }
   },{name,request,files:[...files,'os/market-settle.js','os/Creator.html','os/badge.js']});
 }
+// A failed browser request and a missing file are different events. Look in
+// this build's own caches and compare public static bodies with the checkout.
+// Keep navigation parameters and user data out of the report.
+async function auditCache(paths){
+  const files=paths.filter(p=>p==='/os/tutorial.json' || /^\/[a-zA-Z0-9_.\/-]+\.(?:m?js|html|css|woff2?|png|webp|svg)$/.test(p) &&
+    !p.includes('..') && !p.includes('//') && p!=='/sw.js');
+  const hashes=await page.evaluate(async({build,files})=>{
+    const names=(await caches.keys()).filter(k=>k==='yw-shell-'+build||k==='yw-pages-'+build);
+    const stores=await Promise.all(names.map(name=>caches.open(name)));
+    const result={};
+    for(const path of files){
+      for(const store of stores){
+        const res=await store.match(path,{ignoreVary:true});
+        if(!res?.ok)continue;
+        const digest=await crypto.subtle.digest('SHA-256',await res.arrayBuffer());
+        result[path]=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('');
+        break;
+      }
+    }
+    return result;
+  },{build,files});
+  for(const [path,hash] of Object.entries(hashes)){
+    const body=await readFile(resolve(root,path.slice(1)));
+    assert.equal(hash,createHash('sha256').update(body).digest('hex'),'cached bytes '+path);
+  }
+  return {hashes,absent:files.filter(f=>!hashes[f]),skipped:paths.filter(p=>!files.includes(p))};
+}
 async function checkPreloadAfterReconnection(){
   // Same-checkout upgrades start with these scripts in the old cache.
   // Reconnection must not be required to get them back.
@@ -318,7 +378,8 @@ async function checkPreloadAfterReconnection(){
   // Observe the initial load's own recovery. Only the browser emits
   // online here. The harness does not request a reload or preload.
   await page.waitForFunction(()=>navigator.onLine && window.warmEvents.length>0,null,{timeout:35000});
-  await warmCache(build,extensions,false);
+  await warmCache(build,[...extensions,...(startupFiles?.paths||[])],false);
+  if(startup)report.startupReconnected=await startup.reconnected(startupFiles,auditCache);
   report.warmEvents=await page.evaluate(()=>window.warmEvents);
   assert.deepEqual(report.warmEvents,[{online:true}]);
   const after=await select();
@@ -345,6 +406,15 @@ async function checkPreloadAfterReconnection(){
       return [...new Uint8Array(digest)].map(n=>n.toString(16).padStart(2,'0')).join('');
     })),extensions);
     assert.deepEqual(received,expected);
+    if(report.audit){
+      const {paths,before}=report.audit;
+      const after=report.audit.after=await auditCache(paths);
+      report.audit.recovered=before.absent.filter(path=>after.hashes[path]);
+      for(const [path,hash] of Object.entries(before.hashes))assert.equal(after.hashes[path],hash,path);
+      console.log('Offline audit',JSON.stringify({paths:paths.length,recovered:report.audit.recovered.length,
+        alreadyCached:Object.keys(before.hashes).length,unavailable:after.absent,skipped:after.skipped}));
+      pass('離線失敗請求逐一核對換版快取與重連後的檔案內容');
+    }
     assert.equal(loaded,0);
   }finally{offline=false;await context.setOffline(false);}
   report.more={before,after,matching:expected.length,cacheEntries:count};
@@ -422,6 +492,7 @@ try {
     localStorage.setItem('yowen_session',JSON.stringify({id:'u_offline',nick:'離線測試',login:'offline'}));
   });
   await page.goto(base+'/check.html');
+  if(deviceApps)await deviceApps.profile(page);
   await page.evaluate(async()=>{
     await navigator.serviceWorker.register('sw.js');
     await navigator.serviceWorker.ready;
@@ -442,8 +513,12 @@ try {
     });
     await __yuwenLocal.flush();
   },message);
-  await warmCache(old,chatApps?[...complete,...chatApps.ensure]:complete);
+  await warmCache(old,[...complete,...(chatApps?.ensure||[]),...(startupFiles?.regular||[])]);
+  if(startup)report.startupBefore=await startup.prepare(page,openOfflineChat,old,startupFiles);
   if (chatApps) report.chatBefore=await chatApps.prepare(page,old);
+  if (audio) report.audioBefore=await audio.prepare(page,old);
+  if (deviceApps) report.deviceBefore=await deviceApps.prepare(page,old);
+  if (workspace) report.workspaceBefore=await workspace.prepare(page,old);
   if (roleApps) report.roleBefore=await roleApps.visit(page);
   if (checkNotes) await prepareNotes();
   if (applications) await applications.prepareApps(page,old);
@@ -472,6 +547,42 @@ try {
   await checkChat(old);
   pass('更新期間主程式 503，保留可離線開啟的舊版');
   await page.goto(base+'/check.html');
+  if(workspace){
+    drop='os/workspace.js';
+    const state=await update();
+    report.workspaceInterrupted={state,previous:await shell(old)};
+    assert.equal(state,'redundant','工作空間的腳本中斷時不可啟用不完整的版本');
+    assert.deepEqual(report.workspaceInterrupted.previous,report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {
+      await boot(old);
+      report.workspaceRollback=await workspace.rollback(page);
+    } finally {
+      offline=false;
+      await context.setOffline(false);
+    }
+    await page.goto(base+'/check.html');
+    pass('工作空間腳本中斷，斷網後舊版仍保留待辦、釘選與分享設定');
+  }
+  for(const [app,key,label] of [
+    [audio,'audioInterrupted','配樂程式或設定下載中斷時保留完整舊版'],
+    [deviceApps,'deviceInterrupted','捷徑或已使用的天氣模組下載中斷時保留完整舊版']
+  ]){
+    if(!app)continue;
+    report[key]={};
+    for(const file of app.interrupted){
+      drop=file;
+      const state=await update();
+      const previous=await shell(old);
+      report[key][file]={state,previous};
+      assert.equal(state,'redundant',file);
+      assert.deepEqual(previous,report.original);
+      assert.equal((await shell(build)).files,0);
+    }
+    pass(label);
+  }
   if(chatApps){
     report.chatInterrupted={};
     for(const file of chatApps.interrupted){
@@ -559,7 +670,7 @@ try {
     await page.goto(base+'/check.html');
   }
   drop='';
-  if(chatApps)chatRequests=[];
+  if(chatApps||audio||startup)chatRequests=[];
   // Exercise missed updatefound deterministically, independent of machine load.
   const race=process.env.OFFLINE_RACE;
   if(race) {
@@ -581,10 +692,10 @@ try {
   report.upgraded={state:active,cache:await shell(build)};
   log('upgrade');
   assert.equal(active,'activated');
-  if(chatApps){
-    report.chatRequests=await chatApps.checkRequests(chatRequests,previous);
-    chatRequests=null;
-  }
+  if(audio)audio.checkDownloads(chatRequests);
+  if(startup)report.startupRequests=startup.requests(chatRequests,startupFiles,report.startupBefore);
+  if(chatApps)report.chatRequests=await chatApps.checkRequests(chatRequests,previous);
+  chatRequests=null;
   assert.deepEqual(report.upgraded.cache.missing,[]);
   assert.equal((await shell(old)).files,0);
   assert.equal((await shell('abandoned')).files,0);

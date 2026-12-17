@@ -13,6 +13,8 @@
  * - 使用者可以：關掉主動通知、調生成頻率（暫停／少／一般／多）、設安靜時段、預設貼文可見範圍、關掉模型、
  *   不讓聊天裡的角色知道這裡的動態、封鎖或靜音帳號。
  * - 世界只在打開 ANGEL.NET 時往前走（POST /api/an/tick），一次 tick 最多一次模型呼叫，每天有上限。
+ * - 一次呼叫要寫的「格子」照登記的種類排（slotKind：優先序、每一種一天的上限）：回覆你＞社團討論串＞一般發文＞留言。
+ *   之後的直播、電台、社團、讀書會只登記自己的種類，不改 planSlots（見「要寫的格子」）。
  * - 計費：模型呼叫一律帶 ywK = BILL_K（'angel'，對外是 YWAngel.BILL_K；之後的直播、電台、社團也用它）。官方服務把它算進
  *   「其他背景工作」，不再吃掉聊天的「記憶整理」額度；用量頁靠 tag 'angel' 顯示「ANGEL.NET」。
  * - 模型沒寫成時，把原因記在 an:st 的 fail，畫面的橫幅照實說（哪一類額度用完、沒有模型、連不上…）。額度、金鑰、登入這類
@@ -23,8 +25,9 @@
  * 資料表（全部 an_ 開頭，第一次用到時 CREATE IF NOT EXISTS；舊版 ANGEL.NET 的 angel_* 不動）
  *   an_accounts 帳號｜an_ties 關係（a 怎麼看 b：熟悉 fam、信任 trust、合作 coop、分歧 friction，0～1）｜an_posts 貼文
  *   （kind：post 動態、quote 引用、story 限時動態、news 城市新聞）｜an_reacts 讚與收藏｜an_comments 留言｜an_events 公共事件
- *   an_communities／an_members 主題社群｜an_blocks 封鎖與靜音｜an_log 活動紀錄｜an_notes 通知
+ *   an_communities／an_members 社群（依資料整理的興趣小組；你建立的社團 owner='me'、封存 archived_at：K1 的 an:mig:clubs）｜an_blocks 封鎖與靜音｜an_log 活動紀錄｜an_notes 通知
  *   an_rooms／an_room_msgs 房間（直播、電台、深夜故事、讀書會、聊天室共用；生命週期在 yw-angel-room.js）
+ *   an_rsvp 活動的表態與通知進度（K2 的 an:mig:events；同一步也給 an_events 加 community、starts_at、ver）
  * 遷移：具名步驟，各記在設定 an:mig:<name>（見「遷移與回滾」）；an:schema 照舊寫 1。回滾：rollbackStep(db, name) 只刪那一步的表，
  *   rollback(db) 只刪 an_* 資料表與 an:* 設定，其他資料都不碰。
  *
@@ -39,11 +42,12 @@
 
   var SCHEMA = 1;
   var BILL_K = 'angel';   // 計費類別：每個 ANGEL 的模型呼叫都帶這個 ywK（index.app.js 轉成 warmth.k，官方歸「其他背景工作」）
-  var K = { cfg: 'an:cfg', st: 'an:st', schema: 'an:schema', prune: 'an:prune', space: 'an:space' };   // an:prune：清理舊貼文看到哪裡｜an:space：我的空間（簡介、帳號名稱、興趣、封面、主題色）
+  var K = { cfg: 'an:cfg', st: 'an:st', schema: 'an:schema', prune: 'an:prune', space: 'an:space', prof: 'an:prof' };   // an:prune：清理舊貼文看到哪裡｜an:space：我的空間（簡介、帳號名稱、興趣、封面、主題色）
   var ME = 'me', NEWS = 'news';
   // 前 11 張是 base 步驟建的；後面是其他檔登記的步驟建的（an_rooms、an_room_msgs：yw-angel-room.js 的 rooms 步驟）。
   // 全部列在這裡：rollback 一定清得掉、exportAll 一定帶得到（還沒建的表略過）。
-  var TABLES = ['an_accounts', 'an_ties', 'an_posts', 'an_reacts', 'an_comments', 'an_events', 'an_communities', 'an_members', 'an_blocks', 'an_log', 'an_notes', 'an_rooms', 'an_room_msgs'];
+  // an_rsvp：K2 的 events 步驟建的（社團活動的表態和通知進度）
+  var TABLES = ['an_accounts', 'an_ties', 'an_posts', 'an_reacts', 'an_comments', 'an_events', 'an_communities', 'an_members', 'an_blocks', 'an_log', 'an_notes', 'an_rooms', 'an_room_msgs', 'an_rsvp'];
   var DDL = [
     'CREATE TABLE IF NOT EXISTS an_accounts (id TEXT PRIMARY KEY, kind TEXT NOT NULL, tag TEXT NOT NULL DEFAULT \'\', name TEXT NOT NULL, handle TEXT NOT NULL, avatar TEXT, bio TEXT NOT NULL DEFAULT \'\', interests TEXT NOT NULL DEFAULT \'[]\', style TEXT NOT NULL DEFAULT \'\', habit TEXT NOT NULL DEFAULT \'{}\', ai INTEGER NOT NULL DEFAULT 1, mine INTEGER NOT NULL DEFAULT 0, family INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);',
     'CREATE TABLE IF NOT EXISTS an_ties (a TEXT NOT NULL, b TEXT NOT NULL, follow INTEGER NOT NULL DEFAULT 0, fam REAL NOT NULL DEFAULT 0, trust REAL NOT NULL DEFAULT 0, coop REAL NOT NULL DEFAULT 0, friction REAL NOT NULL DEFAULT 0, src TEXT NOT NULL DEFAULT \'\', note TEXT NOT NULL DEFAULT \'\', updated_at INTEGER NOT NULL, PRIMARY KEY (a, b));',
@@ -233,7 +237,7 @@
   function quietNow(c, t) { return !!(c.quiet && c.quiet.on && inWindow(t, c.quiet.from, c.quiet.to)); }
   function st(db, t) {
     var s = db.getSetting(K.st, {}) || {}, d = dayKey(t);
-    if (s.day !== d) { s.day = d; s.calls = 0; s.fail = null; }   // 隔天：次數歸零，昨天沒寫成的原因也不再擋
+    if (s.day !== d) { s.day = d; s.calls = 0; s.fail = null; s.slots = {}; }   // 隔天：次數和每一種格子的數量歸零，昨天沒寫成的原因也不再擋
     return s;
   }
   function putSt(db, s) { db.setSetting(K.st, s); }
@@ -408,50 +412,352 @@
     });
   }
 
-  // ---------- 主題社群 ----------
+  // ---------- 社群與社團（K1）：依資料整理的興趣小組、你建立的社團、封存 ----------
+  // 兩種，都存在 an_communities／an_members（成員沿用 an_members，不另開表）：
+  //  - 依資料整理的興趣小組（owner 是 NULL）：兩個以上 AI 帳號有同一個興趣就成立。興趣是 sync() 從職業、介紹、喜好整理的：
+  //    13 類主題（TOPICS），加上你的角色在建角時寫的喜好標籤（以前只認 13 類，其他喜好不會成組）。每組回 basis（哪幾位、哪個興趣，
+  //    讀取時照帳號現在的資料算），畫面標「依資料整理」。興趣很分散時最多整理 AUTO_MAX 組（人多的先）。
+  //  - 你建立的社團（owner = 'me'）：名稱、主題、介紹，邀請哪幾位角色（an_members.how = 'invite'；你是 'owner'）；可以編輯、封存、恢復。
+  //    封存不刪任何東西：社團、成員、討論都留著，照樣打開閱讀、匯出；只是不能再發文、改成員，角色也不會再開新的討論串（thread 格子）。
+  // 遷移：具名步驟 an:mig:clubs（下面登記）：先看 PRAGMA table_info，再 ALTER an_communities 加 owner TEXT、archived_at INTEGER。
+  // 回滾：舊程式不讀這兩欄（讀到也不用），換回舊檔就能用；不刪欄位、不改既有資料。rollbackStep(db, 'clubs') 只刪 an:mig:clubs 這個鍵。
+  var CLUB_LIM = { name: 20, topic: 10, about: 80, members: 12, open: 20 }, AUTO_MAX = 40;
+  function clubCols(db) {   // 可以重跑：遷移步驟和每個讀寫社團的地方都先對一次（base 被單獨回滾重建時也補得回來）
+    var c = columns(db, 'an_communities');
+    if (c.indexOf('owner') < 0) addColumn(db, 'an_communities', 'owner', 'TEXT');
+    if (c.indexOf('archived_at') < 0) addColumn(db, 'an_communities', 'archived_at', 'INTEGER');
+    return db;
+  }
+  addStep({ name: 'clubs', tables: [], src: 'yw-angel.js', up: function (db) { clubCols(db); } });
+  function cdb(D) { return clubCols(migrate(D.db)); }
+  function isTopic(k) { return TOPICS.some(function (t) { return t[0] === k; }); }
+  function likeKey(s) {   // 喜好標籤 → 小組的鑰匙（小寫）；已經屬於 13 類主題的（例如「咖啡」）歸到主題那一組，不另開
+    s = oneLine(typeof s === 'string' ? s : '');
+    return !s || len(s) > 10 || topicsOf(s).length ? '' : s.toLowerCase();
+  }
+  function interestKeys(a) {   // 鑰匙 → 帳號資料裡原本的字
+    var out = {};
+    J(a.interests, []).forEach(function (k) { var key = typeof k !== 'string' ? '' : isTopic(k) ? k : likeKey(k); if (key && !out[key]) out[key] = k; });
+    return out;
+  }
+  function autoId(k) { var x = 0; for (var i = 0; i < k.length; i++) x = (x * 31 + k.charCodeAt(i)) >>> 0; return isTopic(k) ? 'cm_' + k : 'cm_i_' + x.toString(36); }
   function syncCommunities(D) {
-    var db = D.db, now = D.now(), by = {};
+    var db = clubCols(D.db), now = D.now(), by = {}, text = {};
     accounts(db).forEach(function (a) {
-      if (a.kind === 'me' || a.kind === 'news') return;
-      J(a.interests, []).forEach(function (k) { if (TOPICS.some(function (t) { return t[0] === k; })) (by[k] = by[k] || []).push(a.id); });
+      if (a.kind === 'me' || a.kind === 'news' || !a.ai) return;
+      var ks = interestKeys(a);
+      Object.keys(ks).forEach(function (k) { (by[k] = by[k] || []).push(a.id); if (!text[k]) text[k] = ks[k]; });
     });
-    Object.keys(by).forEach(function (k) {
-      if (by[k].length < 2) return;
-      var id = 'cm_' + k;
-      if (!db.get('SELECT id FROM an_communities WHERE id = ?', id)) {
-        db.run('INSERT INTO an_communities(id, name, topic, about, last_thread, created_at) VALUES(?,?,?,?,0,?)', id, topicName(k) + '同好', k, '依帳號的職業、介紹和喜好整理出來的「' + topicName(k) + '」主題社群', now);
-      }
-      by[k].forEach(function (aid) { db.run("INSERT OR IGNORE INTO an_members(community, account, how, created_at) VALUES(?,?,'auto',?)", id, aid, now); });
-    });
+    var n = Number((db.get('SELECT COUNT(*) n FROM an_communities WHERE owner IS NULL') || {}).n) || 0;
+    Object.keys(by).filter(function (k) { return by[k].length >= 2; })
+      .sort(function (x, y) { return by[y].length - by[x].length || isTopic(y) - isTopic(x) || (x < y ? -1 : x > y ? 1 : 0); })
+      .forEach(function (k) {
+        var id = autoId(k), cur = db.get('SELECT topic, owner FROM an_communities WHERE id = ?', id), t = isTopic(k);
+        if (cur && (cur.owner || String(cur.topic).toLowerCase() !== k)) return;   // 同一個代號是別的東西（理論上的撞號）：不動它
+        if (!cur) {
+          if (n >= AUTO_MAX) return;
+          var nm = t ? topicName(k) : text[k];
+          db.run('INSERT INTO an_communities(id, name, topic, about, last_thread, created_at) VALUES(?,?,?,?,0,?)', id, nm + '同好', t ? k : text[k],
+            t ? '依帳號的職業、介紹和喜好整理出來的「' + nm + '」主題社群' : '依角色的喜好標籤整理出來的「' + nm + '」興趣小組', now);
+          n++;
+        }
+        by[k].forEach(function (aid) { db.run("INSERT OR IGNORE INTO an_members(community, account, how, created_at) VALUES(?,?,'auto',?)", id, aid, now); });
+      });
+  }
+  function autoBasis(c, mem, acc) {   // 依資料整理的小組：哪幾位帳號的哪個興趣（讀取時照帳號現在的資料算）
+    var t = isTopic(c.topic), k = t ? c.topic : likeKey(c.topic), nm = t ? topicName(c.topic) : c.topic, who = [];
+    mem.forEach(function (id) { var a = acc.get(id); if (a && a.ai && k && interestKeys(a)[k]) who.push(a.name); });
+    var names = who.slice(0, 3).join('、') + (who.length > 3 ? ' 等 ' + who.length + ' 位' : '');
+    return { interest: nm, from: t ? 'topic' : 'like', who: who.length,
+      text: who.length ? names + (t ? '的職業、介紹或喜好和「' + nm + '」有關' : '的喜好標籤都寫了「' + nm + '」') : '成員現在的資料裡已經沒有「' + nm + '」（可能改過設定）' };
+  }
+  function clubInfo(c, mem, acc) {
+    var mine = c.owner === ME, v = { owner: c.owner || '', mine: mine, archived: !!c.archived_at, archivedAt: c.archived_at ? Number(c.archived_at) : null, gen: mine ? 'user' : 'sys', genLabel: mine ? '' : '依資料整理' };
+    if (!mine) v.basis = autoBasis(c, mem, acc);
+    return v;
   }
   function communities(D) {
-    var db = migrate(D.db), acc = accounts(db);
+    var db = cdb(D), acc = accounts(db);
     return db.all('SELECT * FROM an_communities ORDER BY name').map(function (c) {
       var mem = db.all('SELECT account FROM an_members WHERE community = ?', c.id).map(function (r) { return r.account; }).filter(function (x) { return acc.has(x); });
       var n = db.get('SELECT COUNT(*) n, MAX(created_at) t FROM an_posts WHERE community = ? AND deleted = 0', c.id) || {};
-      return { id: c.id, name: c.name, topic: topicName(c.topic), about: c.about, members: mem.length, joined: mem.indexOf(ME) >= 0, posts: Number(n.n) || 0, last: Number(n.t) || 0, faces: mem.filter(function (x) { return x !== ME; }).slice(0, 4).map(function (x) { return view(acc.get(x)); }) };
-    }).filter(function (c) { return c.members >= 2; });
+      return Object.assign({ id: c.id, name: c.name, topic: c.owner ? c.topic : topicName(c.topic), about: c.about, members: mem.length, joined: mem.indexOf(ME) >= 0, posts: Number(n.n) || 0, last: Number(n.t) || 0, faces: mem.filter(function (x) { return x !== ME; }).slice(0, 4).map(function (x) { return view(acc.get(x)); }) }, clubInfo(c, mem, acc));
+    }).filter(function (c) { return c.mine || c.members >= 2; });   // 你建立的社團還沒邀人也列出來
   }
   function community(D, id, q) {
-    var db = migrate(D.db), c = db.get('SELECT * FROM an_communities WHERE id = ?', id);
+    var db = cdb(D), c = db.get('SELECT * FROM an_communities WHERE id = ?', id);
     if (!c) return null;
     var acc = accounts(db), mem = db.all('SELECT account, how FROM an_members WHERE community = ?', id).filter(function (r) { return acc.has(r.account); });
     // 討論和動態、個人頁用同一個游標（more＋moreId），畫面拿去 /api/an/feed?community= 載入更早的
     var f = feed(D, { community: id, before: q && q.before, beforeId: q && q.beforeId, limit: 20 });
     if (f.error) return f;
-    return {
-      id: c.id, name: c.name, topic: topicName(c.topic), about: c.about, joined: mem.some(function (r) { return r.account === ME; }),
-      members: mem.map(function (r) { return view(acc.get(r.account)); }),
-      posts: f.posts, more: f.more, moreId: f.moreId
-    };
+    var ids = mem.map(function (r) { return r.account; }), ais = ids.filter(function (x) { return x !== ME; }).length, info = clubInfo(c, ids, acc);
+    return Object.assign({
+      id: c.id, name: c.name, topic: c.owner ? c.topic : topicName(c.topic), about: c.about, joined: ids.indexOf(ME) >= 0,
+      members: mem.map(function (r) { var v = view(acc.get(r.account)); v.how = r.how; return v; }),
+      posts: f.posts, more: f.more, moreId: f.moreId,
+      // 角色會不會在這裡開討論串：照實說（thread 格子的條件）
+      threadNote: info.archived ? '已經封存：角色不會再開新的討論串。' : ais < 2 ? '要有兩位以上的角色成員，角色才會在這裡開討論串（現在 ' + ais + ' 位）。'
+        : '成員每天最多在這裡開一串討論：要醒著、沒被你封鎖或靜音；生成暫停或安靜時段時不會有。',
+      // K2：這個社團的活動（開始時間、表態、改期版本）；成員、沒封存才能發起
+      events: clubEvents(evtCols(db), id, D.now()), canEvent: !info.archived && ids.indexOf(ME) >= 0
+    }, info, info.mine ? { limits: CLUB_LIM, invited: mem.filter(function (r) { return r.how === 'invite'; }).map(function (r) { return r.account; }) } : {});
   }
   function join(D, id, on) {
-    var db = migrate(D.db);
-    if (!db.get('SELECT id FROM an_communities WHERE id = ?', id)) return null;
-    if (on) db.run("INSERT OR IGNORE INTO an_members(community, account, how, created_at) VALUES(?,?,'user',?)", id, ME, D.now());
-    else db.run('DELETE FROM an_members WHERE community = ? AND account = ?', id, ME);
+    var db = cdb(D), c = db.get('SELECT id, owner, archived_at FROM an_communities WHERE id = ?', id);
+    if (!c) return null;
+    if (c.archived_at) return { error: '這個社團已經封存：恢復後才能加入或退出', status: 409 };
+    if (c.owner === ME) return { error: '這是你建立的社團，你一直是成員；不想要了可以封存（資料都會留著）', status: 400 };
+    if (on) { db.run("INSERT OR IGNORE INTO an_members(community, account, how, created_at) VALUES(?,?,'user',?)", id, ME, D.now()); rejoinClub(evtCols(migrate(db)), id, ME); }
+    else { db.run('DELETE FROM an_members WHERE community = ? AND account = ?', id, ME); leftClub(evtCols(migrate(db)), id, ME); }   // K2：退社就取消這個社團的活動提醒
     log(D, ME, on ? 'join' : 'leave', id, '');
     return { joined: !!on };
+  }
+  // 你建立的社團：建立、編輯（名稱、主題、介紹、邀請或移出角色）、封存／恢復。都只收你自己的（owner = 'me'）
+  function clubFields(D, p, cur) {   // 驗證；回整理好的值，或 { error, field, status }（不默默截斷）
+    var db = D.db, o = {}, bad = null;
+    ['name', 'topic', 'about'].forEach(function (k) {
+      if (bad) return;
+      if (p[k] == null && cur) { o[k] = cur[k] || ''; return; }
+      if (p[k] != null && typeof p[k] !== 'string') { bad = { error: '格式不對：' + k, field: k, status: 400 }; return; }
+      o[k] = oneLine(p[k] || '');
+      var lab = { name: '名稱', topic: '主題', about: '介紹' }[k];
+      if (len(o[k]) > CLUB_LIM[k]) bad = { error: lab + '最多 ' + CLUB_LIM[k] + ' 個字（現在 ' + len(o[k]) + ' 個）', field: k, status: 400 };
+    });
+    if (bad) return bad;
+    if (!o.name) return { error: '社團要有名稱', field: 'name', status: 400 };
+    if (db.get("SELECT id FROM an_communities WHERE owner = 'me' AND archived_at IS NULL AND name = ? AND id <> ?", o.name, cur ? cur.id : ''))
+      return { error: '你已經有一個叫「' + o.name + '」的社團了，換個名字吧', field: 'name', status: 409 };
+    if (p.members == null) return o;
+    if (!Array.isArray(p.members) || p.members.some(function (x) { return typeof x !== 'string'; })) return { error: '成員的格式不對', field: 'members', status: 400 };
+    var ids = p.members.filter(function (x, i) { return p.members.indexOf(x) === i; }), blk = blocks(db);
+    if (ids.length > CLUB_LIM.members) return { error: '一個社團最多邀請 ' + CLUB_LIM.members + ' 位角色（現在選了 ' + ids.length + ' 位）', field: 'members', status: 400 };
+    var no = ids.filter(function (x) { var a = db.get('SELECT ai, kind, active FROM an_accounts WHERE id = ?', x); return x === ME || !a || !a.active || !a.ai || a.kind === 'news'; });
+    if (no.length) return { error: '有 ' + no.length + ' 位不能邀請：帳號不在、已經停用，或是系統帳號', field: 'members', status: 400 };
+    var had = cur ? membersOf(db, cur.id) : [];   // 已經是成員、之後才被封鎖的：留著或移出都可以，只是不能新邀請
+    if (ids.some(function (x) { return blk[x] === 'block' && had.indexOf(x) < 0; })) return { error: '已封鎖的帳號不能邀請：先到 TA 的個人頁解除封鎖', field: 'members', status: 400 };
+    o.members = ids;
+    return o;
+  }
+  function createClub(D, p) {
+    var db = cdb(D), now = D.now(); p = p || {};
+    var token = typeof p.operationId === 'string' && /^[a-zA-Z0-9_-]{16,64}$/.test(p.operationId) ? p.operationId : '';
+    var id = token ? 'cmu_req_' + token : D.id('cmu_'), old = token && db.get('SELECT * FROM an_communities WHERE id = ?', id);
+    if (old) return old.name === oneLine(p.name || '') ? { id: id, name: old.name, duplicate: true } : { error: '這次建立已經有不同的紀錄，請先看看社群分頁', status: 409 };
+    if ((Number((db.get("SELECT COUNT(*) n FROM an_communities WHERE owner = 'me' AND archived_at IS NULL") || {}).n) || 0) >= CLUB_LIM.open)
+      return { error: '你建立的社團最多同時開著 ' + CLUB_LIM.open + ' 個：先封存一個再建立（封存的都還在，可以恢復）', status: 409 };
+    var o = clubFields(D, p, null);
+    if (o.error) return o;
+    db.run("INSERT INTO an_communities(id, name, topic, about, last_thread, created_at, owner, archived_at) VALUES(?,?,?,?,0,?,'me',NULL)", id, o.name, o.topic, o.about, now);
+    db.run("INSERT INTO an_members(community, account, how, created_at) VALUES(?,?,'owner',?)", id, ME, now);
+    (o.members || []).forEach(function (a) { db.run("INSERT OR IGNORE INTO an_members(community, account, how, created_at) VALUES(?,?,'invite',?)", id, a, now); });
+    log(D, ME, 'join', id, '');
+    return { id: id, name: o.name, members: (o.members || []).length };
+  }
+  function ownClub(db, id) {
+    var c = db.get('SELECT * FROM an_communities WHERE id = ?', id);
+    if (!c) return { c: null };
+    if (c.owner !== ME) return { error: '這是依資料整理的興趣小組，不能修改；可以自己建立一個社團', status: 403 };
+    return { c: c };
+  }
+  function editClub(D, id, p) {
+    var db = cdb(D), w = ownClub(db, id), c = w.c; p = p || {};
+    if (w.error) return w;
+    if (!c) return null;
+    if (c.archived_at) return { error: '這個社團已經封存：先恢復才能編輯', status: 409 };
+    var base = p.base && typeof p.base === 'object' ? p.base : null;   // 打開編輯時看到的內容：別處先改過就不蓋掉
+    if (base && ['name', 'topic', 'about'].some(function (k) { return typeof base[k] === 'string' && base[k] !== (c[k] || ''); }))
+      return { error: '這個社團剛剛在別的地方改過了：關掉再打開，看過最新的內容再改', status: 409 };
+    var o = clubFields(D, p, c);
+    if (o.error) return o;
+    db.run('UPDATE an_communities SET name = ?, topic = ?, about = ? WHERE id = ?', o.name, o.topic, o.about, id);
+    var added = 0, removed = 0, now = D.now();
+    if (o.members) {   // 只動還在的 AI 帳號：已經停用的角色留著（TA 回來就恢復），你自己一直在
+      var act = accounts(db), cur = db.all('SELECT account FROM an_members WHERE community = ?', id).map(function (r) { return r.account; });
+      cur.forEach(function (a) { if (a !== ME && act.has(a) && o.members.indexOf(a) < 0) { db.run('DELETE FROM an_members WHERE community = ? AND account = ?', id, a); leftClub(evtCols(migrate(db)), id, a); removed++; } });
+      o.members.forEach(function (a) { if (cur.indexOf(a) < 0) { db.run("INSERT INTO an_members(community, account, how, created_at) VALUES(?,?,'invite',?)", id, a, now); added++; } });
+    }
+    return { id: id, name: o.name, added: added, removed: removed };
+  }
+  function archiveClub(D, id, on) {
+    var db = cdb(D), w = ownClub(db, id), c = w.c;
+    if (w.error) return w;
+    if (!c) return null;
+    if (!!c.archived_at === !!on) return { id: id, archived: !!on, same: true };
+    if (!on && (Number((db.get("SELECT COUNT(*) n FROM an_communities WHERE owner = 'me' AND archived_at IS NULL") || {}).n) || 0) >= CLUB_LIM.open)
+      return { error: '你建立的社團最多同時開著 ' + CLUB_LIM.open + ' 個：先封存另一個再恢復', status: 409 };
+    if (!on && db.get("SELECT id FROM an_communities WHERE owner = 'me' AND archived_at IS NULL AND name = ? AND id <> ?", c.name, id))
+      return { error: '你已經有一個開著的社團也叫「' + c.name + '」：先把那一個改名或封存', status: 409 };
+    db.run('UPDATE an_communities SET archived_at = ? WHERE id = ?', on ? D.now() : null, id);
+    return { id: id, archived: !!on };
+  }
+
+  // ---------- 社團活動（K2）：開始時間、成員表態、改期版本、開始前提醒 ----------
+  // 你在社團裡發起活動（write 帶 event＋community＋startsAt）：活動貼文發在社團的討論裡，城市新聞照樣報導，行事曆（index.app.js 的
+  // ywLifeCalAngel）照開始時間排進去。成員的表態只有兩種來源，畫面照實標：
+  //   - 你自己按的（gen 'user'）：發起人預設「會到」，可以改；
+  //   - AI 帳號在活動貼文下真的寫成的留言（gen 'ai'，標「AI 生成」）：reply_me 格子在開始前三天內排，留言的 stance 就是表態
+  //     （agree 會到、disagree 不能來、neutral 還不確定；模型沒給 stance 就記「留言了，沒說來不來」，不猜）。
+  // 改時間：每改一次 ver +1（POST /api/an/event/:id/time 帶你看到的 ver；落後的回 409、同一個時間重送回 duplicate）。
+  //   通知只帶參照：tick 時每位成員只收到「現在這一版」一次（an_rsvp.told）；改兩次才 tick 也只送最新那一版，重複的、落後的版本一律不送。
+  //   AI 成員收到的通知寫在 an_log（act 'event_notice'），TA 之後的表態提示會帶「活動改過時間」；改期前的表態標成「改期前」，不算進人數。
+  // 提醒：你說會到或還不確定的活動，開始前 REMIND_LEAD 內、你打開 ANGEL.NET（tick）時寫進通知，每一版最多一次；關了通知、安靜時段先不送。
+  //   退社（an_members 刪掉）就取消那個社團所有活動的提醒（remind = -1）、拿掉還沒看的活動通知；到了時間也只問「現在還是不是成員」。
+  // 遷移：具名步驟 an:mig:events：先看 PRAGMA table_info，再 ALTER an_events 加 community TEXT、starts_at INTEGER、ver INTEGER DEFAULT 1；
+  //   新表 an_rsvp。回滾：rollbackStep(db, 'events') 只 DROP an_rsvp、刪 an:mig:events；三個新欄位留著，舊程式不讀（SELECT * 拿到也不用）。
+  var EVT = { title: 40, body: 200, ahead: 366 * DAY }, REMIND_LEAD = 2 * H, RSVP_AHEAD = 3 * DAY, RSVP_OF = { agree: 'yes', disagree: 'no', neutral: 'maybe' };
+  var RSVP_DDL = "CREATE TABLE IF NOT EXISTS an_rsvp (event TEXT NOT NULL, account TEXT NOT NULL, state TEXT NOT NULL DEFAULT '', gen TEXT NOT NULL DEFAULT '', ver INTEGER NOT NULL DEFAULT 0, ref TEXT, text TEXT NOT NULL DEFAULT '', told INTEGER NOT NULL DEFAULT 0, remind INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, PRIMARY KEY (event, account));" +
+    'CREATE INDEX IF NOT EXISTS idx_an_rsvp_acc ON an_rsvp(account);';
+  function evtCols(db) {   // 可以重跑：遷移步驟和每個讀寫活動的地方都先對一次（base 被單獨回滾重建時也補得回來）
+    var c = columns(db, 'an_events');
+    if (c.indexOf('community') < 0) addColumn(db, 'an_events', 'community', 'TEXT');
+    if (c.indexOf('starts_at') < 0) addColumn(db, 'an_events', 'starts_at', 'INTEGER');
+    if (c.indexOf('ver') < 0) addColumn(db, 'an_events', 'ver', 'INTEGER DEFAULT 1');
+    return db;
+  }
+  addStep({ name: 'events', tables: ['an_rsvp'], src: 'yw-angel.js', up: function (db) { evtCols(db); db.raw.exec(RSVP_DDL); } });
+  function edb(D) { return evtCols(clubCols(migrate(D.db))); }
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function whenText(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + '（週' + '日一二三四五六'.charAt(d.getDay()) + '）' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+  function isMember(db, cm, acc) { return !!db.get('SELECT 1 AS x FROM an_members WHERE community = ? AND account = ?', cm, acc); }
+  function evStart(v, now) {   // 開始時間：毫秒、在未來、一年以內；不合格回 { error, field }
+    var t = typeof v === 'number' ? v : typeof v === 'string' && /^\d{10,16}$/.test(v) ? Number(v) : NaN;
+    if (!Number.isFinite(t) || t % 1) return { error: '開始時間的格式不對', field: 'startsAt', status: 400 };
+    if (t <= now) return { error: '開始時間要在現在之後', field: 'startsAt', status: 400 };
+    if (t > now + EVT.ahead) return { error: '開始時間最多排到一年後', field: 'startsAt', status: 400 };
+    return { at: t };
+  }
+  function organizer(e) { return e.src === 'user' && J(e.actors, []).indexOf(ME) >= 0; }
+  function putRsvp(db, ev, acc, o, now) {   // 只改給了的欄位；第一次就建一列
+    var r = db.get('SELECT 1 AS x FROM an_rsvp WHERE event = ? AND account = ?', ev, acc);
+    if (!r) {
+      db.run('INSERT INTO an_rsvp(event, account, state, gen, ver, ref, text, told, remind, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)', ev, acc, o.state || '', o.gen || '', o.ver || 0, o.ref || null, o.text || '', o.told || 0, o.remind || 0, now);
+      return;
+    }
+    var k = ['state', 'gen', 'ver', 'ref', 'text', 'told', 'remind'].filter(function (x) { return o[x] !== undefined; });
+    if (k.length) qr(db, 'UPDATE an_rsvp SET ' + k.map(function (x) { return x + ' = ?'; }).join(', ') + ', updated_at = ? WHERE event = ? AND account = ?', k.map(function (x) { return o[x]; }).concat([now, ev, acc]));
+  }
+  // 退社、被移出社團：那個社團的活動不再提醒（remind = -1），還沒看的活動通知拿掉（通知只帶參照，你已經看不到那個社團的活動）
+  function leftClub(db, cm, acc) {
+    if (!hasTable(db, 'an_rsvp')) return;
+    db.run('UPDATE an_rsvp SET remind = -1 WHERE account = ? AND remind >= 0 AND event IN (SELECT id FROM an_events WHERE community = ?)', acc, cm);
+    if (acc === ME) db.run("DELETE FROM an_notes WHERE kind = 'event' AND read = 0 AND post IN (SELECT ref FROM an_events WHERE community = ? AND ref IS NOT NULL)", cm);
+  }
+  function rejoinClub(db, cm, acc) {
+    if (hasTable(db, 'an_rsvp')) db.run('UPDATE an_rsvp SET remind = 0 WHERE account = ? AND remind = -1 AND event IN (SELECT id FROM an_events WHERE community = ?)', acc, cm);
+  }
+  var RSVP_LABEL = { yes: '會到', maybe: '還不確定', no: '不能來', said: '留言了，沒說來不來' };
+  function eventView(db, e, acc, now) {
+    var cur = Number(e.ver) || 1, cm = e.community ? db.get('SELECT id, name, archived_at FROM an_communities WHERE id = ?', e.community) : null;
+    var post = e.ref ? db.get('SELECT id, deleted FROM an_posts WHERE id = ?', e.ref) : null;
+    var mem = cm ? membersOf(db, cm.id).filter(function (x) { return x === ME || acc.has(x); }) : [ME];
+    var rows = {}; db.all('SELECT * FROM an_rsvp WHERE event = ?', e.id).forEach(function (r) { rows[r.account] = r; });
+    var counts = { yes: 0, maybe: 0, no: 0, said: 0, stale: 0, waiting: 0 }, told = 0, ais = 0;
+    var list = mem.map(function (id) {
+      var r = rows[id], a = acc.get(id), answered = !!(r && r.gen && (r.state || r.ref)), stale = answered && Number(r.ver) < cur;
+      counts[!answered ? 'waiting' : stale ? 'stale' : r.state || 'said']++;
+      if (id !== ME) { ais++; if (r && Number(r.told) >= cur) told++; }
+      return { who: view(a || { id: id, name: id === ME ? '你' : id, kind: 'char', ai: 1 }), state: answered ? r.state || 'said' : '', label: answered ? RSVP_LABEL[r.state || 'said'] : '還沒回覆',
+        gen: answered ? r.gen : '', genLabel: answered && r.gen === 'ai' ? 'AI 生成' : '', text: answered && r.gen === 'ai' ? r.text : '', stale: !!stale, ver: r ? Number(r.ver) || 0 : 0, comment: r && r.ref || null, at: r ? Number(r.updated_at) : null };
+    }).sort(function (x, y) { return (x.who.id === ME ? -1 : 0) - (y.who.id === ME ? -1 : 0) || (y.at || 0) - (x.at || 0); });
+    var me = rows[ME], start = e.starts_at == null ? null : Number(e.starts_at);
+    return {
+      id: e.id, title: e.title, body: e.body, src: e.src, startsAt: start, when: start ? whenText(start) : '', ver: cur, mine: organizer(e),
+      community: cm ? cm.id : null, communityName: cm ? cm.name : '', archived: !!(cm && cm.archived_at),
+      post: post && !post.deleted ? post.id : null, started: start != null && start <= now, at: Number(e.created_at),
+      member: cm ? mem.indexOf(ME) >= 0 : true, my: me && me.gen === 'user' ? { state: me.state, ver: Number(me.ver), stale: Number(me.ver) < cur, remind: Number(me.remind) } : null,
+      rsvps: list, counts: counts, notice: cur > 1 ? { ver: cur, told: told, of: ais } : null
+    };
+  }
+  function clubEvents(db, cm, now) {   // 還沒開始的照時間先後，已經開始的排後面（最近的先）
+    var acc = accounts(db, true);
+    return db.all('SELECT * FROM an_events WHERE community = ? AND spread <> 2 ORDER BY (starts_at <= ?), CASE WHEN starts_at <= ? THEN -starts_at ELSE starts_at END LIMIT 30', cm, now, now)
+      .map(function (e) { return eventView(db, e, acc, now); });
+  }
+  function eventOf(D, id) {
+    var db = edb(D), e = db.get('SELECT * FROM an_events WHERE id = ?', id);
+    return e && Number(e.spread) !== 2 ? eventView(db, e, accounts(db, true), D.now()) : null;
+  }
+  // 改時間：只有發起人；帶打開時看到的 ver。比現在舊：時間一樣＝重送（duplicate），不一樣＝別處先改過（409，不蓋掉）
+  function reschedule(D, id, p) {
+    var db = edb(D), now = D.now(), e = db.get('SELECT * FROM an_events WHERE id = ?', id); p = p || {};
+    if (!e || Number(e.spread) === 2) return null;
+    if (!organizer(e)) return { error: '只有發起人可以改活動時間', status: 403 };
+    var cur = Number(e.ver) || 1, base = Number(p.ver);
+    if (!(base >= 1 && base % 1 === 0)) return { error: '少了版本：關掉再打開這個活動，看過最新的時間再改', field: 'ver', status: 400 };
+    var s = evStart(p.startsAt, now);
+    if (s.error) return s;
+    if (base < cur) return Number(e.starts_at) === s.at ? { id: id, ver: cur, startsAt: s.at, duplicate: true }
+      : { error: '這個活動剛剛在別的地方改過時間了（現在是 ' + (e.starts_at ? whenText(Number(e.starts_at)) : '沒有時間') + '）：看過最新的時間再改', status: 409, ver: cur };
+    if (base > cur) return { error: '版本對不上：關掉再打開這個活動再改', status: 409, ver: cur };
+    if (e.community) {
+      var cm = db.get('SELECT archived_at FROM an_communities WHERE id = ?', e.community);
+      if (cm && cm.archived_at) return { error: '這個社團已經封存：恢復後才能改活動', status: 409 };
+    }
+    if (Number(e.starts_at) === s.at) return { id: id, ver: cur, startsAt: s.at, same: true };
+    db.run('UPDATE an_events SET starts_at = ?, ver = ? WHERE id = ?', s.at, cur + 1, id);
+    putRsvp(db, id, ME, { told: cur + 1 }, now);   // 改的人是你：你自己不用再收一次通知
+    log(D, ME, 'event_time', id, '第 ' + (cur + 1) + ' 版：' + whenText(s.at));
+    return { id: id, ver: cur + 1, startsAt: s.at, was: e.starts_at == null ? null : Number(e.starts_at) };
+  }
+  // 你的表態（會到／還不確定／不能來）：要是成員、活動還沒開始；帶 ver 時要是現在這一版
+  function rsvp(D, id, p) {
+    var db = edb(D), now = D.now(), e = db.get('SELECT * FROM an_events WHERE id = ?', id); p = p || {};
+    if (!e || Number(e.spread) === 2) return null;
+    if (!/^(yes|maybe|no)$/.test(p.state || '')) return { error: '表態只能是「會到」「還不確定」「不能來」', field: 'state', status: 400 };
+    if (e.starts_at == null) return { error: '這個活動沒有開始時間，不收表態', status: 400 };
+    if (Number(e.starts_at) <= now) return { error: '活動已經開始了，不再收表態', status: 409 };
+    if (e.community) {
+      var cm = db.get('SELECT archived_at FROM an_communities WHERE id = ?', e.community);
+      if (cm && cm.archived_at) return { error: '這個社團已經封存：恢復後才能表態', status: 409 };
+      if (!isMember(db, e.community, ME)) return { error: '你不在這個社團了：加入後才能表態', status: 403 };
+    }
+    var cur = Number(e.ver) || 1;
+    if (p.ver != null && Number(p.ver) !== cur) return { error: '活動時間剛改過（現在是 ' + whenText(Number(e.starts_at)) + '）：看過最新的時間再表態', status: 409, ver: cur };
+    var r = db.get("SELECT told FROM an_rsvp WHERE event = ? AND account = 'me'", id);
+    putRsvp(db, id, ME, { state: p.state, gen: 'user', ver: cur, ref: null, text: '', told: Math.max(cur, r ? Number(r.told) : 0) }, now);
+    log(D, ME, 'rsvp', id, RSVP_LABEL[p.state]);
+    return { id: id, state: p.state, ver: cur };
+  }
+  // 改期通知：送「現在這一版」給還沒收到的成員（told < ver）。ver 不是現在這一版（落後）、或已經收過（重複）：不送，回 false
+  function tellEvent(D, id, acc, ver) {
+    var db = D.db, e = db.get('SELECT * FROM an_events WHERE id = ?', id), now = D.now();
+    if (!e || Number(e.spread) === 2 || !e.community || e.starts_at == null || Number(e.starts_at) <= now) return false;
+    var cur = Number(e.ver) || 1;
+    if (Number(ver) !== cur || cur < 2 || !isMember(db, e.community, acc)) return false;
+    if (acc === ME && organizer(e)) return false;   // 改時間的就是你
+    var r = db.get('SELECT told FROM an_rsvp WHERE event = ? AND account = ?', id, acc);
+    if (r && Number(r.told) >= cur) return false;
+    putRsvp(db, id, acc, { told: cur }, now);
+    var msg = '「' + clip(e.title, 20) + '」改到 ' + whenText(Number(e.starts_at)) + '（第 ' + cur + ' 版）';
+    if (acc === ME) note(D, 'event', null, e.ref, msg); else log(D, acc, 'event_notice', id, msg);
+    return true;
+  }
+  function eventNotices(D) {
+    var db = D.db, now = D.now(), acc = accounts(db), n = 0;
+    db.all('SELECT e.id, e.community, e.ver FROM an_events e JOIN an_communities c ON c.id = e.community WHERE c.archived_at IS NULL AND e.spread <> 2 AND e.ver > 1 AND e.starts_at > ? ORDER BY e.starts_at LIMIT 20', now).forEach(function (e) {
+      membersOf(db, e.community).forEach(function (a) { if ((a === ME || acc.has(a)) && tellEvent(D, e.id, a, Number(e.ver))) n++; });
+    });
+    return n;
+  }
+  // 開始前提醒（只給你）：你說會到、還不確定的；每一版最多一次；退社的、封存的、取消的不提醒
+  function eventReminders(D) {
+    var db = D.db, now = D.now(), c = cfg(db), n = 0;
+    if (!c.notify || quietNow(c, now)) return 0;   // 關了通知、安靜時段：先不送（開始前還會再看）
+    db.all("SELECT e.*, r.remind AS rm FROM an_rsvp r JOIN an_events e ON e.id = r.event WHERE r.account = 'me' AND r.gen = 'user' AND r.state IN ('yes','maybe') AND r.remind >= 0 AND e.spread <> 2 AND e.starts_at > ? AND e.starts_at <= ? ORDER BY e.starts_at LIMIT 10", now, now + REMIND_LEAD).forEach(function (e) {
+      var cur = Number(e.ver) || 1, cm = null;
+      if (Number(e.rm) >= cur) return;
+      if (e.community) {
+        cm = db.get('SELECT name, archived_at FROM an_communities WHERE id = ?', e.community);
+        if (!cm || cm.archived_at || !isMember(db, e.community, ME)) return;   // 收件端照現在的權限讀：退社、封存了就不提醒
+      }
+      var d = new Date(Number(e.starts_at));
+      db.run('INSERT INTO an_notes(id, kind, actor, post, text, read, created_at) VALUES(?,?,?,?,?,0,?)', D.id('an_'), 'event', null, e.ref || null,
+        clip('提醒：「' + e.title + '」' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ' 開始' + (cm ? '（社團「' + cm.name + '」）' : ''), 90), now);
+      putRsvp(db, e.id, ME, { remind: cur }, now);
+      n++;
+    });
+    return n;
   }
 
   // ---------- 封鎖、靜音、追蹤 ----------
@@ -477,17 +783,52 @@
     return { follow: !!on };
   }
 
-  // ---------- 讀取 ----------
-  // 首頁、收藏、直接網址和引用套用同一個可見範圍。熟人須雙方追蹤。
+  // ---------- 誰看得到一則貼文（N6）：整個 ANGEL.NET 只有這一套規則 ----------
+  // allows() 是唯一的規則；seenBy()（一則）和 visFor()（給 SQL 的 vis IN (…)）都從它來。用到的地方：
+  //   你看到的（首頁、個人頁、收藏、直接網址、引用：canSee）、我的空間的訪客預覽（spacePreview、feed 的 as）、
+  //   角色按讚（likesFor）、留言（planSlots、put）、聊天時帶進去的近況（ctxLines → ctxFor）、TA 的手機（index.app.js 的 ywTpFeed 用 as:'public'，
+  //   yw-taphone.js 的 angelShown 也問 seenBy）。畫面、角色實際的行為、TA 的手機因此一致。
+  // as：ME（你）、'public'（沒有和作者互相追蹤的任何帳號）、'friends'（和作者互相追蹤的帳號）、或某個帳號 id。
+  // 規則：作者本人都看得到；公開：誰都看得到；熟人：只有雙方互相追蹤的帳號；只有自己：只有作者。
+  //       你封鎖的帳號看不到你的任何貼文；你也看不到你封鎖的帳號的貼文。（ME 以外兩個帳號之間只看可見範圍和互相追蹤。）
+  // 刪除、過期的限時動態誰都看不到（seenBy 另外判斷）。
+  var VIS_ALL = ['public', 'friends', 'private'], AS_KIND = { public: 1, friends: 1 };
   const mutual = "EXISTS (SELECT 1 FROM an_ties t JOIN an_ties u ON u.a=t.b AND u.b=t.a AND u.follow=1 WHERE t.a='me' AND t.b=p.author AND t.follow=1)";
+  // allows() 在 as = ME 時的 SQL 寫法（首頁、計數要在 LIMIT 之前篩）：angel.test.js 逐一比對兩者結果相同
   const visible = "(p.author='me' OR p.vis='public' OR (p.vis='friends' AND "+mutual+"))";
-  function canSee(p,b,db,now,knownFriends) {
-    if (!p || p.deleted || b[p.author] === 'block' || (p.kind === 'story' && !(p.expires_at > now))) return false;
-    if (p.author === ME || p.vis === 'public') return true;
-    if (p.vis !== 'friends') return false;
-    if (knownFriends) return knownFriends.has(p.author);
-    return !!(tie(db,ME,p.author)?.follow && tie(db,p.author,ME)?.follow);
+  function mutualOf(db, a, b) { var x = tie(db, a, b), y = tie(db, b, a); return !!(x && x.follow && y && y.follow); }
+  function mutualSet(db) {   // 和你互相追蹤的帳號（一次讀好，給一批貼文用）
+    return new Set(db.all("SELECT t.b FROM an_ties t JOIN an_ties u ON u.a = t.b AND u.b = 'me' AND u.follow = 1 WHERE t.a = 'me' AND t.follow = 1").map(function (r) { return r.b; }));
   }
+  // known（選填）：{ blocks: blocks(db), friends: mutualSet(db) }，一批貼文共用，免得每則都查
+  function allows(db, vis, as, author, known) {
+    if (!as || !author) return false;
+    if (as === author) return true;
+    if (!AS_KIND[as] && (as === ME || author === ME)) {
+      var b = known && known.blocks ? known.blocks : blocks(db);
+      if (b[as === ME ? author : as] === 'block') return false;
+    }
+    if (vis === 'public') return true;
+    if (vis !== 'friends' || as === 'public') return false;
+    if (as === 'friends') return true;
+    var other = as === ME ? author : author === ME ? as : null;
+    if (other && known && known.friends) return known.friends.has(other);
+    return mutualOf(db, as, author);
+  }
+  function seenBy(db, p, as, now, known) {
+    if (!p || p.deleted || (p.kind === 'story' && !(p.expires_at > now))) return false;
+    return allows(db, p.vis, as, p.author && typeof p.author === 'object' ? p.author.id : p.author, known);
+  }
+  function visFor(db, as, author, known) { return VIS_ALL.filter(function (v) { return allows(db, v, as, author, known); }); }
+  // 畫面送來的「用誰的角度看」：'public'、'friends'、或一個還在的帳號 id（不合格 400、找不到 404）
+  function asOf(db, raw) {
+    var s = typeof raw === 'string' ? raw.trim() : '';
+    if (AS_KIND[s] || s === ME) return { as: s };
+    if (!s || s.length > 120 || /[\s\u0000-\u001f\u007f<>"'`\\]/.test(s)) return { error: '要用誰的角度看？格式不對', status: 400 };
+    var a = db.get('SELECT id FROM an_accounts WHERE id = ? AND active = 1', s);
+    return a ? { as: a.id } : { error: '找不到這個帳號，可能已經不在 ANGEL.NET 了', status: 404 };
+  }
+  function canSee(p,b,db,now,knownFriends) { return seenBy(db, p, ME, now, { blocks: b, friends: knownFriends }); }
   function restrict(vis, original) {
     if (original === 'private') return 'private';
     return original === 'friends' && vis === 'public' ? 'friends' : vis;
@@ -552,9 +893,22 @@
     var before = cur.first ? now + 1 : cur.before, cursor = cur.first ? '' : cur.id;
     var args = cursor ? [before, cursor] : [before];
     var where = cursor ? '(p.created_at,p.id) < (?,?)' : 'p.created_at < ?';
+    // as（只配 author）：用「誰看得到」同一套規則，換成那位看的人（訪客預覽、TA 的手機用 'public'）；在 LIMIT 之前篩
+    var as = null;
+    if (q.as != null && q.as !== '' && q.as !== ME) {
+      var aw = asOf(db, q.as);
+      if (aw.error) return { error: aw.error, status: aw.status, posts: [], more: null, moreId: null };
+      if (!q.author) return { error: '用別人的角度看，要指定是誰的貼文', status: 400, posts: [], more: null, moreId: null };
+      as = aw.as;
+    }
     // Apply visibility and follow rules BEFORE the page limit. Muted accounts
     // remain visible on their own profile, just as in the original feed.
-    where += " AND p.deleted=0 AND p.kind<>'story' AND "+visible;
+    where += " AND p.deleted=0 AND p.kind<>'story' AND ";
+    if (as) {
+      var vs = visFor(db, as, String(q.author));
+      where += vs.length ? 'p.vis IN (' + vs.map(function () { return '?'; }).join(',') + ')' : '0';
+      args = args.concat(vs);
+    } else where += visible;
     where += " AND NOT EXISTS (SELECT 1 FROM an_blocks b WHERE b.target=p.author" +
       (q.author ? " AND b.kind='block'" : " AND b.kind IN ('block','mute')") + ")";
     if (!q.author) where += " AND (p.author='me' OR EXISTS (SELECT 1 FROM an_accounts a WHERE a.id=p.author AND a.active=1))";
@@ -631,6 +985,7 @@
     // 貼文第一頁；more／moreId 給畫面「載入更早的貼文」用（/api/an/feed?author=）
     var f = feed(D, { author: id, limit: 20 });
     v.feed = f.posts; v.more = f.more; v.moreId = f.moreId;
+    if (id !== ME) v.prof = profView(D, a, b[id] === 'block');   // 角色主頁（N7）：封面、精選、連到生命檔案／TA 的手機／聊天的條件
     return v;
   }
   // ---------- 我的空間：簡介、帳號名稱、興趣、封面、主題色（設定 an:space，不加資料表） ----------
@@ -748,17 +1103,73 @@
       recent: { items: recent(D, RECENT_MAX), max: RECENT_MAX, paused: c.freq === 'off', ai: !!c.ai }
     };
   }
+  // ---------- 訪客預覽（N6）：用別人的角度看我的空間（唯讀） ----------
+  // as：'public'（沒有和你互相追蹤的帳號）、'friends'（和你互相追蹤的帳號）、或某個帳號 id。
+  // 貼文、置頂、計數都走 allows()／visFor()（和角色按讚、留言、聊天時帶的近況同一套）；收藏、社群、活動、最近互動、關係、動作紀錄
+  // 本來就只在你自己的空間顯示，預覽不回。指定角色時附上 ctxLines：和 TA 聊天時實際會帶進去的那幾行（依資料整理）。
+  function spacePreview(D, q) {
+    var db = migrate(D.db), w = asOf(db, q && q.as);
+    if (w.error) return w;
+    var as = w.as;
+    if (as === ME) return { error: '這是你自己看到的樣子：關掉預覽就是了', status: 400 };
+    var me = db.get("SELECT * FROM an_accounts WHERE id = 'me'");
+    if (!me) return null;
+    var sp = space(db), now = D.now(), b = blocks(db), vs = visFor(db, as, ME), who = null;
+    var byVis = { public: 0, friends: 0, private: 0 };
+    db.all("SELECT vis, COUNT(*) n FROM an_posts WHERE author = 'me' AND deleted = 0 AND kind <> 'story' GROUP BY vis").forEach(function (r) { if (byVis[r.vis] != null) byVis[r.vis] = Number(r.n) || 0; });
+    if (!AS_KIND[as]) {
+      var a = db.get('SELECT * FROM an_accounts WHERE id = ?', as);
+      var mine = tie(db, ME, as), theirs = tie(db, as, ME);
+      who = view(a); who.followed = !!(mine && mine.follow); who.followsMe = !!(theirs && theirs.follow); who.mutual = who.followed && who.followsMe; who.block = b[as] || '';
+    }
+    var f = vs.length ? feed(D, { author: ME, as: as, limit: 20 }) : { posts: [], more: null, moreId: null };
+    var pin = pinned(D, sp, as);
+    var out = {
+      as: AS_KIND[as] ? as : 'account', who: who, vis: vs, counts: byVis,
+      shown: vs.reduce(function (n, v) { return n + byVis[v]; }, 0),
+      me: view(me), space: { bio: sp.bio, interests: sp.interests, cover: sp.cover, accent: sp.accent }, palettes: PALETTES,
+      followers: Number((db.get("SELECT COUNT(*) n FROM an_ties WHERE b = 'me' AND follow = 1") || {}).n) || 0,
+      following: Number((db.get("SELECT COUNT(*) n FROM an_ties WHERE a = 'me' AND follow = 1") || {}).n) || 0,
+      pinned: pin.posts, pinsHidden: pin.hidden, feed: f.posts, more: f.more, moreId: f.moreId
+    };
+    if (who) { var cx = ctxLines(db, as, now); out.chat = { off: cx.off, items: cx.items }; }
+    return out;
+  }
+  // 改一則貼文的可見範圍（只能是你的動態或引用；活動一律公開；引用不能比原文更公開，沿用 restrict）。
+  // 之後角色按讚、留言、聊天帶近況、訪客預覽都照新的範圍（同一套 allows）；改之前已經按的讚、寫的留言留著，回 likes／comments 讓畫面照實說。
+  // 別人引用這則的貼文：引用框照 restrict 改顯示「原貼文看不到」（quotedBy 幾則），那些貼文本身不改。
+  var VIS_NAME = { public: '公開', friends: '熟人', private: '只有自己' };
+  function setVis(D, id, vis) {
+    var db = migrate(D.db);
+    if (!Object.prototype.hasOwnProperty.call(VIS_NAME, vis)) return { error: '可見範圍只能是公開、熟人或只有自己', status: 400 };
+    var p = typeof id === 'string' && PIN_ID.test(id) ? db.get('SELECT * FROM an_posts WHERE id = ?', id) : null;
+    if (!p || p.deleted) return { error: '找不到這則貼文，可能已經刪除了', status: 404 };
+    if (p.author !== ME) return { error: '只能改你自己的貼文', status: 403 };
+    if (p.kind !== 'post' && p.kind !== 'quote') return { error: '這種貼文不能改可見範圍', status: 400 };
+    if (p.event) return { error: '活動一律公開（城市新聞已經報導了）。不想讓人看到，可以刪除這則活動。', status: 400 };
+    if (p.kind === 'quote' && p.ref) {
+      var o = db.get('SELECT vis FROM an_posts WHERE id = ?', p.ref);
+      if (o && restrict(vis, o.vis) !== vis) return { error: '引用的範圍不能比原文更公開：原文是「' + VIS_NAME[o.vis] + '」，這則最多只能是「' + VIS_NAME[restrict('public', o.vis)] + '」', status: 400, max: restrict('public', o.vis) };
+    }
+    var c = counts(db, [p.id])[p.id] || {}, res = { id: p.id, vis: vis, was: p.vis, likes: c.like || 0, comments: c.comments || 0 };
+    res.quotedBy = Number((db.get("SELECT COUNT(*) n FROM an_posts WHERE ref = ? AND kind = 'quote' AND deleted = 0 AND author <> 'me'", p.id) || {}).n) || 0;
+    if (p.vis === vis) { res.same = true; return res; }
+    db.run('UPDATE an_posts SET vis = ? WHERE id = ?', vis, p.id);
+    return res;
+  }
   // 置頂的貼文：照存的順序；已經刪除（或不再是你的動態）的不顯示，只回數量讓畫面說明
-  function pinned(D, sp) {
-    var db = D.db, out = [], gone = 0;
-    if (!sp.pins.length) return { posts: out, gone: 0 };
+  // as（訪客預覽）：那位看的人看不到的置頂也不列（同一套 seenBy），hidden 是幾則被藏起來
+  function pinned(D, sp, as) {
+    var db = D.db, out = [], gone = 0, hidden = 0;
+    if (!sp.pins.length) return { posts: out, gone: 0, hidden: 0 };
     var rows = keyed(db, 'an_posts', sp.pins), acc = accounts(db, true), cnt = counts(db, sp.pins), pins = new Set(sp.pins);
     sp.pins.forEach(function (id) {
       var r = rows.get(id);
       if (pinProblem(r)) { gone++; return; }
+      if (as && !seenBy(db, r, as, D.now())) { hidden++; return; }
       out.push(postView(db, r, acc, cnt, false, { pins: pins, quotes: keyed(db, 'an_posts', [r.kind === 'quote' && r.ref]), groups: keyed(db, 'an_communities', [r.community]), blocks: blocks(db) }, D.now()));
     });
-    return { posts: out, gone: gone };
+    return { posts: out, gone: gone, hidden: hidden };
   }
   // 我的活動：你發起的（還在的）和你在名單裡的公共事件
   function myEvents(D) {
@@ -892,6 +1303,113 @@
     return { ok: true, handle: handleOf(ME) };
   }
 
+  // ---------- 角色主頁（N7）：封面、精選；只有你的角色可以由你設定（設定 an:prof，不加資料表） ----------
+  // an:prof = { v:1, chars: { <帳號 id>: { cover:{kind:'avatar'|'auto'|'color', i?}, feat:[貼文 id…], rev, at } } }。
+  // 封面只讀角色既有的圖片：預設是 TA 的頭像（放大、模糊，沒有頭像就用帳號顏色的漸層），也可以換成四組配色之一；不生成任何圖。
+  // 精選只取真的貼文：你為自己的角色挑的（最多 3 則、要是 TA 自己還在的動態或引用、你看得到的），
+  //   沒有挑時是「最近 7 天按讚最多的一則」（an_reacts 真的計數，至少 1 個讚；沒有就不顯示）。
+  // 你挑的精選，清理舊貼文（prune）不會刪。刪掉的不默默從設定拿掉：畫面說有幾則不在了，你按了才重挑。
+  var PROF_FEAT = 3, PROF_MAX = 200, PROF_DAYS = 7, AV_SRC = /^(https?:|data:image\/|blob:|\/|\.\.?\/)/;
+  function profRaw(db) { var s = db.getSetting(K.prof, null); return s && typeof s === 'object' && !Array.isArray(s) && s.chars && typeof s.chars === 'object' && !Array.isArray(s.chars) ? s : null; }
+  function profCover(c) {
+    c = c && typeof c === 'object' ? c : {};
+    if (c.kind === 'color' && palIdx(c.i)) return { kind: 'color', i: c.i };
+    return c.kind === 'auto' || c.kind === 'avatar' ? { kind: c.kind } : null;
+  }
+  function profOf(db, id) {   // 讀取時整理；沒寫過、格式壞掉的欄位都回預設（null＝跟著預設）
+    var all = profRaw(db), r = all && Object.prototype.hasOwnProperty.call(all.chars, id) ? all.chars[id] : null;
+    r = r && typeof r === 'object' && !Array.isArray(r) ? r : {};
+    return { cover: profCover(r.cover), feat: pinsOf(r.feat), rev: Number(r.rev) > 0 ? Math.floor(Number(r.rev)) : 0, at: Number(r.at) || 0 };
+  }
+  function featKeep(db) {   // 你為角色挑的精選（清理舊貼文時留著）
+    var all = profRaw(db), out = new Set();
+    if (all) Object.keys(all.chars).forEach(function (k) { var r = all.chars[k]; if (r && typeof r === 'object') pinsOf(r.feat).forEach(function (x) { out.add(x); }); });
+    return out;
+  }
+  function hasAvatar(a) { return !!(a && typeof a.avatar === 'string' && AV_SRC.test(a.avatar)); }
+  function featProblem(db, row, id, now) {   // 這則能不能當這位角色的精選
+    if (!row || row.deleted) return { error: '找不到這則貼文，可能已經刪除了', status: 404, field: 'feat' };
+    if (row.author !== id) return { error: '精選只能挑這位角色自己的貼文', status: 400, field: 'feat' };
+    if (row.kind !== 'post' && row.kind !== 'quote') return { error: '精選只能挑動態和引用，限時動態不行', status: 400, field: 'feat' };
+    if (!seenBy(db, row, ME, now)) return { error: '這則貼文你看不到，不能當精選', status: 400, field: 'feat' };
+    return null;
+  }
+  function viewsOf(D, rows) {   // 依給的順序整理成貼文卡（和動態同一套 postView）
+    var db = D.db, now = D.now(), acc = keyed(db, 'an_accounts', rows.map(function (p) { return p.author; })), cnt = counts(db, rows.map(function (p) { return p.id; }));
+    return rows.map(function (p) { return postView(db, p, acc, cnt, false, null, now); });
+  }
+  // 帳號頁（account）用：封面、精選、能不能由你設定、連到生命檔案／TA 的手機／聊天的條件
+  function profView(D, a, blocked) {
+    var db = D.db, now = D.now(), p = profOf(db, a.id), can = !!(a.mine && a.ai && a.active && a.kind !== 'news');
+    var mineSet = can ? p : { cover: null, feat: [], rev: p.rev };
+    var cover = mineSet.cover && (mineSet.cover.kind !== 'avatar' || hasAvatar(a)) ? mineSet.cover : null;
+    var out = {
+      can: can, rev: p.rev, cover: cover || (hasAvatar(a) ? { kind: 'avatar' } : { kind: 'auto' }), coverBy: cover ? 'you' : 'default', avatar: hasAvatar(a),
+      featured: [], featBy: '', featGone: 0, featMax: PROF_FEAT, days: PROF_DAYS
+    };
+    if (can) out.palettes = PALETTES;
+    // 生命檔案、TA 的手機、聊天只有你的角色才有（角色還在你的角色清單裡）；其他的照實說為什麼
+    out.links = a.kind === 'news' ? { ok: false, why: 'sys' } : !a.mine ? { ok: false, why: a.kind === 'npc' ? 'npc' : 'other' } : !a.active ? { ok: false, why: 'gone' } : { ok: true };
+    if (blocked) return out;
+    if (can && mineSet.feat.length) {
+      var rows = keyed(db, 'an_posts', mineSet.feat), ok = [];
+      mineSet.feat.forEach(function (x) { var r = rows.get(x); if (!featProblem(db, r, a.id, now)) ok.push(r); });
+      out.featured = viewsOf(D, ok); out.featBy = 'you'; out.featGone = mineSet.feat.length - ok.length;
+      return out;
+    }
+    // 最近 7 天按讚最多的一則（真的計數；同數取新的）。只看這位作者的貼文（作者索引），再用你的角度確認看得到
+    var top = qa(db, "SELECT p.id, COUNT(*) n FROM an_posts p INDEXED BY idx_an_posts_author JOIN an_reacts r ON r.post = p.id AND r.kind = 'like' WHERE p.author = ? AND p.created_at >= ? AND p.deleted = 0 AND p.kind IN ('post','quote') GROUP BY p.id ORDER BY n DESC, p.created_at DESC, p.id DESC LIMIT 6",
+      [a.id, now - PROF_DAYS * DAY]);
+    var got = keyed(db, 'an_posts', top.map(function (t) { return t.id; }));
+    for (var i = 0; i < top.length; i++) {
+      var row = got.get(top[i].id);
+      if (row && seenBy(db, row, ME, now)) { out.featured = viewsOf(D, [row]); out.featBy = 'likes'; break; }
+    }
+    return out;
+  }
+  // POST /api/an/account/:id/prof { rev, cover?, feat? }：只收你的角色；rev 對不上回 409（不蓋掉別處的修改）；不默默截斷
+  function setProf(D, id, b) {
+    var db = migrate(D.db), now = D.now();
+    b = b && typeof b === 'object' ? b : {};
+    var a = db.get('SELECT * FROM an_accounts WHERE id = ?', id);
+    if (!a) return null;
+    if (!(a.mine && a.ai && a.active && a.kind !== 'news')) return { error: '只能設定你自己的角色的主頁（這個帳號不是你的角色，或已經不在角色清單裡）', status: 403 };
+    var cur = profOf(db, id);
+    if (typeof b.rev !== 'number' || b.rev !== cur.rev) return { error: '這個主頁在別的地方改過了：重新打開再改一次', status: 409, rev: cur.rev };
+    var next = { cover: cur.cover, feat: cur.feat };
+    if (b.cover !== undefined) {
+      if (b.cover === null) next.cover = null;   // 回到預設
+      else {
+        var cv = profCover(b.cover);
+        if (!cv) return { error: '封面只能是 TA 的頭像、帳號顏色或四組配色之一', status: 400, field: 'cover' };
+        if (cv.kind === 'avatar' && !hasAvatar(a)) return { error: 'TA 還沒有頭像圖片，不能用頭像當封面', status: 400, field: 'cover' };
+        next.cover = cv;
+      }
+    }
+    if (b.feat !== undefined) {
+      if (!Array.isArray(b.feat)) return { error: '精選的格式不對', status: 400, field: 'feat' };
+      var ids = [];
+      for (var i = 0; i < b.feat.length; i++) {
+        var x = b.feat[i];
+        if (typeof x !== 'string' || !PIN_ID.test(x)) return { error: '精選的貼文代號格式不對', status: 400, field: 'feat' };
+        if (ids.indexOf(x) < 0) ids.push(x);
+      }
+      if (ids.length > PROF_FEAT) return { error: '精選最多 ' + PROF_FEAT + ' 則（現在選了 ' + ids.length + ' 則）：先拿掉幾則再存', status: 400, field: 'feat' };
+      var rows = keyed(db, 'an_posts', ids);
+      for (var j = 0; j < ids.length; j++) { var pr = featProblem(db, rows.get(ids[j]), id, now); if (pr) return pr; }
+      next.feat = ids;
+    }
+    var all = profRaw(db) || { v: 1, chars: {} }, chars = {};
+    Object.keys(all.chars).forEach(function (k) { chars[k] = all.chars[k]; });
+    var empty = !next.cover && !next.feat.length;
+    if (!empty && !Object.prototype.hasOwnProperty.call(chars, id) && Object.keys(chars).length >= PROF_MAX) return { error: '已經設定了 ' + PROF_MAX + ' 位角色的主頁，到上限了：先把別位角色的封面和精選改回預設再設定這位', status: 409 };
+    if (empty) delete chars[id];   // 都回到預設：不留一筆空的（上限只算真的有設定的角色）
+    else chars[id] = { cover: next.cover, feat: next.feat, rev: cur.rev + 1, at: now };
+    db.setSetting(K.prof, { v: 1, chars: chars });
+    return { ok: true, rev: empty ? 0 : cur.rev + 1, cover: next.cover, feat: next.feat };
+  }
+  function rollbackProf(db) { db.run('DELETE FROM settings WHERE key = ?', K.prof); return { ok: true }; }
+
   function notes(D) {
     var db = migrate(D.db), acc = accounts(db, true);
     return db.all('SELECT * FROM an_notes ORDER BY created_at DESC LIMIT 60').map(function (n) { return { id: n.id, kind: n.kind, text: n.text, post: n.post, read: !!n.read, at: Number(n.created_at), who: n.actor ? view(acc.get(n.actor)) : null }; });
@@ -904,38 +1422,51 @@
     D.db.run('INSERT INTO an_notes(id, kind, actor, post, text, read, created_at) VALUES(?,?,?,?,?,0,?)', D.id('an_'), kind, actor || null, postId || null, clip(text, 90), D.now());
   }
   function events(D) {
-    var db = migrate(D.db), acc = accounts(db, true);
+    var db = edb(D), acc = accounts(db, true), cmName = {};
+    db.all('SELECT id, name FROM an_communities').forEach(function (c) { cmName[c.id] = c.name; });
     const rows = db.all("SELECT * FROM an_events WHERE spread<>2 ORDER BY created_at DESC LIMIT 30");
     const ids = rows.map(r=>r.id);
     const linked = new Map(ids.length ? qa(db,"SELECT id,event FROM an_posts WHERE kind='news' AND deleted=0 AND event IN ("+ids.map(()=>'?').join(',')+")",ids).map(r=>[r.event,r]) : []);
     return rows.map(function (e) {
       var np = linked.get(e.id);
-      return { id: e.id, title: e.title, body: e.body, src: e.src, at: Number(e.created_at), actors: J(e.actors, []).map(function (x) { return view(acc.get(x)); }), news: np ? np.id : null, srcLabel: e.src === 'world' ? '世界頻道' : e.src === 'user' ? '你發起的活動' : '社群' };
+      // K2：社團活動、有開始時間的活動，在來源那一行寫出社團和時間（「事件」分頁照原樣顯示 srcLabel）
+      var st0 = e.starts_at == null ? null : Number(e.starts_at), cmN = e.community ? cmName[e.community] || '' : '';
+      var lab = e.src === 'world' ? '世界頻道' : e.src === 'user' ? (cmN ? '你在社團「' + cmN + '」發起的活動' : '你發起的活動') : '社群';
+      return { id: e.id, title: e.title, body: e.body, src: e.src, at: Number(e.created_at), actors: J(e.actors, []).map(function (x) { return view(acc.get(x)); }), news: np ? np.id : null,
+        srcLabel: lab + (st0 ? ' · ' + whenText(st0) + (st0 <= D.now() ? ' 已開始' : ' 開始') + (Number(e.ver) > 1 ? '（改過時間）' : '') : ''), startsAt: st0, community: e.community || null, ver: Number(e.ver) || 1, post: e.ref || null };
     });
   }
 
   // ---------- 使用者的動作 ----------
   function write(D, body) {
-    var db = migrate(D.db), c = cfg(db), now = D.now(), text = clip(body && body.text, 500);
+    var db = edb(D), c = cfg(db), now = D.now(), text = clip(body && body.text, 500);
     if (!text) return { error: '寫點什麼再發布' };
-    var vis = /^(public|friends|private)$/.test(body.vis) ? body.vis : c.vis, kind = 'post', ref = null, community = null, ev = null;
-    if (body.event && (body.quote || body.community || (body.vis && body.vis !== 'public'))) return { error:'活動需要明確選擇公開，且不能引用貼文或指定社群。',status:400 };
+    var vis = /^(public|friends|private)$/.test(body.vis) ? body.vis : c.vis, kind = 'post', ref = null, community = null, ev = null, starts = null;
+    // K2：活動可以指定社團（要是成員、沒封存），社團活動一定要有開始時間；一般活動的開始時間選填
+    if (body.event && (body.quote || (body.vis && body.vis !== 'public'))) return { error:'活動需要明確選擇公開，且不能引用貼文。',status:400 };
+    if (body.event && body.startsAt != null && body.startsAt !== '') { var sv = evStart(body.startsAt, now); if (sv.error) return sv; starts = sv.at; }
+    if (body.event && body.community && starts == null) return { error: '社團活動要寫開始時間', field: 'startsAt', status: 400 };
     if (body.quote) {
       const q = db.get('SELECT * FROM an_posts WHERE id = ?', body.quote);
       if (!canSee(q,blocks(db),db,now) || q.kind === 'story') return { error: '要引用的貼文無法查看' };
       vis = restrict(vis,q.vis);
       kind = 'quote'; ref = q.id;
     }
-    if (body.community) { if (!db.get('SELECT id FROM an_communities WHERE id = ?', body.community)) return { error: '找不到這個社群' }; community = body.community; }
+    if (body.community) {
+      var cmRow = clubCols(db).get('SELECT id, archived_at FROM an_communities WHERE id = ?', body.community);
+      if (!cmRow) return { error: '找不到這個社群' };
+      if (cmRow.archived_at) return { error: '這個社團已經封存：可以閱讀，但不能再發文。恢復後才能發文。', status: 409 };   // K1
+      community = body.community;
+    }
     var token = typeof body.operationId === 'string' && /^[a-zA-Z0-9_-]{16,64}$/.test(body.operationId) ? body.operationId : '';
     var id = token ? 'ap_request_' + token : D.id('ap_');
     if (token) {
       var old = db.get('SELECT * FROM an_posts WHERE id=?', id);
       if (old) {
-        var event = old.event && db.get('SELECT title FROM an_events WHERE id=?', old.event);
+        var event = old.event && db.get('SELECT title, starts_at FROM an_events WHERE id=?', old.event);
         if (old.deleted || old.author!==ME || old.text!==text || old.ref!==ref || old.community!==community ||
             old.vis!==(body.event?'public':vis) || !!old.event!==!!body.event ||
-            (body.event && (!event || event.title!==clip(body.title || text,40))))
+            (body.event && (!event || event.title!==clip(body.title || text,40) || (event.starts_at == null ? null : Number(event.starts_at))!==starts)))
           return {error:'這份草稿已有不同的發布紀錄，請先核對動態。',status:409};
         return {id:id,event:old.event,crisis:J(old.basis,{}).crisis && D.crisis ? D.crisis(text) : '',duplicate:true};
       }
@@ -945,7 +1476,8 @@
     if (body.event) {
       var title = clip(body.title || text, 40);
       ev = D.id('ev_');
-      db.run("INSERT INTO an_events(id, title, body, src, ref, actors, spread, created_at) VALUES(?,?,?,'user',?,?,0,?)", ev, title, clip(text, 200), id, JSON.stringify([ME]), now);
+      db.run("INSERT INTO an_events(id, title, body, src, ref, actors, spread, created_at, community, starts_at, ver) VALUES(?,?,?,'user',?,?,0,?,?,?,1)", ev, title, clip(text, EVT.body), id, JSON.stringify([ME]), now, community, starts);
+      if (starts != null) putRsvp(db, ev, ME, { state: 'yes', gen: 'user', ver: 1, told: 1 }, now);   // 發起人預設「會到」（你自己的表態，可以改）
       vis = 'public';
     }
     // 說到很難受的貼文：不拿去給角色接話、不按讚（畫面上會給專線），只是好好留著
@@ -1062,10 +1594,54 @@
     }
     return out;
   }
+  // ---------- 生活動態（N9）：今天的生活足跡＋心情 → 一則「依資料整理」的動態（gen 'sys'，不叫模型、不計費） ----------
+  // 資料只來自 D.life(id, since)（index.app.js 的 ywAnLife）：生活模擬今天寫成的生活／作品足跡「標題」（src ai）和情緒引擎的心情 label。
+  // 那邊已經擋掉：一鍵暫停、「誰可以主動找你」不讓 TA 主動、拉黑／限制主動、關了「分享生活」、你按過「這段不對」的足跡；
+  // 內文、聊天、記憶一個字都不讀，所以私聊說過的話不會出現在公開動態。這裡再擋：ANGEL.NET 的封鎖／靜音、睡著、停用的帳號、
+  // 過濾不過的字（D.bad）、很難受的字（D.crisis）。每位角色一天最多 LIFE_DAY 則、一次 tick 最多 LIFE_TICK 則。
+  // 不是模型寫的，所以不登記成 slot 種類（slot 一定經過模型）；basis：{ src:'life', facts, fp:[足跡編號], mood }。
+  var LIFE_DAY = 1, LIFE_TICK = 2, LIFE_ITEMS = 4, LIFE_LIKE = '{"src":"life",%';   // basis 一定是 JSON.stringify 寫的、src 在最前面（不用 json_extract：壞掉的 basis 會讓整句出錯）
+  function lifeCount(db, id, d0) {
+    return Number((db.get("SELECT COUNT(*) n FROM an_posts INDEXED BY idx_an_posts_author WHERE author = ? AND created_at >= ? AND gen = 'sys' AND kind = 'post' AND basis LIKE ?", id, d0, LIFE_LIKE) || {}).n) || 0;
+  }
+  function lifeText(items, mood) {
+    var seen = [], t = [];
+    items.forEach(function (x) {
+      var s = clip(String(x.title).replace(/https?:\/\/\S+/g, '').replace(/[\u0000-\u001f\u007f]/g, ' '), 24);
+      if (s && seen.indexOf(s) < 0) { seen.push(s); t.push(s); }
+    });
+    return t.length ? clip('今天的生活紀錄：' + t.join('、') + '。' + (mood ? '心情：' + mood + '（模擬）' : ''), 160) : '';
+  }
+  function lifePosts(D, acc, b, now) {
+    var out = [];
+    if (typeof D.life !== 'function') return out;   // 舊的 index.app.js 沒有給：不做
+    var db = D.db, d = new Date(now); d.setHours(0, 0, 0, 0);
+    var d0 = d.getTime();
+    acc.forEach(function (a) {
+      if (out.length >= LIFE_TICK || !a.mine || !a.active || !a.ai || a.kind === 'news' || b[a.id]) return;
+      var h = J(a.habit, {});
+      if (h.sleep && D.awake && !D.awake({ sleep: h.sleep }, now)) return;
+      if (lifeCount(db, a.id, d0) >= LIFE_DAY) return;
+      var r = null;
+      try { r = D.life(a.id, d0); } catch (e) { r = null; }
+      if (!r || !r.ok || !Array.isArray(r.items)) return;
+      var items = r.items.filter(function (x) { return x && typeof x.id === 'string' && typeof x.title === 'string' && x.title.trim(); }).slice(0, LIFE_ITEMS);
+      var mood = typeof r.mood === 'string' ? clip(r.mood, 4) : '';
+      var text = items.length ? lifeText(items, mood) : '';
+      if (!text || (D.bad && D.bad(text)) || (D.crisis && D.crisis(text))) return;
+      var id = D.id('ap_'), facts = [a.name + '今天的生活足跡（生命檔案的經歷，' + items.length + ' 筆）'];
+      if (mood) facts.push('情緒模擬此刻的心情：' + mood);
+      db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES(?,?,'post',?,'sys',?,'public',?)", id, a.id, text,
+        JSON.stringify({ src: 'life', facts: facts, fp: items.map(function (x) { return x.id; }), mood: mood || null }), now);
+      log(D, a.id, 'post', null, clip(text, 40));
+      out.push(id);
+    });
+    return out;
+  }
   function likesFor(D, p, ctx) {
     if (!p || p.deleted || p.vis === 'private' || J(p.basis, {}).crisis) return 0;
     const postId=p.id, db=D.db, now=D.now();
-    const {acc,b,myFol,already,followers} = ctx;
+    const {acc,b,already,followers} = ctx;
     let n=0;
     if (!followers.has(p.author)) followers.set(p.author,db.all('SELECT * FROM an_ties WHERE b = ? AND follow = 1 AND fam >= 0.35 ORDER BY fam DESC LIMIT 12',p.author));
     const cand=followers.get(p.author).slice();
@@ -1075,7 +1651,7 @@
     }
     cand.forEach(function (t) {
       var a = acc.get(t.a);
-      if (!a || t.a === ME || b[t.a] === 'block' || (p.author === ME && p.vis === 'friends' && !myFol[t.a])) return;
+      if (!a || t.a === ME || b[t.a] === 'block' || !seenBy(db, p, t.a, now, ctx.known)) return;   // 看不到的貼文不按讚（allows：熟人要互相追蹤）
       var h = J(a.habit, {});
       if (h.sleep && D.awake && !D.awake({ sleep: h.sleep }, now)) return;
       var why = t.why || (t.note ? '關係：' + clip(t.note, 24) : '熟悉度 ' + Math.round(t.fam * 100));
@@ -1100,9 +1676,8 @@
         started=Date.now();
       }
       if (signal?.aborted || cfg(db).freq === 'off') break;
-      const part=ids.slice(i,i+40), already=new Map(), myFol=Object.create(null);
-      db.all("SELECT b FROM an_ties WHERE a='me' AND follow=1").forEach(r=>{myFol[r.b]=1;});
-      const ctx = {acc, b:blocks(db),myFol,already,followers:new Map()};
+      const part=ids.slice(i,i+40), already=new Map(), b=blocks(db);
+      const ctx = {acc, b, known:{blocks:b, friends:mutualSet(db)}, already, followers:new Map()};
       qa(db,"SELECT post,actor FROM an_reacts WHERE kind='like' AND post IN ("+part.map(()=>'?').join(',')+")",part).forEach(r=>{
         if (!already.has(r.post)) already.set(r.post,new Set());
         already.get(r.post).add(r.actor);
@@ -1118,65 +1693,198 @@
     if (t.trust >= 0.7) return '你很信任對方';
     return '';
   }
-  function planSlots(D, ctx) {
-    var db = D.db, now = D.now(), acc = ctx.acc, b = ctx.b, slots = [], c = ctx.cfg, F = FREQ[c.freq], used = {};
-    var awake = function (a) { var h = J(a.habit, {}); return !h.sleep || !D.awake || D.awake({ sleep: h.sleep }, now); };
-    var ok = function (id) { var a = acc.get(id); return a && a.active && a.ai && a.kind !== 'news' && !b[id] && awake(a); };
-    var name = function (id) { return acc.get(id).name; };
-    var push = function (s) { if (slots.length < SLOTS) { s.id = 's' + (slots.length + 1); slots.push(s); s.who.forEach(function (w) { used[w] = (used[w] || 0) + 1; }); } };
-    // 1) 使用者的貼文：自己的角色（關係夠、有追蹤你）留言
-    db.all("SELECT * FROM an_posts WHERE author = 'me' AND deleted = 0 AND vis <> 'private' AND kind IN ('post','quote') AND created_at >= ? ORDER BY created_at DESC LIMIT 4", now - 2 * DAY).forEach(function (p) {
-      if (J(p.basis, {}).crisis) return;
-      var done = {}; db.all("SELECT author FROM an_comments WHERE post = ? AND gen = 'ai'", p.id).forEach(function (r) { done[r.author] = 1; });
-      if (Object.keys(done).length >= 2) return;
-      var myFol = {}; db.all("SELECT b FROM an_ties WHERE a = 'me' AND follow = 1").forEach(function (r) { myFol[r.b] = 1; });
-      db.all("SELECT * FROM an_ties WHERE b = 'me' AND follow = 1 AND fam >= 0.4 ORDER BY fam DESC LIMIT 6").filter(function (t) {
-        return ok(t.a) && !done[t.a] && (used[t.a] || 0) < 2 && (p.vis !== 'friends' || myFol[t.a]);
-      }).slice(0, 2 - Object.keys(done).length).forEach(function (t) {
-        push({ kind: 'reply_me', who: [t.a], post: p.id, max: 50, desc: name(t.a) + ' 在使用者的貼文下留言。貼文：「' + clip(D.userText ? D.userText(p.text) : p.text, 120) + '」。只回應貼文本身；你們之間的共同經歷，只能說貼文裡提到的', facts: ['你的貼文'] });
-      });
-    });
-    // 2) 公共事件：參與者發一則心得（引用新聞），熟人留言
-    (ctx.spread || []).forEach(function (x) {
-      var who = J(x.ev.actors, []).filter(function (id) { return id !== ME && ok(id) && (used[id] || 0) < 1; });
-      if (x.ev.src === 'user') {   // 你發起的活動：追蹤你、關係夠的角色在新聞下回應
-        db.all("SELECT a FROM an_ties WHERE b = 'me' AND follow = 1 AND fam >= 0.45 ORDER BY fam DESC LIMIT 3").filter(function (t) { return ok(t.a) && (used[t.a] || 0) < 2; }).slice(0, 2).forEach(function (t) {
-          push({ kind: 'comment', who: [t.a], post: x.news, max: 40, desc: name(t.a) + ' 在城市新聞「' + x.ev.title + '」下留言（這是使用者發起的活動：' + clip(x.ev.body, 80) + '）。可以說要不要參加、或給點建議；不要假裝已經參加過', facts: ['活動：' + x.ev.title] });
-        });
-        return;
-      }
-      if (who.length) push({ kind: 'quote', who: [who[0]], ref: x.news, max: 70, desc: name(who[0]) + ' 引用城市新聞「' + x.ev.title + '（' + x.ev.body + '）」發一則動態，說說這次的經歷；只能寫新聞裡有的事' + (who.length > 1 ? '，同行的人：' + who.slice(1).map(name).join('、') : ''), facts: ['世界頻道：' + x.ev.title] });
-    });
-    // 3) 熟人的新貼文：留言（有分歧的可以唱反調）
-    db.all("SELECT * FROM an_posts WHERE gen = 'ai' AND deleted = 0 AND vis='public' AND kind IN ('post','quote') AND created_at >= ? ORDER BY created_at DESC LIMIT 8", now - DAY).forEach(function (p) {
-      if (slots.length >= SLOTS - 1) return;
-      var n = Number((db.get('SELECT COUNT(*) n FROM an_comments WHERE post = ?', p.id) || {}).n) || 0;
-      if (n >= 2 || !acc.has(p.author)) return;
-      var t = db.all('SELECT * FROM an_ties WHERE b = ? AND fam >= 0.45 ORDER BY fam DESC LIMIT 6', p.author).find(function (t) {
-        return t.a !== ME && ok(t.a) && (used[t.a] || 0) < 2 && !db.get('SELECT id FROM an_comments WHERE post = ? AND author = ?', p.id, t.a);
-      });
-      if (!t) return;
-      push({ kind: 'comment', who: [t.a], post: p.id, max: 40, desc: name(t.a) + ' 在 ' + name(p.author) + ' 的貼文下留言。貼文：「' + clip(p.text, 100) + '」。' + name(t.a) + ' 怎麼看 ' + name(p.author) + '：' + (t.note ? clip(t.note, 50) : '認識的朋友') + '。' + stanceHint(t), facts: [name(t.a) + '和' + name(p.author) + '的關係'], stance: true });
-    });
-    // 4) 作息：自己的角色發一則近況（一天有上限、兩則之間至少 4 小時）
-    (ctx.sched || []).slice().sort(function (x, y) { return aiPostsToday(db, x.id, now) - aiPostsToday(db, y.id, now); }).forEach(function (x) {
-      if (!ok(x.id) || (used[x.id] || 0) >= 1 || aiPostsToday(db, x.id, now) >= F.posts || now - lastPostAt(db, x.id, ['post', 'quote']) < POST_GAP) return;
-      push({ kind: 'post', who: [x.id], max: 70, desc: name(x.id) + ' 發一則動態，內容圍繞他現在的作息：「' + x.act + '」；不要寫成行程表，像隨手分享', facts: [name(x.id) + '的作息：' + x.act] });
-    });
-    // 5) 主題社群：一天一串，兩位成員聊這個主題
-    if (slots.length < SLOTS) {
-      db.all('SELECT * FROM an_communities WHERE last_thread < ? ORDER BY last_thread LIMIT 3', now - DAY).some(function (cm) {
-        var mem = db.all('SELECT account FROM an_members WHERE community = ?', cm.id).map(function (r) { return r.account; }).filter(function (id) { return ok(id) && (used[id] || 0) < 2; });
-        if (mem.length < 2) return false;
-        mem.sort(function (x, y) { return (used[x] || 0) - (used[y] || 0); });
-        var a = mem[0], bb = mem[1], t = tie(db, bb, a);
-        push({ kind: 'thread', who: [a, bb], community: cm.id, max: 60, desc: '主題社群「' + cm.name + '」：' + name(a) + ' 開一串跟「' + topicName(cm.topic) + '」有關的話題（從自己的職業或喜好出發），' + name(bb) + ' 接著回一句' + (t && t.note ? '（' + name(bb) + ' 怎麼看 ' + name(a) + '：' + clip(t.note, 40) + '）' : ''), facts: ['社群主題：' + topicName(cm.topic)] });
-        db.run('UPDATE an_communities SET last_thread = ? WHERE id = ?', now, cm.id);
-        return true;
-      });
+  // ---------- 要寫的格子（slot）：種類登記、優先序、每天上限 ----------
+  // 一次 tick 最多一次模型呼叫、最多 SLOTS 格。每一種格子登記一次：YWAngel.slotKind(name, { prio, dailyCap, perTick, label, plan, put })
+  //   prio：越大越先排（同分照登記順序）｜dailyCap：一天最多「寫成」幾格（記在 an:st.slots，隔天歸零；沒寫成的不算）
+  //   perTick：一次 tick 最多幾格（預設 SLOTS）｜plan(D, h)：用 h.push(slot) 排格子；h.push 超過這一種的額度或格子滿了回 false
+  //   put(D, x, lib)（選填）：寫入自己的結果（x = { slot, lines }），寫成了回 true 或新貼文 id 的陣列；沒給就用內建的 put（post／quote／thread／comment）。
+  // 內建的優先序：回覆你（reply_me 你的貼文和你發起的活動、reply_comment 你在別人貼文下的留言）＞社團討論串（thread）＞一般發文（quote、post）＞留言（comment）。
+  // 之後的直播、電台、社團、讀書會只登記自己的種類，不要改 planSlots。plan 拋錯只略過那一種（外掛的），不影響其他種類。
+  // 規則都照舊：看得到才回（seenBy）、封鎖或靜音的帳號不排（h.ok）、睡著的不排、暫停（freq off）和安靜時段時 tick 根本不會走到這裡。
+  var KINDS = [], KIND_BY = {}, KIND_SEQ = 0, KIND_NAME = /^[a-z][a-z0-9_]{1,23}$/;
+  function slotKind(name, o, builtin) {
+    if (!KIND_NAME.test(String(name))) throw new Error('slot 種類的名字要用小寫英文、數字、底線：' + name);
+    if (o === null) {   // 拿掉外掛的種類（功能關掉時）；內建的拿不掉
+      var k0 = KIND_BY[name];
+      if (k0 && !k0.builtin) { KINDS.splice(KINDS.indexOf(k0), 1); delete KIND_BY[name]; }
+      return null;
     }
+    if (o === undefined) { var k1 = KIND_BY[name]; return k1 ? { name: k1.name, prio: k1.prio, dailyCap: k1.dailyCap, perTick: k1.perTick, label: k1.label, builtin: !!k1.builtin } : null; }
+    if (KIND_BY[name]) throw new Error('slot 種類登記過了：' + name);
+    if (!o || typeof o.plan !== 'function') throw new Error('slot 種類要有 plan(D, h)：' + name);
+    if (!Number.isFinite(o.prio)) throw new Error('slot 種類要有數字 prio：' + name);
+    if (!(o.dailyCap >= 0 && o.dailyCap % 1 === 0)) throw new Error('slot 種類要有整數 dailyCap：' + name);
+    if (o.perTick != null && !(o.perTick >= 1 && o.perTick % 1 === 0)) throw new Error('perTick 要是正整數：' + name);
+    if (o.put != null && typeof o.put !== 'function') throw new Error('put 要是函式：' + name);
+    var k = { name: name, prio: o.prio, dailyCap: o.dailyCap, perTick: Math.min(o.perTick || SLOTS, SLOTS), label: String(o.label || name), plan: o.plan, put: o.put || null, builtin: !!builtin, order: KIND_SEQ++ };
+    KINDS.push(k); KIND_BY[name] = k;
+    KINDS.sort(function (x, y) { return y.prio - x.prio || x.order - y.order; });
+    return slotKind(name);
+  }
+  function slotKinds() { return KINDS.map(function (k) { return slotKind(k.name); }); }
+  function slotsToday(s) { return s && s.slots && typeof s.slots === 'object' && !Array.isArray(s.slots) ? s.slots : {}; }   // an:st.slots：今天每一種寫成了幾格
+  function membersOf(db, cm) { return db.all('SELECT account FROM an_members WHERE community = ?', cm).map(function (r) { return r.account; }); }
+  function famTo(db, a, b) { var t = tie(db, a, b); return t ? Number(t.fam) || 0 : 0; }
+  function planSlots(D, ctx) {
+    var db = D.db, now = D.now(), acc = ctx.acc, b = ctx.b, slots = [], c = ctx.cfg, used = {}, day = ctx.day || {};
+    var awake = function (a) { var h = J(a.habit, {}); return !h.sleep || !D.awake || D.awake({ sleep: h.sleep }, now); };
+    var h = {
+      now: now, acc: acc, b: b, cfg: c, F: FREQ[c.freq], spread: ctx.spread || [], sched: ctx.sched || [],
+      known: { blocks: b, friends: mutualSet(db) },
+      ok: function (id) { var a = acc.get(id); return !!(a && a.active && a.ai && a.kind !== 'news' && !b[id] && awake(a)); },   // 封鎖、靜音的都不排
+      used: function (id) { return used[id] || 0; },
+      name: function (id) { return acc.get(id).name; },
+      seen: function (p, id) { return seenBy(db, p, id, now, h.known); },   // 這位角色看得到這則嗎（N6 唯一的規則）
+      push: null, room: null, kind: ''
+    };
+    KINDS.forEach(function (k) {
+      var left = Math.min(k.perTick, k.dailyCap - (Number(day[k.name]) || 0)), n = 0;
+      if (left <= 0 || slots.length >= SLOTS) return;
+      h.kind = k.name;
+      h.room = function () { return Math.max(0, Math.min(left - n, SLOTS - slots.length)); };
+      h.push = function (s) {
+        if (n >= left || slots.length >= SLOTS || !s || !Array.isArray(s.who) || !s.who.length || typeof s.desc !== 'string') return false;
+        if (!s.who.every(function (w) { return w !== ME && acc.has(w); })) return false;   // 只能是現有的 AI 帳號（你不會被排去說話）
+        if (!(s.max > 0)) s.max = 60;
+        s.kind = k.name; s.id = 's' + (slots.length + 1); slots.push(s); n++;
+        s.who.forEach(function (w) { used[w] = (used[w] || 0) + 1; });
+        return true;
+      };
+      if (k.builtin) k.plan(D, h);
+      else try { k.plan(D, h); } catch (e) { (ctx.errors = ctx.errors || []).push(k.name + '：' + String(e && e.message || e).slice(0, 60)); }
+    });
     return slots;
   }
+  // 1) 你的貼文：社團裡的貼文由那個社團的成員回（依和你的熟悉度）；其他貼文由追蹤你、夠熟的角色回。都要看得到這則（seenBy）
+  //    你發起的活動：追蹤你、關係夠的角色在新聞下回應
+  slotKind('reply_me', { prio: 100, dailyCap: 24, label: '回覆你的貼文', plan: function (D, h) {
+    var db = D.db, now = h.now;
+    db.all("SELECT * FROM an_posts WHERE author = 'me' AND deleted = 0 AND vis <> 'private' AND kind IN ('post','quote') AND created_at >= ? ORDER BY created_at DESC LIMIT 4", now - 2 * DAY).forEach(function (p) {
+      if (J(p.basis, {}).crisis || !h.room()) return;
+      if (p.event && p.community) return;   // 社團活動的貼文：由下面 K2 那一段排成員表態
+      var done = {}; db.all("SELECT author FROM an_comments WHERE post = ? AND gen = 'ai'", p.id).forEach(function (r) { done[r.author] = 1; });
+      if (Object.keys(done).length >= 2) return;
+      var cand = p.community
+        ? membersOf(db, p.community).filter(function (id) { return id !== ME; }).map(function (id) { return { a: id, fam: famTo(db, id, ME) }; }).sort(function (x, y) { return y.fam - x.fam || h.used(x.a) - h.used(y.a); })
+        : db.all("SELECT * FROM an_ties WHERE b = 'me' AND follow = 1 AND fam >= 0.4 ORDER BY fam DESC LIMIT 6");
+      var cm = p.community ? db.get('SELECT name FROM an_communities WHERE id = ?', p.community) : null;
+      cand.filter(function (t) {
+        return h.ok(t.a) && !done[t.a] && h.used(t.a) < 2 && h.seen(p, t.a);   // 看不到這則的角色不來留言
+      }).slice(0, 2 - Object.keys(done).length).forEach(function (t) {
+        h.push({ who: [t.a], post: p.id, max: 50, desc: h.name(t.a) + ' 在使用者的貼文下留言' + (cm ? '（這是在社團「' + cm.name + '」裡的貼文，' + h.name(t.a) + ' 是成員）' : '') + '。貼文：「' + clip(D.userText ? D.userText(p.text) : p.text, 120) + '」。只回應貼文本身；你們之間的共同經歷，只能說貼文裡提到的', facts: [cm ? '你在社團「' + cm.name + '」的貼文' : '你的貼文'] });
+      });
+    });
+    rsvpSlots(D, h);
+    h.spread.forEach(function (x) {
+      if (x.ev.src !== 'user' || x.ev.community) return;   // 社團活動由成員表態（rsvpSlots），不另外找熟人在新聞下留言
+      db.all("SELECT a FROM an_ties WHERE b = 'me' AND follow = 1 AND fam >= 0.45 ORDER BY fam DESC LIMIT 3").filter(function (t) { return h.ok(t.a) && h.used(t.a) < 2; }).slice(0, 2).forEach(function (t) {
+        h.push({ who: [t.a], post: x.news, max: 40, desc: h.name(t.a) + ' 在城市新聞「' + x.ev.title + '」下留言（這是使用者發起的活動：' + clip(x.ev.body, 80) + '）。可以說要不要參加、或給點建議；不要假裝已經參加過', facts: ['活動：' + x.ev.title] });
+      });
+    });
+  } }, true);
+  // K2 社團活動的表態（屬於 reply_me 這一種，同一個每天上限）：三天內開始、社團沒封存的活動，還沒對「現在這一版」回過的成員
+  //   在活動貼文下回一句要不要來（stance → 表態，put 寫進 an_rsvp）。一個活動一次最多兩位；成員要醒著、沒被封鎖靜音、看得到那則。
+  function rsvpSlots(D, h) {
+    var db = D.db, now = h.now;
+    if (!hasTable(db, 'an_rsvp')) return;
+    db.all('SELECT e.*, c.name AS cmName FROM an_events e JOIN an_communities c ON c.id = e.community WHERE c.archived_at IS NULL AND e.spread <> 2 AND e.starts_at > ? AND e.starts_at <= ? ORDER BY e.starts_at LIMIT 4', now, now + RSVP_AHEAD).forEach(function (e) {
+      if (!h.room()) return;
+      var p = e.ref ? db.get('SELECT * FROM an_posts WHERE id = ? AND deleted = 0', e.ref) : null;
+      if (!p || J(p.basis, {}).crisis) return;
+      var cur = Number(e.ver) || 1, n = 0, ut = function (t, k) { return clip(D.userText ? D.userText(t || '') : t || '', k); };
+      var body = e.body && e.body !== e.title && !(D.crisis && D.crisis(e.body)) ? ut(e.body, 80) : '';
+      membersOf(db, e.community).filter(function (id) { return id !== ME; }).map(function (id) { return { a: id, fam: famTo(db, id, ME) }; })
+        .sort(function (x, y) { return y.fam - x.fam || h.used(x.a) - h.used(y.a); }).forEach(function (t) {
+          if (n >= 2 || !h.room() || !h.ok(t.a) || h.used(t.a) >= 2 || !h.seen(p, t.a)) return;
+          var r = db.get('SELECT * FROM an_rsvp WHERE event = ? AND account = ?', e.id, t.a);
+          if (r && r.gen === 'ai' && Number(r.ver) >= cur) return;   // 這一版回過了
+          var nm = h.name(t.a), hb = J((h.acc.get(t.a) || {}).habit, {}), sl = Array.isArray(hb.sleep) ? hb.sleep : null;
+          var asleep = sl && mins(sl[0]) != null && mins(sl[1]) != null && inWindow(Number(e.starts_at), sl[0], sl[1]);
+          var prev = r && r.gen === 'ai' && r.text ? '活動改過時間，' + nm + ' 改期前說過：「' + clip(r.text, 40) + '」。' : cur > 1 ? '這個活動改過時間，以現在的時間為準。' : '';
+          if (h.push({ who: [t.a], post: p.id, event: e.id, ver: cur, stance: true, max: 50,
+            desc: nm + ' 是社團「' + clip(e.cmName, 20) + '」的成員，在使用者發起的社團活動下回覆要不要來。活動：「' + ut(e.title, 40) + '」，時間 ' + whenText(Number(e.starts_at)) + (body ? '，說明：「' + body + '」' : '') + '。' + prev +
+              (asleep ? nm + ' 平常 ' + sl[0] + '～' + sl[1] + ' 在睡覺。' : '') + '照自己的作息、個性和興趣決定；stance 填 agree＝會來、disagree＝不能來、neutral＝還不確定。只說自己的打算，不要假裝已經參加過，不替別人回答',
+            facts: ['社團「' + e.cmName + '」的活動：' + e.title + '（' + whenText(Number(e.starts_at)) + '）'].concat(asleep ? [nm + '的作息'] : []) })) n++;
+        });
+    });
+  }
+  // 1b) 你在別人貼文下的留言：你回的是某位角色的留言就由 TA 回，不然由貼文的作者回；每則留言最多回一次，
+  //     回的人要看得到那則貼文、沒被封鎖或靜音、醒著。很難受的留言不拿去給角色接話（畫面上會給專線）。
+  slotKind('reply_comment', { prio: 95, dailyCap: 24, label: '回覆你的留言', plan: function (D, h) {
+    var db = D.db, now = h.now;
+    db.all("SELECT * FROM an_comments WHERE author = 'me' AND gen = 'user' AND deleted = 0 AND created_at >= ? ORDER BY created_at DESC LIMIT 8", now - 2 * DAY).forEach(function (c) {
+      if (!h.room()) return;
+      var p = db.get('SELECT * FROM an_posts WHERE id = ?', c.post);
+      if (!p || p.deleted || p.author === ME || J(p.basis, {}).crisis || (D.crisis && D.crisis(c.text))) return;
+      if (db.get("SELECT 1 AS x FROM an_comments WHERE post = ? AND reply_to = ? AND gen = 'ai'", c.post, c.id)) return;   // 回過了
+      var to = c.reply_to ? db.get('SELECT * FROM an_comments WHERE id = ? AND post = ? AND deleted = 0', c.reply_to, c.post) : null;
+      var cand = [];
+      if (to && to.author !== ME) cand.push(to.author);
+      if (cand.indexOf(p.author) < 0) cand.push(p.author);
+      var who = cand.find(function (id) { return h.ok(id) && h.used(id) < 2 && h.seen(p, id); });
+      if (!who) return;
+      var cm = p.community ? db.get('SELECT name FROM an_communities WHERE id = ?', p.community) : null;
+      var ut = function (t, n) { return clip(D.userText ? D.userText(t) : t, n); };
+      h.push({ who: [who], post: p.id, replyTo: c.id, max: 50,
+        desc: h.name(who) + ' 回覆使用者在' + (who === p.author ? '自己' : ' ' + h.name(p.author) + ' ') + '貼文下的留言' + (cm ? '（社團「' + cm.name + '」）' : '') + '。貼文：「' + clip(p.author === ME ? ut(p.text, 80) : p.text, 80) + '」。' +
+          (to && to.author === who ? h.name(who) + ' 之前留言：「' + clip(to.text, 50) + '」。' : '') + '使用者的留言：「' + ut(c.text, 100) + '」。只回應這則留言；不知道的事不要假裝知道，不提沒發生過的共同經歷',
+        facts: ['你的留言'] });
+    });
+  } }, true);
+  // 2) 社團討論串：一個社團一天一串。開頭的是最久沒在這裡發文的成員，接話的是最熟開頭那位的成員（fam）。
+  //    last_thread 只在真的寫進去之後才更新（put），模型失敗、句子被擋掉時不會白等 24 小時。
+  slotKind('thread', { prio: 80, dailyCap: 8, perTick: 1, label: '社團討論串', plan: function (D, h) {
+    var db = D.db, now = h.now;
+    // 封存的社團不再排（K1）；你建立的社團照你寫的名稱、主題、介紹開話題
+    clubCols(db).all('SELECT * FROM an_communities WHERE last_thread < ? AND archived_at IS NULL ORDER BY last_thread LIMIT 3', now - DAY).some(function (cm) {
+      if (!h.room()) return true;
+      var mem = membersOf(db, cm.id).filter(function (id) { return h.ok(id) && h.used(id) < 2; });
+      if (mem.length < 2) return false;
+      var last = {}; mem.forEach(function (id) { var r = db.get('SELECT MAX(created_at) t FROM an_posts WHERE author = ? AND community = ?', id, cm.id); last[id] = r && r.t ? Number(r.t) : 0; });
+      var a = mem.slice().sort(function (x, y) { return last[x] - last[y] || h.used(x) - h.used(y); })[0];
+      var bb = mem.filter(function (id) { return id !== a; }).sort(function (x, y) { return famTo(db, y, a) - famTo(db, x, a) || h.used(x) - h.used(y); })[0];
+      var t = tie(db, bb, a);
+      var tn = t && t.note ? '（' + h.name(bb) + ' 怎麼看 ' + h.name(a) + '：' + clip(t.note, 40) + '）' : '';
+      if (cm.owner === ME) {
+        // 你寫的名稱、主題、介紹（建立時畫面就說會交給模型）；網址換成「（連結）」，很難受的介紹不帶
+        var ut = function (x, n) { return clip(D.userText ? D.userText(x || '') : x || '', n); }, ab = cm.about && !(D.crisis && D.crisis(cm.about)) ? ut(cm.about, 80) : '';
+        var used = [cm.topic ? '主題' : '', ab ? '介紹' : ''].filter(Boolean);
+        return h.push({ who: [a, bb], community: cm.id, max: 60, desc: '使用者建立的社團「' + ut(cm.name, 20) + '」' + (cm.topic ? '（主題：' + ut(cm.topic, 10) + '）' : '') + (ab ? '，社團介紹：「' + ab + '」' : '') + '：' + h.name(a) + ' 開一串跟這個社團有關的話題（從社團的主題、介紹和自己的職業或喜好出發），' + h.name(bb) + ' 接著回一句' + tn,
+          facts: ['你建立的社團「' + cm.name + '」的' + (used.length ? used.join('和') : '名稱')] });
+      }
+      return h.push({ who: [a, bb], community: cm.id, max: 60, desc: '主題社群「' + cm.name + '」：' + h.name(a) + ' 開一串跟「' + topicName(cm.topic) + '」有關的話題（從自己的職業或喜好出發），' + h.name(bb) + ' 接著回一句' + tn, facts: ['社群主題：' + topicName(cm.topic)] });
+    });
+  } }, true);
+  // 3) 一般發文：公共事件的參與者引用新聞發心得；自己的角色依作息發近況（一天有上限、兩則之間至少 4 小時）
+  slotKind('quote', { prio: 60, dailyCap: 12, label: '引用新聞發文', plan: function (D, h) {
+    h.spread.forEach(function (x) {
+      if (x.ev.src === 'user') return;
+      var who = J(x.ev.actors, []).filter(function (id) { return id !== ME && h.ok(id) && h.used(id) < 1; });
+      if (who.length) h.push({ who: [who[0]], ref: x.news, max: 70, desc: h.name(who[0]) + ' 引用城市新聞「' + x.ev.title + '（' + x.ev.body + '）」發一則動態，說說這次的經歷；只能寫新聞裡有的事' + (who.length > 1 ? '，同行的人：' + who.slice(1).map(h.name).join('、') : ''), facts: ['世界頻道：' + x.ev.title] });
+    });
+  } }, true);
+  slotKind('post', { prio: 60, dailyCap: 24, label: '依作息發文', plan: function (D, h) {
+    var db = D.db, now = h.now;
+    h.sched.slice().sort(function (x, y) { return aiPostsToday(db, x.id, now) - aiPostsToday(db, y.id, now); }).forEach(function (x) {
+      if (!h.ok(x.id) || h.used(x.id) >= 1 || aiPostsToday(db, x.id, now) >= h.F.posts || now - lastPostAt(db, x.id, ['post', 'quote']) < POST_GAP) return;
+      h.push({ who: [x.id], max: 70, desc: h.name(x.id) + ' 發一則動態，內容圍繞自己現在的作息：「' + x.act + '」；不要寫成行程表，像隨手分享', facts: [h.name(x.id) + '的作息：' + x.act] });
+    });
+  } }, true);
+  // 4) 熟人的新貼文：留言（有分歧的可以唱反調）。社團裡的討論串只由那個社團的成員接話。
+  slotKind('comment', { prio: 40, dailyCap: 24, label: '留言', plan: function (D, h) {
+    var db = D.db, now = h.now;
+    db.all("SELECT * FROM an_posts WHERE gen = 'ai' AND deleted = 0 AND vis='public' AND kind IN ('post','quote') AND created_at >= ? ORDER BY created_at DESC LIMIT 8", now - DAY).forEach(function (p) {
+      if (!h.room()) return;
+      var n = Number((db.get('SELECT COUNT(*) n FROM an_comments WHERE post = ?', p.id) || {}).n) || 0;
+      if (n >= 2 || !h.acc.has(p.author)) return;
+      var mem = p.community ? membersOf(db, p.community) : null;
+      var t = db.all('SELECT * FROM an_ties WHERE b = ? AND fam >= 0.45 ORDER BY fam DESC LIMIT 6', p.author).find(function (t) {
+        return t.a !== ME && (!mem || mem.indexOf(t.a) >= 0) && h.ok(t.a) && h.used(t.a) < 2 && h.seen(p, t.a) && !db.get('SELECT id FROM an_comments WHERE post = ? AND author = ?', p.id, t.a);
+      });
+      if (!t) return;
+      h.push({ who: [t.a], post: p.id, max: 40, desc: h.name(t.a) + ' 在 ' + h.name(p.author) + ' 的貼文下留言。貼文：「' + clip(p.text, 100) + '」。' + h.name(t.a) + ' 怎麼看 ' + h.name(p.author) + '：' + (t.note ? clip(t.note, 50) : '認識的朋友') + '。' + stanceHint(t), facts: [h.name(t.a) + '和' + h.name(p.author) + '的關係'], stance: true });
+    });
+  } }, true);
   function promptFor(acc, slots, me) {
     var ids = []; slots.forEach(function (s) { s.who.forEach(function (w) { if (ids.indexOf(w) < 0) ids.push(w); }); });
     var who = ids.filter(function (id) { return id !== ME; }).map(function (id) {   // 你的簡介（我的空間）永遠不進提示詞
@@ -1211,7 +1919,17 @@
     });
     return out;
   }
+  // 寫成了就把 x.done 設成 true（tick 照這個記今天每一種寫了幾格）；外掛種類的 put 回 true 或貼文 id 陣列就算寫成
+  var PUT_LIB = { ME: ME, json: J, clip: clip, blocks: blocks, seenBy: seenBy, log: function (D, a, act, t, n) { log(D, a, act, t, n); }, note: function (D, k, a, p, t) { note(D, k, a, p, t); }, bump: function (D, a, b, k) { bump(D, a, b, k); } };
   function put(D, x) {
+    var k = KIND_BY[x.slot.kind];
+    if (k && k.put) {
+      var bl = blocks(D.db);
+      if (x.slot.who.some(function (id) { return bl[id] === 'block'; })) return [];   // 生成期間被封鎖：不寫
+      var r = k.put(D, x, PUT_LIB);
+      if (r) x.done = true;
+      return Array.isArray(r) ? r.filter(function (id) { return typeof id === 'string'; }) : [];
+    }
     var db = D.db, s = x.slot, now = D.now(), made = [];
     const blocked = blocks(db);
     if (s.who.some(id=>blocked[id]==='block')) return made;
@@ -1221,7 +1939,7 @@
       var id = D.id('ap_');
       db.run("INSERT INTO an_posts(id, author, kind, text, ref, gen, basis, vis, created_at) VALUES(?,?,?,?,?,'ai',?,'public',?)", id, s.who[0], s.kind, x.lines[0].text, s.ref || null, basis, now);
       log(D, s.who[0], s.kind, s.ref || null, clip(x.lines[0].text, 40));
-      made.push(id);
+      made.push(id); x.done = true;
     } else if (s.kind === 'thread') {
       var tid = D.id('ap_');
       db.run("INSERT INTO an_posts(id, author, kind, text, community, gen, basis, vis, created_at) VALUES(?,?,'post',?,?,'ai',?,'public',?)", tid, s.who[0], x.lines[0].text, s.community, basis, now);
@@ -1231,16 +1949,26 @@
         bump(D, s.who[i], s.who[0], { fam: 0.02 });
         log(D, s.who[i], 'comment', s.who[0], clip(x.lines[i].text, 40));
       }
-      made.push(tid);
-    } else if (s.kind === 'comment' || s.kind === 'reply_me') {
+      db.run('UPDATE an_communities SET last_thread = ? WHERE id = ?', now, s.community);   // 真的寫進去了才算今天開過串
+      made.push(tid); x.done = true;
+    } else if (s.kind === 'comment' || s.kind === 'reply_me' || s.kind === 'reply_comment') {
       var p = db.get('SELECT * FROM an_posts WHERE id = ?', s.post), l = x.lines[0];
       // 背景生成期間，貼文可能被刪除、取消追蹤或改為封鎖。
-      if (!p || p.deleted || p.vis === 'private' || J(p.basis,{}).crisis || blocks(db)[p.author] === 'block') return made;
-      if (p.vis === 'friends' && !(tie(db,p.author,s.who[0])?.follow && tie(db,s.who[0],p.author)?.follow)) return made;
-      db.run("INSERT INTO an_comments(id, post, author, text, gen, stance, created_at) VALUES(?,?,?,?,'ai',?,?)", D.id('ac_'), s.post, s.who[0], l.text, l.stance || '', now);
-      bump(D, s.who[0], p.author, { fam: 0.02, trust: l.stance === 'agree' ? 0.02 : 0, friction: l.stance === 'disagree' ? 0.04 : 0 });
-      log(D, s.who[0], 'comment', p.author, clip(l.text, 40));
-      if (p.author === ME) note(D, 'comment', s.who[0], s.post, l.text);
+      // 留言的人要看得到這則（seenBy：寫入當下再查一次，期間改成只有自己、取消互相追蹤就不寫）
+      if (!p || J(p.basis,{}).crisis || blocks(db)[p.author] === 'block' || !seenBy(db, p, s.who[0], now)) return made;
+      // 回你的留言：那則留言還在、還沒有人回過（每則最多回一次）
+      var to = s.replyTo ? db.get('SELECT * FROM an_comments WHERE id = ? AND post = ? AND deleted = 0', s.replyTo, s.post) : null;
+      if (s.replyTo && (!to || db.get("SELECT 1 AS x FROM an_comments WHERE post = ? AND reply_to = ? AND gen = 'ai'", s.post, s.replyTo))) return made;
+      // K2 活動表態：寫入當下再對一次——活動還在、還沒開始、還是排的那一版（生成期間改了時間＝落後的版本，整格不收）、TA 還是成員
+      var ev = s.event ? evtCols(db).get('SELECT * FROM an_events WHERE id = ?', s.event) : null;
+      if (s.event && (!ev || Number(ev.spread) === 2 || Number(ev.ver || 1) !== s.ver || !(Number(ev.starts_at) > now) || !ev.community || !isMember(db, ev.community, s.who[0]))) return made;
+      var cid = D.id('ac_');
+      db.run("INSERT INTO an_comments(id, post, author, reply_to, text, gen, stance, created_at) VALUES(?,?,?,?,?,'ai',?,?)", cid, s.post, s.who[0], to ? to.id : null, l.text, l.stance || '', now);
+      if (ev) putRsvp(db, ev.id, s.who[0], { state: RSVP_OF[l.stance] || '', gen: 'ai', ver: s.ver, ref: cid, text: l.text, told: s.ver }, now);
+      bump(D, s.who[0], to ? to.author : p.author, { fam: 0.02, trust: l.stance === 'agree' ? 0.02 : 0, friction: l.stance === 'disagree' ? 0.04 : 0 });
+      log(D, s.who[0], 'comment', to ? to.author : p.author, clip(l.text, 40));
+      if (p.author === ME || (to && to.author === ME)) note(D, 'comment', s.who[0], s.post, l.text);
+      x.done = true;
     }
     return made;
   }
@@ -1271,6 +1999,8 @@
     // 還在最新那批裡、過期超過 7 天的限時動態（建立時間一定比到期早，所以用建立時間的索引框範圍；最多看最新那批）
     db.all("SELECT x.id FROM an_posts x WHERE x.created_at >= ? AND x.created_at < ? AND x.kind = 'story' AND x.author <> 'me' AND x.expires_at < ?" + UNTOUCHED + ' ORDER BY x.created_at LIMIT ' + PRUNE_STORY,
       cut ? cut.created_at : 0, now - 7 * DAY, now - 7 * DAY).forEach(add);
+    var keep = featKeep(db);   // 你為角色挑的精選（N7）不刪
+    if (keep.size) ids = ids.filter(function (x) { return !keep.has(x); });
     var drop = function () {
       for (var i = 0; i < ids.length; i += 100) {
         var part = ids.slice(i, i + 100), q = part.map(function () { return '?'; }).join(',');
@@ -1295,8 +2025,11 @@
     try {
       if (!s.syncAt || now - s.syncAt > 10 * 6e4 || o.sync) { sync(D); s.syncAt = now; }   // 下面最後寫回狀態時才不會蓋回舊的時間
       if (o.syncOnly) { res.synced = true; return res; }   // 第一次打開：只整理帳號，不寫內容（很快，畫面先出來）
+      // K2：你自己活動的開始前提醒（你的行程，跟「你設的提醒」一樣，生成暫停時照送；關了通知、安靜時段 eventReminders 自己先不送）
+      evtCols(db); res.reminded = eventReminders(D);
       if (c.freq === 'off') { res.paused = true; return res; }
       if (quietNow(c, now)) { res.quiet = true; return res; }
+      res.told = eventNotices(D);   // K2：改期通知（每位成員只收最新那一版）；暫停時不送，恢復後只送那時最新的一版
       var acc = accounts(db), b = blocks(db);
       var nStory0 = Number((db.get("SELECT COUNT(*) n FROM an_posts WHERE kind = 'story'") || {}).n) || 0;
       res.events = harvestWorld(D, s);
@@ -1305,6 +2038,8 @@
       var sched = await scheduleFacts(D, acc, now, c);
       res.stories = (Number((db.get("SELECT COUNT(*) n FROM an_posts WHERE kind = 'story'") || {}).n) || 0) - nStory0;
       var made = spread.map(function (x) { return x.news; });
+      var life = lifePosts(D, acc, b, now);   // 生活動態（N9）：依資料整理，不叫模型
+      res.life = life.length; made = made.concat(life);
       // 模型：設定允許、今天還有次數、離上次夠久，才呼叫一次；上次沒寫成的原因要你處理（額度、金鑰…）就先不自動再試
       var F = FREQ[c.freq], llm = c.ai && D.llm ? D.llm() : null;
       if (s.fail && (!llm || s.fail.by !== fpOf(llm))) s.fail = null;   // 換了模型（或拿掉了）：舊的原因不算數
@@ -1314,7 +2049,9 @@
       else if (beforeAI.freq==='off') res.why='disabled';
       else if (!beforeAI.ai) res.why='ai-off';
       if (!res.why) {
-        var slots = planSlots(D, { acc: acc, b: b, cfg: c, spread: spread, sched: sched });
+        var pctx = { acc: acc, b: b, cfg: c, spread: spread, sched: sched, day: slotsToday(s) };
+        var slots = planSlots(D, pctx);
+        if (pctx.errors) res.slotErr = pctx.errors;
         if (slots.length) {
           s.calls = (s.calls || 0) + 1; s.lastCall = now; putSt(db, s);
           var raw = '', err = null, late = false;
@@ -1343,14 +2080,19 @@
           const got = ctl.signal.aborted || !latest.ai || latest.freq==='off' ? [] : accept(D,slots,raw,acc);
           res.ai = got.length;
           res.asked = slots.length;
-          got.forEach(function (x) { made = made.concat(put(D, x)); });
+          var day = s.slots = Object.assign({}, slotsToday(s));
+          got.forEach(function (x) {
+            made = made.concat(put(D, x));
+            if (x.done) day[x.slot.kind] = (Number(day[x.slot.kind]) || 0) + 1;   // 今天這一種寫成了幾格（每天上限照這個算）
+          });
+          res.kinds = {}; got.forEach(function (x) { if (x.done) res.kinds[x.slot.kind] = (res.kinds[x.slot.kind] || 0) + 1; });
         } else res.why = 'nothing';
       }
       // 按讚：新貼文（含使用者最近的貼文）由真的有關係的帳號按
       var fresh = db.all("SELECT id FROM an_posts WHERE deleted = 0 AND kind IN ('post','quote','news') AND created_at >= ? AND created_at <= ?", now - DAY, now).map(function (r) { return r.id; });
       if (!o.signal?.aborted) res.likes = await reactionsFor(D,Array.from(new Set(fresh.concat(made))),o.signal);
       res.made = made.length;
-      putSt(db, Object.assign(st(db, now), { calls: s.calls, lastCall: s.lastCall, worldAt: s.worldAt, syncAt: s.syncAt || now, tickAt: now, fail: s.fail || null }));
+      putSt(db, Object.assign(st(db, now), { calls: s.calls, lastCall: s.lastCall, worldAt: s.worldAt, syncAt: s.syncAt || now, tickAt: now, fail: s.fail || null, slots: slotsToday(s) }));
       res.pruned = prune(D);
       var c2 = cfg(db);
       res.model = modelInfo(c2, st(db, now), c2.ai ? llm : null);   // 畫面用：今天用了幾次、上次為什麼沒寫成
@@ -1359,25 +2101,59 @@
   }
 
   // ---------- 給聊天用：這位角色最近在 ANGEL.NET 上看得到的事（L8 場景事件，最多三行） ----------
+  // ctxLines 是唯一的來源：ctxFor 把它寫成給模型的提示，我的空間的訪客預覽（指定角色）把同一份寫成給你看的說明。
+  // 你的貼文只放「這位角色看得到的」最新一則（seenBy，和按讚、留言同一套規則）：改成只有自己、或沒有互相追蹤的熟人貼文都不帶；
+  // 很難受的貼文（basis.crisis）不帶。off：為什麼什麼都不帶（ctx 關掉、生成暫停、不是 ANGEL.NET 的帳號）。
+  var CTX_MAX = 3;
+  function ctxLines(db, charId, now) {
+    if (!db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_posts'")) return { off: 'none', items: [] };
+    var c = cfg(db);
+    if (!c.ctx) return { off: 'ctx', items: [] };
+    if (c.freq === 'off') return { off: 'paused', items: [] };
+    if (!db.get('SELECT id FROM an_accounts WHERE id = ? AND active = 1 AND id <> ?', charId, ME)) return { off: 'account', items: [] };
+    var items = [];
+    db.all('SELECT title, body, actors, created_at FROM an_events WHERE spread<>2 AND created_at >= ? ORDER BY created_at DESC LIMIT 6', now - 2 * DAY).some(function (e) {
+      var act = J(e.actors, []), me = act.indexOf(charId) >= 0, fr = !me && act.some(function (x) { var t = db.get('SELECT fam FROM an_ties WHERE a = ? AND b = ?', charId, x); return t && t.fam >= 0.45; });
+      if (act.indexOf(ME) >= 0) items.push({ kind: 'event-mine', text: clip(e.title, 30) });
+      else if (me) items.push({ kind: 'event-in', text: clip(e.title + '，' + e.body, 50) });
+      else if (fr) items.push({ kind: 'event-friend', text: clip(e.title, 40) });
+      return items.length >= 2;
+    });
+    var vs = visFor(db, charId, ME), mine = null;   // 這位角色看得到你哪幾種可見範圍（封鎖了就一種都沒有）
+    if (vs.length) mine = qa(db, "SELECT * FROM an_posts INDEXED BY idx_an_posts_author WHERE author = 'me' AND deleted = 0 AND kind IN ('post','quote') AND created_at >= ? AND vis IN (" + vs.map(function () { return '?'; }).join(',') + ') ORDER BY created_at DESC LIMIT 6', [now - 2 * DAY].concat(vs))
+      .find(function (p) { return !J(p.basis, {}).crisis && seenBy(db, p, charId, now); });
+    if (mine) items.push({ kind: 'my-post', post: mine.id, vis: mine.vis, text: clip(String(mine.text).replace(/https?:\/\/\S+/g, '（連結）'), 40) });
+    // 「TA 自己」這一行：最近 48 小時在社團裡發過文或接過話 → 寫「最近參與的社團」（社團名＋TA 在那裡說的最新一句）；
+    // 沒有才寫 TA 自己最近一天發的動態。兩者合成一行，所以總共還是最多三行。
+    var club = clubLine(db, charId, now);
+    if (club) items.push(club);
+    else {
+      var own = db.get("SELECT text FROM an_posts WHERE author = ? AND gen = 'ai' AND kind IN ('post','quote') AND deleted = 0 AND created_at >= ? ORDER BY created_at DESC LIMIT 1", charId, now - DAY);
+      if (own) items.push({ kind: 'own-post', text: clip(own.text, 40) });
+    }
+    return { off: '', items: items.slice(0, CTX_MAX) };
+  }
+  function clubLine(db, charId, now) {   // 這位角色最近 48 小時在社團（community）裡說的最新一句：自己開的串或在串裡的留言
+    var since = now - 2 * DAY, best = null;
+    var own = db.get("SELECT text, community, created_at FROM an_posts INDEXED BY idx_an_posts_author WHERE author = ? AND community IS NOT NULL AND gen = 'ai' AND deleted = 0 AND created_at >= ? ORDER BY created_at DESC LIMIT 1", charId, since);
+    if (own) best = own;
+    var ps = db.all('SELECT id, community FROM an_posts WHERE created_at >= ? AND community IS NOT NULL AND deleted = 0 ORDER BY created_at DESC LIMIT 60', since - DAY);
+    if (ps.length) {
+      var cmOf = {}; ps.forEach(function (p) { cmOf[p.id] = p.community; });
+      var c = qg(db, "SELECT post, text, created_at FROM an_comments WHERE post IN (" + ps.map(function () { return '?'; }).join(',') + ") AND author = ? AND gen = 'ai' AND deleted = 0 AND created_at >= ? ORDER BY created_at DESC LIMIT 1", ps.map(function (p) { return p.id; }).concat([charId, since]));
+      if (c && (!best || Number(c.created_at) > Number(best.created_at))) best = { text: c.text, community: cmOf[c.post], created_at: c.created_at };
+    }
+    if (!best) return null;
+    var cm = db.get('SELECT name FROM an_communities WHERE id = ?', best.community);
+    if (!cm) return null;
+    return { kind: 'club', community: best.community, name: clip(cm.name, 20), text: '「' + clip(cm.name, 20) + '」說過：「' + clip(best.text, 40) + '」' };
+  }
+  var CTX_PROMPT = { 'event-mine': '使用者在 ANGEL.NET 發起了活動「{}」', 'event-in': '你參加了：{}', 'event-friend': '你朋友的消息：{}', 'my-post': '使用者在 ANGEL.NET 發了：「{}」', 'own-post': '你在 ANGEL.NET 發過：「{}」', 'club': '你最近參與的 ANGEL.NET 社團：在{}' };
   function ctxFor(db, charId, now) {
     try {
-      if (!db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_posts'")) return '';
-      var c = cfg(db);
-      if (!c.ctx || c.freq === 'off') return '';
-      var a = db.get('SELECT id FROM an_accounts WHERE id = ? AND active = 1', charId);
-      if (!a) return '';
-      var lines = [];
-      db.all('SELECT title, body, actors, created_at FROM an_events WHERE spread<>2 AND created_at >= ? ORDER BY created_at DESC LIMIT 6', now - 2 * DAY).some(function (e) {
-        var act = J(e.actors, []), me = act.indexOf(charId) >= 0, fr = !me && act.some(function (x) { var t = db.get('SELECT fam FROM an_ties WHERE a = ? AND b = ?', charId, x); return t && t.fam >= 0.45; });
-        if (act.indexOf(ME) >= 0) lines.push('使用者在 ANGEL.NET 發起了活動「' + clip(e.title, 30) + '」');
-        else if (me) lines.push('你參加了：' + clip(e.title + '，' + e.body, 50));
-        else if (fr) lines.push('你朋友的消息：' + clip(e.title, 40));
-        return lines.length >= 2;
-      });
-      var own = db.get("SELECT text FROM an_posts WHERE author = ? AND gen = 'ai' AND kind IN ('post','quote') AND deleted = 0 AND created_at >= ? ORDER BY created_at DESC LIMIT 1", charId, now - DAY);
-      if (own) lines.push('你在 ANGEL.NET 發過：「' + clip(own.text, 40) + '」');
-      if (!lines.length) return '';
-      return '\nANGEL.NET（餘溫裡的角色社群）最近：\n- ' + lines.slice(0, 3).join('\n- ') + '\n（對方不一定看過；想到再自然帶一句，不用每次提）';
+      var r = ctxLines(db, charId, now);
+      if (!r.items.length) return '';
+      return '\nANGEL.NET（餘溫裡的角色社群）最近：\n- ' + r.items.map(function (x) { return CTX_PROMPT[x.kind].replace('{}', x.text); }).join('\n- ') + '\n（對方不一定看過；想到再自然帶一句，不用每次提）';
     } catch (e) { return ''; }
   }
 
@@ -1391,12 +2167,14 @@
   }
   function people(D) {
     var db = migrate(D.db), b = blocks(db), fol = {};
+    var fme = {};
     db.all("SELECT b FROM an_ties WHERE a = 'me' AND follow = 1").forEach(function (r) { fol[r.b] = 1; });
-    return db.all("SELECT * FROM an_accounts WHERE active = 1 AND id <> 'me' ORDER BY mine DESC, kind = 'news' DESC, name").map(function (a) { var v = view(a, true); v.followed = !!fol[a.id]; v.block = b[a.id] || ''; return v; });
+    db.all("SELECT a FROM an_ties WHERE b = 'me' AND follow = 1").forEach(function (r) { fme[r.a] = 1; });   // TA 追蹤你（訪客預覽挑角色時看得出誰和你互相追蹤）
+    return db.all("SELECT * FROM an_accounts WHERE active = 1 AND id <> 'me' ORDER BY mine DESC, kind = 'news' DESC, name").map(function (a) { var v = view(a, true); v.followed = !!fol[a.id]; v.followsMe = !!fme[a.id]; v.block = b[a.id] || ''; return v; });
   }
   function exportAll(db) {
     migrate(db);
-    var o = { app: 'ANGEL.NET 2', schema: SCHEMA, migrations: migrations(db).filter(function (m) { return m.done; }).map(function (m) { return m.name; }), cfg: cfg(db), space: spaceRaw(db) };
+    var o = { app: 'ANGEL.NET 2', schema: SCHEMA, migrations: migrations(db).filter(function (m) { return m.done; }).map(function (m) { return m.name; }), cfg: cfg(db), space: spaceRaw(db), prof: profRaw(db) };
     TABLES.forEach(function (t) { if (hasTable(db, t)) o[t] = db.all('SELECT * FROM ' + t); });   // 沒載入的功能還沒建表：略過
     return o;
   }
@@ -1404,13 +2182,23 @@
   var API = {
     SCHEMA: SCHEMA, BILL_K: BILL_K, TABLES: TABLES, FREQ: FREQ, migrate: migrate, rollback: rollback, addStep: addStep, rollbackStep: rollbackStep, migrations: migrations, addColumn: addColumn, cfg: cfg, setCfg: setCfg, quietNow: quietNow,
     sync: sync, tick: tick, home: home, feed: feed, stories: stories, post: post, account: account, people: people, notes: notes, readNotes: readNotes,
-    events: events, communities: communities, community: community, join: join, write: write, remove: remove, react: react, comment: comment, favs: favs,
+    events: events, communities: communities, community: community, join: join, write: write,
+    // 社團活動（K2）：開始時間、你的表態、改時間（版本）、改期通知、開始前提醒；遷移步驟 an:mig:events
+    event: eventOf, rsvp: rsvp, reschedule: reschedule, eventNotices: eventNotices, eventReminders: eventReminders, tellEvent: tellEvent, REMIND_LEAD: REMIND_LEAD, RSVP_AHEAD: RSVP_AHEAD,
+    // 社團（K1）：你建立的社團（建立、編輯、邀請角色、封存／恢復）；遷移步驟 an:mig:clubs
+    createClub: createClub, editClub: editClub, archiveClub: archiveClub, CLUB_LIM: CLUB_LIM, AUTO_MAX: AUTO_MAX, remove: remove, react: react, comment: comment, favs: favs,
     follow: follow, block: block, exportAll: exportAll, ctxFor: ctxFor,
+    // 要寫的格子（N8）：之後的直播、電台、社團、讀書會只登記自己的種類（優先序、每天上限、plan、put），不改 planSlots
+    slotKind: function (name, o) { return slotKind(name, o, false); }, slotKinds: slotKinds, SLOTS: SLOTS,
     space: space, spaceView: spaceView, setSpace: setSpace, importLegacy: importLegacy, rollbackSpace: rollbackSpace, PALETTES: PALETTES,
     pinPost: pinPost, PIN_MAX: PIN_MAX, BLOCKS: BLOCKS,
+    // 角色主頁（N7）：你的角色的封面和精選（設定 an:prof）
+    setProf: setProf, profOf: profOf, rollbackProf: rollbackProf, PROF_FEAT: PROF_FEAT, PROF_MAX: PROF_MAX,
+    // 誰看得到（N6）：唯一的規則和它的兩個用法；訪客預覽；改單則可見範圍；聊天近況的來源
+    allows: allows, seenBy: seenBy, visFor: visFor, spacePreview: spacePreview, setVis: setVis, ctxLines: ctxLines, VIS_ALL: VIS_ALL,
     // 給 yw-angel-room.js 等同一套引擎的檔用（帳號的畫面資料、AI 標示、游標驗證），不要各寫一份
     lib: { ME: ME, json: J, clip: clip, view: view, accounts: accounts, blocks: blocks, genLabel: genLabel, basisText: basisText, cursorOf: cursorOf, BAD_CURSOR: BAD_CURSOR, hasTable: hasTable },
-    _: { similar: similar, topicsOf: topicsOf, inWindow: inWindow, planSlots: planSlots, accept: accept, promptFor: promptFor, pickJson: pickJson, handleOf: handleOf, prune: prune, failOf: failOf, modelInfo: modelInfo }
+    _: { similar: similar, topicsOf: topicsOf, inWindow: inWindow, planSlots: planSlots, accept: accept, put: put, promptFor: promptFor, pickJson: pickJson, handleOf: handleOf, prune: prune, failOf: failOf, modelInfo: modelInfo }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (G) G.YWAngel = API;

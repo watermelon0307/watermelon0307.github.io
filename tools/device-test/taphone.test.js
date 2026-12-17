@@ -838,12 +838,17 @@ function ywCplStart() { return GATE.couple.start; }
     const r = E.call('ch1', { src: 'angel' }).body;
     t.eq(r.posts.map((p) => [p.id, p.genLabel]), [['pub', 'AI 生成'], ['sys', '依資料整理']], 'TA 的手機只列公開的；標籤只有「AI 生成」「依資料整理」（認不得來源的、限時動態不列）');
     t.ok(r.account && r.account.id === 'ch1' && /^@/.test(r.account.handle), '帶 TA 的帳號（「看這則」「在 ANGEL.NET 打開」用）');
-    // 一頁裡全是非公開的：照樣回 next，可以往前翻（不會卡住、不會漏）
+    // N6：可見範圍在 SQL 的 LIMIT 之前就用 ANGEL.NET 同一套規則（feed 的 as:'public'＝YWAngel.allows）篩掉：25 則熟人貼文不會佔掉第一頁
     for (let i = 0; i < 25; i++) ap('fx' + String(i).padStart(2, '0'), 'friends', 'ai', 1 + i / 100);
     const p1 = E.call('ch1', { src: 'angel' }).body;
-    t.ok(p1.posts.length === 0 && p1.next && p1.next.beforeId, '這一頁 20 則都是熟人貼文：一則都不列，但有 next', p1);
-    const p2 = E.call('ch1', { src: 'angel', before: String(p1.next.before), beforeId: p1.next.beforeId }).body;
-    t.eq(p2.posts.map((p) => p.id), ['pub', 'sys'], '往前翻：公開的照樣翻得到');
+    t.eq([p1.posts.map((p) => p.id), p1.next], [['pub', 'sys'], null], '最新 25 則都是熟人貼文：第一頁照樣是公開的那兩則，沒有空的一頁、也沒有多餘的 next', p1);
+    // 和 ANGEL.NET 的訪客預覽、角色看得到的一致：每一則都問 YWAngel.seenBy(…, 'public')
+    const all = E.db.all("SELECT * FROM an_posts WHERE author = 'ch1' AND deleted = 0 AND kind <> 'story'");
+    const want = all.filter((p) => AN.seenBy(E.db, p, 'public', E.NOW) && (p.gen === 'ai' || p.gen === 'sys')).map((p) => p.id).sort();
+    t.eq(p1.posts.map((p) => p.id).sort(), want, 'TA 的手機列的就是 seenBy(公開訪客) 看得到、來源認得的那幾則');
+    t.eq(AN.feed(E.D, { author: 'ch1', as: 'public' }).posts.map((p) => p.id).filter((id) => id !== 'odd'), ['pub', 'sys'], 'ANGEL.NET 的 feed（as: public）同一份');
+    t.ok(!TP.angelShown({ vis: 'public', kind: 'post', gen: 'ai', author: { id: 'ch1' } }, { seenBy: () => false }) && TP.angelShown({ vis: 'public', kind: 'post', gen: 'ai', author: { id: 'ch1' } }, AN) && !TP.angelShown({ vis: 'friends', kind: 'post', gen: 'ai', author: { id: 'ch1' } }, AN),
+      'angelShown 的可見範圍問 seenBy（不是自己另寫一條 vis 規則）');
     const bad = E.call('ch1', { src: 'angel', before: 'x1', beforeId: 'a b' });
     t.ok(bad.status === 400 && /位置資料不對/.test(bad.body.error), '游標不合格：照 ANGEL.NET 的規則回 400，不默默從第一頁重來', bad);
     E.db.run("INSERT INTO an_blocks (target, kind, created_at) VALUES ('ch1', 'block', 1)");

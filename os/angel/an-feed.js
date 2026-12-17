@@ -10,16 +10,23 @@
   const replyDrafts=W.draftStore ? W.draftStore('angel-reply',2048) : drafts;
   const operation = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
   // ---------- 貼文卡片 ----------
-  function quoteHTML(q) {
+  function quoteHTML(q, ro) {   // ro：訪客預覽裡唯讀，不是按鈕
     if (!q) return '';
     if (q.gone) return '<div class="an-quote"><span class="an-hint">原貼文已經不在了</span></div>';
-    return '<button type="button" class="an-quote" data-a="open" data-id="' + esc(q.id) + '" style="display:block;width:100%">' +
+    var tag = ro ? 'div' : 'button';
+    return '<' + tag + (ro ? '' : ' type="button"') + ' class="an-quote"' + (ro ? '' : ' data-a="open" data-id="' + esc(q.id) + '"') + ' style="display:block;width:100%">' +
       '<span class="an-who">' + AN.name(q.author) + '<time datetime="' + new Date(q.at).toISOString() + '">' + AN.when(q.at) + '</time></span>' +
-      '<span class="an-txt" style="display:block;margin-top:4px">' + esc(q.text) + '</span></button>';
+      '<span class="an-txt" style="display:block;margin-top:4px">' + esc(q.text) + '</span></' + tag + '>';
   }
+  AN.VIS = VIS;
+  var GLOBE = '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.6 3.5 5.4 3.5 8.5s-1.1 5.9-3.5 8.5c-2.4-2.6-3.5-5.4-3.5-8.5s1.1-5.9 3.5-8.5z"/>';
+  function visIcon(v) { return v === 'public' ? GLOBE : IC.lock; }
+  // 能不能改可見範圍：你自己的動態或引用（活動一律公開）。訪客預覽和「⋯」都用
+  AN.canVis = function (p) { return !!(p && p.mine && (p.kind === 'post' || p.kind === 'quote') && !p.event); };
+  // o.full：貼文詳細；o.preview：我的空間的訪客預覽（唯讀：沒有讚、留言、收藏、⋯，只留「誰看得到」讓你改自己的貼文）
   AN.postHTML = function (p, o) {
     o = o || {};
-    var a = p.author || {}, sub = [];
+    var a = p.author || {}, sub = [], pv = !!o.preview;
     if (a.handle) sub.push(esc(a.handle));
     if (p.communityName) sub.push('社群 · ' + esc(p.communityName));
     if (p.mine && p.vis && p.vis !== 'public') sub.push(svg(IC.lock).replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px"') + ' ' + VIS[p.vis]);
@@ -27,21 +34,27 @@
     var meta = [];
     if (p.genLabel) meta.push('<span class="an-gen">' + esc(p.genLabel) + '</span>');
     if (p.basis) meta.push('<span>' + esc(o.full ? p.basis : Array.from(p.basis).slice(0, 46).join('') + (Array.from(p.basis).length > 46 ? '…' : '')) + '</span>');
-    return '<article class="an-post' + (a.sys ? ' news' : '') + '" data-post="' + esc(p.id) + '">' +
-      '<div class="an-ph"><button type="button" data-a="profile" data-id="' + esc(a.id) + '" aria-label="' + esc(a.name) + ' 的個人頁"' + (a.id ? '' : ' disabled') + '>' + AN.av(a) + '</button>' +
+    return '<article class="an-post' + (a.sys ? ' news' : '') + (pv ? ' an-pv-post' : '') + '" data-post="' + esc(p.id) + '"' + (o.full ? ' data-full' : '') + (pv ? ' data-pv' : '') + '>' +
+      '<div class="an-ph">' + (pv ? '<span class="an-pv-av">' + AN.av(a) + '</span>' : '<button type="button" data-a="profile" data-id="' + esc(a.id) + '" aria-label="' + esc(a.name) + ' 的個人頁"' + (a.id ? '' : ' disabled') + '>' + AN.av(a) + '</button>') +
       '<div class="an-pm"><div class="an-who">' + AN.name(a) + '<time datetime="' + new Date(p.at).toISOString() + '" title="' + AN.full(p.at) + '">' + AN.when(p.at) + '</time></div>' +
       (sub.length ? '<div class="an-sub">' + sub.join('<span aria-hidden="true">·</span>') + '</div>' : '') +
-      '<div class="an-txt"' + (o.full ? '' : ' data-a="open" data-id="' + esc(p.id) + '" role="link" tabindex="-1"') + '>' + esc(p.text) + '</div>' +
-      quoteHTML(p.quote) +
+      '<div class="an-txt"' + (o.full || pv ? '' : ' data-a="open" data-id="' + esc(p.id) + '" role="link" tabindex="-1"') + '>' + esc(p.text) + '</div>' +
+      quoteHTML(p.quote, pv) +
       (meta.length ? '<div class="an-meta">' + meta.join('<span aria-hidden="true">·</span>') + '</div>' : '') +
+      (pv ? previewActs(p) :
       '<div class="an-acts">' +
       '<button type="button" class="an-act' + (p.liked ? ' on' : '') + '" data-a="like" data-id="' + esc(p.id) + '" aria-pressed="' + !!p.liked + '" aria-label="讚">' + svg(IC.heart) + '<span>' + (p.likes || '') + '</span></button>' +
       '<button type="button" class="an-act" data-a="open" data-id="' + esc(p.id) + '" aria-label="留言（' + (p.comments || 0) + '）">' + svg(IC.chat) + '<span>' + (p.comments || '') + '</span></button>' +
       '<button type="button" class="an-act" data-a="quote" data-id="' + esc(p.id) + '" aria-label="引用">' + svg(IC.quote) + '</button>' +
       '<button type="button" class="an-act' + (p.faved ? ' on' : '') + '" data-a="fav" data-id="' + esc(p.id) + '" aria-pressed="' + !!p.faved + '" aria-label="收藏">' + svg(IC.star) + '</button>' +
       '<button type="button" class="an-act more" data-a="pmore" data-id="' + esc(p.id) + '" aria-label="更多">' + svg(IC.more) + '</button>' +
-      '</div></div></div></article>';
+      '</div>') + '</div></div></article>';
   };
+  // 訪客預覽的貼文底部：讚和留言只是數字（預覽是唯讀的），你的貼文多一顆「誰看得到」（改的是你自己的貼文）
+  function previewActs(p) {
+    return '<div class="an-acts an-pv-acts"><span class="an-pv-n">' + (p.likes || 0) + ' 個讚 · ' + (p.comments || 0) + ' 則留言</span>' +
+      (AN.canVis(p) ? '<button type="button" class="an-pv-vis" data-a="pvis" data-id="' + esc(p.id) + '">' + svg(visIcon(p.vis)) + '<span>誰看得到：' + VIS[p.vis] + '</span></button>' : '') + '</div>';
+  }
   // 頁面上所有出現過的貼文資料（主欄、側欄、詳細）都放這裡，按讚等動作直接拿
   var POSTS = AN.POSTS = new Map();
   var reactions = new Map();
@@ -126,6 +139,7 @@
     if (p.text) rows.push(['copy', '複製文字', IC.quote]);
     var pin = p.mine && AN.pinRow ? AN.pinRow(p) : null;   // 我的空間（an-space.js）：置頂到我的空間／取消置頂
     if (pin) rows.push(pin);
+    if (AN.canVis(p)) rows.push(['vis', '誰看得到：' + VIS[p.vis], visIcon(p.vis)]);   // 改這則的可見範圍（AN.openVis）
     if (p.mine) rows.push(['del', '刪除這則貼文', IC.trash, 1]);
     else if (a.id && !a.sys) { rows.push(['mute', '靜音 ' + a.name + '（不再出現在動態）', IC.moon]); rows.push(['block', '封鎖 ' + a.name, IC.lock, 1]); }
     else if (a.sys) rows.push(['mute', '靜音城市新聞', IC.moon]);
@@ -151,7 +165,64 @@
     });
     else if (op === 'mute' || op === 'block') AN.setBlock(a, op);
     else if (op === 'pin' && AN.pinPost) AN.pinPost(p);
+    else if (op === 'vis') AN.openVis(p);
   }
+  AN.on('pvis', function (el) { var p = POSTS.get(el.getAttribute('data-id')); if (p) AN.openVis(p); });
+
+  // ---------- 改一則貼文的可見範圍（POST /api/an/post/:id/vis；只能改你自己的動態或引用，活動一律公開） ----------
+  // 規則和角色實際的行為同一套（yw-angel.js 的 allows）：改了之後角色按讚、留言、聊天時帶的近況、訪客預覽都照新的範圍。
+  // 改得更不公開時先確認，照實說之前已經看到的 AI 帳號可能已經按讚或留言，那些會留著。
+  var VIS_RANK = { public: 2, friends: 1, private: 0 };
+  var VIS_DESC = {
+    public: '所有角色帳號都看得到；追蹤你、和你熟的角色可能會按讚或留言，聊天時也可能提到。',
+    friends: '只有和你互相追蹤的角色看得到，也只有那些角色會按讚、留言或在聊天時提到。',
+    private: '只有你自己看得到。角色看不到，不會按讚、留言，聊天時也不會提到。'
+  };
+  AN.openVis = function (p) {
+    if (!AN.canVis(p)) { AN.toast(p && p.event ? '活動一律公開：不想讓人看到，可以刪除這則活動' : '只能改你自己的動態'); return; }
+    var orig = p.quote && !p.quote.gone && p.quote.vis ? p.quote.vis : '', sending = false;
+    var allowed = function (k) { return !orig || VIS_RANK[k] <= VIS_RANK[orig]; };   // 引用不能比原文更公開（後端 restrict 一樣擋）
+    var body = AN.panel({ title: '誰看得到這則貼文', key: 'post-vis', body:
+      '<p class="an-hint an-vis-q">「' + esc(Array.from(p.text || '').slice(0, 40).join('') + (Array.from(p.text || '').length > 40 ? '…' : '')) + '」</p>' +
+      '<div class="an-rows an-vis-opts" role="radiogroup" aria-label="誰看得到">' + ['public', 'friends', 'private'].map(function (k) {
+        var on = p.vis === k, ok = allowed(k);
+        return '<button type="button" role="radio" class="an-row an-vis-o" data-v="' + k + '" aria-checked="' + on + '"' + (ok ? '' : ' disabled') + '>' +
+          '<span class="an-rm"><b>' + VIS[k] + (on ? '<span class="an-tag">現在</span>' : '') + '</b><small>' + esc(ok ? VIS_DESC[k] : '引用的範圍不能比原文更公開（原文是「' + VIS[orig] + '」）。') + '</small></span>' +
+          '<i class="an-vis-dot" aria-hidden="true"></i></button>';
+      }).join('') + '</div>' +
+      '<p class="an-hint">改了之後，角色按讚、留言、聊天時提到你的貼文、我的空間的訪客預覽，都照新的範圍。' + (p.likes || p.comments ? '現在有 ' + (p.likes || 0) + ' 個讚、' + (p.comments || 0) + ' 則留言。' : '') + '</p>' +
+      '<p class="an-sp-err" data-err role="alert" hidden></p>' });
+    var err = body.querySelector('[data-err]');
+    body.querySelector('.an-vis-opts').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-v]');
+      if (!b || b.disabled || sending) return;
+      var k = b.getAttribute('data-v');
+      if (k === p.vis) { AN.closeSheet(); return; }
+      var narrower = VIS_RANK[k] < VIS_RANK[p.vis];
+      var ask = narrower ? AN.confirm('改成「' + VIS[k] + '」？',
+        (k === 'private' ? '改了之後，角色不會再看到這則：不會再按讚、留言，聊天時也不會提到。' : '改了之後，只有和你互相追蹤的角色看得到這則；沒有互相追蹤的角色不會再按讚、留言，聊天時也不會提到。') +
+        '之前已經看到的 AI 帳號可能已經回應了' + (p.likes || p.comments ? '：現在的 ' + (p.likes || 0) + ' 個讚、' + (p.comments || 0) + ' 則留言會留著' : '，那些回應會留著') + '（不想留，可以刪除這則貼文）。', '改成「' + VIS[k] + '」') : Promise.resolve(true);
+      ask.then(function (ok) {
+        if (!ok || !body.isConnected) return;
+        sending = true; err.hidden = true;
+        body.querySelectorAll('[data-v]').forEach(function (x) { x.setAttribute('aria-busy', x === b ? 'true' : 'false'); });
+        AN.api('/api/an/post/' + encodeURIComponent(p.id) + '/vis', { vis: k }).then(function (r) {
+          sending = false;
+          var row = POSTS.get(p.id) || p;
+          row.vis = p.vis = r.vis;
+          AN.root.querySelectorAll('[data-post="' + CSS.escape(p.id) + '"]:not([data-pv])').forEach(function (el) { el.outerHTML = AN.postHTML(row, { full: el.hasAttribute('data-full') }); });
+          if (body.isConnected) AN.closeSheet();
+          AN.toast('已改成「' + VIS[r.vis] + '」' + (r.vis === 'public' && r.was !== 'public' ? '：追蹤你、和你熟的角色可能會來按讚或留言' : '') + (r.quotedBy ? '；另外 ' + r.quotedBy + ' 則引用它的貼文會顯示看不到原文' : ''));
+          if (AN.visChanged) AN.visChanged(row);   // 我的空間（訪客預覽）開著：重讀
+        }).catch(function (e2) {
+          sending = false;
+          body.querySelectorAll('[data-v]').forEach(function (x) { x.removeAttribute('aria-busy'); });
+          if (!body.isConnected) { AN.toast('沒有改成：' + AN.why(e2)); return; }
+          err.textContent = '沒有改成：' + AN.why(e2); err.hidden = false;
+        });
+      });
+    });
+  };
   AN.on('pmore', function (el) {
     var p = POSTS.get(el.getAttribute('data-id'));
     if (!p) return;

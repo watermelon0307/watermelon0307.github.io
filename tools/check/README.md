@@ -56,6 +56,7 @@ ROADMAP_EXHAUSTIVE=1 node tools/check/roadmap.e2e.mjs # 另測全部 4,096 種�
 node tools/check/review-2027.e2e.mjs # 以斷網設定檔核對兩代 HTML 副本、JSON、舊版 Markdown、跨分頁衝突與列印
 node tools/check/offline-install.test.mjs # 換版核對必要檔、前次未完成的快取、低容量、省流量與寫入失敗
 node tools/check/offline-delay.test.mjs # 預載逾時與排程釋放
+node tools/check/offline-warm.test.mjs # 預載核對的有效期限、版本、斷網和異常回應
 node tools/check/offline-delay.e2e.mjs # 連線仍在但沒有回應時的前景讀取
 node tools/check/offline-resume.test.mjs # 換版暫存、當前版本隔離、空間限制、網路錯誤與無效回應
 node tools/check/offline-resume.e2e.mjs # 最後一個檔案連續兩次中斷，重新核對主程式
@@ -101,6 +102,111 @@ node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新
 
 外部網址一律擋掉，結果不受網路影響；所以登入、雲端存檔、付款這些要連後端的功能不在這裡檢查。
 用的是 Chromium，不是 iPhone／iPad 的 Safari：Safari 特有的問題（捲動、輸入框放大、安全區域）這裡測不到。
+
+## V1.5.16 啟動檔與角色資料卡
+
+**更新清單**　修改網站版本或清單中任何檔案時，先確認 `index.html` 的 `yw-build` 與 `sw.js` 的 `VERSION` 一致。完成程式修改後，在倉庫根目錄執行以下指令並檢閱差異。
+
+```sh
+node tools/check/offline-carry.mjs --write
+git diff -- sw.js
+node tools/check/offline-carry.mjs
+node tools/check/offline-carry.test.mjs
+node tools/check/offline-install.test.mjs
+```
+
+`--write` 只更新 `sw.js` 裡的公開檔案清單與啟動檔清單版本。一般檢查不寫入。若啟動檔清單版本落後，瀏覽器會停用這批檔案的沿用，繼續一般線上預載。安裝測試會驗證這條回退路徑並提醒維護者。獨立的清單檢查仍會指出過期。三份角色資料卡程式也受啟動檔清單版本限制。
+
+**實際升級測試**　使用 Node 22 以上和 Playwright Chromium。可指定 `OFFLINE_BASE` 為前一版的絕對路徑，讓本機伺服器切換兩個真實版本。下列指令從各自獨立的瀏覽器設定檔開始。設 `OFFLINE_OUT` 可匯出 JSON。
+
+```sh
+OFFLINE_STARTUP=1 OFFLINE_AUDIT=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
+OFFLINE_STARTUP=visited OFFLINE_AUDIT=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
+OFFLINE_STARTUP=stale OFFLINE_AUDIT=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
+```
+
+- `1` 驗證舊版已有的一般預載檔和舊版可能未下載的角色資料卡程式。對照組需使用支援本次清單中一般預載檔的版本，例如 V1.5.15。
+- `visited` 在舊版仍連線時先開啟聊天室，等待角色資料卡三個模組掛載。升級不得重新下載相同的三份程式。
+- `stale` 讓舊版的 `os/fx.css` 和 `os/mcp-chat.js` 內容不同，後者補抓時回傳 503。驗證離線時跳過兩份檔案，重連後內容全部相符。
+- 可與 `OFFLINE_CHAT=topics`、`OFFLINE_AUDIO=1`、`OFFLINE_DEVICE=bottle`、`OFFLINE_WORKSPACE=1` 等選項併用。曾開啟題庫時，`yw-hans.js` 仍由題庫的必要更新流程核對，選用檔案不得覆寫。
+
+## V1.5.15 配樂開關與離線更新
+
+在倉庫根目錄使用 Node 22 或更新版本。前兩項只讀本機檔案，後兩項使用隔離的 Chromium 設定檔和本機測試伺服器。
+
+```sh
+node tools/check/offline-carry.mjs
+node tools/check/offline-install.test.mjs
+node tools/check/ost-activation.e2e.mjs
+OFFLINE_AUDIO=1 OFFLINE_DEVICE=bottle OFFLINE_AUDIT=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
+```
+
+- 修改清單中 27 個公開資源的內容後，執行 `node tools/check/offline-carry.mjs --write` 更新 `sw.js` 中的長度與 SHA-256，檢閱變更並照常更新網站版本號。一般檢查不會改寫檔案。單檔上限 1 MiB，整份清單小於 2 MiB。
+- 驗證換版只取用固定的公開檔案。私密回應、來源或格式不符、截斷、同長異內容、相依檔不全、寫入失敗及雜湊逾時，都不得使必要檔案的安裝失效。
+- 配樂測試涵蓋滑鼠、鍵盤、觸控、主動試聽、重新啟用、重設、切回分頁及另一分頁更改設定。麥克風避讓與舊版 iOS 播放路徑採模擬，不要求裝置權限。
+- 設定 `OFFLINE_BASE` 為上一版原始碼的絕對路徑，可從實際舊版升級。設定 `OFFLINE_OUT` 可保留 JSON。先用合成靜音檔測試本機匯入並指定給聊天，再各中斷一次配樂引擎及設定頁程式的下載。成功換版後立即斷網，核對曲目指派與內容，實際開啟設定並更改播放模式。另比對 5 個配樂檔與 8 份已下載的公開檔，後者在升級過程不得再次請求。測試不讀取個人音檔或真實帳戶。
+
+## V1.5.14 裝置設定、捷徑與天氣的離線更新
+
+在倉庫根目錄執行。安裝策略與連線判定的單元測試不需瀏覽器。手機測試以暫存目錄產生 APK、AAB、IPA 的合成封裝。詳見[手機包檢查](../../docs/app/build.md)。
+
+```sh
+node tools/check/offline-install.test.mjs
+node --test tools/check/offline-device.test.mjs
+python3 -B native/scripts/test_verify_assets.py
+node --test native/scripts/*.test.mjs
+```
+
+瀏覽器測試使用 Playwright 和 Chromium，僅連到本機測試站。可將 `OFFLINE_BASE` 指向先前版本的完整原始碼目錄，建議使用 V1.5.13。省略時會從目前的檔案建立前一版測試資料。`OFFLINE_OUT` 可指定輸出 JSON 紀錄的路徑。
+
+```sh
+OFFLINE_DEVICE=1 node tools/check/offline-upgrade.e2e.mjs
+OFFLINE_DEVICE=bottle OFFLINE_APPS=1 OFFLINE_WORKSPACE=1 OFFLINE_CLOUD=1 node tools/check/offline-upgrade.e2e.mjs
+```
+
+1. 僅執行閒時預載時，不應先下載捷徑頁及天氣瓶的額外繪圖程式。開啟裝置設定後，實際點入捷徑。測試帳號不配置收件匣連線。
+2. 使用虛構的城市和 21 度的歷史紀錄，檢查首頁能讀到本機資料並識別離線狀態。`bottle` 模式另載入天氣瓶 2D 相依檔，不要求裝置定位或對外查天氣。
+3. 分別中斷捷徑程式和天氣模組的更新。核對新版本未啟用、舊快取保留。成功換版後立即斷網，從設定進入捷徑，逐檔核對 SHA-256。
+4. 在隔離的測試環境移除一個捷徑程式並保留另一個快取的副本。核對目前版本依序回報可用、缺檔、復原。測試會放回原本的程式。
+
+## V1.5.13 工作空間存檔與隱私
+
+請在專案根目錄執行。瀏覽器驗收使用 Playwright 和 Chromium，僅開啟本機測試站。`profiles.e2e.mjs` 另需本機 PostgreSQL 工具和 `pg`，可用 `PG_BIN` 和 `PG_MODULE` 指定位置，使用測試程式建立的臨時資料庫。
+
+```sh
+node tools/cloud-save-test/cloud-save.test.mjs
+node tools/check/workspace-save.e2e.mjs
+node tools/perf-test/workspace.e2e.mjs
+PROFILE_CONTENT=1 node tools/cloud-save-test/profiles.e2e.mjs
+OFFLINE_WORKSPACE=1 OFFLINE_APPS=1 OFFLINE_CLOUD=1 node tools/check/offline-upgrade.e2e.mjs
+```
+
+- 兩個分頁使用同一個儲存區，模擬寫入失敗、未支援的存檔格式、隨手記衝突，以及從上一頁快取回來時已切換帳號。
+- 兩個隔離的使用者環境各有不同的隨手記、排版和故障備份。逐份解壓縮送往本機模擬儲存服務的檔案，核對兩邊的釘選和實際資料，涵蓋還原、競爭寫入和撤銷。
+
+## V1.5.12 工作空間換版與背景預載
+
+使用 Node.js 22.13 以上、Playwright 和 Chromium。從專案根目錄執行，全部請求使用本機測試伺服器。
+
+```sh
+node tools/check/offline-warm.test.mjs
+node tools/check/offline-warm.e2e.mjs
+OFFLINE_WORKSPACE=1 node tools/check/offline-upgrade.e2e.mjs
+OFFLINE_AUDIT=1 OFFLINE_WARM=1 OFFLINE_WORKSPACE=1 OFFLINE_SEND=1 OFFLINE_CHAT=topics \
+OFFLINE_ROLES=1 OFFLINE_GUESTS=1 OFFLINE_APPS=1 OFFLINE_NOTES=1 OFFLINE_CLOUD=1 \
+OFFLINE_OUT=offline-report.json node tools/check/offline-upgrade.e2e.mjs
+node tools/perf-test/workspace.e2e.mjs
+node tools/check/offline-delay.test.mjs
+node tools/check/offline-delay.e2e.mjs
+```
+
+- `OFFLINE_AUDIT=1` 搭配 `OFFLINE_WARM=1`，會在剛換版且斷網時，以及重連預載後再次斷網時，核對這一版兩個快取中的公開靜態檔。瀏覽器可能回報網路請求失敗，但畫面仍能從快取開啟。`audit.before.hashes`、`audit.after.hashes` 逐檔比對原始碼，`recovered` 列出兩次間補齊的檔案。`absent` 表示未找到不帶查詢參數的快取鍵，帶版本參數的別名要另查。`skipped` 包含由瀏覽器管理的 `sw.js`。報告不保存網址參數或檔案內容。
+- `OFFLINE_WORKSPACE=1` 用真實的本機 SQLite 檢查工作空間。確認沒有使用時不預載、開過的工作空間能離線換版、下載失敗仍可開啟原版本，並核對釘選、待辦、隨手記與分享狀態。可以加上 `OFFLINE_BASE` 指向含工作空間的前版目錄，同時設 `OFFLINE_OUT` 保存結果。
+- 第一組用可控制的時鐘測試一小時邊界。每次預載都建立新的執行環境，兩次之間保留快取。須涵蓋版本變動、私有與無效回應、時鐘倒退、空間不足和紀錄損壞。
+- 瀏覽器測試使用完整預載清單及合成資源。先確認每個過期檔案都真正收到 304，再停止服務、重啟、替換檔案、移除快取、安裝下一版以及斷線驗證。比較的是背景請求數，檔案內容傳輸量另外記錄。
+- 可設 `WARM_OUT` 指定 JSON 報告路徑。可用 `WARM_REFERENCE=/本機/V1.5.11/sw.js` 重跑前版對照。請使用可信任的本機檔案，測試瀏覽器會執行該程式。
+
+[測試結果與範圍](../../docs/warmth-v1.5.12-release.md)
 
 ## V1.5.11 離線聊天工具、話題資料和夢境世界線
 

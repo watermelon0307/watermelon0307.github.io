@@ -445,39 +445,100 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
 @keyframes wosVeilT { 0%, 22% { opacity: 0; transform: translate3d(0, 9px, 0); } 40%, 56% { opacity: 1; transform: translate3d(0, 0, 0); } 82%, 100% { opacity: 0; transform: translate3d(0, -5px, 0); } }
 @keyframes wosVeilTr { 0%, 22% { opacity: 0; transform: scaleX(-1) translate3d(0, 9px, 0); } 40%, 56% { opacity: 1; transform: scaleX(-1) translate3d(0, 0, 0); } 82%, 100% { opacity: 0; transform: scaleX(-1) translate3d(0, -5px, 0); } }
 @media (prefers-reduced-motion: reduce) { .wos-slash { display: none; } }
+/* ◫ 視窗布局（寬度 ≥640）：不再浮在 App 右下角（會蓋住聊天的送出鍵、輸入框），改放在 Home 條那一條——
+   每個 App 本來就把最底下這一條留給 Home 條。單一視窗時緊貼 Home 條橫線的右邊、中線和橫線對齊（像手機的「最近」小鍵），
+   按得到的範圍只有那一條（不往上蓋 App 的畫面）；點在小膠囊外、底下又剛好是 App 的按鈕時照樣交給 App（tileTap）。
+   分割時每一格讓出底部一條放 ◫；自由視窗放在標題列右邊。 */
 .wos-tile-button {display:none}
 @media(min-width:640px){
-  .wos-win:is(.top,.wos-tiled)>.wos-tile-button {
-    display:block; position:absolute;bottom:4px;right:8px;z-index:12;width:40px;height:40px;
-    border:1px solid #ffffff80;border-radius:14px;background:#282639e8;color:#fff;font:24px system-ui;cursor:pointer
+  .wos-win.top:not(.wos-tiled)>.wos-tile-button, .wos-win.wos-tiled>.wos-tile-button {
+    display:flex; position:absolute; z-index:5; bottom:0; left:calc(50% + var(--ds,1) * 66px);
+    width:calc(var(--ds,1) * 40px); min-width:44px; height:calc(var(--ds,1) * 24px);
+    margin:0; padding:0 0 calc(var(--ds,1) * 9.5px - 9px); border:0; box-sizing:border-box; background:none; color:#1C2330;
+    align-items:flex-end; justify-content:flex-start; cursor:pointer; touch-action:manipulation; overflow:visible;
+    -webkit-tap-highlight-color:transparent; -webkit-touch-callout:none; user-select:none; outline:none
   }
+  /* 分割的格子沒有 Home 條：App 往上讓出底部 28px 的一條（和自由視窗的標題列同一種底色），◫ 放在這一條正中間，完全不蓋 App */
+  .wos-win.wos-tiled:not(.wos-free) {background:var(--wk-surface-solid-2,#ece8f6)}
+  .wos-win.wos-tiled:not(.wos-free)>.wos-body {bottom:28px}
+  .wos-win.wos-tiled:not(.wos-free)>.wos-tile-button {left:calc(50% - 22px); width:44px; height:28px; padding:0; align-items:center; justify-content:center; color:var(--wk-ink,#302b40)}
+  .wos-tile-button>span {
+    pointer-events:none; flex:none; display:flex; align-items:center; justify-content:center;
+    height:18px; padding:0 9px; box-sizing:border-box; border-radius:99px;
+    background:rgba(255,255,255,.66); box-shadow:0 0 0 .5px rgba(0,0,0,.3),0 1px 8px rgba(0,0,0,.32);
+    transition:scale .2s cubic-bezier(.2,.8,.2,1),background .2s
+  }
+  .wos-tile-button svg {width:14px; height:12px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round}
+  .wos-tile-button:active>span {scale:.9; background:#fff; transition-duration:.08s}
+  .wos-tile-button:focus-visible>span {outline:2px solid var(--wk-acc,#7566ce); outline-offset:2px; background:#fff}
+  @media (hover:hover){.wos-tile-button:hover>span {background:rgba(255,255,255,.9)}}
+  /* 自由視窗：放在 44px 高的標題列右邊，整格 44×44 都按得到（標題列本來就不是 App 的畫面） */
+  .wos-win.wos-free>.wos-tile-button {z-index:12; top:0; right:0; bottom:auto; left:auto; width:44px; height:44px; padding:0; align-items:center; justify-content:center; color:var(--wk-ink,#fff)}
+  .wos-win.wos-free>.wos-tile-button>span {height:28px; padding:0 9px}
+  .wos-win.wos-tiled>.wos-tile-button>span {background:var(--wk-surface-2,#ffffff1f); box-shadow:inset 0 0 0 1px var(--wk-line-2,#ffffff40)}
+  .wos-win.wos-tiled>.wos-tile-button:active>span {background:var(--wk-acc-soft,#ffffff33)}
+  .wos-win.wos-tiled>.wos-tile-button:focus-visible>span {background:var(--wk-acc-soft,#ffffff33)}
+  @media (hover:hover){.wos-win.wos-tiled>.wos-tile-button:hover>span {background:var(--wk-acc-soft,#ffffff33)}}
+  .wos-win.wos-free>.wos-tile-button svg {width:15px; height:13px}
 }
+@media (prefers-reduced-motion:reduce){.wos-tile-button>span {transition:none}}
 .wos-win.wos-tiled {left:var(--tile-x);top:var(--tile-y);width:var(--tile-w);height:var(--tile-h);border-radius:14px}
 .wos-win.wos-tiled.top {outline:2px solid #7566ce}
 .wos-win.wos-tiled:not(.top) .wos-frame {pointer-events:auto}
 .wos-win.wos-tiled :is(.wos-edge,.wos-homebar,.wos-crumb) {display:none}
-.wos-tile-dialog {max-height:86dvh;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;width:min(320px,80vw);padding:20px;border:none;border-radius:20px;background:#fffcfa;color:#302b40}
-.wos-tile-dialog::backdrop {background:#17142b66}
-.wos-tile-dialog button {display:block;width:100%;min-height:44px;margin-top:10px;background:#ece8f6;border:0;border-radius:12px;color:inherit;font:inherit;cursor:pointer}
-.wos-tile-dialog button:disabled {opacity:.5;cursor:default}
+/* 布局對話框跟著系統配色（--wk-*，夜色、各色調都有），原本的淺色當後備 */
+.wos-tile-dialog {max-height:86dvh;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;width:min(340px,82vw);padding:20px;border:none;border-radius:20px;
+  background:var(--wk-surface-solid,#fffcfa);color:var(--wk-ink,#302b40);box-shadow:var(--wk-float-shadow,0 14px 36px -18px #0006),var(--wk-edge,none);font-family:var(--wk-sans,system-ui)}
+.wos-tile-dialog::backdrop {background:var(--wk-scrim,#17142b66)}
+.wos-tile-dialog p {margin:6px 0 0;color:var(--wk-ink-2,#5b5275);font-size:13px;line-height:1.5}
+.wos-tile-dialog button {display:block;width:100%;min-height:44px;margin-top:10px;background:var(--wk-surface-solid-2,#ece8f6);border:0;border-radius:12px;color:inherit;font:inherit;cursor:pointer}
+.wos-tile-dialog button:disabled,.wos-tile-dialog button[aria-disabled=true] {opacity:.5;cursor:default}
+.wos-tile-dialog button:focus-visible,.wos-tile-dialog input:focus-visible {outline:2px solid var(--wk-acc,#7566ce);outline-offset:2px}
 .wos-grip,.wos-drag {display:none}
 .wos-free>.wos-body {top:44px;bottom:32px}
-.wos-win.wos-free>.wos-tile-button {top:2px;right:4px}
-.wos-free>:is(.wos-grip,.wos-drag) {display:block;position:absolute;touch-action:none;user-select:none;background:#39344f;color:white;border:0;font:15px system-ui;z-index:10}
-.wos-free>.wos-drag {top:0;left:0;width:100%;height:44px;text-align:left;padding-left:16px;cursor:move}
-.wos-free>.wos-grip {bottom:0;right:0;width:44px;height:32px;cursor:nwse-resize}
-.wos-free>button:focus-visible {outline:2px solid #ffc978;outline-offset:-3px}
-.wos-free.wos-pinned>.wos-drag::after {content:"置頂";margin-left:12px;color:#ffe5a3;font-size:13px}
+/* 自由視窗的標題列、右下角縮放鈕：跟著系統配色（--wk-*，夜色、各色調），原本的深紫當後備 */
+.wos-free>:is(.wos-grip,.wos-drag) {display:block;position:absolute;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:var(--wk-surface-solid-2,#39344f);color:var(--wk-ink,#fff);border:0;font:15px var(--wk-sans,system-ui);z-index:10}
+.wos-free>.wos-drag {top:0;left:0;width:100%;height:44px;text-align:left;padding:0 52px 0 16px;cursor:move;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;box-shadow:inset 0 -1px 0 var(--wk-line,#0000)}
+.wos-free>.wos-grip {bottom:0;right:0;width:44px;height:32px;cursor:nwse-resize;color:var(--wk-ink-2,#fff)}
+/* 觸控（平板）：縮放鈕整格 44×44，底下那一條跟著加高，不蓋 App 的畫面 */
+@media (pointer:coarse){.wos-free>.wos-grip {height:44px} .wos-free:not(.wos-max)>.wos-body {bottom:44px}}
+.wos-free>button:focus-visible {outline:2px solid var(--wk-acc,#ffc978);outline-offset:-3px}
+.wos-free.wos-pinned>.wos-drag::after {content:"置頂";margin-left:12px;color:var(--wk-acc,#ffe5a3);font-size:13px}
 .wos-win.wos-free.wos-max {left:0;top:0;width:100%;height:100%;border-radius:0}
 .wos-max>.wos-body {bottom:0}
 .wos-max>.wos-grip,.wos-max>.wos-drag {display:none}
-.wos-tile-dialog summary {padding:14px 0;cursor:pointer}
-.wos-tile-dialog input:not([type=checkbox]) {width:100%;box-sizing:border-box;padding:10px;font:inherit}
+.wos-tile-dialog summary {min-height:44px;display:flex;align-items:center;padding:4px 0;cursor:pointer;font-weight:600}
+.wos-tile-dialog input:not([type=checkbox]) {width:100%;min-height:44px;box-sizing:border-box;padding:10px;font:inherit;color:inherit;background:var(--wk-well,#fff);border:1px solid var(--wk-line-2,#0002);border-radius:10px}
+.wos-tile-dialog label {display:flex;align-items:center;gap:8px;min-height:44px}
+.wos-tile-dialog input[type=checkbox] {width:20px;height:20px;margin:0;accent-color:var(--wk-acc,#557da6)}
 .wos-tile-dialog details>div {display:grid;grid-template-columns:1fr 64px;gap:6px;overflow-wrap:anywhere}
-.wos-tile-dialog details>.wos-desktop-switch {grid-template-columns:1fr 1fr}
-.wos-tile-dialog .wos-desk-rename {min-height:36px;margin-top:6px;background:transparent;color:#5b5275;font-size:14px}
-.wos-tile-dialog .wos-desk-rename-form {display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;margin-top:6px}
+.wos-tile-dialog .wos-ws-head {margin-top:16px;color:var(--wk-ink-3,#798797);font-size:12px;letter-spacing:.06em}
+/* 虛擬桌面：2–4 個桌面按鈕兩欄排，最後一格是「＋ 新增桌面」 */
+.wos-tile-dialog .wos-desks {padding:12px;margin:2px 0 4px;border-radius:16px;background:var(--wk-surface-2,#0000000a)}
+.wos-tile-dialog .wos-desk-head {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.wos-tile-dialog .wos-desk-head span {color:var(--wk-ink-3,#798797);font-size:12px}
+.wos-tile-dialog .wos-desktop-switch {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.wos-tile-dialog .wos-desktop-switch button {margin:0;min-height:56px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:2px;background:var(--wk-surface-solid,#fff);box-shadow:inset 0 0 0 1px var(--wk-line-2,#0002)}
+.wos-tile-dialog .wos-desktop-switch button span {font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.wos-tile-dialog .wos-desktop-switch button small {color:var(--wk-ink-2,#5d6b7b);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.wos-tile-dialog .wos-desktop-switch button[aria-pressed=true] {opacity:1;background:var(--wk-acc-soft,#557da61f);box-shadow:inset 0 0 0 2px var(--wk-acc,#557da6);cursor:default}
+.wos-tile-dialog .wos-desktop-switch .wos-desk-add {background:transparent;box-shadow:inset 0 0 0 1px var(--wk-line-2,#0002);border:0;color:var(--wk-acc,#557da6)}
+.wos-tile-dialog .wos-desktop-switch .wos-desk-add.full,.wos-tile-dialog .wos-desk-rename.full {color:var(--wk-ink-3,#798797)}
+.wos-tile-dialog .wos-desk-tools {display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.wos-tile-dialog .wos-desk-tools>button {flex:1 1 auto;width:auto}
+.wos-tile-dialog .wos-desk-tools>.wos-desk-open {flex-basis:100%;background:var(--wk-btn,#AFC6DD);color:var(--wk-btn-ink,#1F3650)}
+.wos-tile-dialog .wos-desk-rename {min-height:44px;margin-top:0;padding:0 12px;background:transparent;color:var(--wk-ink-2,#5b5275);font-size:14px}
+.wos-tile-dialog .wos-desk-rename-form {display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;width:100%}
 .wos-tile-dialog .wos-desk-rename-form button {width:auto;margin-top:0;padding:0 12px}
+.wos-tile-dialog .wos-desk-ask {display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;margin-top:8px;padding:10px;border-radius:12px;background:var(--wk-bad-soft,#b147421a)}
+.wos-tile-dialog .wos-desk-ask p {grid-column:1/-1;margin:0;color:var(--wk-ink,#27313d)}
+.wos-tile-dialog .wos-desk-ask button {margin:0}
+.wos-tile-dialog button.bad {background:var(--wk-bad,#B14742);color:#fff}
+.wos-tile-dialog .wos-desk-note:empty {display:none}
+.wos-tile-dialog .wos-desk-note.bad {color:var(--wk-bad,#B14742)}
+.wos-tile-dialog .wos-add-apps {margin-top:14px}
+.wos-tile-dialog .wos-app-find {margin-top:10px}
+.wos-tile-dialog .wos-app-results button {text-align:left;padding:0 12px}
 
 /* ---------- 手機（寬度 <640）的多工切換器：Home 條右邊的「最近」小鍵＋切換器本體（os/app-switcher.js） ----------
    寬度 ≥640 這一段完全不顯示：平板、電腦照舊用 ◫ 布局與工作區。 */

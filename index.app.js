@@ -31422,7 +31422,7 @@ function RAA(e, A) {
   const n = [...String(t.currency ?? "").trim()].slice(0, 8).join("") || A, s = Number(t.rate);
   return { amount: i, currency: n, rate: Number.isFinite(s) && s > 0 && n !== A ? s : 1 };
 }
-const FAA = 864e5, nx = "usage_budget", IZ = "usage_pruned", SyA = { chat: "聊天回覆", proactive: "主動找你", percept: "感知叫醒（看紙條、決定要不要開口）", group: "群聊", call: "通話", poke: "戳一戳的反應", extract: "整理記憶", summary: "摘要與評分", diary: "日記", letter: "寫信", schedule: "排行程", note: "便條", homenote: "小家留言", post: "發動態", comment: "動態留言", netizen: "網友留言", persona: "生成人設", distill: "蒸餾人設", outfit: "挑穿搭", vocab: "背單詞", phone: "手機內容", privacy: "隱私回覆", dream: "做夢", life: "生活足跡", artifact: "TA 的作品", self: "自我描述", task: "背景整理", angel: "ANGEL.NET", pet: "寵物說話", pet_diary: "育兒日記", neon_npc: "新霓市居民的場景與回話", neon_outing: "新霓市出門感想", neon_news: "新霓市新聞潤飾", neon_ta_line: "新霓市 TA 的一句話", neon_move: "新霓市搬家的舊物故事", neon_forum: "新霓市論壇", neon_group: "新霓市群聊", neon_social: "新霓圈留言", neon_family: "新霓市家人來電", neon_trip: "新霓市旅行遊記", neon_therapy: "新霓市心理師", neon_flavor: "新霓市職場、店鋪、股市潤飾", neon_ent: "新霓市評委與彈幕", neon_grey: "新霓市灰線台詞", neon_once: "新霓市一次性事件", neon_guard_block: "新霓市內容檢查擋下" };
+const FAA = 864e5, nx = "usage_budget", IZ = "usage_pruned", SyA = { chat: "聊天回覆", proactive: "主動找你", percept: "感知叫醒（看紙條、決定要不要開口）", group: "群聊", call: "通話", poke: "戳一戳的反應", extract: "整理記憶", summary: "摘要與評分", diary: "日記", letter: "寫信", schedule: "排行程", note: "便條", homenote: "小家留言", post: "發動態", comment: "動態留言", netizen: "網友留言", persona: "生成人設", distill: "蒸餾人設", outfit: "挑穿搭", vocab: "背單詞", phone: "手機內容", privacy: "隱私回覆", dream: "做夢", life: "生活足跡", artifact: "TA 的作品", self: "自我描述", task: "背景整理", angel: "ANGEL.NET", angel_live: "ANGEL Live 直播", pet: "寵物說話", pet_diary: "育兒日記", neon_npc: "新霓市居民的場景與回話", neon_outing: "新霓市出門感想", neon_news: "新霓市新聞潤飾", neon_ta_line: "新霓市 TA 的一句話", neon_move: "新霓市搬家的舊物故事", neon_forum: "新霓市論壇", neon_group: "新霓市群聊", neon_social: "新霓圈留言", neon_family: "新霓市家人來電", neon_trip: "新霓市旅行遊記", neon_therapy: "新霓市心理師", neon_flavor: "新霓市職場、店鋪、股市潤飾", neon_ent: "新霓市評委與彈幕", neon_grey: "新霓市灰線台詞", neon_once: "新霓市一次性事件", neon_guard_block: "新霓市內容檢查擋下" };
 function MyA(e) {
   return SyA[e] ?? e;
 }
@@ -37417,7 +37417,7 @@ function _kA(e, A, t) {
 // 順序：找不到角色 → 隱私鎖（手機上鎖就只回 locked，不讀任何貼文）→ 養成門檻（WE.feed）→ 讀貼文。tools/device-test/taphone.test.js 直接跑這一段。
 // 朋友圈：跟 rtA 同一套（ywFeedCursor＋ywVisiblePosts，封鎖規則照舊），多一個條件只讀模型寫的。沒接上 AI 時的範本（posts.gen='mock'，
 //   或加欄位以前寫進去、跟範本句一字不差的；新手教學的角色全部）不是 TA 寫的：不列出，第一頁另外數有幾則（hidden），畫面照實說。
-// ANGEL.NET：yw-angel.js 的作者篩選（封鎖的不回、靜音的照列），只列公開（vis='public'）、來源認得的（YWTaPhone.angelShown）。
+// ANGEL.NET：yw-angel.js 的作者篩選（封鎖的不回、靜音的照列），只列公開訪客看得到的（feed 的 as:'public'＝YWAngel.allows，和 ANGEL.NET 同一套）、來源認得的（YWTaPhone.angelShown）。
 function ywTpFeed(A, id, q) {
   const ch = zA(A.db, id), TP = globalThis.YWTaPhone;
   if (!ch) return [{ error: "找不到這位角色" }, 404];
@@ -37441,10 +37441,11 @@ function ywTpFeed(A, id, q) {
   if (!N) return [{ error: "ANGEL.NET 還沒載入完成，重新整理一次再試" }, 503];
   if (!Ib(ch)) return [{ src, none: "memorial", account: null, posts: [], next: null }, 200];   // 紀念的角色不會有 ANGEL.NET 帳號
   try {
-    const D = ywAnD(A), r = N.feed(D, { author: id, limit: lim, before, beforeId }), acc = D.db.get("SELECT id, handle, active FROM an_accounts WHERE id = ?", id), blk = D.db.get("SELECT kind FROM an_blocks WHERE target = ?", id);
+    const D = ywAnD(A), r = N.feed(D, { author: id, as: "public", limit: lim, before, beforeId }), acc = D.db.get("SELECT id, handle, active FROM an_accounts WHERE id = ?", id), blk = D.db.get("SELECT kind FROM an_blocks WHERE target = ?", id);
     if (r.error) return [{ error: r.error }, r.status || 400];
-    // 翻頁照 ANGEL.NET 自己的游標（next 跟著原本那一頁的最後一則，篩掉非公開的也不會漏）
-    return [{ src, account: acc ? { id: acc.id, handle: "@" + acc.handle, active: !!acc.active } : null, block: blk ? blk.kind : null, posts: r.posts.filter(TP.angelShown).map((p) => ({
+    // 可見範圍和 ANGEL.NET 同一套規則（YWAngel.allows）：as:"public"＝沒有和 TA 互相追蹤的人看到的，在 SQL 的 LIMIT 之前就篩掉；
+    // angelShown 再擋認不得的來源（也問同一個 seenBy）。翻頁照 ANGEL.NET 自己的游標
+    return [{ src, account: acc ? { id: acc.id, handle: "@" + acc.handle, active: !!acc.active } : null, block: blk ? blk.kind : null, posts: r.posts.filter((p) => TP.angelShown(p, N)).map((p) => ({
       id: p.id, kind: p.kind, text: p.text, at: p.at, likes: p.likes, comments: p.comments, gen: p.gen, genLabel: p.genLabel, basis: p.basis || "",
       quote: p.quote ? p.quote.gone ? { gone: true } : { text: p.quote.text, name: p.quote.author ? p.quote.author.name : "" } : null
     })), next: r.more ? { before: r.more, beforeId: r.moreId } : null }, 200];
@@ -38871,22 +38872,48 @@ function ywLifeCalWall(date, time, tz) {
   for (let i = 0; i < 2; i++) t = wall - (Fs(new Date(t), tz).getTime() - t);
   return t;
 }
-// ANGEL 公共事件（an_events）的掛勾：這張表現在沒有 starts_at（開始時間），所以永遠回 []。
-// 之後用追加遷移加上 starts_at（可以再加 ends_at、gen），這裡就會把有開始時間、沒撤掉（spread<>2）的事件排進來，不用改別的地方。
+// 活動（src 'event'）的掛勾：ANGEL 的公共事件和社團活動（an_events 有 starts_at 的；K2 的 an:mig:events 加上這欄），以及群聊的群活動（有開始時間的）。
+// 沒有 starts_at 的舊資料庫回 []。社團活動只列你現在還是成員的社團（退社了就不在你的行事曆），note 寫社團名稱和你的表態。
+// 群活動存在群聊設定（conversations.settings.activities，os/group-info.js 寫 startsAt）；兩邊分開讀，一邊讀不到不影響另一邊。
 function ywLifeCalAngel(e, t0, t1) {
+  const out = [];
   try {
-    if (!e.db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_events'")) return [];
-    const cols = e.db.all("PRAGMA table_info(an_events)").map((r) => r.name);
-    if (!cols.includes("starts_at")) return [];
-    const ends = cols.includes("ends_at"), gen = cols.includes("gen");
-    return e.db.all(`SELECT id, title, body, src, starts_at${ends ? ", ends_at" : ""}${gen ? ", gen" : ""} FROM an_events WHERE spread <> 2 AND starts_at >= ? AND starts_at < ? ORDER BY starts_at, id LIMIT 500`, t0, t1).map((r) => ({
-      id: `event:${r.id}`, src: "event", gen: gen && r.gen ? (r.gen === "ai" ? "ai" : "data") : r.src === "user" ? "data" : "ai",
-      title: String(r.title ?? "").slice(0, 80), note: String(r.body ?? "").slice(0, 200), at: Number(r.starts_at), end: ends && r.ends_at != null ? Number(r.ends_at) : null,
-      who: r.src === "user" ? "user" : "world", char: null, state: "planned", ref: { event: String(r.id) }
-    }));
+    if (e.db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_events'")) {
+      const cols = e.db.all("PRAGMA table_info(an_events)").map((r) => r.name);
+      if (cols.includes("starts_at")) {
+        const ends = cols.includes("ends_at"), gen = cols.includes("gen"), cm = cols.includes("community");
+        const clubs = cm && e.db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_members'") && e.db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_communities'");
+        const rsvp = cm && e.db.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'an_rsvp'"), RS = { yes: "你說會到", maybe: "你還不確定", no: "你說不能來" };
+        const rows = e.db.all(`SELECT e.id, e.title, e.body, e.src, e.starts_at${ends ? ", e.ends_at" : ""}${gen ? ", e.gen" : ""}${cm ? ", e.community" : ""}${clubs ? ", c.name AS cm_name" : ""}${rsvp ? ", r.state AS my_state" : ""}
+          FROM an_events e${clubs ? " LEFT JOIN an_communities c ON c.id = e.community" : ""}${rsvp ? " LEFT JOIN an_rsvp r ON r.event = e.id AND r.account = 'me' AND r.gen = 'user'" : ""}
+          WHERE e.spread <> 2 AND e.starts_at >= ? AND e.starts_at < ?${cm ? (clubs ? " AND (e.community IS NULL OR EXISTS (SELECT 1 FROM an_members m WHERE m.community = e.community AND m.account = 'me'))" : " AND e.community IS NULL") : ""} ORDER BY e.starts_at, e.id LIMIT 500`, t0, t1);
+        for (const r of rows) out.push({
+          id: `event:${r.id}`, src: "event", gen: gen && r.gen ? (r.gen === "ai" ? "ai" : "data") : r.src === "user" ? "data" : "ai",
+          title: String(r.title ?? "").slice(0, 80), note: [r.cm_name ? `ANGEL.NET 社團「${String(r.cm_name).slice(0, 20)}」的活動` : "", RS[r.my_state] || "", r.cm_name ? "" : String(r.body ?? "")].filter(Boolean).join(" · ").slice(0, 200),
+          at: Number(r.starts_at), end: ends && r.ends_at != null ? Number(r.ends_at) : null,
+          who: r.src === "user" ? "user" : "world", char: null, state: "planned", ref: { event: String(r.id), ...(r.community ? { community: String(r.community) } : {}) }
+        });
+      }
+    }
   } catch {
-    return [];
+    /* 讀不到 ANGEL 的活動：只少這一段 */
   }
+  try {
+    for (const g of e.db.all("SELECT id, title, settings FROM conversations WHERE type = 'group'")) {
+      let s = null;
+      try { s = JSON.parse(g.settings || "{}"); } catch { s = null; }
+      for (const a of Array.isArray(s?.activities) ? s.activities : []) {
+        const at = Number(a?.startsAt);
+        if (!a || typeof a.title !== "string" || !Number.isFinite(at) || at < t0 || at >= t1) continue;
+        out.push({ id: `event:group:${g.id}:${String(a.id ?? "")}`, src: "event", gen: "data", title: a.title.slice(0, 80),
+          note: [`群聊「${String(g.title ?? "群組").slice(0, 20)}」的群活動`, typeof a.desc == "string" ? a.desc.slice(0, 120) : ""].filter(Boolean).join(" · "),
+          at, end: null, who: "user", char: null, state: "planned", ref: { conv: String(g.id), activity: String(a.id ?? "") } });
+      }
+    }
+  } catch {
+    /* 沒有群聊表（測試、舊資料庫）：略過 */
+  }
+  return out.sort((x, y) => x.at - y.at || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)).slice(0, 500);
 }
 // q：{ from, to, char, src（陣列或逗號字串）, open, limit, after, all（.ics 用：不分頁，最多 ywLifeCalMaxItems 筆）}
 // 回結果，或 { status, error }
@@ -47347,8 +47374,40 @@ function ywAnD(e) {
     crisis: (t) => ywCrisisKind(t),
     userText: (t) => ywSocUserTxt(t, 120),
     // 舊版 ANGEL.NET「我的主頁」的帳號名稱和簡介（設定 angel:me，只讀）：我的空間在你按「從舊版帶入」時才用
-    legacy: () => e.db.getSetting("angel:me", null)
+    legacy: () => e.db.getSetting("angel:me", null),
+    // 生活動態（N9）：這位角色今天（since 之後）生活模擬寫的足跡標題＋心情，只讀（ywAnLife）
+    life: (id, since) => ywAnLife(e, id, since)
   };
+}
+/* N9（2026-12-17）：ANGEL.NET 的「依資料整理」生活動態（yw-angel.js 的 lifePosts）要的資料。只讀：不叫模型、不補算生活、不寫資料庫。
+   - 足跡只給這位角色的生活模擬自己寫的：生活（fp_life_<角色>_）和作品（fp_art_<角色>_），而且 src 是 ai（模型真的寫成的那幾筆）。
+     固定句（template）、改版前分不出來的（unknown）、依資料整理的紀錄（record：和你一起出門、偶遇、訊息、通話、記憶…）都不給；
+     你在生命檔案按過「這段不對」的（life:hidden:<角色>）不給。
+   - 只給標題（生活的動作名稱、「寫了一篇…：題目」），不給內文：內文是模型寫的 TA 的話，可能帶到 TA 記得的事。聊天紀錄、記憶一個字都不讀。
+   - 心情只給情緒引擎此刻的 label（ywAnLifeMoods 八個字之一）；情緒引擎關著、讀不到就是 null。
+   - 不給（ok:false，why）：npc／沙盒、paused（一鍵暫停所有自主活動）、off（「誰可以主動找你」不讓 TA 主動：ywInitOf）、
+     rel（拉黑、暫停互動、限制主動：ywRelOf().proactive）、share（角色設定關了「分享生活」）。和聊天的「你不在的時候」（ywAwayRecords）同一套閘門。 */
+const ywAnLifeMoods = ["雀躍", "安心", "煩躁", "低落", "鬆弛", "緊繃", "倦", "平靜"], ywAnLifeMax = 6;
+function ywAnLife(e, id, since) {
+  const ch = zA(e.db, id);
+  if (!ch || hg(ch.kind) || ch.data?.sandbox) return { ok: false, why: "npc" };
+  if (ywPaused(e)) return { ok: false, why: "paused" };
+  if (!ywInitOf(e, ch).ok) return { ok: false, why: "off" };
+  if (!ywRelOf(e, ch).proactive) return { ok: false, why: "rel" };
+  if (ch.data?.autoOff?.share) return { ok: false, why: "share" };
+  const now = e.now().getTime(), from = Number.isFinite(since) ? since : now, hid = new Set(ywLifeHidden(e, id).map((x) => x.id));
+  const pre = { life: `fp_life_${id}_`, artifact: `fp_art_${id}_` };
+  const items = e.db.all("SELECT id, kind, title, created_at FROM footprints WHERE created_at >= ? AND created_at <= ? AND character_id = ? AND kind IN ('life', 'artifact') AND src = 'ai' ORDER BY created_at, id LIMIT 40", from, now, id)
+    .filter((r) => String(r.id).startsWith(pre[r.kind]) && !hid.has(String(r.id)) && typeof r.title == "string" && r.title.trim())
+    .slice(0, ywAnLifeMax).map((r) => ({ id: String(r.id), kind: r.kind, title: String(r.title), at: Number(r.created_at) }));
+  let mood = null;
+  try {
+    const m = mc(e, id), l = m && m.state && m.state.label;
+    mood = ywAnLifeMoods.includes(l) ? l : null;
+  } catch {
+    mood = null;
+  }
+  return { ok: true, items, mood };
 }
 function ywAnApp(e) {
   const A = e.ctx, t = new wU(), body = (c) => c.req.json().catch(() => ({}));
@@ -47368,13 +47427,19 @@ function ywAnApp(e) {
     return c.json(await N.tick(D, { signal:c.req.raw.signal, force: b.force === true, sync: b.sync === true, syncOnly: b.syncOnly === true }));
   }));
   // 動態、個人頁（author）、社群討論（community）共用游標：before＋beforeId 原樣交給 yw-angel.js 的 cursorOf 驗證，不合格回 400
-  t.get("/api/an/feed", wrap((c, N, D) => out(c, N.feed(D, { tab: c.req.query("tab") || "", beforeId: c.req.query("beforeId") || "", before: c.req.query("before") || "", author: c.req.query("author") || "", community: c.req.query("community") || "" }))));
+  // as（配 author）：用別人的角度看（我的空間的訪客預覽「載入更早的」），規則是 yw-angel.js 的 allows／visFor
+  t.get("/api/an/feed", wrap((c, N, D) => out(c, N.feed(D, { tab: c.req.query("tab") || "", beforeId: c.req.query("beforeId") || "", before: c.req.query("before") || "", author: c.req.query("author") || "", community: c.req.query("community") || "", as: c.req.query("as") || "" }))));
   t.get("/api/an/post/:id", wrap((c, N, D) => out(c, N.post(D, c.req.param("id")))));
   t.post("/api/an/post", wrap(async (c, N, D) => {
     const input=await body(c), r=D.db.tx(() => N.write(D, input));
     return r.error ? out(c, r) : c.json(r.crisis ? { ...r, help: ywCrisisRes(r.crisis) } : r);
   }));
   t.delete("/api/an/post/:id", wrap((c, N, D) => out(c, D.db.tx(() => N.remove(D, c.req.param("id"))))));
+  // 改你自己一則貼文的可見範圍（公開／熟人／只有自己）：別人的 403、活動和超過原文的引用 400（yw-angel.js 的 setVis）
+  t.post("/api/an/post/:id/vis", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return out(c, D.db.tx(() => N.setVis(D, c.req.param("id"), String(b.vis || ""))));
+  }));
   t.post("/api/an/post/:id/react", wrap(async (c, N, D) => {
     const b = await body(c);
     return out(c, D.db.tx(() => N.react(D, c.req.param("id"), b.kind, b.on !== false)));
@@ -47384,6 +47449,11 @@ function ywAnApp(e) {
     return r.error ? out(c, r) : c.json(k ? { ...r, crisis: k, help: ywCrisisRes(k) } : r);
   }));
   t.get("/api/an/account/:id", wrap((c, N, D) => out(c, N.account(D, c.req.param("id")))));
+  // 角色主頁（N7）：你的角色的封面和精選（設定 an:prof，yw-angel.js 的 setProf）。不是你的角色 403、rev 不對 409、精選超過 3 則或不是 TA 的貼文 400（附 field）
+  t.post("/api/an/account/:id/prof", wrap(async (c, N, D) => {
+    const b = await body(c), r = D.db.tx(() => N.setProf(D, c.req.param("id"), b));
+    return r == null ? out(c, r) : r.error ? c.json({ error: r.error, field: r.field || "", rev: r.rev }, r.status || 400) : c.json(r);
+  }));
   t.get("/api/an/people", wrap((c, N, D) => c.json({ people: N.people(D) })));
   t.post("/api/an/follow", wrap(async (c, N, D) => {
     const b = await body(c);
@@ -47400,11 +47470,40 @@ function ywAnApp(e) {
     const b = await body(c);
     return out(c, N.join(D, c.req.param("id"), b.on !== false));
   }));
+  // 你建立的社團（K1，yw-angel.js 的 createClub／editClub／archiveClub）：建立、編輯名稱主題介紹和邀請的角色、封存（不刪）／恢復。
+  // 只收你自己的社團（依資料整理的興趣小組 403）；錯誤附 field，畫面把游標放回那一格；寫入都包在交易裡。
+  const clubOut = (c, r) => r == null ? out(c, r) : r.error ? c.json({ error: r.error, field: r.field || "" }, r.status || 400) : c.json(r);
+  t.post("/api/an/community", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return clubOut(c, D.db.tx(() => N.createClub(D, b)));
+  }));
+  t.post("/api/an/community/:id/edit", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return clubOut(c, D.db.tx(() => N.editClub(D, c.req.param("id"), b)));
+  }));
+  t.post("/api/an/community/:id/archive", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return clubOut(c, D.db.tx(() => N.archiveClub(D, c.req.param("id"), b.on !== false)));
+  }));
+  // 社團活動（K2，yw-angel.js 的 event／reschedule／rsvp）：讀一個活動（表態、改期版本）、改時間（帶你看到的 ver：落後的 409、同一個時間重送回 duplicate）、
+  // 你的表態（yes／maybe／no）。發起活動走 POST /api/an/post（event＋community＋startsAt）。錯誤附 field 和現在的 ver，寫入都包在交易裡。
+  const evOut = (c, r) => r == null ? c.json({ error: "找不到這個活動，可能已經取消了" }, 404) : r.error ? c.json({ error: r.error, field: r.field || "", ver: r.ver ?? null }, r.status || 400) : c.json(r);
+  t.get("/api/an/event/:id", wrap((c, N, D) => evOut(c, N.event(D, c.req.param("id")))));
+  t.post("/api/an/event/:id/time", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return evOut(c, D.db.tx(() => N.reschedule(D, c.req.param("id"), b)));
+  }));
+  t.post("/api/an/event/:id/rsvp", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return evOut(c, D.db.tx(() => N.rsvp(D, c.req.param("id"), b)));
+  }));
   t.get("/api/an/notes", wrap((c, N, D) => c.json({ notes: N.notes(D) })));
   t.post("/api/an/notes/read", wrap((c, N, D) => c.json(N.readNotes(D))));
   t.get("/api/an/favs", wrap((c, N, D) => c.json({ posts: N.favs(D) })));
   // 我的空間：簡介、帳號名稱、興趣、封面、主題色（設定 an:space，yw-angel.js 的 setSpace 驗證；rev 不對回 409，不蓋掉別處的修改）
   t.get("/api/an/space", wrap((c, N, D) => out(c, N.spaceView(D))));
+  // 訪客預覽（唯讀）：?as=public｜friends｜帳號 id。和角色按讚、留言、聊天時帶的近況同一套可見規則（yw-angel.js 的 spacePreview）
+  t.get("/api/an/space/preview", wrap((c, N, D) => out(c, N.spacePreview(D, { as: c.req.query("as") || "" }))));
   t.post("/api/an/space", wrap(async (c, N, D) => {
     const b = await body(c), r = D.db.tx(() => N.setSpace(D, b));
     return r.error ? c.json({ error: r.error, field: r.field || "" }, r.status || 400) : c.json(r.crisis ? { ...r, help: ywCrisisRes(r.crisis) } : r);
@@ -47426,7 +47525,22 @@ function ywAnApp(e) {
 }
 /* ANGEL.NET 2 房間（直播、電台、深夜故事、讀書會、聊天室共用）：/api/an/rooms…
    引擎在 yw-angel-room.js（globalThis.YWAngelRoom，index.html 排在 yw-angel.js 後面）；資料表 an_rooms／an_room_msgs 是 yw-angel.js 的具名遷移步驟 an:mig:rooms。
-   這裡只接路由、共用 ywAnD，不生成任何內容（之後的直播、電台…自己寫，計費一律 YWAngel.BILL_K）。寫入都包在交易裡。 */
+   這裡只接路由、共用 ywAnD。房間本身不生成內容；直播的內容（RL1）由 yw-angel-room.js 的 liveStep 寫，計費一律 YWAngel.BILL_K。寫入都包在交易裡。
+   直播用主持人自己的模型：ywAnLiveLlm 走和 /api/ai/design 帶 characterId 同一條路（ywRoutingRole → A.llm.get({ characterId })：綁定的服務和模型、
+   親情鎖、國服規範都一樣）；你自己開播、或主持人不是你的角色時用預設的模型。示範用的假模型（mock）和新手教學角色（sandbox）算「沒有模型」，一句都不寫。 */
+function ywAnLiveLlm(A, id) {
+  const role = id && id !== "me" ? ywRoutingRole(A.db, id) : null;
+  let l = null;
+  try {
+    l = A.llm.get(role ? { characterId: id } : {});
+  } catch {
+    l = null;
+  }
+  const route = l ? ywDesignRoute(A, role ? id : "", l, role) : null;
+  if (!l || l.name === "mock" || A.llm.forceMock) return { llm: null, route, why: "no-model" };
+  if (l.name === "sandbox") return { llm: null, route, why: "sandbox" };
+  return { llm: l, route };
+}
 function ywAnRoomApp(e) {
   const A = e.ctx, t = new wU(), body = (c) => c.req.json().catch(() => ({}));
   const wrap = (fn) => async (c) => {
@@ -47471,6 +47585,22 @@ function ywAnRoomApp(e) {
   t.delete("/api/an/rooms/:id", wrap((c, R, D) => {
     const id = c.req.param("id"), r = D.db.tx(() => R.remove(D, id));
     return r && !r.error && pub(id), out(c, r);
+  }));
+  // 直播的內容（yw-angel-room.js 的 liveStep／liveStatus）：後端不會自己跑，畫面來叫才往下。
+  //   GET  /api/an/rooms/:id/live：這一場、今天用了幾次、用哪個模型（route，同 /api/ai/design）、自動段落什麼時候能再叫、現在為什麼不說話（不呼叫模型）
+  //   POST /api/an/rooms/:id/live { by:'auto'|'reply', msg?, visible, typing?, force? }：auto 只在畫面看得見（visible:true）時叫；reply 在你說了話之後叫。
+  //   GET／POST /api/an/live/cfg { dayCap, auto:{on,cap}, stage:{voice,avatar} }：直播每天最多用幾次模型（0＝不寫直播內容）；RL3 的依作息開播與舞台（都預設關）。
+  const live = (D) => (D.llmFor = (id) => ywAnLiveLlm(A, id), D);
+  t.get("/api/an/live/cfg", wrap((c, R, D) => c.json(R.liveCfg(D))));
+  t.post("/api/an/live/cfg", wrap(async (c, R, D) => {
+    const b = await body(c);
+    return out(c, D.db.tx(() => R.setLiveCfg(D, { dayCap: b.dayCap, auto: b.auto, stage: b.stage })));   // RL3：角色依作息自己開播（預設關）、舞台的聲音和形象
+  }));
+  t.get("/api/an/rooms/:id/live", wrap((c, R, D) => out(c, R.liveStatus(live(D), c.req.param("id")))));
+  t.post("/api/an/rooms/:id/live", wrap(async (c, R, D) => {
+    const b = await body(c), id = c.req.param("id");
+    const r = await R.liveStep(live(D), id, { by: b.by === "reply" ? "reply" : "auto", msg: typeof b.msg === "string" ? b.msg : "", visible: b.visible === true, typing: b.typing === true, force: b.force === true, signal: c.req.raw.signal });
+    return r && !r.error && r.made && pub(id), out(c, r);
   }));
   return t;
 }
@@ -48594,6 +48724,346 @@ function ywDeviceEditor(app) {
     return run;
   };
 }
+// ---------- 夢境的存檔搬進資料庫：dl_lines、dl_msgs（2026-12-17，HANDOVER 7ax） ----------
+// 夢（os/dream-store.js 的 window.YWDream）以前整份存在 localStorage「warmth.dream.v1」、封存的在「warmth.dream.archive.v1」，
+// 跟整個 App 共用 iPad Safari 約 5MB 的空間。現在搬進這個身分自己的 SQLite（每個身分一個資料庫檔，別的身分看不到）：
+//   dl_lines：一個夢（＝一條世界線）一列。id 不變（世界書的詞條用它綁線）；arc＝封存的時間（NULL＝在「我的夢」）；ord＝清單順序；
+//             data＝這個夢除了 msgs 以外的整個物件（JSON，原樣留著不認得的欄位）；cid／name／tpl／from_*／n／at／upd 只是方便查。
+//   dl_msgs：一句一列（line_id＋seq），data＝那一句的整個物件（alt、alts、demo… 原樣）。
+//   設定：dl:schema（1）、dl:moved（{ v, at, lines, arch, msgs, added?, dropped? }）、dl:meta／dl:ameta（存檔裡夢以外的部分：mem＝隱約記得的夢、other…）、
+//         dl:rev（每寫一次 +1，給快取用）、dl:gone（刪掉的夢的 id：localStorage 留著的舊那份不會把它們加回來）。
+// YWDream 的介面不變：搬好之後，那兩個鍵的 getItem／setItem 改由這裡的 storage 讀寫（其他鍵照舊在 localStorage）。
+// 搬移（ensure）：localStorage 有、資料庫還沒有 → 一個交易裡寫進去，讀回來逐條核對（條數、句數、內容一模一樣）才算數；
+//   任何一步不對就整個退回、照舊用 localStorage，並記下原因（info().err）。localStorage 的原檔一直留著，直到使用者在夢境按「移除搬家前的那一份」（dropLocal）。
+//   已經搬過、localStorage 裡又有資料庫沒有的夢（別台裝置、舊版 App 寫的）：只「加進來」，不改、不刪資料庫裡的；刪過的（dl:gone）不加回來。
+// 回滾（rollback）：資料庫 → localStorage（那裡原本有不一樣的，先另存 warmth.dream.rollback.v1），讀回來核對一樣，才 DROP 兩張表、刪 dl:% 設定。
+const ywDlKey = "warmth.dream.v1", ywDlAKey = "warmth.dream.archive.v1", ywDlStay = "warmth.dream.stay.v1", ywDlBak = "warmth.dream.rollback.v1", ywDlGoneMax = 3000;
+const ywDlOk = d => !!(d && typeof d === "object" && !Array.isArray(d) && typeof d.id === "string" && d.id && d.id.length <= 200 && d.cid && d.world && Array.isArray(d.msgs));
+// 兩個 JSON 值內容一樣（物件的欄位順序不算）
+function ywDlSame(a, b) {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) return a.length === b.length && a.every((x, i) => ywDlSame(x, b[i]));
+  const ka = Object.keys(a).filter(k => a[k] !== undefined), kb = Object.keys(b).filter(k => b[k] !== undefined);
+  return ka.length === kb.length && ka.every(k => Object.prototype.hasOwnProperty.call(b, k) && ywDlSame(a[k], b[k]));
+}
+function ywDlParse(raw) {
+  if (raw == null || raw === "") return { ok: true, v: null };
+  try { return { ok: true, v: JSON.parse(raw) }; } catch { return { ok: false, v: null }; }
+}
+function ywDreamStore(A, opt = {}) {
+  const db = A.db, ls = opt.ls || (() => globalThis.localStorage), now = opt.now || (() => Date.now());
+  let tried = false, err = "", cache = null;
+  const writable = () => globalThis.YWIdn?.isCurrent?.() !== false && globalThis.ywLock?.writable?.() !== false;
+  const tables = () => db.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('dl_lines', 'dl_msgs')").length === 2;
+  // 畫面一次重畫會問很多次：同一段同步執行裡只查一次（搬移、回滾、移除時清掉）
+  let mc = null;
+  function moved() {
+    if (mc) return mc.v;
+    let v = null;
+    try { v = tables() ? db.getSetting("dl:moved", null) : null; } catch { v = null; }
+    mc = { v }; Promise.resolve().then(() => { mc = null; });
+    return v;
+  }
+  function schema() {
+    db.run(`CREATE TABLE IF NOT EXISTS dl_lines (
+      id TEXT PRIMARY KEY, cid TEXT NOT NULL, arc INTEGER, ord INTEGER NOT NULL DEFAULT 0,
+      name TEXT, tpl TEXT, from_id TEXT, from_n INTEGER, n INTEGER NOT NULL DEFAULT 0, at INTEGER, upd INTEGER,
+      data TEXT NOT NULL)`);
+    db.run("CREATE INDEX IF NOT EXISTS idx_dl_lines_cid ON dl_lines(cid, arc)");
+    db.run(`CREATE TABLE IF NOT EXISTS dl_msgs (
+      line_id TEXT NOT NULL, seq INTEGER NOT NULL, id TEXT, r TEXT, t TEXT, at INTEGER, data TEXT NOT NULL,
+      PRIMARY KEY (line_id, seq))`);
+    db.setSetting("dl:schema", 1);
+  }
+  const num = v => Number.isFinite(+v) ? +v : null;
+  function putLine(d, arc, ord, head, n) {
+    const w = d.world && typeof d.world === "object" ? d.world : {};
+    db.run(`INSERT INTO dl_lines(id, cid, arc, ord, name, tpl, from_id, from_n, n, at, upd, data) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET cid = excluded.cid, arc = excluded.arc, ord = excluded.ord, name = excluded.name, tpl = excluded.tpl,
+      from_id = excluded.from_id, from_n = excluded.from_n, n = excluded.n, at = excluded.at, upd = excluded.upd, data = excluded.data`,
+      d.id, String(d.cid), arc, ord, String(w.name ?? "").slice(0, 200), String(w.tpl ?? "").slice(0, 40),
+      d.from && typeof d.from.id === "string" ? d.from.id : null, d.from ? num(d.from.n) : null, n, num(d.at), num(d.upd), head);
+  }
+  function putMsg(id, seq, m, s) {
+    const o = m && typeof m === "object" ? m : {};
+    db.run("INSERT OR REPLACE INTO dl_msgs(line_id, seq, id, r, t, at, data) VALUES(?, ?, ?, ?, ?, ?, ?)",
+      id, seq, typeof o.id === "string" ? o.id : null, typeof o.r === "string" ? o.r : null, typeof o.t === "string" ? o.t : null, num(o.at), s);
+  }
+  // 快取：資料庫裡的每一條（字串形式），dl:rev 變了才重讀
+  function rows() {
+    const rev = db.getSetting("dl:rev", 0);
+    if (cache && cache.rev === rev) return cache;
+    const lines = new Map();
+    for (const r of db.all("SELECT id, arc, ord, data FROM dl_lines ORDER BY ord, id")) lines.set(r.id, { arc: r.arc == null ? null : Number(r.arc), ord: Number(r.ord), head: r.data, msgs: [] });
+    for (const m of db.all("SELECT line_id, seq, data FROM dl_msgs ORDER BY line_id, seq")) { const l = lines.get(m.line_id); if (l) l.msgs.push(m.data); }
+    cache = { rev, lines, meta: db.getSetting("dl:meta", null), ameta: db.getSetting("dl:ameta", null), str: {} };
+    return cache;
+  }
+  function bump(c) { const rev = (Number(db.getSetting("dl:rev", 0)) || 0) + 1; db.setSetting("dl:rev", rev); c.rev = rev; c.str = {}; }
+  // 給 YWDream 的字串：跟以前 localStorage 裡的格式一樣（{ v:1, dreams:[…], mem, other… }）；什麼都沒有＝null（像沒存過）
+  function text(side) {
+    const c = rows();
+    if (c.str[side] !== undefined) return c.str[side];
+    const meta = side === "live" ? c.meta : c.ameta, list = [];
+    for (const l of c.lines.values()) if ((l.arc == null) === (side === "live")) list.push(l);
+    let out = null;
+    if (meta || list.length) {
+      const m = meta && typeof meta === "object" ? { ...meta } : { v: 1 }, keep = Array.isArray(m.dlKeep) ? m.dlKeep : [];
+      delete m.dlKeep;
+      list.sort((a, b) => a.ord - b.ord);
+      const o = { v: m.v ?? 1, ...m };
+      o.dreams = list.map(l => { const d = JSON.parse(l.head); d.msgs = l.msgs.map(s => JSON.parse(s)); return d; }).concat(keep);
+      out = JSON.stringify(o);
+    }
+    return (c.str[side] = out);
+  }
+  function gone(ids) {
+    if (!ids.length) return;
+    const g = db.getSetting("dl:gone", []), have = new Set(g);
+    db.setSetting("dl:gone", g.concat(ids.filter(id => !have.has(id))).slice(-ywDlGoneMax));
+  }
+  function delLine(c, id) { db.run("DELETE FROM dl_msgs WHERE line_id = ?", id); db.run("DELETE FROM dl_lines WHERE id = ?", id); c.lines.delete(id); }
+  // 寫一邊（live＝我的夢、arc＝封存）：只改有變的那幾列；這一邊不在清單上的夢＝刪掉（記進 dl:gone）
+  function write(side, value) {
+    const o = value == null ? null : JSON.parse(value);
+    if (o != null && (typeof o !== "object" || Array.isArray(o))) throw new Error("夢境存檔的格式不對");
+    const c = rows(), list = o && Array.isArray(o.dreams) ? o.dreams : [], seen = new Set(), keep = [], at = now();
+    list.forEach(d => {
+      if (!ywDlOk(d) || seen.has(d.id)) { keep.push(d); return; }
+      seen.add(d.id);
+      const { msgs, ...h } = d, head = JSON.stringify(h), ms = msgs.map(m => JSON.stringify(m) ?? "null"), ord = seen.size - 1;
+      const cur = c.lines.get(d.id), arc = side === "arc" ? (num(d.arc) || (cur && cur.arc != null ? cur.arc : at)) : null;
+      if (!cur || cur.head !== head || cur.arc !== arc || cur.ord !== ord || cur.msgs.length !== ms.length) putLine(d, arc, ord, head, ms.length);
+      ms.forEach((s, i) => { if (!cur || cur.msgs[i] !== s) putMsg(d.id, i, msgs[i], s); });
+      if (cur && cur.msgs.length > ms.length) db.run("DELETE FROM dl_msgs WHERE line_id = ? AND seq >= ?", d.id, ms.length);
+      c.lines.set(d.id, { arc, ord, head, msgs: ms });
+    });
+    const drop = [];
+    for (const [id, l] of c.lines) if ((l.arc == null) === (side === "live") && !seen.has(id)) drop.push(id);
+    drop.forEach(id => delLine(c, id));
+    gone(drop);
+    let meta = null;
+    if (o) { meta = { ...o }; delete meta.dreams; if (keep.length) meta.dlKeep = keep; }
+    const mk = side === "live" ? "dl:meta" : "dl:ameta";
+    if (meta) db.setSetting(mk, meta); else db.run("DELETE FROM settings WHERE key = ?", mk);
+    if (side === "live") c.meta = meta; else c.ameta = meta;
+    bump(c);
+  }
+  function put(pairs) {
+    if (!writable()) throw new Error("帳號已切換或這個視窗不能寫入，請重新開啟夢境");
+    if (!tables()) throw new Error("夢境的資料表不在了");
+    try { db.tx(() => pairs.forEach(([k, v]) => write(k === ywDlKey ? "live" : "arc", v == null ? null : String(v)))); }
+    catch (e) { cache = null; throw e; }
+  }
+  const mine = k => k === ywDlKey || k === ywDlAKey;
+  // YWDream 用的 storage：只有夢境的兩個鍵在資料庫，其他照舊在 localStorage
+  const storage = {
+    getItem(k) { return mine(k) ? text(k === ywDlKey ? "live" : "arc") : ls().getItem(k); },
+    setItem(k, v) { if (mine(k)) put([[k, v]]); else ls().setItem(k, v); },
+    removeItem(k) { if (mine(k)) put([[k, null]]); else ls().removeItem(k); },
+    setPair(a, b) { if (mine(a[0]) && mine(b[0])) put([a, b]); else throw new Error("只能一起寫夢境的兩個鍵"); }   // 封存、拿回：兩邊在同一個交易
+  };
+  function count() {
+    const r = db.get("SELECT SUM(CASE WHEN arc IS NULL THEN 1 ELSE 0 END) AS lines, SUM(CASE WHEN arc IS NULL THEN 0 ELSE 1 END) AS arch FROM dl_lines") || {};
+    return { lines: Number(r.lines) || 0, arch: Number(r.arch) || 0, msgs: Number(db.get("SELECT COUNT(*) AS n FROM dl_msgs")?.n) || 0 };
+  }
+  // localStorage 那一份（搬家前的原檔）
+  function local() {
+    let L, m, a;
+    try { L = ls(); m = L.getItem(ywDlKey); a = L.getItem(ywDlAKey); } catch { return { read: false }; }
+    const pm = ywDlParse(m), pa = ywDlParse(a), ds = pm.ok && Array.isArray(pm.v?.dreams) ? pm.v.dreams : [], as = pa.ok && Array.isArray(pa.v?.dreams) ? pa.v.dreams : [];
+    const uniq = list => { const seen = new Set(); return list.filter(d => ywDlOk(d) && !seen.has(d.id) && seen.add(d.id)); }, ul = uniq(ds), ua = uniq(as);
+    return { read: true, has: m != null || a != null, main: m, arch: a, pm, pa, bytes: (m || "").length + (a || "").length,
+      lines: ul.length, archN: ua.length, msgs: ul.concat(ua).reduce((n, d) => n + d.msgs.length, 0), ds, as };
+  }
+  // 寫進去之後讀回來應該長這樣：合格的夢照原本的順序，讀不懂的項目（沒有 id 等）原樣接在後面
+  function expect(o) {
+    if (!o) return null;
+    const ok = [], keep = [], seen = new Set();
+    (Array.isArray(o.dreams) ? o.dreams : []).forEach(d => { if (ywDlOk(d) && !seen.has(d.id)) { seen.add(d.id); ok.push(d); } else keep.push(d); });
+    return { ...o, dreams: ok.concat(keep) };
+  }
+  // 第一次搬：在一個交易裡寫進去、讀回來核對；不一樣就整個退回（資料庫什麼都沒留下，localStorage 沒動）
+  function moveAll(L) {
+    if (tables() && Number(db.get("SELECT COUNT(*) AS n FROM dl_lines")?.n) > 0) {   // 表裡已經有夢、卻沒有搬移紀錄（例如舊備份）：不刪任何一列，當成搬過了、只把新的加進來
+      db.setSetting("dl:moved", { v: 1, at: now(), recovered: true, ...count() }); mc = null;
+      cache = null; mergeLocal(L); return;
+    }
+    const main = L.pm.v, arch = L.pa.v;
+    if (main != null && (typeof main !== "object" || main.v !== 1)) throw new Error(main && main.v > 1 ? "存檔是新版 App 寫的，這個版本不搬" : "存檔的格式不認得，先不搬");
+    if (arch != null && (typeof arch !== "object" || arch.v !== 1)) throw new Error("封存的夢的格式不認得，先不搬");
+    const t = now();
+    db.tx(() => {
+      schema();
+      cache = { rev: db.getSetting("dl:rev", 0), lines: new Map(), meta: null, ameta: null, str: {} };
+      let arcFix = arch;
+      if (arch && main && Array.isArray(arch.dreams)) {   // 封存跟「我的夢」有同一個 id（很舊的存檔）：封存的那份換一個 id，兩份都留
+        const ids = new Set((Array.isArray(main.dreams) ? main.dreams : []).filter(ywDlOk).map(d => d.id));
+        arcFix = { ...arch, dreams: arch.dreams.map(d => ywDlOk(d) && ids.has(d.id) ? { ...d, id: d.id + "~arc" } : d) };
+      }
+      if (main) write("live", JSON.stringify(main));
+      if (arcFix) write("arc", JSON.stringify(arcFix));
+      cache = null;
+      const backLive = ywDlParse(text("live")).v, backArc = ywDlParse(text("arc")).v, n = count(), src = local();
+      const wantLive = expect(main), wantArc = expect(arcFix);
+      if (n.lines !== src.lines || n.arch !== src.archN || n.msgs !== src.msgs) throw new Error(`核對條數不一樣（存檔 ${src.lines}＋${src.archN} 條、${src.msgs} 句，資料庫 ${n.lines}＋${n.arch} 條、${n.msgs} 句）`);
+      if (!ywDlSame(backLive, wantLive) || !ywDlSame(backArc, wantArc)) throw new Error("核對內容不一樣");
+      db.setSetting("dl:moved", { v: 1, at: t, lines: n.lines, arch: n.arch, msgs: n.msgs, bytes: src.bytes }); mc = null;
+    });
+    cache = null;
+  }
+  // 已經搬過：localStorage 裡有、資料庫沒有、也不是刪掉的 → 加進來（不改、不刪資料庫裡任何一條）
+  function addNew(list, arc, have, gn, c) {
+    let n = 0, ord = c.lines.size;
+    for (const d of list) {
+      if (!ywDlOk(d) || have.has(d.id) || gn.has(d.id)) continue;
+      have.add(d.id);
+      const { msgs, ...h } = d, head = JSON.stringify(h), ms = msgs.map(m => JSON.stringify(m) ?? "null"), a = arc ? (num(d.arc) || now()) : null;
+      putLine(d, a, ord, head, ms.length); ms.forEach((s, i) => putMsg(d.id, i, msgs[i], s));
+      c.lines.set(d.id, { arc: a, ord: ord++, head, msgs: ms }); n++;
+    }
+    return n;
+  }
+  function mergeLocal(L) {
+    if (!L.read || !L.has || !L.pm.ok || !L.pa.ok || (L.pm.v && L.pm.v.v !== 1)) return 0;
+    const have = new Set(db.all("SELECT id FROM dl_lines").map(r => r.id)), gn = new Set(db.getSetting("dl:gone", []));
+    if (!L.ds.concat(L.as).some(d => ywDlOk(d) && !have.has(d.id) && !gn.has(d.id))) return 0;
+    let n = 0;
+    db.tx(() => {
+      const c = rows();
+      n = addNew(L.ds, false, have, gn, c) + addNew(L.as, true, have, gn, c);
+      const st = db.getSetting("dl:moved", {});
+      db.setSetting("dl:moved", { ...st, added: (st.added || 0) + n, addedAt: now() }); mc = null;
+      bump(c);
+    });
+    return n;
+  }
+  // 確定夢在哪裡：第一次呼叫時搬（或把新的加進來）；force＝使用者按「再試一次／搬到資料庫」
+  function ensure(force) {
+    if (tried && !force) return moved() ? "db" : "ls";
+    tried = true; err = ""; mc = null;
+    if (!writable()) { err = "這個視窗現在不能寫入資料庫（可能帳號剛切換，或另一個視窗正在用），先不搬"; return moved() ? "db" : "ls"; }
+    let stay = false;
+    try { stay = ls().getItem(ywDlStay) === "1"; } catch { stay = false; }
+    const L = local();
+    if (moved()) {
+      try { if (L.read) mergeLocal(L); } catch (e) { cache = null; err = "把這台瀏覽器裡新的夢加進資料庫沒有成功：" + String(e?.message || e).slice(0, 120); }
+      return "db";
+    }
+    if (stay && !force) return "ls";   // 搬回 localStorage 了（rollback）：使用者再按「搬到資料庫」才搬
+    if (!L.read) { err = "讀不到這台瀏覽器裡的夢境存檔（可能是無痕模式或關掉了網站資料）"; return "ls"; }
+    if (!L.pm.ok) { err = "這台瀏覽器裡的夢境存檔讀不懂（JSON 壞了），先照舊用它、不搬"; return "ls"; }
+    if (!L.pa.ok) { err = "封存的夢讀不懂（JSON 壞了），先照舊用 localStorage、不搬"; return "ls"; }
+    try {
+      moveAll(L); mc = null;
+      if (stay) try { ls().removeItem(ywDlStay); } catch { /* 下次照樣用資料庫：dl:moved 已經記好了 */ }
+      return "db";
+    } catch (e) {
+      cache = null;
+      err = "搬到資料庫沒有成功：" + String(e?.message || e).slice(0, 160);
+      return "ls";
+    }
+  }
+  function where() { return tried ? (moved() ? "db" : "ls") : ensure(false); }
+  // 只看、不搬（雲端存檔用：問一下不能改到資料庫，不然剛同步完又變成「有變更」）
+  function peek() { return moved() ? "db" : "ls"; }
+  // 給畫面的狀態（不含任何內容）
+  function info() {
+    const w = where(), st = moved(), L = local();
+    let stay = false; try { stay = ls().getItem(ywDlStay) === "1"; } catch { stay = false; }
+    return { where: w, err, moved: st, stay, db: w === "db" ? count() : null,
+      local: L.read ? (L.has ? { lines: L.lines, arch: L.archN, msgs: L.msgs, bytes: L.bytes, ok: L.pm.ok && L.pa.ok } : null) : { read: false } };
+  }
+  // 使用者確認後：移除 localStorage 裡搬家前的那一份。先再核對一次：那裡的每一條都在資料庫（或是你之後刪掉的）
+  function dropLocal() {
+    if (where() !== "db") return { ok: false, error: "ls" };
+    if (!writable()) return { ok: false, error: "write" };
+    const L = local();
+    if (!L.read) return { ok: false, error: "read" };
+    if (!L.has) return { ok: true, removed: 0 };
+    if (!L.pm.ok || !L.pa.ok) return { ok: false, error: "parse" };
+    if ((L.pm.v && L.pm.v.v !== 1) || (L.pa.v && L.pa.v.v !== 1)) return { ok: false, error: "newer" };
+    const have = new Set(db.all("SELECT id FROM dl_lines").map(r => r.id)), gn = new Set(db.getSetting("dl:gone", []));
+    const missing = L.ds.concat(L.as).filter(d => ywDlOk(d) && !have.has(d.id) && !gn.has(d.id)).length;   // 讀不懂的項目搬的時候原樣留在 dl:meta 裡了
+    if (missing) return { ok: false, error: "missing", missing };
+    try { const S = ls(); S.removeItem(ywDlKey); S.removeItem(ywDlAKey); } catch (e) { return { ok: false, error: "write" }; }
+    db.setSetting("dl:moved", { ...moved(), dropped: now() }); mc = null;
+    return { ok: true, removed: L.lines + L.archN };
+  }
+  // 回滾：資料庫 → localStorage，讀回來核對一樣，才 DROP 兩張表。任何一步失敗：localStorage 還原成原本的、資料庫不動
+  function rollback() {
+    if (!tables()) return { ok: true, none: true };
+    if (!writable()) return { ok: false, error: "write" };
+    const live = text("live"), arch = text("arc"), n = count();
+    let S, before, after;
+    try { S = ls(); before = { main: S.getItem(ywDlKey), arch: S.getItem(ywDlAKey), bak: S.getItem(ywDlBak) }; } catch { return { ok: false, error: "read" }; }
+    const restore = () => { try { for (const [k, v] of [[ywDlKey, before.main], [ywDlAKey, before.arch], [ywDlBak, before.bak]]) v == null ? S.removeItem(k) : S.setItem(k, v); } catch { /* 盡量 */ } };
+    try {
+      if ((before.main != null && before.main !== live) || (before.arch != null && before.arch !== arch)) {   // 原本那裡有不一樣的（搬家前的原檔）：另存，不蓋掉
+        const old = ywDlParse(before.bak).v, list = old && Array.isArray(old.list) ? old.list : [];
+        S.setItem(ywDlBak, JSON.stringify({ v: 1, list: list.concat([{ at: now(), main: before.main, archive: before.arch }]) }));
+      }
+      if (live == null) S.removeItem(ywDlKey); else S.setItem(ywDlKey, live);
+      if (arch == null) S.removeItem(ywDlAKey); else S.setItem(ywDlAKey, arch);
+      after = { main: S.getItem(ywDlKey), arch: S.getItem(ywDlAKey) };
+    } catch (e) {
+      restore();
+      return { ok: false, error: /quota/i.test(String(e?.name) + String(e?.message)) ? "quota" : "write", message: String(e?.message || e).slice(0, 120) };
+    }
+    if (after.main !== live || after.arch !== arch) { restore(); return { ok: false, error: "verify" }; }
+    try {
+      db.tx(() => {
+        db.run("DROP TABLE IF EXISTS dl_msgs");
+        db.run("DROP TABLE IF EXISTS dl_lines");
+        db.run("DELETE FROM settings WHERE key LIKE 'dl:%'");
+      });
+    } catch (e) { return { ok: false, error: "drop", message: String(e?.message || e).slice(0, 120), copied: true }; }   // localStorage 已經有完整的一份；表還在，下次再回滾一次
+    try { S.setItem(ywDlStay, "1"); } catch { /* 沒記到＝下次打開會再搬一次（不會丟東西） */ }
+    cache = null; err = ""; mc = null;
+    return { ok: true, lines: n.lines, arch: n.arch, msgs: n.msgs };
+  }
+  // 匯入：夢境的「匯出 JSON」（{ app:'warmth.dream', dreams, archive }）或「匯出我的資料」（/api/export 的 dl_lines、dl_msgs）。
+  // 只加資料庫沒有的 id，已經有的那條不動（回 skipped）；你刪過的也會加回來（是你自己選的檔案）
+  function importData(p) {
+    if (where() !== "db") return { ok: false, error: "ls" };
+    if (!writable()) return { ok: false, error: "write" };
+    let live = [], arc = [];
+    if (p && p.app === "warmth.dream" && Array.isArray(p.dreams)) { live = p.dreams; arc = Array.isArray(p.archive) ? p.archive : []; }
+    else if (p && Array.isArray(p.dl_lines) && Array.isArray(p.dl_msgs)) {
+      const by = new Map();
+      for (const m of p.dl_msgs) if (m && typeof m.line_id === "string") (by.get(m.line_id) || by.set(m.line_id, []).get(m.line_id)).push(m);
+      for (const r of [...p.dl_lines].sort((a, b) => (+a?.ord || 0) - (+b?.ord || 0))) {
+        const h = ywDlParse(r?.data).v;
+        if (!h || typeof h !== "object" || typeof r.id !== "string") continue;
+        const d = { ...h, id: r.id, msgs: (by.get(r.id) || []).sort((a, b) => a.seq - b.seq).map(m => ywDlParse(m.data).v) };
+        (r.arc == null ? live : arc).push(r.arc == null ? d : { ...d, arc: num(r.arc) || d.arc });
+      }
+    } else return { ok: false, error: "format" };
+    const all = live.concat(arc), bad = all.filter(d => !ywDlOk(d)).length;
+    const have = new Set(db.all("SELECT id FROM dl_lines").map(r => r.id)), skipped = all.filter(d => ywDlOk(d) && have.has(d.id)).length;
+    let added = 0;
+    try {
+      db.tx(() => {
+        const c = rows(), none = new Set();
+        added = addNew(live, false, have, none, c) + addNew(arc, true, have, none, c);
+        if (added) { const ids = new Set(all.filter(ywDlOk).map(d => d.id)); db.setSetting("dl:gone", db.getSetting("dl:gone", []).filter(id => !ids.has(id))); bump(c); }
+      });
+    } catch (e) { cache = null; return { ok: false, error: "write", message: String(e?.message || e).slice(0, 120) }; }
+    return { ok: true, added, skipped, bad };
+  }
+  function exportRows() {
+    return tables() ? { dl_lines: db.all("SELECT * FROM dl_lines ORDER BY arc IS NOT NULL, ord"), dl_msgs: db.all("SELECT * FROM dl_msgs ORDER BY line_id, seq") } : {};
+  }
+  return { v: 1, KEY: ywDlKey, AKEY: ywDlAKey, storage, where, peek, ensure, move: () => ensure(true), info, dropLocal, rollback, importData, exportRows };
+}
+const ywDreamStores = new WeakMap();
+function ywDreamDB(A) {
+  let s = ywDreamStores.get(A);
+  if (!s) ywDreamStores.set(A, s = ywDreamStore(A));
+  return s;
+}
+
 function zUA(e) {
   const ywAvatarPending=new Map(), saveDevice=ywDeviceEditor(e.ctx);
   const { ctx: A, tts: t } = e, i = new wU(), s = Xs.join(A.cfg.dataDir, "uploads"), a = A.cfg.appPassword ? Lo.createHash("sha256").update(`yuwen|${A.cfg.appPassword}`).digest("hex") : "", r = (c, E) => !zA(A.db, c) || ba(A, c, E) ? null : mQ(E, GZ(A, c).track), g = A.data.dressup.frames.map((c) => c.id), I = (c) => {
@@ -50957,6 +51427,19 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       return c.json({ ...out, error: String(err?.message || "世界書檢索失敗") }, 500);
     }
   }),
+  // 夢境的存檔（dl_lines、dl_msgs，見 ywDreamStore）：狀態、再試一次搬、匯入、回滾。夢境畫面直接用外殼的 YWDreamDB，這幾條給測試和手動維護用。
+  i.get("/api/dream/store", c => c.json(ywDreamDB(A).info())),
+  i.post("/api/dream/move", c => { const S = ywDreamDB(A), w = S.move(); return c.json({ ok: w === "db", ...S.info() }, w === "db" ? 200 : 409); }),
+  i.post("/api/dream/import", async c => {
+    const r = ywDreamDB(A).importData(await c.req.json().catch(() => null));
+    return c.json(r, r.ok ? 200 : r.error === "ls" ? 409 : 400);
+  }),
+  i.post("/api/dream/rollback", async c => {
+    const q = await c.req.json().catch(() => null) || {};
+    if (q.confirm !== "搬回") return c.json({ error: "請帶 confirm:「搬回」確認：會把資料庫裡的夢寫回 localStorage，再刪掉 dl_lines、dl_msgs" }, 400);
+    const r = ywDreamDB(A).rollback();
+    return c.json(r, r.ok ? 200 : 500);
+  }),
   i.put("/api/world-studio", async c => {
     const data = await c.req.json();
     if (!Array.isArray(data?.books) || data.books.some(b => !Array.isArray(b?.entries)) || JSON.stringify(data).length > 8000000)
@@ -51007,6 +51490,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     for (const d of ["characters", "relations", "conversations", "messages", "turns", "memories", "rules", "unresolved", "plans", "posts", "comments", "journal", "stickers", "period_logs", "trackers", "wallet_tx", "collection", "relationship", "char_state", "inner_state", "footprints", "user_facts", "lore", "stickers_ai", "ai_photos", "letters", "quotes", "npc_state"]) E[d] = A.db.all(`SELECT * FROM ${d}`);   // footprints：TA 的足跡（生命檔案的「經歷」，2026-12-17 起一起匯出）
     for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) (d.startsWith("neon_") || d.startsWith("social_") || d.startsWith("couple_") || d.startsWith("an_") || d.startsWith("angel_")) && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
     E.sticker_cats = A.db.all("SELECT * FROM sticker_cats");
+    Object.assign(E, ywDreamDB(A).exportRows());   // 夢境（dl_lines、dl_msgs）：不符合上面的前綴，要自己帶；還沒搬進資料庫的夢在 localStorage，用夢境的「匯出 JSON」
     return E.user = ot(A.db), c.header("content-disposition", `attachment; filename="yuwen-export-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json"`), c.json(E);
   }), i.get("/api/events", (c) => cGA(c, async (E) => {
     const d = [];
@@ -59811,7 +60295,8 @@ function BKA() {
   window.WarmthFavorites?.watchMessages(e.ctx, ZoA);
   globalThis.YWMomentsFeed = window.WarmthMomentsFeed.install(e.ctx, G1, writeAngelBackupTable,
     id => !!ywMomentAuthor(e.ctx,id));
-  globalThis.YWVecMemApp = e.ctx, globalThis.YWVecMem?.attach?.(e.ctx);   // 向量記憶（os/vecmem.js）：新訊息自動建索引、讀記憶表與 AI 設定
+  globalThis.YWVecMemApp = e.ctx, globalThis.YWVecMem?.attach?.(e.ctx);
+  globalThis.YWDreamDB = ywDreamDB(e.ctx);   // 夢境的存檔（os/dream-store.js 讀寫這個身分的 dl_lines、dl_msgs；見 ywDreamStore）   // 向量記憶（os/vecmem.js）：新訊息自動建索引、讀記憶表與 AI 設定
   A.route("/", zUA(e)), lKA(A, IF.dataDir), uKA(), e.scheduler.start(5e3), moA(), OIA.createRoot(document.getElementById("root")).render(M.createElement(M.StrictMode, null, M.createElement(TWA)));
 }
 function wG(e) {

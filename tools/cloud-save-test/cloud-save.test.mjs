@@ -52,6 +52,96 @@ function make(init, failSet = () => false) {
 const J = JSON.stringify;
 const P = (s) => JSON.parse(s);
 
+{
+  const key='warmth.workspace.v1', bak=key+'.bak';
+  const pin={type:'todo',ref:'one',at:123}, second={type:'note',ref:'two',at:456};
+  const source={v:1,pins:[{...pin,private:'foreign pin'},second],scratch:'foreign memo',
+    layout:{hidden:['files']},unknown:{text:'foreign field'},updatedAt:789};
+  const sourceExtras={[bak]:'foreign backup',[key+'.draft']:'foreign draft','warmth.workspace.v2':'future',
+    ['acct:u-other:'+key]:'other account',['idn:other:'+key]:'other profile'};
+  const legacy={[key]:J(source),...sourceExtras};
+  const a=make(legacy);
+  const portable={[key]:J({v:1,pins:[pin,second]})};
+  assert.deepEqual({...a.lsExport()},portable);
+  a.store.set(key,J({...source,scratch:'edit',updatedAt:999,layout:{hidden:[]}}));
+  assert.deepEqual({...a.lsExport()},portable);
+  const own={v:1,pins:[{...pin,at:44,private:'local only'}],scratch:'local memo',
+    layout:{hidden:['mood']},unknown:{text:'local field'},updatedAt:100};
+  const b=make({[key]:J(own),[bak]:'my backup'});
+  const undo=b.lsApply(legacy);
+  const merged={...own,pins:[{...pin,private:'local only'},second]};
+  assert.deepEqual(P(b.store.get(key)),merged);
+  assert.deepEqual({...b.lsExport()},portable);
+  assert.equal(b.store.get(bak),'my backup');
+  assert.equal(b.store.size,2);
+  undo();
+  assert.equal(b.store.get(key),J(own));
+  b.lsApply({});
+  assert.equal(b.store.get(key),J(own));
+  const scratchOnly={[key]:J({...source,pins:[]})};
+  assert.deepEqual({...make(scratchOnly).lsExport()},{});
+  b.lsApply(scratchOnly);
+  assert.equal(b.store.get(key),J(own));
+  const cleared={[key]:J({v:1,pins:[]})};
+  b.lsApply(cleared);
+  assert.deepEqual(P(b.store.get(key)),{...own,pins:[],pinsCleared:true});
+  assert.deepEqual({...b.lsExport()},cleared);
+  const roll=b.lsApply(portable);
+  assert.equal(P(b.store.get(key)).pinsCleared,undefined);
+  b.store.set(key,J({...P(b.store.get(key)),scratch:'local change'}));
+  roll();
+  assert.deepEqual(P(b.store.get(key)),{...own,pins:[],pinsCleared:true,scratch:'local change'});
+  console.log('✓ 首次只寫隨手記或隱藏區塊不會清空別台的釘選，主動取消最後一項可以同步');
+  const fresh=make({});
+  fresh.lsApply(legacy);
+  assert.equal(fresh.store.size,1);
+  assert.deepEqual(P(fresh.store.get(key)),{v:1,pins:[pin,second],scratch:'',layout:{hidden:[]},updatedAt:0});
+  console.log('✓ 工作空間只同步釘選。舊資料的隨手記、排版、備份與額外欄位不進入另一台裝置');
+
+  const broken=['{bad','null',J({...source,v:2}),J({v:1}),J({v:1,pins:[null]}),
+    J({v:1,pins:[pin,pin]}),J({v:1,pins:[{...pin,ref:52}]}),J({v:1,pins:[{...pin,type:'other'}]}),
+    J({v:1,pins:Array.from({length:25},(_,i)=>({...pin,ref:String(i)}))})];
+  for(const value of broken){
+    const local=make({[key]:value,[bak]:'earlier'});
+    assert.deepEqual({...local.lsExport()},{});
+    local.lsApply(legacy);
+    assert.equal(local.store.get(key),value);
+    assert.equal(local.store.get(bak),'earlier');
+    const peer=make({[key]:J(own)});
+    peer.lsApply({[key]:value});
+    assert.equal(peer.store.get(key),J(own));
+  }
+  const alias=make({[key]:J({v:1,pins:[{...pin,at:'not a time'}]})});
+  assert.deepEqual(P(alias.lsExport()[key]),{v:1,pins:[{type:pin.type,ref:pin.ref}]});
+  console.log('✓ 損壞、未支援、重複或超量釘選不覆蓋本機存檔，釘選時間只能是數字');
+
+  for(const initial of [undefined,J(own)]){
+    const device=make(initial?{[key]:initial}:{});
+    const rollback=device.lsApply({[key]:J({v:1,pins:[second]})});
+    const newer={...P(device.store.get(key)),scratch:'edited during restore',layout:{hidden:['todos']}};
+    device.store.set(key,J(newer));
+    rollback();
+    assert.deepEqual(P(device.store.get(key)),{...newer,pins:initial?own.pins:[]});
+  }
+  for(const current of [null,'{bad',J({...own,pins:[second]})]){
+    const device=make({[key]:J(own)});
+    const rollback=device.lsApply(legacy);
+    if(current===null) device.store.delete(key); else device.store.set(key,current);
+    rollback();
+    assert.equal(device.store.get(key)??null,current);
+  }
+  const fault=make({'warmth.theme':'original',[key]:J(own)});
+  const retry=fault.lsApply({'warmth.theme':'incoming',...portable});
+  const get=fault.localStorage.getItem;
+  fault.localStorage.getItem=k=>{ if(k===key)throw Error('read failed'); return get(k); };
+  assert.throws(retry,e=>e.code==='SAVE_LOCAL');
+  assert.equal(fault.store.get('warmth.theme'),'original');
+  const quota=make({[key]:J(own)},k=>k==='warmth.theme');
+  assert.throws(()=>quota.lsApply({...legacy,'warmth.theme':'test'}));
+  assert.equal(quota.store.get(key),J(own));
+  console.log('✓ 還原中斷會撤回剛套用的釘選，保留期間新增的隨手記、排版和其他分頁的釘選變更');
+}
+
 // 這台：填過金鑰的設定＋一般設定＋共用的登入狀態
 const SECRETS = ['sk-mcp-AAA', 'AIzaFAKEocrKEY', 'music-secret-0123456789', 'ncm-pass-XYZ', 'sk-mcp-BBB', 'sing-pass-0123456789'];
 const mine = {

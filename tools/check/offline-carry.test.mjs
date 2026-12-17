@@ -1,0 +1,87 @@
+// Release checks must not change the checkout. Run the real generator on a
+// temporary copy of the small public files and verify both check/write modes.
+import assert from 'node:assert/strict';
+import {copyFile,mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
+import {dirname,join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+const root=new URL('../../',import.meta.url);
+const temp=await mkdtemp(join(tmpdir(),'warmth-carry-'));
+const script='tools/check/offline-carry.mjs';
+const worker=join(temp,'sw.js');
+const doc=join(temp,'index.html');
+const run=(args=[],failure=null)=>{
+  const p=spawnSync(process.execPath,[join(temp,script),...args],{encoding:'utf8',timeout:30000});
+  assert.ifError(p.error);
+  assert.equal(p.signal,null);
+  if(failure){
+    assert.notEqual(p.status,0,'expected failure '+failure);
+    assert.match(p.stderr,failure);
+  }else assert.equal(p.status,0,p.stderr);
+};
+const read=()=>readFile(worker,'utf8');
+const rows=(src,label,marker)=>JSON.parse(src.split('const '+label+' = ')[1].split('; // '+marker)[0]);
+const sha=buffer=>createHash('sha256').update(buffer).digest('hex');
+try{
+  const source=await readFile(new URL('sw.js',root),'utf8');
+  const header=await readFile(new URL('index.html',root),'utf8');
+  const build=source.match(/^const VERSION = "([^"]+)"/m)[1];
+  const files=[...rows(source,'PUBLIC_COPIES','public copies'),...rows(source,'STARTUP_COPIES','startup copies')];
+  for(const path of [script,'sw.js','index.html',...files.map(row=>row[0])]){
+    assert.match(path,/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/);
+    assert.ok(!path.includes('..'));
+    const dest=join(temp,path);
+    await mkdir(dirname(dest),{recursive:true});
+    await copyFile(new URL(path,root),dest);
+  }
+  run();
+  assert.equal(await read(),source);
+  run(['--write']);
+  assert.equal(await read(),source);
+  console.log('✓ active file lists reproduce the worker, even from another working directory');
+
+  run(['--refresh'],/usage:/);
+  await writeFile(doc,header.replace('content="'+build+'"','content="other"'));
+  run(['--write'],/Check the build/);
+  assert.equal(await read(),source);
+  await writeFile(doc,header);
+  console.log('✓ invalid invocation and inconsistent release do not modify files');
+
+  const next='fixture-next';
+  const previous=source.replace('const VERSION = "'+build+'"','const VERSION = "'+next+'"');
+  await writeFile(doc,header.replace('content="'+build+'"','content="'+next+'"'));
+  await writeFile(worker,previous);
+  run([],/Optional offline assets changed/);
+  assert.equal(await read(),previous);
+  run(['--write']);
+  const updated=await read();
+  assert.equal(updated,previous.replace('const STARTUP_VERSION = "'+build+'"','const STARTUP_VERSION = "'+next+'"'));
+  run();
+  console.log('✓ a new release requires an explicit snapshot update');
+
+  const name='yw-voice-out.js';
+  const path=join(temp,name);
+  const changed=await readFile(path);
+  changed[0]^=1;
+  await writeFile(path,changed);
+  run([],/Optional offline assets changed/);
+  assert.equal(await read(),updated);
+  run(['--write']);
+  const replaced=await read();
+  const old=files.find(row=>row[0]===name)[2];
+  assert.notEqual(old,sha(changed));
+  assert.equal(replaced,updated.replace(old,sha(changed)));
+  run();
+  console.log('✓ same-length change invalidates only that digest');
+
+  await writeFile(path,Buffer.alloc(256*1024+1));
+  run(['--write'],/yw-voice-out\.js/);
+  assert.equal(await read(),replaced);
+  await rm(path);
+  run(['--write'],/ENOENT/);
+  assert.equal(await read(),replaced);
+  console.log('✓ oversized and missing files do not leave partial output');
+}finally{
+  await rm(temp,{recursive:true,force:true});
+}

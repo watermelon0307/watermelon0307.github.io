@@ -1,0 +1,176 @@
+// Real Cache Storage, HTTP 304s and worker restarts. Synthetic public
+// resources on loopback only. Do not execute any application or model calls.
+import assert from 'node:assert/strict';
+import {readFile,writeFile} from 'node:fs/promises';
+import {localBrowser} from './browser-fixture.mjs';
+const reference=process.env.WARM_REFERENCE;
+const source=await readFile(reference || new URL('../../sw.js',import.meta.url),'utf8');
+const build=source.match(/const VERSION = "([^"]+)"/)[1];
+const shell='yw-shell-'+build, key='os/chat-real.js',removed='os/chat-forms.css';
+// Observe the promise registered by the production listener, without
+// replacing the preload list, clearing its timers or changing its code.
+const worker=source+`
+const instance=crypto.randomUUID();
+self.addEventListener('message',event=>{
+  if (!event.ports[0]) return;
+  event.waitUntil(Promise.resolve(warming).then(()=>event.ports[0].postMessage({instance,assets:WARM_LIST.length})));
+});
+`;
+const next='next-build';
+let stage='setup',version=1,upgrade=false;
+const calls=[],errors=[];
+const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWorkers:'allow',
+  async serve(req,res,path,type){
+    if(path==='probe.html'){
+      res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end('<!doctype html><title>Local preload</title>');
+      return true;
+    }
+    if(path==='sw.js'){
+      res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-cache'}).end(upgrade ? worker.replace('const VERSION = "'+build+'"','const VERSION = "'+next+'"') : worker);
+      return true;
+    }
+    const root=path==='index.html' && upgrade;
+    const rev=root?3:path===key?version:1;
+    const tag='"synthetic-'+rev+'"';
+    const changed=req.headers['if-none-match']!==tag;
+    const status=changed?200:304;
+    const body=changed?(root?'<meta name="yw-build" content="'+next+'"/>':'/* synthetic version '+rev+' */'):'';
+    if(path!=='favicon.ico')calls.push({stage,status,path,bytes:body.length});
+    const headers={'Content-Type':type,'Cache-Control':'no-cache',ETag:tag,
+      'Date':new Date(Date.now()-4*3600000).toUTCString()};
+    res.writeHead(status,headers).end(body);
+    return true;
+  }
+});
+page.on('pageerror',error=>errors.push(error.message));
+const report={build,browser:browser.version(),reference:!!reference,stages:{},errors};
+const note=()=>{
+  const rows=calls.filter(r=>r.stage===stage);
+  const row={requests:rows.length,unchanged:rows.filter(r=>r.status===304).length,bytes:rows.reduce((sum,r)=>sum+r.bytes,0)};
+  report.stages[stage]=row;
+  console.log(stage,JSON.stringify(row));
+  return row;
+};
+async function run(name){
+  stage=name;
+  const result=await page.evaluate(()=>new Promise((resolve,reject)=>{
+    const channel=new MessageChannel();
+    const timer=setTimeout(()=>reject(Error('background message timed out')),90000);
+    channel.port1.onmessage=event=>{clearTimeout(timer);channel.port1.close();resolve(event.data);};
+    navigator.serviceWorker.controller.postMessage({type:'yw-warm'},[channel.port2]);
+  }));
+  return {...result,...note()};
+}
+try{
+  await page.goto(base+'/probe.html');
+  await page.evaluate(async()=>{
+    await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});
+    await navigator.serviceWorker.ready;
+  });
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  const session=await context.newCDPSession(page);
+  await session.send('ServiceWorker.enable');
+  await page.evaluate(async shell=>{
+    await (await caches.open(shell)).delete('/offline.html');
+  },shell);
+  const initial=await run('seed');
+  const n=initial.assets;
+  assert.ok(n>100);
+  assert.equal(initial.requests,n);
+  assert.equal(initial.unchanged,0);
+  const first=await run('validate');
+  assert.equal(first.requests,n);
+  assert.equal(first.unchanged,n);
+  assert.equal(first.bytes,0);
+  const same=await run('sameWorker');
+  if(!reference){
+    const meta=await page.evaluate(async()=>{
+      const name=(await caches.keys()).find(key=>key.startsWith('yw-checked-v1:'));
+      const metadata=await caches.open(name);
+      const entries=await metadata.keys();
+      const doc=await (await metadata.match(entries[0])).text();
+      return {count:entries.length,bytes:new TextEncoder().encode(doc).length,
+        items:JSON.parse(doc).items.filter(Boolean).length,
+        exposed:/synthetic|127\.0\.0\.1|chat-real|\/os\//.test(doc)};
+    });
+    assert.equal(meta.count,1);
+    assert.ok(meta.bytes>0 && meta.bytes<=n*96);
+    assert.equal(meta.items,n);
+    assert.equal(meta.exposed,false);
+    report.meta=meta;
+  }
+  await session.send('ServiceWorker.stopAllWorkers');
+  const again=await run('restarted');
+  assert.notEqual(again.instance,same.instance);
+  report.restarted=true;
+  assert.equal(same.requests,reference?n:0);
+  assert.equal(again.requests,reference?n:0);
+  // A foreground fetch must see a changed server representation immediately.
+  stage='foreground';
+  version=2;
+  const text=await page.evaluate(async key=>(await fetch('/'+key,{cache:'no-cache'})).text(),key);
+  assert.equal(text,'/* synthetic version 2 */');
+  assert.equal(note().requests,1);
+  await page.waitForFunction(async({shell,key})=>(await (await caches.open(shell)).match('/'+key))?.headers.get('etag')==='"synthetic-2"',{shell,key});
+  const edited=await run('changed');
+  assert.equal(edited.requests,reference?n:1);
+  assert.equal(edited.unchanged,edited.requests);
+  assert.ok(calls.some(r=>r.stage==='changed' && r.path===key));
+  assert.equal(await page.evaluate(async({shell,removed})=>(await caches.open(shell)).delete('/'+removed),{shell,removed}),true);
+  const missing=await run('evicted');
+  assert.equal(missing.requests,reference?n:1);
+  assert.equal(missing.requests-missing.unchanged,1);
+  assert.ok(calls.some(r=>r.stage==='evicted' && r.path===removed && r.status===200));
+  const restored=await run('restored');
+  assert.equal(restored.requests,reference?n:1);
+  assert.equal(restored.unchanged,restored.requests);
+  const stable=await run('stable');
+  assert.equal(stable.requests,reference?n:0);
+  report.assets=n;
+  report.entries=await page.evaluate(async shell=>(await (await caches.open(shell)).keys()).length,shell);
+  assert.equal(report.entries,n);
+  // Install a new worker. Each previously downloaded shell resource must
+  // earn its own fresh validation. The very next warm-up should not repeat it.
+  stage='install';
+  upgrade=true;
+  await page.evaluate(async()=>{
+    const previous=navigator.serviceWorker.controller;
+    const registration=await navigator.serviceWorker.ready;
+    const changed=new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error('worker activation timeout')),70000);
+      navigator.serviceWorker.addEventListener('controllerchange',()=>{
+        clearTimeout(timer);
+        if(navigator.serviceWorker.controller===previous)reject(Error('worker did not change'));
+        else resolve();
+      },{once:true});
+    });
+    await registration.update();
+    await changed;
+  });
+  const install=note();
+  assert.ok(install.unchanged>100);
+  assert.ok(calls.some(r=>r.stage==='install' && r.path===key && r.status===304));
+  const post=await run('afterUpgrade');
+  assert.notEqual(post.instance,stable.instance);
+  const touched=new Set(calls.filter(r=>r.stage==='install' && r.status===304).map(r=>r.path));
+  report.repeated=calls.filter(r=>r.stage==='afterUpgrade' && touched.has(r.path)).length;
+  if(reference) {
+    assert.equal(post.requests,n);
+    assert.equal(report.repeated,install.unchanged);
+  } else {
+    assert.equal(report.repeated,0);
+    assert.equal(post.requests,n-install.unchanged);
+  }
+  await context.setOffline(true);
+  const offline=await run('offline');
+  assert.equal(offline.requests,0);
+  report.latest=await page.evaluate(async key=>(await fetch('/'+key)).text(),key);
+  assert.equal(report.latest,'/* synthetic version 2 */');
+  assert.deepEqual(errors,[]);
+  console.log('✓ background validation, restart, replacement, eviction and offline reading');
+}finally{
+  await browser.close();
+  srv.closeAllConnections();
+  srv.close();
+  if(process.env.WARM_OUT)await writeFile(process.env.WARM_OUT,JSON.stringify(report,null,2)+'\n');
+}

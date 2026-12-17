@@ -11,7 +11,11 @@ from zipfile import ZipFile
 
 WEB = Path(__file__).resolve().parent.parent / 'www'
 PREFIX = {'.apk': 'assets/public/', '.aab': 'base/assets/public/', '.ipa': 'Payload/App.app/public/'}
-REQUIRED = {
+# Dynamic pages have no references in index.html. Check the same list before
+# copying and when checking the resulting archive, even if both omit a file.
+OFFLINE_GROUPS = json.loads(Path(__file__).with_name('offline-assets.json').read_text(encoding='utf-8'))
+OFFLINE_ASSETS = {name for group in OFFLINE_GROUPS.values() for name in group}
+REQUIRED = OFFLINE_ASSETS | {
     'index.html', 'index.app.js', 'sw.js',
     'vendor/tesseract/lang/chi_tra.traineddata.gz',
     'vendor/tesseract/lang/eng.traineddata.gz',
@@ -90,7 +94,15 @@ def entry_assets(web):
 
 
 def check_sources(files, startup, source):
-    for name in sorted(startup):
+    # These are the only executable copies generated from native/node_modules
+    # instead of the website. They still have to match the packaged bytes.
+    generated = {
+        'vendor/tesseract/tesseract.min.js', 'vendor/tesseract/worker.min.js',
+        'vendor/tesseract/core/tesseract-core-simd-lstm.wasm.js',
+        'vendor/tesseract/core/tesseract-core-lstm.wasm.js',
+    }
+    code = {name for name in files if name.lower().endswith(('.html', '.js', '.mjs', '.css', '.wasm'))}
+    for name in sorted(startup | OFFLINE_ASSETS | (code - generated)):
         original = source / name
         if not original.is_file() or not original.stat().st_size:
             raise ValueError('網站來源缺少或為空 ' + name)
@@ -116,6 +128,9 @@ def web_files(web, source=None):
     missing = sorted(needed - files.keys())
     if missing:
         raise ValueError('網站副本缺少必要檔案 ' + ', '.join(missing[:10]))
+    for name in sorted(OFFLINE_ASSETS):
+        if not files[name].stat().st_size:
+            raise ValueError('離線資源為空 ' + name)
     if source is not None:
         check_sources(files, startup, source)
     return files

@@ -258,6 +258,54 @@
   }
 
   /* ---------- 整頁 ---------- */
+  // HEAD 不走離線快取。斷線時只向接管本頁的 worker 查詢已完整保存的公開檔案。
+  // 沒有 worker 的原生 App 仍可從本機網站回覆 HEAD。
+  var shortcutCheck = null;
+  function localShortcuts(worker) {
+    if (!worker || typeof MessageChannel === 'undefined') return Promise.resolve(false);
+    return new Promise(function (resolve) {
+      var channel = new MessageChannel();
+      var timer = setTimeout(function () { finish(false); }, 1000);
+      function finish(ok) {
+        clearTimeout(timer);
+        channel.port1.close();
+        resolve(ok);
+      }
+      channel.port1.onmessage = function (e) { finish(e.data === true); };
+      channel.port1.onmessageerror = function () { finish(false); };
+      try { worker.postMessage({ type: 'yw-shortcuts-ready' }, [channel.port2]); }
+      catch (e) { channel.port2.close(); finish(false); }
+    }).catch(function () { return false; });
+  }
+  function checkShortcuts() {
+    var worker = null;
+    try { worker = navigator.serviceWorker && navigator.serviceWorker.controller; } catch (e) { /* 儲存受限 */ }
+    if (worker && navigator.onLine === false) return localShortcuts(worker);
+    // 此項探測不應讓裝置隱私開關一直等候。暫時失敗才退回本機，明確拒絕或下架則尊重伺服器。
+    var control = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer;
+    var timeout = new Promise(function (resolve) {
+      timer = setTimeout(function () { resolve(null); if (control) control.abort(); }, 1500);
+    });
+    var request = Promise.resolve().then(function () {
+      var opts = { method: 'HEAD', cache: 'no-store' };
+      if (control) opts.signal = control.signal;
+      return fetch('Shortcuts.html', opts);
+    }).catch(function () { return null; });
+    return Promise.race([request, timeout]).then(function (r) {
+      clearTimeout(timer);
+      return !r || r.status >= 500 ? localShortcuts(worker) : r.ok;
+    });
+  }
+  function refreshShortcuts() {
+    shortcutCheck = null;
+    if (!document.hidden) later();
+  }
+  window.addEventListener('online', refreshShortcuts);
+  window.addEventListener('offline', refreshShortcuts);
+  try {
+    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', refreshShortcuts);
+  } catch (e) { /* 儲存受限 */ }
   var widgetLine = false;
   function render() {
     var dev = D(), m = $('#main');
@@ -265,7 +313,9 @@
     var info = dev.info;
     var extra = info.platform === 'android-native' ? dev.call('android.info', {}) : info.platform === 'ios-native' ? dev.call('ios.info', {}) : Promise.resolve(null);
     var wl = info.platform === 'ios-native' ? dev.call('widget.prefs', {}) : Promise.resolve(null);
-    return Promise.all([dev.capabilities({ fresh: true }), dev.notify.status().catch(function () { return null; }), shortcutsOK === null ? fetch('Shortcuts.html', { method: 'HEAD', cache: 'no-store' }).then(function (r) { return r.ok; }, function () { return false; }) : Promise.resolve(shortcutsOK), extra.catch(function () { return null; }), wl.catch(function () { return null; })]).then(function (res) {
+    var probe = shortcutCheck || (shortcutCheck = checkShortcuts());
+    return Promise.all([dev.capabilities({ fresh: true }), dev.notify.status().catch(function () { return null; }), probe, extra.catch(function () { return null; }), wl.catch(function () { return null; })]).then(function (res) {
+      if (probe !== shortcutCheck) return;
       var caps = res[0], nst = res[1] && res[1].ok !== false ? res[1] : null;
       shortcutsOK = !!res[2];
       if (res[3] && res[3].ok) nativeInfo = res[3].info || null;
@@ -477,7 +527,7 @@
     if (act === 'remote') { W.go('PhoneAgent.html#remote', t); return; }
     if (act === 'copy') { copyURL(); return; }
     if (act === 'clear') { dev.privacy.clear(); toast('紀錄清掉了'); render(); return; }
-    if (act === 'recheck') { render().then(function () { toast('重新檢查過了'); }); return; }
+    if (act === 'recheck') { shortcutCheck = null; render().then(function () { toast('重新檢查過了'); }); return; }
     if (act === 'grant') {
       var need = t.getAttribute('data-need');
       dev.permission.request(need).then(function (r) {

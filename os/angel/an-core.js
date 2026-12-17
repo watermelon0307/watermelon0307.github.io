@@ -192,11 +192,12 @@
   // ---------- 共用分頁：個人頁的貼文、社群的討論 ----------
   // 後端每頁回 more／moreId（yw-angel.js 的 cursorOf 驗證），這裡原樣帶回 /api/an/feed，不解析。
   // 只接在同一個 section 的 .an-list 後面；已經在畫面上的貼文不再加一次，頁面重畫後晚到的回應直接丟掉。
+  // as（選填，只配 author）：我的空間的訪客預覽用別人的角度翻頁（後端同一套可見規則），接上的卡片是唯讀的預覽卡
   var PAGE_KEYS = { author: 1, community: 1 };
-  AN.pageBtn = function (k, id, r, label) {
+  AN.pageBtn = function (k, id, r, label, as) {
     if (!r || !r.more || !PAGE_KEYS[k]) return '';
     return '<button type="button" class="an-btn ghost sm an-more" data-a="page" data-k="' + k + '" data-id="' + AN.esc(id) + '" data-before="' + AN.esc(String(r.more)) +
-      '" data-cursor="' + AN.esc(r.moreId || '') + '" data-label="' + AN.esc(label) + '">' + AN.esc(label) + '</button>';
+      '" data-cursor="' + AN.esc(r.moreId || '') + '" data-label="' + AN.esc(label) + '"' + (as && k === 'author' ? ' data-as="' + AN.esc(as) + '"' : '') + '>' + AN.esc(label) + '</button>';
   };
   AN.on('page', function (btn) {
     var k = btn.getAttribute('data-k'), sec = btn.closest('section'), list = sec && sec.querySelector('.an-list');
@@ -205,12 +206,13 @@
     var current = function () { return btn.isConnected && list.isConnected && btn.getAttribute('data-before') === before && (btn.getAttribute('data-cursor') || '') === cursor; };
     btn.setAttribute('aria-busy', 'true');
     btn.textContent = '載入中…';
-    AN.api('/api/an/feed?' + k + '=' + encodeURIComponent(btn.getAttribute('data-id')) + '&before=' + encodeURIComponent(before) + '&beforeId=' + encodeURIComponent(cursor)).then(function (r) {
+    var as = btn.getAttribute('data-as') || '';
+    AN.api('/api/an/feed?' + k + '=' + encodeURIComponent(btn.getAttribute('data-id')) + '&before=' + encodeURIComponent(before) + '&beforeId=' + encodeURIComponent(cursor) + (as ? '&as=' + encodeURIComponent(as) : '')).then(function (r) {
       if (!current()) return;
       var have = new Set(Array.prototype.map.call(list.children, function (x) { return x.getAttribute('data-post'); }));
       var fresh = (r.posts || []).filter(function (p) { return p && !have.has(p.id); });
       AN.remember(fresh);
-      list.insertAdjacentHTML('beforeend', fresh.map(function (p) { return AN.postHTML(p); }).join(''));
+      list.insertAdjacentHTML('beforeend', fresh.map(function (p) { return AN.postHTML(p, as ? { preview: true } : undefined); }).join(''));
       if (r.more && (String(r.more) !== before || (r.moreId || '') !== cursor)) {
         btn.setAttribute('data-before', String(r.more));
         btn.setAttribute('data-cursor', r.moreId || '');
@@ -236,7 +238,8 @@
   // 「我的空間」先用；角色個人頁、社團之後改用同一個（N3）。回傳 HTML，放進 AN.panel 回傳的元素即可。
   // o = { key, who: 帳號（頭像、封面的顏色）, title, badge, sub: [字], bio, chips: [字], stats: [[數字, 名稱, 屬性]],
   //       actions: 按鈕 HTML（每一顆都要真的能用）, note: 說明, after: 說明下面、分頁上面的 HTML, tabs: [{ id, label, count, html }], tab: 先開哪一個,
-  //       cover: { kind: 'auto'|'color'|'image', a, b: 純色的深淺兩色, url: 上傳的照片 /uploads/… }, accent: 主題色（#rrggbb） }
+  //       cover: { kind: 'auto'|'color'|'image'|'avatar', a, b: 純色的深淺兩色, url: 上傳的照片 /uploads/…（avatar：角色的頭像） }, accent: 主題色（#rrggbb）,
+  //       cls: 外層多加的 class（角色主頁加 an-prof，和舊版個人頁同一個鉤子） }
   // 每個分頁是一個 <section role="tabpanel">：貼文分頁裡放 AN.listHTML(...) + AN.pageBtn(...)，「載入更早的」照 N2 的游標接在同一個 section 後面。
   // 封面預設是用帳號的顏色畫的底色；「我的空間」可以換成純色或你自己上傳的照片（AN.coverHTML，編輯抽屜的預覽也用它）。
   var pageSeq = 0, HEX = /^#[0-9a-f]{6}$/i, UP = /^\/uploads\/(?!\.)[\w.-]{1,180}$/;
@@ -244,6 +247,8 @@
     c = c || {};
     var k = ' class="an-cover' + (cls ? ' ' + cls : '');
     if (c.kind === 'image' && UP.test(c.url || '')) return '<div' + k + ' img" aria-hidden="true"><img alt="" decoding="async" src="' + AN.esc(c.url) + '"></div>';
+    // 角色主頁（N7）：TA 既有的頭像放大、模糊當封面（不是生成的圖）；網址規則和 AN.av 一樣
+    if (c.kind === 'avatar' && typeof c.url === 'string' && /^(https?:|data:image\/|blob:|\/|\.\.?\/)/.test(c.url)) return '<div' + k + ' img av" style="--h:' + hue(who && who.id) + '" aria-hidden="true"><img alt="" decoding="async" src="' + AN.esc(c.url) + '"></div>';
     if (c.kind === 'color' && HEX.test(c.a || '') && HEX.test(c.b || '')) return '<div' + k + ' solid" style="--cv-a:' + c.a + ';--cv-b:' + c.b + '" aria-hidden="true"></div>';
     return '<div' + k + '" style="--h:' + hue(who && who.id) + '" aria-hidden="true"></div>';
   };
@@ -251,7 +256,7 @@
     var n = ++pageSeq, who = o.who || {}, tabs = (o.tabs || []).filter(function (t) { return t && t.id; });
     var cur = tabs.some(function (t) { return t.id === o.tab; }) ? o.tab : tabs.length ? tabs[0].id : '';
     var acc = HEX.test(o.accent || '') ? o.accent : '';
-    var h = '<div class="an-page' + (acc ? ' has-acc' : '') + '" data-key="' + AN.esc(o.key || '') + '"' + (acc ? ' style="--pa:' + acc + '"' : '') + '>' +
+    var h = '<div class="an-page' + (o.cls ? ' ' + AN.esc(o.cls) : '') + (acc ? ' has-acc' : '') + '" data-key="' + AN.esc(o.key || '') + '"' + (acc ? ' style="--pa:' + acc + '"' : '') + '>' +
       AN.coverHTML(who, o.cover) +
       '<div class="an-page-h">' + AN.av(who, 84) + (o.actions ? '<div class="an-btns an-page-acts">' + o.actions + '</div>' : '') + '</div>' +
       '<div class="an-page-t"><h3>' + AN.esc(o.title || who.name || '') + (o.badge || '') + '</h3>' +

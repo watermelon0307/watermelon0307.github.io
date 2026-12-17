@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-17-v1511-lore1-perf1";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-17-v1516-start1-perf1";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -40,8 +40,16 @@ const SETTINGS_BUNDLE = [
 const PRIVACY_BUNDLE = [
   "os/Proactive.html", "os/proactive.css?v=20261217b", "os/proactive.js?v=20261217b",
   "os/Percept.html", "os/liquid-glass.css", "os/liquid-glass.js",
-  "os/Device.html", "os/ai.css", "os/device.css", "os/device-page.js"
+  "os/Device.html", "os/ai.css", "os/device.css", "os/device-page.js", "os/skin/Device.css"
 ];
+// 配樂引擎每次換版保留。設定頁只在用過時下載，不預載音檔。
+const OST_BUNDLE = ["os/OST.html", "os/ost-page.js", "os/ost-page.css", "os/skin/OST.css"];
+// 裝置頁只探測捷徑是否存在。只在實際開過時保留捷徑頁的相依檔，不快取收件匣的 API。
+const SHORTCUTS_BUNDLE = ["os/Shortcuts.html", "os/shortcuts-page.js", "os/shortcuts.css", "os/skin/Shortcuts.css"];
+const SHORTCUTS_FILES = [...SHORTCUTS_BUNDLE, "yw-idn.js", "os/bridge.js", "os/bridge.css", "os/ai.css", "os/phone-theme.css"];
+// 主畫面文字天氣只需要 core。用過天氣瓶時另保留其資料層與 2D 模組，3D 資源仍按需載入。
+const WEATHER_CORE = "os/weather-bottle/wb-core.js";
+const WEATHER_CODE = ["os/weather-bottle/wb.js", WEATHER_CORE, "os/weather-bottle/wb-shapes.js", "os/weather-bottle/wb-2d.js"];
 // 這兩頁使用帶版本參數的實際網址。只在舊版已快取該入口時保留完整相依檔。
 const CONNECT_BUNDLE = [
   "os/Connect.html", "os/connect.css?v=20261216-mobile1", "os/mcp.js?v=20261216-mobile1",
@@ -49,12 +57,15 @@ const CONNECT_BUNDLE = [
   "os/connect-mobile.js?v=20261216-mobile1", "os/connect.js?v=20261216-mobile1"
 ];
 const IDENTITY_BUNDLE = ["os/Identity.html", "os/identity.css?v=20261207b", "os/identity.js?v=20261208a"];
+// 工作空間的專用檔只保留給用過的人。待辦由設定共用，心情、相簿統計各有自己的相依檔。
+const WORKSPACE_BUNDLE = ["os/Workspace.html", "os/workspace.js", "os/workspace.css", "os/skin/Workspace.css"];
 const LIFE_BUNDLE = ["os/LifeFile.html", "os/lifefile.css?v=20261217b", "os/lifefile.js?v=20261217b", "os/skin/LifeFile.css"];
 const TA_PHONE_BUNDLE = ["os/TaPhone.html", "os/ta-phone.css", "os/ta-phone.js", "os/skin/TaPhone.css"];
-const DREAM_BUNDLE = ["os/Dream.html", "os/dream.css?v=20261217b", "os/dream-store.js?v=20261217c", "os/dream.js?v=20261217d", "os/skin/Dream.css"];
+const DREAM_BUNDLE = ["os/Dream.html", "os/dream.css?v=20261217b", "os/dream-store.js?v=20261217d", "os/dream.js?v=20261217e", "os/skin/Dream.css"];
 const CLOCK_BUNDLE = ["os/Clock.dc.html", "os/clock3d.js", "os/slash.js", "os/skin/Clock.css"];
 const APP_REOPEN = [
-  NOTES_BUNDLE, [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"], CONNECT_BUNDLE, IDENTITY_BUNDLE,
+  OST_BUNDLE, SHORTCUTS_BUNDLE, NOTES_BUNDLE, [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"], CONNECT_BUNDLE, IDENTITY_BUNDLE,
+  [...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js"],
   LIFE_BUNDLE, TA_PHONE_BUNDLE, [...CLOCK_BUNDLE,"os/demo-chars.js"], [...DREAM_BUNDLE,"os/rating.js"]
 ];
 // 聊天擴充由 adapters.js 動態載入。換版若只保留 Main，斷網時會少了封檔、
@@ -71,6 +82,8 @@ const CHAT_REOPEN = [
   ["os/chat-topics.js"],
   ["os/topics-data.js", "os/chat-topics.js", "yw-hans.js"]
 ];
+const LAZY_REOPEN = [...CHAT_REOPEN, [WEATHER_CORE], WEATHER_CODE];
+const PROFILE_SCRIPTS = ["os/mcp-chat.js", "os/shop-chat.js", "os/snoop-chat.js"];
 const SHELL_LIST = [
   "os/topics-data.js",
   "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "yw-save-worker.js", "offline.html", "manifest.webmanifest",
@@ -107,7 +120,7 @@ const SHELL_LIST = [
   "os/w3d-gpu.js", "os/Manor.html", "os/manor/map.css", "os/manor/map.js", "os/manor/explore.js", "os/manor/furniture.js", "os/manor/surfaces.js", "vendor/three/three.min.js", "os/manor/study.webp", "os/manor/garden.webp", "os/manor/hall.webp",
   "os/manor/atmosphere.js", "os/manor/interior.js", "os/manor/suites.js", "os/manor/reef.js", "os/manor/frost.webp", "os/manor/tide.webp",
   "os/Beta.html", "os/experiments.js", "os/beta.js?v=20261215b", "os/beta.css?v=20261215b", "os/skin/Beta.css",
-  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE,
+  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, ...OST_BUNDLE, ...SHORTCUTS_BUNDLE, ...WEATHER_CODE,
   "os/Home.dc.html", "os/bridge.css", "os/bridge.js", "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
   "os/icons.js", "os/adapters.js", "os/letter-box.js", "os/home-library.js", "os/home-sticky.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
   "os/fonts/jost-300.woff2", "os/fonts/jost-400.woff2", "os/fonts/jost-500.woff2", "os/fonts/cormorant-garamond-300.woff2", "os/fonts/cormorant-garamond-400.woff2", "os/fonts/playfair-display-900.woff2",
@@ -115,10 +128,10 @@ const SHELL_LIST = [
   // 聊天
   "os/Main.dc.html", "os/character-theme.js", "os/character-theme.css", "os/skin/Main.css", "os/chat-styles.css", "os/chat-styles-art.css", "os/chat-styles.js", "os/wx.css", "os/wx-liquid.css", "os/wx-themes.js", "os/chat-plus.css",
   "os/chat-menu.css", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/together.js", "os/wx.js", "vendor/qrcode-generator/qrcode.js", "os/link-api.js", "os/link-guests.js", "os/friends.js", "os/Link.html", "os/link.css", "os/link.js", "os/link-media.js", "os/link-call.js", "os/link-together.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js", "os/ocr.js",
-  "os/chat-scroll.js", "os/chat-topics.js", "os/chat-plus.js", "os/chat-vfx.js", "os/stk-plus.js", "os/sticker-names.mjs", "os/char-plus.js", "os/favorites.js", "os/archive-card.js", "os/archive-lock.js", "os/event-gifts.js", "os/event-card.js", "os/event-reply.js", "os/archive-events.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/Help.html", "os/help.js", "os/help-review.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
+  "os/chat-scroll.js", "os/chat-topics.js", "os/chat-plus.js", "os/chat-vfx.js", "os/stk-plus.js", "os/sticker-names.mjs", "os/char-plus.js", ...PROFILE_SCRIPTS, "os/favorites.js", "os/archive-card.js", "os/archive-lock.js", "os/event-gifts.js", "os/event-card.js", "os/event-reply.js", "os/archive-events.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/Help.html", "os/help.js", "os/help-review.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
   "os/pinch-view.js",
   // 生命檔案（聊天室資料卡、角色搜尋的角色頁、記憶館「看完整成長」進來）：角色的人生故事、成長、經歷、興趣與目標、夢
-  ...LIFE_BUNDLE, ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE,
+  ...WORKSPACE_BUNDLE, ...LIFE_BUNDLE, ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE,
   // 角色搜尋（聊天的「角色」分頁、主畫面的「角色搜尋」；取代舊的角色庫 library.js／char-lib-ui.js）
   "os/Library.html", "os/library.css", "os/library-community.css", "os/library-community.js", "os/rating.js", "os/char-card.js", "os/skin/Library.css",
   "os/hub.css", "os/hub-glass.css", "os/hub-blind.css", "os/hub-data.js", "os/hub-engine.js", "os/hub-ui.js", "os/hub-views.js", "os/hub-blind.js", "os/voice-stream.js", "os/chat-voice.js", "os/chat-voice.css", "os/chat-forms.js", "os/chat-forms.css", "os/chat-taisho.js", "os/chat-taisho.css", "os/chat-real.js", "os/vn.js", "os/vn.css", "os/state-engine.js", "os/mood-store.js",
@@ -135,7 +148,8 @@ const IN_SHELL = new Set(SHELL_LIST);
 // 莊園的佈景、樓層與 3D 引擎在實際使用時才下載，保留離線快取資格（包括 .bin）。
 const WARM_LIST = SHELL_LIST.filter(url => {
   const path = url.slice(SCOPE.length);
-  if (path === "os/topics-data.js") return false;
+  if (OST_BUNDLE.includes(path) || SHORTCUTS_BUNDLE.includes(path) || WEATHER_CODE.includes(path)) return false;
+  if (path === "os/topics-data.js" || WORKSPACE_BUNDLE.includes(path)) return false;
   if (ALBUM_BUNDLE.includes(path) || IDENTITY_BUNDLE.includes(path) || CONNECT_BUNDLE.includes(path) ||
       TA_PHONE_BUNDLE.includes(path) || CLOCK_BUNDLE.includes(path) || DREAM_BUNDLE.includes(path)) return false;
   if (path.startsWith("theme-studio/")) return path === "theme-studio/bootstrap.mjs";
@@ -144,13 +158,157 @@ const WARM_LIST = SHELL_LIST.filter(url => {
 });
 // 預先計算的環境光只在軟體繪圖用到時下載，沿用一般頁面快取的容量限制。
 const LIGHTS = new Set(["os/w3d-warm-room.bin", "os/w3d-perfume.bin"].map(path => new URL(path, SCOPE).href));
+// 換版時可從舊版沿用的固定公開檔。只有本機已有且逐位元組核對相符的檔案才可沿用。
+// 路徑、解碼後位元組數、SHA-256、相依群組。用 node tools/check/offline-carry.mjs --write 更新。
+const PUBLIC_COPIES = [
+  ["icons/apple-touch-icon.png",24392,"5262f31f17fbbbe5ab134d6cb762ba7b38188d55f8c0f352d11d58719ff2f3d5"],
+  ["icons/icon-96.png",9477,"4777efe1c068a16b69b0f48afd3e5df15c4acfaeee23b9bed370af603ce36778"],
+  ["os/dream-wall/abyss.webp",47474,"ab11ac832f129c30bfea13be6b3670e7e6e03dd3869a0ef8bd8d800f6ef30e7c"],
+  ["os/dream-wall/abyss-tab.webp",32132,"38a7e13051b22cdff1fb075962a392be9a13094bbd0af8f6cf0dc53336854946"],
+  ["os/dream-wall/abyss-tab-l.webp",33784,"538e4d127635537eeb4273aa945a766e14da356380357e419ecb89b9606e6412"],
+  ["os/dream-wall/amethyst.webp",32022,"c90483a6396ec9230dcd8ee4b4274cc28e9de147a77988514396567cf144193f"],
+  ["os/dream-wall/amethyst-tab.webp",49786,"b88a67e316f6f17d423a923ecc3ee1f567cbe631483ce91993252b682a1c93e7"],
+  ["os/dream-wall/amethyst-tab-l.webp",49172,"c05ce551f0af8124768534c101de4434c76e79cd13457f16f1f5503cdc14b553"],
+  ["os/dream-wall/christmas.webp",123916,"1125877e74545251106a94f6008f24310ae8d7e5a20954772776e2fff3edd3bd"],
+  ["os/dream-wall/christmas-tab.webp",92542,"1c0d32e7259110ad5e4d3fd080a1c78d3951f9e4f27f690ae6b74f11481b9a09"],
+  ["os/dream-wall/christmas-tab-l.webp",77468,"f6474460e865ad7cce941dcf551e5bf8a59c5bc971cc937b1f820b026eb001f5"],
+  ["os/dream-wall/gothic.webp",21936,"0b8bf403895c7dc15850719e2a4ef09359b99cca9bb64c480e56d367598ce51a"],
+  ["os/dream-wall/gothic-tab.webp",22816,"c3e265bf7d258b72f22a2a07773215e88f5ff894b2d04df6631a702a1a49bd90"],
+  ["os/dream-wall/gothic-tab-l.webp",22406,"fda56081a41cbd07646311117afa871a1dd3da2e30b0bd8159e12784a1b12383"],
+  ["os/dream-wall/valentine.webp",13594,"a8dfd975cc223212c39a62e0db273e7968fe131f29211101d05cfc0451fb791d"],
+  ["os/dream-wall/valentine-tab.webp",14442,"d78a6fd9d795ee3020a06cf442000cbf9999eb7d9f90427c77693d89f89e8504"],
+  ["os/dream-wall/valentine-tab-l.webp",10966,"350d520660ca576e647919470b8156528d00add05489a745f57cf070e3866f9d"],
+  ["os/dream-wall/vapor.webp",38596,"a014b5a4a11239470fbccb183307fe3b221630e1e100a780578248c6124f7869"],
+  ["os/dream-wall/vapor-tab.webp",39500,"adde4b7aaa5365ad8825e124e6ed6f4caf7b94d8c0aa78fbe3034e4d94bc9a67"],
+  ["os/dream-wall/vapor-tab-l.webp",45540,"d854d9478e68973f3632accb5c5d71dcbc4fa57dc35142c69019bd5cd50f92db"],
+  ["os/dream-wall/christmas-live.webp",84508,"2a91312d248da030fb971e7c863865f24c2384af3290f8cd097d6dddf351edb2"],
+  ["os/dream-wall/gothic-live.webp",23064,"a7ac82c0d6deaac5c9933fccb1215cf61ce45e9ad32def60af9257b64029e8b2"],
+  ["os/dream-wall/valentine-live.webp",8650,"3e5a348a96ccdc3d43fe791af981c4497890d03540058ea59e5d194a5097ff91"],
+  ["vendor/three/three.min.js",760677,"ae1b0ea208fcc43cfd26264765b8f723c33064fcda3ad8bd51c2720af3d8450e","weather"],
+  ["os/weather-bottle/wb-3d-glsl.js",25513,"928b55f6114792424b94b8791411191771c340934efa950370f8bd0c2cdf8398","weather"],
+  ["os/weather-bottle/wb-3d-parts.js",30119,"c61bb86408c4f7c18fa7cbdca530da741f3fa178940ef8fc6a510d9f0dd45fb7","weather"],
+  ["os/weather-bottle/wb-3d.js",35163,"571bcd207fb2d86719afba620ad08812c05aaea9395d04aac9e46d1997d9c6f3","weather"]
+]; // public copies
+// From tools/check/offline-carry.mjs. If a later release skips regeneration,
+// skip these optional copies as well. Never substitute stale program code.
+const STARTUP_VERSION = "2026-12-17-v1516-start1";
+const STARTUP_COPIES = [
+  ["os/char-plus.js",15531,"4a5f36fd767bb4a5369ac2702ebc6053949f57e75a3fa1ad57b05cbaa48e7287"],
+  ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
+  ["os/shop-chat.js",3511,"991ad0da895b49e194fe3755432199419452e017a824135106c820d1d298661f"],
+  ["os/snoop-chat.js",3772,"3e610349a4d94bd1f5ba8c202e4bc7ca70b245d2f021ca18b0a6cd149e964ced"],
+  ["os/fx.css",4018,"d6114bb96e80d82d7f4d9b045dfcac610251f50165820ebc34088cf9443a43dd"],
+  ["os/fx.js",23175,"a5819ad65650423dd9f813121e047ca8d4d0076c3528718cd96a5ecb866b8a1a"],
+  ["os/vn.css",65414,"643c58712a458e549fae87cef0fa7dffbe28232e937ed83426bca9ae62032dce"],
+  ["os/tutorial.json",24335,"d95dbb6db1fdfa4247abdc068bf66e7bfe66ac514a3582bdcfec3a42785c5657"],
+  ["yw-hans.js",38638,"db9d251f44eb5e42784d6040fddd961a2c0d91c49de5874174d88e42fe50be83"],
+  ["os/chat-sing.css",11638,"60ec1638311ee3b8701c01d310c765a4b991c9df91f38746ae40ec9cfddadf4e"],
+  ["os/chat-sing.js",31069,"206239a7f9f7ef997d2285d98a99dda6a91ab503599f4b3facf4688aea07b73e"],
+  ["os/sing-client.js",11604,"e84a8e5dbc6ad60dfe37138853013a2cbb337835a8a89a2671ac4c5a0c74f938"],
+  ["yw-audio.css",14354,"f705bd46eeba6b24d2fd4b7c2010fe867012c46cf1552fde94caea59c0312ced"],
+  ["yw-audio.js",45548,"cd17fad8d117d231501f316702893e745f24160e79eb2988f308c1da5cc42943"],
+  ["yw-call-avatar.js",16465,"ded5a077e2436596523d787bed2cefcbdcdc5655c918c40b1f322f1026b57d74"],
+  ["yw-call-l2d.css",4774,"40216575c68e7dc21cb0761c41b30d9ade0d6535329e506052e7866897b76218"],
+  ["yw-call-l2d.js",15672,"e1c7166f71d3d9d2dc4ac9469739445e8affd1ac3fa8a9c2a98089a141d0484c"],
+  ["yw-call-monitor.css",15137,"1b37f0f1b35dfda3079e8d1a0e175121c510045b4ed10c32169dda4d3cbbbd7b"],
+  ["yw-call-monitor.js",99444,"ae86f9967aa87715b5198f5c9de2ddbaac9cb3e2a9ad6e7469199a78545aaf08"],
+  ["yw-call-turn.js",24799,"9c331ff8a08091115f43e575983a5b840f0faf2ec013d75869ad0692b61f17b1"],
+  ["yw-say.js",33508,"7683aa90b7c12dd20f24e7f730eb1b320daf6223028721c70cca7749cce0827d"],
+  ["yw-sing.css",19445,"e457d682d9ede1d617cf2d3bfd3707b39b5bbf5d919f2a2560ab7293fed502c9"],
+  ["yw-sing.js",92725,"56afdf89e4b7dc22d2096f90fb1eda55a7fe294d59ef06b98764b7ba1f580ff2"],
+  ["yw-singlab-api.js",9118,"b5970ddc205706320940fcd4ed4d7101b920fdd637bfceef3ace9247ef5f3247"],
+  ["yw-stt.js",65216,"d978520e2aa1f827e2b58b4fdbd456f8e32958cbf6fc2ed1a35e19e52da62920"],
+  ["yw-voice-api.js",24797,"560efd84755ef16daa26fe454224fca80be7aaefb603ac3ff45b6936f899d22d"],
+  ["yw-voice-form.js",8133,"705c0e344bd6ccae03cc14fb2476f9f1b3652bdc5cfb8dcd63168a46238f5ca3"],
+  ["yw-voice-out.js",54028,"d7f53b914bdf42dd131be80e3008c67549acbb738d7b6c5709133630b9ed0131"],
+  ["os/fonts/cormorant-garamond-300.woff2",21908,"8973d65ce70fb03cee5788acbcc36bc9e74bda2227bbef99f26c826514cc79f7"],
+  ["os/fonts/cormorant-garamond-400.woff2",22876,"8048ac209bec741e1c29cd0cfac5aac1c0c2ba8c3ddbd4a58fa9bd92ef5c63c2"],
+  ["os/fonts/jost-300.woff2",9876,"4755701d1a52180592b7619acd5f7f7852beb54adb7ee282ea8ad1d1bcfb2ae6"],
+  ["os/fonts/jost-400.woff2",9404,"f94cffda16515fbb1667a2662d6b46f5610a942fd02fe88d67ff98f776288962"],
+  ["os/fonts/jost-500.woff2",10476,"98dce4f076fe71a123a7cd44470e6f05e969cb6d7c9b2717766ad103e3597297"],
+  ["os/badge.js",7236,"a4de7078e15a8a14d75f86e1288b7e417f407ea0768b4faa816275bbfa53b05c"],
+  ["os/bond.js",39551,"4ca740c7772d038d60052155763bfe7e0466a94bf9cb039576c047c771b1e6e7"],
+  ["os/char-alts.js",33221,"d0ee07d70b8cf8889fa4654892cb2ad71bf3841ca48fbb88d56d1af25888ab85"],
+  ["os/char-gone.js",8449,"016c7cd563d1da74d40e5b7fb7b1519df773238b9dcbcd6961d05a4dc5a8ee50"],
+  ["os/chat-vfx.js",11957,"73703900b391ccf3e9dc27e3bae5f7098c391fbd730cb8e66c5e8fd71487ed15"],
+  ["os/chat-visit.css",10857,"ad9fa8ab7f3d0b19b7a03a4419adcadb8f51e5c9887ec80ab1d732e6e18669c0"],
+  ["os/chat-visit.js",10588,"45ee16580d182ab94cfdbfb08df94cf1fbf04a0fb54b9ffc04aa659ff9818bd9"],
+  ["os/douyin-together.js",67150,"4e935cd832e5933ef0b725577cf7a8f693385d15d272c1d68f1c7510c2823bb6"],
+  ["os/emoji-art.js",22499,"fb649d44e447f38262eb1a83f5bbe320363d8831bd597fb612156db5d76ffae3"],
+  ["os/emoji.js",32106,"daa44511c7e5def44a62c55523c1aabbf6b49f821d0c2f30ea90bba9847b8257"],
+  ["os/friends.js",6634,"8fb01a93566f98949bb94f90dcf4c0d1e73f9a3cc35de6eb30b2622ce6375717"],
+  ["os/ja-reading.js",3986,"c91e0d0f036eee1abdb99f2b971a568c04b47298a1cb43a446a4d268b9ea7bc6"],
+  ["os/ledger-agent.js",32047,"dcd2089a79a78ff4854fbb4bc5f393a6f82255c543a8eab0ed62e979dcba404e"],
+  ["os/lumina/lumina-icon-256.webp",5460,"f23783f5fa8c5e4da560f205279333c6a21c95a085f1c9ceda223cdb3cf9a005"],
+  ["os/mcp-agent.js",46443,"e0511f8534466b9df826e5e81f1f3c25c6c5b27fca7de4c321335e7fb6d37e7a"],
+  ["os/me-avatar.js",12248,"021beedace54cfceb8724993600d8e24f4c6edddab5dd0f18240be268a0c0563"],
+  ["os/meituan-agent.js",27817,"f74c6b50b763a25c59e23adaa7a8a270ad88d46313edf508d48db05bc0450eda"],
+  ["os/pet.js",46823,"8f1c7906d86080394848b23fa505f0bfd6abd9c00b71ef41f9f386897aed5c4e"],
+  ["os/pinch-view.js",11840,"addbd8dda3e2bef5fc0921c0d3b91975fcf2a5db9bc506d048e7491f205ed491"],
+  ["os/screen-chat.js",3040,"9a559bd62e95dba4025cf36ba284b621261be5db9218ee1322d5f7edadce303f"],
+  ["os/shop-agent.js",38081,"52c29c04a806f40fb2d6c793bedf9aeae54093f004496363133b7e11f3d6bd8e"],
+  ["os/snoop.js",29334,"bea6a58bba390d04392858c86ca9885a387dbd304aa8167a2102d26f1b781522"],
+  ["os/stk-plus.js",86812,"a0a93d908a6fc70f076f70dee93a77a81b30a16e751d02bd0d9af5ee434d395a"],
+  ["os/together.js",12701,"5464155e7a876a55a8ce581274008837a9b6c8428deabf395675068d7d85e90f"],
+  ["os/vn.js",230481,"7a726e468531a0cae76c14f1c1855440ef73899f7b7f0a6130928807028bd1d2"],
+  ["os/write-style.css",6704,"de31b313f4910afcfb2801291c6edc3f6a70204b997449248ebfa0c9a6ebf918"],
+  ["os/write-style.js",33503,"26dc3130125ffdbf10a0da9f32604292d82f4dd9a1b8860d4c6808bcf70f38f9"],
+  ["os/wx-liquid.css",16063,"410fef60cc4c1e17e2cd3e4c2905583cb4d119839ffcc62e4adc77fb14343e04"],
+  ["os/wx-liquid.js",39430,"c859edb7649e2c2bbc4858155acbdff9699c1a54471609c3d6914b807093f1f2"],
+  ["os/wx-manage.js",23847,"c5ecdcd7e370dec0a1eda33a28fddeb9a4dced7e962e320a3fd5aeac6bd97e9d"],
+  ["os/wx-themes.js",64544,"8bd5d2caa466680dbd72c462911bce293aabfdd3956224da10828498edcd7f39"],
+  ["os/wx.css",41861,"bf9f1f7f4c42a47bd689ed85fbdb8cbcc1053045d97f57d581c460a16fa2a567"],
+  ["os/wx.js",82435,"1ca082c518b4c119927f9198cd58e5307fe32a5c369423ea4100d3478c87a196"],
+  ["neon-galgame.css",7762,"da2c81878d676dfcdfafbdb99fd6339a4d2968a9b478d1ae606d4b7f123f2523"],
+  ["neon-galgame.js",12527,"9e6d9c03843018e2346300cca5079cc85fadd04cd63e0cfad63e03c85521aa7f"],
+  ["neon-iso25d.css",2888,"b547a98c89b1c8668c7947e5c83a1c84289fc8b6c95e295ff2ef8891fda82e91"],
+  ["neon-iso25d.js",17976,"81dd35ccd3eb4a3ccc96ce53077fc2baaa0d35c226bff8d03d029160c9001073"],
+  ["neon-rpg.css",13234,"b7b5bc8664970f49c0aaa9a588e0b30e3caee06b8866c9957cb3982b4c3b171e"],
+  ["neon-rpg.js",39640,"6c424e4a2b8424228a50cc37028c15ba4fcf34bc9a31cb7809819471ca9e8d15"],
+  ["neon-upgrade.css",20280,"5cdca4a921385dd1865eddfe700d2161dc860aab55d28071dff1e5e39170993b"],
+  ["neon-upgrade.js",4520,"6de70933e470f699a95057fda1ce884cb07616ccaac7c486a54e0e80bab87f99"],
+  ["theme-studio/bootstrap.mjs",4494,"cea31a5bc04552738c413cc1b6906d27e9e3778de64c21be4d9f57cde3328d1f"],
+  ["yowen-id.css",13654,"4e32a8997663b7da4df8dd3b430bbd99e04a098f26ef5cf5bb547849032c638d"],
+  ["yw-ads-config.js",1345,"74ba7dae917ce270da98865343df57954b9068c8b8907ffef6d39fd127a1347e"],
+  ["yw-ads.js",11948,"c70ffddcb96fbee2bac66bc634ec809f9622b46b015bf8c08aac25a4fd8209a3"],
+  ["yw-city3d-guard.js",7872,"cf482260eeb951cdddbf7728a551f664f02a7663968f75ab53f7d71fd0641b39"],
+  ["yw-closet.css",9342,"18bc273d08e60e588949c8563a13ee856892d4a50ad90d28fc9ce2c617b9db99"],
+  ["yw-closet.js",20237,"7d2852e32ef9cad8a774176cba2338f67141d9b017069f37df1cdd5edc9a5f6c"],
+  ["yw-cohab.css",43213,"39f7188af56e758aae8c7a8ec66d8faf3fb75b2497483b76c07e0c1baf710955"],
+  ["yw-cohab.js",52979,"f65190e2d2b3ed49585efab66e57696ee890d1679cbe4b63b2578d9341a54317"],
+  ["yw-cover-api.js",3344,"fb875dff272a1dc80a9d645974f1173aea6ecdccd16da2ed804a9ef23355e800"],
+  ["yw-diag.js",10226,"581e3db9919352846e021abd5be3532e7f839cbe41c681178971dab7c60c12ed"],
+  ["yw-discover.css",1202,"9513b1a83dd0f56e84b9fc2c09373752830f7ae0a22df372a678c323d38bdcbf"],
+  ["yw-discover.js",3520,"8186ad90b5962b25ab5d0cb806e4ece6080e7612b5ec0e54ec63918928313a99"],
+  ["yw-gift.js",10213,"ecc706ca5ad1ba61d14e829a5e44c26faeae5425be0539fb7edf31e589946be5"],
+  ["yw-listen-log.js",7291,"a322680bc3b5212004d6ca65e6df585c256b8509f00e1c9c3818cec2d8f1d33f"],
+  ["yw-moss-live.js",29816,"e1379c09b4583dedd52ba61891bbcc4691e3121e8505b9ef1209c1c4be7255ee"],
+  ["yw-music-account.js",6355,"afedc9e39dcc49c32b878faefe5af3a459eba9e2ec3b920b5a64275612c2ef8b"],
+  ["yw-music-companion.css",3882,"e2c9e388fd957db039efdc4115a839eebff28256c3ef62c4e18b462ba78000ea"],
+  ["yw-music-companion.js",17462,"f1b9c8ed9c27f40fdbfc261c22f99173e2fafcef7647f016cf6c1920f3c3f19a"],
+  ["yw-music-core.js",5061,"b73eb362ac69115638f769567099205cfbf5749c53a834098a1f6541cfbe4d99"],
+  ["yw-native.css",482,"2c6c5ae7419fbbf668ea8281de73ba2431703312925ea2da7caa47aab66c7e53"],
+  ["yw-ncm.js",7261,"a869b8a6afeadca07fade9aab665a0213b9a7ccd4390c6c00692586ad2709b01"],
+  ["yw-notice.js",25107,"9d589f2b8af173a20e2b8eb09a73099b780c6121ec2f32085ecda0597023e78a"],
+  ["yw-pcstudio.js",97388,"90200b85dbbc22d3a2a6bddca3e543d8475621c6248d1f5b3ed9463f9640667d"],
+  ["yw-profile-sync.js",5025,"c06cb73eb58c9e90e550d47d1245401308483ee0a9e0b8b79ca6ab597eba1dc4"],
+  ["yw-share.js",8317,"92d37662371043192c210fa7139a22d9a519f9f0dc4b148b413c6354299dc0f1"],
+  ["yw-theme-tokens.css",32550,"212dac55da91e0d2647d1fa804fef30cfad17f8482356532a09974f1a0916892"],
+  ["yw-timelab.js",69220,"4f5e8cd26e6884e5486464544c42ec6802fbd1bf0f43f0ee67a7e4acf40883b4"],
+  ["yw-tutorial.css",15968,"6e0550d0d416f0b816cbfde3eb4ee27886c82720866f6a88e5da78d524905fa4"],
+  ["yw-tutorial.js",38442,"c0b63c056f761499031d118ec895f34b39a2682148ec917b86f5146e9fb3b834"],
+  ["yw-vfx.js",11474,"26d95a9210f6ba04a7f8a8e9fdcd5b817c0a1567f3f856697f5f12cfceee2c4a"],
+  ["yw-visit.js",5246,"6d5a1f443403adf0e1134d3985600707b960ea7d277afd0e3cece24bd39c1d4e"],
+  ["yw-visual.css",9338,"c1b7dcecb34cc90586de8677b69c683731f33a9565d6a29be07e27a58007843f"],
+  ["yw-websearch.js",6177,"c5f14418adecf232aa90f572a9385e0a9723ed71c843ff6388a15abb1c3360dc"]
+]; // startup copies
 const cacheableAsset = (url) => KEEP.test(url.pathname) || IN_SHELL.has(url.href) || LIGHTS.has(url.href);
 const ROOT_DOC = new URL("index.html", SCOPE).href;
 const CORE_APP = new URL("index.app.js", SCOPE).href;
 // 已經能離線讀取對話的使用者，換版前先確認啟動、身分與聊天的必要資源。
 // 其餘頁面仍交給 yw-warm。首次安裝只取小型離線頁，不和開機競爭。
 const REOPEN = [
-  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, "os/phone-theme.css",
+  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, "os/phone-theme.css", "os/weather-bottle/home-widget.js", "os/ost.js",
   "yw-percept-collect.js", "yw-device-android.js", "yw-device-ios.js", "yw-device-iphone.js",
   "os/island.css", "os/island.js", "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js",
   "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css",
@@ -272,22 +430,25 @@ async function installShell() {
   const selected = new Set(REOPEN);
   for (const bundle of APP_REOPEN) {
     const entry = new URL(bundle[0], SCOPE).href;
-    if (await prior.match(entry, {ignoreVary:true}) || await priorPages?.match(entry, {ignoreVary:true})) {
+    if (await previousFile(entry,true)) {
       for (const path of bundle) selected.add(new URL(path, SCOPE).href);
     }
   }
   // 僅核對這一版明列的公開檔案。一般頁面快取可能留有先前按需
   // 下載的題庫。不可列舉或搬移私人、帶憑證或已失效的頁面。
-  async function previousFile(url) {
-    const checked = file => file?.type === "basic" && file.url === url && sharedFile(url, file);
+  // page() 將含角色參數的導覽存到不含參數的鍵。只用這種回應判斷
+  // 是否開過應用，不得沿用它的正文、網址或驗證標記來更新公開檔案。
+  async function previousFile(url, entryOnly = false) {
+    const checked = file => file?.type === "basic" &&
+      (file.url === url || entryOnly && file.url?.startsWith(url+"?")) && sharedFile(url, file);
     return checked(await prior.match(url, {ignoreVary:true})) ||
       checked(await priorPages?.match(url, {ignoreVary:true})) || null;
   }
-  const entries = new Map(await Promise.all(CHAT_REOPEN.map(async ([path]) => {
+  const entries = new Map(await Promise.all(LAZY_REOPEN.map(async ([path]) => {
     const url = new URL(path, SCOPE).href;
     return [url, await previousFile(url)];
   })));
-  for (const bundle of CHAT_REOPEN) {
+  for (const bundle of LAZY_REOPEN) {
     if (!entries.get(new URL(bundle[0], SCOPE).href)) continue;
     for (const path of bundle) selected.add(new URL(path, SCOPE).href);
   }
@@ -298,6 +459,7 @@ async function installShell() {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 60000);
   const retry=await retryCore(names,cache);
+  const checked=[];
   let index = 0, saveCore = false;
   async function download(url) {
     const resume=url===CORE_APP && retry;
@@ -317,6 +479,7 @@ async function installShell() {
     if (!validBody(url,file)) throw Error("Unexpected offline resource type");
     if (url === ROOT_DOC && !(await file.clone().text()).includes('name="yw-build" content="' + VERSION + '"')) throw Error("Offline build mismatch");
     await cache.put(url, file);
+    if (res.status===304 && !fresh(file,WARM_AGE)) await noteChecked(checked,WARM_LIST.indexOf(url),url,hit,res);
     if (url===CORE_APP) saveCore=res.status===200 || (resume && !resume.fromSlot);
   }
   async function stage() {
@@ -337,6 +500,129 @@ async function installShell() {
     await caches.delete(SHELL).catch(() => {});
     throw e;
   } finally { clearTimeout(timer); }
+  if (checked.length) await storeChecks(checked);
+  // 入口與必要程式都已提交。選用資源缺漏或讀寫失敗不會讓離線聊天回退。
+  await carryPublic(previousFile,selected).catch(()=>{});
+}
+
+// Only exact, public resources listed by this release can be copied. Read
+// decoded bytes (compressed Content-Length may differ) with a per-file cap.
+async function pinnedFile([path,size,digest], read, signal) {
+  const url=new URL(path,SCOPE).href;
+  const file=await read(url);
+  if (signal.aborted || file?.type!=="basic" || file.url!==url || !sharedFile(url,file) ||
+      !variesByEncoding(file) || file.headers.has("Content-Range")) return;
+  const mime=(file.headers.get("Content-Type")||"").split(";",1)[0].trim().toLowerCase();
+  if ((path.endsWith(".webp") && mime!=="image/webp") || (path.endsWith(".png") && mime!=="image/png") ||
+      (path.endsWith(".json") && (path!=="os/tutorial.json" || mime!=="application/json")) ||
+      (path.endsWith(".woff2") && mime!=="font/woff2" && mime!=="application/font-woff2")) return;
+  if (!file.headers.has("Content-Encoding") && file.headers.has("Content-Length") &&
+      Number(file.headers.get("Content-Length"))!==size) return;
+  const body=file.clone().body;
+  if (!body) return;
+  const stream=body.getReader(), data=new Uint8Array(size);
+  const cancel=()=>stream.cancel().catch(()=>{});
+  signal.addEventListener("abort",cancel,{once:true});
+  let offset=0;
+  try {
+    for (;;) {
+      const {value,done}=await stream.read();
+      if (done) break;
+      if (offset+value.byteLength>size) { cancel();return; }
+      data.set(value,offset);
+      offset+=value.byteLength;
+    }
+  } finally { signal.removeEventListener("abort",cancel); }
+  if (signal.aborted || offset!==size) return;
+  const hash=await self.crypto.subtle.digest("SHA-256",data);
+  if (Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("")===digest) return [url,file];
+}
+async function copyIfPresent(read,signal) {
+  const images=PUBLIC_COPIES.filter(row=>!row[3]);
+  const group=PUBLIC_COPIES.filter(row=>row[3]==="weather");
+  const pick=row=>pinnedFile(row,read,signal).catch(()=>null);
+  // Check the weather entry before loading the shared 3D library. Publish
+  // the entry last so a missing dependency still uses the existing 2D path.
+  const entry=await pick(group.pop());
+  if (entry && !signal.aborted) {
+    const deps=await Promise.all(group.map(pick));
+    if (!signal.aborted && deps.every(Boolean)) {
+      try {
+        const cache=await pagesCache();
+        for (const pair of [...deps,entry]) {
+          if (signal.aborted) return;
+          await cache.put(...pair);
+        }
+      } catch { /* 2D 仍然可用 */ }
+    }
+  }
+  let i=0;
+  async function copy() {
+    while (!signal.aborted && i<images.length) {
+      const pair=await pick(images[i++]);
+      if (pair && !signal.aborted) {
+        try {
+          const cache=await pagesCache();
+          if (!signal.aborted) await cache.put(...pair);
+        } catch { /* 下次有需要時再載入 */ }
+      }
+    }
+  }
+  await Promise.all([copy(),copy()]);
+}
+// These files are part of the normal public warm-up. Keep them in the
+// shell so warm() and versioned offline lookups see the verified bodies.
+// Nothing optional may replace a required file that was just installed.
+async function copyStartup(read,selected,signal) {
+  if (VERSION!==STARTUP_VERSION) return;
+  const allowed=new Set(WARM_LIST);
+  const cache=await shellCache();
+  // Older workers did not preload three small scripts loaded by the
+  // character card. Only request a missing one if the card itself matched.
+  // Do not fetch profile data, or let a slow connection gate the update.
+  const profiles=new Map(STARTUP_COPIES.filter(([path])=>PROFILE_SCRIPTS.includes(path)).map(row=>[row[0],row]));
+  async function profile(path) {
+    const row=profiles.get(path);
+    if (!row || signal.aborted) return;
+    const url=new URL(path,SCOPE).href;
+    if (selected.has(url) || !allowed.has(url)) return;
+    let pair=await pinnedFile(row,read,signal);
+    if (!pair && !signal.aborted && self.navigator?.onLine!==false && !self.navigator?.connection?.saveData) {
+      pair=await pinnedFile(row,key=>fetch(key,{cache:"no-cache",credentials:"omit",redirect:"error",signal}),signal);
+    }
+    if (pair && !signal.aborted) await cache.put(...pair);
+  }
+  let index=0;
+  async function one() {
+    while (!signal.aborted && index<STARTUP_COPIES.length) {
+      const row=STARTUP_COPIES[index++];
+      const url=new URL(row[0],SCOPE).href;
+      if (selected.has(url) || !allowed.has(url) || profiles.has(row[0])) continue;
+      try {
+        const pair=await pinnedFile(row,read,signal);
+        if (!pair || signal.aborted) continue;
+        await cache.put(...pair);
+        if (row[0]==="os/char-plus.js" && !signal.aborted) await Promise.allSettled(PROFILE_SCRIPTS.map(profile));
+      } catch { /* Leave it for the regular online warm-up. */ }
+    }
+  }
+  await Promise.all([one(),one(),one()]);
+}
+async function carryPublic(read,selected) {
+  if (!self.crypto?.subtle) return;
+  // Do not keep the user on an outdated release for an optional local read.
+  const control=new AbortController();
+  let timer;
+  const expire=new Promise(resolve=>{
+    timer=setTimeout(()=>{control.abort();resolve();},1500);
+  });
+  async function carry() {
+    const signal=control.signal;
+    if (await lowSpace() || signal.aborted) return;
+    await Promise.allSettled([copyIfPresent(read,signal),copyStartup(read,selected,signal)]);
+  }
+  try { await Promise.race([carry(),expire]); }
+  finally { clearTimeout(timer); }
 }
 
 self.addEventListener("install", (event) => {
@@ -387,12 +673,88 @@ function credentialed(req,url) {
   return false;
 }
 const inflight = new Map();   // yw-warm 正在下載的：頁面剛好也要同一個檔案時，等它，不重複下載
+// Ask the active worker, never an older worker or a partially installed one.
+// Return a boolean for this fixed list only, without probing user-provided URLs.
+async function shortcutsReady() {
+  const ready=await Promise.all(SHORTCUTS_FILES.map(async path=>{
+    const url=new URL(path,SCOPE).href;
+    const file=await lookup(url);
+    return file?.type==="basic" && (file.url===url ||
+      (path===SHORTCUTS_BUNDLE[0] && file.url.startsWith(url+"?")));
+  }));
+  return ready.every(Boolean);
+}
 self.addEventListener("message", (event) => {
   const d = event.data;
+  if (d?.type==="yw-shortcuts-ready") {
+    const port=event.ports?.[0];
+    if (port) event.waitUntil(shortcutsReady().catch(()=>false).then(ok=>{
+      try { port.postMessage(ok); } finally { port.close(); }
+    }));
+    return;
+  }
   if (!d || d.type !== "yw-warm") return;
   if (!warming) warming = warm().finally(() => { warming = null; });
   event.waitUntil(warming);
 });
+// A 304 keeps the body, URL and server Date of the original Response.
+// Keep successful checks separately so a worker restart doesn't queue the
+// same background requests. Never consult this hint on a foreground fetch,
+// on a missing file, or instead of checking a new release during install.
+const WARM_AGE=60*60*1000;
+const WARM_META="yw-checked-v1:"+new URL(SCOPE).pathname;
+const WARM_KEY=new URL(".update/checked-v1",SCOPE).href;
+function validCheck(entry) {
+  return Array.isArray(entry) && entry.length===2 && Number.isSafeInteger(entry[0]) &&
+    typeof entry[1]==="string" && /^[0-9a-f]{64}$/.test(entry[1]);
+}
+async function readChecks() {
+  try {
+    const stored=await caches.match(WARM_KEY,{cacheName:WARM_META});
+    if (stored) {
+      const data=await stored.json();
+      if (data?.version===VERSION && Array.isArray(data.items) && data.items.length<=WARM_LIST.length) {
+        return data.items.map(entry=>validCheck(entry) ? entry : null);
+      }
+    }
+  } catch { /* No readable metadata: just validate normally. */ }
+  return [];
+}
+async function storeChecks(items) {
+  try {
+    const cache=await caches.open(WARM_META);
+    await cache.put(WARM_KEY,new Response(JSON.stringify({version:VERSION,items}),{
+      headers:{"Content-Type":"application/json"}
+    }));
+  } catch { /* Optional state cannot block a successful update. */ }
+}
+const variesByEncoding = res => !res.headers.get("Vary") || res.headers.get("Vary").trim().toLowerCase()==="accept-encoding";
+async function warmKey(url,file) {
+  if (!file || file.url!==url || file.type!=="basic" || !variesByEncoding(file)) return "";
+  const headers=cond(file);
+  const validator=headers["If-None-Match"] || headers["If-Modified-Since"];
+  if (!validator || validator.length>256) return "";
+  try {
+    // No user identifiers, raw entity tags, URLs or response bodies are
+    // written to the hint. Its array position is in this build's public list.
+    const key=JSON.stringify([url,validator,file.headers.get("Last-Modified"),
+      file.headers.get("Date"),file.headers.get("Content-Length")]);
+    const bytes=await self.crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
+    return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,"0")).join("");
+  } catch { return ""; }
+}
+async function noteChecked(items,index,url,hit,res) {
+  if (index<0 || !hit || res.type!=="basic" || res.url!==url || !mayStore(res) || !variesByEncoding(res) ||
+      !revalidated(cond(hit),res,false)) return false;
+  const key=await warmKey(url,hit);
+  if (!key) return false;
+  items[index]=[Date.now(),key];
+  return true;
+}
+async function checkedRecently(entry,url,hit) {
+  const age=Date.now()-entry[0];
+  return age>=0 && age<WARM_AGE && entry[1]===await warmKey(url,hit);
+}
 async function warm() {
   try {
     const nav = self.navigator, c = nav && nav.connection;
@@ -400,14 +762,17 @@ async function warm() {
     if (await lowSpace()) return;   // 空間快滿了：不預先存（聊天資料在 IndexedDB，共用同一份空間，優先留給它）
   } catch { /* 略過 */ }
   const cache = await shellCache();
-  let i = 0, stopped = false;
+  const checked=await readChecks();
+  let i = 0, stopped = false, changed = false;
   const one = async () => {
     while (!stopped && i < WARM_LIST.length) {
       if (self.navigator?.onLine === false || self.navigator?.connection?.saveData) return;
-      const url = WARM_LIST[i++];
+      const index=i++, url=WARM_LIST[index];
       try {
         const hit = sharedFile(url,await cache.match(url,{ignoreVary:true}));
-        if (hit && fresh(hit, 60 * 60 * 1000)) continue;   // 一小時內確認過的不再問
+        if (hit && (fresh(hit,WARM_AGE) || (checked[index] && await checkedRecently(checked[index],url,hit)))) continue;
+        if (checked[index]) { checked[index]=null;changed=true; }
+        if (stopped || self.navigator?.onLine===false || self.navigator?.connection?.saveData) return;
         if (!hit && url === ROOT_DOC) {   // 這一頁剛從「/」打開（還沒經過這裡）：瀏覽器手上那份就是 index.html，不再下載一次
           const r = await fetch(SCOPE, { cache: "only-if-cached", mode: "same-origin" }).catch(() => null);
           if (r?.type==="basic" && sharedFile(url,r) && fresh(r,FRESH_MS)) { await cache.put(url, r); continue; }
@@ -421,6 +786,10 @@ async function warm() {
         const job=(async()=>{
           const res=await fetch(url,{...options,signal:control.signal});
           clearTimeout(timer);
+          if (res.status===304) {
+            if (await noteChecked(checked,index,url,hit,res)) changed=true;
+            return;
+          }
           if (res.status!==200 || res.type!=="basic" || res.redirected || !mayStore(res) || !validBody(url,res)) return;
           timer=setTimeout(expire,120000);
           await cache.put(url,res);
@@ -431,6 +800,7 @@ async function warm() {
     }
   };
   await Promise.all([one(), one(), one(), one()]);   // 同時最多 4 個，不把網路塞滿
+  if (changed) await storeChecks(checked);
 }
 
 // ---- 取資料 ----

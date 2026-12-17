@@ -1,5 +1,7 @@
 // 我的空間（N4）：真的瀏覽器裡改簡介、帳號名稱、興趣、封面（純色、相簿的照片）、主題色；草稿；從舊版 ANGEL.NET 帶入（按了才寫）。
 // 置頂與區塊（N5，verifyPins）：從貼文「⋯」置頂、滿 3 則被拒、刪掉的照實說並能拿掉、調整區塊（上移／開關）、最近互動只列真的紀錄。
+// 訪客預覽與單則可見範圍（N6，verifyPreview）：公開訪客／熟人／指定角色各看得到的和後端（YWAngel.seenBy）逐則一致、唯讀、翻頁帶 as；
+//   從預覽改一則成「只有自己」（先確認、照實說之前的回應會留著）→ 預覽、角色的 ctxFor 都讀不到；「⋯」改回公開；別人的貼文 403。
 // 由 tools/perf-test/angel.mjs 的 verifyAngel 呼叫（PERF_ONLY=angel node tools/perf-test/perf.mjs）。
 // 手機 390×844、平板 820×1180，淺色和深色都截圖；按鈕至少 44px、沒有橫向捲動、文字沒有他／她。
 import assert from 'node:assert/strict';
@@ -169,6 +171,7 @@ export async function verifySpace({p,api,f,shot}) {
   await wait(600);
   console.log('✓ 平板：我的空間、編輯抽屜（淺色、深色）截圖');
   await verifyPins({p,api,f,shot,snap,close,night,fit,ok});
+  await verifyPreview({p,api,f,snap,close,night,fit,ok});
 }
 
 // ---------- 置頂、區塊、最近互動（N5） ----------
@@ -299,4 +302,165 @@ async function verifyPins({p,api,f,snap,close,night,fit,ok}) {
   await close();
   await p.setViewportSize({width:390,height:844}); await wait(600);
   console.log('✓ 平板：置頂、區塊、調整區塊（淺色、深色）截圖');
+}
+
+// ---------- 訪客預覽、單則可見範圍（N6） ----------
+async function verifyPreview({p,api,f,snap,close,night,fit,ok}) {
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const toast=()=>f.evaluate(()=>document.getElementById('antoast').textContent);
+  const visOf=id=>p.evaluate(id=>YWVecMemApp.db.get('SELECT vis FROM an_posts WHERE id = ?',id)?.vis,id);
+  // 後端那一套（allows）實際的答案：哪幾則是這位看的人看得到的
+  const truth=(ids,as)=>p.evaluate(([ids,as])=>{ const db=YWVecMemApp.db; return ids.filter(id=>YWAngel.seenBy(db,db.get('SELECT * FROM an_posts WHERE id = ?',id),as,Date.now())); },[ids,as]);
+  const shown=()=>f.evaluate(()=>[...document.querySelectorAll('#ansheet .an-pv-posts .an-list > .an-post')].map(x=>x.dataset.post));
+  const head=()=>f.evaluate(()=>document.querySelector('#ansheet .an-pvb-t b')?.textContent||'');
+  const mk=async(text,vis)=>{ const r=await api(p,'/api/an/post',{body:{text,vis}}); assert.equal(r.status,200,JSON.stringify(r.body)); return r.body.id; };
+  const pub=await mk('訪客預覽：公開的一則，大家都看得到','public');
+  const fr=await mk('訪客預覽：熟人的一則，只給互相追蹤的','friends');
+  const pr=await mk('訪客預覽：只有我看得到的一則','private');
+  // 和一位角色互相追蹤：你從 ANGEL.NET 追蹤（真的路由），TA 追蹤你那一半直接寫關係（這份測試資料裡沒有角色追蹤你）
+  let people=(await api(p,'/api/an/people')).body.people.filter(x=>!x.sys && x.block!=='block');
+  let friend=people.find(x=>x.followed && x.followsMe);
+  if(!friend) {
+    friend=people[0];
+    assert.ok(friend,'有角色帳號');
+    assert.equal((await api(p,'/api/an/follow',{body:{target:friend.id,on:true}})).status,200);
+    await p.evaluate(id=>YWVecMemApp.db.run("INSERT INTO an_ties(a,b,follow,fam,updated_at) VALUES(?, 'me', 1, 0.6, ?) ON CONFLICT(a,b) DO UPDATE SET follow = 1",id,Date.now()),friend.id);
+    people=(await api(p,'/api/an/people')).body.people;
+    assert.ok(people.find(x=>x.id===friend.id && x.followed && x.followsMe),'互相追蹤了');
+  }
+
+  // 1) 入口 → 公開訪客
+  await close(); await f.click('#anme');
+  await f.waitForSelector('#ansheet .an-page[data-key=me] [data-op=preview]');
+  await f.click('#ansheet [data-op=preview]');
+  await f.waitForSelector('#ansheet .an-pvtop .an-pvb');
+  assert.match(await head(),/預覽：公開訪客 看到的樣子/);
+  let r=await f.evaluate(()=>{ const b=document.querySelector('#ansheet .an-sh-b');
+    return {seg:[...b.querySelectorAll('.an-pvseg button')].map(x=>[x.textContent,x.getAttribute('aria-pressed'),x.offsetHeight]),
+      acts:b.querySelectorAll('.an-pv-posts [data-a=like], .an-pv-posts [data-a=pmore], .an-pv-posts [data-a=fav], .an-pv-posts [data-a=profile], .an-page-acts button, [data-op=edit], [data-op=layout]').length,
+      ro:/預覽是唯讀的/.test(b.innerText), blocks:b.querySelectorAll('[data-blk=favs],[data-blk=recent],[data-blk=comms],[data-blk=events]').length,
+      count:b.querySelector('.an-pvcount')?.innerText||'', more:!!b.querySelector('.an-pv-posts [data-a=page][data-as=public]')}; });
+  assert.deepEqual(r.seg.map(x=>[x[0],x[1]]),[['公開訪客','true'],['熟人','false'],['指定角色','false']]);
+  assert.ok(r.seg.every(x=>x[2]>=44),'換角度的分段 44px');
+  assert.equal(r.acts,0,'預覽唯讀：沒有讚、收藏、⋯、編輯、調整區塊');
+  assert.ok(r.ro && r.blocks===0,'標明唯讀；收藏、最近互動這些只屬於你的區塊不放');
+  assert.match(r.count,/看得到/); assert.match(r.count,/只有自己/); assert.match(r.count,/則貼文裡，看得到/);
+  let ids=await shown();
+  assert.ok(ids.includes(pub) && !ids.includes(fr) && !ids.includes(pr),'公開訪客：只有公開那則，熟人、只有自己的不出現');
+  assert.deepEqual(await truth(ids,'public'),ids,'畫面上的每一則，後端 seenBy(公開訪客) 都說看得到');
+  const page1=(await api(p,'/api/an/feed?author=me&as=public')).body.posts.map(x=>x.id);
+  assert.deepEqual(ids,page1,'和 /api/an/feed?author=me&as=public 第一頁一樣');
+  ok(await fit(),'訪客預覽（公開訪客）');
+  await snap('angel-preview-public-phone');
+  // 翻頁：as 一起帶，接上的是唯讀的預覽卡，而且都是公開的
+  if(r.more) {
+    await f.click('#ansheet .an-pv-posts [data-a=page]');
+    await f.waitForFunction(n=>document.querySelectorAll('#ansheet .an-pv-posts .an-list > .an-post').length>n,ids.length);
+    const all=await shown(), extra=all.slice(ids.length);
+    assert.ok(extra.length>0 && await f.evaluate(()=>[...document.querySelectorAll('#ansheet .an-pv-posts .an-list > .an-post')].every(x=>x.hasAttribute('data-pv') && !x.querySelector('[data-a=like]'))),'翻頁接上的也是唯讀預覽卡');
+    assert.deepEqual(await truth(all,'public'),all,'翻頁的每一則也都是公開訪客看得到的');
+    console.log('✓ 訪客預覽翻頁：帶 as，接上 '+extra.length+' 則，都是唯讀、都看得到');
+  }
+  await night(true); await wait(300);
+  await f.evaluate(()=>{document.querySelector('#ansheet .an-sh-b').scrollTop=0;});
+  await snap('angel-preview-public-phone-dark');
+  await f.evaluate(()=>{const b=document.querySelector('#ansheet .an-sh-b');const e=document.querySelector('#ansheet .an-pv-posts');b.scrollTop+=e.getBoundingClientRect().top-b.getBoundingClientRect().top-170;});
+  await snap('angel-preview-public-phone-posts-dark');
+  await f.evaluate(()=>{document.querySelector('#ansheet .an-sh-b').scrollTop=0;});
+  await night(false); await wait(300);
+
+  // 2) 熟人
+  await f.click('#ansheet .an-pvseg [data-as=friends]');
+  await f.waitForFunction(()=>/熟人 看到的樣子/.test(document.querySelector('#ansheet .an-pvb-t b')?.textContent||''));
+  ids=await shown();
+  assert.ok(ids.includes(pub) && ids.includes(fr) && !ids.includes(pr),'熟人：公開＋熟人，只有自己的不出現');
+  assert.deepEqual(await truth(ids,'friends'),ids);
+  console.log('✓ 訪客預覽：公開訪客、熟人看到的和後端 seenBy 逐則一致；唯讀（沒有讚、⋯、編輯），只屬於你的區塊不放');
+
+  // 3) 指定角色（先打開生成，讓「和 TA 聊天時會帶上的」有內容；之後關回去）
+  assert.equal((await api(p,'/api/an/cfg',{body:{freq:'low'}})).status,200);
+  await f.click('#ansheet .an-pvseg [data-op=pick]');
+  await f.waitForSelector('#ansheet [data-pick]');
+  r=await f.evaluate(()=>[...document.querySelectorAll('#ansheet [data-pick]')].map(x=>({h:x.offsetHeight,t:x.innerText})));
+  assert.ok(r.length && r.every(x=>x.h>=44) && r.some(x=>/互相追蹤/.test(x.t)),'挑角色：每列 44px，寫出互相追蹤與否');
+  ok(await fit(),'挑角色');
+  await f.click('#ansheet [data-pick="'+friend.id+'"]');
+  await f.waitForFunction(n=>(document.querySelector('#ansheet .an-pvb-t b')?.textContent||'').includes(n),friend.name);
+  r=await f.evaluate(()=>({rule:document.querySelector('#ansheet .an-pvb-t small').textContent,chat:document.querySelector('#ansheet .an-pvchat-b')?.innerText||'',seg:document.querySelector('#ansheet .an-pvseg [data-op=pick]').textContent}));
+  assert.match(r.rule,/你們互相追蹤/);
+  assert.equal(r.seg,friend.name,'分段上寫是哪位');
+  assert.match(r.chat,/和 TA 聊天時會帶上的/); assert.match(r.chat,/依資料整理/);
+  const ctx=await p.evaluate(id=>YWAngel.ctxLines(YWVecMemApp.db,id,Date.now()),friend.id);
+  const myPost=ctx.items.find(x=>x.kind==='my-post');
+  assert.ok(myPost && r.chat.includes(myPost.text),'畫面上列的就是 ctxLines 實際的那幾行（你的貼文：'+(myPost&&myPost.text)+'）');
+  ids=await shown();
+  assert.ok(ids.includes(fr) && !ids.includes(pr),'互相追蹤的角色看得到熟人那則');
+  assert.deepEqual(await truth(ids,friend.id),ids);
+  ok(await fit(),'訪客預覽（指定角色）');
+  await snap('angel-preview-char-phone');
+  await f.evaluate(()=>{const b=document.querySelector('#ansheet .an-sh-b');const e=document.querySelector('#ansheet .an-pvchat-b');b.scrollTop+=e.getBoundingClientRect().top-b.getBoundingClientRect().top-170;});
+  await snap('angel-preview-char-phone-chat');
+  await f.evaluate(()=>{const b=document.querySelector('#ansheet .an-sh-b');b.scrollTop=0;});
+  console.log('✓ 指定角色：寫出你們的關係；「和 TA 聊天時會帶上的」就是 ctxLines 那幾行');
+
+  // 4) 從預覽改熟人那則 → 只有自己：先確認、照實說，改完預覽和 ctxFor 都讀不到
+  await f.click('#ansheet .an-pv-posts .an-post[data-post="'+fr+'"] [data-a=pvis]');
+  await f.waitForSelector('#ansheet .an-vis-opts');
+  r=await f.evaluate(()=>[...document.querySelectorAll('#ansheet .an-vis-o')].map(x=>[x.dataset.v,x.getAttribute('aria-checked'),x.offsetHeight]));
+  assert.deepEqual(r.map(x=>[x[0],x[1]]),[['public','false'],['friends','true'],['private','false']]);
+  assert.ok(r.every(x=>x[2]>=44));
+  ok(await fit(),'誰看得到');
+  await snap('angel-vis-sheet-phone');
+  await f.click('#ansheet .an-vis-o[data-v=private]');
+  await f.waitForSelector('#ansheet [data-ok]');
+  const warn=await f.evaluate(()=>document.querySelector('#ansheet .an-sh-b').innerText);
+  assert.match(warn,/之前已經看到的 AI 帳號可能已經回應了/); assert.match(warn,/聊天時也不會提到/);
+  await snap('angel-vis-confirm-phone');
+  await f.click('#ansheet [data-ok]');
+  await f.waitForFunction(id=>document.querySelector('#ansheet .an-pvtop') && !document.querySelector('#ansheet .an-pv-posts .an-post[data-post="'+id+'"]') && /已改成「只有自己」/.test(document.getElementById('antoast').textContent),fr);
+  assert.equal(await visOf(fr),'private');
+  assert.ok(!(await p.evaluate(id=>YWAngel.ctxFor(YWVecMemApp.db,id,Date.now()),friend.id)).includes('熟人的一則'),'角色的 ctxFor 讀不到它');
+  assert.ok(!(await shown()).includes(fr),'預覽馬上重讀：不見了');
+  console.log('✓ 從預覽改成「只有自己」：先確認、照實說之前的回應會留著；改完預覽和角色的 ctxFor 都讀不到');
+  assert.equal((await api(p,'/api/an/cfg',{body:{freq:'off'}})).status,200);
+
+  // 5) 結束預覽 → 我的空間；「⋯」改回公開（放寬不用確認）
+  await f.click('#ansheet [data-op=endpv]');
+  await f.waitForSelector('#ansheet .an-page[data-key=me] [data-op=preview]');
+  assert.equal(await f.$('#ansheet .an-pvtop'),null);
+  await f.click('#ansheet .an-ppanel[data-tab=posts] .an-post[data-post="'+fr+'"] [data-a=pmore]');
+  await f.waitForSelector('#ansheet [data-op=vis]');
+  assert.equal(await f.evaluate(()=>document.querySelector('#ansheet [data-op=vis]').textContent),'誰看得到：只有自己');
+  await f.click('#ansheet [data-op=vis]');
+  await f.waitForSelector('#ansheet .an-vis-o[data-v=public]');
+  await f.click('#ansheet .an-vis-o[data-v=public]');
+  await f.waitForFunction(()=>/已改成「公開」/.test(document.getElementById('antoast').textContent));
+  assert.equal(await visOf(fr),'public');
+  assert.match(await toast(),/可能會來按讚或留言/);
+  // 別人的貼文：後端 403
+  const other=await p.evaluate(()=>YWVecMemApp.db.get("SELECT id FROM an_posts WHERE author <> 'me' AND deleted = 0 LIMIT 1")?.id);
+  if(other) assert.equal((await api(p,'/api/an/post/'+encodeURIComponent(other)+'/vis',{body:{vis:'private'}})).status,403,'別人的貼文不能改');
+  assert.equal((await api(p,'/api/an/space/preview?as=nope')).status,404);
+  console.log('✓ 「⋯」→「誰看得到」改回公開（放寬不用確認）；別人的貼文 403、找不到的帳號 404');
+
+  // 6) 平板：淺色、深色
+  await close();
+  await p.setViewportSize({width:820,height:1180}); await wait(600);
+  await f.click('#anme');
+  await f.waitForSelector('#ansheet [data-op=preview]');
+  await f.click('#ansheet [data-op=preview]');
+  await f.waitForSelector('#ansheet .an-pvtop .an-pvb');
+  ok(await fit(),'平板訪客預覽');
+  await snap('angel-preview-public-tablet');
+  await night(true); await wait(300);
+  await snap('angel-preview-public-tablet-dark');
+  await f.click('#ansheet .an-pvseg [data-op=pick]');
+  await f.waitForSelector('#ansheet [data-pick]');
+  await f.click('#ansheet [data-pick="'+friend.id+'"]');
+  await f.waitForFunction(n=>(document.querySelector('#ansheet .an-pvb-t b')?.textContent||'').includes(n),friend.name);
+  await snap('angel-preview-char-tablet-dark');
+  await night(false);
+  await close();
+  await p.setViewportSize({width:390,height:844}); await wait(600);
+  console.log('✓ 平板：訪客預覽（淺色、深色）截圖');
 }

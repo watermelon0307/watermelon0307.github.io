@@ -564,9 +564,13 @@
     if (sandbox) return { sql: "(COALESCE(gen, '') = 'ai')", args: [] };
     return { sql: "(COALESCE(gen, '') = 'ai' OR (gen IS NULL AND content NOT IN (SELECT value FROM json_each(?))))", args: [JSON.stringify(tplPosts())] };
   }
-  // ANGEL.NET：TA 的手機只列公開（vis='public'）的貼文，而且來源要是畫面認得的（ai→「AI 生成」、sys→「依資料整理」）。
-  // ANGEL.NET 自己的動態會讓雙方互相追蹤的人看到「熟人」貼文；這裡是 TA 的手機給你看的公開動態，不放。
-  function angelShown(p) { return !!(p && p.vis === 'public' && p.kind !== 'story' && (p.gen === 'ai' || p.gen === 'sys')); }
+  // ANGEL.NET：TA 的手機只列「公開訪客」看得到的貼文，而且來源要是畫面認得的（ai→「AI 生成」、sys→「依資料整理」）。
+  // 看得到與否不在這裡另寫一份：問 yw-angel.js 的 seenBy(…, 'public')（和 ANGEL.NET 的畫面、角色按讚留言、訪客預覽同一套規則）。
+  // ANGEL.NET 自己的動態會讓雙方互相追蹤的人看到「熟人」貼文；這裡是 TA 的手機給你看的公開動態，不放。N 沒有載入時一則都不放。
+  function angelShown(p, N) {
+    N = N || G.YWAngel;
+    return !!(p && N && N.seenBy && N.seenBy(null, p, 'public') && p.kind !== 'story' && (p.gen === 'ai' || p.gen === 'sys'));
+  }
   // 朋友圈看不到 TA 的原因（條件跟 index.app.js 的 ywRelFeedOff 一樣；那邊說看不到才問這裡為什麼）：回 null＝看得到
   function feedWhy(data, now) {
     var d = data && typeof data === 'object' ? data : {}, r = d.rel && typeof d.rel === 'object' ? d.rel : {}, bm = d.blockedMe;
