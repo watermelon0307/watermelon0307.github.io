@@ -100,8 +100,10 @@ let shotN = 0;
 const shot = async (p, name) => { shotN++; await sleep(450); const f = join(SHOTS, String(shotN).padStart(2, '0') + '-' + name + '.png'); await p.screenshot({ path: f }); return f; };
 const reqs = (p) => p.evaluate(() => window.__dr.reqs.map((r) => ({ aborted: r.aborted, done: r.done, hasSignal: !!r.signal, sigAborted: !!(r.signal && r.signal.aborted), system: r.body.system, prompt: r.body.prompt })));
 const replyLast = (p, text) => p.evaluate((t) => { const q = window.__dr.reqs; q[q.length - 1].reply(t); }, text);
-const stored = (fr) => fr.evaluate(() => JSON.parse(localStorage.getItem('warmth.dream.v1') || 'null'));
-const storedArc = (fr) => fr.evaluate(() => JSON.parse(localStorage.getItem('warmth.dream.archive.v1') || 'null'));
+// 夢的存檔：搬進資料庫之後讀寫 YWDream.storage()（資料庫那一份；HANDOVER 7ax），不是 localStorage
+const stored = (fr) => fr.evaluate(() => JSON.parse(YWDream.storage().getItem('warmth.dream.v1') || 'null'));
+const storedArc = (fr) => fr.evaluate(() => JSON.parse(YWDream.storage().getItem('warmth.dream.archive.v1') || 'null'));
+const seedDreams = (p, ds) => p.evaluate(([ds]) => YWDream.storage().setItem('warmth.dream.v1', JSON.stringify({ v: 1, dreams: ds, mem: {} })), [ds]);
 const tap = async (fr, sel) => { await fr.locator(sel).first().click(); await sleep(250); };
 const sheetText = (fr) => fr.evaluate(() => (document.querySelector('#drsheet .dr-sheet') || {}).innerText || '');
 const layout = (fr) => fr.evaluate(() => {
@@ -133,7 +135,12 @@ async function run(w, h) {
   const plain = await mk('林見', { age: '25', personality: '開朗，愛吐槽' });
   ok(big && big.id && plain && plain.id, '建立兩位測試角色');
   // 40 個舊夢（第 41 個從畫面做）
-  await p.evaluate(([ds]) => localStorage.setItem('warmth.dream.v1', JSON.stringify({ v: 1, dreams: ds, mem: {} })), [Array.from({ length: 40 }, (_, i) => dream(i, plain.id, plain.name))]);
+  // 40 個舊夢放在 localStorage（還沒搬的使用者）：搬進資料庫、核對一樣，localStorage 的原檔留著
+  const seed40 = JSON.stringify({ v: 1, dreams: Array.from({ length: 40 }, (_, i) => dream(i, plain.id, plain.name)), mem: {} });
+  await p.evaluate((raw) => localStorage.setItem('warmth.dream.v1', raw), seed40);
+  const mv = await p.evaluate(() => { const w = YWDreamDB.move(); return { w, info: YWDreamDB.info() }; });
+  ok(mv.w === 'db' && mv.info.db.lines === 40 && mv.info.db.msgs === 80 && mv.info.local.lines === 40 && mv.info.local.msgs === 80, '40 個夢搬進資料庫：條數、句數跟 localStorage 那份一樣', mv);
+  ok(await p.evaluate((raw) => localStorage.getItem('warmth.dream.v1') === raw && YWDream.where() === 'db', seed40), 'localStorage 的原檔一個字都沒動，夢境改讀資料庫');
   await p.evaluate(() => WarmthOS.nav('Dream.html', {}));
   const fr = await until(() => frameOf(p, 'Dream.html'), '打開夢境');
   await fr.waitForFunction(() => document.querySelector('#drview .dr-list'), null, { timeout: 20000 });
@@ -226,10 +233,10 @@ async function run(w, h) {
 
   // ---------- 9 千字設定：分級第一段、畫面寫截掉了 ----------
   await p.evaluate(([cid, cname]) => {
-    const db = JSON.parse(localStorage.getItem('warmth.dream.v1'));
+    const db = JSON.parse(YWDream.storage().getItem('warmth.dream.v1'));
     db.dreams.unshift({ id: 'bigd', cid, cname, at: Date.now(), upd: Date.now(), len: 'daily', wall: 'abyss', hue: '170,160,240', world: { tpl: 'custom', name: '長設定的夢', desc: '海邊的修復工作室', me: '來修東西的人', ta: '修復師', open: '傍晚，門上的鈴響了。', style: 'warm' },
       msgs: [{ id: 'b1', r: 'u', t: '請問還開著嗎？', at: 1 }, { id: 'b2', r: 'a', t: '示範句：（抬頭）「開著。」', at: 2, demo: true }, { id: 'b3', r: 'u', t: '我想修一支錶。', at: 3 }] });
-    localStorage.setItem('warmth.dream.v1', JSON.stringify(db));
+    YWDream.storage().setItem('warmth.dream.v1', JSON.stringify(db));
   }, [big.id, big.name]);
   await tap(fr, '[data-t=back]');
   await until(() => fr.evaluate(() => !!document.querySelector('[data-t=open][data-id=bigd]')), '清單裡有長設定的夢');
@@ -262,7 +269,7 @@ async function run(w, h) {
   s = await stored(fr); a = await storedArc(fr);
   ok(s.dreams.some((d) => d.id === 'seed0') && a.dreams.length === 5, '拿回來：回到我的夢、封存剩 5 個');
   // 清單上方的提示：超過了一直看得到（按過「之後再說」也一樣）
-  await p.evaluate(([cid, cname, extra]) => { const db = JSON.parse(localStorage.getItem('warmth.dream.v1')); db.dreams = db.dreams.concat(extra); localStorage.setItem('warmth.dream.v1', JSON.stringify(db)); },
+  await p.evaluate(([cid, cname, extra]) => { const db = JSON.parse(YWDream.storage().getItem('warmth.dream.v1')); db.dreams = db.dreams.concat(extra); YWDream.storage().setItem('warmth.dream.v1', JSON.stringify(db)); },
     [plain.id, plain.name, Array.from({ length: 8 }, (_, i) => dream(100 + i, plain.id, plain.name))]);
   await tap(fr, '[data-t=back]');
   await until(() => fr.evaluate(() => !!document.querySelector('.dr-over')), '清單上方的超過提示');
@@ -270,6 +277,36 @@ async function run(w, h) {
   await fr.evaluate(() => { document.getElementById('drview').scrollTop = 0; });
   await checkLayout(fr, '清單上方的超過提示');
   await shot(p, tag + '-list-over');
+
+  // ---------- 搬家前的那一份：照實說、先存成檔案、按了才移除（HANDOVER 7ax） ----------
+  await fr.evaluate(() => { const v = document.getElementById('drview'); v.scrollTop = v.scrollHeight; });
+  const box = await fr.evaluate(() => (document.querySelector('.dr-store') || {}).innerText || '');
+  ok(/搬家前的那一份還留著/.test(box) && /40 個夢/.test(box) && /80 句，一句不少/.test(box) && /之後的變更都只存在資料庫/.test(box) && /沒有刪/.test(box), '存檔區照實說：搬進資料庫、核對過、舊的那份還在沒刪', box);
+  ok(await fr.evaluate(() => [...document.querySelectorAll('.dr-h')].some((h) => /在這台裝置的 App 資料庫/.test(h.innerText)) && !!document.querySelector('[data-t=import]')), '存檔區寫「在這台裝置的 App 資料庫」、有「匯入 JSON」');
+  const tb = await fr.evaluate(() => { const r = document.querySelector('.dr-store [data-t=droplocal]').getBoundingClientRect(); return [r.width, r.height]; });
+  ok(tb[0] >= 44 && tb[1] >= 44, '「移除搬家前的那一份」至少 44px', tb);
+  await checkLayout(fr, '搬家前的那一份');
+  await shot(p, tag + '-store-local');
+  await tap(fr, '[data-t=droplocal]');
+  const ds = await sheetText(fr);
+  ok(/會移除這台瀏覽器 localStorage 裡搬家前的那一份（40 個夢/.test(ds) && /移除前會再核對一次/.test(ds) && /沒辦法復原/.test(ds) && /先把舊的那一份存成檔案/.test(ds), '確認先說清楚：移除什麼、資料庫有什麼、會先核對、不能復原', ds.slice(0, 200));
+  await checkLayout(fr, '移除的確認');
+  await shot(p, tag + '-store-confirm');
+  const dl2 = p.waitForEvent('download', { timeout: 8000 });
+  await tap(fr, '#drsheet [data-s=save]');
+  const f2 = await dl2, old = JSON.parse(readFileSync(await f2.path(), 'utf8'));
+  ok(/^warmth-dreams-localstorage-\d{4}-\d{2}-\d{2}\.json$/.test(f2.suggestedFilename()) && old.app === 'warmth.dream' && old.dreams.length === 40 && old.from === 'localStorage', '先存成檔案：下載搬家前的原檔（40 個夢）', f2.suggestedFilename());
+  ok(await p.evaluate((raw) => localStorage.getItem('warmth.dream.v1') === raw, seed40), '存成檔案不會動到原檔');
+  const n0 = (await stored(fr)).dreams.length;
+  await tap(fr, '#drsheet [data-s=ok]');
+  ok(await p.evaluate(() => localStorage.getItem('warmth.dream.v1') === null && localStorage.getItem('warmth.dream.archive.v1') === null), '按了「移除」：localStorage 裡搬家前的那一份拿掉了');
+  ok((await stored(fr)).dreams.length === n0 && await fr.evaluate(() => !document.querySelector('.dr-store') && document.querySelectorAll('[data-t=open]').length > 40), '資料庫那份完整，畫面不再提舊的那份');
+  // 匯入 JSON：剛剛存的原檔再匯入，已經有的不重複
+  const chooser = p.waitForEvent('filechooser', { timeout: 8000 });
+  await tap(fr, '[data-t=import]');
+  await (await chooser).setFiles(await f2.path());
+  await until(() => fr.evaluate(() => /都已經在了（40 個）/.test(document.getElementById('drtoast').textContent)), '匯入：已經有的不重複', 8000);
+  ok((await stored(fr)).dreams.length === n0, '匯入同一份：一個都沒重複');
   ok(errs.length === 0, '沒有頁面錯誤', errs);
   await ctx.close();
 }
@@ -313,7 +350,7 @@ async function worldLines(w, h) {
     world: { tpl, name, desc: name + '的世界設定', me: '你', ta: 'TA', open: name + '的開場', style: 'warm' }, msgs: [{ id: id + 'u', r: 'u', t: name + '線：你的第一句', at: 1 }, { id: id + 'a', r: 'a', t: '（' + name + '線）「' + name + '線的回覆」', at: 2 }] }, extra || {});
   const seeded = [mkd('wl1', A.id, A.name, 'campus', '社團博覽會', 'valentine-live', 30), mkd('wl2', A.id, A.name, 'modern', '末班捷運', 'christmas-live', 20), mkd('wl3', A.id, A.name, 'ancient', '上元燈節', 'abyss', 10),
     mkd('wl4', A.id, A.name, 'modern', '末班捷運（分支 1）', 'christmas-live', 5, { from: { id: 'wl2', n: 1 } }), mkd('wl5', B.id, B.name, 'fantasy', '公會委託', 'gothic-live', 25)];
-  await p.evaluate(([ds]) => localStorage.setItem('warmth.dream.v1', JSON.stringify({ v: 1, dreams: ds, mem: {} })), [seeded]);
+  await seedDreams(p, seeded);
 
   // 1. 聊天資料卡：「進入夢境」的副標寫真的世界線數，點了打開 TA 的世界線
   const mf = await chatOf(p, A.name);
@@ -456,7 +493,7 @@ async function lineMemo(w, h) {
   for (let i = 0; i < 60; i++) long.push({ id: 'cm' + i, r: i % 2 ? 'a' : 'u', t: (i % 2 ? '（沈硯）「第 ' + i + ' 句」' : '你的第 ' + i + ' 句') + '：' + '雨一直下，社團教室的窗戶起了霧。'.repeat(18), at: i });
   const ds = [{ id: 'mc', cid: A.id, cname: A.name, at: T0, upd: T0 + 9e5, len: 'daily', wall: 'valentine-live', hue: '200,170,255', world: { tpl: 'campus', name: '社團博覽會', desc: '一所大學的校園', me: '同系的同學', ta: '社團的學長', open: '開學第一週', style: 'daily' }, msgs: long },
     { id: 'mf', cid: A.id, cname: A.name, at: T0, upd: T0, len: 'daily', wall: 'gothic-live', hue: '230,190,140', world: { tpl: 'fantasy', name: '公會委託', desc: '劍與魔法的大陸', me: '冒險者', ta: '騎士', open: '公會的布告欄前', style: 'adventure' }, msgs: [{ id: 'f1', r: 'u', t: '奇幻線的第一句', at: 1 }, { id: 'f2', r: 'a', t: '（奇幻線）「出發吧。」', at: 2 }] }];
-  await p.evaluate(([ds]) => localStorage.setItem('warmth.dream.v1', JSON.stringify({ v: 1, dreams: ds, mem: {} })), [ds]);
+  await seedDreams(p, ds);
   await p.evaluate((id) => { sessionStorage.setItem('warmth.dream.char', id); WarmthOS.nav('Dream.html', {}); }, A.id);
   const fr = await until(() => frameOf(p, 'Dream.html'), '打開夢境');
   await until(() => fr.evaluate(() => document.querySelectorAll('#drview .dr-card').length === 2), 'TA 的世界線', 20000);
@@ -589,7 +626,7 @@ async function worldBook(w, h) {
   const T0 = Date.now() - 864e5;
   const ds = [{ id: 'wa', cid: A.id, cname: A.name, at: T0, upd: T0 + 9e5, len: 'daily', wall: 'valentine-live', hue: '200,170,255', world: { tpl: 'campus', name: '社團博覽會', desc: '一所大學的校園', me: '同系的同學', ta: '社團的學長', open: '開學第一週', style: 'daily' }, msgs: [{ id: 'a1', r: 'u', t: '校園線的第一句', at: 1 }, { id: 'a2', r: 'a', t: '（校園線）「你來了。」', at: 2 }] },
     { id: 'wf', cid: A.id, cname: A.name, at: T0, upd: T0, len: 'daily', wall: 'gothic-live', hue: '230,190,140', world: { tpl: 'fantasy', name: '公會委託', desc: '劍與魔法的大陸', me: '冒險者', ta: '騎士', open: '公會的布告欄前', style: 'adventure' }, msgs: [{ id: 'f1', r: 'u', t: '奇幻線的第一句', at: 1 }, { id: 'f2', r: 'a', t: '（奇幻線）「出發吧。」', at: 2 }] }];
-  await p.evaluate(([ds]) => localStorage.setItem('warmth.dream.v1', JSON.stringify({ v: 1, dreams: ds, mem: {} })), [ds]);
+  await seedDreams(p, ds);
   const E = (id, title, content, extra) => Object.assign({ id, title, keys: '', content, category: '世界觀', enabled: true, constant: true, whole: false, semantic: false, threshold: 65, scan: 4, prob: 100, priority: 50, order: 0, position: 1, depth: 3, limit: 2048, sticky: 0, cooldown: 0 }, extra || {});
   const put = await api(p, '/api/world-studio', { method: 'PUT', body: { revision: 0, budget: 2048, books: [{ id: 'bk1', title: '校園的世界書', type: '平行世界', enabled: true, entries: [
     E('e1', '社團教室', '社團教室在舊大樓三樓，窗戶關不緊。', { category: '地理' }),

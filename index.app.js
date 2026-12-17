@@ -48546,6 +48546,346 @@ function ywDeviceEditor(app) {
     return run;
   };
 }
+// ---------- 夢境的存檔搬進資料庫：dl_lines、dl_msgs（2026-12-17，HANDOVER 7ax） ----------
+// 夢（os/dream-store.js 的 window.YWDream）以前整份存在 localStorage「warmth.dream.v1」、封存的在「warmth.dream.archive.v1」，
+// 跟整個 App 共用 iPad Safari 約 5MB 的空間。現在搬進這個身分自己的 SQLite（每個身分一個資料庫檔，別的身分看不到）：
+//   dl_lines：一個夢（＝一條世界線）一列。id 不變（世界書的詞條用它綁線）；arc＝封存的時間（NULL＝在「我的夢」）；ord＝清單順序；
+//             data＝這個夢除了 msgs 以外的整個物件（JSON，原樣留著不認得的欄位）；cid／name／tpl／from_*／n／at／upd 只是方便查。
+//   dl_msgs：一句一列（line_id＋seq），data＝那一句的整個物件（alt、alts、demo… 原樣）。
+//   設定：dl:schema（1）、dl:moved（{ v, at, lines, arch, msgs, added?, dropped? }）、dl:meta／dl:ameta（存檔裡夢以外的部分：mem＝隱約記得的夢、other…）、
+//         dl:rev（每寫一次 +1，給快取用）、dl:gone（刪掉的夢的 id：localStorage 留著的舊那份不會把它們加回來）。
+// YWDream 的介面不變：搬好之後，那兩個鍵的 getItem／setItem 改由這裡的 storage 讀寫（其他鍵照舊在 localStorage）。
+// 搬移（ensure）：localStorage 有、資料庫還沒有 → 一個交易裡寫進去，讀回來逐條核對（條數、句數、內容一模一樣）才算數；
+//   任何一步不對就整個退回、照舊用 localStorage，並記下原因（info().err）。localStorage 的原檔一直留著，直到使用者在夢境按「移除搬家前的那一份」（dropLocal）。
+//   已經搬過、localStorage 裡又有資料庫沒有的夢（別台裝置、舊版 App 寫的）：只「加進來」，不改、不刪資料庫裡的；刪過的（dl:gone）不加回來。
+// 回滾（rollback）：資料庫 → localStorage（那裡原本有不一樣的，先另存 warmth.dream.rollback.v1），讀回來核對一樣，才 DROP 兩張表、刪 dl:% 設定。
+const ywDlKey = "warmth.dream.v1", ywDlAKey = "warmth.dream.archive.v1", ywDlStay = "warmth.dream.stay.v1", ywDlBak = "warmth.dream.rollback.v1", ywDlGoneMax = 3000;
+const ywDlOk = d => !!(d && typeof d === "object" && !Array.isArray(d) && typeof d.id === "string" && d.id && d.id.length <= 200 && d.cid && d.world && Array.isArray(d.msgs));
+// 兩個 JSON 值內容一樣（物件的欄位順序不算）
+function ywDlSame(a, b) {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) return a.length === b.length && a.every((x, i) => ywDlSame(x, b[i]));
+  const ka = Object.keys(a).filter(k => a[k] !== undefined), kb = Object.keys(b).filter(k => b[k] !== undefined);
+  return ka.length === kb.length && ka.every(k => Object.prototype.hasOwnProperty.call(b, k) && ywDlSame(a[k], b[k]));
+}
+function ywDlParse(raw) {
+  if (raw == null || raw === "") return { ok: true, v: null };
+  try { return { ok: true, v: JSON.parse(raw) }; } catch { return { ok: false, v: null }; }
+}
+function ywDreamStore(A, opt = {}) {
+  const db = A.db, ls = opt.ls || (() => globalThis.localStorage), now = opt.now || (() => Date.now());
+  let tried = false, err = "", cache = null;
+  const writable = () => globalThis.YWIdn?.isCurrent?.() !== false && globalThis.ywLock?.writable?.() !== false;
+  const tables = () => db.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('dl_lines', 'dl_msgs')").length === 2;
+  // 畫面一次重畫會問很多次：同一段同步執行裡只查一次（搬移、回滾、移除時清掉）
+  let mc = null;
+  function moved() {
+    if (mc) return mc.v;
+    let v = null;
+    try { v = tables() ? db.getSetting("dl:moved", null) : null; } catch { v = null; }
+    mc = { v }; Promise.resolve().then(() => { mc = null; });
+    return v;
+  }
+  function schema() {
+    db.run(`CREATE TABLE IF NOT EXISTS dl_lines (
+      id TEXT PRIMARY KEY, cid TEXT NOT NULL, arc INTEGER, ord INTEGER NOT NULL DEFAULT 0,
+      name TEXT, tpl TEXT, from_id TEXT, from_n INTEGER, n INTEGER NOT NULL DEFAULT 0, at INTEGER, upd INTEGER,
+      data TEXT NOT NULL)`);
+    db.run("CREATE INDEX IF NOT EXISTS idx_dl_lines_cid ON dl_lines(cid, arc)");
+    db.run(`CREATE TABLE IF NOT EXISTS dl_msgs (
+      line_id TEXT NOT NULL, seq INTEGER NOT NULL, id TEXT, r TEXT, t TEXT, at INTEGER, data TEXT NOT NULL,
+      PRIMARY KEY (line_id, seq))`);
+    db.setSetting("dl:schema", 1);
+  }
+  const num = v => Number.isFinite(+v) ? +v : null;
+  function putLine(d, arc, ord, head, n) {
+    const w = d.world && typeof d.world === "object" ? d.world : {};
+    db.run(`INSERT INTO dl_lines(id, cid, arc, ord, name, tpl, from_id, from_n, n, at, upd, data) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET cid = excluded.cid, arc = excluded.arc, ord = excluded.ord, name = excluded.name, tpl = excluded.tpl,
+      from_id = excluded.from_id, from_n = excluded.from_n, n = excluded.n, at = excluded.at, upd = excluded.upd, data = excluded.data`,
+      d.id, String(d.cid), arc, ord, String(w.name ?? "").slice(0, 200), String(w.tpl ?? "").slice(0, 40),
+      d.from && typeof d.from.id === "string" ? d.from.id : null, d.from ? num(d.from.n) : null, n, num(d.at), num(d.upd), head);
+  }
+  function putMsg(id, seq, m, s) {
+    const o = m && typeof m === "object" ? m : {};
+    db.run("INSERT OR REPLACE INTO dl_msgs(line_id, seq, id, r, t, at, data) VALUES(?, ?, ?, ?, ?, ?, ?)",
+      id, seq, typeof o.id === "string" ? o.id : null, typeof o.r === "string" ? o.r : null, typeof o.t === "string" ? o.t : null, num(o.at), s);
+  }
+  // 快取：資料庫裡的每一條（字串形式），dl:rev 變了才重讀
+  function rows() {
+    const rev = db.getSetting("dl:rev", 0);
+    if (cache && cache.rev === rev) return cache;
+    const lines = new Map();
+    for (const r of db.all("SELECT id, arc, ord, data FROM dl_lines ORDER BY ord, id")) lines.set(r.id, { arc: r.arc == null ? null : Number(r.arc), ord: Number(r.ord), head: r.data, msgs: [] });
+    for (const m of db.all("SELECT line_id, seq, data FROM dl_msgs ORDER BY line_id, seq")) { const l = lines.get(m.line_id); if (l) l.msgs.push(m.data); }
+    cache = { rev, lines, meta: db.getSetting("dl:meta", null), ameta: db.getSetting("dl:ameta", null), str: {} };
+    return cache;
+  }
+  function bump(c) { const rev = (Number(db.getSetting("dl:rev", 0)) || 0) + 1; db.setSetting("dl:rev", rev); c.rev = rev; c.str = {}; }
+  // 給 YWDream 的字串：跟以前 localStorage 裡的格式一樣（{ v:1, dreams:[…], mem, other… }）；什麼都沒有＝null（像沒存過）
+  function text(side) {
+    const c = rows();
+    if (c.str[side] !== undefined) return c.str[side];
+    const meta = side === "live" ? c.meta : c.ameta, list = [];
+    for (const l of c.lines.values()) if ((l.arc == null) === (side === "live")) list.push(l);
+    let out = null;
+    if (meta || list.length) {
+      const m = meta && typeof meta === "object" ? { ...meta } : { v: 1 }, keep = Array.isArray(m.dlKeep) ? m.dlKeep : [];
+      delete m.dlKeep;
+      list.sort((a, b) => a.ord - b.ord);
+      const o = { v: m.v ?? 1, ...m };
+      o.dreams = list.map(l => { const d = JSON.parse(l.head); d.msgs = l.msgs.map(s => JSON.parse(s)); return d; }).concat(keep);
+      out = JSON.stringify(o);
+    }
+    return (c.str[side] = out);
+  }
+  function gone(ids) {
+    if (!ids.length) return;
+    const g = db.getSetting("dl:gone", []), have = new Set(g);
+    db.setSetting("dl:gone", g.concat(ids.filter(id => !have.has(id))).slice(-ywDlGoneMax));
+  }
+  function delLine(c, id) { db.run("DELETE FROM dl_msgs WHERE line_id = ?", id); db.run("DELETE FROM dl_lines WHERE id = ?", id); c.lines.delete(id); }
+  // 寫一邊（live＝我的夢、arc＝封存）：只改有變的那幾列；這一邊不在清單上的夢＝刪掉（記進 dl:gone）
+  function write(side, value) {
+    const o = value == null ? null : JSON.parse(value);
+    if (o != null && (typeof o !== "object" || Array.isArray(o))) throw new Error("夢境存檔的格式不對");
+    const c = rows(), list = o && Array.isArray(o.dreams) ? o.dreams : [], seen = new Set(), keep = [], at = now();
+    list.forEach(d => {
+      if (!ywDlOk(d) || seen.has(d.id)) { keep.push(d); return; }
+      seen.add(d.id);
+      const { msgs, ...h } = d, head = JSON.stringify(h), ms = msgs.map(m => JSON.stringify(m) ?? "null"), ord = seen.size - 1;
+      const cur = c.lines.get(d.id), arc = side === "arc" ? (num(d.arc) || (cur && cur.arc != null ? cur.arc : at)) : null;
+      if (!cur || cur.head !== head || cur.arc !== arc || cur.ord !== ord || cur.msgs.length !== ms.length) putLine(d, arc, ord, head, ms.length);
+      ms.forEach((s, i) => { if (!cur || cur.msgs[i] !== s) putMsg(d.id, i, msgs[i], s); });
+      if (cur && cur.msgs.length > ms.length) db.run("DELETE FROM dl_msgs WHERE line_id = ? AND seq >= ?", d.id, ms.length);
+      c.lines.set(d.id, { arc, ord, head, msgs: ms });
+    });
+    const drop = [];
+    for (const [id, l] of c.lines) if ((l.arc == null) === (side === "live") && !seen.has(id)) drop.push(id);
+    drop.forEach(id => delLine(c, id));
+    gone(drop);
+    let meta = null;
+    if (o) { meta = { ...o }; delete meta.dreams; if (keep.length) meta.dlKeep = keep; }
+    const mk = side === "live" ? "dl:meta" : "dl:ameta";
+    if (meta) db.setSetting(mk, meta); else db.run("DELETE FROM settings WHERE key = ?", mk);
+    if (side === "live") c.meta = meta; else c.ameta = meta;
+    bump(c);
+  }
+  function put(pairs) {
+    if (!writable()) throw new Error("帳號已切換或這個視窗不能寫入，請重新開啟夢境");
+    if (!tables()) throw new Error("夢境的資料表不在了");
+    try { db.tx(() => pairs.forEach(([k, v]) => write(k === ywDlKey ? "live" : "arc", v == null ? null : String(v)))); }
+    catch (e) { cache = null; throw e; }
+  }
+  const mine = k => k === ywDlKey || k === ywDlAKey;
+  // YWDream 用的 storage：只有夢境的兩個鍵在資料庫，其他照舊在 localStorage
+  const storage = {
+    getItem(k) { return mine(k) ? text(k === ywDlKey ? "live" : "arc") : ls().getItem(k); },
+    setItem(k, v) { if (mine(k)) put([[k, v]]); else ls().setItem(k, v); },
+    removeItem(k) { if (mine(k)) put([[k, null]]); else ls().removeItem(k); },
+    setPair(a, b) { if (mine(a[0]) && mine(b[0])) put([a, b]); else throw new Error("只能一起寫夢境的兩個鍵"); }   // 封存、拿回：兩邊在同一個交易
+  };
+  function count() {
+    const r = db.get("SELECT SUM(CASE WHEN arc IS NULL THEN 1 ELSE 0 END) AS lines, SUM(CASE WHEN arc IS NULL THEN 0 ELSE 1 END) AS arch FROM dl_lines") || {};
+    return { lines: Number(r.lines) || 0, arch: Number(r.arch) || 0, msgs: Number(db.get("SELECT COUNT(*) AS n FROM dl_msgs")?.n) || 0 };
+  }
+  // localStorage 那一份（搬家前的原檔）
+  function local() {
+    let L, m, a;
+    try { L = ls(); m = L.getItem(ywDlKey); a = L.getItem(ywDlAKey); } catch { return { read: false }; }
+    const pm = ywDlParse(m), pa = ywDlParse(a), ds = pm.ok && Array.isArray(pm.v?.dreams) ? pm.v.dreams : [], as = pa.ok && Array.isArray(pa.v?.dreams) ? pa.v.dreams : [];
+    const uniq = list => { const seen = new Set(); return list.filter(d => ywDlOk(d) && !seen.has(d.id) && seen.add(d.id)); }, ul = uniq(ds), ua = uniq(as);
+    return { read: true, has: m != null || a != null, main: m, arch: a, pm, pa, bytes: (m || "").length + (a || "").length,
+      lines: ul.length, archN: ua.length, msgs: ul.concat(ua).reduce((n, d) => n + d.msgs.length, 0), ds, as };
+  }
+  // 寫進去之後讀回來應該長這樣：合格的夢照原本的順序，讀不懂的項目（沒有 id 等）原樣接在後面
+  function expect(o) {
+    if (!o) return null;
+    const ok = [], keep = [], seen = new Set();
+    (Array.isArray(o.dreams) ? o.dreams : []).forEach(d => { if (ywDlOk(d) && !seen.has(d.id)) { seen.add(d.id); ok.push(d); } else keep.push(d); });
+    return { ...o, dreams: ok.concat(keep) };
+  }
+  // 第一次搬：在一個交易裡寫進去、讀回來核對；不一樣就整個退回（資料庫什麼都沒留下，localStorage 沒動）
+  function moveAll(L) {
+    if (tables() && Number(db.get("SELECT COUNT(*) AS n FROM dl_lines")?.n) > 0) {   // 表裡已經有夢、卻沒有搬移紀錄（例如舊備份）：不刪任何一列，當成搬過了、只把新的加進來
+      db.setSetting("dl:moved", { v: 1, at: now(), recovered: true, ...count() }); mc = null;
+      cache = null; mergeLocal(L); return;
+    }
+    const main = L.pm.v, arch = L.pa.v;
+    if (main != null && (typeof main !== "object" || main.v !== 1)) throw new Error(main && main.v > 1 ? "存檔是新版 App 寫的，這個版本不搬" : "存檔的格式不認得，先不搬");
+    if (arch != null && (typeof arch !== "object" || arch.v !== 1)) throw new Error("封存的夢的格式不認得，先不搬");
+    const t = now();
+    db.tx(() => {
+      schema();
+      cache = { rev: db.getSetting("dl:rev", 0), lines: new Map(), meta: null, ameta: null, str: {} };
+      let arcFix = arch;
+      if (arch && main && Array.isArray(arch.dreams)) {   // 封存跟「我的夢」有同一個 id（很舊的存檔）：封存的那份換一個 id，兩份都留
+        const ids = new Set((Array.isArray(main.dreams) ? main.dreams : []).filter(ywDlOk).map(d => d.id));
+        arcFix = { ...arch, dreams: arch.dreams.map(d => ywDlOk(d) && ids.has(d.id) ? { ...d, id: d.id + "~arc" } : d) };
+      }
+      if (main) write("live", JSON.stringify(main));
+      if (arcFix) write("arc", JSON.stringify(arcFix));
+      cache = null;
+      const backLive = ywDlParse(text("live")).v, backArc = ywDlParse(text("arc")).v, n = count(), src = local();
+      const wantLive = expect(main), wantArc = expect(arcFix);
+      if (n.lines !== src.lines || n.arch !== src.archN || n.msgs !== src.msgs) throw new Error(`核對條數不一樣（存檔 ${src.lines}＋${src.archN} 條、${src.msgs} 句，資料庫 ${n.lines}＋${n.arch} 條、${n.msgs} 句）`);
+      if (!ywDlSame(backLive, wantLive) || !ywDlSame(backArc, wantArc)) throw new Error("核對內容不一樣");
+      db.setSetting("dl:moved", { v: 1, at: t, lines: n.lines, arch: n.arch, msgs: n.msgs, bytes: src.bytes }); mc = null;
+    });
+    cache = null;
+  }
+  // 已經搬過：localStorage 裡有、資料庫沒有、也不是刪掉的 → 加進來（不改、不刪資料庫裡任何一條）
+  function addNew(list, arc, have, gn, c) {
+    let n = 0, ord = c.lines.size;
+    for (const d of list) {
+      if (!ywDlOk(d) || have.has(d.id) || gn.has(d.id)) continue;
+      have.add(d.id);
+      const { msgs, ...h } = d, head = JSON.stringify(h), ms = msgs.map(m => JSON.stringify(m) ?? "null"), a = arc ? (num(d.arc) || now()) : null;
+      putLine(d, a, ord, head, ms.length); ms.forEach((s, i) => putMsg(d.id, i, msgs[i], s));
+      c.lines.set(d.id, { arc: a, ord: ord++, head, msgs: ms }); n++;
+    }
+    return n;
+  }
+  function mergeLocal(L) {
+    if (!L.read || !L.has || !L.pm.ok || !L.pa.ok || (L.pm.v && L.pm.v.v !== 1)) return 0;
+    const have = new Set(db.all("SELECT id FROM dl_lines").map(r => r.id)), gn = new Set(db.getSetting("dl:gone", []));
+    if (!L.ds.concat(L.as).some(d => ywDlOk(d) && !have.has(d.id) && !gn.has(d.id))) return 0;
+    let n = 0;
+    db.tx(() => {
+      const c = rows();
+      n = addNew(L.ds, false, have, gn, c) + addNew(L.as, true, have, gn, c);
+      const st = db.getSetting("dl:moved", {});
+      db.setSetting("dl:moved", { ...st, added: (st.added || 0) + n, addedAt: now() }); mc = null;
+      bump(c);
+    });
+    return n;
+  }
+  // 確定夢在哪裡：第一次呼叫時搬（或把新的加進來）；force＝使用者按「再試一次／搬到資料庫」
+  function ensure(force) {
+    if (tried && !force) return moved() ? "db" : "ls";
+    tried = true; err = ""; mc = null;
+    if (!writable()) { err = "這個視窗現在不能寫入資料庫（可能帳號剛切換，或另一個視窗正在用），先不搬"; return moved() ? "db" : "ls"; }
+    let stay = false;
+    try { stay = ls().getItem(ywDlStay) === "1"; } catch { stay = false; }
+    const L = local();
+    if (moved()) {
+      try { if (L.read) mergeLocal(L); } catch (e) { cache = null; err = "把這台瀏覽器裡新的夢加進資料庫沒有成功：" + String(e?.message || e).slice(0, 120); }
+      return "db";
+    }
+    if (stay && !force) return "ls";   // 搬回 localStorage 了（rollback）：使用者再按「搬到資料庫」才搬
+    if (!L.read) { err = "讀不到這台瀏覽器裡的夢境存檔（可能是無痕模式或關掉了網站資料）"; return "ls"; }
+    if (!L.pm.ok) { err = "這台瀏覽器裡的夢境存檔讀不懂（JSON 壞了），先照舊用它、不搬"; return "ls"; }
+    if (!L.pa.ok) { err = "封存的夢讀不懂（JSON 壞了），先照舊用 localStorage、不搬"; return "ls"; }
+    try {
+      moveAll(L); mc = null;
+      if (stay) try { ls().removeItem(ywDlStay); } catch { /* 下次照樣用資料庫：dl:moved 已經記好了 */ }
+      return "db";
+    } catch (e) {
+      cache = null;
+      err = "搬到資料庫沒有成功：" + String(e?.message || e).slice(0, 160);
+      return "ls";
+    }
+  }
+  function where() { return tried ? (moved() ? "db" : "ls") : ensure(false); }
+  // 只看、不搬（雲端存檔用：問一下不能改到資料庫，不然剛同步完又變成「有變更」）
+  function peek() { return moved() ? "db" : "ls"; }
+  // 給畫面的狀態（不含任何內容）
+  function info() {
+    const w = where(), st = moved(), L = local();
+    let stay = false; try { stay = ls().getItem(ywDlStay) === "1"; } catch { stay = false; }
+    return { where: w, err, moved: st, stay, db: w === "db" ? count() : null,
+      local: L.read ? (L.has ? { lines: L.lines, arch: L.archN, msgs: L.msgs, bytes: L.bytes, ok: L.pm.ok && L.pa.ok } : null) : { read: false } };
+  }
+  // 使用者確認後：移除 localStorage 裡搬家前的那一份。先再核對一次：那裡的每一條都在資料庫（或是你之後刪掉的）
+  function dropLocal() {
+    if (where() !== "db") return { ok: false, error: "ls" };
+    if (!writable()) return { ok: false, error: "write" };
+    const L = local();
+    if (!L.read) return { ok: false, error: "read" };
+    if (!L.has) return { ok: true, removed: 0 };
+    if (!L.pm.ok || !L.pa.ok) return { ok: false, error: "parse" };
+    if ((L.pm.v && L.pm.v.v !== 1) || (L.pa.v && L.pa.v.v !== 1)) return { ok: false, error: "newer" };
+    const have = new Set(db.all("SELECT id FROM dl_lines").map(r => r.id)), gn = new Set(db.getSetting("dl:gone", []));
+    const missing = L.ds.concat(L.as).filter(d => ywDlOk(d) && !have.has(d.id) && !gn.has(d.id)).length;   // 讀不懂的項目搬的時候原樣留在 dl:meta 裡了
+    if (missing) return { ok: false, error: "missing", missing };
+    try { const S = ls(); S.removeItem(ywDlKey); S.removeItem(ywDlAKey); } catch (e) { return { ok: false, error: "write" }; }
+    db.setSetting("dl:moved", { ...moved(), dropped: now() }); mc = null;
+    return { ok: true, removed: L.lines + L.archN };
+  }
+  // 回滾：資料庫 → localStorage，讀回來核對一樣，才 DROP 兩張表。任何一步失敗：localStorage 還原成原本的、資料庫不動
+  function rollback() {
+    if (!tables()) return { ok: true, none: true };
+    if (!writable()) return { ok: false, error: "write" };
+    const live = text("live"), arch = text("arc"), n = count();
+    let S, before, after;
+    try { S = ls(); before = { main: S.getItem(ywDlKey), arch: S.getItem(ywDlAKey), bak: S.getItem(ywDlBak) }; } catch { return { ok: false, error: "read" }; }
+    const restore = () => { try { for (const [k, v] of [[ywDlKey, before.main], [ywDlAKey, before.arch], [ywDlBak, before.bak]]) v == null ? S.removeItem(k) : S.setItem(k, v); } catch { /* 盡量 */ } };
+    try {
+      if ((before.main != null && before.main !== live) || (before.arch != null && before.arch !== arch)) {   // 原本那裡有不一樣的（搬家前的原檔）：另存，不蓋掉
+        const old = ywDlParse(before.bak).v, list = old && Array.isArray(old.list) ? old.list : [];
+        S.setItem(ywDlBak, JSON.stringify({ v: 1, list: list.concat([{ at: now(), main: before.main, archive: before.arch }]) }));
+      }
+      if (live == null) S.removeItem(ywDlKey); else S.setItem(ywDlKey, live);
+      if (arch == null) S.removeItem(ywDlAKey); else S.setItem(ywDlAKey, arch);
+      after = { main: S.getItem(ywDlKey), arch: S.getItem(ywDlAKey) };
+    } catch (e) {
+      restore();
+      return { ok: false, error: /quota/i.test(String(e?.name) + String(e?.message)) ? "quota" : "write", message: String(e?.message || e).slice(0, 120) };
+    }
+    if (after.main !== live || after.arch !== arch) { restore(); return { ok: false, error: "verify" }; }
+    try {
+      db.tx(() => {
+        db.run("DROP TABLE IF EXISTS dl_msgs");
+        db.run("DROP TABLE IF EXISTS dl_lines");
+        db.run("DELETE FROM settings WHERE key LIKE 'dl:%'");
+      });
+    } catch (e) { return { ok: false, error: "drop", message: String(e?.message || e).slice(0, 120), copied: true }; }   // localStorage 已經有完整的一份；表還在，下次再回滾一次
+    try { S.setItem(ywDlStay, "1"); } catch { /* 沒記到＝下次打開會再搬一次（不會丟東西） */ }
+    cache = null; err = ""; mc = null;
+    return { ok: true, lines: n.lines, arch: n.arch, msgs: n.msgs };
+  }
+  // 匯入：夢境的「匯出 JSON」（{ app:'warmth.dream', dreams, archive }）或「匯出我的資料」（/api/export 的 dl_lines、dl_msgs）。
+  // 只加資料庫沒有的 id，已經有的那條不動（回 skipped）；你刪過的也會加回來（是你自己選的檔案）
+  function importData(p) {
+    if (where() !== "db") return { ok: false, error: "ls" };
+    if (!writable()) return { ok: false, error: "write" };
+    let live = [], arc = [];
+    if (p && p.app === "warmth.dream" && Array.isArray(p.dreams)) { live = p.dreams; arc = Array.isArray(p.archive) ? p.archive : []; }
+    else if (p && Array.isArray(p.dl_lines) && Array.isArray(p.dl_msgs)) {
+      const by = new Map();
+      for (const m of p.dl_msgs) if (m && typeof m.line_id === "string") (by.get(m.line_id) || by.set(m.line_id, []).get(m.line_id)).push(m);
+      for (const r of [...p.dl_lines].sort((a, b) => (+a?.ord || 0) - (+b?.ord || 0))) {
+        const h = ywDlParse(r?.data).v;
+        if (!h || typeof h !== "object" || typeof r.id !== "string") continue;
+        const d = { ...h, id: r.id, msgs: (by.get(r.id) || []).sort((a, b) => a.seq - b.seq).map(m => ywDlParse(m.data).v) };
+        (r.arc == null ? live : arc).push(r.arc == null ? d : { ...d, arc: num(r.arc) || d.arc });
+      }
+    } else return { ok: false, error: "format" };
+    const all = live.concat(arc), bad = all.filter(d => !ywDlOk(d)).length;
+    const have = new Set(db.all("SELECT id FROM dl_lines").map(r => r.id)), skipped = all.filter(d => ywDlOk(d) && have.has(d.id)).length;
+    let added = 0;
+    try {
+      db.tx(() => {
+        const c = rows(), none = new Set();
+        added = addNew(live, false, have, none, c) + addNew(arc, true, have, none, c);
+        if (added) { const ids = new Set(all.filter(ywDlOk).map(d => d.id)); db.setSetting("dl:gone", db.getSetting("dl:gone", []).filter(id => !ids.has(id))); bump(c); }
+      });
+    } catch (e) { cache = null; return { ok: false, error: "write", message: String(e?.message || e).slice(0, 120) }; }
+    return { ok: true, added, skipped, bad };
+  }
+  function exportRows() {
+    return tables() ? { dl_lines: db.all("SELECT * FROM dl_lines ORDER BY arc IS NOT NULL, ord"), dl_msgs: db.all("SELECT * FROM dl_msgs ORDER BY line_id, seq") } : {};
+  }
+  return { v: 1, KEY: ywDlKey, AKEY: ywDlAKey, storage, where, peek, ensure, move: () => ensure(true), info, dropLocal, rollback, importData, exportRows };
+}
+const ywDreamStores = new WeakMap();
+function ywDreamDB(A) {
+  let s = ywDreamStores.get(A);
+  if (!s) ywDreamStores.set(A, s = ywDreamStore(A));
+  return s;
+}
+
 function zUA(e) {
   const ywAvatarPending=new Map(), saveDevice=ywDeviceEditor(e.ctx);
   const { ctx: A, tts: t } = e, i = new wU(), s = Xs.join(A.cfg.dataDir, "uploads"), a = A.cfg.appPassword ? Lo.createHash("sha256").update(`yuwen|${A.cfg.appPassword}`).digest("hex") : "", r = (c, E) => !zA(A.db, c) || ba(A, c, E) ? null : mQ(E, GZ(A, c).track), g = A.data.dressup.frames.map((c) => c.id), I = (c) => {
@@ -50909,6 +51249,19 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       return c.json({ ...out, error: String(err?.message || "世界書檢索失敗") }, 500);
     }
   }),
+  // 夢境的存檔（dl_lines、dl_msgs，見 ywDreamStore）：狀態、再試一次搬、匯入、回滾。夢境畫面直接用外殼的 YWDreamDB，這幾條給測試和手動維護用。
+  i.get("/api/dream/store", c => c.json(ywDreamDB(A).info())),
+  i.post("/api/dream/move", c => { const S = ywDreamDB(A), w = S.move(); return c.json({ ok: w === "db", ...S.info() }, w === "db" ? 200 : 409); }),
+  i.post("/api/dream/import", async c => {
+    const r = ywDreamDB(A).importData(await c.req.json().catch(() => null));
+    return c.json(r, r.ok ? 200 : r.error === "ls" ? 409 : 400);
+  }),
+  i.post("/api/dream/rollback", async c => {
+    const q = await c.req.json().catch(() => null) || {};
+    if (q.confirm !== "搬回") return c.json({ error: "請帶 confirm:「搬回」確認：會把資料庫裡的夢寫回 localStorage，再刪掉 dl_lines、dl_msgs" }, 400);
+    const r = ywDreamDB(A).rollback();
+    return c.json(r, r.ok ? 200 : 500);
+  }),
   i.put("/api/world-studio", async c => {
     const data = await c.req.json();
     if (!Array.isArray(data?.books) || data.books.some(b => !Array.isArray(b?.entries)) || JSON.stringify(data).length > 8000000)
@@ -50959,6 +51312,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     for (const d of ["characters", "relations", "conversations", "messages", "turns", "memories", "rules", "unresolved", "plans", "posts", "comments", "journal", "stickers", "period_logs", "trackers", "wallet_tx", "collection", "relationship", "char_state", "inner_state", "footprints", "user_facts", "lore", "stickers_ai", "ai_photos", "letters", "quotes", "npc_state"]) E[d] = A.db.all(`SELECT * FROM ${d}`);   // footprints：TA 的足跡（生命檔案的「經歷」，2026-12-17 起一起匯出）
     for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) (d.startsWith("neon_") || d.startsWith("social_") || d.startsWith("couple_") || d.startsWith("an_") || d.startsWith("angel_")) && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
     E.sticker_cats = A.db.all("SELECT * FROM sticker_cats");
+    Object.assign(E, ywDreamDB(A).exportRows());   // 夢境（dl_lines、dl_msgs）：不符合上面的前綴，要自己帶；還沒搬進資料庫的夢在 localStorage，用夢境的「匯出 JSON」
     return E.user = ot(A.db), c.header("content-disposition", `attachment; filename="yuwen-export-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json"`), c.json(E);
   }), i.get("/api/events", (c) => cGA(c, async (E) => {
     const d = [];
@@ -59746,7 +60100,8 @@ function BKA() {
   window.WarmthFavorites?.watchMessages(e.ctx, ZoA);
   globalThis.YWMomentsFeed = window.WarmthMomentsFeed.install(e.ctx, G1, writeAngelBackupTable,
     id => !!ywMomentAuthor(e.ctx,id));
-  globalThis.YWVecMemApp = e.ctx, globalThis.YWVecMem?.attach?.(e.ctx);   // 向量記憶（os/vecmem.js）：新訊息自動建索引、讀記憶表與 AI 設定
+  globalThis.YWVecMemApp = e.ctx, globalThis.YWVecMem?.attach?.(e.ctx);
+  globalThis.YWDreamDB = ywDreamDB(e.ctx);   // 夢境的存檔（os/dream-store.js 讀寫這個身分的 dl_lines、dl_msgs；見 ywDreamStore）   // 向量記憶（os/vecmem.js）：新訊息自動建索引、讀記憶表與 AI 設定
   A.route("/", zUA(e)), lKA(A, IF.dataDir), uKA(), e.scheduler.start(5e3), moA(), OIA.createRoot(document.getElementById("root")).render(M.createElement(M.StrictMode, null, M.createElement(TWA)));
 }
 function wG(e) {

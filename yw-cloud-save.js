@@ -383,6 +383,11 @@
     return out;
   }
   function isShared(k) { const I = W.YWIdn; return I && typeof I.shared === 'function' ? !!I.shared(k) : SHARED_FALLBACK.test(k); }
+  // 夢境（os/dream-store.js）搬進資料庫之後（index.app.js 的 YWDreamDB.peek() 說 'db'）：夢跟著資料庫的虛擬檔案上傳，
+  // localStorage 裡搬家前的那一份只留在這台：不上傳，取回時也不被雲端的蓋掉。還沒搬的（舊版、搬移失敗）照舊上傳、照舊取回。
+  // 雲端那份沒有夢的鍵時，一律不刪這台的（可能是已經搬進資料庫的裝置上傳的；這台的夢下次打開會加進資料庫）。HANDOVER 7ax
+  const DREAM_LS = /^warmth\.dream\.(v1|archive\.v1)$/;
+  function dreamInDb() { try { return W.YWDreamDB?.peek?.() === 'db'; } catch (_) { return false; } }   // peek＝只看、不觸發搬移（不改資料庫）
   function requireVault(k) {
     // 缺少帳號對應或遮蔽規則時，無法判斷是否應使用帶帳號前綴的記錄。
     if ((k === 'warmth.connect.servers' || k.startsWith('warmth.local.mcp-account.')) &&
@@ -401,7 +406,7 @@
     } catch (_) { throw mkErr('SAVE_LOCAL'); }
   }
   function lsKeys() {
-    const keys = new Set();
+    const keys = new Set(), skipDream = dreamInDb();
     try {
       const visible = W.YWIdn?.keys ? W.YWIdn.keys() :
         Array.from({length:localStorage.length},(_,i)=>localStorage.key(i));
@@ -409,7 +414,7 @@
         if (typeof raw !== 'string') throw Error();
         requireVault(raw);
         const k=W.WMCPVault?.logicalKey ? W.WMCPVault.logicalKey(raw) : raw;
-        if (k!=null && !isShared(k) && !EXCL.test(k)) keys.add(k);
+        if (k!=null && !isShared(k) && !EXCL.test(k) && !(skipDream && DREAM_LS.test(k))) keys.add(k);
       }
     } catch (_) { throw mkErr('SAVE_LOCAL'); }
     return [...keys].sort();
@@ -542,14 +547,17 @@
     for (const key of localKeys) {
       if (cycleKey(key) && !cycle) continue;
       if (!Object.hasOwn(o, key)) {
+        if (DREAM_LS.test(key)) continue;
         const previous = readSetting(physicalKey(key),true);
         if (key==='warmth.ocr' && secretMine(key,previous)?.w3===1) continue;
         const next = key === 'warmth.char.src' ? characterSources(null,previous) : null;
         if (previous !== next) changes.push([physicalKey(key),previous,next]);
       }
     }
+    const dreamDb = dreamInDb();
     for (const [key, value] of Object.entries(o)) {
       if (isShared(key) || EXCL.test(key) || typeof value !== 'string') continue;
+      if (dreamDb && DREAM_LS.test(key)) continue;
       const previous = readSetting(physicalKey(key),localKeys.has(key));
       if (cycleKey(key) && (!cycle || (key!=='warmth.cycle' && !cycle.keys.has(key)))) continue;
       const next = key==='warmth.cycle' ? cycle.text :
