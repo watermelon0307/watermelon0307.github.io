@@ -975,10 +975,19 @@
   // 正在切頁時只保留最後一次導覽，結束舊動畫和就緒等待；
   // 由原本的 finally 依序收好焦點、堆疊、歷史和視窗，不跳過清理。
   const transitions = new Set();
-  let tabWait = null;
+  let pendingTab = null;
+  // 分頁就緒前，舊頁仍在視窗堆疊上。只讓實際載入中的 iframe 回報新頁狀態。
+  function windowForFrame(win) {
+    if (!win) return null;
+    const matches = w => {
+      try { return !w.unloaded && w.frame.contentWindow === win; } catch { return false; }
+    };
+    if (pendingTab && !pendingTab.controller.signal.aborted && matches(pendingTab.target)) return pendingTab.target;
+    return wins.find(matches);
+  }
   function interrupt(next) {
     queued = next;
-    tabWait?.abort();
+    pendingTab?.controller.abort();
     for (const animation of transitions) {
       try { animation.finish(); } catch { animation.cancel(); }
     }
@@ -1060,7 +1069,8 @@
   function makeWin(page, url, isHome) {
     const el = document.createElement("div");
     el.className = "wos-win";
-    el.classList.toggle("still", transOff() || lightMotion());
+    // 自動模式由整個視窗淡入。內容就緒後不再疊一層 iframe 淡入和位移。
+    el.classList.toggle("still", transOff() || lightMotion() || (!isHome && autoTransition()));
     el.setAttribute("data-page", page);
     const fr = document.createElement("iframe");
     fr.className = "wos-frame";
@@ -1085,8 +1095,9 @@
       try { p = pageOf(fr.contentWindow.location.href); } catch { p = ""; }
       if (p && p !== w.page) { w.page = p; w.url = urlOf(p); el.setAttribute("data-page", p); fr.title = nameOf(p); sizeWin(w); relabel(); }
       clearTimeout(w.loadT);
-      w.loadT = setTimeout(() => ready(w), 1500);   // bridge 沒回報也一定顯示
+      if (!w.ready) w.loadT = setTimeout(() => ready(w), 1500);   // bridge 沒回報也一定顯示
     });
+    w.loadStarted = performance.now();
     fr.src = url;
     return w;
   }
@@ -1094,6 +1105,8 @@
     if (w.ready) return;
     w.ready = true;
     w.readyAt = Date.now();
+    w.loadMs = Number.isFinite(w.loadStarted) ? Math.max(0, performance.now() - w.loadStarted) : 0;
+    w.loadStarted = null;
     w.el.classList.add("ready");
     w.waiters.splice(0).forEach((f) => f());
     checkCrumb(w);
@@ -1180,6 +1193,29 @@
   // 留幾個看記憶體：瀏覽器說這台有 8 GB 以上留 4 個、4 GB 留 3 個，其他（包括 iPhone，不告訴網頁記憶體大小）照舊留 2 個
   const WARM_MAX = (() => { let m = 0; try { m = Number(navigator.deviceMemory) || 0; } catch { m = 0; } return m >= 8 ? 4 : m >= 4 ? 3 : 2; })();
   const warm = new Map();
+  // 只有真的重開過才多保留。大容量快取依這次建立畫面的花費分級，每 150 ms
+  // 給一次機會，最多三次。小容量仍只給一次，省電模式永遠保留最後一個。
+  function revisited(w) {
+    w.chances = WARM_MAX > 2 && !window.WarmthFluid?.policy?.limited
+      ? Math.min(3, Math.max(1, Math.ceil(w.loadMs / 150))) : 1;
+    return w;
+  }
+  function evictionKey(cap, newest) {
+    let victim = null, least = Infinity;
+    const weigh = cap > 2 && !window.WarmthFluid?.policy?.limited;
+    for (const [key, candidate] of warm) {
+      if (keepsAlive(candidate)) continue;
+      if (cap === 1) return key;
+      if (candidate === newest) return victim ?? key;
+      if (!candidate.chances) return key;
+      // 先收回未曾重用或已用完保留次數的視窗。其餘優先釋放重建較快的，
+      // 同級時仍按上次使用順序，偶發的長延遲不能一直佔住位置。
+      const cost = weigh ? Math.round(Math.min(candidate.loadMs, 450) / 20) : 0;
+      if (cost < least) { least = cost; victim = key; }
+      candidate.chances = weigh ? candidate.chances - 1 : 0;
+    }
+    return victim;
+  }
   const NO_WARM = new Set(["NeonEntry", "Gashapon", "NeonCity", "Arrival", "Abyss", "Amethyst"]);   // 遊戲、3D、有自己背景音的不留
   function park(w) {
     if (!w || w === wins[0]) return;
@@ -1197,7 +1233,7 @@
     // 太多留著的畫面：先收最久沒用的，但正在背景放歌的（一起聽）不收，歌才不會斷
     const cap = window.WarmthFluid?.config.mode === "eco" ? 1 : WARM_MAX;
     while (warm.size > cap) {
-      let k = null; for (const [kk, v] of warm) { if (!keepsAlive(v)) { k = kk; break; } }
+      const k = evictionKey(cap, w);
       if (k == null) break;
       const v = warm.get(k); warm.delete(k); removeWin(v);
     }
@@ -1232,7 +1268,7 @@
       if (pending.page !== page) continue;
       if (pending.ready && !pending.unloaded && !NO_WARM.has(page) && (!url || pending.url===url)) {
         const resumed=finish(true);
-        if (resumed) return resumed;
+        if (resumed) return revisited(resumed);
       } else finish();
     }
     const w = warm.get(page);
@@ -1243,7 +1279,7 @@
     w.el.classList.remove("warm");
     if (w.page === "Main") w.el.inert = false;
     try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:unpark")); } catch { /* 略過 */ }
-    return w;
+    return revisited(w);
   }
   function labelWindow(w){
     if(!w.layoutButton)return;
@@ -1270,6 +1306,7 @@
   function wake(w) {   // 被卸載的中間視窗要露出來前重新載入
     if (!w.unloaded) return;
     w.unloaded = false; w.ready = false; w.cov = false; w.covSent = false; w.el.classList.remove("ready");
+    w.loadStarted = performance.now();
     w.frame.src = w.url;
   }
   const desktopApps=new Map([['Main','聊天'],['Notes','備忘錄'],['WorldBook','世界書'],['Album','相簿'],['Clock','時鐘']]);
@@ -2109,11 +2146,18 @@
       ], duration, "linear", { opacity: back ? "0" : "" });
     } finally { fx.remove(); }
   }
-  async function fadeWindow(w, target) {
+  // 自動模式在載入時同步做淡入。首次進入仍有一道光，舊視窗直接接回原位置。
+  const resumeEase = "cubic-bezier(.2,0,0,1)";
+  const fadeDuration = 155;
+  async function fadeWindow(w, target, accent = false) {
     if (target) resetWin(target);
     showWin(target || w);
-    await frames(w.el, target ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }],
-      155, "ease-out", { opacity: target ? "0" : "" }, true);
+    const dur = target && autoTransition() ? 110 : fadeDuration;
+    const fx = accent ? slashFx("", 1, dur, true) : null;
+    try {
+      await frames(w.el, target ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }],
+        dur, !target && autoTransition() ? resumeEase : "ease-out", { opacity: target ? "0" : "" }, true);
+    } finally { fx?.remove(); }
   }
 
   // ---------- 導覽 ----------
@@ -2138,8 +2182,8 @@
     markTop(); relabel(); pushHistory();
     try {
       if (transOff() || reduced()) showWin(w);
-      // 已在記憶體裡的頁面直接接回原位置。保留明確指定的經典／光幕偏好。
-      else if (lightMotion() || (reused && autoTransition())) await fadeWindow(w);
+      else if (lightMotion()) await fadeWindow(w);
+      else if (autoTransition()) await fadeWindow(w, null, !reused);
       else if (slashOn()) await veilTransition(w);
       // 經典：馬上帶著開啟畫面（App 的底色、圖示和名字）放大／滑進來，畫面好了再淡進來（剛關掉留著的 App 本來就好了，直接看到內容）。
       // 以前最多乾等 0.7 秒才開始動，手機上幾乎每次都等滿，點下去像沒反應；而且新頁一開始載入就佔住主執行緒，
@@ -2162,7 +2206,7 @@
     if (!veil) setCover(target, false);
     try {
       if (opt.instant || reduced() || transOff()) { resetWin(target); showWin(target); }
-      else if (!cur.el.style.transform && (lightMotion() || (target.ready && innerWidth < 600 && autoTransition()))) await fadeWindow(cur, target);
+      else if (!cur.el.style.transform && (lightMotion() || (target.ready && autoTransition()))) await fadeWindow(cur, target);
       else if (veil) await veilTransition(cur, target);   // 手勢拖到一半放開的，照原本的動畫收尾
       else if (i === 0) await closeZoom(cur, iconRect(cur.page));
       else await closeSlide(cur, target);
@@ -2184,23 +2228,29 @@
     const w = cached || makeWin(page,url);
     if (cached) { setCover(w,false); w.el.classList.remove("hid"); }
     w.el.classList.add("pre");
-    if (!cached) layer.appendChild(w.el);
+    const controller = new AbortController();
+    pendingTab = { target: w, controller };
     let accent, committed = false;
     try {
-      tabWait = new AbortController();
-      await waitReady(w,900,tabWait.signal);
-      if (tabWait.signal.aborted) return;
-      tabWait = null;
-      const duration = cached ? 155 : 220;
+      if (!cached) layer.appendChild(w.el);
+      await waitReady(w,900,controller.signal);
+      if (controller.signal.aborted) return;
+      pendingTab = null;
+      const automatic = autoTransition();
+      const duration = cached || automatic ? fadeDuration : 220;
       accent = slashOn() && !reduced() && !lightMotion() && !cached ? slashFx("",1,duration,true) : null;
       showWin(w);
+      // 快取的分頁可能排在原頁前面。交接期間也只讓一個視窗在最上層。
+      old.el.classList.remove("top");
+      old.el.style.zIndex = String(wins.length - 1);
+      labelWindow(old);
       wins[wins.length-1] = w;
       committed = true;
       w.el.classList.add("wos-entering");
       markTop(); relabel();
-      if (!transOff()) await frames(w.el,[{opacity:0},{opacity:1}],duration,"ease-out",{},!!cached);
+      if (!transOff()) await frames(w.el,[{opacity:0},{opacity:1}],duration,automatic ? resumeEase : "ease-out",{},automatic || !!cached);
     } finally {
-      tabWait = null;
+      pendingTab = null;
       accent?.remove();
       w.el.classList.remove("wos-entering");
       park(committed ? old : w);
@@ -2218,6 +2268,7 @@
     // 轉場排隊時保留原入口，等執行時再套用舊頁的預設分頁。
     if (busy) { interrupt(() => nav(url, opts)); return true; }
     if (page === "Settings" || page === "Flow" || page === "Connect") into = new URL(url, OS_BASE).hash;
+    if (page === "Store" && /#(?:usage|wallet-chat-bill)$/.test(url)) into = new URL(url, OS_BASE).hash;
     if (Object.hasOwn(MERGED,page)) {
       const [to, hash] = MERGED[page], u = new URL(url, OS_BASE);
       u.pathname = u.pathname.replace(/[^/]*$/, pageFile(to));
@@ -3496,14 +3547,14 @@
     /** 畫面畫好了（bridge 呼叫；win＝畫面自己的 window） */
     screenReady(page, title, win) {
       try { if (dreamFrame && win && dreamFrame.contentWindow === win) { if (dreamFront) { uncover(); openingAlive(); } return; } } catch { /* 略過 */ }
-      const w = wins.find((x) => { try { return x.frame.contentWindow === win; } catch { return false; } }) || (win ? null : topW());
+      const w = win ? windowForFrame(win) : topW();
       if (!w) return;
       clearTimeout(w.loadT);
       ready(w);
     },
     /** 畫面裡疊開了一層、那一層自己沒有返回鍵（bridge 呼叫）：左上角補「‹ 這個畫面」，按了收起那一層 */
     subCrumb(win, on, childOpen = on) {
-      const w = wins.find((x) => { try { return x.frame.contentWindow === win; } catch { return false; } });
+      const w = windowForFrame(win);
       if (!w || (w.sub === !!on && w.childOpen === !!childOpen)) return;
       // 保留原頁的判定。子頁還在載入或已有返回鍵時，都不能讓原頁的按鈕蓋住它。
       w.childOpen = !!childOpen;
@@ -3512,9 +3563,10 @@
     },
     /** 畫面自己換頁（沒經過外殼的少數情況）：先淡出，等新頁回報 */
     navStart(win) {
-      const w = wins.find((x) => { try { return x.frame.contentWindow === win; } catch { return false; } });
+      const w = windowForFrame(win);
       if (!w) return;
       resetCrumb(w);
+      w.loadStarted = performance.now();
       w.ready = false;
       w.el.classList.remove("ready");
     },
@@ -3583,9 +3635,24 @@
   (() => {
     try {
       if (!("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol)) return;
-      const go = () => setTimeout(() => {
-        navigator.serviceWorker.ready.then((r) => { try { if (r.active) r.active.postMessage({ type: "yw-warm" }); } catch { /* 略過 */ } }, () => {});
-      }, 15000);
+      // 斷網時不連續要求服務程式下載。若閒置時間已到，讓恢復連線
+      // 的第一個穩定時段補一次，切換 Wi-Fi／行動網路也只排一個計時器。
+      let started = false, waiting = false, timer = 0, last = -Infinity;
+      const request = () => {
+        timer = 0;
+        if (waiting || navigator.onLine === false || navigator.connection?.saveData) return;
+        waiting = true;
+        navigator.serviceWorker.ready.then(r => {
+          if (!r.active || navigator.onLine === false || navigator.connection?.saveData) return;
+          r.active.postMessage({ type: "yw-warm" });
+          last = performance.now();
+        }).catch(() => {}).finally(() => { waiting = false; });
+      };
+      const go = () => { timer = setTimeout(() => { started = true; request(); }, 15000); };
+      window.addEventListener("online", () => {
+        if (!started || waiting || timer) return;
+        timer = setTimeout(request, Math.max(1200, 30000 - (performance.now() - last)));
+      });
       if (document.readyState === "complete") go(); else window.addEventListener("load", go, { once: true });
     } catch { /* 略過 */ }
   })();

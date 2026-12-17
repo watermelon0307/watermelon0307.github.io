@@ -543,7 +543,10 @@
     if (root && root.isConnected) return root;
     // Explicit DC roots can be fitted before measuring. Keep the original
     // size-based lookup for documents without a root marker.
-    root=PAGE==='Home' ? document.querySelector('#dc-root > .sc-host > div[data-wos-root="Home"]') : null;
+    var explicit = document.querySelector('#dc-root > .sc-host > div[data-wos-root]');
+    root = explicit && explicit.dataset.wosRoot === PAGE ? explicit : null;
+    // 自行排版的頁面已有根標記，不必先量測前四百個元素。
+    if (!root && FLEX) root = document.querySelector('body > div[data-wos-root]');
     var all = !root && document.body ? document.body.querySelectorAll('div') : [];
     for (var i = 0; i < all.length && i < 400; i++) {
       var el = all[i];
@@ -1381,18 +1384,45 @@
     }
     return r;
   }
+  function localDraftKeys(prefix) {
+    // Storage.key(i) may change order on removal. Keep a fixed list of this
+    // account's keys and leave every other account and tab alone.
+    var keys = [];
+    for (var i = 0, n = localStorage.length; i < n; i++) {
+      var k = localStorage.key(i);
+      if (k && k.startsWith(prefix + tabPrefix)) keys.push(k);
+    }
+    return keys;
+  }
+  function dormantDrafts() {
+    var uid = draftOwner();
+    if (!uid || localDrafts() !== false) return null;
+    var prefix = draftPrefix(uid), keys = new Set(localDraftKeys(prefix));
+    if (!keys.size) return null;
+    // Old releases could leave keys after opt-out. Return a count only,
+    // without reading any stored text. Consent applies to the observed set.
+    function resolve(keep) {
+      if (uid !== draftOwner() || localDrafts() !== false) throw Error('儲存狀態已改變');
+      var now = localDraftKeys(prefix);
+      if (now.length !== keys.size || now.some(k => !keys.has(k))) throw Error('紀錄已改變');
+      if (keep) localStorage.setItem(prefix + 'enabled', '1');
+      else for (var k of keys) localStorage.removeItem(k);
+      if (localDrafts() !== keep || (!keep && localDraftKeys(prefix).length)) throw Error('請重新核對');
+    }
+    return {count:keys.size, resume:() => resolve(true), clear:() => resolve(false)};
+  }
   function localDrafts(enable) {
     var uid = draftOwner();
     if (!uid) return null;
     var prefix = draftPrefix(uid), flag = prefix + 'enabled';
-    if (enable === true) localStorage.setItem(flag, '1');
+    if (enable === true && localStorage.getItem(flag) !== '1') {
+      if (localDraftKeys(prefix).length) return false;
+      localStorage.setItem(flag, '1');
+    }
     if (enable === false) {
-      for (var i = localStorage.length - 1; i >= 0; --i) {
-        var k = localStorage.key(i);
-        if (k && k.startsWith(prefix) && k !== flag) localStorage.removeItem(k);
-      }
       localStorage.removeItem(flag);
       draftDisk.clear(uid);
+      for (var k of localDraftKeys(prefix)) localStorage.removeItem(k);
     }
     return localStorage.getItem(flag) === '1';
   }
@@ -1514,7 +1544,13 @@
     function durable(k, value) {
       var name = draftPrefix(draftOwner()) + k;
       try {
-        if (!localDrafts()) { seen.delete(k); return; }
+        if (!localDrafts()) {
+          // A composer opened in tab-only mode has not accepted any shared
+          // version. If a peer opts in and edits now, do not overwrite it.
+          if (chat) seen.set(k, null);
+          else seen.delete(k);
+          return;
+        }
         var raw = localStorage.getItem(name);
         if (value === undefined) {
           seen.set(k, raw);
@@ -1529,6 +1565,15 @@
             var copy = encodeDraft(k, value);
             sessionStorage.setItem(clashPrefix + k, copy);
             conflicts.set(k, copy);
+          } else if (chat && !first && sessionStorage.getItem(clashPrefix + k) === conflicts.get(k)) {
+            sessionStorage.removeItem(clashPrefix + k);
+            conflicts.delete(k);
+          }
+          if (chat) {
+            // The edit now lives in the conflict copy (or was cleared here).
+            // An older tab-only copy must not return after explicit resolution.
+            sessionStorage.removeItem(k);
+            sessionStorage.removeItem(tabStamp(k));
           }
           if (first) toast(value ? '草稿有不同版本，請至設定的「最近復原」核對' : '其他分頁已有修改，保留本機版本');
           return;
@@ -1668,6 +1713,7 @@
     conversationIntent: conversationIntent,
     draftChecksum: draftChecksum,
     localDrafts: localDrafts,
+    dormantDrafts: dormantDrafts,
     /** 開場主題風格：theme()、on()、pal()（顏色是 'r,g,b' 字串） */
     dream: DREAM,
     /** 由各畫面的 Component 建構子呼叫 */

@@ -57,6 +57,23 @@ streams.shift()('data: {"text":"春風 : warmth-rc 999 888"}\n\n: warmth-pending
 await pending.text();
 assert.equal(paid.length,1);
 assert.equal(notices.length,1);
+for(const [kind,tail] of [
+  ['chat',': warmth-pts 1 400 day\n\n'],
+  ['chat',': warmth-pts 1 1 day\n\n'],
+  ['chat','data: [DONE]\n\n'],
+  ['chat&coins=1',': warmth-rc 101 500\n\n'],
+  ['chat&coins=1',': warmth-rc 45 999999999999999999999\n\n'],
+  ['chat&coins=1',': warmth-pts 1 4 day\n\n'],
+]){
+  const before=notices.length;
+  const corrupt=await chat(kind);
+  streams.shift()(tail);
+  await corrupt.text();
+  assert.equal(notices.length,before+1,tail);
+  assert.equal(api.usage.used,10);
+  assert.equal(api.usage.cost,5);
+  assert.equal(paid.length,1);
+}
 const stale=await chat('chat&coins=1');
 owner='b';
 assert.equal((await api.quota()).tier,'b');
@@ -64,6 +81,10 @@ streams.shift()(': warmth-rc 100 900\n\n');
 await stale.text();
 assert.equal(paid.length,1);
 assert.equal(api.usage,null);
+const withoutBalance=await chat('chat&coins=1');
+streams.shift()(': warmth-rc 45\n\n');
+await withoutBalance.text();
+assert.deepEqual(paid.at(-1),[45,null]);
 console.log('✓ 並行額度查詢合併、跨帳號與逆序結算、分片 SSE、結算未確認');
 
 for(const via of ['member','pass']){

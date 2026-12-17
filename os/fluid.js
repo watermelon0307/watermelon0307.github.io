@@ -72,7 +72,7 @@
   let merged=0, reads=0;
   function countRead(joined) { reads++; if (joined) merged++; }
   function note(metric,ms) {
-    if (!Number.isFinite(ms) || ms < 0 || !/^(frame|longtask|ttft|api|db|inbox|roles|catalog|catalog-links|memories|social|queue|job|search-index|chat-render|stream|navigation|warm|save|input)$/.test(metric)) return;
+    if (!Number.isFinite(ms) || ms < 0 || !/^(frame|longtask|ttft|api|db|inbox|roles|catalog|catalog-links|memories|social|queue|job|search-index|chat-render|stream|navigation|warm|save|input|send-visible)$/.test(metric)) return;
     let data = samples.get(metric);
     if (!data) samples.set(metric, data = []);
     data.push(ms);
@@ -220,6 +220,7 @@
       const a = v.slice().sort((x,y)=>x-y);
       const p = n => +a[Math.ceil(a.length*n)-1].toFixed(1);
       out[k] = {n:a.length,p50:p(.5),p95:p(.95),p99:p(.99),max:p(1)};
+      if (k === 'send-visible') out[k].over100 = a.filter(x=>x>100).length;
       if (k === 'frame') {
         out.fps = Math.round(a.length * 1000 / a.reduce((s,x)=>s+x,0));
         out.over50 = a.filter(x=>x>50).length;

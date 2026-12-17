@@ -118,6 +118,10 @@ const PROBE = () => {
 let BR, BASE;
 async function open(w, h) {
   const ctx = await BR.newContext({ viewport: { width: w, height: h }, locale: 'zh-TW', colorScheme: 'light', serviceWorkers: 'block' });
+  if (['stream','stream-load'].includes(process.env.PERF_ONLY)) {
+    // The mock registered below takes priority. Refuse every other remote resource.
+    await ctx.route('**/*',route=>new URL(route.request().url()).origin===BASE?route.continue():route.abort());
+  }
   await mockModel(ctx);
   const p = await ctx.newPage(), errs = [];
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.message).slice(0, 240)));

@@ -136,6 +136,72 @@ export async function verifyDelivery(page,frame,baseline){
   await page.evaluate(id=>deliveryTest.pY(YWVecMemApp,id),concurrent.id);
   await refresh();await tick();
   state.deleted=!(await visible(concurrent.content));
+  // Reproduce both completion orders. The 100-row quote lookup overlaps
+  // the 40-row scroll read, but at least one older page still exists.
+  await page.evaluate(()=>{
+    const {db}=YWVecMemApp;
+    const at=db.get("SELECT MIN(created_at) AS t FROM messages WHERE conversation_id='room_1'").t;
+    db.tx(()=>{
+      for(let j=0;j<40;j++) db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,created_at) VALUES(?,'room_1','reader_1','text',?,?)",
+        'older_'+j,'歷史 '+j,at-40+j);
+    });
+  });
+  state.history=[];
+  for(const first of ['scroll','jump']){
+    const result=await frame.evaluate(async first=>{
+      const i=WOS.instance(),key=i.state.who,api=WOS.api;
+      await i.__threadReady(key);
+      i.__trimThread(key,60);
+      const ids=['read_1_80','read_1_20'];
+      const expected=first==='scroll'?'已改到週日':'改到下週三';
+      const pages=[],pause=Promise.withResolvers(),release={scroll:Promise.withResolvers(),jump:Promise.withResolvers()};
+      const updated=Promise.withResolvers(),received=new Set();
+      const off=WOS.on(e=>{
+        if(e.type==='message_update' && ids.includes(e.message.id) && e.message.content===expected){
+          received.add(e.message.id);
+          if(received.size===2)updated.resolve();
+        }
+      });
+      WOS.api=async function(path,...args){
+        const rows=await api.call(this,path,...args);
+        if(path.startsWith('/api/conversations/room_1/messages?limit=') && path.includes('&before=')){
+          pages.push(rows.length);
+          if(pages.length===2)pause.resolve();
+          await release[path.includes('limit=40')?'scroll':'jump'].promise;
+        }
+        return rows;
+      };
+      let timeout;
+      const limit=new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('History fixture stalled')),8000);});
+      try {
+        const tasks={scroll:i.__loadOlder(key),jump:i.__loadUntil(key,ids[1])};
+        await Promise.race([pause.promise,limit]);
+        for(const id of ids)for(const text of ['改到週六',expected])top.deliveryTest.pa(top.YWVecMemApp,id,text);
+        await Promise.race([updated.promise,limit]);
+        for(const name of [first,first==='scroll'?'jump':'scroll']){
+          release[name].resolve();
+          await Promise.race([tasks[name],limit]);
+        }
+        WOS.api=api;
+        const earlier=await i.__loadOlder(key);
+        const list=i.state.threads[key];
+        return {first,expected,pages:pages.sort((a,b)=>a-b),earlier,oldest:list[0].sid,
+          texts:ids.map(id=>list.filter(m=>m.sid===id).map(m=>m.text))};
+      } finally {
+        clearTimeout(timeout);
+        WOS.api=api;
+        off();
+        for(const gate of Object.values(release))gate.resolve();
+      }
+    },first);
+    state.history.push(result);
+    assert.deepEqual(result.pages,[40,100]);
+    if(!baseline) {
+      assert.deepEqual(result.texts,[[result.expected],[result.expected]]);
+      assert.ok(result.earlier>0);
+      assert.equal(result.oldest,'older_0');
+    }
+  }
   const saved=await page.evaluate(async([read,voice,last,deleted])=>{
     await __yuwenLocal.flush();
     return [read,voice,last,deleted].map(id=>deliveryTest.read(id).kind);

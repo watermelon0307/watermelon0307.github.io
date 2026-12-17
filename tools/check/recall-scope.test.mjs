@@ -15,12 +15,15 @@ const sql=new DatabaseSync(':memory:');
 sql.exec(`CREATE TABLE messages(id TEXT PRIMARY KEY, conversation_id TEXT, created_at INT, sender TEXT, content TEXT,
     kind TEXT DEFAULT 'text', deleted_at INT, turn_id TEXT, variant INT, meta TEXT);
   CREATE TABLE turns(id TEXT PRIMARY KEY, active_variant INT);
+  CREATE TABLE conversations(id TEXT PRIMARY KEY,type TEXT,members TEXT,settings TEXT);
+  INSERT INTO conversations VALUES('chat','direct','["A"]','{}');
+  INSERT INTO conversations VALUES('different','direct','["B"]','{}');
   CREATE TABLE memories(id TEXT PRIMARY KEY,character_id TEXT,source TEXT,source_message_id TEXT,content TEXT,kind TEXT,
     pinned INT,state TEXT,created_at INT,flash_at INT,importance INT,retracted_at INT,superseded_by TEXT);
   INSERT INTO turns VALUES('t',1);`);
 const db={
   all:(q,...args)=>sql.prepare(q).all(...args),
-  memorySourceFilter:vm.runInNewContext('({'+section(app,'get memorySourceFilter()', '  constructor(A)')+'}).memorySourceFilter')
+  memorySourceFilter:vm.runInNewContext('(new class {'+section(app,'get memorySourceFilter()', '  constructor(A)')+'}).memorySourceFilter')
 };
 const ctx={
   APP:{db},q1:(q,...args)=>sql.prepare(q).get(...args),qa:db.all,jp:JSON.parse,str:String,
@@ -49,10 +52,15 @@ for(const id of ids){
     id==='archived'?21:null,id==='old'?'active':null);
 }
 save.run('independent','A','user',null,'我喜歡圖書館','preference',0,null,10,null,3,null,null);
+message.run('elsewhere','different',20,'user','不屬於這位角色的對話',null,null,0,'{}');
+save.run('wrong-link','A','chat','elsewhere','錯誤來源','fact',0,'',20,null,3,null,null);
 const rows=()=>Array.from(ctx.ywRecallRows(runtime,'A'),m=>m.id);
 assert.deepEqual(rows(),['active','independent']);
 assert.deepEqual(Array.from(await ctx.activeMems('A'),m=>m.id),rows());
 assert.deepEqual(Array.from(ctx.ywPMKeep(runtime,'A')),['active']);
+sql.exec(`UPDATE conversations SET settings='{"sealAt":20}' WHERE id='chat'`);
+assert.deepEqual(rows(),['independent']);
+sql.exec(`UPDATE conversations SET settings='{}' WHERE id='chat'`);
 runtime.enabled=false;
 assert.equal(ctx.ywPMKeep(runtime,'A').length,0);
 assert.equal(rows().length,0);

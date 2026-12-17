@@ -60,7 +60,7 @@
     { k: 'polaroid', n: '拍立得', d: '復古照片與手寫留言', c: 'rgba(233,217,184,.8)', i: 'pol' },
     { k: 'cg', n: '劇情 CG', d: '已解鎖的劇本插畫', c: 'rgba(156,123,232,.85)', i: 'film' },
     { k: 'wall', n: '桌面壁紙', d: '主題與背景圖片', c: 'rgba(127,168,224,.85)', i: 'wall' },
-    { k: 'priv', n: '私人收藏', d: '獨立加密的私人內容', c: 'rgba(138,147,170,.85)', i: 'lock' }
+    { k: 'priv', n: '私人收藏', d: '以密碼鎖定檢視畫面', c: 'rgba(138,147,170,.85)', i: 'lock' }
   ];
   var SMK = {}; SMART.forEach(function (s) { SMK[s.k] = s; });
   // 角色相冊裡的分區（照片的 kind 帶這些）
@@ -77,6 +77,12 @@
   // ---------- 狀態 ----------
   var S = { tab: 'photos', zoom: 'day', P: [], A: [], PR: {}, CH: [], sel: null, ready: false };
   var CTX = {};   // 每個照片格的照片順序（打開檢視器用）
+  // 先過濾相簿的顯示資料，涵蓋自訂封面、重複照片、角色及最近刪除的批次操作。
+  function allowedPhoto(p) { return !!p && (!p.priv || DB.isUnlocked()); }
+  function albumRows(rows) {
+    S.lockedTrash = !DB.isUnlocked() && rows.some(function (p) { return p.priv && p.del; });
+    return DB.isUnlocked() ? rows : rows.filter(allowedPhoto);
+  }
   function vis(p) { return !p.del && !p.priv; }
   function photos() { return S.P.filter(vis).sort(function (a, b) { return b.at - a.at; }); }
   function inKind(p, k) {
@@ -112,9 +118,9 @@
   }, { rootMargin: '300px 0px' }) : null;
   function fill(el) {
     var id = el.getAttribute('data-t') || el.getAttribute('data-bg'), w = el.getAttribute('data-w') || 't';
-    if (!id) return;
+    if (!id || !allowedPhoto(DB.byId(id))) return;
     DB.url(id, w).then(function (u) {
-      if (!u) return;
+      if (!u || !el.isConnected || !allowedPhoto(DB.byId(id))) return;
       if (el.tagName === 'IMG') { el.onload = function () { el.classList.add('ld'); }; el.src = u; }
       else el.style.backgroundImage = 'url("' + u + '")';
     });
@@ -207,7 +213,7 @@
     }).join('') + '</div>';
   }
   function albumCard(a) {
-    var l = albumPhotos(a.id, true), cov = a.cover && S.P.some(function (p) { return p.id === a.cover && !p.del; }) ? a.cover : (l[l.length - 1] && l[l.length - 1].id);
+    var l = albumPhotos(a.id, true), cov = a.cover && S.P.some(function (p) { return p.id === a.cover && !p.del && allowedPhoto(p); }) ? a.cover : (l[l.length - 1] && l[l.length - 1].id);
     var subs = S.A.filter(function (x) { return x.parent === a.id; }).length;
     return '<button class="abk" data-a="go" data-go="album:' + a.id + '"><span class="cv"><i' + bg(l[1] && l[1].id) + '></i><i' + bg(l[2] && l[2].id) + '></i><i' + bg(cov) + '></i></span>' +
       '<b>' + esc(a.n) + '</b><small class="num">' + l.length + ' 張' + (subs ? ' · ' + subs + ' 本子相冊' : '') + ' · ' + esc(STN[a.style] ? STN[a.style][1] : '極簡藝廊') + '</small></button>';
@@ -230,7 +236,7 @@
       ['recentAdd', '最近新增', '最新匯入的圖片', all.filter(function (p) { return Date.now() - p.added < 30 * DB.DAY; }).length, '#6FB4FF', '#3B5BB8', 'import'],
       ['recentView', '最近瀏覽', '保留圖片瀏覽紀錄', all.filter(function (p) { return p.viewed; }).length, '#8FD6C3', '#2F7A6A', 'eye'],
       ['dups', '重複照片', '偵測相同或相似圖片', '', '#B58CF5', '#5B3FA8', 'dup'],
-      ['private', '私密相冊', '密碼解鎖', S.P.filter(function (p) { return p.priv && !p.del; }).length, '#8A93AA', '#3A4256', 'lock'],
+      ['private', '私密相冊', '密碼解鎖', DB.isUnlocked() ? S.P.filter(function (p) { return p.priv && !p.del; }).length : '', '#8A93AA', '#3A4256', 'lock'],
       ['trash', '最近刪除', '保留 30 天，可提前清除', del.length, '#FF9AAE', '#8A3A4A', 'trash']
     ];
     return '<div class="top"><button class="ib" data-a="home" aria-label="回主畫面">' + ic('back') + '</button><span class="sp"></span>' +
@@ -331,9 +337,10 @@
       else if (k === 'recentView') { l = all.filter(function (p) { return p.viewed; }).sort(function (a, b) { return b.viewed - a.viewed; }).slice(0, 200); t = '最近瀏覽'; sub = '最近打開過的照片'; return pageTop((l.length ? '<button class="pill" data-a="clearViewed">清除紀錄</button>' : '')) + head(t, sub, l.length) + (l.length ? '<div style="margin-top:14px">' + grid(l, ctx, 4) + '</div>' : emptyNote('還沒有瀏覽紀錄')); }
       else if (k === 'trash') {
         l = S.P.filter(function (p) { return p.del; }).sort(function (a, b) { return b.del - a.del; });
-        return pageTop(l.length ? '<button class="pill dng" data-a="emptyTrash">全部清除</button>' : '') + head('最近刪除', '照片保留 30 天，之後自動清除；也可以提前清除或還原', l.length) +
+        return pageTop(l.length ? '<button class="pill dng" data-a="emptyTrash">全部清除</button>' : '') + head('最近刪除', '照片保留 30 天，之後自動清除。可提前清除或還原。', l.length) +
+          (S.lockedTrash ? '<button class="pill" data-a="unlock">解鎖後查看已刪除的私密照片</button>' : '') +
           (l.length ? '<div class="acts"><button class="pill" data-a="restoreAll">全部還原</button></div><div style="margin-top:8px">' + l.map(function () { return ''; }).join('') + grid(l, ctx, 3).replace(/<\/button>/g, '</button>') + '</div>' +
-            '<p class="muted num" style="font-size:12px;text-align:center;margin-top:14px">最早的一張還剩 ' + Math.max(0, Math.ceil((DB.KEEP_DEL - (Date.now() - Math.min.apply(null, l.map(function (p) { return p.del; })))) / DB.DAY)) + ' 天</p>' : emptyNote('沒有刪除的照片'));
+            '<p class="muted num" style="font-size:12px;text-align:center;margin-top:14px">最早的一張還剩 ' + Math.max(0, Math.ceil((DB.KEEP_DEL - (Date.now() - Math.min.apply(null, l.map(function (p) { return p.del; })))) / DB.DAY)) + ' 天</p>' : (S.lockedTrash ? '' : emptyNote('沒有刪除的照片')));
       }
       else if (k === 'dups') return dupPage();
       else if (k === 'private') return privPage();
@@ -606,7 +613,9 @@
   // ---------- 私密相冊 ----------
   function privPage() {
     if (!DB.isUnlocked()) {
-      setTimeout(function () { pinPad(); }, 50);
+      setTimeout(function () {
+        if (stack[stack.length - 1]?.key === 'sys:private' && !privacyGate && !DB.isUnlocked()) pinPad();
+      }, 50);
       return pageTop() + head('私密相冊', '需要密碼或 Face ID／指紋才能看') + '<div class="empty gl"><b>' + ic('lock').replace('class="ic"', 'class="ic" style="width:34px;height:34px;margin:0 auto 10px;stroke:var(--ice)"') + '已上鎖</b><p>輸入密碼後才會顯示。私密照片不會出現在其他相冊、回憶與搜尋裡。</p><button class="pill pri" data-a="unlock">解鎖</button></div>';
     }
     var l = S.P.filter(function (p) { return p.priv && !p.del; }).sort(function (a, b) { return b.at - a.at; });
@@ -624,55 +633,101 @@
   }
   function bioAsk() {
     return DB.bioAvailable().then(function (ok) {
-      if (!ok) return;
+      if (!ok || !albumVisible || !DB.isUnlocked()) return;
       return confirmBox('也用 Face ID／指紋解鎖？', '開啟後，打開私密相冊時可以用這台裝置的生物辨識，不用每次輸入密碼。密碼仍然有效。', '開啟').then(function (y) {
         if (y) return DB.bioEnroll().then(function () { toast('已開啟生物辨識'); bioRow(); }, function (e) { toast(e && e.name === 'NotAllowedError' ? '沒有完成設定' : (e && e.message) || '這台裝置不能用'); });
       });
     });
   }
+  function pinReady(s) { return albumVisible && activePin === s && s.el.isConnected; }
+  function showUnlocked(s) {
+    if (!pinReady(s) || !DB.isUnlocked()) return;
+    s.close();
+    removeGate();
+    toast('已解鎖');
+    refresh();
+  }
   function bioTry(s) {
+    if (!pinReady(s)) return;
     return DB.bioUnlock().then(function (ok) {
-      if (ok) { if (s) s.close(); toast('已解鎖'); refresh(); }
+      if (!pinReady(s)) return false;
+      if (ok) showUnlocked(s);
       else toast('沒有通過驗證，請輸入密碼');
       return ok;
-    }, function (e) { if (!(e && e.name === 'NotAllowedError')) toast((e && e.message) || '生物辨識沒有成功，請輸入密碼'); return false; });
+    }, function (e) { if (pinReady(s) && !(e && e.name === 'NotAllowedError')) toast((e && e.message) || '生物辨識沒有成功，請輸入密碼'); return false; });
   }
   function pinPad(mode) {
+    if (!albumVisible || activePin) return;
+    var attempt = ++pinEpoch;
     Promise.all([DB.hasLock(), DB.bioOn()]).then(function (rs) {
+      if (!albumVisible || attempt !== pinEpoch || activePin) return;
       var has = rs[0], bio = rs[1] && (mode || 'unlock') === 'unlock' && has;
       mode = mode || (has ? 'unlock' : 'set');
-      var code = '', first = '';
+      var code = '', first = '', checking = false;
       var s = sheet('<h3>' + (mode === 'set' ? '設定私密相冊密碼' : mode === 'confirm' ? '再輸入一次' : '輸入密碼') + '</h3><p class="lead">' + (mode === 'set' ? '6 位數字。忘記密碼就看不到私密照片（只存在這台裝置）。' : '解鎖後，離開相簿就會自動上鎖。') + '</p>' +
         '<div class="pin" aria-live="polite">' + [0, 1, 2, 3, 4, 5].map(function () { return '<i></i>'; }).join('') + '</div><div class="keys">' +
         [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button data-k="' + n + '">' + n + '</button>'; }).join('') + '<button class="t" data-k="x">取消</button><button data-k="0">0</button><button class="t" data-k="b">刪除</button></div>' +
-        (bio ? '<button class="pill wide" data-k="bio" style="margin-top:14px">' + ic('face') + '用 Face ID／指紋解鎖</button>' : ''));
+        (bio ? '<button class="pill wide" data-k="bio" style="margin-top:14px">' + ic('face') + '用 Face ID／指紋解鎖</button>' : ''), {
+          mount: privacyGate,
+          onClose: function () {
+            if (activePin !== s) return;
+            activePin = null;
+            ++pinEpoch;
+            DB.cancelUnlock?.();
+            code = first = '';
+            s.el.inert = true;
+            if (privacyGate) $('button', privacyGate)?.focus({preventScroll:true});
+          }
+        });
+      activePin = s;
+      function failed() {
+        if (!pinReady(s)) return;
+        checking = false;
+        $('.lead', s.el).textContent = '無法完成驗證，請檢查裝置的儲存權限後重試。';
+      }
       // iPhone 的 Safari 要使用者親手按才肯叫出 Face ID：其他裝置先自動試一次
       if (bio && !/iPhone|iPad|Macintosh/.test(navigator.userAgent)) setTimeout(function () { bioTry(s); }, 260);
       var dots = $$('.pin i', s.el);
       s.el.addEventListener('click', function (e) {
         var b = e.target.closest('[data-k]'); if (!b) return;
         var k = b.getAttribute('data-k');
+        if (!pinReady(s)) return;
         if (k === 'x') { s.close(); return; }
+        if (checking) return;
         if (k === 'bio') { bioTry(s); return; }
         if (k === 'b') code = code.slice(0, -1); else if (code.length < 6) code += k;
         dots.forEach(function (d, i) { d.classList.toggle('on', i < code.length); });
         vib(4);
         if (code.length < 6) return;
-        var c = code; code = '';
+        var c = code; code = ''; checking = true;
         setTimeout(function () {
+          if (!pinReady(s)) return;
+          checking = false;
           dots.forEach(function (d) { d.classList.remove('on'); });
           if (mode === 'set') { first = c; mode = 'confirm'; $('h3', s.el).textContent = '再輸入一次'; return; }
           if (mode === 'confirm') {
             if (c !== first) { $('.pin', s.el).classList.add('err'); setTimeout(function () { $('.pin', s.el).classList.remove('err'); }, 420); mode = 'set'; $('h3', s.el).textContent = '兩次不一樣，重新設定'; return; }
-            DB.setLock(c).then(function () { s.close(); toast('私密相冊已設定密碼'); refresh(); setTimeout(bioAsk, 500); });
+            checking = true;
+            DB.setLock(c).then(function (record) {
+              if (!pinReady(s) || !record) return;
+              s.close(); removeGate(); toast('私密相冊已設定密碼'); refresh(); setTimeout(bioAsk, 500);
+            }, failed);
             return;
           }
+          checking = true;
           DB.unlock(c).then(function (ok) {
-            if (ok) { s.close(); toast('已解鎖'); refresh(); }
+            if (!pinReady(s)) return;
+            checking = false;
+            if (ok) showUnlocked(s);
             else { var pn = $('.pin', s.el); pn.classList.add('err'); vib([30, 40, 30]); setTimeout(function () { pn.classList.remove('err'); }, 420); }
-          });
+          }, failed);
         }, 160);
       });
+    }, function () {
+      if (attempt !== pinEpoch || !albumVisible) return;
+      var text = '無法讀取密碼設定，請確認裝置允許儲存後重試。';
+      if (privacyGate) $('p', privacyGate).textContent = text;
+      else toast(text);
     });
   }
 
@@ -751,7 +806,7 @@
   // ============================================================
   function sheet(html, opts) {
     opts = opts || {};
-    var L = $('#al-layer'), sc = document.createElement('div'), el = document.createElement('div');
+    var L = opts.mount || $('#al-layer'), sc = document.createElement('div'), el = document.createElement('div');
     sc.className = 'scrim'; el.className = 'sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
     el.innerHTML = '<div class="grab"></div>' + html;
     L.appendChild(sc); L.appendChild(el);
@@ -1036,7 +1091,7 @@
   // ============================================================
   var V = null;
   function openViewer(ids, i) {
-    ids = ids.filter(function (id) { var p = DB.byId(id); return p; });
+    ids = ids.filter(function (id) { return allowedPhoto(DB.byId(id)); });
     if (!ids.length) return;
     var el = document.createElement('div'); el.className = 'vw'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '照片檢視');
     el.innerHTML = '<div class="track"></div><canvas class="fx" aria-hidden="true"></canvas><div class="ui vt"><button class="ib" data-v="close" aria-label="關閉">' + ic('x') + '</button><span class="c"><b></b><small></small></span><button class="ib" data-v="more" aria-label="更多">' + ic('more') + '</button></div>' +
@@ -1054,7 +1109,7 @@
     setTimeout(function () { el.remove(); }, 300);
     nav();
   }
-  function vSlides() {
+  function vSlides(refreshOnly) {
     var tr = $('.track', V.el), out = '';
     for (var k = -1; k <= 1; k++) {
       var id = V.ids[V.i + k], p = id && DB.byId(id);
@@ -1065,7 +1120,7 @@
     $$('[data-vid]', tr).forEach(function (v) { DB.url(v.getAttribute('data-vid'), 'o').then(function (u) { v.src = u; }); });
     V.z = 1; V.px = 0; V.py = 0;
     var p = DB.byId(V.ids[V.i]);
-    if (p) { p.viewed = Date.now(); DB.put(p).catch(function () { /* 略過 */ }); }
+    if (p && !refreshOnly) DB.markViewed(p.id).catch(function () { /* 略過 */ });
   }
   function vInfo() {
     var p = DB.byId(V.ids[V.i]); if (!p) { closeViewer(); return; }
@@ -1699,7 +1754,7 @@
     favStar: function (b) { S.favStar = +b.getAttribute('data-n'); renderPage(stack[stack.length - 1]); },
     csec: function (b) { var pg = stack[stack.length - 1]; pg.opts.sec = b.getAttribute('data-sec'); renderPage(pg); },
     unlock: function () { pinPad(); },
-    relock: function () { DB.lock(); pop(); toast('已上鎖'); },
+    relock: function () { showPublicAlbum(); toast('已上鎖'); },
     changePin: function () { pinPad('set'); },
     newAlbum: function (b) { var parent = b.getAttribute('data-parent') || ''; prompt(parent ? '子相冊的名字' : '新相冊的名字', '', parent ? '例如：第一天' : '例如：冬日散步').then(function (n) { if (!n) return; DB.mkAlbum(n, { parent: parent }).then(function (a) { toast('建立了「' + a.n + '」'); push('album:' + a.id); }); }); },
     addTo: function (b) { var id = b.getAttribute('data-id'), have0 = albumPhotos(id).map(function (p) { return p.id; }); pickPhotos('放進「' + albumOf(id).n + '」', { list: photos().filter(function (p) { return have0.indexOf(p.id) < 0; }), video: true }).then(function (ids) { if (ids) DB.patch(ids, function (p) { p.albums.push(id); }).then(function () { toast('放進 ' + ids.length + ' 張'); }); }); },
@@ -1772,12 +1827,16 @@
   function renderTab(k) {
     var t = TABS.find(function (x) { return x[0] === k; }), el = $('[data-tab="' + k + '"]');
     if (!t || !el) return;
-    var st = el.scrollTop;
+    // 空容器不需讀取捲動位置，插入內容後也不必強制版面重新計算。
+    var st = el.firstElementChild ? el.scrollTop : 0;
     el.innerHTML = t[3]();
-    el.scrollTop = st;
+    if (st) el.scrollTop = st;
     hydrate(el); avatars(el);
     if (S.sel && S.sel.root === el) { el.classList.add('selmode'); S.sel.ids.forEach(function (id) { $$('[data-id="' + id + '"]', el).forEach(function (x) { x.classList.add('sel'); }); }); }
-    var sn = $('.hero .snow', el); if (sn && S.PR.hero !== false) heroSnow(sn);
+    var sn = $('.hero .snow', el);
+    if (sn && S.PR.hero !== false) requestAnimationFrame(function () {
+      if (sn.isConnected && S.tab === k) heroSnow(sn);
+    });
     var hero = $('.hero', el); if (hero && S.PR.hero === false) hero.style.display = 'none';
   }
   var snowRAF = 0;
@@ -1788,7 +1847,7 @@
     cv.width = r.width * dpr; cv.height = r.height * dpr; g.scale(dpr, dpr);
     for (var i = 0; i < 40; i++) ps.push({ x: Math.random() * r.width, y: Math.random() * r.height, s: Math.random() * 1.4 + .4, v: Math.random() * .4 + .2, a: Math.random() * 6 });
     (function f() {
-      if (!cv.isConnected) return;
+      if (!cv.isConnected || S.tab !== 'photos' || S.PR.hero === false) return;
       g.clearRect(0, 0, r.width, r.height);
       ps.forEach(function (p) { p.y += p.v; p.x += Math.sin(p.a += .01) * .3; if (p.y > r.height) { p.y = -4; p.x = Math.random() * r.width; } g.fillStyle = 'rgba(255,255,255,' + (.35 + p.s * .3) + ')'; g.beginPath(); g.arc(p.x, p.y, p.s, 0, 6.28); g.fill(); });
       snowRAF = requestAnimationFrame(f);
@@ -1801,12 +1860,55 @@
     $('.ind', n).style.transform = 'translateX(' + (i * 100) + '%)';
     $$('button', n).forEach(function (b) { if (b.getAttribute('data-t') === S.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   }
-  var rT = 0;
+  var rT = 0, changeId = 0;
+  async function checkChangedPhotos() {
+    var check = ++changeId, root = $('#al');
+    // 跨畫面通知不帶私人資料。先暫停展示，從同一身分的 IndexedDB 核對最新權限。
+    root.classList.add('al-checking');
+    try {
+      var rows = await DB.all();
+      if (check !== changeId) return;
+      var revoked = S.P.some(function (p) { return !p.priv && DB.byId(p.id)?.priv; });
+      S.P = albumRows(rows);
+      if (privacyGate) return;
+      if (revoked && !DB.isUnlocked() && $('#al-layer .ed,#al-layer .bk,#al-layer .sheet.on')) {
+        guardAlbum(true);
+        return;
+      }
+      if (S.sel && selIds().some(function (id) { return !allowedPhoto(DB.byId(id)); })) endSel();
+      if (V) {
+        var current = V.ids[V.i], p = DB.byId(current);
+        if (!allowedPhoto(p) || p.del) {
+          var layer = V.el;
+          closeViewer();
+          layer.remove();
+        } else {
+          V.ids = V.ids.filter(function (id) {
+            var item = DB.byId(id);
+            return allowedPhoto(item) && !item.del;
+          });
+          V.i = V.ids.indexOf(current);
+          vSlides(true); vInfo();
+        }
+      }
+      renderTab(S.tab);
+      if (stack.length) renderPage(stack[stack.length - 1]);
+    } catch {
+      if (check === changeId) {
+        guardAlbum(true);
+        if (privacyGate) $('p', privacyGate).textContent = '讀取相簿時發生錯誤，請確認儲存權限後重試。';
+      }
+    } finally {
+      if (check === changeId) root.classList.remove('al-checking');
+    }
+  }
   function refresh() {
     clearTimeout(rT);
+    if (privacyGate) return;
     rT = setTimeout(function () {
       Promise.all([DB.all(), DB.albums(), DB.prefs()]).then(function (r) {
-        S.P = r[0]; S.A = r[1]; S.PR = r[2];
+        if (privacyGate) return;
+        S.P = albumRows(r[0]); S.A = r[1]; S.PR = r[2];
         renderTab(S.tab);
         if (stack.length) renderPage(stack[stack.length - 1]);
         if (S.sel) selCount();
@@ -1816,7 +1918,7 @@
 
   // ---------- 事件 ----------
   document.addEventListener('click', function (e) {
-    if (e.target.closest('.vw,.sheet,.play-v,.ed,.bk')) return;
+    if (privacyGate || e.target.closest('.vw,.sheet,.play-v,.ed,.bk')) return;
     var b = e.target.closest('[data-a]');
     if (!b || !$('#al').contains(b)) return;
     var f = ACT[b.getAttribute('data-a')];
@@ -1892,11 +1994,12 @@
     var pg = stack[stack.length - 1]; if (!pg || pg.key.indexOf('search') !== 0) return;
     clearTimeout(pg.qt); pg.qt = setTimeout(function () { pg.opts.q = e.target.value; var pos = e.target.selectionStart; renderPage(pg); var q = $('#al-q', pg.el); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (er) { /* 略過 */ } } }, 260);
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (V) closeViewer(); else if (S.sel) endSel(); else if (stack.length) pop(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (activePin) activePin.close(); else if (privacyGate) return; else if (V) closeViewer(); else if (S.sel) endSel(); else if (stack.length) pop(); } });
   // 外殼的返回：先關檢視器、再退頁
   if (W) {
     var oBack = W.handleBack;
     W.handleBack = function () {
+      if (privacyGate) { if (activePin) { activePin.close(); return true; } return false; }
       var top = $('.ed.on,.bk.on'); if (top && window.AL && AL.closeTop && AL.closeTop()) return true;
       var sh = $$('.sheet.on'); if (sh.length) { var sc = $$('.scrim.on'); if (sc.length) sc[sc.length - 1].click(); return true; }
       if (V) { closeViewer(); return true; }
@@ -1906,30 +2009,137 @@
     };
     W.hasBack = function () { return true; };
   }
-  // 離開相簿＝私密相冊自動上鎖
-  document.addEventListener('visibilitychange', function () { if (document.hidden && DB.isUnlocked()) { DB.lock(); if (stack.length && stack[stack.length - 1].key === 'sys:private') renderPage(stack[stack.length - 1]); } });
-  window.addEventListener('pagehide', function () { DB.lock(); });
+  // 虛擬桌面關閉、切換應用、切到其他瀏覽器分頁、頁面快取都必須重新驗證。
+  // 保留編輯中的畫布，鎖定期間整個檢視器、抽屜和編輯器都不可見或互動。
+  var albumVisible = !document.hidden, privacyGate = null, activePin = null, pinEpoch = 0;
+  function removeGate() {
+    if (!privacyGate) return;
+    privacyGate.remove();
+    privacyGate = null;
+    $('#al').classList.remove('al-protected');
+    Array.from($('#al').children).forEach(function (el) {
+      if (!el.hasAttribute('data-al-protected')) return;
+      el.removeAttribute('data-al-protected');
+      el.inert = false;
+      el.style.removeProperty('display');
+    });
+  }
+  function showPublicAlbum() {
+    if (privacyGate && $('#al-layer .ed,#al-layer .sheet.on') &&
+        !window.confirm('回到一般相簿會關閉目前畫面，未儲存的編輯會遺失。確定繼續？')) return;
+    if (activePin) activePin.close();
+    if (V) closeViewer();
+    if (S.sel) endSel();
+    while (window.AL?.closeTop?.()) { /* 關閉電子書及編輯器 */ }
+    $$('#al-layer .scrim.on').forEach(function (el) { el.click(); });
+    $('#al-layer').replaceChildren();
+    stack.length = 0;
+    $('#al-stack').replaceChildren();
+    $('#al-tabs').replaceChildren();
+    CTX = {};
+    DB.lock();
+    S.P = albumRows(S.P);
+    removeGate();
+    renderTabs();
+    $('#al-nav button[aria-current="page"]')?.focus({preventScroll:true});
+  }
+  function guardAlbum(force) {
+    ++pinEpoch;
+    if (activePin) activePin.close();
+    DB?.cancelUnlock?.();
+    if (!DB || (!force && !DB.isUnlocked()) || privacyGate) return;
+    var root = $('#al');
+    privacyGate = document.createElement('section');
+    privacyGate.className = 'al-gate';
+    privacyGate.setAttribute('role', 'dialog');
+    privacyGate.setAttribute('aria-modal', 'true');
+    privacyGate.setAttribute('aria-label', '私密相冊已上鎖');
+    privacyGate.innerHTML = '<div class="al-gate-card">' + ic('lock') + '<h2>私密相冊已上鎖</h2>' +
+      '<p>重新解鎖可回到剛才的畫面。</p><button class="pill pri" type="button">重新解鎖</button>' +
+      '<button class="pill" type="button">回到一般相簿</button></div>';
+    var btns = $$('button', privacyGate);
+    btns[0].onclick = function () { pinPad(); };
+    btns[1].onclick = showPublicAlbum;
+    $$('#al audio,#al video').forEach(function (el) { el.pause(); });
+    root.classList.add('al-protected');
+    Array.from(root.children).forEach(function (el) {
+      if (el.inert || el.style.display === 'none') return;
+      el.inert = true;
+      el.setAttribute('data-al-protected','');
+      el.style.setProperty('display','none','important');
+    });
+    root.appendChild(privacyGate);
+    DB.lock();
+  }
+  function albumVisibility(visible) {
+    albumVisible = visible;
+    if (!visible) guardAlbum();
+    else if (privacyGate) $('button', privacyGate)?.focus({preventScroll:true});
+  }
+  if (W?.onVisibility) W.onVisibility(albumVisibility);
+  else document.addEventListener('visibilitychange', function () { albumVisibility(!document.hidden); });
+  window.addEventListener('pagehide', function () { albumVisibility(false); });
+  window.addEventListener('pageshow', function () { if (!W?.onVisibility) albumVisibility(!document.hidden); });
 
   // ---------- 給 album-studio.js 用 ----------
   window.AL = {
     S: S, DB: DB, W: W, $: $, $$: $$, esc: esc, ic: ic, I: I, toast: toast, sheet: sheet, confirmBox: confirmBox, prompt: prompt, pickPhotos: pickPhotos, pickAlbum: pickAlbum,
     photos: photos, albumOf: albumOf, albumPhotos: albumPhotos, charPhotos: charPhotos, md: md, ymd: ymd, ymdZh: ymdZh, hm: hm, pad: pad, hydrate: hydrate, bg: bg, push: push, refresh: refresh,
     STYLES: STYLES, STN: STN, KN: KN, fxRun: fxRun, vib: vib, shrinkData: shrinkData, nav: nav,
-    viewerRefresh: function () { if (V) { vSlides(); vInfo(); } }
+    viewerRefresh: function () { if (V) { vSlides(true); vInfo(); } }
   };
 
   // ---------- 開始 ----------
-  if (!DB) { $('#al-tabs').innerHTML = '<div class="empty gl" style="margin:80px 16px"><b>相簿打不開</b><p>這個瀏覽器不能存照片。</p></div>'; return; }
-  DB.on(function () { refresh(); });
-  Promise.all([DB.all(), DB.albums(), DB.prefs()]).then(function (r) {
-    S.P = r[0]; S.A = r[1]; S.PR = r[2]; S.zoom = S.PR.zoom || 'day'; S.ready = true;
-    renderTabs();
+  var tabsRoot = $('#al-tabs');
+  function finishLoad() {
+    tabsRoot.removeAttribute('aria-busy');
+    tabsRoot.setAttribute('aria-label', '相簿');
+  }
+  function unavailable(message) {
+    S.ready = false;
+    tabsRoot.innerHTML = '<div class="empty gl" role="alert" style="margin:80px 16px"><b>相簿打不開</b><p>' + esc(message) +
+      '</p><div class="row"><button type="button" class="pill" data-a="home">回主畫面</button>' +
+      '<button type="button" class="pill pri" data-retry>重新讀取</button></div></div>';
+    tabsRoot.querySelector('[data-retry]').addEventListener('click', function () {
+      if (!DB) { location.reload(); return; }
+      loadAlbum(true);
+    }, { once: true });
+    finishLoad();
+  }
+  if (!DB) { unavailable('這個瀏覽器不能存照片。'); return; }
+  DB.on(function (what) {
+    if (what === 'external-lock') { guardAlbum(true); return; }
+    if (what === 'external-pin') {
+      ++pinEpoch;
+      if (activePin) activePin.close();
+    }
+    if (what === 'external') { checkChangedPhotos(); return; }
+    refresh();
+  });
+  // Signal the shell after the first usable tab or an actionable error. The
+  // shell's fallback still exposes a loading state on very slow devices.
+  async function loadAlbum(retry) {
+    tabsRoot.replaceChildren();
+    tabsRoot.setAttribute('aria-busy', 'true');
+    tabsRoot.setAttribute('aria-label', '正在讀取相簿');
+    try {
+      var r = await Promise.all([DB.all(), DB.albums(), DB.prefs()]);
+      S.P = albumRows(r[0]); S.A = r[1]; S.PR = r[2]; S.zoom = S.PR.zoom || 'day'; S.ready = true;
+      renderTabs();
+      finishLoad();
+      if (retry) $('#al-nav button[aria-current="page"]')?.focus({ preventScroll: true });
+    } catch (e) {
+      unavailable(e?.name === 'BlockedError' ? '請先關閉其他分頁裡的相簿，再重新讀取。' :
+        '暫時讀不到這台裝置的相簿。請確認瀏覽器允許儲存網站資料，然後再試一次。');
+      return;
+    }
     if (CL) { CL.onChange(function () { cloudPaint(); }); CL.auto(); }
-    loadChars().then(function () { if (S.CH.length) renderTab(S.tab); });
+    // 照片頁只讀照片本身的標記。角色清單晚到時，保留圖片、按鈕和鍵盤焦點。
+    loadChars().then(function () { if (S.CH.length && S.tab !== 'photos') renderTab(S.tab); });
     // 網址帶 #ai／#import／#album=… 直接打開
     var h = location.hash.slice(1);
     if (h === 'ai') aiSheet(); else if (h === 'import') importPick(); else if (/^album=/.test(h)) push('album:' + h.slice(6));
-  }, function (e) {
-    $('#al-tabs').innerHTML = '<div class="empty gl" style="margin:80px 16px"><b>相簿打不開</b><p>' + esc(e && e.message ? e.message : '資料庫打不開') + '</p></div>';
-  });
+  }
+  var initial = loadAlbum(false);
+  if (W && W.hold) W.hold(initial);
 })();

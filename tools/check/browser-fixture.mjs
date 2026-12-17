@@ -1,5 +1,5 @@
 // Shared fixture for local app and fault-injection tests. Only loopback files
-// are served. Each run gets a clean browser context and no service worker.
+// are served. Each run gets a clean context. Service workers are opt-in.
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {extname,resolve} from 'node:path';
@@ -11,13 +11,15 @@ const types={
   '.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg',
   '.json':'application/json','.wasm':'application/wasm','.woff2':'font/woff2','.mp3':'audio/mpeg'
 };
-export async function localBrowser(viewport={width:390,height:844},args=[]) {
+export async function localBrowser(viewport={width:390,height:844},args=[],{serve,serviceWorkers='block',mobileTouch=false}={}) {
   const srv=createServer(async(req,res)=>{
     try {
       const path=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));
       if (!path.startsWith(root)) return res.writeHead(403).end();
+      const type=types[extname(path)]||'application/octet-stream';
+      if (serve && await serve(req,res,path.slice(root.length),type)) return;
       const bytes=await readFile(path);
-      res.writeHead(200,{'content-type':types[extname(path)]||'application/octet-stream'}).end(bytes);
+      res.writeHead(200,{'content-type':type}).end(bytes);
     } catch {res.writeHead(404).end();}
   });
   let browser;
@@ -25,7 +27,8 @@ export async function localBrowser(viewport={width:390,height:844},args=[]) {
     await new Promise((ok,reject)=>srv.once('error',reject).listen(0,'127.0.0.1',ok));
     const base='http://127.0.0.1:'+srv.address().port;
     browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args});
-    const context=await browser.newContext({viewport,locale:'zh-TW',serviceWorkers:'block'});
+    const context=await browser.newContext({viewport,locale:'zh-TW',serviceWorkers,
+      ...(mobileTouch?{hasTouch:true,isMobile:true,deviceScaleFactor:2}:{})});
     await context.route('**/*',route=>new URL(route.request().url()).origin===base ? route.continue() : route.abort());
     const page=await context.newPage();
     page.setDefaultTimeout(12000);

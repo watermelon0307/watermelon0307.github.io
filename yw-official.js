@@ -82,7 +82,7 @@
   function pendingSettlement() {
     state.quotaAt = 0;
     emit('yw-official-settlement-pending', null);
-    window.WarmthOS?.toast?.('回覆已收到，費用待確認。請查看交易紀錄。');
+    window.WarmthOS?.toast?.('費用待確認。請查看用量或交易紀錄。');
   }
   function watchSettlement(r, account) {
     var mode = r.headers.get('x-warmth-settle');
@@ -96,18 +96,22 @@
     }
     if (!r.body || !window.TransformStream) return r;
     var usage = state.usage, owner = quotaOwner, dec = new TextDecoder(), tail = '';
+    var held = r.headers.get(coins ? 'x-warmth-rc' : 'x-warmth-cost');
     var ts = new TransformStream({
       transform: function (chunk, ctl) {
         ctl.enqueue(chunk);
         tail = (tail + dec.decode(chunk, { stream: true })).slice(-200);
       },
       flush: function () {
-        if (owner !== checkAccount() || !sameSession(account, storedAuth())) return;
+        if (!ownsPage() || owner !== checkAccount() || !sameSession(account, storedAuth())) return;
         state.quotaAt = 0;
         var line = (tail + dec.decode()).trimEnd().split('\n').pop();
         if (line === ': warmth-pending') return pendingSettlement();
         var m = coins ? /^: warmth-rc (\d+)(?: (\d+))?$/.exec(line) : /^: warmth-pts (\d+) (\d+) (day|pack)$/.exec(line);
-        if (!m) return;
+        // 沒有完整的尾段或總額對不上，不能拿預扣值推算餘額。
+        if (!m || !/^\d+$/.test(held || '') || !Number.isSafeInteger(+held) ||
+            !Number.isSafeInteger(+m[1]) || (m[2] != null && !Number.isSafeInteger(+m[2])) ||
+            (coins ? +m[1] > +held : +m[1] + +m[2] !== +held)) return pendingSettlement();
         // 並行回覆可能逆序結束。舊串流不能把另一筆交易的預扣改成自己的實扣。
         if (usage !== state.usage) return;
         if (coins) {

@@ -26,8 +26,50 @@ node tools/check/check.mjs --pages Mystery,RoundTable,Wander --jobs 3 --timings
 node tools/perf-test/w3d-light.mjs            # 本機 SwiftShader 核對暖光資料與六種材質，指定 --write 重新產生
 node tools/perf-test/w3d-light.mjs --persona  # 調香室的環境光與材質，指定 --write 重新產生
 ROOM_CASE=delivery node tools/perf-test/chat-recovery.e2e.mjs # 已讀保護、語音轉換、延遲快照與重開存檔
+ROOM_CASE=display node tools/perf-test/chat-recovery.e2e.mjs  # 萬則歷史、私聊按鍵與點擊、回執順序、重開存檔。可加 DISPLAY_COUNT=50 PERF_CPU=4
+ROOM_CASE=display DISPLAY_PHASES=1 DISPLAY_COUNT=5 PERF_CPU=4 ROOM_OUT=/tmp/warmth-phases.json node tools/perf-test/chat-recovery.e2e.mjs # 逐幀查捲動，會額外讀取排版，與速度基準分開
+node tools/perf-test/window-roots.e2e.mjs # 主畫面、聊天、筆記和設定的視窗縮放，確認主容器不依賴讀取尺寸來定位
+node tools/perf-test/window-cache.e2e.mjs # 兩格快取、立即重開、背景播放與省電上限
+node tools/perf-test/window-cost.e2e.mjs # 三格和四格快取、單次使用、重建成本、四分鐘回收
+node tools/perf-test/library-input.e2e.mjs # 鍵盤、觸控、重複點擊與關閉後還原焦點
+node tools/perf-test/tab-swap.e2e.mjs # 分頁訊號、取消、框架重用、世界書重試和載入逾時
+node tools/perf-test/motion.e2e.mjs # 轉場模式、按壓、滑動取消及減少動態
+node tools/perf-test/chat-launch.e2e.mjs # 延遲與缺件時的聊天介面、好友模組順序、角色與好友篩選、首批資料和重試按鈕
+ROOM_CASE=panels node tools/perf-test/chat-recovery.e2e.mjs # 八個對話框、捲動位置和雙方頭像裝飾
+node tools/perf-test/notes-pages.e2e.mjs # 搜尋、分頁、卡片與清單、末頁刪除、儲存與直接開啟
+node tools/check/benchmarks-v151.test.mjs # 核對前後版順序、合併百分位、耗時計算及異常輸入
+node tools/check/notes-merge.test.mjs # 三方合併，檢查衝突、副本、刪除與格式
+node tools/perf-test/notes-chat.e2e.mjs # /note 新增後重開已在背景的備忘錄，從舊版捷徑開啟
+node tools/perf-test/notes-concurrent.e2e.mjs # 同帳號兩份編輯器、儲存失敗、權限改變及分頁捷徑
+node tools/perf-test/notes-photos.e2e.mjs # 核對只讀取當前的圖片、切換筆記與上鎖後取消待處理的讀取
+node tools/perf-test/notes-purge.e2e.mjs # 取消與確認永久刪除、版本和共用圖片、寫入失敗及圖片清理重試
+node tools/perf-test/notes-derived.e2e.mjs # 私密摘要、版型與衍生筆記保留畫面鎖，切換筆記時取消整理結果
+node tools/perf-test/notes-privacy.e2e.mjs # 介面上鎖、取消輸入、私密內容預覽及切到背景
+node tools/perf-test/window-ready.e2e.mjs # 相簿在四種尺寸的就緒訊號、資料庫受阻、原地重試。可指定 WINDOW_OUT 和 WINDOW_SHOTS
+node tools/perf-test/album-index.e2e.mjs # IndexedDB 查找、批次修改、清除、拒絕寫入和過時的瀏覽紀錄
+ALBUM_LINK=1 node tools/perf-test/album-privacy.e2e.mjs # 封面、最近刪除、重新上鎖與同身分視窗間的隱私變更
+node tools/perf-test/album-menu.e2e.mjs # 相簿素材選單、移動與復原
+node tools/check/roadmap.e2e.mjs # 以原始 HTML 和離線瀏覽器檢查年度清單、分頁合併、還原與停用儲存
+ROADMAP_EXHAUSTIVE=1 node tools/check/roadmap.e2e.mjs # 另測全部 4,096 種勾選組合，在記憶體核對每次匯出
+node tools/check/review-2027.e2e.mjs # 以斷網設定檔核對兩代 HTML 副本、JSON、舊版 Markdown、跨分頁衝突與列印
+node tools/check/offline-install.test.mjs # 換版核對必要檔、前次未完成的快取、低容量、省流量與寫入失敗
+node tools/check/offline-reconnect.test.mjs # 驗證離線暫停、重連去重、冷卻時間及服務程式延遲就緒
+node tools/check/offline-upgrade.e2e.mjs # 真實瀏覽器安裝、載入舊版、模擬更新 503、重啟與離線讀取草稿。可設 OFFLINE_BASE 指向本機的舊版資料夾
+OFFLINE_APPS=1 OFFLINE_NOTES=1 OFFLINE_SEND=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs # 保留已快取的備忘錄、相簿、設定與世界書，斷網送出、重開、重連核對手動等待數。離線 16 秒後由瀏覽器通知恢復連線，程式自動預載，再斷網比對八個聊天擴充檔的 SHA-256
+node tools/relay-test/response-body.test.mjs # 內容與標頭分離、SSE 空心跳、有效字數、失敗及退回
+node tools/relay-test/quota-concurrency.test.mjs # 用獨立的本機 PostgreSQL 測試同收據競爭、跨日共用月額度及延遲退回
+node tools/relay-test/stream-reader.test.mjs # 首字等待、保活訊號、語意完整的工具指令、取消與結算尾段
+node tools/relay-test/chat-burst.test.mjs # 重送「說完了」、不同資料庫、重疊批次、計時器與失敗復原
+ROOM_CASE=burst node tools/perf-test/chat-recovery.e2e.mjs # 手動連發、舊回執、封檔、刪除及兩次重開，核對等待數和操作按鈕
+PERF_ONLY=stream PERF_CPU=1 node tools/perf-test/perf.mjs # 在聊天室驗證斷線、逾時保留部分回覆、手動接續與過時寫入
+node tools/check/memory-correction.e2e.mjs # 更正讀書會時間、重建索引與重啟，核對模型收到的情境及撤權後的延遲結果
+node tools/cloud-save-test/memory.e2e.mjs # 雙裝置 SQLite 實測，涵蓋離線修改、遺失回執與舊版本延遲送達
+STUDY_LEDGER=1 PG_BIN="$(pg_config --bindir)" node tools/cloud-save-test/memory.e2e.mjs # 衝突解決後送出訊息、主線 503、備援回覆、PostgreSQL 結算與重開驗證
+node tools/cloud-save-test/manual-transfer.e2e.mjs # 完整 App 分頁交接兩次、關閉寫入頁後接手、重送與撤回、只回覆一次
+node tools/cloud-save-test/portable.e2e.mjs # 下載、解壓雲端檔、舊版升級中斷與重試，確認連線設定留在裝置上
 ROOM_CASE=voice node tools/perf-test/chat-recovery.e2e.mjs # 角色語音條總開關、單一私聊與生成途中變更
 ROOM_CASE=wallet node tools/perf-test/chat-recovery.e2e.mjs # 餘額貼邊、聊天帳單和充值返回
+ROOM_CASE=receipt node tools/perf-test/chat-recovery.e2e.mjs # 320 像素、五種語言的交易待確認通知、用量查詢與聊天帳單重試
 ROOM_CASE=affection node tools/perf-test/chat-recovery.e2e.mjs # 好感度歷史補計、首次送達、跨日、重試和小組件
 node tools/perf-test/w3d-rooms.e2e.mjs         # 主題地圖、宅邸與調香室可見繪製、切換、環境光資源故障
 node tools/perf-test/w3d-start.e2e.mjs        # 等到三頁的 3D 畫面可見，再切換頁面檢查卸載
@@ -41,6 +83,129 @@ node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新
 
 外部網址一律擋掉，結果不受網路影響；所以登入、雲端存檔、付款這些要連後端的功能不在這裡檢查。
 用的是 Chromium，不是 iPhone／iPad 的 Safari：Safari 特有的問題（捲動、輸入框放大、安全區域）這裡測不到。
+
+## V1.5.1 主線驗收
+
+[升級說明](../../docs/warmth-v1.5.1-release.md)列出網站、後端、跨分頁保存與舊稿核對方式。從好友版驗證更新時，將 `OFFLINE_BASE` 指向該版本的乾淨專案副本，使用相同的本機瀏覽器和虛構資料。
+
+```sh
+OFFLINE_BASE="/path/to/friends1" OFFLINE_APPS=1 OFFLINE_NOTES=1 OFFLINE_SEND=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
+node tools/check/draft-storage.e2e.mjs
+node tools/perf-test/chat-launch.e2e.mjs
+```
+
+草稿測試涵蓋兩端同時編輯、手動核對衝突、關閉跨分頁保留、舊版殘留鍵名與清理中斷。使用本機獨立的測試瀏覽器。測試會注入額度不足、儲存失敗與資料變動。
+
+## V1.5 效能數據
+
+執行 `node tools/perf-test/verify-v15.mjs` 可在離線狀態核對歷史紀錄，並輸出主要 P95 數字。這個指令可使用 Node.js 22 或 24，不需安裝套件。CI 會另外執行目前版本的功能測試。歷史數據核對成功不代表已達效能目標。
+
+直接執行 `node tools/perf-test/compare-v15.mjs --table` 可從[本機觀測資料](../../docs/verification/warmth-v1.5/)重算數字。不加 `--table` 輸出完整 JSON。相同 CPU 條件下合併原始樣本，再取第 ⌈0.95 × n⌉ 筆。結果保留首次操作及較慢樣本。
+
+自行量測時，兩個版本使用同一個瀏覽器版本和同一套測試檔。對照版為 `1481c19b`，把候選版的 `tools/check/browser-fixture.mjs`、`tools/perf-test/chat-recovery.e2e.mjs` 及 `tools/perf-test/chat-display.mjs` 複製到對照版的測試目錄。在每個版本的根目錄各執行以下指令，設定 `variant=before` 或 `variant=after`，並讓 `out` 指向同一個新建的絕對路徑。控制組需使用 `ROOM_BASELINE=1`。若要交替量測，可按輪次、CPU 條件依序切換兩個版本。
+
+```sh
+mkdir -p "$out/$variant"
+baseline=0
+if [ "$variant" = before ]
+then
+  baseline=1
+fi
+for round in 1 2 3
+do
+  for cpu in 1 4
+  do
+    ROOM_CASE=display ROOM_BASELINE="$baseline" DISPLAY_COUNT=50 PERF_CPU="$cpu" \
+      ROOM_OUT="$out/$variant/chat-$cpu-$round.json" node tools/perf-test/chat-recovery.e2e.mjs
+  done
+done
+SOAK_SECONDS=7200 SOAK_OPENS=600 SOAK_NESTED=1 SOAK_SETTLE=1 SOAK_DETAIL=1 \
+  SOAK_OUT="$out/$variant/os.json" node tools/perf-test/soak.e2e.mjs
+```
+
+兩輪都結束後，在候選版根目錄執行以下指令。統計檔只保留識別瀏覽器版本、測試條件、耗時、計數及判定所需的資料。
+
+```sh
+for variant in before after
+do
+  node tools/perf-test/compare-v15.mjs --capture "$out/$variant/os.json" \
+    "$out/$variant"/chat-*.json > "$out/$variant.json"
+done
+node tools/perf-test/compare-v15.mjs --table "$out"
+```
+
+`timings` 每筆依序為頁面、是否重用文件、可操作毫秒、轉場完成毫秒。`clicks` 每筆為氣泡出現毫秒、進入可見範圍毫秒、檢查幀數、本機查詢毫秒。視窗測試只要發現錯誤或時間不足兩小時，就無法產生完整對照。無頭瀏覽器的可見範圍檢查無法代替實機的像素呈現或長期服務監控。
+
+### 模擬手機點按
+
+兩版都使用相同的 `browser-fixture.mjs` 和聊天室測試。照上一節的雙層迴圈，每輪各執行兩種速度。以下指令用模擬手機、390 × 844 及兩倍裝置像素比，從 `touchend` 開始量到動畫幀檢查看見完整氣泡。每輪保留 50 筆，重開後逐則核對。這個模式和 `DISPLAY_PHASES=1` 分開執行。
+
+```sh
+ROOM_CASE=display ROOM_BASELINE="$baseline" DISPLAY_COUNT=50 PERF_CPU="$cpu" DISPLAY_TOUCH=1 \
+  ROOM_OUT="$out/$variant/touch-$cpu-$round.json" node tools/perf-test/chat-recovery.e2e.mjs
+```
+
+取得兩版各六個檔案後，在候選版目錄執行以下指令。直接使用最後一條也能重算隨附樣本。
+
+```sh
+node tools/perf-test/compare-touch.mjs --capture "$out"/before/touch-*.json -- "$out"/after/touch-*.json > "$out/touch.json"
+node tools/perf-test/compare-touch.mjs --table "$out/touch.json"
+node tools/perf-test/compare-touch.mjs --table
+```
+
+### 實際操作與長清單
+
+下列指令使用隔離帳號與合成內容，不會送出模型請求。前兩條保留原有的外層視窗指標，另記錄內頁主要按鈕或搜尋欄在兩層視窗都可以點到、合成透明度超過一半的時間。`usable` 從受信任的 click 事件算起，觸控組的 `fromRelease` 另從 touchend 算起。`home` 從呼叫返回指令算到桌面應用入口可操作。兩種視窗尺寸都在同一台電腦模擬。
+
+```sh
+SOAK_LIBRARY=1 SOAK_CONTROLS=1 SOAK_OPENS=20 SOAK_OUT=/tmp/warmth-controls.json node tools/perf-test/soak.e2e.mjs
+SOAK_LIBRARY=1 SOAK_CONTROLS=1 SOAK_TOUCH=1 SOAK_OPENS=20 SOAK_OUT=/tmp/warmth-taps.json node tools/perf-test/soak.e2e.mjs
+TAB_PROBE=10 TAB_OUT=/tmp/warmth-tabs.json node tools/perf-test/tab-swap.e2e.mjs
+NOTE_PROBE=1 NOTE_COUNT=1000 NOTE_OUT=/tmp/warmth-notes.json node tools/perf-test/notes-pages.e2e.mjs
+```
+
+筆記的 `initial.ms` 是呼叫開啟至搜尋鍵可點的時間。`searchDom` 從輸入事件算到結果文字出現在畫面結構，`editDom` 從點結果算到編輯欄有正確標題。後兩項均在轉場畫完前取樣。比較前後版本時，需將同一份 `notes-fixture.mjs` 及 `notes-pages.e2e.mjs` 複製到兩邊的 `tools/perf-test/`。`NOTE_PROBE=1` 只比較共有操作。完整回歸另跑上方沒有該變數的指令。
+
+### App 資料庫點擊與首次捲動
+
+`SOAK_LIBRARY=1` 用 Playwright 在桌面的 App 資料庫點擊圖示。每個應用各連開兩次，回到桌面再選下一個。這組改從點擊事件時間戳起算，包含選單關閉的等待時間。與兩小時直接呼叫開窗的結果分開。每版各兩輪、每輪 500 次，五個應用各取得 100 組。依原版、候選版、候選版、原版的順序，在相應版本的根目錄執行，兩版使用相同的 `tools/perf-test/soak.e2e.mjs`。`out` 用同一個絕對路徑，`variant` 設為 `before` 或 `after`，`round` 設為 1 或 2。
+
+```sh
+SOAK_LIBRARY=1 SOAK_SECONDS=0 SOAK_OPENS=500 SOAK_NESTED=1 SOAK_SETTLE=1 SOAK_DETAIL=1 \
+  SOAK_OUT="$out/$variant-$round.json" node tools/perf-test/soak.e2e.mjs
+```
+
+四輪都完成後，在候選版的根目錄執行以下兩條，或直接用第三條重算同專案保存的資料。
+
+```sh
+node tools/perf-test/compare-library.mjs --capture "$out" > "$out/library.json"
+node tools/perf-test/compare-library.mjs --table "$out/library.json"
+node tools/perf-test/compare-library.mjs --table
+```
+
+`DISPLAY_PHASES=1` 會在送出訊息時額外讀取捲動距離和排版。`bottomOffset` 為氣泡下緣減去可用區域下緣，正數表示還有內容在下方。`layout` 在 `ResizeObserver` 初次通知時量測，`rAF` 在動畫幀回呼量測。這些值無法證明畫素已顯示在實機上。擷取兩小時測試的指令會拒絕混入這組診斷資料。
+
+### 串流、輸入與觸控
+
+本機壓力測試讓五條模擬串流在輸入與捲動期間持續回覆。每輪先放入一萬筆歷史訊息，輸入 62 次，完成 55 次觸控手勢。請區分輸入事件至下一幀的延遲、動畫幀間隔，以及前述按送出後看見自己氣泡的時間。
+
+在兩個版本各跑三輪，使用相同的 Chromium、`tools/perf-test/perf.mjs` 與測試模組。先準備 `out` 和 `variant`，沿用上方的路徑設定。下列測試僅存取本機站台及模擬模型。
+
+```sh
+for round in 1 2 3
+do
+  PERF_ONLY=stream-load PERF_CPU=4 FLOW_STORAGE=1 FLOW_TOUCH=1 FLOW_TRACE=1 \
+    PERF_OUT="$out/$variant/flow-$round.json" node tools/perf-test/perf.mjs
+done
+node tools/perf-test/stream-compare.mjs "$out"/before/flow-*.json -- "$out"/after/flow-*.json
+```
+
+也可以不啟動瀏覽器，直接重算這次保存的六輪數據。測量檔僅保留時間、數量、測試條件、腳本位置與驗證結果。沒有保存輸入文字、帳號或連線資料。
+
+```sh
+dir=docs/verification/warmth-v1.5/stream
+node tools/perf-test/stream-compare.mjs "$dir"/before-*.json -- "$dir"/after-*.json
+```
 
 ## 自動檢查與擋住上線
 

@@ -77,6 +77,10 @@ async function mockModel(ctx) {
     if (!json) (LLM.raw = LLM.raw || []).push({ at: Date.now(), stream: !!body.stream, xue: /「小雪」/.test(sys), u: lastU, s0: sys.slice(0, 80) });
     if (chat) LLM.calls.push({ sys, all: JSON.stringify(msgs), lastU, hasTool, tools: (body.tools || []).map((t) => t.function && t.function.name), at: Date.now() });
     let text = json ? '{}' : '嗯，我在。', tool = null;
+    if (chat && LLM.holdManual && /手動二/.test(lastU)) {
+      LLM.holdManual.started.resolve();
+      await LLM.holdManual.done.promise;
+    }
     if (chat) {
       if (/電影/.test(lastU)) {
         if (hasTool) text = '查到了，那部是 2026 年 3 月上映的 [[ref n=2]]\n要不要一起去看';
@@ -117,6 +121,7 @@ async function mockModel(ctx) {
 let BR, BASE;
 async function open(w, h) {
   const ctx = await BR.newContext({ viewport: { width: w, height: h }, locale: 'zh-TW', colorScheme: 'light', serviceWorkers: 'block' });
+  await ctx.route('**/*', route => new URL(route.request().url()).origin === BASE ? route.continue() : route.abort());
   await mockModel(ctx);
   const p = await ctx.newPage(), errs = [];
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.message).slice(0, 240)));
@@ -215,7 +220,20 @@ async function run() {
   ok(/在等你說完/.test(man) && /說完了/.test(man), '手動：藥丸寫「在等你說完」＋「說完了」', man);
   { const g = await mf.evaluate(() => { const p = document.querySelector('.xl-burst.on'), rows = [...document.querySelectorAll('.cr-row.cr-mine')], r = rows[rows.length - 1], L = document.getElementById('msglist'); L.scrollTop = L.scrollHeight; return new Promise((ok) => setTimeout(() => { const a = p.getBoundingClientRect(), b = r.getBoundingClientRect(); ok({ pTop: Math.round(a.top), rowBottom: Math.round(b.bottom) }); }, 300)); }); ok(g.rowBottom <= g.pTop + 2, '藥丸不蓋住最後一則訊息', g); }
   await shot(p, 'burst-manual');
-  await mf.click('.xl-burst .xl-bgo');
+  LLM.holdManual = {started:Promise.withResolvers(),done:Promise.withResolvers()};
+  let timer;
+  try {
+    await mf.click('.xl-burst .xl-bgo');
+    await Promise.race([LLM.holdManual.started.promise,new Promise((_,fail)=>{
+      timer=setTimeout(()=>fail(Error('Manual reply did not start')),12000);
+    })]);
+    const replay=await api(p, '/api/conversations/'+cid+'/burst', {body:{}});
+    ok(replay.status===200 && replay.body.went===false,'手動：回覆尚未完成，重送「說完了」不再啟動模型');
+  } finally {
+    clearTimeout(timer);
+    LLM.holdManual.done.resolve();
+    LLM.holdManual=null;
+  }
   await waitThread(mf, (t) => t.some((m) => /一起回你/.test(m.text)), '按「說完了」TA 才回');
   ok(callsSince(t0).length === 1 && /手動一/.test(callsSince(t0)[0].all) && /手動二/.test(callsSince(t0)[0].all), '手動：只問一次，兩則都在');
 
@@ -225,7 +243,9 @@ async function run() {
   await sendText(mf, '每則一'); await sleep(200); await sendText(mf, '每則二');
   await waitThread(mf, (t) => t.filter((m) => /收到這一則/.test(m.text)).length >= 2, '關掉連發：每則都回', 60);
   ok(callsSince(t0).length === 2, '關掉連發：問了模型兩次', callsSince(t0).length);
-  await setConv(p, mf, cid, { burst: 'auto' });
+  // The settings editor only writes changed values. Seed an explicit web
+  // preference so we can verify that saving "think" preserves that value.
+  await setConv(p, mf, cid, { burst: 'auto', web: true });
 
   // ---- 5 思路：[[think]] 折起來，想起的記憶也在 ----
   const ch = (await api(p, '/api/characters')).body.find((c) => c.name === '小雪');
@@ -419,7 +439,7 @@ async function run() {
 
 const chromium = await loadPlaywright();
 const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
-BR = await chromium.launch();
+BR = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 try { await run(); }
 catch (e) { fail++; failed.push('測試中斷：' + (e && e.message)); console.log('  ✗ 測試中斷：' + (e && e.stack || e)); }
 await BR.close(); srv.close();

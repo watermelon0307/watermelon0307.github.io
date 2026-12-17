@@ -89,6 +89,25 @@ module.exports = async function (t) {
     t.ok(P.epForget([{ d: 'x', at: now - DAY, t: '聊到麻糬咬斷耳機線' }], '麻糬把對方的耳機線咬斷了').length === 0, '忘掉的事，摘要也一起拿掉');
   }
 
+  t.section('同一個約定改時間，舊摘要留在本機但不送給模型');
+  {
+    const old='週六 15 時讀書會', next='週日 15 時讀書會';
+    t.ok(M.dependsOn(old,old,next),'日期只差一個字');
+    t.ok(M.dependsOn('約好了「週六１５時讀書會」。',old,next),'引號、空白和全形數字');
+    t.ok(!M.dependsOn(next,old,next),'新版本仍可使用');
+    t.ok(!M.dependsOn('週六要整理畫架',old,next),'保留同日的其他事情');
+    t.ok(!M.dependsOn(old,old,'週六１５時　讀書會'),'純排版變更不撤回摘要');
+    const prior=P.epAdd([],old,now-DAY,{sources:['msg1']});
+    prior[0].stale=true;
+    const fixed=P.epAdd(prior,next,now-DAY+1,{sources:['msg2']});
+    const lines=P.epLines(fixed,now);
+    t.ok(!lines.includes(old)&&lines.includes(next),'同一天的新摘要不併回失效紀錄');
+    const more=P.epAdd(fixed,'帶著筆記本',now-DAY+2,{sources:['msg2','msg3']});
+    t.eq(more.at(-1).sources,['msg2','msg3'],'合併來源時去重');
+    t.eq(fixed.at(-1).sources,['msg2'],'不改動原始摘要');
+    t.eq(P.epAdd(more,'新話題',now-DAY+3,{sources:['msg4'],split:true}).at(-1).sources,['msg4'],'失去來源授權後另存新摘要');
+  }
+
   t.section('說話規則表：建立角色時填的設定被整理出來');
   {
     const extra = ['【角色詳細設定（創建時填寫）】', 'MBTI：ISTP', '說話方式：說話風格：冷淡簡短；自稱「本少爺」；語氣慵懶；訊息形式：連續多則；emoji：禁用；常用顏文字 (｀-´)；敬語：隨意；動作描寫：關閉；文字：日常口語', '不會用的詞：寶貝、親愛的、哈哈哈哈', '對話範例：', '（照這個感覺說）［你說今天被罵］對方：今天又被主管罵了 → 你：誰罵你。', '名字給我。', '（錯誤示範，不要這樣說）對方：你在幹嘛 → 你：我在想你呀寶貝～😊', '世界觀：現代都市。', '核心規則（最高優先，不能違背）：', '1. 絕對不承認自己會擔心人', "2. Write {{char}}'s next reply in a fictional chat. Use *asterisks* for actions."].join('\n');

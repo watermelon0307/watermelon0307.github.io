@@ -123,8 +123,11 @@
   }
   // 這段摘要是不是用到了被更正的舊內容（舊內容裡比較有辨識度的詞，在摘要裡出現兩個以上、而且新內容沒有）
   function dependsOn(summary, oldText, newText) {
-    var s = norm(summary);
-    if (!s) return false;
+    var s = norm(summary), old = norm(oldText), next = norm(newText);
+    if (!s || !old || old === next) return false;
+    // Only the weekday or a number may have changed. In that case two
+    // distinct keywords need not exist, even in a verbatim quotation.
+    if (s === old || old.length >= 4 && s.indexOf(old) >= 0 && next.indexOf(old) < 0) return true;
     var fresh = {}; terms(newText).forEach(function (t) { fresh[t] = 1; });
     var hit = 0, seen = {};
     terms(oldText).forEach(function (t) {
@@ -132,7 +135,7 @@
       seen[t] = 1;
       if (s.indexOf(t) >= 0) hit++;
     });
-    var ph = phrases(oldText).filter(function (p) { return !fresh[p] && norm(newText).indexOf(p) < 0 && s.indexOf(p) >= 0; }).length;
+    var ph = phrases(oldText).filter(function (p) { return !fresh[p] && next.indexOf(p) < 0 && s.indexOf(p) >= 0; }).length;
     return hit >= 2 || ph >= 1;
   }
   var FIX_WORD = { corrected: '記錯了，已更正', changed: '情況變了，已更新', user: '你在記憶館改過', update: '有了新進展' };
@@ -698,21 +701,29 @@
     var L = Array.isArray(list) ? list.filter(function (x) { return x && typeof x.t === 'string' && x.d; }).slice() : [];
     if (!t) return L;
     var d = dayKey(at), last = L.length ? L[L.length - 1] : null;
-    if (last && last.d === d) {
+    var sources = Array.isArray(o.sources) ? o.sources : [];
+    var prior = last && Array.isArray(last.sources) ? last.sources : [];
+    if (last && last.d === d && !last.stale && !o.split && prior.length + sources.length <= 160) {
+      last = L[L.length - 1] = Object.assign({}, last);
+      if (sources.length) last.sources = Array.from(new Set(prior.concat(sources)));
       if (last.t.indexOf(t) < 0 && !near(last.t, t, 0.7)) {
         var merged = last.t + '；' + t, arr = Array.from(merged);
         // 太長時保留最新的那段（後面的比較完整）
         last.t = arr.length > per ? '…' + arr.slice(arr.length - per + 1).join('') : merged;
       }
       last.at = at;
-    } else L.push({ d: d, at: at, t: Array.from(t).slice(0, per).join('') });
+    } else {
+      var day = { d: d, at: at, t: Array.from(t).slice(0, per).join('') };
+      if (sources.length) day.sources = sources.slice();
+      L.push(day);
+    }
     return L.slice(-days);
   }
   // 給模型看的幾行：不含今天（今天的在聊天紀錄和「上次聊到」裡），最近 n 天、總字數上限
   function epLines(list, now, o) {
     o = o || {};
     var n = num(o.n, 4), max = num(o.chars, 260), today = dayKey(now);
-    var L = (Array.isArray(list) ? list : []).filter(function (x) { return x && x.d !== today && num(x.at, 0) < num(now, Date.now()); }).slice(-n);
+    var L = (Array.isArray(list) ? list : []).filter(function (x) { return x && !x.stale && x.d !== today && num(x.at, 0) < num(now, Date.now()); }).slice(-n);
     var lines = L.map(function (x) { var dt = new Date(x.at); return '- ' + (dt.getMonth() + 1) + '/' + dt.getDate() + '（' + relDay(x.at, now) + '）：' + x.t; });
     while (lines.length > 1 && lines.join('\n').length > max) lines.shift();
     return lines.length ? '最近幾天聊過的（舊→新）：\n' + lines.join('\n') : '';

@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const scope = 'https://example.invalid/';
 const listeners = {}, stores = new Map();
-let usage = 85, estimates = 0, now = Date.now(), status = 200, policy = '';
+let usage = 85, estimates = 0, now = Date.now(), status = 200, policy = '', size=0;
 const worker = {
   registration: {scope}, location: new URL(scope),
   navigator: {storage: {async estimate() { estimates++; return {quota:100, usage}; }}},
@@ -24,7 +24,7 @@ const caches = {
 };
 const fakeDate = class extends Date { static now() { return now; } };
 const fetch = async () => {
-  const r = new Response('資料', {status,headers:{'Cache-Control':policy}});
+  const r = new Response('資料', {status,headers:{'Cache-Control':policy,'Content-Length':String(size)}});
   Object.defineProperty(r,'type',{value:'basic'});
   return r;
 };
@@ -77,6 +77,21 @@ assert.equal(count('shell'),2);
 status=503;
 assert.equal((await get(floor)).status,200);
 for(const light of lights)assert.equal((await get(light)).status,200);
+// The production entry point is larger than the usual 12 MiB limit.
+// This exception must not apply to arbitrary paths or query-string variants.
+status=200;
+const appKey=scope+'index.app.js';
+const appCache=[...stores].find(([k])=>k.startsWith('yw-shell-'))[1];
+for(const [mib,allowed] of [[15,true],[25,false]]){
+  appCache.delete(appKey);
+  size=mib*1024*1024;
+  await get('index.app.js');
+  assert.equal(appCache.has(appKey),allowed);
+  for(const path of ['mirror/index.app.js','index.app.js?copy=1','large.js']){
+    await get(path);
+    assert.ok(![...stores.values()].some(store=>store.has(scope+path)));
+  }
+}
 console.log('離線快取通過空間不足、恢復寫入、快取上限、no-store、分段與 5xx 備援測試');
 
 // 舊外殼觸發重載時，瀏覽器仍可能執行同一支 bridge.js 後面的圖片模組。

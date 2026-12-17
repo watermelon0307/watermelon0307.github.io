@@ -166,11 +166,23 @@
     if (!window.WarmthCard) return;
     Array.prototype.forEach.call(view.querySelectorAll('.mc-scene'), function (sc) { cards.push(window.WarmthCard.mount(sc)); });
   }
+  // 姓名、會員狀態與扣次各自讀取。只更新卡片，保留重試提示、
+  // 目前焦點及進行中的用量請求，避免第二次讀取把第一次的錯誤蓋掉。
+  function refreshMyCard() {
+    var info = view.querySelector('.st-mycard');
+    if (!info || S.tab !== 'me') return;
+    var anchor = document.getElementById('usage');
+    var offset = anchor && view.scrollTop - contentTop(anchor);
+    var preserve = anchor && view.scrollTop > 0;
+    info.outerHTML = cardSection();
+    mountCards();
+    if (preserve) view.scrollTop = contentTop(anchor) + offset;
+  }
   function loadName() {
     try { var Y = TOP.YowenID, ss = Y && Y.session ? Y.session() : null; S.name = String((ss && (ss.nick || String(ss.login || '').split('@')[0])) || '').slice(0, 16); } catch (e) { S.name = ''; }
     if (W && W.api) W.api('/api/home/summary?view=names').then(function (r) {
       var u = r && r.user, n = u && (u.nickname || u.name);
-      if (n && String(n).slice(0, 16) !== S.name) { S.name = String(n).slice(0, 16); if ((S.tab === 'member' || S.tab === 'me') && sheetWrap.hidden) { var y = view.scrollTop; setTab(S.tab); view.scrollTop = y; } }
+      if (n && String(n).slice(0, 16) !== S.name) { S.name = String(n).slice(0, 16); if (S.tab === 'me') refreshMyCard(); else if (S.tab === 'member' && sheetWrap.hidden) { var y = view.scrollTop; setTab(S.tab); view.scrollTop = y; } }
     }, function () {});
   }
 
@@ -1340,14 +1352,50 @@
       (cf ? '<div class="st-li"><div><b>' + T('quota.callfree', '免費通話') + '</b><small>通話開始計費後先扣這裡（目前還沒開始計費）</small></div><span class="amt" style="font-size:14px">語音 ' + Math.floor(cf.voiceSec / 60) + ' · 視訊 ' + Math.floor(cf.videoSec / 60) + ' 分</span></div>' : '') +
       '<div class="st-li"><div><b>' + T('quota.daycap', '每日虹幣花費上限') + '</b><small>' + (u.rcToday == null ? '暫時無法核對今日用量' : '今天用了 ' + nf(u.rcToday) + ' 虹幣（含聊天、語音、對話包、商城）') + '</small></div><span class="amt" style="font-size:14px">' + (u.dayRcCap ? nf(u.dayRcCap) : '不限') + '</span><button type="button" class="x" data-s="limits">設定</button></div>' +
       '</div>' +
-      '<div class="st-h"><b>' + T('quota.recent', '最近的扣次') + '</b><small></small></div><div class="st-list">' + (recent || '<div class="st-empty">今天還沒有扣次紀錄。</div>') + '</div>' +
+      '<div class="st-h"><b>' + T('quota.recent', '最近的扣次') + '</b><small></small></div><div class="st-list">' + (recent || '<div class="st-empty">' + esc(T('quota.empty','目前沒有扣次紀錄。')) + '</div>') + '</div>' +
       (ptx ? '<div class="st-h"><b>對話包紀錄</b><small></small></div><div class="st-list">' + ptx + '</div>' : '') +
       (u.ready === false ? '<p class="st-note">額外對話包還沒開放（營運方要先執行資料庫更新）。</p>' : '');
   }
-  function loadUsage() {
-    var el = document.getElementById('stusage'); if (!el || !OF || !OF.usageInfo) return;
-    OF.usageInfo().then(function (u) { S.usage = u; var e2 = document.getElementById('stusage'); if (e2) e2.innerHTML = usageHtml(u); },
-      function (e) { var e2 = document.getElementById('stusage'); if (e2) e2.innerHTML = '<div class="st-list"><div class="st-empty">' + esc(e && e.status === 404 ? '用量查詢還沒開放（後端要先更新）。' : e && e.message ? e.message : '讀不到用量') + '</div></div>'; });
+  var usageRevision = 0;
+  // 切頁動畫期間外層容器也是 offsetParent。以同一層的 CSS 像素定位，
+  // 不混用手機縮放後的螢幕座標和 scrollTop。
+  function contentTop(element) {
+    let y = 0;
+    for (let node = element; node && node !== view; node = node.offsetParent) y += node.offsetTop;
+    return y;
+  }
+  function showUsage(focus) {
+    const area = document.getElementById('usage');
+    if (!area) return;
+    if (focus) {
+      area.tabIndex = -1;
+      area.focus({preventScroll:true});
+    }
+    view.scrollTop = Math.max(0, contentTop(area) - 14);
+  }
+  function loadUsage(retry) {
+    const el = document.getElementById('stusage');
+    if (!el || !OF || !OF.usageInfo) return;
+    const revision = ++usageRevision, start = view.scrollTop;
+    const current = () => el.isConnected && revision === usageRevision && signed() &&
+      W.isCurrentProfile?.() !== false;
+    el.setAttribute('aria-busy','true');
+    Promise.resolve().then(function () { return OF.usageInfo(); }).then(function (u) {
+      if (!current()) return;
+      if (!u?.today || !Array.isArray(u.recent)) throw new Error('Missing usage data');
+      const html = usageHtml(u);
+      S.usage = u;
+      el.innerHTML = html;
+    }).catch(function (e) {
+      if (!current()) return;
+      el.innerHTML = '<div class="st-list"><div class="st-empty" role="alert">' +
+        esc(e?.status === 404 ? T('quota.unsupported','此版本的伺服器尚未支援用量查詢。') : T('quota.unavailable','暫時讀不到用量，請稍後再試。')) +
+        '</div><button type="button" class="st-btn" data-s="usageretry">' + esc(T('quota.retry','重新核對')) + '</button></div>';
+    }).finally(function () {
+      if (!current()) return;
+      el.removeAttribute('aria-busy');
+      if (retry && storeVisible && Math.abs(start-view.scrollTop)<2) showUsage(true);
+    });
   }
   // 買額外對話包：先顯示價格、充值虹幣餘額、買完剩多少；按「確認購買」才扣（不會自動購買）
   function qpackSheet(sku) {
@@ -1427,6 +1475,7 @@
     else if (a === 'feedback') W.go('Feedback.html#pay');
     else if (a === 'creator') W.go('Creator.html#rules');
     else if (a === 'pack') { S.pack = b.getAttribute('data-sku'); Array.prototype.forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); }); var bb = view.querySelector('[data-s="buy"][data-kind="coins"]'); if (bb) { bb.setAttribute('data-sku', S.pack); bb.textContent = buyLabel(); } }
+    else if (a === 'usageretry') { b.disabled = true; loadUsage(true); }
     else if (a === 'txlist') txSheet();
     else if (a === 'chatbill') txSheet('chat');
     else if (a === 'task') claimTask(b);
@@ -1529,19 +1578,30 @@
     try {
       target = sessionStorage.getItem('warmth.store.center');
       // 防止背景的獨立商城搶先消耗聊天室給內嵌錢包的定位要求。
-      if (target === 'chat' && !W.nested) return;
-      if (target === '1' || target === 'chat') sessionStorage.removeItem('warmth.store.center');
+      if (['chat','ledger','usage'].includes(target) && !W.nested) return;
+      if (['1','chat','ledger','usage'].includes(target)) sessionStorage.removeItem('warmth.store.center');
     } catch { /* 仍可用網址指定 */ }
-    if (target !== '1' && target !== 'chat' && !/center|topup-chat/.test(location.hash)) return;
+    if (W.isCurrentProfile?.() === false) return;
+    if (target === 'usage' || (!target && location.hash === '#usage')) {
+      if (!sheetWrap.hidden) closeSheet();
+      if (S.tab !== 'me') setTab('me');
+      else if (target === 'usage') loadUsage();
+      showUsage(false);
+      return;
+    }
+    const bill = target === 'ledger' || (!target && location.hash === '#wallet-chat-bill');
+    if (!bill && target !== '1' && target !== 'chat' && !/center|topup-chat/.test(location.hash)) return;
     if (!sheetWrap.hidden) closeSheet();
     if (S.tab !== 'topup') setTab('topup');
     else if (signed() && !off() && (!S.txAll || !walletAt || Date.now()-walletAt>15000)) loadWallet(true);
     const t = document.getElementById('stcenter');
     if (t) view.scrollTop = t.offsetTop - 10;
+    if (bill && W.isCurrentProfile?.() !== false) txSheet('chat', true);
   }
   toCenter();
+  window.addEventListener('hashchange', toCenter);
   window.addEventListener('storage', function (e) {
-    if (e.key && /warmth\.store\.center$/.test(e.key) && (e.newValue==='1' || e.newValue==='chat')) toCenter();
+    if (e.key && /warmth\.store\.center$/.test(e.key) && ['1','chat','ledger','usage'].includes(e.newValue)) toCenter();
   });
   if (itemHash && item(itemHash[1])) setTimeout(function () { openItem(itemHash[1]); }, 250);
   if (ret && OF && OF.signedIn) {
@@ -1579,6 +1639,7 @@
       accountLoad = null;
       // 狀態回來時，使用者可能已經在看聊天帳單。保留捲動位置和正在讀取的明細。
       if (S.tab === 'topup') renderTopupSoft();
+      else if (S.tab === 'me') refreshMyCard();
       else setTab(S.tab);
     });
     return accountLoad;

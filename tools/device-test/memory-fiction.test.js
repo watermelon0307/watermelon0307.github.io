@@ -34,7 +34,7 @@ module.exports = function (t) {
     t.ok(/ywNM && \(A = \{ \.\.\.A, meta: \{ \.\.\.A\.meta \?\? \{\}, noMem: e\.now\(\)\.getTime\(\), \[ywNM\]: true \} \}\)/.test(src), '新訊息照原因標上不納入記憶');
     t.ok(src.includes('if (ywNoMemWhy(I, C)) {'), '虛構與靜默的這一輪不累計整理次數');
     t.ok(src.includes('.filter((ywT) => ywT.name !== "remember" || !ywNoMemWhy(e, t.id))'), '虛構與靜默時不給「記下來」工具');
-    t.ok(src.includes('Xn(e.db, A)?.type === "story") return 0;'), '故事對話的整理工作直接略過');
+    t.ok(src.includes('conv?.type === "story") return 0;'), '故事對話的整理工作直接略過');
   }
 
   t.section('私聊回覆的重複檢查');

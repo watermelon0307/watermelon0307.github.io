@@ -282,7 +282,13 @@
         }
         case "addNote": {
           const id2 = addNote(p.text, nm);
-          return id2 ? { ok: true, text: "已寫進備忘錄", tap: () => { try { localStorage.setItem("warmth.notes.open", id2); } catch { /* 略過 */ } const O = OS(); if (O) O.nav(pageURL("Notes"), {}); } } : { ok: false, text: "裝置空間不夠，沒寫成功" };
+          if (!id2) return { ok: false, text: "沒有寫入，請確認備忘錄能開啟，並檢查裝置空間與權限" };
+          return { ok: true, text: "已寫進備忘錄", tap: () => {
+            if (window.YWIdn?.isCurrent?.() === false) return;
+            // 只讓這個分頁接手，其他已開啟的備忘錄可以繼續編輯。
+            try { sessionStorage.setItem("warmth.notes.open", JSON.stringify({ id: id2, at: Date.now() })); } catch { /* 仍可從清單開啟 */ }
+            const O = OS(); if (O) O.nav(pageURL("Notes"), {});
+          } };
         }
         case "setAlarm": {
           const [h, m] = p.time.split(":").map(Number), d = new Date();
@@ -368,10 +374,16 @@
 
   /* ---------- 備忘錄：直接寫進 warmth.notes（備忘錄 App 的資料） ---------- */
   function addNote(text, by) {
-    let db = null;
-    try { db = JSON.parse(localStorage.getItem("warmth.notes") || "null"); } catch { db = null; }
-    if (!db || db.v !== 2 || !Array.isArray(db.notes)) db = { v: 2, folders: [], tags: [], notes: [], tpls: [], sort: {}, view: "grid", pass: "", budget: 6000 };
-    const now = Date.now(), id = "ta" + now.toString(36);
+    let db;
+    try {
+      const raw = localStorage.getItem("warmth.notes");
+      db = raw === null
+        ? { v: 2, folders: [], tags: [], notes: [], tpls: [], sort: {}, view: "grid", pass: "", budget: 6000 }
+        : JSON.parse(raw);
+    } catch { return ""; }
+    // 格式不明或舊版待轉換時，不能以空白備忘錄覆寫。
+    if (db?.v !== 2 || !Array.isArray(db.notes) || db.notes.some(n => !n || !n.id || !Array.isArray(n.blocks))) return "";
+    const now = Date.now(), id = "ta" + (crypto.randomUUID?.() || crypto.getRandomValues(new Uint32Array(4)).join("-"));
     const order = db.notes.reduce((m, n) => Math.min(m, Number(n.order) || 0), 1) - 1;
     db.notes.unshift({ id, title: by + " 幫你記的", folder: "", smart: "", pin: false, arch: false, lock: false, del: 0, tags: [], at: now, made: now, order, paper: "cream", remind: 0,
       blocks: [{ id: "b" + now.toString(36), t: "p", v: String(text) }, { id: "b" + now.toString(36) + "q", t: "quote", v: "—— " + by + "，" + hm(now) }], decos: [], share: {}, cmts: [], sugs: [] });

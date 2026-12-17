@@ -336,3 +336,31 @@ console.log('✓ 10,000 次寫入合併、強制提交、失敗重試、還原�
   assert.equal(observers.size,0);
   console.log('✓ 互動以文件和識別碼分組，慢幀、路由與任務移除私密欄位，取樣有上限且卸載後移除');
 }
+
+{
+  const pending=[];
+  let refreshes=0;
+  const handle=vm.runInNewContext('let Hv=null;'+section('function Zq()', 'function KsA(')+'UjA',{
+    window:{setTimeout(fn){pending.push(fn);return pending.length;}},
+    _A:{refreshLists(){refreshes++;}}
+  });
+  const message={kind:'text'};
+  handle({type:'message',generation:'g',message});
+  pending.shift()();
+  for(let i=0;i<100;i++)handle({type:'message_update',generation:'g',message});
+  assert.equal(pending.length,0,'intermediate SQL checkpoints must not reload the inbox');
+  for(const event of [
+    {type:'message_update',message},
+    {type:'message_update',generation:'g',message:{kind:'text',meta:{edited:true}}},
+    {type:'message_update',generation:'g',message:{kind:'text',meta:{recalled:true}}},
+    {type:'message_update',generation:'g',message:{kind:'voice'}},
+    {type:'messages_removed'}
+  ]) {
+    handle(event);
+    handle(event);
+    assert.equal(pending.length,1);
+    pending.shift()();
+  }
+  assert.equal(refreshes,6);
+  console.log('✓ 串流中間存檔不重讀清單，首則、結尾、編輯、撤回、語音及刪除仍更新');
+}

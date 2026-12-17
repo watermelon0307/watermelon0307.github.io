@@ -4,6 +4,10 @@
 // grace period ends, so a quick reopen cannot mask the cost of real parking.
 // SOAK_NESTED=1 opens and closes Moments once outside the timed section
 // to keep both arms comparable regardless of idle preload timing.
+// SOAK_LIBRARY=1 times trusted clicks from the Home app library. Each route
+// runs twice in succession. Keep this separate from direct navigation.
+// SOAK_CONTROLS=1 adds a stricter reading for a visible, hit-testable action
+// inside each app. SOAK_TOUCH=1 uses a phone-sized viewport and real tap input.
 import {writeFileSync} from 'node:fs';
 import {setTimeout as delay} from 'node:timers/promises';
 import assert from 'node:assert/strict';
@@ -27,7 +31,10 @@ const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
 await new Promise(ok => srv.listen(0,'127.0.0.1',ok));
 try {
   const base = 'http://127.0.0.1:' + srv.address().port;
-  const page = await browser.newPage({viewport:{width:1440,height:960},serviceWorkers:'block'});
+  const controls=process.env.SOAK_CONTROLS==='1',touch=process.env.SOAK_TOUCH==='1';
+  const viewport=touch?{width:390,height:844}:{width:1440,height:960};
+  const page = await browser.newPage({viewport,serviceWorkers:'block',
+    ...(touch?{hasTouch:true,isMobile:true,deviceScaleFactor:2}:{})});
   const errors = [];
   page.on('response', r => {
     if (r.url().includes('/os/world-') && !r.ok()) errors.push(r.url());
@@ -56,6 +63,75 @@ try {
   const opens = Number(process.env.SOAK_OPENS || 100);
   assert.ok(Number.isFinite(duration) && duration>=0 && Number.isInteger(opens) && opens>0);
   const routes=['Main.dc.html','Notes.dc.html','Settings.dc.html','Album.html','WorldBook.html'];
+  const library=process.env.SOAK_LIBRARY==='1';
+  if (controls || touch) assert.ok(library,'Control and touch runs require SOAK_LIBRARY=1');
+  if (touch) assert.ok(controls,'Touch runs require SOAK_CONTROLS=1');
+  if(library) {
+    assert.notEqual(process.env.SOAK_CHAT,'1');
+    assert.equal(opens%10,0,'Use complete pairs for all five apps');
+  }
+  if (controls) await page.evaluate(()=>{
+    const actions={
+      'Home.dc.html':'.hl-btn:not(.hl-manor)',
+      'Main.dc.html':'#wx-q',
+      'Notes.dc.html':'button[aria-label="搜尋筆記"]',
+      'Settings.dc.html':'.sh-search input',
+      'Album.html':'button[data-a="search"]',
+      'WorldBook.html':'[data-action="create"]'
+    };
+    window.__controlVisible=(el,route)=>{
+      const win=el.closest('.wos-win'), launch=win.querySelector('.wos-launch');
+      if (document.querySelector('.wos-slash:not(.lite)') || win.inert) return false;
+      const overlay=launch?Number(getComputedStyle(launch).opacity):0;
+      const opacity=Number(getComputedStyle(el).opacity)*Number(getComputedStyle(win).opacity);
+      if (opacity*(1-overlay)<=.5) return false;
+      const doc=el.contentDocument, target=doc?.querySelector(actions[route]);
+      if (!target || target.matches(':disabled') || target.closest('[inert],[aria-hidden=true]')) return false;
+      let alpha=1;
+      for (let n=target;n;n=n.parentElement) alpha*=Number(el.contentWindow.getComputedStyle(n).opacity);
+      if (alpha*opacity*(1-overlay)<=.5) return false;
+      const r=target.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+      if (!r.width || !r.height || !target.contains(doc.elementFromPoint(x,y))) return false;
+      const frame=el.getBoundingClientRect();
+      return document.elementFromPoint(frame.x+x*frame.width/el.clientWidth,frame.y+y*frame.height/el.clientHeight)===el;
+    };
+  });
+  async function clickApp(route) {
+    const id=['chat','notes','settings','photos','worldbook'][routes.indexOf(route)];
+    const home=page.frameLocator('.wos-win.top.ready iframe');
+    const activate=el=>touch?el.tap():el.click();
+    await activate(home.locator('.hl-btn:not(.hl-manor)'));
+    const button=home.locator('.hl-pane.on .hl-app[data-id="'+id+'"]');
+    await page.evaluate(()=>{window.__navStart=null;window.__interactive=null;});
+    await button.evaluate((el,touch)=>{
+      if (touch) el.addEventListener('touchend',event=>{
+        if (event.isTrusted) top.__released=performance.timeOrigin-top.performance.timeOrigin+event.timeStamp;
+      },{capture:true,once:true,passive:true});
+      el.addEventListener('click',event=>{
+        if(!event.isTrusted)return;
+        // Translate the event's frame clock to the OS window's time origin.
+        top.__navStart=performance.timeOrigin-top.performance.timeOrigin+event.timeStamp;
+      },{capture:true,once:true});
+    },touch);
+    if (controls) await page.evaluate(route=>{
+      const s=window.__stages={};
+      window.__released=null;
+      const observer=new MutationObserver(()=>{
+        if (__navStart===null) return;
+        const el=document.querySelector('.wos-win.top iframe');
+        if (!el?.getAttribute('src')?.includes(route)) return;
+        const t=Math.round(performance.now()-__navStart);
+        s.front??=t;
+        if (el.closest('.wos-win').classList.contains('ready')) {
+          s.ready=t;
+          observer.disconnect();
+        }
+      });
+      observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+    },route);
+    await activate(button);
+    assert.ok(await page.evaluate(()=>Number.isFinite(__navStart) && __navStart>0 && __navStart<=performance.now()+1));
+  }
   const cdp=await page.context().newCDPSession(page);
   await cdp.send('Performance.enable');
   await page.evaluate(()=>{window.__soakSeen = new WeakSet()});
@@ -100,8 +176,18 @@ try {
       }
     }
     const record={byRoute,seconds:(Date.now()-started)/1000, opens:nav.length, cold:group(false), warm:group(true), warmInteractive:group(true,"interactive"),coldInteractive:group(false,"interactive"),samples,errors};
+    record.engine=browser.version();
+    if(library){
+      record.source=controls?(touch?'library-tap-controls':'library-click-controls'):'library-click-pairs';
+      if (controls) {
+        record.viewport=viewport;
+        record.usable=summary(nav.map(row=>row.usable));
+        record.home=summary(nav.map(row=>row.home).filter(Number.isFinite));
+        if (touch) record.fromRelease=summary(nav.map(row=>row.fromRelease));
+      }
+    }
     if (profiling) record.diagnostics=nav;
-    else if (process.env.SOAK_DETAIL==='1') record.timings=nav;
+    else if (controls || process.env.SOAK_DETAIL==='1') record.timings=nav;
     if (process.env.SOAK_OUT) writeFileSync(process.env.SOAK_OUT,JSON.stringify(record,null,2));
     return record;
   }
@@ -124,11 +210,12 @@ try {
   await collect();
   try {
     for(let i=0;i<opens;i++) {
-      const name=routes[i%routes.length];
+      const name=routes[(library?Math.floor(i/2):i)%routes.length];
       // Alternate bursts that force eviction with re-opening the same cached app.
-      const route=process.env.SOAK_CHAT==='1'||i%10>=5 ? routes[0] : name;
+      const route=!library && (process.env.SOAK_CHAT==='1'||i%10>=5) ? routes[0] : name;
       const before=profiling?await perf():null;
-      await page.evaluate(route=>{
+      if(library) await clickApp(route);
+      else await page.evaluate(route=>{
         window.__navStart=performance.now(); window.__interactive=null;
         WarmthOS.nav(route);
         window.__syncNav=Math.round(performance.now()-__navStart);
@@ -140,21 +227,34 @@ try {
             document.elementFromPoint(innerWidth/2,innerHeight/2)===el &&
             Number(getComputedStyle(el.closest('.wos-win')).opacity)>.5)
           window.__interactive=Math.round(performance.now()-__navStart);
-        return !document.querySelector('.wos-moving,.wos-slash') && __interactive!==null;
+        if (window.__controlVisible && __interactive!==null && __stages.usable===undefined &&
+            __controlVisible(el,route)) {
+          const now=performance.now();
+          __stages.usable=Math.round(now-__navStart);
+          if (Number.isFinite(__released)) __stages.fromRelease=Math.round(now-__released);
+        }
+        return !document.querySelector('.wos-moving,.wos-slash') && __interactive!==null &&
+          (!window.__controlVisible || __stages.usable!==undefined);
       },route);
       nav.push(await page.evaluate(route=>{
         const doc=document.querySelector('.wos-win.top.ready iframe').contentDocument;
         const warm=__soakSeen.has(doc);
         __soakSeen.add(doc);
-        return {route,warm,ms:Math.round(performance.now()-__navStart),interactive:__interactive};
+        return {route,warm,ms:Math.round(performance.now()-__navStart),interactive:__interactive,...window.__stages};
       },route));
+      if (controls) {
+        const {front,ready,interactive,usable,fromRelease,ms}=nav.at(-1);
+        assert.ok(front>=0 && ready>=front && interactive>=ready && usable>=interactive && ms>=usable,
+          JSON.stringify(nav.at(-1)));
+        if (touch) assert.ok(fromRelease>=usable);
+      }
       if (profiling) {
         const after=await perf();
         const row=nav.at(-1);
         const delta=key=>Math.round((after[key]-before[key])*1000);
         row.cpu={task:delta('TaskDuration'),scripts:delta('ScriptDuration'),layout:delta('LayoutDuration'),
           style:delta('RecalcStyleDuration'),layouts:after.LayoutCount-before.LayoutCount};
-        Object.assign(row,await page.evaluate(()=>({sync:__syncNav,
+        Object.assign(row,await page.evaluate(()=>({sync:window.__syncNav,
           slow:__soakLoaf.filter(f=>f.start>=__navStart-4).map(f=>({...f,start:Math.round(f.start-__navStart)}))})));
       }
       if (i===0 && process.env.SOAK_NESTED==='1') {
@@ -165,8 +265,25 @@ try {
         await chat.waitForFunction(()=>document.querySelector('.wos-nest iframe')
           ?.contentDocument?.documentElement.classList.contains('wos-covered'));
       }
-      await page.evaluate(()=>WarmthOS.home());
-      await page.waitForFunction(()=>WarmthOS.depth===0 && !document.querySelector('.wos-moving,.wos-slash'));
+      if (controls) {
+        // This separate clock starts at the shell's Home command, not a tap.
+        const start=await page.evaluate(()=>{
+          const now=performance.now();
+          WarmthOS.home();
+          return now;
+        });
+        const elapsed=await page.waitForFunction(start=>{
+          const el=document.querySelector('.wos-win.top.ready[data-page="Home"] iframe');
+          if (WarmthOS.depth || !el || document.querySelector('.wos-moving,.wos-slash') ||
+              !__controlVisible(el,'Home.dc.html')) return false;
+          return Math.max(1,Math.round(performance.now()-start));
+        },start);
+        nav.at(-1).home=await elapsed.jsonValue();
+        await elapsed.dispose();
+      } else {
+        await page.evaluate(()=>WarmthOS.home());
+        await page.waitForFunction(()=>WarmthOS.depth===0 && !document.querySelector('.wos-moving,.wos-slash'));
+      }
       if (process.env.SOAK_PARKED==='1') {
         await page.waitForFunction(()=>[...document.querySelectorAll('.wos-win')].every(win=>
           win.classList.contains('top') || win.classList.contains('warm')));

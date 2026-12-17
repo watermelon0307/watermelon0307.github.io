@@ -37,7 +37,7 @@ try {
   assert(id);
   const main=page.frameLocator('iframe[src*="Main.dc.html"]').first();
   await main.locator('.wx-ibody [data-k]',{hasText:'小秋'}).first().click();
-  await main.locator('svg[data-dc-tpl="655"]:visible').first().click();
+  await main.locator('.cr-inbar button.cr-plus:visible').click();
   const entry=main.getByText('對話浮窗',{exact:true});
   await entry.waitFor();
   if (process.env.HUD_SHOTS) await page.waitForTimeout(450);

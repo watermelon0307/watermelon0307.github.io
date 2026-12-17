@@ -20,7 +20,7 @@
 //   WARMTH_MODEL_AFTERGLOW／BINARY／CHAOS 選填：三種智能核心「餘溫・拾光」（GPT）「餘溫・雙星」（Gemini）「餘溫・失序」（Grok）各用哪個上游模型；
 //                         使用者在 App 選 warmth-afterglow／warmth-binary／warmth-chaos；沒設的核心改用一般模型。都扣基礎聊天額度
 //   WARMTH_VISION_AFTERGLOW／BINARY／CHAOS 選填：1＝這個核心看得懂圖
-//   WARMTH_UP_TIMEOUT_MS 選填：等上游回應最多幾毫秒（預設 60000）
+//   WARMTH_UP_TIMEOUT_MS 選填：最後一條路由的標頭等待上限，以及每次等待回應資料的上限（預設 60000 毫秒）
 //   模型名稱也可以在營運後台（AI 控制中心 → 模型管理）改，存在 warmth_config 的 llm，優先於 Secrets；上游網址只認 Secrets
 //   WARMTH_VISION        選填：1＝一般模型看得懂圖（預設 0：圖會換成一句「（對方傳了一張圖片）」）
 //   WARMTH_VISION_ADV    選填：1＝進階模型看得懂圖
@@ -482,6 +482,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     upstream_timeout: [504, "官方模型太久沒有回應（504）", true],
     upstream_network: [502, "連不上官方模型的上游", true],
     upstream_request: [502, "官方模型不接受這次的請求", false],
+    upstream_invalid: [502, "官方模型沒有傳回可用的回覆", false],
   };
   const UP_CFG = new Set(["upstream_auth", "upstream_forbidden", "upstream_not_found"]);
   function upCode(status: number) {
@@ -573,9 +574,65 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     }
     return text;
   }
-  const TRANSIENT = new Set([500, 502, 503, 504, 520, 522, 524]);
+  // fetch 在收到標頭時就會完成。只為實際等候資料的讀取計時，避免把
+  // 用戶端暫停讀取誤認成上游停滯。已經收到成功標頭後不重新送出模型請求。
+  function timedBody<T>(source: ReadableStream<T>, signal: AbortSignal, detach: () => void, progress: (part: T) => boolean) {
+    const reader = source.getReader(), idleMs = UP_TIMEOUT();
+    // Keep whitespace in the reply, but never let a series of blanks extend
+    // the idle deadline. Only count time spent actually waiting on the source.
+    let stopped = false, remaining = idleMs;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let abort: () => void;
+    function finish() {
+      stopped = true;
+      clearTimeout(timer);
+      signal.removeEventListener("abort", abort);
+      detach();
+    }
+    return new ReadableStream<T>({
+      start(ctl) {
+        abort = () => {
+          if (stopped) return;
+          finish();
+          ctl.error(new DOMException("Upstream cancelled", "AbortError"));
+          void reader.cancel().catch(() => {});
+        };
+        if (signal.aborted) abort();
+        else signal.addEventListener("abort", abort, {once:true});
+      },
+      async pull(ctl) {
+        const start = performance.now();
+        const expire = () => {
+          if (stopped) return;
+          finish();
+          ctl.error(new DOMException("Upstream body stalled", "TimeoutError"));
+          void reader.cancel().catch(() => {});
+        };
+        timer = setTimeout(expire, remaining);
+        try {
+          const next = await reader.read();
+          if (stopped) return;
+          clearTimeout(timer);
+          remaining -= performance.now() - start;
+          if (remaining <= 0) return expire();
+          if (next.done) { finish(); ctl.close(); }
+          else {
+            if (progress(next.value)) remaining = idleMs;
+            ctl.enqueue(next.value);
+          }
+        } catch (err) {
+          if (!stopped) { finish(); ctl.error(err); }
+        }
+      },
+      cancel(reason) {
+        finish();
+        return reader.cancel(reason).catch(() => {});
+      },
+    }, {highWaterMark:0});
+  }
+  const TRANSIENT = new Set([408, 500, 502, 503, 504, 520, 522, 524]);
   // 送一次給上游：主要模型 → （進階時）一般模型 → 備援模型；「模型不存在」換下一個；上游太久沒回、連不上、暫時出錯也換下一個（只有一個模型時同一個再試一次）
-  async function callUp(up: any, adv: boolean, conf: LlmConf, signal: AbortSignal | null, u = "", core: { model: string; key: string; url: string } | null = null): Promise<{ ok: true; res: Response; model: string; fallback: boolean; tried: any[] } | { ok: false; code: string; status: number; text: string; model: string; tried: any[] }> {
+  async function callUp(up: any, adv: boolean, conf: LlmConf, signal: AbortSignal | null, u = "", core: { model: string; key: string; url: string } | null = null, publicModel?: string): Promise<{ ok: true; res: Response; stream?: ReadableStream<ReplyFrame>; model: string; fallback: boolean; tried: any[]; finish: (code?: string) => void } | { ok: false; code: string; status: number; text: string; model: string; tried: any[] }> {
     const key1 = get("WARMTH_LLM_KEY"), prim = core ? core.model : adv ? conf.adv : conf.basic;
     type Cand = { model: string; url: string; key: string; tag: string };
     const one = (model: string): Cand => ({ model, url: llmBase() + "/chat/completions", key: key1, tag: model });
@@ -626,11 +683,28 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
         if (more && !(signal && signal.aborted)) { trans = true; continue; }   // 使用者自己關掉的不再試
         return { ok: false, ...last, tried };
       }
-      clearTimeout(tm);   // 拿到回應就不再計時（串流可以慢慢寫）；使用者關掉連線時仍然會停掉上游
+      clearTimeout(tm);   // 標頭等待結束，接下來逐次限制讀取等待時間。
       if (res.ok) {
         const fallback = cand.tag !== (coreCand?.tag ?? prim);
-        upNote(true, model, res.status, Date.now() - t0, "", adv, fallback, u);
-        return { ok: true, res, model, fallback, tried };
+        // A 2xx response can still be an error page or a truncated stream.
+        // Keep the existing latency metric (time to headers) for valid replies.
+        const headerMs = Date.now() - t0;
+        let reported = false;
+        const finish = (code = "") => {
+          if (reported || signal?.aborted) return;
+          reported = true;
+          upNote(!code, model, res.status, code ? Date.now()-t0 : headerMs, code, adv, fallback, u);
+        };
+        const detach = () => signal?.removeEventListener("abort", onAbort);
+        if (res.body && publicModel && /event-stream/i.test(res.headers.get("content-type") || "")) {
+          // Only a deliverable event resets the idle timer. Empty heartbeats
+          // and fragments of an unfinished event do not keep it alive.
+          const stream = timedBody(publicFrames(res.body,publicModel), ac.signal, detach, frame => frame.usable);
+          return {ok:true, res, stream, model, fallback, tried, finish};
+        }
+        if (res.body) res = new Response(timedBody(res.body, ac.signal, detach, chunk => chunk.some(byte => byte > 32)), {status:res.status, headers:res.headers});
+        else detach();
+        return { ok: true, res, model, fallback, tried, finish };
       }
       const text = await errorPrefix(res, ac.signal);
       if (signal) signal.removeEventListener("abort", onAbort);
@@ -1112,76 +1186,141 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     for (const c of Array.isArray(o.choices) ? o.choices : []) for (const k of ["delta", "message"]) if (c && c[k]) { delete c[k].reasoning_content; delete c[k].reasoning; delete c[k].reasoning_details; delete c[k].thinking; }
     return o;
   }
-  function hideModel(t: string, pub: string) {
-    try { return JSON.stringify(scrub(JSON.parse(t), pub)); } catch { /* 不是 JSON：只換名字 */ }
-    return t.replace(/("model"\s*:\s*)"[^"]*"/g, '$1"' + pub + '"').replace(/gemini[-\w.]*|google|sublyx/gi, "餘溫模型");
+  // Database bigint fields may be decimal strings. Never coerce a missing
+  // receipt to zero or display a pre-refund balance as a final balance.
+  function receiptAmount(value: unknown): number | null {
+    const n = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
+    return typeof n === "number" && Number.isSafeInteger(n) && n >= 0 ? n : null;
   }
-  function maskLine(line: string, pub: string) {
-    // Billing comments belong to this gateway, never to the upstream stream.
-    if (/^:\s*warmth-(?:pts|rc|pending)\b/.test(line)) return "";
-    const m = /^data:\s*(.*)$/.exec(line.replace(/\r$/, ""));
-    if (!m || !m[1] || m[1] === "[DONE]") return line;
-    try { return "data: " + JSON.stringify(scrub(JSON.parse(m[1]), pub)); } catch { return line.replace(/("model"\s*:\s*)"[^"]*"/g, '$1"' + pub + '"'); }
+  function replyChars(content: unknown) {
+    return typeof content === "string" ? [...content.replace(/\s+/g,"")].length : 0;
   }
-  function masked(body: ReadableStream<Uint8Array>, pub: string) {
-    const dec = new TextDecoder(), te = new TextEncoder();
-    let buf = "";
-    return body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, ctl) {
-        buf += dec.decode(chunk, { stream: true });
-        const i = buf.lastIndexOf("\n");
-        if (i < 0) return;
-        ctl.enqueue(te.encode(buf.slice(0, i).split("\n").map((l) => maskLine(l, pub)).join("\n") + "\n"));
-        buf = buf.slice(i + 1);
+  function isFilter(j: any) {
+    const choice = j?.choices?.[0];
+    return !!(choice?.message?.refusal || choice?.delta?.refusal || j?.promptFeedback?.blockReason ||
+      (typeof choice?.finish_reason === "string" && /^(content_filter|safety|recitation|blocklist|prohibited_content|spii)$/i.test(choice.finish_reason)));
+  }
+  // Accept ordinary text, an explicit refusal, and function calls. Never proxy
+  // an upstream error body, even when its HTTP status happens to be 200.
+  async function completion(res: Response, pub: string) {
+    let j: any;
+    try { j = await res.json(); }
+    catch (e) {
+      const code = e instanceof SyntaxError ? "upstream_invalid"
+        : (e as Error)?.name === "TimeoutError" ? "upstream_timeout" : "upstream_network";
+      return {ok:false as const, code};
+    }
+    const m = j?.choices?.[0]?.message;
+    if (Array.isArray(m?.content)) {
+      m.content = m.content.filter((p: any) => (p?.type === "text" || p?.type === "output_text") && typeof p.text === "string")
+        .map((p: any) => p.text).join("");
+    }
+    const chars = replyChars(m?.content);
+    const tools = Array.isArray(m?.tool_calls) && m.tool_calls.some((t: any) => typeof t?.function?.name === "string" && t.function.name);
+    if (j?.error || (!chars && !tools && !isFilter(j))) return {ok:false as const,code:"upstream_invalid"};
+    return {ok:true as const, chars, text:JSON.stringify(scrub(j,pub))};
+  }
+  type ReplyFrame = {bytes:Uint8Array;chars:number;usable:boolean;last?:boolean;failed?:boolean};
+  // A model event is decoded once. Only the gateway can write receipt comments.
+  // The charge stays attached to the exact UTF-8 data handed to the caller.
+  function publicFrames(body: ReadableStream<Uint8Array>, pub: string) {
+    const dec=new TextDecoder(), te=new TextEncoder();
+    let buf="", usable=false, stopped=false, finished=false, usageSent=false;
+    const invalid = JSON.stringify({error:{code:"upstream_invalid",message:UP_ERR.upstream_invalid[1]}});
+    type Ctl = TransformStreamDefaultController<ReplyFrame>;
+    function end(ctl:Ctl, failed:boolean) {
+      stopped=true;
+      ctl.enqueue({bytes:te.encode(`data: ${failed ? invalid : "[DONE]"}\n\n`),chars:0,usable:false,last:true,failed});
+    }
+    function take(line:string,ctl:Ctl) {
+      line=line.trim();
+      if (!line || line.startsWith(":") || /^(id|event|retry):/.test(line)) return;
+      if (!line.startsWith("data:")) return end(ctl,true);
+      const data=line.slice(5).trim();
+      if (!data) return;
+      if (data==="[DONE]") return end(ctl,!usable);
+      let j:any;
+      try { j=JSON.parse(data); } catch { return end(ctl,true); }
+      if (!j || typeof j!=="object" || j.error) return end(ctl,true);
+      const choice=j.choices?.[0], delta=choice?.delta;
+      if (delta?.content != null && typeof delta.content!=="string") return end(ctl,true);
+      const chars=replyChars(delta?.content);
+      const tool=Array.isArray(delta?.tool_calls) && delta.tool_calls.length>0;
+      const useful=chars>0 || tool || isFilter(j);
+      usable ||= useful;
+      // A space can matter inside the rendered reply even though it costs zero.
+      const finish=!!choice?.finish_reason && !finished;
+      finished ||= finish;
+      const usage=!!j.usage && !usageSent;
+      usageSent ||= usage;
+      if (!useful && !delta?.content && !finish && !usage) return;
+      ctl.enqueue({bytes:te.encode("data: "+JSON.stringify(scrub(j,pub))+"\n\n"),chars,usable:useful});
+    }
+    return body.pipeThrough(new TransformStream<Uint8Array,ReplyFrame>({
+      transform(chunk,ctl) {
+        buf+=dec.decode(chunk,{stream:true});
+        const lines=buf.split(/\r\n|\r|\n/);
+        buf=lines.pop()!;
+        for (const line of lines) {
+          take(line,ctl);
+          if (stopped) { ctl.terminate(); return; }
+        }
+        // A stream without line breaks must not grow unbounded between reads.
+        if (buf.length>1024*1024) { end(ctl,true); ctl.terminate(); }
       },
-      flush(ctl) { buf += dec.decode(); if (buf) ctl.enqueue(te.encode(buf.split("\n").map((l) => maskLine(l, pub)).join("\n"))); },
+      flush(ctl) {
+        buf+=dec.decode();
+        if (buf && !stopped) take(buf,ctl);
+        if (!stopped) end(ctl,!usable || !finished);
+      }
     }));
   }
-  function meter(body: ReadableStream<Uint8Array>, done: (chars: number) => Promise<string | void>) {
-    const reader = body.getReader(), dec = new TextDecoder(), te = new TextEncoder();
-    let buf = "", chars = 0, fin = false;
-    const take = (line: string) => {
-      line = line.trim(); if (!line.startsWith("data:")) return;
-      const d = line.slice(5).trim(); if (!d || d === "[DONE]") return;
-      try { const c = JSON.parse(d)?.choices?.[0]?.delta?.content; if (typeof c === "string") chars += [...c.replace(/\s+/g, "")].length; } catch { /* 不是 JSON 的行 */ }
-    };
-    let cancelled = false;
-    let settlement: Promise<string | void> | undefined;
-    function end() {
-      if (!fin) {
-        fin = true;
-        buf += dec.decode();
-        const separator = buf ? "\n\n" : "";
-        if (buf) take(buf);
-        buf = "";
-        settlement = done(chars).then(tail => tail && separator + tail).catch(() => {
+  function meter(body: ReadableStream<ReplyFrame>, report:(code?:string)=>void,
+                 settle:(chars:number,usable:boolean)=>Promise<string|void>) {
+    const reader=body.getReader(), te=new TextEncoder();
+    let chars=0, usable=false, cancelled=false, settlement:Promise<string|void>|undefined;
+    function end(code?:string) {
+      if (!settlement) {
+        if (!cancelled) report(code);
+        settlement=settle(chars,usable).catch(()=>{
           console.error("[llm] 結算待確認");
-          return separator + ": warmth-pending\n\n";
+          return ": warmth-pending\n\n";
         });
       }
-      return settlement!;
+      return settlement;
     }
     return new ReadableStream<Uint8Array>({
       async pull(ctl) {
-        let r;
-        try { r = await reader.read(); } catch (e) { await end(); if (!cancelled) ctl.error(e); return; }
-        if (cancelled) return;
-        if (r.done) {
-          const tail = await end();
-          if (cancelled) return;
-          if (tail) ctl.enqueue(te.encode(tail));
-          ctl.close();
+        let result;
+        try { result=await reader.read(); }
+        catch(e) {
+          const timeout=(e as Error)?.name==="TimeoutError";
+          await end(timeout?"upstream_timeout":"upstream_network");
+          if (!cancelled) ctl.error(new DOMException("Model stream interrupted",timeout?"TimeoutError":"NetworkError"));
           return;
         }
-        ctl.enqueue(r.value);
-        buf += dec.decode(r.value, { stream: true });
-        let i; while ((i = buf.indexOf("\n")) >= 0) { take(buf.slice(0, i)); buf = buf.slice(i + 1); }
+        if (cancelled) return;
+        if (!result.done) {
+          const frame=result.value;
+          ctl.enqueue(frame.bytes);
+          chars+=frame.chars;
+          usable ||= frame.usable;
+          if (!frame.last) return;
+          // The last frame closes the consumer. Release the idle wrapper and
+          // its abort listener without waiting for the provider to close.
+          void reader.cancel().catch(()=>null);
+        }
+        const tail=await end(result.done || result.value.failed ? "upstream_invalid" : undefined);
+        if (cancelled) return;
+        if (tail) ctl.enqueue(te.encode(tail));
+        ctl.close();
       },
       async cancel(reason) {
-        cancelled = true;
-        await Promise.all([reader.cancel(reason).catch(() => null), end()]);
-      },     // 使用者按停止：照已經寫出來的字數算
-    });
+        cancelled=true;
+        void reader.cancel(reason).catch(()=>null);
+        await end();
+      }
+    },{highWaterMark:0});
   }
 
   async function chat(req: Request, who: { uid: string }) {
@@ -1228,9 +1367,11 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       });
     let hold = 0, holdRef = "", left: number | null = null;              // 這次用虹幣付：預扣多少、扣款編號、扣完剩多少
     // 計費方式（Secrets 的 WARMTH_CHAT_BILLING）：填 coins＝一對一聊天每句直接扣虹幣（先預扣、照實際字數退回多的）；
-    // 虹幣不夠時退回用每日額度／額外對話包；沒填＝原本的規則（先用額度，用完才問要不要用虹幣）
+    // 虹幣制餘額不足即停止。未設定時先用額度，耗盡後需使用者同意才改用虹幣。
     const coinsFirst = (paidFlow || get("WARMTH_CHAT_BILLING") === "coins") && !!lm && cat === "chat";
     let r: any = null;
+    const uncertain = (ledger:"coins"|"quota") => oaiErr(req,503,"billing_unknown","暫時無法確認扣款，請先查看交易紀錄",
+      {warmth:{err:{billing:"pending",ledger,retry:false}}},{"x-should-retry":"false"});
     // 已經處理過的編號只能沿用原交易；無法確認重送資格時停止。
     let reused = false;
     if (coinsFirst && lm) {
@@ -1240,11 +1381,11 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       // This read is informational and independent of the coin ledger.
       const usageRead = usageOf(who.uid, P.bucket).catch(() => null);
       const sp0 = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: lm.rc, p_kind: "chat", p_ref: holdRef, p_note: (paidFlow ? "Flow Studio · " : "") + lm.name, p_cap: C0.caps.day_rc || null, p_since: dayStartIso() }).catch((e: any) => { console.error("[llm] coins-first", Number(e?.http) || 0); return null; });
-      if (typeof sp0?.ok !== "boolean") return oaiErr(req, 503, "billing_unknown", "暫時無法確認扣款，請先查看交易紀錄", {}, { "x-should-retry": "false" });
+      if (typeof sp0?.ok !== "boolean") return uncertain("coins");
       if (paidFlow && sp0.dup) return oaiErr(req,409,"flow_duplicate","已受理此工作流步驟，請核對交易紀錄",{},{"x-should-retry":"false"});
       if (sp0.ok) {
         const u0 = await usageRead;
-        hold = sp0.dup ? 0 : lm.rc; left = Number(sp0.coins); reused = !!sp0.dup;
+        hold = sp0.dup ? 0 : lm.rc; left = receiptAmount(sp0.coins); reused = !!sp0.dup;
         r = { ok: true, used: u0 ? Number(u0.chat || 0) : null, dup: !!sp0.dup, coinFirst: true };
       } else if (sp0.cap) {
         return oaiErr(req, 402, "cap", `今天用虹幣的花費到你設定的上限了（${Number(C0.caps.day_rc).toLocaleString("en-US")} 虹幣），明天再聊，或到「餘溫商城 → 充值 → 消費上限」調整。`, { warmth: { cat, pay: { rc: lm.rc, len: lm.id, name: lm.name, coins: Number(sp0.coins || 0), cap: C0.caps.day_rc } } });
@@ -1254,10 +1395,21 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
         return oaiErr(req, 402, "coins", `虹幣不夠：${lm.name}這句要 ${lm.rc} 虹幣，你有 ${Number(sp0.coins || 0).toLocaleString("en-US")}。每天到「任務」簽到領今天的虹幣，或到「餘溫商城 → 充值」補一點，也可以換短一點的聊天長度。`, { warmth: { cat, tier: P.plan.id, pay: pay0 } });
       }
     }
-    if (!r) r = await consume(cat, limit, packOK && cat === "chat");
-    if (!r.ok && cat === "adv") {                                       // 進階用完：改用一般模型、扣基礎聊天（再用完才扣額外對話包）
-      adv = false; cat = "chat"; limit = P.plan.limits.chat;
-      r = await consume(cat, limit, packOK);
+    if (!r) {
+      try {
+        r = await consume(cat,limit,packOK && cat === "chat");
+        // Only a confirmed exhausted allowance can change the billing source.
+        if (r?.ok === false && !r.conflict && cat === "adv") {
+          adv = false; cat = "chat"; limit = P.plan.limits.chat;
+          r = await consume(cat,limit,packOK);
+        }
+      } catch (e) {
+        if ((e as any)?.http === 404) throw e;
+        return uncertain("quota");
+      }
+      if (r?.conflict) return oaiErr(req,409,"charge_conflict","無法沿用這筆交易編號，請先核對紀錄",
+        {warmth:{err:{ledger:"quota",retry:false}}},{"x-should-retry":"false"});
+      if (typeof r?.ok !== "boolean") return uncertain("quota");
     }
     if (!r.ok) {
       const when = P.via === "pass" ? "日卡額度用完了（日卡到期後回到原本的等級）" : "明天 0 點（台北時間）重置";
@@ -1268,13 +1420,14 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
         const C = await capsOf(who.uid);
         if (req.signal.aborted) return cancelled();
         holdRef = "chat:" + charge;
-        const sp = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: lm.rc, p_kind: "chat", p_ref: holdRef, p_note: lm.name, p_cap: C.caps.day_rc || null, p_since: dayStartIso() });
-        if (!sp || !sp.ok) {
+        const sp = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: lm.rc, p_kind: "chat", p_ref: holdRef, p_note: lm.name, p_cap: C.caps.day_rc || null, p_since: dayStartIso() }).catch(()=>null);
+        if (typeof sp?.ok !== "boolean") return uncertain("coins");
+        if (!sp.ok) {
           info.pay = { rc: lm.rc, len: lm.id, name: lm.name, coins: Number(sp && sp.coins || 0), short: !(sp && sp.cap), cap: sp && sp.cap ? C.caps.day_rc : undefined };
           if (sp && sp.cap) return oaiErr(req, 402, "cap", `今天用虹幣的花費到你設定的上限了（${Number(C.caps.day_rc).toLocaleString("en-US")} 虹幣），明天再聊，或到「餘溫商城 → 充值 → 消費上限」調整。`, { warmth: info });
           return oaiErr(req, 402, "coins", `虹幣不夠：${lm.name}這句要 ${lm.rc} 虹幣，你有 ${Number(sp && sp.coins || 0).toLocaleString("en-US")}。到「餘溫商城 → 充值」補一點，或換短一點的聊天長度。`, { warmth: info });
         }
-        hold = sp.dup ? 0 : lm.rc; left = Number(sp.coins); reused = !!sp.dup;   // dup：同一個請求重送，不重扣（次數上限見下面）
+        hold = sp.dup ? 0 : lm.rc; left = receiptAmount(sp.coins); reused = !!sp.dup;   // dup：同一個請求重送，不重扣（次數上限見下面）
       } else {
         if (lm && cat === "chat") info.pay = { rc: lm.rc, len: lm.id, name: lm.name, coins: await walletOf(who.uid).catch(() => 0) };
         const monthFull = cat === "chat" && P.bucket.startsWith("d:") && Number(r.month || 0) >= P.plan.limits.chat * MONTH_DAYS;
@@ -1292,7 +1445,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
         const exceeded = reuse?.ok === false;
         return oaiErr(req, exceeded ? 409 : 503, "charge_reuse",
           exceeded ? "這則訊息已達重送上限。如需繼續，請另發新訊息。" : "暫時無法確認重送資格，請稍後再試。",
-          {}, { "x-should-retry": "false" });
+          {warmth:{err:{ledger:holdRef?"coins":"quota",retry:false}}}, { "x-should-retry": "false" });
       }
     }
     const vision = adv ? get("WARMTH_VISION_ADV") === "1" : core ? get(core.vis) === "1" : get("WARMTH_VISION") === "1";
@@ -1314,14 +1467,14 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       if (up.max_tokens === undefined && up.max_completion_tokens === undefined) up.max_tokens = maxTok;
     }
     delete up.user; delete up.warmth;
-    const U = await callUp(up, adv, LC, req.signal, who.uid.slice(0, 8), core && !adv ? core : null);
+    const U = await callUp(up, adv, LC, req.signal, who.uid.slice(0, 8), core && !adv ? core : null, paidFlow ? undefined : pubModel);
     if (U.ok !== true) {
       let refunded = false;
       if (!reused) {
         try {
           if (hold) {
             const result = await rpc("warmth_coins_refund", { p_user: who.uid, p_ref: holdRef, p_amount: hold, p_note: "沒有回覆，退回" });
-            refunded = result?.ok === true && Number(result.refunded) === hold;
+            refunded = result?.ok === true && receiptAmount(result.refunded) === hold;
           } else {
             await rpc("warmth_refund", { p_charge: charge });
             refunded = true;
@@ -1333,100 +1486,108 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       const E = UP_ERR[U.code] || UP_ERR.upstream_request;
       const retry = E[2] && (reused || refunded);
       return oaiErr(req, E[0], U.code, E[1] + "，" + billing + (retry ? "，等一下再試" : ""),
-        { warmth: { err: { code: U.code, status: U.status, retry, refunded, tried: U.tried.length } } }, retry ? {} : { "x-should-retry": "false" });
+        { warmth: { err: { code: U.code, status: U.status, retry, refunded, billing: reused ? "reused" : refunded ? "refunded" : "pending", ledger: holdRef ? "coins" : "quota", tried: U.tried.length } } }, retry ? {} : { "x-should-retry": "false" });
     }
     const res = U.res;
-    // A provider can disconnect after a successful HTTP status. No JSON was delivered,
-    // so release this hold only. Never replay a charge with an uncertain outcome.
-    const interrupted = async (release: () => Promise<unknown>) => {
-      try { await release(); }
-      catch { return oaiErr(req, 503, "billing_unknown", "連線中斷，退款待確認，請查看交易紀錄", {}, { "x-should-retry": "false" }); }
-      return oaiErr(req, 502, "upstream_network", "連線中斷，已退回本次預扣", {}, { "x-should-retry": "false" });
-    };
     const h: Record<string, string> = { ...cors(req), "Content-Type": res.headers.get("content-type") || "application/json", "Cache-Control": "no-store", "x-warmth-used": String(r.ok ? r.used : limit), "x-warmth-limit": String(limit), "x-warmth-cat": cat, "x-warmth-cost": String(r.ok ? cost : 0) };
-    if (r.coinFirst) h["x-warmth-cost"] = "0";
+    if (r.coinFirst || reused) h["x-warmth-cost"] = "0";
     if (r.coinFirst && r.used === null) delete h["x-warmth-used"];
     if (wantAdv && !adv) h["x-warmth-fallback"] = "basic";
     else if (U.fallback) h["x-warmth-fallback"] = "backup";
     if (lm) h["x-warmth-len"] = lm.id;
     if (r.ok && r.src) h["x-warmth-src"] = String(r.src);
     if (r.ok && typeof r.pack === "number") h["x-warmth-pack"] = String(r.pack);
-    if (!hold) {
-      // 用額度聊的這句：選了聊天長度就照實際字數結算（多預扣的次數還回每日額度或額外對話包）
-      if (!(r.ok && lm && !r.dup && !r.legacy)) return new Response(res.body ? masked(res.body, pubModel) : null, { status: 200, headers: h });
-      const extra = image ? 1 : 0;
-      const settleQ = async (chars: number) => {
-        const due = chars > 0 ? Math.min(cost, settlePoints(lenPoints(lm), chars) + extra) : 0;
-        const st = await rpc("warmth_settle", { p_charge: charge, p_cost: due });
-        if (st?.ok !== true || Number(st.cost) !== due || !Number.isSafeInteger(st.back) || st.back < 0) throw new Error("quota settlement pending");
-        return { due, back: st.back };
-      };
-      h["x-warmth-settle"] = "1";
-      if (/event-stream/.test(h["Content-Type"]) && res.body) {
-        return new Response(meter(masked(res.body, pubModel), async (chars) => { const q = await settleQ(chars); return `: warmth-pts ${q.due} ${q.back} ${r.src || "day"}\n\n`; }), { status: 200, headers: h });
-      }
-      const txt0 = await res.text().catch(() => null);
-      if (txt0 === null) return interrupted(() => settleQ(0));
-      let ch0 = 0;
-      try { const j = JSON.parse(txt0); ch0 = [...String(j?.choices?.[0]?.message?.content || "").replace(/\s+/g, "")].length; } catch { /* 不是 JSON */ }
-      const q0 = await settleQ(ch0).catch(() => null);
-      if (!q0) {
-        h["x-warmth-settle"] = "pending";
-        return new Response(hideModel(txt0, pubModel), { status: 200, headers: h });
-      }
-      h["x-warmth-cost"] = String(q0.due);
-      if (r.src === "day") h["x-warmth-used"] = String(Math.max(0, Number(r.used) - q0.back));
-      if (r.src === "pack" && Number.isSafeInteger(r.pack)) h["x-warmth-pack"] = String(r.pack + q0.back);
-      return new Response(hideModel(txt0, pubModel), { status: 200, headers: h });
+    const quotaByLength = !hold && !!(r.ok && lm && !r.dup && !r.legacy);
+    if (quotaByLength) h["x-warmth-settle"] = "1";
+    if (hold) {
+      h["x-warmth-rc"] = String(hold);
+      if (left != null) h["x-warmth-coins"] = String(left);
     }
-    // 用虹幣付的這句：照實際字數結算（多扣的退回）
-    h["x-warmth-rc"] = String(hold);
-    if (left != null) h["x-warmth-coins"] = String(left);
-    const settle = async (chars: number) => {
-      const due = rcFor(chars, hold), back = hold - due;
-      let coins = left;
-      if (back > 0) { const rf = await rpc("warmth_coins_refund", { p_user: who.uid, p_ref: holdRef, p_amount: back, p_note: chars ? `照實際字數結算（${chars} 字，${due} 虹幣）` : "沒有回覆，退回" });
-        if (rf?.ok !== true || Number(rf.refunded) !== back) throw new Error("coin settlement pending");
-        if (rf.coins != null) coins = Number(rf.coins);
-      }
-      return { due, coins };
+    const settleQ = async (chars: number) => {
+      if (!lm) throw new Error("missing quota mode");
+      const due = chars > 0 ? Math.min(cost, settlePoints(lenPoints(lm),chars) + (image ? 1 : 0)) : 0;
+      const st = await rpc("warmth_settle", { p_charge: charge, p_cost: due });
+      const back = receiptAmount(st?.back);
+      if (st?.ok !== true || receiptAmount(st.cost) !== due || back !== cost - due)
+        throw new Error("quota settlement pending");
+      return {due,back};
     };
-    if (paidFlow) {
-      // A receipt is valid only after the ledger acknowledges any required refund.
-      let txt = "", chars = 0;
-      try {
-        txt = await res.text();
-        const content = JSON.parse(txt)?.choices?.[0]?.message?.content;
-        if (typeof content === "string") chars = [...content.replace(/\s+/g,"")].length;
-      } catch { /* empty or unusable upstream output is fully refundable */ }
+    const settleCoins = async (chars: number) => {
       const due = rcFor(chars,hold), back = hold - due;
-      if (back) {
-        const rf = await rpc("warmth_coins_refund",{p_user:who.uid,p_ref:holdRef,p_amount:back,p_note:"Flow Studio · 照實際回覆長度結算"}).catch(()=>null);
-        if (!rf?.ok || Number(rf.refunded)!==back) return oaiErr(req,503,"flow_unsettled","交易待核對，請查看錢包紀錄",{},{"x-should-retry":"false"});
-        h["x-warmth-coins"]=String(rf.coins);
+      let coins = left;
+      if (back > 0) {
+        const rf = await rpc("warmth_coins_refund", {
+          p_user:who.uid, p_ref:holdRef, p_amount:back,
+          p_note:paidFlow ? "Flow Studio · 照實際回覆長度結算"
+            : chars ? `照實際字數結算（${chars} 字，${due} 虹幣）` : "沒有回覆，退回"
+        });
+        if (rf?.ok !== true || receiptAmount(rf.refunded) !== back) throw new Error("coin settlement pending");
+        coins = receiptAmount(rf.coins);
       }
-      if (!chars) return oaiErr(req,502,"flow_empty","沒有有效回覆，預扣已退回",{},{"x-should-retry":"false"});
-      h["x-warmth-rc"]=String(due);
-      h["x-warmth-flow"]=w.id;
-      h["Content-Type"]="application/json";
-      return new Response(hideModel(txt,pubModel),{status:200,headers:h});
+      return {due,coins};
+    };
+    const release = async () => {
+      if (reused) return;
+      if (hold) await settleCoins(0);
+      else if (quotaByLength) await settleQ(0);
+      else await rpc("warmth_refund", {p_charge:charge});
+    };
+    if (U.stream) {
+      return new Response(meter(U.stream,U.finish,async (chars,usable)=>{
+        if (!hold && !quotaByLength) {
+          if (!usable) await release();
+          return;
+        }
+        if (hold) {
+          const s = await settleCoins(chars);
+          return `: warmth-rc ${s.due} ${s.coins ?? ""}\n\n`;
+        }
+        const q = await settleQ(chars);
+        return `: warmth-pts ${q.due} ${q.back} ${r.src || "day"}\n\n`;
+      }),{headers:h});
     }
-    if (/event-stream/.test(h["Content-Type"]) && res.body) {
-      // 串流最後補一行註解（SSE 的 : 開頭，App 會略過）：這句實際扣了多少、剩多少
-      return new Response(meter(masked(res.body, pubModel), async (chars) => { const s2 = await settle(chars); return `: warmth-rc ${s2.due} ${s2.coins ?? ""}\n\n`; }), { status: 200, headers: h });
+    h["Content-Type"]="application/json";
+    const reply = await completion(res,pubModel);
+    const noRetry = {"x-should-retry":"false"};
+    if (!reply.ok || (paidFlow && !reply.chars)) {
+      U.finish(reply.ok ? "upstream_invalid" : reply.code);
+      try { await release(); }
+      catch {
+        return paidFlow
+          ? oaiErr(req,503,"flow_unsettled","交易待核對，請查看錢包紀錄",{},noRetry)
+          : oaiErr(req,503,"billing_unknown","未收到有效回覆，退款待確認，請查看交易紀錄",
+            {warmth:{err:{billing:"pending",ledger:hold?"coins":"quota",retry:false}}},noRetry);
+      }
+      if (paidFlow) return oaiErr(req,502,"flow_empty","沒有有效回覆，預扣已退回",{},noRetry);
+      const code = reply.ok ? "upstream_invalid" : reply.code;
+      const billing = reused ? "這次重送未新增扣款" : "已退回本次預扣";
+      const why = code === "upstream_invalid" ? UP_ERR.upstream_invalid[1]
+        : code === "upstream_timeout" ? "等待官方模型回覆逾時" : "連線中斷";
+      return oaiErr(req,502,code,why + "，" + billing,
+        {warmth:{err:{billing:reused?"reused":"refunded",ledger:holdRef?"coins":"quota",refunded:!reused,retry:false}}},noRetry);
     }
-    const txt = await res.text().catch(() => null);
-    if (txt === null) return interrupted(() => settle(0));
-    let chars = 0;
-    try { const j = JSON.parse(txt); chars = [...String(j?.choices?.[0]?.message?.content || "").replace(/\s+/g, "")].length; } catch { /* 不是 JSON */ }
-    const s2 = await settle(chars).catch(() => null);
-    if (!s2) {
-      h["x-warmth-settle"] = "pending";
-      return new Response(hideModel(txt, pubModel), { status: 200, headers: h });
+    U.finish();
+    if (hold) {
+      const s = await settleCoins(reply.chars).catch(()=>null);
+      delete h["x-warmth-coins"];
+      if (!s) {
+        if (paidFlow) return oaiErr(req,503,"flow_unsettled","交易待核對，請查看錢包紀錄",{},noRetry);
+        h["x-warmth-settle"]="pending";
+      } else {
+        h["x-warmth-rc"]=String(s.due);
+        if (s.coins != null) h["x-warmth-coins"]=String(s.coins);
+        if (paidFlow) h["x-warmth-flow"]=w.id;
+      }
+    } else if (quotaByLength) {
+      const q = await settleQ(reply.chars).catch(()=>null);
+      if (!q) h["x-warmth-settle"]="pending";
+      else {
+        h["x-warmth-cost"]=String(q.due);
+        if (r.src === "day") h["x-warmth-used"]=String(Math.max(0,Number(r.used)-q.back));
+        if (r.src === "pack" && Number.isSafeInteger(r.pack)) h["x-warmth-pack"]=String(r.pack+q.back);
+      }
     }
-    h["x-warmth-rc"] = String(s2.due);
-    if (s2.coins != null) h["x-warmth-coins"] = String(s2.coins);
-    return new Response(hideModel(txt, pubModel), { status: 200, headers: h });
+    return new Response(reply.text,{headers:h});
   }
 
   // 額外對話包餘額（還沒執行 20261213_warmth_chat_quota.sql 時是 null）
@@ -1459,9 +1620,14 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
   async function usage(req: Request, who: { uid: string }) {
     const P = await planOf(who.uid);
     const [used, month, pack, caps] = await Promise.all([usageOf(who.uid, P.bucket), monthUsed(who.uid).catch(() => null), packOf(who.uid).catch(() => null), capsOf(who.uid)]);
-    let recent: any[] = [], packTx: any[] = [];
-    try { recent = await db("warmth_charges?user_id=eq." + who.uid + "&select=cat,cost,at,src&order=at.desc&limit=30") || []; }
-    catch { recent = await db("warmth_charges?user_id=eq." + who.uid + "&select=cat,cost,at&order=at.desc&limit=30").catch(() => []) || []; }
+    // 交易待確認的提示會帶使用者到這裡。查不到資料不能當作沒有扣次。
+    const chargeRows = (fields: string) => db("warmth_charges?user_id=eq." + who.uid + "&select=cat,cost,at" + fields + "&order=at.desc&limit=30");
+    const recent = await chargeRows(",src").catch((e) =>
+      // 舊資料庫沒有 src 欄位。只對查詢格式不相容降級，不重試連線或權限錯誤。
+      e?.http === 400 ? chargeRows("").catch(() => null) : null
+    );
+    if (!Array.isArray(recent)) return oaiErr(req, 503, "usage_unavailable", "暫時無法讀取扣次紀錄，請稍後重新核對。");
+    let packTx: any[] = [];
     if (pack !== null) packTx = await db("warmth_qpack_tx?user_id=eq." + who.uid + "&select=amount,balance,kind,note,created_at&order=id.desc&limit=20").catch(() => []) || [];
     return json(req, 200, {
       tier: P.plan.id, name: P.plan.name, via: P.via, reset: P.reset,

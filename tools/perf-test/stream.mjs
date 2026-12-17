@@ -16,6 +16,8 @@ export function installStreamFixture(host) {
     let controller;
     const scenario = {
       messages:b.messages,
+      bytes(text) { controller.enqueue(encoder.encode(text)); },
+      close(){controller.close();},
       data(content,stop=false) {
         const chunk={id:'stream', model:b.model, choices:[{index:0, delta:content ? {content} : {},finish_reason:stop?'stop':null}]};
         controller.enqueue(encoder.encode('data: '+JSON.stringify(chunk)+'\n\n'));
@@ -31,10 +33,12 @@ export function installStreamFixture(host) {
       start(c) {
         controller=c;
         options.signal?.addEventListener('abort',()=>{
+          if(scenario.ignoreAbort)return;
           scenario.aborted=true;
           c.error(new DOMException('aborted','AbortError'));
         },{once:true});
-      }
+      },
+      cancel() { scenario.readerCancelled=true; }
     });
     window.__chunks.push(scenario);
     return Promise.resolve(new Response(body,{headers:{'Content-Type':'text/event-stream'}}));
@@ -181,6 +185,51 @@ export async function verifyStream({p,mf,cid,api,errs}) {
     if(kind==='reply-recall')assert.ok(saved.meta.recalled);
     console.log('✓ 避免過時串流覆寫',kind);
   }
-  assert.deepEqual(errs,[]);
+  await p.evaluate(()=>localStorage.setItem('warmth.ai.idle','10'));
+  await start(++n);
+  // Both comments and valid empty deltas are common while a proxy waits.
+  // Neither justifies an unbounded wait or another charge for a new request.
+  const idle=await p.evaluate(async n=>{
+    const test=__chunks[n-1],start=performance.now();
+    test.data('，請保留。');
+    let pulses=0;
+    while(!test.aborted && performance.now()-start<13500){
+      await new Promise(done=>setTimeout(done,450));
+      if(test.aborted)break;
+      test.bytes(': keepalive\r\n\r\ndata: {"choices":[{"delta":{"content":""}}]}\n\n');
+      pulses++;
+    }
+    localStorage.removeItem('warmth.ai.idle');
+    return {aborted:!!test.aborted,pulses,ms:Math.round(performance.now()-start)};
+  },n);
+  console.log('heartbeat',idle);
+  assert.equal(idle.aborted,true,'empty deltas kept an interrupted stream alive');
+  assert.ok(idle.ms>=9900 && idle.pulses>1);
+  const afterIdle=await done();
+  assert.equal(afterIdle.filter(m=>m.content==='風來了'+n+'，請保留。').length,1);
+  assert.equal(await p.evaluate(()=>__chunks.length),n,'no automatic replay after an idle timeout');
+  assert.ok(afterIdle.slice(-3).some(m=>m.kind==='system' && m.meta.cut && m.meta.errActs?.includes('continue')));
+  console.log('✓ 空串流不延長等待，逾時保留已顯示內容，由使用者選擇接續');
+  await start(++n);
+  await p.evaluate(n=>{
+    const test=__chunks[n-1];
+    test.bytes('data: {"choices":[{"delta":{"content":"，潮水🌊"}}]}\r\rdata: [DO');
+    test.bytes('NE]\r\r');
+    test.data('結束後的多餘資料');
+    test.close();
+  },n);
+  const cr=await done();
+  assert.equal(cr.filter(m=>m.content==='風來了'+n+'，潮水🌊').length,1);
+  assert.ok(!cr.some(m=>m.content.includes('結束後的多餘資料')));
+  assert.equal(await p.evaluate(()=>__chunks.length),n);
+  console.log('✓ 支援 CR 換行，忽略結束標記後的多餘文字');
+  await start(++n);
+  await p.evaluate(n=>{__chunks[n-1].ignoreAbort=true;},n);
+  await mf.locator('[aria-label="停止 TA 這次的回覆"]').click({timeout:5000});
+  const ignored=await done();
+  assert.ok(await p.evaluate(n=>__chunks[n-1].readerCancelled,n));
+  assert.equal(ignored.filter(m=>m.content==='風來了'+n).length,1);
+  assert.equal(await p.evaluate(()=>__chunks.length),n);
+  console.log('✓ 轉接器忽略取消訊號時，按停止仍可釋放讀取並保留文字');
   assert.deepEqual(errs,[]);
 }

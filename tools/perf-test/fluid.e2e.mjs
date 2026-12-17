@@ -69,6 +69,18 @@ try {
   assert.equal((await config()).motion,true);
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.waitForFunction(()=>WarmthFluid.policy.motion);
+  // Boundary and retention checks only. Real click and Enter samples are
+  // exercised in chat-display.mjs, outside this synthetic panel fixture.
+  await page.evaluate(()=>{
+    WarmthFluid.note('send-visible',900);
+    for(let n=0;n<239;n++)WarmthFluid.note('send-visible',100);
+    WarmthFluid.note('send-visible',100.1);
+    WarmthFluid.note('send-visible',NaN);
+    WarmthFluid.note('send-visible',-1);
+    WarmthFluid.note('private-metric-not-for-diagnostics',2);
+    for(const k of ['roles','memories','social','save','ttft','db','chat-render','stream','input','search-index','queue','job'])
+      WarmthFluid.note(k,120.5);
+  });
   // One deliberately expensive, real browser interaction inside the settings
   // iframe. The Event Timing API must see it without retaining the target.
   await panel.locator('summary').evaluate(el=>{
@@ -91,6 +103,8 @@ try {
   await panel.locator('.wf-report').click();
   const savedReport=await panel.evaluate(()=>window.reportText);
   const diagnostics=JSON.parse(savedReport);
+  assert.deepEqual(diagnostics['send-visible'],{n:240,p50:100,p95:100,p99:100,max:100.1,over100:1});
+  assert.match(await panel.locator('.wf-data').innerText(),/>100 ms · 1 \/ 240/);
   assert.doesNotMatch(savedReport,/not-for-diagnostics|u_test|warmth\.test|\/index\.html|yowen_session/);
   if(await page.evaluate(()=>PerformanceObserver.supportedEntryTypes.includes('event'))){
     assert.ok(diagnostics.interaction?.max>=80,JSON.stringify(diagnostics.interaction));
@@ -107,6 +121,15 @@ try {
     await page.setViewportSize({width,height});
     await panel.evaluate(d=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)))));
     assert.ok(await panel.evaluate(d=>d.scrollWidth<=d.clientWidth+1 && d.getBoundingClientRect().width<=innerWidth+1));
+    const header=await panel.evaluate(d=>{
+      const row=d.querySelector('tbody tr:last-child');
+      row.scrollIntoView({block:'center'});
+      const title=d.querySelector('header').getBoundingClientRect();
+      const label=d.querySelector('thead th').getBoundingClientRect();
+      const data=row.getBoundingClientRect();
+      return label.top>=title.bottom-1 && label.bottom<=data.top && data.bottom<d.getBoundingClientRect().bottom;
+    });
+    assert.ok(header,'捲到底部的列時單位與百分位數仍可辨認 '+width);
     const visible=await panel.evaluate(d=>{
       d.scrollTop=d.scrollHeight;
       const head=d.querySelector('.wf-x').getBoundingClientRect(), outer=d.getBoundingClientRect();

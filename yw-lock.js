@@ -65,11 +65,17 @@
   }
 
   // 等鎖空出來（另一個分頁關掉、或讓出來了）就重新載入，這次就能拿到
-  var waiting = false, leaving = false;
+  // busy() 禁止本頁寫入。另用 queued 記錄是否真的向瀏覽器排隊等鎖，
+  // 否則已標為唯讀的分頁會跳過排隊，前一頁放鎖後仍無法接手。
+  var queued = false, leaving = false;
   function waitFree() {
-    if (waiting || !('locks' in navigator)) return;
-    waiting = true;
-    navigator.locks.request(NAME, function () { leaving = true; setTimeout(function () { location.reload(); }, 60); return Promise.resolve(); }).catch(function () { waiting = false; });
+    if (queued || leaving || !('locks' in navigator)) return;
+    queued = true;
+    navigator.locks.request(NAME, function () {
+      leaving = true;
+      setTimeout(function () { location.reload(); }, 60);
+      return Promise.resolve();
+    }).catch(function () { queued = false; });
   }
 
   // 主程式拿到鎖了

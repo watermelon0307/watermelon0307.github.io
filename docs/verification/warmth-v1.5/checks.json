@@ -1,0 +1,629 @@
+{
+  "build": "2026-12-17-v15-qa2",
+  "control": "1481c19ba77de5e8c49d85c8186211b81965ddad",
+  "runtime": {
+    "node": "22.22.0",
+    "typescript": "5.9.3",
+    "pg": "8.16.3",
+    "postgres": "17.9",
+    "pglite": "0.3.14",
+    "chromium": "156.0.8078.79",
+    "playwright": "1.62.1"
+  },
+  "firstRun": {
+    "start": "2026-12-16T22:31:08.000Z",
+    "end": "2026-12-16T22:47:37.000Z",
+    "failed": []
+  },
+  "total": 97,
+  "passed": 97,
+  "groups": [
+    {
+      "group": "模型、回覆與用量",
+      "items": [
+        {
+          "id": "body",
+          "command": "node tools/relay-test/response-body.test.mjs",
+          "exit": 0,
+          "seconds": 11
+        },
+        {
+          "id": "handler",
+          "command": "node supabase/functions/llm/handler_test.ts",
+          "exit": 0,
+          "seconds": 34
+        },
+        {
+          "id": "quota",
+          "command": "node supabase/functions/llm/quota_test.ts",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "parallel",
+          "command": "node tools/relay-test/parallel-chat.test.mjs",
+          "exit": 0,
+          "seconds": 1
+        },
+        {
+          "id": "route",
+          "command": "node tools/relay-test/paid-route.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "ledgers",
+          "command": "node tools/relay-test/chat-ledger.test.mjs",
+          "exit": 0,
+          "seconds": 12
+        },
+        {
+          "id": "settle",
+          "command": "node tools/relay-test/settlement.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "messages",
+          "command": "node tools/relay-test/messages.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "relay",
+          "command": "node tools/relay-test/yw-relay.test.mjs",
+          "exit": 0,
+          "seconds": 9
+        },
+        {
+          "id": "concurrent",
+          "command": "node tools/relay-test/quota-concurrency.test.mjs",
+          "exit": 0,
+          "seconds": 1
+        },
+        {
+          "id": "strict",
+          "command": "tsc --noEmit --target es2023 --lib es2023,dom,dom.iterable --module esnext --moduleResolution bundler --allowImportingTsExtensions --strict --skipLibCheck supabase/functions/llm/index.ts",
+          "exit": 0,
+          "seconds": 1
+        },
+        {
+          "id": "receipt",
+          "command": "WALLET_SHOTS=$LOGDIR/screens ROOM_CASE=receipt node tools/perf-test/chat-recovery.e2e.mjs",
+          "exit": 0,
+          "seconds": 10
+        },
+        {
+          "id": "wallet",
+          "command": "WALLET_SHOTS=$LOGDIR/screens ROOM_CASE=wallet node tools/perf-test/chat-recovery.e2e.mjs",
+          "exit": 0,
+          "seconds": 10
+        },
+        {
+          "id": "reader",
+          "command": "node tools/relay-test/stream-reader.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "official-status",
+          "command": "node tools/relay-test/official-status.e2e.mjs",
+          "exit": 0,
+          "seconds": 6
+        },
+        {
+          "id": "voiceGateway",
+          "command": "node tools/relay-test/voice-gateway.test.mjs",
+          "exit": 0,
+          "seconds": 2
+        },
+        {
+          "id": "voiceConcurrent",
+          "command": "node tools/relay-test/voice-concurrency.test.mjs",
+          "exit": 0,
+          "seconds": 1
+        },
+        {
+          "id": "voiceLedger",
+          "command": "node tools/relay-test/voice-ledger.test.mjs",
+          "exit": 0,
+          "seconds": 2
+        },
+        {
+          "id": "voiceReplay",
+          "command": "node tools/relay-test/voice-replay.test.mjs",
+          "exit": 0,
+          "seconds": 1
+        },
+        {
+          "id": "voiceWallet",
+          "command": "node tools/relay-test/voice-wallet.e2e.mjs",
+          "exit": 0,
+          "seconds": 6
+        }
+      ]
+    },
+    {
+      "group": "聊天室與本機儲存",
+      "items": [
+        {
+          "id": "chat",
+          "command": "node tools/check/chat-quality.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "drafts",
+          "command": "node tools/check/draft-storage.e2e.mjs",
+          "exit": 0,
+          "seconds": 3
+        },
+        {
+          "id": "stream",
+          "command": "PERF_ONLY=stream PERF_CPU=1 CHAT_SHOTS=$LOGDIR/shots node tools/perf-test/perf.mjs",
+          "exit": 0,
+          "seconds": 85
+        },
+        {
+          "id": "live",
+          "command": "CHAT_SHOTS=$LOGDIR/live-shots node tools/chat-live-test/chat-live.e2e.mjs",
+          "exit": 0,
+          "seconds": 115
+        },
+        {
+          "id": "delivery",
+          "command": "ROOM_CASE=delivery node tools/perf-test/chat-recovery.e2e.mjs",
+          "exit": 0,
+          "seconds": 7
+        },
+        {
+          "id": "scroll",
+          "command": "ROOM_CASE=scroll node tools/perf-test/chat-recovery.e2e.mjs",
+          "exit": 0,
+          "seconds": 14
+        },
+        {
+          "id": "display",
+          "command": "ROOM_CASE=display node tools/perf-test/chat-recovery.e2e.mjs",
+          "exit": 0,
+          "seconds": 11
+        },
+        {
+          "id": "voice",
+          "command": "ROOM_CASE=voice node tools/perf-test/chat-recovery.e2e.mjs",
+          "exit": 0,
+          "seconds": 10
+        },
+        {
+          "id": "affection",
+          "command": "ROOM_CASE=affection node tools/perf-test/chat-recovery.e2e.mjs",
+          "exit": 0,
+          "seconds": 12
+        },
+        {
+          "id": "stickers",
+          "command": "ROOM_CASE=stickers node tools/perf-test/chat-recovery.e2e.mjs",
+          "exit": 0,
+          "seconds": 19
+        },
+        {
+          "id": "settings",
+          "command": "ROOM_CASE=settings node tools/perf-test/chat-recovery.e2e.mjs",
+          "exit": 0,
+          "seconds": 9
+        },
+        {
+          "id": "older",
+          "command": "CHAT_SHOTS=$LOGDIR/older-shots node tools/perf-test/older.e2e.mjs",
+          "exit": 0,
+          "seconds": 93
+        },
+        {
+          "id": "burst",
+          "command": "ROOM_CASE=burst ROOM_OUT=$LOGDIR/burst.json node tools/perf-test/chat-recovery.e2e.mjs",
+          "exit": 0,
+          "seconds": 12
+        },
+        {
+          "id": "batch",
+          "command": "node tools/relay-test/chat-burst.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "importChat",
+          "command": "node tools/check/chat-import-recovery.e2e.mjs",
+          "exit": 0,
+          "seconds": 17
+        },
+        {
+          "id": "branches",
+          "command": "node tools/check/branch-rows.test.mjs",
+          "exit": 0,
+          "seconds": 1
+        },
+        {
+          "id": "rooms",
+          "command": "ROOM_CASE=rooms ROOM_OUT=$LOGDIR/rooms.json node tools/perf-test/chat-recovery.e2e.mjs",
+          "exit": 0,
+          "seconds": 16
+        },
+        {
+          "id": "tab",
+          "command": "ROOM_CASE=tab ROOM_OUT=$LOGDIR/tab.json node tools/perf-test/chat-recovery.e2e.mjs",
+          "exit": 0,
+          "seconds": 9
+        },
+        {
+          "id": "local",
+          "command": "ROOM_CASE=local ROOM_OUT=$LOGDIR/local.json node tools/perf-test/chat-recovery.e2e.mjs",
+          "exit": 0,
+          "seconds": 9
+        }
+      ]
+    },
+    {
+      "group": "記憶、角色與世界書",
+      "items": [
+        {
+          "id": "group",
+          "command": "node tools/check/group-memory.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "turns",
+          "command": "node tools/check/group-turns.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "world",
+          "command": "node tools/check/world.test.mjs",
+          "exit": 0,
+          "seconds": 1
+        },
+        {
+          "id": "hits",
+          "command": "node tools/check/world-hits.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "recall",
+          "command": "node tools/check/recall-scope.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "persona",
+          "command": "node tools/device-test/run.js core ime-core vecmem memory-privacy memory-fiction persona",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "worlde2e",
+          "command": "node tools/perf-test/world.e2e.mjs",
+          "exit": 0,
+          "seconds": 19
+        },
+        {
+          "id": "facts",
+          "command": "node tools/check/facts.e2e.mjs",
+          "exit": 0,
+          "seconds": 22
+        },
+        {
+          "id": "vecmem",
+          "command": "node tools/vec-test/vecmem.e2e.mjs",
+          "exit": 0,
+          "seconds": 46
+        },
+        {
+          "id": "memory",
+          "command": "node tools/check/memory-correction.e2e.mjs",
+          "exit": 0,
+          "seconds": 7
+        },
+        {
+          "id": "schedule",
+          "command": "node tools/check/schedule-gate.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "card",
+          "command": "node tools/check/card-recovery.e2e.mjs",
+          "exit": 0,
+          "seconds": 7
+        }
+      ]
+    },
+    {
+      "group": "登入、隱私與備份",
+      "items": [
+        {
+          "id": "transfer",
+          "command": "node tools/cloud-save-test/transfer.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "cloudUnit",
+          "command": "node tools/cloud-save-test/cloud-save.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "chatqueue",
+          "command": "node tools/cloud-save-test/chat-queue.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "summary",
+          "command": "node tools/cloud-save-test/summary.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "pgVersions",
+          "command": "node tools/cloud-save-test/versions.postgres.mjs",
+          "exit": 0,
+          "seconds": 1
+        },
+        {
+          "id": "pgProfiles",
+          "command": "PROFILES_OUT=$LOGDIR/profiles.json node tools/cloud-save-test/profiles.e2e.mjs",
+          "exit": 0,
+          "seconds": 14
+        },
+        {
+          "id": "twoDevice",
+          "command": "STUDY_SHOT=$LOGDIR/study.png STUDY_OUT=$LOGDIR/study.json node tools/cloud-save-test/memory.e2e.mjs",
+          "exit": 0,
+          "seconds": 20
+        },
+        {
+          "id": "session",
+          "command": "CONSENT_SHOT=$LOGDIR/consent.png SYNC_OUT=$LOGDIR/sync.json node tools/cloud-save-test/session.e2e.mjs",
+          "exit": 0,
+          "seconds": 35
+        },
+        {
+          "id": "restore",
+          "command": "node tools/cloud-save-test/restore.e2e.mjs",
+          "exit": 0,
+          "seconds": 11
+        },
+        {
+          "id": "worker",
+          "command": "node tools/cloud-save-test/worker.e2e.mjs",
+          "exit": 0,
+          "seconds": 3
+        },
+        {
+          "id": "abortedWrite",
+          "command": "WRITE_OUT=$LOGDIR/abort.json node tools/cloud-save-test/failed-write.e2e.mjs",
+          "exit": 0,
+          "seconds": 4
+        },
+        {
+          "id": "cloudquota",
+          "command": "WRITE_OUT=$LOGDIR/quota.json WRITE_QUOTA=1 node tools/cloud-save-test/failed-write.e2e.mjs",
+          "exit": 0,
+          "seconds": 5
+        },
+        {
+          "id": "interrupted",
+          "command": "NOTICE_OUT=$LOGDIR/interrupted.json NOTICE_PNG=$LOGDIR/interrupted.png node tools/cloud-save-test/interrupted.e2e.mjs",
+          "exit": 0,
+          "seconds": 8
+        },
+        {
+          "id": "files",
+          "command": "FILES_OUT=$LOGDIR/files.json node tools/cloud-save-test/files.e2e.mjs",
+          "exit": 0,
+          "seconds": 13
+        },
+        {
+          "id": "pushPromise",
+          "command": "PUSH_OUT=$LOGDIR/push.json node tools/cloud-save-test/push-promise.e2e.mjs",
+          "exit": 0,
+          "seconds": 3
+        },
+        {
+          "id": "portable",
+          "command": "PORTABLE_OUT=$LOGDIR/portable.json node tools/cloud-save-test/portable.e2e.mjs",
+          "exit": 0,
+          "seconds": 13
+        },
+        {
+          "id": "official-auth",
+          "command": "node tools/relay-test/official-auth.e2e.mjs",
+          "exit": 0,
+          "seconds": 1
+        },
+        {
+          "id": "login-retry",
+          "command": "node tools/relay-test/login-retry.e2e.mjs",
+          "exit": 0,
+          "seconds": 2
+        },
+        {
+          "id": "login-tabs",
+          "command": "node tools/relay-test/login-tabs.e2e.mjs",
+          "exit": 0,
+          "seconds": 1
+        },
+        {
+          "id": "studyLedger",
+          "command": "STUDY_LEDGER=1 STUDY_SHOT=$LOGDIR/ledger-study.png STUDY_OUT=$LOGDIR/ledger-study.json node tools/cloud-save-test/memory.e2e.mjs",
+          "exit": 0,
+          "seconds": 25
+        },
+        {
+          "id": "legacyLogin",
+          "command": "node tools/relay-test/restore-login.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "account",
+          "command": "node tools/check/account-storage.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "accountIO",
+          "command": "node tools/check/account-storage.e2e.mjs",
+          "exit": 0,
+          "seconds": 2
+        },
+        {
+          "id": "handOver",
+          "command": "node tools/check/writer-handover.e2e.mjs",
+          "exit": 0,
+          "seconds": 1
+        },
+        {
+          "id": "recovery",
+          "command": "node tools/check/recovery-panel.e2e.mjs",
+          "exit": 0,
+          "seconds": 4
+        },
+        {
+          "id": "cleanup",
+          "command": "node tools/check/cleanup.e2e.mjs",
+          "exit": 0,
+          "seconds": 12
+        },
+        {
+          "id": "preferences",
+          "command": "node tools/check/preferences.e2e.mjs",
+          "exit": 0,
+          "seconds": 7
+        },
+        {
+          "id": "manualTransfer",
+          "command": "node tools/cloud-save-test/manual-transfer.e2e.mjs",
+          "exit": 0,
+          "seconds": 11
+        }
+      ]
+    },
+    {
+      "group": "視窗、離線與交付",
+      "items": [
+        {
+          "id": "runtime",
+          "command": "node tools/perf-test/runtime.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "diag",
+          "command": "node tools/check/diagnostics.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "diage2e",
+          "command": "node tools/check/diagnostics.e2e.mjs",
+          "exit": 0,
+          "seconds": 4
+        },
+        {
+          "id": "offline",
+          "command": "node tools/check/offline.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "album-menu",
+          "command": "WINDOW_OUT=$LOGDIR/album-menu.json node tools/perf-test/album-menu.e2e.mjs",
+          "exit": 0,
+          "seconds": 6
+        },
+        {
+          "id": "window-ready",
+          "command": "WINDOW_OUT=$LOGDIR/window-ready.json node tools/perf-test/window-ready.e2e.mjs",
+          "exit": 0,
+          "seconds": 10
+        },
+        {
+          "id": "windows",
+          "command": "WINDOW_OUT=$LOGDIR/windows.json node tools/perf-test/windows.e2e.mjs",
+          "exit": 0,
+          "seconds": 28
+        },
+        {
+          "id": "window-load",
+          "command": "WINDOW_OUT=$LOGDIR/window-load.json node tools/perf-test/window-load.e2e.mjs",
+          "exit": 0,
+          "seconds": 27
+        },
+        {
+          "id": "fluid",
+          "command": "node tools/perf-test/fluid.e2e.mjs",
+          "exit": 0,
+          "seconds": 9
+        },
+        {
+          "id": "architecture",
+          "command": "node tools/check/architecture.mjs --check",
+          "exit": 0,
+          "seconds": 2
+        },
+        {
+          "id": "bundle",
+          "command": "node tools/app-bundle/split.mjs --check",
+          "exit": 0,
+          "seconds": 1
+        },
+        {
+          "id": "whitespace",
+          "command": "git diff --check",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "update",
+          "command": "OFFLINE_SHOT=$LOGDIR/reopen.png OFFLINE_OUT=$LOGDIR/upgrade.json node tools/check/offline-upgrade.e2e.mjs",
+          "exit": 0,
+          "seconds": 15
+        },
+        {
+          "id": "oldToNew",
+          "command": "OFFLINE_BASE=\"$BASE_TREE\" OFFLINE_SHOT=$LOGDIR/base.png OFFLINE_OUT=$LOGDIR/oldToNew.json node tools/check/offline-upgrade.e2e.mjs",
+          "exit": 0,
+          "seconds": 17
+        },
+        {
+          "id": "install",
+          "command": "node tools/check/offline-install.test.mjs",
+          "exit": 0,
+          "seconds": 0
+        },
+        {
+          "id": "roots",
+          "command": "WINDOW_OUT=$LOGDIR/roots.json node tools/perf-test/window-roots.e2e.mjs",
+          "exit": 0,
+          "seconds": 7
+        },
+        {
+          "id": "plan",
+          "command": "node tools/check/roadmap.e2e.mjs",
+          "exit": 0,
+          "seconds": 3
+        },
+        {
+          "id": "cache",
+          "command": "WINDOW_OUT=$LOGDIR/cache.json node tools/perf-test/window-cache.e2e.mjs",
+          "exit": 0,
+          "seconds": 13
+        }
+      ]
+    }
+  ]
+}

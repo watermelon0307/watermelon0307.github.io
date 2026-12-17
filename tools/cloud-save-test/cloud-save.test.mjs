@@ -226,6 +226,7 @@ console.log('cloud-save ok');
   let saved, retries=0, ls={key:'a'};
   const state=vm.createContext({
     W:{},S:{uid:'me'},isOn:()=>true,scope:()=>'test',edits:1,dirty:true,lsSeen:'',
+    K_REC:'receipt',lsGet:()=>JSON.stringify(saved),
     setRec:(rev,sig)=>{saved={rev,sig}},rec:()=>saved,lsExport:()=>ls,
     schedule:()=>retries++,set:()=>{},mkErr:code=>Error(code)
   });
@@ -238,7 +239,8 @@ console.log('cloud-save ok');
   state.acknowledge(snap,2);
   assert.equal(state.dirty,true);
   ls={key:'b'};
-  state.acknowledge({...snap,generation:2},3);
+  snap.generation=2;
+  state.acknowledge(snap,3);
   assert.equal(state.dirty,true);
   assert.equal(retries,2);
   state.setRec=()=>{};
@@ -341,7 +343,7 @@ console.log('✓ 角色草稿隔離，延遲回執、帳號切換與本機寫入
 }
 
 {
-  const privateKeys=['dc.tpl.same','warmth.bottle.wx','warmth.chargone.forum'];
+  const privateKeys=['dc.tpl.same','warmth.bottle.wx','warmth.chargone.forum','yw.percept.seen'];
   const local=Object.fromEntries(privateKeys.map(key=>[key,'here']));
   const shared={'warmth.bottle.v1':'my preferences','warmth.bottle.home1':'1'};
   const device=make({...local,...shared});

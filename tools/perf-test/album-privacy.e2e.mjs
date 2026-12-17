@@ -1,0 +1,188 @@
+// Real Album frame with plain colour test swatches and a test-only local PIN.
+// Only loopback resources, no system credentials or real user pictures.
+import {localBrowser} from '../check/browser-fixture.mjs';
+import assert from 'node:assert/strict';
+
+const observe=process.env.ALBUM_OBSERVE==='1';
+const {browser,page,base,srv}=await localBrowser({width:Number(process.env.ALBUM_WIDTH||390),height:844});
+const errors=[];
+try{
+  page.setDefaultTimeout(16000);
+  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
+  await page.addInitScript(()=>{
+    if (top!==window || !location.protocol.startsWith('http')) return;
+    Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});
+    for(const k of ['warmth.intro.v3','warmth.intro.seen','warmth.beta.welcome.v1','warmth.guide.offer.v1'])
+      localStorage.setItem(k,'1');
+    sessionStorage.setItem('warmth.intro.session','1');
+    localStorage.setItem('warmth.create.auto','off');
+    localStorage.setItem('yowen_session',JSON.stringify({id:'u_album',login:'fixture',nick:'測試'}));
+  });
+  await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.WarmthOS?.homeReady);
+  const home=async()=>{
+    await page.evaluate(()=>WarmthOS.home());
+    await page.locator('.wos-win.warm[data-page=Album]').waitFor({state:'attached'});
+    await page.waitForFunction(()=>WarmthOS.depth===0 && !document.querySelector('.wos-moving'));
+  };
+  const launch=async()=>{
+    await page.evaluate(()=>WarmthOS.nav('Album.html'));
+    const f=await (await page.locator('.wos-win.top.ready[data-page=Album] iframe').elementHandle()).contentFrame();
+    await f.waitForFunction(()=>window.AL?.S.ready);
+    return f;
+  };
+  const frame=await launch(), pin='683107';
+  await frame.evaluate(async pin=>{
+    const db=WarmthAlbum, album=await db.mkAlbum('色票');
+    const make=async(id,priv,color)=>{
+      const c=document.createElement('canvas');
+      c.width=120; c.height=90;
+      const g=c.getContext('2d');
+      g.fillStyle=color; g.fillRect(0,0,c.width,c.height);
+      const b=await new Promise(resolve=>c.toBlob(resolve));
+      await db.add(b,{id,priv,name:id+'.png',note:priv?'上鎖的色票':'公開的色票',albums:[album.id],chars:priv?[{id:'private_char',name:'私密角色'}]:[]});
+    };
+    await db.setLock(pin);
+    db.lock();
+    await make('locked',true,'#223755');
+    await make('public1',false,'#26afa8');
+    await make('deleted',true,'#9f937a');
+    await make('public2',false,'#f2f4e3');
+    await db.trash(['deleted','public2']);
+    album.cover='locked';
+    await db.saveAlbums([album]);
+  },pin);
+  const tab=frame.locator('.al-nav button[data-t=albums]');
+  const priv=frame.locator('.al-tab.on [data-go="sys:private"]');
+  const pop=()=>frame.locator('.pg.on:not(.under) button[data-a="back"]').click();
+  const modal=frame.locator('.sheet.on:visible').filter({has:frame.locator('.keys')});
+  const pad=async digits=>{
+    await modal.waitFor();
+    for(const d of digits)await modal.locator('[data-k="'+d+'"]').click();
+  };
+  const unlocked=()=>frame.evaluate(()=>WarmthAlbum.isUnlocked());
+  const shot=async name=>{
+    if(process.env.ALBUM_SHOTS)await page.screenshot({path:process.env.ALBUM_SHOTS+'/'+name+'.png',animations:'disabled'});
+  };
+  await frame.locator('.th[data-id="public1"]').first().waitFor();
+  await tab.click();
+  await frame.locator('.alist button').first().waitFor();
+  const cover=await frame.locator('.alist [data-bg="locked"]').count();
+  await frame.locator('.al-tab.on [data-go="sys:trash"]').click();
+  await frame.locator('.pg.on .th[data-id="public2"]').waitFor();
+  const trash=await frame.locator('.pg.on .th[data-id="deleted"]').count();
+  console.log('when locked',{cover,trash});
+  if(!observe){
+    assert.equal(cover,0);
+    assert.equal(trash,0);
+    assert.doesNotMatch(await frame.locator('.al-tab.on').innerText(),/私密角色/);
+    await frame.locator('.pg.on [data-a="restoreAll"]').click();
+    await frame.waitForFunction(()=>!WarmthAlbum.byId('public2').del);
+    assert.ok(await frame.evaluate(()=>WarmthAlbum.byId('deleted').del>0));
+  }
+  await pop();
+  await priv.click();
+  await pad(pin);
+  const tile=frame.locator('.pg.on .th[data-id="locked"]');
+  await tile.waitFor();
+  assert.equal(await unlocked(),true);
+  await tile.click();
+  const viewer=frame.locator('.vw.on img[data-vi="locked"]');
+  await viewer.waitFor();
+  await home();
+  const after=await unlocked();
+  assert.equal(await launch(),frame);
+  console.log('after Home',{unlocked:after,viewer:await viewer.isVisible()});
+  if(!observe){
+    assert.equal(after,false);
+    assert.equal(await viewer.isVisible(),false);
+    assert.equal(await tile.isVisible(),false);
+    await shot('gate');
+    const gate=frame.getByRole('button',{name:'重新解鎖'});
+    await gate.click();
+    await pad('915703');
+    await modal.locator('.pin.err').waitFor();
+    assert.equal(await unlocked(),false);
+    await pad(pin);
+    await viewer.waitFor();
+    assert.equal(await unlocked(),true);
+    await frame.locator('.vw.on button[data-v=close]').click();
+    await frame.locator('.pg.on [data-a=relock]').click();
+    await priv.waitFor();
+    assert.equal(await unlocked(),false);
+    await priv.click();
+    await pad(pin.slice(0,-1));
+    // Cancel before the delayed final key can produce an unlock.
+    await modal.evaluate((s,last)=>{
+      s.querySelector('[data-k="'+last+'"]').click();
+      s.querySelector('[data-k="x"]').click();
+    },pin.at(-1));
+    await frame.locator('.sheet .keys').waitFor({state:'detached'});
+    assert.equal(await unlocked(),false);
+    assert.equal(await tile.isVisible(),false);
+    await frame.locator('.pg.on [data-a=unlock]').click();
+    await pad(pin);
+    await tile.waitFor();
+    await home();
+    assert.equal(await unlocked(),false);
+    assert.equal(await launch(),frame);
+    await frame.getByRole('button',{name:'回到一般相簿'}).click();
+    await tab.waitFor();
+    assert.equal(await unlocked(),false);
+    assert.equal(await viewer.isVisible(),false);
+    console.log('Private cover, trash, restore, real PIN UI, cancellation, viewer and Home relock passed.');
+    if(process.env.ALBUM_LINK==='1'){
+      const other=await page.context().newPage();
+      other.on('pageerror',e=>errors.push(e.message));
+      await other.goto(base+'/offline.html');
+      await other.addScriptTag({url:base+'/yw-idn.js'});
+      await other.addScriptTag({url:base+'/os/album-store.js'});
+      await other.waitForFunction(()=>window.WarmthAlbum);
+      const count=await other.evaluate(async()=>(await WarmthAlbum.all()).length);
+      assert.equal(count,4);
+      await page.bringToFront();
+      await frame.locator('.al-nav button[data-t="photos"]').click();
+      await frame.locator('.th[data-id="public1"]').first().click();
+      const active=frame.locator('.vw.on img[data-vi="public1"]');
+      await active.first().waitFor();
+      await other.evaluate(()=>WarmthAlbum.patch('public1',p=>{p.priv=true;}));
+      await frame.waitForFunction(()=>WarmthAlbum.byId('public1')?.priv && !document.querySelector('.al-checking'));
+      await active.first().waitFor({state:'detached',timeout:4200});
+      await frame.locator('.th[data-id="public1"]').first().waitFor({state:'hidden'});
+      assert.equal(await unlocked(),false);
+      await home();
+      await other.evaluate(async()=>{
+        const c=document.createElement('canvas');
+        c.width=60; c.height=36;
+        const blob=await new Promise(resolve=>c.toBlob(resolve));
+        await WarmthAlbum.add(blob,{id:'another',name:'另一個應用.png'});
+      });
+      assert.equal(await launch(),frame);
+      await frame.locator('.th[data-id="another"]').first().waitFor();
+      await other.evaluate(()=>WarmthAlbum.destroy('another'));
+      await frame.locator('.th[data-id="another"]').first().waitFor({state:'detached'});
+      assert.equal(await frame.evaluate(()=>WarmthAlbum.byId('another')),null);
+      await tab.click();
+      await priv.click();
+      await pad(pin);
+      await tile.waitFor();
+      await other.evaluate(async pin=>{
+        const db=WarmthAlbum;
+        if(!await db.unlock(pin))throw Error('fixture lock not found');
+        await db.setLock('357019');
+      },pin);
+      await frame.getByRole('button',{name:'重新解鎖'}).click({timeout:4600});
+      await pad(pin);
+      await modal.locator('.pin.err').waitFor();
+      assert.equal(await unlocked(),false);
+      await pad('357019');
+      await tile.waitFor();
+      await other.close();
+      console.log('Private change in active viewer, cross-app addition while parked, removal and changed PIN passed.');
+    }
+  }
+  assert.deepEqual(errors,[]);
+} catch(error) {
+  if(process.env.ALBUM_SHOTS)await page.screenshot({path:process.env.ALBUM_SHOTS+'/error.png',timeout:3000}).catch(()=>{});
+  throw error;
+} finally {await browser.close();srv.close();}

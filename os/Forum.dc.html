@@ -144,7 +144,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
     </div>
   </div>
 
-  <div id="atexplore" class="ns" style="position: absolute; inset: 0; padding-bottom: 84px; box-sizing: border-box; overflow-y: auto; opacity: {{pane.ex}}; visibility: {{pane.exVis}}; transform: {{pane.exT}}; transition: opacity .3s, transform .4s cubic-bezier(.2,.9,.2,1), visibility .4s">
+  <div id="atexplore" class="ns" style="position: absolute; inset: 0; padding-bottom: 84px; box-sizing: border-box; overflow-y: auto; opacity: {{pane.ex}}; visibility: {{pane.exVis}}; transform: {{pane.exT}}; transition: opacity .3s, transform .4s cubic-bezier(.2,.9,.2,1), visibility 0s linear {{pane.exDelay}}">
     <div style="padding: 18px 18px 24px; display: flex; flex-direction: column; gap: 16px">
       <div style="font-family: {{T.head}}; font-size: 24px; line-height: 30px; font-weight: 900">探索</div>
       <div style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border-radius: 24px; background: {{T.surface}}; box-shadow: inset 0 0 0 1px {{T.line}}; backdrop-filter: {{T.blur}}; -webkit-backdrop-filter: {{T.blur}}">
@@ -1195,12 +1195,16 @@ class Component extends DCLogic {
     return {
       T, I, pane: {
         home: pane('home') ? 1 : 0, homeVis: pane('home') ? 'visible' : 'hidden', homeT: pane('home') ? 'none' : 'translateY(8px)',
-        ex: pane('explore') ? 1 : 0, exVis: pane('explore') ? 'visible' : 'hidden', exT: pane('explore') ? 'none' : 'translateY(8px)',
+        ex: pane('explore') ? 1 : 0, exVis: pane('explore') ? 'visible' : 'hidden', exDelay: pane('explore') ? '0s' : '.4s', exT: pane('explore') ? 'none' : 'translateY(8px)',
         ms: pane('msgs') ? 1 : 0, msVis: pane('msgs') ? 'visible' : 'hidden', msT: pane('msgs') ? 'none' : 'translateY(8px)',
         me: pane('me') ? 1 : 0, meVis: pane('me') ? 'visible' : 'hidden', meT: pane('me') ? 'none' : 'translateY(8px)'
       },
       unreadOp: unread ? 1 : 0,
-      goSearch: () => { this.setState({ tab: 'explore' }); this.later(60, () => { const el = document.getElementById('atq'); if (el) el.focus(); }); },
+      // 顯示時立即允許聚焦，離開時才延後隱藏。等畫面更新完成再移動焦點。
+      goSearch: () => this.setState({ tab: 'explore' }, () => {
+        if (this.state.tab === 'explore' && !document.hidden && this.W()?.visible?.() !== false)
+          document.getElementById('atq')?.focus({ preventScroll: true });
+      }),
       goMsgs: () => { this.setState({ tab: 'msgs' }); if (s.signed) this.loadInbox(); },
       heroes, heroDots: heroes.map((h, k) => ({ w: k === heroI ? '18px' : '5px', bg: k === heroI ? T.accent : T.line })),
       onHero: () => { const el = document.getElementById('athero'); if (!el) return; const i = Math.round(el.scrollLeft / 366); if (i !== this.state.heroI) this.setState({ heroI: i }); },

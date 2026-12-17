@@ -29,7 +29,7 @@
       '@keyframes ywNmIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}' +
       '@media (prefers-reduced-motion:reduce){.yw-newmsg{animation:none}}';
     // 補舊訊息時不需要讓整頁氣泡一起重新播放 pop。
-    st.textContent += '#msglist>.in:nth-last-child(n+6){animation:none}';
+    st.textContent += '#msglist>.in[data-chat-age="older"]{animation:none}';
     // 先量出真實尺寸。很遠的列卸載氣泡、按鈕和媒體，留下等高且可搜尋的文字。
     st.textContent += '#msglist>.cr-row[data-window-mid]{height:var(--row-h);width:var(--row-w);flex:none;overflow:hidden}'+
       '#msglist>.cr-row[data-window-mid]>span{pointer-events:none;opacity:0;white-space:pre-wrap}';
@@ -113,6 +113,7 @@
     css();
     var box = null, ro = null, mo = null, btn = null, btnTxt = null, btnLast = '', btnBottom = -1, btnHost = null;
     var stick = true, unseen = 0, touching = false, progUntil = 0, raf = 0, wantForce = false, lastH = 0;
+    var alignSend = false;
     var name = o.name || '聊天捲動';
 
     function gapOf(el) { return el.scrollHeight - el.clientHeight - el.scrollTop; }
@@ -168,12 +169,17 @@
     }
 
     // ---------- 內容或大小變了：停在最新的話就跟著 ----------
+    function forceEnd(el) {
+      alignSend = wantForce = false;
+      stick = true; unseen = 0;
+      toEnd(el); dbg('跳到最新');
+    }
     function check() {
       raf = 0;
       var el = cur();
       if (!el || !active()) { paint(); return; }
       var h = el.clientHeight;
-      if (wantForce) { wantForce = false; stick = true; unseen = 0; toEnd(el); dbg('跳到最新'); }
+      if (wantForce) forceEnd(el);
       else if (stick && !touching) followEnd(el);
       else if (!stick && lastH && h !== lastH) {
         // 正在看舊訊息時鍵盤／面板開合：保持畫面最下面那一行不動
@@ -261,11 +267,24 @@
     }
     let watched = new WeakSet();
     function observeKids(el) {
-      if (!ro) return;
+      const direct = el.id === 'msglist';
+      if (!ro && !direct) return;
       // The initial page has up to 60 messages. Apply the same measured
       // window there and when returning to the latest page after pagination.
-      if (canSkip && el.id === 'msglist') el.toggleAttribute('data-long-chat', el.childElementCount >= 45);
-      for (var c = el.firstElementChild; c; c = c.nextElementSibling) { if (!watched.has(c)) { watched.add(c); ro.observe(c); } }
+      let left = el.childElementCount;
+      if (ro && canSkip && direct) el.toggleAttribute('data-long-chat', left >= 45);
+      for (let c = el.firstElementChild; c; c = c.nextElementSibling, left--) {
+        // Positional selectors invalidate every chat row on append. Only
+        // change the nodes that cross the 4- and 5-element animation limits.
+        if (direct) {
+          const age = left>5 ? 'older' : left===5 ? 'fifth' : null;
+          if (c.getAttribute('data-chat-age')!==age) {
+            if (age) c.setAttribute('data-chat-age',age);
+            else c.removeAttribute('data-chat-age');
+          }
+        }
+        if (ro && !watched.has(c)) { watched.add(c); ro.observe(c); }
+      }
     }
     function unbind() {
       if (!box) return;
@@ -293,17 +312,23 @@
       if (window.ResizeObserver) {
         ro = new ResizeObserver(function (entries) { measureRows(entries); soon(false); });
         ro.observe(el);   // 捲動區本身變矮／變高：鍵盤、表情面板、引用列
-        observeKids(el);  // 每一則訊息變高：照片撐開、文字變語音、卡片載好
       }
+      observeKids(el);  // 每一則訊息變高：照片撐開、文字變語音、卡片載好
       if (window.MutationObserver) {
         mo = new MutationObserver(function (recs) {
-          let rowsChanged = false;
-          if (ro) for (const r of recs) {
+          let rowsChanged = false, inserted = false;
+          if (ro || box?.id==='msglist') for (const r of recs) {
             if (r.target !== box || r.type !== 'childList') continue;
             rowsChanged = true;
-            for (const node of r.removedNodes) if (watched.delete(node)) ro.unobserve(node);
+            if (r.addedNodes.length) inserted = true;
+            if (ro) for (const node of r.removedNodes) if (watched.delete(node)) ro.unobserve(node);
           }
-          if (box && rowsChanged) observeKids(box);
+          if (box && rowsChanged) {
+            observeKids(box);
+            // 只有本人送出且新列已進入 DOM 才立即對齊。等下一幀再捲會晚一幀看到第一則訊息。
+            // 若渲染器沿用舊列，仍會走 check()。補頁、引用與收到回覆都沿用原來的閱讀位置。
+            if (inserted && alignSend && wantForce && box.id === 'msglist' && active()) forceEnd(box);
+          }
           soon(false);
         });
         // Direct message rows are individually observed for size changes.
@@ -339,10 +364,11 @@
     watchAlignment();
 
     return {
-      force: function () { soon(true); },
+      force: function () { alignSend = false; soon(true); },
+      sent: function () { alignSend = true; soon(true); },
       follow: function () { soon(false); },
       added: function (n) { n = Math.max(0, n | 0); if (!stick && n) { unseen += n; dbg('看舊訊息中，新訊息 ' + unseen); } soon(false); },
-      release: function () { wantForce = false; stick = false; paint(); },
+      release: function () { alignSend = wantForce = false; stick = false; paint(); },
       atLatest: function () { return stick; },
       state: function () { var el = cur(); return { stick: stick, unseen: unseen, gap: el ? Math.round(gapOf(el)) : null }; }
     };
@@ -535,11 +561,39 @@
       onLatest: latest, onScroll: paginate });
     const reading=trackReading(inst,S,root);
 
+    // A requestAnimationFrame after the scroll alignment measures pre-paint
+    // visibility. Only send a duration to diagnostics, never a row or a draft.
+    let visible=true, visit=0;
+    W.onVisibility?.(on=>{ visible=on; if (!on) visit++; });
+    inst.__measureSent = function (who, id, start) {
+      if (!visible || !Number.isFinite(start) || start<0 || start>performance.now()+1 || !Number.isSafeInteger(id)) return;
+      const row=inst.state.threads[who]?.find(m=>m.id===id);
+      if (row?.from!=='me' || !row.operationId || row.srv) return;
+      const round=visit;
+      let tries=0;
+      function measure() {
+        if (round!==visit || !visible || document.hidden || !inChat() || inst.state.who!==who) return;
+        const el=listEl(), bubble=el?.querySelector('.cr-mine .xp-bub[data-xmid="'+id+'"]');
+        if (bubble) {
+          const r=bubble.getBoundingClientRect(), bounds=el.getBoundingClientRect();
+          // For a message taller than the viewport the last line must be visible.
+          if (r.height && bounds.height && r.bottom>bounds.top && r.bottom<=bounds.bottom+1 &&
+              (r.top>=bounds.top-1 || r.height>bounds.height)) {
+            try { window.top.WarmthFluid?.note('send-visible',performance.now()-start); } catch {}
+            return;
+          }
+        }
+        if (++tries<8 && performance.now()-start<5000) requestAnimationFrame(measure);
+      }
+      requestAnimationFrame(measure);
+    };
+
     // 同一對話可接續上次閱讀，明確跳轉優先於自動復原
     var snap = { who: undefined, view: undefined };
     function sync() {
       var s = inst.state || {};
       if (s.view !== snap.view || s.who !== snap.who) {
+        visit++;
         var entering = s.view === 'chat' && (snap.view !== 'chat' || s.who !== snap.who);
         snap.view = s.view; snap.who = s.who;
         if (entering) reading.enter(s.who); else reading.cancel();
@@ -560,7 +614,7 @@
       try {
         var s = inst.state || {};
         if (who === s.who && s.view === 'chat' && Array.isArray(list)) {
-          if (list.some(function (m) { return m && m.from === 'me'; })) { latest(); S.force(); }
+          if (list.some(function (m) { return m && m.from === 'me'; })) { latest(); S.sent(); }
           else S.added(list.filter(function (m) { return m && !m.divider; }).length);
         }
       } catch (e) { console.warn('[聊天捲動]', e); }

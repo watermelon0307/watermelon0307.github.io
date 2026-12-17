@@ -370,7 +370,8 @@
   VIEWS.coreAfter = function () { mount3D('core'); };
   // TA 每次聊天都帶著的：長期輪廓（從記憶整理，點一條就能修改、收藏、標過去式或刪除）＋最近幾天的每日摘要
   function carry() {
-    var name = esc(S.ch ? S.ch.name : 'TA'), parts = S.profile || [], eps = (S.episodes || []).slice(-5).reverse();
+    if (!prefs().longTerm) return '';
+    var name = esc(S.ch ? S.ch.name : 'TA'), parts = S.profile || [], eps = (S.episodes || []).filter(function (day) { return day && !day.stale; }).slice(-5).reverse();
     if (!parts.length && !eps.length) return '';
     var h = '<div class="mm-secthead"><h2>TA 聊天時帶著的你</h2></div><section class="mm-panel mm-carry">';
     h += '<p class="mm-cnote">每次聊天，' + name + ' 都會把這些放在心上，不用每次提。資料來自下面的記憶；點一條就能修改、收藏、標成過去式或刪除。</p>';

@@ -10,7 +10,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-17-friends1-tools2";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-17-v151-main1";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -22,8 +22,28 @@ const OFFLINE_URL = new URL("offline.html", SCOPE).href;
 const KEEP = /\.(?:html|js|mjs|css|json|webmanifest|svg|png|webp|jpg|jpeg|gif|woff2?|wasm)$/i;
 // 開場／登入頁不存：沒網路時它什麼都做不了（登入要網路），給「現在連不上餘溫」比較誠實，也省 2 MB 空間
 const NO_KEEP = new URL("intro/", SCOPE).href;
+const NOTES_BUNDLE = ["os/Notes.dc.html", "os/notes-merge.js", "os/skin/Notes.css", "os/demo-chars.js"];
+// 升級時依過去已快取的入口選取完整相依檔。只搬程式，使用者的相片與筆記仍在原本的儲存區。
+const ALBUM_BUNDLE = [
+  "os/Album.html", "os/album.css", "os/album-store.js", "os/album-cloud.js",
+  "os/album.js", "os/album-tools.js", "os/album-studio.js"
+];
+const WORLD_BUNDLE = ["os/WorldBook.html", "os/vecmem.js", "os/world-engine.js", "os/world-studio.js", "os/context-menu.js", "os/world-studio.css"];
+const SETTINGS_BUNDLE = [
+  "os/Settings.dc.html", "os/preferences.js", "os/settings-hub.js", "os/tasks.js", "os/fluid.js",
+  "os/fluid-panel.js", "os/fluid-panel.css", "os/recovery.js", "os/recovery.css",
+  "os/skin/Settings.css", "os/sing-settings.js"
+];
+const APP_REOPEN = [NOTES_BUNDLE, SETTINGS_BUNDLE, [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"]];
 const SHELL_LIST = [
   "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "yw-save-worker.js", "offline.html", "manifest.webmanifest",
+  ...NOTES_BUNDLE, ...ALBUM_BUNDLE,
+  "os/chat-err.js", "os/home-chat.js", "yw-chat-sync.js", "yw-gift.js", "yw-call-avatar.js", "os/char-alts.js", "os/char-gone.js",
+  "os/dream-store.js", "os/ledger-agent.js", "os/meituan-agent.js", "os/shop-agent.js", "os/snoop.js",
+  "os/chat-err.css", "os/chat-call.css", "os/chat-call.js", "os/chat-more.css", "os/chat-more.js",
+  "os/chat-sing.css", "os/chat-sing.js", "os/chat-tidy.css", "os/chat-tidy.js", "os/chat-visit.css", "os/chat-visit.js",
+  "os/chat-whisper.js", "os/lumina/lumina-icon-256.webp", "os/me-avatar.js", "os/sing-client.js",
+  "os/voice-skin.css", "os/voice-skin.js", "os/wx-manage.js",
   "yw-idn.js", "yw-composer.js", "os/moments-stories.js", "os/moments-feed.js", "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "os/i18n.js", "os/chat-locale.css", "os/chat-search.js", "os/language-prefs.js", "yw-nl.js", "yw-tone.js", "yw-mind.js", "yw-persona.js", "yw-shadow.js", "yw-timelab.js", "yw-lock.js", "yw-voice-api.js", "yw-singlab-api.js", "yw-cover-api.js", "yw-relay.js", "yw-websearch.js",
   "yw-angel.js", "os/group-turns.mjs", "os/chat-search-index.mjs", "os/chat-search-worker.js",
   "neon-upgrade.css", "neon-rpg.css", "neon-iso25d.css", "neon-galgame.css", "yw-closet.css", "yw-discover.css", "yowen-id.css", "yw-audio.css", "yw-sing.css",
@@ -42,7 +62,7 @@ const SHELL_LIST = [
   // 開場（App 裡的那一份）
   "os/Abyss.html", "os/abyss-bridge.js", "os/abyss-render.js?v=20261216a", "os/crystal-boot.js?v=20261216a",
   // 主畫面
-  "os/WorldBook.html", "os/vecmem.js", "os/world-engine.js", "os/world-studio.js", "os/context-menu.js", "os/world-studio.css",
+  ...WORLD_BUNDLE,
   "os/Atlas.html", "os/manor/atlas.css", "os/manor/atlas.js", "os/manor/sky.js", "os/manor/portraits.js", "os/manor/shortcuts.js", "os/manor/rooms-models.js", "os/manor/rooms-3d.js", "os/manor/prepare.js", "os/manor/cutaway.js", "os/space-store.js",
   ...["ocean","vapor","christmas","chocolate","rose"].flatMap(theme =>
     ["os/manor/houses/" + theme + ".webp", ...["attic","main","garden","cellar"].flatMap(level =>
@@ -50,7 +70,7 @@ const SHELL_LIST = [
   "os/w3d-gpu.js", "os/Manor.html", "os/manor/map.css", "os/manor/map.js", "os/manor/explore.js", "os/manor/furniture.js", "os/manor/surfaces.js", "vendor/three/three.min.js", "os/manor/study.webp", "os/manor/garden.webp", "os/manor/hall.webp",
   "os/manor/atmosphere.js", "os/manor/interior.js", "os/manor/suites.js", "os/manor/reef.js", "os/manor/frost.webp", "os/manor/tide.webp",
   "os/Beta.html", "os/experiments.js", "os/beta.js?v=20261215b", "os/beta.css?v=20261215b", "os/skin/Beta.css",
-  "os/Settings.dc.html", "os/preferences.js", "os/settings-hub.js", "os/tasks.js", "os/fluid.js", "os/fluid-panel.js", "os/fluid-panel.css", "os/recovery.js", "os/recovery.css",
+  ...SETTINGS_BUNDLE,
   "os/Home.dc.html", "os/bridge.css", "os/bridge.js", "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
   "os/icons.js", "os/adapters.js", "os/letter-box.js", "os/home-library.js", "os/home-sticky.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
   "os/fonts/jost-300.woff2", "os/fonts/jost-400.woff2", "os/fonts/jost-500.woff2", "os/fonts/cormorant-garamond-300.woff2", "os/fonts/cormorant-garamond-400.woff2", "os/fonts/playfair-display-900.woff2",
@@ -76,6 +96,7 @@ const IN_SHELL = new Set(SHELL_LIST);
 // 莊園的佈景、樓層與 3D 引擎在實際使用時才下載，保留離線快取資格（包括 .bin）。
 const WARM_LIST = SHELL_LIST.filter(url => {
   const path = url.slice(SCOPE.length);
+  if (ALBUM_BUNDLE.includes(path)) return false; // 相簿按需下載，不隨背景預載讀取。
   if (path.startsWith("theme-studio/")) return path === "theme-studio/bootstrap.mjs";
   return !path.startsWith("os/manor/") && !path.startsWith("vendor/three/") &&
     path !== "os/w3d-gpu.js" && path !== "os/Manor.html" && path !== "os/Atlas.html";
@@ -84,11 +105,95 @@ const WARM_LIST = SHELL_LIST.filter(url => {
 const LIGHTS = new Set(["os/w3d-warm-room.bin", "os/w3d-perfume.bin"].map(path => new URL(path, SCOPE).href));
 const cacheableAsset = (url) => KEEP.test(url.pathname) || IN_SHELL.has(url.href) || LIGHTS.has(url.href);
 const ROOT_DOC = new URL("index.html", SCOPE).href;
+const CORE_APP = new URL("index.app.js", SCOPE).href;
+// 已經能離線讀取對話的使用者，換版前先確認啟動、身分與聊天的必要資源。
+// 其餘頁面仍交給 yw-warm。首次安裝只取小型離線頁，不和開機競爭。
+const REOPEN = [
+  "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css",
+  "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "yw-save-worker.js", "offline.html",
+  "yw-idn.js", "yw-lock.js", "yw-composer.js", "yw-cloud-save.js", "yw-chat-sync.js", "yw-relay.js",
+  "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "yw-angel.js", "yw-shadow.js", "yw-nl.js", "yw-tone.js",
+  "yw-device.js", "yw-device-web.js", "yw-native-runtime.js", "os/moments-stories.js", "os/moments-feed.js",
+  "os/group-turns.mjs", "os/sticker-names.mjs", "os/world-engine.js", "os/chat-search-index.mjs",
+  "os/chat-plus.js", "os/chat-plus.css", "os/voice-stream.js", "os/statusbar.js", "os/ime/ime.js",
+  "yw-mind.js", "yw-persona.js", "yw-percept.js", "yw-official.js", "yw-cores.js", "yw-len.js",
+  "yowen-id.js", "yowen-auth-config.js", "yowen-supabase.js", "vendor/supabase-js.2.119.2.js",
+  "warmth-os.js", "warmth-os.css", "os/Home.dc.html", "os/Main.dc.html", "os/bridge.js", "os/bridge.css",
+  "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
+  "os/skin/kit.css", "os/skin/Home.css", "os/skin/Main.css", "os/icons.js", "os/adapters.js", "os/i18n.js",
+  "os/vecmem.js", "os/home-chat.js", "os/home-library.js", "os/home-sticky.js", "os/chat-search.js", "os/chat-scroll.js", "os/chat-err.js",
+  "os/preferences.js", "os/language-prefs.js", "os/chat-styles.js", "os/chat-styles.css", "os/chat-locale.css",
+  "os/character-theme.js", "os/character-theme.css", "os/fluid.js", "os/wall-lib.js", "os/chat-err.css",
+  "os/chat-live.css", "os/chat-live.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-menu.js", "os/chat-menu.css",
+  "os/chat-styles-art.css", "os/chat-taisho.css", "os/chat-taisho.js", "os/skin/aero.css", "os/skin/motion.js"
+].map(p => new URL(p, SCOPE).href);
+async function installShell() {
+  // 異常中斷的下載可能比仍在使用的版本更新。不能讓空的暫存區
+  // 掩蓋已安裝的完整版本，也不能把快取查詢錯誤當作首次安裝。
+  const names = await caches.keys();
+  let previous = null, prior = null;
+  for (const name of names.slice().reverse()) {
+    if (!name.startsWith("yw-shell-") || name === SHELL) continue;
+    const candidate = await caches.open(name);
+    if (!await candidate.match(CORE_APP, {ignoreVary:true}) || !await candidate.match(ROOT_DOC, {ignoreVary:true})) continue;
+    previous = name; prior = candidate;
+    break;
+  }
+  if (!prior) {
+    await caches.open(SHELL).then(c => c.add(OFFLINE_URL)).catch(() => {});
+    return;
+  }
+  // 先前的網路優先版本仍可使用，下一次更新檢查再試。不能為了安裝新程式
+  // 擠掉本機資料，也不在省流量模式下主動下載主程式。
+  if (self.navigator?.connection?.saveData || await lowSpace()) throw Error("Offline update deferred");
+  // 舊版的入口可能仍放在一般頁面快取。沒有快取的應用不增加換版流量。
+  const pages = previous.replace(/^yw-shell-/, "yw-pages-");
+  const priorPages = names.includes(pages) ? await caches.open(pages) : null;
+  const selected = new Set(REOPEN);
+  for (const bundle of APP_REOPEN) {
+    const entry = new URL(bundle[0], SCOPE).href;
+    if (await prior.match(entry, {ignoreVary:true}) || await priorPages?.match(entry, {ignoreVary:true})) {
+      for (const path of bundle) selected.add(new URL(path, SCOPE).href);
+    }
+  }
+  // 最後才寫入經過驗證的入口。程序突然中止時，下一次安裝仍可
+  // 辨認完整的舊版，不會把下載到一半的這一版當作換版來源。
+  const required = [...selected].filter(url => url !== ROOT_DOC);
+  const cache = await caches.open(SHELL);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60000);
+  let index = 0;
+  async function download(url) {
+    const hit = await prior.match(url, {ignoreVary:true}) || await priorPages?.match(url, {ignoreVary:true});
+    const res = await fetch(url, {headers:hit ? cond(hit) : {}, cache:"no-cache", credentials:"same-origin", signal:controller.signal});
+    const file = res.status === 304 && hit ? hit : res;
+    if (file.status !== 200 || file.type !== "basic" || file.redirected || !mayStore(file)) throw Error("Offline update incomplete");
+    const mime = file.headers.get("Content-Type") || "";
+    if ((/\.m?js$/.test(url) && !/(java|ecma)script/i.test(mime)) ||
+        (url.endsWith(".html") && !/text\/html/i.test(mime)) ||
+        (url.endsWith(".css") && !/text\/css/i.test(mime)) ||
+        (url.endsWith(".wasm") && !/application\/wasm/i.test(mime))) throw Error("Unexpected offline resource type");
+    if (url === ROOT_DOC && !(await file.clone().text()).includes('name="yw-build" content="' + VERSION + '"')) throw Error("Offline build mismatch");
+    await cache.put(url, file);
+  }
+  async function stage() {
+    while (!controller.signal.aborted && index < required.length) {
+      await download(required[index++]);
+    }
+  }
+  try {
+    await Promise.all([stage(), stage(), stage(), stage()]);
+    if (!controller.signal.aborted) await download(ROOT_DOC);
+    if (controller.signal.aborted) throw Error("Offline update timed out");
+  } catch (e) {
+    controller.abort();
+    await caches.delete(SHELL).catch(() => {});
+    throw e;
+  } finally { clearTimeout(timer); }
+}
 
 self.addEventListener("install", (event) => {
-  self.skipWaiting();
-  // 安裝時只存離線頁（很小）；整批外殼等頁面說「閒下來了」（yw-warm）才存，不跟開機搶網路
-  event.waitUntil(caches.open(SHELL).then((c) => c.add(OFFLINE_URL)).catch(() => {}));
+  event.waitUntil(installShell().then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (event) => event.waitUntil((async () => {
   try {
@@ -129,13 +234,14 @@ self.addEventListener("message", (event) => {
 async function warm() {
   try {
     const nav = self.navigator, c = nav && nav.connection;
-    if (c && c.saveData) return;   // 開了省流量：不預先下載，用過的照樣會存
+    if (nav?.onLine === false || c?.saveData) return;   // 開了省流量：不預先下載，用過的照樣會存
     if (await lowSpace()) return;   // 空間快滿了：不預先存（聊天資料在 IndexedDB，共用同一份空間，優先留給它）
   } catch { /* 略過 */ }
   const cache = await shellCache();
   let i = 0;
   const one = async () => {
     while (i < WARM_LIST.length) {
+      if (self.navigator?.onLine === false || self.navigator?.connection?.saveData) return;
       const url = WARM_LIST[i++];
       try {
         const hit = await cache.match(url, { ignoreVary: true });
@@ -181,7 +287,8 @@ async function keep(url, res) {
   try {
     if (url.startsWith(NO_KEEP) || !mayStore(res)) return;
     const len = +(res.headers.get("Content-Length") || 0);
-    if (len > 12 * 1024 * 1024) return;
+    // 未壓縮的主程式已超過 12 MiB。只允許精確的主程式網址例外。
+    if (len > (url === CORE_APP ? 24 : 12) * 1024 * 1024) return;
     const shell = IN_SHELL.has(url);
     if (!shell && await lowSpace()) return;
     const cache = await (shell ? shellCache() : pagesCache());

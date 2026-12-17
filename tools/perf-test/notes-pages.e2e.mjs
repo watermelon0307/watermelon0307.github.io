@@ -1,0 +1,100 @@
+// Open a long notebook via the real OS and search for its last record.
+// NOTE_PROBE=1 limits this to the shared operations for a version comparison.
+import assert from 'node:assert/strict';
+import {writeFile} from 'node:fs/promises';
+import {withNotes} from './notes-fixture.mjs';
+
+const probe=process.env.NOTE_PROBE==='1';
+const count=probe ? Number(process.env.NOTE_COUNT||1000) : 73;
+const width=Number(process.env.NOTE_WIDTH||390);
+assert.ok(Number.isInteger(count) && count>0 && count<=5000);
+const report=await withNotes({count,width},async({frame,page,home,launch,initial,engine})=>{
+  const folder=frame.locator('button[aria-label^="全部備忘錄"]');
+  const box=frame.locator('input[aria-label="搜尋筆記"]');
+  const result=frame.locator('.layer button.gc').filter({hasText:'筆記樣本'}).first();
+  const notes=frame.locator('#nt-list button[aria-label^="筆記樣本"]');
+  const list=frame.locator('#nt-list');
+  const label=frame.locator('#nt-list .nt-pages').first().locator('[role="status"]');
+  const title='筆記樣本 '+String(count).padStart(4,'0');
+  const next='修改後的標題';
+  const output={initial,engine,width};
+  assert.equal(initial.screen,'lib');
+  const shot=async name=>{
+    if(process.env.NOTE_SHOTS)await page.screenshot({path:process.env.NOTE_SHOTS+'/'+name+'.png',animations:'disabled'});
+  };
+  const state=async scr=>frame.waitForFunction(scr=>WOS.instance().state.scr===scr,scr);
+  const button=name=>frame.getByRole('button',{name,exact:true});
+  await button('搜尋筆記').click();
+  await box.evaluate(el=>el.addEventListener('input',e=>{window._beg=e.timeStamp;},{once:true}));
+  await box.fill(title);
+  const search=await frame.waitForFunction(title=>[...document.querySelectorAll('.layer button.gc')].some(b=>b.textContent.includes(title)) && Math.round(performance.now()-window._beg),title);
+  output.searchDom=await search.jsonValue();
+  await result.evaluate(el=>el.addEventListener('click',e=>{window._beg=e.timeStamp;},{once:true}));
+  await result.click();
+  const edit=await frame.waitForFunction(title=>document.getElementById('ntitle')?.value===title && Math.round(performance.now()-_beg),title);
+  output.editDom=await edit.jsonValue();
+  const titleInput=frame.locator('#ntitle');
+  await titleInput.fill(next);
+  await frame.waitForFunction(next=>JSON.parse(localStorage.getItem('warmth.notes')).notes.at(-1).title===next,next);
+  await button('返回列表').click();
+  await frame.waitForFunction(()=>WOS.instance().state.scr!=='edit');
+  output.back=await frame.evaluate(()=>WOS.instance().state.scr);
+  if(probe)return output;
+  assert.equal(output.back,'lib');
+  assert.equal(initial.cards,0);
+  assert.equal(await box.inputValue(),title);
+  await button('搜尋筆記').click();
+  await folder.click();
+  await state('list');
+  await label.waitFor();
+  assert.equal(await label.innerText(),'1 / 3');
+  assert.equal(await notes.count(),35);
+  assert.equal(await button(next).count(),1);
+  const turn=async (go,expected,last=false)=>{
+    const bars=list.locator('.nt-pages');
+    await (last?bars.last():bars.first()).getByRole('button',{name:go,exact:true}).click();
+    await frame.waitForFunction(n=>document.querySelector('.nt-pages [role=status]')?.textContent===n,expected);
+    assert.ok(await list.evaluate(el=>el.scrollTop<1),'turning a page should return to its start');
+  };
+  await shot('first');
+  await turn('下一頁','2 / 3',true);
+  assert.equal(await notes.count(),36);
+  await turn('上一頁','1 / 3');
+  await turn('末頁','3 / 3');
+  assert.equal(await notes.count(),1);
+  await shot('last');
+  await button('改成清單').click();
+  await button('改成卡片').waitFor();
+  assert.equal(await label.innerText(),'3 / 3');
+  await turn('第一頁','1 / 3');
+  await turn('末頁','3 / 3');
+  await button('改成卡片').click();
+  await notes.first().click();
+  await state('edit');
+  await button('更多').click();
+  await button('移到最近刪除').click();
+  await state('list');
+  assert.equal(await label.innerText(),'2 / 2');
+  assert.equal(await notes.count(),36);
+  await frame.waitForFunction(()=>JSON.parse(localStorage.getItem('warmth.notes')).notes.filter(n=>n.del).length===1);
+  await frame.evaluate(()=>WOS.instance().setSort('manual'));
+  await label.waitFor({state:'detached'});
+  assert.equal(await notes.count(),71);
+  // After a reload, opening a note directly must not depend on a list or editor already being mounted.
+  await home(); // Only the new frame should consume this shortcut.
+  await page.evaluate(id=>localStorage.setItem('warmth.notes.open',id),'probe_'+(count-1));
+  const refreshed=await page.goto(new URL('/index.html?from=intro',page.url()).href,{waitUntil:'domcontentloaded'});
+  assert.ok(refreshed.ok());
+  await page.waitForFunction(()=>window.WarmthOS?.homeReady);
+  const fresh=await launch();
+  await fresh.frame.waitForFunction(t=>document.getElementById('ntitle')?.value===t,next);
+  const saved=await fresh.frame.evaluate(()=>{
+    const {db}=WOS.instance().state;
+    return {count:db.notes.length,deleted:db.notes.filter(n=>n.del).length,body:db.notes.at(-1).blocks[0].v};
+  });
+  assert.deepEqual(saved,{count,deleted:1,body:'測試內文 '+(count-1)});
+  output.verified=['search','save','grid','list','page','delete','manual','reopen'];
+  return output;
+});
+console.log(JSON.stringify(report));
+if(process.env.NOTE_OUT)await writeFile(process.env.NOTE_OUT,JSON.stringify(report,null,2)+'\n');

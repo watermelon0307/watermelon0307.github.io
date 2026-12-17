@@ -1,0 +1,169 @@
+// Offline upgrades use an isolated cache until the new build is complete.
+// These policy checks supplement offline-upgrade.e2e.mjs in real Chromium.
+import assert from 'node:assert/strict';
+import {statSync,readFileSync} from 'node:fs';
+import vm from 'node:vm';
+
+const src=readFileSync(new URL('../../sw.js',import.meta.url),'utf8');
+const document=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
+const scope='https://test.invalid/app/';
+const version=document.match(/name="yw-build" content="([^"]+)"/)[1];
+const current='yw-shell-'+version;
+const ordinary='yw-pages-older';
+const notes='os/Notes.dc.html',world='os/WorldBook.html',album='os/Album.html',settings='os/Settings.dc.html';
+const retained={
+  notes:[notes],'notes-shell':[notes],'notes-outage':[notes],
+  album:[album],settings:[settings],world:[world],combined:[notes,world,album,settings],
+  abandoned:[notes,album],
+  'album-outage':[album,world],'world-outage':[world,settings],'settings-outage':[settings,notes]
+};
+const outage={'notes-outage':'os/notes-merge.js','album-outage':'os/album-store.js',
+  'world-outage':'os/context-menu.js','settings-outage':'os/skin/Settings.css'};
+const successful=['new','ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+function resource(path,content='',headers={}){
+  const type=path.endsWith('.wasm')?'application/wasm':path.endsWith('.css')?'text/css':path.endsWith('.html')?'text/html':'text/javascript';
+  const res=new Response(content,{headers:{'content-type':type,etag:'"fixture"',...headers}});
+  return Object.defineProperty(res,'type',{value:'basic'});
+}
+function fixture(mode){
+  const previous='yw-shell-older';
+  const stores=new Map();
+  if(mode!=='new'){
+    stores.set(previous,new Map(['index.html','index.app.js','yw-sqlite.wasm'].map(path=>[scope+path,resource(path,path)])));
+    stores.set('yw-pages-older',new Map());
+    for(const entry of retained[mode]||[]){
+      const fromShell=mode==='notes-shell'||(mode==='combined'&&[world,settings].includes(entry));
+      stores.get(fromShell?previous:ordinary).set(scope+entry,resource(entry));
+    }
+  }
+  if (mode==='abandoned') {
+    stores.set('yw-shell-halfway',new Map([[scope+'index.app.js',resource('index.app.js','partial')]]));
+    stores.set('yw-shell-empty',new Map());
+  }
+  const unrelated='separate-app-data';
+  const intact=new Map();
+  stores.set(unrelated,intact);
+  let skips=0,claimed=0,conditional=0;
+  const network=[],listeners={};
+  const caches={
+    async keys(){
+      if(mode==='unreadable')throw Error('cache directory unavailable');
+      return [...stores.keys()];
+    },
+    async delete(name){return stores.delete(name);},
+    async open(name){
+      if(!stores.has(name))stores.set(name,new Map());
+      const items=stores.get(name);
+      return {
+        async match(url){return items.get(url);},
+        async add(url){items.set(url,resource(url,'offline'));},
+        async put(url,file){
+          if(mode==='full'&&url.endsWith('/os/Main.dc.html'))throw new DOMException('full','QuotaExceededError');
+          items.set(url,file);
+        }
+      };
+    }
+  };
+  const self={
+    registration:{scope},location:new URL(scope),
+    navigator:{onLine:mode!=='disconnected',storage:{async estimate(){return {quota:100,usage:mode==='low'?81:12};}},connection:{saveData:mode==='save-data'}},
+    skipWaiting(){skips++;}, clients:{async claim(){claimed++;}},
+    addEventListener(name,fn){listeners[name]=fn;}
+  };
+  async function fetch(url,init){
+    assert.ok(url.startsWith(scope));
+    const path=url.slice(scope.length);
+    network.push(path);
+    if(path==='index.html')return resource(path,mode==='mismatch'?'old build':document);
+    if(outage[mode]===path)return new Response('busy',{status:503});
+    if(path==='index.app.js'){
+      if(mode==='outage')return new Response('unavailable',{status:503});
+      if(mode==='private')return resource(path,'private',{'cache-control':'private, no-store'});
+      if(mode==='wrong-type')return resource(path,'error page',{'content-type':'text/html'});
+      if(mode==='cut')throw new TypeError('disconnected');
+    }
+    if(init?.headers?.['If-None-Match']==='"fixture"'){conditional++;return new Response(null,{status:304});}
+    return resource(path,path);
+  }
+  const required=vm.runInNewContext(src+'\n;({REOPEN,SHELL_LIST,APP_REOPEN,ALBUM_BUNDLE,WARM_LIST})',{self,caches,fetch,URL,Response,AbortController,setTimeout,clearTimeout});
+  async function dispatch(name,data){
+    const jobs=[];
+    listeners[name]({data,waitUntil(job){jobs.push(job);}});
+    await Promise.all(jobs);
+  }
+  return {required,network,stores,dispatch,previous,verify(){
+    assert.equal(stores.get(unrelated),intact);
+    if(mode==='new'){
+      assert.deepEqual([...stores.get(current).keys()],[scope+'offline.html']);
+      assert.equal(network.length,0);
+    }else if(successful.includes(mode)){
+      const apps=retained[mode]||[];
+      assert.equal(conditional,2+apps.length);
+      const expected=new Set(required.REOPEN);
+      for(const bundle of required.APP_REOPEN){
+        const wanted=apps.includes(bundle[0]);
+        assert.equal(stores.get(current).has(scope+bundle[0]),wanted,bundle[0]);
+        if(wanted)for(const path of bundle)expected.add(scope+path);
+      }
+      assert.deepEqual([...stores.get(current).keys()].sort(),[...expected].sort());
+      assert.equal(network.length,expected.size,'shared code must be staged only once');
+      assert.equal(network.at(-1),'index.html');
+      assert.equal([...stores.get(current).keys()].at(-1),scope+'index.html');
+      assert.ok(!stores.has('yw-shell-halfway')&&!stores.has('yw-shell-empty'));
+      assert.ok(!stores.has(previous) && !stores.has('yw-pages-older'));
+    }else{
+      assert.ok(!stores.has(current),mode);
+      assert.equal(stores.get(previous).size,3);
+      assert.ok(stores.has('yw-pages-older'));
+      if(['unreadable','save-data','low'].includes(mode))assert.deepEqual(network,[]);
+    }
+    if(outage[mode]){
+      assert.ok(network.includes(outage[mode]));
+      for(const entry of retained[mode])assert.ok(stores.get(ordinary).has(scope+entry));
+    }
+    assert.equal(skips,Number(successful.includes(mode)));
+    assert.equal(claimed,skips);
+  }};
+}
+
+for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save-data','outage','wrong-type','private','full','cut','mismatch']){
+  const t=fixture(mode);
+  if(mode==='new'){
+    const {REOPEN,SHELL_LIST}=t.required;
+    assert.equal(new Set(REOPEN).size,REOPEN.length);
+    assert.equal(new Set(SHELL_LIST).size,SHELL_LIST.length);
+    const listed=new Set(SHELL_LIST);
+    const {APP_REOPEN,ALBUM_BUNDLE,WARM_LIST}=t.required;
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,settings].sort());
+    for(const rel of ALBUM_BUNDLE)assert.ok(!WARM_LIST.includes(scope+rel),'album stays on demand');
+    assert.ok(REOPEN.includes(scope+'os/home-library.js'));
+    for (const asset of ['chat-hud.js','chat-hud-ui.js','chat-hud.css','chat-tools.js','chat-tools-ui.js','chat-tools.css'])
+      assert.ok(REOPEN.includes(scope+'os/'+asset),asset);
+    // A cached app must keep its own scripts and styles plus dependencies
+    // shared with the boot path. A different optional app cannot supply them.
+    for(const bundle of APP_REOPEN){
+      const doc=readFileSync(new URL('../../'+bundle[0],import.meta.url),'utf8');
+      const dependencies=new Set([...REOPEN,...bundle.map(p=>scope+p)]);
+      for(const match of doc.matchAll(/<(?:link|script)\b[^>]*?\b(?:src|href)="([^"]+)"/g)){
+        const url=new URL(match[1],scope+bundle[0]).href;
+        if(url.startsWith(scope))assert.ok(dependencies.has(url),bundle[0]+' needs '+url);
+      }
+    }
+    for(const url of [...REOPEN,...APP_REOPEN.flat().map(path=>scope+path)]){
+      assert.ok(listed.has(url),url);
+      assert.ok(statSync(new URL('../../'+url.slice(scope.length),import.meta.url)).isFile(),url);
+    }
+  }
+  if(successful.includes(mode)){
+    await t.dispatch('install');
+    await t.dispatch('activate');
+  }else await assert.rejects(t.dispatch('install'));
+  t.verify();
+  console.log('✓',mode);
+}
+for(const mode of ['disconnected','low','save-data']){
+  const t=fixture(mode);
+  await t.dispatch('message',{type:'yw-warm'});
+  assert.deepEqual(t.network,[],'no idle download in '+mode);
+  console.log('✓ deferred idle downloads',mode);
+}

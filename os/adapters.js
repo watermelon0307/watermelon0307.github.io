@@ -152,7 +152,12 @@
   function mapMsg(m) {
     var from = m.sender === 'user' ? 'me' : (m.sender === 'system' ? 'sys' : 'npc');
     var meta = m.meta || {}, text = String(m.content || ''), act = meta.action || null, out = null;
-    var base = function (o) { return Object.assign({ sid: m.id, srv: true, from: from, text: '', ts: Number(m.createdAt) || Date.now(), turn: m.turnId || null, srvKind: m.kind, reacts: meta.reactions || null, edited: !!meta.edited }, o); };
+    var base = function (o) {
+      // A recall can arrive before the POST acknowledgement. Keep its link
+      // to the optimistic row without retaining any of the recalled text.
+      if (from === 'me' && m.kind === 'text' && typeof meta.operationId === 'string') o.operationId = meta.operationId;
+      return Object.assign({ sid: m.id, srv: true, from: from, text: '', ts: Number(m.createdAt) || Date.now(), turn: m.turnId || null, srvKind: m.kind, reacts: meta.reactions || null, edited: !!meta.edited }, o);
+    };
     // 撤回的訊息只顯示一行提示，不顯示原文（以前角色撤回的內容會照樣出現）
     if (meta.recalled && from !== 'sys') return base({ from: 'sys', text: (from === 'me' ? '你' : '對方') + '撤回了一則訊息', recalled: true });
     // 串門（角色去找另一個角色聊天）：開頭、每一句、結尾都畫成同一段框起來的區塊（chat-visit.js）
@@ -2750,19 +2755,24 @@
       return result;
     };
     // 只核對前台私聊。訊息事件和送出回執可能同時到，合併後讀取已確認的記錄。
-    let affTimer, midnight, affVisible=false, affRevision=0;
+    let affTimer, midnight, affVisible=false, affRevision=0, affReceipt=null;
     const affStatus=new Map();
-    function refreshAff(key=inst.state.who) {
+    function refreshAff(key=inst.state.who, receipt) {
       if (key!==inst.state.who) {
         if (convOf[key]) checkedAff.delete(convOf[key].id);
         return;
       }
       const conv=convOf[key]?.id, ch=charOf[key];
+      // Both delivery paths refer to the same recorded message. Do not
+      // supersede the in-flight count or repeat it after the response.
+      if (receipt && affReceipt?.id===receipt && affReceipt.conv===conv) return;
+      affReceipt=null;
       clearTimeout(affTimer);
       const rev=++affRevision;
       const current=()=>rev===affRevision && affVisible && inst.state.who===key && inst.state.view==='chat' &&
         convOf[key]?.id===conv && charOf[key]?.id===ch.id && W.isCurrentProfile();
       if (!ch || !conv || !current()) return;
+      if (receipt) affReceipt={id:receipt,conv};
       affTimer=setTimeout(async()=>{
         if (!current()) return;
         try {
@@ -2774,11 +2784,16 @@
           midnight=setTimeout(()=>refreshAff(),Math.max(100,untilMidnight+50));
           const s=inst.state, changed=affStatus.get(conv)!==status;
           affStatus.set(conv,status);
-          if (changed || s.aff[key]!==rec.p || s.today[key]!==today || JSON.stringify(s.alog[key])!==JSON.stringify(rec.log)) {
+          if (changed || s.aff[key]!==rec.p || (s.side && s.today[key]!==today) || JSON.stringify(s.alog[key])!==JSON.stringify(rec.log)) {
             inst.setState({aff:{...s.aff,[key]:rec.p},alog:{...s.alog,[key]:rec.log},today:{...s.today,[key]:today}});
+          } else if (s.today[key]!==today) {
+            // Only the closed side panel reads this count. Opening it renders
+            // the latest count, without rebuilding the thread on every send.
+            inst.state={...s,today:{...s.today,[key]:today}};
           }
         } catch {
           if (!current()) return;
+          affReceipt=null;
           affStatus.set(conv,'暫時無法核對，重新打開面板可再試');
           inst.setState({});
         }
@@ -2795,6 +2810,7 @@
     });
     W.onOwnerChange(()=>{
       affRevision++;
+      affReceipt=null;
       affVisible=false;
       clearTimeout(midnight);
       clearTimeout(affTimer);
@@ -2820,10 +2836,16 @@
 
     function withIds(list, before) {
       seq = Math.max(seq, inst.state.seq || 0);
-      const ids = new Map((before || []).filter(m=>m.srv && m.sid).map(m=>[m.sid, m.id]));
+      const ids = new Map(), pending = new Map();
+      for (const m of before || []) {
+        if (m.srv && m.sid) ids.set(m.sid,m.id);
+        else if (m.from==='me' && m.operationId) pending.set(m.operationId,m.id);
+      }
       return list.map(m=>{
         seen(m.sid);
-        return Object.assign({ id: ids.get(m.sid) ?? ++seq }, m);
+        const local = pending.get(m.operationId);
+        if (local !== undefined) pending.delete(m.operationId);
+        return Object.assign({ id: ids.get(m.sid) ?? local ?? ++seq }, m);
       });
     }
     function keepThread(key, th) {
@@ -2840,6 +2862,24 @@
       }
     }
 
+    // Track edits only while a history request can still return an older copy.
+    // Overlapping refresh, scroll and quote reads have distinct start/end times.
+    // Never insert an event absent from the requested page or another branch.
+    const historyReads = new WeakMap();
+    function beginHistoryRead(conv) {
+      let readers = historyReads.get(conv);
+      if (!readers) historyReads.set(conv, readers = new Set());
+      const edits = new Map();
+      readers.add(edits);
+      return {
+        map: row => mapMsg(edits.get(row.id) || row),
+        finish() {
+          readers.delete(edits);
+          edits.clear();
+          if (!readers.size) historyReads.delete(conv);
+        }
+      };
+    }
     var loadRound = 0, threadRound = Object.create(null);
     inst.__threadStatus = function (key) {
       const active = threadRound[key];
@@ -2849,9 +2889,10 @@
     function loadThread(key) {
       var conv = convOf[key];
       if (!conv) return Promise.resolve();
-      var token = threadRound[key] = {conv:conv,status:'',updates:new Map()};
+      var token = threadRound[key] = {conv:conv,status:''};
+      const read = beginHistoryRead(conv);
       function status(value) {
-        if (threadRound[key] !== token || convOf[key] !== conv) return;
+        if (threadRound[key] !== token || convOf[key] !== conv || token.status===value) return;
         token.status=value;
         if (inst.state.who === key && inst.state.view === 'chat') inst.setState({});
       }
@@ -2888,12 +2929,15 @@
         }
         // 重讀歷史期間，同一則訊息可能已經更新為完整文字、語音或撤回提示。
         // 用新事件覆蓋舊快照的同一列，不補回已被刪除或不在目前版本的內容。
-        var list = withIds(rows.map(m=>mapMsg(token.updates.get(m.id) || m)).filter(Boolean), live);
+        var list = withIds(rows.map(read.map).filter(Boolean), live);
         // 不用較早的歷史快照覆蓋等待期間收到的新訊息，也要留下可供重送的失敗訊息。
         var ids = new Set(list.map(function (m) { return m.sid; }));
-        var prior = new Set(had.map(function (m) { return m.id; }));
+        // A row pending at request start can be acknowledged before the
+        // older snapshot returns. It was never part of that snapshot.
+        const prior = new Set(had.filter(m=>m.srv || !m.operationId).map(m=>m.id));
+        const restored = new Set(list.filter(m=>m.operationId).map(m=>m.id));
         live.forEach(function (m) {
-          if (m.sid && ids.has(m.sid)) return;
+          if ((m.sid && ids.has(m.sid)) || (m.operationId && restored.has(m.id))) return;
           if (!prior.has(m.id) || unsaved(m)) list.push(m);
         });
         if (olderEnd) { olderEnd[conv.id] = false; olderCur[conv.id] = 0; }
@@ -2902,11 +2946,11 @@
         inst.setState({ threads: th, seq: Math.max(inst.state.seq || 0, seq + 1) });
       }).then(function () {
         clearTimeout(indicator);
-        token.updates = null;
+        read.finish();
         status('');
       },function (error) {
         clearTimeout(indicator);
-        token.updates = null;
+        read.finish();
         status('failed');
         throw error;
       });
@@ -2931,24 +2975,27 @@
       const list=inst.state.threads[key] || [];
       const have=new Set(list.map(m=>m.sid)), pages=[];
       if (have.has(sid)) return true;
-      let before=firstServer(list);
-      for (let i=0;before && i<(max || 30);i++) {
-        const path='/api/conversations/'+encodeURIComponent(conv.id)+'/messages?limit=100'+cursor(before.ts,before.sid);
-        const rows=await W.api(path);
-        if (!current() || !Array.isArray(rows) || !rows.length) return false;
-        pages.push(rows);
-        if (rows.some(m=>m.id===sid)) {
-          const live=inst.state.threads[key] || [];
-          const ids=new Set(live.map(m=>m.sid));
-          const older=pages.reverse().flat().filter(m=>!ids.has(m.id) && ids.add(m.id));
-          const added=withIds(older.map(mapMsg).filter(Boolean));
-          inst.setState({threads:{...inst.state.threads,[key]:added.concat(live)},seq:seq+1});
-          return added.some(m=>m.sid===sid) || ids.has(sid) && live.some(m=>m.sid===sid);
+      const read = beginHistoryRead(conv);
+      try {
+        let before=firstServer(list);
+        for (let i=0;before && i<(max || 30);i++) {
+          const path='/api/conversations/'+encodeURIComponent(conv.id)+'/messages?limit=100'+cursor(before.ts,before.sid);
+          const rows=await W.api(path);
+          if (!current() || !Array.isArray(rows) || !rows.length) return false;
+          pages.push(rows);
+          if (rows.some(m=>m.id===sid)) {
+            const live=inst.state.threads[key] || [];
+            const ids=new Set(live.map(m=>m.sid));
+            const older=pages.reverse().flat().filter(m=>!ids.has(m.id) && ids.add(m.id));
+            const added=withIds(older.map(read.map).filter(Boolean));
+            inst.setState({threads:{...inst.state.threads,[key]:added.concat(live)},seq:seq+1});
+            return added.some(m=>m.sid===sid) || ids.has(sid) && live.some(m=>m.sid===sid);
+          }
+          if (rows.length<100 || rows[0].id===before.sid) return false;
+          before={ts:rows[0].createdAt,sid:rows[0].id};
         }
-        if (rows.length<100 || rows[0].id===before.sid) return false;
-        before={ts:rows[0].createdAt,sid:rows[0].id};
-      }
-      return false;
+        return false;
+      } finally { read.finish(); }
     };
 
     // 往上翻再補（os/chat-scroll.js 快滑到頂時叫）：一次補一頁更早的，沒有更早的就記下來不再問。
@@ -2971,6 +3018,7 @@
         }
         return 0;
       }
+      const read = beginHistoryRead(conv);
       return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=' + OLDER_PAGE + cursor(oldest.ts, oldest.sid)).then(function (rows) {
         olderBusy[key] = false;
         if (convOf[key] !== conv || threadRound[key] !== round) return 0;
@@ -2979,10 +3027,12 @@
         var have = {}; cur().forEach(function (m) { if (m.sid) have[m.sid] = true; });
         var all = Array.isArray(rows) ? rows : [];
         rows = all.filter(function (m) { return m && !have[m.id]; });
-        if (!rows.length) { olderEnd[conv.id] = true; return 0; }
+        // A simultaneous quote jump may already have inserted this entire
+        // page. Only a short response proves there is no earlier history.
+        if (!rows.length) { if (all.length < OLDER_PAGE) olderEnd[conv.id] = true; return 0; }
         olderCur[conv.id] = { ts: Number(rows[0].createdAt), sid: rows[0].id };
         if (all.length < OLDER_PAGE) olderEnd[conv.id] = true;
-        var add = withIds(rows.map(mapMsg).filter(Boolean));
+        var add = withIds(rows.map(read.map).filter(Boolean));
         if (!add.length) return 0;
         if (hooks && hooks.before) { try { hooks.before(); } catch (e) { /* 略過 */ } }
         var th = Object.assign({}, inst.state.threads); th[key] = add.concat(cur());
@@ -2993,7 +3043,7 @@
         failed();
         if (hooks?.rejectOnError && inst.state.who === key && convOf[key] === conv && threadRound[key] === round) throw e;
         return 0;
-      });
+      }).finally(read.finish);
     };
     inst.__olderEnd = function (key) { var conv = convOf[key]; return !conv || !!olderEnd[conv.id]; };
     // 收回：只留最新 keep 則（翻過很多舊訊息之後，畫面上的元素不會一直留著拖慢打字和捲動）
@@ -3140,7 +3190,9 @@
       var rq = r && (r.sids || r.sid) ? { id: String(r.sid || (r.sids && r.sids[0]) || ''), sender: r.sender || '', text: String(r.full || r.text || ''), part: String(r.part || ''), kind: 'text', gone: '', n: r.sids ? r.sids.length : 1, all: [] } : null;
       // 悄悄話（chat-whisper.js）：寫好的那一句跟著這則送出，送出後就清掉
       var wh = inst.__whTake ? inst.__whTake(who) : '';
-      var added = inst.push(who, [wh ? { from: 'me', text: text, quote: r ? r.text : '', q: rq, wh: { t: wh, keep: false } } : { from: 'me', text: text, quote: r ? r.text : '', q: rq }]);
+      var outgoing = { from: 'me', text: text, quote: r ? r.text : '', q: rq, operationId: operationId };
+      if (wh) outgoing.wh = { t: wh, keep: false };
+      var added = inst.push(who, [outgoing]);
       var local = added && added[0];
       // 引用：把被引用那則的伺服器 id 一起送出，TA 才知道你回的是哪一句（重新整理後引用也還在）
       // 多重引用帶 quoteIds（最多 5 則）；只引用選取的一段帶 quoteText（後端會核對是不是原文的一部分）
@@ -3157,9 +3209,12 @@
         if (owner !== W.draftOwner()) return;
         if (!msg || !msg.id) throw new Error('沒有收到訊息編號');
         W.confirmMessage(operationId, owner);
-        refreshAff(who);
+        refreshAff(who,msg.id);
         seen(msg.id);
-        if (local) patchMsg(who, function (m) { return m.id === local.id; }, msg.meta && msg.meta.rejected ? { sid: msg.id, rejected: true } : { sid: msg.id });
+        // The event often arrives first. Do not rebuild an unchanged thread
+        // for the API acknowledgement of that same local operation.
+        if (local) patchMsg(who, m => m.id === local.id && (m.sid !== msg.id || !m.srv || (msg.meta?.rejected && !m.rejected)),
+          msg.meta?.rejected ? { sid: msg.id, srv: true, rejected: true } : { sid: msg.id, srv: true });
         if (msg.meta && msg.meta.rejected && inst.__blkRecheck) inst.__blkRecheck(who);
       }).catch(function (e) {
         if (owner !== W.draftOwner()) return;
@@ -3176,9 +3231,9 @@
         if (m.failOwner !== undefined && m.failOwner !== W.draftOwner()) return;
         if (!msg || !msg.id) throw new Error('未確認送達，請先核對對話');
         W.confirmMessage(m.failBody.operationId, m.failOwner);
-        refreshAff(who);
+        refreshAff(who,msg.id);
         seen(msg.id);
-        patchMsg(who, function (x) { return x.id === localId; }, { sid: msg.id, failed: false, failBody: null });
+        patchMsg(who, function (x) { return x.id === localId; }, { sid: msg.id, srv: true, failed: false, failBody: null });
       });
     };
     // 表情包：畫面照樣顯示圖片，同時把「傳了什麼表情」告訴後端，TA 會用自己的方式回應
@@ -3262,7 +3317,7 @@
       if (ev.type === 'message' && ev.message) {
         var m = ev.message, key = keyOfConv[m.conversationId];
         if (!key && inst.__inboxGroups?.some(g=>g.id===m.conversationId)) refreshGroups();
-        if (key && m.sender==='user') refreshAff(key);
+        if (key && m.sender==='user') refreshAff(key,m.id);
         if (!key || seenSid.has(m.id) || inst.state.threads[key]?.some(x=>x.sid===m.id)) return;
         var mm = mapMsg(m);
         seen(m.id);
@@ -3270,7 +3325,11 @@
         // 自己剛送的那則（事件比 API 回應先到）：對到畫面上那則，補上 sid 就好
         if (mm.from === 'me') {
           var th = (inst.state.threads[key] || []), dup = null, kind = m.kind;
-          for (var i = th.length - 1; i >= 0 && i >= th.length - 8; i--) {
+          // Identical strings can be separate sends. Use the operation ID
+          // across the whole thread; retain the heuristic for older events.
+          if (kind === 'text' && mm.operationId) {
+            dup = th.find(x=>x.from==='me' && !x.srv && !x.sidLock && x.operationId===mm.operationId);
+          } else for (var i = th.length - 1; i >= 0 && i >= th.length - 8; i--) {
             var x = th[i];
             if (x.from !== 'me' || x.srv || x.sidLock) continue;
             if (kind === 'sticker' ? x.type === 'stk' : mm.type === 'rp' || mm.type === 'tf' ? x.type === mm.type && +x.amt === +mm.amt : kind === 'image' ? !!x.upl : kind === 'voice' ? !!x.voice : (!x.sid && x.text === mm.text && !x.type)) { dup = x; break; }
@@ -3293,8 +3352,8 @@
       } else if (ev.type === 'message_update' && ev.message) {
         var key2 = keyOfConv[ev.message.conversationId];
         if (key2 && ev.message.sender==='user') refreshAff(key2);
-        const reading = threadRound[key2];
-        if (key2 && reading?.conv === convOf[key2]) reading.updates?.set(ev.message.id, ev.message);
+        const readers = key2 && historyReads.get(convOf[key2]);
+        if (readers) for (const edits of readers) edits.set(ev.message.id, ev.message);
         const stream = streams.get(ev.message.id);
         if (stream) {
           // A persisted intermediate chunk is followed by a scoped preview.
@@ -3580,29 +3639,59 @@
         listenMap(); openPending(); listenSync(); listenGo();
       }).catch(loadErr);
     }
-    startLoad();
+    const initialLoad = startLoad();
+    if (W.hold) W.hold(initialLoad);
   });
 
   // ============================================================
   // 聊天：微信風格（參考 LiquidUI 的單色玻璃）。設定 → 動效、靈動島與主畫面 可以關
   // ============================================================
-  W.adapt('Main', function () {
-    if (!LIVE) return;
+  if (LIVE && W.page === 'Main') prepareChatStyle();
+  function prepareChatStyle() {
+    function enabled(value) {
+      try { return (JSON.parse(value || '{}') || {}).wxui !== false; } catch (e) { return true; }
+    }
     var on = true;
-    try { on = (JSON.parse(localStorage.getItem('warmth.fx') || '{}') || {}).wxui !== false; } catch (e) { on = true; }
+    try { on = enabled(localStorage.getItem('warmth.fx')); } catch (e) { /* 使用預設風格 */ }
     window.addEventListener('storage', function (e) {
-      if (e.key !== 'warmth.fx') return;
-      var now = true;
-      try { now = (JSON.parse(e.newValue || '{}') || {}).wxui !== false; } catch (er) { now = true; }
-      if (now !== on) location.reload();
+      if (e.key === 'warmth.fx' && enabled(e.newValue) !== on) location.reload();
     });
     if (!on || document.getElementById('wx-css')) return;
-    var l = document.createElement('link'); l.id = 'wx-css'; l.rel = 'stylesheet'; l.href = 'wx.css'; document.head.appendChild(l);
-    var l2 = document.createElement('link'); l2.id = 'wxl-css'; l2.rel = 'stylesheet'; l2.href = 'wx-liquid.css'; document.head.appendChild(l2);
-    // 主題庫、Liquid UI 先到（消息列表一開始就是選好的樣子），再蓋微信風格；等它蓋好畫面再顯示，原本的列表不會先閃一下
-    var ready = loadScript('wx-themes.js').then(function () { return loadScript('wx-liquid.js'); }).then(function () { return loadScript('wx-manage.js'); }).then(function () { return loadScript('link-api.js'); }).then(function () { return loadScript('friends.js'); }).then(function () { return loadScript('wx.js'); }).then(function () { return new Promise(function (res) { setTimeout(res, 0); }); });
-    if (W.hold) W.hold(ready);
-  });
+    // 解析主畫面時就平行下載。相依腳本保留執行順序，介面本身等樣式就緒才掛上。
+    var scripts = ['wx-themes.js', 'wx-liquid.js', 'wx-manage.js'].map(function (src) {
+      return loadScript(src, true);
+    });
+    // 好友資料層先於收件匣掛載。缺少選用的好友模組時，仍可開啟本機角色聊天。
+    var friendsReady = Promise.all(['link-api.js', 'friends.js'].map(function (src) {
+      return loadScript(src, true);
+    }));
+    var styles = [['wx-css', 'wx.css'], ['wxl-css', 'wx-liquid.css']];
+    function preload(src, type) {
+      var link = document.createElement('link');
+      link.rel = 'preload'; link.as = type; link.href = src;
+      document.head.appendChild(link);
+    }
+    preload('wx.js', 'script');
+    styles.forEach(function (pair) { preload(pair[1], 'style'); });
+    W.adapt('Main', function () {
+      // 沿用原本的樣式優先順序。資源失敗時保留可以操作的基礎介面。
+      var css = styles.map(function (pair) {
+        return new Promise(function (resolve) {
+          var link = document.createElement('link');
+          link.id = pair[0]; link.rel = 'stylesheet'; link.href = pair[1];
+          link.onload = function () { resolve(true); };
+          link.onerror = function () { resolve(false); };
+          document.head.appendChild(link);
+        });
+      });
+      var ready = Promise.all([Promise.all(scripts.concat(css)), friendsReady]).then(function ([ok]) {
+        if (ok.every(Boolean)) return loadScript('wx.js');
+      }).then(function () {
+        return new Promise(function (resolve) { setTimeout(resolve, 0); });
+      });
+      if (W.hold) W.hold(ready);
+    });
+  }
 
   // ============================================================
   // 聊天室加強（chat-plus.js）：照片（看圖、讀字）、語音訊息播放、按住說話、紅包打開動畫與封面、轉帳、AI 的卡片

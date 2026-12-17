@@ -70,10 +70,36 @@ export async function verifyAffection(page,frame,openMain,baseline) {
   await enter(3);
   await waitFor(0,0);
   // Use the real composer and on-device API. The local fixture cannot reach an external model.
-  await frame.evaluate(()=>WOS.instance().send('測試一'));
+  // Hold the response past the event. Once the event's count has arrived,
+  // an acknowledgement of that same ID must not scan the message history again.
+  await frame.evaluate(()=>{
+    const api=WOS.api,gate=Promise.withResolvers();
+    window.releaseAck=gate.resolve;
+    window.finishScan=()=>{ WOS.api=api; return receiptReads; };
+    window.receiptReads=0;
+    window.ackDone=false;
+    WOS.api=async function(url,opts){
+      if(url.startsWith('/api/conversations/room_3/days?view=affection'))receiptReads++;
+      const response=await api.call(this,url,opts);
+      if(url==='/api/conversations/room_3/messages' && opts?.body?.text==='測試一'){
+        await gate.promise;
+        setTimeout(()=>{window.ackDone=true;},0);
+      }
+      return response;
+    };
+    WOS.instance().send('測試一');
+  });
   await waitFor(1,1);
+  await frame.evaluate(()=>releaseAck());
+  await frame.waitForFunction(()=>ackDone);
+  const scans=await frame.evaluate(()=>new Promise(r=>setTimeout(()=>r(finishScan()),0)));
+  assert.equal(scans,1);
   await frame.evaluate(()=>WOS.instance().send('測試二'));
   await waitFor(1,2);
+  await panel();
+  await frame.waitForFunction(()=>Array.from(document.querySelectorAll('#sidep b')).some(b=>
+    b.textContent.trim()==='2' && /今天已[發发]/.test(b.parentElement.textContent)));
+  await close();
   const resp=await frame.evaluate(async()=>{
     const url='/api/conversations/room_3/messages';
     const body={text:'一次測試',operationId:'affection_test_0001'};

@@ -216,6 +216,13 @@ async function run() {
   await fr.click('.cr-done [data-act="cset"]'); await hubReady(fr);
   await fr.click('[data-act="cs-chat"]');
   const mf = await waitFrame(p, 'Main.dc.html'); await sleep(2500);
+  const checkAge=async label=>ok(await mf.evaluate(()=>{
+    const rows=Array.from(document.getElementById('msglist').children);
+    return rows.length>5 && rows.every((el,i)=>{
+      const left=rows.length-i;
+      return el.getAttribute('data-chat-age')===(left>5?'older':left===5?'fifth':null);
+    });
+  }),label);
   const cid = await convId(p), ch = await byName(p, '小雪');
   const N = 340;
   const seeded = await p.evaluate(async ([cid, chId, N]) => { let n = 0; const L = ['好', '嗯嗯，我也這麼覺得', '今天下班路上看到一隻橘貓趴在機車坐墊上曬太陽，整個攤成一片，路過的人都在拍牠。', '晚餐想吃什麼？', '那家店的布丁真的很好吃，下次帶你去，不過要早點到，不然會賣完。'];
@@ -226,6 +233,7 @@ async function run() {
   // ---- 打開：只裝最新 60 則，釘在最新 ----
   let s = await listInfo(mf);
   eq(s.n, 60, '打開 340 則的對話，只裝最新 60 則');
+  await checkAge('首次開啟只標示前段歷史，保留最新五列動畫');
   ok(s.gap <= 2 && s.stick, '釘在最新一則', s);
   let t = await texts(mf);
   ok(/^第340則/.test(t[t.length - 1]) && /^第281則/.test(t[0]), '裝的是最新的那 60 則（第 281～340 則）', [t[0], t[t.length - 1]]);
@@ -273,6 +281,7 @@ async function run() {
   ok(skip.virtual>150 && skip.mounted<110 && skip.virtual+skip.mounted===skip.all,'離屏氣泡和媒體已卸載，所有列仍可定位',skip);
   ok(skip.all>250 && skip.active>0 && skip.active<skip.all/2, '離屏訊息由瀏覽器跳過渲染',skip);
   ok(skip.height===skip.fullHeight && skip.after===skip.height && skip.shift<2,'切換離屏渲染時列表等高且不跳位',skip);
+  await checkAge('翻到最早一則後動畫範圍仍正確');
   ok(await mf.evaluate(() => { const I = WOS.instance(); return I.__olderEnd(I.state.who); }), '已經到第一則：記下來不再問');
   const fetched = await mf.evaluate(() => performance.getEntriesByType('resource').filter((e) => /\/messages\?limit=\d+&before=/.test(e.name)).length);
   await p.mouse.wheel(0, 300); await sleep(200); await p.mouse.wheel(0, -900); await sleep(900);
@@ -379,6 +388,7 @@ async function run() {
   await mf.evaluate(()=>document.querySelector('.yw-newmsg:not(.yw-read-again)')?.click());
   for(let i=0;i<40;i++){await sleep(200);s=await listInfo(mf);if(s.n<=62 && s.stick && s.gap<=2)break;}
   ok(s.n<=62 && s.stick && s.gap<=2,'回到最新後收起歷史並清除閱讀位置',s);
+  await checkAge('收起歷史後動畫範圍仍正確');
   await mf.evaluate(()=>WOS.instance().setState({view:'inbox'}));
   await mf.waitForFunction(()=>WOS.instance().state.view==='inbox');
   await mf.evaluate(()=>{const i=WOS.instance();i.openChat(i.state.who);});

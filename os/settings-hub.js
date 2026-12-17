@@ -28,7 +28,7 @@
     length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
     widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion', initpolicy: 'companion', sendkey: 'companion', voicebars: 'companion', chathud: 'companion', chattools: 'companion',
     identity: 'account', security: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', sing: 'service', ai: 'service', mcp: 'service', diag: 'service',
-    install: 'device', device: 'device', backup: 'device', restore: 'device', perf: 'help', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
+    install: 'device', device: 'device', localdraft: 'device', recovery: 'device', backup: 'device', restore: 'device', perf: 'help', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
   var BY_TEXT = [
     [/裝扮空間|装扮空间|流暢優先|流畅优先/, 'look'],
     [/訊息通知|通知預覽|深夜勿擾|來電鈴聲|主動訊息|主动消息|主动讯息|聲音與通話|声音与通话|App 配樂|App 配乐/, 'notify'],
@@ -363,15 +363,42 @@
           const hint = draftRow.querySelector('.rs');
           try {
             let enabled = W.localDrafts();
+            let dormant = enabled === false && W.dormantDrafts?.();
+            if (toggle && dormant) {
+              W.openRecovery?.();
+              return;
+            }
             if (toggle && enabled !== null) {
+              const owner = W.draftOwner();
               if (!confirm(enabled ? '關閉並清除此帳號的本機草稿、待存書籤與匯入進度？目前分頁的文字仍保留。' : '之後編輯的私聊與群聊草稿（含上一版）、送出結果待核對的文字、待存的劇情書籤與角色卡、DeepSeek 匯入進度會以明文保留在此瀏覽器，登出後仍保留。匯入進度不含角色卡或聊天原文。共用裝置請勿開啟。')) return;
+              if (owner !== W.draftOwner() || enabled !== W.localDrafts()) return paintDraft(false);
               enabled = W.localDrafts(!enabled);
+              dormant = enabled === false && W.dormantDrafts?.();
             }
             draftRow.setAttribute('aria-pressed', String(!!enabled));
-            hint.textContent = enabled === null ? '登入後可啟用' : enabled ? '已開啟 · 僅本機，不同步至雲端' : '已關閉 · 只保留在目前分頁';
-          } catch { hint.textContent = '無法更新，請檢查瀏覽器儲存權限'; }
+            hint.textContent = enabled === null ? '登入後可啟用' : enabled ? '已開啟 · 僅本機，不同步至雲端' :
+              dormant ? '已關閉 · 有 ' + dormant.count + ' 筆舊紀錄，點此核對' : '已關閉 · 只保留在目前分頁';
+            return !!dormant;
+          } catch {
+            // Removing the flag may succeed before clearing all records.
+            // Reflect the actual permission and make the remaining keys discoverable.
+            if (toggle && paintDraft(false)) return;
+            if (!toggle) draftRow.removeAttribute('aria-pressed');
+            hint.textContent = '無法更新，請檢查瀏覽器儲存權限';
+          }
         };
         draftRow.onclick = () => paintDraft(true);
+        let queued = false;
+        window.addEventListener('storage', e => {
+          if (!e.key || e.key === 'yowen_session' || (e.key.startsWith('yw.localDraft.') && e.key.endsWith('.enabled'))) {
+            paintDraft(false);
+          } else if (!queued && e.key.startsWith('yw.localDraft.') && draftRow.getAttribute('aria-pressed') === 'false') {
+            // A peer may be clearing many keys after revoking permission.
+            queued = true;
+            requestAnimationFrame(() => { queued = false; paintDraft(false); });
+          }
+        });
+        document.addEventListener('wos:draftchange', () => paintDraft(false));
         document.addEventListener('wos:shown', () => paintDraft(false));
         paintDraft(false);
       }

@@ -249,9 +249,11 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
 .tgl{flex:1;min-width:0;display:flex;flex-direction:column}.tgl b{font-size:14.5px;font-weight:600}.tgl small{font-size:11.5px;line-height:16px;color:var(--c-ink-3, #8C9BC2)}
 .tgv{flex:none;font-size:13.5px;color:var(--c-ink-2, #AEBCDC);font-variant-numeric:tabular-nums}
 .tgc{flex:none;color:var(--c-ink-3, #8C9BC2)}
+  .cr-send { touch-action: manipulation; }
+  @media (prefers-reduced-motion:no-preference) { .wos-press .cr-send:active { scale:.96; } }
 </style>
 </helmet>
-<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: var(--c-ink, #EAF1FF); background: radial-gradient(80% 45% at 15% 0%, rgba(74,112,255,.3), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(64,196,255,.14), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(126,96,255,.22), transparent 70%), linear-gradient(180deg, #0A1330 0%, #070D1F 55%, #050916 100%)">
+<div data-wos-root="Main" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: var(--c-ink, #EAF1FF); background: radial-gradient(80% 45% at 15% 0%, rgba(74,112,255,.3), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(64,196,255,.14), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(126,96,255,.22), transparent 70%), linear-gradient(180deg, #0A1330 0%, #070D1F 55%, #050916 100%)">
   <svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs><linearGradient id="affG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9FCF"></stop><stop offset="1" stop-color="#9D8CFF"></stop></linearGradient></defs></svg>
 
   <div style="position: absolute; inset: 0; transform: {{ib.t}}; transition: transform .5s cubic-bezier(.2,.9,.2,1)">
@@ -274,7 +276,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         <button sc-camel-on-click="{{newChar}}" style="flex: none; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12.5px; color: var(--c-ink-2, #AEBCDC)">
           <span style="width: 60px; height: 60px; border-radius: 30px; box-sizing: border-box; border: 1.5px dashed var(--c-line-2, rgba(190,215,255,.35)); display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 300; color: var(--c-ink-2, #AEBCDC)">+</span>新角色
         </button>
-        <sc-for list="{{stories}}" as="c" hint-placeholder-count="3">
+        <sc-for list="{{stories}}" as="c" hint-placeholder-count="3" memo>
           <button sc-camel-on-click="{{c.open}}" aria-label="{{c.aria}}" style="flex: none; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12.5px; color: var(--c-ink, #DCE4FF)">
             <span style="position: relative; width: 60px; height: 60px">
               <span style="position: absolute; inset: -3px; border-radius: 50%; border: {{c.ringB}}; box-sizing: border-box"></span>
@@ -288,7 +290,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         </sc-for>
       </div>
       <div class="gc" style="margin-top: 16px; padding: 4px 0; border-radius: 26px; overflow: hidden">
-        <sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="3" memo>
           <button sc-camel-on-click="{{r.open}}" aria-label="{{r.aria}}" style="width: 100%; display: flex; align-items: center; gap: 13px; padding: 12px 16px; text-align: left; box-sizing: border-box">
             <span style="position: relative; width: 54px; height: 54px; flex: none">
               <span style="position: absolute; inset: -3px; border-radius: 50%; border: {{r.ringB}}; box-sizing: border-box"></span>
@@ -379,7 +381,8 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
               <sc-if value="{{m.xeCont}}" hint-placeholder-val="{{false}}"><button type="button" class="xe-btn {{m.xeContP}}" data-xe="continue" data-xid="{{m.xid}}" disabled="{{m.xeBusy}}">{{m.xeContT}}</button></sc-if>
               <sc-if value="{{m.xeRetry}}" hint-placeholder-val="{{true}}"><button type="button" class="xe-btn {{m.xeRetryP}}" data-xe="retry" data-xid="{{m.xid}}" disabled="{{m.xeBusy}}">{{m.xeRetryT}}</button></sc-if>
               <sc-if value="{{m.xeChat}}" hint-placeholder-val="{{false}}"><button type="button" class="xe-btn {{m.xeChatP}}" data-xe="chat" data-xid="{{m.xid}}">聊天設定</button></sc-if>
-              <sc-if value="{{m.xeQuota}}" hint-placeholder-val="{{false}}"><button type="button" class="xe-btn {{m.xeQuotaP}}" data-xe="quota" data-xid="{{m.xid}}">查看額度</button></sc-if>
+              <sc-if value="{{m.xeLedger}}" hint-placeholder-val="{{false}}"><button type="button" class="xe-btn {{m.xeLedgerP}}" data-xe="ledger" data-xid="{{m.xid}}">{{m.xeLedgerT}}</button></sc-if>
+              <sc-if value="{{m.xeQuota}}" hint-placeholder-val="{{false}}"><button type="button" class="xe-btn {{m.xeQuotaP}}" data-xe="quota" data-xid="{{m.xid}}">{{m.xeQuotaT}}</button></sc-if>
               <sc-if value="{{m.xeTopup}}" hint-placeholder-val="{{false}}"><button type="button" class="xe-btn {{m.xeTopupP}}" data-xe="topup" data-xid="{{m.xid}}">去充值</button></sc-if>
               <sc-if value="{{m.xeLogin}}" hint-placeholder-val="{{false}}"><button type="button" class="xe-btn {{m.xeLoginP}}" data-xe="login" data-xid="{{m.xid}}">登入</button></sc-if>
               <sc-if value="{{m.xeSet}}" hint-placeholder-val="{{true}}"><button type="button" class="xe-btn {{m.xeSetP}}" data-xe="settings" data-xid="{{m.xid}}">去設定</button></sc-if>
@@ -426,7 +429,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         </sc-if>
         <sc-if value="{{m.theirs}}" hint-placeholder-val="{{true}}">
           <div class="in cr-row cr-their {{m.csG}}" style="display: flex; align-items: flex-end; gap: 8px; margin-top: {{m.mt}}; max-width: 84%">
-            <span class="sf cr-av" style="position: relative; width: 30px; height: 30px; flex: none; border-radius: {{dz.avR}}; background: {{npc.bg}}; color: {{npc.ink}}; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700; opacity: {{m.avatarOp}}; transition: background .5s">{{npc.mark}}<span aria-hidden="true" style="position: absolute; inset: -3px; border-radius: 50%; box-sizing: border-box; pointer-events: none; display: {{dz.n.frOn}}; background: {{dz.n.frBg}}; border: {{dz.n.frBd}}; box-shadow: {{dz.n.frSh}}; -webkit-mask: {{dz.n.frMask}}; mask: {{dz.n.frMask}}"></span><svg aria-hidden="true" sc-camel-view-box="0 0 100 100" style="position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; overflow: visible; pointer-events: none; display: {{dz.n.dOn}}"><path sc-camel-d="{{dz.n.p1}}" fill="{{dz.n.f1}}" stroke="{{dz.n.s1}}" stroke-width="{{dz.n.w1}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p2}}" fill="{{dz.n.f2}}" stroke="{{dz.n.s2}}" stroke-width="{{dz.n.w2}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p3}}" fill="{{dz.n.f3}}" stroke="{{dz.n.s3}}" stroke-width="{{dz.n.w3}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p4}}" fill="{{dz.n.f4}}" stroke="{{dz.n.s4}}" stroke-width="{{dz.n.w4}}" stroke-linejoin="round" stroke-linecap="round"></path></svg></span>
+            <span class="sf cr-av" style="position: relative; width: 30px; height: 30px; flex: none; border-radius: {{dz.avR}}; background: {{npc.bg}}; color: {{npc.ink}}; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700; opacity: {{m.avatarOp}}; transition: background .5s">{{npc.mark}}<span aria-hidden="true" style="position: absolute; inset: -3px; border-radius: 50%; box-sizing: border-box; pointer-events: none; display: {{dz.n.frOn}}; background: {{dz.n.frBg}}; border: {{dz.n.frBd}}; box-shadow: {{dz.n.frSh}}; -webkit-mask: {{dz.n.frMask}}; mask: {{dz.n.frMask}}"></span><sc-if value="{{dz.n.decorated}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" sc-camel-view-box="0 0 100 100" style="position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; overflow: visible; pointer-events: none; display: {{dz.n.dOn}}"><path sc-camel-d="{{dz.n.p1}}" fill="{{dz.n.f1}}" stroke="{{dz.n.s1}}" stroke-width="{{dz.n.w1}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p2}}" fill="{{dz.n.f2}}" stroke="{{dz.n.s2}}" stroke-width="{{dz.n.w2}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p3}}" fill="{{dz.n.f3}}" stroke="{{dz.n.s3}}" stroke-width="{{dz.n.w3}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p4}}" fill="{{dz.n.f4}}" stroke="{{dz.n.s4}}" stroke-width="{{dz.n.w4}}" stroke-linejoin="round" stroke-linecap="round"></path></svg></sc-if></span>
             <span class="cr-col" style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0"><span class="cr-hd"><b class="cr-name">{{m.csName}}</b><span class="cr-ht">{{m.time}}</span></span>
               <sc-if value="{{m.isStk}}" hint-placeholder-val="{{false}}"><button class="stkm" sc-camel-on-click="{{m.stkTap}}" aria-label="{{m.stkAria}}" style="width: {{m.stkW}}px; height: {{m.stkH}}px"><img sc-camel-src="{{m.stkUrl}}" alt="" width="{{m.stkW}}" height="{{m.stkH}}" loading="lazy" decoding="async"></button></sc-if>
               <sc-if value="{{m.xPic}}" hint-placeholder-val="{{false}}"><button class="xp-pic" data-xmid="{{m.xid}}" aria-label="{{m.xPicAria}}" style="width: {{m.xPicW}}px; height: {{m.xPicH}}px; background: {{m.xPicBg}}"><sc-if value="{{m.xPicCapOn}}" hint-placeholder-val="{{false}}"><span class="xp-cap">{{m.xPicCap}}</span></sc-if></button></sc-if>
@@ -463,7 +466,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
             <sc-if value="{{m.xMetaOn}}" hint-placeholder-val="{{false}}"><span class="xp-meta {{m.xMetaCls}}" data-xmid="{{m.xid}}">{{m.xMeta}}</span></sc-if>
             <span class="cr-meta" data-st="{{m.csSt}}" style="font-size: 10.5px; letter-spacing: .04em; color: {{t.muted}}; padding-right: 4px"><span class="cr-rd">{{m.csRd}}</span><span class="cr-t">{{m.time}}</span><i class="cr-tick" aria-hidden="true"></i></span>
             </span>
-            <span class="cr-av cr-meav" style="position: relative; width: 30px; height: 30px; flex: none; display: {{m.meAv}}; opacity: {{m.avatarOp}}"><span style="position: absolute; inset: 0; border-radius: {{dz.avR}}; background: {{dz.meBg}}; color: {{dz.meInk}}; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; box-shadow: inset 0 0 0 1px var(--c-fill-3, rgba(255,255,255,.3))">{{dz.meMark}}</span><span aria-hidden="true" style="position: absolute; inset: -3px; border-radius: 50%; box-sizing: border-box; pointer-events: none; display: {{dz.m.frOn}}; background: {{dz.m.frBg}}; border: {{dz.m.frBd}}; box-shadow: {{dz.m.frSh}}; -webkit-mask: {{dz.m.frMask}}; mask: {{dz.m.frMask}}"></span><svg aria-hidden="true" sc-camel-view-box="0 0 100 100" style="position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; overflow: visible; pointer-events: none; display: {{dz.m.dOn}}"><path sc-camel-d="{{dz.m.p1}}" fill="{{dz.m.f1}}" stroke="{{dz.m.s1}}" stroke-width="{{dz.m.w1}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.m.p2}}" fill="{{dz.m.f2}}" stroke="{{dz.m.s2}}" stroke-width="{{dz.m.w2}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.m.p3}}" fill="{{dz.m.f3}}" stroke="{{dz.m.s3}}" stroke-width="{{dz.m.w3}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.m.p4}}" fill="{{dz.m.f4}}" stroke="{{dz.m.s4}}" stroke-width="{{dz.m.w4}}" stroke-linejoin="round" stroke-linecap="round"></path></svg></span>
+            <span class="cr-av cr-meav" style="position: relative; width: 30px; height: 30px; flex: none; display: {{m.meAv}}; opacity: {{m.avatarOp}}"><span style="position: absolute; inset: 0; border-radius: {{dz.avR}}; background: {{dz.meBg}}; color: {{dz.meInk}}; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; box-shadow: inset 0 0 0 1px var(--c-fill-3, rgba(255,255,255,.3))">{{dz.meMark}}</span><span aria-hidden="true" style="position: absolute; inset: -3px; border-radius: 50%; box-sizing: border-box; pointer-events: none; display: {{dz.m.frOn}}; background: {{dz.m.frBg}}; border: {{dz.m.frBd}}; box-shadow: {{dz.m.frSh}}; -webkit-mask: {{dz.m.frMask}}; mask: {{dz.m.frMask}}"></span><sc-if value="{{dz.m.decorated}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" sc-camel-view-box="0 0 100 100" style="position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; overflow: visible; pointer-events: none; display: {{dz.m.dOn}}"><path sc-camel-d="{{dz.m.p1}}" fill="{{dz.m.f1}}" stroke="{{dz.m.s1}}" stroke-width="{{dz.m.w1}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.m.p2}}" fill="{{dz.m.f2}}" stroke="{{dz.m.s2}}" stroke-width="{{dz.m.w2}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.m.p3}}" fill="{{dz.m.f3}}" stroke="{{dz.m.s3}}" stroke-width="{{dz.m.w3}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.m.p4}}" fill="{{dz.m.f4}}" stroke="{{dz.m.s4}}" stroke-width="{{dz.m.w4}}" stroke-linejoin="round" stroke-linecap="round"></path></svg></sc-if></span>
           </div>
         </sc-if>
         <sc-if value="{{m.isInv}}" hint-placeholder-val="{{false}}">
@@ -502,7 +505,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
       </sc-for>
       <sc-if value="{{typing}}" hint-placeholder-val="{{false}}">
         <div class="in cr-row cr-their cr-typing g-first g-last" style="display: flex; align-items: flex-end; gap: 8px; margin-top: 12px">
-          <span class="sf cr-av" style="position: relative; width: 30px; height: 30px; border-radius: {{dz.avR}}; background: {{npc.bg}}; color: {{npc.ink}}; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700">{{npc.mark}}<span aria-hidden="true" style="position: absolute; inset: -3px; border-radius: 50%; box-sizing: border-box; pointer-events: none; display: {{dz.n.frOn}}; background: {{dz.n.frBg}}; border: {{dz.n.frBd}}; box-shadow: {{dz.n.frSh}}; -webkit-mask: {{dz.n.frMask}}; mask: {{dz.n.frMask}}"></span><svg aria-hidden="true" sc-camel-view-box="0 0 100 100" style="position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; overflow: visible; pointer-events: none; display: {{dz.n.dOn}}"><path sc-camel-d="{{dz.n.p1}}" fill="{{dz.n.f1}}" stroke="{{dz.n.s1}}" stroke-width="{{dz.n.w1}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p2}}" fill="{{dz.n.f2}}" stroke="{{dz.n.s2}}" stroke-width="{{dz.n.w2}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p3}}" fill="{{dz.n.f3}}" stroke="{{dz.n.s3}}" stroke-width="{{dz.n.w3}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p4}}" fill="{{dz.n.f4}}" stroke="{{dz.n.s4}}" stroke-width="{{dz.n.w4}}" stroke-linejoin="round" stroke-linecap="round"></path></svg></span>
+          <span class="sf cr-av" style="position: relative; width: 30px; height: 30px; border-radius: {{dz.avR}}; background: {{npc.bg}}; color: {{npc.ink}}; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700">{{npc.mark}}<span aria-hidden="true" style="position: absolute; inset: -3px; border-radius: 50%; box-sizing: border-box; pointer-events: none; display: {{dz.n.frOn}}; background: {{dz.n.frBg}}; border: {{dz.n.frBd}}; box-shadow: {{dz.n.frSh}}; -webkit-mask: {{dz.n.frMask}}; mask: {{dz.n.frMask}}"></span><sc-if value="{{dz.n.decorated}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" sc-camel-view-box="0 0 100 100" style="position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; overflow: visible; pointer-events: none; display: {{dz.n.dOn}}"><path sc-camel-d="{{dz.n.p1}}" fill="{{dz.n.f1}}" stroke="{{dz.n.s1}}" stroke-width="{{dz.n.w1}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p2}}" fill="{{dz.n.f2}}" stroke="{{dz.n.s2}}" stroke-width="{{dz.n.w2}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p3}}" fill="{{dz.n.f3}}" stroke="{{dz.n.s3}}" stroke-width="{{dz.n.w3}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p4}}" fill="{{dz.n.f4}}" stroke="{{dz.n.s4}}" stroke-width="{{dz.n.w4}}" stroke-linejoin="round" stroke-linecap="round"></path></svg></sc-if></span>
           <span class="cr-tybub" role="img" aria-label="對方輸入中" style="display: flex; gap: 5px; align-items: center; height: 40px; padding: 0 15px; border-radius: 20px; background: {{t.theirs}}; color: {{t.theirsText}}; box-shadow: {{t.theirsSh}}"><span class="d1" style="width: 6px; height: 6px; border-radius: 3px; background: currentColor"></span><span class="d2" style="width: 6px; height: 6px; border-radius: 3px; background: currentColor"></span><span class="d3" style="width: 6px; height: 6px; border-radius: 3px; background: currentColor"></span></span>
         </div>
       </sc-if>
@@ -532,7 +535,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         <button class="stkbtn emobtn" data-emo="toggle" aria-label="{{emo.btnAria}}" aria-pressed="{{emo.onS}}" style="color: {{t.text}}"><svg aria-hidden="true" width="23" height="23" sc-camel-view-box="0 0 24 24" fill="currentColor"><path d="M12 2.6A9.4 9.4 0 1 0 21.4 12 9.41 9.41 0 0 0 12 2.6zm-3.3 6a1.35 1.35 0 1 1-1.35 1.35A1.35 1.35 0 0 1 8.7 8.6zm6.6 0a1.35 1.35 0 1 1-1.35 1.35A1.35 1.35 0 0 1 15.3 8.6zM12 17.6a5.6 5.6 0 0 1-4.72-2.58.9.9 0 0 1 1.51-.98A3.8 3.8 0 0 0 12 15.8a3.8 3.8 0 0 0 3.21-1.76.9.9 0 1 1 1.51.98A5.6 5.6 0 0 1 12 17.6z"></path></svg></button>
         <button class="stkbtn" aria-label="{{stkp.btnAria}}" aria-pressed="{{stkp.onS}}" sc-camel-on-click="{{stkToggle}}" style="color: {{t.text}}"><svg aria-hidden="true" width="23" height="23" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{stkp.ic}}"></path></svg></button>
         <sc-if value="{{xmic.on}}" hint-placeholder-val="{{false}}"><button class="xp-mic" type="button" aria-label="按住說話，鬆開送出（點一下也可以）" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: {{t.sendBg}}; color: {{t.sendInk}}; display: flex; align-items: center; justify-content: center; box-shadow: {{t.sendSh}}"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24"><path d="M12 3.5a3 3 0 0 0-3 3v5.5a3 3 0 0 0 6 0V6.5a3 3 0 0 0-3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"></path></svg></button></sc-if>
-        <button class="cr-send" aria-label="傳送" sc-camel-on-click="{{send}}" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: {{t.sendBg}}; color: {{t.sendInk}}; display: flex; align-items: center; justify-content: center; opacity: {{sendOp}}; transform: {{sendT}}; box-shadow: {{t.sendSh}}; display: {{xmic.sendD}}"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
+        <button class="cr-send" data-no-press="true" aria-label="傳送" sc-camel-on-click="{{send}}" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: {{t.sendBg}}; color: {{t.sendInk}}; display: flex; align-items: center; justify-content: center; opacity: {{sendOp}}; transform: {{sendT}}; box-shadow: {{t.sendSh}}; display: {{xmic.sendD}}"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
       </div>
       <sc-if value="{{emo.on}}" hint-placeholder-val="{{false}}"><div class="emop" role="region" aria-label="表情" style="background: {{t.bar}}; color: {{t.text}}; box-shadow: inset 0 0 0 1px {{t.line}}, 0 14px 30px -18px rgba(0,0,0,.6)">
         <div class="emot ns" role="tablist" aria-label="表情分類"><sc-for list="{{emo.tabs}}" as="et" hint-placeholder-count="8"><button role="tab" aria-selected="{{et.on}}" data-emo="tab" data-k="{{et.k}}">{{et.n}}</button></sc-for></div>
@@ -560,6 +563,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
   </div>
 
   <div id="sidep" role="dialog" aria-label="{{npc.name}} 的心情與好感" sc-camel-on-wheel="{{pwh}}" sc-camel-on-pointer-down="{{ppd}}" sc-camel-on-pointer-move="{{ppm}}" sc-camel-on-pointer-up="{{ppu}}" sc-camel-on-pointer-cancel="{{ppu}}" style="position: absolute; inset: 0; overflow: hidden; touch-action: pan-y; background: radial-gradient(80% 40% at 80% 0%, rgba(255,140,190,.18), transparent 70%), radial-gradient(80% 45% at 10% 20%, rgba(74,112,255,.26), transparent 70%), linear-gradient(180deg, #0B1434 0%, #070D1F 55%, #050916 100%); transform: translateX({{sp.x}}px); visibility: {{sp.vis}}; transition: {{sp.tr}}; box-shadow: -24px 0 50px rgba(0,0,0,.5)">
+    <sc-if value="{{panels.side}}" hint-placeholder-val="{{false}}">
     <svg aria-hidden="true" width="390" height="844" style="position: absolute; left: 0; top: 0; pointer-events: none"><path sc-camel-d="{{stars}}" fill="#FFFFFF" opacity=".4"></path></svg>
     <div class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 14px 16px 30px; box-sizing: border-box">
       <div style="display: flex; align-items: center; gap: 12px">
@@ -630,7 +634,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         <div style="display: flex; align-items: baseline; justify-content: space-between"><b style="font-size: 15px">{{cal.title}}</b><span style="font-size: 11.5px; color: var(--c-ink-3, #7889B0)">● {{md.him}}　○ 你</span></div>
         <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 10px; text-align: center; font-size: 11px; color: var(--c-ink-3, #7889B0)"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
         <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 4px; margin-top: 6px">
-          <sc-for list="{{cal.cells}}" as="d" hint-placeholder-count="35">
+          <sc-for list="{{cal.cells}}" as="d" hint-placeholder-count="35" memo>
             <sc-if value="{{d.blank}}" hint-placeholder-val="{{false}}"><span></span></sc-if>
             <sc-if value="{{d.day}}" hint-placeholder-val="{{true}}">
               <button class="mn-day" sc-camel-on-click="{{d.pick}}" aria-label="{{d.aria}}" aria-pressed="{{d.on}}" style="height: 40px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: {{d.bg}}; box-shadow: {{d.ring}}; font-size: 12.5px; font-weight: {{d.fw}}; color: {{d.ink}}">
@@ -648,6 +652,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
       </div>
       <div style="margin-top: 14px; text-align: center; font-size: 11.5px; color: var(--c-ink-3, #4E5F86)">往右滑回到聊天</div>
     </div>
+    </sc-if>
   </div>
 
   <button sc-camel-on-click="{{expand}}" aria-label="回到通話" style="position: absolute; z-index: 6; right: 14px; top: {{pill.y}}px; height: 48px; padding: 0 16px 0 6px; border-radius: 24px; background: #2FB36E; color: #FFFFFF; display: flex; align-items: center; gap: 8px; box-shadow: 0 10px 24px rgba(47,179,110,.4); transform: {{pill.t}}; opacity: {{pill.op}}; visibility: {{pill.vis}}; transform-origin: 100% 0; transition: transform .45s cubic-bezier(.2,1.3,.3,1), opacity .3s, visibility .45s, top .45s cubic-bezier(.2,.9,.2,1)">
@@ -705,6 +710,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
 
   <button aria-label="關閉資料卡" sc-camel-on-click="{{closeProfile}}" style="position: absolute; inset: 0; background: var(--c-scrim, rgba(3,6,18,.52)); opacity: {{pf.op}}; pointer-events: {{pf.pe}}; visibility: {{pf.vis}}; transition: opacity .35s, visibility .35s"></button>
   <div role="dialog" aria-label="{{npc.name}} 的資料卡" class="gls" style="position: absolute; left: 14px; right: 14px; top: 76px; max-height: calc(100% - 96px); overflow-y: auto; padding: 18px; box-sizing: border-box; border-radius: 30px; color: var(--c-ink, #EAF1FF); transform-origin: 50% 0; transform: {{pf.t}}; opacity: {{pf.op}}; visibility: {{pf.vis}}; transition: transform .5s cubic-bezier(.2,1.1,.3,1), opacity .3s, visibility .5s">
+    <sc-if value="{{panels.profile}}" hint-placeholder-val="{{false}}">
     <div style="display: flex; align-items: center; gap: 14px">
       <span class="sf" style="width: 64px; height: 64px; flex: none; border-radius: 32px; background: radial-gradient(70% 70% at 35% 25%, rgba(255,255,255,.35), rgba(255,255,255,0) 60%), {{npc.bg}}; color: {{npc.ink}}; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 700; box-shadow: 0 0 0 2px #0A1330, 0 0 0 4px var(--c-ok, #5FE0B0), 0 14px 28px -10px rgba(0,0,0,.6)">{{npc.mark}}</span>
       <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
@@ -847,10 +853,12 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
       <button sc-camel-on-click="{{rel.del}}" aria-label="刪除角色" class="gbtn" style="height: 46px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 13px; font-weight: 700; color: var(--c-love, #FF9DB0)"><svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"></path></svg>刪除角色</button>
     </div>
     </sc-if>
+    </sc-if>
   </div>
 
   <div class="blur cs-dark cr-callbk" style="position: absolute; inset: 0; background: var(--c-scrim, rgba(3,6,18,.56)); opacity: {{cc.op}}; visibility: {{cc.vis}}; transition: opacity .4s, visibility .4s"></div>
   <div class="cs-dark" style="position: absolute; left: 30px; right: 30px; top: 136px; color: var(--c-ink, #EAF1FF); transform: {{cc.t}}; opacity: {{cc.op}}; visibility: {{cc.vis}}; transition: transform .6s cubic-bezier(.2,1.15,.3,1), opacity .35s, visibility .6s">
+    <sc-if value="{{panels.incoming}}" hint-placeholder-val="{{false}}">
     <div aria-hidden="true" style="position: absolute; left: 26px; right: 26px; top: 24px; bottom: -22px; border-radius: 40px; background: rgba(30,44,92,.42); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190,215,255,.08))"></div>
     <div aria-hidden="true" style="position: absolute; left: 13px; right: 13px; top: 12px; bottom: -11px; border-radius: 40px; background: rgba(34,50,102,.64); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190,215,255,.1))"></div>
     <div role="dialog" aria-label="{{cc.title}}" class="gls ct-ring {{cc.theme}}" style="position: relative; padding: 24px 22px 22px; border-radius: 40px; background: radial-gradient(90% 50% at 50% 0%, {{cc.tint}}, rgba(0,0,0,0) 70%), linear-gradient(var(--c-fill-2, rgba(255,255,255,.1)), rgba(255,255,255,0) 120px), rgba(22,34,76,.86); display: flex; flex-direction: column; align-items: center; text-align: center">
@@ -873,9 +881,11 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         <button sc-camel-on-click="{{quick}}" class="gbtn" style="margin-top: 18px; height: 44px; padding: 0 18px; border-radius: 22px; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--c-ink, #DBE6FF)"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 14 5.3L19 21l-4.2-1A8 8 0 0 1 4 12z"></path></svg>回個訊息：晚點打給你</button>
       </sc-if>
     </div>
+    </sc-if>
   </div>
 
   <div id="mcv" class="cs-dark" role="dialog" aria-label="與 {{cn.name}} 通話中" sc-camel-on-pointer-move="{{cvMove}}" sc-camel-on-pointer-up="{{cvUp}}" sc-camel-on-pointer-cancel="{{cvUp}}" style="position: absolute; inset: 0; overflow: hidden; color: var(--c-ink, #EAF1FF); background: radial-gradient(120% 60% at 50% 12%, {{cc.tint}} 0%, rgba(8,14,34,0) 62%), radial-gradient(90% 50% at 50% 105%, rgba(126,96,255,.22), transparent 70%), linear-gradient(180deg, #101A3E 0%, #070D1F 60%, #04070F 100%); transform: {{live.t}}; opacity: {{live.op}}; visibility: {{live.vis}}; transition: transform .5s cubic-bezier(.2,.9,.2,1), opacity .4s, visibility .5s">
+    <sc-if value="{{panels.calling}}" hint-placeholder-val="{{false}}">
     <div aria-hidden="true" style="position: absolute; inset: 0; opacity: {{live.vOp}}; transition: opacity .7s; background: radial-gradient(70% 42% at 50% 42%, {{cc.tint}}, rgba(0,0,0,0) 72%), linear-gradient(180deg, #1B2756 0%, #0E1534 55%, #070B1C 100%)">
       <span class="drift" style="position: absolute; left: 20px; top: 110px; width: 130px; height: 130px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,201,138,.42), rgba(255,201,138,0))"></span>
       <span class="drift" style="position: absolute; left: 230px; top: 196px; width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(closest-side, rgba(111,180,255,.38), rgba(111,180,255,0)); animation-delay: -3.5s"></span>
@@ -909,10 +919,12 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
       </div>
       <button sc-camel-on-click="{{hangup}}" aria-label="掛斷" style="position: relative; width: 74px; height: 74px; border-radius: 37px; background: linear-gradient(var(--c-fill-3, rgba(255,255,255,.25)), rgba(255,255,255,0) 55%), linear-gradient(135deg, #FF7A8C, #F0435E); display: flex; align-items: center; justify-content: center; box-shadow: 0 14px 30px -10px rgba(240,67,94,.65); opacity: {{live.endOp}}"><svg aria-hidden="true" width="31" height="31" sc-camel-view-box="0 0 24 24" fill="#FFFFFF" style="transform: rotate(135deg)"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg></button>
     </div>
+    </sc-if>
   </div>
 
   <button aria-label="關閉快速美化" sc-camel-on-click="{{lk.close}}" style="position: absolute; inset: 0; z-index: 64; background: linear-gradient(180deg, rgba(4,6,18,0) 30%, var(--c-scrim, rgba(4,6,18,.35))); opacity: {{lk.scrim}}; pointer-events: {{lk.pe}}; visibility: {{lk.vis}}; transition: opacity .35s, visibility .35s"></button>
   <div role="dialog" aria-label="快速美化" class="gls" style="position: absolute; left: 0; right: 0; bottom: 0; z-index: 65; height: 470px; display: flex; flex-direction: column; padding-top: 10px; box-sizing: border-box; border-radius: 30px 30px 0 0; color: var(--c-ink, #EAF1FF); transform: translateY({{lk.y}}px); visibility: {{lk.vis}}; transition: transform .5s cubic-bezier(.2,1,.3,1), visibility .5s">
+    <sc-if value="{{panels.look}}" hint-placeholder-val="{{false}}">
     <div style="width: 40px; height: 4px; margin: 0 auto 10px; border-radius: 2px; background: var(--c-fill-3, rgba(255,255,255,.22))"></div>
     <div style="display: flex; align-items: center; gap: 6px; padding: 0 18px">
       <span style="display: flex; color: var(--c-love, #FFC9D6)"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l9.5-9.5M13.5 10.5l2.2-2.2 1.5 1.5-2.2 2.2zM17 3.5v2.5M15.75 4.75h2.5M20.5 8v2M19.5 9h2M8.5 4v2M7.5 5h2"></path></svg></span>
@@ -1007,6 +1019,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         <a href="Studio.dc.html" class="gc tap" style="display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 13px 14px; border-radius: 18px; color: var(--c-ink, #EAF1FF)"><span style="flex: 1; font-size: 13.5px; font-weight: 800">更多主題與字體 · 介面工作室</span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></a>
       </div></sc-if>
     </div>
+    </sc-if>
   </div>
   <sc-if value="{{cpv.on}}" hint-placeholder-val="{{false}}"><button class="cpbk" aria-label="關閉預覽" sc-camel-on-click="{{cpv.close}}"></button><div class="cpsh gls" role="dialog" aria-label="主題預覽：{{cpv.n}}">
     <div class="cpg"></div>
@@ -1021,6 +1034,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
   </div></sc-if>
 
   <div role="dialog" aria-modal="true" aria-label="紅包" class="cs-dark" style="position: absolute; inset: 0; z-index: 70; visibility: {{rpk.vis}}; opacity: {{rpk.op}}; transition: opacity .35s, visibility .35s">
+    <sc-if value="{{panels.red}}" hint-placeholder-val="{{false}}">
     <button aria-label="關閉紅包" sc-camel-on-click="{{rpk.close}}" style="position: absolute; inset: 0; background: radial-gradient(70% 50% at 50% 40%, rgba(150,34,70,.6), rgba(4,6,18,.9) 72%)"></button>
     <div style="position: absolute; left: 50%; top: 150px; width: 270px; height: 392px; margin-left: -135px; perspective: 1100px; transform: {{rpk.envT}}; transition: transform .62s cubic-bezier(.2,1.35,.3,1); pointer-events: none">
       <div style="position: absolute; inset: 0; border-radius: 28px; background: {{rpk.env}}; box-shadow: 0 34px 70px -24px {{rpk.glow}}, inset 0 0 0 1px rgba(255,210,170,.2)"></div>
@@ -1056,10 +1070,12 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
       </div></sc-if>
     </div>
     <button sc-camel-on-click="{{rpk.close}}" aria-label="關閉" class="gbtn" style="position: absolute; right: 18px; top: 18px; width: 40px; height: 40px; border-radius: 20px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    </sc-if>
   </div>
 
   <button aria-label="關閉轉帳" sc-camel-on-click="{{tfk.close}}" style="position: absolute; inset: 0; z-index: 68; background: var(--c-scrim, rgba(4,6,18,.56)); opacity: {{tfk.scrim}}; pointer-events: {{tfk.pe}}; visibility: {{tfk.vis}}; transition: opacity .35s, visibility .35s"></button>
   <div role="dialog" aria-label="轉帳" class="gls" style="position: absolute; left: 0; right: 0; bottom: 0; z-index: 69; padding: 10px 22px 30px; box-sizing: border-box; border-radius: 30px 30px 0 0; color: var(--c-ink, #EAF1FF); transform: translateY({{tfk.y}}px); visibility: {{tfk.vis}}; transition: transform .5s cubic-bezier(.2,1,.3,1), visibility .5s">
+    <sc-if value="{{panels.transfer}}" hint-placeholder-val="{{false}}">
     <div style="width: 40px; height: 4px; margin: 0 auto 14px; border-radius: 2px; background: var(--c-fill-3, rgba(255,255,255,.22))"></div>
     <div style="display: flex; align-items: center; gap: 10px">
       <span style="width: 40px; height: 40px; flex: none; border-radius: 20px; background: {{tfk.c}}; color: {{tfk.ink}}; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800">{{tfk.mark}}</span>
@@ -1085,10 +1101,12 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
       <div style="display: flex; gap: 10px; margin-top: 14px"><a href="Wallet.dc.html" class="gbtn tap" style="flex: 1; height: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800">去錢包看看</a><button sc-camel-on-click="{{tfk.close}}" class="pbtn" style="flex: 1; height: 48px; border-radius: 24px; font-size: 14.5px; font-weight: 800">完成</button></div>
     </div></sc-if>
     <sc-if value="{{tfk.back}}" hint-placeholder-val="{{false}}"><div style="margin-top: 16px; text-align: center; font-size: 13.5px; color: var(--c-ink-2, #AEBCDC)">這筆轉帳已經退還給 {{tfk.from}}</div></sc-if>
+    </sc-if>
   </div>
 
   <button aria-label="關閉" sc-camel-on-click="{{payk.close}}" style="position: absolute; inset: 0; z-index: 68; background: var(--c-scrim, rgba(4,6,18,.56)); opacity: {{payk.scrim}}; pointer-events: {{payk.pe}}; visibility: {{payk.vis}}; transition: opacity .35s, visibility .35s"></button>
   <div role="dialog" aria-label="{{payk.title}}" class="gls ns" style="position: absolute; left: 0; right: 0; bottom: 0; z-index: 69; padding: 10px 22px 30px; box-sizing: border-box; border-radius: 30px 30px 0 0; max-height: 830px; overflow-y: auto; color: var(--c-ink, #EAF1FF); transform: translateY({{payk.y}}px); visibility: {{payk.vis}}; transition: transform .5s cubic-bezier(.2,1,.3,1), visibility .5s">
+    <sc-if value="{{panels.payment}}" hint-placeholder-val="{{false}}">
     <div style="width: 40px; height: 4px; margin: 0 auto 14px; border-radius: 2px; background: var(--c-fill-3, rgba(255,255,255,.22))"></div>
     <div style="display: flex; align-items: center; gap: 10px">
       <span style="width: 40px; height: 40px; flex: none; border-radius: 20px; background: {{payk.c}}; color: {{payk.ink}}; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800">{{payk.mark}}</span>
@@ -1137,6 +1155,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
       <span style="display: inline-flex; width: 72px; height: 72px; border-radius: 24px; align-items: center; justify-content: center; color: #FFFFFF; background: linear-gradient(140deg, #F2566E, #C42F55); box-shadow: 0 16px 30px -12px rgba(242,86,110,.8); animation: {{payk.sentA}}"><svg aria-hidden="true" width="34" height="34" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{payk.icon}}"></path></svg></span>
       <div style="margin-top: 14px; font-size: 14.5px; font-weight: 800">{{payk.sentT}}</div>
     </div></sc-if>
+    </sc-if>
   </div>
 
   <sc-if value="{{stkm.on}}" hint-placeholder-val="{{false}}"><button class="skbk m" aria-label="關閉表情包管理" sc-camel-on-click="{{stkm.close}}"></button><div class="sksh m gls" role="dialog" aria-label="表情包管理">
@@ -1407,7 +1426,8 @@ class Component extends DCLogic {
       nicks: ['顧聞舟', '顧醫師', '舟'], sigs: ['新霓市立醫院 · 醫師', '值班中，晚點回', '記得吃飯'], av: ['#7FA59B', '#6E9AB0', '#8DB39B', '#A3B7A0'],
       replies: ['好，記住了。', '今天好好吃飯了嗎？', '多喝水。', '下班再跟你說。', '別熬夜。'], yes: '剛好下班，一起聽吧。', end: '下次換我選歌。', declined: '在忙，晚點回撥。', busy: '在看診，晚點回你。', later: '好，等你。' }
   };
-  ORDER = ['zhou', 'bai', 'yan'];
+  // 連接實際帳號時先用空清單，避免資料回來前短暫露出示範角色與未讀數。
+  ORDER = window.WOS?.live ? [] : ['zhou', 'bai', 'yan'];
   SONGS = {
     1: { t: '傘不用還', a: '沈硯', c: ['#33447E', '#9FB6FF'] }, 2: { t: '第七區的雨', a: '霧港樂團', c: ['#1E3A5F', '#6FB4FF'] }, 3: { t: '冬日音樂祭', a: 'LUMI', c: ['#5B2A6E', '#FF9AD5'] },
     4: { t: '47 樓的燈', a: '夜行者', c: ['#1E2130', '#FFC98A'] }, 5: { t: '第一球留給你', a: '江逾白', c: ['#E89A5C', '#FFE3C2'] }, 6: { t: '夜班咖啡', a: '顧聞舟 / 小林', c: ['#2E5578', '#9FE3C9'] },
@@ -1503,12 +1523,12 @@ class Component extends DCLogic {
     return {
       view: 'inbox', who: 'yan', offset: 0, draft: '', replyTo: null, typing: null, sheet: '', prof: false, theme: look.theme && this.THEMES[look.theme] ? look.theme : 'mist', seq: 40, lastImg: null,
       npc: { yan: { av: 0, hist: [0], nick: 0, sig: 0 }, bai: { av: 0, hist: [0], nick: 0, sig: 0 }, zhou: { av: 0, hist: [0], nick: 0, sig: 0 } },
-      threads: {
+      threads: window.WOS?.live ? {} : {
         yan: [{ id: 1, from: 'npc', text: '……你又忘了帶傘。', ts: n - 9 * M }, { id: 2, from: 'npc', text: '門把上那把，是多的。', ts: n - 9 * M + 20000 }],
         bai: [{ id: 3, from: 'npc', text: '今天偷偷多打了一球冰淇淋給熟客。', ts: n - 41 * M }, { id: 4, from: 'npc', text: '就是你啦', ts: n - 40 * M }, { id: 5, from: 'npc', text: '不要跟店長說🤫', ts: n - 40 * M + 15000 }, { id: 8, from: 'npc', type: 'rp', amt: 66, note: '今天的冰淇淋錢我出！', st: 'new', skin: 'ice', ts: n - 39 * M }],
         zhou: [{ id: 6, from: 'npc', text: '今天好好吃飯了嗎？', ts: n - 62 * M }, { id: 7, from: 'npc', text: '我在回家的路上，想到你會不會又忘了吃晚餐。', ts: n - 61 * M }, { id: 9, from: 'npc', type: 'tf', amt: 120, note: '晚餐基金', st: 'new', skin: 'orange', ts: n - 60 * M }]
       },
-      unread: { yan: 2, bai: 3, zhou: 2 },
+      unread: window.WOS?.live ? {} : { yan: 2, bai: 3, zhou: 2 },
       aff: { yan: 376, bai: 264, zhou: 258 },
       alog: {
         yan: [{ n: 3, why: '你回了他的晚安訊息', at: n - 10 * H }, { n: 5, why: '一起聽完了兩首歌', at: n - D - 2 * H }, { n: -1, why: '拒接了一通電話', at: n - 2 * D }],
@@ -1750,7 +1770,7 @@ class Component extends DCLogic {
   }
   mv(m, who, ch) {
     const money = m.type === 'rp' || m.type === 'tf';
-    if (!money) return { isMoney: false, isRp: false, isTf: false, mAlign: 'flex-start', mAvN: 'none', mAvM: 'none', mAlignI: 'flex-start', mTitle: '', mUnit: '', mTS: 18, mSub: '', mFoot: '', mBrand: '', mBg: 'none', mPat: 'none', mInk: '', mSh: 'none', mShine: 0, mFilter: 'none', mTail: 'transparent', tailL: 'auto', tailR: 'auto', tailClip: 'none', mLine: 'transparent', icArr: 1, icCk: 26, icBack: 0, icFlapC: 1, icFlapO: 0, icCoin: 1, mOpen: () => {}, mAria: '' };
+    if (!money) return { isMoney: false, isRp: false, isTf: false };
     const mineM = m.from === 'me', rp = m.type === 'rp', fresh = mineM ? m.st === 'sent' : m.st === 'new', back = m.st === 'back', got = m.st === 'got', nm = ch.name;
     const def = rp ? 'red' : 'orange';
     let k = m.skin || def;
@@ -1907,7 +1927,7 @@ class Component extends DCLogic {
   }
   decoVM(dk, fk) {
     const d = this.DECO.find((x) => x.k === dk), fr = this.FRAMES.find((x) => x.k === fk) || this.FRAMES[0];
-    const o = { dOn: d ? 'block' : 'none', frOn: fr.k === 'none' ? 'none' : 'block', frBg: fr.bg || 'transparent', frBd: fr.bd || '0', frSh: fr.sh || 'none', frMask: fr.m || 'none' };
+    const o = { decorated: !!d, dOn: d ? 'block' : 'none', frOn: fr.k === 'none' ? 'none' : 'block', frBg: fr.bg || 'transparent', frBd: fr.bd || '0', frSh: fr.sh || 'none', frMask: fr.m || 'none' };
     for (let i = 0; i < 4; i++) { const l = d ? d.L[i] : null; o['p' + (i + 1)] = l ? l[0] : 'M0 0'; o['f' + (i + 1)] = l ? l[1] : 'none'; o['s' + (i + 1)] = l ? l[2] : 'none'; o['w' + (i + 1)] = l ? l[3] : 0; }
     return o;
   }
@@ -1971,6 +1991,11 @@ class Component extends DCLogic {
   }
   lkVals(nv) {
     const s = this.state, L = s.look, who = s.who, C = this.CH[who], on = !!s.lkOn, T0 = this.THEMES[s.theme];
+    const shell = {
+      on, vis: on ? 'visible' : 'hidden', y: on ? 0 : 490, pe: on ? 'auto' : 'none', scrim: on ? 1 : 0, close: () => this.lkClose()
+    };
+    // 尚未建立美化面板時，不用為每一次打字重算整套外觀預覽。
+    if (!on && !this._panels?.look) return shell;
     const TABS = [['bub', '氣泡'], ['wall', '桌布'], ['av', '頭像'], ['th', '主題']];
     const ti = Math.max(0, TABS.findIndex((x) => x[0] === s.lkTab));
     const ring = (o) => (o ? '0 0 0 2px #121C40, 0 0 0 4px #FFC9D6' : 'inset 0 0 0 1px rgba(255,255,255,.16)');
@@ -1979,7 +2004,7 @@ class Component extends DCLogic {
     const dn = this.DECO.find((x) => x.k === dd.d), fn = this.FRAMES.find((x) => x.k === dd.f);
     const custom = W.w.k === 'custom' && !!this.imgs['w_' + W.scope];
     return {
-      on, vis: on ? 'visible' : 'hidden', y: on ? 0 : 490, pe: on ? 'auto' : 'none', scrim: on ? 1 : 0, close: () => this.lkClose(), reset: () => this.lookReset(),
+      ...shell, reset: () => this.lookReset(),
       tabs: TABS.map((x, i) => ({ n: x[1], on: String(i === ti), c: i === ti ? '#FFFFFF' : '#AEBCDC', go: () => this.setState({ lkTab: x[0] }) })), indX: ti * 100,
       isBub: ti === 0, isWall: ti === 1, isAv: ti === 2, isTh: ti === 3, cths: on && ti === 3 ? this.ctList() : [],
       // 語音條樣式（voice-skin.js 載入後才有）：快速美化裡也放一個入口，按下去收起美化、打開語音條樣式
@@ -2010,7 +2035,8 @@ class Component extends DCLogic {
     this.tick = setInterval(() => { const c = this.state.call; if (c && c.phase === 'live') this.setState({ secs: this.state.secs + 1 }); else if (this.state.together && this.state.tplay && this.state.view === 'chat') this.setState({ tnow: Date.now() }); }, 1000);
     let inv = null;
     try { inv = JSON.parse(window.localStorage.getItem('warmth.listen') || 'null'); } catch (x) { inv = null; }
-    this.setState({ coins: this.walletGet().coins });
+    const coins = this.walletGet().coins;
+    if (this.state.coins !== coins) this.setState({ coins });
     if (inv && inv.who && this.CH[inv.who] && Date.now() - (inv.at || 0) < 45 * 60000) this.setState({ together: inv.who, tsong: this.SONGS[inv.song] ? inv.song : 2, tT0: inv.at || Date.now(), tnow: Date.now() });
   }
   componentDidUpdate() {
@@ -2022,6 +2048,12 @@ class Component extends DCLogic {
   }
   componentWillUnmount() { clearInterval(this.tick); this.timers.forEach(clearTimeout); }
   toBottom() { this.later(30, () => { const el = document.getElementById('msglist'); if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); }); }
+  submitDraft(event) {
+    const {who, seq} = this.state;
+    const result = this.send();
+    if (this.state.seq > seq) this.__measureSent?.(who, seq, event?.timeStamp);
+    return result;
+  }
   push(who, list) {
     const s = this.state, th = Object.assign({}, s.threads);
     let id = s.seq;
@@ -2375,7 +2407,7 @@ class Component extends DCLogic {
   }
   stkVM(m, who) {
     const st = m.type === 'stk' ? this.stkGet(m.sid) : null;
-    if (!st) return { isStk: false, bub: true, stkUrl: '', stkW: 0, stkH: 0, stkAria: '', stkTap: () => {} };
+    if (!st) return { isStk: false, bub: true };
     const k = 118 / Math.max(st.w, st.h, 1);
     return { isStk: true, bub: false, stkUrl: st.u, stkW: Math.round(st.w * k), stkH: Math.round(st.h * k), stkAria: '表情：' + st.n + '，點開看詳情', stkTap: () => this.setState({ stkDet: { id: st.id, mid: m.id, who } }) };
   }
@@ -2483,6 +2515,7 @@ class Component extends DCLogic {
     let csLastNpc = -1; for (let j = list.length - 1; j >= 0; j--) if (list[j].from === 'npc') { csLastNpc = j; break; }
     const kindOf = (m) => (m.type === 'inv' ? 'inv' : m.type === 'rp' || m.type === 'tf' ? 'money' : m.type === 'stk' ? 'stk' + m.from : m.from);
     const msgs = list.map((m, i) => {
+      const time = this.hm(m.ts);
       const money = m.type === 'rp' || m.type === 'tf', mine = m.from === 'me' && m.type !== 'inv' && !money, inv = m.type === 'inv';
       const first = !!div[i] || kindOf(list[i - 1]) !== kindOf(m);
       const last = i === list.length - 1 || !!div[i + 1] || kindOf(list[i + 1]) !== kindOf(m);
@@ -2496,8 +2529,8 @@ class Component extends DCLogic {
         bang: !!m.rejected, text: m.text || '', quote: m.quote || '', hasQuote: !!m.quote, xqCls: '', xqId: '', xqWho: '', xqAria: m.quote ? '引用：' + m.quote + '（點一下跳到原訊息）' : '', mine, theirs: m.from === 'npc' && !money, isSys: m.from === 'sys', isInv: inv,
         sysRot: m.decline ? 'rotate(135deg)' : 'none', sysD: m.pay ? 'none' : 'flex', sysIcD: m.icon === 'none' ? 'none' : 'block', sysIc: m.icon === 'care' ? 'M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z' : m.icon === 'rp' ? 'M5 4h14v16H5zM5 9.5c4 2.6 10 2.6 14 0' : m.icon === 'tf' ? 'M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4' : m.icon === 'music' ? 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z' : m.icon === 'block' ? 'M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM6 6l12 12' : m.icon === 'ver' ? 'M12 3.5l1.9 5.6 5.6 1.9-5.6 1.9L12 18.5l-1.9-5.6L4.5 11l5.6-1.9zM18.5 16l.6 1.9 1.9.6-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6z' : m.icon === 'none' ? '' : 'M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z',
         isImg: !!m.img, imgBg: m.img ? 'linear-gradient(150deg, ' + ch.av[m.tone % 4] + ', #1B2140)' : '',
-        divider: !!div[i], dividerText: div[i] === 'full' ? this.full(m.ts) : this.hm(m.ts),
-        mt: first ? '12px' : '3px', radius, tailOn: SH[4] === 'tail' && first ? 'block' : 'none', meAv: LK.meShow ? 'block' : 'none', mineMax: LK.meShow ? '86%' : '78%', showTime: last && !inv, time: this.hm(m.ts), avatarOp: last ? 1 : 0,
+        divider: !!div[i], dividerText: div[i] === 'full' ? this.full(m.ts) : time,
+        mt: first ? '12px' : '3px', radius, tailOn: SH[4] === 'tail' && first ? 'block' : 'none', meAv: LK.meShow ? 'block' : 'none', mineMax: LK.meShow ? '86%' : '78%', showTime: last && !inv, time, avatarOp: last ? 1 : 0,
         song: so ? so.t : '', artist: so ? so.a : '', cover: so ? 'linear-gradient(150deg, ' + so.c[0] + ', ' + so.c[1] + ')' : '', spin: ok ? 'spin' : '',
         ok, wait: inv && m.st !== 'ok', stText: ok ? ch.name + ' 已加入 · 正在同步' : '等待 ' + ch.name + ' 回覆', stC: ok ? 'var(--c-ok, #7FE3BD)' : 'var(--c-ink-2, #AEBCDC)',
         pick: () => { this.setState({ replyTo: { text: m.text || '[圖片]', who: m.from === 'me' ? '自己' : ch.nicks[np.nick] } }); const el = document.getElementById('draft'); if (el) el.focus(); }
@@ -2551,7 +2584,18 @@ class Component extends DCLogic {
     const sorted = this.ORDER.slice().sort((a, b) => ((lastOf(b) || {}).ts || 0) - ((lastOf(a) || {}).ts || 0));
     const sx = s.side ? (s.sdrag ? s.sdx : 0) : 390 + (s.sdrag ? s.sdx : 0);
     const name = ch.nicks[np.nick];
+    // 外框常駐，內容第一次使用時才建立。關閉後沿用同一份 DOM，保留淡出和捲動位置。
+    const panels = this._panels || (this._panels = {});
+    if (s.side || s.sdrag) panels.side = true;
+    if (s.prof) panels.profile = true;
+    if (cardOn) panels.incoming = true;
+    if (liveOn) panels.calling = true;
+    if (s.lkOn) panels.look = true;
+    if (s.rpv) panels.red = true;
+    if (s.tfv) panels.transfer = true;
+    if (s.pay) panels.payment = true;
     return {
+      panels,
       rpk: this.rpVals(), tfk: this.tfVals(), payk: this.payVals(),
       stkp: this.stkPanelVals(), stkd: this.stkDetVals(), stkm: this.stkMgrVals(), stke: this.stkEdVals(), stkToggle: this.stkToggle,
       wp: this.wallVals(who), dz: this.dzVals(who), lk: this.lkVals({ bg: ch.av[np.av % 4], ink: ch.ink, mark: ch.mark }), cpv: this.ctPv({ bg: ch.av[np.av % 4], ink: ch.ink, mark: ch.mark }), lkOpen: () => this.lkOpen(),
@@ -2579,8 +2623,8 @@ class Component extends DCLogic {
       hasReply: !!s.replyTo, replyWho: s.replyTo ? s.replyTo.who : '', replyText: s.replyTo ? s.replyTo.text : '',
       sendOp: has ? 1 : 0.4, sendT: has ? 'scale(1)' : 'scale(.88)',
       onDraft: (e) => this.setState({ draft: e.target.value.slice(0, 300) }),
-      onKey: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !e.nativeEvent?.isComposing && (e.nativeEvent || e).keyCode !== 229) { e.preventDefault(); this.send(); } },
-      send: () => this.send(),
+      onKey: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !e.nativeEvent?.isComposing && (e.nativeEvent || e).keyCode !== 229) { e.preventDefault(); this.submitDraft(e); } },
+      send: (e) => this.submitDraft(e),
       chips: [{ name: '討個紅包', run: () => this.askRp(), hl: true, ic: 'M6.5 3.5h11v17h-11zM6.5 8c3 2.2 8 2.2 11 0M12 10.6v.1', icC: '#D9534F' }].concat([['把這張換成頭像', 'avatar'], ['換成朋友圈背景', 'cover'], ['換回之前的頭像', 'back'], ['改個暱稱', 'nick'], ['換個簽名', 'sig'], ['把那則動態置頂', 'pin']].map((x) => ({ name: x[0], run: () => this.send(x[0], x[1]) }))).map((x) => ({ name: x.name, run: x.run, ic: x.ic || '', icD: x.ic ? 'block' : 'none', icC: x.icC || 'currentColor', bg: x.hl ? 'linear-gradient(110deg, rgba(125,187,255,.28), rgba(255,159,207,.24))' : t.bar, ring: x.hl ? 'rgba(255,190,220,.4)' : t.line, ink: t.text })),
       lb: { on: lbOn, song: lsong.t + ' · ' + lsong.a, cover: 'linear-gradient(150deg, ' + lsong.c[0] + ', ' + lsong.c[1] + ')', ps: s.tplay ? 'running' : 'paused', icon: s.tplay ? 'M7.2 5h3.4c.4 0 .7.3.7.7v12.6c0 .4-.3.7-.7.7H7.2a.7.7 0 0 1-.7-.7V5.7c0-.4.3-.7.7-.7zM13.4 5h3.4c.4 0 .7.3.7.7v12.6c0 .4-.3.7-.7.7h-3.4a.7.7 0 0 1-.7-.7V5.7c0-.4.3-.7.7-.7z' : 'M8.6 5.3c-.7-.4-1.6.1-1.6.9v11.6c0 .8.9 1.3 1.6.9l9.6-5.8c.7-.4.7-1.4 0-1.8z', label: s.tplay ? '暫停' : '播放', toggle: () => this.lbToggle(),
         title: lsong.t, artist: lsong.a === name ? '和' + name + '一起聽' : lsong.a + ' · 和' + name, pct: lbPos.pct, lyric: lbPos.ly, liked: String(!!s.tlike[s.tsong]), likeC: s.tlike[s.tsong] ? '#FF9FBA' : 'rgba(244,244,246,.75)', likeF: s.tlike[s.tsong] ? 'currentColor' : 'none', likeT: s.tlike[s.tsong] ? 'scale(1.1)' : 'none',

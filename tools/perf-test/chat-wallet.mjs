@@ -185,6 +185,31 @@ export async function verifyWallet(page,chat) {
   await checkBack('cached reopen');
   await store.locator('[data-s="back"]').click();
   await nested.waitFor({state:'hidden'});
+  // Open the saved error card through the normal SQLite history mapper.
+  await chat.evaluate(()=>WOS.instance().__openConv('room_2'));
+  const card=chat.locator('.xe-billing_pending');
+  await chat.waitForFunction(()=>WOS.instance().__viewingConv()==='room_2' && WOS.instance().state.threads[WOS.instance().state.who]?.length);
+  await card.waitFor({state:'visible'});
+  await card.scrollIntoViewIfNeeded();
+  assert.equal(await card.locator('[data-xe="retry"],[data-xe="continue"],[data-xe="topup"]').count(),0);
+  assert.doesNotMatch(await card.innerText(),/已退回|[没沒]有扣[点點]/);
+  await shot('unconfirmed');
+  const initialReads=await page.evaluate(()=>fixture.reads.filter(n=>n===200).length);
+  await card.locator('[data-xe="ledger"]').click();
+  await nested.waitFor({state:'visible'});
+  await detail.locator('.st-li.tx').first().waitFor();
+  await store.waitForFunction(()=>document.querySelector('[data-s="txf"][data-k="chat"]')?.getAttribute('aria-pressed')==='true'
+    && !document.querySelector('[data-s="txretry"]')?.disabled);
+  assert.ok(await page.evaluate(n=>fixture.reads.filter(x=>x===200).length>n,initialReads));
+  assert.equal(await detail.locator('.st-li.tx').count(),3);
+  await shot('recheck');
+  await store.locator('.st-sheet [data-s="close"]').last().click();
+  await detail.waitFor({state:'hidden'});
+  await store.locator('[data-s="back"]').click();
+  await nested.waitFor({state:'hidden'});
+  await card.waitFor({state:'visible'});
+  assert.equal(await chat.evaluate(()=>WOS.instance().__viewingConv()),'room_2');
+  console.log('✓ 交易待確認的聊天卡只查閱明細，重新讀取聊天帳單，返回原對話');
   assert.equal(await page.evaluate(()=>fixture.orders),0);
   await page.evaluate(()=>{fixture.coins=0;paidEvent(0);});
   assert.equal(await open.innerText(),'0');

@@ -94,19 +94,26 @@ try{
     assert.equal(bundle.app,'yuwen-html');
     assert.equal(bundle.v,1);
     const dbKey=await page.evaluate(()=>YWVecMemApp.db.raw.key);
-    report.export=await page.evaluate(({payload,quota})=>{
+    report.export=await page.evaluate(async({payload,quota})=>{
       const {raw}=YWVecMemApp.db;
+      // Background edits may start another write while the browser copies
+      // the download. During that write changed refers only to newer edits.
+      // Assert the failure survives, then check the dirty flag after rollback.
+      const during={pending:!!raw.pendingSave,failed:raw.saveFailed,changed:raw.changed};
+      if(raw.pendingSave)await raw.pendingSave.catch(()=>{});
+      if(raw.pendingSave)throw new Error('Unexpected additional writes during recovery');
       const bytes=Uint8Array.from(atob(payload),c=>c.charCodeAt(0));
       const copy=new raw.db.constructor(bytes);
       try{
         return {valid:copy.exec('PRAGMA quick_check')[0].values[0][0]==='ok',
           current:copy.exec("SELECT name FROM characters WHERE id='write_probe'")[0].values[0][0]==='最新變更',
           payloadMatches:quota?JSON.parse(copy.exec("SELECT value FROM settings WHERE key='quota_probe'")[0].values[0][0])===YWVecMemApp.db.getSetting('quota_probe'):undefined,
-          dirty:raw.changed&&raw.saveFailed,blocked,failures,
+          dirty:raw.changed&&raw.saveFailed,during,blocked,failures,
           search:raw.db.exec("SELECT yw_fold('ABC')")[0].values[0][0]==='abc'};
       }finally{copy.close();}
     },{payload:bundle.files[dbKey],quota});
-    assert.ok(report.export.valid&&report.export.current&&report.export.dirty&&report.export.search);
+    assert.ok(report.export.valid&&report.export.current&&report.export.dirty&&report.export.search,JSON.stringify(report.export));
+    assert.ok(report.export.during.failed,'匯出不能清除本機寫入失敗狀態');
     assert.ok(report.export.blocked>=3);
     if(quota)assert.ok(report.export.payloadMatches&&report.export.failures.every(x=>x==='QuotaExceededError'));
     assert.equal(report.downloads,1);

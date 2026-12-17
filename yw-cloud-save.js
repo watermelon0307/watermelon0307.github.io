@@ -9,6 +9,7 @@
    - 雲端比較新、這台沒動過 → 自動換成雲端的（先在這台留一份，可以復原）
    - 兩邊都變了，或這台第一次遇到這個帳號的存檔 → 讓使用者選，不自動決定
    不同步的：相簿、畫板、記帳等 App 自己另外開的 IndexedDB，以及語音快取（/tts/）。沒有端對端加密。
+   AI、語音、圖片、舊版 MCP 等連線設定由本機存檔服務隔離。
    只留在這台的金鑰：MCP Server 的 auth、session、網址金鑰、讀字的金鑰、網易雲雲端播放器的鑰匙與登入通行證不上傳（設定本身照樣同步），
    取回別台的存檔時保留這台原本的；換一台裝置要重新填（見 SECRET）。
    要使用者自己開啟（warmth.cloud.on＝帳號 id）。只在最上層頁面執行。
@@ -30,7 +31,7 @@
   // 工具的確認只在原裝置成立。舊備份不能恢復待執行參數、結果快取或提高權限。
   // 動態桌布、開場的自動降級取決於本機效能。保留使用者明確選的外觀設定。
   // 編譯比對、即時天氣是裝置快取。待補刪的論壇操作不能在別台或還原後重播。
-  const EXCL = /^(warmth\.membership\.v1$|dc\.tpl\.same$|warmth\.(bottle\.wx|chargone\.forum)$|warmth\.(livewall|intro)\.auto$|yw\.phonetools\.v1$|warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
+  const EXCL = /^(yw\.percept\.seen$|warmth\.membership\.v1$|dc\.tpl\.same$|warmth\.(bottle\.wx|chargone\.forum)$|warmth\.(livewall|intro)\.auto$|yw\.phonetools\.v1$|warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
   // 設定照樣同步、但裡面的金鑰只留在這台：上傳前拿掉這些欄位，取回時補回這台原本的值（雲端那份就算有，也不拿來用）
   const SECRET = {
     'warmth.connect.servers': { list: true, fields: ['auth', 'session', 'vaultRef', 'memSrc', 'memWrite', 'tools', 'err', 'info'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理
@@ -46,8 +47,9 @@
   const LANGS = ['zh-Hant', 'zh-Hans', 'ja', 'ko', 'en'];
   const T = {
     title: ['雲端存檔', '云端存档', 'クラウドセーブ', '클라우드 저장', 'Cloud save'],
-    lead: ['登入同一個信箱，角色、聊天和設定就會跟著你；換手機、清掉瀏覽器資料也拿得回來。', '登录同一个邮箱，角色、聊天和设置就会跟着你；换手机、清掉浏览器数据也拿得回来。', '同じメールでログインすれば、キャラクター・会話・設定がついてきます。機種変更やブラウザのデータ消去のあとも元に戻せます。', '같은 이메일로 로그인하면 캐릭터, 대화, 설정이 따라옵니다. 기기를 바꾸거나 브라우저 데이터를 지워도 되찾을 수 있어요.', 'Sign in with the same email and your characters, chats and settings come with you, even on a new phone or after clearing browser data.'],
-    auto_on: ['已自動開啟雲端存檔：角色、聊天和記憶會跟著你的帳號，換手機也拿得回來。想關掉，到「設定 → 雲端存檔」。', '已自动开启云端存档：角色、聊天和记忆会跟着你的账号，换手机也能找回。想关闭，到「设置 → 云端存档」。', 'クラウドセーブを自動でオンにしました。キャラ・チャット・記憶がアカウントに紐づきます。オフにするには「設定 → クラウドセーブ」へ。', '클라우드 저장을 자동으로 켰습니다. 캐릭터·채팅·기억이 계정과 함께 이동합니다. 끄려면 「설정 → 클라우드 저장」으로 가세요.', 'Cloud save is now on automatically: your characters, chats and memories follow your account. Turn it off in Settings → Cloud save.'],
+    lead: ['開啟後，這台裝置會自動將角色、聊天、記憶和設定備份到你的雲端帳號。', '开启后，这台设备会自动将角色、聊天、记忆和设置备份到你的云端账号。', 'オンにすると、この端末のキャラクター、会話、記憶、設定がアカウントのクラウドに自動で保存されます。', '켜면 이 기기의 캐릭터, 대화, 기억, 설정이 계정의 클라우드에 자동으로 백업됩니다.', 'When enabled, this device automatically backs up characters, chats, memories and settings to your cloud account.'],
+    b_review: ['查看同步範圍', '查看同步范围', '同期内容を確認', '동기화 범위 보기', 'Review sync details'],
+    n_enable: ['確認後，這台裝置也會開啟自動同步。', '确认后，这台设备也会开启自动同步。', '確認すると、この端末の自動同期もオンになります。', '확인하면 이 기기의 자동 동기화도 켜집니다.', 'Confirming will also turn on automatic sync on this device.'],
     auto: ['自動同步', '自动同步', '自動で同期', '자동 동기화', 'Sync automatically'],
     st_off: ['未開啟', '未开启', 'オフ', '꺼짐', 'Off'],
     st_idle: ['上次同步 · {t}', '上次同步 · {t}', '最終同期 · {t}', '마지막 동기화 · {t}', 'Last sync · {t}'],
@@ -71,7 +73,7 @@
     b_close: ['關閉', '关闭', '閉じる', '닫기', 'Close'],
     b_ok: ['確定', '确定', 'OK', '확인', 'Confirm'],
     b_cancel: ['取消', '取消', 'キャンセル', '취소', 'Cancel'],
-    b_enable: ['開啟', '开启', 'オンにする', '켜기', 'Turn on'],
+    b_enable: ['開啟自動同步', '开启自动同步', '自動同期をオンにする', '자동 동기화 켜기', 'Turn on automatic sync'],
     b_later: ['先不要', '先不要', 'あとで', '나중에', 'Not now'],
     b_cloud: ['用雲端的存檔', '用云端的存档', 'クラウドのセーブを使う', '클라우드 저장본 사용', 'Use the cloud save'],
     b_local: ['保留這台的，蓋掉雲端', '保留这台的，盖掉云端', 'この端末を残してクラウドを上書き', '이 기기를 유지하고 클라우드 덮어쓰기', 'Keep this device, overwrite cloud'],
@@ -83,8 +85,8 @@
     cf_local: ['雲端的存檔會被這台的資料蓋掉。', '云端的存档会被这台的数据盖掉。', 'クラウドのセーブがこの端末のデータで上書きされます。', '클라우드 저장본이 이 기기의 데이터로 덮어써집니다.', 'The cloud save will be overwritten by this device.'],
     cf_del: ['雲端的存檔會刪掉並停止同步；這台的資料不會動。', '云端的存档会删掉并停止同步；这台的数据不会动。', 'クラウドのセーブを削除して同期を止めます。この端末のデータはそのままです。', '클라우드 저장본을 삭제하고 동기화를 중지합니다. 이 기기의 데이터는 그대로입니다.', 'The cloud save is deleted and syncing stops. Data on this device stays.'],
     cf_undo: ['會換回被取代之前的那一份。', '会换回被取代之前的那一份。', '置き換え前のデータに戻します。', '교체 전 데이터로 되돌립니다.', 'This brings back the copy from before the replacement.'],
-    n_scope: ['會同步：角色、聊天、記憶、個人設定與各 App 的偏好。不會同步：相簿、畫板、記帳等 App 另外存的檔案，以及語音快取。', '会同步：角色、聊天、记忆、个人设置与各 App 的偏好。不会同步：相册、画板、记账等 App 另外存的文件，以及语音缓存。', '同期されるもの：キャラクター、会話、記憶、個人設定、各アプリの設定。同期されないもの：アルバム・お絵かき・家計簿などアプリが別に保存するファイル、音声キャッシュ。', '동기화됨: 캐릭터, 대화, 기억, 개인 설정, 각 앱의 환경설정. 동기화 안 됨: 앨범·그림판·가계부 등 앱이 따로 저장하는 파일, 음성 캐시.', 'Synced: characters, chats, memories, your settings and app preferences. Not synced: files that apps such as the album, paint and ledger store separately, and the voice cache.'],
-    n_priv: ['存檔放在你帳號專屬的私人空間，內容包含你填過的 AI 服務金鑰；MCP Server、讀字和網易雲的金鑰只留在這台裝置，換裝置要重新填。沒有端對端加密。', '存档放在你账号专属的私人空间，内容包含你填过的 AI 服务密钥；MCP Server、读字和网易云的密钥只留在这台设备，换设备要重新填。没有端对端加密。', 'セーブはあなたのアカウント専用の非公開領域に保存され、入力した AI サービスの API キーも含まれます。MCP サーバー・文字読み取り・NetEase のキーはこの端末にだけ残り、機種変更時は入力し直しです。エンドツーエンド暗号化ではありません。', '저장본은 계정 전용 비공개 공간에 보관되며, 입력한 AI 서비스 API 키가 포함됩니다. MCP 서버·문자 인식·NetEase 키는 이 기기에만 남아 기기를 바꾸면 다시 입력해야 합니다. 종단 간 암호화는 아닙니다.', 'The save lives in a private space for your account and includes AI service keys you entered. Keys for MCP servers, text reading and NetEase stay on this device only, so you re-enter them on a new device. It is not end-to-end encrypted.'],
+    n_scope: ['同步範圍也包含各 App 的偏好設定。相簿、畫板和記帳等 App 另存的檔案，以及語音快取會留在本機。', '同步范围也包含各 App 的偏好设置。相册、画板和记账等 App 另存的文件，以及语音缓存会留在本机。', 'アプリの設定も同期します。アルバム、お絵かき、家計簿などの個別ファイルと音声キャッシュはこの端末に残ります。', '앱 환경설정도 동기화됩니다. 앨범, 그림판, 가계부 등의 별도 파일과 음성 캐시는 이 기기에 남습니다.', 'App preferences also sync. Separate files from apps such as albums, drawing and accounting, and the voice cache stay on this device.'],
+    n_priv: ['新存檔不含 AI 服務、MCP、文字辨識及網易雲的金鑰。換裝置要重新設定。舊版備份仍可能保有金鑰。雲端存檔沒有端對端加密。', '新存档不含 AI 服务、MCP、文字识别及网易云的密钥。换设备要重新设置。旧版备份仍可能保有密钥。云端存档没有端到端加密。', '新しいセーブには AI、MCP、文字認識、NetEase のキーが含まれません。別の端末では再設定してください。古いバックアップにはキーが残っている場合があります。エンドツーエンド暗号化はありません。', '새 저장본에는 AI, MCP, 문자 인식, NetEase 키가 포함되지 않아요. 새 기기에서 다시 설정해 주세요. 이전 백업에는 키가 남아 있을 수 있어요. 종단 간 암호화는 적용되지 않아요.', 'New saves exclude AI, MCP, OCR and NetEase keys. Set them up again on each device. Older backups may still contain keys. Cloud saves have no end-to-end encryption.'],
     tp_pull: ['已換成雲端較新的資料（{d}）', '已换成云端较新的数据（{d}）', 'クラウドの新しいデータに切り替えました（{d}）', '클라우드의 최신 데이터로 교체했습니다 ({d})', 'Switched to the newer cloud data ({d})'],
     tp_undo: ['復原', '恢复', '元に戻す', '되돌리기', 'Undo'],
     tp_stop: ['雲端存檔已在另一台裝置刪除，這台已停止同步', '云端存档已在另一台设备删除，这台已停止同步', 'クラウドのセーブは別の端末で削除されました。この端末の同期を止めました', '다른 기기에서 클라우드 저장본이 삭제되어 이 기기의 동기화를 중지했습니다', 'The cloud save was deleted on another device; syncing stopped here'],
@@ -94,6 +96,7 @@
     ov_skip: ['先不取回，直接進去', '先不取回，直接进去', '取得せずに開く', '가져오지 않고 들어가기', 'Skip for now'],
     tp_skip: ['這次先不取回雲端的資料，這台的資料沒有動。之後可以到「雲端存檔」再取回。', '这次先不取回云端的数据，这台的数据没有动。之后可以到「云端存档」再取回。', '今回はクラウドのデータを取得しませんでした。この端末のデータはそのままです。あとで「クラウドセーブ」から取得できます。', '이번에는 클라우드 데이터를 가져오지 않았어요. 이 기기의 데이터는 그대로예요. 나중에 「클라우드 저장」에서 가져올 수 있어요.', 'Skipped getting your cloud data this time. Nothing on this device changed; you can get it later from Cloud save.'],
     e_net: ['連不上雲端', '连不上云端', 'クラウドに接続できません', '클라우드에 연결할 수 없습니다', 'Cannot reach the cloud'],
+    e_stale: ['收到較早的同步結果，已保留這台的資料。請重新同步。', '收到较早的同步结果，已保留这台的数据。请重新同步。', '古い同期結果を受信したため、この端末のデータを保持しました。もう一度同期してください。', '이전 동기화 결과가 도착해 이 기기의 데이터를 유지했어요. 다시 동기화해 주세요.', 'An older sync result arrived. This device kept its data. Please sync again.'],
     e_big: ['存檔太大', '存档太大', 'セーブが大きすぎます', '저장본이 너무 큽니다', 'The save is too large'],
     e_full: ['雲端空間滿了（每個帳號 {mb} MB），這台的資料沒有被更動', '云端空间满了（每个账号 {mb} MB），这台的数据没有被更动', 'クラウドの容量がいっぱいです（1 アカウント {mb} MB）。この端末のデータは変更されていません', '클라우드 용량이 가득 찼습니다(계정당 {mb} MB). 이 기기의 데이터는 바뀌지 않았습니다', 'Cloud storage is full ({mb} MB per account). Nothing on this device was changed'],
     e_old: ['這個瀏覽器太舊，解不開存檔', '这个浏览器太旧，解不开存档', 'このブラウザは古く、セーブを展開できません', '브라우저가 오래되어 저장본을 풀 수 없습니다', 'This browser is too old to unpack the save'],
@@ -488,14 +491,18 @@
     return sha(enc(files.map(function (f) { return f.p + '\n' + f.h; }).join('\n') + '\n#' + lsHash));
   }
   async function snapshot() {
-    const epoch = sessionEpoch, owner = S.uid, identity = scope();
+    const epoch = sessionEpoch, owner = S.uid, identity = scope(), receipt = lsGet(K_REC);
     const L = local(); if (!L) throw mkErr('SAVE_LOCAL');
     await L.flush();
     assertSession(epoch);
     if (owner !== S.uid || identity !== scope() || L !== local()) throw mkErr('SAVE_AUTH');
     const generation = edits;
     const files = [];
-    L.files.forEach(function (bytes, p) { if (String(p).indexOf('/tts/') < 0) files.push({ p: String(p), bytes: bytes }); });
+    // A client with a newer cloud script and an old app bundle must never
+    // silently fall back to uploading a database and its decryption key.
+    if (!L.portableFiles && [...L.files.keys()].some(p => /(^|\/)secret\.key$/i.test(p))) throw mkErr('SAVE_LOCAL');
+    const source = L.portableFiles ? L.portableFiles() : L.files;
+    source.forEach(function (bytes, p) { if (String(p).indexOf('/tts/') < 0) files.push({ p: String(p), bytes: bytes }); });
     files.sort(function (a, b) { return a.p < b.p ? -1 : a.p > b.p ? 1 : 0; });
     for (const f of files) { f.h = await sha(f.bytes); f.n = f.bytes.byteLength; }
     const lsObj = lsExport(), lb = enc(JSON.stringify(lsObj, Object.keys(lsObj).sort()));
@@ -503,7 +510,8 @@
     const sig = await manifestSignature(files, ls.h);
     assertSession(epoch);
     if (owner !== S.uid || identity !== scope() || L !== local()) throw mkErr('SAVE_AUTH');
-    return { files, ls, sig, lsObj, generation, owner, identity, epoch };
+    assertReceipt(receipt);
+    return { files, ls, sig, lsObj, generation, owner, identity, epoch, receipt };
   }
   // 空白保護需要可靠的計數，缺少摘要不能當成一份空存檔。
   async function summary() {
@@ -638,9 +646,15 @@
     if (isOn() && (!k || (!isShared(k) && !EXCL.test(k)))) changed(4000);
   });
   function settingsSignature(obj) { return JSON.stringify(obj, Object.keys(obj).sort()); }
+  // A second tab can advance the receipt while a list, commit or download is
+  // in flight. Do not let the delayed operation acknowledge over that change.
+  function assertReceipt(receipt) {
+    if (lsGet(K_REC) !== receipt) throw mkErr('SAVE_STALE');
+  }
   function assertOwner(snap) {
     assertSession(snap.epoch);
     if (!isOn() || snap.owner !== S.uid || snap.identity !== scope()) throw mkErr('SAVE_AUTH');
+    assertReceipt(snap.receipt);
   }
   function acknowledge(snap, rev) {
     assertOwner(snap);
@@ -648,6 +662,7 @@
       setRec(rev, snap.sig, S.cloud?.updated_at);
       const saved = rec();
       if (!saved || saved.rev !== rev || saved.sig !== snap.sig) throw mkErr('SAVE_LOCAL');
+      snap.receipt = lsGet(K_REC);
     }
     lsSeen = settingsSignature(lsExport());
     dirty = snap.generation !== edits || lsSeen !== settingsSignature(snap.lsObj);
@@ -688,7 +703,7 @@
     if (c === 'SAVE_SKIP') { set('idle'); toast(t('tp_skip')); return; }
     if (c === 'SAVE_AUTH') { stopSync(); return; }
     if (c === 'SAVE_UNAVAILABLE') { set('unavailable'); return; }
-    const m = c === 'SAVE_CONFLICT' ? t('ch_conf') : c === 'SAVE_UNDO' ? t('e_undo') : c === 'SAVE_NET' ? t('e_net') : c === 'SAVE_TOO_BIG' ? t('e_big') : c === 'SAVE_FULL' ? t('e_full').replace('{mb}', String(e.mb || 700)) : c === 'SAVE_OLD' ? t('e_old') : (c === 'SAVE_MISSING' || c === 'SAVE_CORRUPT' || c === 'SAVE_GONE') ? t('e_bad') : t('e_gen');
+    const m = c === 'SAVE_STALE' ? t('e_stale') : c === 'SAVE_CONFLICT' ? t('ch_conf') : c === 'SAVE_UNDO' ? t('e_undo') : c === 'SAVE_NET' ? t('e_net') : c === 'SAVE_TOO_BIG' ? t('e_big') : c === 'SAVE_FULL' ? t('e_full').replace('{mb}', String(e.mb || 700)) : c === 'SAVE_OLD' ? t('e_old') : (c === 'SAVE_MISSING' || c === 'SAVE_CORRUPT' || c === 'SAVE_GONE') ? t('e_bad') : t('e_gen');
     set('error', 0, m);
     try { console.warn('[雲端存檔]', c || '', e && e.message); } catch (x) { /* 略過 */ }
     const transient = c === 'SAVE_NET' || (c === 'SAVE_HTTP' &&
@@ -706,8 +721,22 @@
   }
 
   // Do not interpret a malformed list as deletion of an existing save.
+  function checkVersion(meta) {
+    if (!meta) return;
+    const r = rec(), updated = Date.parse(meta.updated_at);
+    if ((meta.revision_guard || meta.updated_at) &&
+        (typeof meta.updated_at !== 'string' || !Number.isFinite(updated))) throw mkErr('SAVE_HTTP');
+    if (!r) return;
+    // Compare server times only. Device clocks are not interchangeable.
+    const accepted = Date.parse(r.updated);
+    if (Number.isFinite(accepted) && (!Number.isFinite(updated) || updated < accepted)) throw mkErr('SAVE_STALE');
+    if (meta.rev < r.rev && (!Number.isFinite(updated) || updated === accepted)) throw mkErr('SAVE_STALE');
+  }
   async function latest(sc) {
+    const receipt = lsGet(K_REC), epoch = sessionEpoch;
     const rows = await rpc('warmth_save_list',{});
+    assertSession(epoch);
+    assertReceipt(receipt);
     if (!Array.isArray(rows)) throw mkErr('SAVE_HTTP');
     let found = null;
     for (const row of rows) {
@@ -717,6 +746,7 @@
       if (found) throw mkErr('SAVE_HTTP');
       found = row;
     }
+    checkVersion(found);
     return found;
   }
   async function doSync(reason, opt) {
@@ -751,6 +781,9 @@
       lsDel(K_ON); lsDel(K_REC); set('off'); toast(t('tp_stop')); return;
     }
     const snap = await snapshot();
+    // Deleting and recreating a save starts at revision one. Even an unchanged
+    // device must confirm a replacement that did not advance its revision.
+    if (cloudRev <= r.rev) return choose('conflict', meta, snap, reason);
     if (snap.sig === r.sig && edits === snap.generation && settingsSignature(snap.lsObj) === settingsSignature(lsExport())) return safeAutoPull(meta, reason, snap);
     // A prior commit can succeed even if its response never arrived. Only
     // reconcile the same owner, scope, revision and exact snapshot. No write.
@@ -820,6 +853,7 @@
     }
     if (!Number.isSafeInteger(res?.rev) || res.rev !== expect + 1 || res.scope !== snap.identity) throw mkErr('SAVE_HTTP');
     assertOwner(snap);
+    checkVersion(res);
     S.cloud = res; S.pending = null;
     acknowledge(snap, res.rev);
     // 換下來的檔案：舊版本可能還用得到（找回以前的存檔），只刪「現在和所有保留版本都沒用到」的
@@ -847,6 +881,7 @@
     const full = await rpc(hid ? 'warmth_save_history_get' : 'warmth_save_get', hid ? { p_id: hid } : { p_scope: sc });
     assertSession(epoch);
     if (!full || !full.manifest || !Array.isArray(full.manifest.files) || full.scope !== sc) throw mkErr('SAVE_GONE');
+    if (!hid) checkVersion(full);
     if (guard && !hid && !sameVersion(full, guard.meta)) {
       endPull();
       return choose('conflict', full, await snapshot(), guard.reason);
@@ -1052,7 +1087,9 @@
       });
       h += '<div class="bs">' + btn(V.prev ? 'back' : 'close', t(V.prev ? 'b_cancel' : 'b_close'), 'txt') + '</div>';
     } else if (V.mode === 'enable') {
-      h += '<h2>' + esc(t('title')) + '</h2><p>' + esc(t('lead')) + '</p><div class="bs">' + btn('enable', t('b_enable'), 'pri') + btn('later', t('b_later'), 'txt') + '</div><div class="nt">' + esc(t('n_scope')) + '<br>' + esc(t('n_priv')) + '</div>';
+      h += '<h2>' + esc(t('title')) + '</h2><p>' + esc(t('lead')) + '</p>' +
+        '<p>' + esc(t('n_priv')) + '</p><div class="nt">' + esc(t('n_scope')) + '</div>' +
+        '<div class="bs">' + btn('enable', t('b_enable'), 'pri') + btn('later', t('b_later'), 'txt') + '</div>';
     } else {
       const on = isOn(), na = S.state === 'unavailable', out = S.state === 'signedout', working = S.state === 'syncing';
       h += '<h2>' + esc(t('title')) + '</h2><p>' + esc(na ? t('na_body') : t('lead')) + '</p>';
@@ -1066,7 +1103,9 @@
     }
     sh.innerHTML = h; sh.setAttribute('aria-label', t('title'));
   }
-  function confirmStep(o) { o.mode = 'confirm'; o.prev = V; V = o; paint(); }
+  function confirmStep(o) {
+    if (!isOn() && o.sync) o.body += ' ' + t('n_enable') + ' ' + t('n_priv');
+    o.mode = 'confirm'; o.prev = V; V = o; paint(); }
   function onClick(e) {
     const el = e.target.closest ? e.target.closest('[data-a]') : null; if (!el) return;
     const a = el.getAttribute('data-a');
@@ -1074,17 +1113,17 @@
     if (a === 'close') return close();
     if (a === 'back') { V = (V && V.prev) || { mode: 'main' }; return paint(); }
     if (a === 'yes') { const f = V && V.run; close(); if (f) f(); return; }
-    if (a === 'toggle') { if (isOn()) disable(); else enable(); return; }
+    if (a === 'toggle') { if (isOn()) disable(); else show({ mode: 'enable' }); return; }
     if (a === 'enable') { close(); enable(); return; }
     if (a === 'sync') { run('manual', { force: true }); return; }
     if (a === 'resolve') { if (S.pending) show(S.pending); return; }
     if (a === 'later') { lsSet(K_ASK, S.uid); S.snooze = true; if (V && V.mode === 'choose') { S.pending = V; set(isOn() ? 'wait' : 'off'); } close(); return; }
-    if (a === 'use-cloud' || a === 'pull') return confirmStep({ title: t('b_cloud'), body: t('cf_pull'), safe: true, yes: t('b_cloud'), run: confirmVersion('cloud') });
-    if (a === 'use-local') { const v = V; return confirmStep({ title: t('b_local'), body: t('cf_local') + (v && localEmpty(v.local) && cloudHas(v.cloud) ? ' ' + t('cf_empty') : ''), yes: t('b_local'), run: confirmVersion('local') }); }
+    if (a === 'use-cloud' || a === 'pull') return confirmStep({ title: t('b_cloud'), body: t('cf_pull'), safe: true, yes: t('b_cloud'), sync: true, run: confirmVersion('cloud') });
+    if (a === 'use-local') { const v = V; return confirmStep({ title: t('b_local'), body: t('cf_local') + (v && localEmpty(v.local) && cloudHas(v.cloud) ? ' ' + t('cf_empty') : ''), yes: t('b_local'), sync: true, run: confirmVersion('local') }); }
     if (a === 'hist') return histView(true);
     if (a === 'hist-pick') {
       const x = V && V.items && V.items[Number(el.getAttribute('data-i'))]; if (!x) return;
-      return confirmStep({ title: t('b_hist'), body: t('cf_hist', { t: fmtTime(x.created_at) }), safe: true, yes: t('b_hist'), run: confirmVersion('history', x.id) });
+      return confirmStep({ title: t('b_hist'), body: t('cf_hist', { t: fmtTime(x.created_at) }), safe: true, yes: t('b_hist'), sync: true, run: confirmVersion('history', x.id) });
     }
     if (a === 'del') {
       const meta = S.cloud;
@@ -1093,7 +1132,7 @@
     }
     if (a === 'undo' || a === 't-undo') { hideToast(); if (a === 't-undo' && !V) show({ mode: 'main' }); return confirmStep({ title: t('b_undo'), body: t('cf_undo'), yes: t('b_undo'), run: function () { guard(undoRestore); } }); }
     if (a === 't-res') { hideToast(); if (S.pending) show(S.pending); return; }
-    if (a === 't-on') { hideToast(); enable(); return; }
+    if (a === 't-on') { hideToast(); show({ mode: 'enable' }); return; }
     if (a === 't-no') { hideToast(); lsSet(K_ASK, S.uid); return; }
   }
   // 使用者親手按的動作：跟自動同步排同一條隊，不會兩邊同時跑
@@ -1107,8 +1146,8 @@
   }
   function localVersion(snap) {
     // A confirmation must not retain the entire SQLite export in memory.
-    if (snap) return { generation: snap.generation, sig: snap.sig };
-    return { generation: edits, settings: settingsSignature(lsExport()) };
+    if (snap) return { generation: snap.generation, sig: snap.sig, receipt: snap.receipt };
+    return { generation: edits, settings: settingsSignature(lsExport()), receipt: lsGet(K_REC) };
   }
   function confirmVersion(action, hid) {
     const expected = V?.basis || localVersion();
@@ -1116,10 +1155,12 @@
     return function () {
       if (epoch !== sessionEpoch || !S.uid) return;
       S.pending = null;
+      lsDel(K_OPT);
       lsSet(K_ON,S.uid);
       return guard(async () => {
         const snap = await snapshot();
         assertOwner(snap);
+        assertReceipt(expected.receipt);
         const matches = expected.sig ? expected.sig === snap.sig :
           expected.settings === settingsSignature(snap.lsObj);
         if (snap.generation !== expected.generation || !matches) {
@@ -1150,7 +1191,7 @@
   // 還沒開啟：雲端已經有這個帳號的存檔 → 直接問要不要拿回來；沒有 → 問一次要不要開啟
   function offer(meta) {
     const epoch = sessionEpoch;
-    if (S.snooze || lsGet(K_ASK) === S.uid) return;
+    if (S.snooze || lsGet(K_ASK) === S.uid || lsGet(K_OPT) === S.uid) return;
     if (meta) {
       S.snooze = true;
       const basis = localVersion();
@@ -1162,13 +1203,12 @@
       });
     }
     const other = jget(K_REC); if (other && other.uid && other.uid !== S.uid) return;   // 這台的資料跟過別的帳號：不主動邀請，免得把別人的資料傳上來（設定裡仍可手動開）
-    if (lsGet(K_OPT) !== S.uid) {   // 大家都自動有：登入後沒有雲端存檔、也沒自己關過，就直接開啟並告知一次（關掉後不再自動開）
-      S.snooze = true;
-      setTimeout(function () { if (epoch === sessionEpoch && !V && !isOn() && S.uid && lsGet(K_OPT) !== S.uid) { enable(); toast(t('auto_on'), { pri: true }); } }, 6000);
-      return;
-    }
+    // A timer can offer cloud save, but only an explicit choice can upload data.
     S.snooze = true;
-    setTimeout(function () { if (epoch === sessionEpoch && !V && !isOn() && S.uid) toast(t('lead'), { a: 't-on', n: t('b_enable'), pri: true, stay: true, b: { a: 't-no', n: t('b_later') } }); }, 9000);
+    setTimeout(function () {
+      if (epoch === sessionEpoch && !V && !isOn() && S.uid && lsGet(K_OPT) !== S.uid && lsGet(K_ASK) !== S.uid)
+        toast(t('lead'), { a: 't-on', n: t('b_review'), pri: true, stay: true, b: { a: 't-no', n: t('b_later') } });
+    }, 6000);
   }
   // 找回以前的存檔：列出伺服器保留的舊版本（back＝從雲端存檔面板點進來，可以按「取消」回去）
   async function histView(back) {

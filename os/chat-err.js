@@ -13,9 +13,19 @@
 
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function topW() { try { return window.top || window; } catch (e) { return window; } }
+  function billingText(key,fallback) {
+    return window.WarmthI18n?.t('chat.billing.'+key, fallback) || fallback;
+  }
+  function localInfo(x) {
+    if (x.kind !== 'billing_pending' && x.kind !== 'charge_conflict') return x;
+    const pending = x.kind === 'billing_pending';
+    x.title = billingText(pending ? 'pending' : 'conflict', x.title);
+    x.hint = billingText(x.acts.includes('quota') ? 'usage' : pending ? 'review' : 'reuse', x.hint);
+    return x;
+  }
   var LEGACY = /^（[^）]{0,60}?訊息沒送出：/;
-  var LABEL = { continue: '繼續生成', retry: '重試', settings: '去設定', chat: '聊天設定', quota: '查看額度', topup: '去充值', login: '登入' };
-  var ORDER = ['continue', 'retry', 'chat', 'quota', 'topup', 'login', 'settings'];
+  var LABEL = { continue: '繼續生成', retry: '重試', settings: '去設定', chat: '聊天設定', get quota() { return billingText('quota','查看額度'); }, get ledger() { return billingText('ledger','核對明細'); }, topup: '去充值', login: '登入' };
+  var ORDER = ['continue', 'retry', 'chat', 'quota', 'ledger', 'topup', 'login', 'settings'];
   var IC = {
     key: 'M10.8 12.2 20 3M17 6l2.5 2.5M14.5 8.5l2 2M8 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
     coin: 'M4 7.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 7.5l11-3v3M16 13.5h.01',
@@ -27,7 +37,7 @@
     cube: 'M12 3 4 7.5v9L12 21l8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9',
     alert: 'M12 4.5 2.8 19.5h18.4zM12 10v4M12 17v.01'
   };
-  var KIND_IC = { auth: 'key', login: 'key', relogin: 'key', balance: 'coin', quota: 'coin', coins: 'coin', timeout: 'clock', rate: 'clock', offline: 'wifi', network: 'wifi', cors: 'wifi',
+  var KIND_IC = { auth: 'key', login: 'key', relogin: 'key', balance: 'coin', quota: 'coin', billing_pending: 'clock', charge_conflict: 'alert', coins: 'coin', timeout: 'clock', rate: 'clock', offline: 'wifi', network: 'wifi', cors: 'wifi',
     server: 'cloud', official_down: 'cloud', official_off: 'cloud', filter: 'shield', adult: 'shield', context: 'lines', model: 'cube', request: 'cube', empty: 'cube', url: 'cube', region: 'cube', cut: 'lines' };
   function icon(kind) { return IC[KIND_IC[kind]] || IC.alert; }
 
@@ -36,11 +46,11 @@
     meta = meta || {};
     text = String(text || '');
     if (!meta.error && !LEGACY.test(text)) return null;
-    if (meta.errKind) return { cut: !!meta.cut || meta.errKind === 'cut', kind: String(meta.errKind), title: String(meta.errTitle || '這句沒有送出'), hint: String(meta.errHint || ''), detail: String(meta.errDetail || ''), acts: Array.isArray(meta.errActs) ? meta.errActs.slice() : ['retry', 'settings'] };
+    if (meta.errKind) return localInfo({ cut: !!meta.cut || meta.errKind === 'cut', kind: String(meta.errKind), title: String(meta.errTitle || '這句沒有送出'), hint: String(meta.errHint || ''), detail: String(meta.errDetail || ''), acts: Array.isArray(meta.errActs) ? meta.errActs.slice() : ['retry', 'settings'] });
     var E = null;
     try { E = topW().YWErr || null; } catch (e) { E = null; }
     if (E && typeof E.classify === 'function') {
-      try { var x = E.classify(text); return { kind: x.kind, title: x.title, hint: x.hint || '', detail: x.detail || '', acts: (x.acts || []).slice() }; } catch (e) { /* 用下面的 */ }
+      try { var x = E.classify(text); return localInfo({ kind: x.kind, title: x.title, hint: x.hint || '', detail: x.detail || '', acts: (x.acts || []).slice() }); } catch (e) { /* 用下面的 */ }
     }
     return { kind: 'unknown', title: '這句沒有送出', hint: '', detail: text.replace(/^（|）$/g, '').replace(/^[^：]{0,48}?訊息沒送出：/, ''), acts: ['retry', 'settings'] };
   }
@@ -62,7 +72,7 @@
     return '<div class="xe-card xe-' + esc(info.kind) + (o.busy ? ' xe-busy' : '') + '" data-mid="' + id + '" role="group" aria-label="' + esc('沒送出：' + info.title + (info.hint ? '。' + info.hint : '')) + '">' +
       '<div class="xe-hd"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + icon(info.kind) + '"/></svg><b>' + esc(info.title) + '</b></div>' +
       (info.hint ? '<p class="xe-hint">' + esc(info.hint) + '</p>' : '') +
-      (info.detail ? '<button type="button" class="xe-more" data-xe="more" data-xid="' + id + '" aria-expanded="' + (o.open ? 'true' : 'false') + '"><span>' + (o.open ? '收起' : '詳細') + '</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>' +
+      (info.detail ? '<button type="button" class="xe-more" data-xe="more" data-xid="' + id + '" aria-expanded="' + (o.open ? 'true' : 'false') + '"><span>' + (o.open ? billingText('less','收起') : billingText('more','詳細')) + '</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>' +
         (o.open ? '<p class="xe-det">' + esc(info.detail) + '</p>' : '') : '') +
       (acts.length ? '<div class="xe-acts">' + acts.map(function (k) {
         var busy = (k === 'retry' || k === 'continue') && o.busy;
@@ -80,7 +90,18 @@
   function go(k, o) {
     o = o || {};
     if (k === 'settings') { nav('AI.html'); return; }
-    if (k === 'quota') { nav('Store.html'); return; }
+    if (k === 'quota' || k === 'ledger') {
+      if (W?.isCurrentProfile?.() === false) return;
+      if (W?.page === 'Main' && !W.nested && W.openNested) {
+        try {
+          sessionStorage.setItem('warmth.store.center', k === 'quota' ? 'usage' : 'ledger');
+          W.openNested('Wallet');
+          return;
+        } catch { try { sessionStorage.removeItem('warmth.store.center'); } catch {} }
+      }
+      nav(k === 'quota' ? 'Store.html#usage' : 'Store.html#wallet-chat-bill');
+      return;
+    }
     if (k === 'topup') { nav('Store.html#topup'); return; }
     if (k === 'chat') { if (o.chatSettings) o.chatSettings(); else nav('AI.html'); return; }
     if (k === 'login') {
@@ -108,6 +129,7 @@
     function byId(who, id) { var l = thread(who); for (var i = 0; i < l.length; i++) if (String(l[i].id) === String(id)) return l[i]; return null; }
     function flash(t) { if (typeof inst.flash === 'function') inst.flash(t); else if (W.toast) W.toast(t); }
     function refresh() { try { inst.setState({}); } catch (e) { /* 略過 */ } }
+    document.addEventListener('warmth:lang', refresh);
     function keyOf(m) { return String(m.sid || m.id); }
     function info(m) { return m && m.err ? infoOf(m.err.meta, m.err.text) : null; }
     // 只有最後一段（之後你沒有再說話）的錯誤卡放「重試」：重新生成的回覆會排在最後面
@@ -128,15 +150,16 @@
             var k = keyOf(m), b = !!busy[k], op = !!open[k] && !!x.detail, has = function (a) { return x.acts.indexOf(a) >= 0; };
             var rt = canRetry(m, later[i]), ch = has('chat') && typeof inst.__chatSettings === 'function';
             var ct = rt && has('continue');   // 繼續生成：跟重試一樣，之後你又說了話就不放
-            var acts = { xeCont: ct, xeRetry: rt, xeChat: ch, xeQuota: has('quota'), xeTopup: has('topup'), xeLogin: has('login'), xeSet: has('settings') || (has('chat') && !ch) };
+            var acts = { xeCont: ct, xeRetry: rt, xeChat: ch, xeQuota: has('quota'), xeLedger: has('ledger'), xeTopup: has('topup'), xeLogin: has('login'), xeSet: has('settings') || (has('chat') && !ch) };
             // 實心的主要按鈕：這類錯誤最該做的那一個（金鑰錯是「去設定」、額度用完是「查看額度」…）
             var shown = x.acts.filter(function (a) { return a === 'retry' ? rt && has('retry') : a === 'continue' ? ct : a === 'chat' ? ch : true; }), pri = shown[0] || '';
             acts.xeRetry = rt && has('retry');
-            ['Cont:continue', 'Retry:retry', 'Chat:chat', 'Quota:quota', 'Topup:topup', 'Login:login', 'Set:settings'].forEach(function (s) { var q = s.split(':'); vm['xe' + q[0] + 'P'] = pri === q[1] ? 'xe-p' : ''; });
+            ['Cont:continue', 'Retry:retry', 'Chat:chat', 'Quota:quota', 'Ledger:ledger', 'Topup:topup', 'Login:login', 'Set:settings'].forEach(function (s) { var q = s.split(':'); vm['xe' + q[0] + 'P'] = pri === q[1] ? 'xe-p' : ''; });
             Object.assign(vm, acts, {
               isSys: false, xErr: true, xid: String(m.id), xErrCls: 'xe-' + x.kind + (b ? ' xe-busy' : ''), xErrIc: icon(x.kind),
-              xErrTitle: x.title, xErrHint: x.hint, xErrHintOn: !!x.hint, xErrDetOn: !!x.detail, xErrOpen: op, xErrOpenA: op ? 'true' : 'false', xErrMoreT: op ? '收起' : '詳細', xErrDetail: x.detail,
-              xeBusy: b, xeRetryT: b ? (busy[k] === 'continue' ? '重新生成' : '重試中…') : (x.cut ? '重新生成' : '重試'), xeContT: b && busy[k] === 'continue' ? '生成中…' : '繼續生成', xErrActsOn: acts.xeCont || acts.xeRetry || acts.xeChat || acts.xeQuota || acts.xeTopup || acts.xeLogin || acts.xeSet,
+              xErrTitle: x.title, xErrHint: x.hint, xErrHintOn: !!x.hint, xErrDetOn: !!x.detail, xErrOpen: op, xErrOpenA: op ? 'true' : 'false', xErrMoreT: op ? billingText('less','收起') : billingText('more','詳細'), xErrDetail: x.detail,
+              xeLedgerT: LABEL.ledger, xeQuotaT: LABEL.quota,
+              xeBusy: b, xeRetryT: b ? (busy[k] === 'continue' ? '重新生成' : '重試中…') : (x.cut ? '重新生成' : '重試'), xeContT: b && busy[k] === 'continue' ? '生成中…' : '繼續生成', xErrActsOn: acts.xeCont || acts.xeRetry || acts.xeChat || acts.xeQuota || acts.xeLedger || acts.xeTopup || acts.xeLogin || acts.xeSet,
               xErrAria: '沒送出：' + x.title + (x.hint ? '。' + x.hint : '') + '。長按可以複製'
             });
           });

@@ -36,6 +36,11 @@ export function openPanel() {
   document.body.append(dialog);
   const get = sel => dialog.querySelector(sel);
   const status = get('[role=status]');
+  // The title may wrap under zoom or translation. Keep column labels below it.
+  const header=get('header');
+  const height=()=>dialog.style.setProperty('--wf-head',header.offsetHeight+'px');
+  const resize=window.ResizeObserver && new ResizeObserver(height);
+  resize?.observe(header);
   function sync() {
     const cfg = fluid.config;
     for (const b of dialog.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed',String(b.dataset.mode===cfg.mode));
@@ -102,7 +107,8 @@ export function openPanel() {
     fluid.sample(true);
     timer=setTimeout(()=>{
       const data=fluid.snapshot();
-      const metrics=['frame','longtask','interaction','navigation','warm','api','inbox','roles','catalog','catalog-links','memories','social','save','ttft','db','chat-render','stream','input','search-index','queue','job'];
+      const metrics=['frame','longtask','interaction','navigation','warm','api','inbox','roles','catalog','catalog-links','memories','social','save','ttft','db','chat-render','stream','input','send-visible','search-index','queue','job'];
+      const delivery=data['send-visible'];
       const rows=metrics.filter(k=>data[k]).map(k=>{
         const d=data[k];
         return `<tr><th scope="row">${t(k)}</th><td>${d.n}</td><td>${d.p50}</td><td>${d.p95}</td><td>${d.p99}</td></tr>`;
@@ -112,7 +118,12 @@ export function openPanel() {
         ${data.heapMiB ? ' · JS '+data.heapMiB+' MiB' : ''}</p>
         ${data.reads ? '<p>'+t('merged')+' '+data.merged+' / '+data.reads+'</p>' : ''}
         ${data.tasks ? '<p>'+t('tasks')+' · '+[data.tasks.active,data.tasks.pending,data.tasks.cancelled,data.tasks.failed].join(' / ')+'</p>' : ''}
-        <table><thead><tr><th>ms</th><th>n</th><th>P50</th><th>P95</th><th>P99</th></tr></thead>
+        ${delivery ? `<section class="wf-delivery">
+          <strong>${t('send-visible')}</strong>
+          <div><b>P95 · ${delivery.p95} ms</b><span>&gt;100 ms · ${delivery.over100} / ${delivery.n}</span></div>
+          <p>${t('send-help')}</p>
+        </section>` : ''}
+        <table><thead><tr><th scope="col">ms</th><th scope="col">n</th><th scope="col">P50</th><th scope="col">P95</th><th scope="col">P99</th></tr></thead>
         <tbody>${rows.join('')}</tbody></table>`;
       slowSources(data);
       report=JSON.stringify(data,null,2);
@@ -128,10 +139,12 @@ export function openPanel() {
   window.addEventListener('wos:fluid',sync);
   dialog.onclose=()=>{
     clearTimeout(timer);
+    resize?.disconnect();
     window.removeEventListener('wos:fluid',sync);
     document.removeEventListener('wos:hidden',hide);
     dialog.remove();
   };
   sync();
   dialog.showModal();
+  height();
 }

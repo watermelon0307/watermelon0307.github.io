@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 const args = process.argv.slice(2), split = args.indexOf("--");
 assert.ok(split > 0 && split < args.length - 1, "Pass baseline files, -- and candidate files");
 function summarize(values) {
+  assert.ok(values.every(ms=>Number.isFinite(ms) && ms>=0),"Invalid timing sample");
   const a = values.toSorted((a,b) => a-b);
   if (!a.length) return {n:0};
   const rank = p => a[Math.ceil(a.length * p) - 1];
@@ -51,8 +52,15 @@ function compare(paths) {
     assert.ok(d.check.every(c => c.same && c.rows === 1) && d.idle);
     assert.deepEqual(d.errors, []);
     assert.ok(d.frames.length && d.storage && d.timeline);
+    // Per-run numbers are shown next to the pooled sample. Reject an
+    // incomplete export or a summary copied from a different recording.
+    for(const [samples,report] of [[d.frames,d.frame],[d.inputs,d.input]]){
+      const {n,...stats}=summarize(samples);
+      assert.deepEqual(report,{count:n,...stats},"Run summary disagrees with individual timings");
+    }
     assert.ok(d.timeline.marks.committed >= d.timeline.marks.finishing);
     assert.equal(d.timeline.gaps.length, d.frames.filter(x=>x>33.5).length);
+    assert.equal(d.over33,d.timeline.gaps.length);
   }
   const frames = runs.flatMap(d => d.frames);
   const timing = key => summarize(runs.flatMap(d => d.storage[key] ?? []));

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { makeHandler, forumCheck, forumNeedsReview, marketCheck, marketScanApp } from "./index.ts";
 
 type Call = { fn: string; args: any };
-function setup(opts: { upstream?: (body: any) => Response; notify?: (url: URL, init: RequestInit) => Response; feedbackTable?: (url: URL, init: RequestInit) => Response; auth?: () => Response; voice?: (path:string) => Response; rpc?: Record<string, (a: any) => any>; tables?: Record<string, any[]>; reply?: string; env?: Record<string, string> } = {}) {
+function setup(opts: { upstream?: (body: any) => Response; notify?: (url: URL, init: RequestInit) => Response; feedbackTable?: (url: URL, init: RequestInit) => Response; charges?: (url: URL) => Response; auth?: () => Response; voice?: (path:string) => Response; rpc?: Record<string, (a: any) => any>; tables?: Record<string, any[]>; reply?: string; env?: Record<string, string> } = {}) {
   const calls: Call[] = [];
   const env: Record<string, string> = {
     SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc", SUPABASE_ANON_KEY: "anon",
@@ -25,6 +25,7 @@ function setup(opts: { upstream?: (body: any) => Response; notify?: (url: URL, i
     if (u.pathname.startsWith("/rest/v1/")) {
       const t = u.pathname.slice("/rest/v1/".length);
       if (t === "warmth_feedback" && opts.feedbackTable) return opts.feedbackTable(u, init);
+      if (t === "warmth_charges" && opts.charges) return opts.charges(u);
       if (opts.tables && t in opts.tables) return new Response(JSON.stringify(opts.tables[t]));
       return new Response("[]");
     }
@@ -340,6 +341,36 @@ const shares = (n: number) => Array.from({ length: n }, (_, i) => ({ at: Date.no
   assert.equal(j.month.used, 420); assert.equal(j.month.limit, 1500);
   assert.equal(j.pack, 30); assert.equal(j.recent.length, 1);
   assert.deepEqual(j.callFree, { voiceSec: 60, videoSec: 60 });
+}
+
+// 「沒有紀錄」與「沒有讀到」必須能區分。只有舊欄位不相容才降級重讀。
+for (const how of ["offline", "invalid", "no-body", "old-column", "empty", "missing-table"]) {
+  const columns: string[] = [];
+  const { call } = setup({ charges(url) {
+    const select = url.searchParams.get("select") || "";
+    columns.push(select);
+    if (how === "offline") return new Response("internal-test-detail", { status: 503 });
+    if (how === "missing-table") return new Response(null, { status: 404 });
+    if (how === "invalid") return Response.json({ error: "internal-test-detail" });
+    if (how === "no-body") return new Response(null, { status: 204 });
+    if (how === "old-column") {
+      if (select.includes("src")) return Response.json({code:"42703"}, { status: 400 });
+      return Response.json([{cat:"chat",cost:1,at:"2026-12-05T01:00:00Z"}]);
+    }
+    return Response.json([]);
+  }});
+  const r = await call("GET", "/usage");
+  const body = await r.json();
+  if (how === "old-column" || how === "empty") {
+    assert.equal(r.status, 200, how);
+    assert.equal(body.recent.length, how === "empty" ? 0 : 1);
+  } else {
+    assert.equal(r.status, 503, how);
+    assert.equal(body.error.code, "usage_unavailable");
+    assert.equal(body.recent, undefined);
+    assert.ok(!JSON.stringify(body).includes("internal-test-detail"));
+  }
+  assert.deepEqual(columns, how === "old-column" ? ["cat,cost,at,src", "cat,cost,at"] : ["cat,cost,at,src"]);
 }
 
 // 訪問人數：/hit 不用登入，只收格式對的訪客代號與自己網頁／App 的來源；後台 /admin/visits 要管理員代碼
@@ -1335,3 +1366,76 @@ console.log("串流與 JSON 斷線、取消、分段及結算失敗通過");
   }
   console.log("Flow Studio billing guards and settlement passed");
 }
+// 408 是已知的模型逾時。只在取得成功回應前換路，整輪沿用一次預扣。
+{
+  const {calls, ups, call} = upSetup({
+    up: {first: {status:408,body:"timeout"}, second:OK("備援回覆")},
+    env: {WARMTH_MODEL_BASIC:"first", WARMTH_MODEL_FALLBACK:"second"}
+  });
+  const r = await call("POST","/v1/chat/completions",chatBody("daily","retry-408"));
+  assert.equal(r.status,200);
+  assert.equal(r.headers.get("x-warmth-fallback"),"backup");
+  assert.deepEqual(ups.map(x=>x.model),["first","second"]);
+  assert.deepEqual(calls.map(x=>x.fn),["warmth_consume2","warmth_settle"]);
+  assert.equal(calls[0].args.p_charge,calls[1].args.p_charge);
+  assert.match(await r.text(),/備援回覆/);
+}
+
+// 使用同一個真實的 10 秒讀取上限，並行驗證兩種預扣。包含只收到標頭、
+// 收到半段 JSON、已經顯示部分 SSE 文字、以及已發出 [DONE] 卻未斷線。
+const bodyCases = ["headers","json","partial","done"] as const;
+await Promise.all([false,true].flatMap(coins => bodyCases.map(async kind => {
+  let attempts = 0, cancelled = 0;
+  const sse = kind === "partial" || kind === "done";
+  const enc = new TextEncoder();
+  const text = 'data: {"choices":[{"delta":{"content":"週日🌿"}}]}\r\n\r\n';
+  const {calls,call} = setup({
+    env: {WARMTH_CHAT_BILLING:coins?"coins":"", WARMTH_UP_TIMEOUT_MS:"10000", WARMTH_MODEL_FALLBACK:"second"},
+    rpc:{
+      warmth_coins_spend:()=>({ok:true,coins:500}),
+      warmth_consume2:()=>({ok:true,src:"day",used:5,pack:0}),
+      warmth_settle:a=>({ok:true,cost:a.p_cost,back:5-a.p_cost}),
+      warmth_coins_refund:a=>({ok:true,refunded:a.p_amount,coins:500+a.p_amount}),
+    },
+    upstream:()=>{
+      attempts++;
+      return new Response(new ReadableStream<Uint8Array>({
+        start(c){
+          if (kind==="json") c.enqueue(enc.encode('{"choices":['));
+          if (sse) c.enqueue(enc.encode(text));
+          if (kind==="done") {
+            c.enqueue(enc.encode('data: [DO'));
+            c.enqueue(enc.encode('NE]\r\n\r\n'+text.repeat(200)));
+          }
+        },
+        cancel(){cancelled++;}
+      }),{headers:{"content-type":sse?"text/event-stream":"application/json"}});
+    }
+  });
+  const r = await call("POST","/v1/chat/completions",{...chatBody("story","stall-"+kind),stream:sse});
+  if (kind==="done") {
+    const reply = await r.text();
+    assert.equal(reply.split("週日").length,2);
+    assert.match(reply,coins?/: warmth-rc 45 1055/:/: warmth-pts 1 4 day/);
+  } else if (kind==="partial") {
+    const reader = r.body!.getReader();
+    assert.match(new TextDecoder().decode((await reader.read()).value),/週日🌿/);
+    await assert.rejects(reader.read(),{name:"TimeoutError"});
+  } else {
+    assert.equal(r.status,502);
+    assert.equal(r.headers.get("x-should-retry"),"false");
+    assert.match((await r.json()).error.message,/退回/);
+  }
+  assert.equal(attempts,1,kind);
+  assert.equal(cancelled,1,kind);
+  assert.deepEqual(calls.map(c=>c.fn),coins?["warmth_coins_spend","warmth_coins_refund"]:["warmth_consume2","warmth_settle"]);
+  const [first,last] = calls.map(c=>c.args);
+  if (coins) {
+    assert.equal(last.p_ref,first.p_ref);
+    assert.equal(last.p_amount,first.p_amount-(sse?45:0));
+  } else {
+    assert.equal(last.p_charge,first.p_charge);
+    assert.equal(last.p_cost,sse?1:0);
+  }
+})));
+console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算通過");

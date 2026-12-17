@@ -28,12 +28,35 @@
     const main = append(dialog,'section');
     const status = append(main,'p',feedback,'rec-status');
     status.setAttribute('role','status');
-    let data;
-    try { data = W.draftRecovery(); }
+    let data, dormant;
+    try { data = W.draftRecovery(); dormant = W.dormantDrafts?.(); }
     catch (_) { status.textContent = '讀取失敗，請檢查瀏覽器儲存權限。'; return; }
     if (!data.signedIn) { status.textContent = '請先登入以查看此帳號的紀錄。'; return; }
     append(main,'p','僅限目前帳號及這台裝置。分頁副本會在關閉分頁後清除。這裡不會傳送訊息或重試任務。');
     const owner = W.draftOwner();
+    if (dormant) {
+      const card = append(main,'article',null,'rec-dormant');
+      append(card,'strong','已關閉本機保存，仍有 ' + dormant.count + ' 筆舊紀錄');
+      append(card,'p','可能包含聊天草稿、待核對的文字、書籤或匯入進度。尚未讀取這些內容。關閉視窗可先保留原狀。');
+      const actions = append(card,'div',null,'rec-choices');
+      function decide(keep) {
+        const message = keep ?
+          '啟用跨分頁保存並讀取 ' + dormant.count + ' 筆舊紀錄？\n私聊與群聊草稿、待核對的文字、書籤與匯入進度會以明文保存在此瀏覽器，登出後仍保留。共用裝置請勿開啟。' :
+          '永久清除這個帳號在此瀏覽器殘留的 ' + dormant.count + ' 筆舊紀錄？\n目前分頁的文字與其他帳號不受影響。清除後無法復原。';
+        if (!confirm(message)) return;
+        if (!dialog || !card.isConnected || !dialog.contains(card)) return;
+        if (owner !== W.draftOwner()) return close();
+        let feedback;
+        try {
+          if (keep) dormant.resume(); else dormant.clear();
+          feedback = keep ? '已開啟本機保存。請逐項核對，這裡不會自動送出內容。' : '已清除舊紀錄，本機保存仍關閉。';
+        } catch (_) { feedback = '紀錄已變動或無法更新，請重新核對筆數與儲存權限。'; }
+        document.dispatchEvent(new Event('wos:draftchange'));
+        display(feedback);
+      }
+      button(actions,'保留並啟用',()=>decide(true));
+      button(actions,'清除舊紀錄',()=>decide(false));
+    }
     let edits = [];
     try {
       const records = JSON.parse(localStorage.getItem('warmth.char.src') || '{}');
@@ -76,7 +99,7 @@
         } catch (_) { display('草稿已變更或無法讀取。'); }
       });
     });
-    if (!data.items.length && !edits.length) append(main,'p','目前沒有待復原項目。','rec-empty');
+    if (!data.items.length && !edits.length && !dormant) append(main,'p','目前沒有待復原項目。','rec-empty');
     function resolve(row, choice) {
       const tab = choice === 'tab';
       if (!confirm(tab ? '將本分頁的文字存為本機草稿，取代原本的本機版本？' : '捨棄這一份分頁副本？其他版本會保留。')) return;
@@ -173,7 +196,9 @@
     dialog.showModal();
   };
   window.addEventListener('storage',e=>{
-    if (dialog && (!e.key || e.key === 'yowen_session' || e.key.startsWith('yw.idn'))) close();
+    if (!dialog) return;
+    if (!e.key || e.key === 'yowen_session' || e.key.startsWith('yw.idn') ||
+        (e.key.startsWith('yw.localDraft.') && (e.key.endsWith('.enabled') || dialog.querySelector('.rec-dormant')))) close();
   });
   window.addEventListener('pagehide',close);
   document.addEventListener('wos:hidden',close);

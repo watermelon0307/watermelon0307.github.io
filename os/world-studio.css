@@ -62,6 +62,6 @@ header strong{font-size:15px}
 article,section,aside{padding:14px}
 }
 @media(prefers-reduced-motion:no-preference){
-.library,.card,article,.hit{animation:arrive .22s ease-out}
+.library>.hero,.card,article,.hit{animation:arrive .22s ease-out}
 @keyframes arrive{from{opacity:0;transform:translateY(6px)}}
 }

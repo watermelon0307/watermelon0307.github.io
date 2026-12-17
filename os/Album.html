@@ -8,15 +8,15 @@
 <link rel="stylesheet" href="bridge.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Noto+Serif+TC:wght@400;600;700&family=Iansui&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="album.css">
-<script src="bridge.js" data-page="Album"></script>
+<script src="bridge.js" data-page="Album" data-fit="flex"></script>
 <script src="favorites.js"></script>
 <script src="album-store.js"></script>
 <script src="album-cloud.js"></script>
 </head>
 <body>
-<div id="al" class="al">
+<div id="al" class="al" data-wos-root="Album">
   <div class="al-sky" aria-hidden="true"></div>
-  <main id="al-tabs" class="al-tabs"></main>
+  <main id="al-tabs" class="al-tabs" aria-busy="true" aria-label="正在讀取相簿"></main>
   <nav id="al-nav" class="al-nav" aria-label="相簿分頁"></nav>
   <div id="al-selbar" class="al-selbar" aria-hidden="true"></div>
   <div id="al-stack" class="al-stack"></div>

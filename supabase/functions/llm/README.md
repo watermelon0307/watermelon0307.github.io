@@ -24,6 +24,28 @@ Supabase 後台 → **SQL Editor** → 把 [`../../migrations/20261202_warmth_bi
 
 測試（不連網）：`node supabase/functions/llm/quota_test.ts`、`node supabase/functions/llm/handler_test.ts`。
 
+### 模型回應、停滯與結算
+
+- 尚未取得成功標頭時，HTTP 408 和 504 會依現有備援順序切換上游，沿用同一筆預扣。401、403、429 不會自動換路。收到成功標頭後不再重送模型請求。
+- `WARMTH_UP_FIRST_MS` 控制仍有備援路由時的標頭等待時間，預設 20 秒。`WARMTH_UP_TIMEOUT_MS` 控制最後一條路由的標頭等待時間，並限制收到成功標頭後等待有效輸出的時間，預設 60 秒，可設為 10 至 180 秒。只計等待上游的時間，使用者暫停讀取不列入。SSE 註解、空片段與連續空白都不會延長期限。JSON 以非空白資料塊為進度。
+- HTTP 200 仍須驗證內文。錯誤頁、破損或無內容的回覆不列入成功次數。JSON 未交付有效回覆時依零字處理。SSE 讀完 `data: [DONE]` 立即結束，不等對方斷線。串流中斷時按交給客戶端的有效文字結算，不含推理、空白和心跳。
+- 回應中的 `warmth.err.billing` 區分 `refunded`（已核對退回）、`reused`（沿用舊收據）與 `pending`（待核對）。`ledger` 指向 `quota` 或 `coins`。收據不明或重送資格未確認時，前端只提供讀取明細的操作，後端送出 `x-should-retry: false`。`/usage` 無法取得最近扣次時回 503，查詢成功且沒有紀錄才回空清單。
+
+### V1.5 額度交易的資料庫更新
+
+同一收據的請求會先等前一筆交易結束。設有月上限時，同一帳號、類別與月份共用一把交易鎖，再鎖定每日用量。這讓午夜前尚未提交的預扣也會列入隔天的月額度檢查。延遲到帳的退回使用原收據日期，其他月份與帳號可獨立處理。
+
+先確認 [對話額度](../../migrations/20261213_warmth_chat_quota.sql) 與 [重送次數](../../migrations/20261233_warmth_charge_reuse.sql) 已套用。在測試環境保存現行 `public.warmth_consume2` 的定義及權限，再執行 [收據修正](../../migrations/20270110_warmth_quota_receipts.sql)，核對後才更新服務及前端。修正保留同一函式簽章，對同一交易編號加交易層級鎖，等候前一筆提交後再讀收據。不同帳號不能沿用該收據。未套用時，並行請求仍可能被判定為額度用完或發生唯一鍵錯誤。
+
+若新版服務需要回退，先回退服務或前端，保留收據與餘額。若必須回退 SQL，暫停相關寫入，使用前面保存的函式定義與權限，核對未結算交易後再恢復流量。回退函式會重新引入舊版的並行風險。
+
+在專案根目錄執行下列本機驗證。測試使用模擬的模型、身分和帳務資料，不讀取正式金鑰。
+
+- `node tools/relay-test/response-body.test.mjs` 測試 JSON、逐位元組 SSE、逾時、取消、退款失敗及健康統計。
+- `node tools/relay-test/chat-ledger.test.mjs` 以 PGlite 0.3.14 核對實際 SQL 的扣款和退回。
+- `node tools/relay-test/quota-concurrency.test.mjs` 使用 PostgreSQL 17 與 `pg` 8.16.3，在暫存目錄開獨立叢集。透過 `PG_BIN` 指向 PostgreSQL 執行檔目錄，`PG_MODULE` 可指定 pg 模組路徑。測試重複執行遷移、12 條連線共用收據、不同編號競爭、結算與權限。
+- `ROOM_CASE=receipt node tools/perf-test/chat-recovery.e2e.mjs` 以 320 像素寬度驗證聊天室開啟用量及聊天帳單、失敗重試、舊回應晚到和返回原對話。
+
 ## 二、部署函式
 
 **A. 在後台貼上**：Edge Functions → Deploy a new function → Via Editor → 名稱填 `llm` → 貼上 `index.ts` → Deploy。

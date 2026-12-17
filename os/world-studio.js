@@ -351,7 +351,10 @@ async function loadStudio(){
     main.innerHTML='<p role="alert">'+esc(err.message)+'</p>'+btn('retry-load','重新載入')
   }
 }
-await loadStudio()
+// 等書庫或重試按鈕真的出現，才回報給外殼。
+const initialLoad=loadStudio()
+W?.hold?.(initialLoad)
+await initialLoad
 
 registerMenu('[data-action="edit"].item',node=>{
   const item=b?.entries[node.dataset.i]

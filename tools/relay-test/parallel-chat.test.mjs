@@ -20,6 +20,12 @@ function session(options={}){
     if(name==='completions'){
       models.push(body.model);
       time.push(performance.now()-start);
+      if (options.bodyStarted) {
+        return new Response(new ReadableStream({
+          pull(){ options.bodyStarted(); },
+          cancel(){ options.cancelled=true; }
+        },{highWaterMark:0}),{headers:{'content-type':'application/json'}});
+      }
       if (options.hang && body.model==='primary') {
         return new Response(new ReadableStream({cancel(){options.cancelled=true;}}),{status:404});
       }
@@ -85,5 +91,18 @@ if(!process.env.TEST_BASELINE){
   assert.equal((await pending).status,499);
   assert.equal(cancel.charges.length,0);
   assert.equal(cancel.models.length,0);
+  // A client can also leave after headers and before the first JSON byte.
+  // The mock deliberately ignores the provider's fetch signal.
+  const started=Promise.withResolvers();
+  const options={bodyStarted:started.resolve},late=session(options),client=new AbortController();
+  const waiting=late.request('after-headers','A',client.signal);
+  await started.promise;
+  client.abort();
+  const stopped=await waiting;
+  assert.equal(stopped.headers.get('x-should-retry'),'false');
+  assert.equal(options.cancelled,true);
+  assert.deepEqual(late.models,['primary']);
+  assert.equal(late.charges.length,1);
+  assert.deepEqual(late.settlements,[{p_charge:late.charges[0].p_charge,p_cost:0}]);
   console.log('Concurrent authorization, separate receipts, failover, account and cancellation checks passed');
 }

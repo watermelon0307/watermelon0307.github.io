@@ -21,6 +21,7 @@ await new Promise(ok => srv.listen(0,'127.0.0.1',ok));
 try {
   const base = 'http://127.0.0.1:' + srv.address().port;
   const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  await context.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
   const page=await context.newPage()
   page.setDefaultTimeout(5500)
   const errors=[]

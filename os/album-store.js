@@ -18,7 +18,7 @@
 
   function open() {
     if (dbp) return dbp;
-    dbp = new Promise(function (res, rej) {
+    var pending = new Promise(function (res, rej) {
       if (!window.indexedDB) { rej(new Error('這個瀏覽器不能存照片（沒有 IndexedDB）')); return; }
       var r = indexedDB.open(DBN, 1);
       r.onupgradeneeded = function () {
@@ -27,11 +27,19 @@
         if (!db.objectStoreNames.contains('blobs')) db.createObjectStore('blobs');
         if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
       };
-      r.onsuccess = function () { res(r.result); };
-      r.onerror = function () { dbp = null; rej(r.error || new Error('打不開相簿資料庫')); };
-      r.onblocked = function () { /* 別的分頁還開著舊版：等它關 */ };
+      r.onsuccess = function () {
+        var db = r.result;
+        if (dbp !== pending) { db.close(); return; }
+        db.onversionchange = function () { db.close(); if (dbp === pending) dbp = null; };
+        db.onclose = function () { if (dbp === pending) dbp = null; };
+        res(db);
+      };
+      r.onerror = function () { rej(r.error || new Error('打不開相簿資料庫')); };
+      r.onblocked = function () { rej(new DOMException('相簿正由其他分頁開啟', 'BlockedError')); };
     });
-    return dbp;
+    dbp = pending;
+    pending.catch(function () { if (dbp === pending) dbp = null; });
+    return pending;
   }
   function tx(store, mode, fn) {
     return open().then(function (db) {
@@ -47,15 +55,50 @@
   function wrap(req) { return { __req: req }; }
 
   // ---------- 快取：photos 一次全讀進記憶體（幾千張的資料也才幾 MB） ----------
-  var cache = null, listeners = [];
+  var cache = null, listeners = [], positions = new Map(), reading = null, stale = false;
+  // 一個位置索引即可同時供縮圖、選取及批次修改使用。只在載入和永久刪除後重建。
+  function indexRows(rows) {
+    cache = rows;
+    positions.clear();
+    rows.forEach(function (p, i) { positions.set(p.id, i); });
+  }
   function all() {
-    if (cache) return Promise.resolve(cache);
-    return tx('photos', 'readonly', function (t) { return wrap(t.objectStore('photos').getAll()); }).then(function (l) {
-      cache = (l || []).map(norm);
+    if (cache && !stale) return Promise.resolve(cache);
+    if (reading) return reading;
+    var next = tx('photos', 'readonly', function (t) { return wrap(t.objectStore('photos').getAll()); }).then(function (list) {
+      if (reading !== next) return all();
+      var rows = (list || []).map(norm);
+      if (cache) {
+        var previous = cache;
+        indexRows(rows);
+        previous.forEach(function (p) {
+          var latest = byId(p.id);
+          if (!latest || latest.mt !== p.mt || latest.priv !== p.priv || latest.del !== p.del || latest.edited !== p.edited) forget(p.id);
+        });
+      } else indexRows(rows);
+      stale = false;
       purge();
       return cache;
-    });
+    }).finally(function () { if (reading === next) reading = null; });
+    reading = next;
+    return reading;
   }
+  window.addEventListener('storage', function (event) {
+    if (window.YWIdn?.isCurrent?.() === false) return;
+    if (event.key === 'warmth.album.lockChanged') {
+      var wasOpen = unlocked;
+      delete kvc.lock;
+      cancelUnlock();
+      unlocked = false;
+      emit(wasOpen ? 'external-lock' : 'external-pin');
+      return;
+    }
+    if (event.key !== 'warmth.album.changed' || (!cache && !reading)) return;
+    // 另一個同身分畫面剛寫完。只有下次讀取或相簿刷新才抓新資料，不重送通知。
+    stale = true;
+    reading = null;
+    emit('external');
+  });
   function norm(p) {
     p.kind = Array.isArray(p.kind) ? p.kind : [];
     p.albums = Array.isArray(p.albums) ? p.albums : [];
@@ -73,15 +116,27 @@
     }
     listeners.slice().forEach(function (f) { try { f(what); } catch (e) { /* 略過 */ } }); }
   function on(f) { listeners.push(f); return function () { var i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); }; }
-  function byId(id) { return (cache || []).find(function (p) { return p.id === id; }) || null; }
+  function position(id) {
+    var i = positions.get(id);
+    if (i === undefined || cache[i]?.id === id) return i;
+    // 相容舊呼叫端直接排序 all() 回傳的陣列。
+    indexRows(cache);
+    return positions.get(id);
+  }
+  function byId(id) { return cache?.[position(id)] || null; }
 
   /** keep＝從雲端拿回來的資料，不改修改時間（mt，雲端同步用來判斷哪一份比較新） */
   function put(list, keep) {
+    if (!cache || stale) return all().then(function () { return put(list, keep); });
     list = [].concat(list);
     var now = Date.now();
     if (!keep) list.forEach(function (p) { p.mt = now; });
     return tx('photos', 'readwrite', function (t) { var s = t.objectStore('photos'); list.forEach(function (p) { s.put(p); }); }).then(function () {
-      list.forEach(function (p) { var i = cache.findIndex(function (x) { return x.id === p.id; }); if (i >= 0) cache[i] = p; else cache.push(p); });
+      list.forEach(function (p) {
+        var i = position(p.id);
+        if (i !== undefined) cache[i] = p;
+        else { positions.set(p.id, cache.length); cache.push(p); }
+      });
       emit('photos');
       return list;
     });
@@ -94,6 +149,26 @@
     });
   }
 
+  // 僅合併瀏覽時間。另一個畫面可能剛好上鎖、移除或更新了這一張，
+  // 不得把檢視器尚未刷新的整份舊資料寫回去。
+  async function markViewed(id) {
+    var now = Date.now(), saved = false;
+    await tx('photos', 'readwrite', function (t) {
+      var store = t.objectStore('photos'), request = store.get(id);
+      request.onsuccess = function () {
+        var p = request.result;
+        if (!p || p.del || (p.priv && !unlocked)) return;
+        p.viewed = now;
+        store.put(p);
+        saved = true;
+      };
+    });
+    if (!saved) return false;
+    var row = byId(id);
+    if (row) row.viewed = now;
+    emit('viewed');
+    return true;
+  }
   // ---------- 圖檔 ----------
   var urls = {};
   function blob(key) { return tx('blobs', 'readonly', function (t) { return wrap(t.objectStore('blobs').get(key)); }); }
@@ -229,7 +304,10 @@
       var s = t.objectStore('photos'), b = t.objectStore('blobs');
       ids.forEach(function (id) { s.delete(id); b.delete('o:' + id); b.delete('e:' + id); b.delete('t:' + id); });
     }).then(function () {
-      cache = (cache || []).filter(function (p) { return ids.indexOf(p.id) < 0; });
+      if (cache) {
+        var gone = new Set(ids);
+        indexRows(cache.filter(function (p) { return !gone.has(p.id); }));
+      }
       ids.forEach(forget);
       emit('photos');
     });
@@ -275,11 +353,38 @@
       return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(salt), iterations: 120000, hash: 'SHA-256' }, key, 256);
     }).then(function (bits) { return Array.from(new Uint8Array(bits)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join(''); });
   }
-  var unlocked = false;
-  function hasLock() { return kget('lock', null).then(function (l) { return !!(l && l.h); }); }
-  function setLock(pin) { var salt = Math.random().toString(36).slice(2); return hashPin(pin, salt).then(function (h) { unlocked = true; return kset('lock', { h: h, s: salt, at: Date.now() }); }); }
-  function unlock(pin) { return kget('lock', null).then(function (l) { if (!l) return true; return hashPin(pin, l.s).then(function (h) { unlocked = h === l.h; return unlocked; }); }); }
-  function lock() { unlocked = false; emit('lock'); }
+  // 已隱藏、取消或開始下一次驗證，就不能再採用上次非同步驗證的結果。
+  var unlocked = false, verification = 0;
+  // 確認是否有密碼時不能把讀取錯誤當成尚未設定。
+  function readLock() {
+    return tx('kv', 'readonly', function (t) { return wrap(t.objectStore('kv').get('lock')); });
+  }
+  function hasLock() { return readLock().then(function (l) { return !!(l && l.h); }); }
+  async function setLock(pin) {
+    var attempt = ++verification, salt = Math.random().toString(36).slice(2);
+    if (await hasLock() && !unlocked) throw Error('請先輸入原密碼');
+    var h = await hashPin(pin, salt);
+    if (attempt !== verification) return false;
+    var record = { h: h, s: salt, at: Date.now() };
+    // 交易完成前不更新快取或解鎖，避免寫入失敗後畫面誤報成功。
+    await tx('kv', 'readwrite', function (t) { t.objectStore('kv').put(record, 'lock'); });
+    kvc.lock = record;
+    try { localStorage.setItem('warmth.album.lockChanged', Date.now()+'-'+Math.random()); } catch {}
+    if (attempt !== verification) return false;
+    unlocked = true;
+    emit('lock');
+    return record;
+  }
+  async function unlock(pin) {
+    var attempt = ++verification, l = await readLock();
+    if (!l || !l.h || attempt !== verification) return false;
+    var h = await hashPin(pin, l.s);
+    if (attempt !== verification) return false;
+    unlocked = h === l.h;
+    return unlocked;
+  }
+  function cancelUnlock() { verification++; }
+  function lock() { cancelUnlock(); unlocked = false; emit('lock'); }
 
   /** 從雲端拿回來的一張：照原本的 id 與資料存進來（o＝原圖、e＝編輯後，可以沒有） */
   function addRemote(meta, o, e) {
@@ -327,10 +432,13 @@
   }
   function bioOff() { return kget('lock', null).then(function (l) { if (l) { delete l.bio; return kset('lock', l); } }); }
   function bioUnlock() {
+    var attempt = ++verification;
     return kget('lock', null).then(function (l) {
+      if (attempt !== verification) return null;
       if (!l || !l.bio) throw new Error('還沒開啟生物辨識');
       return navigator.credentials.get({ publicKey: { challenge: rnd(32), allowCredentials: [{ type: 'public-key', id: unb64u(l.bio.id) }], userVerification: 'required', timeout: 60000 } });
     }).then(function (a) {
+      if (attempt !== verification) return false;
       var ad = a && a.response && a.response.authenticatorData ? new Uint8Array(a.response.authenticatorData) : null;
       unlocked = !!(ad && ad.length > 32 && (ad[32] & 0x05) === 0x05);     // UP＋UV 兩個旗標都要有
       return unlocked;
@@ -359,9 +467,9 @@
   }
 
   window.WarmthAlbum = {
-    archiveThumb: archiveThumb, all: all, byId: byId, add: add, put: put, patch: patch, url: url, blob: blob, fullBlob: fullBlob, saveEdit: saveEdit, replaceImage: replaceImage, revert: revert,
+    archiveThumb: archiveThumb, all: all, byId: byId, markViewed: markViewed, add: add, put: put, patch: patch, url: url, blob: blob, fullBlob: fullBlob, saveEdit: saveEdit, replaceImage: replaceImage, revert: revert,
     trash: trash, restore: restore, destroy: destroy, albums: albums, saveAlbums: saveAlbums, mkAlbum: mkAlbum, prefs: prefs, setPrefs: setPrefs,
-    hasLock: hasLock, setLock: setLock, unlock: unlock, lock: lock, isUnlocked: function () { return unlocked; },
+    hasLock: hasLock, setLock: setLock, unlock: unlock, cancelUnlock: cancelUnlock, lock: lock, isUnlocked: function () { return unlocked; },
     addRemote: addRemote, kv: kv, bioAvailable: bioAvailable, bioOn: bioOn, bioEnroll: bioEnroll, bioOff: bioOff, bioUnlock: bioUnlock,
     on: on, ham: ham, loadImg: loadImg, canvasBlob: canvasBlob, usage: usage, KEEP_DEL: KEEP_DEL, DAY: DAY
   };

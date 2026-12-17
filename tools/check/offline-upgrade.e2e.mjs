@@ -1,0 +1,409 @@
+// Real Chromium ServiceWorker, Cache Storage, SQLite and IndexedDB. The
+// server can change releases or drop every connection. No external requests.
+import assert from 'node:assert/strict';
+import {readFile,writeFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {localBrowser} from './browser-fixture.mjs';
+
+const root=fileURLToPath(new URL('../../',import.meta.url));
+const previous=process.env.OFFLINE_BASE||root;
+const current=await readFile(resolve(root,'sw.js'),'utf8');
+const build=current.match(/const VERSION = "([^"]+)"/)[1];
+const old='previous-offline-fixture';
+const report={checks:[],errors:[],requests:{},realPrevious:previous!==root};
+let release=old,offline=false,drop='',loaded=0;
+const versions=new Map();
+const complete=['index.html','index.app.js','yw-sqlite.wasm','warmth-os.js','os/Main.dc.html','os/Home.dc.html','os/bridge.js','os/adapters.js'];
+const message='週日去圖書館，記得帶書。';
+const draft='我會帶上讀書筆記。';
+const pass=label=>{report.checks.push(label);console.log('✓',label);};
+async function serve(req,res,path,type){
+  if (offline) {req.socket.destroy();return true;}
+  if (!path){path='index.html';type='text/html';}
+  if (path==='check.html'){
+    res.writeHead(200,{'content-type':'text/html','cache-control':'no-store'}).end('<!doctype html><title>本機更新測試</title>');
+    return true;
+  }
+  if (path===drop) {res.writeHead(503).end('unavailable');return true;}
+  const source=release===old?previous:root;
+  let body=await readFile(resolve(source,path));
+  if (path==='sw.js' && release===old) body=Buffer.from(body.toString().replace(/const VERSION = "[^"]+"/,'const VERSION = "'+old+'"'));
+  if (path==='index.html' && release===old) body=Buffer.from(body.toString().replace(/(<meta name="yw-build" content=")[^"]+/, '$1'+old));
+  // Even a CI run with a single checkout needs two distinguishable bundles.
+  if (path==='index.app.js') body=Buffer.concat([body,Buffer.from('\nwindow.offlineBundle='+JSON.stringify(release)+';\n')]);
+  let tag=versions.get(release+path);
+  if (!tag){tag='"'+createHash('sha256').update(body).digest('hex')+'"';versions.set(release+path,tag);}
+  const headers={'content-type':type,'cache-control':'no-cache','etag':tag};
+  if (req.headers['if-none-match']===tag) res.writeHead(304,headers).end();
+  else {
+    res.writeHead(200,{...headers,'content-length':body.length}).end(body);
+    if (req.method==='GET') loaded+=body.length;
+  }
+  return true;
+}
+const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWorkers:'allow',serve});
+report.browser=browser.version();
+const errors=report.errors;
+const missing=new Set();
+page.on('requestfailed',req=>{
+  const u=new URL(req.url());
+  if(offline && release===build && !drop && u.origin===base)missing.add(u.pathname);
+});
+page.on('pageerror',e=>errors.push(e.message.slice(0,160)));
+const log=tag=>{report.requests[tag]={bytes:loaded};console.log(tag,loaded,'bytes');loaded=0;};
+const shell=async (name,files=complete)=>page.evaluate(async({name,files})=>{
+  const id='yw-shell-'+name;
+  const keys=await caches.keys();
+  if (!keys.includes(id))return {missing:files,files:0};
+  const c=await caches.open(id),paths=new Set((await c.keys()).map(r=>new URL(r.url).pathname.slice(1)));
+  return {missing:files.filter(p=>!paths.has(p)),files:paths.size};
+},{name,files});
+async function boot(expected) {
+  const response=await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
+  assert.equal(response.status(),200);
+  if(offline) assert.ok(response.fromServiceWorker(),'必須由離線快取載入');
+  try {
+    await page.waitForFunction(()=>window.__yuwenLocal?.ok && window.WarmthOS?.homeReady && WarmthOS.visible && window.YWVecMemApp,null,
+      {timeout:offline&&expected===build?15000:30000});
+  } catch(e) {
+    report.boot=await page.evaluate(()=>({
+      sqlite:window.__yuwenLocal?.ok||false,os:!!window.WarmthOS,home:!!window.WarmthOS?.homeReady,visible:!!window.WarmthOS?.visible,
+      app:!!window.YWVecMemApp,bundle:window.offlineBundle,body:document.body.innerText.slice(0,100)
+    }));
+    console.log(report.boot);
+    throw e;
+  }
+  const ids=await page.evaluate(()=>[document.querySelector('meta[name="yw-build"]').content,window.offlineBundle]);
+  assert.deepEqual(ids,[expected,expected],'文件與主程式必須來自同一版');
+}
+async function openOfflineChat() {
+  await page.evaluate(()=>WarmthOS.nav('Main.dc.html'));
+  await page.locator('.wos-win.top.ready iframe[src*="Main.dc.html"]').waitFor({timeout:25000});
+  const chat=page.frames().find(f=>f.url().includes('/Main.dc.html'));
+  await chat.waitForFunction(()=>!!window.WOS?.instance()?.__live?.keyOfConv?.offline_room);
+  await chat.evaluate(()=>WOS.instance().__openConv('offline_room'));
+  await chat.locator('#msglist .xp-bub').filter({hasText:message}).first().waitFor();
+  return chat;
+}
+async function localSendState(frame){
+  return frame.evaluate(async text=>{
+    const {mode,n,until}=await WOS.api('/api/conversations/offline_room/burst');
+    const rows=window.top.YWVecMemApp.db.all(
+      "SELECT id FROM messages WHERE conversation_id=? AND sender='user' AND content=?",'offline_room',text);
+    const bubbles=[...document.querySelectorAll('#msglist .cr-mine .xp-bub')].filter(b=>b.textContent.includes(text));
+    const key='yw.tabDraft.'+JSON.stringify([WOS.draftOwner(),'direct','offline_room']);
+    const history=window.top.YWVecMemApp.db.get(
+      "SELECT count(*) AS total FROM messages WHERE conversation_id=?",'offline_room').total;
+    return {mode,n,until,stored:rows.length,visible:bubbles.length,history,
+      cleared:document.querySelector('#draft')?.value==='' && !sessionStorage.getItem(key)};
+  },draft);
+}
+async function sendWhileOffline(chat){
+  await chat.evaluate(async()=>{
+    await WOS.api('/api/conversations/offline_room',{method:'PUT',body:{settings:{burst:'manual'}}});
+  });
+  assert.equal(await chat.evaluate(()=>navigator.onLine),false);
+  await chat.locator('.cr-send').click();
+  await chat.waitForFunction(()=>document.querySelector('.xl-burst.on .xl-bt')?.textContent.includes('已傳 1 則'));
+  const before=await localSendState(chat);
+  assert.deepEqual(before,{mode:'manual',n:1,until:0,stored:1,visible:1,history:2,cleared:true});
+  // Wait for the test data to reach IndexedDB. This checks persistence
+  // across a reload, not what happens during an unfinished disk write.
+  await page.evaluate(()=>__yuwenLocal.flush());
+  await boot(build);
+  const next=await openOfflineChat();
+  await next.locator('.xl-burst.on .xl-bgo').waitFor({state:'visible'});
+  assert.equal(await next.locator('.xl-burst.on .xl-bgo').innerText(),'說完了');
+  assert.equal(await next.evaluate(()=>navigator.onLine),false);
+  const reopened=await localSendState(next);
+  assert.deepEqual(reopened,before);
+  assert.equal(loaded,0,'未連線重開應只用本機資料');
+  report.sent={before,reopened};
+  pass('斷網按送出，完成本機寫入後再斷網重開，草稿已清空，保留一個氣泡與一則手動等待');
+}
+const checkNotes=process.env.OFFLINE_NOTES==='1';
+const applications=process.env.OFFLINE_APPS==='1'?await import('./offline-apps.mjs'):null;
+const imports=['os/Notes.dc.html','os/notes-merge.js','os/skin/Notes.css','os/demo-chars.js'];
+const openNotes=async()=>{
+  await page.evaluate(()=>WarmthOS.nav('Notes.dc.html'));
+  const root=page.locator('.wos-win.top.ready[data-page="Notes"] iframe');
+  const notes=await (await root.elementHandle({timeout:20000})).contentFrame();
+  await notes.locator('button[aria-label^="全部備忘錄"]').click();
+  return notes;
+};
+async function prepareNotes(){
+  await page.evaluate(()=>{
+    const now=Date.now(), note={id:'nOld',title:'升級前的筆記',blocks:[{id:'b1',t:'p',v:'請攜帶鉛筆'}],
+      folder:'',smart:'',pin:false,arch:false,lock:false,del:0,tags:[],at:now,made:now,order:0,paper:'cream',
+      remind:0,decos:[],share:{},cmts:[],sugs:[]};
+    localStorage.setItem('warmth.notes',JSON.stringify({v:2,notes:[note],folders:[],tags:[],tpls:[],sort:{},view:'grid',pass:''}));
+  });
+  const frame=await openNotes();
+  await frame.locator('button[aria-label="升級前的筆記"]').waitFor();
+  await page.waitForFunction(async key=>{
+    for(const name of await caches.keys()){
+      if(name.endsWith('-'+key) && await (await caches.open(name)).match('os/Notes.dc.html'))return true;
+    }
+    return false;
+  },old);
+  pass('舊版開啟備忘錄，確認頁面已快取');
+}
+async function verifyNotes(){
+  const check=await shell(build,imports);
+  assert.deepEqual(check.missing,[]);
+  const chat=page.frames().find(f=>f.url().includes('/Main.dc.html'));
+  assert.equal(await chat.evaluate(()=>navigator.onLine),false);
+  await chat.locator('#draft').fill('/note 明天還書');
+  await chat.locator('.cr-send').click();
+  await chat.waitForFunction(()=>WOS.instance().state.draft==='');
+  await page.evaluate(()=>WarmthOS.home());
+  await page.waitForFunction(()=>WarmthOS.depth===0 && !document.querySelector('.wos-moving'));
+  const notes=await openNotes();
+  assert.equal(await notes.evaluate(()=>navigator.onLine),false);
+  await notes.locator('button[aria-label="明天還書"]').waitFor();
+  await notes.locator('button[aria-label="升級前的筆記"]').click();
+  await notes.locator('#ntitle').fill('借書清單已確認');
+  await notes.waitForFunction(()=>!WOS.instance()._dirty && !WOS.instance().state.noteIssue);
+  await boot(build);
+  const reopened=await openNotes();
+  await reopened.locator('button[aria-label="借書清單已確認"]').waitFor();
+  await reopened.locator('button[aria-label="明天還書"]').waitFor();
+  report.notes=await reopened.evaluate(()=>{
+    const ns=WOS.instance().state.db.notes;
+    return {total:ns.length,previous:ns.find(n=>n.id==='nOld')?.blocks?.[0]?.v,
+      additions:ns.filter(n=>n.title==='明天還書' && n.blocks[0].v==='明天還書').length,
+      offline:!navigator.onLine,merge:!!window.WarmthNoteMerge};
+  });
+  assert.deepEqual(report.notes,{total:2,previous:'請攜帶鉛筆',additions:1,offline:true,merge:true});
+  if(process.env.OFFLINE_NOTES_SHOT)await page.screenshot({path:process.env.OFFLINE_NOTES_SHOT,animations:'disabled'});
+  assert.equal(loaded,0);
+  await page.evaluate(()=>WarmthOS.home());
+  await page.waitForFunction(()=>WarmthOS.depth===0 && !document.querySelector('.wos-moving'));
+  await openOfflineChat();
+  pass('換版後立即斷網，以聊天新增備忘錄、修改舊筆記。再離線重開，兩則都保留');
+}
+async function checkChat(expected) {
+  offline=true;
+  await context.setOffline(true);
+  try {
+    await boot(expected);
+    console.log('offline app opened',expected);
+    const restored=await page.evaluate(()=>{
+      const db=YWVecMemApp.db;
+      return db.get('SELECT content FROM messages WHERE id=?','offline_msg')?.content;
+    });
+    assert.equal(restored,message);
+    if (expected===build) {
+      assert.equal(await page.evaluate(()=>!!(window.WarmthChatHUD?.status && window.WarmthExtras?.prefs &&
+        window.WarmthToolbox?.open && ['chat-hud','chat-tools'].every(name=>
+          document.querySelector('link[href$="/'+name+'.css"]')?.sheet))),true);
+      pass('更新後立即斷網，對話浮窗和擴充工具模組、樣式均可用');
+    }
+    const chat=await openOfflineChat();
+    const input=chat.locator('#draft');
+    assert.equal(await input.count(),1);
+    if (release===old) {
+      await input.fill(draft);
+      await chat.waitForFunction(text=>{
+        const key='yw.tabDraft.'+JSON.stringify([WOS.draftOwner(),'direct','offline_room']);
+        return sessionStorage.getItem(key)===text && WOS.instance().state.draft===text;
+      },draft);
+    } else {
+      await chat.waitForFunction(text=>document.querySelector('#draft')?.value===text && WOS.instance().state.draft===text,draft);
+    }
+    if (process.env.OFFLINE_SHOT && expected===build) await page.screenshot({path:process.env.OFFLINE_SHOT,animations:'disabled'});
+    if (process.env.OFFLINE_SEND==='1' && expected===build) await sendWhileOffline(chat);
+    if (checkNotes && expected===build) await verifyNotes();
+    if (applications) {
+      const result=await applications.checkApps(page,expected,expected===build);
+      (report.applications??=[]).push({expected,...result});
+      if(expected===build)pass('換版即刻斷網，從主畫面開啟設定、世界書與相簿，私密照片保持上鎖，24 個程式檔內容相符');
+      await openOfflineChat();
+    }
+    if (expected===build && process.env.OFFLINE_WARM==='1') {
+      // Let the real 15-second idle timer run while disconnected. Merely
+      // waiting for the extensions after an immediate reconnect would be a
+      // false positive even without an online listener.
+      await page.waitForFunction(()=>{
+        const nav=performance.getEntriesByType('navigation')[0];
+        return !navigator.onLine && nav?.loadEventEnd>0 && performance.now()-nav.loadEventEnd>=16000;
+      },null,{timeout:45000});
+      assert.deepEqual(await page.evaluate(()=>window.warmEvents),[]);
+      pass('啟動後離線超過 16 秒，頁面沒有請求背景預載');
+    }
+  } finally {
+    offline=false;
+    await context.setOffline(false);
+  }
+}
+async function warmCache(name,files,request=true){
+  await page.evaluate(async({name,files,request})=>{
+    if(request)(await navigator.serviceWorker.ready).active.postMessage({type:'yw-warm'});
+    const c=await caches.open('yw-shell-'+name);
+    const end=performance.now()+45000;
+    while(true){
+      const paths=new Set((await c.keys()).map(r=>new URL(r.url).pathname.slice(1)));
+      const missing=files.filter(p=>!paths.has(p));
+      if(!missing.length)break;
+      if(performance.now()>end)throw Error('Missing cached files: '+missing.join(','));
+      await new Promise(resolve=>setTimeout(resolve,120));
+    }
+  },{name,request,files:[...files,'os/market-settle.js','os/Creator.html','os/badge.js']});
+}
+async function checkPreloadAfterReconnection(){
+  // A minimal, immediately usable chat and a complete optional feature load
+  // are different contracts. Verify the latter after connectivity returns.
+  const extensions=['call','voice','more','forms','real','topics','whisper','tidy'].map(s=>'os/chat-'+s+'.js');
+  const select=async()=>extensions.length-(await shell(build,extensions)).missing.length;
+  const before=await select();
+  // Observe the initial load's own recovery. Only the browser emits
+  // online here. The harness does not request a reload or preload.
+  await page.waitForFunction(()=>navigator.onLine && window.warmEvents.length>0,null,{timeout:35000});
+  await warmCache(build,extensions,false);
+  report.warmEvents=await page.evaluate(()=>window.warmEvents);
+  assert.deepEqual(report.warmEvents,[{online:true}]);
+  const after=await select();
+  assert.equal(after,extensions.length);
+  const expected=await Promise.all(extensions.map(async path=>
+    createHash('sha256').update(await readFile(resolve(root,path))).digest('hex')));
+  const count=(await shell(build)).files;
+  if(report.sent){
+    const frame=page.frames().find(f=>f.url().includes('/Main.dc.html'));
+    await frame.waitForFunction(()=>navigator.onLine);
+    report.sent.reconnected=await localSendState(frame);
+    assert.deepEqual(report.sent.reconnected,report.sent.before);
+    pass('恢復連線並預載後仍等手動確認，對話保留原訊息與新送出的一則');
+  }
+  await page.goto(base+'/check.html');
+  log('preload');
+  offline=true;
+  await context.setOffline(true);
+  try{
+    const received=await page.evaluate(files=>Promise.all(files.map(async path=>{
+      const r=await fetch('/'+path,{cache:'no-store'});
+      if(!r.ok)throw Error('Offline extension response '+r.status);
+      const digest=await crypto.subtle.digest('SHA-256',await r.arrayBuffer());
+      return [...new Uint8Array(digest)].map(n=>n.toString(16).padStart(2,'0')).join('');
+    })),extensions);
+    assert.deepEqual(received,expected);
+    assert.equal(loaded,0);
+  }finally{offline=false;await context.setOffline(false);}
+  report.more={before,after,matching:expected.length,cacheEntries:count};
+  console.log('Optional extensions',JSON.stringify(report.more));
+  pass('重連後自動預載一次，再斷網讀取八個聊天擴充檔並比對 SHA-256');
+}
+async function update() {
+  return page.evaluate(async()=>{
+    const registration=await navigator.serviceWorker.getRegistration();
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error('worker update took too long: '+[registration.installing?.state,registration.waiting?.state,registration.active?.state].join('/'))),45000);
+      function finish(state){clearTimeout(timer);resolve(state);}
+      registration.addEventListener('updatefound',()=>{
+        const sw=registration.installing;
+        function state(){if(['activated','redundant'].includes(sw.state))finish(sw.state);}
+        sw.addEventListener('statechange',state);
+        state();
+      },{once:true});
+      registration.update().catch(reject);
+    });
+  });
+}
+try {
+  await page.addInitScript(()=>{
+    if(window!==top)return;
+    window.warmEvents=[];
+    const send=ServiceWorker.prototype.postMessage;
+    ServiceWorker.prototype.postMessage=function(data,...rest){
+      if(data?.type==='yw-warm')window.warmEvents.push({online:navigator.onLine});
+      return send.call(this,data,...rest);
+    };
+    Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});
+    for(const k of ['warmth.intro.v2','warmth.intro.seen','warmth.guide.offer.v1','warmth.beta.welcome.v1'])localStorage.setItem(k,'1');
+    sessionStorage.setItem('warmth.intro.session','1');
+    localStorage.setItem('warmth.create.auto','off');
+    localStorage.setItem('yowen_session',JSON.stringify({id:'u_offline',nick:'離線測試',login:'offline'}));
+  });
+  await page.goto(base+'/check.html');
+  await page.evaluate(async()=>{
+    await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+  });
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  await boot(old);
+  await page.evaluate(async text=>{
+    const {db}=YWVecMemApp,at=Date.now()-60000;
+    db.tx(()=>{
+      db.setSetting('yw:initMode','none');
+      db.setSetting('angel:sim',false);
+      db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",
+        'offline_char','小禾',JSON.stringify({proactiveOff:true}),at,at);
+      db.run("INSERT INTO conversations(id,type,title,members,last_message_at,last_read_at,created_at) VALUES(?,'direct','',?,?,?,?)",
+        'offline_room','["offline_char"]',at,at,at);
+      db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,created_at) VALUES(?,?,?,'text',?,?)",
+        'offline_msg','offline_room','offline_char',text,at);
+    });
+    await __yuwenLocal.flush();
+  },message);
+  await warmCache(old,complete);
+  if (checkNotes) await prepareNotes();
+  if (applications) await applications.prepareApps(page,old);
+  report.original=await shell(old);
+  assert.deepEqual(report.original.missing,[]);
+  log('baseline');
+  await checkChat(old);
+  pass('舊版已預載，斷網後能讀取本機對話');
+  await page.goto(base+'/check.html');
+  release=build;
+  drop='index.app.js';
+  // Simulate a browser closed during a previous installation. Finding a
+  // partially populated cache for this version must not skip validation.
+  await page.evaluate(async build=>{
+    const abandoned=await caches.open('yw-shell-abandoned');
+    await abandoned.put('/index.app.js',new Response('other incomplete release'));
+    const partial=await caches.open('yw-shell-'+build);
+    await partial.put('/index.app.js',new Response('incomplete'));
+  },build);
+  const failed=await update();
+  report.failed={state:failed,previous:await shell(old)};
+  log('interrupted');
+  assert.equal(failed,'redundant','必要資源 503 時不能啟用不完整的新版本');
+  assert.deepEqual(report.failed.previous.missing,[]);
+  assert.equal((await shell(build)).files,0,'清除未完成的暫存版本');
+  await checkChat(old);
+  pass('更新期間主程式 503，保留可離線開啟的舊版');
+  await page.goto(base+'/check.html');
+  if(applications){
+    drop='os/album-studio.js';
+    const interrupted=await update();
+    report.appInterrupted={state:interrupted,previous:await shell(old)};
+    log('app-interrupted');
+    assert.equal(interrupted,'redundant','已使用的相簿工具缺檔時，應保留原版');
+    assert.deepEqual(report.appInterrupted.previous.missing,[]);
+    assert.equal((await shell(build)).files,0);
+    await checkChat(old);
+    pass('相簿工具 503 時舊版仍能離線搜尋照片、世界書與設定');
+    await page.goto(base+'/check.html');
+  }
+  drop='';
+  const active=await update();
+  console.log('worker:',active);
+  report.upgraded={state:active,cache:await shell(build)};
+  log('upgrade');
+  assert.equal(active,'activated');
+  assert.deepEqual(report.upgraded.cache.missing,[]);
+  assert.equal((await shell(old)).files,0);
+  assert.equal((await shell('abandoned')).files,0);
+  await checkChat(build);
+  pass('更新成功即刻斷網，不等背景預載，文件與主程式同版，原訊息及本分頁草稿均保留');
+  assert.deepEqual(errors,[]);
+  assert.equal(loaded,0,'離線啟動不應依賴網路');
+  if(process.env.OFFLINE_WARM==='1')await checkPreloadAfterReconnection();
+  assert.deepEqual(errors,[]);
+} finally {
+  report.missingFiles=[...missing].sort();
+  if (process.env.OFFLINE_OUT) await writeFile(process.env.OFFLINE_OUT,JSON.stringify(report,null,2)+'\n');
+  await browser.close();
+  srv.close();
+}

@@ -187,7 +187,7 @@ html[data-ts] .cr-sheet:not(#tsx) .cr-tool:active .cr-tool-ic { background: var(
 /* ---------- 動態：寄出時信紙折起、收到時墨字淡入 ---------- */
 .cr-room.ts-on:not(#tsx) .cr-row.cr-mine.in { animation: tsFold .3s cubic-bezier(.2, .8, .2, 1) both !important; transform-origin: 100% 0; }
 .cr-room.ts-on:not(#tsx) .cr-row.cr-their.in { animation: tsFade .35s ease-out both !important; }
-.cr-room.ts-on:not(#tsx) .cr-row.cr-their.in:nth-last-child(-n+4) { animation-name: tsInkIn !important; }
+.cr-room.ts-on:not(#tsx) .cr-row.cr-their.in:not([data-chat-age]) { animation-name: tsInkIn !important; }
 .cr-room.ts-on:not(#tsx).ts-slow .cr-row.cr-their.in { animation-duration: .8s !important; }
 .cr-room.ts-on:not(#tsx).ts-quick .cr-row.in { animation-duration: .18s !important; }
 @keyframes tsFold { 0% { opacity: 0; transform: perspective(520px) rotateX(-62deg) scaleY(.72); } 55% { opacity: 1; } 100% { opacity: 1; transform: none; } }

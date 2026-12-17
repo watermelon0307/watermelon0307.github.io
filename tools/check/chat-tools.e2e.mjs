@@ -146,7 +146,7 @@ try {
   await page.evaluate(()=>WarmthOS.nav('Main.dc.html',{}));
   const main=page.frameLocator('iframe[src*="Main.dc.html"]').first();
   await main.locator('.wx-ibody [data-k="branch_'+branch.id+'"]').click();
-  await main.locator('svg[data-dc-tpl="655"]:visible').first().click();
+  await main.locator('.cr-inbar button.cr-plus:visible').click();
   await main.getByText('擴充工具',{exact:true}).click();
   await btn('對話浮窗').click();
   await hud.waitFor();
@@ -162,7 +162,7 @@ try {
   await btn('對話浮窗').click();
   await hud.locator('[data-done]').last().click();
   assert.equal((await hudPrefs()).boundChatId,branch.id);
-  await main.locator('svg[data-dc-tpl="655"]:visible').first().click();
+  await main.locator('.cr-inbar button.cr-plus:visible').click();
   await main.getByText('擴充工具',{exact:true}).click();
   await btn('視覺助手').click();
   await box.getByLabel('或貼上 Base64 圖片').fill('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');

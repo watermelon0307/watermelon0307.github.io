@@ -987,10 +987,10 @@
   // used：已經寫進去的訊息 id（一問一答兩句都被找到時，只寫一行）
   function line(h, cid, used, seal, before) {
     if (h.type === 'mem') return '- ' + when(h.at) + ' 記得：' + cut(h.text, 110);
-    if (used && used[h.id]) return '';
+    if (used && used[h.id] || APP?.db?.inactiveSourceFor?.(cid,h.id)) return '';
     var who = function (s) { return s === 'user' ? '對方說' : '你說'; };
     var nb = neighbor(h, cid, seal, before), a = who(h.sender) + '「' + cut(h.text, 70) + '」';
-    if (nb && used?.[nb.id]) nb=null;
+    if (nb && (used?.[nb.id] || APP?.db?.inactiveSourceFor?.(cid,nb.id))) nb=null;
     if (nb) a = h.sender === 'user' ? a + '，你回「' + cut(nb.text, 50) + '」' : '對方說「' + cut(nb.text, 50) + '」，' + a;
     if (used) { used[h.id] = 1; if (nb) used[nb.id] = 1; }
     return '- ' + when(h.at) + (grpConv(h.conv) ? ' 在群聊裡聊過：' : ' 聊過：') + a;

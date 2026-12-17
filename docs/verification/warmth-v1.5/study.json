@@ -1,0 +1,51 @@
+{
+  "browser": "156.0.8078.79",
+  "scenarios": [
+    {
+      "divergent": false,
+      "action": "restored",
+      "stale": "error",
+      "commits": 2,
+      "retries": 1,
+      "rev": 2,
+      "elapsedMs": 10542
+    },
+    {
+      "divergent": true,
+      "action": "wait",
+      "stale": "error",
+      "commits": 2,
+      "retries": 1,
+      "rev": 2,
+      "elapsedMs": 8650
+    }
+  ],
+  "errors": [],
+  "gateway": {
+    "clientRequests": 1,
+    "attempts": [
+      "study-primary",
+      "study-backup"
+    ],
+    "correctContexts": 2,
+    "holds": 1,
+    "adjustments": 1,
+    "resumed": {
+      "n": 1,
+      "mode": "manual",
+      "until": 0
+    },
+    "held": 5,
+    "returned": 4,
+    "status": 200,
+    "backup": true,
+    "pending": 0,
+    "receipts": 1,
+    "net": 1,
+    "remaining": 0,
+    "reopened": {
+      "question": 1,
+      "answer": 1
+    }
+  }
+}

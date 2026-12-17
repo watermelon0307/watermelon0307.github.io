@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>餘溫 WARMTH｜2027 開發規劃與版本路線圖</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#202c31;--muted:#53666a;--red:#ae422b;--line:#d6dcd8;--teal:#17655d;--paper:#fffefa}
+html{scroll-padding-top:76px}
+body{margin:0;background:#eeeae3;color:var(--ink);font:16px/1.65 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif}
+nav{position:sticky;top:0;z-index:2;background:var(--ink);color:white}
+nav div{max-width:980px;margin:auto;display:flex;overflow:auto;gap:4px;padding:6px 12px;align-items:center}
+nav a,button{font:inherit;font-size:14px;color:inherit;text-decoration:none;white-space:nowrap;padding:10px 13px;border-radius:6px}
+nav a:hover,nav a[aria-current]{background:#3c5054}
+button{cursor:pointer;background:var(--teal);color:white;border:none}
+button:hover{filter:brightness(1.15)}
+nav button{margin-left:auto;color:var(--ink);background:#fdd6b9}
+:focus-visible{outline:3px solid #ec8c37;outline-offset:2px}
+main{max-width:954px;margin:auto}
+section{margin:26px 12px;padding:5% 6%;background:var(--paper);border-radius:8px;box-shadow:0 3px 14px #25240f09}
+header,footer,.bar{display:flex;gap:12px;justify-content:space-between;align-items:center}
+header,footer,.tag,.ver,output{font: bold 13px/1.5 Arial,sans-serif;letter-spacing:.1em}
+header{color:var(--red);border-bottom:1px solid var(--line);padding-bottom:13px}
+footer{font-size:11px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px;margin-top:32px}
+h1,h2,h3,p{margin:0}
+h1,h2{font-family:"Noto Serif CJK TC","Songti TC",serif;line-height:1.28;letter-spacing:.015em}
+h1{font-size:clamp(38px,6vw,68px)}
+h1 span{display:block;font:bold .45em/1.7 Georgia,serif;letter-spacing:.08em;color:var(--red)}
+h2{font-size:clamp(28px,4vw,39px);margin:26px 0 12px}
+h3{font-size:19px;margin:24px 0 8px;color:var(--teal)}
+p,small,td{color:var(--muted)}
+p+p{margin-top:9px}
+strong,b,th{color:var(--ink)}
+.hero{display:grid;grid-template-columns:1.45fr 1fr;align-items:center;padding:26px 0 12px;gap:10px}
+.hero svg{width:100%}
+.hero p{margin-top:14px;font-size:18px;color:var(--ink)}
+.note{background:#f9eee4;padding:16px 20px;border-left:3px solid #cb583d;margin-top:20px;color:#503d33}
+.tag,.ver{color:var(--red)}
+table{width:100%;border-collapse:collapse;margin-top:14px;line-height:1.55}
+th,td{padding:12px 10px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th:first-child{padding-left:0;width:27%}
+td:last-child{padding-right:0}
+thead th{font-size:.85em;color:var(--teal);border-bottom:2px solid var(--teal)}
+tbody tr+tr{border-top:1px solid var(--line)}
+.route th:first-child{width:24%}
+.route td{width:38%}
+.ver,small{display:block}
+small{font-size:.9em;font-weight:400;line-height:1.55}
+.track{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:15px}
+.track div{border-top:2px solid var(--teal);padding-top:10px}
+.track p{font-size:.94em;margin-top:5px}
+.bar{margin:20px 0 8px;flex-wrap:wrap}
+output{font-size:21px;color:var(--teal)}
+progress{appearance:none;display:block;width:100%;height:7px;border:none;border-radius:10px;overflow:hidden;background:#e5e7df;accent-color:var(--teal)}
+progress::-webkit-progress-bar{background:#e5e7df}
+progress::-webkit-progress-value{background:var(--teal)}
+label{display:grid;grid-template-columns:auto 3.8em 1fr;gap:10px;align-items:start;cursor:pointer;padding:11px 0;border-bottom:1px solid var(--line)}
+label:hover,label:has(:checked){background:#ecf5ef}
+label b{font-size:14px;color:var(--red);margin-top:2px}
+input{accent-color:var(--teal);width:20px;height:20px;margin:4px 0 0}
+#status{margin-top:14px;font-size:14px}
+.catalog th:first-child{width:31%}
+.catalog th,.catalog td{padding-block:8px}
+.catalog table{margin-top:5px}
+.catalog i{font:bold 12px Arial;color:var(--red);display:inline-block;width:2.3em}
+.catalog h3{border-bottom:2px solid var(--teal);padding-bottom:5px}
+.metric{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);margin-top:20px}
+.metric div{background:#f6f7f1;padding:14px 18px}
+.metric b{display:block;font: bold 26px/1.5 Georgia;color:var(--teal)}
+ol{margin:10px 0;padding-left:1.5em}
+li{padding:5px 0}
+li::marker{font-weight:bold;color:var(--red)}
+code{font-size:.9em;overflow-wrap:anywhere}
+@media screen and (max-width:650px){
+ body{font-size:15px}
+ nav div{flex-wrap:wrap;gap:0;padding:3px 6px}
+ nav a,nav button{padding:8px 9px;font-size:13px}
+ html{scroll-padding-top:105px}
+ section{margin:12px 6px;padding:22px 16px}
+ .hero{grid-template-columns:1fr 32%;gap:0}
+ .hero p{font-size:15px}
+ .hero svg{align-self:start}
+ .track,.metric{grid-template-columns:1fr}
+ .route :is(tbody,tr,th,td),.route{display:block}
+ .route thead{display:none}
+ .route :is(th,td){width:100%!important;padding:6px 0}
+ .route td:last-child:before{content:'驗收　';color:var(--teal);font-weight:bold}
+ .route tr{padding:8px 0}
+ .route .ver{display:inline;margin-right:12px}
+ th,td{padding:10px 5px}
+ th:first-child,.catalog th:first-child{width:36%}
+ label{gap:7px;grid-template-columns:auto 3.2em 1fr}
+ header,footer{font-size:10px}
+}
+@page{size:A4;margin:0}
+@media print{
+ body{background:white;font-size:14px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ nav,button,#status{display:none}
+ section{margin:0;padding:13mm 15mm 12mm;border-radius:0;box-shadow:none;min-height:296mm;display:flex;flex-direction:column;break-after:page}
+ section:last-child{break-after:auto}
+ footer{margin-top:auto}
+ section> :nth-last-child(2){margin-bottom:16px}
+ h2{font-size:34px}
+ h3{margin-top:19px}
+ .hero{padding-top:16px}
+ .hero p{font-size:16px}
+ th,td{padding-block:11px}
+ label{padding-block:9px}
+ input{width:15px;height:15px}
+ .catalog th,.catalog td{padding-block:5px}
+ #engines :is(th,td){padding-block:7px}
+ #quality li{padding-block:3px}
+ #quality .metric div{padding-block:10px}
+ #quality .note{margin-top:12px;padding-block:10px}
+ #quality h3{margin-top:13px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="規劃章節"><div>
+<a href="#vision">總覽</a><a href="#versions">版本</a><a href="#plan">2027 清單</a><a href="#engines">AI 核心</a><a href="#life">角色與生活</a><a href="#studio">遊戲與創作</a><a href="#quality">效能驗收</a><button id="print">列印／PDF</button>
+</div></nav>
+<main>
+<section id="vision">
+<header><span>WARMTH UNIVERSE</span><span>2027　／　發展提案</span></header>
+<div class="hero"><div><h1>餘溫<span>WARMTH</span></h1>
+<p>從一段對話開始，讓角色記得約定，讓日程跟著更新，讓使用者決定哪些故事能走進社群。</p></div>
+<svg viewBox="0 0 320 265" aria-hidden="true">
+<defs><linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffd599"/><stop offset="1" stop-color="#d85638"/></linearGradient></defs>
+<circle cx="161" cy="131" r="115" fill="#f9eee4"/>
+<g fill="none" stroke="#bf6545" transform="rotate(-29 160 130)"><ellipse cx="160" cy="130" rx="164" ry="66"/><ellipse cx="160" cy="130" rx="146" ry="97" stroke-dasharray="2 5"/></g>
+<circle cx="160" cy="131" r="72" fill="url(#sun)"/>
+<path d="M10 173 Q100 264 307 80 M43 80 Q160 244 269 191" fill="none" stroke="#245d59" stroke-width="1.5"/>
+<circle cx="265" cy="114" r="9" fill="#1e625a"/><circle cx="45" cy="104" r="6" fill="#c45338"/><circle cx="99" cy="202" r="5" fill="#1e625a"/>
+</svg></div>
+<p class="note"><strong>2027 第一個驗收情境</strong>　使用者在私聊把讀書會從週六改到週日。另一台裝置重新開啟後，角色只引用新時間，舊版可查來源。未經同意，日曆、朋友圈和外部工具都收不到這段私聊。</p>
+<h3>從私聊到共同生活</h3>
+<div class="track">
+<div><b>01　記住更正</b><p>V1.5 先核對訊息、記憶與世界書。離線修改有衝突時，保留兩版供選擇。</p></div>
+<div><b>02　角色安排行程</b><p>V2.0 由使用者啟用自主活動。角色遇到撞期可提議改期，等確認後再更新。</p></div>
+<div><b>03　選擇分享範圍</b><p>V2.5 起只分享核准欄位。社團、桌面和住宅讀同一版本，撤銷後停止後續同步。</p></div>
+</div>
+<h3>WARMTH UNIVERSE 的分工</h3>
+<table><tbody>
+<tr><th>WARMTH AI</th><td>產生角色回應與活動提議。記憶要能追溯來源、修正及刪除。</td></tr>
+<tr><th>ANGEL.NET</th><td>管理好友、群聊、社團與動態。每次讀取都檢查身分與封鎖狀態。</td></tr>
+<tr><th>WARMTH OS</th><td>以手機、桌面、生活應用和個人工作空間呈現同一份授權資料。</td></tr>
+<tr><th>WARMTH STUDIO</th><td>製作主題、角色、世界和遊戲。作品包與私人存檔分開發行。</td></tr>
+<tr><th>WARMTH CONNECT</th><td>管理 MCP、工作流與跨應用操作。使用者能預覽、停止及撤權。</td></tr>
+<tr><th>WARMTH CORE</th><td>統一帳號、記憶版本、模型、權限、虹幣帳本與雲端存檔，供手機、平板、電腦及網頁共用。</td></tr>
+</tbody></table>
+<footer><span>產品方向　／　AI 原生數位生活與虛擬世界平台</span><span>01 / 07</span></footer>
+</section>
+<section id="versions">
+<header><span>RELEASE MAP</span><span>V1.5 — V5.0</span></header>
+<h2>七個版本，一條讀書會故事線</h2>
+<p>版本代表整合順序。先用既有模組驗證最小流程，再決定是否擴充。下列是建議的交付條件，尚未承諾上線日期。</p>
+<table class="route"><thead><tr><th>版本與主題</th><th>先串起哪些能力</th><th>進入下一階段前要證明什麼</th></tr></thead><tbody>
+<tr><th><span class="ver">V1.5</span>基礎體驗重構</th><td>先把聊天、串流、模型額度與本機存檔對齊，再接記憶更正、動畫量測和跨裝置同步。</td><td>改期後斷線重送，只有一則有效訊息、至多一次結算。重新登入可查到正確日期，資料可還原。</td></tr>
+<tr><th><span class="ver">V2.0</span>角色生命系統</th><td>依記憶來源建立獨立人格、情緒與生活日程。角色可依興趣提議參加讀書會。</td><td>兩名角色各有行程和知情範圍。暫停自主活動後，排隊中的任務也不再發訊、扣額或通知。</td></tr>
+<tr><th><span class="ver">V2.5</span>ANGEL.NET</th><td>把確認過的活動發布到社團、朋友圈或群聊。讓公共事件能改變受邀角色的日程。</td><td>成員僅見獲准摘要。被封鎖者無法從搜尋、通知或舊連結重讀。重播事件不重複邀請。</td></tr>
+<tr><th><span class="ver">V3.0</span>WARMTH OS</th><td>從社團邀請加入私人行事曆，在手機與虛擬電腦開啟筆記、待辦及多工視窗。</td><td>兩端改期可辨識衝突。切換身分後，視窗、最近使用紀錄與草稿均不混用。</td></tr>
+<tr><th><span class="ver">V3.5</span>世界書與 3D 住宅</th><td>把已解鎖章節、世界時間與聚會場景連結。沿用 V1.5 的詞條篩選，加入世界線與房間存檔。</td><td>聚會後重開仍保留家具位置。切換世界線不帶入未解鎖劇情。低效能裝置能改用輕量場景。</td></tr>
+<tr><th><span class="ver">V4.0</span>萬物互聯</th><td>經 MCP 與工作流將核准的書單送往指定應用。後端按能力、成本與服務狀況調度模型。</td><td>先預覽目的地及欄位。撤權後重試會停止，超時結果可核對，模型切換不重複執行寫入。</td></tr>
+<tr><th><span class="ver">V5.0</span>創作者生態</th><td>用 WARMTH SDK 封裝讀書會主題、角色、世界、遊戲或插件，經審核上架商城。</td><td>另一個測試帳號可安裝、更新及回退作品。安裝包不含作者的記憶、憑證、工具授權或存檔。</td></tr>
+</tbody></table>
+<p class="note"><strong>範圍控制</strong>　V1.5 先讓一場私聊的更正跨裝置生效。自主發文、外部寫入與第三方發布各自等到對應版本驗收。若權限或資料一致性未通過，保留手動操作並停用新增的自動路徑。</p>
+<footer><span>版本依賴　／　里程碑依驗收結果調整</span><span>02 / 07</span></footer>
+</section>
+<section id="plan">
+<header><span>2027 PRIORITIES</span><span>手動驗收</span></header>
+<h2>2027 開發清單</h2>
+<p>原稿列出 11 項。第 11 項的優先級未定，第 12 項依效能章節補列為提案。兩項都保留在 12 格草案中，勾選只反映這份清單的核對進度。</p>
+<div class="bar"><output id="count" aria-live="polite">0 / 12 項</output><div><button id="restore">匯入紀錄</button> <button id="export">匯出 .md</button></div><input type="file" id="record" hidden accept=".md,text/markdown"></div>
+<progress id="meter" aria-label="規劃核對進度" max="12" value="0"></progress>
+<div id="checks">
+<label><input type="checkbox" value="route"><b>P0</b><span><strong>修復模型連線與額度異常</strong><small>測試逾時、額度不足、備援成功與雙路失敗，逐筆比對回覆、扣額與退回紀錄。</small></span></label>
+<label><input type="checkbox" value="storage"><b>P0</b><span><strong>聊天流暢度與資料儲存重構</strong><small>萬則歷史中捲動、輸入、停止串流及重開，核對草稿、訊息順序和閱讀位置。</small></span></label>
+<label><input type="checkbox" value="facts"><b>P0</b><span><strong>完善記憶、世界書與防 OOC</strong><small>更正日期後重建索引，驗證角色語氣不變、舊日期失效，且未解鎖章節不會進入提示詞。</small></span></label>
+<label><input type="checkbox" value="privacy"><b>P0</b><span><strong>隱私、權限、資料備份與匯出</strong><small>以測試帳號匯出並還原，核對筆數與版本。切換身分後讀不到前一份資料或工具憑證。</small></span></label>
+<label><input type="checkbox" value="life"><b>P1</b><span><strong>多角色互動與角色生命系統</strong><small>分別設定兩名角色的日程、頻率及靜音時段，停用其中一名後檢查待執行活動。</small></span></label>
+<label><input type="checkbox" value="social"><b>P1</b><span><strong>ANGEL.NET 完整社交功能</strong><small>在好友、群聊、社團及動態間驗證邀請、退出、封鎖、檢舉和通知去重。</small></span></label>
+<label><input type="checkbox" value="voice"><b>P1</b><span><strong>語音通話與音色系統</strong><small>切換音色和裝置，測試拒絕麥克風、斷線及掛斷，確認錄音停止且文字仍可用。</small></span></label>
+<label><input type="checkbox" value="os"><b>P1</b><span><strong>WARMTH OS 桌面與手機</strong><small>從手機加入活動，在桌面修改並回到手機。核對時間、視窗狀態與帳號隔離。</small></span></label>
+<label><input type="checkbox" value="connect"><b>P2</b><span><strong>MCP 與工作流生態</strong><small>在隔離環境預覽和執行流程，中途撤銷工具權限，再試一次確認沒有新增寫入。</small></span></label>
+<label><input type="checkbox" value="market"><b>P3</b><span><strong>遊戲中心與創作者商城</strong><small>以測試作品走完投稿、審核、上架、安裝與版本回退，驗證既有存檔可讀。</small></span></label>
+<label><input type="checkbox" value="worlds"><b>待定</b><span><strong>跨世界角色與存檔互通</strong><small>預覽可攜欄位，匯入另一世界後核對角色外觀與分支。失敗可還原，私人記憶預設隔離。</small></span></label>
+<label><input type="checkbox" value="metrics"><b>提案</b><span><strong>效能監控與回歸測試（建議 P0）</strong><small>先記錄四項目標的基準與樣本條件，再以相同裝置重測。確認報表能定位退化且無對話原文。</small></span></label>
+</div>
+<p id="status" role="status">勾選結果可匯出為 Markdown。請在個人裝置使用。</p>
+<footer><span>核對範圍　／　不影響 App 內既有驗收紀錄</span><span>03 / 07</span></footer>
+</section>
+<section id="engines">
+<header><span>WARMTH AI</span><span>10 個核心系統</span></header>
+<h2>角色怎麼知道讀書會改期了？</h2>
+<p>聊天先保存更正，再由各模組按權限取用。模型可以建議更新，使用者確認的資料才進入正式日程。</p>
+<table><thead><tr><th>核心系統</th><th>升級方向與可觀察結果</th></tr></thead><tbody>
+<tr><th>Memory</th><td>記憶海圖串起來源與事件時間軸。重複消息合併，新日期取代舊版，有矛盾且來源不明時先詢問。</td></tr>
+<tr><th>Persona Engine</th><td>固定人格、稱呼與語言習慣。跨話題比對語氣，角色不會突然知道另一人的私聊內容。</td></tr>
+<tr><th>Emotion Engine</th><td>以情緒、心境與情境調整反應。臨時改期可以意外或失望，未回覆不觸發催促或懲罰。</td></tr>
+<tr><th>Life Engine</th><td>比對工作、學習、興趣與休息時段。若撞期，先提出可選時段，保留原行程。</td></tr>
+<tr><th>Social Engine</th><td>維護角色間獨立關係及群組成員資格。好友、受邀者及旁觀者各自可見不同內容。</td></tr>
+<tr><th>World Engine</th><td>依世界線提供時間、天氣、節日與公共事件。故事裡的假期不改動現實行事曆。</td></tr>
+<tr><th>Voice Engine</th><td>讓語氣、情緒語音與自然停頓跟隨回應。播放中改期，停止舊音訊並提供新版文字。</td></tr>
+<tr><th>Model Router</th><td>後端依能力、預算及可用性選模。故障切換沿用同一請求識別碼，部分輸出後避免重複生成。</td></tr>
+<tr><th>Context Engine</th><td>先篩身分、場景、世界書章節與有效記憶，再依字數預算組合。提供可核對的詞條來源。</td></tr>
+<tr><th>Agent Engine</th><td>將任務拆成可預覽步驟。每次調用工具前重查授權，記錄結果，遇到不明寫入狀態先查證。</td></tr>
+</tbody></table>
+<h3>共用事件的最小規格</h3>
+<p>同一活動沿用活動編號，每次改動產生新事件編號與遞增版本。另記身分、角色、世界線、來源、時間與可見範圍。通知只帶參照，收件端依當下權限讀取。忽略重複或落後的版本，遇到缺號先向來源核對。</p>
+<p class="note"><strong>自主活動預設關閉。</strong> 建議提供全域與個別角色開關、每日次數上限、最短間隔、安靜時段及一鍵暫停。停用時取消排隊任務，重開不補發。社群發布、推播、麥克風與外部寫入各自授權。</p>
+<footer><span>設計提案　／　沿用既有模組，逐步統一資料與權限</span><span>04 / 07</span></footer>
+</section>
+<section class="catalog" id="life">
+<header><span>FEATURE ATLAS　／　01–18</span><span>角色・社交・生活</span></header>
+<h2>角色的生活，誰能看見？</h2>
+<p>每項功能先定義一個可試用的動作，以及它和其他模組共享資料的邊界。</p>
+<h3>01　角色與互動</h3>
+<table><tbody>
+<tr><th><i>01</i>角色生命檔案</th><td>從成長時間軸開啟經歷、興趣和故事，回查來源並更正一段記憶。</td></tr>
+<tr><th><i>02</i>角色個人手機</th><td>在角色相簿、行事曆、公開動態與音樂收藏間切換，只顯示許可內容。</td></tr>
+<tr><th><i>03</i>角色夢境</th><td>用獲准素材生成獨立短篇，標記為夢境，避免混入真實經歷。</td></tr>
+<tr><th><i>04</i>角色服裝工坊</th><td>搭配服裝、髮型及配飾，預覽 Live2D 外觀，取消時保留原造型。</td></tr>
+<tr><th><i>05</i>多角色劇場</th><td>指定角色共同演出同一場戲，分別核對每位演員可知的線索。</td></tr>
+<tr><th><i>06</i>平行世界</th><td>同一角色切換校園、現代或奇幻世界線，各自保存關係與經歷。</td></tr>
+</tbody></table>
+<h3>02　ANGEL.NET 社交生態</h3>
+<table><tbody>
+<tr><th><i>07</i>ANGEL Space</th><td>自訂個人空間與主頁，切換訪客視角預覽哪些動態可以公開。</td></tr>
+<tr><th><i>08</i>ANGEL Live</th><td>開啟虛擬直播和聊天室，驗證主持人禁言、檢舉及關閉房間。</td></tr>
+<tr><th><i>09</i>ANGEL FM</th><td>建立電台、音樂房與深夜故事節目，退出房間時同步停止播放。</td></tr>
+<tr><th><i>10</i>ANGEL Club</th><td>興趣社團開讀書會，成員收到一次改期通知，退社後停止提醒。</td></tr>
+<tr><th><i>11</i>ANGEL Studio</th><td>創作者從工作室選取草稿，預覽發布對象後分享至社團或主頁。</td></tr>
+<tr><th><i>12</i>ANGEL Festival</th><td>為文化祭、展覽或音樂節設定開放時間，活動結束後保留授權展品。</td></tr>
+</tbody></table>
+<h3>03　WARMTH OS 數位生活</h3>
+<table><tbody>
+<tr><th><i>13</i>虛擬手機</th><td>在個人手機桌面排列應用，點活動通知打開正確身分的行程。</td></tr>
+<tr><th><i>14</i>虛擬電腦</th><td>並排檔案管理與筆記視窗，多工切換後能回到原工作位置。</td></tr>
+<tr><th><i>15</i>虛擬住宅</th><td>裝修 3D 房間、擺放家具並切換場景，重開後保留位置及方向。</td></tr>
+<tr><th><i>16</i>虛擬寵物</th><td>自訂外觀與日常互動，養成進度可暫停，不因離線而受罰。</td></tr>
+<tr><th><i>17</i>私人圖書館</th><td>收藏小說、筆記與世界書。分享書目時排除私人註記與劇透。</td></tr>
+<tr><th><i>18</i>生活管理中心</th><td>將行程加入待辦，記錄學習和習慣。角色只能讀取指定項目。</td></tr>
+</tbody></table>
+<footer><span>功能規劃　／　首個可驗收動作</span><span>05 / 07</span></footer>
+</section>
+<section class="catalog" id="studio">
+<header><span>FEATURE ATLAS　／　19–30</span><span>娛樂・創作・開發</span></header>
+<h2>把故事做成能分享的作品</h2>
+<p>遊戲讀取已解鎖的世界資料。創作工具只匯出選定資產，讓別人能從乾淨的初始狀態體驗作品。</p>
+<h3>04　娛樂與遊戲</h3>
+<table><tbody>
+<tr><th><i>19</i>WARMTH Arcade</th><td>從小遊戲中心加入收藏庫，更換裝置後接續同一份遊戲存檔。</td></tr>
+<tr><th><i>20</i>TRPG 大廳</th><td>匯入模組，由 AI 主持多人跑團。重連時各玩家只拿回自己的線索。</td></tr>
+<tr><th><i>21</i>劇本殺中心</th><td>多人分飾角色，按階段公開推理線索，結局前保留私人資訊。</td></tr>
+<tr><th><i>22</i>ARG 世界</th><td>在標明虛構的網站、郵件和謎題間探索，進度留在遊戲內。</td></tr>
+<tr><th><i>23</i>Galgame Studio</th><td>編輯視覺小說與選項，從存檔走第二條分支，第一條結局仍可重讀。</td></tr>
+<tr><th><i>24</i>無限世界入口</th><td>往返新霓市、白瀨町、九霄境，出發前先確認可攜角色及物品。</td></tr>
+</tbody></table>
+<h3>05　創作與生產力</h3>
+<table><tbody>
+<tr><th><i>25</i>繪畫工作室升級</th><td>把插畫分別匯出成角色立繪及表情包，在對話中預覽尺寸。</td></tr>
+<tr><th><i>26</i>AI 音樂工作室</th><td>製作原創音樂與音效，用已授權的角色音色試音，記錄素材來源。</td></tr>
+<tr><th><i>27</i>動畫工作室</th><td>調整 Live2D 角色動作，預覽時間軸並匯出指定段落的 GIF。</td></tr>
+<tr><th><i>28</i>世界創造器</th><td>配置地圖、世界觀、NPC 和觸發事件，用測試角色驗證解鎖順序。</td></tr>
+<tr><th><i>29</i>Workflow Studio</th><td>沿用 Flow Studio 視覺化編輯器，將選定書單轉為摘要，逐步檢查輸出。</td></tr>
+<tr><th><i>30</i>Plugin Studio</th><td>封裝自訂插件、工具及應用，在隔離環境驗證權限與移除流程。</td></tr>
+</tbody></table>
+<h3>WARMTH SDK 首個範例包　／　週日讀書會</h3>
+<div class="track">
+<div><b>建立</b><p>作品清單列出作者、版本、相容範圍、授權、資源和必要權限。附一間房、一本書、兩個角色及範例事件。</p></div>
+<div><b>試用</b><p>在測試帳號離線載入，拒絕日曆權限仍可看故事。修訂時間後重播同一事件，只建立一個場次。</p></div>
+<div><b>發布與移除</b><p>審核素材來源及存檔相容性。更新前備份，失敗回退。移除時撤銷工具授權，讓使用者決定是否保留存檔。</p></div>
+</div>
+<p class="note"><strong>發布前的檢查</strong>　用全新身分開啟作品，搜尋作者的私人筆記、帳號資料、真實聯絡人和授權憑證。若能找到任何一項，就停止發布並追查匯出來源。</p>
+<footer><span>功能規劃　／　第三方應用、角色、世界、遊戲與插件</span><span>06 / 07</span></footer>
+</section>
+<section id="quality">
+<header><span>V1.5　／　QUALITY</span><span>驗收與量測</span></header>
+<h2>先分清楚哪一段慢</h2>
+<p>下列四個數字是開發目標。建議按裝置、更新率、版本與冷暖啟動分組，保留樣本數、失敗次數與原始分布。缺少樣本時標示「待測」。</p>
+<div class="metric">
+<div><strong>UI 動畫</strong><b>60–120 FPS</b><small>依面板測 60 或 120 Hz。聊天捲動和視窗切換分開記錄幀間隔、掉幀率及最慢幀。</small></div>
+<div><strong>本地頁面切換 P95</strong><b>≤ 150 ms</b><small>從點按到目標頁首次可互動。各路徑建議至少取 100 次，排序後取第 95 百分位。</small></div>
+<div><strong>本地訊息顯示</strong><b>≤ 100 ms</b><small>從確認送出到自己的訊息首次呈現。逐筆檢查超時，另記儲存完成與模型首字時間。</small></div>
+<div><strong>服務可用性</strong><b>99.9%</b><small>建議以滾動 30 日內成功的有效請求占比計算。逾時與服務錯誤算失敗，備援以最終結果計一次。</small></div>
+</div>
+<h3>第一輪 P0 工作順序</h3>
+<ol>
+<li><strong>先取基準。</strong> 以測試身分固定萬則歷史、五路串流、輸入與捲動。觸控與滑鼠分開記錄。只改一項後重跑，同時比對訊息筆數及順序。</li>
+<li><strong>核對模型與帳本。</strong> 用模擬服務覆蓋主線成功、503 切換、雙路失敗、串流中斷與同筆重送。區分主線等待、備援首字及完整回覆，核對同筆請求不重複扣額。</li>
+<li><strong>找出本地瓶頸。</strong> 量測虛擬列表、串流批次更新、資料庫索引和背景寫入。首屏必要資源預載，圖片快取設上限，大型場景按需載入。切頁後取消舊工作。</li>
+<li><strong>重演改期與復原。</strong> 兩台裝置離線修改後自動重連，提示選版。重建記憶索引並匯出、還原，核對角色只引用有效日期。切換身分後不得看見原紀錄。</li>
+</ol>
+<h3>監控中心要回答的問題</h3>
+<p>用同一次請求的追蹤編號串起 API 延遲、模型首字、資料庫寫入和畫面呈現。按版本查看記憶體、背景佇列、錯誤類型及切換率。只收集必要的耗時和代碼，排除對話、提示詞和金鑰。可先在現有模組導入 OpenTelemetry，依量測結果決定哪些服務要拆分。</p>
+<p class="note"><strong>歷史樣本　／　2026-12-16</strong>　專案紀錄中，主線回傳 503 後備援成功，從後端送出主線請求到首段非空文字共 9,672 ms。這一次包含主線等待，無法推算整體可用率或本地訊息顯示速度。<small>資料來源　docs/warmth-latency-2026-12-16.md，第 1、3 節。</small></p>
+<footer><span>WARMTH UNIVERSE　／　後續發展規劃</span><span>07 / 07</span></footer>
+</section>
+</main>
+<script>
+const boxes = [...document.querySelectorAll('#checks input')];
+const meter = document.querySelector('#meter');
+const statusLine = document.querySelector('#status');
+const key = 'warmth.docs.2027.v1';
+const checked = () => boxes.filter(box => box.checked);
+function refresh(){
+  meter.max = boxes.length;
+  meter.value = checked().length;
+  document.querySelector('#count').textContent = meter.value + ' / ' + meter.max + ' 項';
+}
+function showStorage(ok){
+  statusLine.textContent = ok
+    ? '勾選保存在此瀏覽器，與 App 帳號無關。共用裝置上的其他人可能看見。搬移檔案或換裝置前請先匯出。'
+    : '目前無法保存到瀏覽器。關閉前請匯出勾選紀錄。';
+}
+// 保留尚未成功寫入的選擇。兩個分頁交替使用時，只修改這次勾選的項目。
+const edits = new Map();
+function selection(){
+  const ids = JSON.parse(localStorage.getItem(key) || '[]');
+  if (!Array.isArray(ids)) throw Error();
+  const stored = new Set(ids);
+  boxes.forEach(box => {
+    box.checked = edits.has(box.value) ? edits.get(box.value) : stored.has(box.value);
+  });
+}
+function reloadProgress(){
+  try {
+    selection();
+    showStorage(edits.size === 0);
+  } catch { showStorage(false); }
+  refresh();
+}
+function save(event){
+  const changed = event ? [event.target] : boxes;
+  changed.forEach(box => edits.set(box.value, box.checked));
+  try {
+    if (event) selection();
+    localStorage.setItem(key, JSON.stringify(checked().map(box => box.value)));
+    edits.clear();
+    showStorage(true);
+  } catch { showStorage(false); }
+  refresh();
+}
+reloadProgress();
+window.addEventListener('storage', event => {
+  if (event.key === key || event.key === null) reloadProgress();
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted) reloadProgress();
+});
+document.querySelector('#checks').addEventListener('change', save);
+const record = document.querySelector('#record');
+document.querySelector('#restore').onclick = () => record.click();
+record.onchange = async () => {
+  const file = record.files[0];
+  if (!file) return;
+  record.value = '';
+  try {
+    if (file.size > 65536) throw Error();
+    const rows = (await file.text()).split(/\r?\n/).filter(line => line.startsWith('- ['));
+    const next = boxes.map(box => {
+      const label = box.closest('label');
+      const name = label.querySelector('b').textContent + ' ' + label.querySelector('strong').textContent;
+      const row = rows.find(line => line.slice(6) === name);
+      if (!row || !/^- \[[xX ]\] /.test(row)) throw Error();
+      return row[3] !== ' ';
+    });
+    if (rows.length !== boxes.length) throw Error();
+    if (!confirm('用匯入的 ' + next.filter(Boolean).length + ' / ' + boxes.length + ' 項進度取代目前的勾選紀錄？')) return;
+    boxes.forEach((box,i) => box.checked = next[i]);
+    save();
+  } catch { statusLine.textContent = '無法辨識此紀錄。請選擇本清單匯出的 .md 檔，原進度已保留。'; }
+};
+document.querySelector('#print').onclick = () => window.print();
+document.querySelector('#export').onclick = () => {
+  const lines = boxes.map(box => {
+    const label = box.closest('label');
+    return '- [' + (box.checked ? 'x' : ' ') + '] ' + label.querySelector('b').textContent
+      + ' ' + label.querySelector('strong').textContent + '\n  ' + label.querySelector('small').textContent;
+  });
+  const heading = '# 餘溫 WARMTH 2027 核對紀錄　' + document.querySelector('#count').textContent
+    + '\n\n原稿 11 項，另含 1 項提案。此為個人核對紀錄，與實際發佈狀態分開。\n\n';
+  const a = document.createElement('a');
+  a.download = 'warmth-2027.md';
+  a.href = URL.createObjectURL(new Blob([heading,lines.join('\n'),'\n'],{type:'text/markdown;charset=utf-8'}));
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+};
+const links = [...document.querySelectorAll('nav a')];
+function markSection(){
+  const top = document.querySelector('nav').offsetHeight + 42;
+  const active = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top <= top).pop() || links[0];
+  for (const link of links) {
+    if (link === active) link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  }
+}
+addEventListener('scroll',markSection,{passive:true});
+markSection();
+</script>
+</body>
+</html>

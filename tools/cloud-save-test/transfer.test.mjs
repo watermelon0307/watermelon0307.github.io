@@ -52,7 +52,7 @@ const settings = new TextEncoder().encode('{"theme":"sky"}');
 const digest = async bytes => Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('hex');
 const file = {p:'sqlite:main',h:await digest(dbFile),n:1};
 const ls = {h:await digest(settings),n:settings.length};
-for (const issue of ['hash','duplicate','settings','signature','undo','identity','valid']) {
+for (const issue of ['hash','duplicate','settings','signature','stale','noClock','undo','identity','valid']) {
   const manifest = {files:[file],ls};
   const data = new Map([[file.h,dbFile],[ls.h,settings]]);
   if (issue==='hash') data.set(file.h,Uint8Array.of(23));
@@ -67,7 +67,11 @@ for (const issue of ['hash','duplicate','settings','signature','undo','identity'
   const localStore={restoreFiles(){}};
   const target=vm.createContext({
     set(){},overlay(){},endPull(){},clearTimeout(){},setTimeout(){},slowT:0,pullCtl:null,AbortController,
-    W:{},S:{uid:'account'},scope:()=>'origin',rpc:async()=>({manifest,scope:'origin'}),stGet:async path=>data.get(path.split('/').pop()),
+    W:{},S:{uid:'account'},scope:()=>'origin',
+    rec:()=>({rev:2,updated:'2026-12-01T00:00:00Z'}),
+    rpc:async()=>({manifest,scope:'origin',rev:issue==='noClock'?1:3,
+      updated_at:issue==='noClock'?undefined:issue==='stale'?'2026-11-30T00:00:00Z':'2026-12-02T00:00:00Z'}),
+    stGet:async path=>data.get(path.split('/').pop()),
     sha:digest,enc:s=>new TextEncoder().encode(s),dec:b=>new TextDecoder().decode(b),
     local:()=>localStore,snapshot:async()=>({files:[]}),token:async()=>issue==='identity'?'other':'account',uidOf:x=>x,
     undoOp:async()=>{calls.push('backup');if(issue==='undo')throw Error('quota')},
@@ -78,8 +82,10 @@ for (const issue of ['hash','duplicate','settings','signature','undo','identity'
   });
   const snippet=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end));
   vm.runInContext(source.match(/^  function mkErr.*$/m)[0]+snippet('  async function pool(', '  // ---------------------------------------------------------------- 雲端（')+
-      snippet('  function manifestSignature(', '  async function snapshot(')+session+transferSource,target);
-  const expected=issue==='valid'?{message:'verified'}:{code:issue==='undo'?'SAVE_UNDO':issue==='identity'?'SAVE_AUTH':'SAVE_CORRUPT'};
+      snippet('  function manifestSignature(', '  async function snapshot(')+
+      snippet('  function checkVersion(', '  async function latest(')+session+transferSource,target);
+  const error={undo:'SAVE_UNDO',identity:'SAVE_AUTH',stale:'SAVE_STALE',noClock:'SAVE_STALE'};
+  const expected=issue==='valid'?{message:'verified'}:{code:error[issue]||'SAVE_CORRUPT'};
   await assert.rejects(target.pull('auto'),expected);
   assert.deepEqual(calls,issue==='valid'?['backup','apply']:issue==='undo'?['backup']:[]);
 }

@@ -144,6 +144,7 @@
     root.appendChild(themes);
     var btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'hl-btn'; btn.setAttribute('aria-label', '搜尋 App（App 資料庫）');
+    btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
     btn.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>';
     root.appendChild(btn);
     // 打開電話、App、資料夾或來電時，放大鏡不要浮在那些畫面上面
@@ -182,15 +183,46 @@
       });
       pane.querySelector('.hl-none').classList.toggle('on', !any);
     }
-    function open() { build(); pane.hidden = false; void pane.offsetWidth; pane.classList.add('on'); }
-    function close() { pane.classList.remove('on'); setTimeout(function () { if (!pane.classList.contains('on')) pane.hidden = true; }, 320); }
+    var hideTimer, returnFocus = false;
+    function open(e) {
+      if (pane.classList.contains('on')) return;
+      clearTimeout(hideTimer);
+      returnFocus = false;
+      build();
+      pane.inert = false; pane.hidden = false;
+      void pane.offsetWidth;
+      pane.classList.add('on');
+      btn.setAttribute('aria-expanded', 'true');
+      // 鍵盤開啟時可直接搜尋。觸控開啟時不主動叫出螢幕鍵盤。
+      if (e.detail === 0) pane.querySelector('input').focus({ preventScroll: true });
+    }
+    function close(focus) {
+      if (!pane.classList.contains('on')) return;
+      pane.classList.remove('on');
+      pane.inert = true;
+      btn.setAttribute('aria-expanded', 'false');
+      if (focus && !btn.hidden) btn.focus({ preventScroll: true });
+      hideTimer = setTimeout(function () { pane.hidden = true; }, 320);
+    }
     btn.addEventListener('click', open);
+    pane.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || e.isComposing) return;
+      e.preventDefault(); e.stopPropagation();
+      close(true);
+    });
     pane.addEventListener('click', function (e) {
-      if (e.target.closest('.hl-close')) { close(); return; }
-      var b = e.target.closest('.hl-app'); if (!b) return;
+      if (!pane.classList.contains('on')) return;
+      if (e.target.closest('.hl-close')) { close(true); return; }
+      var b = e.target.closest('.hl-app'); if (!b || b.hidden) return;
       var a = app(b.getAttribute('data-id')); if (!a) return;
-      close();
-      setTimeout(function () { if (W.go) W.go(a.href, b); else location.href = a.href; }, 60);
+      // 讓外殼在面板收合前取得正確的圖示位置。收合動效可與開窗同時進行。
+      returnFocus = e.detail === 0;
+      try { if (W.go) W.go(a.href, b); else location.href = a.href; }
+      finally { close(); }
+    });
+    document.addEventListener('wos:uncovered', function () {
+      if (returnFocus && !btn.hidden) btn.focus({ preventScroll: true });
+      returnFocus = false;
     });
     document.addEventListener('wos:shown', function () { if (!pane.hidden) close(); });
   });

@@ -1,0 +1,1421 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'sha256-w5xXyq0r6VLFrDHzRSuQUNxIRpmtYRCvAs9C2ynwRyE='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fcfaf4">
+<meta name="warmth-seed" content="">
+<title>餘溫 WARMTH　2027 開發驗收本</title>
+<style>
+:root{
+  color-scheme:light;
+  --ink:#1a302e;--muted:#526562;--paper:#faf9f5;--cream:#fffefa;
+  --jade:#196358;--jade-light:#e6f1eb;--rust:#a73a23;--coral:#d9613b;
+  --line:#d9dfd9;--line2:#e6e9e2;--sand:#f2eee3;--focus:#0b5eb9;
+  --serif:"Noto Serif CJK TC","Noto Serif TC","Songti TC","PMingLiU",serif;
+}
+*{box-sizing:border-box}
+[hidden],#paper{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.64 "PingFang TC","Noto Sans CJK TC","Microsoft JhengHei",system-ui,sans-serif}
+h1,h2,h3,p,ul,dl,ol,dd,fieldset{margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button,input[type=checkbox],label[for],summary{cursor:pointer}
+button{background:none;border:0;font-size:14px;font-weight:600;min-height:44px;padding:9px 14px;line-height:1.5;border-radius:10px}
+button:disabled{cursor:default;opacity:.62}
+input:not([type=checkbox]),textarea{border-radius:9px;border:1px solid #afbeb7;background:#fff;padding:10px 12px;min-height:44px;min-width:0;width:100%;font-size:16px;line-height:1.5}
+textarea{resize:vertical;display:block;min-height:104px;max-height:45vh}
+::placeholder{color:#63746d;opacity:1}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+#main:focus{outline:0}
+button svg,.search svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{width:min(1180px,100% - 72px);margin:auto}
+.skip{position:fixed;left:10px;top:-90px;padding:12px;z-index:30;background:#fff;color:var(--jade)}
+.skip:focus{top:10px}
+.mast{position:sticky;top:0;z-index:5;background:var(--cream);border-bottom:1px solid var(--line)}
+.top,.brand,nav,.action,.big,.pair,.controls,.row,.recordbar,.states,.dialoghead,.foot,.search,.detail-title,.task-head,.brand span{display:flex;align-items:center}
+.top{min-height:74px;gap:32px}
+.brand{gap:9px;white-space:nowrap;font:900 22px/1.32 var(--serif)}
+.brand em{font:700 13px/1.25 Arial,sans-serif;letter-spacing:.17em;margin-left:12px}
+nav{gap:6px;flex:1}
+nav button{font-size:15px;color:var(--muted)}
+nav button[aria-current],.light{color:var(--jade);background:var(--jade-light)}
+.dark{color:white;background:var(--jade)}
+.dark:hover{background:#114c43}
+.action{gap:9px;justify-content:center;white-space:nowrap}
+.textbutton,.next{color:var(--jade);text-decoration:underline;text-underline-offset:4px;text-decoration-color:#92b6a4;padding:5px}
+.textbutton:hover,.next:hover,.light:hover,nav button:hover{background:#dbeae1;color:#114c43}
+.hero{display:grid;align-items:center;grid-template-columns:minmax(350px,1.3fr) minmax(205px,1fr) minmax(242px,.82fr);padding:34px 38px 30px;gap:22px;border:1px solid #e8e1cf;border-radius:24px;background:linear-gradient(109deg,#fff6e9,#f8f0e2 53%,#edf2e9)}
+main.wrap{padding:30px 0 42px}
+.kicker{font:700 12px/1.5 "Arial",sans-serif;letter-spacing:.15em;color:var(--rust)}
+h1{margin:7px 0 10px;font:800 clamp(36px,4vw,48px)/1.25 var(--serif);letter-spacing:.035em}
+.hero p,.prologue p{max-width:40em;color:#41534e;text-wrap:pretty}
+.next{margin:8px 0 0 -4px;padding-bottom:0}
+.illustration svg{width:100%;display:block}
+.totals{border-left:1px solid #c9d5c8;padding:2px 6px 2px 32px}
+.big{gap:8px;align-items:baseline;color:#465c56;font-weight:500}
+.big output{font:600 51px/1.15 Georgia,"Times New Roman",serif;color:var(--ink)}
+.big b{color:var(--jade);margin-left:auto;font:bold 20px/1 Arial,sans-serif;font-variant-numeric:tabular-nums}
+progress{display:block;accent-color:var(--jade);border:0;height:9px;width:100%;background:#d0dad2;border-radius:9px;overflow:hidden;margin:14px 0 16px}
+progress::-webkit-progress-bar{background:#d0dad2}
+progress::-webkit-progress-value{background:var(--jade);border-radius:9px}
+progress::-moz-progress-bar{background:var(--jade)}
+.pair{font-size:14px;justify-content:space-between;padding:3px 0;color:#3b514a}
+.pair strong{font:600 15px/1.6 "Arial",sans-serif;font-variant-numeric:tabular-nums}
+.recordbar{justify-content:space-between;gap:10px;margin:4px 2px 23px;font-size:13px;color:var(--muted)}
+.recordbar p{display:flex;align-items:center;gap:9px}
+.recordbar p:before{content:"";display:block;flex:none;width:8px;height:8px;background:var(--jade);border-radius:50%}
+.recordbar p[data-trouble]:before{background:var(--rust)}
+.recordbar button{white-space:nowrap;font-size:13px}
+.warning,#flash{padding:17px 20px;border-radius:13px;margin:12px 0 22px;background:#fff3de;border:1px solid #ecd2b4;color:#703715}
+.warning{scroll-margin-top:125px}
+.warning p{font-size:14px;margin:3px 0 9px;overflow-wrap:anywhere}
+#flash{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:10;width:max-content;max-width:calc(100% - 28px);max-height:27vh;pointer-events:none;padding:12px 16px;margin:0;box-shadow:0 4px 26px #14342d25;background:var(--jade-light);border-color:#bcd9cb;color:#114c43;font-size:14px;overflow-wrap:anywhere}
+#unsaved{position:fixed;right:13px;z-index:9;bottom:max(12px,env(safe-area-inset-bottom));background:#873d23;color:white;box-shadow:0 3px 14px #4e2c2024}
+body:has(#unsaved:not([hidden])) #flash{bottom:70px}
+#groupSelect{display:none}
+:where(input,textarea,button,select,summary){scroll-margin-block:123px 70px}
+@media(max-height:530px){.mast{position:static}:where(input,textarea,button,select,summary){scroll-margin-top:12px}}
+.row{gap:9px;flex-wrap:wrap}
+.columns{display:grid;grid-template-columns:242px minmax(0,1fr);gap:38px}
+aside{align-self:start;position:sticky;top:99px}
+.search{position:relative}
+.search svg{position:absolute;left:14px;color:var(--muted)}
+.search input#search{padding-left:41px;background:var(--cream);font-size:15px}
+.filterTitle,.notes strong,.fieldLabel,.subhead{font-size:14px;font-weight:700}
+.filterTitle{margin:24px 0 8px 4px}
+.groups{display:flex;gap:3px;flex-direction:column}
+.groups button{display:flex;align-items:center;justify-content:space-between;color:var(--muted);border-radius:10px;font-size:14px;text-align:left;font-weight:500}
+.groups button:hover,.groupBtn[aria-pressed=true]{background:var(--jade-light);color:var(--jade);font-weight:700}
+.groupBtn b{font:600 14px Arial,sans-serif;font-variant-numeric:tabular-nums}
+details.notes{border:0;border-top:1px solid var(--line);background:none;border-radius:0;margin:17px 0;padding:11px 3px 5px}
+details.notes summary{border:0;font-size:14px;padding:6px 0}
+.notes p{font-size:13px;color:var(--muted);line-height:1.75;margin-top:8px}
+.controls{justify-content:space-between;gap:12px}
+h2{font-size:22px;line-height:1.45}
+h2 span{margin-left:6px;font:500 16px/1 Arial,sans-serif;color:var(--muted)}
+.states{padding:3px;border-radius:13px;background:#eaece6;gap:2px}
+.states button{color:#485e56;min-height:38px;font-size:14px;padding:5px 14px}
+.states button[aria-pressed=true]{color:var(--ink);background:#fff;box-shadow:0 1px 4px #233c3821}
+.context{min-height:41px;justify-content:space-between;margin:2px 0 12px;font-size:13px;color:var(--muted)}
+.context button{min-height:38px}
+.card,details,.empty{background:var(--cream);border:1px solid var(--line);border-radius:15px;scroll-margin-top:95px;overflow-wrap:anywhere}
+.card{margin-bottom:12px}
+.card.expanded{border-color:#8caea2;box-shadow:0 5px 18px #18342e08}
+.card.checked{border-color:#a6cabb}
+.card.checked .headline::after{content:"已核對";font:600 12px/1.7 "PingFang TC","Noto Sans CJK TC",sans-serif;display:inline-block;color:var(--jade);vertical-align:middle;margin-left:9px;background:var(--jade-light);border-radius:4px;padding:0 6px}
+.task-head{padding:0 14px 0 10px}
+.tick{display:grid;place-items:center;height:50px;width:46px;flex:none;cursor:pointer}
+input[type=checkbox]{margin:0;width:21px;height:21px;accent-color:var(--jade);flex:none}
+.expand{display:flex;min-width:0;align-items:center;text-align:left;flex:1;gap:17px;padding:19px 6px 20px}
+.expand:hover .headline{color:var(--jade)}
+.expand svg{transition:transform .18s ease}
+.expand[aria-expanded=true] svg{transform:rotate(180deg)}
+.titles{display:flex;flex:1;min-width:0;flex-direction:column;gap:6px}
+.summarytop{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--muted);line-height:1.35;font-weight:500;letter-spacing:.03em}
+.badge{font-size:12px;line-height:1.6;font-weight:700;letter-spacing:.02em;padding:1px 7px;border-radius:5px;color:#445471;background:#e6ebf6}
+.badge.P0{color:#91391e;background:#fce7d9}
+.badge.P1{color:#14574f;background:#dfeee8}
+.badge.未定{color:#595953;background:#eeeee9}
+.badge.建議{color:#79531b;background:#faedc9}
+.headline{font-size:17px;line-height:1.5;font-weight:700}
+.summary{color:var(--muted);font-size:14px;line-height:1.7;font-weight:400}
+.smallCount{color:var(--muted);font:600 14px/1.4 Arial,sans-serif;white-space:nowrap;flex:none;text-align:center;font-variant-numeric:tabular-nums}
+.smallCount small{display:block;font:400 12px/1.8 "PingFang TC","Noto Sans CJK TC",sans-serif}
+.detail{margin:0 21px;padding:20px 0 23px;border-top:1px solid var(--line2)}
+.tip{padding:14px 17px;border-left:3px solid var(--jade);border-radius:0 9px 9px 0;font-size:14px;color:#2c5149;background:#eef4ee;margin:0 0 18px}
+.tip strong{display:block;font-size:13px;color:var(--jade);margin-bottom:3px}
+fieldset{border:none;padding:0;min-width:0}
+legend{font-weight:700;padding:0;margin-bottom:5px}
+.step{display:flex;align-items:flex-start;gap:12px;min-height:44px;padding:11px 3px;border-bottom:1px solid var(--line2);cursor:pointer;line-height:1.75;font-size:15px}
+.step input{margin-top:3px;width:18px;height:18px}
+.step:last-child{border:0}
+.fields{display:grid;grid-template-columns:1.5fr minmax(175px,1fr);gap:14px;margin-top:17px}
+.fieldLabel{display:block;margin:0 0 6px}
+.fields label{min-width:0}
+.memo{grid-column:1/-1}
+.detail .fine{margin:4px 0 0;font-size:12.8px;color:var(--muted)}
+.empty{text-align:center;padding:42px 20px}
+.empty p{margin:4px 0 19px}
+.end{justify-content:flex-end}
+.foot{border-top:1px solid var(--line);padding:23px 3px 38px;justify-content:space-between;font-size:13px;color:var(--muted)}
+dialog{color:var(--ink);background:var(--cream);width:min(480px,100% - 26px);max-height:88vh;max-height:88dvh;border-radius:21px;border:1px solid var(--line);padding:21px 25px 25px;overflow:auto;box-shadow:0 18px 70px #0b252b33}
+dialog::backdrop{background:#16272370}
+.dialoghead{justify-content:space-between;gap:14px}
+dialog p{color:var(--muted);font-size:14px;margin:8px 0 16px}
+dialog .notice{margin:18px 0 0;font-size:13px}
+.filelist{display:grid;gap:8px}
+.filelist button{display:block;text-align:left;padding:11px 15px;border:1px solid var(--line);font-size:15px}
+.filelist small{display:block;font-size:13px;line-height:1.55;color:var(--muted);font-weight:400;margin-top:2px}
+.filelist button:hover{border-color:var(--jade);background:var(--jade-light)}
+#changes{max-height:184px;overflow-y:auto;font-weight:500;color:var(--ink);white-space:pre-line;line-height:1.85;overflow-wrap:anywhere}
+.prologue{padding:24px 0 32px}
+#blueprint{max-width:980px;margin:auto}
+#blueprint h1{font-size:clamp(31px,4.7vw,46px)}
+#blueprint h2{font:700 25px/1.45 var(--serif);margin:32px 0 12px}
+#blueprint h2:first-child{margin-top:8px}
+#blueprint .tip{margin-top:20px}
+details{margin:10px 0}
+summary{padding:14px 19px;font-size:16px;font-weight:700;color:var(--jade)}
+details[open] summary{border-bottom:1px solid var(--line)}
+details dl{padding:4px 20px}
+details dl div{display:grid;grid-template-columns:minmax(150px,23%) 1fr;gap:20px;padding:16px 0;font-size:15px;line-height:1.7}
+details dl div+div{border-top:1px solid var(--line2)}
+dt{font-weight:700}
+dd strong{display:block;margin-bottom:5px}
+dd p{margin-top:5px;color:var(--muted);font-size:14px}
+#back{margin:20px 0}
+@media(max-height:770px),(max-width:930px){aside{position:static}}
+@media(max-width:1024px){
+  .wrap{width:calc(100% - 48px)}
+  .top{gap:19px}
+  .columns{grid-template-columns:216px minmax(0,1fr);gap:22px}
+  .hero{grid-template-columns:1.5fr minmax(145px,.9fr) 217px;gap:15px;padding:28px}
+  .totals{padding-left:20px}
+  .brand em{font-size:12px;letter-spacing:.1em}
+}
+@media(max-width:930px){
+  .columns{display:flex;flex-direction:column;gap:16px}
+  aside{width:100%}
+  details.notes{margin:6px 0 0;padding:0;border:0}
+  details.notes summary{font-weight:500;min-height:34px;font-size:13px}
+  .notes p{margin:2px 0}
+  .filterTitle,.groups{display:none}
+  .filterbox{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) minmax(198px,.55fr)}
+  #groupSelect{display:block;min-width:0;width:100%;padding:7px 12px;background:var(--cream);color:var(--jade);border:1px solid #afbeb7;min-height:45px;font-size:16px;border-radius:9px}
+  .recordbar{margin-bottom:12px}
+  .search input#search{font-size:16px}
+}
+@media(max-width:765px){
+  .hero{grid-template-columns:minmax(0,1fr) 190px}
+  .illustration{display:none}
+  .brand em{display:none}
+  .top{gap:14px;min-height:66px}
+  nav{gap:2px}
+  nav button{padding:7px 11px;font-size:14px}
+  .brand{font-size:20px;gap:6px}
+  .wrap{width:calc(100% - 36px)}
+  .brand svg{width:35px;height:33px}
+  .top .action{gap:6px;padding:8px 10px}
+  main.wrap{padding-top:19px}
+}
+@media(max-width:565px){
+  .wrap{width:calc(100% - 28px)}
+  .top{display:grid;grid-template-columns:1fr auto;padding:9px 0 8px;gap:6px 8px}
+  .brand em{display:block;margin-left:8px;font-size:11px;letter-spacing:.11em}
+  .top .action{grid-column:2;grid-row:1;font-size:13px;justify-self:end}
+  nav{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}
+  nav button{min-height:40px;padding:7px 9px}
+  .hero{display:block;border-radius:18px;padding:17px 18px}
+  h1{font-size:32px;margin:6px 0}
+  .kicker{font-size:11px}
+  .next{margin-top:3px}
+  .hero p{font-size:14px;max-width:27em}
+  .totals{display:grid;grid-template-columns:1fr 1fr;gap:3px 14px;border:0;padding:6px 0 0}
+  .big,progress{grid-column:1/-1}
+  .big output{font-size:37px}
+  .big b{font-size:17px}
+  progress{margin:6px 0 9px;height:7px}
+  .pair{font-size:12px;gap:4px;min-width:0;line-height:1.45}
+  .pair strong{font-size:13px;white-space:nowrap}
+  .recordbar{font-size:12px;line-height:1.55;gap:5px;margin:5px 0 13px}
+  .recordbar p{gap:6px}
+  .recordbar p:before{width:6px;height:6px}
+  .recordbar button{font-size:12px}
+  .filterbox{grid-template-columns:minmax(0,1fr);gap:8px}
+  .notes{font-size:13px}
+  .notes p{font-size:12px}
+  .columns{gap:7px}
+  .controls{gap:6px;flex-wrap:wrap}
+  h2{font-size:18px}
+  h2 span{font-size:14px;margin-left:2px}
+  .states{gap:0}
+  .states button{padding:4px 10px;font-size:13px}
+  .context{margin:5px 0 9px;font-size:12px;min-height:22px}
+  .card{margin-bottom:10px;scroll-margin-top:125px}
+  .task-head{padding:0 9px 0 3px;align-items:start}
+  .tick{width:40px;height:52px}
+  input[type=checkbox]{width:19px;height:19px}
+  .expand{gap:5px;align-items:start;padding:15px 0 15px 1px;position:relative}
+  .expand svg{margin-top:2px;width:18px}
+  .headline{font-size:16px}
+  .summary{font-size:13.5px}
+  .summarytop{padding-right:46px;font-size:11.5px;gap:6px;flex-wrap:wrap}
+  .smallCount{position:absolute;right:26px;font-size:13px;top:17px}
+  .smallCount small{display:none}
+  .detail{padding:14px 0 18px;margin:0 15px}
+  .tip{padding:12px;margin-bottom:12px}
+  .step{font-size:14px;padding:10px 1px;gap:10px}
+  .fields{grid-template-columns:minmax(0,1fr)}
+  .fields input[type=date]{display:block;max-width:100%;text-align:left}
+  .foot{display:grid;gap:4px;font-size:12px}
+  dialog{padding:16px 18px}
+  .dialoghead h2{font-size:20px}
+  .prologue{padding:15px 0 20px}
+  .prologue p{font-size:15px}
+  details dl div{grid-template-columns:1fr;gap:5px;font-size:14px}
+  details dl{padding:3px 15px}
+  #blueprint h2{font-size:22px}
+}
+@media(max-width:355px){
+  .wrap{width:calc(100% - 22px)}
+  .brand em{font-size:10px;letter-spacing:.06em;margin-left:5px}
+  .brand{font-size:18px;gap:4px}
+  .brand svg{width:30px}
+  .hero{padding:17px 14px}
+  .pair{font-size:11.5px}
+  .pair strong{font-size:12px}
+  .states button{padding:5px 8px}
+  .controls h2{font-size:16px}
+}
+@media(max-width:565px){
+  .hero{display:grid;grid-template-columns:minmax(118px,1fr) auto;gap:5px 8px;padding:14px 15px 10px}
+  .hero>div:first-child,.totals{display:contents}
+  .hero h1{font-size:clamp(23px,6.8vw,30px);letter-spacing:0;margin:2px 0;grid-area:2/1}
+  .hero .kicker{grid-area:1/1/2/-1}
+  .hero .big{grid-area:2/2;gap:5px;align-self:center;justify-self:end;font-size:13px}
+  .hero .big output{font-size:28px}
+  .hero .big b{font-size:14px;margin-left:5px}
+  .hero p{display:none}
+  .hero .next{grid-area:5/1/6/-1;justify-self:start;margin:0 0 0 -4px;padding:3px 5px;font-size:13px}
+  .hero .totals progress{grid-area:3/1/4/-1;margin:5px 0 8px}
+  .hero .totals .pair{grid-area:4/1/5/2;justify-content:flex-start;gap:9px}
+  .hero .totals .pair:last-child{grid-area:4/2/5/3;justify-self:end}
+  .recordbar{margin:3px 0 9px}
+  .filterbox{grid-template-columns:minmax(0,1fr) minmax(128px,45%);gap:7px}
+  #groupSelect{padding:7px 5px;color:var(--jade)}
+  .search input#search{padding-left:34px;padding-right:7px}
+  .search svg{left:10px;width:17px}
+  .top{gap:4px;padding:7px 0 5px}
+  main.wrap{padding-top:15px}
+  details.notes{margin-top:3px}
+  .columns{gap:6px}
+}
+@media(max-width:359px){
+  .hero{padding:12px 13px 7px;gap:4px}
+  .hero .big output{font-size:24px}
+  .hero .big b{font-size:13px}
+  .hero .big{gap:4px}
+  .hero .pair{letter-spacing:-.01em}
+  .hero h1{font-size:23px}
+  #groupSelect{font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+@media(forced-colors:active){button{border:1px solid ButtonText}button[aria-pressed=true],button[aria-current=page]{outline:2px solid Highlight}.recordbar p:before{border:1px solid currentColor}}
+@page{size:A4 portrait;margin:15mm 15mm 16mm}
+@media print{
+  html,body{margin:0;padding:0;background:white;color:#193330}
+  body{font-size:10pt;line-height:1.55}
+  body>*:not(#paper){display:none!important}
+  #paper{display:block!important}
+  #paper section{break-after:page}
+  #paper section:last-child{break-after:auto}
+  #paper header,#paper footer{display:flex;justify-content:space-between;gap:8mm;font-weight:600;align-items:baseline}
+  #paper header{border-bottom:1.5pt solid #1c5c50;padding-bottom:3mm}
+  #paper header b{font:700 18pt/1.5 var(--serif)}
+  #paper footer{border-top:.7pt solid var(--line);padding-top:4mm;color:var(--muted);font-size:9pt}
+  #paper article{padding:5.9mm 0 5.2mm;break-inside:avoid}
+  #paper article+article{border-top:.7pt solid var(--line)}
+  #paper h3{font-size:13pt;line-height:1.5;margin-bottom:1.3mm}
+  #paper p{padding:1mm 0;font-size:9.5pt;overflow-wrap:anywhere;white-space:pre-wrap}
+  #paper .sub{color:var(--muted)}
+  #paper .meta{display:flex;gap:6mm;margin:1.4mm 0 1mm;color:var(--muted);font-size:9.5pt;align-items:baseline}
+  #paper .meta div{display:flex;gap:2mm;align-items:baseline;flex:1}
+  #paper .meta div:first-child{max-width:61mm}
+  #paper .meta span{display:block;flex:1;border-bottom:.6pt solid #93a6a0;min-height:5.4mm;color:var(--ink);overflow-wrap:anywhere;min-width:0}
+  #paper .log{color:#234e44;min-height:19mm;border-bottom:.6pt dotted #7e928a}
+  #paper .line{display:flex;gap:1.5mm;align-items:flex-start;padding:1.05mm 0}
+  #paper i{width:3.6mm;height:3.6mm;border:1pt solid #195b52;display:inline-grid;place-items:center;font:700 10pt/1 Arial,sans-serif;font-style:normal;flex:none;vertical-align:middle;margin:1mm 1mm 0 0}
+  #paper h3 i{width:4.6mm;height:4.6mm;margin-top:0}
+  #paper .long{break-inside:auto}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳至主要內容</a>
+<header class="mast">
+<div class="wrap top">
+<div class="brand"><svg viewBox="0 0 44 40" width="43" height="39" aria-hidden="true">
+<circle cx="22" cy="21" r="13" fill="#d9613b"/>
+<g fill="none" stroke="#992e16" stroke-width="1.5" stroke-linecap="round"><path d="M3 22h38M6 27h32M11 32h22"/><path stroke="#d9613b" d="M6 14l-3-1M12 8l-2-3M22 5V1M32 8l2-3M38 14l3-1"/></g>
+</svg><span>餘溫 <em>WARMTH</em></span></div>
+<nav aria-label="工作區"><button id="listView" aria-current="page">年度清單</button><button id="planView">平台規劃</button></nav>
+<button id="data" class="dark action"><svg aria-hidden="true"><use href="#foldericon"/></svg>紀錄與列印</button>
+</div>
+</header>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+<defs>
+<symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="foldericon" viewBox="0 0 24 24"><path d="M4 5h6l2 3h8a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM3 11h18"/></symbol>
+<symbol id="magnify" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></symbol>
+</defs>
+</svg>
+<main class="wrap" id="main" tabindex="-1">
+<div id="work">
+<div class="hero">
+  <div><div class="kicker">WARMTH UNIVERSE　／　2027</div>
+  <h1>開發驗收本</h1>
+  <p>展開項目核對步驟，勾選大項才計入年度進度。</p>
+  <button id="next" class="action next">前往下一個未核對項目 <svg aria-hidden="true"><use href="#arrow"/></svg></button></div>
+  <div class="illustration" aria-hidden="true">
+    <svg viewBox="0 0 318 184" fill="none">
+      <defs><linearGradient id="sun" x1="0%" y1="0%" x2="0%" y2="100%"><stop stop-color="#ffbd6c"/><stop offset="1" stop-color="#dc5738"/></linearGradient></defs>
+      <circle cx="156" cy="86" r="84" fill="#fbe9d5"/><g stroke="#ce6a44" opacity=".64" transform="rotate(-22 157 86)">
+      <ellipse cx="157" cy="86" rx="145" ry="52"/><ellipse cx="157" cy="86" rx="120" ry="47"/></g>
+      <circle cx="156" cy="86" r="56" fill="url(#sun)"/>
+      <g stroke="#255d53" stroke-width="1.8" stroke-linecap="round">
+      <path d="M13 103C80 95 82 154 179 122S277 64 299 65M40 130C128 108 110 178 244 120M60 150C96 137 112 166 168 158"/></g>
+      <circle cx="49" cy="67" r="5" fill="#dc5738"/><circle cx="252" cy="92" r="7" fill="#276454"/><circle cx="110" cy="159" r="4" fill="#276454"/>
+    </svg>
+  </div>
+  <div class="totals"><div class="big"><output id="count" aria-live="polite">0</output><span> / 12 項</span><b id="percent">0%</b></div>
+  <progress id="meter" value="0" max="12" aria-label="年度核對進度"></progress>
+  <div class="pair"><span>優先工作 P0</span><strong id="p0">0 / 4</strong></div><div class="pair"><span>驗收步驟</span><strong id="steps">0 / 36</strong></div></div>
+</div>
+<div class="recordbar"><p role="status" id="store">正準備本機紀錄…</p><button class="textbutton" id="portable">下載帶進度副本</button></div>
+<div class="warning" id="warning" role="alert" hidden>
+<strong id="warnTitle"></strong><p id="warnText"></p>
+<div class="row"><button id="retry" class="light">重試儲存</button><button id="keepLocal" class="dark" hidden>採用本頁修改</button><button id="readOther" class="light" hidden>讀取另一分頁</button><button id="emergency" class="light">下載本頁 JSON</button></div></div>
+
+<div class="columns">
+<aside>
+<div class="filterbox">
+<label class="search"><svg aria-hidden="true"><use href="#magnify"/></svg><input id="search" type="search" aria-label="搜尋項目、步驟或紀錄" placeholder="搜尋項目、步驟或紀錄"></label>
+<select id="groupSelect" aria-label="選擇優先級"></select>
+<div class="filterTitle">優先順序</div>
+<div class="groups" role="group" aria-label="依優先級篩選" id="groups"></div>
+</div>
+<details class="notes"><summary>原稿 11 項與 1 項提案</summary><p>勾選大項才計入年度進度。三個步驟可獨立紀錄，不會自動勾選大項。</p>
+<p>跨世界存檔的優先級待定。第 12 項依效能章節補列，建議列為 P0，暫不計入原有四項 P0。</p></details>
+</aside>
+<div class="queue">
+<div class="controls"><h2 id="resultTitle">全部工作 <span id="match">12</span></h2>
+<div class="states" id="states" role="group" aria-label="依核對狀態篩選"><button data-state="all" aria-pressed="true">全部</button><button data-state="pending" aria-pressed="false">待核對</button><button data-state="done" aria-pressed="false">已核對</button></div></div>
+<div class="row context"><span id="context">開發版 V1.5.1 的本機測試僅供參考。</span><button class="textbutton" id="clear" hidden>清除篩選</button></div>
+<div id="tasks"></div>
+<div class="empty" id="empty" hidden><strong>沒有符合的項目</strong><p>試著縮短關鍵字，或回到全部工作。</p><button id="all" class="dark">顯示全部</button></div>
+</div>
+</div>
+</div>
+<section id="blueprint" hidden>
+<div class="prologue"><div class="kicker">WARMTH UNIVERSE　／　平台規劃</div>
+<h1>從一場讀書會開始</h1><p>在私人對話中改期。角色依照新日期安排生活，經同意後通知社團、更新桌面與住宅。每個人只看見自己的授權範圍。</p></div>
+<div id="spec"></div>
+<button class="dark" id="back">返回年度清單</button>
+</section>
+<noscript><p>請用支援 JavaScript 的瀏覽器開啟下載的 HTML 檔，或使用可勾選 PDF。</p></noscript>
+</main>
+<footer class="wrap foot"><span>餘溫 WARMTH　／　2027 開發提案</span><span>離線使用 · 紀錄留在本機</span></footer>
+<p id="flash" role="status" hidden></p>
+<button id="unsaved" class="dark" hidden>尚未儲存 · 前往處理</button>
+<dialog id="files" aria-labelledby="fileTitle">
+<div class="dialoghead"><h2 id="fileTitle">紀錄與列印</h2><button id="close" class="textbutton" aria-label="關閉">關閉</button></div>
+<p>進度與 App 帳號分開儲存。移動檔案、換裝置或清除瀏覽器資料前，請先下載副本。</p>
+<div class="filelist">
+<button id="copy"><span>帶進度的 HTML 副本</span><small>包含清單、步驟、日期和紀錄，離線開啟就能接著填。</small></button>
+<button id="json"><span>完整紀錄　.json</span><small>保存所有欄位，在另一份驗收本匯入。</small></button>
+<button id="md"><span>相容舊版　.md</span><small>只帶 12 個大項的勾選，可匯回舊版 HTML 年度清單。</small></button>
+<button id="import"><span>匯入紀錄</span><small>接受本頁的 JSON 或年度清單的 Markdown。預覽後再決定是否取代。</small></button>
+<button id="print"><span>列印年度清單</span><small>印出全部 12 項及驗收紀錄，也可以另存 PDF。</small></button>
+</div>
+<p class="notice">副本、JSON 和列印內容可能包含你的備註。請勿填寫帳號、金鑰、對話原文或其他私人資料。</p>
+</dialog>
+<dialog id="confirm" aria-labelledby="confirmTitle">
+<h2 id="confirmTitle"></h2><p id="confirmText"></p><p id="changes"></p>
+<div class="row end"><button id="cancel" class="light">取消</button><button id="accept" class="dark">確認取代</button></div>
+</dialog>
+<input id="file" type="file" hidden accept=".json,.md,application/json,text/markdown">
+<div id="paper" aria-hidden="true"></div>
+<script id="catalog" type="application/json">{
+  "modules": [
+    [
+      "WARMTH AI",
+      "產生角色回應與活動提議。記憶要能追溯來源、修正及刪除。"
+    ],
+    [
+      "ANGEL.NET",
+      "管理好友、群聊、社團與動態。每次讀取都檢查身分與封鎖狀態。"
+    ],
+    [
+      "WARMTH OS",
+      "以手機、桌面、生活應用和個人工作空間呈現同一份授權資料。"
+    ],
+    [
+      "WARMTH STUDIO",
+      "製作主題、角色、世界和遊戲。作品包與私人存檔分開發行。"
+    ],
+    [
+      "WARMTH CONNECT",
+      "管理 MCP、工作流與跨應用操作。使用者能預覽、停止及撤權。"
+    ],
+    [
+      "WARMTH CORE",
+      "統一帳號、記憶版本、模型、權限、虹幣帳本與雲端存檔，供手機、平板、電腦及網頁共用。"
+    ]
+  ],
+  "engines": [
+    [
+      "Memory",
+      "記憶海圖串起來源與事件時間軸。重複消息合併，新日期取代舊版，有矛盾且來源不明時先詢問。"
+    ],
+    [
+      "Persona Engine",
+      "固定人格、稱呼與語言習慣。跨話題比對語氣，角色不會突然知道另一人的私聊內容。"
+    ],
+    [
+      "Emotion Engine",
+      "以情緒、心境與情境調整反應。臨時改期可以意外或失望，未回覆不觸發催促或懲罰。"
+    ],
+    [
+      "Life Engine",
+      "比對工作、學習、興趣與休息時段。若撞期，先提出可選時段，保留原行程。"
+    ],
+    [
+      "Social Engine",
+      "維護角色間獨立關係及群組成員資格。好友、受邀者及旁觀者各自可見不同內容。"
+    ],
+    [
+      "World Engine",
+      "依世界線提供時間、天氣、節日與公共事件。故事裡的假期不改動現實行事曆。"
+    ],
+    [
+      "Voice Engine",
+      "讓語氣、情緒語音與自然停頓跟隨回應。播放中改期，停止舊音訊並提供新版文字。"
+    ],
+    [
+      "Model Router",
+      "後端依能力、預算及可用性選模。故障切換沿用同一請求識別碼，部分輸出後避免重複生成。"
+    ],
+    [
+      "Context Engine",
+      "先篩身分、場景、世界書章節與有效記憶，再依字數預算組合。提供可核對的詞條來源。"
+    ],
+    [
+      "Agent Engine",
+      "將任務拆成可預覽步驟。每次調用工具前重查授權，記錄結果，遇到不明寫入狀態先查證。"
+    ]
+  ],
+  "autonomy": "自主活動預設關閉。 建議提供全域與個別角色開關、每日次數上限、最短間隔、安靜時段及一鍵暫停。停用時取消排隊任務，重開不補發。社群發布、推播、麥克風與外部寫入各自授權。",
+  "versions": [
+    [
+      "V1.5　基礎體驗重構",
+      "先把聊天、串流、模型額度與本機存檔對齊，再接記憶更正、動畫量測和跨裝置同步。",
+      "驗收時，改期後斷線重送，只有一則有效訊息、至多一次結算。重新登入可查到正確日期，資料可還原。"
+    ],
+    [
+      "V2.0　角色生命系統",
+      "依記憶來源建立獨立人格、情緒與生活日程。角色可依興趣提議參加讀書會。",
+      "驗收時，兩名角色各有行程和知情範圍。暫停自主活動後，排隊中的任務也不再發訊、扣額或通知。"
+    ],
+    [
+      "V2.5　ANGEL.NET",
+      "把確認過的活動發布到社團、朋友圈或群聊。讓公共事件能改變受邀角色的日程。",
+      "驗收時，成員僅見獲准摘要。被封鎖者無法從搜尋、通知或舊連結重讀。重播事件不重複邀請。"
+    ],
+    [
+      "V3.0　WARMTH OS",
+      "從社團邀請加入私人行事曆，在手機與虛擬電腦開啟筆記、待辦及多工視窗。",
+      "驗收時，兩端改期可辨識衝突。切換身分後，視窗、最近使用紀錄與草稿均不混用。"
+    ],
+    [
+      "V3.5　世界書與 3D 住宅",
+      "把已解鎖章節、世界時間與聚會場景連結。沿用 V1.5 的詞條篩選，加入世界線與房間存檔。",
+      "驗收時，聚會後重開仍保留家具位置。切換世界線不帶入未解鎖劇情。低效能裝置能改用輕量場景。"
+    ],
+    [
+      "V4.0　萬物互聯",
+      "經 MCP 與工作流將核准的書單送往指定應用。後端按能力、成本與服務狀況調度模型。",
+      "驗收時，先預覽目的地及欄位。撤權後重試會停止，超時結果可核對，模型切換不重複執行寫入。"
+    ],
+    [
+      "V5.0　創作者生態",
+      "用 WARMTH SDK 封裝讀書會主題、角色、世界、遊戲或插件，經審核上架商城。",
+      "驗收時，另一個測試帳號可安裝、更新及回退作品。安裝包不含作者的記憶、憑證、工具授權或存檔。"
+    ]
+  ],
+  "features": [
+    {
+      "title": "01　角色與互動",
+      "rows": [
+        [
+          "01　角色生命檔案",
+          "從成長時間軸開啟經歷、興趣和故事，回查來源並更正一段記憶。"
+        ],
+        [
+          "02　角色個人手機",
+          "在角色相簿、行事曆、公開動態與音樂收藏間切換，只顯示許可內容。"
+        ],
+        [
+          "03　角色夢境",
+          "用獲准素材生成獨立短篇，標記為夢境，避免混入真實經歷。"
+        ],
+        [
+          "04　角色服裝工坊",
+          "搭配服裝、髮型及配飾，預覽 Live2D 外觀，取消時保留原造型。"
+        ],
+        [
+          "05　多角色劇場",
+          "指定角色共同演出同一場戲，分別核對每位演員可知的線索。"
+        ],
+        [
+          "06　平行世界",
+          "同一角色切換校園、現代或奇幻世界線，各自保存關係與經歷。"
+        ]
+      ]
+    },
+    {
+      "title": "02　ANGEL.NET 社交生態",
+      "rows": [
+        [
+          "07　ANGEL Space",
+          "自訂個人空間與主頁，切換訪客視角預覽哪些動態可以公開。"
+        ],
+        [
+          "08　ANGEL Live",
+          "開啟虛擬直播和聊天室，驗證主持人禁言、檢舉及關閉房間。"
+        ],
+        [
+          "09　ANGEL FM",
+          "建立電台、音樂房與深夜故事節目，退出房間時同步停止播放。"
+        ],
+        [
+          "10　ANGEL Club",
+          "興趣社團開讀書會，成員收到一次改期通知，退社後停止提醒。"
+        ],
+        [
+          "11　ANGEL Studio",
+          "創作者從工作室選取草稿，預覽發布對象後分享至社團或主頁。"
+        ],
+        [
+          "12　ANGEL Festival",
+          "為文化祭、展覽或音樂節設定開放時間，活動結束後保留授權展品。"
+        ]
+      ]
+    },
+    {
+      "title": "03　WARMTH OS 數位生活",
+      "rows": [
+        [
+          "13　虛擬手機",
+          "在個人手機桌面排列應用，點活動通知打開正確身分的行程。"
+        ],
+        [
+          "14　虛擬電腦",
+          "並排檔案管理與筆記視窗，多工切換後能回到原工作位置。"
+        ],
+        [
+          "15　虛擬住宅",
+          "裝修 3D 房間、擺放家具並切換場景，重開後保留位置及方向。"
+        ],
+        [
+          "16　虛擬寵物",
+          "自訂外觀與日常互動，養成進度可暫停，不因離線而受罰。"
+        ],
+        [
+          "17　私人圖書館",
+          "收藏小說、筆記與世界書。分享書目時排除私人註記與劇透。"
+        ],
+        [
+          "18　生活管理中心",
+          "將行程加入待辦，記錄學習和習慣。角色只能讀取指定項目。"
+        ]
+      ]
+    },
+    {
+      "title": "04　娛樂與遊戲",
+      "rows": [
+        [
+          "19　WARMTH Arcade",
+          "從小遊戲中心加入收藏庫，更換裝置後接續同一份遊戲存檔。"
+        ],
+        [
+          "20　TRPG 大廳",
+          "匯入模組，由 AI 主持多人跑團。重連時各玩家只拿回自己的線索。"
+        ],
+        [
+          "21　劇本殺中心",
+          "多人分飾角色，按階段公開推理線索，結局前保留私人資訊。"
+        ],
+        [
+          "22　ARG 世界",
+          "在標明虛構的網站、郵件和謎題間探索，進度留在遊戲內。"
+        ],
+        [
+          "23　Galgame Studio",
+          "編輯視覺小說與選項，從存檔走第二條分支，第一條結局仍可重讀。"
+        ],
+        [
+          "24　無限世界入口",
+          "往返新霓市、白瀨町、九霄境，出發前先確認可攜角色及物品。"
+        ]
+      ]
+    },
+    {
+      "title": "05　創作與生產力",
+      "rows": [
+        [
+          "25　繪畫工作室升級",
+          "把插畫分別匯出成角色立繪及表情包，在對話中預覽尺寸。"
+        ],
+        [
+          "26　AI 音樂工作室",
+          "製作原創音樂與音效，用已授權的角色音色試音，記錄素材來源。"
+        ],
+        [
+          "27　動畫工作室",
+          "調整 Live2D 角色動作，預覽時間軸並匯出指定段落的 GIF。"
+        ],
+        [
+          "28　世界創造器",
+          "配置地圖、世界觀、NPC 和觸發事件，用測試角色驗證解鎖順序。"
+        ],
+        [
+          "29　Workflow Studio",
+          "沿用 Flow Studio 視覺化編輯器，將選定書單轉為摘要，逐步檢查輸出。"
+        ],
+        [
+          "30　Plugin Studio",
+          "封裝自訂插件、工具及應用，在隔離環境驗證權限與移除流程。"
+        ]
+      ]
+    }
+  ],
+  "metrics": [
+    [
+      "UI 動畫",
+      "60–120 FPS",
+      "依面板測 60 或 120 Hz。聊天捲動和視窗切換分開記錄幀間隔、掉幀率及最慢幀。"
+    ],
+    [
+      "本地頁面切換 P95",
+      "≤ 150 ms",
+      "從點按到目標頁首次可互動。各路徑建議至少取 100 次，排序後取第 95 百分位。"
+    ],
+    [
+      "本地訊息顯示",
+      "≤ 100 ms",
+      "從確認送出到自己的訊息首次呈現。逐筆檢查超時，另記儲存完成與模型首字時間。"
+    ],
+    [
+      "服務可用性",
+      "99.9%",
+      "建議以滾動 30 日內成功的有效請求占比計算。逾時與服務錯誤算失敗，備援以最終結果計一次。"
+    ]
+  ],
+  "monitor": "用同一次請求的追蹤編號串起 API 延遲、模型首字、資料庫寫入和畫面呈現。按版本查看記憶體、背景佇列、錯誤類型及切換率。只收集必要的耗時和代碼，排除對話、提示詞和金鑰。可先在現有模組導入 OpenTelemetry，依量測結果決定哪些服務要拆分。",
+  "first": [
+    [
+      "先取基準",
+      "以測試身分固定萬則歷史、五路串流、輸入與捲動。觸控與滑鼠分開記錄。只改一項後重跑，同時比對訊息筆數及順序。"
+    ],
+    [
+      "核對模型與帳本",
+      "用模擬服務覆蓋主線成功、503 切換、雙路失敗、串流中斷與同筆重送。區分主線等待、備援首字及完整回覆，核對同筆請求不重複扣額。"
+    ],
+    [
+      "找出本地瓶頸",
+      "量測虛擬列表、串流批次更新、資料庫索引和背景寫入。首屏必要資源預載，圖片快取設上限，大型場景按需載入。切頁後取消舊工作。"
+    ],
+    [
+      "重演改期與復原",
+      "兩台裝置離線修改後自動重連，提示選版。重建記憶索引並匯出、還原，核對角色只引用有效日期。切換身分後不得看見原紀錄。"
+    ]
+  ],
+  "sdk": "WARMTH SDK 首個範例可用週日讀書會，附一間房、一本書、兩名角色與活動事件。發布時核對作者、授權、版本和所需權限。拒絕日曆權限仍能閱讀。移除時撤銷工具存取權，讓使用者決定是否保留存檔。",
+  "tasks": [
+    {
+      "id": "route",
+      "priority": "P0",
+      "title": "修復模型連線與額度異常",
+      "criterion": "測試逾時、額度不足、備援成功與雙路失敗，逐筆比對回覆、扣額與退回紀錄。",
+      "version": "V1.5",
+      "subject": "模型路由與額度",
+      "steps": [
+        "用測試帳號記下可用額度，分別測試正常回覆、額度不足、逾時和兩個模型都失敗。",
+        "讓主模型在首字前回傳 503，確認備援只產生一份回覆。第一段文字送達後斷線，畫面應保留部分回覆。",
+        "用相同操作編號核對回執和重試。確認沒有重複扣額，無法確認的交易可查詢、可核對。"
+      ],
+      "local": "已用模擬模型回應與本機 PostgreSQL 測試併發重送、結算和失敗處理。正式供應商的用量、退款和延遲仍需核對。",
+      "evidence": "測試環境、去識別操作編號、回覆筆數、扣額及退回金額"
+    },
+    {
+      "id": "storage",
+      "priority": "P0",
+      "title": "聊天流暢度與資料儲存重構",
+      "criterion": "萬則歷史中捲動、輸入、停止串流及重開，核對草稿、訊息順序和閱讀位置。",
+      "version": "V1.5",
+      "subject": "聊天與儲存",
+      "steps": [
+        "準備一萬則歷史訊息，在串流回覆時往前翻閱。切到其他對話再返回，核對閱讀位置與未送出的草稿。",
+        "用滑鼠和觸控分別送出訊息，逐次量到本人訊息可見為止。記錄超過 100 毫秒的次數。",
+        "中斷連線後改用手動回覆，確認本機寫入成功，再關閉重開。核對訊息順序、氣泡數及待回覆數。"
+      ],
+      "local": "萬則歷史、分頁、草稿、收據和離線重開都有本機測試。瀏覽器模擬觸控仍需用實機補測，另須檢查低儲存空間。",
+      "evidence": "裝置與更新率、對話長度、超時筆數、重開前後的筆數與位置"
+    },
+    {
+      "id": "facts",
+      "priority": "P0",
+      "title": "完善記憶、世界書與防 OOC",
+      "criterion": "更正日期後重建索引，驗證角色語氣不變、舊日期失效，且未解鎖章節不會進入提示詞。",
+      "version": "V1.5 → V3.5",
+      "subject": "角色與世界書",
+      "steps": [
+        "在私人對話把讀書會從週六改為週日。重建索引並重新開啟，確認週日生效，原訊息仍可追溯。",
+        "切到另一角色、未解鎖章節或平行世界，核對提供給模型的資料不含這次私人更正。",
+        "用事先寫好的角色範例多輪提問，評估稱呼、語氣與已知事實。列出不符合角色設定的情況及來源。"
+      ],
+      "local": "已驗證更正、來源篩選、離線衝突與還原。多輪角色一致性仍需人工評分，不能由資料比對單獨判定。",
+      "evidence": "世界線、章節狀態、修正前後的版本號、人工評分方式"
+    },
+    {
+      "id": "privacy",
+      "priority": "P0",
+      "title": "隱私、權限、資料備份與匯出",
+      "criterion": "以測試帳號匯出並還原，核對筆數與版本。切換身分後讀不到前一份資料或工具憑證。",
+      "version": "V1.5",
+      "subject": "隱私與還原",
+      "steps": [
+        "以兩個測試身分輪流登入，核對聊天、備忘錄和相片不會交叉顯示。切回首頁後重開私密內容，應重新驗證。",
+        "用測試身分匯出支援的項目，確認檔案沒有連線憑證或解密金鑰。還原到空白環境，逐項比對數量及版本。",
+        "在寫入時模擬空間不足，確認舊版仍在。讓另一個畫面修改同一則筆記，檢查取消、重試及保留副本的結果。"
+      ],
+      "local": "已檢查本機身分隔離、備份、筆記衝突與相簿重新上鎖。畫面上鎖不代表資料已加密。仍須在真機驗證儲存權限和雲端還原。",
+      "evidence": "備份範圍、還原筆數、私密內容是否外露、失敗後保留的版本"
+    },
+    {
+      "id": "life",
+      "priority": "P1",
+      "title": "多角色互動與角色生命系統",
+      "criterion": "分別設定兩名角色的日程、頻率及靜音時段，停用其中一名後檢查待執行活動。",
+      "version": "V2.0",
+      "subject": "角色自主活動",
+      "steps": [
+        "為兩名角色設定不同日程、興趣與靜音時段，保留全域開關關閉，確認沒有自動活動或外部通知。",
+        "只啟用一名角色，設定最短間隔與每日上限。模擬撞期，確認角色只提出候選時段，等使用者確認。",
+        "活動排隊時按暫停或撤銷授權。跨日重新開啟，舊任務不補發，也不改寫現實行事曆。"
+      ],
+      "local": "建議先以一日行程做原型。驗收範圍包含角色、全域與通知三層權限，角色生活系統仍待整體驗證。",
+      "evidence": "啟用範圍、排程時區、每日上限、停止前後的任務數"
+    },
+    {
+      "id": "social",
+      "priority": "P1",
+      "title": "ANGEL.NET 完整社交功能",
+      "criterion": "在好友、群聊、社團及動態間驗證邀請、退出、封鎖、檢舉和通知去重。",
+      "version": "V2.5",
+      "subject": "社交權限",
+      "steps": [
+        "讓社團管理者、受邀成員及未受邀者分別查看同一場活動。比對好友、朋友圈與群聊能看見的欄位。",
+        "在社團修改活動時間，確認動態和群聊同步更新。重播同一事件，收件者只收到一次通知。",
+        "讓一名成員退出或封鎖邀請人，再開舊連結。確認權限已生效，並驗證檢舉入口可用。"
+      ],
+      "local": "先以同一個讀書會活動串接好友、群聊、社團與動態。各頁面須使用同一份成員與可見範圍資料。",
+      "evidence": "三種身分的可見欄位、事件版本、退出後的結果、通知次數"
+    },
+    {
+      "id": "voice",
+      "priority": "P1",
+      "title": "語音通話與音色系統",
+      "criterion": "切換音色和裝置，測試拒絕麥克風、斷線及掛斷，確認錄音停止且文字仍可用。",
+      "version": "V1.5 → V2.0",
+      "subject": "語音與通話",
+      "steps": [
+        "先拒絕麥克風授權，再允許一次。確認拒絕時可以文字回覆，授權後才開始收音。",
+        "用已授權的測試音色朗讀同一段文字，切換音色、語氣及輸出裝置，核對停頓與字幕同步。",
+        "通話中斷線或掛斷。確認錄音指示、音訊串流和背景工作都停止，重接時不重複播放。"
+      ],
+      "local": "本機可核對通話介面、用量與故障流程。麥克風、耳機、語音品質和真實服務仍待分別驗收。",
+      "evidence": "裝置、麥克風授權狀態、停止時間、字幕與音訊誤差"
+    },
+    {
+      "id": "os",
+      "priority": "P1",
+      "title": "WARMTH OS 桌面與手機",
+      "criterion": "從手機加入活動，在桌面修改並回到手機。核對時間、視窗狀態與帳號隔離。",
+      "version": "V3.0",
+      "subject": "桌面與手機",
+      "steps": [
+        "在聊天輸入 /note 後接測試內容，回到已開啟的備忘錄。修改另一則再重開，兩則都應存在。",
+        "從活動邀請加入行事曆，在桌面調整時間，再從手機開啟。核對時區、活動版本和通知。",
+        "輪流開啟五個應用，分開記錄首次開啟和重開時間。確認視窗能接續、私密內容重新上鎖、帳號互相隔離。"
+      ],
+      "local": "聊天與備忘錄互通、視窗重開和私密相簿已有本機案例。手機與桌面的完整行程同步仍待實作驗收。",
+      "evidence": "應用名稱、輸入裝置、首次與重開時間、活動版本"
+    },
+    {
+      "id": "connect",
+      "priority": "P2",
+      "title": "MCP 與工作流生態",
+      "criterion": "在隔離環境預覽和執行流程，中途撤銷工具權限，再試一次確認沒有新增寫入。",
+      "version": "V4.0",
+      "subject": "MCP 與工作流",
+      "steps": [
+        "用無外部連線的測試工具讀取書單，先顯示來源、目的地、使用欄位和本次授權範圍。",
+        "讓流程在讀取後暫停，撤銷寫入權限再繼續。確認工具拒絕寫入且有可查詢的結果。",
+        "模擬目的地完成後連線中斷。重試前先查原操作編號，確認無重複資料，並可停止後續步驟。"
+      ],
+      "local": "建議從一個只讀工具與一個隔離的測試目的地開始。外部服務需逐一授權，追蹤紀錄不留金鑰。",
+      "evidence": "工具名稱、授權範圍、停止步驟、重試前後的寫入數"
+    },
+    {
+      "id": "market",
+      "priority": "P3",
+      "title": "遊戲中心與創作者商城",
+      "criterion": "以測試作品走完投稿、審核、上架、安裝與版本回退，驗證既有存檔可讀。",
+      "version": "V5.0",
+      "subject": "創作者發布",
+      "steps": [
+        "以原創測試作品準備授權說明、套件版本與所需權限，確認沒有夾帶私聊、個人設定或使用者存檔。",
+        "在測試環境完成投稿、退回修改、審核、展示與安裝。另一個測試身分應從乾淨狀態開始。",
+        "用 WARMTH SDK 更新套件後回退，再從遊戲中心開啟原有存檔。核對內容版本和可讀性。"
+      ],
+      "local": "建議首個範例包採用讀書會主題與短篇互動故事。商城、審核、相容性和版本回退分別記錄結果。",
+      "evidence": "套件與 SDK 版本、權限差異、審核狀態、回退結果"
+    },
+    {
+      "id": "worlds",
+      "priority": "待定",
+      "title": "跨世界角色與存檔互通",
+      "criterion": "預覽可攜欄位，匯入另一世界後核對角色外觀與分支。失敗可還原，私人記憶預設隔離。",
+      "version": "V3.5 → V5.0",
+      "subject": "跨世界存檔",
+      "steps": [
+        "為同一角色建立兩條世界線，在住宅內儲存房間配置、外觀和劇情進度。",
+        "預覽可攜欄位，只帶入外觀與核准的故事進度。確認另一個世界沒有私密記憶、未解鎖章節或原世界日程。",
+        "中斷匯入並回復原版。回到兩邊的住宅，核對場景、分支和世界時間都指向正確版本。"
+      ],
+      "local": "原稿保留此項，優先級尚未指定。建議先完成世界線、可攜欄位以及存檔版本的定義。",
+      "evidence": "來源與目的世界、允許攜帶的欄位、存檔版本及還原結果"
+    },
+    {
+      "id": "metrics",
+      "priority": "提案",
+      "title": "效能監控與回歸測試（建議 P0）",
+      "criterion": "先記錄四項目標的基準與樣本條件，再以相同裝置重測。確認報表能定位退化且無對話原文。",
+      "version": "V1.5 起持續",
+      "subject": "效能與監控",
+      "steps": [
+        "固定裝置、版本和資料量，分開量測動畫幀率、頁面可操作時間與本機訊息顯示。保留每筆樣本與失敗數。",
+        "以匿名識別碼串起 API 延遲、模型首字、背景工作與記憶體。檢查紀錄沒有對話、憑證或私人照片。",
+        "對照相同條件下的前後版本。另以正式服務的有效請求核算可用性，註明觀察期間與排除條件。"
+      ],
+      "local": "依原稿效能章節補列為第 12 項，建議 P0。本機量測可辨別版本差異，不能用來推算正式環境的 99.9% 可用性。",
+      "evidence": "測試條件、樣本數、P95、超時數、服務觀察期間和分母"
+    }
+  ]
+}</script>
+<script>
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const model = JSON.parse($('#catalog').textContent);
+  const tasks = model.tasks;
+  const schema = 'warmth.review.2027/1';
+  const seed = $('meta[name=warmth-seed]');
+  const source = '<!doctype html>\n' + document.documentElement.outerHTML;
+  const fields = ['done','a','b','c','device','date','memo'];
+  const steps = ['a','b','c'];
+  const copy = obj => JSON.parse(JSON.stringify(obj));
+  const sum = (rows, fn) => rows.reduce((n,row)=>n + Number(fn(row)),0);
+  const packed = value => {
+    const data = new TextEncoder().encode(JSON.stringify(value));
+    let text = '';
+    for (const n of data) text += String.fromCharCode(n);
+    return btoa(text);
+  };
+  const unpack = text => JSON.parse(new TextDecoder('utf-8',{fatal:true})
+    .decode(Uint8Array.from(atob(text), c=>c.charCodeAt(0))));
+  const shape = (value, keys) => value && typeof value==='object' && !Array.isArray(value) &&
+    Object.keys(value).length === keys.length && keys.every(k=>Object.prototype.hasOwnProperty.call(value,k));
+  function validate(record) {
+    if (!shape(record,['schema','items']) || record.schema !== schema || !shape(record.items,tasks.map(t=>t.id))) throw Error('version');
+    for (const item of Object.values(record.items)) {
+      if (!shape(item,fields) || ['done',...steps].some(k=>typeof item[k]!=='boolean')) throw Error('items');
+      if (typeof item.device!=='string' || item.device.length>72 || /[\r\n\x00]/.test(item.device) ||
+          typeof item.memo!=='string' || item.memo.length>1200 || /[\r\x00]/.test(item.memo) ||
+          typeof item.date!=='string') throw Error('text');
+      const d = item.date;
+      if (d && (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d) || d.startsWith('0000') ||
+                new Date(d+'T12:00:00Z').toISOString().slice(0,10)!==d)) throw Error('date');
+    }
+    return copy(record.items);
+  }
+  const blank = () => Object.fromEntries(tasks.map(t=>[t.id,{
+    done:false,a:false,b:false,c:false,device:'',date:'',memo:''
+  }]));
+  const record = items => ({schema,items});
+  let original = blank(), suffix = 'main', badSeed = false;
+  if (seed.content) {
+    try {
+      const embedded = unpack(seed.content);
+      if (!/^[a-f0-9]{32}$/.test(embedded.id)) throw Error();
+      original = validate(embedded.data);
+      suffix = embedded.id;
+    } catch { badSeed = true; }
+  }
+  const key = 'warmth.review.2027.v1.'+suffix;
+  let base = copy(original), data = copy(original);
+  const dirty = new Set();
+  const conflicts = new Set();
+  let conflictSource;
+  const labels = {done:'大項',a:'步驟 1',b:'步驟 2',c:'步驟 3',device:'裝置或環境',date:'核對日期',memo:'結果與待辦'};
+  const ref = (id,k)=>id+'.'+k;
+  const view = new Map();
+  const groups = [
+    ['all','全部工作'],['P0','P0 優先工作'],['P1','P1 核心體驗'],['P2','P2 跨應用'],
+    ['P3','P3 創作發布'],['待定','優先級待定'],['提案','補充提案']
+  ];
+  let group = 'all', status = 'all', query = '', revision = 0;
+  const el = (tag,cls,text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className=cls;
+    if (text!=null) n.textContent=text;
+    return n;
+  };
+  function icon(name) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns,'svg'), use = document.createElementNS(ns,'use');
+    svg.setAttribute('aria-hidden','true');
+    use.setAttribute('href','#'+name);
+    svg.append(use);
+    return svg;
+  }
+  function flash(text) {
+    const box=$('#flash');
+    box.textContent=text;
+    box.hidden=false;
+    clearTimeout(flash.timer);
+    flash.timer=setTimeout(()=>{box.hidden=true;},8000);
+  }
+  const tally = items=>sum(tasks,t=>items[t.id].done);
+  const subcount = item=>sum(steps,k=>item[k]);
+  const anyText = item=>!!(item.memo||item.date||item.device);
+  const number = i=>String(i+1).padStart(2,'0');
+  const groupButtons = new Map();
+  for (const [id,name] of groups) {
+    const button=el('button','groupBtn');
+    const qty=el('b');
+    button.append(el('span','',name),qty);
+    button.onclick=()=>{group=id; refresh(true);};
+    const option=el('option','',name);
+    option.value=id;
+    $('#groupSelect').append(option);
+    groupButtons.set(id,{button,qty,option,name});
+    $('#groups').append(button);
+  }
+  $('#groupSelect').onchange=e=>{group=e.target.value;refresh(true);};
+  const wide=window.matchMedia('(min-width:931px) and (min-height:840px)');
+  const autoNotes=()=>{$('.notes').open=wide.matches;};
+  autoNotes();
+  wide.addEventListener?.('change',autoNotes);
+  $('.notes summary').addEventListener('click',()=>wide.removeEventListener?.('change',autoNotes),{once:true});
+  const compact=window.matchMedia('(max-width:565px)');
+  function expand(id,on=true) {
+    const row=view.get(id);
+    row.detail.hidden=!on;
+    row.button.setAttribute('aria-expanded',String(on));
+    row.box.classList.toggle('expanded',on);
+  }
+  function createCard(t,i) {
+    const id=t.id;
+    const box=el('article','card');
+    box.id='task-'+id;
+    const controls={};
+    const control=(k,type='checkbox')=>{
+      const input = el(type==='memo'?'textarea':'input');
+      if (type!=='memo') input.type=type;
+      input.id=id+'-'+k;
+      input.autocomplete='off';
+      controls[k]=input;
+      const tick=type==='checkbox';
+      input.addEventListener(tick?'change':'input',()=>{
+        const value=tick?input.checked:input.value;
+        if(type==='date' && value && !/^\d{4}-\d{2}-\d{2}$/.test(value)){
+          input.setCustomValidity('請使用四位數年份');input.reportValidity();return;
+        }
+        input.setCustomValidity('');
+        data[id][k]=value;
+        revision++;
+        dirty.add(ref(id,k));
+        sync();
+      });
+      return input;
+    };
+    const head=el('div','task-head'), label=el('label','tick');
+    const done=control('done');
+    done.setAttribute('aria-label','核對 '+t.title);
+    label.htmlFor=done.id;
+    label.append(done);
+    const button=el('button','expand');
+    button.setAttribute('aria-controls','detail-'+id);
+    button.setAttribute('aria-expanded','false');
+    button.setAttribute('aria-label','驗收步驟與紀錄　'+t.title);
+    button.onclick=()=>expand(id,button.getAttribute('aria-expanded')!=='true');
+    const badge=t.priority==='待定'?'未定':t.priority==='提案'?'建議':t.priority;
+    const titles=el('span','titles');
+    const info=el('span','summarytop');
+    const annotation=el('span','',number(i)+'　'+t.version);
+    const recorded=el('span','','有紀錄');
+    info.append(el('span','badge '+badge,t.priority),annotation,recorded);
+    titles.append(info,el('span','headline',t.title),el('span','summary',t.criterion));
+    const mini=el('span','smallCount'), score=el('span');
+    mini.append(score,el('small','','步驟'));
+    button.append(titles,mini,icon('chevron'));
+    head.append(label,button);
+    const detail=el('div','detail');
+    detail.hidden=true;detail.id='detail-'+id;
+    const tip=el('div','tip');
+    tip.append(el('strong','',t.subject+'　／　核對範圍'),el('p','',t.local));
+    const checks=el('fieldset');
+    checks.append(el('legend','','驗收步驟'));
+    t.steps.forEach((step,j)=>{
+      const row=el('label','step'), input=control(steps[j]);
+      row.htmlFor=input.id;
+      row.append(input,el('span','',step));checks.append(row);
+    });
+    const inputs=el('div','fields');
+    for (const [k,labelText,type] of [['device','裝置或環境','text'],['date','核對日期','date'],['memo','結果與待辦','memo']]) {
+      const field=el('label',k), input=control(k,type);
+      field.htmlFor=input.id;
+      field.append(el('span','fieldLabel',labelText),input);
+      if(type==='text'){input.maxLength=72;input.placeholder='測試裝置、版本或瀏覽器';}
+      if(type==='date'){input.min='0001-01-01';input.max='9999-12-31';}
+      if(type==='memo'){input.maxLength=1200;input.placeholder='建議記錄'+t.evidence+'。';}
+      inputs.append(field);
+    }
+    detail.append(tip,checks,inputs,el('p','fine','欄位可留空。請使用去識別的資料，避免填寫金鑰或私人對話。'));
+    box.append(head,detail);$('#tasks').append(box);
+    view.set(id,{box,button,score,recorded,detail,controls});
+  }
+  tasks.forEach(createCard);
+  function refresh(filter=false) {
+    const n=tally(data);
+    $('#count').textContent=String(n);
+    $('#percent').textContent=Math.round(n*100/tasks.length)+'%';
+    $('#meter').value=n;
+    $('#steps').textContent=sum(tasks,t=>subcount(data[t.id]))+' / 36';
+    $('#p0').textContent=sum(tasks,t=>t.priority==='P0' && data[t.id].done)+' / 4';
+    $('#next').disabled=n===tasks.length;
+    $('#next').firstChild.textContent=n===tasks.length?'已核對全部工作':'前往下一個未核對項目 ';
+    for(const [id,refs] of groupButtons) {
+      const rows=tasks.filter(t=>id==='all'||t.priority===id);
+      refs.qty.textContent=sum(rows,t=>data[t.id].done)+' / '+rows.length;
+      refs.button.setAttribute('aria-pressed',String(group===id));
+      refs.option.textContent=compact.matches?refs.name:refs.name+'　'+refs.qty.textContent;
+    }
+    $('#groupSelect').value=group;
+    $('#search').placeholder=compact.matches?'搜尋清單':'搜尋項目、步驟或紀錄';
+    for (const b of $('#states').children) b.setAttribute('aria-pressed',String(b.dataset.state===status));
+    let visible=0;
+    for(const t of tasks) {
+      const row=view.get(t.id), item=data[t.id];
+      for(const k of fields) {
+        const c=row.controls[k];
+        if(typeof item[k]==='boolean') c.checked=item[k];
+        else if(c.value!==item[k] && !(c.type==='date' && c===document.activeElement && c.validity.badInput)) c.value=item[k];
+      }
+      row.score.textContent=subcount(item)+' / 3';
+      row.recorded.hidden=!anyText(item);
+      row.box.classList.toggle('checked',item.done);
+      const hay=[t.title,t.subject,t.version,t.priority,t.criterion,...t.steps,t.local,item.device,item.memo,item.date].join(' ').toLowerCase();
+      const keepTyping=!filter && row.box.contains(document.activeElement) && document.activeElement?.type!=='checkbox';
+      const included=(group==='all'||group===t.priority) && (status==='all'||item.done===(status==='done')) &&
+        (keepTyping || query.split(/\s+/).every(word=>hay.includes(word)));
+      row.box.hidden=!included;
+      if (included) visible++;
+    }
+    $('#empty').hidden=!!visible;
+    $('#clear').hidden=group==='all' && status==='all' && !query;
+    $('#resultTitle').firstChild.textContent=groups.find(g=>g[0]===group)[1]+' ';
+    $('#match').textContent=String(visible);
+  }
+  compact.addEventListener?.('change',()=>refresh(true));
+  function clearFilters(){
+    group='all';status='all';query='';$('#search').value='';refresh(true);
+  }
+  $('#clear').onclick=$('#all').onclick=clearFilters;
+  $('#states').onclick=e=>{const v=e.target.closest('button')?.dataset.state;if(v){status=v;refresh(true);}};
+  $('#search').oninput=e=>{query=e.target.value.trim().toLowerCase();refresh(true);};
+  $('#next').onclick=()=>{
+    const target=tasks.find(t=>!data[t.id].done);
+    if(!target)return;
+    clearFilters();
+    expand(target.id);
+    const row=view.get(target.id);
+    row.button.focus({preventScroll:true});
+    row.box.scrollIntoView({block:'start'});
+  };
+  // 只合併沒有衝突的欄位。若兩頁同時修改同一欄，先保留尚未存入的值。
+  function showIssue(type) {
+    const pending=dirty.size>0;
+    const duplicate=type==='conflict';
+    const messages={
+      conflict:['兩個分頁改了同一欄','其他欄位會分開保留。你可以先下載本頁紀錄，再決定要用哪一份。'],
+      unavailable:['目前無法儲存到瀏覽器','仍可繼續填寫。離開前請下載帶進度的 HTML 或完整 JSON。'],
+      invalid:['偵測到無法辨識的本機紀錄','已暫停寫入，保留原資料。你可以先下載本頁副本，再於新副本接續。'],
+      seed:['無法讀取副本內的資料','請保留這個檔案。你可以使用另一份副本，或匯入之前保存的 JSON。']
+    };
+    const wasHidden=$('#warning').hidden;
+    $('#warning').hidden=!type;
+    if(!type||!pending)$('#unsaved').hidden=true;
+    else if(wasHidden||$('#unsaved').hidden){
+      const loc=$('#warning').getBoundingClientRect();
+      $('#unsaved').hidden=loc.bottom>114&&loc.top<innerHeight&&loc.width>0;
+    }
+    $('#keepLocal').hidden=$('#readOther').hidden=!duplicate;
+    $('#retry').hidden=duplicate||badSeed;
+    const line=$('#store');
+    line.toggleAttribute('data-trouble',!!type);
+    const text=type?(pending?'本頁仍有未儲存的修改':'瀏覽器儲存暫停'):
+      (suffix==='main'?'紀錄保存在此瀏覽器，換裝置前請下載副本。':'已載入帶進度副本。再次搬移前請下載新版。');
+    if(line.textContent!==text)line.textContent=text;
+    if(type){
+      $('#warnTitle').textContent=messages[type][0];
+      $('#warnText').textContent=messages[type][1];
+    }
+    if(pending)window.addEventListener('beforeunload',warnExit);
+    else window.removeEventListener('beforeunload',warnExit);
+  }
+  $('#unsaved').onclick=()=>{
+    showScreen(false);
+    $('#warning').scrollIntoView({block:'start'});
+    $('#warning').querySelector('button:not([hidden])').focus({preventScroll:true});
+  };
+  const troubleObserver='IntersectionObserver' in window?new IntersectionObserver(([entry])=>{
+    $('#unsaved').hidden=!dirty.size||entry.isIntersecting||$('#warning').hidden;
+  },{rootMargin:'-114px 0px 0px'}):null;
+  troubleObserver?.observe($('#warning'));
+  function warnExit(e) {
+    if(!dirty.size)return;
+    e.preventDefault();e.returnValue='';
+  }
+  function sync(choice='',expected) {
+    let stored,raw,issue='';
+    try {
+      if(badSeed){issue='seed';return;}
+      raw=localStorage.getItem(key);
+      if(choice && expected!==raw){
+        choice='';flash('確認時另一個分頁有更新，請重新核對衝突內容。');
+      }
+      try {stored=raw===null?copy(original):validate(JSON.parse(raw));}
+      catch {issue='invalid';return;}
+      let updated=false;
+      conflicts.clear();
+      conflictSource=undefined;
+      for(const {id} of tasks)for(const k of fields) {
+        const mark=ref(id,k), old=base[id][k], here=data[id][k], there=stored[id][k];
+        const collision=dirty.has(mark)&&there!==old&&here!==there;
+        if(collision && !choice){conflicts.add(mark);continue;}
+        if(!dirty.has(mark)||here===there||(collision&&choice==='other')){
+          updated ||= data[id][k]!==there;
+          data[id][k]=there;
+          dirty.delete(mark);
+        }
+        base[id][k]=there;
+      }
+      if(updated)revision++;
+      if(conflicts.size){conflictSource=raw;issue='conflict';return;}
+      if(dirty.size){
+        const next=JSON.stringify(record(data));
+        validate(record(data));
+        if(localStorage.getItem(key)!==raw){issue='unavailable';return;}
+        localStorage.setItem(key,next);
+        if(localStorage.getItem(key)!==next){issue='unavailable';return;}
+        base=copy(data);
+        dirty.clear();
+      }
+    } catch {issue='unavailable';}
+    finally {refresh();showIssue(issue);}
+  }
+  window.addEventListener('storage',e=>{if(e.key===key||e.key===null)sync();});
+  window.addEventListener('pageshow',e=>{if(e.persisted)sync();});
+  $('#retry').onclick=()=>sync();
+  function confirmAction(title,text,details,accept='確認取代') {
+    const dialog=$('#confirm');
+    if(dialog.open)return Promise.resolve(false);
+    $('#confirmTitle').textContent=title;
+    $('#confirmText').textContent=text;
+    $('#changes').textContent=details;
+    $('#changes').scrollTop=0;
+    $('#accept').textContent=accept;
+    $('#cancel').onclick=()=>dialog.close('cancel');
+    $('#accept').onclick=()=>dialog.close('accept');
+    dialog.returnValue='';
+    return new Promise(resolve=>{
+      dialog.addEventListener('close',()=>resolve(dialog.returnValue==='accept'),{once:true});
+      dialog.showModal();
+      $('#cancel').focus();
+    });
+  }
+  const listChanges=diff=>tasks.map(t=>{
+    const changes=fields.filter(k=>diff(t.id,k)).map(k=>labels[k]);
+    return changes.length?t.title+'　'+changes.join('、'):'';
+  }).filter(Boolean);
+  async function resolveConflict(choice) {
+    const here=choice==='here', expected=conflictSource;
+    const names=listChanges((id,k)=>conflicts.has(ref(id,k)));
+    if(!names.length)return;
+    const accepted=await confirmAction(here?'採用本頁修改？':'採用另一個分頁的內容？',
+      here?'同一欄在另一個分頁的修改會被取代。':'本頁未儲存的衝突欄位會被取代。其他修改將保留。',names.join('\n'),'確認選擇');
+    if(accepted)sync(choice,expected);
+  }
+  $('#keepLocal').onclick=()=>resolveConflict('here');
+  $('#readOther').onclick=()=>resolveConflict('other');
+
+  // 所有檔案都由瀏覽器在本機產生。副本只攜帶資料，不複製正在編輯的頁面或展開狀態。
+  $('#data').onclick=()=>$('#files').showModal();
+  $('#close').onclick=()=>$('#files').close();
+  function saveAs(file,mime,content) {
+    const a=el('a');
+    const blob=new Blob([content],{type:mime+';charset=utf-8'});
+    a.href=URL.createObjectURL(blob);
+    a.download=file;document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+    if($('#files').open)$('#files').close();
+    flash('已準備 '+file+'，請確認檔案已下載。');
+  }
+  function exportHTML() {
+    try {
+      const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+      const tag=seed.cloneNode();
+      tag.content=packed({id,data:record(data)});
+      const result=source.replace(seed.outerHTML,()=>tag.outerHTML);
+      if(result===source)throw Error();
+      saveAs('warmth-2027-'+id.slice(0,6)+'.html','text/html',result);
+    } catch {
+      if($('#files').open)$('#files').close();
+      flash('無法產生 HTML 副本，請改用完整 JSON。');
+    }
+  }
+  function exportJSON(){
+    saveAs('warmth-2027-review.json','application/json',JSON.stringify(record(data),null,2)+'\n');
+  }
+  function titleLine(t){return t.priority+' '+t.title;}
+  function exportMD() {
+    const header='# 餘溫 WARMTH 2027 核對紀錄　'+tally(data)+' / 12 項\n\n原稿 11 項，另含 1 項提案。此檔只保留大項勾選。\n\n';
+    const lines=tasks.map(t=>'- ['+(data[t.id].done?'x':' ')+'] '+titleLine(t)+'\n  '+t.criterion+'\n');
+    saveAs('warmth-2027.md','text/markdown',header+lines.join(''));
+  }
+  $('#json').onclick=$('#emergency').onclick=exportJSON;
+  $('#portable').onclick=$('#copy').onclick=exportHTML;
+  $('#md').onclick=exportMD;
+  $('#import').onclick=()=>{$('#files').close();$('#file').click();};
+  function restoreMD(text) {
+    const rows=text.split(/\r?\n/).filter(s=>s.startsWith('- ['));
+    if(rows.length!==tasks.length)throw Error('count');
+    const result=copy(data);
+    for(const t of tasks) {
+      const a=rows.filter(s=>s.slice(6)===titleLine(t));
+      if(a.length!==1 || !/^- \[[xX ]\] /.test(a[0]))throw Error('match');
+      result[t.id].done=a[0][3]!==' ';
+    }
+    return result;
+  }
+  $('#file').onchange=async e=>{
+    const file=e.target.files[0];
+    e.target.value='';
+    if(!file)return;
+    try {
+      if(file.size>262144)throw Error('size');
+      const raw=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()).replace(/^\uFEFF/,'').trimStart();
+      const full=raw.startsWith('{');
+      const next=full?validate(JSON.parse(raw)):restoreMD(raw);
+      const current=revision;
+      const affected=tasks.filter(t=>fields.some(k=>data[t.id][k]!==next[t.id][k]));
+      const text=full?'完整 JSON 會取代所有勾選、步驟、日期及紀錄。':'只更新 12 個大項的勾選。步驟、日期與紀錄都會保留。';
+      if(!affected.length){flash('匯入檔與目前的紀錄相同。');return;}
+      if(!await confirmAction('要匯入這份紀錄嗎？',text+' 大項進度會從 '+tally(data)+' / 12 變為 '+tally(next)+' / 12。',
+          '變更 '+affected.length+' 項\n'+listChanges((id,k)=>data[id][k]!==next[id][k]).join('\n')))return;
+      if(revision!==current){flash('預覽期間紀錄已更新，本次沒有取代。請重新匯入並核對差異。');return;}
+      for(const {id} of affected)for(const k of fields) {
+        if(data[id][k]!==next[id][k])dirty.add(ref(id,k));
+      }
+      data=next;
+      revision++;
+      sync();
+      clearFilters();
+      showScreen(false);
+      flash('已匯入 '+affected.length+' 項修改。'+(dirty.size?'請確認儲存狀態。':''));
+    } catch {flash('無法辨識紀錄，已保留原進度。請選擇這份驗收本的 JSON 或 2027 年度清單的 Markdown。');}
+  };
+  function topic(title,items,opened=false) {
+    const d=el('details');
+    d.open=opened;
+    const list=el('dl');
+    for(const [name,desc,note] of items){
+      const r=el('div'),body=el('dd','',desc);
+      if(note)body.append(el('p','',note));
+      r.append(el('dt','',name),body);list.append(r);
+    }
+    d.append(el('summary','',title),list);
+    $('#spec').append(d);
+  }
+  function buildSpec(){
+    const spec=$('#spec');
+    spec.append(el('h2','','版本路線圖'));
+    topic('七個階段與驗收條件',model.versions,true);
+    spec.append(el('p','tip','版本表示先後順序。先把聊天、額度、記憶與資料保護連起來，再依驗收結果安排下一版。正式發行日仍待確認。'));
+    spec.append(el('h2','','模組分工與資料權限'));
+    topic('六個平台模組',model.modules);
+    topic('十個 AI 核心系統',model.engines);
+    spec.append(el('p','tip',model.autonomy));
+    spec.append(el('h2','','30 項功能提案'));
+    model.features.forEach(g=>topic(g.title,g.rows));
+    spec.append(el('p','tip',model.sdk));
+    spec.append(el('h2','','效能目標與驗收方法'));
+    topic('四項開發目標，實測數據另列',model.metrics);
+    topic('第一輪 P0 的工作順序',model.first);
+    spec.append(el('p','tip',model.monitor));
+  }
+  function showScreen(spec) {
+    $('#work').hidden=spec;
+    $('#blueprint').hidden=!spec;
+    (spec?$('#listView'):$('#planView')).removeAttribute('aria-current');
+    (spec?$('#planView'):$('#listView')).setAttribute('aria-current','page');
+    window.scrollTo(0,0);
+    $('#main').focus({preventScroll:true});
+  }
+  $('#listView').onclick=$('#back').onclick=()=>showScreen(false);
+  $('#planView').onclick=()=>showScreen(true);
+  function paper(){
+    const node=$('#paper');
+    node.replaceChildren();
+    const tick=on=>el('i','',on?'X':'');
+    for(let p=0;p<4;p++){
+      const group=el('section'), head=el('header');
+      head.append(el('b','','餘溫　2027 開發驗收本'),el('span','','大項 '+tally(data)+' / 12　　步驟 '+sum(tasks,t=>subcount(data[t.id]))+' / 36'));
+      group.append(head);
+      for(let i=p*3;i<p*3+3;i++){
+        const t=tasks[i],item=data[t.id],article=el('article',item.memo.length>400?'long':'');
+        const title=el('h3');title.append(tick(item.done),document.createTextNode(' '+number(i)+'　'+titleLine(t)));
+        article.append(title,el('p','sub',t.version+'　／　'+t.criterion));
+        t.steps.forEach((s,j)=>{
+          const line=el('div','line');
+          line.append(tick(item[steps[j]]),el('span','',s));
+          article.append(line);
+        });
+        const meta=el('div','meta');
+        for(const [k,label] of [['date','核對日期'],['device','裝置或環境']]){
+          const cell=el('div','',label);
+          cell.append(el('span','',item[k]||'\u00a0'));meta.append(cell);
+        }
+        article.append(meta);
+        article.append(el('p','log','結果與待辦　'+item.memo));
+        group.append(article);
+      }
+      const footer=el('footer');
+      footer.append(el('span','','原稿 11 項，另有 1 項提案。勾選代表個人核對進度。'),el('span','','第 '+(p+1)+' 組　／　共 4 組'));
+      group.append(footer);node.append(group);
+    }
+  }
+  $('#print').onclick=()=>{$('#files').close();paper();window.print();};
+  window.addEventListener('beforeprint',paper);
+  window.addEventListener('afterprint',()=>$('#paper').replaceChildren());
+  buildSpec();
+  sync();
+})();
+</script>
+</body>
+</html>

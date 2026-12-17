@@ -63,6 +63,7 @@ jobs:
         run: |
           node tools/relay-test/yw-relay.test.mjs
           node tools/relay-test/messages.test.mjs
+          node tools/relay-test/chat-burst.test.mjs
           node tools/relay-test/restore-login.test.mjs
           node tools/cloud-save-test/cloud-save.test.mjs
           node tools/cloud-save-test/transfer.test.mjs
@@ -74,13 +75,23 @@ jobs:
           node tools/relay-test/parallel-chat.test.mjs
           node tools/relay-test/paid-route.test.mjs
           node tools/relay-test/settlement.test.mjs
+          node tools/relay-test/stream-reader.test.mjs
+          node tools/relay-test/response-body.test.mjs
           node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy tools
           node tools/check/offline.test.mjs
+          node tools/check/offline-install.test.mjs
           node tools/check/diagnostics.test.mjs
+      - name: 核對 V1.5 歷史量測資料
+        run: node tools/perf-test/verify-v15.mjs
       - name: 安裝 Playwright（Chromium）
         run: |
-          npm i --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0 @electric-sql/pglite@0.3.14
+          npm i --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0 @electric-sql/pglite@0.3.14 pg@8.16.3
           npx playwright install --with-deps chromium
+      - name: 本地 PostgreSQL 並行扣點與跨裝置版本
+        run: |
+          export PG_BIN="$(pg_config --bindir)"
+          node tools/relay-test/quota-concurrency.test.mjs
+          node tools/cloud-save-test/versions.postgres.mjs
       - name: MCP 橋接、權限、工具市集與 Spotify
         run: |
           node supabase/functions/mcp/mcp_test.ts
@@ -96,6 +107,7 @@ jobs:
           node tools/check/draft-storage.e2e.mjs
           node tools/check/diagnostics.e2e.mjs
           node tools/check/facts.e2e.mjs
+          node tools/check/memory-correction.e2e.mjs
           node tools/check/feedback-sql.test.mjs
           FLOW_MOBILE_TEST=1 node tools/check/flow-cloud.test.mjs
           node tools/check/flow-wallet.test.mjs
@@ -107,12 +119,43 @@ jobs:
           node tools/check/sticker-names.test.mjs
           node tools/perf-test/runtime.test.mjs
           node tools/check/cleanup.e2e.mjs
+          OFFLINE_APPS=1 OFFLINE_NOTES=1 OFFLINE_SEND=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
+          ROADMAP_EXHAUSTIVE=1 node tools/check/roadmap.e2e.mjs
+          node tools/check/review-2027.e2e.mjs
           for test in shared-ui preferences character-theme recovery-panel card-recovery chat-import-recovery help-review; do node "tools/check/$test.e2e.mjs"; done
           node tools/perf-test/windows.e2e.mjs
+          node tools/perf-test/window-ready.e2e.mjs
+          node tools/perf-test/window-roots.e2e.mjs
+          node tools/perf-test/window-cache.e2e.mjs
+          node tools/perf-test/window-cost.e2e.mjs
+          node tools/perf-test/library-input.e2e.mjs
+          node tools/perf-test/tab-swap.e2e.mjs
+          node tools/perf-test/motion.e2e.mjs
+          node tools/perf-test/chat-launch.e2e.mjs
+          node tools/perf-test/notes-pages.e2e.mjs
+          node tools/perf-test/notes-privacy.e2e.mjs
+          node tools/perf-test/notes-photos.e2e.mjs
+          node tools/perf-test/notes-purge.e2e.mjs
+          node tools/perf-test/notes-derived.e2e.mjs
+          node tools/check/notes-merge.test.mjs
+          node tools/check/benchmarks-v151.test.mjs
+          node tools/check/offline-reconnect.test.mjs
+          node tools/perf-test/notes-chat.e2e.mjs
+          node tools/perf-test/notes-concurrent.e2e.mjs
+          SOAK_SECONDS=0 SOAK_OPENS=10 SOAK_LIBRARY=1 SOAK_CONTROLS=1 SOAK_TOUCH=1 node tools/perf-test/soak.e2e.mjs
+          node tools/perf-test/album-menu.e2e.mjs
+          node tools/perf-test/album-index.e2e.mjs
+          ALBUM_LINK=1 node tools/perf-test/album-privacy.e2e.mjs
+          PERF_ONLY=stream PERF_CPU=1 node tools/perf-test/perf.mjs
           ROOM_CASE=scroll node tools/perf-test/chat-recovery.e2e.mjs
+          ROOM_CASE=panels node tools/perf-test/chat-recovery.e2e.mjs
           ROOM_CASE=delivery node tools/perf-test/chat-recovery.e2e.mjs
+          ROOM_CASE=burst node tools/perf-test/chat-recovery.e2e.mjs
+          ROOM_CASE=display node tools/perf-test/chat-recovery.e2e.mjs
+          DISPLAY_TOUCH=1 DISPLAY_COUNT=4 ROOM_CASE=display node tools/perf-test/chat-recovery.e2e.mjs
           ROOM_CASE=voice node tools/perf-test/chat-recovery.e2e.mjs
           ROOM_CASE=wallet node tools/perf-test/chat-recovery.e2e.mjs
+          ROOM_CASE=receipt node tools/perf-test/chat-recovery.e2e.mjs
           ROOM_CASE=affection node tools/perf-test/chat-recovery.e2e.mjs
           ROOM_CASE=stickers node tools/perf-test/chat-recovery.e2e.mjs
           ROOM_CASE=settings node tools/perf-test/chat-recovery.e2e.mjs
@@ -123,6 +166,9 @@ jobs:
       - name: 跨帳號隔離、弱網重試、存檔還原與中斷回滾
         run: |
           node tools/cloud-save-test/session.e2e.mjs
+          STUDY_LEDGER=1 PG_BIN="$(pg_config --bindir)" node tools/cloud-save-test/memory.e2e.mjs
+          node tools/cloud-save-test/manual-transfer.e2e.mjs
+          node tools/cloud-save-test/portable.e2e.mjs
           node tools/cloud-save-test/restore.e2e.mjs
           node tools/cloud-save-test/worker.e2e.mjs
       - name: Theme Studio 切換草稿、儲存與衝突

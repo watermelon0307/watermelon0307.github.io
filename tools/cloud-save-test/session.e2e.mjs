@@ -4,11 +4,12 @@
 import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
+import {cloud,mockCloud} from './local-cloud.mjs';
 
 const {browser,context,base,srv}=await localBrowser();
 const owner='00000000-0000-4000-8000-000000000001';
 const results={},errors=[];
-const cloud=()=>({meta:null,blobs:new Map(),commits:0,deletes:0,uploads:0,checked:0,guarded:true});
+
 const slot='sqlite:main';
 const sync=p=>p.evaluate(()=>YWCloud.syncNow().then(()=>YWCloud.status()));
 const status=p=>p.evaluate(()=>YWCloud.status());
@@ -27,82 +28,7 @@ const fixture=async(db,text='base')=>{
   const p=await c.newPage();
   p.setDefaultTimeout(6000);
   p.on('pageerror',e=>errors.push(e.message));
-  let hold;
-  async function respond(route,action,body,code=200){
-    const snapshot=Buffer.isBuffer(body)?body:Buffer.from(JSON.stringify(body));
-    if(hold?.action===action){
-      const h=hold;hold=null;h.entered.resolve();
-      await h.release.promise;
-    }
-    return route.fulfill({body:snapshot,status:code,contentType:Buffer.isBuffer(body)?'application/octet-stream':'application/json'});
-  }
-  const pause=action=>{
-    const h=hold={action,entered:Promise.withResolvers(),release:Promise.withResolvers()};
-    return {entered:async()=>{
-      let timer;
-      try{
-        await Promise.race([h.entered.promise,new Promise((_,reject)=>{
-          timer=setTimeout(()=>reject(Error('No pending '+action)),4000);
-        })]);
-      } finally {clearTimeout(timer);}
-    },resume:()=>h.release.resolve()};
-  };
-  await c.route('**/*',async r=>{
-    const req=r.request(),u=new URL(req.url()),path=u.pathname;
-    if(u.origin!==base)return r.abort();
-    if(path==='/yw-cloud-save.js')return r.continue();
-    if(path==='/sync-test')return r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset=utf-8><body></body>'});
-    if(path==='/api/home/summary')return respond(r,'summary',{chars:1,convs:1,last:1,fresh:false});
-    const method=req.method(),name=path.split('/').at(-1);
-    const send=(obj,code)=>respond(r,name,obj,code);
-    const scopes=()=>db.meta?[{...db.meta,manifest:undefined}]:[];
-    if(path.startsWith('/rest/v1/rpc/')){
-      const params=req.postDataJSON();
-      if(name==='warmth_save_list'){
-        db.lists=(db.lists||0)+1;
-        if(db.limited){
-          db.limited=false;
-          return r.fulfill({status:429,headers:{'Retry-After':'6'},body:'{}'});
-        }
-        return send(db.badList||scopes());
-      }
-      if(name==='warmth_save_get')return send(db.meta);
-      if(name==='warmth_save_history_list')return send(scopes());
-      if(name.endsWith('_version')){
-        db.checked++;
-        if(db.failGuard)return send({message:'Version service offline'},503);
-        if(!db.meta || params.p_expect!==db.meta.rev || params.p_updated_at!==db.meta.updated_at)
-          return send({message:'SAVE_CONFLICT: changed revision'},409);
-      }
-      if(name==='warmth_save_commit'||name==='warmth_save_commit_version'){
-        db.commits++;
-        if(db.conflicts>0||params.p_expect!==(db.meta?.rev??0)){
-          db.conflicts--;
-          return send({message:'SAVE_CONFLICT: concurrent change'},409);
-        }
-        db.meta={revision_guard:db.guarded?1:undefined,scope:params.p_scope,rev:params.p_expect+1,device_name:params.p_device_name,
-          updated_at:new Date().toISOString(),manifest:params.p_manifest,summary:params.p_summary};
-        if(db.loseReceipt){db.loseReceipt=false;return r.abort('failed');}
-        return send(scopes()[0]);
-      }
-      if(name==='warmth_save_delete'||name==='warmth_save_delete_version'){
-        db.deletes++;
-        db.meta=null;
-        return send({deleted:1});
-      }
-      return send([],200);
-    }
-    if(path.startsWith('/storage/v1/object/list/'))return send([...db.blobs.keys()].map(name=>({name,id:1})));
-    if(path.startsWith('/storage/v1/object/')){
-      if(method==='GET')return db.blobs.has(name)?respond(r,'download',db.blobs.get(name)):send({},404);
-      if(method==='POST'){
-        db.blobs.set(name,req.postDataBuffer());
-        db.uploads++;
-      }
-      return send({ok:true});
-    }
-    return r.fulfill({status:404});
-  });
+  const pause=await mockCloud(c,base,db);
   await p.goto(base+'/sync-test');
   await p.evaluate(([base,account,key,text])=>{
     window.YOWEN_AUTH_CONFIG={supabaseUrl:base};
@@ -142,6 +68,34 @@ async function run(label,fn){
   }
 }
 try {
+  await run('first sign-in needs consent before any uploads',async()=>{
+    const db=cloud(),{p}=await fixture(db);
+    await p.evaluate(()=>{
+      localStorage.removeItem('warmth.cloud.on');
+      document.dispatchEvent(new Event('yowen:authenticated'));
+    });
+    await p.waitForFunction(()=>YWCloud.status().on || document.querySelector('#ywclt.in [data-a="t-on"]'),
+      null,{timeout:11500});
+    assert.equal((await status(p)).on,false);
+    assert.equal(db.uploads,0);
+    await p.locator('#ywclt [data-a="t-on"]').click();
+    await control(p,'enable').waitFor();
+    assert.match(await p.locator('#ywcl').innerText(),/AI.*(?:金鑰|key)/i);
+    assert.equal(db.commits,0);
+    await control(p,'later').click();
+    await setData(p,'only on this device');
+    assert.equal((await sync(p)).on,false);
+    assert.equal(db.uploads,0);
+    await p.evaluate(()=>YWCloud.open());
+    await control(p,'toggle').click();
+    await control(p,'enable').waitFor();
+    assert.equal((await status(p)).on,false);
+    if(process.env.CONSENT_SHOT)await p.screenshot({path:process.env.CONSENT_SHOT});
+    await control(p,'enable').click();
+    await p.waitForFunction(()=>YWCloud.status().cloud?.rev===1);
+    assert.equal(db.commits,1);
+    assert.equal((await status(p)).on,true);
+  });
   await run('sign-out during list',async()=>{
     const db=cloud(),a=await fixture(db);
     assert.equal((await sync(a.p)).state,'idle');
@@ -386,6 +340,52 @@ try {
     const state=await pending;
     assert.deepEqual([state.state,db.meta.rev,db.meta.manifest.sig],['wait',1,keep]);
     assert.equal(await peek(a.p),'unpublished A');
+  });
+  await run('a newly created slot requires confirmation even for an unchanged device',async()=>{
+    const db=cloud(),a=await fixture(db),b=await fixture(db,'new slot');
+    await sync(a.p);
+    await setData(a.p,'important edit');
+    await sync(a.p);
+    const updated=db.meta.updated_at;
+    db.meta=null;
+    await sync(b.p);
+    db.meta.updated_at=new Date(Date.parse(updated)+1000).toISOString();
+    const outcome=await sync(a.p);
+    assert.deepEqual([outcome.state,outcome.cloud.rev],['wait',1]);
+    assert.equal(await peek(a.p),'important edit');
+    assert.equal(await a.p.evaluate(()=>JSON.parse(localStorage.getItem('warmth.cloud.sync')).rev),2);
+    await confirm(a.p,'use-cloud');
+    await a.p.waitForFunction(()=>!window.YWCloud && sessionStorage.getItem('restored')==='new slot');
+  });
+  await run('old or invalid cloud clocks cannot supersede an accepted version',async()=>{
+    const db=cloud(),a=await fixture(db);
+    await sync(a.p);
+    const installed=await a.p.evaluate(()=>localStorage.getItem('warmth.cloud.sync'));
+    const original=db.meta.updated_at;
+    for(const clock of ['not-a-date',new Date(Date.parse(original)-1).toISOString()]){
+      db.meta.updated_at=clock;
+      const outcome=await sync(a.p);
+      assert.deepEqual([outcome.state,outcome.cloud?.at],['error',original]);
+      assert.equal(await a.p.evaluate(()=>localStorage.getItem('warmth.cloud.sync')),installed);
+    }
+  });
+  await run('a delayed write receipt cannot replace a newer receipt from another tab',async()=>{
+    const db=cloud(),a=await fixture(db);
+    await sync(a.p);
+    await setData(a.p,'not the latest');
+    const hold=a.pause('warmth_save_commit_version');
+    const pending=sync(a.p);
+    await hold.entered();
+    try{
+      await a.p.evaluate(()=>{
+        const key='warmth.cloud.sync',record=JSON.parse(localStorage.getItem(key));
+        localStorage.setItem(key,JSON.stringify({...record,rev:3,sig:'other tab',updated:new Date().toISOString()}));
+      });
+    } finally {hold.resume();}
+    const outcome=await pending;
+    assert.equal(outcome.state,'error');
+    assert.notEqual(outcome.cloud?.rev,2);
+    assert.equal(await a.p.evaluate(()=>JSON.parse(localStorage.getItem('warmth.cloud.sync')).rev),3);
   });
   await run('new local preference after display',async()=>{
     const db=cloud(),a=await fixture(db),b=await fixture(db);

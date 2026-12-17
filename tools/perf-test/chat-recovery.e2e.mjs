@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
-// ROOM_CASE can be settings, delivery, voice, wallet, affection, stickers, scroll, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
+// ROOM_CASE can be settings, panels, display, burst, delivery, voice, wallet, receipt, affection, stickers, scroll, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
 const cases=process.env.ROOM_CASE?[process.env.ROOM_CASE]:['scroll','rooms','tab','local'];
 const baseline=process.env.ROOM_BASELINE==='1';
 const report={crashes:[],errors:[]};
 for(const mode of cases) {
-  assert.ok(['settings','delivery','voice','wallet','affection','stickers','scroll','rooms','tab','local'].includes(mode));
+  assert.ok(['settings','panels','display','burst','delivery','voice','wallet','receipt','affection','stickers','scroll','rooms','tab','local'].includes(mode));
   await verify(mode);
 }
 if(process.env.ROOM_OUT) writeFileSync(process.env.ROOM_OUT,JSON.stringify(report,null,2)+'\n');
@@ -25,7 +25,8 @@ if (report.rooms) {
 if (!baseline) for(const c of report.crashes)assert.ok(c.latest && c.groupLatest);
 
 async function verify(mode) {
-  const {browser,context,page,base,srv}=await localBrowser();
+  const mobileTouch=mode==='display' && process.env.DISPLAY_TOUCH==='1';
+  const {browser,context,page,base,srv}=await localBrowser(undefined,[],{mobileTouch});
   try {
     if(mode==='settings' || mode==='voice' || mode==='wallet' || mode==='affection' || mode==='stickers') {
       if(mode==='settings')await page.setViewportSize({width:1180,height:700});
@@ -261,10 +262,37 @@ async function verify(mode) {
       assert.equal(values.localCopies,local?1:0);
       return values;
     }
+    if(mode==='panels')await page.evaluate(()=>{
+      YWVecMemApp.db.run("UPDATE messages SET sender='user' WHERE id='read_1_149'");
+    });
+    if(mode==='wallet'||mode==='receipt')await page.evaluate(()=>{
+      const {db}=YWVecMemApp;
+      for(const [room,ywLedger] of [[2,'coins'],[3,'quota']]){
+        const detail=YWErr.classify(Object.assign(Error('暫時無法確認扣款，請先查看交易紀錄'),{
+          status:503,ywCode:'billing_unknown',ywLedger
+        }),{official:true});
+        const id='read_'+room+'_150';
+        db.run("UPDATE messages SET kind='system',sender='system',content=?,meta=? WHERE id=?",
+          detail.title,JSON.stringify(YWErr.meta(detail,'test-turn')),id);
+        if(db.get("SELECT kind FROM messages WHERE id=?",id)?.kind!=='system')
+          throw Error('pending transaction fixture not saved');
+      }
+    });
     const frame=await openMain();
     if(mode==='settings') {
       await select(frame,1);
       report.settings=await (await import('./settings-return.mjs')).verifySettings(page,frame,baseline);
+    } else if(mode==='panels') {
+      await select(frame,1);
+      report.panels=await (await import('./chat-panels.mjs')).verifyPanels(frame,baseline);
+    } else if(mode==='display') {
+      await select(frame,1);
+      report.display=await (await import('./chat-display.mjs')).verifyDisplay(page,frame);
+    } else if(mode==='burst') {
+      await select(frame,2);
+      const burst=await import('./chat-burst.mjs');
+      report.burst=await burst.verifyBurst(frame,select);
+      report.burst.reload=await burst.verifyBurstReload(page,frame,openMain);
     } else if(mode==='delivery') {
       await select(frame,1);
       report.delivery=await (await import('./chat-delivery.mjs')).verifyDelivery(page,frame,baseline);
@@ -276,6 +304,9 @@ async function verify(mode) {
     } else if(mode==='stickers') {
       await select(frame,1);
       await (await import('./chat-stickers.mjs')).verifyStickerNames(page,frame,baseline);
+    } else if(mode==='receipt') {
+      await select(frame,3);
+      await (await import('./chat-receipt.mjs')).verifyReceipt(page,frame);
     } else if(mode==='wallet') {
       await select(frame,1);
       await (await import('./chat-wallet.mjs')).verifyWallet(page,frame);

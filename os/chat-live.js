@@ -179,15 +179,24 @@
     // ============================================================
     // 連發：還在打字、等你說完的藥丸
     // ============================================================
-    var bq = {}, pill = null, pillTxt = null, pillBtn = null, pillBar = null, lastOn = 0, typingOn = false;
+    var bq = Object.create(null), reads = Object.create(null), sending = Object.create(null);
+    var pill = null, pillTxt = null, pillBtn = null, pillBar = null, lastOn = 0, typingOn = false;
     function curConv() { var c = inst.state.view === 'chat' ? convOf(inst.state.who) : null; return c && c.type !== 'group' ? c : null; }
     function syncBurst(who) {
       var c = convOf(who);
       if (!c) return;
-      W.api('/api/conversations/' + encodeURIComponent(c.id) + '/burst').then(function (r) { bq[c.id] = r && r.n ? r : null; schedulePill(); }, function () { /* 舊版後端 */ });
+      var id = c.id, ticket = reads[id] = {};
+      W.api('/api/conversations/' + encodeURIComponent(id) + '/burst').then(function (r) {
+        if (reads[id] !== ticket) return;
+        delete reads[id];
+        bq[id] = r && r.n ? r : null;
+        schedulePill();
+      }, function () { if (reads[id] === ticket) delete reads[id]; });
     }
     W.on(function (ev) {
       if (!ev || ev.type !== 'burst' || !ev.conversationId) return;
+      // A live change supersedes any snapshot requested before it.
+      delete reads[ev.conversationId];
       bq[ev.conversationId] = ev.n ? ev : null;
       schedulePill();
     });
@@ -206,21 +215,39 @@
     root.addEventListener('focusout', function (e) { if (e.target && e.target.id === 'draft' && typingOn && !String(e.target.value || '').trim()) ping(false); }, true);
     function goNow() {
       var c = curConv();
-      if (!c) return;
+      if (!c || !bq[c.id] || sending[c.id]) return;
+      var id = c.id, batch = sending[id] = bq[id];
+      delete reads[id];
       if (pillBtn) pillBtn.disabled = true;
-      W.api('/api/conversations/' + encodeURIComponent(c.id) + '/burst', { body: {} }).then(function (r) {
-        bq[c.id] = null; paintPill();
-        if (r && !r.went) flash(nameOf(inst.state.who) + ' 已經在回你了');
-      }, function (e) { if (pillBtn) pillBtn.disabled = false; flash('沒有送出：' + (e && e.message ? e.message : '連線失敗')); });
+      W.api('/api/conversations/' + encodeURIComponent(id) + '/burst', { body: {} }).then(function (r) {
+        delete sending[id];
+        // The next batch may already have arrived while the acknowledgement
+        // was in flight. Only clear the one the user actually submitted.
+        if (bq[id] === batch) bq[id] = null;
+        if (curConv()?.id !== id) return;
+        paintPill();
+        if (r && !r.went && !bq[id]) flash('這一批沒有需要再送出的訊息');
+      }, function (e) {
+        delete sending[id];
+        if (curConv()?.id !== id) return;
+        paintPill();
+        flash('沒有送出：' + (e && e.message ? e.message : '連線失敗'));
+      });
     }
-    var pillRaf = 0;
+    var pillRaf = 0, revealRaf = 0, countdown = 0;
     function schedulePill() { if (pillRaf) return; pillRaf = requestAnimationFrame(function () { pillRaf = 0; paintPill(); }); }
     function paintPill() {
       var c = curConv(), q = c ? bq[c.id] : null, mode = c ? burstMode(inst.state.who) : 'off';
+      if (q && (q.mode === 'manual' || q.mode === 'auto' || q.mode === 'off')) mode = q.mode;
       var show = !!(q && q.n && (mode === 'manual' || q.n >= 2 || q.why === 'more'));   // 自動：連發兩則以上，或你的話看起來還沒說完
       var foot = root.querySelector('.cr-foot');
       root.classList.toggle('xl-pon', !!(show && foot));   // 藥丸出現時訊息列表底下多留一點空間，不蓋住最後一則
-      if (!show || !foot) { if (pill) pill.classList.remove('on'); return; }
+      if (!show || !foot) {
+        if (revealRaf) { cancelAnimationFrame(revealRaf); revealRaf = 0; }
+        if (pill && pill.classList.contains('on')) pill.classList.remove('on');
+        countdown = null;
+        return;
+      }
       if (!pill) {
         pill = document.createElement('div');
         pill.className = 'xl-burst';
@@ -231,17 +258,26 @@
       }
       if (pill.parentNode !== foot) foot.appendChild(pill);
       var nm = nameOf(inst.state.who);
-      pillTxt.textContent = mode === 'manual' ? nm + ' 在等你說完 · 已傳 ' + q.n + ' 則'
+      var label = mode === 'manual' ? nm + ' 在等你說完 · 已傳 ' + q.n + ' 則'
         : q.why === 'more' ? (q.n >= 2 ? '連發 ' + q.n + ' 則 · ' : '') + nm + ' 等你說下去…'
         : '連發 ' + q.n + ' 則 · ' + nm + ' 等你說完一起回';
-      pillBtn.textContent = mode === 'manual' ? '說完了' : '現在回';
-      pillBtn.disabled = false;
+      var button = mode === 'manual' ? '說完了' : '現在回';
+      if (pillTxt.textContent !== label) pillTxt.textContent = label;
+      if (pillBtn.textContent !== button) pillBtn.textContent = button;
+      if (pillBtn.disabled !== !!sending[c.id]) pillBtn.disabled = !!sending[c.id];
       pill.classList.toggle('xl-man', mode === 'manual');
       // 自動模式：倒數條（你一打字就重來）
       var left = mode === 'auto' && q.until ? Math.max(0, q.until - Date.now()) : 0;
-      pillBar.style.animation = 'none';
-      if (left > 0 && !REDUCE) { void pillBar.offsetWidth; pillBar.style.animation = 'xl-count ' + left + 'ms linear forwards'; }
-      requestAnimationFrame(function () { pill.classList.add('on'); });
+      var until = left > 0 && !REDUCE ? q.until : 0;
+      if (countdown !== until || !pillBar.style.animation) {
+        countdown = until;
+        pillBar.style.animation = 'none';
+        if (until) { void pillBar.offsetWidth; pillBar.style.animation = 'xl-count ' + left + 'ms linear forwards'; }
+      }
+      if (!revealRaf && !pill.classList.contains('on')) revealRaf = requestAnimationFrame(function () {
+        revealRaf = 0;
+        pill.classList.add('on');
+      });
     }
   });
 })();
