@@ -100,6 +100,38 @@ node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新
 外部網址一律擋掉，結果不受網路影響；所以登入、雲端存檔、付款這些要連後端的功能不在這裡檢查。
 用的是 Chromium，不是 iPhone／iPad 的 Safari：Safari 特有的問題（捲動、輸入框放大、安全區域）這裡測不到。
 
+## V1.5.9 聯機角色輪流發言與帳號切換
+
+前七支只需要 Node.js。它們以模擬時鐘重現登入變更、延遲回執、撤回、訂閱釋放、限速重送及多角色順序。後兩支需要 Playwright 及 Chromium，服務商由本機模擬。
+
+```sh
+node tools/link-test/inbox-session.test.mjs
+node tools/link-test/guest-session.test.mjs
+node tools/link-test/guest-watch.test.mjs
+node tools/link-test/guest-revoke.test.mjs
+node tools/link-test/guest-turn.test.mjs
+node tools/link-test/guest-rounds.test.mjs
+node tools/link-test/guest-post.test.mjs
+node tools/link-test/guest-reply.e2e.mjs
+node tools/link-test/link.e2e.mjs
+```
+
+以下測試另需本機 PostgreSQL 和 psql。將 `PGHOST` 指向隔離測試執行個體的 Unix socket 目錄，測試帳號需能建立臨時資料庫及測試角色。各支測試只使用自己的臨時資料庫，結束後清除。不要連到正式服務。
+
+```sh
+node tools/link-test/turn.sql.test.mjs
+node tools/link-test/guests.e2e.mjs
+WARMTH_LINK_LEGACY=1 node tools/link-test/guests.e2e.mjs
+node tools/link-test/away.sql.test.mjs
+node tools/link-test/away.e2e.mjs
+```
+
+- `turn.sql` 重複套用 20270114，驗證 16 個平行提交只寫一筆，8 次重取只回同一個編號。撤回、清除、跨房間與授權過期的回覆均不得寫入。
+- `guests.e2e` 分別走新增的 `send_turn` 和舊資料庫相容路徑，限速後須沿用原編號。只有新函式能在同一個資料庫鎖裡同時確認回合與寫入。
+- `link.e2e` 維持 45 秒內接完四句及之後 14 秒不得多回的斷言。群聊計時為模擬環境下每句的耗時，包含輪詢、請求與模擬打字。請將它與實際服務商延遲分開解讀。
+
+[版本說明](../../docs/warmth-v1.5.9-release.md) 列出伺服器相容模式及資料庫升級限制。
+
 ## V1.5.7 記憶來源與舊檔換版
 
 使用 Node.js 22.13 以上、Playwright 與 Chromium，在專案根目錄執行。測試會建立獨立的本機網站，使用測試角色，無須設定模型金鑰。

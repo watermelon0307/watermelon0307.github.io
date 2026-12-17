@@ -20,6 +20,8 @@ const ROOT = resolve(HERE, '../..');
 const SHOTS = process.env.CHAT_SHOTS ? resolve(process.env.CHAT_SHOTS) : mkdtempSync(join(tmpdir(), 'guests-'));
 mkdirSync(SHOTS, { recursive: true });
 const DB = 'warmth_guests_' + process.pid;
+const turns = process.env.WARMTH_LINK_LEGACY !== '1';
+const writes = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function loadPlaywright() {
@@ -125,6 +127,9 @@ async function linkRoutes(ctx, U) {
     let uid = ''; try { uid = JSON.parse(Buffer.from(auth.replace(/^Bearer\s+/, '').split('.')[1], 'base64').toString()).sub || ''; } catch (e) { uid = ''; }
     let args = {}; try { args = JSON.parse(req.postData() || '{}'); } catch (e) { args = {}; }
     if (!uid) return route.fulfill({ status: 401, headers: { ...cors, 'content-type': 'application/json' }, body: '{"message":"JWT missing"}' });
+    if (name === 'send_turn' || (name === 'send' && args.p_kind === 'bot')) {
+      writes.push({ name, id: args.p_client_id });
+    }
     const early = HOOK.before && await HOOK.before(U, name, args);
     const r = early || await rpc(uid, name, args);
     if (HOOK.after) await HOOK.after(U, name, args, r);
@@ -202,7 +207,8 @@ async function run() {
   /* ============ 準備：資料庫、三個人、一個群 ============ */
   console.log('\n準備');
   ok(psql(['-d', 'postgres', '-c', "create database " + DB + " encoding 'UTF8' lc_collate 'C' lc_ctype 'C' template template0"]).status === 0, '建立用完就刪的資料庫 ' + DB);
-  for (const f of [resolve(HERE, 'stub-auth.sql'), resolve(ROOT, 'supabase/migrations/20270104_warmth_link.sql'), resolve(ROOT, 'supabase/migrations/20270109_warmth_friends.sql')]) {
+  for (const f of [resolve(HERE, 'stub-auth.sql'), resolve(ROOT, 'supabase/migrations/20270104_warmth_link.sql'), resolve(ROOT, 'supabase/migrations/20270109_warmth_friends.sql'),
+    ...(turns ? [resolve(ROOT, 'supabase/migrations/20270114_warmth_link_turn.sql')] : [])]) {
     const r = psql(['-d', DB, '-f', f]); if (r.status !== 0) throw new Error('套用 ' + f + ' 失敗：' + r.stderr);
   }
   su(Object.values(UID).map((u) => "insert into auth.users(id, email) values ('" + u + "', '" + u.slice(-2) + "@guests.example');").join(' '));
@@ -352,7 +358,7 @@ async function run() {
   base = lastId();
   let refused = 0, refusedAt = 0;
   HOOK.before = async (U, name, args) => {
-    if (U !== A || name !== 'send' || args.p_kind !== 'bot' || refused) return null;
+    if (U !== A || refused || (turns ? name !== 'send_turn' : name !== 'send' || args.p_kind !== 'bot')) return null;
     refused++; refusedAt = Date.now();
     return { status: 400, body: { code: 'P0001', message: 'LINK_RATE: 角色說得太快了' } };
   };
@@ -364,6 +370,12 @@ async function run() {
   ok(refused === 1 && kept && kept.name === '阿澈' && kept.t - refusedAt >= 6000, '第一次送出被擋：等 6 秒多後用同一則再送，回好的話沒有丟掉', { refused, wait: kept && secs(kept.t - refusedAt) });
   ok(botsAfter(base).length === 1 && LLM.calls.length - c1 === 1, '只有一句，也沒有為了重送再叫一次模型', { bots: botsAfter(base).length, calls: LLM.calls.length - c1 });
 
+  const routes = writes.filter(w => w.name === 'send_turn');
+  const legacy = writes.filter(w => w.name === 'send');
+  ok(turns ? routes.length > 0 && !legacy.length : routes.length === 2 && legacy.length > 0,
+    turns ? '新版每次都在資料庫鎖內驗證回合' : '舊版每個登入階段只試一次新函式，確認尚未部署才沿用舊版', [routes.length, legacy.length]);
+  const retryIds=writes.slice(-2).map(w=>w.id);
+  ok(retryIds.length===2 && !!retryIds[0] && retryIds[0]===retryIds[1], '伺服器要求稍後再送，使用原本的訊息編號');
   /* ============ 頁面錯誤 ============ */
   console.log('\n頁面錯誤');
   const errs = [...A.errs, ...B.errs, ...C.errs];

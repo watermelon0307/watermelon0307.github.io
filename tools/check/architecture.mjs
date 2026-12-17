@@ -8,11 +8,19 @@ const uniq = list => [...new Set(list)].sort();
 // 僅列入產品、服務端及管理端的原始碼，排除工具、第三方庫與建置產物。
 const roots = ['os','theme-studio','cyber-life-neon-city','design-system','intro','legal','ncm_web','ops',
   'preview','roles','native','supabase','deploy/server','music-server','phone_mcp'];
+// Capacitor copies the same website into all three ignored directories.
+// A local sync must not change the source inventory or duplicate routes.
+const bundledWeb = new Set([
+  join('native','www'),
+  join('native','android','app','src','main','assets','public'),
+  join('native','ios','App','App','public'),
+]);
 function files(dir) {
   const list = [];
   if (!existsSync(dir)) return list;
   for (const ent of readdirSync(dir,{withFileTypes:true})) {
     const path = join(dir,ent.name);
+    if (bundledWeb.has(path)) continue;
     if (dir!=='.' && ent.isDirectory() && !['lib','vendor','node_modules','dist','build','.git'].includes(ent.name)) list.push(...files(path));
     if (ent.isFile() && /\.(?:html|m?js|ts|sql)$/.test(ent.name) && !/(?:\.min\.js|_test\.ts|\.d\.ts)$/.test(ent.name)) list.push(path);
   }

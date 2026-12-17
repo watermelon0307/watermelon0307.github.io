@@ -9,6 +9,7 @@
   },
   "scripts": {
     "copy-web": "node scripts/copy-web.mjs",
+    "capacitor:copy:after": "node scripts/android-assets.mjs",
     "sync": "node scripts/copy-web.mjs && cap sync",
     "sync:android": "node scripts/copy-web.mjs && cap sync android",
     "sync:ios": "node scripts/copy-web.mjs && cap sync ios",

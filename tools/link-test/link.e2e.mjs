@@ -66,14 +66,19 @@ async function mockModel(ctx) {
     let body = {}; try { body = JSON.parse(req.postData() || '{}'); } catch (e) { body = {}; }
     const msgs = body.messages || [], sys = msgs.filter((m) => m.role === 'system').map((m) => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join('\n'), all = JSON.stringify(msgs);
     const link = /聯機聊天室/.test(sys);
-    if (link) LLM.calls.push({ sys, all });
+    const call = link ? { sys, all, start: Date.now(), role: /你是 AI 角色「([^」]+)」/.exec(sys)?.[1] } : null;
+    if (link) LLM.calls.push(call);
+    const reply = async response => {
+      await route.fulfill(response);
+      if (call) call.end = Date.now();
+    };
     const text = link ? (/「阿澈」/.test(sys.slice(0, 200)) || /你是.{0,12}阿澈/.test(sys.slice(0, 400)) ? '我覺得可以喔，算我一個。' : '嗯嗯，我也在。') : (body.response_format ? '{}' : '嗯，我在。');
     if (body.stream) {
       const sse = 'data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', model: body.model, choices: [{ index: 0, delta: { content: text }, finish_reason: null }] }) + '\n\n' +
         'data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', model: body.model, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }) + '\n\ndata: [DONE]\n\n';
-      return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream; charset=utf-8', ...cors }, body: sse });
+      return reply({ status: 200, headers: { 'content-type': 'text/event-stream; charset=utf-8', ...cors }, body: sse });
     }
-    return route.fulfill({ status: 200, headers: { 'content-type': 'application/json; charset=utf-8', ...cors }, body: JSON.stringify({ id: 'x', object: 'chat.completion', model: body.model, choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }) });
+    return reply({ status: 200, headers: { 'content-type': 'application/json; charset=utf-8', ...cors }, body: JSON.stringify({ id: 'x', object: 'chat.completion', model: body.model, choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }) });
   });
 }
 
@@ -81,6 +86,7 @@ async function mockModel(ctx) {
 const FAKE = new FriendsLink();
 let CLOCK = 0; FAKE.now = () => Date.now() + CLOCK;
 const LINK_URL = 'https://link.test.invalid';
+let deliveries;
 const WIRE = [];                       // 送到聯機伺服器的每一個請求（誰、哪支函式、原始內容）
 const NET = { lose: {}, evil: 0 };     // lose.send=1：下一次 send 伺服器收到了，但回應在路上掉了
 async function linkRoutes(ctx) {
@@ -97,6 +103,9 @@ async function linkRoutes(ctx) {
     if (!uid) return route.fulfill({ status: 401, headers: { ...cors, 'content-type': 'application/json' }, body: '{"message":"JWT missing"}' });
     if (name==='send' && args.p_body==='連續三次傳送前斷線' && NET.rejectBefore>0) { NET.rejectBefore--; return route.abort('failed'); }
     const r = FAKE.http(uid, name, args);
+    if (deliveries && name === 'messages' && !req.frame().parentFrame()) {
+      for (const m of r.body?.messages || []) deliveries.push({ id: m.id, reader: FAKE.byUid.get(uid)?.id, at: Date.now() });
+    }
     if (NET.lose[name] > 0) { NET.lose[name]--; return route.abort('failed'); }
     return route.fulfill({ status: r.status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(r.body === undefined ? null : r.body) });
   });
@@ -632,11 +641,25 @@ async function run() {
   for(const user of [A,B,C])eq(consent(user,updated.epoch).status,200,'對新角色名單重新同意');
   ok(await enabled(fa) && await enabled(fb),'兩台裝置都讀到最新授權');
   await sleep(6800);                                    // 等過「同一個角色兩次說話至少隔 6.5 秒」
-  const n0 = botN();
+  const n0 = botN(), callStart = LLM.calls.length, first = G.msgs.length;
+  deliveries = [];
   await say(fc, '大家晚安，我先睡了');
   ok(await until(() => botN() === n0 + 4, 45000), '一句真人的話：兩個角色互相接話，一共 4 句', botN() - n0);
   await sleep(14000);
   eq(botN() - n0, 4, '之後 14 秒沒有再多出來：角色之間連著 4 句就停，不會聊個不停');
+  // Only emit timings, never a prompt, account ID or message body. Keep
+  // the 45 s assertion above independent of the diagnostic sample.
+  const chain = G.msgs.slice(first).filter(m => ['text','bot'].includes(m.kind));
+  const spans = chain.slice(1).map((m,i) => {
+    const before = chain[i], t = before.at-CLOCK, end = m.at-CLOCK;
+    const read = deliveries.find(d => d.id === before.id && d.reader === m.sender)?.at;
+    const calls = LLM.calls.slice(callStart).filter(c => c.start >= t && c.start <= end);
+    const call = calls.filter(c => c.role === m.meta?.name).at(-1);
+    return {chars:Array.from(m.body).length, elapsed:end-t, poll:read ? read-t : null, models:calls.length,
+      begin:read && call ? call.start-read : null, model:call?.end ? call.end-call.start : null, afterModel:call?.end ? end-call.end : null};
+  });
+  console.log('群聊計時（毫秒）', JSON.stringify({spans, elapsed:spans.reduce((sum, s) => sum+s.elapsed, 0)}));
+  deliveries = null;
   const names = [...new Set(G.msgs.filter((m) => m.kind === 'bot').slice(-4).map((m) => m.meta.name))].sort();
   eq(names, ['小雪', '阿澈'], '阿澈和小雪都有說話');
   await shot(C, 'group-chat-two-guests');
