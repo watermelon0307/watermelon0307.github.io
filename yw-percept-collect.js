@@ -22,7 +22,8 @@
 
   function P() { return W.YWPercept || null; }
   function on(id) { var p = P(); return !!(p && p.enabled(id)); }
-  function rep(source, value, at, origin) { var p = P(); if (!p) return null; try { return p.report({ source: source, value: value, at: at, origin: origin || "web" }); } catch (e) { return null; } }
+  /* 「這台手機」全部暫停時一筆都不交給核心：電量、音樂、原生端推來的這些是事件觸發的，不經過 kick() */
+  function rep(source, value, at, origin) { var p = P(); if (!p || paused()) return null; try { return p.report({ source: source, value: value, at: at, origin: origin || "web" }); } catch (e) { return null; } }
   function paused() { try { return !!(W.YWDevice && W.YWDevice.privacy && W.YWDevice.privacy.paused); } catch (e) { return false; } }
   function native() { try { var C = W.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.WarmthPercept ? C.Plugins.WarmthPercept : null; } catch (e) { return null; } }
 
@@ -101,6 +102,7 @@
     if (NAT && !on("weather")) return;               // 原生端自己管位置；網頁只在要天氣時問一次
     if (geoWatch != null) return;
     var got = function (p) {
+      if (paused()) return;                           // 取消監看前已經在路上的那一筆：不算位置、不拿座標去問天氣
       var pos = { lat: p.coords.latitude, lon: p.coords.longitude };
       if (!NAT && (on("place") || on("city"))) { try { P().position(pos); } catch (e) { /* 略過 */ } }
       weather(pos);
@@ -114,7 +116,7 @@
         if (!navigator.geolocation) return res({ ok: false, text: "這台裝置拿不到位置" });
         navigator.geolocation.getCurrentPosition(function (p) {
           var ok = P() && P().setPlace(label, { lat: p.coords.latitude, lon: p.coords.longitude });
-          if (ok) { try { P().position({ lat: p.coords.latitude, lon: p.coords.longitude }); } catch (e) { /* 略過 */ } nativeSync(); }
+          if (ok) { if (!paused()) { try { P().position({ lat: p.coords.latitude, lon: p.coords.longitude }); } catch (e) { /* 略過 */ } } nativeSync(); }   // 全部暫停中：地點照記，不回報「到了」
           res({ ok: !!ok, text: ok ? "記好了：這裡是「" + label + "」" : "沒記成功" });
         }, function (e) { res({ ok: false, text: e && e.code === 1 ? "要先允許定位" : "暫時拿不到位置" }); }, { enableHighAccuracy: true, timeout: 20e3 });
       });
@@ -170,7 +172,7 @@
       var per = (db.periods || []).filter(function (p) { return p && p.s && p.s <= T && (!p.e || p.e >= T); })[0];
       var day = per ? Math.round((new Date(T) - new Date(per.s)) / 864e5) + 1 : undefined;
       var ph = per && (!per.e || day <= 10) ? "period" : "none";
-      if (ph + T !== cycLast) { cycLast = ph + T; rep("cycle", { phase: ph, day: day }, undefined, "web"); }
+      if (ph + T !== cycLast && !paused()) { cycLast = ph + T; rep("cycle", { phase: ph, day: day }, undefined, "web"); }   // 暫停中不記「報過了」，恢復後當天的狀態才報得出去
     }
     if (on("mood")) {
       var r = db.days && db.days[T], m = r && Array.isArray(r.mood) ? r.mood : [];
@@ -193,7 +195,7 @@
   /* ---------- 迴圈 ---------- */
   function kick() {
     if (!P()) return;
-    if (paused()) return;
+    if (paused()) { geo(); nativeSync(); return; }   // 全部暫停：取消定位監看、告訴原生端一項都不收（排隊的拿回來就丟）
     battery(); geo(); headphones(); cycle(); calendar(); nativeSync();
   }
   document.addEventListener("visibilitychange", function () {
@@ -206,6 +208,8 @@
     checkReturn();
     kick();
     P().on(function (type) { if (type === "settings") kick(); });
+    // 她按下（或解除）全部暫停的那一刻就照做，不等下一輪 5 分鐘
+    try { if (W.YWDevice && W.YWDevice.on) W.YWDevice.on("privacy", function (e) { if (e && "paused" in e) kick(); }); } catch (e) { /* 略過 */ }
     setInterval(function () { if (document.visibilityState === "visible") { kick(); seen(); } }, 5 * MIN);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
