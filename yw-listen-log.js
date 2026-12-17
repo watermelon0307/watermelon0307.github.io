@@ -79,6 +79,10 @@
   }
   let soloSeen = "";
   function tick() {
+    // 沒有寫入權的分頁（還在等鎖、停在「已經在另一個分頁開著」、已經讓出去）不碰這段紀錄：
+    // 它的後端沒起來或已經不寫入，送出去的紀錄到不了，卻會先把紀錄清掉，正在用的那個分頁就沒東西可送。
+    // 拿到鎖之後每 3 秒的這一輪自然會接上；沒有 yw-lock.js（或只有備用的空殼）時照舊
+    try { if (window.ywLock && window.ywLock.ready && !window.ywLock.ready()) return; } catch { /* 問不到就照舊 */ }
     const s = session();
     if (!s) {
       seen = "";
