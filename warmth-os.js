@@ -2205,11 +2205,22 @@
     apps.append(find,list,hint);
     return apps;
   }
+  // 單一視窗的 ◫ 只佔 Home 條那一條；保險起見，點在小膠囊外、底下又剛好是 App 的按鈕或輸入框時，照舊交給 App（和手機的「最近」小鍵同一套）
+  function tileTap(w,button,e){
+    if(!e||!(e.detail>0)||e.clientX==null||w.el.classList.contains('wos-tiled'))return false;   // 分割、自由視窗的 ◫ 在自己讓出來的那一條，不用交給 App
+    const pill=button.firstChild?.getBoundingClientRect?.();
+    if(!pill||!pill.width)return false;
+    const onPill=e.clientX>=pill.left-6&&e.clientX<=pill.right+6&&e.clientY>=pill.top-8&&e.clientY<=pill.bottom+8;
+    if(onPill||!appTarget(w,e.clientX,e.clientY))return false;
+    tapThrough(w,e.clientX,e.clientY);
+    return true;
+  }
   function tileButton(w){
     freeControl(w,false); freeControl(w,true);
     const button=document.createElement('button');
     button.type='button'; button.className='wos-tile-button';
-    button.textContent='◫';
+    // 看得到的是 Home 條旁邊的小膠囊（兩格視窗的圖示）；位置見 warmth-os.css「◫ 視窗布局」
+    button.innerHTML='<span aria-hidden="true"><svg viewBox="0 0 13 11"><rect x=".85" y=".85" width="11.3" height="9.3" rx="2.2"/><path d="M6.5 1v9"/></svg></span>';
     w.layoutButton=button;
     w.el.setAttribute('role','group');
     button.setAttribute('aria-haspopup','dialog');
@@ -2217,8 +2228,9 @@
     button.onfocus=()=>activateTile(w);
     labelWindow(w);
     w.frame.addEventListener('load',()=>queueMicrotask(()=>labelWindow(w)));
-    button.onclick=()=>{
+    button.onclick=(e)=>{
       if(busy)return;
+      if(tileTap(w,button,e))return;
       activateTile(w);
       const dialog=document.createElement('dialog');
       dialog.className='wos-tile-dialog';

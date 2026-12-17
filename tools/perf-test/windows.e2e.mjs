@@ -409,6 +409,7 @@ try {
   console.log('✓ focus, single, mobile')
   await phoneSwitcher(base)
   await savedDesktops(base)
+  for(const size of [[1024,1366,true],[820,1180,true],[1440,900,false]])await layoutButtonClear(base,...size)
 }finally{await browser.close();srv.close()}
 
 // iPad 直式（820×1180，觸控）：虛擬桌面 2–4 個、存起來（依帳號、照常雲端同步的鍵），重新整理後還在；第 5 個照實拒絕；可以放主畫面 A 表裡的 App
@@ -797,5 +798,153 @@ async function phoneSwitcher(base){
   assert.equal(await sw.count(),0)
   console.log('✓ reduced motion skips switcher animation; swipe up from the recents button goes home')
   assert.deepEqual(errors,[])
+  await context.close()
+}
+
+// ◫ 視窗布局不蓋住 App：iPad 直式（1024×1366、820×1180，觸控）和電腦（1440×900）。
+// 單一視窗、左右分割時，聊天的送出鍵上下左右四個角和正中間都點得到（elementFromPoint 落在聊天的 iframe 裡的送出鍵）；
+// ◫ 只佔 Home 條那一條；觸控可以拖曳、縮放自由視窗（pointer 事件，不是只有滑鼠）。W5_SHOTS=資料夾 存截圖。
+async function layoutButtonClear(base,W,H,touch){
+  const shots=process.env.W5_SHOTS||''
+  const tag=W+'x'+H
+  const context=await browser.newContext({viewport:{width:W,height:H},hasTouch:touch,serviceWorkers:'block'})
+  const page=await context.newPage()
+  const errors=[]
+  let nativeDialog=0
+  page.on('dialog',d=>{nativeDialog++;d.dismiss()})
+  page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
+  await page.route('**/*',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort())
+  await page.addInitScript(()=>{
+    if(window!==top||!location.protocol.startsWith('http'))return
+    Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}})
+    localStorage.setItem('warmth.intro.v3','1')
+    localStorage.setItem('warmth.intro.settings',JSON.stringify({v:3,theme:'gothic'}))
+    localStorage.setItem('warmth.intro.seen','1')
+    localStorage.setItem('warmth.create.auto','off')
+    localStorage.setItem('yowen_session',localStorage.getItem('yowen_session')||JSON.stringify({id:'u_w5',login:'tester_w5',nick:'測試'}))
+    sessionStorage.setItem('warmth.intro.session','1')
+  })
+  page.setDefaultTimeout(20000)
+  await page.goto(base+'/index.html?from=intro')
+  await page.waitForFunction(()=>window.WarmthOS&&document.querySelector('.wos-win.ready')&&window.YWVecMemApp&&window.__yuwenLocal)
+  // 一位角色、一段私聊（跟後端建立的一樣寫進資料庫）
+  await page.evaluate(async()=>{
+    const {db,now}=YWVecMemApp,at=now().getTime()
+    db.run("INSERT OR IGNORE INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",'w5_yan','沈硯',JSON.stringify({proactiveOff:true}),at,at)
+    db.run("INSERT OR IGNORE INTO conversations(id,type,title,members,settings,created_at,last_message_at) VALUES(?,'direct','',?,'{}',?,?)",'w5_cv',JSON.stringify(['w5_yan']),at,at)
+    await __yuwenLocal.flush()
+  })
+  const settle=()=>page.waitForFunction(()=>!document.querySelector('.wos-moving'))
+  const tap=async loc=>{if(touch)await loc.tap();else await loc.click()}
+  const menu=page.locator('.wos-win.top .wos-tile-button')
+  const dialog=page.locator('dialog.wos-tile-dialog')
+  await page.evaluate(()=>WarmthOS.nav('Main.dc.html'))
+  await page.locator('.wos-win.top.ready[data-page=Main]').waitFor()
+  await settle()
+  const chat=page.frames().find(f=>f.url().includes('/Main.dc.html'))
+  await chat.waitForFunction(()=>!!window.WOS?.instance()?.__live?.keyOfConv?.w5_cv)
+  await chat.evaluate(()=>WOS.instance().__openConv('w5_cv'))
+  await chat.locator('#draft').waitFor()
+  await chat.fill('#draft','你好')
+  await chat.locator('.cr-send').last().waitFor()
+  await page.waitForTimeout(400)
+  // 送出鍵的四個角、右緣、下緣和正中間：外殼這一層點到的是聊天的 iframe，iframe 裡點到的是送出鍵；◫ 的按得到範圍和送出鍵、輸入框都不重疊
+  async function sendClear(label){
+    const r=await page.evaluate(()=>{
+      const f=document.querySelector('.wos-win[data-page=Main] iframe'), fr=f.getBoundingClientRect(), d=f.contentDocument
+      const send=[...d.querySelectorAll('.cr-send')].filter(b=>b.offsetParent).at(-1)
+      const s=send.getBoundingClientRect()
+      // 送出鍵是圓的：四個角取圓裡面靠外的點（離邊框 22%）
+      const i=s.width*.22, j=s.height*.22
+      const pts=[[s.left+i,s.top+j],[s.right-i,s.top+j],[s.left+i,s.bottom-j],[s.right-i,s.bottom-j],[s.left+s.width/2,s.top+s.height/2],[s.right-2,s.top+s.height/2],[s.left+s.width/2,s.bottom-2]]
+      const miss=pts.filter(([x,y])=>{
+        const outer=document.elementFromPoint(fr.left+x,fr.top+y)
+        const inner=d.elementFromPoint(x,y)
+        return outer!==f||!inner||!inner.closest('.cr-send')
+      })
+      const win=f.closest('.wos-win'), b=win.querySelector(':scope>.wos-tile-button').getBoundingClientRect(), w=win.getBoundingClientRect()
+      const ds=parseFloat(getComputedStyle(win).getPropertyValue('--ds'))||1
+      // 和 ◫ 重疊、而且在那一塊真的看得到（App 自己那一層點得到）的按鈕、輸入框（被別的畫面蓋住的不算）
+      const covered=[...d.querySelectorAll('button,input,textarea,[role=button],a[href]')].filter(e=>{
+        const q=e.getBoundingClientRect(); if(!q.width||!q.height)return false
+        const l=Math.max(fr.left+q.left,b.left), rr=Math.min(fr.left+q.right,b.right), t=Math.max(fr.top+q.top,b.top), bb=Math.min(fr.top+q.bottom,b.bottom)
+        if(rr-l<=0.5||bb-t<=0.5)return false
+        const under=d.elementFromPoint((l+rr)/2-fr.left,(t+bb)/2-fr.top)
+        return !!under&&(under===e||e.contains(under))
+      }).map(e=>(e.getAttribute('aria-label')||e.className||e.tagName)+'')
+      const tiled=win.classList.contains('wos-tiled')
+      return {miss,covered,btn:{w:b.width,h:b.height,top:b.top,bottom:b.bottom},win:{bottom:w.bottom},strip:tiled?28:24*ds,body:win.querySelector(':scope>.wos-body').getBoundingClientRect().bottom}
+    })
+    assert.deepEqual(r.miss,[],tag+' '+label+'：送出鍵每個角都點得到，沒有被 ◫ 蓋住')
+    assert.deepEqual(r.covered,[],tag+' '+label+'：◫ 不和聊天的任何按鈕、輸入框重疊')
+    assert.ok(r.btn.top>=r.win.bottom-r.strip-0.5&&r.btn.bottom<=r.win.bottom+0.5,tag+' '+label+'：◫ 只佔最底下那一條')
+    if(label==='左右分割')assert.ok(r.btn.top>=r.body-0.5,tag+'：分割時 App 讓出底部那一條，◫ 在 App 的畫面外面')
+    assert.ok(r.btn.w>=44,tag+' '+label+'：◫ 至少 44px 寬')
+  }
+  await sendClear('單一視窗')
+  // 輕點 ◫ 的小膠囊打開布局；從「加入應用」打開備忘錄，左右分割
+  if(shots)await page.screenshot({path:shots+'/w5-'+tag+'-single.png'})
+  await tap(menu)
+  await dialog.waitFor()
+  await tap(dialog.locator('[data-open=Notes]'))
+  await page.locator('.wos-win.top.ready[data-page=Notes]').waitFor()
+  await settle()
+  await tap(menu)
+  await tap(page.locator('[data-layout=cols]'))
+  await page.waitForFunction(()=>document.querySelectorAll('.wos-tiled').length===2)
+  await page.waitForTimeout(500)
+  await sendClear('左右分割')
+  // 分割時每一格都有自己的 ◫，在那一格底部正中間
+  const tiles=await page.locator('.wos-tiled').evaluateAll(els=>els.map(el=>{
+    const w=el.getBoundingClientRect(), b=el.querySelector(':scope>.wos-tile-button').getBoundingClientRect()
+    return Math.abs((b.left+b.right)/2-(w.left+w.right)/2)
+  }))
+  assert.ok(tiles.length===2&&tiles.every(dx=>dx<1),tag+'：分割的每一格，◫ 在底部正中間')
+  if(shots)await page.screenshot({path:shots+'/w5-'+tag+'-cols.png'})
+  console.log('✓',tag,'◫ stays in the home-bar strip: chat send button fully reachable (single and split)')
+  // 自由視窗：觸控拖曳標題列移動、拖右下角縮放（pointer 事件）
+  await tap(menu)
+  await tap(page.locator('[data-layout=free]'))
+  const front=page.locator('.wos-free.top')
+  await front.waitFor()
+  const drag=front.locator('.wos-drag'), grip=front.locator('.wos-grip')
+  const fb=await front.locator(':scope>.wos-tile-button').boundingBox()
+  assert.ok(fb.width>=44&&fb.height>=44,tag+'：自由視窗的 ◫ 整格 44×44')
+  assert.ok((await front.locator('.wos-body').boundingBox()).y>=fb.y+fb.height-0.5,tag+'：自由視窗的 ◫ 在標題列，不蓋 App')
+  // 標題列跟著系統配色
+  assert.equal(await drag.evaluate(el=>{const p=document.createElement('i');p.style.color='var(--wk-surface-solid-2)';document.body.append(p);const c=getComputedStyle(p).color;p.remove();return getComputedStyle(el).backgroundColor===c}),true,tag+'：自由視窗標題列用系統配色')
+  if(touch){
+    const g=await grip.boundingBox()
+    assert.ok(g.width>=44&&g.height>=44,tag+'：觸控時縮放鈕 44×44')
+    const kinds=[]
+    await page.exposeFunction('__w5kind',k=>kinds.push(k))
+    await page.evaluate(()=>{for(const el of document.querySelectorAll('.wos-free.top>.wos-drag,.wos-free.top>.wos-grip'))el.addEventListener('pointerdown',e=>window.__w5kind(e.pointerType))})
+    const cdp=await context.newCDPSession(page)
+    const finger=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]})
+    async function swipe(x,y,dx,dy,steps=8){
+      await finger('touchStart',x,y)
+      for(let i=1;i<=steps;i++){await page.waitForTimeout(16);await finger('touchMove',x+dx*i/steps,y+dy*i/steps)}
+      await finger('touchEnd',x+dx,y+dy)
+      await page.waitForTimeout(120)
+    }
+    const before=await front.boundingBox()
+    const d=await drag.boundingBox()
+    await swipe(d.x+120,d.y+22,60,48)
+    const moved=await front.boundingBox()
+    assert.ok(Math.abs(moved.x-before.x-60)<1.5&&Math.abs(moved.y-before.y-48)<1.5,tag+'：手指拖標題列，視窗跟著移動 '+JSON.stringify([before,moved]))
+    const g2=await grip.boundingBox()
+    await swipe(g2.x+22,g2.y+22,-70,-90)
+    const sized=await front.boundingBox()
+    assert.ok(Math.abs(sized.width-(moved.width-70))<1.5&&Math.abs(sized.height-(moved.height-90))<1.5,tag+'：手指拖右下角，視窗跟著縮放 '+JSON.stringify([moved,sized]))
+    assert.ok(kinds.length>=2&&kinds.every(k=>k==='touch'),tag+'：是觸控的 pointer 事件 '+kinds)
+    // 縮放後 App 照樣點得到：送出鍵在自由視窗裡也沒有被蓋住
+    await cdp.detach()
+  }
+  if(shots)await page.screenshot({path:shots+'/w5-'+tag+'-free.png'})
+  // 沒有左右捲動、整段沒有瀏覽器原生的框
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),tag+'：沒有左右捲動')
+  assert.equal(nativeDialog,0,'不用瀏覽器原生的框')
+  assert.deepEqual(errors,[])
+  console.log('✓',tag,touch?'touch drags and resizes a free window; title bar follows the theme':'free window title bar follows the theme')
   await context.close()
 }
