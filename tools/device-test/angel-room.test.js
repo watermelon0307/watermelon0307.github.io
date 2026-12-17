@@ -367,6 +367,8 @@ module.exports = async function (t) {
       awake: (a) => !(a && a.sleep === 'always'),
       bad: (s) => /不雅/.test(s), userText: (s) => String(s).replace(/https?:\/\/\S+/g, '（連結）'), me: () => ({ name: '小雨', call: '小雨' })
     });
+    D.allowed=()=>true;
+    A.setCfg(db,{soul:true});
     return { D, db, calls, asked, L };
   }
   const aiRows = (db, room) => db.all("SELECT * FROM an_room_msgs WHERE room = ? AND author <> 'me' AND kind = 'msg'", room);
@@ -701,6 +703,9 @@ module.exports = async function (t) {
       llm: () => L, bad: (s) => /不雅/.test(s), crisis: (s) => (/不想活/.test(s) ? 'self' : ''), userText: (s) => String(s),
       life: (id) => S.life[id] || { ok: true, items: [], mood: null }
     };
+    // 依作息開播除了直播開關，也需要公開生活類別的授權。
+    D.allowed=()=>true;
+    A.setCfg(db,{soul:true});
     return { D, db, calls, S, L, go: (min) => { now += min * 6e4; } };
   }
   const lives = (db) => db.all("SELECT * FROM an_rooms WHERE kind = 'live' ORDER BY created_at, id").map((r) => Object.assign(r, { c: JSON.parse(r.cfg) }));

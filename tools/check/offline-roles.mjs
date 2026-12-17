@@ -5,6 +5,11 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 
 const files=[
+  "os/Angel.html", "os/ncm-client.js", "os/angel/angel.css?v=20261217bkf",
+  "os/angel/an-core.js?v=20261217prof", "os/angel/an-feed.js?v=20261217vis", "os/angel/an-people.js?v=20261217prof",
+  "os/angel/an-club.js?v=20261217bkm", "os/angel/an-room.js?v=20261217af", "os/angel/an-fm.js?v=20261217sb2",
+  "os/angel/an-space.js?v=20261217vis", "os/angel/an-settings.js?v=20261217soul", "os/angel/an-main.js?v=20261217live",
+  'yw-angel.js','yw-angel-room.js',
   'yw-living-soul.js','yw-taphone.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js',
   'os/LifeFile.html','os/lifefile.css?v=20261217b','os/lifefile.js?v=20261217soul','os/skin/LifeFile.css',
   'os/TaPhone.html','os/ta-phone.css','os/ta-phone.js','os/skin/TaPhone.css',
@@ -65,8 +70,19 @@ export async function visit(page,build=null){
     assert.ok(await dream.evaluate(()=>!!window.YWDream?.exportData));
     assert.ok(await page.evaluate(()=>!!window.YWDream?.exportData));
   }
+  const social=await enter(page,'Angel.html');
+  await social.waitForFunction(()=>window.AN?.S?.cfg && typeof window.AN.openSettings==='function');
+  if (build) {
+    await social.evaluate(()=>AN.openSettings());
+    const sw=social.locator('button[data-k="soul"]');
+    assert.equal(await sw.getAttribute('aria-checked'),'false');
+    await sw.click();
+    await page.waitForFunction(()=>YWVecMemApp.db.getSetting('an:cfg',{}).soul===true);
+    await sw.click();
+    await page.waitForFunction(()=>YWVecMemApp.db.getSetting('an:cfg',{}).soul===false);
+  }
   const clock=await enter(page,'Clock.dc.html');
   await clock.waitForFunction(label=>!!window.WOS?.instance()?.state?.alarms?.some(x=>x.label===label && !x.on),label);
   await back(page);
-  return {roles:2,dream:true,alarms:alarms.length,files:hashes?Object.fromEntries(files.map((k,i)=>[k,hashes[i]])):{}};
+  return {roles:2,dream:true,angel:true,alarms:alarms.length,files:hashes?Object.fromEntries(files.map((k,i)=>[k,hashes[i]])):{}};
 }

@@ -68,6 +68,10 @@ node tools/relay-test/stream-reader.test.mjs # 首字等待、保活訊號、語
 node tools/relay-test/chat-burst.test.mjs # 重送「說完了」、不同資料庫、重疊批次、計時器與失敗復原
 ROOM_CASE=burst node tools/perf-test/chat-recovery.e2e.mjs # 手動連發、舊回執、封檔、刪除及兩次重開，核對等待數和操作按鈕
 PERF_ONLY=stream PERF_CPU=1 node tools/perf-test/perf.mjs # 在聊天室驗證斷線、逾時保留部分回覆、手動接續與過時寫入
+node tools/check/angel-sharing.test.mjs # ANGEL.NET 生活分享、輪替、安靜時段與遲到的模型回覆
+node tools/check/angel-sharing.e2e.mjs # 開啟與撤回授權、活動類別與心情隱藏
+node tools/check/angel-revoke.e2e.mjs # 生成期間停用再恢復，原請求不得發布
+node tools/check/angel-music-privacy.e2e.mjs # 電台歌單、手機隱私鎖、深夜故事與中斷
 node tools/check/living-soul.test.mjs # 活動選擇、心情與時間邊界
 node tools/check/living-soul.e2e.mjs # 不開聊天室補算 72 小時，取最近 24 小時，暫停後不補發
 SOUL_DESKTOP=1 node tools/check/living-soul.e2e.mjs # 桌面端經由生命檔案開啟角色手機

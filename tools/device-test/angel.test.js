@@ -48,6 +48,9 @@ module.exports = async function (t) {
       crisis: (s) => (/不想活/.test(s) ? 'self' : ''),
       userText: (s) => String(s).replace(/https?:\/\/\S+/g, '（連結）')
     };
+    // 原有的作息、生活動態測試使用已授權的虛構資料。預設關閉和撤回另有跨層測試。
+    D.allowed=()=>true;
+    A.setCfg(D.db,{soul:true});
     return D;
   }
   // 假模型：照 prompt 裡的格子回 JSON；可以指定每一格的內容

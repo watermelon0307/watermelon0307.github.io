@@ -13,7 +13,7 @@ const current='yw-shell-'+version;
 const ordinary='yw-pages-older';
 const notes='os/Notes.dc.html',world='os/WorldBook.html',album='os/Album.html',settings='os/Settings.dc.html';
 const connect='os/Connect.html', identity='os/Identity.html';
-const workspace='os/Workspace.html';
+const workspace='os/Workspace.html',angel='os/Angel.html';
 const music='os/OST.html';
 const audioFiles=[music,'os/ost-page.js','os/ost-page.css','os/skin/OST.css'];
 const shortcuts='os/Shortcuts.html';
@@ -38,12 +38,13 @@ const retained={
   shortcuts:[shortcuts],'shortcuts-shell':[shortcuts],'shortcuts-outage':[shortcuts],
   'shortcuts-style-outage':[shortcuts],'device-style-outage':[],'weather-outage':[weather],
   'weather-bottle-outage':[bottle[0]],'weather-home-outage':[],
+  angel:[angel],'angel-outage':[angel],'club-outage':[angel],
   workspace:[workspace],'workspace-shell':[workspace],'workspace-outage':[workspace],
   'workspace-style-outage':[workspace],'workspace-mood-outage':[workspace],'workspace-album-outage':[workspace],
   dream:[dream],'dream-outage':[dream],'dream-shell-outage':[],life:[life],phone:[phone],clock:[clock],'life-outage':[life],'phone-outage':[phone],'clock-outage':[clock],
   connect:[connect],identity:[identity],'connect-outage':[connect],'identity-outage':[identity],
   notes:[notes],'notes-shell':[notes],'notes-outage':[notes],
-  album:[album],settings:[settings],world:[world],combined:[notes,world,album,settings,connect,identity,life,phone,clock,dream,workspace,shortcuts,music],
+  album:[album],settings:[settings],world:[world],combined:[notes,world,album,settings,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel],
   abandoned:[notes,album],
   'album-outage':[album,world],'world-outage':[world,settings],'settings-outage':[settings,notes],
   'privacy-outage':[], 'device-outage':[notes], 'collector-outage':[],
@@ -52,6 +53,7 @@ const retained={
   'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
 };
 const outage={
+  'angel-outage':'os/angel/an-settings.js?v=20261217soul','club-outage':'os/angel/an-club.js?v=20261217bkm',
   'music-outage':'os/ost-page.js','music-style-outage':'os/skin/OST.css',
   'shortcuts-outage':'os/shortcuts-page.js','shortcuts-style-outage':'os/skin/Shortcuts.css',
   'device-style-outage':'os/skin/Device.css','weather-outage':weather,
@@ -70,7 +72,7 @@ const outage={
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js','ocr-outage':'os/ocr.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -222,7 +224,7 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     assert.equal(new Set(SHELL_LIST).size,SHELL_LIST.length);
     const listed=new Set(SHELL_LIST);
     const {APP_REOPEN,ALBUM_BUNDLE,WARM_LIST}=t.required;
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
     for(const path of Object.values(dynamic).flat()) {
@@ -257,7 +259,7 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
       assert.equal(WARM_LIST.includes(scope+path),path!==topics[0],path);
     }
     for(const rel of ALBUM_BUNDLE)assert.ok(!WARM_LIST.includes(scope+rel),'album stays on demand');
-    for(const bundle of APP_REOPEN.filter(b=>[connect,identity].includes(b[0]))){
+    for(const bundle of APP_REOPEN.filter(b=>[angel,connect,identity].includes(b[0]))){
       for(const path of bundle)assert.ok(!WARM_LIST.includes(scope+path),'no background preload for '+path);
     }
     for(const entry of [phone,clock,dream])assert.ok(!WARM_LIST.includes(scope+entry),'no background preload for '+entry);

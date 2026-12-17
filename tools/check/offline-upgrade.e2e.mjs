@@ -18,7 +18,7 @@ const startup=process.env.OFFLINE_STARTUP?await import('./offline-startup.mjs'):
 const startupFiles=startup?.setup(current);
 let release=old,offline=false,drop='',loaded=0;
 const versions=new Map();
-let chatRequests=null;
+let chatRequests=null, attempt=null;
 const complete=['index.html','index.app.js','yw-sqlite.wasm','warmth-os.js','os/Main.dc.html','os/Home.dc.html','os/bridge.js','os/adapters.js'];
 const message='週日去圖書館，記得帶書。';
 const draft='我會帶上讀書筆記。';
@@ -35,18 +35,26 @@ async function serve(req,res,path,type){
     res.writeHead(503).end('offline profile script');
     return true;
   }
-  if (path===drop) {res.writeHead(503).end('unavailable');return true;}
-  const source=release===old?previous:root;
+  if (path===drop) {
+    if(attempt?.file===path)attempt.hits++;
+    res.writeHead(503,{'cache-control':'no-store'}).end('unavailable');
+    return true;
+  }
+  // Chromium can check for a worker on navigation back from the offline app.
+  // Only offer the candidate worker during the chosen interruption. Otherwise
+  // one install could cross two failure cases and fetch both files successfully.
+  const version=(path==='sw.js' && drop && !attempt) ? old : release;
+  const source=version===old?previous:root;
   let body=await readFile(resolve(source,path));
-  if (startup && release===old) body=startup.oldVersion(path,body);
-  if (path==='sw.js' && release===old) body=Buffer.from(body.toString().replace(/const VERSION = "[^"]+"/,'const VERSION = "'+old+'"'));
+  if (startup && version===old) body=startup.oldVersion(path,body);
+  if (path==='sw.js' && version===old) body=Buffer.from(body.toString().replace(/const VERSION = "[^"]+"/,'const VERSION = "'+old+'"'));
   if (path==='index.html' && release===old) body=Buffer.from(body.toString().replace(/(<meta name="yw-build" content=")[^"]+/, '$1'+old));
   // Even a CI run with a single checkout needs two distinguishable bundles.
   if (path==='index.app.js') body=Buffer.concat([body,Buffer.from('\nwindow.offlineBundle='+JSON.stringify(release)+';\n')]);
   if(chatApps && path==='os/chat-tidy.js' && release===old)
     body=Buffer.concat([body,Buffer.from(chatApps.marker)]);
-  let tag=versions.get(release+path);
-  if (!tag){tag='"'+createHash('sha256').update(body).digest('hex')+'"';versions.set(release+path,tag);}
+  let tag=versions.get(version+path);
+  if (!tag){tag='"'+createHash('sha256').update(body).digest('hex')+'"';versions.set(version+path,tag);}
   const headers={'content-type':type,'cache-control':'no-cache','etag':tag};
   const unchanged=req.headers['if-none-match']===tag;
   if(chatRequests && req.method==='GET')chatRequests.push({name:path,status:unchanged?304:200,bytes:unchanged?0:body.length});
@@ -243,7 +251,7 @@ async function checkChat(expected) {
     }
     if (roleApps && expected===build) {
       report.roleApps=await roleApps.visit(page,build);
-      pass('斷網重開角色生命檔案、角色手機、夢境和時鐘，鬧鐘設定保持且程式檔案逐一符合新版');
+      pass('斷網重開角色生命檔案、角色手機、夢境、時鐘與 ANGEL.NET 分享設定，鬧鐘設定保持且程式檔案逐一符合新版');
     }
     if (expected===build) {
       // Both defer scripts are part of the index now. Check actual execution
@@ -426,6 +434,15 @@ async function checkPreloadAfterReconnection(){
 // already in flight, and require actual controller + versioned cache evidence
 // before accepting an update which finished before we could subscribe.
 async function update() {
+  assert.equal(attempt,null);
+  attempt={file:drop,hits:0};
+  try {
+    const state=await observeUpdate();
+    if(attempt.file)assert.ok(attempt.hits>0,'expected HTTP 503 for '+attempt.file);
+    return state;
+  } finally { attempt=null; }
+}
+async function observeUpdate() {
   return page.evaluate(async({build,old})=>{
     const registration=await navigator.serviceWorker.getRegistration();
     if(!registration)throw Error('Missing service worker registration');
@@ -607,7 +624,13 @@ try {
     assert.deepEqual(report.cloudInterrupted.previous.missing,[]);
     assert.equal((await shell(build)).files,0);
     await checkChat(old);
-    pass('雲端存檔模組 503 後仍能離線打開舊版，驗證原程式內容和訊息');
+    // Force the automatic navigation check between two fault injections.
+    await page.evaluate(async()=>{
+      const reg=await navigator.serviceWorker.getRegistration();
+      await reg.update();
+      if(reg.installing || reg.waiting)throw Error('unexpected update outside the test attempt');
+    });
+    pass('雲端存檔模組 503 後仍能離線打開舊版，重新連線檢查更新仍保留原版');
     await page.goto(base+'/check.html');
   }
   if(applications){
@@ -632,7 +655,7 @@ try {
     }
     if (roleApps) {
       report.roleInterrupted={};
-      for (const file of ['os/lifefile.js','os/ta-phone.js','os/clock3d.js','os/phone-agent.js','os/dream.js']) {
+      for (const file of ['os/lifefile.js','os/ta-phone.js','os/clock3d.js','os/phone-agent.js','os/dream.js','os/angel/an-settings.js']) {
         drop=file;
         const state=await update();
         report.roleInterrupted[file]={state,previous:await shell(old)};
@@ -651,7 +674,7 @@ try {
         assert.deepEqual(apps,[true,true,true,true]);
         report.previousAlarm=await page.evaluate(()=>window.YWPhoneAgent?.clock?.list()?.length);
         assert.equal(report.previousAlarm,1);
-        pass('五項角色與鬧鐘資源分別中斷後，舊版和原鬧鐘記錄均保留');
+        pass('六項角色、鬧鐘與社群資源分別中斷後，舊版和原鬧鐘記錄均保留');
       } finally {
         offline=false;
         await context.setOffline(false);

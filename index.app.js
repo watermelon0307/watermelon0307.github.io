@@ -33441,6 +33441,7 @@ function ywContactRole(e, id) {
 // 手動傳話、約好的提醒與叫醒電話不會進來，也不會被這裡的取消訊號中止。
 const ywContacting = new WeakMap();
 function ywReviewContacts(e, id) {
+  globalThis.YWAngel?.review?.(e.db,id);
   ywReviewRinging(e,id);
   for (const t of ywBackgroundWriters.get(e.db)?.values()||[]) if (!id || t.id===id) t.current();
   for (const [actor,t] of ywMomentWriters.get(e.db)||[]) if ((!id || actor===id) && !ywMomentAuthor(e,actor)) t.abort();
@@ -35294,7 +35295,7 @@ function sc(e, A, t, batchReview=false) {
   if (s || (t.name!==undefined && t.name!==i.name) || n.persona!==i.data.persona ||
     n.sandbox!==i.data.sandbox || (t.data && ["rel","blocked","blockedMe"].some(k=>Object.hasOwn(t.data,k)) &&
       ywRelOf(e,i).group!==ywRelOf(e,{data:n}).group)) ywGuestChanged(e,A);
-  if (!batchReview && (s || t.data && ["rel","blocked","blockedMe","proactiveOff","proactiveCallOff","proactiveDailyCap","activeness","autoOff","quietOff","emotion","sandbox","timezone","routine","occupation","persona","background","likes","district"].some(k=>Object.hasOwn(t.data,k)))) ywReviewContacts(e,A);
+  if (!batchReview && (s || t.data && ["rel","blocked","blockedMe","proactiveOff","proactiveCallOff","proactiveDailyCap","activeness","autoOff","quietOff","emotion","sandbox","privacyLock","timezone","routine","occupation","persona","background","likes","district"].some(k=>Object.hasOwn(t.data,k)))) ywReviewContacts(e,A);
   return s && hg(t.kind) && h7(e, A), (t.data?.activeness !== void 0 || t.data?.personality || s && hg(i.kind)) && ur(e, A), zA(e.db, A);
 }
 function CMA(e, A) {
@@ -47473,8 +47474,76 @@ function ywSocApp(e) {
    - 作息只讀已經排好的快取（BNA），不會為了這裡另外叫模型；關係來自 relations、官方角色關係表 wosLibRel、世界頻道好友。
    - 模型走 e.llm（tag angel），一次 tick 最多一次呼叫、每天有上限（使用者在設定裡調頻率、安靜時段，也能整個關掉）。
    - 舊版 ANGEL.NET（angel_*、/api/angel/*）不動；兩邊的資料都會進「匯出我的資料」。 */
+// ANGEL.NET 接受的「作息」只有固定類別。自訂行程可能包含人名、地址、私事或完整指令。
+// 不讀私人日記 / 對話，不把時間、地點、原文或生命數值送進限時動態、模型或直播。
+const ywAnActions = Object.freeze({
+  rest:"休息", eat:"用餐", work:"工作", study:"學習", create:"創作",
+  walk:"散步", watch_show:"看影片", go_out:"外出", browse:"上網", reflect:"整理思緒", chores:"家務"
+});
+function ywAnCategory(text, fallback="") {
+  const s=typeof text==="string" ? text.slice(0,120) : "";
+  // 保留依作息開直播使用的類別，不回傳比對到的字串或自訂標題。
+  if (/音樂|吉他|鋼琴|歌唱|唱歌|練團|樂團|作曲|練琴|練歌|錄音/.test(s)) return "音樂練習";
+  if (/閱讀|看書|讀書|寫作|小說|寫詩/.test(s)) return "閱讀與寫作";
+  if (/拍照|攝影|相機|底片|暗房/.test(s)) return "攝影";
+  if (/插畫|繪畫|畫畫|素描|手繪|上色/.test(s)) return "插畫創作";
+  if (/料理|烘焙|做飯|煮飯|下廚|做菜/.test(s)) return "料理";
+  if (/遊戲|電玩|桌遊/.test(s)) return "遊戲";
+  if (/觀星|天文|看星星/.test(s)) return "觀星";
+  if (/戲劇|劇場|戲曲|排戲/.test(s)) return "戲劇排練";
+  if (/咖啡|手沖/.test(s)) return "咖啡";
+  if (/散步|慢跑|健走/.test(s)) return "散步";
+  return Object.hasOwn(ywAnActions,fallback) ? ywAnActions[fallback] : null;
+}
+function ywAnPermit(e, a, kind) {
+  // 非玩家持有的虛擬居民沒有玩家的生活資料。一般發文也尊重全域暫停與主動聯繫設定。
+  if (!a?.active || !a.ai || ywPaused(e) || ywInitMode(e)==="none") return false;
+  if (!a.mine) return true;
+  const ch=ywMomentAuthor(e,a.id);
+  if (!ch) return false;
+  if (kind==="library") {
+    // 同意臨時查看手機不等於同意電台拿去做節目。
+    if (!globalThis.YWAngel?.cfg(e.db).library || ch.data?.privacyLock?.phone || ac(e,a.id,"phone").locked ||
+        ywAutoOff(ch,"music") || ywAutoOff(ch,"share")) return false;
+    if (pi(ch) && !QS("music",bg(e,ch,true,false).stage,true)) return false;
+  }
+  if (kind==="share" || kind==="post" || kind==="live_open") {
+    if (ywAutoOff(ch,"share") || !globalThis.YWAngel?.cfg(e.db).soul || !hc(ch)) return false;
+    if (pi(ch) && !QS("schedule",bg(e,ch,true,false).stage,true)) return false;
+  }
+  return true;
+}
+function ywAnShare(e,id) {
+  const a=e.db.get("SELECT id, ai, active, mine FROM an_accounts WHERE id=?",id);
+  if (!a?.mine || !ywAnPermit(e,a,"share") || e.db.get("SELECT 1 FROM an_blocks WHERE target=?",id)) return null;
+  const c=globalThis.YWAngel.cfg(e.db);
+  if (c.freq==="off" || globalThis.YWAngel.quietNow(c,e.now().getTime())) return null;
+  return zA(e.db,id);
+}
+function ywAnSchedule(e,id) {
+  const ch=ywAnShare(e,id);
+  if (!ch) return null;
+  const now=Fs(e.now(),ch.data.timezone), row=fg(BNA(e,id,now),now);
+  const action=k$(row?.activity,e.data.tuning.inner.life);
+  const live=ywNowSim(e,ch);
+  if (live?.action==="sleep" || action==="sleep") return null;
+  // 作息優先；沒有可公開的行程時，只採用有效模擬的固定動作名稱。
+  return ywAnCategory(row?.activity,action) || ywAnCategory("",live?.action);
+}
+function ywAnPublicLife(e,id,since) {
+  const ch=ywAnShare(e,id);
+  if (!ch) return {ok:false};
+  const life=ywAnLife(e,id,since);
+  if (!life.ok) return life;
+  // 足跡的作品標題也可能是自由輸入。過濾到類別後才交給自動摘要。
+  const items=life.items.map(x=>({ ...x, title:x.kind==="artifact" ? "完成作品" :
+    ywAnCategory(x.title,k$(x.title,e.data.tuning.inner.life)) })).filter(x=>x.title);
+  const tone=items.length && life.mood ? ywSoulView(e,ch) : null;
+  return {ok:true, items, mood:tone?.status==="running" ? tone.state?.label ?? null : null};
+}
 function ywAnD(e) {
   ywSocDb(e);
+  const owner=ywSessionOwner(), epoch=Go(e);
   return {
     db: e.db,
     now: () => e.now().getTime(),
@@ -47493,14 +47562,10 @@ function ywAnD(e) {
     }),
     me: () => ywSocMeInfo(e),
     awake: (a, t) => ywSocAwake(a, t),
-    schedule: async (id) => {
-      try {
-        const t = Mg(e, id), i = fg(BNA(e, id, t), t);
-        return i ? `${i.activity}${i.place ? `（${i.place}）` : ""}` : null;
-      } catch {
-        return null;
-      }
-    },
+    current: () => epoch===Go(e) && owner===ywSessionOwner() && ywBurstCurrent(e),
+    canGenerate: () => !ywPaused(e),
+    allowed: (a,kind) => ywAnPermit(e,a,kind),
+    schedule: (id) => ywAnSchedule(e,id),
     rels: () => {
       const out = e.db.all("SELECT a, b, description FROM relations").map((r) => ({ a: r.a, b: r.b, desc: r.description })), has = new Set(out.map((r) => `${r.a}|${r.b}`));
       for (const [s, a, r, g] of wosLibRel) has.has(`${s}|${a}`) || out.push({ a: s, b: a, desc: r }), has.has(`${a}|${s}`) || out.push({ a, b: s, desc: g });
@@ -47521,8 +47586,8 @@ function ywAnD(e) {
     userText: (t) => ywSocUserTxt(t, 120),
     // 舊版 ANGEL.NET「我的主頁」的帳號名稱和簡介（設定 angel:me，只讀）：我的空間在你按「從舊版帶入」時才用
     legacy: () => e.db.getSetting("angel:me", null),
-    // 生活動態（N9）：這位角色今天（since 之後）生活模擬寫的足跡標題＋心情，只讀（ywAnLife）
-    life: (id, since) => ywAnLife(e, id, since)
+    // 社群只收已授權的活動類別，不傳原始足跡標題。
+    life: (id, since) => ywAnPublicLife(e, id, since)
   };
 }
 /* N9（2026-12-17）：ANGEL.NET 的「依資料整理」生活動態（yw-angel.js 的 lifePosts）要的資料。只讀：不叫模型、不補算生活、不寫資料庫。
@@ -47540,7 +47605,7 @@ function ywAnLife(e, id, since) {
   if (ywPaused(e)) return { ok: false, why: "paused" };
   if (!ywInitOf(e, ch).ok) return { ok: false, why: "off" };
   if (!ywRelOf(e, ch).proactive) return { ok: false, why: "rel" };
-  if (ch.data?.autoOff?.share) return { ok: false, why: "share" };
+  if (ch.data?.autoOff?.share || ch.data?.autoOff?.moments) return { ok: false, why: "share" };
   const now = e.now().getTime(), from = Number.isFinite(since) ? since : now, hid = new Set(ywLifeHidden(e, id).map((x) => x.id));
   const pre = { life: `fp_life_${id}_`, artifact: `fp_art_${id}_` };
   const items = e.db.all("SELECT id, kind, title, created_at FROM footprints WHERE created_at >= ? AND created_at <= ? AND character_id = ? AND kind IN ('life', 'artifact') AND src = 'ai' ORDER BY created_at, id LIMIT 40", from, now, id)
@@ -47548,7 +47613,7 @@ function ywAnLife(e, id, since) {
     .slice(0, ywAnLifeMax).map((r) => ({ id: String(r.id), kind: r.kind, title: String(r.title), at: Number(r.created_at) }));
   let mood = null;
   try {
-    const m = mc(e, id), l = m && m.state && m.state.label;
+    const m = ch.data?.emotion?.showMood === false || ch.data?.emotion?.off ? null : mc(e, id), l = m && m.state && m.state.label;
     mood = ywAnLifeMoods.includes(l) ? l : null;
   } catch {
     mood = null;
@@ -47724,6 +47789,8 @@ function ywAnLiveLlm(A, id) {
    - phone：TA 手機今天的歌單，只收模型真的寫成的（src 'ai'；沒接上 AI 時的範本不算）
    真的放之前，畫面會用網易雲找這首歌；找不到就照實說，不換別首。 */
 function ywAnFmSongs(A, id) {
+  const a=A.db.get("SELECT id,mine,active,ai FROM an_accounts WHERE id=?",id);
+  if (!a?.mine || !ywAnPermit(A,a,"library") || A.db.get("SELECT 1 FROM an_blocks WHERE target=?",id)) return [];
   const out = [];
   try {
     const cv = A.db.get("SELECT settings FROM conversations WHERE type = 'direct' AND members = ?", JSON.stringify([id])), cs = cv ? st(cv.settings, {}) || {} : {};
@@ -47732,7 +47799,7 @@ function ywAnFmSongs(A, id) {
     /* 略過 */
   }
   try {
-    const d = ywTpDay(A, id, Ye(A.now()));
+    const d = ywTpDay(A, id, Ye(Mg(A,id)));
     if (d && d.src === "ai") (Array.isArray(d.playlist) ? d.playlist : []).forEach((s) => s && typeof s.title == "string" && s.title.trim() && out.push({ title: s.title.trim().slice(0, 60), artist: typeof s.artist == "string" ? s.artist.slice(0, 40) : "", from: "phone" }));
   } catch {
     /* 略過 */

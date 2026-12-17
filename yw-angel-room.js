@@ -436,13 +436,48 @@
     }).sort(function (x, y) { return x.last - y.last || y.fam - x.fam; }).slice(0, LIVE.speakers);
     return { host: host, hostRaw: ha, aud: aud };
   }
+  // 只有使用者明確允許的主持人資料才可用作公開節目的素材。
+  // 關閉分享後依然可以用手動加入的歌和電台主題播節目。
+  function sourceOK(D, id, key) {
+    if (!id || id==='me' || !D.allowed || !L().current(D)) return false;
+    const c=core().cfg(D.db);
+    if (c[key]!==true || c.freq==='off' || core().quietNow(c,D.now()) || L().blocks(D.db)[id]) return false;
+    const a=account(D.db,id);
+    try { return !!(a?.active && a.ai && a.mine && D.allowed(a,key==='soul'?'share':'library')===true); }
+    catch (_) { return false; }
+  }
+  async function roomRequest(D, r, options, run) {
+    if (!L().current(D) || options?.signal?.aborted) return { made:0, why:'cancelled' };
+    const db=D.db, o=options||{}, controller=new AbortController();
+    const shares=sourceOK(D,r.host,'soul');
+    const songs=run===fmAir0 && sourceOK(D,r.host,'library');
+    const valid=()=>{
+      if (controller.signal.aborted || !L().current(D)) return false;
+      const c=core().cfg(db);
+      return c.ai && c.freq!=='off' && !core().quietNow(c,D.now()) &&
+        (!shares || sourceOK(D,r.host,'soul')) && (!songs || sourceOK(D,r.host,'library'));
+    };
+    const cancel=()=>controller.abort();
+    const off=L().watch(db,{valid,cancel});
+    o.signal?.addEventListener('abort',cancel,{once:true});
+    try { return await run(D,r,{...o,signal:controller.signal,valid}); }
+    finally { off(); o.signal?.removeEventListener('abort',cancel); }
+  }
+  function roomCancelled(D,r,out,now) {
+    if (!L().current(D)) return { made:0, why:'cancelled' };
+    const c=core().cfg(D.db);
+    const why=c.freq==='off' ? (pausedAll(D.db)?'paused-all':'paused') : !c.ai ? 'ai-off' :
+      core().quietNow(c,now) ? 'quiet' : 'cancelled';
+    return out(D,r,{why,vars:c.quiet},null,now);
+  }
   async function hostFacts(D, a, now) {   // 主持人的事實：只讀已經有的資料（作息快取、近兩天的事件、最近一天自己的貼文）
     var db = D.db, f = [], sch = null;
-    try { sch = D.schedule ? await D.schedule(a.id) : null; } catch (e) { sch = null; }
-    if (sch) f.push('作息：' + clip(sch, 40));
-    var ev = db.get("SELECT title, body FROM an_events WHERE spread <> 2 AND created_at >= ? AND instr(actors, ?) > 0 ORDER BY created_at DESC LIMIT 1", now - 2 * 864e5, '"' + a.id + '"');
+    try { sch = D.schedule && sourceOK(D,a.id,'soul') ? await D.schedule(a.id) : null; } catch (e) { sch = null; }
+    if (!L().current(D)) return f;
+    if (sch && sourceOK(D,a.id,'soul')) f.push('作息：' + clip(sch, 40));
+    var ev = db.get("SELECT title, body FROM an_events WHERE spread <> 2 AND community IS NULL AND created_at >= ? AND instr(actors, ?) > 0 ORDER BY created_at DESC LIMIT 1", now - 2 * 864e5, '"' + a.id + '"');
     if (ev) f.push('最近的事：' + clip(ev.title + (ev.body ? '，' + ev.body : ''), 50));
-    var p = db.get("SELECT text FROM an_posts WHERE author = ? AND gen = 'ai' AND kind IN ('post','quote') AND deleted = 0 AND created_at >= ? ORDER BY created_at DESC LIMIT 1", a.id, now - 864e5);
+    var p = db.get("SELECT text FROM an_posts WHERE author = ? AND gen = 'ai' AND vis = 'public' AND community IS NULL AND kind IN ('post','quote') AND deleted = 0 AND created_at >= ? ORDER BY created_at DESC LIMIT 1", a.id, now - 864e5);
     if (p) f.push('最近的貼文：' + clip(p.text, 50));
     return f;
   }
@@ -579,7 +614,7 @@
     if (r.state !== 'open') return err('這場直播已經結束了', 409);
     if (liveBusy && liveBusy.has(r.id)) return liveOut(D, r, { why: 'busy', wait: LIVE.gap }, null, D.now());
     if (liveBusy) liveBusy.add(r.id);
-    try { return await liveStep0(D, r, o || {}); } finally { if (liveBusy) liveBusy.delete(r.id); }
+    try { return await roomRequest(D, r, o, liveStep0); } finally { if (liveBusy) liveBusy.delete(r.id); }
   }
   async function liveStep0(D, r, o) {
     var by = o.by === 'reply' ? 'reply' : 'auto', db = D.db, now = D.now();
@@ -603,6 +638,7 @@
     if (by === 'reply' && !replier) return liveOut(D, r, { why: r.host !== 'me' && !sp.host ? (!sp.hostRaw || !sp.hostRaw.active ? 'host-gone' : 'host-asleep') : 'nobody' }, null, now);
     if (!sp.host && !sp.aud.length) return liveOut(D, r, { why: 'nobody' }, null, now);
     var x = { mode: by, room: r, topic: cfgOf(r).topic, host: sp.host, hostRaw: sp.hostRaw, aud: sp.aud, replier: replier, facts: sp.host ? await hostFacts(D, sp.host.a, now) : [], chat: recentChat(D, r), said: said ? clip(D.userText ? D.userText(said.text) : said.text, 100) : '' };
+    if (!o.valid()) return roomCancelled(D,r,liveOut,D.now());
     var system = livePrompt(D, x);
     // 次數在呼叫前記下（這一場、今天），沒寫成也算；自動段落記下時間（pace 用）
     var l0 = liveOf(cfgOf(r)), d0 = liveDay(db, now);
@@ -624,7 +660,7 @@
     }
     var aborted = (ctl && ctl.signal.aborted) || (o.signal && o.signal.aborted);
     now = D.now();
-    if (aborted && !late) return liveOut(D, r, { why: 'cancelled' }, { route: m.route || null }, now);   // 你離開了：不記失敗原因
+    if (!o.valid() || (aborted && !late)) return roomCancelled(D,r,liveOut,now);   // 你離開了：不記失敗原因
     if (late) er = Object.assign(new Error('等了 ' + Math.round((o.timeout || LIVE.timeout) / 1000) + ' 秒，模型都沒有回應'), { name: 'TimeoutError', ywWhy: 'timeout' });
     else if (!er && !String(raw || '').trim()) er = Object.assign(new Error('模型回了空的內容'), { ywWhy: 'empty' });
     var fp = core()._, fail = er ? fp.failOf(er, m.llm, now) : null, got = fail ? null : liveAccept(D, raw, x);
@@ -675,6 +711,7 @@
     }
     if (!any) return err('每天的上限要是 0～' + LIVE.dayMax + ' 的整數（0＝直播間的 AI 帳號不說話）');
     db.setSetting(LIVE_KEY.cfg, cur);
+    if (!cur.auto.on || !cur.dayCap) core().review?.(db,null,'live_open');
     if (was && !cur.auto.on) autoSweep(D);   // 停用：還沒人進來過的依作息直播一起結束（排著的不再開、重開後也不補）
     return liveCfgView(D);
   }
@@ -695,7 +732,7 @@
   var AUTO = { capDef: 1, capMax: 3, gap: 3 * 36e5, idle: 2 * 36e5 };
   var AUTO_TOPIC = { music: '音樂', art: '插畫與設計', food: '料理', games: '遊戲', stars: '觀星', photo: '攝影', books: '閱讀與寫作', stage: '戲劇', coffee: '咖啡' };
   var AUTO_WHY = {
-    off: '「角色依作息自己開播」關著', paused: 'ANGEL.NET 的生成暫停中', 'paused-all': '所有自主活動暫停中', 'ai-off': 'ANGEL.NET 的模型關著',
+    private: '「公開角色的生活近況」關閉中', off: '「角色依作息自己開播」關著', paused: 'ANGEL.NET 的生成暫停中', 'paused-all': '所有自主活動暫停中', 'ai-off': 'ANGEL.NET 的模型關著',
     quiet: '現在是安靜時段', 'live-off': '直播每天的生成次數設成 0', 'day-cap': '今天直播的生成用完了', cap: '今天依作息開播的場數到了',
     open: '還有一場依作息開的直播開著', gap: '兩場之間至少隔 3 小時', full: '同時開著的房間已經滿了'
   };
@@ -708,6 +745,7 @@
     var db = D.db, n = core(), c = n.cfg(db), d = liveDay(db, now);
     if (!lc.auto.on) return 'off';
     if (pausedAll(db)) return 'paused-all';
+    if (!c.soul || typeof D.allowed!=='function') return 'private';
     if (c.freq === 'off') return 'paused';
     if (!c.ai) return 'ai-off';
     if (n.quietNow(c, now)) return 'quiet';
@@ -726,7 +764,7 @@
   }
   // 依作息開的直播該結束的：你從沒進來過，而且開了 AUTO.idle、開關關了、或暫停中。回這次結束了幾場。只動依作息開的房間。
   function autoSweep(D) {
-    var db = D.db, now = D.now(), lc = liveCfg(db), c = core().cfg(db), stop = !lc.auto.on ? 'off' : pausedAll(db) || c.freq === 'off' ? 'paused' : '', n = 0;
+    var db = D.db, now = D.now(), lc = liveCfg(db), c = core().cfg(db), stop = !lc.auto.on ? 'off' : pausedAll(db) || c.freq === 'off' ? 'paused' : !c.soul ? 'private' : '', n = 0;
     db.all("SELECT * FROM an_rooms WHERE kind = 'live' AND state = 'open' AND deleted_at IS NULL ORDER BY created_at LIMIT 40").forEach(function (r) {
       var rc = cfgOf(r);
       if (!rc.auto || rc.auto.seen) return;
@@ -890,7 +928,7 @@
     };
     fmOf(cfgOf(r)).picks.forEach(function (p) { add(p, 'pick'); });
     var more = [];
-    try { more = r.host !== 'me' && D.songsFor ? D.songsFor(r.host) || [] : []; } catch (e) { more = []; }
+    try { more = D.songsFor && sourceOK(D,r.host,'library') ? D.songsFor(r.host) || [] : []; } catch (e) { more = []; }
     more.forEach(function (s) { if (s && FM_FROM[s.from] && s.from !== 'pick') add(s, s.from); });
     return out;
   }
@@ -982,7 +1020,7 @@
     if (!r || r.error) return r;
     if (fmBusy && fmBusy.has(r.id)) return fmOut(D, r, { why: 'busy' }, null, D.now());
     if (fmBusy) fmBusy.add(r.id);
-    try { return await fmAir0(D, r, o || {}); } finally { if (fmBusy) fmBusy.delete(r.id); }
+    try { return await roomRequest(D, r, o, fmAir0); } finally { if (fmBusy) fmBusy.delete(r.id); }
   }
   async function fmAir0(D, r, o) {
     var db = D.db, now = D.now(), g = fmGate(D, r, o, now);
@@ -992,6 +1030,7 @@
     var m = modelOf(D, r);
     if (!m.llm) return fmOut(D, r, { why: m.why }, { route: m.route || null }, now);
     var host = account(db, r.host), x = { room: r, topic: cfgOf(r).topic, host: host, cands: fmCands(D, r), ask: ask0 ? clip(D.userText ? D.userText(ask0) : ask0, FM.ask) : '', facts: await hostFacts(D, host, now) };
+    if (!o.valid()) return roomCancelled(D,r,fmOut,D.now());
     var system = fmPrompt(D, x), f0 = fmOf(cfgOf(r)), d0 = fmDay(db, now);
     putFm(db, r.id, { calls: f0.calls + 1, lastAt: now });   // 次數在呼叫前記下：沒寫成也算一次（和直播一樣）
     db.setSetting(FM_KEY.st, { day: d0.day, calls: d0.calls + 1 });
@@ -1011,7 +1050,7 @@
     }
     var aborted = (ctl && ctl.signal.aborted) || (o.signal && o.signal.aborted);
     now = D.now();
-    if (aborted && !late) return fmOut(D, r, { why: 'cancelled' }, { route: m.route || null }, now);   // 你離開了：不記失敗原因
+    if (!o.valid() || (aborted && !late)) return roomCancelled(D,r,fmOut,now);   // 你離開了：不記失敗原因
     if (late) er = Object.assign(new Error('等了 ' + Math.round((o.timeout || FM.timeout) / 1000) + ' 秒，模型都沒有回應'), { name: 'TimeoutError', ywWhy: 'timeout' });
     else if (!er && !String(raw || '').trim()) er = Object.assign(new Error('模型回了空的內容'), { ywWhy: 'empty' });
     var fail = er ? core()._.failOf(er, m.llm, now) : null, got = fail ? null : fmAccept(D, raw, x);
@@ -1186,7 +1225,7 @@
     if (!r || r.error) return r;
     if (fmBusy && fmBusy.has(r.id)) return storyOut(D, r, { why: 'busy' }, null, D.now());
     if (fmBusy) fmBusy.add(r.id);
-    try { return await story0(D, r, o || {}); } finally { if (fmBusy) fmBusy.delete(r.id); }
+    try { return await roomRequest(D, r, o, story0); } finally { if (fmBusy) fmBusy.delete(r.id); }
   }
   async function story0(D, r, o) {
     var db = D.db, now = D.now(), g = fmGate(D, r, o, now);
@@ -1196,6 +1235,7 @@
     var m = modelOf(D, r);
     if (!m.llm) return storyOut(D, r, { why: m.why }, { route: m.route || null }, now);
     var host = account(db, r.host), x = { room: r, host: host, len: len, theme: th0 ? clip(D.userText ? D.userText(th0) : th0, STORY.theme) : '', facts: await hostFacts(D, host, now) };
+    if (!o.valid()) return roomCancelled(D,r,storyOut,D.now());
     var system = storyPrompt(D, x), f0 = fmOf(cfgOf(r)), d0 = fmDay(db, now);
     putFm(db, r.id, { calls: f0.calls + 1, lastAt: now });   // 次數在呼叫前記下：沒寫成也算一次（和電台一樣）
     db.setSetting(FM_KEY.st, { day: d0.day, calls: d0.calls + 1 });
@@ -1215,7 +1255,7 @@
     }
     var aborted = (ctl && ctl.signal.aborted) || (o.signal && o.signal.aborted);
     now = D.now();
-    if (aborted && !late) return storyOut(D, r, { why: 'cancelled' }, { route: m.route || null }, now);   // 你離開了（或睡眠定時到了）：不存、不記失敗
+    if (!o.valid() || (aborted && !late)) return roomCancelled(D,r,storyOut,now);   // 你離開了（或睡眠定時到了）：不存、不記失敗
     if (late) er = Object.assign(new Error('等了 ' + Math.round(wait / 1000) + ' 秒，模型都沒有回應'), { name: 'TimeoutError', ywWhy: 'timeout' });
     else if (!er && !String(raw || '').trim()) er = Object.assign(new Error('模型回了空的內容'), { ywWhy: 'empty' });
     var fail = er ? core()._.failOf(er, m.llm, now) : null, got = fail ? null : storyAccept(D, raw, x);

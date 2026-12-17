@@ -124,7 +124,7 @@
         '<div class="an-field"><label for="an-fm-t">電台名稱</label><input id="an-fm-t" maxlength="' + LIM.title + '" autocomplete="off" placeholder="例如：深夜暗房電台"><span class="an-count" data-tc aria-live="polite"></span></div>' +
         '<div class="an-field"><label for="an-fm-p">主題（選填）</label><input id="an-fm-p" maxlength="' + LIM.topic + '" autocomplete="off" placeholder="這個電台聊什麼"><div class="an-chips an-lv-chips" data-chips></div></div>' +
         '<div class="an-card an-lv-capnote"><p>電台名稱和主題會交給模型，讓主持人照著寫節目（AI 生成）。</p><p class="an-hint">每一集用 1 次模型' +
-        (left != null ? (cfg.dayCap ? '；今天還能做 ' + left + ' 集' : '；電台每天的上限現在是 0，做不了新節目') : '') + '。放的歌只從你加進歌單的網易雲歌曲、你和 TA 一起聽過的、TA 手機今天的歌單裡挑。</p></div>' +
+        (left != null ? (cfg.dayCap ? '；今天還能做 ' + left + ' 集' : '；電台每天的上限現在是 0，做不了新節目') : '') + '。預設只播放你加入歌單的曲目。另行開啟「允許 ANGEL FM 使用角色歌單」才會從「一起聽」與 TA 手機歌單挑歌。</p></div>' +
         '<p class="an-sp-err" data-err role="alert" hidden></p>' +
         '<div class="an-btns"><button type="button" class="an-btn wide an-lv-b" data-go>開電台</button></div>';
       var t = box.querySelector('#an-fm-t'), p = box.querySelector('#an-fm-p'), errEl = box.querySelector('[data-err]');

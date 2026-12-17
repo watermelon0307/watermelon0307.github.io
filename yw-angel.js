@@ -215,6 +215,8 @@
       quiet: { on: q.on === true, from: mins(q.from) != null ? q.from : DEF_CFG.quiet.from, to: mins(q.to) != null ? q.to : DEF_CFG.quiet.to },
       vis: /^(public|friends|private)$/.test(c.vis) ? c.vis : DEF_CFG.vis,
       ai: c.ai !== false,
+      soul: c.soul === true,
+      library: c.library === true,
       ctx: c.ctx !== false
     };
   }
@@ -226,12 +228,15 @@
     if (/^(public|friends|private)$/.test(p.vis)) n.vis = p.vis;
     if (typeof p.ai === 'boolean') n.ai = p.ai;
     if (typeof p.ctx === 'boolean') n.ctx = p.ctx;
+    if (typeof p.soul === 'boolean') n.soul = p.soul;
+    if (typeof p.library === 'boolean') n.library = p.library;
     if (p.quiet && typeof p.quiet === 'object') {
       if (typeof p.quiet.on === 'boolean') n.quiet.on = p.quiet.on;
       if (mins(p.quiet.from) != null) n.quiet.from = p.quiet.from;
       if (mins(p.quiet.to) != null) n.quiet.to = p.quiet.to;
     }
     db.setSetting(K.cfg, n);
+    review(db);
     return n;
   }
   function quietNow(c, t) { return !!(c.quiet && c.quiet.on && inWindow(t, c.quiet.from, c.quiet.to)); }
@@ -578,6 +583,7 @@
       cur.forEach(function (a) { if (a !== ME && act.has(a) && o.members.indexOf(a) < 0) { db.run('DELETE FROM an_members WHERE community = ? AND account = ?', id, a); leftClub(evtCols(migrate(db)), id, a); removed++; } });
       o.members.forEach(function (a) { if (cur.indexOf(a) < 0) { db.run("INSERT INTO an_members(community, account, how, created_at) VALUES(?,?,'invite',?)", id, a, now); added++; } });
     }
+    review(db);
     return { id: id, name: o.name, added: added, removed: removed };
   }
   function archiveClub(D, id, on) {
@@ -590,6 +596,7 @@
     if (!on && db.get("SELECT id FROM an_communities WHERE owner = 'me' AND archived_at IS NULL AND name = ? AND id <> ?", c.name, id))
       return { error: '你已經有一個開著的社團也叫「' + c.name + '」：先把那一個改名或封存', status: 409 };
     db.run('UPDATE an_communities SET archived_at = ? WHERE id = ?', on ? D.now() : null, id);
+    review(db);
     return { id: id, archived: !!on };
   }
 
@@ -713,6 +720,7 @@
     if (Number(e.starts_at) === s.at) return { id: id, ver: cur, startsAt: s.at, same: true };
     db.run('UPDATE an_events SET starts_at = ?, ver = ? WHERE id = ?', s.at, cur + 1, id);
     putRsvp(db, id, ME, { told: cur + 1 }, now);   // 改的人是你：你自己不用再收一次通知
+    review(db);
     log(D, ME, 'event_time', id, '第 ' + (cur + 1) + ' 版：' + whenText(s.at));
     return { id: id, ver: cur + 1, startsAt: s.at, was: e.starts_at == null ? null : Number(e.starts_at) };
   }
@@ -786,6 +794,7 @@
       db.run('INSERT INTO an_blocks(target, kind, created_at) VALUES(?,?,?) ON CONFLICT(target) DO UPDATE SET kind = excluded.kind', target, kind, D.now());
       if (kind === 'block') { putTie(D, ME, target, { follow: 0 }, 'block'); if (tie(db, target, ME)) putTie(D, target, ME, { follow: 0 }, 'block'); }
     } else return null;
+    review(db,target);
     return { target: target, kind: kind };
   }
   function follow(D, target, on) {
@@ -1589,18 +1598,74 @@
     });
     return out;
   }
-  async function scheduleFacts(D, acc, now, c) {   // 作息 → 限時動態（依資料整理）；也給模型當發文的事實
+  // 每個資料庫只容許一批背景生成。先停再開也不能讓上一批落地。
+  // 模型請求含多位角色，撤回任何一位的授權就放棄那次請求。
+  const pending = new WeakMap();
+  function watch(db,job) {
+    let jobs=pending.get(db);
+    if (!jobs) pending.set(db,jobs=new Set());
+    jobs.add(job);
+    return ()=>{
+      jobs.delete(job);
+      if (!jobs.size) pending.delete(db);
+    };
+  }
+  function review(db, id, stopKind) {
+    for(const job of pending.get(db)||[]) {
+      try { if (job.kinds?.has(stopKind) || !job.valid(id)) job.cancel(); } catch (_) { job.cancel(); }
+    }
+  }
+  function current(D) {
+    try { return !D.current || D.current() === true; } catch (_) { return false; }
+  }
+  function activeNow(D,c) {
+    return current(D) && (!D.canGenerate || D.canGenerate()===true) && c.freq!=='off' && !quietNow(c,D.now());
+  }
+  function allowed(D, a, kind) {
+    // 混用舊版的資料轉接器時也不接受原始作息或生活標題。
+    const sharing = kind==='share' || kind==='post' || kind==='live_open';
+    if (sharing && (typeof D.allowed!=='function' || !cfg(D.db).soul)) return false;
+    try { return !!(a && a.active && a.ai && (!D.allowed || D.allowed(a,kind)===true)); }
+    catch (_) { return false; }
+  }
+  function eligible(D, slot) {
+    const db=D.db, now=D.now(), denied=blocks(db);
+    const post=slot.post ? db.get('SELECT * FROM an_posts WHERE id = ?',slot.post) : null;
+    if (slot.post && (!post || denied[post.author])) return false;
+    if (slot.event && !db.get('SELECT 1 FROM an_events WHERE id=? AND ver=? AND starts_at>? AND spread<>2',slot.event,slot.ver,now)) return false;
+    const cm = slot.community || post?.community;
+    if (cm && !db.get('SELECT 1 FROM an_communities WHERE id=? AND archived_at IS NULL',cm)) return false;
+    return slot.who.every(id=>{
+      if (denied[id] || (cm && !isMember(db,cm,id)) || (post && !seenBy(db,post,id,now))) return false;
+      const a=db.get('SELECT id,active,mine,ai,habit FROM an_accounts WHERE id=?',id);
+      if (!allowed(D,a,slot.kind)) return false;
+      const {sleep}=J(a.habit,{});
+      return !sleep || !D.awake || D.awake({sleep},now);
+    });
+  }
+  // 每輪最多讀 12 位角色的近況。下輪從上一位之後繼續，避免只輪到名單最前方的人。
+  function sliceMine(acc,s) {
+    const mine=Array.from(acc.values()).filter(a=>a.mine && a.active && a.ai);
+    const start=mine.length ? (mine.findIndex(a=>a.id===s.lastActor)+1)%mine.length : 0;
+    const page=mine.slice(start,start+12);
+    if (start && page.length<12) page.push(...mine.slice(0,Math.min(start,12-page.length)));
+    if (page.length) s.lastActor=page.at(-1).id;
+    return page;
+  }
+  async function scheduleFacts(D, mine, now, signal) {   // 作息 → 限時動態（依資料整理）；也給模型當發文的事實
     var out = [];
-    var mine = []; acc.forEach(function (a) { if (a.mine && a.active) mine.push(a); });
-    for (var i = 0; i < mine.length && i < 12; i++) {
+    for (var i = 0; i < mine.length; i++) {
+      if (signal?.aborted || !current(D)) break;
       var a = mine[i], h = J(a.habit, {});
+      if (blocks(D.db)[a.id] || !allowed(D,a,'share')) continue;
       if (h.sleep && D.awake && !D.awake({ sleep: h.sleep }, now)) continue;
       var act = null;
       try { act = await D.schedule(a.id); } catch (e) { act = null; }
-      if (!act) continue;
+      if (signal?.aborted || !current(D) || !activeNow(D,cfg(D.db))) break;
+      if (!act || blocks(D.db)[a.id] || !allowed(D,a,'share')) continue;
       act = clip(act, 40);
+      if (!act || D.bad?.(act) || D.crisis?.(act)) continue;
       out.push({ id: a.id, act: act });
-      if (c.freq === 'off') continue;
       if (act !== h.lastAct && now - lastPostAt(D.db, a.id, ['story']) >= STORY_GAP) {
         D.db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, expires_at, created_at) VALUES(?,?,'story',?,'sys',?,'public',?,?)", D.id('ap_'), a.id, '現在：' + act,
           JSON.stringify({ src: 'schedule', facts: [a.name + '的作息'] }), now + STORY_TTL, now);
@@ -1611,7 +1676,7 @@
     return out;
   }
   // ---------- 生活動態（N9）：今天的生活足跡＋心情 → 一則「依資料整理」的動態（gen 'sys'，不叫模型、不計費） ----------
-  // 資料只來自 D.life(id, since)（index.app.js 的 ywAnLife）：生活模擬今天寫成的生活／作品足跡「標題」（src ai）和情緒引擎的心情 label。
+  // D.life(id, since)（index.app.js 的 ywAnPublicLife）只給已獲准的生活與作品類別及允許顯示的心情。
   // 那邊已經擋掉：一鍵暫停、「誰可以主動找你」不讓 TA 主動、拉黑／限制主動、關了「分享生活」、你按過「這段不對」的足跡；
   // 內文、聊天、記憶一個字都不讀，所以私聊說過的話不會出現在公開動態。這裡再擋：ANGEL.NET 的封鎖／靜音、睡著、停用的帳號、
   // 過濾不過的字（D.bad）、很難受的字（D.crisis）。每位角色一天最多 LIFE_DAY 則、一次 tick 最多 LIFE_TICK 則。
@@ -1634,7 +1699,7 @@
     var db = D.db, d = new Date(now); d.setHours(0, 0, 0, 0);
     var d0 = d.getTime();
     acc.forEach(function (a) {
-      if (out.length >= LIFE_TICK || !a.mine || !a.active || !a.ai || a.kind === 'news' || b[a.id]) return;
+      if (out.length >= LIFE_TICK || !a.mine || !a.active || !a.ai || a.kind === 'news' || b[a.id] || !allowed(D,a,'share')) return;
       var h = J(a.habit, {});
       if (h.sleep && D.awake && !D.awake({ sleep: h.sleep }, now)) return;
       if (lifeCount(db, a.id, d0) >= LIFE_DAY) return;
@@ -1667,13 +1732,15 @@
     }
     cand.forEach(function (t) {
       var a = acc.get(t.a);
-      if (!a || t.a === ME || b[t.a] === 'block' || !seenBy(db, p, t.a, now, ctx.known)) return;   // 看不到的貼文不按讚（allows：熟人要互相追蹤）
+      if (!a || t.a === ME || b[t.a] || !seenBy(db, p, t.a, now, ctx.known)) return;   // 看不到的貼文不按讚（allows：熟人要互相追蹤）
       var h = J(a.habit, {});
       if (h.sleep && D.awake && !D.awake({ sleep: h.sleep }, now)) return;
       var why = t.why || (t.note ? '關係：' + clip(t.note, 24) : '熟悉度 ' + Math.round(t.fam * 100));
       let prior = already.get(postId);
       if (!prior) already.set(postId,prior=new Set());
       if (prior.has(t.a)) return;
+      if (!ctx.canLike.has(t.a)) ctx.canLike.set(t.a,allowed(D,a,'like'));
+      if (!ctx.canLike.get(t.a)) return;
       prior.add(t.a);
       db.run("INSERT INTO an_reacts(post, actor, kind, why, created_at) VALUES(?,?,'like',?,?)", postId, t.a, why, now);
       log(D, t.a, 'like', p.author, '');
@@ -1691,9 +1758,9 @@
         await new Promise(done=>setTimeout(done,0));
         started=Date.now();
       }
-      if (signal?.aborted || cfg(db).freq === 'off') break;
+      if (signal?.aborted || !current(D) || !activeNow(D,cfg(db))) break;
       const part=ids.slice(i,i+40), already=new Map(), b=blocks(db);
-      const ctx = {acc, b, known:{blocks:b, friends:mutualSet(db)}, already, followers:new Map()};
+      const ctx = {acc, b, known:{blocks:b, friends:mutualSet(db)}, already, followers:new Map(), canLike:new Map()};
       qa(db,"SELECT post,actor FROM an_reacts WHERE kind='like' AND post IN ("+part.map(()=>'?').join(',')+")",part).forEach(r=>{
         if (!already.has(r.post)) already.set(r.post,new Set());
         already.get(r.post).add(r.actor);
@@ -1747,7 +1814,7 @@
     var h = {
       now: now, acc: acc, b: b, cfg: c, F: FREQ[c.freq], spread: ctx.spread || [], sched: ctx.sched || [],
       known: { blocks: b, friends: mutualSet(db) },
-      ok: function (id) { var a = acc.get(id); return !!(a && a.active && a.ai && a.kind !== 'news' && !b[id] && awake(a)); },   // 封鎖、靜音的都不排
+      ok: function (id) { var a = acc.get(id); return !!(a && a.active && a.ai && a.kind !== 'news' && !b[id] && awake(a) && allowed(D,a,h.kind)); },   // 封鎖、靜音的都不排
       used: function (id) { return used[id] || 0; },
       name: function (id) { return acc.get(id).name; },
       seen: function (p, id) { return seenBy(db, p, id, now, h.known); },   // 這位角色看得到這則嗎（N6 唯一的規則）
@@ -1760,7 +1827,7 @@
       h.room = function () { return Math.max(0, Math.min(left - n, SLOTS - slots.length)); };
       h.push = function (s) {
         if (n >= left || slots.length >= SLOTS || !s || !Array.isArray(s.who) || !s.who.length || typeof s.desc !== 'string') return false;
-        if (!s.who.every(function (w) { return w !== ME && acc.has(w); })) return false;   // 只能是現有的 AI 帳號（你不會被排去說話）
+        if (!s.who.every(function (w) { return w !== ME && acc.has(w) && h.ok(w); })) return false;   // 只能是現有的 AI 帳號（你不會被排去說話）
         if (!(s.max > 0)) s.max = 60;
         s.kind = k.name; s.id = 's' + (slots.length + 1); slots.push(s); n++;
         s.who.forEach(function (w) { used[w] = (used[w] || 0) + 1; });
@@ -1938,6 +2005,7 @@
   // 寫成了就把 x.done 設成 true（tick 照這個記今天每一種寫了幾格）；外掛種類的 put 回 true 或貼文 id 陣列就算寫成
   var PUT_LIB = { ME: ME, json: J, clip: clip, blocks: blocks, seenBy: seenBy, log: function (D, a, act, t, n) { log(D, a, act, t, n); }, note: function (D, k, a, p, t) { note(D, k, a, p, t); }, bump: function (D, a, b, k) { bump(D, a, b, k); } };
   function put(D, x) {
+    if (!current(D) || !eligible(D,x.slot)) return [];
     var k = KIND_BY[x.slot.kind];
     if (k && k.put) {
       var bl = blocks(D.db);
@@ -2034,8 +2102,9 @@
   var busy = typeof WeakSet === 'function' ? new WeakSet() : null;
   async function tick(D, o) {
     o = o || {};
-    var db = migrate(D.db), now = D.now(), c = cfg(db), s = st(db, now), res = { made: 0, news: 0, likes: 0, ai: 0, stories: 0 };
-    if (o.signal?.aborted) return Object.assign(res,{cancelled:true});
+    const res = { made: 0, news: 0, likes: 0, ai: 0, stories: 0 };
+    if (o.signal?.aborted || !current(D)) return Object.assign(res,{cancelled:true});
+    var db = migrate(D.db), now = D.now(), c = cfg(db), s = st(db, now);
     if (busy && busy.has(db)) return Object.assign(res, { busy: true });
     if (busy) busy.add(db);
     try {
@@ -2043,7 +2112,7 @@
       if (o.syncOnly) { res.synced = true; return res; }   // 第一次打開：只整理帳號，不寫內容（很快，畫面先出來）
       // K2：你自己活動的開始前提醒（你的行程，跟「你設的提醒」一樣，生成暫停時照送；關了通知、安靜時段 eventReminders 自己先不送）
       evtCols(db); res.reminded = eventReminders(D);
-      if (c.freq === 'off') { res.paused = true; return res; }
+      if (c.freq === 'off' || (D.canGenerate && !D.canGenerate())) { res.paused = true; return res; }
       if (quietNow(c, now)) { res.quiet = true; return res; }
       res.told = eventNotices(D);   // K2：改期通知（每位成員只收最新那一版）；暫停時不送，恢復後只送那時最新的一版
       var acc = accounts(db), b = blocks(db);
@@ -2051,10 +2120,14 @@
       res.events = harvestWorld(D, s);
       var spread = spreadNews(D);
       res.news = spread.length;
-      var sched = await scheduleFacts(D, acc, now, c);
+      const page=c.soul ? sliceMine(acc,s) : [];
+      var sched = await scheduleFacts(D, page, now, o.signal);
+      if (o.signal?.aborted || !current(D)) return Object.assign(res,{cancelled:true});
+      if (!activeNow(D,cfg(db))) return Object.assign(res,{paused:true});
+      b=blocks(db);
       res.stories = (Number((db.get("SELECT COUNT(*) n FROM an_posts WHERE kind = 'story'") || {}).n) || 0) - nStory0;
       var made = spread.map(function (x) { return x.news; });
-      var life = lifePosts(D, acc, b, now);   // 生活動態（N9）：依資料整理，不叫模型
+      var life = lifePosts(D, page, b, now);   // 生活動態（N9）：依資料整理，不叫模型
       res.life = life.length; made = made.concat(life);
       // 模型：設定允許、今天還有次數、離上次夠久，才呼叫一次；上次沒寫成的原因要你處理（額度、金鑰…）就先不自動再試
       var F = FREQ[c.freq], llm = c.ai && D.llm ? D.llm() : null;
@@ -2066,7 +2139,7 @@
       else if (!beforeAI.ai) res.why='ai-off';
       if (!res.why) {
         var pctx = { acc: acc, b: b, cfg: c, spread: spread, sched: sched, day: slotsToday(s) };
-        var slots = planSlots(D, pctx);
+        var slots = planSlots(D, pctx).filter(slot=>eligible(D,slot));
         if (pctx.errors) res.slotErr = pctx.errors;
         if (slots.length) {
           s.calls = (s.calls || 0) + 1; s.lastCall = now; putSt(db, s);
@@ -2075,6 +2148,13 @@
           let end, timer;
           const stopped=new Promise(resolve=>{end=resolve;});
           const cancel=()=>{ctl.abort();end('');};
+          const valid = id => {
+            if (ctl.signal.aborted || !current(D)) return false;
+            const c=cfg(db);
+            return c.ai && activeNow(D,c) &&
+              slots.every(s=>(id && !s.who.includes(id)) || eligible(D,s));
+          };
+          const unwatch=watch(db,{valid,cancel,kinds:new Set(slots.map(s=>s.kind))});
           o.signal?.addEventListener('abort',cancel,{once:true});
           try {
             timer=setTimeout(()=>{late=true;cancel();},o.timeout || 30000);
@@ -2084,7 +2164,10 @@
               stopped
             ]);
           } catch (e) { raw=''; if (!ctl.signal.aborted || late) { err=e; res.err=String(e && e.message || e).slice(0,80); } }
-          finally { clearTimeout(timer); o.signal?.removeEventListener('abort',cancel); }
+          finally { clearTimeout(timer); o.signal?.removeEventListener('abort',cancel); unwatch(); }
+          if (!current(D)) return Object.assign(res,{cancelled:true});
+          if (!ctl.signal.aborted && !valid()) cancel();
+          if (ctl.signal.aborted && !late) res.cancelled=true;
           // 為什麼沒寫成：記下來給畫面（你自己離開、取消的不算）；寫成了就清掉
           if (!ctl.signal.aborted || late) {
             if (late) { err = Object.assign(new Error('等了 ' + Math.round((o.timeout || 30000) / 1000) + ' 秒，模型都沒有回應'), { name: 'TimeoutError', ywWhy: 'timeout' }); res.err = err.message; }
@@ -2093,7 +2176,7 @@
             if (s.fail) res.fail = s.fail;
           }
           const latest=cfg(db);
-          const got = ctl.signal.aborted || !latest.ai || latest.freq==='off' ? [] : accept(D,slots,raw,acc);
+          const got = ctl.signal.aborted || !latest.ai || !activeNow(D,latest) ? [] : accept(D,slots,raw,acc);
           res.ai = got.length;
           res.asked = slots.length;
           var day = s.slots = Object.assign({}, slotsToday(s));
@@ -2106,9 +2189,10 @@
       }
       // 按讚：新貼文（含使用者最近的貼文）由真的有關係的帳號按
       var fresh = db.all("SELECT id FROM an_posts WHERE deleted = 0 AND kind IN ('post','quote','news') AND created_at >= ? AND created_at <= ?", now - DAY, now).map(function (r) { return r.id; });
-      if (!o.signal?.aborted) res.likes = await reactionsFor(D,Array.from(new Set(fresh.concat(made))),o.signal);
+      if (!res.cancelled && !o.signal?.aborted) res.likes = await reactionsFor(D,Array.from(new Set(fresh.concat(made))),o.signal);
       res.made = made.length;
-      putSt(db, Object.assign(st(db, now), { calls: s.calls, lastCall: s.lastCall, worldAt: s.worldAt, syncAt: s.syncAt || now, tickAt: now, fail: s.fail || null, slots: slotsToday(s) }));
+      if (!current(D)) return Object.assign(res,{cancelled:true});
+      putSt(db, Object.assign(st(db, now), { lastActor:s.lastActor, calls: s.calls, lastCall: s.lastCall, worldAt: s.worldAt, syncAt: s.syncAt || now, tickAt: now, fail: s.fail || null, slots: slotsToday(s) }));
       res.pruned = prune(D);
       var c2 = cfg(db);
       res.model = modelInfo(c2, st(db, now), c2.ai ? llm : null);   // 畫面用：今天用了幾次、上次為什麼沒寫成
@@ -2314,7 +2398,7 @@
 
   var API = {
     SCHEMA: SCHEMA, BILL_K: BILL_K, TABLES: TABLES, FREQ: FREQ, migrate: migrate, rollback: rollback, addStep: addStep, rollbackStep: rollbackStep, migrations: migrations, addColumn: addColumn, cfg: cfg, setCfg: setCfg, quietNow: quietNow,
-    sync: sync, tick: tick, home: home, feed: feed, stories: stories, post: post, account: account, people: people, notes: notes, readNotes: readNotes,
+    sync: sync, tick: tick, review: review, home: home, feed: feed, stories: stories, post: post, account: account, people: people, notes: notes, readNotes: readNotes,
     events: events, communities: communities, community: community, join: join, write: write,
     // 社團活動（K2）：開始時間、你的表態、改時間（版本）、改期通知、開始前提醒；遷移步驟 an:mig:events
     event: eventOf, rsvp: rsvp, reschedule: reschedule, eventNotices: eventNotices, eventReminders: eventReminders, tellEvent: tellEvent, REMIND_LEAD: REMIND_LEAD, RSVP_AHEAD: RSVP_AHEAD,
@@ -2330,7 +2414,7 @@
     // 誰看得到（N6）：唯一的規則和它的兩個用法；訪客預覽；改單則可見範圍；聊天近況的來源
     allows: allows, seenBy: seenBy, visFor: visFor, spacePreview: spacePreview, setVis: setVis, ctxLines: ctxLines, VIS_ALL: VIS_ALL,
     // 給 yw-angel-room.js 等同一套引擎的檔用（帳號的畫面資料、AI 標示、游標驗證），不要各寫一份
-    lib: { ME: ME, json: J, clip: clip, view: view, accounts: accounts, blocks: blocks, genLabel: genLabel, basisText: basisText, cursorOf: cursorOf, BAD_CURSOR: BAD_CURSOR, hasTable: hasTable },
+    lib: { watch, current, ME: ME, json: J, clip: clip, view: view, accounts: accounts, blocks: blocks, genLabel: genLabel, basisText: basisText, cursorOf: cursorOf, BAD_CURSOR: BAD_CURSOR, hasTable: hasTable },
     _: { similar: similar, topicsOf: topicsOf, inWindow: inWindow, planSlots: planSlots, accept: accept, put: put, promptFor: promptFor, pickJson: pickJson, handleOf: handleOf, prune: prune, failOf: failOf, modelInfo: modelInfo }
   };
   // 舊版社團搬到新版（K4b）：按了才搬、再搬只補新的、回滾只刪 basis.from = 'v1' 的

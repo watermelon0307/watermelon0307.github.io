@@ -95,6 +95,9 @@ module.exports = async function (t) {
       awake: (a) => !(a && a.sleep === 'always'),
       bad: (s) => /不雅/.test(s), userText: (s) => String(s).replace(/https?:\/\/\S+/g, '（連結）'), me: () => ({ name: '小雨', call: '小雨' })
     };
+    // 這組資料明確授權行程和音樂來源。關閉、撤回及手機鎖另有跨層測試。
+    D.allowed=()=>true;
+    A.setCfg(db,{soul:true,library:true});
     const st = R.create(D, { kind: 'radio', title: '深夜暗房電台', host: 'c_a', topic: '底片和老歌' });
     return { D, db, calls, asked, L, id: st.id };
   }
