@@ -117,7 +117,7 @@ jobs:
           FLOW_MOBILE_TEST=1 node tools/check/flow-cloud.test.mjs
           node tools/check/flow-wallet.test.mjs
           node tools/relay-test/chat-ledger.test.mjs
-      - name: 架構索引、聊天、共用介面、視窗與復原
+      - name: 架構索引、聊天、共用介面、視窗（含手機多工切換）與復原
         run: |
           node tools/check/architecture.mjs --check
           node tools/check/chat-quality.test.mjs
@@ -128,6 +128,8 @@ jobs:
           ROADMAP_EXHAUSTIVE=1 node tools/check/roadmap.e2e.mjs
           node tools/check/review-2027.e2e.mjs
           for test in shared-ui preferences character-theme recovery-panel card-recovery chat-import-recovery help-review; do node "tools/check/$test.e2e.mjs"; done
+          node --check os/app-switcher.js
+          # 視窗測試也涵蓋手機寬度（390×844 觸控）的多工切換器與工作區；寬螢幕的長按 Home 條照舊
           node tools/perf-test/windows.e2e.mjs
           node tools/perf-test/window-ready.e2e.mjs
           node tools/perf-test/window-roots.e2e.mjs
