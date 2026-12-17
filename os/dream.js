@@ -886,7 +886,7 @@
       world: { tpl: f.tpl || 'custom', name: f.name.slice(0, 24), desc: f.desc.slice(0, 300), me: f.me.slice(0, 60), ta: f.ta.slice(0, 80), open: f.open.slice(0, 300), style: f.style },
       msgs: [], persona: pzOfForm(c) };
     var all = db(); all.dreams.unshift(d);
-    if (!saved(D.save(all))) return;
+    if (!saved(D.save(all, d))) return;
     S.back = S.fc === c.id ? ['list', 'lines'] : ['list']; S.fc = c.id;
     S.cur = d.id; S.view = 'chat'; S.f = blankForm(); render(true);
     turn(d.id, '正在入夢…');
@@ -1049,7 +1049,7 @@
     var sibs = all.dreams.filter(function (x) { return x.from && x.from.id === d.id; }).length;
     nd.world.name = String(d.world.name || '平行世界').replace(/（分支 \d+）$/, '').slice(0, 18) + '（分支 ' + (sibs + 1) + '）';
     all.dreams.unshift(nd);
-    if (!saved(D.save(all))) return;
+    if (!saved(D.save(all, nd))) return;
     S.cur = nd.id; render(true); toBottom();
     toast('開了一條新的分支：從第 ' + (i + 1) + ' 句接著演' + (late.length ? '；原本那條整理的' + late.join('和') + '寫到分支點後面，所以沒有帶過來（原本那條的還在）' : ''), late.length ? 4600 : 3000);
     if (nd.msgs[i].r === 'u') turn(nd.id);

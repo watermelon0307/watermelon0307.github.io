@@ -69,8 +69,10 @@
     if (p.v && typeof p.v === 'object' && typeof p.v.v === 'number' && p.v.v > 1) return 'newer';
     return '';
   }
-  function save(db) {
+  // 新建、另存分支、切換世界線時，把選取記錄和夢境放在同一次寫入。
+  function save(db, selected) {
     db = clean(db);
+    if (selected && db.dreams.indexOf(selected) >= 0) markSeen(db, selected);
     db.dreams.sort(function (a, b) { return (b.upd || b.at) - (a.upd || a.at); });
     var o = overOf(db), g = guard(KEY);
     if (g) return { ok: false, over: o.over, count: o.count, long: o.long, quota: g === 'quota', error: g, db: db };
@@ -191,8 +193,18 @@
   function mark(id) {
     var db = load(), d = db.dreams.filter(function (x) { return x.id === id; })[0];
     if (!d) return { ok: false, quota: false, error: 'gone' };
-    d.seen = Date.now();
-    return save(db);
+    return save(db, d);
+  }
+  function markSeen(db, d) {
+    // seen 只用來決定「上次在哪裡」。同一毫秒內換線或裝置時鐘往回走時，
+    // 新選擇仍要排在同一角色的舊活動之後，不能由分支／清單順序決定。
+    var stamp = Date.now();
+    db.dreams.forEach(function (other) {
+      if (other.cid !== d.cid || other === d) return;
+      var last = Math.max(act(other), +other.seen || 0);
+      if (Number.isSafeInteger(last) && last >= stamp && last < Number.MAX_SAFE_INTEGER) stamp = last + 1;
+    });
+    d.seen = stamp;
   }
 
   // ---------- 每條世界線自己的經歷、關係、人格 ----------
