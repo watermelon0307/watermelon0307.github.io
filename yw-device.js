@@ -236,7 +236,7 @@
       try { o = JSON.parse((env.localStorage && env.localStorage.getItem(LS_KEY)) || "null"); } catch (e) { o = null; }
       mem = { enabled: {}, paused: false, log: [], fake: false };
       if (o && typeof o === "object") {
-        if (o.enabled && typeof o.enabled === "object") for (var k in o.enabled) if (PRIVACY.indexOf(k) >= 0) mem.enabled[k] = !!o.enabled[k];
+        if (o.enabled && typeof o.enabled === "object") for (var k in o.enabled) if (PRIVACY.indexOf(k) >= 0) mem.enabled[k] = o.enabled[k] === true;
         mem.paused = !!o.paused;
         mem.fake = !!o.fake;
         if (Array.isArray(o.log)) mem.log = o.log.slice(-200);
@@ -269,8 +269,23 @@
     }
 
     /* --- 隱私：開關、全部暫停、TA 讀過什麼 --- */
+    // 每個權限分開計次。關閉再開啟，只授權新的工作，不能讓前一次結果復活。
+    var versions=Object.create(null), reads=new Set();
+    function invalidate(f) {
+      versions[f]=(versions[f] || 0)+1;
+      reads.forEach(function (read) { if (read.feature===f) read.stop(); });
+    }
+    function guard(f) {
+      var before=versions[f], id=env.YWIdn, scope=id && id.scope;
+      var granted=privacy.enabled(f);
+      return function () {
+        return granted && before===versions[f] && privacy.enabled(f) &&
+          (!id || (id===env.YWIdn && scope===id.scope && (!id.isCurrent || id.isCurrent()!==false)));
+      };
+    }
     var privacy = {
       features: PRIVACY.slice(),
+      guard: guard,
       enabled: function (f) {
         if (store().paused) return false;
         // 截圖、一起看交給螢幕感知（聊天的「給 TA 看畫面」）：它每次開始自己問同意（App 版系統也會問），不再多一道開關，只聽「全部暫停」
@@ -302,7 +317,34 @@
       entries: function () { return clone(store().log).reverse(); },
       clear: function () { store().log = []; save(); emit("log", null); },
     };
+    // 同身分的另一個分頁變更權限時也要停用中的功能。只讀取新值，不回寫。
+    if (env.addEventListener) env.addEventListener("storage", function (event) {
+      if (event.key != null && event.key !== LS_KEY || !mem) return;
+      if (event.storageArea && event.storageArea !== env.localStorage) return;
+      var before = mem;
+      mem = null;
+      var after = store();
+      // 多個 storage 事件可能晚於最後一次開啟。中間的撤銷也必須取消讀取。
+      if ("newValue" in event && !before.paused && !after.paused) {
+        var change;
+        try { change=JSON.parse(event.newValue || "null"); } catch (e) {}
+        PRIVACY.forEach(function (f) {
+          if (!change || change.paused || (before.enabled[f] && after.enabled[f] && (!change.enabled || change.enabled[f]!==true))) invalidate(f);
+        });
+      }
+      if (after.paused !== before.paused) {
+        emit("privacy", { paused: after.paused });
+        if (after.paused) { PRIVACY.forEach(stopFeature); screenSense.stop("paused"); }
+      }
+      PRIVACY.forEach(function (feature) {
+        if (!!after.enabled[feature] === !!before.enabled[feature]) return;
+        emit("privacy", { feature: feature, on: !!after.enabled[feature] });
+        if (!after.enabled[feature] && !after.paused) stopFeature(feature);
+      });
+    });
+
     function stopFeature(f) {   // 關掉某項時，正在做的也要停
+      invalidate(f);
       if (f === "screen.watch") call("screen.watch.stop", {}, { internal: true });
       if (f === "overlay") call("overlay.hide", {}, { internal: true });
       if (f === "nudge") call("nudge.clear", {}, { internal: true });
@@ -376,15 +418,40 @@
       args = args || {};
       var internal = !!(opts && opts.internal);
       var gate = GATE[method];
-      if (gate && !internal && !(args && args.items && args.items.length === 0 && method === "notify.sync") && !privacy.enabled(gate)) {
+      var gated = gate && !internal && !(method === "notify.sync" && Array.isArray(args.items) && !args.items.length);
+      var current = gated ? guard(gate) : function () { return true; };
+      function revoked() { return fail("off","權限已變更，已捨棄這次結果"); }
+      if (!current()) {
         return Promise.resolve(fail("off", store().paused ? "已經全部暫停了，到「這台手機」打開才會做" : "「" + nameOf(gate) + "」還沒打開，到「這台手機」打開才會做", { feature: gate }));
       }
       var list = active.filter(function (a) { return a.methods && typeof a.methods[method] === "function"; });
-      var i = 0;
+      var i = 0, read, cancel, ctrl;
+      if (gated && ["notifications.recent","screen.capture","usage.today","usage.range","inbox.pull"].indexOf(method)!==-1) {
+        ctrl=env.AbortController ? new env.AbortController() : null;
+        cancel=new Promise(function (resolve) {
+          read={feature:gate,stop:function () {
+            resolve(revoked());
+            if (ctrl) ctrl.abort();
+          }};
+          reads.add(read);
+        });
+      }
       function next() {
+        if (!current()) return Promise.resolve(revoked());
         if (i >= list.length) return Promise.resolve(generic(method, args));
         var a = list[i++];
-        return Promise.resolve().then(function () { return a.methods[method](args, ctxFor(a)); }).then(function (r) {
+        return Promise.resolve().then(function () {
+          if (!current()) return revoked();
+          var ctx=ctxFor(a);
+          if (gated) {
+            ctx.current=current;
+            if (ctrl) ctx.signal=ctrl.signal;
+            ctx.emit=function (type,data) { if (current()) emit(type,data); };
+            ctx.log=function (data) { if (current()) privacy.log(data); };
+          }
+          return a.methods[method](args,ctx);
+        }).then(function (r) {
+          if (!current()) return revoked();
           if (!r || typeof r !== "object") r = { ok: !!r };
           if (r.ok === false && r.code === "pass") return next();
           if (r.ok === false && !r.text) r.text = "沒有成功";
@@ -394,7 +461,10 @@
           return fail("error", "出了點問題：" + String((e && e.message) || e).slice(0, 120), { by: a.id });
         });
       }
-      return next().then(function (r) {
+      var result=next();
+      if (read) result=Promise.race([result,cancel]).finally(function () { reads.delete(read); });
+      return result.then(function (r) {
+        if (!current()) return revoked();
         if (r && r.ok && !r.panel && LOGGED[method] && !internal && !(args && args.silent)) {
           privacy.log({ feature: gate || featureOf(method), by: args.by, byName: args.byName, what: r.logWhat || whatOf(method, args), preview: r.logPreview || "" });
         }

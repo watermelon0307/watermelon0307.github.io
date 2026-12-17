@@ -323,11 +323,17 @@ async function partUI() {
   await sf.click('[data-wos="initpolicy"]');
   const fr = await waitFrame(p, 'Proactive.html'); await sleep(1500);
   await fr.waitForSelector('.pv-mode', { timeout: 15000 });
+  const usage = fr.locator('[data-help="usage"]');
+  ok(!(await usage.locator('.pv-save').isVisible()), '估算細節預設收起');
+  await usage.locator('summary').click();
+  await usage.locator('.pv-save').waitFor();
   const s0 = await fr.evaluate(() => ({ big: document.querySelector('.pv-big').innerText, sub: document.querySelector('.pv-sub').innerText, save: (document.querySelector('.pv-save') || {}).innerText || '', modes: [...document.querySelectorAll('.pv-mode')].map((b) => [b.getAttribute('data-v'), b.getAttribute('aria-checked'), b.innerText.replace(/\s+/g, ' ')]), rows: [...document.querySelectorAll('.pv-row[data-cid]')].map((r) => ({ name: r.querySelector('.pv-tx b').textContent, html: r.querySelector('.pv-tx b').innerHTML, st: r.querySelector('.pv-tx small').textContent, on: r.querySelector('[data-b="one"]').getAttribute('aria-checked') })), bold: !!document.querySelector('.pv-tx b b') }));
   ok(/3/.test(s0.big) && /大約最多 \d+ 次/.test(s0.sub), '最上面寫「3 位角色可以主動找你，每天大約最多 X 次」', s0.big + ' / ' + s0.sub);
   // 估算：A 4 則＋B 2 則＋D 4 則，每位再加 2 次 → 16；只聊過 A → 6，少 10
   ok(/每天大約最多 16 次/.test(s0.sub) && /少 10 次/.test(s0.save) && /全部關掉，每天大約少 16 次/.test(s0.save), '估算照每位的每天次數算（4＋2＋4，每位再加 2）：16 次；改成只聊過的少 10 次', s0.sub + ' / ' + s0.save);
   ok(s0.modes.length === 3 && s0.modes[0][1] === 'true' && /推薦/.test(s0.modes[1][2]), '三選一：目前「都可以」，「只有我主動聊過的角色」標著推薦', s0.modes);
+  await usage.locator('summary').click();
+  await usage.locator('.pv-save').waitFor({ state: 'hidden' });
   const dRow = s0.rows.find((r) => /小米/.test(r.name));
   ok(dRow && dRow.name === '<b>粗體</b>小米' && !s0.bold && /&lt;b&gt;/.test(dRow.html), '角色名裡的 <b> 是純文字，沒有變成粗體', dRow);
   await shot(p, 'proactive-all');

@@ -55,7 +55,7 @@ node tools/check/review-2027.e2e.mjs # 以斷網設定檔核對兩代 HTML 副�
 node tools/check/offline-install.test.mjs # 換版核對必要檔、前次未完成的快取、低容量、省流量與寫入失敗
 node tools/check/offline-reconnect.test.mjs # 驗證離線暫停、重連去重、冷卻時間及服務程式延遲就緒
 node tools/check/offline-upgrade.e2e.mjs # 真實瀏覽器安裝、載入舊版、模擬更新 503、重啟與離線讀取草稿。可設 OFFLINE_BASE 指向本機的舊版資料夾
-OFFLINE_APPS=1 OFFLINE_NOTES=1 OFFLINE_SEND=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs # 保留已快取的備忘錄、相簿、設定與世界書，斷網送出、重開、重連核對手動等待數。離線 16 秒後由瀏覽器通知恢復連線，程式自動預載，再斷網比對八個聊天擴充檔的 SHA-256
+OFFLINE_APPS=1 OFFLINE_NOTES=1 OFFLINE_SEND=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs # 保留已快取的備忘錄、相簿與世界書。權限程式 503 時保留舊版。換版後離線從設定停用主動聯絡、感知與裝置權限，重開核對。斷網送出、重開、重連核對手動等待數。離線 16 秒後由瀏覽器通知恢復連線，程式自動預載，再斷網比對八個聊天擴充檔的 SHA-256
 node tools/relay-test/response-body.test.mjs # 內容與標頭分離、SSE 空心跳、有效字數、失敗及退回
 node tools/relay-test/quota-concurrency.test.mjs # 用獨立的本機 PostgreSQL 測試同收據競爭、跨日共用月額度及延遲退回
 node tools/relay-test/stream-reader.test.mjs # 首字等待、保活訊號、語意完整的工具指令、取消與結算尾段
@@ -83,6 +83,40 @@ node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新
 
 外部網址一律擋掉，結果不受網路影響；所以登入、雲端存檔、付款這些要連後端的功能不在這裡檢查。
 用的是 Chromium，不是 iPhone／iPad 的 Safari：Safari 特有的問題（捲動、輸入框放大、安全區域）這裡測不到。
+
+## V1.5.2 角色主動聯絡與中斷復原
+
+[升級說明](../../docs/warmth-v1.5.2-release.md)列出恢復聊天、主動聯絡、感知和裝置存檔的行為。以下命令從專案根目錄執行，使用 Node.js 22.18 以上及上述 Playwright 環境。測試使用本機產生的帳號、假裝置與本機模型回覆。
+
+```sh
+node tools/check/burst-recovery.test.mjs
+node tools/check/auto-burst.e2e.mjs
+node tools/relay-test/chat-burst.test.mjs
+node tools/proactive-test/rhythm.test.mjs
+node tools/proactive-test/batch.e2e.mjs
+node tools/proactive-test/interrupt.e2e.mjs
+node tools/proactive-test/settings.e2e.mjs
+node tools/proactive-test/proactive.e2e.mjs
+node tools/percept-test/collect.test.mjs
+node tools/percept-test/percept.test.mjs
+node tools/percept-test/percept-wake.test.mjs
+node tools/percept-test/consent.e2e.mjs
+node tools/device-test/run.js privacy-late
+node tools/cloud-save-test/cloud-save.test.mjs
+node tools/cloud-save-test/portable.e2e.mjs
+node tools/moments-test/background.e2e.mjs
+```
+
+- 在模型回覆前關掉分頁，重開後應保留待回覆數、沒有計時器。連按三次「說完了」應只有一次請求，操作編號和之前相同，工具不重播。
+- 大量角色測試的 `reads`、`writes` 是呼叫資料庫讀寫方法的次數。`ms` 是當次瀏覽器的觀測值，請以排程內容、重複數與查詢次數作回歸判斷。
+- 將 `OFFLINE_BASE` 設為待升級的舊版網站根目錄，分別以兩種時序檢查快取切換。未指定舊版時使用模擬的舊快取。中斷下載、重啟及再度離線都要通過。
+
+```sh
+for state in installing activated
+do
+  OFFLINE_RACE="$state" OFFLINE_APPS=1 OFFLINE_NOTES=1 OFFLINE_SEND=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs || exit 1
+done
+```
 
 ## V1.5.1 主線驗收
 

@@ -10,7 +10,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-17-v151-wx1";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-17-v152-life1";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -34,7 +34,13 @@ const SETTINGS_BUNDLE = [
   "os/fluid-panel.js", "os/fluid-panel.css", "os/recovery.js", "os/recovery.css",
   "os/skin/Settings.css", "os/sing-settings.js"
 ];
-const APP_REOPEN = [NOTES_BUNDLE, SETTINGS_BUNDLE, [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"]];
+// 更新完成後即使馬上斷線，也必須能從設定撤回權限，不依賴曾經開過這些頁面。
+const PRIVACY_BUNDLE = [
+  "os/Proactive.html", "os/proactive.css?v=20261217b", "os/proactive.js?v=20261217b",
+  "os/Percept.html", "os/liquid-glass.css", "os/liquid-glass.js",
+  "os/Device.html", "os/ai.css", "os/device.css", "os/device-page.js"
+];
+const APP_REOPEN = [NOTES_BUNDLE, [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"]];
 const SHELL_LIST = [
   "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "yw-save-worker.js", "offline.html", "manifest.webmanifest",
   ...NOTES_BUNDLE, ...ALBUM_BUNDLE,
@@ -70,7 +76,7 @@ const SHELL_LIST = [
   "os/w3d-gpu.js", "os/Manor.html", "os/manor/map.css", "os/manor/map.js", "os/manor/explore.js", "os/manor/furniture.js", "os/manor/surfaces.js", "vendor/three/three.min.js", "os/manor/study.webp", "os/manor/garden.webp", "os/manor/hall.webp",
   "os/manor/atmosphere.js", "os/manor/interior.js", "os/manor/suites.js", "os/manor/reef.js", "os/manor/frost.webp", "os/manor/tide.webp",
   "os/Beta.html", "os/experiments.js", "os/beta.js?v=20261215b", "os/beta.css?v=20261215b", "os/skin/Beta.css",
-  ...SETTINGS_BUNDLE,
+  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE,
   "os/Home.dc.html", "os/bridge.css", "os/bridge.js", "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
   "os/icons.js", "os/adapters.js", "os/letter-box.js", "os/home-library.js", "os/home-sticky.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
   "os/fonts/jost-300.woff2", "os/fonts/jost-400.woff2", "os/fonts/jost-500.woff2", "os/fonts/cormorant-garamond-300.woff2", "os/fonts/cormorant-garamond-400.woff2", "os/fonts/playfair-display-900.woff2",
@@ -109,6 +115,9 @@ const CORE_APP = new URL("index.app.js", SCOPE).href;
 // 已經能離線讀取對話的使用者，換版前先確認啟動、身分與聊天的必要資源。
 // 其餘頁面仍交給 yw-warm。首次安裝只取小型離線頁，不和開機競爭。
 const REOPEN = [
+  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, "os/phone-theme.css",
+  "yw-percept-collect.js", "yw-device-android.js", "yw-device-ios.js", "yw-device-iphone.js",
+  "os/island.css", "os/island.js", "os/call-pill.js",
   "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css",
   "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "yw-save-worker.js", "offline.html",
   "yw-idn.js", "yw-lock.js", "yw-composer.js", "yw-cloud-save.js", "yw-chat-sync.js", "yw-relay.js",
@@ -122,8 +131,8 @@ const REOPEN = [
   "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
   "os/skin/kit.css", "os/skin/Home.css", "os/skin/Main.css", "os/icons.js", "os/adapters.js", "os/i18n.js",
   "os/vecmem.js", "os/home-chat.js", "os/home-library.js", "os/home-sticky.js", "os/chat-search.js", "os/chat-scroll.js", "os/chat-err.js",
-  "os/preferences.js", "os/language-prefs.js", "os/chat-styles.js", "os/chat-styles.css", "os/chat-locale.css",
-  "os/character-theme.js", "os/character-theme.css", "os/fluid.js", "os/wall-lib.js", "os/chat-err.css",
+  "os/language-prefs.js", "os/chat-styles.js", "os/chat-styles.css", "os/chat-locale.css",
+  "os/character-theme.js", "os/character-theme.css", "os/wall-lib.js", "os/chat-err.css",
   "os/chat-live.css", "os/chat-live.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-menu.js", "os/chat-menu.css",
   "os/chat-styles-art.css", "os/chat-taisho.css", "os/chat-taisho.js", "os/skin/aero.css", "os/skin/motion.js"
 ].map(p => new URL(p, SCOPE).href);
@@ -168,11 +177,11 @@ async function installShell() {
     const res = await fetch(url, {headers:hit ? cond(hit) : {}, cache:"no-cache", credentials:"same-origin", signal:controller.signal});
     const file = res.status === 304 && hit ? hit : res;
     if (file.status !== 200 || file.type !== "basic" || file.redirected || !mayStore(file)) throw Error("Offline update incomplete");
-    const mime = file.headers.get("Content-Type") || "";
-    if ((/\.m?js$/.test(url) && !/(java|ecma)script/i.test(mime)) ||
-        (url.endsWith(".html") && !/text\/html/i.test(mime)) ||
-        (url.endsWith(".css") && !/text\/css/i.test(mime)) ||
-        (url.endsWith(".wasm") && !/application\/wasm/i.test(mime))) throw Error("Unexpected offline resource type");
+    const mime = file.headers.get("Content-Type") || "", path = new URL(url).pathname;
+    if ((/\.m?js$/.test(path) && !/(java|ecma)script/i.test(mime)) ||
+        (path.endsWith(".html") && !/text\/html/i.test(mime)) ||
+        (path.endsWith(".css") && !/text\/css/i.test(mime)) ||
+        (path.endsWith(".wasm") && !/application\/wasm/i.test(mime))) throw Error("Unexpected offline resource type");
     if (url === ROOT_DOC && !(await file.clone().text()).includes('name="yw-build" content="' + VERSION + '"')) throw Error("Offline build mismatch");
     await cache.put(url, file);
   }

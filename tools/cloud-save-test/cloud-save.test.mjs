@@ -343,7 +343,7 @@ console.log('✓ 角色草稿隔離，延遲回執、帳號切換與本機寫入
 }
 
 {
-  const privateKeys=['dc.tpl.same','warmth.bottle.wx','warmth.chargone.forum','yw.percept.seen'];
+  const privateKeys=['dc.tpl.same','warmth.bottle.wx','warmth.chargone.forum','yw.percept.seen','yw.percept.v1','yw.percept.v2','yw.device.v1','yw.inbox.to','yw.inbox.h','yw.inbox.d','yw.inbox.events'];
   const local=Object.fromEntries(privateKeys.map(key=>[key,'here']));
   const shared={'warmth.bottle.v1':'my preferences','warmth.bottle.home1':'1'};
   const device=make({...local,...shared});
@@ -356,5 +356,5 @@ console.log('✓ 角色草稿隔離，延遲回執、帳號切換與本機寫入
   const fresh=make({});
   fresh.lsApply(legacy);
   for(const key of privateKeys) assert.equal(fresh.store.has(key),false);
-  console.log('✓ 裝置快取與論壇待清理佇列留在原機，天氣瓶偏好與首次加入紀錄照常同步');
+  console.log('✓ 感知資料、裝置快取與論壇待清理佇列留在原機，天氣瓶偏好與首次加入紀錄照常同步');
 }

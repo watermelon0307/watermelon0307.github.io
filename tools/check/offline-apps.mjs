@@ -8,6 +8,9 @@ const title='離線世界書測試';
 const files=[
   'os/home-library.js','os/home-sticky.js','os/Settings.dc.html','os/skin/Settings.css','os/recovery.js',
   'os/recovery.css','os/sing-settings.js','os/settings-hub.js','os/fluid-panel.js','os/fluid-panel.css',
+  'os/Device.html','os/device-page.js','os/Percept.html','os/Proactive.html','os/proactive.js?v=20261217b',
+  'yw-percept.js','yw-percept-collect.js','yw-device.js','yw-device-iphone.js','yw-device-web.js',
+  'yw-device-android.js','yw-device-ios.js','os/island.js','os/call-pill.js',
   'os/WorldBook.html','os/world-studio.css','os/vecmem.js','os/context-menu.js','os/world-studio.js','os/world-engine.js',
   'os/Album.html','os/album.js','os/album-store.js','os/album-cloud.js','os/album-tools.js','os/album-studio.js',
   'os/album.css','os/favorites.js'
@@ -33,6 +36,50 @@ async function settings(page){
   const query=frame.locator('.sh-search input');
   await query.fill('動畫');
   assert.equal(await query.inputValue(),'動畫');
+}
+async function openControl(page,id,name){
+  const settings=await enter(page,'settings','Settings');
+  const terms={initpolicy:'主動找你',percept:'感知',device:'這台手機'};
+  await settings.locator('.sh-search input').fill(terms[id]);
+  await settings.locator('[data-wos="'+id+'"]').click();
+  const doc=page.locator('.wos-win.top.ready[data-page="'+name+'"] iframe');
+  const frame=await (await doc.elementHandle({timeout:12000})).contentFrame();
+  await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
+  return frame;
+}
+// Only this temporary browser profile is used. No device permission, signal source,
+// real account, network push or external app is requested by this fixture.
+export async function revokeOffline(page,restart){
+  const read=()=>page.evaluate(async()=>{
+    const p=await (await fetch('/api/proactive')).json();
+    return {mode:p.mode,percept:YWPercept.settings().on,paused:YWDevice.privacy.paused,
+      chosen:YWDevice.privacy.chosen('apps.open'),enabled:YWDevice.privacy.enabled('apps.open'),offline:!navigator.onLine};
+  });
+  await page.evaluate(()=>{
+    YWPercept.configure({on:true});
+    YWDevice.privacy.set('apps.open',true);
+  });
+  assert.deepEqual(await read(),{mode:'none',percept:true,paused:false,chosen:true,enabled:true,offline:true});
+  const policy=await openControl(page,'initpolicy','Proactive');
+  // The single synthetic actor is opted out throughout, independently of the global setting.
+  await policy.locator('[data-b="mode"][data-v="chatted"]').click();
+  await policy.locator('[data-b="mode"][data-v="chatted"][aria-checked=true]').waitFor();
+  assert.equal((await read()).mode,'chatted');
+  await policy.locator('[data-b="mode"][data-v="none"]').click();
+  await policy.locator('[data-b="mode"][data-v="none"][aria-checked=true]').waitFor();
+  const perception=await openControl(page,'percept','Percept');
+  await perception.locator('#master').click();
+  await page.waitForFunction(()=>!YWPercept.settings().on);
+  const device=await openControl(page,'device','Device');
+  await device.locator('[data-pause]').click();
+  await page.waitForFunction(()=>YWDevice.privacy.paused);
+  const saved=await read();
+  assert.deepEqual(saved,{mode:'none',percept:false,paused:true,chosen:true,enabled:false,offline:true});
+  await page.evaluate(()=>__yuwenLocal.flush());
+  await restart();
+  const reopened=await read();
+  assert.deepEqual(reopened,saved);
+  return {saved,reopened};
 }
 export async function prepareApps(page,previousKey){
   await settings(page);

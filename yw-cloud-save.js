@@ -31,7 +31,8 @@
   // 工具的確認只在原裝置成立。舊備份不能恢復待執行參數、結果快取或提高權限。
   // 動態桌布、開場的自動降級取決於本機效能。保留使用者明確選的外觀設定。
   // 編譯比對、即時天氣是裝置快取。待補刪的論壇操作不能在別台或還原後重播。
-  const EXCL = /^(yw\.percept\.seen$|warmth\.membership\.v1$|dc\.tpl\.same$|warmth\.(bottle\.wx|chargone\.forum)$|warmth\.(livewall|intro)\.auto$|yw\.phonetools\.v1$|warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
+  // 裝置權限、感知開關、位置圍欄、歷史和紙條由這台裝置管理。讀舊存檔也不能自動授權。
+  const EXCL = /^(yw\.percept\.|yw\.device\.v1$|yw\.inbox\.|warmth\.membership\.v1$|dc\.tpl\.same$|warmth\.(bottle\.wx|chargone\.forum)$|warmth\.(livewall|intro)\.auto$|yw\.phonetools\.v1$|warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|__)|(_migration_|_legacy_)/;
   // 設定照樣同步、但裡面的金鑰只留在這台：上傳前拿掉這些欄位，取回時補回這台原本的值（雲端那份就算有，也不拿來用）
   const SECRET = {
     'warmth.connect.servers': { list: true, fields: ['auth', 'session', 'vaultRef', 'memSrc', 'memWrite', 'tools', 'err', 'info'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理
@@ -85,7 +86,7 @@
     cf_local: ['雲端的存檔會被這台的資料蓋掉。', '云端的存档会被这台的数据盖掉。', 'クラウドのセーブがこの端末のデータで上書きされます。', '클라우드 저장본이 이 기기의 데이터로 덮어써집니다.', 'The cloud save will be overwritten by this device.'],
     cf_del: ['雲端的存檔會刪掉並停止同步；這台的資料不會動。', '云端的存档会删掉并停止同步；这台的数据不会动。', 'クラウドのセーブを削除して同期を止めます。この端末のデータはそのままです。', '클라우드 저장본을 삭제하고 동기화를 중지합니다. 이 기기의 데이터는 그대로입니다.', 'The cloud save is deleted and syncing stops. Data on this device stays.'],
     cf_undo: ['會換回被取代之前的那一份。', '会换回被取代之前的那一份。', '置き換え前のデータに戻します。', '교체 전 데이터로 되돌립니다.', 'This brings back the copy from before the replacement.'],
-    n_scope: ['同步範圍也包含各 App 的偏好設定。相簿、畫板和記帳等 App 另存的檔案，以及語音快取會留在本機。', '同步范围也包含各 App 的偏好设置。相册、画板和记账等 App 另存的文件，以及语音缓存会留在本机。', 'アプリの設定も同期します。アルバム、お絵かき、家計簿などの個別ファイルと音声キャッシュはこの端末に残ります。', '앱 환경설정도 동기화됩니다. 앨범, 그림판, 가계부 등의 별도 파일과 음성 캐시는 이 기기에 남습니다.', 'App preferences also sync. Separate files from apps such as albums, drawing and accounting, and the voice cache stay on this device.'],
+    n_scope: ['多數 App 偏好會同步。感知設定和原始紀錄、各 App 另存的檔案及語音快取留在本機。', '多数 App 偏好会同步。感知设置和原始记录、各 App 另存的文件及语音缓存留在本机。', '多くのアプリ設定を同期します。感知の設定と元の記録、各アプリの個別ファイル、音声キャッシュはこの端末に残ります。', '대부분의 앱 설정은 동기화됩니다. 감지 설정과 원본 기록, 앱별 파일 및 음성 캐시는 이 기기에 남습니다.', 'Most app preferences sync. Sensing settings and raw records, separate app files and the voice cache stay on this device.'],
     n_priv: ['新存檔不含 AI 服務、MCP、文字辨識及網易雲的金鑰。換裝置要重新設定。舊版備份仍可能保有金鑰。雲端存檔沒有端對端加密。', '新存档不含 AI 服务、MCP、文字识别及网易云的密钥。换设备要重新设置。旧版备份仍可能保有密钥。云端存档没有端到端加密。', '新しいセーブには AI、MCP、文字認識、NetEase のキーが含まれません。別の端末では再設定してください。古いバックアップにはキーが残っている場合があります。エンドツーエンド暗号化はありません。', '새 저장본에는 AI, MCP, 문자 인식, NetEase 키가 포함되지 않아요. 새 기기에서 다시 설정해 주세요. 이전 백업에는 키가 남아 있을 수 있어요. 종단 간 암호화는 적용되지 않아요.', 'New saves exclude AI, MCP, OCR and NetEase keys. Set them up again on each device. Older backups may still contain keys. Cloud saves have no end-to-end encryption.'],
     tp_pull: ['已換成雲端較新的資料（{d}）', '已换成云端较新的数据（{d}）', 'クラウドの新しいデータに切り替えました（{d}）', '클라우드의 최신 데이터로 교체했습니다 ({d})', 'Switched to the newer cloud data ({d})'],
     tp_undo: ['復原', '恢复', '元に戻す', '되돌리기', 'Undo'],
