@@ -3627,7 +3627,8 @@
         if (C) C.yes = line;
         npSet(true);
         if (P) P[k] = ['np', 'np', 'np'];   // 邀請卡片上的歌＝現在真的在放的
-        try { return origInvite.apply(self, args); } finally { if (P) P[k] = keep; if (C) C.yes = keepYes; setTimeout(function () { npSet(true); }, 2800); }
+        // 等 TA 那句話回來時可能已經換到別的聊天：邀請仍然送給當初點的那一位。
+        try { return origInvite.call(self, k); } finally { if (P) P[k] = keep; if (C) C.yes = keepYes; setTimeout(function () { npSet(true); }, 2800); }
       });
     };
     // 從音樂頁挑好歌回來：打開那段聊天後送出邀請
