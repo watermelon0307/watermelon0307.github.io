@@ -190,6 +190,8 @@ jobs:
         run: node tools/lifefile-test/life.e2e.mjs
       - name: 角色生命檔案頁：五個分頁、出處標記、經歷往下載入、這不像 TA、沒聊過的空狀態、AI 整理時間軸草稿、三個入口（手機與 iPad）
         run: node tools/lifefile-test/lifefile.e2e.mjs
+      - name: 一起看書：選一位角色一起看、「聊這段」把段落帶進那位的聊天（read_*）、沒有模型不編回覆、watch_* 照舊（手機與 iPad）
+        run: node tools/perf-test/read-together.e2e.mjs
       - name: 角色庫全名、別名、作品與手機搜尋
         run: |
           node tools/hub-test/engine.test.mjs

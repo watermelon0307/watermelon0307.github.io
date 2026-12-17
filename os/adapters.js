@@ -220,6 +220,9 @@
           out = base({ from: 'sys', text: '今天打卡了' + ((act.n | 0) > 1 ? ' · 連續 ' + (act.n | 0) + ' 天' : ''), icon: 'care' });
         } else if (ty === 'music' || ty === 'location' || ty === 'order' || ty === 'remind' || ty === 'mtplan' || ty === 'dyfeed' || ty === 'flow') {
           out = base({ card: Object.assign({}, act, { kind: ty, content: text, song: meta.song || null }) });
+        } else if (ty === 'read_start' || ty === 'read_tick' || ty === 'read_mark' || ty === 'read_end') {
+          // 一起看書（os/Read.html）帶來的段落：置中一行字、不配預設的電話圖示；拿掉外層括號，「邀你一起看《書》 · 第 3／10 段：「…」」（存的內容不變，TA 看到的也不變）
+          out = base({ from: 'sys', text: text.replace(/^（|）$/g, '').replace('，讀到', ' · ').replace('；這一段的內文：', '：'), icon: 'none' });
         } else out = base({ from: 'sys', text: text });
         break;
       }
@@ -1850,7 +1853,7 @@
       row('trans', T('set.trans', '轉場風格'), transSub(), ['#C9D8FA', '#5B78D6'], 'M4 19 10 5M11 19 17 5M18 19 21 12') + '<div class="dv"></div>' +
       row('fx', T('set.fx', '動效、靈動島與開場'), T('set.fx.sub', '靈動島要顯示什麼、開場主題（手機桌布與圖示跟著換）、開場長度（只影響這台裝置）'), ['#8FE3FF', '#4F7BFF'], 'M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z') + '<div class="dv"></div>' +
       row('fav', T('fav.title', '收藏夾'), T('set.fav.sub', '收藏喜歡的聊天記錄，之後慢慢回味'), ['#CDB58A', '#9A7B4A'], 'M6 3.5h12v17l-6-4-6 4z') + '<div class="dv"></div>' +
-      row('read', T('read.title', '一起看書'), T('set.read.sub', '和 TA 一起看書，讀到哪都記得，還能就那一段聊聊'), ['#C7A86B', '#8A6B3A'], 'M5 4.5h6a2 2 0 0 1 2 2v12.5a2 2 0 0 0-2-1.8H5zM19 4.5h-6a2 2 0 0 0-2 2v10.7a2 2 0 0 1 2-1.8h6z');
+      row('read', T('read.title', '一起看書'), T('set.read.sub', '選一位角色一起看，讀到哪都記得；想聊的那一段可以帶進你們的聊天'), ['#C7A86B', '#8A6B3A'], 'M5 4.5h6a2 2 0 0 1 2 2v12.5a2 2 0 0 0-2-1.8H5zM19 4.5h-6a2 2 0 0 0-2 2v10.7a2 2 0 0 1 2-1.8h6z');
     sc.insertBefore(head, before);
     sc.insertBefore(box, before);
     // i18n：有載到就用，沒有就退回中文

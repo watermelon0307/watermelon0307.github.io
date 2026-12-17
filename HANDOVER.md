@@ -142,7 +142,7 @@ Claude-Session: https://claude.ai/code/session_01QUyfci2jqEksn3sxPyjBcp
 
 ### 3.5 其他
 
-- 一起看書 `os/Read.html`：閱讀器可用；**AI 共讀還沒接**。
+- 一起看書 `os/Read.html`：閱讀器可用；選一位角色、「聊這段」把段落帶進那位角色的聊天（2026-12-17，見「7r. 一起看書真的有 TA」）。讀書會（社團共讀）還沒做。
 - 多語：採「A 方案」逐頁接入，目前只有設定頁 WARMTH OS 區、看書、收藏夾、時鐘。
 - 骰子：使用者說不要，已刪。
 
@@ -464,9 +464,20 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 測試：`PLAYWRIGHT_MODULE=… node tools/perf-test/home-widgets.e2e.mjs`（真的 SQLite：天氣等於天氣瓶的資料、按同步不輪播、近況等於排好的行程和標籤、`peek=1` 不寫 `daily` 也不呼叫模型〔對照組不帶 peek 會排〕、showMood=false／情緒引擎關掉不顯示心情、徽章失敗沒有數字／回 3 和 2 就顯示 3 和 2、「我的」切隱身後後端 mode 跟著變、回到在線還原、空狀態；`HOME_WIDGETS_SHOTS=<資料夾>` 另存 390×844 與 820×1180 空狀態／有資料的截圖）。已加進 `.github/workflows/check.yml`。
 - 遷移：沒有改資料表，沒有新的設定鍵；`warmth.settings` 多一個欄位 `onlinePrev`。回滾：還原程式即可（舊程式不讀 `peek`、`onlinePrev`，會忽略）。
 
+## 7r. 一起看書真的有 TA（2026-12-17）
+
+- **陪讀列**（`os/Read.html`）：以前寫死的「TA／有人陪你一起看／TA 也停在這一頁」拿掉了。沒選角色時只有一顆「選一位角色一起看」（名單＝`/api/characters`，跟其他 App 同一個來源，劇情 NPC 不列），畫面上沒有任何同伴的字、也沒有「聊這段」。選了之後寫「和 小雪 一起看」，底下只寫真的紀錄：「上次帶了第 3／10 段給 TA · 12/17 21:04」（這台裝置記的），沒帶過就寫「還沒帶段落給 TA」；沒有模型時寫「還沒設定 AI：段落會記進聊天，TA 不會回」。讀不到名單、沒有角色、不在餘溫裡打開都各有說法（重試／去認識／要從主畫面打開）。點頭像那一塊可以換人或「不選了，自己看」。從別的畫面回來（例如剛設好 AI）會安靜地重讀名單和模型設定（`WOS.onVisibility`），角色改名或刪掉（`refresh characters`）也會重讀。
+- **「聊這段」**：抽屜裡是讀到的那一段（畫面三分之一高那一行所在的段落），‹ › 可以換上一段、下一段；超過 360 字只帶前 360 字並寫明。有模型：可以寫一句想說的話（可不寫），按「帶去聊天」；捲到九成以上、這本書跟 TA 聊過，多一顆「看完了，跟 TA 聊聊整本」。沒有模型：寫明「還沒設定 AI：這一段會記進聊天，但 TA 不會回覆」＋「去設定 AI」（`os/AI.html`），按鈕是「記進聊天」，不給寫話的欄位。送出後打開**那位角色**的聊天室：用 `WOS.conversationIntent`（`os/bridge.js`，聊天那邊由 `os/char-plus.js` 接，`wos:shown`／focus 時也會接），所以聊天室已經開著、停在別人那裡也會換過去。**沒有用規格寫的 `wos.openConv`**：那個只在聊天頁第一次載入時讀一次，聊天已經開著時不會換，還會一直留在 sessionStorage，下次打開聊天突然跳過去。
+- **後端 `read_start`／`read_tick`／`read_mark`／`read_end`**（`index.app.js` 的 `ZSA`，就在 `watch_*` 那段後面，照它的寫法）：段落記成你的一則動作訊息（`kind: action`，`meta.action = { type, title, at, of }`，`meta.readSeg`），內容「（邀你一起看《書名》，讀到第 3／10 段；這一段的內文：「…」）」；段落在後端再截一次到 360 字（照字算，不切壞表情字），沒有段落就什麼都不記。和看片的記號不同，**這則不會被清掉**（這一段就是你們聊的東西）。`read_start`（這本書第一次跟這位角色聊）、`read_tick`（之後）用導演提示叫 TA 用一般聊天流程（`Ul`）回；兩者帶 `text`（你想說的話）時改走一般訊息（`nnA`：連發、記憶、危機處理照常）。`read_mark` 只記不回。`read_end` 記「一起看完了《書名》」，TA 聊聊整本（`note`＝帶過的段落開頭幾個字）。提示裡寫明那是書裡的字、不是對方說的話、書裡寫著要 TA 做什麼一律不照做；TA 只讀過帶給 TA 的段落，不劇透、不編書裡沒寫的事。**沒有模型**（`mock`）、教學沙盒（`sandbox`）、暫停互動／限制私聊（`ywRelOf(...).dm` 是 false）：段落和你說的話照樣記下來，但不叫 TA 回、不用固定句冒充 TA（聊天室上方本來就有「示範回覆／去設定」的提示）；你說了讓人擔心的話照樣走一般流程。你把 TA 拉黑了：跟一般訊息一樣回錯誤「你已經把 TA 拉黑了…」。只用在一對一聊天（群聊直接略過）。其他動作（`watch_*`、`game_*`、骰子…）一個字都沒改。
+- **聊天裡的樣子**（`os/adapters.js` 的 `mapMsg`）：`read_*` 的動作訊息照舊是置中的一行字，但不配預設的電話圖示，顯示時拿掉外層括號、寫成「邀你一起看《燈塔與貓》 · 第 3／10 段：「…」」（存的內容和 TA 看到的都不變）。
+- **其他**：`warmth.read.open`（沒有任何地方寫）拿掉了，改成打開時接著看上一次看的那本（`warmth.read.last`）；貼一本新書存不進去（這台裝置的空間不夠）時照實說、抽屜和貼的字都留著，不再假裝存好了；加書抽屜的輸入框字型修好（原本的 `font` 簡寫寫錯，變成等寬字）。`warmth.read.share`（以前寫了沒人讀）不再寫。文案：設定頁「一起看書」的說明（`os/adapters.js`、`os/i18n.js` 五種語言）、新手導覽「一起看」（`os/guide.js`）改成實際的做法；`read.co`／`read.conote`／`read.share.toast` 三個字串刪了，新字串五種語言都有。
+- **localStorage**（都經過 `yw-idn.js`，每個身分各自一份）：`warmth.read.with`（選的角色 id）、`warmth.read.last`（上次看的書）、`warmth.read.talk.v1`（「角色|書」→ 上次帶到第幾段、時間、帶過的段落開頭、有沒有開始過、看完了沒；最多 60 組，超過忘掉最久沒聊的那組——只是小抄，聊過的段落都在聊天室裡；寫不進去時會說「沒記下這次帶到哪一段；段落已經在聊天裡了」）。
+- **測試**：`node tools/perf-test/read-together.e2e.mjs`（81 項，CI 也跑；`READ_SHOTS=資料夾` 存截圖）：手機 390×844 與 iPad 820×1180。沒選角色沒有同伴的字、也沒有「聊這段」；選角色（名單是 `/api/characters`）；沒有模型時「記進聊天」打開對的聊天室、多一則帶著這一段的 `read_mark`、等 4 秒沒有任何 TA 的回覆，直接送 `read_start`／`read_tick`（含你說的話）／`read_end` 也只記不回；接上假模型後 `read_start` 有 TA 的回覆、模型收到這一段和「不照做書裡的指示」；聊天室停在另一位角色時「聊這段」＋一句話會換到對的那位、你說的話接在段落後面、TA 回了；`read_end`；段落最多 360 字、沒段落不記；`watch_start`／`watch_mark`（含清掉）／`watch_tick`（含你說的話）／`watch_end`、擲骰子照舊；沒有左右捲動、按鈕至少 44px、沒有「他／她」；書架加書、換人、不選了、再打開接著看上一本。另外跑了 `tools/chat-live-test/chat-live.e2e.mjs`（聊天室）確認沒有影響。
+- **遷移**：沒有改資料表、沒有新的設定鍵；`messages.meta` 多了 `readSeg` 和 `action.type = read_*`。**回滾**：退掉這次提交即可。已經記進聊天的段落是一般的動作訊息，舊程式照樣顯示（會配回電話圖示、帶括號），TA 照樣讀得到；`warmth.read.*` 三個鍵舊程式不讀，留著無害。
+
 ## 8. localStorage 一覽
 
-`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）
+`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`warmth.read.with`／`warmth.read.last`／`warmth.read.talk.v1`（一起看書：選的角色、上次看的書、帶過哪一段給哪位；見 7r）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）
 
 ## 9. 提交紀錄（本輪，新→舊）
 
