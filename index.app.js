@@ -47099,7 +47099,9 @@ function ywAnD(e) {
     },
     bad: (t) => ywSocBad(t),
     crisis: (t) => ywCrisisKind(t),
-    userText: (t) => ywSocUserTxt(t, 120)
+    userText: (t) => ywSocUserTxt(t, 120),
+    // 舊版 ANGEL.NET「我的主頁」的帳號名稱和簡介（設定 angel:me，只讀）：我的空間在你按「從舊版帶入」時才用
+    legacy: () => e.db.getSetting("angel:me", null)
   };
 }
 function ywAnApp(e) {
@@ -47155,6 +47157,17 @@ function ywAnApp(e) {
   t.get("/api/an/notes", wrap((c, N, D) => c.json({ notes: N.notes(D) })));
   t.post("/api/an/notes/read", wrap((c, N, D) => c.json(N.readNotes(D))));
   t.get("/api/an/favs", wrap((c, N, D) => c.json({ posts: N.favs(D) })));
+  // 我的空間：簡介、帳號名稱、興趣、封面、主題色（設定 an:space，yw-angel.js 的 setSpace 驗證；rev 不對回 409，不蓋掉別處的修改）
+  t.get("/api/an/space", wrap((c, N, D) => out(c, N.spaceView(D))));
+  t.post("/api/an/space", wrap(async (c, N, D) => {
+    const b = await body(c), r = D.db.tx(() => N.setSpace(D, b));
+    return r.error ? c.json({ error: r.error, field: r.field || "" }, r.status || 400) : c.json(r.crisis ? { ...r, help: ywCrisisRes(r.crisis) } : r);
+  }));
+  // 從舊版 ANGEL.NET 帶入：只有你按了才寫，這裡已經有簡介或帳號名稱時回 409
+  t.post("/api/an/space/import", wrap(async (c, N, D) => {
+    const b = await body(c);
+    return out(c, D.db.tx(() => N.importLegacy(D, b)));
+  }));
   t.get("/api/an/cfg", wrap((c, N, D) => (N.migrate(D.db), c.json(N.cfg(D.db)))));
   t.post("/api/an/cfg", wrap(async (c, N, D) => (N.migrate(D.db), c.json(N.setCfg(D.db, await body(c))))));
   t.get("/api/an/export", wrap((c, N, D) => (c.header("content-disposition", `attachment; filename="angel-net-${new Date().toISOString().slice(0, 10)}.json"`), c.json(N.exportAll(D.db)))));
