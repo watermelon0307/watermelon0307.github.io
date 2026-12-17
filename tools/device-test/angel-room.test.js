@@ -653,4 +653,23 @@ module.exports = async function (t) {
     t.ok((live.match(/say\(D, /g) || []).length === 1 && /say\(D, r\.id, \{ author: g1\.who, gen: 'ai', text: g1\.text, basis: \{ facts: g1\.facts \}/.test(live), '只有一個寫入點：gen=ai＋basis.facts');
     t.ok(!/[他她]/.test((live.match(/'[^'\n]*'/g) || []).join('')), '直播的文字沒有他／她');
   }
+  // ---------- 直播的畫面（RL2：os/angel/an-room.js）；瀏覽器那一半在 tools/perf-test/angel-live.e2e.mjs ----------
+  t.section('直播的畫面：退出即停、只在看得見時往下、照實說、文案');
+  {
+    const ui = fs.readFileSync(path.join(t.root, 'os/angel/an-room.js'), 'utf8');
+    const html = fs.readFileSync(path.join(t.root, 'os/Angel.html'), 'utf8'), main = fs.readFileSync(path.join(t.root, 'os/angel/an-main.js'), 'utf8');
+    t.ok(/AN\.addSub\('live', 'live', SUB\)/.test(ui) && /AN\.openRoom = openRoom/.test(ui), '登記「直播」子頁、提供深連結用的 AN.openRoom');
+    t.ok(html.indexOf('angel/an-room.js') > html.indexOf('angel/an-core.js') && html.indexOf('angel/an-room.js') < html.indexOf('angel/an-main.js'), 'Angel.html 在 an-core.js 之後、an-main.js 之前載入 an-room.js');
+    t.ok(/AN\.room\.stopAll\('tab'\)/.test(main), '換分頁時停（an-main.js 的 setTab）');
+    for (const ev of ['visibilitychange', 'wos:shown', 'wos:hidden', 'wos:covered', 'wos:uncovered']) t.ok(ui.includes("'" + ev + "'"), '跟著 ' + ev + ' 停或接著往下');
+    t.ok(/window\.addEventListener\('pagehide', function \(\) \{ stopAll\(\); \}\)/.test(ui), 'pagehide 時停');
+    const stop = ui.slice(ui.indexOf('function stopAll('), ui.indexOf('function resume('));
+    t.ok(/clearTimeout\(c\.timer\)/.test(stop) && /c\.ctl\.abort\(\)/.test(stop) && /speechSynthesis/.test(stop) && /audio,video/.test(stop), 'stopAll：清計時、取消請求、停聲音');
+    t.ok(/visible: shown\(\)/.test(ui) && !/visible: true/.test(ui), '自動段落的 visible 由畫面真的看不看得見決定（不寫死 true）');
+    t.ok(/AN\.api\('\/api\/an\/rooms\/' \+ encodeURIComponent\(c\.id\) \+ '\/join'/.test(ui.slice(ui.indexOf('function resume('))), '回到畫面先 join 再往下');
+    t.ok(!/setInterval/.test(ui), '不自己輪詢：只照後端回的 wait／next 排下一次');
+    for (const k of ['angel', 'live', 'pause', 'ai', 'retry', 'quota', 'ledger', 'topup', 'login']) t.ok(new RegExp('\\b' + k + ": \\['").test(ui), 'notice 的按鈕代號 ' + k + ' 有對應的動作');
+    t.ok(!/templates|Math\.random\(\) - 0\.5|範例句/.test(ui), '畫面沒有範本句、不亂挑帳號');
+    t.ok(!/[他她]/.test((ui.match(/'[^'\n]*'/g) || []).join('').replace(/其他/g, '')), '畫面上的字沒有他／她');
+  }
 };

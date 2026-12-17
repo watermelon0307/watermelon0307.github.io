@@ -180,6 +180,7 @@ jobs:
           ALBUM_LINK=1 node tools/perf-test/album-privacy.e2e.mjs
           PERF_ONLY=stream PERF_CPU=1 node tools/perf-test/perf.mjs
           PERF_ONLY=angel node tools/perf-test/perf.mjs
+          node tools/perf-test/angel-live.e2e.mjs
           ROOM_CASE=scroll node tools/perf-test/chat-recovery.e2e.mjs
           ROOM_CASE=panels node tools/perf-test/chat-recovery.e2e.mjs
           ROOM_CASE=delivery node tools/perf-test/chat-recovery.e2e.mjs
