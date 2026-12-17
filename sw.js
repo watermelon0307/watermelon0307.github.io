@@ -80,6 +80,8 @@ const SHELL_LIST = [
   "os/chat-menu.css", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/together.js", "os/wx.js", "vendor/qrcode-generator/qrcode.js", "os/link-api.js", "os/friends.js", "os/Link.html", "os/link.css", "os/link.js", "os/link-media.js", "os/link-call.js", "os/link-together.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js", "os/ocr.js",
   "os/chat-scroll.js", "os/chat-topics.js", "os/chat-plus.js", "os/chat-vfx.js", "os/stk-plus.js", "os/sticker-names.mjs", "os/char-plus.js", "os/favorites.js", "os/archive-card.js", "os/archive-lock.js", "os/event-gifts.js", "os/event-card.js", "os/event-reply.js", "os/archive-events.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/Help.html", "os/help.js", "os/help-review.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
   "os/pinch-view.js",
+  // 生命檔案（聊天室資料卡、角色搜尋的角色頁、記憶館「看完整成長」進來）：角色的人生故事、成長、經歷、興趣與目標、夢
+  "os/LifeFile.html", "os/lifefile.css?v=20261217a", "os/lifefile.js?v=20261217a", "os/skin/LifeFile.css",
   // 角色搜尋（聊天的「角色」分頁、主畫面的「角色搜尋」；取代舊的角色庫 library.js／char-lib-ui.js）
   "os/Library.html", "os/library.css", "os/library-community.css", "os/library-community.js", "os/rating.js", "os/char-card.js", "os/skin/Library.css",
   "os/hub.css", "os/hub-glass.css", "os/hub-blind.css", "os/hub-data.js", "os/hub-engine.js", "os/hub-ui.js", "os/hub-views.js", "os/hub-blind.js", "os/voice-stream.js", "os/chat-voice.js", "os/chat-voice.css", "os/chat-forms.js", "os/chat-forms.css", "os/chat-taisho.js", "os/chat-taisho.css", "os/chat-real.js", "os/vn.js", "os/vn.css", "os/state-engine.js",

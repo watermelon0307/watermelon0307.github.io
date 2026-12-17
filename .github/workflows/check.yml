@@ -185,6 +185,8 @@ jobs:
         run: node tools/moments-test/moments.e2e.mjs
       - name: 角色生命檔案：建立與設定的人生時間軸、只讀的生命檔案、重置關係（手機與 iPad）
         run: node tools/lifefile-test/life.e2e.mjs
+      - name: 角色生命檔案頁：五個分頁、出處標記、經歷往下載入、這不像 TA、沒聊過的空狀態、AI 整理時間軸草稿、三個入口（手機與 iPad）
+        run: node tools/lifefile-test/lifefile.e2e.mjs
       - name: 角色庫全名、別名、作品與手機搜尋
         run: |
           node tools/hub-test/engine.test.mjs

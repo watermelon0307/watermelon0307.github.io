@@ -101,6 +101,9 @@
         var LA = ledgerAgent(), led = !!(ch && LA && LA.perm(ch.id));
         v.grow.dayGo = function () { if (!ch) return; try { sessionStorage.setItem('warmth.schedule.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Schedule.html'); };
         v.grow.daySub = '現在在做什麼、今天每個時段、什麼時候忙';
+        // 生命檔案（os/LifeFile.html）：讀 GET /api/characters/:id/life（只讀，不會叫模型）；os/lifefile.js 讀 sessionStorage「warmth.life.char」
+        v.grow.life = function () { if (!ch) return; try { sessionStorage.setItem('warmth.life.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('LifeFile.html'); };
+        v.grow.lifeSub = 'TA 的人生故事、成長、經歷、興趣和夢';
         v.grow.ledOn = String(led);
         v.grow.ledSub = !LA ? '要從餘溫主畫面打開才能用' : led ? '開著：你說「午餐 85」，TA 幫你記進歲序簿（你確認了才記），也答得出這個月花了多少' : '關了：TA 不會幫你記帳，也看不到你的帳';
         v.grow.ledBg = led ? '#34C759' : 'rgba(255,255,255,.18)';
