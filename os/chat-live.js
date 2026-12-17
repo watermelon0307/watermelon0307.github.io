@@ -125,11 +125,12 @@
             else if (m.xk === 'search') paintSearch(vm, m, who);
             else if (m.xk === 'choice') paintChoice(vm, m, who);
           });
-          // 翻過的舊訊息收回之後不再留著它們的記號：比目前的列表多出一截，就照現在的列表重建。
-          if (knownN[who] > list.length + 500) {
-            var keep = {};
-            list.forEach(function (m) { keep['i' + m.id] = 1; if (m.sid) keep['s' + m.sid] = 1; });
-            known[who] = keep; knownN[who] = list.length;
+          // 翻過的舊訊息收回之後不再留著它們的記號：看過四千則以上、而且比畫面上的多一倍，才照畫面上這些重建。
+          // 列表還很短（剛被收到只剩最後一則）的時候不重建，不然重新打開時整段舊訊息會被當成新的、再跑一次進場動效
+          if (knownN[who] > 4000 && list.length >= 60 && knownN[who] > list.length * 2) {
+            var keep = {}, kept = 0;
+            v.msgs.forEach(function (vm, i) { var m = list[i]; if (!vm || !m) return; keep['i' + m.id] = 1; kept++; if (m.sid) keep['s' + m.sid] = 1; });
+            known[who] = keep; knownN[who] = kept;
             for (var f in fresh) if (now - fresh[f] >= 1100) delete fresh[f];
           }
         }

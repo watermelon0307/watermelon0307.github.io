@@ -81,6 +81,7 @@ jobs:
           node tools/check/offline.test.mjs
           node tools/check/offline-fresh.test.mjs
           node tools/check/chat-thread.test.mjs
+          node tools/check/chat-live.test.mjs
           node tools/check/offline-install.test.mjs
           node tools/check/diagnostics.test.mjs
       - name: 核對 V1.5 歷史量測資料
