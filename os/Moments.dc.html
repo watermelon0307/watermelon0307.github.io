@@ -203,6 +203,10 @@ body{margin:0}
 .stat{display:flex;justify-content:space-between;align-items:center;height:22px;font-size:13px;font-weight:700}
 .os{font-size:10px;letter-spacing:.14em;padding:3px 8px;border-radius:9px;background:rgba(255,255,255,.08);color:var(--sub);text-decoration:none}
 .ttl{display:flex;align-items:flex-end;gap:8px;margin-top:10px}
+/* 標題下那一排：ANGEL.NET（新版 os/Angel.html）＋小一號的「舊版社團」（舊版 #/feed/clubs，搬家前還找得到原本的社團）。
+   整排跨滿寬度，手機上兩顆也並得下；兩顆都用 .yw-hit 放大可按範圍，中間留 16px，放大的範圍不會疊在一起 */
+.ango{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin-top:8px}
+.lgc{height:36px;display:inline-flex;align-items:center;gap:2px;padding:0 2px;font-size:12px;font-weight:700;color:var(--sub);white-space:nowrap}
 .eyb{font-size:9.5px;font-weight:800;letter-spacing:.26em;color:var(--sub)}
 .h1{font-family:'Noto Serif TC',serif;font-size:28px;font-weight:700;letter-spacing:.08em;line-height:1.15;margin-top:2px}
 .pull{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;overflow:hidden;font-size:11px;color:var(--sub);gap:4px}
@@ -685,11 +689,12 @@ body{margin:0}
     <header class="hdr">
       <div class="stat"><span>{{t.time}}</span><a class="os" href="Home.dc.html" aria-label="回到主畫面"><svg class="os-ic" aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg><span class="os-tx">主畫面</span></a></div>
       <div class="ttl">
-        <div style="flex: 1"><div class="h1">朋友圈</div><sc-if value="{{t.live}}" hint-placeholder-val="{{false}}"><button class="btn" sc-camel-on-click="{{t.angel}}">ANGEL.NET 動態廣場</button></sc-if></div>
+        <div style="flex: 1; min-width: 0"><div class="h1">朋友圈</div></div>
         <button class="ib gl" sc-camel-on-click="{{t.theme}}" aria-label="主題與樣式"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15.5 15H18a3 3 0 0 0 3-3c0-5-4-9-9-9zM7.5 11h.01M10 7.5h.01M14 7.5h.01M16.5 11h.01"></path></svg></button>
         <button class="ib gl" sc-camel-on-click="{{t.rules}}" aria-label="角色動態設定"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"></path></svg></button>
         <button class="ib gl" sc-camel-on-click="{{t.notes}}" aria-label="互動消息"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"></path></svg><sc-if value="{{t.hasUn}}" hint-placeholder-val="{{true}}"><span class="bdg">{{t.unread}}</span></sc-if></button>
       </div>
+      <sc-if value="{{t.live}}" hint-placeholder-val="{{false}}"><div class="ango"><button class="btn yw-hit" sc-camel-on-click="{{t.angel}}">ANGEL.NET 動態廣場</button><button class="lgc yw-hit" sc-camel-on-click="{{t.clubs}}">舊版社團<svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 6l6 6-6 6"></path></svg></button></div></sc-if>
     </header>
 
     <!-- friend groups (top; the chip row sticks under the top bar) -->
@@ -2274,7 +2279,7 @@ class Component extends DCLogic {
       rootMove: (e) => { this.kbMove(e); this.gdMove(e); this.swMove(e); }, rootUp: () => { this.kbUp(); this.gdUp(); this.swUp(); this.lpEnd(); },
       pull: { h: s.pull, op: Math.min(1, s.pull / 62), ready: s.pull > 62, txt: s.pull > 62 ? '放開更新' : '下拉更新', sc: (0.5 + Math.min(1, s.pull / 62) * 0.5).toFixed(2) },
       tb: { op: s.scrolled || s.mode === 'imm' ? 1 : 0, pe: s.scrolled || s.mode === 'imm' ? 'auto' : 'none', title: fp ? fp.who + ' 的朋友圈' : { time: '朋友圈', group: '分組瀏覽', album: '相冊', imm: '沉浸式' }[s.mode] },
-      t: { live: !!window.WOS?.live, angel: () => window.WOS.openApp('#/feed'), time: String(new Date(now).getHours()).padStart(2, '0') + ':' + String(new Date(now).getMinutes()).padStart(2, '0'), unread: d.unread || 0, hasUn: (d.unread || 0) > 0, notes: () => { this.setState({ panel: 'notes' }); this.setData((x) => Object.assign({}, x, { unread: 0 })); }, rules: () => this.setState({ panel: 'rules' }), theme: () => { this._tok = this.lsGet('warmth.tokens'); this.setState({ panel: 'theme' }); }, top: () => { const el = document.getElementById('mfeed'); if (el) el.scrollTo({ top: 0, behavior: 'smooth' }); } },
+      t: { live: !!window.WOS?.live, angel: (e) => window.WOS.go('Angel.html', e && e.currentTarget), clubs: () => window.WOS.openApp('#/feed/clubs'), time: String(new Date(now).getHours()).padStart(2, '0') + ':' + String(new Date(now).getMinutes()).padStart(2, '0'), unread: d.unread || 0, hasUn: (d.unread || 0) > 0, notes: () => { this.setState({ panel: 'notes' }); this.setData((x) => Object.assign({}, x, { unread: 0 })); }, rules: () => this.setState({ panel: 'rules' }), theme: () => { this._tok = this.lsGet('warmth.tokens'); this.setState({ panel: 'theme' }); }, top: () => { const el = document.getElementById('mfeed'); if (el) el.scrollTo({ top: 0, behavior: 'smooth' }); } },
       isTime: s.mode === 'time', isGroup: s.mode === 'group', isAlbum: s.mode === 'album', isImm: s.mode === 'imm', notImm: s.mode !== 'imm',
       dock: { on: !s.reply && !s.comp && !kbOn && !s.page && !s.story && !s.view, modes: [['time', '時間流', 'M4 6h16M4 12h16M4 18h10'], ['group', '分組', 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z'], ['album', '相冊', 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z'], ['imm', '沉浸', 'M6 3h12v18H6zM9 17h6']].map((x) => ({ n: x[1], ic: x[2], on: String(s.mode === x[0]), go: () => this.setMode(x[0]) })), pub: () => this.openComp() }
     };

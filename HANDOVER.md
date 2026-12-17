@@ -390,6 +390,31 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - 測試：`node tools/device-test/run.js angel`（清理、計費常數、各種錯誤的橫幅文字與按鈕）、`PERF_ONLY=angel node tools/perf-test/perf.mjs`（真的瀏覽器：沒有模型、402 額度用完、送出後斷線三種橫幅，手機 390×844 和平板 820×1180 截圖）。兩個都加進 `.github/workflows/check.yml`。
 - 遷移：沒有改資料表；新增一個設定鍵 `an:prune`（`rollback()` 本來就會刪 `an:%`）。回滾：還原程式即可（舊程式不讀 `an:prune`、`an:st.fail`，會忽略）。
 
+## 7p. 舊版社團：成員不再用範本句冒充，朋友圈入口改到新版（2026-12-17）
+
+- **朋友圈**（`os/Moments.dc.html`）：
+  - 「ANGEL.NET 動態廣場」改成打開新版 `os/Angel.html`（`WOS.go`，跟其他 App 一樣從按鈕放大）。
+  - 旁邊多一顆小一號的「舊版社團」：`WOS.openApp('#/feed/clubs')`（`warmth-os.js` 的 `LEGACY_OK` 允許）。K4b 把社團搬進新版之前，原本的社團都還找得到。舊版廣場沒刪，從舊版的導覽列「動態廣場」進得去。
+  - 標題列改成兩排：「朋友圈」＋三顆圖示一排，兩個入口一排，手機寬度也並得下。兩顆都用 `.yw-hit`，中間留 16px，可按範圍不重疊。
+- **舊版社團群聊**（`index.app.js`）：
+  - `esA` 不再拿 `angel.json` 的 `templates.clubChat` 補成員的話。沒有模型（mock）、模型出錯、回空白、格式不對時一句都不寫，回 `{ n, note }`。
+  - `note` 由 `ywClubNote` 產生。why：model（沒有模型）、sim（關了居民自動回覆）、members（沒有成員）、error、empty、format。act：ai＝附「設定 AI 模型」，settings＝附「打開設定」。
+  - API：`mUA` 回 `{ ok, note }`；`POST /api/angel/clubs/:id/chat` 多回 `notice`；`GET /api/angel/clubs/:id`（`Nq`）多回 `reply`（`ywClubHold`：現在說不了話的原因），每句成員訊息多一個 `src`（`sample`＝以前寫進去的範本句，`ai`＝模型寫的）。
+  - 畫面（`eHA`）：說不了話時，輸入框上方顯示「成員暫時無法回應」和真正原因；沒有模型時附「設定 AI 模型」（`#/me/ai`，外殼轉到 `os/AI.html`）。以前的範本句不刪不改，名字旁標「範例」、最上面一行說明；模型寫的標「AI 生成」（沿用 `.an-tag`）。
+  - 世界事件（`nsA` 的 event，一律用範本句）不再挑寫到 `{club}` 的事件（內建只有 meetup「社團線上聚會」）：社團成員沒真的辦活動，不用範本冒充。事件資料沒刪，其他世界事件照舊。
+  - 送出後順便重讀社團清單（`eHA` 呼叫 reload），訊息中心的預覽會換成你剛說的話。
+  - 補發（離開後回來：`bUA` → `nsA(…, true)`）不再補社團群聊；只寫範本句的 `yUA` 已移除。`ssA(e, cheap)` 在補發或沒有模型時不把社團群聊排進回合。有模型的一般回合照舊用模型。
+  - 社團清單（`XOA`）的「N 位 AI」改成「N 位虛構居民」，只數還在的居民（`mg` 多回 `residents`；刪掉的自建居民不算，社團原本的 `members` 資料不動）；舊版設定頁「社群模擬」的說明跟著改。
+  - 訊息中心（`AHA`）的群聊預覽：最後一句是以前的範本句時，前面標「範例」（`mg` 多回 `lastSample`）。
+- **測試**：
+  - `node tools/device-test/run.js legacy-clubs`（77 項，CI 也跑）：用 Node 內建 SQLite 跑 `index.app.js` 的社團函式。沒有模型時送出只多你的話並回原因；補發不寫範本句；舊範本句標「範例」。
+  - `node tools/moments-test/moments.e2e.mjs --angel`（23 項，也在整支裡跑）：ANGEL.NET 按鈕打開 `os/Angel.html`；「舊版社團」打開 `#/feed/clubs`；沒有模型時群聊的提示和「設定 AI 模型」；手機和 iPad 截圖。同一支的 `checkStories` 改成直接打開舊版廣場看限動副本。
+- **資料庫**：沒有遷移。`angel_clubs`、`angel_club_msgs` 沒動；以前寫進去的範本句照樣留著，只在讀取時比對 `templates.clubChat` 標「範例」。**回滾**：還原這個提交即可，資料不用動。
+- **注意**：
+  - 模型的回覆剛好和範本句一字不差時，也會被標成「範例」。
+  - 社團群聊照舊用 `purpose: "task"`（mock kind `group`），另加 `tag: "angel"`：用量紀錄記成 `angel`（跟 `yw-angel.js` 一樣），不再混進群聊。N1 的 `'angel'` 計費常數合併後，換成那個常數。
+  - 舊版社團搬進新版是 K4b。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）
