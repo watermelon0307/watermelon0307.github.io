@@ -117,8 +117,16 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
             </div>
           </div>
         </sc-for>
-        <sc-if value="{{noAlarm}}" hint-placeholder-val="{{false}}"><div style="padding: 30px 0; text-align: center; color: var(--wk-ink-3, #7889B0); font-size: 14px">還沒有鬧鐘，按右上角 ＋ 新增</div></sc-if>
-        <div style="text-align: center; font-size: 11.5px; color: var(--wk-ink-3, #4E5F86); margin-top: 4px">往左滑可以刪除</div>
+        <sc-if value="{{noAlarm}}" hint-placeholder-val="{{false}}">
+          <div class="gc in" style="padding: 26px 20px 22px; border-radius: 24px; display: flex; flex-direction: column; align-items: center; text-align: center">
+            <span aria-hidden="true" style="width: 58px; height: 58px; border-radius: 29px; display: flex; align-items: center; justify-content: center; background: var(--wk-acc-soft, rgba(111,180,255,.16)); color: var(--wk-acc, #9FCAFF); box-shadow: inset 0 0 0 1px rgba(111,180,255,.26)"><svg width="27" height="27" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM12 10v4l2.5 1.5M4 5l3-2.5M20 5l-3-2.5"></path></svg></span>
+            <b style="margin-top: 14px; font-size: 17px; line-height: 24px">還沒有鬧鐘</b>
+            <span style="margin-top: 6px; max-width: 290px; font-size: 13.5px; line-height: 21px; color: var(--wk-ink-2, #AEBCDC)">{{emptyTxt}}</span>
+            <button sc-camel-on-click="{{addFirst}}" class="pbtn" style="margin-top: 18px; min-width: 150px; height: 46px; padding: 0 24px; border-radius: 23px; font-size: 15px; font-weight: 800">新增鬧鐘</button>
+          </div>
+        </sc-if>
+        <sc-if value="{{hasAlarm}}" hint-placeholder-val="{{true}}"><div style="text-align: center; font-size: 11.5px; color: var(--wk-ink-3, #4E5F86); margin-top: 4px">往左滑可以刪除</div></sc-if>
+        <div style="display: flex; align-items: flex-start; gap: 8px; margin-top: 4px; padding: 0 8px; font-size: 12px; line-height: 18px; color: var(--wk-ink-3, #7F90B8)"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; margin-top: 2px"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 7.6v.1"></path></svg><span>{{bgNote}}</span></div>
       </div>
     </div>
   </div>
@@ -277,7 +285,8 @@ class Component extends DCLogic {
     zhou: { n: '顧聞舟', mark: '舟', bg: '#7FA59B', ink: '#0E2420', tint: 'rgba(127,165,155,.45)', line: '該起床了。早餐一定要吃，我會問。', tline: '時間到了，記得喝水。' },
     sys: { n: '鈴聲', mark: '♪', bg: '#3A4A80', ink: 'var(--wk-ink, #EAF1FF)', tint: 'rgba(111,180,255,.4)', line: '早安，新的一天開始了。', tline: '計時結束。' }
   };
-  SNDS = [{ k: 'rain', n: '雨聲' }, { k: 'piano', n: '鋼琴' }, { k: 'bird', n: '鳥鳴' }, { k: 'heart', n: '心跳' }];
+  // 鈴聲＝外殼 yw-ring.js 真的會響的那幾首（代號一樣），試響、時間到都放得出來
+  SNDS = [{ k: 'marimba', n: '雨夜木琴' }, { k: 'nocturne', n: '夜曲鋼琴' }, { k: 'harp', n: '晨光豎琴' }, { k: 'heartbeat', n: '溫柔心跳' }];
   CITY = [{ k: 'tpe', n: '台北', o: 8 }, { k: 'tyo', n: '東京', o: 9 }, { k: 'lon', n: '倫敦', o: 0 }, { k: 'nyc', n: '紐約', o: -5 }, { k: 'par', n: '巴黎', o: 1 }, { k: 'sel', n: '首爾', o: 9 }, { k: 'syd', n: '雪梨', o: 11 }, { k: 'lax', n: '洛杉磯', o: -8 }];
   WD = ['日', '一', '二', '三', '四', '五', '六'];
   ICON = { world: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3.5 12h17M12 3c2.5 2.6 3.8 5.6 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z', alarm: 'M12 21a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM12 10v4l2.5 1.5M4 5l3-2.5M20 5l-3-2.5', timer: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4.5M9.5 2.5h5M18.5 6.5l1.5-1.5', stop: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 13l3-3M10 2.5h4M12 2.5V5' };
@@ -288,12 +297,9 @@ class Component extends DCLogic {
   state = {
     now: Date.now(), tab: 0, secDelay: 0,
     cities: ['tyo', 'lon', 'nyc'], citySheet: false,
-    alarms: [
-      { id: 1, h: 7, m: 30, label: '起床', rep: [1, 2, 3, 4, 5], who: 'yan', snd: 'rain', snz: true, on: true },
-      { id: 2, h: 12, m: 10, label: '午餐', rep: [0, 1, 2, 3, 4, 5, 6], who: 'zhou', snd: 'piano', snz: false, on: true },
-      { id: 3, h: 23, m: 0, label: '晚安', rep: [], who: 'bai', snd: 'bird', snz: true, on: false }
-    ],
-    aseq: 4, swipe: null, sx: 0, sdrag: false, fired: {},
+    // 一開始就是你存的鬧鐘（外殼的 YWPhoneAgent.clock，warmth.clock.alarms.v1）；沒有就是空的，不放示範鬧鐘
+    alarms: this.loadAlarms(),
+    aseq: 1, swipe: null, sx: 0, sdrag: false, fired: {},
     ed: null,
     tm: { run: false, paused: false, total: 0, endAt: 0, left: 0, h: 0, m: 5, s: 0 },
     sw: { run: false, start: 0, acc: 0, laps: [] },
@@ -308,14 +314,98 @@ class Component extends DCLogic {
     this.setState({ now: Date.now(), secDelay: -(d.getSeconds() + d.getMilliseconds() / 1000) });
     this.tick = setInterval(() => this.onTick(), 1000);
     this.later(60, () => { this.setWheel('whTH', this.state.tm.h); this.setWheel('whTM', this.state.tm.m); this.setWheel('whTS', this.state.tm.s); });
+    // 鬧鐘清單跟著存檔走：外殼響過、稍後提醒、別的分頁改過，這裡馬上更新
+    const C = this.ckApi();
+    if (C) { try { this.offCk = C.on(() => this.syncAlarms()); } catch (e) { this.offCk = null; } }
+    this.onStore = (e) => { if (!e || !e.key || e.key === 'warmth.clock.alarms.v1') this.syncAlarms(); };
+    this.onShown = () => this.syncAlarms();
+    this.onPark = () => this.quietRing();
+    this.onHide = () => { this.quietRing(); if (this.offCk) { try { this.offCk(); } catch (e) { /* 略過 */ } this.offCk = null; } };
+    window.addEventListener('storage', this.onStore);
+    window.addEventListener('wos:unpark', this.onShown);
+    document.addEventListener('wos:uncovered', this.onShown);
+    window.addEventListener('wos:park', this.onPark);
+    window.addEventListener('pagehide', this.onHide);
   }
-  componentWillUnmount() { clearInterval(this.tick); clearInterval(this.fast); clearInterval(this.tmI); this.timers.forEach(clearTimeout); }
+  componentWillUnmount() {
+    clearInterval(this.tick); clearInterval(this.fast); clearInterval(this.tmI); this.timers.forEach(clearTimeout);
+    window.removeEventListener('storage', this.onStore); window.removeEventListener('wos:unpark', this.onShown); document.removeEventListener('wos:uncovered', this.onShown);
+    window.removeEventListener('wos:park', this.onPark); window.removeEventListener('pagehide', this.onHide);
+    this.onHide();
+  }
+  componentDidUpdate() { this.soundSync(); }
   setWheel(id, i) { const el = document.getElementById(id); if (el) el.scrollTop = i * 40; }
+  // ── 鬧鐘存檔：外殼的 YWPhoneAgent.clock（os/phone-agent.js）。沒有外殼（單獨打開這一頁的預覽）就只放在畫面上、不存 ──
+  ckApi() { try { const A = window.top && window.top.YWPhoneAgent; return (A && A.clock) || null; } catch (e) { return null; } }
+  loadAlarms() { const C = this.ckApi(); if (!C) return []; try { return C.list().map((a) => Object.assign({}, a, { rep: a.rep.slice() })); } catch (e) { return []; } }
+  syncAlarms() {
+    const C = this.ckApi(); if (!C) return;
+    let list = null;
+    try { list = C.list(); } catch (e) { list = null; }
+    if (!Array.isArray(list)) return;
+    const s = this.state, user = list.map((a) => Object.assign({}, a, { rep: a.rep.slice() }));
+    const patch = { alarms: s.alarms.filter((a) => a.ta).concat(user) };
+    if (s.swipe !== null && !patch.alarms.some((a) => a.id === s.swipe)) Object.assign(patch, { swipe: null, sx: 0 });
+    this.setState(patch);
+  }
+  /** 存檔的動作：失敗（空間不夠、滿 50 個…）就照實說，不假裝存好了 */
+  ckDo(fn) {
+    let r = null;
+    try { r = fn(); } catch (e) { r = null; }
+    if (!r || !r.ok) { this.flash((r && r.text) || '鬧鐘沒有存起來，再試一次'); return null; }
+    this.syncAlarms();
+    return r;
+  }
+  protoNote() { if (this.noted) return; this.noted = true; this.later(2400, () => this.flash('預覽模式：鬧鐘不會存起來')); }
+  defWho() { return Object.keys(this.WHO).find((k) => k !== 'sys') || 'sys'; }
+  lastChar(s) { const a = Array.from(String(s || 'TA')); return a[a.length - 1] || 'T'; }
+  /** 時鐘就在畫面最上面（不是收在背景、沒被蓋住）：鬧鐘由這裡響，外殼不搶 */
+  inFront(C) {
+    const h = document.documentElement.classList;
+    if (h.contains('wos-parked') || h.contains('wos-covered')) return false;
+    try { return !!C.front(); } catch (e) { return false; }
+  }
+  ringOf(h) {
+    const tok = (this.ringSeq = (this.ringSeq || 0) + 1), t0 = Date.now();
+    if (h.kind === 'ta') return { kind: 'alarm', ta: true, src: h, who: 'sys', by: h.by || '', name: h.name || '', label: h.label || '鬧鐘', snz: true, snd: '', tok, t0 };
+    return { kind: 'alarm', src: h, id: h.id, who: h.who, label: h.label || '鬧鐘', snz: h.snz, snd: h.snd, tok, t0 };
+  }
+  /** 鬧鐘響的時候真的放鈴聲（外殼的 YWRing；試響也是）；停了、收到背景就關掉 */
+  soundSync() {
+    const r = this.state.ring, want = r && r.kind === 'alarm' ? r.tok || -2 : 0;
+    if (want === this.sndTok) return;
+    this.sndTok = want;
+    if (this.snd) { try { this.snd.stop(true); } catch (e) { /* 略過 */ } this.snd = null; }
+    if (!want) return;
+    let R = null;
+    try { R = window.top.YWRing || null; } catch (e) { R = null; }
+    if (!R) return;
+    try { this.snd = R.play('in', r.ta ? r.by : '', r.snd ? { bypassDnd: true, tone: r.snd } : { bypassDnd: true }); } catch (e) { this.snd = null; }
+  }
+  quietRing() {
+    const r = this.state.ring;
+    if (this.snd) { try { this.snd.stop(true); } catch (e) { /* 略過 */ } this.snd = null; }
+    this.sndTok = 0;
+    if (r && r.kind === 'alarm') this.setState({ ring: null, kx: 0, kdrag: false });
+  }
   onTick() {
     const now = Date.now(), d = new Date(now), s = this.state;
-    const key = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate() + '-' + d.getHours() + '-' + d.getMinutes();
     const patch = { now };
-    if (!s.ring) {
+    const C = this.ckApi();
+    if (C) {
+      if (s.ring && s.ring.kind === 'alarm' && s.ring.t0 && now - s.ring.t0 > 90000) { this.quietRing(); this.flash('鬧鐘響了一分半，先停了'); }   // 跟外殼的小卡一樣
+      else if (this.inFront(C)) {
+        try { C.beat(); } catch (e) { /* 略過 */ }
+        if (!s.ring) {
+          let r = null;
+          try { r = C.claim(now); } catch (e) { r = null; }
+          if (r && r.text) this.flash(r.text);
+          if (r && r.hit) { patch.ring = this.ringOf(r.hit); patch.kx = 0; }
+        }
+      }
+    } else if (!s.ring) {
+      // 預覽：只有畫面上的鬧鐘，照分鐘對
+      const key = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate() + '-' + d.getHours() + '-' + d.getMinutes();
       const hit = s.alarms.find((a) => a.on && a.h === d.getHours() && a.m === d.getMinutes() && (!a.rep.length || a.rep.indexOf(d.getDay()) >= 0) && s.fired[a.id] !== key);
       if (hit) {
         patch.fired = Object.assign({}, s.fired, { [hit.id]: key });
@@ -325,6 +415,7 @@ class Component extends DCLogic {
       }
     }
     this.setState(patch);
+    this.soundSync();
   }
   nextOf(a, now) {
     const base = new Date(now);
@@ -346,13 +437,15 @@ class Component extends DCLogic {
   inTxt(ms) { const m = Math.max(1, Math.round(ms / 60000)), h = Math.floor(m / 60), mm = m % 60; return (h ? h + ' 小時 ' : '') + (mm || !h ? mm + ' 分鐘' : '') + '後響'; }
   addOneShot(mins, label) {
     const t = new Date(Date.now() + mins * 60000);
-    const a = { id: this.state.aseq, h: t.getHours(), m: t.getMinutes(), label, rep: [], who: Object.keys(this.WHO).find((k) => k !== 'sys') || 'sys', snd: 'rain', snz: true, on: true };
-    this.setState({ alarms: [a].concat(this.state.alarms), aseq: this.state.aseq + 1 });
+    const a = { h: t.getHours(), m: t.getMinutes(), label, rep: [], who: this.defWho(), snd: this.SNDS[0].k, snz: true, on: true };
+    const C = this.ckApi();
+    if (C) { if (!this.ckDo(() => C.add(a))) return; }
+    else { this.setState({ alarms: [Object.assign({ id: this.state.aseq }, a)].concat(this.state.alarms), aseq: this.state.aseq + 1 }); this.protoNote(); }
     this.flash(label + ' · ' + this.p2(a.h) + ':' + this.p2(a.m) + ' 響');
   }
   openEd(a) {
-    const n = new Date(Date.now() + 60000);
-    const ed = a ? Object.assign({}, a, { rep: a.rep.slice() }) : { id: null, h: n.getHours(), m: n.getMinutes(), label: '', rep: [1, 2, 3, 4, 5], who: Object.keys(this.WHO).find((k) => k !== 'sys') || 'sys', snd: 'rain', snz: true, on: true };
+    const n = new Date(Date.now() + 60000), snds = this.SNDS.map((o) => o.k);
+    const ed = a ? Object.assign({}, a, { rep: a.rep.slice(), who: this.WHO[a.who] ? a.who : 'sys', snd: snds.indexOf(a.snd) >= 0 ? a.snd : snds[0] }) : { id: null, h: n.getHours(), m: n.getMinutes(), label: '', rep: [1, 2, 3, 4, 5], who: this.defWho(), snd: snds[0], snz: true, on: true };
     this.setState({ ed, swipe: null, sx: 0 });
     this.later(40, () => { this.setWheel('whAH', ed.h); this.setWheel('whAM', ed.m); });
   }
@@ -423,17 +516,32 @@ class Component extends DCLogic {
       cities: [{ n: '新霓市', sub: '遊戲時間 · 小雨 18°', t: this.p2(H) + ':' + this.p2(M), icon: 'M7 15.5h10a3.5 3.5 0 0 0 .4-7A5.5 5.5 0 0 0 7 9.6a3 3 0 0 0 0 5.9zM9 18.5l-.7 1.5M13 18.5l-.7 1.5M17 18.5l-.7 1.5', icBg: 'rgba(157,140,255,.2)', icC: '#C7BCFF', canDel: false, del: () => {} }].concat(s.cities.map((k) => { const c = this.CITY.find((x) => x.k === k), n = night(c.o); return { n: c.n, sub: rel(c.o), t: fmtOff(c.o), icon: n ? moon : sun, icBg: n ? 'rgba(111,140,255,.16)' : 'color-mix(in srgb, var(--wk-warn, rgb(255,201,138)) 16%, transparent)', icC: n ? '#AFC4FF' : '#FFC98A', canDel: true, del: () => this.setState({ cities: this.state.cities.filter((x) => x !== k) }) }; })),
       cs: { scrim: s.citySheet ? 1 : 0, vis: s.citySheet ? 'visible' : 'hidden', t: s.citySheet ? 'none' : 'translateY(105%)', list: this.CITY.map((c) => { const has = s.cities.indexOf(c.k) >= 0; return { n: c.n, sub: has ? '已加入' : rel(c.o), t: fmtOff(c.o), op: has ? 0.45 : 1, add: () => { if (has) return; this.setState({ cities: this.state.cities.concat([c.k]), citySheet: false }); this.flash('已加入 ' + c.n); } }; }) },
       cityClose: () => this.setState({ citySheet: false }),
-      nx: { t: nx ? this.p2(nx.a.h) + ':' + this.p2(nx.a.m) : '--:--', sub: nx ? (() => { const a0 = new Date(nx.t), dd = Math.round((new Date(a0.getFullYear(), a0.getMonth(), a0.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000); return dd === 0 ? '今天' : (dd === 1 ? '明天' : '週' + this.WD[a0.getDay()]); })() + ' · ' + (nx.a.label || '鬧鐘') + ' · ' + this.inTxt(nx.t - now) + ' · ' + (this.WHO[nx.a.who] || this.WHO.sys).n + '叫你' : '目前沒有開啟的鬧鐘' },
+      nx: { t: nx ? this.p2(nx.a.h) + ':' + this.p2(nx.a.m) : '--:--', sub: nx ? (() => { const a0 = new Date(nx.t), dd = Math.round((new Date(a0.getFullYear(), a0.getMonth(), a0.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000); return dd === 0 ? '今天' : (dd === 1 ? '明天' : '週' + this.WD[a0.getDay()]); })() + ' · ' + (nx.a.label || '鬧鐘') + ' · ' + this.inTxt(nx.t - now) + ' · ' + (nx.a.ta ? (nx.a.name || 'TA') + ' 設的' : (this.WHO[nx.a.who] || this.WHO.sys).n + '叫你') : '目前沒有開啟的鬧鐘' },
       quick1: () => this.addOneShot(1, '一分鐘後'), quickNap: () => this.addOneShot(20, '小睡'),
-      noAlarm: s.alarms.length === 0,
-      alarms: s.alarms.map((a) => { const w = this.WHO[a.who] || this.WHO.sys, sw2 = s.swipe === a.id; return {
-        t: this.p2(a.h) + ':' + this.p2(a.m), desc: (a.label || '鬧鐘') + ' · ' + this.repTxt(a.rep), mark: w.mark, whoBg: w.bg, whoInk: w.ink,
+      noAlarm: s.alarms.length === 0, hasAlarm: s.alarms.length > 0,
+      emptyTxt: '設好之後，關掉時鐘、回到主畫面也會照時間響。',
+      bgNote: this.ckApi() ? '鬧鐘要餘溫開在畫面上才響得出來；手機鎖屏、切到別的 App 或關掉餘溫時不會響。' : '預覽模式：鬧鐘只放在這個畫面，不會存起來。從餘溫主畫面打開時鐘才會存。',
+      addFirst: () => this.openEd(null),
+      alarms: s.alarms.map((a) => { const w = a.ta ? { mark: this.lastChar(a.name), bg: 'rgba(255,201,138,.2)', ink: 'var(--wk-warn, #FFC98A)' } : this.WHO[a.who] || this.WHO.sys, sw2 = s.swipe === a.id, who = (a.name || 'TA') + ' '; return {
+        t: this.p2(a.h) + ':' + this.p2(a.m), desc: a.ta ? who + '幫你設的 · ' + (a.label || '鬧鐘') : (a.tmp ? '稍後提醒 · ' + (a.label || '鬧鐘') : (a.label || '鬧鐘') + ' · ' + this.repTxt(a.rep)), mark: w.mark, whoBg: w.bg, whoInk: w.ink,
         ink: a.on ? 'var(--wk-ink, #FFFFFF)' : 'var(--wk-ink-3, #5E6F99)', sub: a.on ? 'var(--wk-ink-2, #AEBCDC)' : 'var(--wk-ink-3, #5E6F99)', bg: a.on ? '' : 'var(--wk-surface-solid-2, rgba(16,24,52,.6))',
         on: a.on ? 'true' : 'false', swBg: a.on ? 'var(--wk-acc, #6FB4FF)' : 'var(--wk-line-2, rgba(255,255,255,.1))', kx: a.on ? 22 : 0,
         x: sw2 ? s.sx.toFixed(1) : '0', tr: sw2 && s.sdrag ? 'none' : 'transform .4s cubic-bezier(.2,.9,.2,1)',
-        tog: () => { this.setState({ alarms: this.state.alarms.map((x) => (x.id === a.id ? Object.assign({}, x, { on: !x.on }) : x)) }); if (!a.on) { const nt = this.nextOf(a, Date.now()); if (nt) this.flash(this.inTxt(nt - Date.now())); } },
-        edit: () => { if (this.state.swipe === a.id) { this.setState({ swipe: null, sx: 0 }); return; } this.openEd(a); },
-        del: () => { this.setState({ alarms: this.state.alarms.filter((x) => x.id !== a.id), swipe: null, sx: 0 }); this.flash('已刪除鬧鐘'); },
+        tog: () => {
+          const C = this.ckApi();
+          if (a.ta) { if (C && this.ckDo(() => C.taSet(a.taId, !a.on))) this.flash(a.on ? '已關掉 ' + who + '設的鬧鐘' : '已打開 · ' + this.p2(a.h) + ':' + this.p2(a.m) + ' 響'); return; }
+          if (C) { if (!this.ckDo(() => C.update(a.id, { on: !a.on }))) return; }
+          else { this.setState({ alarms: this.state.alarms.map((x) => (x.id === a.id ? Object.assign({}, x, { on: !x.on }) : x)) }); this.protoNote(); }
+          if (!a.on) { const nt = this.nextOf(a, Date.now()); if (nt) this.flash(this.inTxt(nt - Date.now())); }
+        },
+        edit: () => { if (this.state.swipe === a.id) { this.setState({ swipe: null, sx: 0 }); return; } if (a.ta) { this.flash(who.trim() + '設的鬧鐘不能改時間，可以關掉或刪除'); return; } this.openEd(a); },
+        del: () => {
+          const C = this.ckApi();
+          if (a.ta) { if (!C || !this.ckDo(() => C.taCancel(a.taId))) return; this.setState({ swipe: null, sx: 0 }); this.flash('已刪除 ' + who + '設的鬧鐘'); return; }
+          if (C) { if (!this.ckDo(() => C.remove(a.id))) return; this.setState({ swipe: null, sx: 0 }); }
+          else this.setState({ alarms: this.state.alarms.filter((x) => x.id !== a.id), swipe: null, sx: 0 });
+          this.flash('已刪除鬧鐘');
+        },
         pd: this.apd(a.id), pm: this.apm(a.id), pu: this.apu(a.id)
       }; }),
       ed: (() => {
@@ -458,12 +566,24 @@ class Component extends DCLogic {
       edCancel: () => this.setState({ ed: null }),
       edSave: () => {
         const x = this.state.ed; if (!x) return;
-        if (x.id) this.setState({ ed: null, alarms: this.state.alarms.map((a) => (a.id === x.id ? Object.assign({}, x, { on: true }) : a)) });
-        else this.setState({ ed: null, alarms: [Object.assign({}, x, { id: this.state.aseq, on: true })].concat(this.state.alarms), aseq: this.state.aseq + 1 });
+        const C = this.ckApi(), f = { h: x.h, m: x.m, label: x.label, rep: x.rep.slice(), who: x.who, snd: x.snd, snz: x.snz, on: true };
+        // 存不進去（滿了、空間不夠）就留在編輯畫面，剛選的都還在
+        if (C) { if (!this.ckDo(() => (x.id ? C.update(x.id, f) : C.add(f)))) return; this.setState({ ed: null }); }
+        else {
+          if (x.id) this.setState({ ed: null, alarms: this.state.alarms.map((a) => (a.id === x.id ? Object.assign({}, x, { on: true }) : a)) });
+          else this.setState({ ed: null, alarms: [Object.assign({}, x, { id: this.state.aseq, on: true })].concat(this.state.alarms), aseq: this.state.aseq + 1 });
+          this.protoNote();
+        }
         const nt = this.nextOf(x, Date.now()); this.flash('已儲存 · ' + (nt ? this.inTxt(nt - Date.now()) : this.p2(x.h) + ':' + this.p2(x.m)));
       },
-      edDel: () => { const x = this.state.ed; if (!x) return; this.setState({ ed: null, alarms: this.state.alarms.filter((a) => a.id !== x.id) }); this.flash('已刪除鬧鐘'); },
-      edTest: () => { const x = this.state.ed; if (!x) return; this.setState({ ring: { kind: 'alarm', who: x.who, label: (x.label || '鬧鐘') + ' · 試響', snz: x.snz, test: true }, kx: 0 }); },
+      edDel: () => {
+        const x = this.state.ed; if (!x) return;
+        const C = this.ckApi();
+        if (C) { if (!this.ckDo(() => C.remove(x.id))) return; this.setState({ ed: null }); }
+        else this.setState({ ed: null, alarms: this.state.alarms.filter((a) => a.id !== x.id) });
+        this.flash('已刪除鬧鐘');
+      },
+      edTest: () => { const x = this.state.ed; if (!x) return; this.setState({ ring: { kind: 'alarm', who: x.who, label: (x.label || '鬧鐘') + ' · 試響', snz: x.snz, snd: x.snd, test: true, tok: (this.ringSeq = (this.ringSeq || 0) + 1), t0: Date.now() }, kx: 0 }); },
       tm: { off: active && t.total ? (791.7 * (1 - tleft / t.total)).toFixed(1) : '0', left: tfmt(tsec), end: active ? (t.paused ? '已暫停' : this.p2(new Date(t.endAt).getHours()) + ':' + this.p2(new Date(t.endAt).getMinutes()) + ' 結束') : '', runOp: active ? 1 : 0, pickOp: active ? 0 : 1, pickPe: active ? 'none' : 'auto', cancelOp: active ? 1 : 0.4,
         mainTxt: !active ? '開始' : (t.paused ? '繼續' : '暫停'), mainBg: !active || t.paused ? 'color-mix(in srgb, var(--wk-ok, rgb(95,224,176)) 16%, transparent)' : 'color-mix(in srgb, var(--wk-warn, rgb(255,201,138)) 16%, transparent)', mainInk: !active || t.paused ? 'var(--wk-ok, #7FE3BD)' : 'var(--wk-warn, #FFC98A)', mainRing: !active || t.paused ? 'color-mix(in srgb, var(--wk-ok, rgb(95,224,176)) 45%, transparent)' : 'color-mix(in srgb, var(--wk-warn, rgb(255,201,138)) 45%, transparent)' },
       tmH: this.wheelItems(24, t.h), tmM: this.wheelItems(60, t.m), tmS: this.wheelItems(60, t.s),
@@ -487,8 +607,16 @@ class Component extends DCLogic {
         if (x.run) { const tot = x.acc + n - x.start; this.setState({ sw: Object.assign({}, x, { laps: x.laps.concat([tot]) }) }); }
         else this.setState({ sw: { run: false, start: 0, acc: 0, laps: [] } });
       },
-      rg: { op: rg ? 1 : 0, vis: rg ? 'visible' : 'hidden', t: rg ? 'none' : 'scale(1.06)', title: rg ? rg.label : '', time: this.p2(H) + ':' + this.p2(M), tint: rw.tint, ripC: rw.bg, bg: rw.bg, ink: rw.ink, mark: rw.mark, name: rg && rg.who !== 'sys' ? rw.n + ' 打來叫你' : '鬧鐘', line: rg && rg.kind === 'timer' ? rw.tline : rw.line, canSnz: !!(rg && rg.snz), snzTxt: rg && rg.kind === 'timer' ? '再 1 分鐘' : '稍後提醒 · 9 分鐘', kx: s.kx.toFixed(1), ktr: s.kdrag ? 'none' : 'transform .45s cubic-bezier(.3,1.4,.5,1)', hintOp: Math.max(0, 1 - s.kx / 120).toFixed(2) },
-      rgSnz: () => { const r = this.state.ring; if (!r) return; this.setState({ ring: null, kx: 0 }); if (r.kind === 'timer') this.startTimer(60); else if (!r.test) this.addOneShot(9, '稍後提醒'); else this.flash('試響結束'); },
+      rg: { op: rg ? 1 : 0, vis: rg ? 'visible' : 'hidden', t: rg ? 'none' : 'scale(1.06)', title: rg ? rg.label : '', time: this.p2(H) + ':' + this.p2(M), tint: rw.tint, ripC: rw.bg, bg: rw.bg, ink: rw.ink, mark: rw.mark, name: rg && rg.ta ? (rg.name || 'TA') + ' 幫你設的鬧鐘' : (rg && rg.who !== 'sys' && this.WHO[rg.who] ? rw.n + ' 打來叫你' : '鬧鐘'), line: rg && rg.kind === 'timer' ? rw.tline : rw.line, canSnz: !!(rg && rg.snz), snzTxt: rg && rg.kind === 'timer' ? '再 1 分鐘' : '稍後提醒 · 9 分鐘', kx: s.kx.toFixed(1), ktr: s.kdrag ? 'none' : 'transform .45s cubic-bezier(.3,1.4,.5,1)', hintOp: Math.max(0, 1 - s.kx / 120).toFixed(2) },
+      rgSnz: () => {
+        const r = this.state.ring; if (!r) return;
+        this.setState({ ring: null, kx: 0 });
+        if (r.kind === 'timer') { this.startTimer(60); return; }
+        if (r.test) { this.flash('試響結束'); return; }
+        const C = this.ckApi();
+        if (C && r.src) { const x = this.ckDo(() => C.snooze(r.src, 9)); if (x) this.flash(x.text); }
+        else this.addOneShot(9, '稍後提醒');
+      },
       rgStop: () => this.stopRing(),
       sd: this.sd, sm: this.sm, su: this.su,
       toast: { t: s.toast.on ? 'translateY(0)' : 'translateY(-80px)', op: s.toast.on ? 1 : 0, text: s.toast.text }
