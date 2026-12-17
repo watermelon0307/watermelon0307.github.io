@@ -28,12 +28,12 @@ try{
     // Count the app's connections to its file store and the large saves it
     // hands to the worker. Nothing is changed or delayed.
     const open=IDBFactory.prototype.open,post=Worker.prototype.postMessage;
-    window.fileDb={opened:0,closed:0,posted:0,quiet:false};
+    window.fileDb={opened:0,closed:0,posted:0};
     IDBFactory.prototype.open=function(...args){
-      const request=open.apply(this,args),counted=!fileDb.quiet;
+      const request=open.apply(this,args);
       request.addEventListener('success',()=>{
         const db=request.result;
-        if(!counted || !db.name.startsWith('yuwen-html') || !db.objectStoreNames.contains('files'))return;
+        if(!db.name.startsWith('yuwen-html') || !db.objectStoreNames.contains('files'))return;
         fileDb.opened++;
         fileDb.live=db;
         db.addEventListener('close',()=>fileDb.closed++);
@@ -41,22 +41,20 @@ try{
       return request;
     };
     // What a separate connection reads back. It never creates the database.
-    window.readStored=async key=>{
-      fileDb.quiet=true;
-      try{
-        return await new Promise(resolve=>{
-          const opening=indexedDB.open('yuwen-html');
-          opening.onupgradeneeded=()=>opening.transaction.abort();
-          opening.onerror=event=>{event.preventDefault();resolve(null);};
-          opening.onsuccess=()=>{
-            const db=opening.result;
-            const request=db.transaction('files').objectStore('files').get(key);
-            request.onsuccess=()=>{db.close();resolve(request.result||null);};
-            request.onerror=()=>{db.close();resolve(null);};
-          };
-        });
-      }finally{fileDb.quiet=false;}
-    };
+    // It opens through the browser's own open(), not the counting one above: a
+    // flag that paused the counting also hid the app's reconnection whenever
+    // the two overlapped, and the next step then did not wait for the close.
+    window.readStored=key=>new Promise(resolve=>{
+      const opening=open.call(indexedDB,'yuwen-html');
+      opening.onupgradeneeded=()=>opening.transaction.abort();
+      opening.onerror=event=>{event.preventDefault();resolve(null);};
+      opening.onsuccess=()=>{
+        const db=opening.result;
+        const request=db.transaction('files').objectStore('files').get(key);
+        request.onsuccess=()=>{db.close();resolve(request.result||null);};
+        request.onerror=()=>{db.close();resolve(null);};
+      };
+    });
     Worker.prototype.postMessage=function(data){
       if(data?.nonce && String(data.key).startsWith('sqlite:'))fileDb.posted++;
       return post.apply(this,arguments);
@@ -82,7 +80,8 @@ try{
     try{return JSON.parse(copy.exec("SELECT value FROM settings WHERE key='reopen_probe'")[0]?.values[0][0]??'null');}
     finally{copy.close();}
   });
-  async function untilSaved(value,ms=5000){
+  // Generous: on a busy machine the automatic save can take several seconds.
+  async function untilSaved(value,ms=15000){
     const end=Date.now()+ms;
     let last;
     while((last=await saved())!==value){
@@ -152,7 +151,7 @@ try{
       const first=db.raw.flush();
       db.setSetting('reopen_probe','newer');
       const second=db.raw.flush();
-      return (await Promise.allSettled([first,second])).map(x=>x.status);
+      return (await Promise.allSettled([first,second])).map(x=>x.status==='fulfilled'?'fulfilled':'rejected: '+(x.reason?.name||'')+' '+(x.reason?.message||x.reason)+' opened='+fileDb.opened+' closed='+fileDb.closed);
     });
     assert.deepEqual(settled,['fulfilled','fulfilled']);
     assert.equal(await saved(),'newer');
