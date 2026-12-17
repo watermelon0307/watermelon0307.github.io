@@ -268,7 +268,7 @@
       if (!x || !conv) { flash('這段聊天還沒有接上'); return; }
       var ids = (ms || []).map(realSid).filter(Boolean);
       if (!ids.length) { flash('先選幾則已經送出的訊息'); return; }
-      var nm = nameOf(who), draft = null, busy = false, url = '/api/conversations/' + encodeURIComponent(conv.id) + '/memorize';
+      var nm = nameOf(who), draft = null, draftId = null, busy = false, url = '/api/conversations/' + encodeURIComponent(conv.id) + '/memorize';
       var el = x.openSheet('<div class="xm-peek"><b>生成記憶</b><p>把選的 ' + ids.length + ' 則整理成 ' + esc(nm) + ' 的長期記憶。先給你看草稿，改好再存。</p></div><div class="xz-memo"><p class="xm-wait">整理中…</p></div>', '生成記憶', function (k, b) {
         if (!draft) return;
         var i = +b.getAttribute('data-i');
@@ -279,7 +279,7 @@
         var items = draft.filter(function (d) { return String(d.content || '').trim(); });
         if (!items.length) { flash('寫點什麼再存'); return; }
         busy = true; b.disabled = true;
-        W.api(url, { body: { save: true, ids: ids, items: items } }).then(function (r) {
+        W.api(url, { body: { save: true, ids: ids, items: items, draftId: draftId } }).then(function (r) {
           x.closeSheet();
           var n = (r && r.saved ? r.saved.length : 0), no = (r && r.refused ? r.refused.length : 0);
           flash(n ? '記下了 ' + n + ' 條，記憶館裡看得到' + (no ? '（' + no + ' 條沒記：' + nm + ' 的長期記憶關著，或內容不適合記）' : '') : '沒有記下來：' + nm + ' 的長期記憶關著，或內容不適合記');
@@ -298,6 +298,7 @@
       }
       W.api(url, { body: { ids: ids } }).then(function (r) {
         if (!el.isConnected) return;
+        draftId = r && r.draftId;
         draft = (r && Array.isArray(r.draft) ? r.draft : []).map(function (d) { return { content: String(d.content || ''), kind: d.kind || 'event', importance: d.importance || 3 }; });
         el.__ai = !!(r && r.ai);
         paint();
