@@ -176,3 +176,41 @@
   .pv-usage,.pv-rd { margin-left: 0; }
   .pv-moon { display: none; }
 }
+/* 暫停所有自主活動（最上面）：沒暫停是一張安靜的卡＋主要按鈕；暫停中換成強調色的邊、列出每一項暫停前後，按「恢復」。 */
+.pv-pause { position: relative; margin-top: 5px; padding: 16px 16px 4px; border-radius: var(--wk-r,24px); background: var(--card); box-shadow: var(--wk-edge,none),var(--wk-shadow,none); }
+.pv-pause.on { background: linear-gradient(160deg,var(--acc-soft),var(--card) 62%),var(--card); box-shadow: inset 0 0 0 1.5px var(--acc),var(--wk-shadow,none); }
+.pv-pause + .pv-hero { margin-top: 14px; }
+.pv-pz-top { display: flex; gap: 12px; align-items: flex-start; }
+.pv-pz-ic { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--acc-soft); color: var(--acc); }
+.pv-pause.on .pv-pz-ic { background: var(--acc); color: var(--solid); }
+#pvroot .pv-pz-ic svg { width: 22px; height: 22px; stroke-width: 2; }
+.pv-pause .pv-tx b { white-space: normal; font: 650 17px/1.35 var(--wk-serif,serif); }
+.pv-pause .pv-tx small { margin-top: 3px; font-size: 12.5px; line-height: 1.6; text-wrap: pretty; }
+.pv-pz-btn { display: block; width: 100%; min-height: 48px; margin-top: 14px; border-radius: 16px; font-size: 15px; font-weight: 650; background: var(--btn); color: var(--btn-ink); }
+.pv-pz-btn.ghost { background: var(--acc-soft); color: var(--ink); }
+.pv-pz-btn[disabled] { opacity: .6; cursor: progress; }
+.pv-pz-fine { margin: 9px 2px 2px; font-size: 12px; line-height: 1.6; color: var(--sub); text-wrap: pretty; }
+.pv-pz-err { font-size: 13px; color: var(--sub); }
+.pv-pz-list { list-style: none; margin: 12px 0 0; padding: 2px 0; border-radius: 16px; background: var(--well); }
+.pv-pz-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 13px; font-size: 13px; }
+.pv-pz-list li + li { border-top: 1px solid var(--line); }
+.pv-pz-list li > span { color: var(--sub); min-width: 0; }
+.pv-pz-list b { text-align: right; font-weight: 650; flex: none; max-width: 58%; }
+.pv-pz-list b small { display: block; font-weight: 400; font-size: 11.5px; color: var(--sub); }
+.pv-pz-list b small.warn { color: var(--warn); }
+.pv-pause .pv-help { margin: 8px 0 0; border-top: 1px solid var(--line); }
+.pv-pause .pv-help .pv-list { padding: 0 0 6px; }
+.pv-pause .pv-help .pv-li { padding: 7px 2px; }
+.pv-pause .pv-link { padding: 12px 2px; }
+.pv-tag { font: 600 11px/1.55 var(--wk-sans,sans-serif); font-style: normal; color: var(--ink); background: var(--acc-soft); padding: 1px 7px; border-radius: 10px; }
+.pv-urow { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; font-size: 13.5px; }
+.pv-urow + .pv-urow { border-top: 1px solid var(--line); }
+.pv-urow b { font-variant-numeric: tabular-nums; font-weight: 650; flex: none; }
+.pv-urow.sum { color: var(--sub); }
+.pv-urow.sum b { color: var(--ink); }
+.pv-mode[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.pv-lock { color: var(--ink); }
+@media (min-width: 780px) {
+  .pv-pause { padding: 20px 22px 6px; }
+  .pv-pause:not(.on) .pv-pz-btn { width: auto; min-width: 240px; padding-inline: 28px; }
+}
