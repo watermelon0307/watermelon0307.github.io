@@ -1318,12 +1318,35 @@
     w.loadStarted = performance.now();
     w.frame.src = w.url;
   }
+  // 「加入應用」的常用清單：這五個不用等主畫面載入就能放進桌面、工作區、啟動還原
   const desktopApps=new Map([['Main','聊天'],['Notes','備忘錄'],['WorldBook','世界書'],['Album','相簿'],['Clock','時鐘']]);
+  // 可以放進桌面的 App＝主畫面的 A 表（os/home-library.js 用 WarmthOS.setAppCatalog 交給外殼），扣掉不留在背景的遊戲、3D、有自己背景音的頁面（NO_WARM）。
+  // 主畫面還沒交清單（舊的離線快取、載入失敗）時只有上面那五個，照實說。
+  const appCatalog=new Map();
+  let catalogDone=null;
+  const catalogReady=new Promise((ok)=>{catalogDone=ok;});
+  const deskable=(page)=>typeof page==='string'&&page!=='Home'&&!NO_WARM.has(page)&&(desktopApps.has(page)||appCatalog.has(page));
+  function catalogLoaded(ms){
+    if(appCatalog.size)return Promise.resolve(true);
+    return Promise.race([catalogReady,new Promise((ok)=>setTimeout(()=>ok(false),ms))]);
+  }
+  function setAppCatalog(list){
+    if(!Array.isArray(list))return 0;
+    appCatalog.clear();
+    for(const it of list.slice(0,300)){
+      const page=it&&it.page;
+      // 只收主畫面真的打得開的頁面：代號合法、檔名和外殼算出來的一樣（不帶 #、? 的那種入口）
+      if(typeof page!=='string'||!/^[\w-]{1,40}$/.test(page)||page==='Home'||pageFile(page)!==it.file)continue;
+      appCatalog.set(page,{name:String(it.name||'').trim().slice(0,20),keys:String(it.keys||'').slice(0,200)});
+    }
+    catalogDone(true);
+    return appCatalog.size;
+  }
   const freeLimit=5;
   function trimDeep() {   // 疊太深就先卸載中間的視窗省記憶體，回來時再重新載入
     // Keep the original depth for normal navigation and phone screens.
     const five=tiles.length===freeLimit || (wins.length>freeLimit &&
-      wins.slice(-freeLimit).every(w=>desktopApps.has(w.page)));
+      wins.slice(-freeLimit).every(w=>deskable(w.page)));
     const depth=innerWidth<640?2:five?freeLimit:4;
     for (let i = 1; i < wins.length - depth; i++) {
       const w = wins[i];
@@ -1418,6 +1441,7 @@
       wake(w); showWin(w); w.el.classList.add('wos-tiled'); w.el.classList.toggle('wos-free',mode==='free');
     }
     fitTiles();
+    rememberDesktop();   // 換了排列：目前這個虛擬桌面（和打開的啟動還原）跟著記
   }
   function activateTile(w){
     if(!tiles.includes(w)||busy||w===topW())return;
@@ -1567,7 +1591,7 @@
     if(busy||layer.clientWidth<640||layer.clientHeight<340)return false;
     for(const item of state.items){
       if(item.win)continue;
-      if(!desktopApps.has(item.page)||busy||!visible)return false;
+      if(!deskable(item.page)||busy||!visible)return false;
       const existing=wins.find(w=>w.page===item.page);
       if(!existing)await push(item.page,urlOf(item.page));
       item.win=existing||topW();
@@ -1615,7 +1639,7 @@
     if(!visible||busy||layer.clientWidth<640)return;
     const items=currentDesktopItems().map(({win,...rest})=>({...rest,page:win.page}));
     const data={items,mode:tileMode,active:topW().page};
-    const valid=items.every(item=>desktopApps.has(item.page))&&readDesktop(data);
+    const valid=items.every(item=>deskable(item.page))&&readDesktop(data);
     localStorage.setItem(key,JSON.stringify(valid?data:{}));
   }
   function checkpointDesktop(){
@@ -1623,6 +1647,7 @@
     try{
       if(bootResumeKey&&bootResumeKey===resumeKey()&&localStorage.getItem(bootResumeKey))saveLastDesktop(bootResumeKey);
     }catch{toast('上次布局未能儲存');}
+    checkpointDesk();
   }
   let desktopTimer;
   function rememberDesktop(){
@@ -1642,83 +1667,353 @@
       const raw=localStorage.getItem(bootResumeKey);
       if(!raw)return;
       const state=readDesktop(JSON.parse(raw));
-      if(!state||state.items.some(i=>!desktopApps.has(i.page)))return;
+      if(!state)return;
+      // 布局裡有常用五個以外的 App：等主畫面交出 App 清單（最多 4 秒）再判斷能不能打開
+      if(state.items.some(i=>!deskable(i.page))&&(!(await catalogLoaded(4000))||wins.length!==1))return;
+      if(state.items.some(i=>!deskable(i.page)))return;
       if(['grid','rows'].includes(state.mode)&&layer.clientHeight<680)return;
-      await restoreDesktop(state);
+      if(await restoreDesktop(state))resumedRaw=raw;
     }catch{ /* 儲存不可用時維持普通啟動 */ }
+    finally{ deskBoot(); }
   }
-  // 兩個即時桌面共用應用文件，切換時各自更新布局。
-  const liveDesktops=[null,null];
-  let activeDesktop=0;
+  let resumedRaw='';
+  // ---------- 虛擬桌面（寬度 ≥640）：2 到 4 個，每個桌面記得自己的布局 ----------
+  // 存在 localStorage 的 warmth.vdesk.v1.<帳號>＝{v:1, active:<桌面 id>, desks:[{id, name, layout:{items,mode,active}|null}], updatedAt}。
+  // 不是 warmth.local.*：yw-idn 依身分分開（小號是 idn:<id>:…），照常雲端同步。每次寫都先重讀再改，不認得的欄位原樣留著；讀不懂的整份另存 .bak。
+  // 舊的工作區範本（warmth.local.workspace.*）和舊的兩個桌面名稱（warmth.local.desktops.*，YWPreferences.desktopNames）都不動：
+  // 第一次沒有存檔時用舊名稱當起點；改名時前兩個名稱也寫回舊鍵，退回舊版時名稱還在。
+  // 同一次開機裡，切走的桌面留著那些視窗本身（liveDesks：同一份文件、草稿不重載）；重新整理後照存的布局重新打開。
+  // 重新整理後，目前這個桌面存的布局要等你打開過（切過去、或按「打開存的布局」）才會再被更新，免得順手開的 App 把它蓋掉。
+  const DESK_MIN=2, DESK_MAX=4, DESK_KEY='warmth.vdesk.v1.';
+  const liveDesks=new Map();
+  let activeDesk='', deskLoaded=true, deskOwner=null, deskNote='';
+  const deskKey=(owner)=>owner?DESK_KEY+encodeURIComponent(owner):'';
+  const deskId=()=>'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  function deskLayout(data){
+    if(!data||typeof data!=='object'||!Array.isArray(data.items))return null;
+    const items=data.items.map((i)=>{
+      const o={page:i&&i.page};
+      if(i&&i.box&&typeof i.box==='object')o.box={x:+i.box.x,y:+i.box.y,w:+i.box.w,h:+i.box.h};
+      for(const k of ['pinned','minimized','maximized'])if(i&&i[k]===true)o[k]=true;
+      return o;
+    });
+    const clean={items,mode:data.mode,active:data.active};
+    return readDesktop(clean)?clean:null;
+  }
+  function deskDefaults(owner){
+    let names=['桌面 1','桌面 2'];
+    try{
+      const old=window.YWPreferences?.desktopNames?.(owner);
+      if(Array.isArray(old)&&old.length===2)names=old;
+    }catch{}
+    return {v:1,active:'d1',desks:names.map((name,i)=>({id:'d'+(i+1),name,layout:null}))};
+  }
+  function readDesks(owner){
+    const key=deskKey(owner);
+    let raw=null;
+    try{raw=key?localStorage.getItem(key):null;}catch{}
+    if(raw==null)return deskDefaults(owner);
+    try{
+      const rec=JSON.parse(raw);
+      if(!rec||typeof rec!=='object'||rec.v!==1||!Array.isArray(rec.desks))throw Error('格式');
+      const ids=new Set(), names=new Set(), desks=[];
+      rec.desks.slice(0,DESK_MAX).forEach((d,i)=>{
+        if(!d||typeof d!=='object')return;
+        let id=typeof d.id==='string'&&/^[\w-]{1,24}$/.test(d.id)?d.id:'d'+(i+1)+'x';
+        while(ids.has(id))id+='x';
+        let name=typeof d.name==='string'?d.name.trim().slice(0,32):'';
+        if(!name||names.has(name))name='桌面 '+(i+1);
+        while(names.has(name))name+='′';
+        ids.add(id);names.add(name);
+        desks.push({...d,id,name,layout:deskLayout(d.layout)});
+      });
+      if(desks.length<DESK_MIN)throw Error('太少');
+      return {...rec,desks,active:desks.some((d)=>d.id===rec.active)?rec.active:desks[0].id};
+    }catch{
+      // 讀不懂：整份另存 .bak（只存一次），先用兩個空的桌面，打開布局對話框時照實說
+      try{if(localStorage.getItem(key+'.bak')===null)localStorage.setItem(key+'.bak',raw);}catch{}
+      deskNote='桌面設定讀不懂，已另存一份備份，先用兩個空的桌面';
+      return deskDefaults(owner);
+    }
+  }
+  // change(rec) 回 false＝不寫。成功回寫好的紀錄；這個瀏覽器存不了、或帳號已經換了回 null。
+  function writeDesks(owner,change){
+    const key=deskKey(owner);
+    if(!key||owner!==desktopOwner()||window.YWIdn?.isCurrent?.()===false)return null;
+    const rec=readDesks(owner);   // 先重讀：別的分頁或雲端同步改過的不會被蓋掉
+    if(change(rec)===false)return rec;
+    rec.updatedAt=Date.now();
+    try{
+      const raw=JSON.stringify(rec);
+      localStorage.setItem(key,raw);
+      return localStorage.getItem(key)===raw?rec:null;
+    }catch{return null;}
+  }
+  function deskState(){
+    const owner=desktopOwner();
+    const rec=readDesks(owner);
+    if(deskOwner!==owner||!rec.desks.some((d)=>d.id===activeDesk)){
+      // 第一次、換了帳號、或目前這個桌面在別台被移除了：跟著存檔走
+      if(deskOwner!==owner)liveDesks.clear();
+      deskOwner=owner;
+      activeDesk=rec.active;
+      deskLoaded=!rec.desks.find((d)=>d.id===activeDesk)?.layout;
+    }
+    return rec;
+  }
+  function deskBoot(){
+    try{
+      const rec=deskState();
+      const desk=rec.desks.find((d)=>d.id===activeDesk);
+      // 啟動還原打開的就是這個桌面存的布局：當作已經打開過
+      if(desk?.layout&&resumedRaw&&JSON.stringify(deskLayout(JSON.parse(resumedRaw)))===JSON.stringify(desk.layout))deskLoaded=true;
+    }catch{ /* 儲存不可用時桌面只在這次開機有效 */ }
+  }
+  // 目前畫面上的布局：null＝只有主畫面；undefined＝有不能放進桌面的 App（遊戲、3D…）
+  function currentDeskData(){
+    const front=topW();
+    if(!front||front===wins[0])return null;
+    const data={items:currentDesktopItems().map(({win,...rest})=>({...rest,page:win.page})),mode:tileMode,active:front.page};
+    if(!data.items.every((i)=>deskable(i.page)))return undefined;
+    return deskLayout(data)||undefined;
+  }
+  function checkpointDesk(){
+    if(!visible||busy||!layer||layer.clientWidth<640||!deskLoaded||!activeDesk)return;
+    const data=currentDeskData();
+    if(!data)return;   // 只有主畫面、或有不能放的 App：保留上次存的
+    const id=activeDesk;
+    writeDesks(desktopOwner(),(rec)=>{
+      const d=rec.desks.find((x)=>x.id===id);
+      if(!d||JSON.stringify(d.layout)===JSON.stringify(data))return false;
+      d.layout=data;rec.active=id;
+    });
+  }
+  const deskApps=(desk)=>{
+    const snap=liveDesks.get(desk.id);
+    const pages=snap?snap.items.map((i)=>i.page):desk.layout?desk.layout.items.map((i)=>i.page):[];
+    return pages.map((p)=>nameOf(p,appCatalog.get(p)?.name||p));
+  };
+  // 切到另一個桌面：先記住目前這個（視窗本身＋存檔），再打開目標桌面（同一次開機留著的視窗優先，其次照存的布局打開）
+  async function switchDesk(id,{save=true}={}){
+    const owner=desktopOwner();
+    const rec=deskState();
+    const target=rec.desks.find((d)=>d.id===id);
+    if(!target)return {ok:false,text:'找不到這個桌面，可能已經在別的裝置移除了'};
+    if(busy||!visible||layer.clientWidth<640)return {ok:false,text:'現在不能切換桌面，請稍後再試一次'};
+    const same=id===activeDesk;
+    const snap=same?null:liveDesks.get(id);
+    const live=!!snap&&snap.items.every((i)=>wins.includes(i.win)&&i.win.page===i.page);
+    let state=live?snap:null;
+    if(!state&&target.layout){
+      if(target.layout.items.some((i)=>!deskable(i.page)))await catalogLoaded(4000);
+      state=readDesktop(target.layout);
+      const missing=state?state.items.filter((i)=>!i.win&&!deskable(i.page)).map((i)=>nameOf(i.page)):[];
+      if(!state||missing.length)return {ok:false,text:'「'+target.name+'」裡的 '+(missing.join('、')||'App')+' 不能自動打開，請先從主畫面打開再切換'};
+    }
+    if(state&&['grid','rows'].includes(state.mode)&&layer.clientHeight<680)
+      return {ok:false,text:'視窗高度不足：「'+target.name+'」要上下排列，請把視窗拉高再切換'};
+    if(same&&!state)return {ok:true,text:'已經在「'+target.name+'」'};
+    const win=topW();
+    let kept='';
+    if(!same&&save&&deskLoaded){
+      liveDesks.set(activeDesk,{items:currentDesktopItems().map((i)=>({...i,page:i.win.page})),mode:tileMode,active:win});
+      const data=currentDeskData();
+      const from=activeDesk;
+      if(data)writeDesks(owner,(r)=>{const d=r.desks.find((x)=>x.id===from);if(!d)return false;d.layout=data;});
+      else if(data===undefined)kept='・'+nameOf(win.page)+' 不能放進桌面，原本的桌面保留上次存的布局';
+    }
+    const goal=state||{items:[{win}],mode:'',active:win};
+    if(!(await restoreDesktop(goal)))return {ok:false,text:'「'+target.name+'」沒有完整打開，請確認目前開著的 App 後再試一次'};
+    activeDesk=id;deskLoaded=true;liveDesks.delete(id);
+    const data=currentDeskData();
+    const saved=writeDesks(owner,(r)=>{
+      const d=r.desks.find((x)=>x.id===id);
+      if(!d)return false;
+      r.active=id;
+      if(data)d.layout=data;
+    });
+    return {ok:true,text:target.name+(snap&&!live?'・先前的 App 已關閉，改用存的布局':'')+kept+(saved?'':'・這個瀏覽器沒辦法保存桌面，重新整理後不會記得')};
+  }
+  function addDesk(){
+    const owner=desktopOwner();
+    const rec=deskState();
+    const full={ok:false,text:'最多 '+DESK_MAX+' 個桌面，已經有 '+DESK_MAX+' 個了。要再加，請先移除一個不用的桌面（只刪它的布局，App 不會關）。'};
+    if(rec.desks.length>=DESK_MAX)return full;
+    let n=1;
+    while(rec.desks.some((d)=>d.name==='桌面 '+n))n++;
+    const desk={id:deskId(),name:'桌面 '+n,layout:null};
+    const saved=writeDesks(owner,(r)=>{if(r.desks.length>=DESK_MAX)return false;r.desks.push(desk);});
+    if(!saved)return {ok:false,text:'這個瀏覽器沒辦法保存桌面設定，沒有新增'};
+    if(!saved.desks.some((d)=>d.id===desk.id))return full;
+    return {ok:true,text:'已新增「'+desk.name+'」（'+saved.desks.length+' / '+DESK_MAX+'），按它就切過去'};
+  }
+  function renameDesk(id,value){
+    const owner=desktopOwner();
+    const rec=deskState();
+    const index=rec.desks.findIndex((d)=>d.id===id);
+    if(index<0)return {ok:false,text:'找不到這個桌面，可能已經在別的裝置移除了'};
+    const name=String(value||'').trim()||'桌面 '+(index+1);
+    if(name.length>32)return {ok:false,text:'名稱最多 32 字'};
+    if(rec.desks.some((d)=>d.id!==id&&d.name===name))return {ok:false,text:'已經有叫「'+name+'」的桌面'};
+    const saved=writeDesks(owner,(r)=>{
+      const d=r.desks.find((x)=>x.id===id);
+      if(!d||r.desks.some((x)=>x.id!==id&&x.name===name))return false;
+      d.name=name;
+    });
+    if(!saved||saved.desks.find((d)=>d.id===id)?.name!==name)return {ok:false,text:'這個瀏覽器不能保存名稱'};
+    // 舊鍵只認兩個名稱：寫回前兩個，退回舊版時名稱還在（失敗不影響新的存檔）
+    try{window.YWPreferences?.desktopNames?.(owner,saved.desks.slice(0,2).map((d)=>d.name));}catch{}
+    return {ok:true,text:'已改名為「'+name+'」'};
+  }
+  async function removeDesk(id){
+    const owner=desktopOwner();
+    const rec=deskState();
+    const index=rec.desks.findIndex((d)=>d.id===id);
+    if(index<0)return {ok:false,text:'找不到這個桌面，可能已經在別的裝置移除了'};
+    if(rec.desks.length<=DESK_MIN)return {ok:false,text:'至少要留 '+DESK_MIN+' 個桌面'};
+    const next=rec.desks[index-1]||rec.desks[index+1];
+    if(id===activeDesk){
+      // 移除目前這個：開著的 App 不關，切到旁邊的桌面（不把這個桌面的布局寫進別的桌面）
+      const r=await switchDesk(next.id,{save:false});
+      if(!r.ok)return r;
+    }
+    const saved=writeDesks(owner,(r)=>{
+      if(r.desks.length<=DESK_MIN||!r.desks.some((d)=>d.id===id))return false;
+      r.desks=r.desks.filter((d)=>d.id!==id);
+      if(r.active===id)r.active=next.id;
+    });
+    if(!saved||saved.desks.some((d)=>d.id===id))return {ok:false,text:'這個瀏覽器沒辦法保存桌面設定，沒有移除'};
+    liveDesks.delete(id);
+    const name=rec.desks[index].name;
+    try{window.YWPreferences?.desktopNames?.(owner,saved.desks.slice(0,2).map((d)=>d.name));}catch{}
+    return {ok:true,text:'已移除「'+name+'」，開著的 App 都還在'};
+  }
   function virtualDesktopControls(dialog,group){
+    const owner=desktopOwner();
+    const box=document.createElement('section');
+    box.className='wos-desks';
+    box.setAttribute('aria-label','虛擬桌面');
+    const head=document.createElement('div');
+    head.className='wos-desk-head';
     const bar=document.createElement('div');
     bar.className='wos-desktop-switch';
     bar.setAttribute('role','group');
     bar.setAttribute('aria-label','虛擬桌面');
-    const owner=desktopOwner();
-    const names=window.YWPreferences.desktopNames(owner);
-    liveDesktops.forEach((snapshot,index)=>{
-      const b=document.createElement('button');
-      b.type='button';
-      b.textContent=names[index];
-      b.setAttribute('aria-pressed',String(index===activeDesktop));
-      b.disabled=index===activeDesktop;
-      b.onclick=async()=>{
-        if(busy||index===activeDesktop)return;
-        const valid=snapshot&&snapshot.items.every(i=>wins.includes(i.win)&&i.win.page===i.page);
-        if(valid&&['grid','rows'].includes(snapshot.mode)&&layer.clientHeight<680){
-          toast('請先增加畫面高度再切換');return;
-        }
-        const win=topW();
-        const target=valid?snapshot:{items:[{win}],mode:'',active:win};
-        liveDesktops[activeDesktop]={
-          items:currentDesktopItems().map(i=>({...i,page:i.win.page})),
-          mode:tileMode,active:win
+    const tools=document.createElement('div');
+    tools.className='wos-desk-tools';
+    const status=document.createElement('p');
+    status.className='wos-desk-note';
+    status.setAttribute('role','status');
+    const say=(text,bad=false)=>{status.textContent=text||'';status.classList.toggle('bad',!!bad);};
+    const stale=()=>{if(owner===desktopOwner())return false;dialog.close();return true;};
+    function draw(){
+      const rec=deskState();
+      const active=rec.desks.find((d)=>d.id===activeDesk)||rec.desks[0];
+      head.innerHTML='<b>虛擬桌面</b><span>'+rec.desks.length+' / '+DESK_MAX+'・跟著帳號存，開了雲端存檔會同步</span>';
+      bar.textContent='';tools.textContent='';
+      rec.desks.forEach((desk,i)=>{
+        const b=document.createElement('button');
+        b.type='button';b.dataset.desk=desk.id;
+        const on=desk.id===activeDesk, apps=deskApps(desk);
+        const sub=on?(deskLoaded?'目前':'存的布局還沒打開'):apps.length?apps.join('、'):'空的';
+        const sid='wos-desk-sub-'+i;
+        b.innerHTML='<span></span><small aria-hidden="true"></small>';
+        b.firstChild.textContent=desk.name;b.lastChild.textContent=sub;b.lastChild.id=sid;
+        b.setAttribute('aria-label',desk.name);
+        b.setAttribute('aria-describedby',sid);
+        b.setAttribute('aria-pressed',String(on));
+        b.disabled=on;
+        b.onclick=async()=>{
+          if(stale()||busy)return;
+          dialog.close();
+          const r=await switchDesk(desk.id);
+          if(r.ok)topW()?.layoutButton?.focus({preventScroll:true});
+          toast(r.text);
         };
-        dialog.close();
-        if(await restoreDesktop(target)){
-          activeDesktop=index;
-          liveDesktops[index]=null;
-          topW().layoutButton?.focus({preventScroll:true});
-          toast(b.textContent+(snapshot&&!valid?'・先前的應用已關閉，改用目前視窗':''));
-        }
+        bar.append(b);
+      });
+      const add=document.createElement('button');
+      add.type='button';add.dataset.addDesktop='';add.className='wos-desk-add';
+      const full=rec.desks.length>=DESK_MAX;
+      add.innerHTML='<span>＋ 新增桌面</span><small></small>';
+      add.lastChild.textContent=full?'已滿 '+DESK_MAX+' 個':'最多 '+DESK_MAX+' 個';
+      // 滿了不關掉按鈕：按下去照實說為什麼不能再加（只是顏色變淡，按鈕上寫「已滿」）
+      add.classList.toggle('full',full);
+      add.onclick=()=>{
+        if(stale())return;
+        const r=addDesk();
+        draw();
+        say(r.text,!r.ok);
+        if(r.ok)[...bar.querySelectorAll('[data-desk]')].at(-1)?.focus({preventScroll:true});
       };
-      bar.append(b);
-    });
-    const edit=document.createElement('button');
-    edit.type='button';edit.dataset.renameDesktop='';
-    edit.className='wos-desk-rename';
-    edit.textContent='✎ 改名';
-    edit.setAttribute('aria-label','替「'+names[activeDesktop]+'」改名');
-    edit.onclick=()=>{
-      const f=document.createElement('form');
-      f.className='wos-desk-rename-form';
-      f.innerHTML='<input maxlength="32" aria-label="桌面名稱"><button>儲存</button><button type="button" data-cancel>取消</button>';
-      const inp=f.querySelector('input');
-      inp.value=names[activeDesktop];
-      const back=()=>{f.replaceWith(edit);edit.focus({preventScroll:true});};
-      f.querySelector('[data-cancel]').onclick=back;
-      inp.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();back();}};
-      f.onsubmit=e=>{
-        e.preventDefault();
-        if(owner!==desktopOwner())return dialog.close();
-        const v=inp.value.trim() || '桌面 '+(activeDesktop+1);
-        const next=window.YWPreferences.desktopNames(owner);
-        if(next[activeDesktop]!==names[activeDesktop])return toast('桌面名稱已有變動，請重新開啟核對');
-        if(v===next[1-activeDesktop] || v.length>32)return toast('名稱重複或超過 32 字');
-        next[activeDesktop]=v;
-        if(!window.YWPreferences.desktopNames(owner,next))return toast('這個瀏覽器不能保存名稱');
-        names[activeDesktop]=v;
-        const btn=bar.children[activeDesktop];
-        if(btn)btn.textContent=names[activeDesktop];
-        edit.setAttribute('aria-label','替「'+names[activeDesktop]+'」改名');
-        toast('已改名為「'+names[activeDesktop]+'」');
-        back();
+      bar.append(add);
+      if(active.layout&&!deskLoaded){
+        const open=document.createElement('button');
+        open.type='button';open.dataset.openDesk='';open.className='wos-desk-open';
+        open.textContent='打開存的布局：'+deskApps(active).join('、');
+        open.setAttribute('aria-label','打開「'+active.name+'」存的布局：'+deskApps(active).join('、'));
+        open.onclick=async()=>{
+          if(stale()||busy)return;
+          dialog.close();
+          toast((await switchDesk(active.id)).text);
+        };
+        tools.append(open);
+      }
+      const edit=document.createElement('button');
+      edit.type='button';edit.dataset.renameDesktop='';
+      edit.className='wos-desk-rename';
+      edit.textContent='✎ 改名';
+      edit.setAttribute('aria-label','替「'+active.name+'」改名');
+      edit.onclick=()=>{
+        const f=document.createElement('form');
+        f.className='wos-desk-rename-form';
+        f.innerHTML='<input maxlength="32" aria-label="桌面名稱"><button>儲存</button><button type="button" data-cancel>取消</button>';
+        const inp=f.querySelector('input');
+        inp.value=active.name;
+        const back=()=>{draw();tools.querySelector('[data-rename-desktop]')?.focus({preventScroll:true});};
+        f.querySelector('[data-cancel]').onclick=back;
+        inp.onkeydown=(e)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();back();}};
+        f.onsubmit=(e)=>{
+          e.preventDefault();
+          if(stale())return;
+          const r=renameDesk(active.id,inp.value);
+          if(!r.ok){say(r.text,true);inp.focus();return;}
+          back();say(r.text);
+        };
+        tools.textContent='';tools.append(f);
+        inp.focus();inp.select();
       };
-      edit.replaceWith(f);
-      inp.focus();inp.select();
-    };
-    group.append(bar,edit);
+      const del=document.createElement('button');
+      del.type='button';del.dataset.removeDesktop='';
+      del.className='wos-desk-rename';
+      del.textContent='移除這個桌面';
+      del.setAttribute('aria-label','移除「'+active.name+'」');
+      del.classList.toggle('full',rec.desks.length<=DESK_MIN);
+      del.onclick=()=>{
+        if(stale())return;
+        if(rec.desks.length<=DESK_MIN)return say('至少要留 '+DESK_MIN+' 個桌面，所以不能移除「'+active.name+'」',true);
+        const next=rec.desks[rec.desks.indexOf(active)-1]||rec.desks[rec.desks.indexOf(active)+1];
+        const ask=document.createElement('div');
+        ask.className='wos-desk-ask';ask.setAttribute('role','group');ask.setAttribute('aria-label','確認移除桌面');
+        ask.innerHTML='<p></p><button type="button" data-confirm-remove class="bad">移除</button><button type="button" data-cancel>取消</button>';
+        ask.firstChild.textContent='移除「'+active.name+'」？只刪這個桌面的布局；開著的 App 不會關，畫面會切到「'+next.name+'」。';
+        ask.querySelector('[data-cancel]').onclick=()=>{draw();tools.querySelector('[data-remove-desktop]')?.focus({preventScroll:true});};
+        ask.querySelector('[data-confirm-remove]').onclick=async()=>{
+          if(stale()||busy)return;
+          dialog.close();
+          const r=await removeDesk(active.id);
+          toast(r.text);
+        };
+        tools.textContent='';tools.append(ask);
+        ask.querySelector('[data-cancel]').focus();
+      };
+      tools.append(edit,del);
+    }
+    draw();
+    if(deskNote){say(deskNote,true);deskNote='';}
+    box.append(head,bar,tools,status);
+    const summary=group.querySelector('summary');
+    if(summary)summary.after(box);else group.append(box);
   }
   // 工作區清單只有這一個讀法：布局對話框（≥640）和手機的多工切換器顯示同一份名稱與內容。
   function loadDesktops(owner,alive=win=>wins.includes(win)){
@@ -1747,7 +2042,7 @@
     const owner=desktopOwner();
     const prefix=loadDesktops(owner);
     const group=document.createElement('details');
-    group.innerHTML='<summary>工作區</summary><form><input required maxlength="32" aria-label="工作區名稱" placeholder="工作區名稱"><label><input type="checkbox">在此瀏覽器保留範本與位置</label><button>儲存目前布局</button></form>';
+    group.innerHTML='<summary>桌面與工作區</summary><p class="wos-ws-head">工作區範本</p><form><input required maxlength="32" aria-label="工作區名稱" placeholder="工作區名稱"><label><input type="checkbox">在此瀏覽器保留範本與位置</label><button>儲存目前布局</button></form>';
     virtualDesktopControls(dialog,group);
     const form=group.querySelector('form'),input=form.querySelector('input');
     form.oninput=()=>input.setCustomValidity('');
@@ -1777,7 +2072,7 @@
       const row=document.createElement('div');
       const open=document.createElement('button'),del=document.createElement('button');
       const missing=state.items.filter(i=>!i.win).map(i=>nameOf(i.page));
-      open.disabled=state.items.some(i=>!i.win&&!desktopApps.has(i.page));
+      open.disabled=state.items.some(i=>!i.win&&!deskable(i.page));
       open.textContent=name+(state.persistent?'（已保存）':'')+(missing.length?(open.disabled?' 請先開啟 ':' 同時開啟 ')+missing.join('、'):'');
       open.dataset.desktop=name;
       open.onclick=async()=>{
@@ -1790,18 +2085,30 @@
         if(await restoreDesktop(state))topW()?.el.querySelector('.wos-tile-button')?.focus({preventScroll:true});
         else toast('工作區未完整還原，請確認目前開啟的應用');
       };
-      del.textContent='移除';del.setAttribute('aria-label','移除工作區 '+name);
+      del.type='button';del.textContent='移除';del.setAttribute('aria-label','移除工作區 '+name);
+      // 站內確認（不用瀏覽器的 confirm）：同一列換成說明＋「移除」「取消」
       del.onclick=()=>{
         if(owner!==desktopOwner())return dialog.close();
-        if(!confirm('移除工作區「'+name+'」？布局範本會永久刪除，應用內資料會保留。'))return;
-        if(state.persistent){
-          try{
-            if(localStorage.getItem(state.key)!==state.raw)throw Error('已變更');
-            localStorage.removeItem(state.key);
+        const ask=document.createElement('div');
+        ask.className='wos-desk-ask';ask.setAttribute('role','group');ask.setAttribute('aria-label','確認移除工作區 '+name);
+        ask.innerHTML='<p></p><button type="button" class="bad" data-confirm-remove></button><button type="button" data-cancel>取消</button>';
+        ask.firstChild.textContent='移除工作區「'+name+'」？布局範本會永久刪除，App 裡的資料會保留。';
+        const yes=ask.querySelector('[data-confirm-remove]');
+        yes.textContent='移除';yes.setAttribute('aria-label','確定移除工作區 '+name);
+        ask.querySelector('[data-cancel]').onclick=()=>{ask.replaceWith(row);del.focus({preventScroll:true});};
+        yes.onclick=()=>{
+          if(owner!==desktopOwner())return dialog.close();
+          if(state.persistent){
+            try{
+              if(localStorage.getItem(state.key)!==state.raw)throw Error('已變更');
+              localStorage.removeItem(state.key);
+            }
+            catch{toast('無法移除範本');return;}
           }
-          catch{toast('無法移除範本');return;}
-        }
-        desktops.delete(name);row.remove();input.setCustomValidity('');input.focus();
+          desktops.delete(name);ask.remove();input.setCustomValidity('');input.focus();
+        };
+        row.replaceWith(ask);
+        ask.querySelector('[data-cancel]').focus();
       };
       row.append(open,del);group.append(row);
     }
@@ -1811,7 +2118,7 @@
         const toggle=document.createElement('button');
         toggle.dataset.resumeDesktop='';
         const enabled=!!localStorage.getItem(key);
-        toggle.textContent=enabled?'關閉啟動還原並清除紀錄':'啟動時還原上次布局（聊天、備忘錄、世界書、相簿、時鐘）';
+        toggle.textContent=enabled?'關閉啟動還原並清除紀錄':'啟動時還原上次布局（遊戲、3D 頁面除外）';
         toggle.onclick=()=>{
           try{
             if(key!==resumeKey()||(bootResumeKey&&bootResumeKey!==key)){
@@ -1846,6 +2153,58 @@
     e.preventDefault();
   }
   window.addEventListener('keydown',windowKey);
+  // 「加入應用」：常用的五個直接列出；其他 App 從主畫面的 App 清單（A 表）搜尋。遊戲、3D 頁照樣找得到，但寫明不能放進桌面。
+  function addAppsControls(dialog){
+    const apps=document.createElement('div');
+    apps.className='wos-add-apps';
+    apps.append('加入應用');
+    const open=(page)=>{dialog.close();nav(urlOf(page));};
+    for(const [page,label] of desktopApps){
+      if(wins.some(item=>item.page===page))continue;
+      const add=document.createElement('button');
+      add.type='button';add.textContent=nameOf(page,label);add.dataset.open=page;
+      add.onclick=()=>open(page);
+      apps.append(add);
+    }
+    if(!appCatalog.size){
+      const note=document.createElement('p');
+      note.className='wos-desk-note';
+      note.textContent='主畫面的 App 清單還沒載入，現在只能加入上面這幾個。回主畫面一下再打開這裡，就能搜尋其他 App。';
+      apps.append(note);
+      return apps;
+    }
+    const find=document.createElement('input');
+    find.type='search';find.className='wos-app-find';find.dataset.appSearch='';
+    find.setAttribute('aria-label','搜尋其他 App');find.placeholder='搜尋其他 App（主畫面上的）';
+    find.setAttribute('autocomplete','off');
+    const list=document.createElement('div');
+    list.className='wos-app-results';list.setAttribute('role','group');list.setAttribute('aria-label','搜尋結果');
+    const hint=document.createElement('p');
+    hint.className='wos-desk-note';hint.setAttribute('role','status');
+    const draw=()=>{
+      const q=find.value.trim().toLowerCase();
+      list.textContent='';
+      if(!q){hint.textContent='';return;}
+      const hits=[...appCatalog].filter(([page,it])=>!desktopApps.has(page)&&
+        [nameOf(page,it.name),it.name,it.keys,page].join(' ').toLowerCase().includes(q));
+      for(const [page,it] of hits.slice(0,8)){
+        const b=document.createElement('button');
+        b.type='button';b.dataset.open=page;
+        const name=nameOf(page,it.name||page), already=wins.some(item=>item.page===page);
+        if(NO_WARM.has(page)){
+          b.textContent=name+'（遊戲、3D 頁面不能放進桌面）';b.disabled=true;
+        }else if(already){
+          b.textContent=name+'（已經開著，從「最近使用」切過去）';b.disabled=true;
+        }else{b.textContent=name;b.onclick=()=>open(page);}
+        list.append(b);
+      }
+      hint.textContent=hits.length?(hits.length>8?'找到 '+hits.length+' 個，只列前 8 個，再打多一點字':''):'主畫面上沒有叫「'+find.value.trim()+'」的 App';
+    };
+    find.oninput=draw;
+    find.onkeydown=(e)=>{if(e.key==='Enter'){e.preventDefault();list.querySelector('button:not(:disabled)')?.click();}};
+    apps.append(find,list,hint);
+    return apps;
+  }
   function tileButton(w){
     freeControl(w,false); freeControl(w,true);
     const button=document.createElement('button');
@@ -1937,16 +2296,7 @@
         if(!busy&&w===topW()&&wins.length>1)popTo(wins.length-2,{instant:true});
       };
       dialog.append(close);
-      const apps=document.createElement('div');
-      apps.textContent='加入應用';
-      for(const [page,label] of desktopApps){
-        if(wins.some(item=>item.page===page))continue;
-        const add=document.createElement('button');
-        add.textContent=label; add.dataset.open=page;
-        add.onclick=()=>{dialog.close();nav(urlOf(page));};
-        apps.append(add);
-      }
-      if(apps.childElementCount)dialog.append(apps);
+      dialog.append(addAppsControls(dialog));
       dialog.onclose=()=>{dialog.remove();if(!busy)topW()?.el.querySelector('.wos-tile-button')?.focus({preventScroll:true});};
       layer.append(dialog); dialog.showModal();
     };
@@ -2089,7 +2439,7 @@
   const liveWin = (w) => !!w && (wins.includes(w) || warm.get(w.page) === w);
   function phoneDesktops() {
     loadDesktops(desktopOwner(), liveWin);
-    const openable = (p) => !!p && (wins.some((w) => w.page === p) || warm.has(p) || desktopApps.has(p));
+    const openable = (p) => !!p && (wins.some((w) => w.page === p) || warm.has(p) || deskable(p));
     return [...desktops].map(([name, state]) => ({
       name, saved: !!state.persistent,
       apps: state.items.map((i) => nameOf(i.page || i.win?.page)),
@@ -2113,7 +2463,7 @@
     if (!wide) return phoneDesktops().map((d) => ({ ...d, wide: false, missing: [] }));
     loadDesktops(desktopOwner());
     return [...desktops].map(([name, state]) => {
-      const missing = state.items.filter((i) => !i.win && !desktopApps.has(i.page)).map((i) => nameOf(i.page));
+      const missing = state.items.filter((i) => !i.win && !deskable(i.page)).map((i) => nameOf(i.page));
       return { name, saved: !!state.persistent, apps: state.items.map((i) => nameOf(i.page || i.win?.page)), ready: !missing.length, missing, wide: true,
         mode: state.mode || "", tall: ["grid", "rows"].includes(state.mode) };
     });
@@ -2126,7 +2476,7 @@
     loadDesktops(owner);
     const state = desktops.get(name);
     if (!state || state.owner !== owner) return { ok: false, text: "找不到這個工作區，可能已經被移除" };
-    const missing = state.items.filter((i) => !i.win && !desktopApps.has(i.page)).map((i) => nameOf(i.page));
+    const missing = state.items.filter((i) => !i.win && !deskable(i.page)).map((i) => nameOf(i.page));
     if (missing.length) return { ok: false, text: "請先打開 " + missing.join("、") + "，再套用這個工作區" };
     if (["grid", "rows"].includes(state.mode) && layer.clientHeight < 680) return { ok: false, text: "視窗高度不足，這個工作區要上下排列，請把視窗拉高再試" };
     const ok = await restoreDesktop(state);
@@ -2144,14 +2494,14 @@
     if (open) switchRecent(open);
     else {
       const kept = warm.get(page);
-      if (!kept && !desktopApps.has(page)) return false;
+      if (!kept && !deskable(page)) return false;
       await push(page, kept ? kept.url : urlOf(page));
     }
     if (topW()?.page !== page) return false;
     for (const item of state.items) {
       const p = pageOf(item);
       if (!p || p === page || wins.some((w) => w.page === p) || warm.has(p)) continue;
-      if (!desktopApps.has(p) || !(await preloadWarm(p))) phoneSkipped.push(nameOf(p));
+      if (!deskable(p) || !(await preloadWarm(p))) phoneSkipped.push(nameOf(p));
     }
     return true;
   }
@@ -3807,6 +4157,10 @@
     /** 畫面的中文名字（Main → 聊天）；不認得就回原本的代號（錯誤回報、內測說明用） */
     pageFile,
     pageName: (p) => nameOf(p, String(p || "")),
+    // 主畫面的 App 清單（A 表：[{page, file, name, keys}]）：決定哪些 App 可以放進虛擬桌面、工作區、啟動還原（os/home-library.js 交過來）
+    setAppCatalog: (list) => setAppCatalog(list),
+    /** 這一頁（Main、Ledger…）能不能放進虛擬桌面、工作區、啟動還原：主畫面 A 表裡的、不是遊戲或 3D 頁 */
+    canPlaceOnDesktop: (page) => deskable(String(page || "")),
     // 主畫面改名後同步：只收字串、最多 20 字；已開的視窗標題、拖曳列、無障礙名稱立即更新
     setAppNames: (map) => {
       for (const k of Object.keys(CUSTOM_NAMES)) delete CUSTOM_NAMES[k];
