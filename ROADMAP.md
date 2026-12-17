@@ -47,7 +47,7 @@
 
 上述兩輪使用隔離的瀏覽器設定檔、SQLite、IndexedDB 與模擬雲端。兩輪都只提交原始版與更正版，重送未增加版本。帳務、長對話、權限及還原另有獨立測試。正式供應商、實體跨裝置和完整端到端演練仍待驗收。四項效能數字仍是開發目標。
 
-測試方式見[上線前檢查](tools/check/README.md)。後續整合可參考[核心服務與帳務](docs/warmth-core-2026-12-16.md)、[3D 啟動紀錄](docs/warmth-3d-2026-12-16.md)、[萬物互聯與 Flow Studio](docs/warmth-connect-flow.md)及[創作者商城](docs/creator-market.md)。
+測試方式見[上線前檢查](tools/check/README.md)。後續整合可參考[核心服務與帳務](docs/warmth-core-2026-12-16.md)、[3D 啟動紀錄](docs/warmth-3d-2026-12-16.md)、[萬物互聯與 Flow Studio](docs/warmth-connect-flow.md)、[創作者商城](docs/creator-market.md)及[效能監控中心與閒置預載](docs/warmth-monitor-2026-12-17.md)。
 
 ---
 
