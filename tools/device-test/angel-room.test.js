@@ -340,8 +340,317 @@ module.exports = async function (t) {
     t.ok(blk.includes('D.db.tx(() => R.create') && blk.includes('D.db.tx(() => R.close'), '寫入包在交易裡');
     t.ok(html.indexOf('src="./yw-angel.js"') > 0 && html.indexOf('src="./yw-angel-room.js"') > html.indexOf('src="./yw-angel.js"'), 'index.html 在 yw-angel.js 後面載入');
     t.eq((sw.match(/"yw-angel-room\.js"/g) || []).length, 2, 'sw.js 兩個預存清單都有');
-    t.ok(!/\bfetch\(|XMLHttpRequest|\.llm\b|document\.|window\./.test(roomSrc), 'yw-angel-room.js 不碰網路、DOM、模型');
+    t.ok(!/\bfetch\(|XMLHttpRequest|document\.|window\./.test(roomSrc), 'yw-angel-room.js 不碰網路、DOM');
+    const roomOnly = roomSrc.slice(0, roomSrc.indexOf('直播的內容（RL1）：主持人的段落'));
+    t.ok(roomOnly.length > 1000 && !/\.llm\b|llmFor/.test(roomOnly.slice(roomOnly.indexOf('(function (G)'))), '房間本身不碰模型（只有檔尾的直播內容經 D.llmFor 拿模型）');
     const strings = (roomSrc.match(/'[^'\n]*'/g) || []).join('');
     t.ok(!/[他她]/.test(strings), '畫面會看到的字沒有他／她');
+  }
+
+  // ---------- 直播的內容（RL1）：liveStep／liveStatus ----------
+  // 假的模型只在這裡：llmFor 交出去的物件記下每次 stream 的參數，回我們指定的文字。真的路由（ywAnLiveLlm）在最後用原始碼檢查。
+  let liveDay = 18;
+  function mkLive(o = {}) {
+    T = new Date(2026, 11, liveDay++, 21, 0, 0).getTime();   // 每一組從晚上 9 點開始（深夜放慢、安靜時段的測試都看鐘點）
+    const D = mkD(), db = D.db, calls = [], asked = [];
+    const tie = (a, b, fam) => db.run('INSERT INTO an_ties(a, b, follow, fam, updated_at) VALUES(?,?,1,?,1)', a, b, fam);
+    db.run("UPDATE an_accounts SET bio = '攝影師｜安靜', tag = '你的角色' WHERE id = 'c_a'");
+    db.run("UPDATE an_accounts SET bio = '樂手', interests = '[\"music\"]' WHERE id = 'c_b'");
+    tie('c_b', 'c_a', 0.5); tie('npc:lin', 'c_a', 0.2); tie('c_b', 'me', 0.7); tie('npc:lin', 'me', 0.4);
+    const L = {
+      reply: o.reply || (() => JSON.stringify({ lines: [] })),
+      llm: o.llm === undefined ? { name: 'test', model: 'm1', ywSrc: { providerId: 'pv1' }, stream: async (a) => { calls.push(a); if (L.during) L.during(a); return typeof L.reply === 'function' ? L.reply(a) : L.reply; } } : o.llm
+    };
+    Object.assign(D, {
+      llmFor: (id) => { asked.push(id); return L.llm ? { llm: L.llm, route: { mode: 'own', provider: 'P', model: 'm1', bound: false } } : { llm: null, route: null, why: L.why || 'no-model' }; },
+      schedule: async (id) => (id === 'c_a' ? '在暗房沖洗底片（工作室）' : null),
+      awake: (a) => !(a && a.sleep === 'always'),
+      bad: (s) => /不雅/.test(s), userText: (s) => String(s).replace(/https?:\/\/\S+/g, '（連結）'), me: () => ({ name: '小雨', call: '小雨' })
+    });
+    return { D, db, calls, asked, L };
+  }
+  const aiRows = (db, room) => db.all("SELECT * FROM an_room_msgs WHERE room = ? AND author <> 'me' AND kind = 'msg'", room);
+  const lines = (...a) => JSON.stringify({ lines: a.map(([who, text]) => ({ who, text })) });
+
+  t.section('直播：沒有模型（沒設定、示範用的假模型、教學角色）→ 一句都不寫，照實說原因');
+  {
+    const { D, db, calls } = mkLive({ llm: null });
+    const id = R.create(D, { kind: 'live', title: '暗房直播', host: 'c_a', topic: '底片' }).id;
+    const r = await R.liveStep(D, id, { by: 'auto', visible: true });
+    t.ok(r.why === 'no-model' && r.made === 0 && r.notice && r.notice.title === '還沒有可用的模型' && r.notice.acts.includes('ai'), '沒有模型：why no-model、橫幅照實說、按鈕去 AI 設定');
+    t.eq(aiRows(db, id).length, 0, '0 則 AI 的話（沒有範本句）');
+    t.eq([r.calls, r.day.used], [0, 0], '沒有呼叫就不算次數');
+    const mk = mkLive({ llm: { name: 'mock', model: 'mock', stream: async () => lines(['江嶼', '範本句']) } });
+    const id2 = R.create(mk.D, { kind: 'live', title: '直播', host: 'c_a' }).id;
+    const r2 = await R.liveStep(mk.D, id2, { by: 'auto', visible: true });
+    t.ok(r2.why === 'no-model' && aiRows(mk.db, id2).length === 0, 'mock 模型：一樣算沒有模型，0 則假留言');
+    const sb = mkLive({ llm: null }); sb.L.why = 'sandbox';
+    const id3 = R.create(sb.D, { kind: 'live', title: '直播', host: 'c_a' }).id;
+    t.eq((await R.liveStep(sb.D, id3, { by: 'auto', visible: true })).why, 'sandbox', '新手教學角色：照實說只用示範內容');
+    R.say(D, id, { text: '有人在嗎' });
+    const rr = await R.liveStep(D, id, { by: 'reply' });
+    t.ok(rr.why === 'no-model' && aiRows(db, id).length === 0 && calls.length === 0, '你說話後要回覆：沒有模型也一句都不寫');
+    const st = R.liveStatus(D, id);
+    t.ok(st.ready === false && st.why === 'no-model' && st.notice.kind === 'no-model', '狀態：ready false、原因 no-model');
+  }
+
+  t.section('直播：主持人段落＋觀眾留言，只用在場的真帳號；每則 gen=ai 附根據；計費用 ANGEL 的常數');
+  {
+    const { D, db, calls, asked, L } = mkLive();
+    const id = R.create(D, { kind: 'live', title: '暗房直播', host: 'c_a', topic: '底片' }).id;
+    L.reply = lines(['江嶼', '晚上好，今天在暗房沖底片。'], ['江嶼', '這卷是上週拍的街景。'], ['沈霖', '想看那卷街景！'], ['林叔', '我也來了'], ['路人', '冒充的'], ['沈霖', '第二句']);
+    const r = await R.liveStep(D, id, { by: 'auto', visible: true });
+    t.eq(r.made, 3, '寫成 3 則：主持人兩句、沈霖一句（林叔不在場、路人不存在、沈霖第二句都不收）');
+    t.eq(asked, ['c_a'], '用主持人自己的模型（llmFor 帶主持人 id，路由走 characterId）');
+    const a = calls[0];
+    t.ok(a.purpose === 'task' && a.ywK === A.BILL_K && a.ywK === 'angel' && a.tag === 'angel_live' && !a.mock, '計費：purpose task、ywK = YWAngel.BILL_K（angel）、tag angel_live、不帶 mock');
+    t.ok(a.system.includes('作息：在暗房沖洗底片（工作室）') && a.system.includes('沈霖') && !a.system.includes('林叔'), '提示詞：主持人的作息事實、在場的沈霖；不在場的林叔不出現');
+    t.ok(a.system.includes('適合所有年齡') && a.system.includes('不談戀愛、親密、性') && a.system.includes('不要自稱真人'), '提示詞：公開場合全年齡、不談戀愛、不自稱真人');
+    const rows = aiRows(db, id);
+    t.ok(rows.length === 3 && rows.every((m) => m.gen === 'ai' && JSON.parse(m.basis).facts.length > 0), '每一則都是 gen=ai、basis.facts 不是空的');
+    const host = rows.filter((m) => m.author === 'c_a'), cb = rows.find((m) => m.author === 'c_b');
+    t.ok(JSON.parse(host[0].basis).facts.includes('直播：暗房直播') && JSON.parse(host[0].basis).facts.includes('作息：在暗房沖洗底片（工作室）'), '主持人那句的根據：直播、作息');
+    t.eq(JSON.parse(cb.basis).facts, ['在場：追蹤江嶼', '直播：暗房直播'], '觀眾那句的根據：在場理由、直播');
+    t.ok(r.msgs.every((m) => m.genLabel === 'AI 生成' && /^根據：/.test(m.basis)), '回傳的訊息畫面上標「AI 生成」＋「根據：…」');
+    const g = R.get(D, id);
+    t.ok(g.room.here.some((h) => h.id === 'c_b' && h.why === '追蹤江嶼') && !g.room.here.some((h) => h.id === 'npc:lin'), '在場名單：沈霖附理由；熟悉度不夠的林叔沒被灌進來');
+    t.eq([r.calls, r.cap, r.day.used, r.day.cap], [1, R.LIVE.roomCap, 1, R.LIVE.dayCap], '這一場 1/12、今天 1/20');
+    t.ok(r.route && r.route.mode === 'own', '回傳用的是哪個模型（route）');
+    t.eq(aiRows(db, id).filter((m) => m.author === 'npc:lin' || m.author === 'me').length, 0, '沒有替不在場的帳號或你說話');
+  }
+
+  t.section('直播：只在畫面看得見、你在房間、沒在打字時往下；間隔與越久沒人說話越慢');
+  {
+    const { D, calls, L } = mkLive();
+    const id = R.create(D, { kind: 'live', title: '暗房直播', host: 'c_a' }).id;
+    let k = 0; L.reply = () => lines(['江嶼', ['先講顯影液的溫度', '底片要避光收好', '接著換定影', '最後掛起來晾乾'][k++]]);
+    t.eq((await R.liveStep(D, id, { by: 'auto', visible: false })).why, 'hidden', '畫面看不見（visible 不是 true）：不往下');
+    t.eq((await R.liveStep(D, id, { by: 'auto', visible: true, typing: true })).why, 'typing', '你在打字：不插話');
+    t.eq(calls.length, 0, '都沒有呼叫模型');
+    t.eq((await R.liveStep(D, id, { by: 'auto', visible: true })).made, 1, '看得見：寫一段');
+    T += 30e3;
+    const g1 = await R.liveStep(D, id, { by: 'auto', visible: true });
+    t.ok(g1.why === 'gap' && g1.wait === R.LIVE.autoGap - 30e3 && g1.notice === null, '自動段落之間至少 75 秒：回 wait，沒有橫幅');
+    T += 45e3;
+    t.eq((await R.liveStep(D, id, { by: 'auto', visible: true })).made, 1, '到了就再寫一段');
+    T += R.LIVE.autoGap;
+    const g2 = await R.liveStep(D, id, { by: 'auto', visible: true });
+    t.ok(g2.why === 'gap' && g2.wait === R.LIVE.autoGap, '連續兩段沒人說話：間隔變兩倍');
+    R.say(D, id, { text: '我在看' });
+    t.eq((await R.liveStep(D, id, { by: 'auto', visible: true })).made, 1, '你說話之後：回到一般的間隔');
+    R.leave(D, id, 'me');
+    T += 10 * 6e4;
+    t.eq((await R.liveStep(D, id, { by: 'auto', visible: true })).why, 'away', '你離開直播間：不往下');
+    const n0 = calls.length;
+    R.join(D, id, 'me');
+    const st = R.liveStatus(D, id);
+    t.ok(st.why === '' && st.ready && calls.length === n0, '狀態：現在可以往下、而且不呼叫模型');
+  }
+
+  t.section('直播：連續沒人說話就停下來等你；你說話或按再試一次才繼續');
+  {
+    const { D, L } = mkLive();
+    const id = R.create(D, { kind: 'live', title: '暗房直播', host: 'c_a' }).id;
+    let k = 0; L.reply = () => lines(['江嶼', ['先講顯影液的溫度', '底片要避光收好', '接著換定影', '最後掛起來晾乾', '剪成六張一條', '放進保存袋', '再掃描成檔案', '明天繼續'][k++]]);
+    for (let i = 0; i < R.LIVE.idle; i++) { const r = await R.liveStep(D, id, { by: 'auto', visible: true }); t.ok(r.made === 1, '第 ' + (i + 1) + ' 段'); T += 10 * 6e4; }
+    const s = await R.liveStep(D, id, { by: 'auto', visible: true });
+    t.ok(s.why === 'idle' && s.notice.title === '直播先停在這裡' && s.notice.acts.includes('retry'), '連續 ' + R.LIVE.idle + ' 段沒人說話：停下來，照實說');
+    t.eq((await R.liveStep(D, id, { by: 'auto', visible: true, force: true })).made, 1, '按「再試一次」（force）：繼續');
+  }
+
+  t.section('直播：回你的話（ref 指回你那則、只回一次）；很難受的話不交給模型');
+  {
+    const { D, db, calls, L } = mkLive();
+    const id = R.create(D, { kind: 'live', title: '暗房直播', host: 'c_a' }).id;
+    const my = R.say(D, id, { text: '底片要放多久？ https://example.com/x' }).id;
+    L.reply = lines(['沈霖', '我也想知道'], ['江嶼', '大概十分鐘，看溫度。'], ['沈霖', '第二則']);
+    const r = await R.liveStep(D, id, { by: 'reply', msg: my });
+    const rep = aiRows(db, id).find((m) => m.author === 'c_a');
+    t.ok(r.replied && rep && rep.ref === my && r.msgs.find((m) => m.author.id === 'c_a').replyTo === my, '主持人回你那則：ref 指回你的訊息、畫面拿得到 replyTo');
+    t.eq(JSON.parse(rep.basis).facts, ['你在直播間說的話', '主持人'], '回覆的根據：你說的話');
+    t.ok(calls[0].system.includes('底片要放多久？ （連結）') && !calls[0].system.includes('example.com'), '你的話先經過 userText（網址不進提示詞）');
+    t.eq(aiRows(db, id).filter((m) => m.author === 'c_b').length, 1, '觀眾最多一則');
+    T += R.LIVE.gap;
+    t.eq((await R.liveStep(D, id, { by: 'reply', msg: my })).why, 'nothing', '同一則已經回過：不再回');
+    T += R.LIVE.gap;
+    const n0 = calls.length, hurt = R.say(D, id, { text: '我不想活了' });
+    t.eq(hurt.crisis, 'self', '很難受的話：發言本身照存、路由附專線');
+    const c = await R.liveStep(D, id, { by: 'reply', msg: hurt.id });
+    t.ok(c.why === 'crisis' && c.crisis === 'self' && calls.length === n0, '不交給模型回');
+    T += R.LIVE.autoGap;
+    t.eq((await R.liveStep(D, id, { by: 'auto', visible: true })).why, 'crisis', '之後 10 分鐘自動段落也先停');
+    T += 11 * 6e4;
+    const ok = await R.liveStep(D, id, { by: 'auto', visible: true });
+    t.ok(ok.why === '' && !calls[calls.length - 1].system.includes('不想活'), '10 分鐘後繼續，那句話不在提示詞裡');
+    T += 11 * 6e4;
+    t.eq((await R.liveStep(D, id, { by: 'reply' })).why, 'nothing', '最近 10 分鐘沒說話：沒有要回的');
+  }
+
+  t.section('直播：每天上限到了就停、回報原因；每場上限；0＝關掉');
+  {
+    const { D, db, calls, L } = mkLive();
+    t.eq(R.liveCfg(D).dayCap, R.LIVE.dayCap, '每天上限預設 ' + R.LIVE.dayCap);
+    t.eq(R.setLiveCfg(D, { dayCap: 99 }).status, 400, '超過 ' + R.LIVE.dayMax + ' → 400');
+    t.eq(R.setLiveCfg(D, { dayCap: '2' }).status, 400, '不是整數 → 400');
+    t.eq(R.setLiveCfg(D, { dayCap: 2 }).dayCap, 2, '設成每天 2 次');
+    const id = R.create(D, { kind: 'live', title: '暗房直播', host: 'c_a' }).id;
+    let k = 0; L.reply = () => lines(['江嶼', ['第一段的內容', '換個話題聊相機', '最後一段'][k++]]);
+    await R.liveStep(D, id, { by: 'auto', visible: true }); T += 2 * 6e4;
+    await R.liveStep(D, id, { by: 'auto', visible: true }); T += 2 * 6e4;
+    const cap = await R.liveStep(D, id, { by: 'auto', visible: true });
+    t.ok(cap.why === 'day-cap' && cap.notice.title === '今天直播的生成用完了' && cap.notice.text.includes('2 次') && cap.day.used === 2, '超過每天上限：停止生成、照實說（今天的 2 次都用過了）');
+    t.eq(calls.length, 2, '第三次沒有呼叫模型');
+    R.say(D, id, { text: '還在嗎' });
+    t.eq((await R.liveStep(D, id, { by: 'reply' })).why, 'day-cap', '你說話也一樣：不超過每天上限');
+    t.eq(aiRows(db, id).length, 2, '只有兩段');
+    T += 864e5;
+    R.join(D, id, 'me');
+    t.eq((await R.liveStep(D, id, { by: 'auto', visible: true })).made, 1, '隔天歸零，繼續');
+    R.setLiveCfg(D, { dayCap: 0 });
+    T += 2 * 6e4;
+    t.eq((await R.liveStep(D, id, { by: 'auto', visible: true })).why, 'live-off', '設成 0：直播的生成關掉');
+    R.setLiveCfg(D, { dayCap: 20 });
+    const raw = db.get('SELECT cfg FROM an_rooms WHERE id = ?', id).cfg, c = JSON.parse(raw);
+    c.live.calls = R.LIVE.roomCap; db.run('UPDATE an_rooms SET cfg = ? WHERE id = ?', JSON.stringify(c), id);
+    const rc = await R.liveStep(D, id, { by: 'auto', visible: true });
+    t.ok(rc.why === 'room-cap' && rc.notice.text.includes(String(R.LIVE.roomCap)), '每一場最多 ' + R.LIVE.roomCap + ' 次：用完照實說');
+    R.join(D, id, 'c_b', '路過'); R.say(D, id, { text: 'x' });
+    t.ok(JSON.parse(db.get('SELECT cfg FROM an_rooms WHERE id = ?', id).cfg).live.calls === R.LIVE.roomCap, '加入、發言不會蓋掉這一場的次數（cfg.live 留著）');
+  }
+
+  t.section('直播：暫停、關掉模型、安靜時段都不呼叫模型');
+  {
+    const { D, db, calls, L } = mkLive();
+    L.reply = lines(['江嶼', '會被丟掉的一句']);
+    const id = R.create(D, { kind: 'live', title: '暗房直播', host: 'c_a' }).id;
+    db.setSetting('an:cfg', { freq: 'off' });
+    t.eq((await R.liveStep(D, id, { by: 'auto', visible: true })).why, 'paused', 'ANGEL.NET 生成暫停：不說話');
+    db.setSetting('yw:pauseAll', { at: T, prev: {} });
+    const p = await R.liveStep(D, id, { by: 'auto', visible: true });
+    t.ok(p.why === 'paused-all' && p.notice.acts.includes('pause'), '暫停所有自主活動：照實說、按鈕回到「誰可以主動找你」');
+    db.run("DELETE FROM settings WHERE key = 'yw:pauseAll'");
+    db.setSetting('an:cfg', { ai: false });
+    t.eq((await R.liveStep(D, id, { by: 'auto', visible: true })).why, 'ai-off', '關掉模型：不說話');
+    db.setSetting('an:cfg', { quiet: { on: true, from: '20:00', to: '23:30' } });
+    const q = await R.liveStep(D, id, { by: 'auto', visible: true });
+    t.ok(q.why === 'quiet' && q.notice.text.includes('20:00–23:30'), '安靜時段：不說話、寫出時段');
+    R.say(D, id, { text: '安靜時段問一句' });
+    t.eq((await R.liveStep(D, id, { by: 'reply' })).why, 'quiet', '你說話也照你設的安靜時段');
+    t.eq(calls.length, 0, '都沒有呼叫模型');
+    db.setSetting('an:cfg', {});
+    L.during = () => db.setSetting('an:cfg', { freq: 'off' });
+    const mid = await R.liveStep(D, id, { by: 'auto', visible: true });
+    t.ok(mid.why === 'paused' && aiRows(db, id).length === 0, '生成到一半按了暫停：寫好的也不放進去');
+  }
+
+  t.section('直播：模型出錯照實說、停止自動推進；格式不對、全部被擋都不寫');
+  {
+    const { D, db, calls, L } = mkLive();
+    const id = R.create(D, { kind: 'live', title: '暗房直播', host: 'c_a' }).id;
+    L.reply = () => { throw Object.assign(new Error('API 錯誤 402: 今天的「其他背景工作」額度（100 次）用完了'), { status: 402 }); };
+    const f = await R.liveStep(D, id, { by: 'auto', visible: true });
+    t.ok(f.why === 'held' && f.fail.kind === 'quota' && f.notice.title === '直播間的 AI 帳號沒有說成' && f.notice.text.includes('其他背景工作') && f.notice.acts.includes('quota'), '額度用完：照登哪一類額度、按鈕查看額度');
+    t.eq(aiRows(db, id).length, 0, '一句都沒寫');
+    T += 10 * 6e4;
+    const n0 = calls.length;
+    t.eq((await R.liveStep(D, id, { by: 'auto', visible: true })).why, 'held', '之後自動推進先停');
+    R.say(D, id, { text: '怎麼了' });
+    t.eq((await R.liveStep(D, id, { by: 'reply' })).why, 'held', '要你處理的原因：回覆也先不送');
+    t.eq(calls.length, n0, '沒有自己重試');
+    t.ok(R.liveStatus(D, id).notice.kind === 'quota', '狀態也帶著原因');
+    L.reply = lines(['江嶼', '好了，回來了。']);
+    const ok = await R.liveStep(D, id, { by: 'auto', visible: true, force: true });
+    t.ok(ok.made === 1 && R.liveStatus(D, id).notice === null, '按「再試一次」：寫成了就清掉原因');
+    T += 10 * 6e4;
+    L.reply = 'not json';
+    const fm = await R.liveStep(D, id, { by: 'auto', visible: true });
+    t.ok(fm.why === 'held' && fm.fail.kind === 'format' && aiRows(db, id).length === 1, '格式不對：不寫，照實說');
+    T += 10 * 6e4;
+    L.reply = lines(['江嶼', '好了，回來了。'], ['江嶼', '這句不雅'], ['沈霖', '']);
+    const rj = await R.liveStep(D, id, { by: 'auto', visible: true, force: true });
+    t.ok(rj.why === 'rejected' && rj.notice.title === '這次沒有寫成' && aiRows(db, id).length === 1, '重複的、D.bad 擋掉的、空的：一句都不放、照實說');
+    T += 10 * 6e4;
+    L.reply = () => new Promise(() => {});
+    const ac = new AbortController();
+    const pr = R.liveStep(D, id, { by: 'auto', visible: true, force: true, signal: ac.signal });
+    const busy = await R.liveStep(D, id, { by: 'auto', visible: true, force: true });
+    t.eq(busy.why, 'busy', '上一段還在寫：同一個房間不會同時再叫一次');
+    ac.abort();
+    const cx = await pr;
+    t.ok(cx.why === 'cancelled' && !JSON.parse(db.get('SELECT cfg FROM an_rooms WHERE id = ?', id).cfg).live.fail, '你離開（請求取消）：不記成失敗');
+    T += 10 * 6e4;
+    const tmo = await R.liveStep(D, id, { by: 'auto', visible: true, force: true, timeout: 20 });
+    t.ok(tmo.why === 'held' && tmo.fail.kind === 'timeout', '等太久：記成逾時，照實說');
+  }
+
+  t.section('直播：禁言、封鎖、靜音的帳號不說話；你開播時由最熟你的在場帳號回你');
+  {
+    const { D, db, calls, asked, L } = mkLive();
+    const id = R.create(D, { kind: 'live', title: '暗房直播', host: 'c_a' }).id;
+    R.join(D, id, 'c_b', '追蹤江嶼');
+    R.mute(D, id, 'c_b', true);
+    L.reply = lines(['江嶼', '今天聊顯影液。'], ['沈霖', '被禁言還想說']);
+    await R.liveStep(D, id, { by: 'auto', visible: true });
+    t.ok(!calls[0].system.includes('沈霖') && aiRows(db, id).every((m) => m.author !== 'c_b'), '房間禁言：不在提示詞裡、說了也不收');
+    R.mute(D, id, 'c_b', false);
+    db.run("INSERT INTO an_blocks(target, kind, created_at) VALUES('c_b','mute',1)");
+    T += 10 * 6e4;
+    L.reply = lines(['江嶼', '換個話題：相機保養。'], ['沈霖', '靜音了還想說']);
+    await R.liveStep(D, id, { by: 'auto', visible: true });
+    t.ok(!calls[1].system.includes('沈霖') && aiRows(db, id).every((m) => m.author !== 'c_b'), 'ANGEL.NET 靜音的帳號：也不說話');
+    db.run("DELETE FROM an_blocks WHERE target = 'c_b'");
+
+    const mine = mkLive();
+    const me = R.create(mine.D, { kind: 'live', title: '我的直播' }).id;
+    mine.L.reply = lines(['沈霖', '我也想看']);
+    const a0 = await R.liveStep(mine.D, me, { by: 'auto', visible: true });
+    t.ok(a0.made === 1 && mine.asked[0] === '' && mine.calls[0].system.includes('使用者本人是主持人'), '你開播：用預設的模型（llmFor 帶空字串），只寫觀眾留言、不替你說話');
+    const hh = R.get(mine.D, me).room.here.map((h) => [h.id, h.why]);
+    t.eq(hh, [['me', '主持人'], ['c_b', '追蹤你，很熟'], ['npc:lin', '追蹤你']], '觀眾是追蹤你、夠熟的帳號，各附在場理由（江嶼沒追蹤你，不會被拉進來）');
+    const q = R.say(mine.D, me, { text: '大家晚安' }).id;
+    T += R.LIVE.gap;
+    mine.L.reply = lines(['沈霖', '晚安！'], ['林叔', '晚安啊']);
+    const rp = await R.liveStep(mine.D, me, { by: 'reply', msg: q });
+    t.ok(rp.replied && aiRows(mine.db, me).find((m) => m.ref === q).author === 'c_b', '你開播時：由在場、最熟你的沈霖回你');
+    const nob = mkLive();
+    nob.db.run("DELETE FROM an_ties WHERE b = 'me'");
+    const nid = R.create(nob.D, { kind: 'live', title: '沒人看' }).id;
+    const nb = await R.liveStep(nob.D, nid, { by: 'auto', visible: true });
+    t.ok(nb.why === 'nobody' && nb.notice.title === '沒有 AI 帳號在場' && nob.calls.length === 0 && R.get(nob.D, nid).room.here.length === 1, '沒有人追蹤你：照實說沒有 AI 帳號在場，不灌人數、不呼叫模型');
+    const sl = mkLive();
+    sl.db.run(`UPDATE an_accounts SET habit = '{"sleep":"always"}' WHERE id = 'c_a'`);
+    const sid = R.create(sl.D, { kind: 'live', title: '睡著的主持人', host: 'c_a' }).id;
+    t.eq((await R.liveStep(sl.D, sid, { by: 'auto', visible: true })).why, 'host-asleep', '主持人照作息在睡覺：照實說');
+  }
+
+  t.section('直播：房間種類、關掉、刪除');
+  {
+    const { D } = mkLive();
+    const chat = R.create(D, { kind: 'chat', title: '聊天室' }).id;
+    t.eq((await R.liveStep(D, chat, { by: 'auto', visible: true })).status, 400, '不是直播間 → 400');
+    t.eq(R.liveStatus(D, chat).status, 400, '狀態也是 400');
+    const id = R.create(D, { kind: 'live', title: '暗房直播', host: 'c_a' }).id;
+    R.close(D, id);
+    t.eq((await R.liveStep(D, id, { by: 'auto', visible: true })).status, 409, '結束的直播 → 409');
+    t.ok(R.liveStatus(D, id).why === 'closed' && R.liveStatus(D, id).notice === null, '結束的直播：狀態 closed');
+    R.remove(D, id);
+    t.eq(await R.liveStep(D, id, { by: 'auto', visible: true }), null, '刪除的 → 404');
+  }
+
+  t.section('直播：路由、模型的路、用量標籤、文案');
+  {
+    const app = fs.readFileSync(path.join(t.root, 'index.app.js'), 'utf8');
+    const b = app.indexOf('function ywAnLiveLlm('), end = app.indexOf('/* ===================== ANGEL.NET 2 結束');
+    const blk = app.slice(b, end);
+    t.ok(b > 0 && app.indexOf('function ywAnRoomApp(') > b, 'ywAnLiveLlm 在 ywAnRoomApp 前面');
+    t.ok(/ywRoutingRole\(A\.db, id\)/.test(blk) && /A\.llm\.get\(role \? \{ characterId: id \} : \{\}\)/.test(blk) && blk.includes('ywDesignRoute(A,'), '主持人的模型：和 /api/ai/design 帶 characterId 同一條路，回 route');
+    t.ok(/l\.name === "mock" \|\| A\.llm\.forceMock\) return \{ llm: null/.test(blk) && /l\.name === "sandbox"\) return \{ llm: null/.test(blk), 'mock、sandbox 都算沒有模型（不給假模型）');
+    for (const r of ['t.get("/api/an/live/cfg"', 't.post("/api/an/live/cfg"', 't.get("/api/an/rooms/:id/live"', 't.post("/api/an/rooms/:id/live"']) t.ok(blk.includes(r), '路由 ' + r);
+    t.ok(blk.includes('visible: b.visible === true') && blk.includes('signal: c.req.raw.signal'), 'visible 只認 true；你離開時請求取消會傳下去');
+    t.ok(/angel_live: "ANGEL Live 直播"/.test(app), '用量頁有「ANGEL Live 直播」的名稱');
+    const live = roomSrc.slice(roomSrc.indexOf('直播的內容（RL1）：主持人的段落'));
+    t.ok(!/templates|clubChat|dmReplies|Math\.random/.test(live), '直播內容沒有範本句庫、沒有亂數');
+    t.ok((live.match(/say\(D, /g) || []).length === 1 && /say\(D, r\.id, \{ author: g1\.who, gen: 'ai', text: g1\.text, basis: \{ facts: g1\.facts \}/.test(live), '只有一個寫入點：gen=ai＋basis.facts');
+    t.ok(!/[他她]/.test((live.match(/'[^'\n]*'/g) || []).join('')), '直播的文字沒有他／她');
   }
 };
