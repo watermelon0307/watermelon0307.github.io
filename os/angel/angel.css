@@ -30,20 +30,40 @@
 .an-sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---------- 頂部 ---------- */
-.an-top { grid-area: top; display: flex; align-items: center; gap: 8px; padding: var(--top) 12px 6px; }
-.an-ic { position: relative; width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; flex: none; color: var(--ink2); transition: transform var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+.an-top { grid-area: top; display: flex; align-items: center; gap: 4px; padding: var(--top) 10px 4px; }
+.an-ic { position: relative; width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; flex: none; color: var(--ink2); transition: transform var(--fast) var(--ease), background-color var(--fast) var(--ease); }
 .an-ic:active { transform: scale(.94); }
 .an-ic:hover { background: var(--s2); }
 .an-brand { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; padding-left: 2px; }
 .an-brand b { font: 700 19px/1.2 var(--serif); letter-spacing: .06em; }
 .an-brand small { font-size: 12px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.an-dot { position: absolute; top: 8px; right: 8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font: 600 10px/16px var(--sans); font-style: normal; text-align: center; color: var(--acc-ink); background: var(--acc); }
+.an-dot { position: absolute; top: 9px; right: 9px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font: 600 10px/16px var(--sans); font-style: normal; text-align: center; color: var(--acc-ink); background: var(--acc); }
+/* 頂部頭像＝我的空間 */
+.an-me .an-av { --sz: 32px; box-shadow: 0 0 0 1.5px var(--solid), 0 0 0 3px var(--line2); transition: box-shadow var(--fast) var(--ease); }
+.an-me .an-av svg { width: 60%; height: 60%; color: var(--ink3); }
+.an-me:hover { background: none; }
+.an-me:hover .an-av { box-shadow: 0 0 0 1.5px var(--solid), 0 0 0 3px var(--acc); }
 
-/* ---------- 分頁 ---------- */
-.an-nav { grid-area: nav; display: flex; gap: 2px; margin: 2px var(--gut) 8px; padding: 3px; border-radius: 999px; background: var(--s2); }
-.an-nav button { flex: 1; min-width: 0; height: 34px; border-radius: 999px; font-size: 14px; font-weight: 500; text-align: center; color: var(--ink2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+/* ---------- 分頁 ----------
+   手機：一條膠囊，按鈕 44px 高（選中的白色膠囊內縮 4px 畫在 ::before）；放不下時左右滑，兩端淡出，選中的會捲進來 */
+.an-nav { grid-area: nav; display: flex; gap: 0; margin: 2px var(--gut) 8px; padding: 0 2px; border-radius: 999px; background: var(--s2);
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  --fl: 0px; --fr: 0px; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%); }
+.an-nav::-webkit-scrollbar { display: none; }
+.an-nav.an-nav-l { --fl: 28px; }
+.an-nav.an-nav-r { --fr: 28px; }
+.an-nav button { position: relative; flex: 1 0 auto; min-width: 60px; height: 44px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; white-space: nowrap; text-align: center; color: var(--ink2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: color var(--fast) var(--ease); }
+.an-nav button::before { content: ""; position: absolute; inset: 4px 1px; border-radius: 999px; background: transparent; transition: background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
+.an-nav button > * { position: relative; }
 .an-nav button svg { display: none; width: 18px; height: 18px; }
-.an-nav button[aria-selected="true"] { color: var(--ink); background: var(--solid); box-shadow: 0 1px 3px var(--line2); }
+.an-nav button[aria-selected="true"] { color: var(--ink); }
+.an-nav button[aria-selected="true"]::before { background: var(--solid); box-shadow: 0 1px 3px var(--line2); }
+.an-nav button:focus-visible { outline-offset: -3px; }
+/* 「直播」分頁裡的子頁（直播・電台・深夜故事）：登記了兩個以上才出現 */
+.an-subs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 4px calc(var(--gut) * -1) 6px; padding: 0 var(--gut); }
+.an-subs::-webkit-scrollbar { display: none; }
+.an-subs button { flex: none; min-height: 44px; padding: 0 16px; border-radius: 22px; font-size: 14px; color: var(--ink2); box-shadow: inset 0 0 0 1px var(--line2); }
+.an-subs button[aria-pressed="true"] { color: var(--acc); background: var(--acc-soft); box-shadow: none; font-weight: 600; }
 
 /* ---------- 橫幅（離線、沒有模型、安靜時段） ---------- */
 .an-banner { grid-area: banner; margin: 0 var(--gut) 8px; padding: 10px 14px; border-radius: var(--rs); font-size: 13px; line-height: 1.5; color: var(--ink2); background: var(--s2); display: flex; gap: 10px; align-items: flex-start; }
@@ -175,6 +195,39 @@ button.an-row:active { background: var(--s2); }
 .an-log li:first-child { border-top: 0; }
 .an-log time { margin-left: auto; color: var(--ink3); flex: none; font-variant-numeric: tabular-nums; }
 
+/* ---------- 頁面骨架 AN.page（我的空間；之後角色主頁、社團也用） ---------- */
+.an-page { display: flex; flex-direction: column; gap: 14px; }
+.an-cover { height: 112px; margin: -6px -8px -46px; border-radius: var(--rs); flex: none;
+  background: radial-gradient(120% 140% at 12% 0%, hsl(var(--h, 210) 46% 88%) 0%, transparent 62%), radial-gradient(90% 120% at 100% 100%, hsl(calc(var(--h, 210) + 48) 40% 88%) 0%, transparent 60%), linear-gradient(135deg, hsl(var(--h, 210) 30% 93%), hsl(calc(var(--h, 210) + 24) 28% 90%)); }
+html.wk-night .an-cover { background: radial-gradient(120% 140% at 12% 0%, hsl(var(--h, 210) 30% 30%) 0%, transparent 62%), radial-gradient(90% 120% at 100% 100%, hsl(calc(var(--h, 210) + 48) 26% 28%) 0%, transparent 60%), linear-gradient(135deg, hsl(var(--h, 210) 18% 22%), hsl(calc(var(--h, 210) + 24) 16% 19%)); }
+.an-page-h { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 0 4px; }
+.an-page-h .an-page-acts { justify-content: flex-end; min-width: 0; }
+.an-page-h .an-av { --sz: 84px; box-shadow: 0 0 0 4px var(--solid), var(--shadow); }
+.an-aside .an-page-h .an-av { box-shadow: 0 0 0 4px var(--card), var(--shadow); }
+.an-page-t { min-width: 0; margin-top: -4px; }
+.an-page-t h3 { font: 700 22px/1.3 var(--serif); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.an-page > :not(.an-cover):not(.an-ptabs):not(.an-ppanel) { padding-left: 4px; padding-right: 4px; }
+.an-page-acts .an-btn svg { width: 16px; height: 16px; }
+.an-page .an-btn.sm, .an-prof .an-btn.sm { height: 44px; padding: 0 18px; font-size: 14px; }
+.an-ptabs { position: sticky; top: -6px; z-index: 2; display: flex; margin: 4px -20px 0; padding: 0 16px; background: var(--solid); border-bottom: 1px solid var(--line); }
+.an-aside .an-ptabs { background: var(--card); }
+.an-ptabs button { position: relative; flex: 1; min-height: 44px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 500; color: var(--ink3); white-space: nowrap; transition: color var(--fast) var(--ease); }
+.an-ptabs button small { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink3); }
+.an-ptabs button::after { content: ""; position: absolute; left: 50%; bottom: -1px; width: 28px; height: 2px; margin-left: -14px; border-radius: 1px; background: var(--acc); transform: scaleX(0); transition: transform var(--base) var(--ease); }
+.an-ptabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; }
+.an-ptabs button[aria-selected="true"]::after { transform: none; }
+.an-ptabs button:focus-visible { outline-offset: -4px; }
+.an-ppanel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.an-ppanel > .an-state { padding: 24px 4px 8px; }
+.an-ptip { padding: 0 4px; }
+/* 帳號分頁第一列：我的空間 */
+.an-mine { margin-top: 6px; }
+.an-mine .an-row .an-tag { margin-right: 2px; }
+/* 深連結找不到、格式不對、還沒開放 */
+.an-state.an-gone { align-items: center; text-align: center; padding: 48px 12px 40px; }
+.an-gone > svg { width: 40px; height: 40px; padding: 10px; box-sizing: content-box; border-radius: 50%; color: var(--ink3); background: var(--s2); stroke-width: 1.4; }
+.an-gone p { max-width: 26em; }
+
 /* ---------- 按鈕、開關、分段 ---------- */
 .an-btn { height: 40px; padding: 0 18px; border-radius: var(--wk-btn-r, 20px); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; font-size: 14px; color: var(--btn-ink); background: var(--btn); box-shadow: var(--wk-btn-shadow, none); transition: transform var(--fast) var(--ease), opacity var(--fast) var(--ease); white-space: nowrap; }
 .an-btn:active { transform: scale(.96); }
@@ -238,8 +291,9 @@ html.wk-night .an-toast { color: var(--wk-bg0, #141B24); background: color-mix(i
 /* ---------- 平板、電腦 ---------- */
 @media (min-width: 760px) {
   #anroot { --gut: 28px; grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "top top" "nav banner" "nav main"; }
-  .an-nav { flex-direction: column; gap: 4px; margin: 8px 0 0 16px; padding: 0; border-radius: 0; background: none; align-self: start; }
-  .an-nav button { flex: none; justify-content: flex-start; height: 44px; padding: 0 14px; border-radius: 14px; font-size: 15px; }
+  .an-nav { flex-direction: column; gap: 4px; margin: 8px 0 0 16px; padding: 0; border-radius: 0; background: none; align-self: start; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+  .an-nav button { flex: none; min-width: 0; justify-content: flex-start; height: 44px; padding: 0 14px; border-radius: 14px; font-size: 15px; transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+  .an-nav button::before { display: none; }
   .an-nav button svg { display: block; }
   .an-nav button[aria-selected="true"] { color: var(--acc); background: var(--acc-soft); box-shadow: none; }
   .an-banner { margin-left: 0; margin-right: var(--gut); max-width: 680px; }

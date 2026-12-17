@@ -146,7 +146,7 @@
 | [Album](../os/Album.html) | 3 | 8 | 202 | 26 | 11 | 0 | 1 | 1 | 0 |
 | [Alts](../os/Alts.html) | 3 | 4 | 37 | 5 | 3 | 0 | 1 | 1 | 0 |
 | [Amethyst](../os/Amethyst.html) | 1 | 3 | 13 | 0 | 4 | 1 | 0 | 0 | 0 |
-| [Angel](../os/Angel.html) | 3 | 7 | 66 | 7 | 5 | 3 | 2 | 1 | 0 |
+| [Angel](../os/Angel.html) | 3 | 7 | 70 | 7 | 5 | 3 | 2 | 1 | 0 |
 | [Anima](../os/Anima.html) | 4 | 7 | 153 | 67 | 3 | 0 | 0 | 1 | 0 |
 | [AppLab](../os/AppLab.html) | 3 | 6 | 39 | 10 | 1 | 1 | 1 | 1 | 0 |
 | [Arrival](../os/Arrival.dc.html) | 4 | 6 | 178 | 10 | 6 | 82 | 1 | 7 | 0 |

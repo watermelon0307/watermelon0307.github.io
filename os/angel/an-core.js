@@ -11,6 +11,10 @@
     S: { tab: 'feed', cfg: null, me: null, unread: 0, model: null, quiet: false }
   };
 
+  // 「直播」分頁的子頁（直播・電台・深夜故事）登記：an-main.js 載入後換成真的 AN.addSub，這之前先排隊
+  AN.subQueue = [];
+  AN.addSub = function (tab, id, o) { AN.subQueue.push([tab, id, o]); return true; };
+
   // ---------- 小工具 ----------
   AN.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   AN.svg = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; };
@@ -28,7 +32,9 @@
     news: '<path d="M5 5.5h11v13H6.5A1.5 1.5 0 0 1 5 17zM16 9h3v8.5a1 1 0 0 1-1 1H16M8 9h5M8 12.5h5M8 16h3"/>',
     info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.1"/>', wifi: '<path d="M3.5 9.5a12 12 0 0 1 17 0M6.5 12.8a7.5 7.5 0 0 1 11 0M9.6 16a3 3 0 0 1 4.8 0"/><path d="M3 3l18 18"/>',
     moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>', lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
-    send: '<path d="M20.5 3.5 10.2 13.8M20.5 3.5l-6.2 17-4.1-6.7-6.7-4.1z"/>', trash: '<path d="M5 7h14M9.5 7V5h5v2M7 7l1 12.5h8L17 7"/>'
+    send: '<path d="M20.5 3.5 10.2 13.8M20.5 3.5l-6.2 17-4.1-6.7-6.7-4.1z"/>', trash: '<path d="M5 7h14M9.5 7V5h5v2M7 7l1 12.5h8L17 7"/>',
+    live: '<circle cx="12" cy="12" r="2.2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
   };
   function pad(n) { return ('0' + n).slice(-2); }
   AN.when = function (t) {
@@ -42,6 +48,7 @@
   };
   AN.full = function (t) { var d = new Date(t); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
   function hue(id) { var h = 0, s = String(id || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
+  AN.hue = hue;
   AN.av = function (v, sz) {
     v = v || {};
     var st = 'style="--h:' + hue(v.id) + (sz ? ';--sz:' + sz + 'px' : '') + '"';
@@ -224,6 +231,72 @@
       if (btn.textContent === '載入中…') btn.textContent = label;
     });
   });
+
+  // ---------- 頁面骨架 AN.page：封面、頭像、名字、簡介、數字、動作（追蹤／加入／發文）、分頁的內容 ----------
+  // 「我的空間」先用；角色個人頁、社團之後改用同一個（N3）。回傳 HTML，放進 AN.panel 回傳的元素即可。
+  // o = { key, who: 帳號（頭像、封面的顏色）, title, badge, sub: [字], bio, chips: [字], stats: [[數字, 名稱, 屬性]],
+  //       actions: 按鈕 HTML（每一顆都要真的能用）, note: 說明, tabs: [{ id, label, count, html }], tab: 先開哪一個 }
+  // 每個分頁是一個 <section role="tabpanel">：貼文分頁裡放 AN.listHTML(...) + AN.pageBtn(...)，「載入更早的」照 N2 的游標接在同一個 section 後面。
+  // 封面只是用帳號的顏色畫的底色（沒有圖片資料，不假裝是誰上傳的封面）。
+  var pageSeq = 0;
+  AN.page = function (o) {
+    var n = ++pageSeq, who = o.who || {}, tabs = (o.tabs || []).filter(function (t) { return t && t.id; });
+    var cur = tabs.some(function (t) { return t.id === o.tab; }) ? o.tab : tabs.length ? tabs[0].id : '';
+    var h = '<div class="an-page" data-key="' + AN.esc(o.key || '') + '">' +
+      '<div class="an-cover" style="--h:' + hue(who.id) + '" aria-hidden="true"></div>' +
+      '<div class="an-page-h">' + AN.av(who, 84) + (o.actions ? '<div class="an-btns an-page-acts">' + o.actions + '</div>' : '') + '</div>' +
+      '<div class="an-page-t"><h3>' + AN.esc(o.title || who.name || '') + (o.badge || '') + '</h3>' +
+      (o.sub && o.sub.length ? '<div class="an-sub">' + o.sub.map(AN.esc).join('<span aria-hidden="true">·</span>') + '</div>' : '') + '</div>';
+    if (o.bio) h += '<p class="an-bio">' + AN.esc(o.bio) + '</p>';
+    if (o.chips && o.chips.length) h += '<div class="an-chips">' + o.chips.map(function (x) { return '<span class="an-chip">' + AN.esc(x) + '</span>'; }).join('') + '</div>';
+    if (o.stats && o.stats.length) h += '<div class="an-stats">' + o.stats.map(function (x) { return '<div><b' + (x[2] ? ' ' + x[2] : '') + '>' + AN.esc(x[0]) + '</b><small>' + AN.esc(x[1]) + '</small></div>'; }).join('') + '</div>';
+    if (o.note) h += '<p class="an-hint">' + o.note + '</p>';
+    if (tabs.length) {
+      h += '<div class="an-ptabs" role="tablist" aria-label="' + AN.esc(o.title || '頁面') + ' 的內容">' + tabs.map(function (t) {
+        var on = t.id === cur;
+        return '<button type="button" role="tab" id="an-pt-' + n + '-' + t.id + '" aria-controls="an-pp-' + n + '-' + t.id + '" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-a="ptab" data-tab="' + AN.esc(t.id) + '">' +
+          AN.esc(t.label) + (t.count != null ? '<small>' + AN.esc(t.count) + '</small>' : '') + '</button>';
+      }).join('') + '</div>';
+      h += tabs.map(function (t) {
+        return '<section class="an-ppanel" role="tabpanel" id="an-pp-' + n + '-' + t.id + '" aria-labelledby="an-pt-' + n + '-' + t.id + '" data-tab="' + AN.esc(t.id) + '"' + (t.id === cur ? '' : ' hidden') + '>' + (t.html || '') + '</section>';
+      }).join('');
+    }
+    return h + '</div>';
+  };
+  function pageTab(btn, focus) {
+    var bar = btn && btn.closest('.an-ptabs'), pg = bar && bar.closest('.an-page');
+    if (!pg) return;
+    var t = btn.getAttribute('data-tab');
+    bar.querySelectorAll('[role="tab"]').forEach(function (b) { var on = b === btn; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
+    Array.prototype.forEach.call(pg.children, function (p) { if (p.classList.contains('an-ppanel')) p.hidden = p.getAttribute('data-tab') !== t; });
+    if (focus) try { btn.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
+  }
+  AN.on('ptab', function (el) { pageTab(el); });
+  root.addEventListener('keydown', function (e) {
+    var b = e.target && e.target.closest && e.target.closest('.an-ptabs [role="tab"]');
+    if (!b) return;
+    var all = Array.prototype.slice.call(b.parentNode.querySelectorAll('[role="tab"]')), i = all.indexOf(b), n = all.length;
+    var j = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i + n - 1) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+    if (j < 0) return;
+    e.preventDefault(); pageTab(all[j], true);
+  });
+
+  // 連結指到的東西不在（或代號格式不對）：照實說，不猜、不改開別的（深連結、帳號被刪掉之後點舊的頭像）
+  // 代號：字串、去掉頭尾空白後 1～120 字、沒有空白和控制字元、沒有 < > " ' ` \（角色 id 是任意字串，所以不限英數）
+  AN.cleanId = function (v) {
+    if (typeof v !== 'string') return '';
+    v = v.trim();
+    return v && v.length <= 120 && !/[\s\u0000-\u001f\u007f<>"'`\\]/.test(v) ? v : '';
+  };
+  var GONE = {
+    account: ['找不到這個帳號', '這個帳號不在你的 ANGEL.NET：可能已經刪除，或是另一個身分的連結（每個身分各自一份）。'],
+    community: ['找不到這個社群', '這個社群不在你的 ANGEL.NET：可能已經不在了，或是另一個身分的連結（每個身分各自一份）。'],
+    bad: ['這個連結打不開', '連結裡的代號不完整或格式不對，所以沒有去找。可以回到分頁裡找找看。']
+  };
+  AN.gone = function (kind) {
+    var g = GONE[kind] || GONE.bad;
+    return '<div class="an-state an-gone" data-gone="' + AN.esc(kind) + '">' + AN.svg(AN.IC.link) + '<h3>' + AN.esc(g[0]) + '</h3><p>' + AN.esc(g[1]) + '</p></div>';
+  };
 
   // 確認框（刪除、封鎖這種收不回來的動作）
   AN.confirm = function (title, desc, yes, danger) {
