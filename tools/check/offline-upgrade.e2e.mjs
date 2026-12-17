@@ -292,6 +292,10 @@ async function checkChat(expected) {
         return !navigator.onLine && nav?.loadEventEnd>0 && performance.now()-nav.loadEventEnd>=16000;
       },null,{timeout:45000});
       assert.deepEqual(await page.evaluate(()=>window.warmEvents),[]);
+      if(process.env.OFFLINE_AUDIT==='1'){
+        const paths=[...missing].sort();
+        report.audit={paths,before:await auditCache(paths)};
+      }
       pass('啟動後離線超過 16 秒，頁面沒有請求背景預載');
     }
   } finally {
@@ -312,6 +316,33 @@ async function warmCache(name,files,request=true){
       await new Promise(resolve=>setTimeout(resolve,120));
     }
   },{name,request,files:[...files,'os/market-settle.js','os/Creator.html','os/badge.js']});
+}
+// A failed browser request and a missing file are different events. Look in
+// this build's own caches and compare public static bodies with the checkout.
+// Keep navigation parameters and user data out of the report.
+async function auditCache(paths){
+  const files=paths.filter(p=>/^\/[a-zA-Z0-9_.\/-]+\.(?:m?js|html|css|woff2?|png|webp|svg)$/.test(p) &&
+    !p.includes('..') && !p.includes('//') && p!=='/sw.js');
+  const hashes=await page.evaluate(async({build,files})=>{
+    const names=(await caches.keys()).filter(k=>k==='yw-shell-'+build||k==='yw-pages-'+build);
+    const stores=await Promise.all(names.map(name=>caches.open(name)));
+    const result={};
+    for(const path of files){
+      for(const store of stores){
+        const res=await store.match(path,{ignoreVary:true});
+        if(!res?.ok)continue;
+        const digest=await crypto.subtle.digest('SHA-256',await res.arrayBuffer());
+        result[path]=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('');
+        break;
+      }
+    }
+    return result;
+  },{build,files});
+  for(const [path,hash] of Object.entries(hashes)){
+    const body=await readFile(resolve(root,path.slice(1)));
+    assert.equal(hash,createHash('sha256').update(body).digest('hex'),'cached bytes '+path);
+  }
+  return {hashes,absent:files.filter(f=>!hashes[f]),skipped:paths.filter(p=>!files.includes(p))};
 }
 async function checkPreloadAfterReconnection(){
   // Same-checkout upgrades start with these scripts in the old cache.
@@ -350,6 +381,15 @@ async function checkPreloadAfterReconnection(){
       return [...new Uint8Array(digest)].map(n=>n.toString(16).padStart(2,'0')).join('');
     })),extensions);
     assert.deepEqual(received,expected);
+    if(report.audit){
+      const {paths,before}=report.audit;
+      const after=report.audit.after=await auditCache(paths);
+      report.audit.recovered=before.absent.filter(path=>after.hashes[path]);
+      for(const [path,hash] of Object.entries(before.hashes))assert.equal(after.hashes[path],hash,path);
+      console.log('Offline audit',JSON.stringify({paths:paths.length,recovered:report.audit.recovered.length,
+        alreadyCached:Object.keys(before.hashes).length,unavailable:after.absent,skipped:after.skipped}));
+      pass('離線失敗請求逐一核對換版快取與重連後的檔案內容');
+    }
     assert.equal(loaded,0);
   }finally{offline=false;await context.setOffline(false);}
   report.more={before,after,matching:expected.length,cacheEntries:count};

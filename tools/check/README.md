@@ -109,11 +109,15 @@ node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新
 node tools/check/offline-warm.test.mjs
 node tools/check/offline-warm.e2e.mjs
 OFFLINE_WORKSPACE=1 node tools/check/offline-upgrade.e2e.mjs
+OFFLINE_AUDIT=1 OFFLINE_WARM=1 OFFLINE_WORKSPACE=1 OFFLINE_SEND=1 OFFLINE_CHAT=topics \
+OFFLINE_ROLES=1 OFFLINE_GUESTS=1 OFFLINE_APPS=1 OFFLINE_NOTES=1 OFFLINE_CLOUD=1 \
+OFFLINE_OUT=offline-report.json node tools/check/offline-upgrade.e2e.mjs
 node tools/perf-test/workspace.e2e.mjs
 node tools/check/offline-delay.test.mjs
 node tools/check/offline-delay.e2e.mjs
 ```
 
+- `OFFLINE_AUDIT=1` 搭配 `OFFLINE_WARM=1`，會在剛換版且斷網時，以及重連預載後再次斷網時，核對這一版兩個快取中的公開靜態檔。瀏覽器可能回報網路請求失敗，但畫面仍能從快取開啟。`audit.before.hashes`、`audit.after.hashes` 逐檔比對原始碼，`recovered` 列出兩次間補齊的檔案。`absent` 表示未找到不帶查詢參數的快取鍵，帶版本參數的別名要另查。`skipped` 包含由瀏覽器管理的 `sw.js`。報告不保存網址參數或檔案內容。
 - `OFFLINE_WORKSPACE=1` 用真實的本機 SQLite 檢查工作空間。確認沒有使用時不預載、開過的工作空間能離線換版、下載失敗仍可開啟原版本，並核對釘選、待辦、隨手記與分享狀態。可以加上 `OFFLINE_BASE` 指向含工作空間的前版目錄，同時設 `OFFLINE_OUT` 保存結果。
 - 第一組用可控制的時鐘測試一小時邊界。每次預載都建立新的執行環境，兩次之間保留快取。須涵蓋版本變動、私有與無效回應、時鐘倒退、空間不足和紀錄損壞。
 - 瀏覽器測試使用完整預載清單及合成資源。先確認每個過期檔案都真正收到 304，再停止服務、重啟、替換檔案、移除快取、安裝下一版以及斷線驗證。比較的是背景請求數，檔案內容傳輸量另外記錄。
