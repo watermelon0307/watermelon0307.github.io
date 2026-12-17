@@ -16,6 +16,8 @@ const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（�
 const OFFLINE_CACHE = "yw-offline-v1";
 const MAX_PAGES = 160;
 const FRESH_MS = 10 * 60 * 1000;          // 和 GitHub Pages 的 max-age=600 一樣：10 分鐘內存過的檔案（不是頁面本身）直接用，不再問
+const CHECKED = "yw-checked-" + VERSION;  // 每個檔案上次跟伺服器確認「沒變」的時間（見 loadChecked）
+const NET_WAIT = 4000;                    // 這台有存：問伺服器最多等這麼久，網路卡住就先用存的那份
 const SCOPE = self.registration.scope;
 const OFFLINE_URL = new URL("offline.html", SCOPE).href;
 // 只存這些種類（音樂、影片、3D 模型太大，不存；存了也會擠到 IndexedDB 的空間）
@@ -161,9 +163,14 @@ async function installShell() {
   const required = [...selected].filter(url => url !== ROOT_DOC);
   const cache = await caches.open(SHELL);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 60000);
   let index = 0;
+  // 每個檔案各自計時，不是整批共用 60 秒：連線完全不動照樣會放棄；慢但有在動的連線可以把主程式下載完，
+  // 不會每次開機都花 60 秒又整批丟掉。主程式比較大，給久一點。
   async function download(url) {
+    const timer = setTimeout(() => controller.abort(), url === CORE_APP ? 240000 : 60000);
+    try { await fetchInto(url); } finally { clearTimeout(timer); }
+  }
+  async function fetchInto(url) {
     const hit = await prior.match(url, {ignoreVary:true}) || await priorPages?.match(url, {ignoreVary:true});
     const res = await fetch(url, {headers:hit ? cond(hit) : {}, cache:"no-cache", credentials:"same-origin", signal:controller.signal});
     const file = res.status === 304 && hit ? hit : res;
@@ -175,6 +182,7 @@ async function installShell() {
         (url.endsWith(".wasm") && !/application\/wasm/i.test(mime))) throw Error("Unexpected offline resource type");
     if (url === ROOT_DOC && !(await file.clone().text()).includes('name="yw-build" content="' + VERSION + '"')) throw Error("Offline build mismatch");
     await cache.put(url, file);
+    checked.set(url, Date.now());   // 剛下載或剛確認過：換版後第一次打開不用整批再問一次
   }
   async function stage() {
     while (!controller.signal.aborted && index < required.length) {
@@ -187,9 +195,11 @@ async function installShell() {
     if (controller.signal.aborted) throw Error("Offline update timed out");
   } catch (e) {
     controller.abort();
+    checked.clear();
     await caches.delete(SHELL).catch(() => {});
     throw e;
-  } finally { clearTimeout(timer); }
+  }
+  await saveChecked().catch(() => {});
 }
 
 self.addEventListener("install", (event) => {
@@ -198,7 +208,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => event.waitUntil((async () => {
   try {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => /^yw-(offline|shell|pages)-/.test(k) && k !== SHELL && k !== PAGES).map((k) => caches.delete(k)));
+    await Promise.all(keys.filter((k) => /^yw-(offline|shell|pages|checked)-/.test(k) && k !== SHELL && k !== PAGES && k !== CHECKED).map((k) => caches.delete(k)));
   } catch { /* 略過 */ }
   // 以前開過 navigation preload；現在頁面都由下面自己跟伺服器確認，留著會讓同一頁多下載一次
   try { if (self.registration.navigationPreload) await self.registration.navigationPreload.disable(); } catch { /* 略過 */ }
@@ -238,6 +248,7 @@ async function warm() {
     if (await lowSpace()) return;   // 空間快滿了：不預先存（聊天資料在 IndexedDB，共用同一份空間，優先留給它）
   } catch { /* 略過 */ }
   const cache = await shellCache();
+  await loadChecked();
   let i = 0;
   const one = async () => {
     while (i < WARM_LIST.length) {
@@ -245,13 +256,14 @@ async function warm() {
       const url = WARM_LIST[i++];
       try {
         const hit = await cache.match(url, { ignoreVary: true });
-        if (hit && fresh(hit, 60 * 60 * 1000)) continue;   // 一小時內確認過的不再問
+        if (hit && (fresh(hit, CHECKED_KEEP) || recent(url, CHECKED_KEEP))) continue;   // 一小時內下載或確認過的不再問
         if (!hit && url === ROOT_DOC) {   // 這一頁剛從「/」打開（還沒經過這裡）：瀏覽器手上那份就是 index.html，不再下載一次
           const r = await fetch(SCOPE, { cache: "only-if-cached", mode: "same-origin" }).catch(() => null);
           if (r && r.status === 200 && r.type === "basic" && mayStore(r) && fresh(r, FRESH_MS)) { await cache.put(url, r); continue; }
         }
         const job = fetch(url, hit ? { headers: cond(hit) } : { cache: "no-cache" }).then((res) => {
-          if (res.status === 200 && res.type === "basic" && !res.redirected && mayStore(res)) return cache.put(url, res);
+          if (res.status === 304 && hit) { mark(null, url); return; }   // 沒變：記下確認過，這一小時不再問
+          if (res.status === 200 && res.type === "basic" && !res.redirected && mayStore(res)) return cache.put(url, res).then(() => mark(null, url));
         });
         inflight.set(url, job);
         try { await job; } finally { inflight.delete(url); }
@@ -259,14 +271,59 @@ async function warm() {
     }
   };
   await Promise.all([one(), one(), one(), one()]);   // 同時最多 4 個，不把網路塞滿
+  if (checkedSave) await checkedSave;   // 確認紀錄寫完再結束
 }
 
 // ---- 取資料 ----
 // 剛發現網站有新版（某一頁問伺服器拿到的是新的那份）：接下來兩分鐘，js／css 也都問過伺服器才用，不會新頁配舊程式
 let newAt = 0;
 const updating = () => Date.now() - newAt < 120000;
+// 頁面拿到新版：之前「確認過沒變」的紀錄全部不算，每個檔案都重問
+function fresher() { newAt = Date.now(); if (checked.size) { checked.clear(); saveChecked(); } }
 // 存下來的時間（伺服器的 Date）在 ms 之內。裝置時鐘比伺服器慢兩分鐘以上時一律當作不新，照樣去問（不會因為時鐘錯了一直用舊的）
 const fresh = (res, ms) => { const d = Date.parse(res.headers.get("Date") || ""), age = Date.now() - d; return d > 0 && age > -120000 && age < ms; };
+// 伺服器回 304（沒變）時，存的那份回應的 Date 還是停在第一次下載那一刻。只看 Date 的話，檔案放超過 10 分鐘之後
+// 每一次都要再問一遍（每開一個畫面十幾二十個檔案，每次開機整份外殼清單）。所以另外記「上次確認過的時間」：
+// 一筆小小的 JSON，放在自己的快取（名字帶 VERSION，換版就丟），worker 重新啟動時讀回來。只記時間，用這台自己的時鐘。
+const CHECKED_URL = SCOPE + "__yw-checked";
+const CHECKED_KEEP = 60 * 60 * 1000;
+const checked = new Map();
+let checkedLoad = null, checkedSave = null, checkedDirty = false;
+function loadChecked() {
+  return checkedLoad || (checkedLoad = (async () => {
+    try {
+      const hit = await (await caches.open(CHECKED)).match(CHECKED_URL);
+      const data = hit ? await hit.json() : null, now = Date.now();
+      if (data && typeof data === "object") for (const [url, at] of Object.entries(data)) {
+        if (typeof at === "number" && at <= now + 120000 && now - at < CHECKED_KEEP && !checked.has(url)) checked.set(url, at);
+      }
+    } catch { /* 讀不到：當作都沒確認過，照舊去問 */ }
+  })());
+}
+const recent = (url, ms) => { const at = checked.get(url); if (!at) return false; const age = Date.now() - at; return age > -120000 && age < ms; };
+function saveChecked() {
+  if (checkedSave) { checkedDirty = true; return checkedSave; }
+  checkedSave = (async () => {
+    await loadChecked();
+    do {
+      await new Promise((ok) => setTimeout(ok, 1000));   // 一個畫面的檔案幾乎同時確認完：合成一次寫入
+      checkedDirty = false;
+      const now = Date.now(), out = {};
+      for (const [url, at] of checked) { if (now - at < CHECKED_KEEP) out[url] = at; else checked.delete(url); }
+      try { await (await caches.open(CHECKED)).put(CHECKED_URL, new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json" } })); } catch { /* 存不了：下次啟動再問一次而已 */ }
+    } while (checkedDirty);
+  })().finally(() => { checkedSave = null; });
+  return checkedSave;
+}
+function mark(event, url) {
+  checked.set(url, Date.now());
+  const saving = saveChecked();
+  try { if (event) event.waitUntil(saving); } catch { /* 這個請求已經結束：照樣會寫，只是不保證 worker 等它 */ }
+}
+// 伺服器暫時的狀況（出錯、逾時、限流）：這台有存就用存的那份，不把錯誤頁交給畫面
+const soft = (s) => s >= 500 || s === 408 || s === 429;
+// 有存的那份可以用時，問伺服器只等 NET_WAIT：訊號滿格但封包不動的時候，不讓畫面空等到瀏覽器自己放棄
+const within = (job, ms) => { let t; return Promise.race([job, new Promise((ok) => { t = setTimeout(ok, ms); })]).finally(() => clearTimeout(t)); };
 function cond(hit) {
   const h = {}, et = hit.headers.get("ETag"), lm = hit.headers.get("Last-Modified");
   if (et) h["If-None-Match"] = et; else if (lm) h["If-Modified-Since"] = lm;
@@ -294,14 +351,33 @@ async function keep(url, res) {
     const cache = await (shell ? shellCache() : pagesCache());
     await cache.put(url, res);
     if (!shell) { const ks = await cache.keys(); for (let k = 0; k < ks.length - MAX_PAGES; k++) await cache.delete(ks[k]); }
+    return true;
   } catch { /* 空間不夠之類：不存，頁面照常 */ }
 }
 // 有存過：帶著 ETag 問伺服器（沒變＝304，用存的那份；變了＝新版，順便存起來）。沒存過：照一般方式拿。連不上：用存的那份。
 async function viaNet(event, url, req, hit) {
-  const res = hit ? await fetch(url, { headers: cond(hit), credentials: "same-origin" })
-    : req && !updating() ? await fetch(req) : await fetch(url, { cache: "no-cache", credentials: "same-origin" });
-  if (hit && (res.status === 304 || res.status >= 500)) return hit;
-  if (res.status === 200 && res.type === "basic" && !res.redirected && cacheableAsset(new URL(url))) event.waitUntil(keep(url, res.clone()));
+  // 回來的不是「沒變」：存得下來的新內容，存好才記「剛確認過」。其他情況（沒存成、檔案不見了）把舊的確認紀錄拿掉，
+  // 不然這台存的舊檔會被當成剛確認過的，再用十分鐘。
+  const store = (res) => {
+    const ok = res.status === 200 && res.type === "basic" && !res.redirected && cacheableAsset(new URL(url));
+    const done = (kept) => { if (kept) mark(event, url); else if (checked.delete(url)) saveChecked(); };
+    if (ok) event.waitUntil(keep(url, res.clone()).then(done)); else done(false);
+  };
+  if (!hit) {
+    const res = req && !updating() ? await fetch(req) : await fetch(url, { cache: "no-cache", credentials: "same-origin" });
+    store(res);
+    return res;
+  }
+  const net = fetch(url, { headers: cond(hit), credentials: "same-origin" });
+  // 剛發現有新版的那兩分鐘照舊等到底：新頁不能配到舊程式
+  const res = updating() ? await net : await within(net, NET_WAIT);
+  if (!res) {   // 等太久：先用存的那份；晚到的回應照樣存起來，下次就是新的
+    event.waitUntil(net.then((late) => { if (late.status === 304) mark(event, url); else store(late); }).catch(() => {}));
+    return hit;
+  }
+  if (res.status === 304) { mark(event, url); return hit; }
+  if (soft(res.status)) return hit;
+  store(res);
   return res;
 }
 // 頁面重新包一次：網址列保持原本的（?from=intro 開機時要看）；內容已經解壓過，不帶原本的壓縮與長度標頭
@@ -320,10 +396,17 @@ async function page(event, req, url) {
   try {
     let res;
     if (hit) {   // 存過：帶著 ETag 問（沒變＝304，用存的這份）
-      res = await fetch(key, { headers: cond(hit), credentials: "same-origin" });
-      if (res.status === 304 || res.status >= 500) return asDoc(hit, 0, same);   // 沒變；或伺服器暫時出錯：用上次那份
+      const net = fetch(key, { headers: cond(hit), credentials: "same-origin" });
+      res = await within(net, NET_WAIT);
+      if (!res) {   // 網路卡住：先開存的這份；晚到的新版存起來，下次打開就是新的
+        event.waitUntil(net.then((late) => {
+          if (late.status === 200 && late.type === "basic" && !late.redirected) { fresher(); return keep(key, late); }
+        }).catch(() => {}));
+        return asDoc(hit, 0, same);
+      }
+      if (res.status === 304 || soft(res.status)) return asDoc(hit, 0, same);   // 沒變；或伺服器暫時出錯、限流：用上次那份
       if (res.redirected || res.type !== "basic") return fetch(req);
-      if (res.status === 200) newAt = Date.now();   // 頁面有新版：接下來的 js／css 也都重問
+      if (res.status === 200) fresher();   // 頁面有新版：接下來的 js／css 也都重問
     } else {     // 沒存過：照一般的方式拿（用得到瀏覽器自己的快取）
       res = await fetch(req);
       if (res.type !== "basic") return res;   // 轉址之類：原樣交回
@@ -339,7 +422,11 @@ async function page(event, req, url) {
 // 其他檔案（js、css、圖）：10 分鐘內存過的直接用（和 Pages 的快取時間一樣），之後先問網路，連不上才用存的
 async function asset(event, req, url) {
   const key = url.href, hit = await lookup(key);
-  if (hit && req.cache === "default" && fresh(hit, FRESH_MS) && !updating()) return hit;
+  if (hit && req.cache === "default" && !updating()) {
+    if (fresh(hit, FRESH_MS)) return hit;
+    await loadChecked();
+    if (recent(key, FRESH_MS)) return hit;   // 10 分鐘內跟伺服器確認過沒變
+  }
   const ask = hit && (req.cache === "default" || req.cache === "no-cache") ? hit : null;   // 頁面要求 reload 時照它的意思重新拿
   try {
     return await viaNet(event, key, ask ? null : req, ask);

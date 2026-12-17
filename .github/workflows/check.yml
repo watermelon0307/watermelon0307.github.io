@@ -79,6 +79,7 @@ jobs:
           node tools/relay-test/response-body.test.mjs
           node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy tools
           node tools/check/offline.test.mjs
+          node tools/check/offline-fresh.test.mjs
           node tools/check/offline-install.test.mjs
           node tools/check/diagnostics.test.mjs
       - name: 核對 V1.5 歷史量測資料

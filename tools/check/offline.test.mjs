@@ -28,8 +28,10 @@ const fetch = async () => {
   Object.defineProperty(r,'type',{value:'basic'});
   return r;
 };
+// sw.js 的等待（寫入確認紀錄前的合併、問伺服器的上限）在這裡縮成幾毫秒，測試不用真的等。
+const quick = (fn, ms) => setTimeout(fn, Math.min(ms, 5));
 vm.runInNewContext(readFileSync(new URL('../../sw.js',import.meta.url),'utf8'),
-  {self:worker, caches, fetch, URL, Response, Date:fakeDate, navigator:worker.navigator}, {filename:'sw.js'});
+  {self:worker, caches, fetch, URL, Response, Date:fakeDate, navigator:worker.navigator, setTimeout:quick, clearTimeout}, {filename:'sw.js'});
 
 async function get(path, options={}) {
   let response;
@@ -58,6 +60,8 @@ assert.equal(count('pages'),1);
 assert.equal(await get('skip.css',{cache:'no-store'}),undefined);
 assert.equal(await get('partial.png',{headers:{Range:'bytes=0-10'}}),undefined);
 policy='';
+// 剛存好的檔案十分鐘內不再問伺服器。過了這段時間才會看到伺服器的狀態。
+now+=11*60*1000;
 status=503;
 assert.equal((await get('extra.js')).status,200);
 assert.equal((await get('missing.js')).status,503);
