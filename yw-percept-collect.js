@@ -23,7 +23,8 @@
   function P() { return W.YWPercept || null; }
   function on(id) { var p = P(); return !!(p && p.enabled(id)); }
   /* 「這台手機」全部暫停時一筆都不交給核心：電量、音樂、原生端推來的這些是事件觸發的，不經過 kick() */
-  function rep(source, value, at, origin) { var p = P(); if (!p || paused() || !writer()) return null; try { return p.report({ source: source, value: value, at: at, origin: origin || "web" }); } catch (e) { return null; } }
+  /* evenPaused：只有「螢幕共享停了」用。按下全部暫停時共享會跟著停，這一筆不記的話 TA 那邊會一直以為還在共享 */
+  function rep(source, value, at, origin, evenPaused) { var p = P(); if (!p || (paused() && !evenPaused) || !writer()) return null; try { return p.report({ source: source, value: value, at: at, origin: origin || "web" }); } catch (e) { return null; } }
   function paused() { try { return !!(W.YWDevice && W.YWDevice.privacy && W.YWDevice.privacy.paused); } catch (e) { return false; } }
   /* 餘溫同時只在一個分頁寫資料（yw-lock.js）。這支每個分頁都會載入：停在「已經在另一個分頁開著」那張卡的分頁不回報，免得兩邊互相蓋 */
   function writer() { try { return !(W.ywLock && W.ywLock.writable && W.ywLock.writable() === false); } catch (e) { return true; } }
@@ -134,7 +135,7 @@
   /* ---------- 耳機（網頁：裝置清單多了一個耳機類的輸出；標籤要先有過麥克風權限才看得到名字） ---------- */
   var outs = null;
   function headphones() {
-    if (NAT || !on("headphones") || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    if (paused() || NAT || !on("headphones") || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;   // 暫停中不看也不記「上一次的清單」：恢復後戴著的耳機才報得出去
     navigator.mediaDevices.enumerateDevices().then(function (list) {
       var o = list.filter(function (d) { return d.kind === "audiooutput" || d.kind === "audioinput"; });
       var hp = o.filter(function (d) { return /airpods|headphone|headset|earbud|耳機|buds|bluetooth|藍牙/i.test(d.label || ""); });
@@ -157,8 +158,8 @@
   W.addEventListener("yw:screen", function (e) {
     var d = e.detail || {};
     if (!on("screenshare")) return;
-    if (d.type === "state") rep("screenshare", { on: d.mode === "live" || (d.status && d.status.mode === "live") });
-    else if (d.type === "stopped") rep("screenshare", { on: false });
+    if (d.type === "state") { var live = d.mode === "live" || !!(d.status && d.status.mode === "live"); rep("screenshare", { on: live }, undefined, undefined, !live); }
+    else if (d.type === "stopped") rep("screenshare", { on: false }, undefined, undefined, true);
   });
 
   /* ---------- 月汐：生理期、心情（只讀這台手機上的紀錄） ---------- */

@@ -107,6 +107,33 @@ await t("全部暫停：電量、音樂、螢幕共享、回來了這些事件�
   assert.equal(w.P.status().pending.length, 0);
 });
 
+await t("共享螢幕途中按全部暫停：「共享停了」照樣記下來，不會一直被當成還在共享", async () => {
+  const w = world({ setup: (P) => P.configure({ on: true, src: src("screenshare") }) });
+  await flush();
+  w.win.fire("yw:screen", { detail: { type: "state", mode: "live" } });
+  assert.deepEqual(w.cur("screenshare"), { on: true }, "沒暫停時開始共享會記下來");
+  w.pause(true);
+  w.win.fire("yw:screen", { detail: { type: "stopped" } });   // 全部暫停會把螢幕共享一起停掉
+  assert.deepEqual(w.cur("screenshare"), { on: false }, "共享停了要記下來");
+  w.win.fire("yw:screen", { detail: { type: "state", mode: "live" } });
+  assert.deepEqual(w.cur("screenshare"), { on: false }, "暫停中「開始共享」照樣不記");
+});
+
+await t("全部暫停中戴上耳機：暫停時不回報，恢復後報得出去", async () => {
+  const list = [{ kind: "audiooutput", label: "內建喇叭" }], dev = [];
+  const w = world({ setup: (P, W) => { P.configure({ on: true, src: src("headphones") }); W.navigator.mediaDevices = { enumerateDevices: () => Promise.resolve(list.slice()), addEventListener: (type, f) => dev.push(f) }; } });
+  await flush();
+  w.pause(true);
+  const before = w.stored();
+  list.push({ kind: "audiooutput", label: "AirPods Pro (Bluetooth)" });
+  dev.forEach((f) => f());
+  await flush();
+  assert.equal(w.stored(), before, "暫停中不回報");
+  w.pause(false);
+  await flush();
+  assert.deepEqual(w.cur("headphones"), { on: true, name: "AirPods Pro" }, "恢復後戴著的耳機要報得出去");
+});
+
 await t("全部暫停：手動「把這裡設成家」只記地點，不回報「到家了」", async () => {
   const w = world({ setup: (P) => P.configure({ on: true, src: src("place") }) });
   await flush();
