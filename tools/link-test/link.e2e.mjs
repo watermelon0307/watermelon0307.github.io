@@ -6,7 +6,7 @@
    瀏覽器送往 …/rest/v1/rpc/warmth_link_* 的請求在這裡被攔下來交給它。登入是把 YowenID 換成會給假 token 的版本（token 裡的 sub 就是這個人）。
    走的路：沒設定後端／沒登入／後端還沒開通的說明 → 我的好友碼 → 用好友碼加好友、對方接受 → 私聊兩邊互傳（文字、語音、表情、圖片、紅包、轉帳）
    → 沒讀的數字與已讀 → 撤回 → 沒送出去重試 → 往上載入更早的、「新訊息」提示 → 建群、邀請、改群資料、群紅包、群轉帳
-   → 帶角色進來（假模型回話；兩邊都看得到；角色不會互相接話）→ 免打擾、置頂、移出、退群 → 備註、查找、背景、清空 → 封鎖、刪好友 → 過期紅包退回。
+   → 帶角色進來（假模型回話；兩邊都看得到；兩個角色會互相接話，連著 4 句就停；細節在 guests.e2e.mjs）→ 免打擾、置頂、移出、退群 → 備註、查找、背景、清空 → 封鎖、刪好友 → 過期紅包退回。
    每個主要畫面都截圖（白天＋夜晚）、量版面（不能左右溢出、按鈕至少 44px）、看有沒有程式錯誤。 */
 import { createServer } from 'node:http';
 import { createReadStream, mkdirSync, mkdtempSync, statSync } from 'node:fs';
@@ -572,7 +572,7 @@ async function run() {
   eq(gs, ['p_avatar,p_key,p_name,p_room'], '帶角色進來時只送了名字、頭像、一個隨機代號');
   ok(!WIRE.some((w) => w.raw.indexOf(String(ai.id)) >= 0), '連角色在這台裝置上的編號也沒送出去');
   await lay(fb, '群聊（有角色）'); await shot2(B, 'group-chat-guest');
-  // 兩個人都帶了角色、都開「每句都回」：角色不會互相接話
+  // 兩個人都帶了角色、都開「每句都回」：角色會互相接話，但連著 4 句就停下來等真人（輪流、提示詞的細節在 guests.e2e.mjs）
   await fa.click('#lk-chead .lk-guest.mine'); await sheetOpen(fa);
   await sfn(fa, 'every'); await sleep(200);
   await lay(fa, '我帶來的角色'); await shot(A, 'guest-mine-sheet');
@@ -586,14 +586,14 @@ async function run() {
   await sfn(fb, 'every'); await sfn(fb, 'ok'); await sheetGone(fb);
   await until(() => G.guests.size === 2, 6000);
   eq(G.guests.size, 2, '聊天室裡現在有兩個角色');
-  await sleep(8200);                                    // 等過「兩次回話至少隔 8 秒」
+  await sleep(6800);                                    // 等過「同一個角色兩次說話至少隔 6.5 秒」
   const n0 = botN();
   await say(fc, '大家晚安，我先睡了');
-  ok(await until(() => botN() === n0 + 2, 25000), '一句真人的話：兩個角色各回一次', botN() - n0);
-  await sleep(13000);
-  eq(botN() - n0, 2, '之後 13 秒沒有再多出來：角色不會接其他角色的話，不會互相聊個不停');
-  const names = G.msgs.filter((m) => m.kind === 'bot').slice(-2).map((m) => m.meta.name).sort();
-  eq(names, ['小雪', '阿澈'], '兩句分別是阿澈和小雪說的');
+  ok(await until(() => botN() === n0 + 4, 45000), '一句真人的話：兩個角色互相接話，一共 4 句', botN() - n0);
+  await sleep(14000);
+  eq(botN() - n0, 4, '之後 14 秒沒有再多出來：角色之間連著 4 句就停，不會聊個不停');
+  const names = [...new Set(G.msgs.filter((m) => m.kind === 'bot').slice(-4).map((m) => m.meta.name))].sort();
+  eq(names, ['小雪', '阿澈'], '阿澈和小雪都有說話');
   await shot(C, 'group-chat-two-guests');
   // 帶 TA 來的人離開聊天室：TA 就安靜
   await homeView(fa);

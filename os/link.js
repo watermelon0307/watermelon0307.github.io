@@ -8,7 +8,8 @@
  *   - 紅包、轉帳用的是「遊戲錢包」（/api/pay 的模擬資產，存在這台裝置）：發的人先在自己這台扣款，領的人在自己那台入帳；伺服器只記誰發了多少、誰領了多少。和虹幣無關。
  *   - 舊版語音條用 speechSynthesis；新錄音用 MediaRecorder 和按需下載的附件。
  *   - 帶角色進來：角色的人設留在這台裝置，由你自己的模型產生回話（POST /api/link/reply），這一頁再用角色的名義發出去；所以只有你開著這個聊天室時 TA 才會回。
- *     被叫到名字才回（或開「每句都回」）；兩次回話至少隔 8 秒；一批新訊息最多回一次；不回其他角色說的話。
+ *     被叫到名字才回（或開「每句都回」），別人帶來的角色叫到 TA 也會接；角色之間連著最多說 4 句就等真人；好幾個角色照順序說，不搶話；
+ *     同一個角色兩次說話至少隔 6.5 秒（伺服器擋 6 秒）；一批新訊息最多回一次。細節在 botConsider 上面。
  *   - 每個聊天室的背景圖、帶了哪個角色，只存在這台裝置（localStorage warmth.link.*）。
  */
 (function () {
@@ -550,7 +551,7 @@
     var C = S.chat; if (!C || !C.dom || !C.dom.head.isConnected) return;
     var i = C.info, h = clear(C.dom.head);
     const kind = i?.guests?.length ? '真人與 AI · 混合群聊' : i?.kind === 'group' ? '真人群聊 · '+i.members.length+' 人' : i?.peer?.friend===false?'真人 · 非好友':'真人好友';
-    add(h, topbar(chatTitle(), iconBtn('more', 'info', '聊天資訊'), [kind,C.presence].filter(Boolean).join(' · ')));
+    add(h, topbar(chatTitle(), iconBtn('more', 'info', '聊天資訊'), [kind, C.presence, C.botBusy && C.guestMine ? C.guestMine.name + ' 正在回覆…' : ''].filter(Boolean).join(' · ')));
     if (C.scope?.pin) add(h,el('button.lk-notice',{'data-a':'jump','data-id':C.scope.pin,text:'置頂訊息 · 點此查看'}));
     if (i && i.guests && i.guests.length) {
       add(h, el('button.lk-notice',{'data-a':'scope',text:C.scope?.enabled?'AI 已授權 · 最近 20 則新文字 · 管理':'AI 暫停 · 查看存取範圍與授權'}));
@@ -925,7 +926,7 @@
     };
     openSheet('帶角色進來', [
       el('p.lk-p', { text: '邀請 AI 角色。全員同意後，模型才會讀取最近 20 則新文字、聯機暱稱和群世界書。' }), box,
-      el('div.lk-list', null, el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: '每句都回' }), el('small', { text: '關著的時候，有人叫 TA 的名字才回' })]), swb])),
+      el('div.lk-list', null, el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: '每句都回' }), el('small', { text: '關著的時候，有人（或其他角色）叫 TA 的名字才回' })]), swb])),
       el('p.lk-fine', { text: 'TA 用的是你這台裝置上設定的 AI，所以只有你開著這個聊天室時才會回話；你離開，TA 就安靜。會傳到伺服器的只有 TA 的名字、頭像和說出來的話，模型會收到角色設定，不會讀取你的私人聊天記憶。在這裡 TA 說的內容一律是全年齡的。' }),
       el('div.lk-acts.one', null, okb)
     ], { cls: 'tall' });
@@ -944,8 +945,8 @@
       if (cfg) {
         var swb = el('button.wk-switch', { 'data-a': 'sheet-fn', 'data-f': 'every', role: 'switch', 'aria-checked': cfg.every ? 'true' : 'false', 'aria-label': '每句都回' });
         sheetFns.every = function () { cfg.every = !cfg.every; swb.setAttribute('aria-checked', cfg.every ? 'true' : 'false'); var st = guestStore(); st[C.id] = cfg; guestStore(st); paintHead(); };
-        kids.push(el('div.lk-list', null, el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: '每句都回' }), el('small', { text: '關著的時候，有人叫「' + g.name + '」才回' })]), swb])));
-        kids.push(el('p.lk-fine', { text: 'TA 只在你開著這個聊天室時回話，兩次回話至少隔 8 秒，不會接其他角色的話。模型只會收到角色設定與本聊天授權範圍內的內容。' }));
+        kids.push(el('div.lk-list', null, el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: '每句都回' }), el('small', { text: '關著的時候，有人（或其他角色）叫「' + g.name + '」才回' })]), swb])));
+        kids.push(el('p.lk-fine', { text: 'TA 只在你開著這個聊天室時回話，兩次回話至少隔幾秒。別人帶來的角色叫到 TA 也會接話，角色之間連著聊幾句就會停下來等大家說話。模型只會收到角色設定與本聊天授權範圍內的內容。' }));
       } else kids.push(el('p.lk-fine', { text: '這個角色是在別的裝置（或清過資料之前）帶進來的，這台裝置不知道 TA 是誰，所以不會回話。要 TA 說話，先請 TA 離開，再重新帶一次。' }));
     } else kids.push(el('p.lk-fine', { text: memName(g.owner) + ' 開著這個聊天室時，叫「' + g.name + '」的名字 TA 才會回；對方不在線上，TA 就不會說話。' }));
     if (g.mine || isOwner) {
@@ -954,38 +955,89 @@
     }
     openSheet('聊天室裡的角色', kids);
   }
-  /** 有新的真人訊息：我帶來的角色要不要接話 */
+  /* 帶來的角色什麼時候接話
+     - 真人的文字，或「別人帶來的角色」說的話，叫到 TA 的名字（或開了「每句都回」）就接；自己帶來的角色說的話不接。
+     - 角色之間可以互相接話，但沒有真人插話時，所有角色加起來最多連著說 BOT_RUN 句，之後安靜等真人（伺服器那邊的回話函式也會再擋一次）。
+     - 好幾個角色要接同一句時照順序來：名字先被叫到的先說，後面的晚一點開始，才看得到前面的角色說了什麼，不會搶話；
+       排在前面、又被叫到名字的角色（一定會回）還沒說話時再多等一下，最多 BOT_HOLD（TA 的主人可能不在線上）。
+     - 同一個角色兩次說話至少隔 BOT_GAP（伺服器擋 6 秒）；剛好被伺服器說太快，就等一下再送，不把回好的話丟掉。
+     - 頁面被蓋住、授權還沒讀到時先記著，回到這個聊天室或讀到授權時補回；收到超過 BOT_STALE 還沒回的就不回了。 */
+  var BOT_GAP = 6500, BOT_RUN = 4, BOT_TURN = 2000, BOT_HOLD = 8000, BOT_STALE = 5 * 60000;
+  /** 最後一句真人的文字之後，連著有幾句是角色說的（系統訊息、圖片、表情不算數，跟伺服器給模型看的範圍一樣只看文字） */
+  function botRun(C) {
+    var n = 0;
+    for (var i = C.msgs.length - 1; i >= 0; i--) {
+      var m = C.msgs[i];
+      if (m.recalled || (m.kind !== 'text' && m.kind !== 'bot')) continue;
+      if (m.kind !== 'bot') break;
+      n++;
+    }
+    return n;
+  }
+  function ownBot(C, m) { return m.kind === 'bot' && (m.sender === S.me.id || !!(m.meta && C.guestMine && m.meta.key === C.guestMine.key)); }
+  /** 好幾個角色要接這一句時的順序：先被叫到名字的先，其餘照代號排（每台裝置算出來都一樣）。
+      回傳我帶來的排第幾，和排在我前面、被叫到名字的角色代號（TA 們會先說，要等） */
+  function botOrder(C, m) {
+    var t = String(m.body || '').toLowerCase(), at = function (g) { var n = String(g.name || '').toLowerCase(), i = n ? t.indexOf(n) : -1; return i < 0 ? 1e9 : i; };
+    var gs = ((C.info && C.info.guests) || []).filter(function (g) { return !(m.kind === 'bot' && m.meta && m.meta.key === g.key); });
+    gs.sort(function (a, b) { return at(a) - at(b) || (String(a.key) < String(b.key) ? -1 : String(a.key) > String(b.key) ? 1 : 0); });
+    var i = 0; while (i < gs.length && !(C.guestMine && gs[i].key === C.guestMine.key)) i++;
+    if (i >= gs.length) i = 0;
+    return { rank: i, before: gs.slice(0, i).filter(function (g) { return at(g) < 1e9; }).map(function (g) { return g.key; }) };
+  }
+  /** 有新訊息：我帶來的角色要不要接話 */
   function botConsider(added) {
     var C = S.chat; if (!C || !C.guestMine || !C.guestCfg) return;
-    var g = C.guestMine, cfg = C.guestCfg, hit = null;
+    var g = C.guestMine, cfg = C.guestCfg, name = String(g.name).toLowerCase(), hit = null;
     added.forEach(function (m) {
-      if (m.kind!=='text' || m.recalled || m.id <= C.botDone) return;          // 角色（bot）和系統訊息永遠不觸發
-      var t = String(m.body || '');
-      if (cfg.every || (m.kind !== 'image' && m.kind !== 'sticker' && t.toLowerCase().indexOf(String(g.name).toLowerCase()) >= 0)) hit = m;
+      if (m.recalled || m.id <= C.botDone || (m.kind !== 'text' && m.kind !== 'bot') || ownBot(C, m)) return;   // 系統訊息、圖片、表情不觸發
+      if (cfg.every || String(m.body || '').toLowerCase().indexOf(name) >= 0) hit = m;
     });
     if (!hit) return;
-    C.botWant = hit.id;
+    if (hit.kind === 'bot' && botRun(C) >= BOT_RUN) return;      // 角色已經連著聊好幾句了：等真人
+    var o = botOrder(C, hit);
+    C.botWant = hit.id; C.botWait = 600 + o.rank * BOT_TURN; C.botAfter = o.before; C.botWantAt = Date.now();   // 用這台收到的時間算，不受裝置時鐘快慢影響
     botSoon();
   }
   function botSoon() {
     var C = S.chat; if (!C || C.botBusy || !C.botWant) return;
-    var wait = Math.max(600, C.botAt + 8000 - Date.now());
+    var wait = Math.max(C.botWait || 600, C.botAt + BOT_GAP - Date.now());
     clearTimeout(C.botT); C.botT = setTimeout(function () { botSpeak(C); }, wait);
   }
+  /** 回到這個聊天室（頁面又看得到了）：剛剛沒回的補回 */
+  function botWake() { var C = S.chat; if (C && C.botWant && !C.botBusy && !L.hidden()) { C.botWait = 600; botSoon(); } }
+  document.addEventListener('visibilitychange', botWake); document.addEventListener('wos:uncovered', botWake); document.addEventListener('wos:shown', botWake);
   function botSpeak(C) {
-    if (S.chat !== C || L.hidden() || !C.scope?.enabled || C.botBusy || !C.botWant || !C.guestMine || !C.guestCfg) return;
+    if (S.chat !== C || C.botBusy || !C.botWant || !C.guestMine || !C.guestCfg) return;
     if (C.botWant <= C.botDone) { C.botWant = 0; return; }
-    var cfg = C.guestCfg, want = C.botWant;
+    if (Date.now() - (C.botWantAt || 0) > BOT_STALE) { C.botWant = 0; return; }   // 收到很久了（頁面一直被蓋著）就不回了
+    if (L.hidden() || !C.scope || !C.scope.enabled) return;     // 先記著：botWake／讀到授權時再試
+    var w0 = C.botWant, wait = (C.botAfter || []).filter(function (k) { return !C.msgs.some(function (m) { return m.id > w0 && m.kind === 'bot' && m.meta && m.meta.key === k; }); });
+    if (wait.length && Date.now() - C.botWantAt < BOT_HOLD) { clearTimeout(C.botT); C.botT = setTimeout(function () { botSpeak(C); }, 400); return; }   // 先被叫到的角色還沒說：再等一下
+    var cfg = C.guestCfg, want = C.botWant, g = C.guestMine;
     C.botBusy = true; C.botWant = 0; C.botDone = Math.max(C.botDone, want, C.msgs.length ? C.msgs[C.msgs.length - 1].id : 0);   // 一批最多回一次：這之前的都算回過了
-    api('/api/link/reply', { body: { characterId: cfg.charId, roomId:C.id, messageId:want, owner:S.me.nickname, epoch:C.scope.epoch } }).then(function (r) {
+    paintHead();                                                 // 標題下面顯示「… 正在回覆…」
+    api('/api/link/reply', { body: { characterId: cfg.charId, roomId: C.id, messageId: want, owner: S.me.nickname, epoch: C.scope.epoch } }).then(function (r) {
       if (S.chat !== C || !C.guestMine || !C.guestCfg) return;
-      if (!r || !r.text) { if (r && r.mock && !C.botTold) { C.botTold = true; toast('還沒設定 AI，' + C.guestMine.name + ' 沒辦法回話'); } return; }
-      C.botAt = Date.now();
-      return L.send(C.id, 'bot', String(r.text).slice(0, 2000), {epoch:r.epoch}, L.clientId()).then(function (m) { if (S.chat !== C) return; onIncoming([m], false); if (C.atBottom) paintList(true); });
+      if (!r || !r.text) { if (r && r.mock && !C.botTold) { C.botTold = true; toast('還沒設定 AI，' + g.name + ' 沒辦法回話'); } return; }
+      if (r.seen > C.botDone) C.botDone = r.seen;                   // 模型已經看過的話（例如剛好先到的其他角色那句）算回過了
+      if (C.botWant && C.botWant <= C.botDone) C.botWant = 0;
+      return botSend(C, String(r.text).slice(0, 2000), r.epoch, L.clientId(), 0);
     }).catch(function (e) {
       if (S.chat !== C) return;
-      if (e && /找不到這個角色|拉黑/.test(e.message || '') && !C.botTold) { C.botTold = true; toast(C.guestMine.name + ' 沒辦法回話：' + e.message); }
-    }).then(function () { C.botBusy = false; if (S.chat === C && C.botWant) botSoon(); });
+      if (e && /找不到這個角色|拉黑/.test(e.message || '') && !C.botTold) { C.botTold = true; toast(g.name + ' 沒辦法回話：' + e.message); }
+    }).then(function () { C.botBusy = false; if (S.chat === C) { paintHead(); if (C.botWant) botSoon(); } });
+  }
+  /** 用角色的名義送出去；伺服器說太快（LINK_RATE）就等一下再送一次（同一個 client id，不會重複） */
+  function botSend(C, text, epoch, cid, tries) {
+    return L.send(C.id, 'bot', text, { epoch: epoch }, cid).then(function (m) {
+      C.botAt = Date.now();
+      if (S.chat !== C) return;
+      onIncoming([m], false); if (C.atBottom) paintList(true);
+    }, function (e) {
+      if (e && e.code === 'LINK_RATE' && !tries && S.chat === C) return new Promise(function (ok) { setTimeout(ok, BOT_GAP); }).then(function () { return S.chat === C ? botSend(C, text, epoch, cid, 1) : null; });
+      throw e;
+    });
   }
 
   // ---------- 訊息的選單、看圖 ----------
@@ -1237,6 +1289,7 @@
     if (C!==S.chat) return;
     C.scope=data;
     paintHead();
+    if (C.botWant && !C.botBusy) botSoon();
     if (!show) return;
     const guests=data.guests || [];
     openSheet('AI 授權與世界書',[
