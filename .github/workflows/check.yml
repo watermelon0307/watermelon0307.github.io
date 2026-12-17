@@ -118,6 +118,7 @@ jobs:
           node tools/check/chat-quality.test.mjs
           node tools/check/sticker-names.test.mjs
           node tools/perf-test/runtime.test.mjs
+          node tools/perf-test/monitor.test.mjs
           node tools/check/cleanup.e2e.mjs
           OFFLINE_APPS=1 OFFLINE_NOTES=1 OFFLINE_SEND=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
           ROADMAP_EXHAUSTIVE=1 node tools/check/roadmap.e2e.mjs
@@ -128,6 +129,7 @@ jobs:
           node tools/perf-test/window-roots.e2e.mjs
           node tools/perf-test/window-cache.e2e.mjs
           node tools/perf-test/window-cost.e2e.mjs
+          node tools/perf-test/monitor.e2e.mjs
           node tools/perf-test/library-input.e2e.mjs
           node tools/perf-test/tab-swap.e2e.mjs
           node tools/perf-test/motion.e2e.mjs

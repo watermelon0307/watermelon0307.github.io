@@ -23032,26 +23032,29 @@ class LdA {
         console.error("[usage]", a);
       }
     };
-    return { name: A.name, model: A.model, vision: A.vision, tools: A.tools, stream: async (i, n, s) => {
+    const ywOut = { name: A.name, model: A.model, vision: A.vision, tools: A.tools, stream: async (i, n, s) => {
       let a = null;
       const r = { ...s, onUsage: (g) => {
         a = { input: (a?.input ?? 0) + g.input, output: (a?.output ?? 0) + g.output, cacheRead: (a?.cacheRead ?? 0) + (g.cacheRead ?? 0), cacheWrite: (a?.cacheWrite ?? 0) + (g.cacheWrite ?? 0) }, s?.onUsage?.(g);
       } };
+      const started = performance.now();
+      let ttft = null;
       try {
         let first = true;
-        const started = performance.now();
         const g = await A.stream(i, i.purpose === "chat" && n ? part => {
           if (first && part) {
             first = false;
-            globalThis.WarmthFluid?.note("ttft",performance.now()-started);
+            ttft = performance.now()-started;
+            globalThis.WarmthFluid?.note("ttft",ttft);
           }
           return n(part);
         } : n, r);
-        return t(i, a, g), g;
+        return ywModelSeen(ywOut, i, s, started, ttft, null), t(i, a, g), g;
       } catch (g) {
-        throw a && t(i, a, ""), g;
+        throw ywModelSeen(ywOut, i, s, started, ttft, g), a && t(i, a, ""), g;
       }
     } };
+    return ywOut;
   }
   quirks = { noStreamUsage: (A) => Object.hasOwn(this.db.getSetting(sv, {}), A), setNoStreamUsage: (A) => {
     const t = this.db.getSetting(sv, {});
@@ -41584,6 +41587,19 @@ function FxA(e, A) {
   return e.db.get("SELECT id FROM jobs WHERE id = ? AND status = 'pending' AND type = 'promise_checkin'", A) ? (e.db.run("UPDATE jobs SET status = 'cancelled' WHERE id = ?", A), true) : false;
 }
 const xxA = { proactive: 3 * 36e5, netizen_comment: 24 * 36e5, char_comment: 24 * 36e5, char_post: 6 * 36e5, call_timeout: 24 * 36e5, call_retry: 30 * 6e4, greeting: 2 * 36e5, promise_checkin: 26 * 36e5, care: 24 * 36e5 };
+// 效能監控中心（os/monitor-core.js）：只送固定分類與毫秒數。不含模型、服務商、內容或錯誤文字。監控出錯不可影響回覆與排程。
+function ywModelSeen(src, input, opts, started, ttft, error) {
+  try {
+    const monitor = globalThis.WarmthMonitor;
+    if (!monitor) return;
+    const official = src.ywSrc?.official === true;
+    const aborted = !!error && (error.name === "AbortError" || error.name === "APIUserAbortError" || input?.signal?.aborted === true || opts?.signal?.aborted === true);
+    monitor.model({ purpose: input?.purpose === "chat" ? "chat" : "task", ok: !error, ms: performance.now() - started, ttft, aborted, official, kind: error && !aborted ? ywErrOf(error, { official }).kind : "" });
+  } catch { /* 略過 */ }
+}
+function ywJobSeen(type, started, ok) {
+  try { globalThis.WarmthMonitor?.job(type, performance.now() - started, ok); } catch { /* 略過 */ }
+}
 class GxA {
   timer = null;
   busy = false;
@@ -41637,9 +41653,12 @@ class GxA {
           continue;
         }
         this.ctx.db.run("UPDATE jobs SET status = 'running' WHERE id = ?", n.id);
+        const ywJobAt = performance.now();
         try {
           await a(this.ctx, n, st(n.payload, {})), this.ctx.db.run("UPDATE jobs SET status = 'done', last_error = NULL WHERE id = ? AND status = 'running'", n.id);
+          ywJobSeen(n.type, ywJobAt, true);
         } catch (r) {
+          ywJobSeen(n.type, ywJobAt, false);
           const g = n.attempts + 1, I = g < 3;
           this.ctx.db.run("UPDATE jobs SET status = ?, attempts = ?, run_at = ?, last_error = ? WHERE id = ? AND status = 'running'", I ? "pending" : "failed", g, this.ctx.now().getTime() + Math.pow(2, g) * 6e4, String(r?.message ?? r).slice(0, 300), n.id), console.error(`[job ${n.type}]`, r?.message);
         }

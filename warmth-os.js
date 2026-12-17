@@ -23,7 +23,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["AI","Abyss","Academy","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Device","Dream","Eats","EternalNight","Favorites","Feedback","Flow","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","IconStudio","Identity","Ledger","LiarManor","Library","Link","MCP","Manor","Market","Memory","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Store","TaPhone","Theater","TimeLab","TrpgClub","Tycoon","Undercover","Voice","Wander","Watch","Weather","Werewolf","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  const PLAIN = new Set(["AI","Abyss","Academy","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Device","Dream","Eats","EternalNight","Favorites","Feedback","Flow","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","IconStudio","Identity","Ledger","LiarManor","Library","Link","MCP","Manor","Market","Memory","Monitor","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Store","TaPhone","Theater","TimeLab","TrpgClub","Tycoon","Undercover","Voice","Wander","Watch","Weather","Werewolf","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -41,7 +41,7 @@
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "錢包",
     Clock: "時鐘", Settings: "設定", Favorites: "收藏夾", Read: "一起看書", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
     Flow: "Flow Studio", StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "流光畫室", Feedback: "錯誤回報與建議", Account: "帳號與安全", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與裝置", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯", MCP: "萬物互聯",
-    Abyss: "開場",
+    Abyss: "開場", Monitor: "效能監控中心",
   };
   // 使用者自訂的 App 名稱（主畫面長按「重新命名」）：唯一來源是 Home 的 warmth.home.labels.v1，
   // Home 載入與改名時用 WarmthOS.setAppNames({頁面: 名稱}) 告訴外殼；視窗標題、最近使用、麵包屑都從 nameOf 拿。
@@ -2230,6 +2230,21 @@
     w.el.classList.add("pre");
     const controller = new AbortController();
     pendingTab = { target: w, controller };
+  // 效能監控中心（os/monitor-core.js）的「頁面切換」：從開始開窗，到這個視窗回報就緒、而且已經超過半透明為止。
+  // 跟 tools/perf-test/compare-reopens.mjs 的「可操作」同一個定義（不做點擊測試）。中途換到別的視窗、切到背景或超過 8 秒就不記。
+  function noteOpen(w, start, reused) {
+    const monitor = window.WarmthMonitor;
+    if (!monitor?.enabled) return;
+    const check = now => {
+      if (topW() !== w || document.hidden || now - start > 8000) return;
+      if (Number(getComputedStyle(w.el).opacity) <= .5) { requestAnimationFrame(check); return; }
+      const ms = Math.max(0, now - start);
+      monitor.observe("open", ms);
+      monitor.observe(reused ? "open-warm" : "open-new", ms);
+      monitor.trace("window.open", ms, { page: /^[A-Za-z]{1,20}$/.test(w.page) ? w.page : "App", reused });
+    };
+    waitReady(w, 8000).then(ok => { if (ok) requestAnimationFrame(check); });
+  }
     let accent, committed = false;
     try {
       if (!cached) layer.appendChild(w.el);
@@ -2240,6 +2255,7 @@
       const duration = cached || automatic ? fadeDuration : 220;
       accent = slashOn() && !reduced() && !lightMotion() && !cached ? slashFx("",1,duration,true) : null;
       showWin(w);
+    noteOpen(w, start, reused);
       // 快取的分頁可能排在原頁前面。交接期間也只讓一個視窗在最上層。
       old.el.classList.remove("top");
       old.el.style.zIndex = String(wins.length - 1);

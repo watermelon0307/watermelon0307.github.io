@@ -73,6 +73,12 @@
   function countRead(joined) { reads++; if (joined) merged++; }
   function note(metric,ms) {
     if (!Number.isFinite(ms) || ms < 0 || !/^(frame|longtask|ttft|api|db|inbox|roles|catalog|catalog-links|memories|social|queue|job|search-index|chat-render|stream|navigation|warm|save|input|send-visible)$/.test(metric)) return;
+    // The monitoring centre keeps the long-term distribution (os/monitor-core.js).
+    const monitor = window.WarmthMonitor;
+    if (monitor) {
+      monitor.observe(metric,ms);
+      if (metric === 'search-index') monitor.trace('search.index',ms);
+    }
     let data = samples.get(metric);
     if (!data) samples.set(metric, data = []);
     data.push(ms);
@@ -130,12 +136,15 @@
     if (ms<50 || typeof path!=='string' || !['GET','HEAD','POST','PUT','DELETE','PATCH'].includes(method)) return;
     const clean=path.slice(0,512).split('?',1)[0];
     const route=routes.find(([re])=>re.test(clean));
-    if (route) record('api',method+' /api/'+route[1],ms);
+    if (!route) return;
+    record('api',method+' /api/'+route[1],ms);
+    window.WarmthMonitor?.trace('api.local',ms,{route:method+' /api/'+route[1]});
   }
   const tasks=new Set(['group','embedding','memory','preload','angel','persona']);
   function taskTime(phase,tag,priority,ms) {
     if (!['queue','job'].includes(phase) || !Number.isInteger(priority) || priority<0 || priority>5) return;
     record(phase,'P'+priority+(tasks.has(tag)?' · '+tag:''),ms);
+    if (phase === 'job') window.WarmthMonitor?.trace('task.run',ms,{priority,tag:tasks.has(tag)?tag:'other'});
   }
   function observeInput(target) {
     let observer;

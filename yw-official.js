@@ -325,6 +325,7 @@
           var fallback = r.headers.get('x-warmth-fallback');
           if (fallback && (state.usage.cat === 'chat' || state.usage.cat === 'adv')) {
             state.usage.fallback = fallback;
+            try { if (window.WarmthMonitor) window.WarmthMonitor.fallback(); } catch (e) { /* 效能監控中心只記次數 */ }
             if (window.WarmthOS && window.WarmthOS.toast) window.WarmthOS.toast(fallback === 'basic' ? '這次進階模型無法使用，已切換為一般模型。' : '這次回覆使用備援模型。');
           }
           if (state.quota && state.usage.pack != null) state.quota.pack = state.usage.pack;

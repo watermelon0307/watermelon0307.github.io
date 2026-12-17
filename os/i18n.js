@@ -176,6 +176,8 @@
     'tone.ocean.d':       { 'zh-Hant': '霧的淺色，換成湖水藍', 'zh-Hans': '雾的浅色，换成湖水蓝', ja: '霧のライトを、湖のような青に', ko: '안개 라이트를 호수 같은 파랑으로', en: 'Mist, tinted a lake blue' },
     'tone.link.sub':      { 'zh-Hant': '使用中：{n}', 'zh-Hans': '使用中：{n}', ja: '使用中：{n}', ko: '사용 중: {n}', en: 'In use: {n}' },
     'fluid.title': {'zh-Hant': '性能與流暢度', 'zh-Hans': '性能与流畅度', 'ja': 'パフォーマンス', 'ko': '성능 및 부드러움', 'en': 'Performance & motion'},
+    'monitor.title': {'zh-Hant': '效能監控中心', 'zh-Hans': '性能监控中心', 'ja': 'パフォーマンスモニター', 'ko': '성능 모니터', 'en': 'Performance monitor'},
+    'monitor.hint': {'zh-Hant': '驗收目標、模型延遲、記憶體、背景任務與錯誤', 'zh-Hans': '验收目标、模型延迟、内存、后台任务与错误', 'ja': '目標・モデル遅延・メモリ・タスク・エラー', 'ko': '목표, 모델 지연, 메모리, 작업, 오류', 'en': 'Targets, model latency, memory, tasks and errors'},
     'fluid.hint': {'zh-Hant': '性能模式、目標幀率、即時診斷', 'zh-Hans': '性能模式、目标帧率、实时诊断', 'ja': 'モード・目標フレームレート・診断', 'ko': '모드, 목표 프레임 속도, 진단', 'en': 'Modes, frame targets and diagnostics'},
     'fluid.error': {'zh-Hant': '無法載入，請再試一次', 'zh-Hans': '无法加载，请重试', 'ja': '読み込めません。再試行してください', 'ko': '불러올 수 없습니다. 다시 시도하세요', 'en': 'Unable to load. Try again.'},
     'fluid.eco': {'zh-Hant': '省電', 'zh-Hans': '省电', 'ja': '省電力', 'ko': '절전', 'en': 'Battery'},

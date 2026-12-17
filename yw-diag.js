@@ -13,7 +13,7 @@
   var CHANNEL = 'beta';
   var KEY = 'warmth.diag.errors', list = [], pages = [];
   // 只保存內建頁面與固定分類。例外文字、網址及堆疊可能包含私人內容。
-  var knownPages = new Set('AI Abyss Academy Account Album Alts Amethyst Anima AppLab Arrival Atlas Avatar Beta Blocklist BoardClub BoardWorkshop Buddy Camera CardClub CatPanic ChessClub Clock Closet Components Connect Couple Create Creator Cycle Debate Device Diary Dream Eats EternalNight Favorites Feedback Forum Frames Gallery GameCreator Gashapon Group Guide HeartPanic Help Home IconStudio Identity Keyboard Ledger Letters LiarManor Library Link MCP Main Manor Market Me Memory Messages Moments Mood Music MyApp Mystery NeonCity NeonEntry Notes OST Paint Pay Percept Persona Pet PetMaker PhoneAgent Photos Proactive Read RoundTable Schedule Scripts Settings Shadow Shortcuts Sing SingLab Space Store Studio StudioPro TaPhone Theater TimeLab TrpgClub Tycoon Undercover Voice Wallet Wander Watch Weather Werewolf World WorldBook XiangqiClub'.split(' '));
+  var knownPages = new Set('AI Abyss Academy Account Album Alts Amethyst Anima AppLab Arrival Atlas Avatar Beta Blocklist BoardClub BoardWorkshop Buddy Camera CardClub CatPanic ChessClub Clock Closet Components Connect Couple Create Creator Cycle Debate Device Diary Dream Eats EternalNight Favorites Feedback Forum Frames Gallery GameCreator Gashapon Group Guide HeartPanic Help Home IconStudio Identity Keyboard Ledger Letters LiarManor Library Link MCP Main Manor Market Me Memory Messages Moments Monitor Mood Music MyApp Mystery NeonCity NeonEntry Notes OST Paint Pay Percept Persona Pet PetMaker PhoneAgent Photos Proactive Read RoundTable Schedule Scripts Settings Shadow Shortcuts Sing SingLab Space Store Studio StudioPro TaPhone Theater TimeLab TrpgClub Tycoon Undercover Voice Wallet Wander Watch Weather Werewolf World WorldBook XiangqiClub'.split(' '));
   function pageName(page) { return knownPages.has(page) ? page : ''; }
   function category(message) {
     if (typeof message !== 'string') return 'RuntimeError';
@@ -37,6 +37,7 @@
   function push(e) {
     if (!e || !e.m) return;
     var item = record({ t: Date.now(), m: e.m, s: e.s, l: e.l, p: e.p });
+    try { if (window.WarmthMonitor) window.WarmthMonitor.error(item.m); } catch (err) { /* 監控中心只收固定分類（os/monitor-core.js） */ }
     var last = list[list.length - 1];
     if (last && last.m === item.m && last.s === item.s && last.l === item.l && last.p === item.p && item.t - last.t < 3000) {
       last.n++;
