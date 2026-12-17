@@ -77,6 +77,19 @@ async function boot(expected) {
   }
   const ids=await page.evaluate(()=>[document.querySelector('meta[name="yw-build"]').content,window.offlineBundle]);
   assert.deepEqual(ids,[expected,expected],'文件與主程式必須來自同一版');
+  if(offline && process.env.OFFLINE_CLOUD==='1'){
+    const path='yw-cloud-save.js';
+    const digest=createHash('sha256').update(await readFile(resolve(expected===old?previous:root,path))).digest('hex');
+    const actual=await page.evaluate(async({expected,path})=>{
+      if(typeof window.YWCloud?.syncNow!=='function')return '';
+      const cached=await (await caches.open('yw-shell-'+expected)).match('/'+path);
+      if(!cached?.ok)return '';
+      const hash=await crypto.subtle.digest('SHA-256',await cached.arrayBuffer());
+      return [...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('');
+    },{expected,path});
+    assert.equal(actual,digest,'離線啟動使用的雲端存檔模組必須屬於同一版本');
+    (report.cloudDigests??={})[expected===old?'previous':'current']=actual;
+  }
 }
 async function openOfflineChat() {
   await page.evaluate(()=>WarmthOS.nav('Main.dc.html'));
@@ -441,6 +454,17 @@ try {
   await checkChat(old);
   pass('更新期間主程式 503，保留可離線開啟的舊版');
   await page.goto(base+'/check.html');
+  if(process.env.OFFLINE_CLOUD==='1'){
+    drop='yw-cloud-save.js';
+    const state=await update();
+    report.cloudInterrupted={state,previous:await shell(old)};
+    assert.equal(state,'redundant','雲端存檔模組缺檔不可啟用半套更新');
+    assert.deepEqual(report.cloudInterrupted.previous.missing,[]);
+    assert.equal((await shell(build)).files,0);
+    await checkChat(old);
+    pass('雲端存檔模組 503 後仍能離線打開舊版，驗證原程式內容和訊息');
+    await page.goto(base+'/check.html');
+  }
   if(applications){
     drop='os/proactive.js';
     const blocked=await update();

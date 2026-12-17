@@ -11,6 +11,26 @@ import {owner,other,withSaveDatabase} from './postgres-fixture.mjs';
 
 const metrics={commits:[],uploads:0,downloads:0,conflicts:0,errors:[],checks:[]};
 const blobs=new Map();
+const attachments=process.env.PROFILE_CONTENT==='1';
+const paths=['/data/uploads/fixture-a.bin','/data/uploads/fixture-b.bin'];
+const fixtureHashes=[41,42].map(n=>createHash('sha256').update(Buffer.alloc(65536,n)).digest('hex'));
+if(attachments)metrics.media={uploads:[0,0],downloads:[0,0],manifests:[]};
+async function putAttachment(device,index,value){
+  assert.equal(await device.page.evaluate(async({path,value})=>{
+    const bytes=new Uint8Array(65536).fill(value);
+    if(!await __yuwenLocal.put(path,bytes))return false;
+    __yuwenLocal.files.set(path,bytes);
+    return true;
+  },{path:paths[index],value}),true);
+}
+async function readAttachments(device,last){
+  const values=await device.page.evaluate(paths=>{
+    const files=paths.map(p=>__yuwenLocal.files.get(p));
+    return {independent:files[0]?.buffer!==files[1]?.buffer,
+      values:files.map(b=>b?.length===65536 && b.every(v=>v===b[0])?b[0]:null)};
+  },paths);
+  assert.deepEqual(values,{independent:true,values:[41,last]});
+}
 const names={
   warmth_save_list:[],warmth_save_usage:[],warmth_save_get:['scope'],
   warmth_save_history_list:['scope'],warmth_save_history_get:['id'],warmth_save_history_blobs:['scope'],
@@ -59,6 +79,11 @@ async function serve(route,client,admin,uid,actor){
     const rpc=path.split('/').at(-1);
     assert.ok(Object.hasOwn(names,rpc),'unexpected RPC '+rpc);
     const params=req.postDataJSON();
+    if(attachments && rpc==='warmth_save_get'){
+      // A concurrent edit can require a new confirmation. Each attempt gets
+      // a fresh manifest. Never count a second attempt as an alias.
+      metrics.media.manifests.push({actor,reads:[0,0]});
+    }
     const args=names[rpc].map(key=>params['p_'+key]);
     if(rpc.startsWith('warmth_save_commit')){
       const m=params.p_manifest;
@@ -122,6 +147,16 @@ async function serve(route,client,admin,uid,actor){
   const root=(download?'authenticated/':'')+name+'/';
   assert.ok(rel.startsWith(root+uid+'/'));
   const key=rel.slice(root.length);
+  if(attachments){
+    const i=fixtureHashes.indexOf(key.split('/').at(-1).replace(/\.gz$/,''));
+    if(i>=0){
+      metrics.media[download?'downloads':'uploads'][i]++;
+      if(download){
+        const attempt=metrics.media.manifests.findLast(m=>m.actor===actor);
+        assert.equal(++attempt.reads[i],1,'one read per content hash per restore attempt');
+      }
+    }
+  }
   if(download){
     const data=blobs.get(key);
     assert.ok(data,'missing blob');
@@ -280,6 +315,11 @@ await withSaveDatabase(async({admin,login,migration})=>{
     const m=await a.api('characters/'+cid+'/memories','POST',{kind:'event',content:'星期五整理圖書室',importance:4});
     assert.equal(m.characterId,cid);
     assert.equal((await a.read(m.id,cid)).memory.content,m.content);
+    if(attachments){
+      await putAttachment(a,0,41);
+      await putAttachment(a,1,41);
+      await readAttachments(a,41);
+    }
     const first=await a.sync();
     await a.pause();
     assert.equal(first.rev,1);
@@ -290,6 +330,13 @@ await withSaveDatabase(async({admin,login,migration})=>{
     assert.equal(sync.rev,1);
     await b.accept(1);
     await b.pause();
+    const coldReads=metrics.media?.downloads[0];
+    if(attachments){
+      await readAttachments(b,41);
+      assert.deepEqual(metrics.media.uploads,[1,0]);
+      assert.ok(coldReads>=1 && coldReads<=4);
+      assert.deepEqual(metrics.media.downloads,[coldReads,0]);
+    }
     const copy=(await b.read(m.id,cid)).memory;
     assert.equal(copy.content,m.content);
     pass('new browser profile restored the same memory ID from cloud');
@@ -299,6 +346,13 @@ await withSaveDatabase(async({admin,login,migration})=>{
     assert.equal((await a.sync()).rev,2);
     await a.pause();
     await b.pull(2);
+    if(attachments){
+      await readAttachments(b,41);
+      assert.deepEqual(metrics.media.uploads,[1,0]);
+      assert.deepEqual(metrics.media.downloads,[coldReads,0],'no attachment requests on a memory-only edit');
+      await putAttachment(b,1,42);
+      await readAttachments(b,42);
+    }
     const latest=await b.read(revised.id,cid);
     assert.equal(latest.memory.content,revised.content);
     assert.deepEqual(latest.previous.map(r=>[r.id,r.content]),[[m.id,m.content]]);
@@ -311,6 +365,14 @@ await withSaveDatabase(async({admin,login,migration})=>{
     assert.equal((await b.sync()).rev,3);
     await b.pause();
     await a.pull(3);
+    const changedReads=metrics.media?.downloads[1];
+    if(attachments){
+      await readAttachments(a,42);
+      assert.deepEqual(metrics.media.uploads,[1,1]);
+      assert.ok(changedReads>=1 && changedReads<=5);
+      assert.deepEqual(metrics.media.downloads,[coldReads,changedReads]);
+      pass('two paths survive IndexedDB reload, unchanged bytes are reused and only the altered file travels');
+    }
     for(const device of [a,b]){
       await device.read(revised.id,cid,404);
       await device.read(m.id,cid,404);
@@ -362,6 +424,13 @@ await withSaveDatabase(async({admin,login,migration})=>{
       assert.deepEqual(await profile.page.evaluate(()=>YWCharGone.pending()),['fixture-'+label]);
     }
     pass('local cleanup queues stayed on the original device across sync, restore and undo');
+    if(attachments){
+      await readAttachments(a,42);
+      await readAttachments(b,42);
+      assert.deepEqual(metrics.media.uploads,[1,1]);
+      assert.deepEqual(metrics.media.downloads,[coldReads,changedReads]);
+      pass('attachment copies stay separate across a concurrent edit, conflict resolution and undo');
+    }
     assert.deepEqual(metrics.errors,[]);
     console.log(metrics.checks.length,'scenarios passed');
     if(process.env.PROFILES_OUT)writeFileSync(process.env.PROFILES_OUT,JSON.stringify(metrics,null,2)+'\n');
