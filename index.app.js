@@ -45662,10 +45662,13 @@ function AsA(e) {
   for (const t of e.data.angel.clubs) e.db.get("SELECT id FROM angel_clubs WHERE id = ?", t.id) || e.db.run("INSERT INTO angel_clubs(id, data, joined, builtin, created_at) VALUES(?,?,0,1,?)", t.id, JSON.stringify({ name: t.name, desc: t.desc, emoji: t.emoji, color: t.color, members: t.members, tags: t.tags }), e.now().getTime());
 }
 function mg(e) {
+  // moved（K4b）：這個舊版社團已經搬到新版的哪個社團（yw-angel.js 的 v1Map；新版還沒載入就是 null）。舊版社團本身照舊
+  let mv = {};
+  try { mv = globalThis.YWAngel?.v1Map?.(e.db) ?? {}; } catch { mv = {}; }
   return AsA(e), e.db.all("SELECT * FROM angel_clubs ORDER BY joined DESC, created_at").map((A) => {
     const t = st(A.data, { name: "", desc: "", emoji: "✨", color: "#B9A6FF", members: [] }), l = e.db.get("SELECT author_type, content FROM angel_club_msgs WHERE club_id = ? ORDER BY created_at DESC LIMIT 1", A.id), i = l?.content ?? null;
     // residents：還在的虛構居民（刪掉的居民不算進人數）；lastSample：最後一句是以前沒有模型時補上的範本句（清單預覽標「範例」）
-    return { id: A.id, ...t, tags: t.tags ?? [], joined: !!A.joined, builtin: !!A.builtin, memberCount: t.members.length + (A.joined ? 1 : 0), posts: e.db.get("SELECT COUNT(*) n FROM posts WHERE club_id = ?", A.id)?.n ?? 0, last: i, lastSample: !!l && l.author_type === "netizen" && e.data.angel.templates.clubChat.includes(l.content), residents: t.members.filter((n) => Bs(e, n)) };
+    return { id: A.id, ...t, tags: t.tags ?? [], joined: !!A.joined, builtin: !!A.builtin, memberCount: t.members.length + (A.joined ? 1 : 0), posts: e.db.get("SELECT COUNT(*) n FROM posts WHERE club_id = ?", A.id)?.n ?? 0, last: i, lastSample: !!l && l.author_type === "netizen" && e.data.angel.templates.clubChat.includes(l.content), residents: t.members.filter((n) => Bs(e, n)), moved: mv[A.id] ?? null, more: mv[A.id] ? Math.max(0, (e.db.get("SELECT COUNT(*) n FROM angel_club_msgs WHERE club_id = ?", A.id)?.n ?? 0) - mv[A.id].msgs) : 0 };
   });
 }
 function Nq(e, A) {
@@ -47352,6 +47355,30 @@ function ywAnLife(e, id, since) {
   }
   return { ok: true, items, mood };
 }
+/* K4b（2026-12-17）：舊版 ANGEL.NET 1 的社團交給新版搬家用的資料。只讀 angel_clubs、angel_club_msgs、posts，不寫任何東西。
+   - 只有你加入的、或你自己建立的舊版社團可以搬（can）；內建又沒加入的不列（你在那裡沒有紀錄）。
+   - 每句帶原本的 id 和時間：新版用 id 算出固定的代號，再搬一次只補新的；居民的名字照舊版（Bs），以前補的範本句標 sample（新版標「範例」）。 */
+function ywV1Club(e, id) {
+  const r = e.db.get("SELECT * FROM angel_clubs WHERE id = ?", String(id || ""));
+  if (!r) return null;
+  const d = st(r.data, {}), tpl = new Set(e.data?.angel?.templates?.clubChat ?? []), can = !!r.joined || !r.builtin;
+  const msgs = e.db.all("SELECT id, author_type, author_id, content, created_at FROM angel_club_msgs WHERE club_id = ? ORDER BY created_at, id", r.id).map((m) => {
+    const me = m.author_type === "user";
+    return { id: String(m.id), type: me ? "user" : "netizen", who: me ? "" : String(m.author_id), name: me ? "" : Bs(e, m.author_id)?.name ?? "已經不在的居民", text: String(m.content ?? ""), at: Number(m.created_at), sample: !me && tpl.has(m.content) };
+  });
+  return { club: { id: r.id, name: String(d.name ?? ""), about: String(d.desc ?? ""), topic: Array.isArray(d.tags) && typeof d.tags[0] == "string" ? d.tags[0] : "", emoji: String(d.emoji ?? ""), at: Number(r.created_at), builtin: !!r.builtin, joined: !!r.joined, can, why: can ? "" : "你沒有加入這個內建社團，這裡沒有你的紀錄可以搬。可以先在舊版加入，或直接在新版建立社團。" }, msgs };
+}
+function ywV1List(e, moved) {
+  const rows = e.db.all("SELECT c.id, c.data, c.joined, c.builtin, c.created_at, (SELECT COUNT(*) FROM angel_club_msgs m WHERE m.club_id = c.id) n FROM angel_clubs c ORDER BY c.joined DESC, c.created_at");
+  const posts = (id) => {
+    try { return Number(e.db.get("SELECT COUNT(*) n FROM posts WHERE club_id = ?", id)?.n) || 0; } catch { return 0; }
+  };
+  const clubs = rows.filter((r) => r.joined || !r.builtin || moved[r.id]).map((r) => {
+    const d = st(r.data, {}), mv = moved[r.id] ?? null, n = Number(r.n) || 0;
+    return { id: r.id, name: String(d.name ?? ""), about: String(d.desc ?? ""), emoji: String(d.emoji ?? ""), joined: !!r.joined, builtin: !!r.builtin, msgs: n, posts: posts(r.id), moved: mv, more: mv ? Math.max(0, n - mv.msgs) : 0 };
+  });
+  return { clubs, hidden: rows.length - clubs.length };
+}
 function ywAnApp(e) {
   const A = e.ctx, t = new wU(), body = (c) => c.req.json().catch(() => ({}));
   const wrap = (fn) => async (c) => {
@@ -47428,6 +47455,14 @@ function ywAnApp(e) {
     const b = await body(c);
     return clubOut(c, D.db.tx(() => N.archiveClub(D, c.req.param("id"), b.on !== false)));
   }));
+  // 舊版社團搬到新版（K4b，yw-angel.js 的 importV1／undoV1／v1Map；資料怎麼放見那裡）：舊版的 angel_clubs、angel_club_msgs 只讀（ywV1Club），不改不刪。
+  // 清單（你加入或建立的舊版社團、搬到哪裡、舊版後來又多了幾則）、搬（按了才搬；再搬只補新的）、從新版社團頁移除帶入的紀錄（舊版不動）。
+  t.get("/api/an/v1clubs", wrap((c, N, D) => (N.migrate(D.db), c.json(ywV1List(A, N.v1Map(D.db))))));
+  t.post("/api/an/v1clubs/:id/import", wrap((c, N, D) => {
+    const src = ywV1Club(A, c.req.param("id"));
+    return src ? clubOut(c, D.db.tx(() => N.importV1(D, src))) : c.json({ error: "找不到這個舊版社團" }, 404);
+  }));
+  t.post("/api/an/community/:id/v1undo", wrap((c, N, D) => clubOut(c, D.db.tx(() => N.undoV1(D, c.req.param("id"))))));
   // 社團活動（K2，yw-angel.js 的 event／reschedule／rsvp）：讀一個活動（表態、改期版本）、改時間（帶你看到的 ver：落後的 409、同一個時間重送回 duplicate）、
   // 你的表態（yes／maybe／no）。發起活動走 POST /api/an/post（event＋community＋startsAt）。錯誤附 field 和現在的 ver，寫入都包在交易裡。
   const evOut = (c, r) => r == null ? c.json({ error: "找不到這個活動，可能已經取消了" }, 404) : r.error ? c.json({ error: r.error, field: r.field || "", ver: r.ver ?? null }, r.status || 400) : c.json(r);
@@ -57030,11 +57065,28 @@ function zOA() {
   const r = e.topics.length ? e.topics.map((I) => I.tag) : e.trendFallback, g = n ? n.people : e.people.filter((I) => I.kind !== "character");
   return o.jsxs(o.Fragment, { children: [o.jsx(Pl, { view: "explore", title: "探索話題", sub: i ? `搜尋：${i}` : "發現有趣的虛構居民與內容" }), o.jsxs("div", { className: "an-glass an-widget", style: { marginBottom: 14 }, children: [o.jsx("h3", { children: "話題索引" }), [.../* @__PURE__ */ new Set([...r, ...e.trendFallback])].slice(0, 8).map((I) => o.jsxs("button", { className: "an-soft an-small", style: { margin: 3 }, onClick: () => a(`/feed/explore?q=${encodeURIComponent(I)}`), children: ["#", I] }, I))] }), o.jsxs("div", { className: "an-glass an-widget", style: { marginBottom: 14 }, children: [o.jsxs("div", { className: "an-between", children: [o.jsx("h3", { children: "居民搜尋結果" }), o.jsx("button", { className: "an-soft", onClick: () => A({ title: "建立虛構居民", body: o.jsx(BG, {}) }), children: "＋ 建立居民" })] }), g.length ? g.map((I) => o.jsxs("div", { className: "an-item", children: [o.jsx(Oo, { who: { name: I.name, emoji: I.emoji, colors: I.colors, avatar: I.avatar } }), o.jsxs(fa, { to: `/feed/u/${I.id}`, className: "an-grow", style: { color: "inherit", textDecoration: "none" }, children: [o.jsx("b", { children: I.name }), o.jsx("div", { className: "an-muted", children: I.bio || `@${I.handle}` })] }), o.jsx(EoA, { p: I })] }, I.id)) : o.jsx("div", { className: "an-muted", children: "沒有符合的居民。" })] }), n ? n.posts.length ? n.posts.map((I) => o.jsx(BoA, { p: I, onChange: () => a(0) }, I.id)) : o.jsx("div", { className: "an-glass an-empty", children: "找不到相關貼文。" }) : o.jsx(mM, { query: "tab=all", empty: "還沒有貼文。" })] });
 }
+// K4b：舊版社團搬到新版。打開新版的那個社團：寫 sessionStorage「an:open」（7af 的深連結：ANGEL.NET 開機或回到前景時讀一次就清掉），
+// 再離開舊版畫面、打開 os/Angel.html（和 TA 的手機「在 ANGEL.NET 打開」同一套）
+function ywV1Open(id) {
+  try { sessionStorage.setItem("an:open", JSON.stringify({ community: id, t: Date.now() })); } catch { /* 寫不進去：至少打開 ANGEL.NET */ }
+  const W = window.WarmthOS;
+  if (!W) return;
+  W.leaveLegacy(), W.nav("Angel.html");
+  // ANGEL.NET 本來就在最上面（打開舊版前看的就是它）：nav 不會換頁、也不會發 wos:shown，叫它讀一次 an:open（讀過就清掉，重複叫無害）
+  for (const fr of document.querySelectorAll("iframe")) {
+    try { /\/Angel\.html$/.test(fr.contentWindow.location.pathname) && fr.contentDocument.dispatchEvent(new CustomEvent("wos:uncovered")); } catch { /* 別的來源的框：略過 */ }
+  }
+}
+function ywV1Row(r, toast, reload) {
+  if (!r.moved && r.builtin && !r.joined) return null;
+  const go = () => oA.post(`/api/an/v1clubs/${encodeURIComponent(r.id)}/import`).then((x) => (toast(x.duplicate ? "已經搬過了，舊版沒有新的訊息" : x.created ? `已搬到新版「${x.name}」：群聊紀錄 ${x.total} 則` : `已補上舊版後來的 ${x.added} 則訊息`), reload())).catch((I) => toast(I.message)), btn = { className: "an-soft", style: { minHeight: 44 } };
+  return o.jsxs("div", { className: "an-between an-v1", style: { marginTop: 10, gap: 8, flexWrap: "wrap" }, children: [r.moved ? o.jsxs("span", { className: "an-muted", style: { flex: "1 1 180px", lineHeight: 1.55 }, children: [o.jsx("span", { className: "an-tag", style: { marginRight: 6, fontSize: 11 }, children: "已搬到新版" }), `新版 ANGEL.NET 的「${r.moved.name}」${r.moved.archived ? "（已封存）" : ""}。這裡的舊版社團照樣能用${r.more ? `，之後又多了 ${r.more} 則訊息` : ""}。`] }) : o.jsx("span", { className: "an-muted", style: { flex: "1 1 180px", lineHeight: 1.55 }, children: "可以把名稱、介紹和群聊紀錄複製到新版 ANGEL.NET；舊版這裡不會被改動。" }), o.jsxs("span", { className: "an-flex", style: { gap: 8, flexWrap: "wrap" }, children: [r.moved && r.more > 0 && o.jsx("button", { ...btn, onClick: go, children: "補上新訊息" }), r.moved ? o.jsx("button", { ...btn, onClick: () => ywV1Open(r.moved.id), children: "在新版打開" }) : o.jsx("button", { ...btn, onClick: go, children: "搬到新版" })] })] });
+}
 function XOA() {
   const { home: e, who: A, reload: t, modal: i, toast: n } = Mn(), s = Ct(), a = (r) => {
     oA.post(`/api/angel/clubs/${r.id}/${r.joined ? "leave" : "join"}`).then(() => (n(r.joined ? "已退出社團" : "已加入社團"), t()));
   };
-  return o.jsxs(o.Fragment, { children: [o.jsx(Pl, { view: "groups", title: "興趣社團", sub: "建立與管理自己的虛擬興趣社群。" }), o.jsxs("div", { className: "an-between", style: { marginBottom: 14 }, children: [o.jsxs("span", { className: "an-muted", children: [e.clubs.length, " 個虛構社團"] }), o.jsx("button", { className: "an-primary", onClick: () => i({ title: "建立興趣社團", body: o.jsx($OA, {}) }), children: "＋ 建立社團" })] }), e.clubs.map((r) => o.jsxs("section", { className: "an-glass an-group", children: [o.jsxs("div", { className: "an-flex", children: [o.jsx("span", { className: "an-groupicon", style: { background: `linear-gradient(135deg, ${r.color}, #b7ecfc)` }, children: r.emoji }), o.jsxs("div", { className: "an-grow", children: [o.jsx("h3", { children: r.name }), o.jsx("p", { className: "an-muted", children: r.desc })] }), o.jsx("button", { className: "an-soft", onClick: () => a(r), children: r.joined ? "已加入" : "加入" })] }), o.jsxs("div", { className: "an-between", style: { marginTop: 12 }, children: [o.jsxs("div", { className: "an-members", children: [(r.residents ?? r.members).slice(0, 6).map((g) => o.jsx(Oo, { who: A("netizen", g), size: "sm" }, g)), o.jsxs("span", { className: "an-muted", children: [(r.residents ?? r.members).length, " 位虛構居民"] })] }), o.jsx("button", { className: "an-soft", disabled: !r.joined, onClick: () => s(`/feed/messages/${r.id}`), children: "開啟群聊" })] })] }, r.id))] });
+  return o.jsxs(o.Fragment, { children: [o.jsx(Pl, { view: "groups", title: "興趣社團", sub: "建立與管理自己的虛擬興趣社群。" }), o.jsxs("div", { className: "an-between", style: { marginBottom: 14 }, children: [o.jsxs("span", { className: "an-muted", children: [e.clubs.length, " 個虛構社團"] }), o.jsx("button", { className: "an-primary", onClick: () => i({ title: "建立興趣社團", body: o.jsx($OA, {}) }), children: "＋ 建立社團" })] }), e.clubs.map((r) => o.jsxs("section", { className: "an-glass an-group", children: [o.jsxs("div", { className: "an-flex", children: [o.jsx("span", { className: "an-groupicon", style: { background: `linear-gradient(135deg, ${r.color}, #b7ecfc)` }, children: r.emoji }), o.jsxs("div", { className: "an-grow", children: [o.jsx("h3", { children: r.name }), o.jsx("p", { className: "an-muted", children: r.desc })] }), o.jsx("button", { className: "an-soft", onClick: () => a(r), children: r.joined ? "已加入" : "加入" })] }), o.jsxs("div", { className: "an-between", style: { marginTop: 12 }, children: [o.jsxs("div", { className: "an-members", children: [(r.residents ?? r.members).slice(0, 6).map((g) => o.jsx(Oo, { who: A("netizen", g), size: "sm" }, g)), o.jsxs("span", { className: "an-muted", children: [(r.residents ?? r.members).length, " 位虛構居民"] })] }), o.jsx("button", { className: "an-soft", disabled: !r.joined, onClick: () => s(`/feed/messages/${r.id}`), children: "開啟群聊" })] }), ywV1Row(r, n, t)] }, r.id))] });
 }
 function $OA() {
   const { home: e, modal: A, toast: t, reload: i } = Mn(), [n, s] = M.useState([]), a = e.people.filter((r) => r.kind !== "character");
@@ -57087,7 +57139,7 @@ function eHA({ id: e }) {
       }
     }
   }, m = s ? s.name : a.name, note = s ? miss ?? hold : null;
-  return o.jsxs(o.Fragment, { children: [o.jsx(Pl, { view: "messages", title: m }), o.jsx(fa, { to: "/feed/messages", className: "an-soft", style: { display: "inline-block", marginBottom: 12, textDecoration: "none" }, children: "‹ 返回訊息" }), o.jsxs("section", { className: "an-glass", children: [o.jsxs("div", { className: "an-chatlog", ref: E, children: [r?.some((p) => p.src === "sample") && o.jsx("p", { className: "an-muted", style: { margin: 0, lineHeight: 1.6 }, children: "標「範例」的句子是舊版在沒有 AI 模型時自動補上的範本句，不是成員說的話。" }), r?.length === 0 && o.jsx("div", { className: "an-empty", children: "開始一個話題吧。" }), r?.map((p) => {
+  return o.jsxs(o.Fragment, { children: [o.jsx(Pl, { view: "messages", title: m }), o.jsx(fa, { to: "/feed/messages", className: "an-soft", style: { display: "inline-block", marginBottom: 12, textDecoration: "none" }, children: "‹ 返回訊息" }), s?.moved && o.jsxs("div", { className: "an-glass an-v1", role: "note", style: { marginBottom: 12, padding: "10px 14px", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 12px" }, children: [o.jsxs("span", { className: "an-muted", style: { flex: "1 1 200px", lineHeight: 1.55 }, children: [o.jsx("span", { className: "an-tag", style: { marginRight: 6, fontSize: 11 }, children: "已搬到新版" }), `群聊紀錄複製到了新版的「${s.moved.name}」。這裡照樣可以聊；之後的新訊息可以在「興趣社團」按「補上新訊息」帶過去。`] }), o.jsx("button", { type: "button", className: "an-soft", style: { minHeight: 44 }, onClick: () => ywV1Open(s.moved.id), children: "在新版打開" })] }), o.jsxs("section", { className: "an-glass", children: [o.jsxs("div", { className: "an-chatlog", ref: E, children: [r?.some((p) => p.src === "sample") && o.jsx("p", { className: "an-muted", style: { margin: 0, lineHeight: 1.6 }, children: "標「範例」的句子是舊版在沒有 AI 模型時自動補上的範本句，不是成員說的話。" }), r?.length === 0 && o.jsx("div", { className: "an-empty", children: "開始一個話題吧。" }), r?.map((p) => {
     const y = t(p.type, p.who), S = p.type === "user";
     return o.jsxs("div", { className: `an-chatline${S ? " mine" : ""}`, children: [o.jsxs("div", { className: "an-muted", children: [y.name, p.src && o.jsx("span", { className: "an-tag", style: { marginLeft: 6, fontSize: 11 }, children: p.src === "sample" ? "範例" : "AI 生成" })] }), o.jsx("div", { className: "an-bubble", children: p.text })] }, p.id);
   }), B && A.auto.sim && !(s && hold) && o.jsx("div", { className: "an-chatline", children: o.jsx("div", { className: "an-bubble", children: o.jsxs("span", { className: "an-typing", "aria-label": "對方正在輸入", children: [o.jsx("i", {}), o.jsx("i", {}), o.jsx("i", {})] }) }) })] }), note && o.jsxs("div", { className: "an-clubnote", role: "status", style: { margin: "0 15px 12px", padding: "10px 12px", border: "1px solid var(--an-line)", borderRadius: 12, background: "#a68be914", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 12px" }, children: [o.jsxs("div", { style: { flex: "1 1 200px", minWidth: 0 }, children: [o.jsx("b", { style: { display: "block", fontSize: 13 }, children: "成員暫時無法回應" }), o.jsx("span", { className: "an-muted", style: { display: "block", marginTop: 2, lineHeight: 1.55 }, children: note.text })] }), note.act && o.jsx("button", { type: "button", className: "an-soft", style: { minHeight: 44 }, onClick: () => go(note.act === "ai" ? "/me/ai" : "/feed/settings"), children: note.act === "ai" ? "設定 AI 模型" : "打開設定" })] }), o.jsxs("form", { className: "an-commentform", style: { padding: "0 15px 15px" }, onSubmit: (p) => {

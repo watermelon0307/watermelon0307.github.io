@@ -28,7 +28,7 @@
     return (all && !fresh ? Promise.resolve(all) : fetchAll()).then(function (l) { return l.filter(function (c) { return !c.archived; }); });
   };
   function tagsOf(c) {
-    return (c.mine ? '<span class="an-tag an-cl-tag">你建立的</span>' : c.genLabel ? '<span class="an-gen an-cl-gen">' + esc(c.genLabel) + '</span>' : '') +
+    return (c.v1 ? '<span class="an-tag an-cl-tag">從舊版帶入</span>' : c.mine ? '<span class="an-tag an-cl-tag">你建立的</span>' : c.genLabel ? '<span class="an-gen an-cl-gen">' + esc(c.genLabel) + '</span>' : '') +
       (c.joined && !c.mine ? '<span class="an-tag">已加入</span>' : '') + (c.archived ? '<span class="an-tag an-cl-arch">已封存</span>' : '');
   }
   function card(c) {
@@ -80,6 +80,7 @@
       : c.basis ? '<span class="an-gen">依資料整理</span>　' + esc('依據：' + c.basis.text + '。角色的設定改了，成員和依據會跟著變。') : '';
     var after = c.archived ? '' : '<div class="an-cl-thread"><p class="an-hint">' + esc(c.threadNote || '') + '</p>' +
       (c.mine && ais < 2 && AN.LIVE ? '<button type="button" class="an-btn ghost sm an-cl-b" data-op="invite">' + svg(PLUS) + '邀請角色</button>' : '') + '</div>';
+    if (c.v1 && AN.v1After) after = AN.v1After(c) + after;   // K4b：從舊版社團帶入的（下面 an-v1 那一段）
     var posts = c.posts.length ? AN.listHTML(c.posts) + AN.pageBtn('community', c.id, c, '載入更早的討論')
       : AN.empty('還沒有討論', c.archived ? '封存前沒有人在這裡發過文。' : c.joined ? '可以先開一串。' + (ais >= 2 ? '' : '邀請兩位以上的角色，TA 們也會在這裡開話題。') : '加入後就能在這裡發文。');
     return AN.page({
@@ -359,4 +360,82 @@
     paint();
   }
   AN.openClubEditor = openEditor;
+})();
+
+/* 舊版社團搬到新版（K4b）：「社群」分頁最下面列出你在舊版 ANGEL.NET 加入或建立的社團，按「搬到新版」才把名稱、介紹和群聊紀錄
+ * 複製成你的社團（POST /api/an/v1clubs/:id/import；yw-angel.js 的 importV1）。舊版社團一個字都不改，朋友圈的「舊版社團」照樣打得開。
+ * 搬過的寫「已搬到新版」＋「打開」；舊版之後又多了訊息就多一顆「補上新訊息」（只補新的，不重複）。
+ * 搬過來的社團頁多一張說明卡：從哪個舊版社團、幾則紀錄、看紀錄、「移除帶入的紀錄」（POST /api/an/community/:id/v1undo，舊版不動，之後可以再搬）。
+ * 舊版的成員是虛構居民：只帶入 TA 們說過的話（標「AI 生成」或「範例」），不會變成這裡的成員。 */
+(function () {
+  'use strict';
+  var AN = window.AN, esc = AN.esc, svg = AN.svg, IC = AN.IC;
+  var MOVE = '<path d="M5 12h12"/><path d="M13 7l5 5-5 5"/>', OLD = '<path d="M4 6.5h16v11H4z"/><path d="M4 10h16"/>';
+  function day(t) { var d = new Date(t); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate(); }
+  function refresh() { if (AN.loadComms) AN.loadComms(true).catch(function () { /* 發文框下次再讀 */ }); if (AN.S && AN.S.tab === 'comm' && AN.reload) AN.reload(true); }
+  function row(r) {
+    var mv = r.moved, sub = ['群聊 ' + r.msgs + ' 則', r.builtin ? '你加入的內建社團' : '你在舊版建立的'];
+    var why = mv ? '在新版是「' + mv.name + '」' + (mv.archived ? '（已封存）' : '') + '，搬了 ' + mv.msgs + ' 則' + (r.more ? '；舊版之後又多了 ' + r.more + ' 則' : '') + '。' : r.about;
+    var btns = mv ? (r.more ? '<button type="button" class="an-btn ghost sm an-cl-b" data-a="v1import" data-id="' + esc(r.id) + '">補上新訊息</button>' : '') +
+        '<button type="button" class="an-btn ghost sm an-cl-b" data-a="comm" data-id="' + esc(mv.id) + '">打開</button>'
+      : '<button type="button" class="an-btn sm an-cl-b" data-a="v1import" data-id="' + esc(r.id) + '">' + svg(MOVE) + '搬到新版</button>';
+    return '<div class="an-row col wrap an-v1-row" data-v1="' + esc(r.id) + '"><div style="display:flex;align-items:center;gap:12px;min-width:0">' + AN.av({ id: r.id, name: r.emoji || r.name }, 40) +
+      '<span class="an-rm"><b><span class="an-cl-nm">' + esc(r.name) + '</span>' + (mv ? '<span class="an-tag">已搬到新版</span>' : '') + '</b><small>' + esc(sub.join(' · ')) + '</small>' +
+      (why ? '<small class="an-cl-why">' + esc(why) + '</small>' : '') + (r.posts ? '<small>舊版廣場上這個社團的 ' + r.posts + ' 則動態不會搬，留在舊版。</small>' : '') + '</span></div>' +
+      (AN.LIVE ? '<div class="an-btns">' + btns + '</div>' : '') + '</div>';
+  }
+  function section(d) {
+    var list = d && d.clubs || [];
+    if (!list.length) return '';
+    var left = list.filter(function (r) { return !r.moved; }).length;
+    return '<div class="an-sec an-v1-head"><h2>舊版社團</h2><small>' + (left ? '還有 ' + left + ' 個沒搬' : '都搬過了') + '</small></div>' +
+      '<div class="an-card an-cl-intro an-v1-card"><p>搬到新版會把名稱、介紹和群聊紀錄（照原本的時間）複製成你的社團。舊版社團和它的紀錄都不會被改動，朋友圈的「舊版社團」照樣打得開。</p>' +
+      '<p class="an-hint">舊版的成員是虛構居民，不會變成新版的成員：只帶入 TA 們說過的話，標「AI 生成」或「範例」（以前沒有模型時補的範本句）。紀錄只有你看得到，不會交給模型。要有討論串，搬過來後再邀請你的角色。</p>' +
+      (AN.W && AN.W.openApp ? '<button type="button" class="an-btn ghost sm an-cl-b" data-a="v1old">' + svg(OLD) + '打開舊版社團</button>' : '') + '</div>' +
+      '<div class="an-rows an-v1-rows" style="margin-top:12px">' + list.map(row).join('') + '</div>';
+  }
+  var base = AN.renderComms;
+  AN.renderComms = function (el) {
+    var mine = AN.LIVE ? AN.api('/api/an/v1clubs').catch(function () { return null; }) : Promise.resolve(null);
+    return Promise.all([base.apply(this, arguments), mine]).then(function (x) {
+      var h = section(x[1]);
+      if (h) el.insertAdjacentHTML('beforeend', '<div class="an-v1">' + h + '</div>');   // el 是還沒換上的暫存 div（an-main.js 的 render）
+      return x[0];
+    });
+  };
+  AN.on('v1old', function () { if (AN.W && AN.W.openApp) AN.W.openApp('#/feed/clubs'); });
+  AN.on('v1import', function (el) {
+    var id = el.getAttribute('data-id');
+    if (!id || el.disabled) return;
+    el.disabled = true;
+    AN.api('/api/an/v1clubs/' + encodeURIComponent(id) + '/import', {}).then(function (r) {
+      AN.toast(r.duplicate ? '已經搬過了，舊版沒有新的訊息' : r.created ? '已搬到新版「' + r.name + '」：群聊紀錄 ' + r.total + ' 則' : '已補上舊版後來的 ' + r.added + ' 則訊息' + (r.revived ? '，紀錄串也放回來了' : ''));
+      if (r.left) setTimeout(function () { AN.toast('還有 ' + r.left + ' 則沒搬完：再按一次「補上新訊息」'); }, 2400);
+      refresh();
+      if (r.created) AN.openComm(r.id);
+    }).catch(function (e) { el.disabled = false; AN.toast('沒有搬：' + AN.why(e)); });
+  });
+  // 社團頁的說明卡（an-club.js 的 pageHTML 放在討論串說明的上面）
+  AN.v1After = function (c) {
+    var v = c.v1 || {};
+    if (v.gone) return '<div class="an-card an-cl-intro an-v1-card"><b>從舊版帶入</b><p class="an-hint">帶入的群聊紀錄已經移除了；社團留著，因為裡面有後來的貼文或活動。舊版社團還在，想要的話可以從「社群」分頁最下面再搬一次。</p></div>';
+    return '<div class="an-card an-cl-intro an-v1-card"><b>從舊版帶入</b><p>' + esc('從舊版社團「' + v.name + '」帶入' + (v.at ? '（' + day(v.at) + '）' : '') + '：群聊紀錄 ' + v.msgs + ' 則照原本的時間放在「討論」裡，只有你看得到，不會交給模型。') + '</p>' +
+      '<p class="an-hint">舊版的成員是虛構居民，只帶入了 TA 們說過的話，沒有成為這裡的成員。舊版社團沒有被改動，朋友圈的「舊版社團」照樣打得開。</p>' +
+      '<div class="an-btns">' + (v.post && !v.deleted ? '<button type="button" class="an-btn ghost sm an-cl-b" data-a="open" data-id="' + esc(v.post) + '">' + svg(IC.chat) + '看群聊紀錄</button>' : '') +
+      (AN.LIVE ? '<button type="button" class="an-btn ghost sm an-cl-b" data-a="v1undo" data-id="' + esc(c.id) + '" data-n="' + (v.msgs || 0) + '" data-later="' + (v.later || 0) + '">移除帶入的紀錄</button>' : '') + '</div></div>';
+  };
+  AN.on('v1undo', function (el) {
+    var id = el.getAttribute('data-id'), n = +el.getAttribute('data-n') || 0, later = +el.getAttribute('data-later') || 0;
+    if (!id || el.disabled) return;
+    AN.confirm('移除從舊版帶入的紀錄？', '會刪掉新版這裡的群聊紀錄（' + n + ' 則）' + (later ? '，連同你後來在那串留的 ' + later + ' 則留言' : '') + '。社團裡沒有後來的貼文或活動時，這個社團也一起拿掉。舊版社團和它的紀錄不會被動，之後可以再搬一次。', '移除', true).then(function (ok) {
+      if (!ok) return;
+      el.disabled = true;
+      AN.api('/api/an/community/' + encodeURIComponent(id) + '/v1undo', {}).then(function (r) {
+        AN.toast(r.kept ? '已移除帶入的紀錄；社團留著（裡面有後來的貼文或活動）' : '已移除帶入的紀錄和這個社團；舊版社團還在');
+        if (!r.kept && el.isConnected) { if (el.closest('#anaside')) AN.closeAside(); else AN.closeSheet(); }   // 社團不在了：關掉這一頁
+        refresh();
+        if (r.kept) AN.openComm(id);
+      }).catch(function (e) { el.disabled = false; AN.toast('沒有移除：' + AN.why(e)); });
+    });
+  });
 })();
