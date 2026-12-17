@@ -101,6 +101,21 @@ node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新
 外部網址一律擋掉，結果不受網路影響；所以登入、雲端存檔、付款這些要連後端的功能不在這裡檢查。
 用的是 Chromium，不是 iPhone／iPad 的 Safari：Safari 特有的問題（捲動、輸入框放大、安全區域）這裡測不到。
 
+## V1.5.13 工作空間存檔與隱私
+
+請在專案根目錄執行。瀏覽器驗收使用 Playwright 和 Chromium，僅開啟本機測試站。`profiles.e2e.mjs` 另需本機 PostgreSQL 工具和 `pg`，可用 `PG_BIN` 和 `PG_MODULE` 指定位置，使用測試程式建立的臨時資料庫。
+
+```sh
+node tools/cloud-save-test/cloud-save.test.mjs
+node tools/check/workspace-save.e2e.mjs
+node tools/perf-test/workspace.e2e.mjs
+PROFILE_CONTENT=1 node tools/cloud-save-test/profiles.e2e.mjs
+OFFLINE_WORKSPACE=1 OFFLINE_APPS=1 OFFLINE_CLOUD=1 node tools/check/offline-upgrade.e2e.mjs
+```
+
+- 兩個分頁使用同一個儲存區，模擬寫入失敗、未支援的存檔格式、隨手記衝突，以及從上一頁快取回來時已切換帳號。
+- 兩個隔離的使用者環境各有不同的隨手記、排版和故障備份。逐份解壓縮送往本機模擬儲存服務的檔案，核對兩邊的釘選和實際資料，涵蓋還原、競爭寫入和撤銷。
+
 ## V1.5.12 工作空間換版與背景預載
 
 使用 Node.js 22.13 以上、Playwright 和 Chromium。從專案根目錄執行，全部請求使用本機測試伺服器。

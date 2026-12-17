@@ -1030,9 +1030,9 @@ N8。只改 `yw-angel.js`（引擎）和 `tools/device-test/angel.test.js`；另
   - **編排區塊**（右上角）：每一塊可以收起來，收起來的不讀資料。存在 `layout.hidden`。
   - **還沒登入**時最上面寫一句：釘選和隨手記先存在這台裝置。單獨打開這一頁（沒有外殼）時，要後端的那幾塊寫「要從餘溫主畫面打開」，本機的那幾塊照常。
 - **這一頁自己的資料**：`localStorage warmth.workspace.v1`＝`{v:1, pins:[{type:'note'|'todo', ref, at}], scratch, layout:{hidden:[]}, updatedAt}`。
-  - `yw-idn.js` 依身分分開（小號是 `idn:<id>:warmth.workspace.v1`），照常雲端同步。
-  - 每次寫都先重讀再改，別的分頁改過的不會被蓋掉；不認得的欄位原樣留著。
-  - 讀不懂的整份另存 `warmth.workspace.v1.bak`（只存一次），然後從空的開始，畫面上照實說。
+  - `yw-idn.js` 依身分分開（小號是 `idn:<id>:warmth.workspace.v1`）。從 V1.5.13 起，`yw-cloud-save.js` 對工作空間只同步釘選。最後一項取消時記 `pinsCleared: true`，讓接收端能分辨主動清空和新裝置的空白排版。
+  - 每次寫都重讀原文，保留陌生欄位。沒有輸入的分頁離開不寫。另一分頁已更動同一份隨手記時保留兩邊內容，未存的文字只在同一分頁 `sessionStorage warmth.workspace.v1.draft` 暫存，清空衝突欄位可讀回本機存檔。
+  - 無法解析的原文先寫進 `warmth.workspace.v1.bak`。只有備份能逐字讀回才允許重新寫入。已存在其他備份、讀取失敗、格式異常或版本不支援時保留原檔。這些本機備份不加入雲端。
   - 所有存取都包 try/catch，空間不夠時說「沒有存起來」。
   - 換帳號時整頁作廢，寫「帳號已切換」。
   - 外殼的布局範本 `warmth.local.workspace.*` 完全不動。
