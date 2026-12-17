@@ -337,13 +337,14 @@ async function checkStories(page, fr) {
   ok(story && story.expiresAt - story.createdAt === 86400000 && story.images[0]?.preset === 'sky', '舊排程從實際發布起算 24 小時，並保留選取的相片');
   const feed = (await api(page, '/api/angel/posts?q=' + encodeURIComponent(text))).body;
   ok(!feed.some(item => item.content === text), '限動不會另存為一般貼文');
-  await fr.getByRole('button', { name: 'ANGEL.NET 動態廣場' }).click();
+  // 朋友圈的 ANGEL.NET 按鈕 12/17 起打開新版（os/Angel.html，見 checkAngelEntry）；舊版廣場還在，這裡直接打開舊版看限動副本
+  await fr.evaluate(() => WOS.openApp('#/feed'));
   const onboarding = page.getByRole('button', { name: /跳過教學/ });
   if (await onboarding.isVisible()) await onboarding.click();
   const ownRing = page.locator('.an-stories .an-story.has').first();
   await ownRing.click({ timeout: 10000 });
   await page.getByText('自己發布 · 24 小時後消失', { exact: true }).waitFor();
-  ok(await page.getByRole('img', { name: '清晨天色' }).isVisible() && await page.getByText(text, { exact: true }).isVisible(), '從朋友圈進入 ANGEL.NET 廣場可查看自己的限時文字與相片');
+  ok(await page.getByRole('img', { name: '清晨天色' }).isVisible() && await page.getByText(text, { exact: true }).isVisible(), '舊版 ANGEL.NET 廣場仍可查看自己的限時文字與相片');
   await page.getByRole('button', { name: '回到 WARMTH OS 桌面' }).click();
   const id = await fr.evaluate(text => WOS.instance().state.data.posts.find(item => item.text === text).id, text);
   await fr.evaluate(id => WOS.instance().setState({ sheet: 'menu', arg: id }), id);
@@ -495,6 +496,124 @@ async function checkAngelReset(page) {
   ok(all.authors === 'character' && all.stories === 'character' && all.comments === 2 && all.sim, '確認全部重置後，角色貼文、收藏、限動及兩種作者的留言仍在', all);
 }
 
+// K4a（2026-12-17）：朋友圈標題下的「ANGEL.NET 動態廣場」打開新版（os/Angel.html）；旁邊小一號的「舊版社團」打開舊版社團（#/feed/clubs），
+// 搬家（K4b）前原本的社團還找得到。舊版社團沒有 AI 模型時，成員不會拿範本句冒充：送出後只多你的話，畫面照實說原因、附「設定 AI 模型」。
+async function checkAngelEntry(page) {
+  const back = page.getByRole('button', { name: '回到 WARMTH OS 桌面' });
+  if (await back.isVisible()) await back.click();
+  await page.evaluate(() => YWVecMemApp.db.setSetting('angel:sim', true));   // 預設值：居民自動回覆開著
+  let fr = await moments(page);
+  const angel = fr.getByRole('button', { name: 'ANGEL.NET 動態廣場' }), clubs = fr.getByRole('button', { name: '舊版社團' });
+  ok(await angel.isVisible() && await clubs.isVisible(), '朋友圈標題下有 ANGEL.NET 和小一號的「舊版社團」');
+  const geo = await fr.evaluate(() => {
+    // 可按範圍＝按鈕本身＋.yw-hit 的 ::after 延伸
+    const hit = (el) => { const r = el.getBoundingClientRect(), a = getComputedStyle(el, '::after'), n = (v) => parseFloat(v) || 0;
+      return { l: r.left + n(a.left), t: r.top + n(a.top), r: r.right - n(a.right), b: r.bottom - n(a.bottom), w: r.width, h: r.height }; };
+    const [x, y] = [...document.querySelectorAll('.ango button')].map(hit);
+    return { x, y, sw: document.documentElement.scrollWidth, feed: document.getElementById('mfeed').scrollWidth, w: innerWidth };
+  });
+  const { x, y } = geo;
+  ok(x && y && x.r - x.l >= 44 && x.b - x.t >= 44 && y.r - y.l >= 44 && y.b - y.t >= 44, '兩個入口的可按範圍都至少 44×44', geo);
+  ok(x && y && (x.r <= y.l || y.r <= x.l || x.b <= y.t || y.b <= x.t), '兩個入口的可按範圍不重疊', geo);
+  ok(x && y && y.w * y.h < x.w * x.h, '「舊版社團」比 ANGEL.NET 小一號', geo);
+  ok(geo.sw <= geo.w && geo.feed <= geo.w, '手機寬度沒有橫向捲動', geo);
+  await shot(page, 'angel-entry');
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await sleep(700);
+  const pad = await fr.evaluate(() => { const [a, b] = [...document.querySelectorAll('.ango button')].map((el) => el.getBoundingClientRect());
+    return { row: !!a && !!b && Math.abs((a.top + a.bottom) - (b.top + b.bottom)) < 4, sw: document.documentElement.scrollWidth, w: innerWidth }; });
+  ok(pad.row && pad.sw <= pad.w, 'iPad 寬度：兩個入口在同一排、沒有橫向捲動', pad);
+  await shot(page, 'angel-entry-ipad');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sleep(500);
+
+  await angel.click();
+  let an = null;
+  for (let i = 0; i < 100 && !an; i++) { an = frameOf(page, 'Angel.html'); if (!an) await sleep(100); }
+  const hash = await page.evaluate(() => [location.hash, document.documentElement.classList.contains('wos-legacy')]);
+  ok(!!an && !/^#\/feed/.test(hash[0]) && !hash[1], '「ANGEL.NET 動態廣場」打開新版（os/Angel.html），不是舊版廣場', hash);
+  if (an) { await an.waitForLoadState('domcontentloaded'); await sleep(1800); }
+  await shot(page, 'angel-new');
+
+  await home(page);
+  fr = await moments(page);
+  await fr.getByRole('button', { name: '舊版社團' }).click();
+  const opened = await page.waitForFunction(() => location.hash === '#/feed/clubs' && document.documentElement.classList.contains('wos-legacy'), null, { timeout: 10000 }).then(() => true, () => false);
+  ok(opened, '「舊版社團」打開舊版社團清單（#/feed/clubs）', await page.evaluate(() => location.hash));
+  const onboarding = page.getByRole('button', { name: /跳過教學/ });
+  await onboarding.waitFor({ timeout: 2500 }).then(() => onboarding.click(), () => {});
+  await page.locator('section.an-group').first().waitFor();
+  const counts = await page.locator('section.an-group .an-members').allInnerTexts();
+  ok(counts.length > 0 && counts.every((s) => /\d+ 位虛構居民/.test(s) && !/位 AI/.test(s)), '社團成員數照實標成「N 位虛構居民」，不叫 AI', counts);
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '舊版社團清單在手機上沒有橫向捲動');
+  await shot(page, 'legacy-clubs');
+
+  const card = page.locator('section.an-group').first(), name = (await card.locator('h3').innerText()).trim();
+  const join = card.getByRole('button', { name: '加入', exact: true });
+  if (await join.isVisible()) await join.click();
+  const mine = page.locator('section.an-group').filter({ has: page.locator('h3', { hasText: name }) });
+  await mine.getByRole('button', { name: '已加入', exact: true }).waitFor();
+  await mine.getByRole('button', { name: '開啟群聊' }).click();
+  await page.waitForFunction(() => /^#\/feed\/messages\/[^/?#]+$/.test(location.hash));
+  const clubId = await page.evaluate(() => decodeURIComponent(location.hash.split('/').pop()));
+  const note = page.locator('.an-clubnote');
+  await note.waitFor({ timeout: 10000 });
+  ok(/成員暫時無法回應/.test(await note.innerText()) && /還沒有設定 AI 模型/.test(await note.innerText()), '沒有 AI 模型：打開群聊就照實說成員暫時無法回應', await note.innerText());
+  const before = (await api(page, '/api/angel/clubs/' + encodeURIComponent(clubId))).body.chat;
+  const said = '大家晚安，今天過得如何？';
+  await page.getByRole('textbox', { name: '訊息內容' }).fill(said);
+  await page.getByRole('button', { name: '送出' }).click();
+  await page.locator('.an-chatline.mine').filter({ hasText: said }).last().waitFor();
+  await sleep(1200);
+  const after = (await api(page, '/api/angel/clubs/' + encodeURIComponent(clubId))).body.chat;
+  const added = after.slice(before.length);
+  ok(added.length === 1 && added[0].authorType === 'user' && added[0].content === said, '送出後群聊只多了你的話，成員沒有用範本句接話', added);
+  ok(await page.locator('.an-chatline:not(.mine)').count() === before.filter((m) => m.authorType !== 'user').length, '畫面上也沒有多出成員的話');
+  ok(await note.isVisible() && /成員暫時無法回應/.test(await note.innerText()), '送出後照實說原因', await note.innerText());
+  const res = await api(page, '/api/angel/clubs/' + encodeURIComponent(clubId) + '/chat', { body: { text: '再說一句' } });
+  ok(res.status === 200 && res.body.notice && res.body.notice.why === 'model' && res.body.notice.act === 'ai' && !res.body.chat.some((m) => m.authorType === 'netizen' && m.at > Date.now() - 60000), '後端回傳 notice（沒有模型），沒有寫成員的話', res.body && res.body.notice);
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '群聊頁在手機上沒有橫向捲動');
+  await shot(page, 'legacy-club-chat');
+
+  // 以前沒有模型時寫進去的範本句：不刪，群聊裡標「範例」，訊息中心的預覽也標「範例」
+  const sample = await page.evaluate(async (id) => { const tpl = '我先來報到！', who = (await (await fetch('/api/angel/clubs/' + encodeURIComponent(id))).json()).club.members[0];
+    YWVecMemApp.db.run('INSERT INTO angel_club_msgs(id, club_id, author_type, author_id, content, created_at) VALUES(?,?,?,?,?,?)', 'cmsg_e2e_sample', id, 'netizen', who, tpl, Date.now() + 1000); return tpl; }, clubId);
+  ok((await api(page, '/api/angel/clubs/' + encodeURIComponent(clubId))).body.chat.some((m) => m.content === sample && m.src === 'sample'), '後端把以前的範本句標成 sample');
+  await page.getByRole('link', { name: /返回訊息/ }).click();
+  const row = page.locator('a.an-trend').filter({ hasText: name });
+  await row.waitFor({ timeout: 10000 });
+  ok((await row.innerText()).includes(said), '送出後訊息中心的群聊預覽換成你剛說的話', await row.innerText());
+  // 重新從朋友圈進舊版社團（重新讀取社團清單），再到訊息中心看預覽
+  await page.getByRole('button', { name: '回到 WARMTH OS 桌面' }).click();
+  await home(page);
+  await (await moments(page)).getByRole('button', { name: '舊版社團' }).click();
+  await page.waitForFunction(() => location.hash === '#/feed/clubs');
+  await page.locator('nav').getByRole('link', { name: '訊息', exact: true }).first().click();
+  await row.waitFor({ timeout: 10000 });
+  ok(/範例\s*我先來報到！/.test(await row.innerText()), '訊息中心的群聊預覽標「範例」', await row.innerText());
+  await shot(page, 'legacy-messages');
+  await row.click();
+  const old = page.locator('.an-chatline').filter({ hasText: sample });
+  await old.waitFor({ timeout: 10000 });
+  ok((await old.locator('.an-tag').innerText().catch(() => '')) === '範例', '群聊裡以前的範本句標「範例」，不當成成員的話');
+  await note.waitFor({ timeout: 10000 });
+  await shot(page, 'legacy-club-sample');
+
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await sleep(900);
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && await note.isVisible(), 'iPad 寬度：群聊頁的原因照樣顯示、沒有橫向捲動');
+  await shot(page, 'legacy-club-chat-ipad');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sleep(600);
+
+  await note.getByRole('button', { name: '設定 AI 模型' }).click();
+  let ai = null;
+  for (let i = 0; i < 100 && !ai; i++) { ai = frameOf(page, 'AI.html'); if (!ai) await sleep(100); }
+  ok(!!ai, '「設定 AI 模型」帶到 AI 設定（os/AI.html）');
+  await sleep(1200);
+  await shot(page, 'legacy-club-ai');
+}
+
 async function run() {
   console.log('\n朋友圈：好友換成 App 裡真的角色、刪掉的角色各處一起清');
   const { p, errs } = await open();
@@ -529,6 +648,11 @@ async function run() {
   if (process.argv.includes('--expiry')) {
     await checkStoryExpiry(await moments(p));
     ok(!errs.length, '限動到期流程沒有頁面錯誤', errs);
+    return;
+  }
+  if (process.argv.includes('--angel')) {
+    await checkAngelEntry(p);
+    ok(!errs.length, 'ANGEL.NET 入口與舊版社團沒有頁面錯誤', errs);
     return;
   }
   if (process.argv.includes('--stories')) {
@@ -707,6 +831,7 @@ async function run() {
   await checkAngelReset(p);
   await checkLegacyMirrors(p);
   await checkFeedRetention(p);
+  await checkAngelEntry(p);
   const bad = errs.filter((e) => !/ResizeObserver|\.invalid|net::|Failed to fetch/.test(e));
   ok(!bad.length, '過程中沒有程式錯誤', bad);
 }

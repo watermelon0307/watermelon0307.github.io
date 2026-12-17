@@ -53,6 +53,8 @@ jobs:
           node-version: 22
       - name: 角色戀愛路線不設年齡限制（防止改回）
         run: node tools/char-test/romance-age.test.mjs
+      - name: 角色生命檔案：人生時間軸來回不重複、只讀的生命檔案、誰寫的標記、成長紀錄、重置關係
+        run: node tools/lifefile-test/life-api.test.mjs
       - name: 感知（她的生活有動靜才叫醒 TA）：判斷層與叫醒工作
         run: |
           node tools/percept-test/percept.test.mjs
@@ -80,13 +82,14 @@ jobs:
           node tools/relay-test/stream-reader.test.mjs
           node tools/relay-test/response-body.test.mjs
           node tools/relay-test/websearch.test.mjs
-          node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy tools websearch
+          node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy tools websearch angel taphone
+          node tools/device-test/run.js legacy-clubs
           node tools/check/offline.test.mjs
-          node tools/check/offline-fresh.test.mjs
           node tools/check/chat-thread.test.mjs
           node tools/check/chat-live.test.mjs
           node tools/check/offline-install.test.mjs
           node tools/check/diagnostics.test.mjs
+          node tools/check/dream-store.test.mjs
       - name: 核對 V1.5 歷史量測資料
         run: node tools/perf-test/verify-v15.mjs
       - name: 安裝 Playwright（Chromium）
@@ -142,6 +145,10 @@ jobs:
           node tools/perf-test/shell-guards.e2e.mjs
           node tools/perf-test/prewarm.e2e.mjs
           node tools/perf-test/monitor.e2e.mjs
+          node tools/perf-test/home-widgets.e2e.mjs
+          node tools/perf-test/home-clock.e2e.mjs
+          node tools/perf-test/mood.e2e.mjs
+          node tools/perf-test/state-history.e2e.mjs
           node tools/perf-test/library-input.e2e.mjs
           node tools/perf-test/tab-swap.e2e.mjs
           node tools/perf-test/motion.e2e.mjs
@@ -166,6 +173,7 @@ jobs:
           node tools/perf-test/album-index.e2e.mjs
           ALBUM_LINK=1 node tools/perf-test/album-privacy.e2e.mjs
           PERF_ONLY=stream PERF_CPU=1 node tools/perf-test/perf.mjs
+          PERF_ONLY=angel node tools/perf-test/perf.mjs
           ROOM_CASE=scroll node tools/perf-test/chat-recovery.e2e.mjs
           ROOM_CASE=panels node tools/perf-test/chat-recovery.e2e.mjs
           ROOM_CASE=delivery node tools/perf-test/chat-recovery.e2e.mjs
@@ -202,6 +210,18 @@ jobs:
           node tools/chat-time-test/time.e2e.mjs
       - name: 朋友圈可見性與發布草稿
         run: node tools/moments-test/moments.e2e.mjs
+      - name: 語音效果、唱歌、音樂與一起聽（不放冒名台詞、每句標 AI 生成、沒設定 AI 照實說）
+        run: node tools/voice-music-test/voice-music.e2e.mjs
+      - name: 角色生命檔案：建立與設定的人生時間軸、只讀的生命檔案、重置關係（手機與 iPad）
+        run: node tools/lifefile-test/life.e2e.mjs
+      - name: 角色生命檔案頁：五個分頁、出處標記、經歷往下載入、這不像 TA、沒聊過的空狀態、AI 整理時間軸草稿、三個入口（手機與 iPad）
+        run: node tools/lifefile-test/lifefile.e2e.mjs
+      - name: TA 的手機：不顯示範本、標示來源、重試、相冊、行事曆、動態、音樂收藏
+        run: node tools/char-test/ta-phone.e2e.mjs
+      - name: 夢境：超過上限不刪、匯出與封存、分級先組裝、「■ 停」真的中止、回到夢裡留著小記（手機與 iPad）
+        run: node tools/check/dream.e2e.mjs
+      - name: 一起看書：選一位角色一起看、「聊這段」把段落帶進那位的聊天（read_*）、沒有模型不編回覆、watch_* 照舊（手機與 iPad）
+        run: node tools/perf-test/read-together.e2e.mjs
       - name: 角色庫全名、別名、作品與手機搜尋
         run: |
           node tools/hub-test/engine.test.mjs

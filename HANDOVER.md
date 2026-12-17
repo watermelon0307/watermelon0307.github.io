@@ -112,6 +112,15 @@ Claude-Session: https://claude.ai/code/session_01QUyfci2jqEksn3sxPyjBcp
 
 **`WarmthClock3D` API：** `mount(wrapEl)`、`theme(id)`、`time(date, minutesFloat, quiet)`、`tilt(xDeg, yDeg)`、`show(bool)`、`themes`。
 
+**鬧鐘存檔與背景響鈴（2026-12-17）：**
+
+- 鬧鐘清單一開始是空的（拿掉三個示範鬧鐘 07:30 起床／12:10 午餐／23:00 晚安），空狀態「還沒有鬧鐘」＋「新增鬧鐘」按鈕；清單下方照實說：餘溫要開在畫面上才響得出來（鎖屏、切到別的 App、關掉時不會響）。
+- 新增、編輯、刪除、開關、「1 分鐘後響」「小睡 20 分」、稍後提醒都存在 `localStorage warmth.clock.alarms.v1`（`{v:1, seq, list:[{id,h,m,label,rep,who,snd,snz,on,at,tmp?,src?}], fired:{id:那一次的時間}}`）。依身分隔離（`yw-idn.js` 自動加前綴），會進雲端存檔。最多 50 個，滿了照實說；讀不懂的舊資料先另存 `warmth.clock.alarms.v1.bak` 再寫。存取都在外殼 `os/phone-agent.js` 的 `YWPhoneAgent.clock`（`list/add/update/remove/snooze/claim/front/beat/on/taSet/taCancel`）；`os/Clock.dc.html` 只呼叫它，單獨打開時鐘頁（預覽）時不存、畫面上會說。
+- 響鈴：外殼的 `alarmTick`（每 15 秒＋每分鐘開頭）和時鐘 App（每秒）都用 `claimDue()` 拿「現在該響的那一個」，拿走就記進 `fired`，所以同一次只響一次（重新整理、兩邊同時在跑也一樣）。時鐘 App 開在畫面最上面時由它響（每秒 `beat`，外殼 4 秒內看到心跳就不搶；計時器「時間到」畫面開著時不打心跳，鬧鐘改由外殼響）；其他時候外殼跳「你設的鬧鐘」小卡（重複日、標籤、鈴聲照你在時鐘選的，`YWRing` 的 marimba／nocturne／harp／heartbeat）。`at`＝開啟或改時間的那一刻，之前那一分不補響。晚 5 分鐘內還會響；更晚的就說「HH:MM 的鬧鐘沒響：那時餘溫不在畫面上」，只響一次的順便關掉（留在清單）。鬧鐘照舊不管勿擾時段（跟 TA 設的一樣 `bypassDnd`）。
+- TA 設的鬧鐘（`yw_phone_v1` 的 `S.alarms`，裝置本機）照舊列在時鐘裡，標「某某 幫你設的 · 今天」、TA 名字的頭像字，不寫進 `warmth.clock.alarms.v1`；在時鐘裡關掉／刪掉是真的關掉（`off`）／取消。不能改時間。
+- 測試：`node tools/perf-test/home-clock.e2e.mjs`（後半段用假時鐘：空狀態、用編輯器新增、重新整理後還在、時鐘關著時外殼響、同一分鐘與重新整理後不再響、只在週日響的週一不響、時鐘在前面時由時鐘響、稍後提醒、刪掉之後不響、TA 的鬧鐘不進你的存檔；`CLOCK_SHOTS=<資料夾>` 存 390×844、820×1180 截圖）。已加進 `.github/workflows/check.yml`。
+- 遷移：沒有資料庫變更，只多一個 localStorage 鍵。回滾：還原程式即可（舊版不讀這個鍵；TA 鬧鐘多出來的 `off` 欄位舊版會忽略，關掉的會照響）。
+
 **已知待修（小）：**
 
 - 薔薇款左下的薔薇會壓到日期那一行；霓虹款的投影座也貼著日期。舞台是 390×300，日期在 y≈284，把物件整體上移或縮 8% 即可。
@@ -142,7 +151,7 @@ Claude-Session: https://claude.ai/code/session_01QUyfci2jqEksn3sxPyjBcp
 
 ### 3.5 其他
 
-- 一起看書 `os/Read.html`：閱讀器可用；**AI 共讀還沒接**。
+- 一起看書 `os/Read.html`：閱讀器可用；選一位角色、「聊這段」把段落帶進那位角色的聊天（2026-12-17，見「7r. 一起看書真的有 TA」）。讀書會（社團共讀）還沒做。
 - 多語：採「A 方案」逐頁接入，目前只有設定頁 WARMTH OS 區、看書、收藏夾、時鐘。
 - 骰子：使用者說不要，已刪。
 
@@ -381,9 +390,173 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - **之後又加了 7 位反派**（使用者給的人設）：無慘、猗窩座、黑死牟、童磨、妓夫太郎、墮姬、獪岳，細節在 `os/README.md`「第 62–68 位」。墮姬和獪岳上鎖走友情線；童磨和妓夫太郎照使用者的設定「非戀愛向」；所有反派的提示詞都有「反派的界線」那段，之後改資料不要拿掉。頭像見上一條。
 - 使用者的人設裡每人也附了專屬聊天介面（靜水之境、焰日之庭、蝶夢藤庭、華音盛宴、櫻色春信、墨蛇夜語、疾風白庭、岩心梵音…）：這次沒做，只用了既有的封面、頭像框、主頁風格。
 
+## 7p. ANGEL.NET 2 止血：不刪你的互動、計費歸類、看得到失敗原因（2026-12-17）
+
+- **清理舊貼文不再刪你的東西**（`yw-angel.js` 的 `prune`）：以前只留最新 800 則非你的貼文，接著把「貼文已經不在」的留言（包括你自己的留言）和讚、收藏一起刪掉。現在只刪「沒有人互動過的舊 NPC 貼文」：你寫的、你按讚／收藏／留言／引用過的、社群串（`community`）和活動（`event`）的貼文都不刪；`an_comments`、`an_reacts` 只跟著真的被刪的貼文一起刪（同一個交易）。超過最新 800 則的部分從最舊往新看，一次最多 400 則，看到哪裡記在設定 `an:prune`（`{at,id}`），下次接著看、看到頭再從最舊重來，留著的貼文再多也不會卡住；每一句都走索引（測試用 `EXPLAIN QUERY PLAN` 檢查，ANALYZE 前後都是）。過期超過 7 天的限時動態一樣只刪沒人互動過的 NPC 限時動態，你自己的不刪（舊版連你的也刪）。
+- **舊版已經刪掉的留言、讚、收藏找不回來**（資料庫裡已經沒有了，備份檔若是更早匯出的才有）。
+- **計費**：ANGEL 的模型呼叫一律帶 `ywK: YWAngel.BILL_K`（值 `'angel'`，定義一次在 `yw-angel.js`）。`index.app.js` 把它轉成 `warmth.k`，官方服務 `supabase/functions/llm/index.ts` 的 `catOf` 歸到 `other`「其他背景工作」（免費每天 max(40, 聊天×2)），不再吃「記憶整理」（免費每天 2 次）。部署中的版本（a16751c9）和 main 都核對過，後端不用改、不用部署。之後的直播、電台、社團也用同一個常數。拿掉了 `mock:{kind:'extract'}`（ANGEL 拿不到離線假模型，用不到）。用量頁的標籤 `SyA` 多了 `angel: "ANGEL.NET"`。
+- **失敗原因看得到**（`os/angel/an-main.js` 的橫幅，原因由 `yw-angel.js` 的 `failOf`／`modelInfo` 整理成 `home().model.notice`，tick 的回應也帶）：分類用聊天室錯誤卡同一套 `YWErr.classify`；官方額度用完時照登後端寫的類別（例如「今天的「其他背景工作」額度（100 次）用完了…」），按鈕「查看額度」「去設定 AI」「再試一次」；沒有模型 →「去設定 AI」（`W.go('AI.html')`）；連不上／送出後斷線、金鑰、太頻繁、逾時、格式不對都各有說法。要你處理的原因（額度、金鑰、登入、送出後不確定有沒有送到…）記在 `an:st.fail`，自動更新先不再呼叫模型，等你按「再試一次」、換了模型或隔天；不會自己連續重試。按鈕都至少 44px。
+- 測試：`node tools/device-test/run.js angel`（清理、計費常數、各種錯誤的橫幅文字與按鈕）、`PERF_ONLY=angel node tools/perf-test/perf.mjs`（真的瀏覽器：沒有模型、402 額度用完、送出後斷線三種橫幅，手機 390×844 和平板 820×1180 截圖）。兩個都加進 `.github/workflows/check.yml`。
+- 遷移：沒有改資料表；新增一個設定鍵 `an:prune`（`rollback()` 本來就會刪 `an:%`）。回滾：還原程式即可（舊程式不讀 `an:prune`、`an:st.fail`，會忽略）。
+
+## 7q. 舊版社團：成員不再用範本句冒充，朋友圈入口改到新版（2026-12-17）
+
+- **朋友圈**（`os/Moments.dc.html`）：
+  - 「ANGEL.NET 動態廣場」改成打開新版 `os/Angel.html`（`WOS.go`，跟其他 App 一樣從按鈕放大）。
+  - 旁邊多一顆小一號的「舊版社團」：`WOS.openApp('#/feed/clubs')`（`warmth-os.js` 的 `LEGACY_OK` 允許）。K4b 把社團搬進新版之前，原本的社團都還找得到。舊版廣場沒刪，從舊版的導覽列「動態廣場」進得去。
+  - 標題列改成兩排：「朋友圈」＋三顆圖示一排，兩個入口一排，手機寬度也並得下。兩顆都用 `.yw-hit`，中間留 16px，可按範圍不重疊。
+- **舊版社團群聊**（`index.app.js`）：
+  - `esA` 不再拿 `angel.json` 的 `templates.clubChat` 補成員的話。沒有模型（mock）、模型出錯、回空白、格式不對時一句都不寫，回 `{ n, note }`。
+  - `note` 由 `ywClubNote` 產生。why：model（沒有模型）、sim（關了居民自動回覆）、members（沒有成員）、error、empty、format。act：ai＝附「設定 AI 模型」，settings＝附「打開設定」。
+  - API：`mUA` 回 `{ ok, note }`；`POST /api/angel/clubs/:id/chat` 多回 `notice`；`GET /api/angel/clubs/:id`（`Nq`）多回 `reply`（`ywClubHold`：現在說不了話的原因），每句成員訊息多一個 `src`（`sample`＝以前寫進去的範本句，`ai`＝模型寫的）。
+  - 畫面（`eHA`）：說不了話時，輸入框上方顯示「成員暫時無法回應」和真正原因；沒有模型時附「設定 AI 模型」（`#/me/ai`，外殼轉到 `os/AI.html`）。以前的範本句不刪不改，名字旁標「範例」、最上面一行說明；模型寫的標「AI 生成」（沿用 `.an-tag`）。
+  - 世界事件（`nsA` 的 event，一律用範本句）不再挑寫到 `{club}` 的事件（內建只有 meetup「社團線上聚會」）：社團成員沒真的辦活動，不用範本冒充。事件資料沒刪，其他世界事件照舊。
+  - 送出後順便重讀社團清單（`eHA` 呼叫 reload），訊息中心的預覽會換成你剛說的話。
+  - 補發（離開後回來：`bUA` → `nsA(…, true)`）不再補社團群聊；只寫範本句的 `yUA` 已移除。`ssA(e, cheap)` 在補發或沒有模型時不把社團群聊排進回合。有模型的一般回合照舊用模型。
+  - 社團清單（`XOA`）的「N 位 AI」改成「N 位虛構居民」，只數還在的居民（`mg` 多回 `residents`；刪掉的自建居民不算，社團原本的 `members` 資料不動）；舊版設定頁「社群模擬」的說明跟著改。
+  - 訊息中心（`AHA`）的群聊預覽：最後一句是以前的範本句時，前面標「範例」（`mg` 多回 `lastSample`）。
+- **測試**：
+  - `node tools/device-test/run.js legacy-clubs`（77 項，CI 也跑）：用 Node 內建 SQLite 跑 `index.app.js` 的社團函式。沒有模型時送出只多你的話並回原因；補發不寫範本句；舊範本句標「範例」。
+  - `node tools/moments-test/moments.e2e.mjs --angel`（23 項，也在整支裡跑）：ANGEL.NET 按鈕打開 `os/Angel.html`；「舊版社團」打開 `#/feed/clubs`；沒有模型時群聊的提示和「設定 AI 模型」；手機和 iPad 截圖。同一支的 `checkStories` 改成直接打開舊版廣場看限動副本。
+- **資料庫**：沒有遷移。`angel_clubs`、`angel_club_msgs` 沒動；以前寫進去的範本句照樣留著，只在讀取時比對 `templates.clubChat` 標「範例」。**回滾**：還原這個提交即可，資料不用動。
+- **注意**：
+  - 模型的回覆剛好和範本句一字不差時，也會被標成「範例」。
+  - 社團群聊照舊用 `purpose: "task"`（mock kind `group`），另加 `tag: "angel"`：用量紀錄記成 `angel`（跟 `yw-angel.js` 一樣），不再混進群聊。N1 的 `'angel'` 計費常數合併後，換成那個常數。
+  - 舊版社團搬進新版是 K4b。
+
+## 7r. 角色生命檔案：後端、資料與頁面（2026-12-17）
+
+分兩部分做完：第一部分是後端與資料（規格第 1–6 點，下面前八項），第二部分是頁面與入口（第 7–9 點，最後的「生命檔案頁面」）。
+
+- **只讀的 `GET /api/characters/:id/life`**（`index.app.js` 的 `ywLifeView`、`ywLifeRel`）：不叫模型、不跑每天的生活循環（不走 `LY()`／`jn()`）、不寫資料庫，連關係那一列都不補建（`GZ()` 會補建，這裡不用它）。找不到角色回 404。
+  - 參數：`before`（上一頁回來的 `next`，格式「時間:編號」）、`kinds`（逗號分隔的足跡種類，例如 `life,artifact,growth,outing`）、`limit`（預設 60、最多 100）。照時間新到舊，同一毫秒照編號排，翻頁不漏不重複。
+  - 回傳：`story`（背景故事本文、`timeline` 節點、`timelineFrom`＝data／background／null、生日、年齡、職業、地區、身邊的人、喜好、已揭曉的秘密＋還沒揭曉的數量）、`growth`（`self`＝TA 眼中的自己各版本、`relationship`＝關係進度、`interestHistory`＝每週興趣快照）、`experiences`（`items`／`next`／`counts`／`total`）、`interests`、`goals`、`artifacts`、`dreams`（最多 14 個）、`engine`。
+  - `engine.why` 是資料可能是空的原因，頁面要照實說：`npc`、`emotionOff`（情緒引擎關著）、`unchatted`（你還沒在私聊說過話）、`noModel`（沒接上真的模型）、`lifeOff`（「主動找你」擋下了，`lifeWhy` 是原因）、`notStarted`（內心生活還沒開始）。
+- **誰寫的（`src`）**：作品、TA 眼中的自己、夢、生活足跡都記來源。`ai`＝模型寫的（只有接上真的模型、真的寫出字才算）；`template`＝模型沒寫成、只有固定句；`record`＝照資料整理的紀錄（例如成長足跡）；改版前的舊資料是 `unknown`（`vS()` 整理時補上；足跡看編號，`fp_life_`／`fp_art_` 開頭的舊列是 `unknown`）。
+  - **固定句不能當成 TA 說的話**：`/life` 對 `template` 的項目把內文拿掉、加 `hidden: true`，只留標題、日期、種類；頁面要寫「AI 沒有寫成，只有紀錄」。`unknown` 頁面標「AI 生成（模擬）」（舊資料大多是模型寫的，但分不出來：**已知限制**，改版前模型沒寫成的固定句也會被標成 AI 生成、照樣顯示內文）。
+  - `/inner`（內心生活）只多帶了 `src` 欄位；記憶館的「TA 眼中的自己」（`os/memory-eyes.js`）第二部分改成：`template` 那一版不顯示固定句，只寫「這一版 AI 沒有寫成，只有固定句，這裡不顯示。」（「不像 TA」按鈕照舊）。
+- **人生時間軸存成結構**：角色資料 `data.timeline = [{ p, t }]`（`BS()` 白名單；最多 10 個節點，`p` 最多 40 字、`t` 最多 1000 字）。
+  - 建立角色（`os/create.js` 的「人生時間軸」那段：`tlNodes`／`tlSplit`／`tlStrip`／`tlBackground`）：寫 `data.timeline`，背景故事後面照舊附「人生時間軸：」那段文字（給還在讀背景故事的地方），**附之前先把背景故事裡已經有的那段拿掉**，再怎麼存都只有一段。
+  - 角色設定（`os/create-edit.js` 的 `rebuild()`）：先讀 `data.timeline`；舊角色沒有就把背景故事最後那段拆回節點，**只有讀得懂（每行都是「階段：內容」）才拆**，讀不懂的背景故事一個字都不動。後端的 `ywTLSplit`／`ywTLStrip`／`ywTLView` 是同一套規則。
+  - 年齡、戀愛那些程式（`relWarn`、`RT.blockReason`）沒有動。
+- **成長紀錄**：目標完成或到期會寫一筆 `growth` 足跡（編號 `fp_goal_<角色>_<目標>`，`INSERT OR IGNORE`，不會重複，不算進每天 5 筆的上限）；興趣每 7 天在內心生活文件裡存一份快照（`interestHistory`，最多 26 份）。都不多叫模型。
+- **重置關係**（`os/chat-menu.js` 的 `resetSheet`，後端 `ywRelReset`／`ywRelStripInner`）：
+  - 預設**保留 TA 自己的生活**（興趣、目標、作品、TA 眼中的自己、夢、生活足跡）；只清內心生活裡和你有關的：心事、想追問你的念頭、察覺、想分享的、情緒偏移。
+  - 新開關「TA 自己的生活紀錄（興趣、作品、TA 眼中的自己、夢）也一起清掉」預設關；打開才把整份內心生活清掉，加上引擎寫的生活／作品／成長足跡（`fp_life_`／`fp_art_`／`fp_goal_` 開頭），其他足跡（一起出門、通話…）留著。確認畫面逐項列出「會清掉」「會留著」，跟著開關變。
+  - 好感、約定、情緒、聊天紀錄、記憶（看「保留 TA 記得的事」）照舊。API：`POST /api/characters/:id/reset` 多收 `clearLife: true`，回 `{ ok, life: "kept" | "cleared" }`。
+  - 關係管理的開關列（`.xm-tg`）以前被 `.xm-sheet button { padding: 0 }` 蓋掉，只有 36px 高：補了 `min-height: 44px`（所有關係管理的開關都變高一點）；淺色主題裡關著的開關底色看得見了（`os/chat-styles.css`）。
+- **匯出**：`/api/export` 多帶 `footprints`（含 `src`）。App 裡沒有讀這份 JSON 的匯入；整份資料庫還原本來就含足跡表，舊備份還原後 `migrate()` 會補 `src` 欄（舊列是空的，讀的時候當 `unknown`／`record`）。
+- **資料庫遷移**：`QCA.push(["footprints", "src", "TEXT"])`（可以是空的）。
+  - 回滾：舊程式不讀這一欄，直接退版就好；要拿掉欄位就 `ALTER TABLE footprints DROP COLUMN src`。
+  - 內心生活文件（JSON）多了各項的 `src` 和 `interestHistory`，舊程式整理時會丟掉（變回沒有來源、沒有快照，不影響其他資料）；角色資料的 `data.timeline` 舊的 `BS()` 下次存檔會丟掉，背景故事裡那段文字還在。
+- **測試**（CI 都會跑）：
+  - `node tools/lifefile-test/life-api.test.mjs`：127 項，不用瀏覽器（`node:sqlite`＋從 `index.app.js`／`os/create.js` 取出真的函式）：時間軸前後端同一套規則、來回存很多次都只有一段、讀不懂的不動；`/life` 只讀、翻頁、篩選、固定句不給內文、空的原因；來源標記；成長足跡；興趣快照；重置的兩種範圍；遷移。
+  - `node tools/lifefile-test/life.e2e.mjs`：64 項，真的瀏覽器（手機 390×844、iPad 820×1180）：建立→角色設定讀回時間軸；`/life` 不寫資料庫、不叫模型（攔 `db.run`／`exec` 和 `llm.get`，並用會寫入的路由對照）；匯出；重置畫面的文字、版面、按鈕大小，兩種重置的結果。`LIFE_SHOTS=資料夾` 存截圖。
+- **生命檔案頁面**（第二部分）：`os/LifeFile.html`＋`os/lifefile.js`＋`os/lifefile.css`，夜間主題的補色在 `os/skin/LifeFile.css`；視窗名稱「生命檔案」（`warmth-os.js` 的 `NAMES.LifeFile`）、皮膚（`os/bridge.js` 的 `SKINS.LifeFile`）、`sw.js` 預先快取（`lifefile.css?v=20261217a`、`lifefile.js?v=20261217a`，改了這兩個檔要一起改 `?v=`）；`architecture.mjs --write-routes` 已把它加進兩邊的 PLAIN 清單。
+  - 版面像一份人物檔案：封面（頭像、名字、生日、年紀、職業、住在哪；底下一句照實說 TA 自己的生活記錄到哪、為什麼是空的）＋停在頂端的五個分頁 i.–v.：**人生故事**（背景故事、人生時間軸、身邊的人、喜歡與不喜歡、揭曉的秘密）／**成長**（和你的關係：六階段、最近的變化；TA 眼中的自己各版本；興趣的變化：每個興趣一條細線＋「看每週的數字」表格；達成與放下的目標）／**經歷**（足跡照月份分段、每種一個圖示、上面一排按種類篩選；先載 60 筆，捲到底自動載入更早的，也有「載入更早的經歷」按鈕）／**興趣與目標**（熱度、正在做的目標、作品）／**夢境**（TA 睡著時做的夢，自己一頁，不混進經歷；最上面寫「這只是夢，不是真的發生過的事。」）。
+  - **每一塊都蓋出處章**：「作者設定」（人生故事、封面資料）、「AI 生成（模擬）」（用詞跟 `yw-angel.js` 的 `genLabel` 一樣是「AI 生成」，後面註明是模擬 TA 的生活；`src` 是 `ai`，**`unknown`（改版前的）也標這個**）、「依資料整理」（關係、興趣、目標、`record` 足跡）、`template` 標「AI 沒有寫成，只有紀錄」且不顯示內文、「AI 生成的草稿」（見下）。經歷那一段整段標「依資料整理」，AI 寫的那幾筆在該筆下面另外標。
+  - 空狀態照 `engine.why` 照實說原因並給真的動作：沒在私聊說過話 →「去跟 TA 聊天」（打開那位角色的聊天室）；情緒引擎關著 →「打開情緒引擎」（`PUT data.emotion` 的 `off: false`）；「主動找你」擋下了（照 `lifeWhy` 說是哪一種）→ 打開 `os/Proactive.html`；沒接上真的模型 →「去 AI 設定」（`os/AI.html`）；劇情角色（NPC）說明沒有自己的生活。
+  - 會寫資料的只有使用者按下去的：「這不像 TA」／「復原」（`POST …/self/:version/veto`，重新整理後還在）、打開情緒引擎、「存成我的版本」。
+  - **請 AI 依背景整理成時間軸**（第 9 點）：沒有人生時間軸、有背景故事、你能改的角色（自訂、紀念、內建）才出現這顆按鈕；**按了才叫** `POST /api/ai/design`（系統提示只准把背景故事裡已經寫的事照時間排，不准加新的事；連按兩下只叫一次），結果標「AI 生成的草稿」，跟背景故事對不太上的那段標「這段有些字在背景故事裡找不到，存之前看一下」，有「存成我的版本」「不要這份草稿」。按「存成我的版本」**先問一次**（「把這 N 段存成「名字」的人生時間軸？只會加上人生時間軸，背景故事一個字都不改」），按「確定存」才存（連按兩下只存一次），「再想想」回到草稿。存之前先重新讀角色，時間軸已經有了或背景故事被改過就不存（請使用者重新整理）。**只寫 `data.timeline`**（`PUT /api/characters/:id`，官方角色也是這支，存的是你這台的版本），**背景故事不改**；之後在角色設定存檔時 `os/create.js` 才會照它的規則在背景故事後面接一段「人生時間軸：」（給聊天提示詞讀）。
+  - **入口**：聊天室的角色資料卡在「記憶館」下面一列「生命檔案」（`os/Main.dc.html`，值在 `os/char-plus.js` 的 `v.grow.life`）；角色搜尋的角色頁（`os/hub-views.js`：自己的角色和已經加過的角色，社群角色沒有）；記憶館「TA 眼中的自己」下面「看完整成長 ›」（`os/memory-eyes.js`，直接開「成長」）；網址 `os/LifeFile.html?c=角色編號`（可加 `&tab=growth` 等）。進來時看 `sessionStorage` 的 `warmth.life.char`（＋`warmth.life.tab`）→ 網址 `?c=` → 上次看的（`localStorage warmth.life.last`；那位已經不在角色清單裡就看第一位）。右上角「換一位角色」換人時留在同一個分頁。
+  - 資料庫：第二部分**沒有遷移**。回滾：退掉這次提交就好（拿掉 `os/LifeFile.html`、`os/lifefile.*`、`os/skin/LifeFile.css`、`tools/lifefile-test/lifefile.e2e.mjs`，還原 `os/Main.dc.html`、`os/char-plus.js`、`os/hub-views.js`、`os/memory-eyes.js`、`os/bridge.js`、`warmth-os.js`、`sw.js`、`.github/workflows/check.yml`，再跑一次 `node tools/check/architecture.mjs --write-routes`）。使用者按「存成我的版本」存進去的時間軸是一般角色資料，退版後角色設定照樣讀得到。
+  - 測試：`node tools/lifefile-test/lifefile.e2e.mjs`（CI 會跑，181 項），真的瀏覽器，手機 390×844 與 iPad 820×1180：從資料卡進來、五個分頁的內容與出處章、**打開頁面看遍五個分頁不叫模型**（外殼記下所有 `/api` 請求：沒有 `/api/ai/*`、`/inner`；模型的任何方法都沒被呼叫）、固定句不顯示、經歷 60 筆＋捲到底載入全部不重複＋種類篩選、夢不混進經歷、「這不像 TA」重新整理後還在再復原、沒聊過的角色照實說並能去聊天、情緒引擎關著照實說且「打開情緒引擎」真的打開、AI 草稿沒按不叫模型／先問一次／「再想想」不存／「確定存」連按兩下只存一次且背景故事不變、三個入口與 `?c=`（含 `&tab=`）、上次看的角色不在了；每個分頁檢查沒有左右捲動、按鈕至少 44px、字至少 11px、沒有「他／她」。`LIFEFILE_SHOTS=資料夾` 存截圖（手機另有夜間主題一張）。
+
+## 7s. 主畫面和「我的」不放假資料（2026-12-17）
+
+- **天氣小組件**（`os/Home.dc.html` 的 `wxRead`／`wxView`／`wxSync`）：只讀天氣瓶存在這台裝置的 `warmth.bottle.v1`（城市、來源）和 `warmth.bottle.wx`（天氣），新霓市來源讀 `warmth.neon.save` 並標「新霓市（虛構）」。寫死的小雨／晴朗／多雲三筆、按同步就輪播下一筆的假同步、另一份死碼都刪了。右上角的按鈕走天氣瓶同一套 `WeatherBottle.weather().refresh(city,{force})`，剛更新過或失敗都照實說。沒有資料時是空狀態（虛線雲＋原因：還沒有天氣資料／連不上天氣服務／還沒選城市，怎麼拿到）。主畫面有放天氣才載 `weather-bottle/wb-core.js`。
+- **TA 的近況**：`os/adapters.js` 新的 Home 轉接器 `inst.wosLife(k,'sched')` 讀 `GET /api/characters/:id/schedule?peek=1`。`index.app.js` 的 `ywSchedView` 多了 `request.peek`（`ywScheduleResponse` 的 GET 帶 `?peek=1` 時才有）：當天還沒排行程就回空的 `today:[]`，不呼叫 `Wo`（不替 TA 排、不呼叫模型、不寫 `daily`）；POST regen 不受影響。畫面標「AI 生成」（行程沒有 `source`）或「依資料整理」（`local`／`fallback`）；沒有行程寫「今天還沒有行程」，關係還沒到寫後端的原因（例如「到「朋友」就能…」）。設計稿的 `SCHED` 作息表、日期亂數的 `moodOf`、`NMOOD` 拿掉了。點小組件打開 TA 的一天（`sessionStorage warmth.schedule.char` 帶角色）。
+- **TA 的心情**：`inst.wosLife(k,'mood')` 讀 `GET /api/characters/:id/state`；後端只在角色的 `emotion.showMood` 為真時給 `emoji`（聊天頁頁首同一個判斷），沒有 emoji 就只寫「已設定不顯示心情」，情緒引擎關掉寫「沒有開啟心情功能」，有的話顯示情緒引擎的八種心情之一並標「依資料整理」。近況和心情每位角色快取 10 分鐘（失敗 1 分鐘），主畫面看不到、桌面上沒有這兩種小組件時不發請求，`refresh characters` 事件時標成過期重抓。之後 L3 統一「TA 現在在做什麼」時，近況卡直接讀同一個欄位。
+- **徽章**：聊天 7、信箱 1 的寫死值刪了；`/api/home/badges` 失敗時保留上一次真的讀到的數字，沒讀到過就不顯示。連上 App 時電話圖示的示範未接「1」和五筆示範通話一開始就拿掉（`os/demo-chars.js`）。
+- **小組件預設**：新加的便條、倒數日、待辦、文字是空的（小組件上寫怎麼填），心情預設第一位角色。舊版自動帶入、還留著的示範內容（今天也要開心呀、晚安，新霓市。、新霓市週年、買牛奶／回沈硯的訊息／預約剪頭髮至少剩兩件）標「範例」，不改也不刪使用者的資料。
+- **「我的」**（`os/Me.dc.html`）：在線狀態＝「誰可以主動找你」的總開關。載入時讀 `GET /api/proactive` 的 `mode`；切到隱身送 `PUT {mode:'none'}`，回到在線還原隱身前的 all／chatted（`os/preferences.js` 新的 `YWPreferences.online`，存在 `warmth.settings` 的 `onlinePrev`，沒有就用預設 all）。別的頁改了（後端發 `refresh characters`）或回到這頁時重讀；讀不到時開關停用並說原因。好友／黑名單不再先放示範名單和「陌生帳號」：讀取中、讀不到、沒有角色都各有說法。
+- 測試：`PLAYWRIGHT_MODULE=… node tools/perf-test/home-widgets.e2e.mjs`（真的 SQLite：天氣等於天氣瓶的資料、按同步不輪播、近況等於排好的行程和標籤、`peek=1` 不寫 `daily` 也不呼叫模型〔對照組不帶 peek 會排〕、showMood=false／情緒引擎關掉不顯示心情、徽章失敗沒有數字／回 3 和 2 就顯示 3 和 2、「我的」切隱身後後端 mode 跟著變、回到在線還原、空狀態；`HOME_WIDGETS_SHOTS=<資料夾>` 另存 390×844 與 820×1180 空狀態／有資料的截圖）。已加進 `.github/workflows/check.yml`。
+- 遷移：沒有改資料表，沒有新的設定鍵；`warmth.settings` 多一個欄位 `onlinePrev`。回滾：還原程式即可（舊程式不讀 `peek`、`onlinePrev`，會忽略）。
+
+## 7t. TA 的手機：誠實標示、相冊、行事曆、公開動態、音樂收藏（2026-12-17）
+
+- **範本不當成 TA 的內容**：每天生成的手機內容（歌單、備忘錄、搜尋紀錄、行程、軌跡、相冊的文字照片、花費、和身邊的人的聊天、角色之間的私聊、日記）都記 `src:'ai'|'template'`＋`why`（`no-model` 沒設定模型／`failed` 這次 AI 沒回應／`template` 以前留下的範本）。範本那一塊後端直接清空不給畫面（`YWTaPhone.publicDay` 等），手機照實說「這次沒有接上 AI」，給兩顆真的按鈕「重試」「去設定 AI」。
+  舊快取沒有 src：用同一個種子重算範本比對，對不上再看範本句子（`yw-taphone.js` 的 daySrc／extraSrc／scheduleSrc／aiChatSrc／diarySrc）。
+- **重試** `POST /api/characters/:id/phone/retry {block:'day'|'extra'|'schedule'|'diary', date?}`：只重寫還是範本的那一塊；每位角色每天 3 次（設定 `taphone:retry:<角色 id>`＝{date,n}，失敗也算一次，免得一直打 AI）；已經是 AI 寫的不重寫、不扣次數；同時按好幾次只跑一次（`YWTaPhone.once`）。沒有模型回 409（不扣）、用完 429、還是失敗 502。上鎖、親密度、日記的鎖都照原本的規則檢查。
+- **標籤**：AI 寫的標「AI 生成」，照真的紀錄整理的標「依資料整理」（跟 ANGEL.NET 同一套字）。
+- **向 TA 申請查看**：沒接上 AI 時不替 TA 編台詞，只回 `notice`（「TA 同意讓你看手機」／「TA 這次沒有答應讓你看手機」），聊天裡也只記系統訊息；答不答應的規則沒改。
+- **日記**：沒接上 AI 不寫示範日記。日記清單會列出「該寫的那天」（21 點以後是今天，不然是昨天），點開才請 AI 寫。
+- **相冊** `GET /phone/album`（分頁 `?before=時間:id`）：ai_photos、TA 在聊天傳的照片（刪掉的、被換掉的版本、虛構模式、寵物提醒的範本都不算；同一則只出現一次）、最近 30 天 AI 寫的文字照片（親情線不收戀愛線時期的「偷拍你」）。`/uploads/…` 的圖用外殼抓成 blob、捲到才抓；讀不到寫「這張圖讀不到了」；文字照片寫「文字描述・沒有實際影像」。大圖有「回到聊天看這張」（打開那段聊天，不會捲到那一則）。有生圖服務才有「請 TA 拍一張」（跟相簿同一條：`/api/ai/design` → `/photos/take`）；沒有就說明＋「去設定生圖服務」（開 `AI.html#photos`，`os/ai.js` 會捲到「TA 傳的照片」那一段）。
+- **音樂** `GET /phone/music`：今天（帶 src）、最近常聽（30 天內 AI 歌單合併天數，範本不算）、分享過（聊天裡雙方分享的歌，方向＋日期，刪掉的不算）、一起聽過（聊天室 `settings.listenHist`）。iPhone 試聽：Audio 在點的當下建立；有 previewUrl 直接播，沒有就先放一段無聲解鎖再搜尋換網址；被擋寫「再點一下播放」、找不到寫「找不到試聽」。
+  **沒有做「和 TA 一起聽」按鈕**：`os/Music.dc.html` 的邀請只認得三位示範角色，接過來會是假的按鈕；一起聽照舊從聊天室開。
+- 文案：親情線「拍了你」的範本說明改成「你低頭看手機的樣子，順手拍下來了」（以前那句跟標籤對不上）；手機下面、`os/char-plus.js`、`os/create.js`、角色設定頁（`index.app.js`）的養成模式說明改成「關掉不用等關係解鎖，但 TA 設了要先問過，還是要先問」（只改字，年齡／戀愛線的檢查沒動）。手機底部回桌面的橫條、「桌面／返回」都改成 44px 高。
+- **行事曆**（新 App `calendar`，跟「日程」同一個養成門檻；「日程」保留）`GET /phone/calendar?month=YYYY-MM(&together=)`：先過隱私鎖、再過門檻，唯讀整理一個月裡真的紀錄（`YWTaPhone.calendar`）：約好的約會（jobs `date_start`，地點找不到的不列）和去過的約會（聊天裡 `meta.date.phase='start'` 的系統訊息，刪掉的不算）、TA 答應的提醒（jobs `reminder`，還沒到／送出了／沒送出；約會前那則提醒不重複）、你的計畫（plans 照 once／daily／weekdays／weekly 展開，建立前的日子不算，標「你的計畫（TA 幫你記著）」）、TA 和你的生日、紀念日（2/29 平年算 2/28）、情侶空間的日子（能用才列）、認識／在一起第 N 天（跟 os/bond.js 一樣，`together` 是你在綁定選的那天，只存在這台裝置）、一起聽、TA 寫日記的日子（日記沒上鎖也解鎖了才列，範本日記不算）。行程只讀已經生成過的那幾天，AI 寫的才給內容，範本照實說，不替未來先編。不收經期等健康紀錄。
+  畫面：週條＋這天的清單，可切月曆（格子 40×44 以上、小圓點表示有哪幾類事），每一筆有來源標示；約會、提醒、一起聽點了回到聊天，日記那天點了直接翻開那一頁（「返回」回到行事曆），其他只是列出來不是按鈕。
+- **動態**（新 App `feed`，照養成清單的「動態」門檻 `WE.feed`，關係清單裡的「動態」解鎖現在是真的）`GET /phone/feed?src=moments|angel(&before=&beforeId=)`：先過隱私鎖、再過門檻。朋友圈走 `rtA`（封鎖規則照舊），看不到 TA 時回原因（拉黑、被拉黑到何時、刪除好友、取消關注、隱藏），畫面照實說＋「打開黑名單」，不是錯誤；ANGEL.NET 走 `yw-angel.js` 的 feed（作者篩選，封鎖的不回貼文、靜音的照列），每則帶 genLabel。卡片：文字、最多三張縮圖、時間、讚和留言數、來源標示。「在朋友圈打開」開 `Moments.dc.html`；「在 ANGEL.NET 打開」寫 sessionStorage `an:open`＝{account}，`os/angel/an-main.js` 開機（或回到前景）時讀一次就清掉，呼叫 `AN.openProfile`。聊天資料卡「看 TA 的手機」的說明（`os/snoop-chat.js` peekSub）加上行事曆、動態。
+  手機從蓋在上面的畫面返回（`wos:uncovered`，以前只聽 `wos:shown`）也會重新讀，所以在黑名單、朋友圈改了東西回來就看得到。
+- **遷移 `posts.gen`**（QCA 追加遷移，`ALTER TABLE posts ADD COLUMN gen TEXT`，新舊資料庫都只加一次）：角色發朋友圈時記 `'ai'`（真的模型）或 `'mock'`（沒接上 AI／新手教學劇本）；你的、網友的貼文和舊的角色貼文是 NULL。手機上 NULL 和 'ai' 標「AI 生成」，'mock' 標「沒接上 AI 時的範本」並寫明不是 TA 寫的。
+  回滾：revert 提交即可，舊程式不讀這一欄（所有 INSERT 都有寫欄位名稱，SELECT * 多一欄沒關係）；真的要拿掉才 `ALTER TABLE posts DROP COLUMN gen`，不需要搬資料。
+- 檔案：`yw-taphone.js`（新，index.html 載入、sw.js 預存）、`index.app.js`（`ywTp*`、DGA／yGA／WkA／ZkA／skA／sm／BRA、ywWriteMoment、F1、OkA、mGA、五條新路由）、`os/ta-phone.js`、`os/ta-phone.css`、`os/TaPhone.html`、`os/ai.js`＋`os/ai.css`、`os/angel/an-main.js`、`os/snoop-chat.js`。
+- 測試：`node tools/device-test/run.js taphone`（node:sqlite 真的資料庫：src、重試、相冊、音樂、行事曆展開與月份邊界、閏年、生日跨年、日記鎖、動態作者篩選／封鎖、posts.gen）、`node tools/char-test/ta-phone.e2e.mjs`（390×844、820×1180、上鎖申請、假模型重試、行事曆與動態的門檻／上鎖／點擊去向／an:open；`TAPHONE_SHOTS=資料夾` 存截圖、`TAPHONE_ONLY=offline,privacy,model,calfeed,tablet` 只跑某幾段），都在 check.yml。
+- 資料：除了 `posts.gen` 沒有改資料表，只在 `daily.data` 的 JSON 多 src／why（ai_chats 每一則多 src），多一個設定鍵 `taphone:retry:<角色 id>`。回滾：revert 即可；舊程式不認得這些欄位，會照舊把範本內容當成 TA 的顯示。
+- 沒做：「和 TA 一起聽」按鈕（見上）；月曆不顯示農曆和節日（沒有真的資料來源）。
+
+## 7u. 夢境資料安全：不靜默刪除、可以匯出、分級規則先組裝（2026-12-17）
+
+- **不再靜默刪除**（`os/dream-store.js`）：以前 `save()` 只留最近 40 個夢、每個夢最後 400 句，照樣回 `true`。現在 40／400 只是「建議」，超過了一個字都不刪；`save()` 一律回 `{ ok, over:'dreams'|'lines'|null, count, long, quota, error, db }`。`ok:false` 時 `error`：`quota`（QuotaExceededError）、`write`（瀏覽器不讓寫）、`read`（讀不到原本的存檔：為了不用空白蓋掉它，所以不寫）、`newer`（新版 App 寫的存檔，不蓋）。存檔 JSON 壞掉時，覆寫前先原樣搬到 `warmth.dream.broken.v1`；讀不懂的舊項目放進 `other` 原樣留著。清單是空的時候照實說原因（`YWDream.health()`）。
+- **超過建議上限**（`os/dream.js` 的 `saved`／`flushOver`／`overSheet`／`overBox`）：手上的回覆寫完後跳出「夢存得有點多了」，照實說幾個夢／幾句、沒刪任何東西，兩個真的動作：「匯出 JSON」（`exportFile`：下載 `warmth-dreams-日期.json`，內容 `{ app:'warmth.dream', v:1, dreams, archive, mem, other }`）和「封存舊的夢」（夢太多＝移到剩 35 個；句子太多＝最舊的 5 個；不含正在看的這個）。按「之後再說」這次打開不再跳，但「我的夢」上方一直有提示框和同樣兩個按鈕。
+- **空間滿了**（`quotaSheet`）：照實說「剛剛的變更沒有存起來，但什麼都沒刪」，「匯出 JSON」匯出的是**剛剛沒存成功的那份**（沒存到的那句也在檔案裡），「再存一次」空出空間後重存。輸入框裡的字留著、沒存成功就不送給模型。
+- **封存**：`warmth.dream.archive.v1`＝`{ v:1, dreams:[…，多一個 arc＝封存時間] }`（同一個身分，yw-idn.js 自動加前綴；不在雲端存檔的排除清單，會跟著雲端走）。`YWDream.archive(ids)`／`restore(ids)`／`oldest(n, skip)`／`dropArchived(id)`：兩個 key 都寫成功才算，第二個寫失敗就把第一個還原。入口：「我的夢」最下面「存檔」區（匯出 JSON、封存的夢（N））、夢的選單「封存這個夢」「匯出 JSON」、刪除確認裡的「改成封存」。封存的夢清單點一個 →「拿回「我的夢」」或刪除。
+- **回到夢裡**（`resume`）：先問；醒來後的小記不刪，移到 `wakes:[{ at, title, text, ta, demo, n, back }]`，在夢裡當時那一句後面顯示「上次醒來」的小記。再醒來寫新的小記。
+- **換一個回覆／■ 停**（`regen`、`turn`、`newLive`／`stopLive`、`YWDream.ask`）：每次請求一個 `AbortController`，`signal` 經 `W.api` → 外殼 `fetch` → `new Request` → 後端 `/api/ai/design` 的 `c.req.raw.signal`，後端收到就中止模型請求；畫面上 `ask` 也馬上結束，晚到的回覆不寫。換一個回覆**不先刪舊的**：等待中舊的那句照樣在存檔裡（畫面變淡、寫「新的寫好之前，這一句都留著」），新的回來才換上，舊的進 `alts`（新→舊，`alt` 仍是上一個，舊程式看得懂）；同一句最多 10 個版本，到了就請你開分支，不刪舊版本。選單「看這句的其他版本」。打字中按停：停在已出現的地方，完整的那句留在版本裡。
+- **刪除的確認照實說**：刪除夢、從這句重來、刪封存的夢都寫「開著雲端存檔的話，下次同步時雲端和你其他裝置上的也會一起刪掉」，並給「先匯出 JSON」「改成封存」。
+- **示範模式**：示範句存 `demo:true`，畫面標「示範」（沿用 `.dr-tag`），送給模型時標成「示範模式的內建句，不是 TA 說的」；示範模式醒來的小記標「示範」、不寫進「隱約記得」（`remember()` 也擋），舊版示範固定句寫進記憶的那筆留在存檔但 `note()` 不注入主線。AI 寫的小記標「AI 生成」。
+- **分級先組裝**（`buildSystem` → `YWDream.fit`）：【分級】（`rateLines`，內容沒改）固定第一段、整段送出，接著是夢的前提；其他欄位照優先順序（你是誰／怎麼回覆 → 世界 → 你的身分 → 開場 → 基調 → TA 原本的設定）放進 7900 字（後端收 8000），放不下的截掉；有截掉（含 TA 設定裡超過 320 字的欄位、超過 2600 字的部分）就在夢的開頭卡片和設定頁寫「部分設定因長度未送出」。讓 AI 想三個、醒來小記的提示也改成【分級】第一段。之後 D3–D6 加的欄位照 `fit` 的優先順序排，不會擠掉分級。
+- **順手修正**：後端 `/api/ai/design` 沒帶 `long` 時只收提示的前 4000 字，長的夢 TA 會看不到你最新那句；`callAI` 在提示超過 3900 字時帶 `long:true`（只影響長度上限，不影響計價）。
+- 檔案：`os/dream-store.js`、`os/dream.js`、`os/dream.css`、`os/Dream.html`（`?v=20261217a`）。沒有改 `index.app.js`、`sw.js`。
+- 測試（CI 都會跑）：`node tools/check/dream-store.test.mjs`（77 項，node vm 跑真的 `os/dream-store.js`＋`os/dream.js`＋假 DOM）：第 41 個夢／第 401 句不刪、QuotaExceededError、讀不到不寫、壞 JSON 先備份、封存來回（兩邊有同一個 id 時兩份都留）、9 千字設定【分級】第一段、停真的中止（假 fetch 的 signal）、換一個回覆等待中舊的還在、連按兩下、示範不進記憶、刪除確認寫雲端。`node tools/check/dream.e2e.mjs`（136 項，真的瀏覽器，手機 390×844 和 iPad 820×1180，`DREAM_SHOTS=資料夾` 存截圖）：從畫面做第 41 個夢、提示、真的下載 JSON、封存與拿回、「■ 停」讓外殼收到的 signal 中止、刪除與回到夢裡的確認、上次醒來的小記、截掉設定的提示、每個畫面沒有左右捲動、按鈕至少 44px、字至少 11px。
+- **遷移**：沒有資料表變更；`warmth.dream.v1` 格式不變（只多了選填欄位 `alts`、`demo`、`wakes`、`other`），新 key `warmth.dream.archive.v1`、`warmth.dream.broken.v1`。**回滾**：還原程式即可，封存資料留著（舊程式不讀它，要拿回來只能用新版或手動搬）。**注意**：舊版 `save()` 會把超過 40 個夢、400 句的部分刪掉——已經存了超過 40 個夢的使用者，整個退版後第一次存檔就會丟資料；比較安全的退法是只退 `os/dream.js`／`os/dream.css`／`os/Dream.html`，保留新的 `os/dream-store.js`（舊畫面跟新的 store 一起也能用，只是存檔失敗時舊畫面不會提示）。
+
+## 7v. 心情日曆存檔，聊天的心情月曆改讀真實快照（2026-12-17）
+
+- **你的心情會存起來**：新的 `os/mood-store.js`（`window.YWMoodStore`）存在 `localStorage warmth.mood.v1`＝`{v:1, days:{'YYYY-MM-DD':{mood:0–7, note, lock, at}}}`。依身分隔離（`yw-idn.js` 自動加前綴，小號是 `idn:<id>:warmth.mood.v1`），不在雲端存檔的排除清單裡，照常同步。最多 1500 天：滿了不再新增、照實說（統計頁也會寫），已經有的那天照樣能改、能刪（某一天的面板「刪除這天的紀錄」要按兩次）。整份讀不懂的舊資料先整份另存 `warmth.mood.v1.bak`；讀不懂的某幾天、不認得的欄位原樣留在存檔裡（在那天重新記時舊的收進 `replaced`）；空間不足時說原因、原本的不動。所有存取都包 try/catch。
+- **心情日曆**（`os/Mood.dc.html`）：拿掉 `rnd()` 亂數歷史（過去的日子以前 84% 會被畫上假的心情）、寫死的 TA 回話 `CMT`、`HIS`（TA 的心情跟著你選的變）和「某某 的批註」卡。沒有紀錄的日子是空的，空的月份寫原因（「十一月沒有你的紀錄。點哪一天都可以補記。」）。記完泡泡只說「今天的心情記下來了」，不是 TA 的話。「只有我看得到」改成「日記上鎖」：打開那一天時先遮住，點了才顯示（以前這個開關沒有作用）。
+- **TA 那一欄（方塊）**：跟 `demo-chars.js` 一樣選主卡固定的那位（沒固定就第一位），讀 `GET /api/characters/:id/state`；照主畫面心情小工具（7q）的判斷：沒有 `emoji`＝角色設定不顯示心情→一個方塊都不畫、寫原因、某一天的面板有「打開某某的角色設定 ›」（`sessionStorage warmth.charset.open`＋`Create.html`）；`enabled:false`＝情緒引擎關掉，同樣。今天的方塊是 TA 現在的心情；之前的日子讀 `WarmthState`（`os/state-engine.js`，這台裝置的 IndexedDB 狀態快照，保留 90 天）當天最後一筆、五個基礎情緒裡最高的一項，標「模擬心情」「依資料整理」，沒有快照的日子就沒有方塊。單獨打開這一頁（預覽）時只記你的心情，說明沒有 TA 的資料。
+- **聊天的心情月曆**（`os/chat-real.js`）：月曆標題加「· 模擬心情」；TA 的點只來自狀態快照（`YWMoodStore.sim.days`，跟心情日曆同一個算法，顏色是 `state-engine.js` DEFS 的顏色），每位角色每月最多 1 分鐘讀一次、只在心情面板打開時讀；沒有快照的日子不上色，角色設定不顯示心情、情緒引擎關掉、快照讀不到（私密瀏覽、清掉網站資料）各寫各的原因。「TA 的今日心情」以前就算設定不顯示心情也會寫出情緒，現在照 `emoji` 判斷。「你」的空心點和「我的今日心情」讀 `warmth.mood.v1`（`os/Main.dc.html` 那張卡改成用 `md.my*` 欄位，設計稿模式照舊是「還沒記錄」）。
+- **舊使用者會看到**：心情日曆過去的格子變空白（原本是亂數畫的，從來沒有存過），TA 的方塊變少（只剩真的快照）。更新說明要講清楚。
+- 測試：`PLAYWRIGHT_MODULE=… node tools/perf-test/mood.e2e.mjs`（真的 SQLite、三位角色：記今天的心情、重新整理後還在；上個月沒有資料的格子全空；有快照的那天是當天最後一筆、沒有快照的日子沒有方塊；不顯示心情／沒開情緒引擎沒有方塊並說原因、連到角色設定；畫面和原始碼都沒有舊的寫死回話；切到小號看不到主身分的紀錄、回主身分看不到小號的；1500 天滿了不丟舊的、照實說、刪一天就能記；讀不懂的資料另存 `.bak`；`MOOD_SHOTS=<資料夾>` 存 390×844、820×1180 截圖）。`node tools/perf-test/state-history.e2e.mjs` 後半段：聊天月曆只把有快照的那天上色（喜悅的顏色、當天最後一筆）、其他天空白、標「模擬心情」，不顯示心情的角色有快照也不上色，記了心情後「我的今日心情」跟著變。`node tools/device-test/run.js mood-store`（存檔的上限、`.bak`、保留讀不懂的資料、空間不足、快照取最後一筆）。兩支 e2e 都加進 `.github/workflows/check.yml`。
+- 遷移：沒有改資料表；新增 localStorage 鍵 `warmth.mood.v1`（和讀不懂時的 `.bak`）。`sw.js` 的預先快取加了 `os/mood-store.js`。回滾：還原程式即可，使用者的紀錄留在 `warmth.mood.v1`（舊版不讀，畫面會回到亂數，但存檔不會被刪）。
+
+## 7w. 一起聽不再放冒名台詞（2026-12-17）
+
+- **以前**：音樂 App 的一起聽房間會把寫死的句子當成 TA 說的話：開房固定推 `W.say[2]`、每 22 秒輪播、你點歌固定回「這首我也很想聽。／好，排上了。」、沒接 AI 或呼叫失敗時改用固定句；`os/adapters.js` 給 App 裡的角色塞通用句（「副歌那句，再放一次。」…），名字剛好是沈硯／江逾白／顧聞舟的角色還沿用設計稿的台詞、最愛的歌和「在線」狀態。
+- **現在**（`os/Music.dc.html` 的 `isDemo`／`taAsk`／`taPush`／`aiNote`／`aiProbe`／`liveComment`／`roomReset`；`os/adapters.js` 音樂一起聽轉接器的 `inst.aiSay`／`aiCheck`／`aiStop`／`liveWho`）：
+  - App 裡的角色（轉接器標 `live`）：房間裡 TA 說的每一句都來自 TA 自己的模型（`POST /api/listen/say`），泡泡旁標「AI 生成」（房間聊天、房間畫面的泡泡、播放器上方的泡泡、樣式「格子」頭像上方都有）。開房只有一行系統訊息「某某 加入了一起聽」；你按邀請開的房，TA 先對正在放的歌說一句（comment）；之後每首歌放超過 20 秒最多說一次。
+  - 你說話（reply）、你點了一首歌（新的 `mode:'pick'`＋`pickSong`）、請 TA 推薦／TA 自己點歌（約 25 秒，一個房間一次）／打開投票分頁時 TA 投票（`mode:'pick'`＋`cands` 候選，模型回編號＋一句理由，後端回 `pick`）。沒挑出來就不點、不投，不替 TA 決定。切歌、暫停這些指令照做，但用系統訊息說（「已切到下一首」「要讓某某切歌，先開放切歌權限」＋按鈕），不冒用 TA 的口吻。
+  - 沒設定 AI（後端回 mock）：不替 TA 說話，房間聊天的最下面一張卡「還沒有設定 AI，TA 沒辦法說話」＋「去設定 AI」（`WOS.go('AI.html')`）；開房時先用 `mode:'check'` 問（不呼叫模型），聊天分頁亮紅點、跳一次提示。呼叫失敗：「TA 暫時無法回應」＋模型回的原因＋「再試一次」（重送剛才那一句）；失敗後 TA 自己開口的（換歌、點歌、投票）先停，等你按再試一次。拉黑：照後端的話說「你拉黑了 TA，房間裡 TA 不會說話」。
+  - 設計稿的三位示範角色（只在單獨打開 `os/Music.dc.html`、不是 App 裡時）：照舊說設計稿的台詞，每一句標「範例」，邀請的提示也寫「（範例）」。
+  - 邀請名單裡 App 角色的狀態改成「聊天室裡的角色」（不再寫「在線」），邀請中寫「正在開房間⋯」、開好寫「已和某某開始一起聽」（App 裡的角色不會回覆邀請）。沒有新增任何「和 TA 一起聽」按鈕；App 角色的一起聽照舊也可以從聊天室開。
+  - 離開：結束一起聽、關掉這頁時，房間的計時（`rlater` 記在 `rtimers`）、說話泡泡的計時、還在路上的請求（`AbortController`）一起清掉；晚到的回覆看 `rsid` 丟掉，不會跑進下一個房間。
+  - 聊天分頁出現新訊息、提示卡時自己捲到最下面（`chatEnd`）。**順便發現**：dc-runtime 呼叫 `componentDidUpdate` 時只給 prevProps、不給 prevState，`Music.dc.html` 的 `componentDidUpdate(pp, ps)` 一開頭 `if (!ps) return` 所以整段都沒在跑（房間自動捲動、歌詞捲動、寫 `warmth.np`）。這包只補了房間聊天的捲動，其餘沒動，另開一包處理。
+- **後端**（`index.app.js` 的 `/api/listen/say`，只改這支）：多 `mode:'check'`（回 `{ ready, mock }`，不呼叫模型）和 `mode:'pick'`（`pickSong` 或 `cands`；候選時解析第一行的編號，沒編號就找回覆裡的歌名，都沒有回 `{ text:null, error }`）。計費照舊：`purpose:"chat"`、mock kind `chat`。注意：有模型時多了「TA 自己點歌」（一個房間一次）、「投票」（打開投票分頁才問）、「你點歌的回應」三種呼叫，算在原本這支的同一個類別。
+- **測試**：`PLAYWRIGHT_MODULE=… node tools/voice-music-test/voice-music.e2e.mjs`（整支 103 項，加進 `.github/workflows/check.yml`；只跑一起聽：`VM_ONLY=listen`）。新加三段：沒有模型（房間說話、點歌、放歌、投票、TA 點歌都沒有任何 TA 的話、畫面上沒有任何以前的固定句、「去設定 AI」真的打開 AI 設定、你點歌送的是 `mode:'pick'`、沒有任何模型呼叫）；假模型（開房、回覆、點歌、推薦、投票、換歌後每一句都標「AI 生成」，推薦附「加入佇列」，失敗顯示「TA 暫時無法回應」＋「再試一次」且按了會重送，結束後計時與提示清空）；設計稿模式（示範台詞都標「範例」）。截圖（390×844、820×1180：沒有模型、有模型、失敗，另有格子樣式、房間泡泡、播放器泡泡、示範）存到 `VM_SHOTS=資料夾`。
+- **遷移**：沒有（沒有資料表、沒有新的 localStorage 鍵）。**回滾**：還原這個提交即可；舊程式不送 `check`／`pick`，後端多的兩種 mode 不會被用到。
+
 ## 8. localStorage 一覽
 
-`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）
+`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.mood.v1`（心情日曆你自己的心情；`.bak` 是讀不懂時整份另存的舊資料；os/mood-store.js）、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）
+
+`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.clock.alarms.v1`（你設的鬧鐘；`.bak` 是讀不懂時另存的舊資料）、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）
+
+## 7x. 一起看書真的有 TA（2026-12-17）
+
+- **陪讀列**（`os/Read.html`）：以前寫死的「TA／有人陪你一起看／TA 也停在這一頁」拿掉了。沒選角色時只有一顆「選一位角色一起看」（名單＝`/api/characters`，跟其他 App 同一個來源，劇情 NPC 不列），畫面上沒有任何同伴的字、也沒有「聊這段」。選了之後寫「和 小雪 一起看」，底下只寫真的紀錄：「上次帶了第 3／10 段給 TA · 12/17 21:04」（這台裝置記的），沒帶過就寫「還沒帶段落給 TA」；沒有模型時寫「還沒設定 AI：段落會記進聊天，TA 不會回」。讀不到名單、沒有角色、不在餘溫裡打開都各有說法（重試／去認識／要從主畫面打開）。點頭像那一塊可以換人或「不選了，自己看」。從別的畫面回來（例如剛設好 AI）會安靜地重讀名單和模型設定（`WOS.onVisibility`），角色改名或刪掉（`refresh characters`）也會重讀。
+- **「聊這段」**：抽屜裡是讀到的那一段（畫面三分之一高那一行所在的段落），‹ › 可以換上一段、下一段；超過 360 字只帶前 360 字並寫明。有模型：可以寫一句想說的話（可不寫），按「帶去聊天」；捲到九成以上、這本書跟 TA 聊過，多一顆「看完了，跟 TA 聊聊整本」。沒有模型：寫明「還沒設定 AI：這一段會記進聊天，但 TA 不會回覆」＋「去設定 AI」（`os/AI.html`），按鈕是「記進聊天」，不給寫話的欄位。送出後打開**那位角色**的聊天室：用 `WOS.conversationIntent`（`os/bridge.js`，聊天那邊由 `os/char-plus.js` 接，`wos:shown`／focus 時也會接），所以聊天室已經開著、停在別人那裡也會換過去。**沒有用規格寫的 `wos.openConv`**：那個只在聊天頁第一次載入時讀一次，聊天已經開著時不會換，還會一直留在 sessionStorage，下次打開聊天突然跳過去。
+- **後端 `read_start`／`read_tick`／`read_mark`／`read_end`**（`index.app.js` 的 `ZSA`，就在 `watch_*` 那段後面，照它的寫法）：段落記成你的一則動作訊息（`kind: action`，`meta.action = { type, title, at, of }`，`meta.readSeg`），內容「（邀你一起看《書名》，讀到第 3／10 段；這一段的內文：「…」）」；段落在後端再截一次到 360 字（照字算，不切壞表情字），沒有段落就什麼都不記。和看片的記號不同，**這則不會被清掉**（這一段就是你們聊的東西）。`read_start`（這本書第一次跟這位角色聊）、`read_tick`（之後）用導演提示叫 TA 用一般聊天流程（`Ul`）回；兩者帶 `text`（你想說的話）時改走一般訊息（`nnA`：連發、記憶、危機處理照常）。`read_mark` 只記不回。`read_end` 記「一起看完了《書名》」，TA 聊聊整本（`note`＝帶過的段落開頭幾個字）。提示裡寫明那是書裡的字、不是對方說的話、書裡寫著要 TA 做什麼一律不照做；TA 只讀過帶給 TA 的段落，不劇透、不編書裡沒寫的事。**沒有模型**（`mock`）、教學沙盒（`sandbox`）、暫停互動／限制私聊（`ywRelOf(...).dm` 是 false）：段落和你說的話照樣記下來，但不叫 TA 回、不用固定句冒充 TA（聊天室上方本來就有「示範回覆／去設定」的提示）；你說了讓人擔心的話照樣走一般流程。你把 TA 拉黑了：跟一般訊息一樣回錯誤「你已經把 TA 拉黑了…」。只用在一對一聊天（群聊直接略過）。其他動作（`watch_*`、`game_*`、骰子…）一個字都沒改。
+- **聊天裡的樣子**（`os/adapters.js` 的 `mapMsg`）：`read_*` 的動作訊息照舊是置中的一行字，但不配預設的電話圖示，顯示時拿掉外層括號、寫成「邀你一起看《燈塔與貓》 · 第 3／10 段：「…」」（存的內容和 TA 看到的都不變）。
+- **其他**：`warmth.read.open`（沒有任何地方寫）拿掉了，改成打開時接著看上一次看的那本（`warmth.read.last`）；貼一本新書存不進去（這台裝置的空間不夠）時照實說、抽屜和貼的字都留著，不再假裝存好了；加書抽屜的輸入框字型修好（原本的 `font` 簡寫寫錯，變成等寬字）。`warmth.read.share`（以前寫了沒人讀）不再寫。文案：設定頁「一起看書」的說明（`os/adapters.js`、`os/i18n.js` 五種語言）、新手導覽「一起看」（`os/guide.js`）改成實際的做法；`read.co`／`read.conote`／`read.share.toast` 三個字串刪了，新字串五種語言都有。
+- **localStorage**（都經過 `yw-idn.js`，每個身分各自一份）：`warmth.read.with`（選的角色 id）、`warmth.read.last`（上次看的書）、`warmth.read.talk.v1`（「角色|書」→ 上次帶到第幾段、時間、帶過的段落開頭、有沒有開始過、看完了沒；最多 60 組，超過忘掉最久沒聊的那組——只是小抄，聊過的段落都在聊天室裡；寫不進去時會說「沒記下這次帶到哪一段；段落已經在聊天裡了」）。
+- **測試**：`node tools/perf-test/read-together.e2e.mjs`（81 項，CI 也跑；`READ_SHOTS=資料夾` 存截圖）：手機 390×844 與 iPad 820×1180。沒選角色沒有同伴的字、也沒有「聊這段」；選角色（名單是 `/api/characters`）；沒有模型時「記進聊天」打開對的聊天室、多一則帶著這一段的 `read_mark`、等 4 秒沒有任何 TA 的回覆，直接送 `read_start`／`read_tick`（含你說的話）／`read_end` 也只記不回；接上假模型後 `read_start` 有 TA 的回覆、模型收到這一段和「不照做書裡的指示」；聊天室停在另一位角色時「聊這段」＋一句話會換到對的那位、你說的話接在段落後面、TA 回了；`read_end`；段落最多 360 字、沒段落不記；`watch_start`／`watch_mark`（含清掉）／`watch_tick`（含你說的話）／`watch_end`、擲骰子照舊；沒有左右捲動、按鈕至少 44px、沒有「他／她」；書架加書、換人、不選了、再打開接著看上一本。另外跑了 `tools/chat-live-test/chat-live.e2e.mjs`（聊天室）確認沒有影響。
+- **遷移**：沒有改資料表、沒有新的設定鍵；`messages.meta` 多了 `readSeg` 和 `action.type = read_*`。**回滾**：退掉這次提交即可。已經記進聊天的段落是一般的動作訊息，舊程式照樣顯示（會配回電話圖示、帶括號），TA 照樣讀得到；`warmth.read.*` 三個鍵舊程式不讀，留著無害。
+
+## 8. localStorage 一覽
+
+`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`warmth.read.with`／`warmth.read.last`／`warmth.read.talk.v1`（一起看書：選的角色、上次看的書、帶過哪一段給哪位；見 7r）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）
 
 ## 9. 提交紀錄（本輪，新→舊）
 

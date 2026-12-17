@@ -1,47 +1,186 @@
 /* 夢境（os/Dream.html）的存檔與「TA 隱約記得的夢」（window.YWDream）
  *
  * 夢境＝跟一位角色進入 IF 線／AU（平行世界）的可互動劇情；跟主線聊天分開存，不寫進聊天記錄。
- * 資料：localStorage「warmth.dream.v1」（每個身分各一份；雲端存檔會一起帶走）
+ * 資料：localStorage「warmth.dream.v1」（每個身分各一份：yw-idn.js 自動加前綴；雲端存檔會一起帶走）
  *   { v:1,
  *     dreams:[{ id, cid, cname, at, upd, title, wall, level, len, demo,
  *               world:{ tpl, name, desc, me, ta, open, style },
- *               msgs:[{ id, r:'u'|'a', t, at }],
+ *               msgs:[{ id, r:'u'|'a', t, at, demo（示範模式的內建句）, alt（上一個版本）, alts:[其他版本，新→舊] }],
  *               from:{ id, n }（從哪個夢的第幾句分出來的分支）,
- *               woke:{ at, title, text, ta, keep }（醒來後的小記；keep＝讓 TA 隱約記得） }],
+ *               woke:{ at, title, text, ta, keep, demo }（醒來後的小記；keep＝讓 TA 隱約記得）,
+ *               wakes:[{ at, title, text, ta, demo, n, back }]（「回到夢裡」之前的小記：n＝寫的時候有幾句，back＝什麼時候回到夢裡） }],
+ *     other:[讀不懂的舊項目，原樣留著],
  *     mem:{ 角色id:[{ id, at, name, me, ta, gist, turns }] }（TA 隱約記得的夢，最多 3 個、14 天內） }
+ * 封存：localStorage「warmth.dream.archive.v1」＝{ v:1, dreams:[同上，多一個 arc＝封存的時間] }（同一個身分、也跟雲端存檔走）
+ * 讀不懂的存檔（JSON 壞掉）在覆寫前先原樣搬到「warmth.dream.broken.v1」。
+ *
+ * 上限（MAXD 個夢、每個夢 MAXM 句）只是「建議」：超過了一個字都不刪，save() 回 over，畫面請使用者匯出或封存舊的夢。
+ * save() 一律回結果物件 { ok, over:'dreams'|'lines'|null, count, long:{id,n}|null, quota, error, db }，
+ *   ok=false 時 error＝quota（空間滿了）／write（不讓寫）／read（讀不到原本的存檔，為了不蓋掉它所以沒寫）／newer（新版 App 寫的存檔）。
  * 這支檔案在外殼（index.html，給聊天的 Vi.actionNote 用）和 os/Dream.html 都會載入。 */
 (function (root) {
   'use strict';
   if (root.YWDream) return;
-  var KEY = 'warmth.dream.v1', MAXD = 40, MAXM = 400, KEEP = 3, DAYS = 14;
+  var KEY = 'warmth.dream.v1', AKEY = 'warmth.dream.archive.v1', BKEY = 'warmth.dream.broken.v1';
+  var MAXD = 40, MAXM = 400, KEEP = 3, DAYS = 14;
+  var DEMO_GIST = '好像夢到一個很遠的地方，你也在。';   // 舊版示範模式寫進「隱約記得」的固定句：不注入主線
 
+  function LS() { return root.localStorage; }
+  function okDream(d) { return !!(d && d.id && d.cid && d.world && Array.isArray(d.msgs)); }
   function clean(db) {
     db = db && typeof db === 'object' && db.v === 1 ? db : { v: 1 };
     if (!Array.isArray(db.dreams)) db.dreams = [];
-    db.dreams = db.dreams.filter(function (d) { return d && d.id && d.cid && d.world && Array.isArray(d.msgs); });
+    var bad = db.dreams.filter(function (d) { return !okDream(d); });
+    if (bad.length) { db.other = (Array.isArray(db.other) ? db.other : []).concat(bad); db.dreams = db.dreams.filter(okDream); }
     if (!db.mem || typeof db.mem !== 'object') db.mem = {};
     return db;
   }
-  function load() { var d = null; try { d = JSON.parse(root.localStorage.getItem(KEY) || 'null'); } catch (e) { d = null; } return clean(d); }
+  function parse(raw) { if (raw == null || raw === '') return { ok: true, v: null }; try { return { ok: true, v: JSON.parse(raw) }; } catch (e) { return { ok: false }; } }
+  var health = '';   // 上一次 load()：''＝正常、read＝讀不到（瀏覽器擋住）、parse＝存檔讀不懂（下次存之前會先備份）、newer＝新版 App 寫的
+  function load() {
+    var d = null; health = '';
+    try { var p = parse(LS().getItem(KEY)); if (p.ok) d = p.v; else health = 'parse'; } catch (e) { health = 'read'; }
+    if (d && typeof d === 'object' && typeof d.v === 'number' && d.v > 1) health = 'newer';
+    return clean(d);
+  }
+  function isQuota(e) { return !!e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014 || /quota/i.test(String(e.message || ''))); }
+  function fail(e, db) { var q = isQuota(e); return { ok: false, over: null, quota: q, error: q ? 'quota' : 'write', db: db }; }
+  function overOf(db) {
+    var long = null;
+    db.dreams.forEach(function (d) { if (d.msgs.length > MAXM && (!long || d.msgs.length > long.n)) long = { id: d.id, n: d.msgs.length }; });
+    return { over: db.dreams.length > MAXD ? 'dreams' : long ? 'lines' : null, count: db.dreams.length, long: long };
+  }
+  // 寫之前先看一眼原本的：讀不到就不寫（免得空白蓋掉真的存檔）；JSON 壞掉先原樣備份；新版 App 寫的不蓋
+  function guard(key) {
+    var raw;
+    try { raw = LS().getItem(key); } catch (e) { return 'read'; }
+    if (raw == null || (raw.slice(0, 7) === '{"v":1,' && raw.charAt(raw.length - 1) === '}')) return '';   // 這支程式自己寫的（最常見）：不用再解析一次
+    var p = parse(raw);
+    if (!p.ok) {
+      try { if (LS().getItem(BKEY) !== raw) LS().setItem(BKEY, raw); } catch (e) { return isQuota(e) ? 'quota' : 'read'; }
+      return '';
+    }
+    if (p.v && typeof p.v === 'object' && typeof p.v.v === 'number' && p.v.v > 1) return 'newer';
+    return '';
+  }
   function save(db) {
     db = clean(db);
     db.dreams.sort(function (a, b) { return (b.upd || b.at) - (a.upd || a.at); });
-    if (db.dreams.length > MAXD) db.dreams = db.dreams.slice(0, MAXD);
-    db.dreams.forEach(function (d) { if (d.msgs.length > MAXM) d.msgs = d.msgs.slice(d.msgs.length - MAXM); });
-    try { root.localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { return false; }
+    var o = overOf(db), g = guard(KEY);
+    if (g) return { ok: false, over: o.over, count: o.count, long: o.long, quota: g === 'quota', error: g, db: db };
+    try { LS().setItem(KEY, JSON.stringify(db)); } catch (e) { var r = fail(e, db); r.over = o.over; r.count = o.count; r.long = o.long; return r; }
+    return { ok: true, over: o.over, count: o.count, long: o.long, quota: false, error: '', db: db };
   }
+  function status(db) { return overOf(db ? clean(db) : load()); }
   function newId(p) { return (p || 'dr_') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function clip(s, n) { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n) + '…' : s; }
 
-  // 醒來時勾了「讓 TA 隱約記得」：記一筆（同一個夢只留一筆）
+  // ---------- 封存：把夢移到另一個 key（不刪），可以再拿回來 ----------
+  function cleanA(a) { a = a && typeof a === 'object' && a.v === 1 ? a : { v: 1 }; if (!Array.isArray(a.dreams)) a.dreams = []; a.dreams = a.dreams.filter(okDream); return a; }
+  function loadArchive() { var a = null; try { var p = parse(LS().getItem(AKEY)); a = p.ok ? p.v : null; } catch (e) { a = null; } return cleanA(a); }
+  function rawOf(k) { try { return { ok: true, v: LS().getItem(k) }; } catch (e) { return { ok: false }; } }
+  function put(k, v) { try { if (v == null) LS().removeItem(k); else LS().setItem(k, v); return null; } catch (e) { return e; } }
+  // 兩個 key 都要寫成功才算數：第二個失敗就把第一個還原，什麼都不會只剩一半
+  function both(first, second) {
+    var e = put(first.k, first.v);
+    if (e) return fail(e);
+    e = put(second.k, second.v);
+    if (e) { put(first.k, first.old); return fail(e); }
+    return null;
+  }
+  // 另一邊已經有同一個 id（兩次寫入中間斷掉、雲端合併…）：兩份都留，搬過去的換一個新 id
+  function uniq(d, have) { if (have[d.id]) d.id = newId(); have[d.id] = 1; return d; }
+  function archive(ids) {
+    ids = [].concat(ids || []);
+    var g = guard(KEY) || guard(AKEY); if (g) return { ok: false, quota: g === 'quota', error: g, moved: 0 };
+    var m0 = rawOf(KEY), a0 = rawOf(AKEY); if (!m0.ok || !a0.ok) return { ok: false, quota: false, error: 'read', moved: 0 };
+    var db = load(), ar = loadArchive(), now = Date.now(), moved = [];
+    db.dreams = db.dreams.filter(function (d) { if (ids.indexOf(d.id) < 0) return true; d.arc = now; moved.push(d); return false; });
+    if (!moved.length) return { ok: true, moved: 0 };
+    var have = {}; ar.dreams.forEach(function (d) { have[d.id] = 1; });
+    ar.dreams = moved.map(function (d) { return uniq(d, have); }).concat(ar.dreams);
+    var r = both({ k: AKEY, v: JSON.stringify(ar), old: a0.v }, { k: KEY, v: JSON.stringify(db), old: m0.v });
+    if (r) { r.moved = 0; return r; }
+    var o = overOf(db);
+    return { ok: true, moved: moved.length, over: o.over, count: o.count };
+  }
+  // 最久沒動的 n 個（不含 skip 這個夢）
+  function oldest(n, skip) {
+    return load().dreams.filter(function (d) { return d.id !== skip; })
+      .sort(function (a, b) { return (a.upd || a.at) - (b.upd || b.at); }).slice(0, Math.max(0, n)).map(function (d) { return d.id; });
+  }
+  function restore(ids) {
+    ids = [].concat(ids || []);
+    var g = guard(KEY) || guard(AKEY); if (g) return { ok: false, quota: g === 'quota', error: g, moved: 0 };
+    var m0 = rawOf(KEY), a0 = rawOf(AKEY); if (!m0.ok || !a0.ok) return { ok: false, quota: false, error: 'read', moved: 0 };
+    var db = load(), ar = loadArchive(), moved = [], have = {};
+    db.dreams.forEach(function (d) { have[d.id] = 1; });
+    ar.dreams = ar.dreams.filter(function (d) { if (ids.indexOf(d.id) < 0) return true; delete d.arc; moved.push(uniq(d, have)); return false; });
+    db.dreams = moved.concat(db.dreams);
+    db.dreams.sort(function (a, b) { return (b.upd || b.at) - (a.upd || a.at); });
+    var r = both({ k: KEY, v: JSON.stringify(db), old: m0.v }, { k: AKEY, v: ar.dreams.length ? JSON.stringify(ar) : null, old: a0.v });
+    if (r) { r.moved = 0; return r; }
+    var o = overOf(db);
+    return { ok: true, moved: moved.length, over: o.over, count: o.count };
+  }
+  // 從封存裡刪掉（畫面要先問過）
+  function dropArchived(id) {
+    var g = guard(AKEY); if (g) return { ok: false, quota: g === 'quota', error: g };
+    var ar = loadArchive(), d = ar.dreams.filter(function (x) { return x.id === id; })[0];
+    if (!d) return { ok: true };
+    ar.dreams = ar.dreams.filter(function (x) { return x.id !== id; });
+    var e = put(AKEY, ar.dreams.length ? JSON.stringify(ar) : null);
+    if (e) return fail(e);
+    forget(d.cid, d.id);
+    return { ok: true };
+  }
+  // 匯出：所有的夢＋封存＋隱約記得的夢（db 可以傳「剛剛沒存成功的那份」，讓還沒存進去的內容也在檔案裡）
+  function exportData(db) {
+    db = db ? clean(db) : load();
+    return { app: 'warmth.dream', v: 1, exported: new Date().toISOString(), dreams: db.dreams, archive: loadArchive().dreams, mem: db.mem, other: db.other || [] };
+  }
+
+  // ---------- 系統提示的組裝：固定的部分（分級）一定整段送出，其他照優先順序放，放不下的截掉並回報 ----------
+  // parts：[{ k, t, fixed, p（數字越小越先放）, tail（放不下時可以只放前面）, min, label }]；輸出照陣列順序，用空一行接起來
+  function fit(parts, max) {
+    var SEP = '\n\n', list = [], used = 0, cut = [];
+    (parts || []).forEach(function (x, i) { var t = String((x && x.t) || ''); if (t) list.push({ x: x, t: t, i: i, on: false }); });
+    var order = list.slice().sort(function (a, b) { var fa = a.x.fixed ? 0 : 1, fb = b.x.fixed ? 0 : 1; return fa - fb || (a.x.p || 0) - (b.x.p || 0) || a.i - b.i; });
+    order.forEach(function (y) {
+      var sep = used ? SEP.length : 0, room = max - used - sep;
+      if (y.x.fixed || y.t.length <= room) { y.on = true; used += sep + y.t.length; return; }
+      if (y.x.tail && room - 1 >= (y.x.min || 120)) { y.t = y.t.slice(0, room - 1) + '…'; y.on = true; used += sep + y.t.length; }
+      cut.push(y.x.label || y.x.k);
+    });
+    // 分隔一共是「放進去的段數 − 1」個，跟放的先後無關：總長不會超過 max（固定的部分本身就超過時例外）
+    var text = list.filter(function (y) { return y.on; }).map(function (y) { return y.t; }).join(SEP);
+    return { text: text, cut: cut };
+  }
+  // 可以中止的請求：call(signal) 是真的送出（signal 傳給 fetch）；按「停」時馬上結束（AbortError），就算後端晚一點才回也不用它
+  function ask(call, signal) {
+    function ab() { var e = new Error('aborted'); e.name = 'AbortError'; return e; }
+    if (signal && signal.aborted) return Promise.reject(ab());
+    var p;
+    try { p = Promise.resolve(call(signal)); } catch (e) { return Promise.reject(e); }
+    if (!signal || !signal.addEventListener) return p;
+    return new Promise(function (res, rej) {
+      var done = false, on = function () { if (done) return; done = true; rej(ab()); };
+      signal.addEventListener('abort', on);
+      p.then(function (v) { signal.removeEventListener('abort', on); if (!done) { done = true; if (signal.aborted) rej(ab()); else res(v); } },
+        function (e) { signal.removeEventListener('abort', on); if (!done) { done = true; rej(signal.aborted ? ab() : e); } });
+    });
+  }
+
+  // 醒來時勾了「讓 TA 隱約記得」：記一筆（同一個夢只留一筆）。示範模式寫的小記不記
   function remember(d, gist) {
+    if (!d || (d.woke && d.woke.demo)) return { ok: false, quota: false, error: 'demo' };
     var db = load(), cid = d.cid, list = (db.mem[cid] || []).filter(function (m) { return m.id !== d.id; });
     list.unshift({ id: d.id, at: Date.now(), name: clip(d.world.name, 20), me: clip(d.world.me, 40), ta: clip(d.world.ta, 40), gist: clip(gist, 160), turns: 0 });
     db.mem[cid] = list.slice(0, KEEP);
     return save(db);
   }
   function forget(cid, id) {
-    var db = load(); if (!db.mem[cid]) return true;
+    var db = load(); if (!db.mem[cid]) return { ok: true };
     db.mem[cid] = db.mem[cid].filter(function (m) { return m.id !== id; });
     if (!db.mem[cid].length) delete db.mem[cid];
     return save(db);
@@ -55,19 +194,23 @@
     if (!id || typeof id !== 'string') return '';
     var db = load(), list = (db.mem[id] || []).filter(function (m) { return Date.now() - m.at < DAYS * 86400000; });
     if (!list.length) { if (db.mem[id]) { delete db.mem[id]; save(db); } return ''; }
-    var t = '\n【隱約記得的夢】你最近做過' + (list.length > 1 ? '幾個' : '一個') + '和對方有關的夢。夢不是真的發生過的事，你只記得零碎的片段和感覺，細節很模糊：';
+    var use = list.filter(function (m) { return m.gist !== DEMO_GIST; });   // 舊版示範模式的固定句留在存檔裡，但不注入
+    if (!use.length) return '';
+    var t = '\n【隱約記得的夢】你最近做過' + (use.length > 1 ? '幾個' : '一個') + '和對方有關的夢。夢不是真的發生過的事，你只記得零碎的片段和感覺，細節很模糊：';
     var fresh = false;
-    list.slice(0, 2).forEach(function (m) {
+    use.slice(0, 2).forEach(function (m) {
       t += '\n・' + ago(m.at) + '：夢裡是「' + m.name + '」的世界，你是' + (m.ta || '另一個身分的自己') + '，對方是' + (m.me || '那個世界裡的對方') + '。' + (m.gist ? '還記得的片段：' + m.gist : '');
       if ((m.turns || 0) < 3) fresh = true;
     });
     t += fresh
       ? '\n可以在聊天自然的時候提一下（例如「我好像夢到你了…」），照你的個性說，提一次就好，不要硬塞進每一句；對方問起再多說一點，但不要把夢裡的身分或事情當成現實。'
       : '\n平常不用主動提；對方聊到夢、或問起時，可以說你好像夢過，記得的只有片段。';
-    list.forEach(function (m) { m.turns = (m.turns || 0) + 1; });
+    use.forEach(function (m) { m.turns = (m.turns || 0) + 1; });
     db.mem[id] = list; save(db);
     return t;
   }
 
-  root.YWDream = { v: 1, KEY: KEY, load: load, save: save, newId: newId, clip: clip, remember: remember, forget: forget, remembered: remembered, note: note };
+  root.YWDream = { v: 1, KEY: KEY, AKEY: AKEY, BKEY: BKEY, MAXD: MAXD, MAXM: MAXM, load: load, save: save, status: status, health: function () { return health; }, newId: newId, clip: clip,
+    loadArchive: loadArchive, archive: archive, oldest: oldest, restore: restore, dropArchived: dropArchived, exportData: exportData,
+    fit: fit, ask: ask, remember: remember, forget: forget, remembered: remembered, note: note };
 })(window);

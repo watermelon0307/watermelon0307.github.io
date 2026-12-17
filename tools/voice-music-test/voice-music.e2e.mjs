@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 語音的聲音效果、唱歌、一起聽換歌、收藏的語音、生圖預設提示詞、桌面主題卡片 · 在真的瀏覽器裡走一遍（Playwright／Chromium，手機 390×844）
+/* 語音的聲音效果、唱歌、一起聽換歌、一起聽不放冒名台詞、收藏的語音、生圖預設提示詞、桌面主題卡片 · 在真的瀏覽器裡走一遍（Playwright／Chromium，手機 390×844）
    用法：node tools/voice-music-test/voice-music.e2e.mjs（VM_SHOTS=資料夾 指定截圖位置）
    不連外：AI 模型、ElevenLabs、網易雲、生圖服務全部在測試瀏覽器裡攔下來回假的（金鑰也是假的字串），其他外部網址一律擋掉。 */
 import { createServer } from 'node:http';
@@ -65,7 +65,7 @@ function unit() {
 
 /* ---------- 假的外部服務：只在測試瀏覽器裡 ---------- */
 const MOCK_HOST = 'llm.voicemusic.invalid';
-const LLM = { calls: [], replies: [] };
+const LLM = { calls: [], replies: [], failListen: false };
 const EL = { tts: [], sing: [] };
 const IMG = { calls: [] };
 // 0.6 秒的無聲 WAV（RIFF）：ElevenLabs 假回應
@@ -95,6 +95,8 @@ async function mocks(ctx) {
     const msgs = body.messages || [], sys = msgs.filter((m) => m.role === 'system').map((m) => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join('\n');
     const wantsJson = !!body.response_format || /JSON/.test(sys.slice(0, 400));
     LLM.calls.push({ sys, all: JSON.stringify(msgs), msgs, json: wantsJson, stream: !!body.stream });
+    // 一起聽房間的模型呼叫故意失敗（測「TA 暫時無法回應」＋再試一次）
+    if (LLM.failListen && /一起聽/.test(sys)) return route.fulfill({ status: 500, headers: { 'content-type': 'application/json', ...cors }, body: JSON.stringify({ error: { message: 'mock upstream down' } }) });
     const text = wantsJson ? '{}' : (body.stream && /「小夏」/.test(sys) ? replyFor(msgs) : '嗯，我在。');
     if (body.stream) {
       const sse = 'data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', model: body.model, choices: [{ index: 0, delta: { content: text }, finish_reason: null }] }) + '\n\n' +
@@ -459,6 +461,217 @@ async function theme(ctx0) {
   ok(errs.filter((e) => !/AbortError|aborted/i.test(e)).length === 0, '主題這段沒有程式錯誤', errs);
 }
 
+/* ================= 一起聽：TA 不說寫好的台詞（2026-12-17） ================= */
+// 以前房間裡會出現、冒充 TA 說的固定句（設計稿示範角色的台詞、通用句、點歌／指令的固定回覆）。App 裡的角色一句都不能出現
+const FIXED = ['這首適合下雨天。', '音量小一點，你明天要早起。', '我在聽。', '副歌那句，再放一次。', '這首好想放在店裡！', '副歌好甜！', '下次一起去音樂祭吧？', '我一邊挖冰一邊在聽喔。',
+  '這首很適合值完夜班聽。', '記得早點睡。', '我也很喜歡這段。', '下班路上剛好聽完。', '嗯，我也喜歡這段。', '你挑的歌，都不錯。', '對吧對吧！', '我就知道你會喜歡！', '嗯，聽著很放鬆。', '這首我會存起來。',
+  '這首好好聽。', '跟你一起聽，感覺不太一樣。', '這首我也很想聽。', '好，排上了。', '好，換這首。', '我還不能切歌', '好，先停一下。', '要我暫停的話', '這首你應該會喜歡', '等歌載入了，我再推一首給你。', '一起聽歌吧。', '接受了邀請'];
+const TEST_SONGS = [{ id: 901, t: '海邊的信', a: ['測試樂團'], al: '測試專輯', d: 240, c: ['#2A3266', '#8C6FD8'], lr: [[0, '第一句歌詞'], [12, '第二句歌詞']] },
+  { id: 902, t: '雨停之前', a: ['測試樂團'], al: '測試專輯', d: 230, c: ['#26404A', '#7FC8B8'], lr: [[0, '雨停之前']] },
+  { id: 903, t: '末班車', a: ['另一位歌手'], al: '夜路', d: 210, c: ['#3A2A4A', '#E89AB8'], lr: [[0, '末班車']] },
+  { id: 904, t: '紙船', a: ['另一位歌手'], al: '夜路', d: 200, c: ['#40382A', '#E8C27A'], lr: [[0, '紙船']] }];
+// 音樂頁送到 /api/listen/say 的每一個請求都記下來（看 mode、候選、點的歌）
+const spyListen = (fr) => fr.evaluate(() => { if (window.__lsSpy) return; window.__lsSpy = true; window.__ls = []; const f = WOS.api; WOS.api = function (path, opts) { if (String(path).indexOf('/api/listen/say') >= 0) { try { window.__ls.push(JSON.parse(JSON.stringify(opts.body))); } catch (e) { /* 略過 */ } } return f.apply(this, arguments); }; });
+const lsCalls = (fr) => fr.evaluate(() => window.__ls.slice());
+// 音樂頁：放進幾首不需要網路的測試歌（沒有 ncm，進度照設計稿的計時走），等 App 裡的角色載進一起聽名單
+async function musicWith(p, name) {
+  const fr = await page(p, 'Music.dc.html');
+  let key = null;
+  for (let i = 0; i < 80 && !key; i++) { key = await fr.evaluate((n) => { const i = WOS.instance(); const k = i && i.WHO && Object.keys(i.WHO).find((k) => i.WHO[k].name === n && i.WHO[k].live); return k || null; }, name); if (!key) await sleep(250); }
+  // 佇列先放兩首；另外兩首當「相似的歌」（TA 推薦、TA 點歌的候選來源）
+  await fr.evaluate((S) => { const i = WOS.instance(); S.forEach((x) => { if (!i.song(x.id)) i.SONGS.push(Object.assign({}, x)); }); i.ncmSimi = [903, 904]; i.setState({ queue: [901, 902], cur: 901, pos: 0, playing: true, req: {} }); }, TEST_SONGS);
+  await spyListen(fr);
+  return { fr, key };
+}
+const roomOf = (fr) => fr.evaluate(() => { const i = WOS.instance(), s = i.state, R = s.room; return { together: s.together, chat: R.chat.map((m) => ({ k: m.k, t: m.t, src: m.src || '', act: m.act ? m.act.n : '' })), ai: R.ai, typing: R.typing, say: s.say, sayTag: s.sayTag, vote: R.vote, queue: s.queue.slice(), req: Object.assign({}, s.req), rt: (i.rtimers || []).length }; });
+// 房間的聊天分頁：畫面上每個 TA 的泡泡和它下面的標示
+const roomDom = (fr) => fr.evaluate(() => { const el = document.getElementById('mrm'); const tags = [...el.querySelectorAll('[data-say-tag]')].map((t) => t.textContent.trim()); const n = document.getElementById('mrai'); return { text: el.innerText, tags, notice: n ? { t: n.innerText, k: n.getAttribute('data-k'), btn: (n.querySelector('button') || {}).textContent || '', bh: n.querySelector('button') ? n.querySelector('button').offsetHeight : 0 } : null, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }; });
+async function openChat(fr) { await fr.evaluate(() => { const i = WOS.instance(); i.setRoom({ open: true, min: false, tab: 'chat', unread: false }); i.setState({ rv: 'talk' }); i.chatEnd(); }); await sleep(500); }
+async function waitRoom(fr, fn, n) { let r = null; for (let i = 0; i < (n || 60); i++) { r = await roomOf(fr); if (fn(r)) return r; await sleep(250); } return r; }
+const fixedIn = (txt) => FIXED.filter((f) => String(txt).indexOf(f) >= 0);
+// 聊天分頁停在最新一則（提示卡、TA 的回覆一出現就看得到）
+const atBottom = async (fr) => { await sleep(900); return fr.evaluate(() => { const e = document.getElementById('mrc'); return { ok: e.scrollTop + e.clientHeight >= e.scrollHeight - 4, top: e.scrollTop, h: e.clientHeight, sh: e.scrollHeight }; }); };
+async function wide(p, name) { await p.setViewportSize({ width: 820, height: 1180 }); await sleep(700); await shot(p, name + '-820'); await p.setViewportSize({ width: 390, height: 844 }); await sleep(500); }
+
+// ---- 沒有設定 AI：不替 TA 說話，照實說原因，按鈕真的去 AI 設定 ----
+async function listenNoModel() {
+  console.log('\n一起聽（沒有設定 AI）：不替 TA 說話、說清楚原因');
+  const c = await open(390, 844), { p, errs } = c;
+  const made = await api(p, '/api/characters', { body: { name: '阿青', data: { age: 24 } } });
+  const ch = ((await api(p, '/api/characters')).body || []).find((x) => x.name === '阿青') || {};
+  const convs = (await api(p, '/api/conversations')).body || [];
+  ok(made.status === 200 && ch.id && convs.some((x) => x.type === 'direct' && x.members && x.members[0] === ch.id), '（準備）建立角色阿青（有聊天室）', { st: made.status, convs: convs.map((x) => x.type) });
+  const calls0 = LLM.calls.length;
+  const { fr, key } = await musicWith(p, '阿青');
+  ok(!!key, '音樂頁的一起聽名單有阿青（App 裡的角色）', key);
+  if (!key) { await c.ctx.close(); return; }
+  await fr.evaluate((k) => WOS.instance().invite(k), key);
+  await sleep(2600);
+  await openChat(fr);
+  let R = await waitRoom(fr, (r) => r.ai);
+  ok(R.together === key && R.chat.length >= 1 && R.chat[0].k === 'sys' && /阿青 加入了一起聽/.test(R.chat[0].t), '開房：只有一行系統訊息「阿青 加入了一起聽」', R.chat);
+  ok(R.ai && R.ai.kind === 'nokey' && R.ai.t === '還沒有設定 AI，TA 沒辦法說話', '沒有模型：房間說「還沒有設定 AI，TA 沒辦法說話」', R.ai);
+  // 你說話、請 TA 點歌、你點歌、放了一陣子、TA 自己點歌、投票：TA 一句都不說
+  await fr.evaluate(() => { const i = WOS.instance(); i.send('這首好聽'); }); await sleep(1200);
+  await fr.evaluate(() => { const i = WOS.instance(); i.send('你來點一首'); }); await sleep(1200);
+  await fr.evaluate(() => { const i = WOS.instance(); i.addReq(903, 'me'); }); await sleep(1500);
+  await fr.evaluate(() => WOS.instance().setState({ pos: 40 })); await sleep(300);
+  await fr.evaluate(() => { const i = WOS.instance(); i.acc = 22; i.acc2 = 26; i.step(); }); await sleep(1500);
+  await fr.evaluate(() => { const i = WOS.instance(); i.charVote(true); i.charRequest(); }); await sleep(1500);
+  R = await roomOf(fr);
+  const dom = await roomDom(fr);
+  ok(R.chat.filter((m) => m.k === 'them').length === 0 && !R.say, '說話、點歌、放歌、投票、TA 點歌：房間裡沒有任何一句以 TA 名義說的話', R.chat);
+  ok(fixedIn(dom.text).length === 0, '畫面上沒有任何寫好的固定句', fixedIn(dom.text));
+  ok(dom.notice && /還沒有設定 AI，TA 沒辦法說話/.test(dom.notice.t) && dom.notice.btn.trim() === '去設定 AI' && dom.notice.bh >= 44 && dom.notice.k === 'nokey', '房間的聊天裡：原因＋「去設定 AI」按鈕（夠大）', dom.notice);
+  ok(!R.typing, '沒有假的「TA 正在輸入」', R.typing);
+  ok(R.chat.some((m) => m.k === 'me' && m.t === '這首好聽') && R.queue.indexOf(903) >= 0 && R.req[903] === 'me', '你的話、你點的歌照常留著（房間照常運作）', R.chat);
+  const ls = await lsCalls(fr);
+  ok(ls.length > 0 && ls.every((b) => b.characterId === ch.id), '有問過後端（用阿青自己的設定）', ls.map((b) => b.mode));
+  ok(ls.some((b) => b.mode === 'pick' && b.pickSong && b.pickSong.title === '末班車'), '你點歌：送出去的是 mode:pick、點的是〈末班車〉', ls.map((b) => [b.mode, b.pickSong]));
+  ok(LLM.calls.length === calls0, '沒有模型就沒有任何模型呼叫', LLM.calls.length - calls0);
+  ok(dom.sw <= dom.cw, '390 寬沒有橫向捲動', dom);
+  const b1 = await atBottom(fr);
+  ok(b1.ok, '聊天停在最新一則，提示卡整張看得到', b1);
+  await shot(p, 'listen-nokey');
+  await wide(p, 'listen-nokey');
+  // 樣式「格子」：頭像上方的泡泡不放假的一句，改寫房間狀態
+  await fr.evaluate(() => { const i = WOS.instance(); i.setRs({ style: 'grid' }); i.setState({ rv: 'music' }); }); await sleep(600);
+  const g = await fr.evaluate(() => document.getElementById('mrm').innerText);
+  ok(/還沒有設定 AI，TA 沒辦法說話/.test(g) && fixedIn(g).length === 0, '樣式「格子」：頭像上方寫房間的狀態，不是一句假的 TA 台詞', g.slice(0, 300));
+  await shot(p, 'listen-nokey-grid');
+  await fr.evaluate(() => { const i = WOS.instance(); i.setRs({ style: 'glass' }); i.setState({ rv: 'talk' }); }); await sleep(400);
+  // 按「去設定 AI」：真的打開 AI 設定
+  await fr.click('#mrai button');
+  let ai = null; for (let i = 0; i < 60 && !ai; i++) { ai = frameOf(p, 'AI.html'); if (!ai) await sleep(150); }
+  ok(!!ai, '按「去設定 AI」→ 打開 AI 設定頁');
+  ok(errs.filter((e) => !/AbortError|aborted/i.test(e)).length === 0, '沒有 AI 的一起聽沒有程式錯誤', errs);
+  await c.ctx.close();
+}
+
+// ---- 有（假的）模型：每一句都是 AI 產生、標「AI 生成」；失敗時照實說、可以再試一次；離開時計時清乾淨 ----
+async function listenAI(ctx0, r0) {
+  console.log('\n一起聽（有 AI）：每句標「AI 生成」、點歌送 mode:pick、失敗可以再試一次');
+  const { p, errs } = ctx0;
+  // 前一段（桌面主題）開著的「動效、靈動島與開場」面板先收起來，不然會蓋住房間
+  await p.evaluate(() => { const b = document.querySelector('#wos-fxp [data-x="close"]'); if (b) b.click(); });
+  await sleep(600);
+  LLM.replies.push(['剛換到這首歌', '海邊的信，好像真的聞到海風。']);
+  LLM.replies.push(['對方剛在房間裡說：「今天好累」', '累了就靠著我聽完這首吧。']);
+  LLM.replies.push(['對方剛點了《末班車》', '末班車啊，我也想搭一次。']);
+  LLM.replies.push(['輪到你點一首歌', '1\n這首很像今晚的天氣。']);
+  const { fr, key } = await musicWith(p, '小夏');
+  ok(!!key, '音樂頁的一起聽名單有小夏', key);
+  if (!key) return;
+  await fr.evaluate((k) => WOS.instance().invite(k), key);
+  await sleep(2000);
+  await openChat(fr);
+  let R = await waitRoom(fr, (r) => r.chat.some((m) => m.k === 'them'), 80);
+  ok(R.chat.filter((m) => m.k === 'them').length >= 1 && R.chat.filter((m) => m.k === 'them').every((m) => m.src === 'ai'), '開房：TA 對正在放的歌說的第一句是 AI 產生的', R.chat);
+  // 你說話
+  await fr.evaluate(() => WOS.instance().send('今天好累'));
+  R = await waitRoom(fr, (r) => r.chat.some((m) => m.k === 'them' && /靠著我/.test(m.t)), 80);
+  ok(R.chat.some((m) => m.k === 'them' && /靠著我/.test(m.t) && m.src === 'ai'), '你說話：TA 用自己的模型回（AI 生成）', R.chat.slice(-3));
+  // 你點歌：mode:pick
+  await fr.evaluate(() => WOS.instance().addReq(903, 'me'));
+  R = await waitRoom(fr, (r) => r.chat.some((m) => m.k === 'them' && /末班車啊/.test(m.t)), 80);
+  let ls = await lsCalls(fr);
+  const pk = ls.find((b) => b.mode === 'pick' && b.pickSong);
+  ok(pk && pk.pickSong.title === '末班車' && pk.characterId === r0.ch.id, '你點了〈末班車〉：送出 mode:pick＋點的那首', pk);
+  ok(R.chat.some((m) => m.k === 'them' && /末班車啊/.test(m.t) && m.src === 'ai'), '點歌的回覆是 AI 產生的', R.chat.slice(-3));
+  // 請 TA 推薦：mode:pick＋候選，TA 挑的那首可以加入佇列
+  await fr.evaluate(() => WOS.instance().send('你來點一首'));
+  R = await waitRoom(fr, (r) => r.chat.some((m) => m.k === 'them' && /今晚的天氣/.test(m.t)), 80);
+  ls = await lsCalls(fr);
+  const pc = ls.find((b) => b.mode === 'pick' && Array.isArray(b.cands) && b.cands.length);
+  const rec = R.chat.find((m) => m.k === 'them' && /今晚的天氣/.test(m.t));
+  ok(pc && pc.cands.every((x) => x.id && x.title) && rec && rec.src === 'ai' && rec.act === '加入佇列', '請 TA 推薦：送出候選，TA 挑一首、說為什麼（AI 生成），附「加入佇列」', { pc, rec });
+  // 投票分頁：TA 的票也是模型挑的
+  await fr.evaluate(() => { const i = WOS.instance(); i.setRoom({ tab: 'vote' }); i.charVote(true); });
+  R = await waitRoom(fr, (r) => r.vote && r.vote.theirs, 60);
+  ok(R.vote && R.vote.theirs && R.vote.cands.indexOf(R.vote.theirs) >= 0, '投票：TA 的票是模型從候選裡挑的', R.vote);
+  await openChat(fr);
+  // 放了一陣子：換歌後的一句（comment）也是 AI
+  const n0 = R.chat.filter((m) => m.k === 'them').length;
+  await fr.evaluate(() => WOS.instance().setState({ cur: 902, pos: 30 })); await sleep(300);
+  await fr.evaluate(() => { const i = WOS.instance(); i.acc = 22; i.step(); });
+  R = await waitRoom(fr, (r) => r.chat.filter((m) => m.k === 'them').length > n0, 80);
+  ok(R.chat.filter((m) => m.k === 'them').length > n0 && ls.length >= 4, '換歌放了一陣子：TA 說一句（AI）', R.chat.slice(-2));
+  await sleep(600);
+  const dom = await roomDom(fr);
+  const them = R.chat.filter((m) => m.k === 'them');
+  ok(them.length >= 4 && them.every((m) => m.src === 'ai') && dom.tags.length === them.length && dom.tags.every((t) => t === 'AI 生成'), '每一個 TA 的泡泡下面都標「AI 生成」（' + dom.tags.length + ' 則）', { tags: dom.tags, n: them.length });
+  ok(fixedIn(dom.text).length === 0 && !dom.notice, '沒有任何寫好的固定句、沒有錯誤提示', { fixed: fixedIn(dom.text), notice: dom.notice });
+  // 房間的「音樂」畫面、播放器上方的泡泡：TA 說話時也帶「AI 生成」
+  await fr.evaluate(() => { const i = WOS.instance(); i.setState({ rv: 'music' }); i.taPush('這段副歌好溫柔。', 'ai'); });
+  await sleep(500);
+  const sig = await fr.evaluate(() => { const b = document.querySelector('#mrm .rsg-say'); return b ? b.innerText : ''; });
+  ok(/這段副歌好溫柔。/.test(sig) && /AI 生成/.test(sig), '房間畫面上 TA 的泡泡標「AI 生成」', sig);
+  await shot(p, 'listen-ai-room-bubble');
+  await fr.evaluate(() => { const i = WOS.instance(); i.setRoom({ open: false, min: true }); i.setState({ open: true }); i.taPush('這段副歌好溫柔。', 'ai'); });
+  await sleep(500);
+  const pb = await fr.evaluate(() => { const b = [...document.querySelectorAll('.bub')].find((e) => /這段副歌好溫柔/.test(e.innerText) && e.offsetParent); return b ? b.innerText : ''; });
+  ok(/AI 生成/.test(pb), '播放器上方 TA 的泡泡也標「AI 生成」', pb);
+  await shot(p, 'listen-ai-player-bubble');
+  await fr.evaluate(() => { const i = WOS.instance(); i.setState({ open: false, say: null, rv: 'talk' }); i.setRoom({ open: true, min: false, chat: i.state.room.chat.filter((m) => m.t !== '這段副歌好溫柔。') }); });
+  await openChat(fr);
+  const b2 = await atBottom(fr);
+  ok(b2.ok, '聊天停在最新一則', b2);
+  await shot(p, 'listen-ai');
+  await wide(p, 'listen-ai');
+  // 失敗：照實說「TA 暫時無法回應」，不放固定句；按「再試一次」重送同一句
+  LLM.failListen = true;
+  const n1 = them.length;
+  await fr.evaluate(() => WOS.instance().send('還在嗎'));
+  R = await waitRoom(fr, (r) => r.ai, 80);
+  const fd = await roomDom(fr);
+  ok(R.ai && R.ai.kind === 'fail' && R.ai.t === 'TA 暫時無法回應' && R.chat.filter((m) => m.k === 'them').length === n1 && !R.typing, '模型失敗：顯示「TA 暫時無法回應」，沒有冒名的回覆', { ai: R.ai, chat: R.chat.slice(-2) });
+  ok(fd.notice && fd.notice.btn.trim() === '再試一次' && fd.notice.bh >= 44 && fixedIn(fd.text).length === 0, '失敗提示附「再試一次」按鈕', fd.notice);
+  const b3 = await atBottom(fr);
+  ok(b3.ok, '失敗提示卡整張看得到', b3);
+  await shot(p, 'listen-fail');
+  await wide(p, 'listen-fail');
+  LLM.failListen = false;
+  LLM.replies.push(['對方剛在房間裡說：「還在嗎」', '在，剛剛恍神了一下。']);
+  await fr.click('#mrai button');
+  R = await waitRoom(fr, (r) => r.chat.some((m) => m.k === 'them' && /恍神/.test(m.t)), 80);
+  ok(R.chat.some((m) => m.k === 'them' && /恍神/.test(m.t) && m.src === 'ai') && !R.ai, '按「再試一次」：重送剛才那句，TA 的回覆（AI 生成）出現、提示收起來', { ai: R.ai, chat: R.chat.slice(-2) });
+  // 離開：房間的計時清空、還在路上的回覆不會跑進下一個房間
+  await fr.evaluate(() => WOS.instance().send('最後一句'));
+  await sleep(150);
+  await fr.evaluate(() => WOS.instance().endSession());
+  await sleep(2500);
+  R = await roomOf(fr);
+  ok(R.together === null && R.rt === 0 && R.chat.length === 0 && !R.say && !R.ai, '結束一起聽：房間的計時、提示、還在路上的回覆都清掉', R);
+  ok(errs.filter((e) => !/AbortError|aborted/i.test(e)).length === 0, '有 AI 的一起聽沒有程式錯誤', errs);
+}
+
+// ---- 單獨打開設計稿（不是 App 裡）：示範角色的台詞一律標「範例」 ----
+async function listenDemo() {
+  console.log('\n一起聽（設計稿示範）：示範角色的台詞標「範例」');
+  const ctx = await BR.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-TW', serviceWorkers: 'block' });
+  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+  const p = await ctx.newPage(), errs = [];
+  p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.message).slice(0, 240)));
+  await p.goto(BASE + '/os/Music.dc.html');
+  await p.waitForFunction(() => window.WOS && WOS.instance && WOS.instance() && WOS.instance().WHO, null, { timeout: 30000 });
+  await sleep(800);
+  const live = await p.evaluate(() => !!WOS.live);
+  ok(!live, '（準備）設計稿模式，不是 App 裡');
+  await p.evaluate(() => { const i = WOS.instance(); i.setState({ cur: 1, pos: 0, playing: true }); i.invite('yan'); });
+  await sleep(2200);
+  await p.evaluate(() => { const i = WOS.instance(); i.setRoom({ open: true, min: false, tab: 'chat' }); i.setState({ rv: 'talk' }); i.send('這首好聽'); });
+  await sleep(2200);
+  await p.evaluate(() => { const i = WOS.instance(); i.setState({ pos: 30 }); i.acc = 22; i.step(); });
+  await sleep(800);
+  const R = await p.evaluate(() => WOS.instance().state.room.chat.map((m) => ({ k: m.k, t: m.t, src: m.src || '' })));
+  const tags = await p.evaluate(() => [...document.querySelectorAll('#mrm [data-say-tag]')].map((t) => t.textContent.trim()));
+  const them = R.filter((m) => m.k === 'them');
+  ok(them.length >= 3 && them.every((m) => m.src === 'sample') && tags.length === them.length && tags.every((t) => t === '範例'), '示範角色：開場、回覆、輪播的台詞都標「範例」（' + them.length + ' 則）', { R, tags });
+  await shot(p, 'listen-demo-sample');
+  ok(errs.length === 0, '設計稿模式沒有程式錯誤', errs);
+  await ctx.close();
+}
+
 // 只跑後面幾段時（VM_SKIPVOICE=1，開發用）：建好小夏、傳一則語音就好
 async function quickVoice(ctx0) {
   const { p } = ctx0;
@@ -478,13 +691,24 @@ async function quickVoice(ctx0) {
 async function run() {
   unit();
   await swUnit();
+  if (process.env.VM_ONLY === 'listen') {   // 開發用：只跑一起聽
+    await listenDemo();
+    await listenNoModel();
+    const c1 = await open(390, 844);
+    await listenAI(c1, await quickVoice(c1));
+    await c1.ctx.close();
+    return;
+  }
   const c0 = await open(390, 844);
   const r = process.env.VM_SKIPVOICE ? await quickVoice(c0) : await voice(c0);
   const mf = await music(c0, r);
   await favs(c0, r, mf);
   await image(c0);
   await theme(c0);
+  await listenAI(c0, r);
   await c0.ctx.close();
+  await listenNoModel();
+  await listenDemo();
 }
 
 const chromium = await loadPlaywright();

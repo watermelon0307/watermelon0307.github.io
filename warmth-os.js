@@ -23,7 +23,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["AI","Abyss","Academy","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Device","Dream","Eats","EternalNight","Favorites","Feedback","Flow","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","IconStudio","Identity","Ledger","LiarManor","Library","Link","MCP","Manor","Market","Memory","Monitor","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Store","TaPhone","Theater","TimeLab","TrpgClub","Tycoon","Undercover","Voice","Wander","Watch","Weather","Werewolf","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  const PLAIN = new Set(["AI","Abyss","Academy","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Device","Dream","Eats","EternalNight","Favorites","Feedback","Flow","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","IconStudio","Identity","Ledger","LiarManor","Library","LifeFile","Link","MCP","Manor","Market","Memory","Monitor","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Store","TaPhone","Theater","TimeLab","TrpgClub","Tycoon","Undercover","Voice","Wander","Watch","Weather","Werewolf","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -66,6 +66,7 @@
   NAMES.Schedule = "TA 的一天";   // TA 的一天（os/Schedule.html）：角色今天的行程時間軸、忙碌時段、重新安排、固定作息；後端 /api/characters/:id/schedule
   NAMES.Theater = "小劇場";   // 小劇場（os/Theater.html）：照角色和你們的聊天寫番外短篇；存在 localStorage 的 warmth.theater.v1，後端 /api/theater/gate＋/api/ai/design
   NAMES.TaPhone = "TA 的手機";   // TA 的手機（os/TaPhone.html）：從聊天室資料卡進來，看角色手機裡的日程、聊天、相簿、軌跡；後端 /api/characters/:id/phone*
+  NAMES.LifeFile = "生命檔案";   // 角色生命檔案（os/LifeFile.html）：人生故事、成長、經歷、興趣與目標、夢；從聊天室資料卡、角色搜尋、記憶館進來；後端 GET /api/characters/:id/life（只讀）
   NAMES.Alts = "TA 的小號";   // TA 的小號（os/Alts.html）：角色的分身帳號（朋友圈、論壇出沒、「我知道是你」）；資料 os/char-alts.js（localStorage warmth.charalts）
   NAMES.AppLab = "APP 工坊"; NAMES.MyApp = "我的 App";   // APP 工坊（os/AppLab.html）：請 AI 做單檔小 App；做好的 App 用 os/MyApp.html#<id> 在沙盒裡跑
   NAMES.Dream = "夢境";   // 夢境（os/Dream.html）：和角色進入 IF 線／AU 的互動劇情；存在 localStorage 的 warmth.dream.v1（os/dream-store.js），後端 /api/theater/gate＋/api/ai/design

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>生命檔案</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="LifeFile" data-fit="flex"></script>
+<link rel="stylesheet" href="lifefile.css?v=20261217a">
+</head>
+<body>
+<!-- 生命檔案（os/LifeFile.html）：一位角色的人生故事、成長、經歷、興趣與目標、夢境（TA 睡著時做的夢，跟經歷分開），整理成一份檔案。
+     資料只從 GET /api/characters/:id/life 讀（不叫模型、不跑每天的生活循環）；每一塊都標出處：作者設定／AI 生成（模擬）／依資料整理。
+     會寫資料的只有使用者按下去的動作：「這不像 TA」（POST …/self/:version/veto）、打開情緒引擎（PUT /api/characters/:id）、
+     「存成我的版本」→「確定存」（AI 生成的時間軸草稿，只 PUT data.timeline，背景故事不改）。請 AI 整理時間軸也只在按了按鈕之後才呼叫 POST /api/ai/design。
+     從聊天室的角色資料卡、角色搜尋的角色頁、記憶館「TA 眼中的自己」進來（sessionStorage「warmth.life.char」），也接受網址 ?c=角色編號（&tab=growth 先開「成長」）。 -->
+<div id="lf" data-wos-root>
+  <header class="lf-top">
+    <button type="button" class="wk-round" id="lf-back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <div class="lf-head"><h1 id="lf-title">生命檔案</h1></div>
+    <button type="button" class="wk-round" id="lf-who" aria-label="換一位角色" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM3.8 19.2c.6-3.1 2.6-4.9 5.2-4.9s4.6 1.8 5.2 4.9M15.4 5.1a3.1 3.1 0 0 1 0 6M17.6 14.6c1.5.6 2.4 2.1 2.7 4.6"/></svg></button>
+  </header>
+
+  <main class="lf-scroll" id="lf-scroll">
+    <section class="lf-cover" id="lf-cover" aria-live="polite"></section>
+    <div id="lf-notice" class="lf-notice" hidden><span id="lf-error" role="status"></span><button type="button" class="lf-link" id="lf-retry">重新讀取</button></div>
+    <div id="lf-pin" aria-hidden="true"></div>
+    <div class="lf-tabs" id="lf-tabbar" hidden>
+      <div class="wk-seg wk-cap-soft" id="lf-tabs" role="tablist" aria-label="生命檔案的分類" data-wk-capsule="lf-tab">
+        <button type="button" role="tab" id="lf-t-story" data-tab="story" aria-controls="lf-panel" aria-selected="true">人生故事</button>
+        <button type="button" role="tab" id="lf-t-growth" data-tab="growth" aria-controls="lf-panel" aria-selected="false" tabindex="-1">成長</button>
+        <button type="button" role="tab" id="lf-t-exp" data-tab="exp" aria-controls="lf-panel" aria-selected="false" tabindex="-1">經歷</button>
+        <button type="button" role="tab" id="lf-t-aims" data-tab="aims" aria-controls="lf-panel" aria-selected="false" tabindex="-1">興趣與目標</button>
+        <button type="button" role="tab" id="lf-t-dreams" data-tab="dreams" aria-controls="lf-panel" aria-selected="false" tabindex="-1">夢境</button>
+      </div>
+    </div>
+    <div class="lf-panel" id="lf-panel" role="tabpanel" aria-labelledby="lf-t-story"></div>
+  </main>
+
+  <div class="lf-scrim" id="lf-scrim" hidden></div>
+  <section class="lf-sheet" id="lf-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="lf-sheet-t">
+    <div class="lf-sheet-h"><h2 id="lf-sheet-t">換一位角色</h2><button type="button" class="wk-round" id="lf-sheet-x" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+    <label class="lf-find" id="lf-find-box" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><input id="lf-find" type="search" placeholder="搜尋角色" aria-label="搜尋角色" maxlength="80" autocomplete="off"></label>
+    <div class="lf-sheet-b" id="lf-sheet-b"></div>
+  </section>
+</div>
+<script src="lifefile.js?v=20261217a"></script>
+</body>
+</html>

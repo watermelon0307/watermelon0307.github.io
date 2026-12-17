@@ -133,5 +133,14 @@
       throw error;
     } finally { if (pending === request) pending = null; }
   }
-  root.YWPreferences = Object.freeze({read,save,low,setLow,chat,desktopNames,notifications,quiet,migrateMessages,proactive});
+  // 「我的」的在線／隱身＝「誰可以主動找你」的總開關（/api/proactive 的 mode）。
+  // 隱身＝none；回到在線時還原隱身前選的 all／chatted（存在 warmth.settings 的 onlinePrev），沒有就用預設 all。
+  const MODES = ['all','chatted'];
+  async function online(on, current) {
+    if (on === undefined) return proactive();
+    if (!on && MODES.includes(current)) save({onlinePrev:current});
+    const prev = read().onlinePrev;
+    return proactive({mode: on ? (MODES.includes(prev) ? prev : 'all') : 'none'});
+  }
+  root.YWPreferences = Object.freeze({read,save,low,setLow,chat,desktopNames,notifications,quiet,migrateMessages,proactive,online});
 })(window);

@@ -53,7 +53,7 @@
         v.snoop = {
           has: !!(ch && T),
           peek: function () { peek(who); },
-          peekSub: '日程、備忘錄、聊天、相簿、今天去過哪裡（照你們的關係解鎖）',
+          peekSub: '行事曆、日程、動態、相冊、音樂、聊天記錄、今天去過哪裡（照你們的關係解鎖）',
           give: function () { give(who); },
           toggle: function () { toggle(who); },
           on: String(on),

@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const scope = 'https://example.invalid/';
 const listeners = {}, stores = new Map();
-let usage = 85, estimates = 0, now = Date.now(), status = 200, policy = '', size=0;
+let usage = 85, estimates = 0, now = Date.now(), status = 200, policy = '', size=0, vary='';
 const worker = {
   registration: {scope}, location: new URL(scope),
   navigator: {storage: {async estimate() { estimates++; return {quota:100, usage}; }}},
@@ -23,15 +23,15 @@ const caches = {
   async match() { return null; }
 };
 const fakeDate = class extends Date { static now() { return now; } };
-const fetch = async () => {
-  const r = new Response('資料', {status,headers:{'Cache-Control':policy,'Content-Length':String(size)}});
+const fetch = async request => {
+  const path=new URL(request.url||request).pathname;
+  const type=path.endsWith('.js')?'application/javascript':path.endsWith('.css')?'text/css':'application/octet-stream';
+  const r = new Response('資料', {status,headers:{'Cache-Control':policy,'Vary':vary,'Content-Type':type,'Content-Length':String(size||6)}});
   Object.defineProperty(r,'type',{value:'basic'});
   return r;
 };
-// sw.js 的等待（寫入確認紀錄前的合併、問伺服器的上限）在這裡縮成幾毫秒，測試不用真的等。
-const quick = (fn, ms) => setTimeout(fn, Math.min(ms, 5));
 vm.runInNewContext(readFileSync(new URL('../../sw.js',import.meta.url),'utf8'),
-  {self:worker, caches, fetch, URL, Response, Date:fakeDate, navigator:worker.navigator, setTimeout:quick, clearTimeout}, {filename:'sw.js'});
+  {self:worker, caches, fetch, URL, Response, AbortController, setTimeout, clearTimeout, Date:fakeDate, navigator:worker.navigator}, {filename:'sw.js'});
 
 async function get(path, options={}) {
   let response;
@@ -59,9 +59,24 @@ await get('private.json');
 assert.equal(count('pages'),1);
 assert.equal(await get('skip.css',{cache:'no-store'}),undefined);
 assert.equal(await get('partial.png',{headers:{Range:'bytes=0-10'}}),undefined);
+policy='private, max-age=600';
+await get('personal.json');
+assert.equal(count('pages'),1,'private documents must not enter the shared offline cache');
 policy='';
-// 剛存好的檔案十分鐘內不再問伺服器。過了這段時間才會看到伺服器的狀態。
-now+=11*60*1000;
+for(const v of ['Origin, Cookie','Authorization','*']){
+  vary=v;
+  await get('varies.json');
+  assert.equal(count('pages'),1,'ignoreVary must never bypass account boundaries');
+}
+vary='';
+for(const path of ['api/messages.json','api/me/photo.jpg','state.json?access_token=fixture','item.svg?Key=fixture','photo.jpg?signature=fixture']){
+  assert.equal(await get(path),undefined,path);
+}
+for(const name of ['Authorization','X-API-Key','X-Goog-Api-Key']){
+  assert.equal(await get('auth.json',{headers:{[name]:'fixture'}}),undefined,name);
+}
+assert.equal(count('pages'),1);
+console.log('✓ 登入授權、私人回應、帶密鑰網址與本機 API 均不進入共用離線快取');
 status=503;
 assert.equal((await get('extra.js')).status,200);
 assert.equal((await get('missing.js')).status,503);

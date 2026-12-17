@@ -908,40 +908,240 @@
   }
 
   /* ============================================================
-     TA 設的鬧鐘：時間到就響（時鐘 App 打開著的話交給它）
-     ============================================================ */
-  let alarmEl = null, alarmRing = null;
-  function alarmTick() {
-    const now = Date.now();
-    const due = S.alarms.find((a) => a.at <= now && a.at > now - 5 * 60000);
-    const stale = S.alarms.filter((a) => a.at <= now - 5 * 60000);
-    if (stale.length) { S.alarms = S.alarms.filter((a) => a.at > now - 5 * 60000); persist(); }
-    if (!due || alarmEl) return;
-    S.alarms = S.alarms.filter((a) => a !== due);
-    persist();
+     你自己設的鬧鐘（時鐘 App 的清單）：存在 warmth.clock.alarms.v1
+     ──────────────────────────────────────────────────────────────
+     跟著身分（yw-idn.js 自動加前綴），會進雲端存檔。TA 設的鬧鐘（上面的 S.alarms）不寫進這裡。
+     { v:1, seq, list:[{ id, h, m, label, rep:[0-6], who, snd, snz, on, at, tmp?, src? }], fired:{ [id]: 那一次該響的時間 } }
+       who：時鐘畫面上「誰叫你起床」的代號（os/demo-chars.js 的 keyOf）；snd：yw-ring.js 的鈴聲代號
+       at：開啟或改時間的那一刻。只有在這之後的那一分才算數，所以 07:30:20 才設的 07:30 不會馬上響（明天才響）
+       tmp：「稍後提醒」產生的一次性鬧鐘，響完就拿掉；src：是哪一個鬧鐘的稍後提醒（一個鬧鐘最多一個）
+       fired：響過的那一次；同一次只響一次，重新整理、兩個分頁也一樣
+     時鐘 App 開在畫面上、而且還在跑（每秒 beat）時由它自己響；其他時候外殼響「你設的鬧鐘」小卡。
+     兩邊都用 claimDue() 拿「現在該響的那一個」，拿走就記進 fired，所以不會兩邊都響。
+     網頁的限制：餘溫要開在畫面上才會響。錯過的（5 分鐘內沒被拿走）下次打開時說一聲，一次性的順便關掉。 */
+  const CK = "warmth.clock.alarms.v1";
+  const CK_MAX = 50;                     // 最多 50 個（雲端存檔會上傳整個 localStorage，不讓它無限長）
+  const CK_GRACE = 5 * 60000;            // 晚了 5 分鐘內還會響（跟 TA 設的鬧鐘一樣）
+  const CK_MISS = 12 * 3600000;          // 每週重複的鬧鐘：12 小時內錯過的才提醒
+  const CK_SNDS = ["marimba", "nocturne", "harp", "heartbeat"];
+  const WD = ["日", "一", "二", "三", "四", "五", "六"];
+  const ckListeners = new Set(), ckMem = {};
+  let ckBeat = 0, ckBak = false, ckWarned = false;
+  function ckNorm(a) {
+    if (!a || typeof a !== "object") return null;
+    const id = Math.floor(Number(a.id)), h = Math.floor(Number(a.h)), m = Math.floor(Number(a.m));
+    if (!(id > 0) || !(h >= 0 && h <= 23) || !(m >= 0 && m <= 59)) return null;
+    const rep = Array.isArray(a.rep) ? [...new Set(a.rep.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort((x, y) => x - y) : [];
+    const o = { id, h, m, label: String(a.label == null ? "" : a.label).slice(0, 20), rep, who: String(a.who || "sys").slice(0, 40), snd: CK_SNDS.includes(a.snd) ? a.snd : CK_SNDS[0], snz: a.snz !== false, on: !!a.on, at: Math.max(0, Number(a.at) || 0) };
+    if (a.tmp) { o.tmp = true; o.src = Math.floor(Number(a.src)) || 0; }
+    return o;
+  }
+  function ckRead() {
+    let raw = null, o = null;
+    try { raw = localStorage.getItem(CK); } catch { raw = null; }
+    if (raw) { try { o = JSON.parse(raw); } catch { o = null; } }
+    const ok = !!o && typeof o === "object" && Array.isArray(o.list);
+    const seen = new Set(), list = [];
+    if (ok) for (const x of o.list) { const a = ckNorm(x); if (a && !seen.has(a.id)) { seen.add(a.id); list.push(a); } }
+    const fired = {};
+    if (ok && o.fired && typeof o.fired === "object") for (const a of list) { const f = Number(o.fired[a.id]); if (f > 0) fired[a.id] = f; }
+    const seq = Math.max(1, Math.floor(Number(ok && o.seq)) || 1, ...list.map((a) => a.id + 1));
+    // 讀不懂（或有幾個讀不懂）的舊資料：下次寫入前先另存一份 .bak，不默默丟掉
+    return { seq, list, fired, bad: raw && (!ok || list.length < o.list.length) ? raw : "" };
+  }
+  function ckWrite(st) {
+    const out = { v: 1, seq: st.seq, list: st.list, fired: {} };
+    for (const a of st.list) if (st.fired[a.id]) out.fired[a.id] = st.fired[a.id];
+    try {
+      if (st.bad && !ckBak) { localStorage.setItem(CK + ".bak", st.bad.slice(0, 20000)); ckBak = true; }
+      localStorage.setItem(CK, JSON.stringify(out));
+    } catch {
+      return { ok: false, code: "storage", text: "鬧鐘沒有存起來：裝置空間不足" };
+    }
+    for (const fn of ckListeners) { try { fn(); } catch { ckListeners.delete(fn); } }   // 時鐘 App 關掉之後留下的不再呼叫
+    return { ok: true };
+  }
+  const ckCopy = (a) => Object.assign({}, a, { rep: a.rep.slice() });
+  /** 這個鬧鐘最近一次「該響」的時間（現在或之前；一次性的只看今天、昨天） */
+  function ckOcc(a, now) {
+    const d = new Date(now);
+    for (let k = 0; k < (a.rep.length ? 8 : 2); k++) {
+      const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() - k, a.h, a.m, 0, 0);
+      if (t.getTime() > now) continue;
+      if (!a.rep.length || a.rep.includes(t.getDay())) return t.getTime();
+    }
+    return 0;
+  }
+  function repTxt(rep) {
+    if (!rep.length) return "只響一次";
+    if (rep.length === 7) return "每天";
+    const r = rep.join();
+    if (r === "1,2,3,4,5") return "平日";
+    if (r === "0,6") return "週末";
+    return "週" + rep.map((i) => WD[i]).join("、");
+  }
+  function ckAdd(a) {
+    const st = ckRead();
+    if (st.list.filter((x) => !x.tmp).length >= CK_MAX) return { ok: false, code: "cap", text: "鬧鐘最多 " + CK_MAX + " 個，先刪掉用不到的" };
+    const n = ckNorm(Object.assign({}, a, { id: st.seq, on: !(a && a.on === false), at: Date.now(), tmp: false }));
+    if (!n) return { ok: false, code: "bad", text: "時間不對，沒有存" };
+    st.seq = n.id + 1;
+    st.list.unshift(n);
+    const w = ckWrite(st);
+    return w.ok ? { ok: true, alarm: ckCopy(n) } : w;
+  }
+  function ckUpdate(id, patch) {
+    const st = ckRead(), i = st.list.findIndex((x) => x.id === Number(id));
+    if (i < 0) return { ok: false, code: "gone", text: "這個鬧鐘已經不在了" };
+    const old = st.list[i], p = Object.assign({}, patch || {});
+    delete p.id; delete p.at; delete p.tmp; delete p.src;
+    const n = ckNorm(Object.assign({}, old, p));
+    if (!n) return { ok: false, code: "bad", text: "時間不對，沒有存" };
+    // 打開、改時間、改重複：從現在起算（剛剛那一分不補響）；你動手改過的稍後提醒就變成一般鬧鐘
+    if (n.on && (!old.on || n.h !== old.h || n.m !== old.m || n.rep.join() !== old.rep.join())) n.at = Date.now();
+    if (old.tmp && ("h" in p || "m" in p || "rep" in p || "label" in p)) { delete n.tmp; delete n.src; }
+    st.list[i] = n;
+    const w = ckWrite(st);
+    return w.ok ? { ok: true, alarm: ckCopy(n) } : w;
+  }
+  function ckRemove(id) {
+    const st = ckRead(), n = st.list.length;
+    st.list = st.list.filter((x) => x.id !== Number(id));
+    if (st.list.length === n) return { ok: true };
+    const w = ckWrite(st);
+    return w.ok ? { ok: true } : w;
+  }
+  /** 稍後提醒：TA 設的照舊放回 TA 的清單；你設的變成一個一次性的 tmp 鬧鐘（同一個鬧鐘只留最新的那一個） */
+  function snooze(a, mins) {
+    if (!a) return { ok: false, text: "" };
+    const at = Date.now() + mins * 60000;
+    if (a.kind === "ta") {
+      S.alarms.push({ id: String(a.id) + "z", at, label: a.label, by: a.by, name: a.name || "" });
+      persist();
+      return { ok: true, text: mins + " 分鐘後再叫你" };
+    }
+    const st = ckRead(), t = new Date(at), src = a.src || a.id;
+    st.list = st.list.filter((x) => !(x.tmp && x.src === src));
+    const n = ckNorm({ id: st.seq, h: t.getHours(), m: t.getMinutes(), label: a.label, rep: [], who: a.who, snd: a.snd, snz: a.snz, on: true, at: Date.now(), tmp: true, src });
+    if (!n) return { ok: false, text: "沒有設好稍後提醒" };
+    st.seq = n.id + 1;
+    st.list.unshift(n);
+    const w = ckWrite(st);
+    return w.ok ? { ok: true, alarm: ckCopy(n), text: "稍後提醒：" + p2(n.h) + ":" + p2(n.m) + " 再響" } : w;
+  }
+  /** 現在該響的那一個（TA 設的先）＋錯過的；拿走就記成響過 */
+  function claimDue(now) {
+    now = Number(now) || Date.now();
+    let hit = null, changed = false;
+    const missed = [];
+    // TA 設的
+    const keep = [];
+    for (const a of S.alarms) {
+      if (a.at > now - CK_GRACE) {
+        if (a.at <= now && !a.off && !hit) { hit = { kind: "ta", id: a.id, at: a.at, label: a.label || "鬧鐘", by: a.by || "", name: a.name || "" }; changed = true; continue; }
+        keep.push(a);
+        continue;
+      }
+      changed = true;   // 過了 5 分鐘：拿掉，沒關掉的就是錯過了
+      if (!a.off && now - a.at < CK_MISS) missed.push(hm(a.at));
+    }
+    if (changed) { S.alarms = keep; persist(); }
+    // 你設的
+    const st = ckRead();
+    let dirty = false;
+    for (const a of st.list.slice()) {
+      if (!a.on) continue;
+      const t = ckOcc(a, now);
+      if (!t || t <= a.at || st.fired[a.id] === t || ckMem[a.id] === t) continue;
+      if (now - t < CK_GRACE) {
+        if (hit) continue;   // 同一分鐘好幾個：先響一個，關掉之後下一輪再響這個
+        hit = { kind: "user", id: a.id, h: a.h, m: a.m, label: a.label, rep: a.rep.slice(), who: a.who, snd: a.snd, snz: a.snz, tmp: !!a.tmp, src: a.src || 0, at: t };
+      } else if (!a.rep.length || now - t < CK_MISS) missed.push(p2(a.h) + ":" + p2(a.m));
+      else continue;
+      st.fired[a.id] = ckMem[a.id] = t;
+      if (a.tmp) st.list = st.list.filter((x) => x !== a);
+      else if (!a.rep.length) a.on = false;   // 只響一次的：響過（或錯過）就關掉，留在清單上
+      dirty = true;
+    }
+    if (dirty) {
+      const w = ckWrite(st);
+      if (!w.ok && !ckWarned) { ckWarned = true; toast(w.text); }   // 存不進去也不會一直重響：ckMem 記著
+    }
+    return { hit, missed, text: missed.length ? missTxt(missed) : "" };
+  }
+  function missTxt(list) {
+    return list.length === 1 ? list[0] + " 的鬧鐘沒響：那時餘溫不在畫面上" : "有 " + list.length + " 個鬧鐘沒響：那時餘溫不在畫面上";
+  }
+  /** 時鐘 App 是不是就在畫面最上面（鎖機、舊 App 畫面蓋著、桌面收起來的時候都不算） */
+  function clockFront() {
     const O = OS();
-    if (O && O.current === "Clock") return;   // 時鐘就在畫面上：它自己會響
-    ringAlarm(due);
+    if (!O || S.lock || html.classList.contains("wos-legacy")) return false;
+    try { return O.visible !== false && O.current === "Clock"; } catch { return false; }
+  }
+  // 時鐘的「誰叫你起床」代號 → App 裡的角色（跟 os/demo-chars.js 的 keyOf 一樣：沈硯 yan、江逾白 bai、顧聞舟 zhou，其他 c＋角色編號末 12 碼）
+  const SLOT = { "沈硯": "yan", "江逾白": "bai", "顧聞舟": "zhou" };
+  const keyOf = (c) => (Object.hasOwn(SLOT, c.name) ? SLOT[c.name] : "c" + String(c.id).replace(/[^\w]/g, "").slice(-12));
+  function charOfKey(k) {
+    if (!k || k === "sys") return null;
+    for (const c of chars.values()) if (keyOf(c) === k) return c;
+    return null;
+  }
+
+  /* ============================================================
+     鬧鐘時間到就響（TA 設的＋你設的）；時鐘 App 開在畫面上的話交給它
+     ============================================================ */
+  let alarmEl = null, alarmRing = null, alarmBusy = false;
+  function alarmTick() {
+    if (alarmEl || alarmBusy) return;
+    if (clockFront() && Date.now() - ckBeat < 4000) return;   // 時鐘就在畫面上：它自己響（一樣用 claimDue 拿，不會兩邊都響）
+    const r = claimDue(Date.now());
+    if (r.text) toast(r.text);
+    if (r.hit) ringAlarm(r.hit);
   }
   function ringAlarm(a) {
-    loadChars().then(() => {
-      const c = who(a.by);
+    alarmBusy = true;
+    // 角色名單最多等 1.5 秒：網路卡住也要響
+    Promise.race([loadChars(), new Promise((r) => setTimeout(r, 1500))]).catch(() => null).then(() => {
+      alarmBusy = false;
+      if (alarmEl) return;
+      const mine = a.kind === "user", label = a.label || "鬧鐘";
+      const c = mine ? charOfKey(a.who) : who(a.by);
       const el = layer("ywp-alarm");
       alarmEl = el;
       el.setAttribute("role", "alertdialog");
-      el.setAttribute("aria-label", "鬧鐘：" + a.label);
-      el.innerHTML = `<div class="ywp-acard">${av(c, "ywp-lav")}<small>${esc(c.name)} 幫你設的鬧鐘</small><b class="ywp-atime">${hm(a.at)}</b><p>${esc(a.label)}</p>` +
-        `<div class="ywp-cact"><button type="button" class="ywp-b ghost" data-k="snz">再睡 5 分鐘</button><button type="button" class="ywp-b p" data-k="stop">關掉</button></div></div>`;
-      try { alarmRing = window.YWRing ? window.YWRing.play("in", a.by, { bypassDnd: true }) : null; } catch { alarmRing = null; }
+      el.setAttribute("aria-label", (mine ? "你設的鬧鐘：" : "鬧鐘：") + label);
+      const face = c ? av(c, "ywp-lav") : `<span class="ywp-lav ywp-abell" aria-hidden="true">${IC.bell}</span>`;
+      const head = mine ? "你設的鬧鐘" + (c ? " · " + esc(c.name) + " 叫你" : "") : esc(c.name) + " 幫你設的鬧鐘";
+      const sub = mine ? (a.tmp ? "稍後提醒" : repTxt(a.rep)) : "";
+      const snz = !mine ? `<button type="button" class="ywp-b ghost" data-k="snz">再睡 5 分鐘</button>` : a.snz ? `<button type="button" class="ywp-b ghost" data-k="snz">稍後提醒 · 9 分鐘</button>` : "";
+      el.innerHTML = `<div class="ywp-acard">${face}<small>${head}</small><b class="ywp-atime">${mine ? p2(a.h) + ":" + p2(a.m) : hm(a.at)}</b><p>${esc(label)}</p>` +
+        (sub ? `<em class="ywp-arep">${esc(sub)}</em>` : "") +
+        `<div class="ywp-cact">${snz}<button type="button" class="ywp-b p" data-k="stop">關掉</button></div></div>`;
+      // 鬧鐘照舊不管勿擾時段（叫醒用的）；你設的用你在時鐘選的鈴聲
+      try { alarmRing = window.YWRing ? window.YWRing.play("in", mine ? "" : a.by, mine ? { bypassDnd: true, tone: a.snd } : { bypassDnd: true }) : null; } catch { alarmRing = null; }
       requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
-      const close = () => { if (alarmRing) { alarmRing.stop(true); alarmRing = null; } el.classList.remove("on"); setTimeout(() => el.remove(), 300); alarmEl = null; };
+      const close = () => { clearTimeout(el._auto); if (alarmRing) { alarmRing.stop(true); alarmRing = null; } el.classList.remove("on"); setTimeout(() => el.remove(), 300); alarmEl = null; };
       el.addEventListener("click", (e) => {
         const b = e.target.closest("[data-k]"); if (!b) return;
-        if (b.getAttribute("data-k") === "snz") { S.alarms.push({ id: a.id + "z", at: Date.now() + 5 * 60000, label: a.label, by: a.by }); persist(); toast("5 分鐘後再叫你"); }
+        if (b.getAttribute("data-k") === "snz") { const r = snooze(a, mine ? 9 : 5); if (r.text) toast(r.text); }
         close();
       });
       el._auto = setTimeout(() => { if (alarmEl === el) close(); }, 90000);
     });
+  }
+  /** TA 設的鬧鐘：在時鐘裡關掉／打開（關掉的到時間不響），或刪掉 */
+  function taSet(id, on) {
+    const a = S.alarms.find((x) => x.id === id);
+    if (!a) return { ok: false, text: "這個鬧鐘已經不在了" };
+    if (on) delete a.off; else a.off = true;
+    persist();
+    return { ok: true };
+  }
+  function taCancel(id) {
+    const n = S.alarms.length;
+    S.alarms = S.alarms.filter((x) => x.id !== id);
+    if (S.alarms.length !== n) persist();
+    return { ok: true };
   }
 
   /* ============================================================
@@ -1101,6 +1301,9 @@
     if (S.lock) { if (S.lock.until > Date.now()) paintLock(); else { S.lock = null; persist(); } }
     setInterval(() => { try { alarmTick(); curfewTick(); } catch (e) { console.warn("[phone]", e); } }, 15000);
     setTimeout(() => { try { alarmTick(); curfewTick(); } catch { /* 略過 */ } }, 3000);
+    // 鬧鐘對準整分：每一分鐘開頭多看一次，不用等下一個 15 秒
+    const edge = () => setTimeout(() => { try { alarmTick(); } catch (e) { console.warn("[phone]", e); } edge(); }, 60300 - (Date.now() % 60000));
+    edge();
   }
 
   const CSS = `
@@ -1197,6 +1400,9 @@
 .ywp-acard small{margin-top:12px;font-size:12.5px;font-weight:700;color:var(--sub)}
 .ywp-atime{font-family:var(--serif);font-size:60px;line-height:1.1;font-weight:400;font-variant-numeric:tabular-nums}
 .ywp-acard p{margin:2px 0 0;font-size:15px;color:var(--ink)}
+.ywp-abell{background:var(--soft);color:var(--acc);box-shadow:inset 0 0 0 1px var(--line)}
+.ywp-abell svg{width:26px;height:26px;stroke-width:1.8}
+.ywp-arep{margin-top:4px;font-style:normal;font-size:12.5px;font-weight:600;color:var(--dim)}
 .ywp-acard .ywp-cact{width:100%;margin-top:20px}
 /* 抽屜 */
 .ywp-sheet{position:absolute;inset:0;display:flex;align-items:flex-end}
@@ -1264,7 +1470,27 @@ label.ywp-row{cursor:pointer}
     unlock: (how) => unlock(how || "emergency"),
     get locked() { return !!S.lock; },
     clearLog() { S.log = []; persist(); },
-    alarms: () => S.alarms.slice(),
+    alarms: () => S.alarms.map((a) => Object.assign({}, a)),
+    /** 你在時鐘 App 設的鬧鐘（warmth.clock.alarms.v1）＋給時鐘用的「現在該響哪一個」。寫入失敗、滿了都回 { ok:false, code, text } */
+    clock: Object.freeze({
+      max: CK_MAX,
+      sounds: CK_SNDS.slice(),
+      list: () => ckRead().list.map(ckCopy),
+      add: (a) => ckAdd(a),
+      update: (id, patch) => ckUpdate(id, patch),
+      remove: (id) => ckRemove(id),
+      snooze: (hit, mins) => snooze(hit, Math.max(1, Math.min(60, Number(mins) || 9))),
+      /** → { hit, missed, text }：hit.kind 是 'user'（你設的）或 'ta'（TA 設的）；拿走就算響過。text：錯過的鬧鐘要跟你說的話 */
+      // 外殼的鬧鐘小卡還開著（或正要開）就先不給：一次只響一個，關掉之後下一秒再拿
+      claim: (now) => (alarmEl || alarmBusy ? { hit: null, missed: [], text: "" } : claimDue(now)),
+      /** 時鐘 App 在畫面最上面嗎（鎖機、舊 App 畫面蓋著時不算） */
+      front: () => clockFront(),
+      /** 時鐘 App 開在畫面上時每秒呼叫：外殼就不搶著響 */
+      beat: () => { ckBeat = Date.now(); },
+      on(fn) { if (typeof fn === "function") ckListeners.add(fn); return () => ckListeners.delete(fn); },
+      taSet: (id, on) => taSet(String(id), !!on),
+      taCancel: (id) => taCancel(String(id)),
+    }),
     cats: CATS.map((c) => c.slice()),
     apps: Object.keys(APPS),
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },

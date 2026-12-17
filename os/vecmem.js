@@ -268,10 +268,11 @@
       const chars=owners(app.db.all("SELECT id FROM characters WHERE id IN (SELECT value FROM json_each(?))",keys(rows.map(r=>r.cid))));
       const msgIds=rows.filter(r=>r.type==='msg').map(r=>r.id);
       const memIds=rows.filter(r=>r.type==='mem').map(r=>r.id);
-      const messages=msgIds.length ? owners(app.db.all(`SELECT m.id,m.sender,m.conversation_id,c.type,c.members
-        FROM messages m JOIN conversations c ON c.id=m.conversation_id LEFT JOIN turns t ON t.id=m.turn_id
-        WHERE m.id IN (SELECT value FROM json_each(?)) AND m.deleted_at IS NULL
-        AND (m.turn_id IS NULL OR m.variant=t.active_variant)`,keys(msgIds))) : null;
+      const messages=msgIds.length ? owners(app.db.all(`SELECT src.id,src.sender,src.conversation_id,c.type,c.members
+        FROM messages src JOIN conversations c ON c.id=src.conversation_id LEFT JOIN turns t ON t.id=src.turn_id
+        WHERE src.id IN (SELECT value FROM json_each(?)) AND src.deleted_at IS NULL
+        AND (src.turn_id IS NULL OR src.variant=t.active_variant)
+        AND NOT (${app.db.hiddenSourceMeta||'0'})`,keys(msgIds))) : null;
       const memories=memIds.length ? owners(app.db.all(`SELECT id,character_id,kind FROM memories
         WHERE id IN (SELECT value FROM json_each(?)) AND retracted_at IS NULL AND superseded_by IS NULL
         AND (state IS NULL OR state!='待你同意')${app.db.memorySourceFilter||''}`,keys(memIds))) : null;
@@ -709,16 +710,48 @@
 
   /* ================= 對外：刪、清、數、重建 ================= */
   // 頁內後端刪記憶／封存時呼叫（type 'mem'），也可以刪單一訊息（type 'msg'）
-  async function forgetMemories(cid, ids) {
-    if (!ids.length) return true;
-    cancelBuild(cid);
-    invalidateNote(cid, ids);
-    var keys = ids.map(function (id) { return key(cid, 'mem', id); });
-    if (queue[cid]) keys.forEach(function (k) { delete queue[cid][k]; });
-    var cache = await load(cid);
-    keys.forEach(function (k) { cache.delete(k); });
-    await tx('readwrite', function (store) { keys.forEach(function (k) { store.delete(k); }); });
-    return true;
+  // Purge an entire version chain and all its source vectors together.
+  // Never load a character's full index just to remove a known key. Aliases
+  // in a group are explicit, so an invalid link cannot touch another owner.
+  async function forgetHistory(session,owner,ids,owners=new Map()) {
+    const current=()=>session===APP && W.YWIdn?.isCurrent?.()!==false;
+    if(!current())return false;
+    const keys=new Set(),caches=[];
+    for(const cid of new Set([owner,...owners.keys()])) {
+      const related=owners.get(cid);
+      const mem=new Set(related?.memories);
+      if(cid===owner)for(const id of ids)mem.add(id);
+      const msg=related?.messages??[];
+      const local=[];
+      for(const id of mem)local.push(key(cid,'mem',id));
+      for(const id of msg)local.push(key(cid,'msg',id));
+      if(!local.length)continue;
+      cancelBuild(cid);
+      invalidateNote(cid,[...mem,...msg]);
+      const pending=queue[cid],cached=CACHE[cid];
+      for(const k of local) {
+        keys.add(k);
+        if(pending)delete pending[k];
+      }
+      if(cached)caches.push(cached.then(map=>{
+        for(const k of local)map.delete(k);
+      }));
+    }
+    if(!keys.size)return true;
+    const saved=tx('readwrite',store=>{
+      try {
+        if(!current())throw new Error('已切換帳號');
+        for(const k of keys)store.delete(k);
+      } catch(error) {
+        try {store.transaction.abort();} catch {}
+        throw error;
+      }
+    });
+    await Promise.all([saved,...caches]);
+    return current();
+  }
+  function forgetMemories(cid,ids) {
+    return forgetHistory(APP,cid,ids);
   }
   function forget(type, id, onlyCharacter) {
     id = String(id || ''); if (!id) return Promise.resolve(0);
@@ -1072,7 +1105,7 @@
 
   var api2 = {
     v: 1, D: D, TL: TL, TA: TA,
-    attach: attach, note: note, changed:changed, forget: forget, forgetMemories: forgetMemories, clear: clear,
+    attach: attach, note: note, changed:changed, forget: forget, forgetMemories: forgetMemories, forgetHistory: forgetHistory, clear: clear,
     enabled: enabled, setEnabled: setEnabled, allowed: allowed, cfg: cfg, setCfg: setCfg, source: source,
     count: count, pending: pending, rebuild: rebuild, cancel: cancelBuild, building: isBuilding, search: search, sync: syncMem, lastNote: lastNote, prune: prune,
     embedLocal: embedLocal, cos: cos, mix: mix, feats: feats, rankRecs: rankRecs, shares: shares,

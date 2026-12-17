@@ -28,6 +28,7 @@
 
 /* 區塊標題（同設定頁） */
 .sec { display: flex; align-items: center; gap: 8px; margin: 22px 4px 10px; font-size: 13.5px; font-weight: 800; color: #CFE0FF; }
+.sec[id] { scroll-margin-top: 76px; }
 .sec i { width: 6px; height: 6px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 10px var(--acc); flex: none; }
 .sec em { font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: .18em; color: #5E709C; }
 .sec b { flex: 1; height: 1px; background: linear-gradient(90deg, rgba(143, 184, 255, .3), rgba(143, 184, 255, 0)); }

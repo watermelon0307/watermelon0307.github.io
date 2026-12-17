@@ -89,6 +89,9 @@
     h += '<div class="hb-stats">' + st.slice(0, 4).map(function (x) { return '<div><b>' + esc(x[0]) + '</b><small>' + esc(x[1]) + '</small></div>'; }).join('') + '</div>';
     var cr = c.creator || {};
     h += '<button class="hb-creator" data-a="creator" data-id="' + esc(c.id) + '"><span class="av">' + (cr.kind === 'official' ? ic('verified') : H.mono(cr.name)) + '</span><span><b>' + esc(cr.name) + (cr.verified ? ic('verified', 'vf') : '') + '</b><small>' + (cr.kind === 'official' ? '官方認證的角色' : cr.kind === 'fan' ? '二創' : cr.kind === 'me' ? '你自己做的角色・只在你這台' : '社群作者・經過營運審核') + (c.workName && cr.kind !== 'fan' ? '・《' + esc(c.workName) + '》' : '') + '</small></span>' + ic('right', 'go') + '</button>';
+    // 生命檔案（os/LifeFile.html）：只給已經認識的角色（自己的角色、加過的內建角色），和頁尾「角色設定」用同一個角色 id
+    var lifeId = c.src === 'mine' ? c.rid : c.added && c.src !== 'community' ? (c.chId || c.rid) : '';
+    if (lifeId) h += '<button class="hb-creator hb-lifef" data-a="life" data-id="' + esc(lifeId) + '"><span class="av">' + ic('book') + '</span><span><b>生命檔案</b><small>TA 的人生故事、成長、經歷、興趣和夢</small></span>' + ic('right', 'go') + '</button>';
     if (PG.loading) h += H.loader('讀取完整檔案…');
     h += '<nav class="hb-dtabs" role="tablist">' + TABS.map(function (t) { return '<button role="tab" aria-selected="' + (PG.tab === t[0]) + '" class="' + (PG.tab === t[0] ? 'on' : '') + '" data-a="dtab" data-v="' + t[0] + '">' + (c.src === 'fan' && t[0] === 'plot' ? '世界觀' : t[1]) + '</button>'; }).join('') + '</nav>';
     h += '<div class="hb-dpane" role="tabpanel">' + pane(c, raw, SC) + '</div>';
@@ -697,6 +700,7 @@
       case 'spoil': PG.open = PG.open || {}; PG.open[v] = 1; paintPage(); break;
       case 'trial-start': trialStart(S.byId[PG.id]); break;
       case 'cset': H.openCharSet(id); break;
+      case 'life': try { sessionStorage.setItem('warmth.life.char', id); } catch (e) { /* 略過 */ } if (W && W.go) W.go('LifeFile.html'); break;
       case 'cm-like': cmLike(S.byId[id], b); break;
       case 'qcond': { var f = b.getAttribute('data-f'); var cc = E.blank(); cc.should[f] = [v]; H.pageClose(); H.search('', { cond: cc, noHist: true }); break; }
       case 'folder': S.favFolder = v; H.render(); break;

@@ -53,9 +53,14 @@ node tools/check/roadmap.e2e.mjs # 以原始 HTML 和離線瀏覽器檢查年度
 ROADMAP_EXHAUSTIVE=1 node tools/check/roadmap.e2e.mjs # 另測全部 4,096 種勾選組合，在記憶體核對每次匯出
 node tools/check/review-2027.e2e.mjs # 以斷網設定檔核對兩代 HTML 副本、JSON、舊版 Markdown、跨分頁衝突與列印
 node tools/check/offline-install.test.mjs # 換版核對必要檔、前次未完成的快取、低容量、省流量與寫入失敗
+node tools/check/offline-delay.test.mjs # 預載逾時與排程釋放
+node tools/check/offline-delay.e2e.mjs # 連線仍在但沒有回應時的前景讀取
+node tools/check/offline-resume.test.mjs # 換版暫存、當前版本隔離、空間限制、網路錯誤與無效回應
+node tools/check/offline-resume.e2e.mjs # 最後一個檔案連續兩次中斷，重新核對主程式
+REPLACE_STAGED=1 node tools/check/offline-resume.e2e.mjs # 伺服器替換了同版本的主程式
 node tools/check/offline-reconnect.test.mjs # 驗證離線暫停、重連去重、冷卻時間及服務程式延遲就緒
 node tools/check/offline-upgrade.e2e.mjs # 真實瀏覽器安裝、載入舊版、模擬更新 503、重啟與離線讀取草稿。可設 OFFLINE_BASE 指向本機的舊版資料夾
-OFFLINE_APPS=1 OFFLINE_NOTES=1 OFFLINE_SEND=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs # 保留已快取的備忘錄、相簿與世界書。權限程式 503 時保留舊版。換版後離線從設定停用主動聯絡、感知與裝置權限，重開核對。斷網送出、重開、重連核對手動等待數。離線 16 秒後由瀏覽器通知恢復連線，程式自動預載，再斷網比對八個聊天擴充檔的 SHA-256
+OFFLINE_GUESTS=1 OFFLINE_APPS=1 OFFLINE_NOTES=1 OFFLINE_SEND=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs # 兩個群聊腳本分別中斷，保留已快取的備忘錄、相簿與世界書。權限程式 503 時保留舊版。換版後離線從設定停用主動聯絡、感知與裝置權限，重開核對。斷網送出、重開、重連核對手動等待數。離線 16 秒後由瀏覽器通知恢復連線，程式自動預載，再斷網比對八個聊天擴充檔的 SHA-256
 node tools/relay-test/response-body.test.mjs # 內容與標頭分離、SSE 空心跳、有效字數、失敗及退回
 node tools/relay-test/quota-concurrency.test.mjs # 用獨立的本機 PostgreSQL 測試同收據競爭、跨日共用月額度及延遲退回
 node tools/relay-test/stream-reader.test.mjs # 首字等待、保活訊號、語意完整的工具指令、取消與結算尾段
@@ -67,6 +72,12 @@ node tools/cloud-save-test/memory.e2e.mjs # 雙裝置 SQLite 實測，涵蓋離�
 STUDY_LEDGER=1 PG_BIN="$(pg_config --bindir)" node tools/cloud-save-test/memory.e2e.mjs # 衝突解決後送出訊息、主線 503、備援回覆、PostgreSQL 結算與重開驗證
 node tools/cloud-save-test/manual-transfer.e2e.mjs # 完整 App 分頁交接兩次、關閉寫入頁後接手、重送與撤回、只回覆一次
 node tools/cloud-save-test/portable.e2e.mjs # 下載、解壓雲端檔、舊版升級中斷與重試，確認連線設定留在裝置上
+node tools/cloud-save-test/media-write.e2e.mjs # 上傳、頭像競爭、圖片檔案提交、還原與重開後核對
+MEDIA_QUOTA=1 node tools/cloud-save-test/media-write.e2e.mjs # 暫存來源的 4 MiB 配額，解除後重試
+node tools/cloud-save-test/device-writes.e2e.mjs # 首次金鑰、連線交易中斷、舊金鑰衝突和同機雙帳號
+node tools/cloud-save-test/device-fast.e2e.mjs # 獨立資料庫一萬筆，區分裝置寫入和完整 SQLite 快照
+node tools/cloud-save-test/connection-destinations.e2e.mjs # 主機、協定、路徑與遮罩金鑰
+node tools/cloud-save-test/connection-stop.e2e.mjs # 服務變更後停止舊測試、看圖、工具列舉與圖片下載
 ROOM_CASE=voice node tools/perf-test/chat-recovery.e2e.mjs # 角色語音條總開關、單一私聊與生成途中變更
 ROOM_CASE=wallet node tools/perf-test/chat-recovery.e2e.mjs # 餘額貼邊、聊天帳單和充值返回
 ROOM_CASE=receipt node tools/perf-test/chat-recovery.e2e.mjs # 320 像素、五種語言的交易待確認通知、用量查詢與聊天帳單重試
@@ -83,6 +94,26 @@ node tools/check/check.mjs --update-baseline    # 修好舊問題、或確認新
 
 外部網址一律擋掉，結果不受網路影響；所以登入、雲端存檔、付款這些要連後端的功能不在這裡檢查。
 用的是 Chromium，不是 iPhone／iPad 的 Safari：Safari 特有的問題（捲動、輸入框放大、安全區域）這裡測不到。
+
+## V1.5.7 記憶來源與舊檔換版
+
+使用 Node.js 22.13 以上、Playwright 與 Chromium，在專案根目錄執行。測試會建立獨立的本機網站，使用測試角色，無須設定模型金鑰。
+
+```sh
+node tools/device-test/run.js memory-fiction
+node tools/check/recall-scope.test.mjs
+node tools/vec-test/source-plan.test.mjs
+node tools/vec-test/revoke.e2e.mjs
+node tools/vec-test/forget.e2e.mjs
+node tools/vec-test/sources.e2e.mjs
+node tools/check/offline-install.test.mjs
+OFFLINE_ROLES=1 OFFLINE_GUESTS=1 OFFLINE_APPS=1 OFFLINE_NOTES=1 OFFLINE_SEND=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
+```
+
+- `source-plan` 從一份舊表重複執行升級，使用兩萬筆記憶和兩萬條待辦核對索引、讀取上限和角色隔離。
+- `revoke` 檢查模型輸入、撤權時的取消訊號、晚到回覆、題目版本與整理建議套用。`forget` 驗證大型更正歷史、交易回滾、原始對話、摘要、足跡與向量索引。`sources` 會故意中斷寫入，再獨立開啟保存檔，確認回報、重試和重新載入。
+- `OFFLINE_ROLES=1` 搭配 `OFFLINE_APPS=1` 測試已使用的生命檔案、角色手機、夢境和時鐘。可以另設 `OFFLINE_BASE` 指向已含這四項功能的舊專案目錄，例如 `fd6f2236`。測試使用一筆關閉中的鬧鐘。若舊版沒有這些應用，省略 `OFFLINE_ROLES` 即可執行原本的相容性檢查。
+- `PLAYWRIGHT_MODULE` 可指定 Playwright 的模組檔案，`CHROMIUM_PATH` 可指定本機 Chromium。離線測試可用 `OFFLINE_OUT` 指定 JSON 記錄檔。
 
 ## V1.5.3 模型清單與轉送收據
 

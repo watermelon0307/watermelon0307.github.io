@@ -9,6 +9,7 @@
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Mood"></script>
 <script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 示範角色換成 App 裡真的角色（刪掉的不出現、自己建立的會出現） -->
+<script src="mood-store.js"></script><script src="state-engine.js"></script><!-- 你的心情存檔（warmth.mood.v1）；TA 的模擬心情讀狀態快照 -->
 <script src="lib/dc-runtime.js"></script>
 </head>
 <body>
@@ -39,6 +40,9 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
 .pop0{animation:pop0 .62s cubic-bezier(.2,.8,.3,1) both}.pop1{animation:pop1 .62s cubic-bezier(.2,.8,.3,1) both}
 .wig{animation:wig .9s ease-in-out 2}.brt{animation:brt 2.2s ease-in-out 2}.bob{animation:bob 2.6s ease-in-out 2}
 @media (prefers-reduced-motion:reduce){.wig,.brt,.bob,.pop0,.pop1{animation:none}}
+/* 來源標記（依資料整理）：跟在一行字後面的小框，跟主畫面小組件同一種 */
+.tag{flex:none;display:inline-block;padding:0 7px;border-radius:9px;font-size:10.5px;line-height:18px;font-weight:600;letter-spacing:.04em;color:var(--wk-ink-2);box-shadow:inset 0 0 0 1px var(--wk-line-2);white-space:nowrap}
+.lnk{min-height:44px;padding:0 4px;font-size:14px;font-weight:700;color:var(--wk-acc);text-align:left}
 </style>
 </helmet>
 <div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: var(--wk-ink); background: var(--wk-bg)">
@@ -77,6 +81,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
       <span style="display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" sc-camel-view-box="0 0 48 48" width="22" height="22"><g><path d="M24.5 7.2c10.3.2 18 8.3 17.7 18.6-.3 10.2-8.4 17.6-18.5 17.4C13.6 43 6 35.1 6.2 25.1 6.4 14.9 14.3 7 24.5 7.2z" fill="#F7D35C" stroke="#C99A1E" stroke-width="2"></path><path d="M15 24.6h5M28 24.6h5" stroke="#1B2140" stroke-width="2.8" stroke-linecap="round"></path></g></svg>我是圓的</span>
       <span style="display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" sc-camel-view-box="0 0 48 48" width="22" height="22"><g><path d="M11.2 8.6c8.5-.9 17.3-.8 25.9 0 2.5.2 4 1.8 4.1 4.3.4 8.7.4 17.6-.1 26.3-.1 2.4-1.7 3.8-4.1 4-8.7.6-17.6.5-26.3-.1-2.3-.2-3.8-1.7-3.9-4.1-.4-8.6-.4-17.4.1-26 .1-2.4 1.6-4.1 4.3-4.4z" fill="#C3B3EE" stroke="#8D78CC" stroke-width="2"></path><path d="M15 24.6h5M28 24.6h5" stroke="#1B2140" stroke-width="2.8" stroke-linecap="round"></path></g></svg>{{hn}}是方的</span>
     </div>
+    <div data-ta-line="{{taSt}}" style="flex: none; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 6px; margin-top: 6px; padding: 0 16px; font-size: 12.5px; line-height: 18px; color: var(--wk-ink-3)"><span>{{taLine}}</span><sc-if value="{{taTag}}" hint-placeholder-val="{{true}}"><span class="tag">依資料整理</span></sc-if></div>
 
     <div style="flex: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 12px 10px 2px; text-align: center; font-size: 12.5px; font-weight: 700; color: var(--wk-ink-3)"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
 
@@ -96,11 +101,12 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
           </button>
         </sc-for>
       </div>
+      <sc-if value="{{emptyMonth}}" hint-placeholder-val="{{false}}"><div data-empty-month="" style="margin: 14px 88px 0; text-align: center; font-size: 13px; line-height: 20px; color: var(--wk-ink-3); opacity: {{gridOp}}">{{emptyText}}</div></sc-if>
     </div>
   </div>
 
   <div style="position: absolute; right: 18px; bottom: 26px; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; pointer-events: none">
-    <div style="max-width: 250px; padding: 10px 16px; box-sizing: border-box; border-radius: 18px 18px 6px 18px; background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-float-shadow); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4); font-family: 'Iansui', 'Noto Sans TC', serif; font-size: 16px; line-height: 22px; opacity: {{bub.op}}; transform: {{bub.t}}; transform-origin: 100% 100%; transition: opacity .2s, transform .24s cubic-bezier(.2,.8,.2,1)">{{bub.text}}</div>
+    <div style="max-width: 250px; padding: 10px 16px; box-sizing: border-box; border-radius: 18px 18px 6px 18px; background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-float-shadow); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4); font-family: 'Iansui', 'Noto Sans TC', serif; font-size: 16px; line-height: 22px; opacity: {{bub.op}}; visibility: {{bub.vis}}; transform: {{bub.t}}; transform-origin: 100% 100%; transition: opacity .2s, transform .24s cubic-bezier(.2,.8,.2,1), visibility .24s">{{bub.text}}</div>
     <button sc-camel-on-click="{{openToday}}" aria-label="記錄今天的心情" class="pbtn" style="pointer-events: auto; width: 62px; height: 62px; box-sizing: border-box; border-radius: 22px; display: flex; align-items: center; justify-content: center">
       <svg aria-hidden="true" width="28" height="28" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5l1-4.4L15.8 4.8c.8-.8 2-.8 2.8 0l.6.6c.8.8.8 2 0 2.8L8.9 18.5z"></path><path d="M13.8 6.8l3.4 3.4M4.5 19.5l4.4-1"></path></svg>
     </button>
@@ -130,11 +136,12 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
         </div>
         <div style="display: flex; align-items: center; gap: 10px; min-height: 44px">
           <svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-2)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 11V8.6a4 4 0 0 1 8 0V11M6.5 11h11v8.5h-11z"></path></svg>
-          <span style="flex: 1; font-size: 14.5px; font-weight: 600">只有我看得到</span>
-          <button role="switch" aria-checked="{{pk.lockStr}}" aria-label="只有我看得到" sc-camel-on-click="{{toggleLock}}" style="width: 58px; height: 44px; display: flex; align-items: center">
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14.5px; font-weight: 600">日記上鎖</span><span style="font-size: 12px; line-height: 17px; color: var(--wk-ink-3)">打開這一天時先遮住，點了才顯示</span></span>
+          <button role="switch" aria-checked="{{pk.lockStr}}" aria-label="日記上鎖" sc-camel-on-click="{{toggleLock}}" style="width: 58px; height: 44px; display: flex; align-items: center">
             <span style="position: relative; display: block; width: 56px; height: 32px; box-sizing: border-box; border-radius: 16px; background: {{pk.swBg}}; box-shadow: inset 0 0 0 1px var(--wk-line); transition: background .3s"><span style="position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 12px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.35); transform: {{pk.swT}}; transition: transform .35s cubic-bezier(.3,1.5,.5,1)"></span></span>
           </button>
         </div>
+        <sc-if value="{{pk.hasErr}}" hint-placeholder-val="{{false}}"><div role="alert" style="padding: 10px 14px; border-radius: 14px; font-size: 13.5px; line-height: 20px; color: var(--wk-ink); background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line-2)">{{pk.err}}</div></sc-if>
         <button sc-camel-on-click="{{record}}" class="pbtn" style="height: 54px; border-radius: 18px; font-size: 16px; font-weight: 800; opacity: {{pk.btnOp}}">記下來</button>
       </div>
     </sc-if>
@@ -156,16 +163,19 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
             <span>{{hn}} · {{dy.hisName}}</span>
           </div>
         </div>
-        <div class="gc" style="padding: 12px 16px; box-sizing: border-box; border-radius: 20px">
-          <div style="font-size: 12px; color: var(--wk-ink-2)">我的日記 {{dy.lockText}}</div>
-          <div class="hw" style="margin-top: 4px; font-size: 17px; line-height: 26px; color: {{dy.noteInk}}">{{dy.note}}</div>
-        </div>
-        <div style="position: relative; margin-top: 6px; padding: 18px 16px 14px; background: linear-gradient(160deg, rgba(255,201,138,.2), rgba(255,201,138,.06)), var(--wk-surface-solid); border-radius: 14px; transform: rotate(-1.2deg); box-shadow: inset 0 0 0 1px rgba(255,201,138,.3), 0 12px 24px -12px rgba(0,0,0,.5); opacity: {{dy.cmOp}}">
-          <span aria-hidden="true" style="position: absolute; left: 50%; top: -10px; width: 72px; height: 20px; margin-left: -36px; background: rgba(255,201,138,.35); border-radius: 3px; transform: rotate(3deg)"></span>
-          <div style="font-size: 12px; font-weight: 700; color: #FFC98A">{{hn}} 的批註</div>
-          <div class="hw" style="margin-top: 4px; font-size: 18px; line-height: 27px; color: #FFF3DE">{{dy.comment}}</div>
-        </div>
+        <button sc-camel-on-click="{{dy.reveal}}" aria-label="{{dy.noteAria}}" class="gc" style="display: block; width: 100%; padding: 12px 16px; box-sizing: border-box; border-radius: 20px; text-align: left; cursor: {{dy.noteCur}}">
+          <span style="display: block; font-size: 12px; color: var(--wk-ink-2)">我的日記 {{dy.lockText}}</span>
+          <span class="hw" style="display: block; margin-top: 4px; font-size: 17px; line-height: 26px; color: {{dy.noteInk}}">{{dy.note}}</span>
+        </button>
+        <sc-if value="{{dy.hasTa}}" hint-placeholder-val="{{true}}">
+          <div data-ta-card="{{dy.taSt}}" class="gc" style="padding: 12px 16px; box-sizing: border-box; border-radius: 20px">
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--wk-ink-2)"><span style="flex: 1; min-width: 0">{{dy.taHead}}</span><sc-if value="{{dy.taTag}}" hint-placeholder-val="{{true}}"><span class="tag">依資料整理</span></sc-if></div>
+            <div style="margin-top: 4px; font-size: 15px; line-height: 23px; color: var(--wk-ink)">{{dy.taText}}</div>
+            <sc-if value="{{dy.taGo}}" hint-placeholder-val="{{false}}"><button class="lnk" sc-camel-on-click="{{dy.openSet}}">打開{{hn}}的角色設定 ›</button></sc-if>
+          </div>
+        </sc-if>
         <button sc-camel-on-click="{{dy.edit}}" class="gbtn" style="height: 52px; border-radius: 18px; font-size: 15px; font-weight: 800">修改我的心情</button>
+        <button sc-camel-on-click="{{dy.del}}" style="height: 44px; border-radius: 16px; font-size: 14px; font-weight: 700; color: {{dy.delInk}}">{{dy.delText}}</button>
       </div>
     </sc-if>
 
@@ -174,7 +184,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
         <div style="font-size: 22px; line-height: 30px; font-weight: 800">{{st.title}}</div>
         <div style="display: flex; gap: 16px; font-size: 12.5px; color: var(--wk-ink-2); margin-bottom: 4px">
           <span style="display: flex; align-items: center; gap: 6px"><span style="width: 18px; height: 10px; box-sizing: border-box; border-radius: 5px; background: var(--wk-acc)"></span>我</span>
-          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 18px; height: 10px; box-sizing: border-box; border-radius: 3px; background: #8A9BC4"></span>{{hn}}</span>
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 18px; height: 10px; box-sizing: border-box; border-radius: 3px; background: #8A9BC4"></span>{{st.taLeg}}</span>
         </div>
         <sc-for list="{{st.rows}}" as="r" hint-placeholder-count="8">
           <div style="display: flex; align-items: center; gap: 10px; height: 42px">
@@ -188,7 +198,8 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
             </div>
           </div>
         </sc-for>
-        <div class="gc hw" style="margin-top: 8px; padding: 12px 14px; border-radius: 18px; font-size: 16px; line-height: 24px; color: #DBE6FF">{{st.summary}}</div>
+        <div class="gc hw" style="margin-top: 8px; padding: 12px 14px; border-radius: 18px; font-size: 16px; line-height: 24px; color: var(--wk-ink)">{{st.summary}}</div>
+        <div style="padding: 2px 4px; font-size: 12.5px; line-height: 19px; color: {{st.capInk}}">{{st.cap}}</div>
       </div>
     </sc-if>
   </div>
@@ -209,36 +220,99 @@ class Component extends DCLogic {
     { name: '生氣', c: '#F08A68', e: '#C4583A', eyes: 'M14.2 20.4l6 2.4M33.8 20.4l-6 2.4M15.8 25.8h3.4M28.8 25.8h3.4', ef: 'none', mouth: 'M20.4 32.6c2.4-2.6 4.8-2.6 7.2 0', mf: 'none', acc: 'M36.6 5.4c1.6 1.4 1.6 3 0 4.4M41.8 5.4c-1.6 1.4-1.6 3 0 4.4M36.2 5c1.4 1.6 3 1.6 4.4 0M36.2 10.2c1.4-1.6 3-1.6 4.4 0', af: 'none', as: '#B8301F', hl: 'M0 0', blush: 0 },
     { name: '煩躁', c: '#B5B8C6', e: '#7F8399', eyes: 'M14.8 23.4l5 1.6M33.2 23.4l-5 1.6', ef: 'none', mouth: 'M19.6 31.2c1.5-1.4 2.9 1.4 4.4 0s2.9 1.4 4.4 0', mf: 'none', acc: 'M35 6.6c1.8-2.6 5.4-1.6 5 .8 2.6-.6 3.6 2.6 1.2 3.4.8 2.2-2.4 3-3.4 1.4-1.6 1.8-4.6.2-3.6-1.8-2.4-.4-2.2-3.6.8-3.8z', af: 'none', as: '#5E6274', hl: 'M0 0', blush: 0.2 }
   ];
-  CMT = ['看你開心，我也是。', '……是因為誰？', '這樣就很好。', '我也是。', '早點睡，別硬撐。', '要不要打給我？', '誰惹你了，說。', '出來走走，我陪你。'];
-  HIS = [2, 1, 2, 3, 4, 3, 7, 2];
+  // TA 的心情畫成方塊：情緒引擎的八種心情、狀態快照的五個基礎情緒 → 上面八張臉之一（只用來挑臉；文字照 TA 真的心情寫）
+  FACE_OF_LABEL = { '雀躍': 0, '安心': 2, '鬆弛': 2, '平靜': 2, '倦': 4, '低落': 5, '煩躁': 7, '緊繃': 7 };
+  FACE_OF_SIM = { delight: 0, surprise: 3, serenity: 2, sadness: 5, anger: 6 };
   STARS = (() => { let sd = 53; const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; }; let a = ''; for (let i = 0; i < 44; i++) { const x = rnd() * 390, y = rnd() * 844, r = +(0.4 + rnd() * 0.8).toFixed(2); a += 'M' + (x - r).toFixed(1) + ' ' + y.toFixed(1) + 'a' + r + ' ' + r + ' 0 1 0 ' + (2 * r).toFixed(2) + ' 0a' + r + ' ' + r + ' 0 1 0 ' + (-2 * r).toFixed(2) + ' 0Z'; } return a; })();
   MONTHS = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
   timers = [];
+  offs = [];
   state = (() => {
     const d = new Date();
-    return { y: d.getFullYear(), m: d.getMonth(), anim: '', sheet: false, kind: 'pick', target: null, pick: -1, note: '', lock: false, mine: {}, his: {}, pop: null, bub: { text: '今天還沒記錄心情', on: true } };
+    // mine：這個月你自己的紀錄（os/mood-store.js）；ta：一起記心情的那位現在的心情（GET /api/characters/:id/state）；sim：這個月 TA 的狀態快照
+    return { y: d.getFullYear(), m: d.getMonth(), anim: '', sheet: false, kind: 'pick', target: null, pick: -1, note: '', lock: false, err: '', reveal: false, delArm: false,
+      mine: {}, stc: window.YWMoodStore ? window.YWMoodStore.status() : null, ta: { st: 'loading', id: '', name: '', label: '' }, sim: { k: '', st: 'none', days: {} }, pop: null, bub: { text: '', on: false } };
   })();
   later(ms, fn) { const t = setTimeout(fn, ms); this.timers.push(t); return t; }
-  componentWillUnmount() { this.timers.forEach(clearTimeout); }
+  componentDidMount() {
+    const S = this.store();
+    if (S) this.offs.push(S.on(() => this.loadMine()));
+    this.loadMine(true);
+    this.loadTa();
+    const W = window.WOS;
+    // 回到這一頁、角色改了設定（例如關掉「顯示心情」）：重讀
+    const shown = () => { this.loadMine(); this.loadTa(); };
+    document.addEventListener('wos:shown', shown);
+    this.offs.push(() => document.removeEventListener('wos:shown', shown));
+    if (W && W.live && typeof W.on === 'function') {
+      try { const off = W.on((ev) => { if (ev && ev.type === 'refresh' && (ev.scope === 'all' || /^characters?($|:)/.test(String(ev.scope || '')))) this.loadTa(); }); if (typeof off === 'function') this.offs.push(off); } catch (e) { /* 略過 */ }
+    }
+  }
+  componentWillUnmount() { this.timers.forEach(clearTimeout); this.offs.forEach((f) => { try { f(); } catch (e) { /* 略過 */ } }); this.gone = true; }
+  store() { return window.YWMoodStore || null; }
   key(y, m, d) { return y + '-' + (m + 1) + '-' + d; }
-  rnd(n) { const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); }
   todayParts() { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth(), d: d.getDate() }; }
   cmp(y, m, d) { const t = this.todayParts(); return (y - t.y) * 400 + (m - t.m) * 32 + (d - t.d); }
-  mineOf(y, m, d) {
-    const k = this.key(y, m, d);
-    if (this.state.mine[k]) return this.state.mine[k];
-    if (this.cmp(y, m, d) >= 0) return null;
-    const n = y * 400 + m * 32 + d;
-    if (this.rnd(n) < 0.16) return null;
-    return { mood: Math.floor(this.rnd(n + 0.37) * 8), note: '', lock: false };
+  hn() { return this.state.ta.name || this.HN || 'TA'; }
+  // ── 你的紀錄：只讀存檔，沒有紀錄的日子就是空的 ──
+  loadMine(first) {
+    const S = this.store(), s = this.state;
+    const mine = S ? S.month(s.y, s.m) : {};
+    const patch = { mine, stc: S ? S.status() : null };   // 統計頁的「共記了幾天」：讀一次放著，不每次重畫都解析整份存檔
+    if (first) { const t = this.todayParts(), rec = S && S.get(t.y, t.m, t.d); patch.bub = { text: S ? '今天還沒記錄心情' : '這台裝置存不了心情紀錄', on: !rec }; }
+    this.setState(patch);
   }
+  mineOf(y, m, d) {
+    const s = this.state;
+    if (y === s.y && m === s.m) return s.mine[d] || null;
+    const S = this.store();
+    return S ? S.get(y, m, d) : null;
+  }
+  // ── TA：主卡固定的那位（沒固定就第一位，跟 demo-chars.js 選的一樣）；只在角色設定「顯示心情」時畫 ──
+  loadTa() {
+    const W = window.WOS, seq = (this.taSeq = (this.taSeq || 0) + 1);
+    const done = (ta) => { if (this.gone || seq !== this.taSeq) return; this.setState({ ta }); this.loadSim(true); };   // 回到這一頁時快照可能多了（聊天後才存）
+    if (!W || !W.live || typeof W.api !== 'function') { done({ st: 'demo', id: '', name: '', label: '' }); return; }
+    W.api('/api/characters').then((list) => {
+      const rows = (Array.isArray(list) ? list : []).filter((c) => c && c.id && c.name && c.kind !== 'npc');
+      let pin = ''; try { const cfg = JSON.parse(localStorage.getItem('warmth.home.duo.cfg') || 'null'); pin = (cfg && (cfg.cid || cfg.id || cfg.charId)) || ''; } catch (e) { pin = ''; }
+      const ch = rows.filter((c) => c.id === pin)[0] || rows[0];
+      if (!ch) { done({ st: 'none', id: '', name: '', label: '' }); return null; }
+      if (this.state.ta.id !== ch.id && !this.gone && seq === this.taSeq) this.setState({ ta: { st: 'loading', id: ch.id, name: ch.name, label: '' } });
+      return W.api('/api/characters/' + encodeURIComponent(ch.id) + '/state').then((v) => {
+        if (!v || typeof v !== 'object' || v.error) throw new Error('格式不正確');
+        const base = { id: ch.id, name: ch.name, label: '' };
+        // 後端只在角色的「顯示心情」打開時給表情（聊天頁頁首、主畫面小工具同一個判斷）；情緒引擎關掉時 enabled 是 false
+        if (v.enabled === false) done(Object.assign(base, { st: 'off' }));
+        else if (!v.emoji) done(Object.assign(base, { st: 'hidden' }));
+        else if (typeof v.label === 'string' && v.label) done(Object.assign(base, { st: 'ok', label: v.label.slice(0, 8) }));
+        else done(Object.assign(base, { st: 'error' }));
+      });
+    }).catch(() => { const t = this.state.ta; done({ st: 'error', id: t.id, name: t.name, label: '' }); });
+  }
+  // ── TA 這個月的模擬心情：狀態快照（os/state-engine.js，只存在這台裝置、保留 90 天）每天最後一筆 ──
+  loadSim(force) {
+    const S = this.store(), s = this.state, ta = s.ta, k = ta.id + '|' + s.y + '-' + s.m;
+    if (ta.st !== 'ok' || !S) { if (s.sim.k) this.setState({ sim: { k: '', st: 'none', days: {} } }); return; }
+    if (!force && s.sim.k === k && s.sim.st !== 'loading') return;
+    this.setState({ sim: { k, st: 'loading', days: s.sim.k === k ? s.sim.days : {} } });
+    S.sim.days(ta.id, s.y, s.m).then((r) => {
+      if (this.gone || this.state.sim.k !== k) return;
+      this.setState({ sim: { k, st: r && r.ok ? 'ok' : (r && r.why) || 'store', days: (r && r.ok && r.days) || {} } });
+    });
+  }
+  /** TA 那一天：{ face, word, sim, at, v } 或 null。今天用 TA 現在的心情；其他天用當天最後一筆快照 */
   hisOf(y, m, d) {
-    const k = this.key(y, m, d);
-    if (this.state.his[k] !== undefined) return this.state.his[k];
-    if (this.cmp(y, m, d) >= 0) return null;
-    const n = y * 400 + m * 32 + d + 7.7;
-    if (this.rnd(n) < 0.08) return null;
-    return Math.floor(this.rnd(n + 0.61) * 8);
+    const s = this.state, ta = s.ta;
+    if (ta.st !== 'ok') return null;
+    const c = this.cmp(y, m, d);
+    if (c > 0) return null;
+    if (c === 0) { const f = this.FACE_OF_LABEL[ta.label]; return { face: f === undefined ? 2 : f, word: ta.label, sim: false }; }
+    if (y !== s.y || m !== s.m || s.sim.k !== ta.id + '|' + s.y + '-' + s.m) return null;
+    const p = s.sim.days[d];
+    if (!p) return null;
+    const f = this.FACE_OF_SIM[p.key];
+    return { face: f === undefined ? 2 : f, word: p.zh, sim: true, at: p.at, v: p.v };
   }
   bean(mood, square, kind) {
     const body = square ? this.SQUARE : this.ROUND;
@@ -251,25 +325,37 @@ class Component extends DCLogic {
   }
   openPick(y, m, d) {
     const cur = this.mineOf(y, m, d);
-    this.setState({ sheet: true, kind: 'pick', target: { y, m, d }, pick: cur ? cur.mood : -1, note: cur ? cur.note : '', lock: cur ? cur.lock : false });
+    this.setState({ sheet: true, kind: 'pick', target: { y, m, d }, pick: cur ? cur.mood : -1, note: cur ? cur.note : '', lock: cur ? cur.lock : false, err: '' });
   }
-  openDay(y, m, d) { this.setState({ sheet: true, kind: 'day', target: { y, m, d } }); }
+  openDay(y, m, d) { this.setState({ sheet: true, kind: 'day', target: { y, m, d }, reveal: false, delArm: false }); }
   record = () => {
-    const s = this.state, t = s.target;
+    const s = this.state, t = s.target, S = this.store();
     if (!t || s.pick < 0) return;
-    const k = this.key(t.y, t.m, t.d), mine = Object.assign({}, s.mine);
-    mine[k] = { mood: s.pick, note: s.note.trim(), lock: s.lock };
-    const n = (s.pop ? s.pop.n : 0) + 1, isToday = this.cmp(t.y, t.m, t.d) === 0, pick = s.pick;
-    this.setState({ mine, sheet: false, pop: { k, who: 'me', n }, bub: Object.assign({}, s.bub, { on: false }) });
-    if (!isToday) return;
-    const needHim = s.his[k] === undefined;
-    this.later(needHim ? 1400 : 700, () => {
-      const upd = { bub: { text: (this.HN || '沈硯') + '：' + this.CMT[pick], on: true } };
-      if (needHim) { const his = Object.assign({}, this.state.his); his[k] = this.HIS[pick]; upd.his = his; upd.pop = { k, who: 'him', n: n + 1 }; }
-      this.setState(upd);
-      this.later(4200, () => this.setState({ bub: Object.assign({}, this.state.bub, { on: false }) }));
-    });
+    if (!S) { this.setState({ err: '這台裝置存不了心情紀錄（瀏覽器不讓這個網頁存資料）。' }); return; }
+    const r = S.set(t.y, t.m, t.d, { mood: s.pick, note: s.note, lock: s.lock });
+    // 沒存成（滿了、空間不足、還沒到的日子）：表單留著，照實說
+    if (!r.ok) { this.setState({ err: r.text }); return; }
+    const k = this.key(t.y, t.m, t.d), n = (s.pop ? s.pop.n : 0) + 1, isToday = this.cmp(t.y, t.m, t.d) === 0;
+    this.loadMine();
+    this.setState({ sheet: false, err: '', pop: { k, who: 'me', n }, bub: { text: isToday ? '今天的心情記下來了' : (t.m + 1) + ' 月 ' + t.d + ' 日記下來了', on: true } });
+    clearTimeout(this.bubT); this.bubT = this.later(2600, () => this.setState({ bub: Object.assign({}, this.state.bub, { on: false }) }));
   };
+  delDay(T) {
+    const S = this.store();
+    if (!S) return;
+    if (!this.state.delArm) { this.setState({ delArm: true }); clearTimeout(this.armT); this.armT = this.later(4000, () => this.setState({ delArm: false })); return; }
+    const r = S.remove(T.y, T.m, T.d);
+    if (!r.ok) { this.setState({ delArm: false, bub: { text: r.text, on: true } }); return; }
+    this.loadMine();
+    this.setState({ sheet: false, delArm: false, bub: { text: (T.m + 1) + ' 月 ' + T.d + ' 日的紀錄刪掉了', on: true } });
+    clearTimeout(this.bubT); this.bubT = this.later(2600, () => this.setState({ bub: Object.assign({}, this.state.bub, { on: false }) }));
+  }
+  openSet(id) {
+    const W = window.WOS;
+    if (!id || !W || typeof W.go !== 'function') return;
+    try { sessionStorage.setItem('warmth.charset.open', JSON.stringify({ id, t: Date.now() })); } catch (e) { /* 略過 */ }
+    W.go('Create.html');
+  }
   shift(dir) {
     if (this.state.anim) return;
     this.setState({ anim: dir > 0 ? 'outL' : 'outR' });
@@ -277,12 +363,30 @@ class Component extends DCLogic {
       let m = this.state.m + dir, y = this.state.y;
       if (m < 0) { m = 11; y -= 1; }
       if (m > 11) { m = 0; y += 1; }
-      this.setState({ m, y, anim: dir > 0 ? 'inR' : 'inL' });
+      const S = this.store();
+      this.setState({ m, y, mine: S ? S.month(y, m) : {}, anim: dir > 0 ? 'inR' : 'inL' });   // 紀錄的天數不會因為換月份改變
+      this.loadSim();
       this.later(40, () => this.setState({ anim: '' }));
     });
   }
+  /** 標題下面那一行：TA 的方塊是什麼、為什麼沒有 */
+  taLine() {
+    const s = this.state, ta = s.ta, n = this.hn();
+    switch (ta.st) {
+      case 'ok':
+        if (s.sim.st === 'store' || s.sim.st === 'engine') return '方塊是' + n + '今天的心情，之前的快照讀不到';
+        return '方塊是' + n + '的模擬心情';
+      case 'hidden': return n + '設定不顯示心情，沒有方塊';
+      case 'off': return n + '沒有開啟情緒引擎，沒有方塊';
+      case 'none': return '還沒有角色，先只記你自己的心情';
+      case 'error': return '讀不到' + n + '的狀態，等一下再打開看看';
+      case 'demo': return '預覽模式：沒有 TA 的資料，只記你的心情';
+      default: return '正在讀' + n + '的心情…';
+    }
+  }
+  hm(at) { const d = new Date(at); return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
   renderVals() {
-    const s = this.state, tp = this.todayParts();
+    const s = this.state, tp = this.todayParts(), S = this.store(), name = this.hn();
     const first = new Date(s.y, s.m, 1).getDay(), days = new Date(s.y, s.m + 1, 0).getDate();
     const blank = this.bean(null, false, '');
     const cells = [];
@@ -293,53 +397,75 @@ class Component extends DCLogic {
       const c = this.cmp(yy, mm, d), k = this.key(yy, mm, d);
       const mi = this.mineOf(yy, mm, d), hi = this.hisOf(yy, mm, d);
       if (mi) rows[mi.mood].mn += 1;
-      if (hi !== null) rows[hi].hn += 1;
+      if (hi) rows[hi.face].hn += 1;
       const isT = c === 0, fut = c > 0, P = s.pop && s.pop.k === k ? s.pop : null;
       cells.push({
         label: isT ? '今天' : String(d), fs: isT ? '14px' : '16px', ink: isT ? 'var(--wk-acc)' : 'var(--wk-ink)', ring: isT ? 1 : 0,
         op: fut ? 0.42 : 1, pe: fut ? 'none' : 'auto', hid: 'false',
         me: this.bean(mi ? mi.mood : null, false, isT ? 'today' : ''), meOp: fut ? 0 : 1,
         meCls: P && P.who === 'me' ? 'pop' + (P.n % 2) : (isT && !mi ? 'brt' : ''),
-        his: this.bean(hi, true, ''), hisOp: hi === null || fut ? 0 : 1, hisCls: P && P.who === 'him' ? 'pop' + (P.n % 2) : '',
-        aria: (mm + 1) + ' 月 ' + d + ' 日' + (mi ? '，我：' + this.MOODS[mi.mood].name : '，還沒記錄') + (hi !== null ? '，' + (this.HN || '沈硯') + '：' + this.MOODS[hi].name : ''),
+        his: this.bean(hi ? hi.face : null, true, ''), hisOp: hi && !fut ? 1 : 0, hisCls: '',
+        aria: (mm + 1) + ' 月 ' + d + ' 日' + (mi ? '，我：' + this.MOODS[mi.mood].name : '，還沒記錄') + (hi ? '，' + name + (hi.sim ? '（模擬）' : '') + '：' + hi.word : ''),
         tap: () => (mi ? this.openDay(yy, mm, d) : this.openPick(yy, mm, d))
       });
     }
     const T = s.target || tp;
     const pk = {
       title: this.cmp(T.y, T.m, T.d) === 0 ? '今天的心情是？' : '那天的心情是？', date: (T.m + 1) + ' 月 ' + T.d + ' 日',
-      beans: this.MOODS.map((M, i) => Object.assign(this.bean(i, false, ''), { name: M.name, on: s.pick === i ? 'true' : 'false', ring: s.pick === i ? 1 : 0, t: s.pick === i ? 'scale(1.12)' : 'scale(1)', cls: s.pick === i ? 'wig' : '', pick: () => this.setState({ pick: i }) })),
-      note: s.note, lockStr: s.lock ? 'true' : 'false', swBg: s.lock ? 'var(--wk-acc)' : 'var(--wk-line-2)', swT: s.lock ? 'translateX(24px)' : 'translateX(0)', btnOp: s.pick >= 0 ? 1 : 0.45
+      beans: this.MOODS.map((M, i) => Object.assign(this.bean(i, false, ''), { name: M.name, on: s.pick === i ? 'true' : 'false', ring: s.pick === i ? 1 : 0, t: s.pick === i ? 'scale(1.12)' : 'scale(1)', cls: s.pick === i ? 'wig' : '', pick: () => this.setState({ pick: i, err: '' }) })),
+      note: s.note, lockStr: s.lock ? 'true' : 'false', swBg: s.lock ? 'var(--wk-acc)' : 'var(--wk-line-2)', swT: s.lock ? 'translateX(24px)' : 'translateX(0)', btnOp: s.pick >= 0 ? 1 : 0.45,
+      hasErr: !!s.err, err: s.err
     };
     const dm = s.target ? this.mineOf(T.y, T.m, T.d) : null, dh = s.target ? this.hisOf(T.y, T.m, T.d) : null;
+    const ta = s.ta, hidden = !!(dm && dm.lock && !s.reveal);
+    let taText = '', taHead = name, taTag = false, taGo = false;
+    if (ta.st === 'ok') {
+      taTag = !!dh;
+      if (dh && !dh.sim) { taHead = name + ' · 現在'; taText = '心情「' + dh.word + '」：情緒引擎照你們的互動和作息算出來的'; }
+      else if (dh) { taHead = name + ' · 模擬心情'; taText = '「' + dh.word + ' ' + dh.v + '」：這天最後一次狀態快照（' + this.hm(dh.at) + '），五個基礎情緒裡最高的一項。快照只存在這台裝置，保留 90 天'; }
+      else if (s.sim.st === 'loading') taText = '正在讀這天的狀態快照…';
+      else if (s.sim.st === 'store' || s.sim.st === 'engine') taText = '這台裝置讀不到狀態快照（可能是私密瀏覽，或清除過網站資料）';
+      else taText = '這天沒有' + name + '的狀態快照。快照在你們聊天之後才會記下，只存在這台裝置，保留 90 天';
+    } else if (ta.st === 'hidden') { taText = name + '設定不顯示心情。想看的話，到角色設定打開「在聊天室顯示 TA 的心情」'; taGo = true; }
+    else if (ta.st === 'off') { taText = name + '沒有開啟情緒引擎，沒有心情可以顯示'; taGo = true; }
+    else if (ta.st === 'error') taText = '讀不到' + name + '現在的狀態，等一下再打開看看';
+    else if (ta.st === 'loading') taText = '正在讀' + name + '的心情…';
     const dy = {
       title: (T.m + 1) + ' 月 ' + T.d + ' 日',
       me: this.bean(dm ? dm.mood : null, false, ''), meName: dm ? this.MOODS[dm.mood].name : '未記錄',
-      his: this.bean(dh, true, ''), hisName: dh !== null ? this.MOODS[dh].name : '未記錄', hisOp: dh !== null ? 1 : 0.4,
-      note: dm && dm.note ? dm.note : '這天沒有寫字。', noteInk: dm && dm.note ? 'var(--wk-ink)' : 'var(--wk-ink-3)', lockText: dm && dm.lock ? '· 已上鎖，只有你看得到' : '',
-      comment: dm ? this.CMT[dm.mood] : '……', cmOp: dm ? 1 : 0,
-      edit: () => this.openPick(T.y, T.m, T.d)
+      his: this.bean(dh ? dh.face : null, true, ''), hisName: dh ? dh.word : (ta.st === 'hidden' ? '不顯示' : '沒有紀錄'), hisOp: dh ? 1 : 0.4,
+      note: hidden ? '這天上了鎖，點一下才顯示' : (dm && dm.note ? dm.note : '這天沒有寫字。'), noteInk: !hidden && dm && dm.note ? 'var(--wk-ink)' : 'var(--wk-ink-3)',
+      lockText: dm && dm.lock ? '· 已上鎖' : '', noteCur: hidden ? 'pointer' : 'default', noteAria: hidden ? '顯示上鎖的日記' : '我的日記',
+      reveal: () => { if (hidden) this.setState({ reveal: true }); },
+      hasTa: ta.st !== 'demo' && ta.st !== 'none', taSt: ta.st + (dh ? (dh.sim ? '-sim' : '-now') : ''), taHead, taText, taTag, taGo,
+      openSet: () => this.openSet(ta.id),
+      edit: () => this.openPick(T.y, T.m, T.d),
+      del: () => this.delDay(T), delText: s.delArm ? '再按一次，刪掉這天的紀錄' : '刪除這天的紀錄', delInk: s.delArm ? 'var(--wk-danger, #FF8A8A)' : 'var(--wk-ink-2)'
     };
     const maxN = Math.max(1, ...rows.map((r) => Math.max(r.mn, r.hn)));
-    const top = (key) => { let b = 0, bi = -1; rows.forEach((r, i) => { if (r[key] > b) { b = r[key]; bi = i; } }); return bi < 0 ? '—' : this.MOODS[bi].name; };
+    const top = (key) => { let b = 0, bi = -1; rows.forEach((r, i) => { if (r[key] > b) { b = r[key]; bi = i; } }); return bi < 0 ? '' : this.MOODS[bi].name; };
+    const mTop = top('mn'), hTop = top('hn'), stc = S ? s.stc : null;
     const st = {
-      title: this.MONTHS[mm] + '的心情',
+      title: this.MONTHS[mm] + '的心情', taLeg: name + (ta.st === 'ok' ? '（模擬）' : ''),
       rows: rows.map((r, i) => Object.assign(this.bean(i, false, ''), { name: this.MOODS[i].name, mn: r.mn, hn: r.hn, mw: Math.round(r.mn / maxN * 80) + '%', hw: Math.round(r.hn / maxN * 80) + '%' })),
-      summary: '這個月你最常「' + top('mn') + '」，' + (this.HN || '沈硯') + '最常「' + top('hn') + '」。'
+      summary: (mTop ? '這個月你最常「' + mTop + '」' : '這個月你還沒有記錄心情') + (ta.st === 'ok' ? (hTop ? '；' + name + '的模擬心情最常像「' + hTop + '」。' : '；' + name + '這個月還沒有狀態快照。') : '。'),
+      cap: !stc ? '這台裝置存不了心情紀錄。' : (stc.full ? '已經記了 ' + stc.count + ' 天，到上限 ' + stc.max + ' 天了：要先刪掉一些舊的紀錄，才能記新的一天。' : (stc.near ? '已經記了 ' + stc.count + ' 天，最多 ' + stc.max + ' 天，快滿了。' : '共記了 ' + stc.count + ' 天，存在這台裝置，開了雲端存檔就會一起備份。')),
+      capInk: stc && (stc.full || stc.near) ? 'var(--wk-warn, #FFC98A)' : 'var(--wk-ink-3)'
     };
-    const A = s.anim;
+    const A = s.anim, monthCmp = (yy - tp.y) * 12 + (mm - tp.m), nMine = Object.keys(s.mine).length;
     return {
-      hn: this.HN || '沈硯',
+      emptyMonth: nMine === 0, emptyText: monthCmp > 0 ? '還沒到這個月。' : (monthCmp === 0 ? '這個月還沒有你的紀錄。點今天或之前的日子就能記。' : this.MONTHS[mm] + '沒有你的紀錄。點哪一天都可以補記。'),
+      hn: name, taLine: this.taLine(), taSt: ta.st, taTag: ta.st === 'ok',
       stars: this.STARS, monthName: this.MONTHS[mm], yearLabel: yy + ' 年',
       prev: () => this.shift(-1), next: () => this.shift(1),
       gridT: A === 'outL' || A === 'inL' ? 'translateX(-40px)' : (A === 'outR' || A === 'inR' ? 'translateX(40px)' : 'none'),
       gridOp: A ? 0 : 1,
       gridTrans: A === 'inL' || A === 'inR' ? 'none' : (A ? 'transform .17s ease-in, opacity .17s' : 'transform .34s cubic-bezier(.2,.9,.2,1), opacity .28s'),
       cells,
-      bub: { text: s.bub.text, op: s.bub.on ? 1 : 0, t: s.bub.on ? 'scale(1)' : 'scale(.8) translateY(8px)' },
+      bub: { text: s.bub.text, op: s.bub.on && s.bub.text ? 1 : 0, vis: s.bub.on && s.bub.text ? 'visible' : 'hidden', t: s.bub.on && s.bub.text ? 'scale(1)' : 'scale(.8) translateY(8px)' },
       openToday: () => this.openPick(tp.y, tp.m, tp.d),
       openStats: () => this.setState({ sheet: true, kind: 'stats' }),
-      closeSheet: () => this.setState({ sheet: false }),
+      closeSheet: () => this.setState({ sheet: false, err: '', delArm: false }),
       sh: { op: s.sheet ? 1 : 0, pe: s.sheet ? 'auto' : 'none', t: s.sheet ? 'translateY(0)' : 'translateY(105%)', vis: s.sheet ? 'visible' : 'hidden', isPick: s.kind === 'pick', isDay: s.kind === 'day', isStats: s.kind === 'stats' },
       pk, onNote: (e) => this.setState({ note: e.target.value.slice(0, 60) }), toggleLock: () => this.setState({ lock: !s.lock }), record: this.record,
       dy, st

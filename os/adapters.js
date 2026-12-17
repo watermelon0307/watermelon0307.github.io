@@ -220,6 +220,9 @@
           out = base({ from: 'sys', text: '今天打卡了' + ((act.n | 0) > 1 ? ' · 連續 ' + (act.n | 0) + ' 天' : ''), icon: 'care' });
         } else if (ty === 'music' || ty === 'location' || ty === 'order' || ty === 'remind' || ty === 'mtplan' || ty === 'dyfeed' || ty === 'flow') {
           out = base({ card: Object.assign({}, act, { kind: ty, content: text, song: meta.song || null }) });
+        } else if (ty === 'read_start' || ty === 'read_tick' || ty === 'read_mark' || ty === 'read_end') {
+          // 一起看書（os/Read.html）帶來的段落：置中一行字、不配預設的電話圖示；拿掉外層括號，「邀你一起看《書》 · 第 3／10 段：「…」」（存的內容不變，TA 看到的也不變）
+          out = base({ from: 'sys', text: text.replace(/^（|）$/g, '').replace('，讀到', ' · ').replace('；這一段的內文：', '：'), icon: 'none' });
         } else out = base({ from: 'sys', text: text });
         break;
       }
@@ -460,6 +463,72 @@
         return origHang.apply(inst, arguments);
       };
     }
+  });
+
+  // ============================================================
+  // 主畫面：「TA 的近況」「TA 的心情」小組件的真資料（Home.dc.html 的 lifeRow／mood 呼叫 inst.wosLife）
+  //   近況：GET /api/characters/:id/schedule?peek=1 —— 只看今天已經排好的行程；還沒排就回空的，不替 TA 排、不呼叫 AI、不寫資料庫
+  //   心情：GET /api/characters/:id/state —— 角色設定「不顯示心情」時後端不給表情，這裡就只說「已設定不顯示心情」
+  //   每位角色快取 10 分鐘（失敗 1 分鐘後再試）；主畫面看不到時不發請求；桌面上沒有這兩種小組件時不發請求
+  // ============================================================
+  W.adapt('Home', function (inst) {
+    if (!LIVE || !inst || inst.wosLife) return;
+    const TTL=10*60000, RETRY=60000, cache=new Map(), flying=new Map();
+    let ended=false, era=0;
+    const wants=kind=>!!inst.state?.wl?.some(w=>w.k===(kind==='sched' ? 'status' : 'mood'));
+    const mins=t=>{ const m=/^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? +m[1]*60 + +m[2] : null; };
+    async function read(kind,id,signal) {
+      const path='/api/characters/'+encodeURIComponent(id)+(kind==='sched' ? '/schedule?peek=1' : '/state');
+      const v=await W.api(path,{signal});
+      if (!v || typeof v!=='object' || v.error) throw new Error('格式不正確');
+      if (kind==='mood') {
+        if (v.enabled===false) return {st:'off'};
+        // 後端只在 showMood 為真時給表情（跟聊天頁頁首同一個判斷）
+        if (!v.emoji) return {st:'hidden'};
+        return typeof v.label==='string' && v.label ? {st:'ok',label:v.label} : {st:'bad'};
+      }
+      if (v.locked) return {st:'locked',msg:typeof v.locked==='string' ? v.locked.slice(0,40) : ''};   // 關係還沒到：說到哪一階才看得到
+      const rows=(Array.isArray(v.today) ? v.today : []).filter(r=>r && typeof r.activity==='string' && mins(r.time)!=null)
+        .map(r=>({time:r.time,activity:String(r.activity).slice(0,40),place:String(r.place || '').slice(0,24),busy:!!r.busy}));
+      if (!rows.length) return {st:v.unreadable?.today ? 'bad' : 'none'};
+      // 沒有 source＝AI 排的；local／fallback＝依職業與作息的規則排的
+      return {st:'ok',rows,clock:mins(v.clock),ai:!v.sources?.today};
+    }
+    function fetchOne(kind,id,key) {
+      const turn=era, ctrl=new AbortController();
+      flying.set(key,ctrl);
+      read(kind,id,ctrl.signal).then(r=>{
+        if (ended || turn!==era || W.isCurrentProfile?.()===false) return;
+        cache.set(key,Object.assign(r,{at:Date.now()}));
+        W.refresh();
+      },()=>{
+        if (ended || turn!==era || ctrl.signal.aborted || W.isCurrentProfile?.()===false) return;
+        cache.set(key,{st:'error',at:Date.now()});
+        W.refresh();
+      }).finally(()=>{ if (flying.get(key)===ctrl) flying.delete(key); });
+    }
+    inst.wosLife=function (k,kind) {
+      const ch=inst.wosPhone?.rows?.get(k);
+      if (!ch || (kind!=='sched' && kind!=='mood')) return {st:'loading'};
+      const key=kind+':'+ch.id, c=cache.get(key), now=Date.now();
+      const rolled=!!c && c.at>0 && c.st==='ok' && c.clock!=null && c.clock+Math.floor((now-c.at)/60000)>=1440;   // TA 那邊已經過了午夜：舊的一天不算
+      const stale=!c || rolled || !c.at || now-c.at>=(c.st==='error' ? RETRY : TTL);
+      if (stale && !flying.has(key) && !ended && homeVisible() && wants(kind) && W.isCurrentProfile?.()!==false)
+        setTimeout(()=>{ if (!flying.has(key) && !ended && homeVisible()) fetchOne(kind,ch.id,key); },0);   // 不在畫面計算途中發請求
+      return rolled ? {st:'loading'} : c || {st:'loading'};
+    };
+    function reset() { era++; flying.forEach(c=>c.abort()); flying.clear(); cache.clear(); }
+    // 看不到主畫面：停掉還在路上的請求（回來時過期的會重抓）
+    homeLifetime(()=>W.refresh(),()=>{ era++; flying.forEach(c=>c.abort()); flying.clear(); });
+    // 角色改了設定（例如關掉「顯示心情」）或名單變了：畫面上的舊資料先留著（不閃「讀取中」），標成過期，下次畫面需要時重抓
+    W.on(ev=>{
+      if (ev?.type!=='refresh' || ev.scope && !/^(all$|characters?($|:))/.test(ev.scope)) return;
+      era++; flying.forEach(c=>c.abort()); flying.clear();
+      cache.forEach(c=>{ c.at=0; });
+      W.refresh();
+    });
+    window.addEventListener('wos:discard',()=>{ ended=true; reset(); });
+    W.onOwnerChange?.(()=>{ ended=true; reset(); });
   });
 
   // 聊天的好感等級和養成關係有不同的門檻。沿用原本每天第一次聊天 +1，
@@ -1220,15 +1289,20 @@
         if (!Wk || reqBusy) return;
         reqBusy = true; inst.setRoom({ asked: true });
         var pool = (inst.ncmSimi || []).concat(inst.deckList().map(function (x) { return x.id; })).filter(function (x, i, a) { var so = inst.song(x); return so && !so.nc && x !== s.cur && a.indexOf(x) === i && !s.req[x]; }).slice(0, 6);
+        // App 裡的角色（Wk.live）：先找出幾首（最多 3 首）確定放得出來的，交給 TA 自己的模型挑（Music.dc.html 的 charRequest）；示範角色照舊點第一首
+        var okList = [], want = Wk.live ? 3 : 1;
+        function done() {
+          reqBusy = false;
+          if (!okList.length || inst.state.together !== k) return;
+          var keep = Wk.fav; Wk.fav = okList;
+          inst.setRoom({ asked: false });
+          try { origReq(); } finally { Wk.fav = keep; }
+        }
         (function tryAt(i) {
-          if (i >= pool.length) { reqBusy = false; return; }
+          if (i >= pool.length || okList.length >= want) { done(); return; }
           canPlay(inst.song(pool[i])).then(function (ok) {
-            if (!ok) return tryAt(i + 1);
-            reqBusy = false;
-            if (inst.state.together !== k) return;
-            var keep = Wk.fav; Wk.fav = [pool[i]];
-            inst.setRoom({ asked: false });
-            try { origReq(); } finally { Wk.fav = keep; }
+            if (ok) okList.push(pool[i]);
+            tryAt(i + 1);
           });
         })(0);
       };
@@ -1589,8 +1663,8 @@
     if (!LIVE || !inst || !inst.WHO || typeof inst.startSession !== 'function') return;
     var TPL = ['yan', 'bai', 'zhou'], tpl = {}, CID = {};
     TPL.forEach(function (k) { if (inst.WHO[k]) tpl[k] = inst.WHO[k]; });
-    // 自己建立的角色沒有設計稿寫好的台詞：用不帶人設的句子（真的聊天在聊天室）
-    var SAY = ['這首好好聽。', '我在聽。', '副歌那句，再放一次。', '跟你一起聽，感覺不太一樣。'];
+    // App 裡的角色沒有寫好的台詞：房間裡 TA 說的每一句都來自 TA 自己的模型（下面的 aiSay），沒設定 AI 時不替 TA 說話（2026-12-17）
+    function liveWho(w) { return Object.assign(w, { live: true, say: [], like: [], fav: [], status: '聊天室裡的角色', dot: 'var(--mk-ink3)' }); }
     function readListen() { var v = inst.lsJson('warmth.listen', null); return v && v.who && Date.now() - (v.at || 0) < 45 * 60000 ? v : null; }
     // 角色自己的頭像（角色資料裡的那張）帶進一起聽：WHO[key].pic。使用者在音樂頁替 TA 另外選的相簿照片優先（Music.dc.html 的 face()）。
     // 內建那批「一個大字」的 SVG 不算（照舊畫底色＋一個字）；/uploads/… 存在外殼那邊，跟外殼拿回來換成 blob 網址，拿到後補上再重畫一次。
@@ -1610,7 +1684,7 @@
     function applyListen() {
       var inv = readListen(), s = inst.state;
       if (inv && inst.WHO[inv.who]) {
-        if (s.together === inv.who) return;
+        if (s.together === inv.who) { if (inst.aiProbe) inst.aiProbe(); return; }   // 角色名單剛讀好：問一下 TA 有沒有設定 AI（沒有就在房間裡說）
         if (s.together) inst.endSession();
         inst.startSession(inv.who, false);
         inst.flash(inst.WHO[inv.who].name + ' 在一起聽 · 右下角可以打開房間');
@@ -1627,9 +1701,10 @@
         if (keys.indexOf(key) >= 0) return;
         keys.push(key);
         CID[key] = ch.id;
-        if (inst.WHO[key]) { inst.WHO[key].name = ch.name; inst.WHO[key].pic = picOf(ch, key); return; }
+        // 名字剛好是設計稿的沈硯／江逾白／顧聞舟：一樣是你自己的角色，設計稿的台詞、最愛的歌、「在線」狀態全部拿掉
+        if (inst.WHO[key]) { liveWho(inst.WHO[key]); inst.WHO[key].name = ch.name; inst.WHO[key].pic = picOf(ch, key); return; }
         var t = tpl[TPL[i++ % TPL.length]] || {}, h = hashHue(ch.name);
-        inst.WHO[key] = Object.assign({}, t, { name: ch.name, mark: lastChar(ch.name), color: hsl(h, 32, 58), ink: hsl(h, 40, 14), status: '在線', dot: '#5FE0B0', say: SAY.slice(), like: ['嗯，我也喜歡這段。', '你挑的歌，都不錯。'], fav: [], pic: picOf(ch, key) });
+        inst.WHO[key] = liveWho(Object.assign({}, t, { name: ch.name, mark: lastChar(ch.name), color: hsl(h, 32, 58), ink: hsl(h, 40, 14), pic: picOf(ch, key) }));
       });
       // 只留真的有聊天室的角色（設計稿的三位如果不在這個帳號裡就拿掉；正在一起聽的那位先留著）。一位都還沒認識：名單是空的，不放示意角色
       Object.keys(inst.WHO).forEach(function (k) { if (keys.indexOf(k) < 0 && k !== inst.state.together) delete inst.WHO[k]; });
@@ -1644,61 +1719,50 @@
     window.addEventListener('storage', function (e) { if (e.key === 'warmth.listen') applyListen(); });
 
     // ---------- 一起聽的房間接上角色自己的 AI ----------
-    // 以前房間裡 TA 只會輪流說幾句寫好的台詞，聽完回到聊天也不記得。現在：
-    //  - 你在房間說話：用 TA 自己的模型、看著正在放的歌和這一句歌詞回你（切歌、暫停、推薦這些指令照原本的流程）
-    //  - 換一首歌、放了一會兒：TA 自己說一句對這首歌的感覺（一首最多一次，不會一直講）
+    // 房間裡 TA 說的每一句都由 TA 自己的模型、看著正在放的歌和這一句歌詞產生（/api/listen/say），畫面標「AI 生成」：
+    //  - 你在房間說話（reply）、你點了一首歌（pick）、請 TA 推薦／TA 自己點歌／投票（pick＋候選）、換歌放了一會兒（comment，一首最多一次）
     //  - 換歌時告訴聊天室「正在一起聽什麼」；結束（或關掉這頁）時在聊天室留一行紀錄、寫進 TA 的記憶，回到聊天 TA 會記得
-    //  沒設定 AI（示範回覆）：維持原本的台詞
-    var aiOff = {}, aiBusy = false, said = {};
+    //  - 沒設定 AI（後端回 mock）、呼叫失敗、拉黑：不放任何寫好的台詞，房間說真正的原因（Music.dc.html 的 taAsk／aiNote）
+    var ctl = null;
+    function sig() { if (!ctl && typeof AbortController === 'function') ctl = new AbortController(); return ctl ? ctl.signal : undefined; }
     function cidNow() { var k = inst.state.together; return k && CID[k] ? CID[k] : null; }
-    function songCtx() {
-      var st = inst.state, so = inst.song(st.cur);
+    function songCtx(id) {
+      var st = inst.state, so = inst.song(id != null ? id : st.cur);
       if (!so) return {};
+      if (id != null) return { title: so.t, artist: (so.a || []).join(' / ') };
       var lyric = '';
       try { var L = so.lr || [], p = st.pos || 0; for (var i = 0; i < L.length; i++) { if (L[i][0] <= p) lyric = L[i][1]; else break; } } catch (e) { lyric = ''; }
       return { title: so.t, artist: (so.a || []).join(' / '), lyric: lyric === '♪' ? '' : lyric, pos: Math.round(st.pos || 0), dur: so.d || 0 };
     }
     function hist() { return (inst.state.room.chat || []).slice(-10).map(function (m) { return { k: m.k, t: m.t }; }); }
-    function pushThem(text) {
-      String(text).split(/\n+/).filter(Boolean).forEach(function (line, i) {
-        inst.later(i * 900, function () {
-          var R = inst.state.room; if (!inst.state.together) return;
-          var unread = !(R.open && R.tab === 'chat');
-          inst.setState({ room: Object.assign({}, R, { typing: false, chat: R.chat.concat([{ k: 'them', t: line }]).slice(-60), unread: R.unread || unread }), say: line });
-          clearTimeout(inst.sayT); inst.sayT = inst.later(3500, function () { inst.setState({ say: null }); });
-        });
-      });
+    function fail(e) {
+      if (e && (e.name === 'AbortError' || /abort/i.test(String(e.message || '')))) return { aborted: true };
+      return { error: e && e.status === 403 ? (e.message || '') : (e && e.message ? String(e.message).slice(0, 100) : ''), blocked: !!(e && e.status === 403) };
     }
-    function aiAsk(mode, text) {
-      var id = cidNow(); if (!id || aiOff[id]) return Promise.resolve(null);
-      return W.api('/api/listen/say', { body: { characterId: id, mode: mode, text: text || '', song: songCtx(), history: hist() } }).then(function (r) {
-        if (r && r.mock) { aiOff[id] = true; return null; }
-        return r && r.text ? r.text : null;
-      }, function () { return null; });
-    }
-    var CMD = /下一首|換一首|切歌|換歌|跳過|你來選|暫停|停一下|等一下|先停|推薦|點一首|你點|你來點/;
-    var origReply = inst.reply.bind(inst);
-    inst.reply = function (t) {
-      var k = inst.state.together;
-      if (!k || CMD.test(t) || !cidNow() || aiOff[cidNow()]) return origReply(t);
-      inst.setRoom({ typing: true });
-      aiAsk('reply', t).then(function (txt) {
-        if (inst.state.together !== k) return;
-        if (txt) pushThem(txt); else origReply(t);
-      });
+    // mode：comment／reply／pick。opt.text（你說的話）、opt.song（你點的那首）、opt.cands（給 TA 挑的候選歌）
+    inst.aiSay = function (mode, opt) {
+      opt = opt || {};
+      var id = cidNow();
+      if (!id) return Promise.resolve({ error: '這位角色已經不在你的聊天室裡' });
+      var body = { characterId: id, mode: mode, text: opt.text || '', song: songCtx(), history: hist() };
+      if (opt.song != null) body.pickSong = songCtx(opt.song);
+      if (opt.cands) body.cands = opt.cands.map(function (x) { var so = inst.song(x); return so ? { id: String(x), title: so.t, artist: (so.a || []).join(' / ') } : null; }).filter(Boolean);
+      return W.api('/api/listen/say', { body: body, signal: sig() }).then(function (r) {
+        if (r && r.mock) return { mock: true };
+        var pick = null;
+        if (r && r.pick != null && opt.cands) opt.cands.forEach(function (x) { if (String(x) === String(r.pick)) pick = x; });
+        if (r && (r.text || pick != null)) return { text: r.text || '', pick: pick };
+        return { error: (r && r.error) || '' };
+      }, fail);
     };
-    // 每首歌放超過 20 秒、TA 還沒說過話：說一句。有 AI 時就不放固定台詞（回 true）
-    inst.sayHook = function () {
-      var st = inst.state, id = cidNow();
-      if (!id || aiOff[id]) return false;
-      var key = st.together + ':' + st.cur;
-      if (!said[key] && !aiBusy && (st.pos || 0) > 20) {
-        said[key] = 1; aiBusy = true;
-        var k = st.together;
-        aiAsk('comment').then(function (txt) { aiBusy = false; if (txt && inst.state.together === k) pushThem(txt); });
-      }
-      return true;
+    inst.aiCheck = function () {
+      var id = cidNow();
+      if (!id) return Promise.resolve(null);
+      return W.api('/api/listen/say', { body: { characterId: id, mode: 'check' }, signal: sig() }).then(function (r) { return r && r.mock ? { mock: true } : { ready: true }; }, fail);
     };
+    // 結束一起聽、離開這頁：還在路上的請求一起取消（回來了也不會再放進下一個房間）
+    inst.aiStop = function () { if (ctl) { try { ctl.abort(); } catch (e) { /* 略過 */ } } ctl = null; };
+    window.addEventListener('pagehide', function () { inst.aiStop(); });
     // 一起聽的紀錄交給外殼的 YWListenLog（yw-listen-log.js）：這頁只回報「正在放哪首、房間裡聊了什麼」。
     // 開始、換歌告訴聊天室、結束寫進記憶都由外殼做——從聊天室開的一起聽、離開這頁後歌由外殼接著播，TA 一樣記得，也不會重複記兩次
     function LL() { try { return window.top.YWListenLog || null; } catch (e) { return null; } }
@@ -1784,7 +1848,7 @@
       row('trans', T('set.trans', '轉場風格'), transSub(), ['#C9D8FA', '#5B78D6'], 'M4 19 10 5M11 19 17 5M18 19 21 12') + '<div class="dv"></div>' +
       row('fx', T('set.fx', '動效、靈動島與開場'), T('set.fx.sub', '靈動島要顯示什麼、開場主題（手機桌布與圖示跟著換）、開場長度（只影響這台裝置）'), ['#8FE3FF', '#4F7BFF'], 'M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z') + '<div class="dv"></div>' +
       row('fav', T('fav.title', '收藏夾'), T('set.fav.sub', '收藏喜歡的聊天記錄，之後慢慢回味'), ['#CDB58A', '#9A7B4A'], 'M6 3.5h12v17l-6-4-6 4z') + '<div class="dv"></div>' +
-      row('read', T('read.title', '一起看書'), T('set.read.sub', '和 TA 一起看書，讀到哪都記得，還能就那一段聊聊'), ['#C7A86B', '#8A6B3A'], 'M5 4.5h6a2 2 0 0 1 2 2v12.5a2 2 0 0 0-2-1.8H5zM19 4.5h-6a2 2 0 0 0-2 2v10.7a2 2 0 0 1 2-1.8h6z');
+      row('read', T('read.title', '一起看書'), T('set.read.sub', '選一位角色一起看，讀到哪都記得；想聊的那一段可以帶進你們的聊天'), ['#C7A86B', '#8A6B3A'], 'M5 4.5h6a2 2 0 0 1 2 2v12.5a2 2 0 0 0-2-1.8H5zM19 4.5h-6a2 2 0 0 0-2 2v10.7a2 2 0 0 1 2-1.8h6z');
     sc.insertBefore(head, before);
     sc.insertBefore(box, before);
     // i18n：有載到就用，沒有就退回中文
@@ -4586,7 +4650,8 @@
       var out = [], i;
       try { (inst && inst.state && inst.state.alarms || []).forEach(function (al) {
         if (!al || !al.on) return;
-        var who = inst.WHO && inst.WHO[al.who] || null;
+        // TA 設的寫 TA 的名字；只用鈴聲（sys）的不寫「鈴聲 會在這時候叫你」，只放標籤
+        var who = al.ta ? { n: al.name || 'TA', line: '' } : (al.who !== 'sys' && inst.WHO && inst.WHO[al.who]) || null;
         out.push({ type: 'alarm', tod: al.h * 60 + al.m, label: al.label || '', who: who ? who.n : '', line: who ? who.line : '', id: 'a' + al.id });
       }); } catch (e) { /* 略過 */ }
       try { var fav = JSON.parse(localStorage.getItem('warmth.favorites.v1') || '[]'); if (Array.isArray(fav)) for (i = 0; i < fav.length && i < 60; i++) {
@@ -4894,18 +4959,32 @@
     var orig = inst.setData, edits = 0, t = 0, given = false;
     inst.setData = function () { var r = orig.apply(inst, arguments); if (!given && ++edits >= 3) { clearTimeout(t); t = setTimeout(function () { given = true; pet.earn('diary', '寫手帳'); }, 2500); } return r; };
   });
-  // TA 幫你設的鬧鐘（phone-agent.js）：也列在時鐘的鬧鐘清單裡，時鐘開著時由時鐘自己響
+  // TA 幫你設的鬧鐘（phone-agent.js 的 S.alarms）：也列在時鐘的鬧鐘清單裡，標明是誰設的（ta:true）。
+  // 不寫進你自己的鬧鐘（warmth.clock.alarms.v1）；在這裡關掉／刪掉，是真的關掉／取消（YWPhoneAgent.clock.taSet／taCancel）。
+  // 時間到：時鐘開在畫面上由時鐘響（clock.claim），不然外殼響。清單跟著 TA 那邊的變動更新。
   W.adapt('Clock', function (inst) {
     var A = null;
     try { A = window.top.YWPhoneAgent; } catch (e) { A = null; }
-    if (!A || !inst || !inst.state || !Array.isArray(inst.state.alarms)) return;
-    var list = A.alarms().filter(function (a) { return a.at > Date.now(); });
-    if (!list.length) return;
-    var add = list.map(function (a, i) {
-      var d = new Date(a.at);
-      return { id: 9000 + i, h: d.getHours(), m: d.getMinutes(), label: String(a.label || '鬧鐘') + (a.name ? '（' + a.name + ' 設的）' : ''), rep: [], who: 'sys', snd: 'piano', snz: true, on: true, ta: true };
-    });
-    inst.setState({ alarms: add.concat(inst.state.alarms.filter(function (x) { return !x.ta; })) });
+    if (!A || !A.clock || typeof A.alarms !== 'function' || !inst || !inst.state || !Array.isArray(inst.state.alarms)) return;
+    var last = '';
+    function sync() {
+      var now = Date.now(), add = [];
+      try {
+        A.alarms().forEach(function (a) {
+          if (!a || !(a.at > now)) return;
+          var d = new Date(a.at);
+          add.push({ id: 'ta-' + a.id, taId: a.id, ta: true, at: a.at, h: d.getHours(), m: d.getMinutes(), label: String(a.label || '鬧鐘'), name: String(a.name || ''), by: String(a.by || ''), rep: [], who: 'sys', snd: '', snz: true, on: !a.off });
+        });
+      } catch (e) { return; }
+      add.sort(function (x, y) { return x.at - y.at; });
+      var sig = JSON.stringify(add);
+      if (sig === last && inst.state.alarms.filter(function (x) { return x.ta; }).length === add.length) return;
+      last = sig;
+      inst.setState({ alarms: add.concat(inst.state.alarms.filter(function (x) { return !x.ta; })) });
+    }
+    sync();
+    var off = A.on(sync), iv = setInterval(sync, 30000);   // 過了時間的從清單拿掉
+    window.addEventListener('pagehide', function () { clearInterval(iv); try { off(); } catch (e) { /* 略過 */ } });
   });
   W.adapt('Clock', function (inst) {
     var isl = null;

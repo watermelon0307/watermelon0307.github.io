@@ -599,7 +599,7 @@
         F('人格標籤・可複選', chipsMulti('tags', TAGS, TAG_MAX), { div: true, em: '最多 ' + TAG_MAX + ' 個' }) + '</div>' +
         '<div class="cr-card">' + F('初始關係', radios('rel', RELS, 'rel', 'two'), { div: true }) +
         relTextField(d) + '<div data-relwarn>' + relWarn() + '</div>' +
-        sw('growth', '養成模式', d.growth ? '開著：親密度慢慢累積，關係一階一階往前走，通話、紅包等功能跟著解鎖' : '關了：通話、視訊、紅包、看手機都直接全開，不計親密度') + '</div>';
+        sw('growth', '養成模式', d.growth ? '開著：親密度慢慢累積，關係一階一階往前走，通話、紅包等功能跟著解鎖' : '關了：通話、視訊、紅包、看手機都不用等親密度解鎖（手機設成要先問過的話，還是要先問 TA）') + '</div>';
     } else if (st === 1) {
       h += '<div class="cr-card">' + F('角色簡介', area('intro', 'TA 是怎樣的人？寫一兩句也可以，按「AI 幫我寫」會幫你補完…', { rows: 4, max: 800 })) +
         F('興趣', tagIn('interests', '輸入後按加入，例如：雨天', 12, shuffle(R.likes)), { div: true }) +
@@ -764,7 +764,7 @@
     } else if (k === 'rel') {
       h += '<div class="cr-card">' + F('你們的關係', radios('rel', RELS, 'rel', 'two'), { div: true }) +
         relTextField(d) + '<div data-relwarn>' + relWarn() + '</div>' +
-        sw('growth', '養成模式', d.growth ? '開著：親密度慢慢累積，關係一階一階往前走，通話、紅包等功能跟著解鎖' : '關了：通話、視訊、紅包、看手機都直接全開，不計親密度') + '</div>' +
+        sw('growth', '養成模式', d.growth ? '開著：親密度慢慢累積，關係一階一階往前走，通話、紅包等功能跟著解鎖' : '關了：通話、視訊、紅包、看手機都不用等親密度解鎖（手機設成要先問過的話，還是要先問 TA）') + '</div>' +
         '<div class="cr-card">' + sec('身邊的人') + listEd('circle', [['name', '名字'], ['role', '和 TA 的關係（媽媽、好友、同事…）'], ['line', '一句話：這個人怎樣、怎麼相處']], '新增一個人', 6) + '</div>';
     } else if (k === 'habit') {
       h += '<div class="cr-card">' + sec('每天的作息') + '<div class="cr-times">' + [['wake', '起床'], ['work', '開始工作'], ['lunch', '午餐'], ['off', '下班'], ['sleep', '睡覺']].map(function (x) { return '<label>' + x[1] + '<input type="time" data-f="routine.' + x[0] + '" value="' + esc(d.routine[x[0]] || '') + '"></label>'; }).join('') + '</div></div>' +
@@ -1147,12 +1147,56 @@
   }
   function proCap(d) { return d.proactive === 'off' ? 0 : d.proactive === 'low' ? 2 : d.proactive === 'high' ? HIGH_CAP : d.proactive === 'custom' ? clamp(Math.round(+d.cap || 3), 1, 12) : 4; }
   function isMember() { return S.tier == null || (TIER_RANK[S.tier] || 0) >= 1; }
+  // ---------- 人生時間軸（2026-12-17，角色生命檔案） ----------
+  // 存成 data.timeline（最多 10 段；時期最多 40 字、內容最多 TL_LEN 字），聊天的提示詞只讀 background，所以同一份仍接在背景故事最後面：
+  // 「人生時間軸：」一行，接著每段一行「時期：內容」。接之前先把背景故事裡原本那段拿掉，不會越存越多段。
+  // 讀法和後端 index.app.js 的 ywTLSplit／ywTLStrip 一樣（兩邊要一起改）。
+  var TL_HEAD = '人生時間軸：';
+  /** 表單的節點 → 要存的節點（沒寫內容的不算） */
+  function tlNodes(list) {
+    return (Array.isArray(list) ? list : []).filter(function (x) { return x && typeof x === 'object' && typeof x.t === 'string' && x.t.trim(); }).slice(0, 10)
+      .map(function (x) { return { p: clip(String(x.p == null ? '' : x.p).trim(), 40), t: clip(x.t.trim(), TL_LEN) }; });
+  }
+  function tlText(nodes) { return nodes.map(function (x) { return x.p + '：' + x.t; }).join('\n'); }
+  /** 找背景故事最後那段「人生時間軸：」（要在一行的開頭）；整段都讀得懂（每段「時期：內容」、1–10 段、內容不空也不超過字數）才算 clean */
+  function tlSplit(text) {
+    var s = String(text == null ? '' : text), h = TL_HEAD + '\n', at = s.lastIndexOf(h);
+    while (at > 0 && s.charAt(at - 1) !== '\n') at = s.lastIndexOf(h, at - 1);
+    if (at < 0) return { at: -1, body: s, nodes: [], clean: false };
+    var nodes = [], ok = true;
+    s.slice(at + h.length).split('\n').forEach(function (ln) {
+      var i = ln.indexOf('：');
+      if (i >= 0 && chars(ln.slice(0, i)).length <= 40) nodes.push({ p: ln.slice(0, i), t: ln.slice(i + 1) });
+      else if (nodes.length) nodes[nodes.length - 1].t += '\n' + ln;
+      else ok = false;
+    });
+    var clean = ok && nodes.length > 0 && nodes.length <= 10 && nodes.every(function (x) { return x.t.trim() && chars(x.t.trim()).length <= TL_LEN; });
+    return { at: at, body: s.slice(0, at).replace(/\n$/, ''), nodes: clean ? nodes.map(function (x) { return { p: x.p.trim(), t: x.t.trim() }; }) : [], clean: clean };
+  }
+  /** 背景故事最後那段剛好就是這份節點 → 拿掉那段之後的本文；不是就回 null */
+  function tlStrip(bg, nodes) {
+    if (!nodes || !nodes.length) return null;
+    var s = String(bg == null ? '' : bg), t = TL_HEAD + '\n' + tlText(nodes), n = s.length - t.length;
+    if (s === t) return '';
+    if (n > 0 && s.slice(n - 1) === '\n' + t) return s.slice(0, n - 1);
+    var cut = tlSplit(s);
+    return cut.clean && tlText(cut.nodes) === tlText(nodes) ? cut.body : null;
+  }
+  /** 要存的背景故事：本文＋這次的時間軸。本文裡原本那段是同一份就整段拿掉；不是同一份（讀不懂或內容不同）只拿掉「人生時間軸：」那一行、內容照留（不會少字，也不會出現兩段） */
+  function tlBackground(background, nodes) {
+    var bg = String(background == null ? '' : background).trim();
+    if (nodes.length) {
+      var body = tlStrip(bg, nodes);
+      if (body != null) bg = body.trim();
+      else { var cut = tlSplit(bg); if (cut.at >= 0) bg = (bg.slice(0, cut.at) + bg.slice(cut.at + TL_HEAD.length + 1)).trim(); }
+    }
+    return [bg, nodes.length ? TL_HEAD + '\n' + tlText(nodes) : ''].filter(Boolean).join('\n');
+  }
   function toPayload(d) {
     var rel = REL[d.rel] || REL.friend, tags = d.tags.slice(0, TAG_MAX), dm = d.dims;
     var persona = [d.intro.trim(), tags.length ? '性格：' + tags.join('、') + '。' : '', d.contrast ? '反差：' + d.contrast + '。' : ''].filter(Boolean).join('\n');
     var appearance = [d.appearance.trim(), d.outfit && '穿搭：' + d.outfit, d.aura && '氣質：' + d.aura, d.habit && '小動作：' + d.habit].filter(Boolean).join('；');
-    var tl = d.timeline.filter(function (x) { return (x.t || '').trim(); }).map(function (x) { return (x.p || '') + '：' + x.t.trim(); }).join('\n');
-    var background = [d.background.trim(), tl && '人生時間軸：\n' + tl].filter(Boolean).join('\n');
+    var tln = tlNodes(d.timeline), background = tlBackground(d.background, tln);
     var notes = [d.style !== '自然日常' && d.style, d.tone && '語氣' + d.tone, d.emoji === '禁用' ? '不用 emoji' : d.emoji === '大量' ? '很常用 emoji' : '', d.msgForm === '連續多則' ? '習慣一次連發好幾則' : d.msgForm === '單則' ? '一次只傳一則' : '', d.kaomoji && '常用 ' + d.kaomoji, d.action === '關閉' ? '不寫括號動作' : ''].filter(Boolean).join('，');
     var cap = proCap(d);
     var data = {
@@ -1161,7 +1205,7 @@
       gender: d.gender && d.gender !== '未設定' ? d.gender : '',
       age: String(d.age || '').trim() || undefined,
       occupation: d.occupation.trim() || undefined,
-      appearance: appearance, persona: persona, background: background,
+      appearance: appearance, persona: persona, background: background, timeline: tln.length ? tln : undefined,
       personality: { rational: dm.rat, humor: dm.hum, candor: dm.emo, clingy: clamp(Math.round(dm.soc * 0.75 + (d.tags.includes('黏人') ? 25 : 0) + (d.attach === 'anxious' ? 20 : d.attach === 'avoidant' ? -20 : 0)), 0, 100), empathy: clamp(Math.round(55 + (d.tags.includes('溫柔') ? 15 : 0) - (d.tags.includes('毒舌') ? 10 : 0) + (dm.stab - 50) * 0.3), 5, 95) },
       speech: { catchphrases: d.catchphrases.slice(0, CP_MAX), emojis: [], length: d.length, callUser: d.callUser.trim(), notes: clip(notes, 200), post: typeof d.post === 'string' && d.post.trim() ? clip(d.post.trim(), 300) : undefined },
       voice: draftVoice(d),
@@ -1979,6 +2023,7 @@
     main: main, foot: foot, RT: RT, REL: REL, RELS: RELS, TAGS: TAGS, WORLDS: WORLDS, lsGet: lsGet, lsSet: lsSet, paintImgs: paintImgs, imgURL: imgURL, HKEY: HKEY,
     // 角色設定（create-edit.js）用
     historyPreview: historyPreview, reviewCharacter: reviewCharacter, toPayload: toPayload, validate: validate, extraList: extraList, EXTRA_HEAD: EXTRA_HEAD, SECS: SECS, DIMS: DIMS, MOODS: MOODS, AUTO: AUTO, GENDERS: GENDERS, STYLES: STYLES,
+    TL_HEAD: TL_HEAD, tlNodes: tlNodes, tlText: tlText, tlSplit: tlSplit, tlStrip: tlStrip, tlBackground: tlBackground,
     publishLib: publishLib, goBack: goBack, leave: leave, chars: chars, ageNum: ageNum, voicePick: VP, hostFetch: hostFetch,
     TAG_MAX: TAG_MAX, SECRET_MAX: SECRET_MAX, SECRET_LEN: SECRET_LEN, HIGH_CAP: HIGH_CAP, FREE_PRO_MAX: FREE_PRO_MAX, isMember: isMember
   };
