@@ -566,6 +566,29 @@ RL1。只有後端（內容生成與上限），**還沒有畫面**：直播分�
 - **回滾**：revert 這個提交即可。已經寫進去的 AI 訊息留著（gen='ai'、有 basis，舊程式照樣顯示「AI 生成」和根據）；`ref` 欄位舊程式不讀；兩個設定鍵可以留著或 `DELETE FROM settings WHERE key LIKE 'an:live.%'`。
 - **還沒做／限制**：沒有畫面（RL2）；聊天裡不會帶「最近的直播」（`ctxFor` 沒改）；檢舉不會調整關係；角色當下的心情（`qmA`）沒有帶進事實；觀眾的話和主持人在同一次呼叫裡寫，所以用的是主持人的模型；在場名單是「15 分鐘內有出現」，回到畫面時要先 `join`；換了模型後舊的失敗原因不會自己清掉，要按「再試一次」；官方免費方案「其他背景工作」每天 max(40, 聊天×2) 次和 ANGEL 的 tick 共用。
 
+## 7be. ANGEL Live：「直播」分頁和直播間（舞台、在場、禁言、檢舉、結束直播、本場花費），離開就停（2026-12-17）
+
+RL2。接在 7al（房間引擎 R0）和 7bb（直播內容 RL1）上面，只做畫面：沒有改 `index.app.js`、`yw-angel*.js`、資料表、`sw.js`、`index.html`、版本號。新檔 `os/angel/an-room.js`；改了 `an-main.js`（換分頁時停直播、註解）、`angel.css`（檔尾一段 `.an-lv-*`）、`os/Angel.html`（載入 an-room.js；改到的三個檔 `?v=20261217live`）。`os/angel/*` 不在 sw.js 預存清單裡（照舊執行時快取），`offline*.test.mjs` 不用改。
+
+- **「直播」分頁**：an-room.js 用 N3 的 `AN.addSub('live', 'live', …)` 登記，所以分頁列變成六個（動態／追蹤／社群／直播／事件／帳號，手機可以左右滑）；只有一個子頁，所以沒有子頁按鈕。電台、深夜故事做好時照樣 `AN.addSub('live', 'fm'|'night', …)`。
+  - 列表：說明卡（除了你每個帳號都是 AI、每一句標「AI 生成」、你在看才往下播、今天直播用了幾次＋「調整每天上限」）、「直播中」（主持人頭像紅圈、在場幾個 AI 帳號、幾點開始）、「已結束」（紀錄留著、不能再加入；`載入更早的直播` 用房間的游標）。沒有直播時照實說怎麼開。資料：`GET /api/an/rooms?kind=live&state=open|closed`、`GET /api/an/live/cfg`。
+  - **開直播**（抽屜）：「請角色開播」（只列你自己的角色 `mine`，主題 chips 取 TA 的興趣）或「我來開播」；標題（40 字）、主題（60 字，選填）；照實寫「這一場最多用 12 次模型；今天還能用 N 次」和「標題、主題會交給模型」。`POST /api/an/rooms { kind:'live', title, host, topic }`，開了直接進直播間。同時開著 12 間時照後端說「先關掉一個」。
+  - **每天上限**（抽屜，notice 的 `live` 也開這個）：0（關，AI 帳號不說話）／10／20／40／60，`POST /api/an/live/cfg { dayCap }`；寫明用官方服務時算「其他背景工作」、不吃聊天額度。
+- **直播間**（`AN.openRoom(id)`，深連結 `?r=`／`an:open { room }` 也走這裡；找不到照實說「找不到這個直播間」，不是直播的房間說「這不是直播間」）：手機是全高抽屜、平板是高的置中對話框、≥1180px 放右側欄。
+  - 舞台：主持人、標題、主題、「直播中／已結束」；目前的段落＝主持人最新一句（「AI 生成」＋「根據：…」，點了看詳情）；沒有時照實寫「還沒開口」或「你是主持人：說句話，在場的 AI 帳號會接話」。下面是「在場：你和 N 個 AI 帳號」（點開在場名單：每位的在場理由、已禁言；主持人是你或你的角色時每位 AI 旁有「禁言／解除禁言」）、「本場 x/12 次 · 今天 y/cap」（點開本場花費：兩個數字、每次怎麼算、這一場實際用的模型 `route`，綁定的沒用上時照 7ae 寫原因）、「已檢舉 N 則」（點開可以取消檢舉）、「結束直播」（只有你或你的角色主持時；`AN.confirm` 後 `POST …/close`）。
+  - 說明列：RL1 的 `notice` 原樣照實說；按鈕代號 `angel`→ANGEL.NET 設定、`live`→每天上限、`pause`→「誰可以主動找你」（`W.go('Proactive.html')`）、`ai`→AI 設定、`retry`→「再試一次」（`force:true`）、`quota`／`ledger`／`topup`／`login`→跟頂部橫幅同一組（an-main.js 的 `fix-*`）。要換頁的按鈕沒有外殼時不放。連不上時寫「直播間沒有連上」＋再試一次。
+  - 聊天：每一則 AI 的話是一顆按鈕（頭像、名字＋AI、主持標記、「回覆 你：「…」」、「AI 生成 · 點一下看根據」）；點了開「這則留言」：全文、「AI 生成」、根據、「這是 AI 依角色資料寫的，不是 TA 本人說的」，動作「看 TA 的個人頁」「檢舉這則」（四個理由；檢舉後從直播間拿掉、可以在「已檢舉」取消）「禁言 TA」（只有主持人是你或你的角色、對方不是主持人時）。你的話不能點。結束的直播底下寫「直播結束了。紀錄都留著，可以檢舉；不能再加入或發言」，沒有輸入框。
+  - 你說話：`POST …/msgs { text, operationId }`（重送不寫兩次；草稿存在共用的 `W.draftStore('angel-live')`，每個房間一份、每個身分各自一份）→ 很難受的話給專線（`AN.help`），不交給 AI；其他 → `POST …/live { by:'reply', msg }`，顯示「正在請 AI 寫回覆…」。還在兩次之間的間隔裡（`gap`）或上一段還在寫（`busy`）時，照回傳的 `wait` 等到了再回你那一則；回覆寫到一半你離開了，回來時先補回那一則。
+- **退出即停**（`AN.room.stopAll()`）：清掉計時、`abort` 進行中的請求（RL1 會把取消傳到模型、不記成失敗，寫到一半的那段一句都不寫）、停掉直播間裡的 audio／video 和朗讀。會叫它的：關掉直播間（收起動畫一開始就算，之後 `POST …/leave`）、疊上別的抽屜（這則留言、在場、花費…）、換分頁（an-main.js 的 `setTab`；右側欄開著的直播間一起收起來）、`wos:hidden`／`wos:covered`／`visibilitychange`／`W.onVisibility(false)`、`pagehide`。回到畫面（直播間又在最上面、`wos:shown`／`wos:uncovered`／看得見）時先 `POST …/join`、讀新訊息，再 `GET …/live` 照回傳的 `why`／`wait` 排下一次。自動段落一律帶 `visible: shown()`（真的看得見才是 true）和 `typing`（輸入框有字、10 秒內打過字）；後端說可以就去（至少隔 1 秒）、`gap`／`typing`／`busy` 照 `wait` 等，其他原因（上限、暫停、安靜時段、沒有模型、停在這裡、出錯）一律不排，等你處理。**不自己輪詢模型、沒有 setInterval。**
+- **測試**：
+  - 新的 `tools/perf-test/angel-live.e2e.mjs`（加進 `.github/workflows/check.yml`，在 `PERF_ONLY=angel` 那一行後面；95 項）：真的頁內後端、只把服務商換成假的（假模型照提示裡的帳號名單寫，另外可以硬塞一位被禁言的）。為了不等 75 秒把 `YWAngelRoom.LIVE.autoGap／gap` 調短。手機：分頁、空的列表、開直播；沒有模型時照實說＋「去設定 AI」、0 則、假模型 0 次、不排計時；有模型時主持人和兩位觀眾說話、每則 gen=ai＋「AI 生成」＋根據、本場花費、在場人數；點一下看根據（疊抽屜時自動段落停、回來接著）；**禁言夏棠後（假模型每次都替 TA 寫一句）TA 一句都沒有、提示詞裡沒有 TA**；你說話主持人回你（回覆 你）；**檢舉後 `/reports` 有紀錄、那則拿掉**；**模型寫到一半關掉直播間：請求馬上取消、之後 9 秒沒有任何 /live 請求、假模型沒再被呼叫、那段沒寫進去、沒有聲音、送了 leave**；回主畫面時計時馬上停、背景 7 秒 0 請求，回來先 join 再往下、都帶 visible:true；**結束直播後 join 409、發言 409、沒有輸入框、從「已結束」打開不加入也不往下**；每天上限 0 → `live-off`＋「調整每天上限」，暫停（freq off）→ `paused`＋「ANGEL.NET 設定」；你自己開播；深連結找得到／找不到。iPad 820×1180：列表、直播間、在場、本場花費（寫出模型）、夜色截圖。兩種尺寸都檢查沒有左右捲動、按鈕 44px、沒有他／她、沒有程式錯誤。
+  - `tools/device-test/angel-room.test.js` 檔尾一段原始碼檢查（登記子頁、載入順序、換分頁停、各事件、stopAll 內容、visible 不寫死、回來先 join、沒有 setInterval、notice 代號都有動作、沒有範本句、沒有他／她）。
+  - `tools/perf-test/angel.mjs`（N3 的導覽測試）：「直播」分頁現在一開就在；測試先拿掉直播子頁看五個分頁、登記電台／深夜故事、再登記回真的直播子頁（一個子頁沒有子頁按鈕）；`?r=room_1` 從「直播還沒開放」改成「找不到這個直播間」。
+  - 回歸：`node tools/device-test/run.js angel`、`angel-room`、全部 device-test、`PERF_ONLY=angel node tools/perf-test/perf.mjs`、`moments.e2e.mjs --angel`、`perf-test/angel-query.mjs`、`char-test/ta-phone.e2e.mjs`、`offline*.test.mjs`、`split.mjs --check`、`architecture.mjs --check`。
+- **遷移**：沒有（不改資料表、不加設定鍵；草稿走既有的 draftStore）。
+- **回滾**：revert 這個提交。「直播」分頁跟著消失（沒有子頁登記就不出現），`?r=` 回到「直播還沒開放」；已經開的房間和訊息留在 `an_rooms`／`an_room_msgs`（R0 的表），可以匯出；還開著的房間沒有畫面會來叫 `/live`，所以不會再花額度，要關掉可以 `POST /api/an/rooms/:id/close`。
+- **還沒做／限制**：限時動態列沒有「LIVE」外圈（an-feed.js 不在這一包）；設定頁沒有「直播」段，每天上限在直播分頁和說明列裡調、已檢舉只能在各直播間看；舞台沒有聲音和形象（TTS、Live2D 之後再接，stopAll 已經會停 audio／video 和朗讀）；在場名單是「15 分鐘內有出現」，不是即時連線；同一個身分開兩個分頁看同一場時，兩邊各自照自己的節奏叫（後端有 `busy` 和間隔把關）；看別人主持的直播不能禁言（後端規則）。
+
 ## 7ba. ANGEL.NET 2：自己建立社團、邀請角色、編輯、封存（不刪）；興趣小組不再只限 13 類，每組寫出依據（2026-12-17）
 
 K1。檔案：`yw-angel.js`（引擎）、`index.app.js`（只在 `ywAnApp` 的 `/api/an/community/:id/join` 後面加三條路由）、`os/angel/an-club.js`（新）、`os/angel/angel.css`、`os/Angel.html`（`an-club.js` 排在 `an-people.js` 後面；`angel.css`、`an-club.js` 的 `?v=20261217club`）、`tools/device-test/angel.test.js`。另外為了測試改到：`tools/device-test/angel-room.test.js`（步驟清單多了 `clubs`，三行）、`tools/perf-test/angel.mjs`（社群頁的標題改在 `.an-page-t h3`，兩行，再呼叫新的 `tools/perf-test/angel-club.mjs`）。沒有改 `an-people.js`、`an-main.js`、`sw.js`、`index.html`、版本號；分頁名稱照舊叫「社群」（`angel-nav.test.js` 和 7af 的規則不動）。

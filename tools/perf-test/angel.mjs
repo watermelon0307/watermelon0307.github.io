@@ -455,7 +455,11 @@ async function verifyNav({p,api,f,shot}) {
   };
   await close();
   await f.click('[data-tab=feed]');
+  // 直播（RL2，an-room.js）已經登記「直播」子頁：先暫時拿掉，看沒有子頁時的樣子，最後再登記回去
   let n=await navState();
+  assert.deepEqual(n.tabs.map(x=>x.t),['動態','追蹤','社群','直播','事件','帳號'],'直播子頁登記了：「直播」分頁出現');
+  await f.evaluate(()=>AN.addSub('live','live',null));
+  n=await navState();
   assert.deepEqual(n.tabs.map(x=>x.t),['動態','追蹤','社群','事件','帳號'],'沒有子頁時「直播」分頁不出現');
   fit(n,'手機五個分頁');
   await snap('angel-nav-phone');
@@ -493,6 +497,14 @@ async function verifyNav({p,api,f,shot}) {
   await f.click('#annav [data-tab=live]').catch(()=>{});
   n=await navState();
   assert.deepEqual(n.tabs.map(x=>x.t),['動態','追蹤','社群','事件','帳號'],'子頁拿掉後「直播」分頁不見');
+  await f.click('[data-tab=feed]');
+  // 登記回真的「直播」子頁（只有一個子頁：沒有子頁按鈕，直接是直播列表）
+  await f.evaluate(()=>AN.addSub('live','live',AN.room.sub));
+  n=await navState();
+  assert.deepEqual(n.tabs.map(x=>x.t),['動態','追蹤','社群','直播','事件','帳號']);
+  await f.click('#annav [data-tab=live]');
+  await f.waitForSelector('#anmain .an-lv-head');
+  assert.equal(await f.evaluate(()=>document.querySelectorAll('#anmain .an-subs').length),0,'只有一個子頁時沒有子頁按鈕');
   await f.click('[data-tab=feed]');
   console.log('✓ 六個分頁時手機可以左右滑，選中的捲進來；「直播」只放登記了的子頁；拿掉後分頁消失');
 
@@ -607,10 +619,10 @@ async function verifyNav({p,api,f,shot}) {
   await fresh('Angel.html?c=cm_e2e',()=>/攝影同好/.test(document.querySelector('#ansheet .an-page-t h3')?.textContent||''));
   await fresh('Angel.html?c=cm_nope',()=>!!document.querySelector('#ansheet .an-gone[data-gone=community]'));
   await fresh('Angel.html?r=room_1',()=>!!document.querySelector('#ansheet .an-gone[data-gone=room]'));
-  assert.match(await sheetText(),/直播還沒開放/);
-  assert.equal(await f.evaluate(()=>document.querySelectorAll('#ansheet .an-sh-b button').length),0,'直播還沒開放：沒有假的按鈕');
+  assert.match(await sheetText(),/找不到這個直播間/);   // RL2 之後 ?r= 由 AN.openRoom 打開；找不到的照實說
+  assert.equal(await f.evaluate(()=>document.querySelectorAll('#ansheet .an-sh-b button').length),0,'找不到的直播間：沒有假的按鈕');
   await snap('angel-deeplink-room');
-  console.log('✓ 找不到的帳號、社群，格式不對的代號，還沒開放的直播間：都照實說');
+  console.log('✓ 找不到的帳號、社群、直播間，格式不對的代號：都照實說');
 
   // 平板
   await p.setViewportSize({width:820,height:1180});

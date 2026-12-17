@@ -91,6 +91,7 @@
     if(t===S.tab) { AN.main.scrollTo({top:0,behavior:AN.reduce()?'auto':'smooth'}); return; }
     ++seq;
     AN.stopFeed();
+    if (AN.room) AN.room.stopAll('tab');   // 換分頁＝離開直播間（電腦的右側欄裡開著的也收起來）：生成馬上停
     if(timeline(S.tab) && AN.main.querySelector(':scope > .an-list')) {
       const top=AN.main.scrollTop, fragment=document.createDocumentFragment();
       fragment.append(...AN.main.childNodes);
@@ -283,7 +284,7 @@
   }
 
   // ---------- 深連結：從別的 App 直接打開某個帳號、社群（只做這一套，其他功能都走這裡） ----------
-  // 1. 第一次打開：網址 Angel.html?u=帳號 id（u=me＝我的空間）、?c=社群 id、?r=直播間 id（保留給直播）。讀完就從網址拿掉，重新整理不會又開一次。
+  // 1. 第一次打開：網址 Angel.html?u=帳號 id（u=me＝我的空間）、?c=社群 id、?r=直播間 id（an-room.js 的 AN.openRoom）。讀完就從網址拿掉，重新整理不會又開一次。
   // 2. ANGEL.NET 已經開著（外殼留著，網址不會換）：先寫 sessionStorage「an:open」＝{ account | community | room: id }，再打開 ANGEL.NET；
   //    回到前景（wos:shown）或蓋在上面的畫面關掉（wos:uncovered）時讀一次就清掉。TA 的手機「動態」→「在 ANGEL.NET 打開」就是這樣用的。
   //    某一則貼文：?p=貼文 id／{ post: id }（2026-12-17，TA 的手機「動態」→「看這則」）。可以同時帶 account：
@@ -342,7 +343,7 @@
     else if (l.kind === 'account') { if (l.bad) AN.panel({ title: '個人頁', aside: true, key: 'acc:bad', body: AN.gone('bad') }); else AN.openProfile(l.id); }
     else if (l.kind === 'community') { if (l.bad) AN.panel({ title: '社群', aside: true, key: 'comm:bad', body: AN.gone('bad') }); else AN.openComm(l.id); }
     else if (l.kind === 'room') {
-      // 直播上線時由直播那一包提供 AN.openRoom；在那之前照實說還沒開放（不放假的直播間、不放按鈕）
+      // 直播間由 an-room.js 的 AN.openRoom 打開（RL2）；那個檔沒載入時照實說還沒開放（不放假的直播間、不放按鈕）
       if (!l.bad && typeof AN.openRoom === 'function') AN.openRoom(l.id);
       else AN.panel({ title: '直播', aside: true, key: 'room', body: l.bad ? AN.gone('bad') : '<div class="an-state an-gone" data-gone="room">' + svg(IC.live) + '<h3>直播還沒開放</h3><p>這個連結指到 ANGEL.NET 的直播間。直播還在做，上線之後同一個連結就打得開。</p></div>' });
     }

@@ -4,12 +4,12 @@
 
 ## 範圍
 
-掃描根目錄、os、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 1012 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 138 份 HTML、120 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
+掃描根目錄、os、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 1013 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 138 份 HTML、120 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
 
 | 檢查項目 | 不同名稱 | 跨檔案出現 |
 |---|---:|---:|
 | warmth.* 鍵名或前綴 | 580 | 175 |
-| API 路徑或前綴 | 314 | 214 |
+| API 路徑或前綴 | 314 | 217 |
 | 建表語句中的表名 | 189 | 1 |
 | 常見介面函式名稱 | 10 | 10 |
 
@@ -148,7 +148,7 @@
 | [Album](../os/Album.html) | 4 | 8 | 202 | 26 | 11 | 0 | 1 | 1 | 0 |
 | [Alts](../os/Alts.html) | 3 | 4 | 37 | 5 | 3 | 0 | 1 | 1 | 0 |
 | [Amethyst](../os/Amethyst.html) | 1 | 3 | 13 | 0 | 4 | 1 | 0 | 0 | 0 |
-| [Angel](../os/Angel.html) | 3 | 10 | 123 | 14 | 7 | 6 | 2 | 1 | 0 |
+| [Angel](../os/Angel.html) | 3 | 11 | 150 | 17 | 8 | 6 | 2 | 1 | 0 |
 | [Anima](../os/Anima.html) | 4 | 7 | 153 | 67 | 3 | 0 | 0 | 1 | 0 |
 | [AppLab](../os/AppLab.html) | 3 | 6 | 39 | 10 | 1 | 1 | 1 | 1 | 0 |
 | [Arrival](../os/Arrival.dc.html) | 4 | 6 | 179 | 10 | 6 | 82 | 1 | 7 | 0 |
@@ -223,7 +223,7 @@
 | [PetMaker](../os/PetMaker.html) | 1 | 8 | 41 | 9 | 4 | 0 | 0 | 1 | 0 |
 | [PhoneAgent](../os/PhoneAgent.html) | 7 | 4 | 28 | 14 | 3 | 7 | 2 | 1 | 0 |
 | [Photos](../os/Photos.dc.html) | 4 | 7 | 60 | 5 | 5 | 8 | 1 | 7 | 0 |
-| [Proactive](../os/Proactive.html) | 6 | 4 | 18 | 5 | 1 | 1 | 2 | 1 | 0 |
+| [Proactive](../os/Proactive.html) | 7 | 4 | 18 | 5 | 1 | 1 | 2 | 1 | 0 |
 | [Read](../os/Read.html) | 4 | 3 | 20 | 4 | 1 | 0 | 0 | 1 | 0 |
 | [RoundTable](../os/RoundTable.html) | 2 | 8 | 85 | 7 | 3 | 12 | 1 | 1 | 0 |
 | [Schedule](../os/Schedule.html) | 2 | 3 | 20 | 3 | 4 | 1 | 0 | 1 | 0 |
