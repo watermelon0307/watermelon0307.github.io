@@ -37,7 +37,8 @@ import { denoResolver, makeDnsGuard, makeDnsProbe, privateHost, type Resolver } 
 import { makeDailyCap, makeUserOf, numConf, type Who } from "../_shared/user.ts";
 export { privateHost };
 
-const VERSION = 2;
+// 第 3 版接受 x-relay-h 封裝中的 x-warmth-dispatch。先套用 20270111_warmth_relay_receipts.sql。
+const VERSION = 3;
 
 // 只放行模型 API 會用到的路徑，免得這支變成什麼都能打的通用代理
 const PATHS = [/\/chat\/completions$/, /\/completions$/, /\/messages$/, /\/models$/, /\/models\/[^/]+$/, /\/embeddings$/, /\/images\/generations$/, /\/audio\/(speech|transcriptions)$/, /\/responses$/];
@@ -57,6 +58,21 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, deps: { resolve?
   const allowed = (o: string) => originOk(o, siteList(get("RELAY_ORIGINS"), get("WARMTH_ORIGINS")));
   const userOf = makeUserOf(get, fx);
   const daily = makeDailyCap(get, fx, "relay");
+  // 新客戶端帶收據時只允許取得唯一資格的請求連上游。RPC 回應遺失也不可再送。
+  async function claim(uid: string, id: string, max: number) {
+    const base = get("SUPABASE_URL").replace(/\/+$/, ""), service = get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!base || !service) return "unknown";
+    try {
+      const response = await fx(base + "/rest/v1/rpc/warmth_relay_claim", {
+        method: "POST", redirect: "error", signal: AbortSignal.timeout(8000),
+        headers: { apikey: service, Authorization: "Bearer " + service, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_user: uid, p_dispatch: id, p_max: max })
+      });
+      if (!response.ok) { await response.body?.cancel(); return "unknown"; }
+      const state = (await response.json())?.state;
+      return state === "accepted" || state === "daily" || state === "duplicate" ? state : "unknown";
+    } catch { return "unknown"; }
+  }
   const dnsBad = makeDnsGuard(deps.resolve ?? null), dnsProbe = makeDnsProbe(deps.resolve ?? null);
   const hostOk = (h: string) => {
     const list = get("RELAY_HOSTS").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
@@ -69,7 +85,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, deps: { resolve?
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-relay-to, x-relay-key, x-relay-h, x-relay-method",
       "Access-Control-Max-Age": "86400",
-      "Access-Control-Expose-Headers": "x-warmth-relay, x-warmth-relay-error",
+      "Access-Control-Expose-Headers": "x-warmth-relay, x-warmth-relay-error, x-should-retry",
       "X-Warmth-Relay": String(VERSION),          // 前端用這個分辨「函式回的」還是「函式根本沒部署」
     };
     if (allowed(o)) h["Access-Control-Allow-Origin"] = o;
@@ -77,7 +93,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, deps: { resolve?
   }
   // relay 自己擋下的：OpenAI 格式的錯誤（App 會顯示 message）＋ X-Warmth-Relay-Error 標頭
   const fail = (req: Request, status: number, code: string, error: string) =>
-    new Response(JSON.stringify({ error: { message: error, code }, v: VERSION }), { status, headers: { ...cors(req), "X-Warmth-Relay-Error": code, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+    new Response(JSON.stringify({ error: { message: error, code }, v: VERSION }), { status, headers: { ...cors(req), "X-Warmth-Relay-Error": code, "x-should-retry": "false", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
   function limited(key: string) {
     const per = Number(get("RELAY_PER_MIN")) || 120, now = Date.now();
     const a = (hits.get(key) || []).filter((t) => now - t < 60_000);
@@ -115,7 +131,23 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, deps: { resolve?
     if (limited("u:" + who.uid)) return fail(req, 429, "busy", "呼叫得太頻繁了，等一分鐘再試");
     if (await dnsBad(url.hostname)) return fail(req, 403, "private", "這個網址解析出來是內網或本機位址，不能轉送");
     const perDay = numConf(get, "RELAY_PER_DAY", 3000);
-    if ((await daily(who.uid, perDay)).over) return fail(req, 429, "daily", "今天的轉送次數用完了（每天 " + perDay + " 次），明天再試；或換一個允許瀏覽器直接呼叫的中轉站");
+    let extra: Record<string, unknown> = {};
+    try {
+      const fields = JSON.parse(req.headers.get("x-relay-h") || "{}");
+      if (!fields || typeof fields !== "object" || Array.isArray(fields)) throw Error();
+      extra = fields;
+    } catch { return fail(req, 400, "headers", "無法讀取轉送標頭"); }
+    const id = method === "POST" ? extra["x-warmth-dispatch"] : undefined;
+    if (id !== undefined && (typeof id !== "string" || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id))) {
+      return fail(req, 400, "dispatch", "傳送識別碼無效");
+    }
+    if (req.signal.aborted) return fail(req, 499, "cancelled", "已取消傳送");
+    // 未帶識別碼的舊客戶端與清單查詢維持原有每日計數。
+    const state = typeof id === "string" ? await claim(who.uid, id, perDay) :
+      (await daily(who.uid, perDay)).over ? "daily" : "accepted";
+    if (state === "duplicate") return fail(req, 409, "duplicate", "這筆請求已受理，請先確認服務商用量");
+    if (state === "unknown") return fail(req, 503, "dispatch_unknown", "無法確認轉送紀錄，已停止傳送");
+    if (state === "daily") return fail(req, 429, "daily", "今天的轉送次數用完了（每天 " + perDay + " 次），明天再試；或換一個允許瀏覽器直接呼叫的中轉站");
 
     const h = new Headers();
     const key = (req.headers.get("x-relay-key") || "").trim();
@@ -123,19 +155,19 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, deps: { resolve?
     const ct = req.headers.get("content-type");
     if (ct) h.set("Content-Type", ct);
     h.set("Accept", req.headers.get("accept") || "application/json");
-    let extra: Record<string, unknown> = {};
-    try { extra = JSON.parse(req.headers.get("x-relay-h") || "{}") || {}; } catch { extra = {}; }
+    if (typeof id === "string") h.set("Idempotency-Key", id);
     for (const k of Object.keys(extra).slice(0, 10)) {
       if (!SAFE.has(k.toLowerCase())) continue;
       const v = String((extra as Record<string, unknown>)[k] ?? "");
       if (v && v.length < 1024 && !/[\r\n]/.test(v)) h.set(k, v);
     }
 
+    if (req.signal.aborted) return fail(req, 499, "cancelled", "已取消傳送");
     let r: Response;
     try {
-      r = await fx(url.href, { method, headers: h, body: method === "GET" ? undefined : req.body, redirect: "error", ...(method === "GET" ? {} : { duplex: "half" } as Record<string, unknown>) });
-    } catch (e) {
-      console.error("[relay] fetch failed:", e && (e as Error).message);   // 只記錯誤，不記網址或金鑰
+      r = await fx(url.href, { method, signal: req.signal, headers: h, body: method === "GET" ? undefined : req.body, redirect: "error", ...(method === "GET" ? {} : { duplex: "half" } as Record<string, unknown>) });
+    } catch {
+      // 部分環境的例外訊息會帶有完整網址，不把使用者的中轉站資料寫入日誌。
       return fail(req, 502, "upstream", "連不到這個中轉站");
     }
 
@@ -145,6 +177,8 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, deps: { resolve?
       const v = r.headers.get(k);
       if (v) out.set(k, v);
     }
+    // 只傳遞禁止重試的指示。允許重試仍由呼叫端核對操作種類和收據。
+    if (r.headers.get("x-should-retry")?.toLowerCase() === "false") out.set("x-should-retry", "false");
     if (!out.has("content-type")) out.set("content-type", "application/json; charset=utf-8");
     return new Response(r.body, { status: r.status, headers: out });
   };

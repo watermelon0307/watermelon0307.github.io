@@ -1271,15 +1271,16 @@
   }
   function exportId(d) {
     var rec = {};
-    Object.keys(d).forEach(function (k) { if (!/^(pin_hash|req_id|pin|secret)/.test(k)) rec[k] = d[k]; });
-    var local = {}; try { local = I.exportLocal ? I.exportLocal(d.identity_id) : {}; } catch (e) { local = {}; }
+    Object.keys(d).forEach(function (k) { if (!/^(pin(?!ned$)|req_id|secret|(?:unlock|access|refresh|session)_token$)/i.test(k)) rec[k] = d[k]; });
     var out = {
       format: 'warmth-identity', version: 1, exported_at: new Date().toISOString(),
-      note: 'identity 是伺服器上的身分資料（不含 PIN 等密鑰）；local 只包含匯出時「這台裝置」上這個身分的 localStorage 資料，不含其他裝置與 IndexedDB。',
-      identity: rec, local: local
+      note: 'identity 為身分資料。local 僅包含此裝置上這個身分的部分 localStorage 資料，略過服務憑證、裝置授權、上鎖的月汐紀錄與 IndexedDB。檔案為明文，請妥善保存。',
+      identity: rec
     };
     var t = new Date(), name = 'warmth-identity-' + (d.handle || 'identity') + '-' + t.getFullYear() + pad(t.getMonth() + 1) + pad(t.getDate()) + '.json';
     try {
+      if (!I || !I.exportLocal || (I.isCurrent && !I.isCurrent())) throw new Error('身分資料無法讀取');
+      out.local = I.exportLocal(d.identity_id);
       var blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }), u = URL.createObjectURL(blob), a = document.createElement('a');
       a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(u); }, 4000);

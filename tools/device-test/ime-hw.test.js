@@ -44,4 +44,45 @@ module.exports = async function (t) {
   t.ok(E.top1 >= 98 && E.top5 >= 99, '簡體常用字・工整：' + say(E) + '（門檻 98／99）');
   t.ok(A.avg < 60 && B.avg < 60, '辨識一次平均 ' + A.avg.toFixed(1) + ' ms（門檻 60 ms；手機大約慢 4–6 倍）');
   t.ok(Math.max(A.worst, B.worst, C.worst, D.worst) < 400, '最慢的一次 ' + Math.max(A.worst, B.worst, C.worst, D.worst).toFixed(0) + ' ms（門檻 400 ms）');
+
+  t.section('候選與快取');
+  const warmed = H.open(d);
+  const snapshot = ch => warmed.recognize(write(ch, 93, true), { script: 'hant', limit: 6 });
+  warmed.recognize(write('讀', 93, true), { script: 'hant', limit: 6, coarse: true });
+  t.eq(warmed.cache.size, 0, '初篩不建立連筆或點雲快取');
+  const first = snapshot('讀');
+  t.eq(warmed.cache.size, 240, '預設只為初篩的 240 個候選取樣');
+  t.eq([...warmed.cache.values()].filter(v => v.pts && v.len).length, 40, '只有前 40 個候選建立逐筆對齊範本');
+  // 使用原辨識器及固定筆跡記錄。浮點誤差允許不同平台末位舍入。
+  const expected = [
+    ['讀讓續護蕷蹟', [0.5287463, 0.7339577, 0.7439295, 0.7446411, 0.7565265, 0.7576642]],
+    ['寫窩蒭寓窮騭', [0.4627206, 0.6940586, 0.7074320, 0.7199277, 0.7214907, 0.7259482]],
+    ['語詔蠡齬話鑫', [0.6099724, 0.7305725, 0.7340609, 0.7408873, 0.7441680, 0.7514674]],
+    ['庫庳厚犀廩廈', [0.6533994, 0.7048945, 0.7153695, 0.7159194, 0.7223588, 0.7291501]]
+  ];
+  for (const [order, scores] of expected) {
+    const list = snapshot(order[0]);
+    t.eq(list.map(x => x.c).join(''), order, order[0] + ' 的候選順序和原版一致');
+    t.ok(list.length === scores.length && list.every((x, i) => Math.abs(x.score - scores[i]) < 1e-6),
+      order[0] + ' 的候選分數和原版一致');
+  }
+  const [oldest, second] = warmed.cache.keys();
+  const survivor = warmed.cache.get(second);
+  let next = 0;
+  while (next < warmed.n && warmed.cache.size < 3000) warmed.sample(next++);
+  while (next < warmed.n && warmed.cache.has(next)) next++;
+  warmed.sample(next);
+  t.eq(warmed.cache.size, 3000, '快取達上限後只汰換一個字');
+  t.ok(!warmed.cache.has(oldest) && warmed.cache.get(second) === survivor && warmed.cache.has(next),
+    '先淘汰最早加入的字，其餘範本保留');
+  for (let i = next + 1; i < warmed.n; i++) warmed.sample(i);
+  t.eq(warmed.cache.size, 3000, '掃過其餘字庫後快取仍有上限');
+  t.eq(snapshot('讀'), first, '多次汰換後重新計算，所有分數不變');
+  const strokes = write('讀', 93, true);
+  const options = { script: 'hant', limit: 6 };
+  t.eq(warmed.recognize(strokes.map(s => s.flat()), options), first, '一筆一個扁平座標陣列');
+  t.eq(warmed.recognize(strokes.map(s => Float64Array.from(s.flat())), options), first, '一筆一個型別陣列');
+  t.eq(warmed.recognize(strokes.map(s => [...s, [NaN, 1], null, [4, Infinity]]), options), first,
+    '略過缺少座標的點，不讓無效數字進入距離比較');
+  t.eq(warmed.recognize([[1], [null], [], [NaN, 1], [[Infinity, 0]]], options), [], '全部無效時沒有候選');
 };

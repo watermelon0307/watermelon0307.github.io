@@ -111,9 +111,34 @@
     return new Float32Array(out);
   }
   /* 兩組點互相找最近的：平均距離（雙向） */
-  function chamfer(a, b) {
-    var na = a.length >> 2, nb = b.length >> 2, i, j, minB = new Float32Array(nb).fill(1e9), sum = 0;
-    for (i = 0; i < na; i++) {
+  function chamfer(a, b, minB) {
+    var na = a.length >> 2, nb = b.length >> 2, i, j, sum = 0;
+    minB.fill(1e9, 0, nb);
+    // 一次用四個筆跡點共讀同一個範本點，把範本的最近距離更新一次。
+    // 最後依原有順序累加，剩下的 0 至 3 個點逐一處理。
+    for (i = 0; i + 3 < na; i += 4) {
+      var x0 = a[i * 4 + 0], y0 = a[i * 4 + 1], u0 = a[i * 4 + 2], v0 = a[i * 4 + 3], best0 = 1e9;
+      var x1 = a[i * 4 + 4], y1 = a[i * 4 + 5], u1 = a[i * 4 + 6], v1 = a[i * 4 + 7], best1 = 1e9;
+      var x2 = a[i * 4 + 8], y2 = a[i * 4 + 9], u2 = a[i * 4 + 10], v2 = a[i * 4 + 11], best2 = 1e9;
+      var x3 = a[i * 4 + 12], y3 = a[i * 4 + 13], u3 = a[i * 4 + 14], v3 = a[i * 4 + 15], best3 = 1e9;
+      for (j = 0; j < nb; j++) {
+        var o = 4 * j, x = b[o], y = b[o + 1], tx = b[o + 2], ty = b[o + 3], d = minB[j];
+        var dx0 = x0 - x, dy0 = y0 - y, c0 = dx0 * dx0 + dy0 * dy0 + CH_DIR * (1 - u0 * tx - v0 * ty);
+        best0 = Math.min(c0, best0);
+        var dx1 = x1 - x, dy1 = y1 - y, c1 = dx1 * dx1 + dy1 * dy1 + CH_DIR * (1 - u1 * tx - v1 * ty);
+        best1 = Math.min(c1, best1);
+        var dx2 = x2 - x, dy2 = y2 - y, c2 = dx2 * dx2 + dy2 * dy2 + CH_DIR * (1 - u2 * tx - v2 * ty);
+        best2 = Math.min(c2, best2);
+        var dx3 = x3 - x, dy3 = y3 - y, c3 = dx3 * dx3 + dy3 * dy3 + CH_DIR * (1 - u3 * tx - v3 * ty);
+        best3 = Math.min(c3, best3);
+        minB[j] = Math.min(d, c0, c1, c2, c3);
+      }
+      best0 = Math.sqrt(best0); sum += best0 < CH_CAP ? best0 : CH_CAP;
+      best1 = Math.sqrt(best1); sum += best1 < CH_CAP ? best1 : CH_CAP;
+      best2 = Math.sqrt(best2); sum += best2 < CH_CAP ? best2 : CH_CAP;
+      best3 = Math.sqrt(best3); sum += best3 < CH_CAP ? best3 : CH_CAP;
+    }
+    for (; i < na; i++) {
       var x = a[i * 4], y = a[i * 4 + 1], tx = a[i * 4 + 2], ty = a[i * 4 + 3], best = 1e9;
       for (j = 0; j < nb; j++) {
         var o = j * 4, ex = x - b[o], ey = y - b[o + 1], c = ex * ex + ey * ey + CH_DIR * (1 - tx * b[o + 2] - ty * b[o + 3]);
@@ -149,26 +174,38 @@
     this.feat = new Uint8Array(n * DIM);
     for (i = 0; i < n; i++) feature(this.shape(i), this.feat.subarray(i * DIM, (i + 1) * DIM));
     this.cache = new Map();
+    this.slots = new Uint32Array(3000);
+    this.nextSlot = 0;
     void j;
   }
   /* 第 i 個字正規化後的筆畫 */
   Recognizer.prototype.shape = function (i) {
-    var out = [], a = this.s0[i], b = this.s0[i + 1], k, j;
-    for (k = a; k < b; k++) { var p = this.p0[k], cnt = this.np[k], st = new Float32Array(cnt * 2); for (j = 0; j < cnt * 2; j++) st[j] = this.pts[p * 2 + j]; out.push(st); }
+    var out = [], a = this.s0[i], b = this.s0[i + 1], k;
+    // normalize 只讀原始座標，直接借用字庫中的這段資料。
+    for (k = a; k < b; k++) out.push(this.pts.subarray(this.p0[k] * 2, this.p0[k + 1] * 2));
     return normalize(out);
+  };
+  /* 點對點只需取樣。等進入逐筆對齊的前 40 名再建連筆範本。
+     額滿時只換掉最早加入的一個字，不讓整批快取同時失效。 */
+  Recognizer.prototype.sample = function (i) {
+    var t = this.cache.get(i); if (t) return t;
+    t = { cloud: cloud(this.shape(i)), m: this.sc[i], pts: null, len: null };
+    if (this.cache.size === this.slots.length) this.cache.delete(this.slots[this.nextSlot]);
+    this.slots[this.nextSlot] = i;
+    this.nextSlot = (this.nextSlot + 1) % this.slots.length;
+    this.cache.set(i, t);
+    return t;
   };
   /* 細比用：每一筆、以及連續 2、3 筆接起來的樣子，各取 N 點 */
   Recognizer.prototype.tpl = function (i) {
-    var t = this.cache.get(i); if (t) return t;
+    var t = this.sample(i); if (t.pts) return t;
     var sh = this.shape(i), m = sh.length, pts = new Float32Array(m * 3 * N * 2), len = new Float32Array(m * 3), j, k;
     for (j = 0; j < m; j++) for (k = 1; k <= 3 && j + k <= m; k++) {
       var src = sh[j];
       if (k > 1) { var total = 0, q; for (q = j; q < j + k; q++) total += sh[q].length; src = new Float32Array(total); var o = 0; for (q = j; q < j + k; q++) { src.set(sh[q], o); o += sh[q].length; } }
       len[j * 3 + k - 1] = resample(src, pts, (j * 3 + k - 1) * N * 2);
     }
-    t = { m: m, pts: pts, len: len, cloud: cloud(sh) };
-    if (this.cache.size > 3000) this.cache.clear();
-    this.cache.set(i, t);
+    t.pts = pts; t.len = len;
     return t;
   };
   Recognizer.prototype.recognize = function (strokes, opt) {
@@ -178,7 +215,14 @@
     var raw = [];
     for (i = 0; i < strokes.length; i++) {
       var st = strokes[i], flat = [], px = NaN, py = NaN;
-      for (j = 0; j < st.length; j++) { var x = st[j][0], y = st[j][1]; if (x === px && y === py) continue; flat.push(x, y); px = x; py = y; }
+      if (!st || !st.length) continue;
+      var packed = typeof st[0] === 'number';
+      for (j = 0; j < st.length; j += packed ? 2 : 1) {
+        var x = packed ? st[j] : st[j] && st[j][0];
+        var y = packed ? st[j + 1] : st[j] && st[j][1];
+        if (!Number.isFinite(x) || !Number.isFinite(y) || (x === px && y === py)) continue;
+        flat.push(x, y); px = x; py = y;
+      }
       if (flat.length >= 2) raw.push(flat);
     }
     if (!raw.length) return [];
@@ -194,15 +238,21 @@
       else if (v > val[0]) { var c2 = 0; for (;;) { var l = c2 * 2 + 1, r = l + 1, mn = l; if (l >= K) break; if (r < K && val[r] < val[l]) mn = r; if (val[mn] >= v) break; val[c2] = val[mn]; idx[c2] = idx[mn]; c2 = mn; } val[c2] = v; idx[c2] = i; }
     }
     /* 2. 細比 */
-    var pre = this.prep(inp), ip = pre.ip, il = pre.il;
     var out = [], script = opt.script === 'hans' ? 1 : opt.script === 'hant' ? 2 : 0, noFine = opt.coarse, ic = noFine ? null : cloud(inp);
+    var minB = noFine ? null : new Float32Array(CLOUD_MAX);
     for (k = 0; k < size; k++) {
-      var ci = idx[k], d1 = 1 - val[k] / 65025, ch = noFine ? 0 : chamfer(ic, this.tpl(ci).cloud);
+      var ci = idx[k], d1 = 1 - val[k] / 65025, ch = 0;
+      if (!noFine) {
+        var points = this.sample(ci).cloud;
+        if (points.length > minB.length * 4) minB = new Float32Array(points.length >> 2);
+        ch = chamfer(ic, points, minB);
+      }
       var m = this.sc[ci], cntPen = m > 2 * n + 1 ? 0.02 * (m - 2 * n - 1) : n > m + 2 ? 0.03 * (n - m - 2) : 0;   // 筆畫數差太多（連筆也解釋不了）
       out.push({ c: String.fromCharCode(this.code[ci]), i: ci, score: d1 + W_CH * ch + W_FREQ * this.freq[ci] + (script && this.info[ci] === script ? W_SCRIPT : 0) + cntPen, coarse: d1, cloud: ch, fine: DP_CAP });
     }
     out.sort(function (a, b) { return a.score - b.score; });
     if (!noFine) {
+      var pre = this.prep(inp), ip = pre.ip, il = pre.il;
       for (k = 0; k < out.length; k++) {
         if (k < TOPDP) { var dp = this.align(ip, il, n, this.tpl(out[k].i)); out[k].fine = dp < DP_CAP ? dp : DP_CAP; }
         out[k].score += W_DP * out[k].fine;
@@ -268,5 +318,99 @@
     }
     return best;
   };
-  return { v: 1, open: function (data) { return new Recognizer(data); }, normalize: normalize, DIM: DIM };
+  /* 一頁共用一個 worker。只把目前這筆交給 worker，等待中的舊筆跡可以直接撤銷。
+     原始字庫不轉移所有權，離線舊快取、CSP 限制或背景程式中斷都可退回本機計算。 */
+  function background(data, url) {
+    if (typeof Worker !== 'function' || !url) return new Recognizer(data);
+    var local, worker, active, ready = false, disabled = false, closed = false;
+    var queued = [], sequence = 0, watchdog, idle;
+    var sync = function (strokes, options) {
+      if (closed) return [];
+      if (!local) local = new Recognizer(data);
+      return local.recognize(strokes, options);
+    };
+    function stop() {
+      clearTimeout(watchdog); clearTimeout(idle);
+      if (worker) worker.terminate();
+      worker = local = null;
+      ready = false;
+    }
+    function pump() {
+      if (closed || active) return;
+      clearTimeout(idle);
+      if (!queued.length) { idle = setTimeout(stop, 90000); return; }
+      if (!disabled && !worker) { start(); return; }
+      if (disabled) {
+        while (queued.length) {
+          var next = queued.shift();
+          try { next.resolve(sync(next.strokes, next.options)); }
+          catch (e) { next.resolve([]); }
+        }
+        idle = setTimeout(stop, 90000);
+        return;
+      }
+      if (!ready) return;
+      active = queued.shift();
+      watchdog = setTimeout(fallback, 2500);
+      try { worker.postMessage({type:'recognize', id:active.id, strokes:active.strokes, options:active.options}); }
+      catch (e) { fallback(); }
+    }
+    function fallback() {
+      if (closed || disabled) return;
+      disabled = true;
+      stop();
+      if (active && !active.cancelled) queued.unshift(active);
+      active = null;
+      pump();
+    }
+    function start() {
+      try {
+        var current = worker = new Worker(url);
+        current.onerror = function (e) {
+          if (e.preventDefault) e.preventDefault();
+          if (worker === current) fallback();
+        };
+        current.onmessageerror = function () { if (worker === current) fallback(); };
+        current.onmessage = function (e) {
+          if (worker !== current) return;
+          var msg = e.data || {};
+          if (msg.type === 'ready' && !ready) {
+            ready = true;
+          } else if (msg.type === 'result' && active && active.id === msg.id &&
+                     Array.isArray(msg.choices) && msg.choices.every(function (item) { return typeof item?.c === 'string'; })) {
+            if (!active.cancelled) active.resolve(msg.choices);
+            active = null;
+          } else { fallback(); return; }
+          clearTimeout(watchdog);
+          pump();
+        };
+        watchdog = setTimeout(fallback, 4000);
+        current.postMessage({type:'open', data:data});
+      } catch (e) { fallback(); }
+    }
+    function submit(strokes, options) {
+      var task = {id:++sequence, strokes:strokes.slice(), options:options};
+      task.result = new Promise(function (resolve) { task.resolve = resolve; });
+      task.cancel = function () {
+        task.cancelled = true;
+        var i = queued.indexOf(task);
+        if (i >= 0) queued.splice(i, 1);
+        task.strokes = null;
+        task.resolve(null);
+      };
+      if (closed) task.cancel();
+      else { queued.push(task); pump(); }
+      return task;
+    }
+    function dispose() {
+      closed = true;
+      stop();
+      if (active) active.cancel();
+      active = null;
+      while (queued.length) queued.pop().cancel();
+    }
+    start();
+    return {recognize:sync, submit:submit, dispose:dispose};
+  }
+  return { v: 1, open: function (data) { return new Recognizer(data); }, background: background, normalize: normalize, DIM: DIM };
 });

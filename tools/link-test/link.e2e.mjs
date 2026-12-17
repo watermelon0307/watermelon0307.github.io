@@ -2,18 +2,18 @@
 /* 聯機好友 · 在真的瀏覽器裡走一遍（Playwright／Chromium）
    用法：node tools/link-test/link.e2e.mjs（CHAT_SHOTS=資料夾 可以指定截圖位置；要跑三、四分鐘）
    做的事：本機伺服器 → 三個互不相干的瀏覽器（小禾、阿原、小魚）各自用示範帳號進 App → 打開 os/Link.html。
-   三個人共用一個「假的聯機伺服器」（tools/link-test/fake-link-backend.mjs 的 FakeLink，記憶體裡的；它和真的 PostgreSQL 函式的行為由 parity.test.mjs 對過）：
+   三個人共用記憶體內的 FriendsLink。舊版協定用 parity.test.mjs 與 PostgreSQL 比對，新版群聊授權另跑 guests.e2e.mjs。
    瀏覽器送往 …/rest/v1/rpc/warmth_link_* 的請求在這裡被攔下來交給它。登入是把 YowenID 換成會給假 token 的版本（token 裡的 sub 就是這個人）。
    走的路：沒設定後端／沒登入／後端還沒開通的說明 → 我的好友碼 → 用好友碼加好友、對方接受 → 私聊兩邊互傳（文字、語音、表情、圖片、紅包、轉帳）
    → 沒讀的數字與已讀 → 撤回 → 沒送出去重試 → 往上載入更早的、「新訊息」提示 → 建群、邀請、改群資料、群紅包、群轉帳
-   → 帶角色進來（假模型回話；兩邊都看得到；角色不會互相接話）→ 免打擾、置頂、移出、退群 → 備註、查找、背景、清空 → 封鎖、刪好友 → 過期紅包退回。
+   → 帶角色進來（假模型回話；兩邊都看得到；兩個角色會互相接話，連著 4 句就停；細節在 guests.e2e.mjs）→ 免打擾、置頂、移出、退群 → 備註、查找、背景、清空 → 封鎖、刪好友 → 過期紅包退回。
    每個主要畫面都截圖（白天＋夜晚）、量版面（不能左右溢出、按鈕至少 44px）、看有沒有程式錯誤。 */
 import { createServer } from 'node:http';
 import { createReadStream, mkdirSync, mkdtempSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { FakeLink } from './fake-link-backend.mjs';
+import { FriendsLink } from './fake-link-backend.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
@@ -78,7 +78,7 @@ async function mockModel(ctx) {
 }
 
 /* ---------- 假的聯機伺服器：三個瀏覽器共用同一個 ---------- */
-const FAKE = new FakeLink();
+const FAKE = new FriendsLink();
 let CLOCK = 0; FAKE.now = () => Date.now() + CLOCK;
 const LINK_URL = 'https://link.test.invalid';
 const WIRE = [];                       // 送到聯機伺服器的每一個請求（誰、哪支函式、原始內容）
@@ -95,6 +95,7 @@ async function linkRoutes(ctx) {
     let args = {}; try { args = JSON.parse(raw); } catch (e) { args = {}; }
     WIRE.push({ uid, name, raw, key: req.headers().apikey || '' });
     if (!uid) return route.fulfill({ status: 401, headers: { ...cors, 'content-type': 'application/json' }, body: '{"message":"JWT missing"}' });
+    if (name==='send' && args.p_body==='連續三次傳送前斷線' && NET.rejectBefore>0) { NET.rejectBefore--; return route.abort('failed'); }
     const r = FAKE.http(uid, name, args);
     if (NET.lose[name] > 0) { NET.lose[name]--; return route.abort('failed'); }
     return route.fulfill({ status: r.status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(r.body === undefined ? null : r.body) });
@@ -314,7 +315,7 @@ async function run() {
 
   console.log('\n私聊：語音、表情、圖片');
   await panel(fa, 'plus');
-  eq((await texts(fa, '#lk-panel .lk-tool b')).join('|'), '圖片|語音|紅包|轉帳|帶角色', '「＋」面板：圖片、語音、紅包、轉帳、帶角色');
+  eq((await texts(fa, '#lk-panel .lk-tool b')).join('|'), '圖片|錄音|檔案|邀請 AI|好友聯機|一起畫畫|一起學習|一起聽歌|一起看片|語音通話|視訊通話|文字朗讀|紅包|轉帳', '核對現行私聊功能');
   await lay(fa, '＋面板'); await shot2(A, 'chat-plus-panel');
   await act(fa, 'voice-new'); await sheetOpen(fa);
   ok(/不是錄你的聲音/.test(await text(fa, '#lksheet')), '語音面板老實寫：是把字念出來，不是錄音');
@@ -391,13 +392,13 @@ async function run() {
   await say(fa, '這句打錯了');
   ok(await sees(fa, '這句打錯了') && await sees(fb, '這句打錯了'), '送出一句（兩邊都看到）');
   await menuOn(fa, '這句打錯了');
-  eq((await texts(fa, '.warmth-context [role=menuitem]')).join('|'), '複製|撤回', '長按自己的訊息：複製、撤回');
+  eq((await texts(fa, '.warmth-context [role=menuitem]')).join('|'), '引用|編輯|表情回應|收藏|置頂|轉發|複製|撤回', '自己的訊息可以編輯和撤回');
   await shot(A, 'message-menu');
   await menuAction(fa, '撤回'); await sheetGone(fa);
   ok(await until(async () => !(await bubbles(fa)).some((b) => /這句打錯了/.test(b.t)), 5000), '撤回：自己這邊那句不見了');
   ok(await until(async () => !(await bubbles(fb)).some((b) => /這句打錯了/.test(b.t)) && /撤回了一則訊息/.test((await sysLines(fb)).join()), 9000), '對方那邊也不見了，留一行「小禾 撤回了一則訊息」', await sysLines(fb));
   await menuOn(fb, '嗨，阿原');
-  eq((await texts(fb, '.warmth-context [role=menuitem]')).join('|'), '複製', '長按別人的訊息：只有複製');
+  eq((await texts(fb, '.warmth-context [role=menuitem]')).join('|'), '檢舉|引用|表情回應|收藏|置頂|轉發|複製', '別人的訊息可以檢舉、複製，不可編輯或撤回');
   await menuAction(fb, '複製'); await sleep(300);
   ok(/複製好了/.test(await toast(fb)), '複製', await toast(fb));
   await say(fa, '這句留著');
@@ -406,16 +407,33 @@ async function run() {
   await menuOn(fa, '這句留著'); await menuAction(fa, '撤回'); await sleep(600);
   ok(/超過 2 分鐘/.test(await toast(fa)) && (await bubbles(fa)).some((b) => /這句留著/.test(b.t)), '超過 2 分鐘：伺服器不讓撤回，訊息還在', await toast(fa));
   await closeSheet(fa);
+  const idsFor = body => WIRE.filter(w => w.name==='send').map(w => JSON.parse(w.raw)).filter(x=>x.p_body===body).map(x=>x.p_client_id);
   NET.lose.send = 1;                                    // 伺服器收到了，但回應在路上掉了
   await say(fa, '網路不好的時候送的');
-  ok(await until(() => has(fa, '#lk-msgs .lk-msg.failed'), 6000), '回應沒回來：這一則標成沒送出去');
+  ok(await sees(fa, '網路不好的時候送的',9000), '伺服器已收件，回應遺失後自動補回訊息');
+  await sleep(3800);
+  const firstIds=idsFor('網路不好的時候送的');
+  ok(firstIds.length>=1 && firstIds.length<=2 && firstIds[0] && new Set(firstIds).size===1,'對帳或重試使用同一個編號');
+  eq(dAB.msgs.filter(m=>m.body==='網路不好的時候送的').length,1,'已收件但失去回覆，伺服器一筆');
+  eq((await bubbles(fa)).filter(b=>b.t==='網路不好的時候送的').length,1,'已收件但失去回覆，聊天紀錄一筆');
+  ok(await sees(fb,'網路不好的時候送的'),'另一端也已收到');
+  NET.rejectBefore=3;
+  const lost='連續三次傳送前斷線';
+  await say(fa,lost);
+  ok(await until(() => has(fa, '#lk-msgs .lk-msg.failed'), 10500), '連續三次沒有送到伺服器，停止自動重送');
+  const pending=idsFor(lost);
+  eq(pending.length,3,'包含原始請求共三次嘗試');
+  ok(pending[0] && new Set(pending).size===1,'兩次自動重試沿用同一編號');
+  eq(dAB.msgs.filter(m=>m.body===lost).length,0,'手動重試前未送達');
   ok(/沒送出去/.test(await text(fa, '#lk-msgs .lk-msg.failed .lk-st')) && await has(fa, '#lk-msgs .lk-msg.failed [data-a="retry-msg"]'), '寫明「沒送出去」，旁邊有「重試」', await text(fa, '#lk-msgs .lk-msg.failed'));
   await lay(fa, '沒送出去'); await shot(A, 'chat-failed');
   await fa.click('#lk-msgs .lk-msg.failed [data-a="retry-msg"]');
-  ok(await sees(fa, '網路不好的時候送的'), '按重試：送出去了');
-  await sleep(3600);
-  eq(dAB.msgs.filter((m) => m.body === '網路不好的時候送的').length, 1, '重試不會變成兩則（同一個編號，伺服器只收一次）');
-  eq((await bubbles(fa)).filter((b) => /網路不好的時候送的/.test(b.t)).length, 1, '自己的畫面上也只有一則');
+  ok(await sees(fa,lost),'手動重試送達');
+  ok(await sees(fb,lost),'對端收到手動重試的訊息');
+  await sleep(3800);
+  eq(idsFor(lost),Array(4).fill(pending[0]),'手動重試保留原始編號且不再自動補送');
+  eq(dAB.msgs.filter(m=>m.body===lost).length,1,'手動重試只存一筆');
+  for(const f of [fa,fb]) eq((await bubbles(f)).filter(b=>b.t===lost).length,1,'手動重試兩端各一筆');
 
   console.log('\n私聊：別人傳來的東西不會被當成程式或外部連結');
   FAKE.post(dAB, pid(B), 'text', '<b>粗體</b><img src=x onerror="window.__xss=2"><script>window.__xss=3</script>', {}, null, 'x');
@@ -556,6 +574,20 @@ async function run() {
   ok(/開著這個聊天室時，叫「阿澈」的名字 TA 才會回/.test(await text(fb, '#lksheet')) && /對方不在線上，TA 就不會說話/.test(await text(fb, '#lksheet')), '別人點角色：說明要帶 TA 來的人在線上才會回', await text(fb, '#lksheet'));
   await closeSheet(fb);
   const botN = () => G.msgs.filter((m) => m.kind === 'bot').length;
+  const aiScope=(user,opts={})=>srv(user,'ai',{p_room:G.id,...opts});
+  const consent=(user,epoch)=>aiScope(user,{p_consent:true,p_expected:epoch});
+  const enabled=async fr=>until(async()=>/AI 已授權/.test(await text(fr,'#lk-chead')),11000);
+  const epoch=aiScope(A).body.epoch;
+  consent(A,epoch); consent(B,epoch);
+  const beforeConsent=LLM.calls.length;
+  await say(fb,'阿澈，這句尚未全員授權');
+  ok(await sees(fa,'這句尚未全員授權'),'未授權時真人仍能互傳文字');
+  await sleep(3000);
+  eq(LLM.calls.length,beforeConsent,'少一人同意，不送模型');
+  eq(aiScope(A,{p_context:true}).status,400,'少一人同意，伺服器拒絕讀取對話');
+  ok(consent(C,epoch).body.enabled,'三人同意後才開啟 AI');
+  ok(await enabled(fa),'角色所屬的分頁收到新授權');
+  eq(aiScope(A,{p_context:true}).body.lines,[],'最後一人同意前的訊息不傳給模型');
   await say(fb, '今天天氣不錯');
   await sleep(6500);
   eq(botN(), 0, '沒叫名字（也沒開每句都回）：角色不接話');
@@ -565,6 +597,7 @@ async function run() {
   const bb = (await bubbles(fb)).find((b) => b.bot);
   ok(bb && /阿澈/.test(bb.who) && /角色 · 由 .* 帶來/.test(bb.who), '角色的訊息標著「阿澈　角色 · 由 … 帶來」', bb);
   const call = LLM.calls[LLM.calls.length - 1];
+  ok(call && !call.all.includes('這句尚未全員授權'),'提示詞不含授權前的對話');
   ok(call && /聯機聊天室/.test(call.sys) && /全年齡/.test(call.sys) && /不要說出/.test(call.sys) && call.sys.indexOf(SECRET) >= 0, '回話是這台裝置用自己的模型產生的：提示詞裡有人設、多人場合與全年齡的規則');
   ok(call && /阿澈 你覺得這個週末去海邊好嗎/.test(call.all) && /阿原/.test(call.all), '提示詞裡有最近的對話和說話的人');
   ok(!WIRE.some((w) => w.raw.indexOf(SECRET) >= 0), '人設沒有離開這台裝置：送到聯機伺服器的內容裡找不到');
@@ -572,7 +605,7 @@ async function run() {
   eq(gs, ['p_avatar,p_key,p_name,p_room'], '帶角色進來時只送了名字、頭像、一個隨機代號');
   ok(!WIRE.some((w) => w.raw.indexOf(String(ai.id)) >= 0), '連角色在這台裝置上的編號也沒送出去');
   await lay(fb, '群聊（有角色）'); await shot2(B, 'group-chat-guest');
-  // 兩個人都帶了角色、都開「每句都回」：角色不會互相接話
+  // 兩個人都帶了角色、都開「每句都回」：角色會互相接話，但連著 4 句就停下來等真人（輪流、提示詞的細節在 guests.e2e.mjs）
   await fa.click('#lk-chead .lk-guest.mine'); await sheetOpen(fa);
   await sfn(fa, 'every'); await sleep(200);
   await lay(fa, '我帶來的角色'); await shot(A, 'guest-mine-sheet');
@@ -586,14 +619,19 @@ async function run() {
   await sfn(fb, 'every'); await sfn(fb, 'ok'); await sheetGone(fb);
   await until(() => G.guests.size === 2, 6000);
   eq(G.guests.size, 2, '聊天室裡現在有兩個角色');
-  await sleep(8200);                                    // 等過「兩次回話至少隔 8 秒」
+  const updated=aiScope(A).body;
+  ok(updated.epoch!==epoch && !updated.enabled && !updated.consent,'加入第二位角色後重新要求同意');
+  eq(consent(A,epoch).status,400,'舊的同意範圍不可沿用');
+  for(const user of [A,B,C])eq(consent(user,updated.epoch).status,200,'對新角色名單重新同意');
+  ok(await enabled(fa) && await enabled(fb),'兩台裝置都讀到最新授權');
+  await sleep(6800);                                    // 等過「同一個角色兩次說話至少隔 6.5 秒」
   const n0 = botN();
   await say(fc, '大家晚安，我先睡了');
-  ok(await until(() => botN() === n0 + 2, 25000), '一句真人的話：兩個角色各回一次', botN() - n0);
-  await sleep(13000);
-  eq(botN() - n0, 2, '之後 13 秒沒有再多出來：角色不會接其他角色的話，不會互相聊個不停');
-  const names = G.msgs.filter((m) => m.kind === 'bot').slice(-2).map((m) => m.meta.name).sort();
-  eq(names, ['小雪', '阿澈'], '兩句分別是阿澈和小雪說的');
+  ok(await until(() => botN() === n0 + 4, 45000), '一句真人的話：兩個角色互相接話，一共 4 句', botN() - n0);
+  await sleep(14000);
+  eq(botN() - n0, 4, '之後 14 秒沒有再多出來：角色之間連著 4 句就停，不會聊個不停');
+  const names = [...new Set(G.msgs.filter((m) => m.kind === 'bot').slice(-4).map((m) => m.meta.name))].sort();
+  eq(names, ['小雪', '阿澈'], '阿澈和小雪都有說話');
   await shot(C, 'group-chat-two-guests');
   // 帶 TA 來的人離開聊天室：TA 就安靜
   await homeView(fa);
@@ -679,8 +717,11 @@ async function run() {
 
   /* ============ 八、私聊的聊天資訊 ============ */
   console.log('\n聊天資訊：備註、查找、背景、清空');
-  await openRoomRow(fa, dAB.id); await act(fa, 'info'); await sleep(400);
-  eq((await texts(fa, '#lkmain .lk-body .lk-row b')).join('|'), '發起群聊|備註|查找聊天記錄|消息免打擾|置頂聊天|設置當前聊天背景|清空聊天記錄|封鎖|刪除聯機好友', '私聊的聊天資訊有這幾項');
+  await openRoomRow(fa, dAB.id);
+  await say(fa,'測試近期搜尋定位');
+  ok(await sees(fa,'測試近期搜尋定位'),'近期訊息已送達');
+  await act(fa, 'info'); await sleep(400);
+  eq((await texts(fa, '#lkmain .lk-body .lk-row b')).join('|'), '氣泡工坊|本聊天室收藏|匯出文字紀錄|AI 授權與世界書|好友分組與權限|檢舉|發起群聊|備註|查找聊天記錄|消息免打擾|置頂聊天|設置當前聊天背景|清空聊天記錄|封鎖|刪除聯機好友', '私聊的聊天資訊有這幾項');
   await lay(fa, '聊天資訊'); await shot2(A, 'direct-info');
   await act(fa, 'remark'); await sheetOpen(fa); await fa.fill('#lk-edit', '原原'); await sfn(fa, 'ok'); await sheetGone(fa);
   ok(await until(async () => /原原/.test(await text(fa, '.lk-who-card.big')), 5000) && /暱稱：阿原/.test(await text(fa, '.lk-who-card.big')), '設備註：顯示備註，底下留著原本的暱稱', await text(fa, '.lk-who-card.big'));
@@ -691,8 +732,15 @@ async function run() {
   await fa.fill('#lk-q', '終於加到');
   ok(await until(async () => (await count(fa, '#lk-sr [data-a="jump"]')) === 1, 8000), '查找聊天記錄：找到那一句', await text(fa, '#lk-sr'));
   await lay(fa, '查找聊天記錄'); await shot(A, 'search');
-  await fa.click('#lk-sr [data-a="jump"]'); await sleep(600);
-  ok((await view(fa)) === 'chat' && await has(fa, '#lk-msgs .lk-msg.hi'), '點結果：回到聊天、跳到那一句');
+  await fa.click('#lk-sr [data-a="jump"]'); await sheetOpen(fa);
+  ok(/原訊息/.test(await text(fa,'#lksheet')) && /終於加到/.test(await text(fa,'#lksheet')),
+    '較舊的搜尋結果可以直接讀到原訊息');
+  await closeSheet(fa);
+  await fa.fill('#lk-q', '測試近期搜尋定位');
+  ok(await until(async()=>/測試近期搜尋定位/.test(await text(fa,'#lk-sr [data-a="jump"]')),8000),'查詢近期訊息');
+  await fa.click('#lk-sr [data-a="jump"]');
+  ok(await until(async()=>await view(fa)==='chat' && /測試近期搜尋定位/.test(await text(fa,'#lk-msgs .lk-msg.hi')),4000),
+    '點近期結果回到聊天，定位到正確的訊息');
   ok(/原原/.test(await text(fa, '#lk-chead')), '聊天室標題用備註');
   await act(fa, 'info'); await sleep(400);
   await chooseFile(A, fa, '#lkmain [data-a="bg-set"]', png);
@@ -707,6 +755,8 @@ async function run() {
   await act(fa, 'info'); await sleep(400);
   await act(fa, 'clear'); await sheetOpen(fa); await sfn(fa, 'ok'); await sheetGone(fa); await backBtn(fa); await sleep(400);
   eq(await count(fa, '#lk-msgs .lk-msg'), 0, '清空聊天記錄：自己這邊沒有訊息了');
+  eq(srv(A,'history',{p_room:dAB.id,p_query:'測試近期搜尋定位'}).body,[],'自己的搜尋不會重新讀回清除的訊息');
+  eq(srv(B,'history',{p_room:dAB.id,p_query:'測試近期搜尋定位'}).body.length,1,'另一方仍有自己的訊息紀錄');
   ok(dAB.msgs.length > 70 && FAKE.http(B.uid, 'messages', { p_room: dAB.id, p_limit: 10 }).body.messages.length === 10, '對方那邊的記錄不受影響');
 
   /* ============ 九、封鎖、刪好友 ============ */

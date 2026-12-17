@@ -379,7 +379,39 @@
   function bare(id,k) { return k.slice(prefixFor(id).length); }
   function rawKey(id,k) { return prefixFor(id)+k; }
   function localSize(id) { var n = 0; scopeKeys(id).forEach(function (k) { n += (k.length + (rGet(k) || '').length) * 2; }); return n; }
-  function exportLocal(id) { var o = {}; scopeKeys(id).forEach(function (k) { o[bare(id, k)] = rGet(k); }); return o; }
+  // 身分 JSON 是明文下載。不要把整份服務設定、裝置授權、驗證值或舊版快取帶走。
+  // 這裡讀的是指定身分的原始鍵，可能不是使用中的身分，不能用目前頁面的帳號或憑證庫補值。
+  var OMIT_EXPORT = /^(?:yw\.(?:device|inbox|percept|screen|push|android|phonetools|localDraft)\.|yw\.visit\.lock$|yw_(?:mcp_agent|phone)_v1$|warmth\.(?:(?:local|cloud|push|diag|ops|connect|mcp|cycle)\.|(?:session|membership\.v1|ocr|ncm\.(?:auth|cloud)|sing\.server|gallery\.pin|archive\.lock\.v1|market\.handoff)$)|__)|(_migration_|_legacy_)/;
+  function exportCycle(id, text, out) {
+    var log;
+    try { log=JSON.parse(text); } catch (_) { return; }
+    // 啟用月汐獨立鎖時，日誌與照片只能從月汐本身解鎖後備份。
+    if (!log || (log.v!==1 && log.v!==2) || log.pin || (log.privacy && log.privacy.pin)) return;
+    delete log.ai;
+    delete log.pin;
+    delete log.privacy;
+    out['warmth.cycle']=JSON.stringify(log);
+    // 僅帶目前日誌實際引用的照片，避免把已被取代的舊照片一起打包。
+    Object.keys(log.days || {}).forEach(function(day) {
+      var row=log.days[day];
+      if (!row || !row.img || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+      var photo='warmth.cycle.img.'+day+(/^[a-f0-9]{24}$/.test(row.imgKey || '') ? '.'+row.imgKey : '');
+      var image=rGet(rawKey(id,photo));
+      if (image!=null) out[photo]=image;
+    });
+  }
+  function exportLocal(id) {
+    var out=Object.create(null);
+    scopeKeys(id).forEach(function (raw) {
+      var key=bare(id,raw);
+      if (OMIT_EXPORT.test(key)) return;
+      var text=rGet(raw);
+      if (text===null) throw new Error('匯出時資料已變更');
+      if (key==='warmth.cycle') exportCycle(id,text,out);
+      else out[key]=text;
+    });
+    return out;
+  }
   function idbNames(id) {
     var raw = W.__ywIdbRaw; if (!raw || !raw.dbs) return Promise.resolve([]);
     var suffix=ST && id===ST.origin?dbSuffix:'~'+id;

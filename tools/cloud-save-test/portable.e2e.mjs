@@ -59,10 +59,11 @@ function clean(entries,encrypted){
     keyFile:entries.some(([path])=>path.endsWith('/secret.key')),
     serviceConfig:raw.includes('fixture-url-')||raw.includes('fixture-mcp-')||raw.includes('fixture-calendar-'),
     plaintext:raw.includes('fixture-model-'),
+    rawSensing:raw.includes('fixture-sensing-'),
     ciphertext:raw.includes(encrypted),
     note:raw.includes('reading-club')
   };
-  assert.deepEqual(flags,{keyFile:false,serviceConfig:false,plaintext:false,ciphertext:false,note:true});
+  assert.deepEqual(flags,{keyFile:false,serviceConfig:false,plaintext:false,rawSensing:false,ciphertext:false,note:true});
 }
 const unpack=bundle=>Object.entries(bundle.files).map(([k,v])=>[k,Buffer.from(v,'base64')]);
 async function reopen(d){
@@ -96,6 +97,14 @@ async function legacyFile(d,bundle,main){
       }
       sql.run('INSERT INTO push_subs(endpoint,data,created_at) VALUES(?,?,?)',
         ['https://fixture.invalid/push','{"auth":"fixture-subscription"}',1]);
+      for (const [id,type,payload] of [
+        ['old-wake','percept',JSON.stringify({wakeId:'w1',note:'fixture-sensing-location',events:[{text:'fixture-sensing-weather'}]})],
+        ['bad-wake','percept','fixture-sensing-malformed'],
+        ['nested-wake','percept',JSON.stringify({wakeId:{text:'fixture-sensing-nested'}})],
+        ['text-wake','percept',JSON.stringify({wakeId:'w fixture-sensing-not-an-id'})],
+        ['nul-wake','percept',JSON.stringify({wakeId:'w12\u0000fixture-sensing-invisible'})],
+        ['other','reminder',JSON.stringify({reason:'reading-club'})]
+      ]) sql.run("INSERT INTO jobs(id,type,run_at,payload,status,created_at) VALUES(?,?,0,?,'done',0)",[id,type,payload]);
       const [key,bytes]=[...__yuwenLocal.files].find(([path])=>path.endsWith('/secret.key'));
       return {[main]:sql.export().toBase64(),[key]:bytes.toBase64()};
     } finally {sql.close();}
@@ -202,6 +211,13 @@ try {
   assert.equal(await b.page.evaluate(()=>YWVecMemApp.db.getSetting('push:subscriptions',[]).length),0);
   clean(unpack(await download(b)),seed.encrypted);
   pass('legacy import cannot replace this device’s providers, decryption key or push settings');
+  assert.deepEqual(await b.page.evaluate(()=>YWVecMemApp.db.all(
+    "SELECT id,payload FROM jobs WHERE id IN ('old-wake','bad-wake','nested-wake','text-wake','nul-wake','other') ORDER BY id"
+  ).map(row=>[row.id,JSON.parse(row.payload)])), [
+    ['bad-wake',{wakeId:null}],['nested-wake',{wakeId:null}],['nul-wake',{wakeId:null}],
+    ['old-wake',{wakeId:'w1'}],['other',{reason:'reading-club'}],['text-wake',{wakeId:null}]
+  ]);
+  pass('old sensing jobs retain only the local wake ID and preserve unrelated reminders');
   await b.page.evaluate(async()=>{
     const {db}=YWVecMemApp;
     try{
