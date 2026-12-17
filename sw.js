@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-17-v1516-story1";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-17-v1517-life1";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -59,7 +59,7 @@ const CONNECT_BUNDLE = [
 const IDENTITY_BUNDLE = ["os/Identity.html", "os/identity.css?v=20261207b", "os/identity.js?v=20261208a"];
 // 工作空間的專用檔只保留給用過的人。待辦由設定共用，心情、相簿統計各有自己的相依檔。
 const WORKSPACE_BUNDLE = ["os/Workspace.html", "os/workspace.js", "os/workspace.css", "os/skin/Workspace.css"];
-const LIFE_BUNDLE = ["os/LifeFile.html", "os/lifefile.css?v=20261217b", "os/lifefile.js?v=20261217b", "os/skin/LifeFile.css"];
+const LIFE_BUNDLE = ["os/LifeFile.html", "os/lifefile.css?v=20261217b", "os/lifefile.js?v=20261217soul", "os/skin/LifeFile.css"];
 const TA_PHONE_BUNDLE = ["os/TaPhone.html", "os/ta-phone.css", "os/ta-phone.js", "os/skin/TaPhone.css"];
 const DREAM_BUNDLE = ["os/Dream.html", "os/dream.css?v=20261217b", "os/dream-store.js?v=20261217d", "os/dream.js?v=20261217e", "os/skin/Dream.css"];
 const CLOCK_BUNDLE = ["os/Clock.dc.html", "os/clock3d.js", "os/slash.js", "os/skin/Clock.css"];
@@ -95,7 +95,7 @@ const SHELL_LIST = [
   "os/chat-whisper.js", "os/lumina/lumina-icon-256.webp", "os/me-avatar.js", "os/sing-client.js",
   "os/voice-skin.css", "os/voice-skin.js", "os/wx-manage.js",
   "yw-idn.js", "yw-composer.js", "os/moments-stories.js", "os/moments-feed.js", "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "os/i18n.js", "os/chat-locale.css", "os/chat-search.js", "os/language-prefs.js", "yw-nl.js", "yw-tone.js", "yw-mind.js", "yw-persona.js", "yw-shadow.js", "yw-timelab.js", "yw-lock.js", "yw-voice-api.js", "yw-singlab-api.js", "yw-cover-api.js", "yw-relay.js", "yw-websearch.js",
-  "yw-angel.js", "yw-angel-room.js", "yw-taphone.js", "os/group-turns.mjs", "os/chat-search-index.mjs", "os/chat-search-worker.js",
+  "yw-angel.js", "yw-angel-room.js", "yw-taphone.js", "yw-living-soul.js", "os/group-turns.mjs", "os/chat-search-index.mjs", "os/chat-search-worker.js",
   "neon-upgrade.css", "neon-rpg.css", "neon-iso25d.css", "neon-galgame.css", "yw-closet.css", "yw-discover.css", "yowen-id.css", "yw-audio.css", "yw-sing.css",
   "yw-music-companion.css", "yw-call-monitor.css", "yw-call-l2d.css", "yw-theme-tokens.css", "yw-visual.css", "yw-cohab.css", "yw-native.css",
   "neon-upgrade.js", "neon-rpg.js", "neon-iso25d.js", "neon-galgame.js", "yw-closet.js", "yowen-auth-config.js", "yowen-supabase.js", "yowen-id.js", "yw-cloud-save.js",
@@ -191,7 +191,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-17-v1516-story1";
+const STARTUP_VERSION = "2026-12-17-v1517-life1";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15531,"4a5f36fd767bb4a5369ac2702ebc6053949f57e75a3fa1ad57b05cbaa48e7287"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -317,7 +317,7 @@ const REOPEN = [
   "yw-ring.js", "yw-phone-tools.js", "os/remote-link.js", "os/phone-agent.js", "os/phone-agent-page.js", "os/dream-store.js",
   "os/mcp-vault.js", "os/mcp.js", "os/ocr.js", "os/link-api.js", "os/link-guests.js",
   "yw-idn.js", "yw-lock.js", "yw-composer.js", "yw-cloud-save.js", "yw-chat-sync.js", "yw-relay.js",
-  "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "yw-angel.js", "yw-angel-room.js", "yw-taphone.js", "yw-shadow.js", "yw-nl.js", "yw-tone.js",
+  "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "yw-angel.js", "yw-angel-room.js", "yw-taphone.js", "yw-living-soul.js", "yw-shadow.js", "yw-nl.js", "yw-tone.js",
   "yw-device.js", "yw-device-web.js", "yw-native-runtime.js", "os/moments-stories.js", "os/moments-feed.js",
   "os/group-turns.mjs", "os/sticker-names.mjs", "os/world-engine.js", "os/chat-search-index.mjs",
   "os/chat-plus.js", "os/chat-plus.css", "os/voice-stream.js", "os/statusbar.js", "os/ime/ime.js",

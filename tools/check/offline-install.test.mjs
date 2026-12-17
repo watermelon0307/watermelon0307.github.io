@@ -47,7 +47,7 @@ const retained={
   abandoned:[notes,album],
   'album-outage':[album,world],'world-outage':[world,settings],'settings-outage':[settings,notes],
   'privacy-outage':[], 'device-outage':[notes], 'collector-outage':[],
-  'guest-outage':[], 'link-outage':[], 'agent-outage':[], 'ring-outage':[], 'taphone-outage':[],
+  'guest-outage':[], 'link-outage':[], 'agent-outage':[], 'ring-outage':[], 'taphone-outage':[], 'soul-outage':[],
   'vault-outage':[], 'mcp-outage':[], 'ocr-outage':[],
   'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
 };
@@ -60,8 +60,8 @@ const outage={
   'workspace-mood-outage':'os/mood-store.js','workspace-album-outage':'os/album-store.js',
   'tidy-outage':'os/chat-tidy.js','voice-outage':'os/chat-voice.css','topic-outage':'os/topics-data.js',
   'dream-outage':'os/dream.js?v=20261217e','dream-shell-outage':'os/dream-store.js',
-  'life-outage':'os/lifefile.js?v=20261217b','phone-outage':'os/ta-phone.js','clock-outage':'os/clock3d.js',
-  'agent-outage':'os/phone-agent.js','ring-outage':'yw-ring.js','taphone-outage':'yw-taphone.js',
+  'life-outage':'os/lifefile.js?v=20261217soul','phone-outage':'os/ta-phone.js','clock-outage':'os/clock3d.js',
+  'agent-outage':'os/phone-agent.js','ring-outage':'yw-ring.js','taphone-outage':'yw-taphone.js','soul-outage':'yw-living-soul.js',
   'connect-outage':'os/connect.js?v=20261216-mobile1','identity-outage':'os/identity.js?v=20261208a',
   'notes-outage':'os/notes-merge.js','album-outage':'os/album-store.js',
   'world-outage':'os/context-menu.js','settings-outage':'os/skin/Settings.css',
@@ -244,7 +244,7 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     assert.ok(bundle.includes('os/album-store.js') && bundle.includes('os/mood-store.js'));
     assert.ok(REOPEN.includes(scope+'os/todo-core.js'));
     const controls=[settings,'os/Percept.html','os/Proactive.html','os/Device.html'];
-    for(const asset of [...controls,'yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js','yw-taphone.js','os/dream-store.js',
+    for(const asset of [...controls,'yw-living-soul.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js','yw-taphone.js','os/dream-store.js',
       'os/link-api.js','os/link-guests.js','os/mcp-vault.js','os/mcp.js','os/ocr.js','yw-percept-collect.js','yw-device-android.js','yw-device-ios.js',
       'yw-device-iphone.js','yw-device-web.js','os/island.js','os/call-pill.js']){
       assert.ok(REOPEN.includes(scope+asset),asset);
