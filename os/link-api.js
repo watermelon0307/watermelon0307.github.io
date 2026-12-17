@@ -29,24 +29,50 @@
 
   // ---------- 呼叫函式 ----------
   const account = () => session()?.id || '';
-  let bound = account();
+  let bound = account(), generation = 0, welcome = 0;
+  const subscriptions = new Set();
+  function track(unsubscribe) {
+    const stop = () => {
+      if (subscriptions.delete(stop)) unsubscribe();
+    };
+    subscriptions.add(stop);
+    return stop;
+  }
+  // Keep the sign-in generation as well as the account ID. Logging out
+  // and returning to the same account must retire every old continuation.
+  function bind(owner) {
+    generation++;
+    bound = owner;
+    ME = null; readyP = null; readyAt = 0;
+    received.clear();
+    // Include pending provider calls, room cursors and list timers.
+    for (const stop of [...subscriptions]) {
+      try { stop(); } catch { /* A provider may already have shut down. */ }
+    }
+  }
+  function stale() { return err('AUTH', '帳號已變更，請重新開啟聊天'); }
+  function signedOut() { return { state: 'signedOut', msg: stale().message }; }
   function rpc(name, args) {
     const owner = account();
-    if (bound && bound !== owner) return Promise.reject(err('AUTH', '帳號已變更，請重新開啟聊天'));
-    bound = owner;
+    if (bound && bound !== owner) return Promise.reject(stale());
+    if (!bound && owner) bind(owner);
+    const revision = generation, current = () => generation === revision && account() === owner;
     var c = cfg();
     if (!c.url) return Promise.reject(err('MISSING', '這個版本沒有接上雲端，聯機功能用不了'));
     return token().then(function (tok) {
-      if (!tok || account() !== owner) throw err('AUTH', '要先登入 WARMTH 雲端帳號');
+      if (!tok || !current()) throw err('AUTH', '要先登入 WARMTH 雲端帳號');
       var h = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }; if (c.key) h.apikey = c.key;
       return fetch(c.url + '/rest/v1/rpc/warmth_link_' + name, { method: 'POST', headers: h, body: JSON.stringify(args || {}), signal: window.AbortSignal?.timeout?.(30000) }).then(function (r) {
         return r.text().then(function (s) {
           var j = null; try { j = s ? JSON.parse(s) : null; } catch (e) { j = null; }
-          if (account() !== owner) throw err('AUTH','帳號已變更');
+          if (!current()) throw stale();
           if (r.ok) return j;
           var raw = String((j && (j.message || j.msg || j.error_description || j.error)) || ''), m = /^(LINK_[A-Z_]+)\s*:?\s*([\s\S]*)$/.exec(raw);
           if (m) throw err(m[1], m[2] || m[1]);
           var pg = String((j && j.code) || '');
+          // Only an explicit PostgREST "function missing" permits using
+          // the older send API. Never retry a network or permission failure.
+          if (name === 'send_turn' && r.status === 404 && pg === 'PGRST202') throw err('TURN_MISSING', '尚未提供回合確認');
           if (r.status === 404 || pg === 'PGRST202' || pg === '42883' || /could not find the function|does not exist/i.test(raw)) throw err('MISSING', '聯機功能還沒開通');
           if (r.status === 401 || r.status === 403 || pg === 'PGRST301' || /jwt/i.test(raw)) throw err('AUTH', '登入過期了，請重新登入');
           if (r.status === 413 || /too large|payload/i.test(raw)) throw err('LINK_TOO_BIG', '內容太大了，傳不上去');
@@ -77,20 +103,31 @@
     }, function () { return base; });
   }
   function ready(force) {
+    const owner = account();
+    if (bound && bound !== owner) return Promise.resolve(signedOut());
+    if (!bound && owner) bind(owner);
     if (readyP && !force && Date.now() - readyAt < 4000) return readyP;
+    const revision = generation, attempt = ++welcome;
+    const current = () => attempt === welcome && generation === revision && owner === account();
     readyAt = Date.now();
     var c = cfg(), Y = yid();
     if (!c.url) { ME = null; return (readyP = Promise.resolve({ state: 'notDeployed', msg: '這個版本沒有接上雲端，聯機功能用不了。' })); }
     readyP = token().then(function (tok) {
-      if (!tok) {
+      if (!current()) return signedOut();
+      if (!tok || !owner) {
         ME = null;
         var demo = !!session() && Y && Y.mode && Y.mode !== 'supabase';
         return { state: 'signedOut', msg: demo ? '現在用的是只存在這台裝置的帳號，沒有雲端身分。用 WARMTH 雲端帳號登入後就能聯機。' : '登入 WARMTH 帳號之後，才能用好友碼加朋友、一起聊天。' };
       }
       var p = ME ? Promise.resolve({ nick: null, avatar: null }) : localProfile();
-      return p.then(function (lp) { return rpc('hello', { p_nick: lp.nick || null, p_avatar: lp.avatar || null }); }).then(function (me) {
+      return p.then(function (lp) {
+        if (!current()) throw stale();
+        return rpc('hello', { p_nick: lp.nick || null, p_avatar: lp.avatar || null });
+      }).then(function (me) {
+        if (!current()) return signedOut();
         ME = me; return { state: 'ok', me: me, msg: '' };
       }, function (e) {
+        if (!current()) return signedOut();
         ME = null;
         if (e.code === 'MISSING') return { state: 'notDeployed', msg: '聯機功能還沒開通：伺服器那邊還沒準備好。等開通之後，這裡就能用好友碼加朋友。' };
         if (e.code === 'AUTH' || e.code === 'LINK_AUTH') return { state: 'signedOut', msg: '登入過期了，請重新登入 WARMTH 帳號。' };
@@ -158,18 +195,23 @@
   function listen(cb) {
     let stopped = false, off;
     const owner = account();
-    const call = topic => { if (!stopped && owner === account()) cb(topic); };
-    Promise.resolve(yid()?.provider?.()).then(p => p?.watchFriends?.(call)).then(fn => {
-      off = fn;
-      if (stopped) off?.();
-      if (!fn) call('fallback');
-    }).catch(() => call('fallback'));
-    function stop() {
+    if (!bound && owner) bind(owner);
+    const revision = generation;
+    const current = () => !stopped && revision === generation && !!owner && owner === bound && owner === account();
+    const call = topic => { if (current()) cb(topic); };
+    const stop = track(() => {
       stopped = true;
-      off?.();
       window.removeEventListener('pagehide',stop);
       window.removeEventListener('online',sync);
-    }
+      try { off?.(); } catch { /* native bridge closed */ }
+    });
+    Promise.resolve().then(() => current() && yid()?.provider?.()).then(p => {
+      if (current()) return p?.watchFriends?.(call);
+    }).then(fn => {
+      if (!current()) { stop(); fn?.(); return; }
+      off = fn;
+      if (!fn) call('fallback');
+    }).catch(() => call('fallback'));
     function sync() { call('sync'); }
     window.addEventListener('online',sync);
     window.addEventListener('pagehide',stop);
@@ -191,7 +233,10 @@
     if (!batch.length) return;
     for (const id of batch) received.add(id);
     if (received.size>1500) for (const id of [...received].slice(0,500)) received.delete(id);
-    rpc('delivered',{p_ids:batch}).catch(()=>{for (const id of batch) received.delete(id);});
+    const revision = generation;
+    rpc('delivered',{p_ids:batch}).catch(()=>{
+      if (revision === generation) for (const id of batch) received.delete(id);
+    });
   }
   /** 盯著一個聊天室：有新訊息叫 onMessages(list, info)；群資料變了叫 onRev(rev)；不在裡面了叫 onGone(e)。回傳 { stop, poke, now, after } */
   function watchRoom(room, opt) {
@@ -230,16 +275,23 @@
       }, function (e) {
         busy = false;
         if (stopped) return;
-        if (e.code === 'LINK_FORBIDDEN') { off(); stopped = true; if (opt.onGone) opt.onGone(e); return; }
+        if (e.code === 'LINK_FORBIDDEN') { stop(); if (opt.onGone) opt.onGone(e); return; }
         fails = Math.min(4, fails + 1); if (opt.onError) opt.onError(e);
         plan(next());
       });
     }
     function wake() { if (!stopped && !hidden()) { clearTimeout(timer); tick(); } }
     document.addEventListener('visibilitychange', wake); document.addEventListener('wos:uncovered', wake); document.addEventListener('wos:shown', wake);
+    const stop = track(() => {
+      stopped = true;
+      off(); clearTimeout(timer);
+      document.removeEventListener('visibilitychange', wake);
+      document.removeEventListener('wos:uncovered', wake);
+      document.removeEventListener('wos:shown', wake);
+    });
     plan(opt.first == null ? FAST : opt.first);
     return {
-      stop: function () { stopped = true; off(); clearTimeout(timer); document.removeEventListener('visibilitychange', wake); document.removeEventListener('wos:uncovered', wake); document.removeEventListener('wos:shown', wake); },
+      stop,
       poke: function () { last = Date.now(); },                       // 使用者有動作：回到 3 秒一次
       now: function () { last = Date.now(); if (!busy) { clearTimeout(timer); tick(); } },   // 馬上問一次（剛送出訊息之後）
       bump: function (id) { if (id > after) after = id; },            // 自己送出的那一則不用再拿
@@ -263,13 +315,21 @@
         badgeSave(r[0].rooms, r[1].incoming);
         acknowledge((r[0].rooms||[]).filter(r=>r.kind==='direct' && r.unread && r.last && !r.last.mine && r.last.kind!=='system').map(r=>r.last.id));
         try { cb({ rooms: r[0].rooms || [], requests: r[1] || { incoming: [], outgoing: [] } }); } catch (x) { try { console.warn('[link] 更新列表時出錯', x && x.message); } catch (y) { /* 略過 */ } }
-        timer = setTimeout(tick, again ? 100 : LIST_MS); again=false;
-      }, function (e) { busy = false; if (stopped) return; if (onError) onError(e); timer = setTimeout(tick, LIST_MS); });
+        if (!stopped) timer = setTimeout(tick, again ? 100 : LIST_MS);
+        again=false;
+      }, function (e) { busy = false; if (stopped) return; if (onError) onError(e); if (!stopped) timer = setTimeout(tick, LIST_MS); });
     }
     function wake() { if (!stopped && !hidden() && !busy) { clearTimeout(timer); tick(); } else if (busy) again = true; }
     document.addEventListener('visibilitychange', wake); document.addEventListener('wos:uncovered', wake); document.addEventListener('wos:shown', wake);
+    const stop = track(() => {
+      stopped = true;
+      off(); clearTimeout(timer);
+      document.removeEventListener('visibilitychange', wake);
+      document.removeEventListener('wos:uncovered', wake);
+      document.removeEventListener('wos:shown', wake);
+    });
     tick();
-    return { stop: function () { stopped = true; off(); clearTimeout(timer); document.removeEventListener('visibilitychange', wake); document.removeEventListener('wos:uncovered', wake); document.removeEventListener('wos:shown', wake); }, now: wake };
+    return { stop, now: wake };
   }
 
   // ---------- 入口的小紅點（聊天首頁的「聯機好友」那一列用） ----------
@@ -291,13 +351,31 @@
   function cid() { return window.crypto?.randomUUID?.() || 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   var A = function (name, map) { return function () { var a = arguments; return rpc(name, map ? map.apply(null, a) : {}); }; };
 
+  // An embedded room uses the top-level identity. Retire its readers
+  // when the host signs out, even if the frame is parked in the OS.
+  const retire = () => bind(bound);
+  const hostDocument = TOP.document;
+  const checkOwner = () => { if (bound && bound !== account()) retire(); };
+  const attach = () => {
+    hostDocument?.addEventListener?.('yowen:logout', retire);
+    hostDocument?.addEventListener?.('yowen:authenticated', checkOwner);
+  };
+  attach();
+  if (TOP !== window) {
+    window.addEventListener('pagehide', () => {
+      hostDocument?.removeEventListener?.('yowen:logout', retire);
+      hostDocument?.removeEventListener?.('yowen:authenticated', checkOwner);
+    });
+    window.addEventListener('pageshow', attach);
+  }
   window.WarmthLink = {
     // Only the main inbox can be re-used across logins. A room frame stays bound to its original account.
     bindInbox() {
-      if (bound !== account()) { bound=account(); ME=null; readyP=null; received.clear(); }
+      const user = account();
+      if (bound !== user) bind(user);
     },
     ready: ready,
-    me: function () { return ME; },
+    me: function () { return bound === account() ? ME : null; },
     session: session, protectedMode, protect,
     rpc: rpc,
     okImg: okImg, compress: compress, avatarFrom: avatarFrom, stickerFrom: stickerFrom, clientId: cid,
@@ -330,6 +408,10 @@
     guestSet: A('guest_set', function (id, name, avatar, key) { return { p_room: id, p_name: name, p_avatar: avatar || null, p_key: key || '' }; }),
     guestRemove: A('guest_remove', function (id, owner) { return { p_room: id, p_owner: owner || null }; }),
     // 訊息
+    sendTurn: A('send_turn', function (id, key, body, epoch, origin, trigger, seen, clientId) {
+      return { p_room: id, p_key: key, p_body: body, p_epoch: epoch, p_origin: origin,
+        p_trigger: trigger, p_seen: seen, p_client_id: clientId };
+    }),
     send: A('send', function (id, kind, body, meta, clientId) { return { p_room: id, p_kind: kind, p_body: body || '', p_meta: meta || {}, p_client_id: clientId || cid() }; }),
     messages: A('messages', function (id, o) { o = o || {}; return { p_room: id, p_after: o.after == null ? null : o.after, p_before: o.before == null ? null : o.before, p_limit: o.limit || 50 }; }),
     read: A('read', function (id, upto) { return { p_room: id, p_upto: upto == null ? null : upto }; }),
