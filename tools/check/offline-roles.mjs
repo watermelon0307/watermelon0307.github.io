@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises';
 
 const files=[
   'yw-taphone.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js',
-  'os/LifeFile.html','os/lifefile.css?v=20261217a','os/lifefile.js?v=20261217a','os/skin/LifeFile.css',
+  'os/LifeFile.html','os/lifefile.css?v=20261217b','os/lifefile.js?v=20261217b','os/skin/LifeFile.css',
   'os/TaPhone.html','os/ta-phone.css','os/ta-phone.js','os/skin/TaPhone.css',
   'os/Clock.dc.html','os/skin/Clock.css','os/clock3d.js','os/slash.js','os/demo-chars.js',
   'os/Dream.html','os/dream.css?v=20261217a','os/dream-store.js?v=20261217a','os/dream.js?v=20261217a',
