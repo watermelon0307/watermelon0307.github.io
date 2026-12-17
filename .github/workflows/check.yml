@@ -55,6 +55,8 @@ jobs:
         run: node tools/char-test/romance-age.test.mjs
       - name: 角色生命檔案：人生時間軸來回不重複、只讀的生命檔案、誰寫的標記、成長紀錄、重置關係
         run: node tools/lifefile-test/life-api.test.mjs
+      - name: 共用的行事曆：GET /api/life/calendar 的來源標示、日期範圍、只讀、身分與分頁，.ics 就是它的那一段
+        run: node tools/check/life-calendar.test.mjs
       - name: 感知（她的生活有動靜才叫醒 TA）：判斷層與叫醒工作
         run: |
           node tools/percept-test/percept.test.mjs
@@ -146,6 +148,7 @@ jobs:
           node tools/perf-test/prewarm.e2e.mjs
           node tools/perf-test/monitor.e2e.mjs
           node tools/perf-test/home-widgets.e2e.mjs
+          node tools/check/life-calendar.e2e.mjs
           node tools/perf-test/home-clock.e2e.mjs
           node tools/perf-test/mood.e2e.mjs
           node tools/perf-test/state-history.e2e.mjs

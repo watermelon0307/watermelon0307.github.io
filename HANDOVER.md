@@ -537,6 +537,25 @@ PRD 自己也寫了「功能列入清單不代表已實作」「部分尚未定�
 - **測試**：`PLAYWRIGHT_MODULE=… node tools/voice-music-test/voice-music.e2e.mjs`（整支 103 項，加進 `.github/workflows/check.yml`；只跑一起聽：`VM_ONLY=listen`）。新加三段：沒有模型（房間說話、點歌、放歌、投票、TA 點歌都沒有任何 TA 的話、畫面上沒有任何以前的固定句、「去設定 AI」真的打開 AI 設定、你點歌送的是 `mode:'pick'`、沒有任何模型呼叫）；假模型（開房、回覆、點歌、推薦、投票、換歌後每一句都標「AI 生成」，推薦附「加入佇列」，失敗顯示「TA 暫時無法回應」＋「再試一次」且按了會重送，結束後計時與提示清空）；設計稿模式（示範台詞都標「範例」）。截圖（390×844、820×1180：沒有模型、有模型、失敗，另有格子樣式、房間泡泡、播放器泡泡、示範）存到 `VM_SHOTS=資料夾`。
 - **遷移**：沒有（沒有資料表、沒有新的 localStorage 鍵）。**回滾**：還原這個提交即可；舊程式不送 `check`／`pick`，後端多的兩種 mode 不會被用到。
 
+## 7y. 共用的行事曆 GET /api/life/calendar，訂閱的 .ics 就是它的一段（2026-12-17）
+
+- **一支回答「某天有哪些事」的 API**（`index.app.js` 的 `ywLifeCalendar`／`ywLifeCalRoute`，路由在 `/api/life/plans` 旁邊）：`GET /api/life/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD&char=<角色>&src=<來源,…>&open=1&limit=&after=`。給 TA 的手機以外的地方用（設定›待辦與行程、工作空間、社團活動、生命檔案的計畫），還沒有畫面接它。
+  - 日期是這台裝置的日期、含兩端；預設今天起 7 天；最多 366 天（多了回 400）；格式錯 400、找不到角色 404；`yw-taphone.js` 沒載入回 503（不給少東西的行事曆）。
+  - 每一筆 `{id, src, gen, label, title, note, at, end, allDay, date, time, who, whoName, char, charName, editable, done, state, ref, local?}`；照 `at`、同一刻照 `id` 排。分頁：`limit` 預設 200、最多 500，`next`＝下一頁的 `after`；`total`、`counts`（每種來源幾筆）是整段的。
+  - **來源 `src`**（真的出處）：`todo` 有到期日的待辦（`ref.todo`，`ref.by`＝誰加的，TA 加的 `char` 是那位）｜`plan` 你的計畫，照 once／daily／weekdays／weekly 展開（跟 TA 的手機同一套 `YWTaPhone.planDays`，建立前的日子不算，`ref.plan`）｜`reminder` TA 答應的提醒（jobs，還沒到／送出了／沒送出，標題用 TA 的手機同一套 `remindTitle`／`remindSub`；寫給模型看的 reason 不給）｜`date` 約好的約會（jobs `date_start`，地點找不到不列；約會前那一則提醒不重複）｜`schedule` TA 已經排好的行程｜`birthday` 你的（個人資料）和 TA 的（角色設定）生日｜`anniversary` 角色設定裡你們的紀念日｜`event` ANGEL 公共事件（掛勾 `ywLifeCalAngel`：`an_events` 現在沒有 `starts_at`，永遠是空的；之後追加遷移加上這欄就會自動排進來，不用改別處）。
+  - **標示 `gen`／`label`**：`ai`「AI 生成」（AI 排的行程、ANGEL 世界事件）｜`data`「依資料整理」（待辦、計畫、提醒、約會、你的生日；TA 幫你加的待辦也是，畫面可以用 `ref.by` 說「TA 幫你加的」）｜`author`「作者設定」（角色設定裡的生日、紀念日）。
+  - **行程只讀**：跟主畫面 `?peek=1` 一樣只讀 `daily` 已經排好的日子，不走 `Wo`、不叫模型、不寫 `daily`；關係門檻跟 `/schedule` 一樣，但用 `bg(…, false)` 只算不存（`/schedule` 的 `ba` 會補存關係那一列，這裡不會）。還沒到門檻、或那天是沒接上 AI 時的範本（TA 的手機同一套 `ywTpSchedSrc`），都不列，只在 `notes` 說原因（`why: gate`／`template`）。TA 的內心話 `inner` 不給。NPC 只有直接 `char=` 問才算。
+  - **時區**：TA 有自己的時區時，行程照 TA 那邊的日期時間換成真的時間點（`ywLifeCalWall`，夏令時間也對），再照你的日期篩；`local` 留 TA 那邊的日期、時間、時區。整天的事 `allDay`，`at`＝那天 00:00、`end`＝隔天 00:00、`time` 是空的。
+  - **身分**：`char=` 只給 `char` 是那位的（你自己的待辦、你的生日、別的角色的提醒和行程都不給）。資料庫本來就依身分分開，這支沒有快取。
+  - `open=1`：做完的不要；待辦以外、已經過去的不要（過期沒做的待辦照列）。
+- **訂閱的行事曆 `/api/calendar.ics?k=`** 改讀它（`ywLifeCalIcs`；舊的 `ZvA` 留著名字、直接轉過去）：就是 `GET /api/life/calendar?from=今天-14天&to=今天+60天&src=todo,reminder,plan&open=1`（`ywLifeCalIcsQuery`，.ics 裡 `X-YUWEN-SOURCE` 寫著這一段）。UID 沿用舊寫法（待辦 id、提醒 job id、`計畫id-時間`），已經訂閱的手機不會整批重建；整天的寫 `VALUE=DATE`；超過 3000 筆寫 `X-YUWEN-TRUNCATED`。
+  跟以前不一樣的地方：計畫放 60 天（以前 14 天）；待辦只放前 14 天到後 60 天到期的（以前不限）；那天打過卡的計畫不再跳提醒；提醒的標題換成 TA 的手機的說法（「沈硯會傳訊息提醒你：喝水」），描述不再放寫給模型的提示句。TA 的行程、生日、約會不放進你的手機行事曆。
+- **順手修的**：`Cq()`（訂閱網址的鑰匙）用 `toString("base64url")`，瀏覽器裡的 Buffer 不認得，所以 App 裡 `GET /api/todos` 和 `/api/calendar.ics` 一直是 500；改成 base64 再換字元（格式一樣，已經存的鑰匙照用）。
+- `yw-taphone.js`：`remindTitle(p, status, who)` 多一個可省略的 `who`（沒給照舊是「TA 」），並把 `ymdOk`、`remindTitle`、`remindSub` 放進 `YWTaPhone`；TA 的手機行為不變。
+- 測試：`node tools/check/life-calendar.test.mjs`（117 項，node:sqlite＋從 `index.app.js` 照名字切出來：每種來源和標示、範圍含兩端、跨時區的行程、整天、空的範圍、錯的參數、讀了不寫任何一列也不叫模型、`char=` 不混別人、`open=1`、分頁一年 3285 筆不漏不重複、ANGEL 掛勾、.ics 每一筆＝API 那一段且舊匯出的 UID 都還在）；`PLAYWRIGHT_MODULE=… node tools/check/life-calendar.e2e.mjs`（真的 App：路由、`/api/todos` 不再 500、.ics＝它寫的那一段、不寫行程）。都加進 `.github/workflows/check.yml`。
+- 遷移：沒有改資料表、沒有新的設定鍵。回滾：還原這次提交即可（.ics 回到舊的匯出；`Cq` 退回後 App 裡 `/api/todos` 又會 500）。
+- 已知限制：還沒有畫面讀它；已經去過的約會、一起聽、日記、情侶空間的日子只在 TA 的手機行事曆；本機後端在瀏覽器裡，手機的行事曆 App 連不到 `.ics` 網址（伺服器版才連得到）。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.mood.v1`（心情日曆你自己的心情；`.bak` 是讀不懂時整份另存的舊資料；os/mood-store.js）、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）
