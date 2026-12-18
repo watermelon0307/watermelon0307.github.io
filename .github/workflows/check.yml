@@ -82,6 +82,8 @@ jobs:
           node tools/check/recall-scope.test.mjs
           node tools/check/group-memory.test.mjs
           node tools/check/group-turns.test.mjs
+          node tools/link-test/inbox-session.test.mjs
+          for test in tools/link-test/guest-*.test.mjs; do node "$test"; done
           node tools/chat-more-test/recall.test.mjs
           node tools/relay-test/parallel-chat.test.mjs
           node tools/relay-test/paid-route.test.mjs
@@ -180,6 +182,8 @@ jobs:
           node tools/perf-test/album-index.e2e.mjs
           ALBUM_LINK=1 node tools/perf-test/album-privacy.e2e.mjs
           PERF_ONLY=stream PERF_CPU=1 node tools/perf-test/perf.mjs
+          PERF_ONLY=group node tools/perf-test/perf.mjs
+          node tools/link-test/guest-reply.e2e.mjs
           PERF_ONLY=angel node tools/perf-test/perf.mjs
           node tools/perf-test/angel-live.e2e.mjs
           node tools/perf-test/angel-fm.e2e.mjs

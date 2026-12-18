@@ -64,3 +64,41 @@ for(const [key,r] of Object.entries(cases)){
   assert.equal(r.timers,0,key+' pending wake');
 }
 console.log('✓ 切換帳號、同帳號重登、延後訂閱、手動結束與成員退出都停止輪詢並單次退訂');
+
+// Cancelling the old Realtime safety timer is important even if no new
+// signal arrives after a disconnect. A network 'online' event alone
+// must not be mistaken for a working socket.
+{
+  const x=await environment(),L=x.win.WarmthLink;
+  const watcher=L.watchRoom('books',{first:1000});
+  await x.advance(0);
+  const topic=x.topics[0],reads=()=>x.requests.filter(k=>k==='messages').length;
+  topic('sync');await x.advance(60);
+  assert.equal(reads(),1);
+  await x.advance(200);
+  topic('fallback');await x.advance(60);
+  assert.equal(reads(),2,'do not wait 16 seconds after falling back');
+  for(let i=0;i<10;i++)topic('fallback');
+  await x.advance(100);assert.equal(reads(),2);
+  x.win.dispatchEvent(new Event('online'));await x.advance(60);
+  assert.equal(reads(),3);
+  await x.advance(3000);
+  assert.equal(reads(),4,'online does not mean realtime subscribed');
+  for(let i=0;i<4;i++){topic('room');await x.advance(18);}
+  assert.equal(reads(),5,'bursts must not postpone the first read');
+  watcher.stop();
+}
+{
+  const x=await environment(),hold=deferred(),refresh=x.reply;
+  let reads=0;
+  x.reply=async name=>name==='messages'&&++reads===1?hold.promise:refresh(name);
+  const room=x.win.WarmthLink.watchRoom('books',{first:10});
+  await x.advance(40);
+  for(let i=0;i<8;i++)room.now();
+  assert.equal(reads,1);
+  hold.resolve(response({messages:[],rev:1}));
+  await x.advance(100);
+  assert.equal(reads,2,'one follow-up if a visible room wakes a busy reader');
+  room.stop();
+}
+console.log('✓ 即時連線中斷立即補抓，恢復網路後維持輪詢，密集通知及重疊查詢只排一次');

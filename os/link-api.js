@@ -212,7 +212,7 @@
       off = fn;
       if (!fn) call('fallback');
     }).catch(() => call('fallback'));
-    function sync() { call('sync'); }
+    function sync() { if (current()) cb('sync', true); }
     window.addEventListener('online',sync);
     window.addEventListener('pagehide',stop);
     return stop;
@@ -242,17 +242,26 @@
   function watchRoom(room, opt) {
     opt = opt || {};
     var after = opt.after || 0, rev = opt.rev || 0, seen = -1, delivered = -1, cleared = opt.cleared||0, stopped = false, timer = 0, busy = false, last = Date.now(), fails = 0;
-    let again = false, live = false;
-    const off = listen(topic => {
-      if (topic === 'fallback') { live = false; return; }
-      live = true;
+    let again = false, live = false, due = Infinity;
+    const off = listen((topic, networkOnly) => {
+      if (topic === 'fallback') {
+        if (!live) return;
+        live = false;   // 接手已排到 16 秒後的保底檢查，立即回到輪詢。
+      } else if (!networkOnly) live = true;
       if (topic === 'typing') { if (!hidden()) opt.onTyping?.(); return; }
       if (topic === 'activity') return;
-      if (busy) again = true; else plan(55);
+      if (busy) again = true; else plan(55,true);
     });
-    function plan(ms) { clearTimeout(timer); if (!stopped) timer = setTimeout(tick, ms); }
+    function plan(ms, earlier) {
+      const at = Date.now() + ms;
+      if (stopped || (earlier && due <= at)) return;
+      clearTimeout(timer);
+      due = at;
+      timer = setTimeout(tick, ms);
+    }
     function next() { return fails ? Math.min(30000, FAST * Math.pow(2, fails)) : (Date.now() - last > IDLE_MS ? SLOW : FAST); }
     function tick() {
+      due = Infinity;
       if (stopped) return;
       if (hidden() || busy) { plan(FAST); return; }
       busy = true;
@@ -293,7 +302,7 @@
     return {
       stop,
       poke: function () { last = Date.now(); },                       // 使用者有動作：回到 3 秒一次
-      now: function () { last = Date.now(); if (!busy) { clearTimeout(timer); tick(); } },   // 馬上問一次（剛送出訊息之後）
+      now: function () { last = Date.now(); if (busy) again = true; else { clearTimeout(timer); tick(); } },   // 馬上問一次（剛送出訊息之後）
       bump: function (id) { if (id > after) after = id; },            // 自己送出的那一則不用再拿
       after: function () { return after; }
     };

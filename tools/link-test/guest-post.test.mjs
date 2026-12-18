@@ -39,10 +39,11 @@ for(const key of ['new','lost','denied','inactive','missing','missingThenRecall'
     if(key==='stale')return null;
     return {kind:'bot',sender:'member-A',id:12,cid,body,recalled:key==='recalled',meta:{key:'mine'}};
   };
-  if(key==='flagOff'){x.config({every:true});x.message();await x.advance(670);x.consent=false;x.watch.onRev(2);}
+  if(key==='flagOff'){x.config({every:true,groupRole:{wpm:60}});x.message();await x.advance(230);x.consent=false;x.watch.onRev(2);}
   else if(key==='bound'||key==='swap'){
+    x.config({groupRole:{wpm:60}});
     x.win.WarmthGuests.nudge('books',{kind:'text',sender:'friend',id:11,body:'小樺，一起去嗎？'});
-    await x.advance(650);
+    await x.advance(230);
     if(key==='swap')x.config({key:'other'});
   }else x.message();
   await x.advance(16000);

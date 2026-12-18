@@ -116,7 +116,10 @@ async function backendFetch(url, init = {}) {
     let body = {}; try { body = JSON.parse(init.body || '{}'); } catch (e) { body = {}; }
     const msgs = body.messages || [], sys = msgs.filter((m) => m.role === 'system').map((m) => m.content).join('\n'), user = msgs.filter((m) => m.role !== 'system').map((m) => m.content).join('\n');
     const name = (/你是 AI 角色「([^」]+)」/.exec(sys) || [])[1] || '?', n = OFF.n[name] = (OFF.n[name] || 0) + 1, text = name + '代說第' + n + '句';
-    OFF.calls.push({ name, sys, user, text, model: body.model, t: Date.now() });
+    const call={name,sys,user,text,model:body.model,t:Date.now()};
+    OFF.calls.push(call);
+    if(OFF.hold) await OFF.hold;
+    call.ready=Date.now();
     return jsonRes({ id: 'x', object: 'chat.completion', model: body.model, choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } });
   }
   return new Response('?', { status: 599 });
@@ -331,10 +334,13 @@ async function run() {
   await hide(A, true);
   ok(!!(await until(() => { const c = card(UID.a); return c && !c.alive; }, 8000)), '小禾的 App 一放到背景就報「不在」', card(UID.a));
   base = lastId(); off0 = OFF.calls.length; t0 = Date.now();
+  let release;
+  OFF.hold=new Promise(resolve=>{release=resolve;});
   await say(fc, '阿澈 晚上要不要一起看星星？');
   const trig = await until(() => rows().find((m) => m.id > base && m.kind === 'text'), 6000);
   ok(!!(await until(async () => /阿澈 正在輸入…/.test(await head(fc)), 8000, 100)), '代說的時候，小魚的標題下面顯示「阿澈 正在輸入…」', await head(fc));
   await C.p.screenshot({ path: join(SHOTS, '03-away-typing.png') });
+  OFF.hold=null;release();
   const a1 = await until(() => botsAfter(base)[0], 40000, 200);
   ok(a1 && a1.name === '阿澈' && a1.body === '阿澈代說第1句' && isAway(a1), '阿澈照樣回話：官方模型代說，記在阿澈名下', a1);
   ok(a1 && trig && a1.cid.startsWith('away:' + trig.id + ':'), '代說的那一則標著是回哪一句（client_id away:觸發的那則:看到哪一則）', a1 && a1.cid);
@@ -343,7 +349,8 @@ async function run() {
   const oc = OFF.calls.slice(off0)[0];
   ok(oc && oc.sys.indexOf(PERSONA.a) >= 0 && /小禾現在不在/.test(oc.sys) && /一律全年齡/.test(oc.sys), '官方模型照阿澈的角色卡說話，知道小禾現在不在，內容一律全年齡', oc && oc.sys.slice(0, 260));
   ok(oc && /小魚：阿澈 晚上要不要一起看星星？/.test(oc.user) && /阿澈（你自己）：阿澈的第\d+句話。/.test(oc.user), '看得到聊天室最近的對話（包括阿澈剛剛由小禾的裝置說的話）', oc && oc.user.slice(0, 300));
-  ok(a1 && oc && a1.t - oc.t >= 750 * 7 - 400, '代說也照真人打字的速度（7 個字，一個字 0.75～1.2 秒）', a1 && oc && ((a1.t - oc.t) / 1000).toFixed(1) + ' 秒');
+  ok(a1&&oc&&a1.t>=oc.ready&&a1.t-oc.ready<2800,'代說等模型完成後直接核對並貼出，沒有額外逐字延遲',a1&&oc&&[a1.t-oc.ready]);
+  ok(oc&&oc.sys.includes('「小禾」是你的邀請人')&&oc.user.includes('回應小魚（其他成員）'),'代答分清角色主人和提問的其他真人');
   ok(!!(await until(() => fc.evaluate((t) => [...document.querySelectorAll('#lk-msgs .lk-msg.bot')].some((n) => n.innerText.indexOf(t) >= 0), '阿澈代說第1句'), 6000)), '小魚的聊天室馬上看到代說的那句');
   ok(!!(await until(async () => !/阿澈 正在輸入/.test(await head(fc)), 4000)), '貼出來之後就不顯示「正在輸入」了', await head(fc));
   await C.p.screenshot({ path: join(SHOTS, '04-away-reply.png') });
