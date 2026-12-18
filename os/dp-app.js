@@ -254,6 +254,11 @@
       var s = sheet((o.text ? '<p class="dp-p">' + esc(o.text) + '</p>' : '') + (o.area ? '<textarea class="dp-in" rows="5" maxlength="' + (o.max || 2000) + '" placeholder="' + esc(o.ph || '') + '">' + esc(o.value || '') + '</textarea>' : '<input class="dp-in" maxlength="' + (o.max || 40) + '" placeholder="' + esc(o.ph || '') + '" value="' + esc(o.value || '') + '">') +
         '<div class="dp-row end"><button type="button" class="dp-btn ghost" data-a="no">取消</button><button type="button" class="dp-btn pri" data-a="yes">' + esc(o.ok || '好') + '</button></div>', { title: title, onClose: function () { res(null); } });
       var inp = $('.dp-in', s.el); setTimeout(function () { try { inp.focus(); } catch (e) { /* 略過 */ } }, 60);
+      // 單行輸入按 Enter 就送出（輸入法還在選字時的 Enter 不算）
+      if (!o.area) inp.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+        e.preventDefault(); var ok = $('[data-a=yes]', s.el); if (ok) ok.click();
+      });
       s.el.addEventListener('click', function (e) {
         var b = e.target.closest('[data-a]'); if (!b) return;
         if (b.dataset.a === 'yes') { var v = inp.value; sheetClose = null; closeSheet(true); res(v); }
