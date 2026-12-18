@@ -98,11 +98,18 @@ export async function verify(page,build,data,restart){
     assert.equal(await fr.evaluate(()=>document.querySelector('#person iframe').contentWindow.YWAvatarStage.state.emotion),'think');
   };
   await rendered(t);
+  // Other offline applications also create scripts. Reopen the specific
+  // rehearsal we started, independent of shelf order and other test data.
+  const selected=await t.evaluate(async()=>{
+    const {items}=await WOS.api('/api/core/stage?q='+encodeURIComponent('車站'));
+    return items.filter(x=>x.title==='車站').map(x=>x.id);
+  });
+  assert.equal(selected.length,1);
   await page.evaluate(()=>window.__yuwenLocal.flush());
   await restart();
   const again=await enter();
   assert.equal(await again.evaluate(()=>navigator.onLine),false);
-  await again.locator('[data-op=open]').click();
+  await again.locator('[data-op=open][data-k="'+selected[0]+'"]').click();
   await again.locator('[data-op=resume]').click();
   await again.getByText('下一站，就是我們的目的地。',{exact:true}).waitFor();
   await rendered(again);
