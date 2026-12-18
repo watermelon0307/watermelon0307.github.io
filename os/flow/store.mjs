@@ -5,7 +5,10 @@ export function account() {
     const user = globalThis.WMCP?.owner
       ? globalThis.WMCP.owner()
       : JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null')?.user?.id || 'guest'
-    check(user, '帳號已切換')
+    check(
+      user && globalThis.YWIdn?.isCurrent?.() !== false && globalThis.WOS?.isCurrentProfile?.() !== false,
+      '帳號已切換',
+    )
     return user
   } catch {
     throw Error('目前帳號資料無效，請重新登入')
@@ -13,6 +16,7 @@ export function account() {
 }
 export async function browserStore() {
   const user = account(),
+    identity = globalThis.YWIdn?.scope,
     scope = 'warmth.flow.v1.' + user
   const db = await new Promise((yes, no) => {
     const req = indexedDB.open(scope, 2)
@@ -27,8 +31,11 @@ export async function browserStore() {
     req.onblocked = () => no(Error('其他視窗正在使用舊資料庫'))
   })
   db.onversionchange = () => db.close()
+  function ensureOwner() {
+    check(user === account() && identity === globalThis.YWIdn?.scope, '帳號已變更，請重新載入')
+  }
   function operation(table, key, fn) {
-    check(user === account(), '帳號已變更，請重新載入')
+    ensureOwner()
     return new Promise((ok, no) => {
       const tx = db.transaction(table, fn ? 'readwrite' : 'readonly'),
         store = tx.objectStore(table)
@@ -36,6 +43,7 @@ export async function browserStore() {
       let value
       req.onsuccess = () => {
         try {
+          ensureOwner()
           value = fn ? fn(req.result) : req.result
           if (fn) {
             if (value === undefined) store.delete(key)
@@ -46,19 +54,33 @@ export async function browserStore() {
           no(e)
         }
       }
-      tx.oncomplete = () => ok(value)
+      tx.oncomplete = () => {
+        try {
+          ensureOwner()
+          ok(value)
+        } catch (e) {
+          no(e)
+        }
+      }
       tx.onabort = () => no(tx.error || Error('無法儲存'))
     })
   }
   function query(index, value, limit = 1000) {
-    check(user === account(), '帳號已變更，請重新載入')
+    ensureOwner()
     return new Promise((ok, no) => {
       const rows = [],
         tx = db.transaction('runs'),
         cursor = tx.objectStore('runs').index(index).openCursor(value, 'prev')
       cursor.onsuccess = () => {
         const c = cursor.result
-        if (!c || rows.length === limit) return ok(rows)
+        if (!c || rows.length === limit) {
+          try {
+            ensureOwner()
+            return ok(rows)
+          } catch (e) {
+            return no(e)
+          }
+        }
         const {
           id,
           flow,

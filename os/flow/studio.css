@@ -718,9 +718,11 @@ dialog::backdrop {
   #studio {
     grid-template-columns: 190px minmax(0, 1fr) 245px;
   }
-  .brand small,
-  #saved {
+  .brand small {
     display: none;
+  }
+  #saved {
+    font-size: 11px;
   }
   header {
     gap: 7px;
@@ -734,6 +736,9 @@ dialog::backdrop {
   }
 }
 @media (max-width: 940px) {
+  .brand {
+    display: none;
+  }
   #studio {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'head' 'canvas' 'debug';
@@ -784,9 +789,6 @@ dialog::backdrop {
   header {
     flex-wrap: wrap;
     gap: 5px 9px;
-  }
-  .brand {
-    display: none;
   }
   #back {
     padding: 0;

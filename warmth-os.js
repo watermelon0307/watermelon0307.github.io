@@ -2971,13 +2971,27 @@
           target.url = u.href;
         } else if (target.frame.contentWindow.location.hash !== into) {
           // This is part of the same return, not another Back step.
-          target.frame.contentWindow.location.replace(into);
+          // A relative hash passed from another iframe resolves against the
+          // caller (e.g. Settings), replacing the cached app and losing edits.
+          const dest = new URL(target.frame.contentWindow.location.href);
+          dest.hash = into;
+          target.frame.contentWindow.location.replace(dest.href);
         }
       } catch { /* 略過 */ }
       popTo(idx);
       return true;
     }
-    if (idx === wins.length - 1) { if (into) try { wins[idx].frame.contentWindow.location.hash = into; } catch { /* 略過 */ } return true; }   // 舊頁名轉來的：已經開著就換到那個分頁
+    if (idx === wins.length - 1) {
+      if (into) try {
+        const loc = wins[idx].frame.contentWindow.location;
+        if (loc.hash !== into) {
+          const dest = new URL(loc.href);
+          dest.hash = into;
+          loc.replace(dest.href);   // 修改分頁，不要在外殼的返回歷程中多加一步
+        }
+      } catch { /* 略過 */ }
+      return true;
+    }
     if (opts.mode === "tab" && wins.length > 1) { swapTop(page, new URL(url, OS_BASE).href); return true; }
     push(page, new URL(url, OS_BASE).href, opts.from || null);
     return true;

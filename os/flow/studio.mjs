@@ -104,6 +104,10 @@ function hideConfirmation() {
   if (confirmation || inTasks()) close()
 }
 window.addEventListener('pagehide', hideConfirmation)
+document.addEventListener('yw:owner-leaving', () => {
+  close()
+  $('#dialogbody').replaceChildren()
+})
 window.addEventListener('storage', () => {
   if (!currentOwner()) hideConfirmation()
 })
@@ -2884,7 +2888,12 @@ async function openRoute() {
     history.replaceState(null, '', location.pathname + location.search)
     return briefInput('', highlight)
   }
-  if (location.hash === '#tasks') await tasks()
+  if (location.hash === '#tasks') {
+    // WARMTH OS can bring back the same cached window via this route.
+    // Consume it here so a second tap after dismissing still fires hashchange.
+    if (window.WOS?.live) history.replaceState(null, '', location.pathname + location.search)
+    return tasks()
+  }
   if (location.hash === '#cloud') await act('cloud')
   if (location.hash === '#devices') await act('linkPanel')
   if (location.hash === '#resources') await resources()

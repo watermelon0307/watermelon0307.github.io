@@ -308,7 +308,7 @@
       voiceRow.onclick = () => loadVoice(enabled !== null);
       loadVoice();
     }
-    var coreRow, coreDv;
+    var coreRow, coreDv, agentRow, agentDv;
     var initRow = null, initDv = null, initSub = '';
     var INIT_MODE = { all: '都可以', chatted: '只有你主動聊過的角色', none: '全部都不要' };
     function initPaint() {
@@ -468,7 +468,18 @@
         coreRow.querySelector('.rs').textContent=T('core.sub','設定事件紀錄，查看重試與取消');
         coreRow.onclick=()=>W.go('Universe.html',coreRow);
       }
-      const afterCore=recoverRow || draftRow;
+      if (!agentRow) {
+        agentRow=initRow.cloneNode(true); agentDv=initDv.cloneNode(false);
+        agentRow.dataset.wos='agenthub';
+        agentRow.dataset.shKeys='代理 任務 任務中心 任务中心 核准 核对 審計 工作流 Flow Studio WARMTH Agent Task Center タスク 작업';
+        agentRow.querySelector('.tile').innerHTML=icon('M6 3h12v15l-6 3-6-3zM9 11l2 2 4-5');
+        agentRow.querySelector('.rt').textContent='WARMTH Agent';
+        agentRow.querySelector('.rs').textContent=T('agent.sub','任務中心、逐步核准與用量紀錄');
+        agentRow.onclick=()=>W.go('Flow.html#tasks',agentRow);
+      }
+      const afterAgent=recoverRow || draftRow;
+      if (agentRow.nextElementSibling!==agentDv || agentDv.nextElementSibling!==afterAgent) afterAgent.before(agentRow,agentDv);
+      const afterCore=agentRow;
       if (coreRow.nextElementSibling!==coreDv || coreDv.nextElementSibling!==afterCore) afterCore.before(coreRow,coreDv);
       const first = coreRow;
       if (voiceRow.nextElementSibling !== voiceDv || voiceDv.nextElementSibling !== first) first.before(voiceRow, voiceDv);

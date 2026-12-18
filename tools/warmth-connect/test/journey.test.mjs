@@ -56,6 +56,9 @@ test('an older tab blocking database upgrade shows a recovery action, then reloa
   await other.route('**/*', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<title>Old tab</title>' }),
   )
+  // The active Studio now reloads itself on an account change. Keep the
+  // editor out of the way while the old tab acquires its version-1 handle.
+  await page.goto('about:blank')
   await other.goto(origin + '/old-tab')
   await other.evaluate(() => localStorage.setItem('yowen_session', JSON.stringify({ id: 'upgrading' })))
   // Both versions must open the same physical, account-scoped database.
@@ -70,7 +73,7 @@ test('an older tab blocking database upgrade shows a recovery action, then reloa
       req.onerror = () => reject(req.error)
     })
   })
-  await page.reload()
+  await page.goto(origin + '/os/Flow.html')
   await page.locator('#startupIssue[open]', { hasText: '其他視窗正在使用舊資料庫' }).waitFor()
   assert.equal(await page.locator('#studio').evaluate((el) => el.inert), true)
   await other.close()
@@ -695,5 +698,74 @@ test('Agent team builder keeps instructions, validates limits and stores only an
   assert.match(flow.graph.nodes.find((n) => n.label === '查核').config.prompt, /缺少的證據/)
   assert.equal(flow.versions.length, 0)
   assert.equal(runs.length, 0)
+  assert.deepEqual(errors, [])
+})
+
+test('account switch hides a task search, reloads only that account and preserves the first draft', async (t) => {
+  const { page, errors, click } = await studio(t)
+  const other = await page.context().newPage()
+  await other.route('**/*', (r) =>
+    r.fulfill({ contentType: 'text/html', body: '<title>Sign-in tab</title>' }),
+  )
+  await other.goto(origin + '/other-tab')
+  async function sign(id) {
+    await Promise.all([
+      page.waitForEvent('framenavigated', (f) => f === page.mainFrame()),
+      other.evaluate((id) => localStorage.setItem('yowen_session', JSON.stringify({ id })), id),
+    ])
+    await page.locator('#studio[aria-busy="false"]:not([inert]) .node').first().waitFor({ state: 'attached' })
+    assert.equal(await page.evaluate(() => WMCP.owner()), 'local:' + id)
+  }
+  await sign('profile-from')
+  await page.fill('#name', '獨立草稿 489')
+  await click('save')
+  await page.locator('#saved', { hasText: '已儲存' }).waitFor()
+  await page.goto(origin + '/os/Flow.html#tasks')
+  await page.fill('#taskFind', 'PRIVATE SEARCH')
+  assert.equal(await page.inputValue('#name'), '獨立草稿 489')
+  await sign('profile-to')
+  await page.locator('#taskFind').waitFor()
+  assert.equal(await page.inputValue('#taskFind'), '')
+  assert.notEqual(await page.inputValue('#name'), '獨立草稿 489')
+  assert.doesNotMatch(
+    await page.evaluate(async () =>
+      JSON.stringify(await (await import('./flow/browser.mjs')).db.list('flows')),
+    ),
+    /獨立草稿/,
+  )
+  await sign('profile-from')
+  await page.locator('#taskFind').waitFor()
+  assert.equal(await page.inputValue('#name'), '獨立草稿 489')
+  assert.equal(await page.inputValue('#taskFind'), '')
+  assert.deepEqual(errors, [])
+})
+
+test('identity switches invalidate an in-flight database read, queued write and loopback client even under the same account', async (t) => {
+  const { page, errors } = await studio(t)
+  const locked = await page.evaluate(async () => {
+    const { db } = await import('./flow/browser.mjs')
+    const { remote } = await import('./flow/remote.mjs')
+    const previous = window.YWIdn
+    const remoteHost = remote(8796, 'x'.repeat(48))
+    const jobs = [db.list('flows'), db.change('settings', 'retired', () => true), db.recent()]
+    window.YWIdn = { ...previous, scope: 'other-identity' }
+    try {
+      jobs.push(remoteHost.list('runs'))
+      return (await Promise.allSettled(jobs)).map((x) => [x.status, x.reason?.message])
+    } finally {
+      window.YWIdn = previous
+    }
+  })
+  assert.equal(locked.length, 4)
+  for (const [status, reason] of locked) {
+    assert.equal(status, 'rejected')
+    assert.match(reason, /帳號/)
+  }
+  assert.equal(
+    await page.evaluate(
+      async () => !!(await (await import('./flow/browser.mjs')).db.get('settings', 'retired')),
+    ),
+    false,
+  )
   assert.deepEqual(errors, [])
 })

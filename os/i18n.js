@@ -25,6 +25,7 @@
 
   // 核心字串表：key → { 各語言 }。zh-Hant 是基準。
   var DICT = {
+    'agent.sub': { 'zh-Hant':"任務中心、逐步核准與用量紀錄", 'zh-Hans':"任务中心、逐步核准与用量记录", ja:"タスク管理、手順別の承認と利用履歴", ko:"작업 관리, 단계별 승인 및 사용 내역", en:"Tasks, step approvals and usage history" },
     'files.agent': { 'zh-Hant':"戰役助理", 'zh-Hans':"战役助理", ja:"キャンペーン助手", ko:"캠페인 도우미", en:"Campaign assistant" },
     'widget.title': { 'zh-Hant':"小組件", 'zh-Hans':"小组件", ja:"ウィジェット", ko:"위젯", en:"Widgets" },
     'widget.open': { 'zh-Hant':"開啟桌面小組件", 'zh-Hans':"打开桌面小组件", ja:"デスクトップウィジェットを開く", ko:"바탕화면 위젯 열기", en:"Open desktop widgets" },
