@@ -59,7 +59,7 @@
       return !!row && row.removed==null && (topic!=='table.saved'||row.kind==='table') &&
         (!topic?.startsWith('stage.')||row.kind==='stage') && !!path(row.parent);
     }
-    function listing({parent='',q='',trash=false,cursor=0,folders=false,stage=false}={}) {
+    function listing({parent='',q='',trash=false,cursor=0,folders=false,stage=false,writing=false}={}) {
       clock();
       require(typeof q==='string'&&q.length<=120 && (parent===''||valid(parent)) &&
         Number.isSafeInteger(cursor)&&cursor>=0&&cursor<=items);
@@ -72,11 +72,12 @@
       const found=[],pages=folders?items:50;
       for (const r of all) {
         if (folders && r.kind!=='folder' || stage && r.kind!=='stage')continue;
+        if (writing && !['text','stage'].includes(r.kind))continue;
         if (trash) {
           if (r.removed==null)continue;
         } else {
-          if (r.removed!=null || (!term&&!folders&&!stage&&r.parent!==parent)) continue;
-          if ((term||folders||stage) && !path(r.parent,get))continue;
+          if (r.removed!=null || (!term&&!folders&&!stage&&!writing&&r.parent!==parent)) continue;
+          if ((term||folders||stage||writing) && !path(r.parent,get))continue;
         }
         if (term&&!r.title.normalize('NFKC').toLowerCase().includes(term))continue;
         found.push(r);

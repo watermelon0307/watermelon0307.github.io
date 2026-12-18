@@ -110,3 +110,27 @@ test('Agent sees only visible TABLE archives, never the surrounding file system 
   assert.throws(()=>f.tableArchive([ref(renamed)]),/profile_changed/);
   assert.throws(()=>f.tableCatalog(),/profile_changed/);
 });
+
+test('writing picker spans visible folders and excludes directories, archives and hidden ancestors',t=>{
+  const f=fixture(t);
+  const vault=f.add('文庫','folder');
+  const inner=f.add('稿件','folder',vault.id);
+  const text=f.add('航海','text',inner.id,'PRIVATE_TEXT');
+  const log=f.add('航海日誌','table','','PRIVATE_LOG');
+  const stage=f.commitScript({id:randomUUID(),title:'月光',rev:0,text:'PRIVATE_STAGE'},()=>{});
+  let picker=f.listing({writing:true});
+  assert.deepEqual(picker.items.map(r=>r.id),[stage.id,text.id]);
+  assert.doesNotMatch(JSON.stringify(picker),/PRIVATE|日誌/);
+  assert.equal(f.listing({writing:true,q:'航海'}).total,1);
+  const hidden=f.edit('trash',vault);
+  assert.equal(f.listing({writing:true}).total,1);
+  assert.throws(()=>f.read(text.id),/missing_file/);
+  f.edit('restore',hidden);
+  assert.equal(f.listing({writing:true}).total,2);
+  assert.ok(!f.listing({writing:true}).items.find(x=>x.id===log.id));
+  const other=Array.from({length:62},(_,i)=>f.add('稿件 '+i,'text',inner.id));
+  picker=f.listing({writing:true});
+  const page=f.listing({writing:true,cursor:picker.next});
+  assert.equal(page.next,null);
+  assert.equal(new Set([...picker.items,...page.items].map(x=>x.id)).size,other.length+2);
+});
