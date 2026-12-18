@@ -118,6 +118,7 @@ AI 主持人|AI 主持人|AI ゲームマスター|AI 진행자|AI GM
 公開線索|公开线索|手掛かりを公開|단서 공개|Reveal clue
 將公開這條線索給所有團員，無法收回。|将公开这条线索给所有队员，无法收回。|全員に公開します。元に戻せません。|모두에게 공개하며 되돌릴 수 없습니다.|This reveals the clue to everyone and cannot be undone.
 已收藏|已收藏|保存しました|저장됨|Saved
+戰役助理|战役助理|キャンペーン助手|캠페인 도우미|Campaign assistant
 可在工作空間的虛擬檔案查看、另存副本或選取片段。|可在工作空间的虚拟文件查看、另存副本或选取片段。|ワークスペースの仮想ファイルで閲覧、コピー保存、抜粋ができます。|작업 공간의 가상 파일에서 열거나 복사하거나 일부를 선택할 수 있습니다.|Open your virtual files in Workspace to read, make a copy or select an excerpt.
 開啟虛擬檔案|开启虚拟文件|仮想ファイルを開く|가상 파일 열기|Open virtual files
 已收到檢舉。|已收到检举。|通報を受理しました。|신고를 접수했습니다.|Report received.

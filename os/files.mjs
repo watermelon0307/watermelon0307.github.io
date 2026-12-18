@@ -160,7 +160,7 @@ function doc(d) {
     <div class="row">${button('download',t('export'))}${d.kind==='stage'?button('stage',t('openStage'),'primary'):button('copy',t('copy'))}</div>
     ${old&&d.kind==='stage'&&h`<p>${t('stageOld')}</p>`}
     ${d.kind==='table'&&h`<p>${t('selection')}</p><div class="row">
-      ${button('remember',t('remember'))}${button('compose',t('compose'))}
+      ${button('remember',t('remember'))}${button('compose',t('compose'))}${button('agent',t('agent'))}
     </div>`}
     ${links.length>1&&h`<details><summary>${t('versions')}</summary>
       ${links.map(p=>button('version','v'+p.rev+' · '+time(p.updated),p.rev===d.reading?'chosen':'',p.rev))}</details>`}`,
@@ -224,6 +224,10 @@ async function action(key,id) {
   if (key==='reset') return navigate(state.parent,'',state.trash);
   if (key==='next'||key==='prev') return navigate(state.parent,state.q,state.trash,key==='next'?state.data.next:Math.max(0,state.cursor-50));
   if (!item)return;
+  if (key==='agent'&&current?.kind==='table'&&active()) {
+    clear();
+    return W.go('Flow.html#table='+encodeURIComponent(current.id));
+  }
   if (key==='remember'||key==='compose') {
     const text=$('#action textarea');
     const excerpt=text.selectionEnd>text.selectionStart?text.value.slice(text.selectionStart,text.selectionEnd):current.body.slice(0,440);

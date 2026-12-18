@@ -134,6 +134,7 @@ export class Runtime {
   async schedule(id, version, config) {
     const f = await this.db.get('flows', id)
     check(f?.versions[version - 1], '請先發布')
+    check(!f.versions[version - 1].graph.nodes.some((n) => n.type === 'table'), '戰役助理必須手動執行')
     const next = validateSchedule(config)
     if (Object.hasOwn(config, 'source')) {
       check(this.host.nativeEvents, '此主機未連接餘溫應用事件')
@@ -291,6 +292,13 @@ export class Runtime {
       v = f?.versions[version - 1]
     check(v && v.version === version, '找不到發布版本')
     compile(v.graph, this.host.policy)
+    if (v.graph.nodes.some((n) => n.type === 'table')) {
+      check(
+        options.manual === true && !options.schedule && this.host.localArchives === true,
+        '戰役助理需要本機手動啟動',
+      )
+      check(typeof message === 'string' && message.length <= 80, '搜尋關鍵字最多 80 字')
+    }
     check(size(message) <= 32768, '輸入過長')
     const time = now()
     const run = await this.db.change('runs', key, (old) => {

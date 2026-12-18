@@ -28,7 +28,7 @@ const categories = {
   network: ['網路與裝置', 'network', 'device', 'theme'],
   time: ['時間', 'time', 'formatTime', 'delay', 'plans'],
   media: ['多媒體', 'media'],
-  game: ['遊戲', 'game', 'dice'],
+  game: ['遊戲', 'game', 'table', 'dice'],
   output: ['輸出', 'output', 'draft'],
   approval: ['審批', 'approval'],
   error: ['異常', 'fail'],

@@ -231,7 +231,39 @@
       }
       return recent;
     }
-    return Object.freeze({visible,listing,read,write,commitScript,recentTitles});
+    // A narrow Agent picker. No regular titles, paths, previous revisions or
+    // file bodies in the listing. The second operation is all-or-nothing.
+    function tableCatalog(q='',cursor=0) {
+      clock();
+      require(typeof q==='string'&&q.length<=120&&Number.isSafeInteger(cursor)&&cursor>=0&&cursor<=items);
+      const term=q.trim().normalize('NFKC').toLowerCase();
+      const rows=db.all("SELECT "+fields+" FROM os_documents WHERE kind IN ('folder','table') ORDER BY updated DESC,id LIMIT "+items);
+      const index=new Map(rows.map(d=>[d.id,d])),get=id=>index.get(id);
+      const found=rows.filter(r=>r.kind==='table'&&r.removed==null&&path(r.parent,get)&&
+        (!term||r.title.normalize('NFKC').toLowerCase().includes(term)));
+      return {items:found.slice(cursor,cursor+30).map(({id,title,rev,updated,size})=>({id,title,rev,updated,size})),
+        next:cursor+30<found.length?cursor+30:null};
+    }
+    function tableArchive(sources) {
+      clock();
+      require(Array.isArray(sources)&&sources.length>=1&&sources.length<=4);
+      const seen=new Set();
+      return db.tx(()=>{
+        const items=sources.map(source=>{
+          require(valid(source?.id)&&!seen.has(source.id)&&Number.isSafeInteger(source.rev)&&source.rev>=1);
+          seen.add(source.id);
+          const row=one(source.id);
+          require(row&&row.kind==='table'&&row.removed==null&&path(row.parent),'missing_file',404);
+          require(row.rev===source.rev,'file_changed',409);
+          const {body}=db.get("SELECT body FROM os_documents WHERE id=? AND kind='table'",row.id);
+          require(typeof body==='string'&&encoder.encode(body).length<=limit,'invalid_file');
+          return {id:row.id,title:row.title,rev:row.rev,body};
+        });
+        clock();
+        return {items};
+      });
+    }
+    return Object.freeze({visible,listing,read,write,commitScript,recentTitles,tableCatalog,tableArchive});
   }
   root.YWFiles=Object.freeze({open});
 })(typeof globalThis!=='undefined'?globalThis:this);

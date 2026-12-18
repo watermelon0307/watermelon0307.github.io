@@ -537,6 +537,7 @@ async function action(key,id,el) {
     return;
   }
   if (key==='files') return W.go('Files.html',el);
+  if (key==='brief'&&modal?.kind==='archived'&&live()) return W.go('Flow.html#table='+encodeURIComponent(modal.file),el);
   if (key==='exportSave'&&snapshot) return download(snapshot.label,{format:'warmth.table.public/1',...snapshot});
   if (key==='checkpoint') return textAction(key,t('新增紀錄點'),48);
   if (key==='finish') return textAction(key,t('自訂結局並結團'),800,t('確認後將封存本團，無法再進行任何回合。'));
@@ -576,7 +577,7 @@ async function sendForm(form) {
     const current=await s.call('save',{p_game:record.game,p_at:record.save.rev});
     if (!live()||modal!==record||JSON.stringify(current.data)!==JSON.stringify(record.save.data)) throw fault('LINK_TABLE_STALE');
     await W.api('/api/core/files',{body:{op:'create',kind:'table',id:record.id,title:required(values.title),text:record.text}});
-    if (modal===record&&live())dialog('archived',t('已收藏'),h`<p>${t('可在工作空間的虛擬檔案查看、另存副本或選取片段。')}</p>${btn('files',t('開啟虛擬檔案'),'primary')}`);
+    if (modal===record&&live())dialog('archived',t('已收藏'),h`<p>${t('可在工作空間的虛擬檔案查看、另存副本或選取片段。')}</p>${btn('files',t('開啟虛擬檔案'),'primary')}${btn('brief',t('戰役助理'))}`,{file:record.id});
     return;
   }
   if (kind==='note') return saveNotes(values.body);

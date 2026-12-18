@@ -33,6 +33,7 @@ export const kinds = {
   model: 'AI 生成',
   character: '角色回覆',
   game: '跑團存檔進度',
+  table: '戰役助理',
   calendar: '日曆文件',
   plans: '生活助手行程',
   agendaFile: '建立日曆檔',
@@ -60,6 +61,7 @@ export const external = new Set([
   'character',
   'planner',
   'game',
+  'table',
   'calendar',
   'plans',
   'academy',
@@ -250,8 +252,71 @@ export function branches(n) {
     }
   return { '': '完成' }
 }
+// A TABLE brief has one closed data path. It is local, manually started
+// and can only emit a preview. Publishing does not grant access to a file.
+export function validateArchives(config) {
+  const exact = (obj, keys) =>
+    obj &&
+    typeof obj === 'object' &&
+    !Array.isArray(obj) &&
+    Object.keys(obj).length === keys.length &&
+    keys.every((k) => Object.hasOwn(obj, k))
+  check(
+    exact(config, ['sources', 'view', 'rules']) &&
+      ['recap', 'compare', 'prepare'].includes(config.view) &&
+      ['none', 'warmth', 'beacon'].includes(config.rules) &&
+      Array.isArray(config.sources) &&
+      config.sources.length >= 1 &&
+      config.sources.length <= 4,
+    '請從戰役助理挑選一至四份公開收藏',
+  )
+  const seen = new Set()
+  for (const s of config.sources) {
+    check(
+      exact(s, ['id', 'rev', 'stamp', 'blocks']) &&
+        typeof s.id === 'string' &&
+        /^[a-z0-9_-]{12,64}$/i.test(s.id) &&
+        !seen.has(s.id) &&
+        Number.isSafeInteger(s.rev) &&
+        s.rev > 0 &&
+        typeof s.stamp === 'string' &&
+        /^[0-9a-f]{64}$/.test(s.stamp) &&
+        Array.isArray(s.blocks) &&
+        s.blocks.length > 0 &&
+        s.blocks.length <= 48 &&
+        s.blocks.every(
+          (v, i) => Number.isSafeInteger(v) && v >= 0 && v < 65536 && (!i || v > s.blocks[i - 1]),
+        ),
+      '收藏或段落無效，請重新選擇',
+    )
+    seen.add(s.id)
+  }
+  check(config.view !== 'compare' || seen.size > 1, '比較進度至少需要兩份收藏')
+}
+function checkTablePath(g) {
+  const table = g.nodes.find((n) => n.type === 'table')
+  if (!table) return
+  const trigger = g.nodes.find((n) => n.type === 'trigger'),
+    out = g.nodes.find((n) => n.type === 'output')
+  check(
+    !g.character &&
+      g.budget === 0 &&
+      g.nodes.length === 3 &&
+      trigger &&
+      out &&
+      !Object.keys(trigger.config).length &&
+      !Object.keys(out.config).length &&
+      g.edges.length === 2 &&
+      g.edges.some((e) => e.from === trigger.id && e.to === table.id && !e.when) &&
+      g.edges.some((e) => e.from === table.id && e.to === out.id && !e.when) &&
+      !table.retries,
+    '公開收藏只可連接手動觸發、戰役助理與輸出卡片，請勿加入角色、外部工具或預算',
+  )
+  validateArchives(table.config)
+}
 export function compile(graph, policy = (_node, _graph) => {}) {
   validateDraft(graph)
+  checkTablePath(graph)
   const { nodes, edges } = graph
   check(typeof graph.name === 'string' && graph.name.trim() && graph.name.length <= 96, '請填寫工作流名稱')
   check(
@@ -449,6 +514,7 @@ export const defaults = {
   aggregate: { field: '', operation: 'count' },
   formatTime: { value: '{{trigger.timestamp}}', zone: 'Asia/Taipei' },
   game: { save: '' },
+  table: { sources: [], view: 'recap', rules: 'none' },
   plans: { days: 1 },
   academy: { language: 'ja' },
   vocabulary: { limit: 20 },

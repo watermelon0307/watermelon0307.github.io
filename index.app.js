@@ -48380,6 +48380,10 @@ function ywCoreApp(e) {
   api.get('/api/core/stage/:id',run((c,h)=>ywDirector(A,h).read(c.req.param('id'))));
   api.post('/api/core/stage',run((c,h,b)=>ywDirector(A,h).save(b)));
   api.post('/api/core/stage/:id/step',run((c,h,b)=>ywDirector(A,h).step(c.req.param('id'),b)));
+  // Agent's TABLE adapter cannot request ordinary files, histories or hidden subtrees.
+  api.get('/api/core/table-archives',run((c,h)=>ywVirtualFiles(A,h).tableCatalog(
+    c.req.query('q')||'',Number(c.req.query('cursor')||0))));
+  api.post('/api/core/table-archives',run((c,h,b)=>ywVirtualFiles(A,h).tableArchive(b.sources)));
   api.get('/api/core/files',run((c,h)=>ywVirtualFiles(A,h).listing({
     parent:c.req.query('parent')||'',q:c.req.query('q')||'',
     trash:c.req.query('trash')==='1',folders:c.req.query('folders')==='1',cursor:Number(c.req.query('cursor')||0)

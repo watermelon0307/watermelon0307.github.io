@@ -20,6 +20,7 @@ export function portable(graph) {
   g.budget = 0
   check(Array.isArray(g.nodes), '節點格式錯誤')
   for (const n of g.nodes) {
+    check(n.type !== 'table', '戰役助理綁定這台裝置的私人收藏，無法匯入或匯出技能')
     if (n.type === 'character') {
       n.config.actor = ''
       n.config.share = false
@@ -49,6 +50,7 @@ export function skillVersion(id, pack, old, base) {
   // Validate even offline. Publishing/executing the resulting draft always
   // checks the current workspace policy, tool schema and role again.
   compile(pack.graph)
+  check(!pack.graph.nodes.some((n) => n.type === 'table'), '請在這台裝置建立戰役助理，無法打包私人收藏')
   const graph = copy(pack.graph),
     created = Date.now()
   const data = { kind, instructions: pack.instructions, graph, created, permissions: requested(graph) }

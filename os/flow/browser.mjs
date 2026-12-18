@@ -37,6 +37,24 @@ export async function api(path, signal, body) {
     throw Object.assign(Error(data?.error || '請在 WARMTH OS 登入並開啟這個功能'), { receipt: data?.receipt })
   return data
 }
+function archiveGate() {
+  check(currentOwner() && topWindow.WarmthOS, '請在 WARMTH OS 的原帳號使用戰役助理')
+  check(!M.stopped() && M.gate('read').ok, '請先在萬物互聯允許本機唯讀存取')
+}
+export async function archiveAPI(path, signal, body) {
+  check(/^core\/table-archives(?:\?|$)/.test(path), '無法讀取其他資料')
+  archiveGate()
+  const result = await api(path, signal, body)
+  archiveGate()
+  return result
+}
+export async function previewBrief(config, keyword, signal = AbortSignal.timeout(10000)) {
+  archiveGate()
+  const { readBrief } = await import('./table-brief.mjs')
+  const report = await readBrief(config, keyword, archiveAPI, signal)
+  archiveGate()
+  return report
+}
 function source(c) {
   const s = M.server(c.server)
   check(s?.on && !s.err && M.gate('read').ok, '服務已停用或沒有讀取權限')
@@ -53,6 +71,11 @@ function policy(n, g, c) {
     if (g.character) check(M.chatOn(g.character), '所選角色未啟用工具')
     if (c) check(JSON.stringify(c) === JSON.stringify(n.config), '個人資料選項不能動態改變')
     return { confirm: scopePolicy(n.type, cfg, g) }
+  }
+  if (n.type === 'table') {
+    archiveGate()
+    check(JSON.stringify(cfg) === JSON.stringify(n.config), '不能動態切換戰役來源')
+    return { confirm: '使用選取的公開段落，在本機整理並把結果寫入工作流紀錄。不會傳給模型或對外發送。' }
   }
   if (n.type === 'game') {
     check(cfg.save === n.config.save, '不允許動態選擇存檔')
@@ -239,6 +262,9 @@ async function execute(n, c, env, g, signal, approved) {
       check(r.ok && text.includes('BEGIN:VCALENDAR'), '日曆無法讀取')
       return text
     }
+    case 'table':
+      check(approved === true, '戰役助理需要逐次確認')
+      return previewBrief(c, env.trigger.message, signal)
     case 'game':
       return gameSelection(g, c.save)
     case 'device':
@@ -318,6 +344,7 @@ function notify(kind, name) {
 }
 export const runtime = new Runtime(db, {
   nativeEvents: true,
+  localArchives: true,
   policy,
   invoke,
   wake,

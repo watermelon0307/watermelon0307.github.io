@@ -1067,3 +1067,22 @@ button.favorite[aria-pressed='true'] {
   #taskScreen input { font-size:16px }
   .taskReceipt dd { font-size:14px }
 }
+
+#briefFields { padding:0; border:0; min-width:0; margin:0 }
+#brief[aria-busy=true] #briefFields { opacity:.62 }
+#brief[aria-busy=true]::before { content:'讀取中…'; color:#2855a3 }
+#briefNote { padding:12px; color:#a62e45; border:1px solid #f8c4cf; border-radius:12px; background:#fff6f7 }
+#briefFiles { margin:14px 0 }
+#briefFiles details { border-radius:14px; background:#f6faff; padding:10px }
+#briefFiles .taskTitle { padding:7px; border-bottom:1px solid var(--line) }
+#briefFiles .taskTitle.highlight { background:#d7ebff; border-radius:10px }
+#briefFiles .taskTitle span { flex:1; min-width:100px; overflow-wrap:anywhere }
+.briefSearch,.briefSelect { display:flex; flex-wrap:wrap; align-items:center; gap:9px; margin:10px 0 }
+.briefSearch input,.briefSelect label { flex:1; min-width:112px; max-width:100%; width:100% }
+.briefDoc { padding:13px; border-radius:16px; border:1px solid var(--line); margin:9px 0; background:var(--panel) }
+#brief .briefPart { display:flex; align-items:flex-start; gap:9px; padding:10px 0; color:var(--ink); min-height:44px; margin:0; border-top:1px solid var(--line); font-weight:400 }
+#brief .briefPart span { flex:1; min-width:0; overflow-wrap:anywhere; white-space:pre-wrap }
+#brief input[type=checkbox] { width:20px; height:20px; accent-color:var(--blue); flex:none; margin:0 }
+#briefCheck { padding:9px 0; color:#2957a3 }
+#modal .briefText { max-height:36dvh; white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto; font:inherit; line-height:1.75; color:var(--ink); padding:14px; background:#f3f8fe; border-radius:12px; unicode-bidi:plaintext }
+#briefOutput .taskBar { margin-top:16px }

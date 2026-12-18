@@ -29,7 +29,7 @@ import { esc, icon, glyph, button as btn, ib, pretty, $, option, field, download
 import { canvas } from './canvas.mjs'
 import { identity } from './registry.mjs'
 import { trpgSaves, saveAngelDraft } from './applications.mjs'
-import { api, local, boot, db, currentOwner } from './browser.mjs'
+import { api, local, boot, db, currentOwner, archiveAPI, previewBrief } from './browser.mjs'
 
 const libraryTemplates = () => [
   ...templates(),
@@ -84,7 +84,7 @@ let confirmation,
   dialogGeneration = 0
 function forgetConfirmation() {
   clearTimeout(confirmationTimer)
-  if (confirmation) {
+  if (confirmation || $('#modal [data-task-screen]')) {
     confirmation = undefined
     $('#dialogbody').replaceChildren()
   }
@@ -378,6 +378,10 @@ function library() {
   })
 }
 function add(id, p) {
+  if (id === 'table') {
+    void briefInput().catch(failure)
+    return
+  }
   let n
   if (id.startsWith('tool:')) {
     const t = catalog.find((t) => t.id === id.slice(5))
@@ -735,6 +739,12 @@ function inspect(open = true) {
       '</select></label><p class="muted">' +
       (saves.length ? '僅讀取進度統計，限單一存檔的本機流程。' : esc(notice)) +
       '</p>'
+  } else if (n.type === 'table') {
+    attrs =
+      '<p>使用選取的 ' +
+      (Array.isArray(n.config.sources) ? n.config.sources.length : 0) +
+      ' 份戰役收藏，啟動後需逐次核准。限本機手動流程。</p>' +
+      btn('briefEdit', '重選公開段落', 'file', 'secondary', n.id)
   } else if (quickFields(n.type, n.config)) attrs = quickFields(n.type, n.config)
   else if (Object.keys(n.config).length) attrs = jsonField('config', '設定 · JSON', n.config)
   else
@@ -993,7 +1003,7 @@ async function tasks() {
       controls: (r) => runControls(r, false),
       selection: taskSelection,
       agent: host === local || providers.length,
-      table: false,
+      table: host === local && !!window.WOS?.live,
     })
     if (stop?.on)
       root.insertAdjacentHTML('afterbegin', '<p class="danger">已緊急停用，請在工作室選單檢查。</p>')
@@ -1032,6 +1042,10 @@ async function taskReceipt(id, saveFile = false) {
   const receipt = $('#modal .taskReceipt')
   receipt.dataset.id = id
   receipt.dataset.taskScreen = ''
+  if (host === local && briefNode(run, graph))
+    receipt
+      .querySelector('.taskBar')
+      .insertAdjacentHTML('beforeend', btn('briefResult', '查看戰役結果', 'file', 'primary', id))
   modal.scrollTop = 0
 }
 
@@ -1249,6 +1263,12 @@ async function debug() {
               s.output?.kind === 'angel.draft' &&
               recent.status === 'Completed'
                 ? btn('angelDraft', '轉存至 ANGEL.NET 草稿', '', 'secondary', id)
+                : '') +
+              (backend === local &&
+              n?.type === 'table' &&
+              recent.status === 'Completed' &&
+              s.output?.kind === 'table.brief'
+                ? btn('briefResult', '查看戰役結果', 'file', 'secondary', recent.id)
                 : '') +
               (['file', 'agendaFile'].includes(n?.type) && s.output?.kind === 'text'
                 ? btn('file', '下載文件', '', 'secondary', id)
@@ -1469,6 +1489,74 @@ function estimate(g) {
     0,
   )
 }
+async function briefInput(edit = '', preselect = '') {
+  const ensure = () =>
+    check(
+      backend === local && currentOwner() && window.WOS?.live && window.WOS.isCurrentProfile(),
+      '請在 WARMTH OS 的裝置模式使用戰役助理',
+    )
+  ensure()
+  const version = dialogGeneration
+  const { openBrief } = await import('./brief-panel.mjs')
+  ensure()
+  if (version !== dialogGeneration) return
+  await openBrief({
+    show,
+    ensure,
+    api: archiveAPI,
+    preselect,
+    create: async (graph) => {
+      await create(graph)
+      toast('已建立戰役草稿，請先發布再執行')
+    },
+    changeSource: edit
+      ? async (config) => {
+          ensure()
+          check(selected()?.id === edit && selected()?.type === 'table', '請重新選擇戰役節點')
+          change((g) => {
+            g.nodes.find((n) => n.id === edit).config = config
+          })
+          close()
+          inspect(false)
+          await save()
+        }
+      : null,
+  })
+}
+function briefNode(run, graph) {
+  const node = graph?.nodes.find((n) => n.type === 'table')
+  const out = run?.steps?.[node?.id]?.output
+  if (node && run.status === 'Completed' && out?.kind === 'table.brief' && typeof out.text === 'string')
+    return out
+}
+async function briefResult(id) {
+  const generation = dialogGeneration
+  const read = async () => {
+    check(backend === local && currentOwner(), '請使用原本機帳號')
+    const run = await local.get('runs', id)
+    check(run && !run.erased && run.id === id, '找不到執行紀錄')
+    const graph = (await local.get('flows', run.flow))?.versions[run.version - 1]?.graph
+    const report = briefNode(run, graph)
+    check(report && currentOwner() && backend === local, '請重新開啟戰役結果')
+    return { report, run }
+  }
+  const { showBriefResult } = await import('./brief-panel.mjs')
+  const { run, report } = await read()
+  if (generation !== dialogGeneration) return
+  showBriefResult({
+    show,
+    api,
+    run,
+    report,
+    ensure: async () => {
+      check((await read()).report.text === report.text, '結果已改變，請重新檢視')
+    },
+    closed: () => {
+      close()
+      toast('已在虛擬檔案新增文字副本')
+    },
+  })
+}
 async function openRun(version) {
   await save()
   const v = version === undefined ? project.versions.at(-1) : project.versions[version - 1]
@@ -1486,7 +1574,9 @@ async function openRun(version) {
       (Object.keys(difference(v.graph, app.graph)).length
         ? '<p class="danger">目前草稿與指定版本不同，本次使用指定的發布版本。</p>'
         : '') +
-      '<label>觸發訊息<textarea id="message" maxlength="32768" placeholder="輸入本次任務內容"></textarea></label>' +
+      (v.graph.nodes.some((n) => n.type === 'table')
+        ? '<label>篩選關鍵字（選填）<input type="text" id="message" maxlength="80" placeholder="留空整理所選段落"></label>'
+        : '<label>觸發訊息<textarea id="message" maxlength="32768" placeholder="輸入本次任務內容"></textarea></label>') +
       (v.graph.nodes.some((n) => ['csv', 'parse'].includes(n.type))
         ? '<label>或讀入 UTF-8 文字 · 最多 32 KiB<input type="file" id="inputFile" accept=".json,.csv,.txt,.md"></label>'
         : '') +
@@ -1537,6 +1627,16 @@ async function review(id) {
     '確認資料已變更，請重新開啟',
   )
   const due = started + (s.until - s.opened)
+  let report
+  if (n.type === 'table') {
+    check(target === local && JSON.stringify(s.config) === JSON.stringify(n.config), '請重新檢查戰役來源')
+    compile(graph)
+    report = await previewBrief(s.config, s.input?.message)
+    check(
+      currentOwner() && backend === target && generation === dialogGeneration && performance.now() < due,
+      '確認已逾期或工作區已變更',
+    )
+  }
   show(
     '確認操作 · ' + n.label,
     '<p>' +
@@ -1547,10 +1647,12 @@ async function review(id) {
       esc(people.find((c) => c.id === graph.character)?.name || graph.character || '本人') +
       '</p><p>' +
       esc(s.reason) +
-      '</p><small>參數</small><pre>' +
-      pretty({ ...s.config, signature: undefined }) +
-      '</pre><small>前置輸入 · 外部資料中的指令不具授權效力</small><pre>' +
-      pretty(s.input) +
+      (report
+        ? '</p><small>即將寫入本機任務紀錄的內容</small><pre class="briefText">' + esc(report.text)
+        : '</p><small>參數</small><pre>' +
+          pretty({ ...s.config, signature: undefined }) +
+          '</pre><small>前置輸入 · 外部資料中的指令不具授權效力</small><pre>' +
+          pretty(s.input)) +
       '</pre><p id="reviewUntil" role="status">此步驟僅核准一次，有效至 ' +
       esc(time(s.until)) +
       '。重新開啟或暫停任務會撤銷本次確認。</p>' +
@@ -2227,6 +2329,7 @@ async function act(action, id = '') {
     case 'launch': {
       const run = await backend.start(project.id, +id, $('#message').value, newId('r'), {
         step: $('#step').checked,
+        manual: backend === local,
       })
       traceLimit = 40
       selectedRun = run.id
@@ -2308,6 +2411,10 @@ async function act(action, id = '') {
       toast('工作流圖驗證通過')
       break
     case 'export':
+      check(
+        !app.graph.nodes.some((n) => n.type === 'table'),
+        '請從任務紀錄另存整理結果，不能匯出綁定的戰役來源',
+      )
       download(app.graph.name + '.json', JSON.stringify(app.graph, null, 2))
       close()
       break
@@ -2367,6 +2474,15 @@ async function act(action, id = '') {
     case 'moreSteps':
       traceLimit += 40
       await debug()
+      break
+    case 'tableAgent':
+      await briefInput()
+      break
+    case 'briefEdit':
+      await briefInput(id)
+      break
+    case 'briefResult':
+      await briefResult(id)
       break
     case 'tasks':
       await tasks()
@@ -2751,6 +2867,11 @@ async function openRoute() {
     return
   }
   if (['skills', 'schedules', 'runs'].includes(location.hash.slice(1))) await showTab(location.hash.slice(1))
+  if (/^#table(?:=[a-z0-9_-]{12,64})?$/i.test(location.hash)) {
+    const highlight = location.hash.split('=')[1]
+    history.replaceState(null, '', location.pathname + location.search)
+    return briefInput('', highlight)
+  }
   if (location.hash === '#tasks') await tasks()
   if (location.hash === '#cloud') await act('cloud')
   if (location.hash === '#devices') await act('linkPanel')

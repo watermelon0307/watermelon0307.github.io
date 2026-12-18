@@ -78,3 +78,35 @@ test('name normalization, retries, pagination, quota and depth limits',t=>{
   f.add('inner','folder',top.id);
   assert.throws(()=>f.edit('move',top,{parent}),/folder_depth/);
 });
+
+test('Agent sees only visible TABLE archives, never the surrounding file system or a stale selection',t=>{
+  const f=fixture(t);
+  const privateDoc=f.add('私人筆記','text','','PRIVATE BODY');
+  const dir=f.add('PRIVATE FOLDER','folder');
+  const save=f.add('海邊 Ｒ','table',dir.id,'選擇的文字');
+  const another=f.add('站台','table','','空白列車');
+  const ref=({id,rev})=>({id,rev});
+  const picker=f.tableCatalog();
+  assert.equal(picker.items.length,2);
+  assert.deepEqual(Object.keys(picker.items[0]).sort(),['id','rev','size','title','updated']);
+  assert.doesNotMatch(JSON.stringify(picker),/PRIVATE|私人筆記|選擇的文字|空白列車/);
+  assert.equal(f.tableCatalog('r').items[0].id,save.id);
+  assert.deepEqual(f.tableArchive([ref(save),ref(another)]).items.map(d=>d.body),['選擇的文字','空白列車']);
+  for (const refs of [[],[ref(privateDoc)],[ref(save),ref(privateDoc)],[ref(dir)],[ref(save),ref(save)],[null],[{id:save.id,rev:'1'}],Array(5).fill(save)])
+    assert.throws(()=>f.tableArchive(refs));
+  const trash=f.edit('trash',dir);
+  assert.equal(f.tableCatalog().items.length,1);
+  assert.throws(()=>f.tableArchive([ref(another),ref(save)]),/missing_file/);
+  f.edit('restore',trash);
+  assert.equal(f.reopen().tableCatalog().items.length,2);
+  const renamed=f.edit('rename',save,{title:'新標記'});
+  assert.throws(()=>f.tableArchive([ref(save)]),/file_changed/);
+  assert.equal(f.tableArchive([ref(renamed)]).items[0].body,'選擇的文字');
+  for(let i=0;i<30;i++) f.add('片段'+i,'table','','開場');
+  assert.equal(f.tableCatalog().next,30);
+  assert.equal(f.tableCatalog('',30).items.length,2);
+  assert.throws(()=>f.tableCatalog('',-1));
+  f.state.current=false;
+  assert.throws(()=>f.tableArchive([ref(renamed)]),/profile_changed/);
+  assert.throws(()=>f.tableCatalog(),/profile_changed/);
+});
