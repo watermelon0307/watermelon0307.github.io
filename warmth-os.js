@@ -23,7 +23,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Ledger","LiarManor","Library","LifeFile","Link","MCP","Manor","Market","Memory","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","TrpgClub","Tycoon","Undercover","Universe","Voice","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Ledger","LiarManor","Library","LifeFile","Link","MCP","Manor","Market","Memory","Modules","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","TrpgClub","Tycoon","Undercover","Universe","Voice","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -85,6 +85,7 @@
   NAMES.HeartPanic = "大心臟";   // 桌遊俱樂部・大心臟 HEART PANIC（os/HeartPanic.html，從桌遊俱樂部的遊戲目錄進去）：規則 os/heart-engine.js、AI os/heart-ai.js，存檔 localStorage warmth.heart.*
   NAMES.Hop = "兔兔跳跳";   // 兔兔跳跳（os/Hop.html，從應用市場取得）：按住蓄力、放開就跳的 3D 休閒小遊戲；規則 os/hop-engine.js、畫面 os/hop-scene.js、介面 os/hop.js，存檔 localStorage warmth.hop.v1
   NAMES.Air = "群組電台"; // ANGEL FM
+  NAMES.Modules = "模組商城";
   NAMES.Table = "好友戰役"; // WARMTH TABLE
   NAMES.TrpgClub = "跑團大廳";   // 桌遊俱樂部・TRPG 跑團大廳（os/TrpgClub.html，從桌遊俱樂部的遊戲目錄進去）：規則 os/trpg-rules.js、原創模組 os/trpg-modules.js、AI 主持 os/trpg-gm.js，存檔 localStorage warmth.trpg.*
   NAMES.Link = "聯機好友";   // 聯機好友（os/Link.html，從聊天的通訊錄、發現進去）：用好友碼加真人朋友、聯機聊天與群；資料層 os/link-api.js，伺服器 supabase/migrations/20270104_warmth_link.sql
@@ -2950,7 +2951,7 @@
     if (!page) return false;
     // 轉場排隊時保留原入口，等執行時再套用舊頁的預設分頁。
     if (busy) { interrupt(() => nav(url, opts)); return true; }
-    if (page === "Settings" || page === "Flow" || page === "Connect") into = new URL(url, OS_BASE).hash;
+    if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table") into = new URL(url, OS_BASE).hash;
     if (page === "Store" && /#(?:usage|wallet-chat-bill)$/.test(url)) into = new URL(url, OS_BASE).hash;
     if (Object.hasOwn(MERGED,page)) {
       const [to, hash] = MERGED[page], u = new URL(url, OS_BASE);

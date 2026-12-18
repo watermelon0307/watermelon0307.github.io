@@ -8,6 +8,8 @@ const files=['os/TrpgClub.html','os/trpg.js','os/trpg-rules.js','os/trpg-modules
   'os/trpg-gm.js','os/trpg-scenes.js','os/trpg.css','os/Table.html','os/shared/voice.mjs',
   ...['app.mjs','portable.mjs','workshop.mjs','story.mjs','ui.mjs','performer.mjs','voice.mjs','session.mjs',
     'views.mjs','strings.mjs','styles.css','observatory.svg'].map(x=>'os/table/'+x)];
+const editions=['os/Modules.html',...['app.mjs','catalog.mjs','library.mjs','views.mjs','strings.mjs',
+  'styles.css','library.svg'].map(n=>'os/modules/'+n)];
 const docs=['yw-files.js','os/Files.html','os/files.css','os/files.mjs','os/shared/markup.mjs','os/shared/uuid.mjs'];
 async function app(page,name){
   await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
@@ -37,6 +39,14 @@ export async function prepare(page,old){
     !!(await caches.match('/os/TrpgClub.html',{cacheName:'yw-shell-'+old})),old);
   return original;
 }
+export async function rollback(page,original){
+  const club=await app(page,'TrpgClub');
+  await club.locator('.tr-quick').waitFor();
+  assert.equal(await club.evaluate(()=>navigator.onLine),false);
+  const books=await club.evaluate(()=>JSON.parse(localStorage.getItem('warmth.trpg.mods')));
+  assert.deepEqual(books,[original]);
+  return true;
+}
 export async function verify(page,build,original,restart){
   const hashes=await page.evaluate(async({build,files})=>{
     const c=await caches.open('yw-shell-'+build), result={};
@@ -47,7 +57,7 @@ export async function verify(page,build,original,restart){
       result[path]=[...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,'0')).join('');
     }
     return result;
-  },{build,files:[...files,...docs]});
+  },{build,files:[...files,...docs,...editions]});
   for(const [path,actual] of Object.entries(hashes)){
     const expected=createHash('sha256').update(await readFile(new URL('../../'+path,import.meta.url))).digest('hex');
     assert.equal(actual,expected,path);
@@ -66,6 +76,15 @@ export async function verify(page,build,original,restart){
   await t.locator('[data-act=yes]').click();
   await t.locator('[data-act=saveModule]').click();
   await t.getByText(only,{exact:true}).first().waitFor();
+  await t.locator('[data-act=modules]').click();
+  const market=await frame(page,'Modules');
+  assert.equal(await market.evaluate(()=>navigator.onLine),false);
+  await market.locator('[data-act=tab][data-id=local]').click();
+  await market.locator('[data-act=writer]').waitFor();
+  assert.equal(await market.locator('[data-local]').count(),0);
+  await market.locator('[data-act=writer]').click();
+  const author=await frame(page,'Table');
+  await author.getByText(only,{exact:true}).first().waitFor();
   const f=await app(page,'Files');
   await f.locator('[data-op=text]').first().click();
   await f.locator('dialog [name=title]').fill(saved);
@@ -85,5 +104,5 @@ export async function verify(page,build,original,restart){
   await again.locator('[data-op=open]').first().click();
   assert.equal(await again.locator('dialog [name=text]').inputValue(),'海邊日誌');
   await restart();
-  return {files:Object.keys(hashes).length,oldIntact:true,newIntact:true};
+  return {files:Object.keys(hashes).length,catalog:true,oldIntact:true,newIntact:true};
 }

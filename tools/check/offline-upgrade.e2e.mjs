@@ -595,6 +595,25 @@ try {
   await checkChat(old);
   pass('更新期間主程式 503，保留可離線開啟的舊版');
   await page.goto(base+'/check.html');
+  if(table){
+    drop='os/modules/library.mjs';
+    const state=await update();
+    report.editionsInterrupted={state,previous:await shell(old)};
+    assert.equal(state,'redundant','書庫驗證程式中斷時不可啟用不完整的跑團套件');
+    assert.deepEqual(report.editionsInterrupted.previous,report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {
+      await boot(old);
+      report.editionsRollback=await table.rollback(page,report.originalModule);
+    } finally {
+      offline=false;
+      await context.setOffline(false);
+    }
+    await page.goto(base+'/check.html');
+    pass('模組書庫更新中斷時保留上一版，離線重開仍可讀取舊稿');
+  }
   if(agent){
     drop='os/flow/tasks.mjs';
     const state=await update();
