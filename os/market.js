@@ -467,7 +467,7 @@
   }
   function srcOpts(kind) {
     var a = [];
-    if (kind === 'app') (APPS ? APPS.list() : []).forEach(function (m) { a.push({ id: 'app:' + m.id, n: m.name, s: '我的 App・版本 ' + (m.ver || 1), get: function () { return APPS.exportObj(m.id); }, title: m.name, ver: String(m.ver || 1), desc: m.desc || '' }); });
+    if (kind === 'app') (APPS ? APPS.list() : []).forEach(function (m) { if(m.sdk)return; a.push({ id: 'app:' + m.id, n: m.name, s: '我的 App・版本 ' + (m.ver || 1), get: function () { return APPS.exportObj(m.id); }, title: m.name, ver: String(m.ver || 1), desc: m.desc || '' }); });
     if (kind === 'theme') {
       a.push({ id: 'cur', n: '現在的外觀', s: '介面配色、系統配色、漸層桌布、圖示、聊天氣泡、狀態欄', get: K.currentTheme, title: '我的主題' });
       var sc = []; try { sc = JSON.parse(localStorage.getItem('warmth.schemes') || '[]'); } catch (e) { sc = []; }
@@ -801,7 +801,7 @@
     if (!h) return;
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* 略過 */ }
     var m = /^upload=app:([a-z0-9]{4,24})$/i.exec(h);
-    if (m && APPS) { var ex = APPS.exportObj(m[1]), mt = APPS.meta(m[1]); if (ex) { openUpload({ kind: 'app', content: ex, title: mt.name, version: String(mt.ver || 1), desc: mt.desc || '' }); return; } }
+    if (m && APPS) { var ex = APPS.exportObj(m[1]), mt = APPS.meta(m[1]); if (ex && !mt?.sdk) { openUpload({ kind: 'app', content: ex, title: mt.name, version: String(mt.ver || 1), desc: mt.desc || '' }); return; } }
     if (/^upload/.test(h)) { var o = K.takeHandoff(); if (o && o.kind && K.KINDS.indexOf(o.kind) >= 0) openUpload({ kind: o.kind, content: o.content, title: o.title || '' }); else openUpload({}); return; }
     if (h === 'sb') { tab('installed'); openSb(K.sbCurrent() && K.sbCurrent().on ? K.sbCurrent() : null); return; }
     if (h === 'installed') tab('installed');
