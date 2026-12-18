@@ -324,7 +324,7 @@ async function run() {
 
   console.log('\n私聊：語音、表情、圖片');
   await panel(fa, 'plus');
-  eq((await texts(fa, '#lk-panel .lk-tool b')).join('|'), '圖片|錄音|檔案|邀請 AI|遊戲中心|好友聯機|一起畫畫|一起學習|一起聽歌|一起看片|語音通話|視訊通話|文字朗讀|紅包|轉帳', '核對現行私聊功能');
+  eq((await texts(fa, '#lk-panel .lk-tool b')).join('|'), '圖片|錄音|檔案|邀請 AI|遊戲中心|雙人創作室|好友聯機|一起畫畫|一起學習|一起聽歌|一起看片|語音通話|視訊通話|文字朗讀|紅包|轉帳', '核對現行私聊功能');
   await lay(fa, '＋面板'); await shot2(A, 'chat-plus-panel');
   await act(fa, 'voice-new'); await sheetOpen(fa);
   ok(/不是錄你的聲音/.test(await text(fa, '#lksheet')), '語音面板老實寫：是把字念出來，不是錄音');
@@ -569,7 +569,11 @@ async function run() {
   const SECRET = 'PERSONA_SECRET_7Q2';
   const ai = await aiSetup(A, '阿澈', '說話很溫和的咖啡店店員。' + SECRET + ' 這一段是只有帶他來的人知道的設定。');
   ok(ai.prov === 200 && ai.id, '（準備）小禾這台接上假模型、有一個自己的角色「阿澈」', ai);
-  await panel(fa, 'plus'); await act(fa, 'guest-new'); await sheetOpen(fa);
+  await panel(fa, 'plus');
+  const groupActions=await texts(fa,'#lk-panel .lk-tool b');
+  ok(groupActions.includes('群組電台') && groupActions.includes('渡星群島') &&
+    !groupActions.includes('雙人創作室') && !groupActions.includes('遊戲中心'), '群組提供電台和群島，雙人入口留在私聊', groupActions);
+  await act(fa, 'guest-new'); await sheetOpen(fa);
   await fa.waitForSelector('#lksheet .lk-list.pick [role="radio"]', { timeout: 6000 });
   // away.e2e.mjs 另驗證明確開放代說時，角色卡和雲端權限的完整生命週期。
   const away = '#lksheet [data-f="away"]';
