@@ -82,6 +82,56 @@
     });
   }
 
+  // Same account and login generation as signalling. No caching a bearer
+  // token or returning it to the call UI. POST only on explicit call setup.
+  async function voiceRoute(grant,signal) {
+    const owner=account(), c=cfg();
+    if (!owner || (bound && bound!==owner)) throw stale();
+    if (!bound) bind(owner);
+    if (!c.url) throw err('MISSING','未連線到雲端');
+    const revision=generation;
+    const guard=()=>{
+      if (revision!==generation || account()!==owner || signal?.aborted) throw stale();
+      if (ctrl.signal.aborted) throw err('LINK_ROUTE','中繼連線已逾時');
+      if (protectedMode()) throw err('LINK_CALL_PROTECTED','帳號保護已限制即時通話');
+    };
+    const ctrl=new AbortController(), abort=()=>ctrl.abort();
+    guard();
+    const stop=track(abort);
+    const timer=setTimeout(abort,6500);
+    signal?.addEventListener('abort',abort,{once:true});
+    try {
+      const headers=c.key?{apikey:c.key}:{};
+      if (grant) {
+        const tok=await token();
+        guard();
+        if (!tok) throw stale();
+        headers.Authorization='Bearer '+tok;
+        headers['Content-Type']='application/json';
+      }
+      const response=await fetch(c.url+'/functions/v1/voice-route',{
+        method:grant?'POST':'GET',headers,cache:'no-store',credentials:'omit',redirect:'error',
+        signal:ctrl.signal,body:grant?JSON.stringify(grant):undefined
+      });
+      const j=await response.json().catch(()=>null);
+      guard();
+      if (response.status===404 || (response.status===503 && j?.error==='unconfigured')) return null;
+      if (response.status===401) throw stale();
+      if (response.status===403) throw err('LINK_ROUTE_DENIED','通話已結束或授權已失效');
+      if (response.status===429) throw err('LINK_RATE','中繼連線已達上限，請稍後再試');
+      if (!response.ok || j?.ok!==true || j.v!==1) throw err('LINK_ROUTE','中繼服務暫時無法使用');
+      return j;
+    } catch(e) {
+      guard();
+      if (typeof e.code==='string') throw e;
+      throw err('LINK_ROUTE','中繼服務暫時無法使用');
+    } finally {
+      signal?.removeEventListener('abort',abort);
+      clearTimeout(timer);
+      stop();
+    }
+  }
+
   // ---------- 我的名片 ----------
   var ME = null, readyP = null, readyAt = 0;
   function protectedMode() {
@@ -397,7 +447,7 @@
     },
     ready: ready,
     me: function () { return bound === account() ? ME : null; },
-    session: session, protectedMode, protect,
+    session: session, protectedMode, protect, voiceRoute,
     rpc: rpc,
     okImg: okImg, compress: compress, avatarFrom: avatarFrom, stickerFrom: stickerFrom, clientId: cid,
     hidden, listen, watchRoom: watchRoom, watchList: watchList, badge: badge,
