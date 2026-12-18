@@ -14,6 +14,7 @@ const ordinary='yw-pages-older';
 const notes='os/Notes.dc.html',world='os/WorldBook.html',album='os/Album.html',settings='os/Settings.dc.html';
 const connect='os/Connect.html', identity='os/Identity.html';
 const workspace='os/Workspace.html',angel='os/Angel.html';
+const table='os/Table.html',trpg='os/TrpgClub.html',documents='os/Files.html';
 const music='os/OST.html';
 const audioFiles=[music,'os/ost-page.js','os/ost-page.css','os/skin/OST.css'];
 const shortcuts='os/Shortcuts.html';
@@ -39,6 +40,8 @@ const retained={
   'shortcuts-style-outage':[shortcuts],'device-style-outage':[],'weather-outage':[weather],
   'weather-bottle-outage':[bottle[0]],'weather-home-outage':[],
   angel:[angel],'angel-outage':[angel],'club-outage':[angel],'people-outage':[angel],
+  table:[table],trpg:[trpg],documents:[documents],both:[trpg,table,workspace,documents],
+  'table-outage':[trpg],'shared-outage':[table],'documents-outage':[workspace],'files-core-outage':[],
   workspace:[workspace],'workspace-shell':[workspace],'workspace-outage':[workspace],
   'workspace-style-outage':[workspace],'workspace-mood-outage':[workspace],'workspace-album-outage':[workspace],
   dream:[dream],'dream-outage':[dream],'dream-shell-outage':[],life:[life],phone:[phone],clock:[clock],'life-outage':[life],'phone-outage':[phone],'clock-outage':[clock],
@@ -53,6 +56,8 @@ const retained={
   'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
 };
 const outage={
+  'table-outage':'os/table/workshop.mjs','shared-outage':'os/shared/markup.mjs',
+  'documents-outage':'os/files.mjs','files-core-outage':'yw-files.js',
   'people-outage':'os/angel/an-people.js?v=20261217contacts1',
   'angel-outage':'os/angel/an-settings.js?v=20261217world1','club-outage':'os/angel/an-club.js?v=20261217agenda1',
   'music-outage':'os/ost-page.js','music-style-outage':'os/skin/OST.css',
@@ -73,7 +78,7 @@ const outage={
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js','subscription-outage':'yowen-supabase.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js','ocr-outage':'os/ocr.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['table','trpg','documents','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -207,9 +212,13 @@ function fixture(mode,crypto,source=src){
       const apps=retained[mode]||[];
       assert.equal(conditional,2+apps.length);
       const expected=new Set(required.REOPEN);
+      // Check the exact document set independently of the worker manifest.
+      const entries=new Set(apps);
+      if(entries.has(table)||entries.has(trpg)){entries.add(table);entries.add(trpg);entries.add(documents);}
+      if(entries.has(workspace)||entries.has(documents)){entries.add(workspace);entries.add(documents);}
       for(const bundle of required.APP_REOPEN){
         const wanted=apps.includes(bundle[0]);
-        assert.equal(stores.get(current).has(scope+bundle[0]),wanted,bundle[0]);
+        assert.equal(stores.get(current).has(scope+bundle[0]),entries.has(bundle[0]),bundle[0]);
         if(wanted)for(const path of bundle)expected.add(scope+path);
       }
       assert.deepEqual([...stores.get(current).keys()].sort(),[...expected].sort());
@@ -241,7 +250,7 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     assert.equal(new Set(SHELL_LIST).size,SHELL_LIST.length);
     const listed=new Set(SHELL_LIST);
     const {APP_REOPEN,ALBUM_BUNDLE,WARM_LIST}=t.required;
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel,table,trpg,documents].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
     for(const path of Object.values(dynamic).flat()) {
@@ -254,6 +263,16 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
       assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'optional '+path);
     }
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===shortcuts)),shortcutFiles);
+    for(const entry of [table,trpg,workspace,documents]){
+      const app=APP_REOPEN.find(b=>b[0]===entry);
+      const files=[...dedicated,documents,'os/files.mjs','os/files.css','os/shared/markup.mjs','os/shared/uuid.mjs'];
+      if(entry===table||entry===trpg) files.push(trpg,table,'os/trpg-modules.js','os/table/story.mjs',
+        'os/table/styles.css','os/table/workshop.mjs','os/table/strings.mjs','os/table/voice.mjs');
+      for(const path of files) {
+        assert.ok(app.includes(path),entry+' needs '+path);
+        assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'should be on-demand '+path);
+      }
+    }
     const bundle=APP_REOPEN.find(b=>b[0]===workspace);
     for(const path of dedicated){
       assert.ok(bundle.includes(path));
@@ -264,7 +283,7 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     assert.ok(REOPEN.includes(scope+'os/todo-core.js'));
     const controls=[settings,'os/Percept.html','os/Proactive.html','os/Device.html',
       'yw-events.js','os/Universe.html','os/universe.js','os/universe.css'];
-    for(const asset of [...controls,'yw-living-soul.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js','yw-taphone.js','os/dream-store.js',
+    for(const asset of [...controls,'yw-files.js','yw-living-soul.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js','yw-taphone.js','os/dream-store.js',
       'yowen-supabase.js','os/link-api.js','os/link-guests.js','os/mcp-vault.js','os/mcp.js','os/ocr.js','yw-percept-collect.js','yw-device-android.js','yw-device-ios.js',
       'yw-device-iphone.js','yw-device-web.js','os/island.js','os/call-pill.js']){
       assert.ok(REOPEN.includes(scope+asset),asset);

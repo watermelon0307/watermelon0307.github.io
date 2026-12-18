@@ -162,6 +162,7 @@ async function sendWhileOffline(chat){
 const checkNotes=process.env.OFFLINE_NOTES==='1';
 const audio=process.env.OFFLINE_AUDIO==='1'?await import('./offline-audio.mjs'):null;
 const deviceApps=['1','bottle'].includes(process.env.OFFLINE_DEVICE)?await import('./offline-device.mjs'):null;
+const table=process.env.OFFLINE_TABLE==='1'?await import('./offline-table.mjs'):null;
 const workspace=process.env.OFFLINE_WORKSPACE==='1'?await import('./offline-workspace.mjs'):null;
 const roleApps=process.env.OFFLINE_ROLES==='1'?await import('./offline-roles.mjs'):null;
 const applications=process.env.OFFLINE_APPS==='1'?await import('./offline-apps.mjs'):null;
@@ -244,6 +245,10 @@ async function checkChat(expected) {
     if (deviceApps && expected===build) {
       report.device=await deviceApps.verify(page,build,auditCache);
       pass('換版後立即斷網，裝置設定可進入捷徑，主畫面能讀取先前的天氣，程式逐一符合新版');
+    }
+    if (table && expected===build) {
+      report.table=await table.verify(page,build,report.originalModule,()=>boot(build));
+      pass('跑團換版後斷網，從舊大廳開啟工坊、匯入模組、寫入虛擬檔案，重開後新舊資料完整');
     }
     if (workspace && expected===build) {
       report.workspace=await workspace.verify(page,build,()=>boot(build));
@@ -536,6 +541,7 @@ try {
   if (chatApps) report.chatBefore=await chatApps.prepare(page,old);
   if (audio) report.audioBefore=await audio.prepare(page,old);
   if (deviceApps) report.deviceBefore=await deviceApps.prepare(page,old);
+  if (table) report.originalModule=await table.prepare(page,old);
   if (workspace) report.workspaceBefore=await workspace.prepare(page,old);
   if (roleApps) report.roleBefore=await roleApps.visit(page);
   if (checkNotes) await prepareNotes();
