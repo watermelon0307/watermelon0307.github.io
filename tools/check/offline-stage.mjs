@@ -1,0 +1,107 @@
+// Upgrade from the old Avatar and Theater pages. Open a genuine VRM
+// through the production viewer before upgrading. Its bytes stay in IDB.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import {robot} from './stage-model.mjs';
+
+const viewer='vendor/three-vrm/three-vrm.bundle.min.js';
+const files=['os/Avatar.html','os/Theater.html','os/Stage.html','os/avatar-stage.html',
+  'os/avatar.js?v=20261218a','os/avatar.css?v=20261218a','os/avatar-store.js?v=20261218a',
+  'os/avatar-stage.js?v=20261218a','os/l2d-emotion.js','os/wardrobe.js',
+  'os/theater.js?v=20261218b','os/theater.css?v=20261207a','yw-stage.js','yw-files.js','os/Files.html',
+  'os/shared/markup.mjs','os/shared/uuid.mjs',
+  ...['app.mjs','views.mjs','backdrop.mjs','media.mjs','cast.mjs','strings.mjs','stage.css'].map(x=>'os/stage/'+x)];
+async function frame(page,name){
+  const el=page.locator('.wos-win.top.ready[data-page="'+name+'"] iframe');
+  return (await el.elementHandle({timeout:16000})).contentFrame();
+}
+async function app(page,name){
+  await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
+  await page.evaluate(()=>{ if (WarmthOS.depth) WarmthOS.home(); });
+  await page.waitForFunction(()=>!WarmthOS.depth && !document.querySelector('.wos-moving,.wos-slash'));
+  await page.evaluate(name=>WarmthOS.nav(name+'.html',{}),name);
+  return frame(page,name);
+}
+export async function prepare(page,old){
+  const theater=await app(page,'Theater');
+  await theater.locator('#thview').waitFor();
+  const av=await app(page,'Avatar');
+  await av.locator('[data-t=pick][data-id=offline_char]').waitFor();
+  const data=await av.evaluate(async encoded=>{
+    const file=new File([Uint8Array.from(atob(encoded),x=>x.charCodeAt(0))],'vega.vrm');
+    const meta=await YWAvatars.importVRM(file);
+    YWAvatars.bind('offline_char',meta,{scale:1.1});
+    return {id:meta.id,gl:!!document.createElement('canvas').getContext('webgl2')};
+  },robot().toString('base64'));
+  await av.locator('[data-t=pick][data-id=offline_char]').click();
+  if(data.gl)await av.waitForFunction(()=>document.querySelector('#avpv iframe')?.contentWindow?.YWAvatarStage?.state.state==='ready',null,{timeout:24000});
+  await page.waitForFunction(async({paths,old})=>{
+    const c=await caches.open('yw-shell-'+old);
+    const p=await caches.open('yw-pages-'+old);
+    return (await Promise.all(paths.map(async path=>!!(await c.match('/'+path)||await p.match('/'+path))))).every(Boolean);
+  },{paths:['os/Theater.html','os/Avatar.html',...(data.gl?[viewer]:[])],old},{timeout:18000});
+  return data;
+}
+export async function verify(page,build,data,restart){
+  const hashes=await page.evaluate(async({build,all})=>{
+    const c=await caches.open('yw-shell-'+build),result={};
+    for(const path of all) {
+      const asset=await c.match('/'+path);
+      if(!asset?.ok)throw Error('Missing '+path);
+      const bytes=await crypto.subtle.digest('SHA-256',await asset.arrayBuffer());
+      result[path]=[...new Uint8Array(bytes)].map(b=>b.toString(16).padStart(2,'0')).join('');
+    }
+    if(await c.match('/vendor/live2d/live2dcubismcore.min.js'))throw Error('unused renderer');
+    return result;
+  },{build,all:[...files,...(data.gl?[viewer]:[])]});
+  for(const [path,hash] of Object.entries(hashes)) {
+    const expected=createHash('sha256').update(await readFile(new URL('../../'+path,import.meta.url))).digest('hex');
+    assert.equal(hash,expected,path);
+  }
+  const av=await app(page,'Avatar');
+  await av.locator('[data-t=pick][data-id=offline_char]').click();
+  const details=await av.evaluate(async()=>{
+    const a=YWAvatars,b=a.binding('offline_char');
+    const shelf=await a.changeLook('offline_char',0,'capture',{name:'星星',expected:JSON.stringify(b)});
+    return {model:b.model,scale:b.scale,look:shelf.items[0].id};
+  });
+  assert.equal(details.model,data.id);assert.equal(details.scale,1.1);
+  const enter=async()=>{
+    const th=await app(page,'Theater');
+    await th.locator('[data-t=stage]').click();
+    return frame(page,'Stage');
+  };
+  const t=await enter();
+  await t.locator('[data-op=new]').click();
+  await t.locator('[data-key=project]').fill('車站');
+  await t.locator('[data-op=add-role]').click();
+  await t.locator('[data-key=name]').fill('燈塔守衛');
+  await t.locator('[data-key=cast]').selectOption('offline_char');
+  await t.locator('[data-key=look]').selectOption(details.look);
+  await t.locator('[data-op=write]').click();
+  await t.locator('[data-key=title]').fill('旅程');
+  await t.locator('[data-key=role]').selectOption({index:1});
+  await t.locator('[data-key=feeling]').selectOption('think');
+  await t.locator('[data-key=text]').fill('下一站，就是我們的目的地。');
+  await t.locator('[data-op=run]').click();await t.locator('[data-op=save]').click();
+  await t.locator('[data-op=begin]').click();
+  const rendered=async fr=>{
+    if (!data.gl)return;
+    await fr.waitForFunction(()=>document.querySelector('#person iframe')?.contentWindow?.YWAvatarStage?.state.state==='ready',null,{timeout:25000});
+    assert.equal(await fr.evaluate(()=>document.querySelector('#person iframe').contentWindow.YWAvatarStage.state.emotion),'think');
+  };
+  await rendered(t);
+  await page.evaluate(()=>window.__yuwenLocal.flush());
+  await restart();
+  const again=await enter();
+  assert.equal(await again.evaluate(()=>navigator.onLine),false);
+  await again.locator('[data-op=open]').click();
+  await again.locator('[data-op=resume]').click();
+  await again.getByText('下一站，就是我們的目的地。',{exact:true}).waitFor();
+  await rendered(again);
+  await again.locator('[data-op=advance]').click();
+  await again.getByText('演出結束',{exact:true}).waitFor();
+  await restart();
+  return {files:Object.keys(hashes).length,renderer:data.gl,offline:true,resumed:true};
+}
