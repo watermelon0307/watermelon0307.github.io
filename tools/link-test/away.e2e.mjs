@@ -272,7 +272,8 @@ async function run() {
   for (const f of [resolve(HERE, 'stub-auth.sql'), resolve(ROOT, 'supabase/migrations/20270104_warmth_link.sql'), resolve(ROOT, 'supabase/migrations/20270109_warmth_friends.sql'), resolve(ROOT, 'supabase/migrations/20270113_warmth_link_away.sql'),
     resolve(ROOT, 'supabase/migrations/20270114_warmth_link_turn.sql'),
     resolve(ROOT, 'supabase/migrations/20270115_warmth_link_away_guard.sql'),
-    resolve(ROOT, 'supabase/migrations/20270116_warmth_link_circle.sql')]) {
+    resolve(ROOT, 'supabase/migrations/20270116_warmth_link_circle.sql'),
+    resolve(ROOT, 'supabase/migrations/20270119_warmth_link_begin.sql')]) {
     const r = psql(['-d', DB, '-f', f]); if (r.status !== 0) throw new Error('套用 ' + f + ' 失敗：' + r.stderr);
   }
   su(Object.values(UID).map((u) => "insert into auth.users(id, email) values ('" + u + "', '" + u.slice(-2) + "@away.example');").join(' '));

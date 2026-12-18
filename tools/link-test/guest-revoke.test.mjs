@@ -90,6 +90,10 @@ console.log('✓ 角色排程、打字、確認、重試均重新核對原訊息
   L.room=async()=>info;
   const peers=G.roomPeers(info);
   assert.equal(peers.length,4);
+  const collision=G.roomPeers({members:[a,b,{id:'suffix',nickname:'小夏（成員2）'},{id:'hidden',nickname:'小\u200b夏'}],
+    guests:[{owner:b.id,key:'copy',name:'小夏'}]});
+  assert.equal(collision.length,5);
+  assert.equal(new Set(collision.map(p=>p.label.normalize('NFKC').replaceAll('\u200b',''))).size,5);
   assert.equal(peers[3].by,peers[1].label);
   assert.equal(new Set(peers.map(p=>p.label)).size,4);
   const profile={style:'說話很輕',ties:Object.fromEntries(peers.map((p,i)=>[p.key,'對象'+i]))};

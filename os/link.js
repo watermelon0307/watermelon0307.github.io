@@ -929,7 +929,7 @@
   function guestNudge(C, m) {
     var G = guests(); if (!G || !m) return;
     var q = m.reply ? C.msgs.filter(function (x) { return x.id === m.reply && x.kind === 'bot' && x.meta && x.meta.key; })[0] : null;
-    G.nudge(C.id, m, q ? { replyKey: q.meta.key } : null);
+    G.nudge(C.id, m, q ? { replyKey: q.meta.key, replyOwner: q.sender } : null);
   }
   function guestTyping(C) { var G = guests(), n = G && C ? G.typing(C.id) : ''; return n ? n + ' 正在輸入…' : ''; }
   if (TOPW) (function () {
@@ -1070,10 +1070,15 @@
       closeSheet();toast(shareButton?'已儲存並同步到離線代答':C.scope?.shared?'已儲存在這台裝置，離線代答仍用上次同步的內容':'已儲存，下次回話時生效');
     }
     const label=text=>el('b',{text});
+    const elapsed=G.timing?.(C.id,user,g.key);
+    const duration=ms=>ms<1000?ms+' 毫秒':(ms/1000).toFixed(2)+' 秒';
     openSheet('群內人設與關係',[
       el('p.lk-p',{text:g.name+' 會記得是你帶 TA 進來的。只填可以在群裡提到的內容。留白時，對其他人會保持初識的分寸。'}),
       label('回覆速度'),rate,
       el('p.lk-fine',{text:'最快會在模型寫完、確認授權後送出。自訂速度以 5 個字元為一詞，包含模型生成時間。兩者都遵守群聊發言間隔。'}),
+      ...(elapsed?[el('p.lk-fine',{'data-guest-timing':'',text:'這台裝置上次回覆共用 '+duration(elapsed.total)+
+        '（從收到訊息至送達）。候位 '+duration(elapsed.queue)+'、準備與讀取 '+duration(elapsed.prepare)+
+        '、模型 '+duration(elapsed.model)+'、等待與覆核 '+duration(elapsed.wait)+'、送出 '+duration(elapsed.post)+'。'})]:[]),
       label('群內說話習慣'),style,label('與你（'+owner.label+'，邀請人）的關係和稱呼'),mine,
       el('button.lk-link',{'data-a':'sheet-fn','data-f':'fillRole',text:'從角色設定帶入空白欄位，先預覽'}),
       ...(others.length?[label('與其他成員或角色的關係和稱呼'),select,other]:[]),

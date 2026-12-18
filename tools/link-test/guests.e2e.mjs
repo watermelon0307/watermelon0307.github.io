@@ -23,7 +23,7 @@ const DB = 'warmth_guests_' + process.pid;
 const turns = process.env.WARMTH_LINK_LEGACY !== '1';
 const checked = turns && process.env.WARMTH_LINK_LEGACY !== 'turn';
 const turnRoute=checked?'send_checked':'send_turn';
-const writes = [];
+const writes = [], claims = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function loadPlaywright() {
@@ -132,6 +132,7 @@ async function linkRoutes(ctx, U) {
     if (name === 'send_turn' || name === 'send_checked' || (name === 'send' && args.p_kind === 'bot')) {
       writes.push({ name, id: args.p_client_id, stamped:/^[0-9a-f]{64}$/.test(args.p_stamp) });
     }
+    if (name === 'begin_turn') claims.push(args);
     const early = HOOK.before && await HOOK.before(U, name, args);
     const r = early || await rpc(uid, name, args);
     if (HOOK.after) await HOOK.after(U, name, args, r);
@@ -239,7 +240,7 @@ async function run() {
   for (const f of [resolve(HERE, 'stub-auth.sql'), resolve(ROOT, 'supabase/migrations/20270104_warmth_link.sql'), resolve(ROOT, 'supabase/migrations/20270109_warmth_friends.sql'),
     ...(checked ? [resolve(ROOT,'supabase/migrations/20270113_warmth_link_away.sql')] : []),
     ...(turns ? [resolve(ROOT, 'supabase/migrations/20270114_warmth_link_turn.sql')] : []),
-    ...(checked ? ['20270115_warmth_link_away_guard','20270116_warmth_link_circle'].map(n=>resolve(ROOT,'supabase/migrations/'+n+'.sql')) : [])]) {
+    ...(checked ? ['20270115_warmth_link_away_guard','20270116_warmth_link_circle','20270119_warmth_link_begin'].map(n=>resolve(ROOT,'supabase/migrations/'+n+'.sql')) : [])]) {
     const r = psql(['-d', DB, '-f', f]); if (r.status !== 0) throw new Error('套用 ' + f + ' 失敗：' + r.stderr);
   }
   su(Object.values(UID).map((u) => "insert into auth.users(id, email) values ('" + u + "', '" + u.slice(-2) + "@guests.example');").join(' '));
@@ -348,6 +349,8 @@ async function run() {
   /* ============ 三、角色叫角色 ============ */
   console.log('\n角色叫另一個角色的名字');
   await profile(fa);
+  const timing=await fa.locator('#lksheet [data-guest-timing]').textContent({timeout:4000});
+  ok(/候位.*模型.*等待與覆核.*送出/.test(timing)&&!/阿澈|小禾/.test(timing),'僅這台裝置看到最近一次送出的分段耗時，不含對話或身分');
   await fa.selectOption('#lksheet [aria-label="回覆速度"]','80');
   await sfn(fa,'saveRole');await sheetGone(fa);
   await profile(fa);
@@ -444,6 +447,7 @@ async function run() {
   ok(botsAfter(base).length === 1 && LLM.calls.length - c1 === 1, '只有一句，也沒有為了重送再叫一次模型', { bots: botsAfter(base).length, calls: LLM.calls.length - c1 });
 
   const routes = writes.filter(w => w.name === turnRoute);
+  if(checked)ok(claims.length>0&&claims.every(c=>c.p_epoch&&c.p_key&&c.p_origin<=c.p_trigger),'網頁只按觸發訊息和現有邀請向伺服器領取生成資料');
   if(checked)ok(writes.every(w=>w.name==='send_checked'&&w.stamped),'每次發言都帶上伺服器核發的對話版本，沒有降級');
   const legacy = writes.filter(w => w.name === 'send');
   ok(turns ? routes.length > 0 && !legacy.length : routes.length === 2 && legacy.length > 0,

@@ -90,3 +90,55 @@ for(const [mode,body,immediate] of [[false,'讀書會開始了',true],[true,'讀
   assert.equal(x.sent.length,1);
 }
 console.log('✓ 略過已知不接話的候位，保留未知狀態及明確點名的順序');
+
+// The queue and split timing are device local. No network polling while waiting.
+for (const [wpm,deadline] of [[0,3300],[60,9000],[80,9000]]) {
+  const x=await guest({local:true,others:[peer]});
+  x.config({groupRole:{wpm}});
+  x.local=async r=>response({text:'水',epoch:1,seen:r.body.messageId,stamp});
+  x.watch.onMessages([{id:11,kind:'text',sender:'reader',body:'阿青、小樺，這個呢？'}]);
+  await x.advance(deadline-1);
+  assert.equal(x.notes.length,0);
+  await x.advance(1);
+  assert.deepEqual(x.notes.map(r=>r.body.guestKey),['mine']);
+  assert.equal(x.notes.length,1);
+}
+{
+  const x=await guest({local:true,others:[{key:'mine',name:'阿青',owner:'friend'}]});
+  const G=x.win.WarmthGuests;
+  x.local=r=>new Promise(ok=>x.win.setTimeout(()=>ok(response({text:'涼風',modelMs:152,seen:12,epoch:1,stamp})),212));
+  x.win.WarmthLink.sendChecked=async(...args)=>new Promise(ok=>x.win.setTimeout(()=>ok({
+    id:13,sender:'member-A',kind:'bot',meta:{key:'mine'},cid:args[7]
+  }),45));
+  x.watch.onMessages([{id:11,kind:'text',sender:'reader',body:'阿青、小樺，今天的天氣如何？'}]);
+  await x.advance(350);
+  assert.equal(x.notes.length,0);
+  x.watch.onMessages([{id:12,kind:'bot',meta:{key:'mine'},sender:'friend',body:'微風'}]);
+  await x.advance(256);
+  assert.equal(G.timing('books','member-A','mine'),null);
+  await x.advance(1);
+  assert.deepEqual({...G.timing('books','member-A','mine')},{queue:350,prepare:60,model:152,wait:0,post:45,total:607});
+  assert.equal(G.timing('books','member-B','mine'),null);
+  assert.equal(G.timing('books','member-A','other'),null);
+  assert.equal(x.notes[0].body.origin,11);
+  x.enabled=false;x.watch.onRev(2);await x.advance(0);
+  assert.equal(G.timing('books','member-A','mine'),null);
+}
+console.log('✓ 不同邀請人用同一代號按發言身分排隊，最快模式縮短點名等候，授權變動會清除分段耗時');
+
+for (const [author,n] of [['friend',2],['different',1]]) {
+  const x=await guest({local:true}), gate=deferred();
+  x.local=async r=>{
+    if(r.body.messageId===11)await gate.promise;
+    return response({text:'一起去書店吧。',epoch:1,seen:r.body.messageId,stamp});
+  };
+  x.win.WarmthLink.sendChecked=async(...args)=>({id:13,sender:'member-A',kind:'bot',meta:{key:'mine'},cid:args[7]});
+  x.message();await x.advance(60);
+  x.watch.onMessages([{id:12,kind:'text',sender:author,body:'我想去找一本書。'}]);
+  gate.resolve();await x.advance(200);
+  assert.equal(x.notes.length,n);
+  assert.ok(x.notes.every(r=>r.body.origin===11));
+  assert.equal(x.notes.at(-1).body.messageId,n===2?12:11);
+  assert.equal(x.emitted('sent').length,1);
+}
+console.log('✓ 補充內容只認同一位點名者，保留原點名，其他人的普通插話不會多叫模型');

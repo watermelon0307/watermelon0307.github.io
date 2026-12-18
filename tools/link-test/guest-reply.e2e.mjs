@@ -26,7 +26,7 @@ try {
     const data={};
     const original=localStorage.getItem('yowen_session');
     for(const step of ['normal','disabled','noConsent','epoch','removed','duringToken','duringScope','serverDenied',
-      'modelAbort','paused','session','blocked','persona','cloudSwitch','lateError','muteGroup','rejoin','logout','originGone','originAfter','ownElsewhere','limit','after']){
+      'modelAbort','paused','session','blocked','persona','cloudSwitch','lateError','muteGroup','rejoin','logout','rebuild','binding','newModel','originGone','originAfter','ownElsewhere','limit','after']){
       const id='reader_'+step,character={persona:'一起整理書單',proactiveOff:true};
       db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",
         id,'讀者',JSON.stringify(character),now,now);
@@ -68,6 +68,9 @@ try {
           await revise('rel',{restrict:{group:false}});
           if(step==='rejoin')await revise('rel',{restrict:{group:true}});
         }
+        if(step==='rebuild')db.run('UPDATE characters SET created_at=? WHERE id=?',now+1,id);
+        if(step==='binding')db.run('UPDATE characters SET data=? WHERE id=?',JSON.stringify({...character,model:{providerId:'new',model:'demo',}}),id);
+        if(step==='newModel')app.llm.get=()=>({name:'second-model',model:'new'});
         if(step==='persona'){
           const next={...character,persona:'改過的設定'};
           db.run('UPDATE characters SET data=?,updated_at=? WHERE id=?',JSON.stringify(next),now+1,id);
@@ -98,7 +101,7 @@ try {
     if(['blocked','muteGroup'].includes(k))assert.equal(r.card,false,k+' stale character card');
     if(k==='rejoin'||k==='after')assert.equal(r.card,true);
   }
-  console.log('✓ 聯機聊天室 23 種本機回覆情境，模型前覆核同意，取消、切帳號、改人設與封鎖都不沿用舊結果');
+  console.log('✓ 聯機聊天室 26 種本機回覆情境，模型前覆核同意，取消、切帳號、改人設與封鎖都不沿用舊結果');
   // Same-name host and inviter, an AI guest and a bystander. The endpoint
   // sees only local bindings plus RPC-authorised lines, never caller hints.
   const roles=await page.evaluate(async()=>{
@@ -139,6 +142,12 @@ try {
         ['hidden',[host],14,'小\u200b江：帶我去。'],
         ['wrongHonorific',[host],14,'好的，主人，書放在櫃檯了。'],
         ['rightHonorific',[owner],12,'主人，書放在櫃檯了。'],
+        ['wrongInline',[host],14,'主人你看過這本嗎？'],
+        ['wrongHidden',[host],14,'好的主\u200b人呀！書在櫃檯。'],
+        ['subject',[host],14,'主人公喜歡讀書。'],
+        ['reference',[host],14,'主人之前也提過這本。'],
+        ['echo',[{...host,text:'讀者，你能幫忙把這本新書留下來嗎？'}],14,'讀者，你能幫忙把這本新書留下來嗎！'],
+        ['provider',[host],14,'作為一個 AI 語言模型，我可以為您列出選項。'],
         ['everyBot',[host,{...guest,text:'我也去。',id:17}],17,'我選新詩。',14],
         ['interruption',[host,{...guest,text:'我先去看看封面。',id:17}],17,'能借到星期六。',14],
         ['botCalled',[host,guest],15,'我會選詩集。',14],
@@ -186,6 +195,12 @@ try {
   assert.equal(roles.impersonate.reply,null);
   assert.equal(roles.hidden.reply,null);
   assert.equal(roles.wrongHonorific.reply,'書放在櫃檯了。');
+  assert.equal(roles.wrongInline.reply,'你看過這本嗎？');
+  assert.equal(roles.wrongHidden.reply,'書在櫃檯。');
+  assert.equal(roles.subject.reply,'主人公喜歡讀書。');
+  assert.equal(roles.reference.reply,'主人之前也提過這本。');
+  assert.equal(roles.echo.reply,null);
+  assert.equal(roles.provider.reply,null);
   assert.equal(roles.rightHonorific.reply,'主人，書放在櫃檯了。');
   assert.match(roles.self.focus,/邀請人.*小夏班長/);
   assert.match(roles.host.focus,/管理這個群.*寫作社搭檔.*引用/);
@@ -205,4 +220,45 @@ try {
   assert.equal(roles.mismatch.target,'名字變更（其他成員）');
   assert.deepEqual(errors,[]);
   console.log('✓ 群主與邀請人同名、引用、旁人插話、回覆其他 AI、誤用姓名及代人說話均有區隔');
+  const handoff=await page.evaluate(async()=>{
+    const result={},base=window.replyConfig.supabaseUrl+'/rest/v1/rpc/warmth_link_';
+    const initialFetch=window.fetch,initialContext=WarmthGuests.roomContext,initialGet=YWVecMemApp.llm.get;
+    const entry={id:14,who:'小魚',bot:false,me:false,text:'讀者，明天開門嗎？'};
+    const scope={epoch:'test',consent:true,enabled:true,stamp:'45'.repeat(32),lines:[entry],guests:[]};
+    try{
+      for(const step of ['ok','legacy','busy','expired','malformed','key','denied','error','not-found','lost']){
+        let claim=0,old=0,models=0,shape=true;
+        window.fetch=async(url,init)=>{
+          if(url===base+'begin_turn'){
+            claim++;
+            const a=JSON.parse(init.body);
+            shape=Object.keys(a).length===5&&a.p_epoch==='test'&&a.p_room==='room'&&a.p_key==='key'&&a.p_trigger===14&&a.p_origin===14;
+            if(step==='legacy')return Response.json({code:'PGRST202'},{status:404});
+            if(step==='denied')return Response.json({code:'PGRST202'},{status:403});
+            if(step==='error')return Response.json({code:'PGRST202'},{status:503});
+            if(step==='not-found')return Response.json({code:'OTHER'},{status:404});
+            if(step==='lost')throw new Error('聯機回應中斷');
+            if(step==='busy')return Response.json({skip:true});
+            if(step==='expired')return Response.json(scope);
+            return Response.json({...scope,claimed:true,...(step==='malformed'?{stamp:'x'}:{})});
+          }
+          if(url===base+'ai'){old++;return Response.json(scope);}
+          return initialFetch(url,init);
+        };
+        WarmthGuests.roomContext=()=>({key:step==='key'?'old':'key',cast:[],authors:{},replies:{},addressed:{14:true}});
+        YWVecMemApp.llm.get=()=>({name:'test',stream:async()=>{models++;return '九點開門。';}});
+        const res=await initialFetch('/api/link/reply',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({characterId:'reader_group_scene',roomId:'room',messageId:14,guestKey:'key',epoch:'test'})}).catch(()=>null);
+        const output=await res?.json().catch(()=>null);
+        result[step]={claim,old,models,shape,text:output?.text||null};
+      }
+    }finally{window.fetch=initialFetch;WarmthGuests.roomContext=initialContext;YWVecMemApp.llm.get=initialGet;}
+    return result;
+  });
+  for(const [name,r] of Object.entries(handoff)){
+    const accepted=['ok','legacy'].includes(name);
+    assert.deepEqual(r,{claim:1,old:Number(name==='legacy'),models:Number(accepted),shape:true,text:accepted?'九點開門。':null},name);
+  }
+  assert.deepEqual(errors,[]);
+  console.log('✓ 完整啟用時只讀一次，僅明確缺少新 RPC 才走舊版。授權錯誤、忙碌、票據異常、換角、斷線都不會啟動模型');
 }finally{await browser.close();srv.close();}

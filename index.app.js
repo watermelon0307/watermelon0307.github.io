@@ -43093,7 +43093,7 @@ function ywGuestScene(lines,scope,ctx,self) {
   return {mine,people,roles:roles.join("\n"),others:[...bots],speaker:x=>actors.get(x.id),speech,focus,
     quote,style:clean(ctx?.style,180)};
 }
-function ywGuestText(raw,self,people,owner) {
+function ywGuestText(raw,self,people,owner,history) {
   const content = rf(raw).replace(/\[\[[^\]]*\]\]/g,"");
   // Only a genuine speaker header is special. Keep times, ordinary colons
   // and book titles intact, including the closing quote at the end of a line.
@@ -43120,7 +43120,11 @@ function ywGuestText(raw,self,people,owner) {
     if (first) part = part.slice(first).trim();
     if (first && header(part) < 0) break;
     // Only the inviter can be addressed as the owner. Preserve references to the owner.
-    if (!owner) part = part.replace(/^(?:好的[，,]\s*)?主人[，,、！!：:]\s*/u, "");
+    if (!owner) {
+      // Strip only forms of address. Keep third-person references and nouns
+      // such as 主人公. Do not invent a replacement nickname.
+      part = part.replace(/^(?:(?:好(?:的|啦)?|收到|嗯+|欸|嘿)[，,、\s]*)?(?:主[\u200b-\u200f\u2060\ufeff]*人|master)(?:[啊呀呢～~]*[，,、！!：:。？?\s]+|(?=[你妳您]|$))\s*/iu,"");
+    }
     // Some providers put several people's lines in one paragraph.
     let stop = false;
     for (const split of part.matchAll(/(?:[。！？!?…」』”"]|\s)\s*/gu)) {
@@ -43135,7 +43139,15 @@ function ywGuestText(raw,self,people,owner) {
     if (part) words.push(part);
     if (stop || words.length === 2) break;
   }
-  return Array.from(words.join("\n")).slice(0,200).join("");
+  const result=Array.from(words.join("\n")).slice(0,200).join("");
+  // Suppress long literal echoes of recent lines and provider boilerplate.
+  // A short "好" or a quoted phrase can be a perfectly natural answer.
+  const compact=s=>normalizeName(String(s||"")).replace(/[\s\p{P}]/gu,"");
+  if (!history) return result;
+  const clean=compact(result);
+  if (Array.from(clean).length>=12 && history.slice(-6).some(x=>compact(x.text)===clean)) return "";
+  if (/^(?:作[為为]一?(?:個|个|名)?(?:ai|人工智[能慧])(?:大?語言模型|大?语言模型|助[手理])|as(?:an)?(?:ai)?(?:large)?languagemodel)/iu.test(clean)) return "";
+  return result;
 }
 
 // Local guest replies never cross a restored save, a login change or
@@ -43145,6 +43157,8 @@ async function ywGuestReply(A,c,E,d,L) {
   const db=A.db, owner=ywSessionOwner(), epoch=ywFileEpoch;
   const account=()=>window.YowenID?.session?.()?.id;
   const id=account(), ctrl=new AbortController(), signal=ctrl.signal;
+  const route=client=>JSON.stringify([client?.name,client?.model,client?.ywSrc?.providerId,!!client?.ywSrc?.official]);
+  const initialRoute=route(L), binding=JSON.stringify(d.data?.model);
   const cancel=()=>ctrl.abort(), source=c.req.raw.signal;
   const skip=()=>c.json({text:null});
   const current=()=>{
@@ -43153,7 +43167,9 @@ async function ywGuestReply(A,c,E,d,L) {
       !ywBurstCurrent(A)||window.YowenID?.mode!=="supabase")return false;
     const now=zA(db,d.id);
     return !!now && ywRelOf(A,now).group && !now.data?.sandbox && now.kind===d.kind &&
-      now.name===d.name && now.data?.persona===d.data?.persona && ywGuestTone(now.data)===ywGuestTone(d.data);
+      now.createdAt===d.createdAt && now.name===d.name && now.data?.persona===d.data?.persona &&
+      JSON.stringify(now.data?.model)===binding && ywGuestTone(now.data)===ywGuestTone(d.data) &&
+      route(A.llm.get({characterId:d.id}))===initialRoute;
   };
   if(!current())return skip();
   const changed=ev=>{if(ev.detail===d.id)cancel();};
@@ -43167,13 +43183,26 @@ async function ywGuestReply(A,c,E,d,L) {
     const config = window.YOWEN_AUTH_CONFIG, token = await window.YowenID?.accessToken();
     if (!current()) return skip();
     if (!token || !config?.supabaseUrl || !E.roomId || !E.messageId || !E.epoch) return c.json({ error: "缺少群聊授權" }, 403);
-    const res = await fetch(config.supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/warmth_link_ai", {
+    // Reserve this transcript in the same request that reads it. Only a
+    // missing RPC permits legacy reads, never denial, timeout or a lost ACK.
+    const readRoom = (name,args) => fetch(config.supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/warmth_link_" + name, {
       method: "POST", headers: { "Content-Type": "application/json", apikey: config.supabasePublishableKey || config.supabaseAnonKey, Authorization: "Bearer " + token },
-      signal, body: JSON.stringify({ p_room: E.roomId, p_context: true })
+      signal, body: JSON.stringify({ p_room: E.roomId, ...args })
     });
+    const legacy=()=>readRoom("ai",{p_context:true});
+    let claimed=E.guestKey!==undefined;
+    if(claimed && (typeof E.guestKey!=="string" || !E.guestKey || E.guestKey.length>80))return skip();
+    let res=await (claimed ? readRoom("begin_turn",{p_key:E.guestKey,p_epoch:E.epoch,
+      p_origin:E.origin??E.messageId,p_trigger:E.messageId}) : legacy());
+    if(claimed && res.status===404 && (await res.json().catch(()=>null))?.code==="PGRST202"){
+      if(!current())return skip();
+      claimed=false;
+      res=await legacy();
+    }
     if (!res.ok) return c.json({ error: "請確認所有成員同意 AI 讀取本聊天室" }, 403);
     const scope = await res.json();
-    if (!current() || scope?.consent !== true || scope.enabled !== true) return skip();
+    if (!current() || scope?.consent !== true || scope.enabled !== true ||
+      claimed && (scope.claimed!==true || !/^[0-9a-f]{64}$/.test(scope.stamp||""))) return skip();
     // 觸發這次回話的那一句：真人的文字，或別人帶來的角色說的話（自己帶來的角色說的不接）
     const lines = Array.isArray(scope.lines) ? scope.lines : [], trig = lines.find(x => x.id === E.messageId);
     const origin = E.origin ?? E.messageId, initial = lines.find(x => x.id === origin);
@@ -43186,6 +43215,7 @@ async function ywGuestReply(A,c,E,d,L) {
     if (run >= 4) return skip();
     const self = String(d.name).slice(0, 24);
     const context=globalThis.WarmthGuests?.roomContext?.(E.roomId,d.id,scope.epoch,lines);
+    if (E.guestKey !== undefined && (!context || context.key !== E.guestKey)) return skip();
     // 每句都回只決定要不要開口。多人插話時，點名或引用的優先權
     // 高於旁人的閒聊。已確認是同一個人的補充，才沿用同一份關係。
     const asked=lines.filter(x=>x.id>=origin&&context?.addressed[x.id]).at(-1);
@@ -43211,17 +43241,19 @@ ${tr}
 
 ${ck ? ywCrisisNote(ck) + "\n" : ""}現在輪到你（${self}）說話，回應${speaker(last)}剛剛說的「${quote(last,80)}」。${ahead ? `${speaker(ahead)}已經先接了「${quote(ahead,60)}」，可以順著聊或補充不同的看法。` : ""}${run >= 2 ? "已經連著好幾句都是 AI 角色在說話了，這一句簡短收尾，把話題交回給真人朋友。" : ""}`;
     let out = "";
+    const startedModel=performance.now();
     try {
       out = String(await L.stream({ signal, purpose: "chat", maxTokens: 220, fast: true, system: sys, messages: [{ role: "user", content: pr }], mock: { kind: "chat" } }, void 0, { onFinish: () => {} }) ?? "");
     } catch (x) {
       if (!current()) return skip();
       return c.json({ text: null, error: String(x && x.message || "").slice(0, 120) });
     }
+    const modelMs=Math.max(0,Math.round(performance.now()-startedModel));
     if (!current()) return skip();
-    out = ywGuestText(out,self,people,!!last.me);
+    out = ywGuestText(out,self,people,!!last.me,ck ? null : lines);
     // seen：模型這次看過的最後一則；頁面把這之前的都算回過了，不會為同一批話再回第二次
     const stamp=typeof scope.stamp==="string"&&/^[0-9a-f]{64}$/.test(scope.stamp)?scope.stamp:undefined;
-    return c.json({ epoch: scope.epoch, stamp, seen: lines.length ? lines[lines.length - 1].id : 0, text: out || null, ...ck ? { crisis: ck } : {} });
+    return c.json({ epoch: scope.epoch, stamp, modelMs, seen: lines.length ? lines[lines.length - 1].id : 0, text: out || null, ...ck ? { crisis: ck } : {} });
   } catch(err) {
     if (!current()) return skip();
     throw err;
