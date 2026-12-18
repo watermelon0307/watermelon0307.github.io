@@ -316,10 +316,10 @@
     if (opts.paper) draw.bg = opts.paper;
     var redo = [], P = {}, destroyed = false;
     var st = {
-      tool: 'brush', brush: ls('warmth.drawparty.brush', 'pencil'), color: '#2B2B33', size: 6, alpha: 1, fillShape: false,
+      tool: 'brush', brush: ls('warmth.drawparty.brush', 'round'), color: '#2B2B33', size: 6, alpha: 1, fillShape: false,
       layer: draw.layers[draw.layers.length - 1].id, view: { z: 1, x: 0, y: 0 }, locked: false, seq: Date.now() % 100000
     };
-    if (!BY[st.brush]) st.brush = 'pencil';
+    if (!BY[st.brush]) st.brush = 'round';   // 第一次用原子筆：線條清楚，猜畫的人比較認得出來；鉛筆留給想畫細膩的人
     st.size = ls('warmth.drawparty.size', BY[st.brush].size);
     var recent = ls('warmth.drawparty.recent', []), favs = ls('warmth.drawparty.favs', []);
     if (opts.colors && opts.colors.length) st.color = opts.colors[0];
