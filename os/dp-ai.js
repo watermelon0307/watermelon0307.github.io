@@ -704,22 +704,22 @@
     var weird = o.mode === 'aiworld';
     function withImg(r) { var C = DC(), img = ''; try { img = C && root.document ? C.image(r.draw, { max: 320, quality: 0.8 }) : ''; } catch (e) { img = ''; } return { draw: r.draw, img: img, text: r.text, meta: { source: r.source, demo: state() !== 'ai' } }; }
     if (k === 'write') return writePrompt(s, { salt: salt, minor: o.minor, cats: o.cats, weird: weird, kind: o.mode === 'story' ? 'story-start' : '', token: o.token, budget: o.budget }).then(function (r) { return { text: r.text, meta: { source: r.source, demo: state() !== 'ai' } }; });
-    if (k === 'guess') return describe(s, prev && prev.draw, { token: o.token, budget: o.budget, salt: salt }).then(function (r) { return { text: r.text, meta: { source: r.source, demo: !r.saw } }; });
+    if (k === 'guess') return describe(s, prev && prev.draw, { token: o.token, budget: o.budget, salt: salt, timeoutMs: o.timeoutMs }).then(function (r) { return { text: r.text, meta: { source: r.source, demo: !r.saw } }; });
     if (k === 'story') return nextStory(s, prev || {}, { token: o.token, budget: o.budget, minor: o.minor }).then(function (r) { return { text: r.text, meta: { source: r.source, demo: r.source !== 'llm' } }; });
     if (k === 'draw') {
       var text = prev && prev.text ? prev.text : task.secret || '';
-      return drawText(s, text, { rules: rules, token: o.token, budget: o.budget, salt: salt }).then(withImg);
+      return drawText(s, text, { rules: rules, token: o.token, budget: o.budget, salt: salt, timeoutMs: o.timeoutMs }).then(withImg);
     }
     if (k === 'copy') {
-      if (!prev || !prev.draw) return drawText(s, task.secret || '', { rules: rules, token: o.token, budget: o.budget, salt: salt }).then(withImg);
+      if (!prev || !prev.draw) return drawText(s, task.secret || '', { rules: rules, token: o.token, budget: o.budget, salt: salt, timeoutMs: o.timeoutMs }).then(withImg);
       return Promise.resolve(withImg({ draw: fromMemory(s, prev.draw, { salt: salt }), source: 'memory' }));
     }
     if (k === 'frame') {
-      if (!prev || !prev.draw) return drawText(s, task.secret || '', { rules: rules, token: o.token, budget: o.budget, salt: salt }).then(withImg);
+      if (!prev || !prev.draw) return drawText(s, task.secret || '', { rules: rules, token: o.token, budget: o.budget, salt: salt, timeoutMs: o.timeoutMs }).then(withImg);
       return Promise.resolve(withImg({ draw: nextFrame(s, prev.draw, { book: task.book, step: task.step }), source: 'trace' }));
     }
     if (k === 'panel') {
-      if (!prev || !prev.draw) return drawText(s, task.secret || '', { rules: rules, token: o.token, budget: o.budget, salt: salt }).then(function (r) { r.text = pick(['今天天氣真好！', '開始囉！', '咦？', '這是什麼？'], rngOf(hash(salt + s.id))); return withImg(r); });
+      if (!prev || !prev.draw) return drawText(s, task.secret || '', { rules: rules, token: o.token, budget: o.budget, salt: salt, timeoutMs: o.timeoutMs }).then(function (r) { r.text = pick(['今天天氣真好！', '開始囉！', '咦？', '這是什麼？'], rngOf(hash(salt + s.id))); return withImg(r); });
       return nextPanel(s, prev, { token: o.token, budget: o.budget, minor: o.minor, rules: rules, salt: salt }).then(withImg);
     }
     return Promise.resolve({ text: '……', meta: { source: 'none', demo: true } });
@@ -738,7 +738,7 @@
   /** AI 當畫家：畫這個詞 → { draw, source } */
   function drawWord(s, word, o) {
     o = o || {};
-    return drawText(s, word.w || word, { token: o.token, budget: o.budget, rules: o.rules, cat: word.cat, salt: 'guess' + (o.salt || '') });
+    return drawText(s, word.w || word, { token: o.token, budget: o.budget, rules: o.rules, cat: word.cat, salt: 'guess' + (o.salt || ''), timeoutMs: o.timeoutMs });
   }
   function maskOk(w, hint) {
     var cs = chars(w); if (cs.length !== hint.len) return false;
