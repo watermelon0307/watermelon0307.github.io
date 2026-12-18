@@ -33,11 +33,13 @@ export function toolbar(){
   </header>
   <main class="art-body"></main><div class="art-feedback" role="status" aria-live="polite"></div>`;
 }
+export const boardCaption=(b,i)=>order(i)+' · '+nameOf(b.format)+' · '+b.duration+'s';
+export const stamp=(k,seconds)=>'◆ '+k.at+'% · '+(seconds*k.at/100).toFixed(2)+'s';
 export function library(boards,id){
   return h`${title('我的畫板',boards.length+' / '+MAX_BOARDS)}
   <div class="art-thumbs">${boards.map((b,i)=>h`<button data-act="board" data-id="${b.id}" aria-pressed="${id===b.id}">
     <span class="art-thumb" data-board="${b.id}"></span>
-    <span><span>${b.title}</span><small>${order(i)} · ${nameOf(b.format)} · ${b.duration}s</small></span>
+    <span><span data-title>${b.title}</span><small>${boardCaption(b,i)}</small></span>
   </button>`)}</div>
   <button class="art-add" data-act="new" ${flag(boards.length>=MAX_BOARDS)}>＋ ${t('新增畫板')}</button>`;
 }
@@ -78,7 +80,7 @@ export function timeline(b,l,at){
     <output data-position>${at}%</output></div>
     <div class="art-keys">
       <select data-field="jump" aria-label="${t('跳至影格')}"><option value="">${t('影格')} ${l.keys.length}/${MAX_KEYS}</option>
-      ${l.keys.map(k=>h`<option value="${k.at}">◆ ${k.at}% · ${(b.duration*k.at/100).toFixed(2)}s</option>`)}</select>
+      ${l.keys.map(k=>h`<option value="${k.at}">${stamp(k,b.duration)}</option>`)}</select>
       <button data-act="add-key">＋ ${t('影格')}</button>
       <button data-act="drop-key">− ${t('影格')}</button>
       <small>${b.duration}s &nbsp; ⟲</small>

@@ -4,7 +4,7 @@ import {FORMATS,FIELDS,MAX_KEYS,PALETTE,boardsOf,replaceBoards,createBoard,dupli
   pose,recordKey,dropKey,layer,swatches,parsePalette,targetFormat} from './boards.mjs';
 import {scene,topcoat} from './scene.mjs';
 import {homeSelection,publish,snapshot} from './home-scenes.mjs';
-import {nameOf,toolbar,library,starters,desk,meta,timeline,controls} from './art-panels.mjs';
+import {boardCaption,stamp,nameOf,toolbar,library,starters,desk,meta,timeline,controls} from './art-panels.mjs';
 
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const names={
@@ -36,6 +36,10 @@ export async function openEditor(studio){
   await loadStyles();
   if(studio.disposed||studio.switching||studio.artEditor)return;
   const draftId=studio.draft.id;
+  // Stay within the commands from this editor session, including after
+  // history eviction. A global undo in Studio can still traverse all edits.
+  const edits=new WeakSet();
+  const step=direction=>studio.history.entries[studio.history.cursor-(direction==='undo'?1:0)];
   let boards=boardsOf(studio.draft);
   let start=targetFormat(innerWidth,innerHeight);
   let selected='',active='',tab='layers',at=0,adding=false;
@@ -66,8 +70,8 @@ export async function openEditor(studio){
     const s=studio.root.querySelector('[data-save-state]');
     $('[data-saved]').textContent=s?.textContent||'';
     $('[data-saved]').classList.toggle('bad',!!s?.classList.contains('error'));
-    act('undo').disabled=!studio.history.canUndo;
-    act('redo').disabled=!studio.history.canRedo;
+    act('undo').disabled=!edits.has(step('undo'));
+    act('redo').disabled=!edits.has(step('redo'));
   }
   function close(){
     if(closed)return;
@@ -233,17 +237,38 @@ export async function openEditor(studio){
     picture.show(b,at);seek();
   }
 
-  function save(next,label,keep=false) {
+  // Blurring a name or a duration is usually the first part of clicking
+  // another button. Replacing the inspector on blur swallows that click.
+  function updateLabels() {
+    boards=boardsOf(studio.draft);
+    const b=current(),l=getLayer(b),i=boards.indexOf(b);
+    $('.art-meta b').textContent=b.title;
+    for(const button of all('[data-act=board][aria-pressed=true]')){
+      button.querySelector('[data-title]').textContent=b.title;
+      button.querySelector('small').textContent=boardCaption(b,i);
+    }
+    for(const [n,option] of all('[data-field=jump] option').slice(1).entries())
+      option.textContent=stamp(l.keys[n],b.duration);
+    $('.art-keys small').textContent=b.duration+'s \u00a0 ⟲';
+    $('[data-field=title]').value=b.title;
+    $('[data-field=duration]').value=b.duration;
+    status();
+  }
+  function save(next,label,keep=false,labels=false) {
     if(!valid())return;
     const info=keep&&document.activeElement?.dataset;
     const focus=info&&(info.attr?'[data-attr="'+info.attr+'"]':info.field?'[data-field="'+info.field+'"]':null);
     const doc=replaceBoards(studio.draft,next);
+    const prior=step('undo');
     if(!studio.commit(doc,t(label)))throw new Error('save');
+    const entry=step('undo');
+    if(entry&&entry!==prior)edits.add(entry);
+    if(labels)return updateLabels();
     refresh();
     if(focus)$(focus)?.focus({preventScroll:true});
   }
-  function change(b,label,keep=false){
-    save(boards.map(item=>item.id===b.id?b:item),label,keep);
+  function change(b,label,keep=false,labels=false){
+    save(boards.map(item=>item.id===b.id?b:item),label,keep,labels);
   }
   function withLayer(b,l){
     return {...b,layers:b.layers.map(item=>item.id===l.id?l:item)};
@@ -327,8 +352,8 @@ export async function openEditor(studio){
     if(!commit)return;
     stop();
     if(field==='select-layer'){active=val;refresh();$('[data-field="select-layer"]')?.focus({preventScroll:true});}
-    if(field==='title'||field==='format'||field==='ink')change({...b,[field]:val.trim()},'畫板設定',true);
-    if(field==='duration')change({...b,duration:el.valueAsNumber},'畫板設定',true);
+    if(field==='title'||field==='format'||field==='ink')change({...b,[field]:val.trim()},'畫板設定',true,field==='title');
+    if(field==='duration')change({...b,duration:el.valueAsNumber},'畫板設定',true,true);
     if(field==='motion')change({...b,smooth:val==='smooth'},'畫板設定',true);
     if(field==='shape'||field==='fill')change(withLayer(b,{...getLayer(b),[field]:val}),'變更圖層',true);
   }
@@ -351,6 +376,7 @@ export async function openEditor(studio){
       return;
     }
     if(key==='undo'||key==='redo'){
+      if(!edits.has(step(key)))return;
       studio.moveHistory(key);
       adding=false;refresh();return;
     }

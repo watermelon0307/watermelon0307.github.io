@@ -145,12 +145,15 @@ try {
   await act('tab','[data-id=boards]');
   const privateTitle='<b>私人的名字</b>';
   await field('title').fill(privateTitle);
-  await field('title').press('Tab');
+  await field('duration').click();
+  assert.ok(await field('duration').evaluate(el=>document.activeElement===el));
   assert.equal((await here())[0].title,privateTitle);
   assert.equal(await page.locator('.art-meta b b').count(),0);
-  await field('duration').fill('19');await field('duration').press('Tab');
   await field('motion').selectOption('linear');
-  await act('copy');await field('format').selectOption('desktop');
+  await field('duration').fill('19');
+  await act('copy');
+  assert.equal((await here()).length,2,'A click leaving the duration field should still copy');
+  await field('format').selectOption('desktop');
   await field('ink').selectOption('dark');
   await act('new');await field('start').selectOption('tablet');await act('create','[data-id=paper]');
   await act('tab','[data-id=boards]');await fits();

@@ -52,6 +52,9 @@ export async function publish(expected,boards,storage=localStorage) {
     for(const b of selected)b.title=b.format;
     next=JSON.stringify({version:1,revision:uid(),base:await fingerprint(expected.wall),boards:selected});
     read(next);
+    // Check the actual playback module while still in the editor. If an
+    // interrupted download leaves playback missing, keep the old scene.
+    await import('./desktop.mjs');
   }
   const write=()=>{
     const prior=snapshot(storage);
