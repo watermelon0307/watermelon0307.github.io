@@ -371,11 +371,25 @@
     }
   }
   AN.openLink = openLink;
+  // 別的 App 帶一段文字來發文（2026-12-18 起，兔兔跳跳的「分享 → ANGEL.NET」）：sessionStorage「an:compose」＝{ text, t, owner? }。
+  // 跟 an:open 一樣在開好、回到前景時讀一次就清掉；超過 10 分鐘、換了登入帳號都不開。只打開發文框、填好文字，要不要發、給誰看由使用者自己按。
+  function takeCompose() {
+    var raw = null, o = null, owner = '', now = Date.now();
+    try { raw = sessionStorage.getItem('an:compose'); if (raw != null) sessionStorage.removeItem('an:compose'); } catch (e) { raw = null; }
+    if (!raw) return '';
+    try { o = JSON.parse(raw); } catch (e) { o = null; }
+    try { owner = typeof W.draftOwner === 'function' ? W.draftOwner() : ''; } catch (e) { owner = ''; }
+    if (!o || typeof o !== 'object' || typeof o.text !== 'string' || !o.text.trim()) return '';
+    if (Object.prototype.hasOwnProperty.call(o, 'owner') && o.owner !== owner) return '';
+    if (!(typeof o.t === 'number' && now - o.t >= -60000 && now - o.t <= 600000)) return '';
+    return o.text;
+  }
   function openPending() {
     if (!booted) return;
-    var stored = takeOpen(), l = firstLink || stored;   // 網址上的優先；同時有 an:open 的也一併清掉，之後不會突然跳出來
+    var stored = takeOpen(), l = firstLink || stored, text = takeCompose();   // 網址上的優先；同時有 an:open 的也一併清掉，之後不會突然跳出來
     firstLink = null;
     openLink(l);
+    if (!l && text) { AN.closeSheet(true, true); AN.closeAside(); AN.compose({ text: text }); }   // 同時有連結的，連結優先，帶來的文字就不開
   }
   document.addEventListener('wos:shown', openPending);
   document.addEventListener('wos:uncovered', openPending);   // ANGEL.NET 本來就開在下面一層，蓋在上面的畫面關掉時

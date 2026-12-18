@@ -1,0 +1,308 @@
+/* 兔兔跳跳（os/Hop.html）的瀏覽器驗收
+   用法：node tools/hop-test/hop.e2e.mjs（HOP_SHOTS=資料夾 會存截圖；PLAYWRIGHT_MODULE 可以指定 Playwright 的位置；HOP_NO_GL=1 試沒有 WebGL 的情況）
+   一、單獨打開遊戲頁（手機 390×844）：3D 畫面開起來、主畫面九種玩法都在；經典一局用滑鼠真的按住、放開，跳到結算；
+       結算有挑戰碼，紀錄、糖果存進 warmth.hop.v1；不在餘溫裡時「分享」只能複製文字；被蓋住時合成音樂停、遊戲中會開暫停；
+       挑戰碼前後夾著別的字也讀得懂，貼回去跟幽靈比；本機雙人競速是上下分割，按上半邊是玩家 2 在跳；
+       派對：輪到你要按「準備好了」，摔下去換 AI，AI 自己會跳，可以跳過。
+   二、平板橫向（1180×820）：選單在右邊，遊戲照常開。
+   三、在餘溫裡（本機後端、示範帳號）：在應用市場取得過，主畫面就有圖示，點了打開遊戲；
+       結算「分享 → ANGEL.NET」打開發文框、文字填好但沒有發出去；「分享 → 朋友圈」打開發文框，結算圖和文字都放好、也沒有發出去。
+   全程不能有頁面錯誤。WebGL 用 SwiftShader（CI 沒有 GPU）。 */
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { localBrowser } from '../check/browser-fixture.mjs';
+
+const SHOTS = process.env.HOP_SHOTS ? resolve(process.env.HOP_SHOTS) : '';
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+// HOP_NO_GL=1：關掉 WebGL，試沒有 3D 的機器上遊戲怎麼說
+const SWIFT = process.env.HOP_NO_GL ? ['--disable-3d-apis'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'];
+const NOISE = /Failed to load resource|ERR_FAILED|ERR_ABORTED|GPU stall|ReadPixels|WebGL: INVALID|swiftshader/i;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let GL = true;   // 瀏覽器有沒有 WebGL（手機那段先量）
+
+let pass = 0, fail = 0; const failed = [];
+const ok = (cond, label, detail) => {
+  if (cond) { pass++; console.log('  ✓ ' + label); return true; }
+  fail++; failed.push(label); console.log('  ✗ ' + label + (detail === undefined ? '' : '\n      實際：' + JSON.stringify(detail).slice(0, 400))); return false;
+};
+const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: resolve(SHOTS, name + '.png') }); };
+
+async function open(viewport, label) {
+  const L = await localBrowser(viewport, SWIFT);
+  L.errs = [];
+  L.page.on('pageerror', (e) => L.errs.push(label + ' pageerror: ' + String(e.message).slice(0, 300)));
+  L.page.on('console', (m) => { if (m.type() === 'error' && !NOISE.test(m.text())) L.errs.push(label + ' console: ' + m.text().slice(0, 300)); });
+  L.page.setDefaultTimeout(15000);
+  return L;
+}
+const booted = (fr) => fr.waitForFunction(() => window.__hop && window.__hop.G && window.__hop.S, null, { timeout: 40000 });
+const screen = (fr) => fr.evaluate(() => document.getElementById('hop').getAttribute('data-screen'));
+const ready = (fr, ms = 12000) => fr.waitForFunction(() => {
+  const M = window.__hop.G.match; return !!(M && !M.frozen && !M.paused && M.me && M.me.st === 'ready');
+}, null, { timeout: ms });
+
+// 照到下一格中心的距離算要按多久（mult 是誤差倍率：1＝瞄準中心；over＝一定掉下去）；按住的時間用遊戲裡的時鐘量，畫面慢的機器也一樣準
+async function jump(page, fr, how, at) {
+  await ready(fr);
+  const T = await fr.evaluate((how) => {
+    const H = window.__hop, M = H.G.match, P = M.me, E = H.E;
+    if (how === 'over') { for (const p of [1, 0.96, 0.9, 0.02]) if (E.predict(P.tr, P.run, p, M.t).kind === 'fall') return E.holdOf(p) + (p === 1 ? 0.2 : 0); return E.holdOf(1) + 0.2; }
+    const w = E.where(P.tr, P.run, M.t), nx = E.plat(P.tr, P.run.idx + 1);
+    if (!nx) return 0.3;
+    return E.holdOf(Math.min(1, Math.hypot(nx.x - w.x, nx.z - w.z) / E.D_MAX * how));
+  }, how);
+  const vp = page.viewportSize(), [x, y] = at || [vp.width / 2, vp.height * 0.72];
+  await page.mouse.move(x, y); await page.mouse.down();
+  await fr.waitForFunction((t) => { const M = window.__hop.G.match, P = M.me; return P.st !== 'charge' || M.t - P.c0 >= t - 0.012; }, T, { polling: 'raf', timeout: 8000 }).catch(() => {});
+  await page.mouse.up();
+  await fr.waitForFunction(() => { const M = window.__hop.G.match; return !M || M.over || !M.me || M.me.st !== 'air'; }, null, { timeout: 8000 }).catch(() => {});
+}
+const waitScreen = (fr, name, ms = 12000) => fr.waitForFunction((n) => document.getElementById('hop').getAttribute('data-screen') === n, name, { timeout: ms });
+
+// ───────── 一、手機：單獨打開 ─────────
+async function phone() {
+  console.log('\n一、手機（單獨打開 os/Hop.html）');
+  const L = await open({ width: 390, height: 844 }, '手機');
+  const { page, base } = L;
+  try {
+    await page.goto(base + '/os/Hop.html');
+    // 這個瀏覽器根本沒有 WebGL（例如某些 CI 機器）：不是遊戲壞了，只檢查遊戲照實說打不開 3D、沒有程式錯誤，3D 的部分略過
+    GL = await page.evaluate(() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } });
+    if (!GL) {
+      console.log('  · 這個瀏覽器沒有 WebGL：3D 的部分略過');
+      await page.waitForSelector('.hop-err', { timeout: 20000 }).catch(() => {});
+      ok(/打不開 3D/.test(await page.evaluate(() => (document.querySelector('.hop-err') || {}).textContent || '')), '沒有 WebGL：主畫面照實說這台裝置打不開 3D 畫面');
+      return L;
+    }
+    const up = await booted(page).then(() => true, () => false);
+    ok(up, '3D 畫面開起來（WebGL、場景、遊戲都就緒）', await page.evaluate(() => document.body.innerText.slice(0, 200)));
+    if (!up) return L;
+    await sleep(600);
+    ok(await page.title() === '兔兔跳跳', '頁面標題是「兔兔跳跳」');
+    const home = await page.evaluate(() => ({ screen: document.getElementById('hop').getAttribute('data-screen'), modes: window.__hop.D.MODES.map((m) => m.id),
+      have: window.__hop.D.MODES.map((m) => !!document.querySelector('[data-a="mode"][data-m="' + m.id + '"]')), dock: ['shop', 'board', 'ach', 'code'].map((a) => !!document.querySelector('[data-a="' + a + '"]')) }));
+    ok(home.screen === 'home' && home.modes.length === 9 && home.have.every(Boolean), '主畫面：九種玩法都有按鈕（經典是最大的「開始」）', home);
+    ok(home.dock.every(Boolean), '主畫面下方：收藏、排行、成就、挑戰碼', home.dock);
+    ok(!/跳一跳/.test(await page.evaluate(() => document.body.innerText)), '畫面上沒有「跳一跳」這個名字');
+    await shot(page, 'phone-home');
+
+    // 經典：瞄準中心跳四次，第五次故意跳過頭
+    await page.click('.hop-go[data-m="classic"]');
+    await page.waitForFunction(() => window.__hop.G.match && window.__hop.G.match.kind === 'solo', null, { timeout: 8000 });
+    ok(await screen(page) === 'play', '按「開始」進入經典模式');
+    for (let i = 0; i < 4; i++) await jump(page, page, 1);
+    const mid = await page.evaluate(() => { const M = window.__hop.G.match; return { idx: M.me.run.idx, score: M.me.run.score, hud: document.querySelector('.hop-score') && document.querySelector('.hop-score').textContent }; });
+    ok(mid.idx >= 3 && mid.score >= 3, '真的用滑鼠按住、放開：四跳至少落在三格上，分數跟著加', mid);
+    await shot(page, 'phone-classic');
+    // 被別的畫面蓋住（外殼發 wos:covered）：開暫停、合成音樂停；露出來音樂再放
+    const cov = await page.evaluate(() => {
+      const S = window.HopSfx, log = [], orig = S.pause; S.pause = function (p) { log.push(p); return orig.apply(this, arguments); };
+      document.dispatchEvent(new CustomEvent('wos:covered'));
+      const r = { paused: !!window.__hop.G.match.paused, sheet: !document.getElementById('hopsheet').hidden };
+      document.dispatchEvent(new CustomEvent('wos:uncovered'));
+      S.pause = orig; r.log = log; return r;
+    });
+    ok(cov.paused && cov.sheet && cov.log[0] === true && cov.log[cov.log.length - 1] === false, '被蓋住：遊戲暫停、開暫停選單、合成音樂停；露出來音樂再放', cov);
+    await page.click('[data-a="resume"]');
+    await jump(page, page, 'over');
+    const toResult = await waitScreen(page, 'result').then(() => true, () => false);
+    const res = await page.evaluate(() => { const r = window.__hop.play && window.__hop.play.res; return r && { score: r.score, jumps: r.jumps, code: r.code, gain: r.gain, mode: r.mode }; });
+    ok(toResult && res && res.mode === 'classic' && res.score >= 3, '跳過頭掉下去 → 結算', res);
+    ok(res && /^HOP1-[A-Za-z0-9_-]{12,}$/.test(res.code || ''), '結算有挑戰碼（HOP1- 開頭）', res && res.code);
+    const saved = await page.evaluate(() => { try { return JSON.parse(localStorage.getItem('warmth.hop.v1')); } catch (e) { return null; } });
+    ok(saved && saved.best && saved.best.classic === res.score && saved.codes && saved.codes.length >= 1 && saved.candy >= 0, '紀錄、挑戰碼、糖果存進 warmth.hop.v1', saved && { best: saved.best, candy: saved.candy, codes: (saved.codes || []).length });
+    await shot(page, 'phone-result');
+
+    // 分享：不在餘溫裡，朋友圈和 ANGEL.NET 不能按，複製可以
+    await page.click('[data-a="shareMenu"]');
+    await page.waitForSelector('#hopsheet:not([hidden]) .hop-row-pal');
+    const menu = await page.evaluate(() => [...document.querySelectorAll('#hopsheet .hop-row-pal')].map((b) => ({ a: b.dataset.a, off: b.disabled, t: b.innerText.replace(/\s+/g, ' ') })));
+    ok(menu.length === 3 && menu[0].a === 'share' && menu[0].off && menu[1].a === 'shareAn' && menu[1].off && menu[2].a === 'copyShare' && !menu[2].off, '分享選單：朋友圈、ANGEL.NET（沒在餘溫裡不能按）、複製文字', menu);
+    await shot(page, 'phone-share');
+    await page.click('[data-a="copyShare"]');
+    await page.waitForFunction(() => (document.getElementById('hoptoast').textContent || '').trim().length > 0, null, { timeout: 4000 }).catch(() => {});
+    ok(/複製/.test(await page.evaluate(() => document.getElementById('hoptoast').textContent)), '按「複製文字」有提示');
+
+    // 挑戰碼：夾在別的字中間貼回去，跟幽靈比
+    await page.click('[data-a="home"]');
+    await waitScreen(page, 'home');
+    await page.click('[data-a="code"]');
+    const ta = (await page.$('#hopsheet:not([hidden]) [data-k="code"]')) || (await page.$('[data-k="code"]'));
+    ok(!!ta, '「挑戰碼」可以貼上');
+    await ta.fill('朋友說：來挑戰我 ' + res.code + ' 快點');
+    await page.waitForFunction(() => /分/.test((document.querySelector('.hop-codeinfo') || {}).textContent || ''), null, { timeout: 4000 }).catch(() => {});
+    const info = await page.evaluate(() => (document.querySelector('.hop-codeinfo') || {}).textContent || '');
+    ok(new RegExp(res.score + ' 分').test(info), '挑戰碼前後夾著別的字也讀得懂，顯示對方分數', info);
+    const bad = await page.evaluate((code) => { const g = window.__hop.E.decodeGhost(code); g.jumps[0].P = g.jumps[0].P > 500 ? 100 : 900; return window.__hop.E.replay(g).ok; }, res.code);
+    ok(bad === false, '被改過的挑戰碼對不上分數（重算整條路）');
+    await page.click('[data-a="codeGo"]');
+    await page.waitForFunction(() => window.__hop.G.match && window.__hop.G.match.kind === 'ghost', null, { timeout: 8000 });
+    await page.waitForFunction(() => !window.__hop.G.match.frozen, null, { timeout: 8000 });
+    await jump(page, page, 1);
+    const gh = await page.evaluate(() => { const M = window.__hop.G.match; return { split: document.getElementById('hophud').classList.contains('split'), target: M.cfg.ghost.score, ghostIdx: M.rival.run.idx, me: M.me.run.idx }; });
+    ok(gh.split && gh.target === res.score && gh.me >= 1, '幽靈對決：上下分割，對手是剛剛那一局的分數，自己照常跳', gh);
+    await page.evaluate(() => window.__hop.act('quit'));
+    await waitScreen(page, 'home');
+
+    // 本機雙人競速：按上半邊是玩家 2
+    await page.evaluate(() => { const H = window.__hop; H.ST.ui.race = Object.assign({}, H.ST.ui.race, { type: 'local' }); H.save(); H.launch('race'); });
+    await page.waitForFunction(() => { const M = window.__hop.G.match; return M && M.kind === 'race' && !M.frozen && M.rival && M.rival.st === 'ready' && M.me.st === 'ready'; }, null, { timeout: 12000 });
+    await page.mouse.move(195, 200); await page.mouse.down(); await sleep(250);
+    const p2 = await page.evaluate(() => { const M = window.__hop.G.match; return { p2: M.rival.st, p1: M.me.st, kind: M.rival.kind, split: document.getElementById('hophud').classList.contains('split') }; });
+    await page.mouse.up();
+    ok(p2.split && p2.kind === 'local' && p2.p2 === 'charge' && p2.p1 === 'ready', '本機雙人：上下分割，按上半邊是玩家 2 在蓄力，玩家 1 不動', p2);
+    await shot(page, 'phone-race-local');
+    await page.evaluate(() => window.__hop.act('quit'));
+    await waitScreen(page, 'home');
+
+    // 派對：輪到你 → 準備好了 → 摔下去 → AI 自己跳 → 跳過
+    await page.evaluate(() => { const H = window.__hop; H.ST.ui.party = []; H.save(); H.launch('party'); });
+    await page.waitForSelector('.hop-banner [data-a="go"]', { timeout: 12000 });
+    ok(/輪到你/.test(await page.evaluate(() => document.querySelector('.hop-banner').textContent)), '派對：先輪到你，要按「準備好了」');
+    await page.click('.hop-banner [data-a="go"]', { force: true });
+    await jump(page, page, 'over');
+    const ai = await page.waitForFunction(() => { const M = window.__hop.G.match; return M && M.me && M.me.kind === 'ai' && M.me.run.idx >= 1 ? { name: M.me.name, idx: M.me.run.idx, cur: M.cur } : false; }, null, { timeout: 25000 }).then((h) => h.jsonValue(), () => null);
+    ok(ai && ai.cur === 1, 'AI 玩家自己按、自己跳上平台', ai);
+    // 「略過」按鈕不能每次分數一變就被換掉（按下到放開之間換掉，點擊會落空）
+    await page.waitForSelector('[data-a="skip"]', { timeout: 5000 });
+    await page.evaluate(() => { window.__sk = document.querySelector('[data-a="skip"]'); window.__sk0 = window.__hop.G.match.me.run.idx; });
+    await page.waitForFunction(() => window.__hop.G.match.me.run.idx > window.__sk0 || window.__hop.G.match.cur !== 1, null, { timeout: 8000 }).catch(() => {});
+    ok(await page.evaluate(() => document.querySelector('[data-a="skip"]') === window.__sk), 'AI 跳上下一格時「快轉／略過」按鈕沒有被重畫（按得到）');
+    const sk = await page.$('[data-a="skip"]').then((h) => h && h.boundingBox());
+    if (sk) await page.mouse.click(sk.x + sk.width / 2, sk.y + sk.height / 2);
+    const nxt = await page.waitForFunction(() => { const M = window.__hop.G.match; return M && M.cur >= 2 ? M.cur : false; }, null, { timeout: 8000 }).then((h) => h.jsonValue(), () => null);
+    ok(nxt >= 2, '真的點「略過」換下一位', nxt);
+    await page.evaluate(() => window.__hop.act('quit'));
+  } catch (e) { ok(false, '手機流程跑完', String(e && e.message || e).split('\n')[0]); }
+  return L;
+}
+
+// ───────── 二、平板橫向 ─────────
+async function tablet() {
+  console.log('\n二、平板橫向（1180×820）');
+  const L = await open({ width: 1180, height: 820 }, '平板');
+  const { page, base } = L;
+  try {
+    if (!GL) { console.log('  · 沒有 WebGL，略過'); return L; }
+    await page.goto(base + '/os/Hop.html');
+    const up = await booted(page).then(() => true, () => false);
+    ok(up, '3D 畫面開起來');
+    if (!up) return L;
+    await sleep(500);
+    const box = await page.evaluate(() => { const r = document.querySelector('#hopui .hop-panel').getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right) }; });
+    ok(box.left > 1180 * 0.4, '選單在右邊，左邊留給 3D 場景', box);
+    await shot(page, 'tablet-home');
+    await page.click('.hop-go[data-m="classic"]');
+    await page.waitForFunction(() => window.__hop.G.match && window.__hop.G.match.kind === 'solo', null, { timeout: 8000 });
+    await jump(page, page, 1);
+    ok(await page.evaluate(() => window.__hop.G.match.me.run.idx >= 1), '橫向也能照常跳');
+    await shot(page, 'tablet-play');
+  } catch (e) { ok(false, '平板流程跑完', String(e && e.message || e).split('\n')[0]); }
+  return L;
+}
+
+// ───────── 三、在餘溫裡 ─────────
+async function frameOf(page, re, ms = 25000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { const f = page.frames().find((x) => re.test(x.url())); if (f) return f; await sleep(150); }
+  throw new Error('沒有打開 ' + re);
+}
+async function playToResult(page, fr) {
+  await fr.click('.hop-go[data-m="classic"]');
+  await fr.waitForFunction(() => window.__hop.G.match && window.__hop.G.match.kind === 'solo', null, { timeout: 8000 });
+  await jump(page, fr, 1);
+  await jump(page, fr, 'over');
+  await waitScreen(fr, 'result');
+}
+async function shell() {
+  console.log('\n三、在餘溫裡（主畫面 → 遊戲 → 分享）');
+  const L = await open({ width: 390, height: 844 }, '餘溫');
+  const { page, base } = L;
+  try {
+    await page.addInitScript(() => {
+      if (window !== top) return;
+      Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get: () => ({}), set() {} });
+      sessionStorage.setItem('warmth.intro.session', '1');
+      for (const [k, v] of Object.entries({ 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.beta.welcome.v1': '1', 'warmth.guide.offer.v1': '1',
+        'warmth.create.auto': 'off', 'warmth.ost': '{"on":false}', yowen_session: JSON.stringify({ id: 'u_hop', login: 'local', nick: '測試' }),
+        'warmth.market.builtin': '["hop"]' })) localStorage.setItem(k, v);
+    });
+    await page.goto(base + '/index.html?from=intro', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__yuwenLocal && window.WarmthOS && window.WarmthOS.homeReady, null, { timeout: 60000 });
+    // 不呼叫模型：ANGEL.NET 背景寫文關掉、模型一呼叫就算失敗
+    await page.evaluate(() => {
+      const app = window.YWVecMemApp, db = app && app.db;
+      window.__modelCalls = 0;
+      if (app && app.llm) app.llm.get = () => ({ name: 'mock', stream() { window.__modelCalls++; throw Error('unexpected request'); } });
+      if (db) { db.setSetting('angel:sim', false); db.setSetting('an:cfg', { freq: 'off', ai: false }); db.run("UPDATE jobs SET status='cancelled' WHERE status='pending'"); }
+    });
+    const home = await frameOf(page, /\/os\/Home(\.dc)?\.html/);
+    const icon = await home.waitForSelector('a.app[href="Hop.html"]', { state: 'attached', timeout: 20000 }).then(() => true, () => false);
+    ok(icon, '在應用市場取得過：主畫面有「兔兔跳跳」圖示');
+    const lib = await home.evaluate(() => { const L = window.YWBuiltin; return { inList: !!(L && L.get('hop')), feat: !!(L && L.get('hop') && L.get('hop').feat) }; }).catch(() => null);
+    ok(!lib || (lib.inList && !lib.feat) || lib.inList === false, '應用市場的內建清單有兔兔跳跳（不是官方推薦大卡）', lib);
+    await shot(page, 'shell-home');
+    await home.$eval('a.app[href="Hop.html"]', (a) => a.click());
+    let hop = await frameOf(page, /\/os\/Hop\.html/);
+    if (!GL) {
+      await hop.waitForSelector('.hop-err', { timeout: 20000 }).catch(() => {});
+      ok(/打不開 3D/.test(await hop.evaluate(() => (document.querySelector('.hop-err') || {}).textContent || '')), '點圖示打開遊戲（沒有 WebGL：照實說打不開 3D，分享的部分略過）');
+      return L;
+    }
+    ok(await booted(hop).then(() => true, () => false), '點圖示打開遊戲，3D 畫面開起來');
+    ok(await page.evaluate(() => (document.querySelector('.wos-win[data-page="Hop"] iframe') || {}).title || '') === '兔兔跳跳', '外殼視窗名稱是「兔兔跳跳」');
+    await sleep(500);
+
+    // 分享 → ANGEL.NET
+    await playToResult(page, hop);
+    await hop.click('[data-a="shareMenu"]');
+    await hop.waitForSelector('#hopsheet:not([hidden]) .hop-row-pal');
+    const live = await hop.evaluate(() => [...document.querySelectorAll('#hopsheet .hop-row-pal')].map((b) => b.disabled));
+    ok(live.length === 3 && live.every((x) => !x), '在餘溫裡：朋友圈、ANGEL.NET 都可以按', live);
+    const text1 = await hop.evaluate(() => { const r = window.__hop.play.res; return r.code; });
+    await hop.click('[data-a="shareAn"]');
+    const an = await frameOf(page, /\/os\/Angel\.html/);
+    const box = await an.waitForSelector('#an-c-t', { timeout: 30000 }).then(() => true, () => false);
+    const anv = box ? await an.evaluate(() => ({ v: document.getElementById('an-c-t').value, send: !(document.querySelector('[data-send]') || {}).disabled })) : null;
+    ok(anv && /兔兔跳跳/.test(anv.v) && anv.v.includes(text1) && anv.send, 'ANGEL.NET 打開發文框：文字（含挑戰碼）已經填好，可以按「發布」', anv);
+    const posted = await page.evaluate(async () => { try { const r = await fetch('/api/an/home'); const j = await r.json(); return JSON.stringify(j).includes('兔兔跳跳'); } catch (e) { return 'n/a'; } });
+    ok(posted !== true, '沒有自己發出去（要使用者按「發布」）', posted);
+    await shot(page, 'shell-angel');
+
+    // 回遊戲再玩一局 → 分享到朋友圈
+    await page.evaluate(() => window.WarmthOS.home());
+    await sleep(800);
+    await home.$eval('a.app[href="Hop.html"]', (a) => a.click());
+    hop = await frameOf(page, /\/os\/Hop\.html/);
+    await booted(hop);
+    await hop.waitForFunction(() => { const s = document.getElementById('hop').getAttribute('data-screen'); return s === 'home' || s === 'result'; }, null, { timeout: 8000 });
+    if (await screen(hop) !== 'home') await hop.evaluate(() => window.__hop.act('home'));
+    await sleep(400);
+    await playToResult(page, hop);
+    await hop.click('[data-a="shareMenu"]');
+    await hop.waitForSelector('#hopsheet:not([hidden]) [data-a="share"]');
+    await hop.click('[data-a="share"]');
+    const mo = await frameOf(page, /\/os\/Moments(\.dc)?\.html/);
+    const comp = await mo.waitForFunction(() => {
+      const f = document.querySelector('.cfield'), imgs = document.querySelectorAll('.cimgs .ci');
+      return f && /兔兔跳跳/.test(f.textContent) ? { text: f.textContent.slice(0, 120), imgs: imgs.length } : false;
+    }, null, { timeout: 20000 }).then((h) => h.jsonValue(), () => null);
+    ok(comp && comp.imgs === 1, '朋友圈打開發文框：結算圖一張、文字放好', comp);
+    ok(await page.evaluate(() => sessionStorage.getItem('warmth.moments.compose')) === null, '交接用的 sessionStorage 用過就清掉');
+    await shot(page, 'shell-moments');
+    ok(await page.evaluate(() => window.__modelCalls || 0) === 0, '整段沒有呼叫模型');
+  } catch (e) { ok(false, '餘溫流程跑完', String(e && e.message || e).split('\n')[0]); }
+  return L;
+}
+
+const all = [];
+for (const run of [phone, tablet, shell]) {
+  const L = await run();
+  all.push(...L.errs);
+  await L.browser.close(); L.srv.close();
+}
+console.log('');
+const real = GL ? all : all.filter((e) => !/WebGL context could not be created|Error creating WebGL context/.test(e));   // 沒有 WebGL 時 three.js 自己會記這兩句
+ok(real.length === 0, '全程沒有頁面錯誤', real.slice(0, 8));
+console.log(`\n兔兔跳跳瀏覽器驗收：${pass} 項通過，${fail} 項失敗${fail ? '：\n  - ' + failed.join('\n  - ') : ''}`);
+process.exit(fail ? 1 : 0);

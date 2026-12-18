@@ -3971,15 +3971,17 @@
     });
   }
   W.adapt('Moments', function () { var f = document.getElementById('mfeed'); if (f) wearMoments(f); });
-  // 相機的「發朋友圈」：打開發文框，照片已經放好
+  // 相機、相簿的「發朋友圈」：打開發文框，照片已經放好；兔兔跳跳的分享另外帶一段文字（text，可以只有文字）
   W.adapt('Moments', function (inst) {
     if (!inst || typeof inst.openComp !== 'function') return;
     function take() {
       var v = null;
       try { v = JSON.parse(sessionStorage.getItem('warmth.moments.compose') || 'null'); } catch (e) { v = null; }
-      if (!v || !Array.isArray(v.imgs) || !v.imgs.length || Date.now() - (v.t || 0) > 120000) return;
+      var imgs = v && Array.isArray(v.imgs) ? v.imgs.filter(function (d) { return typeof d === 'string' && d; }) : [];
+      var text = v && typeof v.text === 'string' ? v.text.slice(0, 2000) : '';
+      if (!v || (!imgs.length && !text.trim()) || Date.now() - (v.t || 0) > 120000) return;
       try { sessionStorage.removeItem('warmth.moments.compose'); } catch (e) { /* 略過 */ }
-      setTimeout(function () { try { inst.openComp({ imgs: v.imgs.slice(0, 9).map(function (d) { return { d: d }; }) }); } catch (e) { /* 略過 */ } }, 380);
+      setTimeout(function () { try { var p = { imgs: imgs.slice(0, 9).map(function (d) { return { d: d }; }) }; if (text.trim()) p.text = text; inst.openComp(p); } catch (e) { /* 略過 */ } }, 380);
     }
     take();
     document.addEventListener('wos:shown', function () { setTimeout(take, 80); });

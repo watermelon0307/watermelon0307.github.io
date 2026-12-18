@@ -99,6 +99,8 @@ jobs:
           node tools/check/dream-store.test.mjs
           node tools/check/dream-db.test.mjs
           node tools/check/design-char.test.mjs
+      - name: 兔兔跳跳：跳躍物理、落點、計分、特殊平台、九種玩法、300 關與合作關、AI 對手、挑戰碼重算
+        run: node tools/hop-test/engine.test.mjs
       - name: 核對 V1.5 歷史量測資料
         run: node tools/perf-test/verify-v15.mjs
       - name: 安裝 Playwright（Chromium）
@@ -220,6 +222,8 @@ jobs:
           node tools/chat-time-test/time.e2e.mjs
       - name: 朋友圈可見性與發布草稿
         run: node tools/moments-test/moments.e2e.mjs
+      - name: 兔兔跳跳：手機與平板開頁、經典一局到結算、挑戰碼對決、本機雙人、派對輪流、被蓋住就暫停，在餘溫裡分享到 ANGEL.NET 與朋友圈（只填好、不自己發）
+        run: node tools/hop-test/hop.e2e.mjs
       - name: 語音效果、唱歌、音樂與一起聽（不放冒名台詞、每句標 AI 生成、沒設定 AI 照實說）
         run: node tools/voice-music-test/voice-music.e2e.mjs
       - name: 誰可以主動找你：背景排程數 AI 請求、雲端存檔還原、一鍵暫停所有自主活動與恢復（手機與 iPad）、建角的自主行為開關真的接到後端
