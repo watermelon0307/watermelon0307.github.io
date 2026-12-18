@@ -219,5 +219,19 @@ g = E.guess.create({ cfg: { mode: 'relay', seats: 3 }, seats: seats(3), seed: 13
 E.guess.choose(g, 0, 0, T0);
 ok(E.guess.activeDrawer(g, T0 + 1000) === 0 && E.guess.activeDrawer(g, T0 + 16000) === 1 && E.guess.activeDrawer(g, T0 + 31000) === 0, '接力：每 15 秒換手');
 
+console.log('AI 猜題（房主一直當畫家）');
+g = E.guess.create({ cfg: { mode: 'aiguess', seats: 3 }, seats: seats(3), seed: 14, now: T0, words });
+ok(g.T === 5 && g.cfg.rounds === 5, 'AI 猜題預設畫 5 張', g.T);
+for (let k = 0; k < 5; k++) {
+  tu = E.guess.cur(g);
+  ok(tu.drawers.length === 1 && tu.drawers[0] === 0, '第 ' + (k + 1) + ' 張還是座位 0 畫');
+  E.guess.choose(g, 0, 0, T0 + k * 100000);
+  E.guess.endTurn(g, T0 + k * 100000 + 5000);
+  E.guess.afterReveal(g, words, T0 + k * 100000 + 9000);
+}
+ok(g.phase === 'done', '畫完 5 張結束');
+g = E.guess.create({ cfg: { mode: 'aiguess', seats: 3, rounds: 2 }, seats: seats(3), seed: 15, now: T0, words });
+ok(g.T === 2, 'AI 猜題可以改張數');
+
 console.log('\n' + (fail ? '✗ ' + fail + ' 項沒過，' : '✓ 全部通過，') + pass + ' 項通過');
 process.exit(fail ? 1 : 0);

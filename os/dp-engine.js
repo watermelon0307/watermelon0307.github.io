@@ -38,8 +38,10 @@
     { id: 'coop', zh: '雙人共畫', en: 'DUET', min: 3, max: 16, rule: { pair: true }, secs: { choose: 10, draw: 80, reveal: 5 }, desc: '兩位畫家在同一張畫布上合作' },
     { id: 'relay', zh: '接力繪畫', en: 'RELAY', min: 3, max: 16, rule: { pair: true, relay: 15 }, secs: { choose: 10, draw: 90, reveal: 5 }, desc: '兩位畫家每 15 秒輪流接手' },
     { id: 'blind', zh: '盲畫', en: 'BLIND', min: 2, max: 16, rule: { blind: true }, secs: { choose: 10, draw: 70, reveal: 5 }, desc: '畫家看不到自己畫了什麼' },
-    { id: 'gline', zh: '一筆畫', en: 'ONE STROKE', min: 2, max: 16, rule: { oneStroke: true }, secs: { choose: 10, draw: 50, reveal: 5 }, desc: '畫家只能畫一筆' }
+    { id: 'gline', zh: '一筆畫', en: 'ONE STROKE', min: 2, max: 16, rule: { oneStroke: true }, secs: { choose: 10, draw: 50, reveal: 5 }, desc: '畫家只能畫一筆' },
+    { id: 'aiguess', zh: 'AI 猜題', en: 'YOU DRAW', min: 2, max: 16, rule: { solo: true }, secs: { choose: 10, draw: 80, reveal: 5 }, desc: '你一直當畫家，大家來猜' }
   ];
+  // 你畫我猜的玩法（家族 guess）。rule.solo：只有房主（座位順序第一位）當畫家，rounds＝畫幾張
   var MODES = {};
   CHAIN.forEach(function (m) { m.fam = 'chain'; MODES[m.id] = m; });
   GUESS.forEach(function (m) { m.fam = 'guess'; MODES[m.id] = m; });
@@ -74,7 +76,7 @@
     Object.keys(m.secs).forEach(function (k) { secs[k] = m.secs[k]; });
     return {
       mode: m.id, seats: Math.max(m.min, Math.min(m.max, 6)), secs: secs,
-      rounds: m.fam === 'guess' ? 2 : 0,          // 你畫我猜：每人當幾次畫家
+      rounds: m.fam === 'guess' ? (m.rule && m.rule.solo ? 5 : 2) : 0,   // 你畫我猜：每人當幾次畫家（AI 猜題：房主畫幾張）
       steps: 0,                                     // 傳話：0＝每本畫冊傳一圈（座位數）；動畫接龍可以設到 24 幀
       cats: [], lv: 'mix', custom: true, ai: true,  // custom：允許自訂題目；ai：允許 AI 角色補位
       words: [],                                    // 你畫我猜加進來的自訂詞（題庫工坊）
@@ -267,12 +269,13 @@
     var g = { v: 1, fam: 'guess', mode: m.id, cfg: cfg, seed: seed, seats: seats, N: seats.length, order: seats.map(function (_, i) { return i; }),
       turn: -1, turns: [], phase: 'choose', deadline: 0, scores: {}, streak: {}, chat: [], used: [], minor: !!opt.minor, startedAt: opt.now || Date.now() };
     seats.forEach(function (_, i) { g.scores[i] = 0; g.streak[i] = 0; });
-    g.T = cfg.rounds * g.N;
+    g.T = m.rule && m.rule.solo ? cfg.rounds : cfg.rounds * g.N;
     nextTurn(g, opt.words, opt.now);
     return g;
   }
   function drawersOf(g, t) {
     var m = mode(g.mode), p = t % g.N, a = g.order[p];
+    if (m.rule && m.rule.solo) return [g.order[0]];
     if (m.rule && m.rule.pair) return [a, g.order[(p + 1) % g.N]];
     return [a];
   }
