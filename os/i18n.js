@@ -25,6 +25,11 @@
 
   // 核心字串表：key → { 各語言 }。zh-Hant 是基準。
   var DICT = {
+    'soul.week': { 'zh-Hant':"近 7 天的生活紀錄", 'zh-Hans':"近 7 天的生活记录", ja:"過去7日間の生活記録", ko:"최근 7일 생활 기록", en:"Life over the last 7 days" },
+    'soul.note': { 'zh-Hant':"按角色當地日期整理。只計入已模擬的時段，缺少取樣時不估算心情。", 'zh-Hans':"按角色当地日期整理。只计入已模拟的时段，缺少采样时不估算心情。", ja:"キャラクターの現地時間で集計します。記録のある時間帯のみを対象とし、気分の欠測は補いません。", ko:"캐릭터의 현지 날짜를 기준으로 시뮬레이션한 시간만 합산합니다. 기록이 없을 때는 기분을 추정하지 않습니다.", en:"Dates use the character’s time zone. Only simulated time is counted. Missing mood samples stay blank." },
+    'soul.duration': { 'zh-Hant':"{n} 分鐘", 'zh-Hans':"{n} 分钟", ja:"{n}分", ko:"{n}분", en:"{n} min" },
+    'soul.mean': { 'zh-Hant':"平均心情 {v}%（{n} 筆）", 'zh-Hans':"平均心情 {v}%（{n} 笔）", ja:"平均の気分 {v}%（{n}件）", ko:"평균 기분 {v}% ({n}개 기록)", en:"Mean mood {v}% ({n} samples)" },
+    'soul.trend': { 'zh-Hant':"近期心境 {v}%（{n} 日平均）", 'zh-Hans':"近期心境 {v}%（{n} 日平均）", ja:"最近の気分 {v}%（{n}日平均）", ko:"최근 기분 {v}% ({n}일 평균)", en:"Recent mood {v}% ({n}-day average)" },
     'chat.billing.pending': { 'zh-Hant':'交易結果待確認', 'zh-Hans':'交易结果待确认', ja:'取引の確認が必要です', ko:'거래 확인 필요', en:'Transaction unconfirmed' },
     'chat.billing.conflict': { 'zh-Hant':'無法沿用這筆請求', 'zh-Hans':'无法沿用这笔请求', ja:'このリクエストは再送できません', ko:'이 요청을 다시 보낼 수 없어요', en:'Request cannot be repeated' },
     'chat.billing.review': { 'zh-Hant':'請先核對聊天明細，避免重複送出。', 'zh-Hans':'请先核对聊天明细，避免重复发送。', ja:'再送する前にチャットの利用明細をご確認ください。', ko:'중복 전송을 피하려면 먼저 채팅 거래 내역을 확인하세요.', en:'Check the chat statement before sending again.' },

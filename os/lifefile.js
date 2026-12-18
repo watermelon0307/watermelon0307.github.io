@@ -172,6 +172,21 @@
       '<path class="base" vector-effect="non-scaling-stroke" d="M5 31H235"/><path class="ln" vector-effect="non-scaling-stroke" d="'+path+'"/></svg></span>' +
       '<b class="wk-num">'+Number(series[series.length-1].mood)+'%</b></li></ul>';
   }
+  function soulWeek(s) {
+    if (!s.days?.length) return '';
+    const txt=(k,base,n,v)=>String(window.WarmthI18n?.t('soul.'+k,base) || base)
+      .replace('{n}',n).replace('{v}',v);
+    const trend=s.state?.trend;
+    const rows=s.days.slice().reverse().map(d=>{
+      const mean=Number.isInteger(d.mood) ? txt('mean','平均心情 {v}%（{n} 筆）',d.samples,d.mood) : '';
+      const work=d.activities.map(x=>x.label+' '+txt('duration','{n} 分鐘',x.minutes)).join(' · ');
+      return '<p class="lf-note"><b>'+esc(d.day)+'</b>'+esc(mean ? ' · '+mean : '')+'<br>'+esc(work)+'</p>';
+    });
+    return '<details data-part="week" class="lf-week"><summary>'+esc(txt('week','近 7 天的生活紀錄'))+'</summary>'+
+      '<p class="lf-note">'+esc(txt('note','按角色當地日期整理。只計入已模擬的時段，缺少取樣時不估算心情。'))+'</p>'+
+      (trend ? '<p class="lf-note"><b>'+esc(txt('trend','近期心境 {v}%（{n} 日平均）',trend.days,trend.mood))+'</b></p>' : '')+
+      rows.join('')+'</details>';
+  }
   function soulHtml(s) {
     if (!s || s.status==='off') return '';
     const note = { locked:'行程尚未開放，生活狀態保密。', paused:'自主生活已暫停。', pending:'尚未有近期的模擬紀錄。' }[s.status];
@@ -185,13 +200,13 @@
     const state = s.state;
     const mood = state ? [state.label, state.recent==null ? '' : '近 6 小時平均 '+state.recent+'%',
       state.baseline==null ? '' : '平常心情 '+state.baseline+'%'].filter(Boolean).join(' · ') : '';
-    return '<details><summary>'+esc(title)+'</summary><p class="lf-note">本機模擬，背景依裝置狀態更新。數值為估算。</p>' +
+    return '<details data-part="now"><summary>'+esc(title)+'</summary><p class="lf-note">本機模擬，背景依裝置狀態更新。數值為估算。</p>' +
       (s.intention ? '<p class="lf-note">想法示例（規則模擬）「'+esc(s.intention)+'」</p>' : '')+
       '<div class="lf-acts"><button type="button" class="lf-link" data-a="soul-schedule">生活日程</button>'+
       '<button type="button" class="lf-link" data-a="soul-phone">手機與日記</button>'+
       '<button type="button" class="lf-link" data-a="soul-relation">關係與成長</button></div>'+
       '<ul class="lf-meters">'+meters+'</ul>'+(mood ? '<p class="lf-note">'+esc(mood)+'</p>' : '')+soulCurve(s.curve || [])+
-      (h.length ? '<details><summary>近 24 小時生活軌跡</summary><ol>'+h.map(x=>'<li>'+esc(md(x.at)+' '+hm(x.at)+' · '+x.label+' · '+(CAUSES[x.reason]||'日常需求'))+'</li>').join('')+'</ol></details>' : '')+'</details>';
+      soulWeek(s)+(h.length ? '<details data-part="trail"><summary>近 24 小時生活軌跡</summary><ol>'+h.map(x=>'<li>'+esc(md(x.at)+' '+hm(x.at)+' · '+x.label+' · '+(CAUSES[x.reason]||'日常需求'))+'</li>').join('')+'</ol></details>' : '')+'</details>';
   }
   let soulRevision = 0, soulQueued = false;
   // Only refresh this part of the profile. Never reset its open editor or pagination.
@@ -209,10 +224,10 @@
       try {
         const r = await api(lifeUrl(id,'view=soul'));
         if (!valid() || data!==S.d || rev!==soulRevision || id!==S.id || r?.id!==id || box!==$('lf-soul')) return;
-        const open=Array.from(box.querySelectorAll('details'),x=>x.open);
+        const open=new Set(Array.from(box.querySelectorAll('details[open]'),x=>x.dataset.part));
         data.soul=r.soul;
         box.innerHTML=soulHtml(data.soul);
-        box.querySelectorAll('details').forEach((x,i)=>{x.open=!!open[i];});
+        box.querySelectorAll('details').forEach(x=>{x.open=open.has(x.dataset.part);});
       } catch { if (id===S.id && rev===soulRevision) S.stale=true; }
     });
   }

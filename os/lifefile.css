@@ -43,6 +43,7 @@
 .lf-cv-s { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--wk-line); font: 400 12.5px/1.7 var(--wk-sans); color: var(--wk-ink-2); }
 
 /* 放大兩個展開控制的觸控範圍，抵銷內距讓原文、卡片與分頁不移位。 */
+#lf-soul .lf-week { padding-block: 11px; margin-bottom: 11px; }
 #lf-soul summary { position: relative; padding-block: 11px; margin-block: -11px; min-height: 44px; }
 
 /* 分頁：浮起來的白膠囊，捲動時停在頂端 */

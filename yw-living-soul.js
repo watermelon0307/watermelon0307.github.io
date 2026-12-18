@@ -53,8 +53,78 @@
     add(state.settledAt, state.valence, state.arousal);
     return Array.from(data.values()).sort((a,b) => a.at - b.at).slice(-LIMIT);
   }
-  function rhythm({ state, now, label, likes, goals, goalOf, weather }) {
-    const series = samplesOf(state, now);
+  // A bounded ledger of completed steps in the role's calendar. Save only
+  // minutes per action and sums of *observed* mood samples. Never copy
+  // schedules, names, event IDs, footprint prose or chat into the ledger.
+  function dayStamp(day) {
+    if (typeof day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(day)) return NaN;
+    const ms=Date.parse(day+'T00:00:00Z');
+    return Number.isFinite(ms) && new Date(ms).toISOString().slice(0,10)===day ? ms : NaN;
+  }
+  function days(input, until, today) {
+    const end=dayStamp(today), rows=new Map();
+    if (!Array.isArray(input) || !time(until) || !Number.isFinite(end)) return [];
+    for (const item of input.slice(-14)) {
+      const stamp=dayStamp(item?.day);
+      if (!Number.isFinite(stamp) || stamp>end || end-stamp>=7*DAY ||
+          !time(item.through) || item.through>until || item.through<=until-8*DAY ||
+          !item.minutes || typeof item.minutes!=='object' || Array.isArray(item.minutes)) continue;
+      const minutes={};
+      let total=0;
+      for (const action of actions) {
+        const n=item.minutes[action];
+        if (Number.isSafeInteger(n) && n>0) { minutes[action]=n; total+=n; }
+      }
+      // Allow 25-hour DST days. A changed timezone cannot create unbounded days.
+      if (!total || total>26*60) continue;
+      const row={day:item.day,through:item.through,minutes};
+      const {n,v,a}=item;
+      if (Number.isSafeInteger(n) && n>0 && n<=total && Number.isSafeInteger(v) && v>=0 && v<=100*n &&
+          Number.isSafeInteger(a) && a>=0 && a<=100*n) Object.assign(row,{n,v,a});
+      if ((rows.get(row.day)?.through||0)<row.through) rows.set(row.day,row);
+    }
+    return [...rows.values()].sort((x,y)=>x.day.localeCompare(y.day));
+  }
+  function recordDays({previous,steps,stepMin,state,now,until,today,since}) {
+    const list=days(previous,until,today);
+    if (!Number.isSafeInteger(stepMin) || stepMin<1 || stepMin>60 || !Array.isArray(steps)) return list;
+    const rows=new Map(list.map(r=>[r.day,r]));
+    let through=Math.max(0,...list.map(r=>r.through));
+    const samples=samplesOf(state,now).filter(s=>!time(since) || s.at>=since);
+    const stride=stepMin*60000, end=dayStamp(today);
+    let cursor=-1;
+    for (const s of steps.slice(-LIMIT)) {
+      if (!s || !time(s.at) || s.at<through || s.at+stride>until ||
+          (time(since) && s.at<since) || !actions.has(s.action)) continue;
+      const stamp=dayStamp(s.day);
+      if (!Number.isFinite(stamp) || stamp>end || end-stamp>=7*DAY) continue;
+      const row=rows.get(s.day) || {day:s.day,minutes:{}};
+      if (Object.values(row.minutes).reduce((total,n)=>total+n,0)+stepMin>26*60) continue;
+      row.minutes[s.action]=(row.minutes[s.action]||0)+stepMin;
+      row.through=through=s.at+stride;
+      while (cursor+1<samples.length && samples[cursor+1].at<=s.at) cursor++;
+      const mood=samples[cursor];
+      if (mood && s.at-mood.at<stride) {
+        row.n=(row.n||0)+1;
+        row.v=(row.v||0)+pct(mood.v);
+        row.a=(row.a||0)+pct(mood.a);
+      }
+      rows.set(row.day,row);
+    }
+    return days([...rows.values()],until,today);
+  }
+  // Every observed day carries equal weight. Don't apply the current day's
+  // partial result to earlier decisions when catching up after an absence.
+  function temperament(rows, ms) {
+    const obs=rows.filter(d=>d.n && d.through<=ms && ms-d.through<7*DAY);
+    if (obs.length<2) return null;
+    const avg=k=>obs.reduce((acc,d)=>acc+d[k]/d.n,0)/obs.length/100;
+    return {v:avg('v'),a:avg('a'),days:obs.length};
+  }
+  function rhythm({ state, now, label, likes, goals, goalOf, weather, life }) {
+    const since=life?.moodSince;
+    const series=samplesOf(state,now).filter(s=>!time(since) || s.at>=since);
+    const week=days(life?.week,life?.steppedAt,life?.day);
     const hobbies = interestsOf(likes);
     const plans = Array.isArray(goals) ? goals.slice(0,3).filter(g =>
       g && time(g.createdAt) && time(g.deadline) && g.deadline >= g.createdAt &&
@@ -67,13 +137,18 @@
       while (cursor+1 < series.length && series[cursor+1].at <= ms) cursor++;
       const s = series[cursor];
       const mood = s && ms-s.at < 2*HOUR ? label(s.v,s.a) : '';
+      const trend=temperament(week,ms);
+      const usual=trend ? label(trend.v,trend.a) : '';
       const goals = new Set(plans.filter(p => p.createdAt <= ms && ms < p.deadline).map(p => p.type));
       // The virtual weather record describes the current world, not past days.
       const sky = now - ms < HOUR ? weather : '';
       const severe = sky === 'storm' || sky === 'typhoon' || sky === 'grayfog';
       const rain = sky === 'rain' || sky === 'fog';
       return { severe, rain, bias(action, outdoor) {
-        const m = Object.hasOwn(moods,mood) ? moods[mood][action] || 0 : 0;
+        // Up to three points on the same 100-point scale. Current mood,
+        // explicit plans, fatigue and sleep always retain their priority.
+        const habit=Object.hasOwn(moods,usual) ? Math.round((moods[usual][action]||0)*.3) : 0;
+        const m=(Object.hasOwn(moods,mood) ? moods[mood][action] || 0 : 0) + habit;
         const h = hobbies.has(action) ? 5 : 0;
         const g = goals.has(goalOf?.[action]) && goalOf?.[action] ? 5 : 0;
         const w = outdoor && rain ? -10 : 0;
@@ -144,6 +219,12 @@
     const last=out.history.at(-1);
     if (last && last.action===life.doing && life.steppedAt-last.at<=HOUR)
       out.intention=intention(last.action,last.reason);
+    const week=days(life.week,life.steppedAt,life.day);
+    out.days=week.filter(d=>now-d.through<7*DAY).map(d=>({
+      day:d.day, activities:Object.entries(d.minutes).map(([key,minutes])=>({key,label:name(key),minutes}))
+        .sort((a,b)=>b.minutes-a.minutes),
+      ...(showMood && d.n ? {mood:Math.round(d.v/d.n),samples:d.n} : {})
+    }));
     const energy = unit(life.energy/100);
     out.metrics = { energy:pct(energy) };
     if (!showMood || !mood || !valid(mood.valence) || !valid(mood.arousal) ||
@@ -158,17 +239,19 @@
       satisfaction:pct(.5*met+.35*v+.15*energy),
       stress:pct(.4*fatigue+.35*(1-v)+.25*a*(1-v))
     };
-    const series=samplesOf(mood,now);
+    const series=samplesOf(mood,now).filter(s=>!time(life.moodSince) || s.at>=life.moodSince);
     const recent=series.filter(s=>s.at>=now-6*HOUR);
     out.state={
       label:Object.hasOwn(moods,mood.label) ? mood.label : null,
       now:pct(v), recent:recent.length>1 ? pct(recent.reduce((sum,s)=>sum+s.v,0)/recent.length) : null,
       baseline:valid(base?.v) ? pct(base.v) : null
     };
+    const trend=temperament(week,now);
+    if (trend) out.state.trend={mood:pct(trend.v),days:trend.days};
     out.curve=series.map(s=>({at:s.at,mood:pct(s.v)}));
     return out;
   }
-  const api = Object.freeze({ rhythm, decide, trail, snapshot, samplesOf });
+  const api = Object.freeze({ rhythm, decide, trail, snapshot, samplesOf, days, recordDays });
   if (typeof module === 'object' && module.exports) module.exports=api;
   else host.YWLivingSoul=api;
 })(globalThis);

@@ -25252,8 +25252,9 @@ function ywPauseThaw(e, now, ids = null) {
   e.db.run(`UPDATE inner_state SET data = json_set(data,
       '$.life.steppedAt', MAX(COALESCE(json_extract(data,'$.life.steppedAt'),0), ?),
       '$.life.resumedAt', MAX(COALESCE(json_extract(data,'$.life.steppedAt'),0), ?),
+      '$.life.moodSince', MAX(COALESCE(json_extract(data,'$.life.steppedAt'),0), ?),
       '$.dreamTriedAt', MAX(COALESCE(json_extract(data,'$.dreamTriedAt'),0), ?))
-    WHERE json_valid(data) AND json_type(data,'$.life') = 'object'${filter}`, now, now, now, ...(ids ? [JSON.stringify(ids)] : []));
+    WHERE json_valid(data) AND json_type(data,'$.life') = 'object'${filter}`, now, now, now, now, ...(ids ? [JSON.stringify(ids)] : []));
 }
 function ywSoulMode(e, next) {
   const before = ywInitMode(e);
@@ -29480,7 +29481,7 @@ function I0A(e, A, t, i, n) {
     const y = I + p * s, S = Dg(y, t.timeZone);
     S !== C.day && (C = { ...C, day: S, footprintsToday: 0, copyToday: 0 }), C.hold && y >= C.hold.until && (C = { ...C, hold: null });
     const b = Fs(new Date(y), t.timeZone).getHours(), L = l0A(C, { now: y, moment: t.at(y), plan:t.plan, hour: b, dims: t.dims }, i, n), x = v$(C, L.action, i, t.recoverMul ?? 1);
-    C = x.state, c += x.mood, B.push({ at: y, action: L.action, reason: L.reason, energy: C.energy, mood: x.mood, ...(L.visit ? { visit:L.visit } : {}) });
+    C = x.state, c += x.mood, B.push({ at: y, action: L.action, reason: L.reason, energy: C.energy, mood: x.mood, ...(t.captureDay ? {day:S} : {}), ...(L.visit ? { visit:L.visit } : {}) });
   }
   const E = r === g ? e.doing : null, d = R$(B, { day: e.day, footprints: e.footprintsToday, copy: e.copyToday, continuing: E }, t.timeZone, i), f = C.day === e.day, m = d.filter((p) => p.day === C.day);
   return C = { ...C, steppedAt: e.steppedAt + r * s, footprintsToday: (f ? e.footprintsToday : 0) + m.length, copyToday: (f ? e.copyToday : 0) + m.filter((p) => p.copy).length }, { state: C, steps: B, moodImpulse: gf(c, -i.moodCap, i.moodCap), footprints: d };
@@ -30082,6 +30083,8 @@ function BwA(e) {
   for (const t of Ym) A[t] = e.needs[t];
   return { energy: e.energy, fatigue: e.fatigue, needs: A, doing: e.doing, steppedAt: e.steppedAt, day: e.day, footprintsToday: e.footprintsToday, copyToday: e.copyToday, hold: e.hold ? { action: e.hold.action, until: e.hold.until } : null,
     ...(e.resumedAt === e.steppedAt ? {resumedAt:e.resumedAt} : {}),
+    ...(Number.isSafeInteger(e.moodSince) && e.moodSince>0 && e.moodSince<=e.steppedAt ? {moodSince:e.moodSince} : {}),
+    ...(Array.isArray(e.week) && globalThis.YWLivingSoul?.days ? {week:globalThis.YWLivingSoul.days(e.week,e.steppedAt,e.day)} : {}),
     ...(Array.isArray(e.trail) && globalThis.YWLivingSoul ? { trail: globalThis.YWLivingSoul.trail(e.trail, e.steppedAt) } : {}) };
 }
 const EwA = ["schedule", "energy", "fatigue", "instruction", "need", "weather", "mood", "goal", "interest", "event"];
@@ -30182,27 +30185,33 @@ function SwA(e, A) {
   }
 }
 // V2.0 只在空檔需要決策時讀該角色已存的心情，不替 TA 生成過去的作息。
-function ywSoulRhythm(e, ch, doc) {
+function ywSoulRhythm(e, ch, doc, state) {
   const tu = e.data.tuning, now = e.now().getTime();
   let sky = null;
   const world = xs(e) ? xt(e) : null;
   if (world && Number.isSafeInteger(world.day) && world.day > 0 && world.day <= 36600) sky = Ap(e)?.id;
-  const row = e.db.get("SELECT data FROM char_state WHERE character_id = ?",ch.id);
-  const state = row && st(row.data, null);
   return globalThis.YWLivingSoul.rhythm({
-    state: hJ(state) ? state : null, now, label:(v,a)=>wQ(v,a,tu.emotion), likes:ch.data.likes,
+    life:doc.life, state, now, label:(v,a)=>wQ(v,a,tu.emotion), likes:ch.data.likes,
     goals:doc.goals, goalOf:tu.inner.interests.goals.actionGoal, weather:sky
   });
 }
 function UJ(e, A, t, doc) {
-  let reader;
-  const rhythm = doc && globalThis.YWLivingSoul ? (ms => (reader ??= ywSoulRhythm(e, A, doc))(ms)) : null;
+  let reader, mood;
+  const observed=()=>{
+    if (mood===undefined) {
+      const row=e.db.get("SELECT data FROM char_state WHERE character_id = ?",A.id);
+      const state=row && st(row.data,null);
+      mood=hJ(state) ? state : null;
+    }
+    return mood;
+  };
+  const rhythm = doc && globalThis.YWLivingSoul ? (ms => (reader ??= ywSoulRhythm(e,A,doc,observed()))(ms)) : null;
   const i = /* @__PURE__ */ new Map(), n = (s) => {
     const a = Fs(new Date(s), A.data.timezone), r = Ye(a);
     let g = i.get(r);
     return g || i.set(r, g = bwA(e, A, a)), { local: a, items: g };
   };
-  return { timeZone: A.data.timezone ?? null, recoverMul: SwA(e, A.id), dims: ywDimsN(A.data.dims), at: (s) => {
+  return { captureDay:!!(doc && globalThis.YWLivingSoul?.recordDays), observed, timeZone: A.data.timezone ?? null, recoverMul: SwA(e, A.id), dims: ywDimsN(A.data.dims), at: (s) => {
     const { local: a, items: r } = n(s), g = fg(r, a);
     let I = ES(r, a, A.data.routine);
     return I === "free" && g?.busy === true && !k$(g.activity, t.life) && (I = "busy"), { presence: I, item: g, rhythm };
@@ -30452,7 +30461,14 @@ function WwA(e) {
   const g = i.life, until = KwA(e), agenda = e.sched(), plan = ywSoulPlans(e,g.steppedAt,until);
   const I = I0A(g,until,plan ? {...agenda,plan} : agenda,s.life,A.rand);
   if (plan) e.visits=I.steps.filter(row=>row.visit).map(row=>row.visit);
-  if (I.steps.length && globalThis.YWLivingSoul) I.state.trail = globalThis.YWLivingSoul.trail([...(g.trail || []), ...I.steps], I.state.steppedAt);
+  if (I.steps.length && globalThis.YWLivingSoul) {
+    const soul=globalThis.YWLivingSoul;
+    I.state.trail=soul.trail([...(Array.isArray(g.trail) ? g.trail : []), ...I.steps], I.state.steppedAt);
+    if (agenda.captureDay) I.state.week=soul.recordDays({
+      previous:g.week, steps:I.steps, stepMin:s.life.stepMin, now:n, until:I.state.steppedAt,
+      today:I.state.day, since:g.moodSince, state:t.data.emotion?.showMood===false ? null : agenda.observed()
+    });
+  }
   i.life = I.state, e.lifeSteps = I.steps.length, I.moodImpulse !== 0 && e.impulses.push(I.moodImpulse), iAA(e, I.footprints, e.sched()), vwA(e, g, I.steps, e.sched()), RwA(e), I.steps.length && xwA(e), UwA(e), (e.fresh || a.steps > 0) && _wA(e), n - i.cursor >= r && (i.cursor = n);
 }
 function KwA(e) {
