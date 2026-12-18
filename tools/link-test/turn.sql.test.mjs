@@ -26,7 +26,8 @@ try{
   const root=new URL('../../supabase/migrations/',import.meta.url);
   for(const file of [new URL('stub-auth.sql',import.meta.url),...['20270104_warmth_link','20270109_warmth_friends',
     '20270113_warmth_link_away','20270114_warmth_link_turn','20270114_warmth_link_turn',
-    '20270115_warmth_link_away_guard','20270116_warmth_link_circle','20270116_warmth_link_circle'].map(s=>new URL(s+'.sql',root))]){
+    '20270115_warmth_link_away_guard','20270116_warmth_link_circle','20270116_warmth_link_circle',
+    '20270119_warmth_link_begin','20270119_warmth_link_begin'].map(s=>new URL(s+'.sql',root))]){
     await sql('',db,fileURLToPath(file));
   }
   const signature='public.warmth_link_send_turn(uuid,text,text,uuid,bigint,bigint,bigint,text)';
@@ -71,6 +72,34 @@ try{
   }
   assert.equal(await count(),0);
   console.log('✓ 非成員、沒帶角色、過期授權、錯誤編號、授權前及跨房訊息都不能發言');
+  const begin=(who='a',fields={})=>{
+    const {room=group,key='guest'+who,auth=epoch,origin=human,trigger=origin}=fields;
+    return rpc(who,'begin_turn('+[room,key,auth,origin,trigger].map(val).join(',')+')');
+  };
+  const lease='warmth_link_private.foreground_turns';
+  for(const role of ['anon','service_role','authenticated']){
+    assert.equal(await sql(`select has_function_privilege('${role}','public.warmth_link_begin_turn(uuid,text,uuid,bigint,bigint)','execute')`),role==='authenticated'?'t':'f');
+    assert.equal(await sql(`select has_table_privilege('${role}','${lease}','select,insert,update,delete')`),'f');
+  }
+  await assert.rejects(begin('d'),/LINK_FORBIDDEN/);
+  await assert.rejects(begin('c'),/LINK_FORBIDDEN/);
+  await assert.rejects(begin('a',{key:'guestb'}),/LINK_FORBIDDEN/);
+  await assert.rejects(begin('a',{auth:randomUUID()}),/LINK_FORBIDDEN/);
+  for(const fields of [{origin:start.id},{origin:null},{trigger:null},{origin:foreign},{trigger:foreign},{origin:human+123}]){
+    assert.deepEqual(await begin('a',fields),{skip:true});
+  }
+  const race=await Promise.all(Array.from({length:16},()=>begin()));
+  assert.equal(race.filter(x=>x.claimed===true).length,1);
+  for(const result of race.filter(x=>!x.claimed))assert.deepEqual(result,{skip:true});
+  const ticket=race.find(x=>x.claimed);
+  assert.deepEqual(ticket,{...await rpc('a',`ai('${group}',p_context=>true)`),claimed:true});
+  assert.equal((await begin('b')).claimed,true);
+  assert.equal(await sql('select count(*) from '+lease),'2');
+  assert.equal(await sql('select count(*) from public.warmth_friend_cards'),'0');
+  await sql(`update ${lease} set expires_at=now()-interval '1 second' where owner_id='${people.a.id}'`);
+  assert.equal((await begin()).claimed,true);
+  assert.deepEqual(await begin('b'),{skip:true});
+  console.log('✓ 同一群同一段對話下 16 個並行請求只回傳一份生成資料，其他角色和到期接手各自獨立');
   const writers=Array.from({length:16},(_,i)=>({who:i%2?'a':'b',cid:randomUUID()}));
   const replies=await Promise.all(writers.map(w=>draft(w.who,w)));
   const accepted=replies.filter(Boolean);
@@ -85,6 +114,9 @@ try{
   assert.equal(await draft(winner.who,{origin:one.id}),null);
   console.log(JSON.stringify({writers:writers.length,insertions:await count(),receiptReplays:receipts.length,receiptIds:new Set(receipts.map(x=>x.id)).size}));
   console.log('✓ 兩人 16 次同時傳送只寫入一次，8 次補拿均是同一筆回執');
+  assert.deepEqual(await begin(winner.who),{skip:true});
+  assert.equal((await begin(other,{trigger:one.id})).claimed,true);
+  assert.deepEqual(await begin(other,{origin:one.id}),{skip:true});
   const two=await draft(other,{origin:one.id});
   assert.equal(two.kind,'bot');
   assert.equal(await draft(winner.who,{origin:human,trigger:two.id}),null);
@@ -96,16 +128,19 @@ try{
   const four=await draft(other,{origin:three.id});
   await cool();
   assert.equal(await draft(winner.who,{origin:four.id}),null);
+  assert.deepEqual(await begin(winner.who,{origin:four.id}),{skip:true});
   assert.equal(await count(),4);
   console.log('✓ 伺服器的角色冷卻、同一觸發重複發言及四句上限');
   const old=(await say('第一則')).id,newer=(await say('第二則')).id;
   assert.equal(await draft('a',{origin:old}),null);
   await rpc('c',`recall(${old})`);
   assert.equal(await draft('a',{origin:old,trigger:newer}),null);
+  assert.deepEqual(await begin('a',{origin:old,trigger:newer}),{skip:true});
   const fresh=await draft('a',{origin:newer});
   assert.equal(fresh.kind,'bot');
   const revoked=(await say('第三則')).id;
   await rpc('b',`ai('${group}',false)`);
+  await assert.rejects(begin('b',{origin:revoked}),/LINK_FORBIDDEN/);
   await assert.rejects(draft('b',{origin:revoked}),/LINK_FORBIDDEN/);
   await assert.rejects(draft(winner.who,winner),/LINK_FORBIDDEN/);
   const next=await consent();
@@ -193,6 +228,7 @@ try{
   const post=async x=>JSON.parse(await sql(`set role service_role;select public.warmth_link__away_post('${group}','${people.b.id}','${x.token}','舊稿',${last},${last},'${x.epoch}')`));
   const cloud=await claim();
   assert.ok(cloud.token);
+  assert.deepEqual(await begin('b',{origin:last,auth:cloud.epoch}),{skip:true},'離線代答尚未完成，不重複叫模型');
   assert.equal(cloud.style,profile.style);
   assert.equal(cloud.owner_tie,own.tie);
   assert.equal(cloud.owner_host,false);
