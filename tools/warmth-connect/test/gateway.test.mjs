@@ -54,7 +54,12 @@ for (const legacy of [false, true])
         'WaitingApproval',
         JSON.stringify(store.get('runs', 'run')),
       )
-      await runtime.control('run', 'approve', g.nodes[1].id)
+      await runtime.control(
+        'run',
+        'approve',
+        g.nodes[1].id,
+        (await runtime.review('run', g.nodes[1].id)).token,
+      )
       for (let i = 0; i < 4; i++) await runtime.tick()
       const r = store.get('runs', 'run')
       assert.equal(r.status, 'Completed', JSON.stringify(r))

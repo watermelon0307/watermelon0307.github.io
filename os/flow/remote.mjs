@@ -84,7 +84,8 @@ export function remote(port, token) {
     publish: (id, revision) => send('workflows/' + id + '/publish', { revision }),
     start: (id, version, message, key, options) =>
       send('workflows/' + id + '/run', { version, message, key, options }),
-    control: (id, action, node) => send('runs/' + id + '/' + action, { node }),
+    review: (id, node) => send('runs/' + id + '/review', { node }),
+    control: (id, action, node, ticket) => send('runs/' + id + '/' + action, { node, ticket }),
     schedule: (id, version, config) => send('schedules', { id, version, config }),
     emit: (event, message, unique) => send('events/' + encodeURIComponent(event), { message, unique }),
     toggle: (id) => send('schedules/' + id + '/toggle'),

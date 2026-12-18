@@ -12,7 +12,7 @@
     ['life', '生活', ['me', 'mood', 'cycle', 'diary', 'notes', 'clock', 'ledger', 'wallet', 'store', 'closet', 'weather', 'academy', 'timelab', 'workspace', 'widgets']],
     ['world', '世界與遊戲', ['worldbook', 'atlas', 'manor', 'neon', 'map', 'wander', 'space', 'roundtable', 'debate', 'werewolf', 'boardclub', 'cardclub', 'drawparty', 'hop', 'tycoon', 'gamecreator', 'scripts', 'mystery']],
     ['create', '創作與回憶', ['photos', 'camera', 'music', 'paint', 'gallery', 'memory', 'theater', 'anima', 'dream']],
-    ['system', '系統', ['settings', 'connect']]
+    ['system', '系統', ['settings', 'connect', 'agent']]
   ];
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function solid(c) { var m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return c || '#CFE0FF'; var p = m[1].split(','); return 'rgb(' + p[0] + ',' + p[1] + ',' + p[2] + ')'; }
@@ -147,7 +147,9 @@
     var worldbook = { n:'世界書', k:'World Book Studio 世界觀 詞條 創作', href:'WorldBook.html', glow:'#C5B9E8', d:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20' };
     var widgets={n:window.WarmthI18n?.t('widget.title')||'小組件',k:'小組件 小组件 桌面 Widgets ウィジェット 위젯',href:'Widgets.html',
       glow:'#6CA6A4',d:'M3 3H12V12H3ZM16 3H21V8H16ZM16 12H21V21H16ZM3 16H12V21H3Z'};
-    function app(id) { return id === 'widgets' ? widgets : id === 'worldbook' ? worldbook : id === 'atlas' ? atlas : id === 'manor' ? manor : inst.A[id]; }
+    var agent={n:'WARMTH Agent',k:'任務中心 任务中心 代理 核准 Agent Flow Task Center 작업 タスク',href:'Flow.html#tasks',
+      glow:'#728EDF',d:'M12 2L20 5V12Q20 18 12 22Q4 18 4 12V5ZM8 12L11 15L16 9'};
+    function app(id) { return id === 'agent' ? agent : id === 'widgets' ? widgets : id === 'worldbook' ? worldbook : id === 'atlas' ? atlas : id === 'manor' ? manor : inst.A[id]; }
     var map = document.createElement('button');
     map.type = 'button'; map.className = 'hl-btn hl-manor'; map.setAttribute('aria-label', '餘溫宅邸地圖');
     map.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="' + manor.d + '"/></svg>宅邸';

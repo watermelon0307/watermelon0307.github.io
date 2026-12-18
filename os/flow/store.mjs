@@ -87,6 +87,7 @@ export async function browserStore() {
           error,
           completed: Object.values(steps).filter((s) => s.status === 'Completed').length,
           uncertain: Object.values(steps).some((s) => s.uncertain),
+          retryable: status === 'Failed' && Object.values(steps).some((s) => s.status === 'Failed'),
         })
         c.continue()
       }

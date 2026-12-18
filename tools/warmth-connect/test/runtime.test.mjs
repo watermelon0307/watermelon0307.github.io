@@ -56,7 +56,7 @@ test('snapshot, optimistic concurrency, idempotency and approval', async () => {
   await rt.start('w', 1, 'Hello', 'r')
   await assert.rejects(rt.start('w', 1, 'other', 'r'))
   assert.equal((await tick(4)).status, 'WaitingApproval')
-  await rt.control('r', 'approve', g.nodes[2].id)
+  await rt.control('r', 'approve', g.nodes[2].id, (await rt.review('r', g.nodes[2].id)).token)
   const r = await tick(4)
   assert.equal(r.status, 'Completed')
   assert.equal(r.steps[g.nodes[3].id].output, 'Hello')
@@ -138,14 +138,14 @@ test('a tool receives approval only for the reviewed arguments and step', async 
   await run(g)
   assert.equal((await tick(4)).status, 'WaitingApproval')
   assert.deepEqual(calls, [])
-  await rt.control('r', 'approve', id)
+  await rt.control('r', 'approve', id, (await rt.review('r', id)).token)
   db.change('runs', 'r', (r) => {
     r.steps[id].config.signature = 'obsolete'
     return r
   })
   assert.equal((await tick()).status, 'WaitingApproval')
   assert.deepEqual(calls, [])
-  await rt.control('r', 'approve', id)
+  await rt.control('r', 'approve', id, (await rt.review('r', id)).token)
   assert.equal((await tick(4)).status, 'Completed')
   assert.deepEqual(calls, [
     ['mcp', true],
@@ -322,13 +322,13 @@ test('destination changes between confirmation and invocation require reviewing 
   const id = g.nodes[1].id
   await run(g)
   await tick(3)
-  await rt.control('r', 'approve', id)
+  await rt.control('r', 'approve', id, (await rt.review('r', id)).token)
   destination = 'second'
   const r = await tick(2)
   assert.equal(r.status, 'WaitingApproval')
   assert.equal(r.steps[id].config.destination, 'second')
   assert.equal(calls, 0)
-  await rt.control('r', 'approve', id)
+  await rt.control('r', 'approve', id, (await rt.review('r', id)).token)
   assert.equal((await tick(3)).status, 'Completed')
   assert.equal(calls, 1)
 })
@@ -380,7 +380,7 @@ test('resource template fields are escaped before approval and bound to the conf
   const r = await tick(3),
     id = g.nodes[1].id
   assert.equal(r.steps[id].config.uri, 'warmth-file://approved/Hello')
-  await rt.control('r', 'approve', id)
+  await rt.control('r', 'approve', id, (await rt.review('r', id)).token)
   assert.equal((await tick(3)).steps[id].output, 'warmth-file://approved/Hello')
 })
 
@@ -487,7 +487,12 @@ test('after-success dependencies execute exactly once with their own data, and f
     const schedule = await rt.schedule('next', 1, { after: 'r', message: 'fresh' })
     await tick(4)
     assert.equal(db.list('runs').length, 1)
-    await rt.control('r', success ? 'approve' : 'cancel', parent.nodes[1].id)
+    await rt.control(
+      'r',
+      success ? 'approve' : 'cancel',
+      parent.nodes[1].id,
+      success ? (await rt.review('r', parent.nodes[1].id)).token : undefined,
+    )
     await tick(9)
     const rows = db.list('runs')
     assert.equal(rows.length, success ? 2 : 1)
@@ -514,7 +519,7 @@ test('global limits are versioned, count approved runs only once and cannot be r
   const waiting = await tick(4)
   assert.equal(waiting.status, 'WaitingApproval')
   assert.deepEqual(waiting.usage, { steps: 1, outputTokens: 0, toolCalls: 0 })
-  await rt.control('r', 'approve', g.nodes[1].id)
+  await rt.control('r', 'approve', g.nodes[1].id, (await rt.review('r', g.nodes[1].id)).token)
   await rt.save('w', { ...g, limits: { toolCalls: 5 } }, 2)
   const blocked = await tick(4)
   assert.equal(blocked.status, 'Failed')
@@ -611,7 +616,11 @@ test('deadline includes pending waits, approvals and in-flight requests', async 
 test('an in-flight timeout keeps its run or node scope when the clock is one millisecond behind', async (t) => {
   let clock = Date.now()
   t.mock.method(Date, 'now', () => clock)
-  for (const [remaining, expected] of [[50, 'Expired'], [30000, 'Expired'], [60000, 'Failed']]) {
+  for (const [remaining, expected] of [
+    [50, 'Expired'],
+    [30000, 'Expired'],
+    [60000, 'Failed'],
+  ]) {
     const a = setup({ invoke: () => new Promise(() => {}) })
     await a.run(chain('deadline', 'network'))
     await a.tick()
@@ -726,7 +735,7 @@ test('model verifier branches on validated JSON without auto-approving human rev
       assert.equal(r.status, 'WaitingApproval')
       assert.equal(r.steps[approval.id].status, 'WaitingApproval')
       assert.equal(r.steps[revise.id].status, 'Skipped')
-      await rt.control('r', 'approve', approval.id)
+      await rt.control('r', 'approve', approval.id, (await rt.review('r', approval.id)).token)
       r = await tick(5)
       assert.deepEqual(r.steps[out.id].output, { plan, note: '核對時數' })
     } else {
@@ -838,7 +847,7 @@ test('bounded planner calls only chosen sources with fixed arguments, then pause
     let r = await tick(6)
     assert.equal(r.steps[approval.id].status, 'WaitingApproval')
     assert.deepEqual(called, [])
-    await rt.control('r', 'approve', approval.id)
+    await rt.control('r', 'approve', approval.id, (await rt.review('r', approval.id)).token)
     r = await tick(10)
     assert.equal(r.status, 'WaitingApproval')
     assert.deepEqual(
@@ -848,7 +857,7 @@ test('bounded planner calls only chosen sources with fixed arguments, then pause
     assert.equal(checked.goal, 'Hello')
     for (const key of ['T1', 'T2'])
       assert.deepEqual(checked.results[key].value, selection.includes(key) ? { note: '資料' } : null)
-    await rt.control('r', 'approve', g.nodes.at(-2).id)
+    await rt.control('r', 'approve', g.nodes.at(-2).id, (await rt.review('r', g.nodes.at(-2).id)).token)
     r = await tick(3)
     assert.equal(r.status, 'Completed')
     assert.equal(r.cost, 200)
@@ -899,16 +908,179 @@ test('wallet receipts stay in the trace, approval precedes any charge, preflight
   await run(g)
   assert.equal((await tick(3)).status, 'WaitingApproval')
   assert.equal(calls, 0)
-  await rt.control('r', 'approve', n.id)
+  await rt.control('r', 'approve', n.id, (await rt.review('r', n.id)).token)
   assert.equal((await tick(2)).status, 'Paused')
   assert.equal(calls, 0)
   assert.equal(db.get('settings', 'budget').used, undefined)
   blocked = false
   await rt.control('r', 'resume')
+  assert.equal((await tick(2)).status, 'WaitingApproval')
+  assert.equal(calls, 0)
+  assert.equal(db.get('settings', 'budget').used, undefined)
+  await rt.control('r', 'approve', n.id, (await rt.review('r', n.id)).token)
   const result = await tick(4)
   assert.equal(result.status, 'Completed')
   assert.equal(result.steps[n.id].receipt.amount, 45)
   assert.equal(result.steps[g.nodes[2].id].output.receipt, undefined)
   assert.equal(db.get('settings', 'budget').ledger[0].charged, 45)
   assert.equal(calls, 1)
+})
+
+function reviewFixture() {
+  const calls = []
+  const graph = chain(
+    '顯示內容',
+    ['mcp', { tool: 'approvedOnly', signature: 'v1', args: { q: '{{trigger.message}}' } }],
+    'output',
+  )
+  const host = {
+    policy: (n) => (n.type === 'mcp' ? { confirm: '請先核對授權' } : {}),
+    invoke: (n, c, env, _, signal, approved) => {
+      calls.push([approved, c.args.q])
+      return 'ok'
+    },
+  }
+  const { run, tick, rt, db } = setup(host)
+  const node = graph.nodes[1].id
+  return {
+    calls,
+    db,
+    graph,
+    host,
+    rt,
+    tick,
+    node,
+    ready: async () => {
+      await run(graph)
+      assert.equal((await tick(3)).status, 'WaitingApproval')
+    },
+    inspect: () => rt.review('r', node),
+    decide: (token) => rt.control('r', 'approve', node, token),
+  }
+}
+test('confirmation challenge is superseded on review, never stored and only wins one simultaneous decision', async () => {
+  const { ready, inspect, decide, node, db, calls, tick, rt } = reviewFixture()
+  await ready()
+  const stale = await inspect()
+  const latest = await inspect()
+  assert.notEqual(stale.token, latest.token)
+  assert.equal(latest.config.args.q, 'Hello')
+  assert.equal(latest.node, node)
+  assert.equal(latest.until - latest.opened, 300_000)
+  assert(!JSON.stringify(db.list('runs')).includes(latest.token))
+  await assert.rejects(decide(stale.token), /失效/)
+  await assert.rejects(decide(''), /失效/)
+  await assert.rejects(decide(undefined), /失效/)
+  await assert.rejects(rt.control('r', 'approve', 'other', latest.token))
+  const outcome = await Promise.allSettled([decide(latest.token), decide(latest.token)])
+  assert.deepEqual(outcome.map((x) => x.status).sort(), ['fulfilled', 'rejected'])
+  const done = await tick(5)
+  assert.equal(done.status, 'Completed')
+  assert.deepEqual(calls, [[true, 'Hello']])
+  assert.equal(done.history.length, 1)
+  assert.equal(done.history[0].reviewedAt, latest.opened)
+  assert(!JSON.stringify(done).includes(latest.token))
+  await assert.rejects(decide(latest.token))
+})
+test('a reviewed input, destination or reason may not be substituted before approval', async () => {
+  const { ready, inspect, decide, node, db, calls, tick } = reviewFixture()
+  await ready()
+  for (const key of ['input', 'config', 'reason']) {
+    const latest = await inspect()
+    db.change('runs', 'r', (r) => {
+      r.steps[node][key] = 'replacement'
+      return r
+    })
+    await assert.rejects(decide(latest.token), /失效/)
+    db.change('runs', 'r', (r) => {
+      r.steps[node][key] = latest[key]
+      return r
+    })
+    assert.equal((await tick()).status, 'WaitingApproval')
+  }
+  assert.equal(calls.length, 0)
+})
+test('consent survives a worker restart but a stale page or an expired queue item cannot dispatch', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 1) })
+  const { ready, inspect, decide, node, db, calls, tick, host } = reviewFixture()
+  await ready()
+  const first = await inspect()
+  t.mock.timers.tick(300_000)
+  await assert.rejects(decide(first.token), /失效/)
+  await decide((await inspect()).token)
+  t.mock.timers.tick(300_000)
+  const late = await tick(3)
+  assert.equal(late.status, 'WaitingApproval')
+  assert.match(late.steps[node].reason, /核准已到期/)
+  assert.equal(calls.length, 0)
+  const next = await inspect()
+  const restarted = new Runtime(db, host)
+  await restarted.control('r', 'approve', node, next.token)
+  for (let i = 0; i < 4; i++) await restarted.tick()
+  assert.equal(db.get('runs', 'r').status, 'Completed')
+  assert.deepEqual(calls, [[true, 'Hello']])
+})
+test('an earlier run deadline always wins and cancelling in another tab revokes a pending review', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 1) })
+  for (const cancel of [false, true]) {
+    const { ready, inspect, decide, db, calls, tick, host } = reviewFixture()
+    await ready()
+    db.change('runs', 'r', (r) => ({ ...r, expiresAt: Date.now() + 1750 }))
+    const latest = await inspect()
+    assert.equal(latest.until - latest.opened, 1750)
+    if (cancel) await new Runtime(db, host).control('r', 'cancel')
+    else t.mock.timers.tick(1750)
+    await assert.rejects(decide(latest.token))
+    assert.equal((await tick(3)).status, cancel ? 'Cancelled' : 'Expired')
+    assert.equal(calls.length, 0)
+  }
+})
+test('pause withdraws consent before and after approving and legacy queue items must be reviewed again', async () => {
+  const { ready, inspect, decide, node, db, calls, tick, rt } = reviewFixture()
+  await ready()
+  for (const approved of [false, true]) {
+    const latest = await inspect()
+    if (approved) await decide(latest.token)
+    await rt.control('r', 'pause')
+    await rt.control('r', 'resume')
+    assert.equal((await tick(2)).status, 'WaitingApproval')
+    await assert.rejects(decide(latest.token))
+  }
+  db.change('runs', 'r', (r) => {
+    r.steps[node].status = 'Approved'
+    r.status = 'Queued'
+    return r
+  })
+  assert.equal((await tick(4)).status, 'WaitingApproval')
+  assert.equal(calls.length, 0)
+  await decide((await inspect()).token)
+  assert.equal((await tick(4)).status, 'Completed')
+  assert.deepEqual(calls, [[true, 'Hello']])
+})
+
+test('a slow balance check cannot reserve an expired or concurrently paused authorization', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 1) })
+  for (const mode of ['pause', 'cancel', 'expire']) {
+    let calls = 0
+    const { rt, db, run, tick } = setup({
+      policy: (n) => (n.type === 'model' ? { confirm: '核對預算' } : {}),
+      preflight: async () => {
+        if (mode === 'expire') t.mock.timers.tick(300000)
+        else await rt.control('r', mode)
+        return ''
+      },
+      invoke: () => ++calls,
+    })
+    const g = chain('budget', 'model', 'output')
+    g.budget = 100
+    db.change('settings', 'budget', () => ({ limit: 100 }))
+    await run(g)
+    assert.equal((await tick(3)).status, 'WaitingApproval')
+    const n = g.nodes[1].id
+    await rt.control('r', 'approve', n, (await rt.review('r', n)).token)
+    const r = await tick(2)
+    assert.equal(r.status, mode === 'expire' ? 'WaitingApproval' : mode === 'pause' ? 'Paused' : 'Cancelled')
+    assert.equal(calls, 0)
+    assert.deepEqual(db.get('settings', 'budget'), { limit: 100 })
+  }
 })

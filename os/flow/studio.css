@@ -1000,3 +1000,70 @@ button.favorite[aria-pressed='true'] {
   margin: 8px 0;
   overflow-wrap: anywhere;
 }
+
+/* The task list stays in place until the user refreshes it. */
+#modal:has(#taskScreen, .taskReceipt) {
+  background: linear-gradient(160deg,#f7fbff 0%,#fff 52%,#f6f8ff 100%);
+  width:min(680px,94vw);
+}
+.taskHero, .taskBar, .taskTitle {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:7px;
+}
+.taskTitle, .taskHero {
+  justify-content:space-between;
+}
+.taskHero {
+  margin:14px 0;
+  background: radial-gradient(ellipse at 81% 40%,#e7f9ff 8%,transparent 56%),
+    linear-gradient(125deg,#d9eaff,#e4e7fd);
+  border-radius:18px;
+  padding:15px;
+  color:#204268;
+}
+.taskHero small { color:#2356b0; letter-spacing:1.9px; font-weight:700 }
+.taskHero h3 { font-size:20px; margin:4px 0 }
+#dialogbody .taskHero p { margin:0 }
+.taskHero button { background:#ffffffc9 }
+#taskFind { margin:15px 0 10px; width:100% }
+#taskFilters { gap:5px }
+#taskFilters button[aria-pressed="true"] { background:#225bbc; color:#fff }
+#taskCount, .taskRow small, .taskReceipt p, .taskReceipt small { color:#456483 }
+#taskChanged, #reviewUntil, .taskNone {
+  background:var(--soft);
+  padding:10px 14px;
+  border-radius:12px;
+}
+.taskRow, .taskReceipt dl>div {
+  border:1px solid var(--line);
+  border-radius:17px;
+  background:white;
+  box-shadow:var(--shadow);
+  padding:15px;
+  margin-block:10px;
+}
+.taskRow[data-kind="review"] { border-color:#e6bb73; background:#fffdf7 }
+.taskRow[data-kind="review"] .badge { color:#8b4a06; background:#ffeece }
+.taskRow[data-kind="issue"] .badge { color:#a13542; background:#fdecef }
+.taskRow .taskBar { margin-top:10px }
+.taskRow h3,.taskReceipt h3 { overflow-wrap:anywhere; margin:4px 0; font-size:15px }
+.taskReceipt h3 { margin-top:17px }
+.taskTitle h3 { flex:1; min-width:110px }
+.taskReceipt dl { margin:15px 0; display:grid; grid-template-columns:1fr 1fr; gap:8px }
+.taskReceipt dl>div { margin:0; padding:12px; overflow-wrap:anywhere }
+.taskReceipt dd { margin:2px 0 0; font-weight:700; font-size:15px }
+.taskReceipt ol { padding:0; list-style:none }
+.taskReceipt li { padding:9px 0; border-bottom:1px solid var(--line) }
+.taskReceipt li small { display:block }
+.taskReceipt .danger { color:#ab2539 }
+#modal button:focus-visible { outline:3px solid #377ad1; outline-offset:1px }
+@media(max-width:600px) {
+  #modal:has([data-task-screen]) { padding:14px; max-width:96vw }
+  #modal:has([data-task-screen]) button { min-height:42px; padding:8px 10px; max-width:100%; white-space:normal }
+  .taskBar,.taskTitle { gap:5px }
+  .taskRow { padding:11px }
+  #taskScreen input { font-size:16px }
+  .taskReceipt dd { font-size:14px }
+}

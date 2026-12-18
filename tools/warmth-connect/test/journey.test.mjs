@@ -547,3 +547,106 @@ test('budget panel estimates the draft without dispatching a model or treating m
   await page.locator('#debug', { hasText: '0 / 5600' }).waitFor()
   assert.deepEqual(errors, [])
 })
+
+test('Agent inbox across two tabs at mobile width rejects stale review, pause and duplicate clicks, exports a private receipt', async (t) => {
+  const { page, shot, errors } = await studio(t)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.evaluate(async () => {
+    const { local } = await import('./flow/browser.mjs')
+    const { chain } = await import('./flow/graph.mjs')
+    const graph = chain('筆記與摘要 · <img src=x>', 'data', 'approval', 'output')
+    await local.save('editable', graph)
+    await local.publish('editable', 1)
+    await local.start('editable', 1, 'private-note-001', 'runA')
+  })
+  const run = () => page.evaluate(async () => (await import('./flow/browser.mjs')).db.get('runs', 'runA'))
+  const waitForRun = async (expected) => {
+    const end = Date.now() + 7000
+    while (Date.now() < end) {
+      if ((await run())?.status === expected) return
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())))
+    }
+    assert.equal((await run()).status, expected)
+  }
+  await waitForRun('WaitingApproval')
+  await page.goto(origin + '/os/Flow.html#tasks')
+  const visible = (tab, action) => tab.locator('#modal[open] [data-action="' + action + '"]:visible').first()
+  const click = (action) => visible(page, action).click()
+  await page.locator('.taskRow').waitFor()
+  assert.equal(await page.locator('.taskRow img').count(), 0)
+  assert.equal(
+    await page
+      .locator('.taskRow')
+      .innerText()
+      .then((s) => s.includes('private-note-001')),
+    false,
+  )
+  assert(await page.locator('#modal').evaluate((m) => m.scrollWidth <= m.clientWidth + 1))
+  await shot('agent-390')
+  await page.fill('#taskFind', 'missing')
+  assert.equal(await page.locator('.taskRow').count(), 0)
+  await page.fill('#taskFind', '筆記')
+  await page.locator('#taskFilters [data-group=review]').click()
+  await click('pause')
+  await page.locator('#taskFilters [data-group=paused]').click()
+  await click('resume')
+  await waitForRun('WaitingApproval')
+  await click('tasks')
+  await page.locator('#taskFilters [data-group=inbox]').click()
+  await click('review')
+  await page.locator('#reviewUntil').waitFor()
+  assert.match(await page.locator('#dialogbody').innerText(), /private-note-001/)
+  const other = await page.context().newPage()
+  other.setDefaultTimeout(7000)
+  await other.route('**/*', (r) => {
+    const url = new URL(r.request().url()),
+      path = fileURLToPath(new URL('../../..' + url.pathname, import.meta.url))
+    return url.origin === origin && existsSync(path)
+      ? r.fulfill({ path, ...(path.endsWith('mjs') ? { contentType: 'application/javascript' } : {}) })
+      : r.abort()
+  })
+  await other.goto(origin + '/os/Flow.html#tasks')
+  await visible(other, 'review').click()
+  await other.locator('#reviewUntil').waitFor()
+  await page.bringToFront()
+  await click('approve')
+  await page.locator('#notice:not([hidden])', { hasText: '失效' }).waitFor()
+  assert.equal(await visible(page, 'approve').isDisabled(), true)
+  assert.equal((await run()).status, 'WaitingApproval')
+  await click('review')
+  await page.locator('#reviewUntil').waitFor()
+  assert(!/p[a-f0-9]{32}/.test(await page.locator('#modal').innerHTML()))
+  await visible(page, 'approve').evaluate((el) => {
+    el.click()
+    el.click()
+  })
+  await waitForRun('Completed')
+  await other.bringToFront()
+  await visible(other, 'approve').click()
+  await other.locator('#notice:not([hidden])').waitFor()
+  await other.keyboard.press('Escape')
+  await other.waitForFunction(
+    () => !document.querySelector('#dialogbody').textContent.includes('private-note-001'),
+  )
+  await other.close()
+  await page.bringToFront()
+  assert.equal((await run()).history.filter((h) => h.action === 'approve').length, 1)
+  await click('tasks')
+  await click('taskReceipt')
+  assert.match(await page.locator('.taskReceipt').innerText(), /核准/)
+  await shot('agent-receipt-390')
+  const [file] = await Promise.all([page.waitForEvent('download'), click('exportReceipt')])
+  const { readFile } = await import('node:fs/promises')
+  const json = await readFile(await file.path(), 'utf-8')
+  assert.doesNotMatch(json, /private-note-001|img src|runA/)
+  const report = JSON.parse(json)
+  assert.equal(report.approved, 1)
+  assert.equal(report.status, 'Completed')
+  assert.deepEqual(
+    report.history.map((h) => h.action),
+    ['pause', 'resume', 'approve'],
+  )
+  await click('trace')
+  await page.locator('#debug details').first().waitFor()
+  assert.deepEqual(errors, [])
+})
