@@ -48301,10 +48301,39 @@ function ywVirtualFiles(e,h) {
       if (!h.current())return;
       const hidden=op==='trash'||op==='purge';
       if (!hidden)ywCorePost(e,row.kind==='stage'?'stage.saved':row.kind==='table'&&op==='create'?'table.saved':'file.change',row.id+':'+row.rev);
-      e.bus.publish({type:'refresh',scope:hidden?'core:privacy':'files:change'});
+      e.bus.publish({type:'refresh',scope:hidden?'core:privacy':'files:change',
+        ...(op==='knowledge'?{project:row.id,revision:row.rev}:{})});
     }
   });
   return h.files;
+}
+// Personal knowledge files use the same owner lease, document revisions
+// and metered model as the rest of WARMTH. A reference grants no tools.
+function ywKnowledge(e,h,engine) {
+  if (h.knowledge) return h.knowledge;
+  const hash=text=>Lo.createHash('sha256').update(text).digest('hex');
+  function route(){
+    const client=e.llm.get({}), r=ywDesignRoute(e,'',client,null);
+    if(!r || !['own','official'].includes(r.mode))return null;
+    const pid=client.ywSrc?.providerId;
+    const config=pid&&e.llm.configs().find(o=>o.id===pid);
+    if(!config)return null;
+    // Bind the private ticket to the destination and credentials as well
+    // as the displayed provider. Neither the key nor config leaves Core.
+    const key=hash(JSON.stringify([r,pid,config.kind,config.baseUrl,config.apiKey,client.model]));
+    return {...r,key,client};
+  }
+  h.knowledge=engine.open({
+    files:ywVirtualFiles(e,h),current:h.current,clock:Date.now,hash,route,
+    uuid:()=>Array.from(globalThis.crypto.getRandomValues(new Uint8Array(20)),b=>b.toString(16).padStart(2,'0')).join(''),
+    memos:()=>globalThis.localStorage.getItem('warmth.notes'),
+    writable:()=>globalThis.YWIdn?.isCurrent?.()!==false&&globalThis.ywLock?.writable?.()!==false,
+    generate:({system,prompt},r,signal)=>r.client.stream({
+      purpose:'task',tag:'knowledge',maxTokens:500,priority:true,signal,
+      system,messages:[{role:'user',content:prompt}]
+    })
+  });
+  return h.knowledge;
 }
 function ywStageAvailable(e,ch) {
   if (!ch||ch.kind==='npc'||ch.data.sandbox) return false;
@@ -48409,6 +48438,23 @@ function ywCoreApp(e) {
   api.post('/api/core/extensions/review',run((c,h,b)=>ywExtensionService(A,h).review(b)));
   api.post('/api/core/extensions/decide',run((c,h,b)=>ywExtensionService(A,h).decide(b)));
   api.post('/api/core/extensions/close',run((c,h,b)=>ywExtensionService(A,h).close(b)));
+  // Keep local search and explicit one-shot model approvals off URL history.
+  // Recheck the caller after every asynchronous boundary, including imports.
+  api.post('/api/core/knowledge',async c=>{
+    const h=ywCoreHandle(A),signal=c.req.raw?.signal;
+    if(!h)return c.json({error:'unavailable'},503);
+    try {
+      const engine=await import('./os/knowledge/core.mjs');
+      const request=await c.req.json().catch(()=>null);
+      if(!h.current())return c.json({error:'profile_changed'},409);
+      const output=await ywKnowledge(A,h,engine).request(request,signal);
+      if(!h.current())return c.json({error:'profile_changed'},409);
+      return c.json(output);
+    } catch(err){
+      const status=[400,404,409].includes(err?.status)?err.status:503;
+      return c.json({error:status===503?'unavailable':err.message},status);
+    }
+  });
   // A local trip belongs to this profile. The optional group session only
   // receives the confirmed, fixed-slot scenery and the chosen avatar number.
   const island=async c=>{
