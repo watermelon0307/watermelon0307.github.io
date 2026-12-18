@@ -587,7 +587,7 @@ document.addEventListener('warmth:lang',()=>{
 window.addEventListener('pagehide',()=>{store();theater.clear();closePanel();});
 window.addEventListener('storage',e=>{if(e.key==='warmth.avatar.rev')invalidate();});
 globalThis.speechSynthesis?.addEventListener('voiceschanged',voice);
-W.hasBack=()=>s.mode!=='library'||dialog.open;
+W.hasBack=()=>true; // The library also has the permanent back button.
 W.handleBack=back;
 translate();
 if (!W.live||!D) {controls(false);notify(v.message('local'),true);}

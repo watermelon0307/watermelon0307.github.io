@@ -246,6 +246,7 @@ root.addEventListener('submit',e=>{
 });
 sheet.addEventListener('cancel',e=>{e.preventDefault();if(!busy)dismiss();});
 W.handleBack=back;
+W.hasBack=()=>true; // The header provides a back action in all five locales.
 W.onOwnerChange(retire);
 document.addEventListener('yw:owner-leaving',retire);
 document.addEventListener('warmth:lang',()=>{if(!busy)paint(false);});

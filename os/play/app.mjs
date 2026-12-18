@@ -312,6 +312,7 @@ root.addEventListener('click',e=>{
 sheet.addEventListener('change',e=>{if(e.target.id==='seek')seek(0,Number(e.target.value));});
 sheet.addEventListener('cancel',e=>{e.preventDefault();if(!busy)dismiss();});
 W.handleBack=back;
+W.hasBack=()=>true; // The header provides a back action in all five locales.
 W.onOwnerChange(()=>s.close());
 document.addEventListener('yw:owner-leaving',()=>s.close());
 document.addEventListener('warmth:lang',()=>{if(!busy){dismiss();paint();}});
