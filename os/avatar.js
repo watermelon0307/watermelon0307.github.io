@@ -78,6 +78,16 @@
     }, function () { /* 讀不到就不說 */ });
   }
 
+  var closet = window.YWWardrobe && window.YWWardrobe.init({
+    cid: function () { return S.cid; }, actor: function () { return chOf(S.cid); },
+    pause: function (on) { if (S.stage) S.stage.pause(on); },
+    apply: function () {
+      var look = A.binding(S.cid);
+      S.tab = look ? look.kind : 'builtin'; S.info = null;
+      render();
+    },
+    esc: esc, toast: toast, flush: flush
+  });
   // ---------- 畫面 ----------
   function render() {
     teardownPreview();
@@ -137,9 +147,11 @@
         : '<div class="av-btns"><button type="button" class="av-btn" data-t="addZip">' + svg(IC.up) + '選 zip 檔</button><button type="button" class="av-ghost" data-t="addDir">' + svg(IC.folder) + '選資料夾</button></div>';
       h += '<p class="av-note">檔案上限 ' + A.mb(A.LIMIT.file) + '。' + (tab === 'vrm' ? 'VRM 會用到它設定好的表情（開心、生氣、難過、放鬆、驚訝）和嘴型（a i u e o）。' : '手機選不了資料夾的話，先在電腦把模型資料夾壓成 zip。') + '</p></section>';
     }
+    if (closet) h += '<section class="av-sec" id="avlooks"></section>';
     if (b && tab === b.kind) h += adjustSec(b);
     h += helpSec();
     body.innerHTML = h;
+    if (closet) closet.render(document.getElementById('avlooks'));
     syncPreview();
   }
   function adjustSec(b) {
@@ -466,6 +478,7 @@
     var el = e.target.closest('[data-t]'); if (!el || !root.contains(el)) return;
     var t = el.dataset.t, k = el.dataset.k, id = el.dataset.id;
     if (S.busy && t !== 'back') return;
+    if (['back','pick','use','useBuiltin','delYes','addZip','addVrm','addDir'].includes(t)) flush();
     switch (t) {
       case 'back':
         if (!sheetWrap.hidden) { closeSheet(); return; }
@@ -606,6 +619,13 @@
   window.addEventListener('storage', function (e) { if (e.key === 'warmth.avatar.rev' && !S.busy) loadModels().then(function () { if (S.cid) renderBody(); else render(); }); });
   window.addEventListener('pagehide', function () { flush(); teardownPreview(); });
 
+  if (W?.onOwnerChange) W.onOwnerChange(function () {
+    if (closet) closet.close();
+    clearTimeout(pendT); pend = null;
+    teardownPreview(); closeSheet();
+    S.cid = ''; S.chars = []; S.models = [];
+    view.replaceChildren(); setHead('形象', '');
+  });
   // ---------- 開始 ----------
   var want = '';
   try { want = sessionStorage.getItem('warmth.avatar.char') || ''; sessionStorage.removeItem('warmth.avatar.char'); } catch (e) { want = ''; }

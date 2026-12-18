@@ -474,6 +474,12 @@
       var key = new T.DirectionalLight(0xffffff, Math.PI * 0.85); key.position.set(0.6, 1.6, 1.4); scene.add(key);
       scene.add(new T.AmbientLight(0xffffff, Math.PI * 0.42));
       var loader = new T.GLTFLoader();
+      // Isolate the manager. Existing imports can predate URI validation.
+      loader.manager = new loader.manager.constructor();
+      loader.manager.setURLModifier(function (url) {
+        if (!/^(?:blob:|data:)/i.test(String(url))) throw new Error('模型含外部連結，無法載入。');
+        return url;
+      });
       loader.register(function (parser) { return new T.VRMLoaderPlugin(parser); });
       return loader.parseAsync(dat.buf, '').then(function (gltf) {
         var vrm = gltf.userData.vrm;

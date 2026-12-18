@@ -461,6 +461,13 @@
       if (g.ver !== 2) throw AvatarError('notvrm', '這個檔案是舊版的 glTF（第 ' + g.ver + ' 版），VRM 需要 glTF 2.0。');
       if (!g.json || g.json === 'bad') throw AvatarError('notvrm', '檔案裡的模型說明壞掉了，讀不出來。');
       var ext = g.json.extensions || {};
+      // A wearable model must be self-contained. A cast selection in the
+      // theater never grants permission to contact a texture or media host.
+      for (const list of [g.json.images || [], g.json.buffers || []]) {
+        if (!Array.isArray(list) || list.some(part=>part.uri!=null &&
+            (typeof part.uri!=='string' || !/^data:(image\/(png|jpeg|webp|ktx2)|application\/(octet-stream|gltf-buffer));base64,/i.test(part.uri))))
+          throw AvatarError('external','模型含外部連結，請匯入已嵌入貼圖和資料的 VRM。');
+      }
       if (!ext.VRMC_vrm && !ext.VRM) throw AvatarError('novrm', '這是一般的 glb 3D 模型，沒有 VRM 的人體骨架和表情設定，沒辦法眨眼、說話。請用 VRoid Studio 或 UniVRM 輸出成 VRM。');
       var info = vrmMeta(g), warn = [];
       if (buf.byteLength > 120 * MB) warn.push('這個 VRM 有 ' + mb(buf.byteLength) + '，比較大：手機、平板載入會慢一點、也比較耗電。');
@@ -505,7 +512,106 @@
   function bgImage(charId) { return data('bg:' + charId).then(function (d) { return d && d.buf ? new Blob([d.buf], { type: d.type || 'image/jpeg' }) : null; }); }
   function clearBgImage(charId) { return run('data', 'readwrite', function (s) { s.delete('bg:' + charId); }).then(function () { ping(); }); }
 
+  // Immutable looks use compound keys in the profile's existing data store.
+  // No schema upgrade while a video call has an older version open. Lists
+  // contain only small labels. Model bytes are never copied into the shelf.
+  const current=()=>!root.YWIdn || root.YWIdn.isCurrent();
+  const lookId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+  function ok(test,code='lookChanged') {
+    if (!test) throw AvatarError(code,'Cannot change this look.');
+  }
+  function shelfKey(cid) {
+    ok(current() && typeof cid==='string' && cid.length>0 && cid.length<=160 && !Object.hasOwn(Object.prototype,cid));
+    return ['looks.v1',cid];
+  }
+  async function looks(cid) {
+    const slot=await data(shelfKey(cid));
+    ok(current());
+    return slot || {rev:0,items:[]};
+  }
+  async function look(cid,id) {
+    const key=shelfKey(cid);
+    ok(typeof id==='string' && /^[0-9a-f]{32}$/.test(id));
+    const entry=await data([...key,id]);
+    ok(current() && entry,'lookMissing');
+    if (entry.portrait) return {portrait:new Blob([entry.portrait],{type:'image/png'})};
+    const meta=await get(entry.cfg.model);
+    ok(current() && meta && meta.kind===entry.cfg.kind,'lookMissing');
+    return {cfg:entry.cfg};
+  }
+  async function changeLook(cid,rev,op,params,active=()=>true) {
+    const key=shelfKey(cid), d=await db();
+    ok(active()&&current());
+    return new Promise((resolve,reject)=>{
+      const tx=d.transaction(['meta','data'],'readwrite'), store=tx.objectStore('data');
+      let result,problem;
+      const guard=fn=>()=>{
+        try { ok(active()&&current()); fn(); }
+        catch (err) { problem=err; tx.abort(); }
+      };
+      tx.onabort=()=>reject(problem||quota(tx.error));
+      tx.oncomplete=()=>{ ping(); resolve(result); };
+      const request=store.get(key);
+      request.onsuccess=guard(()=>{
+        const row=request.result||{id:key,rev:0,items:[]};
+        ok(row.rev===rev);
+        const items=row.items;
+        const commit=()=>{ row.rev++; store.put(row); result=row; };
+        if (op==='remove') {
+          const ix=items.findIndex(item=>item.id===params.id);
+          ok(ix>=0);
+          items.splice(ix,1);
+          store.delete([...key,params.id]);
+          commit(); return;
+        }
+        ok(op==='portrait'||op==='capture');
+        ok(items.length<24,'lookFull');
+        const name=String(params.name||'').normalize('NFC').trim();
+        const normalized=value=>value.normalize('NFKC').toLowerCase();
+        ok(name && name.length<=36 && !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(name) &&
+          !items.some(it=>normalized(it.name)===normalized(name)),'lookName');
+        const id=lookId();
+        function saveItem(kind,value) {
+          store.add({id:[...key,id],...value});
+          items.unshift({name,id,kind,at:Date.now()});
+          commit();
+        }
+        if (op==='portrait') {
+          const buf=params.portrait;
+          ok(buf instanceof ArrayBuffer && buf.byteLength<=3*MB && buf.byteLength>24 &&
+             new DataView(buf).getUint32(0)===0x89504e47,'lookImage');
+          saveItem('portrait',{portrait:buf});
+          return;
+        }
+        const b=binding(cid);
+        ok(b && JSON.stringify(b)===params.expected && typeof b.model==='string');
+        const getModel=tx.objectStore('meta').get(b.model);
+        getModel.onsuccess=guard(()=>{
+          ok(getModel.result && getModel.result.kind===b.kind,'lookMissing');
+          ok(JSON.stringify(binding(cid))===params.expected);
+          // The current call background is deliberately kept out of a look.
+          const cfg={};
+          for (const k of ['model','kind','framing','x','y','scale','map','baseExp','follow','hide','label','lock',
+                            'params','parts','tone','touch']) if (k in b) cfg[k]=b[k];
+          ok(JSON.stringify(cfg).length<=128*1024,'lookFull');
+          saveItem(b.kind,{cfg});
+        });
+      });
+    });
+  }
+  async function wearLook(cid,id,expected,active=()=>true) {
+    const {cfg}=await look(cid,id);
+    ok(active() && current() && cfg && JSON.stringify(binding(cid))===expected);
+    const all=bindings(),bg=all[cid]?.bg||'none';
+    all[cid]={...cfg,bg,at:Date.now()};
+    localStorage.setItem(BIND_KEY,JSON.stringify(all));
+    ok(current() && JSON.stringify(bindings()[cid])===JSON.stringify(all[cid]),'lookStorage');
+    ping();
+    return binding(cid);
+  }
+
   root.YWAvatars = {
+    looks, look, changeLook, wearLook,
     LIMIT: LIMIT, EMO_KEYS: EMO_KEYS, AvatarError: AvatarError, mb: mb,
     list: list, get: get, data: data, remove: remove, rename: function (id, name) { return patchMeta(id, { name: String(name || '').slice(0, 40) }); },
     setThumb: function (id, thumb) { return patchMeta(id, { thumb: thumb }); },
