@@ -26,7 +26,9 @@
       doc TEXT NOT NULL, rev INTEGER NOT NULL, updated INTEGER NOT NULL, size INTEGER NOT NULL,
       body TEXT NOT NULL, PRIMARY KEY(doc,rev))`,
     `CREATE TABLE IF NOT EXISTS os_stage (
-      doc TEXT PRIMARY KEY, castings TEXT NOT NULL, position TEXT NOT NULL, last TEXT NOT NULL)`
+      doc TEXT PRIMARY KEY, castings TEXT NOT NULL, position TEXT NOT NULL, last TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS os_stage_story (
+      doc TEXT PRIMARY KEY, base INTEGER NOT NULL, visual TEXT NOT NULL, slots TEXT NOT NULL, size INTEGER NOT NULL)`
   ];
   function open(host) {
     const {db}=host;
@@ -40,7 +42,12 @@
     db.tx(()=>{for (const statement of schema)db.run(statement);});
     const one=id=>db.get('SELECT '+fields+' FROM os_documents WHERE id=?',id);
     const usage=()=>db.get(`SELECT (SELECT count(*) FROM os_documents) AS count,
-      coalesce((SELECT sum(size) FROM os_documents),0)+coalesce((SELECT sum(size) FROM os_revisions),0) AS bytes`);
+      coalesce((SELECT sum(size) FROM os_documents),0)+coalesce((SELECT sum(size) FROM os_revisions),0)+
+      coalesce((SELECT sum(size) FROM os_stage_story),0) AS bytes`);
+    function checkCapacity(){
+      clock();
+      require(usage().bytes<=capacity,'out_of_space',409);
+    }
     // Compute visibility by walking ancestors, not by copying a privacy flag
     // onto each descendant. A trashed parent immediately hides the subtree.
     function path(id,lookup=one) {
@@ -147,7 +154,10 @@
           if (op==='purge') {
             require(body.confirm===row.title,'confirm_required');
             require(!db.get('SELECT 1 FROM os_documents WHERE parent=? LIMIT 1',id),'not_empty',409);
-            if (row.kind==='stage')db.run('DELETE FROM os_stage WHERE doc=?',id);
+            if (row.kind==='stage'){
+              db.run('DELETE FROM os_stage_story WHERE doc=?',id);
+              db.run('DELETE FROM os_stage WHERE doc=?',id);
+            }
             db.run('DELETE FROM os_revisions WHERE doc=?',id);
             db.run('DELETE FROM os_documents WHERE id=?',id);
             return {id,purged:true};
@@ -278,7 +288,7 @@
         return {items};
       });
     }
-    return Object.freeze({visible,listing,read,write,commitScript,commitKnowledge,source,catalog,recentTitles,tableCatalog,tableArchive});
+    return Object.freeze({visible,listing,read,write,checkCapacity,commitScript,commitKnowledge,source,catalog,recentTitles,tableCatalog,tableArchive});
   }
   root.YWFiles=Object.freeze({open});
 })(typeof globalThis!=='undefined'?globalThis:this);
