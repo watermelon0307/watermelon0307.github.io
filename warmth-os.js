@@ -1324,7 +1324,9 @@
     if (!w.unloaded) return;
     w.unloaded = false; w.ready = false; w.cov = false; w.covSent = false; w.el.classList.remove("ready");
     w.loadStarted = performance.now();
+    // Set the URL before insertion. A discarded frame has no browsing context.
     w.frame.src = w.url;
+    if (w.frame.parentNode !== w.body) w.body.prepend(w.frame);
   }
   // 「加入應用」的常用清單：這五個不用等主畫面載入就能放進桌面、工作區、啟動還原
   const desktopApps=new Map([['Main','聊天'],['Notes','備忘錄'],['WorldBook','世界書'],['Album','相簿'],['Clock','時鐘']]);
@@ -1362,7 +1364,10 @@
       discardFrame(w);
       resetCrumb(w);
       w.ready = false; w.el.classList.remove("ready");
-      try { w.frame.src = "about:blank"; } catch { /* 略過 */ }
+      // A navigation to about:blank adds to the *joint* session history.
+      // The next browser Back can revive this hidden page and swallow the
+      // shell's popstate. Detach its context, keeping the chrome and loader.
+      w.frame.remove();
     }
   }
 
@@ -2929,7 +2934,21 @@
     if (!wins.length) return false;
     if (page === wins[0].page) { home(); return true; }
     const idx = wins.findIndex((w) => w.page === page);
-    if (idx >= 0 && idx < wins.length - 1) { if (into) try { wins[idx].frame.contentWindow.location.hash = into; } catch { /* 略過 */ } popTo(idx); return true; }
+    if (idx >= 0 && idx < wins.length - 1) {
+      const target = wins[idx];
+      if (into) try {
+        if (target.unloaded) {
+          const u = new URL(target.url, OS_BASE);
+          u.hash = into;
+          target.url = u.href;
+        } else if (target.frame.contentWindow.location.hash !== into) {
+          // This is part of the same return, not another Back step.
+          target.frame.contentWindow.location.replace(into);
+        }
+      } catch { /* 略過 */ }
+      popTo(idx);
+      return true;
+    }
     if (idx === wins.length - 1) { if (into) try { wins[idx].frame.contentWindow.location.hash = into; } catch { /* 略過 */ } return true; }   // 舊頁名轉來的：已經開著就換到那個分頁
     if (opts.mode === "tab" && wins.length > 1) { swapTop(page, new URL(url, OS_BASE).href); return true; }
     push(page, new URL(url, OS_BASE).href, opts.from || null);
