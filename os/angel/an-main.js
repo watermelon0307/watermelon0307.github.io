@@ -72,9 +72,16 @@
     var head = list.length > 1 ? '<div class="an-subs" role="group" aria-label="' + esc(t[1]) + ' 的子頁">' + list.map(function (x) {
       return '<button type="button" data-a="sub" data-tab="' + tab + '" data-sub="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '">' + esc(x[1]) + '</button>';
     }).join('') + '</div>' : '';
+    if (tab==='live' && AN.LIVE && W.go)
+      head+='<div class="an-sec"><button type="button" class="an-btn sm" data-a="group-fm">ANGEL FM · 群組電台 ↗</button></div>';
     var box = document.createElement('div');
     return Promise.resolve().then(function () { return SUBS[tab + ':' + cur].render(box); }).then(function () { el.innerHTML = head; el.appendChild(box); });
   }
+  AN.on('group-fm', function (el) {
+    if (!AN.LIVE || !W.go) return;
+    AN.room?.stopAll('leave');
+    W.go('Air.html',el);
+  });
   AN.on('sub', function (el) {
     var tab = el.getAttribute('data-tab'), id = el.getAttribute('data-sub');
     if (!SUBS[tab + ':' + id] || sub[tab] === id) return;

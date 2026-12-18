@@ -1,0 +1,230 @@
+// Traditional Chinese is the canonical key. Translations are loaded with air only.
+const rows=`
+關閉|关闭|閉じる|닫기|Close
+確認|确认|確認|확인|Confirm
+取消|取消|キャンセル|취소|Cancel
+處理中…|处理中…|処理中…|처리 중…|Working…
+停止重試|停止重试|再試行をやめる|재시도 중지|Stop retrying
+檢舉|检举|通報|신고|Report
+帳號已切換或登入失效，請重新開啟。|账号已切换或登录失效，请重新开启。|アカウントが変わったかログインが切れました。開き直してください。|계정이 변경되었거나 로그인이 만료되었습니다. 다시 여세요.|Account changed or session expired. Reopen this page.
+連線中斷，請檢查網路並重試。|连线中断，请检查网络并重试。|接続が切れました。通信状態を確認して再試行してください。|연결이 끊겼습니다. 네트워크를 확인하고 다시 시도하세요.|Connection lost. Check your network and try again.
+上一次操作尚未確認，請先重試。|上一次操作尚未确认，请先重试。|直前の操作が未確認です。先に再試行してください。|이전 작업이 확인되지 않았습니다. 먼저 다시 시도하세요.|Your last action is unconfirmed. Retry it first.
+帳號保護已限制即時通話。|账号保护已限制即时通话。|アカウント保護により通話が制限されています。|계정 보호로 실시간 통화가 제한됩니다.|Live calls are restricted by account protection.
+語音已中斷，請重新加入。|语音已中断，请重新加入。|音声が切れました。参加し直してください。|음성 연결이 끊겼습니다. 다시 참여하세요.|Voice disconnected. Please rejoin.
+對方已離開語音。|对方已离开语音。|相手はボイスルームを退出しました。|상대가 음성방을 떠났습니다.|The other member left voice.
+僅限主持人|仅限主持人|GM のみ|진행자 전용|GM only
+請核對操作內容、格式與長度。|请核对操作内容、格式与长度。|操作内容、形式と長さを確認してください。|작업 내용, 형식과 길이를 확인하세요.|Check the action, format and length.
+操作編號已使用，請檢查紀錄。|操作编号已使用，请检查纪录。|操作 ID は使用済みです。記録を確認してください。|이미 사용한 작업 번호입니다. 기록을 확인하세요.|Action ID already used. Check your log.
+無法取得麥克風，請檢查裝置與權限。|无法取得麦克风，请检查设备与权限。|マイクを使えません。機器と権限を確認してください。|마이크를 사용할 수 없습니다. 장치와 권한을 확인하세요.|Microphone unavailable. Check your device and permissions.
+此環境無法使用語音，請使用支援 WebRTC 的安全連線。|此环境无法使用语音，请使用支援 WebRTC 的安全连线。|音声には WebRTC 対応の安全な接続が必要です。|음성은 WebRTC를 지원하는 보안 연결이 필요합니다.|Voice requires a secure connection and WebRTC support.
+已有同名檔案，請換個名稱。|已有同名文件，请换个名称。|同名のファイルがあります。名前を変えてください。|같은 이름의 파일이 있습니다. 다른 이름을 사용하세요.|This file name is taken. Choose another.
+虛擬檔案空間不足。|虚拟文件空间不足。|仮想ファイルの空き容量が足りません。|가상 파일에 남은 공간이 부족합니다.|Not enough space in Files.
+請檢查必填欄位。|请检查必填栏位。|必須項目を確認してください。|필수 항목을 확인하세요.|Check the required fields.
+請先在餘溫設定可使用的 AI 模型。|请先在余温设置可使用的 AI 模型。|先に WARMTH で利用可能な AI モデルを設定してください。|먼저 WARMTH에서 사용할 AI 모델을 설정하세요.|Set up an available AI model in WARMTH first.
+角色資料已變動，請重新選角。|角色资料已变动，请重新选角。|キャラが変更されました。選び直してください。|캐릭터 정보가 변경되었습니다. 다시 선택하세요.|Character details changed. Choose the actor again.
+沒有取得完整的演出，未發送。|没有取得完整的演出，未发送。|演技が完了しなかったため送信していません。|연기가 완료되지 않아 전송하지 않았습니다.|The draft was incomplete. Nothing was sent.
+返回|返回|戻る|뒤로|Back
+重新整理|重新整理|更新|새로 고침|Refresh
+重試|重试|再試行|다시 시도|Retry
+主持人|主持人|進行役|진행자|GM
+正在加入…|正在加入…|参加中…|참여 중…|Joining…
+已靜音|已静音|ミュート中|음소거됨|Muted
+麥克風開啟中|麦克风开启中|マイク使用中|마이크 사용 중|Microphone on
+離開語音|离开语音|音声から退出|음성 나가기|Leave voice
+找不到語音路徑，請切換網路後重新加入。|找不到语音路径，请切换网络后重新加入。|音声の経路が見つかりません。ネットワークを変えて再参加してください。|음성 경로를 찾지 못했습니다. 네트워크를 바꾸고 다시 입장하세요.|No audio path found. Switch networks and rejoin.
+無法連線，請重新加入|无法连线，请重新加入|接続できません。参加し直してください|연결 실패. 다시 입장하세요|Cannot connect. Please rejoin
+等待播放|等待播放|再生待ち|재생 대기|Waiting to play
+已連線|已连线|接続済み|연결됨|Connected
+播放語音|播放语音|音声を再生|음성 재생|Play audio
+取消靜音|取消静音|ミュート解除|음소거 해제|Unmute
+靜音|静音|ミュート|음소거|Mute
+婉拒|婉拒|断る|거절|Decline
+角色|角色|役|역할|Role
+下一步|下一步|次へ|다음|Continue
+檢舉原因|检举原因|通報理由|신고 사유|Reason for report
+正在讀取節目單…|正在读取节目单…|番組表を読み込み中…|편성표를 불러오는 중…|Loading the schedule…
+伺服器可能已完成操作。清除重試資料不會撤回已送出的內容。|服务器可能已完成操作。清除重试资料不会撤回已送出的内容。|すでに処理された可能性があります。再試行をやめても送信済みの内容は取り消されません。|이미 처리되었을 수 있습니다. 재시도 정보를 지워도 전송은 취소되지 않습니다.|The server may have processed this. Clearing the retry will not undo a sent message.
+加入發言|加入发言|マイクで参加|발언 참여|Join as a speaker
+只聽語音|只听语音|聴くだけ|듣기 전용|Listen only
+確認後會請求麥克風，聲音會傳給已連線的群友。|确认后会请求麦克风，声音会传给已连线的群友。|確認後にマイクの許可を求めます。接続中のメンバーに声が届きます。|확인하면 마이크 권한을 요청합니다. 연결된 멤버가 내 목소리를 듣습니다.|After confirmation, the app will request microphone access. Connected members can hear you.
+你只會接收聲音，不要求麥克風。最多八位聽眾。|你只会接收声音，不要求麦克风。最多八位听众。|音声の受信のみで、マイクは不要です。リスナーは最大8人です。|듣기만 하며 마이크 권한은 요청하지 않습니다. 청취자는 최대 8명입니다.|Receive audio without a microphone request. Up to eight listeners.
+採用裝置直連，對方可能得知你的網路位址。請只和信任的群友連線。|采用设备直连，对方可能得知你的网络地址。请只和信任的群友连线。|端末間で直接接続するため、相手にネットワークアドレスが伝わる可能性があります。信頼できる仲間とだけ接続してください。|기기 간 직접 연결로 네트워크 주소가 상대에게 알려질 수 있습니다. 신뢰하는 멤버와만 연결하세요.|A direct connection can reveal your network address to peers. Only connect with trusted members.
+目前未保證跨網路連線。切到背景或權限變動時會停止。|目前未保证跨网络连线。切到背景或权限变动时会停止。|異なるネットワーク間では接続できない場合があります。バックグラウンドや権限変更時に停止します。|다른 네트워크 간 연결은 실패할 수 있습니다. 화면을 나가거나 권한이 바뀌면 중단됩니다.|Some networks may not connect. Audio stops in the background or when permissions change.
+確認開麥|确认开麦|マイクをオン|마이크 켜기|Enable microphone
+確認收聽|确认收听|聴き始める|듣기 시작|Start listening
+加入行事曆|加入行事历|カレンダーに追加|캘린더에 추가|Add to calendar
+我的待辦名稱|我的待办名称|タスク名|할 일 이름|My task name
+會在你的工作空間建立一份待辦，沿用待辦分享及備份設定。節目後續的變動不會改寫這份副本。|会在你的工作空间建立一份待办，沿用待办分享及备份设置。节目后续的变动不会改写这份副本。|ワークスペースにタスクを作成します。共有とバックアップの設定が適用されます。番組が変更されてもコピーは更新されません。|작업 공간에 할 일을 추가합니다. 기존 공유 및 백업 설정이 적용되며, 이후 방송 변경은 반영되지 않습니다.|Create a workspace task using your current sharing and backup settings. Program changes will not update this copy.
+準備中…|准备中…|準備中…|준비 중…|Preparing…
+讀取節目紀錄…|读取节目纪录…|番組の記録を読み込み中…|방송 기록 불러오는 중…|Reading the program log…
+已讀取|已读取|読み込んだ件数|불러온 항목|Entries read
+節目回看|节目回看|番組を振り返る|방송 다시 보기|Replay program
+存入虛擬檔案|存入虚拟文件|仮想ファイルに保存|가상 파일에 저장|Save in Files
+檔名|档名|ファイル名|파일 이름|File name
+只會複製節目標題、時間、主持稿和曲目。這是獨立副本，若已開啟雲端備份會一併保存。|只会复制节目标题、时间、主持稿和曲目。这是独立副本，若已开启云端备份会一并保存。|タイトル、日時、司会原稿と曲目だけをコピーします。独立したコピーで、クラウドバックアップが有効な場合は対象になります。|제목, 시간, 진행 대본과 곡목만 복사합니다. 별도 사본이며 클라우드 백업을 켜면 함께 저장됩니다.|Copies only the title, time, host script and track names. This separate copy is included in cloud backups if enabled.
+確認保存|确认保存|保存する|저장 확인|Confirm save
+角色主持|角色主持|キャラクター司会|캐릭터 진행|Character host
+主持稿|主持稿|司会原稿|진행 대본|Host script
+發布前確認|发布前确认|公開前の確認|게시 전 확인|Review before posting
+正在寫主持稿，可關閉取消。|正在写主持稿，可关闭取消。|司会原稿を作成中。閉じるとキャンセルします。|진행 대본 작성 중입니다. 닫으면 취소됩니다.|Writing the script. Close to cancel.
+預告新節目|预告新节目|番組を予告|새 방송 예고|Announce program
+開始直播|开始直播|放送開始|방송 시작|Go live
+結束直播|结束直播|放送終了|방송 종료|End program
+取消節目|取消节目|番組を中止|방송 취소|Cancel program
+即使提早開播，所有仍有權限的群友都能參加。|即使提早开播，所有仍有权限的群友都能参加。|早く始めても、権限のあるメンバー全員が参加できます。|일찍 시작해도 권한이 있는 모든 멤버가 참여할 수 있습니다.|Eligible members can join even if you start early.
+語音會中斷，節目文字及曲目會留下供回看。結束後不能重新開播。|语音会中断，节目文字及曲目会留下供回看。结束后不能重新开播。|音声接続は終了します。文字と曲目は残ります。放送は再開できません。|음성 연결은 종료됩니다. 문자와 곡목은 다시 볼 수 있지만 방송은 재개할 수 없습니다.|Audio will stop. Text and the track list remain available. The program cannot restart.
+群友會看到取消狀態。這項操作無法復原。|群友会看到取消状态。这项操作无法复原。|中止したことがメンバーに表示されます。元に戻せません。|멤버에게 취소로 표시됩니다. 되돌릴 수 없습니다.|Members will see the cancellation. This cannot be undone.
+播放曲目|播放曲目|曲を再生|곡 재생|Play track
+點歌|点歌|リクエスト|신청곡|Request a track
+舉手|举手|挙手|손들기|Raise hand
+主持人會看到你的申請。通過後仍需自行開麥。|主持人会看到你的申请。通过后仍需自行开麦。|司会者に申請が届きます。許可された後もマイクは自分でオンにします。|진행자가 신청을 확인합니다. 승인 후에도 직접 마이크를 켜야 합니다.|The host will see your request. You still control when to turn on your mic.
+主持台|主持台|司会席|진행석|Host desk
+查看紀錄|查看纪录|詳細を見る|기록 보기|View entry
+移除內容|移除内容|内容を削除|내용 삭제|Remove entry
+節目內的文字會被移除，已另存的副本不受影響。|节目内的文字会被移除，已另存的副本不受影响。|番組から文字を削除します。保存済みのコピーは変わりません。|방송에서 문자가 삭제됩니다. 저장된 사본은 그대로 유지됩니다.|Removes the text from the program. Saved copies are unaffected.
+確認移除|确认移除|削除を確定|삭제 확인|Confirm removal
+檢舉已送出。|检举已送出。|通報を送信しました。|신고를 보냈습니다.|Report sent.
+這個待辦已經在行事曆裡。|这个待办已经在行事历里。|すでにカレンダーにあります。|이미 캘린더에 있습니다.|This task is already in the calendar.
+已加入工作空間的行事曆。|已加入工作空间的行事历。|ワークスペースのカレンダーに追加しました。|작업 공간 캘린더에 추가했습니다.|Added to your workspace calendar.
+已保存在虛擬檔案。|已保存在虚拟文件。|仮想ファイルに保存しました。|가상 파일에 저장했습니다.|Saved in Files.
+生成前確認|生成前确认|生成前の確認|생성 전 확인|Review before generating
+近地軌道|近地轨道|地球低軌道|지구 저궤도|Low Orbit
+紙飛機|纸飞机|紙飛行機|종이비행기|Paper Plane
+海岸訊號|海岸信号|海岸の信号|해안 신호|Coastal Signal
+預告|预告|予告|예고|Planned
+直播中|直播中|放送中|방송 중|Live
+回看|回看|振り返り|다시 보기|Replay
+已取消|已取消|中止|취소됨|Canceled
+談話節目|谈话节目|トーク番組|토크쇼|Talk show
+音樂電台|音乐电台|音楽ラジオ|음악 라디오|Music radio
+請先登入餘溫雲端帳號。|请先登录余温云端账号。|先に餘溫のクラウドアカウントにログインしてください。|먼저 餘溫 클라우드 계정에 로그인하세요.|Sign in to your WARMTH cloud account first.
+群組電台服務尚未開放。|群组电台服务尚未开放。|グループラジオはまだご利用いただけません。|아직 그룹 라디오를 이용할 수 없습니다.|Group radio is not available yet.
+現在沒有發言或語音連線權限。|现在没有发言或语音连线权限。|現在、発言または音声接続の権限がありません。|지금은 발언 또는 음성 연결 권한이 없습니다.|You can’t speak or connect to voice right now.
+你已無法查看這個節目，請確認群組或封鎖設定。|你已无法查看这个节目，请确认群组或封锁设置。|番組を表示できません。グループやブロック設定を確認してください。|이 방송을 볼 수 없습니다. 그룹 또는 차단 설정을 확인하세요.|You no longer have access. Check your group membership or block settings.
+群裡已經有節目在直播。|群里已经有节目在直播。|このグループではすでに放送中です。|이 그룹에서 이미 방송 중입니다.|Another show is live in this group.
+需要至少一位其他群友。|需要至少一位其他群友。|ほかに少なくとも1人のメンバーが必要です。|다른 그룹 멤버가 한 명 이상 필요합니다.|At least one other group member is required.
+已達使用上限，請稍後再試。|已达使用上限，请稍后再试。|利用上限に達しました。しばらくしてからお試しください。|사용 한도에 도달했습니다. 잠시 후 다시 시도하세요.|You’ve reached the limit. Try again later.
+節目狀態有變動，請重新確認。|节目状态有变动，请重新确认。|番組の状態が変わりました。もう一度確認してください。|방송 상태가 바뀌었습니다. 다시 확인하세요.|The show has changed. Review it again.
+舉手已取消或逾時，請重新申請。|举手已取消或超时，请重新申请。|挙手が取り消されたか期限切れです。もう一度申請してください。|손들기가 취소되었거나 만료되었습니다. 다시 요청하세요.|The request was cancelled or expired. Raise your hand again.
+找不到可操作的內容。|找不到可操作的内容。|対象の内容が見つかりません。|대상 내용을 찾을 수 없습니다.|This item is no longer available.
+目前被禁言。|目前被禁言。|現在、発言を制限されています。|현재 발언이 제한되어 있습니다.|You’re currently muted.
+主持台有更新，請核對後再操作。|主持台有更新，请核对后再操作。|操作パネルが更新されました。確認してから操作してください。|진행석이 업데이트되었습니다. 다시 확인한 후 진행하세요.|The host controls have changed. Review them and try again.
+操作太頻繁，請稍後再試。|操作太频繁，请稍后再试。|操作が多すぎます。少し待ってからお試しください。|요청이 너무 많습니다. 잠시 후 다시 시도하세요.|Too many requests. Try again in a moment.
+節目超過單一檔案容量，請保留在節目單。|节目超过单一文件容量，请保留在节目单。|番組がファイルの容量制限を超えました。番組表でご覧ください。|단일 파일 크기 한도를 초과했습니다. 방송 목록에 보관하세요.|This show exceeds the file size limit. Keep it in your show list.
+行事曆已經有修改過的版本，沒有覆蓋。|行事历已经有修改过的版本，没有覆盖。|カレンダーの予定は編集済みのため上書きしませんでした。|수정한 일정이 있어 덮어쓰지 않았습니다.|You’ve edited this calendar entry. We kept your changes.
+無法播放，請確認瀏覽器是否允許聲音。|无法播放，请确认浏览器是否允许声音。|再生できません。ブラウザーで音声を許可してください。|재생할 수 없습니다. 브라우저에서 소리를 허용했는지 확인하세요.|Playback failed. Check that sound is allowed in your browser.
+請從餘溫主畫面開啟此應用。|请从余温主画面开启此应用。|餘溫のホーム画面から開いてください。|餘溫 홈 화면에서 열어 주세요.|Open this app from the WARMTH home screen.
+節目有更新，請重新開啟回看。|节目有更新，请重新开启回看。|番組が更新されました。もう一度開いてください。|방송이 업데이트되었습니다. 다시보기를 다시 여세요.|The show has changed. Reopen the replay.
+來源已變動，請重新選取。|来源已变动，请重新选取。|元の内容が変わりました。もう一度選択してください。|원본이 바뀌었습니다. 다시 선택하세요.|The source changed. Select it again.
+生成失敗，未發送。請確認模型設定與額度。|生成失败，未发送。请确认模型设置与额度。|生成できず、送信されませんでした。モデルの設定と利用枠を確認してください。|생성에 실패하여 전송하지 않았습니다. 모델 설정과 한도를 확인하세요.|Generation failed. Nothing was sent. Check your model settings and quota.
+沒有完成操作，請重新整理後再試。|没有完成操作，请重新整理后再试。|完了できませんでした。更新してからお試しください。|완료하지 못했습니다. 새로고침 후 다시 시도하세요.|Couldn’t complete the action. Refresh and try again.
+返回節目單|返回节目单|番組表に戻る|방송 목록으로 돌아가기|Back to shows
+群組電台|群组电台|グループラジオ|그룹 라디오|Group radio
+尚未取得回執|尚未取得回执|確認応答が届いていません|아직 수신 확인이 없습니다|Waiting for a receipt
+重試會使用同一個編號，不會再發一則。|重试会使用同一个编号，不会再发一则。|同じ番号で再試行するので、重複送信されません。|같은 번호로 재시도하므로 중복 전송되지 않습니다.|Retrying uses the same ID to avoid duplicates.
+登入帳號|登录账号|ログイン|로그인|Sign in
+我主持|我主持|自分が司会|내가 진행|Hosting
+和群友一起聽首歌，聊聊今天。|和群友一起听首歌，聊聊今天。|仲間と音楽を聴きながら、今日のことを話そう。|그룹 친구들과 노래를 들으며 오늘 이야기를 나눠요.|Share a song and catch up with your group.
+聯機好友|联机好友|オンラインの友達|온라인 친구|Online friends
+我的節目單|我的节目单|マイ番組表|내 방송 목록|My shows
+篩選群組|筛选群组|グループで絞り込む|그룹 필터|Filter groups
+所有群組|所有群组|すべてのグループ|모든 그룹|All groups
+目前沒有節目|目前没有节目|まだ番組はありません|아직 방송이 없습니다|No shows yet
+選擇你主持的群組，先建立節目預告。|选择你主持的群组，先建立节目预告。|主催するグループを選んで番組を予告しましょう。|운영하는 그룹을 선택해 첫 방송을 예고하세요.|Choose a group you host to announce a show.
+節目由聯機群主建立。已加入的群有節目時，會在這裡列出。|节目由联机群主建立。已加入的群有节目时，会在这里列出。|グループのオーナーが番組を作成すると、ここに表示されます。|참여한 그룹의 방장이 만든 방송이 여기에 표시됩니다.|Shows announced by the owners of your groups will appear here.
+回到最新|回到最新|最新に戻る|최신 방송으로|Latest shows
+更早的節目|更早的节目|以前の番組|이전 방송|Earlier shows
+只有建立節目時就在群裡、仍保有原成員資格的群友能查看。文字和點歌會保留供回看，電台不錄音。|只有建立节目时就在群里、仍保有原成员资格的群友能查看。文字和点歌会保留供回看，电台不录音。|作成時から同じグループに所属するメンバーだけが視聴できます。テキストとリクエストは残ります。音声は録音しません。|방송 생성 당시부터 계속 속한 멤버만 볼 수 있습니다. 텍스트와 신청곡은 다시보기로 남고 음성은 녹음하지 않습니다.|Only members who have stayed in the group since the show was created can view it. Replays keep text and song requests. Radio does not record voice.
+離開畫面會停止收聽和語音。節目由主持人手動開播，每場最多三小時。|离开画面会停止收听和语音。节目由主持人手动开播，每场最多三小时。|画面を離れると再生も音声通話も停止します。司会者が手動で開始し、1回最長3時間です。|화면을 벗어나면 듣기와 음성 연결이 중단됩니다. 진행자가 직접 시작하며 최대 3시간까지 방송합니다.|Leaving this screen stops audio and voice. The host starts each show manually. Shows last up to three hours.
+聯機群組|联机群组|オンライングループ|온라인 그룹|Online group
+節目名稱|节目名称|番組名|방송 이름|Show title
+節目類型|节目类型|番組の種類|방송 유형|Show type
+預定時間（選填，三十天內）|预定时间（选填，三十天内）|予定日時（任意、30日以内）|예정 시간(선택, 30일 이내)|Scheduled time (optional, within 30 days)
+空白代表現在。請在預定時間後一天內手動開播，逾期取消。|空白代表现在。请在预定时间后一天内手动开播，逾期取消。|空欄なら現在時刻。予定から1日以内に手動で開始しないと取り消されます。|비워 두면 지금으로 설정됩니다. 예정 시간으로부터 하루 안에 직접 시작하지 않으면 취소됩니다.|Leave blank for now. Start manually within a day of the scheduled time to avoid cancellation.
+預告會出現在所選群友的節目單，請勿填入聯絡資料或私人訊息。|预告会出现在所选群友的节目单，请勿填入联络资料或私人消息。|選んだグループの番組表に表示されます。連絡先や個人情報は入力しないでください。|선택한 그룹의 방송 목록에 표시됩니다. 연락처나 개인 정보는 입력하지 마세요.|Your announcement will appear in the selected group’s list. Leave out private messages and contact details.
+確認發布預告|确认发布预告|予告を公開|예고 게시|Publish announcement
+預告不會自動開麥。開播後可以聽歌和留言。|预告不会自动开麦。开播后可以听歌和留言。|予告してもマイクはオンになりません。放送が始まると音楽とコメントを楽しめます。|예고해도 마이크는 켜지지 않습니다. 방송이 시작되면 음악을 듣고 댓글을 남길 수 있습니다.|Announcements leave your mic off. You can listen to music and comment once the show starts.
+回看僅含目前可見的文字及配樂，沒有語音錄音。|回看仅含目前可见的文字及配乐，没有语音录音。|現在閲覧できるテキストと音楽のみ再生します。音声の録音はありません。|다시보기에는 볼 수 있는 텍스트와 배경 음악만 포함됩니다. 음성 녹음은 없습니다.|Replay includes visible text and music only. Voice is never recorded.
+等待下一首|等待下一首|次の曲を待っています|다음 곡 대기 중|Waiting for the next track
+關閉配樂|关闭配乐|音楽をオフ|배경 음악 끄기|Music off
+開啟配樂|开启配乐|音楽をオン|배경 음악 켜기|Music on
+停止播歌|停止播歌|曲を停止|곡 중지|Stop track
+配樂音量|配乐音量|音楽の音量|배경 음악 음량|Music volume
+只播放站內短曲，語音需另外加入。|只播放站内短曲，语音需另外加入。|内蔵の短い曲だけが流れます。音声には別途参加してください。|내장된 짧은 곡만 재생됩니다. 음성에는 따로 참여하세요.|Only built-in tracks play here. Join voice separately.
+只聽，未開麥|只听，未开麦|聞くだけ・マイクはオフ|듣기 전용, 마이크 꺼짐|Listening only, mic off
+現場語音|现场语音|ライブ音声|실시간 음성|Live voice
+尚未連上其他人。|尚未连上其他人。|まだほかの人に接続していません。|아직 다른 사람과 연결되지 않았습니다.|You’re not connected to anyone yet.
+尚無人開麥。|尚无人开麦。|まだ話している人はいません。|아직 마이크를 켠 사람이 없습니다.|Nobody has turned on a mic yet.
+連線中…|连线中…|接続中…|연결 중…|Connecting…
+交回發言席|交回发言席|発言席を返す|발언석 반납|Give up speaker spot
+取消舉手|取消举手|手を下ろす|손 내리기|Lower hand
+已獲發言席。先離開只聽，再選擇是否開麥。|已获发言席。先离开只听，再选择是否开麦。|発言席を得ました。聴取を終了してからマイクを使うか選んでください。|발언 권한을 받았습니다. 듣기 전용에서 나간 후 마이크를 켤지 선택하세요.|You have a speaker spot. Leave listen-only mode before choosing whether to turn on your mic.
+已獲發言席。只有你可以開啟麥克風。|已获发言席。只有你可以开启麦克风。|発言席を得ました。マイクは自分でのみオンにできます。|발언 권한을 받았습니다. 마이크는 본인만 켤 수 있습니다.|You have a speaker spot. Only you can turn on your mic.
+請在十分鐘內由主持人確認。逾時可取消再舉手。|请在十分钟内由主持人确认。超时可取消再举手。|10分以内に司会者の承認が必要です。時間切れになったら手を下ろして再申請できます。|진행자가 10분 안에 승인해야 합니다. 만료되면 손을 내리고 다시 요청하세요.|The host has ten minutes to approve. If it expires, lower your hand and try again.
+現場留言|现场留言|ライブコメント|실시간 댓글|Live comments
+節目紀錄|节目纪录|番組ログ|방송 기록|Show log
+載入更早的紀錄|加载更早的纪录|以前の記録を読み込む|이전 기록 불러오기|Load earlier entries
+原群友能回看留言，請勿留下個資。|原群友能回看留言，请勿留下个资。|元のグループメンバーは見返せます。個人情報を書き込まないでください。|기존 그룹 멤버들이 다시 볼 수 있습니다. 개인 정보는 적지 마세요.|Original members can revisit comments. Leave out personal information.
+目前沒有紀錄。|目前没有纪录。|まだ記録はありません。|아직 기록이 없습니다.|No entries yet.
+留言|留言|コメント|댓글|Comment
+AI 角色|AI 角色|AIキャラクター|AI 캐릭터|AI character
+提問|提问|質問|질문|Question
+取消置頂|取消置顶|固定を解除|고정 해제|Unpin
+置頂留言|置顶留言|コメントを固定|댓글 고정|Pin comment
+撤回內容|撤回内容|投稿を取り消す|게시물 회수|Withdraw entry
+發言方式|发言方式|投稿の種類|발언 방식|Message type
+留言給群友|留言给群友|グループにコメント|그룹에 댓글 남기기|Write to the group
+發送|发送|送信|보내기|Send
+同時可以有一位來賓。發言權需先舉手，換人時會收回上一位的權限。|同时可以有一位来宾。发言权需先举手，换人时会收回上一位的权限。|ゲスト枠は1人です。挙手が必要です。交代すると前の人の発言権は失われます。|게스트는 한 번에 한 명입니다. 먼저 손을 들어야 하며 교체하면 이전 사람은 발언할 수 없습니다.|One guest can speak at a time. They must raise a hand first. Switching guests revokes the previous speaker’s access.
+發言席|发言席|ゲスト席|발언석|Speaker spot
+已禁言|已禁言|発言制限中|발언 제한 중|Muted
+群友|群友|メンバー|그룹 멤버|Group member
+同意發言|同意发言|発言を許可|발언 허용|Allow to speak
+收回發言席|收回发言席|発言権を取り消す|발언 권한 회수|Revoke speaker spot
+解除禁言|解除禁言|発言制限を解除|발언 제한 해제|Unmute
+禁言|禁言|発言を制限|발언 제한|Mute
+三首原創短曲，每首 48 秒。開啟配樂後會從節目目前的位置播放。|三首原创短曲，每首 48 秒。开启配乐后会从节目目前的位置播放。|48秒のオリジナル曲が3曲。音楽をオンにすると番組の現在位置から再生されます。|48초짜리 오리지널 곡 3개입니다. 배경 음악을 켜면 방송의 현재 시점부터 재생됩니다.|Three original tracks, 48 seconds each. Turn on music to join at the current position.
+曲目|曲目|曲名|곡|Track
+附言（選填）|附言（选填）|メッセージ（任意）|덧붙일 말(선택)|Message (optional)
+送出點歌|送出点歌|曲をリクエスト|곡 신청|Request song
+選一位可以參加群聊的角色。角色資料留在本機，最後由你確認要公開的片段。|选一位可以参加群聊的角色。角色资料留在本机，最后由你确认要公开的片段。|グループチャットに参加できるキャラクターを選びます。キャラクターデータはこの端末で管理し、公開する台本は自分で確認します。|그룹 채팅에 참여할 수 있는 캐릭터를 선택하세요. 캐릭터 정보는 이 기기에서 관리하고 공개할 대본은 직접 확인합니다.|Choose a character allowed in group chat. You manage their profile on this device and review what to publish.
+請角色撰寫主持稿|请角色撰写主持稿|キャラクターに台本を依頼|캐릭터에게 대본 요청|Ask a character for a script
+選取本機電台的一段稿件|选取本机电台的一段稿件|この端末のラジオ台本から選ぶ|이 기기의 라디오 대본에서 선택|Choose from local radio scripts
+來源|来源|ソース|출처|Source
+目前沒有能參與的角色。請確認角色的群聊與暫停設定。|目前没有能参与的角色。请确认角色的群聊与暂停设置。|参加できるキャラクターがいません。グループ参加と一時停止の設定を確認してください。|참여 가능한 캐릭터가 없습니다. 그룹 채팅 및 일시 중지 설정을 확인하세요.|No eligible characters. Check group chat and pause settings.
+餘溫官方|余温官方|餘溫公式|餘溫 공식|WARMTH
+自訂模型|自订模型|カスタムモデル|사용자 모델|Custom model
+這一段的主題|这一段的主题|今回のテーマ|이번 주제|Topic for this segment
+說話習慣（選填）|说话习惯（选填）|話し方（任意）|말투(선택)|Speaking style (optional)
+帶入角色設定摘要|带入角色设定摘要|キャラクター設定の要約を含める|캐릭터 설정 요약 포함|Include character summary
+生成前可核對送到模型的完整文字。請勿輸入聽眾或其他人的私人資料。|生成前可核对送到模型的完整文字。请勿输入听众或其他人的私人资料。|生成前にモデルに送る全文を確認できます。リスナーやほかの人の個人情報は入力しないでください。|생성 전에 모델에 보낼 전체 내용을 검토할 수 있습니다. 청취자 등 타인의 개인 정보를 입력하지 마세요.|Review the entire prompt before generation. Leave out private details about listeners and other people.
+預覽模型輸入|预览模型输入|入力をプレビュー|모델 입력 미리보기|Preview model input
+這次只生成一段，不會自動發布。模型服務可能計費，輸出上限 300 tokens。|这次只生成一段，不会自动发布。模型服务可能计费，输出上限 300 tokens。|1回分のみ生成し、自動では公開しません。モデルの料金がかかる場合があります。出力は最大300トークンです。|한 번만 생성하며 자동 게시하지 않습니다. 모델 사용료가 들 수 있습니다. 최대 출력은 300토큰입니다.|Generate one private draft. Model charges may apply. Output is limited to 300 tokens.
+送到模型的內容|送到模型的内容|モデルに送る内容|모델에 보낼 내용|Content sent to the model
+確認生成一次|确认生成一次|1回生成する|한 번 생성 확인|Generate once
+主持片段|主持片段|トーク原稿|진행 대본|Host script
+請確認已獲授權且不含私人資料。將以你的名片發布，標示為 AI 角色，群友可回看。|请确认已获授权且不含私人资料。将以你的名片发布，标示为 AI 角色，群友可回看。|公開の許可を得たことと、個人情報がないことを確認してください。あなたのプロフィールでAIキャラクターと明記して公開し、メンバーが見返せます。|권한이 있고 개인 정보가 없는지 확인하세요. 내 프로필로 AI 캐릭터 표시와 함께 게시되며 그룹 멤버가 다시 볼 수 있습니다.|Check you have permission and have removed private details. Members can revisit this post under your profile with an AI character label.
+發布到本場節目|发布到本场节目|この番組で公開|이 방송에 게시|Publish to this show
+只列出可用的近期片段。選取後仍可編輯或取消。|只列出可用的近期片段。选取后仍可编辑或取消。|最近の利用可能な原稿のみ表示します。選択後も編集やキャンセルができます。|사용 가능한 최근 대본만 표시합니다. 선택 후에도 수정하거나 취소할 수 있습니다.|Only available recent scripts are listed. You can still edit or cancel.
+這裡沒有可用的片段。|这里没有可用的片段。|利用できる原稿はありません。|사용 가능한 대본이 없습니다.|No scripts available.
+這位角色還沒有可供選取的本機電台。|这位角色还没有可供选取的本机电台。|このキャラクターに選択できるローカル番組はありません。|이 캐릭터가 참여한 기기 내 방송이 없습니다.|This character has no available local shows.
+騷擾|骚扰|嫌がらせ|괴롭힘|Harassment
+詐騙|诈骗|詐欺|사기|Scam
+不當內容|不当内容|不適切な内容|부적절한 콘텐츠|Inappropriate content
+兒少安全|儿少安全|子どもの安全|아동 및 청소년 안전|Child safety
+其他|其他|その他|기타|Other
+送出後會交給管理員，附上這則內容作為查核依據。|送出后会交给管理员，附上这则内容作为查核依据。|この投稿を証拠として添付し、管理者に送信します。|검토를 위해 이 게시물을 첨부하여 관리자에게 보냅니다.|This entry will be sent to moderators as evidence.
+送出檢舉|送出检举|通報を送信|신고 제출|Submit report
+上一段|上一段|前へ|이전|Previous
+暫停|暂停|一時停止|일시 정지|Pause
+從頭播放|从头播放|最初から再生|처음부터 재생|Play from start
+播放|播放|再生|재생|Play
+下一段|下一段|次へ|다음|Next
+依照發言順序回看，略去空白時間。配樂需自行開啟。|依照发言顺序回看，略去空白时间。配乐需自行开启。|発言順に空白を飛ばして再生します。音楽は手動でオンにしてください。|발언 순서대로 공백을 건너뛰고 재생합니다. 배경 음악은 직접 켜 주세요.|Replay skips gaps between entries. Turn music on separately.
+`.trim().split('\n');
+const dict=new Map(rows.map(row=>{const fields=row.split('|');return [fields[0],fields];}));
+export const lang=()=>globalThis.WarmthI18n?.lang()||'zh-Hant';
+export function t(key) {
+  const index=['zh-Hant','zh-Hans','ja','ko','en'].indexOf(lang());
+  return index>0 && dict.get(key)?.[index] || key;
+}

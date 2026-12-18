@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#122734">
+<title>群組電台 · ANGEL FM</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Air" data-fit="flex"></script>
+<script src="i18n.js"></script>
+<link rel="stylesheet" href="air/styles.css">
+</head>
+<body>
+<div id="air" data-wos-root>
+  <header id="mast"></header>
+  <div id="progress" role="status" hidden></div>
+  <section id="uncertain" hidden></section>
+  <main id="paper" tabindex="-1"><p role="status">ANGEL FM …</p></main>
+  <footer id="controls"></footer>
+  <aside role="alert" id="notice" hidden></aside>
+  <dialog aria-labelledby="caption" id="sheet"></dialog>
+  <div id="streams" hidden></div>
+</div>
+<script src="link-api.js"></script>
+<script type="module" src="air/app.mjs"></script>
+</body>
+</html>

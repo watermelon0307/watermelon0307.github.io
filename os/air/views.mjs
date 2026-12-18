@@ -1,0 +1,266 @@
+import {h} from '../shared/markup.mjs';
+import {t,lang} from './strings.mjs';
+import {scores} from './music.mjs';
+
+const paths={
+ back:'M14 5 7 12l7 7',reload:'M20 11a8 8 0 1 0-2 6M20 4v7h-7',close:'M6 6l12 12M6 18 18 6',
+ mic:'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11v1a7 7 0 1 0 14 0v-1m-7 8v3',
+ headphones:'M3 16v-4a9 9 0 1 1 18 0v4M3 14h4v7H5a2 2 0 0 1-2-2ZM21 14h-4v7h2a2 2 0 0 0 2-2Z',
+ pin:'M6 3h12l-2 4v4l3 4H5l3-4V7ZM12 15v6',
+ music:'M8 17V6l12-3v11M8 6v4l12-3M8 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0M20 14a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+ dial:'M12 12v9M9 21h6M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14M8 8a6 6 0 0 0 0 8m8 0a6 6 0 0 0 0-8M10 12a2 2 0 1 1 4 0 2 2 0 1 1-4 0',
+ plus:'M12 4v16M4 12h16',next:'M10 5l7 7-7 7',send:'M3 4l18 8-18 8 2-8zM5 12h16',more:'M5 12h.5m6 0h.5m6 0h.5'
+};
+const icon=key=>h`<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[key]}"/></svg>`;
+export const button=(key,label,style='',id='',glyph='')=>h`<button type="button" class="${style}" data-act="${key}" data-id="${id}">${glyph&&icon(glyph)}${label}</button>`;
+export const submit=label=>h`<button type="submit" class="primary">${label}</button>`;
+export const tool=(key,label,glyph,id='')=>h`<button type="button" class="flat tool" aria-label="${label}" title="${label}" data-act="${key}" data-id="${id}">${icon(glyph)}</button>`;
+export const option=(id,label,selected=false)=>h`<option value="${id}" ${selected&&'selected'}>${label}</option>`;
+export const select=(name,options,label)=>h`<label>${label}<select name="${name}" required>${options}</select></label>`;
+export const area=(name,title,max,value='',required=true)=>h`<label>${title}<textarea rows="4" maxlength="${max}" name="${name}" ${required&&'required'}>${value}</textarea></label>`;
+export const song=track=>({orbit:t('近地軌道'),paper:t('紙飛機'),signal:t('海岸訊號')})[track];
+const phase=s=>({planned:t('預告'),live:t('直播中'),ended:t('回看'),cancelled:t('已取消')})[s.phase];
+const format=s=>s.mode==='studio'?t('談話節目'):t('音樂電台');
+export const stamp=(iso,full=true)=>new Date(iso).toLocaleString(lang(),{
+  ...(full?{month:'short',day:'numeric'}:{}),hour:'2-digit',minute:'2-digit',hour12:false
+});
+const when=s=>stamp(s.started||s.due);
+const badge=s=>h`<span class="badge ${s.phase}">${phase(s)}</span>`;
+export const message=e=>({
+  LOGIN:t('請先登入餘溫雲端帳號。'),AUTH:t('帳號已切換或登入失效，請重新開啟。'),
+  NET:t('連線中斷，請檢查網路並重試。'),
+  MISSING:t('群組電台服務尚未開放。'),PENDING:t('上一次操作尚未確認，請先重試。'),
+  LINK_CALL_PROTECTED:t('帳號保護已限制即時通話。'),LINK_AIR_PERMISSION:t('現在沒有發言或語音連線權限。'),
+  LINK_AIR_SESSION:t('語音已中斷，請重新加入。'),LINK_AIR_PEER:t('對方已離開語音。'),
+  LINK_TABLE_VOICE:t('語音已中斷，請重新加入。'),LINK_TABLE_PEER:t('對方已離開語音。'),
+  LINK_AIR_ACCESS:t('你已無法查看這個節目，請確認群組或封鎖設定。'),
+  LINK_AIR_BUSY:t('群裡已經有節目在直播。'),LINK_AIR_EMPTY:t('需要至少一位其他群友。'),
+  LINK_AIR_HOST:t('僅限主持人'),LINK_AIR_LIMIT:t('已達使用上限，請稍後再試。'),
+  LINK_AIR_PHASE:t('節目狀態有變動，請重新確認。'),LINK_AIR_HAND:t('舉手已取消或逾時，請重新申請。'),
+  LINK_AIR_INPUT:t('請核對操作內容、格式與長度。'),LINK_AIR_ENTRY:t('找不到可操作的內容。'),
+  LINK_AIR_MUTED:t('目前被禁言。'),LINK_AIR_STALE:t('主持台有更新，請核對後再操作。'),
+  LINK_AIR_REUSE:t('操作編號已使用，請檢查紀錄。'),LINK_RATE:t('操作太頻繁，請稍後再試。'),
+  MIC:t('無法取得麥克風，請檢查裝置與權限。'),
+  VOICE_UNAVAILABLE:t('此環境無法使用語音，請使用支援 WebRTC 的安全連線。'),
+  TOO_LONG:t('節目超過單一檔案容量，請保留在節目單。'),EVENT_EDITED:t('行事曆已經有修改過的版本，沒有覆蓋。'),
+  name_conflict:t('已有同名檔案，請換個名稱。'),out_of_space:t('虛擬檔案空間不足。'),
+  AUDIO:t('無法播放，請確認瀏覽器是否允許聲音。'),REQUIRED:t('請檢查必填欄位。'),
+  LOCAL:t('請從餘溫主畫面開啟此應用。'),POSITION:t('節目有更新，請重新開啟回看。'),
+  CHANGED:t('來源已變動，請重新選取。'),AI:t('生成失敗，未發送。請確認模型設定與額度。'),
+  no_model:t('請先在餘溫設定可使用的 AI 模型。'),role_permission:t('角色資料已變動，請重新選角。'),
+  ai_empty:t('沒有取得完整的演出，未發送。'),position_changed:t('來源已變動，請重新選取。')
+})[e?.code||e?.message]||t('沒有完成操作，請重新整理後再試。');
+export const bar=s=>h`<div class="wrap row">
+  ${tool('back',s.target?t('返回節目單'):t('返回'),'back')}
+  <div class="wordmark">${icon('dial')}<b>ANGEL <i>FM</i></b><span>${t('群組電台')}</span></div>
+  ${s.alive&&s.enabled&&s.me&&tool('refresh',t('重新整理'),'reload')}
+  </div>`;
+export const receipt=()=>h`<div class="wrap row"><strong>${t('尚未取得回執')}</strong>
+  <small>${t('重試會使用同一個編號，不會再發一則。')}</small>
+  ${button('retry',t('重試'),'primary')}${button('forget',t('停止重試'))}</div>`;
+export function gate(error) {
+  return h`<div class="wrap"><div class="panel empty"><p>${message(error)}</p>
+    <div class="row">${error?.code==='LOGIN'&&button('account',t('登入帳號'),'primary')}
+      ${!['AUTH','LOGIN'].includes(error?.code)&&button('refresh',t('重新整理'),'primary')}
+      ${button('back',t('返回'))}</div></div></div>`;
+}
+const slot=s=>h`<button type="button" class="slot" data-act="show" data-id="${s.id}">
+ <span class="label">${badge(s)}<small>${when(s)}</small></span>
+ <span class="grow"><strong>${s.title}</strong><small>${s.name} · ${s.presenter}${s.host?' / '+t('我主持'):''}</small></span>
+ ${icon('next')}</button>`;
+export function lobby(s) {
+  const {rooms,shows}=s.lobby,host=rooms.some(r=>r.host);
+  return h`<div class="wrap">
+    <section class="hero"><div class="heroInk">
+      <span class="dial">ANGEL.NET　／　FM</span>
+      <h1>${t('群組電台')}</h1>
+      <p>${t('和群友一起聽首歌，聊聊今天。')}</p>
+      ${host?button('create',t('預告新節目'),'gold','','plus'):button('link',t('聯機好友'),'gold','','next')}
+    </div></section>
+    <div class="line"><h2>${t('我的節目單')}</h2>
+    ${!!rooms.length&&h`<select id="room" aria-label="${t('篩選群組')}">${option('',t('所有群組'))}
+      ${rooms.map(r=>option(r.id,r.name,r.id===s.room))}</select>`}</div>
+    ${shows.length?['live','planned','ended','cancelled'].map(phase=>{
+      const items=shows.filter(r=>r.phase===phase);
+      if (phase==='planned')items.sort((a,b)=>Date.parse(a.due)-Date.parse(b.due));
+      return !!items.length&&h`<div class="panel slate">${items.map(slot)}</div>`;
+    }):h`<div class="panel empty"><b>${t('目前沒有節目')}</b><p>${host?t('選擇你主持的群組，先建立節目預告。'):t('節目由聯機群主建立。已加入的群有節目時，會在這裡列出。')}</p></div>`}
+    <div class="line">${s.before&&button('first',t('回到最新'))}${shows.length===30&&button('next',t('更早的節目'),'','', 'next')}</div>
+    <div class="explain"><p>${t('只有建立節目時就在群裡、仍保有原成員資格的群友能查看。文字和點歌會保留供回看，電台不錄音。')}</p>
+      <p>${t('離開畫面會停止收聽和語音。節目由主持人手動開播，每場最多三小時。')}</p>
+      <div class="row">${host&&button('link',t('聯機好友'),'flat')}${button('angel','ANGEL.NET','flat')}</div></div>
+  </div>`;
+}
+export function createForm(s) {
+  return h`<form data-form="create">
+    ${select('room',s.lobby.rooms.filter(r=>r.host).map(r=>option(r.id,r.name,r.id===s.room)),t('聯機群組'))}
+    <label>${t('節目名稱')}<input name="title" required maxlength="50" autocomplete="off"></label>
+    ${select('mode',[option('radio',t('音樂電台')),option('studio',t('談話節目'))],t('節目類型'))}
+    <label>${t('預定時間（選填，三十天內）')}<input name="due" type="datetime-local"></label>
+    <small>${t('空白代表現在。請在預定時間後一天內手動開播，逾期取消。')}</small>
+    <p>${t('預告會出現在所選群友的節目單，請勿填入聯絡資料或私人訊息。')}</p>
+    ${submit(t('確認發布預告'))}</form>`;
+}
+
+export const layout=()=>h`<div class="wrap program"><section class="booth">
+  <div id="story"></div><div id="mixer"></div><div id="onmic"></div><div id="pin"></div></section>
+  <section class="conversation"><div id="heading"></div>
+    <ol id="feed" aria-live="off"></ol><div id="bottom"></div>
+  </section></div>`;
+export const story=s=>h`<div class="hero compact"><div class="heroInk">
+  <span class="dial">${format(s)}　/　№ ${s.number}</span>
+  <h1>${s.title}</h1><div class="row">${badge(s)}<time>${when(s)}</time></div>
+</div></div>
+<div class="people"><strong>${s.name}</strong><span>${s.host?t('我主持'):t('主持人')} · ${s.presenter}</span></div>
+<div class="row tools">
+${s.phase==='planned'&&h`
+  ${s.host&&button('open',t('開始直播'),'primary','','dial')}
+  ${button('calendar',t('加入行事曆'))}
+  ${s.host&&button('cancel',t('取消節目'),'flat danger')}`}
+${s.phase==='live'&&!s.muted&&h`
+  ${button('tracks',s.host?t('播放曲目'):t('點歌'),'primary','','music')}
+  ${s.host&&button('cast',t('角色主持'))}
+  ${s.host&&button('roster',t('主持台'))}
+  ${s.host&&button('end',t('結束直播'),'flat danger')}`}
+${s.phase==='ended'&&h`${button('replay',t('節目回看'),'primary')}${button('save',t('存入虛擬檔案'))}`}
+</div>
+${s.phase==='planned'&&h`<small>${t('預告不會自動開麥。開播後可以聽歌和留言。')}</small>`}
+${s.phase==='ended'&&h`<small>${t('回看僅含目前可見的文字及配樂，沒有語音錄音。')}</small>`}
+${s.muted&&h`<small>${t('目前被禁言。')}</small>`}`;
+export function mixer(s,music,playing){
+  return h`<div class="panel mix">
+    <div class="row"><div class="record ${playing&&music.on&&'spinning'}"></div>
+      <div class="grow"><small>ANGEL FM　／　STEREO</small>
+        <strong>${playing?song(s.music.track):t('等待下一首')}</strong>
+      </div>
+      ${button('tune',music.on?t('關閉配樂'):t('開啟配樂'),music.on?'':'primary')}
+    </div>
+    ${playing&&h`<div class="row clock"><progress id="elapsed" max="48" value="0"></progress><small id="position"></small>
+       ${s.host&&button('stop',t('停止播歌'),'flat')}</div>`}
+    ${music.on&&h`<label class="row level">${t('配樂音量')}<input id="level" type="range" min="0" max="100" value="${Math.round(music.level*100)}"></label>`}
+    ${!music.on&&h`<small>${t('只播放站內短曲，語音需另外加入。')}</small>`}
+  </div>`;
+}
+export function speech(s,voice,protectedMode){
+  if(s.phase!=='live') return '';
+  if(!s.voice||protectedMode)return h`<small>${s.muted?t('現在沒有發言或語音連線權限。'):t('帳號保護已限制即時通話。')}</small>`;
+  const call=voice?.call,peers=[...voice?.peers.values()||[]];
+  return h`<div class="panel talk">
+    <div class="line"><strong>${call?(call.pending?t('正在加入…'):call.speaks?(voice.muted?t('已靜音'):t('麥克風開啟中')):t('只聽，未開麥')):t('現場語音')}</strong>
+      ${call&&button('leave',t('離開語音'),'flat danger')}</div>
+    ${call&&!call.pending&&h`
+      ${!peers.length&&h`<small>${call.speaks?t('尚未連上其他人。'):t('尚無人開麥。')}</small>`}
+      ${peers.map(p=>h`<div class="row connection">
+      ${icon(p.receives?'mic':'headphones')}<b>${p.name}</b>
+      <small>${p.noPath?t('找不到語音路徑，請切換網路後重新加入。'):p.failed?t('無法連線，請重新加入'):p.blocked?t('等待播放'):
+        p.pc.connectionState==='connected'||['completed','connected'].includes(p.pc.iceConnectionState)?t('已連線'):t('連線中…')}</small></div>`)}
+      <div class="row">${peers.some(p=>p.blocked)&&button('audio',t('播放語音'))}
+      ${call.speaks&&button('silence',voice.muted?t('取消靜音'):t('靜音'),'primary')}</div>`}
+    <div class="row">
+      ${!call&&button('listen',t('只聽語音'),'','','headphones')}
+      ${!call&&(s.host||s.guest)&&button('speak',t('加入發言'),'','','mic')}
+      ${!s.host&&(s.guest||s.hand?button('lower',s.guest?t('交回發言席'):t('取消舉手')):button('hand',t('舉手')))}
+    </div>
+    ${s.guest&&!call?.speaks&&h`<small>${call?t('已獲發言席。先離開只聽，再選擇是否開麥。'):t('已獲發言席。只有你可以開啟麥克風。')}</small>`}
+    ${s.hand&&h`<small>${t('請在十分鐘內由主持人確認。逾時可取消再舉手。')}</small>`}
+  </div>`;
+}
+export const heading=(s,more)=>h`<div class="line"><h2>${s.phase==='live'?t('現場留言'):t('節目紀錄')}</h2>
+   ${more&&button('older',t('載入更早的紀錄'),'flat')}</div>
+   ${s.phase==='live'&&h`<small>${t('原群友能回看留言，請勿留下個資。')}</small>`}
+   ${!s.feed.length&&h`<div class="quiet">${t('目前沒有紀錄。')}</div>`}`;
+const type=e=>({open:t('開始直播'),end:t('結束直播'),chat:t('留言'),note:t('主持人'),cast:t('AI 角色'),question:t('提問'),song:t('點歌'),play:t('播放曲目'),stop:t('停止播歌')})[e.kind];
+const words=e=>h`${e.track&&h`<b>♫　${song(e.track)}</b>`}${e.text&&h`<p>${e.text}</p>`}`;
+export const by=e=>e.artist?e.artist+' · '+e.name:e.name;
+export const messageCard=e=>h`<small>${type(e)}　/　${by(e)}</small>${words(e)}`;
+export const pinned=s=>s.pin?h`<div class="pin">${icon('pin')}<div>${messageCard(s.pin)}
+  ${s.host&&s.phase==='live'&&button('unpin',t('取消置頂'),'flat')}</div></div>`:'';
+export const line=e=>h`<li data-seq="${e.seq}" class="entry ${e.kind}">
+  <div class="row"><span class="kind">${type(e)}</span><b class="grow">${by(e)}</b><time>${stamp(e.at,false)}</time>
+    ${tool('inspect',t('查看紀錄')+' '+e.seq,'more',e.seq)}</div>${words(e)}</li>`;
+export function inspect(s,e) {
+  const retract=['question','cast','note','chat','song'].includes(e.kind),live=s.phase==='live';
+  return h`<div class="passage">${messageCard(e)}</div><div class="row">
+    ${s.host&&live&&retract&&button('pin',t('置頂留言'),'primary',e.seq)}
+    ${s.host&&live&&e.kind==='song'&&button('play',t('播放曲目'),'',e.track)}
+    ${!e.mine&&button('report',t('檢舉'),'',e.seq)}
+    ${retract&&(s.host||e.mine)&&button('erase',e.mine?t('撤回內容'):t('移除內容'),'danger',e.seq)}
+  </div>`;
+}
+export const composer=s=>s.phase==='live'&&!s.muted?h`<form class="wrap" data-form="comment" id="comment">
+  <select name="kind" aria-label="${t('發言方式')}">${option('chat',t('留言'))}${option('question',t('提問'))}${s.host&&option('note',t('主持人'))}</select>
+  <textarea name="text" rows="1" maxlength="${s.host?640:240}" placeholder="${t('留言給群友')}" aria-label="${t('留言給群友')}" required></textarea>
+  <button type="submit" class="primary tool" aria-label="${t('發送')}">${icon('send')}</button></form>`:'';
+export function members(s) {
+  return h`<small>${t('同時可以有一位來賓。發言權需先舉手，換人時會收回上一位的權限。')}</small>
+    ${s.roster.filter(a=>!a.host).map(a=>h`<div class="member"><b>${a.name}</b><small>
+      ${a.guest?t('發言席'):a.hand?t('舉手')+' · '+stamp(a.hand,false):a.muted?t('已禁言'):t('群友')}</small>
+      <div class="row">${a.hand&&button('grant',t('同意發言'),'primary',a.id)}
+        ${(a.hand||a.guest)&&button('remove',a.hand?t('婉拒'):t('收回發言席'),'',a.id)}
+        ${a.muted?button('allow',t('解除禁言'),'',a.id):button('mute',t('禁言'),'danger',a.id)}</div>
+    </div>`)}`;
+}
+export const library=host=>h`<p>${t('三首原創短曲，每首 48 秒。開啟配樂後會從節目目前的位置播放。')}</p>
+ ${host?Object.keys(scores).map(key=>h`<div class="line member"><strong>${song(key)}</strong>${button('play',t('播放曲目'),'primary',key,'music')}</div>`):
+  h`<form data-form="request">${select('track',Object.keys(scores).map(key=>option(key,song(key))),t('曲目'))}
+    ${area('text',t('附言（選填）'),60,'',false)}${submit(t('送出點歌'))}</form>`}`;
+
+export function actorSelect(actors) {
+  return actors.length?h`<form data-form="actor">
+    <p>${t('選一位可以參加群聊的角色。角色資料留在本機，最後由你確認要公開的片段。')}</p>
+    ${select('actor',actors.map((a,i)=>option(i,'#'+(i+1)+' · '+a.name)),t('角色'))}
+    ${select('method',[option('draft',t('請角色撰寫主持稿')),option('station',t('選取本機電台的一段稿件'))],t('來源'))}
+    ${submit(t('下一步'))}</form>`:h`<p>${t('目前沒有能參與的角色。請確認角色的群聊與暫停設定。')}</p>`;
+}
+export function preview(actor,info){
+  const r=info.route;
+  return h`<form data-form="brief"><strong>${actor.name}</strong>
+    <small>${r.mode==='official'?t('餘溫官方'):t('自訂模型')} · ${r.provider} · ${r.model}</small>
+    ${area('theme',t('這一段的主題'),240)}
+    ${area('style',t('說話習慣（選填）'),360,'',false)}
+    ${info.excerpt&&button('excerpt',t('帶入角色設定摘要'))}
+    <p>${t('生成前可核對送到模型的完整文字。請勿輸入聽眾或其他人的私人資料。')}</p>
+    ${submit(t('預覽模型輸入'))}</form>`;
+}
+export function draftPrompt(data) {
+  return h`<p>${t('這次只生成一段，不會自動發布。模型服務可能計費，輸出上限 300 tokens。')}</p>
+    <b>${data.preview.route.provider} · ${data.preview.route.model}</b>
+    <details open><summary>${t('送到模型的內容')}</summary>
+      <pre>${data.content.system}
+
+${data.content.prompt}</pre></details>
+    ${button('generate',t('確認生成一次'),'primary')}`;
+}
+export function finalDraft(data){
+  return h`<form data-form="publish"><strong>AI　/　${data.actor.name}</strong>
+    ${area('line',t('主持片段'),640,data.text)}
+    <p>${t('請確認已獲授權且不含私人資料。將以你的名片發布，標示為 AI 角色，群友可回看。')}</p>
+    ${submit(t('發布到本場節目'))}</form>`;
+}
+export function snippets(items){
+  return items.length?h`<small>${t('只列出可用的近期片段。選取後仍可編輯或取消。')}</small>
+    ${items.map((it,i)=>h`<button type="button" class="pick" data-act="excerptChoice" data-id="${i}"><small>${it.title} · ${it.part+1}</small>${it.text}</button>`)}`:
+    h`<p>${t('這裡沒有可用的片段。')}</p>`;
+}
+export function stations(items) {
+  return items.length?items.map((r,i)=>button('station',r.title,'pick',i)):
+    h`<p>${t('這位角色還沒有可供選取的本機電台。')}</p>`;
+}
+export const reasonOptions=()=>[['騷擾',t('騷擾')],['詐騙',t('詐騙')],['不當內容',t('不當內容')],['兒少安全',t('兒少安全')],['其他',t('其他')]];
+export function reporting(e){
+  return h`<form data-form="report">${messageCard(e)}
+    ${select('reason',reasonOptions().map(([id,label],i)=>option(i,label)),t('檢舉原因'))}
+    <small>${t('送出後會交給管理員，附上這則內容作為查核依據。')}</small>
+    ${submit(t('送出檢舉'))}</form>`;
+}
+export function replay(r){
+  const e=r.entries[r.index];
+  return h`<div class="passage" id="currentLine" aria-live="polite">${messageCard(e)}
+    <small>${stamp(e.at)} · ${r.index+1} / ${r.entries.length}</small></div>
+    <div class="row">
+      ${r.index>0&&button('previous',t('上一段'))}
+      ${button('rolling',r.rolling?t('暫停'):r.index===r.entries.length-1?t('從頭播放'):t('播放'),'primary')}
+      ${r.index<r.entries.length-1&&button('advance',t('下一段'))}
+      ${button('replaySound',r.sound?t('關閉配樂'):t('開啟配樂'))}
+    </div><small>${t('依照發言順序回看，略去空白時間。配樂需自行開啟。')}</small>`;
+}

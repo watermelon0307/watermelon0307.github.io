@@ -498,7 +498,12 @@
       var last = C.msgs.length ? C.msgs[C.msgs.length - 1].id : 0;
       scope(C).catch(()=>{});
       status(C); C.statusTimer=setInterval(()=>status(C),30000);
-      if (top().v === 'chat') { render(); }
+      if (top().v === 'chat' && C.dom?.list.isConnected) {
+        // The message and room requests can finish after the user starts
+        // typing or opens "+". Keep the live input, focus and panel intact.
+        paintHead(); paintReply(C); paintList(true); grow();
+        if (C.panel === 'plus') setPanel('plus', true);
+      }
       markRead();
       C.watcher = L.watchRoom(id, { after: Math.max(last, 0), rev: r[0].rev, first: 1500, onMessages: function (list) { onIncoming(list, true); }, onTyping:()=>status(C), onRev:()=>syncChanges(C).catch(fail), cleared:r[1].cleared, onClear:upto=>{
         if (S.chat!==C) return;
@@ -795,13 +800,18 @@
   var EMO = '😀 😄 😆 🤣 😊 😉 😍 🥰 😘 😋 😎 🤔 😳 🥺 😭 😤 😡 😴 🤗 🙄 😅 😇 🤤 😱 👍 👏 🙏 💪 👌 ✌️ 🤝 👀 ❤️ 💔 ✨ 🔥 🎉 🌙 ☕ 🍀'.split(' ');
   var BIG = [['u1f44b', '嗨'], ['u1f602', '笑哭'], ['u1f97a', '拜託'], ['u1f62d', '大哭'], ['u1f621', '生氣'], ['u1f634', '想睡'], ['u1f60e', '酷'], ['u1f917', '抱抱'], ['u2764-fe0f', '愛心'], ['u1f44d', '讚'], ['u1f389', '恭喜'], ['u1f319', '晚安']];
   var stkLib = null;
-  function setPanel(p) {
+  function setPanel(p, refresh) {
     var C = S.chat; if (!C || !C.dom) return;
-    if (C.panel === p) p = '';
+    if (!refresh && C.panel === p) p = '';
     C.panel = p; var box = clear(C.dom.panel); box.hidden = !p;
     Array.prototype.forEach.call(C.dom.comp.querySelectorAll('[data-p]'), function (b) { b.setAttribute('aria-expanded', b.getAttribute('data-p') === p ? 'true' : 'false'); });
     if (p === 'plus') {
+      if (!C.info) {
+        add(box, el('p.lk-loading', { role:'status', text:'讀取訊息…' }));
+        return;
+      }
       const tools=[['photo','圖片','pick-img'],['mic','錄音','record'],['files','檔案','files'],['spark','邀請 AI','guest-new']];
+      if (C.info?.kind==='group' && W?.go) tools.push(['music','群組電台','group-fm']);
       if (C.info?.peer?.friend) tools.push(['grid','好友聯機'],['draw','一起畫畫'],['study','一起學習'],['music','一起聽歌'],['play','一起看片',null,'video']);
       if (C.info?.peer?.friend && !L.protectedMode()) tools.push(['phone','語音通話','call-voice'],['camera','視訊通話','call-video']);
       tools.push(['play','文字朗讀','voice-new'], ['packet','紅包','packet-new'],['transfer','轉帳','transfer-new']);
@@ -1555,6 +1565,15 @@
   const together=window.WarmthTogether({L,S,el,add,action,openSheet,closeSheet,fail,toast,setPanel,memName,onIncoming,media});
   var ACT = {
     'create-activity':b=>together.create(b.dataset.type).catch(fail),
+    'group-fm': b=>{
+      const C=S.chat;
+      if (!C||C.info?.kind!=='group'||!W?.go) return;
+      // A short, viewer-bound filter. The receiving page does not open,
+      // join, post in, or accept voice for any program automatically.
+      try {sessionStorage.setItem('warmth.air.open',JSON.stringify({room:C.id,at:Date.now(),user:L.session()?.id}));}catch{}
+      setPanel('');
+      W.go('Air.html',b);
+    },
     'call-voice':()=>calls.create(false),
     'call-video':()=>calls.create(true),
     call:b=>calls.view(b.dataset.id).catch(fail),

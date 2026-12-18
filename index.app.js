@@ -39148,8 +39148,8 @@ function im(e) {
 function ub(e, A = true) {
   return e.db.all(`SELECT * FROM todos ${A ? "" : "WHERE done_at IS NULL"} ORDER BY done_at IS NOT NULL, COALESCE(due_at, 9e15), created_at`).map(im);
 }
-function PiA(e, A) {
-  const t = Ze("td_");
+function PiA(e, A, eventKey) {
+  const t = eventKey ? "td_event_"+eventKey : Ze("td_");
   return e.db.run("INSERT INTO todos(id, title, note, due_at, created_by, created_at) VALUES(?,?,?,?,?,?)", t, A.title.slice(0, 120), (A.note ?? "").slice(0, 500), A.dueAt ?? null, A.createdBy ?? "user", e.now().getTime()), e.bus.publish({ type: "refresh", scope: "todos" }), im(e.db.get("SELECT * FROM todos WHERE id = ?", t));
 }
 function ziA(e, A, t) {
@@ -51836,8 +51836,25 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     return c.json($w(A));
   })), i.post("/api/mcp/:id/test", async (c) => c.json(await eRA(A,c.req.param("id"),c.req.raw.signal))), i.get("/api/todos", (c) => c.json({ todos: ub(A), calendarUrl: `/api/calendar.ics?k=${Cq(A)}` })), i.post("/api/todos", async (c) => {
     const E = await c.req.json();
-    if (!E.title?.trim()) return c.json({ error: "寫點什麼吧" }, 400);
+    if (typeof E?.title!=="string" || !E.title.trim()) return c.json({ error: "寫點什麼吧" }, 400);
     const d = E.due ? new Date(E.due).getTime() : null;
+    // One explicit calendar copy per source. The opaque key is scoped by
+    // the current SQLite save. Never overwrite a reminder the user edited.
+    if (E.eventKey!==undefined) {
+      if (typeof E.eventKey!=="string" || !/^[0-9a-f]{32}$/.test(E.eventKey) ||
+          E.title.trim().length>120 || !Number.isFinite(d) || E.note!==undefined)
+        return c.json({error:"invalid_event"},400);
+      const old=A.db.get("SELECT * FROM todos WHERE id=?","td_event_"+E.eventKey);
+      if (old) {
+        const item=im(old);
+        if (item.createdBy!=="user" || item.title!==E.title.trim() || item.dueAt!==d || item.note)
+          return c.json({error:"event_changed"},409);
+        return c.json({...item,duplicate:true});
+      }
+      const item=PiA(A,{title:E.title.trim(),dueAt:d},E.eventKey);
+      ywCalendarChanged(A);
+      return c.json(item);
+    }
     return c.json(PiA(A, { title: E.title.trim(), note: E.note, dueAt: Number.isFinite(d) ? d : null }));
   }), i.put("/api/todos/:id", async (c) => {
     const E = await c.req.json(), d = ziA(A, c.req.param("id"), { title: E.title, note: E.note, done: E.done, dueAt: E.due === void 0 ? void 0 : E.due ? new Date(E.due).getTime() : null });
