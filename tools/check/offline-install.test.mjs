@@ -17,6 +17,9 @@ const workspace='os/Workspace.html',angel='os/Angel.html';
 const stage='os/Stage.html',theater='os/Theater.html',avatar='os/Avatar.html',viewer='os/avatar-stage.html';
 const render2D=['vendor/live2d/live2dcubismcore.min.js','vendor/live2d/pixi.min.js','vendor/live2d/cubism4.min.js'];
 const render3D=['vendor/three-vrm/three-vrm.bundle.min.js'];
+const air='os/Air.html', sharedAudio='os/shared/voice.mjs';
+const radioFiles=[air,'os/air/app.mjs','os/air/styles.css','os/air/dusk.svg','os/air/music.mjs','os/air/program.mjs',
+  'os/air/session.mjs','os/air/strings.mjs','os/air/views.mjs','os/shared/markup.mjs','os/shared/uuid.mjs',sharedAudio,'os/stage/cast.mjs'];
 const table='os/Table.html',trpg='os/TrpgClub.html',documents='os/Files.html';
 const music='os/OST.html';
 const audioFiles=[music,'os/ost-page.js','os/ost-page.css','os/skin/OST.css'];
@@ -45,6 +48,7 @@ const retained={
   angel:[angel],'angel-outage':[angel],'club-outage':[angel],'people-outage':[angel],
   stage:[stage],theater:[theater],avatar:[avatar],viewer:[viewer],'studio-both':[stage,avatar,viewer,theater],
   'stage-outage':[theater],'wardrobe-outage':[stage],'stage-core-outage':[],'viewer-outage':[viewer],
+  air:[air],'air-with-table':[air,table,stage],'air-outage':[air],'air-voice-outage':[trpg],'air-cast-outage':[air],
   table:[table],trpg:[trpg],documents:[documents],both:[trpg,table,workspace,documents],
   'table-outage':[trpg],'shared-outage':[table],'documents-outage':[workspace],'files-core-outage':[],
   workspace:[workspace],'workspace-shell':[workspace],'workspace-outage':[workspace],
@@ -63,6 +67,7 @@ const retained={
 const outage={
   'stage-outage':'os/stage/app.mjs','wardrobe-outage':'os/wardrobe.js','stage-core-outage':'yw-stage.js',
   'viewer-outage':'os/avatar-stage.js?v=20261218a',
+  'air-outage':'os/air/music.mjs','air-voice-outage':sharedAudio,'air-cast-outage':'os/stage/cast.mjs',
   'table-outage':'os/table/workshop.mjs','shared-outage':'os/shared/markup.mjs',
   'documents-outage':'os/files.mjs','files-core-outage':'yw-files.js',
   'people-outage':'os/angel/an-people.js?v=20261217contacts1',
@@ -85,7 +90,7 @@ const outage={
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js','subscription-outage':'yowen-supabase.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js','ocr-outage':'os/ocr.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['stage','theater','avatar','viewer','studio-both','table','trpg','documents','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -260,7 +265,7 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     assert.equal(new Set(SHELL_LIST).size,SHELL_LIST.length);
     const listed=new Set(SHELL_LIST);
     const {APP_REOPEN,ALBUM_BUNDLE,WARM_LIST}=t.required;
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel,table,trpg,documents,stage,theater,avatar,viewer].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel,air,table,trpg,documents,stage,theater,avatar,viewer].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
     for(const path of Object.values(dynamic).flat()) {
@@ -273,7 +278,8 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
       assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'optional '+path);
     }
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===shortcuts)),shortcutFiles);
-    for(const path of [...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs']) {
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===air)),radioFiles);
+    for(const path of [...radioFiles,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs']) {
       assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'only after use '+path);
       assert.ok(listed.has(scope+path),path);
     }
@@ -288,7 +294,7 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
       const app=APP_REOPEN.find(b=>b[0]===entry);
       const files=[...dedicated,documents,'os/files.mjs','os/files.css','os/shared/markup.mjs','os/shared/uuid.mjs'];
       if(entry===table||entry===trpg) files.push(trpg,table,'os/trpg-modules.js','os/table/story.mjs',
-        'os/table/styles.css','os/table/workshop.mjs','os/table/strings.mjs','os/table/voice.mjs');
+        'os/table/styles.css','os/table/workshop.mjs','os/table/strings.mjs','os/table/voice.mjs',sharedAudio);
       for(const path of files) {
         assert.ok(app.includes(path),entry+' needs '+path);
         assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'should be on-demand '+path);

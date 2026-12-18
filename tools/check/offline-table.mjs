@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 const only='離線港口',saved='離線手記';
 const files=['os/TrpgClub.html','os/trpg.js','os/trpg-rules.js','os/trpg-modules.js',
-  'os/trpg-gm.js','os/trpg-scenes.js','os/trpg.css','os/Table.html',
+  'os/trpg-gm.js','os/trpg-scenes.js','os/trpg.css','os/Table.html','os/shared/voice.mjs',
   ...['app.mjs','portable.mjs','workshop.mjs','story.mjs','ui.mjs','performer.mjs','voice.mjs','session.mjs',
     'views.mjs','strings.mjs','styles.css','observatory.svg'].map(x=>'os/table/'+x)];
 const docs=['yw-files.js','os/Files.html','os/files.css','os/files.mjs','os/shared/markup.mjs','os/shared/uuid.mjs'];
