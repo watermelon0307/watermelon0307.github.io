@@ -20,6 +20,7 @@ const textError=e=>(lang().startsWith('zh') && /^LINK_TABLE_/.test(e?.code) && e
   AUTH:t('帳號已切換或登入失效，請重新開啟。'),
   PENDING:t('上一次操作尚未確認，請先重試。'),
   MIC:t('無法取得麥克風，請檢查裝置與權限。'),
+  LINK_CALL_PROTECTED:t('帳號保護已限制即時通話。'),
   VOICE_UNAVAILABLE:t('此環境無法使用語音，請使用支援 WebRTC 的安全連線。'),
   AI_OFF:t('請先在餘溫設定可使用的 AI 模型。'),
   AI_GONE:t('角色資料已變動，請重新選角。'),
@@ -396,6 +397,7 @@ async function perform() {
   }
 }
 async function showVoice() {
+  if (s.L.protectedMode()) throw fault('LINK_CALL_PROTECTED');
   if (!voice) {
     const {VoiceRoom}=await import('./voice.mjs');
     s.check();

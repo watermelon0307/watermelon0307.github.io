@@ -374,6 +374,7 @@ AI 演出需全員授權，仍可手動調查或交棒。|AI 演出需全员授�
 已停止重試，請先核對戰役紀錄。|已停止重试，请先核对战役纪录。|再試行を停止しました。先に卓の記録を確認してください。|재시도를 중지했습니다. 먼저 기록을 확인하세요.|Retry cleared. Check your campaign log first.
 網路已中斷，私人資料已關閉。|网络已中断，私人资料已关闭。|オフラインです。個人情報の表示を閉じました。|오프라인입니다. 비공개 정보 화면을 닫았습니다.|Offline. Private views have closed.
 存入書庫後會隨已開啟的雲端存檔備份|存入书库后会随已开启的云端存档备份|書庫に保存後、クラウドセーブが有効ならバックアップされます|서재에 저장하면 켜져 있는 클라우드 저장 기능으로 백업됩니다|Saved library entries are included in cloud saves if enabled
+帳號保護已限制即時通話。|账号保护已限制即时通话。|アカウント保護により通話が制限されています。|계정 보호로 실시간 통화가 제한됩니다.|Live calls are restricted by account protection.
 `.trim().split('\n');
 const dict=new Map(rows.map(row=>{const fields=row.split('|');return [fields[0],fields];}));
 export const lang=()=>globalThis.WarmthI18n?.lang()||'zh-Hant';

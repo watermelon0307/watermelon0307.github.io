@@ -204,10 +204,12 @@ test('canceling a microphone request frees the caller and stops a late stream be
     t.after(()=>{if(previous)Object.defineProperty(globalThis,name,previous);else delete globalThis[name];});
     Object.defineProperty(globalThis,name,{value,configurable:true});
   }
-  const session={game:{game:'test'},alive:true,enabled:true,check(){},call(){assert.fail('canceled before join');}};
+  const session={game:{game:'test'},alive:true,enabled:true,check(){},L:{protectedMode:()=>false,rpc:async()=>({protected:false})},call(){assert.fail('canceled before join');}};
   const room=new VoiceRoom(session,null,update);
   const ready=room.enter();
   assert.equal(room.call.pending,true);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(typeof grant,'function');
   room.leave();
   await ready;
   grant({getTracks:()=>[{stop(){stopped++;}}]});

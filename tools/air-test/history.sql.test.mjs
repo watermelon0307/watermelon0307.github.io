@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import {onAir,uuid} from './db.mjs';
+import {roundup} from '../../os/air/program.mjs';
+
+await onAir(async({room,host,group:[a,b,c],query,id,control,act,state,create,upgrade})=>{
+  const list=async (who=host,before=null)=>(await who.call('air_list',room,before)).shows;
+  const shows=await Promise.all(Array.from({length:5},(_,i)=>create(host,'新節目'+i)));
+  await assert.rejects(create(host),/LINK_AIR_LIMIT/);
+  const planned=await list(b);
+  assert.equal(planned.length,6);
+  assert.deepEqual(await list(b,planned[3].number),planned.slice(4));
+  await query("update warmth_air_private.shows set due=now()-interval '25 hours' where id=$1",[shows[0].id]);
+  const expired=(await list()).find(x=>x.id===shows[0].id);
+  assert.equal(expired.phase,'cancelled');
+  await assert.rejects(host.call('air_action',expired.id,uuid(),'open',{},1),/LINK_AIR_PHASE/);
+  await create(host);
+  await control('open');
+  await Promise.all([a,b,c].map(async p=>{
+    for(let i=0;i<24;i++)await act(p,'chat',{text:p.pid.slice(0,8)+' #'+i});
+  }));
+  const page=await state(a);
+  assert.equal(page.feed.length,60);
+  assert.equal(page.more,true);
+  const fetch=async (key,before)=>state(a,key,before);
+  const older=await fetch(null,page.feed[0].seq);
+  assert.equal(older.more,false);
+  assert.equal(older.cursor,page.cursor);
+  assert.equal((await fetch(page.cursor,null)).same,true);
+  const pack=(show,read=fetch)=>roundup({show,call:(_,q)=>read(q.p_known,q.p_before)},show,()=>true,()=>{});
+  await control('end');
+  const done=await state(a);
+  assert.equal(done.phase,'ended');
+  const entries=(await pack(done)).entries;
+  assert.deepEqual(entries.filter(e=>e.kind==='chat').map(e=>e.seq),Array.from({length:72},(_,i)=>3+i));
+  const first=entries.find(e=>e.author===a.pid&&e.kind==='chat');
+  await act(a,'erase',{seq:first.seq});
+  await assert.rejects(pack(done),/POSITION/);
+  assert.equal((await query('select words,hidden from warmth_air_private.entries where show_id=$1 and seq=$2',[id,first.seq]))[0].words,'');
+  const changed=await state(a);
+  assert.ok(!(await pack(changed)).entries.some(e=>e.seq===first.seq));
+  const before=await state(b);
+  await assert.rejects(pack(changed,async (key,n)=>{
+    if (key)await a.call('block',b.pid); // between the last page and the save check
+    return fetch(key,n);
+  }),/POSITION/);
+  const bNow=await state(b,before.cursor);
+  assert.notEqual(bNow.cursor,before.cursor);
+  assert.notEqual(bNow.scope,before.scope);
+  assert.equal(bNow.more,false);
+  assert.ok(!bNow.feed.some(e=>e.author===a.pid));
+  assert.ok(!(await fetch(changed.cursor,null)).feed.some(e=>e.author===b.pid));
+  await upgrade();
+  assert.deepEqual((await state(b)).feed,bNow.feed);
+  console.log('✓ Six planned broadcasts, paging, expiry, 72 overlapping writes, erasure, blocked during replay, safe migration');
+});
+await onAir(async({host,id,group:[a],query,create,login})=>{
+  const {id:alt}=await create(host,'隔壁頻道');
+  const second=await login('host');
+  const starts=[id,alt].map(show=>[show,uuid(),'open',{},1]);
+  const results=await Promise.allSettled(starts.map((args,i)=>[host,second][i].call('air_action',...args)));
+  const winner=results.findIndex(r=>r.status==='fulfilled');
+  assert.notEqual(winner,-1);
+  const loser=1-winner;
+  assert.match(results[loser].reason.message,/LINK_AIR_BUSY/);
+  const live=starts[winner][0];
+  const open=await host.call('air_state',live);
+  const again=await second.call('air_action',...starts[winner]);
+  assert.equal(again.duplicate,true);
+  assert.equal((await host.call('air_state',live)).edition,open.edition);
+  await query("update warmth_air_private.shows set started=now()-interval '181 minutes' where id=$1",[live]);
+  const settled=await host.call('air_state',live,open.cursor);
+  assert.equal(settled.phase,'ended');
+  assert.ok(Date.parse(settled.ended)-Date.parse(settled.started)===10800000);
+  await assert.rejects(a.call('air_action',live,uuid(),'chat',{text:'expired'},null),/LINK_AIR_PHASE/);
+  await second.call('air_action',...starts[loser]);
+  assert.equal((await a.call('air_state',starts[loser][0])).phase,'live');
+  console.log('✓ Simultaneous starts on separate devices, idempotent winner, real three hour cutoff, next show');
+});
