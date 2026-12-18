@@ -3,7 +3,7 @@ import {withAngel} from '../check/angel-fixture.mjs';
 import assert from 'node:assert/strict';
 const wk=process.env.CHECK_WEBKIT==='1';
 const tap=el=>wk?el.tap():el.click();
-const ids=['developer','quill','festival','isles','voyage','play'];
+const ids=['knowledge','developer','quill','festival','isles','voyage','play'];
 await withAngel(async (page,base)=>{
   page.setDefaultTimeout(13500);
   const frame=async name=>(await page.locator('.wos-win.top.ready[data-page="'+name+'"] iframe').elementHandle()).contentFrame();
@@ -43,6 +43,13 @@ await withAngel(async (page,base)=>{
     await tap(btn('get',id));
     await btn('open',id).waitFor();
   }
+  await tap(btn('open','knowledge'));
+  const notebook=await frame('Knowledge');
+  await notebook.locator('[data-act=new]').waitFor();
+  const policy=await (await notebook.frameElement()).getAttribute('allow');
+  for(const p of ['camera','microphone','display-capture','geolocation','payment'])assert.ok(policy.includes(p+" 'none'"));
+  await home();
+  m=await market();
   await tap(btn('open','isles'));
   const map=await frame('Isles');
   await map.locator('#isles[aria-busy=false] [data-act="solo"]').waitFor();
@@ -69,6 +76,12 @@ await withAngel(async (page,base)=>{
   await tap(voyage.locator('[data-act=app][data-id=Isles]'));
   const second=await frame('Isles');
   await second.locator('[data-act=solo]').waitFor();
+  await home();
+  await page.evaluate(()=>WarmthOS.nav('Workspace.html',{}));
+  const work=await frame('Workspace');
+  await tap(work.locator('[data-go="Knowledge.html"]').first());
+  const again=await frame('Knowledge');
+  await again.locator('[data-act=new]').waitFor();
   await home();
   m=await market();
   await tap(btn('del','isles'));await btn('get','isles').waitFor();

@@ -1,0 +1,61 @@
+// Optional test adapter only. The browser can send requests only to the
+// loopback fixture or this intercepted origin. Tokens come from a local
+// GGUF model; neither the model nor any user credentials ship with WARMTH.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {pathToFileURL} from 'node:url';
+const origin='https://knowledge.inference.invalid',modelName='local-knowledge';
+export async function withInference(run){
+  const modelPath=process.env.KNOWLEDGE_MODEL_FILE;
+  assert.ok(modelPath,'Provide a local instruct GGUF via KNOWLEDGE_MODEL_FILE');
+  const mod=pathToFileURL(createRequire(import.meta.url).resolve('node-llama-cpp'));
+  const {getLlama,LlamaChatSession,LlamaLogLevel}=await import(mod);
+  const llama=await getLlama({gpu:false,build:'never',progressLogs:false,logLevel:LlamaLogLevel.error});
+  const requests=[],answers=[],errors=[];
+  const model=await llama.loadModel({modelPath});
+  const cors={'access-control-allow-origin':'*','access-control-allow-methods':'*','access-control-allow-headers':'*'};
+  let gate=null;
+  async function intercept(page){
+    await page.route(origin+'/**',async route=>{
+      try{
+        const req=route.request();
+        if(req.method()==='OPTIONS')return await route.fulfill({status:204,headers:cors});
+        if(req.url().endsWith('/models'))return await route.fulfill({status:200,headers:cors,json:{object:'list',data:[{id:modelName}]}});
+        if(!req.url().endsWith('/chat/completions'))return await route.fulfill({status:404,headers:cors});
+        const body=req.postDataJSON();
+        requests.push(body);
+        assert.equal(body.model,modelName);
+        const system=body.messages.filter(x=>x.role==='system').map(x=>x.content).join('\n');
+        const user=body.messages.filter(x=>x.role==='user').map(x=>x.content).join('\n');
+        assert.ok(user&&system);
+        if(gate){
+          await gate();
+          return await route.abort().catch(()=>{});
+        }
+        const ctx=await model.createContext({contextSize:4096,threads:2,batchSize:128});
+        let text;
+        try{
+          const chat=new LlamaChatSession({contextSequence:ctx.getSequence(),systemPrompt:system});
+          text=await chat.prompt(user,{temperature:0,maxTokens:120});
+        }finally{await ctx.dispose();}
+        answers.push(text);
+        const chunk=(delta,finish_reason=null)=>'data: '+JSON.stringify({id:'local',object:'chat.completion.chunk',
+          model:modelName,choices:[{index:0,delta,finish_reason}]})+'\n\n';
+        if(body.stream)return await route.fulfill({status:200,headers:{...cors,'content-type':'text/event-stream'},
+          body:chunk({content:text})+chunk({},'stop')+'data: [DONE]\n\n'});
+        await route.fulfill({status:200,headers:cors,json:{model:modelName,choices:[
+          {message:{role:'assistant',content:text},finish_reason:'stop'}]}});
+      }catch(e){errors.push(e.message);await route.abort().catch(()=>{});}
+    });
+  }
+  const connect=page=>page.evaluate(async({origin,modelName})=>{
+    delete YWVecMemApp.llm.get; // Restore the real provider selector hidden by the offline fixture.
+    await api('providers',{kind:'openai',name:'Local Lab',baseUrl:origin+'/v1',model:modelName,apiKey:'local-only',makeDefault:true});
+    const info=await api('ai/design');
+    if(info?.route?.mode!=='own'||info.route.provider!=='Local Lab')throw Error('local route unavailable');
+  },{origin,modelName});
+  try{
+    await run({requests,answers,intercept,connect,block:fn=>{gate=fn;}});
+    assert.deepEqual(errors,[]);
+  }finally{await llama.dispose();}
+}

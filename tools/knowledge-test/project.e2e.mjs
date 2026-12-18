@@ -1,0 +1,75 @@
+import {withAngel} from '../check/angel-fixture.mjs';
+import {screen,wk} from './screen.mjs';
+import assert from 'node:assert/strict';
+
+await withAngel(async page=>{
+  const {q,btn,tap,call,idle,act,put,send,cancel,shot,nav,create,write,search,report}=screen(page);
+  try{
+    await nav();
+    await shot('library');
+    const title='收集日光 · 場景設計';
+    const id=await create(title);
+    const read=()=>call({op:'view',id});
+    await write('港口的早晨','看一看清晨的日光。記得帶底片相機。','取景，日光');
+    await write('清晨的色溫','日光照進玻璃窗，像一封還沒打開的信。','取景,試拍');
+    const [a,b]=(await read()).doc.cards;
+    assert.equal(a.slot,49);
+    await act('read',b.id);
+    await put('label','取景參考');
+    await send('connect');
+    await q('#sheet [data-act=unlink]').waitFor();
+    await shot('read');
+    await cancel();
+    assert.equal(await q('.edge').count(),1);
+    await tap(q('[data-zoom=center]'));
+    await tap(q('[data-zoom=out]'));
+    await shot('graph');
+    await btn('read',a.id).press('Shift+ArrowDown');await idle();
+    assert.equal((await read()).doc.cards[0].slot,60);
+    await tap(q('[data-zoom=center]'));
+    if(!wk){
+      const drag=btn('move',a.id),box=await drag.boundingBox();
+      await page.mouse.move(box.x+15,box.y+15);await page.mouse.down();
+      await page.mouse.move(box.x+15,box.y-120,{steps:12});await page.mouse.up();
+      await idle();
+      assert.equal((await read()).doc.cards[0].slot,49);
+    }
+    await act('move',a.id);
+    await q('#sheet [name=x]').selectOption({value:'7'});await q('#sheet [name=y]').selectOption({value:'3'});
+    await send('move');
+    assert.equal((await read()).doc.cards[0].slot,40);
+    await act('tab','cards');
+    await act('phase',a.id);
+    await q('#phase').selectOption('1');
+    assert.equal(await q('.open').count(),1);
+    await q('#tag').selectOption('試拍');
+    assert.equal(await q('.open').count(),0);
+    await q('#phase').selectOption('-1');
+    assert.equal(await q('.open').count(),1);
+    await act('read',b.id);
+    await act('edit',b.id);
+    await put('text','清晨的日光。<&> <img src="x" onerror="window.unwanted=1">');
+    await send('card');
+    await shot('cards');
+    await act('read',b.id);
+    assert.ok((await q('#sheet pre').textContent()).includes('<img'));
+    assert.equal(await q('#sheet pre img').count(),0);
+    await cancel();
+    await search('清晨的日光');
+    assert.equal(await q('.check input').count(),2);
+    await shot('search');
+    await tap(q('[name=select]').first());
+    await act('review');
+    assert.ok(await q('#message.error').isVisible());
+    assert.equal(await page.evaluate(()=>sim.calls),0);
+    await act('tab','graph');
+    await act('read',b.id);
+    await act('remove',b.id);
+    await act('delete',b.id);
+    assert.deepEqual((await read()).doc.links,[]);
+    await act('back');await act('open',id);
+    assert.equal(await q('.node').count(),1);
+    assert.equal(await q('.node bdi').textContent(),a.title);
+    console.log('Board persisted through reopen. Edit, tags, progress, link, remove, zoom, move, source search and no implicit inference passed.',wk?'touch':'mouse');
+  }catch(e){await report(e);}
+},{width:390,height:844});
