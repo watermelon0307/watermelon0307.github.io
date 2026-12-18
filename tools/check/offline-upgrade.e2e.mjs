@@ -169,6 +169,7 @@ const stage=process.env.OFFLINE_STAGE==='1'?await import('./offline-stage.mjs'):
 const developer=process.env.OFFLINE_SDK==='1'?await import('./offline-developer.mjs'):null;
 const quill=process.env.OFFLINE_QUILL==='1'?await import('./offline-quill.mjs'):null;
 const festival=process.env.OFFLINE_FESTIVAL==='1'?await import('./offline-festival.mjs'):null;
+const casebook=process.env.OFFLINE_CASEBOOK==='1'?await import('./offline-casebook.mjs'):null;
 const knowledge=process.env.OFFLINE_KNOWLEDGE==='1'?await import('./offline-knowledge.mjs'):null;
 const isles=process.env.OFFLINE_ISLES==='1'?await import('./offline-isles.mjs'):null;
 const voyage=process.env.OFFLINE_VOYAGE==='1'?await import('./offline-voyage.mjs'):null;
@@ -284,6 +285,10 @@ async function checkChat(expected) {
     if(festival&&expected===build){
       report.festival=await festival.verify(page,build,()=>boot(build));
       pass('展演離線重開劇本送審預覽，不含私人設定，不會投稿或保留觀眾資料');
+    }
+    if(casebook&&expected===build){
+      report.casebook=await casebook.verify(page,build,()=>boot(build));
+      pass('霧港調查社換版後離線開啟案件簡介和規則，不建立房間或送出邀請');
     }
     if(knowledge&&expected===build){
       report.knowledge=await knowledge.verify(page,build,()=>boot(build));
@@ -600,6 +605,7 @@ try {
   if (widgets) report.originalWidgets=await widgets.prepare(page,old);
   if (artworks) report.originalTheme=await artworks.prepare(page,old);
   if (stage) report.originalActor=await stage.prepare(page,old);
+  if (casebook) await casebook.prepare(page,old);
   if (knowledge) await knowledge.prepare(page,old);
   if (voyage) await voyage.prepare(page,old);
   // Check TABLE's cold cache before visiting PLAY or Isles. Both legitimately
@@ -677,6 +683,19 @@ try {
     finally {offline=false;await context.setOffline(false);}
     await page.goto(base+'/check.html');
     pass('展演程式更新中斷時，仍可離線核對上一版劇本');
+  }
+  if(casebook){
+    drop='os/casebook/guide.mjs';
+    const state=await update();
+    assert.equal(state,'redundant','推理提示缺件，保留前一版');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await casebook.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass('推理程式升級中斷，離線仍可開啟舊版三個案件');
   }
   if(knowledge){
     drop='os/knowledge/search.mjs';

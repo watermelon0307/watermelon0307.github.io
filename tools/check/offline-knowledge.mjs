@@ -6,7 +6,7 @@ import {screen} from '../knowledge-test/screen.mjs';
 
 const assets=['os/Knowledge.html',...['app.mjs','art.mjs','core.mjs','document.mjs','graph.mjs',
   'search.mjs','sources.mjs','strings.mjs','styles.css','views.mjs'].map(n=>'os/knowledge/'+n)];
-const shared=['os/shared/markup.mjs','os/shared/uuid.mjs'];
+const shared=['os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/private-model.mjs'];
 let id;
 async function visit(page){
   await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
