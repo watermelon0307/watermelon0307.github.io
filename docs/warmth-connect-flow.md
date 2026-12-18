@@ -2,6 +2,8 @@
 
 萬物互聯負責連線、工具、資源和授權。Flow Studio 把取得的能力編排成有版本的工作流。兩者沿用 WARMTH OS 的帳號、角色和桌面入口。原有 MCP 頁面、舊流程和對話資料保留。
 
+在 [WARMTH Agent 任務中心](https://watermelon0307.github.io/os/Flow.html#tasks) 可核准步驟、管理分工並下載用量紀錄。需要戰役資料時從餘溫內開啟「設定 → 這台裝置與資料 → WARMTH Agent」。詳見[操作範例](warmth-v1.5.37-release.md)及[資料邊界](universe/agent.md)。
+
 ## 第一次使用
 
 在儲存庫根目錄執行 `python3 -m http.server 3000 --bind 127.0.0.1`。在瀏覽器開啟 [WARMTH OS](http://localhost:3000/) 以使用原生應用，或直接到 [Flow Studio](http://localhost:3000/os/Flow.html) 編輯流程。請勿從 `file://` 雙擊 HTML，瀏覽器會阻擋模組與部分儲存功能。
