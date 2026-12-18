@@ -5,7 +5,7 @@
  *   AI 主持：每一輪把「模組＋隊伍＋最近紀錄」交給 trpg-gm.js 組成提示詞，走 POST /api/ai/design（使用者自己的 AI 與額度）。
  *   書本模式：不用 AI，照模組的場景、調查點、出口與結局選項走（離線也能玩）。
  *   骰子一律由程式擲（trpg-rules.js），AI 只能要求檢定。
- * 線上功能（招募板、真人組隊、公會）還沒有後端：畫面上老實寫「還沒開放」，不放假的房間、人數或價格。
+ * 線上戰役交給 Table.html。書本與原有 AI 單機團繼續使用當前裝置的存檔。
  * 劇透隔離：書庫、招募只用玩家版資料；主持人版要自己點開並確認；模組真相只進 AI 主持人的系統提示。
  * localStorage（每個身分各一份）：warmth.trpg.settings／cards／saves／mods／cal／stats
  */
@@ -253,11 +253,36 @@
   // ═════════════════════ 資料 ═════════════════════
   var CARDS = (ls('warmth.trpg.cards') || []).map(function (c) { return RU.cleanCard(c); });
   var SAVES = ls('warmth.trpg.saves') || [];
-  var MODS = (ls('warmth.trpg.mods') || []).map(function (m) { var r = MO.clean(m, m.source); return r.mod; }).filter(Boolean);
+  var MODS = [];
+  // The paired TABLE workshop can be on top of this parked frame. Always
+  // re-read before a change and never replace unreadable data with [].
+  function moduleRows() {
+    var raw = localStorage.getItem('warmth.trpg.mods'), rows = raw == null ? [] : JSON.parse(raw);
+    if (!Array.isArray(rows)) throw new Error('模組書庫無法讀取');
+    return rows;
+  }
+  function reloadModules() {
+    try {
+      MODS = moduleRows().map(function (m) { return m && MO.clean(m, m.source).mod; }).filter(Boolean);
+    } catch (e) { /* 保留畫面原有項目 */ }
+  }
+  reloadModules();
   var CAL = ls('warmth.trpg.cal') || [];
   var ST = Object.assign({ sessions: 0, finished: 0, rolls: 0, crits: 0, fumbles: 0, clues: 0, aiTurns: 0, endings: {}, ach: {} }, ls('warmth.trpg.stats') || {});
   function saveCards() { ls('warmth.trpg.cards', CARDS); }
-  function saveMods() { ls('warmth.trpg.mods', MODS); }
+  function saveMods(add, drop) {
+    try {
+      if (W.isCurrentProfile && !W.isCurrentProfile()) throw new Error();
+      var rows = moduleRows();
+      if (add) {
+        if (MO.get(add.id) || rows.some(function (x) { return x && x.id === add.id; })) add.id = uid('im');
+        rows.unshift(add);
+      } else if (drop) rows = rows.filter(function (x) { return !x || x.id !== drop; });
+      if (!ls('warmth.trpg.mods', rows)) throw new Error();
+      reloadModules();
+      return true;
+    } catch (e) { toast('模組書庫無法更新，請檢查儲存空間或重新開啟。'); return false; }
+  }
   function saveCal() { ls('warmth.trpg.cal', CAL); }
   function saveSt() { ls('warmth.trpg.stats', ST); }
   function saveSaves() {
@@ -325,6 +350,7 @@
   var SCREENS = {};
   var PARENT = { module: 'shelf', setup: 'runs', cards: 'me', card: 'cards', calendar: 'me', record: 'me', rules: 'explore', themes: 'explore', dice: 'explore', workshop: 'hall', online: 'explore', end: 'runs' };
   function go(screen, arg, keepTab) {
+    if (screen === 'online') { W.go('Table.html'); return; }
     if (G && screen !== 'game') leaveGame();
     S.screen = screen; S.arg = arg;
     if (!keepTab && TABS.some(function (t) { return t[0] === screen; })) S.tab = screen;
@@ -343,7 +369,7 @@
   SCREENS.hall = function () {
     var h = '<div class="tr-hall"><div>';
     h += '<section class="tr-hero"><span class="tr-hero-glow" aria-hidden="true"></span>' + crest() + '<h1>WARMTH TRPG CLUB</h1><h2>冒險者公會</h2><p>' + esc(greet()) + '</p></section>';
-    var Q = [['setup', '創建跑團', 'plus', ''], ['online', '尋找隊伍', 'users', '準備中'], ['shelf', '模組書庫', 'shelf', ''], ['cards', '角色卡冊', 'card', ''], ['ai', 'AI 專屬團', 'spark', '', 'hi'], ['calendar', '跑團日曆', 'cal', ''], ['workshop', '創作工坊', 'quill', ''], ['record', '冒險履歷', 'trophy', '']];
+    var Q = [['setup', '創建跑團', 'plus', ''], ['online', '好友戰役', 'users', 'TABLE'], ['shelf', '模組書庫', 'shelf', ''], ['cards', '角色卡冊', 'card', ''], ['ai', 'AI 專屬團', 'spark', '', 'hi'], ['calendar', '跑團日曆', 'cal', ''], ['workshop', '創作工坊', 'quill', ''], ['record', '冒險履歷', 'trophy', '']];
     h += '<nav class="tr-quick">' + Q.map(function (q) { return '<button class="tr-qb ' + (q[4] || '') + '" data-q="' + q[0] + '">' + ic(q[2]) + '<span>' + q[1] + '</span>' + (q[3] ? '<small>' + q[3] + '</small>' : '') + '</button>'; }).join('') + '</nav>';
     var live = SAVES.filter(function (s) { return !s.ended; });
     h += '<h3 class="tr-h3">我的冒險<small>Campaigns</small>' + (live.length ? '<button class="tr-more" data-tab="runs">全部</button>' : '') + '</h3>';
@@ -351,7 +377,7 @@
     h += '</div><div class="tr-hall-side">';
     h += '<h3 class="tr-h3">公會招募板<small>Quest board</small></h3><div class="tr-board"><div class="tr-board-h">' + ic('scroll') + '今晚的委託</div><div class="tr-notes">';
     allMods().slice(0, 4).forEach(function (m, i) { h += '<button class="tr-paper" style="--r:' + [-1.6, 1.2, -0.6, 1.8][i % 4] + 'deg" data-mod="' + esc(m.id) + '"><b>' + esc(m.title) + '</b><small>' + m.players[0] + '～' + m.players[1] + ' 人 · ' + m.minutes[0] + '～' + m.minutes[1] + ' 分鐘<br>' + esc((m.genre || []).join('・')) + '</small><span class="tr-stamp">QUEST</span></button>'; });
-    h += '<button class="tr-paper off" style="--r:-1deg" data-q="online"><b>和真人一起跑團</b><small>線上招募、組隊與公會還沒開放。<br>現在可以先和 AI 主持人、AI 隊友開團。</small></button>';
+    h += '<button class="tr-paper" style="--r:-1deg" data-q="online"><b>WARMTH TABLE</b><small>邀好友一起跑團，或編寫自己的故事。<br>主持人台・地圖・線索板</small></button>';
     h += '</div></div>';
     var next = CAL.filter(function (e) { return e.at > Date.now() - 3600000; }).sort(function (a, b) { return a.at - b.at; })[0];
     h += '<h3 class="tr-h3">下一場<small>Next session</small><button class="tr-more" data-q="calendar">日曆</button></h3>';
@@ -369,7 +395,7 @@
   SCREENS.explore = function () {
     var h = top('探索', 'Explore', '', true);
     h += '<div class="tr-cards">';
-    [['rules', 'book', '規則系統', '餘溫規則、通用骰，以及各系統的擲骰工具'], ['dice', 'dice', '擲骰工具', '任何公式：2d6+1、d20、d%、4dF、3d6kh2'], ['workshop', 'wand', '即興冒險', '告訴 AI 想玩什麼，當場寫一份模組'], ['themes', 'palette', '大廳主題', '六種風格，連骰子和環境音一起換'], ['online', 'globe', '尋找隊伍・公會', '線上功能準備中']].forEach(function (x) {
+    [['rules', 'book', '規則系統', '餘溫規則、通用骰，以及各系統的擲骰工具'], ['dice', 'dice', '擲骰工具', '任何公式：2d6+1、d20、d%、4dF、3d6kh2'], ['workshop', 'wand', '即興冒險', '告訴 AI 想玩什麼，當場寫一份模組'], ['themes', 'palette', '大廳主題', '六種風格，連骰子和環境音一起換'], ['online', 'globe', 'WARMTH TABLE', '好友戰役・語音房・模組工坊']].forEach(function (x) {
       h += '<button class="tr-pc" data-go="' + x[0] + '"><span class="tr-av" style="--h:150">' + ic(x[1]) + '</span><span><b>' + x[2] + '</b><small>' + x[3] + '</small></span></button>';
     });
     h += '</div>';
@@ -384,11 +410,6 @@
       h += '<div class="tr-card"><div class="tr-sys"><span class="tr-die-ic">' + esc(x.dice.toUpperCase()) + '</span><div><b>' + esc(x.zh) + ' <span class="tr-tag ' + (x.status === 'play' ? 'ok' : '') + '">' + (x.status === 'play' ? '可以遊玩' : '擲骰工具') + '</span></b><p class="tr-note">' + esc(x.note) + '</p></div></div></div>';
     });
     h += '<p class="tr-note" style="margin-top:12px">第三方規則書（D&D、克蘇魯的呼喚、忍神、神椿市建設中。NARRATIVE 等）的內容沒有收錄，需要確認授權才會正式整合。你可以匯入自己合法取得的劇本，判定照你手上的規則書進行。</p>';
-    page(h);
-  };
-  SCREENS.online = function () {
-    var h = top('尋找隊伍・公會', 'Party finder');
-    h += '<div class="tr-empty">' + ic('globe') + '<b>線上功能準備中</b><br>招募板、真人組隊、語音團、公會和社群都需要伺服器，現在還沒有開放。<br>這裡不會放假的房間或人數。<div class="tr-btns" style="justify-content:center;margin-top:12px"><button class="tr-btn pri" data-q="ai">' + ic('spark') + '先和 AI 開團</button><button class="tr-btn" data-q="calendar">' + ic('cal') + '預約日期</button></div></div>';
     page(h);
   };
   SCREENS.themes = function () {
@@ -479,8 +500,7 @@
     { id: 'party', zh: 'AI 組隊', note: '2～3 位 AI 隊友，各有目標和祕密', ai: 3 },
     { id: 'oc', zh: '自訂 OC 團', note: '用你在餘溫裡的角色當隊友', ai: 3 },
     { id: 'watch', zh: '全 AI 演出', note: 'AI 主持＋AI 隊伍，你在旁邊看', ai: 3 },
-    { id: 'mixed', zh: '混合團', note: '真人＋AI（需要線上）', off: true },
-    { id: 'human', zh: '真人帶團', note: '你當主持人，AI 當玩家（準備中）', off: true }
+    { id: 'table', zh: '好友戰役 ↗', note: '到 WARMTH TABLE 開新團，可加入 AI 隊友' }
   ];
   function modeZh(id) { var m = MODES.filter(function (x) { return x.id === id; })[0]; return m ? m.zh : ''; }
 
@@ -654,7 +674,8 @@
       var raw = GM.parseModule(r && r.text); if (!raw) throw new Error('AI 寫的格式看不懂，再試一次');
       raw.id = 'ai-' + Date.now().toString(36); raw.author = 'AI 即興（' + IMP.genre + '）'; raw.license = '由你的 AI 即興生成，只存在這台裝置上';
       var res = MO.clean(raw, 'ai'); if (!res.ok) throw new Error('模組不完整：' + res.issues.join('、'));
-      MODS.unshift(res.mod); saveMods(); IMP.busy = false; toast('新的模組放上書架了'); go('module', res.mod.id, true);
+      IMP.busy = false;
+      if (!saveMods(res.mod)) { if (S.screen === 'workshop') SCREENS.workshop(); return; } toast('新的模組放上書架了'); go('module', res.mod.id, true);
     }).catch(function (e) { IMP.busy = false; toast(/格式|模組/.test((e && e.message) || '') ? e.message : aiErr(e).msg, 3600); if (S.screen === 'workshop') SCREENS.workshop(); });
   }
 
@@ -686,7 +707,8 @@
     } else {
       var r = MO.clean(o, 'import'); if (!r.ok) { toast('模組不完整：' + r.issues.join('、')); return; }
       if (MO.get(r.mod.id) || MODS.some(function (m) { return m.id === r.mod.id; })) r.mod.id = uid('im');
-      MODS.unshift(r.mod); saveMods(); closeSheet(); toast(r.issues.length ? '已匯入（有些地方需要注意：' + r.issues[0] + '）' : '已匯入模組'); go('module', r.mod.id, true);
+      if (!saveMods(r.mod)) return;
+      closeSheet(); toast(r.issues.length ? '已匯入（有些地方需要注意：' + r.issues[0] + '）' : '已匯入模組'); go('module', r.mod.id, true);
     }
   }
 
@@ -1375,13 +1397,14 @@
     if (d.spoilmod) { S.spoil[d.spoilmod] = true; go('module', d.spoilmod, true); return; }
     if (d.calmod) { S.calMod = d.calmod; go('calendar', null, true); return; }
     if (d.export) { var m = modById(d.export); if (m) download((m.title || 'module') + '.json', JSON.stringify(m, null, 2)); return; }
-    if (d.delmod) { if (!window.confirm('從書架上刪除這個模組？')) return; MODS = MODS.filter(function (x) { return x.id !== d.delmod; }); saveMods(); go('shelf'); return; }
+    if (d.delmod) { if (!window.confirm('從書架上刪除這個模組？')) return; if (saveMods(null, d.delmod)) go('shelf'); return; }
     if (d.resume) { var s = SAVES.filter(function (x) { return x.id === d.resume; })[0]; if (s) loadChars().then(function () { openGame(s, false); }); return; }
     if (d.delsave) { if (!window.confirm('刪除這個冒險存檔？')) return; SAVES = SAVES.filter(function (x) { return x.id !== d.delsave; }); saveSaves(); SCREENS.runs(); return; }
     if (d.viewend) { endScreen(d.viewend); return; }
     if (d.shelf) { SHELF_F = d.shelf; SCREENS.shelf(); return; }
     if (d.theme) { SET.theme = d.theme; saveSet(); SCREENS.themes(); return; }
     if (d.roll) { rollAndLog(d.roll); return; }
+    if (d.mode === 'table') { W.go('Table.html', t); return; }
     if (d.mode && SU) {
       if (d.mode === 'watch' && !aiOk() && AIE.state !== 'unknown') { toast('全 AI 演出需要 AI 主持人。' + AI_MSG[AIE.state], 3600); return; }
       SU.mode = d.mode; if (d.mode === 'watch') { SU.gm = 'ai'; SU.gmPicked = true; } fillAI(); SCREENS.setup(); return;
@@ -1456,7 +1479,11 @@
   aiCheck();
   // 在「AI 設定」改了模型（ai.js 會寫 warmth.ai.rev）、或從別的 App 回來：重新確認一次
   window.addEventListener('storage', function (e) { if (e.key === 'warmth.ai.rev') aiCheck(true); });
-  document.addEventListener('wos:shown', function () { if (!aiOk() && W.live) aiCheck(true); });
+  document.addEventListener('wos:shown', function () {
+    reloadModules();
+    if (S.screen === 'shelf' || S.screen === 'hall') SCREENS[S.screen]();
+    if (!aiOk() && W.live) aiCheck(true);
+  });
   var hsh = (location.hash || '').slice(1);
   if (hsh === 'shelf' || hsh === 'runs' || hsh === 'explore' || hsh === 'me') go(hsh); else go('hall');
   // 一小時內有預約：提醒
