@@ -901,6 +901,9 @@
       clearReceipt();loadReceipt();
     } else if(ev.type==='refresh' && ev.scope==='core:changes')loadReceipt();
   });
+  window.addEventListener('storage',ev=>{
+    if(!ev.key || ev.key.includes('warmth.mem.meta.')){clearReceipt();loadReceipt();}
+  });
   document.addEventListener('warmth:lang',loadReceipt);
   function retirePage() {
     if (retired) return;

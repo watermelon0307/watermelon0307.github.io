@@ -150,6 +150,7 @@
   document.addEventListener('warmth:lang',()=>{translate();invalidate(false);});
   translate();
   if(!W?.live){note.textContent=T('error');feed.setAttribute('aria-busy','false');return;}
+  window.addEventListener('storage',ev=>{if(!ev.key || ev.key.includes('warmth.mem.meta.'))invalidate(true);});
   W.onOwnerChange?.(()=>{retired=true;reset();});
   W.on(ev=>{
     if(ev.type==='refresh' && ev.scope==='core:changes')invalidate(false);

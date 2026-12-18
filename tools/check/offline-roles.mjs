@@ -10,6 +10,7 @@ const files=[
   "os/angel/an-club.js?v=20261217agenda1", "os/angel/an-room.js?v=20261217af", "os/angel/an-fm.js?v=20261217sb2",
   "os/angel/an-space.js?v=20261217vis", "os/angel/an-settings.js?v=20261217world1", "os/angel/an-main.js?v=20261217world1",
   'yw-angel.js','yw-angel-room.js',
+  'yw-events.js','os/Universe.html','os/universe.js','os/universe.css',
   'yw-living-soul.js','yw-taphone.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js',
   'os/LifeFile.html','os/lifefile.css?v=20261218hit1','os/lifefile.js?v=20261217soul','os/skin/LifeFile.css',
   'os/TaPhone.html','os/ta-phone.css','os/ta-phone.js','os/skin/TaPhone.css',
@@ -72,6 +73,17 @@ export async function visit(page,build=null){
     });
     assert.ok(locked,'離線升級後預設仍須先申請查看聯絡人與 App 紀錄');
     assert.equal(await phone.locator('[data-a="directory"]').count(),0);
+  }
+  if (build) {
+    const hub=await enter(page,'Universe.html');
+    const opt=hub.locator('#permissions [data-cmd="agenda"]');
+    await opt.waitFor();
+    assert.equal(await opt.getAttribute('aria-checked'),'false');
+    await opt.click();
+    await hub.locator('#permissions [data-cmd="agenda"][aria-checked="true"]').waitFor();
+    page.once('dialog',dialog=>dialog.accept());
+    await opt.click();
+    await hub.locator('#permissions [data-cmd="agenda"][aria-checked="false"]').waitFor();
   }
   const dream=await enter(page,'Dream.html');
   await dream.waitForFunction(()=>!!window.YWDream?.load && !!document.querySelector('#drview [data-t="new"]'));

@@ -48179,8 +48179,13 @@ function ywCoreAllowed(e,topic,id,ref) {
   if (topic==='agenda.change') return true;
   const ch=zA(e.db,id);
   if (!ch || ch.data.sandbox || ywBlkOn(e,ch)) return false;
-  if (topic==='memory.change') return !!ywMP(e,id).longTerm && !!e.db.get(
-    "SELECT 1 FROM memories WHERE character_id=? AND id=? AND superseded_by IS NULL AND retracted_at IS NULL",id,ref);
+  if (topic==='memory.change') {
+    const prefs=ywMP(e,id);
+    if (!prefs.longTerm || ywMemLocal(id)?.locks?.[ref])return false;
+    const row=e.db.get(`SELECT kind FROM memories WHERE character_id=? AND id=? AND superseded_by IS NULL
+      AND retracted_at IS NULL AND COALESCE(state,'')<>'待你同意' ${e.db.memorySourceFilter}`,id,ref);
+    return !!row && (row.kind!=='preference' || prefs.prefs);
+  }
   if (ywSoulPermission(e,ch)!=='running' || pi(ch) && !QS('schedule',bg(e,ch,true,false).stage,true)) return false;
   if (topic==='life.day') return true;
   if (topic!=='club.visit' && topic!=='world.visit') return false;

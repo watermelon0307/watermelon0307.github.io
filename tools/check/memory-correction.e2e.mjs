@@ -114,12 +114,24 @@ try {
     const previous=app.now, at=previous();
     // A fast edit can happen in the same millisecond as the thread write.
     app.now=()=>at;
+    const enabled=await fetch('/api/core/permissions',{method:'PUT',headers:{'content-type':'application/json'},
+      body:JSON.stringify({source:'memory',on:true,revision:0})});
+    if(!enabled.ok)throw Error('memory event opt-in failed');
     let fixed,duplicate;
     try {
       f.KF(app,'branch',f.before);
       fixed=await f.request('meeting','reader',f.after);
       duplicate=await f.request('meeting','reader','週一 15 時讀書會');
     } finally {app.now=previous;}
+    const view=async()=>(await (await fetch('/api/core/events?source=memory')).json()).items;
+    const log=await view(), item=log[0];
+    if(log.length!==1 || item.actor!=='reader' || item.topic!=='memory.change' ||
+       JSON.stringify(item).includes('讀書會'))throw Error('unexpected memory projection');
+    const key='warmth.mem.meta.reader';
+    localStorage.setItem(key,JSON.stringify({locks:{[fixed.body.id]:true}}));
+    const hidden=await view(), history=await fetch('/api/core/events/'+item.id);
+    localStorage.removeItem(key);
+    if(hidden.length || history.status!==404 || (await view()).length!==1)throw Error('memory lock must filter receipts');
     return {first:fixed.status,replay:duplicate.status,versions:db.get("SELECT COUNT(*) n FROM memories WHERE character_id='reader'").n};
   });
   assert.deepEqual(seed,{first:200,replay:409,versions:2});
