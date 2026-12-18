@@ -25,6 +25,13 @@
 
   // 核心字串表：key → { 各語言 }。zh-Hant 是基準。
   var DICT = {
+    'core.knowledge.info': { 'zh-Hant':"將自己的文字檔和備忘錄連成心智圖，管理專案進度，搜尋原文或選取摘錄問 AI。", 'zh-Hans':"把自己的文本和备忘录连成思维导图，管理进度，搜索原文或选取摘录询问 AI。", ja:"テキストとメモをつないで進行を管理。原文検索や選択した抜粋で AI に質問。", ko:"문서와 메모를 연결하고 진행 상황을 관리하세요. 원문 검색과 선택한 발췌로 AI에게 질문할 수 있어요.", en:"Map text files and memos, track progress, search and ask AI about selected excerpts." },
+    'files.knowledge': { 'zh-Hant':"知識庫", 'zh-Hans':"知识库", ja:"ナレッジ", ko:"지식 보관함", en:"Knowledge" },
+    'files.knowledgeHint': { 'zh-Hant':"專案、心智圖與摘錄搜尋", 'zh-Hans':"项目、思维导图与摘录搜索", ja:"プロジェクト、マップ、抜粋検索", ko:"프로젝트, 마인드맵, 발췌 검색", en:"Projects, mind maps and excerpt search" },
+    'files.knowledgeLink': { 'zh-Hant':"引用至知識庫", 'zh-Hans':"引用到知识库", ja:"ナレッジにリンク", ko:"지식 보관함에 연결", en:"Link to project" },
+    'files.knowledgeOpen': { 'zh-Hant':"開啟專案", 'zh-Hans':"打开项目", ja:"プロジェクトを開く", ko:"프로젝트 열기", en:"Open project" },
+    'files.knowledgeDirty': { 'zh-Hant':"請先儲存文字檔再引用。", 'zh-Hans':"请先保存文本文件再引用。", ja:"先にファイルを保存してください。", ko:"먼저 파일을 저장하세요.", en:"Save the file before linking it." },
+    'files.knowledgeBody': { 'zh-Hant':"專案資料包含卡片和連線。可在知識庫中編輯。", 'zh-Hans':"项目数据包含卡片和连线。可在知识库中编辑。", ja:"カードとリンクはナレッジで編集できます。", ko:"카드와 연결은 지식 보관함에서 편집할 수 있습니다.", en:"Edit project cards and links in Knowledge." },
     'core.isles': { 'zh-Hant':"渡星群島", 'zh-Hans':"渡星群岛", ja:"星渡り諸島", ko:"별나루 군도", en:"Starferry Isles" },
     'core.isles.info': { 'zh-Hant':"在五座島上自由探索、布置風景，獨自旅行或邀請同群夥伴一起點燈。", 'zh-Hans':"在五座岛上自由探索、布置风景，独自旅行或邀请同群伙伴一起点灯。", ja:"五つの島を歩き、景色を飾り、ひとりでもグループでも灯りをともせます。", ko:"다섯 섬을 탐험하고 꾸미며 혼자 또는 그룹 친구와 함께 등불을 켜세요.", en:"Explore and decorate five islands. Light them up alone or with your group." },
     'core.journey': { 'zh-Hant':"旅途手帳", 'zh-Hans':"旅途手帐", ja:"旅の手帳", ko:"여행 수첩", en:"Travel journal" },

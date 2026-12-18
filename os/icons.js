@@ -22,6 +22,8 @@
       market: 'Quill.html', g: 'gForum', k: 'ANGEL Studio 劇本 分鏡 共筆 合作 雙人創作' },
     festival: { n: '公開展演', c: ['#E1A06D', '#722C59'], d: 'M3 5h18v14H3zM4 6q6 4 1 10v3M20 6q-6 4-1 10v3M12 7.5l1.4 3.1 3.1.3-2.3 2.2.7 3.2-2.9-1.7-2.9 1.7.7-3.2-2.3-2.2 3.1-.3Z',
       market: 'Festival.html', g: 'gCycle', k: 'ANGEL Festival 展演 劇場 文化祭 直播' },
+    knowledge: { n: '知識庫', c: ['#A9D8DF', '#3454A1'], d: 'M9 5.5a3 3 0 1 1 -6 0 3 3 0 1 1 6 0ZM21 12a3 3 0 1 1 -6 0 3 3 0 1 1 6 0ZM11 18.5a3 3 0 1 1 -6 0 3 3 0 1 1 6 0ZM8.6 7l6.8 3.5M10.5 17l5-3.5M6.5 8.5l1 7',
+      market: 'Knowledge.html', g: 'gForum', k: '知識庫 心智圖 筆記 搜尋 專案 Knowledge' },
     isles: { n: '渡星群島', c: ['#93D1C4', '#1B6171'], d: 'M12 3v12H3l9-12Zm3 4v8h6l-6-8ZM3 18h18l-3 3H6l-3-3Z',
       market: 'Isles.html', g: 'gForum', k: 'WARMTH WORLD Islands Isles 地圖 私人島嶼 展場 3D VR' },
     voyage: { n: '旅途手帳', c: ['#A8E1DC', '#3B789B'], d: 'M7 4.5H5.5C4.1 4.5 3 5.6 3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2.5 2.5 0 0 0-2.5-2.5H17M8 20V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v16M11 11l1-2 1 2-1 2-1-2Z',
