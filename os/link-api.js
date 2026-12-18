@@ -258,7 +258,7 @@
       }
       if (topic === 'typing') { if (!hidden()) opt.onTyping?.(); return; }
       if (topic === 'activity') return;
-      if (busy) again = true; else plan(55,true);
+      if (busy) again = true; else plan(40,true);
     });
     function plan(ms, earlier) {
       const at = Date.now() + ms;
@@ -289,7 +289,7 @@
         } catch (x) { try { console.warn('[link] 處理新訊息時出錯', x && x.message); } catch (y) { /* 略過 */ } }
         // 前兩次短檢查分別接住新話與快速回覆。舊服務若沒有就緒通知，
         // 維持正常輪詢直到收到真正的更新，避免長時間密集查詢。
-        if (r.more || again) plan(60);
+        if (r.more || again) plan(40);
         else if (joinChecks) { plan(joinChecks === 2 ? 300 : 520); joinChecks--; }
         else plan(live ? 16000 : next());
         again = false;
@@ -429,6 +429,10 @@
     guestSet: A('guest_set', function (id, name, avatar, key) { return { p_room: id, p_name: name, p_avatar: avatar || null, p_key: key || '' }; }),
     guestRemove: A('guest_remove', function (id, owner) { return { p_room: id, p_owner: owner || null }; }),
     // 訊息
+    sendChecked: A('send_checked', function (id, key, body, epoch, origin, trigger, seen, clientId, stamp) {
+      return { p_room: id, p_key: key, p_body: body, p_epoch: epoch, p_origin: origin,
+        p_trigger: trigger, p_seen: seen, p_client_id: clientId, p_stamp: stamp };
+    }),
     sendTurn: A('send_turn', function (id, key, body, epoch, origin, trigger, seen, clientId) {
       return { p_room: id, p_key: key, p_body: body, p_epoch: epoch, p_origin: origin,
         p_trigger: trigger, p_seen: seen, p_client_id: clientId };

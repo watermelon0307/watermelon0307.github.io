@@ -50,10 +50,10 @@ for(const [k,order] of Object.entries({three:'abca',four:'abcd',slow:'abab',fast
   assert.equal(r.calls,4,k+' surplus model');
   assert.deepEqual(r.seen,[11,12,13,14],k+' stale transcript');
 }
-assert.equal(runs.slow.at[0],3160);
-assert.equal(runs.fast.at[0],160);
+assert.equal(runs.slow.at[0],3048);
+assert.equal(runs.fast.at[0],48);
 assert.equal(runs.named.calls,1);
-assert.equal(runs.named.first,160);
+assert.equal(runs.named.first,48);
 assert.equal(runs.named.at[0],runs.named.first);
 assert.equal(runs.paced.at[0],runs.paced.first+1800);
 for(const run of [runs.slow,runs.fast])assert.ok(run.at[2]-run.at[0]>=6200);
@@ -67,7 +67,7 @@ for(const [rate,len,modelMs] of [[0,200,0],[0,200,115],[60,20,600],[70,20,700],[
   const text='海風🌊了。'.repeat(40);
   x.local=r=>new Promise(ok=>x.win.setTimeout(()=>ok(response({text:Array.from(text).slice(0,len).join(''),seen:r.body.messageId,epoch:1})),modelMs));
   x.message();
-  const milliseconds=160+Math.max(modelMs,rate?Math.round(len*12000/rate):0);
+  const milliseconds=48+Math.max(modelMs,rate?Math.round(len*12000/rate):0);
   await x.advance(milliseconds-1);
   assert.equal(x.sent.length,0,'early write '+rate);
   await x.advance(1);
@@ -78,7 +78,7 @@ for(const [rate,len,modelMs] of [[0,200,0],[0,200,115],[60,20,600],[70,20,700],[
 {
   const x=await guest({local:true});
   x.local=async r=>response({text:'海風',seen:r.body.messageId,epoch:1});
-  x.message();await x.advance(100);x.message(12);
+  x.message();await x.advance(40);x.message(12);
   await x.advance(160);
   assert.deepEqual(x.notes.map(r=>r.body.messageId),[12]);
   assert.equal(x.sent.length,1);

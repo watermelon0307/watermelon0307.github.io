@@ -133,6 +133,13 @@ try {
         ['bot',[owner,guest],15,'[讀者] 這本裝訂比較牢。'],
         ['unknown',[other],16,'小雪：代另一位說話'],
         ['latest',[host,other],14,'星期六早上有空。'],
+        ['open',[{...host,id:13},other],13,'有本新書。'],
+        ['silent',[host],14,'讀者：可以借。\n> 小江：我也去。'],
+        ['impersonate',[host],14,'讀者：小江：冒名發言'],
+        ['hidden',[host],14,'小\u200b江：帶我去。'],
+        ['wrongHonorific',[host],14,'好的，主人，書放在櫃檯了。'],
+        ['rightHonorific',[owner],12,'主人，書放在櫃檯了。'],
+        ['everyBot',[host,{...guest,text:'我也去。',id:17}],17,'我選新詩。',14],
         ['interruption',[host,{...guest,text:'我先去看看封面。',id:17}],17,'能借到星期六。',14],
         ['botCalled',[host,guest],15,'我會選詩集。',14],
         ['inline',[owner,host,other],14,'**讀者：**書留到 20:30。 **小魚：**我也去。'],
@@ -143,13 +150,14 @@ try {
         ['ordinary',[owner,host],14,'我的筆記：20:30 到。封面寫「夏天」'],
         ['mismatch',[{...host,who:'名字變更'}],14,'看封面我就知道了。']
       ]){
-        ctx.every=name==='latest';scope=lines;reply=output;request=null;
+        ctx.every=['latest','open','everyBot'].includes(name);scope=lines;reply=output;request=null;
         const res=await window.fetch('/api/link/reply',{method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({characterId:id,roomId:'bookclub',messageId:target,origin:source,epoch:'now',
             owner:'偽造主人',ctx:{style:'假人設'},book:'假的世界書',lines:[{id:10,text:'已撤回的引用'}]})});
         const payload=await res.json(),text=request?.messages[0].content||'',sys=request?.system||'';
         result[name]={reply:payload.text,seen:payload.seen,fast:!!request?.fast,
           target:/回應(.+?)剛剛說的/.exec(text)?.[1],ahead:text.includes('小雪（AI 角色）已經先接了'),
+          focus:sys.split('這次的對象是').at(-1),
           owner:sys.includes('「小夏」是你的邀請人')&&sys.includes('小夏班長'),
           host:sys.includes('「小夏（成員2）」是其他真人、群主')&&sys.includes('寫作社搭檔'),
           guest:sys.includes('「小雪」是AI，由「小魚」帶來')&&sys.includes('同事'),
@@ -171,7 +179,19 @@ try {
   assert.equal(roles.bot.reply,'這本裝訂比較牢。');
   assert.equal(roles.unknown.reply,null);
   assert.ok(!roles.unknown.referred&&!roles.unknown.host);
-  assert.equal(roles.latest.target,'小魚（其他成員）');
+  assert.equal(roles.latest.target,roles.host.target,'每句都回不讓旁人的自稱取代點名對象');
+  assert.equal(roles.everyBot.target,roles.host.target);
+  assert.equal(roles.open.target,'小魚（其他成員）','普通接話仍以最新一句為準');
+  assert.equal(roles.silent.reply,'可以借。');
+  assert.equal(roles.impersonate.reply,null);
+  assert.equal(roles.hidden.reply,null);
+  assert.equal(roles.wrongHonorific.reply,'書放在櫃檯了。');
+  assert.equal(roles.rightHonorific.reply,'主人，書放在櫃檯了。');
+  assert.match(roles.self.focus,/邀請人.*小夏班長/);
+  assert.match(roles.host.focus,/管理這個群.*寫作社搭檔.*引用/);
+  assert.match(roles.bot.focus,/小魚.*帶來的 AI.*同事/);
+  assert.doesNotMatch(roles.host.focus,/小夏班長|同事/);
+  assert.doesNotMatch(roles.mismatch.focus,/寫作社搭檔/);
   assert.equal(roles.interruption.target,'小夏（成員2）（群主）','an unrelated AI must not replace the human caller during a rewrite');
   assert.ok(roles.interruption.ahead);
   assert.equal(roles.botCalled.target,'小雪（AI 角色）');

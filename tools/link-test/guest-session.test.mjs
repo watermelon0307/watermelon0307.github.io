@@ -11,7 +11,7 @@ for(const phase of ['queued','cards','credentials','inFlight','failure','oldMiss
   if(['retry','refresh'].includes(phase))x.ask=async()=>response({again:1400});
   if(phase==='refresh')x.refresh=()=>hold.promise;
   x.nudge();
-  await x.advance(['queued','cards','logout','roundTrip','directSwitch'].includes(phase)?(phase==='cards'?200:159):810);
+  await x.advance(['queued','cards','logout','roundTrip','directSwitch'].includes(phase)?(phase==='cards'?200:47):810);
   const started=x.requests.length;
   if(phase==='directSwitch')x.user='B';
   else await x.switchTo(phase==='logout'?'':'B');

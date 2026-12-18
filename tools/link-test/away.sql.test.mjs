@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-/* 聯機好友 · 主人不在時角色也能說話（20270113、20270115）的資料庫測試（真的 PostgreSQL）
+/* 聯機好友 · 主人不在時角色也能說話（20270113 至 20270116）的資料庫測試（真的 PostgreSQL）
    用法：PGHOST=/var/run/postgresql node tools/link-test/away.sql.test.mjs
    需要能用 psql 建資料庫與角色。沒有 PostgreSQL 可以連的時候直接結束（代碼 2），不會假裝測過。
-   做的事：建一個用完就刪的資料庫 → stub-auth.sql＋20270104＋20270109＋20270113＋20270115（驗證重複執行）→
+   做的事：建一個用完就刪的資料庫 → stub-auth.sql＋20270104＋20270109＋20270113～20270116（驗證重複執行）→
    小夏（帶「阿澈」）、阿原（帶「小雪」）、小魚三個人一個群，再加小夏和阿原的私聊。
    檢查：角色卡只有後端讀得到（成員、主人自己都拿不回人設）；主人在的時候不代說；只能為自己說的話請別人的角色接；
    有叫到才接（名字、引用；「每句都回」只在一對一）；連著 4 句就停；同一角色一次只寫一句；先被叫到的角色先說；
@@ -61,6 +61,8 @@ try {
   ok(psql(['-d', DB, '-f', STUB]).status === 0, '放進最小的 Supabase 環境');
   for (const f of MIGS) { const r = psql(['-d', DB, '-f', f]); ok(r.status === 0, '套用 ' + f.split('/').pop(), r.stderr); }
   const again = psql(['-d', DB, '-f', MIGS[2]]); ok(again.status === 0, '再套一次 20270113（可以重複執行）', again.stderr);
+  const turn = psql(['-d',DB,'-f',resolve(ROOT, 'supabase/migrations/20270114_warmth_link_turn.sql')]);
+  ok(turn.status === 0,'套用 20270114 發言核對',turn.stderr);
   const guard = resolve(ROOT, 'supabase/migrations/20270115_warmth_link_away_guard.sql');
   for (const label of ['套用', '再次套用']) {
     const change = psql(['-d', DB, '-f', guard]);
@@ -112,6 +114,19 @@ try {
   console.log('\n代說：佔住、貼出去');
   const t1 = say('b', G, '阿澈，今天有流星雨嗎？');
   let c1 = claim(G, P.a.id, t1.id, U.b);
+  // 舊資料和進行中的草稿。升級後仍應能貼出同一則，不會預設分享。
+  const state = () => su(`select md5(jsonb_build_array(
+    (select jsonb_agg(to_jsonb(x) - 'group_role' - 'role_epoch' order by x.room_id,x.owner_id) from public.warmth_friend_cards x),
+    (select jsonb_agg(to_jsonb(x) order by x.id) from public.warmth_link_messages x),
+    (select jsonb_agg(to_jsonb(x) order by x.user_id,x.room_id) from public.warmth_link_members x)
+  )::text)`);
+  const previous=state();
+  for (const label of ['套用','再次套用']) {
+    const change=psql(['-d',DB,'-f',resolve(ROOT,'supabase/migrations/20270116_warmth_link_circle.sql')]);
+    ok(change.status===0,label+' 20270116 群內關係',change.stderr);
+  }
+  eq(state(),previous,'保留成員、歷史、角色卡與進行中的草稿');
+  eq(su('select count(*) from public.warmth_friend_cards where group_role is not null or role_epoch is not null'),'0','既有卡片沒有預設分享群內補充');
   ok(c1.token && c1.persona === PERSONA && c1.name === '阿澈' && c1.owner_name === '小夏' && c1.epoch && c1.seen === t1.id && c1.minor === true && c1.kind === 'group',
     '阿原叫到阿澈 → 後端佔住，拿到人設、主人暱稱、授權版本、在場有未成年人', c1);
   ok(Array.isArray(c1.lines) && c1.lines.some((l) => l.id === t1.id && l.who === '阿原' && !l.bot) && JSON.stringify(c1.guests) === '["小雪"]', '對話記錄有這一句；別人帶來的角色有小雪', [c1.lines, c1.guests]);

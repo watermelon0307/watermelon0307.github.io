@@ -39,7 +39,7 @@
      - 打字的時候別的角色先說了話，或又有人叫 TA：像真人一樣看完再改寫一次（只改一次），不各說各的；送出前也會再看一眼有沒有新的話。
      - 授權還沒讀到、App 在背景時先記著，之後補回；收到超過 BOT_STALE 還沒回的就不回了。一批新訊息最多回一次。
      - 你不在時別人的 App 已經請官方模型替 TA 回了（client_id 'away:…'）：那之前的話都算回過了，這台不再回一次。 */
-  var BOT_GAP = 6200, BOT_RUN = 4, BOT_START = 160, BOT_TURN = 750, BOT_RESERVE = 4400, BOT_HOLD = 9000;
+  var BOT_GAP = 6200, BOT_RUN = 4, BOT_START = 48, BOT_TURN = 180, BOT_RESERVE = 4400, BOT_HOLD = 9000;
   var BOT_STALE = 5 * 60000, AWAY = 5 * 60000, KEEP = 160;
   var ALIVE_EVERY = 25000, AWAY_RETRY = 3, AWAY_SHOW = 1200;   // 主人的裝置 60 秒內報過「我在」就等它回：每 20 秒再問一次，最多 3 次（突然關掉、沒報到「不在」也接得上）
   var rooms = {}, ignored = {}, me = null, acct = null, gen = 0, jobs = 0, hiddenAt = document.hidden ? Date.now() : 0;
@@ -112,14 +112,14 @@
     for (const m of info?.members || []) {
       if (!m?.id || m.blocked || members.has(m.id)) continue;
       const member = { key: 'member:' + m.id + ':' + String(m.joined_at || ''), name: label(m.nickname || m.nick),
-        me: !!m.me, host: !!m.owner, id: m.id };
+        me: !!m.me, host: !!m.owner, id: m.id, joined: m.joined_at };
       members.set(m.id, member);
       unique(member);
     }
     for (const g of info?.guests || []) {
       const by = members.get(g?.owner);
       if (!by || !g.key || g.mine || by.me) continue;
-      unique({ key: 'guest:' + by.key + ':' + g.key, bot: true, name: label(g.name), by: by.label, id: g.key, owner: g.owner });
+      unique({ key: 'guest:' + by.key + ':' + g.key, bot: true, name: label(g.name), by: by.label, id: g.key, owner: g.owner, joined: by.joined });
     }
     return peers;
   }
@@ -146,14 +146,14 @@
     const R = rooms[room];
     if (R && active(R) && R.job && R.profileKey !== profileKey(cfgOf(R))) abandon(R);
   }
-  function roomContext(room, characterId, epoch) {
+  function roomContext(room, characterId, epoch, lines) {
     const R = rooms[room];
     if (!R || !active(R) || R.checking || !permitted(R.scope) || R.scope.epoch !== epoch || characterId !== R.charId) return null;
     const cfg = cfgOf(R);
     if (!cfg || !R.mine || R.mine.owner !== me?.id) return null;
     const profile = cfg.groupRole || {}, peers = roomPeers(R.info);
     const clip = (x, max) => typeof x === 'string' ? x.trim().slice(0, max) : '';
-    // No private remarks, friendship flags, message bodies, profile IDs or avatars.
+    // 本群成員代號僅在這裡用來核對，回傳的資料不帶識別碼或私人備註。
     const cast = peers.map(p => ({ label: p.label, name: p.name, by: p.by, bot: !!p.bot, me: !!p.me, host: !!p.host,
       tie: clip(profile.ties?.[p.key], 80) }));
     const authors = Object.create(null), replies = Object.create(null), addressed = Object.create(null);
@@ -163,7 +163,19 @@
         m.kind === 'text' && p.id === m.sender);
       if (i >= 0) authors[m.id] = i;
       if (Number.isSafeInteger(m.reply) && m.reply < m.id) replies[m.id] = m.reply;
-      if (calls(R,m,cfg)) addressed[m.id] = true;
+      if (directCall(R,m)) addressed[m.id] = true;
+    }
+    // 伺服器可能已經多了幾句，本機還在等待即時通知。只依已授權
+    // 的 RPC 資料對位，絕不按暱稱猜測。舊版資料庫才採用本機對位。
+    if (Array.isArray(lines)) for (const x of lines) {
+      if (!Number.isSafeInteger(x?.id) || !x.member) continue;
+      const i = peers.findIndex(p => x.bot ? p.bot && p.owner === x.member && p.id === x.guest :
+        !p.bot && p.id === x.member);
+      delete authors[x.id]; delete replies[x.id]; delete addressed[x.id];
+      if (i >= 0) authors[x.id] = i;
+      if (Number.isSafeInteger(x.reply) && x.reply < x.id) replies[x.id] = x.reply;
+      if (!(x.me && x.bot) && (String(x.text || '').toLowerCase().includes(R.mine.name.toLowerCase()) ||
+          (x.reply && lines.some(q => q.id === x.reply && q.me && q.bot)))) addressed[x.id] = true;
     }
     return { cast, authors, replies, addressed, every: !!cfg.every, style: clip(profile.style, 180) };
   }
@@ -171,14 +183,18 @@
     const rate = cfg?.groupRole?.wpm;
     return [60, 70, 80].includes(rate) ? Math.round(Array.from(String(text || '').trim()).length * 12000 / rate) : 0;
   }
-  function own(R, m) { return m.kind === 'bot' && (m.sender === (me && me.id) || !!(m.meta && R.mine && m.meta.key === R.mine.key)); }
+  function own(R, m) { return m.kind === 'bot' && m.sender === me?.id && (!m.meta?.key || m.meta.key === R.mine?.key); }
   /** 代說貼出的那一則（client_id 'away:觸發的那則:模型看到哪一則'）：回傳模型看到的最後一則，不是代說的就是 0 */
   function awaySeen(m) { var x = /^away:(\d+):(\d+)$/.exec(String((m && m.cid) || '')); return x ? Number(x[2]) : 0; }
   /** 這一句會讓我帶來的角色接話嗎（叫到名字、引用 TA 說的話，或開了「每句都回」） */
   function calls(R, m, cfg) {
     if (!cfg || m.recalled || (m.kind !== 'text' && m.kind !== 'bot') || own(R, m)) return false;   // 系統訊息、圖片、表情不觸發
-    if (cfg.every || String(m.body || '').toLowerCase().indexOf(String(R.mine.name).toLowerCase()) >= 0) return true;
-    return !!m.reply && R.msgs.some(function (x) { return x.id === m.reply && own(R, x); });
+    return !!cfg.every || directCall(R, m);
+  }
+  function directCall(R, m) {
+    if (!R.mine || own(R, m)) return false;
+    if (R.mine.name && String(m.body || '').toLowerCase().includes(R.mine.name.toLowerCase())) return true;
+    return !!m.reply && R.msgs.some(x => x.id === m.reply && !x.recalled && own(R, x));
   }
   function setTyping(R, name) { if (R.typing === name) return; R.typing = name; emit('typing', { room: R.id, name: name || awayName(R.id) }); }
   function note(R, kind, text) { if (R.told[kind]) return; R.told[kind] = 1; emit('note', { room: R.id, text: text }); }
@@ -206,6 +222,12 @@
     var o = lineup(R.info && R.info.guests, m), gs = o.list, i = 0;
     // 引用某個角色時，讓 TA 排在其他未點名的角色之前。
     var quote = m.reply && R.msgs.find(function (x) { return x.id === m.reply && !x.recalled && x.kind === 'bot'; });
+    // 已公開為「僅點名」且確實沒被叫到的角色不佔候位時間。
+    // 未知狀態仍照舊保留位置，不推測任何人的在線狀態。
+    if (Array.isArray(R.scope?.guests)) {
+      gs = gs.filter(g => g.mine || o.at(g) < 1e9 || g.key === quote?.meta?.key ||
+        !R.scope.guests.some(s => s.owner === g.owner && s.key === g.key && s.every === false));
+    }
     // 只看最近一句真人發言以來的順序。沒講過的先，再依上次發言時間；
     // 同順位沿用 lineup 的代號順序，避免三人以上總是前兩位輪流。
     const recent = new Map();
@@ -252,10 +274,15 @@
     var P = R.pending;
     if (P && !P.revised && fresher(R, P.seen)) revise(R, P);
     const waiting = R.want;
-    consider(R, added);
+    // 等候點名順序時，其他角色的普通接話屬於背景。即使選了每句都回，
+    // 也保留原來點名的真人，除非有人再直接點名或引用。
+    const asked = waiting && R.msgs.some(m => m.id === waiting && !m.recalled && directCall(R, m));
+    const explicit = added.filter(m => m.id > Math.max(R.done, R.want) && !m.recalled &&
+      (m.kind === 'text' || m.kind === 'bot') && directCall(R, m));
+    consider(R, asked || explicit.length ? explicit : added);
     // 同一句點名多人時，前一位回覆一抵達便輪到下一位。
-    if (waiting && waiting === R.want && !R.job && R.after?.length &&
-        added.some(m => m.kind === 'bot' && R.after.includes(m.meta?.key))) {
+    if (R.want && !R.job && R.after?.length &&
+        added.some(m => !m.recalled && m.id > R.want && m.kind === 'bot' && R.after.includes(m.meta?.key))) {
       clearTimeout(R.t);
       speak(R);
     }
@@ -281,7 +308,7 @@
     if (!hit) return;
     if (hit.kind === 'bot' && botRun(R) >= BOT_RUN) return;   // 角色已經連著聊好幾句了：等真人
     var o = order(R, hit);
-    // 未點名的自動接話者無法知道前一位有沒有開啟「每句都回」。
+    // 前一位可能也會接話，但未必有公開設定。
     // 先留一個有限的發言時段。收到接話會立即重排，無須等到時段結束。
     R.want = hit.id; R.after = o.before; R.wantAt = Date.now();
     R.wait = o.rank && !o.before.length ?
@@ -298,7 +325,7 @@
     if (!target || !calls(R, target, cfg) || R.want <= R.done || Date.now() - (R.wantAt || 0) > BOT_STALE) { R.want = 0; return; }   // 請 TA 離開了、已經回過、收到太久了
     if (!R.scope && !R.checking && !document.hidden) loadScope(R, true);
     if (document.hidden || R.checking || !permitted(R.scope)) return;   // 先記著：回到前景、讀到授權時再試
-    var w0 = R.want, wait = (R.after || []).filter(function (k) { return !R.msgs.some(function (m) { return m.id > w0 && m.kind === 'bot' && m.meta && m.meta.key === k; }); });
+    var w0 = R.want, wait = (R.after || []).filter(function (k) { return !R.msgs.some(function (m) { return m.id > w0 && !m.recalled && m.kind === 'bot' && m.meta && m.meta.key === k; }); });
     if (wait.length && Date.now() - R.wantAt < BOT_HOLD) { clearTimeout(R.t); R.t = setTimeout(function () { speak(R); }, 400); return; }   // 先被叫到的角色還沒說：再等一下
     var want = R.want;
     R.want = 0; R.done = Math.max(R.done, want, lastId(R));   // 一批最多回一次：這之前的都算回過了
@@ -324,9 +351,10 @@
       var seen = Math.max(Number(r.seen) || 0, target);
       if (seen > R.done) R.done = seen;                      // 模型已經看過的話（例如剛好先到的其他角色那句）算回過了
       if (R.want && R.want <= R.done) R.want = 0;
-      var P = R.pending = { job: job, target: target, text: String(r.text).slice(0, 2000), epoch: r.epoch, seen: seen, revised: revised, t: 0 };
+      var P = R.pending = { job: job, target: target, text: String(r.text).slice(0, 2000), epoch: r.epoch, seen: seen, revised: revised, t: 0,
+        stamp: L.sendChecked && typeof r.stamp === 'string' && Number(r.seen) === seen && /^[0-9a-f]{64}$/.test(r.stamp) ? r.stamp : null };
       if (!revised && fresher(R, seen)) return revise(R, P);  // 寫的時候就有人先說了
-      P.t = setTimeout(function () { ready(R, P); }, Math.max(typingMs(P.text, cfg) - (Date.now() - t0), R.at + BOT_GAP - Date.now(), 0));
+      P.t = setTimeout(function () { ready(R, P); }, Math.max(typingMs(P.text, cfg) - (Date.now() - t0), R.at + (P.stamp ? 6000 : BOT_GAP) - Date.now(), 0));
     }, function (e) {
       if (R.job !== job) return;
       if (active(R) && e && /找不到這個角色|拉黑/.test(e.message || '')) note(R, 'err', g.name + ' 沒辦法回話：' + e.message);
@@ -363,10 +391,12 @@
   async function ready(R, P) {
     if (R.pending !== P || P.job !== R.job) return;
     try {
-      const ok = await recheck(R, P);
+      // 新伺服器在發言鎖內驗證整段版本、成員和同意。無版本、正在重新
+      // 確認授權或舊版伺服器，仍走完整的讀取路徑。
+      const ok = P.stamp && !R.checking ? authorized(R, P.job) : await recheck(R, P);
       if (R.pending !== P || R.job !== P.job) return;  // rephrased, recalled or already answered
       R.pending = null;
-      if (ok) await send(R, P, L.clientId(), 0);
+      if (ok && (await send(R, P, L.clientId(), 0)) === true) return;
     } catch { /* Leave a failed request unsent. */ }
     finish(R, P.job);
   }
@@ -386,6 +416,7 @@
   // 新資料庫會在聊天室寫入鎖內核對這份草稿。只有明確缺少
   // send_turn 時才使用舊版，且第一次改走舊版前再確認一次最新對話。
   async function postTurn(R, P, cid) {
+    if (P.stamp) return L.sendChecked(R.id, R.key, P.text, P.epoch, R.origin, P.target, P.seen, cid, P.stamp);
     if (L.sendTurn && !R.session.legacy) {
       try {
         return await L.sendTurn(R.id, R.key, P.text, P.epoch, R.origin, P.target, P.seen, cid);
@@ -402,23 +433,36 @@
   function send(R, P, cid, tries) {
     if (!authorized(R, P.job) || fresher(R, P.seen)) return Promise.resolve();
     R.posting = cid;
-    return postTurn(R, P, cid).then(function (m) {
+    function retry(ms) {
+      if (tries || !authorized(R, P.job)) return;
+      R.posting = null;
+      return new Promise(function (done) {
+        var id = setTimeout(function () {
+          R.retry = null;
+          recheck(R, P).then(ok => ok && !R.want ? send(R, P, cid, 1) : null).then(done, () => done());
+        }, ms);
+        R.retry = function () { clearTimeout(id); R.retry = null; done(); };
+      });
+    }
+    return postTurn(R, P, cid).then(async function (m) {
       if (!authorized(R, P.job)) return;
+      if (P.stamp && Number.isSafeInteger(m?.retryMs) && m.retryMs > 0 && m.retryMs <= BOT_GAP) return retry(m.retryMs);
+      if (m?.stale && P.stamp && !P.revised) {
+        // 寫入鎖內發現新話。只在確有新對象時改寫一次，不補發原稿。
+        R.posting = null;
+        await recheck(R, P);
+        if (authorized(R, P.job) && fresher(R, P.seen)) {
+          revise(R, P);
+          return true;
+        }
+      }
       if (!m?.id || m.recalled) { R.watcher?.now(); return; }
       R.at = Date.now();
       incoming(R, [m]);
       emit('sent', { room: R.id, msg: m });
       if (active(R)) awayCheck(R.id, m);
     }, function (e) {
-      if (e?.code !== 'LINK_RATE' || tries || !authorized(R, P.job)) return;
-      R.posting = null;
-      return new Promise(function (done) {
-        var id = setTimeout(function () {
-          R.retry = null;
-          recheck(R, P).then(ok => ok && !R.want ? send(R, P, cid, 1) : null).then(done, done);
-        }, BOT_GAP);
-        R.retry = function () { clearTimeout(id); R.retry = null; done(); };
-      });
+      if (e?.code === 'LINK_RATE') return retry(BOT_GAP);
     });
   }
   /** 頁內後端（外殼的 fetch 接 /api/*）：你自己的模型寫一句、讀角色卡（人設只在這台裝置組成提示詞） */

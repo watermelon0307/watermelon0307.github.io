@@ -985,7 +985,17 @@
       list.forEach(function (c) { add(box, el('button.lk-row', { 'data-a': 'sheet-fn', 'data-f': 'tog', 'data-id': String(c.id), role: 'radio', 'aria-checked': 'false' }, [av(c.name, c.avatar, 40, true), el('span.lk-tx', null, el('b', { text: c.name })), el('i.lk-ck', { 'aria-hidden': 'true' }, svg('check'))])); });
     }, function (e) { clear(box); add(box, el('p.lk-none', { text: (e && e.message) || '讀不到角色' })); });
   }
-  /** 這一群裡的角色。只存邀請者在這台裝置明確選擇的設定。 */
+  /** 群內補充預設只存在本機。每次同步都須由邀請者明確選擇。 */
+  async function removeSharedRole(b,C,g) {
+    const token=shTok;
+    try{
+      if(S.chat!==C || !g.mine || g.owner!==uid() || C.guestMine?.key!==g.key) return toast('請重新開啟聊天室');
+      const res=await run(b,L.rpc('guest_profile',{p_room:C.id,p_key:g.key,p_epoch:null,p_profile:null}));
+      if(S.chat!==C || g.owner!==uid() || C.guestMine?.key!==g.key || res?.shared!==false) return;
+      if(C.scope) C.scope.shared=false;
+      if(shOpen?.tok===token){closeSheet();toast('已清除代答用的群內補充，保留本機設定');}
+    }catch(e){if(shOpen?.tok===token&&!e?.quiet)fail(e);}
+  }
   function guestProfile(C, g, cfg) {
     const G=guests(), user=uid(), login=L.session()?.id;
     if (!G?.roomPeers || !G.localProfile || !login || g.owner!==user) return toast('請重新開啟聊天室');
@@ -1022,19 +1032,43 @@
         toast(mine.value!==prev[0]||style.value!==prev[1]?'已填入空白欄位，確認後再儲存':'沒有可填入的空白欄位或角色設定');
       }catch(e){if(valid()&&!e?.quiet)fail(e);}
     };
-    sheetFns.saveRole=()=>{
+    const epoch=C.scope?.epoch;
+    let sending=false;
+    sheetFns.saveRole=()=>save();
+    sheetFns.shareRole=b=>save(b);
+    sheetFns.clearRole=b=>{if(!sending&&valid())return removeSharedRole(b,C,g);};
+    async function save(shareButton) {
+      if(sending)return;
       if(!valid())return toast('角色已變更，請重新開啟');
       const st=guestStore(), latest=st[C.id];
       if(latest?.key!==g.key || latest.charId!==cfg.charId ||
           JSON.stringify(G.localProfile(user,C.id,latest)||{})!==JSON.stringify(original)) return toast('角色設定已更新，請重開聊天室');
       remember();ties[owner.key]=mine.value.trim();
-      const allowed=G.roomPeers(C.info).filter(p=>ties[p.key]).map(p=>[p.key,ties[p.key]]);
-      const groupRole={wpm:Number(rate.value),style:style.value.trim(),ties:Object.fromEntries(allowed)};
+      const current=G.roomPeers(C.info).filter(p=>ties[p.key]);
+      const groupRole={wpm:Number(rate.value),style:style.value.trim(),ties:Object.fromEntries(current.map(p=>[p.key,ties[p.key]]))};
+      if(shareButton) {
+        if(!epoch||epoch!==C.scope?.epoch||!C.scope?.enabled||latest.away!==true) return toast('請先開啟離線代答並確認全員已授權');
+        if(!groupRole.style&&!current.length) return toast('請先填入說話習慣或關係');
+        const payload={style:groupRole.style,ties:current.map(p=>({
+          member:p.bot?p.owner:p.id,joined:p.joined,guest:p.bot?p.id:undefined,tie:ties[p.key]
+        }))};
+        sending=true;
+        try {
+          const res=await run(shareButton,L.rpc('guest_profile',{p_room:C.id,p_key:g.key,p_epoch:epoch,p_profile:payload}));
+          if(!valid())return;
+          if(res?.shared!==true||C.scope?.epoch!==epoch)return toast('請重新確認群內授權和代答設定');
+          C.scope.shared=true;
+          if(JSON.stringify(G.localProfile(user,C.id,latest)||{})!==JSON.stringify(original)) {
+            closeSheet();return toast('已同步送出時的設定，本機保留其他分頁的更新');
+          }
+        } catch(e){if(valid()&&!e?.quiet)fail(e);return;}
+        finally{sending=false;}
+      }
       if(!G.localProfile(user,C.id,latest,groupRole)||
-          JSON.stringify(G.localProfile(user,C.id,latest))!==JSON.stringify(groupRole))return toast('儲存失敗，請檢查裝置空間');
+          JSON.stringify(G.localProfile(user,C.id,latest))!==JSON.stringify(groupRole))return toast(shareButton?'已同步到代答，本機空間不足':'儲存失敗，請檢查裝置空間');
       G.profileChanged(C.id);
-      closeSheet();toast('已儲存，下次回話時生效');
-    };
+      closeSheet();toast(shareButton?'已儲存並同步到離線代答':C.scope?.shared?'已儲存在這台裝置，離線代答仍用上次同步的內容':'已儲存，下次回話時生效');
+    }
     const label=text=>el('b',{text});
     openSheet('群內人設與關係',[
       el('p.lk-p',{text:g.name+' 會記得是你帶 TA 進來的。只填可以在群裡提到的內容。留白時，對其他人會保持初識的分寸。'}),
@@ -1043,7 +1077,12 @@
       label('群內說話習慣'),style,label('與你（'+owner.label+'，邀請人）的關係和稱呼'),mine,
       el('button.lk-link',{'data-a':'sheet-fn','data-f':'fillRole',text:'從角色設定帶入空白欄位，先預覽'}),
       ...(others.length?[label('與其他成員或角色的關係和稱呼'),select,other]:[]),
-      el('p.lk-fine',{text:'這份補充只存在此帳號的這台裝置與本聊天室。儲存後，全員同意時會交給你的模型，可能反映在群聊回覆中。不會存進離線代答角色卡。'}),
+      el('p.lk-fine',{text:'「儲存」只更新這台裝置。全員同意後，你的模型會根據設定在群裡回話。'}),
+      ...(cfg.away===true&&typeof C.scope?.shared==='boolean'?[
+        el('p.lk-fine',{text:(C.scope.shared?'代答已留有上次同步的補充。':'代答尚未收到群內補充。')+'選擇同步會把本頁的說話習慣與關係存到本群的代答卡，供官方模型使用。更換人設、關閉代答或群內授權重設後會清除。'}),
+        el('button.lk-link',{'data-a':'sheet-fn','data-f':'shareRole',text:'儲存並同步到離線代答'})
+      ]:[]),
+      ...(C.scope?.shared?[el('button.lk-link',{'data-a':'sheet-fn','data-f':'clearRole',text:'清除代答用的群內補充'})]:[]),
       el('div.lk-acts',null,[el('button.wk-btn-ghost',{'data-a':'sheet-close',text:'取消'}),el('button.wk-btn',{'data-a':'sheet-fn','data-f':'saveRole',text:'儲存'})])
     ],{cls:'tall'});
     const token=shTok;
@@ -1064,7 +1103,7 @@
           if (cfg.away) { guestSync(); toast('打開了：你不在時，別人叫「' + g.name + '」由官方模型代 TA 說話'); return; }
           // 關掉：這一頁直接清掉伺服器上的角色卡（外殼不在也一樣），再叫外殼對齊
           var cs = ls('warmth.link.card.' + uid()) || {}; cs[C.id] = '?'; ls('warmth.link.card.' + uid(), cs);   // 「待清除」：這裡沒清成（例如離線），外殼會再清
-          L.rpc('guest_card', { p_room: C.id, p_key: g.key, p_persona: null, p_every: !!cfg.every }).then(function () { toast('關掉了：伺服器上 ' + g.name + ' 的角色卡已經清除'); }, function (e) { if (e && e.code !== 'MISSING' && e.code !== 'LINK_GONE') fail(e); }).then(guestSync);
+          L.rpc('guest_card', { p_room: C.id, p_key: g.key, p_persona: null, p_every: !!cfg.every }).then(function () { if(C.scope)C.scope.shared=false; toast('關掉了：伺服器上 ' + g.name + ' 的角色卡已經清除'); }, function (e) { if (e && e.code !== 'MISSING' && e.code !== 'LINK_GONE') fail(e); }).then(guestSync);
         };
         kids.push(el('div.lk-list', null, [
           el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: '每句都回' }), el('small', { text: '關著的時候，有人（或其他角色）叫「' + g.name + '」才回' })]), swb]),
@@ -1084,6 +1123,10 @@
         tip.textContent = !c ? plain : '叫「' + g.name + '」的名字（或引用 TA 說的話）TA 就會回' + (c.every && C.info.kind === 'direct' ? '；這裡是一對一聊天，你說的每句 TA 都會回' : '') + '。' +
           memName(g.owner) + ' 開著 WARMTH 時由對方的裝置回；對方不在時，由餘溫官方模型照 TA 的角色設定代 TA 說話，費用扣你自己的對話額度（只有你說的話、或你帶來的角色說的話叫到 TA 才算你的）。內容一律全年齡。';
       }, function () { /* 舊版伺服器：照原本的說明 */ });
+    }
+    if(g.mine&&!cfg&&C.scope?.shared){
+      sheetFns.clearRole=b=>removeSharedRole(b,C,g);
+      kids.push(el('button.lk-link',{'data-a':'sheet-fn','data-f':'clearRole',text:'清除代答用的群內補充'}));
     }
     if (g.mine || isOwner) {
       sheetFns.out = function (b) { run(b, L.guestRemove(C.id, g.mine ? null : g.owner)).then(function () { if (g.mine) { var st = guestStore(); guests()?.localProfile?.(uid(),C.id,cfg,null); delete st[C.id]; guestStore(st); guestSync(); } closeSheet(); toast(g.name + ' 離開了'); return refreshInfo(); }, function (e) { if (!e || !e.quiet) fail(e); }); };

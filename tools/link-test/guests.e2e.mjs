@@ -21,6 +21,8 @@ const SHOTS = process.env.CHAT_SHOTS ? resolve(process.env.CHAT_SHOTS) : mkdtemp
 mkdirSync(SHOTS, { recursive: true });
 const DB = 'warmth_guests_' + process.pid;
 const turns = process.env.WARMTH_LINK_LEGACY !== '1';
+const checked = turns && process.env.WARMTH_LINK_LEGACY !== 'turn';
+const turnRoute=checked?'send_checked':'send_turn';
 const writes = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -127,8 +129,8 @@ async function linkRoutes(ctx, U) {
     let uid = ''; try { uid = JSON.parse(Buffer.from(auth.replace(/^Bearer\s+/, '').split('.')[1], 'base64').toString()).sub || ''; } catch (e) { uid = ''; }
     let args = {}; try { args = JSON.parse(req.postData() || '{}'); } catch (e) { args = {}; }
     if (!uid) return route.fulfill({ status: 401, headers: { ...cors, 'content-type': 'application/json' }, body: '{"message":"JWT missing"}' });
-    if (name === 'send_turn' || (name === 'send' && args.p_kind === 'bot')) {
-      writes.push({ name, id: args.p_client_id });
+    if (name === 'send_turn' || name === 'send_checked' || (name === 'send' && args.p_kind === 'bot')) {
+      writes.push({ name, id: args.p_client_id, stamped:/^[0-9a-f]{64}$/.test(args.p_stamp) });
     }
     const early = HOOK.before && await HOOK.before(U, name, args);
     const r = early || await rpc(uid, name, args);
@@ -235,7 +237,9 @@ async function run() {
   console.log('\n準備');
   ok(psql(['-d', 'postgres', '-c', "create database " + DB + " encoding 'UTF8' lc_collate 'C' lc_ctype 'C' template template0"]).status === 0, '建立用完就刪的資料庫 ' + DB);
   for (const f of [resolve(HERE, 'stub-auth.sql'), resolve(ROOT, 'supabase/migrations/20270104_warmth_link.sql'), resolve(ROOT, 'supabase/migrations/20270109_warmth_friends.sql'),
-    ...(turns ? [resolve(ROOT, 'supabase/migrations/20270114_warmth_link_turn.sql')] : [])]) {
+    ...(checked ? [resolve(ROOT,'supabase/migrations/20270113_warmth_link_away.sql')] : []),
+    ...(turns ? [resolve(ROOT, 'supabase/migrations/20270114_warmth_link_turn.sql')] : []),
+    ...(checked ? ['20270115_warmth_link_away_guard','20270116_warmth_link_circle'].map(n=>resolve(ROOT,'supabase/migrations/'+n+'.sql')) : [])]) {
     const r = psql(['-d', DB, '-f', f]); if (r.status !== 0) throw new Error('套用 ' + f + ' 失敗：' + r.stderr);
   }
   su(Object.values(UID).map((u) => "insert into auth.users(id, email) values ('" + u + "', '" + u.slice(-2) + "@guests.example');").join(' '));
@@ -268,6 +272,14 @@ async function run() {
     return {count:entries.length,local:entries.every(k=>k.includes('warmth.local.link.role.'))};
   });
   ok(storage.count===1&&storage.local,'群內補充只寫入裝置專用儲存區，不寫入可同步的角色或角色卡',storage);
+  if(checked) {
+    const shared=async u=>(await rpc(u,'ai',{p_room:G})).body.shared;
+    ok(!await shared(UID.a),'儲存與預覽都不自動同步');
+    await profile(fa);await sfn(fa,'shareRole');await sheetGone(fa);
+    ok(await shared(UID.a)&&!await shared(UID.b),'只同步本人的代答補充');
+    await profile(fa);await sfn(fa,'clearRole');await sheetGone(fa);
+    ok(!await shared(UID.a),'可以單獨清除代答補充，保留本機設定');
+  }
   /* ============ 一、兩個角色互相接話，連著 4 句就停 ============ */
   console.log('\n兩個角色都開「每句都回」：會互相接話，但不會聊個不停');
   let base = lastId(), c0 = LLM.calls.length;
@@ -282,7 +294,7 @@ async function run() {
   const calls = LLM.calls.slice(c0), callOf = (m) => calls.find((c) => c.text === m.body);
   ok(calls.length >= 4 && calls.length <= 6, '模型被叫了 4～6 次（打字時看到別的角色先說了，會看完再改寫一次，不重複回同一批話）', calls.map((c) => c.name + '：' + c.text));
   const waits=bots.map(m=>m.t-(callOf(m)?.t||0));
-  console.log(JSON.stringify({path:turns?'send_turn':'legacy',firstMs:bots[0]?.t-sent?.t,
+  console.log(JSON.stringify({path:turns?turnRoute:'legacy',firstMs:bots[0]?.t-sent?.t,
     elapsedMs:bots.map(m=>m.t-sent?.t),modelToSendMs:waits,modelCalls:calls.length}));
   ok(waits[0]>=0&&waits[0]<2000&&waits[1]>=0&&waits[1]<2000&&waits.every(t=>t>=0&&t<8500),'前兩位不同角色不用互等打字，後兩句保留同角色冷卻',waits);
   ok(bots.length===4&&[0,1].every(i=>bots[i+2].t-bots[i].t>=6000),'同角色再接話要過伺服器的六秒間隔');
@@ -419,7 +431,7 @@ async function run() {
   base = lastId();
   let refused = 0, refusedAt = 0;
   HOOK.before = async (U, name, args) => {
-    if (U !== A || refused || (turns ? name !== 'send_turn' : name !== 'send' || args.p_kind !== 'bot')) return null;
+    if (U !== A || refused || (turns ? name !== turnRoute : name !== 'send' || args.p_kind !== 'bot')) return null;
     refused++; refusedAt = Date.now();
     return { status: 400, body: { code: 'P0001', message: 'LINK_RATE: 角色說得太快了' } };
   };
@@ -431,7 +443,8 @@ async function run() {
   ok(refused === 1 && kept && kept.name === '阿澈' && kept.t - refusedAt >= 6000, '第一次送出被擋：等 6 秒多後用同一則再送，回好的話沒有丟掉', { refused, wait: kept && secs(kept.t - refusedAt) });
   ok(botsAfter(base).length === 1 && LLM.calls.length - c1 === 1, '只有一句，也沒有為了重送再叫一次模型', { bots: botsAfter(base).length, calls: LLM.calls.length - c1 });
 
-  const routes = writes.filter(w => w.name === 'send_turn');
+  const routes = writes.filter(w => w.name === turnRoute);
+  if(checked)ok(writes.every(w=>w.name==='send_checked'&&w.stamped),'每次發言都帶上伺服器核發的對話版本，沒有降級');
   const legacy = writes.filter(w => w.name === 'send');
   ok(turns ? routes.length > 0 && !legacy.length : routes.length === 2 && legacy.length > 0,
     turns ? '新版每次都在資料庫鎖內驗證回合' : '舊版每個登入階段只試一次新函式，確認尚未部署才沿用舊版', [routes.length, legacy.length]);
