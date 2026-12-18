@@ -255,7 +255,11 @@ textarea.dp-in { resize: vertical; line-height: 1.5; }
 .dp-stk.md { width: 64px; height: 64px; }
 .dp-stk.lg { width: 96px; height: 96px; }
 .dp-stk .dp-art { width: 100%; height: 100%; overflow: visible; }
-html.wk-night #dp .dp-stk { padding: 7%; border-radius: 28%; background: #F4ECDD; box-shadow: 0 2px 0 rgba(0, 0, 0, .35), 0 0 0 1px rgba(255, 255, 255, .06); }
+html.wk-night #dp .dp-stk { padding: 4px; border-radius: 28%; background: #F4ECDD; box-shadow: 0 2px 0 rgba(0, 0, 0, .35), 0 0 0 1px rgba(255, 255, 255, .06); }
+/* 內距用固定值：百分比內距是照外層寬度算的，放在寬卡片裡會把圖吃掉 */
+html.wk-night #dp .dp-stk.sm { padding: 3px; }
+html.wk-night #dp .dp-stk.md { padding: 5px; }
+html.wk-night #dp .dp-stk.lg { padding: 7px; }
 
 /* 紙膠帶 */
 .dp-tape { position: absolute; top: -9px; left: 28px; width: 88px; height: 20px; transform: rotate(-4deg); background: var(--tape); border-radius: 2px; }
