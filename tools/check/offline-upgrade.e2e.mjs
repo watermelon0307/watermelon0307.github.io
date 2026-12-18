@@ -166,6 +166,7 @@ const agent=process.env.OFFLINE_AGENT==='1'?await import('./offline-agent.mjs'):
 const widgets=process.env.OFFLINE_WIDGETS==='1'?await import('./offline-widgets.mjs'):null;
 const artworks=process.env.OFFLINE_ARTWORKS==='1'?await import('./offline-artworks.mjs'):null;
 const stage=process.env.OFFLINE_STAGE==='1'?await import('./offline-stage.mjs'):null;
+const play=process.env.OFFLINE_PLAY==='1'?await import('./offline-play.mjs'):null;
 const table=process.env.OFFLINE_TABLE==='1'?await import('./offline-table.mjs'):null;
 const workspace=process.env.OFFLINE_WORKSPACE==='1'?await import('./offline-workspace.mjs'):null;
 const roleApps=process.env.OFFLINE_ROLES==='1'?await import('./offline-roles.mjs'):null;
@@ -265,6 +266,10 @@ async function checkChat(expected) {
     if (stage && expected===build) {
       report.stage=await stage.verify(page,build,report.originalActor,()=>boot(build));
       pass('舊版形象與小劇場更新後斷網，造型可還原，劇本和分支進度可重開');
+    }
+    if (play && expected===build) {
+      report.play=await play.verify(page,build,()=>boot(build));
+      pass('遊戲中心換版後，離線可查看關卡與玩法，沒有建立任何對局或私聊快取');
     }
     if (table && expected===build) {
       report.table=await table.verify(page,build,report.originalModule,()=>boot(build));
@@ -565,6 +570,7 @@ try {
   if (widgets) report.originalWidgets=await widgets.prepare(page,old);
   if (artworks) report.originalTheme=await artworks.prepare(page,old);
   if (stage) report.originalActor=await stage.prepare(page,old);
+  if (play) await play.prepare(page,old);
   if (table) report.originalModule=await table.prepare(page,old);
   if (workspace) report.workspaceBefore=await workspace.prepare(page,old);
   if (roleApps) report.roleBefore=await roleApps.visit(page);
@@ -595,6 +601,19 @@ try {
   await checkChat(old);
   pass('更新期間主程式 503，保留可離線開啟的舊版');
   await page.goto(base+'/check.html');
+  if(play){
+    drop='os/play/game.mjs';
+    const state=await update();
+    assert.equal(state,'redundant','不能啟用不完整的遊戲中心');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await play.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass('遊戲程式更新中斷時可從上一版離線開啟關卡說明');
+  }
   if(table){
     drop='os/modules/library.mjs';
     const state=await update();
