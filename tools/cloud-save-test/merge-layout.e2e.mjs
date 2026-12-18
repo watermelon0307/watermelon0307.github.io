@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {createAccount,withDevices} from './live-devices.mjs';
+const account=await createAccount();
+const name='長い原稿と線条稿'.repeat(10);
+const title='光と影の物語'.repeat(14);
+const cloud='<script>line</script>\n'+('A'.repeat(127)+'\n').repeat(40);
+const id=randomUUID();
+const put=(d,text)=>d.page.evaluate(async data=>{
+  const out=await fetch('/api/core/files',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
+  if(!out.ok)throw Error('FILE');
+},{op:'create',kind:'text',id,title,text});
+const enable=d=>d.page.evaluate(async()=>{await YWCloud.enable();return YWCloud.status().state;});
+const dimensions=[[320,612],[390,844],[740,355],[768,1024],[1240,770]];
+const languages=['zh-Hant','zh-Hans','ja','ko','en'];
+let checked=0;
+async function fits(dialog,context) {
+  const report=await dialog.evaluate(d=>{
+    const rect=d.getBoundingClientRect();
+    const foot=d.querySelector('footer').getBoundingClientRect();
+    const problems=[];
+    for(const el of d.querySelectorAll('article, .panels,.copy, summary, button, header, footer')){
+      if(el.scrollWidth>el.clientWidth+1)problems.push(el.tagName+' '+el.className);
+    }
+    if(rect.left<0||rect.right>innerWidth+1||rect.top<0||rect.bottom>innerHeight+1)problems.push('dialog');
+    if(foot.bottom>rect.bottom+1 || foot.top<rect.top-1)problems.push('actions');
+    return problems;
+  });
+  assert.deepEqual(report,[],context);
+  checked++;
+}
+await withDevices(async open=>{
+  const source=await open(account.first,{name:'製作室'});
+  await put(source,cloud);
+  assert.equal(await enable(source),'idle');
+  await source.page.evaluate(()=>YWCloud.disable());
+  for(const phone of [true,false]) {
+    const d=await open(await account.signIn(),{phone,width:phone?320:1240,name});
+    const p=d.page;
+    const dialog=p.locator('#ywcm');
+    await put(d,'格納庫の鍵 · <img src=no>');
+    assert.equal(await enable(d),'wait');
+    for(const lang of languages){
+      await p.evaluate(v=>localStorage.setItem('warmth.lang',v),lang);
+      await d.click('compare');
+      await dialog.locator('article').waitFor();
+      assert.equal(await dialog.getAttribute('lang'),lang);
+      await dialog.locator('summary').click();
+      await dialog.locator('input').check();
+      await dialog.locator('.copy').first().waitFor();
+      assert.equal(await dialog.locator('.copy').first().textContent(),cloud);
+      assert.equal(await dialog.locator('script,img').count(),0);
+      for(const [width,height] of dimensions){
+        await p.setViewportSize({width,height});
+        await p.emulateMedia({colorScheme:width===320||width===1240?'light':'dark'});
+        await p.evaluate(()=>document.fonts.ready.then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(1))))));
+        await fits(dialog,phone+' '+lang+' '+width+' preview');
+        if(lang==='ja'&&phone&&[320,768].includes(width))await d.shot('ja'+width);
+      }
+      await dialog.locator('[data-do=review]').click();
+      for(const [width,height] of dimensions.slice().reverse()){
+        await p.setViewportSize({width,height});
+        await fits(dialog,phone+' '+lang+' '+width+' review');
+      }
+      await p.keyboard.press('Escape');
+      await dialog.waitFor({state:'detached'});
+    }
+    assert.equal(d.requests.filter(r=>r.path.includes('warmth_save_commit')).length,0);
+    await d.page.evaluate(()=>YWCloud.disable());
+  }
+});
+console.log(checked,'layouts, two browsers, five languages, light + dark, no upload');
