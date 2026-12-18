@@ -162,6 +162,7 @@ async function sendWhileOffline(chat){
 const checkNotes=process.env.OFFLINE_NOTES==='1';
 const audio=process.env.OFFLINE_AUDIO==='1'?await import('./offline-audio.mjs'):null;
 const deviceApps=['1','bottle'].includes(process.env.OFFLINE_DEVICE)?await import('./offline-device.mjs'):null;
+const widgets=process.env.OFFLINE_WIDGETS==='1'?await import('./offline-widgets.mjs'):null;
 const artworks=process.env.OFFLINE_ARTWORKS==='1'?await import('./offline-artworks.mjs'):null;
 const stage=process.env.OFFLINE_STAGE==='1'?await import('./offline-stage.mjs'):null;
 const table=process.env.OFFLINE_TABLE==='1'?await import('./offline-table.mjs'):null;
@@ -247,6 +248,10 @@ async function checkChat(expected) {
     if (deviceApps && expected===build) {
       report.device=await deviceApps.verify(page,build,auditCache);
       pass('換版後立即斷網，裝置設定可進入捷徑，主畫面能讀取先前的天氣，程式逐一符合新版');
+    }
+    if (widgets && expected===build) {
+      report.widgets=await widgets.verify(page,build,report.originalWidgets,()=>boot(build));
+      pass('小組件換版後離線保存排列，關閉私人預覽後再重開，資料保留且預覽未恢復');
     }
     if (artworks && expected===build) {
       report.artworks=await artworks.verify(page,build,report.originalTheme,()=>boot(build));
@@ -551,6 +556,7 @@ try {
   if (chatApps) report.chatBefore=await chatApps.prepare(page,old);
   if (audio) report.audioBefore=await audio.prepare(page,old);
   if (deviceApps) report.deviceBefore=await deviceApps.prepare(page,old);
+  if (widgets) report.originalWidgets=await widgets.prepare(page,old);
   if (artworks) report.originalTheme=await artworks.prepare(page,old);
   if (stage) report.originalActor=await stage.prepare(page,old);
   if (table) report.originalModule=await table.prepare(page,old);

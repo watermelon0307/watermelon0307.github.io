@@ -558,14 +558,15 @@ console.log('✓ 角色草稿隔離，延遲回執、帳號切換與本機寫入
 }
 
 {
-  const keys = ['warmth.local.link.role.member.room','yw.phonetools.v1', 'warmth.local.remote-grants.owner', 'warmth.local.remote.owner.yw.phonetools.v1']
+  const keys = ['warmth.local.widget-view.v1.local.d1.tasks','warmth.local.widget-view.v1.local.d1.shortcut','warmth.local.link.role.member.room','yw.phonetools.v1', 'warmth.local.remote-grants.owner', 'warmth.local.remote.owner.yw.phonetools.v1']
   const device = make(Object.fromEntries(keys.map(k => [k,'local'])))
   for (const key of keys) assert.equal(device.lsExport()[key], undefined)
   device.lsApply(Object.fromEntries(keys.map(k => [k,'foreign'])))
   for (const key of keys) assert.equal(device.store.get(key),'local')
   device.lsApply({})
   assert.equal(device.store.get('warmth.local.link.role.member.room'),'local')
-  console.log('✓ 群內人設與稱呼不上傳，雲端還原不覆寫本機設定')
+  for (const key of keys) assert.equal(device.store.get(key),'local')
+  console.log('✓ 群內人設、稱呼、小組件顯示權限與捷徑不上傳，雲端還原不覆寫本機設定')
 }
 
 {

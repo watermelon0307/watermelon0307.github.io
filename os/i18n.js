@@ -25,6 +25,9 @@
 
   // 核心字串表：key → { 各語言 }。zh-Hant 是基準。
   var DICT = {
+    'widget.title': { 'zh-Hant':"小組件", 'zh-Hans':"小组件", ja:"ウィジェット", ko:"위젯", en:"Widgets" },
+    'widget.open': { 'zh-Hant':"開啟桌面小組件", 'zh-Hans':"打开桌面小组件", ja:"デスクトップウィジェットを開く", ko:"바탕화면 위젯 열기", en:"Open desktop widgets" },
+    'widget.sub': { 'zh-Hant':"依桌面排列，管理本機顯示權限", 'zh-Hans':"按桌面排列，管理本机显示权限", ja:"デスクトップごとの配置と表示許可", ko:"바탕화면별 배치 및 표시 권한", en:"Desk layouts and device permissions" },
     'artwork.title': { 'zh-Hant':"動態桌布工坊", 'zh-Hans':"动态壁纸工坊", ja:"壁紙スタジオ", ko:"배경화면 공방", en:"Wallpaper studio" },
     'artwork.sub': { 'zh-Hant':"畫板、圖層、動態影格與配色", 'zh-Hans':"画板、图层、关键帧与配色", ja:"ボード・レイヤー・キーフレーム・配色", ko:"보드, 레이어, 키프레임, 색상", en:"Boards, layers, keyframes and palettes" },
     'files.stage': { 'zh-Hant':"分鏡劇本", 'zh-Hans':"分镜剧本", ja:"絵コンテ", ko:"스토리보드", en:"Stage script" },

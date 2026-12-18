@@ -218,7 +218,20 @@
       }
       return result;
     }
-    return Object.freeze({visible,listing,read,write,commitScript});
+    function recentTitles(kind) {
+      clock();
+      require(['table','stage','text'].includes(kind));
+      const rows=db.all('SELECT id,parent,kind,removed,updated FROM os_documents ORDER BY updated DESC,id LIMIT '+items);
+      const index=new Map(rows.map(d=>[d.id,d])),get=id=>index.get(id);
+      const recent=[];
+      for(const row of rows) {
+        if(row.kind!==kind||row.removed!=null||!path(row.parent,get))continue;
+        recent.push({title:one(row.id).title,at:row.updated});
+        if(recent.length===4)break;
+      }
+      return recent;
+    }
+    return Object.freeze({visible,listing,read,write,commitScript,recentTitles});
   }
   root.YWFiles=Object.freeze({open});
 })(typeof globalThis!=='undefined'?globalThis:this);

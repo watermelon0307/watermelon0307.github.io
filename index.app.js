@@ -48322,6 +48322,18 @@ function ywDirector(e,h) {
   });
   return h.stage;
 }
+function ywWidgetService(e,h) {
+  if(!h.current()||!globalThis.YWDeskWidgets)throw new Error('unavailable');
+  if(!h.widgets)h.widgets=globalThis.YWDeskWidgets.open({
+    db:e.db,now:()=>e.now().getTime(),current:h.current,storage:globalThis.localStorage,
+    desks:()=>globalThis.WarmthOS?.widgetContext(),
+    files:()=>ywVirtualFiles(e,h),
+    calendar:()=>ywLifeCalendar(e,{open:true,src:'plan,reminder,date,birthday,anniversary,event',limit:4}),
+    receipt:()=>h.events.latest(),
+    changed:()=>e.bus.publish({type:'refresh',scope:'widgets:change'})
+  });
+  return h.widgets;
+}
 function ywCoreApp(e) {
   const api=new wU(), A=e.ctx;
   const run=fn=>async c=>{
@@ -48343,6 +48355,8 @@ function ywCoreApp(e) {
     if(!ywBurstCurrent(A) || !A.db.getSetting('core.permissions.v1',null))return c.json({recent:null});
     return run((_,h)=>({recent:h.events.latest()}))(c);
   });
+  api.get('/api/core/widgets',run((c,h)=>ywWidgetService(A,h).read(c.req.query('desk'),c.req.query('preview')==='1')));
+  api.post('/api/core/widgets',run((c,h,b)=>ywWidgetService(A,h).write(b)));
   api.get('/api/core/stage/actors',run(()=>En(A.db)
     .filter(ch=>ywStageAvailable(A,ch))
     .map(ch=>({id:ch.id,name:ch.name,createdAt:ch.createdAt,voice:ywRelOf(A,ch).voice}))));

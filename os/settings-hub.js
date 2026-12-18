@@ -24,7 +24,7 @@
   ];
   function catN(c) { return T('set.cat.' + c.k, c.n); }
   function catS(c) { return T('set.cat.' + c.k + '.s', c.s); }
-  var BY_ID = { fluid:'look', frames: 'look', trans: 'look', vautoplay: 'notify', fx: 'look', tonelink: 'look', artboards: 'look',
+  var BY_ID = { fluid:'look', frames: 'look', trans: 'look', vautoplay: 'notify', fx: 'look', tonelink: 'look', artboards: 'look', widgets: 'look',
     length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
     widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion', initpolicy: 'companion', sendkey: 'companion', voicebars: 'companion', chathud: 'companion', chattools: 'companion',
     identity: 'account', security: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', sing: 'service', ai: 'service', mcp: 'service', diag: 'service',
@@ -78,6 +78,13 @@
     artRow.querySelector('.rt').textContent = T('artwork.title','動態桌布工坊');
     artRow.querySelector('.rs').textContent = T('artwork.sub','畫板、圖層、動態影格與配色');
     artRow.addEventListener('click',function(){W.openApp('#/studio?art=1');});
+    var widgetsRow=artRow.cloneNode(true);
+    widgetsRow.dataset.wos='widgets';
+    widgetsRow.dataset.shKeys='widgets 桌面 小組件 小组件 ウィジェット 위젯';
+    widgetsRow.querySelector('.tile').innerHTML=icon('M3 3H12V12H3ZM16 3H21V8H16ZM16 12H21V21H16ZM3 16H12V21H3Z');
+    widgetsRow.querySelector('.rt').textContent=T('widget.title','小組件');
+    widgetsRow.querySelector('.rs').textContent=T('widget.sub','依桌面排列，管理本機顯示權限');
+    widgetsRow.addEventListener('click',function(){W.go('Widgets.html',widgetsRow);});
     toneRow.addEventListener('click', function () {
       try { localStorage.setItem('warmth.studio.open', 'quick:tone'); } catch (er) { /* 存不了就只靠網址 */ }
       W.go('Studio.dc.html#tone', toneRow);
@@ -479,6 +486,10 @@
       if (dress && artRow.parentNode !== dress) {
         var adv = document.createElement('div'); adv.className = 'dv';
         dress.insertBefore(artRow, toneRow); dress.insertBefore(adv, toneRow);
+      }
+      if (dress && widgetsRow.parentNode!==dress) {
+        var wdv=document.createElement('div');wdv.className='dv';
+        dress.insertBefore(widgetsRow,toneRow);dress.insertBefore(wdv,toneRow);
       }
       function move(id, card) {
         var r = sc.querySelector('button.row[data-wos="' + id + '"]');

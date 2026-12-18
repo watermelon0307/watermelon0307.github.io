@@ -833,6 +833,8 @@
   });
   root.addEventListener('focusout', (e) => { if (e.target.id === 'ws-s' && e.target === $('ws-s')) scratchSave(true); });
   $('ws-back').addEventListener('click', () => { if (closeSheet()) return; if (W && W.back) W.back(); else history.back(); });
+  $('ws-widgets').setAttribute('aria-label',window.WarmthI18n?.t('widget.open')||'小組件');
+  $('ws-widgets').addEventListener('click', () => {if(W?.live)W.go('Widgets.html',$('ws-widgets'));else toast('請從餘溫主畫面開啟');});
   $('ws-arrange').addEventListener('click', () => { sheetArrange(); sheetShow('arrange', '編排區塊'); });
   $('ws-scrim').addEventListener('click', closeSheet);
   $('ws-sheet-x').addEventListener('click', closeSheet);
