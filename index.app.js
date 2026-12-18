@@ -48409,6 +48409,19 @@ function ywCoreApp(e) {
   api.post('/api/core/extensions/review',run((c,h,b)=>ywExtensionService(A,h).review(b)));
   api.post('/api/core/extensions/decide',run((c,h,b)=>ywExtensionService(A,h).decide(b)));
   api.post('/api/core/extensions/close',run((c,h,b)=>ywExtensionService(A,h).close(b)));
+  // A local trip belongs to this profile. The optional group session only
+  // receives the confirmed, fixed-slot scenery and the chosen avatar number.
+  const island=async c=>{
+    const owner=ywSessionOwner(),epoch=Go(A),file=ywFileEpoch;
+    let engine;
+    try {engine=await import('./os/isles/atlas.mjs');}
+    catch{return c.json({error:'unavailable'},503);}
+    if(owner!==ywSessionOwner()||epoch!==Go(A)||file!==ywFileEpoch)return c.json({error:'profile_changed'},409);
+    return run((ctx,h,b)=>engine.personal({db:A.db,current:h.current,
+      hash:s=>Lo.createHash('sha256').update(s).digest('hex')},b))(c);
+  };
+  api.get('/api/core/isles',island);
+  api.post('/api/core/isles',island);
   api.get('/api/core/voyage',run((c,h)=>ywWorldTrips(A,h).listing()));
   api.post('/api/core/voyage/read',run((c,h,b)=>ywWorldTrips(A,h).load(b)));
   api.post('/api/core/voyage/create',run((c,h,b)=>ywWorldTrips(A,h).create(b)));
