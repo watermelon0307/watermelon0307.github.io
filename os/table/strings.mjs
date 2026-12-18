@@ -1,5 +1,14 @@
 // Traditional Chinese is the canonical key. Translations are loaded with TABLE only.
 const rows=`
+貼上文字匯入|粘贴文字导入|テキストで読み込む|텍스트 붙여넣기|Import text
+裝置讀不到這個檔案，可改用文字匯入。|设备无法读取此文件，可改用文字导入。|ファイルを読み込めません。テキストを貼り付けてください。|파일을 읽을 수 없어요. 텍스트를 붙여넣어 주세요.|This file could not be read. You can paste its text instead.
+模組文字|模组文本|シナリオのテキスト|모듈 텍스트|Module text
+檢查內容|检查内容|内容を確認|내용 확인|Check content
+顯示文字|显示文本|テキストを表示|텍스트 표시|Show text
+請全選後手動複製，劇本包含未公開內容。|请全选后手动复制，剧本包含未公开内容。|未公開の内容を含みます。全文を選択して手動でコピーしてください。|공개하지 않은 내용이 포함되어 있어요. 모두 선택해서 직접 복사하세요.|Includes unrevealed content. Select all and copy it manually.
+全選文字|全选文本|全文を選択|모두 선택|Select all
+模組商城|模组商城|シナリオストア|모듈 스토어|Module store
+探索授權故事與投稿|探索授权故事与投稿|公開作品の検索と投稿|라이선스 작품 탐색과 출품|Discover and submit licensed stories
 已有同名檔案，請換個名稱。|已有同名文件，请换个名称。|同名のファイルがあります。名前を変えてください。|같은 이름의 파일이 있습니다. 다른 이름을 사용하세요.|This file name is taken. Choose another.
 虛擬檔案空間不足。|虚拟文件空间不足。|仮想ファイルの空き容量が足りません。|가상 파일에 남은 공간이 부족합니다.|Not enough space in Files.
 請先在餘溫登入雲端帳號，再開啟好友戰役。|请先在余温登录云端账号，再开启好友战役。|WARMTH のクラウドアカウントにログインしてから開いてください。|WARMTH 클라우드 계정으로 로그인한 후 캠페인을 여세요.|Sign in to your WARMTH cloud account first.

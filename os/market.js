@@ -664,6 +664,7 @@
     var bia = b.getAttribute('data-bi'); if (bia) { biAct(bia, b.getAttribute('data-id')); return; }
     if (m === 'back') { if (S.sheet) close(); else { try { W.back(); } catch (x) { history.back(); } } return; }
     if (m === 'close') { close(); return; }
+    if (m === 'modules') { go('Modules.html'); return; }
     if (m === 'upload') { openUpload({ kind: S.kind || 'theme' }); return; }
     if (m === 'retry') { loadCloud(false); return; }
     if (m === 'more') { loadCloud(true); return; }

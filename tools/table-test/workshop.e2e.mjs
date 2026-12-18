@@ -27,8 +27,20 @@ try {
   const before=await read();
   await context.setOffline(true);
   await file('{"title":');
-  assert.match(await p.locator('#notice').textContent(),/無法解析/);
-  await file(':: 雪地\n看一看 [[尋找船票->碼頭]]\n:: 碼頭\n小船到了。','snow.twee');
+  const pasted=p.locator('textarea[name=pasted]');
+  const blocked=await pasted.isVisible();
+  if(blocked){
+    assert.equal(process.env.CHECK_WEBKIT,'1');
+    assert.match(await p.locator('dialog[open] [role=alert]:visible').innerText(),/裝置讀不到/);
+    await pasted.fill('{"title":');
+    await tap('checkText');
+    assert.match(await p.locator('#sheetMsg').innerText(),/無法解析/);
+    await tap('close');
+  }else assert.match(await p.locator('#notice').textContent(),/無法解析/);
+  const source=':: 雪地\n看一看 [[尋找船票->碼頭]]\n:: 碼頭\n小船到了。';
+  if(blocked) {
+    await tap('pasteDoc');await pasted.fill(source);await tap('checkText');
+  }else await file(source,'snow.twee');
   await tap('yes');
   await fill('模組名稱','船票</h2><img src=x onerror=alert(1)>');
   await tap('section','npcs');
@@ -62,11 +74,33 @@ try {
   assert.ok(!await p.getByText('站台劇透').count());
   const index=await p.locator('button[data-act=copy]').count()-1;
   await tap('download',index);
-  const [download]=await Promise.all([p.waitForEvent('download'),tap('yes')]);
-  const data=await readFile(await download.path(),'utf8');
-  const payload=JSON.parse(data);
+  assert.equal(await p.locator('dialog textarea').count(),0);
+  await tap('showText');
+  const out=p.locator('dialog textarea[readonly]');
+  const data=await out.inputValue(),payload=JSON.parse(data);
   assert.equal(payload.module.title,m.title);
-  await file(data);
+  assert.equal(payload.module.npcs[0].secret,'站台劇透');
+  await tap('selectText');
+  assert.equal(await out.evaluate(el=>el.selectionEnd-el.selectionStart),data.length);
+  await tap('close');
+  assert.equal(await p.locator('dialog textarea').count(),0);
+  const roundTrip=async index=>{
+    await tap('download',index);
+    const [download]=await Promise.all([p.waitForEvent('download'),tap('yes')]);
+    const content=await readFile(await download.path(),'utf8');
+    assert.deepEqual(JSON.parse(content),payload);
+    await file(content);
+    await act('yes').waitFor();
+  };
+  if(!blocked){await roundTrip(index);await tap('close');}
+  await tap('pasteDoc');
+  await pasted.fill('中'.repeat(66000));
+  await tap('checkText');
+  assert.match(await p.locator('#sheetMsg').innerText(),/192 KiB/);
+  assert.equal((await pasted.inputValue()).length,66000);
+  assert.deepEqual(await read(),rows);
+  await pasted.fill(data);
+  await tap('checkText');
   await tap('yes');
   await tap('saveModule');
   const next=await read();
@@ -89,6 +123,12 @@ try {
   assert.equal(finished.length,3);
   assert.equal(finished[0].title,'放晴');
   await context.setOffline(false);
+  if(blocked){
+    await roundTrip(await p.locator('button[data-act=copy]').count()-1);
+    await tap('close');
+    assert.deepEqual(await read(),finished);
+    console.log('Offline File reads unavailable in WebKit. Verified text exchange offline and real file exchange after reconnecting.');
+  }
   await p.reload();
   await tap('workshop');
   await p.getByText('放晴',{exact:true}).waitFor();

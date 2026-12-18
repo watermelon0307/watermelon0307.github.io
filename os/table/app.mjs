@@ -617,6 +617,7 @@ root.addEventListener('click',e=>{
   }
   e.preventDefault();
   const {act,id=''}=el.dataset;
+  if (act==='modules'&&!working&&live()&&!work?.doc&&!modal&&!s.target) { W.go('Modules.html',el); return; }
   if (act==='close') { closeModal(); return; }
   if (act==='mute') return voice?.mute();
   if (act==='leaveVoice') { voice?.leave(); return; }
@@ -669,8 +670,16 @@ W.handleBack=()=>{
 };
 W.hasBack=()=>true;
 W.onOwnerChange(()=>s.close());
+function workshopEntry(){
+  if(location.hash!=='#workshop'||!live()||working)return;
+  history.replaceState(history.state,'',location.pathname+location.search);
+  if(!work&&!modal&&!s.target&&!s.pending)run(()=>action('workshop'));
+}
+window.addEventListener('hashchange',workshopEntry);
 W.onVisibility(visible=>{
   if (visible && !work) s.resume();
-  if (!visible) s.pause();
+  if (visible && work && !work.doc && !modal) { work.source=workshop.library();paint(); }
+  if (visible) workshopEntry();
+  else s.pause();
 });
 paint();

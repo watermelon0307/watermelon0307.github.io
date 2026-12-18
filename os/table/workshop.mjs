@@ -61,8 +61,9 @@ function shelf(data) {
   return h`<section class="panel">
     ${title(t('編寫自己的故事'),'WARMTH TABLE')}
     <p>${t('編輯只在本機進行。每次存入書庫都會新增一份獨立版本。')}</p>
-    <div class="row">${btn('write',t('新建模組'),'primary')}
+    <div class="row">${btn('write',t('新建模組'),'primary')}${btn('modules',t('模組商城'),'soft')}
       <label class="file">${t('從檔案匯入')}<input type="file" id="file" accept=".json,.twee,.tw,.txt"></label>
+      ${btn('pasteDoc',t('貼上文字匯入'))}
     </div>
     <details><summary>${t('支援格式與上限')}</summary>
       <p>${t('餘溫模組 JSON、Twine JSON 和靜態 Twee 段落，最多 192 KiB。')}</p>
@@ -262,16 +263,31 @@ export function input(w,el) {
     obj[key]=Array.from(refs);
   }
 }
+function reviewText(w,text) {
+  w.guard();
+  const doc=parseStory(text);
+  w.confirmAction(doc.title,t('已檢查內容與連線。將在編輯器開啟副本，尚未儲存。請先確認作者、授權與年齡分級。'),()=>edit(w,doc,true),t('開啟副本'));
+}
+function pasteDialog(w,readError=false) {
+  w.guard();
+  w.dialog('paste',t('貼上文字匯入'),h`
+    ${readError&&h`<p class="error" role="alert">${t('裝置讀不到這個檔案，可改用文字匯入。')}</p>`}
+    <p>${t('餘溫模組 JSON、Twine JSON 和靜態 Twee 段落，最多 192 KiB。')}</p>
+    ${label(t('模組文字'),h`<textarea name="pasted" rows="8" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>`)}
+    <div class="row">${btn('close',t('取消'))}${btn('checkText',t('檢查內容'),'primary')}</div>`);
+}
 export async function change(w,el) {
   if (el.id==='file') {
     const file=el.files[0];
-    el.value='';
     if (!file) return;
-    if (file.size>maxFile) throw fault('FILE');
-    const doc=parseStory(await file.text());
-    w.guard();
-    w.confirmAction(doc.title,t('已檢查內容與連線。將在編輯器開啟副本，尚未儲存。請先確認作者、授權與年齡分級。'),()=>edit(w,doc,true),t('開啟副本'));
-    return;
+    let text;
+    try {
+      if (file.size>maxFile) throw fault('FILE');
+      // Some mobile webviews allow choosing a local file while offline,
+      // then reject every Blob read. Keep validation local in both routes.
+      try { text=await file.text(); } catch { return pasteDialog(w,true); }
+    } finally { el.value=''; }
+    return reviewText(w,text);
   }
   if (!/^ed-\d+$/.test(el.name)) return;
   const f=w.fields[Number(el.name.slice(3))];
@@ -291,8 +307,13 @@ export async function change(w,el) {
     }
   } else input(w,el);
 }
+function exportPacket(doc) {
+  const envelope={format:'warmth.table.module/1',module:doc};
+  if(new TextEncoder().encode(JSON.stringify(envelope)).length>maxFile) throw fault('FILE');
+  return envelope;
+}
 function exportModule(doc) {
-  download(doc.title,{format:'warmth.table.module/1',module:doc});
+  download(doc.title,exportPacket(doc),true);
 }
 async function save(w) {
   const record=inspect(w.doc);
@@ -312,8 +333,15 @@ async function save(w) {
   stop(w);
   w.show(t('已存入書庫'));
 }
-export function action(w,key,id) {
+export function action(w,key,id,el) {
   const i=Number(id);
+  if (key==='pasteDoc'&&!w.doc) return pasteDialog(w);
+  if (key==='checkText'&&!w.doc) return reviewText(w,el.closest('dialog').querySelector('textarea[name=pasted]').value);
+  if (key==='selectText') {
+    const field=el.closest('dialog').querySelector('textarea[readonly]');
+    field.focus();field.select();
+    return;
+  }
   if (key==='write') {
     const doc=blank();
     doc.scenes.push(scene());
@@ -321,11 +349,17 @@ export function action(w,key,id) {
   }
   if (key==='copy'||key==='download') {
     const original=w.source[i];
-    return w.confirmAction(original.title,t('這份模組包含故事真相、未公開線索與結局。請避免劇透並遵守授權條款。'),()=>{
-      w.closeModal();
-      if (key==='copy') edit(w,clone(original),false);
-      else exportModule(original);
-    });
+    const warning=t('這份模組包含故事真相、未公開線索與結局。請避免劇透並遵守授權條款。');
+    if (key==='copy') return w.confirmAction(original.title,warning,()=>edit(w,clone(original),false));
+    return w.dialog('confirm',original.title,h`<p class="reading">${warning}</p>
+      <div class="row">${btn('close',t('取消'))}${btn('showText',t('顯示文字'),'soft',i)}${btn('yes',t('匯出'),'primary')}</div>`,
+      {proceed:()=>{exportModule(original);w.closeModal();}});
+  }
+  if (key==='showText'&&!w.doc) {
+    const text=JSON.stringify(exportPacket(w.source[i]));
+    return w.dialog('showText',t('模組文字'),h`<p>${t('請全選後手動複製，劇本包含未公開內容。')}</p>
+      ${label(t('模組文字'),h`<textarea readonly autocomplete="off" rows="8" spellcheck="false">${text}</textarea>`)}
+      <div class="row">${btn('close',t('關閉'))}${btn('selectText',t('全選文字'),'primary')}</div>`);
   }
   if (key==='saveModule') return save(w);
   if (key==='exportDoc') return exportModule(inspect(w.doc));

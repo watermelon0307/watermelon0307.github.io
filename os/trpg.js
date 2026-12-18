@@ -350,6 +350,7 @@
   var SCREENS = {};
   var PARENT = { module: 'shelf', setup: 'runs', cards: 'me', card: 'cards', calendar: 'me', record: 'me', rules: 'explore', themes: 'explore', dice: 'explore', workshop: 'hall', online: 'explore', end: 'runs' };
   function go(screen, arg, keepTab) {
+    if (screen === 'modules') { W.go('Modules.html'); return; }
     if (screen === 'online') { W.go('Table.html'); return; }
     if (G && screen !== 'game') leaveGame();
     S.screen = screen; S.arg = arg;
@@ -445,10 +446,12 @@
   var SHELF_F = 'all';
   SCREENS.shelf = function () {
     var h = top(S.pick ? '選一個模組開團' : '模組書庫', 'Library', '<button class="tr-ib" data-go="workshop" aria-label="創作工坊">' + ic('quill') + '</button>', !S.pick);
-    var F = [['all', '全部'], ['original', '餘溫原創'], ['ai', 'AI 即興'], ['import', '我匯入的'], ['short', '一小時內'], ['solo', '可以單人']];
+    if (!S.pick) h += '<div class="tr-btns"><button type="button" class="tr-btn" data-go="modules">' + ic('shelf') + '模組商城</button></div>';
+    var F = [['all', '全部'], ['original', '餘溫原創'], ['market', '商城'], ['ai', 'AI 即興'], ['import', '我匯入的'], ['short', '一小時內'], ['solo', '可以單人']];
     h += '<div class="tr-filters">' + F.map(function (f) { return '<button class="tr-chip' + (SHELF_F === f[0] ? ' on' : '') + '" data-shelf="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div>';
     var list = allMods().filter(function (m) {
       if (SHELF_F === 'original') return m.source === 'original';
+      if (SHELF_F === 'market') return m.source === 'market';
       if (SHELF_F === 'ai') return m.source === 'ai';
       if (SHELF_F === 'import') return m.source === 'import' || m.source === 'custom';
       if (SHELF_F === 'short') return m.minutes[0] <= 60;

@@ -179,3 +179,7 @@
 .mk-feat-s { margin: 0; font-size: 12.5px; line-height: 1.75; color: var(--wk-ink-2); }
 .mk-feat-a { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .mk-feat-a .mk-mini { min-width: 72px; }
+.mk-modules {width:100%;min-height:48px;margin-top:12px;padding:11px 15px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--wk-well,#123d4814);border-radius:16px;border:1px solid #41726c25;color:var(--wk-ink,inherit);cursor:pointer}
+.mk-modules span {font:700 10px/1.35 system-ui,sans-serif;letter-spacing:.16em;color:var(--wk-ink-2,inherit)}
+.mk-modules b {font:600 15px var(--wk-serif,serif)}
+.mk-modules i {font-size:18px;margin-left:auto;font-style:normal}

@@ -32,8 +32,8 @@ const paths={
 };
 export const icon=key=>h`<svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="${paths[key]}"/></svg>`;
 export const tool=(act,text,key=act,cls='')=>h`<button type="button" data-act="${act}" aria-label="${text}" title="${text}" class="tool ${cls}">${icon(key)}</button>`;
-export function download(name,data) {
-  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+export function download(name,data,compact=false) {
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,compact?0:2)],{type:'application/json'}));
   const a=document.createElement('a');
   a.href=url; a.download=name.replace(/[^\p{L}\p{N} _.-]/gu,'-')+'.json';
   document.body.append(a);

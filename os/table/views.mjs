@@ -49,6 +49,7 @@ export function lobby(s) {
       ${s.before && btn('older',t('更早的戰役'))}`}
   <section class="cards">
     ${btn('workshop',h`${icon('craft')}<span><b>${t('模組工坊')}</b><small>${t('編寫場景、人物與分支 · 可離線使用')}</small></span>`,'portal')}
+    ${btn('modules',h`${icon('director')}<span><b>${t('模組商城')}</b><small>${t('探索授權故事與投稿')}</small></span>`,'portal')}
     ${btn('club',h`${icon('log')}<span><b>${t('跑團大廳')}</b><small>${t('單機冒險、角色卡冊與書庫')}</small></span>`,'portal')}
   </section>`;
 }
