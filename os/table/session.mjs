@@ -28,6 +28,12 @@ export class TableSession {
     }
     if (epoch!==this.generation) throw fault('RETIRED');
   }
+  clearPlan() {
+    // A cancelled handle must not win the earliest-due check in a new room.
+    clearTimeout(this.timer);
+    this.timer=null;
+    this.due=0;
+  }
   reset() {
     this.generation++;
     this.game=null;
@@ -39,7 +45,7 @@ export class TableSession {
     this.stale=false;
     this.refreshing=null;
     this.queued=false;
-    clearTimeout(this.timer);
+    this.clearPlan();
     this.notify('reset');
   }
   close() {
@@ -55,7 +61,7 @@ export class TableSession {
     this.enabled=false;
     this.unsubscribe?.();
     this.unsubscribe=null;
-    clearTimeout(this.timer);
+    this.clearPlan();
     this.notify('suspend');
   }
   resume() {
@@ -80,8 +86,8 @@ export class TableSession {
     if (!this.enabled || !this.me || !this.alive) return;
     const due=Date.now()+delay;
     if (earliest && this.timer && this.due<=due) return;
+    this.clearPlan();
     this.due=due;
-    clearTimeout(this.timer);
     this.timer=setTimeout(()=>{
       this.timer=null;
       this.refresh().catch(()=>{}); // refresh publishes errors to the host
@@ -113,7 +119,7 @@ export class TableSession {
     try { await this.refresh(true); }
     catch (err) {
       this.me=null;
-      clearTimeout(this.timer);
+      this.clearPlan();
       throw err;
     }
     this.watch();

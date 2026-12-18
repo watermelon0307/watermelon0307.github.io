@@ -258,3 +258,36 @@ test('library restoration is append-only, scoped, validated and repeatable',asyn
   assert.throws(commit,/其他視窗/);
   assert.deepEqual([...store.values()],['[]']);
 });
+
+test('an early lobby timer cannot suppress the next room refresh when no realtime notification arrives',async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:100000});
+  const seen=[];
+  const {s}=setup(async(name,args)=>{
+    assert.equal(name,'table_state');
+    seen.push([args.p_game,args.p_known]);
+    return {game:args.p_game,rev:args.p_known===null?1:2,history:[]};
+  });
+  const advance=async ms=>{
+    t.mock.timers.tick(ms);
+    if(s.refreshing)await s.refreshing;
+    await Promise.resolve();
+  };
+  try {
+    await s.connect();
+    s.plan(170);
+    await s.open('alpine');
+    await advance(13600);
+    assert.deepEqual(seen,[['alpine',null],['alpine',1]]);
+    assert.equal(s.game.rev,2);
+    s.plan(0);
+    await s.open('dock');
+    await advance(13600);
+    assert.deepEqual(seen.slice(2),[['dock',null],['dock',1]]);
+    s.pause();
+    await advance(60000);
+    assert.equal(seen.length,4);
+    s.resume();
+    await advance(20);
+    assert.equal(seen.length,5);
+  } finally {s.close();}
+});
