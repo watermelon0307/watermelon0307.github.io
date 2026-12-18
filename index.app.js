@@ -30965,7 +30965,7 @@ function mAA(e) {
 function ywCanRing(e,id) {
   const c = ywContactRole(e,id), now=e.now();
   return !!c && !c.data.proactiveCallOff && c.data.proactiveDailyCap!==0 && c.data.activeness!==0 &&
-    !ywRelOff(e,c,"voice") && !ywQuietEnd(ywQuietHours(e),now) && !(ywSpaceUntil(e)>now.getTime());
+    !ywRelOff(e,c,"voice") && !ywContactQuietEnd(e,c,now) && !(ywSpaceUntil(e)>now.getTime());
 }
 function ywCheckRing(e,call) {
   if (call?.autonomous && call.status==="ringing" && !ywCanRing(e,call.characterId)) {
@@ -33481,6 +33481,15 @@ function ywQuietEnd(q, now) {
   if (q.invalid) return Infinity;
   return d$(now, q.start, q.end) ? ppA(now, q.start, q.end, 0, ()=>0).getTime() : null;
 }
+// 已經排好的問候、節日與其他主動聯絡也要遵守最新作息。
+// 角色可以單獨略過睡眠時段，但不能略過全域安靜時段。
+function ywContactQuietEnd(e, actor, now) {
+  const until = ywQuietEnd(ywQuietHours(e),now);
+  if (until) return until;
+  const hours = ywSleepOf(e,actor);
+  if (!hours || !d$(now,hours.start,hours.end)) return null;
+  return ppA(now,hours.start,hours.end,0,()=>0).getTime();
+}
 function ywContactRole(e, id) {
   const c = zA(e.db, id);
   return c && !ywInitOff(e,c) && !ywRelOff(e,c,"proactive") ? c : null;
@@ -33517,8 +33526,8 @@ function ywBeginContact(e, id, topic, seed) {
       if (ctrl.signal.aborted || active.get(id)!==ticket) return false;
       const actor = ticket.owned() && ywContactRole(e,id);
       const now = e.now();
-      if (!actor || ticket.valid && !ticket.valid() || last!==HC(e,id).lastUserAt || ywQuietEnd(ywQuietHours(e),now) ||
-          ywSpaceUntil(e)>now.getTime() || full && !Dc(e,id,topic,seed).ok) ticket.cancel();
+      if (!actor || ticket.valid && !ticket.valid() || last!==HC(e,id).lastUserAt ||
+          ywSpaceUntil(e)>now.getTime() || (full ? !Dc(e,id,topic,seed).ok : ywContactQuietEnd(e,actor,now))) ticket.cancel();
       return !ctrl.signal.aborted;
     },
     close() {
@@ -33552,8 +33561,9 @@ function VeA(e, A) {
   return { now: i, characterId: A, log: ZeA(e, i.getTime() - n * WeA), dailyCap: ywProCap(MpA(zA(e.db,A)?.data.proactiveDailyCap,t)), goodnightAt: night, wakeTime: night==null ? null : zE(e).end, spaceUntil: ywSpaceUntil(e) };
 }
 function Dc(e, A, t, i, promised=0) {
-  if (!ywContactRole(e,A)) return {ok:false,reason:"permission"};
-  const until = ywQuietEnd(ywQuietHours(e),e.now());
+  const actor = ywContactRole(e,A);
+  if (!actor) return {ok:false,reason:"permission"};
+  const until = ywContactQuietEnd(e,actor,e.now());
   if (until) return {ok:false,reason:"quiet",retryAt:Number.isFinite(until)?until:null};
   const view = VeA(e,A), tune = e.data.tuning.proactive;
   const check = ZF({...view,topic:t,seed:i},tune);
@@ -33619,9 +33629,8 @@ function ywPushPrepare(e, o10) {
       let g = null;
       try {
         e.now = () => new Date(j.run_at);
-        const hours = ywSleepOf(e, c);
         const booked = out.filter(x=>x.kind==="message" && j.run_at-x.at<WeA).length;
-        if (!hours || !d$(e.now(),hours.start,hours.end)) g = Dc(e,c.id,undefined,undefined,booked);
+        g = Dc(e,c.id,undefined,undefined,booked);
       } catch (x) {
         g = null;
       } finally {

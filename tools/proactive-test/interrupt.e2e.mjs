@@ -121,6 +121,7 @@ try {
       inProse:()=>prefs({mode:'none'}),
       interrupted:()=>prefs({mode:'none'}),
       clock:()=>time.setHours(22,30),
+      sleep:()=>time.setHours(23,0),
       newLimit:()=>db.run("INSERT INTO jobs(id,type,character_id,status,run_at,created_at,payload) VALUES(?, 'proactive_log',?,'done',?,?,'{}')",
         'competing',one.id,time.getTime(),time.getTime()),
       other:()=>prefs({chars:[{id:two.id,allow:false}]})
@@ -149,7 +150,7 @@ try {
       assert.deepEqual(value.slice(0,3),[1,false,'sent']);
       assert.ok(value[3]>0);
       assert.equal(value[4],1);
-    } else assert.deepEqual(value,[1,!['clock','newLimit'].includes(key),'skipped',0,Number(key==='newLimit')],key);
+    } else assert.deepEqual(value,[1,!['clock','sleep','newLimit'].includes(key),'skipped',0,Number(key==='newLimit')],key);
   }
 
   const limits=await page.evaluate(async()=>{
@@ -259,9 +260,9 @@ try {
   assert.deepEqual(care,[true,2,1,false,1]);
 
   const ring=await page.evaluate(async()=>{
-    const {e,db,p,one,two,prefs,messages,log,reset,provider,queue}=contactLab;
+    const {e,db,p,one,two,prefs,messages,log,reset,provider,queue,time}=contactLab;
     const out={};
-    for (const kind of ['off','scope','quiet','cap','other','missed','declined']) {
+    for (const kind of ['off','scope','quiet','sleep','cap','other','missed','declined']) {
       await reset();
       const mock=provider(), n=messages(one).length;
       await prefs({chars:[{id:one.id,callOff:false}]});
@@ -272,6 +273,7 @@ try {
       if (kind==='off') await prefs({chars:[{id:one.id,callOff:true}]});
       if (kind==='scope') await prefs({mode:'none'});
       if (kind==='quiet') await prefs({quiet:{enabled:true,start:'13:00',end:'15:00'}});
+      if (kind==='sleep') {time.setHours(23,0);await p.SAA(e,auto.id);}
       if (kind==='cap') await prefs({chars:[{id:one.id,cap:0}]});
       if (kind==='other') await prefs({chars:[{id:two.id,allow:false}]});
       if (kind==='missed') await p.SAA(e,auto.id);
@@ -294,11 +296,46 @@ try {
     return out;
   });
   console.log('Automatic vs. invited calls',ring);
-  for(const key of ['off','scope','quiet','cap'])
+  for(const key of ['off','scope','quiet','sleep','cap'])
     assert.deepEqual(ring[key],['ended','ringing','ringing',1,0,0,0],key);
   assert.deepEqual(ring.other,['ringing','ringing','ringing',1,0,0,1]);
   for(const key of ['missed','declined'])assert.deepEqual(ring[key],[key,'ringing','ringing',1,0,1,1]);
   assert.deepEqual(ring.forecast,[['message',10],['call',31],['message',70]]);
+
+  const sleeping=await page.evaluate(async()=>{
+    const {e,db,p,one,prefs,queue,reset,time,provider,messages,log}=contactLab;
+    const result={}, original=p.zA(db,one.id).data.growth;
+    // Same fixture as the scheduler test. Ensure the daytime control can actually run.
+    p.sc(e,one.id,{data:{growth:{...original,enabled:false}}});
+    if (!p.rp(e,one.id)) throw Error('Inactive hint fixture');
+    for(const key of ['start','midnight','beforeWake','awake','exception','global','reminder']){
+      await reset();
+      const except=key==='exception'||key==='global';
+      p.sc(e,one.id,{data:{quietOff:except,proactiveCallOff:false}});
+      if (key==='global') await prefs({quiet:{enabled:true,start:'00:00',end:'06:00'}});
+      time.setHours(...({start:[23,0],beforeWake:[7,59],awake:[8,0]}[key]||[1,0]));
+      const n=messages(one).length, mock=provider();
+      const job=key==='reminder'
+        ? queue(one,'reminder',{kind:'message',reason:'讀書會'})
+        : queue(one,'gift_hint',{itemId:e.data.mall.items[0].id});
+      await contactJobs.tick();
+      if(db.get('SELECT status FROM jobs WHERE id=?',job)?.status!=='done')throw Error('missing '+key);
+      result[key]=[mock.calls,messages(one).length>n,log(one)];
+      if(key==='midnight'){
+        const autonomous=await p.Kf(e,one.id,{kind:'proactive',reason:'自發聯絡',autonomous:true});
+        const alarm=await p.Kf(e,one.id,{kind:'wake',reason:'事先預約'});
+        result.ringing=[!!autonomous,alarm?.status,log(one)];
+        db.run("DELETE FROM collection WHERE kind='call'");
+      }
+    }
+    p.sc(e,one.id,{data:{growth:original,quietOff:false}});
+    return result;
+  });
+  console.log('Sleep hours, scheduled hints, explicit reminders and calls',sleeping);
+  for(const key of ['start','midnight','beforeWake','global']) assert.deepEqual(sleeping[key],[0,false,0],key);
+  for(const key of ['awake','exception']) assert.deepEqual(sleeping[key],[1,true,1],key);
+  assert.deepEqual(sleeping.reminder,[1,true,0]);
+  assert.deepEqual(sleeping.ringing,[false,'ringing',0]);
 
   const sensing=await page.evaluate(async()=>{
     const {e,db,p,one,two,prefs,log,messages,queue,reset}=contactLab;

@@ -112,10 +112,16 @@ try {
   const box=page.frameLocator('iframe[src*="LifeFile.html"]').last().locator('#lf-soul');
   await box.locator('summary').first().waitFor({state:'visible',timeout:16000});
   assert.match(await box.innerText(),/看書學東西/);
-  await box.locator('summary').first().click();
+  const openFromEdge=async (target,bottom)=>{
+    const size=await target.evaluate(x=>[x.offsetWidth,x.offsetHeight]);
+    assert.ok(size.every(x=>x>=44),'活動與歷程都能從 44px 觸控範圍開啟 '+size);
+    await target.click({position:{x:Math.floor(size[0]/2),y:bottom?size[1]-3:2}});
+    assert.equal(await target.evaluate(x=>x.parentElement.open),true);
+  };
+  await openFromEdge(box.locator('summary').first(),false);
   assert.equal(await box.locator('.lf-meters li').count(),6);
   assert.equal(await box.locator('.lf-spark .ln').count(),1);
-  await box.locator('summary').last().click();
+  await openFromEdge(box.locator('summary').last(),true);
   assert.equal(await box.locator('ol li').count(),48);
   assert.doesNotMatch(await box.innerText(),/NEVER_SHARE/);
   assert.match(await box.innerText(),/規則模擬/);

@@ -136,8 +136,11 @@ node tools/check/architecture.mjs --check
 export LOCAL_SUPABASE_URL=http://127.0.0.1:54321
 export CHROME_PATH=/usr/bin/chromium
 API_ONLY=1 node tools/link-test/friends.e2e.mjs
+node tools/link-test/friends.e2e.mjs --messages-only
 node tools/link-test/friends.e2e.mjs
 ```
+
+第二條指令適用於只驗收訊息和授權的環境。它會啟動兩個瀏覽器，核對好友申請、即時訊息、斷線補收、混合群聊、重複送出和離線撤權。撤權後送達的舊回合應遭拒絕，重新同意後不能讀到先前未授權的文字。這個範圍不含影音通話、錄音和共聽，驗收這些功能須另跑第三條完整指令。
 
 測試只接受 127.0.0.1 的本機 API。帳號以 GoTrue 註冊，瀏覽器從真正的登入工作階段恢復，不包含登入表單測試。可設定 `FRIEND_SHOTS` 存放截圖。在無法取得直連 ICE 位址的網路，可在 127.0.0.1 的 TCP 53778 提供本機 TURN，使用測試用戶 test，將臨時密碼放入環境變數 `LOCAL_TURN_KEY`。勿在測試中使用正式服務的金鑰。
 
