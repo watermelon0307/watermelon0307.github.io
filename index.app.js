@@ -30510,6 +30510,10 @@ function qwA(e, A) {
     });
     t.bus.publish({type:"refresh",scope:"an:events"});
   } else if (r!==A) P$(t,i.id,r,n);
+  if (e.lifeSteps>0 && globalThis.YWCoreEvents) {
+    ywCorePost(t,'life.day',a.life.day,i.id);
+    for(const v of e.visits||[]) ywCorePost(t,v.world?'world.visit':'club.visit',v.id+':'+v.ver,i.id);
+  }
   for (const g of e.impulses) Y3(t, i.id, { valence: g });
   Object.keys(e.drives).length && Y3(t, i.id, { drives: e.drives });
 }
@@ -35399,6 +35403,7 @@ function CMA(e, A) {
       e.db.run("DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author_type = 'character' AND author_id = ?)", A), e.db.run("DELETE FROM posts WHERE author_type = 'character' AND author_id = ?", A), e.db.run("DELETE FROM comments WHERE author_type = 'character' AND author_id = ?", A),
       e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND type IN ('char_post','char_comment','letter_delivery') AND character_id = ?", A);
   });
+  try { if(e.db.getSetting('core.permissions.v1',null))ywCoreHandle(e)?.events.revoke(A); } catch { /* 已刪角色也不能通過讀取檢查 */ }
   ywTpChanged(e,A,["phone","diary"],true);
   ywGuestChanged(e,A);
 }
@@ -44951,6 +44956,7 @@ class GxA {
     } finally {
       this.busy = false;
     }
+    if (!A && globalThis.YWCoreEvents) try { ywCoreTick(this.ctx); } catch(err) { console.warn('[core] tick',err?.name); }
     if (!A) try { ywSoulPulse(this.ctx); } catch (err) { console.warn("[soul] tick",err?.name); }
     return A;
   }
@@ -48161,7 +48167,123 @@ function ywV1List(e, moved) {
   return { clubs, hidden: rows.length - clubs.length };
 }
 // 只有成功、已提交且仍屬本帳號的日程異動需要通知。事件不附人名、內容、社團或存檔識別資料。
+// WARMTH CORE · durable activity and delivery history. Traffic moves only
+// from native domain operations to the local inbox. A replay never calls
+// the producer, an external tool, a model, a notification or the wallet.
+const ywCoreHandles=new WeakMap();
+function ywCoreAllowed(e,topic,id,ref) {
+  if (topic==='agenda.change') return true;
+  const ch=zA(e.db,id);
+  if (!ch || ch.data.sandbox || ywBlkOn(e,ch)) return false;
+  if (topic==='memory.change') return !!ywMP(e,id).longTerm && !!e.db.get(
+    "SELECT 1 FROM memories WHERE character_id=? AND id=? AND superseded_by IS NULL AND retracted_at IS NULL",id,ref);
+  if (ywSoulPermission(e,ch)!=='running' || pi(ch) && !QS('schedule',bg(e,ch,true,false).stage,true)) return false;
+  if (topic==='life.day') return true;
+  if (topic!=='club.visit' && topic!=='world.visit') return false;
+  const N=globalThis.YWAngel, cfg=N?.cfg(e.db), world=topic==='world.visit';
+  const since=world?cfg?.worldSince:cfg?.participateSince;
+  if (!since || !(world?cfg.world && cfg.worldActors:cfg.participate)) return false;
+  const a=e.db.get("SELECT id,ai,mine,active FROM an_accounts WHERE id=? AND mine=1",id);
+  if (!a || !ywAnPermit(e,a,world?'world':'event')) return false;
+  const pos=ref.lastIndexOf(':');
+  if (pos<1) return false;
+  return !!e.db.get(`SELECT 1 FROM an_visits v JOIN an_events x ON x.id=v.event AND x.ver=v.ver
+    JOIN an_posts p ON p.id=x.ref AND p.event=x.id AND p.deleted=0 AND p.vis='public'
+    WHERE v.account=? AND v.event=? AND v.ver=? AND v.source='rule' AND x.spread<>2 AND x.src=?
+    AND v.arrived_at>=? AND v.until_at<=? AND NOT EXISTS (SELECT 1 FROM an_blocks WHERE target=v.account)
+    AND (x.src='city' OR EXISTS (SELECT 1 FROM an_communities c
+      JOIN an_members m ON m.community=c.id AND m.account=v.account
+      JOIN an_members u ON u.community=c.id AND u.account='me'
+      WHERE c.id=x.community AND c.archived_at IS NULL AND MAX(m.created_at,u.created_at)<=v.arrived_at))`,
+    id,ref.slice(0,pos),Number(ref.slice(pos+1)),world?'city':'user',since,e.now().getTime());
+}
+function ywCoreHandle(e) {
+  const api=globalThis.YWCoreEvents;
+  if (!api || !e?.db || !ywBurstCurrent(e) || gF || ywRestoreTransaction) return null;
+  const owner=ywSessionOwner(), epoch=Go(e), file=ywFileEpoch;
+  let h=ywCoreHandles.get(e.db);
+  if(h?.current())return h;
+  const source=globalThis.YWVecMemApp?.db===e.db ? globalThis.YWVecMemApp : e;
+  const current=()=>epoch===Go(e) && file===ywFileEpoch && owner===ywSessionOwner() &&
+    !gF && !ywRestoreTransaction && ywBurstCurrent(e);
+  const refresh=scope=>source.bus.publish({type:'refresh',scope});
+  const events=api.open({db:e.db,current,now:()=>source.now().getTime(),
+    allowed:(t,id,ref)=>ywCoreAllowed(source,t,id,ref),
+    name:id=>zA(e.db,id)?.name,
+    changed:privateChange=>refresh(privateChange?'core:privacy':'core:changes'),
+    delivered:ev=>source.bus.publish({type:'core',topic:ev.topic,receipt:ev.id})
+  });
+  h={events,current,next:0,busy:false};
+  ywCoreHandles.set(e.db,h);
+  return h;
+}
+function ywCorePost(e,topic,ref,actor='') {
+  if (!globalThis.YWCoreEvents) return;
+  try {
+    if (!ywCoreHandles.has(e.db) && !e.db.getSetting('core.permissions.v1',null))return;
+    const h=ywCoreHandle(e);
+    if(!h)return;
+    const result=h.events.post(topic,{actor,ref,delay:30000});
+    if(result && !result.duplicate) {
+      h.next=0;
+      queueMicrotask(()=>{if(h.current())globalThis.YWVecMemApp?.bus?.publish({type:'refresh',scope:'core:changes'});});
+    }
+  } catch (err) { console.warn('[core] inbox unavailable',err?.name); }
+}
+function ywCoreTick(e) {
+  const q=globalThis.WarmthTasks;
+  if (!q || !globalThis.YWCoreEvents || document.hidden || gF || !ywBurstCurrent(e))return;
+  const now=e.now().getTime(), old=ywCoreHandles.get(e.db);
+  if (old?.current() && (old.busy || now<old.next && old.next-now<=30000)) return;
+  if (!old && !e.db.getSetting('core.permissions.v1',null))return;
+  const h=ywCoreHandle(e);
+  if (!h || h.busy)return;
+  h.busy=true;
+  q.run(signal=>{
+    if(signal?.aborted || !h.current() || document.hidden)return;
+    const result=h.events.drain(4);
+    h.next=e.now().getTime()+(result.delivered+result.stopped===4 ? 0 : result.failed ? 5000 : 15000);
+  },{owner:e,key:'core:delivery',priority:4,tag:'persona',disposable:true,timeout:15000})
+    .catch(err=>{if(err?.name!=='AbortError')console.warn('[core] retry later',err?.name);})
+    .finally(()=>{h.busy=false;});
+}
+function ywCoreApp(e) {
+  const api=new wU(), A=e.ctx;
+  const run=fn=>async c=>{
+    try {
+      const current=ywSessionOwner(),epoch=Go(A),file=ywFileEpoch;
+      const payload=c.req.method==='GET'?null:await c.req.json().catch(()=>null);
+      if (current!==ywSessionOwner() || epoch!==Go(A) || file!==ywFileEpoch)return c.json({error:'profile_changed'},409);
+      const h=ywCoreHandle(A);
+      if(!h)return c.json({error:'unavailable'},503);
+      if(c.req.method!=='GET' && (!payload || typeof payload!=='object' || Array.isArray(payload)))
+        return c.json({error:'invalid_request'},400);
+      return c.json(fn(c,h,payload));
+    } catch(err) {
+      const status=[400,404,409].includes(err?.status)?err.status:503;
+      return c.json({error:status===503?'unavailable':err.message},status);
+    }
+  };
+  api.get('/api/core/activity',c=>{
+    if(!ywBurstCurrent(A) || !A.db.getSetting('core.permissions.v1',null))return c.json({recent:null});
+    return run((_,h)=>({recent:h.events.latest()}))(c);
+  });
+  api.get('/api/core/events',run((c,h)=>{
+    const before=c.req.query('before');
+    return h.events.list({source:c.req.query('source')||null,before:before?Number(before):null});
+  }));
+  api.get('/api/core/events/:id',run((c,h)=>({log:h.events.history(Number(c.req.param('id')))})));
+  api.put('/api/core/permissions',run((c,h,b)=>h.events.configure(b)));
+  api.post('/api/core/events/:id',run((c,h,b)=>{
+    const r=h.events.dispatch(Number(c.req.param('id')),b.revision,b.command);
+    h.next=0;
+    if(['retry','deliver','replay'].includes(b.command))ywCoreTick(A);
+    return r;
+  }));
+  return api;
+}
 function ywCalendarChanged(ctx) {
+  if (globalThis.YWCoreEvents && ctx?.now)ywCorePost(ctx,'agenda.change',String(ctx.now().getTime()));
   try { if (ywBurstCurrent(ctx)) ctx.bus?.publish({ type: "refresh", scope: "life:calendar" }); }
   catch { /* 訂閱端失效不能令已提交的寫入重試 */ }
 }
@@ -50011,7 +50133,7 @@ function zUA(e) {
     const E = A.data.dressup, d = [...E.frames, ...E.bubbles, ...E.backgrounds].find((f) => f.id === c);
     return !!d && (!!d.starter || !!d.signin) && !mx(A).includes(c);
   };
-  i.use("*", async (c, E) => !a || c.req.path === "/api/login" || c.req.path === "/api/health" || c.req.path === "/api/calendar.ics" ? E() : dGA(c, "yw_auth") !== a ? c.json({ error: "unauthorized" }, 401) : E()), i.route("/", KUA(e)), i.route("/", ywSocApp(e)), i.route("/", ywAnApp(e)), i.route("/", ywAnRoomApp(e)), i.route("/", ywCoupleApi(e)), i.post("/api/login", async (c) => {
+  i.use("*", async (c, E) => !a || c.req.path === "/api/login" || c.req.path === "/api/health" || c.req.path === "/api/calendar.ics" ? E() : dGA(c, "yw_auth") !== a ? c.json({ error: "unauthorized" }, 401) : E()), i.route("/", KUA(e)), i.route("/", ywSocApp(e)), i.route("/", ywCoreApp(e)), i.route("/", ywAnApp(e)), i.route("/", ywAnRoomApp(e)), i.route("/", ywCoupleApi(e)), i.post("/api/login", async (c) => {
     const { password: E } = await c.req.json();
     if (!a) return c.json({ ok: true });
     const d = Buffer.from(Lo.createHash("sha256").update(`yuwen|${E ?? ""}`).digest("hex"));
@@ -50609,6 +50731,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       });
       if(result.status)return c.json({error:result.error},result.status);
       ywMemoryChanged(A,result.characterId,id!==result.id?(E.mergeId?[id,E.mergeId]:[id]):[]);
+      if (id!==result.id && result.id) ywCorePost(A,'memory.change',result.id,result.characterId);
       return c.json(result);
     } catch (d) {
       if (d instanceof ZE) return c.json({ error: d.message }, 400);

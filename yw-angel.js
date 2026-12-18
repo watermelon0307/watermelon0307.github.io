@@ -957,7 +957,7 @@
     if(!actor)return null;
     const rows=[];
     if(clubs.length && allowed(D,actor,'event'))for(const row of clubs)rows.push({...row,since:c.participateSince});
-    if(worlds.length && allowed(D,actor,'world'))for(const row of worlds)rows.push({...row,since:c.worldSince});
+    if(worlds.length && allowed(D,actor,'world'))for(const row of worlds)rows.push({...row,since:c.worldSince,world:true});
     if(!rows.length)return null;
     const recent=db.all('SELECT arrived_at,until_at FROM an_visits WHERE account=? AND arrived_at>?',id,since-DAY)
       .map(r=>({at:Number(r.arrived_at),until:Number(r.until_at)}));
@@ -975,7 +975,7 @@
         if(!v || state.energy-v.cost<tuning.sleepBelow)continue;
         taken.add(e.id);
         recent.push({at,until});
-        return {action,reason:'event',visit:{id:e.id,ver:Number(e.ver),at,until}};
+        return {action,reason:'event',visit:{id:e.id,ver:Number(e.ver),at,until,...(e.world ? {world:true} : {})}};
       }
       return null;
     };

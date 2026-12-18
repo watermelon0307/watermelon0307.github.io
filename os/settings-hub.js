@@ -28,7 +28,7 @@
     length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
     widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion', initpolicy: 'companion', sendkey: 'companion', voicebars: 'companion', chathud: 'companion', chattools: 'companion',
     identity: 'account', security: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', sing: 'service', ai: 'service', mcp: 'service', diag: 'service',
-    install: 'device', device: 'device', localdraft: 'device', recovery: 'device', backup: 'device', restore: 'device', perf: 'help', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
+    corehub: 'device', install: 'device', device: 'device', localdraft: 'device', recovery: 'device', backup: 'device', restore: 'device', perf: 'help', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
   var BY_TEXT = [
     [/裝扮空間|装扮空间|流暢優先|流畅优先/, 'look'],
     [/訊息通知|通知預覽|深夜勿擾|來電鈴聲|主動訊息|主动消息|主动讯息|聲音與通話|声音与通话|App 配樂|App 配乐/, 'notify'],
@@ -294,6 +294,7 @@
       voiceRow.onclick = () => loadVoice(enabled !== null);
       loadVoice();
     }
+    var coreRow, coreDv;
     var initRow = null, initDv = null, initSub = '';
     var INIT_MODE = { all: '都可以', chatted: '只有你主動聊過的角色', none: '全部都不要' };
     function initPaint() {
@@ -444,7 +445,18 @@
       }
       if (draftRow.nextElementSibling !== draftDv || draftDv.nextElementSibling !== sendRow) sendRow.before(draftRow, draftDv);
       if (recoverRow && (recoverRow.nextElementSibling !== recoverDv || recoverDv.nextElementSibling !== draftRow)) draftRow.before(recoverRow, recoverDv);
-      const first = recoverRow || draftRow;
+      if (!coreRow) {
+        coreRow=initRow.cloneNode(true); coreDv=initDv.cloneNode(false);
+        coreRow.dataset.wos='corehub';
+        coreRow.dataset.shKeys='事件 事件簿 權限 权限 重試 重试 隱私 隐私 WARMTH CORE';
+        coreRow.querySelector('.tile').innerHTML=icon('M5 4h14v16H5zM8 8h8M8 12h8M8 16h4');
+        coreRow.querySelector('.rt').textContent=T('core.title','事件簿與權限');
+        coreRow.querySelector('.rs').textContent=T('core.sub','設定事件紀錄，查看重試與取消');
+        coreRow.onclick=()=>W.go('Universe.html',coreRow);
+      }
+      const afterCore=recoverRow || draftRow;
+      if (coreRow.nextElementSibling!==coreDv || coreDv.nextElementSibling!==afterCore) afterCore.before(coreRow,coreDv);
+      const first = coreRow;
       if (voiceRow.nextElementSibling !== voiceDv || voiceDv.nextElementSibling !== first) first.before(voiceRow, voiceDv);
       if (hudRow && (hudRow.nextElementSibling !== hudDv || hudDv.nextElementSibling !== voiceRow)) voiceRow.before(hudRow,hudDv);
       if (toolsRow && hudRow && (toolsRow.nextElementSibling !== toolsDv || toolsDv.nextElementSibling !== hudRow)) hudRow.before(toolsRow,toolsDv);

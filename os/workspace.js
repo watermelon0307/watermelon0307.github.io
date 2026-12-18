@@ -865,9 +865,47 @@
     else if (ev.scope === 'life:share') loadShare();
     else if (ev.scope === 'all' || ev.scope === 'characters') { S.chars = null; loadAll(); }
   });
+  // Read the latest eligible receipt, leaving the workspace unchanged when
+  // logging is off or the host is an older build. Never persist this preview.
+  const receipt=$('ws-receipt');
+  let receiptSeq=0, onScreen=false, queuedReceipt=false;
+  function clearReceipt(){
+    ++receiptSeq;
+    receipt.hidden=true;
+    receipt.children[1].textContent='';
+  }
+  function loadReceipt(){
+    if(!valid() || !live() || !onScreen || queuedReceipt)return;
+    queuedReceipt=true;
+    queueMicrotask(async()=>{
+      queuedReceipt=false;
+      if(!valid() || !onScreen)return;
+      const seq=++receiptSeq;
+      try{
+        const {recent}=await api('/api/core/activity');
+        if(seq!==receiptSeq || !valid() || !onScreen)return;
+        if(!recent){clearReceipt();return;}
+        const l=window.WarmthI18n;
+        const at=new Intl.DateTimeFormat(l.lang(),{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(recent.at);
+        receipt.children[0].textContent=l.t('core.title');
+        receipt.children[1].textContent=at+' · '+l.t('core.'+recent.topic);
+        receipt.hidden=false;
+      } catch { if(seq===receiptSeq)clearReceipt(); }
+    });
+  }
+  receipt.onclick=()=>{if(valid() && onScreen && !receipt.hidden)W.go('Universe.html',receipt);};
+  W?.onVisibility?.(v=>{onScreen=v;if(v)loadReceipt();else clearReceipt();});
+  W?.on?.(ev=>{
+    if(!ev || !valid())return;
+    if(ev.type==='memory_change' || ev.type==='refresh' && /^(?:core:privacy|an:|character|proactive|relationship|privacy|pause|all$)/.test(ev.scope||'')){
+      clearReceipt();loadReceipt();
+    } else if(ev.type==='refresh' && ev.scope==='core:changes')loadReceipt();
+  });
+  document.addEventListener('warmth:lang',loadReceipt);
   function retirePage() {
     if (retired) return;
     retired = true;
+    clearReceipt();
     agenda.stop();
     clearTimeout(scratchT);
     discardHeld();

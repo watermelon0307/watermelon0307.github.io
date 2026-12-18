@@ -7,6 +7,7 @@
 <title>工作空間</title>
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="Workspace" data-fit="flex"></script>
+<script src="i18n.js"></script>
 <script src="todo-core.js"></script>
 <script src="mood-store.js"></script>
 <link rel="stylesheet" href="workspace.css">
@@ -26,6 +27,7 @@
   </header>
   <main class="ws-scroll" id="ws-scroll">
     <section class="ws-hero" id="ws-hero" aria-label="今天"></section>
+    <button type="button" id="ws-receipt" hidden><b></b><span></span><span aria-hidden="true">›</span></button>
     <div class="ws-note" id="ws-note" role="status" hidden></div>
     <div class="ws-grid" id="ws-grid"></div>
   </main>
