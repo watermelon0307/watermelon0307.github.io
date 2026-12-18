@@ -220,10 +220,26 @@ function inPage() {
     console.log('… 找不到 playwright，略過需要真的畫出來的檢查（圖塊、物件、作物、圖示、人物、特效）');
   } else {
     var browser = await pw.chromium.launch(), page = await browser.newPage(), errors = [];
+    // Use the same HTTP loading rules as the app. Managed browsers can
+    // disallow file: pages. Serve only the preview and its two scripts.
+    var files = new Map([
+      ['/tools/farm-test/art-preview.html', 'text/html'],
+      ['/os/farm-data.js', 'text/javascript'],
+      ['/os/farm-art.js', 'text/javascript']
+    ]);
+    var preview = require('node:http').createServer(function (req, res) {
+      if (!files.has(req.url)) { res.writeHead(404).end(); return; }
+      res.writeHead(200, { 'Content-Type': files.get(req.url) + '; charset=utf-8' });
+      res.end(fs.readFileSync(path.join(ROOT, req.url)));
+    });
     try {
       page.on('pageerror', function (e) { errors.push(e.message); });
       await page.addInitScript(function () { window.__artWarns = []; var w = console.warn; console.warn = function () { window.__artWarns.push(Array.prototype.join.call(arguments, ' ')); return w.apply(console, arguments); }; });
-      await page.goto('file://' + path.join(ROOT, 'tools', 'farm-test', 'art-preview.html'));
+      await new Promise(function (resolve, reject) {
+        preview.once('error', reject);
+        preview.listen(0, '127.0.0.1', resolve);
+      });
+      await page.goto('http://127.0.0.1:' + preview.address().port + '/tools/farm-test/art-preview.html');
       await page.waitForFunction('window.PREVIEW_READY === true', null, { timeout: 30000 }).catch(function () {});
       ok(errors.length === 0, '預覽頁沒有錯誤', errors.join(' | '));
       var times = await page.evaluate(function () {
@@ -234,7 +250,7 @@ function inPage() {
       ok(m && +m[1] < 150, '第一次畫圖塊約 ' + (m ? m[1] : '?') + ' ms（要 < 150）');
       var results = await page.evaluate(inPage);
       results.forEach(function (r) { ok(r.ok, r.name, r.detail); });
-    } finally { await browser.close(); }
+    } finally { preview.close(); await browser.close(); }
   }
   console.log('\n' + passed + ' 過、' + failed + ' 沒過');
   process.exit(failed ? 1 : 0);

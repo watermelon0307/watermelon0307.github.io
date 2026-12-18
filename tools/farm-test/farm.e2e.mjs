@@ -12,6 +12,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const shotsAt = process.argv.indexOf('--shots'), SHOTS = shotsAt > 0 ? process.argv[shotsAt + 1] : '';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.md': 'text/plain' };
 const server = http.createServer((req, res) => {
+  // A top-level Chromium visit also asks the test origin for a site icon.
+  // Farm normally runs inside the OS frame. Keep errors on every app asset.
+  if (req.url === '/favicon.ico') { res.writeHead(204).end(); return; }
   const p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
   if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream', 'cache-control': 'no-store' }); fs.createReadStream(p).pipe(res);
@@ -48,7 +51,30 @@ async function walkTo(page, x, y) {
   }
   if (last) await page.keyboard.up(last); await sleep(80);
 }
-async function face(page, key) { await page.keyboard.down(key); await sleep(35); await page.keyboard.up(key); await sleep(90); }
+// Check the same target the game uses. Turning moves the character a
+// little, and on a busy renderer 35 ms can span zero frames or two. Let
+// the previous swing finish, line up, then press Space exactly once.
+async function tend(page, key) {
+  const [dir, x, y] = {a:[6,14,13], w:[4,15,12], s:[0,15,14]}[key];
+  const aimed = () => st(page, ([dir,x,y]) => {
+    const tile = PixelFarm.target();
+    return PixelFarm.me().dir === dir && tile[0] === x && tile[1] === y;
+  }, [dir,x,y]);
+  await page.waitForFunction(() => PixelFarm.scene.useT <= 0);
+  for (let tries = 0; tries < 4 && !(await aimed()); tries++) {
+    await walkTo(page, 15, 13);
+    if (await aimed()) break;
+    await page.keyboard.down(key);
+    try {
+      await page.waitForFunction(d => PixelFarm.me().dir === d, dir, {timeout: 2500});
+    } finally {
+      await page.keyboard.up(key);
+    }
+  }
+  if (!(await aimed())) throw new Error('無法對準田格 ' + x + ',' + y);
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => !PixelFarm.useEdge && PixelFarm.scene.useT <= 0);
+}
 
 console.log('建立世界');
 let { ctx, page } = await open({ width: 1280, height: 800 });
@@ -75,19 +101,30 @@ ok(Number.isInteger(s.z) && Math.abs(s.css - s.cw * s.z) < 1 && /pixelated|crisp
 ok(/小田/.test(await page.textContent('#fname')) && /春 1 日/.test(await page.textContent('#fday')) && /新手教學 1\/6/.test(await page.textContent('#fquest')), 'HUD：名字、日期、任務追蹤');
 
 console.log('走路與新手教學');
-await walkTo(page, 6, 8); await hold(page, 's', 500);
-ok(await until(page, () => PixelFarm.me().map === 'farm'), '用鍵盤走到門口，出門到農場');
+await walkTo(page, 6, 8);
+await page.keyboard.down('s');
+try {
+  ok(await until(page, () => PixelFarm.me().map === 'farm'), '用鍵盤走到門口，出門到農場');
+} finally {
+  await page.keyboard.up('s');
+}
+// Moving left immediately after the warp into (24,7) hits the mailbox
+// at (21,7). Follow the lane before crossing the field on row 13. The
+// number of frames spent changing maps varies between CI and desktop.
+await walkTo(page, 24, 13);
+const lane = await me(page);
+ok(Math.floor(lane.x) === 24 && Math.floor(lane.y) === 13, '沿著家門前的小路走到田邊', lane);
 ok((await me(page)).tut === 1 && /2\/6/.test(await page.textContent('#fquest')), '教學前進到第 2 步');
 await walkTo(page, 15, 13);
 let a = await me(page); ok(Math.floor(a.x) === 15 && Math.floor(a.y) === 13, '走到田中間（15,13）', a);
 await page.keyboard.press('1');
-for (const k of ['a', 'w', 's']) { await face(page, k); await page.keyboard.press('Space'); await sleep(380); }
+for (const k of ['a', 'w', 's']) await tend(page, k);
 let soil = await st(page, () => Object.keys(PixelFarm.state.maps.farm.soil).length);
 ok(soil === 3 && (await me(page)).tut === 2, '鋤了 3 格田，教學到第 3 步', { soil, tut: (await me(page)).tut });
 await walkTo(page, 15, 13); await page.keyboard.press('7');   // 點方向鍵轉身會走一小步，每一輪先站回格子中央
-for (const k of ['a', 'w', 's']) { await face(page, k); await page.keyboard.press('Space'); await sleep(380); }
+for (const k of ['a', 'w', 's']) await tend(page, k);
 await walkTo(page, 15, 13); await page.keyboard.press('2');
-for (const k of ['a', 'w', 's']) { await face(page, k); await page.keyboard.press('Space'); await sleep(380); }
+for (const k of ['a', 'w', 's']) await tend(page, k);
 s = await st(page, () => { const m = PixelFarm.state.maps.farm; return Object.values(m.soil).map((so) => [so.c && so.c.id, so.w]); });
 a = await me(page);
 ok(s.length === 3 && s.every((x) => x[0] === 'turnip' && x[1] === 1) && a.tut === 4 && a.water === 17 && a.energy < 100, '播種、澆水各 3 格：田裡有濕的蕪菁、水壺少 3 格、體力有扣', { s, a: { tut: a.tut, water: a.water, e: a.energy } });
@@ -171,7 +208,10 @@ ok(!hit(s.quest, s.tools) && !hit(s.stat, s.date) && !hit(s.hot, s.stick) && !hi
 const p0 = await me(page);
 const sb = await page.$eval('#fstick', (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
 await page.dispatchEvent('#fstick', 'pointerdown', { pointerId: 5, clientX: sb[0], clientY: sb[1], bubbles: true });
-await page.dispatchEvent('#fstick', 'pointermove', { pointerId: 5, clientX: sb[0] - 40, clientY: sb[1], bubbles: true }); await sleep(500);
+await page.dispatchEvent('#fstick', 'pointermove', { pointerId: 5, clientX: sb[0] - 40, clientY: sb[1], bubbles: true });
+// Rendering the first mobile map can consume most of a fixed 500ms hold.
+// Release once the same one-tile movement criterion is observable.
+await until(page, x => PixelFarm.me().x < x - 1, 2500, p0.x);
 await page.dispatchEvent('#fstick', 'pointerup', { pointerId: 5, clientX: sb[0] - 40, clientY: sb[1], bubbles: true });
 const p1 = await me(page); ok(p1.x < p0.x - 1 && Math.abs(p1.y - p0.y) < 0.3, '拖搖桿往左，人物往左走', { p0: [p0.x, p0.y], p1: [p1.x, p1.y] });
 await st(page, () => { const a = PixelFarm.me(); a.map = 'farm'; a.x = 15.5; a.y = 13.5; a.dir = 6; PixelFarm.do({ t: 'slot', i: 0 }); }); await until(page, () => PixelFarm.scene.mapKey === 'farm'); await sleep(250);
