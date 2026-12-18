@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#202c31">
 <title>餘溫 WARMTH｜2027 開發規劃與版本路線圖</title>
 <style>
 *{box-sizing:border-box}
@@ -15,7 +16,6 @@ nav a,button{font:inherit;font-size:14px;color:inherit;text-decoration:none;whit
 nav a:hover,nav a[aria-current]{background:#3c5054}
 button{cursor:pointer;background:var(--teal);color:white;border:none}
 button:hover{filter:brightness(1.15)}
-nav button{margin-left:auto;color:var(--ink);background:#fdd6b9}
 :focus-visible{outline:3px solid #ec8c37;outline-offset:2px}
 main{max-width:954px;margin:auto}
 section{margin:26px 12px;padding:5% 6%;background:var(--paper);border-radius:8px;box-shadow:0 3px 14px #25240f09}
@@ -72,33 +72,102 @@ ol{margin:10px 0;padding-left:1.5em}
 li{padding:5px 0}
 li::marker{font-weight:bold;color:var(--red)}
 code{font-size:.9em;overflow-wrap:anywhere}
+/* The original A4 layout is also the printable copy. Keep reading tools off paper. */
+@media screen{
+ html{scroll-padding-top:66px}
+ body{overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+ nav div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:952px;padding:6px 10px;gap:4px}
+ nav a{font-weight:bold;text-align:center;min-height:44px;display:grid;place-items:center;padding:6px 3px;font-size:15px}
+ nav [aria-current]{box-shadow:inset 0 -3px #ffb486}
+ button,.linkBtn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;line-height:1.4}
+ .tools{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+ .bar .tools{gap:6px}
+ .tools button,.linkBtn,.chapters a{font-size:15px;font-weight:bold;text-decoration:none;padding:10px 14px;border-radius:6px}
+ .secondary,.chapters a{background:#eaf2ee;color:#154e48}
+ .linkBtn{background:var(--teal);color:#fff}
+ .chapters{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+ .chapters a{display:flex;align-items:center;font-size:14px;padding:6px 12px;min-height:44px}
+ .offline{display:block;margin:9px 0 0;font-size:14px}
+ .offline[data-ready]{color:var(--teal)}
+ .offline[data-ready]::before{content:'✓ ';font-weight:bold}
+ #checks{margin-top:16px}
+ #status{margin-bottom:8px}
+ #count{letter-spacing:.02em}
+ .bar{align-items:end;margin-top:18px}
+ .transfer{margin-top:14px}
+ button[hidden],[hidden]{display:none!important}
+ textarea{display:block;width:100%;min-height:12em;resize:vertical;line-height:1.5;
+   font-family:inherit;font-size:16px;padding:10px;border:1px solid #849792;background:#fff;color:var(--ink);
+   border-radius:6px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+ .pasteLabel{display:block;margin:10px 0 0;padding:0;border:0;cursor:text}
+ .pasteLabel:hover{background:transparent}
+ #bufferHint{margin:8px 0 0;font-size:14px}
+ #fixes{margin:26px 12px;padding:5% 6%;background:var(--paper);border-radius:8px;box-shadow:0 3px 14px #25240f09}
+ #fixes .tools{margin-top:14px;margin-bottom:14px}
+ #fixes .track{margin-top:12px}
+ #fixes details{border-top:1px solid var(--line)}
+ #fixes summary{padding:15px 3px;cursor:pointer;font-weight:bold;color:var(--teal)}
+ summary small{margin:4px 0 0;font-family:ui-monospace,monospace;font-size:13px;color:var(--muted)}
+ .diff{margin:0 0 16px;width:100%;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;
+   tab-size:2;text-align:left;font:14px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;
+   color:#213336;background:#f1f2ee;border:1px solid var(--line);padding:11px 12px;border-radius:6px}
+ .diff span{display:block;min-height:1.55em}
+ .diff .add{color:#164931;background:#d9ebdd}
+ .diff .del{color:#842817;background:#f9dcd2}
+ .diff .hunk{color:#164d72;background:#dbe9f2}
+ .footerLinks{margin:22px 0 0;display:flex;justify-content:space-between;flex-wrap:wrap}
+ .footerLinks a{color:var(--teal);padding:10px 4px}
+}
 @media screen and (max-width:650px){
- body{font-size:15px}
- nav div{flex-wrap:wrap;gap:0;padding:3px 6px}
- nav a,nav button{padding:8px 9px;font-size:13px}
- html{scroll-padding-top:105px}
- section{margin:12px 6px;padding:22px 16px}
- .hero{grid-template-columns:1fr 32%;gap:0}
- .hero p{font-size:15px}
- .hero svg{align-self:start}
+ body{font-size:16px}
+ section,#fixes{margin:10px 6px;padding:20px 16px}
+ h2{font-size:26px;margin:22px 0 12px}
+ .bar{align-items:center}
+ .tools button,.linkBtn{padding:9px 12px;font-size:14px}
+ .hero{padding:18px 0 12px;grid-template-columns:minmax(0,1fr) 34%}
+ .hero p{font-size:16px}
+ .hero>div{display:contents}
+ .hero p{grid-column:1/-1;grid-row:2;margin-top:5px}
+ .hero h1{grid-column:1;grid-row:1}
+ .hero svg{grid-column:2;grid-row:1}
+ .hero svg{align-self:center}
  .track,.metric{grid-template-columns:1fr}
- .route :is(tbody,tr,th,td),.route{display:block}
- .route thead{display:none}
- .route :is(th,td){width:100%!important;padding:6px 0}
- .route td:last-child:before{content:'驗收　';color:var(--teal);font-weight:bold}
- .route tr{padding:8px 0}
+ .track{gap:14px}
+ .route td{width:100%;padding:4px 0}
+ .route td:last-child::before{content:'驗收　';color:var(--teal);font-weight:bold}
  .route .ver{display:inline;margin-right:12px}
- th,td{padding:10px 5px}
- th:first-child,.catalog th:first-child{width:36%}
- label{gap:7px;grid-template-columns:auto 3.2em 1fr}
- header,footer{font-size:10px}
+ .note{padding:13px 14px}
+ .tools button,.linkBtn{flex:1 1 auto}
+ .chapters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .chapters a{padding:8px 10px}
+ #checks label{grid-template-columns:auto minmax(0,1fr);gap:5px 12px;align-items:center;padding:13px 4px}
+ #checks input{grid-column:1;grid-row:1/span 2;margin:3px 0 0;width:24px;height:24px;align-self:start}
+ #checks label b{font-size:13px;margin:0;line-height:1.5}
+ #checks label span{grid-column:2}
+ #checks label small{margin-top:4px;font-size:15px}
+ #checks label strong{line-height:1.5}
+ .diff{padding:8px}
+ table,tbody,tr,td,th{display:block}
+ table thead{display:none}
+ table tr{padding:9px 0}
+ th:first-child,.catalog th:first-child,table td{width:100%;padding:4px 0}
+ header,footer{letter-spacing:.045em;gap:6px}
+}
+@media screen and (max-width:379px){
+ nav div{padding:5px 4px}
+ nav a{font-size:14px}
+ .bar .tools{width:100%}
+ .chapters a{padding:6px 7px}
+}
+@media print{
+ .screenOnly,#fixes{display:none!important}
 }
 @page{size:A4;margin:0}
 @media print{
  body{background:white;font-size:14px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
  nav,button,#status{display:none}
  section{margin:0;padding:13mm 15mm 12mm;border-radius:0;box-shadow:none;min-height:296mm;display:flex;flex-direction:column;break-after:page}
- section:last-child{break-after:auto}
+ section:last-of-type{break-after:auto}
  footer{margin-top:auto}
  section> :nth-last-child(2){margin-bottom:16px}
  h2{font-size:34px}
@@ -116,10 +185,13 @@ code{font-size:.9em;overflow-wrap:anywhere}
  #quality h3{margin-top:13px}
 }
 </style>
+<noscript><style>.requiresScript,.offline,#status,#meter,.bar,.transfer{display:none!important}</style></noscript>
 </head>
 <body>
-<nav aria-label="規劃章節"><div>
-<a href="#vision">總覽</a><a href="#versions">版本</a><a href="#plan">2027 清單</a><a href="#engines">AI 核心</a><a href="#life">角色與生活</a><a href="#studio">遊戲與創作</a><a href="#quality">效能驗收</a><button id="print">列印／PDF</button>
+<nav aria-label="2027 開發文件"><div>
+<a href="#vision" aria-current="location">發展規劃</a>
+<a href="#plan">開發清單</a>
+<a href="#fixes">V1.5 修正</a>
 </div></nav>
 <main>
 <section id="vision">
@@ -134,6 +206,18 @@ code{font-size:.9em;overflow-wrap:anywhere}
 <path d="M10 173 Q100 264 307 80 M43 80 Q160 244 269 191" fill="none" stroke="#245d59" stroke-width="1.5"/>
 <circle cx="265" cy="114" r="9" fill="#1e625a"/><circle cx="45" cy="104" r="6" fill="#c45338"/><circle cx="99" cy="202" r="5" fill="#1e625a"/>
 </svg></div>
+<div class="screenOnly">
+<div class="tools">
+<a class="linkBtn" href="warmth-2027.pdf" id="pdf">開啟原版 PDF · 7 頁</a>
+<button class="secondary requiresScript" id="print">列印本份規劃</button>
+</div>
+<p class="offline" role="status">正在確認離線副本…</p>
+<div class="chapters" aria-label="規劃目錄">
+<a href="#versions">版本路線圖</a><a href="#plan">12 項驗收清單</a>
+<a href="#engines">10 個 AI 核心</a><a href="#life">角色、社交與生活</a>
+<a href="#studio">遊戲與創作</a><a href="#quality">效能與驗收</a>
+</div>
+</div>
 <p class="note"><strong>2027 第一個驗收情境</strong>　使用者在私聊把讀書會從週六改到週日。另一台裝置重新開啟後，角色只引用新時間，舊版可查來源。未經同意，日曆、朋友圈和外部工具都收不到這段私聊。</p>
 <h3>從私聊到共同生活</h3>
 <div class="track">
@@ -172,8 +256,31 @@ code{font-size:.9em;overflow-wrap:anywhere}
 <header><span>2027 PRIORITIES</span><span>手動驗收</span></header>
 <h2>2027 開發清單</h2>
 <p>原稿列出 11 項。第 11 項的優先級未定，第 12 項依效能章節補列為提案。兩項都保留在 12 格草案中，勾選只反映這份清單的核對進度。</p>
-<div class="bar"><output id="count" aria-live="polite">0 / 12 項</output><div><button id="restore">匯入紀錄</button> <button id="export">匯出 .md</button></div><input type="file" id="record" hidden accept=".md,text/markdown"></div>
+<div class="bar">
+<output id="count" aria-live="polite">0 / 12 項</output>
+<div class="tools">
+<button id="copy" aria-expanded="false" aria-controls="transfer">複製進度</button>
+<button class="secondary" id="paste" aria-expanded="false" aria-controls="transfer">貼上進度</button>
+</div>
+</div>
 <progress id="meter" aria-label="規劃核對進度" max="12" value="0"></progress>
+<div class="transfer screenOnly" id="transfer" hidden>
+<label class="pasteLabel" for="buffer" id="bufferLabel"></label>
+<p role="status" id="bufferHint"></p>
+<textarea autocomplete="off" autocorrect="off" spellcheck="false" rows="6" maxlength="65537" id="buffer" aria-describedby="bufferHint"></textarea>
+<div class="tools">
+<button id="apply">核對並匯入</button>
+<button class="secondary" id="closeBuffer">關閉</button>
+</div>
+</div>
+<div class="tools transfer screenOnly">
+<button class="secondary" id="export">匯出 .md</button>
+<button class="secondary" id="restore">匯入紀錄</button>
+<input type="file" id="record" hidden>
+</div>
+<p id="status" role="status">勾選結果可匯出為 Markdown。請在個人裝置使用。</p>
+<small class="offline screenOnly" role="status">正在確認離線副本…</small>
+<noscript><p>請用支援 JavaScript 的瀏覽器開啟清單以儲存、匯入或匯出勾選紀錄。</p></noscript>
 <div id="checks">
 <label><input type="checkbox" value="route"><b>P0</b><span><strong>修復模型連線與額度異常</strong><small>測試逾時、額度不足、備援成功與雙路失敗，逐筆比對回覆、扣額與退回紀錄。</small></span></label>
 <label><input type="checkbox" value="storage"><b>P0</b><span><strong>聊天流暢度與資料儲存重構</strong><small>萬則歷史中捲動、輸入、停止串流及重開，核對草稿、訊息順序和閱讀位置。</small></span></label>
@@ -188,7 +295,6 @@ code{font-size:.9em;overflow-wrap:anywhere}
 <label><input type="checkbox" value="worlds"><b>待定</b><span><strong>跨世界角色與存檔互通</strong><small>預覽可攜欄位，匯入另一世界後核對角色外觀與分支。失敗可還原，私人記憶預設隔離。</small></span></label>
 <label><input type="checkbox" value="metrics"><b>提案</b><span><strong>效能監控與回歸測試（建議 P0）</strong><small>先記錄四項目標的基準與樣本條件，再以相同裝置重測。確認報表能定位退化且無對話原文。</small></span></label>
 </div>
-<p id="status" role="status">勾選結果可匯出為 Markdown。請在個人裝置使用。</p>
 <footer><span>核對範圍　／　不影響 App 內既有驗收紀錄</span><span>03 / 07</span></footer>
 </section>
 <section id="engines">
@@ -298,6 +404,377 @@ code{font-size:.9em;overflow-wrap:anywhere}
 <p class="note"><strong>歷史樣本　／　2026-12-16</strong>　專案紀錄中，主線回傳 503 後備援成功，從後端送出主線請求到首段非空文字共 9,672 ms。這一次包含主線等待，無法推算整體可用率或本地訊息顯示速度。<small>資料來源　docs/warmth-latency-2026-12-16.md，第 1、3 節。</small></p>
 <footer><span>WARMTH UNIVERSE　／　後續發展規劃</span><span>07 / 07</span></footer>
 </section>
+<aside id="fixes" aria-labelledby="fixTitle">
+<header><span>WARMTH　／　V1.5</span><span>第一批修正</span></header>
+<h2 id="fixTitle">模型備援與扣額保護</h2>
+<p>點開下方檔案就能閱讀程式碼。這是第一批歷史修正，後續版本已更新，請勿直接套用到目前主線。</p>
+<div class="tools requiresScript"><button id="rawPatch">下載原始 .patch</button><small>5 個檔案 · 20 KB</small></div>
+<p>「+」為新增行，「−」為刪除行。</p>
+<details>
+<summary>備援時機與結算規則<small>supabase/functions/llm/README.md　+7 / −0</small></summary>
+<pre class="diff" dir="ltr">diff --git a/supabase/functions/llm/README.md b/supabase/functions/llm/README.md
+index 630151fa..34dee870 100644
+--- a/supabase/functions/llm/README.md
++++ b/supabase/functions/llm/README.md
+@@ -24,6 +24,13 @@ Supabase 後台 → **SQL Editor** → 把 [`../../migrations/20261202_warmth_bi
+&#32;
+ 測試（不連網）：`node supabase/functions/llm/quota_test.ts`、`node supabase/functions/llm/handler_test.ts`。
+&#32;
++### 模型回應停滯與結算
++
++- 還沒取得成功標頭時，HTTP 408 和 504 都依現有備援順序處理，沿用同一筆預扣。401、403、429 不自動換路。收到成功標頭後不再重送模型請求。
++- `WARMTH_UP_FIRST_MS` 控制有下一條路由時的標頭等待時間（預設 20 秒）。`WARMTH_UP_TIMEOUT_MS` 控制最後一條路由的標頭等待時間，也限制取得成功標頭後每次等待下一塊資料的時間（預設 60 秒，範圍 10 至 180 秒）。串流可以持續更久。心跳資料也會重設等待時間。
++- 一對一聊天以原交易結算。JSON 中斷而沒有交付時，按零字處理。SSE 遇到完整的 `data: [DONE]` 行就結束，不等對方斷線。串流中斷時只計已送出的有效文字。資料庫沒有確認退款時，禁止自動重送。
++- `node tools/relay-test/chat-ledger.test.mjs` 使用 PGlite 0.3.14 和隔離的 SQL 資料。測試涵蓋備援、未送內容、結束後未斷線、取消與重送。無需正式金鑰或資料庫。
++
+ ## 二、部署函式
+&#32;
+ **A. 在後台貼上**：Edge Functions → Deploy a new function → Via Editor → 名稱填 `llm` → 貼上 `index.ts` → Deploy。
+</pre>
+</details>
+<details>
+<summary>測試逾時與部分輸出<small>supabase/functions/llm/handler_test.ts　+73 / −0</small></summary>
+<pre class="diff" dir="ltr">diff --git a/supabase/functions/llm/handler_test.ts b/supabase/functions/llm/handler_test.ts
+index acee6d17..9d803792 100644
+--- a/supabase/functions/llm/handler_test.ts
++++ b/supabase/functions/llm/handler_test.ts
+@@ -1335,3 +1335,76 @@ console.log("串流與 JSON 斷線、取消、分段及結算失敗通過");
+   }
+   console.log("Flow Studio billing guards and settlement passed");
+ }
++// 408 是已知的模型逾時。只在取得成功回應前換路，整輪沿用一次預扣。
++{
++  const {calls, ups, call} = upSetup({
++    up: {first: {status:408,body:"timeout"}, second:OK("備援回覆")},
++    env: {WARMTH_MODEL_BASIC:"first", WARMTH_MODEL_FALLBACK:"second"}
++  });
++  const r = await call("POST","/v1/chat/completions",chatBody("daily","retry-408"));
++  assert.equal(r.status,200);
++  assert.equal(r.headers.get("x-warmth-fallback"),"backup");
++  assert.deepEqual(ups.map(x=&gt;x.model),["first","second"]);
++  assert.deepEqual(calls.map(x=&gt;x.fn),["warmth_consume2","warmth_settle"]);
++  assert.equal(calls[0].args.p_charge,calls[1].args.p_charge);
++  assert.match(await r.text(),/備援回覆/);
++}
++
++// 使用同一個真實的 10 秒讀取上限，並行驗證兩種預扣。包含只收到標頭、
++// 收到半段 JSON、已經顯示部分 SSE 文字、以及已發出 [DONE] 卻未斷線。
++const bodyCases = ["headers","json","partial","done"] as const;
++await Promise.all([false,true].flatMap(coins =&gt; bodyCases.map(async kind =&gt; {
++  let attempts = 0, cancelled = 0;
++  const sse = kind === "partial" || kind === "done";
++  const enc = new TextEncoder();
++  const text = 'data: {"choices":[{"delta":{"content":"週日🌿"}}]}\r\n\r\n';
++  const {calls,call} = setup({
++    env: {WARMTH_CHAT_BILLING:coins?"coins":"", WARMTH_UP_TIMEOUT_MS:"10000", WARMTH_MODEL_FALLBACK:"second"},
++    rpc:{
++      warmth_coins_spend:()=&gt;({ok:true,coins:500}),
++      warmth_consume2:()=&gt;({ok:true,src:"day",used:5,pack:0}),
++      warmth_settle:a=&gt;({ok:true,cost:a.p_cost,back:5-a.p_cost}),
++      warmth_coins_refund:a=&gt;({ok:true,refunded:a.p_amount,coins:500+a.p_amount}),
++    },
++    upstream:()=&gt;{
++      attempts++;
++      return new Response(new ReadableStream&lt;Uint8Array&gt;({
++        start(c){
++          if (kind==="json") c.enqueue(enc.encode('{"choices":['));
++          if (sse) c.enqueue(enc.encode(text));
++          if (kind==="done") {
++            c.enqueue(enc.encode('data: [DO'));
++            c.enqueue(enc.encode('NE]\r\n\r\n'+text.repeat(200)));
++          }
++        },
++        cancel(){cancelled++;}
++      }),{headers:{"content-type":sse?"text/event-stream":"application/json"}});
++    }
++  });
++  const r = await call("POST","/v1/chat/completions",{...chatBody("story","stall-"+kind),stream:sse});
++  if (kind==="done") {
++    const reply = await r.text();
++    assert.equal(reply.split("週日").length,2);
++    assert.match(reply,coins?/: warmth-rc 45 1055/:/: warmth-pts 1 4 day/);
++  } else if (kind==="partial") {
++    const reader = r.body!.getReader();
++    assert.match(new TextDecoder().decode((await reader.read()).value),/週日🌿/);
++    await assert.rejects(reader.read(),{name:"TimeoutError"});
++  } else {
++    assert.equal(r.status,502);
++    assert.equal(r.headers.get("x-should-retry"),"false");
++    assert.match((await r.json()).error.message,/退回/);
++  }
++  assert.equal(attempts,1,kind);
++  assert.equal(cancelled,1,kind);
++  assert.deepEqual(calls.map(c=&gt;c.fn),coins?["warmth_coins_spend","warmth_coins_refund"]:["warmth_consume2","warmth_settle"]);
++  const [first,last] = calls.map(c=&gt;c.args);
++  if (coins) {
++    assert.equal(last.p_ref,first.p_ref);
++    assert.equal(last.p_amount,first.p_amount-(sse?45:0));
++  } else {
++    assert.equal(last.p_charge,first.p_charge);
++    assert.equal(last.p_cost,sse?1:0);
++  }
++})));
++console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算通過");
+</pre>
+</details>
+<details>
+<summary>模型閘道的等待上限與串流結算<small>supabase/functions/llm/index.ts　+67 / −8</small></summary>
+<pre class="diff" dir="ltr">diff --git a/supabase/functions/llm/index.ts b/supabase/functions/llm/index.ts
+index d00dd169..17a75d15 100644
+--- a/supabase/functions/llm/index.ts
++++ b/supabase/functions/llm/index.ts
+@@ -20,7 +20,7 @@
+ //   WARMTH_MODEL_AFTERGLOW／BINARY／CHAOS 選填：三種智能核心「餘溫・拾光」（GPT）「餘溫・雙星」（Gemini）「餘溫・失序」（Grok）各用哪個上游模型；
+ //                         使用者在 App 選 warmth-afterglow／warmth-binary／warmth-chaos；沒設的核心改用一般模型。都扣基礎聊天額度
+ //   WARMTH_VISION_AFTERGLOW／BINARY／CHAOS 選填：1＝這個核心看得懂圖
+-//   WARMTH_UP_TIMEOUT_MS 選填：等上游回應最多幾毫秒（預設 60000）
++//   WARMTH_UP_TIMEOUT_MS 選填：最後一條路由的標頭等待上限，以及每次等待回應資料的上限（預設 60000 毫秒）
+ //   模型名稱也可以在營運後台（AI 控制中心 → 模型管理）改，存在 warmth_config 的 llm，優先於 Secrets；上游網址只認 Secrets
+ //   WARMTH_VISION        選填：1＝一般模型看得懂圖（預設 0：圖會換成一句「（對方傳了一張圖片）」）
+ //   WARMTH_VISION_ADV    選填：1＝進階模型看得懂圖
+@@ -573,7 +573,54 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
+     }
+     return text;
+   }
+-  const TRANSIENT = new Set([500, 502, 503, 504, 520, 522, 524]);
++  // fetch 在收到標頭時就會完成。只為實際等候資料的讀取計時，避免把
++  // 用戶端暫停讀取誤認成上游停滯。已經收到成功標頭後不重新送出模型請求。
++  function timedBody(source: ReadableStream&lt;Uint8Array&gt;, signal: AbortSignal, detach: () =&gt; void) {
++    const reader = source.getReader(), idleMs = UP_TIMEOUT();
++    let stopped = false;
++    let timer: ReturnType&lt;typeof setTimeout&gt; | undefined;
++    let abort: () =&gt; void;
++    function finish() {
++      stopped = true;
++      clearTimeout(timer);
++      signal.removeEventListener("abort", abort);
++      detach();
++    }
++    return new ReadableStream&lt;Uint8Array&gt;({
++      start(ctl) {
++        abort = () =&gt; {
++          if (stopped) return;
++          finish();
++          ctl.error(new DOMException("Upstream cancelled", "AbortError"));
++          void reader.cancel().catch(() =&gt; {});
++        };
++        if (signal.aborted) abort();
++        else signal.addEventListener("abort", abort, {once:true});
++      },
++      async pull(ctl) {
++        timer = setTimeout(() =&gt; {
++          if (stopped) return;
++          finish();
++          ctl.error(new DOMException("Upstream body stalled", "TimeoutError"));
++          void reader.cancel().catch(() =&gt; {});
++        }, idleMs);
++        try {
++          const next = await reader.read();
++          if (stopped) return;
++          clearTimeout(timer);
++          if (next.done) { finish(); ctl.close(); }
++          else ctl.enqueue(next.value);
++        } catch (err) {
++          if (!stopped) { finish(); ctl.error(err); }
++        }
++      },
++      cancel(reason) {
++        finish();
++        return reader.cancel(reason).catch(() =&gt; {});
++      },
++    }, {highWaterMark:0});
++  }
++  const TRANSIENT = new Set([408, 500, 502, 503, 504, 520, 522, 524]);
+   // 送一次給上游：主要模型 → （進階時）一般模型 → 備援模型；「模型不存在」換下一個；上游太久沒回、連不上、暫時出錯也換下一個（只有一個模型時同一個再試一次）
+   async function callUp(up: any, adv: boolean, conf: LlmConf, signal: AbortSignal | null, u = "", core: { model: string; key: string; url: string } | null = null): Promise&lt;{ ok: true; res: Response; model: string; fallback: boolean; tried: any[] } | { ok: false; code: string; status: number; text: string; model: string; tried: any[] }&gt; {
+     const key1 = get("WARMTH_LLM_KEY"), prim = core ? core.model : adv ? conf.adv : conf.basic;
+@@ -626,10 +673,13 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
+         if (more &amp;&amp; !(signal &amp;&amp; signal.aborted)) { trans = true; continue; }   // 使用者自己關掉的不再試
+         return { ok: false, ...last, tried };
+       }
+-      clearTimeout(tm);   // 拿到回應就不再計時（串流可以慢慢寫）；使用者關掉連線時仍然會停掉上游
++      clearTimeout(tm);   // 標頭等待結束，接下來逐次限制讀取等待時間。
+       if (res.ok) {
+         const fallback = cand.tag !== (coreCand?.tag ?? prim);
+         upNote(true, model, res.status, Date.now() - t0, "", adv, fallback, u);
++        const detach = () =&gt; signal?.removeEventListener("abort", onAbort);
++        if (res.body) res = new Response(timedBody(res.body, ac.signal, detach), {status:res.status, headers:res.headers});
++        else detach();
+         return { ok: true, res, model, fallback, tried };
+       }
+       const text = await errorPrefix(res, ac.signal);
+@@ -1123,7 +1173,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
+     if (!m || !m[1] || m[1] === "[DONE]") return line;
+     try { return "data: " + JSON.stringify(scrub(JSON.parse(m[1]), pub)); } catch { return line.replace(/("model"\s*:\s*)"[^"]*"/g, '$1"' + pub + '"'); }
+   }
+-  function masked(body: ReadableStream&lt;Uint8Array&gt;, pub: string) {
++  function masked(body: ReadableStream&lt;Uint8Array&gt;, pub: string, sse = true) {
+     const dec = new TextDecoder(), te = new TextEncoder();
+     let buf = "";
+     return body.pipeThrough(new TransformStream&lt;Uint8Array, Uint8Array&gt;({
+@@ -1131,7 +1181,16 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
+         buf += dec.decode(chunk, { stream: true });
+         const i = buf.lastIndexOf("\n");
+         if (i &lt; 0) return;
+-        ctl.enqueue(te.encode(buf.slice(0, i).split("\n").map((l) =&gt; maskLine(l, pub)).join("\n") + "\n"));
++        const lines = buf.slice(0, i).split("\n");
++        // Some gateways send the final SSE marker but leave the connection open.
++        // Settle once at the marker and ignore any later bytes in this same chunk.
++        const done = sse ? lines.findIndex(line =&gt; /^data:\s*\[DONE\]\s*$/.test(line)) : -1;
++        if (done &gt;= 0) {
++          ctl.enqueue(te.encode(lines.slice(0, done + 1).map(l =&gt; maskLine(l, pub)).join("\n") + "\n\n"));
++          ctl.terminate();
++          return;
++        }
++        ctl.enqueue(te.encode(lines.map(l =&gt; maskLine(l, pub)).join("\n") + "\n"));
+         buf = buf.slice(i + 1);
+       },
+       flush(ctl) { buf += dec.decode(); if (buf) ctl.enqueue(te.encode(buf.split("\n").map((l) =&gt; maskLine(l, pub)).join("\n"))); },
+@@ -1353,7 +1412,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
+     if (r.ok &amp;&amp; typeof r.pack === "number") h["x-warmth-pack"] = String(r.pack);
+     if (!hold) {
+       // 用額度聊的這句：選了聊天長度就照實際字數結算（多預扣的次數還回每日額度或額外對話包）
+-      if (!(r.ok &amp;&amp; lm &amp;&amp; !r.dup &amp;&amp; !r.legacy)) return new Response(res.body ? masked(res.body, pubModel) : null, { status: 200, headers: h });
++      if (!(r.ok &amp;&amp; lm &amp;&amp; !r.dup &amp;&amp; !r.legacy)) return new Response(res.body ? masked(res.body, pubModel, /event-stream/i.test(h["Content-Type"])) : null, { status: 200, headers: h });
+       const extra = image ? 1 : 0;
+       const settleQ = async (chars: number) =&gt; {
+         const due = chars &gt; 0 ? Math.min(cost, settlePoints(lenPoints(lm), chars) + extra) : 0;
+@@ -1362,7 +1421,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
+         return { due, back: st.back };
+       };
+       h["x-warmth-settle"] = "1";
+-      if (/event-stream/.test(h["Content-Type"]) &amp;&amp; res.body) {
++      if (/event-stream/i.test(h["Content-Type"]) &amp;&amp; res.body) {
+         return new Response(meter(masked(res.body, pubModel), async (chars) =&gt; { const q = await settleQ(chars); return `: warmth-pts ${q.due} ${q.back} ${r.src || "day"}\n\n`; }), { status: 200, headers: h });
+       }
+       const txt0 = await res.text().catch(() =&gt; null);
+@@ -1411,7 +1470,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
+       h["Content-Type"]="application/json";
+       return new Response(hideModel(txt,pubModel),{status:200,headers:h});
+     }
+-    if (/event-stream/.test(h["Content-Type"]) &amp;&amp; res.body) {
++    if (/event-stream/i.test(h["Content-Type"]) &amp;&amp; res.body) {
+       // 串流最後補一行註解（SSE 的 : 開頭，App 會略過）：這句實際扣了多少、剩多少
+       return new Response(meter(masked(res.body, pubModel), async (chars) =&gt; { const s2 = await settle(chars); return `: warmth-rc ${s2.due} ${s2.coins ?? ""}\n\n`; }), { status: 200, headers: h });
+     }
+</pre>
+</details>
+<details>
+<summary>驗證聊天帳本與退款<small>tools/relay-test/chat-ledger.test.mjs　+29 / −3</small></summary>
+<pre class="diff" dir="ltr">diff --git a/tools/relay-test/chat-ledger.test.mjs b/tools/relay-test/chat-ledger.test.mjs
+index 53ac1066..4b68b71c 100644
+--- a/tools/relay-test/chat-ledger.test.mjs
++++ b/tools/relay-test/chat-ledger.test.mjs
+@@ -4,12 +4,19 @@ import {readFile} from 'node:fs/promises';
+ import {voiceFixture} from './voice-fixture.mjs';
+ import {makeHandler,LENS} from '../../supabase/functions/llm/index.ts';
+&#32;
+-let mode='short',attempts=0;
++let mode='short',attempts=0,cancelled=0;
+ const {db,send,uid,balance,env}=await voiceFixture((secrets,provider)=&gt;
+   makeHandler(secrets,async(url,init)=&gt;{
+     const path=new URL(url).pathname;
+     if(path.endsWith('/chat/completions')){
+       attempts++;
++      if(mode==='retry408' &amp;&amp; JSON.parse(init.body).model==='primary')return new Response('timeout',{status:408});
++      if(mode==='stalled' || mode==='done')return new Response(new ReadableStream({
++        start(controller){
++          if(mode==='done') controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"週日"}}]}\n\ndata: [DONE]\n\n'));
++        },
++        cancel(){cancelled++;}
++      }),{headers:{'content-type':mode==='done'?'text/event-stream':'application/json'}});
+       if(mode==='offline')return new Response('unavailable',{status:502});
+       if(mode==='partial')return new Response(new ReadableStream({
+         start(controller){controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"春風"}}]}\n\n'));}
+@@ -26,8 +33,11 @@ const {db,send,uid,balance,env}=await voiceFixture((secrets,provider)=&gt;
+ try {
+   await db.exec(await readFile(new URL('../../supabase/migrations/20261233_warmth_charge_reuse.sql',import.meta.url),'utf8'));
+   env.WARMTH_CHAT_BILLING='coins';
++  env.WARMTH_MODEL_BASIC='primary';
++  env.WARMTH_MODEL_FALLBACK='backup';
++  env.WARMTH_UP_TIMEOUT_MS='10000';
+   const chat=(len,id)=&gt;send('/v1/chat/completions',{method:'POST',headers:{authorization:'Bearer user-test','content-type':'application/json'},
+-    body:JSON.stringify({messages:[{role:'user',content:'你好'}],warmth:{id,k:'chat',len},stream:mode==='partial'})});
++    body:JSON.stringify({messages:[{role:'user',content:'你好'}],warmth:{id,k:'chat',len},stream:mode==='partial'||mode==='done'})});
+   const ledger=async id=&gt;(await db.query('select amount from warmth_coin_tx where user_id=$1 and ref=$2 order by id',
+     [uid,'chat:'+uid.slice(0,8)+':'+id])).rows.map(x=&gt;Number(x.amount));
+   const prices=[45,100,150,300,600,1200];
+@@ -59,7 +69,23 @@ try {
+   assert.deepEqual(repeats.map(r=&gt;r.status),[200,200,200,200]);
+   assert.deepEqual(await ledger('repeat'),[-100,55]);
+   assert.equal(Number(await balance()),expected-=45);
++  // After a successful status we must never replay generation. Only 408
++  // before success may switch providers, under the original reservation.
++  for(const scenario of ['retry408','done','stalled']){
++    mode=scenario;
++    const before=attempts;
++    const result=await chat('novel',scenario);
++    const stalled=scenario==='stalled';
++    assert.equal(result.status,stalled?502:200);
++    if(scenario==='retry408') assert.equal(result.headers.get('x-warmth-fallback'),'backup');
++    if(scenario==='done') assert.match(await result.text(),/: warmth-rc 45 /);
++    if(stalled) assert.equal(result.headers.get('x-should-retry'),'false');
++    assert.equal(attempts-before,scenario==='retry408'?2:1);
++    assert.deepEqual(await ledger(scenario),[-1200,stalled?1200:1155]);
++    assert.equal(Number(await balance()),expected-=stalled?0:45);
++  }
++  assert.equal(cancelled,2);
+   const sum=await db.query('select sum(amount)::integer total from warmth_coin_tx where user_id=$1',[uid]);
+   assert.equal(5000+sum.rows[0].total,expected);
+-  console.log('Six modes, outage, stream cancellation and concurrent replays balanced.',{expected});
++  console.log('Six modes, outage, cancellation, concurrent replays, 408, DONE and idle timeout balanced.',{expected});
+ } finally {await db.close();}
+</pre>
+</details>
+<details>
+<summary>驗證並行請求與延遲回覆<small>tools/relay-test/parallel-chat.test.mjs　+19 / −0</small></summary>
+<pre class="diff" dir="ltr">diff --git a/tools/relay-test/parallel-chat.test.mjs b/tools/relay-test/parallel-chat.test.mjs
+index 8172c2fd..02b312d7 100644
+--- a/tools/relay-test/parallel-chat.test.mjs
++++ b/tools/relay-test/parallel-chat.test.mjs
+@@ -20,6 +20,12 @@ function session(options={}){
+     if(name==='completions'){
+       models.push(body.model);
+       time.push(performance.now()-start);
++      if (options.bodyStarted) {
++        return new Response(new ReadableStream({
++          pull(){ options.bodyStarted(); },
++          cancel(){ options.cancelled=true; }
++        },{highWaterMark:0}),{headers:{'content-type':'application/json'}});
++      }
+       if (options.hang &amp;&amp; body.model==='primary') {
+         return new Response(new ReadableStream({cancel(){options.cancelled=true;}}),{status:404});
+       }
+@@ -85,5 +91,18 @@ if(!process.env.TEST_BASELINE){
+   assert.equal((await pending).status,499);
+   assert.equal(cancel.charges.length,0);
+   assert.equal(cancel.models.length,0);
++  // A client can also leave after headers and before the first JSON byte.
++  // The mock deliberately ignores the provider's fetch signal.
++  const started=Promise.withResolvers();
++  const options={bodyStarted:started.resolve},late=session(options),client=new AbortController();
++  const waiting=late.request('after-headers','A',client.signal);
++  await started.promise;
++  client.abort();
++  const stopped=await waiting;
++  assert.equal(stopped.headers.get('x-should-retry'),'false');
++  assert.equal(options.cancelled,true);
++  assert.deepEqual(late.models,['primary']);
++  assert.equal(late.charges.length,1);
++  assert.deepEqual(late.settlements,[{p_charge:late.charges[0].p_charge,p_cost:0}]);
+   console.log('Concurrent authorization, separate receipts, failover, account and cancellation checks passed');
+ }
+</pre>
+</details>
+<p class="offline" role="status">正在確認離線副本…</p>
+<h3>這批修正改了什麼？</h3>
+<div class="track">
+<div><b>01　等不到回應</b><p>收到成功回應前，若遇到 408 或 504，可改走備援，沿用同一筆預扣。</p></div>
+<div><b>02　回覆到一半</b><p>模型已開始回覆時，不再重送整個請求。讀取停滯就中止並按已交付內容結算。</p></div>
+<div><b>03　回覆結束</b><p>串流收到完整的結束標記就結算，即使連線還開著，也不會繼續等。</p></div>
+</div>
+<div class="footerLinks"><a href="#vision">回到發展規劃</a><a href="#plan">查看開發清單</a></div>
+</aside>
 </main>
 <script>
 const boxes = [...document.querySelectorAll('#checks input')];
@@ -312,8 +789,8 @@ function refresh(){
 }
 function showStorage(ok){
   statusLine.textContent = ok
-    ? '勾選保存在此瀏覽器，與 App 帳號無關。共用裝置上的其他人可能看見。搬移檔案或換裝置前請先匯出。'
-    : '目前無法保存到瀏覽器。關閉前請匯出勾選紀錄。';
+    ? '只存於此瀏覽器，共用裝置上的其他人可能看見。換機或清除資料前請先複製或匯出。'
+    : '目前無法保存到瀏覽器。關閉前請複製或匯出勾選紀錄。';
 }
 // 保留尚未成功寫入的選擇。兩個分頁交替使用時，只修改這次勾選的項目。
 const edits = new Map();
@@ -352,6 +829,57 @@ window.addEventListener('pageshow', event => {
 });
 document.querySelector('#checks').addEventListener('change', save);
 const record = document.querySelector('#record');
+const buffer = document.querySelector('#buffer');
+const transfer = document.querySelector('#transfer');
+const bufferHint = document.querySelector('#bufferHint');
+const apply = document.querySelector('#apply');
+const copyBtn = document.querySelector('#copy');
+const pasteBtn = document.querySelector('#paste');
+const titleFor = box => {
+  const label = box.closest('label');
+  return label.querySelector('b').textContent + ' ' + label.querySelector('strong').textContent;
+};
+function exportText(){
+  const lines = boxes.map(box => '- [' + (box.checked ? 'x' : ' ') + '] ' + titleFor(box)
+    + '\n  ' + box.closest('label').querySelector('small').textContent);
+  return '# 餘溫 WARMTH 2027 核對紀錄　' + document.querySelector('#count').textContent
+    + '\n\n原稿 11 項，另含 1 項提案。此為個人核對紀錄，與實際發佈狀態分開。\n\n' + lines.join('\n') + '\n';
+}
+function download(name,content,type){
+  const a = document.createElement('a');
+  a.download = name;
+  const url = URL.createObjectURL(new Blob([content],{type:type+';charset=utf-8'}));
+  a.href = url;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+function importText(text){
+  if (text.length > 65536) throw Error();
+  const rows = text.split(/\r\n?|\n/).map(line => line.trim()).filter(line => line.startsWith('- ['));
+  if (rows.length !== boxes.length) throw Error();
+  const next = boxes.map(box => {
+    const row = rows.find(line => line.slice(6) === titleFor(box));
+    if (!row || !/^- \[[xX ]\] /.test(row)) throw Error();
+    return row[3] !== ' ';
+  });
+  if (!confirm('用匯入的 ' + next.filter(Boolean).length + ' / ' + boxes.length + ' 項進度取代目前的勾選紀錄？')) return false;
+  boxes.forEach((box,i) => box.checked = next[i]);
+  save();
+  statusLine.textContent = '已匯入 ' + document.querySelector('#count').textContent + '。' + statusLine.textContent;
+  return true;
+}
+const badProgress = '無法辨識此紀錄。請使用本清單匯出的完整進度，原進度已保留。';
+function readRecord(file){
+  if (typeof file.text === 'function') return file.text();
+  return new Promise((resolve,reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reader.onabort = reject;
+    reader.readAsText(file,'utf-8');
+  });
+}
 document.querySelector('#restore').onclick = () => record.click();
 record.onchange = async () => {
   const file = record.files[0];
@@ -359,47 +887,148 @@ record.onchange = async () => {
   record.value = '';
   try {
     if (file.size > 65536) throw Error();
-    const rows = (await file.text()).split(/\r?\n/).filter(line => line.startsWith('- ['));
-    const next = boxes.map(box => {
-      const label = box.closest('label');
-      const name = label.querySelector('b').textContent + ' ' + label.querySelector('strong').textContent;
-      const row = rows.find(line => line.slice(6) === name);
-      if (!row || !/^- \[[xX ]\] /.test(row)) throw Error();
-      return row[3] !== ' ';
-    });
-    if (rows.length !== boxes.length) throw Error();
-    if (!confirm('用匯入的 ' + next.filter(Boolean).length + ' / ' + boxes.length + ' 項進度取代目前的勾選紀錄？')) return;
-    boxes.forEach((box,i) => box.checked = next[i]);
-    save();
-  } catch { statusLine.textContent = '無法辨識此紀錄。請選擇本清單匯出的 .md 檔，原進度已保留。'; }
+    if (importText(await readRecord(file))) hideBuffer();
+  } catch { statusLine.textContent = badProgress; }
 };
 document.querySelector('#print').onclick = () => window.print();
-document.querySelector('#export').onclick = () => {
-  const lines = boxes.map(box => {
-    const label = box.closest('label');
-    return '- [' + (box.checked ? 'x' : ' ') + '] ' + label.querySelector('b').textContent
-      + ' ' + label.querySelector('strong').textContent + '\n  ' + label.querySelector('small').textContent;
-  });
-  const heading = '# 餘溫 WARMTH 2027 核對紀錄　' + document.querySelector('#count').textContent
-    + '\n\n原稿 11 項，另含 1 項提案。此為個人核對紀錄，與實際發佈狀態分開。\n\n';
-  const a = document.createElement('a');
-  a.download = 'warmth-2027.md';
-  a.href = URL.createObjectURL(new Blob([heading,lines.join('\n'),'\n'],{type:'text/markdown;charset=utf-8'}));
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+document.querySelector('#export').onclick = () => download('warmth-2027.md',exportText(),'text/markdown');
+document.querySelector('#rawPatch').onclick = () => {
+  const source = [...document.querySelectorAll('.diff')].map(el => el.textContent).join('');
+  download('warmth-v1.5-p0.patch',source,'text/plain');
 };
+// 貼上只使用文字欄的內容，不讀取裝置剪貼簿。匯入沿用同一組檢查與確認步驟。
+function hideBuffer(){
+  transfer.hidden = true;
+  buffer.value = '';
+  copyBtn.setAttribute('aria-expanded','false');
+  pasteBtn.setAttribute('aria-expanded','false');
+}
+function openBuffer(readOnly){
+  transfer.hidden = false;
+  apply.hidden = readOnly;
+  buffer.readOnly = readOnly;
+  buffer.value = readOnly ? exportText() : '';
+  document.querySelector('#bufferLabel').textContent = readOnly ? '這份進度可全選複製' : '貼上清單的完整核對紀錄';
+  copyBtn.setAttribute('aria-expanded',String(readOnly));
+  pasteBtn.setAttribute('aria-expanded',String(!readOnly));
+  bufferHint.textContent = readOnly ? '長按文字，選取全部並複製到備忘錄。' : '核對勾選數量並確認後，才會取代目前進度。';
+  buffer.focus();
+  if (readOnly) {
+    buffer.select();
+    buffer.setSelectionRange(0,buffer.value.length);
+  }
+}
+copyBtn.onclick = async () => {
+  openBuffer(true);
+  try {
+    const text = buffer.value;
+    await navigator.clipboard.writeText(text);
+    if (!transfer.hidden && buffer.readOnly && buffer.value === text) {
+      bufferHint.textContent = '已複製進度。可貼到備忘錄，或在另一台裝置選「貼上進度」。';
+    }
+  } catch { /* 保留選取範圍，讓禁用剪貼簿的瀏覽器仍能手動複製。 */ }
+};
+pasteBtn.onclick = () => {
+  if (transfer.hidden || buffer.readOnly) openBuffer(false);
+  else buffer.focus();
+};
+apply.onclick = () => {
+  try {
+    if (importText(buffer.value)) {
+      hideBuffer();
+      pasteBtn.focus();
+    } else {
+      bufferHint.textContent = '已取消，原進度已保留。';
+    }
+  } catch { bufferHint.textContent = badProgress; }
+};
+document.querySelector('#closeBuffer').onclick = () => {
+  const button = buffer.readOnly ? copyBtn : pasteBtn;
+  hideBuffer();
+  button.focus();
+};
+// Keep the diff readable with script disabled. When available, highlight rows without
+// altering textContent so the downloaded patch stays byte-for-byte identical.
+for (const detail of document.querySelectorAll('#fixes details')) {
+  detail.addEventListener('toggle', () => {
+    const code = detail.querySelector('.diff');
+    if (!detail.open || code.firstElementChild) return;
+    const fragment = document.createDocumentFragment();
+    for (const line of code.textContent.match(/[^\n]*\n|[^\n]+$/g) || []) {
+      const span = document.createElement('span');
+      span.className = line[0] === '+' ? 'add' : line[0] === '-' ? 'del' : line.startsWith('@@') ? 'hunk' : '';
+      span.textContent = line;
+      fragment.appendChild(span);
+    }
+    code.textContent = '';
+    code.appendChild(fragment);
+  });
+}
+function offlineMessage(message,ready=false){
+  for (const el of document.querySelectorAll('.offline')) {
+    el.textContent = message;
+    if (ready) el.setAttribute('data-ready','');
+    else el.removeAttribute('data-ready');
+  }
+}
+async function offlineCopy(){
+  const fallback = '尚未確認離線副本。請用手機瀏覽器開啟，或將此頁另存為檔案。';
+  if (location.protocol === 'file:') {
+    offlineMessage('正在使用本機檔案。換裝置前請先匯出進度。',true);
+    return;
+  }
+  if (!window.isSecureContext || !('serviceWorker' in navigator) || !location.pathname.endsWith('/warmth-2027.html')) {
+    offlineMessage(fallback);
+    return;
+  }
+  const url = new URL('warmth-2027.html', location.href).href;
+  try {
+    const manager = navigator.serviceWorker;
+    // A site-wide app worker may already control this tab. Do not treat it as a document cache.
+    let registration = await manager.getRegistration(url);
+    if (navigator.onLine) {
+      registration = await manager.register('./warmth-2027-sw.js',{scope:url});
+    }
+    if (!registration || registration.scope !== url) throw Error();
+    const worker = registration.active || registration.installing || registration.waiting;
+    if (!worker) throw Error();
+    const channel = new MessageChannel();
+    const timeout = setTimeout(() => offlineMessage(fallback),12000);
+    channel.port1.onmessage = event => {
+      clearTimeout(timeout);
+      channel.port1.close();
+      if (event.data === true) offlineMessage('已可離線使用。請用同一瀏覽器開啟本頁。',true);
+      else offlineMessage(fallback);
+    };
+    function check(){
+      if (worker.state === 'activated') worker.postMessage('warmth-2027:ready',[channel.port2]);
+      if (worker.state === 'redundant') {
+        clearTimeout(timeout);
+        offlineMessage(fallback);
+      }
+    }
+    worker.addEventListener('statechange',check);
+    check();
+  } catch { offlineMessage(fallback); }
+}
+offlineCopy();
 const links = [...document.querySelectorAll('nav a')];
+const sections = [...document.querySelectorAll('main > [id]')];
+let activeLink;
 function markSection(){
   const top = document.querySelector('nav').offsetHeight + 42;
-  const active = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top <= top).pop() || links[0];
-  for (const link of links) {
-    if (link === active) link.setAttribute('aria-current','location');
-    else link.removeAttribute('aria-current');
+  const section = sections.filter(el => el.getBoundingClientRect().top <= top).pop();
+  const next = section && section.id === 'plan' ? links[1] : section && section.id === 'fixes' ? links[2] : links[0];
+  if (activeLink !== next) {
+    for (const link of links) {
+      if (link === next) link.setAttribute('aria-current','location');
+      else link.removeAttribute('aria-current');
+    }
+    activeLink = next;
   }
 }
 addEventListener('scroll',markSection,{passive:true});
+addEventListener('resize',markSection);
 markSection();
 </script>
 </body>
