@@ -1273,6 +1273,9 @@
     done(fb());
   }
   // 選單
+  function voyageHost() {
+    try { return W.live && window.top && window.top.YWVoyage; } catch(e) { return null; }
+  }
   function menu() {
     var d = dreamOf(S.cur); if (!d || busy) return;
     var c = charFor(d), all = db().dreams, kids = all.filter(function (x) { return x.from && x.from.id === d.id; }), parent = d.from ? all.filter(function (x) { return x.id === d.from.id; })[0] : null;
@@ -1281,6 +1284,7 @@
       '<button type="button" class="dr-row" data-s="theater">' + svg(IC.book) + '<span><b>轉成小劇場番外</b><small>把這場夢帶去小劇場，寫成一篇可以讀的番外</small></span></button>' +
       '<button type="button" class="dr-row" data-s="memo">' + svg(IC.mark) + '<span><b>這條線記得的事</b><small>經歷、你們在這條線的關係、TA 用哪個人格：只在這條線，不進主線的記憶</small></span></button>' +
       '<button type="button" class="dr-row" data-s="wb">' + svg(IC.book) + '<span><b>世界書（這條線）</b><small>' + ((S.wbi[d.id] || {}).bound ? '綁了 ' + S.wbi[d.id].bound + ' 條；' : '') + '只帶綁了這條線的設定，主線聊天和別條線不會帶</small></span></button>' +
+      (voyageHost() ? '<button type="button" class="dr-row" data-s="voyage">' + svg(IC.branch) + '<span><b>旅途手帳</b><small>走訪其他世界 · 收藏印章與布置小屋</small></span></button>' : '') +
       '<button type="button" class="dr-row" data-s="lines">' + svg(IC.branch) + '<span><b>換一條世界線</b><small>' + esc(c.name) + '一共有 ' + D.lines(d.cid, { v: 1, dreams: all, mem: {} }).count + ' 條；換過去這一條原封不動</small></span></button>' +
       '<button type="button" class="dr-row" data-s="len">' + svg(IC.pen) + '<span><b>TA 每次回多長：' + lenOf(d.len).n + '</b><small>' + LENS.map(function (l) { return l.n + '＝' + l.d; }).join('；') + '</small></span></button>' +
       (parent ? '<button type="button" class="dr-row" data-s="parent">' + svg(IC.branch) + '<span><b>回到原本的夢</b><small>' + esc(parent.world.name) + '</small></span></button>' : '') +
@@ -1290,7 +1294,10 @@
       '<button type="button" class="dr-row danger" data-s="del">' + svg(IC.trash) + '<span><b>刪除這個夢</b></span></button>' +
       '<button type="button" class="dr-ghost" data-s="x">關閉</button>';
     sheet(h, function (a, b) {
-      if (a === 'lines') { closeSheet(); linesSheet(); }
+      if (a === 'voyage') {
+        closeSheet();
+        if (!ownerOK() || !voyageHost()?.transfer(window,{line:d.id,cid:d.cid,created:d.at})) toast('請從餘溫主畫面重新開啟旅途手帳');
+      } else if (a === 'lines') { closeSheet(); linesSheet(); }
       else if (a === 'memo') memoSheet();
       else if (a === 'wb') wbSheet();
       else if (a === 'wake') wake();
@@ -1800,12 +1807,70 @@
   // 生命檔案點了一條世界線：{ id, cid }（用過就拿掉）
   function pendingOpen() {
     var o = null;
+    try {
+      var trip = ownerOK() && voyageHost()?.pending('Dream');
+      if (trip) { sessionStorage.removeItem('warmth.dream.open');return Object.assign({id:trip.line},trip); }
+    } catch(e) {}
     try { o = JSON.parse(sessionStorage.getItem('warmth.dream.open') || 'null'); sessionStorage.removeItem('warmth.dream.open'); } catch (e) { o = null; }
     return o && typeof o.id === 'string' ? o : null;
   }
+  // A hand-off is only a reference. Read the stamp here and again when
+  // confirmed, binding both reads to this cast, world and journal revision.
+  async function travelMemo(o,original) {
+    var key, saving = false;
+    function fits() {
+      return ownerOK() && !busy && S.cur === o.id && S.view === 'chat' && !document.hidden &&
+        (!key || sheetWrap.contains(key));
+    }
+    async function read() {
+      var r=await api('/api/core/voyage/read',{body:{line:o.id,cid:o.cid,created:o.created,born:o.born}});
+      if (!fits() || r.revision!==o.revision || r.line!==o.id || r.cid!==o.cid) throw Error('changed');
+      var card=r.state.album.find(function(x){return x.code===o.code;});
+      if (!card) throw Error('gone');
+      var d=dreamOf(o.id);
+      if (!d || d.at!==o.created || d.cid!==o.cid || D.health() || lineState(original)!==lineState(d) ||
+          JSON.stringify(original.mhist)!==JSON.stringify(d.mhist))throw Error('stale');
+      return card;
+    }
+    function failed() {
+      if (fits()) { closeSheet();toast('手帳、角色或世界線已變動，請從旅途手帳重新開啟。',4000); }
+    }
+    if (!fits() || sheetWrap.firstChild) return;
+    sheet('<h2 id="drTrip">正在核對旅途手帳…</h2><button class="dr-ghost" data-s="x">取消</button>',function(){});
+    key=document.getElementById('drTrip');
+    try {
+      var notes=await import('./voyage/stops.mjs');
+      var card=await read(), m=D.memoOf(original);
+      var added=notes.caption(card), prior=m.saga ? m.saga.text : '';
+      var copy=(prior?[prior,added]:[added]).join('\n\n');
+      var seen=prior===added || prior.endsWith('\n\n'+added);
+      var over=copy.length>D.SAGA_MAX;
+      sheet('<h2 id="drTrip">加入這條線的經歷</h2><p>'+esc(charFor(original).name)+' · '+esc(original.world.name)+'</p>'+
+        '<div class="dr-cut"><span style="white-space:pre-wrap">'+esc(added)+'</span></div>'+
+        (seen?'<p>這則紀錄已在經歷的最後一段。</p>':over?'<p>加上原本的經歷會超過 '+D.SAGA_MAX+' 字。請先在夢境整理經歷，或縮短手帳的短記。</p>':
+          '<p>原有經歷會保留，合共 '+copy.length+'／'+D.SAGA_MAX+' 字。之後在這場夢中回覆時，模型可能會讀到這段內容。主線及其他夢不會自動加入。</p>'+
+          histWarn(m)+'<button class="dr-btn" type="button" data-s="append-trip">確認加入</button>')+
+        '<button class="dr-ghost" type="button" data-s="x">關閉</button>',
+        async function(a,b){
+          if(a!=='append-trip'||seen||over||saving||!fits())return;
+          saving=true;b.disabled=true;
+          try {
+            if(notes.caption(await read())!==added||!fits())throw Error('stale');
+            memoDone(D.setMemo(o.id,{saga:{text:copy,upto:m.saga?m.saga.upto:0,by:'user'}}),'已記在這條世界線');
+          } catch(e) {failed();}
+          finally {saving=false;b.disabled=false;}
+        });
+      key=document.getElementById('drTrip');
+    }catch(e){failed();}
+  }
   function useLine(o) {
     if (!o) return false;
+    var active=dreamOf(o.id);
+    if (o.dest==='Dream' && (!active||active.cid!==o.cid||active.at!==o.created)) {
+      toast('世界線已變動，請重新開啟手帳。',3800);return false;
+    }
     var d = enter(o.id);
+    if (d&&o.dest==='Dream'&&o.code) setTimeout(function(){ travelMemo(o,d); },0);
     if (!d) { if (o.cid && useChar(o.cid)) { setTimeout(function () { toast('那條世界線已經不在「我的夢」裡了（可能封存或刪掉了）', 3600); }, 400); return true; } return false; }
     S.view = 'chat'; S.back = ['list', 'lines'];
     loadRoute(d.cid).then(function () { if (S.view === 'chat' && S.cur === d.id && !busy) render(false); });
@@ -1820,6 +1885,15 @@
     prep(id).then(function () { if (S.view === 'new') render(); });
     return true;
   }
+  // The stamp preview is a transient disclosure. A hidden dream, a closed
+  // contact or a changed database must not leave a readable copy on return.
+  function closeTripPreview(){
+    if(document.getElementById('drTrip'))closeSheet();
+  }
+  if(W.onVisibility)W.onVisibility(function(show){if(!show)closeTripPreview();});
+  if(W.on)W.on(function(ev){
+    if(ev.type==='refresh'&&['all','characters','core:privacy','dream:lines'].indexOf(ev.scope)!==-1)closeTripPreview();
+  });
   if (W.onOwnerChange) W.onOwnerChange(function () {
     retired = true; ready = false;
     if (live) {
