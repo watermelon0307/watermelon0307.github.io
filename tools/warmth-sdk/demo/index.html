@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-Hant">
+<title>一行拾光</title>
+<style>
+ *{box-sizing:border-box}
+ body{margin:0;color:#493945;background:linear-gradient(160deg,#fff9e8,#f7e9ea 50%,#e1e4fa);font:16px/1.6 system-ui}
+ main{max-width:34rem;padding:1.4rem min(7vw,2rem);margin:auto}
+ h1{font:600 28px serif;margin:12px 0 26px;letter-spacing:.12em}
+ small{letter-spacing:.18em;color:#824662}
+ label{display:block;font-weight:bold}
+ input,textarea,button{display:block;padding:.7rem .85rem;border-radius:14px;font:inherit;border:1px solid #decbd4;width:100%;color:inherit;background:#ffffffad;margin:5px 0 12px}
+ button{cursor:pointer;background:#693e5e;color:white;border:0}
+ button+button{color:#553e55;background:#ffffffbf}
+ p{margin:.5rem 0;font-size:14px}
+</style>
+<main>
+ <small>ONE LINE / 01</small>
+ <h1>一行拾光</h1>
+ <label for="title">今天的顏色</label>
+ <input id="title" maxlength="80" required placeholder="例如，雨後的青">
+ <label for="line">在哪裡看見它？</label>
+ <textarea id="line" rows="3" required maxlength="280" placeholder="騎樓下，光從一片葉子背後透出來。"></textarea>
+ <p id="status" role="status"></p>
+ <button id="note">請求另存文字檔</button>
+ <button id="later">請求明天同一時間提醒</button>
+</main>
+<script>
+ const sdk = window.WarmthSDK
+ const el = id => document.getElementById(id)
+ const say = text => el('status').textContent = text
+ async function ask(note) {
+   const color = el('title').value.trim().normalize('NFC')
+   const text = el('line').value.trim()
+   if (!color || (note && !text)) return say('先寫下想保留的內容。')
+   const next = new Date()
+   next.setDate(next.getDate() + 1)
+   say('等你在餘溫核對…')
+   try {
+     if (note) await sdk.proposeNote({title:color, text})
+     else await sdk.proposeReminder({title:'回看今天的顏色 · '+color, due:next.getTime()})
+     say('已收到儲存確認。')
+   } catch (e) {
+     say(e.message === 'preview' ? '預覽完成，沒有寫入。' : '未收到確認 · '+e.message)
+   }
+ }
+ el('note').onclick = () => ask(true)
+ el('later').onclick = () => ask(false)
+ if (sdk?.info.preview) say('這是預覽，資料不會留存。')
+</script>
+</html>
