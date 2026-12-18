@@ -1,8 +1,8 @@
 // Disposable profile, simulated clock, loopback-only network, real IndexedDB + SQLite.
 import assert from 'node:assert/strict';
 import {localBrowser} from './browser-fixture.mjs';
-export async function withAngel(run,viewport,prepare) {
-  const {browser,page,base,srv}=await localBrowser(viewport);
+export async function withAngel(run,viewport,prepare,browserOptions) {
+  const {browser,page,base,srv}=await localBrowser(viewport,[],browserOptions);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if (/^\[angel2\]/.test(m.text())) errors.push(m.text().slice(0,200));});

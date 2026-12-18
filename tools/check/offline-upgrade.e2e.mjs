@@ -166,6 +166,7 @@ const agent=process.env.OFFLINE_AGENT==='1'?await import('./offline-agent.mjs'):
 const widgets=process.env.OFFLINE_WIDGETS==='1'?await import('./offline-widgets.mjs'):null;
 const artworks=process.env.OFFLINE_ARTWORKS==='1'?await import('./offline-artworks.mjs'):null;
 const stage=process.env.OFFLINE_STAGE==='1'?await import('./offline-stage.mjs'):null;
+const developer=process.env.OFFLINE_SDK==='1'?await import('./offline-developer.mjs'):null;
 const quill=process.env.OFFLINE_QUILL==='1'?await import('./offline-quill.mjs'):null;
 const festival=process.env.OFFLINE_FESTIVAL==='1'?await import('./offline-festival.mjs'):null;
 const voyage=process.env.OFFLINE_VOYAGE==='1'?await import('./offline-voyage.mjs'):null;
@@ -269,6 +270,10 @@ async function checkChat(expected) {
     if (stage && expected===build) {
       report.stage=await stage.verify(page,build,report.originalActor,()=>boot(build));
       pass('舊版形象與小劇場更新後斷網，造型可還原，劇本和分支進度可重開');
+    }
+    if(developer&&expected===build){
+      report.developer=await developer.verify(page,build,()=>boot(build));
+      pass('工坊程式與舊設定在離線更新前後一致。新裝的 SDK 應用重新開機後仍需啟用');
     }
     if(quill&&expected===build){
       report.quill=await quill.verify(page,build,()=>boot(build));
@@ -590,6 +595,7 @@ try {
   // fetches their shared clock and refresh queue (os/shared/live.mjs).
   if (table) report.originalModule=await table.prepare(page,old);
   if (play) await play.prepare(page,old);
+  if (developer) await developer.prepare(page,old);
   if (quill) await quill.prepare(page,old);
   if (festival) await festival.prepare(page,old);
   if (workspace) report.workspaceBefore=await workspace.prepare(page,old);
@@ -621,6 +627,19 @@ try {
   await checkChat(old);
   pass('更新期間主程式 503，保留可離線開啟的舊版');
   await page.goto(base+'/check.html');
+  if(developer){
+    drop='os/developer/player.mjs';
+    const state=await update();
+    assert.equal(state,'redundant','SDK 缺少權限核對程式時應保留上一版');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await developer.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass('SDK 更新中斷時，離線舊版仍可讀工坊檔案');
+  }
   if(quill){
     drop='os/quill/document.mjs';
     const state=await update();

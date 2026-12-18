@@ -28,6 +28,10 @@ const designerFiles=[designer,'theme-studio/studio.css','theme-studio/art-editor
 const flow='os/Flow.html',runner='os/flow/browser.mjs';
 const widgets='os/Widgets.html';
 const widgetFiles=[widgets,'os/widgets/view.mjs','os/widgets/cards.mjs','os/widgets/panel.css','os/widgets/strings.mjs','os/shared/markup.mjs'];
+const sdkEntries=['os/Developer.html','os/MyApp.html','os/AppLab.html'];
+const sdkAssets=[...sdkEntries,'os/shared/markup.mjs','os/skin/MyApp.css','os/skin/AppLab.css','os/ai-maker.js',
+  'os/myapps.js','os/myapp.js','os/applab.js','os/applab.css','os/applab-tpl.js',
+  ...['app.mjs','player.mjs','strings.mjs','example.mjs','styles.css'].map(name=>'os/developer/'+name)];
 const quill='os/Quill.html';
 const quillFiles=[quill,...['app.mjs','views.mjs','document.mjs','session.mjs','strings.mjs','styles.css'].map(n=>'os/quill/'+n),
   'os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/live.mjs'];
@@ -76,6 +80,7 @@ const retained={
   'stage-outage':[theater],'wardrobe-outage':[stage],'stage-core-outage':[],'viewer-outage':[viewer],
   flow:[flow],runner:[runner],'flow-worker':[flow,runner,connect],'flow-outage':[flow],'runner-outage':[runner],
   widgets:[widgets],'widgets-office':[workspace,widgets],'widgets-outage':[widgets],'widgets-core-outage':[],
+  sdk:[sdkEntries[0]],'sdk-lab':[sdkEntries[2]],'sdk-run':[sdkEntries[1]],'sdk-outage':[sdkEntries[2]],'sdk-core-outage':[],
   quill:[quill],'quill-workshop':[quill,festival,stage,documents],'quill-outage':[quill],
   festival:[festival],'festival-troupe':[festival,air,stage],'festival-outage':[festival],'festival-set-outage':[festival],
   voyage:[voyage],cottage:[voyage,cottage],'voyage-outage':[voyage],'cottage-outage':[voyage,cottage],'voyage-core-outage':[],
@@ -103,6 +108,7 @@ const outage={
   'css-outage':'theme-studio/studio.css','editor-outage':'theme-studio/art-editor.mjs',
   'flow-outage':'os/flow/tasks.mjs','runner-outage':'os/flow/runtime.mjs',
   'widgets-outage':'os/widgets/cards.mjs','widgets-core-outage':'yw-widgets.js',
+  'sdk-outage':'os/developer/player.mjs','sdk-core-outage':'yw-extensions.js',
   'quill-outage':'os/quill/document.mjs',
   'festival-outage':'os/festival/scene.mjs','festival-set-outage':'os/stage/backdrop.mjs',
   'voyage-outage':'os/voyage/views.mjs','cottage-outage':'os/voyage/room3d.mjs','voyage-core-outage':'yw-voyage.js',
@@ -130,7 +136,7 @@ const outage={
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js','subscription-outage':'yowen-supabase.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js','ocr-outage':'os/ocr.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['quill','quill-workshop','festival','festival-troupe','voyage','cottage','play','play-together','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['sdk','sdk-lab','sdk-run','quill','quill-workshop','festival','festival-troupe','voyage','cottage','play','play-together','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -266,6 +272,7 @@ function fixture(mode,crypto,source=src){
       const expected=new Set(required.REOPEN);
       // Check the exact document set independently of the worker manifest.
       const entries=new Set(apps);
+      if(sdkEntries.some(name=>entries.has(name)))for(const doc of sdkEntries)entries.add(doc);
       if(entries.has(flow))entries.add(runner);
       if(entries.has(designer)){entries.add(art);entries.add(skin);}
       if(entries.has(table)||entries.has(trpg)){entries.add(table);entries.add(trpg);entries.add(documents);}
@@ -308,7 +315,7 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     assert.equal(new Set(SHELL_LIST).size,SHELL_LIST.length);
     const listed=new Set(SHELL_LIST);
     const {APP_REOPEN,ALBUM_BUNDLE,WARM_LIST}=t.required;
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,cottage,table,trpg,documents,stage,theater,avatar,viewer,art,skin,designer,widgets,flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[...sdkEntries,notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,cottage,table,trpg,documents,stage,theater,avatar,viewer,art,skin,designer,widgets,flow,runner].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
     for(const path of Object.values(dynamic).flat()) {
@@ -342,6 +349,9 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     }
     assert.ok(REOPEN.includes(scope+'yw-widgets.js'));
     assert.ok(REOPEN.includes(scope+'yw-voyage.js'));
+    for(const name of ['yw-sdk.js','yw-extensions.js'])assert.ok(REOPEN.includes(scope+name));
+    for(const path of sdkEntries)assert.deepEqual(
+      Array.from(APP_REOPEN.find(b=>b[0]===path)).sort(),[...sdkAssets].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===cottage)),cottageFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===quill)),quillFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===festival)),festivalFiles);
@@ -356,7 +366,7 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===designer)),[...new Set([...designerFiles,...skinFiles,...artFiles])]);
     for(const file of [...artFiles,...designerFiles].filter(f=>f.startsWith('theme-studio/')))
       assert.ok(!WARM_LIST.includes(scope+file)&&!REOPEN.includes(scope+file),'Load on demand '+file);
-    for(const path of [...travelFiles,...cottageFiles,...quillFiles,...festivalFiles,...radioFiles,...playFiles,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs']) {
+    for(const path of [...sdkAssets,...travelFiles,...cottageFiles,...quillFiles,...festivalFiles,...radioFiles,...playFiles,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs']) {
       assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'only after use '+path);
       assert.ok(listed.has(scope+path),path);
     }
