@@ -4,7 +4,7 @@
 
 ## 範圍
 
-掃描根目錄、os、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 1147 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 152 份 HTML、134 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
+掃描根目錄、os、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 1151 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 152 份 HTML、134 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
 
 | 檢查項目 | 不同名稱 | 跨檔案出現 |
 |---|---:|---:|
@@ -154,7 +154,7 @@
 | [Abyss](../os/Abyss.html) | 6 | 4 | 56 | 9 | 2 | 2 | 3 | 0 | 0 |
 | [Academy](../os/Academy.html) | 3 | 5 | 81 | 12 | 1 | 3 | 0 | 1 | 0 |
 | [Account](../os/Account.dc.html) | 1 | 3 | 22 | 9 | 6 | 4 | 6 | 1 | 0 |
-| [Air](../os/Air.html) | 4 | 5 | 2 | 3 | 3 | 0 | 0 | 1 | 0 |
+| [Air](../os/Air.html) | 4 | 5 | 2 | 4 | 3 | 0 | 0 | 1 | 0 |
 | [Album](../os/Album.html) | 4 | 8 | 202 | 26 | 11 | 0 | 1 | 1 | 0 |
 | [Alts](../os/Alts.html) | 3 | 4 | 37 | 5 | 3 | 0 | 1 | 1 | 0 |
 | [Amethyst](../os/Amethyst.html) | 1 | 3 | 13 | 0 | 4 | 1 | 0 | 0 | 0 |

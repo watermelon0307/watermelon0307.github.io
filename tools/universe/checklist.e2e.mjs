@@ -142,7 +142,12 @@ try{
     await text('score','5 / 41');
   }
   await id('buffer').fill(JSON.stringify(packet));
-  await click('#read');await click('#merge');await text('score','6 / 41');
+  await click('#read');
+  await page.locator('#confirm[open]').waitFor();
+  await text('detail','合併會新增 1 個勾選');
+  await click('#merge');
+  await page.locator('#confirm[open]').waitFor({state:'detached'});
+  await text('score','6 / 41');
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:null,configurable:true}));
   for(const [key,n] of [['U',41],['L',23]]){
     await click('[data-copy="'+key+'"]');
