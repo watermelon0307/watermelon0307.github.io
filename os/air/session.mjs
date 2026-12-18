@@ -1,4 +1,5 @@
 import {uuid} from '../shared/uuid.mjs';
+import {WakeQueue,serverAnchor,serverTime} from '../shared/live.mjs';
 
 export const fault=code=>Object.assign(new Error(code),{code});
 const denied=e=>['LINK_AIR_ACCESS','LINK_AUTH','LINK_NO_PROFILE','AUTH'].includes(e?.code);
@@ -10,6 +11,7 @@ export class AirSession {
   constructor(L,current,notify) {
     this.busy=false;
     this.L=L;
+    this.queue=new WakeQueue(()=>this.refresh().catch(()=>{}),()=>this.enabled&&this.alive);
     this.user=L.session()?.id;
     this.current=current;
     this.notify=notify;
@@ -31,8 +33,7 @@ export class AirSession {
     this.error=null;
     this.earlier=null;
     this.more=false;
-    clearTimeout(this.timer);
-    this.timer=0;
+    this.queue.clear();
   }
   check(epoch=this.epoch) {
     if (!this.alive || !this.current() || this.user!==this.L.session()?.id) {
@@ -73,17 +74,11 @@ export class AirSession {
       if (['air','sync','fallback','list','block','blocked','privacy','friends','room'].includes(topic)) this.plan(120);
     });
   }
+  get timer(){return this.queue.handle;}
   plan(delay) {
     if (!this.enabled) return;
     if (this.reading) {this.again=true;return;}
-    const due=Date.now()+delay;
-    if (this.timer&&this.due<=due)return;
-    clearTimeout(this.timer);
-    this.due=due;
-    this.timer=setTimeout(()=>{
-      this.timer=0;
-      this.refresh().catch(()=>{});
-    },delay);
+    this.queue.plan(delay);
   }
   async call(name,args={}) {
     const epoch=this.epoch;
@@ -112,13 +107,12 @@ export class AirSession {
   // Approximate the server clock using half the round trip. Hold a monotonic
   // anchor so changing the device clock cannot replay earlier parts of a score.
   time() {
-    return this.anchor ? this.anchor.at+performance.now()-this.anchor.started : Date.now();
+    return serverTime(this.anchor);
   }
   async refresh() {
     this.check();
     if (this.reading) { this.again=true;return this.reading; }
-    clearTimeout(this.timer);
-    this.timer=0;
+    this.queue.clear();
     const epoch=this.epoch;
     this.reading=Promise.resolve().then(async()=>{
       this.check(epoch);
@@ -133,9 +127,8 @@ export class AirSession {
       const result=this.target?await this.call('state',{p_show:this.target,p_known:this.show?.cursor||null}):
         await this.call('list',{p_room:this.room||null,p_before:this.before||null});
       this.check(epoch);
-      const end=performance.now();
-      this.anchor={at:Date.parse(result.now)+(end-at)/2,started:end};
-      if (!Number.isFinite(this.anchor.at)) throw fault('NET');
+      this.anchor=serverAnchor(Date.parse(result.now),at);
+      if (!this.anchor) throw fault('NET');
       this.retry=0;
       const prior=this.error;
       this.error=null;

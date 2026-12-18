@@ -1,4 +1,5 @@
 import {uuid} from '../shared/uuid.mjs';
+import {WakeQueue} from '../shared/live.mjs';
 export {uuid};
 // The server is the only source of revisions, turn order, projections and rolls.
 // There is at most one uncertain command per frame. Never manufacture a new
@@ -7,6 +8,7 @@ export function fault(code) { return Object.assign(new Error(code),{code}); }
 export class TableSession {
   constructor(link, notify, current=()=>true) {
     this.L=link;
+    this.queue=new WakeQueue(()=>this.refresh().catch(()=>{}),()=>this.enabled&&this.me&&this.alive);
     this.notify=notify;
     this.current=current;
     this.user=link.session()?.id;
@@ -28,12 +30,6 @@ export class TableSession {
     }
     if (epoch!==this.generation) throw fault('RETIRED');
   }
-  clearPlan() {
-    // A cancelled handle must not win the earliest-due check in a new room.
-    clearTimeout(this.timer);
-    this.timer=null;
-    this.due=0;
-  }
   reset() {
     this.generation++;
     this.game=null;
@@ -45,7 +41,7 @@ export class TableSession {
     this.stale=false;
     this.refreshing=null;
     this.queued=false;
-    this.clearPlan();
+    this.queue.clear();
     this.notify('reset');
   }
   close() {
@@ -61,7 +57,7 @@ export class TableSession {
     this.enabled=false;
     this.unsubscribe?.();
     this.unsubscribe=null;
-    this.clearPlan();
+    this.queue.clear();
     this.notify('suspend');
   }
   resume() {
@@ -82,17 +78,7 @@ export class TableSession {
       }
     });
   }
-  plan(delay,earliest=false) {
-    if (!this.enabled || !this.me || !this.alive) return;
-    const due=Date.now()+delay;
-    if (earliest && this.timer && this.due<=due) return;
-    this.clearPlan();
-    this.due=due;
-    this.timer=setTimeout(()=>{
-      this.timer=null;
-      this.refresh().catch(()=>{}); // refresh publishes errors to the host
-    },delay);
-  }
+  plan(delay,earliest=false) { this.queue.plan(delay,earliest); }
   async call(name, args={}) {
     const epoch=this.generation;
     this.check(epoch);
@@ -119,7 +105,7 @@ export class TableSession {
     try { await this.refresh(true); }
     catch (err) {
       this.me=null;
-      this.clearPlan();
+      this.queue.clear();
       throw err;
     }
     this.watch();
