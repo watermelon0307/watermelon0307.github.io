@@ -1,0 +1,102 @@
+/* Developer and the trusted player. Keep all package CSS inside its frame. */
+#developer,#ma .sdk{
+  --bg:#f1f4fa;--paper:#fffffff2;--line:#d4dded;--ink:#182846;--muted:#4d5f79;--indigo:#334d97;
+  --tint:#e9efff;--warn:#864711;--bad:#a03040;--good:#126349;--gap:clamp(10px,2vw,18px);
+  --pad:clamp(12px,3vw,24px);
+  color:var(--ink);background:radial-gradient(circle at 8% 0%,#cbddfe55,transparent 60%),var(--bg);
+  font:15px/1.52 var(--wk-sans,system-ui,sans-serif);color-scheme:light;isolation:isolate;
+}
+#developer{width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden}
+#ma .sdk{overflow:auto;overscroll-behavior:contain}
+.sdk,.sdk *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
+.sdk [hidden],.sdk dialog:not([open]){display:none!important}
+.sdk :is(p,h1,h2,h3,pre,fieldset){padding:0;margin:0}
+.sdk :is(h1,h2,h3){line-height:1.3;font-weight:740;letter-spacing:.01em}
+.sdk h1{font-size:clamp(16px,3vw,22px)}
+.sdk h2{font-size:19px}
+.sdk h3{font-size:16px}
+.sdk small{color:var(--muted);font-size:13px;display:block}
+.sdk .kicker{font:bold 11px/1.3 ui-monospace,monospace;letter-spacing:.118em}
+.sdk :is(button,input,textarea),#ma .sdk button{
+  min-height:43px;max-width:100%;border-radius:13px;border:1px solid var(--line);background:var(--paper);
+  color:var(--ink);font:inherit;line-height:1.35;padding:9px 12px;touch-action:manipulation}
+.sdk :is(button,summary),#ma .sdk button{font-weight:650;cursor:pointer}
+.sdk :focus-visible{outline:3px solid #c9711f;outline-offset:2px}
+.sdk button:not(:disabled):active{transform:translateY(1px)}
+.sdk button:disabled{opacity:.53;cursor:default}
+.sdk :is(button.ink,button[aria-pressed=true]),#ma .sdk button.ink{background:var(--indigo);color:white;border-color:transparent}
+.sdk .quiet,.sdk .back{background:transparent;border-color:transparent;color:var(--indigo);padding-inline:6px}
+.sdk button.back{display:grid;place-items:center;width:42px}
+.sdk :is(.danger,#problem,#issue),#ma .sdk .danger{color:var(--bad)}
+.sdk .warn{color:var(--warn)}
+.sdk :is(.stack,.stamp,.sheet,.max){display:flex;flex-direction:column;gap:var(--gap)}
+.sdk .flex{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sdk .flex>button:only-child{margin-inline-start:auto}
+.sdk :is(.stamp,pre,.sheet,.check,.empty){padding:var(--pad);background:var(--paper);border:1px solid var(--line);border-radius:18px}
+.sdk :is(code,pre,textarea){font:14px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.sdk :is(.stamp,pre,.check){gap:8px;background:var(--tint);padding:12px}
+.sdk :is(pre,code){max-width:100%;user-select:text;-webkit-user-select:text}
+.sdk pre{max-height:46vh;overflow:auto}
+.sdk pre:empty{display:none}
+.sdk .code{direction:ltr;unicode-bidi:isolate;text-align:start}
+.sdk :is(input:not([type=checkbox]),textarea){width:100%;font-size:16px;display:block;margin-top:5px}
+.sdk input[type=checkbox]{width:20px;min-height:20px;height:20px;flex:none;accent-color:var(--indigo)}
+.sdk input[type=color]{padding:5px}
+.sdk .check{display:flex;gap:10px;align-items:center;cursor:pointer}
+.sdk legend,.sdk label{font-weight:550}
+.sdk legend{padding:4px 0}
+.sdk fieldset{border:none}
+.sdk .trio{display:grid;grid-template-columns:1.3fr 1fr 1fr;align-items:end;gap:8px}
+.sdk .name{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sdk .name .pill{margin-left:auto}
+.sdk .badge{font-size:23px;background:var(--tint);padding:5px;border-radius:12px;min-width:44px;text-align:center}
+.sdk .tags{display:flex;flex-wrap:wrap;gap:6px}
+.sdk .tags span,.sdk .pill{padding:5px 10px;background:var(--tint);color:var(--indigo);border-radius:15px;font-size:13px;font-weight:600}
+.sdk .green{color:var(--good)}
+.sdk :is(details,summary){font-size:13px;color:var(--muted)}
+.sdk summary{padding-block:5px}
+.sdk dialog{width:min(92%,540px);max-height:88%;overflow:auto;border:1px solid var(--line);padding:var(--pad);border-radius:22px;
+  background:var(--bg);color:var(--ink);box-shadow:0 14px 42px #10255433;overscroll-behavior:contain}
+.sdk dialog::backdrop{background:#0a162b86;backdrop-filter:blur(5px)}
+.sdk .running,.sdk .gate{margin:auto;display:flex;flex-direction:column}
+.sdk .gate{max-width:550px;padding:var(--pad) var(--pad) max(32px,env(safe-area-inset-bottom))}
+.sdk .running{height:100%}
+.sdk .pad,.sdk [data-status]{padding:7px 14px!important}
+.sdk .frame{flex:1;min-height:0;position:relative;isolation:isolate;overflow:hidden;border-top:1px solid var(--line)}
+#developer header{flex:none;display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:7px;
+  padding:max(10px,var(--wk-safe-t,0px)) var(--pad) 7px;background:var(--paper)}
+#developer nav{display:flex;gap:5px;padding:4px var(--pad) 10px;border-bottom:1px solid var(--line);background:var(--paper)}
+#developer nav button{flex:1;padding:7px 4px;border-radius:12px;border:none;font-size:14px}
+#developer #status{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:7px var(--pad) max(7px,var(--wk-safe-b,0px));
+  background:var(--paper);border-top:1px solid var(--line);font-weight:550}
+#developer #status button{flex:none}
+#developer #progress{padding:8px var(--pad);background:var(--tint);font-size:13px}
+#developer main{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--pad) var(--pad) max(48px,env(safe-area-inset-bottom))}
+#developer .max{width:min(100%,1050px);margin-inline:auto}
+#developer .hero{
+  background:radial-gradient(ellipse at 80% 140%,#925c96,transparent 67%),linear-gradient(120deg,#182747,#39569d);
+  color:#fff;padding:clamp(16px,4vw,28px);border-radius:22px;box-shadow:0 10px 30px #1c396512;position:relative;overflow:hidden}
+#developer .hero h2{font:650 clamp(23px,5vw,37px)/1.35 var(--wk-serif,serif);margin-top:8px;letter-spacing:.03em}
+#developer .hero .kicker{color:#d9e7ff}
+#developer .hero .flex:first-child{flex-wrap:nowrap}
+#developer .brand{width:23%;max-width:108px;color:#ffe5c6;flex:none}
+#developer .hero .flex:last-child{justify-content:start}
+#developer .hero .white{color:#253c76;background:#fff}
+#developer .hero .glass{background:#ffffff18;color:white;border-color:#ffffff75}
+#developer :is(.grid,.columns){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,318px),1fr));align-items:start;gap:var(--gap)}
+#developer #fields .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}
+#developer .active{border-color:var(--indigo)}
+#developer .empty{padding:30px var(--pad);text-align:center;color:var(--muted)}
+#developer #testbox{border-radius:14px;background:var(--tint);min-height:260px;height:min(56vh,600px);overflow:hidden;display:grid;place-items:center}
+#developer #testbox p{padding:18px}
+#developer .tryout{position:sticky;top:0}
+@media(max-width:720px){#developer .columns{grid-template-columns:1fr}#developer .tryout{position:static}}
+@media(prefers-color-scheme:dark){
+  #developer,#ma .sdk{--bg:#111926;--paper:#1d2a3e;--line:#3e5069;--ink:#edf3ff;--muted:#bfd0eb;--indigo:#a7c2ff;
+    --warn:#f5c290;--bad:#ffadb9;--good:#a8ebca;--tint:#263858;color-scheme:dark}
+  .sdk :is(button.ink,button[aria-pressed=true]),#ma .sdk button.ink{color:#12213f}
+}
+/* Direct device coordinates for a nested interactive surface. Keep the
+   original sizing of older hand-authored App Lab pages. */
+#ma.wos-fit.sdk-active{transform:none!important;width:100vw!important;height:100vh!important}
+@supports(height:100dvh){#ma.wos-fit.sdk-active{height:100dvh!important}}
