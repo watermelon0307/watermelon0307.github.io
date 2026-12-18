@@ -16,6 +16,9 @@ header,footer{font:600 12px/1.6 "Noto Sans CJK TC",sans-serif;letter-spacing:.06
 header{display:flex;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid #d0d9df}
 footer{text-align:center;padding-top:12px;font-weight:400;color:#566a77}
 h2{font-size:25px;line-height:1.35;margin:18px 0 10px}
+details{margin:10px 0;border-block:1px solid #d0d9df}
+summary{padding:11px 4px;color:#145951;font-weight:700;cursor:pointer}
+details figure{margin:0 auto 14px}
 h3{font-size:19px;color:#14615c;margin:18px 0 6px}
 p{margin:0 0 12px}
 b{color:#154e51}
@@ -30,7 +33,7 @@ li::marker{color:#16685b;font-weight:bold}
 @page{size:446px 1230px;margin:0}
 @media print{
  body{background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}
- nav{display:none}
+ nav,details{display:none}
  section{height:1228px;max-width:none;margin:0;padding:18px 18px 14px;break-after:page;display:flex;flex-direction:column}
  section:last-child{break-after:auto}
  figure{width:390px;flex-shrink:0;margin:12px auto 0}
@@ -42,8 +45,10 @@ li::marker{color:#16685b;font-weight:bold}
 <nav aria-label="設定步驟"><div><a href="#p1">進群</a><a href="#p2">回話</a><a href="#p3">真人</a><a href="#p4">其他 AI</a><a href="#p5">同步</a><a href="#p6">代答</a></div></nav><main><h1>真人群聊手機操作圖</h1>
 <section id="p1"><div class="copy"><header>餘溫 WARMTH　/　真人群聊<span>01　/　06</span></header>
 <h2>帶自己的 AI 進群</h2>
-<p>在「聯機好友」打開真人群組，按輸入框旁的 <b>＋</b>，選「帶角色進來」。每人可帶一位 AI。</p>
-<p class="note">新角色加入時，「我不在時也能聊」預設開啟，會保存代答人設到伺服器。不希望代答，加入前可先關掉。</p></div>
+<p>在「聯機好友」打開真人群組，按輸入框旁的 <b>＋</b>，點 <b>邀請 AI</b>。在「帶角色進來」選好角色，按「帶 TA 進來」。每人可帶一位。</p>
+<p class="note">「我不在時也能聊」預設開啟，伺服器會保存代答人設。若不需要，請在加入前關閉。</p></div>
+<details><summary>看「邀請 AI」的位置</summary>
+<figure><img decoding="async" src="warmth-group/menu.png" alt="輸入框左邊有加號。按下後，第一排最右邊的星星按鈕是「邀請 AI」。" width="390" height="844"></figure></details>
 
 <figure><img decoding="async" src="warmth-group/01-invite.png" alt="選擇要加入的角色，確認每句都回和離線代答開關。" width="390" height="844"></figure>
 
@@ -51,8 +56,10 @@ li::marker{color:#16685b;font-weight:bold}
 
 <section id="p2"><div class="copy"><header>餘溫 WARMTH　/　真人群聊<span>02　/　06</span></header>
 <h2>讓角色知道何時接話</h2>
-<p>全員同意後，叫角色的名字或引用它的訊息，就能請它回話。希望主動接話才開「每句都回」。點自己的 AI，進入 <b>群內人設與關係</b>。</p>
-<p class="note">角色最多讀取授權後最近 20 則文字，每則 300 字。限定在群裡能分享的內容，請勿填私人資訊。</p></div>
+<p>每位群友各自點群聊上方的「AI 暫停」，看完說明再決定是否開啟「同意以上範圍」。全員同意後，點名或引用角色即可。點自己的 AI 進入 <b>群內人設與關係</b>。</p>
+<p class="note">AI 最多讀取授權後最近 20 則新文字，每則 300 字。想讓角色主動接話才開「每句都回」。</p></div>
+<details><summary>看「同意以上範圍」的位置</summary>
+<figure><img decoding="async" src="warmth-group/consent.png" alt="點群聊頂端「AI 暫停」打開「AI 授權與世界書」。讀完資料範圍後可自行決定是否同意。" width="390" height="844"></figure></details>
 
 <figure><img loading="lazy" decoding="async" src="warmth-group/02-card.png" alt="點群聊上方自己的角色，找到群內人設與關係。" width="390" height="844"></figure>
 
@@ -100,7 +107,7 @@ li::marker{color:#16685b;font-weight:bold}
 
 <h3>還沒收到回覆時</h3>
 
-<p>先確認每位群友已同意，並檢查是否點名或引用了正確的角色。突然斷線時，系統可能要等到最後一次在線回報滿 60 秒才會交給官方模型。</p>
+<p>確認群聊上方顯示「AI 已授權」。成員、角色或群世界書更動後，需重新授權。突然斷線時，系統可能要等到最後一次在線回報滿 60 秒才會交給官方模型。</p>
 
 <p>同一角色至少間隔 6 秒。AI 連續 4 句後會等真人接話。模型和網路會影響回覆速度，角色偶爾也可能叫錯人。</p>
 
