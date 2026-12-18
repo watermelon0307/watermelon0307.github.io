@@ -8,7 +8,7 @@
  *   - 「可遊玩」不是這裡寫的：只有 BG.games 真的登錄、而且有牌桌畫面的遊戲才會變成可遊玩。
  *     所以五子棋、黑白棋的 id 用遊戲登錄的 id（gomoku、othello）：遊戲檔還沒載入時老實顯示「製作中」，載入後自動變成「可遊玩」。
  *   - 現有商業桌遊的名稱只當「類型參考」（原文就寫「UNO 類玩法」「阿瓦隆類玩法」），不用它們的商標、美術或規則書文字。
- * 狼人殺 → Werewolf.html#lobby（獨立頁面）；大富翁類棋盤 → Tycoon.html（原型）。只開頁面，不讀它們的秘密存檔。
+ * 狼人殺 → Werewolf.html#lobby（獨立頁面）；大富翁類棋盤 → Tycoon.html（原型）；傳情畫意 → DrawParty.html（App 名稱是「傳話遊戲」，使用者 2026-12-18 定的；目錄名稱照原文）。只開頁面，不讀它們的秘密存檔。
  */
 (function (root) {
   'use strict';
@@ -53,9 +53,10 @@
       seats: [2, 16], minutes: [5, 20],
       blurb: '大心臟 HEART PANIC：傳統撲克牌輪流翻牌喊數，喊到的數字翻出來、或兔子小丑鬼牌跳出來就搶拍，最後一個拍的人收走中央牌堆。可以加多副牌、誤拍處罰、空手過關與加碼房規，和你的 AI 角色一起比反應。',
       hint: '在大心臟自己的頁面裡玩；AI 只看得到桌上公開的牌。線上連線還沒開放。' },
-    { id: 'party-draw', category: 'party', name: '傳情畫意', en: 'Draw relay', status: 'research',
-      blurb: '畫 → 猜 → 再畫，一路傳下去，看最後變成什麼。',
-      hint: '需要會畫畫、也看得懂畫的 AI，還在研究。' },
+    { id: 'party-draw', category: 'party', name: '傳情畫意', en: 'Draw relay', status: 'external', href: 'DrawParty.html',
+      seats: [2, 16], minutes: [10, 40],
+      blurb: '傳話遊戲 DRAW PARTY：寫一句話 → 下一個人畫出來 → 再下一個人看圖猜，一路傳下去，最後一起翻畫冊看變成什麼。十二種傳話玩法，還有你畫我猜；AI 角色會一筆一筆畫、會看圖猜。',
+      hint: '在傳話遊戲自己的頁面裡玩；可以和 AI 角色在這台裝置上玩，或用房間碼和真人朋友聯機。' },
     { id: 'party-words', category: 'party', name: '字詞聯想', en: 'Word links', status: 'planned',
       blurb: '用一個提示詞，讓隊友聯想到桌上的好幾個詞。',
       hint: '排在第三階段。' },
