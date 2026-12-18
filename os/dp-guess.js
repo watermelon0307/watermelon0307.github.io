@@ -227,7 +227,7 @@
     var drv = p.drv || guessLocal({ cfg: p.cfg, seats: p.seats });
     var scr = document.createElement('div'); scr.className = 'dp-scr dp-gplay'; DP.view().appendChild(scr);
     var m = E.mode(drv.view().mode), pad = null, padMode = '', clock = 0, unsub = null, lastPhase = '', lastTurn = -1, lastTick = -1, lastHint = '', recorded = false, myGuesses = 0;
-    function name(i) { var s = drv.seats[i]; return s ? s.name : ''; }
+    function name(i) { var s = drv.seats[i]; return s ? s.name : (drv.nameOf ? drv.nameOf(i) : ''); }
     function isDrawer(v) { return v.turn && v.turn.drawers.indexOf(drv.me) >= 0; }
     function layout() {
       scr.innerHTML = '<header class="dp-head dp-ghead"><button type="button" class="dp-ib dp-back" data-a="back" aria-label="返回">' + ic('back') + '</button><div class="dp-ttl" data-k="ttl"></div><div class="dp-timer" data-k="timer">' + ic('clock') + '<b></b></div></header>' +
@@ -241,7 +241,7 @@
       if (v.phase === 'choose') return '<span class="dp-hwait">' + (isDrawer(v) ? '挑一個你想畫的詞' : esc(name(t.drawers[0])) + ' 正在挑題目…') + '</span>';
       if (v.phase === 'done') return '<span class="dp-hwait">結算</span>';
       var h = v.hint; if (!h) return '';
-      if (h.open && t.word) return '<span class="dp-hword"><small>' + (isDrawer(v) ? '你要畫' : v.phase === 'reveal' ? '答案' : '你猜中了') + '</small><b>' + esc(t.word) + '</b></span><span class="dp-hcat">' + esc(DP.catZh(h.cat) || '') + '</span>';
+      if (h.open && t.word) return '<span class="dp-hword"><small>' + (isDrawer(v) ? '你要畫' : v.phase === 'reveal' ? '答案' : t.helper === drv.me ? '角色在畫' : '你猜中了') + '</small><b>' + esc(t.word) + '</b></span><span class="dp-hcat">' + esc(DP.catZh(h.cat) || '') + '</span>';
       return '<span class="dp-hmask" aria-label="' + h.len + ' 個字">' + h.mask.map(function (c) { return '<i' + (c ? ' class="on"' : '') + '>' + (c ? esc(c) : '') + '</i>'; }).join('') + '</span><span class="dp-hcat">' + h.len + ' 個字' + (h.cat ? ' ・ ' + esc(DP.catZh(h.cat) || '') : '') + '</span>';
     }
     function scoresHTML(v) {
@@ -275,10 +275,11 @@
       chat.innerHTML = chatHTML(v) || '<p class="dp-cl sys">猜的答案打在這裡。猜中的人說的話，只有知道答案的人看得到。</p>';
       if (atEnd) chat.scrollTop = chat.scrollHeight;
       var form = $('[data-k=form]', scr), inp = $('[data-k=msg]', scr), mine = isDrawer(v), knowsIt = v.hint && v.hint.open;
-      inp.placeholder = v.phase === 'draw' ? (mine ? '畫家說話只有猜中的人看得到' : knowsIt ? '猜中了！說的話只有知道答案的人看得到' : '猜猜看…') : '聊天';
+      inp.placeholder = v.watch ? (v.phase === 'draw' ? '觀戰中：畫的時候不能猜，其他時候可以聊天' : '聊天') : v.phase === 'draw' ? (mine ? '畫家說話只有猜中的人看得到' : v.turn && v.turn.helper === drv.me ? '你替角色出題，這一輪不能猜' : knowsIt ? '猜中了！說的話只有知道答案的人看得到' : '猜猜看…') : '聊天';
       form.classList.toggle('drawer', !!mine);
       var tools = $('[data-k=tools]', scr);
-      tools.innerHTML = v.phase === 'draw' && !mine ? '<button type="button" class="dp-btn sm ghost" data-a="report">' + ic('flag') + '檢舉這張畫</button>' : '';
+      tools.innerHTML = (v.phase === 'draw' && !mine && !v.watch && !(v.turn && v.turn.helper === drv.me) ? '<button type="button" class="dp-btn sm ghost" data-a="report">' + ic('flag') + '檢舉這張畫</button>' : '') +
+        (v.net >= 2 ? '<p class="dp-warn sm">連線不太穩，正在重新連上…</p>' : '');
     }
     function overlay(v) {
       var over = $('[data-k=over]', scr), t = v.turn; if (!over) return;
@@ -302,7 +303,10 @@
       var rk = v.ranking || [];
       return '<div class="dp-final"><h2>結算</h2><ol class="dp-podium">' + rk.map(function (r) {
         return '<li class="r' + r.rank + (r.seat === drv.me ? ' me' : '') + '"><span class="dp-rk">' + r.rank + '</span>' + DP.face(drv.seats[r.seat], 40) + '<b>' + esc(name(r.seat)) + '</b><strong>' + r.score + '</strong></li>';
-      }).join('') + '</ol>' + (rk.every(function (r) { return !r.score; }) ? '<p class="dp-note">這局沒有人得分。畫得再大膽一點，或換個簡單的題目再來一局吧。</p>' : '') + '<div class="dp-row center"><button type="button" class="dp-btn" data-a="gallery">' + ic('image') + '看這局的畫</button><button type="button" class="dp-btn pri" data-a="again">' + ic('refresh') + '再來一局</button><button type="button" class="dp-btn ghost" data-a="lobby">回大廳</button></div></div>';
+      }).join('') + '</ol>' + (rk.every(function (r) { return !r.score; }) ? '<p class="dp-note">這局沒有人得分。畫得再大膽一點，或換個簡單的題目再來一局吧。</p>' : '') + '<div class="dp-row center"><button type="button" class="dp-btn" data-a="gallery">' + ic('image') + '看這局的畫</button>' +
+        (!drv.online ? '<button type="button" class="dp-btn pri" data-a="again">' + ic('refresh') + '再來一局</button><button type="button" class="dp-btn ghost" data-a="lobby">回大廳</button>'
+          : (drv.host ? '<button type="button" class="dp-btn pri" data-a="again">' + ic('refresh') + '再來一局</button>' : '<button type="button" class="dp-btn pri" data-a="again">' + ic('users') + '回房間</button>') + '<button type="button" class="dp-btn ghost" data-a="lobby">離開房間</button>') +
+        '</div>' + (drv.online && !drv.host ? '<p class="dp-note">房主按「再來一局」之後，大家會一起回到房間。</p>' : '') + '</div>';
     }
     function mountBoard(v) {
       var t = v.turn, mine = isDrawer(v) && v.phase === 'draw', want = (mine ? 'draw' : 'view') + ':' + (t ? t.n : -1);
@@ -315,7 +319,8 @@
         pad = C.mount(host, DP.board({
           paper: DP.SET.paper, blind: !!rule.blind, oneStroke: !!rule.oneStroke, brushes: lim.brushes || null, maxColors: lim.colors || 0, layers: lim.layers !== false,
           draw: drv.drawing(),
-          onOp: function (op, kind) { drv.op(op, kind); }
+          onOp: function (op, kind) { drv.op(op, kind); },
+          onLive: drv.live ? function (part) { drv.live(part); } : null
         }));
         if (rule.blind) pad.flash('盲畫：你看不到自己畫了什麼，只看得到筆尖');
         if (rule.oneStroke) pad.flash('一筆畫：只能畫一筆');
@@ -366,7 +371,7 @@
     unsub = drv.on(function (ev) {
       if (ev.type === 'op') { if (pad && padMode.indexOf('view') === 0) pad.addOp(ev.op); else if (pad && padMode.indexOf('draw') === 0 && ev.seat != null) pad.addOp(ev.op); if (ev.op && ev.op.t === 's') DP.sfx('draw', { v: 0.4, gain: 0.5 }); return; }
       if (ev.type === 'partial') { if (pad && (padMode.indexOf('view') === 0 || ev.seat != null)) pad.partial(ev.op); return; }
-      if (ev.type === 'undo') { if (pad && padMode.indexOf('view') === 0) pad.popOp(); return; }
+      if (ev.type === 'undo') { if (pad && (padMode.indexOf('view') === 0 || ev.seat != null)) { if (ev.u != null) pad.removeOp(ev.u); else pad.popOp(); } return; }
       if (ev.type === 'chat' && ev.correct != null) { if (ev.correct === drv.me) { DP.sfx('correct'); DP.buzz([10, 40, 10]); } else DP.sfx('hint', { gain: 0.6 }); }
       full();
     });
@@ -401,10 +406,21 @@
       if (a === 'choose') { if (drv.choose(Number(b.dataset.i))) { DP.sfx('choose'); full(); } }
       else if (a === 'report') {
         var s = DP.sheet('<p class="dp-p">檢舉之後這一輪會提前結束，畫家這一輪不計分。</p><div class="dp-acts">' + ['畫面上寫了答案', '不當的內容', '故意亂畫'].map(function (r) { return '<button type="button" class="dp-act" data-r="' + r + '">' + ic('flag') + '<b>' + r + '</b></button>'; }).join('') + '</div>', { title: '檢舉這張畫' });
-        s.el.onclick = function (ev) { var r = ev.target.closest('[data-r]'); if (!r) return; s.close(); if (drv.report(r.dataset.r)) DP.toast('收到檢舉，這一輪先結束'); else DP.toast('這一輪已經結束了'); };
+        s.el.onclick = function (ev) {
+          var r = ev.target.closest('[data-r]'); if (!r) return; s.close();
+          var res = drv.report(r.dataset.r);
+          if (res && typeof res.then === 'function') {
+            res.then(function (st) {
+              if (st === 'ended') DP.toast('過半的人檢舉了，這一輪先結束');
+              else if (st === 'counted') DP.toast('收到你的檢舉；過半的猜題人檢舉，這一輪才會提前結束', { ms: 3200 });
+              else if (st === 'already') DP.toast('你已經檢舉過這張畫了');
+              else if (st === 'over') DP.toast('這一輪已經結束了');
+            });
+          } else if (res) DP.toast('收到檢舉，這一輪先結束'); else DP.toast('這一輪已經結束了');
+        };
       }
       else if (a === 'gallery') gallery();
-      else if (a === 'again') { var v = drv.view(); drv.stop(); DP.show('guess', { cfg: v.cfg, seats: drv.seats }, { replace: true }); }
+      else if (a === 'again') { if (drv.online) { drv.again(); return; } var v = drv.view(); drv.stop(); DP.show('guess', { cfg: v.cfg, seats: drv.seats }, { replace: true }); }
       else if (a === 'lobby') { DP.show('lobby', {}, { root: true }); }
     };
     var leaving = false;
@@ -421,4 +437,5 @@
 
   DP.guessLocal = guessLocal;
   DP.guessPace = pace;
+  DP.guessPlace = place;
 })();

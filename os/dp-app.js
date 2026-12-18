@@ -587,8 +587,11 @@
     loadMe();
     var h = (location.hash || '').replace('#', '');
     show('lobby', {}, { root: true });
+    var jm = /^join=([0-9A-Za-z]{6})$/.exec(h);
     if (h === 'studio' || h === 'works' || h === 'words' || h === 'records') show(h);
     else if (h === 'guess') show('room', { mode: 'guess' });
+    else if (h === 'online' && window.DP.online) window.DP.online.open();
+    else if (jm && window.DP.online) window.DP.online.join(jm[1]);
     detectAI();
   }
 

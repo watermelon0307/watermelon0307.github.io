@@ -140,7 +140,7 @@
   DP.SCREENS.chain = function (p) {
     var drv = p.drv || chainLocal({ cfg: p.cfg, seats: p.seats });
     var m = E.mode(drv.view().mode), scr = document.createElement('div'); scr.className = 'dp-scr dp-play'; DP.view().appendChild(scr);
-    var pad = null, peekT = 0, clock = 0, lastStep = -1, lastTick = -1, done = false, unsub = null, bubbles = {};
+    var pad = null, peekT = 0, clock = 0, lastStep = -1, lastTick = -1, done = false, unsub = null, bubbles = {}, painted = null;
     function seatName(i) { var s = drv.seats[i]; return s ? s.name : ''; }
     function paintTop(v) {
       var left = Math.max(0, Math.ceil((v.deadline - Date.now()) / 1000)), secs = v.task ? v.task.secs : 60, frac = DP.clamp(left / secs, 0, 1);
@@ -148,6 +148,7 @@
         '<div class="dp-ttl"><small>' + esc(m.zh) + (m.endless ? '' : ' ・ 第 ' + (v.step + 1) + ' / ' + v.steps + ' 頁') + (m.endless ? ' ・ 第 ' + (v.step + 1) + ' 頁' : '') + '</small><h1>' + esc((KIND[v.task && v.task.kind] || KIND.write).t) + '</h1></div>' +
         '<div class="dp-timer' + (left <= 10 ? ' hurry' : '') + (v.paused ? ' paused' : '') + '" style="--f:' + frac.toFixed(3) + '">' + ic('clock') + '<b>' + left + '</b></div>' +
         (m.endless && drv.host ? '<button type="button" class="dp-btn sm" data-a="end">收尾</button>' : '') + '</header>' +
+        (v.net >= 2 ? '<p class="dp-warn dp-netwarn">連線不太穩，正在重新連上…（畫的東西會先留在這台裝置）</p>' : '') +
         '<div class="dp-seatbar">' + drv.seats.map(function (s, i) {
           var wait = v.waiting.indexOf(i) >= 0;
           return '<span class="dp-sb' + (wait ? '' : ' done') + (i === drv.me ? ' me' : '') + '" data-i="' + i + '">' + DP.face(s, 34) + '<i>' + (wait ? ic('pen') : ic('check')) + '</i>' + (bubbles[i] ? '<q class="dp-bub">' + esc(bubbles[i].text) + (bubbles[i].demo ? '<small>示範</small>' : '') + '</q>' : '') + '</span>';
@@ -162,8 +163,10 @@
       var v = drv.view();
       if (v.phase === 'reveal') { toAlbum(); return; }
       var t = v.task;
+      painted = t || null;
       if (pad) { try { pad.destroy(); } catch (e) { /* 略過 */ } pad = null; }
       clearTimeout(peekT);
+      if (!t && v.watch) { scr.innerHTML = paintTop(v) + watchHTML(v); DP.hydrate(scr); return; }
       if (!t) { scr.innerHTML = paintTop(v) + '<div class="dp-wait"><p>等一下…</p></div>'; return; }
       if (t.done) { scr.innerHTML = paintTop(v) + waitHTML(v); DP.hydrate(scr); return; }
       var k = t.kind, info = KIND[k] || KIND.write, html = paintTop(v) + '<div class="dp-task k-' + k + '">';
@@ -195,9 +198,11 @@
       scr.innerHTML = html; DP.hydrate(scr);
       // 上一頁的畫
       var pv = $('[data-k=prev]', scr); if (pv && t.prev && t.prev.draw) showDraw(pv, t.prev.draw, false);
-      if (isDraw) mountPad(t, v);
-      if (k === 'write' && !v.cfg.custom) reroll();
+      var dft = t.draft || null;
+      if (isDraw) { mountPad(t, v); if (dft && dft.draw && pad && dft.draw.ops && dft.draw.ops.length) { try { pad.load(dft.draw); } catch (e) { /* 略過 */ } } }
+      if (k === 'write' && !v.cfg.custom) { if (dft && dft.text) { var gq = $('[data-k=given]', scr); if (gq) { gq.textContent = dft.text; gq.dataset.v = dft.text; } } else reroll(); }
       var inp = $('[data-k=text]', scr);
+      if (inp && dft && dft.text && !inp.value) inp.value = dft.text;
       if (inp) { inp.addEventListener('input', function () { count(); drv.draft({ text: inp.value }); }); count(); if (k !== 'panel') setTimeout(function () { try { inp.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 120); }
       if (k === 'copy' && t.prev && t.prev.draw) startPeek(t);
     }
@@ -267,6 +272,11 @@
         inp.value = b.dataset.v; count(); drv.draft({ text: inp.value }); s.close();
       };
     }
+    function watchHTML(v) {
+      var w = v.waiting || [];
+      return '<div class="dp-wait">' + DP.art('book', 'lg') + '<h2>你在觀戰</h2><p>大家正在傳第 ' + (v.step + 1) + ' 頁。畫冊打開的時候，你也會跟著一起看。</p>' +
+        '<div class="dp-waitlist">' + drv.seats.map(function (s, i) { var ok = w.indexOf(i) < 0; return '<span class="' + (ok ? 'ok' : '') + '">' + DP.face(s, 40) + '<small>' + esc(s.name) + '</small><i>' + (ok ? ic('check') : '<em class="dp-dots"><b></b><b></b><b></b></em>') + '</i></span>'; }).join('') + '</div></div>';
+    }
     function waitHTML(v) {
       var w = v.waiting.filter(function (i) { return i !== drv.me; });
       return '<div class="dp-wait">' + DP.art('pencil', 'lg') + '<h2>交出去了！</h2><p>' + (w.length ? '還在等 ' + w.map(seatName).map(esc).join('、') : '大家都交了，翻到下一頁…') + '</p>' +
@@ -318,6 +328,7 @@
       if (ev.type === 'timeup') { DP.sfx('timeup'); DP.buzz(30); }
       var v = drv.view();
       if (v.step !== lastStep) { lastStep = v.step; confirmEmpty = false; if (ev.type === 'step') DP.sfx('page'); paint(); return; }
+      if (!painted && v.task) { paint(); return; }
       if (v.task && v.task.done) { var w = $('.dp-wait', scr); if (w) { var tmp = document.createElement('div'); tmp.innerHTML = waitHTML(v); w.replaceWith(tmp.firstChild); DP.hydrate(scr); } else paint(); }
       refreshTop();
     });

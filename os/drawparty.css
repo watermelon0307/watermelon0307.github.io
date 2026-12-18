@@ -372,6 +372,55 @@ html.wk-night #dp .dp-toast { background: rgba(237, 230, 218, .95); color: #1E21
 .dp-pers small { color: var(--sub); font-size: 11.5px; font-weight: 400; line-height: 1.35; }
 .dp-pers.on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 10%, var(--paper)); }
 
+/* ───── 和朋友聯機（dp-online.js）：聯機大廳、房間 ───── */
+.dp-onl-wait { display: grid; justify-items: center; gap: 10px; padding: 56px 16px; color: var(--sub); text-align: center; }
+.dp-onl-me { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 10px 16px 10px 10px; border-radius: var(--sk2); background: color-mix(in srgb, var(--sky) 20%, var(--card)); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
+.dp-onl-me > span { display: grid; min-width: 0; }
+.dp-onl-me b { overflow: hidden; font-size: 16px; white-space: nowrap; text-overflow: ellipsis; }
+.dp-onl-me small { color: var(--sub); font-size: 12px; }
+.dp-onl-off { background: color-mix(in srgb, var(--butter) 16%, var(--card)); }
+.dp-onl-off::before, .dp-codecard::before, .dp-onl-over::before { content: ""; position: absolute; top: -8px; left: 24px; width: 72px; height: 16px; transform: rotate(-3deg); border-radius: 2px; background: var(--tape3); }
+.dp-onl-over::before { background: var(--tape2); }
+.dp-field .dp-pass { flex: 1 1 200px; width: auto; }
+.dp-joinform .dp-row { margin-top: 10px; }
+.dp-in.dp-code { text-align: center; text-transform: uppercase; font: 600 26px/1.2 var(--num); letter-spacing: .3em; text-indent: .3em; }
+.dp-in.dp-code::placeholder { font: 400 16px/1.2 var(--font); letter-spacing: .04em; text-indent: 0; text-transform: none; }
+.dp-onl-room { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 8px; padding: 8px 10px 8px 8px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--paper); color: var(--ink); text-align: left; cursor: pointer; }
+.dp-card-h + .dp-onl-room { margin-top: 0; }
+.dp-onl-room:hover { border-color: var(--line2); }
+.dp-onl-room > span { display: grid; flex: 1; min-width: 0; }
+.dp-onl-room b { font-size: 14px; }
+.dp-onl-room small { overflow: hidden; color: var(--sub); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.dp-onl-room > .dp-i { flex: none; width: 18px; height: 18px; color: var(--dim); }
+.dp-codecard { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; padding-top: 16px; background: color-mix(in srgb, var(--butter) 20%, var(--card)); }
+.dp-codecard > div:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
+.dp-codecard > div:first-child small { flex: 1 0 100%; color: var(--sub); font-size: 12px; letter-spacing: .08em; }
+.dp-codecard .dp-row { margin-top: 0; }
+.dp-bigcode { margin-right: 4px; color: var(--ink); font: 700 34px/1.1 var(--num); letter-spacing: .2em; -webkit-user-select: all; user-select: all; }
+.dp-tag .dp-i { width: 11px; height: 11px; margin-right: 2px; vertical-align: -1px; }
+.dp-tag.host { background: color-mix(in srgb, var(--butter) 60%, transparent); color: var(--ink); }
+.dp-seat .dp-dot { position: absolute; top: 52px; left: calc(50% + 13px); width: 13px; height: 13px; border-radius: 50%; background: var(--dim); box-shadow: 0 0 0 2.5px var(--paper); }
+.dp-seat .dp-dot.on { background: var(--good); }
+.dp-seat.me .dp-dot { box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--acc) 8%, var(--paper)); }
+.dp-seat.off { border-style: dashed; }
+.dp-seat.off .dp-face, .dp-seat.off .bg-face { opacity: .5; filter: grayscale(.7); }
+.dp-seat.off small { color: var(--dim); }
+.dp-modepick:disabled { cursor: default; opacity: 1; }
+.dp-watchers { display: flex; flex-wrap: wrap; gap: 6px; }
+.dp-wch { display: inline-flex; align-items: center; gap: 6px; max-width: 180px; padding: 3px 12px 3px 3px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font-size: 13px; cursor: pointer; }
+.dp-wch span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dp-ochat .dp-chat.sm { height: 168px; flex: none; }
+.dp-cfgsum { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.dp-cfgsum li { padding: 3px 10px; border-radius: 999px; background: var(--well); font-size: 13px; }
+.dp-onl-over { background: color-mix(in srgb, var(--sage) 16%, var(--card)); }
+.dp-onl-over .dp-row { margin-top: 8px; }
+.dp-center { text-align: center; }
+.dp-warn.sm { margin: 0; padding: 5px 10px; font-size: 12px; }
+.dp-gtools .dp-warn.sm { margin-right: auto; }
+.dp-warn.dp-netwarn { flex: none; margin: 0 12px 6px; }
+html.wk-night #dp .dp-codecard, html.wk-night #dp .dp-onl-off { background: color-mix(in srgb, var(--butter) 9%, var(--card)); }
+html.wk-night #dp .dp-onl-me { background: color-mix(in srgb, var(--sky) 14%, var(--card)); }
+
 /* ───── 傳話回合 ───── */
 .dp-scr.dp-play, .dp-scr.dp-gplay, .dp-scr.dp-album { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .dp-timer { position: relative; display: inline-flex; align-items: center; gap: 4px; flex: none; min-width: 64px; height: 36px; padding: 0 12px 0 9px; border-radius: 999px; background: conic-gradient(var(--sage) calc(var(--f, 1) * 360deg), var(--well) 0); color: var(--ink); font: 700 16px var(--num); }

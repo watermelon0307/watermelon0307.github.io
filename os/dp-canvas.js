@@ -995,6 +995,20 @@
       addOp: function (o) { if (!o) return; var c = {}; for (var k in o) c[k] = o[k]; if (c.t === 's' && typeof c.pts === 'string') c.pts = unpackPts(c.pts); push(c, true); },
       /** 聯機觀看：別人復原了 */
       popOp: function () { if (!draw.ops.length) return; var o = draw.ops.pop(); if (o.t === 'ly') { LC = {}; renderAll(); } else renderLayer(o.l, true); redraw(); },
+      /** 聯機：拿掉某一筆（雙人共畫時，對方復原的是他自己那一筆，不一定是最後一筆）。u 是畫家那邊給每一筆的編號；找不到回傳 false */
+      removeOp: function (u) {
+        if (u == null) return false;
+        for (var i = draw.ops.length - 1; i >= 0; i--) {
+          if (draw.ops[i].u !== u) continue;
+          var o = draw.ops.splice(i, 1)[0];
+          if (o.t === 'ly' || o.t === 'tf' || o.l === '*') { LC = {}; renderAll(); fixLayer(); }
+          else { dropChk(o.l, i); renderLayer(o.l, true); }
+          if (opts.oneStroke) st.locked = strokesNow() >= 1;
+          redraw(); refreshUI();
+          return true;
+        }
+        return false;
+      },
       /** 聯機觀看：正在畫的那一筆（null＝畫完了） */
       partial: function (o) {
         if (!o) { overlay = null; redraw(); return; }

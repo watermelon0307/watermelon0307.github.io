@@ -195,6 +195,8 @@
     var meSeat = Math.max(0, A.seats.findIndex(function (s) { return s.me; }));
     var live = A._live || [], workId = p.work ? p.work.id : A.id, pin = p.work ? !!p.work.pin : false;
     var ctl = p.drv && p.drv.album ? p.drv.album : localCtl(A, meSeat);
+    if (ctl.bind) ctl.bind(A);
+    if (ctl.online && ctl.me != null) meSeat = ctl.me;
     var fresh = !!p.fresh && !A.seen, rv = fresh ? { b: 0, p: 0 } : null;
     var ended = {}, tab = 0, auto = fresh, speed = DP.ls('warmth.drawparty.albumSpeed') || 'mid', autoT = 0, livePad = null, liveKey = '', imgs = {}, flip = null, saveT = 0, recorded = false, spoke = 0, openCmt = '';
     var token = DP.BG && DP.BG.token ? DP.BG.token() : { cancel: function () {} };
@@ -206,7 +208,8 @@
     function bookOpen(b) { return !rv || b <= rv.b; }
     function key(b, pg) { return b + '.' + pg; }
     function imgOf(b, pg) { var k = key(b, pg); if (!imgs[k]) imgs[k] = C.image(A.books[b].pages[pg].draw, { max: 640, type: 'image/webp', quality: 0.86 }); return imgs[k]; }
-    function name(i) { return (A.seats[i] || {}).name || '?'; }
+    function name(i) { return (A.seats[i] || {}).name || (ctl.nameOf && ctl.nameOf(i)) || '?'; }
+    function seatOf(i) { return A.seats[i] || { name: name(i) }; }
     function muted(i) { var s = A.seats[i]; return !!(s && s.pid && DP.SET.mute && DP.SET.mute[s.pid]); }
 
     // 存檔：剛玩完的畫冊馬上存一份，之後有表情、留言、投票再更新
@@ -251,7 +254,7 @@
     }
     function cmtsHTML(k) {
       var cs = (A.fx.comments[k] || []).filter(function (c) { return !muted(c.seat); });
-      return cs.map(function (c) { return '<p class="dp-cmt">' + DP.face(A.seats[c.seat], 22) + '<b>' + esc(name(c.seat)) + '</b><span>' + esc(c.text) + '</span>' + (c.demo ? '<small class="dp-demo">示範</small>' : '') + '</p>'; }).join('') +
+      return cs.map(function (c) { return '<p class="dp-cmt">' + DP.face(seatOf(c.seat), 22) + '<b>' + esc(name(c.seat)) + '</b><span>' + esc(c.text) + '</span>' + (c.demo ? '<small class="dp-demo">示範</small>' : '') + '</p>'; }).join('') +
         '<form class="dp-cform" data-k="cform"><input class="dp-in" maxlength="80" placeholder="留言…" data-k="ctext" enterkeyhint="send"><button type="submit" class="dp-ib sm" aria-label="送出留言">' + ic('send') + '</button></form>';
     }
     function pageHTML(b, pg) {
@@ -295,7 +298,7 @@
       var draws = [], tb = tally('best'), tf = tally('fun');
       A.books.forEach(function (bk, b) { bk.pages.forEach(function (pg, i) { if (isDraw(pg) && !C.isEmpty(pg.draw)) draws.push({ k: key(b, i), pg: pg, b: b, i: i }); }); });
       var maxB = Math.max.apply(null, [0].concat(Object.keys(tb).map(function (k) { return tb[k].length; }))), maxF = Math.max.apply(null, [0].concat(Object.keys(tf).map(function (k) { return tf[k].length; })));
-      function voters(arr) { return (arr || []).slice(0, 6).map(function (s) { return DP.face(A.seats[s], 18); }).join(''); }
+      function voters(arr) { return (arr || []).slice(0, 6).map(function (s) { return DP.face(seatOf(s), 18); }).join(''); }
       var mineB = A.fx.votes.best[meSeat], mineF = A.fx.votes.fun[meSeat];
       return '<section class="dp-votes" data-k="votes"><div class="dp-card-h"><b>投票</b><small>可以不投，也可以改票；不排名次，只看大家喜歡哪一個</small></div>' +
         (draws.length ? '<h4>最佳畫作</h4><div class="dp-vgrid">' + draws.slice(0, 48).map(function (d) {
@@ -311,7 +314,7 @@
         }).join('') + '</div>' : '') + '</section>';
     }
     function aiVotes() {
-      if (!live.length || A.fx._aiVoted) return;
+      if (!live.length || A.fx._aiVoted || !ctl.host) return;
       A.fx._aiVoted = true;
       var draws = [], chains = [];
       A.books.forEach(function (bk, b) {
@@ -321,12 +324,15 @@
       });
       live.forEach(function (s, i) {
         if (!s.ai) return;
-        if (draws.length > 1) { var k = AI.vote(s, draws, { mySeat: i, salt: A.id + 'b' }); if (k >= 0) A.fx.votes.best[i] = draws[k].k; }
-        if (chains.length > 1) { var k2 = AI.vote(s, chains, { mySeat: i, salt: A.id + 'f' }); if (k2 >= 0) A.fx.votes.fun[i] = chains[k2].b; }
+        if (draws.length > 1 && A.fx.votes.best[i] == null) { var k = AI.vote(s, draws, { mySeat: i, salt: A.id + 'b' }); if (k >= 0) { if (ctl.online) ctl.vote('best', draws[k].k, i); else A.fx.votes.best[i] = draws[k].k; } }
+        if (chains.length > 1 && A.fx.votes.fun[i] == null) { var k2 = AI.vote(s, chains, { mySeat: i, salt: A.id + 'f' }); if (k2 >= 0) { if (ctl.online) ctl.vote('fun', chains[k2].b, i); else A.fx.votes.fun[i] = chains[k2].b; } }
       });
     }
 
     function footHTML() {
+      if (!rv && ctl.online) return '<div class="dp-row center"><button type="button" class="dp-btn" data-a="again">' + ic('refresh') + '從頭再播一次</button>' +
+        (ctl.host ? '<button type="button" class="dp-btn pri" data-a="oagain">' + ic('users') + '再來一局</button>' : '<button type="button" class="dp-btn pri" data-a="oroom">' + ic('users') + '回房間</button>') + '</div>' +
+        (ctl.host ? '<p class="dp-note dp-center">按「再來一局」大家會一起回到房間；畫冊已經存在每個人的作品集。</p>' : '<p class="dp-note dp-center">房主按「再來一局」之後，大家會一起回到房間。畫冊已經存在你的作品集。</p>');
       if (!rv) return '<div class="dp-row center"><button type="button" class="dp-btn" data-a="again">' + ic('refresh') + '從頭再播一次</button><button type="button" class="dp-btn ghost" data-a="lobby">回大廳</button></div>';
       var bk = A.books[rv.b], lastPage = rv.p >= bk.pages.length - 1, lastBook = rv.b >= A.books.length - 1;
       var nextLabel = !lastPage ? '下一頁' : !ended[rv.b] ? (anim ? '播成動畫' : m.flow === 'alt' ? '看結果' : '翻完這本') : !lastBook ? '下一本' : '看完了，去投票';
@@ -345,6 +351,19 @@
       if (anim && $('[data-k=flip]', body)) startFlip(tab);
     }
     function paintFoot() { $('[data-k=foot]', scr).innerHTML = footHTML(); }
+    /** 別人按的表情、留言、投票到了：只換那幾塊，打到一半的留言不會不見 */
+    function refreshFx() {
+      $$('.dp-pg[data-k]', body).forEach(function (li) {
+        var k = li.dataset.k, rx = $('[data-k=rxs]', li); if (rx) rx.innerHTML = reactsHTML(k);
+        var cb = $('.dp-cbtn b', li); if (cb) { var n = (A.fx.comments[k] || []).filter(function (c) { return !muted(c.seat); }).length; cb.textContent = n || ''; }
+        if (openCmt === k) {
+          var box = $('[data-k=cmts]', li), inp = box && $('[data-k=ctext]', box), typed = inp ? inp.value : '', focused = inp && document.activeElement === inp;
+          if (box) { box.innerHTML = cmtsHTML(k); DP.hydrate(box); var ni = $('[data-k=ctext]', box); if (ni) { ni.value = typed; if (focused) try { ni.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } } }
+        }
+      });
+      var vs = $('[data-k=votes]', body); if (vs) { var tmp = document.createElement('div'); tmp.innerHTML = votesHTML(); vs.replaceWith(tmp.firstChild); DP.hydrate(body); }
+      save();
+    }
 
     // ── 揭曉 ──
     function dropLive() {
@@ -388,6 +407,7 @@
     function endBook(b) {
       if (!rv || ended[b]) return;
       ended[b] = true; dropLive();
+      if (ctl.host && !replaying) ctl.turn({ b: b, p: A.books[b].pages.length });
       bookEnd(b);
       if (tab === b) {
         refreshBook(b);
@@ -401,14 +421,15 @@
       clearTimeout(autoT); if (!rv) return;
       var bk = A.books[rv.b];
       if (rv.p < bk.pages.length - 1) {
-        rv.p++; ctl.turn({ b: rv.b, p: rv.p });
+        rv.p++; if (!replaying) ctl.turn({ b: rv.b, p: rv.p });
         if (tab !== rv.b) { tab = rv.b; paint(); revealCurrentAfterPaint(); } else { dropLive(); revealCurrent(); }
         paintFoot(); return;
       }
       if (!ended[rv.b]) { if (tab !== rv.b) { tab = rv.b; paint(); } endBook(rv.b); schedule(anim ? 5200 : 3600); return; }
-      if (rv.b < A.books.length - 1) { rv.b++; rv.p = 0; ctl.turn({ b: rv.b, p: rv.p }); tab = rv.b; paint(); body.scrollTop = 0; revealCurrentAfterPaint(); return; }
+      if (rv.b < A.books.length - 1) { rv.b++; rv.p = 0; if (!replaying) ctl.turn({ b: rv.b, p: rv.p }); tab = rv.b; paint(); body.scrollTop = 0; revealCurrentAfterPaint(); return; }
       finish();
     }
+    var replaying = false;
     function revealCurrentAfterPaint() {
       // paint() 已經把 rv.p 這一頁畫進去了：把它當成「剛翻開」來播
       var li = $('.dp-pg[data-k="' + key(rv.b, rv.p) + '"]', body); if (li) li.classList.add('in');
@@ -424,14 +445,15 @@
     function finish() {
       clearTimeout(autoT); dropLive();
       if (rv && !ended[rv.b]) bookEnd(rv.b);
-      rv = null; A.seen = true; auto = false;
+      if (ctl.host && !replaying) ctl.turn(null);
+      rv = null; A.seen = true; auto = false; replaying = false;
       aiVotes(); save(); DP.sfx('win');
       paint();
       var v = $('[data-k=votes]', body); if (v) setTimeout(function () { try { v.scrollIntoView({ behavior: DP.reduce ? 'auto' : 'smooth', block: 'start' }); } catch (e) { /* 略過 */ } }, 250);
     }
     function bookEnd(b) {
-      // 角色看完一本畫冊說一句（示範模式是固定台詞，會標「示範」）
-      if (!live.length || !DP.SET.lines) return;
+      // 角色看完一本畫冊說一句（示範模式是固定台詞，會標「示範」）；聯機時由房主的裝置替角色說
+      if (!live.length || !DP.SET.lines || !ctl.host || replaying) return;
       var ai = live.map(function (s, i) { return s.ai && !muted(i) ? i : -1; }).filter(function (i) { return i >= 0; });
       if (!ai.length) return;
       var who = ai[Math.floor(Math.random() * ai.length)], lastIdx = A.books[b].pages.length - 1, k = key(b, lastIdx);
@@ -449,7 +471,7 @@
       li.appendChild(d); DP.hydrate(d); setTimeout(function () { d.classList.add('out'); setTimeout(function () { d.remove(); }, 400); }, 3800);
     }
     function aiReact(b, pg) {
-      if (!live.length) return;
+      if (!live.length || !ctl.host || replaying) return;
       var P = A.books[b].pages[pg], prevText = null;
       for (var i = pg - 1; i >= 0; i--) { var q = A.books[b].pages[i]; if (q.text != null && !isDraw(q)) { prevText = q.text; break; } }
       live.forEach(function (s, si) {
@@ -579,7 +601,8 @@
       if (a === 'next') { DP.sfx('tap'); next(); return; }
       if (a === 'auto') { auto = !auto; paintFoot(); if (auto) { if (tab !== rv.b) next(); else schedule(600); } else clearTimeout(autoT); return; }
       if (a === 'skip') { DP.confirm('全部打開', '剩下的頁面會一次全部攤開，不再一頁一頁播。', '全部打開').then(function (ok) { if (ok) finish(); }); return; }
-      if (a === 'again') { rv = { b: 0, p: 0 }; ended = {}; tab = 0; auto = true; paint(); body.scrollTop = 0; revealCurrentAfterPaint(); return; }
+      if (a === 'again') { replaying = !!ctl.online; rv = { b: 0, p: 0 }; ended = {}; tab = 0; auto = true; paint(); body.scrollTop = 0; revealCurrentAfterPaint(); return; }
+      if (a === 'oagain' || a === 'oroom') { if (p.drv && p.drv.again) p.drv.again(); return; }
       if (a === 'lobby') { DP.show('lobby', {}, { root: true }); return; }
       if (a === 'pin') { pin = !pin; b.innerHTML = ic(pin ? 'starf' : 'star'); DP.toast(pin ? '收藏了' : '取消收藏'); DP.sfx('tap'); save(true); return; }
       if (a === 'share') { shareSheet(); return; }
@@ -596,10 +619,23 @@
     paint();
     if (rv) revealCurrentAfterPaint();
     var unsub = ctl.on(function (ev) {
-      if (ev.type !== 'turn' || ctl.host || !ev.pos) return;
-      // 聯機的觀眾：跟著房主翻頁
-      if (!rv) return;
-      rv = { b: ev.pos.b, p: ev.pos.p }; tab = rv.b; paint(); revealCurrentAfterPaint();
+      if (ev.type === 'fx') { refreshFx(); return; }
+      if (ev.type !== 'turn' || (ctl.host && !ev.init)) return;
+      // 聯機的觀眾：跟著房主翻頁（從頭再播一次的時候就不跟了）；剛打開畫冊（init）時房主自己也從伺服器記的地方接著翻
+      if (!rv || replaying) return;
+      if (!ev.pos) { finish(); return; }
+      var b = DP.clamp(ev.pos.b | 0, 0, A.books.length - 1), n = A.books[b].pages.length;
+      if (ev.pos.p >= n) {   // 房主翻完這一本：公布題目和結果
+        var was = rv.b === b && rv.p === n - 1 && tab === b;
+        rv = { b: b, p: n - 1 }; tab = b; ended[b] = true;
+        if (was) { dropLive(); refreshBook(b); paintFoot(); } else paint();
+        DP.sfx('reveal'); return;
+      }
+      if (rv.b === b && rv.p === ev.pos.p) return;
+      var step = rv.b === b && ev.pos.p === rv.p + 1 && tab === b;
+      rv = { b: b, p: DP.clamp(ev.pos.p | 0, 0, n - 1) };
+      if (step) { dropLive(); revealCurrent(); paintFoot(); }
+      else { tab = rv.b; paint(); revealCurrentAfterPaint(); }
     });
     return {
       leave: function () {
