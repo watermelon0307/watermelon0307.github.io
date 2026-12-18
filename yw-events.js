@@ -9,11 +9,13 @@
     'club.visit':   {source:'social',  actor:true, virtual:true},
     'world.visit':  {source:'social',  actor:true, virtual:true},
     'agenda.change':{source:'agenda',  actor:false},
-    'memory.change':{source:'memory',  actor:true}
+    'memory.change':{source:'memory',  actor:true},
+    'file.change':  {source:'files',   actor:false},
+    'table.saved':  {source:'files',   actor:false, virtual:true}
   });
   Object.values(topics).forEach(Object.freeze);
   const sources=Object.freeze([...new Set(Object.values(topics).map(k=>k.source))]);
-  const defaults=Object.freeze({life:false,social:false,agenda:false,memory:false});
+  const defaults=Object.freeze({life:false,social:false,agenda:false,memory:false,files:false});
   const validTime=n=>Number.isSafeInteger(n) && n>0 && n<864e13-DAY;
   const validId=s=>typeof s==='string' && !!s && s.length<=160 && !/[\p{C}\s]/u.test(s);
   const known=t=>typeof t==='string' && Object.hasOwn(topics,t);

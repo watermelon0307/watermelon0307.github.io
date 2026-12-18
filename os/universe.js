@@ -72,6 +72,7 @@
       path=memory?'Memory.html':'LifeFile.html';
     }
     if(['club.visit','world.visit'].includes(row.topic))path='Angel.html';
+    if(['table.saved','file.change'].includes(row.topic))path='Files.html';
     W.go(path,b);
   }
   function card(row){

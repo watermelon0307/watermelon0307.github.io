@@ -48177,6 +48177,9 @@ function ywV1List(e, moved) {
 const ywCoreHandles=new WeakMap();
 function ywCoreAllowed(e,topic,id,ref) {
   if (topic==='agenda.change') return true;
+  if (topic==='file.change'||topic==='table.saved') {
+    return ywVirtualFiles(e,ywCoreHandle(e))?.visible(ref.split(':')[0],topic)===true;
+  }
   const ch=zA(e.db,id);
   if (!ch || ch.data.sandbox || ywBlkOn(e,ch)) return false;
   if (topic==='memory.change') {
@@ -48256,6 +48259,20 @@ function ywCoreTick(e) {
     .catch(err=>{if(err?.name!=='AbortError')console.warn('[core] retry later',err?.name);})
     .finally(()=>{h.busy=false;});
 }
+// Lazy adapter for documents stored in this profile's save, never OS paths.
+function ywVirtualFiles(e,h) {
+  if (!globalThis.YWFiles || !h?.current())return null;
+  if (h.files)return h.files;
+  h.files=globalThis.YWFiles.open({db:e.db,current:h.current,now:()=>e.now().getTime(),
+    changed:(row,op)=>{
+      if (!h.current())return;
+      const hidden=op==='trash'||op==='purge';
+      if (!hidden)ywCorePost(e,row.kind==='table'&&op==='create'?'table.saved':'file.change',row.id+':'+row.rev);
+      e.bus.publish({type:'refresh',scope:hidden?'core:privacy':'files:change'});
+    }
+  });
+  return h.files;
+}
 function ywCoreApp(e) {
   const api=new wU(), A=e.ctx;
   const run=fn=>async c=>{
@@ -48277,6 +48294,34 @@ function ywCoreApp(e) {
     if(!ywBurstCurrent(A) || !A.db.getSetting('core.permissions.v1',null))return c.json({recent:null});
     return run((_,h)=>({recent:h.events.latest()}))(c);
   });
+  api.get('/api/core/files',run((c,h)=>ywVirtualFiles(A,h).listing({
+    parent:c.req.query('parent')||'',q:c.req.query('q')||'',
+    trash:c.req.query('trash')==='1',folders:c.req.query('folders')==='1',cursor:Number(c.req.query('cursor')||0)
+  })));
+  api.get('/api/core/files/:id',run((c,h)=>ywVirtualFiles(A,h).read(c.req.param('id'),Number(c.req.query('at')||0))));
+  api.post('/api/core/files',run((c,h,b)=>ywVirtualFiles(A,h).write(b)));
+  // Only a user-selected excerpt of an already saved, visible *fictional*
+  // entry may enter a character's primary memory. No script/event subscriber.
+  api.post('/api/core/files/:id/remember',run((c,h,b)=>{
+    const file=ywVirtualFiles(A,h).read(c.req.param('id'));
+    if (file.kind!=='table' || file.rev!==b.rev || b.confirmed!==true)
+      throw Object.assign(new Error('file_changed'),{status:409});
+    const cid=b.characterId,character=typeof cid==='string' && zA(A.db,cid);
+    if (!character || character.kind==='npc' || character.data.sandbox || character.name!==b.characterName ||
+        !ywMP(A,cid).longTerm || ywBlkOn(A,character))
+      throw Object.assign(new Error('role_permission'),{status:409});
+    const selected=typeof b.excerpt==='string'?b.excerpt.trim():'';
+    if (!selected || selected.length>440 || !file.body.includes(selected) || ywPMSecret(selected)!==selected || ywSens.test(selected))
+      throw Object.assign(new Error('invalid_excerpt'),{status:400});
+    const text='【虛構跑團回憶】'+selected;
+    const prior=A.db.get(`SELECT 1 FROM memories WHERE character_id=? AND source='user' AND kind='event'
+      AND content=? AND retracted_at IS NULL AND superseded_by IS NULL LIMIT 1`,cid,text);
+    if(prior)return {ok:true,duplicate:true};
+    const added=$s(A,cid,{source:'user',kind:'event',content:text,state:'虛構跑團，與現實生活分開',importance:2});
+    ywMemoryChanged(A,cid);
+    ywCorePost(A,'memory.change',added.id,cid);
+    return {ok:true,duplicate:false};
+  }));
   api.get('/api/core/events',run((c,h)=>{
     const before=c.req.query('before');
     return h.events.list({source:c.req.query('source')||null,before:before?Number(before):null});
@@ -52125,6 +52170,14 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.post("/api/ai/design", async (c) => {
     // characterId（選填）：照那位角色聊天用的同一條路選模型（A.llm.get，綁定的模型、親情鎖、國服規範都一樣）；找不到這位角色就跟沒帶一樣用預設。計價（ywK）不變。
     const E = await c.req.json().catch(() => null) ?? {}, ywCid = ywDesignCid(E.characterId), ywRole = ywCid ? ywRoutingRole(A.db, ywCid) : null, ywLl = (() => { try { return A.llm.get(ywRole ? { characterId: ywCid } : {}); } catch { return null; } })(), ywRt = ywLl ? ywDesignRoute(A, ywCid, ywLl, ywRole) : null, ywIm = E.image && typeof E.image.data === "string" && /^image\/(png|jpeg|webp|gif)$/.test(String(E.image.mime)) && E.image.data.length < 3e6 && ywLl?.vision !== false ? { type: "image", mime: String(E.image.mime), data: E.image.data } : null, ywMs = Number(E.timeoutMs) > 0 ? Math.min(3e5, Math.max(1e4, Number(E.timeoutMs))) : 0, ywAc = ywMs ? new AbortController() : null, ywTm = ywAc ? (c.req.raw?.signal?.addEventListener?.("abort", () => ywAc.abort(), { once: true }), setTimeout(() => ywAc.abort(), ywMs)) : 0, ywLate = (ywP) => c.json({ error: `等了 ${Math.round(ywMs / 1e3)} 秒，模型還沒寫完。`, why: "timeout", ...ywP && String(ywP).trim() ? { partial: String(ywP) } : {}, route: ywRt }, 504);
+    // 私人戰役等需先向使用者確認服務及計費的應用。如果預覽後切換了模型，
+    // 在送出內容前停止。舊版設計、夢境及劇場不帶這個欄位。
+    if (E.expectedRoute !== void 0 && (!ywRt || !["own", "official"].includes(ywRt.mode) || ywCid && (ywRt.char !== "ok" || ywBlkOn(A,ywRole) || ywRole?.data?.sandbox ||
+        E.expectedRoleName !== void 0 && E.expectedRoleName !== ywRole?.name) ||
+      ["mode", "provider", "model", "bound", "char", "honoured"].some((key) => ywRt[key] !== E.expectedRoute?.[key]))) {
+      if (ywTm) clearTimeout(ywTm);
+      return c.json({ error: "AI 服務或角色已變更，請重新確認。", why: "route_changed" }, 409);
+    }
     let ywFin = null;
     try {
       const ywLn = /^(minimal|daily|detailed|immersive|story|novel)$/.test(String(E.len || "")) ? String(E.len) : "", r10 = await (ywLl || A.llm.get(ywRole ? { characterId: ywCid } : {})).stream({ purpose: "task", ...ywLn ? { ywK: "chat", ywLen: ywLn } : {}, fast: E.fast === true, priority: E.priority !== "low", signal: ywAc?.signal, maxTokens: Math.min(E.long === true ? 6e3 : 2e3, Math.max(200, Number(E.maxTokens) || 900)), system: ywKinSys(A, String(E.system ?? "").slice(0, 8e3), String(E.prompt ?? "")), messages: [{ role: "user", content: ywIm ? [ywIm, { type: "text", text: String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }] : String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }], mock: { kind: "persona", topic: String(E.prompt ?? "").slice(0, 60) } }, void 0, { onFinish: (f) => {
@@ -52614,7 +52667,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.get("/api/export", (c) => {
     const E = {};
     for (const d of ["characters", "relations", "conversations", "messages", "turns", "memories", "rules", "unresolved", "plans", "posts", "comments", "journal", "stickers", "period_logs", "trackers", "wallet_tx", "collection", "relationship", "char_state", "inner_state", "footprints", "user_facts", "lore", "stickers_ai", "ai_photos", "letters", "quotes", "npc_state"]) E[d] = A.db.all(`SELECT * FROM ${d}`);   // footprints：TA 的足跡（生命檔案的「經歷」，2026-12-17 起一起匯出）
-    for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) (d.startsWith("neon_") || d.startsWith("social_") || d.startsWith("couple_") || d.startsWith("an_") || d.startsWith("angel_")) && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
+    for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) (d.startsWith("neon_") || d.startsWith("social_") || d.startsWith("couple_") || d.startsWith("an_") || d.startsWith("angel_") || d==="os_documents" || d==="os_revisions") && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
     E.sticker_cats = A.db.all("SELECT * FROM sticker_cats");
     Object.assign(E, ywDreamDB(A).exportRows());   // 夢境（dl_lines、dl_msgs）：不符合上面的前綴，要自己帶；還沒搬進資料庫的夢在 localStorage，用夢境的「匯出 JSON」
     return E.user = ot(A.db), c.header("content-disposition", `attachment; filename="yuwen-export-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json"`), c.json(E);
@@ -61121,6 +61174,40 @@ async function IKA() {
     alert(`備份沒有完成：${error?.message || "請保持頁面開啟並重試"}`);
   }
 }
+// 附上這個身分的私人模組書庫。雲端存檔已有自己的設定同步流程。
+function ywLocalBooks() {
+  if (globalThis.YWIdn?.isCurrent?.()===false) throw new Error("已切換身分");
+  const text=localStorage.getItem("warmth.trpg.mods");
+  return text && text!=="[]" ? {format:"warmth.table.library/1",text} : undefined;
+}
+async function ywRestoreWithBooks(files,replace,snapshot) {
+  if (snapshot==null) return ywRestoreFiles(files,replace);
+  const owner=ywSessionOwner();
+  const current=()=>owner && owner===ywSessionOwner() && globalThis.YWIdn?.isCurrent?.()!==false && globalThis.ywLock?.writable?.()!==false;
+  const restore=async()=>{
+    if (!current()) throw new Error("身分已切換或存檔正在移交");
+    let finish;
+    try {
+      const {prepareLibrary}=await import("./os/table/portable.mjs");
+      if (current()) finish=prepareLibrary(snapshot,localStorage);
+    } catch {
+      if (!confirm("無法讀取跑團書庫，可能是檔案或離線資源不完整。要保留現有書庫，只還原其他資料嗎？")) throw new Error("已取消，沒有寫入資料");
+    }
+    if (!current()) throw new Error("身分已切換或存檔正在移交");
+    // Never touch the receiving shelf before SQLite commits. A concurrent
+    // writer or quota error must leave the local library and backup intact.
+    await ywRestoreFiles(files,replace);
+    if (!finish) return;
+    try {
+      if (!current()) throw new Error();
+      finish();
+    } catch {
+      alert("其他存檔已還原，跑團書庫未合併。原書庫和備份仍保留。請檢查使用中的身分、其他視窗及儲存空間。");
+    }
+  };
+  if (navigator.locks?.request) return navigator.locks.request("warmth.trpg.mods",restore);
+  return restore();
+}
 async function ywExportLocal() {
   // 磁碟寫入失敗時，檔案下載仍可從這個分頁的記憶體匯出。
   // 不把匯出的內容當成已存入 IndexedDB，保留失敗狀態和下一次重試。
@@ -61132,7 +61219,7 @@ async function ywExportLocal() {
   for (const db of DD) {
     if (db.changed || db.saveFailed || !files.has(db.key)) files.set(db.key, db.exportSnapshot());
   }
-  const e = { app: "yuwen-html", v: 1, savedAt: (/* @__PURE__ */ new Date()).toISOString(), files: {} };
+  const e = { app: "yuwen-html", v: 1, tableShelf:ywLocalBooks(), savedAt: (/* @__PURE__ */ new Date()).toISOString(), files: {} };
   for (const [a, r] of files) e.files[a] = $n.Buffer.from(r).toString("base64");
   const A = JSON.stringify(e), t = /* @__PURE__ */ new Date(), i = `${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, "0")}${String(t.getDate()).padStart(2, "0")}`;
   if (GaA()) {
@@ -61142,8 +61229,8 @@ async function ywExportLocal() {
   s.href = URL.createObjectURL(n), s.download = `餘溫備份-${i}.json`, document.body.appendChild(s), s.click(), s.remove(), setTimeout(() => URL.revokeObjectURL(s.href), 1e4);
 }
 function ywBeforeRestore() {
-  return ywLoadOk ? "還原時會保留這台的 AI 連線設定。還原前會先備份角色、對話和一般設定，不含上傳的圖片與語音。"
-    : "這次沒有完整讀到存檔，無法先備份目前的資料。還原會覆蓋這台裝置的存檔，請先確認選對版本。";
+  return "備份如有私人跑團模組，會與這台的書庫合併，保留不同版本。"+(ywLoadOk ? "還原時會保留這台的 AI 連線設定。還原前會先備份角色、對話和一般設定，不含上傳的圖片與語音。"
+    : "這次沒有完整讀到存檔，無法先備份目前的資料。還原會覆蓋這台裝置的存檔，請先確認選對版本。");
 }
 async function cKA() {
   const e = document.createElement("input");
@@ -61169,7 +61256,7 @@ async function cKA() {
         return [path, new Uint8Array(bytes)];
       });
       if (ywLoadOk) await ywBackupNow("pre");
-      await ywRestoreFiles(files);
+      await ywRestoreWithBooks(files,true,t.tableShelf);
     } catch (error) {
       alert("沒有還原成功：" + error.message);
       return;
@@ -61239,9 +61326,10 @@ async function ywBackupNow(reason) {
   const now = Date.now(), id = reason === "daily" ? "daily|" + ywDay(now) : reason + "|" + now, db = await ywSnapDb();
   try {
     if (reason === "daily" && await ywSnapTx(db, "meta", "readonly", (t) => t.objectStore("meta").count(id))) return null;
-    const c = ywSnapCount(main[1]) || {}, meta = { id, reason, at: now, n: files.reduce((a, [, v]) => a + v.byteLength, 0), chars: c.chars ?? null, convs: c.convs ?? null, msgs: c.msgs ?? null, names: c.names || [] };
+    const tableShelf=ywLocalBooks();
+    const c = ywSnapCount(main[1]) || {}, meta = { id, reason, at: now, n: files.reduce((a, [, v]) => a + v.byteLength, 0)+(tableShelf?new TextEncoder().encode(tableShelf.text).byteLength:0), chars: c.chars ?? null, convs: c.convs ?? null, msgs: c.msgs ?? null, names: c.names || [] };
     await ywSnapTx(db, ["meta", "data"], "readwrite", (t) => {
-      t.objectStore("meta").put(meta), t.objectStore("data").put({ id, files: files.map(([k, v]) => [k, v.slice()]) });
+      t.objectStore("meta").put(meta), t.objectStore("data").put({ id, tableShelf, files: files.map(([k, v]) => [k, v.slice()]) });
     });
     const all = (await ywSnapTx(db, "meta", "readonly", (t) => t.objectStore("meta").getAll())) || [];
     all.sort((a, b) => b.at - a.at);
@@ -61274,7 +61362,7 @@ async function ywBackupRestore(id) {
   }
   if (!rec || !Array.isArray(rec.files) || !rec.files.some(([k]) => String(k).startsWith("sqlite:"))) throw new Error("找不到這份備份");
   if (ywLoadOk) await ywBackupNow("pre");
-  await ywRestoreFiles(rec.files, false);
+  await ywRestoreWithBooks(rec.files,false,rec.tableShelf);
   location.reload(), await new Promise(() => {
   });
 }

@@ -1,0 +1,62 @@
+#files {
+  --ink:var(--wk-ink,#172b3c);--muted:var(--wk-ink-2,#556577);
+  --accent:var(--wk-acc,#155d68);--paper:var(--wk-panel,#fffffff5);
+  --line:color-mix(in srgb,var(--ink) 15%,transparent);
+  color:var(--ink);font:15px/1.5 var(--wk-sans,system-ui,sans-serif);
+  background:var(--wk-bg,linear-gradient(152deg,#ddecf0,#f2f3f7 48%,#f5efe6));
+  height:100%;min-height:0;display:flex;flex-direction:column;
+  padding-top:var(--wos-top,env(safe-area-inset-top,0px));box-sizing:border-box;
+}
+#files * {box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
+#files [hidden],#files dialog:not([open]) {display:none!important}
+#files :is(h1,h2,p) {margin:0}
+#files h1,#files h2 {font-size:19px}
+#files small,#files p {color:var(--muted);font-size:13px}
+#files small {display:block}
+#files :is(.row,.line,header,nav,article) {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#files .line {justify-content:space-between}
+#files header,#feedback,#docs {width:min(100%,850px);margin:0 auto;padding:14px clamp(14px,4vw,28px)}
+#files header {flex-wrap:nowrap}
+#files header>div {flex:1}
+#files header small {font-size:10px;letter-spacing:.16em;font-weight:700}
+#files svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;flex-shrink:0}
+#feedback,#failure {padding-block:0;font-size:14px}
+#feedback:not(:empty) {padding-bottom:12px}
+#files :is(button,select,input,textarea,.file) {font:inherit;color:inherit;min-height:42px;line-height:1.45;border:1px solid var(--line);background:var(--paper);border-radius:13px;padding:9px 12px}
+#files button,#files .file {display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;font-weight:600}
+#files button:disabled {opacity:.56;cursor:progress}
+#files :is(input,textarea,select) {font-size:16px;width:100%;user-select:text}
+#files textarea {max-height:53vh;resize:vertical;white-space:pre-wrap}
+#files label {display:grid;gap:6px;font-size:14px}
+#files :is(button.plain,button.more) {color:var(--accent);background:transparent;border-color:transparent;padding:7px}
+#files button.primary,#files button.chosen {background:var(--accent);color:#fff}
+#files :is(button.warn,.error) {color:#a23b32}
+#files :focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+#docs {flex:1;display:grid;gap:16px;grid-template-columns:minmax(0,1fr);overflow:auto;overscroll-behavior:contain;align-content:start;padding-top:4px;padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))}
+#docs .summary {display:grid;gap:9px;background:linear-gradient(123deg,#113642,#265464 56%,#486675);border-radius:20px;padding:18px;color:white}
+#docs .summary :is(p,small) {color:#d6eaf0}
+#docs .summary .light {background:#ffffff17;border-color:#ffffff35;color:white}
+#docs meter {flex:1;min-width:80px}
+#find {flex-wrap:nowrap}
+#find input {flex:1}
+#files .file {display:inline-flex;position:relative;overflow:hidden}
+#files .file input {position:absolute;inset:0;opacity:0;cursor:pointer}
+#files .file:focus-within {outline:2px solid var(--accent)}
+#files .rows {background:var(--paper);border-radius:18px;border:1px solid var(--line);box-shadow:0 10px 32px #18334a08}
+#files .empty {padding:26px 16px;text-align:center}
+#files article {padding:9px 11px;gap:7px}
+#files article+article {border-top:1px solid var(--line)}
+#files button.document {justify-content:flex-start;text-align:start;flex:1;gap:13px;padding:8px;background:none;border:0}
+#files .document svg {color:var(--accent);width:26px;height:26px}
+#files .document small {font-weight:400;margin-top:2px}
+#files dialog {margin:auto;inset:0;width:min(94%,570px);max-height:90%;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);color:inherit;border-radius:22px;background:var(--paper);padding:18px;box-shadow:0 16px 64px #0002}
+#files dialog::backdrop {background:#0b22346e;backdrop-filter:blur(5px)}
+#files dialog form {display:grid;gap:14px;margin-top:12px}
+#files dialog details>button {margin:8px 4px 0 0}
+#files #failure:not(:empty) {padding-top:10px}
+#files summary {cursor:pointer;color:var(--accent)}
+@media(prefers-color-scheme:dark) {
+  #files {--ink:var(--wk-ink,#e9f2f5);--muted:var(--wk-ink-2,#b3c9d1);--paper:var(--wk-panel,#1c2d3b);--accent:var(--wk-acc,#a7dfdd);background:var(--wk-bg,#11212c)}
+  #files button.primary,#files button.chosen {color:#0c2931}
+  #files :is(button.warn,.error) {color:#ffb5a9}
+}

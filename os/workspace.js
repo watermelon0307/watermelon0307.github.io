@@ -605,7 +605,7 @@
       '<p class="ws-muted ws-pad">唯讀：要勾選、計時請到時光研究所。' + (sample ? '標「範例」的是 App 第一次打開時自己放的。' : '') + '</p>');
   }
 
-  /* ───────── 檔案（既有項目的索引，不另建檔案系統） ───────── */
+  /* ───────── 檔案（保留備忘錄、手帳與相簿的原有權限。獨立文件由 Files 管理。） ───────── */
   function diaryBooks() {
     try {
       const d = JSON.parse(localStorage.getItem('warmth.diary') || 'null');
@@ -637,6 +637,7 @@
     const openN = notes.filter((n) => !n.lock).sort((a, b) => (+b.at || 0) - (+a.at || 0));
     const dy = diaryBooks();
     let html = '<div class="ws-files">';
+    if (live()) html += '<div class="ws-file"><button type="button" class="ws-file-h" data-go="Files.html"><span class="ws-file-i">' + svg('folder') + '</span><span><b>' + esc(window.WarmthI18n?.t('files.title') || '虛擬檔案') + '</b><small>' + esc(window.WarmthI18n?.t('files.sub') || '資料夾、文件、戰役紀錄與回收站') + '</small></span></button></div>';
     // 備忘錄
     html += '<div class="ws-file"><button type="button" class="ws-file-h" data-go="Notes.dc.html"><span class="ws-file-i">' + svg('note') + '</span><span><b>備忘錄</b><small>' + esc(nd.err ? nd.err : notes.length ? notes.length + ' 則' + (locked ? '，上鎖的 ' + locked + ' 則不列出' : '') : '還沒有備忘錄') + '</small></span>' + svg('right') + '</button>';
     if (openN.length) html += '<ul class="ws-file-l">' + openN.slice(0, 3).map((n) => '<li><button type="button" data-a="note-open" data-id="' + esc(n.id) + '"><span>' + esc(noteTitle(n)) + '</span><time>' + esc(n.at ? TC.whenText(n.at) : '') + '</time></button></li>').join('') + '</ul>';
