@@ -93,6 +93,23 @@
     size(JSON.stringify(result));
     return result;
   }
+  // A live showcase can use the public dialogue and stage directions.
+  // Regenerate reference IDs so even hand-crafted private identifiers stay
+  // local. Castings, role notes and rehearsal state never enter the payload.
+  function projection(input){
+    const story=script(input,true);
+    const roles=new Map(story.roles.map((r,i)=>[r.id,'r'+(i+1)]));
+    const scenes=new Map(story.scenes.map((s,i)=>[s.id,'s'+(i+1)]));
+    const result={format,
+      roles:story.roles.map(r=>({id:roles.get(r.id),name:r.name,part:''})),
+      scenes:story.scenes.map(a=>({
+        id:scenes.get(a.id),title:a.title,set:a.set,exit:a.exit,
+        lines:a.lines.map(c=>({role:roles.get(c.role)||'',feeling:c.feeling,text:c.text})),
+        choices:a.choices.map(o=>({caption:o.caption,to:scenes.get(o.to)}))
+      }))
+    };
+    return script(result,true);
+  }
   function ready(data) {
     try {script(data,true);return null;} catch(e){return e.message;}
   }
@@ -208,7 +225,13 @@
       }
       return result;
     }
-    return Object.freeze({read,save,step});
+    function festival(id){
+      live();
+      const row=files.read(id);
+      check(row.kind==='stage'&&one(id),'missing_file',404);
+      return {id,title:row.title,rev:row.rev,script:projection(row.body)};
+    }
+    return Object.freeze({read,save,step,festival});
   }
-  root.YWStage=Object.freeze({format,sets,feelings,max,script,ready,next,open});
+  root.YWStage=Object.freeze({format,sets,feelings,max,script,ready,next,open,projection});
 })(typeof globalThis!=='undefined'?globalThis:this);

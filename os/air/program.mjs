@@ -5,9 +5,10 @@ import {fault} from './session.mjs';
 import {uuid} from '../shared/uuid.mjs';
 const require=(v,code='CHANGED')=>{if(!v)throw fault(code);};
 
-export async function calendar(W,show,title,current) {
+export async function calendar(W,show,title,current,source='angel-fm') {
+  require(['angel-fm','angel-festival'].includes(source));
   require(show.phase==='planned' && title.trim() && title.length<=120,'REQUIRED');
-  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('angel-fm:'+show.id));
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(source+':'+show.id));
   const eventKey=Array.from(new Uint8Array(digest).slice(0,16),b=>b.toString(16).padStart(2,'0')).join('');
   require(current());
   return W.api('/api/todos',{body:{title:title.trim(),due:show.due,eventKey}});
