@@ -190,6 +190,7 @@ export function openTasks({ root, isLocal, rows, controls, selection, agent, tab
     '<div class="taskBar">' +
     (agent ? btn('agent', '建立代理', 'model', 'secondary') + btn('team', '多代理協作', 'merge') : '') +
     (table ? btn('tableAgent', '戰役助理', 'file') : '') +
+    (isLocal ? btn('cloud', '雲端任務', 'network') : '') +
     btn('taskTab', '排程', 'time', '', 'schedules') +
     btn('taskTab', '技能', '', '', 'skills') +
     btn('taskTab', '預算', '', '', 'settings') +

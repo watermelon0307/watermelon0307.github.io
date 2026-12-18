@@ -1097,3 +1097,12 @@ button.favorite[aria-pressed='true'] {
 #team .teamPermit { display:flex; align-items:center; gap:10px; margin:14px 0 }
 #team .teamPermit input { flex:none; width:20px; height:20px; accent-color:var(--blue) }
 #teamEstimate { color:#214b8d }
+
+[data-flow-cloud] { overflow-wrap:anywhere }
+[data-flow-cloud] .cloudTask { margin:12px 0 }
+.cloudTask .heading { flex-wrap:wrap }
+.cloudTask .heading b { min-width:0; flex:1 1 12em }
+.cloudTask .actions button { min-height:42px }
+.cloudTrace { list-style:none; padding:0; margin:16px 0 }
+.cloudTrace li { border-inline-start:3px solid var(--accent, #357967); padding:6px 14px; margin-bottom:15px }
+.cloudTrace small { display:block; margin:3px 0; line-height:1.5 }

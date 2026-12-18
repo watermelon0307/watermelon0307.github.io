@@ -2140,7 +2140,7 @@ async function act(action, id = '') {
   if (action === 'cloud' || /^cloud[A-Z]/.test(action)) {
     check(backend === local && currentOwner(), '請在裝置模式重新登入')
     const { cloudPanel } = await import('./cloud-panel.mjs')
-    return cloudPanel(action, id, project, show)
+    return cloudPanel(action, id, project, show, currentOwner)
   }
   if (/^link[A-Z]/.test(action)) {
     const { devices } = await import('./link.mjs')
