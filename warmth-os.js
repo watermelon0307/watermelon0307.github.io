@@ -533,6 +533,30 @@
   let dream = null, dreamFrame = null, dreamFront = false, dreamLive = false, idleT = 0, holdLive = false;
   const DREAM_NIGHT = { abyss: "#010208", vapor: "#180E26", christmas: "#05070B", valentine: "#120908", gothic: "#060407", amethyst: "#09070F" };
   const LIVE_KEY = "warmth.livewall";
+  let artwork = null, artLoading = false, artEnabled = false;
+  function loadArtwork() {
+    if (!layer || artLoading || window.YWIdn?.isCurrent?.() === false) return;
+    if (artwork) { artwork.sync(); return; }
+    try { if (!localStorage.getItem("warmth.home.scenes.v1")) return; } catch { return; }
+    artLoading = true;
+    // This module can only paint an offline visual composition. Opening the
+    // home screen never imports the editor, accesses a model or reads drafts.
+    import("./theme-studio/desktop.mjs").then(({ desktop }) => {
+      if (!layer || window.YWIdn?.isCurrent?.() === false) return;
+      artwork = desktop({ layer,
+        motion: () => visible && !busy && wins.length === 1 && !dreamFront && liveOn(),
+        onChange: enabled => { artEnabled = enabled; syncDream(); }
+      });
+      artwork.sync();
+    }).catch(() => { /* Keep the existing wallpaper when optional resources are unavailable. */ })
+      .finally(() => { artLoading = false; });
+  }
+  addEventListener("warmth:home-scene", loadArtwork);
+  addEventListener("wos:shell-visible", () => { if (visible && !artwork) loadArtwork(); });
+  addEventListener("online", () => { if (visible && !artwork) loadArtwork(); });
+  addEventListener("storage", e => {
+    if ((!e.key || e.key === "warmth.home.scenes.v1") && !artwork) loadArtwork();
+  });
   const LIVE_AUTO = "warmth.livewall.auto";   // 這台裝置畫不動動態桌布時自動記下 "off"（watchWall）；自己再打開（LIVE_KEY＝"on"）就以自己選的為準
   // 動態桌布開著：沒有自己關掉、沒開省電模式；裝置要求減少動態效果時預設關（開場設定裡關掉「減少動態效果」或自己打開就照開）
   // Only probe once, on idle, for automatic wallpaper. Respect an explicit
@@ -579,7 +603,7 @@
   function wallIsDream() {   // 主畫面的桌布還是開場主題的那張（自己選了別的桌布就不用動態的）
     try { const w = JSON.parse(localStorage.getItem("warmth.wallpaper") || "null"); return !!(w && w.id === "dream:" + dreamTheme()); } catch { return false; }
   }
-  const liveWall = () => !!layer && !geom().tablet && liveOn() && wallIsDream();
+  const liveWall = () => !!layer && !artEnabled && !geom().tablet && liveOn() && wallIsDream();
   const INTRO_AUTO = "warmth.intro.auto";   // 這台裝置播不動開場時自動記下 "off"（watchOpening）；自己在設定裡再選一次開場長度（setIntro）就清掉
   const INTRO_MISS = "warmth.intro.miss";   // 開場頁連續幾次沒載出來
   function introAutoOff() { try { return localStorage.getItem(INTRO_AUTO) === "off"; } catch { return false; } }
@@ -615,6 +639,7 @@
   }
   // 平板的背景：自己關掉動態桌布或開了流暢優先（省電）時不載 3D 場景，放這個主題的靜態圖（只看使用者自己的選擇，減少動態效果的既有行為不變）
   function tabletStill() {
+    if (artEnabled) return true;
     let v = null, low = false;
     let auto = null;
     try { v = localStorage.getItem(LIVE_KEY); low = localStorage.getItem("warmth.lowpower") === "1"; auto = localStorage.getItem(LIVE_AUTO); } catch { /* 略過 */ }
@@ -660,7 +685,7 @@
   // 靜態主題圖（平板背景）：場景還沒載、還沒畫出第一格、或不載場景時鋪在場景前面；場景畫出來就淡掉
   let still = null;
   function paintStill() {
-    const want = !!layer && geom().tablet && !dreamFront && (!dream || !dreamLive);
+    const want = !!layer && !artEnabled && geom().tablet && !dreamFront && (!dream || !dreamLive);
     if (want) {
       // 平板專用的靜態圖：從平板上的背景場景直接截的（直向、橫向各一張），月亮與花的位置、亮度跟場景一樣，淡出換場時不會跳
       const th = dreamTheme(), key = th + (innerWidth > innerHeight ? "-tab-l" : "-tab");
@@ -693,7 +718,7 @@
     if (!dream) return;
     stopOpening();
     clearTimeout(idleT); idleT = 0;
-    try { dreamFrame.src = "about:blank"; } catch { /* 略過 */ }
+    // Detach the old surface without adding a child navigation to the back stack.
     dream.remove();
     dream = null; dreamFrame = null; dreamFront = false; dreamLive = false;
     paintLive();
@@ -705,7 +730,6 @@
     paintLive();
     try { sessionStorage.setItem("warmth.intro.session", "1"); } catch { /* 略過 */ }
     const old = dreamFrame, fr = dreamFrameEl(false);
-    try { old.src = "about:blank"; } catch { /* 略過 */ }
     old.replaceWith(fr);
     dreamFrame = fr;
   }
@@ -762,6 +786,7 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden && booted && !dreamFront) syncDream(); });   // 回到這個分頁：接著量
   // 平板：手機上面開著 App 時背景暫停繪製；手機：桌布是開場主題的就留著當動態桌布（App 蓋滿主畫面時暫停），否則收掉省電
   function syncDream() {
+    artwork?.refresh();
     if (!layer || dreamFront) return;
     const tab = geom().tablet, wall = !tab && liveWall(), tabStill = tab && tabletStill();
     const h = wins[0], homeHidden = !h || h.el.classList.contains("hid");

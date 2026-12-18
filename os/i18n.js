@@ -25,6 +25,8 @@
 
   // 核心字串表：key → { 各語言 }。zh-Hant 是基準。
   var DICT = {
+    'artwork.title': { 'zh-Hant':"動態桌布工坊", 'zh-Hans':"动态壁纸工坊", ja:"壁紙スタジオ", ko:"배경화면 공방", en:"Wallpaper studio" },
+    'artwork.sub': { 'zh-Hant':"畫板、圖層、動態影格與配色", 'zh-Hans':"画板、图层、关键帧与配色", ja:"ボード・レイヤー・キーフレーム・配色", ko:"보드, 레이어, 키프레임, 색상", en:"Boards, layers, keyframes and palettes" },
     'files.stage': { 'zh-Hant':"分鏡劇本", 'zh-Hans':"分镜剧本", ja:"絵コンテ", ko:"스토리보드", en:"Stage script" },
     'files.openStage': { 'zh-Hant':"開啟劇本", 'zh-Hans':"打开剧本", ja:"台本を開く", ko:"대본 열기", en:"Open script" },
     'files.newStage': { 'zh-Hant':"分鏡劇場", 'zh-Hans':"分镜剧场", ja:"絵コンテ劇場", ko:"스토리보드 극장", en:"Story Stage" },

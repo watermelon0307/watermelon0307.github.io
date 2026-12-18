@@ -24,7 +24,7 @@
   ];
   function catN(c) { return T('set.cat.' + c.k, c.n); }
   function catS(c) { return T('set.cat.' + c.k + '.s', c.s); }
-  var BY_ID = { fluid:'look', frames: 'look', trans: 'look', vautoplay: 'notify', fx: 'look', tonelink: 'look',
+  var BY_ID = { fluid:'look', frames: 'look', trans: 'look', vautoplay: 'notify', fx: 'look', tonelink: 'look', artboards: 'look',
     length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
     widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion', initpolicy: 'companion', sendkey: 'companion', voicebars: 'companion', chathud: 'companion', chattools: 'companion',
     identity: 'account', security: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', sing: 'service', ai: 'service', mcp: 'service', diag: 'service',
@@ -71,6 +71,13 @@
       toneRow.setAttribute('data-sh-keys', TONE_KEYS + ' ' + Object.keys(TONE_ZH).map(function (x) { return toneName(x) + ' ' + TONE_ZH[x]; }).join(' '));
     }
     paintTone();
+    var artRow = toneRow.cloneNode(true);
+    artRow.dataset.wos = 'artboards';
+    artRow.dataset.shKeys = '主題 主題工作室 畫板 动态壁纸 桌布 動態桌布 動畫 桌面 桌布工坊 motion wallpaper theme studio 壁紙 배경화면';
+    artRow.querySelector('.tile').innerHTML = icon('M3 6Q3 4 5 4H19Q21 4 21 6V18Q21 20 19 20H5Q3 20 3 18ZM3 16L9 10L14 15L17 12L21 16M15 9H15.1');
+    artRow.querySelector('.rt').textContent = T('artwork.title','動態桌布工坊');
+    artRow.querySelector('.rs').textContent = T('artwork.sub','畫板、圖層、動態影格與配色');
+    artRow.addEventListener('click',function(){W.openApp('#/studio?art=1');});
     toneRow.addEventListener('click', function () {
       try { localStorage.setItem('warmth.studio.open', 'quick:tone'); } catch (er) { /* 存不了就只靠網址 */ }
       W.go('Studio.dc.html#tone', toneRow);
@@ -468,6 +475,10 @@
       if (dress && toneRow.parentNode !== dress) {
         var tdv = document.createElement('div'); tdv.className = 'dv';
         dress.insertBefore(tdv, dress.firstChild); dress.insertBefore(toneRow, tdv);
+      }
+      if (dress && artRow.parentNode !== dress) {
+        var adv = document.createElement('div'); adv.className = 'dv';
+        dress.insertBefore(artRow, toneRow); dress.insertBefore(adv, toneRow);
       }
       function move(id, card) {
         var r = sc.querySelector('button.row[data-wos="' + id + '"]');

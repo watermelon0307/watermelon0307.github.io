@@ -13,7 +13,11 @@ async function sync() {
     if (!container) throw new Error('找不到 /studio route；請重新整理後重試');
     const { mountThemeStudio } = await import('./studio.mjs');
     if (token.cancelled || !location.hash.startsWith('#/studio')) return;
-    const instance = await mountThemeStudio(container); if (token.cancelled || !location.hash.startsWith('#/studio')) await instance.dispose(); else { studio = instance; window.__warmthThemeStudio = instance; }
+    const instance = await mountThemeStudio(container); if (token.cancelled || !location.hash.startsWith('#/studio')) await instance.dispose(); else {
+      studio = instance;
+      window.__warmthThemeStudio = instance;
+      if (location.hash==='#/studio?art=1') studio.root.querySelector('[data-action="artboards"]')?.click();
+    }
   } catch (error) {
     if (token.cancelled) return;
     const container = routeContainer(); if (container) { container.innerHTML = `<section style="position:fixed;inset:0;z-index:9000;display:grid;place-items:center;background:#1e1e24;color:#e0e0e0;font:14px system-ui"><div style="max-width:440px;padding:24px"><h1>Theme Studio 無法啟動</h1><p style="color:#9a9aab">${String(error.message).replace(/[<>&]/g, '')}</p><button id="studio-retry" style="padding:9px 16px">重試</button><button id="studio-back" style="padding:9px 16px;margin-left:8px">返回</button></div></section>`; container.querySelector('#studio-retry').onclick = () => sync(); container.querySelector('#studio-back').onclick = () => { location.hash = '#/me'; }; }

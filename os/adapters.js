@@ -2218,6 +2218,12 @@
     var sideBg = '';
     inst.wallVals = function () {
       var o = orig.apply(inst, arguments); if (o && dreamWall()) { o.starOp = 0; o.orbOp = 0; }
+      var ink = document.documentElement.dataset.wosScene;
+      if (o && ink) {
+        o.starOp = o.orbOp = o.imgOp = 0;
+        o.dim = 0;
+        o.cls = ink === 'dark' ? 'hroot lt' : 'hroot';
+      }
       try { if (o && o.base && o.base !== sideBg) { sideBg = o.base; document.documentElement.style.setProperty('--wos-bg', o.base); } } catch (e) { /* 略過 */ }
       return o;
     };
@@ -2255,7 +2261,7 @@
   // 手機的動態桌布（外殼的 <html> 有 wos-livewall）：開場的場景留在主畫面後面繼續動——
   // 主畫面的底與靜態桌布淡掉（亮度、暗度設定照用），點桌布空白處（不是圖示、小組件、Dock、按鈕）的觸控同時轉給場景：
   // 點一下起漣漪、拖曳一路細波、按住一圈圈擴散；主畫面原本的滑動換頁、長按編輯照常
-  W.adapt('Home', function () {
+  W.adapt('Home', function (inst) {
     var O = W.host, PH = null;
     try { PH = O && window.parent.document.documentElement; } catch (e) { PH = null; }
     if (!PH) return;
@@ -2265,7 +2271,9 @@
     css.id = 'wos-livewall';
     css.textContent = [
       IMG + '{transition:opacity .9s ease}',
-      'html.wos-livewall{color-scheme:light}',
+      'html.wos-livewall,html[data-wos-scene]{color-scheme:light}',
+      'html[data-wos-scene],html[data-wos-scene] body,html[data-wos-scene] .wos-fit.hroot{background:transparent!important}',
+      'html[data-wos-scene] ' + IMG + '{opacity:0!important;transition:none}',
       'html.wos-livewall,html.wos-livewall body{background:transparent!important}',
       'html.wos-livewall .wos-fit.hroot{background:transparent!important}',
       'html.wos-livewall ' + IMG + '{opacity:0!important}',
@@ -2274,9 +2282,17 @@
     document.head.appendChild(css);
     function sync() {
       ['wos-livewall', 'wos-livewall-wait'].forEach(function (k) { var on = PH.classList.contains(k); if (H.classList.contains(k) !== on) H.classList.toggle(k, on); });
+      var ink = PH.dataset.wosScene;
+      if (ink !== H.dataset.wosScene) {
+        if (ink) H.dataset.wosScene = ink;
+        else delete H.dataset.wosScene;
+        if (inst && inst.state) inst.setState({});
+      }
     }
     sync();
-    new MutationObserver(sync).observe(PH, { attributes: true, attributeFilter: ['class'] });
+    var sceneWatch = new MutationObserver(sync);
+    sceneWatch.observe(PH, { attributes: true, attributeFilter: ['class','data-wos-scene'] });
+    window.addEventListener('wos:discard',function(){ sceneWatch.disconnect(); },{once:true});
     // 這幾個主題的靜態桌布是開場穿越結束的那一格（信、薔薇、聖誕樹特寫），和場景平常的樣子不一樣：
     // 場景載入中先放平常那一格（dream-wall/主題-live.webp，先載好才換），淡進動態時才接得起來
     var LIVE_POSTER = { christmas: 1, valentine: 1, gothic: 1 }, posterTh = null;
