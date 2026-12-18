@@ -166,6 +166,7 @@ const agent=process.env.OFFLINE_AGENT==='1'?await import('./offline-agent.mjs'):
 const widgets=process.env.OFFLINE_WIDGETS==='1'?await import('./offline-widgets.mjs'):null;
 const artworks=process.env.OFFLINE_ARTWORKS==='1'?await import('./offline-artworks.mjs'):null;
 const stage=process.env.OFFLINE_STAGE==='1'?await import('./offline-stage.mjs'):null;
+const festival=process.env.OFFLINE_FESTIVAL==='1'?await import('./offline-festival.mjs'):null;
 const voyage=process.env.OFFLINE_VOYAGE==='1'?await import('./offline-voyage.mjs'):null;
 const play=process.env.OFFLINE_PLAY==='1'?await import('./offline-play.mjs'):null;
 const table=process.env.OFFLINE_TABLE==='1'?await import('./offline-table.mjs'):null;
@@ -267,6 +268,10 @@ async function checkChat(expected) {
     if (stage && expected===build) {
       report.stage=await stage.verify(page,build,report.originalActor,()=>boot(build));
       pass('舊版形象與小劇場更新後斷網，造型可還原，劇本和分支進度可重開');
+    }
+    if(festival&&expected===build){
+      report.festival=await festival.verify(page,build,()=>boot(build));
+      pass('展演離線重開劇本送審預覽，不含私人設定，不會投稿或保留觀眾資料');
     }
     if(voyage&&expected===build){
       report.voyage=await voyage.verify(page,build,()=>boot(build));
@@ -580,6 +585,7 @@ try {
   // fetches their shared clock and refresh queue (os/shared/live.mjs).
   if (table) report.originalModule=await table.prepare(page,old);
   if (play) await play.prepare(page,old);
+  if (festival) await festival.prepare(page,old);
   if (workspace) report.workspaceBefore=await workspace.prepare(page,old);
   if (roleApps) report.roleBefore=await roleApps.visit(page);
   if (checkNotes) await prepareNotes();
@@ -609,6 +615,19 @@ try {
   await checkChat(old);
   pass('更新期間主程式 503，保留可離線開啟的舊版');
   await page.goto(base+'/check.html');
+  if(festival){
+    drop='os/festival/scene.mjs';
+    const state=await update();
+    assert.equal(state,'redundant','展演缺少場景要保留上一版');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await festival.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass('展演程式更新中斷時，仍可離線核對上一版劇本');
+  }
   if(voyage){
     drop='os/voyage/views.mjs';
     const state=await update();
