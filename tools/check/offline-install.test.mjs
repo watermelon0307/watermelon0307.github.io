@@ -28,6 +28,9 @@ const designerFiles=[designer,'theme-studio/studio.css','theme-studio/art-editor
 const flow='os/Flow.html',runner='os/flow/browser.mjs';
 const widgets='os/Widgets.html';
 const widgetFiles=[widgets,'os/widgets/view.mjs','os/widgets/cards.mjs','os/widgets/panel.css','os/widgets/strings.mjs','os/shared/markup.mjs'];
+const voyage='os/Voyage.html',cottage='os/voyage/room3d.mjs';
+const travelFiles=[voyage,...['app.mjs','views.mjs','art.mjs','home.mjs','voyage.css','stops.mjs','strings.mjs'].map(n=>'os/voyage/'+n)];
+const cottageFiles=[cottage,'os/w3d.js','os/w3d-light.js','os/w3d-gpu.js','vendor/three/three.min.js'];
 const play='os/Play.html',sharedLive='os/shared/live.mjs';
 const playFiles=[play,'os/play/app.mjs','os/play/session.mjs','os/play/views.mjs','os/play/art.mjs',
   'os/play/game.mjs','os/play/strings.mjs','os/play/styles.css','os/play/valley.svg','os/shared/markup.mjs','os/shared/uuid.mjs',sharedLive];
@@ -66,6 +69,7 @@ const retained={
   'stage-outage':[theater],'wardrobe-outage':[stage],'stage-core-outage':[],'viewer-outage':[viewer],
   flow:[flow],runner:[runner],'flow-worker':[flow,runner,connect],'flow-outage':[flow],'runner-outage':[runner],
   widgets:[widgets],'widgets-office':[workspace,widgets],'widgets-outage':[widgets],'widgets-core-outage':[],
+  voyage:[voyage],cottage:[voyage,cottage],'voyage-outage':[voyage],'cottage-outage':[voyage,cottage],'voyage-core-outage':[],
   play:[play],'play-together':[play,air,table],'play-outage':[play],'live-outage':[play],'air-live-outage':[air],
   air:[air],'air-with-table':[air,table,stage],'air-outage':[air],'air-voice-outage':[trpg],'air-cast-outage':[air],
   table:[table],trpg:[trpg],documents:[documents],both:[trpg,table,workspace,documents],
@@ -90,6 +94,7 @@ const outage={
   'css-outage':'theme-studio/studio.css','editor-outage':'theme-studio/art-editor.mjs',
   'flow-outage':'os/flow/tasks.mjs','runner-outage':'os/flow/runtime.mjs',
   'widgets-outage':'os/widgets/cards.mjs','widgets-core-outage':'yw-widgets.js',
+  'voyage-outage':'os/voyage/views.mjs','cottage-outage':'os/voyage/room3d.mjs','voyage-core-outage':'yw-voyage.js',
   'play-outage':'os/play/game.mjs','live-outage':sharedLive,'air-live-outage':sharedLive,
   'air-outage':'os/air/music.mjs','air-voice-outage':sharedAudio,'air-cast-outage':'os/stage/cast.mjs',
   'table-outage':'os/table/workshop.mjs','shared-outage':'os/shared/markup.mjs',
@@ -114,7 +119,7 @@ const outage={
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js','subscription-outage':'yowen-supabase.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js','ocr-outage':'os/ocr.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['play','play-together','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['voyage','cottage','play','play-together','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -256,6 +261,7 @@ function fixture(mode,crypto,source=src){
       if(entries.has(stage)||entries.has(theater)||entries.has(avatar)) {
         for (const name of [stage,theater,avatar,viewer,documents])entries.add(name);
       }
+      if(entries.has(voyage))entries.add(dream);
       if(entries.has(workspace)||entries.has(documents)){entries.add(workspace);entries.add(documents);}
       for(const bundle of required.APP_REOPEN){
         const wanted=apps.includes(bundle[0]);
@@ -291,7 +297,7 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     assert.equal(new Set(SHELL_LIST).size,SHELL_LIST.length);
     const listed=new Set(SHELL_LIST);
     const {APP_REOPEN,ALBUM_BUNDLE,WARM_LIST}=t.required;
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel,air,play,table,trpg,documents,stage,theater,avatar,viewer,art,skin,designer,widgets,flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel,air,play,voyage,cottage,table,trpg,documents,stage,theater,avatar,viewer,art,skin,designer,widgets,flow,runner].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
     for(const path of Object.values(dynamic).flat()) {
@@ -324,6 +330,11 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
         assert.equal(files.has('os/flow/'+file),entry===flow);
     }
     assert.ok(REOPEN.includes(scope+'yw-widgets.js'));
+    assert.ok(REOPEN.includes(scope+'yw-voyage.js'));
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===cottage)),cottageFiles);
+    const journal=APP_REOPEN.find(b=>b[0]===voyage);
+    for(const path of [...travelFiles,dream,'os/shared/markup.mjs','os/shared/uuid.mjs','os/rating.js'])assert(journal.includes(path));
+    for(const path of cottageFiles)assert(!journal.includes(path),'load 3D after use');
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===widgets)),widgetFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===play)),playFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===air)),radioFiles);
@@ -332,7 +343,7 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===designer)),[...new Set([...designerFiles,...skinFiles,...artFiles])]);
     for(const file of [...artFiles,...designerFiles].filter(f=>f.startsWith('theme-studio/')))
       assert.ok(!WARM_LIST.includes(scope+file)&&!REOPEN.includes(scope+file),'Load on demand '+file);
-    for(const path of [...radioFiles,...playFiles,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs']) {
+    for(const path of [...travelFiles,...cottageFiles,...radioFiles,...playFiles,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs']) {
       assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'only after use '+path);
       assert.ok(listed.has(scope+path),path);
     }
