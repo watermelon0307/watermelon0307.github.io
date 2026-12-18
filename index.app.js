@@ -48177,7 +48177,7 @@ function ywV1List(e, moved) {
 const ywCoreHandles=new WeakMap();
 function ywCoreAllowed(e,topic,id,ref) {
   if (topic==='agenda.change') return true;
-  if (topic==='file.change'||topic==='table.saved') {
+  if (topic==='file.change'||topic==='table.saved'||topic==='stage.saved'||topic==='stage.finished') {
     return ywVirtualFiles(e,ywCoreHandle(e))?.visible(ref.split(':')[0],topic)===true;
   }
   const ch=zA(e.db,id);
@@ -48267,11 +48267,28 @@ function ywVirtualFiles(e,h) {
     changed:(row,op)=>{
       if (!h.current())return;
       const hidden=op==='trash'||op==='purge';
-      if (!hidden)ywCorePost(e,row.kind==='table'&&op==='create'?'table.saved':'file.change',row.id+':'+row.rev);
+      if (!hidden)ywCorePost(e,row.kind==='stage'?'stage.saved':row.kind==='table'&&op==='create'?'table.saved':'file.change',row.id+':'+row.rev);
       e.bus.publish({type:'refresh',scope:hidden?'core:privacy':'files:change'});
     }
   });
   return h.files;
+}
+function ywStageAvailable(e,ch) {
+  if (!ch||ch.kind==='npc'||ch.data.sandbox) return false;
+  const rel=ywRelOf(e,ch);
+  return rel.group && !rel.paused && !rel.hidden;
+}
+function ywStageRole(e,cid) {
+  const ch=zA(e.db,cid);
+  return ywStageAvailable(e,ch)?ch:null;
+}
+function ywDirector(e,h) {
+  if (!h.current() || !globalThis.YWStage)throw new Error('unavailable');
+  if (!h.stage) h.stage=globalThis.YWStage.open({db:e.db,current:h.current,
+    files:ywVirtualFiles(e,h),guest:id=>ywStageRole(e,id),
+    finished:(id,rev,n)=>ywCorePost(e,'stage.finished',id+':'+rev+':'+n)
+  });
+  return h.stage;
 }
 function ywCoreApp(e) {
   const api=new wU(), A=e.ctx;
@@ -48294,6 +48311,29 @@ function ywCoreApp(e) {
     if(!ywBurstCurrent(A) || !A.db.getSetting('core.permissions.v1',null))return c.json({recent:null});
     return run((_,h)=>({recent:h.events.latest()}))(c);
   });
+  api.get('/api/core/stage/actors',run(()=>En(A.db)
+    .filter(ch=>ywStageAvailable(A,ch))
+    .map(ch=>({id:ch.id,name:ch.name,createdAt:ch.createdAt,voice:ywRelOf(A,ch).voice}))));
+  api.get('/api/core/stage/actors/:cid',run(c=>{
+    const ch=ywStageRole(A,c.req.param('cid'));
+    if (!ch)throw Object.assign(new Error('role_permission'),{status:409});
+    const output={id:ch.id,name:ch.name,createdAt:ch.createdAt,voice:ywRelOf(A,ch).voice};
+    if (c.req.query('style')==='1') {
+      const d=ch.data;
+      const line=[d.personality,d.persona,d.desc].find(s=>typeof s==='string'&&s.trim())||'';
+      return {...output,excerpt:line.trim().slice(0,360)};
+    }
+    // An image reference in a role card isn't consent to call an image host.
+    const src=ch.avatar;
+    return {...output,icon:typeof src==='string'&&src.length<3000000&&
+      (/^data:image\/(?:jpeg|jpg|png|webp|gif);base64,/i.test(src) ||
+        /^\/?assets\/[a-zA-Z0-9_./-]+\.(?:webp|jpe?g|png|gif)$/i.test(src)&&!src.includes('..')) ? src:''};
+  }));
+  api.get('/api/core/stage',run((c,h)=>ywVirtualFiles(A,h).listing({stage:true,q:c.req.query('q')||'',
+    cursor:Number(c.req.query('cursor')||0)})));
+  api.get('/api/core/stage/:id',run((c,h)=>ywDirector(A,h).read(c.req.param('id'))));
+  api.post('/api/core/stage',run((c,h,b)=>ywDirector(A,h).save(b)));
+  api.post('/api/core/stage/:id/step',run((c,h,b)=>ywDirector(A,h).step(c.req.param('id'),b)));
   api.get('/api/core/files',run((c,h)=>ywVirtualFiles(A,h).listing({
     parent:c.req.query('parent')||'',q:c.req.query('q')||'',
     trash:c.req.query('trash')==='1',folders:c.req.query('folders')==='1',cursor:Number(c.req.query('cursor')||0)
@@ -52172,6 +52212,11 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const E = await c.req.json().catch(() => null) ?? {}, ywCid = ywDesignCid(E.characterId), ywRole = ywCid ? ywRoutingRole(A.db, ywCid) : null, ywLl = (() => { try { return A.llm.get(ywRole ? { characterId: ywCid } : {}); } catch { return null; } })(), ywRt = ywLl ? ywDesignRoute(A, ywCid, ywLl, ywRole) : null, ywIm = E.image && typeof E.image.data === "string" && /^image\/(png|jpeg|webp|gif)$/.test(String(E.image.mime)) && E.image.data.length < 3e6 && ywLl?.vision !== false ? { type: "image", mime: String(E.image.mime), data: E.image.data } : null, ywMs = Number(E.timeoutMs) > 0 ? Math.min(3e5, Math.max(1e4, Number(E.timeoutMs))) : 0, ywAc = ywMs ? new AbortController() : null, ywTm = ywAc ? (c.req.raw?.signal?.addEventListener?.("abort", () => ywAc.abort(), { once: true }), setTimeout(() => ywAc.abort(), ywMs)) : 0, ywLate = (ywP) => c.json({ error: `等了 ${Math.round(ywMs / 1e3)} 秒，模型還沒寫完。`, why: "timeout", ...ywP && String(ywP).trim() ? { partial: String(ywP) } : {}, route: ywRt }, 504);
     // 私人戰役等需先向使用者確認服務及計費的應用。如果預覽後切換了模型，
     // 在送出內容前停止。舊版設計、夢境及劇場不帶這個欄位。
+    if (E.stageActor !== void 0 && (!E.expectedRoute || !ywCid || !E.expectedRoleName ||
+        ywStageRole(A,ywCid)?.createdAt !== E.stageActor?.created || !Number.isSafeInteger(E.stageActor?.created))) {
+      if (ywTm) clearTimeout(ywTm);
+      return c.json({error:'角色已變動，請重新選角。',why:'role_permission'},409);
+    }
     if (E.expectedRoute !== void 0 && (!ywRt || !["own", "official"].includes(ywRt.mode) || ywCid && (ywRt.char !== "ok" || ywBlkOn(A,ywRole) || ywRole?.data?.sandbox ||
         E.expectedRoleName !== void 0 && E.expectedRoleName !== ywRole?.name) ||
       ["mode", "provider", "model", "bound", "char", "honoured"].some((key) => ywRt[key] !== E.expectedRoute?.[key]))) {

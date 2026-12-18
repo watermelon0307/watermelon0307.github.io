@@ -25,6 +25,9 @@
 
   // 核心字串表：key → { 各語言 }。zh-Hant 是基準。
   var DICT = {
+    'core.stage': { 'zh-Hant':"劇本存檔與演出", 'zh-Hans':"剧本存档与演出", ja:"脚本と上演", ko:"대본과 공연", en:"Scripts and performances" },
+    'core.stage.saved': { 'zh-Hant':"劇本已更新", 'zh-Hans':"剧本已更新", ja:"脚本を更新", ko:"대본 업데이트", en:"Script updated" },
+    'core.stage.finished': { 'zh-Hant':"分鏡劇場已完成一次演出", 'zh-Hans':"分镜剧场已完成一次演出", ja:"上演終了", ko:"공연 마침", en:"Performance completed" },
     'looks.loading': { 'zh-Hant':"處理中…", 'zh-Hans':"处理中…", ja:"処理中…", ko:"처리 중…", en:"Working…" },
     'looks.title': { 'zh-Hant':"角色造型", 'zh-Hans':"角色造型", ja:"衣装ラック", ko:"캐릭터 의상", en:"Wardrobe" },
     'looks.hint': { 'zh-Hant':"這台裝置上，每位角色可存 24 套造型。劇場選角時可以換裝。", 'zh-Hans':"这台设备上，每位角色可存 24 套造型。剧场选角时可以换装。", ja:"この端末で1人24着まで。配役時に衣装を選べます。", ko:"이 기기에서 캐릭터마다 24벌까지 저장하고 극장에서 고를 수 있어요.", en:"Keep up to 24 looks per character on this device. Pick one when casting your play." },
