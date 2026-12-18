@@ -86,7 +86,7 @@ function watchErrs(p, errs) {
 async function newCtx() {
   const ctx = await BR.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-TW', colorScheme: 'light', serviceWorkers: 'block' });
   await mockModel(ctx);
-  const ls = { 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.create.auto': 'off', yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }) };
+  const ls = { 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.beta.welcome.v1': '1', 'warmth.guide.offer.v1': '1', 'warmth.create.auto': 'off', yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }) };
   await ctx.addInitScript((ls) => { try { if (window.top === window) { if (!sessionStorage.getItem('__seeded')) { for (const k in ls) localStorage.setItem(k, ls[k]); sessionStorage.setItem('__seeded', '1'); } sessionStorage.setItem('warmth.intro.session', '1'); } Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get() { return {}; }, set() {}, configurable: false }); } catch (e) { /* 略過 */ } }, ls);
   return ctx;
 }
@@ -613,6 +613,18 @@ async function partToggles() {
   const ctx = await newCtx(), p = await ctx.newPage(), errs = []; watchErrs(p, errs);
   await boot(p);
   await api(p, '/api/providers', { body: { kind: 'openai', name: '測試用模型', baseUrl: 'https://' + MOCK_HOST + '/v1', apiKey: 'pro-dummy', model: 'pro-model', makeDefault: true } });
+  // 先切到當地白天再建角，避免半夜跑測試時睡眠規則擋下主動訊息。
+  // 只移動這個測試設定檔的 App 時鐘。下面仍在 01:00 驗證免打擾。
+  await p.evaluate(() => {
+    const app = YWVecMemApp, original = app.now.bind(app);
+    const now = original(), day = new Date(now);
+    day.setHours(14, 0, 0, 0);
+    if (day < now) day.setDate(day.getDate() + 1);
+    const offset = day - now;
+    app.__now0 = app.now;
+    app.__rand0 = app.rand;
+    app.now = () => new Date(original().getTime() + offset);
+  });
   const open = { proactiveCallOff: false, growth: { enabled: false } };
   const A = await mkChar(p, '晴川', '溫柔的花店老闆，喜歡分享路上的小事。', open);                                    // 照預設：沒有任何自主行為的欄位
   const M = await mkChar(p, '夜嵐', '話不多的夜班護理師。', { ...open, autoOff: { moments: true } });               // 不發朋友圈
@@ -634,6 +646,11 @@ async function partToggles() {
   ok(v.sleep && /^\d\d:\d\d$/.test(v.sleep.start) && /^\d\d:\d\d$/.test(v.sleep.end), '「誰可以主動找你」帶著你現在的睡覺時段（建角頁的免打擾照這個寫）', v.sleep);
 
   // ---- 發朋友圈：關掉的 0 個發動態請求；照預設的照常 ----
+  const dayHour = await p.evaluate(() => YWVecMemApp.now().getHours());
+  ok(dayHour === 14 && !inWin('14:00', v.sleep), '白天的主動訊息對照在免打擾時段之外', v.sleep);
+  await p.evaluate(() => { YWVecMemApp.rand = () => 0.5; });  // 避免隨機改成來電
+  const said = async (c) => (await sql(p, "SELECT COUNT(*) n FROM messages WHERE conversation_id = ? AND sender = ?", c.conv, c.id))[0].n;
+  const beforeM = await said(M);
   await run(p, "DELETE FROM posts WHERE author_type = 'character'");
   let t0 = Date.now();
   let st = await runJobs(p, [[A.id, 'char_post'], [M.id, 'char_post'], [M.id, 'proactive']]);
@@ -641,13 +658,11 @@ async function partToggles() {
   const posts = async (c) => (await sql(p, "SELECT COUNT(*) n FROM posts WHERE author_type = 'character' AND author_id = ?", c.id))[0].n;
   ok(postReq(A) > 0 && await posts(A) > 0, '照預設的角色照常發動態（有發動態的請求、真的發了）', { req: postReq(A), posts: await posts(A) });
   ok(postReq(M) === 0 && await posts(M) === 0, '關掉「發布朋友圈」：一個發動態的 AI 請求都沒有，也沒有動態', { req: postReq(M), posts: await posts(M) });
-  ok(LLM.reqs.some((r) => r.at >= t0 && r.raw.indexOf('夜嵐') >= 0 && r.raw.indexOf(POST_MARK) < 0), '…其他的事（主動訊息）照常', st.map((j) => j.type + ':' + j.status));
+  ok(LLM.reqs.some((r) => r.at >= t0 && r.raw.indexOf('夜嵐') >= 0 && r.raw.indexOf(POST_MARK) < 0)
+    && await said(M) > beforeM, '…其他的事（主動訊息）照常', st.map((j) => j.type + ':' + j.status));
 
   // ---- 打電話、分享生活／世界事件：白天、亂數固定，讓「會打電話」「挑第一個話題」一定發生 ----
-  await p.evaluate(() => {
-    const app = YWVecMemApp, r0 = Date.now(), t = new Date(r0); t.setHours(14, 0, 0, 0); if (t.getTime() < r0) t.setDate(t.getDate() + 1);
-    const d = t.getTime() - r0, n0 = app.now.bind(app); app.__now0 = app.now; app.__rand0 = app.rand; app.now = () => new Date(n0().getTime() + d); app.rand = () => 0;
-  });
+  await p.evaluate(() => { YWVecMemApp.rand = () => 0; });
   await api(p, '/api/characters/' + S.id + '/memories', { body: { content: '我們上次一起去看了海邊的煙火', importance: 4 } });
   const calls = async (c) => (await sql(p, "SELECT COUNT(*) n FROM collection WHERE kind = 'call' AND json_extract(data, '$.characterId') = ? AND json_extract(data, '$.autonomous') = 1", c.id))[0].n;
   const logs = async (c) => (await sql(p, "SELECT payload FROM jobs WHERE type = 'proactive_log' AND character_id = ?", c.id)).map((x) => JSON.parse(x.payload));
@@ -687,13 +702,22 @@ async function partToggles() {
   await quiet(1500);
   ok(!LLM.reqs.some((r) => r.at >= t0 && r.raw.indexOf('海音') >= 0 && /日記/.test(r.raw)), '…而且沒有送出任何寫日記的 AI 請求', LLM.reqs.filter((r) => r.at >= t0).map((r) => r.raw.slice(0, 120)));
 
+  // 關掉白天測試中仍在響的來電，再推進到夜間。否則前一段的
+  // 超時工作會在下一段寫入未接來電紀錄，混淆訊息數量與每小時上限。
+  const ringing = await sql(p, "SELECT id FROM collection WHERE kind = 'call' AND json_extract(data, '$.autonomous') = 1 AND json_extract(data, '$.status') = 'ringing'");
+  for (const { id } of ringing) await api(p, '/api/calls/' + id + '/decline', { body: {} });
+  await run(p, "UPDATE jobs SET status = 'cancelled', last_error = 'test-reset' WHERE status = 'pending' AND type IN (" + INIT.map(() => '?').join(',') + ')', ...INIT);
+
   // ---- 免打擾：你睡覺的時段（跨午夜）。照預設的排到醒來之後；關掉的排得到夜裡，夜裡到期也真的會找你 ----
   v = await view(p);
   const win = v.sleep;
   ok(win.start > win.end, '（準備）睡覺時段跨過午夜', win);
   await p.evaluate(() => {
-    const app = YWVecMemApp, r0 = Date.now(), t = new Date(r0); t.setHours(1, 0, 0, 0); if (t.getTime() < r0) t.setDate(t.getDate() + 1);
-    const d = t.getTime() - r0, n0 = app.__now0.bind(app); app.now = () => new Date(n0().getTime() + d);
+    const app = YWVecMemApp, original = app.__now0.bind(app), night = app.now();
+    night.setDate(night.getDate() + 1);
+    night.setHours(1, 0, 0, 0);
+    const offset = night - original();
+    app.now = () => new Date(original().getTime() + offset);
   });
   await freshState(p, [A.id, Q.id]);
   await run(p, "UPDATE jobs SET status = 'cancelled', last_error = 'test-reset' WHERE status = 'pending' AND type = 'proactive'");
@@ -705,9 +729,13 @@ async function partToggles() {
   await run(p, "UPDATE jobs SET status = 'cancelled', last_error = 'test-reset' WHERE status = 'pending' AND type = 'proactive'");
   await freshState(p, [A.id, Q.id]);
   await run(p, "UPDATE jobs SET status = 'cancelled', last_error = 'test-reset' WHERE status = 'pending' AND type IN (" + INIT.map(() => '?').join(',') + ')', ...INIT);
-  const said = async (c) => (await sql(p, "SELECT COUNT(*) n FROM messages WHERE conversation_id = ? AND sender = ?", c.conv, c.id))[0].n;
-  const sA0 = await said(A), sQ0 = await said(Q);
-  st = await runJobs(p, [[A.id, 'proactive']]);
+  // 對照同一位角色：關掉發文不影響白天訊息，也不會繞過夜間免打擾。
+  await freshState(p, [M.id]);
+  const sA0 = await said(A), sQ0 = await said(Q), sM0 = await said(M);
+  st = await runJobs(p, [[A.id, 'proactive'], [M.id, 'proactive']]);
+  const retryM = await next(M);
+  ok(await said(M) === sM0 && !(await logs(M)).length && retryM && !inWin(retryM, win),
+    '關掉發布朋友圈的同一位角色，夜間也會延後到免打擾時段之外', { retryM, win });
   await freshState(p, [Q.id]);   // 一次一位（每小時的總上限）
   st = st.concat(await runJobs(p, [[Q.id, 'proactive']]));
   ok(await said(A) === sA0 && (await logs(A)).length === 0, '照預設：夜裡到期的主動訊息不送（延到醒來之後）', { n: await said(A) - sA0, st });

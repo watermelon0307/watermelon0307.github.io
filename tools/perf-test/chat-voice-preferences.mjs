@@ -6,16 +6,13 @@ export async function verifyVoice(page, chat) {
   const policy=async(id='') => page.evaluate(async url=>(await (await fetch(url)).json()).enabled,
     path+(id?'?conversation='+encodeURIComponent(id):''));
   assert.equal(await policy(),true);
-  await page.evaluate(()=>{
+  const installReplies=()=>page.evaluate(()=>{
     const a=YWVecMemApp, f=deliveryTest;
     a.data.tuning.chat.voiceMessageChance=1;
     f.eQ.wait=async()=>{};
-    const now=a.now().getTime();
-    a.db.run("INSERT INTO conversations(id,type,title,members,created_at) VALUES('voice_group','group','群聊',?,?)",
-      JSON.stringify(['reader_1','reader_2']),now);
     f.run=async(id,text,asked)=>{
       const conv=f.Xn(a.db,id), actor=f.zA(a.db,conv.members[0]);
-      if(asked) conv.settings.replyVoice={on:true,until:a.now().getTime()+60000};
+      if(asked) conv.settings.replyVoice={on:asked!=='text',until:a.now().getTime()+60000};
       a.llm.get=()=>({name:'offline',model:'local',stream:async(input,write)=>{
         if(input.purpose!=='chat')return '';
         write(text);
@@ -28,6 +25,13 @@ export async function verifyVoice(page, chat) {
       if(!row.content || row.kind!==reply.kind)throw Error('訊息和存檔不一致');
       return {kind:row.kind,id:reply.id,content:row.content};
     };
+  });
+  await installReplies();
+  await page.evaluate(()=>{
+    const a=YWVecMemApp;
+    const now=a.now().getTime();
+    a.db.run("INSERT INTO conversations(id,type,title,members,created_at) VALUES('voice_group','group','群聊',?,?)",
+      JSON.stringify(['reader_1','reader_2']),now);
   });
   const turn=(id,text,asked=false)=>page.evaluate(args=>deliveryTest.run(...args),[id,text,asked]);
   const old=await turn('room_1','這是原本的語音');
@@ -49,7 +53,7 @@ export async function verifyVoice(page, chat) {
   };
   await page.evaluate(()=>{
     deliveryTest.hold=true;
-    deliveryTest.reply=deliveryTest.run('room_1','這句輸出到一半時關閉語音');
+    deliveryTest.reply=deliveryTest.run('room_1','這句輸出到一半時關閉語音',true);
   });
   await page.waitForFunction(()=>!!deliveryTest.finish);
   await setLocal('off');
@@ -110,4 +114,41 @@ export async function verifyVoice(page, chat) {
   assert.deepEqual(await page.evaluate(ids=>ids.map(id=>YWVecMemApp.db.get('SELECT kind FROM messages WHERE id=?',id).kind),
     [old.id,inflight.id,mine]),['voice','text','voice']);
   console.log('History, disabled preference and user voice preserved after reopening');
+  // Enable voice on this fresh page only after checking that the prior setting
+  // persisted. Background chat banners should not obscure the settings checks.
+  assert.equal(await page.evaluate(async path=>(await fetch(path,{method:'PUT',
+    headers:{'content-type':'application/json'},body:JSON.stringify({enabled:true,previous:false})})).status,path),200);
+  await installReplies();
+  // The final bubble can be picked for a delayed auto-recall before voice
+  // conversion. Force that choice, including on an otherwise ordinary turn.
+  const competing=await page.evaluate(async()=>{
+    const a=YWVecMemApp, f=deliveryTest, tuning=a.data.tuning;
+    const original=tuning.alive, chance=tuning.chat.voiceMessageChance;
+    try {
+      tuning.alive={...original,regretBase:1,regretTrigger:1,regretLong:1};
+      tuning.chat.voiceMessageChance=0;
+      const check=async(id,text,mode)=>{
+        f.Et(a,{conversationId:id,sender:'user',content:'想聽你的聲音'});
+        const {id:mid}=await f.run(id,text,mode);
+        const row=a.db.get('SELECT kind,meta FROM messages WHERE id=?',mid);
+        const meta=JSON.parse(row.meta);
+        return [row.kind,!!meta.asked,!!meta.sing,!!meta.recalled];
+      };
+      const song='〔唱〕晚風拂過花園〔/唱〕';
+      return {
+        requested:await check('room_3','〔輕笑〕今天的晚霞好漂亮。',true),
+        singing:await check('room_4',song),
+        typing:await check('room_5',song,'text'),
+        ordinary:await check('room_6','今天的晚霞好漂亮。')
+      };
+    } finally {
+      tuning.alive=original;
+      tuning.chat.voiceMessageChance=chance;
+    }
+  });
+  assert.deepEqual(competing.requested,['voice',true,false,false]);
+  assert.deepEqual(competing.singing,['voice',false,true,false]);
+  assert.deepEqual(competing.typing.slice(0,3),['text',false,false]);
+  assert.deepEqual(competing.ordinary,['text',false,false,true]);
+  console.log('Requested voice and singing take priority over auto-recall. Text and ordinary recall still work.');
 }

@@ -64,3 +64,143 @@ for(const [key,r] of Object.entries(cases)){
   assert.equal(r.timers,0,key+' pending wake');
 }
 console.log('✓ 切換帳號、同帳號重登、延後訂閱、手動結束與成員退出都停止輪詢並單次退訂');
+
+// Cancelling the old Realtime safety timer is important even if no new
+// signal arrives after a disconnect. A network 'online' event alone
+// must not be mistaken for a working socket.
+{
+  const x=await environment(),L=x.win.WarmthLink;
+  const watcher=L.watchRoom('books',{first:1000});
+  await x.advance(0);
+  const topic=x.topics[0],reads=()=>x.requests.filter(k=>k==='messages').length;
+  topic('sync');await x.advance(60);
+  assert.equal(reads(),1);
+  await x.advance(200);
+  topic('fallback');await x.advance(60);
+  assert.equal(reads(),2,'do not wait 16 seconds after falling back');
+  for(let i=0;i<10;i++)topic('fallback');
+  await x.advance(100);assert.equal(reads(),2);
+  x.win.dispatchEvent(new Event('online'));await x.advance(60);
+  assert.equal(reads(),3);
+  await x.advance(3000);
+  assert.equal(reads(),4,'online does not mean realtime subscribed');
+  for(let i=0;i<4;i++){topic('room');await x.advance(18);}
+  assert.equal(reads(),5,'bursts must not postpone the first read');
+  watcher.stop();
+}
+{
+  const x=await environment(),hold=deferred(),refresh=x.reply;
+  let reads=0;
+  x.reply=async name=>name==='messages'&&++reads===1?hold.promise:refresh(name);
+  const room=x.win.WarmthLink.watchRoom('books',{first:10});
+  await x.advance(40);
+  for(let i=0;i<8;i++)room.now();
+  assert.equal(reads,1);
+  hold.resolve(response({messages:[],rev:1}));
+  await x.advance(100);
+  assert.equal(reads,2,'one follow-up if a visible room wakes a busy reader');
+  room.stop();
+}
+console.log('✓ 即時連線中斷立即補抓，恢復網路後維持輪詢，密集通知及重疊查詢只排一次');
+
+// Realtime can acknowledge the channel well before the database starts
+// sending changes. A message committed in that gap has no socket event.
+async function joiningRoom(){
+  const x=await environment(),channels=[],removed=[];
+  x.win.location.href='https://app.invalid/';
+  x.win.URL=URL;
+  x.load('../yowen-supabase');
+  const channel=()=>{
+    const events={};
+    const ch={
+      on(type,filter,cb){events[type]=cb;return ch;},
+      subscribe(fn){if(x.rejectJoin)throw Error('setup failed');ch.status=fn;return ch;},
+      system(status='ok',extension='postgres_changes'){events.system?.({status,extension});},
+      notify(topic='room'){events.postgres_changes({new:{topic}});}
+    };
+    channels.push(ch);return ch;
+  };
+  const provider=x.win.YowenSupabaseAuth.create({supabaseUrl:x.win.location.href,supabasePublishableKey:'test',redirectTo:x.win.location.href,
+    createClient:()=>({auth:{getSession:async()=>({data:{session:{user:{id:x.user}}}})},channel,removeChannel:async c=>removed.push(c)})});
+  x.win.YowenID.provider=async()=>provider;
+  const watch=()=>x.win.WarmthLink.watchRoom('books',{first:1500});
+  const w=watch();
+  await x.advance(0);
+  assert.equal(channels.length,1);
+  const ch=channels[0];
+  const reads=()=>x.requests.filter(k=>k==='messages').length;
+  ch.status('SUBSCRIBED');await x.advance(60);
+  assert.equal(reads(),1);
+  return {x,ch,reads,w,watch,channels,removed};
+}
+{
+  const {x,ch,reads,w,watch,channels,removed}=await joiningRoom();
+  ch.system('ok','broadcast');await x.advance(100);
+  assert.equal(reads(),1);
+  ch.system();await x.advance(60);
+  assert.equal(reads(),2,'catch messages committed between the socket join and database registration');
+  await x.advance(3900);
+  assert.equal(reads(),2,'no fast polling on a confirmed listener');
+  const other=watch();await x.advance(65);
+  assert.equal(channels.length,1);
+  assert.equal(reads(),3,'a late observer catches up on the shared connection');
+  w.stop();
+  assert.equal(removed.length,0);
+  ch.system('error');await x.advance(70);
+  assert.equal(reads(),4,'catch up after a database subscription fails on an open socket');
+  await x.advance(3000);
+  assert.equal(reads(),5);
+  ch.status('SUBSCRIBED');await x.advance(60);
+  assert.equal(reads(),6);
+  ch.system();ch.notify();ch.notify();await x.advance(60);
+  assert.equal(reads(),7);
+  other.stop();
+  assert.equal(removed.length,1);
+  const fresh=watch();await x.advance(0);
+  assert.equal(channels.length,2);
+  ch.system();ch.status('SUBSCRIBED');ch.notify();
+  await x.advance(70);
+  assert.equal(reads(),7,'retired socket must not wake a new room');
+  fresh.stop();
+  x.rejectJoin=true;
+  const polling=watch();await x.advance(0);
+  assert.equal(removed.length,3,'failed setup must retire the unusable channel');
+  x.rejectJoin=false;
+  const retry=watch();await x.advance(0);
+  assert.equal(channels.length,4);
+  channels[3].status('SUBSCRIBED');await x.advance(70);
+  assert.equal(reads(),8,'only the recovered observer should wake');
+  polling.stop();retry.stop();
+  assert.equal(removed.length,4);
+  assert.equal(x.tasks.size,0);
+}
+{
+  const {x,ch,reads,w}=await joiningRoom();
+  await x.advance(550);
+  assert.equal(reads(),2,'the first probe covers an unconfirmed join');
+  await x.advance(500);
+  assert.equal(reads(),3,'also catch a fast response on a slow connection');
+  await x.advance(2050);
+  assert.equal(reads(),3,'missing registration must not cause a tight loop');
+  await x.advance(1000);
+  assert.equal(reads(),4,'keep normal fallback until a real database signal');
+  ch.notify();await x.advance(60);
+  assert.equal(reads(),5);
+  await x.advance(4000);
+  assert.equal(reads(),5);
+  w.stop();
+}
+{
+  const {x,ch,reads,w}=await joiningRoom(),gate=deferred(),base=x.reply;
+  let waiting=true;
+  x.reply=async name=>name==='messages'&&waiting?gate.promise:base(name);
+  await x.advance(600);
+  assert.equal(reads(),2);
+  ch.system();ch.notify();await x.advance(600);
+  assert.equal(reads(),2,'only one read may run at a time');
+  waiting=false;gate.resolve(response({rev:1,messages:[]}));await x.advance(85);
+  assert.equal(reads(),3,'a signal during a probe must be replayed');
+  w.stop();
+  assert.equal(x.tasks.size,0);
+}
+console.log('✓ 訂閱到資料庫就緒之間的空窗會補讀，保留共用連線，忽略舊頻道並避免空轉');

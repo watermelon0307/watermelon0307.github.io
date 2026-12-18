@@ -469,31 +469,57 @@
 
     // 給後端（例如圖片文字辨識）用的登入憑證；快過期時 Supabase 會自己換新的
     // One authenticated subscription shared by the inbox and embedded chat.
-    // supabase-js refreshes the JWT, reconnects and rejoins. A join always triggers a catch-up.
+    // Joining the socket can precede the database subscription by seconds.
+    // A commit in the gap has no postgres_changes event, so catch up at both edges.
     const observers = new Set();
-    let pulseChannel;
+    let pulse;
+    function stopPulse(c, state) {
+      if (state !== pulse) return;
+      pulse = null;
+      c.removeChannel(state.channel).catch(() => {});
+    }
     async function watchFriends(cb) {
       const c = await client();
       const { session } = unwrap(await c.auth.getSession());
       if (!session?.user?.id) throw new Error("請先登入");
-      const emit = (event) => {
-        for (const fn of observers) {
-          try { fn(event); } catch { /* a closing frame */ }
+      if (!pulse) {
+        const state = { channel: c.channel("warmth-friends"), stage: null };
+        pulse = state;
+        observers.add(cb);
+        const emit = (event, stage) => {
+          if (pulse !== state) return;
+          state.stage = stage;
+          for (const fn of observers) {
+            try { fn(event, stage); } catch { /* a closing frame */ }
+          }
+        };
+        try {
+          state.channel.on("postgres_changes", { event: "UPDATE", schema: "public", table: "warmth_friend_pulse" },
+              ({new: row}) => emit(row.topic, "ready"))
+            .on("system", {}, event => {
+              if (event?.extension !== "postgres_changes") return;
+              if (event.status === "ok") emit("sync", "ready");
+              else if (event.status === "error") emit("fallback");
+            })
+            .subscribe(status => {
+              if (status === "SUBSCRIBED") emit("sync", "joining");
+              else emit("fallback");
+            });
+        } catch (error) {
+          observers.delete(cb);
+          stopPulse(c, state);
+          throw error;
         }
-      };
-      observers.add(cb);
-      if (!pulseChannel) {
-        pulseChannel = c.channel("warmth-friends")
-          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "warmth_friend_pulse" },
-            ({new: row}) => emit(row.topic))
-          .subscribe(status => emit(status === "SUBSCRIBED" ? "sync" : "fallback"));
+      } else {
+        observers.add(cb);
+        // A room can start watching between the initial read and a pending join.
+        if (pulse.stage) {
+          try { cb("sync", pulse.stage); } catch { /* a closing frame */ }
+        }
       }
       return () => {
         observers.delete(cb);
-        if (!observers.size && pulseChannel) {
-          c.removeChannel(pulseChannel).catch(() => {});
-          pulseChannel = null;
-        }
+        if (!observers.size && pulse) stopPulse(c, pulse);
       };
     }
 

@@ -191,7 +191,8 @@ async function voice(ctx0) {
   const lc = lastChat();
   ok(lc && /〔輕笑〕/.test(lc.sys) && /〔唱〕/.test(lc.sys), '送給 AI 的角色設定裡有聲音效果與唱歌的說明（ElevenLabs 聲音）', lc && lc.sys.slice(-600));
   const v1 = t.find((m) => m.voice && /陪你/.test(m.voice.tx));
-  ok(v1 && !/[〔〕]/.test(v1.voice.tx) && /〔輕笑〕/.test(v1.voice.raw), '轉文字看不到括號；原文留著給轉語音用', v1 && v1.voice);
+  if (!v1) throw new Error('指定語音後未收到語音訊息，無法核對轉文字與播放');
+  ok(!/[〔〕]/.test(v1.voice.tx) && /〔輕笑〕/.test(v1.voice.raw), '轉文字看不到括號；原文留著給轉語音用', v1.voice);
   await scrollTo(mf, v1.id); await sleep(400);
   const chips = await mf.evaluate((id) => [...document.querySelectorAll('.xp-voice[data-xmid="' + id + '"] .xp-vfx i')].map((i) => ({ t: i.textContent, l: parseFloat(i.style.left) })), v1.id);
   ok(chips.length === 2 && chips[0].t === '輕笑' && chips[1].t === '嘆氣' && chips[0].l < chips[1].l, '語音條上方：在對應位置標出「輕笑」「嘆氣」', chips);
@@ -222,7 +223,8 @@ async function voice(ctx0) {
   await api(p, '/api/conversations/' + cid + '/messages', { body: { text: '唱首歌給我聽' } });
   t = await waitThread(mf, (t) => t.some((m) => m.voice && /月亮/.test(m.voice.tx)), '唱歌的語音訊息出現');
   const v2 = t.find((m) => m.voice && /月亮/.test(m.voice.tx));
-  ok(v2 && /月亮慢慢睡了／你也該睡了/.test(v2.voice.tx) && v2.voice.sing, '換行的歌詞留在同一則（句子之間是「／」），自動變成語音訊息', v2 && v2.voice);
+  if (!v2) throw new Error('唱段未轉成語音訊息，無法核對歌詞與播放');
+  ok(/月亮慢慢睡了／你也該睡了/.test(v2.voice.tx) && v2.voice.sing, '換行的歌詞留在同一則（句子之間是「／」），自動變成語音訊息', v2.voice);
   await scrollTo(mf, v2.id); await sleep(500);
   const sr = await mf.evaluate((id) => { const b = document.querySelector('.xp-voice[data-xmid="' + id + '"]'), row = b && b.closest('.xp-vrow') && b.closest('.xp-vrow').nextElementSibling; return row && row.classList.contains('xp-vsing') ? { t: row.innerText, redo: !!row.querySelector('.xp-vredo') } : null; }, v2.id);
   ok(sr && /唱/.test(sr.t) && /沒有伴奏/.test(sr.t) && sr.redo, '語音條下方：「這段是唱的 · 清唱，沒有伴奏」＋「重唱」', sr);
