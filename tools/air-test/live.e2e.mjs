@@ -32,7 +32,10 @@ async function open(a,width,room,origin){
     await p.evaluate(()=>WarmthOS.nav('Angel.html'));
     const f=p.frameLocator('iframe[src*="Angel.html"]');
     await f.locator('#annav [data-tab=live]').tap();
-    await f.locator('[data-a=group-fm]').tap();
+    const enter=f.locator('[data-a=group-fm]');
+    await enter.waitFor();
+    assert.ok((await enter.boundingBox()).height>=44);
+    await enter.tap();
   }else{
     await p.evaluate(()=>WarmthOS.nav('Link.html'));
     const f=p.frameLocator('iframe[src*="Link.html"]');

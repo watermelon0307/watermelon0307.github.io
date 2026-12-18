@@ -73,7 +73,7 @@
       return '<button type="button" data-a="sub" data-tab="' + tab + '" data-sub="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '">' + esc(x[1]) + '</button>';
     }).join('') + '</div>' : '';
     if (tab==='live' && AN.LIVE && W.go)
-      head+='<div class="an-sec"><button type="button" class="an-btn sm" data-a="group-fm">ANGEL FM · 群組電台 ↗</button></div>';
+      head+='<div class="an-sec"><button type="button" class="an-btn an-lv-b" data-a="group-fm">ANGEL FM · 群組電台 ↗</button></div>';
     var box = document.createElement('div');
     return Promise.resolve().then(function () { return SUBS[tab + ':' + cur].render(box); }).then(function () { el.innerHTML = head; el.appendChild(box); });
   }
