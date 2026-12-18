@@ -3,6 +3,13 @@
 window.WarmthTogether = function ({L,S,el,add,action,openSheet,closeSheet,fail,toast,setPanel,memName,onIncoming,media}) {
   const titles={voicecall:'語音通話',videocall:'視訊通話',grid:'圈圈叉叉',draw:'一起畫畫',study:'一起學習',music:'一起聽歌',video:'一起看影片'};
   function card(m) {
+    if(m.meta?.type==='play'){
+      const mode=({farm:'晴田小舖',bake:'月台烘焙屋',canal:'引水花園'})[m.meta.mode];
+      return el('button.lk-bub.lk-invite',{'data-a':'play-room','data-id':m.meta.activity},[
+        el('small',{text:'WARMTH  /  PLAY'}),el('b',{text:mode||'好友遊戲'}),
+        el('span',{text:'雙人合作 · 查看房間  ›'})
+      ]);
+    }
     return el('button.lk-bub.lk-invite',{'data-a':m.meta.type.endsWith('call')?'call':'activity','data-id':m.meta.activity},[
       el('small',{text:'WARMTH  /  TOGETHER'}),el('b',{text:titles[m.meta.type]}),
       el('span',{text:m.meta.type.endsWith('call')?'查看通話邀請  ›':'雙人私人房間 · 查看邀請  ›'})

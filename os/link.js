@@ -126,6 +126,16 @@
   // ---------- 狀態 ----------
   var S = { gate: null, me: null, tab: ls('warmth.link.tab') === 'friends' ? 'friends' : 'msgs', rooms: null, friends: null, reqs: { incoming: [], outgoing: [] }, nav: [{ v: 'home' }], chat: null, pay: null, listW: null };
   function top() { return S.nav[S.nav.length - 1]; }
+  function play(b,room){
+    const peer=S.chat?.info?.peer;
+    if(!peer?.friend||!L.session()?.id||!W?.go){toast('需要先成為好友');return;}
+    const route=room?{game:b.dataset.id}:{friend:peer.id};
+    // Only hand off a destination. Invites and game actions still require
+    // a separate, explicit gesture in PLAY.
+    try{sessionStorage.setItem('warmth.play.open',JSON.stringify({...route,at:Date.now(),user:L.session().id}));}catch{}
+    setPanel('');
+    W.go('Play.html',b);
+  }
   function uid() { return (S.me && S.me.id) || 'x'; }
   function bgStore(v) { var k = 'warmth.link.bg.' + uid(); if (v === undefined) return ls(k) || {}; ls(k, v); return v; }
   function guestStore(v) { var k = 'warmth.link.guest.' + uid(); if (v === undefined) return ls(k) || {}; ls(k, v); return v; }
@@ -812,6 +822,7 @@
       }
       const tools=[['photo','圖片','pick-img'],['mic','錄音','record'],['files','檔案','files'],['spark','邀請 AI','guest-new']];
       if (C.info?.kind==='group' && W?.go) tools.push(['music','群組電台','group-fm']);
+      if (C.info?.peer?.friend && W?.go) tools.push(['grid','遊戲中心','play-hub']);
       if (C.info?.peer?.friend) tools.push(['grid','好友聯機'],['draw','一起畫畫'],['study','一起學習'],['music','一起聽歌'],['play','一起看片',null,'video']);
       if (C.info?.peer?.friend && !L.protectedMode()) tools.push(['phone','語音通話','call-voice'],['camera','視訊通話','call-video']);
       tools.push(['play','文字朗讀','voice-new'], ['packet','紅包','packet-new'],['transfer','轉帳','transfer-new']);
@@ -1565,6 +1576,8 @@
   const together=window.WarmthTogether({L,S,el,add,action,openSheet,closeSheet,fail,toast,setPanel,memName,onIncoming,media});
   var ACT = {
     'create-activity':b=>together.create(b.dataset.type).catch(fail),
+    'play-hub': b=>play(b,false),
+    'play-room': b=>play(b,true),
     'group-fm': b=>{
       const C=S.chat;
       if (!C||C.info?.kind!=='group'||!W?.go) return;
