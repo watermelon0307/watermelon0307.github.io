@@ -8,6 +8,7 @@
      改名字、人設、背景、說話風格、關係、開場白 → 回聊天傳一句話，確認送給 AI 的人設已經是新的（假的模型，只在測試瀏覽器裡）→ 重新整理後還在 → 還原 → 刪除要先確認。
      另外：匯入角色卡之後能改、沒有留到建立內容的舊角色能讀回欄位、內建角色說明為什麼不能改＋複製成自己的、
      角色年齡限制生效、手機與桌機都不溢出、新加的按鈕都至少 44px 高。
+     只跑改人設到聊天引用：REPLY_ONLY=1，加上 CHAR_REPLY=text 可改測文字氣泡，預設測語音逐字稿。
      「自主行為」（2026-12-17）：建角的「TA 自己會做的事」、免打擾預設照後端真的會做的顯示（主動打電話新角色預設關、建角就寫 proactiveCallOff）；關掉的真的寫進角色資料
      （proactiveCallOff／autoOff／quietOff），「誰可以主動找你」看得到同一份；角色設定讀得回來、改得回去；舊角色沒有這些欄位＝全部開著、只改別的不會多寫欄位。
      390×844 與 820×1180 都截圖。只跑這段：AUTO_ONLY=1 node tools/char-test/settings.e2e.mjs
@@ -266,6 +267,12 @@ async function phone() {
   await shot(p, 'chat-new-name');
   // 改了人設 → 回到聊天 → 傳一句話：送給 AI 的人設已經是新的
   LLM.calls.length = 0;
+  const useVoice=process.env.CHAR_REPLY!=='text';
+  await p.evaluate(voice=>{
+    const {alive,chat}=YWVecMemApp.data.tuning;
+    alive.quoteChance=alive.quoteBurstChance=1;
+    chat.voiceMessageChance=voice?1:0;
+  },useVoice);
   await mf.fill('#draft', '今天店裡忙嗎？');
   await mf.press('#draft', 'Enter');
   let cp = [];
@@ -278,11 +285,38 @@ async function phone() {
   ok(/海邊小鎮長大/.test(sp), '送給 AI 的背景是新改的', sp.slice(0, 200));
   ok(/毒舌吐槽/.test(sp), '送給 AI 的說話風格是新改的', sp.slice(0, 200));
   ok(/每天早上來買咖啡的老客人/.test(sp), '送給 AI 的關係是新改的', sp.slice(0, 200));
-  // TA 有時會改用語音訊息回（泡泡上是秒數和「轉文字」），文字或語音都算回到聊天室
-  const replied = () => mf.evaluate(() => { const t = document.body.innerText, i = t.lastIndexOf('今天店裡忙嗎'); return i >= 0 && /嗯，我在。|轉文字|转文字/.test(t.slice(i)); });
-  for (let i = 0; i < 60; i++) { if (await replied()) break; await sleep(250); }
-  ok(await replied(), 'TA 的回覆出現在聊天室（文字或語音訊息）');
+  // A voice transcript or text bubble can be followed by an out-of-line
+  // quote of the question. Match the message identity instead of searching
+  // the tail of the entire document after the last copy of that question.
+  const replied = () => mf.evaluate(voice => {
+    const { threads, who } = WOS.instance().state;
+    const list = threads[who] || [];
+    const i = list.findIndex(m => m.from === 'me' && m.text === '今天店裡忙嗎？');
+    if (i < 0 || !list[i].sid) return null;
+    const msg = list.slice(i+1).find(m => m.from === 'npc' && m.sid && (m.voice?.tx || m.text) === '嗯，我在。');
+    if (!msg || !!msg.voice !== voice) return null;
+    const bubble = [...document.querySelectorAll(voice ? '.cr-their .xp-voice' : '.cr-their .xp-bub')]
+      .find(el => el.dataset.xmid === String(msg.id) && el.getClientRects().length);
+    if (!bubble) return null;
+    const row = bubble.closest('.cr-row');
+    const quote = [...row.querySelectorAll('.xq')].find(q => q.getClientRects().length && q.innerText.includes('今天店裡忙嗎'));
+    const shown = voice ? row.querySelector('.xp-vtx') : bubble;
+    if (!quote || !shown?.getClientRects().length || !shown.innerText.includes('嗯，我在。')) return null;
+    return { question: list[i].sid, reply: msg.sid };
+  }, useVoice);
+  let pair;
+  for (let i = 0; i < 60 && !pair; i++) { pair = await replied(); if (!pair) await sleep(250); }
+  ok(!!pair, 'TA 的回覆出現在聊天室（' + (useVoice ? '語音逐字稿' : '文字') + '和原問句引用同時可見）');
+  const persisted = pair && await p.evaluate(({ question, reply, actor, kind }) => {
+    const row = YWVecMemApp.db.get(
+      'SELECT a.sender,a.kind,a.content,q.sender AS asker,q.content AS question FROM messages a JOIN messages q ON q.conversation_id=a.conversation_id WHERE a.id=? AND q.id=? AND a.created_at>=q.created_at',
+      reply, question
+    );
+    return row?.sender===actor && row.kind===kind && row.content==='嗯，我在。' && row.asker==='user' && row.question==='今天店裡忙嗎？';
+  }, { ...pair, actor: me.id, kind: useVoice ? 'voice' : 'text' });
+  ok(!!persisted, '回覆和原問句的編號、發送者、會話與文字都符合已存訊息');
   await shot(p, 'chat-reply-new-persona');
+  if (process.env.REPLY_ONLY) { await ctx.close(); return; }
   await mf.click('button[aria-label^="查看 阿澈二號"]'); await sleep(900);
   const entry = await mf.$('button[aria-label="角色設定"]');
   ok(!!entry, '入口二：聊天室點頭像，資料卡上有「角色設定」');
@@ -789,8 +823,8 @@ const srv = await serve(); BASE = 'http://127.0.0.1:' + srv.address().port;
 BR = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
 // 每一段自己接住錯誤：前面一段中斷，後面的照樣跑（失敗一樣會讓整支是紅的）
 async function part(name, run) { try { await run(); } catch (e) { fail++; failed.push(name + '測試中斷：' + (e && e.message)); console.log('  ✗ ' + name + '測試中斷：' + (e && e.stack || e)); } }
-const ONLY = process.env.C2_ONLY ? 'c2' : process.env.AUTO_ONLY ? 'auto' : process.env.EDIT_ONLY ? 'edit' : '';
-if (!ONLY || ONLY === 'edit') { await part('手機：', phone); if (!ONLY) await part('桌機：', desktop); }
+const ONLY = process.env.C2_ONLY ? 'c2' : process.env.AUTO_ONLY ? 'auto' : process.env.EDIT_ONLY ? 'edit' : process.env.REPLY_ONLY ? 'reply' : '';
+if (!ONLY || ONLY === 'edit' || ONLY === 'reply') { await part('手機：', phone); if (!ONLY) await part('桌機：', desktop); }
 if (!ONLY || ONLY === 'auto') { await part('自主行為 390：', () => autonomy(390, 844, true)); await part('自主行為 820：', () => autonomy(820, 1180, false)); }
 if (!ONLY || ONLY === 'c2') { await part('人格 390：', () => personalityC2(390, 844, true)); await part('人格 820：', () => personalityC2(820, 1180, false)); }
 await BR.close(); srv.close();
