@@ -570,7 +570,7 @@ console.log('✓ 角色草稿隔離，延遲回執、帳號切換與本機寫入
 }
 
 {
-  const privateKeys=['yw.screen.v1','yw.screen.pending','yw.screen.pill','yw.android.notifApps','yw.visit.lock','yw.device.id','yw.push.v1','yw_phone_v1','warmth.gallery.pin','warmth.archive.lock.v1','dc.tpl.same','warmth.bottle.wx','warmth.chargone.forum','yw.percept.seen','yw.percept.v1','yw.percept.v2','yw.device.v1','yw.inbox.to','yw.inbox.h','yw.inbox.d','yw.inbox.events'];
+  const privateKeys=['warmth.cloud.review','yw.screen.v1','yw.screen.pending','yw.screen.pill','yw.android.notifApps','yw.visit.lock','yw.device.id','yw.push.v1','yw_phone_v1','warmth.gallery.pin','warmth.archive.lock.v1','dc.tpl.same','warmth.bottle.wx','warmth.chargone.forum','yw.percept.seen','yw.percept.v1','yw.percept.v2','yw.device.v1','yw.inbox.to','yw.inbox.h','yw.inbox.d','yw.inbox.events'];
   const local=Object.fromEntries(privateKeys.map(key=>[key,'here']));
   const shared={'warmth.bottle.v1':'my preferences','warmth.bottle.home1':'1'};
   const device=make({...local,...shared});

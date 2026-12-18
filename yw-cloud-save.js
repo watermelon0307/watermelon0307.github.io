@@ -49,6 +49,9 @@
   // ---------------------------------------------------------------- 文字（五種語言）
   const LANGS = ['zh-Hant', 'zh-Hans', 'ja', 'ko', 'en'];
   const T = {
+    recheck: ['剛才的核對後，資料或設定已變更。請重新確認版本，本次沒有取代任何存檔。', '刚才核对后，数据或设置已更改。请重新确认版本，本次没有替换任何存档。', '確認後にデータまたは設定が変わりました。もう一度確認してください。セーブは置き換えていません。', '확인한 뒤 데이터나 설정이 바뀌었습니다. 버전을 다시 확인하세요. 저장본을 바꾸지 않았습니다.', 'Data or settings changed after review. Check the versions again. No save was replaced.'],
+    compare: ['比較文字檔與待辦', '比较文本文件和待办', '文書とタスクを比較', '문서 및 할 일 비교', 'Compare text files and tasks'],
+    added: ['整份同步已暫停。請先核對兩邊的其他內容，需要時可選「先不要」。', '整份同步已暂停。请先核对两边的其他内容，需要时可选「先不要」。', '同期を一時停止しました。両方の他の内容を確認してから続けてください。', '동기화가 일시 중지되었습니다. 양쪽의 다른 내용도 확인한 후 진행하세요.', 'Sync is on hold. Check the rest of both saves before continuing. You can decide later.'],
     title: ['雲端存檔', '云端存档', 'クラウドセーブ', '클라우드 저장', 'Cloud save'],
     lead: ['開啟後，這台裝置會自動將角色、聊天、記憶和設定備份到你的雲端帳號。', '开启后，这台设备会自动将角色、聊天、记忆和设置备份到你的云端账号。', 'オンにすると、この端末のキャラクター、会話、記憶、設定がアカウントのクラウドに自動で保存されます。', '켜면 이 기기의 캐릭터, 대화, 기억, 설정이 계정의 클라우드에 자동으로 백업됩니다.', 'When enabled, this device automatically backs up characters, chats, memories and settings to your cloud account.'],
     b_review: ['查看同步範圍', '查看同步范围', '同期内容を確認', '동기화 범위 보기', 'Review sync details'],
@@ -193,7 +196,12 @@
   // ---------------------------------------------------------------- 雲端（Supabase REST／Storage）
   // A session can end during token refresh, response decoding, or between
   // independent file transfers. An abort alone doesn't cover these gaps.
-  let sessionEpoch = 0;
+  let sessionEpoch = 0, comparison = null;
+  // A selective copy cannot choose a winner in a whole-save conflict.
+  // Keep the stop across restarts, even if the old receipt matches the head.
+  const K_REVIEW = 'warmth.cloud.review';
+  const reviewOwner = () => JSON.stringify([S.uid,scope()]);
+  function heldForReview() { return !!S.uid && lsGet(K_REVIEW) === reviewOwner(); }
   const activeTransfers = new Set();
   function assertSession(epoch) {
     if (epoch !== sessionEpoch || W.ywLock?.writable?.() === false || W.YWIdn?.isCurrent?.() === false)
@@ -214,7 +222,7 @@
     let r;
     // 雲端不回應時不要一直等：查詢最多等 20 秒、下載最多 120 秒、上傳最多 300 秒（很慢的網路也下載得完），到時間就當成連不上。
     // 取回雲端資料時（整個畫面蓋著進度）使用者按了「先不取回」，正在等的請求也一起停。
-    const ctl = typeof AbortController === 'function' ? new AbortController() : null, mine = pullCtl;
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null, mine = pullCtl || comparison?.transfer;
     const tm = ctl ? setTimeout(function () { ctl.abort(); }, !/^\/storage\//.test(path) ? 20000 : method === 'GET' ? 120000 : 300000) : 0;
     const stop = function () { if (ctl) ctl.abort(); };
     if (mine && ctl) { if (mine.signal.aborted) ctl.abort(); else mine.signal.addEventListener('abort', stop, { once: true }); }
@@ -790,7 +798,7 @@
     }, Math.max(0, delay));
   }
   function schedule(ms) {
-    if (!isOn() || S.state === 'unavailable') return;
+    if (!isOn() || S.state === 'unavailable' || (heldForReview() && S.pending)) return;
     const now = Date.now(); if (!firstDirty) firstDirty = now;
     if (retryAt > now) { wake('retry', retryAt - now); return; }
     wake('auto', now - firstDirty > 45000 ? 0 : ms);
@@ -860,6 +868,10 @@
     return mine;
   }
   function run(reason, opt) {
+    // In particular don't start network requests while a held review is
+    // navigating away. Boot or an explicit recheck will refresh the head.
+    if (comparison || (heldForReview() && S.pending &&
+        !['boot','manual','open'].includes(reason))) return busy || Promise.resolve();
     if (busy) { again = true; return busy; }
     const wait = (reason === 'manual' ? throttledUntil : retryAt) - Date.now();
     if (wait > 0 && isOn()) { wake('retry', wait); return Promise.resolve(); }
@@ -933,6 +945,10 @@
     S.cloud = meta;
     if (!isOn()) { set('off'); if (reason === 'boot') return offer(meta); return; }
     const r = rec(), cloudRev = meta ? Number(meta.rev) : 0;
+    if (heldForReview()) {
+      if (!meta) { lsDel(K_ON); set('off'); toast(t('tp_stop')); return; }
+      return choose('conflict',meta,await snapshot(),reason);
+    }
     if (!r) {
       if (!meta) return push(0, null, opt);
       const snap = await snapshot(), full = await rpc('warmth_save_get', { p_scope: sc });
@@ -1028,6 +1044,7 @@
     checkVersion(res);
     S.cloud = res; S.pending = null;
     acknowledge(snap, res.rev);
+    lsDel(K_REVIEW);
     // 換下來的檔案：舊版本可能還用得到（找回以前的存檔），只刪「現在和所有保留版本都沒用到」的
     // 保留其他裝置可能還沒提交的新檔，沒有待清項目時也省下一次歷史查詢。
     const candidates = pickDrop(older, items.map(f => f.h));
@@ -1045,6 +1062,20 @@
   }
   function endPull() { clearTimeout(slowT); slowT = 0; pullCtl = null; if (ov) { ov.classList.remove('slow'); const b = ov.querySelector('button'); if (b) b.hidden = true; } }
   // hid：要換回的舊版本（找回以前的存檔）；沒有就是雲端現在那一份
+  async function inspectManifest(full) {
+    const m = full.manifest, paths = new Set();
+    if (m.v != null && m.v !== 1) throw mkErr('SAVE_OLD');
+    if (m.ls != null && (typeof m.ls !== 'object' || Array.isArray(m.ls))) throw mkErr('SAVE_CORRUPT');
+    for (const f of m.files) {
+      if (!f || typeof f.p !== 'string' || !f.p || f.p === '#ls' || paths.has(f.p)) throw mkErr('SAVE_CORRUPT');
+      paths.add(f.p);
+    }
+    const items = m.files.concat(m.ls ? [Object.assign({}, m.ls, { p: '#ls' })] : []);
+    const { batches, total } = transferPlan(items, true);
+    if (full.size != null && full.size !== total) throw mkErr('SAVE_CORRUPT');
+    if (m.sig && m.ls && await manifestSignature(m.files, m.ls.h) !== m.sig) throw mkErr('SAVE_CORRUPT');
+    return {m,batches,total};
+  }
   async function pull(mode, hid, guard) {
     const epoch = sessionEpoch;
     set('syncing', 0); overlay(true, 0);
@@ -1058,7 +1089,7 @@
     if (!hid) checkVersion(full);
     if (guard && !hid && !sameVersion(full, guard.meta)) {
       endPull();
-      return choose('conflict', full, await snapshot(), guard.reason);
+      return choose('conflict', full, await snapshot(), guard.reason, true);
     }
     // 換回舊版本：要記成「雲端現在的版本」，換回來之後再當成這台的新內容傳上去（不然下次同步會被當成衝突，或又被雲端那份換掉）
     let curRev = 0;
@@ -1066,17 +1097,7 @@
       const current = await latest(sc);
       curRev = current?.rev || 0;
     }
-    const m = full.manifest, paths = new Set();
-    if (m.v != null && m.v !== 1) throw mkErr('SAVE_OLD');
-    if (m.ls != null && (typeof m.ls !== 'object' || Array.isArray(m.ls))) throw mkErr('SAVE_CORRUPT');
-    for (const f of m.files) {
-      if (!f || typeof f.p !== 'string' || !f.p || f.p === '#ls' || paths.has(f.p)) throw mkErr('SAVE_CORRUPT');
-      paths.add(f.p);
-    }
-    const items = m.files.concat(m.ls ? [Object.assign({}, m.ls, { p: '#ls' })] : []);
-    const { batches, total } = transferPlan(items, true);
-    if (full.size != null && full.size !== total) throw mkErr('SAVE_CORRUPT');
-    if (m.sig && m.ls && await manifestSignature(m.files, m.ls.h) !== m.sig) throw mkErr('SAVE_CORRUPT');
+    const {m,batches,total} = await inspectManifest(full);
     const out = new Map(), available = new Map();
     let done = 0;
     // 只取本次確認過、同帳號同身分的可攜快照。資料庫與設定一律從雲端讀取。
@@ -1094,7 +1115,7 @@
         settingsSignature(lsExport()) !== settingsSignature(guard.snap.lsObj))) {
       endPull();
       if (hid) return histView(true);
-      return choose('conflict', full, await snapshot(), guard.reason);
+      return choose('conflict', full, await snapshot(), guard.reason, true);
     }
     if (guard) for (const f of guard.snap.files) {
       if (reusableFile(f) && f.bytes instanceof Uint8Array) available.set(f.h, f.bytes);
@@ -1140,7 +1161,7 @@
       const head = await latest(sc);
       if (!head) throw mkErr('SAVE_GONE');
       S.cloud = head;
-      if (!sameVersion(head, full)) return choose('conflict', head, cur, guard.reason);
+      if (!sameVersion(head, full)) return choose('conflict', head, cur, guard.reason, true);
     }
     // 從顯示確認選項、下載到備援寫入都有可能出現新的編輯。
     const canReplace = () => {
@@ -1151,7 +1172,7 @@
     };
     if (!canReplace()) {
       if (hid) return histView(true);
-      return choose('conflict',full,cur,guard.reason);
+      return choose('conflict',full,cur,guard.reason,true);
     }
     try {   // 先把這台現在的留一份
       await undoOp('readwrite', function (s) { return s.put({ at: Date.now(), files: cur.files.map(function (f) { return [f.p, f.bytes]; }), ls: cur.lsObj, uid, scope: sc, rec: jget(K_REC) }, 'last'); });
@@ -1159,13 +1180,14 @@
     if (!await sameIdentity()) throw mkErr('SAVE_AUTH');
     if (!canReplace()) {
       if (hid) return histView(true);
-      return choose('conflict',full,cur,guard.reason);
+      return choose('conflict',full,cur,guard.reason,true);
     }
     await restoreLocal(L, out, lsObj);
     assertSession(epoch);
     lsSet(K_ON, S.uid);
     if (hid) { if (curRev) setRec(curRev, ''); else lsDel(K_REC); actAt = actSaved = Date.now() + 1000; lsSet(K_ACT, String(actAt)); }
     else { setRec(full.rev, m.sig || '', full.updated_at); actAt = actSaved = 0; lsSet(K_ACT, '0'); }
+    lsDel(K_REVIEW);
     lsSet(K_NOTE, JSON.stringify({ t: 'pulled', dev: full.device_name || '', at: Date.now(), auto: mode === 'auto', h: hid ? fmtTime(full.created_at) : '' }));
     location.reload(); await new Promise(function () { /* 等重新載入 */ });
   }
@@ -1220,7 +1242,7 @@
       }
     } catch (e) { /* 剩下的檔案下次再清 */ }
     assertSession(epoch);
-    if (S.uid) lsSet(K_OPT, S.uid); lsDel(K_ON); lsDel(K_REC); S.cloud = null; set('off');
+    if (S.uid) lsSet(K_OPT, S.uid); lsDel(K_ON); lsDel(K_REC); lsDel(K_REVIEW); S.cloud = null; set('off');
   }
 
   // ---------------------------------------------------------------- 畫面
@@ -1283,8 +1305,8 @@
     if (!act || !act.stay) tT = setTimeout(hideToast, act ? 12000 : 4200);
   }
   function hideToast() { if (!tst) return; tst.classList.remove('in'); setTimeout(function () { tst.classList.remove('on'); }, 240); }
-  function show(v) { mount(); V = v; paint(); root.classList.add('on'); void root.offsetWidth; root.classList.add('in'); try { root.lastChild.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }
-  function close() { if (!root || !V) return; V = null; root.classList.remove('in'); setTimeout(function () { if (!V) root.classList.remove('on'); }, 320); }
+  function show(v) { stopComparison(); mount(); V = v; paint(); root.classList.add('on'); void root.offsetWidth; root.classList.add('in'); try { root.lastChild.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }
+  function close() { stopComparison(); if (!root || !V) return; V = null; root.classList.remove('in'); setTimeout(function () { if (!V) root.classList.remove('on'); }, 320); }
   function countsLine(s) { return s && (s.chars != null || s.convs != null) ? t('counts', { c: s.chars || 0, v: s.convs || 0 }) : ''; }
   function cloudLine(c) { if (!c) return t('c_none'); return esc(c.device_name || t('unknown')) + ' · ' + esc(fmtTime(c.updated_at)) + ' · ' + fmtSize(c.size) + (countsLine(c.summary) ? '<br>' + esc(countsLine(c.summary)) : ''); }
   function paint() {
@@ -1297,8 +1319,11 @@
       h += '<h2>' + esc(t(V.kind === 'conflict' ? 'ch_conf' : 'ch_first')) + '</h2>' +
         '<div class="cd"><b>' + esc(t('c_info')) + '</b><span>' + cloudLine(V.cloud) + '</span></div>' +
         '<div class="cd"><b>' + esc(t('l_info')) + '</b><span>' + esc(device().name) + (countsLine(V.local) ? '<br>' + esc(countsLine(V.local)) : '') + '</span></div>' +
+        (V.recheck ? '<p role="alert" data-review-changed>' + esc(t('recheck')) + '</p>' : '') +
         (V.kind !== 'conflict' && V.local && V.local.fresh ? '<p>' + esc(t('ch_fresh')) + '</p>' : '') +
-        '<div class="bs">' + btn('use-cloud', t('b_cloud'), 'pri') + btn('use-local', t('b_local')) + (localEmpty(V.local) ? btn('hist', t('b_hist')) : '') + btn('later', t('b_later'), 'txt') + '</div><div class="nt">' + esc(t('ch_safe')) + '</div>';
+        (heldForReview() ? '<p>' + esc(t('added')) + '</p>' : '') +
+        '<div class="bs">' + (canCompare() ? btn('compare', t('compare'), 'pri', !!comparison) : '') +
+        btn('use-cloud', t('b_cloud'), canCompare() ? '' : 'pri') + btn('use-local', t('b_local')) + (localEmpty(V.local) ? btn('hist', t('b_hist')) : '') + btn('later', t('b_later'), 'txt') + '</div><div class="nt">' + esc(t('ch_safe')) + '</div>';
     } else if (V.mode === 'hist') {
       h += '<h2>' + esc(t('b_hist')) + '</h2><p>' + esc(V.err || (V.items ? (V.items.length ? t('h_lead') : t('h_none')) : t('h_load'))) + '</p>';
       (V.items || []).forEach(function (x, i) {
@@ -1327,9 +1352,147 @@
   function confirmStep(o) {
     if (!isOn() && o.sync) o.body += ' ' + t('n_enable') + ' ' + t('n_priv');
     o.mode = 'confirm'; o.prev = V; V = o; paint(); }
+  function canCompare() {
+    return !!(W.HTMLDialogElement?.prototype?.showModal && local()?.mergeAccess && S.uid &&
+      W.YWIdn?.account === S.uid && W.YWIdn?.isCurrent?.() && V?.mode === 'choose' &&
+      V.cloud?.scope === scope() && V.cloud.revision_guard === 1 && V.cloud.updated_at);
+  }
+  function stopComparison() {
+    const old=comparison;
+    if (!old) return;
+    comparison=null;
+    old.transfer?.abort();
+    old.sheet?.dispose();
+  }
+  async function compareCloud() {
+    if (comparison || !canCompare())return;
+    const prior=V, L=local(), access=L.mergeAccess();
+    if (!access?.current()) { toast(t('e_stale')); return; }
+    const ticket=comparison={};
+    const epoch=sessionEpoch,uid=S.uid,identity=scope();
+    paint();
+    let meta=prior.cloud,preview=null,receipt=null,waiting=false,committed=false;
+    function back() {
+      if (ticket!==comparison)return;
+      stopComparison();
+      if (V===prior) {
+        if (S.pending?.mode==='choose')V=S.pending;
+        paint();
+        root.querySelector('[data-a=compare]')?.focus({preventScroll:true});
+      }
+    }
+    function check() {
+      assertSession(epoch);
+      if (S.uid!==uid || scope()!==identity || !access.current() ||
+          L!==local() || !canCompare())throw mkErr('SAVE_AUTH');
+      if (comparison!==ticket || V!==prior)throw mkErr('SAVE_SKIP');
+      assertReceipt(receipt);
+    }
+    async function download(refresh) {
+      preview=null;
+      receipt=lsGet(K_REC);
+      check();
+      if (refresh) {
+        const newer=await latest(identity);
+        check();
+        if (!newer || newer.revision_guard!==1) throw mkErr('SAVE_GONE');
+        meta=newer;
+        await choose('conflict',meta,await snapshot(),'manual');
+        check();
+      }
+      const full=await rpc('warmth_save_get',{p_scope:identity});
+      check();
+      if (!sameVersion(full,meta))throw mkErr('SAVE_STALE');
+      checkVersion(full);
+      if (!Array.isArray(full.manifest?.files))throw mkErr('SAVE_CORRUPT');
+      const {m}=await inspectManifest(full);
+      check();
+      const f=m.files.find(f=>f.p===access.key);
+      if (!m.ls || !m.sig || !f || !f.n || !f.p.startsWith('sqlite:'))throw mkErr('SAVE_OLD');
+      if (f.n>64*1024*1024)throw mkErr('SAVE_MERGE_LIMIT');
+      if (f.z&&!CAN_GZ)throw mkErr('SAVE_OLD');
+      let bytes=await stGet(uid+'/'+identity+'/b/'+f.h+(f.z?'.gz':''));
+      check();
+      if(f.z)bytes=await unpackFile(bytes,f.n,check);
+      if(bytes.byteLength!==f.n || await sha(bytes)!==f.h)throw mkErr('SAVE_CORRUPT');
+      check();
+      const plan=await access.open(bytes,full.rev);
+      await verifyHead();
+      preview=plan;
+      ticket.sheet.show({entries:plan.entries,same:plan.same,skipped:plan.skipped,
+        name:meta.device_name||t('unknown'),version:meta.rev,at:fmtTime(meta.updated_at)});
+    }
+    async function verifyHead() {
+      check();
+      const live=await latest(identity);
+      check();
+      if (!sameVersion(live,meta) || live.revision_guard!==1)throw mkErr('SAVE_STALE');
+    }
+    async function add(selected) {
+      check();
+      if (!preview || committed)throw mkErr('SAVE_STALE');
+      await L.flush();
+      await verifyHead();
+      const held=heldForReview();
+      if (!held && (!lsSet(K_REVIEW,reviewOwner()) || !heldForReview()))throw mkErr('SAVE_LOCAL');
+      let result;
+      try {
+        result=preview.apply(selected);
+        committed=true;
+      } catch(error) {
+        if(!held)lsDel(K_REVIEW);
+        throw error;
+      }
+      preview=null;
+      // A browser storage failure can occur after SQLite committed in RAM.
+      // Never report durable success or offer a blind replay in that state.
+      const snap=await snapshot();
+      check();
+      await choose('conflict',meta,snap,'manual');
+      check();
+      ticket.sheet.done(result);
+    }
+    function action(run,writing=false) {
+      if (waiting || comparison!==ticket || committed)return;
+      waiting=true;
+      ticket.sheet.busy(writing);
+      let called=false;
+      guard(async()=>{
+        called=true;
+        if (comparison!==ticket)return;
+        ticket.transfer=typeof AbortController==='function'?new AbortController():null;
+        try { await run(); }
+        catch(error) {
+          if (comparison!==ticket)return;
+          if (error?.code==='SAVE_AUTH')throw error;
+          preview=null;
+          ticket.sheet.fail(committed?'unconfirmed':error?.code||error?.message);
+        } finally {
+          ticket.transfer=null;
+          waiting=false;
+        }
+      }).then(()=>{
+        if (!called && ticket===comparison) {
+          waiting=false;
+          ticket.sheet.fail('SAVE_NET');
+        }
+      });
+    }
+    try {
+      const {openChoice}=await import('./yw-cloud-choice.mjs');
+      if(ticket!==comparison)return;
+      ticket.sheet=openChoice({lang:lang(),back,
+        retry:()=>action(()=>download(true)),
+        apply:selected=>action(()=>add(selected),true)});
+      action(()=>download(false));
+    } catch {
+      if (ticket===comparison) { back(); toast(t('e_gen')); }
+    }
+  }
   function onClick(e) {
     const el = e.target.closest ? e.target.closest('[data-a]') : null; if (!el) return;
     const a = el.getAttribute('data-a');
+    if (comparison)return;
     if (a === 'scrim') { if (V && (V.mode === 'main' || V.mode === 'hist')) close(); return; }
     if (a === 'close') return close();
     if (a === 'back') { V = (V && V.prev) || { mode: 'main' }; return paint(); }
@@ -1337,6 +1500,7 @@
     if (a === 'toggle') { if (isOn()) disable(); else show({ mode: 'enable' }); return; }
     if (a === 'enable') { close(); enable(); return; }
     if (a === 'sync') { run('manual', { force: true }); return; }
+    if (a === 'compare') return compareCloud();
     if (a === 'resolve') { if (S.pending) show(S.pending); return; }
     if (a === 'later') { lsSet(K_ASK, S.uid); S.snooze = true; if (V && V.mode === 'choose') { S.pending = V; set(isOn() ? 'wait' : 'off'); } close(); return; }
     if (a === 'use-cloud' || a === 'pull') return confirmStep({ title: t('b_cloud'), body: t('cf_pull'), safe: true, yes: t('b_cloud'), sync: true, run: confirmVersion('cloud') });
@@ -1386,20 +1550,20 @@
           expected.settings === settingsSignature(snap.lsObj);
         if (snap.generation !== expected.generation || !matches) {
           if (hid) return histView(true);
-          return choose('conflict',meta,snap,'manual');
+          return choose('conflict',meta,snap,'manual',true);
         }
         if (action === 'local') return push(Number(meta?.rev || 0),snap,{expectedMeta:meta});
         return pull('user',hid,{snap,meta,reason:'manual'});
       });
     };
   }
-  function choose(kind, cloud, snap, reason) {
+  function choose(kind, cloud, snap, reason, recheck = false) {
     const epoch = sessionEpoch;
     return summary().then(function (sum) {
       assertSession(epoch);
       const {manifest, ...metadata} = cloud;
       S.cloud = metadata;
-      const v = { mode: 'choose', kind, cloud: metadata, local: sum, basis: localVersion(snap) };
+      const v = { mode: 'choose', kind, recheck, cloud: metadata, local: sum, basis: localVersion(snap) };
       S.pending = v; set(isOn() ? 'wait' : 'off');
       if (V && V.mode !== 'main') return;                       // 使用者正在看別的確認步驟
       if (reason === 'manual' || reason === 'open' || V) return show(v);
@@ -1487,6 +1651,7 @@
   document.addEventListener('yowen:authenticated', function () { started = false; S.snooze = false; start(); });
   function invalidate() {
     sessionEpoch++;
+    stopComparison();
     clearTimeout(timer);
     firstDirty = retryMs = retryAt = throttledUntil = 0;
     busy = null;

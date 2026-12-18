@@ -46,7 +46,7 @@ for (const cancel of [false,true]){
 console.log('cloud transfer ok');
 
 // 下載、驗證、留存還原點、套用資料的順序。失敗時不可執行最後一步。
-const transferSource = source.slice(source.indexOf('  async function pull('), source.indexOf('  async function undoRestore('));
+const transferSource = source.slice(source.indexOf('  async function inspectManifest('), source.indexOf('  async function undoRestore('));
 const dbFile = Uint8Array.of(17);
 const settings = new TextEncoder().encode('{"theme":"sky"}');
 const digest = async bytes => Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('hex');
