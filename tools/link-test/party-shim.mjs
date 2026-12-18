@@ -2,13 +2,14 @@
 // POST /rest/v1/rpc/<函式>，Authorization: Bearer <測試帳號的 uuid>（沒有真的 JWT，所以只綁 127.0.0.1，不要拿去對外）。
 // 用法：PGHOST=<本機 socket 目錄> PGUSER=postgres NODE_PATH=<裝了 pg 的 node_modules> node tools/link-test/party-shim.mjs [port] [--fresh]
 //   pg 套件不放進 repo：在暫存資料夾 npm i pg，再用 NODE_PATH 指過去。
-//   --fresh：重建資料庫（預設 warmth_party_e2e，SHIM_DB 可改），套用 stub-auth、聯機、好友、傳話遊戲的遷移。
+//   --fresh：重建資料庫（預設 warmth_party_e2e，SHIM_DB 可改），套用 stub-auth 和整套聯機遷移（含好友、傳話遊戲）。
 // 管理用（只給測試腳本）：POST /__admin/sql { sql, params }、/__admin/users { users:[{id,name,minor}] }、/__admin/stats、/__admin/reset-errs
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { readdirSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const pg = require('pg');
 const run = promisify(execFile);
@@ -24,8 +25,9 @@ async function psql(args, database) {
 if (fresh) {
   await psql(['-c', `drop database if exists ${DB} with (force)`], 'postgres');
   await psql(['-c', `create database ${DB} encoding 'UTF8' lc_collate 'C' lc_ctype 'C' template template0`], 'postgres');
-  const files = [REPO + '/tools/link-test/stub-auth.sql', ...['20270104_warmth_link', '20270109_warmth_friends', '20270116_warmth_link_party']
-    .map(s => REPO + '/supabase/migrations/' + s + '.sql')];
+  // 整套聯機遷移照編號套用（和正式環境同一個順序）
+  const chain = readdirSync(REPO + '/supabase/migrations').filter(f => /^\d+_warmth_(link|friends)(_[a-z_]+)?\.sql$/.test(f)).sort();
+  const files = [REPO + '/tools/link-test/stub-auth.sql', ...chain.map(f => REPO + '/supabase/migrations/' + f)];
   for (const f of files) await psql(['-f', f], DB);
   await psql(['-c', 'create table if not exists public.warmth_caps(user_id uuid primary key, caps jsonb not null default \'{}\')'], DB);
   console.log('fresh database', DB);

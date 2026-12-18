@@ -28,7 +28,7 @@ const chatFiles=[
   ['os/chat-forms.js','os/chat-forms.css'],
   ['os/chat-real.js','os/mood-store.js','os/state-engine.js'],
   ['os/chat-call.js','os/chat-call.css'],
-  ['os/chat-voice.js','os/chat-voice.css','os/voice-skin.js','os/voice-skin.css'],
+  ['os/chat-voice.js','os/chat-voice.css','os/voice-skin.js','os/voice-skin.css','yw-voice-out.js'],
   ['os/chat-whisper.js'],
   ['os/chat-topics.js']
 ];
@@ -48,7 +48,7 @@ const retained={
   abandoned:[notes,album],
   'album-outage':[album,world],'world-outage':[world,settings],'settings-outage':[settings,notes],
   'privacy-outage':[], 'device-outage':[notes], 'collector-outage':[],
-  'guest-outage':[], 'link-outage':[], 'agent-outage':[], 'ring-outage':[], 'taphone-outage':[], 'soul-outage':[],
+  'guest-outage':[], 'link-outage':[], 'subscription-outage':[], 'agent-outage':[], 'ring-outage':[], 'taphone-outage':[], 'soul-outage':[],
   'vault-outage':[], 'mcp-outage':[], 'ocr-outage':[],
   'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
 };
@@ -70,7 +70,7 @@ const outage={
   'world-outage':'os/context-menu.js','settings-outage':'os/skin/Settings.css',
   'privacy-outage':'os/proactive.js?v=20261217b','device-outage':'os/device-page.js',
   'collector-outage':'yw-percept-collect.js',
-  'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js',
+  'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js','subscription-outage':'yowen-supabase.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js','ocr-outage':'os/ocr.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
 const successful=['angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
@@ -115,7 +115,7 @@ function fixture(mode,crypto,source=src){
         async match(url){return items.get(url);},
         async add(){assert.fail('the offline page must be checked before writing');},
         async put(url,file){
-          if(mode==='startup-write'&&url.endsWith('/yw-voice-out.js'))throw new DOMException('full','QuotaExceededError');
+          if(['startup-write','playback-write'].includes(mode)&&url.endsWith('/yw-voice-out.js'))throw new DOMException('full','QuotaExceededError');
           if(mode==='optional-write'&&url.endsWith('/wb-3d-parts.js'))throw new DOMException('full','QuotaExceededError');
           if(mode==='full'&&url.endsWith('/os/Main.dc.html'))throw new DOMException('full','QuotaExceededError');
           items.set(url,file);
@@ -133,6 +133,22 @@ function fixture(mode,crypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
+    if(mode.startsWith('playback-')&&path==='yw-voice-out.js'){
+      requests.push({path,redirect:init?.redirect,credentials:init?.credentials});
+      assert.ok(init.signal);
+      assert.equal(init.cache,'no-cache');
+      if(mode==='playback-cut')throw new TypeError('disconnected');
+      if(mode==='playback-outage')return new Response('busy',{status:503});
+      const data=bytesOf(path);
+      if(mode==='playback-private')return resource(path,data,{'Cache-Control':'private'});
+      if(mode==='playback-partial')return resource(path,data,{'Content-Range':'bytes 0-42/1700'});
+      if(mode==='playback-old')return resource(path,Buffer.alloc(data.length));
+      if(mode==='playback-html')return resource(path,data,{'Content-Type':'text/html'});
+      if(mode==='playback-wrong-url')return resource(path+'?stale=1',data);
+      if(mode==='playback-vary')return resource(path,data,{vary:'Cookie'});
+      if(mode==='playback-redirect')return Object.defineProperty(startupFile(path),'redirected',{value:true});
+      return startupFile(path);
+    }
     if(mode.startsWith('profile-')&&['os/mcp-chat.js','os/shop-chat.js','os/snoop-chat.js'].includes(path)){
       requests.push({path,redirect:init?.redirect,credentials:init?.credentials});
       if(path==='os/mcp-chat.js'){
@@ -248,7 +264,7 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     assert.ok(REOPEN.includes(scope+'os/todo-core.js'));
     const controls=[settings,'os/Percept.html','os/Proactive.html','os/Device.html'];
     for(const asset of [...controls,'yw-living-soul.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js','yw-taphone.js','os/dream-store.js',
-      'os/link-api.js','os/link-guests.js','os/mcp-vault.js','os/mcp.js','os/ocr.js','yw-percept-collect.js','yw-device-android.js','yw-device-ios.js',
+      'yowen-supabase.js','os/link-api.js','os/link-guests.js','os/mcp-vault.js','os/mcp.js','os/ocr.js','yw-percept-collect.js','yw-device-android.js','yw-device-ios.js',
       'yw-device-iphone.js','yw-device-web.js','os/island.js','os/call-pill.js']){
       assert.ok(REOPEN.includes(scope+asset),asset);
       assert.ok(WARM_LIST.includes(scope+asset),asset);
@@ -261,7 +277,7 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     }
     for(const rel of ALBUM_BUNDLE)assert.ok(!WARM_LIST.includes(scope+rel),'album stays on demand');
     for(const bundle of APP_REOPEN.filter(b=>[angel,connect,identity].includes(b[0]))){
-      for(const path of bundle)assert.ok(!WARM_LIST.includes(scope+path),'no background preload for '+path);
+      for(const path of bundle)assert.equal(WARM_LIST.includes(scope+path),path==='yw-voice-out.js','only shared playback may warm '+path);
     }
     for(const entry of [phone,clock,dream])assert.ok(!WARM_LIST.includes(scope+entry),'no background preload for '+entry);
     assert.ok(REOPEN.includes(scope+'os/home-library.js'));
@@ -459,7 +475,55 @@ if(stamp!==version){
   await checkStartup(t,[]);
   console.warn('Startup snapshot inactive for '+version+'. The normal online warm-up applies. To update it, run node tools/check/offline-carry.mjs --write.');
   console.log('✓ old startup snapshot ignored');
-}else await testStartup();
+}else {await testStartup();await testPlayback();}
+
+// Reopening either consumer makes output part of the transaction, even
+// when the other app was never cached. On an unchanged copy no GET is due.
+async function testPlayback(){
+  const output='yw-voice-out.js',url=scope+output;
+  for(const entry of [angel,'os/chat-voice.js','both']){
+    for(const scenario of ['exact','older','missing','private-copy','other-url','vary-copy']){
+      const t=fixture('playback-fetch',webcrypto);
+      const before=t.stores.get(t.previous);
+      const pages=t.stores.get(ordinary);
+      if(entry!=='os/chat-voice.js')pages.set(scope+angel,resource(angel+'?id=local','old'));
+      if(entry!==angel)before.set(scope+'os/chat-voice.js',resource('os/chat-voice.js','old'));
+      const data=bytesOf(output);
+      const old={
+        exact:startupFile(output),older:resource(output,Buffer.alloc(data.length)),
+        'private-copy':resource(output,data,{'Cache-Control':'private'}),
+        'other-url':resource(output+'?id=local',data),'vary-copy':resource(output,data,{vary:'Cookie'})
+      }[scenario];
+      if(old)(entry===angel?pages:before).set(url,old);
+      await t.dispatch('install');
+      const file=t.stores.get(current).get(url);
+      assert.ok(file,entry+' missing output for '+scenario);
+      assert.deepEqual(Buffer.from(await file.clone().arrayBuffer()),data);
+      const hit=scenario==='exact';
+      assert.deepEqual(t.requests,hit?[]:[{path:output,credentials:'omit',redirect:'error'}]);
+      assert.equal(t.network.filter(name=>name===output).length,Number(!hit));
+      assert.ok(t.network.every(name=>!name.includes('?id=local')));
+      assert.equal(t.network.at(-1),'index.html');
+      await t.dispatch('activate');
+      assert.ok(!t.stores.has(t.previous));
+    }
+    console.log('✓ exact or fresh shared speech output before activation',entry);
+  }
+  for(const reason of ['outage','cut','old','private','partial','html','wrong-url','vary','redirect','write']){
+    const t=fixture('playback-'+reason,webcrypto);
+    const before=t.stores.get(t.previous),pages=t.stores.get(ordinary);
+    before.set(url,resource(output,'previous audio'));
+    pages.set(scope+angel,resource(angel,'old'));
+    await assert.rejects(t.dispatch('install'));
+    assert.equal(t.stores.has(current),false,'no incomplete worker '+reason);
+    assert.equal(t.stores.get(t.previous),before);
+    assert.equal(await before.get(url).clone().text(),'previous audio');
+    assert.ok(pages.has(scope+angel));
+    assert.equal(t.network.includes('index.html'),false);
+    assert.equal(t.network.filter(name=>name===output).length,1);
+    console.log('✓ incomplete speech output keeps the older release',reason);
+  }
+}
 
 async function testStartup(){
   {
@@ -468,6 +532,12 @@ async function testStartup(){
     assert.equal(STARTUP_VERSION,version,'Run offline-carry.mjs --write for the current release');
     const keys=Array.from(STARTUP_COPIES,row=>row[0]);
     const excluded=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...PUBLIC_COPIES.map(([p])=>scope+p)]);
+    // The boot program is normally optional. An existing voice chat or FM entry
+    // promotes this single shared program to a verified install dependency.
+    assert.deepEqual(keys.filter(path=>excluded.has(scope+path)),['yw-voice-out.js']);
+    assert.ok(!REOPEN.includes(scope+'yw-voice-out.js'));
+    assert.ok(APP_REOPEN.find(b=>b[0]===angel).includes('yw-voice-out.js'));
+    excluded.delete(scope+'yw-voice-out.js');
     assert.equal(new Set(keys).size,keys.length);
     assert.ok(keys.length<=120&&keys.length>0);
     assert.ok(STARTUP_COPIES.reduce((sum,[,size])=>sum+size,0)<=3*1024*1024);

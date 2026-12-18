@@ -30,6 +30,12 @@
 - 一鍵暫停、停用個別角色、限制主動互動、封鎖與切換帳號都會影響背景工作。恢復時不補算暫停期間的活動。恢復後第一個完整步長前，面板不會把暫停前的活動當作此刻狀態。這些操作不會刪除舊紀錄。
 - 本機進度、情緒和足跡放在同一個 SQLite 交易內。故障時整筆回滾，成功後才發出 `refresh` 事件。跨裝置存檔仍由原有同步程序處理，這項本機保障不代表多台裝置已達成同時寫入的一致性。
 
+## 主動聯絡與睡眠時段
+
+- 角色依使用者的作息暫停主動聯絡。若作息是 23:00 到隔天 08:00，23:00 起照常保留使用者的預約提醒與叫醒電話，直到 08:00 才恢復一般主動聯絡。
+- 在單一角色設定中關閉免打擾，這位角色可以在睡眠時段主動傳訊。若使用者另設全域安靜時段，所有角色都必須遵守。
+- 排程執行時和模型完成後都會重新確認。已進入睡眠時段時，略過當次自發的問候、節日祝福和禮物提示。一般主動訊息會重新排程。已撥出的自主來電若在處理時跨入睡眠時段，會停止響鈴。使用者主動發出的訊息仍可得到回覆。
+
 ## 重現檢查
 
 在專案根目錄用 Node 22 以上執行。瀏覽器檢查沿用 `tools/check/browser-fixture.mjs`，需可用的 Playwright 與 Chromium。它們只用本機測試帳號、合成資料、暫存 SQLite 和模擬模型。
@@ -45,6 +51,8 @@ node tools/check/life-calendar.test.mjs
 node tools/check/life-share.test.mjs
 node tools/check/schedule-gate.test.mjs
 node tools/vec-test/revoke.e2e.mjs
+node tools/proactive-test/interrupt.e2e.mjs
+node tools/proactive-test/proactive.e2e.mjs toggles
 ```
 
 [決策與面板計算](../yw-living-soul.js)　[生命檔案讀取](../os/lifefile.js)　[服務與排程](../index.app.js)　[回到開發順序](../ROADMAP.md)

@@ -1,4 +1,4 @@
-// 傳話遊戲聯機（supabase/migrations/20270116_warmth_link_party.sql）在真的 PostgreSQL 上跑一遍。
+// 傳話遊戲聯機（supabase/migrations/20270117_warmth_link_party.sql）在真的 PostgreSQL 上跑一遍。
 // 只用拋棄式的本機資料庫：不連遠端、不用真的帳號、不叫模型。
 // 用法：PGHOST=<本機 socket 目錄> node tools/link-test/party.sql.test.mjs
 import assert from 'node:assert/strict';
@@ -7,6 +7,7 @@ import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
 import {randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
+import {readdirSync} from 'node:fs';
 const run=promisify(execFile);
 const require=createRequire(import.meta.url);
 if(!process.env.PGHOST?.startsWith('/')||process.env.PGHOSTADDR||process.env.PGSERVICE){
@@ -53,9 +54,11 @@ const expire=room=>sql(`update public.warmth_link_party_rooms set deadline=now()
 
 await sql('create database '+db+" encoding 'UTF8' lc_collate 'C' lc_ctype 'C' template template0",'postgres');
 try{
+  // 整套聯機遷移照編號套用（正式環境也是這個順序），最後再套一次傳話遊戲的遷移，確認可以重複執行
   const root=new URL('../../supabase/migrations/',import.meta.url);
-  for(const file of [new URL('stub-auth.sql',import.meta.url),...['20270104_warmth_link','20270109_warmth_friends',
-    '20270116_warmth_link_party','20270116_warmth_link_party'].map(s=>new URL(s+'.sql',root))]){
+  const chain=readdirSync(root).filter(f=>/^\d+_warmth_(link|friends)(_[a-z_]+)?\.sql$/.test(f)).sort();
+  assert.ok(chain.includes('20270117_warmth_link_party.sql'),'找不到傳話遊戲的遷移');
+  for(const file of [new URL('stub-auth.sql',import.meta.url),...chain.map(f=>new URL(f,root)),new URL('20270117_warmth_link_party.sql',root)]){
     await sql('',db,fileURLToPath(file));
   }
   for(const role of ['anon','service_role','authenticated']){

@@ -151,10 +151,12 @@ node tools/check/offline-install.test.mjs
 OFFLINE_STARTUP=1 OFFLINE_AUDIT=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
 OFFLINE_STARTUP=visited OFFLINE_AUDIT=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
 OFFLINE_STARTUP=stale OFFLINE_AUDIT=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
+OFFLINE_STARTUP=voice OFFLINE_CHAT=1 node tools/check/offline-upgrade.e2e.mjs
 ```
 
 - `1` 驗證舊版已有的一般預載檔和舊版可能未下載的角色資料卡程式。對照組需使用支援本次清單中一般預載檔的版本，例如 V1.5.15。
 - `visited` 在舊版仍連線時先開啟聊天室，等待角色資料卡三個模組掛載。升級不得重新下載相同的三份程式。
+- `voice` 模擬上一版 `yw-voice-out.js` 內容不同。配合 `OFFLINE_CHAT=1` 或 `OFFLINE_ROLES=1`，檢查中斷後仍用舊版、重試只下載一次，以及離線可載入 `YWVoiceOut.speakLong`。這些檢查不發送真實語音請求。
 - `stale` 讓舊版的 `os/fx.css` 和 `os/mcp-chat.js` 內容不同，後者補抓時回傳 503。驗證離線時跳過兩份檔案，重連後內容全部相符。
 - 可與 `OFFLINE_CHAT=topics`、`OFFLINE_AUDIO=1`、`OFFLINE_DEVICE=bottle`、`OFFLINE_WORKSPACE=1` 等選項併用。曾開啟題庫時，`yw-hans.js` 仍由題庫的必要更新流程核對，選用檔案不得覆寫。
 

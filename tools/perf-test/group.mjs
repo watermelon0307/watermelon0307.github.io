@@ -5,19 +5,36 @@ export async function verifyGroup({p,ch,api,page,errs}) {
   const root='/api/conversations/perf_group';
   const names=['樺','栩','杏','澄','朔','穗'];
   const seed=await p.evaluate(({names,source})=>{
-    const {db,data}=window.YWVecMemApp;
+    const {db,data,llm,now:time}=window.YWVecMemApp;
+    const day=time(),pad=n=>String(n).padStart(2,'0');
+    const date=[day.getFullYear(),pad(day.getMonth()+1),pad(day.getDate())].join('-');
     const ids=names.map((_,i)=>'perf_actor_'+i);
     const now=Date.now()-5000;
     db.tx(()=>{
       for(const [i,name] of names.entries()){
-        db.run("INSERT INTO characters(id,name,data,created_at,updated_at) SELECT ?,?,json_set(data,'$.persona',?),?,? FROM characters WHERE id=?",
-          ids[i],name,'角色專屬標記_'+i,now,now,source);
+        db.run("INSERT INTO characters(id,name,data,created_at,updated_at) SELECT ?,?,json_set(data,'$.persona',?,'$.speech.callUser',?,'$.speech.notes',?,'$.growth.enabled',json('false'),'$.timezone',null),?,? FROM characters WHERE id=?",
+          ids[i],name,'角色專屬標記_'+i,'只叫同學_'+i,'個別說話習慣_'+i,now,now,source);
       }
+      db.run("INSERT INTO daily(date,kind,ref,data) VALUES(?,'schedule',?,?)",date,ids[1],
+        JSON.stringify([{time:'00:00',activity:'整理相片',place:'底片店',inner:'不能讀出內心話'}]));
       const settings={speakMode:'mention',muted:[ids[5]],sharedMemory:true,
         groupMemory:[{text:'共同的綠色書籤'},{id:'summary',kind:'shared',text:'窗邊的風鈴',src:'ai',pending:true,at:now},{text:'私人的藍色書籤',private:true}]};
       db.run("INSERT INTO conversations(id,type,title,members,settings,last_message_at,created_at) VALUES('perf_group','group','風向研究會',?,?,?,?)",
         JSON.stringify(ids),JSON.stringify(settings),now,now);
     });
+    const get=llm.get.bind(llm);
+    window.__groupCalls=[];
+    llm.get=(...args)=>{
+      const provider=get(...args);
+      return new Proxy(provider,{get(target,key){
+        if(key!=='stream')return Reflect.get(target,key,target);
+        return (opts,...rest)=>{
+          const kind=opts.mock?.kind;
+          if(kind==='group'||kind==='schedule')__groupCalls.push([kind,!!opts.fast]);
+          return target.stream(opts,...rest);
+        };
+      }});
+    };
     return {ids,max:data.tuning.group.maxResponders,lines:data.tuning.group.maxLines};
   },{names,source:ch.id});
   const {ids}=seed;
@@ -54,7 +71,12 @@ export async function verifyGroup({p,ch,api,page,errs}) {
   if(process.env.GROUP_BASELINE)return;
   assert.deepEqual(result.map(m=>[m.sender,m.content]),[[ids[0],'相同回答'],[ids[0],'第一輪結束']]);
   assert.ok(metrics.shared&&!metrics.private&&!metrics.exposed);
-  assert.doesNotMatch(prompt,/窗邊的風鈴/);
+  const firstModel=await p.evaluate(()=>({calls:__groupCalls,days:YWVecMemApp.db.get("SELECT count(*) AS n FROM daily WHERE kind='schedule' AND ref='perf_actor_0'").n}));
+  console.log(JSON.stringify({firstModel}));
+  assert.deepEqual(firstModel,{calls:[['group',true]],days:0},'日程缺失直接開始群聊，不呼叫行程模型或寫入新資料');
+  assert.match(prompt,/個別說話習慣_0/);
+  assert.match(prompt,/只叫同學_0/);
+  assert.doesNotMatch(prompt,/窗邊的風鈴|整理相片|不能讀出內心話/);
   assert.equal((await send('@樺 單獨回答','one')).id,first.id);
   assert.equal(await count(),1);
   const idle=async()=>p.waitForFunction(async()=>{
@@ -72,7 +94,13 @@ export async function verifyGroup({p,ch,api,page,errs}) {
   await room.waitForSelector('#gdraft');
   await room.click('.g-title[data-g=info]');
   await room.click('[data-g=mem]');
-  await room.click('#gsheet [data-sx="accept-memory"][data-id=summary]');
+  // The sheet is inserted before its entrance transition starts. Wait for
+  // the real, fully open dialog before aiming a pointer at the accept button.
+  await room.waitForFunction(()=>{
+    const card=document.querySelector('#gsheet.in .g-scard');
+    return card&&getComputedStyle(card).transform==='none';
+  });
+  await room.click('#gsheet.in [data-sx="accept-memory"][data-id=summary]');
   await room.waitForFunction(()=>GR.S.conv.settings.groupMemory.some(m=>m.id==='summary'&&m.confirmed&&!m.pending));
   await room.click('#gsheet .g-shead button[data-sx=close]');
   await room.click('[data-g=i-ai]');
@@ -91,6 +119,9 @@ export async function verifyGroup({p,ch,api,page,errs}) {
   await room.locator('#gdraft').fill('我的草稿，保留輸入位置');
   await room.evaluate(()=>{window.__firstRow=document.querySelector('.g-msg');});
   await assigned(1,0);await assigned(2,1);
+  assert.match(await requestText(2),/整理相片（底片店）/);
+  assert.doesNotMatch(await requestText(2),/不能讀出內心話|只叫同學_0|個別說話習慣_0/);
+  assert.doesNotMatch(await requestText(1),/底片店|只叫同學_1|個別說話習慣_1/);
   await emit(2,'【樺】冒名不通過\n【栩】第二位先完成');
   await stream(4);await assigned(3,2);
   await waitAnswer('第二位先完成');
@@ -108,6 +139,7 @@ export async function verifyGroup({p,ch,api,page,errs}) {
   assert.ok(await room.evaluate(()=>__firstRow===document.querySelector('.g-msg')&&document.activeElement.id==='gdraft'));
   assert.equal((await send('@所有人 依照圖例','five',{quoteId:result[0].id})).id,q.id);
   assert.equal(await count(),6);
+  assert.deepEqual(await p.evaluate(()=>__groupCalls),Array.from({length:6},()=>['group',true]));
   console.log('✓ 五人限兩路並行，各自的角色設定、引用、逐人顯示、草稿及既有對話節點');
   await settings({speakerOrder:'chain'});
   await send('@杏 @樺 依序回應','chain');
@@ -173,6 +205,21 @@ export async function verifyGroup({p,ch,api,page,errs}) {
   await idle();
   assert.ok(!(await all()).some(m=>m.content==='記憶已停用的舊回覆'));
   console.log('✓ 群組記憶停用後舊請求無法寫回');
+  const n0=await count();
+  await send('@樺 調整角色關係','relationship');
+  await stream(n0+1);
+  await p.evaluate(id=>YWVecMemApp.db.run("UPDATE characters SET data=json_set(data,'$.relation','新關係','$.speech.callUser','新稱呼') WHERE id=?",id),ids[0]);
+  await emit(n0,'【樺】不應沿用舊稱呼');
+  await idle();
+  assert.ok(!(await all()).some(m=>m.content==='不應沿用舊稱呼'));
+  await send('@樺 麻煩再回覆','updated');
+  await stream(n0+2);
+  const fresh=await requestText(n0+1);
+  assert.ok(fresh.includes('新稱呼')&&fresh.includes('新關係')&&!fresh.includes('只叫同學_0'));
+  await emit(n0+1,'【樺】我看到更新了');
+  await idle();
+  assert.ok((await all()).some(m=>m.content==='我看到更新了'));
+  console.log('✓ 角色關係或稱呼更改後丟棄舊草稿，下一句帶入新的設定');
   await verifyActivity({p,api,room,stream,emit,idle,all,requestText,count});
   assert.deepEqual(errs,[]);
 }

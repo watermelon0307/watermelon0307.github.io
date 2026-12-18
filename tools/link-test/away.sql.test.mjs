@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-/* 聯機好友 · 主人不在時角色也能說話（20270113_warmth_link_away.sql）的資料庫測試（真的 PostgreSQL）
+/* 聯機好友 · 主人不在時角色也能說話（20270113 至 20270116）的資料庫測試（真的 PostgreSQL）
    用法：PGHOST=/var/run/postgresql node tools/link-test/away.sql.test.mjs
    需要能用 psql 建資料庫與角色。沒有 PostgreSQL 可以連的時候直接結束（代碼 2），不會假裝測過。
-   做的事：建一個用完就刪的資料庫 → stub-auth.sql＋20270104＋20270109＋20270113（最後這份套兩次，要能重複執行）→
+   做的事：建一個用完就刪的資料庫 → stub-auth.sql＋20270104＋20270109＋20270113～20270116（驗證重複執行）→
    小夏（帶「阿澈」）、阿原（帶「小雪」）、小魚三個人一個群，再加小夏和阿原的私聊。
    檢查：角色卡只有後端讀得到（成員、主人自己都拿不回人設）；主人在的時候不代說；只能為自己說的話請別人的角色接；
    有叫到才接（名字、引用；「每句都回」只在一對一）；連著 4 句就停；同一角色一次只寫一句；先被叫到的角色先說；
@@ -61,6 +61,17 @@ try {
   ok(psql(['-d', DB, '-f', STUB]).status === 0, '放進最小的 Supabase 環境');
   for (const f of MIGS) { const r = psql(['-d', DB, '-f', f]); ok(r.status === 0, '套用 ' + f.split('/').pop(), r.stderr); }
   const again = psql(['-d', DB, '-f', MIGS[2]]); ok(again.status === 0, '再套一次 20270113（可以重複執行）', again.stderr);
+  const turn = psql(['-d',DB,'-f',resolve(ROOT, 'supabase/migrations/20270114_warmth_link_turn.sql')]);
+  ok(turn.status === 0,'套用 20270114 發言核對',turn.stderr);
+  const guard = resolve(ROOT, 'supabase/migrations/20270115_warmth_link_away_guard.sql');
+  for (const label of ['套用', '再次套用']) {
+    const change = psql(['-d', DB, '-f', guard]);
+    ok(change.status === 0, label + ' 20270115 代答檢查', change.stderr);
+  }
+  for (const role of ['anon', 'authenticated', 'service_role']) {
+    eq(su("select has_function_privilege('" + role + "', 'public.warmth_link__away_snapshot(uuid,bigint,bigint,bigint)', 'EXECUTE')"), 'f', role + ' 不能直接查詢摘要');
+    eq(su("select has_function_privilege('" + role + "', 'public.warmth_link__away_run(uuid,bigint)', 'EXECUTE')"), 'f', role + ' 不能直接查詢發言數');
+  }
   // 未成年保護用的表（正式環境由計費模組建立）：小魚是未成年帳號
   su("create table public.warmth_caps(user_id uuid primary key, caps jsonb not null default '{}'); insert into auth.users(id, email) values " +
     Object.values(U).map((u) => "('" + u + "', '" + u.slice(-2) + "@secret.example')").join(',') + "; insert into public.warmth_caps values ('" + U.c + "', '{\"minor\": true}');");
@@ -103,6 +114,19 @@ try {
   console.log('\n代說：佔住、貼出去');
   const t1 = say('b', G, '阿澈，今天有流星雨嗎？');
   let c1 = claim(G, P.a.id, t1.id, U.b);
+  // 舊資料和進行中的草稿。升級後仍應能貼出同一則，不會預設分享。
+  const state = () => su(`select md5(jsonb_build_array(
+    (select jsonb_agg(to_jsonb(x) - 'group_role' - 'role_epoch' order by x.room_id,x.owner_id) from public.warmth_friend_cards x),
+    (select jsonb_agg(to_jsonb(x) order by x.id) from public.warmth_link_messages x),
+    (select jsonb_agg(to_jsonb(x) order by x.user_id,x.room_id) from public.warmth_link_members x)
+  )::text)`);
+  const previous=state();
+  for (const label of ['套用','再次套用']) {
+    const change=psql(['-d',DB,'-f',resolve(ROOT,'supabase/migrations/20270116_warmth_link_circle.sql')]);
+    ok(change.status===0,label+' 20270116 群內關係',change.stderr);
+  }
+  eq(state(),previous,'保留成員、歷史、角色卡與進行中的草稿');
+  eq(su('select count(*) from public.warmth_friend_cards where group_role is not null or role_epoch is not null'),'0','既有卡片沒有預設分享群內補充');
   ok(c1.token && c1.persona === PERSONA && c1.name === '阿澈' && c1.owner_name === '小夏' && c1.epoch && c1.seen === t1.id && c1.minor === true && c1.kind === 'group',
     '阿原叫到阿澈 → 後端佔住，拿到人設、主人暱稱、授權版本、在場有未成年人', c1);
   ok(Array.isArray(c1.lines) && c1.lines.some((l) => l.id === t1.id && l.who === '阿原' && !l.bot) && JSON.stringify(c1.guests) === '["小雪"]', '對話記錄有這一句；別人帶來的角色有小雪', [c1.lines, c1.guests]);
@@ -123,6 +147,9 @@ try {
   eq(rpc(U.a, 'guest_alive', { p_rooms: [G] }), { n: 1, ok: true }, '小夏的裝置報「我在」');
   const t2 = say('b', G, '阿澈你在嗎');
   eq(claim(G, P.a.id, t2.id, U.b), { skip: 'later', again: 20000 }, '主人在：不代說（20 秒後可以再問）');
+  su("update public.warmth_friend_cards set alive_at = now() - interval '55 seconds'");
+  const almost = claim(G, P.a.id, t2.id, U.b);
+  ok(almost.skip === 'later' && almost.again > 0 && almost.again <= 5200, '接近逾時只等剩下的秒數，不提早代答');
   su("update public.warmth_friend_cards set alive_at = now() - interval '61 seconds'");
   ok(claim(G, P.a.id, t2.id, U.b).token, '超過 60 秒沒報：可以代說');
   su("update public.warmth_friend_cards set busy_token = null, busy_until = null");
@@ -201,6 +228,68 @@ try {
   eq(post(G, P.a.id, ct, '再見～', h3.id), { skip: 'consent' }, '有人撤回同意：不貼');
   eq(claim(G, P.a.id, h3.id, U.c).skip, 'consent', '撤回之後也不能再佔');
   consent(G, ['a', 'b', 'c']);
+
+  console.log('\n代答中途的改動與角色交接');
+  const whereA = " where room_id = " + q(G) + " and owner_id = " + q(P.a.id);
+  const released = () => su("select busy_token is null and busy_until is null and busy_snapshot is null from public.warmth_friend_cards" + whereA) === 't';
+  const ask = () => {
+    cool();
+    const question = say('c', G, '阿澈，今晚讀什麼？');
+    const draft = claim(G, P.a.id, question.id, U.c);
+    if (!draft.token) throw Error('未取得代答權 ' + JSON.stringify(draft));
+    return { id: question.id, draft, send: () => post(G, P.a.id, draft, '一起讀星圖。', question.id) };
+  };
+  const cancel = (name, change, reason) => {
+    const request = ask();
+    const result = change(request);
+    if (result?.err) throw Error(name + ' 的前置操作失敗 ' + result.err);
+    const before = su("select count(*) from public.warmth_link_messages where room_id=" + q(G));
+    eq(request.send(), { skip: reason }, name + '，取消草稿');
+    ok(released() && before === su("select count(*) from public.warmth_link_messages where room_id=" + q(G)), name + '後沒有新訊息，角色能接下一句');
+  };
+  cancel('送出前撤回點名', ({ id }) => rpc(U.c, 'recall', { p_id: id }), 'stale');
+  cancel('點名編輯後仍含角色名', ({ id }) => rpc(U.c, 'manage', { p_id: id, p_action: 'edit', p_body: '阿澈，改問明天的事。' }), 'stale');
+  cancel('任一成員清除記錄', () => rpc(U.b, 'clear', { p_room: G }), 'stale');
+  cancel('主人回到前景', () => rpc(U.a, 'guest_alive', { p_rooms: [G] }), 'online');
+  rpc(U.a, 'guest_alive', { p_rooms: [G], p_off: true });
+  cancel('主人改寫人設', () => rpc(U.a, 'guest_card', { p_room: G, p_key: 'gA', p_persona: '改成說話很慢的圖書館員。' }), 'lost');
+  cancel('舊版草稿沒有摘要', () => su('update public.warmth_friend_cards set busy_snapshot = null' + whereA), 'stale');
+  cancel('代答超過期限', () => su('update public.warmth_friend_cards set busy_until = now()' + whereA), 'expired');
+  const pending = ask();
+  su('update public.warmth_link_guests set last_at = now()' + whereA);
+  ok(pending.send().wait >= 200, '剛講完話，先等發言間隔');
+  rpc(U.c, 'recall', { p_id: pending.id });
+  eq(pending.send(), { skip: 'stale' }, '等待期間已撤回，第二次貼也要重新檢查');
+  const other = say('b', G, '這是今晚原本的介紹。');
+  const context = ask();
+  ok(context.draft.lines.some(x => x.id === other.id), '另一人的文字確實進了這一輪');
+  eq(rpc(U.b, 'manage', { p_id: other.id, p_action: 'edit', p_body: '更正今晚的介紹。' }).id, other.id, '修改模型已讀的另一行');
+  eq(context.send(), { skip: 'stale' }, '其他已讀內容有變動，丟棄原稿');
+  const original = ask();
+  const identical = rpc(U.a, 'guest_card', { p_room: G, p_key: 'gA', p_persona: '改成說話很慢的圖書館員。' });
+  ok(identical.away && original.draft.persona === '改成說話很慢的圖書館員。', '相同人設重送成功');
+  const latest = say('b', G, '我先找找封面。');
+  ok(latest.id > original.draft.seen, '別人補充新話，保留原問題');
+  ok(original.send().msg?.body === '一起讀星圖。' && released(), '相同設定和新插話不會擋住原本的回覆');
+  const local = ask();
+  const response = rpc(U.a, 'send', { p_room: G, p_kind: 'bot', p_body: '改讀散文吧。', p_meta: { epoch: local.draft.epoch } });
+  ok(response.id > local.id && local.send().skip === 'answered', '主人已自行回覆，代答作廢');
+  eq(claim(G, P.a.id, local.id, U.c), { skip: 'answered' }, '主人裝置已回覆，稍後重試也不再請模型生成');
+  const last = ask();
+  for (let i = 0; i < 4; i++) {
+    su("update public.warmth_link_guests set last_at = null");
+    const line = rpc(U.b, 'send', { p_room: G, p_kind: 'bot', p_body: '我找到第' + (i + 1) + '本了。', p_meta: { epoch: last.draft.epoch } });
+    if (!(line.id > last.id)) throw Error('無法準備連續發言 ' + line.err);
+  }
+  eq(last.send(), { skip: 'run' }, '多人同時生成，送出時已連續四句就等真人');
+  eq(claim(G, P.a.id, last.id, U.c), { skip: 'run' }, '重試同一則真人點名也不會連講第五句');
+  const retry = ask();
+  eq(svc('release', { p_room: G, p_owner: P.a.id, p_token: retry.draft.token }), { ok: true }, '主動放開代答');
+  ok(released(), '主動放開也清空摘要');
+  const next = claim(G, P.a.id, retry.id, U.c);
+  ok(next.token && next.token !== retry.draft.token, '重試有獨立權杖');
+  eq(retry.send(), { skip: 'lost' }, '過期權杖不能發布');
+  ok(post(G, P.a.id, next, '這一則有效。', retry.id).msg && released(), '舊權杖不會取消下一次代答');
 
   console.log('\n關掉、換角色、請角色離開');
   eq(rpc(U.a, 'guest_card', { p_room: G, p_key: 'gA', p_persona: '' }), { away: false }, '小夏關掉「我不在時也能聊」');

@@ -45,7 +45,8 @@ jobs:
   check:
     name: 每一頁打開一次
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # 記憶、語音、角色與全站頁面驗收依序執行，為完整測試保留時間。
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -81,6 +82,8 @@ jobs:
           node tools/check/recall-scope.test.mjs
           node tools/check/group-memory.test.mjs
           node tools/check/group-turns.test.mjs
+          node tools/link-test/inbox-session.test.mjs
+          for test in tools/link-test/guest-*.test.mjs; do node "$test"; done
           node tools/chat-more-test/recall.test.mjs
           node tools/relay-test/parallel-chat.test.mjs
           node tools/relay-test/paid-route.test.mjs
@@ -179,6 +182,8 @@ jobs:
           node tools/perf-test/album-index.e2e.mjs
           ALBUM_LINK=1 node tools/perf-test/album-privacy.e2e.mjs
           PERF_ONLY=stream PERF_CPU=1 node tools/perf-test/perf.mjs
+          PERF_ONLY=group node tools/perf-test/perf.mjs
+          node tools/link-test/guest-reply.e2e.mjs
           PERF_ONLY=angel node tools/perf-test/perf.mjs
           node tools/perf-test/angel-live.e2e.mjs
           node tools/perf-test/angel-fm.e2e.mjs
@@ -218,7 +223,9 @@ jobs:
       - name: 語音效果、唱歌、音樂與一起聽（不放冒名台詞、每句標 AI 生成、沒設定 AI 照實說）
         run: node tools/voice-music-test/voice-music.e2e.mjs
       - name: 誰可以主動找你：背景排程數 AI 請求、雲端存檔還原、一鍵暫停所有自主活動與恢復（手機與 iPad）、建角的自主行為開關真的接到後端
-        run: node tools/proactive-test/proactive.e2e.mjs
+        run: |
+          node tools/proactive-test/interrupt.e2e.mjs
+          node tools/proactive-test/proactive.e2e.mjs
       - name: 角色設定：三個入口、改了真的生效、還原、刪除、建角與角色設定的「TA 自己會做的事」與免打擾、多維人格與平常的情緒存成數字（手機與 iPad）
         run: node tools/char-test/settings.e2e.mjs
       - name: 角色生命檔案：建立與設定的人生時間軸、只讀的生命檔案、重置關係（手機與 iPad）
@@ -246,6 +253,12 @@ jobs:
         run: node tools/vec-test/vecmem.e2e.mjs
       - name: 私聊語音串流與完整音檔快取
         run: node tools/voice-skin-test/stream.e2e.mjs
+      - name: 小小田園：規則引擎、美術、瀏覽器實玩（種田、釣魚、存檔、AI 居民）、在外殼裡開啟
+        run: |
+          node tools/farm-test/sim.test.js
+          if [ -f tools/farm-test/art.test.js ]; then node tools/farm-test/art.test.js; fi
+          node tools/farm-test/farm.e2e.mjs
+          node tools/farm-test/shell.e2e.mjs
       - name: 主程式沒有又被塞回 index.html、網頁版本（yw-build）跟 sw.js 一致
         run: node tools/app-bundle/split.mjs --check
       - name: 檢查（簡體／繁體 × 六種色調 × 三種尺寸）

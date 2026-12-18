@@ -316,7 +316,8 @@
     try {
       var r = inst.loadLay();
       inst.setState({ L: r.L, F: r.F, lib: r.lib, fseq: r.fseq, wl: r.wl });
-      inst.saveLay(r.L, r.F, r.lib, r.fseq);
+      // Opening a restored layout must not count as a local edit. loadLay
+      // normalizes it for display. Explicit desktop changes still call saveLay.
     } catch (e) { console.warn('[WOS] home merge', e); }
   });
 

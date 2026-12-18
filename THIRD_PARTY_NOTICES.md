@@ -118,6 +118,7 @@ SOFTWARE.
 
 ## Live2D（形象頁、Live2D 引擎 `os/l2d.js`）
 
+- **Phaser 3.90.0**（`vendor/phaser/phaser.min.js`，小小田園 `os/Farm.html` 使用）：MIT，Copyright © 2024 Richard Davey, Phaser Studio Inc.。來源：npm `phaser@3.90.0` 的 `dist/phaser.min.js`，沒有修改。授權全文在 `vendor/phaser/LICENSE.md`。
 - **PixiJS 6.5.10**（`vendor/pixi/pixi.min.js`）：MIT，Copyright © 2013–2017 Mathew Groves, Chad Engler。授權全文在 `vendor/pixi/LICENSE`。
 - **pixi-live2d-display 0.4.0**（`vendor/pixi-live2d-display/cubism4.patched.min.js`）：MIT，Copyright © 2020 Guan；套上 moeru-ai/airi 的乘色／屏幕色修補
   （MIT，Copyright © 2024-PRESENT Neko Ayaka）。這個檔案裡編進了 **Live2D Cubism Web Framework**，它的授權是 **Live2D Open Software License**

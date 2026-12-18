@@ -1,6 +1,6 @@
 /* 傳話遊戲・和朋友聯機（os/dp-online.js）
  * 用 WARMTH 雲端帳號開房間、用房間碼加入，和真人朋友一起玩傳話與你畫我猜（AI 角色可以一起坐）。
- * 規則、計時、判答、計分都在伺服器（supabase/migrations/20270116_warmth_link_party.sql 的 warmth_link_party_*）。
+ * 規則、計時、判答、計分都在伺服器（supabase/migrations/20270117_warmth_link_party.sql 的 warmth_link_party_*）。
  * 這裡大約每秒問一次房間的狀態（Realtime 有通知就馬上問），翻成回合畫面認得的「司機」：
  * DP.SCREENS.chain、guess、album 是本機和聯機共用的同一套畫面（dp-chain.js、dp-guess.js、dp-album.js 開頭有司機的介面）。
  * 拿不到不該看的東西：傳話只拿得到自己這一頁的上一頁；你畫我猜時，猜的人拿不到答案和候選詞，只拿得到提示格子。

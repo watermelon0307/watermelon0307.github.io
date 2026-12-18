@@ -62,7 +62,11 @@ export async function guest({local=false,role='mine',others=null}={}){
     async local(){return response({text:'好',seen:11,epoch:1});},
     async refresh(){return {messages:ctx.history};},
     async card(){return response({persona:'讀者設定',ready:true});},
-    config(data={}){win.localStorage.setItem('warmth.link.guest.member-A',JSON.stringify({books:{key:role,charId:'reader',away:true,every:false,...data}}));},
+    config(data={}){
+      const {groupRole,...settings}=data,books={key:role,charId:'reader',away:true,every:false,...settings};
+      win.localStorage.setItem('warmth.link.guest.member-A',JSON.stringify({books}));
+      if(groupRole)win.WarmthGuests.localProfile('member-A','books',books,groupRole);
+    },
     async switchTo(user){
       ctx.user=user;
       doc.dispatchEvent(new Event(user?'yowen:authenticated':'yowen:logout'));

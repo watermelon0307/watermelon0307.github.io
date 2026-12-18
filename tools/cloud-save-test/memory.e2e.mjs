@@ -110,11 +110,53 @@ async function prompt(p){
     return checks.length>0 && checks.every(Boolean);
   },dates);
 }
+// A pre-Workspace home can legitimately be missing new apps. Present them
+// without rewriting the restored cloud snapshot while the user is reading.
+const layoutKey='warmth.home.layout';
+const layout=p=>p.evaluate(key=>localStorage.getItem(key),layoutKey);
+async function home(p){
+  const frame=p.frames().find(f=>new URL(f.url()).pathname.endsWith('/os/Home.dc.html'));
+  assert.ok(frame,'home frame');
+  await frame.waitForFunction(()=>window.WOS?.instance()?.state?.L?.pages);
+  return frame;
+}
+async function originalLayout(p,legacy){
+  const frame=await home(p);
+  const view=await frame.evaluate(()=>{
+    const {L,F,lib,fseq}=WOS.instance().state;
+    return {v:1,L,F,lib,fseq};
+  });
+  assert.equal(view.L.pages.flat().filter(id=>id==='workspace').length,1);
+  if(!legacy)return null;
+  view.L.dock.reverse();
+  view.L.pages=view.L.pages.map(row=>row.filter(id=>!['workspace','notes','diary','weather'].includes(id)));
+  view.L.pages[1].unshift('f1');
+  view.F.f1={n:'紀錄',apps:['diary','notes']};
+  view.fseq=1;
+  view.lib.push('weather');
+  const raw=JSON.stringify(view);
+  await p.evaluate(([key,value])=>localStorage.setItem(key,value),[layoutKey,raw]);
+  return raw;
+}
+async function checkLayout(p,raw){
+  const frame=await home(p);
+  const view=await frame.evaluate(()=>{
+    const {L,F,lib,fseq}=WOS.instance().state;
+    return {v:1,L,F,lib,fseq};
+  });
+  assert.equal(view.L.pages.flat().filter(id=>id==='workspace').length,1);
+  assert.equal(await layout(p),raw,'rendering the desktop must not create an edit');
+  if(raw){
+    view.L.pages=view.L.pages.map(row=>row.filter(id=>id!=='workspace'));
+    assert.deepEqual(view,JSON.parse(raw));
+  }
+}
 async function scenario(divergent){
   const server=cloud(),started=Date.now();
   const a=await open(server,'A'),b=await open(server,'B');
   try {
     await seed(a.page);
+    const original=await originalLayout(a.page,!divergent);
     assert.equal(await sync(a.page),'idle');
     assert.equal(server.meta.rev,1);
     const earlier=structuredClone(server.meta);
@@ -128,6 +170,7 @@ async function scenario(divergent){
     assert.deepEqual(initial.active,[dates.sat]);
     assert.equal(initial.rev,1);
     assert.equal(initial.shared,null);
+    await checkLayout(b.page,original);
     b.link.offline=true;
     if(divergent)assert.equal(await edit(b.page,dates.mon),200);
     assert.equal(await sync(b.page),'error');
@@ -174,6 +217,16 @@ async function scenario(divergent){
     }
     assert.equal(server.commits,2);
     assert.equal(server.checked,1);
+    await checkLayout(b.page,original);
+    if(!divergent){
+      const frame=await home(b.page);
+      await frame.evaluate(()=>WOS.instance().removeApp('workspace'));
+      const saved=JSON.parse(await layout(b.page));
+      assert.deepEqual(saved.lib,['weather','workspace']);
+      assert.deepEqual(saved.F,JSON.parse(original).F);
+      assert.ok(!saved.L.pages.flat().includes('workspace'));
+      console.log('✓ 舊排版只讀補上工作空間，保留 Dock、資料夾與收起的 App，實際操作才存檔');
+    }
     report.scenarios.push({divergent,action,stale,commits:server.commits,retries:1,rev:server.meta.rev,elapsedMs:Date.now()-started});
     if(divergent&&process.env.STUDY_LEDGER==='1'){
       const {verifyStudyLedger}=await import('./study-ledger.mjs');

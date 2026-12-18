@@ -198,7 +198,7 @@
     if (!bound && owner) bind(owner);
     const revision = generation;
     const current = () => !stopped && revision === generation && !!owner && owner === bound && owner === account();
-    const call = topic => { if (current()) cb(topic); };
+    const call = (topic, stage) => { if (current()) cb(topic, false, stage); };
     const stop = track(() => {
       stopped = true;
       window.removeEventListener('pagehide',stop);
@@ -212,7 +212,7 @@
       off = fn;
       if (!fn) call('fallback');
     }).catch(() => call('fallback'));
-    function sync() { call('sync'); }
+    function sync() { if (current()) cb('sync', true); }
     window.addEventListener('online',sync);
     window.addEventListener('pagehide',stop);
     return stop;
@@ -242,17 +242,34 @@
   function watchRoom(room, opt) {
     opt = opt || {};
     var after = opt.after || 0, rev = opt.rev || 0, seen = -1, delivered = -1, cleared = opt.cleared||0, stopped = false, timer = 0, busy = false, last = Date.now(), fails = 0;
-    let again = false, live = false;
-    const off = listen(topic => {
-      if (topic === 'fallback') { live = false; return; }
-      live = true;
+    let again = false, live = false, joinChecks = 0, due = Infinity;
+    const off = listen((topic, networkOnly, stage) => {
+      if (topic === 'fallback') {
+        if (!live && !joinChecks) return;
+        joinChecks = 0;
+        live = false;   // 接手已排到 16 秒後的保底檢查，立即回到輪詢。
+      } else if (networkOnly || stage === 'joining') {
+        // 連上網路或加入頻道時，資料庫通知可能尚未啟用。
+        live = false;
+        joinChecks = stage === 'joining' ? 2 : 0;
+      } else {
+        live = true;
+        joinChecks = 0;
+      }
       if (topic === 'typing') { if (!hidden()) opt.onTyping?.(); return; }
       if (topic === 'activity') return;
-      if (busy) again = true; else plan(55);
+      if (busy) again = true; else plan(40,true);
     });
-    function plan(ms) { clearTimeout(timer); if (!stopped) timer = setTimeout(tick, ms); }
+    function plan(ms, earlier) {
+      const at = Date.now() + ms;
+      if (stopped || (earlier && due <= at)) return;
+      clearTimeout(timer);
+      due = at;
+      timer = setTimeout(tick, ms);
+    }
     function next() { return fails ? Math.min(30000, FAST * Math.pow(2, fails)) : (Date.now() - last > IDLE_MS ? SLOW : FAST); }
     function tick() {
+      due = Infinity;
       if (stopped) return;
       if (hidden() || busy) { plan(FAST); return; }
       busy = true;
@@ -270,7 +287,11 @@
           }
           acknowledge(L.filter(m=>m.sender!==ME?.id && !m.recalled && m.kind!=='system').map(m=>m.id));
         } catch (x) { try { console.warn('[link] 處理新訊息時出錯', x && x.message); } catch (y) { /* 略過 */ } }
-        plan(r.more || again ? 60 : live ? 16000 : next());
+        // 前兩次短檢查分別接住新話與快速回覆。舊服務若沒有就緒通知，
+        // 維持正常輪詢直到收到真正的更新，避免長時間密集查詢。
+        if (r.more || again) plan(40);
+        else if (joinChecks) { plan(joinChecks === 2 ? 300 : 520); joinChecks--; }
+        else plan(live ? 16000 : next());
         again = false;
       }, function (e) {
         busy = false;
@@ -293,7 +314,7 @@
     return {
       stop,
       poke: function () { last = Date.now(); },                       // 使用者有動作：回到 3 秒一次
-      now: function () { last = Date.now(); if (!busy) { clearTimeout(timer); tick(); } },   // 馬上問一次（剛送出訊息之後）
+      now: function () { last = Date.now(); if (busy) again = true; else { clearTimeout(timer); tick(); } },   // 馬上問一次（剛送出訊息之後）
       bump: function (id) { if (id > after) after = id; },            // 自己送出的那一則不用再拿
       after: function () { return after; }
     };
@@ -408,6 +429,10 @@
     guestSet: A('guest_set', function (id, name, avatar, key) { return { p_room: id, p_name: name, p_avatar: avatar || null, p_key: key || '' }; }),
     guestRemove: A('guest_remove', function (id, owner) { return { p_room: id, p_owner: owner || null }; }),
     // 訊息
+    sendChecked: A('send_checked', function (id, key, body, epoch, origin, trigger, seen, clientId, stamp) {
+      return { p_room: id, p_key: key, p_body: body, p_epoch: epoch, p_origin: origin,
+        p_trigger: trigger, p_seen: seen, p_client_id: clientId, p_stamp: stamp };
+    }),
     sendTurn: A('send_turn', function (id, key, body, epoch, origin, trigger, seen, clientId) {
       return { p_room: id, p_key: key, p_body: body, p_epoch: epoch, p_origin: origin,
         p_trigger: trigger, p_seen: seen, p_client_id: clientId };
