@@ -1,0 +1,882 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f8f6f1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vim9sDphSfCVrGu4urY3i7jVk78MZPU/IGf7qsJVPUI='; worker-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta name="warmth-universe" content="1">
+<title>餘溫・全平台驗收簿｜41 項開發驗收與 2027 藍圖</title>
+<style>*{box-sizing:border-box}
+:root{--paper:#f8f6f1;--card:#fffefa;--ink:#252b40;--dim:#656878;--teal:#246763;--line:#dbdad5;--accent:#ad4737;--tint:#f9e6da;--cool:#e1f1eb;--night:#263449;--round:18px;--gap:clamp(1rem,3.4vw,2.1rem);--sans:system-ui,"PingFang TC","Noto Sans CJK TC",sans-serif;--serif:Georgia,"Noto Serif CJK TC","Songti TC",serif}
+@media(prefers-color-scheme:dark){:root{--paper:#181f2c;--card:#202a39;--ink:#fff7eb;--dim:#b8c3cf;--teal:#94ddd1;--line:#404b5b;--accent:#ffa78f;--tint:#4e302e;--cool:#244842;--night:#2e4058}}
+[hidden]{display:none!important}
+body{margin:0 auto;max-width:1090px;padding:0 var(--gap) env(safe-area-inset-bottom);font:16px/1.72 var(--sans);color:var(--ink);background:var(--paper);-webkit-text-size-adjust:100%}
+a{color:var(--teal);text-underline-offset:.27em;font-weight:600}
+a:hover{text-decoration-thickness:2px}
+:focus-visible,.check:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+h1,h2,h3,p,ul,ol{margin:0}
+h1,h2,h3{line-height:1.35;text-wrap:balance}
+h1,h2{font-family:var(--serif)}
+h1{font-size:clamp(2.12rem,6vw,4.65rem);letter-spacing:.02em;margin:.14em 0 .25em}
+h2{font-size:clamp(1.55rem,3.6vw,2.3rem);letter-spacing:.02em}
+h3{font-size:1.07rem}
+small{font-size:.74rem;letter-spacing:.12em;color:var(--accent);font-weight:750;line-height:1.7;display:block;margin-bottom:.29rem}
+input,select,button,textarea{font:inherit;color:inherit;min-width:0}
+button,select,input[type=search],textarea{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:.54rem .88rem;min-height:44px}
+button,label,select,input[type=checkbox]{cursor:pointer;touch-action:manipulation}
+button{font-weight:620;line-height:1.42}
+button:hover,button:active{border-color:var(--teal)}
+button:active{background:var(--cool)}
+input[type=checkbox]{width:22px;height:22px;min-width:22px;accent-color:var(--teal);margin:.72rem .7rem .5rem 0}
+button.primary{color:var(--paper);background:var(--teal);border-color:var(--teal)}
+button.flat{border-color:transparent;text-decoration:underline;text-underline-offset:4px;background:transparent;font-weight:550;color:var(--teal)}
+.danger,button.danger{color:var(--accent)}
+.skip{position:absolute;top:-6rem}
+.skip:focus{top:0;background:var(--card);padding:.8rem;z-index:1}
+.mast,.heading,.hero,.score,.line,.state,.section-actions,.filters,.short,.engines li,.modules li{display:flex;align-items:center;justify-content:space-between}
+.mast{padding:1.3rem 0;border-bottom:1px solid var(--line);letter-spacing:.07em;font-size:.77rem;font-weight:650;color:var(--dim)}
+.wordmark{display:flex;align-items:center;gap:.5rem;font:bold 1.22rem var(--serif);letter-spacing:.07em;color:var(--ink)}
+.wordmark span{font:750 .79rem var(--sans);letter-spacing:.16em}
+.wordmark i{width:22px;height:22px;display:inline-block;border-radius:50%;background:linear-gradient(146deg,#ffcb7d,#fb785d 80%);position:relative}
+.wordmark i:after{content:"";position:absolute;inset:42% -22% 20%;transform:rotate(-20deg);border-radius:100%;border-bottom:1.5px solid var(--ink)}
+.hero{padding:clamp(1.45rem,4.5vw,3rem) 0;gap:3%}
+.hero>div{max-width:610px}
+.hero p{max-width:36em;color:var(--dim);font-size:1.06rem}
+.hero svg{width:33%;flex:none}
+.index,.groups,.links,.controls,.refs{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.index{border-block:1px solid var(--line);margin-bottom:1.45rem;padding:.23rem 0;justify-content:space-between}
+.index a,.groups a,.links a,.section-actions a,.where a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
+a:hover{text-decoration:underline}
+.dashboard{border-radius:var(--round);background:var(--night);color:#fffefa;display:grid;grid-template-columns:minmax(14rem,.9fr) minmax(19rem,1.2fr);padding:var(--gap);gap:var(--gap);align-items:center}
+.dashboard small{color:#ffd19d}
+.score{gap:1.1rem}
+.score b{font:normal clamp(2rem,4vw,3.2rem)/1.2 Georgia,serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.meter{flex:1;font-size:1.15rem;text-align:right;color:#a9e1d4;font-variant-numeric:tabular-nums}
+progress{display:block;width:100%;height:.51rem;border:0;margin:.6rem 0;background:#596477;accent-color:#f9b270;border-radius:1rem;overflow:hidden}
+progress::-webkit-progress-bar{background:#596477}progress::-webkit-progress-value{background:#f9b270}
+.dashboard-right{font-size:.94rem}
+.state{flex-wrap:wrap;justify-content:flex-start;gap:.2rem 1.4rem;margin-top:.55rem;color:#bce8da;font-size:.84rem}
+.state .error{color:#ffd6a4}
+.filters{padding:1.6rem 0 1rem;gap:.6rem;flex-wrap:wrap}
+.search,.filter{display:flex;align-items:center;gap:.5rem;font-size:.95rem}
+.search{flex:1}.search input{flex:1}.filters input,.filters select{font-size:1rem}
+.groups{gap:.1rem 1.3rem}.groups a{font-size:.95rem}
+.section-actions{justify-content:flex-start;gap:.45rem 1.35rem;margin-top:.45rem;font-size:.94rem;flex-wrap:wrap}
+#matches{margin-left:auto}.intro,#matches,footer p,#backup p{color:var(--dim)}
+.sheet,.check,.group,.dashboard{scroll-margin-top:1.5rem}
+.sheet{margin:3.5rem 0}
+.heading{gap:.6rem;align-items:end;margin-bottom:1rem}
+.heading output{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:1.06rem;color:var(--teal);font-weight:700}
+.checks,.grid{background:var(--card);border:1px solid var(--line);border-radius:var(--round);padding:0 var(--gap)}
+.check{padding:.91rem 0 1.2rem}
+.check+.check,.grid>li+li{border-top:1px solid var(--line)}
+.check:target,.check.flash{outline-offset:3px;outline:2px solid var(--accent);border-radius:8px}
+.line{justify-content:flex-start;align-items:flex-start}
+.line label{flex:1;display:flex;align-items:baseline;font-weight:690;font-size:1.12rem;line-height:1.6;padding:.36rem 0;min-height:44px}
+.num{font:600 .84rem/1.3 var(--sans);letter-spacing:.035em;color:var(--accent);display:inline-block;min-width:2.1rem;font-variant-numeric:tabular-nums}
+.status{font-size:.8rem;padding:.16rem .65rem;color:var(--teal);background:var(--cool);border-radius:.7rem;align-self:center;margin-left:.45rem;font-weight:600}
+.dev .status{background:var(--tint);color:var(--accent)}
+.where,.check p,.short+.where{padding-left:calc(2.8rem + 22px)}
+.where{display:flex;align-items:center;gap:.2rem 1.1rem;line-height:1.6;flex-wrap:wrap;color:var(--dim);font-size:.89rem}
+.where a{min-height:2rem}
+.check p{line-height:1.7;max-width:54em}
+.check.complete .num{color:var(--teal)}
+.check.complete label{text-decoration:underline;text-underline-offset:.24em;text-decoration-color:var(--teal)}
+#legacy .group{margin-top:1.8rem}
+.short{padding:.3rem 0;gap:.25rem 1rem;flex-wrap:wrap}
+.refs{gap:.24rem}
+.ref{display:inline-grid;width:2.38rem;height:2.38rem;place-items:center;font-size:.87rem;font-variant-numeric:tabular-nums;background:var(--cool);border-radius:9px;text-decoration:none}
+.grid{list-style:none;margin-top:1.5rem}
+.grid>li{display:flex;gap:.8rem;padding:1.17rem 0;align-items:baseline}
+.grid p{margin-top:.27rem}
+.phases li>span{min-width:5rem;font:600 1.23rem/1 var(--sans);color:var(--accent)}
+em{display:block;margin-top:.5rem;font:650 .85rem var(--sans)}
+.next,.modules p{font-size:.94rem;color:var(--dim)}
+.modules li,.engines li{align-items:center;flex-wrap:wrap}
+.modules .dev p{color:var(--accent)}
+.engines b{width:9rem}
+.engines li>span:nth-child(2){flex:1}
+.qualities{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem;margin-top:1.5rem}
+.qualities section{padding:1.4rem;border:1px solid var(--line);border-radius:var(--round);background:var(--card)}
+.qualities h3{color:var(--teal)}.qualities p,.sheet>.intro,#backup p{margin-top:.73rem}
+#backup{padding:var(--gap);background:var(--card);border:1px solid var(--line);border-radius:var(--round)}
+.controls{margin-top:1.1rem;gap:.7rem}
+footer{margin:3rem 0 2rem;padding-top:1.6rem;border-top:1px solid var(--line)}
+.links{margin:.55rem 0;gap:.7rem 1.25rem}
+footer p{font-size:.9rem}
+#toast{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:93%;z-index:4;box-shadow:0 8px 24px #0e112321;pointer-events:none}
+dialog,#toast{padding:1rem 1.35rem;border-radius:var(--round);background:var(--night);color:#fffefa;border:1px solid #99acbd}
+dialog{max-width:min(93%,34rem);padding:1.4rem;color:var(--ink);background:var(--card);border:1px solid var(--line)}
+dialog::backdrop{background:#131c32a6}
+dialog p{margin:.65rem 0}
+textarea{width:100%;white-space:pre-wrap;overflow-wrap:anywhere;resize:vertical}
+@media(max-width:740px){
+.dashboard,.qualities{grid-template-columns:1fr}
+.dashboard{gap:.8rem}
+.index{display:grid;grid-template-columns:repeat(3,1fr);gap:.15rem .25rem}
+.index a{justify-content:center;font-size:.91rem}
+.groups{display:grid;grid-template-columns:1fr 1fr;gap:.2rem .4rem}
+.groups a{font-size:.91rem}
+#matches{width:100%;margin:0}
+.filters{gap:.35rem}.filters .search{flex-basis:100%}.filters .filter{flex:1}.filters select{flex:auto}
+.hero{position:relative}.hero svg{position:absolute;right:-.3rem;top:.85rem;width:30%;z-index:-1}
+.hero h1{margin-top:.5rem;margin-bottom:.75rem;font-size:clamp(1.85rem,7.85vw,2.75rem)}
+.hero small{font-size:.65rem}.hero p{font-size:.97rem}
+.mast{font-size:.66rem}.wordmark{font-size:1rem}.wordmark span{font-size:.66rem}
+.line{flex-wrap:wrap}.line label{min-width:calc(100% - 42px);font-size:1.04rem}
+.status{margin:0 0 .35rem calc(22px + .7rem)}
+.check p,.where{padding-left:0}.where{gap:0 .75rem}.check p{font-size:.96rem}
+.num{min-width:1.8rem}
+.checks,.grid{padding:0 1rem}
+.sheet{margin:2.35rem 0}
+.short,.grid>li{padding:.85rem 0}.short .line{width:100%}
+.phases li>span{min-width:3.65rem;font-size:1.02rem}
+.refs{gap:.35rem}.short .refs{margin-left:2rem}
+.engines b{width:auto}.engines li>span:nth-child(2){flex:auto}
+.qualities section{padding:1rem}
+}
+@media(max-width:360px){.wordmark span{display:none}.index a{font-size:.82rem}.hero svg{width:26%;top:1.8rem}.hero small{font-size:.6rem}.groups a{font-size:.82rem}.num{min-width:1.5rem}}
+@page{size:A4;margin:14mm 14mm 13mm}
+@media print{
+:root{color-scheme:light;--ink:#1b2638;--paper:white;--card:white;--teal:#1c6257;--line:#d0d7db;--dim:#454d60;--accent:#95352c;--gap:0;--round:0}
+body{width:auto;margin:0;max-width:none;font-size:10pt;line-height:1.48;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.skip,.index,.groups,.filters,.section-actions,.state,#toast,.where a,#backup,footer,dialog,button{display:none!important}
+#accept{padding:5mm;gap:6mm;border-radius:4mm}.score b{font-size:23pt}
+.dashboard-right,.hero p{font-size:9.3pt}.mast{padding:1mm 0 2mm}.hero{padding:3mm 0}.hero svg{width:19%}.hero h1{font-size:26pt}
+.hero>div{max-width:137mm}
+#g0 .check{padding:2mm 0}
+#g0 p{line-height:1.35}
+#g0 .heading{margin-bottom:1mm}
+.sheet[hidden],.check[hidden]{display:block!important}
+.sheet{break-before:page;margin:0}#g0{break-before:auto;margin-top:6mm}
+.checks,.grid{padding:0;border-width:1px 0}.check,.short,.grid>li,.qualities section{break-inside:avoid;page-break-inside:avoid}
+.heading{margin-bottom:3mm}.heading output{font-size:11pt}h2{font-size:20pt}h3{font-size:11pt}
+.check{padding:2.4mm 0}.line{align-items:center}
+.line label,.num,.where,.status,.grid p,.phase>span,.ref,.refs{font-size:9.3pt;line-height:1.4}
+.line label{font-size:11pt;padding:0;min-height:5mm;min-width:0}.num{min-width:7mm}
+.line input[type=checkbox]{margin:0 2.5mm 0 0;width:3.6mm;height:3.6mm;min-width:3.6mm}
+.where,.check p{padding-left:13mm;line-height:1.48;margin-top:1.1mm}
+.check p{font-size:9.7pt}.where{font-size:8.8pt}
+.status{background:none!important;padding:0;margin:0;font-size:8.4pt}
+.short{padding:1.15mm 0}.short .line{width:auto}.short .line label{font-size:10pt}
+.ref{display:inline-block;height:auto;width:auto;font-weight:500;padding:0 1mm;background:none}
+.refs{gap:.5mm!important;margin:0!important}
+#legacy .group{margin-top:5mm}#legacy .heading{margin-bottom:2mm}
+.grid li{padding:3mm 0;gap:3mm}.grid{margin-top:4mm}.grid p{margin-top:.6mm}
+.phases li>span{min-width:17mm;font-size:12pt}.phases em{margin-top:1mm}
+.modules li{padding:.98mm 0;display:flex;flex-wrap:nowrap}
+.modules li>div{display:flex;align-items:baseline;width:81%;gap:1mm}
+.modules p{font-size:8.3pt;margin:0;flex:1}.modules b{min-width:54mm;font-size:8.9pt}
+.modules .refs{max-width:18%}
+.engines li{padding:1.7mm 0}.engines b{width:45mm}
+.qualities{grid-template-columns:1fr 1fr;gap:3mm}.qualities section{padding:3mm}.qualities p{font-size:9.2pt;margin-top:2.1mm}
+}</style>
+</head>
+<body>
+<a class="skip" href="#accept">直接核對清單</a>
+<header class="mast" id="top"><span class="wordmark"><i></i> 餘溫 <span>WARMTH</span></span><span lang="en">UNIVERSE　/　2027</span></header>
+<main>
+<section class="hero">
+<div>
+<small>PRODUCT ROADMAP　／　產品藍圖</small>
+<h1>全平台驗收簿</h1>
+<p>從角色生活、好友聚會到一場長期戰役。用同一個帳號，確認各項資料能妥善銜接，權限也跟著生效。</p>
+</div>
+<svg viewBox="0 0 340 205" aria-hidden="true" focusable="false">
+ <defs>
+ <linearGradient id="sun" x1=".22" y1="0" x2=".81" y2=".97"><stop stop-color="#ffdf9c"/><stop offset=".67" stop-color="#fb9071"/><stop offset="1" stop-color="#dd5b5c"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#ffc37c" stop-opacity=".54"/><stop offset="1" stop-color="#ffc37c" stop-opacity="0"/></radialGradient>
+ </defs>
+ <circle cx="177" cy="104" r="104" fill="url(#halo)"/>
+ <g transform="rotate(-19 172 102)">
+ <ellipse cx="172" cy="103" rx="164" ry="47" stroke="currentColor" stroke-opacity=".6" fill="none"/>
+ <ellipse cx="172" cy="103" rx="132" ry="30" stroke="currentColor" stroke-opacity=".5" fill="none" stroke-dasharray="3 5"/>
+ <circle cx="173" cy="99" r="74" fill="url(#sun)"/>
+ <path d="M8 103a164 47 0 0 0 328 0" stroke="currentColor" stroke-opacity=".8" fill="none"/>
+ <path d="M40 103a132 30 0 0 0 264 0" stroke="currentColor" stroke-opacity=".6" fill="none" stroke-dasharray="3 5"/>
+ <circle cx="69" cy="140" r="9" fill="#416f72"/><circle cx="280" cy="68" r="4" fill="currentColor"/>
+ </g>
+ <path fill="currentColor" d="M64 42q2 16 16 17-14 1-16 16-1-15-16-16 15-1 16-17m216 69q1 11 11 12-10 1-11 11-1-10-11-11 10-1 11-12"/>
+ <circle cx="109" cy="34" r="3" fill="#d2815f"/><circle cx="251" cy="168" r="4" fill="#dc7a66"/>
+</svg>
+</section>
+<nav class="index" aria-label="驗收簿章節">
+<a href="#accept">41 項驗收</a><a href="#legacy">原 23 項</a><a href="#phases">版本路線</a><a href="#modules">30 個模組</a><a href="#core">核心與品質</a><a href="#backup">備份進度</a>
+</nav>
+<section class="dashboard" id="accept">
+<div class="score"><div><small>我的驗收進度</small><b id="score">0 / 41</b></div><div class="meter"><div id="percent">0%</div><progress aria-label="我的驗收進度" id="bar" max="41" value="0">0%</progress></div></div>
+<div class="dashboard-right"><p>勾選表示你已按步驟核對過。數字只計算你的紀錄，與開發完成度分開。開發中的部分已標明。</p>
+<div class="state"><span id="saved" role="status">載入本機紀錄…</span><span id="network">檢查離線版本…</span></div></div>
+</section>
+<noscript><p>目前只能閱讀。請把此頁開在瀏覽器並啟用 JavaScript，即可勾選、儲存、匯入與匯出。</p></noscript>
+<div class="filters">
+<label class="search">搜尋<input id="query" name="keyword" type="search" inputmode="search" autocomplete="off" placeholder="功能、驗收方式或編號"></label>
+<label class="filter"><span>篩選</span><select id="view"><option value="all">全部項目</option><option value="todo">尚未核對</option><option value="ok">已核對</option><option value="dev">開發中</option></select></label>
+<button id="resetFilter" type="button" class="flat">清除篩選</button>
+</div>
+<nav class="groups" aria-label="跳到驗收分類"><a href="#g0">01　核心引擎</a>
+<a href="#g1">02　角色與社交</a>
+<a href="#g2">03　跑團平台</a>
+<a href="#g3">04　數位生活</a>
+<a href="#g4">05　智能代理</a>
+<a href="#g5">06　娛樂與開放生態</a></nav>
+<div class="section-actions"><button data-copy="U">複製 41 項</button><a href="#backup">匯出進度 ↓</a><span id="matches" role="status"></span></div>
+<div id="sections"><section class="group sheet" id="g0" data-set="U">
+<header class="heading"><div><small>WARMTH　／　01　　驗收清單</small><h2>核心引擎</h2></div><output class="subtotal">0 / 7</output></header>
+<div class="checks"><article id="U01" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU01" data-id="U01"><label for="fU01"><span class="num">01</span>統一帳號與身份驗證</label><span class="status">跨身分讀寫</span></div>
+<div class="where"><span>餘溫帳號、聯機名片和分身</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/account-storage.e2e.mjs" target="_blank" rel="noreferrer" aria-label="統一帳號與身份驗證 · 查看參考檔">參考檔 ↗</a></div>
+<p>開兩個測試帳號，一邊登入或換身分。確認另一邊的聊天、素材和未送資料沒有跟著切換。</p></article>
+<article id="U02" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU02" data-id="U02"><label for="fU02"><span class="num">02</span>記憶引擎與記憶隔離</label><span class="status">更正與回溯</span></div>
+<div class="where"><span>角色設定、記憶與夢境</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/memory-correction.e2e.mjs" target="_blank" rel="noreferrer" aria-label="記憶引擎與記憶隔離 · 查看參考檔">參考檔 ↗</a></div>
+<p>為兩位角色各存同名事件，再更正其中一筆。切換世界線，確認舊內容、另一人的記憶及未授權的夢境不再出現。</p></article>
+<article id="U03" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU03" data-id="U03"><label for="fU03"><span class="num">03</span>世界書與防 OOC</label><span class="status">群內身分與稱呼</span></div>
+<div class="where"><span>聯機好友、群內人設與關係</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/link-test/guest-reply.e2e.mjs" target="_blank" rel="noreferrer" aria-label="世界書與防 OOC · 查看參考檔">參考檔 ↗</a></div>
+<p>讓群主、邀請人和另一位同名成員各問一次。核對稱呼與群世界書，更換角色或撤回授權後不送舊稿。</p></article>
+<article id="U04" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU04" data-id="U04"><label for="fU04"><span class="num">04</span>模型路由及錯誤回退</label><span class="status">故障與重送</span></div>
+<div class="where"><span>模型設定、用量與收據</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/relay-test/chat-ledger.test.mjs" target="_blank" rel="noreferrer" aria-label="模型路由及錯誤回退 · 查看參考檔">參考檔 ↗</a></div>
+<p>模擬主模型失敗、串流中斷和回執遺失。驗證備援不重複提交，已送出的內容與額度紀錄一致。</p></article>
+<article id="U05" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU05" data-id="U05"><label for="fU05"><span class="num">05</span>統一事件總線</label><span class="status">本機事件與重試</span></div>
+<div class="where"><span>設定、裝置、事件簿與權限</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/core-events.e2e.mjs" target="_blank" rel="noreferrer" aria-label="統一事件總線 · 查看參考檔">參考檔 ↗</a></div>
+<p>同一來源重送兩次，只留一筆。延後再取消，重試失敗項，撤銷授權後重播不能讀回內容或啟動工具。</p></article>
+<article id="U06" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU06" data-id="U06"><label for="fU06"><span class="num">06</span>權限及隱私中心</label><span class="status">逐項授權與撤銷</span></div>
+<div class="where"><span>設定與角色手機的個別分享</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/phone-permission.e2e.mjs" target="_blank" rel="noreferrer" aria-label="權限及隱私中心 · 查看參考檔">參考檔 ↗</a></div>
+<p>只准分享行程，拒絕相簿與工具。另一個視窗撤銷後立刻停止讀取，重新登入也不能繼續舊請求。</p></article>
+<article id="U07" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU07" data-id="U07"><label for="fU07"><span class="num">07</span>資料備份與恢復</label><span class="status">匯入、中斷與還原</span></div>
+<div class="where"><span>設定、備份與雲端存檔</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/cloud-save-test/restore.e2e.mjs" target="_blank" rel="noreferrer" aria-label="資料備份與恢復 · 查看參考檔">參考檔 ↗</a></div>
+<p>先匯出，改一筆筆記，再試匯入舊版與截斷檔案。衝突先選擇，失敗後仍能回到原本的存檔。</p></article></div></section>
+<section class="group sheet" id="g1" data-set="U">
+<header class="heading"><div><small>WARMTH　／　02　　驗收清單</small><h2>角色與社交</h2></div><output class="subtotal">0 / 7</output></header>
+<div class="checks"><article id="U08" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU08" data-id="U08"><label for="fU08"><span class="num">08</span>角色生命系統</label><span class="status">日程與暫停</span></div>
+<div class="where"><span>角色生命檔案、生活軌跡及日記</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/life-calendar.e2e.mjs" target="_blank" rel="noreferrer" aria-label="角色生命系統 · 查看參考檔">參考檔 ↗</a></div>
+<p>設定活動時段、頻率和預算，檢查進度、情緒、創作和社交。暫停後不補造日記，也不動用裝置工具。</p></article>
+<article id="U09" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU09" data-id="U09"><label for="fU09"><span class="num">09</span>角色個人手機</label><span class="status">行事曆與角色隔離</span></div>
+<div class="where"><span>角色手機、行事曆與分享範圍</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/phone-agenda.e2e.mjs" target="_blank" rel="noreferrer" aria-label="角色個人手機 · 查看參考檔">參考檔 ↗</a></div>
+<p>打開兩位角色的手機，僅開放其中一位的行程。核對報名與實際參與的差異，再收回權限。</p></article>
+<article id="U10" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU10" data-id="U10"><label for="fU10"><span class="num">10</span>平行世界</label><span class="status">夢境與世界線</span></div>
+<div class="where"><span>世界書、夢境、世界線切換</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/dream.e2e.mjs" target="_blank" rel="noreferrer" aria-label="平行世界 · 查看參考檔">參考檔 ↗</a></div>
+<p>切到另一條世界線後才讓上一個請求完成。確認內容留在原世界，選擇保留時才寫入指定記憶。</p></article>
+<article id="U11" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU11" data-id="U11"><label for="fU11"><span class="num">11</span>多角色劇場</label><span class="status">分支、造型與存檔</span></div>
+<div class="where"><span>劇場、分鏡劇場、虛擬檔案</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/stage.e2e.mjs" target="_blank" rel="noreferrer" aria-label="多角色劇場 · 查看參考檔">參考檔 ↗</a></div>
+<p>選兩位角色和不同造型，寫兩條分支。播放到選擇處後關閉再開，確認選角、進度和另一個結局可重現。</p></article>
+<article id="U12" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU12" data-id="U12"><label for="fU12"><span class="num">12</span>ANGEL.NET 好友與群聊</label><span class="status">混合群聊與代答</span></div>
+<div class="where"><span>聯機好友、群聊、角色與朋友圈</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/link-test/guests.e2e.mjs" target="_blank" rel="noreferrer" aria-label="ANGEL.NET 好友與群聊 · 查看參考檔">參考檔 ↗</a></div>
+<p>三位真人各自管理角色，全員同意後才讀新對話。驗證點名、離線代答、冷卻、封鎖與兩台裝置同時接手。</p></article>
+<article id="U13" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU13" data-id="U13"><label for="fU13"><span class="num">13</span>社團與活動</label><span class="status">活動、世界與日程</span></div>
+<div class="where"><span>ANGEL.NET 社團、世界事件、行事曆</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/angel-events.e2e.mjs" target="_blank" rel="noreferrer" aria-label="社團與活動 · 查看參考檔">參考檔 ↗</a></div>
+<p>建立讀書會，另開一項重疊活動。從報名、改期到結束，行事曆與實際出席要一致，取消後不再提醒。</p></article>
+<article id="U14" class="check dev" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU14" data-id="U14"><label for="fU14"><span class="num">14</span>直播與電台</label><span class="status">開發中 · 跨帳號節目與語音</span></div>
+<div class="where"><span>ANGEL.NET 直播及電台</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/perf-test/angel-fm.e2e.mjs" target="_blank" rel="noreferrer" aria-label="直播與電台 · 查看參考檔">參考檔 ↗</a></div>
+<p>開一集節目，測試排播、發言、停止與回看。跨帳號語音房應核對成員、主持權、斷線與麥克風關閉。</p></article></div></section>
+<section class="group sheet" id="g2" data-set="U">
+<header class="heading"><div><small>WARMTH　／　03　　驗收清單</small><h2>跑團平台</h2></div><output class="subtotal">0 / 9</output></header>
+<div class="checks"><article id="U15" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU15" data-id="U15"><label for="fU15"><span class="num">15</span>多規則引擎</label><span class="status">伺服器判定</span></div>
+<div class="where"><span>跑團大廳、好友戰役、規則</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/table-test/rules.sql.test.mjs" target="_blank" rel="noreferrer" aria-label="多規則引擎 · 查看參考檔">參考檔 ↗</a></div>
+<p>在兩套規則分別執行檢定。由伺服器給出骰值與成敗，改動網頁傳來的結果不能改寫角色數值。</p></article>
+<article id="U16" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU16" data-id="U16"><label for="fU16"><span class="num">16</span>AI 主持人及 AI 玩家</label><span class="status">模型資料範圍</span></div>
+<div class="where"><span>好友戰役、主持人台與選角</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/os/table/performer.mjs" target="_blank" rel="noreferrer" aria-label="AI 主持人及 AI 玩家 · 查看參考檔">參考檔 ↗</a></div>
+<p>選一位已授權的角色。先預覽可讀資料和模型，角色不應取得主持秘密。拒絕、換角或撤回時不可發送草稿。</p></article>
+<article id="U17" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU17" data-id="U17"><label for="fU17"><span class="num">17</span>角色卡與骰子</label><span class="status">回合與防重送</span></div>
+<div class="where"><span>好友戰役、角色卡與擲骰</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/table-test/authority.sql.test.mjs" target="_blank" rel="noreferrer" aria-label="角色卡與骰子 · 查看參考檔">參考檔 ↗</a></div>
+<p>建卡、執行檢定並中斷一次回執。使用同一請求重送，檢查戰役只新增一次結果，只有正確角色可行動。</p></article>
+<article id="U18" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU18" data-id="U18"><label for="fU18"><span class="num">18</span>通用模組導入器</label><span class="status">格式與圖形驗證</span></div>
+<div class="where"><span>模組工坊、劇情節點與 NPC</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/table-test/story.sql.test.mjs" target="_blank" rel="noreferrer" aria-label="通用模組導入器 · 查看參考檔">參考檔 ↗</a></div>
+<p>匯入自有 JSON 與支援的 Twine 故事，檢查分支和 NPC。斷鏈、未知語法或危險內容須在寫入前指出。</p></article>
+<article id="U19" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU19" data-id="U19"><label for="fU19"><span class="num">19</span>防劇透權限隔離</label><span class="status">成員和秘密篩選</span></div>
+<div class="where"><span>好友戰役、主持人台的秘密區</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/table-test/authority.sql.test.mjs" target="_blank" rel="noreferrer" aria-label="防劇透權限隔離 · 查看參考檔">參考檔 ↗</a></div>
+<p>同時檢查主持、玩家與 AI 玩家可取回的欄位。未揭露的節點、線索、個別筆記不能出現在其他端。</p></article>
+<article id="U20" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU20" data-id="U20"><label for="fU20"><span class="num">20</span>線索板與 VTT</label><span class="status">地圖與可見範圍</span></div>
+<div class="where"><span>好友戰役、地圖與線索板</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/os/table/views.mjs" target="_blank" rel="noreferrer" aria-label="線索板與 VTT · 查看參考檔">參考檔 ↗</a></div>
+<p>移動棋子、釘上線索並揭露。另一位成員只能看見公開版本，失效座位、越界座標和過期回合均不得生效。</p></article>
+<article id="U21" class="check dev" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU21" data-id="U21"><label for="fU21"><span class="num">21</span>真人聯機與語音</label><span class="status">開發中 · 正式跨網路語音中繼</span></div>
+<div class="where"><span>好友戰役、加入語音</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/table-test/voice.sql.test.mjs" target="_blank" rel="noreferrer" aria-label="真人聯機與語音 · 查看參考檔">參考檔 ↗</a></div>
+<p>兩台裝置在不同網路分別加入、靜音、斷線再回來。離開、被移除或授權到期時，不再傳送音訊。</p></article>
+<article id="U22" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU22" data-id="U22"><label for="fU22"><span class="num">22</span>長期戰役存檔</label><span class="status">雲端回合與筆記</span></div>
+<div class="where"><span>好友戰役、戰役紀錄與檔案</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/table-test/portable.e2e.mjs" target="_blank" rel="noreferrer" aria-label="長期戰役存檔 · 查看參考檔">參考檔 ↗</a></div>
+<p>保存戰役後從另一個已授權身分重入，確認進度、公開紀錄及各自筆記，重送與衝突不能覆蓋新版。</p></article>
+<article id="U23" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU23" data-id="U23"><label for="fU23"><span class="num">23</span>主持人控制台</label><span class="status">主持授權與成員</span></div>
+<div class="where"><span>好友戰役、主持人台</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/table-test/cleanup.sql.test.mjs" target="_blank" rel="noreferrer" aria-label="主持人控制台 · 查看參考檔">參考檔 ↗</a></div>
+<p>由主持人推進節點、管理參與者、回合與線索，驗證一般玩家不能替主持人操作，離席者不再收到變動。</p></article></div></section>
+<section class="group sheet" id="g3" data-set="U">
+<header class="heading"><div><small>WARMTH　／　04　　驗收清單</small><h2>數位生活</h2></div><output class="subtotal">0 / 6</output></header>
+<div class="checks"><article id="U24" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU24" data-id="U24"><label for="fU24"><span class="num">24</span>虛擬手機與桌面</label><span class="status">桌面與視窗快取</span></div>
+<div class="where"><span>WARMTH OS、手機與電腦</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/perf-test/windows.e2e.mjs" target="_blank" rel="noreferrer" aria-label="虛擬手機與桌面 · 查看參考檔">參考檔 ↗</a></div>
+<p>在手機選角色，在桌面分割兩個視窗。縮放、最小化、切換工作區後返回，確認焦點、草稿與視窗位置。</p></article>
+<article id="U25" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU25" data-id="U25"><label for="fU25"><span class="num">25</span>應用程式運行框架</label><span class="status">應用切換與釋放</span></div>
+<div class="where"><span>應用切換器與工作空間</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/perf-test/window-cache.e2e.mjs" target="_blank" rel="noreferrer" aria-label="應用程式運行框架 · 查看參考檔">參考檔 ↗</a></div>
+<p>連續開關應用。檢查預載與回收、焦點、背景暫停和重新開啟，虛擬應用不得冒用真實裝置權限。</p></article>
+<article id="U26" class="check dev" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU26" data-id="U26"><label for="fU26"><span class="num">26</span>Theme Studio</label><span class="status">開發中 · 多畫板與時間軸驗收</span></div>
+<div class="where"><span>主題工坊、設計與匯出</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/perf-test/theme-recovery.e2e.mjs" target="_blank" rel="noreferrer" aria-label="Theme Studio · 查看參考檔">參考檔 ↗</a></div>
+<p>修改字體、圖示、桌布與動態效果。確認預覽、回復、重新匯入及減少動畫設定，壞套件不得破壞現有主題。</p></article>
+<article id="U27" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU27" data-id="U27"><label for="fU27"><span class="num">27</span>日記與紀念日</label><span class="status">行事曆與提醒</span></div>
+<div class="where"><span>日記、生活行事曆及工作空間</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/agenda.e2e.mjs" target="_blank" rel="noreferrer" aria-label="日記與紀念日 · 查看參考檔">參考檔 ↗</a></div>
+<p>記錄日記、跨日活動與紀念日，改期後再重開。核對時區、提醒去重、私人內容和角色行事曆的分享界線。</p></article>
+<article id="U28" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU28" data-id="U28"><label for="fU28"><span class="num">28</span>虛擬檔案管理</label><span class="status">檔案、版本及復原</span></div>
+<div class="where"><span>工作空間、虛擬檔案</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/os-files.e2e.mjs" target="_blank" rel="noreferrer" aria-label="虛擬檔案管理 · 查看參考檔">參考檔 ↗</a></div>
+<p>整理資料夾、搜尋、移到回收站再還原。兩個視窗修改同一篇筆記，衝突要保留雙方資料並能查看歷史版本。</p></article>
+<article id="U29" class="check dev" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU29" data-id="U29"><label for="fU29"><span class="num">29</span>小組件系統</label><span class="status">開發中 · 跨主題尺寸與同步</span></div>
+<div class="where"><span>桌面小組件、生活與天氣</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/perf-test/home-widgets.e2e.mjs" target="_blank" rel="noreferrer" aria-label="小組件系統 · 查看參考檔">參考檔 ↗</a></div>
+<p>放兩個小組件後調整位置，切換桌面、縮放與重開。停用資料來源後，不得顯示上次讀到的私人資料。</p></article></div></section>
+<section class="group sheet" id="g4" data-set="U">
+<header class="heading"><div><small>WARMTH　／　05　　驗收清單</small><h2>智能代理</h2></div><output class="subtotal">0 / 6</output></header>
+<div class="checks"><article id="U30" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU30" data-id="U30"><label for="fU30"><span class="num">30</span>MCP 控制台</label><span class="status">工具與授權閘道</span></div>
+<div class="where"><span>萬物互聯、工具與連線</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/warmth-connect/test/gateway.test.mjs" target="_blank" rel="noreferrer" aria-label="MCP 控制台 · 查看參考檔">參考檔 ↗</a></div>
+<p>連接授權的測試工具，檢視暴露的能力。撤銷連線、切換帳號與失去信任時，所有舊呼叫都應被拒絕。</p></article>
+<article id="U31" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU31" data-id="U31"><label for="fU31"><span class="num">31</span>Skills 系統</label><span class="status">技能版本及匯入</span></div>
+<div class="where"><span>Flow Studio、技能</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/warmth-connect/test/skills.test.mjs" target="_blank" rel="noreferrer" aria-label="Skills 系統 · 查看參考檔">參考檔 ↗</a></div>
+<p>建立、匯出及重新匯入技能，核對版本、允許的工具與變數。來源不明的內容不應自動授權或執行。</p></article>
+<article id="U32" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU32" data-id="U32"><label for="fU32"><span class="num">32</span>工作流編輯器</label><span class="status">草稿與發布版本</span></div>
+<div class="where"><span>Flow Studio、畫布與發布</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/warmth-connect/test/studio.test.mjs" target="_blank" rel="noreferrer" aria-label="工作流編輯器 · 查看參考檔">參考檔 ↗</a></div>
+<p>串接三個節點並發布，再修改草稿。執行中的舊版不受影響，無效連線必須在啟動前指出。</p></article>
+<article id="U33" class="check dev" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU33" data-id="U33"><label for="fU33"><span class="num">33</span>任務執行器</label><span class="status">開發中 · 跨主機代理接手</span></div>
+<div class="where"><span>Flow Studio、代理與執行紀錄</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/warmth-connect/test/runtime.test.mjs" target="_blank" rel="noreferrer" aria-label="任務執行器 · 查看參考檔">參考檔 ↗</a></div>
+<p>設定上限後執行多步任務。分別暫停、續跑、取消與模擬失敗，確認沒有重複副作用或超出預算。</p></article>
+<article id="U34" class="check dev" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU34" data-id="U34"><label for="fU34"><span class="num">34</span>背景排程</label><span class="status">開發中 · 長時間雲端排程驗收</span></div>
+<div class="where"><span>Flow Studio、定時和事件條件</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/os/flow/schedule.mjs" target="_blank" rel="noreferrer" aria-label="背景排程 · 查看參考檔">參考檔 ↗</a></div>
+<p>確認排程版本、時區和觸發條件，斷線再回來只執行一次。取消後不得再啟動，角色生活不能直接執行現實工具。</p></article>
+<article id="U35" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU35" data-id="U35"><label for="fU35"><span class="num">35</span>授權及審計紀錄</label><span class="status">授權與審核</span></div>
+<div class="where"><span>工作流執行前的確認與執行紀錄</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/warmth-connect/test/review.test.mjs" target="_blank" rel="noreferrer" aria-label="授權及審計紀錄 · 查看參考檔">參考檔 ↗</a></div>
+<p>檢查目的地、操作、費用和授權時限。拒絕、改參數或授權過期均停止，紀錄要可追溯且不含明文憑證。</p></article></div></section>
+<section class="group sheet" id="g5" data-set="U">
+<header class="heading"><div><small>WARMTH　／　06　　驗收清單</small><h2>娛樂與開放生態</h2></div><output class="subtotal">0 / 6</output></header>
+<div class="checks"><article id="U36" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU36" data-id="U36"><label for="fU36"><span class="num">36</span>聯機遊戲中心</label><span class="status">好友雙人互動</span></div>
+<div class="where"><span>聯機好友、一起玩</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/link-test/party.sql.test.mjs" target="_blank" rel="noreferrer" aria-label="聯機遊戲中心 · 查看參考檔">參考檔 ↗</a></div>
+<p>以兩個測試身分開房、開始、輪流操作和重連，核對服務端順序。其他人不可插手，退出後清除房間權限。</p></article>
+<article id="U37" class="check dev" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU37" data-id="U37"><label for="fU37"><span class="num">37</span>大型虛擬世界</label><span class="status">開發中 · 城市、VR 與跨世界</span></div>
+<div class="where"><span>新霓市與虛擬家園</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/neon-city/status.md" target="_blank" rel="noreferrer" aria-label="大型虛擬世界 · 查看參考檔">參考檔 ↗</a></div>
+<p>選角色進入場景，操作、換區、存檔後返回。多人世界、地圖權限與 VR 都要分別驗收，未支援的終端要明示。</p></article>
+<article id="U38" class="check dev" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU38" data-id="U38"><label for="fU38"><span class="num">38</span>創作者工作室</label><span class="status">開發中 · 跨作品共同編輯</span></div>
+<div class="where"><span>創作中心、模組工坊與劇場</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/os/stage/app.mjs" target="_blank" rel="noreferrer" aria-label="創作者工作室 · 查看參考檔">參考檔 ↗</a></div>
+<p>建立原創劇本、角色和素材版本。匯出後重新開啟，檢查署名、改版、權限與未公開素材。</p></article>
+<article id="U39" class="check dev" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU39" data-id="U39"><label for="fU39"><span class="num">39</span>素材與模組商城</label><span class="status">開發中 · 跑團模組的發布與安裝</span></div>
+<div class="where"><span>創作者投稿與素材庫</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/market-test/submissions.test.mjs" target="_blank" rel="noreferrer" aria-label="素材與模組商城 · 查看參考檔">參考檔 ↗</a></div>
+<p>驗證來源授權、版本、審核與撤架。已安裝的作品應能追溯授權，未核准的資源不能公開散布。</p></article>
+<article id="U40" class="check dev" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU40" data-id="U40"><label for="fU40"><span class="num">40</span>SDK 與開發者平台</label><span class="status">開發中 · 第三方應用及開發者控制台</span></div>
+<div class="where"><span>萬物互聯、連接器與開發工具</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/warmth-connect/connector-sdk.ts" target="_blank" rel="noreferrer" aria-label="SDK 與開發者平台 · 查看參考檔">參考檔 ↗</a></div>
+<p>用最小權限載入一個擴充，拒絕未宣告工具、過期版本與偽造事件。停用後應立即失去存取權。</p></article>
+<article id="U41" class="check dev" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU41" data-id="U41"><label for="fU41"><span class="num">41</span>跨平台同步</label><span class="status">開發中 · 手機與電腦實機互測</span></div>
+<div class="where"><span>設定、雲端存檔及版本紀錄</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/cloud-save-test/versions.postgres.mjs" target="_blank" rel="noreferrer" aria-label="跨平台同步 · 查看參考檔">參考檔 ↗</a></div>
+<p>同帳號兩台裝置離線修改後重連，先比較衝突再選合併。核對舊快照還原、裝置退出和下一位使用者的隔離。</p></article></div></section></div>
+<section class="sheet" id="legacy">
+<div class="heading"><div><small>2027　／　前版對照</small><h2>原來的 23 項</h2></div><output id="priorScore">0 / 23</output></div>
+<p class="intro">按右側編號可回到新版驗收項目。舊版一項有時對應新版多項，兩組勾選分開保存，避免誤判。上方篩選只作用於 41 項清單。</p>
+<div class="section-actions"><button data-copy="L">複製 23 項</button><a href="#accept">新版清單 ↑</a></div>
+<section class="group" id="old0" data-set="L"><div class="heading"><h3>V2.0 · 角色生命系統</h3><output class="subtotal">0 / 7</output></div>
+<div class="checks"><article id="L01" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL01" data-id="L01"><label for="fL01"><span class="num">01</span>獨立角色狀態資料庫</label></div><span class="refs"><a class="ref" aria-label="查看第 8 項　角色生命系統" href="#U08">08</a>
+<a class="ref" aria-label="查看第 2 項　記憶引擎與記憶隔離" href="#U02">02</a></span></article>
+<article id="L02" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL02" data-id="L02"><label for="fL02"><span class="num">02</span>人格與防 OOC 引擎</label></div><span class="refs"><a class="ref" aria-label="查看第 3 項　世界書與防 OOC" href="#U03">03</a>
+<a class="ref" aria-label="查看第 8 項　角色生命系統" href="#U08">08</a></span></article>
+<article id="L03" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL03" data-id="L03"><label for="fL03"><span class="num">03</span>情緒變化引擎</label></div><span class="refs"><a class="ref" aria-label="查看第 8 項　角色生命系統" href="#U08">08</a></span></article>
+<article id="L04" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL04" data-id="L04"><label for="fL04"><span class="num">04</span>自主生活日程</label></div><span class="refs"><a class="ref" aria-label="查看第 8 項　角色生命系統" href="#U08">08</a>
+<a class="ref" aria-label="查看第 9 項　角色個人手機" href="#U09">09</a></span></article>
+<article id="L05" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL05" data-id="L05"><label for="fL05"><span class="num">05</span>背景事件排程</label></div><span class="refs"><a class="ref" aria-label="查看第 5 項　統一事件總線" href="#U05">05</a>
+<a class="ref" aria-label="查看第 8 項　角色生命系統" href="#U08">08</a></span></article>
+<article id="L06" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL06" data-id="L06"><label for="fL06"><span class="num">06</span>角色日記與生命面板</label></div><span class="refs"><a class="ref" aria-label="查看第 8 項　角色生命系統" href="#U08">08</a></span></article>
+<article id="L07" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL07" data-id="L07"><label for="fL07"><span class="num">07</span>離線事件補算與成本控制</label></div><span class="refs"><a class="ref" aria-label="查看第 4 項　模型路由及錯誤回退" href="#U04">04</a>
+<a class="ref" aria-label="查看第 8 項　角色生命系統" href="#U08">08</a></span></article></div></section>
+<section class="group" id="old1" data-set="L"><div class="heading"><h3>V2.5 · ANGEL.NET</h3><output class="subtotal">0 / 8</output></div>
+<div class="checks"><article id="L08" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL08" data-id="L08"><label for="fL08"><span class="num">08</span>好友與關注系統</label></div><span class="refs"><a class="ref" aria-label="查看第 12 項　ANGEL.NET 好友與群聊" href="#U12">12</a></span></article>
+<article id="L09" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL09" data-id="L09"><label for="fL09"><span class="num">09</span>朋友圈與貼文</label></div><span class="refs"><a class="ref" aria-label="查看第 12 項　ANGEL.NET 好友與群聊" href="#U12">12</a>
+<a class="ref" aria-label="查看第 13 項　社團與活動" href="#U13">13</a></span></article>
+<article id="L10" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL10" data-id="L10"><label for="fL10"><span class="num">10</span>真人與 AI 混合群聊</label></div><span class="refs"><a class="ref" aria-label="查看第 12 項　ANGEL.NET 好友與群聊" href="#U12">12</a>
+<a class="ref" aria-label="查看第 3 項　世界書與防 OOC" href="#U03">03</a></span></article>
+<article id="L11" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL11" data-id="L11"><label for="fL11"><span class="num">11</span>角色自主社交</label></div><span class="refs"><a class="ref" aria-label="查看第 8 項　角色生命系統" href="#U08">08</a>
+<a class="ref" aria-label="查看第 13 項　社團與活動" href="#U13">13</a></span></article>
+<article id="L12" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL12" data-id="L12"><label for="fL12"><span class="num">12</span>社團與活動中心</label></div><span class="refs"><a class="ref" aria-label="查看第 13 項　社團與活動" href="#U13">13</a></span></article>
+<article id="L13" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL13" data-id="L13"><label for="fL13"><span class="num">13</span>動態世界事件</label></div><span class="refs"><a class="ref" aria-label="查看第 13 項　社團與活動" href="#U13">13</a>
+<a class="ref" aria-label="查看第 5 項　統一事件總線" href="#U05">05</a></span></article>
+<article id="L14" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL14" data-id="L14"><label for="fL14"><span class="num">14</span>好友聯機小遊戲</label></div><span class="refs"><a class="ref" aria-label="查看第 36 項　聯機遊戲中心" href="#U36">36</a></span></article>
+<article id="L15" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL15" data-id="L15"><label for="fL15"><span class="num">15</span>內容安全與隱私權限</label></div><span class="refs"><a class="ref" aria-label="查看第 6 項　權限及隱私中心" href="#U06">06</a>
+<a class="ref" aria-label="查看第 12 項　ANGEL.NET 好友與群聊" href="#U12">12</a></span></article></div></section>
+<section class="group" id="old2" data-set="L"><div class="heading"><h3>V3.0 · WARMTH OS</h3><output class="subtotal">0 / 8</output></div>
+<div class="checks"><article id="L16" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL16" data-id="L16"><label for="fL16"><span class="num">16</span>虛擬桌面與視窗管理</label></div><span class="refs"><a class="ref" aria-label="查看第 24 項　虛擬手機與桌面" href="#U24">24</a>
+<a class="ref" aria-label="查看第 25 項　應用程式運行框架" href="#U25">25</a></span></article>
+<article id="L17" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL17" data-id="L17"><label for="fL17"><span class="num">17</span>虛擬手機系統</label></div><span class="refs"><a class="ref" aria-label="查看第 24 項　虛擬手機與桌面" href="#U24">24</a>
+<a class="ref" aria-label="查看第 9 項　角色個人手機" href="#U09">09</a></span></article>
+<article id="L18" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL18" data-id="L18"><label for="fL18"><span class="num">18</span>原生生活應用</label></div><span class="refs"><a class="ref" aria-label="查看第 27 項　日記與紀念日" href="#U27">27</a>
+<a class="ref" aria-label="查看第 28 項　虛擬檔案管理" href="#U28">28</a>
+<a class="ref" aria-label="查看第 29 項　小組件系統" href="#U29">29</a></span></article>
+<article id="L19" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL19" data-id="L19"><label for="fL19"><span class="num">19</span>Theme Studio 2.0</label></div><span class="refs"><a class="ref" aria-label="查看第 26 項　Theme Studio" href="#U26">26</a></span></article>
+<article id="L20" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL20" data-id="L20"><label for="fL20"><span class="num">20</span>應用商店與擴充系統</label></div><span class="refs"><a class="ref" aria-label="查看第 25 項　應用程式運行框架" href="#U25">25</a>
+<a class="ref" aria-label="查看第 39 項　素材與模組商城" href="#U39">39</a>
+<a class="ref" aria-label="查看第 40 項　SDK 與開發者平台" href="#U40">40</a></span></article>
+<article id="L21" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL21" data-id="L21"><label for="fL21"><span class="num">21</span>MCP 與工作流</label></div><span class="refs"><a class="ref" aria-label="查看第 30 項　MCP 控制台" href="#U30">30</a>
+<a class="ref" aria-label="查看第 31 項　Skills 系統" href="#U31">31</a>
+<a class="ref" aria-label="查看第 32 項　工作流編輯器" href="#U32">32</a>
+<a class="ref" aria-label="查看第 33 項　任務執行器" href="#U33">33</a>
+<a class="ref" aria-label="查看第 34 項　背景排程" href="#U34">34</a>
+<a class="ref" aria-label="查看第 35 項　授權及審計紀錄" href="#U35">35</a></span></article>
+<article id="L22" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL22" data-id="L22"><label for="fL22"><span class="num">22</span>跨裝置同步</label></div><span class="refs"><a class="ref" aria-label="查看第 41 項　跨平台同步" href="#U41">41</a>
+<a class="ref" aria-label="查看第 7 項　資料備份與恢復" href="#U07">07</a></span></article>
+<article id="L23" class="check short" tabindex="-1"><div class="line"><input type="checkbox" id="fL23" data-id="L23"><label for="fL23"><span class="num">23</span>整體效能與動畫優化</label></div><span class="refs"><a class="ref" aria-label="查看第 24 項　虛擬手機與桌面" href="#U24">24</a>
+<a class="ref" aria-label="查看第 25 項　應用程式運行框架" href="#U25">25</a></span></article></div></section>
+</section>
+<section class="sheet" id="phases">
+<small>RELEASE MAP　／　交付順序</small><h2>從核心到開放生態</h2>
+<p class="intro">V2.1 至 V7.0 是規劃階段。實際網頁版本另行編號，同一版本可以先交付經過驗證的部分。</p>
+<ol class="grid phases"><li class="phase"><span>V2.1<em>P0</em></span><div><h3>WARMTH CORE</h3><p>先核對登入、角色、記憶、世界書、模型與收據。讓備份可回復，事件只送到已授權的地方。</p><p class="next">帳號隔離後，角色才能共用日程與記憶。</p></div></li>
+<li class="phase"><span>V2.5<em>P1</em></span><div><h3>WARMTH AI</h3><p>設定日程與安靜時段。從角色手機看允許分享的內容，分開同一角色在不同世界的記憶。</p><p class="next">角色有身分、世界和生活狀態後，再加入社交。</p></div></li>
+<li class="phase"><span>V3.0<em>P1</em></span><div><h3>ANGEL.NET</h3><p>從朋友圈邀人參加社團。讓每位隊友帶自己的角色進群，共用活動的時間和公開紀錄。</p><p class="next">好友、邀請、封鎖與群內同意供聯機產品共用。</p></div></li>
+<li class="phase"><span>V3.5<em>P1</em></span><div><h3>WARMTH TABLE</h3><p>組團、建卡、載入劇本並探索地圖。由伺服器判定行動，玩家和主持人各自保留可見的紀錄。</p><p class="next">先有可恢復的戰役，再把選定紀錄存進個人檔案。</p></div></li>
+<li class="phase"><span>V4.0<em>P1</em></span><div><h3>WARMTH OS</h3><p>在虛擬手機和桌面切換。檔案、日記、行事曆、工作空間與小組件都要遵守同一組分享設定。</p><p class="next">先驗證應用生命週期，再開放工具與擴充。</p></div></li>
+<li class="phase"><span>V4.5<em>P2</em></span><div><h3>WARMTH AGENT</h3><p>設計技能和工作流。執行前列出目的地、風險與費用，拒絕後立即停止，重試保留原本的紀錄。</p><p class="next">授權與預算由工具閘道執行，虛構事件無權替人同意。</p></div></li>
+<li class="phase"><span>V5.0<em>P2</em></span><div><h3>WARMTH PLAY 及 STUDIO</h3><p>邀請好友合作遊戲、製作分支作品。可分享的內容須標示授權、版本與作者，建立申訴與下架流程。</p><p class="next">作品權利、版本與多人狀態先能追溯。</p></div></li>
+<li class="phase"><span>V6.0<em>P3</em></span><div><h3>WARMTH WORLD</h3><p>用同一帳號進入新霓市、家園與其他世界。只有玩家選定的角色、關係與記憶可以跨世界移動。</p><p class="next">各世界獨立保存，驗證撤回和衝突處理。</p></div></li>
+<li class="phase"><span>V7.0<em>P3</em></span><div><h3>WARMTH UNIVERSE</h3><p>透過 SDK、API 和開發工具擴充應用。驗證第三方隔離、手機與電腦協作，以及 VR 實機相容性。</p><p class="next">須有版本契約、範例應用與跨裝置實測紀錄。</p></div></li></ol>
+</section>
+<section class="sheet" id="modules">
+<small>MODULES　／　範圍對照</small><h2>30 個大型模組</h2>
+<p class="intro">每個模組都可以回到相關驗收項目。開發中代表該範圍仍有功能或使用情境待補。</p>
+<ol class="grid modules"><li class=""><div><b><span class="num">01</span>角色生命檔案</b><p>可試用生命時間軸、活動與心情記錄</p></div><span class="refs"><a class="ref" aria-label="查看第 8 項　角色生命系統" href="#U08">08</a></span></li>
+<li class=""><div><b><span class="num">02</span>角色個人手機</b><p>可逐項設定分享並查看行事曆</p></div><span class="refs"><a class="ref" aria-label="查看第 9 項　角色個人手機" href="#U09">09</a></span></li>
+<li class=""><div><b><span class="num">03</span>角色夢境</b><p>可進入夢境並選擇是否回存記憶</p></div><span class="refs"><a class="ref" aria-label="查看第 10 項　平行世界" href="#U10">10</a></span></li>
+<li class=""><div><b><span class="num">04</span>角色服裝工坊</b><p>可保存角色造型及匯入自有素材</p></div><span class="refs"><a class="ref" aria-label="查看第 8 項　角色生命系統" href="#U08">08</a>
+<a class="ref" aria-label="查看第 11 項　多角色劇場" href="#U11">11</a></span></li>
+<li class=""><div><b><span class="num">05</span>多角色劇場</b><p>可選角、編輯分支及繼續演出</p></div><span class="refs"><a class="ref" aria-label="查看第 11 項　多角色劇場" href="#U11">11</a></span></li>
+<li class="dev"><div><b><span class="num">06</span>平行世界</b><p>開發中·跨世界角色和獨立長期存檔</p></div><span class="refs"><a class="ref" aria-label="查看第 10 項　平行世界" href="#U10">10</a></span></li>
+<li class=""><div><b><span class="num">07</span>ANGEL Space</b><p>個人空間、主頁、貼文與展示</p></div><span class="refs"><a class="ref" aria-label="查看第 12 項　ANGEL.NET 好友與群聊" href="#U12">12</a></span></li>
+<li class="dev"><div><b><span class="num">08</span>ANGEL Live</b><p>開發中·既有虛擬直播可用，真人共同主持待驗收</p></div><span class="refs"><a class="ref" aria-label="查看第 14 項　直播與電台" href="#U14">14</a></span></li>
+<li class="dev"><div><b><span class="num">09</span>ANGEL FM</b><p>開發中·既有電台可用，多人語音待驗收</p></div><span class="refs"><a class="ref" aria-label="查看第 14 項　直播與電台" href="#U14">14</a></span></li>
+<li class=""><div><b><span class="num">10</span>ANGEL Club</b><p>可建立社團、邀請角色及舉辦活動</p></div><span class="refs"><a class="ref" aria-label="查看第 13 項　社團與活動" href="#U13">13</a></span></li>
+<li class="dev"><div><b><span class="num">11</span>ANGEL Studio</b><p>開發中·創作者協作與作品發布</p></div><span class="refs"><a class="ref" aria-label="查看第 38 項　創作者工作室" href="#U38">38</a></span></li>
+<li class="dev"><div><b><span class="num">12</span>ANGEL Festival</b><p>開發中·城市活動與節慶展演</p></div><span class="refs"><a class="ref" aria-label="查看第 13 項　社團與活動" href="#U13">13</a>
+<a class="ref" aria-label="查看第 37 項　大型虛擬世界" href="#U37">37</a></span></li>
+<li class=""><div><b><span class="num">13</span>虛擬手機</b><p>可開啟手機應用並切換不同角色</p></div><span class="refs"><a class="ref" aria-label="查看第 24 項　虛擬手機與桌面" href="#U24">24</a></span></li>
+<li class=""><div><b><span class="num">14</span>虛擬電腦</b><p>可縮放、多視窗與分割畫面</p></div><span class="refs"><a class="ref" aria-label="查看第 24 項　虛擬手機與桌面" href="#U24">24</a>
+<a class="ref" aria-label="查看第 25 項　應用程式運行框架" href="#U25">25</a></span></li>
+<li class=""><div><b><span class="num">15</span>生活管理中心</b><p>可用行事曆、待辦與生活筆記</p></div><span class="refs"><a class="ref" aria-label="查看第 27 項　日記與紀念日" href="#U27">27</a></span></li>
+<li class="dev"><div><b><span class="num">16</span>虛擬家園</b><p>開發中·房間佈置和跨世界成長</p></div><span class="refs"><a class="ref" aria-label="查看第 37 項　大型虛擬世界" href="#U37">37</a></span></li>
+<li class="dev"><div><b><span class="num">17</span>Theme Studio</b><p>開發中·可用主題工坊，擴充編輯器待驗收</p></div><span class="refs"><a class="ref" aria-label="查看第 26 項　Theme Studio" href="#U26">26</a></span></li>
+<li class="dev"><div><b><span class="num">18</span>個人知識工作空間</b><p>開發中·已有筆記與虛擬檔案，知識圖譜待驗收</p></div><span class="refs"><a class="ref" aria-label="查看第 28 項　虛擬檔案管理" href="#U28">28</a>
+<a class="ref" aria-label="查看第 29 項　小組件系統" href="#U29">29</a></span></li>
+<li class="dev"><div><b><span class="num">19</span>WARMTH TABLE</b><p>開發中·可建真人戰役，語音中繼與模組商城待驗收</p></div><span class="refs"><a class="ref" aria-label="查看第 15 項　多規則引擎" href="#U15">15</a>
+<a class="ref" aria-label="查看第 16 項　AI 主持人及 AI 玩家" href="#U16">16</a>
+<a class="ref" aria-label="查看第 17 項　角色卡與骰子" href="#U17">17</a>
+<a class="ref" aria-label="查看第 18 項　通用模組導入器" href="#U18">18</a>
+<a class="ref" aria-label="查看第 19 項　防劇透權限隔離" href="#U19">19</a>
+<a class="ref" aria-label="查看第 20 項　線索板與 VTT" href="#U20">20</a>
+<a class="ref" aria-label="查看第 21 項　真人聯機與語音" href="#U21">21</a>
+<a class="ref" aria-label="查看第 22 項　長期戰役存檔" href="#U22">22</a>
+<a class="ref" aria-label="查看第 23 項　主持人控制台" href="#U23">23</a></span></li>
+<li class="dev"><div><b><span class="num">20</span>WARMTH PLAY</b><p>開發中·已有好友遊戲，聯機大廳待整合</p></div><span class="refs"><a class="ref" aria-label="查看第 36 項　聯機遊戲中心" href="#U36">36</a></span></li>
+<li class="dev"><div><b><span class="num">21</span>WARMTH WORLD</b><p>開發中·新霓市與跨世界移動</p></div><span class="refs"><a class="ref" aria-label="查看第 37 項　大型虛擬世界" href="#U37">37</a></span></li>
+<li class="dev"><div><b><span class="num">22</span>WARMTH VR</b><p>開發中·VR 實機與私人地圖</p></div><span class="refs"><a class="ref" aria-label="查看第 37 項　大型虛擬世界" href="#U37">37</a>
+<a class="ref" aria-label="查看第 40 項　SDK 與開發者平台" href="#U40">40</a></span></li>
+<li class="dev"><div><b><span class="num">23</span>Story Universe</b><p>開發中·分鏡劇場可用，完整視覺小說編輯器待驗收</p></div><span class="refs"><a class="ref" aria-label="查看第 11 項　多角色劇場" href="#U11">11</a>
+<a class="ref" aria-label="查看第 18 項　通用模組導入器" href="#U18">18</a>
+<a class="ref" aria-label="查看第 38 項　創作者工作室" href="#U38">38</a></span></li>
+<li class="dev"><div><b><span class="num">24</span>Mystery Club</b><p>開發中·推理謎案與多人主持</p></div><span class="refs"><a class="ref" aria-label="查看第 36 項　聯機遊戲中心" href="#U36">36</a></span></li>
+<li class="dev"><div><b><span class="num">25</span>WARMTH Agent</b><p>開發中·代理協作、授權及預算控制</p></div><span class="refs"><a class="ref" aria-label="查看第 30 項　MCP 控制台" href="#U30">30</a>
+<a class="ref" aria-label="查看第 33 項　任務執行器" href="#U33">33</a>
+<a class="ref" aria-label="查看第 35 項　授權及審計紀錄" href="#U35">35</a></span></li>
+<li class=""><div><b><span class="num">26</span>Workflow Studio</b><p>可建立技能、節點和工作流版本</p></div><span class="refs"><a class="ref" aria-label="查看第 31 項　Skills 系統" href="#U31">31</a>
+<a class="ref" aria-label="查看第 32 項　工作流編輯器" href="#U32">32</a>
+<a class="ref" aria-label="查看第 34 項　背景排程" href="#U34">34</a></span></li>
+<li class=""><div><b><span class="num">27</span>WARMTH Academy</b><p>可進入學習與練習功能</p></div><span class="refs"><a class="ref" aria-label="查看第 25 項　應用程式運行框架" href="#U25">25</a>
+<a class="ref" aria-label="查看第 27 項　日記與紀念日" href="#U27">27</a></span></li>
+<li class="dev"><div><b><span class="num">28</span>WARMTH Creator</b><p>開發中·角色、劇本及素材協作工具</p></div><span class="refs"><a class="ref" aria-label="查看第 38 項　創作者工作室" href="#U38">38</a></span></li>
+<li class="dev"><div><b><span class="num">29</span>WARMTH Marketplace</b><p>開發中·授權模組投稿審查和更新</p></div><span class="refs"><a class="ref" aria-label="查看第 39 項　素材與模組商城" href="#U39">39</a></span></li>
+<li class="dev"><div><b><span class="num">30</span>WARMTH Developer</b><p>開發中·SDK、第三方應用及開發者控制台</p></div><span class="refs"><a class="ref" aria-label="查看第 40 項　SDK 與開發者平台" href="#U40">40</a>
+<a class="ref" aria-label="查看第 41 項　跨平台同步" href="#U41">41</a></span></li></ol>
+</section>
+<section class="sheet" id="core">
+<small>CORE　／　共用能力</small><h2>12 個核心引擎</h2>
+<p class="intro">八個產品共用帳號、角色、模型服務、記憶、權限、虹幣、素材和雲端存檔。下列分工用來追蹤服務責任和驗收範圍。</p>
+<ul class="grid engines"><li><b lang="en">Personality</b><span>人格與行為</span><span class="refs"><a class="ref" aria-label="查看第 3 項　世界書與防 OOC" href="#U03">03</a></span></li>
+<li><b lang="en">Memory</b><span>記憶隔離</span><span class="refs"><a class="ref" aria-label="查看第 2 項　記憶引擎與記憶隔離" href="#U02">02</a></span></li>
+<li><b lang="en">Life</b><span>角色活動</span><span class="refs"><a class="ref" aria-label="查看第 8 項　角色生命系統" href="#U08">08</a></span></li>
+<li><b lang="en">Emotion</b><span>心情與語氣</span><span class="refs"><a class="ref" aria-label="查看第 8 項　角色生命系統" href="#U08">08</a></span></li>
+<li><b lang="en">World</b><span>世界線與季節</span><span class="refs"><a class="ref" aria-label="查看第 10 項　平行世界" href="#U10">10</a>
+<a class="ref" aria-label="查看第 13 項　社團與活動" href="#U13">13</a></span></li>
+<li><b lang="en">Social</b><span>真人與角色關係</span><span class="refs"><a class="ref" aria-label="查看第 12 項　ANGEL.NET 好友與群聊" href="#U12">12</a></span></li>
+<li><b lang="en">Agent</b><span>工具授權</span><span class="refs"><a class="ref" aria-label="查看第 33 項　任務執行器" href="#U33">33</a>
+<a class="ref" aria-label="查看第 35 項　授權及審計紀錄" href="#U35">35</a></span></li>
+<li><b lang="en">Narrative</b><span>場景與分支</span><span class="refs"><a class="ref" aria-label="查看第 11 項　多角色劇場" href="#U11">11</a>
+<a class="ref" aria-label="查看第 18 項　通用模組導入器" href="#U18">18</a></span></li>
+<li><b lang="en">Rule</b><span>伺服器檢定</span><span class="refs"><a class="ref" aria-label="查看第 15 項　多規則引擎" href="#U15">15</a></span></li>
+<li><b lang="en">Voice</b><span>語音與字幕</span><span class="refs"><a class="ref" aria-label="查看第 21 項　真人聯機與語音" href="#U21">21</a></span></li>
+<li><b lang="en">Render</b><span>2D 與 3D 場景</span><span class="refs"><a class="ref" aria-label="查看第 37 項　大型虛擬世界" href="#U37">37</a></span></li>
+<li><b lang="en">Security</b><span>身分與權限</span><span class="refs"><a class="ref" aria-label="查看第 1 項　統一帳號與身份驗證" href="#U01">01</a>
+<a class="ref" aria-label="查看第 6 項　權限及隱私中心" href="#U06">06</a></span></li></ul>
+<div class="qualities">
+<section><h3>先驗證一條完整路徑</h3>
+<p>在好友戰役完成回合，確認伺服器存檔。挑一則公開紀錄放入虛擬檔案，再主動選擇是否保留在角色記憶。到 ANGEL.NET 檢查草稿，未按發布前不得公開。</p>
+<p>關閉分享，再以另一個帳號檢查一次。未公開線索、私人筆記和模型憑證都不應出現。角色的虛構活動不能觸發現實工具。</p></section>
+<section><h3>效能目標與量測方式</h3>
+<p>一般裝置以穩定 60 FPS 為目標，支援高刷新率的裝置另測 120 Hz。本機切頁第 95 百分位不超過 150 毫秒，訊息顯示不超過 100 毫秒。服務可用性目標 99.9%。這些是開發目標。</p>
+<p>記錄瀏覽器、裝置、資料量和網路。將模型耗時與網頁顯示時間分開測量。長對話檢查分頁、串流取消、重連和重送。</p></section>
+<section><h3>資料與版本遷移</h3>
+<p>先比對身分及存檔版本，再做可回復備份。隔離環境重複遷移兩次，檢查新增欄位可省略。故障時保留舊檔，衝突由使用者決定，不用空資料覆蓋原件。</p></section>
+<section><h3>模型、預算與審計</h3>
+<p>一般角色日程以規則運算。重要互動才依授權使用模型。設定用量上限、安靜時段與停止方式。敏感操作先確認範圍，錯誤重試要沿用同一筆收據。</p></section>
+</div>
+</section>
+<section class="sheet" id="backup">
+<small>PORTABLE COPY　／　匯入與匯出</small><h2>帶走這份進度</h2>
+<p>勾選只留在目前瀏覽器。清除網站資料、無痕瀏覽或更換裝置前，請先匯出。離線網頁副本包含目前勾選，JSON 可在另一台裝置匯入。兩種格式都不含帳號、角色或聊天內容。</p>
+<div class="controls"><button class="primary" id="export">匯出 JSON</button><button id="import">匯入 JSON</button><input type="file" hidden id="incoming">
+<button id="portable">下載離線網頁</button><button id="md">下載文字清單</button><button id="print">列印或存 PDF</button><button id="clear" class="flat danger">清空勾選</button></div>
+<p>手機無法直接開啟下載檔時，可在一般瀏覽器開啟此頁，等「可離線開啟」出現後再斷網。若無法選檔，可貼上進度文字。</p>
+<div class="controls"><button id="paste">貼上進度</button><button data-copy="json">複製進度文字</button><button id="undo" hidden>復原上次批次變更</button></div>
+</section>
+<footer><div class="wordmark"><i></i> 餘溫 <span>WARMTH</span></div><div class="links">
+<a href="https://watermelon0307.github.io/" rel="noreferrer">開啟餘溫 ↗</a>
+<a href="https://watermelon0307.github.io/docs/universe/warmth-universe.pdf" rel="noreferrer">本版 PDF ↗</a>
+<a href="https://watermelon0307.github.io/docs/warmth-2027.html" rel="noreferrer">2027 原始規劃 ↗</a>
+<a href="https://watermelon0307.github.io/docs/warmth-2027.pdf" rel="noreferrer">原版 PDF ↗</a>
+<a href="#top">回到頂端 ↑</a></div>
+<p>本頁自帶圖文，不依賴外部字型或登入服務。PDF、參考檔、舊版規劃和應用連結需要網路。</p></footer>
+</main>
+<aside id="toast" role="status" aria-live="polite" hidden></aside>
+<dialog id="confirm" aria-labelledby="action">
+<h3 id="action"></h3><p id="detail"></p>
+<div class="controls"><button id="cancel">取消</button><button id="merge" class="primary">只加入勾選</button><button id="overwrite">套用匯入進度</button></div>
+</dialog>
+<dialog id="editor" aria-labelledby="purpose">
+<h3 id="purpose"></h3><p id="advice"></p><textarea id="buffer" aria-label="進度文字" spellcheck="false" rows="8"></textarea>
+<div class="controls"><button id="close">關閉</button><button id="read" class="primary">預覽匯入</button></div>
+</dialog>
+<script id="snapshot" type="application/json">{"checked":[]}</script>
+<script>
+(() => {
+'use strict';
+const $=id=>document.getElementById(id);
+const all=(q,el=document)=>[...el.querySelectorAll(q)];
+const boxes=all('input[data-id]');
+const keys=boxes.map(x=>x.dataset.id);
+const main=keys.filter(k=>k.startsWith('U')),legacy=keys.filter(k=>k.startsWith('L'));
+const marker='warmth.universe.progress',version=1;
+const snapshot=$('snapshot');
+const seed=JSON.parse(snapshot.textContent);
+const unique=/^[0-9a-f]{20}$/.test(seed.id)?seed.id:'web';
+const namespace='warmth.local.docs.universe.v1.'+unique+'.';
+const initial=new Set(seed.checked);
+const state=new Set(initial),pending=new Set();
+const same=(a,b)=>a.size===b.size&&[...a].every(k=>b.has(k));
+const count=ids=>ids.filter(k=>state.has(k)).length;
+let usable=false,readOnly=false,undo=null,batch=null,alertTimer;
+function announce(message){
+  clearTimeout(alertTimer);
+  $('toast').textContent=message;
+  $('toast').hidden=false;
+  alertTimer=setTimeout(()=>$('toast').hidden=true,4800);
+}
+function readable(){
+  $('saved').textContent=readOnly?'發現不相容紀錄，已停寫，請先匯出':usable&&!pending.size?'已在此瀏覽器儲存':'僅暫存，請先匯出進度';
+  $('saved').classList.toggle('error',!usable||readOnly||pending.size>0);
+}
+function setOne(k,v){if(v)state.add(k);else state.delete(k);}
+function sync(){
+  try{
+    const values=new Map();
+    for(const k of keys){
+      const v=localStorage.getItem(namespace+k);
+      if(v!==null&&v!=='1'&&v!=='0'){readOnly=true;return;}
+      if(!pending.has(k))values.set(k,v===null?initial.has(k):v==='1');
+    }
+    for(const [k,value] of values)setOne(k,value);
+    readOnly=false;
+    usable=true;
+  }catch{usable=false;}
+}
+// Independent keys prevent a stale tab from erasing a different checkbox.
+// A failed write stays in memory and in every exported copy.
+function persist(){
+  if(readOnly)return;
+  try{
+    for(const k of [...pending]){
+      const key=namespace+k,value=state.has(k)?'1':'0';
+      localStorage.setItem(key,value);
+      if(localStorage.getItem(key)!==value)throw Error();
+      pending.delete(k);
+    }
+    usable=true;
+  }catch{usable=false;}
+}
+function filter(){
+  const query=$('query').value.trim().normalize('NFKC').toLowerCase(), view=$('view').value;
+  let shown=0;
+  for(const group of all('.group[data-set="U"]')){
+    let local=0;
+    const groupMatch=group.querySelector('h2').textContent.includes(query);
+    for(const el of all('.check',group)){
+      const ok=state.has(el.id);
+      const mode=view==='all'||view==='ok'&&ok||view==='todo'&&!ok||view==='dev'&&el.classList.contains('dev');
+      el.hidden=!(mode&&(groupMatch||el.textContent.normalize('NFKC').toLowerCase().includes(query)||el.id.toLowerCase()===query));
+      if(!el.hidden)local++;
+    }
+    group.hidden=!local;
+    shown+=local;
+  }
+  $('matches').textContent=shown?'顯示 '+shown+' 項':'沒有符合的項目，可清除篩選再試。';
+}
+function render(){
+  for(const el of boxes){
+    el.checked=state.has(el.dataset.id);
+    el.closest('article').classList.toggle('complete',el.checked);
+  }
+  for(const g of all('.group')){
+    const ns=all('input[data-id]',g).map(el=>el.dataset.id);
+    g.querySelector('.subtotal').textContent=count(ns)+' / '+ns.length;
+  }
+  const n=count(main);
+  $('score').textContent=n+' / '+main.length;
+  $('percent').textContent=Math.round(n*100/main.length)+'%';
+  $('bar').value=n;
+  $('priorScore').textContent=count(legacy)+' / '+legacy.length;
+  $('undo').hidden=!undo;
+  readable();
+  filter();
+}
+function refresh(){
+  const before=new Set(state);
+  sync();
+  if(!same(state,before))undo=null;
+  render();
+}
+function apply(next,remember=true){
+  const before=new Set(state);
+  for(const k of keys)if(next.has(k)!==state.has(k)){pending.add(k);setOne(k,next.has(k));}
+  undo=remember&&!same(state,before)?{before,after:new Set(state)}:null;
+  persist();render();
+}
+for(const box of boxes)box.onchange=()=>{
+  const v=box.checked,k=box.dataset.id;
+  sync();
+  setOne(k,v);pending.add(k);undo=null;
+  persist();render();
+};
+window.addEventListener('storage',e=>{if(!e.key||e.key.startsWith(namespace))refresh();});
+window.addEventListener('pageshow',refresh);
+window.addEventListener('pagehide',()=>{if(pending.size)persist();});
+$('query').oninput=filter;
+$('view').onchange=filter;
+function reset(){$('view').value='all';$('query').value='';filter();}
+$('resetFilter').onclick=reset;
+for(const link of all('.groups a,.ref')){
+  link.onclick=()=>{
+    reset();
+    requestAnimationFrame(()=>{
+      const dest=$(link.hash.slice(1));
+      dest?.focus({preventScroll:true});
+      dest?.scrollIntoView({block:'start'});
+    });
+  };
+}
+function record(){
+  return JSON.stringify({format:marker,version,checked:keys.filter(k=>state.has(k))},null,2);
+}
+function parse(raw){
+  if(typeof raw!=='string'||raw.length>32768)throw Error();
+  const data=JSON.parse(raw.replace(/^\uFEFF/u,''));
+  if(!data||data.format!==marker||data.version!==version||!Array.isArray(data.checked)||
+    data.checked.length>keys.length||!data.checked.every(id=>keys.includes(id))||
+    new Set(data.checked).size!==data.checked.length)throw Error();
+  return new Set(data.checked);
+}
+function checklist(series){
+  const chosen=series==='U'?main:legacy;
+  const lines=['# 餘溫　'+(series==='U'?'全平台開發驗收':'原始開發清單')+'　'+count(chosen)+' / '+chosen.length,''];
+  for(const g of all('.group[data-set="'+series+'"]')){
+    lines.push('## '+g.querySelector('h2,h3').textContent,'');
+    for(const input of all('input[data-id]',g)){
+      const k=input.dataset.id;
+      const txt=input.labels[0].lastChild.textContent;
+      lines.push('- ['+(state.has(k)?'x':' ')+'] '+k+' '+txt);
+      if(series==='U')lines.push('  '+$(k).querySelector('p').textContent);
+    }
+    lines.push('');
+  }
+  return lines.join('\n');
+}
+function dialog(dialogEl){
+  if(typeof dialogEl.showModal==='function')dialogEl.showModal();
+  else {dialogEl.setAttribute('open','');dialogEl.scrollIntoView();}
+}
+function close(el){
+  if(typeof el.close==='function')el.close();
+  else el.removeAttribute('open');
+}
+function manual(content){
+  const editing=content===null;
+  $('purpose').textContent=editing?'貼上進度':'複製文字';
+  $('advice').textContent=editing?'貼上從這份驗收簿匯出的 JSON，下一步會先顯示變更範圍。':'長按下方文字後選擇「全部選取」及「複製」。';
+  $('buffer').value=content||'';
+  $('buffer').readOnly=!editing;
+  $('read').hidden=!editing;
+  dialog($('editor'));
+  $('buffer').focus();
+  if(!editing)$('buffer').select();
+}
+for(const b of all('[data-copy]'))b.onclick=async()=>{
+  refresh();
+  const id=b.dataset.copy;
+  const text=id==='json'?record():checklist(id);
+  try{
+    await navigator.clipboard.writeText(text);
+    announce(id==='json'?'已複製進度文字。':'已複製整份清單。');
+  }catch{manual(text);}
+};
+function download(filename,value,type){
+  try{
+    const link=document.createElement('a');
+    if(!('download' in link))throw Error();
+    const url=URL.createObjectURL(new Blob([value],{type:type+';charset=utf-8'}));
+    link.href=url;link.download=filename;
+    document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    announce('請在瀏覽器下載紀錄確認檔案。');
+  }catch{manual(type==='text/html'?record():value);}
+}
+$('export').onclick=()=>{refresh();download('warmth-universe.json',record(),'application/json');};
+$('md').onclick=()=>{refresh();download('warmth-universe.md',checklist('U')+'\n'+checklist('L'),'text/markdown');};
+$('print').hidden=typeof window.print!=='function';
+$('print').onclick=()=>{reset();window.print();};
+$('portable').onclick=async()=>{
+  // Never serialize a live DOM: clipboard text, injected nodes and browser
+  // extensions must stay out of exported HTML. Copy only a clean source page.
+  refresh();
+  try{
+    if(location.protocol==='file:')throw Error();
+    const page=new URL(location.href);
+    page.hash='';page.search='';
+    const cache=await offlinePage(page);
+    const html=await (cache||await fetch(page,{cache:'no-store',credentials:'omit'})).text();
+    const tag='<script id="snapshot" type="application/json">';
+    const blank=tag+'{"checked":[]}';
+    if(!html.startsWith('<!doctype html>')||html.split(blank).length!==2||!html.trimEnd().endsWith('</html>'))throw Error();
+    const id=Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>b.toString(16).padStart(2,'0')).join('');
+    download('warmth-universe.html',html.replace(blank,tag+JSON.stringify({id,checked:keys.filter(k=>state.has(k))})),'text/html');
+  }catch{announce('無法取得原始網頁，請先匯出 JSON。');}
+};
+function proposal(type,data){
+  refresh();
+  batch={before:new Set(state),type,data};
+  const clear=type==='clear';
+  const add=[...data].filter(k=>!state.has(k)).length;
+  const remove=[...state].filter(k=>!data.has(k)).length;
+  $('action').textContent=clear?'清空兩份清單的勾選？':'確認匯入內容';
+  $('detail').textContent=clear?'將取消 '+state.size+' 個勾選。可取消並先匯出備份。':
+    '新版 '+main.filter(k=>data.has(k)).length+' / 41，原版 '+legacy.filter(k=>data.has(k)).length+
+    ' / 23。合併會新增 '+add+' 個勾選，完整套用還會取消 '+remove+' 個勾選。';
+  $('merge').hidden=clear;
+  $('overwrite').textContent=clear?'清空勾選':'完整套用';
+  dialog($('confirm'));
+  $('cancel').focus();
+}
+function commit(merge){
+  if(!batch)return;
+  const {before,data,type}=batch;
+  close($('confirm'));batch=null;refresh();
+  if(!same(before,state))return announce('這份進度已在其他分頁更新，請重新確認。');
+  apply(merge?new Set([...state,...data]):data);
+  announce(type==='clear'?'已清空勾選。':merge?'已合併勾選。':'已套用匯入進度。');
+}
+$('merge').onclick=()=>commit(true);
+$('overwrite').onclick=()=>commit(false);
+$('cancel').onclick=()=>{batch=null;close($('confirm'));};
+$('confirm').oncancel=()=>{batch=null;};
+$('clear').onclick=()=>proposal('clear',new Set());
+$('undo').onclick=()=>{
+  const prior=undo;refresh();
+  if(!prior||!same(state,prior.after))return announce('已經有新的勾選，保留目前的進度。');
+  apply(prior.before,false);announce('已復原上一個批次操作。');
+};
+$('paste').onclick=()=>manual(null);
+$('close').onclick=()=>close($('editor'));
+$('read').onclick=()=>{
+  try{
+    const data=parse($('buffer').value);
+    close($('editor'));$('buffer').value='';
+    proposal('import',data);
+  }catch{$('advice').textContent='格式、版本或項目編號有誤，原有進度已保留。';}
+};
+$('import').onclick=()=>$('incoming').click();
+$('incoming').onchange=async()=>{
+  const file=$('incoming').files?.[0];$('incoming').value='';
+  if(!file)return;
+  try{
+    if(file.size>32768)throw Error();
+    proposal('import',parse(await file.text()));
+  }catch{announce('無法匯入。請使用本清單匯出的 JSON，原有進度已保留。');}
+};
+async function offlinePage(page){
+  try{
+    const cache=await caches.open('warmth-universe-plan:'+page.pathname);
+    return await cache.match(page.href);
+  }catch{return null;}
+}
+async function offline(){
+  if(location.protocol==='file:'||unique!=='web'){
+    $('network').textContent='已開啟離線副本';
+    $('portable').hidden=true;
+    return;
+  }
+  const net=$('network'),path=location.pathname;
+  if(!window.isSecureContext||!('serviceWorker' in navigator)||!path.endsWith('/checklist.html')){
+    net.textContent='可下載離線網頁';return;
+  }
+  const page=new URL(path,location.origin);
+  const ready=async()=>{
+    if(navigator.serviceWorker.controller?.scriptURL!==new URL('checklist-sw.js',page).href)return false;
+    if(!await offlinePage(page))return false;
+    net.textContent='可離線開啟';return true;
+  };
+  try{
+    if(await ready())return;
+    const reg=await navigator.serviceWorker.register(new URL('checklist-sw.js',page),{scope:page.href,updateViaCache:'none'});
+    if(reg.scope!==page.href)throw Error();
+    navigator.serviceWorker.addEventListener('controllerchange',()=>void ready());
+    if(!await ready())net.textContent='準備離線副本中';
+    setTimeout(async()=>{if(!await ready())net.textContent='請下載離線網頁';},9000);
+  }catch{net.textContent='請下載離線網頁';}
+}
+refresh();
+offline();
+})();
+</script>
+</body>
+</html>

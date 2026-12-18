@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f8f6f1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-<!--hash-->'; worker-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta name="warmth-universe" content="1">
+<title>餘溫・全平台驗收簿｜41 項開發驗收與 2027 藍圖</title>
+<style><!--style--></style>
+</head>
+<body>
+<a class="skip" href="#accept">直接核對清單</a>
+<header class="mast" id="top"><span class="wordmark"><i></i> 餘溫 <span>WARMTH</span></span><span lang="en">UNIVERSE　/　2027</span></header>
+<main>
+<section class="hero">
+<div>
+<small>PRODUCT ROADMAP　／　產品藍圖</small>
+<h1>全平台驗收簿</h1>
+<p>從角色生活、好友聚會到一場長期戰役。用同一個帳號，確認各項資料能妥善銜接，權限也跟著生效。</p>
+</div>
+<svg viewBox="0 0 340 205" aria-hidden="true" focusable="false">
+ <defs>
+ <linearGradient id="sun" x1=".22" y1="0" x2=".81" y2=".97"><stop stop-color="#ffdf9c"/><stop offset=".67" stop-color="#fb9071"/><stop offset="1" stop-color="#dd5b5c"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#ffc37c" stop-opacity=".54"/><stop offset="1" stop-color="#ffc37c" stop-opacity="0"/></radialGradient>
+ </defs>
+ <circle cx="177" cy="104" r="104" fill="url(#halo)"/>
+ <g transform="rotate(-19 172 102)">
+ <ellipse cx="172" cy="103" rx="164" ry="47" stroke="currentColor" stroke-opacity=".6" fill="none"/>
+ <ellipse cx="172" cy="103" rx="132" ry="30" stroke="currentColor" stroke-opacity=".5" fill="none" stroke-dasharray="3 5"/>
+ <circle cx="173" cy="99" r="74" fill="url(#sun)"/>
+ <path d="M8 103a164 47 0 0 0 328 0" stroke="currentColor" stroke-opacity=".8" fill="none"/>
+ <path d="M40 103a132 30 0 0 0 264 0" stroke="currentColor" stroke-opacity=".6" fill="none" stroke-dasharray="3 5"/>
+ <circle cx="69" cy="140" r="9" fill="#416f72"/><circle cx="280" cy="68" r="4" fill="currentColor"/>
+ </g>
+ <path fill="currentColor" d="M64 42q2 16 16 17-14 1-16 16-1-15-16-16 15-1 16-17m216 69q1 11 11 12-10 1-11 11-1-10-11-11 10-1 11-12"/>
+ <circle cx="109" cy="34" r="3" fill="#d2815f"/><circle cx="251" cy="168" r="4" fill="#dc7a66"/>
+</svg>
+</section>
+<nav class="index" aria-label="驗收簿章節">
+<a href="#accept">41 項驗收</a><a href="#legacy">原 23 項</a><a href="#phases">版本路線</a><a href="#modules">30 個模組</a><a href="#core">核心與品質</a><a href="#backup">備份進度</a>
+</nav>
+<section class="dashboard" id="accept">
+<div class="score"><div><small>我的驗收進度</small><b id="score">0 / 41</b></div><div class="meter"><div id="percent">0%</div><progress aria-label="我的驗收進度" id="bar" max="41" value="0">0%</progress></div></div>
+<div class="dashboard-right"><p>勾選表示你已按步驟核對過。數字只計算你的紀錄，與開發完成度分開。開發中的部分已標明。</p>
+<div class="state"><span id="saved" role="status">載入本機紀錄…</span><span id="network">檢查離線版本…</span></div></div>
+</section>
+<noscript><p>目前只能閱讀。請把此頁開在瀏覽器並啟用 JavaScript，即可勾選、儲存、匯入與匯出。</p></noscript>
+<div class="filters">
+<label class="search">搜尋<input id="query" name="keyword" type="search" inputmode="search" autocomplete="off" placeholder="功能、驗收方式或編號"></label>
+<label class="filter"><span>篩選</span><select id="view"><option value="all">全部項目</option><option value="todo">尚未核對</option><option value="ok">已核對</option><option value="dev">開發中</option></select></label>
+<button id="resetFilter" type="button" class="flat">清除篩選</button>
+</div>
+<nav class="groups" aria-label="跳到驗收分類"><!--tabs--></nav>
+<div class="section-actions"><button data-copy="U">複製 41 項</button><a href="#backup">匯出進度 ↓</a><span id="matches" role="status"></span></div>
+<div id="sections"><!--checks--></div>
+<section class="sheet" id="legacy">
+<div class="heading"><div><small>2027　／　前版對照</small><h2>原來的 23 項</h2></div><output id="priorScore">0 / 23</output></div>
+<p class="intro">按右側編號可回到新版驗收項目。舊版一項有時對應新版多項，兩組勾選分開保存，避免誤判。上方篩選只作用於 41 項清單。</p>
+<div class="section-actions"><button data-copy="L">複製 23 項</button><a href="#accept">新版清單 ↑</a></div>
+<!--prior-->
+</section>
+<section class="sheet" id="phases">
+<small>RELEASE MAP　／　交付順序</small><h2>從核心到開放生態</h2>
+<p class="intro">V2.1 至 V7.0 是規劃階段。實際網頁版本另行編號，同一版本可以先交付經過驗證的部分。</p>
+<ol class="grid phases"><!--route--></ol>
+</section>
+<section class="sheet" id="modules">
+<small>MODULES　／　範圍對照</small><h2>30 個大型模組</h2>
+<p class="intro">每個模組都可以回到相關驗收項目。開發中代表該範圍仍有功能或使用情境待補。</p>
+<ol class="grid modules"><!--catalog--></ol>
+</section>
+<section class="sheet" id="core">
+<small>CORE　／　共用能力</small><h2>12 個核心引擎</h2>
+<p class="intro">八個產品共用帳號、角色、模型服務、記憶、權限、虹幣、素材和雲端存檔。下列分工用來追蹤服務責任和驗收範圍。</p>
+<ul class="grid engines"><!--engines--></ul>
+<div class="qualities">
+<section><h3>先驗證一條完整路徑</h3>
+<p>在好友戰役完成回合，確認伺服器存檔。挑一則公開紀錄放入虛擬檔案，再主動選擇是否保留在角色記憶。到 ANGEL.NET 檢查草稿，未按發布前不得公開。</p>
+<p>關閉分享，再以另一個帳號檢查一次。未公開線索、私人筆記和模型憑證都不應出現。角色的虛構活動不能觸發現實工具。</p></section>
+<section><h3>效能目標與量測方式</h3>
+<p>一般裝置以穩定 60 FPS 為目標，支援高刷新率的裝置另測 120 Hz。本機切頁第 95 百分位不超過 150 毫秒，訊息顯示不超過 100 毫秒。服務可用性目標 99.9%。這些是開發目標。</p>
+<p>記錄瀏覽器、裝置、資料量和網路。將模型耗時與網頁顯示時間分開測量。長對話檢查分頁、串流取消、重連和重送。</p></section>
+<section><h3>資料與版本遷移</h3>
+<p>先比對身分及存檔版本，再做可回復備份。隔離環境重複遷移兩次，檢查新增欄位可省略。故障時保留舊檔，衝突由使用者決定，不用空資料覆蓋原件。</p></section>
+<section><h3>模型、預算與審計</h3>
+<p>一般角色日程以規則運算。重要互動才依授權使用模型。設定用量上限、安靜時段與停止方式。敏感操作先確認範圍，錯誤重試要沿用同一筆收據。</p></section>
+</div>
+</section>
+<section class="sheet" id="backup">
+<small>PORTABLE COPY　／　匯入與匯出</small><h2>帶走這份進度</h2>
+<p>勾選只留在目前瀏覽器。清除網站資料、無痕瀏覽或更換裝置前，請先匯出。離線網頁副本包含目前勾選，JSON 可在另一台裝置匯入。兩種格式都不含帳號、角色或聊天內容。</p>
+<div class="controls"><button class="primary" id="export">匯出 JSON</button><button id="import">匯入 JSON</button><input type="file" hidden id="incoming">
+<button id="portable">下載離線網頁</button><button id="md">下載文字清單</button><button id="print">列印或存 PDF</button><button id="clear" class="flat danger">清空勾選</button></div>
+<p>手機無法直接開啟下載檔時，可在一般瀏覽器開啟此頁，等「可離線開啟」出現後再斷網。若無法選檔，可貼上進度文字。</p>
+<div class="controls"><button id="paste">貼上進度</button><button data-copy="json">複製進度文字</button><button id="undo" hidden>復原上次批次變更</button></div>
+</section>
+<footer><div class="wordmark"><i></i> 餘溫 <span>WARMTH</span></div><div class="links">
+<a href="https://watermelon0307.github.io/" rel="noreferrer">開啟餘溫 ↗</a>
+<a href="https://watermelon0307.github.io/docs/universe/warmth-universe.pdf" rel="noreferrer">本版 PDF ↗</a>
+<a href="https://watermelon0307.github.io/docs/warmth-2027.html" rel="noreferrer">2027 原始規劃 ↗</a>
+<a href="https://watermelon0307.github.io/docs/warmth-2027.pdf" rel="noreferrer">原版 PDF ↗</a>
+<a href="#top">回到頂端 ↑</a></div>
+<p>本頁自帶圖文，不依賴外部字型或登入服務。PDF、參考檔、舊版規劃和應用連結需要網路。</p></footer>
+</main>
+<aside id="toast" role="status" aria-live="polite" hidden></aside>
+<dialog id="confirm" aria-labelledby="action">
+<h3 id="action"></h3><p id="detail"></p>
+<div class="controls"><button id="cancel">取消</button><button id="merge" class="primary">只加入勾選</button><button id="overwrite">套用匯入進度</button></div>
+</dialog>
+<dialog id="editor" aria-labelledby="purpose">
+<h3 id="purpose"></h3><p id="advice"></p><textarea id="buffer" aria-label="進度文字" spellcheck="false" rows="8"></textarea>
+<div class="controls"><button id="close">關閉</button><button id="read" class="primary">預覽匯入</button></div>
+</dialog>
+<script id="snapshot" type="application/json">{"checked":[]}</script>
+<script>
+<!--script-->
+</script>
+</body>
+</html>

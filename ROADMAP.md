@@ -1,5 +1,15 @@
 # 餘溫 WARMTH · 製作順序
 
+## 全平台驗收簿 · WARMTH UNIVERSE
+
+[用手機打開 41 項清單](https://watermelon0307.github.io/docs/universe/checklist.html) · [下載 10 頁 PDF](https://watermelon0307.github.io/docs/universe/warmth-universe.pdf) · [架構與遷移順序](docs/universe/architecture.md)
+
+新版將原本 23 項逐一對照 41 項驗收情境、30 個功能模組與 12 個引擎。兩份清單各自記錄勾選，與下面的歷史版本分開。頁面標示可測範圍及開發中的缺口。百分比由自己勾選，開發團隊的測試不會替你打勾。
+
+第一次連網開啟後，等到顯示「可離線開啟」即可在同一瀏覽器離線重開。也能下載帶進度的 HTML 副本。換裝置前匯出 JSON，匯入時可選擇合併或取代並復原。手機的檔案預覽器可能無法執行網頁，建議從上方連結用瀏覽器開啟。PDF 保留空白勾選欄，要保留自己的勾選可從網頁列印。
+
+修改 `tools/universe/catalog.mjs` 後以 `node tools/universe/build.mjs --write` 同步網頁，以 `node tools/universe/checklist.e2e.mjs` 檢查。設定 `CHECKLIST_PICTURES` 為輸出目錄可同時在 Chromium 產生 PDF 與行動裝置截圖。
+
 ## 2027 發展提案 · WARMTH UNIVERSE
 
 [開啟七頁規劃與驗收清單](docs/warmth-2027.html)（下載 HTML 後用瀏覽器開啟，可列印、勾選、匯入與匯出 Markdown）。內容涵蓋 V1.5 至 V5.0、十個 AI 核心系統、三十項功能、SDK 與效能目標。勾選只存在目前瀏覽器，與 [App 內既有的 21 項開發進度](docs/warmth-priorities.md) 分開。原稿有 11 項，第 11 項「跨世界角色與存檔互通」待排序，第 12 項「效能監控與回歸測試」是建議補入的 P0。

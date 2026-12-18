@@ -2,6 +2,8 @@
 
 網頁版本 `2026-12-18-v1534-dialogue`，合併 [V1.5.33 的分鏡劇場及角色造型](warmth-v1.5.33-release.md)。原有的角色、群內補充和速度選項沿用舊資料。
 
+[開啟新版全平台驗收簿](https://watermelon0307.github.io/docs/universe/checklist.html) · [PDF](https://watermelon0307.github.io/docs/universe/warmth-universe.pdf) · [離線備份與舊版對照](../ROADMAP.md)
+
 ## 在群裡帶自己的 AI
 
 1. 在「聯機好友」進群，帶入角色。所有成員同意後，AI 才能看到授權範圍內的新對話。
