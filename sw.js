@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-17-v1524-contacts1";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-18-v1525-sync1";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -70,10 +70,13 @@ const ANGEL_BUNDLE = [
   "os/angel/an-club.js?v=20261217agenda1", "os/angel/an-room.js?v=20261217af", "os/angel/an-fm.js?v=20261217sb2",
   "os/angel/an-space.js?v=20261217vis", "os/angel/an-settings.js?v=20261217world1", "os/angel/an-main.js?v=20261217world1"
 ];
+// 聊天朗讀和 ANGEL FM 共用外殼的播放程式。用過其中一個入口時，
+// 換版前就要備好程式，不能等到下次連網。音檔及角色資料不在此清單。
+const VOICE_OUTPUT = "yw-voice-out.js";
 const APP_REOPEN = [
   OST_BUNDLE, SHORTCUTS_BUNDLE, NOTES_BUNDLE, [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"], CONNECT_BUNDLE, IDENTITY_BUNDLE,
   [...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js"],
-  ANGEL_BUNDLE, LIFE_BUNDLE, TA_PHONE_BUNDLE, [...CLOCK_BUNDLE,"os/demo-chars.js"], [...DREAM_BUNDLE,"os/rating.js"]
+  [...ANGEL_BUNDLE,VOICE_OUTPUT], LIFE_BUNDLE, TA_PHONE_BUNDLE, [...CLOCK_BUNDLE,"os/demo-chars.js"], [...DREAM_BUNDLE,"os/rating.js"]
 ];
 // 聊天擴充由 adapters.js 動態載入。換版若只保留 Main，斷網時會少了封檔、
 // 回覆版本等功能。第一個檔案是各組的入口，舊版已存過才保留這組。
@@ -84,7 +87,7 @@ const CHAT_REOPEN = [
   ["os/chat-forms.js", "os/chat-forms.css"],
   ["os/chat-real.js", "os/mood-store.js", "os/state-engine.js"],
   ["os/chat-call.js", "os/chat-call.css"],
-  ["os/chat-voice.js", "os/chat-voice.css", "os/voice-skin.js", "os/voice-skin.css"],
+  ["os/chat-voice.js", "os/chat-voice.css", "os/voice-skin.js", "os/voice-skin.css", VOICE_OUTPUT],
   ["os/chat-whisper.js"],
   ["os/chat-topics.js"],
   ["os/topics-data.js", "os/chat-topics.js", "yw-hans.js"]
@@ -198,7 +201,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-17-v1524-contacts1";
+const STARTUP_VERSION = "2026-12-18-v1525-sync1";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15531,"4a5f36fd767bb4a5369ac2702ebc6053949f57e75a3fa1ad57b05cbaa48e7287"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -468,7 +471,18 @@ async function installShell() {
   const retry=await retryCore(names,cache);
   const checked=[];
   let index = 0, saveCore = false;
+  const voiceUrl=new URL(VOICE_OUTPUT,SCOPE).href;
+  const voicePin=VERSION===STARTUP_VERSION && self.crypto?.subtle &&
+    STARTUP_COPIES.find(row=>row[0]===VOICE_OUTPUT);
   async function download(url) {
+    if (url===voiceUrl && voicePin) {
+      // 若舊版程式完全相同，連驗證請求也不必送。內容有變時，
+      // 只有本版雜湊相符的公開副本才可加入即將啟用的快取。
+      const pair=await resolvePinnedFile(voicePin,previousFile,controller.signal);
+      if (!pair || controller.signal.aborted) throw Error("Offline voice update incomplete");
+      await cache.put(...pair);
+      return;
+    }
     const resume=url===CORE_APP && retry;
     const hit=resume?.file || (entries.has(url) ? entries.get(url) : await previousFile(url));
     const headers = hit ? cond(hit) : {};
@@ -544,6 +558,13 @@ async function pinnedFile([path,size,digest], read, signal) {
   const hash=await self.crypto.subtle.digest("SHA-256",data);
   if (Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("")===digest) return [url,file];
 }
+// Only for named dependencies of a previously cached entry. Reuse the same
+// body, URL, privacy and digest checks for the stored and fetched response.
+async function resolvePinnedFile(row,read,signal) {
+  const pair=await pinnedFile(row,read,signal);
+  if (pair || signal.aborted || self.navigator?.onLine===false || self.navigator?.connection?.saveData) return pair;
+  return pinnedFile(row,key=>fetch(key,{cache:"no-cache",credentials:"omit",redirect:"error",signal}),signal);
+}
 async function copyIfPresent(read,signal) {
   const images=PUBLIC_COPIES.filter(row=>!row[3]);
   const group=PUBLIC_COPIES.filter(row=>row[3]==="weather");
@@ -593,10 +614,7 @@ async function copyStartup(read,selected,signal) {
     if (!row || signal.aborted) return;
     const url=new URL(path,SCOPE).href;
     if (selected.has(url) || !allowed.has(url)) return;
-    let pair=await pinnedFile(row,read,signal);
-    if (!pair && !signal.aborted && self.navigator?.onLine!==false && !self.navigator?.connection?.saveData) {
-      pair=await pinnedFile(row,key=>fetch(key,{cache:"no-cache",credentials:"omit",redirect:"error",signal}),signal);
-    }
+    const pair=await resolvePinnedFile(row,read,signal);
     if (pair && !signal.aborted) await cache.put(...pair);
   }
   let index=0;
