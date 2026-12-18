@@ -47,7 +47,7 @@
     async function verify(id,version) {
       const raw=await W.api('/api/characters');
       const fresh=(raw?.characters||raw).find(c=>c?.id===id);
-      if (sheet!==version || !current(id)||!safe(fresh)||fresh.name!==actor().name)fail();
+      if (sheet!==version || !current(id)||!safe(fresh)||fresh.name!==actor().name||fresh.createdAt!==actor().createdAt)fail();
     }
     const btn=(what,label,css='av-ghost',id='')=>
       `<button type="button" class="${css}" data-look="${what}" data-look-id="${esc(id)}">${esc(label)}</button>`;
@@ -73,7 +73,7 @@
         box.onclick=ev=>{
           const b=ev.target.closest('[data-look]');
           if (!b||busy||gen!==epoch||!current(id))return;
-          flush();
+          if (!flush())return;
           const action=b.dataset.look,item=shelf.items.find(it=>it.id===b.dataset.lookId);
           if (action==='studio') { W.go('Stage.html',b); return; }
           show(action,id,shelf.rev,item);

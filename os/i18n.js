@@ -25,6 +25,11 @@
 
   // 核心字串表：key → { 各語言 }。zh-Hant 是基準。
   var DICT = {
+    'files.stage': { 'zh-Hant':"分鏡劇本", 'zh-Hans':"分镜剧本", ja:"絵コンテ", ko:"스토리보드", en:"Stage script" },
+    'files.openStage': { 'zh-Hant':"開啟劇本", 'zh-Hans':"打开剧本", ja:"台本を開く", ko:"대본 열기", en:"Open script" },
+    'files.newStage': { 'zh-Hant':"分鏡劇場", 'zh-Hans':"分镜剧场", ja:"絵コンテ劇場", ko:"스토리보드 극장", en:"Story Stage" },
+    'files.stageNote': { 'zh-Hant':"選角、劇本與多結局演出", 'zh-Hans':"选角、剧本与多结局演出", ja:"配役・脚本・分岐上演", ko:"배역, 대본과 다중 엔딩", en:"Casting, scripts and multiple endings" },
+    'files.stageOld': { 'zh-Hant':"舊版劇本會開成新草稿。角色綁定和演出進度留在原檔。", 'zh-Hans':"旧版剧本会打开为新草稿。角色绑定和演出进度保留在原文件。", ja:"旧版は新しい下書きで開きます。配役と進行状況は元の作品に残ります。", ko:"이전 판은 새 초안으로 엽니다. 배역과 진행은 원본에 유지돼요.", en:"Open an earlier version as a new draft. Casting and progress stay with the original." },
     'core.stage': { 'zh-Hant':"劇本存檔與演出", 'zh-Hans':"剧本存档与演出", ja:"脚本と上演", ko:"대본과 공연", en:"Scripts and performances" },
     'core.stage.saved': { 'zh-Hant':"劇本已更新", 'zh-Hans':"剧本已更新", ja:"脚本を更新", ko:"대본 업데이트", en:"Script updated" },
     'core.stage.finished': { 'zh-Hant':"分鏡劇場已完成一次演出", 'zh-Hans':"分镜剧场已完成一次演出", ja:"上演終了", ko:"공연 마침", en:"Performance completed" },

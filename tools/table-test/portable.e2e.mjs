@@ -12,6 +12,15 @@ const history=async p=>p.evaluate(async()=>{
   const raw=await (await fetch('/api/export')).json();
   const res=await (await fetch('/api/core/files')).json();
   const row=res.items.find(r=>r.kind==='text');
+  const script=res.items.find(r=>r.kind==='stage');
+  const story=await (await fetch('/api/core/stage/'+script.id)).json();
+  if(story.position?.line!==1 || story.cast?.[0]?.cid!=='lamp' ||
+     story.cast[0].look!=='b'.repeat(32) || raw.os_stage?.length!==1)
+    throw Error('Lost script progress, casting or profile snapshot');
+  // The document body remains portable. Recovery of a full profile includes
+  // its private casts, but never embeds a local model in a script.
+  const body=await (await fetch('/api/core/files/'+script.id)).json();
+  if(/lamp|bbbbbbbb|REAL_NAME/.test(body.body))throw Error('Private details in portable script');
   const doc=await (await fetch('/api/core/files/'+row.id)).json();
   const prior=await (await fetch('/api/core/files/'+row.id+'?at=1')).json();
   const table=res.items.find(r=>r.kind==='table');
@@ -31,6 +40,21 @@ try {
     const doc=await write({op:'create',id:crypto.randomUUID(),kind:'text',title:'手記',text:'第一幕'});
     await write({op:'edit',id:doc.id,rev:doc.rev,text:'第二幕'});
     await write({op:'create',id:crypto.randomUUID(),kind:'table',title:'場景',text:'窗外的光'});
+    const now=Date.now();
+    YWVecMemApp.db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",
+      'lamp','REAL_NAME','{}',now,now);
+    const stage=async (tail,body)=>{
+      const r=await fetch('/api/core/stage'+tail,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+      if (!r.ok) throw Error('stage '+r.status);
+      return r.json();
+    };
+    const s=await stage('',{title:'演出',id:crypto.randomUUID(),rev:0,version:0,
+      cast:[{role:'a',cid:'lamp',name:'REAL_NAME',created:now,look:'b'.repeat(32)}],
+      script:{format:'warmth.stage/1',roles:[{id:'a',name:'小燈',part:''}],scenes:[
+        {id:'s',title:'港口',set:'coast',lines:[{role:'a',text:'該點燈了。',feeling:'neutral'},{role:'',text:'日落',feeling:'neutral'}],exit:'end',choices:[]}]}
+    });
+    await stage('/'+s.id+'/step',{action:'start',rev:1,version:0,key:crypto.randomUUID()});
+    await stage('/'+s.id+'/step',{action:'next',rev:1,version:1,key:crypto.randomUUID()});
     localStorage.setItem('warmth.trpg.mods',JSON.stringify([book]));
     await __yuwenLocal.flush();
   },book);
@@ -38,7 +62,7 @@ try {
     YWVecMemApp.db.setSetting('portable-test-b','原存檔');
     await __yuwenLocal.flush();
   });
-  const original={current:'第二幕',prior:'第一幕',books:['港口'],copy:'窗外的光',exported:['table','text'],history:1};
+  const original={current:'第二幕',prior:'第一幕',books:['港口'],copy:'窗外的光',exported:['stage','table','text'],history:1};
   assert.deepEqual(await history(a.page),original);
   const [dl]=await Promise.all([a.page.waitForEvent('download'),a.page.evaluate(()=>__yuwenLocal.backup())]);
   const bundle=await readFile(await dl.path());
@@ -70,7 +94,7 @@ try {
   assert.doesNotMatch(await p.evaluate(()=>localStorage.getItem('warmth.connect.servers')||''),/港口/);
   assert.equal(server.commits,1);
   assert.deepEqual(errors,[]);
-  console.log('PASS portable virtual files, history, read-only archive, cloud shelf and explicit device conflict choice');
+  console.log('PASS portable virtual files, history, script, cast and performance position, read-only archive, cloud shelf and explicit device conflict choice');
 } finally {
   await world.browser.close();
   world.srv.close();

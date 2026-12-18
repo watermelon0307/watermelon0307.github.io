@@ -95,6 +95,25 @@ await withAngel(async page=>{
       await f.locator('dialog').waitFor({state:'hidden'});
       assert.equal(await frame.evaluate(()=>YWAvatars.binding('vega').scale),1.5);
     }
+    // Several slider inputs and a switch to another character occur in
+    // the same task. Neither a delayed timer nor an old iframe callback
+    // may write into the second character, even with the same model.
+    const switched=await frame.evaluate(async id=>{
+      const a=YWAvatars;
+      a.bind('altair',await a.get(id),{x:.08,scale:.94});
+      const input=(k,value)=>{
+        const el=document.querySelector('#avr-'+k);
+        el.value=String(value);
+        el.dispatchEvent(new Event('input',{bubbles:true}));
+      };
+      input('scale',1.2);input('x',.21);
+      document.querySelector('[data-t=back]').click();
+      document.querySelector('[data-t=pick][data-id=altair]').click();
+      return [a.binding('vega').scale,a.binding('vega').x,a.binding('altair').scale,a.binding('altair').x];
+    },id);
+    assert.deepEqual(switched,[1.2,.21,.94,.08]);
+    await f.locator('[data-t=back]').click();
+    await f.locator('[data-t=pick][data-id=vega]').click();
     const removal=await frame.evaluate(async({id,lid})=>{
       const A=YWAvatars;
       await A.remove(id);

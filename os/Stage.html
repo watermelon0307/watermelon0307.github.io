@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>分鏡劇場 · WARMTH STUDIO</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Stage" data-fit="flex"></script>
+<script src="i18n.js"></script>
+<script src="../yw-stage.js"></script>
+<link rel="stylesheet" href="stage/stage.css">
+</head>
+<body>
+<div id="studio" data-wos-root>
+  <header>
+    <button type="button" id="back" class="icon" data-op="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div><small>WARMTH STUDIO</small><h1>分鏡劇場</h1></div>
+    <nav id="nav"></nav>
+  </header>
+  <aside id="status" role="status" aria-live="polite"></aside>
+  <main id="desk" tabindex="-1" aria-busy="true"></main>
+  <input type="file" accept="application/json,.json" hidden id="source">
+  <dialog aria-labelledby="headline"><div id="sheet"></div><p role="alert" id="error"></p></dialog>
+</div>
+<script src="avatar-store.js?v=20261218a"></script>
+<script type="module" src="stage/app.mjs"></script>
+</body>
+</html>

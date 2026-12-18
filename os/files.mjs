@@ -10,7 +10,7 @@ const state={parent:'',trash:false,q:'',cursor:0,data:null,live:false,closed:fal
 const active=()=>!state.closed&&state.live&&W.isCurrentProfile();
 const time=at=>new Intl.DateTimeFormat(I.lang(),{dateStyle:'medium',timeStyle:'short'}).format(at);
 const kb=n=>(n/1024).toLocaleString(I.lang(),{maximumFractionDigits:1})+' KiB';
-const kind=k=>t(k==='folder'?'folder':k==='table'?'table':'text');
+const kind=k=>t(k==='folder'?'folder':k==='table'?'table':k==='stage'?'stage':'text');
 const svg=k=>h`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${k==='folder'?'M2 6a2 2 0 012-2h5l3 3h8a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2zM2 11h20':
   k==='table'?'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15':
   'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h5'}"/></svg>`;
@@ -157,13 +157,14 @@ function doc(d) {
   form(old?'revert':'edit',d,d.title,h`<small>${kind(d.kind)} · v${d.reading} · ${time(d.at)}</small>
     ${d.kind==='table'&&h`<p>${t('read_only')}</p>`}
     <label>${t('body')}<textarea rows="10" maxlength="131072" name="text" ${editable?'':'readonly'}>${d.body}</textarea></label>
-    <div class="row">${button('download',t('export'))}${button('copy',t('copy'))}</div>
+    <div class="row">${button('download',t('export'))}${d.kind==='stage'?button('stage',t('openStage'),'primary'):button('copy',t('copy'))}</div>
+    ${old&&d.kind==='stage'&&h`<p>${t('stageOld')}</p>`}
     ${d.kind==='table'&&h`<p>${t('selection')}</p><div class="row">
       ${button('remember',t('remember'))}${button('compose',t('compose'))}
     </div>`}
     ${links.length>1&&h`<details><summary>${t('versions')}</summary>
       ${links.map(p=>button('version','v'+p.rev+' · '+time(p.updated),p.rev===d.reading?'chosen':'',p.rev))}</details>`}`,
-    old?t('revert'):editable?t('save'):null);
+    old&&d.kind==='text'?t('revert'):editable?t('save'):null);
 }
 function prompt(item) {
   form('actions',item,item.title,h`${['rename','move','remove'].map(op=>button(op,t(op),op==='remove'?'warn':''))}`);
@@ -207,9 +208,9 @@ function back() {
     return run(()=>navigate(state.q?state.parent:state.data?.dir?.at(-2)?.id||'', '',state.q?state.trash:false));
   W.back();
 }
-function exportText(title,text) {
-  const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
-  const a=document.createElement('a');a.download=title.replace(/[\\/:*?"<>|]/g,'-')+'.txt';a.href=url;
+function exportText(title,text,stage=false) {
+  const url=URL.createObjectURL(new Blob([text],{type:stage?'application/json':'text/plain;charset=utf-8'}));
+  const a=document.createElement('a');a.download=title.replace(/[\\/:*?"<>|]/g,'-')+(stage?'.stage.json':'.txt');a.href=url;
   document.body.append(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
@@ -246,7 +247,13 @@ async function action(key,id) {
     const data=await W.api(api+'/'+item.id);
     if (check(epoch))doc(data);
   } else if (key==='actions')prompt(item);
-  else if (key==='download')exportText(current.title,$('textarea').value);
+  else if (key==='download')exportText(current.title,$('textarea').value,current.kind==='stage');
+  else if (key==='stage'&&current?.kind==='stage') {
+    const payload={id:current.id,at:current.reading===current.rev?0:current.reading,
+      owner:W.draftOwner(),scope:window.YWIdn?.scope||'',time:Date.now()};
+    sessionStorage.setItem('warmth.stage.open',JSON.stringify(payload));
+    clear(); W.go('Stage.html');
+  }
   else if (key==='copy')draft('text',current.title.slice(0,86)+' · '+t('copyLabel'),$('textarea').value,current.parent);
   else if (key==='version') {
     if(!discard())return;

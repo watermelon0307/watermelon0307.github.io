@@ -393,6 +393,9 @@
   }
   function render(anim) {
     var h = S.view === 'list' ? vList() : S.view === 'read' ? vRead() : vNew();
+    if (W?.live && S.view !== 'read') h = '<button type="button" class="th-ghost" data-t="stage">' +
+      svg('M3 5h18v15H3zM3 10h18M6 5l3 5m3-5 3 5m2-5 3 5M10 13l5 2-5 2z') +
+      esc(window.WarmthI18n?.t('files.newStage') || '分鏡劇場') + '</button>' + h;
     view.innerHTML = '<div class="' + (anim ? 'th-in' : '') + '">' + h + '</div>';
     var old = root.querySelector('.th-go, .th-acts'); if (old) old.remove();
     if (S.view === 'new') root.insertAdjacentHTML('beforeend', goBar());
@@ -673,6 +676,7 @@
     var a = b.getAttribute('data-t'), f = S.f;
     if (busy && a !== 'back') return;
     if (a === 'back') { if (busy) { toast('還在寫，寫好會自動打開'); return; } back(); }
+    else if (a === 'stage') W.go('Stage.html', b);
     else if (a === 'side') { if (S.view === 'list') go('new'); else go('list'); }
     else if (a === 'new') go('new');
     else if (a === 'all') { S.showAll = true; render(); }
