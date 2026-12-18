@@ -22,7 +22,7 @@
   var S = { st: 'pending', list: null, c: null, sure: {}, full: {} };
   var TABS = [['pending', '審核中'], ['reported', '被檢舉'], ['approved', '已上架'], ['rejected', '被退回'], ['hidden', '已下架'], ['', '最近全部']];
   var ST = { pending: ['審核中', 'pending'], approved: ['已上架', 'approved'], rejected: ['被退回', 'rejected'], hidden: ['已下架', 'hidden'] };
-  var KIND = { table: '跑團模組', app: 'App', theme: '主題', statusbar: '狀態欄', wallpaper: '桌布', icons: '圖示包', bubble: '聊天氣泡' };
+  var KIND = { stage: '展演劇本', table: '跑團模組', app: 'App', theme: '主題', statusbar: '狀態欄', wallpaper: '桌布', icons: '圖示包', bubble: '聊天氣泡' };
   var BY = { reports: '玩家檢舉（3 人）', ops: '營運', review: '自動審核' };
   var REP = { malware: '偷資料、惡意程式', sexual: '色情或露骨', minor: '涉及未成年', hate: '仇恨或歧視', harass: '騷擾、霸凌', spam: '廣告、洗版', privacy: '洩露個人資料', copyright: '抄襲、侵權', other: '其他' };   // 跟 os/market.js 的 REPORTS 一樣
   // App 試跑的沙盒：沒有 allow-same-origin（碰不到後台的登入資料），CSP 不准連網、不准載外部東西
@@ -103,6 +103,15 @@
     var rights = r.rights === 'original' ? '作者聲明原創' : r.rights === 'licensed' ? '作者聲明已取得分享授權' : '未提供授權聲明';
     h += '<p class="op-fine">' + rights + (r.version ? ' · ' + esc(/^v/i.test(r.version)?r.version:'v'+r.version) : '') +
       (r.previous_id ? ' · 前一版 #' + esc(r.previous_id) + (r.previous_version ? ' ' + esc(/^v/i.test(r.previous_version)?r.previous_version:'v'+r.previous_version) : '（已移除）') : '') + '</p>';
+    if (r.kind === 'stage') {
+      if (!c.script || !c.manifest || c.manifest.format!=='warmth.stage.edition/1' || !Array.isArray(c.script.scenes)) {
+        return h+'<p class="ol-reports">缺少完整劇本，請重新載入。</p>';
+      }
+      h += '<p class="op-fine">公開展演。請核對所有分支、舞台名、簡介與公開演出授權。不得含有聯絡方式、私人對話或引導離站的內容。</p>' +
+        '<pre>'+esc(JSON.stringify(c.script,null,2))+'</pre><p class="op-fine">SHA-256 · '+esc(c.manifest.sha)+'</p>';
+      if (c.withdrawn) return h+'<p class="ol-reports">作者已撤回，不能重新開放演出。</p>';
+      return h+'<label><input type="checkbox" id="mkreview'+esc(id)+'"> 已核對原稿、署名、全年齡規範與公開演出授權</label>';
+    }
     if (r.kind === 'table') {
       var doc=c.module, stamp=c.manifest;
       if (!doc || !stamp || stamp.format!=='warmth.table.edition/1') return h+'<p class="ol-reports">原稿不完整，請重新載入。</p>';
@@ -147,9 +156,9 @@
     var id = Number(b.getAttribute('data-id')), k = String(id), ta = document.getElementById('mkwhy' + k), why = ta ? ta.value.trim() : '';
     var target=(S.list||[]).find(function (x){return String(x.id)===k;});
     if (!target || !b.isConnected) return;
-    if (action==='approve' && target.kind==='table') {
+    if (action==='approve' && (target.kind==='table'||target.kind==='stage')) {
       var copy=S.full[k], ack=document.getElementById('mkreview'+k);
-      if (!copy || copy.kind!=='table' || copy.content.withdrawn || !ack || !ack.checked) {
+      if (!copy || copy.kind!==target.kind || copy.content.withdrawn || !ack || !ack.checked) {
         H.toast('請先查看完整劇本，核對授權與分級。已撤回的版本無法重新上架。');
         if (ack) ack.focus();
         return;
