@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-18-v1536-atelier";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-18-v1537-agent";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -116,7 +116,29 @@ const THEME_FILES = ["theme-studio/studio.mjs","theme-studio/studio.css","theme-
   "theme-studio/package.mjs","theme-studio/materials/scene-provider.mjs","theme-studio/materials/quality.mjs",
   "theme-studio/materials/scheduler.mjs","theme-studio/materials/shaders.mjs",
   "theme-studio/materials/svg-adapter.mjs","theme-studio/materials/webgl-renderer.mjs"];
+// Keep an active device runner separate from the optional editor. Only
+// static files are eligible. Run histories, reviews and API requests never
+// enter Cache Storage. The versioned MCP import is the one in Flow.html.
+const FLOW_COMMON = [
+  "os/flow/legacy-sse.mjs", "os/flow/registry.mjs", "os/flow/calendar-file.mjs", "os/flow/graph.mjs",
+  "os/flow/schema.mjs", "os/flow/structured.mjs", "os/flow/transforms.mjs"
+];
+const FLOW_RUNNER = [
+  "os/flow/browser.mjs", ...FLOW_COMMON, "os/flow/runtime.mjs", "os/flow/applications.mjs",
+  "os/flow/changes.mjs", "os/flow/costs.mjs", "os/flow/cron.mjs", "os/flow/events.mjs",
+  "os/flow/memory.mjs", "os/flow/personal.mjs", "os/flow/planner.mjs", "os/flow/resources.mjs",
+  "os/flow/schedule.mjs", "os/flow/skills.mjs", "os/flow/store.mjs", "os/flow/ui.mjs", "os/flow/table-brief.mjs"
+];
+const FLOW_BUNDLE = [
+  "os/Flow.html", ...FLOW_RUNNER, "vendor/fflate/fflate.umd.js", "os/flow/bootstrap.mjs",
+  "os/flow/studio.css", "os/flow/studio.mjs", "os/flow/tasks.mjs", "os/flow/team-panel.mjs",
+  "os/flow/team.mjs", "os/flow/brief-panel.mjs", "os/flow/agent.mjs", "os/flow/agent-panel.mjs",
+  "os/flow/canvas.mjs", "os/flow/cloud.mjs", "os/flow/cloud-panel.mjs", "os/flow/cost-panel.mjs",
+  "os/flow/diagnostics.mjs", "os/flow/fields.mjs", "os/flow/library.mjs", "os/flow/link.mjs",
+  "os/flow/remote.mjs", "os/flow/validate-worker.mjs"
+];
 const APP_REOPEN = [
+  [...FLOW_BUNDLE, "os/mcp.js?v=20261216-mobile1"], FLOW_RUNNER,
   THEME_READER,WALLPAPER_FILES,[...new Set([...THEME_FILES,...THEME_READER,...WALLPAPER_FILES])],
   OST_BUNDLE, SHORTCUTS_BUNDLE, NOTES_BUNDLE, [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"], CONNECT_BUNDLE, IDENTITY_BUNDLE,
   [...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js", ...FILES_BUNDLE],
@@ -201,7 +223,7 @@ const SHELL_LIST = [
   "os/Moments.dc.html", "os/skin/Moments.css",
   // 內建輸入法的程式（很小）；詞庫與筆畫資料不在這裡——第一次選到那個輸入法才下載，由 os/ime/ime.js 自己存在 yw-ime-data
   "os/ja-reading.js", "os/ime/ime.js", "os/ime/zh.js", "os/ime/ja.js", "os/ime/ko.js", "os/ime/hw.js", "os/ime/hw-worker.js",
-  "os/Flow.html", "os/mcp-vault.js", "os/flow/graph.mjs", "os/flow/cloud.mjs", "os/flow/cloud-panel.mjs", "os/flow/agent.mjs", "os/flow/costs.mjs", "os/flow/cost-panel.mjs", "os/flow/agent-panel.mjs", "os/flow/applications.mjs", "os/flow/calendar-file.mjs", "os/flow/events.mjs", "os/flow/personal.mjs", "os/flow/changes.mjs", "os/flow/diagnostics.mjs", "os/flow/memory.mjs", "os/flow/transforms.mjs", "os/flow/library.mjs", "os/flow/fields.mjs", "os/flow/legacy-sse.mjs", "os/flow/link.mjs", "os/flow/planner.mjs", "os/flow/runtime.mjs", "os/flow/schedule.mjs", "os/flow/cron.mjs", "os/flow/store.mjs", "os/flow/browser.mjs", "os/flow/registry.mjs", "os/flow/schema.mjs", "os/flow/structured.mjs", "os/flow/resources.mjs", "os/flow/skills.mjs", "vendor/fflate/fflate.umd.js", "os/flow/ui.mjs", "os/flow/canvas.mjs", "os/flow/bootstrap.mjs", "os/flow/studio.mjs", "os/flow/studio.css", "os/flow/validate-worker.mjs", "os/flow/remote.mjs",
+  ...FLOW_BUNDLE, "os/mcp-vault.js",
   ...IDENTITY_BUNDLE, ...CONNECT_BUNDLE, "os/didi.js", "os/connect-mobile.js", "os/connect.css", "os/connect.js", "os/mcp.js", "os/mcp-cards.js", "os/mcp-agent.js", "os/cline.example.json", "os/music-src.js", "os/music-spotify.js", "os/douyin-together.js", "os/MCP.html",   // 萬物互聯（MCP 工作台；MCP.html 只剩轉址）
   "os/Creator.html", "os/creator.css", "os/creator.js", "os/market-settle.js",   // 創作者收益（創作者商城分潤）
   // 個人頁的徽章（新人見面禮送的紀念徽章）
@@ -213,6 +235,7 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   const path = url.slice(SCOPE.length);
   if (OST_BUNDLE.includes(path) || SHORTCUTS_BUNDLE.includes(path) || WEATHER_CODE.includes(path)) return false;
   if (STUDIO_PATH.includes(path) || RENDER_2D.includes(path) || RENDER_3D.includes(path)) return false;
+  if (FLOW_BUNDLE.includes(path)) return false;
   if (WIDGET_BUNDLE.includes(path) || AIR_BUNDLE.includes(path) || TABLE_BUNDLE.includes(path) || TRPG_BUNDLE.includes(path) || FILES_BUNDLE.includes(path)) return false;
   if (path === "os/topics-data.js" || WORKSPACE_BUNDLE.includes(path) || ANGEL_BUNDLE.includes(path)) return false;
   if (ALBUM_BUNDLE.includes(path) || IDENTITY_BUNDLE.includes(path) || CONNECT_BUNDLE.includes(path) ||
@@ -256,7 +279,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-18-v1536-atelier";
+const STARTUP_VERSION = "2026-12-18-v1537-agent";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15531,"4a5f36fd767bb4a5369ac2702ebc6053949f57e75a3fa1ad57b05cbaa48e7287"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -305,7 +328,6 @@ const STARTUP_COPIES = [
   ["os/ja-reading.js",3986,"c91e0d0f036eee1abdb99f2b971a568c04b47298a1cb43a446a4d268b9ea7bc6"],
   ["os/ledger-agent.js",32047,"dcd2089a79a78ff4854fbb4bc5f393a6f82255c543a8eab0ed62e979dcba404e"],
   ["os/lumina/lumina-icon-256.webp",5460,"f23783f5fa8c5e4da560f205279333c6a21c95a085f1c9ceda223cdb3cf9a005"],
-  ["os/mcp-agent.js",46443,"e0511f8534466b9df826e5e81f1f3c25c6c5b27fca7de4c321335e7fb6d37e7a"],
   ["os/me-avatar.js",12248,"021beedace54cfceb8724993600d8e24f4c6edddab5dd0f18240be268a0c0563"],
   ["os/meituan-agent.js",27817,"f74c6b50b763a25c59e23adaa7a8a270ad88d46313edf508d48db05bc0450eda"],
   ["os/pet.js",46823,"8f1c7906d86080394848b23fa505f0bfd6abd9c00b71ef41f9f386897aed5c4e"],
@@ -380,6 +402,7 @@ const REOPEN = [
   "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "yw-save-worker.js", "offline.html",
   // 已儲存的鬧鐘由主程式檢查，即使這台裝置從沒開過時鐘也要能執行。
   "yw-ring.js", "yw-phone-tools.js", "os/remote-link.js", "os/phone-agent.js", "os/phone-agent-page.js", "os/dream-store.js",
+  "os/mcp-agent.js", ...FLOW_COMMON,
   "os/mcp-vault.js", "os/mcp.js", "os/ocr.js", "os/link-api.js", "os/link-guests.js",
   "yw-idn.js", "yw-lock.js", "yw-composer.js", "yw-cloud-save.js", "yw-chat-sync.js", "yw-relay.js",
   "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "yw-angel.js", "yw-angel-room.js", "yw-taphone.js", "yw-living-soul.js", "yw-events.js", "yw-files.js", "yw-stage.js", "yw-widgets.js", "yw-shadow.js", "yw-nl.js", "yw-tone.js",
@@ -980,7 +1003,7 @@ async function pairedAsset(key) {
 // 只有使用者前景載入、沒命中快取的公開程式或指定靜態頁能重試一次。
 // 不重送表單、API、帶個人參數的頁面，也不延伸到安裝或預載流程。
 const retryDocuments=new Set([ANGEL_BUNDLE,WORKSPACE_BUNDLE,LIFE_BUNDLE,TA_PHONE_BUNDLE,SETTINGS_BUNDLE,
-  WIDGET_BUNDLE,AIR_BUNDLE,TABLE_BUNDLE,TRPG_BUNDLE,FILES_BUNDLE,STAGE_BUNDLE,THEATER_BUNDLE,OUTFIT_BUNDLE,VIEWER_BUNDLE]
+  FLOW_BUNDLE,WIDGET_BUNDLE,AIR_BUNDLE,TABLE_BUNDLE,TRPG_BUNDLE,FILES_BUNDLE,STAGE_BUNDLE,THEATER_BUNDLE,OUTFIT_BUNDLE,VIEWER_BUNDLE]
   .map(bundle=>new URL(bundle[0],SCOPE).href));
 const retriedAssets=new Map();
 async function retryAsset(req,url,first) {

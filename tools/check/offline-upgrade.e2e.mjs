@@ -162,6 +162,7 @@ async function sendWhileOffline(chat){
 const checkNotes=process.env.OFFLINE_NOTES==='1';
 const audio=process.env.OFFLINE_AUDIO==='1'?await import('./offline-audio.mjs'):null;
 const deviceApps=['1','bottle'].includes(process.env.OFFLINE_DEVICE)?await import('./offline-device.mjs'):null;
+const agent=process.env.OFFLINE_AGENT==='1'?await import('./offline-agent.mjs'):null;
 const widgets=process.env.OFFLINE_WIDGETS==='1'?await import('./offline-widgets.mjs'):null;
 const artworks=process.env.OFFLINE_ARTWORKS==='1'?await import('./offline-artworks.mjs'):null;
 const stage=process.env.OFFLINE_STAGE==='1'?await import('./offline-stage.mjs'):null;
@@ -248,6 +249,10 @@ async function checkChat(expected) {
     if (deviceApps && expected===build) {
       report.device=await deviceApps.verify(page,build,auditCache);
       pass('換版後立即斷網，裝置設定可進入捷徑，主畫面能讀取先前的天氣，程式逐一符合新版');
+    }
+    if (agent && expected===build) {
+      report.agent=await agent.verify(page,build,()=>boot(build));
+      pass('Flow 舊草稿與未核准任務離線保留，重開不沿用檢視票據，逐次確認才產生一次結果');
     }
     if (widgets && expected===build) {
       report.widgets=await widgets.verify(page,build,report.originalWidgets,()=>boot(build));
@@ -556,6 +561,7 @@ try {
   if (chatApps) report.chatBefore=await chatApps.prepare(page,old);
   if (audio) report.audioBefore=await audio.prepare(page,old);
   if (deviceApps) report.deviceBefore=await deviceApps.prepare(page,old);
+  if (agent) report.originalAgent=await agent.prepare(page,old);
   if (widgets) report.originalWidgets=await widgets.prepare(page,old);
   if (artworks) report.originalTheme=await artworks.prepare(page,old);
   if (stage) report.originalActor=await stage.prepare(page,old);
@@ -589,6 +595,26 @@ try {
   await checkChat(old);
   pass('更新期間主程式 503，保留可離線開啟的舊版');
   await page.goto(base+'/check.html');
+  if(agent){
+    drop='os/flow/tasks.mjs';
+    const state=await update();
+    report.agentInterrupted={state,previous:await shell(old)};
+    assert.equal(state,'redundant','必須保留有完整執行器與編輯器的上一版');
+    assert.deepEqual(report.agentInterrupted.previous,report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {
+      await boot(old);
+      report.agentRollback=await agent.rollback(page);
+      assert.deepEqual(report.agentRollback,report.originalAgent);
+    } finally {
+      offline=false;
+      await context.setOffline(false);
+    }
+    await page.goto(base+'/check.html');
+    pass('任務列表更新中斷時，離線重開舊版仍保留草稿與待核准狀態');
+  }
   if(workspace){
     drop='os/workspace.js';
     const state=await update();

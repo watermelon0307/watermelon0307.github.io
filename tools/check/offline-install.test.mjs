@@ -25,6 +25,7 @@ const designerFiles=[designer,'theme-studio/studio.css','theme-studio/art-editor
   'theme-studio/art-strings.mjs','theme-studio/art.css','os/shared/markup.mjs','theme-studio/token-preview.mjs',
   'theme-studio/glass-runtime.mjs','theme-studio/history.mjs','theme-studio/package.mjs',
   ...['scene-provider','quality','scheduler','shaders','svg-adapter','webgl-renderer'].map(f=>'theme-studio/materials/'+f+'.mjs')];
+const flow='os/Flow.html',runner='os/flow/browser.mjs';
 const widgets='os/Widgets.html';
 const widgetFiles=[widgets,'os/widgets/view.mjs','os/widgets/cards.mjs','os/widgets/panel.css','os/widgets/strings.mjs','os/shared/markup.mjs'];
 const air='os/Air.html', sharedAudio='os/shared/voice.mjs';
@@ -60,6 +61,7 @@ const retained={
   angel:[angel],'angel-outage':[angel],'club-outage':[angel],'people-outage':[angel],
   stage:[stage],theater:[theater],avatar:[avatar],viewer:[viewer],'studio-both':[stage,avatar,viewer,theater],
   'stage-outage':[theater],'wardrobe-outage':[stage],'stage-core-outage':[],'viewer-outage':[viewer],
+  flow:[flow],runner:[runner],'flow-worker':[flow,runner,connect],'flow-outage':[flow],'runner-outage':[runner],
   widgets:[widgets],'widgets-office':[workspace,widgets],'widgets-outage':[widgets],'widgets-core-outage':[],
   air:[air],'air-with-table':[air,table,stage],'air-outage':[air],'air-voice-outage':[trpg],'air-cast-outage':[air],
   table:[table],trpg:[trpg],documents:[documents],both:[trpg,table,workspace,documents],
@@ -82,6 +84,7 @@ const outage={
   'viewer-outage':'os/avatar-stage.js?v=20261218a',
   'art-outage':'theme-studio/boards.mjs','skin-outage':'theme-studio/persistence.mjs',
   'css-outage':'theme-studio/studio.css','editor-outage':'theme-studio/art-editor.mjs',
+  'flow-outage':'os/flow/tasks.mjs','runner-outage':'os/flow/runtime.mjs',
   'widgets-outage':'os/widgets/cards.mjs','widgets-core-outage':'yw-widgets.js',
   'air-outage':'os/air/music.mjs','air-voice-outage':sharedAudio,'air-cast-outage':'os/stage/cast.mjs',
   'table-outage':'os/table/workshop.mjs','shared-outage':'os/shared/markup.mjs',
@@ -106,7 +109,7 @@ const outage={
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js','subscription-outage':'yowen-supabase.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js','ocr-outage':'os/ocr.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -242,6 +245,7 @@ function fixture(mode,crypto,source=src){
       const expected=new Set(required.REOPEN);
       // Check the exact document set independently of the worker manifest.
       const entries=new Set(apps);
+      if(entries.has(flow))entries.add(runner);
       if(entries.has(designer)){entries.add(art);entries.add(skin);}
       if(entries.has(table)||entries.has(trpg)){entries.add(table);entries.add(trpg);entries.add(documents);}
       if(entries.has(stage)||entries.has(theater)||entries.has(avatar)) {
@@ -282,7 +286,7 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     assert.equal(new Set(SHELL_LIST).size,SHELL_LIST.length);
     const listed=new Set(SHELL_LIST);
     const {APP_REOPEN,ALBUM_BUNDLE,WARM_LIST}=t.required;
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel,air,table,trpg,documents,stage,theater,avatar,viewer,art,skin,designer,widgets].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel,air,table,trpg,documents,stage,theater,avatar,viewer,art,skin,designer,widgets,flow,runner].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
     for(const path of Object.values(dynamic).flat()) {
@@ -295,6 +299,25 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
       assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'optional '+path);
     }
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===shortcuts)),shortcutFiles);
+    assert.ok(REOPEN.includes(scope+'os/mcp-agent.js'));
+    for (const entry of [flow,runner]) {
+      const group=APP_REOPEN.find(b=>b[0]===entry);
+      const files=new Set(group);
+      assert.equal(files.size,group.length);
+      for(const file of group) {
+        assert.ok(!WARM_LIST.includes(scope+file),'do not warm '+file);
+        if (!file.startsWith('os/flow/')||!file.endsWith('.mjs')) continue;
+        const text=readFileSync(new URL('../../'+file,import.meta.url),'utf8');
+        for(const m of text.matchAll(/['"](\.\.?\/[a-z0-9./_-]+\.(?:mjs|js))['"]/gi)){
+          const p=new URL(m[1],scope+file).href;
+          assert.ok(REOPEN.includes(p)||files.has(p.slice(scope.length)),file+' needs '+m[1]);
+        }
+      }
+      for (const file of ['runtime.mjs','table-brief.mjs','store.mjs','browser.mjs','events.mjs'])
+        assert.ok(files.has('os/flow/'+file));
+      for (const file of ['bootstrap.mjs','studio.mjs','tasks.mjs','team-panel.mjs','brief-panel.mjs','validate-worker.mjs'])
+        assert.equal(files.has('os/flow/'+file),entry===flow);
+    }
     assert.ok(REOPEN.includes(scope+'yw-widgets.js'));
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===widgets)),widgetFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===air)),radioFiles);
