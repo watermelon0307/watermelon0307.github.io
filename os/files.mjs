@@ -158,6 +158,7 @@ function doc(d) {
     ${d.kind==='table'&&h`<p>${t('read_only')}</p>`}
     <label>${t('body')}<textarea rows="10" maxlength="131072" name="text" ${editable?'':'readonly'}>${d.body}</textarea></label>
     <div class="row">${button('download',t('export'))}${d.kind==='stage'?button('stage',t('openStage'),'primary'):button('copy',t('copy'))}</div>
+    ${!old&&(d.kind==='stage'||editable)&&h`<div class="row">${button('quill','ANGEL Studio')}</div>`}
     ${old&&d.kind==='stage'&&h`<p>${t('stageOld')}</p>`}
     ${d.kind==='table'&&h`<p>${t('selection')}</p><div class="row">
       ${button('remember',t('remember'))}${button('compose',t('compose'))}${button('agent',t('agent'))}
@@ -252,6 +253,11 @@ async function action(key,id) {
     if (check(epoch))doc(data);
   } else if (key==='actions')prompt(item);
   else if (key==='download')exportText(current.title,$('textarea').value,current.kind==='stage');
+  else if (key==='quill'&&current?.reading===current?.rev&&['stage','text'].includes(current?.kind)) {
+    if(!discard())return;
+    sessionStorage.setItem('warmth.quill.open',JSON.stringify({file:current.id,owner:W.draftOwner(),at:Date.now()}));
+    clear(); W.go('Quill.html');
+  }
   else if (key==='stage'&&current?.kind==='stage') {
     const payload={id:current.id,at:current.reading===current.rev?0:current.reading,
       owner:W.draftOwner(),scope:window.YWIdn?.scope||'',time:Date.now()};

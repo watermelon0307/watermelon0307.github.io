@@ -36,13 +36,22 @@ window.WarmthLinkMedia = function ({L,S,el,add,action,openSheet,closeSheet,fail,
     };
     input.click();
   }
+  // Previously saved names can be empty or consist only of an extension
+  // on servers whose alphanumeric collation omits the original alphabet.
+  // Keep the stored attachment intact. Use the validated MIME for downloads.
+  function label(meta) {
+    const name=String(meta?.name||'').trim();
+    if (name&&!/^(?:[._ -]+|\.[a-zA-Z0-9]{1,9})$/.test(name)) return name;
+    const kind=String(meta?.mime||'').split('/')[0];
+    return ({audio:'語音訊息',video:'影片',image:'圖片'})[kind]||'附件';
+  }
   async function asset(id) {
     const {mime,data,name}=await L.rpc('asset',{p_id:id});
     if (!Object.hasOwn(accepts,mime)) throw new Error('無法讀取附件');
     const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
     const ext=accepts[mime], playable=/^(audio|video|image)\//.test(mime);
     const url=URL.createObjectURL(new Blob([bytes],{type:playable?mime:'application/octet-stream'}));
-    return {url,mime,name:String(name||'下載').replace(/\.[^.]*$/,'')+'.'+ext,playable};
+    return {url,mime,name:label({mime,name}).replace(/\.[^.]*$/,'')+'.'+ext,playable};
   }
   async function view(button) {
     const C=S.chat;
@@ -104,5 +113,5 @@ window.WarmthLinkMedia = function ({L,S,el,add,action,openSheet,closeSheet,fail,
       },1000);
     }).catch(()=>{cancel();caption.textContent='無法錄音，請確認麥克風權限。';});
   }
-  return {files,record,send,asset,view};
+  return {files,record,send,asset,view,label};
 };

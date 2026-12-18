@@ -3,6 +3,12 @@
 window.WarmthTogether = function ({L,S,el,add,action,openSheet,closeSheet,fail,toast,setPanel,memName,onIncoming,media}) {
   const titles={voicecall:'語音通話',videocall:'視訊通話',grid:'圈圈叉叉',draw:'一起畫畫',study:'一起學習',music:'一起聽歌',video:'一起看影片'};
   function card(m) {
+    if(m.meta?.type==='studio'){
+      return el('button.lk-bub.lk-invite',{'data-a':'studio-room','data-id':m.meta.activity},[
+        el('small',{text:'ANGEL  /  STUDIO'}),el('b',{text:m.meta.kind==='stage'?'共同編劇':'共同寫作'}),
+        el('span',{text:'雙人創作室 · 查看邀請  ›'})
+      ]);
+    }
     if(m.meta?.type==='play'){
       const mode=({farm:'晴田小舖',bake:'月台烘焙屋',canal:'引水花園'})[m.meta.mode];
       return el('button.lk-bub.lk-invite',{'data-a':'play-room','data-id':m.meta.activity},[
@@ -32,7 +38,7 @@ window.WarmthTogether = function ({L,S,el,add,action,openSheet,closeSheet,fail,t
     openSheet(titles[kind],[
       el('p.lk-p',{text:shared?'選擇聊天中已載入的影音。若沒有，請先用「檔案」分享 5 MB 以內的音訊或影片。':
         ({grid:'輪流落子，先連成一線就獲勝。',draw:'一人一色，共享一張畫布，可保存 300 筆。',study:'兩人一起專注 25 分鐘。'})[kind]}),
-      el('div.lk-list',null,shared ? tracks.map(m=>action('邀請 · '+m.meta.name,()=>invite(m.id))) :
+      el('div.lk-list',null,shared ? tracks.map(m=>action('邀請 · '+media.label(m.meta),()=>invite(m.id))) :
         action('建立房間並發送邀請',()=>invite()))
     ]);
   }

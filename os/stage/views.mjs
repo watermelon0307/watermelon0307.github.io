@@ -53,7 +53,7 @@ export function shelf({list,q,cursor,recover}) {
     ${recover&&h`<section class="strip"><b>${t('這個分頁有未儲存的草稿')}</b>
       <div class="row">${button('restore','取回草稿','primary')}${button('discard','捨棄','muted')}</div></section>`}
     <section class="shelf">
-      <div class="spread"><h2>${t('我的劇本')} · ${list.total}</h2><div class="row">${button('festival','公開展演','quiet')}${button('files','虛擬檔案','quiet')}</div></div>
+      <div class="spread"><h2>${t('我的劇本')} · ${list.total}</h2><div class="row">${button('quill','ANGEL Studio','quiet')}${button('festival','公開展演','quiet')}${button('files','虛擬檔案','quiet')}</div></div>
       <p>${t('儲存在目前身分的虛擬檔案。可從那裡改名、移動、查詢版本與回收。')}</p>
       ${(list.total>0||q)&&h`<form id="search" class="row"><input name="q" type="search" maxlength="120"
         placeholder="${t('搜尋劇本')}" aria-label="${t('搜尋劇本')}" value="${q}"><button type="submit">${t('搜尋')}</button></form>`}
