@@ -120,8 +120,10 @@ async function phone() {
     ok(menu.length === 3 && menu[0].a === 'share' && menu[0].off && menu[1].a === 'shareAn' && menu[1].off && menu[2].a === 'copyShare' && !menu[2].off, '分享選單：朋友圈、ANGEL.NET（沒在餘溫裡不能按）、複製文字', menu);
     await shot(page, 'phone-share');
     await page.click('[data-a="copyShare"]');
-    await page.waitForFunction(() => (document.getElementById('hoptoast').textContent || '').trim().length > 0, null, { timeout: 4000 }).catch(() => {});
-    ok(/複製/.test(await page.evaluate(() => document.getElementById('hoptoast').textContent)), '按「複製文字」有提示');
+    // 畫質或成就提示退場後仍保留文字。等剪貼簿回報成功，並確認新提示已顯示。
+    const copied = await page.locator('#hoptoast.on').filter({ hasText: /^已複製/ })
+      .waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false);
+    ok(copied, '按「複製文字」顯示已複製', copied ? '' : await page.locator('#hoptoast').textContent());
 
     // 挑戰碼：夾在別的字中間貼回去，跟幽靈比
     await page.click('[data-a="home"]');
