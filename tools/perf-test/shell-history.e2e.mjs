@@ -19,13 +19,33 @@ try {
   });
   await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__yuwenLocal && window.WarmthOS?.homeReady,null,{timeout:45000});
-  const start=await page.evaluate(()=>history.length);
-  const settle=(name,at)=>page.waitForFunction(([name,at])=>{
+  // The renderer's history.length can lag during child-frame commits in
+  // Chromium. Use the browser process for the *joint* count and cursor.
+  // The top-level Navigation API below checks a different invariant.
+  const session=browser.browserType().name()==='chromium'?await page.context().newCDPSession(page):null;
+  const historyLog=()=>session?.send('Page.getNavigationHistory');
+  const baseline=await historyLog();
+  const {start,rootIndex}=await page.evaluate(()=>({
+    start:history.length,rootIndex:window.navigation?.currentEntry?.index??null
+  }));
+  const settle=(name,at)=>page.waitForFunction(([name,at,rootIndex])=>{
     const front=document.querySelector('.wos-win.top.ready');
-    return WarmthOS.depth===at && front?.dataset.page===name &&
+    return (rootIndex===null||window.navigation?.currentEntry?.index===rootIndex+at) &&
+      WarmthOS.depth===at && front?.dataset.page===name &&
       (history.state?.wos??0)===at && !!front.querySelector('iframe')?.contentWindow?.WOS &&
       !document.querySelector('.wos-moving,.wos-slash');
-  },[name,at],{timeout:12000});
+  },[name,at,rootIndex],{timeout:12000});
+  const joint=async(depth,length)=>{
+    if(!session){
+      await page.waitForFunction(n=>history.length===n,start+length,{timeout:4000});
+      assert.equal(await page.evaluate(()=>history.length),start+length);
+      return;
+    }
+    const state=await historyLog();
+    assert.equal(state.currentIndex,baseline.currentIndex+depth);
+    assert.equal(state.entries.length,baseline.entries.length+length);
+    assert.equal(state.entries[baseline.currentIndex].id,baseline.entries[baseline.currentIndex].id);
+  };
   const go=async(file,name,at)=>{
     await page.evaluate(src=>WarmthOS.nav(src),file);
     await settle(name,at);
@@ -33,6 +53,7 @@ try {
   const hash=()=>page.evaluate(()=>document.querySelector('.wos-win.top iframe').contentWindow.location.hash);
   for (let attempt=0;attempt<2;attempt++) {
     await go('Settings.dc.html#device','Settings',1);
+    await joint(1,1);
     assert.equal(await hash(),'#device');
     await page.evaluate(()=>{
       window.originDoc=document.querySelector('.wos-win.top iframe').contentDocument;
@@ -40,9 +61,10 @@ try {
       originDoc.defaultView.addEventListener('wos:discard',()=>window.discards++);
     });
     await go('Universe.html','Universe',2);
+    await joint(2,2);
     await go('Workspace.html','Workspace',3);
     await page.waitForFunction(()=>discards===1);
-    assert.equal(await page.evaluate(()=>history.length),start+3);
+    await joint(3,3);
     assert.equal(await page.evaluate(()=>!!originDoc.defaultView),false);
     assert.equal(await page.locator('.wos-win[data-page=Settings] iframe').count(),0);
     if (!attempt) {
@@ -54,10 +76,12 @@ try {
       await go('Settings.dc.html#device','Settings',1);
       assert.equal(await hash(),'#device');
     }
+    await joint(1,3);
     await page.frameLocator('.wos-win.top iframe').locator('[data-wos=corehub]').waitFor();
     assert.equal(await page.evaluate(()=>originDoc!==document.querySelector('.wos-win.top iframe').contentDocument),true);
     await page.evaluate(()=>WarmthOS.home());
     await settle('Home',0);
+    await joint(0,3);
   }
   assert.deepEqual(await page.evaluate(()=>pops.map(n=>n??0)),[2,1,0,1,0]);
   assert.deepEqual(faults,[]);
