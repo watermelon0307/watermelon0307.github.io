@@ -2,12 +2,16 @@ import {h} from '../shared/markup.mjs';
 import {t,lang} from './strings.mjs';
 import {backdrop} from './backdrop.mjs';
 import {voices} from './media.mjs';
+import {workshop} from './story.mjs';
 
 const sets={twilight:'暮色天台',coast:'海岬燈塔',station:'日落車站',library:'深夜書屋',sky:'星河山谷',plain:'素色舞台'};
 const mood={neutral:'平常',happy:'開心',angry:'生氣',sad:'難過',surprised:'驚訝',shy:'害羞',relaxed:'放鬆',think:'思考'};
 const exits={next:'接下一幕',end:'在此結局',choose:'分支選項'};
 const errors={
-  bad_script:'無法辨識這份劇本。請選用餘溫劇場匯出的 JSON。',
+  bad_scene:'場景設定無法辨識，請檢查小說格式。',bad_art:'照片無法使用，請重新選擇。',
+  private_art:'匯入檔案不能指定私人照片。',bad_slot:'書籤位置已變更，請重新開啟劇本。',
+  book_changed:'劇本與視覺小說設定不一致，請重新開啟或另存副本。',
+  no_sound:'這台裝置目前無法播放環境聲。',bad_script:'無法辨識這份劇本。請選用餘溫劇場匯出的 JSON。',
   role_name:'請填寫舞台名，同一劇本的舞台名不能重複。',
   role_missing:'台詞使用了不存在的角色。',bad_cast:'同一位演員不能重複選用。',
   empty_scene:'每一幕都需要標題和台詞。',bad_choice:'分支至少要有兩個不同的選項，並指定要前往的場景。',
@@ -46,12 +50,17 @@ const point=row=>row.position.started&&!row.position.finished;
 export function shelf({list,q,cursor,recover}) {
   return h`<section class="poster">
     ${backdrop('twilight','shelf')}<div class="fade"></div>
-    <div class="bill"><small>STORY STAGE</small><h2>${t('分鏡劇場')}</h2>
+    <div class="bill"><small>STORY UNIVERSE</small><h2>${t('分鏡劇場')}</h2>
       <p>${t('選角、編排對白，讓故事有不只一種結局。')}</p>
       <div class="row">${button('new','新劇本','bright')}${button('import','匯入劇本','glass')}</div>
     </div></section>
     ${recover&&h`<section class="strip"><b>${t('這個分頁有未儲存的草稿')}</b>
       <div class="row">${button('restore','取回草稿','primary')}${button('discard','捨棄','muted')}</div></section>`}
+    <button type="button" class="sample" data-op="sample">
+      <span class="stamp" aria-hidden="true">00</span>
+      <span><small>${t('視覺小說範本')}</small><strong>${t('零號月台')}</strong><small>${t('5 幕、3 個結局。以新草稿開啟。')}</small></span>
+      <span aria-hidden="true">→</span>
+    </button>
     <section class="shelf">
       <div class="spread"><h2>${t('我的劇本')} · ${list.total}</h2><div class="row">${button('quill','ANGEL Studio','quiet')}${button('festival','公開展演','quiet')}${button('files','虛擬檔案','quiet')}</div></div>
       <p>${t('儲存在目前身分的虛擬檔案。可從那裡改名、移動、查詢版本與回收。')}</p>
@@ -138,13 +147,15 @@ export function editor(state) {
     <div class="spread mini"><small id="version">${status(state)}</small>
       ${button('copy','另存副本','quiet')}
       ${button('export','匯出','quiet')}</div>
+    ${row.detached&&h`<p class="bad">${message('book_changed')}</p>`}
     <div class="tabs">
       ${button('cast',t('選角')+' · '+roles.length,tab==='cast'?'active':'')}
       ${button('write',t('分鏡')+' · '+scenes.length,tab==='write'?'active':'')}
+      ${button('novel','視覺小說',tab==='novel'?'active':'')}
       ${button('run','演出',tab==='run'?'active':'')}
     </div>
   </section>
-  ${tab==='cast'?casting(state):tab==='write'?storyboard(state):h`<section class="stack">
+  ${tab==='cast'?casting(state):tab==='write'?storyboard(state):tab==='novel'?workshop(state):h`<section class="stack">
     <div class="still">${backdrop(scenes[0].set,'cover')}<span>${row.title}</span></div>
     <article class="sheet">
       <b>${scenes.length} ${t('幕')} · ${scenes.reduce((sum,x)=>sum+x.lines.length,0)} ${t('句')}</b>
@@ -152,6 +163,7 @@ export function editor(state) {
         ${point(row)&&button('resume','繼續演出','primary')}
         ${button('begin',row.position.started?'重新演出':'開始演出',point(row)?'':'primary')}
         <p>${t('每一步都會記在這份劇本。離開後，回到「演出」即可繼續。')}</p>
+        ${row.slots?.length>0&&button('marks','書籤','soft')}
         ${row.position.endings.length>0&&h`<strong>${t('看過的結局')}</strong>
           ${row.position.endings.map(k=>h`<span>${sceneName(scenes[k],k)}</span>`)}`}
       `}
@@ -168,16 +180,6 @@ export function editor(state) {
 }
 export function status({dirty,row}) {
   return (row.rev?'v'+row.rev+' · ':'')+(dirty||!row.rev?t('未儲存'):t('已儲存'));
-}
-export function sceneFrame(s,i) {
-  return h`<section class="screen">
-    <div class="image">${backdrop(s.set,'play')}
-      <div id="person"></div><div class="scene"><small>SCENE ${n(i)}</small>${s.title}</div>
-    </div>
-    <div id="dialogue" aria-live="polite"></div>
-    <div id="voice"></div>
-    <details><summary>${t('本次演出紀錄')}</summary><div id="log"></div></details>
-  </section>`;
 }
 export function caption(s,pos,role,hasNext) {
   const cue=s.lines[pos.line];

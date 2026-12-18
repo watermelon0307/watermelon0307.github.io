@@ -3,6 +3,11 @@ import {uuid} from '../shared/uuid.mjs';
 import {t,lang} from './strings.mjs';
 import * as v from './views.mjs';
 import {media} from './media.mjs';
+import {director} from './direction.mjs';
+import {config,player} from './story.mjs';
+import {release} from './picture.mjs';
+import {sample} from './sample.mjs';
+import {draw} from './figures.mjs';
 import {generate,prompt,proposal} from './cast.mjs';
 
 const W=window.WOS,D=window.YWStage,A=window.YWAvatars;
@@ -17,14 +22,24 @@ const live=()=>current()&&s.visible;
 const active=()=>live()&&s.mode==='show';
 const actor=id=>s.actors.find(a=>a.id===id);
 const getCast=role=>s.row?.cast.find(p=>p.role===role);
-const theater=media(W,active,key=>notify(v.message(key),true));
+const theater=media(W,()=>live()&&(active()||book.preview()),key=>notify(v.message(key),true));
+const book=director({s,live,panel,modal:()=>modal,close:closePanel,paint,dirty,notify,step,
+  person:(cue,role)=>renderPerson(s.scene,cue,role)});
+function renderPerson(scene,cue,role){
+  const assignment=getCast(cue.role);
+  const model=!assignment&&role&&config(s.row,scene).figures.find(x=>x.role===role.id)?.figure;
+  if(!model)return theater.show($('#person'),role,cue,assignment).catch(issue);
+  theater.clear();
+  set($('#person'),draw(model,cue.feeling,role.name));
+}
+function endScene(){theater.clear();book.clear();}
 let timer=0,modal=null,scratch='',initialized=false;
 const check=(ok,code='position_changed')=>{if(!ok) throw Error(code);};
 const fresh=gen=>gen===s.generation&&current();
 const cue=()=>({role:'',text:'',feeling:'neutral'});
 const scene=()=>({id:uuid(),title:'',set:'twilight',lines:[cue()],exit:'next',choices:[]});
 const startDoc=(script={format:D.format,roles:[],scenes:[scene()]},title='')=>({
-  script,title,id:uuid(),rev:0,cast:[],position:initialPosition()
+  script,title,id:uuid(),rev:0,cast:[],slots:[],visual:[],position:initialPosition()
 });
 function initialPosition(){return {version:0,scene:0,line:0,started:false,finished:false,path:[],endings:[]};}
 function notify(text='',bad=false) {
@@ -41,7 +56,7 @@ function issue(error){
 function retire(){
   s.closed=true;s.visible=false;s.generation++;
   clearTimeout(timer);
-  closePanel();theater.clear();
+  closePanel();endScene();
   s.voices.clear();s.closets.clear();
   Object.assign(s,{row:null,actors:[],recover:null,list:null,pending:null,original:null});
   scratch='';
@@ -76,6 +91,7 @@ async function run(task) {
 }
 function closePanel(){
   modal?.controller?.abort();
+  release(modal);
   modal=null;
   if(dialog.open)dialog.close();
   sheet.replaceChildren();$('#error').textContent='';
@@ -104,8 +120,9 @@ function paint({top=false,focus=''}={}) {
   nav();
   const y=desk.scrollTop;
   if(s.mode==='library'&&s.list)set(desk,v.shelf(s));
-  if(s.mode==='edit')set(desk,v.editor(s));
+  if(s.mode==='edit'){theater.clear();set(desk,v.editor(s));}
   if(s.mode==='show')perform();
+  book.rendered();
   desk.scrollTop=top?0:y;
   if(s.busy)controls(true);
   if (focus)requestAnimationFrame(()=>{
@@ -124,7 +141,8 @@ function recover() {
     if(!raw)return null;
     const r=JSON.parse(raw);
     check(Number.isFinite(r.at)&&typeof r.title==='string'&&r.title.length<=100);
-    return {script:D.script(r.script),title:r.title,raw};
+    const script=D.script(r.script);
+    return {script,visual:D.directions(script,r.visual||[],true),title:r.title,raw};
   }catch{return null;}
 }
 function clearScratch() {
@@ -141,7 +159,7 @@ function store(){
     const prior=sessionStorage.getItem(scratchKey);
     if(prior&&prior!==scratch)throw Error('conflict');
     const {title,script}=s.row;
-    const line=JSON.stringify({title,script:D.script(script),at:Date.now()});
+    const line=JSON.stringify({title,script:D.script(script),visual:D.portable(script,s.row.visual).visual,at:Date.now()});
     sessionStorage.setItem(scratchKey,line);
     check(sessionStorage.getItem(scratchKey)===line);
     scratch=line;
@@ -163,7 +181,7 @@ async function library(cursor=s.cursor,q=s.q) {
   if(!fresh(gen))return;
   if(!data.items.length&&cursor>0)return library(0,q);
   if (s.mode==='edit')clearScratch();
-  theater.clear();closePanel();
+  endScene();closePanel();
   Object.assign(s,{mode:'library',row:null,list:data,recover:recover(),cursor,q,pending:null,dirty:false});
   s.closets.clear();s.voices.clear();s.actors=[];s.original=null;
   paint({top:true});
@@ -182,8 +200,8 @@ async function edit(row,isDraft=false,tab) {
   const gen=++s.generation,items=await roster(row);
   if(!fresh(gen))return;
   const missing=row.missing||row.cast.length!==items.cast.length;
-  theater.clear();
-  Object.assign(s,{mode:'edit',scene:0,row:{...row,cast:items.cast},actors:items.actors,closets:items.closets,
+  endScene();
+  Object.assign(s,{mode:'edit',scene:0,testLine:0,row:{visual:[],slots:[],...row,cast:items.cast},actors:items.actors,closets:items.closets,
     tab:tab||(row.position.started?'run':isDraft?'cast':'write'),dirty:false,pending:null,recover:null,
     original:JSON.stringify(row.script)});
   s.voices.clear();
@@ -218,10 +236,12 @@ async function save(copy=false) {
   const title=copy?window.prompt(t('副本名稱'),row.title.slice(0,87)+' · '+t('副本')):row.title;
   if(title===null)return;
   const data=D.script(row.script);
-  const reset=!copy&&row.position.started&&s.dirty&&s.original!==JSON.stringify(data);
-  if(reset&&!confirm(t('修改劇情會重設本次進度和結局紀錄。保留原版請選「另存副本」。繼續儲存？')))return;
+  const reset=!copy&&(row.position.started||row.slots.length>0)&&s.dirty&&s.original!==JSON.stringify(data);
+  if(reset&&!confirm(t(row.slots.length?'修改劇情會重設進度、結局和書籤。要保留原版請先另存副本。繼續儲存？':'修改劇情會重設本次進度和結局紀錄。保留原版請選「另存副本」。繼續儲存？')))return;
+  const resetBook=!!row.detached&&!copy;
+  if(resetBook&&!confirm(t('舊版曾修改劇本。重新開始編排並清除已失效的視覺設定和書籤？')))return;
   const body={title,script:data,cast:row.cast,id:copy?uuid():row.id,rev:copy?0:row.rev,
-    version:copy?0:row.position.version,reset};
+    version:copy?0:row.position.version,reset,resetBook,visual:row.visual};
   const next=await W.api(base,{body});
   if(!fresh(gen))return;
   clearScratch();
@@ -229,43 +249,43 @@ async function save(copy=false) {
   paint();
   notify(v.message('saved'));
 }
-function download(){
-  const {title,script}=s.row;
-  const clean=D.script(script);
-  if(!confirm(t('匯出會包含舞台名、劇中設定、台詞和分支。請確認這些內容可以分享。')))return;
+function download(edition=false){
+  const {title,script,visual}=s.row;
+  const clean=edition?D.portable(script,visual):D.script(script);
+  if(!confirm(t(edition?'匯出包含劇中設定、台詞、分支和內建視覺效果。請確認可以分享。相簿圖片、選角和書籤不會匯出。':'匯出會包含舞台名、劇中設定、台詞和分支。請確認這些內容可以分享。')))return;
   const url=URL.createObjectURL(new Blob([JSON.stringify(clean)],{type:'application/json'}));
   const a=document.createElement('a');
-  a.download=(title.trim()||'Story').replace(/[\\/:*?"<>|]/g,'-')+'.stage.json';a.href=url;
+  a.download=(title.trim()||'Story').replace(/[\\/:*?"<>|]/g,'-')+(edition?'.story.json':'.stage.json');a.href=url;
   document.body.append(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 async function importFile(file){
   if(!file)return;
-  check(file.size<=D.max.bytes,'too_large');
+  check(file.size<=D.maxEdition,'too_large');
   const gen=s.generation;
-  const script=D.script(await file.text());
+  const {script,visual}=D.unpack(await file.text(),false);
   const error=D.ready(script);
   if (!live()||!fresh(gen))return;
   if (error&&!confirm(v.message(error)+'\n'+t('以未完成的草稿開啟？')))return;
-  if(fresh(gen))return edit(startDoc(script,file.name.replace(/(?:\.stage)?\.json$/i,'').slice(0,92)),true);
+  if(fresh(gen))return edit({...startDoc(script,file.name.replace(/(?:\.(?:stage|story))?\.json$/i,'').slice(0,92)),visual},true,visual.length?'novel':'cast');
 }
 
-async function step(action,choice) {
+async function step(action,choice,detail={}) {
   const {row}=s;
   check(row?.rev&&!s.dirty,'file_changed');
   const gen=s.generation,pos=row.position;
-  const stamp=[row.id,row.rev,pos.version,action,choice].join('/');
+  const stamp=JSON.stringify([row.id,row.rev,pos.version,action,choice,detail]);
   if (s.pending?.stamp!==stamp) {
     const reset=action==='start'&&pos.started&&!pos.finished;
     if(reset&&!confirm(t('從第一幕重新開始？目前讀到的位置將會重設。')))return;
-    s.pending={stamp,body:{action,choice,rev:row.rev,version:pos.version,reset,key:uuid()}};
+    s.pending={stamp,body:{...detail,action,choice,rev:row.rev,version:pos.version,reset,key:uuid()}};
   }
   const result=await W.api(base+'/'+row.id+'/step',{body:s.pending.body});
   if(!fresh(gen)||s.row!==row)return;
   s.pending=null;
   const missing=result.cast.length<row.cast.length;
-  row.position=result.position;row.cast=result.cast;
-  s.mode='show';
+  row.position=result.position;row.cast=result.cast;row.slots=result.slots||[];
+  if(action!=='erase')s.mode='show';
   paint({top:true});
   if (missing)notify(v.message('missing_cast'),true);
 }
@@ -286,7 +306,7 @@ function perform() {
   const {scene,l,role,assigned,p}=currentLine();
   if (p.scene!==s.shown || !$('#person')) {
     theater.clear();
-    set(desk,v.sceneFrame(scene,p.scene));
+    set(desk,player(scene,p.scene,config(s.row,p.scene)));
     s.shown=p.scene;
   }
   set($('#dialogue'),v.caption(scene,p,role,p.scene+1<s.row.script.scenes.length));
@@ -294,7 +314,7 @@ function perform() {
   log.ontoggle=()=>{if(active()&&log.open)set($('#log'),v.transcript(s.row));};
   if(log.open)set($('#log'),v.transcript(s.row));
   voice();
-  theater.show($('#person'),role,l,assigned).catch(issue);
+  renderPerson(p.scene,l,role);
 }
 async function resume(){
   const gen=s.generation,row=await W.api(base+'/'+s.row.id);
@@ -306,7 +326,7 @@ async function resume(){
   if(row.missing)notify(v.message('missing_cast'),true);
 }
 function stop() {
-  theater.clear();
+  endScene();
   s.mode='edit';s.tab='run';s.shown=-1;
   paint({top:true});
 }
@@ -360,9 +380,13 @@ function moveOrRemove(op,key) {
     if (kind==='role') {
       s.row.cast=s.row.cast.filter(g=>g.role!==current.id);
       s.voices.delete(current.id);
+      for(const v of s.row.visual)v.figures=v.figures.filter(x=>x.role!==current.id);
       for(const sc of scenes)for(const l of sc.lines)if(l.role===current.id)l.role='';
     }
-    if(kind==='scene')for(const sc of scenes)for(const c of sc.choices)if(c.to===current.id)c.to='';
+    if(kind==='scene'){
+      s.row.visual=s.row.visual.filter(v=>v.id!==current.id);
+      for(const sc of scenes)for(const c of sc.choices)if(c.to===current.id)c.to='';
+    }
     list.splice(i,1);
   } else {
     const target=action==='up'?i-1:i+1;
@@ -375,6 +399,7 @@ function moveOrRemove(op,key) {
 const blank=()=>({caption:'',to:''});
 async function change(field) {
   const {key:k,i}=field.dataset,val=field.value;
+  if(k==='figure'||k==='visual'||k==='proof')return book.field(k,i,val);
   if(k==='voice'){
     const {l}=currentLine();
     s.voices.set(l.role,val);
@@ -383,7 +408,7 @@ async function change(field) {
   const {row}=s,{roles,scenes}=row.script;
   const sc=scenes[s.scene];
   if(k==='scene'){
-    s.scene=scenes.findIndex(x=>x.id===val);paint();return;
+    s.scene=scenes.findIndex(x=>x.id===val);s.testLine=0;paint();return;
   }
   if (k==='cast') {
     const r=roles[i],a=actor(val);
@@ -436,6 +461,7 @@ async function act(op,k,el){
     case 'prev': return library(s.cursor-50);
     case 'next': return library(s.list.next);
     case 'new':return edit(startDoc(),true);
+    case 'sample':return edit({...startDoc(),...sample()},true,'novel');
     case 'open':return open(k);
     case 'quill': W.go('Quill.html',el);return;
     case 'festival': W.go('Festival.html',el);return;
@@ -449,11 +475,13 @@ async function act(op,k,el){
     case 'restore': {
       const r=s.recover;
       scratch=r.raw;
-      return edit(startDoc(r.script,r.title.slice(0,78)+' · '+t('復原稿')),true,'write');
+      return edit({...startDoc(r.script,r.title.slice(0,78)+' · '+t('復原稿')),visual:r.visual},true,'write');
     }
     case 'save':return save();
     case 'copy':return save(true);
     case 'export':return download();
+    case 'edition':return download(true);
+    case 'novel':s.tab='novel';s.testLine=0;paint({top:true});return;
     case 'cast':case 'write':case 'run':s.tab=op;paint({top:true});return;
     case 'jump':s.scene=Number(k);s.tab='write';paint({top:true});return;
     case 'wardrobe':{
@@ -479,6 +507,8 @@ async function act(op,k,el){
     case 'excerpt':$('#style').value=modal.preview.excerpt;return;
     case 'generate':return writeLine();
     case 'accept':return accept();
+    case 'matchFigures':case 'art':case 'pick':case 'useArt':case 'beforeArt':case 'moreArt':case 'unpin':case 'clearStyle':
+    case 'inspect':case 'sound':case 'marks':case 'mark':case 'recall':case 'erase':return book.handle(op,k);
   }
   if(/^(cut|up|down)-/.test(op))return moveOrRemove(op,k);
   const {roles,scenes}=s.row.script;
@@ -535,7 +565,7 @@ function refresh() {
 }
 function invalidate() {
   s.authority++;
-  theater.clear();
+  endScene();
   if (dialog.open) {closePanel();notify(v.message('forbidden'),true);}
   refresh();
 }
@@ -543,7 +573,7 @@ function activate(on) {
   s.visible=on;
   if(s.closed)return;
   if(!on) {
-    store();closePanel();theater.clear();return;
+    store();closePanel();endScene();return;
   }
   const jump=intent();
   if(jump&&!s.dirty&&!s.busy) {
@@ -586,7 +616,7 @@ document.addEventListener('warmth:lang',()=>{
   translate();
   if(!dialog.open)paint();
 });
-window.addEventListener('pagehide',()=>{store();theater.clear();closePanel();});
+window.addEventListener('pagehide',()=>{store();endScene();closePanel();});
 window.addEventListener('storage',e=>{if(e.key==='warmth.avatar.rev')invalidate();});
 globalThis.speechSynthesis?.addEventListener('voiceschanged',voice);
 W.hasBack=()=>true; // The library also has the permanent back button.
@@ -594,7 +624,7 @@ W.handleBack=back;
 translate();
 if (!W.live||!D) {controls(false);notify(v.message('local'),true);}
 else {
-  W.onOwnerChange(retire);
+  W.onOwnerChange(retire);book.listen();
   W.on(e=>{
     if(s.closed||e.type!=='refresh')return;
     if(['characters','all','core:privacy'].includes(e.scope)&&s.mode!=='library')invalidate();

@@ -1,5 +1,116 @@
 // Traditional Chinese is the canonical key. Translations are loaded with stage only.
 const rows=`
+站務員|站务员|駅員|역무원|Station attendant
+小銅鈴|小铜铃|小さな鈴|작은 방울|Little bell
+月台貓|站台猫|ホームの猫|승강장 고양이|Platform cat
+郵差鳥|邮差鸟|郵便鳥|우체부 새|Mail bird
+本幕插畫演員|本幕插画演员|この場面のイラスト役者|이 장면의 일러스트 배우|Illustrated cast for this scene
+未指定餘溫角色時，使用所選插畫。插畫設定可隨小說匯出。|未指定余温角色时，使用所选插画。插画设置可随小说导出。|餘溫のキャラクターが未設定のとき、このイラストを表示します。設定は小説と一緒に書き出せます。|餘溫 캐릭터를 지정하지 않으면 선택한 일러스트를 표시해요. 일러스트 설정은 소설과 함께 내보낼 수 있어요.|Illustrations appear when no WARMTH character is cast. These choices travel with the novel.
+已選角|已选角|配役済み|배역 지정됨|Already cast
+將這組插畫套用到每一幕|将这组插画应用到每一幕|全場面にこの配役を適用|모든 장면에 이 일러스트 적용|Use these illustrations in all scenes
+這會取代其他幕的插畫設定。繼續？|这会替换其他幕的插画设置。继续？|他の場面のイラスト設定を上書きします。続けますか？|다른 장면의 일러스트 설정을 덮어쓸까요?|Replace the illustrations in all other scenes?
+視覺小說範本|视觉小说模板|ビジュアルノベルの見本|비주얼 노벨 예제|Sample visual novel
+零號月台|零号站台|0番ホーム|0번 승강장|Platform Zero
+5 幕、3 個結局。以新草稿開啟。|5 幕、3 个结局。以新草稿打开。|全5場面、結末は3つ。新しい下書きとして開きます。|장면 5개와 결말 3개가 있어요. 새 초안으로 열어요.|Five scenes, three endings. Opens as a new draft.
+小滿|小满|シャオマン|샤오만|Xiaoman
+實習站員，擅長修理路線圖。|实习站员，擅长修理路线图。|路線図の修理が得意な見習い駅員。|노선도를 잘 고치는 수습 역무원.|A trainee station attendant with a knack for mending route maps.
+鈴先生|铃先生|ベルさん|방울 씨|Mr. Bell
+住在發車鈴裡，記得每一班車的聲音。|住在发车铃里，记得每一班车的声音。|発車ベルの中に住み、すべての列車の音を覚えている。|출발 종 안에 살며 모든 열차의 소리를 기억한다.|Lives inside the departure bell and remembers the sound of every train.
+雨天限定|雨天限定|雨の日限定|비 오는 날에만|Rainy days only
+零號月台只在下雨時出現。今天，多了一班沒有目的地的列車。|零号站台只在下雨时出现。今天，多了一班没有目的地的列车。|0番ホームは雨の日にだけ現れる。今日は行き先のない列車が一つ、余分に停まっていた。|0번 승강장은 비가 올 때만 나타난다. 오늘은 목적지가 없는 열차가 한 대 더 서 있었다.|Platform Zero only appears when it rains. Today there was an extra train with no destination.
+最後一站被雨沖走了。你聽，鐵軌底下還有回音。|最后一站被雨冲走了。你听，铁轨底下还有回音。|終点が雨に流されてしまった。ほら、レールの下にまだこだまが聞こえるよ。|종착역이 빗물에 씻겨 갔어. 들어 봐, 철길 아래에 아직 메아리가 남았어.|The rain washed away the last stop. Listen, you can still hear its echo under the tracks.
+我有一支藍鉛筆。也許能把車站畫回來。|我有一支蓝铅笔。也许能把车站画回来。|青い鉛筆ならあるよ。駅を描き直せるかも。|나한테 파란색 연필이 있어. 역을 다시 그릴 수 있을지도 몰라.|I have a blue pencil. Maybe I can draw the station back.
+沿著回音去找|沿着回音去找|こだまをたどる|메아리를 따라가기|Follow the echo
+畫一座從沒去過的車站|画一座从没去过的车站|知らない駅を描く|가 본 적 없는 역 그리기|Draw a station you’ve never seen
+海藏在口袋裡|海藏在口袋里|ポケットの中の海|주머니에 숨은 바다|A pocketful of sea
+回音來自長椅底下一枚貝殼。殼裡，小小的燈塔一明一滅。|回音来自长椅底下一枚贝壳。壳里，小小的灯塔一明一灭。|こだまはベンチの下の貝殻から聞こえた。殻の中で小さな灯台が明滅している。|메아리는 벤치 밑 조개껍데기에서 들렸다. 그 안에서 작은 등대가 깜빡였다.|The echo came from a shell under the bench. A tiny lighthouse blinked inside.
+一長，兩短。這是回家的信號。|一长，两短。这是回家的信号。|長く一つ、短く二つ。家に帰る合図だ。|길게 한 번, 짧게 두 번. 집으로 돌아오라는 신호야.|One long, two short. That’s the signal to come home.
+把燈塔畫進路線圖|把灯塔画进路线图|路線図に灯台を描く|노선도에 등대 그리기|Add the lighthouse to the map
+讓列車帶著貝殼出發|让列车带着贝壳出发|列車に貝殻を乗せて見送る|조개껍데기를 기차에 실어 보내기|Send the shell on the train
+手繪的星站|手绘的星站|手描きの星の駅|손으로 그린 별의 역|A station drawn in stars
+這一站，就叫做「明天」吧。|这一站，就叫做“明天”吧。|この駅は「明日」って呼ぼう。|이 역 이름은 ‘내일’로 하자.|Let’s call this stop Tomorrow.
+車門打開時，乘客們把雨傘收好，踩進了星光。|车门打开时，乘客们把雨伞收好，踩进了星光。|扉が開くと、乗客たちは傘をたたんで星明かりの中に踏み出した。|문이 열리자 승객들은 우산을 접고 별빛 속으로 걸어 들어갔다.|When the doors opened, the passengers folded their umbrellas and stepped into starlight.
+燈火相接|灯火相接|灯りがつながる|이어지는 불빛|Light by light
+燈塔亮了。山坡上的窗戶一盞接一盞亮起，路線圖終於有了終點。|灯塔亮了。山坡上的窗户一盏接一盏亮起，路线图终于有了终点。|灯台が光り、丘の窓が一つずつ灯った。路線図にやっと終点が戻った。|등대가 켜졌다. 언덕 위 창문에 하나둘 불이 들어오고 노선도에 마침내 종착역이 생겼다.|The lighthouse shone. Windows lit up one by one along the hillside. At last the map had a terminus.
+下次雨停以前，我們還來得及送大家回家。|下次雨停以前，我们还来得及送大家回家。|雨が上がる前に、まだみんなを家まで送れるよ。|비가 그치기 전에 모두를 집에 데려다줄 수 있겠어.|There’s still time to get everyone home before the rain stops.
+一張聽得見的車票|一张听得见的车票|音の出る切符|소리가 들리는 승차권|A ticket you can hear
+列車沿著潮聲前進。第二天，售票機開始吐出帶著海風的車票。|列车沿着潮声前进。第二天，售票机开始吐出带着海风的车票。|列車は潮騒をたどって走った。翌日、券売機は潮風をまとった切符を出し始めた。|열차가 파도 소리를 따라 달렸다. 다음 날, 발매기에서 바닷바람을 머금은 승차권이 나오기 시작했다.|The train followed the sound of the tide. The next day the ticket machine began dispensing tickets that carried a sea breeze.
+要是有一天迷路，就把車票放在耳邊。|要是有一天迷路，就把车票放在耳边。|いつか道に迷ったら、切符を耳に当ててみて。|언젠가 길을 잃으면 승차권을 귀에 대 봐.|If you ever get lost, hold your ticket to your ear.
+人物位置|人物位置|人物の配置|인물 배치|Framing
+中央|中央|中央|중앙|Centre
+靠左|靠左|左|왼쪽|Left
+靠右|靠右|右|오른쪽|Right
+近景|近景|アップ|클로즈업|Close up
+遠景|远景|引き|원경|Wide shot
+色調|色调|色調|색조|Colour
+原色|原色|自然|자연색|Natural
+暖陽|暖阳|陽だまり|햇살|Sunlight
+青瓷|青瓷|青磁|청자|Celadon
+薄暮|薄暮|夕暮れ|황혼|Dusk
+黑白|黑白|モノクロ|흑백|Monochrome
+景物|景物|風景の効果|풍경 효과|Weather
+晴朗|晴朗|晴れ|맑음|Clear
+細雨|细雨|小雨|이슬비|Drizzle
+飄雪|飘雪|粉雪|눈|Snow
+落葉|落叶|落ち葉|낙엽|Leaves
+流螢|流萤|蛍|반딧불|Fireflies
+對話框|对话框|セリフ枠|대화창|Dialogue
+霧面|雾面|すりガラス|유리|Frosted
+信紙|信纸|便せん|편지지|Letter
+夜墨|夜墨|墨色|밤의 먹빛|Ink
+環境聲|环境声|環境音|환경음|Ambience
+無聲|无声|なし|없음|None
+海潮|海潮|波|파도|Surf
+雨聲|雨声|雨音|빗소리|Rain
+風鈴|风铃|風鈴|풍경|Chimes
+林風|林风|木々の音|숲바람|Breeze
+核對背景中…|核对背景中…|背景を確認中…|배경 확인 중…|Checking backdrop…
+關閉環境聲|关闭环境声|環境音を止める|환경음 끄기|Mute
+播放環境聲|播放环境声|環境音を再生|환경음 켜기|Play
+分支圖|分支图|分岐図|분기 지도|Story map
+選一幕編排畫面。在分鏡裡調整台詞和選項。|选一幕编排画面。在分镜里调整台词和选项。|場面を選んで演出を設定します。セリフや選択肢は絵コンテから編集できます。|장면을 선택해 연출하세요. 대사와 선택지는 콘티에서 편집합니다.|Select a scene to direct it. Edit dialogue and choices in the storyboard.
+劇本尚未完成，請到演出頁查看原因。|剧本尚未完成，请到演出页查看原因。|脚本が未完成です。上演タブで理由を確認できます。|대본이 완성되지 않았어요. 공연 탭에서 이유를 확인하세요.|The script is unfinished. See the performance tab for details.
+視覺小說|视觉小说|ビジュアルノベル|비주얼 노벨|Visual novel
+匯出小說|导出小说|ノベルを書き出す|노벨 내보내기|Export novel
+編輯分鏡|编辑分镜|絵コンテを編集|콘티 편집|Edit scene
+加入台詞後，會在這裡預覽。|加入台词后，会在这里预览。|セリフを入力するとここに表示されます。|대사를 추가하면 여기에 표시돼요.|Add dialogue to preview it here.
+預覽台詞|预览台词|セリフを確認|대사 미리 보기|Preview line
+從相簿挑背景|从相册挑背景|アルバムから背景を選ぶ|앨범에서 배경 선택|Choose album image
+解除背景|解除背景|背景を外す|배경 해제|Unlink image
+還原這幕|还原这幕|この場面をリセット|장면 초기화|Reset scene
+可用內建場景或自己有權使用的圖片。相簿圖片不會跟著劇本匯出。|可用内置场景或自己有权使用的图片。相册图片不会跟着剧本导出。|内蔵の背景か使用権のある画像を選んでください。アルバムの画像は書き出しに含めません。|기본 배경이나 사용 권한이 있는 사진을 고르세요. 앨범 사진은 내보내지 않습니다.|Use a built-in scene or an image you have permission to use. Album images stay out of exports.
+書籤|书签|しおり|책갈피|Bookmarks
+書籤保留當下的路線和台詞。讀取會取代目前位置，解鎖的結局會保留。|书签保留当前的路线和台词。读取会取代当前位置，解锁的结局会保留。|しおりには今までの道筋とセリフの位置を保存します。読み込むと現在位置が変わります。見た結末は残ります。|책갈피는 경로와 대사를 기억합니다. 불러오면 현재 위치가 바뀌고 본 결말은 유지됩니다.|Bookmarks keep the route and line. Loading replaces your current position. Endings you have seen stay unlocked.
+空白|空白|空き|비어 있음|Empty
+更新書籤|更新书签|しおりを更新|책갈피 갱신|Update
+在此存檔|在此存档|ここに記録|여기에 저장|Save here
+讀取|读取|読み込む|불러오기|Load
+刪除書籤|删除书签|しおりを消す|책갈피 삭제|Delete
+只列出目前身分的一般靜態照片。選定並確認後才會把參照連到這一幕。|只列出当前身份的一般静态照片。选定并确认后才会把引用连到这一幕。|現在のプロフィールの非公開指定のない静止画だけが対象です。選んで確認すると、この場面にリンクします。|현재 프로필의 일반 사진만 표시해요. 선택하고 확인한 사진만 이 장면에 연결합니다.|Only ordinary still photos for this profile appear. A photo is linked to this scene only after you confirm.
+沒有可用的照片。可先在相簿匯入圖片。|没有可用的照片。可先在相册导入图片。|利用できる写真がありません。アルバムに画像を追加できます。|사용 가능한 사진이 없습니다. 앨범에 사진을 추가하세요.|No available photos. Import an image in Album first.
+單張上限 12 MiB、2,400 萬像素。照片變更或移為私密時，請重新挑選。|单张上限 12 MiB、2,400 万像素。照片变更或移为私密时，请重新挑选。|1 枚 12 MiB・2,400 万画素まで。変更や非公開設定の後は選び直してください。|사진당 최대 12 MiB, 2,400만 화소입니다. 사진이 바뀌거나 비공개가 되면 다시 선택하세요.|Up to 12 MiB and 24 megapixels per photo. Choose again if a photo changes or becomes private.
+使用這張圖片作為本幕背景？劇本會記住照片參照，完整個人備份也會保留參照。|使用这张图片作为本幕背景？剧本会记住照片引用，完整个人备份也会保留引用。|この写真を背景にしますか？参照は脚本と個人用の完全バックアップに残ります。|이 사진을 장면의 배경으로 사용할까요? 사진 참조는 대본과 전체 개인 백업에 저장됩니다.|Use this backdrop? A reference to this photo stays in your save and full personal backups.
+演出時可以看到這張圖。請先確認畫面不含私人資料。|演出时可以看到这张图。请先确认画面不含私人资料。|上演中に画面に映ります。個人情報が含まれていないことを確認してください。|공연할 때 이 사진이 보입니다. 개인 정보가 없는지 확인하세요.|This image will appear during playback. Check that it contains no private details.
+使用這張背景|使用这张背景|この背景を使う|이 배경 사용|Use this backdrop
+場景設定無法辨識，請檢查小說格式。|场景设置无法识别，请检查小说格式。|演出設定を読めません。ノベルの形式を確認してください。|장면 설정을 읽을 수 없습니다. 노벨 형식을 확인하세요.|Unrecognised scene settings. Check the format.
+照片無法使用，請重新選擇。|照片无法使用，请重新选择。|写真を使えません。選び直してください。|사진을 사용할 수 없습니다. 다시 선택하세요.|That photo is unavailable. Choose again.
+匯入檔案不能指定私人照片。|导入文件不能指定私人照片。|読み込みファイルに個人写真の指定はできません。|가져오는 파일에서 개인 사진을 지정할 수 없습니다.|Imported files cannot link personal photos.
+書籤位置已變更，請重新開啟劇本。|书签位置已变更，请重新打开剧本。|しおりの位置が変わりました。脚本を開き直してください。|책갈피 위치가 변경됐습니다. 대본을 다시 여세요.|Bookmark changed. Reopen the script.
+劇本與視覺小說設定不一致，請重新開啟或另存副本。|剧本与视觉小说设置不一致，请重新打开或另存副本。|脚本と演出設定が一致しません。開き直すか、複製を保存してください。|대본과 연출이 일치하지 않습니다. 다시 열거나 복사본을 저장하세요.|The script and direction differ. Reopen or save a copy.
+這台裝置目前無法播放環境聲。|这台设备目前无法播放环境声。|この端末で環境音を再生できません。|현재 기기에서 환경음을 재생할 수 없습니다.|Ambience is unavailable on this device.
+修改劇情會重設進度、結局和書籤。要保留原版請先另存副本。繼續儲存？|修改剧情会重置进度、结局和书签。要保留原版请先另存副本。继续保存？|脚本を変更すると進行状況・結末・しおりが消えます。原作を残す場合は先に複製してください。保存しますか？|대본 변경 시 진행 상태, 결말과 책갈피가 초기화됩니다. 원본을 보관하려면 먼저 복사하세요. 저장할까요?|Script edits reset progress, endings and bookmarks. Save a copy to keep the original. Continue?
+舊版曾修改劇本。重新開始編排並清除已失效的視覺設定和書籤？|旧版曾修改剧本。重新开始编排并清除已失效的视觉设置和书签？|旧版で編集された脚本です。無効な設定としおりを消して演出をやり直しますか？|이전 버전에서 대본을 수정했습니다. 사용할 수 없는 연출과 책갈피를 지우고 다시 시작할까요?|An older version edited this script. Clear outdated direction and bookmarks to start again?
+匯出包含劇中設定、台詞、分支和內建視覺效果。請確認可以分享。相簿圖片、選角和書籤不會匯出。|导出包含剧中设置、台词、分支和内置视觉效果。请确认可以分享。相册图片、选角和书签不会导出。|役の設定・セリフ・分岐・内蔵の演出を共有できますか？アルバムの写真・配役・しおりは含めません。|극중 설정, 대사, 분기와 기본 효과를 공유해도 될까요? 앨범 사진, 배역 지정과 책갈피는 제외됩니다.|Export role notes, lines, branches and built-in effects? Check that you may share them. Album photos, casting and bookmarks stay private.
+照片已變更或無法使用，顯示內建場景。|照片已变更或无法使用，显示内置场景。|写真が変更されたか使えないため、内蔵背景を表示します。|사진이 바뀌었거나 사용할 수 없어 기본 배경을 표시합니다.|Photo changed or unavailable. Showing the built-in scene.
+照片已變更，請重新開啟相簿。|照片已变更，请重新打开相册。|写真が変更されました。アルバムを開き直してください。|사진이 바뀌었습니다. 앨범을 다시 여세요.|Photos changed. Reopen the album.
+讀取中…|读取中…|読み込み中…|불러오는 중…|Loading…
+確認背景|确认背景|背景の確認|배경 확인|Review backdrop
+書籤名稱（最多 32 字）|书签名称（最多 32 字）|しおりの名前（32 文字以内）|책갈피 이름 (최대 32자)|Bookmark name (up to 32 characters)
+要取代這個書籤嗎？|要替换这个书签吗？|しおりを上書きしますか？|이 책갈피를 덮어쓸까요?|Replace this bookmark?
+要刪除這個書籤嗎？|要删除这个书签吗？|しおりを削除しますか？|이 책갈피를 삭제할까요?|Delete this bookmark?
+要用這個書籤取代目前的演出位置嗎？|要用这个书签替换当前的演出位置吗？|現在位置をこのしおりに置き換えますか？|현재 위치를 이 책갈피로 바꿀까요?|Replace your current position with this bookmark?
+已記下這一刻。|已记下这一刻。|しおりを保存しました。|책갈피를 저장했어요.|Bookmark saved.
+還原這幕的視覺設定並解除照片連結？相簿原圖會保留。|还原这幕的视觉设置并解除照片链接？相册原图会保留。|演出設定を戻して写真のリンクを外しますか？元画像は残ります。|이 장면 연출을 초기화하고 사진 연결을 해제할까요? 원본은 유지됩니다.|Reset this scene and unlink its backdrop? The original photo stays in your album.
 公開展演|公开展演|公開公演|공개 공연|Public theatre
 以未完成的草稿開啟？|以未完成的草稿打开？|未完成の下書きとして開きますか？|미완성 초안으로 열까요?|Open as an unfinished draft?
 取消|取消|キャンセル|취소|Cancel
