@@ -301,7 +301,7 @@ body{width:auto;margin:0;max-width:none;font-size:10pt;line-height:1.48;print-co
 <article id="U18" class="check" tabindex="-1">
 <div class="line"><input type="checkbox" id="fU18" data-id="U18"><label for="fU18"><span class="num">18</span>通用模組導入器</label><span class="status">格式與圖形驗證</span></div>
 <div class="where"><span>模組工坊、劇情節點與 NPC</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/table-test/story.sql.test.mjs" target="_blank" rel="noreferrer" aria-label="通用模組導入器 · 查看參考檔">參考檔 ↗</a></div>
-<p>匯入自有 JSON 與支援的 Twine 故事，檢查分支和 NPC。斷鏈、未知語法或危險內容須在寫入前指出。</p></article>
+<p>從檔案或貼上文字匯入 JSON、Twine，檢查分支與 NPC。斷鏈及不支援的語法須在儲存前指出。</p></article>
 <article id="U19" class="check" tabindex="-1">
 <div class="line"><input type="checkbox" id="fU19" data-id="U19"><label for="fU19"><span class="num">19</span>防劇透權限隔離</label><span class="status">成員和秘密篩選</span></div>
 <div class="where"><span>好友戰役、主持人台的秘密區</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/table-test/authority.sql.test.mjs" target="_blank" rel="noreferrer" aria-label="防劇透權限隔離 · 查看參考檔">參考檔 ↗</a></div>
@@ -387,11 +387,11 @@ body{width:auto;margin:0;max-width:none;font-size:10pt;line-height:1.48;print-co
 <article id="U38" class="check dev" tabindex="-1">
 <div class="line"><input type="checkbox" id="fU38" data-id="U38"><label for="fU38"><span class="num">38</span>創作者工作室</label><span class="status">開發中 · 跨作品共同編輯</span></div>
 <div class="where"><span>創作中心、模組工坊與劇場</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/os/stage/app.mjs" target="_blank" rel="noreferrer" aria-label="創作者工作室 · 查看參考檔">參考檔 ↗</a></div>
-<p>建立原創劇本、角色和素材版本。匯出後重新開啟，檢查署名、改版、權限與未公開素材。</p></article>
-<article id="U39" class="check dev" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU39" data-id="U39"><label for="fU39"><span class="num">39</span>素材與模組商城</label><span class="status">開發中 · 跑團模組的發布與安裝</span></div>
-<div class="where"><span>創作者投稿與素材庫</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/market-test/submissions.test.mjs" target="_blank" rel="noreferrer" aria-label="素材與模組商城 · 查看參考檔">參考檔 ↗</a></div>
-<p>驗證來源授權、版本、審核與撤架。已安裝的作品應能追溯授權，未核准的資源不能公開散布。</p></article>
+<p>編寫角色、劇本與分支，核對署名、權限和秘密欄位。匯出再匯入，檢查原稿與改版是否分開。</p></article>
+<article id="U39" class="check" tabindex="-1">
+<div class="line"><input type="checkbox" id="fU39" data-id="U39"><label for="fU39"><span class="num">39</span>素材與模組商城</label><span class="status">人工審核與免費模組</span></div>
+<div class="where"><span>應用市場、跑團模組商城</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/table-test/editions.e2e.mjs" target="_blank" rel="noreferrer" aria-label="素材與模組商城 · 查看參考檔">參考檔 ↗</a></div>
+<p>投稿後用另一帳號查找，通過審核才能下載。核對授權與版本，再撤回作品。已安裝副本與戰役須保留。</p></article>
 <article id="U40" class="check dev" tabindex="-1">
 <div class="line"><input type="checkbox" id="fU40" data-id="U40"><label for="fU40"><span class="num">40</span>SDK 與開發者平台</label><span class="status">開發中 · 第三方應用及開發者控制台</span></div>
 <div class="where"><span>萬物互聯、連接器與開發工具</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/warmth-connect/connector-sdk.ts" target="_blank" rel="noreferrer" aria-label="SDK 與開發者平台 · 查看參考檔">參考檔 ↗</a></div>
@@ -492,7 +492,7 @@ body{width:auto;margin:0;max-width:none;font-size:10pt;line-height:1.48;print-co
 <li class=""><div><b><span class="num">17</span>Theme Studio</b><p>可製作多尺寸動態桌布，匯出主題與影格</p></div><span class="refs"><a class="ref" aria-label="查看第 26 項　Theme Studio" href="#U26">26</a></span></li>
 <li class="dev"><div><b><span class="num">18</span>個人知識工作空間</b><p>開發中·已有筆記與虛擬檔案，知識圖譜待驗收</p></div><span class="refs"><a class="ref" aria-label="查看第 28 項　虛擬檔案管理" href="#U28">28</a>
 <a class="ref" aria-label="查看第 29 項　小組件系統" href="#U29">29</a></span></li>
-<li class="dev"><div><b><span class="num">19</span>WARMTH TABLE</b><p>開發中·可建真人戰役，語音中繼與模組商城待驗收</p></div><span class="refs"><a class="ref" aria-label="查看第 15 項　多規則引擎" href="#U15">15</a>
+<li class="dev"><div><b><span class="num">19</span>WARMTH TABLE</b><p>開發中·真人戰役和模組商城可用，語音中繼待驗收</p></div><span class="refs"><a class="ref" aria-label="查看第 15 項　多規則引擎" href="#U15">15</a>
 <a class="ref" aria-label="查看第 16 項　AI 主持人及 AI 玩家" href="#U16">16</a>
 <a class="ref" aria-label="查看第 17 項　角色卡與骰子" href="#U17">17</a>
 <a class="ref" aria-label="查看第 18 項　通用模組導入器" href="#U18">18</a>
@@ -518,7 +518,7 @@ body{width:auto;margin:0;max-width:none;font-size:10pt;line-height:1.48;print-co
 <li class=""><div><b><span class="num">27</span>WARMTH Academy</b><p>可進入學習與練習功能</p></div><span class="refs"><a class="ref" aria-label="查看第 25 項　應用程式運行框架" href="#U25">25</a>
 <a class="ref" aria-label="查看第 27 項　日記與紀念日" href="#U27">27</a></span></li>
 <li class="dev"><div><b><span class="num">28</span>WARMTH Creator</b><p>開發中·角色、劇本及素材協作工具</p></div><span class="refs"><a class="ref" aria-label="查看第 38 項　創作者工作室" href="#U38">38</a></span></li>
-<li class="dev"><div><b><span class="num">29</span>WARMTH Marketplace</b><p>開發中·授權模組投稿審查和更新</p></div><span class="refs"><a class="ref" aria-label="查看第 39 項　素材與模組商城" href="#U39">39</a></span></li>
+<li class=""><div><b><span class="num">29</span>WARMTH Marketplace</b><p>可送審、檢舉及安裝免費模組，支援多版本共存</p></div><span class="refs"><a class="ref" aria-label="查看第 39 項　素材與模組商城" href="#U39">39</a></span></li>
 <li class="dev"><div><b><span class="num">30</span>WARMTH Developer</b><p>開發中·SDK、第三方應用及開發者控制台</p></div><span class="refs"><a class="ref" aria-label="查看第 40 項　SDK 與開發者平台" href="#U40">40</a>
 <a class="ref" aria-label="查看第 41 項　跨平台同步" href="#U41">41</a></span></li></ol>
 </section>
