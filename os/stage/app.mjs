@@ -437,6 +437,7 @@ async function act(op,k,el){
     case 'next': return library(s.list.next);
     case 'new':return edit(startDoc(),true);
     case 'open':return open(k);
+    case 'festival': W.go('Festival.html',el);return;
     case 'files': W.go('Files.html',el);return;
     case 'import':$('#source').click();return;
     case 'discard':

@@ -88,7 +88,7 @@ export function lobby(s) {
     <div class="line">${s.before&&button('first',t('回到最新'))}${shows.length===30&&button('next',t('更早的節目'),'','', 'next')}</div>
     <div class="explain"><p>${t('只有建立節目時就在群裡、仍保有原成員資格的群友能查看。文字和點歌會保留供回看，電台不錄音。')}</p>
       <p>${t('離開畫面會停止收聽和語音。節目由主持人手動開播，每場最多三小時。')}</p>
-      <div class="row">${host&&button('link',t('聯機好友'),'flat')}${button('angel','ANGEL.NET','flat')}</div></div>
+      <div class="row">${host&&button('link',t('聯機好友'),'flat')}${button('angel','ANGEL.NET','flat')}${button('festival',t('公開展演'),'flat')}</div></div>
   </div>`;
 }
 export function createForm(s) {

@@ -1,0 +1,139 @@
+#festival{
+  --paper:#faf5f0;--ink:#302238;--muted:#695568;--accent:#812c53;--stage:#251934;--rim:#ddced5;--gold:#ffe4a7;
+  --pad:clamp(12px,4vw,32px);--gap:clamp(12px,2vw,20px);--radius:18px;--max:980px;
+  display:flex;flex-direction:column;isolation:isolate;position:relative;width:100%;height:100%;min-height:0;overflow:hidden;
+  margin:0;box-sizing:border-box;color-scheme:light;color:var(--ink);background:radial-gradient(circle at top right,#f4d1d481,transparent 55%),var(--paper);
+  font:15px/1.55 var(--wk-sans,system-ui,sans-serif);
+}
+#festival *,#festival *::before,#festival *::after{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
+#festival [hidden],#festival dialog:not([open]){display:none!important}
+#festival :is(h1,h2,h3,p,pre,ol){padding:0;margin:0}
+#festival :is(h1,h2,h3,strong){font-weight:760;line-height:1.3}
+#festival h1{font-size:clamp(22px,3.7vw,29px)}
+#festival h2{font-size:19px}
+#festival h3{font-size:17px}
+#festival :is(small,time,.credit){font-size:13px;color:var(--muted)}
+#festival :is(button,textarea,input,select){color:inherit;font:inherit;max-width:100%;border:1px solid var(--rim);background:#fff;border-radius:12px;min-height:42px;padding:9px 12px}
+#festival :is(input,textarea,select){display:block;width:100%;font-size:16px}
+#festival textarea{resize:vertical}
+#festival button{display:inline-flex;align-items:center;justify-content:center;line-height:1.35;gap:6px;cursor:pointer;touch-action:manipulation;font-weight:670;transition:box-shadow .16s,background .16s}
+#festival button:disabled{cursor:default;opacity:.53}
+#festival button:enabled:active{box-shadow:inset 0 0 0 3px #2d16302e}
+#festival :is(.fill,[aria-pressed=true]){background:var(--accent);color:white;border-color:var(--accent)}
+#festival .quiet{background:none;border-color:transparent;color:var(--accent);padding:8px}
+#festival .warn{color:#9c3040}
+#festival .gold{background:var(--gold);color:#402039;border-color:#fff3c8;font-weight:760;padding:12px 19px}
+#festival :focus-visible{outline:3px solid #b6701e;outline-offset:3px}
+#festival main:focus{outline:none}
+#festival #top{padding-top:var(--wos-top,env(safe-area-inset-top,0px));background:var(--stage);color:white;border-bottom:1px solid #f5cc87}
+#festival #top>div{margin:auto;max-width:var(--max);display:flex;align-items:center;gap:3px;padding:6px clamp(7px,2vw,18px)}
+#festival #top button{background:transparent;color:#fff;border-color:#ffffff3d;border-radius:16px;padding:7px 10px;font-size:14px}
+#festival #top :is(.tool,.wordmark){border:none;padding:6px}
+#festival #top .tool{flex:none;font-size:21px;width:38px}
+#festival #top .wordmark{margin-right:auto;font:600 17px/1.12 Georgia,serif;letter-spacing:.02em;flex-wrap:wrap;justify-content:flex-start;gap:2px 5px}
+#festival .wordmark i{font-weight:400;color:var(--gold);font-size:1.25em}
+#festival #scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#festival main{padding:var(--gap) var(--pad) calc(26px + var(--wos-bottom,env(safe-area-inset-bottom,0px)));max-width:var(--max);margin:auto;display:grid;gap:var(--gap)}
+#festival :is(.row,.spread,.tabs,.search){display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#festival .spread{justify-content:space-between}
+#festival .center{justify-content:center}
+#festival .search{flex-wrap:nowrap}
+#festival .search input{flex:1}
+#festival :is(.tabs,.mix){border-radius:16px;padding:5px;background:#ebdfe4}
+#festival .tabs button{flex:1 1 auto;min-height:40px;border-color:transparent}
+#festival .tabs [aria-pressed=false]{background:none}
+#festival .tabs [aria-pressed=true]{box-shadow:0 3px 8px #50223120}
+#festival .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,316px),1fr));gap:var(--gap)}
+#festival :is(.card,.empty,.slip,aside,.play,.votes,.mix,form:not(.search),.history,label){display:flex;flex-direction:column;align-items:stretch;gap:12px}
+#festival :is(.card,.empty,.slip,aside,.play){border-radius:var(--radius);border:1px solid #eadfe3;background:#fffefcdb;box-shadow:0 6px 18px #56304609;padding:clamp(14px,3vw,22px)}
+#festival .slip{gap:8px;justify-content:flex-start;text-align:start;line-height:1.5;font-weight:450;position:relative;overflow:hidden}
+#festival .slip strong{font-size:19px}
+#festival .slip[data-phase] time{padding-top:12px;border-top:1px dashed var(--rim);margin-top:auto}
+#festival .slip[data-phase=live] .chip{background:var(--accent);color:white}
+#festival .empty{align-items:center;justify-content:center;text-align:center;min-height:190px;color:var(--muted)}
+#festival .card p{color:#5d4a5e}
+#festival .card>.row:last-child{margin-top:auto}
+#festival .copy{white-space:pre-wrap;unicode-bidi:plaintext}
+#festival .chip{display:inline-block;padding:3px 10px;border-radius:20px;background:#f6e3e8;color:#772a4b;font-weight:650;font-size:13px}
+#festival .folio{font-size:12px;font-weight:720;letter-spacing:.1em}
+#festival :is(.poster,.screen){display:flex;position:relative;background:var(--stage);color:white;border-radius:var(--radius);isolation:isolate;overflow:hidden}
+#festival .scene,#festival .scene svg{display:block;position:absolute;inset:0;width:100%;height:100%}
+#festival .scene svg.actors{top:auto;height:78%;bottom:5%}
+#festival .poster{align-items:center;min-height:clamp(270px,39vw,370px);padding:clamp(21px,4vw,42px);box-shadow:0 14px 28px #42203622}
+#festival .poster .scene{width:76%;left:auto;right:0}
+#festival .poster svg.actors{width:76%;left:auto;right:1%;height:73%;bottom:6%}
+#festival .poster:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#251934 5%,#251934fc 24%,#251934b8 43%,transparent 71%)}
+#festival .title{display:grid;justify-items:start;gap:14px;max-width:50%;position:relative;z-index:1;text-shadow:0 1px 3px #251934aa}
+#festival .title .folio{color:var(--gold)}
+#festival .title h1{font-size:clamp(28px,4.8vw,48px);line-height:1.12;letter-spacing:.03em;font-family:Georgia,"Noto Serif TC",serif}
+#festival .title p{max-width:25em}
+#festival .summary h1{margin:7px 0}
+#festival .stage{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(296px,1fr);align-items:start;gap:var(--gap)}
+#festival .play{padding:0;gap:0;background:var(--stage);color:white;border:none}
+#festival .screen{min-height:180px;aspect-ratio:1.94;border-radius:var(--radius) var(--radius) 0 0}
+#festival .screen h2{z-index:1;align-self:flex-start;max-width:92%;margin:10px 12px;font-size:14px;line-height:1.55}
+#festival .screen h2 span{padding:4px 8px;background:#251934d4;border-radius:9px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+#festival .speech{display:grid;gap:8px;padding:16px 20px 24px}
+#festival .speech strong{color:var(--gold);font-size:17px}
+#festival .speech .chip{background:#ffffff1f;color:white}
+#festival .speech p{font-size:clamp(17px,2.3vw,20px);line-height:1.65}
+#festival .marks{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:7px}
+#festival .marks>span{font-size:14px;color:var(--muted)}
+#festival .poll{display:grid;gap:8px}
+#festival :is(.marks,.poll)>button,#festival .tally{display:flex;justify-content:space-between;padding:10px;text-align:start}
+#festival .poll b{min-width:1.5em;text-align:center}
+#festival .tally{background:#f6eef2;border-radius:9px}
+#festival .mix{padding:11px}
+#festival .mix .row{gap:6px}
+#festival :is(.mix,.marks) button{font-size:14px;padding:8px}
+#festival aside .row>button.fill:only-child{flex:1}
+#festival .votes p:not(.tally){color:var(--muted);font-size:14px}
+#festival #sound{border-top:1px solid var(--rim);padding-top:10px}
+#festival :is(#progress,#uncertain){background:#ffebbd;color:#54334a;text-align:center;padding:6px var(--pad);font-size:14px}
+#festival #progress{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--wos-top,0px) + 8px);z-index:4;border-radius:24px;pointer-events:none}
+#festival #uncertain{max-height:38%;overflow:auto}
+#festival #uncertain .row{justify-content:center;margin-top:6px}
+#festival #notice{position:absolute;z-index:6;bottom:calc(var(--wos-bottom,env(safe-area-inset-bottom,0px)) + 16px);left:50%;transform:translateX(-50%);width:max-content;max-width:92%;background:#302039;color:#fff;padding:11px 16px;box-shadow:0 5px 16px #100d1d26;border-radius:14px;pointer-events:none}
+#festival dialog{color:inherit;background:#fffafa;width:min(94%,610px);border:1px solid #fff;max-height:88%;overflow:auto;overscroll-behavior:contain;border-radius:20px;padding:clamp(15px,3.5vw,26px);margin:auto;box-shadow:0 23px 60px #21142d33}
+#festival dialog::backdrop{background:#1f132d94;backdrop-filter:blur(5px)}
+#festival dialog>*+*{margin-top:15px}
+#festival label{gap:5px;font-weight:650}
+#festival label.check{flex-direction:row;align-items:flex-start;font-weight:500;gap:10px}
+#festival .check input{width:21px;height:21px;min-height:0;flex:none;accent-color:var(--accent)}
+#festival .footer{justify-content:flex-end;margin-top:6px}
+#festival label :is(textarea,input){font-weight:400}
+#festival :is(.book,.history){background:#f7f1ec;padding:15px;max-height:37vh;overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;border-radius:13px;border:1px solid var(--rim);font:inherit}
+#festival .history{max-height:62vh}
+#festival div:is(.book,.history){white-space:normal}
+#festival .history button{display:block;text-align:start;font-weight:450}
+#festival :is(.book,.history) p{margin:9px 0}
+#festival .book section+section{margin-top:15px;padding-top:10px;border-top:1px dashed #a77576}
+#festival :is(.msg,#warning){border-radius:12px;background:#ffe9d0;padding:12px;color:#7c2e3d}
+#festival #warning{position:sticky;bottom:0}
+@media(hover:hover){
+  #festival button:enabled:hover{box-shadow:inset 0 0 0 2px #b3754191}
+}
+@media(max-width:740px){
+  #festival .stage{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:605px){
+  #festival .poster{display:block;padding:0}
+  #festival .poster .scene{position:relative;aspect-ratio:2.04;width:100%;height:auto;max-height:240px}
+  #festival .poster svg.actors{width:100%;bottom:10%;height:80%}
+  #festival .poster:after{display:none}
+  #festival .title{margin:-1px 0 0;gap:11px;max-width:none;padding:18px}
+  #festival .title .gold{width:100%}
+  #festival .title h1{font-size:28px}
+  #festival .title p{font-size:14px}
+  #festival .card{gap:10px}
+  #festival .screen{aspect-ratio:1.65}
+  #festival .speech{padding:14px 16px 18px}
+}
+@media(max-width:380px){
+  #festival #top .wordmark{font-size:14px}
+  #festival #top button{font-size:13px;padding:7px}
+  #festival #top .tool{width:32px}
+}
+@media(prefers-reduced-motion:reduce){
+  #festival button{transition:none}
+}

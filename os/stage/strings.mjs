@@ -1,5 +1,6 @@
 // Traditional Chinese is the canonical key. Translations are loaded with stage only.
 const rows=`
+公開展演|公开展演|公開公演|공개 공연|Public theatre
 以未完成的草稿開啟？|以未完成的草稿打开？|未完成の下書きとして開きますか？|미완성 초안으로 열까요?|Open as an unfinished draft?
 取消|取消|キャンセル|취소|Cancel
 重新整理|重新整理|更新|새로 고침|Refresh

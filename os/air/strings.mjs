@@ -1,5 +1,6 @@
 // Traditional Chinese is the canonical key. Translations are loaded with air only.
 const rows=`
+公開展演|公开展演|公開公演|공개 공연|Public theatre
 關閉|关闭|閉じる|닫기|Close
 確認|确认|確認|확인|Confirm
 取消|取消|キャンセル|취소|Cancel
