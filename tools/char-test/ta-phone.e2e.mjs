@@ -159,7 +159,7 @@ async function app(fr, id) {
 }
 const bodyText = (fr) => fr.$eval('#tpbody', (b) => b.innerText);
 const toastText = async (fr) => { await fr.waitForSelector('#tptoast.on', { timeout: 30000 }); return fr.$eval('#tptoast', (t) => t.textContent); };
-const waitToastGone = (fr) => fr.waitForFunction(() => !document.querySelector('#tptoast.on'), null, { timeout: 10000 }).catch(() => {});
+const waitToastGone = (fr) => fr.waitForSelector('#tptoast.on', { state: 'detached', timeout: 10000 });
 /** 這一塊有沒有標來源：「AI 生成」「依資料整理」的標籤，或說實話的「這次沒有接上 AI」 */
 const labels = (fr) => fr.evaluate(() => { const b = document.querySelector('#tpbody'); return { ai: b.querySelectorAll('.tp-chip.ai').length, sys: b.querySelectorAll('.tp-chip.sys').length, noai: b.querySelectorAll('.tp-noai').length }; });
 const tplHits = (t) => TPL_WORDS.filter((w) => t.indexOf(w) >= 0);
@@ -456,6 +456,8 @@ async function withModel() {
   await app(fr, 'schedule');
   t = await bodyText(fr);
   ok(/今天的行程沒有生成/.test(t) && /今天還可以重試 2 次/.test(t), '行程：AI 沒回應，照實說', t.slice(0, 200));
+  // 備忘錄的成功提示可能還在。等它消失再重試，避免讀到上一筆結果。
+  await waitToastGone(fr);
   await fr.click('.tp-noai [data-a="regen"]');
   const t2 = await toastText(fr);
   ok(/AI 這次還是沒有回應/.test(t2), '重試還是失敗：照實說「AI 這次還是沒有回應」', t2);
