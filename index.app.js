@@ -48365,6 +48365,22 @@ function ywWidgetService(e,h) {
   });
   return h.widgets;
 }
+function ywExtensionService(e,h) {
+  if(!h.current()||!globalThis.YWExtensions)throw new Error('unavailable');
+  if(!h.extensions)h.extensions=globalThis.YWExtensions.open({
+    db:e.db,current:h.current,now:()=>Date.now(),storage:globalThis.localStorage,
+    writable:()=>globalThis.YWIdn?.isCurrent?.()!==false&&globalThis.ywLock?.writable?.()!==false,
+    sha256:raw=>Lo.createHash('sha256').update(raw).digest('hex'),
+    writeNote:(ticket,data)=>ywVirtualFiles(e,h).write({op:'create',kind:'text',id:'sdk_'+ticket,
+      title:data.title,text:data.text}),
+    addReminder:(ticket,data)=>{
+      PiA(e,{title:data.title,dueAt:data.due},ticket);
+      ywCalendarChanged(e);
+    },
+    changed:()=>e.bus.publish({type:'refresh',scope:'extensions:access'})
+  });
+  return h.extensions;
+}
 function ywCoreApp(e) {
   const api=new wU(), A=e.ctx;
   const run=fn=>async c=>{
@@ -48386,6 +48402,13 @@ function ywCoreApp(e) {
     if(!ywBurstCurrent(A) || !A.db.getSetting('core.permissions.v1',null))return c.json({recent:null});
     return run((_,h)=>({recent:h.events.latest()}))(c);
   });
+  api.get('/api/core/extensions/log',run((c,h)=>ywExtensionService(A,h).log(c.req.query('before'))));
+  api.get('/api/core/extensions/inspect/:id',run((c,h)=>ywExtensionService(A,h).inspect(c.req.param('id'))));
+  api.post('/api/core/extensions/enable',run((c,h,b)=>ywExtensionService(A,h).enable(b)));
+  api.post('/api/core/extensions/launch',run((c,h,b)=>ywExtensionService(A,h).launch(b)));
+  api.post('/api/core/extensions/review',run((c,h,b)=>ywExtensionService(A,h).review(b)));
+  api.post('/api/core/extensions/decide',run((c,h,b)=>ywExtensionService(A,h).decide(b)));
+  api.post('/api/core/extensions/close',run((c,h,b)=>ywExtensionService(A,h).close(b)));
   api.get('/api/core/voyage',run((c,h)=>ywWorldTrips(A,h).listing()));
   api.post('/api/core/voyage/read',run((c,h,b)=>ywWorldTrips(A,h).load(b)));
   api.post('/api/core/voyage/create',run((c,h,b)=>ywWorldTrips(A,h).create(b)));
