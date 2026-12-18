@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-18-v1535-air";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-18-v1536-atelier";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -101,7 +101,22 @@ const ANGEL_BUNDLE = [
 // 聊天朗讀和 ANGEL FM 共用外殼的播放程式。用過其中一個入口時，
 // 換版前就要備好程式，不能等到下次連網。音檔及角色資料不在此清單。
 const VOICE_OUTPUT = "yw-voice-out.js";
+// A shared skin only needs the reader. Wallpaper playback does not start
+// the project database or the editor. A previously used editor can reopen
+// immediately after an offline update and publish a new composition.
+const WALLPAPER_FILES = ["theme-studio/desktop.mjs","theme-studio/scene.mjs",
+  "theme-studio/boards.mjs","theme-studio/home-scenes.mjs"];
+const THEME_READER = ["theme-studio/runtime-bridge.mjs","theme-studio/core.mjs",
+  "theme-studio/boards.mjs","theme-studio/persistence.mjs","design-system/theme-index.json",
+  "theme-studio/bootstrap.mjs"];
+const THEME_FILES = ["theme-studio/studio.mjs","theme-studio/studio.css","theme-studio/art-editor.mjs",
+  "theme-studio/art-panels.mjs","theme-studio/art-strings.mjs","theme-studio/art.css","os/shared/markup.mjs",
+  "theme-studio/token-preview.mjs","theme-studio/glass-runtime.mjs","theme-studio/history.mjs",
+  "theme-studio/package.mjs","theme-studio/materials/scene-provider.mjs","theme-studio/materials/quality.mjs",
+  "theme-studio/materials/scheduler.mjs","theme-studio/materials/shaders.mjs",
+  "theme-studio/materials/svg-adapter.mjs","theme-studio/materials/webgl-renderer.mjs"];
 const APP_REOPEN = [
+  THEME_READER,WALLPAPER_FILES,[...new Set([...THEME_FILES,...THEME_READER,...WALLPAPER_FILES])],
   OST_BUNDLE, SHORTCUTS_BUNDLE, NOTES_BUNDLE, [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"], CONNECT_BUNDLE, IDENTITY_BUNDLE,
   [...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js", ...FILES_BUNDLE],
   [...FILES_BUNDLE, ...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js"],
@@ -151,7 +166,8 @@ const SHELL_LIST = [
   "theme-studio/bootstrap.mjs", "theme-studio/studio.mjs", "theme-studio/token-preview.mjs", "theme-studio/core.mjs", "theme-studio/glass-runtime.mjs", "theme-studio/persistence.mjs",
   "theme-studio/package.mjs", "theme-studio/runtime-bridge.mjs", "theme-studio/history.mjs", "theme-studio/materials/scene-provider.mjs",
   "theme-studio/materials/webgl-renderer.mjs", "theme-studio/materials/scheduler.mjs", "theme-studio/materials/quality.mjs", "theme-studio/materials/svg-adapter.mjs",
-  "theme-studio/materials/shaders.mjs",
+  "theme-studio/materials/shaders.mjs", ...WALLPAPER_FILES, "theme-studio/studio.css",
+  "theme-studio/art-editor.mjs", "theme-studio/art-panels.mjs", "theme-studio/art-strings.mjs", "theme-studio/art.css",
   "os/island.css", "os/island.js", "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js", "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css", "os/remote-link.js", "os/phone-agent.js", "os/PhoneAgent.html", "os/phone-agent-page.js", "os/remote-page.js", "os/phone-theme.css", "os/pet.js", "os/ost.js",
   // 開場（App 裡的那一份）
   "os/Abyss.html", "os/abyss-bridge.js", "os/abyss-render.js?v=20261216a", "os/crystal-boot.js?v=20261216a",
@@ -238,7 +254,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-18-v1535-air";
+const STARTUP_VERSION = "2026-12-18-v1536-atelier";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15531,"4a5f36fd767bb4a5369ac2702ebc6053949f57e75a3fa1ad57b05cbaa48e7287"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -314,7 +330,7 @@ const STARTUP_COPIES = [
   ["neon-rpg.js",39640,"6c424e4a2b8424228a50cc37028c15ba4fcf34bc9a31cb7809819471ca9e8d15"],
   ["neon-upgrade.css",20280,"5cdca4a921385dd1865eddfe700d2161dc860aab55d28071dff1e5e39170993b"],
   ["neon-upgrade.js",4520,"6de70933e470f699a95057fda1ce884cb07616ccaac7c486a54e0e80bab87f99"],
-  ["theme-studio/bootstrap.mjs",4494,"cea31a5bc04552738c413cc1b6906d27e9e3778de64c21be4d9f57cde3328d1f"],
+  ["theme-studio/bootstrap.mjs",4619,"cffd775caec67ffe608888c6182addf981c3b0514811a83b031373783c563775"],
   ["yowen-id.css",13654,"4e32a8997663b7da4df8dd3b430bbd99e04a098f26ef5cf5bb547849032c638d"],
   ["yw-ads-config.js",1345,"74ba7dae917ce270da98865343df57954b9068c8b8907ffef6d39fd127a1347e"],
   ["yw-ads.js",11948,"c70ffddcb96fbee2bac66bc634ec809f9622b46b015bf8c08aac25a4fd8209a3"],
