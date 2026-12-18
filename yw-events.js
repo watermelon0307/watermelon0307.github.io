@@ -7,6 +7,7 @@
   const topics=Object.freeze({
     'life.day':     {source:'life',    actor:true, virtual:true},
     'club.visit':   {source:'social',  actor:true, virtual:true},
+    'journey.stamp':{source:'journey', actor:true, virtual:true},
     'world.visit':  {source:'social',  actor:true, virtual:true},
     'agenda.change':{source:'agenda',  actor:false},
     'memory.change':{source:'memory',  actor:true},

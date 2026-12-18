@@ -48209,6 +48209,7 @@ function ywV1List(e, moved) {
 const ywCoreHandles=new WeakMap();
 function ywCoreAllowed(e,topic,id,ref) {
   if (topic==='agenda.change') return true;
+  if (topic==='journey.stamp')return ywWorldTrips(e,ywCoreHandle(e)).visible(id,ref);
   if (topic==='file.change'||topic==='table.saved'||topic==='stage.saved'||topic==='stage.finished') {
     return ywVirtualFiles(e,ywCoreHandle(e))?.visible(ref.split(':')[0],topic)===true;
   }
@@ -48322,6 +48323,36 @@ function ywDirector(e,h) {
   });
   return h.stage;
 }
+function ywWorldTrips(e,h) {
+  const lib=globalThis.YWVoyage;
+  if(!h?.current()||!lib)throw new Error('unavailable');
+  if(h.trips)return h.trips;
+  const dreams=ywDreamDB(e);
+  h.trips=lib.open({
+    db:e.db,current:h.current,now:()=>e.now().getTime(),
+    ready:()=>dreams.where()==='db',available:()=>dreams.peek()==='db',
+    writable:()=>globalThis.YWIdn?.isCurrent?.()!==false&&globalThis.ywLock?.writable?.()!==false,
+    // Travel consent is revalidated independently of the chat display cache.
+    actor:id=>{
+      const row=e.db.get("SELECT id,name,kind,data,created_at,updated_at FROM characters WHERE id=?",id);
+      return row?Q7(row):null;
+    },
+    actors:()=>e.db.all("SELECT id,name,kind,data,created_at,updated_at FROM characters WHERE kind<>'npc' ORDER BY pinned DESC,kind='official',created_at,id").map(Q7),
+    permitted:ch=>{
+      if(ch.kind==='npc'||ch.data?.sandbox)return false;
+      const r=ywRelOf(e,ch);
+      return r.dm && !r.hidden;
+    },
+    addLine:dreams.addTrip,
+    offer:lib.offer,consume:lib.consume,
+    changed:(info,stamp)=>{
+      if(!h.current())return;
+      if(stamp)ywCorePost(e,'journey.stamp',stamp,info.cid);
+      e.bus.publish({type:'refresh',scope:'journey:change'});
+    }
+  });
+  return h.trips;
+}
 function ywWidgetService(e,h) {
   if(!h.current()||!globalThis.YWDeskWidgets)throw new Error('unavailable');
   if(!h.widgets)h.widgets=globalThis.YWDeskWidgets.open({
@@ -48355,6 +48386,12 @@ function ywCoreApp(e) {
     if(!ywBurstCurrent(A) || !A.db.getSetting('core.permissions.v1',null))return c.json({recent:null});
     return run((_,h)=>({recent:h.events.latest()}))(c);
   });
+  api.get('/api/core/voyage',run((c,h)=>ywWorldTrips(A,h).listing()));
+  api.post('/api/core/voyage/read',run((c,h,b)=>ywWorldTrips(A,h).load(b)));
+  api.post('/api/core/voyage/create',run((c,h,b)=>ywWorldTrips(A,h).create(b)));
+  api.post('/api/core/voyage/change',run((c,h,b)=>ywWorldTrips(A,h).update(b)));
+  api.get('/api/core/voyage/retired',run((c,h)=>ywWorldTrips(A,h).retired()));
+  api.post('/api/core/voyage/remove',run((c,h,b)=>ywWorldTrips(A,h).remove(b)));
   api.get('/api/core/widgets',run((c,h)=>ywWidgetService(A,h).read(c.req.query('desk'),c.req.query('preview')==='1')));
   api.post('/api/core/widgets',run((c,h,b)=>ywWidgetService(A,h).write(b)));
   api.get('/api/core/stage/actors',run(()=>En(A.db)
@@ -50061,6 +50098,7 @@ function ywDreamStore(A, opt = {}) {
     if (!tables()) throw new Error("夢境的資料表不在了");
     try { db.tx(() => pairs.forEach(([k, v]) => write(k === ywDlKey ? "live" : "arc", v == null ? null : String(v)))); }
     catch (e) { cache = null; throw e; }
+    try { A.bus?.publish({type:'refresh',scope:'dream:lines'}); } catch {}
   }
   const mine = k => k === ywDlKey || k === ywDlAKey;
   // YWDream 用的 storage：只有夢境的兩個鍵在資料庫，其他照舊在 localStorage
@@ -50277,7 +50315,24 @@ function ywDreamStore(A, opt = {}) {
       return d ? {cid:String(d.cid),kind:String(d.world.tpl||'')} : null;
     } catch { return null; }
   }
-  return { v: 1, KEY: ywDlKey, AKEY: ywDlAKey, binding, storage, where, peek, ensure, move: () => ensure(true), info, dropLocal, rollback, importData, exportRows };
+  // Create only the new line. Never enumerate and rewrite existing messages.
+  function addTrip(id,ch,title) {
+    if(!writable()||where()!=='db'||!/^dr_v_[0-9a-f-]{36}$/.test(id))return false;
+    if(db.getSetting('dl:gone',[]).includes(id))return false;
+    if(db.get('SELECT 1 FROM dl_lines WHERE id=?',id))return false;
+    const at=now();
+    const d={id,cid:ch.id,cname:ch.name,at,upd:at,len:'daily',wall:'abyss',hue:'116,173,190',
+      world:{tpl:'custom',name:title,desc:'一趟可以穿梭不同風景的旅行。',me:'同行人',ta:'旅伴',open:'',style:'warm'},
+      persona:{ver:'chat',mix:'chat',at},msgs:[]};
+    db.tx(()=>{
+      const ord=Number(db.get("SELECT MIN(ord) AS n FROM dl_lines WHERE arc IS NULL")?.n||0)-1;
+      putLine(d,null,ord,JSON.stringify(d, (k,v)=>k==='msgs'?undefined:v),0);
+      db.setSetting("dl:rev",(Number(db.getSetting("dl:rev",0))||0)+1);
+    });
+    cache=null;
+    return true;
+  }
+  return { v: 1, KEY: ywDlKey, AKEY: ywDlAKey, addTrip, binding, storage, where, peek, ensure, move: () => ensure(true), info, dropLocal, rollback, importData, exportRows };
 }
 const ywDreamStores = new WeakMap();
 function ywDreamDB(A) {
@@ -52779,7 +52834,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.get("/api/export", (c) => {
     const E = {};
     for (const d of ["characters", "relations", "conversations", "messages", "turns", "memories", "rules", "unresolved", "plans", "posts", "comments", "journal", "stickers", "period_logs", "trackers", "wallet_tx", "collection", "relationship", "char_state", "inner_state", "footprints", "user_facts", "lore", "stickers_ai", "ai_photos", "letters", "quotes", "npc_state"]) E[d] = A.db.all(`SELECT * FROM ${d}`);   // footprints：TA 的足跡（生命檔案的「經歷」，2026-12-17 起一起匯出）
-    for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) (d.startsWith("neon_") || d.startsWith("social_") || d.startsWith("couple_") || d.startsWith("an_") || d.startsWith("angel_") || d==="os_documents" || d==="os_revisions" || d==="os_stage") && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
+    for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) (d.startsWith("neon_") || d.startsWith("social_") || d.startsWith("couple_") || d.startsWith("an_") || d.startsWith("angel_") || d==="os_documents" || d==="os_revisions" || d==="os_stage" || d==="world_journals") && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
     E.sticker_cats = A.db.all("SELECT * FROM sticker_cats");
     Object.assign(E, ywDreamDB(A).exportRows());   // 夢境（dl_lines、dl_msgs）：不符合上面的前綴，要自己帶；還沒搬進資料庫的夢在 localStorage，用夢境的「匯出 JSON」
     return E.user = ot(A.db), c.header("content-disposition", `attachment; filename="yuwen-export-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json"`), c.json(E);
