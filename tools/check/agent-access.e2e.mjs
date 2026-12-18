@@ -12,9 +12,16 @@ await withAngel(async (page,base)=>{
     await task.waitFor();
     await modal.locator('[data-action=team]').waitFor();
     await modal.locator('[data-action=tableAgent]').waitFor();
+    await modal.locator('[data-action=cloud]').waitFor();
     assert(await modal.evaluate(m=>m.scrollWidth<=m.clientWidth+1));
     assert.equal(await task.evaluate(b=>b.ownerDocument.location.hash),'');
     await shot('entry-'+source);
+    if(source==='library'){
+      await modal.locator('[data-action=cloud]').click();
+      await modal.locator('[data-flow-cloud]').getByText(/需要使用原始身分/).waitFor();
+      await modal.locator('[data-action=tasks]').click();
+      await task.waitFor();
+    }
     await modal.locator('[data-action=dismiss]').click();
     await modal.waitFor({state:'hidden'});
   }
