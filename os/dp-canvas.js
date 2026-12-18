@@ -8,7 +8,7 @@
  *
  * 畫作 JSON（v1）：{ v, bg, layers:[{ id, name, vis, op }], ops:[…] }，座標一律是 0～1（畫布固定 4:3）
  *   s  筆畫：{ t:'s', l 圖層, b 筆刷, c 顏色, s 粗細（畫布寬 1000 時的像素）, a 不透明度, seed, at 開始時間(ms), pts:[[x, y, dt, 筆壓], …] }
- *   sh 圖形：{ t:'sh', l, k:'line'|'rect'|'ellipse', c, s, a, fill, x0, y0, x1, y1, at }
+ *   sh 圖形：{ t:'sh', l, k:'line'|'rect'|'ellipse', c, s, a, fill, x0, y0, x1, y1, at }；k:'poly' 是多邊形，用 pts:[[x, y], …]（AI 畫的實心色塊）
  *   f  油漆桶：{ t:'f', l, x, y, c, a, tol, at }（只看這個圖層的顏色，換解析度重畫結果一樣）
  *   tf 套索移動／縮放：{ t:'tf', l, ids:[第幾個 op], m:[a, b, c, d, e, f], at }（畫的時候把這些筆畫套上變形）
  *   clr 清空圖層：{ t:'clr', l, at }（l 是 '*' 時清空全部圖層，一次復原就回來）
@@ -173,10 +173,11 @@
     target.restore();
   }
   function drawShape(ctx, o, W, H, m) {
-    var a = xform(m, o.x0, o.y0), b = xform(m, o.x1, o.y1), x0 = a[0] * W, y0 = a[1] * H, x1 = b[0] * W, y1 = b[1] * H, scale = W / LOGIC * msc(m);
+    var a = xform(m, o.x0 || 0, o.y0 || 0), b = xform(m, o.x1 || 0, o.y1 || 0), x0 = a[0] * W, y0 = a[1] * H, x1 = b[0] * W, y1 = b[1] * H, scale = W / LOGIC * msc(m);
     ctx.save(); ctx.globalAlpha = o.a == null ? 1 : o.a; ctx.strokeStyle = ctx.fillStyle = o.c; ctx.lineWidth = Math.max(1, o.s * scale); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.beginPath();
-    if (o.k === 'line') { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); }
+    if (o.k === 'poly') { (o.pts || []).forEach(function (p, i) { var q = xform(m, p[0], p[1]); if (i) ctx.lineTo(q[0] * W, q[1] * H); else ctx.moveTo(q[0] * W, q[1] * H); }); ctx.closePath(); }
+    else if (o.k === 'line') { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); }
     else if (o.k === 'rect') ctx.rect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
     else ctx.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, 0, 0, Math.PI * 2);
     if (o.fill && o.k !== 'line') ctx.fill(); else ctx.stroke();
@@ -653,6 +654,7 @@
     function opPoints(o, T, i) {
       var m = T[i];
       if (o.t === 's') return o.pts.map(function (p) { return xform(m, p[0], p[1]); });
+      if (o.t === 'sh' && o.k === 'poly') return (o.pts || []).map(function (p) { return xform(m, p[0], p[1]); });
       if (o.t === 'sh') return [xform(m, o.x0, o.y0), xform(m, o.x1, o.y1), xform(m, o.x0, o.y1), xform(m, o.x1, o.y0)];
       if (o.t === 'f') return [xform(m, o.x, o.y)];
       return [];
