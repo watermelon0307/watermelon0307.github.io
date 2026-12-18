@@ -14,7 +14,30 @@ export async function withInference(run){
   const requests=[],answers=[],errors=[];
   const model=await llama.loadModel({modelPath});
   const cors={'access-control-allow-origin':'*','access-control-allow-methods':'*','access-control-allow-headers':'*'};
-  let gate=null;
+  let gate=null,release=null;
+  async function infer(body){
+    requests.push(body);
+    const system=body.messages.filter(x=>x.role==='system').map(x=>x.content).join('\n');
+    const user=body.messages.filter(x=>x.role==='user').map(x=>x.content).join('\n');
+    assert.ok(user&&system);
+    if(gate){
+      await gate();
+      return null;
+    }
+    const ctx=await model.createContext({contextSize:4096,threads:2,batchSize:128});
+    let text;
+    try{
+      const chat=new LlamaChatSession({contextSequence:ctx.getSequence(),systemPrompt:system});
+      text=await chat.prompt(user,{temperature:0,maxTokens:120});
+    }finally{await ctx.dispose();}
+    answers.push(text);
+    if(release)await release();
+    const chunk=(delta,finish_reason=null)=>'data: '+JSON.stringify({id:'local',object:'chat.completion.chunk',
+      model:body.model,choices:[{index:0,delta,finish_reason}]})+'\n\n';
+    if(body.stream)return {type:'text/event-stream',body:chunk({content:text})+chunk({},'stop')+'data: [DONE]\n\n'};
+    return {type:'application/json',body:JSON.stringify({model:body.model,choices:[
+      {message:{role:'assistant',content:text},finish_reason:'stop'}]})};
+  }
   async function intercept(page){
     await page.route(origin+'/**',async route=>{
       try{
@@ -23,39 +46,26 @@ export async function withInference(run){
         if(req.url().endsWith('/models'))return await route.fulfill({status:200,headers:cors,json:{object:'list',data:[{id:modelName}]}});
         if(!req.url().endsWith('/chat/completions'))return await route.fulfill({status:404,headers:cors});
         const body=req.postDataJSON();
-        requests.push(body);
         assert.equal(body.model,modelName);
-        const system=body.messages.filter(x=>x.role==='system').map(x=>x.content).join('\n');
-        const user=body.messages.filter(x=>x.role==='user').map(x=>x.content).join('\n');
-        assert.ok(user&&system);
-        if(gate){
-          await gate();
-          return await route.abort().catch(()=>{});
-        }
-        const ctx=await model.createContext({contextSize:4096,threads:2,batchSize:128});
-        let text;
-        try{
-          const chat=new LlamaChatSession({contextSequence:ctx.getSequence(),systemPrompt:system});
-          text=await chat.prompt(user,{temperature:0,maxTokens:120});
-        }finally{await ctx.dispose();}
-        answers.push(text);
-        const chunk=(delta,finish_reason=null)=>'data: '+JSON.stringify({id:'local',object:'chat.completion.chunk',
-          model:modelName,choices:[{index:0,delta,finish_reason}]})+'\n\n';
-        if(body.stream)return await route.fulfill({status:200,headers:{...cors,'content-type':'text/event-stream'},
-          body:chunk({content:text})+chunk({},'stop')+'data: [DONE]\n\n'});
-        await route.fulfill({status:200,headers:cors,json:{model:modelName,choices:[
-          {message:{role:'assistant',content:text},finish_reason:'stop'}]}});
+        const response=await infer(body);
+        if(!response)return await route.abort().catch(()=>{});
+        await route.fulfill({status:200,headers:{...cors,'content-type':response.type},body:response.body});
       }catch(e){errors.push(e.message);await route.abort().catch(()=>{});}
     });
   }
   const connect=page=>page.evaluate(async({origin,modelName})=>{
-    delete YWVecMemApp.llm.get; // Restore the real provider selector hidden by the offline fixture.
+    if(window.sim)delete YWVecMemApp.llm.get; // Only the offline fixture overrides selection.
+    const api=async(path,body)=>{
+      const req=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+      if(!req.ok)throw Error(path+' '+req.status);
+      return req.json();
+    };
     await api('providers',{kind:'openai',name:'Local Lab',baseUrl:origin+'/v1',model:modelName,apiKey:'local-only',makeDefault:true});
     const info=await api('ai/design');
     if(info?.route?.mode!=='own'||info.route.provider!=='Local Lab')throw Error('local route unavailable');
   },{origin,modelName});
   try{
-    await run({requests,answers,intercept,connect,block:fn=>{gate=fn;}});
+    await run({requests,answers,infer,intercept,connect,block:fn=>{gate=fn;},hold:fn=>{release=fn;}});
     assert.deepEqual(errors,[]);
   }finally{await llama.dispose();}
 }
