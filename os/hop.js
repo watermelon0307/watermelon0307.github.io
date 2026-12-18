@@ -238,7 +238,7 @@
   window.addEventListener('resize', function () { if (SC) { SC.resize(); frameShift(true); } });
   document.addEventListener('visibilitychange', function () {
     var S2 = SFX();
-    if (document.hidden) { if (GM && GM.busy && !(GM.match && GM.match.paused)) openPause(); if (S2 && AUD.unlocked) S2.pause(true); lastTs = 0; }
+    if (document.hidden) { if (GM && GM.busy && (!GM.match.paused || !SHEET.open)) openPause(); if (S2 && AUD.unlocked) S2.pause(true); lastTs = 0; }
     else if (S2 && AUD.unlocked && !AWAY.park && !AWAY.cover) S2.pause(false);
   });
   // 在餘溫裡被收到背景、被別的畫面蓋住（例如按了分享去朋友圈）：外殼發 wos:hidden／wos:covered，bridge.js 先把 requestAnimationFrame 停住，
@@ -248,7 +248,7 @@
     var was = AWAY.park || AWAY.cover; AWAY[k] = v;
     var now = AWAY.park || AWAY.cover, S2 = SFX();
     if (was === now) return;
-    if (now) { if (GM && GM.busy && !(GM.match && GM.match.paused)) openPause(); if (S2 && AUD.unlocked) S2.pause(true); }
+    if (now) { if (GM && GM.busy && (!GM.match.paused || !SHEET.open)) openPause(); if (S2 && AUD.unlocked) S2.pause(true); }
     else if (S2 && AUD.unlocked && !document.hidden) S2.pause(false);
     lastTs = 0;
   }
@@ -872,18 +872,28 @@
   }
 
   // ═════════════════════════ 底部面板（sheet） ═════════════════════════
-  var SHEET = { open: false, text: '' };
+  var SHEET = { open: false, text: '', version: 0 };
   function openSheet(html, cls) {
+    var version = ++SHEET.version;
+    sheetWrap.inert = false;
     sheetWrap.innerHTML = '<div class="hop-shade" data-a="closeSheet"></div><div class="hop-sheet ' + (cls || '') + '" role="dialog" aria-modal="true"><button type="button" class="hop-ib hop-x" data-a="closeSheet" aria-label="關閉">' + ic('close') + '</button>' + html + '</div>';
     sheetWrap.hidden = false; SHEET.open = true;
-    requestAnimationFrame(function () { sheetWrap.classList.add('on'); var f = sheetWrap.querySelector('[data-focus]') || sheetWrap.querySelector('.hop-sheet button:not(.hop-x), .hop-sheet input, .hop-sheet textarea'); if (f && !('ontouchstart' in window)) try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } });
+    requestAnimationFrame(function () { if (version !== SHEET.version) return; sheetWrap.classList.add('on'); var f = sheetWrap.querySelector('[data-focus]') || sheetWrap.querySelector('.hop-sheet button:not(.hop-x), .hop-sheet input, .hop-sheet textarea'); if (f && !('ontouchstart' in window)) try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } });
   }
   function closeSheet() {
     if (!SHEET.open) return;
-    SHEET.open = false; sheetWrap.classList.remove('on');
-    var onClose = SHEET.onClose; SHEET.onClose = null;
-    setTimeout(function () { if (!SHEET.open) { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; } }, 220);
-    if (onClose) onClose();
+    var version = ++SHEET.version, onClose = SHEET.onClose;
+    SHEET.open = false; SHEET.onClose = null;
+    sheetWrap.inert = true;
+    sheetWrap.classList.remove('on');
+    // Resume only after this overlay is out of the pointer path. A newer
+    // panel or a different match supersedes the closing transition.
+    setTimeout(function () {
+      if (version !== SHEET.version || SHEET.open) return;
+      sheetWrap.hidden = true;
+      sheetWrap.innerHTML = '';
+      if (onClose) onClose();
+    }, reduced() ? 0 : 220);
   }
   function openPause() {
     if (!GM || !GM.busy) return;
@@ -893,7 +903,12 @@
       '<button type="button" class="hop-btn big" data-a="restart">' + ic('refresh') + '重新開始</button>' +
       '<button type="button" class="hop-btn big" data-a="settings">' + ic('gear') + '設定</button>' +
       '<button type="button" class="hop-btn big ghost" data-a="quit">' + ic('home') + '回主畫面</button></div>', 'pause');
-    SHEET.onClose = function () { if (GM && GM.match && GM.match.paused && VIEW.name === 'play') setTimeout(function () { if (!SHEET.open && GM.match) GM.pause(false); }, 150); };
+    var match = GM.match;
+    SHEET.onClose = function () {
+      if (!GM || GM.match !== match || !match || !match.paused || VIEW.name !== 'play') return;
+      if (document.hidden || AWAY.park || AWAY.cover) { openPause(); return; }
+      GM.pause(false);
+    };
   }
   function openSettings() {
     var s = ST.set, tg = function (k, label, desc, icn) { return '<label class="hop-tg">' + ic(icn) + '<span><b>' + esc(label) + '</b>' + (desc ? '<small>' + esc(desc) + '</small>' : '') + '</span><input type="checkbox" data-set="' + k + '"' + (s[k] ? ' checked' : '') + '><i></i></label>'; };

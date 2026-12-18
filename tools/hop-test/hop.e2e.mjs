@@ -53,8 +53,13 @@ async function jump(page, fr, how, at) {
   }, how);
   const vp = page.viewportSize(), [x, y] = at || [vp.width / 2, vp.height * 0.72];
   await page.mouse.move(x, y); await page.mouse.down();
-  await fr.waitForFunction((t) => { const M = window.__hop.G.match, P = M.me; return P.st !== 'charge' || M.t - P.c0 >= t - 0.012; }, T, { polling: 'raf', timeout: 8000 }).catch(() => {});
-  await page.mouse.up();
+  try {
+    await fr.waitForFunction(t => {
+      const M = window.__hop.G.match, P = M.me;
+      if (P.st !== 'charge') throw Error('未進入蓄力，狀態為 ' + P.st);
+      return M.t - P.c0 >= t - 0.012;
+    }, T, { polling: 'raf', timeout: 12000 });
+  } finally { await page.mouse.up(); }
   await fr.waitForFunction(() => { const M = window.__hop.G.match; return !M || M.over || !M.me || M.me.st !== 'air'; }, null, { timeout: 8000 }).catch(() => {});
 }
 const waitScreen = (fr, name, ms = 12000) => fr.waitForFunction((n) => document.getElementById('hop').getAttribute('data-screen') === n, name, { timeout: ms });
@@ -103,14 +108,37 @@ async function phone() {
       S.pause = orig; r.log = log; return r;
     });
     ok(cov.paused && cov.sheet && cov.log[0] === true && cov.log[cov.log.length - 1] === false, '被蓋住：遊戲暫停、開暫停選單、合成音樂停；露出來音樂再放', cov);
+    // A resumed frame can claim "ready" while the closing overlay still
+    // intercepts pointerdown. Observe the transition, even on slow RAF.
+    await page.evaluate(()=>{
+      const game=window.__hop.G, pause=game.pause;
+      window.hopTransitions=[];
+      game.pause=function(on) {
+        const r=pause.apply(this,arguments);
+        if(!on) hopTransitions.push({hidden:document.getElementById('hopsheet').hidden,paused:game.match?.paused});
+        return r;
+      };
+    });
+    // Cover it again in the very same turn as "resume". A stale close
+    // timer cannot resume the match underneath another application.
+    await page.evaluate(()=>{
+      document.querySelector('[data-a="resume"]').click();
+      document.dispatchEvent(new CustomEvent('wos:covered'));
+    });
+    await page.waitForFunction(()=>document.querySelector('#hopsheet.on [data-a="resume"]'));
+    await page.evaluate(()=>document.dispatchEvent(new CustomEvent('wos:uncovered')));
     await page.click('[data-a="resume"]');
+    await ready(page);
+    const transitions=await page.evaluate(()=>hopTransitions.slice());
+    ok(transitions.length===1&&transitions[0].hidden&&transitions[0].paused===false,
+       '收起暫停選單後才恢復遊戲，第一下就能蓄力',transitions);
     await jump(page, page, 'over');
     const toResult = await waitScreen(page, 'result').then(() => true, () => false);
     const res = await page.evaluate(() => { const r = window.__hop.play && window.__hop.play.res; return r && { score: r.score, jumps: r.jumps, code: r.code, gain: r.gain, mode: r.mode }; });
     ok(toResult && res && res.mode === 'classic' && res.score >= 3, '跳過頭掉下去 → 結算', res);
     ok(res && /^HOP1-[A-Za-z0-9_-]{12,}$/.test(res.code || ''), '結算有挑戰碼（HOP1- 開頭）', res && res.code);
     const saved = await page.evaluate(() => { try { return JSON.parse(localStorage.getItem('warmth.hop.v1')); } catch (e) { return null; } });
-    ok(saved && saved.best && saved.best.classic === res.score && saved.codes && saved.codes.length >= 1 && saved.candy >= 0, '紀錄、挑戰碼、糖果存進 warmth.hop.v1', saved && { best: saved.best, candy: saved.candy, codes: (saved.codes || []).length });
+    ok(res && saved && saved.best && saved.best.classic === res.score && saved.codes && saved.codes.length >= 1 && saved.candy >= 0, '紀錄、挑戰碼、糖果存進 warmth.hop.v1', saved && { best: saved.best, candy: saved.candy, codes: (saved.codes || []).length });
     await shot(page, 'phone-result');
 
     // 分享：不在餘溫裡，朋友圈和 ANGEL.NET 不能按，複製可以
