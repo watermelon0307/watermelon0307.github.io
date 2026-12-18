@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {uuid,layout,island} from './db.mjs';
+
+test('group owner opens once, no name or position in the lobby, private progress survives re-entry',()=>island(async t=>{
+  const {host,group:[a,b],id,ticket,create,lobby,enter,leave,state,move,shine,rewind,upgrade,close}=t;
+  assert.equal((await create(host,ticket)).duplicate,true);
+  await assert.rejects(create(host,ticket,{...layout(),sky:0}),/LINK_ISLES_REUSE/);
+  await assert.rejects(create(),/LINK_ISLES_OPEN/);
+  await assert.rejects(create(a),/LINK_ISLES_ACCESS/);
+  const desk=await lobby(a);
+  assert.equal(desk.rooms[0].space.id,id);
+  assert.equal(desk.rooms[0].space.generation,0);
+  assert(!JSON.stringify(desk).includes(b.pid));
+  const sid=uuid(),other=uuid();
+  const seat=await enter(host,sid);
+  assert.equal(seat.me,host.pid);
+  assert.deepEqual(seat.layout,layout());
+  assert.equal(seat.people.length,1);
+  assert.equal((await enter(host,sid)).duplicate,true);
+  await assert.rejects(enter(host,sid,0,4),/LINK_ISLES_REUSE/);
+  const joined=await enter(a,other,0,22);
+  assert.equal(joined.people.length,2);
+  assert.equal(joined.people.find(r=>r.id===a.pid).avatar,22);
+  assert(!JSON.stringify(joined).includes(sid));
+  const seen=await state(host,sid);
+  assert.equal(seen.people.length,2);
+  assert.equal((await state(host,sid,seen.cursor)).same,true);
+  assert(!('people' in await state(host,sid,seen.cursor)));
+  await assert.rejects(shine(host,sid,1,0),/LINK_ISLES_DISTANCE/);
+  let mask=0,seq=0;
+  for(const [lamp,x,z] of [[0,-1,2],[1,0,-21],[2,21,0],[3,0,21],[4,-21,0]]){
+    await rewind(host,2);
+    const step=await move(host,sid,++seq,x,z);
+    assert.equal(step.seq,seq);
+    mask|=1<<lamp;
+    const lit=await shine(host,sid,++seq,lamp);
+    assert.equal(lit.lit,mask);
+    assert.equal((await shine(host,sid,seq,lamp)).duplicate,true);
+    assert.equal((await state(a,other)).lit,mask);
+  }
+  await leave(host,sid);
+  await leave(a,other);
+  await upgrade();
+  const more=await enter(a,uuid(),1,23);
+  assert.equal(more.lit,31);
+  assert.equal(more.people.length,1);
+  await close();
+  assert.deepEqual(await close(),{closed:true,duplicate:true});
+  assert.equal((await lobby(a)).rooms[0].space,undefined);
+  await assert.rejects(create(host,ticket),/LINK_ISLES_ACCESS/);
+  const again=await create();
+  assert.notEqual(again.id,id);
+  assert.equal((await lobby(a)).rooms[0].space.lit,0);
+}));
