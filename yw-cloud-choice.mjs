@@ -1,0 +1,265 @@
+// On-demand, top-level cloud comparison. Only escaped plain text is rendered.
+import {h,set} from './os/shared/markup.mjs';
+const words={
+  title: ["選擇要帶回的內容","选择要带回的内容","取り込む内容を選ぶ","가져올 항목 선택","Choose what to bring over"],
+  loading: ["正在驗證雲端版本與檔案…","正在验证云端版本和文件…","クラウドの版とファイルを確認中…","클라우드 버전과 파일 확인 중…","Checking the cloud version and files…"],
+  writing: ["再次核對版本，儲存到這台裝置…","再次核对版本，保存到这台设备…","版を再確認してこの端末に保存中…","버전을 다시 확인하고 이 기기에 저장 중…","Rechecking versions and saving on this device…"],
+  back: ["返回","返回","戻る","돌아가기","Back"],
+  dismiss: ["返回版本選擇","返回版本选择","セーブの選択へ","버전 선택으로","Back to saves"],
+  retry: ["重新比對","重新比较","再比較","다시 비교","Compare again"],
+  review: ["核對選取項目","核对所选项","選択を確認","선택 항목 확인","Review selection"],
+  add: ["確認加入這台裝置","确认添加到这台设备","この端末に追加する","이 기기에 추가 확인","Confirm and add locally"],
+  hint: ["只新增勾選的內容。相同或已匯入的項目會略過。","只添加勾选的内容。相同或已导入的项目会跳过。","選んだ分だけを追加します。同じ内容や取り込み済みの項目は省きます。","선택한 항목만 추가합니다. 일치하거나 이미 가져온 항목은 건너뜁니다.","Only checked items will be added. Matching or previously imported items are skipped."],
+  scope: ["只比較雲端文字檔與自己建立的待辦。聊天、角色、圖片和其他檔案不在此清單。","只比较云端文本文件和自己创建的待办。聊天、角色、图片和其他文件不在此清单。","対象はクラウドのテキスト文書と自分のタスクだけです。チャット、キャラ、画像や他のファイルは含みません。","클라우드의 텍스트 파일과 직접 만든 할 일만 비교합니다. 대화, 캐릭터, 이미지 등은 제외됩니다.","This compares cloud text files and tasks you created. Chats, characters, images and other files are excluded."],
+  where: ["文字檔會加入虛擬檔案根目錄。待辦會保留日期及完成狀態，沿用這台裝置的行事曆分享設定。","文本文件会添加到虚拟文件根目录。待办保留日期和完成状态，沿用这台设备的日历共享设置。","文書は仮想ファイルの最上位へ。タスクは日付と完了状態を保ち、この端末のカレンダー共有設定に従います。","파일은 가상 파일 최상위에 추가됩니다. 할 일은 날짜와 완료 상태를 유지하고 이 기기의 캘린더 공유 설정을 따릅니다.","Text files go to the virtual root folder. Tasks keep dates and completion status and use this device’s calendar sharing settings."],
+  confirm: ["只會新增下列項目，不會蓋掉本機內容。這個步驟不會上傳存檔。","只会添加以下项目，不会覆盖本地内容。此步骤不会上传存档。","以下だけを追加します。端末の既存データは上書きせず、アップロードもしません。","아래 항목만 추가합니다. 기존 내용을 덮어쓰거나 저장 데이터를 업로드하지 않습니다.","These items will be added as new entries. Local data stays intact and nothing is uploaded."],
+  done: ["已儲存到這台裝置","已保存到这台设备","この端末に保存しました","이 기기에 저장했습니다","Saved on this device"],
+  next: ["自動同步已暫停。其他內容仍留在各自的存檔。繼續同步前，請先保存兩邊要保留的資料。","自动同步已暂停。其他内容仍留在各自的存档。继续同步前，请先保存两边要保留的数据。","自動同期を一時停止中。他の内容は各セーブに残っています。同期の前に両方の必要な内容を保存してください。","자동 동기화가 일시 중지되었습니다. 나머지는 각 저장본에 남습니다. 동기화 전 양쪽의 필요한 자료를 보관하세요.","Automatic sync is on hold. Everything else remains in separate saves. Back up anything you need from both before resuming sync."],
+  cloud: ["雲端","云端","クラウド","클라우드","Cloud"],
+  here: ["這台裝置","这台设备","この端末","이 기기","This device"],
+  same: ["已略過相同或已匯入項目","已跳过相同或已导入的项目","一致・取り込み済み","일치 또는 이미 가져옴","Matching or imported"],
+  skipped: ["無法匯入","无法导入","取り込み対象外","가져올 수 없음","Ineligible"],
+  text: ["文字檔","文本文件","文書","텍스트 파일","Text files"],
+  task: ["待辦","待办","タスク","할 일","Tasks"],
+  diff: ["有差異","有差异","相違あり","변경 사항","Different versions"],
+  all: ["全部","全部","すべて","전체","All"],
+  saveAs: ["另存為","另存为","保存名","새 이름","Save as"],
+  date: ["到期","到期","期日","기한","Due"],
+  finished: ["已完成","已完成","完了","완료","Done"],
+  open: ["未完成","未完成","未完了","미완료","Open"],
+  empty: ["沒有可新增的項目。","没有可添加的项目。","追加できる項目はありません。","추가할 항목이 없습니다.","No items to add."],
+  noText: ["無內文","无正文","本文なし","내용 없음","No text"],
+  inspect: ["查看內容","查看内容","内容を見る","내용 보기","View contents"],
+  selected: ["已選","已选","選択中","선택","Selected"],
+  prev: ["上一頁","上一页","前のページ","이전 페이지","Previous"],
+  more: ["下一頁","下一页","次のページ","다음 페이지","Next"],
+  cap: ["一次最多加入 50 項，合計 2 MiB。請減少選取項目。","一次最多添加 50 项，合计 2 MiB。请减少所选项。","一度に 50 件、合計 2 MiB までです。選択を減らしてください。","한 번에 최대 50개, 총 2 MiB입니다. 선택을 줄여 주세요.","Choose up to 50 items and 2 MiB at a time. Remove some items to continue."],
+  stale: ["存檔已變更。請重新比對後再選取。","存档已更改。请重新比较后再选择。","セーブが変わりました。再比較して選び直してください。","저장본이 바뀌었습니다. 다시 비교하고 선택하세요.","A save changed. Compare again and make a new selection."],
+  limit: ["資料量超過安全比對範圍，這次沒有加入內容。","数据量超出安全比较范围，这次没有添加内容。","比較可能な容量を超えました。何も追加していません。","비교 용량을 초과해 추가하지 않았습니다.","This save is too large to compare safely. Nothing was added."],
+  space: ["本機可用空間不足，這一批沒有加入。","本地可用空间不足，这一批没有添加。","端末に空きがなく追加できませんでした。","공간이 부족해 추가하지 못했습니다.","There is not enough local space. No items were added."],
+  unconfirmed: ["寫入後未能確認本機存檔。先不要重新整理或切換版本，請檢查儲存空間並備份。","写入后未能确认本地存档。请勿刷新或切换版本，先检查存储空间并备份。","保存の完了を確認できませんでした。再読み込みや切り替えの前に容量を確認してバックアップしてください。","저장 완료를 확인하지 못했습니다. 새로 고침이나 버전 전환 전에 공간을 확인하고 백업하세요.","The local write could not be verified. Check available space and back up before reloading or switching saves."],
+  broken: ["無法驗證雲端資料，請檢查版本。這次沒有加入內容。","无法验证云端数据，请检查版本。这次没有添加内容。","クラウドの検証に失敗しました。版を確認してください。何も追加していません。","클라우드 검증에 실패했습니다. 버전을 확인하세요. 추가된 항목은 없습니다.","Cloud data could not be verified. Check the save version. Nothing was added."],
+  error: ["比對未完成。請檢查連線與登入狀態後再試。","比较未完成。请检查连接和登录状态后再试。","比較できませんでした。通信とログイン状態を確認してください。","비교하지 못했습니다. 연결과 로그인 상태를 확인하세요.","Comparison failed. Check your connection and sign-in, then try again."]
+};
+const css=`
+#ywcm {
+  --base:#faf8f5;--ink:#202d38;--muted:#5e666e;--accent:#22675c;--shade:#e2eeeb;--paper:#fff;
+  --border:rgba(64,92,98,.19);--warn:#974729;
+  padding:0;position:fixed;inset:0;margin:auto;border:1px solid var(--border);border-radius:23px;
+  color:var(--ink);background:var(--base);font:400 14px/1.55 system-ui,sans-serif;
+  width:min(690px,calc(100vw - 22px));max-width:none;max-height:none;max-block-size:calc(100vh - 28px);
+  max-block-size:calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overscroll-behavior:contain;box-shadow:0 24px 88px #14273342;overflow:auto;text-align:start;
+}
+#ywcm::backdrop{background:rgba(20,31,42,.55);backdrop-filter:blur(5px)}
+#ywcm *{box-sizing:border-box;scroll-margin-block:8px 130px;min-width:0;word-break:normal;overflow-wrap:anywhere;letter-spacing:normal}
+#ywcm :focus-visible:not(h2){outline:3px solid var(--accent);outline-offset:1px}
+#ywcm header{padding:20px 22px 12px;background:linear-gradient(106deg,var(--shade),transparent)}
+#ywcm h2:focus{outline:none}
+#ywcm h2{font-size:21px;line-height:1.3;font-weight:720;color:inherit;margin:6px 0}
+#ywcm small,#ywcm aside{display:block;color:var(--muted);font-size:13px}
+#ywcm aside{padding:8px 0}
+#ywcm .eyebrow{font-size:11px;font-weight:800;color:var(--accent);letter-spacing:.15em}
+#ywcm button{border-radius:14px;padding:8px 13px;min-height:44px;cursor:pointer;font:600 14px/1.35 system-ui,sans-serif;
+  background:var(--paper);color:var(--ink);appearance:none;border:1px solid var(--border);touch-action:manipulation}
+#ywcm button.selected{background:var(--shade);color:var(--accent);border-color:var(--accent)}
+#ywcm button.action{background:var(--accent);color:var(--base);border-color:var(--accent);flex:1 1 55%}
+#ywcm button:disabled{opacity:.5;cursor:default}
+#ywcm button:hover:not([disabled]){box-shadow:0 0 0 1px var(--accent) inset}
+#ywcm .body{padding:8px 22px 4px}
+#ywcm p{margin:8px 0;font:inherit;color:inherit}
+#ywcm article{margin:10px 0;border:1px solid var(--border);background:var(--paper);border-radius:16px;padding:10px 14px}
+#ywcm article:has(:checked){border-color:var(--accent)}
+#ywcm article label{display:flex;align-items:center;gap:11px;min-height:44px;cursor:pointer}
+#ywcm article input{flex:none;display:grid;place-items:center;-webkit-appearance:none;appearance:none;
+  width:22px;height:22px;margin:0;padding:0;border:2px solid var(--muted);border-radius:7px;cursor:pointer;background:var(--paper)}
+#ywcm article input:checked{background:var(--accent);border-color:var(--accent)}
+#ywcm article input:checked:after{content:'';width:10px;height:5px;border:solid var(--paper);border-width:0 0 2.5px 2.5px;transform:translateY(-1px) rotate(-45deg)}
+#ywcm summary{list-style:none}
+#ywcm summary::-webkit-details-marker{display:none}
+#ywcm summary:before{content:'';display:inline-block;vertical-align:2px;margin:0 9px 0 4px;width:7px;height:7px;
+  border-style:solid;border-width:0 2px 2px 0;transform:rotate(-45deg)}
+#ywcm details[open] summary:before{transform:rotate(45deg)}
+@media(forced-colors:active){#ywcm article input{-webkit-appearance:checkbox;appearance:auto}}
+#ywcm b{font-weight:680}
+#ywcm article strong,#ywcm summary{color:var(--accent);font-weight:680}
+#ywcm summary{cursor:pointer;min-height:40px;line-height:1.7;padding:9px 0 6px}
+#ywcm .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px}
+#ywcm .pane{padding:12px;background:var(--base);border-radius:10px}
+#ywcm .copy{white-space:pre-wrap;margin-top:8px;user-select:text;-webkit-user-select:text;font-size:15px;
+  max-height:40vh;overflow:auto;border-top:1px solid var(--border);padding-top:8px}
+#ywcm footer{position:sticky;bottom:-1px;z-index:1;padding:10px 22px 14px;background:var(--base);border-top:1px solid var(--border)}
+#ywcm .warning{color:var(--warn);font-weight:600}
+#ywcm .row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+#ywcm .filters{justify-content:flex-start;padding:6px 0}
+#ywcm .filters button{font-size:13px;padding:7px 11px}
+#ywcm footer small{margin-bottom:7px}
+#ywcm footer small:empty{display:none}
+#ywcm .count{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:700}
+#ywcm .loading{height:4px;width:36%;margin:16px 0;border-radius:6px;background:var(--accent)}
+@media(max-width:480px){
+ #ywcm .body,#ywcm header,#ywcm footer{padding-left:14px;padding-right:14px}
+ #ywcm h2{font-size:19px}
+ #ywcm article{padding:10px 12px}
+}
+@media(prefers-color-scheme:dark){
+ #ywcm{--base:#172229;--ink:#f6f3f1;--muted:#bed0d6;--accent:#8dddd0;--shade:#284143;
+  --paper:#1d2b34;--border:rgba(180,209,211,.27);--warn:#ffb099;color-scheme:dark}
+}`;
+
+export function openChoice({lang,back,retry,apply}) {
+  const locale=['zh-Hant','zh-Hans','ja','ko','en'].indexOf(lang);
+  const t=k=>words[k][locale]||words[k][0];
+  const date=d=>new Date(d).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'});
+  const format=new TextEncoder();
+  const dialog=document.createElement('dialog');
+  dialog.id='ywcm';
+  dialog.setAttribute('aria-labelledby','ywcm-heading');
+  dialog.setAttribute('data-no-hans','');
+  dialog.lang=lang;
+  const style=document.createElement('style');
+  style.textContent=css;
+  const content=document.createElement('div');
+  dialog.append(style,content);
+  const selected=new Set();
+  let model=null,filter='all',page=0,writing=false,confirm=false,alive=true;
+  let entries=[],bytes=0;
+  const rowSize=r=>format.encode(r.remote.text).length;
+  const cap=()=>selected.size>50||bytes>2*1024*1024;
+  function frame(title,body,buttons) {
+    if(!alive)return;
+    set(content,h`<header><div class="eyebrow" lang="en">WARMTH · CLOUD</div>
+      <h2 id="ywcm-heading" tabindex="-1">${t(title)}</h2>
+      ${model&&h`<div>${t('cloud')} · r${model.version} · <bdi>${model.name}</bdi> · ${model.at}</div>`}</header>
+      <div class="body">${body}</div><footer>${buttons}</footer>`);
+    dialog.scrollTop=0;
+    if(dialog.open)content.querySelector('h2').focus({preventScroll:true});
+  }
+  const exit=()=>h`<button type="button" data-do="back">${t('back')}</button>`;
+  const legend=r=>h`<small>${t(r.kind)}${r.conflict?' · '+t('diff'):''}</small>`;
+  function pane(r,kind) {
+    return h`<div class="pane"><strong>${t(kind)}</strong>
+      <div><bdi>${[...(r.path||[]),r.title].join(' / ')}</bdi></div>
+      ${r.kind==='task'&&h`<small>${r.due?t('date')+' '+date(r.due)+' · ':''}${r.done?t('finished')+' '+date(r.done):t('open')}</small>`}
+      <div class="copy" dir="auto" tabindex="0">${r.text||t('noText')}</div></div>`;
+  }
+  function article(r,i) {
+    const title=h`<div>${legend(r)}<b><bdi>${r.remote.title}</bdi></b>
+      ${r.title!==r.remote.title&&h`<small>${t('saveAs')} · <bdi>${r.title}</bdi></small>`}</div>`;
+    return h`<article data-row="${i}">
+      ${confirm?title:h`<label><input type="checkbox" value="${i}">${title}</label>`}
+      <details><summary>${t('inspect')}</summary><div class="panels"></div></details>
+      </article>`;
+  }
+  function count() {
+    const button=content.querySelector('[data-do=review]');
+    if(!button)return;
+    button.disabled=!selected.size || cap();
+    set(content.querySelector('#ywcm-count'),h`<span class="count">${t('selected')} ${selected.size} / 50</span> · ${Math.ceil(bytes/1024)} KiB
+      ${cap()&&h`<div class="warning">${t('cap')}</div>`}`);
+  }
+  function showList() {
+    const records=model.entries;
+    const filters=['all','diff','text','task'];
+    const accept=(r,k)=>k==='all'||r.kind===k||(k==='diff'&&r.conflict);
+    const bar=filters.map(k=>h`<button class="${filter===k?'selected':''}" aria-pressed="${filter===k?'true':'false'}"
+      data-filter="${k}">${t(k)} ${records.filter(r=>accept(r,k)).length}</button>`);
+    const shown=confirm?records.filter(r=>selected.has(r.stamp)):records.filter(r=>accept(r,filter));
+    const pages=Math.max(1,Math.ceil(shown.length/10));
+    page=Math.min(page,pages-1);
+    entries=confirm?shown:shown.slice(page*10,page*10+10);
+    const nav=h`<div class="row">
+      <button type="button" data-do="prev">${t('prev')}</button>
+      <b>${page+1} / ${pages}</b><button type="button" data-do="more">${t('more')}</button></div>`;
+    frame(confirm?'review':'title',h`
+      ${confirm?h`<p>${t('confirm')}</p><p>${t('where')}</p><p class="count">${t('selected')} ${selected.size}</p>`:
+        h`<p>${t('hint')}</p><small>${t('scope')}</small>
+          <aside>${t('same')} ${model.same} · ${t('skipped')} ${model.skipped}</aside>
+          ${!!records.length&&h`<div class="row filters">${bar}</div>`}`}
+      ${shown.length?entries.map(article):h`<p role="status">${t('empty')}</p>`}
+      ${!confirm&&pages>1&&nav}
+      <aside>${confirm?t('next'):t('where')}</aside>`,
+      confirm?h`<div class="row"><button data-do="revise">${t('back')}</button>
+        <button class="action" data-do="add">${t('add')}</button></div>`:
+        h`<small id="ywcm-count" role="status"></small>
+          <div class="row">${exit()}${!!records.length&&h`<button class="action" data-do="review">${t('review')}</button>`}</div>`);
+    if(!confirm&&pages>1){
+      content.querySelector('[data-do=prev]').disabled=page===0;
+      content.querySelector('[data-do=more]').disabled=page===pages-1;
+    }
+    for(const box of content.querySelectorAll('input'))box.checked=selected.has(entries[Number(box.value)].stamp);
+    for(const details of content.querySelectorAll('details')){
+      details.addEventListener('toggle',()=>{
+        const region=details.querySelector('.panels');
+        const r=entries[Number(details.closest('article').dataset.row)];
+        if(!details.open||!details.isConnected||!r){region.replaceChildren();return;}
+        set(region,h`${pane(r.remote,'cloud')}${r.local&&pane(r.local,'here')}`);
+      });
+    }
+    count();
+  }
+  function clear() {
+    model=null;
+    selected.clear();
+    entries=[];
+    bytes=page=0;
+    filter='all';
+    confirm=false;
+  }
+  content.addEventListener('change',e=>{
+    if(writing||confirm||!e.target.matches('input'))return;
+    const r=entries[Number(e.target.value)];
+    if(!r||e.target.checked===selected.has(r.stamp))return;
+    if(e.target.checked){selected.add(r.stamp);bytes+=rowSize(r);}
+    else {selected.delete(r.stamp);bytes-=rowSize(r);}
+    count();
+  });
+  content.addEventListener('click',e=>{
+    const key=e.target.closest('button');
+    if(!key||key.disabled||writing||!alive)return;
+    const {do:act,filter:k}=key.dataset;
+    if(act==='back')return back();
+    if(act==='retry')return retry();
+    if(!model)return;
+    if(k){filter=k;page=0;}
+    else if(act==='prev')page=Math.max(0,page-1);
+    else if(act==='more')page++;
+    else if(act==='review'&&selected.size&&!cap())confirm=true;
+    else if(act==='revise')confirm=false;
+    else if(act==='add'&&confirm&&selected.size&&!cap())return apply([...selected]);
+    else return;
+    showList();
+  });
+  dialog.addEventListener('cancel',e=>{e.preventDefault();if(!writing)back();});
+  dialog.addEventListener('close',()=>{if(alive&&!writing)back();});
+  document.body.append(dialog);
+  try{dialog.showModal();}catch(err){dialog.remove();throw err;}
+  return {
+    show(data) {clear();model=data;writing=false;showList();},
+    busy(write) {
+      writing=write;
+      clear();
+      frame('title',h`<p role="status">${t(write?'writing':'loading')}</p><div class="loading"></div>`,write?'':exit());
+    },
+    done({files,tasks}) {
+      clear();writing=false;
+      frame('done',h`<p class="count" role="status">${t('text')} ${files} · ${t('task')} ${tasks}</p>
+        <p>${t('next')}</p>`,h`<div class="row"><button class="action" data-do="back">${t('dismiss')}</button></div>`);
+    },
+    fail(code) {
+      clear();writing=false;
+      const msg=({SAVE_STALE:'stale',SAVE_CONFLICT:'stale',SAVE_MERGE_LIMIT:'limit',SAVE_OLD:'broken',
+        SAVE_GONE:'stale',SAVE_CORRUPT:'broken',SAVE_MISSING:'broken',SAVE_LOCAL:'space',out_of_space:'space',
+        unconfirmed:'unconfirmed'})[code]||'error';
+      frame('title',h`<p class="warning" role="alert">${t(msg)}</p>`,h`<div class="row">${exit()}
+        ${msg!=='unconfirmed'&&h`<button class="action" data-do="retry">${t('retry')}</button>`}</div>`);
+    },
+    dispose() {
+      alive=false;
+      clear();
+      dialog.close();
+      dialog.remove();
+      content.replaceChildren();
+    }
+  };
+}
