@@ -37801,6 +37801,10 @@ function ywTpCalendar(A, id, q) {
   const r = TP.calendar(A.db, {
     id, month, today, convId: conv, name: ch.name, track: tr,
     life: { items: life.items.concat(own), notes: life.notes },
+    // Only the unlocked phone gets this role's filtered event list. Do not
+    // add these rows to the player's calendar or any external ICS export.
+    social: globalThis.YWAngel?.roleAgenda ? (from,to)=>globalThis.YWAngel.roleAgenda(ywEventBridge(A),id,from,to) : null,
+    socialLocal: ms=>Fs(new Date(ms),ch.data.timezone),
     scene: (sid) => { const s = SQ(A, sid); return s ? cu(s, tr).name : ""; },
     // 認識（在一起）第 N 天跟 os/bond.js 一樣；紀念的角色不算「認識」的日子
     met: memo || !ch.createdAt ? "" : Ye(new Date(Number(ch.createdAt))), together: !memo && /^\d{4}-\d{2}-\d{2}$/.test(tq) && tq >= "1950-01-01" && tq <= Ye(A.now()) ? tq : "",
@@ -50117,7 +50121,23 @@ function ywDreamStore(A, opt = {}) {
   function exportRows() {
     return tables() ? { dl_lines: db.all("SELECT * FROM dl_lines ORDER BY arc IS NOT NULL, ord"), dl_msgs: db.all("SELECT * FROM dl_msgs ORDER BY line_id, seq") } : {};
   }
-  return { v: 1, KEY: ywDlKey, AKEY: ywDlAKey, storage, where, peek, ensure, move: () => ensure(true), info, dropLocal, rollback, importData, exportRows };
+  // Read authority for a world-book lookup. Do not run the legacy
+  // migration or trust the caller to attach another cast to a saved line.
+  function binding(id) {
+    if (!id || typeof id!=='string' || globalThis.YWIdn?.isCurrent?.()===false) return null;
+    try {
+      if (moved()) {
+        const row=db.get("SELECT cid,tpl FROM dl_lines WHERE id=? AND arc IS NULL",id);
+        return row ? {cid:row.cid, kind:row.tpl||''} : null;
+      }
+      const doc=ywDlParse(ls().getItem(ywDlKey)).v;
+      if (!doc || doc.v>1 || !Array.isArray(doc.dreams))return null;
+      const matches=doc.dreams.filter(d=>ywDlOk(d) && d.id===id);
+      const d=matches.length===1 && matches[0];
+      return d ? {cid:String(d.cid),kind:String(d.world.tpl||'')} : null;
+    } catch { return null; }
+  }
+  return { v: 1, KEY: ywDlKey, AKEY: ywDlAKey, binding, storage, where, peek, ensure, move: () => ensure(true), info, dropLocal, rollback, importData, exportRows };
 }
 const ywDreamStores = new WeakMap();
 function ywDreamDB(A) {
@@ -52483,10 +52503,18 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   // 只讀：不寫 world.turn、不記觸發紀錄（world.hits.v1 只記聊天）；持續／冷卻的輪次由夢境自己帶 state 來。
   // peek＝只數綁了幾條（打開夢的時候顯示），不判斷觸發。
   i.post("/api/world-studio/dream", async c => {
+    const owner=ywSessionOwner(), epoch=Go(A), file=ywFileEpoch;
     const q = await c.req.json().catch(() => null) || {};
     const str = (v, n) => typeof v === "string" && v.length <= n ? v : "";
     const cid = str(q.characterId, 64), id = str(q.dreamId, 80), kind = str(q.kind, 24);
-    if (!cid || !id) return c.json({ error: "缺少角色或世界線" }, 400);
+    if (!cid || !id || q.kind!=null && kind!==q.kind) return c.json({ error: "缺少角色或世界線" }, 400);
+    const current=()=>{
+      if (owner!==ywSessionOwner() || epoch!==Go(A) || file!==ywFileEpoch || !ywBurstCurrent(A))return false;
+      const saved=ywDreamDB(A).binding(id);
+      return saved?.cid===cid && saved.kind===kind;
+    };
+    const changed=()=>c.json({error:"世界線或世界書已變動，請重新開啟這場夢"},409);
+    if (!current())return changed();
     const data = A.db.getSetting("world.studio", null);
     const tied = e => e && !e.deleted && e.enabled && (typeof e.dream === "string" && e.dream || typeof e.dreamKind === "string" && e.dreamKind);
     const mine = (b, e) => (!b.character || b.character === cid) && (!e.character || e.character === cid) && !b.conversation &&
@@ -52501,6 +52529,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     try {
       const { evaluate } = await import("./os/world-engine.js");
       const res = await evaluate({ ...data, books }, { character: cid, dream: { id, kind }, messages }, state);
+      if (!current() || (A.db.getSetting("world.studio",null)?.revision??0)!==out.revision) return changed();
       const byId = new Map(own.map(e => [e.id, e]));
       out.entries = res.active.filter(r => byId.has(r.id)).map(r => ({ id: r.id, title: String(byId.get(r.id).title || ""), content: String(byId.get(r.id).content || "").trim(), cost: r.cost }));
       out.next = res.next; out.used = res.used; out.budget = res.budget;

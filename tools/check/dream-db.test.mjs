@@ -104,11 +104,19 @@ const MAIN = { v: 1, dreams: Array.from({ length: 41 }, (_, i) => dreamOf(i, i %
   other: [{ weird: 1 }], mem: { c1: [{ id: 'd1', at: Date.now() - 3600000, name: '世界 1', me: '我', ta: 'TA', gist: '海邊', turns: 0 }] } };
 const ARCH = { v: 1, dreams: [dreamOf(90, 'c1', 3, { arc: 1700000500000 }), dreamOf(91, 'c2', 2, { arc: 1700000600000 }), dreamOf(5, 'c1', 4, { arc: 1700000700000, world: { tpl: 'ancient', name: '同 id 的封存', desc: '', me: '', ta: '', open: '', style: '' } })] };
 const RAW = JSON.stringify(MAIN), RAWA = JSON.stringify(ARCH);
+{
+  const P=identity({'warmth.dream.v1':RAW,'warmth.dream.archive.v1':RAWA});
+  ok(P.S.where()==='db' && same(P.S.binding('d2'),{cid:'c1',kind:'modern'}),'搬入後世界書由目前資料庫核對世界線');
+  ok(!P.S.binding('d91') && !P.S.binding('absent'),'封存與不存在的世界線不能拿取詞條');
+  P.db.run("UPDATE dl_lines SET arc=1 WHERE id='d2'");
+  ok(!P.S.binding('d2'),'資料庫已封存，原本留在舊存檔的資料不能再授權');
+}
 const validMsgs = MAIN.dreams.filter((d) => d.id).reduce((n, d) => n + d.msgs.length, 0) + ARCH.dreams.reduce((n, d) => n + d.msgs.length, 0);
 
 console.log('\n0. 只看（peek，雲端存檔用）不會搬、不會動資料庫');
 {
   const Pk = identity({ 'warmth.dream.v1': RAW });
+  ok(same(Pk.S.binding('d1'),{cid:'c1',kind:'campus'}) && !Pk.S.binding('d90'), '舊存檔只讀現有世界線的角色與世界');
   ok(Pk.S.peek() === 'ls' && !Pk.db.get("SELECT name FROM sqlite_master WHERE name = 'dl_lines'") && !Pk.db.get('SELECT key FROM settings'), 'peek()：說還在 localStorage，資料庫一列都沒寫');
 }
 

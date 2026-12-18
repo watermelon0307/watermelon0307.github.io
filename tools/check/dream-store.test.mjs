@@ -228,6 +228,28 @@ const gate = { minor: false, adult: false, user: { name: '小雨' }, chars: [{ i
 const seed = (ls, dreams) => ls.setItem('warmth.dream.v1', JSON.stringify({ v: 1, dreams, mem: {} }));
 
 {
+  const ls = makeLS();
+  const d = dream(1, { msgs: [{ id: 'u1', r: 'u', t: '校園', at: 1 }] });
+  seed(ls,[d]);
+  const T = boot({ chars: [char9k], gate, provider: real, ls });
+  await flush(); T.click('open',{'data-id':'d1'});T.click('reply');await flush();
+  ok(T.waits.length===1,'世界線改動前送出一次');
+  d.msgs[0].t='書店';
+  seed(ls,[d]);
+  T.waits[0].res({text:'舊世界的答案'}); await flush();
+  const updated=JSON.parse(ls.getItem('warmth.dream.v1')).dreams[0];
+  ok(updated.msgs.length===1 && updated.msgs[0].t===d.msgs[0].t, '字數、訊息編號與時間相同也不採用舊世界回覆');
+}
+{
+  const ls=makeLS();seed(ls,[dream(1,{msgs:[{id:'u1',r:'u',t:'書',at:1}]})]);
+  const T=boot({chars:[char9k],gate,provider:real,ls,wb:q=>{
+    if(q.peek)return {bound:0,titles:[]};
+    throw Object.assign(new Error('世界線已變更'),{status:409});
+  }});
+  await flush();T.click('open',{'data-id':'d1'});T.click('reply');await flush();
+  ok(T.waits.length===0,'世界書核對失敗時不使用舊世界線呼叫模型');
+}
+{
   // 9k 設定：系統提示第一段是【分級】、整段；畫面寫「部分設定因長度未送出」
   const ls = makeLS();
   seed(ls, [dream(1, { msgs: [{ id: 'u1', r: 'u', t: '你好', at: 1 }] })]);

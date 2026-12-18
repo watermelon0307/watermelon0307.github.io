@@ -214,8 +214,10 @@ async function run(w, h) {
   await p.evaluate(() => { window.__dr.auto = () => '雨停的社團教室\n\n你醒來的時候，手裡好像還握著那疊傳單。林見說的那句「騙你的」還在耳邊。\n\nTA：好像有人陪我顧了一整天的攤位。'; });
   await tap(fr, '#drside[data-t=menu]');
   await tap(fr, '#drsheet [data-s=wake]');
+  ok(await fr.locator('#drsheet [data-s=keep]').getAttribute('aria-pressed')==='false','回到主線的夢境記憶預設關閉');
   await tap(fr, '#drsheet [data-s=ok]');
   await until(() => fr.evaluate(() => !!document.querySelector('.dr-wake') && document.getElementById('drbusy').hidden), '醒來的小記');
+  ok(!((await stored(fr)).mem?.[before.cid]||[]).some(x=>x.id===before.id),'未授權時不把夢寫進主線');
   ok(await fr.evaluate(() => /AI 生成/.test(document.querySelector('.dr-wake').innerText)), '醒來的小記標「AI 生成」');
   await tap(fr, '[data-t=resume]');
   const rs = await sheetText(fr);

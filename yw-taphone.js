@@ -326,7 +326,7 @@
   // closed：{ schedule: 原因 }｜{}：共用的行事曆說還看不到 TA 的行程（養成門檻），畫面寫「TA 沒有公開」
   // 不收經期之類的健康紀錄。
   var MILES = [7, 30, 100, 200, 365, 500, 1000];   // 跟 os/bond.js 的紀念日一樣
-  var KORD = { bday: 0, anniv: 1, couple: 2, mile: 3, diary: 4, date: 5, remind: 6, todo: 7, plan: 8, listen: 9 };
+  var KORD = { bday: 0, anniv: 1, couple: 2, mile: 3, diary: 4, date: 5, remind: 6, todo: 7, plan: 8, listen: 9, social: 10 };
   var LABELS = { ai: 'AI 生成', data: '依資料整理', author: '作者設定' };   // 跟 index.app.js 的 ywLifeCalLabels 一樣
   var LIFE_KIND = { todo: 'todo', plan: 'plan', reminder: 'remind', date: 'date', birthday: 'bday', anniversary: 'anniv' };
   var GENERIC = ['提醒', '打電話', '起床'];
@@ -522,6 +522,19 @@
       qa(db, "SELECT date, data FROM daily WHERE kind = 'diary' AND ref = ? AND date >= ? AND date <= ? ORDER BY date", [id, from, to]).forEach(function (r) {
         var d = parse(r.data);
         if (d && diarySrc(d) === 'ai') put({ date: r.date, kind: 'diary', title: name + ' 寫了日記', sub: '點開看這一頁', src: 'ai', ref: { date: r.date } });
+      });
+    }
+    // Optional, read-only ANGEL events. Use the character's date just
+    // like schedule rows. No references to other accounts or messages.
+    if (typeof o.social === 'function') {
+      var social=o.social(t0,t1);
+      if (Array.isArray(social)) social.forEach(function (v) {
+        if (!v || !Number.isSafeInteger(v.at) || !has(['world','club'],v.source) ||
+            !has(['attended','accepted'],v.state) || !norm(v.title)) return;
+        var stamp=localOf({local:o.socialLocal},v.at);
+        put({date:stamp.date,time:stamp.time,kind:'social',title:norm(v.title),
+          sub:(v.source==='world'?'城市活動':'社團活動')+' · '+(v.state==='attended'?'已出席':'已答應')+' · 角色當地時間',
+          state:v.state});
       });
     }
     // 同一天同一個名字的紀念日只留一筆（例如情侶空間和你選的在一起那天算出同一個「在一起第 100 天」）

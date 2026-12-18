@@ -934,12 +934,42 @@
       [at,at,...(id?[id]:[]),at-MAX_EVENT,...(club?[club]:[])]);
   }
   // 世界事件與社團共用限額、空閒區間和出席交易。兩種授權分開檢查，既有邀約優先。
-  const WORLD_FROM=" FROM an_events e JOIN an_world w ON w.event=e.id AND w.resolved_at IS NULL "+
+  const WORLD_HISTORY=" FROM an_events e JOIN an_world w ON w.event=e.id "+
     "JOIN an_posts p ON p.id=e.ref AND p.event=e.id AND p.author='news' AND p.kind='news' AND p.vis='public' AND p.deleted=0 "+
     "JOIN an_rsvp r ON r.event=e.id AND r.gen='sys' AND r.state='yes' AND r.ver=e.ver "+
     "JOIN an_accounts a ON a.id=r.account AND a.kind IN ('char','official') AND a.active=1 AND a.mine=1 AND a.ai=1 "+
     "WHERE e.src='city' AND e.ver=1 AND e.spread<>2 AND r.updated_at>=w.opened_at "+
     "AND NOT EXISTS(SELECT 1 FROM an_blocks b WHERE b.target=a.id) ";
+  const WORLD_FROM=WORLD_HISTORY+" AND w.resolved_at IS NULL ";
+  // Shared by the private character calendar and authorized read views.
+  // The reply itself, other members and invitation IDs never leave here.
+  // Arrivals become history only after the simulated step is committed.
+  function roleAgenda(D,id,from,to) {
+    const db=D.db, now=D.now(), c=cfg(db), items=[];
+    if (!id || !Number.isSafeInteger(from) || !Number.isSafeInteger(to) || !(to>from) ||
+        to-from>40*DAY || typeof D.current!=='function' || !current(D) ||
+        typeof D.allowed!=='function' || c.freq==='off' || !(c.participate || c.world && c.worldActors) ||
+        !hasTable(db,'an_visits') || !hasTable(db,'an_rsvp'))return items;
+    const a=db.get("SELECT id,mine,active,ai FROM an_accounts WHERE id=? AND mine=1 AND ai=1 AND active=1",id);
+    if(!a)return items;
+    function read(world,since,base){
+      if(!(since>0 && since<=now) || !allowed(D,a,world?'world':'event'))return;
+      const rows=db.all('SELECT e.title,e.starts_at,e.ends_at,e.spread,p.basis,r.updated_at,'+
+        "(SELECT v.arrived_at FROM an_visits v WHERE v.account=a.id AND v.event=e.id AND v.ver=e.ver AND v.source='rule' "+
+        "AND v.arrived_at>=MAX(?,r.updated_at,e.starts_at) AND v.until_at>v.arrived_at AND v.until_at<=?) AS arrived"+
+        base+" AND a.id=? AND e.starts_at>=? AND e.starts_at<? AND r.updated_at BETWEEN ? AND ? ORDER BY e.starts_at,e.id LIMIT 128",
+        since,now,id,from-MAX_EVENT,to,since,now);
+      for(const r of rows){
+        const win=eventWindow(r,now), done=r.arrived!=null, at=Number(done?r.arrived:r.starts_at);
+        if(!win.endsAt || !(at>=from && at<to && at<win.endsAt) || !done && now>=win.endsAt || J(r.basis,{})?.crisis)continue;
+        const title=String(r.title||'').trim().slice(0,80);
+        if(title)items.push({at,title,source:world?'world':'club',state:done?'attended':'accepted'});
+      }
+    }
+    if(c.participate) read(false,c.participateSince,EVENT_FROM+AGREED);
+    if(c.world && c.worldActors && hasTable(db,'an_world')) read(true,c.worldSince,WORLD_HISTORY);
+    return items.sort((a,b)=>a.at-b.at);
+  }
   function plansFor(D,id,from,to) {
     const db=D.db, c=cfg(db), now=D.now(), club=participating(D,c), city=worldRoles(D,c);
     if (!(club || city) || !hasTable(db,'an_visits') || !hasTable(db,'an_rsvp') || !(to>from))return null;
@@ -3057,7 +3087,7 @@
     sync: sync, tick: tick, review: review, recast: recast, home: home, feed: feed, stories: stories, post: post, account: account, people: people, notes: notes, readNotes: readNotes,
     events: events, communities: communities, community: community, join: join, write: write,
     // 社團活動（K2）：開始時間、你的表態、改時間（版本）、改期通知、開始前提醒；遷移步驟 an:mig:events
-    eventWindow, checkIn, plansFor, recordVisits, changedPermission, planInvitations:decideEvents,
+    eventWindow, checkIn, plansFor, roleAgenda, recordVisits, changedPermission, planInvitations:decideEvents,
     advanceWorld, chooseWorld,
     event: eventOf, rsvp: rsvp, reschedule: reschedule, eventNotices: eventNotices, eventReminders: eventReminders, tellEvent: tellEvent, REMIND_LEAD: REMIND_LEAD, RSVP_AHEAD: RSVP_AHEAD,
     // 社團（K1）：你建立的社團（建立、編輯、邀請角色、封存／恢復）；遷移步驟 an:mig:clubs

@@ -80,6 +80,33 @@ test('duplicate submission checks duration, reschedule keeps duration, stale che
   assert.equal(A.event(D,id).phase,'finished');
   assert.ok(A.checkIn(D,id,{ver:2}).duplicate);
 });
+test('private role agenda distinguishes accepted from visited, filters activity and rechecks membership',t=>{
+  const {D,db,env,T,cfg,create,pick,commit,club}=fixture(t);
+  const id=create().event;
+  const before=db.get('SELECT total_changes() n').n;
+  const rows=()=>A.roleAgenda(D,'r0',T,T+3*H);
+  assert.deepEqual(rows(),[{at:T+H,title:'週末書展',source:'club',state:'accepted'}]);
+  assert.equal(before,db.get('SELECT total_changes() n').n);
+  assert.deepEqual(A.roleAgenda(D,'me',T,T+3*H),[]);
+  assert.deepEqual(A.roleAgenda(D,'r0',T,T+H),[]);
+  assert.deepEqual(A.roleAgenda({...D,allowed:()=>false},'r0',T,T+3*H),[]);
+  env.now=T+2*H;
+  assert.equal(commit('r0',pick('r0',T+H+10*M).visit),1);
+  env.now=T+3*H;
+  assert.deepEqual(rows(),[{at:T+H+10*M,title:'週末書展',source:'club',state:'attended'}]);
+  assert.deepEqual(A.roleAgenda(D,'r1',T,T+3*H),[]);
+  env.owner=false;assert.deepEqual(rows(),[]);env.owner=true;
+  db.run("UPDATE an_members SET created_at=? WHERE community=? AND account='me'",env.now,club.id);
+  assert.deepEqual(rows(),[]);
+  db.run("UPDATE an_members SET created_at=? WHERE community=? AND account='me'",T,club.id);
+  assert.equal(rows().length,1);
+  db.run("UPDATE an_events SET spread=2 WHERE id=?",id);
+  assert.deepEqual(rows(),[]);
+  db.run("UPDATE an_events SET spread=0 WHERE id=?",id);
+  cfg({participate:false});assert.deepEqual(rows(),[]);
+  cfg({participate:true});assert.deepEqual(rows(),[]);
+  assert.equal(db.get("SELECT COUNT(*) n FROM an_visits").n,1);
+});
 test('RSVP does not count as a visit, overlap changes both ties once without following',t=>{
   const {D,db,env,T,create,pick,commit}=fixture(t);
   const id=create().event;

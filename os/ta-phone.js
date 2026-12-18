@@ -610,7 +610,7 @@
   // 每一筆都標來源（依資料整理／AI 生成／作者設定）。約會、提醒、一起聽點了回到聊天；TA 寫日記的日子點了翻開那一頁日記；
   // 待辦、你的計畫、生日、紀念日只是列出來（不是按鈕）。TA 的行程只看已經生成過的那幾天：還沒到的日子不先編。
   // 看不到的照實說：TA 的行程、日記還看不到時寫「TA 沒有公開」；你關掉「讓 TA 知道你的行程」時，你自己記的待辦不列，底下說明並給「打開設定」。
-  var WDS = '日一二三四五六', CK = { date: 'date', remind: 'remind', todo: 'todo', plan: 'plan', listen: 'listen', diary: 'diary' };   // 其他（生日、紀念日、情侶空間、第 N 天）都算「日子」
+  var WDS = '日一二三四五六', CK = { social: 'plan', date: 'date', remind: 'remind', todo: 'todo', plan: 'plan', listen: 'listen', diary: 'diary' };   // 其他（生日、紀念日、情侶空間、第 N 天）都算「日子」
   function ymdNow() { var n = new Date(); return n.getFullYear() + '-' + p2(n.getMonth() + 1) + '-' + p2(n.getDate()); }
   function wdOf(d) { return new Date(d + 'T12:00:00').getDay(); }
   function wkStart(d) { return dayShift(d, -wdOf(d)); }
@@ -623,6 +623,15 @@
     var t = /^\d{4}-\d{2}-\d{2}$/.test(String(P && P.date)) ? P.date : ymdNow();
     CAL = { m: {}, busy: {}, err: {}, view: 'week', sel: t, mon: t.slice(0, 7), today: t, conv: null, diary: null, gate: null, share: null, closed: {}, more: false };
     calNeed();
+  }
+  function refreshCalendar(){
+    if (app !== 'calendar' || !CAL) return;
+    // New object invalidates every in-flight month request. Preserve the
+    // selected date and view, never another profile's results.
+    CAL = { view:CAL.view, sel:CAL.sel, mon:CAL.mon, today:CAL.today,
+      m:{}, busy:{}, err:{}, conv:null, diary:null, gate:null, share:null, closed:{}, more:false };
+    paint();
+    if (watching && ownerCurrent()) calNeed();
   }
   function calKeys() {
     if (CAL.view === 'month') return [CAL.mon];
@@ -1191,7 +1200,7 @@
         if (app === 'music' && !song.audio) openMusic(true);
         if (app === 'photos' && !(AL && AL.tk && AL.tk.busy)) { if (sub !== 'take') sub = null; openAlbum(false); }
         // 行事曆、動態：回來時重新讀（約會、提醒、你選的在一起那天、封鎖、新貼文都可能變了），停在原本那一週、那個分頁
-        if (app === 'calendar' && CAL) { CAL.m = {}; CAL.err = {}; CAL.gate = null; calNeed(); }
+        if (app === 'calendar' && CAL) refreshCalendar();
         if (app === 'feed' && FD) openFeed(FD.tab);
         if (app === 'directory') openDirectory(directory && directory.mode);
       }
@@ -1204,7 +1213,9 @@
     if (cid && event.detail === cid && ownerCurrent()) changed();
   });
   if (W && W.on) W.on(function (event) {
-    if (app !== 'directory' || event?.type !== 'refresh' || !ownerCurrent()) return;
+    if (event?.type !== 'refresh' || !ownerCurrent()) return;
+    if (app==='calendar' && /^(?:an:|all$|characters|social|feed|life:calendar|life:share|privacy|pause|proactive)/.test(event.scope||'')) refreshCalendar();
+    if (app !== 'directory' || !watching) return;
     if (['an:contacts','an:events','an:world','all','characters','social','feed'].includes(event.scope))
       openDirectory(directory && directory.mode);
   });
@@ -1213,11 +1224,13 @@
     if (!visible) {
       stopSong();
       if (app === 'directory') { directory = {mode:directory && directory.mode}; paint(); }
+      else if (app === 'calendar') refreshCalendar();
       return;
     }
     if (expired()) return;
     if (pending) load();
     else if (app === 'directory') openDirectory(directory && directory.mode);
+    else if (app === 'calendar') refreshCalendar();
   });
   window.addEventListener('pagehide', function () { discard(); pending = true; });
   window.addEventListener('pageshow', function () { if (pending && ownerCurrent()) load(); });

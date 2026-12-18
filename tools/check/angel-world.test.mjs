@@ -20,6 +20,18 @@ function fixture(t,n=2,initial={world:true,worldActors:true}){
   const save=(who,v)=>db.tx(()=>A.recordVisits(D,who,[v]));
   return {D,db,env,T,set,step,list,top,count,vote,pick,save,decisions:()=>decisions};
 }
+test('角色行事曆只留下已同意且實際發生的城市活動',t=>{
+  const {D,env,T,step,top,pick,save,set}=fixture(t);
+  step();const e=top();
+  const rows=()=>A.roleAgenda(D,'r0',T,T+8*H);
+  assert.deepEqual(rows(),[{at:e.startsAt,title:e.title,source:'world',state:'accepted'}]);
+  env.now=e.startsAt+H;
+  const v=pick('r0',e.startsAt).visit;assert.equal(save('r0',v),1);
+  env.now=e.world.closeAt;step();
+  assert.deepEqual(rows(),[{at:v.at,title:e.title,source:'world',state:'attended'}]);
+  assert.deepEqual(A.roleAgenda(D,'r1',T,T+8*H),[]);
+  set({worldActors:false});assert.deepEqual(rows(),[]);
+});
 test('舊存檔、社團授權和世界事件不能互相啟用，關閉後不再同意角色參與',t=>{
   const f=fixture(t,2,{participate:true,soul:true,library:true}),{db,set,step,top}=f;
   assert.equal(A.cfg(db).world,false);assert.equal(A.cfg(db).worldActors,false);
