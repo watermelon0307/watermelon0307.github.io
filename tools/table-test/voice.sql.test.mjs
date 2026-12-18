@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import {launch,modules,uuid} from './db.mjs';
+await launch(async({query,login,friend})=>{
+  const a=await login('host'),b=await login('b'),c=await login('c'),d=await login('out');
+  const {game}=await a.rpc('create',uuid(),'讀書團','warmth',modules.clean(modules.LIST[0]).mod);
+  let rev=1;
+  const change=async(p,action,body={})=>{
+    const result=await p.rpc('change',game,rev,uuid(),action,body);
+    assert.equal(result.rev,++rev);
+  };
+  for(const player of [b,c]){
+    await friend(a,player);
+    await change(a,'invite',{pid:player.pid});
+    await change(player,'join');
+  }
+  const [s,u,v,w]=[uuid(),uuid(),uuid(),uuid()];
+  const voice=(p,act,sid,after=0,to=null,body={})=>p.rpc('voice',game,act,sid,after,to,body);
+  const msg={type:'offer',sdp:'v=0\r\na=test-only\r\n'};
+  await assert.rejects(voice(d,'enter',w),/LINK_TABLE_ACCESS/);
+  await assert.rejects(voice(b,'sync',u),/LINK_TABLE_VOICE/);
+  assert.deepEqual((await voice(a,'enter',s)).peers,[]);
+  assert.equal((await voice(b,'enter',u)).peers[0].id,s);
+  assert.equal((await voice(c,'enter',v)).peers.length,2);
+  await assert.rejects(voice(c,'sync',u),/LINK_TABLE_VOICE/);
+  await assert.rejects(voice(c,'signal',v,0,w,msg),/LINK_TABLE_PEER/);
+  await assert.rejects(voice(c,'signal',v,0,s,{...msg,microphone:true}),/LINK_TABLE_INPUT/);
+  await assert.rejects(voice(c,'signal',v,0,s,{...msg,type:'video'}),/LINK_TABLE_INPUT/);
+  assert.deepEqual(await voice(a,'signal',s,0,u,msg),{sent:true});
+  assert.equal((await voice(c,'sync',v)).pending.length,0);
+  const p=(await voice(b,'sync',u)).pending;
+  assert.equal(p.length,1);assert.equal(p[0].from,s);assert.deepEqual(p[0].body,msg);
+  assert.deepEqual((await voice(b,'sync',u)).pending,p);
+  assert.deepEqual((await voice(b,'sync',u,p[0].id)).pending,[]);
+  const ans={type:'answer',sdp:'v=0\r\na=reply\r\n'};
+  await voice(b,'signal',u,0,s,ans);
+  assert.equal((await voice(a,'sync',s)).pending[0].body.type,'answer');
+  await voice(b,'enter',w);
+  await assert.rejects(voice(b,'sync',u),/LINK_TABLE_VOICE/);
+  assert.deepEqual((await voice(a,'sync',s)).pending,[]);
+  await voice(b,'leave',u);
+  assert.equal((await voice(b,'sync',w)).id,w);
+  await query("update warmth_table_private.voice set until_at=now()-interval '1s' where sid=$1",[v]);
+  await assert.rejects(voice(c,'sync',v),/LINK_TABLE_VOICE/);
+  assert.equal((await voice(a,'sync',s)).peers.length,1);
+  await query('insert into public.warmth_link_blocks(user_id,blocked_id) values($1,$2)',[a.pid,b.pid]);
+  await assert.rejects(voice(b,'sync',w),/LINK_TABLE_ACCESS/);
+  await assert.rejects(b.rpc('roster',game),/LINK_TABLE_ACCESS/);
+  assert.equal((await a.rpc('roster',game)).people.length,2);
+  const blocked=(await b.rpc('lobby')).games[0];
+  assert.equal(blocked.blocked,true);assert.equal(blocked.title,undefined);
+  await change(a,'kick',{pid:b.pid});
+  assert.equal((await query('select count(*) n from warmth_table_private.voice'))[0].n,'0');
+  assert.equal((await query('select count(*) n from warmth_table_private.signals'))[0].n,'0');
+  assert.equal((await a.rpc('state',game,null)).rev,rev);
+  assert.doesNotMatch(JSON.stringify(await a.rpc('history',game,null)),/test-only|reply|sdp/);
+  console.log('PASS voice peers, signal scope, acknowledgement, device replacement, expiry, blocking, exit and no media in saves');
+});
