@@ -198,7 +198,7 @@
     if (!bound && owner) bind(owner);
     const revision = generation;
     const current = () => !stopped && revision === generation && !!owner && owner === bound && owner === account();
-    const call = topic => { if (current()) cb(topic); };
+    const call = (topic, stage) => { if (current()) cb(topic, false, stage); };
     const stop = track(() => {
       stopped = true;
       window.removeEventListener('pagehide',stop);
@@ -242,12 +242,20 @@
   function watchRoom(room, opt) {
     opt = opt || {};
     var after = opt.after || 0, rev = opt.rev || 0, seen = -1, delivered = -1, cleared = opt.cleared||0, stopped = false, timer = 0, busy = false, last = Date.now(), fails = 0;
-    let again = false, live = false, due = Infinity;
-    const off = listen((topic, networkOnly) => {
+    let again = false, live = false, joinChecks = 0, due = Infinity;
+    const off = listen((topic, networkOnly, stage) => {
       if (topic === 'fallback') {
-        if (!live) return;
+        if (!live && !joinChecks) return;
+        joinChecks = 0;
         live = false;   // 接手已排到 16 秒後的保底檢查，立即回到輪詢。
-      } else if (!networkOnly) live = true;
+      } else if (networkOnly || stage === 'joining') {
+        // 連上網路或加入頻道時，資料庫通知可能尚未啟用。
+        live = false;
+        joinChecks = stage === 'joining' ? 2 : 0;
+      } else {
+        live = true;
+        joinChecks = 0;
+      }
       if (topic === 'typing') { if (!hidden()) opt.onTyping?.(); return; }
       if (topic === 'activity') return;
       if (busy) again = true; else plan(55,true);
@@ -279,7 +287,11 @@
           }
           acknowledge(L.filter(m=>m.sender!==ME?.id && !m.recalled && m.kind!=='system').map(m=>m.id));
         } catch (x) { try { console.warn('[link] 處理新訊息時出錯', x && x.message); } catch (y) { /* 略過 */ } }
-        plan(r.more || again ? 60 : live ? 16000 : next());
+        // 前兩次短檢查分別接住新話與快速回覆。舊服務若沒有就緒通知，
+        // 維持正常輪詢直到收到真正的更新，避免長時間密集查詢。
+        if (r.more || again) plan(60);
+        else if (joinChecks) { plan(joinChecks === 2 ? 300 : 520); joinChecks--; }
+        else plan(live ? 16000 : next());
         again = false;
       }, function (e) {
         busy = false;

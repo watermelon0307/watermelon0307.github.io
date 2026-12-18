@@ -254,14 +254,14 @@ async function checkChat(expected) {
       pass('斷網重開角色生命檔案、角色手機、夢境、時鐘與 ANGEL.NET 分享設定，鬧鐘設定保持且程式檔案逐一符合新版');
     }
     if (expected===build) {
-      // Both defer scripts are part of the index now. Check actual execution
+      // The subscription and guest listeners load together. Check execution
       // as well as bytes before the reconnect / idle preloader can help.
-      const guestScripts=['os/link-api.js','os/link-guests.js'];
+      const guestScripts=['yowen-supabase.js','os/link-api.js','os/link-guests.js'];
       const expectedGuests=await Promise.all(guestScripts.map(async path=>
         createHash('sha256').update(await readFile(resolve(root,path))).digest('hex')));
       const cached=await page.evaluate(async({build,files})=>{
         const cache=await caches.open('yw-shell-'+build);
-        if (!window.WarmthLink?.bindInbox || !window.WarmthGuests?.sync) return [];
+        if (!window.YowenSupabaseAuth?.create || !window.WarmthLink?.bindInbox || !window.WarmthGuests?.sync) return [];
         return Promise.all(files.map(async path=>{
           const response=await cache.match('/'+path);
           if (!response?.ok) return '';
@@ -271,7 +271,7 @@ async function checkChat(expected) {
       },{build,files:guestScripts});
       assert.deepEqual(cached,expectedGuests);
       report.guestScripts=Object.fromEntries(guestScripts.map((path,i)=>[path,cached[i]]));
-      pass('離線啟動已載入聯機與群聊角色程式，兩個快取檔案內容均符合新版');
+      pass('離線啟動已載入即時訂閱、聯機與群聊角色程式，三個快取檔案內容均符合新版');
       assert.equal(await page.evaluate(()=>!!(window.WarmthChatHUD?.status && window.WarmthExtras?.prefs &&
         window.WarmthToolbox?.open && ['chat-hud','chat-tools'].every(name=>
           document.querySelector('link[href$="/'+name+'.css"]')?.sheet))),true);
@@ -656,7 +656,7 @@ try {
     pass('權限程式 503 時，保留原版並清除未完成的下載');
     if (process.env.OFFLINE_GUESTS==='1') {
       report.guestInterrupted={};
-      for (const file of ['os/link-api.js','os/link-guests.js']) {
+      for (const file of ['yowen-supabase.js','os/link-api.js','os/link-guests.js']) {
         drop=file;
         const state=await update();
         report.guestInterrupted[file]={state,previous:await shell(old)};
@@ -664,7 +664,7 @@ try {
         assert.deepEqual(report.guestInterrupted[file].previous.missing,[]);
         assert.equal((await shell(build)).files,0);
       }
-      pass('聯機和群聊角色腳本依序中斷，各次安裝均保留舊版，沒有啟用未完成的下載');
+      pass('即時訂閱、聯機和群聊角色腳本依序中斷，各次安裝均保留舊版，沒有啟用未完成的下載');
     }
     if (roleApps) {
       report.roleInterrupted={};

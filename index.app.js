@@ -43048,18 +43048,41 @@ function ywGuestScene(lines,scope,ctx,self) {
     quote,style:clean(ctx?.style,180)};
 }
 function ywGuestText(raw,self,people) {
-  const bare=x=>x.trim().replace(/^["「『]|["」』]$/g,"").trim(), words=[];
-  for(let line of rf(raw).replace(/\[\[[^\]]*\]\]/g,"").split(/\n+/)){
-    line=bare(line);
-    if(!line)continue;
-    const prefix=/^(?:【([^】]{1,48})】|\[([^\]]{1,48})\]|([^：:]{1,48})\s*[:：])\s*[:：]?\s*/u.exec(line);
-    if(prefix){
-      const name=(prefix[1]||prefix[2]||prefix[3]).trim().replace(/（(?:你自己|AI 角色|帶你來的人|其他成員|群主)）$/u,"");
-      if(name===self)line=bare(line.slice(prefix[0].length));
-      else if(people.has(name)||/^(?:使用者|玩家|群主|旁白|user|system|assistant)$/i.test(name))break;
+  const content = rf(raw).replace(/\[\[[^\]]*\]\]/g,"");
+  // Only a genuine speaker header is special. Keep times, ordinary colons
+  // and book titles intact, including the closing quote at the end of a line.
+  const bare = (text) => {
+    const t = text.trim();
+    return t.length > 1 && ['「」','『』','“”','""'].includes(t[0]+t.at(-1)) ? t.slice(1,-1).trim() : t;
+  };
+  const header = (text) => {
+    const m = /^(?:\*\*)?(?:【([^】]{1,56})】|\[([^\]]{1,56})\]|([^：:]{1,56})\s*[:：])\s*[:：]?\s*(?:\*\*)?\s*/u.exec(text);
+    if (!m) return 0;
+    const rawLabel = (m[1] || m[2] || m[3]).trim().replace(/\*\*$/u,'').trim();
+    const label = rawLabel.replace(/（(?:你自己|AI 角色|帶你來的人|其他成員|群主)）$/u,'').trim();
+    if (label === self && (rawLabel === label || rawLabel.endsWith('（你自己）'))) return m[0].length;
+    return people.has(label) || /^(?:使用者|玩家|群主|旁白|user|system|assistant)$/i.test(label) ? -1 : 0;
+  };
+  const words = [];
+  for (let part of content.split(/\n+/)) {
+    part = bare(part);
+    if (!part) continue;
+    const first = header(part);
+    if (first < 0) break;
+    if (first) part = part.slice(first).trim();
+    // Some providers put several people's lines in one paragraph.
+    let stop = false;
+    for (const split of part.matchAll(/(?:[。！？!?…」』”"]|\s)\s*/gu)) {
+      const at = split.index + split[0].length;
+      if (header(part.slice(at, at + 80)) < 0) {
+        part = part.slice(0, at);
+        stop = true;
+        break;
+      }
     }
-    if(line)words.push(line);
-    if(words.length===2)break;
+    part = bare(part);
+    if (part) words.push(part);
+    if (stop || words.length === 2) break;
   }
   return Array.from(words.join("\n")).slice(0,200).join("");
 }
@@ -43102,11 +43125,11 @@ async function ywGuestReply(A,c,E,d,L) {
     if (!current() || scope?.consent !== true || scope.enabled !== true) return skip();
     // 觸發這次回話的那一句：真人的文字，或別人帶來的角色說的話（自己帶來的角色說的不接）
     const lines = Array.isArray(scope.lines) ? scope.lines : [], trig = lines.find(x => x.id === E.messageId);
-    const origin = E.origin ?? E.messageId;
+    const origin = E.origin ?? E.messageId, initial = lines.find(x => x.id === origin);
     // A rewrite still belongs to the original invitation. It may have
     // been recalled, or another device may have answered before this read.
     if (scope.epoch !== E.epoch || !trig || !Number.isSafeInteger(origin) || origin < 1 || origin > trig.id ||
-        !lines.some(x => x.id === origin) || lines.some(x => x.id >= origin && x.bot && x.me)) return skip();
+        !initial || lines.some(x => x.id >= origin && x.bot && x.me)) return skip();
     // 角色之間互相接話有上限：最後一句真人的話之後已經連著 4 句是角色說的，就等真人（外殼 os/link-guests.js 的 BOT_RUN 也是 4）
     let run = 0; for (let i = lines.length - 1; i >= 0 && lines[i].bot; i--) run++;
     if (run >= 4) return skip();
@@ -43114,9 +43137,12 @@ async function ywGuestReply(A,c,E,d,L) {
     const context=globalThis.WarmthGuests?.roomContext?.(E.roomId,d.id,scope.epoch);
     // 新話來自另一位真人又沒點名角色時，保留原本的對象。僅在已核對同一位
     // 發言者、又被叫到或開了每句都回時，才將回應目標移至後來的真人訊息。
-    const humans=lines.filter(x=>!x.bot), writer=context?.authors[trig.id];
-    const last=humans.filter(x=>x.id>trig.id&&(context?.every || context?.addressed[x.id] ||
-      !trig.bot&&(x.me&&trig.me || writer!==undefined&&context.authors[x.id]===writer))).at(-1)||trig;
+    // 重寫時，另一位 AI 插話會更新草稿游標，卻不一定是在叫我。
+    // 保留原本點名的人，讓插話留在上下文；明確改叫我的話才轉向。
+    const target=trig.bot && context?.addressed[origin] && !context.addressed[trig.id] ? initial : trig;
+    const humans=lines.filter(x=>!x.bot), writer=context?.authors[target.id];
+    const last=humans.filter(x=>x.id>target.id&&(context?.every || context?.addressed[x.id] ||
+      !target.bot&&(x.me&&target.me || writer!==undefined&&context.authors[x.id]===writer))).at(-1)||target;
     const {mine,people,roles,others,speaker,speech,quote,style}=ywGuestScene(lines,scope,context,self);
     const ahead = lines.filter(x => x.id > last.id && x.bot && !x.me).at(-1);
     const ck = ywCrisisKind(humans.slice(-3).map(x => x.text).join("\n")), tone=ywGuestTone(d.data);

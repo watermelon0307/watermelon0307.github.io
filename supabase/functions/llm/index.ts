@@ -3065,21 +3065,44 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       (h ? "113 保護專線" : "安心專線 1925") + "，24 小時、免付費；中國大陸：" + (h ? "報警 110 或婦女維權熱線 12338" : "心理援助熱線 12356") +
       "；現在就有危險請打 110）。不要開玩笑、不要轉移話題、不要寫動作，也不要說「我永遠都在」這類做不到的承諾。\n";
   }
-  function awayClean(raw: unknown, name: string, people: Set<string>) {
-    const s = String(raw ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/^[\s\S]*?<\/think>/i, "").replace(/<think>[\s\S]*$/i, "").replace(/\[\[[^\]]*\]?\]?/g, "");
-    const bare = (x: string) => x.trim().replace(/^["「『]|["」』]$/g, "").trim();
+  function awayClean(raw: unknown, self: string, people: Set<string>) {
+    const content = String(raw ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/^[\s\S]*?<\/think>/i, "").replace(/<think>[\s\S]*$/i, "").replace(/\[\[[^\]]*\]?\]?/g, "");
+    // Only a genuine speaker header is special. Keep times, ordinary colons
+    // and book titles intact, including the closing quote at the end of a line.
+    const bare = (text: string) => {
+      const t = text.trim();
+      return t.length > 1 && ['「」','『』','“”','""'].includes(t[0]+t.at(-1)) ? t.slice(1,-1).trim() : t;
+    };
+    const header = (text: string) => {
+      const m = /^(?:\*\*)?(?:【([^】]{1,56})】|\[([^\]]{1,56})\]|([^：:]{1,56})\s*[:：])\s*[:：]?\s*(?:\*\*)?\s*/u.exec(text);
+      if (!m) return 0;
+      const rawLabel = (m[1] || m[2] || m[3]).trim().replace(/\*\*$/u,'').trim();
+      const label = rawLabel.replace(/（(?:你自己|AI 角色|帶你來的人|其他成員|群主)）$/u,'').trim();
+      if (label === self && (rawLabel === label || rawLabel.endsWith('（你自己）'))) return m[0].length;
+      return people.has(label) || /^(?:使用者|玩家|群主|旁白|user|system|assistant)$/i.test(label) ? -1 : 0;
+    };
     const words: string[] = [];
-    for (let part of s.split(/\n+/).map(bare).filter(Boolean)) {
-      const prefix = /^(?:【([^】]{1,48})】|\[([^\]]{1,48})\]|([^：:]{1,48})\s*[:：])\s*[:：]?\s*/u.exec(part);
-      if (prefix) {
-        const label = (prefix[1] || prefix[2] || prefix[3]).trim().replace(/（(?:你自己|AI 角色|帶你來的人|其他成員|群主)）$/u, "");
-        if (label === name) part = bare(part.slice(prefix[0].length));
-        else if (people.has(label) || /^(?:使用者|玩家|群主|旁白|user|system|assistant)$/i.test(label)) break;
+    for (let part of content.split(/\n+/)) {
+      part = bare(part);
+      if (!part) continue;
+      const first = header(part);
+      if (first < 0) break;
+      if (first) part = part.slice(first).trim();
+      // Some providers put several people's lines in one paragraph.
+      let stop = false;
+      for (const split of part.matchAll(/(?:[。！？!?…」』”"]|\s)\s*/gu)) {
+        const at = (split.index ?? 0) + split[0].length;
+        if (header(part.slice(at, at + 80)) < 0) {
+          part = part.slice(0, at);
+          stop = true;
+          break;
+        }
       }
+      part = bare(part);
       if (part) words.push(part);
-      if (words.length === 2) break;
+      if (stop || words.length === 2) break;
     }
-    return [...words.join("\n")].slice(0, 200).join("");
+    return Array.from(words.join("\n")).slice(0,200).join("");
   }
   async function linkAway(req: Request, who: { uid: string }) {
     const b = await req.json().catch(() => ({})) as Record<string, unknown>;
@@ -3103,9 +3126,12 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     if (req.signal.aborted) { await release(); return oaiErr(req, 499, "cancelled", "已取消請求", {}, { "x-should-retry": "false" }); }
     const self = String(c.name || "").slice(0, 24), mine = String(c.owner_name || "帶 TA 來的人").slice(0, 24);
     const lines: any[] = (Array.isArray(c.lines) ? c.lines : []).filter((x: any) => x && typeof x.id === "number");
-    const trig = lines.find((x) => x.id === trigger) || { id: trigger, who: "", text: "", bot: false };
-    const humans = lines.filter((x) => !x.bot), lastHuman = humans.at(-1);
-    const last = lastHuman && lastHuman.id > trigger ? lastHuman : trig;   // 觸發之後真人又說了話：回真人最新的那句
+    const trig = lines.find((x) => x.id === trigger);
+    if (!trig) { await release(); return json(req, 200, { skip: true }); }
+    const humans = lines.filter((x) => !x.bot);
+    // 代答的紀錄沒有完整作者身分，不用同名推斷關係。群內以點名為準。
+    const last = humans.filter(x => x.id > trigger && (c.kind === "direct" ||
+      (self && String(x.text || "").toLowerCase().includes(self.toLowerCase())))).at(-1) || trig;
     const ahead = lines.filter((x) => x.id > last.id && x.bot && !x.self).at(-1);
     const others = [...new Set((Array.isArray(c.guests) ? c.guests : []).map((n: unknown) => String(n || "").slice(0, 24)).filter((n: string) => n && n !== self))];
     const run = Number(c.run) || 0;

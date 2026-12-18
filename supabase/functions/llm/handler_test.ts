@@ -1526,7 +1526,13 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     assert.equal(calls.find((c) => c.fn === "warmth_refund")!.args.p_charge, "11111111:lk:aaaaaaaa:bbbbbbbb:41", "沒貼出去：退回這一句");
     assert.ok(calls.some((c) => c.fn === "warmth_link__away_release"));
   }
-  for (const [reply,body] of [["【阿澈】今晚 20:30 觀星。\n阿原：我也去。","今晚 20:30 觀星。"],["小雪：冒名發言",""]]) {
+  for (const [reply,body] of [
+    ["【阿澈】今晚 20:30 觀星。\n阿原：我也去。","今晚 20:30 觀星。"],
+    ["小雪：冒名發言",""],
+    ["**阿澈：**今晚 20:30 觀星。 **小雪：**我也去。","今晚 20:30 觀星。"],
+    ["我帶了「冬夜星圖」","我帶了「冬夜星圖」"],
+    ["**阿原**：不要代我發言",""]
+  ]) {
     const {call,calls}=setup({rpc:{
       warmth_link__away_claim:()=>claimed({lines:[{who:"阿原",bot:false,text:"幾點看星星？",id:41}]}),
       warmth_consume2:()=>({ok:true,src:"day",used:3,month:3,pack:0}),
@@ -1537,6 +1543,29 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     assert.equal(result.msg?.body||"",body);
     assert.equal(calls.filter(x=>x.fn==="warmth_link__away_post").length,Number(!!body));
     assert.equal(calls.filter(x=>x.fn==="warmth_refund").length,Number(!body));
+  }
+  for (const [extra,target] of [["我來遲了","阿原"],["阿澈，你帶星圖嗎？","小禾"]]) {
+    let turn="";
+    const {call}=setup({rpc:{
+      warmth_link__away_claim:()=>claimed({lines:[{who:"阿原",bot:false,text:"阿澈，幾點觀星？",id:41},
+        {who:"小禾",bot:false,text:extra,id:42}]}),
+      warmth_consume2:()=>({ok:true,src:"day",used:3,month:3,pack:0}),
+      warmth_link__away_post:a=>({msg:{id:44,kind:"bot",body:a.p_body}})
+    },upstream:r=>{
+      turn=r.messages.find((m:any)=>m.role==="user").content;
+      return Response.json({choices:[{message:{role:"assistant",content:"我會帶星圖。"}}]});
+    }});
+    const response=await call("POST","/link/away",away);
+    assert.equal(response.status,200);
+    assert.ok(turn.includes("回應"+target+"（其他成員）"),"旁人插話與新點名要分開處理");
+  }
+  {
+    const {call,calls}=setup({rpc:{
+      warmth_link__away_claim:()=>claimed({lines:[{who:"小禾",bot:false,text:"觸發訊息已不在授權範圍內",id:42}]}),
+      warmth_link__away_release:()=>({ok:true})
+    }});
+    assert.deepEqual(await (await call("POST","/link/away",away)).json(),{skip:true});
+    assert.deepEqual(calls.map(x=>x.fn),["warmth_link__away_claim","warmth_link__away_release"]);
   }
   console.log("聯機群代說通過，保留輪序、辨別角色與邀請人、完成即核對送出，冒名不送並退回額度");
 }
