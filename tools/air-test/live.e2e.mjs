@@ -1,6 +1,7 @@
 // Use a disposable local Supabase (Auth, REST, Realtime and Postgres) only.
 // WebRTC packets use Chromium's synthetic microphone. No production accounts.
 import assert from 'node:assert/strict';
+import {chooseRelay,assertRelay} from '../voice-route-test/check.mjs';
 import {join} from 'node:path';
 import {openPeer,running,sleep,account} from '../link-test/isolated.mjs';
 
@@ -254,17 +255,30 @@ try{
   assert.equal(await b.el('#notice').isVisible(),false);
   await recover(b,current);
   await script(a,b,current);
-  if (!process.env.TABLE_WEBKIT) {
-    await b.tap('listen');await b.tap('yes');await b.act('leave').waitFor();
-    await a.tap('speak');await a.tap('yes');
+  if (process.env.TEST_ROUTE==='off') {
+    for (const [who,act] of [[a,'speak'],[b,'listen']]) {
+      await who.tap(act);
+      await who.el('#body [data-voice-relay]').check();
+      await who.tap('yes');
+      await who.el('#notice').filter({hasText:'中繼目前無法使用'}).waitFor();
+      assert.equal((await stats(who)).capture,0);
+      assert.equal(await who.frame.evaluate(()=>window.peers.length),0);
+      assert.equal(await who.act('leave').count(),0);
+    }
+    console.log('Unconfigured broker blocked relay-only speaker and audience before capture or connection');
+  } else if (!process.env.TABLE_WEBKIT) {
+    await b.tap('listen');await chooseRelay(b.el('#body'));await b.tap('yes');await b.act('leave').waitFor();
+    await a.tap('speak');await chooseRelay(a.el('#body'));await a.tap('yes');
     await wait(async()=>(await stats(b)).in>0,'listen-only RTP');
     assert.equal((await stats(b)).capture,0);
     assert.equal((await stats(b)).out,0);
+    for(const u of [a,b])await assertRelay(u.el('#onmic'),'peers');
     await b.tap('hand');await b.tap('yes');
     await a.tap('roster');await a.tap('grant',b.me.id);
     await b.act('leave').waitFor({state:'detached'});
-    await b.tap('speak');await b.tap('yes');
+    await b.tap('speak');await chooseRelay(b.el('#body'));await b.tap('yes');
     await wait(async()=>(await stats(b)).in>0&&(await stats(a)).in>0,'duet RTP');
+    for(const u of [a,b])await assertRelay(u.el('#onmic'),'peers');
     await a.tap('roster');await a.tap('remove',b.me.id);
     await wait(async()=>(await stats(b)).active===0,'guest audio revoked');
     console.log('One-way RTP, no capture as listener, granted duet, revoked live microphone');

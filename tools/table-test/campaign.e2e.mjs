@@ -1,5 +1,6 @@
 // Isolated local Supabase and independent mobile browsers.
 import assert from 'node:assert/strict';
+import {chooseRelay,assertRelay} from '../voice-route-test/check.mjs';
 import {join} from 'node:path';
 import {openPeer,running,sleep,account} from '../link-test/isolated.mjs';
 async function open(a,width) {
@@ -71,6 +72,7 @@ async function voice(a) {
     };
   });
   await a.tap('voice');
+  await chooseRelay(a.el('#sheetBody'));
   await a.tap('enterVoice');
   await a.el('#sheetBody [data-act="mute"]').waitFor();
 }
@@ -189,6 +191,7 @@ try {
   if(process.env.TABLE_WEBKIT!=='1') {
     await voice(a);await voice(b);
     await eventually(async()=>await stats(a)&&await stats(b),'bidirectional live audio',24000);
+    for (const u of [a,b]) await assertRelay(u.el('#sheetBody'),'tablePeers');
     await b.el('#sheetBody [data-act="mute"]').tap();
     assert.equal(await b.tableFrame.evaluate(()=>window.tablePeers[0].getSenders()[0].track.enabled),false);
     await b.el('#sheetBody [data-act="leaveVoice"]').tap();

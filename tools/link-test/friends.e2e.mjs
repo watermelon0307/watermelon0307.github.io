@@ -1,5 +1,6 @@
 // Isolated local Supabase only. No simulated RPCs, auth tokens or Realtime events.
 import assert from 'node:assert/strict';
+import {chooseRelay,assertRelay} from '../voice-route-test/check.mjs';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {randomUUID} from 'node:crypto';
@@ -61,6 +62,12 @@ async function open(a,width) {
     window.WebSocket=class extends WebSocket {
       constructor(...args) { super(...args); sockets.add(this); this.addEventListener('close',()=>sockets.delete(this)); }
     };
+    if(window.RTCPeerConnection) {
+      window.friendPeers=[];
+      window.RTCPeerConnection=class extends RTCPeerConnection {
+        constructor(...args){super(...args);window.friendPeers.push(this);}
+      };
+    }
     window.disconnectFriends=()=>{for(const ws of sockets) ws.close();};
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get(){return {provider:'supabase',supabaseUrl:url,supabasePublishableKey:apikey,friendIceServers:turnKey ? [{urls:'turn:127.0.0.1:53778?transport=tcp',credential:turnKey,username:'test'}] : []}},set(){}});
     if (window===window.top) {
@@ -201,6 +208,7 @@ async function run(a,b) {
   }
   await plus(a);
   await a.chat.locator('[data-a=call-video]').click();
+  await chooseRelay(a.chat);
   await cmd(a,'發送通話邀請');
   await b.chat.locator('[data-a=call]').click();
   const answer=b.chat.locator('#lksheet').getByText('接聽',{exact:true});
@@ -208,11 +216,13 @@ async function run(a,b) {
     await sleep(500);
     if (!await answer.isVisible()) await b.chat.locator('[data-a=call]').click();
   }
+  await chooseRelay(b.chat);
   await answer.click();
   for(const u of [a,b]) {
     await u.chat.getByText('已接通',{exact:true}).waitFor();
     const video=u.chat.locator('#lksheet video').first();
     await video.evaluate(v=>v.play());
+    await assertRelay(video,'friendPeers');
     assert.ok(await video.evaluate(v=>v.srcObject.getVideoTracks().length===1 && v.srcObject.getAudioTracks().length===1));
   }
   await cmd(a,'掛斷');
