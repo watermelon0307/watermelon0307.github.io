@@ -51,7 +51,7 @@
     lib: '玩家上傳到角色庫的角色。大部分會自動上架；戀愛向、像未成年、二創的要你看過才上架。',
     forum: 'ANGEL TALK 玩家論壇的貼文與留言。被 3 位玩家檢舉的會先自動隱藏；有附圖、有連結的貼文要你看過才公開。',
     scr: '玩家上傳到劇本庫的 AI 互動劇本。每本都要你看過才上架；被 3 位玩家檢舉的會先自動下架。',
-    market: '應用市場玩家上傳的 App、主題、狀態欄、桌布、圖示包、聊天氣泡。每件都要你看過才上架；被 3 位玩家檢舉的會先自動下架。',
+    market: '應用市場玩家投稿的 App、主題、狀態欄、桌布、圖示包、聊天氣泡、跑團模組。每件都要你看過才上架；被 3 位玩家檢舉的會先自動下架。',
     notice: '發公告、活動、維護通知。使用者下次登入餘溫時會跳出來。',
     tools: '自己填數字算算看：會員方案划不划算、創作者商城分潤。只在這個畫面計算，不會讀也不會改站上的任何資料。AI 實際花了多少錢：後端還沒有記錄（見數據總覽的「今日 AI 成本」）。'
   };
@@ -207,6 +207,7 @@
   function show() {
     var t = S.tab, box = tabBox(); if (!box) return;
     box.onclick = null;
+    if (t !== 'market' && window.OpsMarket && window.OpsMarket.stop) window.OpsMarket.stop();
     if (t !== 'chat' && window.OpsMonitor) window.OpsMonitor.stop();   // 離開聊天監控：停止自動更新
     P.stop();
     if (t === 'home') drawHome();
@@ -565,7 +566,7 @@
     });
   }
 
-  function logout(e) { if (window.OpsMonitor) window.OpsMonitor.stop(true); P.reset(); drawer(false); TOKEN = ''; D.ping = null; D.at = 0; ['stats', 'visits', 'lib', 'paid'].forEach(function (k) { D[k] = src(); }); S.libn = 0; sessionStorage.removeItem('warmth.ops.token'); login(e); }
+  function logout(e) { if (window.OpsMarket && window.OpsMarket.stop) window.OpsMarket.stop(); if (window.OpsMonitor) window.OpsMonitor.stop(true); P.reset(); drawer(false); TOKEN = ''; D.ping = null; D.at = 0; ['stats', 'visits', 'lib', 'paid'].forEach(function (k) { D[k] = src(); }); S.libn = 0; sessionStorage.removeItem('warmth.ops.token'); login(e); }
   document.getElementById('op').addEventListener('click', function (e) {
     var b = e.target.closest('[data-o]'); if (!b) return;
     var a = b.getAttribute('data-o');

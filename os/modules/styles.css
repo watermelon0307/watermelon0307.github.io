@@ -1,0 +1,55 @@
+#table.editions {background:radial-gradient(90% 70% at 13% 0,#264752,transparent),linear-gradient(158deg,#142c39,#0a1923 76%)}
+#table.editions #head .sectionbar {display:flex;align-items:center;gap:4px;padding-block:1px 10px;overflow:auto;scrollbar-width:none}
+#table.editions .sectionbar button {border-color:transparent;background:none;font-size:14px;line-height:1.3;padding:8px 12px;min-height:39px;flex:none;color:var(--muted)}
+#table.editions .sectionbar button[aria-pressed=true] {color:#baf9ee;background:#b2f5e314;border-color:#b2f5e33b}
+#table.editions .sectionbar .tool {margin-left:auto;padding:0}
+#table.editions .sectionbar button:focus-visible {outline-offset:-2px}
+#table .front {display:grid;justify-items:start;align-content:center;gap:12px;overflow:hidden;position:relative;isolation:isolate;background:#122936;
+  border-radius:24px;min-height:clamp(232px,33vw,306px);padding:clamp(20px,3.8vw,44px);border:1px solid #eac3814f;box-shadow:0 14px 40px #02101536}
+#table .front::before {content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(90deg,#122936 0%,transparent 43%),linear-gradient(0deg,#08172033,transparent),url(library.svg) right center/auto 100% no-repeat}
+#table .front.small {min-height:182px}
+#table .front h2 {font-size:clamp(24px,3.7vw,35px);line-height:1.37;max-width:57%;color:#fff0cc;text-shadow:0 2px 12px #0b1822;text-wrap:balance}
+#table .front p {font-size:14px;max-width:min(53%,325px);text-wrap:pretty}
+#table .front button {margin-top:8px}
+#table .find {display:flex;align-items:center;gap:7px}
+#table .find input {flex:1}
+#table .find button {flex:none}
+#table .edition {gap:7px;align-content:start;display:flex;flex-direction:column;background:linear-gradient(145deg,#294952c2,#182f39be);border-color:#d2ebe139;box-shadow:0 7px 18px #03161e2b}
+#table .edition .foot {margin-top:auto;padding-top:9px}
+#table .edition .reading {font-size:14px}
+#table .numbers {font-size:13px;color:var(--mint);gap:12px}
+#table .state {color:var(--gold)}
+#table .state[data-approved=true] {color:var(--mint)}
+#table .byline {display:flex;gap:7px;color:var(--muted);font-size:13px;flex-wrap:wrap}
+#table .review {background:#f6bd7414;border-radius:10px;color:var(--gold);font-size:14px;padding:10px}
+#table .heart {color:#ffae9f}
+#table .ack {display:flex;align-items:flex-start;gap:10px;color:#ffe2b2;padding:11px 14px;background:#ffc26511;font-size:14px;border-radius:14px;cursor:pointer}
+#table .ack input {margin:2px 0;appearance:auto;width:20px;height:20px;min-height:0;accent-color:var(--mint);flex:none}
+#table dl {display:grid;grid-template-columns:minmax(64px,28%) 1fr;gap:9px 14px;border-top:1px solid var(--line);padding-top:14px;margin:0}
+#table dt {font-size:13px;color:var(--muted)}
+#table dd {margin:0;user-select:text}
+#table code {font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+#table pre {white-space:pre-wrap;background:#0517219d;color:var(--muted);max-height:26dvh;overflow:auto;padding:12px;font-size:13px;user-select:text}
+#table summary {cursor:pointer;color:var(--mint)}
+#table #sheetProgress {padding:12px 18px;color:var(--gold)}
+#table #sheet[aria-busy=true] button,#table[aria-busy=true] button {opacity:.66;pointer-events:none}
+#table.editions #notice {pointer-events:none;bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+@media(max-width:840px){
+  #table .front::before {background-image:linear-gradient(90deg,#122936 4%,#122936cc 32%,transparent 69%),url(library.svg);background-position:center,calc(100% + 40px) center;background-size:cover,auto 100%;background-repeat:no-repeat}
+  #table .front p,#table .front h2 {text-shadow:0 1px 6px #071319}
+}
+@media(max-width:550px){
+  #table .front {align-content:end;min-height:340px;gap:9px;padding-top:146px}
+  #table .front.small {padding-top:105px;min-height:204px}
+  #table .front::before {background-image:linear-gradient(0deg,#102536 0%,#102536f7 35%,#102536b3 53%,transparent 79%),url(library.svg);
+    background-position:center,66% 0;background-size:cover,auto clamp(200px,57vw,285px)}
+  #table .front h2,#table .front p {max-width:100%}
+  #table .front button {width:100%;margin-top:4px}
+  #table.editions .sectionbar button[data-act=tab] {flex:0 1 auto;min-height:42px;font-size:13px;padding-inline:clamp(5px,2.4vw,10px);text-wrap:balance}
+  #table .find button {font-size:13px;padding-inline:10px}
+  #table.editions #head button[data-act=publish] {font-size:13px;padding-inline:10px}
+}
+@media(prefers-reduced-motion:no-preference){
+  @media(hover:hover){#table .edition {transition:border-color .18s}#table .edition:hover {border-color:#94ddca99}}
+}
