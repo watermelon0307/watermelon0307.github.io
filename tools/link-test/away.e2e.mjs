@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /* 混合群聊：角色的主人不在時，由官方模型代 TA 說話（Playwright／Chromium＋真的 PostgreSQL＋同一份官方後端程式）
    用法：PGHOST=/var/run/postgresql node tools/link-test/away.e2e.mjs（要能用 psql 建資料庫；跑三、四分鐘；CHAT_SHOTS=資料夾 可以指定截圖位置）
-   做的事：建一個用完就刪的資料庫，放進 stub-auth.sql 和三份聯機遷移（含 20270113_warmth_link_away.sql）→ 小禾、阿原、小魚建群 →
+   做的事：建一個用完就刪的資料庫，放進 stub-auth.sql 和聯機遷移（含 20270113、20270115 的代答檢查）→ 小禾、阿原、小魚建群 →
    三個瀏覽器各自打開 os/Link.html；聯機函式的請求轉給這個資料庫；/functions/v1/llm 交給 supabase/functions/llm/index.ts 的同一份程式
    （它叫的 warmth_link__away_* 用 service role 在這個資料庫跑；扣點、退點記下來；上游模型是假的）→ 小禾帶「阿澈」、阿原帶「小雪」進群。
    檢查：帶角色進來時「我不在時也能聊」預設開、說明寫清楚；角色卡存到伺服器、成員拿不到人設；主人在的時候照舊由主人的裝置回、不代說也不扣點；
-   主人放到背景之後，叫到角色的人的 App 請官方模型代說（標題顯示「… 正在輸入…」、扣叫的人的額度），主人回來不會再回一次；
+   主人放到背景之後，叫到角色的人的 App 請官方模型代說（標題顯示「… 正在輸入…」、扣叫的人的額度，撤回點名會退額度），主人回來不會再回一次；
    代說的角色和主人在的角色可以互相接話，連著 4 句就停，第二次代說扣的是叫到 TA 的那個角色的主人；
    關掉開關就清掉伺服器上的角色卡、不再代說，打開又存回去；這個開關出現之前帶進來的角色當成關著。 */
 import { createServer } from 'node:http';
@@ -269,7 +269,8 @@ async function run() {
   /* ============ 準備：資料庫、三個人、一個群 ============ */
   console.log('\n準備');
   ok(psql(['-d', 'postgres', '-c', "create database " + DB + " encoding 'UTF8' lc_collate 'C' lc_ctype 'C' template template0"]).status === 0, '建立用完就刪的資料庫 ' + DB);
-  for (const f of [resolve(HERE, 'stub-auth.sql'), resolve(ROOT, 'supabase/migrations/20270104_warmth_link.sql'), resolve(ROOT, 'supabase/migrations/20270109_warmth_friends.sql'), resolve(ROOT, 'supabase/migrations/20270113_warmth_link_away.sql')]) {
+  for (const f of [resolve(HERE, 'stub-auth.sql'), resolve(ROOT, 'supabase/migrations/20270104_warmth_link.sql'), resolve(ROOT, 'supabase/migrations/20270109_warmth_friends.sql'), resolve(ROOT, 'supabase/migrations/20270113_warmth_link_away.sql'),
+    resolve(ROOT, 'supabase/migrations/20270115_warmth_link_away_guard.sql')]) {
     const r = psql(['-d', DB, '-f', f]); if (r.status !== 0) throw new Error('套用 ' + f + ' 失敗：' + r.stderr);
   }
   su(Object.values(UID).map((u) => "insert into auth.users(id, email) values ('" + u + "', '" + u.slice(-2) + "@away.example');").join(' '));
@@ -354,6 +355,28 @@ async function run() {
   ok(!!(await until(() => fc.evaluate((t) => [...document.querySelectorAll('#lk-msgs .lk-msg.bot')].some((n) => n.innerText.indexOf(t) >= 0), '阿澈代說第1句'), 6000)), '小魚的聊天室馬上看到代說的那句');
   ok(!!(await until(async () => !/阿澈 正在輸入/.test(await head(fc)), 4000)), '貼出來之後就不顯示「正在輸入」了', await head(fc));
   await C.p.screenshot({ path: join(SHOTS, '04-away-reply.png') });
+
+  // 讓模型停在生成中，再用同一位成員的權限撤回，核對實際送出的退款編號。
+  const recallBase = lastId(), callsBeforeRecall = OFF.calls.length, chargeIndex = CHARGE.length;
+  OFF.hold = new Promise(resolve => { release = resolve; });
+  try {
+    await say(fc, '阿澈，我想改一下剛才的問題。');
+    const started = await until(() => OFF.calls.length > callsBeforeRecall, 10000, 100);
+    const question = rows().find(m => m.id > recallBase && m.kind === 'text');
+    if (!started || !question) throw Error('未能在代答開始後撤回點名');
+    const recalled = await rpc(UID.c, 'recall', { p_id: question.id });
+    ok(recalled.body?.recalled === true, '小魚在官方模型生成途中撤回了自己的點名');
+  } finally {
+    OFF.hold = null;
+    release();
+  }
+  await until(() => CHARGE.slice(chargeIndex).some(x => x.fn === 'warmth_refund'), 10000, 100);
+  const ledger = CHARGE.slice(chargeIndex);
+  ok(ledger.length === 2 && ledger[0].fn === 'warmth_consume2' && ledger[0].user === UID.c &&
+     ledger[0].cost === 1 && ledger[1].fn === 'warmth_refund' && ledger[1].charge === ledger[0].charge,
+     '撤回後精確退回原來那筆代答額度');
+  ok(OFF.calls.length === callsBeforeRecall + 1 && botsAfter(recallBase).length === 0,
+     '已經交給模型的問題也不再貼出或重複生成');
 
   const back = lastId();
   await hide(A, false);
