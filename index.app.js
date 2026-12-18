@@ -61698,8 +61698,51 @@ ${ywBeforeRestore()}`)) return;
     }
   }), document.body.appendChild(el), await paint("");
 }
+// Portable comparison remains in this device. A remote connection never
+// attaches to the live one. Re-check this specific writer at commit time.
+function ywMergeAccess() {
+  const e=globalThis.YWVecMemApp,db=e?.db;
+  if (!db?.raw?.key || !globalThis.YWFiles) return null;
+  const epoch=Go(e),owner=ywSessionOwner(),file=ywFileEpoch;
+  const current=()=>owner===ywSessionOwner() && epoch===Go(e) && file===ywFileEpoch &&
+    !gF && !ywRestoreTransaction && ywBurstCurrent(e);
+  const now=()=>e.now().getTime();
+  return {key:db.raw.key,current,async open(bytes,rev) {
+    const {compare}=await import('./yw-cloud-merge.mjs');
+    if(!current())throw Object.assign(new Error('stale'),{code:'SAVE_STALE'});
+    let library;
+    const events=[];
+    const host={db,current,now,hash:s=>Lo.createHash("sha256").update(s).digest("hex"),
+      file(data) {
+        library??=globalThis.YWFiles.open({db,current,now,changed:row=>events.push(row)});
+        library.write(data);
+      },
+      changed(result) {
+        if(!current())return;
+        if(result.tasks)ywCalendarChanged(e);
+        for (const row of events)ywCorePost(e,'file.change',row.id+':'+row.rev);
+        if(result.tasks)e.bus.publish({type:'refresh',scope:'todos'});
+        if(result.files)e.bus.publish({type:'refresh',scope:'files:change'});
+      }
+    };
+    let copy;
+    try {
+      copy=new _y.Database(bytes);
+      copy.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON');
+      if(copy.exec('PRAGMA quick_check(1)')[0]?.values?.[0]?.[0]!=='ok')throw new Error('invalid db');
+      const remote={all(query) {
+        const result=copy.exec(query)[0];
+        return result?result.values.map(r=>Object.fromEntries(result.columns.map((k,i)=>[k,r[i]]))):[];
+      }};
+      return compare(host,remote,rev);
+    } catch(error) {
+      if(error?.code)throw error;
+      throw Object.assign(new Error('invalid save'),{code:'SAVE_CORRUPT'});
+    } finally { copy?.close(); }
+  }};
+}
 function uKA() {
-  window.__yuwenLocal = { backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
+  window.__yuwenLocal = { mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
     return ywLoadOk;
   }, backups: ywBackupList, backupNow: () => ywBackupNow("manual"), restoreBackup: ywBackupRestore, openBackups: ywBackupsUI };
 }
