@@ -68,10 +68,13 @@ async function serve(req,res,path,type){
 const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWorkers:'allow',serve});
 report.browser=browser.version();
 const errors=report.errors;
-const missing=new Set();
+const missing=new Set(),loadFailures=[];
 page.on('requestfailed',req=>{
   const u=new URL(req.url());
   if(offline && release===build && !drop && u.origin===base)missing.add(u.pathname);
+  if(u.origin===base&&req.resourceType()==='script'){
+    loadFailures.push([u.pathname,req.failure()?.errorText]);if(loadFailures.length>15)loadFailures.shift();
+  }
 });
 page.on('pageerror',e=>errors.push(e.message.slice(0,160)));
 const log=tag=>{report.requests[tag]={bytes:loaded};console.log(tag,loaded,'bytes');loaded=0;};
@@ -95,6 +98,9 @@ async function boot(expected) {
       app:!!window.YWVecMemApp,bundle:window.offlineBundle,body:document.body.innerText.slice(0,100)
     }));
     console.log(report.boot);
+    console.log('Startup diagnostics',JSON.stringify({
+      build:expected,interrupted:drop,scriptFailures:loadFailures,errors:errors.slice(-5),shell:await shell(expected)
+    }));
     throw e;
   }
   const ids=await page.evaluate(()=>[document.querySelector('meta[name="yw-build"]').content,window.offlineBundle]);

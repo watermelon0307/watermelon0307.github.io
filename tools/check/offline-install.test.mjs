@@ -89,7 +89,7 @@ const retained={
   'weather-bottle-outage':[bottle[0]],'weather-home-outage':[],
   angel:[angel],'angel-outage':[angel],'club-outage':[angel],'people-outage':[angel],
   stage:[stage],theater:[theater],avatar:[avatar],viewer:[viewer],'studio-both':[stage,avatar,viewer,theater],
-  'stage-outage':[theater],'wardrobe-outage':[stage],'stage-core-outage':[],'viewer-outage':[viewer],
+  'story-outage':[stage],'stage-outage':[theater],'wardrobe-outage':[stage],'stage-core-outage':[],'viewer-outage':[viewer],
   flow:[flow],runner:[runner],'flow-worker':[flow,runner,connect],'flow-outage':[flow],'runner-outage':[runner],
   widgets:[widgets],'widgets-office':[workspace,widgets],'widgets-outage':[widgets],'widgets-core-outage':[],
   sdk:[sdkEntries[0]],'sdk-lab':[sdkEntries[2]],'sdk-run':[sdkEntries[1]],'sdk-outage':[sdkEntries[2]],'sdk-core-outage':[],
@@ -118,7 +118,7 @@ const retained={
   'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
 };
 const outage={
-  'stage-outage':'os/stage/app.mjs','wardrobe-outage':'os/wardrobe.js','stage-core-outage':'yw-stage.js',
+  'story-outage':'os/stage/picture.mjs','stage-outage':'os/stage/app.mjs','wardrobe-outage':'os/wardrobe.js','stage-core-outage':'yw-stage.js',
   'viewer-outage':'os/avatar-stage.js?v=20261218a',
   'art-outage':'theme-studio/boards.mjs','skin-outage':'theme-studio/persistence.mjs',
   'css-outage':'theme-studio/studio.css','editor-outage':'theme-studio/art-editor.mjs',
@@ -388,14 +388,16 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===designer)),[...new Set([...designerFiles,...skinFiles,...artFiles])]);
     for(const file of [...artFiles,...designerFiles].filter(f=>f.startsWith('theme-studio/')))
       assert.ok(!WARM_LIST.includes(scope+file)&&!REOPEN.includes(scope+file),'Load on demand '+file);
-    for(const path of [...caseFiles,...knowledgeFiles,...islands,...islandView,...islandScore,...sdkAssets,...travelFiles,...cottageFiles,...quillFiles,...festivalFiles,...radioFiles,...playFiles,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs']) {
+    for(const path of [...caseFiles,...knowledgeFiles,...islands,...islandView,...islandScore,...sdkAssets,...travelFiles,...cottageFiles,...quillFiles,...festivalFiles,...radioFiles,...playFiles,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs','os/stage/story.mjs','os/stage/figures.mjs']) {
       assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'only after use '+path);
       assert.ok(listed.has(scope+path),path);
     }
     for(const entry of [stage,avatar,theater]) {
       const group=APP_REOPEN.find(b=>b[0]===entry);
       for (const path of [viewer,stage,avatar,theater,documents,'os/wardrobe.js','os/stage/app.mjs','os/stage/views.mjs',
-        'os/stage/stage.css','os/stage/strings.mjs','os/stage/media.mjs','os/stage/cast.mjs','os/stage/backdrop.mjs'])
+        'os/stage/stage.css','os/stage/strings.mjs','os/stage/media.mjs','os/stage/cast.mjs','os/stage/backdrop.mjs',
+        'os/album-store.js','os/stage/story.mjs','os/stage/story.css','os/stage/ambience.mjs','os/stage/picture.mjs',
+        'os/stage/direction.mjs','os/stage/routes.mjs','os/stage/sample.mjs','os/stage/figures.mjs'])
         assert.ok(group.includes(path),entry+' needs '+path);
       for (const engine of [...render2D,...render3D])assert.ok(!group.includes(engine),'no unused engines');
     }
