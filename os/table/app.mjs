@@ -21,6 +21,9 @@ const textError=e=>(lang().startsWith('zh') && /^LINK_TABLE_/.test(e?.code) && e
   PENDING:t('上一次操作尚未確認，請先重試。'),
   MIC:t('無法取得麥克風，請檢查裝置與權限。'),
   LINK_CALL_PROTECTED:t('帳號保護已限制即時通話。'),
+  LINK_ROUTE:t('中繼目前無法使用，請稍後再試。'),
+  LINK_ROUTE_DENIED:t('通話授權已失效，請重新加入。'),
+  LINK_RATE:t('操作太頻繁，請稍後再試。'),
   VOICE_UNAVAILABLE:t('此環境無法使用語音，請使用支援 WebRTC 的安全連線。'),
   AI_OFF:t('請先在餘溫設定可使用的 AI 模型。'),
   AI_GONE:t('角色資料已變動，請重新選角。'),
@@ -491,7 +494,7 @@ async function action(key,id,el) {
   if (key==='drop') return confirmAction(t('收回角色卡'),g.cards.find(p=>p.seat===n)?.name,()=>write('drop',{seat:n}));
   if (['start','pause','resume'].includes(key)) return write(key);
   if (key==='voice') return showVoice();
-  if (key==='enterVoice') return voice.enter();
+  if (key==='enterVoice') return voice.enter(true,$('#sheetBody [data-voice-relay]').checked);
   if (key==='audio') return voice.resumeAudio();
   if (key==='dice') return dialog('dice',t('自由擲骰'),views.diceForm());
   if (key==='check') return dialog('check',t('檢定'),views.checks(g));

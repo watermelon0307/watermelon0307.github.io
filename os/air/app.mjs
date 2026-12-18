@@ -253,7 +253,7 @@ function askForget() {
   yes(t('停止重試'),h`<p>${t('伺服器可能已完成操作。清除重試資料不會撤回已送出的內容。')}</p>`,
     ()=>{close();s.forget();});
 }
-async function enter(speaks,source){
+async function enter(speaks,source,only){
   if (!voice) {
     const {VoiceChannel}=await import('../shared/voice.mjs');
     voice=new VoiceChannel(s,$('#streams'),renderVoice,{
@@ -264,15 +264,16 @@ async function enter(speaks,source){
   require(s.show?.id===source.id&&source.scope===s.show.scope&&s.show.phase==='live'&&local(),'LINK_AIR_STALE');
   if (speaks)require(s.show.edition===source.edition,'LINK_AIR_STALE');
   close();
-  await voice.enter(speaks);
+  await voice.enter(speaks,only);
 }
 function askVoice(talk,show){
   const title=talk?t('加入發言'):t('只聽語音');
   yes(title,h`<p>${show.title} · ${show.name}</p>
     <p>${talk?t('確認後會請求麥克風，聲音會傳給已連線的群友。'):t('你只會接收聲音，不要求麥克風。最多八位聽眾。')}</p>
-    <p>${t('採用裝置直連，對方可能得知你的網路位址。請只和信任的群友連線。')}</p>
+    <p>${t('預設允許直連，對方可能得知你的網路位址。使用中繼時，服務商會看見你的網路位址。')}</p>
+    <label class="tick"><input type="checkbox" data-voice-relay autocomplete="off">${t('這次僅使用中繼，無法使用時不直連')}</label>
     <small>${t('目前未保證跨網路連線。切到背景或權限變動時會停止。')}</small>`,
-    ()=>enter(talk,show),talk?t('確認開麥'):t('確認收聽'));
+    ()=>enter(talk,show,$('#body [data-voice-relay]').checked),talk?t('確認開麥'):t('確認收聽'));
 }
 async function readySource(type,show) {
   const m=await import('./program.mjs');

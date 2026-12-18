@@ -41,6 +41,8 @@ export const message=e=>({
   LINK_AIR_MUTED:t('目前被禁言。'),LINK_AIR_STALE:t('主持台有更新，請核對後再操作。'),
   LINK_AIR_REUSE:t('操作編號已使用，請檢查紀錄。'),LINK_RATE:t('操作太頻繁，請稍後再試。'),
   MIC:t('無法取得麥克風，請檢查裝置與權限。'),
+  LINK_ROUTE:t('中繼目前無法使用，請稍後再試。'),
+  LINK_ROUTE_DENIED:t('通話授權已失效，請重新加入。'),
   VOICE_UNAVAILABLE:t('此環境無法使用語音，請使用支援 WebRTC 的安全連線。'),
   TOO_LONG:t('節目超過單一檔案容量，請保留在節目單。'),EVENT_EDITED:t('行事曆已經有修改過的版本，沒有覆蓋。'),
   name_conflict:t('已有同名檔案，請換個名稱。'),out_of_space:t('虛擬檔案空間不足。'),
@@ -148,12 +150,13 @@ export function speech(s,voice,protectedMode){
   return h`<div class="panel talk">
     <div class="line"><strong>${call?(call.pending?t('正在加入…'):call.speaks?(voice.muted?t('已靜音'):t('麥克風開啟中')):t('只聽，未開麥')):t('現場語音')}</strong>
       ${call&&button('leave',t('離開語音'),'flat danger')}</div>
+    ${call?.only&&h`<small>${t('僅使用中繼')}</small>`}
     ${call&&!call.pending&&h`
       ${!peers.length&&h`<small>${call.speaks?t('尚未連上其他人。'):t('尚無人開麥。')}</small>`}
       ${peers.map(p=>h`<div class="row connection">
       ${icon(p.receives?'mic':'headphones')}<b>${p.name}</b>
       <small>${p.noPath?t('找不到語音路徑，請切換網路後重新加入。'):p.failed?t('無法連線，請重新加入'):p.blocked?t('等待播放'):
-        p.pc.connectionState==='connected'||['completed','connected'].includes(p.pc.iceConnectionState)?t('已連線'):t('連線中…')}</small></div>`)}
+        p.pc.connectionState==='connected'||['completed','connected'].includes(p.pc.iceConnectionState)?(p.path==='relay'?t('已連線 · 中繼'):p.path==='direct'?t('已連線 · 直連'):t('已連線')):t('連線中…')}</small></div>`)}
       <div class="row">${peers.some(p=>p.blocked)&&button('audio',t('播放語音'))}
       ${call.speaks&&button('silence',voice.muted?t('取消靜音'):t('靜音'),'primary')}</div>`}
     <div class="row">

@@ -1,5 +1,12 @@
 // Traditional Chinese is the canonical key. Translations are loaded with air only.
 const rows=`
+這次僅使用中繼，無法使用時不直連|这次仅使用中继，无法使用时不直连|今回は中継のみを使用し、利用不可でも直接接続しない|이번에는 중계만 사용하고 연결할 수 없어도 직접 연결하지 않기|Use relay only this time. Never fall back to direct.
+預設允許直連，對方可能得知你的網路位址。使用中繼時，服務商會看見你的網路位址。|默认允许直连，对方可能得知你的网络地址。使用中继时，服务商会看见你的网络地址。|標準では直接接続が許可され、相手にネットワークアドレスが伝わる場合があります。中継時には中継業者に伝わります。|기본 설정에서는 직접 연결을 허용해 상대에게 네트워크 주소가 보일 수 있습니다. 중계를 쓰면 중계 서비스에 주소가 보입니다.|Direct connections are allowed by default and may reveal your network address to peers. When using a relay, the provider sees your address.
+中繼目前無法使用，請稍後再試。|中继目前无法使用，请稍后再试。|中継を利用できません。しばらくしてからお試しください。|현재 중계를 사용할 수 없습니다. 잠시 후 다시 시도하세요.|Relay unavailable. Try again later.
+通話授權已失效，請重新加入。|通话授权已失效，请重新加入。|通話の許可が切れました。参加し直してください。|통화 권한이 만료되었습니다. 다시 참여하세요.|Call permission expired. Please rejoin.
+已連線 · 中繼|已连线 · 中继|接続済み · 中継|연결됨 · 중계|Connected · Relay
+已連線 · 直連|已连线 · 直连|接続済み · 直接|연결됨 · 직접|Connected · Direct
+僅使用中繼|仅使用中继|中継のみ|중계만|Relay only
 公開展演|公开展演|公開公演|공개 공연|Public theatre
 關閉|关闭|閉じる|닫기|Close
 確認|确认|確認|확인|Confirm

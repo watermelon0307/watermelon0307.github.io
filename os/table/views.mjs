@@ -127,14 +127,17 @@ export function cardForm(cards,actors) {
 }
 
 export const voiceBody=voice=>{
-  if (!voice?.call) return h`<p>${t('只有本團成員能加入。瀏覽器將請求麥克風，並在成員間建立直接音訊連線，對方可能看到網路位址。')}</p>
+  if (!voice?.call) return h`<p>${t('只有本團成員能加入，瀏覽器將請求麥克風。')}</p>
+    <p>${t('預設允許直連，對方可能得知你的網路位址。使用中繼時，服務商會看見你的網路位址。')}</p>
+    <label class="tick"><input type="checkbox" data-voice-relay autocomplete="off">${t('這次僅使用中繼，無法使用時不直連')}</label>
     ${hint(t('離開、切到背景或成員異動會中斷語音，需要再次加入。聲音不會存進戰役。'))}
     ${btn('enterVoice',t('開啟麥克風並加入'),'primary')}`;
   const peers=[...voice.peers.values()];
   return h`<p>${voice.call.pending?t('正在加入…'):voice.muted?t('已靜音'):t('麥克風開啟中')}</p>
+    ${voice.call.only&&hint(t('僅使用中繼'))}
     ${!peers.length&&!voice.call.pending&&hint(t('目前只有你在語音房。'))}
     <ul class="stack">${peers.map(p=>h`<li class="line"><b>${p.name}</b>
-      <small>${p.noPath?t('找不到語音路徑，請切換網路後重新加入。'):p.failed?t('無法連線，請重新加入'):p.blocked?t('等待播放'):p.pc.connectionState==='connected'||p.pc.iceConnectionState==='connected'?t('已連線'):t('正在連線…')}</small></li>`)}</ul>
+      <small>${p.noPath?t('找不到語音路徑，請切換網路後重新加入。'):p.failed?t('無法連線，請重新加入'):p.blocked?t('等待播放'):p.pc.connectionState==='connected'||p.pc.iceConnectionState==='connected'?(p.path==='relay'?t('已連線 · 中繼'):p.path==='direct'?t('已連線 · 直連'):t('已連線')):t('正在連線…')}</small></li>`)}</ul>
     <div class="row">${peers.some(p=>p.blocked)&&btn('audio',t('播放語音'))}
       ${!voice.call.pending&&btn('mute',voice.muted?t('取消靜音'):t('靜音'))}
       ${btn('leaveVoice',t('離開語音'),'warn')}</div>`;

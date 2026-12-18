@@ -1,4 +1,5 @@
 import {uuid} from './uuid.mjs';
+import {reserve,peer as openPeer,selectedPath,localDescription} from './voice-route.mjs';
 const fault=code=>Object.assign(new Error(code),{code});
 
 // Signalling lives in a short server lease. Do not touch the microphone at
@@ -32,7 +33,7 @@ export class VoiceChannel {
     return !!call && call===this.call && this.session.enabled && this.session.alive &&
       this.adapter.room(call.speaks)===call.room;
   }
-  async enter(speaks=true) {
+  async enter(speaks=true,only=false) {
     const {session}=this;
     session.check();
     if (this.call) return;
@@ -40,7 +41,7 @@ export class VoiceChannel {
     if (!room || session.L.protectedMode()) throw fault('LINK_CALL_PROTECTED');
     if ((speaks&&!navigator.mediaDevices?.getUserMedia) || !globalThis.RTCPeerConnection || !globalThis.isSecureContext)
       throw fault('VOICE_UNAVAILABLE');
-    const call={room,speaks,id:uuid(),after:0,pending:true};
+    const call={room,speaks,id:uuid(),after:0,pending:true,only,controller:new AbortController()};
     this.call=call;
     this.muted=false;
     this.update();
@@ -57,6 +58,13 @@ export class VoiceChannel {
       };
       globalThis.addEventListener?.('storage',protectedNow);
       call.release=()=>globalThis.removeEventListener?.('storage',protectedNow);
+      if (only) {
+        const ready=await Promise.race([canceled,session.L.voiceRoute(null,call.controller.signal)]);
+        if (!this.valid(call)) return;
+        if (ready?.ready!==true) throw fault('LINK_ROUTE');
+        session.check();
+        if (session.L.protectedMode()) throw fault('LINK_CALL_PROTECTED');
+      }
       if (speaks) {
         const media=navigator.mediaDevices.getUserMedia({audio:true,video:false}).then(stream=>{
           if (!this.valid(call)) { stop(stream); return null; }
@@ -89,7 +97,23 @@ export class VoiceChannel {
     if (this.session.L.protectedMode()) throw fault('LINK_CALL_PROTECTED');
     const at=performance.now();
     const result=await this.session.call('voice',{...this.adapter.fields(call),p_session:call.id,p_action,p_after:call.after,...args});
-    if (p_action!=='signal' && result?.lease) {
+    if (p_action!=='signal') {
+      if (!this.valid(call)) return result;
+      call.joined=true;
+      if (result?.id!==call.id || !(result.lease>1) || !Array.isArray(result.peers) ||
+          (this.adapter.directional && result.speaks!==call.speaks)) throw fault('LINK_TABLE_VOICE');
+      // Only a new eligible connection needs a ticket. Reuse it inside
+      // this seat's lifetime, not across calls or changes of device.
+      const ids=new Set(result.peers.map(p=>p.id));
+      for (const p of this.peers.values()) if (!ids.has(p.id)) this.drop(p);
+      if (result.peers.some(p=>!this.peers.has(p.id)) && !(call.route?.until>Date.now())) {
+        const kind=this.adapter.directional?'air':'table';
+        const route=await reserve(this.session.L,kind,call.room,call.id,call.only,call.controller.signal);
+        if (!this.valid(call)) return result;
+        this.session.check();
+        if (this.session.L.protectedMode()) throw fault('LINK_CALL_PROTECTED');
+        call.route=route;
+      }
       result.lease-=Math.ceil((performance.now()-at)/1000);
       if (result.lease<=1) throw fault('LINK_TABLE_VOICE');
     }
@@ -106,13 +130,15 @@ export class VoiceChannel {
     this.call=null;
     call.cancel?.();
     call.release?.();
+    call.controller.abort();
+    call.route=null;
     clearTimeout(call.deadline);
     clearTimeout(call.timer);
     if (this.stream) {
       stop(this.stream);
       this.stream=null;
     }
-    if (!call.pending) this.disconnect(call);
+    if (call.joined) this.disconnect(call);
     for (const p of this.peers.values()) this.drop(p);
     this.muted=false;
     this.update(error);
@@ -175,7 +201,7 @@ export class VoiceChannel {
     if (this.peers.get(peer.id)!==peer) return;
     clearTimeout(peer.timer);
     peer.failed=true;
-    peer.noPath=error?.code==='NO_PATH';
+    peer.noPath=['NO_PATH','LINK_ROUTE'].includes(error?.code);
     peer.pc.close();
     peer.audio.srcObject=null;
     this.update();
@@ -192,7 +218,7 @@ export class VoiceChannel {
     return this.valid(call) && this.peers.get(p.id)===p && !p.failed;
   }
   add(call,other) {
-    const pc=new RTCPeerConnection({iceServers:window.top.YOWEN_AUTH_CONFIG?.friendIceServers||[]});
+    const pc=openPeer(call.route,call.only);
     const audio=document.createElement('audio');
     audio.autoplay=true;
     audio.setAttribute('playsinline','');
@@ -217,7 +243,14 @@ export class VoiceChannel {
     pc.onconnectionstatechange=pc.oniceconnectionstatechange=()=>{
       if (!this.active(call,p)) return;
       if (pc.connectionState==='failed' || pc.iceConnectionState==='failed') this.fail(p);
-      else this.update();
+      else {
+        this.update();
+        if (pc.connectionState==='connected'||['completed','connected'].includes(pc.iceConnectionState)) {
+          selectedPath(pc).then(path=>{
+            if (this.active(call,p) && path && path!==p.path) { p.path=path; this.update(); }
+          });
+        }
+      }
     };
     if (!this.adapter.directional) pc.addTrack(this.stream.getAudioTracks()[0],this.stream);
     else if (p.offer) {
@@ -233,8 +266,7 @@ export class VoiceChannel {
     await pc.setLocalDescription(local);
     await gather(pc);
     if (!this.active(call,p)) return;
-    const {type,sdp}=pc.localDescription;
-    if (!/^a=candidate:/m.test(sdp)) throw fault('NO_PATH');
+    const {type,sdp}=localDescription(pc,call.only);
     await this.signal(call,'signal',{p_to:p.id,p_body:{type,sdp}});
   }
   async receive(call,p,body) {

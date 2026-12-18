@@ -29,6 +29,8 @@
 #air select{appearance:auto}
 #air textarea{resize:vertical;min-height:80px}
 #air label{display:grid;gap:6px;color:var(--dim);font-size:14px}
+#air label.tick{display:flex;align-items:center;min-height:44px;gap:10px;line-height:1.5;color:var(--fg)}
+#air .tick input{appearance:auto;width:20px;height:20px;min-height:0;flex:none;accent-color:var(--blue)}
 #air label :is(input,textarea,select){color:var(--fg)}
 #air button.primary{background:var(--accent);color:var(--contrast);border-color:transparent}
 #air button.flat{background:transparent;border-color:transparent;color:var(--blue);padding-inline:6px}
