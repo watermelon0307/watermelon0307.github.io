@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>小小田園 PIXEL FARM</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Farm" data-fit="flex"></script>
+<link rel="stylesheet" href="farm.css">
+</head>
+<body data-screen="title">
+<div id="farm" data-wos-root>
+  <div id="farm-stage" aria-label="農場畫面"></div>
+  <div id="ftitle"></div>
+  <div id="ftoast" aria-live="polite"></div>
+</div>
+<!-- Phaser 3.90（MIT，vendor/phaser/LICENSE.md）：圖塊地圖、鏡頭、精靈；像素清晰由整數倍率＋最近鄰縮放負責 -->
+<script src="../vendor/phaser/phaser.min.js"></script>
+<script src="farm-data.js"></script>
+<script src="farm-sim.js"></script>
+<script src="farm-art.js"></script>
+<script src="farm-sfx.js"></script>
+<script src="farm-store.js"></script>
+<script src="farm-game.js"></script>
+<script src="farm-ai.js"></script>
+<script src="farm-ui.js"></script>
+</body>
+</html>
