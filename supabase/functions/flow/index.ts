@@ -1,11 +1,10 @@
 import { makeUserOf } from '../_shared/user.ts'
 import { originOk, siteList } from '../_shared/origins.ts'
-import { validateCloud, executeCloud } from '../../../os/flow/cloud.mjs'
+import { validateCloud, executeCloud, deviceResult } from '../../../os/flow/cloud.mjs'
 
 type Env = (name: string) => string
 const uuid = (v: unknown) => typeof v === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v)
 export function handler(get: Env, fx: typeof fetch = fetch) {
-  const user = makeUserOf(get, fx)
   const rpc = async (uid: string | null, action: string, body: unknown) => {
     const key = get('SUPABASE_SERVICE_ROLE_KEY')
     if (!key) throw Error()
@@ -73,7 +72,9 @@ export function handler(get: Env, fx: typeof fetch = fetch) {
         const saved = await rpc(null, 'finish', { id: job.id, lease: job.lease, status, result })
         return reply(saved ? 200 : 409, { saved: !!saved })
       }
-      const who = await user(req)
+      // A device may have been retired since the previous action. Check
+      // the session again before returning a paused job or accepting data.
+      const who = await makeUserOf(get, fx)(req)
       if (!who) return reply(401, { error: '請先登入餘溫' })
       let data
       if (action === 'submit') {
@@ -83,9 +84,28 @@ export function handler(get: Env, fx: typeof fetch = fetch) {
           return reply(400, { error: '工作流、參數或排程不符合雲端限制' })
         }
       } else if (['list', 'stop'].includes(action)) data = {}
-      else if (['result', 'erase', 'cancel', 'pause', 'resume'].includes(action) && uuid(body.id))
-        data = { id: body.id }
-      else return reply(400, { error: '操作無效' })
+      else if (['result', 'journal'].includes(action) && uuid(body.id)) data = { id: body.id }
+      else if (['erase', 'cancel', 'pause', 'resume', 'review', 'take'].includes(action) && uuid(body.id)) {
+        if (body.revision !== undefined || ['take', 'review'].includes(action)) {
+          if (!Number.isSafeInteger(body.revision) || body.revision <= 0)
+            return reply(400, { error: '請重新整理後再核對版本' })
+        }
+        data = { id: body.id, revision: body.revision }
+        if (action === 'take') {
+          if (!uuid(body.receipt) || body.confirm !== true)
+            return reply(400, { error: '請核對並確認在這台裝置接手' })
+          data = { ...data, receipt: body.receipt }
+        }
+      } else if (action === 'deviceFinish' && uuid(body.id) && uuid(body.receipt) && uuid(body.lease)) {
+        const proof = { id: body.id, receipt: body.receipt, lease: body.lease }
+        const job = await rpc(who.uid, 'deviceCheck', proof)
+        if (!job) return reply(409, { error: '接手已失效，請核對執行收據' })
+        try {
+          data = { ...proof, result: deviceResult(job, body.result) }
+        } catch {
+          return reply(400, { error: '結果不符合已發布的版本，未寫入雲端' })
+        }
+      } else return reply(400, { error: '操作無效' })
       const result = await rpc(who.uid, action, data)
       if (!result) return reply(409, { error: '操作未完成，請重新整理任務狀態' })
       if (result.error && action === 'submit')

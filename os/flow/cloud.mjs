@@ -7,6 +7,16 @@ const allowed = new Set(
     ' ',
   ),
 )
+function withoutCredentials(value) {
+  safeData(value)
+  check(
+    !/(?:\b(?:sk-|gh[pousr]_|sb_secret_|github_pat_|eyJ)[a-zA-Z0-9._-]{12,}|-----BEGIN .*PRIVATE KEY)/.test(
+      JSON.stringify(value),
+    ),
+    '請移除憑證',
+  )
+}
+
 export function validateCloud(b) {
   check(b && typeof b === 'object' && !Array.isArray(b) && size(b) < 24000, '雲端任務須小於 24,000 字元')
   check(
@@ -30,13 +40,7 @@ export function validateCloud(b) {
     !g?.character && g?.nodes?.length <= 24 && g.edges?.length <= 40,
     '雲端僅處理無角色、最多 24 個節點及 40 條連線的流程',
   )
-  safeData(b)
-  check(
-    !/(?:\b(?:sk-|gh[pousr]_|sb_secret_|github_pat_|eyJ)[a-zA-Z0-9._-]{12,}|-----BEGIN .*PRIVATE KEY)/.test(
-      JSON.stringify(b),
-    ),
-    '請移除憑證',
-  )
+  withoutCredentials(b)
   for (const n of g.nodes)
     check(
       allowed.has(n.type) && !n.breakpoint,
@@ -52,6 +56,40 @@ export function validateCloud(b) {
     times: b.times,
     graph: g,
   }
+}
+
+// Results from another device are user data, not privileged facts. Bind
+// the returned envelope to the original graph. The database writes the
+// source, operation reference and finished time itself. Outputs are only
+// shown as escaped text and never interpreted as calls or permissions.
+export function deviceResult(job, value) {
+  const { graph } = validateCloud(job)
+  const invalid = '接手結果與工作流不符，請重新核對'
+  check(value && typeof value === 'object' && size(value) < 15000, invalid)
+  withoutCredentials(value)
+  check(
+    Object.keys(value).sort().join() === 'finished,outputs,steps' &&
+      typeof value.finished === 'string' &&
+      Number.isFinite(Date.parse(value.finished)) &&
+      Array.isArray(value.steps) &&
+      Array.isArray(value.outputs) &&
+      value.steps.length === graph.nodes.length,
+    invalid,
+  )
+  let outputs = 0
+  const steps = value.steps.map((step, index) => {
+    const node = graph.nodes[index]
+    check(step && node.id === step.id && Object.keys(step).every((k) => ['id', 'state', 'ms'].includes(k)), invalid)
+    if (step.state === 'Skipped') {
+      check(node.type !== 'trigger' && step.ms == null, invalid)
+      return { id: node.id, state: step.state }
+    }
+    check(step.state === 'Completed' && Number.isSafeInteger(step.ms) && step.ms >= 0 && step.ms <= 90000, invalid)
+    if (node.type === 'output') outputs++
+    return { id: node.id, state: step.state, ms: step.ms }
+  })
+  check(value.outputs.length === outputs, invalid)
+  return { steps, outputs: value.outputs }
 }
 
 export async function executeCloud(payload, probe = false) {
