@@ -84,7 +84,13 @@ export async function verify(page,build,data,restart){
   await t.locator('[data-key=role]').selectOption({index:1});
   await t.locator('[data-key=feeling]').selectOption('think');
   await t.locator('[data-key=text]').fill('下一站，就是我們的目的地。');
-  await t.locator('[data-op=run]').click();await t.locator('[data-op=save]').click();
+  // Verify that the editor applied the last input before entering the
+  // player. Do not mistake a skipped tab click for a missing renderer.
+  assert.equal(await t.locator('[data-key=feeling]').inputValue(),'think');
+  await t.locator('[data-op=run]').click();
+  await t.locator('[data-op=run].active').waitFor();
+  await t.locator('[data-op=save]').click();
+  await t.locator('#status').filter({hasText:'已儲存'}).waitFor();
   await t.locator('[data-op=begin]').click();
   const rendered=async fr=>{
     if (!data.gl)return;

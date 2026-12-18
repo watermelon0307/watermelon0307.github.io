@@ -91,6 +91,19 @@ await withAngel(async page=>{
         return [win.YWAvatarStage.state.state,win.document.querySelectorAll('canvas').length];
       });
       assert.deepEqual(rendered,['ready',1]);
+      // A stage cue must be applied *before* the first ready notification.
+      // Reopening a normal preview must reset it without retaining the cue.
+      const ready=await frame.evaluate(async()=>{
+        const a=document.querySelector('dialog iframe').contentWindow.YWAvatarStage;
+        const {id,cfg}=a.state, events=[],original=a.onstate;
+        a.onstate=e=>{if(e.state==='ready')events.push(a.state.emotion);};
+        try {
+          await a.open(id,cfg,{initialEmotion:'think',charId:'vega'});
+          await a.open(id,cfg,{charId:'vega'});
+          return events;
+        } finally {a.onstate=original;}
+      });
+      assert.deepEqual(ready,['think','neutral']);
       await submit();
       await f.locator('dialog').waitFor({state:'hidden'});
       assert.equal(await frame.evaluate(()=>YWAvatars.binding('vega').scale),1.5);

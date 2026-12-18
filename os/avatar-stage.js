@@ -611,6 +611,11 @@
       return (meta.kind === 'vrm' ? mountVRM(dat, gen) : mountLive2D(dat, gen)).then(function (r2) {
         if (gen !== S.gen || !r2) { if (r2) r2.destroy(); return false; }
         S.r = r2; S.t0 = performance.now(); S.nextBlink = 0;
+        // A stage cue may have a specific first expression. Consumers of the
+        // ready event must see it immediately, including during an offline restore.
+        if (typeof opts.initialEmotion === 'string' && Object.hasOwn(EMO_FOLD,opts.initialEmotion)) {
+          setEmo(opts.initialEmotion);
+        }
         report('ready', { expressions: r2.expressions || [], name: meta.name, info: r2.info || null });
         loop();
         return true;

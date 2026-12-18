@@ -49,7 +49,7 @@
 | 儲存寫入 | `localStorage setItem warmth.studio.open` | [os/Me.dc.html#L287](../os/Me.dc.html#L287)、[os/settings-hub.js#L75](../os/settings-hub.js#L75) |
 | 儲存寫入 | `sessionStorage setItem an:compose` | [os/files.mjs#L284](../os/files.mjs#L284)、[os/hop.js#L849](../os/hop.js#L849) |
 | 儲存寫入 | `sessionStorage setItem warmth.alts.open` | [os/alts-moments.js#L176](../os/alts-moments.js#L176)、[os/alts-world.js#L21](../os/alts-world.js#L21) |
-| 儲存寫入 | `sessionStorage setItem warmth.avatar.char` | [os/char-plus.js#L97](../os/char-plus.js#L97)、[os/stage/app.mjs#L454](../os/stage/app.mjs#L454) |
+| 儲存寫入 | `sessionStorage setItem warmth.avatar.char` | [os/char-plus.js#L97](../os/char-plus.js#L97)、[os/stage/app.mjs#L463](../os/stage/app.mjs#L463) |
 | 儲存寫入 | `sessionStorage setItem warmth.life.tab` | [os/chat-real.js#L138](../os/chat-real.js#L138)、[os/memory-eyes.js#L381](../os/memory-eyes.js#L381) |
 | 儲存寫入 | `sessionStorage setItem warmth.notes.open` | [os/phone-agent.js#L364](../os/phone-agent.js#L364)、[os/workspace.js#L335](../os/workspace.js#L335) |
 | 儲存寫入 | `sessionStorage setItem warmth.schedule.char` | [os/Home.dc.html#L2250](../os/Home.dc.html#L2250)、[os/char-plus.js#L114](../os/char-plus.js#L114) |

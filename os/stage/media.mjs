@@ -74,10 +74,11 @@ export function media(W,active,report) {
         try {
           model=frame.contentWindow.YWAvatarStage;
           // Both the saved outfit and the call background stay untouched.
-          const ok=await model.open(entry.cfg.model,{...entry.cfg,bg:'none',follow:false},{charId:assignment.cid});
+          const ok=await model.open(entry.cfg.model,{...entry.cfg,bg:'none',follow:false},{charId:assignment.cid,initialEmotion:cue.feeling});
           if(!live())return;
           if (!ok)throw Error('load');
-          model.emotion(cue.feeling,{hold:0});
+          // Reopening an older cached viewer is safe during a rolling upgrade.
+          if (model.state?.emotion!==cue.feeling) model.emotion(cue.feeling,{hold:0});
           rendered=true;
         } catch {
           if(live()) {clear();icon(fallback);report('lookMissing');}

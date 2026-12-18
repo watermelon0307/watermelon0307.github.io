@@ -53,6 +53,14 @@ function controls(busy) {
   desk.setAttribute('aria-busy',String(busy));
   desk.inert=busy;
   $('#nav').inert=busy;
+  // Inert alone does not cover delayed native picker/input events on all
+  // browsers. Mark fields unavailable while waiting for the cast or a save.
+  for(const el of document.querySelectorAll('#desk :is(input,textarea,select,button),#nav button')) {
+    if(busy&&!el.disabled){el.dataset.stageBusy='';el.disabled=true;}
+    if(!busy&&el.hasAttribute('data-stage-busy')){
+      el.disabled=false;delete el.dataset.stageBusy;
+    }
+  }
   $('#studio').classList.toggle('busy',busy);
   for (const ele of sheet.querySelectorAll('button:not([data-op="cancel"]),textarea'))ele.disabled=busy;
 }
@@ -99,6 +107,7 @@ function paint({top=false,focus=''}={}) {
   if(s.mode==='edit')set(desk,v.editor(s));
   if(s.mode==='show')perform();
   desk.scrollTop=top?0:y;
+  if(s.busy)controls(true);
   if (focus)requestAnimationFrame(()=>{
     const el=$(focus);
     if (!live()||!el)return;
@@ -559,7 +568,10 @@ $('#source').onchange=e=>{
 };
 desk.addEventListener('submit',e=>{
   e.preventDefault();
-  if(e.target.id==='search')run(()=>library(0,new FormData(e.target).get('q').trim()));
+  if(e.target.id==='search'){
+    const q=new FormData(e.target).get('q').trim();
+    run(()=>library(0,q));
+  }
 });
 desk.addEventListener('input',e=>{
   if(e.target.matches('input,textarea'))type(e.target);

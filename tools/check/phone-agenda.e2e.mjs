@@ -24,6 +24,9 @@ await withAngel(async page=>{
     const plan=await rows();
     sim.now+=36e5;
     lifeStep(app,'reader',sim.now);
+    // sql.js reopens the connection on export, resetting total_changes().
+    // Finish the previous write first. Check both counters within one connection.
+    await window.__yuwenLocal.flush();
     const changes=db.get('SELECT total_changes() n').n;
     const arrival=await rows();
     const delta=db.get('SELECT total_changes() n').n-changes;

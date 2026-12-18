@@ -85,7 +85,12 @@ await withAngel(async (page,base)=>{
   await receipt.waitFor();
   assert.doesNotMatch(await receipt.innerText(),/reader|painter|PRIVATE_|一起看書|讀書會/);
   await receipt.click();
-  await page.frameLocator('iframe[src*="Universe.html"]').last().locator('article').first().waitFor();
+  // Reopening a window already in the stack calls popTo, then history.go.
+  // An article in the covered frame can be visible before either has finished.
+  // Starting a full navigation in the middle cancels one of the two requests.
+  await page.waitForFunction(()=>document.querySelector('.wos-win.top.ready[data-page="Universe"]') &&
+    !document.querySelector('.wos-moving,.wos-slash') && history.state?.wos===WarmthOS.depth);
+  await page.frameLocator('.wos-win.top.ready iframe[src*="Universe.html"]').locator('article').first().waitFor();
   const db=await page.evaluate(async()=>{
     await __yuwenLocal.flush();
     const db=YWVecMemApp.db;
