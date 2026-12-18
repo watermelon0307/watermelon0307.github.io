@@ -280,6 +280,7 @@ async function checkChat(expected) {
     const chat=await openOfflineChat();
     if(startup && expected===build){
       report.startup=await startup.verify(chat,startupFiles,auditCache);
+      pass('立即離線後朗讀程式可用，未變更時無需再下載');
       pass('離線開啟角色資料卡程式，逐檔核對啟動資源，未沿用已變更的檔案');
     }
     if(chatApps){
@@ -599,6 +600,18 @@ try {
       assert.equal((await shell(build)).files,0);
     }
     pass(label);
+  }
+  if(report.startupBefore?.replacePlayback && (chatApps || roleApps)){
+    drop='yw-voice-out.js';
+    const state=await update();
+    report.playbackInterrupted={state,previous:await shell(old)};
+    assert.equal(state,'redundant','不可啟用缺少語音播放程式的版本');
+    assert.deepEqual(report.playbackInterrupted.previous,report.original);
+    assert.equal((await shell(build)).files,0);
+    await checkChat(old);
+    assert.equal(await page.evaluate(()=>!!window.YWVoiceOut),true);
+    await page.goto(base+'/check.html');
+    pass('新版朗讀程式 503 時保留舊版，斷網可讀對話且播放程式仍在');
   }
   if(chatApps){
     report.chatInterrupted={};

@@ -159,6 +159,14 @@ const db = (p, sql, ...args) => p.evaluate(([sql, args]) => YWVecMemApp.db.all(s
 const run = (p, sql, ...args) => p.evaluate(([sql, args]) => YWVecMemApp.db.run(sql, ...args), [sql, args]);
 // 版面：沒有左右捲動、看得見的按鈕至少 44px（::after 擴大的範圍也算）、介面上沒有「他／她」
 async function layout(f, label, scope) {
+  // 搜尋或切換歌單時，結果有時早於按壓縮放回彈（320ms）送到。
+  // 只等按鈕上有限的縮放動畫，保留原本的實測範圍和尺寸門檻。
+  await f.waitForFunction((scope) => {
+    const root = document.querySelector(scope) || document.body;
+    return [...root.querySelectorAll('button')].every(b => !b.getAnimations().some(a =>
+      a.playState === 'running' && a.effect?.getComputedTiming().endTime <= 1000 &&
+      a.effect.getKeyframes().some(k => k.scale != null || k.transform != null)));
+  }, scope, { timeout: 3000 });
   const g = await f.evaluate((scope) => {
     const de = document.documentElement, small = [], root = document.querySelector(scope) || document.body;
     for (const b of root.querySelectorAll('button')) {
