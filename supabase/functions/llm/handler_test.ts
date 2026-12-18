@@ -1450,6 +1450,13 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
             { who: "小雪", bot: true, self: false, owner: false, text: "抱抱你", id: 42 }], ...over });
   const away = { room: ROOM, owner: OWNER, trigger: 41 };
   {
+    const { call } = setup({});
+    const status = await call("GET", "/");
+    assert.equal(status.status, 200);
+    const health: any = await status.json();
+    assert.ok(health.ok && health.v >= 13, "公開版本可識別已更新的群聊代答");
+  }
+  {
     const { call, calls } = setup();
     assert.equal((await call("POST", "/link/away", { ...away, room: "x" })).status, 400);
     assert.equal((await call("POST", "/link/away", { ...away, trigger: 0 })).status, 400);
