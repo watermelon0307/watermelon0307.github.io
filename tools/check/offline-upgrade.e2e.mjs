@@ -169,6 +169,7 @@ const stage=process.env.OFFLINE_STAGE==='1'?await import('./offline-stage.mjs'):
 const developer=process.env.OFFLINE_SDK==='1'?await import('./offline-developer.mjs'):null;
 const quill=process.env.OFFLINE_QUILL==='1'?await import('./offline-quill.mjs'):null;
 const festival=process.env.OFFLINE_FESTIVAL==='1'?await import('./offline-festival.mjs'):null;
+const isles=process.env.OFFLINE_ISLES==='1'?await import('./offline-isles.mjs'):null;
 const voyage=process.env.OFFLINE_VOYAGE==='1'?await import('./offline-voyage.mjs'):null;
 const play=process.env.OFFLINE_PLAY==='1'?await import('./offline-play.mjs'):null;
 const table=process.env.OFFLINE_TABLE==='1'?await import('./offline-table.mjs'):null;
@@ -282,6 +283,10 @@ async function checkChat(expected) {
     if(festival&&expected===build){
       report.festival=await festival.verify(page,build,()=>boot(build));
       pass('展演離線重開劇本送審預覽，不含私人設定，不會投稿或保留觀眾資料');
+    }
+    if(isles&&expected===build){
+      report.isles=await isles.verify(page,build,()=>boot(build));
+      pass('群島保留化身和點燈進度，離線重開後可繼續旅程');
     }
     if(voyage&&expected===build){
       report.voyage=await voyage.verify(page,build,()=>boot(build));
@@ -590,6 +595,7 @@ try {
   if (widgets) report.originalWidgets=await widgets.prepare(page,old);
   if (artworks) report.originalTheme=await artworks.prepare(page,old);
   if (stage) report.originalActor=await stage.prepare(page,old);
+  if (isles) await isles.prepare(page,old);
   if (voyage) await voyage.prepare(page,old);
   // Check TABLE's cold cache before visiting PLAY, which legitimately
   // fetches their shared clock and refresh queue (os/shared/live.mjs).
@@ -665,6 +671,19 @@ try {
     finally {offline=false;await context.setOffline(false);}
     await page.goto(base+'/check.html');
     pass('展演程式更新中斷時，仍可離線核對上一版劇本');
+  }
+  if(isles){
+    drop='os/isles/chart.mjs';
+    const state=await update();
+    assert.equal(state,'redundant','群島地圖缺件，保留前一版');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await isles.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass('群島地圖更新中斷時，仍可離線開啟上一版單人地圖');
   }
   if(voyage){
     drop='os/voyage/views.mjs';
