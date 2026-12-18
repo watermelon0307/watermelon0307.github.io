@@ -1086,3 +1086,12 @@ button.favorite[aria-pressed='true'] {
 #briefCheck { padding:9px 0; color:#2957a3 }
 #modal .briefText { max-height:36dvh; white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto; font:inherit; line-height:1.75; color:var(--ink); padding:14px; background:#f3f8fe; border-radius:12px; unicode-bidi:plaintext }
 #briefOutput .taskBar { margin-top:16px }
+
+#team .teamRole { margin:14px 0; border:1px solid #d3e4f7; background:#f8fbff; padding:10px 14px; border-radius:16px; min-width:0 }
+#team .teamRole[hidden] { display:none }
+#team .teamRole legend { font-weight:700; color:#2356a6; padding:0 6px }
+#team .teamRole label { margin:0 0 5px }
+#team .teamRole :is(input,select,textarea) { min-width:0; width:100% }
+#team .teamPermit { display:flex; align-items:center; gap:10px; margin:14px 0 }
+#team .teamPermit input { flex:none; width:20px; height:20px; accent-color:var(--blue) }
+#teamEstimate { color:#214b8d }

@@ -188,7 +188,7 @@ export function openTasks({ root, isLocal, rows, controls, selection, agent, tab
     btn('tasks', '重新整理', 'time') +
     '</div>' +
     '<div class="taskBar">' +
-    (agent ? btn('agent', '建立代理', 'model', 'secondary') : '') +
+    (agent ? btn('agent', '建立代理', 'model', 'secondary') + btn('team', '多代理協作', 'merge') : '') +
     (table ? btn('tableAgent', '戰役助理', 'file') : '') +
     btn('taskTab', '排程', 'time', '', 'schedules') +
     btn('taskTab', '技能', '', '', 'skills') +

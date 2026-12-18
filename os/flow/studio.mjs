@@ -1459,7 +1459,9 @@ async function projects() {
     '<div class="row wrap">' +
       btn('new', '新增工作流', 'plus', 'primary') +
       (backend === local ? btn('describe', '描述任務', 'model') : '') +
-      (backend === local || providers.length ? btn('agent', 'AI 選用來源', 'model', 'secondary') : '') +
+      (backend === local || providers.length
+        ? btn('agent', 'AI 選用來源', 'model', 'secondary') + btn('team', '多代理協作', 'merge')
+        : '') +
       btn('templates', '模板中心') +
       btn('import', '匯入') +
       btn('export', '匯出草稿') +
@@ -2253,6 +2255,16 @@ async function act(action, id = '') {
       const graph = copy(result.graph)
       compile(graph)
       await create({ ...graph, budget: 0, character: '' })
+      break
+    }
+    case 'team': {
+      const target = backend,
+        generation = dialogGeneration
+      const { openTeam } = await import('./team-panel.mjs')
+      const ensure = () => check(currentOwner() && backend === target, '任務工作區已切換')
+      ensure()
+      if (generation === dialogGeneration)
+        openTeam({ providers, local: backend === local, ensure, show, create, failure })
       break
     }
     case 'agent': {
