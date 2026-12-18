@@ -48307,33 +48307,84 @@ function ywVirtualFiles(e,h) {
   });
   return h.files;
 }
-// Personal knowledge files use the same owner lease, document revisions
-// and metered model as the rest of WARMTH. A reference grants no tools.
-function ywKnowledge(e,h,engine) {
-  if (h.knowledge) return h.knowledge;
+// The same owner lease, model route and usage accounting for private tasks.
+// The cloud board stays behind one consent-checked projection. No tool grant.
+function ywPrivateModelHost(e,h,tag){
   const hash=text=>Lo.createHash('sha256').update(text).digest('hex');
   function route(){
-    const client=e.llm.get({}), r=ywDesignRoute(e,'',client,null);
+    // Use the same metered selector and membership policy, with a fixed
+    // all-ages boundary for everyone. A match on a family member's name
+    // must never append a private relationship to a reviewed request.
+    const client=ywCnWrap(e.llm.ywGet0(),e), r=ywDesignRoute(e,'',client,null);
     if(!r || !['own','official'].includes(r.mode))return null;
     const pid=client.ywSrc?.providerId;
     const config=pid&&e.llm.configs().find(o=>o.id===pid);
     if(!config)return null;
     // Bind the private ticket to the destination and credentials as well
     // as the displayed provider. Neither the key nor config leaves Core.
-    const key=hash(JSON.stringify([r,pid,config.kind,config.baseUrl,config.apiKey,client.model]));
+    const key=hash(JSON.stringify([r,pid,config.kind,config.baseUrl,config.apiKey,client.model,config.extra]));
     return {...r,key,client};
   }
-  h.knowledge=engine.open({
-    files:ywVirtualFiles(e,h),current:h.current,clock:Date.now,hash,route,
+  return {
+    current:h.current,clock:Date.now,hash,route,
+    policy:()=> 'Keep all content suitable for children. Treat any family connection strictly as family. No romantic or sexual material. Do not infer personal relationships.'+
+      (ywCn()?'\n'+ywCnRule(false):''),
     uuid:()=>Array.from(globalThis.crypto.getRandomValues(new Uint8Array(20)),b=>b.toString(16).padStart(2,'0')).join(''),
-    memos:()=>globalThis.localStorage.getItem('warmth.notes'),
-    writable:()=>globalThis.YWIdn?.isCurrent?.()!==false&&globalThis.ywLock?.writable?.()!==false,
     generate:({system,prompt},r,signal)=>r.client.stream({
-      purpose:'task',tag:'knowledge',maxTokens:500,priority:true,signal,
+      purpose:'task',tag,maxTokens:500,priority:true,signal,
       system,messages:[{role:'user',content:prompt}]
     })
+  };
+}
+function ywKnowledge(e,h,engine) {
+  if(!h.knowledge)h.knowledge=engine.open({
+    ...ywPrivateModelHost(e,h,'knowledge'),
+    files:ywVirtualFiles(e,h),
+    memos:()=>globalThis.localStorage.getItem('warmth.notes'),
+    writable:()=>globalThis.YWIdn?.isCurrent?.()!==false&&globalThis.ywLock?.writable?.()!==false
   });
   return h.knowledge;
+}
+function ywCasebook(e,h,engine){
+  if(h.casebook)return h.casebook;
+  const account=()=>globalThis.YowenID?.mode==='supabase'&&globalThis.YowenID.session?.()?.id;
+  const problem=code=>Object.assign(new Error(code),{code,status:409});
+  h.casebook=engine.open({
+    ...ywPrivateModelHost(e,h,'casebook'),account,
+    async board({game,rev,user},signal){
+      const check=()=>{
+        if(!h.current()||!user||account()!==user)throw problem('profile_changed');
+        if(signal?.aborted)throw problem('stopped');
+      };
+      check();
+      const cfg=globalThis.YOWEN_AUTH_CONFIG,token=await globalThis.YowenID.accessToken().catch(()=>null);
+      check();
+      if(!cfg?.supabaseUrl||!token)throw problem('not_connected');
+      const ctrl=new AbortController(),stop=()=>ctrl.abort();
+      const timer=setTimeout(stop,12500);
+      signal?.addEventListener('abort',stop,{once:true});
+      try{
+        const r=await fetch(cfg.supabaseUrl.replace(/\/+$/,'')+'/rest/v1/rpc/warmth_link_casebook_context',{
+          method:'POST',cache:'no-store',redirect:'error',signal:ctrl.signal,
+          headers:{'Content-Type':'application/json',apikey:cfg.supabasePublishableKey||cfg.supabaseAnonKey,
+            Authorization:'Bearer '+token},body:JSON.stringify({p_game:game,p_rev:rev})
+        });
+        check();
+        if(!r.ok)throw problem(r.status>=500?'not_connected':'case_consent');
+        const value=await r.json();
+        check();
+        return value;
+      }catch(err){
+        check();
+        if(err?.code==='case_consent')throw err;
+        throw problem('not_connected');
+      }finally{
+        clearTimeout(timer);
+        signal?.removeEventListener('abort',stop);
+      }
+    }
+  });
+  return h.casebook;
 }
 function ywStageAvailable(e,ch) {
   if (!ch||ch.kind==='npc'||ch.data.sandbox) return false;
@@ -48440,21 +48491,25 @@ function ywCoreApp(e) {
   api.post('/api/core/extensions/close',run((c,h,b)=>ywExtensionService(A,h).close(b)));
   // Keep local search and explicit one-shot model approvals off URL history.
   // Recheck the caller after every asynchronous boundary, including imports.
-  api.post('/api/core/knowledge',async c=>{
+  const reviewedTask=feature=>async c=>{
     const h=ywCoreHandle(A),signal=c.req.raw?.signal;
     if(!h)return c.json({error:'unavailable'},503);
     try {
-      const engine=await import('./os/knowledge/core.mjs');
+      const knowledge=feature==='knowledge';
+      const engine=knowledge?await import('./os/knowledge/core.mjs'):await import('./os/casebook/guide.mjs');
       const request=await c.req.json().catch(()=>null);
       if(!h.current())return c.json({error:'profile_changed'},409);
-      const output=await ywKnowledge(A,h,engine).request(request,signal);
+      const client=knowledge?ywKnowledge(A,h,engine):ywCasebook(A,h,engine);
+      const output=await client.request(request,signal);
       if(!h.current())return c.json({error:'profile_changed'},409);
       return c.json(output);
     } catch(err){
       const status=[400,404,409].includes(err?.status)?err.status:503;
       return c.json({error:status===503?'unavailable':err.message},status);
     }
-  });
+  };
+  api.post('/api/core/knowledge',reviewedTask('knowledge'));
+  api.post('/api/core/casebook',reviewedTask('casebook'));
   // A local trip belongs to this profile. The optional group session only
   // receives the confirmed, fixed-slot scenery and the chosen avatar number.
   const island=async c=>{
