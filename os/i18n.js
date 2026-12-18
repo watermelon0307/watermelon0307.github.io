@@ -25,6 +25,8 @@
 
   // 核心字串表：key → { 各語言 }。zh-Hant 是基準。
   var DICT = {
+    'core.isles': { 'zh-Hant':"渡星群島", 'zh-Hans':"渡星群岛", ja:"星渡り諸島", ko:"별나루 군도", en:"Starferry Isles" },
+    'core.isles.info': { 'zh-Hant':"在五座島上自由探索、布置風景，獨自旅行或邀請同群夥伴一起點燈。", 'zh-Hans':"在五座岛上自由探索、布置风景，独自旅行或邀请同群伙伴一起点灯。", ja:"五つの島を歩き、景色を飾り、ひとりでもグループでも灯りをともせます。", ko:"다섯 섬을 탐험하고 꾸미며 혼자 또는 그룹 친구와 함께 등불을 켜세요.", en:"Explore and decorate five islands. Light them up alone or with your group." },
     'core.journey': { 'zh-Hant':"旅途手帳", 'zh-Hans':"旅途手帐", ja:"旅の手帳", ko:"여행 수첩", en:"Travel journal" },
     'core.journey.stamp': { 'zh-Hant':"收到一枚旅行印章", 'zh-Hans':"收到一枚旅行印章", ja:"旅のスタンプを獲得", ko:"여행 도장을 받았어요", en:"New travel stamp" },
     'agent.sub': { 'zh-Hant':"任務中心、逐步核准與用量紀錄", 'zh-Hans':"任务中心、逐步核准与用量记录", ja:"タスク管理、手順別の承認と利用履歴", ko:"작업 관리, 단계별 승인 및 사용 내역", en:"Tasks, step approvals and usage history" },

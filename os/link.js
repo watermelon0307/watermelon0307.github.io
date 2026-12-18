@@ -821,7 +821,7 @@
         return;
       }
       const tools=[['photo','圖片','pick-img'],['mic','錄音','record'],['files','檔案','files'],['spark','邀請 AI','guest-new']];
-      if (C.info?.kind==='group' && W?.go) tools.push(['music','群組電台','group-fm']);
+      if (C.info?.kind==='group' && W?.go) tools.push(['music','群組電台','group-fm'],['grid','渡星群島','group-isles']);
       if (C.info?.peer?.friend && W?.go) tools.push(['grid','遊戲中心','play-hub','play-hub'],['draw','雙人創作室','studio-hub','studio-hub']);
       if (C.info?.peer?.friend) tools.push(['grid','好友聯機'],['draw','一起畫畫'],['study','一起學習'],['music','一起聽歌'],['play','一起看片',null,'video']);
       if (C.info?.peer?.friend && !L.protectedMode()) tools.push(['phone','語音通話','call-voice'],['camera','視訊通話','call-video']);
@@ -1580,6 +1580,14 @@
     'play-room': b=>pairApp(b,true),
     'studio-hub': b=>pairApp(b,false,true),
     'studio-room': b=>pairApp(b,true,true),
+    'group-isles': b=>{
+      const C=S.chat;
+      if(!C||C.info?.kind!=='group'||!W?.go)return;
+      // A lobby filter only. Opening or joining needs fresh consent.
+      try {sessionStorage.setItem('warmth.isles.open',JSON.stringify({room:C.id,at:Date.now(),user:L.session()?.id}));}catch{}
+      setPanel('');
+      W.go('Isles.html',b);
+    },
     'group-fm': b=>{
       const C=S.chat;
       if (!C||C.info?.kind!=='group'||!W?.go) return;
