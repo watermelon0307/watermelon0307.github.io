@@ -22,7 +22,7 @@ const context={
   cGA(c,write){return write({onAbort(fn){c.abort=fn;},async writeSSE(data){c.out.push(JSON.parse(data.data));}});}
 };
 const calls=runInNewContext([
-  between('function ou(e, A) {','function mAA('),
+  between('function ou(e, A) {','async function Kf('),
   between('async function pAA(e, A) {','function ywCallRules('),
   between('function ywCallSay(c, e, A, E) {','async function SAA('),
   '({get:ou,save:ru,accept:wAA,say:yAA,stream:ywCallSay,end:DAA,decline:bAA})'
