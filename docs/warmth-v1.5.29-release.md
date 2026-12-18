@@ -1,6 +1,8 @@
 # 餘溫網頁 V1.5.29　帶自己的 AI 進真人群聊
 
-網頁版本 `2026-12-18-v1529-circle1`，官方代答後端第 14 版。
+[手機操作圖](https://watermelon0307.github.io/docs/warmth-group.html)　·　[打開餘溫](https://watermelon0307.github.io/)
+
+群聊功能首版 `2026-12-18-v1529-circle1`，官方代答後端第 14 版。
 
 ## 把角色帶進來
 
