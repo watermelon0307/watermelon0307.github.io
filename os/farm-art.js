@@ -1689,7 +1689,7 @@
     fert2: function (b) { sackIcon(b, R4(P.pu0, P.pu1, P.pu2, P.pu3, hex('#2a2044')), function () { b.stamp(12, 14, ['....y....', '....y....', '.yyyyyyy.', '..yyyyy..', '..yy.yy..', '.yy...yy.'], { y: P.y3 }); b.px(16, 17, P.cream); }); b.px(6, 8, P.y3); b.px(26, 12, P.y3); },
     sprinkler: function (b) { b.blit(sprinklerSprite().buf, 0, 1); },
     chest: function (b) { b.blit(chestSprite().buf, 0, 1); },
-    scarecrow: function (b) { var s = scarecrowSprite(SEASONS.spring).buf, x, y; for (y = 0; y < 31; y++) for (x = 0; x < 32; x++) b.px(x, y + 1, s.get(x, y)); },
+    scarecrow: function (b) { var s = scarecrowSprite(SEASONS.spring).buf, x, y; for (y = 0; y < 29; y++) for (x = 1; x < 31; x++) b.px(x, y + 1, s.get(x, y)); },
     bait: function (b) {
       var t = R4(hex('#2f5f78'), hex('#4a86a0'), hex('#6fb0c0'), hex('#a8dcdc'), hex('#1f3d55')), w = R4(P.pk0, P.pk1, P.pk2, P.pk3);
       b.rect(6, 15, 20, 12, t[2]); b.rect(6, 15, 3, 12, t[3]); b.rect(22, 15, 4, 12, t[1]); b.row(26, 7, 24, t[0]); b.px(6, 26, 0); b.px(25, 26, 0);
@@ -2327,9 +2327,6 @@
     }
     return null;
   }
-  var buildObject = buildObject || function () { return null; }, buildCrop = buildCrop || function () { return null; }, buildIcon = buildIcon || function () { return null; };
-  var buildCharacter = buildCharacter || function () { return placeholder(432, 512, 'char'); }, buildPortrait = buildPortrait || function () { return placeholder(48, 48, 'p'); }, buildFx = buildFx || function () { return null; };
-  var CHAR_LAYERS = CHAR_LAYERS || [], OBJECT_KEYS = OBJECT_KEYS || [], FX_KEYS = FX_KEYS || [];
 
   /* ───────────── 對外介面（全部同步、有快取、第一次要用才畫） ───────────── */
   var objCache = {}, cropCache = {}, iconCache = {}, charCache = {}, portraitCache = {}, fxCache = {};

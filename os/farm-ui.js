@@ -88,7 +88,7 @@
   // ───────── 建立世界（七步） ─────────
   function wizard() {
     var W = { step: 0, name: '我的田園', type: 'field', player: '', look: D.defaultLook(Math.floor(Math.random() * 1e9)), farmName: '小小田園', ai: [], cast: null, dir: 0 };
-    var STEPS = ['建立世界存檔', '選擇農場地形', '自訂像素角色', '命名農場與家園', '邀請居民', '確認'];
+    var STEPS = ['世界', '地形', '角色', '農場', '居民', '確認'];
     function next() { if (W.step === 0 && !W.name.trim()) return toast('幫世界取個名字', { bad: true }); if (W.step === 2 && !W.player.trim()) return toast('幫角色取個名字', { bad: true }); if (W.step === 3 && !W.farmName.trim()) return toast('幫農場取個名字', { bad: true }); if (W.step < STEPS.length - 1) { W.step++; paint(); } else create(); }
     function create() {
       var seed = (Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0, st = S.newWorld({ seed: seed, name: W.name.trim(), farmName: W.farmName.trim(), type: W.type, owner: { id: 'p1', name: W.player.trim(), look: W.look } });
