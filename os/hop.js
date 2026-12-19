@@ -394,7 +394,7 @@
         '<div class="hop-row"><button type="button" class="hop-btn pri" data-a="retryBoot"' + (BOOT.busy ? ' disabled' : '') + '>' + ic('refresh') + (BOOT.busy ? '正在重試…' : '重試') + '</button><button type="button" class="hop-btn" data-a="settings">' + ic('gear') + '設定</button></div>' +
         (BOOT.detail ? '<details><summary>技術細節</summary><code>' + esc(BOOT.detail) + '</code></details>' : '') + '</div>';
     }
-    return '<div class="hop-scr hop-home">' + topBar(GAME_NAME, 'exit', '桌遊俱樂部') +
+    return '<div class="hop-scr hop-home' + (off ? ' has-err' : '') + '">' + topBar(GAME_NAME, 'exit', '桌遊俱樂部') +
       '<div class="hop-logo"><h1 aria-label="' + GAME_NAME + '"><span>兔兔</span><span>跳跳</span></h1><p>按住蓄力・放開就跳</p></div>' +
       err +
       '<section class="hop-panel" aria-label="開始遊戲">' + pal + themeChips(ST.eq.theme) +
@@ -649,7 +649,7 @@
   var TURN = { last: null };
   function renderHud(st) {
     if (VIEW.name !== 'play' || !hudEl.firstChild) return;
-    var sc = $('.hop-score', hudEl), b = sc && sc.querySelector('b'), sm = sc && sc.querySelector('small'), r = $('.hop-hudr', hudEl), ctl = $('.hop-ctl', hudEl);
+    var sc = $('.hop-score', hudEl), b = sc && sc.querySelector(':scope > b'), sm = sc && sc.querySelector(':scope > small'), r = $('.hop-hudr', hudEl), ctl = $('.hop-ctl', hudEl);
     var noScore = st.mode === 'casual';
     if (b) b.textContent = noScore ? (st.who && st.who.kind === 'me' && GM.match ? GM.match.me.run.jumps : 0) : (st.score || 0);
     if (sm) {
@@ -731,7 +731,7 @@
   }
   /** 派對、接力：輪到誰（上方三分之一的小卡：上一位的分數、這一位、接下來的順序） */
   function onTurn(info) {
-    if (info.quick) { var b2 = $('.hop-score small', hudEl); if (b2) b2.textContent = '合作・輪到 ' + info.who.name; if (info.human && GM.match && GM.match.players.every(function (P) { return P.kind !== 'ai'; })) toast('輪到 ' + info.who.name, 900); return; }
+    if (info.quick) { var b2 = $('.hop-score > small', hudEl); if (b2) b2.textContent = '合作・輪到 ' + info.who.name; if (info.human && GM.match && GM.match.players.every(function (P) { return P.kind !== 'ai'; })) toast('輪到 ' + info.who.name, 900); return; }
     $$('.hop-banner').forEach(function (x) { x.remove(); });
     var who = info.who, p = who.kind === 'me' ? { kind: 'me' } : who, human = info.human;
     var auto = !human || (info.kind === 'relay' && (info.humans || 1) <= 1 && !info.first);
@@ -929,7 +929,7 @@
     g.font = '700 46px "Noto Sans TC", sans-serif'; g.fillText(GAME_NAME + '・' + (res.kind === 'solo' && res.level ? '第 ' + res.level + ' 關' : modeZh(res.mode)), Wd / 2, 860);
     g.font = '700 190px Fredoka, "Noto Sans TC", sans-serif'; g.fillText(res.kind === 'solo' && res.level ? (res.clear ? '★'.repeat(res.stars) + '☆'.repeat(3 - res.stars) : res.idx + '/' + res.count) : String(res.mode === 'casual' ? res.jumps : res.score), Wd / 2, 1050);
     g.font = '500 40px "Noto Sans TC", sans-serif';
-    g.fillText((res.perfects || 0) + ' 次 Perfect・最長連擊 ' + (res.maxCombo || 0) + '・' + ((D.THEMES[res.theme] || {}).zh || ''), Wd / 2, 1130);
+    g.fillText('完美落地 ' + (res.perfects || 0) + ' 次・最長連擊 ' + (res.maxCombo || 0) + '・' + ((D.THEMES[res.theme] || {}).zh || ''), Wd / 2, 1130);
     var tk = PLAY && talker(PLAY.cfg);
     if (tk && PLAY.endLine) {
       g.font = '500 38px "Noto Sans TC", sans-serif'; g.fillText(tk.name + '：「' + PLAY.endLine.slice(0, 22) + '」', Wd / 2, PLAY.endLineAI ? 1188 : 1200);

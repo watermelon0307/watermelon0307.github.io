@@ -301,10 +301,10 @@
 .hop-hudtop { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: flex-start; gap: 8px; padding: calc(10px + var(--safe-t)) calc(12px + var(--safe-r)) 0 calc(12px + var(--safe-l)); }
 .hop-score { --edge: rgba(84, 48, 104, .62); flex: 1; display: flex; flex-direction: column; align-items: center; color: #FFFFFF;
   text-shadow: 2px 0 0 var(--edge), -2px 0 0 var(--edge), 0 2px 0 var(--edge), 0 -2px 0 var(--edge), 1.5px 1.5px 0 var(--edge), -1.5px 1.5px 0 var(--edge), 1.5px -1.5px 0 var(--edge), -1.5px -1.5px 0 var(--edge), 0 5px 0 rgba(84, 48, 104, .25), 0 10px 22px rgba(84, 48, 104, .25); }
-.hop-score b { font: 700 52px/1 var(--num); letter-spacing: .02em; }
-.hop-score small { margin-top: 4px; padding: 2px 10px; border-radius: 10px; background: rgba(60, 40, 80, .66); font-size: 12px; font-weight: 800; text-shadow: none; white-space: nowrap; }
-.hop-score small:empty { display: none; }
-.hop-score.rec b { animation: hopRec .9s var(--spring); }
+.hop-score > b { font: 700 52px/1 var(--num); letter-spacing: .02em; }
+.hop-score > small { margin-top: 4px; padding: 2px 10px; border-radius: 10px; background: rgba(60, 40, 80, .66); font-size: 12px; font-weight: 800; text-shadow: none; white-space: nowrap; }
+.hop-score > small:empty { display: none; }
+.hop-score.rec > b { animation: hopRec .9s var(--spring); }
 @keyframes hopRec { 0% { transform: scale(1); color: #FFFFFF; } 30% { transform: scale(1.35); color: #FFE07A; } 100% { transform: scale(1); color: #FFFFFF; } }
 .hop-hudr { min-width: 44px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .hop-timer, .hop-hearts, .hop-hud .hop-tag { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px; border-radius: 16px; background: var(--glass); box-shadow: var(--shadow); font: 700 16px/1 var(--num); color: var(--ink); }
@@ -544,6 +544,8 @@
 .hop-av.p1 { background: #C92F64; }
 .hop-av.p2 { background: #5B43B5; }
 .hop-order { display: flex; justify-content: center; gap: 4px; margin-top: 6px; text-shadow: none; }
+/* 分數底下的順序列：頭像裡的字不能吃到上面 52px 的分數字級 */
+.hop-score .hop-order .hop-av b { font: 900 12px/1 var(--sans); letter-spacing: 0; }
 .hop-order:empty { display: none; }
 .hop-order > span { display: grid; place-items: center; border-radius: 50%; transition: transform .25s var(--spring), opacity .2s; }
 .hop-order > span.cur { transform: scale(1.18); box-shadow: 0 0 0 2.5px var(--acc); }
@@ -558,6 +560,8 @@
 .hop-lane .hop-tag { margin-left: 4px; }
 .hop-zones { position: absolute; inset: 0; pointer-events: none; transition: opacity .5s; }
 .hop-zones.out { opacity: 0; }
+/* 同機對戰：分區說明在畫面上時，先把「按住螢幕蓄力」的提示收起來，兩段字才不會疊在一起；分區淡出後提示再出現 */
+.hop-zones:not(.out) ~ .hop-hint { opacity: 0; animation: none; }
 .hop-zones .z { position: absolute; left: 10px; right: 10px; height: calc(50% - 14px); display: grid; place-items: center; border-radius: 26px; border: 2.5px dashed rgba(255, 255, 255, .85); }
 .hop-zones .z.top { top: 8px; background: rgba(91, 67, 181, .2); }
 .hop-zones .z.bot { bottom: 8px; background: rgba(201, 47, 100, .16); }
@@ -634,7 +638,25 @@
   .hop-mode { min-height: 58px; }
   .hop-mode .hop-i { width: 22px; height: 22px; }
   .hop-go { min-height: 56px; }
-  .hop-score b { font-size: 44px; }
+  .hop-score > b { font-size: 44px; }
+}
+
+/* 手機上打不開 3D 時：說明卡比較高，把標題字縮小、副標收起來，下面「玩法／收藏／排行／成就」那一排才不會被擠出畫面 */
+@media (max-width: 819px) {
+  .hop-home.has-err .hop-logo h1 { font-size: 34px; }
+  .hop-home.has-err .hop-logo p { display: none; }
+  .hop-home.has-err .hop-err { margin-top: 8px; padding: 12px 14px; gap: 6px; }
+  .hop-home.has-err .hop-err > p { font-size: 12.5px; line-height: 1.5; }
+  /* 「技術細節」放到重試、設定同一排，打開後才換到下一行整排顯示 */
+  .hop-home.has-err .hop-err { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .hop-home.has-err .hop-err > b, .hop-home.has-err .hop-err > p { flex: 1 0 100%; }
+  .hop-home.has-err .hop-err > .hop-row { flex: 1 1 200px; }
+  .hop-home.has-err .hop-err details { flex: none; }
+  .hop-home.has-err .hop-err details[open] { flex: 1 0 100%; }
+  .hop-home.has-err .hop-err summary { padding: 0 4px; }
+}
+@media (max-width: 819px) and (max-height: 700px) {
+  .hop-home.has-err .hop-logo { display: none; }
 }
 
 /* ───────── 減少動態 ───────── */
