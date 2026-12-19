@@ -1,0 +1,186 @@
+// Requires a throwaway local Auth/PostgREST/Realtime/Deno stack and a
+// local GGUF served by the loopback adapter. Never use a live account.
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {withLocalEdge} from '../casebook-test/loopback.mjs';
+import {openPeer,running,account,sleep} from './isolated.mjs';
+import {until} from '../casebook-test/web.mjs';
+
+const persona='阿澄在手作社編紙船，收集彩色紙。口頭禪是「摺起來！」。討厭弄濕紙船。';
+const style='常用摺紙來比喻，用繁體中文。';
+const labels=['帶你入社的搭檔，叫「文姐」','社團社長，叫「夏社長」','新同學，叫「阿文」'];
+const key='gtest23',cfg={key,charId:'test_craft',name:'阿澄',every:false,away:false};
+const base=process.env.LOCAL_SUPABASE_URL;
+assert.match(base||'',/^http:\/\/127\.0\.0\.1:\d+$/);
+const mode=process.argv[2]||'live';
+assert.ok(['live','away'].includes(mode));
+await withLocalEdge(async lab=>{
+  const host=await account('小夏'),owner=await account('小文'),peer=await account('小文');
+  for(const other of [owner,peer]){
+    await host.rpc('request',{p_code:other.me.code});
+    const r=await other.rpc('requests');
+    await other.rpc('respond',{p_id:r.incoming[0].id,p_accept:true});
+  }
+  const room=(await host.rpc('group_create',{p_name:'放學手作社',p_ids:[owner.me.id,peer.me.id]})).room;
+  const args={p_room:room};
+  await owner.rpc('guest_set',{...args,p_key:key,p_name:cfg.name});
+  const {epoch}=await host.rpc('ai',args);
+  for(const u of [host,owner,peer])await u.rpc('ai',{...args,p_consent:true,p_expected:epoch});
+  assert.equal((await owner.rpc('ai',args)).enabled,true);
+  // Read only these disposable users' totals. The fixture grants SELECT
+  // to the isolated service process. No service key ever enters a page.
+  async function verifyMeter(caller,expected) {
+    assert.ok(process.env.LOCAL_SERVICE);
+    for (const who of [host,owner,peer]) {
+      const total=who===caller?expected:0;
+      for(const [table,field] of [['warmth_usage','used'],['warmth_charges','cost']]){
+        const uid=who.session.user.id;
+        const res=await fetch(base+'/rest/v1/'+table+'?select='+field+'&cat=eq.chat&user_id=eq.'+encodeURIComponent(uid),{
+          redirect:'error',headers:{apikey:process.env.LOCAL_ANON_KEY,Authorization:'Bearer '+process.env.LOCAL_SERVICE}
+        });
+        assert.equal(res.status,200,table);
+        const rows=await res.json();
+        assert.equal(rows.reduce((sum,x)=>sum+x[field],0),total,table);
+        if(table==='warmth_charges')assert.equal(rows.length,total);
+      }
+    }
+    console.log('✓',expected,'unit(s) on the caller, matched receipts, zero on both other accounts');
+  }
+  const say=(who,text)=>who.rpc('send',{...args,p_kind:'text',p_body:text,p_meta:{},p_client_id:randomUUID()});
+  const posts=async id=>(await peer.rpc('messages',{...args,p_after:id})).messages.filter(x=>x.kind==='bot');
+  function verify(index,text,tie){
+    assert.equal(lab.requests.length,index+1,'one upstream request only');
+    const messages=lab.requests[index].messages;
+    const system=messages.filter(x=>x.role==='system').map(x=>x.content).join('\n');
+    const user=messages.filter(x=>x.role==='user').map(x=>x.content).join('\n');
+    const all=system+'\n'+user;
+    for(const id of [room,owner.me.id,peer.me.id,host.me.id,epoch,key])assert.ok(!all.includes(id));
+    assert.equal(user.split(text).length,2,'exactly one copy of the active statement');
+    assert.ok(system.includes(persona)&&system.includes(style)&&system.includes(tie));
+    assert.match(system,/一律全年齡/);
+    assert.doesNotMatch(all,/PRIVATE|【親情設定】|【風格偏好】|51[～\-–]300/);
+    assert.ok(!all.includes('是使用者的家人'),'do not pull an unrelated private namesake into a room');
+    return Array.from(all).length;
+  }
+  if(mode==='away'){
+    const profile=await owner.rpc('guest_card',{...args,p_key:key,p_persona:persona,p_every:false});
+    assert.equal(profile.away,true);
+    const {members}=await owner.rpc('room',args);
+    const ties=members.map(p=>({member:p.id,joined:p.joined_at,
+      tie:labels[p.id===owner.me.id?0:p.id===host.me.id?1:2]}));
+    await owner.rpc('guest_profile',{...args,p_key:key,p_epoch:epoch,p_profile:{style,ties}});
+    async function speak(who,msg){
+      const r=await fetch(base+'/functions/v1/llm/link/away',{method:'POST',headers:{
+        apikey:process.env.LOCAL_ANON_KEY,Authorization:'Bearer '+who.session.access_token,
+        'Content-Type':'application/json'
+      },body:JSON.stringify({room,owner:owner.me.id,trigger:msg.id,style:'PRIVATE_OVERRIDE'})});
+      assert.equal(r.status,200);
+      return r.json();
+    }
+    await owner.rpc('guest_alive',{p_rooms:[room]});
+    const text='阿澄，手作社今天要用彩紙做什麼？';
+    const msg=await say(peer,text);
+    const wait=await speak(peer,msg);
+    assert.ok(wait.skip&&wait.again>0);
+    await owner.rpc('guest_alive',{p_rooms:[room],p_off:true});
+    assert.ok((await speak(host,msg)).skip);
+    assert.equal(lab.requests.length,0,'a different speaker cannot invoke this turn');
+    const start=Date.now();
+    const concurrent=await Promise.all([speak(peer,msg),speak(peer,msg)]);
+    const size=verify(0,text,labels[2]);
+    const sent=concurrent.filter(x=>x.msg);
+    console.log('away',Date.now()-start,'ms',size,'characters',sent.length,'posts',JSON.stringify(lab.answers[0]).slice(0,180));
+    assert.equal(sent.length,1,'one real model reply should reach the room');
+    assert.equal(concurrent.filter(x=>x.skip).length,1);
+    assert.match(sent[0].msg.body,/[紙纸船摺折]/u);
+    assert.ok((await speak(peer,msg)).skip);
+    assert.equal((await posts(msg.id)).length,1);
+    await host.rpc('ai',{...args,p_consent:false,p_expected:epoch});
+    assert.ok((await speak(peer,await say(peer,'阿澄，還在嗎？'))).skip);
+    assert.equal(lab.requests.length,1);
+    await verifyMeter(peer,1);
+    console.log('✓ present owner, wrong sender, same-sender race, replay and revoked consent');
+    return;
+  }
+  const p=await openPeer(owner,390);
+  try{
+    const requests=[],rpc=[];
+    p.on('request',r=>{
+      if(r.method()!=='POST')return;
+      if(r.url().endsWith('/v1/chat/completions')){
+        const {warmth}=r.postDataJSON();
+        requests.push({at:Date.now(),purpose:warmth?.p,kind:warmth?.k,hasLength:!!warmth?.len,pay:!!warmth?.pay});
+      }
+      const name=r.url().match(/\/rpc\/warmth_link_(\w+)$/)?.[1];
+      if(name)rpc.push(name);
+    });
+    const profile=await p.evaluate(async({room,cfg,id,persona,style,labels})=>{
+      const {db}=YWVecMemApp,now=Date.now();
+      db.setSetting('yw:initMode','none');db.setSetting('angel:sim',false);
+      db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",
+        cfg.charId,cfg.name,JSON.stringify({persona,relation:'PRIVATE_RELATION',speech:{callUser:'PRIVATE_NAME',
+          notes:'PRIVATE_STYLE',length:'short'},personality:{candor:80},proactiveOff:true}),now,now);
+      db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",
+        'unrelated_private','小文',JSON.stringify({familyLock:true,persona:'PRIVATE_FAMILY',proactiveOff:true}),now,now);
+      const people=WarmthGuests.roomPeers(await WarmthLink.room(room));
+      const stored=WarmthGuests.localProfile(id,room,cfg,{wpm:0,style,
+        ties:Object.fromEntries(people.map(x=>[x.key,labels[x.me?0:x.host?1:2]]))});
+      localStorage.setItem('warmth.link.guest.'+id,JSON.stringify({[room]:cfg}));
+      window.guestOutcomes=[];
+      for(const k of ['sent','note'])window.addEventListener('warmth:guest-'+k,()=>guestOutcomes.push(k));
+      await WarmthGuests.sync();
+      return {stored,count:people.length,labels:new Set(people.map(x=>x.label)).size};
+    },{room,cfg,id:owner.me.id,persona,style,labels});
+    assert.deepEqual(profile,{stored:true,count:3,labels:3});
+    await p.waitForFunction(([r,c,e])=>WarmthGuests.roomContext(r,c.charId,e,[])?.key===c.key,
+      [room,cfg,epoch],{timeout:15000});
+    const first=(await p.evaluate(async()=>await (await fetch('/api/ai/design')).json())).route?.mode;
+    console.log('First model route',first);
+    let sent=0;
+    for(const [i,[who,text,pattern]] of [
+      [owner,'阿澄，今天的紙我帶來啦。你平時怎麼叫我？',/文姐/],
+      [host,'阿澄，今天的社團活動要做什麼？',/[紙纸船摺折]/u],
+      [peer,'阿澄，這裡有兩個小文。你怎麼叫我？',/阿文/],
+    ].entries()){
+      const started=Date.now(),msg=await say(who,text);
+      assert.ok(msg.id);
+      let response;
+      await until(async()=>{
+        if(lab.answers.length<=i)return false;
+        response=(await posts(msg.id))[0];
+        return !!response||await p.evaluate(n=>guestOutcomes.length>n&&guestOutcomes[n]==='note',i);
+      },68000);
+      const size=verify(i,text,labels[i]);
+      assert.equal(requests.length,i+1);
+      const {at,...model}=requests[i];
+      assert.deepEqual(model,{purpose:'chat',kind:'link',hasLength:false,pay:false});
+      assert.equal(rpc.filter(k=>k==='begin_turn').length,i+1);
+      const timing=response&&await p.evaluate(([r,u,g])=>WarmthGuests.timing(r,u,g),[room,owner.me.id,key]);
+      console.log('Turn',i,size,'characters','start',at-started,'ms','to result',Date.now()-started,'ms',
+        timing,'sent',JSON.stringify(response?.body),'raw',JSON.stringify(lab.answers[i]).slice(0,190));
+      if(response){
+        ++sent;
+        assert.notEqual(response.body,text);
+        let from=0;
+        for(const clause of response.body.split(/[，,！!。？?\n]/u).filter(Boolean)) {
+          const found=lab.answers[i].indexOf(clause,from);
+          assert.ok(found>=from,'each delivered clause must be model output in its original order');
+          from=found+clause.length;
+        }
+        assert.doesNotMatch(response.body,/(?:你叫|你是)阿澄|(?:我叫|我是)(?:文姐|阿文)|剛剛說|角色設定/u);
+        assert.doesNotMatch(response.body,i===0?/^(?:夏社長|阿文)[，,]/u:i===1?/^(?:文姐|阿文)[，,]/u:/^(?:夏社長|文姐)[，,]/u);
+      }
+      if(process.env.DIALOGUE_STRICT==='1')assert.match(response?.body||'',pattern);
+    }
+    assert.ok(sent>0,'at least one real answer must reach the room');
+    assert.ok(owner.joins>0);
+    await host.rpc('ai',{...args,p_consent:false,p_expected:epoch});
+    const withdrawn=await say(peer,'阿澄，還在嗎？');
+    await sleep(2400);
+    assert.equal(lab.requests.length,3,'no generation after consent withdrawal');
+    assert.deepEqual(await posts(withdrawn.id),[]);
+    await verifyMeter(owner,3);
+    assert.equal(owner.errors,0);
+    console.log('✓ three authenticated members, live channel, caller scope, shared posture, private namesake excluded, revocation');
+  }finally{await Promise.all(running.map(b=>b.close()));}
+});

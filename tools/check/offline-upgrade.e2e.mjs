@@ -12,6 +12,7 @@ const previous=process.env.OFFLINE_BASE||root;
 const current=await readFile(resolve(root,'sw.js'),'utf8');
 const build=current.match(/const VERSION = "([^"]+)"/)[1];
 const old='previous-offline-fixture';
+const roomScripts=process.env.OFFLINE_LINK==='1'?['os/link-guests.js','yw-official.js','yw-cores.js']:[];
 const report={checks:[],errors:[],requests:{},realPrevious:previous!==root};
 const chatApps=['1','topics'].includes(process.env.OFFLINE_CHAT)?await import('./offline-chat.mjs'):null;
 const startup=process.env.OFFLINE_STARTUP?await import('./offline-startup.mjs'):null;
@@ -105,6 +106,25 @@ async function boot(expected) {
   }
   const ids=await page.evaluate(()=>[document.querySelector('meta[name="yw-build"]').content,window.offlineBundle]);
   assert.deepEqual(ids,[expected,expected],'文件與主程式必須來自同一版');
+  if(offline && roomScripts.length){
+    const verified=await page.evaluate(async({expected,files})=>{
+      const cache=await caches.open('yw-shell-'+expected);
+      const result={};
+      for(const file of files){
+        const r=await cache.match('/'+file);
+        if(!r?.ok)continue;
+        const hash=await crypto.subtle.digest('SHA-256',await r.arrayBuffer());
+        result[file]=[...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('');
+      }
+      return result;
+    },{expected,files:roomScripts});
+    for(const file of roomScripts){
+      const content=await readFile(resolve(expected===old?previous:root,file));
+      assert.equal(verified[file],createHash('sha256').update(content).digest('hex'),expected+' '+file);
+    }
+    if(expected===build)assert.equal(await page.evaluate(()=>typeof window.YWOfficial?.prepareLink),'function');
+    (report.roomDigests??={})[expected===old?'previous':'current']=verified;
+  }
   if(offline && process.env.OFFLINE_CLOUD==='1'){
     const path='yw-cloud-save.js';
     const digest=createHash('sha256').update(await readFile(resolve(expected===old?previous:root,path))).digest('hex');
@@ -857,6 +877,17 @@ try {
     await checkChat(old);
     await page.goto(base+'/check.html');
     pass('已選取的聊天擴充逐一中斷，清除半成品後仍能斷網開舊版聊天室');
+  }
+  if(roomScripts.length){
+    for(const file of roomScripts){
+      drop=file;
+      assert.equal(await update(),'redundant',file+' missing must not switch the installed app');
+      assert.deepEqual((await shell(old)).missing,[]);
+      assert.equal((await shell(build)).files,0);
+    }
+    await checkChat(old);
+    await page.goto(base+'/check.html');
+    pass('角色、模型與群聊腳本分別中斷，核對三份離線資源仍屬於同一版');
   }
   if(process.env.OFFLINE_CLOUD==='1'){
     drop='yw-cloud-save.js';
