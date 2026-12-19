@@ -104,5 +104,24 @@ check(firstK < 0 || first < firstK, '犬系比三無先開口');
 // 投票不投自己
 const v = AI.vote(seatOf('gentle'), [{ kind: 'draw', draw: orig, seat: 0 }, { kind: 'draw', draw: sunDraw, seat: 3 }], { mySeat: 0 });
 check(v === 1, '投票不投自己');
+
+// 畫冊上的表情：角色只能按畫冊（和伺服器白名單）有的那幾個，不然聯機時伺服器會擋下來（表情不對）
+const ALBUM_EMOJI = ['😂', '😍', '👏', '😳', '🤯', '❤️'];
+check(Array.isArray(AI.EMOJI) && AI.EMOJI.length === ALBUM_EMOJI.length && AI.EMOJI.every(e => ALBUM_EMOJI.includes(e)), 'DPAI.EMOJI 和畫冊的表情列表一樣');
+{
+  const outside = new Set(); let n = 0;
+  const pages = [
+    { kind: 'draw', draw: { v: 1, bg: 'cream', layers: [{ id: 1 }], ops: [] } },
+    { kind: 'draw', draw: sunDraw }, { kind: 'draw', draw: orig },
+    { kind: 'draw', draw: { v: 1, bg: 'cream', layers: [{ id: 1 }], ops: Array.from({ length: 30 }, () => (orig.ops || [])[0]).filter(Boolean) } },
+    { kind: 'draw', draw: { v: 1, bg: 'cream', layers: [{ id: 1 }], ops: (orig.ops || []).slice(0, 2) } }
+  ];
+  const texts = [['一隻貓在睡覺', '一隻貓在睡覺'], ['一隻貓在睡覺', '一隻狗'], ['一隻貓在睡覺', '火山爆發了']];
+  for (const pid of AI.PERSONAS.map(p => p.id)) for (let k = 0; k < 40; k++) {
+    for (const pg of pages) { const r = AI.react(seatOf(pid), pg, { salt: 'e' + k }); if (r) { n++; if (!ALBUM_EMOJI.includes(r.emoji)) outside.add(r.emoji); } }
+    for (const [a, b] of texts) { const r = AI.react(seatOf(pid), { kind: 'guess', text: b }, { prevText: a, salt: 't' + k }); if (r) { n++; if (!ALBUM_EMOJI.includes(r.emoji)) outside.add(r.emoji); } }
+  }
+  check(n > 50 && outside.size === 0, `角色按的表情都在畫冊列表裡（${n} 次${outside.size ? '，列表外：' + [...outside].join(' ') : ''}）`);
+}
 console.log(`\n${failed ? '✗' : '✓'} ${passed} 項通過${failed ? `，${failed} 項沒過` : ''}`);
 process.exit(failed ? 1 : 0);
