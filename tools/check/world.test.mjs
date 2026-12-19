@@ -218,7 +218,10 @@ console.log('跨書遞迴隔離、對話範圍、異常章節、語義門檻與�
     {id:'b4',enabled:false,entries:[entry('draftA','',{constant:true,dream:'dreamA'})]}]}
   const writes=[]
   const A={db:{getSetting:(k,d)=>k==='world.studio'?JSON.parse(JSON.stringify(studio)):d,setSetting:(k)=>writes.push(k)}}
-  const handler=new Function('A','return ('+body+')')(A)
+  const lines={dreamA:{cid:'speaker',kind:'campus'},dreamB:{cid:'speaker',kind:'fantasy'},none:{cid:'speaker',kind:''}}
+  let epoch=1
+  const handler=new Function('A','ywDreamDB','ywSessionOwner','Go','ywFileEpoch','ywBurstCurrent',
+    'return ('+body+')')(A,()=>({binding:id=>lines[id]}),()=>'u1',()=>epoch,1,()=>true)
   const call=async q=>{let out;await handler({req:{json:async()=>q},json:(o,s)=>(out={o,s:s||200})});return out}
   const msgs=[{r:'u',t:'我們在校園'},{r:'a',t:'嗯'}]
   let r=await call({characterId:'speaker',dreamId:'dreamA',kind:'campus',messages:msgs,state:{}})
@@ -233,6 +236,17 @@ console.log('跨書遞迴隔離、對話範圍、異常章節、語義門檻與�
   assert.equal(r.o.bound,2)
   assert.deepEqual(r.o.entries,[])
   assert.deepEqual(r.o.titles.sort(),['campus','lineA'])
+  for (const bad of [{characterId:'other'},{kind:'fantasy'},{dreamId:'missing'},{dreamId:'dreamB'}]) {
+    for (const peek of [true,false]){
+      const denied=await call({characterId:'speaker',dreamId:'dreamA',kind:'campus',peek,messages:msgs,...bad})
+      assert.equal(denied.s,409)
+      assert.doesNotMatch(JSON.stringify(denied.o),/只屬|校園|entries|titles/)
+    }
+  }
+  const late=call({characterId:'speaker',dreamId:'dreamA',kind:'campus',messages:msgs})
+  epoch++
+  assert.equal((await late).s,409)
+  lines.dreamA={cid:'other',kind:''}
   r=await call({characterId:'other',dreamId:'dreamA',kind:'',messages:msgs})
   assert.deepEqual(r.o.entries.map(x=>x.id).sort(),['lineA','otherA'])
   assert.equal((await call({characterId:'speaker'})).s,400)

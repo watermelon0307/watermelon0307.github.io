@@ -1,16 +1,9 @@
 import { chain, check } from './graph.mjs'
 import { validateCloud } from './cloud.mjs'
-import { esc, pretty, field, button as btn, $, option } from './ui.mjs'
+import { esc, pretty, download, field, button as btn, $, option } from './ui.mjs'
 
-const states = {
-  queued: '已排程',
-  running: '執行中',
-  paused: '已暫停',
-  cancelled: '已取消',
-  done: '已完成',
-  failed: '失敗',
-}
-const display = (time) => new Date(time).toLocaleString('zh-TW', { hour12: false })
+import { display, back, auditReceipt, taskCard, reviewTask, runOnce, historyView } from './cloud-handoff.mjs'
+
 const selectedAccount = () => {
   const session = JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null')
   check(
@@ -20,8 +13,32 @@ const selectedAccount = () => {
   check(!window.YWIdn?.scope, '雲端任務目前僅開放原始身分')
   return session
 }
-let pending
-async function request(action, body = {}) {
+let pending, transfer, controller, report
+const initialOwner = window.WMCP.owner()
+const versions = new Map()
+const modal = $('#modal')
+function retire() {
+  controller?.abort()
+  pending = transfer = controller = report = undefined
+  versions.clear()
+  if ($('#dialogbody [data-flow-cloud]')) {
+    $('#dialogbody').replaceChildren()
+    if (modal.open) modal.close()
+  }
+}
+modal.addEventListener('close', () => { if (!modal.open) retire() })
+window.addEventListener('pagehide', retire)
+document.addEventListener('yw:owner-leaving', retire)
+window.top.document.addEventListener('yowen:logout', retire)
+window.addEventListener('storage', e => {
+  if (!e.key || e.key === 'yowen_supabase_auth_v1') {
+    try { if (selectedAccount().user.id !== initialOwner) retire() } catch { retire() }
+  }
+})
+document.addEventListener('visibilitychange', () => { if (document.hidden) retire() })
+for (const evt of ['wos:covered', 'wos:hidden']) document.addEventListener(evt, retire)
+
+async function invoke(action, body, signal) {
   const cfg = window.top.YOWEN_AUTH_CONFIG || window.YOWEN_AUTH_CONFIG
   check(
     cfg?.supabaseUrl === 'https://lsgxrixqabdtlabjqyuz.supabase.co' && cfg.supabasePublishableKey,
@@ -33,13 +50,13 @@ async function request(action, body = {}) {
     cache: 'no-store',
     redirect: 'error',
     credentials: 'omit',
-    signal: AbortSignal.timeout(16000),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(16000)]),
     headers: {
       'Content-Type': 'application/json',
       Authorization: 'Bearer ' + account.access_token,
       apikey: cfg.supabasePublishableKey,
     },
-    body: JSON.stringify({ action, ...body }),
+    body: JSON.stringify({ ...body, action }),
   })
   const value = await response.json()
   check(account.user.id === selectedAccount().user.id, '帳號已切換')
@@ -49,9 +66,60 @@ async function request(action, body = {}) {
   )
   return value.result
 }
-export async function cloudPanel(action, id, project, show) {
+export async function cloudPanel(action, id, project, render, currentOwner) {
+  controller?.abort()
+  controller = new AbortController()
+  const { signal } = controller
+  const active = () => !signal.aborted && currentOwner() && !document.hidden
+  const show = (title, html) => {
+    if (!active()) return
+    render(title, '<div data-flow-cloud>' + html + '</div>')
+    modal.scrollTop = 0
+  }
+  const request = async (op, args = {}) => {
+    check(active(), '工作區已切換')
+    const result = await invoke(op, args, signal)
+    check(active(), '工作區已切換')
+    return result
+  }
+  try {
+    return await open(action, id, project, show, request, active)
+  } catch (e) {
+    if (!active()) return
+    show('雲端任務', '<p role="alert">' + esc(e.name === 'TimeoutError' ? '逾時，請先查看執行收據' : e.message) +
+      '</p>' + back + btn('dismiss', '關閉'))
+  }
+}
+async function open(action, id, project, show, request, active) {
   const last = project.versions.at(-1)
-  const back = btn('cloud', '回到雲端任務')
+  const revision = versions.get(id)
+  if (action === 'cloudExport') {
+    check(report?.id === id && selectedAccount().user.id === report.owner, '請重新開啟收據')
+    download('warmth-flow-receipt.json', JSON.stringify(report.receipt, null, 2))
+    return
+  }
+  report = undefined
+  if (action === 'cloudJournal') {
+    show('執行收據', '<p role="status">正在讀取執行紀錄…</p>')
+    const receipt = auditReceipt(await request('journal', { id }))
+    report = { id, owner: selectedAccount().user.id, receipt }
+    return show('執行收據', historyView(id, receipt))
+  }
+  if (action === 'cloudReview') {
+    check(!window.WMCP.stopped() && revision, '請重新整理工作清單，並確認未緊急停用')
+    show('裝置接手', '<p role="status">正在核對已暫停的工作…</p>')
+    const data = await request('review', { id, revision })
+    transfer = { ...reviewTask(id, revision, data), owner: selectedAccount().user.id }
+    return show('核對接手內容', transfer.html)
+  }
+  if (action === 'cloudTake') {
+    const task = transfer
+    transfer = undefined
+    check(task && task.id === id && task.revision === revision && task.owner === selectedAccount().user.id,
+      '請重新核對接手內容')
+    return runOnce(task, request, show, active)
+  }
+  transfer = undefined
   if (action === 'cloudProbe') {
     check(!window.WMCP.stopped(), '已緊急停用')
     const code = crypto.randomUUID().slice(0, 8).toUpperCase()
@@ -142,8 +210,10 @@ export async function cloudPanel(action, id, project, show) {
     return
   }
   if (action === 'cloudResult') {
+    show('最近一次雲端執行', '<p role="status">正在讀取…</p>')
     const data = await request('result', { id })
-    show('最近一次雲端執行', '<pre>' + pretty(data) + '</pre>' + back)
+    const info = data.source === 'device' ? '由登入裝置回傳，雲端只檢查格式與授權。' : '由雲端背景主機執行。'
+    show('最近一次執行', '<p>' + info + '</p><pre>' + pretty(data) + '</pre>' + back)
     return
   }
   if (action === 'cloudSubmit') {
@@ -162,9 +232,13 @@ export async function cloudPanel(action, id, project, show) {
       )
     )
       return
-    await request(op, { id })
+    check(['pause', 'resume', 'cancel', 'erase', 'stop'].includes(op), '無效操作')
+    if (op === 'resume') check(!window.WMCP.stopped(), '已緊急停用')
+    show('雲端任務', '<p role="status">確認任務狀態中…</p>')
+    await request(op, { id, revision })
   }
   pending = null
+  versions.clear()
   show('雲端任務', '<p role="status">讀取帳號任務中…</p>')
   let list
   try {
@@ -176,47 +250,25 @@ export async function cloudPanel(action, id, project, show) {
         esc(e.name === 'TimeoutError' ? '請求逾時，請檢查連線' : e.message) +
         '</p><p>需要使用原始身分登入餘溫。未登入時，仍可在這台裝置編輯及執行工作流。</p>' +
         btn('cloud', '重新整理') +
+        btn('tasks', '任務中心') +
         btn('dismiss', '回到工作室'),
     )
     return
   }
+  for (const task of list) versions.set(task.id, task.revision)
   show(
     '雲端任務',
-    '<p>關閉網頁後仍可執行。每分鐘派送，支援時間、分支、資料轉換和輸出。僅接受無角色、無斷點的已發布版本。</p>' +
+    '<p>關閉網頁後仍可執行。每分鐘派送，支援時間、分支、資料轉換和輸出。僅接受無角色、無斷點的已發布版本。</p><p>想改用另一台裝置執行一次？先暫停，再登入同一帳號選「在這台接手」。裝置執行時需保持頁面開啟。</p>' +
       '<div class="actions">' +
       (last ? btn('cloudNew', '排程 v' + last.version, 'plus', 'primary') : '請先發布工作流') +
       btn('cloudProbe', '跨裝置核對', 'network') +
+      btn('tasks', '任務中心') +
       btn('cloud', '重新整理') +
       (list.some((r) => ['queued', 'running', 'paused'].includes(r.state))
         ? btn('cloudStop', '全部取消', '', 'danger')
         : '') +
       '</div>' +
-      (list
-        .map(
-          (r) =>
-            '<article class="card"><div class="heading"><b>' +
-            esc(r.name) +
-            ' · v' +
-            esc(r.version) +
-            '</b><small>' +
-            esc(states[r.state]) +
-            '</small></div><p>完成 ' +
-            r.completed +
-            ' 次 · ' +
-            (['queued', 'paused'].includes(r.state)
-              ? '排定 ' + display(r.due)
-              : '更新 ' + display(r.updated)) +
-            '</p><div class="actions">' +
-            (r.hasResult ? btn('cloudResult', '查看結果', '', 'secondary', r.id) : '') +
-            (['queued', 'running', 'paused'].includes(r.state)
-              ? (r.state === 'paused'
-                  ? btn('cloudResume', '恢復', '', 'secondary', r.id)
-                  : btn('cloudPause', '暫停', '', 'secondary', r.id)) +
-                btn('cloudCancel', '取消', '', 'danger', r.id)
-              : btn('cloudErase', '清除', '', 'danger', r.id)) +
-            '</div></article>',
-        )
-        .join('') || '<p class="muted">目前沒有雲端任務。</p>') +
+      (list.map(taskCard).join('') || '<p class="muted">目前沒有雲端任務。</p>') +
       '<small>每個帳號最多 10 個有效任務、24 小時新增 20 筆、最多 60 筆記錄。保留最近一次輸出，暫停 30 天後清理。電腦本機、雲端各自管理，請在此處取消雲端任務。</small>',
   )
 }

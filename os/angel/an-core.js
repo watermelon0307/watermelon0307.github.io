@@ -112,6 +112,17 @@
   // ---------- 抽屜（手機、平板）與右側欄（電腦） ----------
   // 抽屜可以疊：在個人頁裡按封鎖、在社群裡發文，關掉後回到原本那一層（不重新載入）
   var sheetOn = null, lastFocus = null, stack = [];
+  // 抽屜下層是脫離 DOM 的 DocumentFragment。授權改變要連下層一起清空，
+  // 但只重讀目前看得見的個人頁。返回時才讀其餘頁面。
+  AN.refreshProfiles = function (visible) {
+    function invalidate(root) {
+      const box=root && root.querySelector('.an-sh-b');
+      if (box && box.refreshProfile) box.refreshProfile(visible && box.isConnected);
+    }
+    invalidate(AN.aside);
+    invalidate(AN.sheetEl);
+    stack.forEach(p=>invalidate(p.frag));
+  };
   function wideAside() { return window.matchMedia && window.matchMedia('(min-width: 1180px)').matches; }
   AN.reduce = function () { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
   // AN.panel({ title, body, aside: 寬螢幕可以放右側欄, key, flush })：回傳裝內容的元素
@@ -147,6 +158,8 @@
       AN.sheetEl.appendChild(prev.frag);
       AN.sheetEl.setAttribute('aria-label', prev.label);
       sheetOn = prev.key;
+      const box=AN.sheetEl.querySelector('.an-sh-b');
+      if(box?.resumeProfile)box.resumeProfile();
       if (prev.focus && prev.focus.isConnected) try { prev.focus.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
       return true;
     }

@@ -104,6 +104,8 @@
   .rd-card .row{ display:flex; gap:8px; padding:4px 14px 16px; }
   .rd-card .row input{ flex:1; min-width:0; border:0; border-radius:12px; padding:10px; background:rgba(255,255,255,.08); color:#E8EDF6; font-size:15px; }
   .rd-card .row button{ border:0; border-radius:12px; padding:10px 16px; background:var(--ac); color:#231a0c; font-weight:800; cursor:pointer; }
+  /* 讀書會（K3）：帶到讀書會的兩顆鍵至少 44 高 */
+  .rd-card .row button[data-clubsend], .rd-card .row button[data-clubgo]{ min-height:44px; }
 </style>
 </head>
 <body>
@@ -147,7 +149,8 @@
   function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   function books() { try { var a = JSON.parse(lsGet(LS) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   function saveBooks(a) { return lsSet(LS, JSON.stringify(a.slice(0, 50))); }
-  function all() { var a = books(); return a.some(function (b) { return b.id === 'sample'; }) ? a : [SAMPLE].concat(a); }
+  var TEMP = null;   // 讀書會：這台裝置的書架上沒有的那本，先用 ANGEL.NET 讀書會存的那一份讀（不放進書架）
+  function all() { var a = books(); a = a.some(function (b) { return b.id === 'sample'; }) ? a : [SAMPLE].concat(a); return TEMP ? a.concat([TEMP]) : a; }
   function posMap() { try { return JSON.parse(lsGet(POS) || '{}') || {}; } catch (e) { return {}; } }
   function savePos(id, r) { var m = posMap(); m[id] = r; lsSet(POS, JSON.stringify(m)); }
 
@@ -159,9 +162,10 @@
     for (var i = 0; i < list.length; i++) if (list[i].id === id) b = list[i];
     if (!b) b = list[0];
     curId = b.id; curBook = b;
-    lsSet(LAST, b.id);   // 下次打開接著看這本
+    if (!b.temp) lsSet(LAST, b.id);   // 下次打開接著看這本（讀書會那一份不記）
     $('#rd-title').textContent = b.title || '';
     $('#rd-byline').textContent = b.by || '';
+    paraOffs = null; clubPos = -1; clubNext = -1;
     $('#rd-head').textContent = b.title || T('read.title', '一起看書');
     $('#rd-text').innerHTML = paras(b.text).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
     var sc = $('.rd-body'); sc.scrollTop = 0;
@@ -180,10 +184,11 @@
     readR = h > 0 ? r : 1;
     $('#rd-bar').style.transform = 'scaleX(' + r.toFixed(4) + ')';
     if (curId) { pend = [curId, r]; if (!saveT) saveT = setTimeout(flushPos, 300); }
+    clubSoon();
   }
   // 閱讀位置：捲動時每一格都寫 localStorage 會卡（iPhone 上是同步寫入），改成停手 0.3 秒內寫一次；換書、離開、切到背景時立刻寫
   var pend = null, saveT = null;
-  function flushPos() { if (saveT) { clearTimeout(saveT); saveT = null; } if (pend) { savePos(pend[0], pend[1]); pend = null; } }
+  function flushPos() { if (saveT) { clearTimeout(saveT); saveT = null; } if (pend) { savePos(pend[0], pend[1]); pend = null; } clubFlush(); }
   window.addEventListener('pagehide', flushPos);
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushPos(); });
   var tick = null;
@@ -364,6 +369,7 @@
     var h = '<h4>' + esc(T('read.shelf', '書架')) + '</h4>';
     h += list.map(function (b) { return '<button class="bk ' + (b.id === curId ? 'on' : '') + '" data-open="' + esc(b.id) + '"><span>' + esc(b.title) + '</span><span>' + (b.id === curId ? '✓' : '') + '</span></button>'; }).join('');
     h += '<button class="bk" data-add="1"><span>＋ ' + esc(T('read.add', '貼上一本新的書')) + '</span><span></span></button>';
+    if (W && W.live && W.api && curBook && curBook.id !== 'sample' && !curBook.temp) h += '<button class="bk" data-club="1"><span>' + esc(T('read.club', '帶《{t}》到讀書會').replace('{t}', function () { return curBook.title || ''; })) + '</span><span>' + esc(clubOf(curId) ? T('read.club.on', '已帶過去') : '') + '</span></button>';
     sheet(h);
   });
   $('#rd-cardbody').addEventListener('click', function (e) {
@@ -379,6 +385,9 @@
       if (r === 'end') { send(true); return; }
       if (r === 'ai') { closeSheet(); if (W && W.go) W.go('AI.html'); return; }
     }
+    if (t.closest('[data-club]')) { clubSheet(); return; }
+    if (t.closest('[data-clubgo]')) { var bk = t.closest('[data-clubgo]').getAttribute('data-clubgo'); try { sessionStorage.setItem('an:book', JSON.stringify({ book: bk, t: Date.now() })); } catch (er) { /* 略過 */ } closeSheet(); W.go('Angel.html'); return; }
+    if (t.closest('[data-clubsend]')) { clubSend(t.closest('[data-clubsend]')); return; }
     var o = t.closest('[data-open]');
     if (o) { openBook(o.getAttribute('data-open')); closeSheet(); return; }
     var a = t.closest('[data-add]');
@@ -400,6 +409,84 @@
     }
   });
 
+  // ---------- 讀書會（ANGEL.NET，K3） ----------
+  // 「帶到讀書會」：把這本書的文字複製一份到 ANGEL.NET 的讀書會（POST /api/an/books，存在這台裝置的餘溫資料裡，跟著匯出）；這裡的書不動。
+  // 讀這本書時，讀到哪裡（段落開頭的字數位置）回報給讀書會（POST /api/an/books/:id/progress），成員的摘錄就只到你讀到的地方。
+  // 讀書會的「去讀這章」寫 sessionStorage 的 warmth.read.goto（{ book, ref, from, t }）：書架上有就打開那本、捲到那一章；沒有就用讀書會那一份讀。
+  var CLUB = { map: null, loading: false };
+  function clubOf(id) { if (TEMP && id === TEMP.id) return TEMP.bk; return CLUB.map && CLUB.map[id] || null; }
+  function clubLoad() {
+    if (!(W && W.live && W.api) || CLUB.loading) return Promise.resolve();
+    CLUB.loading = true;
+    return W.api('/api/an/books').then(function (r) {
+      var m = {}; ((r && r.books) || []).slice().reverse().forEach(function (b) { if (b.ref) m[b.ref] = b.id; });
+      CLUB.map = m; CLUB.loading = false;
+    }, function () { CLUB.loading = false; });
+  }
+  var paraOffs = null, clubPos = -1, clubT = 0, clubNext = -1;
+  function offs() {   // 每一段在原文裡的開頭位置（跟讀書會存的那一份同一套字數）
+    if (paraOffs) return paraOffs;
+    var t = String(curBook && curBook.text || ''), at = 0;
+    paraOffs = paras(t).map(function (p) { var i = t.indexOf(p, at); if (i < 0) i = at; at = i + p.length; return i; });
+    return paraOffs;
+  }
+  function clubAt() {   // 現在讀到的位置；畫面被外殼收起來（沒有版面）時量不到，回 -1，不把「收起來」當成讀完
+    var sc = $('.rd-body'); if (!sc || !sc.clientHeight || !curBook) return -1;
+    var h = sc.scrollHeight - sc.clientHeight, r = h > 0 ? sc.scrollTop / h : 1, i = nowPara(), o = offs();
+    return r >= 0.98 ? String(curBook.text || '').length : i >= 0 && o[i] != null ? o[i] : -1;
+  }
+  function clubSoon() { if (!clubOf(curId)) return; var at = clubAt(); if (at >= 0) clubNext = at; clearTimeout(clubT); clubT = setTimeout(clubFlush, 4000); }
+  function clubFlush() {
+    clearTimeout(clubT); clubT = 0;
+    var bk = clubOf(curId); if (!bk || !curBook) return;
+    var at = clubAt(), pos = at >= 0 ? at : clubNext;
+    if (pos < 0 || pos === clubPos) return;
+    clubPos = pos;
+    W.api('/api/an/books/' + encodeURIComponent(bk) + '/progress', { body: { pos: pos } }).catch(function () { clubPos = -1; });
+  }
+  function clubSheet() {
+    var b = curBook, had = clubOf(curId);
+    sheet('<h4>' + esc(T('read.club', '帶《{t}》到讀書會').replace('{t}', function () { return b.title || ''; })) + '</h4>' +
+      '<p class="rd-sub">' + esc(T('read.club.sub', '會複製一份這本書的文字到 ANGEL.NET 的讀書會（存在這台裝置的餘溫資料裡，匯出時一起帶走）；這裡的書不會被改動。讀書會裡的角色每次只讀到一章裡的一段摘錄（最多 600 字），心得標「AI 生成」。')) + '</p>' +
+      '<div class="rd-err" id="rd-err" role="alert" hidden></div>' +
+      '<div class="row"><button type="button" data-clubsend="1">' + esc(had ? T('read.club.again', '再帶一次') : T('read.club.go', '帶過去')) + '</button>' +
+      (had ? '<button type="button" class="ghost" data-clubgo="' + esc(had) + '">' + esc(T('read.club.make', '去建立讀書會')) + '</button>' : '') + '</div>');
+  }
+  function clubSend(btn) {
+    var b = curBook; btn.disabled = true; btn.textContent = T('read.sending', '送出中…');
+    W.api('/api/an/books', { body: { title: b.title || '', text: String(b.text || ''), ref: b.id } }).then(function (r) {
+      CLUB.map = CLUB.map || {}; CLUB.map[b.id] = r.id; clubPos = -1; clubSoon();
+      sheet('<h4>' + esc(r.duplicate ? T('read.club.dup', '這本書已經在讀書會的書架上了') : T('read.club.done', '帶過去了')) + '</h4>' +
+        '<p class="rd-sub">' + esc(r.duplicate ? T('read.club.dup.sub', '同一份文字之前帶過，不會再存一份。') : T('read.club.done.sub', '《{t}》{c} 字，切成 {n} 章。').replace('{t}', function () { return r.title; }).replace('{c}', r.chars).replace('{n}', r.chapters) + (r.auto ? T('read.club.auto', '書裡沒有「第…章」這類標題，所以照段落自動分段。') : '')) + '</p>' +
+        '<div class="row"><button type="button" data-clubgo="' + esc(r.id) + '">' + esc(T('read.club.make', '去建立讀書會')) + '</button></div>');
+    }, function (e) {
+      btn.disabled = false; btn.textContent = T('read.club.go', '帶過去');
+      fail(T('read.club.fail', '沒有帶過去') + '：' + (e && e.message ? e.message : T('read.err.unknown', '不明原因')));
+    });
+  }
+  function goPara(from) {   // 捲到那一章開頭所在的段落
+    var o = offs(), i = 0;
+    for (var k = 0; k < o.length; k++) if (o[k] <= from) i = k;
+    var p = ps()[i], sc = $('.rd-body');
+    if (p) setTimeout(function () { sc.scrollTop = Math.max(0, p.offsetTop - $('.rd-top').offsetHeight - 8); updateBar(); }, 40);
+  }
+  function takeGoto() {
+    var raw = null, o = null;
+    try { raw = sessionStorage.getItem('warmth.read.goto'); if (raw != null) sessionStorage.removeItem('warmth.read.goto'); } catch (e) { raw = null; }
+    try { o = raw ? JSON.parse(raw) : null; } catch (e) { o = null; }
+    if (!o || typeof o.book !== 'string' || !(Date.now() - (+o.t || 0) < 6e5)) return;
+    var from = Math.max(0, +o.from || 0), mine = o.ref && books().some(function (b) { return b.id === o.ref; });
+    closeSheet();
+    if (mine) { CLUB.map = CLUB.map || {}; CLUB.map[o.ref] = o.book; openBook(o.ref, false); goPara(from); return; }
+    if (!(W && W.live && W.api)) return;
+    W.api('/api/an/books/' + encodeURIComponent(o.book) + '?text=1').then(function (b) {
+      TEMP = { id: 'an:' + b.id, bk: b.id, temp: true, title: b.title, by: T('read.club.copy', 'ANGEL.NET 讀書會存的那一份（不在這台裝置的書架上）'), text: b.text || '' };
+      openBook(TEMP.id, false); goPara(from);
+      toast(T('read.club.temp', '這本書不在這台裝置的書架上：先用讀書會存的那一份讀'));
+    }, function (e) { toast(T('read.club.nobook', '打不開讀書會的這本書') + '：' + (e && e.message || '')); });
+  }
+  window.addEventListener('pagehide', clubFlush);
+
   applyTheme();
   // 打開時接著看上一次看的那本（以前讀的 warmth.read.open 沒有任何地方寫，拿掉了）
   openBook(lsGet(LAST) || 'sample');
@@ -416,7 +503,8 @@
   // 角色改了名字、換了頭像、刪掉了（外殼的 refresh characters 事件）：重讀名單
   if (W && W.on) W.on(function (ev) { if (ev && ev.type === 'refresh' && ev.scope === 'characters') loadChars(true); });
   // 從別的畫面回來（例如剛去設好 AI）：安靜地重讀名單和模型設定，陪讀列和抽屜的說法跟著變
-  if (W && W.onVisibility) W.onVisibility(function (shown) { if (shown && C.st === 'ok') loadChars(true); });
+  if (W && W.onVisibility) W.onVisibility(function (shown) { if (shown && C.st === 'ok') loadChars(true); if (shown) takeGoto(); else clubFlush(); });
+  clubLoad().then(function () { clubSoon(); takeGoto(); });
 })();
 </script>
 </body>

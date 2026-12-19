@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F1FAF5">
+<title>兔兔跳跳</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Hop" data-fit="flex"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 圓體數字（Fredoka）＋黑體中文；沒有網路時退回系統字體 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="hop.css">
+</head>
+<body>
+<div id="hop" data-wos-root data-screen="home" data-theme="sweet">
+  <canvas id="hopc" class="hop-c" role="img" aria-label="兔兔跳跳的遊戲畫面"></canvas>
+  <div id="hoppops" class="hop-pops" aria-hidden="true"></div>
+  <div id="hophud" class="hop-hud" hidden></div>
+  <main id="hopui" class="hop-ui"></main>
+  <div id="hopflash" class="hop-flash" aria-hidden="true"></div>
+  <div id="hopsheet" class="hop-sheetwrap" hidden></div>
+  <div id="hoptoast" class="hop-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="hop-engine.js"></script>
+<script src="hop-data.js"></script>
+<script src="hop-sfx.js"></script>
+<script src="hop-game.js"></script>
+<script src="hop.js"></script>
+</body>
+</html>

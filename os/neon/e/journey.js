@@ -143,7 +143,7 @@
     ].filter(a=>a[0]);
   }
   views.saves=ctx=>pixel.saves(ctx);
-  views.agenda=({s,d,N,title,row,label,action,body,panel,go,pay,note})=>{
+  views.agenda=({s,d,N,title,row,label,action,body,panel,go,pay,note,report})=>{
     title('今日生活',calendar(s.day)+' · '+s.distName+' · '+s.locName);
 
     const tasks=[
@@ -186,6 +186,13 @@
     label('自由探索');
     row('新霓日報',pixel.bulletin().news.slice(0,2).map(t=>t[0]).join(' · '),()=>pixel.phone('feed'));
     row('城市導航與百科','六區場館、中央車站、回家',()=>go('atlas'));
+    if(['center','alley','academy','harbor','green','seawall'].includes(s.dist)&&G!==G.parent){
+      try{
+        if(G.parent.YWVoyage)row('帶地區章到旅途手帳',s.distName+' · 選好世界線再收藏。只帶行政區，不帶市民資料。',()=>{
+          if(!G.parent.YWVoyage.present(G))report('請回到本市，從餘溫主畫面重新開啟。');
+        });
+      }catch{}
+    }
     row('住宅與生活',s.homeName+' · 2.5D 裝修、家具',()=>go('housing'));
     row('上課與工作','應徵、排班、校園、接案',()=>go('path'));
     row('創作與經營','服裝印花、音樂製作、品牌',()=>go('studio'));

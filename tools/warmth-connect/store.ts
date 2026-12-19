@@ -158,6 +158,7 @@ export function workspace(db: DatabaseSync, owner: string, key: Buffer, guard = 
         error,
         completed: states.filter((s) => s.status === 'Completed').length,
         uncertain: states.some((s) => s.uncertain),
+        retryable: status === 'Failed' && states.some((s) => s.status === 'Failed'),
       }
     })
   }

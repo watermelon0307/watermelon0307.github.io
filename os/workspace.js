@@ -339,10 +339,14 @@
   /* ───────── 接下來 7 天（GET /api/life/calendar） ───────── */
   function evSub(it) {
     if (it.src === 'todo') return it.ref && it.ref.by && it.ref.by !== 'user' ? 'TA（' + (it.charName || 'TA') + '）幫你加的待辦' : '你的待辦';
-    if (it.src === 'event') return 'ANGEL.NET';
+    if (it.src === 'event') return TC.eventText(it);
     if (it.src === 'plan') return '監督計畫' + (it.charName ? ' · ' + it.charName : '');
     return it.whoName || it.charName || '';
   }
+  const agenda = TC.agenda(W, loadWeek, () => {
+    guard('week'); S.week = null;
+    renderWeek(); hero();
+  });
   function renderWeek() {
     if (!body('week')) return;
     right('week', go('Settings.dc.html#todo', '完整的一週'));
@@ -357,17 +361,19 @@
     const items = w.d.items.filter((x) => x.date === sel.k);
     let list;
     if (!items.length) list = '<p class="ws-muted ws-pad">' + (S.weekDay === 0 ? '今天' : (sel.d.getMonth() + 1) + '/' + sel.d.getDate()) + '沒有排定的安排。</p>';
-    else list = '<ul class="ws-evs">' + items.slice(0, 12).map((it) => '<li class="ws-ev" data-src="' + esc(it.src) + '"><span class="ws-ev-t wk-num">' + esc(it.allDay ? '整天' : it.time || '') + '</span><div class="ws-ev-m"><span' + (it.done ? ' class="done"' : '') + '>' + esc(it.title) + '</span>' + (evSub(it) ? '<small>' + esc(evSub(it)) + '</small>' : '') + '</div>' + tag(it.label || '依資料整理', it.gen) + '</li>').join('') + '</ul>' + (items.length > 12 ? '<p class="ws-more">這天還有 ' + (items.length - 12) + ' 筆，' + go('Settings.dc.html#todo', '到完整的一週看') + '</p>' : '');
+    else list = '<ul class="ws-evs">' + items.slice(0, 12).map((it) => '<li class="ws-ev" data-src="' + esc(it.src) + '"><span class="ws-ev-t wk-num">' + esc(it.allDay ? '整天' : it.time || '') + '</span><div class="ws-ev-m"><span' + (it.done ? ' class="done"' : '') + '>' + esc(it.title) + '</span>' + (evSub(it) ? '<small>' + esc(evSub(it)) + '</small>' : '') + '</div>' + tag(it.label || '依資料整理', it.gen) + (TC.eventLink(it) ? '<button type="button" class="wk-btn-ghost ws-act" data-a="event" data-id="' + esc(it.id) + '" aria-label="開啟' + esc(it.title) + '">查看</button>' : '') + '</li>').join('') + '</ul>' + (items.length > 12 ? '<p class="ws-more">這天還有 ' + (items.length - 12) + ' 筆，' + go('Settings.dc.html#todo', '到完整的一週看') + '</p>' : '');
     const more = w.d.total > w.d.items.length ? '<p class="ws-more">這 7 天一共 ' + w.d.total + ' 筆，只載入了前 ' + w.d.items.length + ' 筆。</p>' : '';
     set('week', strip + list + more);
   }
   async function loadWeek() {
     if (!live()) { renderWeek(); return; }
+    agenda.begin();
     const ok = guard('week'), t0 = today();
     try {
-      const d = await api('/api/life/calendar?from=' + ymdOf(t0) + '&to=' + ymdOf(addDays(t0, 6)) + '&src=' + WEEK_SRC + '&limit=300');
+      const d = await api('/api/life/calendar?from=' + ymdOf(t0) + '&to=' + ymdOf(addDays(t0, 6)) + '&src=' + WEEK_SRC + '&limit=300&carry=1');
       if (!ok()) return;
       S.week = { d: { items: Array.isArray(d && d.items) ? d.items : [], total: Number(d && d.total) || 0 } };
+      agenda.update(S.week.d.items, d?.now);
     } catch (e) { if (!ok()) return; S.week = { err: msg(e) }; }
     renderWeek(); hero();
   }
@@ -599,7 +605,7 @@
       '<p class="ws-muted ws-pad">唯讀：要勾選、計時請到時光研究所。' + (sample ? '標「範例」的是 App 第一次打開時自己放的。' : '') + '</p>');
   }
 
-  /* ───────── 檔案（既有項目的索引，不另建檔案系統） ───────── */
+  /* ───────── 檔案（保留備忘錄、手帳與相簿的原有權限。獨立文件由 Files 管理。） ───────── */
   function diaryBooks() {
     try {
       const d = JSON.parse(localStorage.getItem('warmth.diary') || 'null');
@@ -631,6 +637,8 @@
     const openN = notes.filter((n) => !n.lock).sort((a, b) => (+b.at || 0) - (+a.at || 0));
     const dy = diaryBooks();
     let html = '<div class="ws-files">';
+    if (live()) html += '<div class="ws-file"><button type="button" class="ws-file-h" data-go="Files.html"><span class="ws-file-i">' + svg('folder') + '</span><span><b>' + esc(window.WarmthI18n?.t('files.title') || '虛擬檔案') + '</b><small>' + esc(window.WarmthI18n?.t('files.sub') || '資料夾、文件、戰役紀錄與回收站') + '</small></span></button></div>';
+    if (live()) html += '<div class="ws-file"><button type="button" class="ws-file-h" data-go="Stage.html"><span class="ws-file-i">' + svg('folder') + '</span><span><b>' + esc(window.WarmthI18n?.t('files.newStage') || '分鏡劇場') + '</b><small>' + esc(window.WarmthI18n?.t('files.stageNote') || '選角、劇本與多結局演出') + '</small></span></button></div>';
     // 備忘錄
     html += '<div class="ws-file"><button type="button" class="ws-file-h" data-go="Notes.dc.html"><span class="ws-file-i">' + svg('note') + '</span><span><b>備忘錄</b><small>' + esc(nd.err ? nd.err : notes.length ? notes.length + ' 則' + (locked ? '，上鎖的 ' + locked + ' 則不列出' : '') : '還沒有備忘錄') + '</small></span>' + svg('right') + '</button>';
     if (openN.length) html += '<ul class="ws-file-l">' + openN.slice(0, 3).map((n) => '<li><button type="button" data-a="note-open" data-id="' + esc(n.id) + '"><span>' + esc(noteTitle(n)) + '</span><time>' + esc(n.at ? TC.whenText(n.at) : '') + '</time></button></li>').join('') + '</ul>';
@@ -794,6 +802,7 @@
     else if (a === 'today') { S.today = null; hero(); loadToday(); }
     else if (a === 'todos') { S.todos = null; renderTodos(); loadTodos(); }
     else if (a === 'week') { S.week = null; renderWeek(); loadWeek(); }
+    else if (a === 'event' && valid()) TC.openEvent(W, S.week?.d?.items.find(it => it.id === id));
     else if (a === 'remind') { S.remind = null; renderRemind(); loadRemind(); }
     else if (a === 'journal') { S.journal = null; renderJournal(); loadJournal(); }
     else if (a === 'share' && b.dataset.k) shareTog(b.dataset.k);
@@ -824,6 +833,8 @@
   });
   root.addEventListener('focusout', (e) => { if (e.target.id === 'ws-s' && e.target === $('ws-s')) scratchSave(true); });
   $('ws-back').addEventListener('click', () => { if (closeSheet()) return; if (W && W.back) W.back(); else history.back(); });
+  $('ws-widgets').setAttribute('aria-label',window.WarmthI18n?.t('widget.open')||'小組件');
+  $('ws-widgets').addEventListener('click', () => {if(W?.live)W.go('Widgets.html',$('ws-widgets'));else toast('請從餘溫主畫面開啟');});
   $('ws-arrange').addEventListener('click', () => { sheetArrange(); sheetShow('arrange', '編排區塊'); });
   $('ws-scrim').addEventListener('click', closeSheet);
   $('ws-sheet-x').addEventListener('click', closeSheet);
@@ -858,9 +869,51 @@
     else if (ev.scope === 'life:share') loadShare();
     else if (ev.scope === 'all' || ev.scope === 'characters') { S.chars = null; loadAll(); }
   });
+  // Read the latest eligible receipt, leaving the workspace unchanged when
+  // logging is off or the host is an older build. Never persist this preview.
+  const receipt=$('ws-receipt');
+  let receiptSeq=0, onScreen=false, queuedReceipt=false;
+  function clearReceipt(){
+    ++receiptSeq;
+    receipt.hidden=true;
+    receipt.children[1].textContent='';
+  }
+  function loadReceipt(){
+    if(!valid() || !live() || !onScreen || queuedReceipt)return;
+    queuedReceipt=true;
+    queueMicrotask(async()=>{
+      queuedReceipt=false;
+      if(!valid() || !onScreen)return;
+      const seq=++receiptSeq;
+      try{
+        const {recent}=await api('/api/core/activity');
+        if(seq!==receiptSeq || !valid() || !onScreen)return;
+        if(!recent){clearReceipt();return;}
+        const l=window.WarmthI18n;
+        const at=new Intl.DateTimeFormat(l.lang(),{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(recent.at);
+        receipt.children[0].textContent=l.t('core.title');
+        receipt.children[1].textContent=at+' · '+l.t('core.'+recent.topic);
+        receipt.hidden=false;
+      } catch { if(seq===receiptSeq)clearReceipt(); }
+    });
+  }
+  receipt.onclick=()=>{if(valid() && onScreen && !receipt.hidden)W.go('Universe.html',receipt);};
+  W?.onVisibility?.(v=>{onScreen=v;if(v)loadReceipt();else clearReceipt();});
+  W?.on?.(ev=>{
+    if(!ev || !valid())return;
+    if(ev.type==='memory_change' || ev.type==='refresh' && /^(?:core:privacy|an:|character|proactive|relationship|privacy|pause|all$)/.test(ev.scope||'')){
+      clearReceipt();loadReceipt();
+    } else if(ev.type==='refresh' && ev.scope==='core:changes')loadReceipt();
+  });
+  window.addEventListener('storage',ev=>{
+    if(!ev.key || ev.key.includes('warmth.mem.meta.')){clearReceipt();loadReceipt();}
+  });
+  document.addEventListener('warmth:lang',loadReceipt);
   function retirePage() {
     if (retired) return;
     retired = true;
+    clearReceipt();
+    agenda.stop();
     clearTimeout(scratchT);
     discardHeld();
     draft = null; scratchBase = ''; S.todoInput = ''; S.doc = blank(); S.jText = null;

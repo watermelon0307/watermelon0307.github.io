@@ -32,10 +32,14 @@
   function saveList(a) { return lsSet(IDX, JSON.stringify({ v: 1, list: a.slice(0, MAX_APPS) })); }
   function meta(id) { var a = list(); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
   function body(id) { var b = okId(id) ? parse(lsGet(BODY + id), null) : null; return b && typeof b.html === 'string' ? b : null; }
-  function get(id) { var m = meta(id), b = m && body(id); return m && b ? Object.assign({}, m, { html: b.html, q: b.q || '', hist: Array.isArray(b.hist) ? b.hist : [] }) : null; }
+  function get(id) {
+    var m=meta(id), b=m&&body(id);
+    if(!m||!b||!!m.sdk!==!!b.sdk||m.pin!==b.pin)return null;
+    return Object.assign({},m,{html:b.html,q:b.q||'',hist:Array.isArray(b.hist)?b.hist:[]});
+  }
 
   // 存一個 App（新的或改版）：app＝{ id?, name, emoji, color, icon?, html, q?, author?, desc?, home? }
-  function save(app) {
+  function save(app, managed) {
     var html = String(app.html || '');
     if (!html.trim()) return { ok: false, msg: '還沒有程式可以存' };
     if (html.length > MAX_HTML) return { ok: false, msg: '這個 App 太大了（超過 150 KB），請 AI 精簡一點' };
@@ -43,6 +47,7 @@
     for (i = 0; i < a.length; i++) if (a[i].id === id) { old = a[i]; break; }
     if (!old && a.length >= MAX_APPS) return { ok: false, msg: '最多存 ' + MAX_APPS + ' 個 App，先刪掉幾個不用的' };
     var prev = body(id), hist = prev && Array.isArray(prev.hist) ? prev.hist.slice() : [];
+    if ((old && old.sdk || prev && prev.sdk) && !managed) return { ok: false, msg: '請到開發者控制台升級 SDK 應用' };
     if (prev && prev.html && prev.html !== html) hist.unshift({ html: prev.html, q: prev.q || '', at: Date.now() });
     var emoji = clean(app.emoji, 8) || '✨', color = okColor(app.color);
     var m = {
@@ -52,17 +57,55 @@
       home: app.home != null ? !!app.home : !!(old && old.home), at: Date.now(), made: (old && old.made) || Date.now()
     };
     var b = { html: html, q: clean(app.q != null ? app.q : (prev && prev.q) || '', 400), hist: [] };
+    if (managed) {
+      b.sdk = m.sdk = managed.sdk;
+      b.pin = m.pin = managed.pin;
+      // A rollback would resurrect unreviewed code. Old exports can
+      // be inspected as text but must be versioned again to execute.
+      hist = [];
+    }
+    var before = lsGet(BODY+id);
     for (i = 0; i < hist.length && b.hist.length < 3; i++) { b.hist.push(hist[i]); if (JSON.stringify(b).length > MAX_HTML * 3) { b.hist.pop(); break; } }
     if (!lsSet(BODY + id, JSON.stringify(b))) { b.hist = []; if (!lsSet(BODY + id, JSON.stringify(b))) return { ok: false, msg: '裝置空間不夠，存不下這個 App' }; }
     if (old) a[i = a.indexOf(old)] = m; else a.unshift(m);
-    if (!saveList(a)) return { ok: false, msg: '裝置空間不夠，存不下清單' };
+    if (!saveList(a)) {
+      if (before==null) lsDel(BODY+id); else lsSet(BODY+id,before);
+      return { ok: false, msg: '裝置空間不夠，存不下清單' };
+    }
     emit();
     return { ok: true, id: id, app: m };
+  }
+  async function installSDK(raw, pin, previous, current) {
+    const kit=window.YWDevKit, pkg=kit.normalize(raw), owner=window.WOS?.draftOwner?.();
+    const actual=await kit.digest(pkg);
+    kit.check(actual===pin,'changed',409);
+    const commit=()=>{
+      kit.check((!current||current()) && window.WOS?.isCurrentProfile() && owner===window.WOS.draftOwner() && window.top.ywLock?.writable?.()!==false,'profile_changed',409);
+      const all=list(), matches=all.filter(m=>m.sdk?.id===pkg.sdk.id), old=matches[0];
+      kit.check(matches.length<=1 && (old?.pin||'')===previous,'changed',409);
+      if(old) {
+        const last=kit.stored(old,body(old.id));
+        kit.check(kit.compare(pkg.sdk.version,last.sdk.version)>0,'obsolete',409);
+      }
+      const id=old?.id||('a'+kit.random().slice(0,21));
+      if(!old)kit.check(!body(id)&&!meta(id)&&lsGet(DATA+id)==null,'changed',409);
+      const key=kit.pinKey(id), local=parse(lsGet(key),null);
+      if(local?.id===pkg.sdk.id && local.pin!==pin)
+        kit.check(kit.compare(pkg.sdk.version,local.version)>0,'obsolete',409);
+      // Installing new source never silently enables it. Existing versions
+      // keep their identity and home icon, but cannot reuse launch consent.
+      const result=save({id,name:pkg.name,html:pkg.html,author:pkg.author,desc:pkg.description,
+        emoji:pkg.icon.emoji,color:pkg.icon.color},{sdk:pkg.sdk,pin});
+      kit.check(result.ok,'storage',409);
+      return id;
+    };
+    return navigator.locks?.request ? navigator.locks.request('warmth.sdk.install',commit) : commit();
   }
   function patch(id, o) {
     var a = list(), hit = false;
     a = a.map(function (m) {
       if (m.id !== id) return m;
+      if (m.sdk && Object.keys(o).some(k=>k!=='home')) return m;
       hit = true; var n = Object.assign({}, m);
       if (o.name != null) n.name = clean(o.name, 16) || m.name;
       if (o.emoji != null || o.color != null) { n.emoji = clean(o.emoji != null ? o.emoji : m.emoji, 8) || m.emoji; n.color = okColor(o.color != null ? o.color : m.color); n.icon = icon(n.emoji, n.color); }
@@ -70,14 +113,22 @@
       if (o.desc != null) n.desc = clean(o.desc, 80);
       n.at = Date.now(); return n;
     });
-    if (hit) { saveList(a); emit(); }
+    if (hit) { if (!saveList(a)) return false; emit(); }
     return hit;
   }
-  function remove(id) { saveList(list().filter(function (m) { return m.id !== id; })); lsDel(BODY + id); lsDel(DATA + id); emit(); }
+  function remove(id, pin) {
+    const m=meta(id);
+    if(!m || m.sdk && (!pin || pin!==m.pin)) return false;
+    if(!saveList(list().filter(function (item) { return item.id !== id; })))return false;
+    lsDel(BODY + id); lsDel(DATA + id);
+    if(m.sdk)lsDel('warmth.local.sdk.v1.'+id);
+    emit();
+    return true;
+  }
   // 退回上一版
   function revert(id) {
     var b = body(id), m = meta(id);
-    if (!b || !m || !b.hist || !b.hist.length) return false;
+    if (!b || !m || b.sdk || m.sdk || !b.hist || !b.hist.length) return false;
     var h = b.hist[0];
     lsSet(BODY + id, JSON.stringify({ html: h.html, q: h.q || '', hist: b.hist.slice(1) }));
     patch(id, {});
@@ -110,6 +161,9 @@
   function exportObj(id) {
     var a = get(id);
     if (!a) return null;
+    if (a.sdk) {
+      try { return window.YWDevKit.stored(a,body(id)); } catch (_) { return null; }
+    }
     return { schema: 'warmth.app', schemaVersion: 1, name: a.name, icon: { emoji: a.emoji, color: a.color, png: a.icon }, version: String(a.ver || 1), html: a.html, author: a.author || '', description: a.desc || '', createdAt: new Date(a.made || Date.now()).toISOString(), updatedAt: new Date(a.at || Date.now()).toISOString() };
   }
   function exportText(id) { var o = exportObj(id); return o ? JSON.stringify(o, null, 2) : ''; }
@@ -117,6 +171,7 @@
     var o = parse(String(t || ''), null);
     if (!o || typeof o !== 'object' || o.schema !== 'warmth.app') return { ok: false, msg: '看不懂這個檔案：需要 schema 是 warmth.app 的 App 檔' };
     if (typeof o.html !== 'string' || !o.html.trim()) return { ok: false, msg: '檔案裡沒有程式（html）' };
+    if ('sdk' in o) return { ok:false, msg:'SDK 應用請按「開發者控制台」匯入並核對版本' };
     var ic = o.icon && typeof o.icon === 'object' ? o.icon : {};
     return save({ name: o.name, emoji: ic.emoji, color: ic.color, icon: ic.png, html: o.html, author: o.author, desc: o.description, home: false });
   }
@@ -142,8 +197,41 @@
       'document.addEventListener("DOMContentLoaded",function(){send({t:"ready",title:String(document.title||"").slice(0,40)})});' +
       '})();';
   }
-  function srcdoc(html, tok, d) {
-    var head = '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + CSP + '"><meta name="viewport" content="width=device-width,initial-scale=1"><script>' + shim(tok, d) + '<\/script>';
+  // This function is serialized into the opaque child. The child obtains
+  // a proposal-only port, not a credential, API endpoint or trusted ticket.
+  function client(tok, info) {
+    // Browser dialogs inside a sandbox never represent user consent.
+    window.confirm=()=>false;
+    const {port1:port,port2}=new MessageChannel();
+    let next=0, pending;
+    const granted=Object.freeze(info.permissions.slice());
+    function send(cap,data) {
+      return new Promise((resolve,reject)=>{
+        if(!granted.includes(cap))return reject(new Error('permission_denied'));
+        if(pending)return reject(new Error('busy'));
+        const id=++next;
+        try{port.postMessage({id,cap,data});}catch{return reject(new Error('invalid_request'));}
+        const timer=setTimeout(()=>{
+          if(pending?.id===id){pending=null;reject(new Error('expired'));}
+        },65000);
+        pending={id,resolve,reject,timer};
+      });
+    }
+    port.onmessage=e=>{
+      if(!pending||e.data?.id!==pending.id)return;
+      const p=pending;pending=null;clearTimeout(p.timer);
+      if(e.data.ok===true)p.resolve(Object.freeze({ok:true}));
+      else p.reject(new Error(e.data.error||'denied'));
+    };
+    Object.defineProperty(window,'WarmthSDK',{value:Object.freeze({
+      info:Object.freeze({...info,permissions:granted}),
+      proposeNote:data=>send('notes.propose',data),
+      proposeReminder:data=>send('agenda.propose',data)
+    })});
+    parent.postMessage({ywApp:tok,t:'sdk-ready'},'*',[port2]);
+  }
+  function srcdoc(html, tok, d, info) {
+    var head = '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + CSP + '"><meta name="viewport" content="width=device-width,initial-scale=1"><script>' + shim(tok, d) + (info?'('+client.toString()+')('+js(tok)+','+js(info)+');':'') + '<\/script>';
     var h = String(html || '')
       .replace(/<meta[^>]*http-equiv\s*=\s*["']?\s*(content-security-policy|refresh)[^>]*>/gi, '')
       .replace(/<base\b[^>]*>/gi, '');
@@ -154,12 +242,17 @@
   // 回傳 { frame, stop(), reload(html) }
   function run(box, html, opt) {
     opt = opt || {};
-    var persist = okId(opt.id), store = persist ? data(opt.id) : Object.assign({}, opt.data || {}), tok = 'y' + Math.random().toString(36).slice(2), fr = null, timer = 0;
+    var persist = !opt.sdk && okId(opt.id), store = persist ? data(opt.id) : Object.assign({}, opt.data || {}), tok = '', fr = null, timer = 0, port = null;
+    function disconnect() { if(port){port.close();port=null;} }
     function flush() { timer = 0; if (persist && !setData(opt.id, store) && opt.onError) opt.onError('這個 App 存的資料太多了（超過 256 KB），最近的資料沒存到'); }
     function onMsg(e) {
       if (!fr || e.source !== fr.contentWindow) return;
       var m = e.data;
       if (!m || typeof m !== 'object' || m.ywApp !== tok) return;
+      if (m.t === 'sdk-ready' && opt.sdk && !port && e.origin==='null' && e.ports.length===1 && opt.onChannel) {
+        port=e.ports[0]; opt.onChannel(port); return;
+      }
+      if (opt.sdk && m.t!=='ready' && m.t!=='err' && m.t!=='csp') return;
       if (m.t === 'set' && typeof m.k === 'string' && typeof m.v === 'string') { if (m.k.length > 200 || m.v.length > MAX_VAL) { if (opt.onError) opt.onError('有一筆資料太大，沒有存'); return; } store[m.k] = m.v; }
       else if (m.t === 'del' && typeof m.k === 'string') delete store[m.k];
       else if (m.t === 'clear') store = {};
@@ -171,15 +264,18 @@
       if (opt.onData) opt.onData(store);
     }
     function mount(h) {
+      disconnect();
+      tok='y'+Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,'0')).join('');
       if (fr) fr.remove();
       fr = document.createElement('iframe');
       fr.setAttribute('sandbox', 'allow-scripts');
       fr.setAttribute('referrerpolicy', 'no-referrer');
-      fr.setAttribute('allow', "camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; usb 'none'; clipboard-read 'none'");
+      const denied="camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; usb 'none'; clipboard-read 'none'";
+      fr.setAttribute('allow', denied+(opt.sdk?"; clipboard-write 'none'; display-capture 'none'; fullscreen 'none'; autoplay 'none'; accelerometer 'none'; gyroscope 'none'; midi 'none'; xr-spatial-tracking 'none'":""));
       fr.setAttribute('title', opt.title || '我的 App');
       fr.className = 'yw-app-frame';
       fr.style.cssText = 'display:block;width:100%;height:100%;border:0;background:#fff';
-      fr.srcdoc = srcdoc(h, tok, store);
+      fr.srcdoc = srcdoc(h, tok, store, opt.sdk);
       box.appendChild(fr);
     }
     window.addEventListener('message', onMsg);
@@ -189,9 +285,9 @@
       data: function () { return store; },
       reload: function (h) { if (h != null) html = h; mount(html); },
       reset: function () { store = {}; if (persist) setData(opt.id, store); mount(html); },
-      stop: function () { window.removeEventListener('message', onMsg); if (timer) { clearTimeout(timer); flush(); } if (fr) fr.remove(); fr = null; }
+      stop: function () { disconnect(); window.removeEventListener('message', onMsg); if (timer) { clearTimeout(timer); flush(); } if (fr) fr.remove(); fr = null; }
     };
   }
 
-  window.YWApps = { list: list, meta: meta, get: get, save: save, patch: patch, remove: remove, revert: revert, data: data, setData: setData, icon: icon, exportObj: exportObj, exportText: exportText, importText: importText, srcdoc: srcdoc, run: run, CSP: CSP, MAX_HTML: MAX_HTML };
+  window.YWApps = { list: list, meta: meta, get: get, save: function(app){return save(app);}, installSDK:installSDK, patch: patch, remove: remove, revert: revert, data: data, setData: setData, icon: icon, exportObj: exportObj, exportText: exportText, importText: importText, srcdoc: srcdoc, run: run, CSP: CSP, MAX_HTML: MAX_HTML };
 })();

@@ -1,6 +1,7 @@
 // Open the same local HTML in two tabs with networking disabled. The test
 // reads only artificial checklist selections in an isolated browser profile.
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const html=await readFile(new URL('../../docs/warmth-2027.html',import.meta.url));
@@ -88,6 +89,53 @@ try {
     await count(first,1);
   }
   pass('格式錯誤、重複項與過大檔案均保留原進度');
+  const mobile=await open();
+  await mobile.setViewportSize({width:320,height:680});
+  // No clipboard permissions or file picker needed for the plain-text round-trip.
+  await mobile.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:undefined,configurable:true}));
+  await mobile.locator('#copy').click();
+  const buffer=mobile.locator('#buffer');
+  assert.equal(await buffer.inputValue(),one);
+  assert.ok(await buffer.evaluate(t=>t.readOnly && t.selectionStart===0 && t.selectionEnd===t.value.length));
+  await mobile.locator('#paste').click();
+  await buffer.fill(one+one);
+  await mobile.locator('#apply').click();
+  assert.match(await mobile.locator('#bufferHint').innerText(),/原進度已保留/);
+  await count(mobile,1);
+  await buffer.fill(full);
+  for (const accept of [false,true]) {
+    mobile.once('dialog',d=>accept?d.accept():d.dismiss());
+    await mobile.locator('#apply').click();
+    await count(mobile,accept?12:1);
+    assert.equal(await buffer.isVisible(),!accept);
+  }
+  await count(first,12);
+  await mobile.reload();
+  await count(mobile,12);
+  await mobile.locator('#paste').click();
+  await buffer.fill(one);
+  mobile.once('dialog',d=>d.accept());
+  await mobile.locator('#apply').click();
+  await count(first,1);
+  pass('手機可手動複製貼上，重複或取消匯入時保留舊進度');
+  await mobile.locator('nav a[href="#fixes"]').click();
+  assert.equal(await mobile.locator('#fixes details').count(),5);
+  for(const summary of await mobile.locator('#fixes summary').all()) await summary.click();
+  await mobile.waitForFunction(()=>document.querySelectorAll('#fixes pre > span:first-child').length===5);
+  for(const width of [320,390,650,768,1280]){
+    await mobile.setViewportSize({width,height:720});
+    assert.ok(await mobile.evaluate(()=>document.body.scrollWidth<=innerWidth &&
+      [...document.querySelectorAll('.diff')].every(box=>box.scrollWidth<=box.clientWidth+1)));
+  }
+  const [patch]=await Promise.all([mobile.waitForEvent('download'),mobile.locator('#rawPatch').click()]);
+  assert.equal(patch.suggestedFilename(),'warmth-v1.5-p0.patch');
+  const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
+  assert.equal(sha256(await readFile(await patch.path())),'2aeafb2c4ea3f25b40339c259b2439978fed8c5cacab07d07904a9408b722cb4');
+  const pdf=await mobile.locator('#pdf').getAttribute('href');
+  assert.equal(pdf,'warmth-2027.pdf');
+  assert.equal(sha256(await readFile(new URL('../../docs/'+pdf,import.meta.url))),'5ac1e1c60e6661d5a49f13fa8a88e7d8f1a0eb66ec225a9c9a424f3f8a975163');
+  await mobile.close();
+  pass('五份程式差異在窄螢幕完整換行，下載的修正檔與七頁 PDF 均符合原始雜湊值');
   const quota=await open();
   await quota.evaluate(()=>{
     const set=Storage.prototype.setItem;

@@ -359,10 +359,12 @@
   AN.compose = function (o) {
     o = o || {};
     if (!AN.LIVE) { AN.toast('請從餘溫主畫面打開 ANGEL.NET 再發文'); return; }
-    const dkey=JSON.stringify([o.event?'event':'post',o.quote||'',o.community||'']);
-    const legacy=!o.quote && !o.community && !o.event;
+    // 別的 App 帶來的文字（o.text，2026-12-18 起兔兔跳跳的「分享」，經 an-main.js 的 an:compose）：先填好、用自己的草稿格，不蓋掉原本寫到一半的草稿
+    const preset=typeof o.text==='string' ? Array.from(o.text).slice(0,500).join('') : '';
+    const dkey=JSON.stringify([o.event?'event':'post',o.quote||'',o.community||''].concat(preset?['share']:[]));
+    const legacy=!preset && !o.quote && !o.community && !o.event;
     let restored;
-    try { restored=JSON.parse(composeDrafts.get(dkey)) || {}; } catch { restored={}; }
+    try { restored=preset ? {} : JSON.parse(composeDrafts.get(dkey)) || {}; } catch { restored={}; }
     const cfg=AN.S.cfg || {}, q=o.quote ? POSTS.get(o.quote) : null;
     let postVis=Object.hasOwn(VIS,restored.vis) ? restored.vis : cfg.vis || 'public';
     const protectedQuote = k => q?.vis==='private' ? k!=='private' : q?.vis==='friends' && k==='public';
@@ -381,7 +383,7 @@
       '<p class="an-hint" data-vh></p></div>' +
       '<div class="an-btns"><button type="button" class="an-btn wide" data-send disabled>發布</button></div>' });
     var ta = body.querySelector('#an-c-t'), cnt = body.querySelector('.an-count'), send = body.querySelector('[data-send]'), evT = body.querySelector('#an-ev-t'), sel = body.querySelector('#an-c-c'), vh = body.querySelector('[data-vh]');
-    ta.value=String(restored.text ?? (legacy?drafts.get('compose'):'')).slice(0,500);
+    ta.value=String(preset || (restored.text ?? (legacy?drafts.get('compose'):''))).slice(0,500);
     evT.value=String(restored.title||'').slice(0,40);
     function saveDraft(edit) {
       if (edit) operationId='';

@@ -393,7 +393,8 @@ export function build(config: z.infer<typeof configuration>, file: string, maste
             ),
           )
       }
-      if (area === 'runs' && id && action) return ok(await runtime.control(id, action, b.node))
+      if (area === 'runs' && id && action === 'review') return ok(await runtime.review(id, b.node))
+      if (area === 'runs' && id && action) return ok(await runtime.control(id, action, b.node, b.ticket))
       if (area === 'schedules') {
         if (!id) return ok(await runtime.schedule(b.id, b.version, b.config))
         if (action === 'toggle') return ok(await runtime.toggle(id))

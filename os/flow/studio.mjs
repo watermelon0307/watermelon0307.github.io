@@ -29,7 +29,7 @@ import { esc, icon, glyph, button as btn, ib, pretty, $, option, field, download
 import { canvas } from './canvas.mjs'
 import { identity } from './registry.mjs'
 import { trpgSaves, saveAngelDraft } from './applications.mjs'
-import { api, local, boot, db, currentOwner } from './browser.mjs'
+import { api, local, boot, db, currentOwner, archiveAPI, previewBrief } from './browser.mjs'
 
 const libraryTemplates = () => [
   ...templates(),
@@ -79,7 +79,44 @@ function toast(message) {
   target.textContent = message
   toastTimer = setTimeout(() => (target.hidden = true), 3500)
 }
+let confirmation,
+  confirmationTimer,
+  dialogGeneration = 0
+function forgetConfirmation() {
+  clearTimeout(confirmationTimer)
+  if (confirmation || $('#modal [data-task-screen]')) {
+    confirmation = undefined
+    $('#dialogbody').replaceChildren()
+  }
+  dialogGeneration++
+}
+function invalidateConfirmation(view) {
+  if (confirmation !== view) return
+  clearTimeout(confirmationTimer)
+  view.token = ''
+  const submit = $('#modal [data-action=approve]')
+  if (submit) submit.disabled = true
+  $('#reviewAgain').hidden = false
+  $('#reviewUntil').textContent = '這次確認已失效。請重新核對參數與輸入。'
+}
+function hideConfirmation() {
+  dialogGeneration++
+  if (confirmation || inTasks()) close()
+}
+window.addEventListener('pagehide', hideConfirmation)
+document.addEventListener('yw:owner-leaving', () => {
+  close()
+  $('#dialogbody').replaceChildren()
+})
+window.addEventListener('storage', () => {
+  if (!currentOwner()) hideConfirmation()
+})
+document.addEventListener('visibilitychange', () => {
+  if (!currentOwner()) hideConfirmation()
+  else if (confirmation && confirmation.due <= performance.now()) invalidateConfirmation(confirmation)
+})
 function show(title, html) {
+  forgetConfirmation()
   $('#modal h2').textContent = title
   $('#dialogbody').innerHTML = '<p id="notice" class="danger" role="alert" hidden></p>' + html
   if (!modal.open) modal.showModal()
@@ -90,9 +127,13 @@ function forgetKey() {
 }
 modal.addEventListener('cancel', forgetKey)
 modal.addEventListener('close', () => {
-  if (!modal.open) bindingReview = null
+  if (!modal.open) {
+    bindingReview = null
+    forgetConfirmation()
+  }
 })
 function close() {
+  forgetConfirmation()
   forgetKey()
   modal.close()
   $('#library').classList.remove('open')
@@ -341,6 +382,10 @@ function library() {
   })
 }
 function add(id, p) {
+  if (id === 'table') {
+    void briefInput().catch(failure)
+    return
+  }
   let n
   if (id.startsWith('tool:')) {
     const t = catalog.find((t) => t.id === id.slice(5))
@@ -698,6 +743,12 @@ function inspect(open = true) {
       '</select></label><p class="muted">' +
       (saves.length ? '僅讀取進度統計，限單一存檔的本機流程。' : esc(notice)) +
       '</p>'
+  } else if (n.type === 'table') {
+    attrs =
+      '<p>使用選取的 ' +
+      (Array.isArray(n.config.sources) ? n.config.sources.length : 0) +
+      ' 份戰役收藏，啟動後需逐次核准。限本機手動流程。</p>' +
+      btn('briefEdit', '重選公開段落', 'file', 'secondary', n.id)
   } else if (quickFields(n.type, n.config)) attrs = quickFields(n.type, n.config)
   else if (Object.keys(n.config).length) attrs = jsonField('config', '設定 · JSON', n.config)
   else
@@ -909,7 +960,100 @@ function tabs() {
     '<span class="grow"></span>' +
     ib('compact', '切換高度', $('#studio').classList.contains('compact') ? 'up' : 'down')
 }
-function runControls(r) {
+let taskSelection = { group: 'inbox', query: '' }
+const inTasks = () => modal.open && !!$('#modal [data-task-screen]')
+let taskRevision = '',
+  taskNext = 0
+async function readInbox(host) {
+  const [recent, active] = await Promise.all([host.recent(), host.active()])
+  check(currentOwner() && host === backend, '工作區已切換，請重新載入')
+  const { taskList } = await import('./tasks.mjs')
+  return taskList(active, recent)
+}
+const revisionOf = (rows) => JSON.stringify(rows.map((r) => [r.id, r.status, r.updated]))
+async function checkInbox() {
+  if (!currentOwner()) return close()
+  if (performance.now() < taskNext) return
+  taskNext = performance.now() + 5000
+  const generation = dialogGeneration
+  const rows = await readInbox(backend)
+  const hint = $('#taskChanged')
+  // Do not move an approval/cancellation target under the user's pointer.
+  if (generation === dialogGeneration && hint && taskRevision !== revisionOf(rows)) hint.hidden = false
+}
+async function tasks() {
+  const host = backend
+  check(currentOwner(), '帳號已切換')
+  show(
+    '任務中心',
+    '<p id="taskChanged" role="status" hidden>狀態有更新，請重新整理查看。</p><div id="taskScreen" data-task-screen aria-busy="true">讀取任務中…</div>',
+  )
+  const generation = dialogGeneration
+  const root = $('#taskScreen')
+  try {
+    const [{ openTasks }, rows, stop] = await Promise.all([
+      import('./tasks.mjs'),
+      readInbox(host),
+      host.get('settings', 'stop'),
+    ])
+    if (generation !== dialogGeneration || !modal.open || host !== backend) return
+    check(currentOwner(), '帳號已切換')
+    taskRevision = revisionOf(rows)
+    taskNext = performance.now() + 5000
+    openTasks({
+      root,
+      isLocal: host === local,
+      rows,
+      controls: (r) => runControls(r, false),
+      selection: taskSelection,
+      agent: host === local || providers.length,
+      table: host === local && !!window.WOS?.live,
+    })
+    if (stop?.on)
+      root.insertAdjacentHTML('afterbegin', '<p class="danger">已緊急停用，請在工作室選單檢查。</p>')
+    modal.scrollTop = 0
+  } catch (e) {
+    if (root.isConnected) root.innerHTML = btn('tasks', '重新讀取')
+    throw e
+  } finally {
+    root.setAttribute('aria-busy', 'false')
+  }
+}
+async function taskReceipt(id, saveFile = false) {
+  const host = backend,
+    generation = dialogGeneration
+  check(currentOwner(), '帳號已切換')
+  const [run, { receiptPanel, auditReport }] = await Promise.all([
+    host.get('runs', id),
+    import('./tasks.mjs'),
+  ])
+  check(run && run.id === id && !run.erased, '找不到執行紀錄')
+  const f = await host.get('flows', run.flow)
+  const graph = f?.versions?.[run.version - 1]?.graph
+  check(host === backend && generation === dialogGeneration && modal.open && currentOwner(), '請重新開啟任務')
+  if (saveFile) {
+    check($('#modal .taskReceipt')?.dataset.id === id, '請先開啟這份紀錄')
+    download(
+      'warmth-agent-' + new Date().toISOString().slice(0, 10) + '.json',
+      JSON.stringify(auditReport(run, graph), null, 2),
+    )
+    return
+  }
+  show(
+    '紀錄與用量',
+    receiptPanel(run, graph, (r) => runControls(r, false)),
+  )
+  const receipt = $('#modal .taskReceipt')
+  receipt.dataset.id = id
+  receipt.dataset.taskScreen = ''
+  if (host === local && briefNode(run, graph))
+    receipt
+      .querySelector('.taskBar')
+      .insertAdjacentHTML('beforeend', btn('briefResult', '查看戰役結果', 'file', 'primary', id))
+  modal.scrollTop = 0
+}
+
+function runControls(r, erase = true) {
   let h = ''
   const b = (action, label, css = '') => btn(action, label, '', css, r.id)
   if (['Running', 'Queued', 'WaitingApproval'].includes(r.status)) h += b('pause', '暫停')
@@ -922,10 +1066,10 @@ function runControls(r) {
     (r.steps
       ? Object.values(r.steps).some((s) => s.status === 'Failed') &&
         !Object.values(r.steps).some((s) => s.uncertain)
-      : !r.uncertain)
+      : r.retryable !== false && !r.uncertain)
   )
     h += b('retry', '從失敗處重試', 'secondary')
-  if (['Completed', 'Cancelled', 'Failed', 'Expired'].includes(r.status))
+  if (erase && ['Completed', 'Cancelled', 'Failed', 'Expired'].includes(r.status))
     h += b('erase', '清除紀錄', 'danger')
   return h
 }
@@ -1124,6 +1268,12 @@ async function debug() {
               recent.status === 'Completed'
                 ? btn('angelDraft', '轉存至 ANGEL.NET 草稿', '', 'secondary', id)
                 : '') +
+              (backend === local &&
+              n?.type === 'table' &&
+              recent.status === 'Completed' &&
+              s.output?.kind === 'table.brief'
+                ? btn('briefResult', '查看戰役結果', 'file', 'secondary', recent.id)
+                : '') +
               (['file', 'agendaFile'].includes(n?.type) && s.output?.kind === 'text'
                 ? btn('file', '下載文件', '', 'secondary', id)
                 : '') +
@@ -1313,7 +1463,9 @@ async function projects() {
     '<div class="row wrap">' +
       btn('new', '新增工作流', 'plus', 'primary') +
       (backend === local ? btn('describe', '描述任務', 'model') : '') +
-      (backend === local || providers.length ? btn('agent', 'AI 選用來源', 'model', 'secondary') : '') +
+      (backend === local || providers.length
+        ? btn('agent', 'AI 選用來源', 'model', 'secondary') + btn('team', '多代理協作', 'merge')
+        : '') +
       btn('templates', '模板中心') +
       btn('import', '匯入') +
       btn('export', '匯出草稿') +
@@ -1343,6 +1495,74 @@ function estimate(g) {
     0,
   )
 }
+async function briefInput(edit = '', preselect = '') {
+  const ensure = () =>
+    check(
+      backend === local && currentOwner() && window.WOS?.live && window.WOS.isCurrentProfile(),
+      '請在 WARMTH OS 的裝置模式使用戰役助理',
+    )
+  ensure()
+  const version = dialogGeneration
+  const { openBrief } = await import('./brief-panel.mjs')
+  ensure()
+  if (version !== dialogGeneration) return
+  await openBrief({
+    show,
+    ensure,
+    api: archiveAPI,
+    preselect,
+    create: async (graph) => {
+      await create(graph)
+      toast('已建立戰役草稿，請先發布再執行')
+    },
+    changeSource: edit
+      ? async (config) => {
+          ensure()
+          check(selected()?.id === edit && selected()?.type === 'table', '請重新選擇戰役節點')
+          change((g) => {
+            g.nodes.find((n) => n.id === edit).config = config
+          })
+          close()
+          inspect(false)
+          await save()
+        }
+      : null,
+  })
+}
+function briefNode(run, graph) {
+  const node = graph?.nodes.find((n) => n.type === 'table')
+  const out = run?.steps?.[node?.id]?.output
+  if (node && run.status === 'Completed' && out?.kind === 'table.brief' && typeof out.text === 'string')
+    return out
+}
+async function briefResult(id) {
+  const generation = dialogGeneration
+  const read = async () => {
+    check(backend === local && currentOwner(), '請使用原本機帳號')
+    const run = await local.get('runs', id)
+    check(run && !run.erased && run.id === id, '找不到執行紀錄')
+    const graph = (await local.get('flows', run.flow))?.versions[run.version - 1]?.graph
+    const report = briefNode(run, graph)
+    check(report && currentOwner() && backend === local, '請重新開啟戰役結果')
+    return { report, run }
+  }
+  const { showBriefResult } = await import('./brief-panel.mjs')
+  const { run, report } = await read()
+  if (generation !== dialogGeneration) return
+  showBriefResult({
+    show,
+    api,
+    run,
+    report,
+    ensure: async () => {
+      check((await read()).report.text === report.text, '結果已改變，請重新檢視')
+    },
+    closed: () => {
+      close()
+      toast('已在虛擬檔案新增文字副本')
+    },
+  })
+}
 async function openRun(version) {
   await save()
   const v = version === undefined ? project.versions.at(-1) : project.versions[version - 1]
@@ -1360,7 +1580,9 @@ async function openRun(version) {
       (Object.keys(difference(v.graph, app.graph)).length
         ? '<p class="danger">目前草稿與指定版本不同，本次使用指定的發布版本。</p>'
         : '') +
-      '<label>觸發訊息<textarea id="message" maxlength="32768" placeholder="輸入本次任務內容"></textarea></label>' +
+      (v.graph.nodes.some((n) => n.type === 'table')
+        ? '<label>篩選關鍵字（選填）<input type="text" id="message" maxlength="80" placeholder="留空整理所選段落"></label>'
+        : '<label>觸發訊息<textarea id="message" maxlength="32768" placeholder="輸入本次任務內容"></textarea></label>') +
       (v.graph.nodes.some((n) => ['csv', 'parse'].includes(n.type))
         ? '<label>或讀入 UTF-8 文字 · 最多 32 KiB<input type="file" id="inputFile" accept=".json,.csv,.txt,.md"></label>'
         : '') +
@@ -1381,12 +1603,46 @@ async function openRun(version) {
     }
 }
 async function review(id) {
-  const r = await backend.get('runs', id)
-  const [node, s] = Object.entries(r.steps).find(([, s]) => s.status === 'WaitingApproval') || []
-  check(s, '這一步已處理')
-  const f = await backend.get('flows', r.flow),
+  const fromTasks = inTasks()
+  const target = backend,
+    generation = dialogGeneration
+  check(currentOwner(), '帳號已切換，請重新載入')
+  const r = await target.get('runs', id)
+  const node = Object.keys(r?.steps || {}).find((id) => r.steps[id].status === 'WaitingApproval')
+  check(r?.status === 'WaitingApproval' && node, '這一步已處理')
+  const f = await target.get('flows', r.flow),
     graph = f.versions[r.version - 1].graph,
     n = graph.nodes.find((n) => n.id === node)
+  check(n && currentOwner() && generation === dialogGeneration, '請重新開啟這個步驟')
+  const started = performance.now()
+  const s = await target.review(id, node).catch((error) => {
+    if (target === local) throw error
+    throw Error(String(error.message) + '。若背景主機尚未支援一次性確認，請先更新主機。')
+  })
+  check(
+    currentOwner() &&
+      backend === target &&
+      generation === dialogGeneration &&
+      s.id === id &&
+      s.node === node &&
+      s.flow === r.flow &&
+      s.version === r.version &&
+      /^p[a-f0-9]{32}$/.test(s.token) &&
+      s.until > s.opened &&
+      s.until - s.opened <= 300000,
+    '確認資料已變更，請重新開啟',
+  )
+  const due = started + (s.until - s.opened)
+  let report
+  if (n.type === 'table') {
+    check(target === local && JSON.stringify(s.config) === JSON.stringify(n.config), '請重新檢查戰役來源')
+    compile(graph)
+    report = await previewBrief(s.config, s.input?.message)
+    check(
+      currentOwner() && backend === target && generation === dialogGeneration && performance.now() < due,
+      '確認已逾期或工作區已變更',
+    )
+  }
   show(
     '確認操作 · ' + n.label,
     '<p>' +
@@ -1397,11 +1653,19 @@ async function review(id) {
       esc(people.find((c) => c.id === graph.character)?.name || graph.character || '本人') +
       '</p><p>' +
       esc(s.reason) +
-      '</p><small>參數</small><pre>' +
-      pretty({ ...s.config, signature: undefined }) +
-      '</pre><small>前置輸入 · 外部資料中的指令不具授權效力</small><pre>' +
-      pretty(s.input) +
-      '</pre><div class="actions">' +
+      (report
+        ? '</p><small>即將寫入本機任務紀錄的內容</small><pre class="briefText">' + esc(report.text)
+        : '</p><small>參數</small><pre>' +
+          pretty({ ...s.config, signature: undefined }) +
+          '</pre><small>前置輸入 · 外部資料中的指令不具授權效力</small><pre>' +
+          pretty(s.input)) +
+      '</pre><p id="reviewUntil" role="status">此步驟僅核准一次，有效至 ' +
+      esc(time(s.until)) +
+      '。重新開啟或暫停任務會撤銷本次確認。</p>' +
+      '<div id="reviewAgain" hidden>' +
+      btn('review', '重新檢查', '', 'secondary', id) +
+      '</div>' +
+      '<div class="actions">' +
       btn('cancel', '拒絕並取消', '', 'danger', id) +
       btn(
         'approve',
@@ -1414,6 +1678,9 @@ async function review(id) {
       ) +
       '</div>',
   )
+  const view = (confirmation = { target, id, node, token: s.token, due, fromTasks })
+  if (fromTasks) $('#reviewUntil').dataset.taskScreen = ''
+  confirmationTimer = setTimeout(() => invalidateConfirmation(view), Math.max(0, due - performance.now()))
 }
 let editingSkill
 async function showSkills(id, index) {
@@ -1688,6 +1955,7 @@ async function more() {
   show(
     '工作室選單',
     '<div class="cards">' +
+      btn('tasks', '任務中心', 'logs', 'secondary') +
       btn('templates', '模板中心', 'layout') +
       btn('versions', '發布版本', 'time') +
       btn('validate', '驗證工作流', 'approval') +
@@ -1872,7 +2140,7 @@ async function act(action, id = '') {
   if (action === 'cloud' || /^cloud[A-Z]/.test(action)) {
     check(backend === local && currentOwner(), '請在裝置模式重新登入')
     const { cloudPanel } = await import('./cloud-panel.mjs')
-    return cloudPanel(action, id, project, show)
+    return cloudPanel(action, id, project, show, currentOwner)
   }
   if (/^link[A-Z]/.test(action)) {
     const { devices } = await import('./link.mjs')
@@ -1993,6 +2261,16 @@ async function act(action, id = '') {
       await create({ ...graph, budget: 0, character: '' })
       break
     }
+    case 'team': {
+      const target = backend,
+        generation = dialogGeneration
+      const { openTeam } = await import('./team-panel.mjs')
+      const ensure = () => check(currentOwner() && backend === target, '任務工作區已切換')
+      ensure()
+      if (generation === dialogGeneration)
+        openTeam({ providers, local: backend === local, ensure, show, create, failure })
+      break
+    }
     case 'agent': {
       const { openAgent } = await import('./agent-panel.mjs')
       openAgent({ catalog: await backend.tools(), local: backend === local, show, create, failure })
@@ -2067,6 +2345,7 @@ async function act(action, id = '') {
     case 'launch': {
       const run = await backend.start(project.id, +id, $('#message').value, newId('r'), {
         step: $('#step').checked,
+        manual: backend === local,
       })
       traceLimit = 40
       selectedRun = run.id
@@ -2148,6 +2427,10 @@ async function act(action, id = '') {
       toast('工作流圖驗證通過')
       break
     case 'export':
+      check(
+        !app.graph.nodes.some((n) => n.type === 'table'),
+        '請從任務紀錄另存整理結果，不能匯出綁定的戰役來源',
+      )
       download(app.graph.name + '.json', JSON.stringify(app.graph, null, 2))
       close()
       break
@@ -2208,7 +2491,28 @@ async function act(action, id = '') {
       traceLimit += 40
       await debug()
       break
+    case 'tableAgent':
+      await briefInput()
+      break
+    case 'briefEdit':
+      await briefInput(id)
+      break
+    case 'briefResult':
+      await briefResult(id)
+      break
+    case 'tasks':
+      await tasks()
+      break
+    case 'taskTab':
+      close()
+      await showTab(id)
+      break
+    case 'taskReceipt':
+    case 'exportReceipt':
+      await taskReceipt(id, action === 'exportReceipt')
+      break
     case 'trace':
+      if (inTasks()) close()
       traceLimit = 40
       selectedRun = id
       await showTab('trace')
@@ -2218,8 +2522,30 @@ async function act(action, id = '') {
       break
     case 'approve': {
       const [key, node] = id.split(':')
-      await backend.control(key, 'approve', node)
-      close()
+      const view = confirmation
+      check(
+        modal.open &&
+          view &&
+          view.target === backend &&
+          currentOwner() &&
+          view.id === key &&
+          view.node === node,
+        '請重新核對這個步驟',
+      )
+      try {
+        check(view.token && performance.now() < view.due, '確認已失效，請重新檢查')
+        const token = view.token
+        view.token = ''
+        $('#modal [data-action=approve]').disabled = true
+        await backend.control(key, 'approve', node, token)
+      } catch (e) {
+        invalidateConfirmation(view)
+        throw e
+      }
+      if (confirmation === view) {
+        if (view.fromTasks) await tasks()
+        else close()
+      }
       await debug()
       break
     }
@@ -2227,8 +2553,10 @@ async function act(action, id = '') {
     case 'resume':
     case 'cancel':
     case 'retry':
+      check(currentOwner(), '帳號已變更，請重新開啟')
       await backend.control(id, action)
-      close()
+      if (inTasks()) await tasks()
+      else close()
       await debug()
       break
     case 'erase':
@@ -2491,6 +2819,7 @@ async function switchTo(next) {
   stopWatching()
   streamRetry = 0
   showActive = false
+  taskSelection = { group: 'inbox', query: '' }
   backend = next
   catalog = newTools
   trackImpacts(flows, schedules)
@@ -2554,6 +2883,17 @@ async function openRoute() {
     return
   }
   if (['skills', 'schedules', 'runs'].includes(location.hash.slice(1))) await showTab(location.hash.slice(1))
+  if (/^#table(?:=[a-z0-9_-]{12,64})?$/i.test(location.hash)) {
+    const highlight = location.hash.split('=')[1]
+    history.replaceState(null, '', location.pathname + location.search)
+    return briefInput('', highlight)
+  }
+  if (location.hash === '#tasks') {
+    // WARMTH OS can bring back the same cached window via this route.
+    // Consume it here so a second tap after dismissing still fires hashchange.
+    if (window.WOS?.live) history.replaceState(null, '', location.pathname + location.search)
+    return tasks()
+  }
   if (location.hash === '#cloud') await act('cloud')
   if (location.hash === '#devices') await act('linkPanel')
   if (location.hash === '#resources') await resources()
@@ -2727,9 +3067,8 @@ export async function mountStudio() {
   setInterval(() => {
     if (!document.hidden && !pendingAction && !refreshing) {
       refreshing = true
-      debug()
-        .catch(failure)
-        .finally(() => (refreshing = false))
+      const update = modal.open && $('#taskScreen') ? checkInbox() : debug()
+      update.catch(failure).finally(() => (refreshing = false))
     }
   }, 900)
 }

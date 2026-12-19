@@ -24,7 +24,7 @@ const body=[
   part('function assertReceipt(','function acknowledge('),
   part('function checkVersion(','async function latest('),
   part('function sameVersion(','function autoPull('),
-  part('async function pull(','async function undoRestore(')
+  part('async function inspectManifest(','async function undoRestore(')
 ].join('\n');
 const encode=s=>new TextEncoder().encode(s);
 const hash=b=>createHash('sha256').update(b).digest('hex');
@@ -42,13 +42,13 @@ function scenario(){
   const snap={lsObj:{},files:[],epoch:0,receipt:'one',identity:'origin',owner:id,sig:'local',generation:0};
   const manifest={v:1,files},meta={rev:2,scope:'origin',manifest};
   const guard={snap,meta},db={restoreFiles(){}};
-  const seen={get:[],put:[],drop:[],commit:[],progress:[],before:0,applied:null};
+  const seen={get:[],put:[],drop:[],commit:[],progress:[],before:0,applied:null,released:0};
   let receipt='one',identity='origin';
   const state={
     W:{CompressionStream,DecompressionStream},S:{uid:id},CAN_GZ:true,crypto,Blob,Response,Uint8Array,
     AbortController,clearTimeout(){},setTimeout(){},slowT:0,pullCtl:null,K_REC:'receipt',K_GC:'gc',
     enc:encode,dec:b=>new TextDecoder().decode(b),isOn:()=>true,scope:()=>identity,edits:0,rec:()=>null,
-    token:async()=>id,uidOf:x=>x,lsGet:k=>k==='receipt'?receipt:'',lsSet(){},lsExport:()=>({}),
+    token:async()=>id,uidOf:x=>x,lsGet:k=>k==='receipt'?receipt:'',lsSet(){},lsDel(k){assert.equal(k,'warmth.cloud.review');seen.released++;},lsExport:()=>({}),
     settingsSignature:JSON.stringify,summary:async()=>({}),device:()=>({}),acknowledge(){},
     set(){},overlay(_,progress){seen.progress.push(progress);},endPull(){},
     snapshot:async()=>snap,local:()=>db,latest:async()=>meta,rpc:async()=>meta,
@@ -209,6 +209,7 @@ test('upload uses a single encoding across equal files while preserving all mani
     const compressed=variant==='compressed'||variant==='present';
     assert.equal(x.seen.put.length,['present','rawOnly'].includes(variant)?1:2);
     assert.equal(x.seen.commit.length,1);
+    assert.equal(x.seen.released,1);
     const files=x.seen.commit[0].files;
     assert.equal(files.length,2);
     assert.deepEqual(Array.from(files,f=>f.p),x.snap.files.map(f=>f.p));

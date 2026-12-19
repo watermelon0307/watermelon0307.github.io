@@ -1,0 +1,560 @@
+import {h,set} from '../shared/markup.mjs';
+import {AirSession,fault} from './session.mjs';
+import {ScorePlayer,lengthMs} from './music.mjs';
+import {lang,t} from './strings.mjs';
+import * as v from './views.mjs';
+const {button,submit,tool}=v;
+
+const W=window.WOS,L=window.WarmthLink,$=q=>document.querySelector(q);
+const root=$('#air'),paper=$('#paper'),sheet=$('#sheet'),bottom=$('#controls');
+const progress=$('#progress'),notice=$('#notice'),uncertain=$('#uncertain');
+const s=new AirSession(L,()=>W.isCurrentProfile(),notify);
+const music=new ScorePlayer(()=>renderMusic(true));
+let voice,interval,noticeTimer,modal=null,task=null,renderKey='',lastFeed='',lastMix='';
+let castRetry=null,unsent=null;
+const local=()=>s.enabled&&s.alive&&W.isCurrentProfile();
+const active=d=>local()&&modal===d&&(!d.show||d.show.id===s.show?.id&&d.show.scope===s.show?.scope);
+const all=()=>[...s.earlier||[],...s.show?.feed||[]];
+const liveSong=()=>s.show?.music&&s.time()-Date.parse(s.show.music.cue)<lengthMs;
+const require=(ok,code='REQUIRED')=>{if (!ok)throw fault(code);};
+const text=v=>{require(v?.trim());return v.trim();};
+const cached=new WeakMap();
+function patch(el,content){
+  const key=content?.html;
+  if (key!=null && cached.get(el)===key) return;
+  set(el,content);
+  cached.set(el,key);
+}
+function status(msg='',error=false){
+  clearTimeout(noticeTimer);
+  const el=sheet.open?$('#feedback'):notice;
+  el.textContent=msg;
+  el.classList.toggle('bad',error);
+  el.hidden=!msg;
+  if (msg) noticeTimer=setTimeout(()=>{el.hidden=true;el.textContent='';},7200);
+}
+function error(e) {
+  if (local()&&e.code!=='RETIRED' && e.name!=='AbortError') status(v.message(e),true);
+}
+function close() {
+  const d=modal;
+  modal=null;
+  if (d) {
+    clearTimeout(d.timer);
+    d.controller.abort();
+    if(d.type==='replay')music.release();
+  }
+  if (sheet.open) sheet.close();
+  sheet.replaceChildren();
+}
+function dialog(type,title,content,data={}){
+  if (!local()) return;
+  const prev=modal;
+  const d={type,show:s.show,controller:new AbortController(),...data};
+  prev?.controller.abort();
+  clearTimeout(prev?.timer);
+  modal=d;
+  status();
+  set(sheet,h`<div class="line cap"><h2 id="caption">${title}</h2>${tool('close',t('關閉'),'close')}</div>
+    <div role="alert" id="feedback" hidden></div><div id="body"></div>`);
+  set($('#body'),content);
+  if (!sheet.open)sheet.showModal();
+  sheet.scrollTop=0;
+  return d;
+}
+function yes(title,content,done,label=t('確認')){
+  return dialog('confirm',title,h`${content}<div class="row">
+    ${button('close',t('取消'))}${button('yes',label,'primary')}</div>`,{done});
+}
+function lock(){
+  const busy=!!task||!!s.busy;
+  root.setAttribute('aria-busy',String(busy));
+  root.querySelectorAll('button,select,input,textarea').forEach(el=>{
+    if (['leave','silence','close','cancelLoad'].includes(el.dataset.act)) return;
+    const pending=!!s.pending&&!['retry','forget','yes','back','refresh'].includes(el.dataset.act);
+    el.disabled=busy||pending;
+  });
+  uncertain.hidden=!s.pending;
+  if (s.pending)patch(uncertain,v.receipt());
+  else {uncertain.replaceChildren();cached.delete(uncertain);}
+  progress.hidden=!busy;
+  progress.textContent=busy?task?.hint||t('處理中…'):'';
+}
+async function run(fn,hint=''){
+  if (task||!local())return;
+  const token=task={hint};
+  lock();
+  try{ await fn(); }
+  catch(e){if (token===task)error(e);}
+  finally {if (token===task) {task=null;lock();}}
+}
+function release(){
+  clearInterval(interval);
+  music.release();
+  voice?.leave();
+  close();
+  status();
+  paper.replaceChildren();
+  bottom.replaceChildren();
+  cached.delete(bottom);
+  lastFeed=renderKey=lastMix='';
+}
+function renderVoice(err){
+  if (!local()||!s.show||!$('#onmic'))return;
+  if (err)error(err);
+  patch($('#onmic'),v.speech(s.show,voice,L.protectedMode()));
+  lock();
+}
+function renderMusic(force=false) {
+  if (!local()||!s.show||!$('#mixer'))return;
+  const playing=!!liveSong(),cue=s.show.music;
+  const key=[s.show.phase,playing,cue?.seq,music.on].join('|');
+  if (key!==lastMix || force) {
+    if (s.show.phase==='live') {
+      patch($('#mixer'),v.mixer(s.show,music,playing));
+      if(music.on) music.sync(playing?cue:null,s.time());
+    } else $('#mixer').replaceChildren();
+    lastMix=key;
+    lock();
+  }
+  if(!playing||!$('#elapsed'))return;
+  const seconds=Math.max(0,Math.floor((s.time()-Date.parse(cue.cue))/1000));
+  $('#elapsed').value=seconds;
+  $('#position').textContent='0:'+String(seconds).padStart(2,'0')+' / 0:48';
+}
+function fillLog(first,earlier){
+  const entries=all(),key=s.show.cursor+'|'+entries.length;
+  if (lastFeed===key)return;
+  const list=$('#feed');
+  const anchor=[...list.children].find(el=>el.getBoundingClientRect().bottom>=paper.getBoundingClientRect().top);
+  const prevY=anchor?.getBoundingClientRect().top;
+  const nearEnd=paper.scrollTop+paper.clientHeight>=paper.scrollHeight-82;
+  // Reuse the unchanged rows. Do not reset the currently edited message.
+  const map=new Map([...list.children].map(node=>[Number(node.dataset.seq),node]));
+  const keep=new Set(entries.map(item=>item.seq));
+  for(const [seq,node] of map) if(!keep.has(seq)) node.remove();
+  let before=list.firstElementChild;
+  for (const e of entries) {
+    const current=map.get(e.seq);
+    const signature=JSON.stringify(e);
+    if (current&&current.signature===signature) {before=current.nextElementSibling;continue;}
+    const tpl=document.createElement('template');
+    set(tpl,v.line(e));
+    const next=tpl.content.firstElementChild;
+    next.signature=signature;
+    if (current)current.replaceWith(next);
+    else list.insertBefore(next,before);
+    before=next.nextElementSibling;
+  }
+  lastFeed=key;
+  if (earlier&&anchor?.isConnected)paper.scrollTop+=anchor.getBoundingClientRect().top-prevY;
+  else if (!first&&nearEnd&&!earlier)paper.scrollTop=paper.scrollHeight;
+}
+function render(why='fresh') {
+  patch($('#mast'),v.bar(s));
+  if (!s.alive){set(paper,v.gate(fault('AUTH')));return;}
+  if (!s.enabled)return;
+  if (s.error) {
+    set(paper,v.gate(s.error));
+  } else if (s.show) {
+    const show=s.show;
+    const initial=show.id!==renderKey;
+    if (initial) {
+      set(paper,v.layout());
+      renderKey=show.id;
+      interval=setInterval(()=>renderMusic(),500);
+    }
+    if (voice?.call && (!show.voice||show.phase!=='live'||L.protectedMode()||!voice.valid(voice.call))) voice.leave();
+    if (show.phase!=='live'&&modal?.type!=='replay')music.release();
+    if (modal&&!active(modal) || (modal?.show&&show.phase!==modal.show.phase) ||
+        (modal?.reviewed&&modal.show.cursor!==show.cursor)) close();
+    if (modal?.type==='roster'&&!task) {
+      modal.show=show;
+      patch($('#body'),v.members(show));
+    }
+    if (modal?.item&&!all().some(e=>e.seq===modal.item.seq))close();
+    patch($('#story'),v.story(show));
+    patch($('#heading'),v.heading(show,s.more));
+    patch($('#pin'),v.pinned(show));
+    // The draft stays only in this frame and is never sent on reconnect.
+    // A fresh projection must still authorize this member and this form.
+    captureDraft();
+    patch(bottom,v.composer(show));
+    const f=$('#comment');
+    if (f && unsent?.show===show.id && unsent.user===s.user &&
+        [...f.elements.kind.options].some(o=>o.value===unsent.kind)) {
+      if (f.elements.text.value!==unsent.value)f.elements.text.value=unsent.value;
+      if (f.elements.kind.value!==unsent.kind)f.elements.kind.value=unsent.kind;
+    }
+    unsent=null;
+    renderMusic(true);
+    renderVoice();
+    fillLog(initial,why==='earlier');
+    if (initial)paper.scrollTop=0;
+  } else if (s.lobby) {
+    const keep=paper.scrollTop;
+    patch(paper,v.lobby(s));
+    paper.scrollTop=keep;
+  } else {
+    set(paper,h`<p class="empty" role="status">${t('正在讀取節目單…')}</p>`);
+  }
+  lock();
+}
+function captureDraft(){
+  const form=$('#comment');
+  if (!form||!renderKey)return;
+  unsent=form.elements.text.value ? {show:renderKey,user:s.user,kind:form.elements.kind.value,value:form.elements.text.value} : null;
+}
+function notify(why,obj) {
+  if (!s.pending)castRetry=null;
+  if (why==='voice'){voice?.wake();return;}
+  if (why==='heartbeat'){renderMusic();return;}
+  if (why==='receipt') {
+    if (obj) {
+      status();
+      unsent=null;
+      if (['chat','question','note'].includes(obj.args.p_act)) {
+        const field=$('#comment textarea');
+        if(field?.value.trim()===obj.args.p_body.text)field.value='';
+      }
+      close();
+    } else if (s.pending&&sheet.open) close();
+    lock();
+    return;
+  }
+  if (['paused','closed','loading','fault'].includes(why)){
+    if (why==='closed'||why==='paused') task=null;
+    if (why==='paused'||why==='fault'&&obj?.code==='NET')captureDraft();
+    if (why==='closed'||why==='fault'&&obj?.code!=='NET'||s.target!==unsent?.show)unsent=null;
+    release();
+    cached.delete(paper);
+    if (why==='closed'||why==='paused') {uncertain.hidden=true;progress.hidden=true;}
+  }
+  if (why==='fresh')voice?.wake();
+  render(why);
+}
+
+function roomLink() {
+  try {
+    const key='warmth.air.open',raw=sessionStorage.getItem(key);
+    if (!raw) return;
+    sessionStorage.removeItem(key);
+    const a=JSON.parse(raw);
+    if (a.user===s.user&&a.at<=Date.now()&&Date.now()-a.at<15000&&/^[0-9a-f-]{36}$/.test(a.room)) return a.room;
+  } catch {}
+}
+function back(){
+  if (modal){close();return;}
+  if (s.pending)return askForget();
+  if (s.target&&s.enabled)return s.open(null,s.room);
+  W.back();
+}
+function askForget() {
+  yes(t('停止重試'),h`<p>${t('伺服器可能已完成操作。清除重試資料不會撤回已送出的內容。')}</p>`,
+    ()=>{close();s.forget();});
+}
+async function enter(speaks,source,only){
+  if (!voice) {
+    const {VoiceChannel}=await import('../shared/voice.mjs');
+    voice=new VoiceChannel(s,$('#streams'),renderVoice,{
+      room:talk=>s.show?.voice&&s.show.phase==='live'&&(!talk||s.show.host||s.show.guest)&&s.show.id,
+      fields:c=>({p_show:c.room,p_speaks:c.speaks}),rpc:'air_voice',directional:true
+    });
+  }
+  require(s.show?.id===source.id&&source.scope===s.show.scope&&s.show.phase==='live'&&local(),'LINK_AIR_STALE');
+  if (speaks)require(s.show.edition===source.edition,'LINK_AIR_STALE');
+  close();
+  await voice.enter(speaks,only);
+}
+function askVoice(talk,show){
+  const title=talk?t('加入發言'):t('只聽語音');
+  yes(title,h`<p>${show.title} · ${show.name}</p>
+    <p>${talk?t('確認後會請求麥克風，聲音會傳給已連線的群友。'):t('你只會接收聲音，不要求麥克風。最多八位聽眾。')}</p>
+    <p>${t('預設允許直連，對方可能得知你的網路位址。使用中繼時，服務商會看見你的網路位址。')}</p>
+    <label class="tick"><input type="checkbox" data-voice-relay autocomplete="off">${t('這次僅使用中繼，無法使用時不直連')}</label>
+    <small>${t('目前未保證跨網路連線。切到背景或權限變動時會停止。')}</small>`,
+    ()=>enter(talk,show,$('#body [data-voice-relay]').checked),talk?t('確認開麥'):t('確認收聽'));
+}
+async function readySource(type,show) {
+  const m=await import('./program.mjs');
+  if (!local()||s.show?.id!==show.id)return;
+  if (type==='calendar') {
+    dialog(type,t('加入行事曆'),h`<form data-form="calendar">
+      <b>${v.stamp(show.due)}</b>
+      <label>${t('我的待辦名稱')}<input name="title" value="${'ANGEL FM · '+show.title}" maxlength="120" required></label>
+      <small>${t('會在你的工作空間建立一份待辦，沿用待辦分享及備份設定。節目後續的變動不會改寫這份副本。')}</small>
+      ${submit(t('加入行事曆'))}</form>`,{m});
+    return;
+  }
+  const d=dialog('progress',t('準備中…'),h`<p id="amount">${t('讀取節目紀錄…')}</p>`,{reviewed:true});
+  try {
+    const a=await m.roundup(s,show,()=>active(d),count=>{
+      if (active(d))$('#amount').textContent=t('已讀取')+' '+count;
+    });
+    if(!active(d))return;
+    if (type==='replay') {
+      if (!a.entries.length)throw fault('CHANGED');
+      const r=dialog('replay',t('節目回看'),'',{reviewed:true,index:0,rolling:false,sound:false,entries:a.entries});
+      replay(r);
+    } else {
+      const doc=m.archive(a,{track:v.song,date:v.stamp(show.started)});
+      dialog(type,t('存入虛擬檔案'),h`<form data-form="save">
+        <label>${t('檔名')}<input name="title" maxlength="100" required value="${doc.title}"></label>
+        <p>${t('只會複製節目標題、時間、主持稿和曲目。這是獨立副本，若已開啟雲端備份會一併保存。')}</p>
+        <pre>${doc.text}</pre>${submit(t('確認保存'))}</form>`,{reviewed:true,m,doc});
+    }
+  }catch(e){if(active(d))close();throw e;}
+}
+function replay(r,reset=true){
+  if(!active(r))return;
+  clearTimeout(r.timer);
+  const e=r.entries[r.index];
+  if (reset||!r.rolling)music.stop();
+  set($('#body'),v.replay(r));
+  if(!r.rolling)return;
+  if (e.kind==='play'&&r.sound) {
+    r.origin??=s.time();
+    music.sync({...e,cue:new Date(r.origin).toISOString()},s.time());
+  } else if (e.kind==='stop')music.stop();
+  const next=r.entries[r.index+1];
+  const goal=Math.min(10000,Math.max(2400,1600+115*(e.text?.length||0)));
+  const elapsed=next?Date.parse(next.at)-Date.parse(e.at):goal;
+  const ms=e.kind==='play'&&r.sound?Math.min(lengthMs,Math.max(goal,elapsed)):goal;
+  r.timer=setTimeout(()=>{
+    if(!active(r))return;
+    if (next)r.index++;
+    else r.rolling=false;
+    r.origin=null;
+    replay(r,false);
+  },ms);
+}
+async function replayControl(key,r){
+  if(!active(r)||r.type!=='replay')return;
+  if(key==='replaySound'){
+    if (r.sound){music.release();r.sound=false;}
+    else {
+      if (!await music.enable()||!active(r))return;
+      r.sound=true;
+    }
+  } else if (key==='rolling'){
+    r.rolling=!r.rolling;
+    if (r.rolling&&r.index===r.entries.length-1)r.index=0;
+  } else r.index=Math.max(0,Math.min(r.entries.length-1,r.index+(key==='advance'?1:-1)));
+  r.origin=null;
+  replay(r);
+}
+
+async function cast(show) {
+  const d=dialog('progress',t('角色主持'),t('準備中…'));
+  try {
+    const m=await import('./program.mjs');
+    if (!active(d)) return;
+    const actors=await m.castList(W,d.controller.signal);
+    if (active(d)&&s.show?.id===show.id)dialog('actor',t('角色主持'),v.actorSelect(actors),{actors,m});
+  }catch(e){if(active(d))close();throw e;}
+}
+async function selectActor(form,d) {
+  const actor=d.actors[Number(form.actor)],m=d.m;
+  require(actor);
+  if (form.method==='station'){
+    const stations=await m.stations(W,actor,d.controller.signal);
+    if(active(d))dialog('station',actor.name,v.stations(stations),{stations,actor,m});
+  }else{
+    const preview=await m.proposal(W,actor,d.controller.signal);
+    if(active(d))dialog('brief',t('主持稿'),v.preview(actor,preview),{preview,actor,m});
+  }
+}
+function examine(d,draft){
+  if (active(d)) dialog('publish',t('發布前確認'),v.finalDraft(draft),{draft,m:d.m});
+}
+async function perform(d) {
+  const {show,actor,m,preview,content}=d;
+  $('#feedback').hidden=false;
+  $('#feedback').textContent=t('正在寫主持稿，可關閉取消。');
+  try{
+    const draft=await m.write({W,s,show,actor,preview,content,signal:d.controller.signal,current:()=>active(d)});
+    examine(d,draft);
+  } finally {if(active(d))$('#feedback').hidden=true;}
+}
+
+async function action(key,id,d){
+  if(key==='back')return back();
+  if(key==='account')return W.go('Account');
+  if(key==='link')return W.go('Link.html');
+  if(key==='festival')return W.go('Festival.html');
+  if(key==='angel')return W.go('Angel.html');
+  if(key==='refresh')return s.refresh();
+  if(key==='retry'){
+    if (s.pending?.args.p_act==='cast'){
+      require(castRetry&&castRetry.show.id===s.target&&s.show?.phase==='live'&&
+        castRetry.show.scope===s.show.scope,'CHANGED');
+      await castRetry.m.review(W,castRetry.draft,new AbortController().signal);
+      s.check();
+    }
+    return s.retrySend();
+  }
+  if(key==='forget')return askForget();
+  if(key==='yes'&&d?.type==='confirm'&&active(d))return d.done();
+  if(key==='first')return s.open(null,s.room);
+  if(key==='next')return s.open(null,s.room,s.lobby.shows.at(-1).number);
+  if(key==='create')return dialog('create',t('預告新節目'),v.createForm(s));
+  if(key==='show')return s.open(id,s.room);
+  const a=s.show;
+  require(a,'LINK_AIR_STALE');
+  if(key==='older')return s.older();
+  if(key==='open'||key==='end'||key==='cancel'){
+    const hint=key==='open'?t('開始直播'):key==='end'?t('結束直播'):t('取消節目');
+    return yes(hint,h`<p>${a.title} · ${a.name}</p>
+      <p>${key==='open'?t('即使提早開播，所有仍有權限的群友都能參加。'):
+        key==='end'?t('語音會中斷，節目文字及曲目會留下供回看。結束後不能重新開播。'):
+        t('群友會看到取消狀態。這項操作無法復原。')}</p>`,()=>s.change(key,{},a),hint);
+  }
+  if(key==='calendar'||key==='replay'||key==='save')return readySource(key,a);
+  if(key==='tracks')return dialog('tracks',a.host?t('播放曲目'):t('點歌'),v.library(a.host));
+  if(key==='play')return s.change('play',{track:id},d.show);
+  if(['rolling','previous','advance','replaySound'].includes(key))return replayControl(key,d);
+  if(key==='tune') {
+    if(music.on)music.release();
+    else try {if(!await music.enable())return;}catch{throw fault('AUDIO');}
+    if(!local()||s.show?.id!==a.id||s.show.phase!=='live'){music.release();return;}
+    return renderMusic(true);
+  }
+  if(key==='speak'||key==='listen')return askVoice(key==='speak',a);
+  if(key==='audio')return voice?.resumeAudio();
+  if(key==='hand')return yes(t('舉手'),h`<p>${t('主持人會看到你的申請。通過後仍需自行開麥。')}</p>`,()=>s.change('hand',{},a));
+  if(['stop','unpin','lower'].includes(key))return s.change(key);
+  if(key==='roster')return dialog('roster',t('主持台'),v.members(a));
+  if(['grant','remove','mute','allow'].includes(key)) {
+    const person=d.show.roster?.find(r=>r.id===id);
+    require(person,'LINK_AIR_STALE');
+    return s.change(key,key==='grant'?{pid:id,hand:person.hand}:{pid:id},d.show);
+  }
+  if(key==='inspect'){
+    const item=all().find(e=>e.seq===Number(id));
+    require(item,'LINK_AIR_ENTRY');
+    return dialog(key,t('查看紀錄'),v.inspect(a,item),{item});
+  }
+  if(key==='pin')return s.change(key,{seq:d.item.seq},d.show);
+  if(key==='erase'){
+    const {item,show}=d;
+    const confirm=yes(t('移除內容'),h`${v.messageCard(item)}<p>${t('節目內的文字會被移除，已另存的副本不受影響。')}</p>`,
+      ()=>s.change('erase',{seq:item.seq},show),t('確認移除'));
+    confirm.item=item;
+    return;
+  }
+  if(key==='report')return dialog('report',t('檢舉'),v.reporting(d.item),{item:d.item});
+  if(key==='cast')return cast(a);
+  if(key==='station'){
+    const station=d.stations[Number(id)];
+    require(station);
+    const items=await d.m.parts(W,d.actor,station.id,d.controller.signal);
+    if (active(d))dialog('parts',station.title,v.snippets(items),{items,m:d.m});
+    return;
+  }
+  if(key==='excerptChoice')return examine(d,d.items[Number(id)]);
+  if(key==='excerpt'){$('textarea[name=style]').value=d.preview.excerpt;return;}
+  if(key==='generate')return perform(d);
+}
+async function send(type,f,d) {
+  if (d)require(active(d),'LINK_AIR_STALE');
+  switch(type) {
+    case 'create':{
+      const due=f.due?new Date(f.due):null;
+      require(!due||Number.isFinite(due.getTime()));
+      return s.send('create',{p_room:f.room,p_title:text(f.title),p_mode:f.mode,p_due:due?.toISOString()||null});
+    }
+    case 'comment':{
+      require(['chat','question','note'].includes(f.kind)&&!s.pending);
+      const id=s.show?.id;
+      await s.change(f.kind,{text:text(f.text)});
+      if (id===s.show?.id)paper.scrollTop=paper.scrollHeight;
+      return;
+    }
+    case 'request':return s.change('song',{track:f.track,text:f.text.trim()},d.show);
+    case 'report':{
+      const reason=v.reasonOptions()[Number(f.reason)][0];
+      await s.call('report',{p_show:d.show.id,p_seq:d.item.seq,p_reason:reason});
+      if (active(d)){close();status(t('檢舉已送出。'));}
+      return;
+    }
+    case 'calendar':{
+      await d.m.verify(s,d.show,()=>active(d));
+      let r;
+      try {r=await d.m.calendar(W,d.show,f.title,()=>active(d));}
+      catch(e){if(e.status===409)throw fault('EVENT_EDITED');throw e;}
+      if(active(d)){close();status(r.duplicate?t('這個待辦已經在行事曆裡。'):t('已加入工作空間的行事曆。'));}
+      return;
+    }
+    case 'save':{
+      await d.m.verify(s,d.show,()=>active(d));
+      await W.api('/api/core/files',{body:{...d.doc,title:text(f.title)}});
+      if (active(d)){close();status(t('已保存在虛擬檔案。'));}
+      return;
+    }
+    case 'actor':return selectActor(f,d);
+    case 'brief':{
+      const content=d.m.hostCopy(d.actor,text(f.theme),f.style,lang());
+      const data={m:d.m,actor:d.actor,preview:d.preview,content};
+      return dialog('prompt',t('生成前確認'),v.draftPrompt(data),data);
+    }
+    case 'publish':{
+      await d.m.review(W,d.draft,d.controller.signal);
+      require(active(d),'CHANGED');
+      castRetry={m:d.m,draft:d.draft,show:{id:d.show.id,scope:d.show.scope}};
+      try {return await s.change('cast',{artist:d.draft.actor.name,text:text(f.line)},d.show);}
+      finally {if(!s.pending)castRetry=null;}
+    }
+  }
+}
+
+root.addEventListener('submit',e=>{
+  e.preventDefault();
+  const f=e.target;
+  if (!f.dataset.form)return;
+  const values=Object.fromEntries(new FormData(f));
+  run(()=>send(f.dataset.form,values,modal));
+});
+root.addEventListener('click',e=>{
+  const el=e.target.closest('button[data-act]');
+  if (!el||el.disabled)return;
+  const {act,id}=el.dataset;
+  if(act==='close')return close();
+  if(act==='leave')return voice?.leave();
+  if(act==='silence')return voice?.mute();
+  if(!s.alive){if (act==='back')W.back();return;}
+  run(()=>action(act,id,modal));
+});
+root.addEventListener('input',e=>{
+  if(e.target.id==='level')music.volume(Number(e.target.value));
+});
+root.addEventListener('change',e=>{
+  if(e.target.id==='room')run(()=>s.open(null,e.target.value||null));
+});
+sheet.addEventListener('cancel',e=>{e.preventDefault();close();});
+document.addEventListener('warmth:lang',()=>{close();render();});
+W.hasBack=()=>true;
+W.handleBack=()=>{
+  if (modal){close();return true;}
+  if (!s.alive) return false;
+  if (!s.target&&!s.pending&&!task)return false;
+  run(back);
+  return true;
+};
+window.addEventListener('pagehide',()=>s.pause());
+window.addEventListener('offline',()=>{
+  if (!local())return;
+  s.pause();
+  s.resume();
+});
+window.addEventListener('online',()=>s.plan(0));
+W.onOwnerChange(()=>{castRetry=null;s.close();});
+W.onVisibility(visible=>{
+  if(!visible){s.pause();return;}
+  const room=roomLink();
+  if (room&&!s.pending&&!s.busy) {
+    s.target=null;
+    s.room=room;
+    s.before=null;
+  }
+  s.resume();
+});

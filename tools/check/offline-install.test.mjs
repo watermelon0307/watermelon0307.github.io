@@ -13,7 +13,42 @@ const current='yw-shell-'+version;
 const ordinary='yw-pages-older';
 const notes='os/Notes.dc.html',world='os/WorldBook.html',album='os/Album.html',settings='os/Settings.dc.html';
 const connect='os/Connect.html', identity='os/Identity.html';
-const workspace='os/Workspace.html';
+const workspace='os/Workspace.html',angel='os/Angel.html';
+const stage='os/Stage.html',theater='os/Theater.html',avatar='os/Avatar.html',viewer='os/avatar-stage.html';
+const render2D=['vendor/live2d/live2dcubismcore.min.js','vendor/live2d/pixi.min.js','vendor/live2d/cubism4.min.js'];
+const render3D=['vendor/three-vrm/three-vrm.bundle.min.js'];
+const skin='theme-studio/runtime-bridge.mjs', art='theme-studio/desktop.mjs', designer='theme-studio/studio.mjs';
+const skinFiles=[skin,'theme-studio/core.mjs','theme-studio/boards.mjs','theme-studio/persistence.mjs',
+  'design-system/theme-index.json','theme-studio/bootstrap.mjs'];
+const artFiles=[art,'theme-studio/scene.mjs','theme-studio/boards.mjs','theme-studio/home-scenes.mjs'];
+const designerFiles=[designer,'theme-studio/studio.css','theme-studio/art-editor.mjs','theme-studio/art-panels.mjs',
+  'theme-studio/art-strings.mjs','theme-studio/art.css','os/shared/markup.mjs','theme-studio/token-preview.mjs',
+  'theme-studio/glass-runtime.mjs','theme-studio/history.mjs','theme-studio/package.mjs',
+  ...['scene-provider','quality','scheduler','shaders','svg-adapter','webgl-renderer'].map(f=>'theme-studio/materials/'+f+'.mjs')];
+const flow='os/Flow.html',runner='os/flow/browser.mjs';
+const widgets='os/Widgets.html';
+const widgetFiles=[widgets,'os/widgets/view.mjs','os/widgets/cards.mjs','os/widgets/panel.css','os/widgets/strings.mjs','os/shared/markup.mjs'];
+const sdkEntries=['os/Developer.html','os/MyApp.html','os/AppLab.html'];
+const sdkAssets=[...sdkEntries,'os/shared/markup.mjs','os/skin/MyApp.css','os/skin/AppLab.css','os/ai-maker.js',
+  'os/myapps.js','os/myapp.js','os/applab.js','os/applab.css','os/applab-tpl.js',
+  ...['app.mjs','player.mjs','strings.mjs','example.mjs','styles.css'].map(name=>'os/developer/'+name)];
+const quill='os/Quill.html';
+const quillFiles=[quill,...['app.mjs','views.mjs','document.mjs','session.mjs','strings.mjs','styles.css'].map(n=>'os/quill/'+n),
+  'os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/live.mjs'];
+const festival='os/Festival.html';
+const festivalFiles=[festival,...['app.mjs','views.mjs','scene.mjs','copy.mjs','session.mjs','strings.mjs','styles.css'].map(n=>'os/festival/'+n),
+  'os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/live.mjs','os/air/music.mjs','os/air/program.mjs','os/air/session.mjs',
+  'os/stage/cast.mjs','os/stage/media.mjs','os/stage/backdrop.mjs','os/stage/strings.mjs'];
+const voyage='os/Voyage.html',cottage='os/voyage/room3d.mjs';
+const travelFiles=[voyage,...['app.mjs','views.mjs','art.mjs','home.mjs','voyage.css','stops.mjs','strings.mjs'].map(n=>'os/voyage/'+n)];
+const cottageFiles=[cottage,'os/w3d.js','os/w3d-light.js','os/w3d-gpu.js','vendor/three/three.min.js'];
+const play='os/Play.html',sharedLive='os/shared/live.mjs';
+const playFiles=[play,'os/play/app.mjs','os/play/session.mjs','os/play/views.mjs','os/play/art.mjs',
+  'os/play/game.mjs','os/play/strings.mjs','os/play/styles.css','os/play/valley.svg','os/shared/markup.mjs','os/shared/uuid.mjs',sharedLive];
+const air='os/Air.html', sharedAudio='os/shared/voice.mjs';
+const radioFiles=[air,'os/air/app.mjs','os/air/styles.css','os/air/dusk.svg','os/air/music.mjs','os/air/program.mjs',
+  'os/air/session.mjs','os/air/strings.mjs','os/air/views.mjs','os/shared/markup.mjs','os/shared/uuid.mjs',sharedLive,sharedAudio,'os/stage/cast.mjs'];
+const table='os/Table.html',trpg='os/TrpgClub.html',documents='os/Files.html';
 const music='os/OST.html';
 const audioFiles=[music,'os/ost-page.js','os/ost-page.css','os/skin/OST.css'];
 const shortcuts='os/Shortcuts.html';
@@ -28,30 +63,61 @@ const chatFiles=[
   ['os/chat-forms.js','os/chat-forms.css'],
   ['os/chat-real.js','os/mood-store.js','os/state-engine.js'],
   ['os/chat-call.js','os/chat-call.css'],
-  ['os/chat-voice.js','os/chat-voice.css','os/voice-skin.js','os/voice-skin.css'],
+  ['os/chat-voice.js','os/chat-voice.css','os/voice-skin.js','os/voice-skin.css','yw-voice-out.js'],
   ['os/chat-whisper.js'],
   ['os/chat-topics.js']
 ];
 const topics=['os/topics-data.js','os/chat-topics.js','yw-hans.js'];
 const retained={
+  designer:[designer],art:[art],skin:[skin],'all-art':[art,skin,designer],
+  'art-outage':[art],'skin-outage':[skin],'css-outage':[designer],'editor-outage':[designer],
   music:[music],'music-outage':[music],'music-style-outage':[music],
   shortcuts:[shortcuts],'shortcuts-shell':[shortcuts],'shortcuts-outage':[shortcuts],
   'shortcuts-style-outage':[shortcuts],'device-style-outage':[],'weather-outage':[weather],
   'weather-bottle-outage':[bottle[0]],'weather-home-outage':[],
+  angel:[angel],'angel-outage':[angel],'club-outage':[angel],'people-outage':[angel],
+  stage:[stage],theater:[theater],avatar:[avatar],viewer:[viewer],'studio-both':[stage,avatar,viewer,theater],
+  'stage-outage':[theater],'wardrobe-outage':[stage],'stage-core-outage':[],'viewer-outage':[viewer],
+  flow:[flow],runner:[runner],'flow-worker':[flow,runner,connect],'flow-outage':[flow],'runner-outage':[runner],
+  widgets:[widgets],'widgets-office':[workspace,widgets],'widgets-outage':[widgets],'widgets-core-outage':[],
+  sdk:[sdkEntries[0]],'sdk-lab':[sdkEntries[2]],'sdk-run':[sdkEntries[1]],'sdk-outage':[sdkEntries[2]],'sdk-core-outage':[],
+  quill:[quill],'quill-workshop':[quill,festival,stage,documents],'quill-outage':[quill],
+  festival:[festival],'festival-troupe':[festival,air,stage],'festival-outage':[festival],'festival-set-outage':[festival],
+  voyage:[voyage],cottage:[voyage,cottage],'voyage-outage':[voyage],'cottage-outage':[voyage,cottage],'voyage-core-outage':[],
+  play:[play],'play-together':[play,air,table],'play-outage':[play],'live-outage':[play],'air-live-outage':[air],
+  air:[air],'air-with-table':[air,table,stage],'air-outage':[air],'air-voice-outage':[trpg],'air-cast-outage':[air],
+  table:[table],trpg:[trpg],documents:[documents],both:[trpg,table,workspace,documents],
+  'table-outage':[trpg],'shared-outage':[table],'documents-outage':[workspace],'files-core-outage':[],
   workspace:[workspace],'workspace-shell':[workspace],'workspace-outage':[workspace],
   'workspace-style-outage':[workspace],'workspace-mood-outage':[workspace],'workspace-album-outage':[workspace],
   dream:[dream],'dream-outage':[dream],'dream-shell-outage':[],life:[life],phone:[phone],clock:[clock],'life-outage':[life],'phone-outage':[phone],'clock-outage':[clock],
   connect:[connect],identity:[identity],'connect-outage':[connect],'identity-outage':[identity],
   notes:[notes],'notes-shell':[notes],'notes-outage':[notes],
-  album:[album],settings:[settings],world:[world],combined:[notes,world,album,settings,connect,identity,life,phone,clock,dream,workspace,shortcuts,music],
+  album:[album],settings:[settings],world:[world],combined:[notes,world,album,settings,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel],
   abandoned:[notes,album],
   'album-outage':[album,world],'world-outage':[world,settings],'settings-outage':[settings,notes],
   'privacy-outage':[], 'device-outage':[notes], 'collector-outage':[],
-  'guest-outage':[], 'link-outage':[], 'agent-outage':[], 'ring-outage':[], 'taphone-outage':[],
+  'guest-outage':[], 'link-outage':[], 'subscription-outage':[], 'agent-outage':[], 'ring-outage':[], 'taphone-outage':[], 'soul-outage':[],
   'vault-outage':[], 'mcp-outage':[], 'ocr-outage':[],
   'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
 };
 const outage={
+  'stage-outage':'os/stage/app.mjs','wardrobe-outage':'os/wardrobe.js','stage-core-outage':'yw-stage.js',
+  'viewer-outage':'os/avatar-stage.js?v=20261218a',
+  'art-outage':'theme-studio/boards.mjs','skin-outage':'theme-studio/persistence.mjs',
+  'css-outage':'theme-studio/studio.css','editor-outage':'theme-studio/art-editor.mjs',
+  'flow-outage':'os/flow/tasks.mjs','runner-outage':'os/flow/runtime.mjs',
+  'widgets-outage':'os/widgets/cards.mjs','widgets-core-outage':'yw-widgets.js',
+  'sdk-outage':'os/developer/player.mjs','sdk-core-outage':'yw-extensions.js',
+  'quill-outage':'os/quill/document.mjs',
+  'festival-outage':'os/festival/scene.mjs','festival-set-outage':'os/stage/backdrop.mjs',
+  'voyage-outage':'os/voyage/views.mjs','cottage-outage':'os/voyage/room3d.mjs','voyage-core-outage':'yw-voyage.js',
+  'play-outage':'os/play/game.mjs','live-outage':sharedLive,'air-live-outage':sharedLive,
+  'air-outage':'os/air/music.mjs','air-voice-outage':sharedAudio,'air-cast-outage':'os/stage/cast.mjs',
+  'table-outage':'os/table/workshop.mjs','shared-outage':'os/shared/markup.mjs',
+  'documents-outage':'os/files.mjs','files-core-outage':'yw-files.js',
+  'people-outage':'os/angel/an-people.js?v=20261217contacts1',
+  'angel-outage':'os/angel/an-settings.js?v=20261217world1','club-outage':'os/angel/an-club.js?v=20261217agenda1',
   'music-outage':'os/ost-page.js','music-style-outage':'os/skin/OST.css',
   'shortcuts-outage':'os/shortcuts-page.js','shortcuts-style-outage':'os/skin/Shortcuts.css',
   'device-style-outage':'os/skin/Device.css','weather-outage':weather,
@@ -60,17 +126,17 @@ const outage={
   'workspace-mood-outage':'os/mood-store.js','workspace-album-outage':'os/album-store.js',
   'tidy-outage':'os/chat-tidy.js','voice-outage':'os/chat-voice.css','topic-outage':'os/topics-data.js',
   'dream-outage':'os/dream.js?v=20261217e','dream-shell-outage':'os/dream-store.js',
-  'life-outage':'os/lifefile.js?v=20261217b','phone-outage':'os/ta-phone.js','clock-outage':'os/clock3d.js',
-  'agent-outage':'os/phone-agent.js','ring-outage':'yw-ring.js','taphone-outage':'yw-taphone.js',
+  'life-outage':'os/lifefile.js?v=20261217soul','phone-outage':'os/ta-phone.js','clock-outage':'os/clock3d.js',
+  'agent-outage':'os/phone-agent.js','ring-outage':'yw-ring.js','taphone-outage':'yw-taphone.js','soul-outage':'yw-living-soul.js',
   'connect-outage':'os/connect.js?v=20261216-mobile1','identity-outage':'os/identity.js?v=20261208a',
   'notes-outage':'os/notes-merge.js','album-outage':'os/album-store.js',
   'world-outage':'os/context-menu.js','settings-outage':'os/skin/Settings.css',
   'privacy-outage':'os/proactive.js?v=20261217b','device-outage':'os/device-page.js',
   'collector-outage':'yw-percept-collect.js',
-  'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js',
+  'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js','subscription-outage':'yowen-supabase.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js','ocr-outage':'os/ocr.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['sdk','sdk-lab','sdk-run','quill','quill-workshop','festival','festival-troupe','voyage','cottage','play','play-together','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -112,7 +178,7 @@ function fixture(mode,crypto,source=src){
         async match(url){return items.get(url);},
         async add(){assert.fail('the offline page must be checked before writing');},
         async put(url,file){
-          if(mode==='startup-write'&&url.endsWith('/yw-voice-out.js'))throw new DOMException('full','QuotaExceededError');
+          if(['startup-write','playback-write'].includes(mode)&&url.endsWith('/yw-voice-out.js'))throw new DOMException('full','QuotaExceededError');
           if(mode==='optional-write'&&url.endsWith('/wb-3d-parts.js'))throw new DOMException('full','QuotaExceededError');
           if(mode==='full'&&url.endsWith('/os/Main.dc.html'))throw new DOMException('full','QuotaExceededError');
           items.set(url,file);
@@ -130,6 +196,22 @@ function fixture(mode,crypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
+    if(mode.startsWith('playback-')&&path==='yw-voice-out.js'){
+      requests.push({path,redirect:init?.redirect,credentials:init?.credentials});
+      assert.ok(init.signal);
+      assert.equal(init.cache,'no-cache');
+      if(mode==='playback-cut')throw new TypeError('disconnected');
+      if(mode==='playback-outage')return new Response('busy',{status:503});
+      const data=bytesOf(path);
+      if(mode==='playback-private')return resource(path,data,{'Cache-Control':'private'});
+      if(mode==='playback-partial')return resource(path,data,{'Content-Range':'bytes 0-42/1700'});
+      if(mode==='playback-old')return resource(path,Buffer.alloc(data.length));
+      if(mode==='playback-html')return resource(path,data,{'Content-Type':'text/html'});
+      if(mode==='playback-wrong-url')return resource(path+'?stale=1',data);
+      if(mode==='playback-vary')return resource(path,data,{vary:'Cookie'});
+      if(mode==='playback-redirect')return Object.defineProperty(startupFile(path),'redirected',{value:true});
+      return startupFile(path);
+    }
     if(mode.startsWith('profile-')&&['os/mcp-chat.js','os/shop-chat.js','os/snoop-chat.js'].includes(path)){
       requests.push({path,redirect:init?.redirect,credentials:init?.credentials});
       if(path==='os/mcp-chat.js'){
@@ -188,9 +270,20 @@ function fixture(mode,crypto,source=src){
       const apps=retained[mode]||[];
       assert.equal(conditional,2+apps.length);
       const expected=new Set(required.REOPEN);
+      // Check the exact document set independently of the worker manifest.
+      const entries=new Set(apps);
+      if(sdkEntries.some(name=>entries.has(name)))for(const doc of sdkEntries)entries.add(doc);
+      if(entries.has(flow))entries.add(runner);
+      if(entries.has(designer)){entries.add(art);entries.add(skin);}
+      if(entries.has(table)||entries.has(trpg)){entries.add(table);entries.add(trpg);entries.add(documents);}
+      if(entries.has(stage)||entries.has(theater)||entries.has(avatar)) {
+        for (const name of [stage,theater,avatar,viewer,documents])entries.add(name);
+      }
+      if(entries.has(voyage))entries.add(dream);
+      if(entries.has(workspace)||entries.has(documents)){entries.add(workspace);entries.add(documents);}
       for(const bundle of required.APP_REOPEN){
         const wanted=apps.includes(bundle[0]);
-        assert.equal(stores.get(current).has(scope+bundle[0]),wanted,bundle[0]);
+        assert.equal(stores.get(current).has(scope+bundle[0]),entries.has(bundle[0]),bundle[0]);
         if(wanted)for(const path of bundle)expected.add(scope+path);
       }
       assert.deepEqual([...stores.get(current).keys()].sort(),[...expected].sort());
@@ -222,7 +315,7 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     assert.equal(new Set(SHELL_LIST).size,SHELL_LIST.length);
     const listed=new Set(SHELL_LIST);
     const {APP_REOPEN,ALBUM_BUNDLE,WARM_LIST}=t.required;
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[...sdkEntries,notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,cottage,table,trpg,documents,stage,theater,avatar,viewer,art,skin,designer,widgets,flow,runner].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
     for(const path of Object.values(dynamic).flat()) {
@@ -235,6 +328,65 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
       assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'optional '+path);
     }
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===shortcuts)),shortcutFiles);
+    assert.ok(REOPEN.includes(scope+'os/mcp-agent.js'));
+    for (const entry of [flow,runner]) {
+      const group=APP_REOPEN.find(b=>b[0]===entry);
+      const files=new Set(group);
+      assert.equal(files.size,group.length);
+      for(const file of group) {
+        assert.ok(!WARM_LIST.includes(scope+file),'do not warm '+file);
+        if (!file.startsWith('os/flow/')||!file.endsWith('.mjs')) continue;
+        const text=readFileSync(new URL('../../'+file,import.meta.url),'utf8');
+        for(const m of text.matchAll(/['"](\.\.?\/[a-z0-9./_-]+\.(?:mjs|js))['"]/gi)){
+          const p=new URL(m[1],scope+file).href;
+          assert.ok(REOPEN.includes(p)||files.has(p.slice(scope.length)),file+' needs '+m[1]);
+        }
+      }
+      for (const file of ['runtime.mjs','table-brief.mjs','store.mjs','browser.mjs','events.mjs'])
+        assert.ok(files.has('os/flow/'+file));
+      for (const file of ['bootstrap.mjs','studio.mjs','tasks.mjs','team-panel.mjs','brief-panel.mjs','validate-worker.mjs'])
+        assert.equal(files.has('os/flow/'+file),entry===flow);
+    }
+    assert.ok(REOPEN.includes(scope+'yw-widgets.js'));
+    assert.ok(REOPEN.includes(scope+'yw-voyage.js'));
+    for(const name of ['yw-sdk.js','yw-extensions.js'])assert.ok(REOPEN.includes(scope+name));
+    for(const path of sdkEntries)assert.deepEqual(
+      Array.from(APP_REOPEN.find(b=>b[0]===path)).sort(),[...sdkAssets].sort());
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===cottage)),cottageFiles);
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===quill)),quillFiles);
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===festival)),festivalFiles);
+    const journal=APP_REOPEN.find(b=>b[0]===voyage);
+    for(const path of [...travelFiles,dream,'os/shared/markup.mjs','os/shared/uuid.mjs','os/rating.js'])assert(journal.includes(path));
+    for(const path of cottageFiles)assert(!journal.includes(path),'load 3D after use');
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===widgets)),widgetFiles);
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===play)),playFiles);
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===air)),radioFiles);
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===art)),artFiles);
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===skin)),skinFiles);
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===designer)),[...new Set([...designerFiles,...skinFiles,...artFiles])]);
+    for(const file of [...artFiles,...designerFiles].filter(f=>f.startsWith('theme-studio/')))
+      assert.ok(!WARM_LIST.includes(scope+file)&&!REOPEN.includes(scope+file),'Load on demand '+file);
+    for(const path of [...sdkAssets,...travelFiles,...cottageFiles,...quillFiles,...festivalFiles,...radioFiles,...playFiles,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs']) {
+      assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'only after use '+path);
+      assert.ok(listed.has(scope+path),path);
+    }
+    for(const entry of [stage,avatar,theater]) {
+      const group=APP_REOPEN.find(b=>b[0]===entry);
+      for (const path of [viewer,stage,avatar,theater,documents,'os/wardrobe.js','os/stage/app.mjs','os/stage/views.mjs',
+        'os/stage/stage.css','os/stage/strings.mjs','os/stage/media.mjs','os/stage/cast.mjs','os/stage/backdrop.mjs'])
+        assert.ok(group.includes(path),entry+' needs '+path);
+      for (const engine of [...render2D,...render3D])assert.ok(!group.includes(engine),'no unused engines');
+    }
+    for(const entry of [table,trpg,workspace,documents]){
+      const app=APP_REOPEN.find(b=>b[0]===entry);
+      const files=[...dedicated,documents,'os/files.mjs','os/files.css','os/shared/markup.mjs','os/shared/uuid.mjs'];
+      if(entry===table||entry===trpg) files.push(trpg,table,'os/trpg-modules.js','os/table/story.mjs',
+        'os/table/styles.css','os/table/workshop.mjs','os/table/strings.mjs','os/table/voice.mjs',sharedAudio,sharedLive);
+      for(const path of files) {
+        assert.ok(app.includes(path),entry+' needs '+path);
+        assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'should be on-demand '+path);
+      }
+    }
     const bundle=APP_REOPEN.find(b=>b[0]===workspace);
     for(const path of dedicated){
       assert.ok(bundle.includes(path));
@@ -243,9 +395,10 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     }
     assert.ok(bundle.includes('os/album-store.js') && bundle.includes('os/mood-store.js'));
     assert.ok(REOPEN.includes(scope+'os/todo-core.js'));
-    const controls=[settings,'os/Percept.html','os/Proactive.html','os/Device.html'];
-    for(const asset of [...controls,'yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js','yw-taphone.js','os/dream-store.js',
-      'os/link-api.js','os/link-guests.js','os/mcp-vault.js','os/mcp.js','os/ocr.js','yw-percept-collect.js','yw-device-android.js','yw-device-ios.js',
+    const controls=[settings,'os/Percept.html','os/Proactive.html','os/Device.html',
+      'yw-events.js','os/Universe.html','os/universe.js','os/universe.css'];
+    for(const asset of [...controls,'yw-stage.js','yw-files.js','yw-living-soul.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js','yw-taphone.js','os/dream-store.js',
+      'yowen-supabase.js','os/link-api.js','os/link-guests.js','os/mcp-vault.js','os/mcp.js','os/ocr.js','yw-percept-collect.js','yw-device-android.js','yw-device-ios.js',
       'yw-device-iphone.js','yw-device-web.js','os/island.js','os/call-pill.js']){
       assert.ok(REOPEN.includes(scope+asset),asset);
       assert.ok(WARM_LIST.includes(scope+asset),asset);
@@ -257,8 +410,8 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
       assert.equal(WARM_LIST.includes(scope+path),path!==topics[0],path);
     }
     for(const rel of ALBUM_BUNDLE)assert.ok(!WARM_LIST.includes(scope+rel),'album stays on demand');
-    for(const bundle of APP_REOPEN.filter(b=>[connect,identity].includes(b[0]))){
-      for(const path of bundle)assert.ok(!WARM_LIST.includes(scope+path),'no background preload for '+path);
+    for(const bundle of APP_REOPEN.filter(b=>[angel,connect,identity].includes(b[0]))){
+      for(const path of bundle)assert.equal(WARM_LIST.includes(scope+path),path==='yw-voice-out.js','only shared playback may warm '+path);
     }
     for(const entry of [phone,clock,dream])assert.ok(!WARM_LIST.includes(scope+entry),'no background preload for '+entry);
     assert.ok(REOPEN.includes(scope+'os/home-library.js'));
@@ -456,7 +609,55 @@ if(stamp!==version){
   await checkStartup(t,[]);
   console.warn('Startup snapshot inactive for '+version+'. The normal online warm-up applies. To update it, run node tools/check/offline-carry.mjs --write.');
   console.log('✓ old startup snapshot ignored');
-}else await testStartup();
+}else {await testStartup();await testPlayback();}
+
+// Reopening either consumer makes output part of the transaction, even
+// when the other app was never cached. On an unchanged copy no GET is due.
+async function testPlayback(){
+  const output='yw-voice-out.js',url=scope+output;
+  for(const entry of [angel,'os/chat-voice.js','both']){
+    for(const scenario of ['exact','older','missing','private-copy','other-url','vary-copy']){
+      const t=fixture('playback-fetch',webcrypto);
+      const before=t.stores.get(t.previous);
+      const pages=t.stores.get(ordinary);
+      if(entry!=='os/chat-voice.js')pages.set(scope+angel,resource(angel+'?id=local','old'));
+      if(entry!==angel)before.set(scope+'os/chat-voice.js',resource('os/chat-voice.js','old'));
+      const data=bytesOf(output);
+      const old={
+        exact:startupFile(output),older:resource(output,Buffer.alloc(data.length)),
+        'private-copy':resource(output,data,{'Cache-Control':'private'}),
+        'other-url':resource(output+'?id=local',data),'vary-copy':resource(output,data,{vary:'Cookie'})
+      }[scenario];
+      if(old)(entry===angel?pages:before).set(url,old);
+      await t.dispatch('install');
+      const file=t.stores.get(current).get(url);
+      assert.ok(file,entry+' missing output for '+scenario);
+      assert.deepEqual(Buffer.from(await file.clone().arrayBuffer()),data);
+      const hit=scenario==='exact';
+      assert.deepEqual(t.requests,hit?[]:[{path:output,credentials:'omit',redirect:'error'}]);
+      assert.equal(t.network.filter(name=>name===output).length,Number(!hit));
+      assert.ok(t.network.every(name=>!name.includes('?id=local')));
+      assert.equal(t.network.at(-1),'index.html');
+      await t.dispatch('activate');
+      assert.ok(!t.stores.has(t.previous));
+    }
+    console.log('✓ exact or fresh shared speech output before activation',entry);
+  }
+  for(const reason of ['outage','cut','old','private','partial','html','wrong-url','vary','redirect','write']){
+    const t=fixture('playback-'+reason,webcrypto);
+    const before=t.stores.get(t.previous),pages=t.stores.get(ordinary);
+    before.set(url,resource(output,'previous audio'));
+    pages.set(scope+angel,resource(angel,'old'));
+    await assert.rejects(t.dispatch('install'));
+    assert.equal(t.stores.has(current),false,'no incomplete worker '+reason);
+    assert.equal(t.stores.get(t.previous),before);
+    assert.equal(await before.get(url).clone().text(),'previous audio');
+    assert.ok(pages.has(scope+angel));
+    assert.equal(t.network.includes('index.html'),false);
+    assert.equal(t.network.filter(name=>name===output).length,1);
+    console.log('✓ incomplete speech output keeps the older release',reason);
+  }
+}
 
 async function testStartup(){
   {
@@ -465,6 +666,13 @@ async function testStartup(){
     assert.equal(STARTUP_VERSION,version,'Run offline-carry.mjs --write for the current release');
     const keys=Array.from(STARTUP_COPIES,row=>row[0]);
     const excluded=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...PUBLIC_COPIES.map(([p])=>scope+p)]);
+    // The boot programs are optional until their user-facing entries were opened.
+    assert.deepEqual(keys.filter(path=>excluded.has(scope+path)).sort(),['theme-studio/bootstrap.mjs','yw-voice-out.js']);
+    assert.ok(!REOPEN.includes(scope+'theme-studio/bootstrap.mjs'));
+    excluded.delete(scope+'theme-studio/bootstrap.mjs');
+    assert.ok(!REOPEN.includes(scope+'yw-voice-out.js'));
+    assert.ok(APP_REOPEN.find(b=>b[0]===angel).includes('yw-voice-out.js'));
+    excluded.delete(scope+'yw-voice-out.js');
     assert.equal(new Set(keys).size,keys.length);
     assert.ok(keys.length<=120&&keys.length>0);
     assert.ok(STARTUP_COPIES.reduce((sum,[,size])=>sum+size,0)<=3*1024*1024);
@@ -594,7 +802,7 @@ async function probe(t){
   assert.equal(t.network.length,before);
   console.log('✓ only complete, current public shortcut files are available offline');
 }
-for(const [i,group] of [...chatFiles,topics].entries()){
+for(const [i,group] of [...chatFiles,topics,render2D,render3D].entries()){
   const t=fixture('ok'), path=group[0];
   t.stores.get(i%2 || group===topics?ordinary:t.previous).set(scope+path,resource(path,'old'));
   await keepGroups(t,[group]);

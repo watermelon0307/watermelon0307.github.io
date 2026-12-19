@@ -1,0 +1,36 @@
+/** SDK 1. App code may request a review. No token, row or role ever crosses the boundary. */
+export type Capability = 'notes.propose' | 'agenda.propose'
+export interface Manifest {
+  api: 1
+  id: string
+  version: string
+  permissions: Capability[]
+}
+export interface Package {
+  schema: 'warmth.app'
+  schemaVersion: 1
+  name: string
+  author?: string
+  description?: string
+  icon?: {emoji:string, color:string}
+  sdk: Manifest
+  html: string
+}
+export interface Launch {
+  readonly id: string
+  readonly version: string
+  readonly api: 1
+  readonly preview: boolean
+  readonly permissions: readonly Capability[]
+}
+export interface Note { title:string, text:string }
+export interface Reminder { title:string, /** UTC epoch in milliseconds. */ due:number }
+export type Result = Promise<Readonly<{ok:true}>>
+export interface WarmthClient {
+  readonly info: Launch
+  proposeNote(input:Note): Result
+  proposeReminder(input:Reminder): Result
+}
+declare global {
+  interface Window { readonly WarmthSDK?: WarmthClient }
+}

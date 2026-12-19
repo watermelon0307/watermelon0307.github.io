@@ -1,10 +1,12 @@
 // Isolated local Supabase only. No simulated RPCs, auth tokens or Realtime events.
 import assert from 'node:assert/strict';
+import {chooseRelay,assertRelay} from '../voice-route-test/check.mjs';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {randomUUID} from 'node:crypto';
 const {chromium}=createRequire(import.meta.url)('playwright');
-const base='http://127.0.0.1:53555';
+const base=process.env.LOCAL_WEB_URL||'http://127.0.0.1:53555';
+assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(base));
 const url=process.env.LOCAL_SUPABASE_URL || 'http://127.0.0.1:53556';
 assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(url));
 const apikey=process.env.LOCAL_ANON_KEY || 'local-public';
@@ -39,6 +41,11 @@ async function open(a,width) {
   const ctx=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block',locale:'zh-TW'});
   const p=await ctx.newPage();
   p.setDefaultTimeout(10000);
+  // Welcome and official notices can arrive after either client is already in Messages.
+  const notice=p.locator('#ywn footer [data-n="close"]');
+  const welcome=p.locator('.wos-beta .wos-beta-skip');
+  await p.addLocatorHandler(notice,()=>notice.click());
+  await p.addLocatorHandler(welcome,()=>welcome.click());
   a.p=p; a.ctx=ctx; a.pulses=0; a.joins=0;
   p.on('pageerror',e=>console.error('page error',e.message.slice(0,120)));
   p.on('websocket',ws=>ws.on('framereceived',({payload})=>{
@@ -55,6 +62,12 @@ async function open(a,width) {
     window.WebSocket=class extends WebSocket {
       constructor(...args) { super(...args); sockets.add(this); this.addEventListener('close',()=>sockets.delete(this)); }
     };
+    if(window.RTCPeerConnection) {
+      window.friendPeers=[];
+      window.RTCPeerConnection=class extends RTCPeerConnection {
+        constructor(...args){super(...args);window.friendPeers.push(this);}
+      };
+    }
     window.disconnectFriends=()=>{for(const ws of sockets) ws.close();};
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get(){return {provider:'supabase',supabaseUrl:url,supabasePublishableKey:apikey,friendIceServers:turnKey ? [{urls:'turn:127.0.0.1:53778?transport=tcp',credential:turnKey,username:'test'}] : []}},set(){}});
     if (window===window.top) {
@@ -68,10 +81,7 @@ async function open(a,width) {
   await p.goto(base+'/index.html?from=intro');
   await p.waitForFunction(()=>window.WarmthOS && window.__yuwenLocal && window.YowenID?.session()?.id,null,{timeout:45000});
   await p.waitForSelector('iframe[src*="Home.dc.html"]');
-  await sleep(900);
-  await p.getByText('我知道了',{exact:true}).first().click({timeout:3000}).catch(()=>{});
-  await sleep(700);
-  await p.getByText('知道了，先逛逛',{exact:true}).first().click({timeout:2000}).catch(()=>{});
+
   const created=await p.evaluate(async()=>{
     const post=async(path,body)=>(await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
     const ids=[];
@@ -192,8 +202,13 @@ async function run(a,b) {
   console.log('PASS disconnect, catch-up and no duplicate');
 
   console.log('PASS two-way chat, unread + read and reopened history');
+  if (process.argv.includes('--messages-only')) {
+    console.log('Text scope only. Media calls, recording and shared playback are excluded.');
+    return groups(a,b,back);
+  }
   await plus(a);
   await a.chat.locator('[data-a=call-video]').click();
+  await chooseRelay(a.chat);
   await cmd(a,'發送通話邀請');
   await b.chat.locator('[data-a=call]').click();
   const answer=b.chat.locator('#lksheet').getByText('接聽',{exact:true});
@@ -201,11 +216,13 @@ async function run(a,b) {
     await sleep(500);
     if (!await answer.isVisible()) await b.chat.locator('[data-a=call]').click();
   }
+  await chooseRelay(b.chat);
   await answer.click();
   for(const u of [a,b]) {
     await u.chat.getByText('已接通',{exact:true}).waitFor();
     const video=u.chat.locator('#lksheet video').first();
     await video.evaluate(v=>v.play());
+    await assertRelay(video,'friendPeers');
     assert.ok(await video.evaluate(v=>v.srcObject.getVideoTracks().length===1 && v.srcObject.getAudioTracks().length===1));
   }
   await cmd(a,'掛斷');
@@ -234,7 +251,10 @@ async function run(a,b) {
   await b.chat.getByText('活動已結束',{exact:true}).first().waitFor();
   for(const u of [a,b]) await u.chat.locator('[data-a=sheet-close]').click();
   console.log('PASS shared audio room, pause, resume and finish');
+  await groups(a,b,back);
+}
 
+async function groups(a,b,back) {
   await Promise.all([back(a),back(b)]);
   const {room}=await a.rpc('group_create',{p_name:'夏日畫室',p_ids:[b.me.id]});
   const labels=()=>b.main.locator('.wx-ibody .wf-type').allTextContents();
@@ -253,7 +273,40 @@ async function run(a,b) {
   const permission=b.chat.getByRole('switch',{name:'同意以上範圍'});
   await permission.click();
   await b.chat.locator('#lksheet [role=switch][aria-checked=true]').waitFor();
-  assert.equal((await b.rpc('ai',{p_room:room})).enabled,false);
+  const gr={p_room:room};
+  const first=await b.rpc('ai',gr);
+  assert.equal(first.enabled,false);
+  const context=error=>a.rpc('ai',{...gr,p_context:true},error);
+  await context(/LINK_FORBIDDEN/);
+  const text=(body,client=randomUUID())=>b.rpc('send',{...gr,p_kind:'text',p_body:body,p_client_id:client});
+  await text('授權之前');
+  await a.rpc('ai',{...gr,p_consent:true,p_expected:first.epoch});
+  const client=randomUUID();
+  const messages=await Promise.all([text('已同意',client),text('已同意',client)]);
+  assert.equal(messages[0].id,messages[1].id);
+  const current=await context();
+  assert.deepEqual(current.lines.map(x=>x.text),['已同意']);
+  // Revoke in the actual chat while the other client cannot receive the change.
+  const joins=a.joins;
+  await a.ctx.setOffline(true);
+  await a.p.evaluate(()=>window.disconnectFriends());
+  await permission.click();
+  await b.chat.locator('#lksheet [role=switch][aria-checked=false]').waitFor();
+  const stopped=await b.rpc('ai',gr);
+  assert.equal(stopped.enabled,false);
+  assert.notEqual(stopped.epoch,current.epoch);
+  await text('撤回之後');
+  await a.ctx.setOffline(false);
+  for(let i=0;i<60 && a.joins===joins;i++)await sleep(200);
+  assert.ok(a.joins>joins,'Must rejoin before checking revoked access');
+  await context(/LINK_FORBIDDEN/);
+  await a.rpc('send',{...gr,p_kind:'bot',p_body:'舊回合',p_meta:{epoch:current.epoch}},/LINK_FORBIDDEN/);
+  await b.rpc('ai',{...gr,p_consent:true,p_expected:current.epoch},/LINK_GONE/);
+  await b.rpc('ai',{...gr,p_consent:true,p_expected:stopped.epoch});
+  assert.deepEqual((await context()).lines,[]);
+  await b.rpc('ai',{...gr,p_consent:false});
+  await context(/LINK_FORBIDDEN/);
+  console.log('PASS mixed chat consent, concurrent retry, offline revocation, stale turn rejection and fresh cutoff');
   await b.chat.locator('[data-a=sheet-close]').click();
   await back(b);await sleep(500);
   await b.main.locator('[data-k^="aigroup:"]').first().click();

@@ -189,3 +189,24 @@
 .av-lab { display: flex; align-items: center; gap: 10px; }
 .av-lab span { width: 96px; flex: none; font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .av-sheet .av-lab input[type=text] { margin-top: 0; height: 38px; }
+
+/* The local dressing room also works for illustrators with no 3D model. */
+#avlooks .av-panel { display:grid; gap:12px; }
+#avlooks .av-note { margin:0; }
+#avlooks .av-btns>* { white-space:normal; height:auto; min-height:44px; padding:8px 6px; line-height:1.35; }
+#avlooks ul { list-style:none; margin:0; padding:0; }
+#avlooks li { display:flex; align-items:center; gap:8px; padding:10px 0; border-top:1px solid var(--line); font-size:13px; }
+#avlooks li div { flex:1; min-width:0; overflow-wrap:anywhere; }
+#avlooks li small { display:block; color:var(--sub); }
+#avlooks li button { font-size:12px; min-height:36px; }
+.av-closet { position:fixed; max-width:min(460px,94%); width:100%; padding:22px; border-radius:26px; border:0;
+  color:inherit; margin:auto; background:var(--bg); max-height:84%; overscroll-behavior:contain; }
+.av-closet::backdrop { background:#09122799; }
+.av-closet form,.av-closet label { display:grid; gap:12px; font-size:14px; min-width:0; overflow-wrap:anywhere; }
+.av-closet form>* { min-width:0; }
+.av-closet h2 { font:600 20px/1.4 var(--serif); }
+.av-closet input { padding:10px; border-radius:12px; border:0; background:var(--card); font-size:16px; min-width:0; color:inherit; width:100%; }
+.av-closet p[role=alert] { color:var(--bad); }
+.av-closet p[role=alert]:empty { display:none; }
+.av-costume { background:var(--card); border-radius:18px; overflow:hidden; display:grid; place-items:center; height:min(42vh,380px); }
+.av-costume img,.av-costume iframe { width:100%; height:100%; min-height:0; object-fit:contain; border:none; }

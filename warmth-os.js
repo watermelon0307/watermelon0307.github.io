@@ -23,7 +23,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["AI","Abyss","Academy","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Device","Dream","Eats","EternalNight","Favorites","Feedback","Flow","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","IconStudio","Identity","Ledger","LiarManor","Library","LifeFile","Link","MCP","Manor","Market","Memory","Monitor","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Store","TaPhone","Theater","TimeLab","TrpgClub","Tycoon","Undercover","Voice","Wander","Watch","Weather","Werewolf","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Ledger","LiarManor","Library","LifeFile","Link","MCP","Manor","Market","Memory","Modules","Monitor","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -58,6 +58,9 @@
   NAMES.Identity = "身分中心";   // 身分中心（os/Identity.html）：小號的切換、建立、管理；外殼另有快速切換的底板（identitySheet）
   NAMES.Creator = "創作者收益";   // 創作者收益（os/Creator.html）：創作者商城的分潤明細、結算、提現；規則見 os/market-settle.js
   NAMES.Help = "使用指南與幫助";   // 使用指南與幫助（os/Help.html）：新手教學（yw-tutorial.js）的章節、清單、搜尋、小幫手、獎勵紀錄
+  NAMES.Universe = "事件簿與權限";
+  NAMES.Files = "虛擬檔案";
+  NAMES.Widgets = "桌面小組件";
   NAMES.Workspace = "工作空間";   // 個人工作空間（os/Workspace.html）：今天、待辦、TA 的提醒、日記、心情、釘選、檔案索引、布局，都讀既有資料
   NAMES.Guide = "新手引導";   // 新手引導（os/Guide.html）：一步一步介紹功能、虹幣與儲值；第一次登入的歡迎卡與設定 › 幫助與關於會連過去
   NAMES.Beta = "內測說明";   // 內測說明（os/Beta.html）：這次內測要試什麼、怎麼回報、已知問題；設定最上面與第一次登入的歡迎卡會連過去
@@ -75,9 +78,20 @@
   NAMES.TimeLab = "時光研究所";   // 時光研究所 TIME LAB（os/TimeLab.html）：專注計時、任務、音境工作室、花園、挑戰、手帳；資料 yw-timelab.js（localStorage warmth.timelab.v1），從應用市場取得
   NAMES.CardClub = "卡牌俱樂部";   // 卡牌俱樂部 WARMTH CARD CLUB（os/CardClub.html）：C01 虹色失序；規則 os/chroma-engine.js、AI os/chroma-ai.js，存檔 localStorage warmth.cardclub.*
   NAMES.CatPanic = "失控貓咪";   // 卡牌俱樂部 C05 失控貓咪 CAT PANIC!（os/CatPanic.html）：規則 os/panic-engine.js、AI os/panic-ai.js，存檔 localStorage warmth.catpanic.*
+  NAMES.Farm = "小小田園";   // 小小田園 PIXEL FARM（os/Farm.html）：像素農場。規則 os/farm-sim.js、畫面 os/farm-game.js（Phaser）、AI 居民 os/farm-ai.js，存檔 localStorage warmth.farm.v1.*
   NAMES.Undercover = "誰是臥底";   // 桌遊俱樂部・誰是臥底 UNDERCOVER（os/Undercover.html，從桌遊俱樂部的遊戲目錄進去，不是主畫面 App）：規則 os/undercover-engine.js、AI os/undercover-ai.js，存檔 localStorage warmth.undercover.*
   NAMES.EternalNight = "永夜圓桌";   // 桌遊俱樂部・永夜圓桌 ETERNAL NIGHT（os/EternalNight.html，從桌遊俱樂部的遊戲目錄進去，不是主畫面 App）：規則 os/eternal-engine.js、AI os/eternal-ai.js，存檔 localStorage warmth.eternal.*
+  NAMES.Play = "遊戲中心";
+  NAMES.Developer = "開發者控制台";
+  NAMES.Quill = "雙人創作室";
+  NAMES.Festival = "公開展演";
+  NAMES.Voyage = "旅途手帳";
+  NAMES.DrawParty = "傳話遊戲";   // 傳話遊戲 DRAW PARTY（os/DrawParty.html，在應用市場取得，也從桌遊俱樂部的遊戲目錄進去）：畫畫傳話十二種玩法＋你畫我猜；和 AI 角色在這台裝置上玩，或用房間碼和真人朋友聯機（os/dp-online.js，伺服器 supabase/migrations/*_warmth_link_party.sql）
   NAMES.HeartPanic = "大心臟";   // 桌遊俱樂部・大心臟 HEART PANIC（os/HeartPanic.html，從桌遊俱樂部的遊戲目錄進去）：規則 os/heart-engine.js、AI os/heart-ai.js，存檔 localStorage warmth.heart.*
+  NAMES.Hop = "兔兔跳跳";   // 兔兔跳跳（os/Hop.html，從應用市場取得）：按住蓄力、放開就跳的 3D 休閒小遊戲；規則 os/hop-engine.js、畫面 os/hop-scene.js、介面 os/hop.js，存檔 localStorage warmth.hop.v1
+  NAMES.Air = "群組電台"; // ANGEL FM
+  NAMES.Modules = "模組商城";
+  NAMES.Table = "好友戰役"; // WARMTH TABLE
   NAMES.TrpgClub = "跑團大廳";   // 桌遊俱樂部・TRPG 跑團大廳（os/TrpgClub.html，從桌遊俱樂部的遊戲目錄進去）：規則 os/trpg-rules.js、原創模組 os/trpg-modules.js、AI 主持 os/trpg-gm.js，存檔 localStorage warmth.trpg.*
   NAMES.Link = "聯機好友";   // 聯機好友（os/Link.html，從聊天的通訊錄、發現進去）：用好友碼加真人朋友、聯機聊天與群；資料層 os/link-api.js，伺服器 supabase/migrations/20270104_warmth_link.sql
   NAMES.Persona = "人格調配";   // PERSONA STUDIO（os/Persona.html）：性格包混合、人格存檔；資料與提示詞 yw-persona.js（localStorage warmth.persona.v1）
@@ -526,6 +540,30 @@
   let dream = null, dreamFrame = null, dreamFront = false, dreamLive = false, idleT = 0, holdLive = false;
   const DREAM_NIGHT = { abyss: "#010208", vapor: "#180E26", christmas: "#05070B", valentine: "#120908", gothic: "#060407", amethyst: "#09070F" };
   const LIVE_KEY = "warmth.livewall";
+  let artwork = null, artLoading = false, artEnabled = false;
+  function loadArtwork() {
+    if (!layer || artLoading || window.YWIdn?.isCurrent?.() === false) return;
+    if (artwork) { artwork.sync(); return; }
+    try { if (!localStorage.getItem("warmth.home.scenes.v1")) return; } catch { return; }
+    artLoading = true;
+    // This module can only paint an offline visual composition. Opening the
+    // home screen never imports the editor, accesses a model or reads drafts.
+    import("./theme-studio/desktop.mjs").then(({ desktop }) => {
+      if (!layer || window.YWIdn?.isCurrent?.() === false) return;
+      artwork = desktop({ layer,
+        motion: () => visible && !busy && wins.length === 1 && !dreamFront && liveOn(),
+        onChange: enabled => { artEnabled = enabled; syncDream(); }
+      });
+      artwork.sync();
+    }).catch(() => { /* Keep the existing wallpaper when optional resources are unavailable. */ })
+      .finally(() => { artLoading = false; });
+  }
+  addEventListener("warmth:home-scene", loadArtwork);
+  addEventListener("wos:shell-visible", () => { if (visible && !artwork) loadArtwork(); });
+  addEventListener("online", () => { if (visible && !artwork) loadArtwork(); });
+  addEventListener("storage", e => {
+    if ((!e.key || e.key === "warmth.home.scenes.v1") && !artwork) loadArtwork();
+  });
   const LIVE_AUTO = "warmth.livewall.auto";   // 這台裝置畫不動動態桌布時自動記下 "off"（watchWall）；自己再打開（LIVE_KEY＝"on"）就以自己選的為準
   // 動態桌布開著：沒有自己關掉、沒開省電模式；裝置要求減少動態效果時預設關（開場設定裡關掉「減少動態效果」或自己打開就照開）
   // Only probe once, on idle, for automatic wallpaper. Respect an explicit
@@ -580,7 +618,7 @@
     }
     return wallId === "dream:" + dreamTheme();
   }
-  const liveWall = () => !!layer && !geom().tablet && liveOn() && wallIsDream();
+  const liveWall = () => !!layer && !artEnabled && !geom().tablet && liveOn() && wallIsDream();
   const INTRO_AUTO = "warmth.intro.auto";   // 這台裝置播不動開場時自動記下 "off"（watchOpening）；自己在設定裡再選一次開場長度（setIntro）就清掉
   const INTRO_MISS = "warmth.intro.miss";   // 開場頁連續幾次沒載出來
   function introAutoOff() { try { return localStorage.getItem(INTRO_AUTO) === "off"; } catch { return false; } }
@@ -616,6 +654,7 @@
   }
   // 平板的背景：自己關掉動態桌布或開了流暢優先（省電）時不載 3D 場景，放這個主題的靜態圖（只看使用者自己的選擇，減少動態效果的既有行為不變）
   function tabletStill() {
+    if (artEnabled) return true;
     let v = null, low = false;
     let auto = null;
     try { v = localStorage.getItem(LIVE_KEY); low = localStorage.getItem("warmth.lowpower") === "1"; auto = localStorage.getItem(LIVE_AUTO); } catch { /* 略過 */ }
@@ -661,7 +700,7 @@
   // 靜態主題圖（平板背景）：場景還沒載、還沒畫出第一格、或不載場景時鋪在場景前面；場景畫出來就淡掉
   let still = null;
   function paintStill() {
-    const want = !!layer && geom().tablet && !dreamFront && (!dream || !dreamLive);
+    const want = !!layer && !artEnabled && geom().tablet && !dreamFront && (!dream || !dreamLive);
     if (want) {
       // 平板專用的靜態圖：從平板上的背景場景直接截的（直向、橫向各一張），月亮與花的位置、亮度跟場景一樣，淡出換場時不會跳
       const th = dreamTheme(), key = th + (innerWidth > innerHeight ? "-tab-l" : "-tab");
@@ -694,7 +733,7 @@
     if (!dream) return;
     stopOpening();
     clearTimeout(idleT); idleT = 0;
-    try { dreamFrame.src = "about:blank"; } catch { /* 略過 */ }
+    // Detach the old surface without adding a child navigation to the back stack.
     dream.remove();
     dream = null; dreamFrame = null; dreamFront = false; dreamLive = false;
     paintLive();
@@ -706,7 +745,6 @@
     paintLive();
     try { sessionStorage.setItem("warmth.intro.session", "1"); } catch { /* 略過 */ }
     const old = dreamFrame, fr = dreamFrameEl(false);
-    try { old.src = "about:blank"; } catch { /* 略過 */ }
     old.replaceWith(fr);
     dreamFrame = fr;
   }
@@ -763,6 +801,7 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden && booted && !dreamFront) syncDream(); });   // 回到這個分頁：接著量
   // 平板：手機上面開著 App 時背景暫停繪製；手機：桌布是開場主題的就留著當動態桌布（App 蓋滿主畫面時暫停），否則收掉省電
   function syncDream() {
+    artwork?.refresh();
     if (!layer || dreamFront) return;
     const tab = geom().tablet, wall = !tab && liveWall(), tabStill = tab && tabletStill();
     const h = wins[0], homeHidden = !h || h.el.classList.contains("hid");
@@ -1056,6 +1095,13 @@
     CharPhone: { a: "#FFC9E0", b: "#2B1F45", d: "M8 3.5h8a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM10.4 5.9h3.2M12 15.4c-2.3-1.5-3.2-2.6-3.2-3.9a1.7 1.7 0 0 1 3.2-.8 1.7 1.7 0 0 1 3.2.8c0 1.3-.9 2.4-3.2 3.9z" },
     BoardWorkshop: { a: "#D9C79C", b: "#23302B", d: "M12 3.4l7.5 4.3v8.6L12 20.6l-7.5-4.3V7.7zM9.2 15.4l.8-2.6 4.6-4.6 1.8 1.8-4.6 4.6z" },
     CardClub: { a: "#F6D2F0", b: "#1F1D4A", d: "M6.5 5.5h7a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 5 18V7a1.5 1.5 0 0 1 1.5-1.5zM15 7.4l2.9.8a1.5 1.5 0 0 1 1 1.8l-2.6 9.7a1.5 1.5 0 0 1-1.8 1l-1.4-.4M10 9.6l2 2.4-2 2.4-2-2.4z" },
+    Developer: { a:"#759FDB", b:"#242A57", d:"M9 7L3 12l6 5m6-10 6 5-6 5M14 3l-4 18" },
+    Quill: { a: "#779FD0", b: "#243E77", d: "M5 18c1-8 6-14 16-15l-2 6-5 2h4c-3 5-8 7-13 7zM3 21l11-12M11 21h10" },
+    Festival: { a: "#E1A06D", b: "#722C59", d: "M3 5h18v14H3zM4 6q6 4 1 10v3M20 6q-6 4-1 10v3M12 7.5l1.4 3.1 3.1.3-2.3 2.2.7 3.2-2.9-1.7-2.9 1.7.7-3.2-2.3-2.2 3.1-.3Z" },
+    Voyage: { a: "#A8E1DC", b: "#3B789B", d: "M7 4.5H5.5C4.1 4.5 3 5.6 3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2.5 2.5 0 0 0-2.5-2.5H17M8 20V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v16M11 11l1-2 1 2-1 2-1-2Z" },
+    Play: { a: "#DDF1D4", b: "#225E51", d: "M8 5h8c2.4 0 3.8 2 4.6 5l1.3 6a3 3 0 0 1-5.1 2.7L14.3 16H9.7l-2.5 2.7A3 3 0 0 1 2.1 16l1.3-6C4 7 5.6 5 8 5ZM6.5 10.5h4m-2-2v4M15 11.5h.12M17.3 9h.12" },
+    DrawParty: { a: "#FBE6E3", b: "#B8634D", d: "M4.5 4h9a2 2 0 0 1 2 2v4.5a2 2 0 0 1-2 2H9.2L6 15.2v-2.7H4.5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM6.6 8.3h.01M9 8.3h.01M11.4 8.3h.01M19.4 9.6l1.9 1.9-7.6 7.6-2.7.8.8-2.7zM17.9 11.1l1.9 1.9" },
+    Hop: { a: "#D9F5EA", b: "#E27FAE", d: "M12 9.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM10.1 9.9C8.7 8 8 5 8.9 3.9c1-1.1 2.6 1.6 2.6 5.7M13.9 9.9c1.4-1.9 2.1-4.9 1.2-6-1-1.1-2.6 1.6-2.6 5.7M10.4 13.6h.01M13.6 13.6h.01M11.2 15.6c.5.5 1.1.5 1.6 0M6.5 21h11" },
     TimeLab: { a: "#FBE3DC", b: "#5E7B5B", d: "M9.5 3.5h5M10.5 3.5v5.2L5.6 17a2.4 2.4 0 0 0 2.1 3.5h8.6a2.4 2.4 0 0 0 2.1-3.5l-4.9-8.3V3.5M7.7 13.5h8.6M12 15.4V17l1.3.9M18.5 2.8v3M17 4.3h3" },
     Pet: { a: "#FFC7DE", b: "#9C7BEA", d: "M8 9.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM16 9.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM5 13.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM19 13.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM12 12c3 0 5 3.4 5 5.4S15 20 12 20s-5-.6-5-2.6S9 12 12 12z" },
   };
@@ -1418,7 +1464,9 @@
     if (!w.unloaded) return;
     w.unloaded = false; w.ready = false; w.cov = false; w.covSent = false; w.el.classList.remove("ready");
     w.loadStarted = performance.now();
+    // Set the URL before insertion. A discarded frame has no browsing context.
     w.frame.src = w.url;
+    if (w.frame.parentNode !== w.body) w.body.prepend(w.frame);
   }
   // 「加入應用」的常用清單：這五個不用等主畫面載入就能放進桌面、工作區、啟動還原
   const desktopApps=new Map([['Main','聊天'],['Notes','備忘錄'],['WorldBook','世界書'],['Album','相簿'],['Clock','時鐘']]);
@@ -1456,7 +1504,10 @@
       discardFrame(w);
       resetCrumb(w);
       w.ready = false; w.el.classList.remove("ready");
-      try { w.frame.src = "about:blank"; } catch { /* 略過 */ }
+      // A navigation to about:blank adds to the *joint* session history.
+      // The next browser Back can revive this hidden page and swallow the
+      // shell's popstate. Detach its context, keeping the chrome and loader.
+      w.frame.remove();
     }
   }
 
@@ -1927,6 +1978,7 @@
     const goal=state||{items:[{win}],mode:'',active:win};
     if(!(await restoreDesktop(goal)))return {ok:false,text:'「'+target.name+'」沒有完整打開，請確認目前開著的 App 後再試一次'};
     activeDesk=id;deskLoaded=true;liveDesks.delete(id);
+    window.dispatchEvent(new Event('warmth:desk-change'));
     const data=currentDeskData();
     const saved=writeDesks(owner,(r)=>{
       const d=r.desks.find((x)=>x.id===id);
@@ -3033,7 +3085,7 @@
     if (!page) return false;
     // 轉場排隊時保留原入口，等執行時再套用舊頁的預設分頁。
     if (busy) { interrupt(() => nav(url, opts)); return true; }
-    if (page === "Settings" || page === "Flow" || page === "Connect") into = new URL(url, OS_BASE).hash;
+    if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table") into = new URL(url, OS_BASE).hash;
     if (page === "Store" && /#(?:usage|wallet-chat-bill)$/.test(url)) into = new URL(url, OS_BASE).hash;
     if (Object.hasOwn(MERGED,page)) {
       const [to, hash] = MERGED[page], u = new URL(url, OS_BASE);
@@ -3045,8 +3097,36 @@
     if (!wins.length) return false;
     if (page === wins[0].page) { home(); return true; }
     const idx = wins.findIndex((w) => w.page === page);
-    if (idx >= 0 && idx < wins.length - 1) { if (into) try { wins[idx].frame.contentWindow.location.hash = into; } catch { /* 略過 */ } popTo(idx); return true; }
-    if (idx === wins.length - 1) { if (into) try { wins[idx].frame.contentWindow.location.hash = into; } catch { /* 略過 */ } return true; }   // 舊頁名轉來的：已經開著就換到那個分頁
+    if (idx >= 0 && idx < wins.length - 1) {
+      const target = wins[idx];
+      if (into) try {
+        if (target.unloaded) {
+          const u = new URL(target.url, OS_BASE);
+          u.hash = into;
+          target.url = u.href;
+        } else if (target.frame.contentWindow.location.hash !== into) {
+          // This is part of the same return, not another Back step.
+          // A relative hash passed from another iframe resolves against the
+          // caller (e.g. Settings), replacing the cached app and losing edits.
+          const dest = new URL(target.frame.contentWindow.location.href);
+          dest.hash = into;
+          target.frame.contentWindow.location.replace(dest.href);
+        }
+      } catch { /* 略過 */ }
+      popTo(idx);
+      return true;
+    }
+    if (idx === wins.length - 1) {
+      if (into) try {
+        const loc = wins[idx].frame.contentWindow.location;
+        if (loc.hash !== into) {
+          const dest = new URL(loc.href);
+          dest.hash = into;
+          loc.replace(dest.href);   // 修改分頁，不要在外殼的返回歷程中多加一步
+        }
+      } catch { /* 略過 */ }
+      return true;
+    }
     if (opts.mode === "tab" && wins.length > 1) { swapTop(page, new URL(url, OS_BASE).href); return true; }
     push(page, new URL(url, OS_BASE).href, opts.from || null);
     return true;
@@ -4300,6 +4380,11 @@
     pageName: (p) => nameOf(p, String(p || "")),
     // 主畫面的 App 清單（A 表：[{page, file, name, keys}]）：決定哪些 App 可以放進虛擬桌面、工作區、啟動還原（os/home-library.js 交過來）
     setAppCatalog: (list) => setAppCatalog(list),
+    widgetContext() {
+      const rec=deskState();
+      if(!deskOwner || window.YWIdn?.isCurrent?.()===false)return null;
+      return {owner:deskOwner,active:activeDesk,desks:rec.desks.map(({id,name})=>({id,name}))};
+    },
     /** 這一頁（Main、Ledger…）能不能放進虛擬桌面、工作區、啟動還原：主畫面 A 表裡的、不是遊戲或 3D 頁 */
     canPlaceOnDesktop: (page) => deskable(String(page || "")),
     // 主畫面改名後同步：只收字串、最多 20 字；已開的視窗標題、拖曳列、無障礙名稱立即更新

@@ -41,6 +41,17 @@ module.exports = async function (t) {
     t.eq(L('?tab=x'), null, '沒有深連結參數');
     t.eq(L('', JSON.stringify({ account: 'c_b' })), { kind: 'account', id: 'c_b' }, 'an:open 舊格式 { account }（TA 的手機）照收');
     t.eq(L('', JSON.stringify({ community: 'cm_x' })), { kind: 'community', id: 'cm_x' }, 'an:open { community }');
+    const worldLink = extra => L('',JSON.stringify({world:'ev_city_2026-12-8',owner:'alice',t:1e12,...extra}),'alice');
+    t.eq(worldLink({}),{kind:'world',id:'ev_city_2026-12-8'},'世界事件只能由當前帳號前往');
+    for (const bad of [{world:'not-a-city'},{world:'ev_city_2026-12-8/extra'},{owner:'bob'},{t:1e12-600001},{owner:undefined},{t:undefined}])
+      t.eq(worldLink(bad),null,'拒絕失效的世界事件連結 '+JSON.stringify(bad));
+    const link = extra => L('', JSON.stringify({ community:'cm_x',owner:'alice',t:1e12,...extra }), 'alice');
+    t.eq(link({event:'ev_1'}), {kind:'community',id:'cm_x',event:'ev_1'},'行事曆帶到指定活動');
+    t.eq(link({book:'bk_1',chapter:2}), {kind:'community',id:'cm_x',book:'bk_1',chapter:2}, '讀書會連到指定章節');
+    for(const extra of [{event:'bad id'},{event:'x>',book:'<'},{book:'b',chapter:-1},{book:'b',chapter:1.5},{event:'ev_1',owner:undefined},{event:'ev_1',t:undefined}])
+      t.eq(link(extra),{kind:'community',id:'cm_x'},'無效或缺少驗證的定位值只開社團 '+JSON.stringify(extra));
+    t.eq(link({owner:'bob',event:'ev_1'}),null,'活動捷徑不跨帳號');
+    t.eq(link({t:1e12-600001,event:'ev_1'}),null,'捷徑超過十分鐘失效');
     t.eq(L('', JSON.stringify({ room: 'r1' })), { kind: 'room', id: 'r1' }, 'an:open { room }');
     t.eq(L('', JSON.stringify({ account: 'c_b', owner: 'u1' }), 'u1'), { kind: 'account', id: 'c_b' }, 'owner 對得上才開');
     t.eq(L('', JSON.stringify({ account: 'c_b', owner: 'u1' }), 'u2'), null, '換了登入帳號：不開');

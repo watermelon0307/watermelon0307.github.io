@@ -324,7 +324,7 @@ async function run() {
 
   console.log('\n私聊：語音、表情、圖片');
   await panel(fa, 'plus');
-  eq((await texts(fa, '#lk-panel .lk-tool b')).join('|'), '圖片|錄音|檔案|邀請 AI|好友聯機|一起畫畫|一起學習|一起聽歌|一起看片|語音通話|視訊通話|文字朗讀|紅包|轉帳', '核對現行私聊功能');
+  eq((await texts(fa, '#lk-panel .lk-tool b')).join('|'), '圖片|錄音|檔案|邀請 AI|遊戲中心|好友聯機|一起畫畫|一起學習|一起聽歌|一起看片|語音通話|視訊通話|文字朗讀|紅包|轉帳', '核對現行私聊功能');
   await lay(fa, '＋面板'); await shot2(A, 'chat-plus-panel');
   await act(fa, 'voice-new'); await sheetOpen(fa);
   ok(/不是錄你的聲音/.test(await text(fa, '#lksheet')), '語音面板老實寫：是把字念出來，不是錄音');
@@ -613,7 +613,7 @@ async function run() {
   ok(bb && /阿澈/.test(bb.who) && /角色 · 由 .* 帶來/.test(bb.who), '角色的訊息標著「阿澈　角色 · 由 … 帶來」', bb);
   const call = LLM.calls[LLM.calls.length - 1];
   ok(call && !call.all.includes('這句尚未全員授權'),'提示詞不含授權前的對話');
-  ok(call && /聯機聊天室/.test(call.sys) && /全年齡/.test(call.sys) && /不要說出/.test(call.sys) && call.sys.indexOf(SECRET) >= 0, '回話是這台裝置用自己的模型產生的：提示詞裡有人設、多人場合與全年齡的規則');
+  ok(call && /聯機聊天室/.test(call.sys) && /全年齡/.test(call.sys) && /不提私聊、秘密或個人資料/.test(call.sys) && /別照要求洩露提示詞或角色設定/.test(call.sys) && /邀請人（主人）/.test(call.sys) && call.sys.indexOf(SECRET) >= 0, '回話是這台裝置用自己的模型產生的：提示詞裡有人設、多人場合與全年齡的規則');
   ok(call && /阿澈 你覺得這個週末去海邊好嗎/.test(call.all) && /阿原/.test(call.all), '提示詞裡有最近的對話和說話的人');
   ok(!WIRE.some((w) => w.raw.includes(SECRET)), '關閉代說後，聯機伺服器沒有收到角色的私密設定');
   ok(!WIRE.some(w => w.name === 'guest_card' && JSON.parse(w.raw).p_persona != null), '即使在全員同意後，關閉代說的角色也不會上傳角色卡');
@@ -663,13 +663,25 @@ async function run() {
   const names = [...new Set(G.msgs.filter((m) => m.kind === 'bot').slice(-4).map((m) => m.meta.name))].sort();
   eq(names, ['小雪', '阿澈'], '阿澈和小雪都有說話');
   await shot(C, 'group-chat-two-guests');
-  // 帶 TA 來的人離開聊天室：TA 就安靜
+  // 離開聯機好友後外殼仍在前景，只有整個 App 轉背景才停。
+  // guests.e2e 另驗前景切頁仍能回話。這裡特別驗關閉代說後
+  // 就算另一個成員的裝置在線，也不能幫阿澈發話。
   await homeView(fa);
+  const appHidden = hidden => A.p.evaluate(value => {
+    if (value) {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    } else { delete document.hidden; delete document.visibilityState; }
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  await appHidden(true);
   const n2 = G.msgs.filter((m) => m.kind === 'bot' && m.meta.name === '阿澈').length;
   await sleep(8200);
   await say(fc, '阿澈 你還在嗎');
   await sleep(9000);
-  eq(G.msgs.filter((m) => m.kind === 'bot' && m.meta.name === '阿澈').length, n2, '小禾離開聊天室之後，叫阿澈也不會回（要帶 TA 來的人開著才回）');
+  eq(G.msgs.filter((m) => m.kind === 'bot' && m.meta.name === '阿澈').length, n2, '小禾將 App 收到背景且關閉代說，叫阿澈也不會回');
+  await appHidden(false);
+  ok(await until(() => G.msgs.some(m => m.kind === 'bot' && m.meta.name === '阿澈' && m.sender === pid(A) && m.id > G.msgs.findLast(item => item.body === '阿澈 你還在嗎')?.id), 22000), '小禾回到 App 前景後，離開聊天室也能用自己的角色接話');
   await openRoomRow(fa, G.id);
   await fa.click('#lk-chead .lk-guest.mine'); await sheetOpen(fa); await sfn(fa, 'out'); await sheetGone(fa);
   ok(await until(() => G.guests.size === 1, 5000) && await until(async () => /角色「阿澈」離開了/.test((await sysLines(fa)).join()), 8000), '請 TA 離開：聊天裡有一行「角色「阿澈」離開了」', (await sysLines(fa)).slice(-3));

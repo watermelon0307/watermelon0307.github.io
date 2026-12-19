@@ -1,4 +1,5 @@
 /* WARMTH Theme Studio — independent, typed theme runtime. No AI or editor dependency. */
+import { boardsOf } from './boards.mjs';
 export const SCHEMA_VERSION = 1;
 export const TOKEN_TIERS = Object.freeze(['primitive', 'semantic', 'component']);
 export const FORBIDDEN_KEYS = Object.freeze(['__proto__', 'prototype', 'constructor']);
@@ -353,6 +354,8 @@ export function validateDocument(document, { throwOnError = false, themes = null
     if (typeof document.id !== 'string' || !/^[\w-]{1,80}$/.test(document.id)) diagnostics.push(diagnostic('INVALID_ID', 'id', '主題 ID 格式錯誤'));
     if (!isPlainObject(document.tokens)) diagnostics.push(diagnostic('TOKENS_REQUIRED', 'tokens', '缺少三層 tokens'));
   }
+  try { boardsOf(document); }
+  catch { diagnostics.push(diagnostic('INVALID_ARTBOARD', 'artboards', '動態桌布有無效的畫板或影格')); }
   const graph = isPlainObject(document) ? createDependencyIndex(document) : null;
   if (graph) {
     for (const bucket of collectTokenBuckets(document)) {

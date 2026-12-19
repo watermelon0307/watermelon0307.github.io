@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300" fill="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#172940"/><stop offset=".5" stop-color="#41677a"/>
+      <stop offset=".84" stop-color="#ed9572"/><stop offset="1" stop-color="#ffb06e"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#fff0c5"/><stop offset="1" stop-color="#ffbd88"/>
+    </linearGradient>
+    <pattern id="stars" width="179" height="113" patternUnits="userSpaceOnUse">
+      <path d="M11 24h1m63 44h2m51-29h1m-80-24h1m52 63h1m30-13h.5m-101-4h1m5 39h.7m86 3h1" stroke="#fff8df" stroke-linecap="round" opacity=".52"/>
+      <path d="M167 9v6m-3-3h6" stroke="#b7f4ff"/>
+    </pattern>
+    <pattern id="town" width="31" height="13" patternUnits="userSpaceOnUse">
+      <path d="M2 6h3m19 3h2m-11-7h2M8 11h2" stroke="#f2ba80" stroke-width="2"/>
+    </pattern>
+    <path id="tower" d="M0-118L-21 0h42L0-118M-7-78L8-61l-19 21 27 19L-20-2M6-78L-8-61l19 21-27 19L20-2M-14-78h28m-31 36h34m-30-33h26m-29 36h32M0-155v39m-2-20h4m-4-5h4"/>
+    <path id="ridge" d="M0 256l73-25 50 12 87-27 23 4 32-8 65 17 20-8 36 8 43-14 42 4 51-15 78 5v91H0Z"/>
+    <linearGradient id="shade"><stop stop-color="#0d2133"/><stop offset=".56" stop-color="#102136" stop-opacity="0"/></linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h600v300H0z"/>
+  <path fill="url(#stars)" d="M0 0h600v220H0z"/>
+  <circle cx="404" cy="187" r="57" fill="url(#sun)"/>
+  <g stroke="#ffd7ad" opacity=".37"><path d="M321 184h153m-112 3h80m-91 8h118m-116 5h107m-177 3h150m-80 3h100"/></g>
+  <g stroke="#c7f6ff" opacity=".47" stroke-width="1.4">
+    <path d="M491 76a20 20 0 0 1 0 28m10-38a34 34 0 0 1 0 48m11-59a50 50 0 0 1 0 70m13-83a68 68 0 0 1 0 96"/>
+    <path d="M463 76a20 20 0 0 0 0 28m-10-38a34 34 0 0 0 0 48m-11-59a50 50 0 0 0 0 70m-13-83a68 68 0 0 0 0 96"/>
+  </g>
+  <path d="M0 204l59 7 88-38 58 9 18-7 75 31 36-8 33 11 21-2 48 14 118-34 46-3v116H0" fill="#526679"/>
+  <use href="#ridge" fill="#2b475a"/>
+  <use href="#ridge" fill="url(#town)" opacity=".59"/>
+  <use href="#tower" x="477" y="245" stroke="#172a3d" stroke-width="2"/>
+  <path fill="#142a3c" d="M0 261l45-13 40-4 38 5 56-11 74 8 29-1 26 10 24 1 45-9 49-3 30-9 38 1 53-24 53 2v86H0Z"/>
+  <path d="M502 235v-16l10-4 12 2v10m-100 18v-12h14v10" fill="#152d40"/>
+  <path d="M504 221h5m3-1h6m-89 17h6" stroke="#ffcd8e" stroke-width="2.3"/>
+  <circle cx="477" cy="90" r="6.6" fill="#ff8975" opacity=".46"/>
+  <circle cx="477" cy="90" r="3.1" fill="#ffddaf"/>
+  <path d="M0 0h600v300H0z" fill="url(#shade)"/>
+</svg>

@@ -44,13 +44,28 @@
     return '<span class="av-face">' + (c && c.avatar ? '<img src="' + esc(c.avatar) + '" alt="">' : esc(n)) + '</span>';
   }
   var pend = null, pendT = 0;   // 拉桿拉動中的設定：先套到預覽，停一下才存（不要每一格都寫 localStorage）
-  function curBind() { var b = S.cid ? A.binding(S.cid) : null; return b && pend ? Object.assign(b, pend) : b; }
+  var visible = true;
+  function pendingFor(b) { return b && pend && pend.owner === S.cid && pend.model === b.model && pend.since === b.at; }
+  function curBind() { var b = S.cid ? A.binding(S.cid) : null; return pendingFor(b) ? Object.assign(b, pend.patch) : b; }
   function live(p) {
+    var b = S.cid && A.binding(S.cid);
+    if (!b) return;
     if (S.stage) S.stage.config(p);
-    pend = Object.assign(pend || {}, p);
+    if (!pendingFor(b)) pend = { owner:S.cid, model:b.model, since:b.at, patch:{} };
+    Object.assign(pend.patch, p);
     clearTimeout(pendT); pendT = setTimeout(flush, 260);
   }
-  function flush() { clearTimeout(pendT); if (pend && S.cid) A.update(S.cid, pend); pend = null; }
+  function flush() {
+    clearTimeout(pendT);
+    if (!pend) return true;
+    var x = pend, same = pendingFor(A.binding(x.owner));
+    pend = null;
+    if (!same || W?.isCurrentProfile?.() === false) return false;
+    var saved = A.update(x.owner, x.patch);
+    if (saved && Object.keys(x.patch).every(k=>JSON.stringify(saved[k])===JSON.stringify(x.patch[k]))) return true;
+    toast(window.WarmthI18n?.t('looks.lookStorage') || '設定沒有儲存');
+    return false;
+  }
   function modelName(id) { var m = S.models.filter(function (x) { return x.id === id; })[0]; return m ? m.name : ''; }
 
   // ---------- 資料 ----------
@@ -78,6 +93,16 @@
     }, function () { /* 讀不到就不說 */ });
   }
 
+  var closet = window.YWWardrobe && window.YWWardrobe.init({
+    cid: function () { return S.cid; }, actor: function () { return chOf(S.cid); },
+    pause: function (on) { if (S.stage) S.stage.pause(on || !visible); },
+    apply: function () {
+      var look = A.binding(S.cid);
+      S.tab = look ? look.kind : 'builtin'; S.info = null;
+      render();
+    },
+    esc: esc, toast: toast, flush: flush
+  });
   // ---------- 畫面 ----------
   function render() {
     teardownPreview();
@@ -137,9 +162,11 @@
         : '<div class="av-btns"><button type="button" class="av-btn" data-t="addZip">' + svg(IC.up) + '選 zip 檔</button><button type="button" class="av-ghost" data-t="addDir">' + svg(IC.folder) + '選資料夾</button></div>';
       h += '<p class="av-note">檔案上限 ' + A.mb(A.LIMIT.file) + '。' + (tab === 'vrm' ? 'VRM 會用到它設定好的表情（開心、生氣、難過、放鬆、驚訝）和嘴型（a i u e o）。' : '手機選不了資料夾的話，先在電腦把模型資料夾壓成 zip。') + '</p></section>';
     }
+    if (closet) h += '<section class="av-sec" id="avlooks"></section>';
     if (b && tab === b.kind) h += adjustSec(b);
     h += helpSec();
     body.innerHTML = h;
+    if (closet) closet.render(document.getElementById('avlooks'));
     syncPreview();
   }
   function adjustSec(b) {
@@ -366,7 +393,8 @@
   function expLabel(b, n) { var l = b && b.label && b.label[n]; return l ? l : n; }
   function openStage() {
     var st = S.stage, b = curBind(); if (!st || !b) return;
-    var key = b.model;
+    var key = b.model, owner = S.cid;
+    st.pause(!visible || !!root.querySelector('dialog[open]'));
     if (S.pvFor === key) return;
     S.pvFor = key; S.emo = 'neutral'; S.curExp = ''; S.info = null; markEmo();
     st.onstate = function (d) {
@@ -387,7 +415,8 @@
       toast(r.area === 'head' ? '摸摸頭' : r.area === 'body' ? '戳了 TA 一下' : '點了「' + r.area + '」', 1100);
     };
     st.onmove = function (p) {
-      var nb = A.update(S.cid, p); if (!nb) return;
+      if (st!==S.stage || owner!==S.cid || key!==A.binding(owner)?.model || W?.isCurrentProfile?.()===false) return;
+      var nb = A.update(owner, p); if (!nb) return;
       ['scale', 'x', 'y'].forEach(function (k) { var i = document.getElementById('avr-' + k), o = document.getElementById('avo-' + k); if (i) i.value = nb[k]; if (o) o.textContent = fmt(k, nb[k]); });
     };
     st.open(b.model, b, { charId: S.cid, edit: true, inset: { top: 0.04, bottom: 0.14 } });
@@ -454,7 +483,6 @@
   }
 
   // ---------- 動作 ----------
-  var saveT = 0;
   function patch(p) {
     if (!S.cid) return;
     flush();
@@ -466,6 +494,7 @@
     var el = e.target.closest('[data-t]'); if (!el || !root.contains(el)) return;
     var t = el.dataset.t, k = el.dataset.k, id = el.dataset.id;
     if (S.busy && t !== 'back') return;
+    if (['back','pick','use','useBuiltin','delYes','addZip','addVrm','addDir'].includes(t)) flush();
     switch (t) {
       case 'back':
         if (!sheetWrap.hidden) { closeSheet(); return; }
@@ -579,8 +608,7 @@
     var k = el.dataset.k, v = +el.value, o = document.getElementById('avo-' + k);
     if (o) o.textContent = fmt(k, v);
     var p = {}; p[k] = v;
-    if (S.stage) S.stage.config(p);
-    clearTimeout(saveT); saveT = setTimeout(function () { A.update(S.cid, p); }, 200);
+    live(p);
   });
   root.addEventListener('change', function (e) {
     var el = e.target; if (!el) return;
@@ -606,6 +634,18 @@
   window.addEventListener('storage', function (e) { if (e.key === 'warmth.avatar.rev' && !S.busy) loadModels().then(function () { if (S.cid) renderBody(); else render(); }); });
   window.addEventListener('pagehide', function () { flush(); teardownPreview(); });
 
+  if (W?.onVisibility) W.onVisibility(function (on) {
+    visible=on;
+    if (!on) { flush(); if (closet) closet.close(); }
+    if (S.stage) S.stage.pause(!on);
+  });
+  if (W?.onOwnerChange) W.onOwnerChange(function () {
+    if (closet) closet.close();
+    clearTimeout(pendT); pend = null;
+    teardownPreview(); closeSheet();
+    S.cid = ''; S.chars = []; S.models = [];
+    view.replaceChildren(); setHead('形象', '');
+  });
   // ---------- 開始 ----------
   var want = '';
   try { want = sessionStorage.getItem('warmth.avatar.char') || ''; sessionStorage.removeItem('warmth.avatar.char'); } catch (e) { want = ''; }

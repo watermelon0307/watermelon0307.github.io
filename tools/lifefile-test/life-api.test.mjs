@@ -100,7 +100,7 @@ const SERVER = [
   line('const ywFpSrcs = '), 'ywFpSrc', 'Wi',
   'ji', 'no', 'au', 'Om', 'YC', 'ywSrcN', line('const ywIntHistMax = '), 'ywIntHistN', 'ywIntSnap', 'y0A', 'LS',
   'ywGoalFp', 'sAA', 'gAA', 'NS', 'Dl', 'RJ', 'z0A', 'pwA', 'dwA', 'QwA', line('const EwA = '), line('const U$ = 36e5'),
-  'st', '_m', 'Hm', 'P$', 'ywRelStripInner', 'ywRelReset', 'hAA', 'GJ', 'ywLifeView',
+  'st', '_m', 'Hm', 'P$', 'ywRelStripInner', 'ywRelReset', 'hAA', 'GJ', 'ywSoulView', 'ywLifeView',
   line('const ywLifeHideMax = '), 'ywLifeHidden', 'ywLifeMemLinks', 'ywLifeSource', 'ywLifeHide', 'ywLifeUnhide', 'ywLifeHiddenView', 'ec'
 ].map((x) => x.startsWith('const ') ? x : fn(x)).join('\n');
 const STUBS = `

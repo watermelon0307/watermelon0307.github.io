@@ -72,9 +72,16 @@
     var head = list.length > 1 ? '<div class="an-subs" role="group" aria-label="' + esc(t[1]) + ' 的子頁">' + list.map(function (x) {
       return '<button type="button" data-a="sub" data-tab="' + tab + '" data-sub="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '">' + esc(x[1]) + '</button>';
     }).join('') + '</div>' : '';
+    if (tab==='live' && AN.LIVE && W.go)
+      head+='<div class="an-sec"><button type="button" class="an-btn an-lv-b" data-a="group-fm">ANGEL FM · 群組電台 ↗</button></div>';
     var box = document.createElement('div');
     return Promise.resolve().then(function () { return SUBS[tab + ':' + cur].render(box); }).then(function () { el.innerHTML = head; el.appendChild(box); });
   }
+  AN.on('group-fm', function (el) {
+    if (!AN.LIVE || !W.go) return;
+    AN.room?.stopAll('leave');
+    W.go('Air.html',el);
+  });
   AN.on('sub', function (el) {
     var tab = el.getAttribute('data-tab'), id = el.getAttribute('data-sub');
     if (!SUBS[tab + ':' + id] || sub[tab] === id) return;
@@ -146,6 +153,7 @@
       if (my !== seq) return;
       el.replaceChildren.apply(el, Array.prototype.slice.call(tmp.childNodes));
       if (quiet) el.scrollTop = top;
+      AN.worldRendered?.(el,tab);
       AN.watchFeed(true);
       AN.pruneFeed(Array.from(saved.values(),value=>value.fragment));
       return true;
@@ -211,6 +219,10 @@
     if (m) meBtn.innerHTML = AN.av(m, 32);
   }
   AN.onUnread = chrome;
+  AN.worldChanged = function () {
+    saved.clear();
+    if(S.tab==='feed' && active() && !AN.sheetOpen() && AN.main.scrollTop<160)render('feed',true);
+  };
   AN.onCfg = function () { chrome(); planTick(); if(S.tab==='feed') render('feed',true); else refreshHome().catch(noop); };
   // 橫幅上的按鈕：跟聊天室錯誤卡去同樣的地方（os/chat-err.js）
   function go(page, fallback) { try { if (W.go) { W.go(page); return; } } catch (e) { /* 改用提示 */ } AN.toast(fallback); }
@@ -311,7 +323,19 @@
     if (!o || typeof o !== 'object') return null;
     if (Object.prototype.hasOwnProperty.call(o, 'owner') && o.owner !== owner) return null;
     if (Object.prototype.hasOwnProperty.call(o, 't') && !(typeof o.t === 'number' && now - o.t >= -60000 && now - o.t <= 600000)) return null;
-    for (var j = 0; j < LINK_Q.length; j++) if (Object.prototype.hasOwnProperty.call(o, LINK_Q[j][1])) return hit(LINK_Q[j][1], o[LINK_Q[j][1]]);
+    if (o.owner === owner && typeof o.t === 'number' && clean(o.world) && /^ev_city_\d{4}-\d{1,2}-\d{1,2}$/.test(o.world))
+      return {kind:'world',id:o.world};
+    for (var j = 0; j < LINK_Q.length; j++) if (Object.prototype.hasOwnProperty.call(o, LINK_Q[j][1])) {
+      var l = hit(LINK_Q[j][1], o[LINK_Q[j][1]]);
+      // 只有同帳號、本次新寫入的行事曆捷徑可以指定社團內的位置。無副作用。
+      if (!l.bad && l.kind === 'community' && o.owner === owner && typeof o.t === 'number') {
+        if (clean(o.event)) l.event = clean(o.event);
+        else if (clean(o.book) && Number.isSafeInteger(o.chapter) && o.chapter > 0) {
+          l.book = clean(o.book); l.chapter = o.chapter;
+        }
+      }
+      return l;
+    }
     return null;
   }
   // </an-link>
@@ -339,9 +363,14 @@
     if (!l) return;
     // 先收起疊著的抽屜、側欄：返回一次就回到分頁，不會退到之前看到一半的東西（發文草稿另外存著，不會丟）
     AN.closeSheet(true, true); AN.closeAside();
+    if (l.kind === 'world') {
+      S.worldLink=l.id;
+      if (S.tab==='events') render('events',true); else setTab('events');
+      return;
+    }
     if (l.kind === 'post') { if (l.bad) AN.panel({ title: '貼文', aside: true, key: 'post:bad', body: AN.gone('bad') }); else AN.openPost(l.id); }   // 看不到、刪掉的：貼文頁自己說「找不到」
     else if (l.kind === 'account') { if (l.bad) AN.panel({ title: '個人頁', aside: true, key: 'acc:bad', body: AN.gone('bad') }); else AN.openProfile(l.id); }
-    else if (l.kind === 'community') { if (l.bad) AN.panel({ title: '社群', aside: true, key: 'comm:bad', body: AN.gone('bad') }); else AN.openComm(l.id); }
+    else if (l.kind === 'community') { if (l.bad) AN.panel({ title: '社群', aside: true, key: 'comm:bad', body: AN.gone('bad') }); else AN.openComm(l.id, l); }
     else if (l.kind === 'room') {
       // 直播間由 an-room.js 的 AN.openRoom 打開（RL2）；那個檔沒載入時照實說還沒開放（不放假的直播間、不放按鈕）
       if (!l.bad && typeof AN.openRoom === 'function') AN.openRoom(l.id);
@@ -349,11 +378,25 @@
     }
   }
   AN.openLink = openLink;
+  // 別的 App 帶一段文字來發文（2026-12-18 起，兔兔跳跳的「分享 → ANGEL.NET」）：sessionStorage「an:compose」＝{ text, t, owner? }。
+  // 跟 an:open 一樣在開好、回到前景時讀一次就清掉；超過 10 分鐘、換了登入帳號都不開。只打開發文框、填好文字，要不要發、給誰看由使用者自己按。
+  function takeCompose() {
+    var raw = null, o = null, owner = '', now = Date.now();
+    try { raw = sessionStorage.getItem('an:compose'); if (raw != null) sessionStorage.removeItem('an:compose'); } catch (e) { raw = null; }
+    if (!raw) return '';
+    try { o = JSON.parse(raw); } catch (e) { o = null; }
+    try { owner = typeof W.draftOwner === 'function' ? W.draftOwner() : ''; } catch (e) { owner = ''; }
+    if (!o || typeof o !== 'object' || typeof o.text !== 'string' || !o.text.trim()) return '';
+    if (Object.prototype.hasOwnProperty.call(o, 'owner') && o.owner !== owner) return '';
+    if (!(typeof o.t === 'number' && now - o.t >= -60000 && now - o.t <= 600000)) return '';
+    return o.text;
+  }
   function openPending() {
     if (!booted) return;
-    var stored = takeOpen(), l = firstLink || stored;   // 網址上的優先；同時有 an:open 的也一併清掉，之後不會突然跳出來
+    var stored = takeOpen(), l = firstLink || stored, text = takeCompose();   // 網址上的優先；同時有 an:open 的也一併清掉，之後不會突然跳出來
     firstLink = null;
     openLink(l);
+    if (!l && text) { AN.closeSheet(true, true); AN.closeAside(); AN.compose({ text: text }); }   // 同時有連結的，連結優先，帶來的文字就不開
   }
   document.addEventListener('wos:shown', openPending);
   document.addEventListener('wos:uncovered', openPending);   // ANGEL.NET 本來就開在下面一層，蓋在上面的畫面關掉時

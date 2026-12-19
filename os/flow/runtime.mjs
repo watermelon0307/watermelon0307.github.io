@@ -27,7 +27,42 @@ const terminal = ['Cancelled', 'Completed', 'Failed', 'Expired']
 const now = () => Date.now()
 const deadline = (r) => r.expiresAt ?? r.created + 86400000
 const expired = (r) => now() >= deadline(r)
-const expire = (r) => ({ ...r, status: 'Expired', error: '已超出本次執行時間上限', updated: now() })
+const expire = (r) => withdraw({ ...r, status: 'Expired', error: '已超出本次執行時間上限', updated: now() })
+// Authenticate via the existing workspace first. This challenge only binds
+// a decision to one displayed, immutable step. A second review supersedes it.
+// The raw token stays in the confirmation dialog, never the trace or a URL.
+const reviewLifetime = 5 * 60_000
+const staleReview = '確認已失效，請重新開啟並核對本次操作'
+function reviewFacts(r, node) {
+  const s = r?.steps?.[node]
+  check(
+    validId(node) && r?.status === 'WaitingApproval' && !r.erased && s?.status === 'WaitingApproval',
+    '這一步已處理或不在等待確認',
+  )
+  check(!expired(r), '已超出本次執行時間上限')
+  return JSON.stringify([r.id, r.flow, r.version, node, s.reason, s.config, s.input])
+}
+async function reviewDigest(token, facts, opened, until) {
+  check(typeof token === 'string' && /^p[a-f0-9]{32}$/.test(token), staleReview)
+  const bytes = new TextEncoder().encode(JSON.stringify([token, facts, opened, until]))
+  const hash = await crypto.subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+function withdraw(r) {
+  for (const s of Object.values(r.steps || {})) {
+    if (s.status === 'Approved') s.status = 'WaitingApproval'
+    delete s.review
+    delete s.grant
+  }
+  return r
+}
+const validWindow = (stamp, at = now()) =>
+  stamp &&
+  Number.isSafeInteger(stamp.opened) &&
+  Number.isSafeInteger(stamp.until) &&
+  stamp.opened <= at &&
+  at < stamp.until &&
+  stamp.until <= stamp.opened + reviewLifetime
 const accountFor = (usage, n, c, limits) => {
   const next = { ...usage }
   const labels = { steps: '步數', toolCalls: '工具呼叫次數', outputTokens: '模型輸出 Token' }
@@ -99,6 +134,7 @@ export class Runtime {
   async schedule(id, version, config) {
     const f = await this.db.get('flows', id)
     check(f?.versions[version - 1], '請先發布')
+    check(!f.versions[version - 1].graph.nodes.some((n) => n.type === 'table'), '戰役助理必須手動執行')
     const next = validateSchedule(config)
     if (Object.hasOwn(config, 'source')) {
       check(this.host.nativeEvents, '此主機未連接餘溫應用事件')
@@ -256,6 +292,13 @@ export class Runtime {
       v = f?.versions[version - 1]
     check(v && v.version === version, '找不到發布版本')
     compile(v.graph, this.host.policy)
+    if (v.graph.nodes.some((n) => n.type === 'table')) {
+      check(
+        options.manual === true && !options.schedule && this.host.localArchives === true,
+        '戰役助理需要本機手動啟動',
+      )
+      check(typeof message === 'string' && message.length <= 80, '搜尋關鍵字最多 80 字')
+    }
     check(size(message) <= 32768, '輸入過長')
     const time = now()
     const run = await this.db.change('runs', key, (old) => {
@@ -292,7 +335,44 @@ export class Runtime {
     this.host.wake?.()
     return run
   }
-  async control(key, action, node) {
+  async review(key, node) {
+    const prior = await this.db.get('runs', key)
+    const facts = reviewFacts(prior, node)
+    const token = newId('p'),
+      opened = now(),
+      until = Math.min(deadline(prior), opened + reviewLifetime)
+    const digest = await reviewDigest(token, facts, opened, until)
+    const r = await this.db.change('runs', key, (r) => {
+      check(reviewFacts(r, node) === facts && validWindow({ opened, until }), staleReview)
+      r.steps[node].review = { digest, opened, until }
+      return r
+    })
+    const { input, config, reason } = r.steps[node]
+    return copy({
+      id: r.id,
+      flow: r.flow,
+      version: r.version,
+      node,
+      input,
+      config,
+      reason,
+      token,
+      opened,
+      until,
+    })
+  }
+  async control(key, action, node, ticket) {
+    // Recheck both inside the atomic change. No stale tab can overwrite a
+    // cancellation, consume a replacement request or approve new inputs.
+    let facts, proof
+    if (action !== 'approve') node = undefined
+    if (action === 'approve') {
+      const pending = await this.db.get('runs', key)
+      facts = reviewFacts(pending, node)
+      const stamp = pending.steps[node].review
+      check(validWindow(stamp), staleReview)
+      proof = await reviewDigest(ticket, facts, stamp.opened, stamp.until)
+    }
     const run = await this.db.change('runs', key, (r) => {
       check(r && !r.erased, '找不到執行記錄')
       if (action !== 'cancel' && !terminal.includes(r.status) && expired(r)) return expire(r)
@@ -312,10 +392,22 @@ export class Runtime {
         r.status = 'Queued'
         delete r.error
       } else if (action === 'approve' && r.status === 'WaitingApproval' && s?.status === 'WaitingApproval') {
-        r.steps[node] = { ...s, status: 'Approved' }
+        check(
+          reviewFacts(r, node) === facts && validWindow(s.review) && s.review.digest === proof,
+          staleReview,
+        )
+        s.grant = { opened: s.review.opened, until: s.review.until }
+        s.status = 'Approved'
+        delete s.review
         r.status = 'Queued'
       } else throw Error('目前狀態不允許此操作')
-      r.history.push({ action, node, at: now() })
+      if (action !== 'approve') withdraw(r)
+      r.history.push({
+        action,
+        node,
+        at: now(),
+        ...(action === 'approve' ? { reviewedAt: s.grant.opened } : {}),
+      })
       r.updated = now()
       delete r.nextWake
       return r
@@ -510,14 +602,18 @@ export class Runtime {
         }
         if (
           s?.status === 'Approved' &&
-          (JSON.stringify(s.config) !== JSON.stringify(c) ||
+          (!validWindow(s.grant) ||
+            JSON.stringify(s.config) !== JSON.stringify(c) ||
             JSON.stringify(s.input) !== JSON.stringify(env.input))
         ) {
           steps[id] = {
             status: 'WaitingApproval',
             input: env.input,
             config: c,
-            reason: '核准後設定已變更，需要重新確認。' + (info.confirm || ''),
+            reason:
+              (validWindow(s.grant) ? '核准後設定已變更，需要重新確認。' : '核准已到期，請重新確認。') +
+              (info.confirm || ''),
+            attempts: s.attempts || 0,
           }
           waiting.push(id)
           continue
@@ -529,6 +625,7 @@ export class Runtime {
             input: env.input,
             config: c,
             reason: info.confirm || c.message || '單步確認',
+            attempts: s?.attempts || 0,
           }
           waiting.push(id)
           continue
@@ -551,7 +648,29 @@ export class Runtime {
             r.error = '本次預算不足，請調整後重新發布'
             break
           }
+          // Quoting or checking an external wallet may have outlived the
+          // review or a pause from a different window. Recheck before
+          // reserving any local budget as well as just before dispatch.
+          const latest = await this.db.get('runs', key)
+          if (
+            !latest ||
+            latest.erased ||
+            !['Running', 'Queued'].includes(latest.status) ||
+            latest.history.length !== r.history.length
+          )
+            return
           if (expired(r)) break
+          if (s?.status === 'Approved' && !validWindow(s.grant)) {
+            steps[id] = {
+              status: 'WaitingApproval',
+              input: env.input,
+              config: c,
+              attempts: s.attempts || 0,
+              reason: '核准已到期，請重新確認。' + (info.confirm || ''),
+            }
+            waiting.push(id)
+            continue
+          }
           const reserved = await this.db.change('settings', 'budget', (b) => reserve(b, c))
           if (!reserved.last) {
             r.status = 'Paused'
@@ -562,7 +681,7 @@ export class Runtime {
           r.cost += c.cost
         }
         allocation = nextAllocation
-        ready.push({ id, n, c, env, reservation, approved: s?.status === 'Approved' })
+        ready.push({ id, n, c, env, reservation, approved: s?.status === 'Approved', grant: s?.grant })
         if (ready.length === (r.stepMode ? 1 : 4) || ['model', 'planner', 'character'].includes(n.type)) break
       } catch (e) {
         steps[id] = { status: 'Failed', error: e.message }
@@ -581,6 +700,7 @@ export class Runtime {
             : 'Running'
       delete r.error
     }
+    if (['Failed', 'Paused'].includes(r.status)) withdraw(r)
     if (r.status === 'Running' && !ready.length) {
       const timers = Object.values(steps)
         .filter((s) => s.wakeAt > now())
@@ -625,7 +745,7 @@ export class Runtime {
     this.controllers.set(key, ctl)
     try {
       await Promise.all(
-        ready.map(async ({ id, n, c, env, reservation, approved }) => {
+        ready.map(async ({ id, n, c, env, reservation, approved, grant }) => {
           const state = steps[id]
           const remaining = Math.max(0, deadline(r) - now())
           const nodeLimit = (n.timeout || 30) * 1000
@@ -645,6 +765,11 @@ export class Runtime {
                   '已取消',
                 )
                 check(!expired(current), '已超出本次執行時間上限')
+                check(
+                  current.status === 'Running' && current.history.length === r.history.length,
+                  '工作流已暫停或變更',
+                )
+                if (approved) check(validWindow(grant), staleReview)
                 this.host.policy?.(n, graph, c)
                 if (attempt) {
                   await this.db.change('runs', key, (x) => {

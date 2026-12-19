@@ -166,7 +166,7 @@
     if (!a.length) { el.innerHTML = '<li class="al-empty">還沒有存任何 App。到「做一個」描述你想要的小 App 吧。</li>'; return; }
     el.innerHTML = a.map(function (m) {
       return '<li class="al-li" data-id="' + esc(m.id) + '"><div class="al-li-h"><span class="al-li-ic" style="background-image:url(' + m.icon + ')"></span><span class="al-li-t"><b>' + esc(m.name) + '</b><small>第 ' + (m.ver || 1) + ' 版 · ' + ago(m.at) + (m.home ? ' · 在主畫面' : '') + '</small></span></div>' +
-        '<div class="al-li-a"><button type="button" data-a="open">打開</button><button type="button" data-a="edit">修改</button><button type="button" data-a="home" class="' + (m.home ? 'on' : '') + '" aria-pressed="' + !!m.home + '">' + (m.home ? '在主畫面' : '放到主畫面') + '</button><button type="button" data-a="exp">匯出</button><button type="button" data-a="mk">上傳到市場</button><button type="button" data-a="del" class="bad">刪除</button></div></li>';
+        '<div class="al-li-a"><button type="button" data-a="open">打開</button><button type="button" data-a="edit">' + (m.sdk?'開發者控制台':'修改') + '</button><button type="button" data-a="home" class="' + (m.home ? 'on' : '') + '" aria-pressed="' + !!m.home + '">' + (m.home ? '在主畫面' : '放到主畫面') + '</button><button type="button" data-a="exp">匯出</button>' + (m.sdk?'':'<button type="button" data-a="mk">上傳到市場</button><button type="button" data-a="del" class="bad">刪除</button>') + '</div></li>';
     }).join('');
   }
   var delArm = '';
@@ -175,6 +175,7 @@
     var id = li.getAttribute('data-id'), a = b.getAttribute('data-a'), app = A.get(id);
     if (!app) { drawList(); return; }
     if (a === 'open') openApp(id);
+    else if (app.sdk && ['edit','del','mk'].includes(a))go('Developer.html#'+id);
     else if (a === 'home') toggleHome(id);
     else if (a === 'mk') go('Market.html#upload=app:' + id);   // 應用市場的上傳面板會把這個 App 帶進去（os/market.js 的 fromHash）
     else if (a === 'exp') { download((app.name || 'app').replace(/[\\/:*?"<>|\s]+/g, '-') + '.warmth-app.json', A.exportText(id)); toast('已匯出 App 檔'); }
@@ -220,6 +221,8 @@
   $('al-home').addEventListener('click', function () { if (D && D.id) toggleHome(D.id); });
   $('al-open').addEventListener('click', function () { if (D && D.id) openApp(D.id); });
   $('al-new').addEventListener('click', function () { D = null; saveDraft(); $('al-q').value = ''; $('al-mod').value = ''; setErr(''); showDraft(false); $('al-scroll').scrollTop = 0; });
+  $('al-developer').addEventListener('click',function(){go('Developer.html');});
+  W.onVisibility?.(visible=>{if(visible&&!$('al-mine').hidden)drawList();});
   $('al-imp').addEventListener('click', function () { $('al-impf').click(); });
   $('al-impf').addEventListener('change', function () {
     var f = this.files && this.files[0]; this.value = '';
@@ -232,6 +235,7 @@
   // ---------- 開始 ----------
   if (/^#edit=/.test(location.hash)) {
     var eid = decodeURIComponent(location.hash.slice(6)), ea = A.get(eid);
+    if(ea?.sdk){go('Developer.html#'+eid);return;}
     if (ea) D = { id: eid, name: ea.name, emoji: ea.emoji, color: ea.color, html: ea.html, q: ea.q || '', prev: (ea.hist || []).map(function (h) { return h.html; }), src: 'ai' };
     saveDraft();
   }

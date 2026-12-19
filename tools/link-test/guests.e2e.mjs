@@ -5,7 +5,7 @@
    三個瀏覽器各自打開 os/Link.html（聯機函式的請求轉給這個資料庫，所以「角色 6 秒內不能再說話」這類規則是真的）→
    小禾帶「阿澈」、阿原帶「小雪」進群（假的模型，看提示詞回話）。
    檢查：兩個角色都開「每句都回」時會輪流接對方的話，連著 4 句就停下來等真人、不搶話、不重複回，每一句都是看過上一句才寫的；
-   回話照真人打字的速度（一個字 0.75～1.2 秒，模型寫的時間算在裡面），寫和打字的時候標題顯示「… 正在輸入…」；很短的一句很快就回，
+   預設最快，核對主人、群主、說話者與角色的群內關係，生成時標題顯示「… 正在輸入…」；很短的一句很快就回，
    但同一個角色兩句之間至少 6 秒；角色叫另一個角色的名字，對方也會接；離開聊天室、整個離開聯機好友、頁面被蓋住，角色都照樣回話；
    App 放到背景時先記著，回到前景再補回；伺服器說「角色說得太快了」時等一下再送，不把回好的話丟掉。 */
 import { createServer } from 'node:http';
@@ -21,7 +21,9 @@ const SHOTS = process.env.CHAT_SHOTS ? resolve(process.env.CHAT_SHOTS) : mkdtemp
 mkdirSync(SHOTS, { recursive: true });
 const DB = 'warmth_guests_' + process.pid;
 const turns = process.env.WARMTH_LINK_LEGACY !== '1';
-const writes = [];
+const checked = turns && process.env.WARMTH_LINK_LEGACY !== 'turn';
+const turnRoute=checked?'send_checked':'send_turn';
+const writes = [], claims = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function loadPlaywright() {
@@ -127,9 +129,10 @@ async function linkRoutes(ctx, U) {
     let uid = ''; try { uid = JSON.parse(Buffer.from(auth.replace(/^Bearer\s+/, '').split('.')[1], 'base64').toString()).sub || ''; } catch (e) { uid = ''; }
     let args = {}; try { args = JSON.parse(req.postData() || '{}'); } catch (e) { args = {}; }
     if (!uid) return route.fulfill({ status: 401, headers: { ...cors, 'content-type': 'application/json' }, body: '{"message":"JWT missing"}' });
-    if (name === 'send_turn' || (name === 'send' && args.p_kind === 'bot')) {
-      writes.push({ name, id: args.p_client_id });
+    if (name === 'send_turn' || name === 'send_checked' || (name === 'send' && args.p_kind === 'bot')) {
+      writes.push({ name, id: args.p_client_id, stamped:/^[0-9a-f]{64}$/.test(args.p_stamp) });
     }
+    if (name === 'begin_turn') claims.push(args);
     const early = HOOK.before && await HOOK.before(U, name, args);
     const r = early || await rpc(uid, name, args);
     if (HOOK.after) await HOOK.after(U, name, args, r);
@@ -159,7 +162,7 @@ async function openUser(tag, nick, dsf) {
 const api = (p, path, body) => p.evaluate(async ([path, body]) => { const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); let j = null; try { j = await r.json(); } catch (e) { j = null; } return { status: r.status, body: j }; }, [path, body]);
 async function aiSetup(U, name, persona) {
   const prov = await api(U.p, '/api/providers', { kind: 'openai', name: '測試用模型', baseUrl: 'https://' + MOCK_HOST + '/v1', apiKey: 'guest-dummy', model: 'guest-model', makeDefault: true });
-  const ch = await api(U.p, '/api/characters', { name, data: { age: 24, persona } });
+  const ch = await api(U.p, '/api/characters', { name, data: { age: 24, persona, relation:'測試用私下關係',speech:{callUser:'小禾同學',notes:'先聽再說'} } });
   return { prov: prov.status, id: ch.body && (ch.body.id || (ch.body.character && ch.body.character.id)) };
 }
 async function openLink(U) {
@@ -199,16 +202,45 @@ async function setEvery(fr, on) {
 }
 const names = (list) => list.map((m) => m.name);
 const secs = (ms) => (ms / 1000).toFixed(1) + ' 秒';
-const len = (t) => [...String(t || '').replace(/\s+/g, '')].length;
-/** 這段時間符合照字數算的打字時間嗎（一個字 0.75～1.2 秒；lo、hi 是前後可以多出來的毫秒：收訊息、排順序、送出） */
-const typedIn = (ms, t, lo, hi) => ms >= 750 * len(t) - 400 + lo && ms <= 1200 * len(t) + hi;
+async function profile(fr) {
+  await fr.click('#lk-chead .lk-guest.mine');await sheetOpen(fr);
+  await sfn(fr,'profile');await sheetOpen(fr);
+  await fr.waitForSelector('#lksheet [data-f="saveRole"]',{timeout:3000});
+}
+async function editProfile(fr) {
+  const field=name=>fr.locator('#lksheet [aria-label="'+name+'"]');
+  const mine=field('與我的關係和稱呼'),style=field('群內說話習慣'),other=field('與對方的關係和稱呼');
+  await profile(fr);
+  ok(await field('回覆速度').inputValue()==='0'&&!(await mine.inputValue())&&!(await style.inputValue()),'預設最快，未自動填入私下稱呼或習慣');
+  await sfn(fr,'fillRole');
+  ok(await until(async()=>/小禾同學/.test(await mine.inputValue())&&/先聽再說/.test(await style.inputValue()),5000),'邀請人可以先預覽角色卡裡的稱呼與語氣');
+  await closeSheet(fr);await profile(fr);
+  ok(!(await mine.inputValue())&&!(await style.inputValue()),'預覽後取消，設定仍留白');
+  await mine.fill('烘焙課搭檔，叫小禾班長');
+  await style.fill('習慣拿烘焙比喻，只在這群用');
+  const peer=field('選擇群內對象');
+  const choose=async label=>{
+    const i=(await peer.locator('option').allTextContents()).findIndex(n=>n.includes(label));
+    if(i<0)throw Error('對象不在名單：'+label);
+    await peer.selectOption(String(i));
+  };
+  await choose('小魚');await other.fill('攝影社同學，叫魚仔');
+  await choose('小雪');await other.fill('一起策展的學姊');
+  await sfn(fr,'saveRole');await sheetGone(fr);
+  await profile(fr);await choose('小魚');
+  ok(/小禾班長/.test(await mine.inputValue())&&/魚仔/.test(await other.inputValue()),'重新開啟，邀請人與其他真人關係分開儲存');
+  await choose('小雪');ok(/策展/.test(await other.inputValue()),'另一位成員帶來的 AI 有自己獨立的關係');
+  await closeSheet(fr);
+}
 
 async function run() {
   /* ============ 準備：資料庫、三個人、一個群 ============ */
   console.log('\n準備');
   ok(psql(['-d', 'postgres', '-c', "create database " + DB + " encoding 'UTF8' lc_collate 'C' lc_ctype 'C' template template0"]).status === 0, '建立用完就刪的資料庫 ' + DB);
   for (const f of [resolve(HERE, 'stub-auth.sql'), resolve(ROOT, 'supabase/migrations/20270104_warmth_link.sql'), resolve(ROOT, 'supabase/migrations/20270109_warmth_friends.sql'),
-    ...(turns ? [resolve(ROOT, 'supabase/migrations/20270114_warmth_link_turn.sql')] : [])]) {
+    ...(checked ? [resolve(ROOT,'supabase/migrations/20270113_warmth_link_away.sql')] : []),
+    ...(turns ? [resolve(ROOT, 'supabase/migrations/20270114_warmth_link_turn.sql')] : []),
+    ...(checked ? ['20270115_warmth_link_away_guard','20270116_warmth_link_circle','20270119_warmth_link_begin'].map(n=>resolve(ROOT,'supabase/migrations/'+n+'.sql')) : [])]) {
     const r = psql(['-d', DB, '-f', f]); if (r.status !== 0) throw new Error('套用 ' + f + ' 失敗：' + r.stderr);
   }
   su(Object.values(UID).map((u) => "insert into auth.users(id, email) values ('" + u + "', '" + u.slice(-2) + "@guests.example');").join(' '));
@@ -234,6 +266,21 @@ async function run() {
   ok((await rpc(UID.c, 'ai', { p_room: G })).body.enabled === true, '三個人都同意 AI 讀取新對話');
   ok(await until(async () => /AI 已授權/.test(await head(fa)) && /AI 已授權/.test(await head(fb)), 20000), '兩個帶角色的人那邊都看到「AI 已授權」', [await head(fa), await head(fb)]);
 
+  await editProfile(fa);
+  const storage=await A.p.evaluate(()=>{
+    const keys=Array.from({length:localStorage.length},(_,i)=>localStorage.key(i));
+    const entries=keys.filter(k=>/小禾班長|魚仔|策展的學姊|烘焙比喻/.test(localStorage.getItem(k)));
+    return {count:entries.length,local:entries.every(k=>k.includes('warmth.local.link.role.'))};
+  });
+  ok(storage.count===1&&storage.local,'群內補充只寫入裝置專用儲存區，不寫入可同步的角色或角色卡',storage);
+  if(checked) {
+    const shared=async u=>(await rpc(u,'ai',{p_room:G})).body.shared;
+    ok(!await shared(UID.a),'儲存與預覽都不自動同步');
+    await profile(fa);await sfn(fa,'shareRole');await sheetGone(fa);
+    ok(await shared(UID.a)&&!await shared(UID.b),'只同步本人的代答補充');
+    await profile(fa);await sfn(fa,'clearRole');await sheetGone(fa);
+    ok(!await shared(UID.a),'可以單獨清除代答補充，保留本機設定');
+  }
   /* ============ 一、兩個角色互相接話，連著 4 句就停 ============ */
   console.log('\n兩個角色都開「每句都回」：會互相接話，但不會聊個不停');
   let base = lastId(), c0 = LLM.calls.length;
@@ -244,10 +291,19 @@ async function run() {
   let bots = botsAfter(base);
   ok(bots.length === 4, '小魚說一句話之後：角色們連著說了 4 句，然後停下來等真人（之後 20 秒沒有再多）', names(bots));
   ok(bots.length >= 2 && bots.every((m, i) => i === 0 || m.name !== bots[i - 1].name) && new Set(names(bots)).size === 2, '阿澈和小雪輪流說，同一個角色不會連說兩句', names(bots));
-  ok(sent && bots[0] && typedIn(bots[0].t - sent.t, bots[0].body, 600, 6500), '第一個角色照打字的速度回（' + (bots[0] ? len(bots[0].body) : 0) + ' 個字，一個字 0.75～1.2 秒）', sent && bots[0] && secs(bots[0].t - sent.t));
-  ok(bots.length === 4 && bots.slice(1).every((m, i) => typedIn(m.t - bots[i].t, m.body, 0, 5500)), '後面每一句也都是看到上一句之後才開始打，照字數算時間', bots.slice(1).map((m, i) => secs(m.t - bots[i].t)));
+  ok(sent&&bots[0]&&bots[0].t-sent.t<5100,'第一位在 5.1 秒內回覆，包含接收和授權，不等舊版打字時長',sent&&bots[0]&&secs(bots[0].t-sent.t));
   const calls = LLM.calls.slice(c0), callOf = (m) => calls.find((c) => c.text === m.body);
   ok(calls.length >= 4 && calls.length <= 6, '模型被叫了 4～6 次（打字時看到別的角色先說了，會看完再改寫一次，不重複回同一批話）', calls.map((c) => c.name + '：' + c.text));
+  const waits=bots.map(m=>m.t-(callOf(m)?.t||0));
+  console.log(JSON.stringify({path:turns?turnRoute:'legacy',firstMs:bots[0]?.t-sent?.t,
+    elapsedMs:bots.map(m=>m.t-sent?.t),modelToSendMs:waits,modelCalls:calls.length}));
+  ok(waits[0]>=0&&waits[0]<2000&&waits[1]>=0&&waits[1]<2000&&waits.every(t=>t>=0&&t<8500),'前兩位不同角色不用互等打字，後兩句保留同角色冷卻',waits);
+  ok(bots.length===4&&[0,1].every(i=>bots[i+2].t-bots[i].t>=6000),'同角色再接話要過伺服器的六秒間隔');
+  const ac=calls.filter(c=>c.name==='阿澈'),snow=calls.filter(c=>c.name==='小雪');
+  ok(ac.length&&ac.every(c=>c.sys.includes('小禾班長')&&c.sys.includes('烘焙比喻')&&c.sys.includes('魚仔')&&c.user.includes('小魚（其他成員）')),'阿澈知道邀請人和本次發言者不同，也有這個群的說話習慣');
+  ok(ac.some(c=>c.sys.includes('一起策展的學姊')&&c.sys.includes('由「阿原」帶來')),'阿澈認得小雪由誰帶來、兩位 AI 是什麼關係');
+  ok(snow.length&&snow.every(c=>c.sys.includes('帶你來的「阿原」')&&!/小禾班長|魚仔|策展的學姊|烘焙比喻/.test(c.sys)),'小雪只收到自己的人設和邀請人，沒有讀到阿澈的群內設定');
+  ok(calls.every(c=>![G,P.a.id,P.b.id,P.c.id,'測試用私下關係','小禾同學','先聽再說'].some(key=>(c.sys+c.user).includes(key))),'模型沒有收到聊天室與會員識別碼或取消帶入的私下關係');
   const chain = bots.slice(1).map((m, i) => { const c = callOf(m); return !!c && c.user.indexOf(bots[i].body) >= 0; });
   ok(chain.length === 3 && chain.every(Boolean), '每一句都是看過上一句才寫的（不各說各的）', chain);
   const second = bots[1] && callOf(bots[1]);
@@ -260,8 +316,8 @@ async function run() {
   await until(async () => (await fc.evaluate(() => document.querySelectorAll('#lk-msgs .lk-msg.bot').length)) >= 4, 8000);
   await C.p.screenshot({ path: join(SHOTS, '01-two-guests-chat.png') });
 
-  /* ============ 二、像真人打字的速度 ============ */
-  console.log('\n回話速度：像真人打字');
+  /* ============ 二、最快回覆與同角色冷卻 ============ */
+  console.log('\n回話速度：模型完成、確認授權後直接送出');
   await setEvery(fb, false);                            // 這一段只看阿澈
   await sleep(8000);                                    // 上一段最後一句之後，讓每個角色的間隔都過去
   base = lastId(); LLM.delay = 2500;
@@ -273,13 +329,16 @@ async function run() {
   LLM.delay = 0;
   const k1 = LLM.calls.slice(cA).find((c) => c.name === '阿澈');
   ok(x1 && x1.name === '阿澈', '阿澈回了', x1);
-  ok(x1 && k1 && typedIn(x1.t - k1.t, x1.body, 0, 1500), '從開始寫到送出，照字數算打字的時間（' + (x1 ? len(x1.body) : 0) + ' 個字；模型寫的 2.5 秒算在裡面，不另外加）', x1 && k1 && secs(x1.t - k1.t));
+  console.log(JSON.stringify({syntheticDelayMs:2500,modelToSendMs:x1?.t-k1?.t}));
+  ok(x1&&k1&&x1.t-k1.t>=2400&&x1.t-k1.t<4300,'模型花 2.5 秒，寫完和核對完就送，不再逐字等候',x1&&k1&&secs(x1.t-k1.t));
+  ok(k1&&k1.user.includes('回應小禾（帶你來的人）剛剛說的')&&k1.sys.includes('小禾班長'),'邀請人親自發言時帶入他的身分和稱呼');
   ok(await until(async () => !/阿澈 正在輸入/.test(await head(fa)), 3000), '送出之後就不顯示「正在輸入」了', await head(fa));
   await sleep(7000);
   const y0 = lastId(); cA = LLM.calls.length;
   await say(fa, '阿澈 只回一個字就好');
   const y1 = await until(() => botsAfter(y0)[0], 15000, 100), ky = LLM.calls.slice(cA).find((c) => c.name === '阿澈');
-  ok(y1 && y1.body === '好' && ky && y1.t - ky.t <= 2600, '很短的一句（「好」）：大約 1 秒就打完送出', y1 && ky && { body: y1.body, wait: secs(y1.t - ky.t) });
+  ok(y1 && y1.body === '好' && ky && y1.t - ky.t <= 2600, '很短的一句（「好」）：不模擬打字等候', y1 && ky && { body: y1.body, wait: secs(y1.t - ky.t) });
+  console.log(JSON.stringify({oneCharacterMs:y1?.t-ky?.t}));
   ok(ky && ky.user.indexOf('阿澈（你自己）：' + x1.body) >= 0, '提示詞裡阿澈自己剛說的話標著「（你自己）」', ky && ky.user.slice(-200));
   await say(fa, '阿澈 再一個字');
   const y2 = await until(() => botsAfter(y0)[1], 20000, 100);
@@ -289,13 +348,28 @@ async function run() {
 
   /* ============ 三、角色叫角色 ============ */
   console.log('\n角色叫另一個角色的名字');
+  await profile(fa);
+  const timing=await fa.locator('#lksheet [data-guest-timing]').textContent({timeout:4000});
+  ok(/候位.*模型.*等待與覆核.*送出/.test(timing)&&!/阿澈|小禾/.test(timing),'僅這台裝置看到最近一次送出的分段耗時，不含對話或身分');
+  await fa.selectOption('#lksheet [aria-label="回覆速度"]','80');
+  await sfn(fa,'saveRole');await sheetGone(fa);
+  await profile(fa);
+  ok(await fa.inputValue('#lksheet [aria-label="回覆速度"]')==='80','速度選項只寫入本角色本群的設定');
+  await closeSheet(fa);
   await setEvery(fa, false);
   await sleep(7000);
   base = lastId();
+  const beforePaced=LLM.calls.length;
   await say(fc, '阿澈 週末要不要去海邊？幫我問問學姊');
   await until(() => botsAfter(base).length >= 2, 60000, 300);
   await sleep(15000);
   bots = botsAfter(base);
+  const picked=LLM.calls.slice(beforePaced).find(c=>c.name==='阿澈');
+  const desired=Array.from(picked?.text||'').length*150;
+  const observed=bots[0]?.t-picked?.t;
+  console.log(JSON.stringify({wpm:80,expectedMs:desired,observedMs:observed}));
+  ok(picked&&desired>0&&observed>=desired-450&&observed<desired+1600,'80 WPM 包含模型時間，誤差只留給本機請求與授權',observed);
+  await profile(fa);await fa.selectOption('#lksheet [aria-label="回覆速度"]','0');await sfn(fa,'saveRole');await sheetGone(fa);
   ok(bots.length === 2 && bots[0].name === '阿澈' && /小雪你覺得呢/.test(bots[0].body) && bots[1].name === '小雪', '只叫了阿澈；阿澈問「小雪你覺得呢？」→ 小雪接話；之後沒人再叫名字就停', bots.map((m) => m.name + '：' + m.body));
   await sleep(7000);
   base = lastId(); const c2 = LLM.calls.length;
@@ -316,9 +390,11 @@ async function run() {
   const away = await until(async () => { try { return await fa.evaluate(() => document.documentElement.classList.contains('wos-parked')); } catch (e) { return true; } }, 8000);
   ok(away, '小禾離開了聯機好友（畫面收起來了）', away);
   base = lastId();
+  LLM.delay=900; // 讓測試有機會觀察到產生中的狀態。
   await say(fc, '阿澈 你還在嗎？');
   const typingTop = await until(() => A.p.evaluate((g) => window.WarmthGuests && window.WarmthGuests.typing(g), G), 15000, 100);
   const r1 = await until(() => botsAfter(base)[0], 30000, 200);
+  LLM.delay=0;
   ok(typingTop === '阿澈' && r1 && r1.name === '阿澈', '小禾不在聊天室、也不在聯機好友：阿澈照樣回話（App 最外層在打字）', { typingTop, r1: r1 && r1.body });
 
   await sleep(7000);
@@ -358,7 +434,7 @@ async function run() {
   base = lastId();
   let refused = 0, refusedAt = 0;
   HOOK.before = async (U, name, args) => {
-    if (U !== A || refused || (turns ? name !== 'send_turn' : name !== 'send' || args.p_kind !== 'bot')) return null;
+    if (U !== A || refused || (turns ? name !== turnRoute : name !== 'send' || args.p_kind !== 'bot')) return null;
     refused++; refusedAt = Date.now();
     return { status: 400, body: { code: 'P0001', message: 'LINK_RATE: 角色說得太快了' } };
   };
@@ -370,7 +446,9 @@ async function run() {
   ok(refused === 1 && kept && kept.name === '阿澈' && kept.t - refusedAt >= 6000, '第一次送出被擋：等 6 秒多後用同一則再送，回好的話沒有丟掉', { refused, wait: kept && secs(kept.t - refusedAt) });
   ok(botsAfter(base).length === 1 && LLM.calls.length - c1 === 1, '只有一句，也沒有為了重送再叫一次模型', { bots: botsAfter(base).length, calls: LLM.calls.length - c1 });
 
-  const routes = writes.filter(w => w.name === 'send_turn');
+  const routes = writes.filter(w => w.name === turnRoute);
+  if(checked)ok(claims.length>0&&claims.every(c=>c.p_epoch&&c.p_key&&c.p_origin<=c.p_trigger),'網頁只按觸發訊息和現有邀請向伺服器領取生成資料');
+  if(checked)ok(writes.every(w=>w.name==='send_checked'&&w.stamped),'每次發言都帶上伺服器核發的對話版本，沒有降級');
   const legacy = writes.filter(w => w.name === 'send');
   ok(turns ? routes.length > 0 && !legacy.length : routes.length === 2 && legacy.length > 0,
     turns ? '新版每次都在資料庫鎖內驗證回合' : '舊版每個登入階段只試一次新函式，確認尚未部署才沿用舊版', [routes.length, legacy.length]);

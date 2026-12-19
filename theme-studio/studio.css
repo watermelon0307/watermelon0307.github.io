@@ -71,3 +71,6 @@
   .ts-lab-controls label:not(.ts-lab-slider) { grid-template-columns:70px 1fr; align-items:center; }
   .ts-lab-display { padding:12px; }
 }
+
+.ts-tool[data-action=artboards] { min-height:44px; padding-block:9px; white-space:normal; }
+.ts-tool[data-action=artboards][aria-busy=true] { cursor:progress; opacity:.6; }

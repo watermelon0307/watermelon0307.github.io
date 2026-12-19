@@ -334,7 +334,8 @@ async function run(w, h, full) {
   // iv. 興趣與目標
   await tab(fr, 'aims');
   t = await panelText(fr);
-  eq(await fr.evaluate(() => [document.querySelectorAll('.lf-meters li').length, (document.querySelector('.lf-goals [role="progressbar"]') || { getAttribute() { return null; } }).getAttribute('aria-valuenow'), document.querySelectorAll('.lf-art').length]), [5, '3', 2], '興趣五個、目標進度 3／8、作品兩篇');
+  // 封面的六項生命指標與分頁裡的興趣量表共用樣式，只計算目前分頁。
+  eq(await fr.evaluate(() => [document.querySelectorAll('#lf-panel .lf-meters li').length, (document.querySelector('.lf-goals [role="progressbar"]') || { getAttribute() { return null; } }).getAttribute('aria-valuenow'), document.querySelectorAll('.lf-art').length]), [5, '3', 2], '興趣五個、目標進度 3／8、作品兩篇');
   ok(t.indexOf('六點的港口還沒醒') >= 0 && t.indexOf('固定句的作品內文') < 0 && t.indexOf('一篇沒寫成的筆記') >= 0, '作品：AI 寫的照登；固定句的只留標題日期');
   src = await cardsSrc(fr);
   eq(src.map((x) => x[1]), ['依資料整理', '依資料整理', 'AI 生成（模擬）'], '興趣、目標＝依資料整理；作品＝AI 生成（模擬）');

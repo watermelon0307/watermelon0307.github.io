@@ -24,11 +24,11 @@
   ];
   function catN(c) { return T('set.cat.' + c.k, c.n); }
   function catS(c) { return T('set.cat.' + c.k + '.s', c.s); }
-  var BY_ID = { fluid:'look', frames: 'look', trans: 'look', vautoplay: 'notify', fx: 'look', tonelink: 'look',
+  var BY_ID = { fluid:'look', frames: 'look', trans: 'look', vautoplay: 'notify', fx: 'look', tonelink: 'look', artboards: 'look', widgets: 'look',
     length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
     widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion', initpolicy: 'companion', sendkey: 'companion', voicebars: 'companion', chathud: 'companion', chattools: 'companion',
     identity: 'account', security: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', sing: 'service', ai: 'service', mcp: 'service', diag: 'service',
-    install: 'device', device: 'device', localdraft: 'device', recovery: 'device', backup: 'device', restore: 'device', perf: 'help', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
+    corehub: 'device', install: 'device', device: 'device', localdraft: 'device', recovery: 'device', backup: 'device', restore: 'device', perf: 'help', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
   var BY_TEXT = [
     [/裝扮空間|装扮空间|流暢優先|流畅优先/, 'look'],
     [/訊息通知|通知預覽|深夜勿擾|來電鈴聲|主動訊息|主动消息|主动讯息|聲音與通話|声音与通话|App 配樂|App 配乐/, 'notify'],
@@ -71,6 +71,20 @@
       toneRow.setAttribute('data-sh-keys', TONE_KEYS + ' ' + Object.keys(TONE_ZH).map(function (x) { return toneName(x) + ' ' + TONE_ZH[x]; }).join(' '));
     }
     paintTone();
+    var artRow = toneRow.cloneNode(true);
+    artRow.dataset.wos = 'artboards';
+    artRow.dataset.shKeys = '主題 主題工作室 畫板 动态壁纸 桌布 動態桌布 動畫 桌面 桌布工坊 motion wallpaper theme studio 壁紙 배경화면';
+    artRow.querySelector('.tile').innerHTML = icon('M3 6Q3 4 5 4H19Q21 4 21 6V18Q21 20 19 20H5Q3 20 3 18ZM3 16L9 10L14 15L17 12L21 16M15 9H15.1');
+    artRow.querySelector('.rt').textContent = T('artwork.title','動態桌布工坊');
+    artRow.querySelector('.rs').textContent = T('artwork.sub','畫板、圖層、動態影格與配色');
+    artRow.addEventListener('click',function(){W.openApp('#/studio?art=1');});
+    var widgetsRow=artRow.cloneNode(true);
+    widgetsRow.dataset.wos='widgets';
+    widgetsRow.dataset.shKeys='widgets 桌面 小組件 小组件 ウィジェット 위젯';
+    widgetsRow.querySelector('.tile').innerHTML=icon('M3 3H12V12H3ZM16 3H21V8H16ZM16 12H21V21H16ZM3 16H12V21H3Z');
+    widgetsRow.querySelector('.rt').textContent=T('widget.title','小組件');
+    widgetsRow.querySelector('.rs').textContent=T('widget.sub','依桌面排列，管理本機顯示權限');
+    widgetsRow.addEventListener('click',function(){W.go('Widgets.html',widgetsRow);});
     toneRow.addEventListener('click', function () {
       try { localStorage.setItem('warmth.studio.open', 'quick:tone'); } catch (er) { /* 存不了就只靠網址 */ }
       W.go('Studio.dc.html#tone', toneRow);
@@ -294,6 +308,7 @@
       voiceRow.onclick = () => loadVoice(enabled !== null);
       loadVoice();
     }
+    var coreRow, coreDv, agentRow, agentDv;
     var initRow = null, initDv = null, initSub = '';
     var INIT_MODE = { all: '都可以', chatted: '只有你主動聊過的角色', none: '全部都不要' };
     function initPaint() {
@@ -444,7 +459,29 @@
       }
       if (draftRow.nextElementSibling !== draftDv || draftDv.nextElementSibling !== sendRow) sendRow.before(draftRow, draftDv);
       if (recoverRow && (recoverRow.nextElementSibling !== recoverDv || recoverDv.nextElementSibling !== draftRow)) draftRow.before(recoverRow, recoverDv);
-      const first = recoverRow || draftRow;
+      if (!coreRow) {
+        coreRow=initRow.cloneNode(true); coreDv=initDv.cloneNode(false);
+        coreRow.dataset.wos='corehub';
+        coreRow.dataset.shKeys='事件 事件簿 權限 权限 重試 重试 隱私 隐私 WARMTH CORE';
+        coreRow.querySelector('.tile').innerHTML=icon('M5 4h14v16H5zM8 8h8M8 12h8M8 16h4');
+        coreRow.querySelector('.rt').textContent=T('core.title','事件簿與權限');
+        coreRow.querySelector('.rs').textContent=T('core.sub','設定事件紀錄，查看重試與取消');
+        coreRow.onclick=()=>W.go('Universe.html',coreRow);
+      }
+      if (!agentRow) {
+        agentRow=initRow.cloneNode(true); agentDv=initDv.cloneNode(false);
+        agentRow.dataset.wos='agenthub';
+        agentRow.dataset.shKeys='代理 任務 任務中心 任务中心 核准 核对 審計 工作流 Flow Studio WARMTH Agent Task Center タスク 작업';
+        agentRow.querySelector('.tile').innerHTML=icon('M6 3h12v15l-6 3-6-3zM9 11l2 2 4-5');
+        agentRow.querySelector('.rt').textContent='WARMTH Agent';
+        agentRow.querySelector('.rs').textContent=T('agent.sub','任務中心、逐步核准與用量紀錄');
+        agentRow.onclick=()=>W.go('Flow.html#tasks',agentRow);
+      }
+      const afterAgent=recoverRow || draftRow;
+      if (agentRow.nextElementSibling!==agentDv || agentDv.nextElementSibling!==afterAgent) afterAgent.before(agentRow,agentDv);
+      const afterCore=agentRow;
+      if (coreRow.nextElementSibling!==coreDv || coreDv.nextElementSibling!==afterCore) afterCore.before(coreRow,coreDv);
+      const first = coreRow;
       if (voiceRow.nextElementSibling !== voiceDv || voiceDv.nextElementSibling !== first) first.before(voiceRow, voiceDv);
       if (hudRow && (hudRow.nextElementSibling !== hudDv || hudDv.nextElementSibling !== voiceRow)) voiceRow.before(hudRow,hudDv);
       if (toolsRow && hudRow && (toolsRow.nextElementSibling !== toolsDv || toolsDv.nextElementSibling !== hudRow)) hudRow.before(toolsRow,toolsDv);
@@ -456,6 +493,14 @@
       if (dress && toneRow.parentNode !== dress) {
         var tdv = document.createElement('div'); tdv.className = 'dv';
         dress.insertBefore(tdv, dress.firstChild); dress.insertBefore(toneRow, tdv);
+      }
+      if (dress && artRow.parentNode !== dress) {
+        var adv = document.createElement('div'); adv.className = 'dv';
+        dress.insertBefore(artRow, toneRow); dress.insertBefore(adv, toneRow);
+      }
+      if (dress && widgetsRow.parentNode!==dress) {
+        var wdv=document.createElement('div');wdv.className='dv';
+        dress.insertBefore(widgetsRow,toneRow);dress.insertBefore(wdv,toneRow);
       }
       function move(id, card) {
         var r = sc.querySelector('button.row[data-wos="' + id + '"]');

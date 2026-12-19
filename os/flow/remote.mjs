@@ -12,11 +12,17 @@ const resources = {
   questions: 'questions',
 }
 export function remote(port, token) {
-  const current = () => globalThis.WMCP?.owner()
-  const user = current()
+  const user = globalThis.WMCP?.owner()
+  const identity = globalThis.YWIdn?.scope
+  const bound = () =>
+    (typeof document === 'undefined' || !!user) &&
+    user === globalThis.WMCP?.owner() &&
+    identity === globalThis.YWIdn?.scope &&
+    globalThis.YWIdn?.isCurrent?.() !== false &&
+    globalThis.WOS?.isCurrentProfile?.() !== false
   check(Number.isInteger(port) && port >= 1024 && port < 65536 && token.length >= 32, '請檢查主機埠號與密鑰')
   async function request(path, method = 'GET', data) {
-    check(current() === user, '帳號已切換，請重新連線')
+    check(bound(), '帳號已切換，請重新連線')
     const result = await fetch('http://127.0.0.1:' + port + '/api/' + path, {
       method,
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
@@ -27,14 +33,14 @@ export function remote(port, token) {
       signal: AbortSignal.timeout(30000),
     })
     const value = await result.json()
-    check(current() === user, '帳號已切換，請重新連線')
+    check(bound(), '帳號已切換，請重新連線')
     check(result.ok, value?.error || '無法連接背景主機')
     return value
   }
   // EventSource cannot set Authorization. Use an authenticated fetch stream
   // so that neither the URL nor a browser history entry carries the token.
   async function watch(id, signal, updated) {
-    check(current() === user, '帳號已切換')
+    check(bound(), '帳號已切換')
     const response = await fetch(
       'http://127.0.0.1:' + port + '/api/runs/' + encodeURIComponent(id) + '/events',
       {
@@ -55,7 +61,7 @@ export function remote(port, token) {
       for (;;) {
         const { done, value } = await reader.read()
         if (done) break
-        check(user === current(), '帳號已切換')
+        check(bound(), '帳號已切換')
         buffer += value
         check(buffer.length <= 524288, '事件過大')
         const lines = buffer.split('\n')
@@ -84,7 +90,8 @@ export function remote(port, token) {
     publish: (id, revision) => send('workflows/' + id + '/publish', { revision }),
     start: (id, version, message, key, options) =>
       send('workflows/' + id + '/run', { version, message, key, options }),
-    control: (id, action, node) => send('runs/' + id + '/' + action, { node }),
+    review: (id, node) => send('runs/' + id + '/review', { node }),
+    control: (id, action, node, ticket) => send('runs/' + id + '/' + action, { node, ticket }),
     schedule: (id, version, config) => send('schedules', { id, version, config }),
     emit: (event, message, unique) => send('events/' + encodeURIComponent(event), { message, unique }),
     toggle: (id) => send('schedules/' + id + '/toggle'),

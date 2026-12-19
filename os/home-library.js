@@ -9,10 +9,10 @@
   // 2026-12-13：角色搜尋（library）＝聊天的「角色」分頁、身分中心（identity）併進「我的」，兩個都不再單獨列出
   var GROUPS = [
     ['social', '聊天與社交', ['chat', 'moments', 'mail', 'sms', 'forum', 'world', 'couple', 'buddy']],
-    ['life', '生活', ['me', 'mood', 'cycle', 'diary', 'notes', 'clock', 'ledger', 'wallet', 'store', 'closet', 'weather', 'academy', 'timelab', 'workspace']],
-    ['world', '世界與遊戲', ['worldbook', 'atlas', 'manor', 'neon', 'map', 'wander', 'space', 'roundtable', 'debate', 'werewolf', 'boardclub', 'cardclub', 'tycoon', 'gamecreator', 'scripts', 'mystery']],
+    ['life', '生活', ['me', 'mood', 'cycle', 'diary', 'notes', 'clock', 'ledger', 'wallet', 'store', 'closet', 'weather', 'academy', 'timelab', 'workspace', 'widgets']],
+    ['world', '世界與遊戲', ['worldbook', 'atlas', 'manor', 'neon', 'map', 'wander', 'space', 'roundtable', 'debate', 'werewolf', 'boardclub', 'cardclub', 'drawparty', 'hop', 'tycoon', 'gamecreator', 'scripts', 'mystery']],
     ['create', '創作與回憶', ['photos', 'camera', 'music', 'paint', 'gallery', 'memory', 'theater', 'anima', 'dream']],
-    ['system', '系統', ['settings', 'connect']]
+    ['system', '系統', ['settings', 'connect', 'agent']]
   ];
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function solid(c) { var m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return c || '#CFE0FF'; var p = m[1].split(','); return 'rgb(' + p[0] + ',' + p[1] + ',' + p[2] + ')'; }
@@ -30,6 +30,7 @@
         if (typeof href !== 'string' || !/^[A-Za-z0-9_-]+(\.dc)?\.html$/.test(href)) return;
         catalog.push({ page: href.replace(/(\.dc)?\.html$/, ''), file: href, name: String(a.n || ''), keys: String(a.k || '') });
       });
+      catalog.push({page:'Widgets',file:'Widgets.html',name:'小組件',keys:'桌面 小組件 Widget 工作空間'});
       var shell = window.parent !== window && window.parent.WarmthOS;
       if (shell && typeof shell.setAppCatalog === 'function') shell.setAppCatalog(catalog);
     } catch (e) { /* 外殼不在或不同源：略過 */ }
@@ -128,6 +129,7 @@
         }));
         return [
           {label:'調整尺寸',children:sizes},
+          {label:window.WarmthI18n?.t('widget.open')||'開啟桌面小組件',run:()=>W.go('Widgets.html',node)},
           {label:'更換樣式',children:skins,disabled:skins.length?'':'沒有可用樣式'},
           {label:'詳細設定',run:()=>inst.setState({wed:id})},
           {label:'進入拖曳編輯',run:()=>inst.setState({edit:true})},
@@ -143,7 +145,11 @@
     var atlas = { n: '主題地圖', k: '3D 滑動 房間 樓層 開場 深海夢遊 蒸氣夢境 蒸汽夢境 聖誕雪屋 巧克力信屋 薔薇夜宴', href: 'Atlas.html', glow: '#8EBBEA',
       d: 'M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21zM9 3v15.5M15 5.5V21' };
     var worldbook = { n:'世界書', k:'World Book Studio 世界觀 詞條 創作', href:'WorldBook.html', glow:'#C5B9E8', d:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20' };
-    function app(id) { return id === 'worldbook' ? worldbook : id === 'atlas' ? atlas : id === 'manor' ? manor : inst.A[id]; }
+    var widgets={n:window.WarmthI18n?.t('widget.title')||'小組件',k:'小組件 小组件 桌面 Widgets ウィジェット 위젯',href:'Widgets.html',
+      glow:'#6CA6A4',d:'M3 3H12V12H3ZM16 3H21V8H16ZM16 12H21V21H16ZM3 16H12V21H3Z'};
+    var agent={n:'WARMTH Agent',k:'任務中心 任务中心 代理 核准 Agent Flow Task Center 작업 タスク',href:'Flow.html#tasks',
+      glow:'#728EDF',d:'M12 2L20 5V12Q20 18 12 22Q4 18 4 12V5ZM8 12L11 15L16 9'};
+    function app(id) { return id === 'agent' ? agent : id === 'widgets' ? widgets : id === 'worldbook' ? worldbook : id === 'atlas' ? atlas : id === 'manor' ? manor : inst.A[id]; }
     var map = document.createElement('button');
     map.type = 'button'; map.className = 'hl-btn hl-manor'; map.setAttribute('aria-label', '餘溫宅邸地圖');
     map.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="' + manor.d + '"/></svg>宅邸';
@@ -159,8 +165,29 @@
     btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
     btn.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>';
     root.appendChild(btn);
+    // A shortcut is opt-in per desk and device. Its face never displays
+    // tasks, titles or any private source, even while the app is unlocked.
+    var shortcut=document.createElement('button');
+    shortcut.type='button';shortcut.className='hl-btn hl-widgets';
+    shortcut.hidden=true;shortcut.setAttribute('aria-label',widgets.n);
+    shortcut.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="'+widgets.d+'"/></svg>';
+    shortcut.addEventListener('click',function(){ W.go(widgets.href,shortcut); });
+    var pinned=false;
+    function pin(){
+      try{
+        var ctx=W.host.widgetContext();
+        pinned=!!ctx&&localStorage.getItem('warmth.local.widget-view.v1.'+encodeURIComponent(ctx.owner)+'.'+ctx.active+'.shortcut')==='yes';
+      }catch(e){pinned=false;}
+      if(pinned&&!shortcut.parentNode)root.appendChild(shortcut);
+      if(!pinned)shortcut.remove();
+      sync();
+    }
+    W.on(function(e){if(e.type==='refresh'&&e.scope==='widgets:change')pin();});
+    document.addEventListener('wos:shown',pin);document.addEventListener('wos:uncovered',pin);
+    window.addEventListener('storage',function(e){if(!e.key||e.key.includes('warmth.local.widget-view.')||e.key.includes('warmth.vdesk.'))pin();});
+    pin();
     // 打開電話、App、資料夾或來電時，放大鏡不要浮在那些畫面上面
-    function sync() { var st = inst.state || {}; var hide = !!(st.phone || st.aon || st.fo != null || st.call); if (btn.hidden !== hide) btn.hidden = map.hidden = themes.hidden = hide; }
+    function sync() { var st = inst.state || {}; var hide = !!(st.phone || st.aon || st.fo != null || st.call); if (btn.hidden !== hide) btn.hidden = map.hidden = themes.hidden = hide; var off=!pinned||hide||!!st.edit||!!st.page; if(shortcut.hidden!==off)shortcut.hidden=off; }
     setInterval(sync, 300);
 
     var pane = document.createElement('div');
@@ -249,6 +276,7 @@
       ' background:var(--hglass,var(--wk-glass));-webkit-backdrop-filter:var(--wk-glass-blur);backdrop-filter:var(--wk-glass-blur);box-shadow:var(--hw-edge,var(--wk-edge)),0 6px 16px -10px var(--hsc,rgba(30,44,62,.4))}',
       '.hl-atlas{right:62px}',
       '.hl-btn.hl-manor{left:18px;right:auto;width:78px;gap:5px;font-size:13px;font-weight:600;letter-spacing:1px}',
+      '.hl-btn.hl-widgets{left:18px;right:auto;top:102px;width:44px;height:44px;border-radius:50%}',
       '.hl-atlas[hidden],.hl-btn[hidden]{display:none}',
       '.hl-pane{position:absolute;left:0;top:0;width:100%;height:100%;z-index:60;box-sizing:border-box;padding:52px 20px 24px;display:flex;flex-direction:column;color:var(--wk-ink);opacity:0;transform:translateY(16px);transition:opacity .24s var(--wk-ease),transform .26s var(--wk-ease);',
       ' background:color-mix(in srgb,var(--wk-bg1) 97%,transparent)}',  // 整頁面板不做背景模糊（裡面的清單會捲動）

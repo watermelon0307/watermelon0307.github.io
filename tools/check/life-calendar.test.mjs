@@ -13,6 +13,7 @@ process.env.TZ = 'Asia/Shanghai';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { DatabaseSync } from 'node:sqlite';
+import { A } from './angel-test-db.mjs';
 
 const ROOT = new URL('../../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
@@ -345,6 +346,72 @@ try {
     const ev = cal(e, { src: 'event' }).items;
     eq(ev.map((x) => [x.id, x.title, x.gen, x.label, x.who]), [['event:ev1', '市集', 'ai', 'AI 生成', 'world'], ['event:ev2', '你發起的', 'data', '依資料整理', 'user']], '加上 starts_at 之後：自動排進來、撤掉的不列、有來源標示');
     eq(cal(e, { src: 'event', char: 'c1' }).items, [], 'char= 時 ANGEL 事件不算在角色身上');
+  }
+
+  section('社團・群聊・讀書會：當版回覆、實際報到、時限和存取範圍');
+  {
+    const db = build(), e = env(db), M = 60000;
+    A.migrate(db);
+    S.YWAngel = A;
+    const query = (q = {}) => cal(e, { src: 'event', ...q });
+    seed(db, 'an_communities', { id: 'club', name: '速寫社' });
+    seed(db, 'an_members', { community: 'club', account: 'me' });
+    seed(db, 'an_posts', { id: 'p', author: 'me', event: 'ex', vis: 'public', text: '臨時貼文', deleted: 0 });
+    seed(db, 'an_events', { id: 'ex', title: '河畔小聚', src: 'user', ref: 'p', ver: 2, community: 'club',
+      body: 'PRIVATE_BODY', starts_at: NOW, ends_at: NOW + 90 * M });
+    seed(db, 'an_rsvp', { event: 'ex', account: 'me', gen: 'user', state: 'yes', ver: 1 });
+    seed(db, 'an_rsvp', { event: 'ex', account: 'private-role', gen: 'ai', text: 'PRIVATE_TEXT', state: 'yes', ver: 2 });
+    seed(db, 'an_visits', { event: 'ex', account: 'private-role', source: 'rule', ver: 2, arrived_at: NOW, peer: 'PRIVATE_PEER' });
+    seed(db, 'an_visits', { event: 'ex', account: 'me', source: 'user', ver: 1, arrived_at: NOW });
+    const run = db.raw.prepare.bind(db.raw), first = query().items[0];
+    eq(first?.event, { origin: 'club', phase: 'running', answer: 'stale', checkedIn: false, ver: 2 }, '舊版會到和舊版報到不跟著改期，開始瞬間進入進行中');
+    ok(first.note.includes('已改期') && !first.note.includes('你說會到') && !/private-role|PRIVATE/.test(J(first)), '不夾帶角色、社團貼文內容、留言和配對記錄');
+    eq(query({ open: true }).total, 1, '已開始、還沒結束的活動保留');
+    run("UPDATE an_rsvp SET ver=2,state='no' WHERE account='me'").run();
+    eq([query({ open: true }).total,query().total],[0,1], '婉拒僅從未結清單移除');
+    seed(db, 'an_visits', { event: 'ex', account: 'me', source: 'user', ver: 2, arrived_at: NOW });
+    eq(query({ open: true }).items[0]?.event.checkedIn, true, '本次已實際出席，以本人報到為準');
+    e.now = () => new Date(NOW + 90*M);
+    eq([query({ open: true }).total,query().items[0].state],[0,'finished'], '右開區間：到達結束時間不再是進行中');
+    e.now = () => new Date(NOW);
+    eq(query({ char: 'c1' }).total,0,'個人參與資料不注入角色手機');
+    ok(!F.ywLifeCalIcs(e).includes('河畔小聚'), '日曆訂閱不含社團活動');
+    for (const [change,reverse,label] of [
+      ["UPDATE an_communities SET archived_at=1","UPDATE an_communities SET archived_at=NULL","封存"],
+      ["UPDATE an_members SET account='not-me'","UPDATE an_members SET account='me'","退社"],
+      ["UPDATE an_posts SET deleted=1","UPDATE an_posts SET deleted=0","已刪貼文"],
+      ["UPDATE an_posts SET vis='private'","UPDATE an_posts SET vis='public'","非公開"],
+      ["UPDATE an_events SET spread=2","UPDATE an_events SET spread=0","取消"]
+    ]) {
+      run(change).run(); eq(query().total,0,label + '活動不列入'); run(reverse).run();
+    }
+    const at = L(12,17,23,30);
+    run("UPDATE an_events SET starts_at=?, ends_at=?").run(at,at+90*M);
+    const sameDay = { from:'2026-12-18', to:'2026-12-18' };
+    eq(query(sameDay).total,0,'預設依開始日，不影響原本 API 與訂閱');
+    const continued = query({ ...sameDay,carry:true }).items[0];
+    eq([continued.date,continued.time,continued.event.continued,continued.event.startsAt,continued.ref.event],
+       ['2026-12-18','00:00',true,at,'ex'],'要求延續時，隔天指向同一活動');
+    run("UPDATE an_events SET ends_at=?").run(at+30*M);
+    eq(query({...sameDay,carry:true}).total,0,'午夜結束的活動不佔用隔天');
+    seed(db,'conversations',{id:'g1',type:'group',title:'寫生群',settings:J({activities:[
+      {id:'x',title:'回家作業',startsAt:NOW+1,ver:2},{id:'y',title:'取消的課',startsAt:NOW+1,cancelled:true},null]})});
+    seed(db,'an_books',{id:'bk',community:'club',title:'速寫入門',chapters:J([{no:1,title:'光影'}]),
+      plan:J({start:NOW+M,every:7}),progress:J({done:[1]})});
+    const mix = query({ limit:500 });
+    eq(mix.items.map(i=>[i.event.origin,i.done]),[['group',false],['book',true],['club',false]],'群聊與社團來源獨立，已讀章節與未讀有別');
+    const add=run("INSERT INTO an_events(id,title,src,starts_at,created_at) VALUES(?,'展覽','world',?,?)");
+    for(let i=0;i<737;i++)add.run('w'+i,NOW+M,NOW);
+    const startWrites = db.writes.length;
+    const rawAll = db.all, rawGet = db.get;
+    let reads=0;
+    db.all=(...args)=>{reads++;return rawAll(...args);};
+    db.get=(...args)=>{reads++;return rawGet(...args);};
+    const allEvents=all(e,{src:'event',limit:500});
+    eq([allEvents.items.length, allEvents.total, allEvents.pages, new Set(ids(allEvents)).size],[740,740,2,740], '超過 500 筆，混合來源同一分鐘仍可逐頁讀完，不重複');
+    ok(reads<=30 && db.writes.length===startWrites,'分頁只做批次讀取，不為每場活動讀成員、不寫記憶或呼叫模型',reads);
+    delete S.YWAngel;
+    db.raw.close();
   }
 
   section('訂閱的行事曆 .ics：正好是 API 那一段');

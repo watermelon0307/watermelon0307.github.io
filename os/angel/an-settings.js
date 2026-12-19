@@ -37,6 +37,11 @@
       '<section><div class="an-sec"><h2>直播</h2></div><div class="an-rows" data-lv><div class="an-row"><span class="an-hint">載入中…</span></div></div></section>' +
       '<section><div class="an-sec"><h2>隱私</h2></div><div class="an-rows">' +
       '<div class="an-row col"><span class="an-rm"><b>發文預設誰看得到</b><small>每則貼文發的時候還可以再改。</small></span><div class="an-seg" role="group" aria-label="預設可見範圍">' + Object.keys(VIS).map(function (k) { return '<button type="button" data-vis="' + k + '" aria-pressed="' + (c.vis === k) + '">' + VIS[k] + '</button>'; }).join('') + '</div></div>' +
+      sw('soul', c.soul, '公開角色的生活近況', '預設關閉。開啟才會用獲准角色的活動類別、作品類別及可見心情產生公開動態。允許模型時也可依活動類別發文或開播，不提供行程原文、地點、日記或私訊。關閉不影響已發布的內容。') +
+      sw('world', c.world, '動態世界事件', '預設關閉。開啟後每天最多一則本機模擬的城市新聞，依結果展開下一章。你可以只看，不會自動替你報到。') +
+      sw('worldActors', c.worldActors, '允許角色參與世界事件', '另行授權。只讓有空且允許主動互動的自有角色到場。與社團共用次數限制，活動頁會顯示出席角色。關閉世界事件也會關閉此項。') +
+      sw('participate', c.participate, '允許角色參與社團活動', '預設關閉。開啟後，獲准的角色可在你發起的社團活動表態、到場，與同時出席的角色建立互動紀錄。每天依頻率最多參與 1、2 或 3 場。使用本機規則，不發私訊。') +
+      sw('library', c.library, '允許 ANGEL FM 使用角色歌單', '預設只用你加入電台的歌。開啟後，獲准的主持角色可將「一起聽」和當天手機歌單的曲名與歌手交給模型製作節目。開啟手機隱私鎖的角色不提供歌單。關閉會保留舊節目。') +
       sw('ctx', c.ctx, '讓角色在聊天時知道這裡的事', '開著時，和角色聊天會帶上最多三行 ANGEL.NET 的近況：你發起的活動名稱、TA 或 TA 熟人參加的活動、你最近兩天 TA 看得到的一則貼文（照那則的可見範圍；「只有自己」的、很難受的不帶）、TA 自己最近發的貼文（TA 最近兩天在社群裡發過文或接過話時，這一行改成 TA 最近參與的社群和在那裡說的話）。你的留言不會帶進去。關掉，或生成頻率暫停時，就完全不帶。想知道會帶哪幾行，到我的空間按「以訪客身分查看」、指定那位角色。') +
       '</div></section>' +
       '<section><div class="an-sec"><h2>封鎖與靜音</h2></div><div class="an-rows" data-bl><div class="an-row"><span class="an-hint">載入中…</span></div></div></section>' +
@@ -49,11 +54,16 @@
       return AN.api('/api/an/cfg', patch).then(function (n) {
         AN.S.cfg = n; c = JSON.parse(JSON.stringify(n));
         if (AN.onCfg) AN.onCfg();
+        if (Object.hasOwn(patch,'soul')) loadLive(b);
+        if (Object.hasOwn(patch,'world') || Object.hasOwn(patch,'worldActors')) {
+          for(const k of ['world','worldActors']) b.querySelector('[data-k="'+k+'"]')?.setAttribute('aria-checked',String(!!n[k]));
+        }
       }).catch(function (e) { undo(); AN.toast('設定沒有存起來：' + AN.why(e)); });
     }
     b.querySelectorAll('.an-sw').forEach(function (s) {
       s.addEventListener('click', function () {
         var k = s.getAttribute('data-k'), on = s.getAttribute('aria-checked') !== 'true';
+        if (k==='worldActors' && on && !c.world) { AN.toast('請先開啟動態世界事件'); return; }
         s.setAttribute('aria-checked', on);
         if (k === 'quiet') b.querySelector('[data-qt]').hidden = !on;
         var patch = {}; if (k === 'quiet') patch.quiet = { on: on }; else patch[k] = on;
@@ -113,7 +123,7 @@
 
   // ---------- 直播（RL3）：角色依作息自己開播（預設關）、直播每天上限、舞台的聲音和形象（預設關）；存在 /api/an/live/cfg ----------
   var LV_TXT = {
-    auto: ['角色依作息自己開播', '預設關閉。打開後，你的角色作息裡正在做音樂、畫畫、料理、攝影這類事、TA 醒著、今天還沒開過時，你打開 ANGEL.NET 就可能看到 TA 開了一場直播：開播是照作息整理的，開場白是 AI 生成。開播不另外多叫一次模型：開場白和 ANGEL.NET 其他貼文同一次寫，算在上面「生成頻率」的次數裡；你點進直播間，主持和留言才開始用直播的每天上限。兩場至少隔 3 小時、同時只開一場，沒人進來的 2 小時後自己結束。暫停、安靜時段、「誰可以主動找你」不讓 TA 主動、關了「分享生活」的角色都不開；關掉這個開關，還沒人進來的那一場馬上結束，之後也不補開。'],
+    auto: ['角色依作息自己開播', '預設關閉。需要另外允許「公開角色的生活近況」。打開後，你的角色作息裡正在做音樂、畫畫、料理、攝影這類事、TA 醒著、今天還沒開過時，你打開 ANGEL.NET 就可能看到 TA 開了一場直播：開播是照作息整理的，開場白是 AI 生成。開播不另外多叫一次模型：開場白和 ANGEL.NET 其他貼文同一次寫，算在上面「生成頻率」的次數裡；你點進直播間，主持和留言才開始用直播的每天上限。兩場至少隔 3 小時、同時只開一場，沒人進來的 2 小時後自己結束。暫停、安靜時段、「誰可以主動找你」不讓 TA 主動、關了「分享生活」的角色都不開；關掉這個開關，還沒人進來的那一場馬上結束，之後也不補開。'],
     voice: ['舞台：用 TA 的聲音念主持人的話', '預設關閉。打開後，直播間的舞台多一顆「念出來」：你按了、先看過費用才開始念，每一段主持人的話念一次。TA 的聲音是這台裝置的系統聲音時不花錢；是雲端語音時，用官方語音每句扣 250 虹幣（官方預設，以錢包明細為準），用你自己填的金鑰則由那家服務商計費。離開直播間、切到別的畫面就停。'],
     avatar: ['舞台：顯示 TA 的形象', '預設關閉。TA 在「形象」頁綁了你導入的 Live2D 或 VRM 時，直播間的舞台可以顯示出來（按了才載入）。會用到這台裝置的顯示晶片、比較耗電，不花虹幣；離開直播間就拿掉。']
   };

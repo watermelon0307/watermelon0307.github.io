@@ -578,15 +578,18 @@
     ducking = Math.max(0, ducking + (on ? 1 : -1));
     try { var O = window.WarmthOST; if (O && O.duck) O.duck('voiceout', ducking > 0, 0.16); } catch (e) { /* 略過 */ }
   }
-  /** speak({ text, characterId, voice?, volume?, owner?（呼叫的那個視窗：它關掉就停）, onstart?, onaudio?, tags? })
+  /** speak({ text, characterId, voice?, volume?, owner?（呼叫的那個視窗：它關掉就停）, onstart?, onaudio?, tags?, prev? })
       onaudio(blob, el)：音檔拿到、開始播之前呼叫一次（唯讀：給 Live2D 對嘴型用，不要去動播放器）
-      → { done: Promise<'played'｜'none'｜'stopped'>, stop() }；'none'＝這個角色沒有雲端聲音或沒成功，呼叫端照舊用系統朗讀。
+      prev：上一段念的字（轉給 /api/tts 的 prev，讓這一段的語氣接得上；只送最後 240 字，後端也只用這麼多）
+      → { done: Promise<'played'｜'none'｜'stopped'>, stop(), status() }；'none'＝這個角色沒有雲端聲音或沒成功，呼叫端照舊用系統朗讀；
+        status()＝/api/tts 回的 HTTP 狀態（204／404＝沒有雲端聲音；0＝沒有送出或連不上）。
+      超過 600 字的只念前 600 字（截在句子結束的地方）；長文請用 speakLong，分段送、每段帶上一段 prev。
       text 會先用 clean() 清過（tags: true＝留著方括號的英文語氣標記）；清完沒有字可唸（整句都是舞台指示）回報 'played' */
   function speak(o) {
     o = o || {};
     var raw = String(o.text == null ? '' : o.text).trim(), N = window.YWSay, text = clean(raw, { tags: !!o.tags }), id = o.characterId;
     text = N && N.cut ? N.cut(text, 600) : text.slice(0, 600);   // 太長：截在句子結束的地方
-    var h = { owner: o.owner || null, stopped: false, el: null, url: '', guard: 0, ducked: false, settle: null, stop: null, ac: null };
+    var h = { owner: o.owner || null, stopped: false, el: null, url: '', guard: 0, ducked: false, settle: null, stop: null, ac: null, status: 0 };
     var done = new Promise(function (resolve) {
       var settled = false, startedAt = 0;
       h.settle = function (r) {
@@ -605,10 +608,13 @@
       scheduleSweep();
       var body = { text: text, characterId: id }, req = { method: 'POST', headers: { 'Content-Type': 'application/json' } };
       if (o.voice && typeof o.voice === 'object') body.voice = o.voice;
+      var pv = typeof o.prev === 'string' ? clean(o.prev, { tags: !!o.tags }) : '';
+      if (pv) body.prev = pv.slice(-240);   // F2：上一段（後端 /api/tts 的 ywPrev），分段念的時候語氣接得上
       req.body = JSON.stringify(body);
       try { if (typeof AbortController === 'function') { h.ac = new AbortController(); req.signal = h.ac.signal; } } catch (e) { h.ac = null; }
       window.fetch('/api/tts', req).then(function (res) {
         if (settled) return null;
+        h.status = res ? res.status : 0;
         if (!res || res.status !== 200) { h.settle('none'); return null; }
         return res.blob();
       }).then(function (blob) {
@@ -630,7 +636,46 @@
       }).catch(function () { h.settle('none'); });
     });
     h.stop = function () { h.stopped = true; h.settle('stopped'); };
-    return { done: done, stop: h.stop };
+    return { done: done, stop: h.stop, status: function () { return h.status; } };
+  }
+
+  // ---------- 長文分段念（F2 深夜故事）：每段最多 600 字、切在句子結束的地方，逐段送 /api/tts、每段帶上一段 prev ----------
+  /** parts(text, max?)：先 clean() 再切成每段最多 max 字（預設 600，最多 800：官方語音一次最多 800 字）；回傳字串陣列 */
+  function parts(text, max, o) {
+    max = Math.max(50, Math.min(800, Math.floor(+max) || 600));
+    var N = window.YWSay, rest = clean(text, o), out = [];
+    while (rest && out.length < 400) {
+      var p = N && N.cut ? N.cut(rest, max) : '';
+      if (!p) p = Array.from(rest).slice(0, max).join('');
+      out.push(p.trim());
+      rest = rest.slice(p.length).trim();
+    }
+    return out.filter(Boolean);
+  }
+  /** speakLong({ text, characterId, prev?（text 之前那一段）, from?（從第幾段開始）, max?, voice?, volume?, owner?, tags?, onpart?(i, n, 這一段), onaudio?(blob, el, i) })
+      → { done: Promise<'played'｜'none'｜'stopped'>, stop(), parts, at()（念到第幾段）, status()（最後一段 /api/tts 的 HTTP 狀態） }
+      一段一段來：前一段念完才送下一段（停了就不再送）；哪一段回 'none' 就停在那一段，呼叫端從 at() 那段改用系統朗讀。 */
+  function speakLong(o) {
+    o = o || {};
+    var list = parts(o.text, o.max, { tags: !!o.tags }), i = Math.max(0, Math.floor(+o.from || 0)), cur = null, stopped = false, status = 0;
+    var api = { parts: list, at: function () { return i; }, status: function () { return status; }, stop: function () { stopped = true; if (cur) cur.stop(); } };
+    api.done = new Promise(function (resolve) {
+      if (!String(o.text == null ? '' : o.text).trim() || !o.characterId) { resolve('none'); return; }
+      (function next() {
+        if (stopped) { resolve('stopped'); return; }
+        if (i >= list.length) { resolve('played'); return; }
+        var k = i, prev = k > 0 ? list[k - 1] : String(o.prev || '');
+        if (typeof o.onpart === 'function') { try { o.onpart(k, list.length, list[k]); } catch (e) { /* 略過 */ } }
+        var h = cur = speak({ text: list[k], characterId: o.characterId, voice: o.voice, volume: o.volume, owner: o.owner, tags: o.tags, prev: prev, onstart: o.onstart,
+          onaudio: typeof o.onaudio === 'function' ? function (blob, el) { o.onaudio(blob, el, k); } : null });
+        h.done.then(function (r) {
+          status = h.status(); cur = null;
+          if (r !== 'played') { resolve(stopped ? 'stopped' : r); return; }
+          i = k + 1; next();
+        });
+      })();
+    });
+    return api;
   }
 
   // ---------- 聲音檢查（網址帶 ?voicecheck 才出現；iPhone／iPad 的瀏覽器沒有主控台，用這個看狀況） ----------
@@ -758,6 +803,9 @@
     /** 這個元素不要代播（例如自己用 Web Audio 控制音量的背景音樂） */
     ignore: function (el) { try { if (el) ignored.add(el); } catch (e) { /* 略過 */ } },
     speak: speak,
+    /** 長文分段念（每段最多 600 字、帶上一段 prev）和分段的規則：speakLong(o)、parts(text, max) */
+    speakLong: speakLong,
+    parts: parts,
     /** 只留下要唸出來的字：拿掉（舞台指示）、*動作*、【標記】、[語氣標記]、[[控制標記]]、<break>、表情符號。
         各畫面要自己朗讀時可以先用它；clean(text, { tags: true }) 會留著方括號的英文語氣標記（給認得它的聲音模型） */
     clean: clean,

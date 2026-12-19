@@ -82,6 +82,56 @@
     });
   }
 
+  // Same account and login generation as signalling. No caching a bearer
+  // token or returning it to the call UI. POST only on explicit call setup.
+  async function voiceRoute(grant,signal) {
+    const owner=account(), c=cfg();
+    if (!owner || (bound && bound!==owner)) throw stale();
+    if (!bound) bind(owner);
+    if (!c.url) throw err('MISSING','未連線到雲端');
+    const revision=generation;
+    const guard=()=>{
+      if (revision!==generation || account()!==owner || signal?.aborted) throw stale();
+      if (ctrl.signal.aborted) throw err('LINK_ROUTE','中繼連線已逾時');
+      if (protectedMode()) throw err('LINK_CALL_PROTECTED','帳號保護已限制即時通話');
+    };
+    const ctrl=new AbortController(), abort=()=>ctrl.abort();
+    guard();
+    const stop=track(abort);
+    const timer=setTimeout(abort,6500);
+    signal?.addEventListener('abort',abort,{once:true});
+    try {
+      const headers=c.key?{apikey:c.key}:{};
+      if (grant) {
+        const tok=await token();
+        guard();
+        if (!tok) throw stale();
+        headers.Authorization='Bearer '+tok;
+        headers['Content-Type']='application/json';
+      }
+      const response=await fetch(c.url+'/functions/v1/voice-route',{
+        method:grant?'POST':'GET',headers,cache:'no-store',credentials:'omit',redirect:'error',
+        signal:ctrl.signal,body:grant?JSON.stringify(grant):undefined
+      });
+      const j=await response.json().catch(()=>null);
+      guard();
+      if (response.status===404 || (response.status===503 && j?.error==='unconfigured')) return null;
+      if (response.status===401) throw stale();
+      if (response.status===403) throw err('LINK_ROUTE_DENIED','通話已結束或授權已失效');
+      if (response.status===429) throw err('LINK_RATE','中繼連線已達上限，請稍後再試');
+      if (!response.ok || j?.ok!==true || j.v!==1) throw err('LINK_ROUTE','中繼服務暫時無法使用');
+      return j;
+    } catch(e) {
+      guard();
+      if (typeof e.code==='string') throw e;
+      throw err('LINK_ROUTE','中繼服務暫時無法使用');
+    } finally {
+      signal?.removeEventListener('abort',abort);
+      clearTimeout(timer);
+      stop();
+    }
+  }
+
   // ---------- 我的名片 ----------
   var ME = null, readyP = null, readyAt = 0;
   function protectedMode() {
@@ -198,7 +248,7 @@
     if (!bound && owner) bind(owner);
     const revision = generation;
     const current = () => !stopped && revision === generation && !!owner && owner === bound && owner === account();
-    const call = topic => { if (current()) cb(topic); };
+    const call = (topic, stage) => { if (current()) cb(topic, false, stage); };
     const stop = track(() => {
       stopped = true;
       window.removeEventListener('pagehide',stop);
@@ -212,7 +262,7 @@
       off = fn;
       if (!fn) call('fallback');
     }).catch(() => call('fallback'));
-    function sync() { call('sync'); }
+    function sync() { if (current()) cb('sync', true); }
     window.addEventListener('online',sync);
     window.addEventListener('pagehide',stop);
     return stop;
@@ -242,17 +292,34 @@
   function watchRoom(room, opt) {
     opt = opt || {};
     var after = opt.after || 0, rev = opt.rev || 0, seen = -1, delivered = -1, cleared = opt.cleared||0, stopped = false, timer = 0, busy = false, last = Date.now(), fails = 0;
-    let again = false, live = false;
-    const off = listen(topic => {
-      if (topic === 'fallback') { live = false; return; }
-      live = true;
+    let again = false, live = false, joinChecks = 0, due = Infinity;
+    const off = listen((topic, networkOnly, stage) => {
+      if (topic === 'fallback') {
+        if (!live && !joinChecks) return;
+        joinChecks = 0;
+        live = false;   // 接手已排到 16 秒後的保底檢查，立即回到輪詢。
+      } else if (networkOnly || stage === 'joining') {
+        // 連上網路或加入頻道時，資料庫通知可能尚未啟用。
+        live = false;
+        joinChecks = stage === 'joining' ? 2 : 0;
+      } else {
+        live = true;
+        joinChecks = 0;
+      }
       if (topic === 'typing') { if (!hidden()) opt.onTyping?.(); return; }
-      if (topic === 'activity') return;
-      if (busy) again = true; else plan(55);
+      if (topic === 'activity' || topic === 'play' || topic === 'studio' || topic === 'table' || topic === 'table_voice' || topic === 'air' || topic === 'air_voice') return;
+      if (busy) again = true; else plan(40,true);
     });
-    function plan(ms) { clearTimeout(timer); if (!stopped) timer = setTimeout(tick, ms); }
+    function plan(ms, earlier) {
+      const at = Date.now() + ms;
+      if (stopped || (earlier && due <= at)) return;
+      clearTimeout(timer);
+      due = at;
+      timer = setTimeout(tick, ms);
+    }
     function next() { return fails ? Math.min(30000, FAST * Math.pow(2, fails)) : (Date.now() - last > IDLE_MS ? SLOW : FAST); }
     function tick() {
+      due = Infinity;
       if (stopped) return;
       if (hidden() || busy) { plan(FAST); return; }
       busy = true;
@@ -270,7 +337,11 @@
           }
           acknowledge(L.filter(m=>m.sender!==ME?.id && !m.recalled && m.kind!=='system').map(m=>m.id));
         } catch (x) { try { console.warn('[link] 處理新訊息時出錯', x && x.message); } catch (y) { /* 略過 */ } }
-        plan(r.more || again ? 60 : live ? 16000 : next());
+        // 前兩次短檢查分別接住新話與快速回覆。舊服務若沒有就緒通知，
+        // 維持正常輪詢直到收到真正的更新，避免長時間密集查詢。
+        if (r.more || again) plan(40);
+        else if (joinChecks) { plan(joinChecks === 2 ? 300 : 520); joinChecks--; }
+        else plan(live ? 16000 : next());
         again = false;
       }, function (e) {
         busy = false;
@@ -293,7 +364,7 @@
     return {
       stop,
       poke: function () { last = Date.now(); },                       // 使用者有動作：回到 3 秒一次
-      now: function () { last = Date.now(); if (!busy) { clearTimeout(timer); tick(); } },   // 馬上問一次（剛送出訊息之後）
+      now: function () { last = Date.now(); if (busy) again = true; else { clearTimeout(timer); tick(); } },   // 馬上問一次（剛送出訊息之後）
       bump: function (id) { if (id > after) after = id; },            // 自己送出的那一則不用再拿
       after: function () { return after; }
     };
@@ -302,7 +373,7 @@
   function watchList(cb, onError) {
     var stopped = false, timer = 0, busy = false, again = false;
     const off = listen(topic => {
-      if (['fallback','activity','typing'].includes(topic)) return;
+      if (['fallback','activity','typing','play','studio','table','table_voice','air','air_voice'].includes(topic)) return;
       if (busy) { again=true; return; }
       clearTimeout(timer); timer=setTimeout(tick,100);
     });
@@ -376,7 +447,7 @@
     },
     ready: ready,
     me: function () { return bound === account() ? ME : null; },
-    session: session, protectedMode, protect,
+    session: session, protectedMode, protect, voiceRoute,
     rpc: rpc,
     okImg: okImg, compress: compress, avatarFrom: avatarFrom, stickerFrom: stickerFrom, clientId: cid,
     hidden, listen, watchRoom: watchRoom, watchList: watchList, badge: badge,
@@ -408,6 +479,10 @@
     guestSet: A('guest_set', function (id, name, avatar, key) { return { p_room: id, p_name: name, p_avatar: avatar || null, p_key: key || '' }; }),
     guestRemove: A('guest_remove', function (id, owner) { return { p_room: id, p_owner: owner || null }; }),
     // 訊息
+    sendChecked: A('send_checked', function (id, key, body, epoch, origin, trigger, seen, clientId, stamp) {
+      return { p_room: id, p_key: key, p_body: body, p_epoch: epoch, p_origin: origin,
+        p_trigger: trigger, p_seen: seen, p_client_id: clientId, p_stamp: stamp };
+    }),
     sendTurn: A('send_turn', function (id, key, body, epoch, origin, trigger, seen, clientId) {
       return { p_room: id, p_key: key, p_body: body, p_epoch: epoch, p_origin: origin,
         p_trigger: trigger, p_seen: seen, p_client_id: clientId };

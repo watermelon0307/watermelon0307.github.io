@@ -12,8 +12,18 @@ import { bind, tools, validate, identity } from './registry.mjs'
 const M = window.WMCP
 const topWindow = window.top
 const owner = account()
+const identityAtOpen = window.YWIdn?.scope
+export function currentOwner() {
+  try {
+    return (
+      owner === account() && window.YWIdn?.scope === identityAtOpen && window.YWIdn?.isCurrent?.() !== false
+    )
+  } catch {
+    return false
+  }
+}
 export async function api(path, signal, body) {
-  check(owner === account(), '帳號已切換')
+  check(currentOwner(), '帳號已切換')
   const r = await topWindow.fetch('/api/' + path, {
     signal,
     cache: 'no-store',
@@ -22,9 +32,28 @@ export async function api(path, signal, body) {
       : {}),
   })
   const data = await r.json().catch(() => null)
+  check(currentOwner(), '帳號已切換')
   if (!r.ok || !data)
     throw Object.assign(Error(data?.error || '請在 WARMTH OS 登入並開啟這個功能'), { receipt: data?.receipt })
   return data
+}
+function archiveGate() {
+  check(currentOwner() && topWindow.WarmthOS, '請在 WARMTH OS 的原帳號使用戰役助理')
+  check(!M.stopped() && M.gate('read').ok, '請先在萬物互聯允許本機唯讀存取')
+}
+export async function archiveAPI(path, signal, body) {
+  check(/^core\/table-archives(?:\?|$)/.test(path), '無法讀取其他資料')
+  archiveGate()
+  const result = await api(path, signal, body)
+  archiveGate()
+  return result
+}
+export async function previewBrief(config, keyword, signal = AbortSignal.timeout(10000)) {
+  archiveGate()
+  const { readBrief } = await import('./table-brief.mjs')
+  const report = await readBrief(config, keyword, archiveAPI, signal)
+  archiveGate()
+  return report
 }
 function source(c) {
   const s = M.server(c.server)
@@ -34,7 +63,7 @@ function source(c) {
 }
 function policy(n, g, c) {
   if (!external.has(n.type)) return
-  check(owner === account(), '帳號已切換')
+  check(currentOwner(), '帳號已切換')
   check(!M.stopped(), '裝置 MCP 已停用')
   const cfg = c || n.config
   if (personal.has(n.type)) {
@@ -42,6 +71,11 @@ function policy(n, g, c) {
     if (g.character) check(M.chatOn(g.character), '所選角色未啟用工具')
     if (c) check(JSON.stringify(c) === JSON.stringify(n.config), '個人資料選項不能動態改變')
     return { confirm: scopePolicy(n.type, cfg, g) }
+  }
+  if (n.type === 'table') {
+    archiveGate()
+    check(JSON.stringify(cfg) === JSON.stringify(n.config), '不能動態切換戰役來源')
+    return { confirm: '使用選取的公開段落，在本機整理並把結果寫入工作流紀錄。不會傳給模型或對外發送。' }
   }
   if (n.type === 'game') {
     check(cfg.save === n.config.save, '不允許動態選擇存檔')
@@ -228,6 +262,9 @@ async function execute(n, c, env, g, signal, approved) {
       check(r.ok && text.includes('BEGIN:VCALENDAR'), '日曆無法讀取')
       return text
     }
+    case 'table':
+      check(approved === true, '戰役助理需要逐次確認')
+      return previewBrief(c, env.trigger.message, signal)
     case 'game':
       return gameSelection(g, c.save)
     case 'device':
@@ -269,7 +306,6 @@ async function execute(n, c, env, g, signal, approved) {
   }
 }
 export const db = await browserStore()
-export const currentOwner = () => owner === account()
 let timer
 function wake() {
   clearTimeout(timer)
@@ -302,12 +338,13 @@ const lock = (key, run) =>
     lease ? run() : null,
   )
 function notify(kind, name) {
-  if (owner !== account()) return
+  if (!currentOwner()) return
   if (topWindow.WarmthOS?.toast) topWindow.WarmthOS.toast(kind + ' · ' + name)
   else window.dispatchEvent(new CustomEvent('warmth:flow-notice', { detail: kind + ' · ' + name }))
 }
 export const runtime = new Runtime(db, {
   nativeEvents: true,
+  localArchives: true,
   policy,
   invoke,
   wake,
@@ -330,10 +367,10 @@ channel?.addEventListener('message', (e) => {
   if (e.data?.cancel) runtime.controllers.get(e.data.cancel)?.abort()
 })
 window.addEventListener('storage', () => {
-  if (owner !== account() || M.stopped()) for (const task of runtime.controllers.values()) task.abort()
+  if (!currentOwner() || M.stopped()) for (const task of runtime.controllers.values()) task.abort()
 })
 async function tick() {
-  if (owner !== account() || !navigator.locks) return
+  if (!currentOwner() || !navigator.locks) return
   try {
     await navigator.locks.request(identityScope + ':runner', { ifAvailable: true }, (lock) =>
       lock ? runtime.tick({ background: true }) : null,
@@ -368,6 +405,7 @@ export const local = {
   save: (...args) => runtime.save(...args),
   publish: (...args) => runtime.publish(...args),
   start: (...args) => runtime.start(...args),
+  review: (...args) => runtime.review(...args),
   control: (...args) => runtime.control(...args),
   schedule: (...args) => notifySchedules(runtime.schedule(...args)),
   stop: (on) => runtime.stop(on),

@@ -1,5 +1,5 @@
-// Deliberately run the later guest's clock faster than the first one's.
-// These cases do not depend on the random speed chosen for a real reply.
+// Hold the other guest's turn until just before its reservation expires.
+// Use an explicit paced draft when testing updates during composition.
 import assert from 'node:assert/strict';
 import {guest,response,deferred} from './guest-fixture.mjs';
 const rows={};
@@ -29,7 +29,7 @@ for(const key of ['second','alone','called','quoted','cancel','recall','replace'
   if(key==='revoke'){x.enabled=false;x.watch.onRev(2);}
   if(key==='cutoff')x.watch.onClear(11);
   if(key==='otherDevice')send({...peer,meta:{key:'mine'},sender:'member-A'});
-  await x.advance(7800);  // the first role is still composing
+  await x.advance(2299);  // the first role is still composing
   const before=x.notes.length;
   if(key==='second'||key==='duplicate'){
     send(peer);
@@ -42,12 +42,13 @@ for(const key of ['second','alone','called','quoted','cancel','recall','replace'
 // within one typing interval or if four turns have already elapsed.
 for(const key of ['changedAgain','fourth','sameRole','duringCheck','whileRetry','backlogOutOfOrder']){
   const x=await group(),hold=deferred();
+  if(!['duringCheck','whileRetry'].includes(key))x.config({every:true,groupRole:{wpm:60}});
   if(key==='whileRetry')x.send=async(room,kind,body)=>{
     if(x.sent.length===1)throw Object.assign(Error('slow'),{code:'LINK_RATE'});
     return {id:19,kind,body,sender:'member-A',meta:{key:'mine'}};
   };
   if(key==='duringCheck')x.refresh=()=>hold.promise;
-  x.message();await x.advance(700);
+  x.message();await x.advance(200);
   if(key==='duringCheck'){
     await x.advance(2000);
     x.watch.onMessages([peer]);

@@ -1,0 +1,235 @@
+import {uuid} from '../shared/uuid.mjs';
+import {WakeQueue,serverAnchor,serverTime} from '../shared/live.mjs';
+
+export const fault=code=>Object.assign(new Error(code),{code});
+const denied=e=>['LINK_AIR_ACCESS','LINK_AUTH','LINK_NO_PROFILE','AUTH'].includes(e?.code);
+const controls=new Set(['open','cancel','end','note','cast','play','stop','pin','unpin','grant','remove','mute','allow']);
+
+// A pulse is a reason to re-read, never program data. The server's cursor
+// describes a particular viewer's projection, including blocks and rejoins.
+export class AirSession {
+  constructor(L,current,notify) {
+    this.busy=false;
+    this.L=L;
+    this.queue=new WakeQueue(()=>this.refresh().catch(()=>{}),()=>this.enabled&&this.alive);
+    this.user=L.session()?.id;
+    this.current=current;
+    this.notify=notify;
+    this.alive=true;
+    this.enabled=false;
+    this.epoch=0;
+    this.pending=null;
+    this.target=null;
+    this.me=null;
+    this.retry=0;
+    this.reset();
+  }
+  reset() {
+    ++this.epoch;
+    this.show=null;
+    this.lobby=null;
+    this.reading=null;
+    this.again=false;
+    this.error=null;
+    this.earlier=null;
+    this.more=false;
+    this.queue.clear();
+  }
+  check(epoch=this.epoch) {
+    if (!this.alive || !this.current() || this.user!==this.L.session()?.id) {
+      this.close();
+      throw fault('AUTH');
+    }
+    if (!this.enabled || epoch!==this.epoch) throw fault('RETIRED');
+  }
+  close() {
+    if (!this.alive) return;
+    this.pause();
+    this.alive=false;
+    this.me=this.pending=this.target=null;
+    this.notify('closed');
+  }
+  pause(){
+    if (!this.enabled) return;
+    this.enabled=false;
+    this.off?.();
+    this.off=null;
+    this.reset();
+    this.notify('paused');
+  }
+  resume(){
+    if (!this.alive || this.enabled) return;
+    this.enabled=true;
+    this.notify('loading');
+    if (this.me) this.watch();
+    this.plan(0);
+  }
+  watch(){
+    if (this.off) return;
+    this.off=this.L.listen(topic=>{
+      if (!this.enabled) return;
+      if (topic==='fallback') this.poll=true;
+      if (topic==='sync') this.poll=false;
+      if (topic==='air_voice') return this.notify('voice');
+      if (['air','sync','fallback','list','block','blocked','privacy','friends','room'].includes(topic)) this.plan(120);
+    });
+  }
+  get timer(){return this.queue.handle;}
+  plan(delay) {
+    if (!this.enabled) return;
+    if (this.reading) {this.again=true;return;}
+    this.queue.plan(delay);
+  }
+  async call(name,args={}) {
+    const epoch=this.epoch;
+    this.check();
+    try {
+      const data=await this.L.rpc('air_'+name,args);
+      this.check(epoch);
+      if (!data || typeof data!=='object') throw fault('NET');
+      return data;
+    } catch (error) {
+      this.check(epoch);
+      if (error.code==='AUTH'||error.code==='LINK_AUTH') this.close();
+      throw error;
+    }
+  }
+  async open(id=null,room=null,before=null) {
+    this.check();
+    if (this.pending || this.busy) throw fault('PENDING');
+    this.reset();
+    this.target=id;
+    this.room=room;
+    this.before=before;
+    this.notify('loading');
+    return this.refresh();
+  }
+  // Approximate the server clock using half the round trip. Hold a monotonic
+  // anchor so changing the device clock cannot replay earlier parts of a score.
+  time() {
+    return serverTime(this.anchor);
+  }
+  async refresh() {
+    this.check();
+    if (this.reading) { this.again=true;return this.reading; }
+    this.queue.clear();
+    const epoch=this.epoch;
+    this.reading=Promise.resolve().then(async()=>{
+      this.check(epoch);
+      if (!this.me) {
+        const gate=await this.L.ready(true);
+        this.check(epoch);
+        if (gate?.state!=='ok'||!gate.me?.id) throw fault(({signedOut:'LOGIN',notDeployed:'MISSING'})[gate?.state]||'NET');
+        this.me={id:gate.me.id,name:gate.me.nickname};
+        this.watch();
+      }
+      const at=performance.now();
+      const result=this.target?await this.call('state',{p_show:this.target,p_known:this.show?.cursor||null}):
+        await this.call('list',{p_room:this.room||null,p_before:this.before||null});
+      this.check(epoch);
+      this.anchor=serverAnchor(Date.parse(result.now),at);
+      if (!this.anchor) throw fault('NET');
+      this.retry=0;
+      const prior=this.error;
+      this.error=null;
+      if (!this.target) {
+        if (!Array.isArray(result.shows)||!Array.isArray(result.rooms)) throw fault('NET');
+        this.lobby=result;
+      } else {
+        if (result.id!==this.target) throw fault('NET');
+        if (result.same) {
+          if (!this.show || result.cursor!==this.show.cursor) throw fault('NET');
+          this.notify(prior?'fresh':'heartbeat');
+          return;
+        }
+        if (!Array.isArray(result.feed)||result.me!==this.me.id||!result.cursor) throw fault('NET');
+        // Never merge two differently filtered pages. On an edit, erasure,
+        // departure or revocation, drop previous history before rendering.
+        this.earlier=null;
+        this.more=result.more;
+        this.show=result;
+      }
+      this.notify('fresh');
+    }).catch(e=>{
+      if (this.enabled&&epoch===this.epoch) {
+        this.error=e;
+        ++this.retry;
+        if (denied(e)||this.target) this.show=this.earlier=null;
+        this.lobby=null;
+        if (denied(e)) this.pending=null;
+        this.notify('fault',e);
+      }
+      throw e;
+    }).finally(()=>{
+      if (epoch!==this.epoch) return;
+      this.reading=null;
+      const again=this.again;
+      this.again=false;
+      if (denied(this.error) || ['MISSING','LOGIN'].includes(this.error?.code)) return;
+      this.plan(this.retry?Math.min(30000,2000*2**Math.min(4,this.retry-1)):again?120:this.poll?3200:19000);
+    });
+    return this.reading;
+  }
+  async older(){
+    const old=this.show;
+    if (!old || !this.more) return;
+    const first=(this.earlier||old.feed)[0];
+    if (!first) return;
+    const r=await this.call('state',{p_show:old.id,p_before:first.seq});
+    if (r.cursor!==old.cursor||this.show!==old) {this.plan(0);throw fault('LINK_AIR_STALE');}
+    this.earlier=r.feed.concat(this.earlier||[]);
+    this.more=r.more;
+    this.notify('earlier');
+  }
+  async change(act,body={},source=this.show){
+    if (!source||source.id!==this.show?.id||source.scope!==this.show.scope) throw fault('LINK_AIR_STALE');
+    return this.send('action',{p_show:source.id,p_act:act,p_body:body,p_edition:controls.has(act)?source.edition:null});
+  }
+  send(name,args){
+    this.check();
+    if (this.pending || this.busy) throw fault('PENDING');
+    this.pending={name,args:structuredClone({...args,p_nonce:uuid()})};
+    return this.retrySend();
+  }
+  forget(){
+    this.check();
+    if (this.busy) throw fault('PENDING');
+    this.pending=null;
+    this.notify('receipt');
+    this.plan(0);
+  }
+  async retrySend(){
+    this.check();
+    if (!this.pending || this.busy) throw fault('PENDING');
+    const pending=this.pending;
+    const {name,args}=pending;
+    this.busy=true;
+    let receipt;
+    try {
+      const ack=await this.call(name,args);
+      if (!ack.id || !Number.isSafeInteger(ack.rev) || (args.p_show&&args.p_show!==ack.id)) throw fault('NET');
+      receipt=ack;
+      this.pending=null;
+    } catch (e) {
+      // A suspended frame may not know whether an acknowledgement was lost.
+      // Never replay automatically or allocate a new ID on a manual retry.
+      if (!this.alive) throw e;
+      if (e.code?.startsWith('LINK_') || ['AUTH','MISSING'].includes(e.code)) this.pending=null;
+      if (denied(e)) {this.show=this.earlier=null;this.error=e;this.notify('fault',e);}
+      this.plan(0);
+      throw e;
+    } finally {
+      this.busy=false;
+      if (this.enabled) this.notify('receipt',receipt&&pending);
+    }
+    this.check();
+    if (name==='create') await this.open(receipt.id).catch(()=>{});
+    else {
+      // Do not treat a failed projection read as a failed write.
+      const prior=this.reading;
+      if (prior) await prior.catch(()=>{});
+      if (this.enabled&&this.target===args.p_show) await this.refresh().catch(()=>{});
+    }
+    return receipt;
+  }
+}

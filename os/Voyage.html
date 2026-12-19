@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <script src="../yw-idn.js" data-account-root></script>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f1f6f4">
+  <title>旅途手帳 · WARMTH WORLD</title>
+  <link rel="stylesheet" href="bridge.css">
+  <script src="bridge.js" data-page="Voyage" data-fit="flex"></script>
+  <script src="i18n.js"></script>
+  <link rel="stylesheet" href="voyage/voyage.css">
+</head>
+<body>
+  <div id="voyage" data-wos-root>
+    <header id="sky"></header>
+    <div id="loading" role="status" hidden></div>
+    <div id="paper"><main id="main" tabindex="-1"><p role="status">WARMTH WORLD …</p></main></div>
+    <nav id="tabs" hidden></nav>
+    <div id="toast" role="alert" hidden></div>
+    <dialog id="dialog" aria-labelledby="heading"></dialog>
+  </div>
+  <script type="module" src="voyage/app.mjs"></script>
+</body>
+</html>

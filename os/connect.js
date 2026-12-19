@@ -640,6 +640,7 @@
     developer:{n:'開發者控制台',ic:'log',d:'服務診斷、格式與受影響工作流'},
     memory:{n:'記憶橋接',ic:'key',d:'依角色、來源、日期檢索記憶與世界書'},
     skills:{n:'技能工作室',ic:'grid',d:'從發布版本封裝技能，匯入或匯出'},
+    agent:{n:'WARMTH Agent',ic:'shield',d:'任務中心、核准、用量與執行紀錄'},
     runs:{n:'執行中心',ic:'log',d:'執行紀錄、操作確認與節點追蹤'},
     schedules:{n:'工作流排程',ic:'flow',d:'定時、週期和指定時間任務'},
     sandbox:{n:'隔離試跑',ic:'shield',d:'只執行本地資料轉換，禁止外部操作'},
@@ -653,13 +654,14 @@
   var GROUPS = [
     ['接上什麼', ['mobile', 'hub', 'food', 'qq', 'market', 'mcp','explorer','resources','devices','linkDevices']],
     ['TA 能做到哪裡', ['perm', 'roles','memory']],
-    ['自動化與紀錄', ['studio','skills','schedules','runs','sandbox','developer','flows', 'task', 'cards']]
+    ['自動化與紀錄', ['studio','agent','skills','schedules','runs','sandbox','developer','flows', 'task', 'cards']]
   ];
   // 舊網址（MCP 控制中心的分頁名、萬物互聯以前的頁名）→ 現在的分頁
   var ALIAS = { cloud:'mobile', overview: '', home: '', services: 'hub', service: 'hub', eats: 'food', takeout: 'food', delivery: 'food', marketplace: 'market', dev: 'mcp', servers: 'mcp', server: 'mcp', perms: 'perm', permissions: 'perm', role: 'roles', automation: 'flows', logs: 'task', log: 'task', tasks: 'task', card: 'cards' };
   function destination(p){
     if(p==='devices')return 'Device.html';
     if(p==='linkDevices')return 'Flow.html#devices';
+    if(p==='agent')return 'Flow.html#tasks';
     if(p==='studio')return 'Flow.html';
     return ['developer','skills','memory','resources','sandbox','runs','schedules'].includes(p)?'Flow.html#'+p:'';
   }

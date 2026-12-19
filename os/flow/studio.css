@@ -718,9 +718,11 @@ dialog::backdrop {
   #studio {
     grid-template-columns: 190px minmax(0, 1fr) 245px;
   }
-  .brand small,
-  #saved {
+  .brand small {
     display: none;
+  }
+  #saved {
+    font-size: 11px;
   }
   header {
     gap: 7px;
@@ -734,6 +736,9 @@ dialog::backdrop {
   }
 }
 @media (max-width: 940px) {
+  .brand {
+    display: none;
+  }
   #studio {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'head' 'canvas' 'debug';
@@ -784,9 +789,6 @@ dialog::backdrop {
   header {
     flex-wrap: wrap;
     gap: 5px 9px;
-  }
-  .brand {
-    display: none;
   }
   #back {
     padding: 0;
@@ -1000,3 +1002,107 @@ button.favorite[aria-pressed='true'] {
   margin: 8px 0;
   overflow-wrap: anywhere;
 }
+
+/* The task list stays in place until the user refreshes it. */
+#modal:has(#taskScreen, .taskReceipt) {
+  background: linear-gradient(160deg,#f7fbff 0%,#fff 52%,#f6f8ff 100%);
+  width:min(680px,94vw);
+}
+.taskHero, .taskBar, .taskTitle {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:7px;
+}
+.taskTitle, .taskHero {
+  justify-content:space-between;
+}
+.taskHero {
+  margin:14px 0;
+  background: radial-gradient(ellipse at 81% 40%,#e7f9ff 8%,transparent 56%),
+    linear-gradient(125deg,#d9eaff,#e4e7fd);
+  border-radius:18px;
+  padding:15px;
+  color:#204268;
+}
+.taskHero small { color:#2356b0; letter-spacing:1.9px; font-weight:700 }
+.taskHero h3 { font-size:20px; margin:4px 0 }
+#dialogbody .taskHero p { margin:0 }
+.taskHero button { background:#ffffffc9 }
+#taskFind { margin:15px 0 10px; width:100% }
+#taskFilters { gap:5px }
+#taskFilters button[aria-pressed="true"] { background:#225bbc; color:#fff }
+#taskCount, .taskRow small, .taskReceipt p, .taskReceipt small { color:#456483 }
+#taskChanged, #reviewUntil, .taskNone {
+  background:var(--soft);
+  padding:10px 14px;
+  border-radius:12px;
+}
+.taskRow, .taskReceipt dl>div {
+  border:1px solid var(--line);
+  border-radius:17px;
+  background:white;
+  box-shadow:var(--shadow);
+  padding:15px;
+  margin-block:10px;
+}
+.taskRow[data-kind="review"] { border-color:#e6bb73; background:#fffdf7 }
+.taskRow[data-kind="review"] .badge { color:#8b4a06; background:#ffeece }
+.taskRow[data-kind="issue"] .badge { color:#a13542; background:#fdecef }
+.taskRow .taskBar { margin-top:10px }
+.taskRow h3,.taskReceipt h3 { overflow-wrap:anywhere; margin:4px 0; font-size:15px }
+.taskReceipt h3 { margin-top:17px }
+.taskTitle h3 { flex:1; min-width:110px }
+.taskReceipt dl { margin:15px 0; display:grid; grid-template-columns:1fr 1fr; gap:8px }
+.taskReceipt dl>div { margin:0; padding:12px; overflow-wrap:anywhere }
+.taskReceipt dd { margin:2px 0 0; font-weight:700; font-size:15px }
+.taskReceipt ol { padding:0; list-style:none }
+.taskReceipt li { padding:9px 0; border-bottom:1px solid var(--line) }
+.taskReceipt li small { display:block }
+.taskReceipt .danger { color:#ab2539 }
+#modal button:focus-visible { outline:3px solid #377ad1; outline-offset:1px }
+@media(max-width:600px) {
+  #modal:has([data-task-screen]) { padding:14px; max-width:96vw }
+  #modal:has([data-task-screen]) button { min-height:42px; padding:8px 10px; max-width:100%; white-space:normal }
+  .taskBar,.taskTitle { gap:5px }
+  .taskRow { padding:11px }
+  #taskScreen input { font-size:16px }
+  .taskReceipt dd { font-size:14px }
+}
+
+#briefFields { padding:0; border:0; min-width:0; margin:0 }
+#brief[aria-busy=true] #briefFields { opacity:.62 }
+#brief[aria-busy=true]::before { content:'讀取中…'; color:#2855a3 }
+#briefNote { padding:12px; color:#a62e45; border:1px solid #f8c4cf; border-radius:12px; background:#fff6f7 }
+#briefFiles { margin:14px 0 }
+#briefFiles details { border-radius:14px; background:#f6faff; padding:10px }
+#briefFiles .taskTitle { padding:7px; border-bottom:1px solid var(--line) }
+#briefFiles .taskTitle.highlight { background:#d7ebff; border-radius:10px }
+#briefFiles .taskTitle span { flex:1; min-width:100px; overflow-wrap:anywhere }
+.briefSearch,.briefSelect { display:flex; flex-wrap:wrap; align-items:center; gap:9px; margin:10px 0 }
+.briefSearch input,.briefSelect label { flex:1; min-width:112px; max-width:100%; width:100% }
+.briefDoc { padding:13px; border-radius:16px; border:1px solid var(--line); margin:9px 0; background:var(--panel) }
+#brief .briefPart { display:flex; align-items:flex-start; gap:9px; padding:10px 0; color:var(--ink); min-height:44px; margin:0; border-top:1px solid var(--line); font-weight:400 }
+#brief .briefPart span { flex:1; min-width:0; overflow-wrap:anywhere; white-space:pre-wrap }
+#brief input[type=checkbox] { width:20px; height:20px; accent-color:var(--blue); flex:none; margin:0 }
+#briefCheck { padding:9px 0; color:#2957a3 }
+#modal .briefText { max-height:36dvh; white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto; font:inherit; line-height:1.75; color:var(--ink); padding:14px; background:#f3f8fe; border-radius:12px; unicode-bidi:plaintext }
+#briefOutput .taskBar { margin-top:16px }
+
+#team .teamRole { margin:14px 0; border:1px solid #d3e4f7; background:#f8fbff; padding:10px 14px; border-radius:16px; min-width:0 }
+#team .teamRole[hidden] { display:none }
+#team .teamRole legend { font-weight:700; color:#2356a6; padding:0 6px }
+#team .teamRole label { margin:0 0 5px }
+#team .teamRole :is(input,select,textarea) { min-width:0; width:100% }
+#team .teamPermit { display:flex; align-items:center; gap:10px; margin:14px 0 }
+#team .teamPermit input { flex:none; width:20px; height:20px; accent-color:var(--blue) }
+#teamEstimate { color:#214b8d }
+
+[data-flow-cloud] { overflow-wrap:anywhere }
+[data-flow-cloud] .cloudTask { margin:12px 0 }
+.cloudTask .heading { flex-wrap:wrap }
+.cloudTask .heading b { min-width:0; flex:1 1 12em }
+.cloudTask .actions button { min-height:42px }
+.cloudTrace { list-style:none; padding:0; margin:16px 0 }
+.cloudTrace li { border-inline-start:3px solid var(--accent, #357967); padding:6px 14px; margin-bottom:15px }
+.cloudTrace small { display:block; margin:3px 0; line-height:1.5 }

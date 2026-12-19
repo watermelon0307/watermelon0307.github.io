@@ -8,6 +8,13 @@ import { ActivationService, restoreSystemSkin } from './runtime-bridge.mjs';
 import { CommandHistory, createSnapshot, diffDocuments } from './history.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+function boardButton(){
+  const labels={'zh-Hant':'動態桌布工坊','zh-Hans':'动态壁纸工坊',en:'Wallpaper studio',ja:'壁紙スタジオ',ko:'배경화면 공방'};
+  let lang;
+  try {lang=globalThis.WarmthI18n?.lang()||localStorage.getItem('warmth.lang');} catch {}
+  return '<button type="button" class="ts-tool ts-lab-entry" data-action="artboards" aria-haspopup="dialog">'+
+    (Object.hasOwn(labels,lang)?labels[lang]:labels['zh-Hant'])+'</button>';
+}
 const icons = {
   undo: '<path d="M9 7 4 12l5 5M5 12h8a5 5 0 0 1 5 5"/>', redo: '<path d="m15 7 5 5-5 5m4-5h-8a5 5 0 0 0-5 5"/>',
   save: '<path d="M5 3h12l3 3v15H4V3h1Zm3 0v6h8V3M8 21v-7h8v7"/>',
@@ -238,6 +245,13 @@ class ThemeStudio {
       this.renderedFixture = this.fixture;
     }
   }
+  moveHistory(direction) {
+    if (!(direction==='undo'?this.history.canUndo:direction==='redo'&&this.history.canRedo)) return;
+    this.draft = this.history[direction]();
+    this.transientDraft = null;
+    this.autosaver.schedule(this.draft);
+    this.refreshPreview(); this.renderInspector(); this.renderBottom();
+  }
   commit(next, label) {
     try { const document = this.history.execute(label, next, { affectedIds: [this.draft.id] }); this.draft = document; this.transientDraft = null; this.autosaver.schedule(document); this.refreshPreview(); this.renderInspector(); this.renderBottom(); this.renderLibrary(); return true; }
     catch (error) { this.toast(error.message, true); return false; }
@@ -245,6 +259,7 @@ class ThemeStudio {
   setSaveStatus(status, detail) {
     const labels = { unsaved: 'UNSAVED', saving: 'SAVING…', saved: 'SAVED / LOCAL', error: 'SAVE ERROR', conflict: 'CONFLICT' }, text = labels[status] || status.toUpperCase();
     const draft = this.root?.querySelector('[data-draft-status]'), save = this.root?.querySelector('[data-save-state]'); if (draft) draft.textContent = text; if (save) { save.textContent = text; save.className = status === 'error' || status === 'conflict' ? 'error' : status === 'saved' ? 'live' : ''; }
+    this.artEditor?.status();
     if (status === 'error') this.renderLibrary();
     if (status === 'error') this.toast(`保存失敗：${detail?.message || '未知錯誤'}；已嘗試保留救援副本。`, true);
   }
@@ -260,7 +275,7 @@ class ThemeStudio {
     const library = this.root?.querySelector('[data-library]'); if (!library) return;
     const officialRows = Object.values(this.official).map(doc => `<button class="ts-template${this.draft?.parent?.id === doc.id && !this.projects.some(p => p.id === this.draft?.id) ? ' active' : ''}" data-official="${doc.id}"><span class="ts-swatch" style="background:${doc.tokens.primitive['color.bg'].value}"><i style="background:${doc.tokens.primitive['color.accent'].value}"></i></span><span><strong>${esc(doc.name)}</strong><code>${doc.id}</code></span><span class="ts-mode">${doc.defaultMode}</span></button>`).join('');
     const drafts = [...this.projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(project => `<button class="ts-template${project.id === this.draft?.id ? ' active' : ''}" data-draft="${esc(project.id)}"><span class="ts-swatch" style="background:#1e1e24"><i style="background:#00aaff"></i></span><span><strong>${esc(project.name)}</strong><code>rev ${project.revision} · ${esc(project.id)}</code></span><span class="ts-mode">draft</span></button>`).join('');
-    library.innerHTML = `<button type="button" class="ts-tool" data-action="system-skin" title="保留草稿，恢復核心介面的系統配色">恢復系統配色</button><div data-rescues></div><div class="ts-section-label">Official templates · ${Object.keys(this.official).length}</div>${officialRows}<div class="ts-section-label">Private drafts · ${drafts.length}</div>${drafts || '<div class="ts-empty">編輯官方模板會建立私人草稿。</div>'}`;
+    library.innerHTML = `${boardButton()}<button type="button" class="ts-tool" data-action="system-skin" title="保留草稿，恢復核心介面的系統配色">恢復系統配色</button><div data-rescues></div><div class="ts-section-label">Official templates · ${Object.keys(this.official).length}</div>${officialRows}<div class="ts-section-label">Private drafts · ${drafts.length}</div>${drafts || '<div class="ts-empty">編輯官方模板會建立私人草稿。</div>'}`;
     const panel = library.querySelector('[data-rescues]');
     try {
       const rows = await this.repository.listRescues();
@@ -300,7 +315,7 @@ class ThemeStudio {
   tokensMarkup() {
     const doc = this.transientDraft || this.draft, resolved = resolveTheme(doc, this.context, { themes: this.official });
     const fields = [['primitive.color.bg', 'Background'], ['primitive.color.surface', 'Surface'], ['primitive.color.accent', 'Accent'], ['primitive.color.text', 'Text'], ['primitive.color.muted', 'Muted']];
-    return `<button class="ts-tool ts-lab-entry" data-action="token-preview" aria-haspopup="dialog">組件展示台</button>
+    return `${boardButton()}<button class="ts-tool ts-lab-entry" data-action="token-preview" aria-haspopup="dialog">組件展示台</button>
       <details open><summary>Primitive color tokens</summary>${fields.map(([path, label]) => { const value = doc.tokens.primitive[path.replace('primitive.', '')].value; return `<div class="ts-control"><div class="ts-control-label"><span>${label}</span><code>${path}</code></div><div class="ts-control-row color"><input type="color" value="${value}" data-token-color="${path}" aria-label="${label}"><input type="text" value="${value}" data-token-hex="${path}" aria-label="${label} HEX"></div></div>`; }).join('')}</details>
     <details open><summary>Spacing & shape</summary>${['radius.sm', 'radius.md', 'radius.lg', 'space.1', 'space.2', 'space.3'].map(key => { const value = doc.tokens.primitive[key].value; return `<div class="ts-control"><div class="ts-control-label"><span>${key}</span><code>px</code></div><input type="number" min="0" max="128" step="1" value="${value}" data-dimension="primitive.${key}"></div>`; }).join('')}</details>
     <details><summary>Resolved aliases</summary><div class="ts-control"><label class="ts-control-label">Source token</label><select data-source-token>${Object.keys(resolved.tokens).filter(path => /button|chatBubble|card|material/.test(path)).map(path => `<option${path === this.selectedPath ? ' selected' : ''}>${path}</option>`).join('')}</select></div><p style="color:var(--ts-muted);font-size:10px">三層 alias 會保留；重新命名與缺值診斷可在 Source map 查看。</p></details>`;
@@ -352,10 +367,21 @@ class ThemeStudio {
     this.root.classList.remove('show-actions');
     this.root.querySelector('[data-action="toggle-actions"]')?.setAttribute('aria-expanded', 'false');
     try {
-      if (action === 'token-preview') openTokenPreview(this);
+      if (action === 'artboards') {
+        if (this.artLoading || this.artEditor) return;
+        this.artLoading = true;
+        button.setAttribute('aria-busy','true'); button.disabled = true;
+        try {
+          const {openEditor} = await import('./art-editor.mjs');
+          await openEditor(this);
+        } finally {
+          button.removeAttribute('aria-busy'); button.disabled = false;
+          this.artLoading = false;
+        }
+      }
+      else if (action === 'token-preview') openTokenPreview(this);
       else if (action === 'close') location.hash = '#/me';
-      else if (action === 'undo' && this.history.canUndo) { this.draft = this.history.undo(); this.transientDraft = null; this.autosaver.schedule(this.draft); this.refreshPreview(); this.renderInspector(); this.renderBottom(); }
-      else if (action === 'redo' && this.history.canRedo) { this.draft = this.history.redo(); this.transientDraft = null; this.autosaver.schedule(this.draft); this.refreshPreview(); this.renderInspector(); this.renderBottom(); }
+      else if (action === 'undo' || action === 'redo') this.moveHistory(action);
       else if (action === 'save') { await this.autosaver.flush(); this.projects = await this.repository.listProjects(); await this.renderLibrary(); this.toast('草稿已保存到本機 IndexedDB'); }
       else if (action === 'compare') { this.compare = !this.compare; this.root.classList.toggle('is-compare', this.compare); this.runtime.scheduler.invalidate('compare-layout'); }
       else if (action === 'export') await this.export();
@@ -483,7 +509,7 @@ class ThemeStudio {
   showModal(content) { this.root.querySelector('[data-modal]').innerHTML = `<div class="ts-modal-backdrop" role="presentation"><section class="ts-modal ts-chrome" role="dialog" aria-modal="true">${content}</section></div>`; this.root.querySelector('.ts-modal button')?.focus(); }
   closeModal() { this.root.querySelector('[data-modal]').innerHTML = ''; this.pendingImport = null; }
   onKey(event) {
-    if (this.switching || this.disposed || this.root.querySelector('.ts-lab[open]')) return;
+    if (this.switching || this.disposed || this.artEditor || this.root.querySelector('.ts-lab[open]')) return;
     if (event.key === 'Escape') { if (this.root.querySelector('.ts-modal-backdrop')) this.closeModal(); else { this.transientDraft = null; this.root.classList.remove('show-library', 'show-inspector', 'show-actions'); this.root.querySelector('[data-action="toggle-actions"]')?.setAttribute('aria-expanded', 'false'); this.refreshPreview(); } return; }
     const editing = /INPUT|TEXTAREA|SELECT/.test(event.target.tagName); if (editing) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); this.root.querySelector(`[data-action="${event.shiftKey ? 'redo' : 'undo'}"]`)?.click(); }
@@ -492,6 +518,7 @@ class ThemeStudio {
   async dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.artEditor?.close();
     this.root?.querySelector('.ts-lab[open]')?.close();
     window.removeEventListener('pagehide', this.flushHidden);
     document.removeEventListener('visibilitychange', this.visibility);

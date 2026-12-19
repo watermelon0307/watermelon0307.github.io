@@ -56,6 +56,9 @@ test('an older tab blocking database upgrade shows a recovery action, then reloa
   await other.route('**/*', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<title>Old tab</title>' }),
   )
+  // The active Studio now reloads itself on an account change. Keep the
+  // editor out of the way while the old tab acquires its version-1 handle.
+  await page.goto('about:blank')
   await other.goto(origin + '/old-tab')
   await other.evaluate(() => localStorage.setItem('yowen_session', JSON.stringify({ id: 'upgrading' })))
   // Both versions must open the same physical, account-scoped database.
@@ -70,7 +73,7 @@ test('an older tab blocking database upgrade shows a recovery action, then reloa
       req.onerror = () => reject(req.error)
     })
   })
-  await page.reload()
+  await page.goto(origin + '/os/Flow.html')
   await page.locator('#startupIssue[open]', { hasText: '其他視窗正在使用舊資料庫' }).waitFor()
   assert.equal(await page.locator('#studio').evaluate((el) => el.inert), true)
   await other.close()
@@ -545,5 +548,224 @@ test('budget panel estimates the draft without dispatching a model or treating m
   await page.fill('#daily', '5600')
   await click('setLimit')
   await page.locator('#debug', { hasText: '0 / 5600' }).waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('Agent inbox across two tabs at mobile width rejects stale review, pause and duplicate clicks, exports a private receipt', async (t) => {
+  const { page, shot, errors } = await studio(t)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.evaluate(async () => {
+    const { local } = await import('./flow/browser.mjs')
+    const { chain } = await import('./flow/graph.mjs')
+    const graph = chain('筆記與摘要 · <img src=x>', 'data', 'approval', 'output')
+    await local.save('editable', graph)
+    await local.publish('editable', 1)
+    await local.start('editable', 1, 'private-note-001', 'runA')
+  })
+  const run = () => page.evaluate(async () => (await import('./flow/browser.mjs')).db.get('runs', 'runA'))
+  const waitForRun = async (expected) => {
+    const end = Date.now() + 7000
+    while (Date.now() < end) {
+      if ((await run())?.status === expected) return
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())))
+    }
+    assert.equal((await run()).status, expected)
+  }
+  await waitForRun('WaitingApproval')
+  await page.goto(origin + '/os/Flow.html#tasks')
+  const visible = (tab, action) => tab.locator('#modal[open] [data-action="' + action + '"]:visible').first()
+  const click = (action) => visible(page, action).click()
+  await page.locator('.taskRow').waitFor()
+  assert.equal(await page.locator('.taskRow img').count(), 0)
+  assert.equal(
+    await page
+      .locator('.taskRow')
+      .innerText()
+      .then((s) => s.includes('private-note-001')),
+    false,
+  )
+  assert(await page.locator('#modal').evaluate((m) => m.scrollWidth <= m.clientWidth + 1))
+  await shot('agent-390')
+  await page.fill('#taskFind', 'missing')
+  assert.equal(await page.locator('.taskRow').count(), 0)
+  await page.fill('#taskFind', '筆記')
+  await page.locator('#taskFilters [data-group=review]').click()
+  await click('pause')
+  await page.locator('#taskFilters [data-group=paused]').click()
+  await click('resume')
+  await waitForRun('WaitingApproval')
+  await click('tasks')
+  await page.locator('#taskFilters [data-group=inbox]').click()
+  await click('review')
+  await page.locator('#reviewUntil').waitFor()
+  assert.match(await page.locator('#dialogbody').innerText(), /private-note-001/)
+  const other = await page.context().newPage()
+  other.setDefaultTimeout(7000)
+  await other.route('**/*', (r) => {
+    const url = new URL(r.request().url()),
+      path = fileURLToPath(new URL('../../..' + url.pathname, import.meta.url))
+    return url.origin === origin && existsSync(path)
+      ? r.fulfill({ path, ...(path.endsWith('mjs') ? { contentType: 'application/javascript' } : {}) })
+      : r.abort()
+  })
+  await other.goto(origin + '/os/Flow.html#tasks')
+  await visible(other, 'review').click()
+  await other.locator('#reviewUntil').waitFor()
+  await page.bringToFront()
+  await click('approve')
+  await page.locator('#notice:not([hidden])', { hasText: '失效' }).waitFor()
+  assert.equal(await visible(page, 'approve').isDisabled(), true)
+  assert.equal((await run()).status, 'WaitingApproval')
+  await click('review')
+  // The previous deadline remains visible until the replacement has arrived.
+  await page.locator('#modal[open] [data-action=approve]:enabled').waitFor()
+  await page.locator('#reviewAgain').waitFor({ state: 'hidden' })
+  assert(!/p[a-f0-9]{32}/.test(await page.locator('#modal').innerHTML()))
+  await visible(page, 'approve').evaluate((el) => {
+    el.click()
+    el.click()
+  })
+  await waitForRun('Completed')
+  await other.bringToFront()
+  await visible(other, 'approve').click()
+  await other.locator('#notice:not([hidden])').waitFor()
+  await other.keyboard.press('Escape')
+  await other.waitForFunction(
+    () => !document.querySelector('#dialogbody').textContent.includes('private-note-001'),
+  )
+  await other.close()
+  await page.bringToFront()
+  assert.equal((await run()).history.filter((h) => h.action === 'approve').length, 1)
+  await click('tasks')
+  await click('taskReceipt')
+  assert.match(await page.locator('.taskReceipt').innerText(), /核准/)
+  await shot('agent-receipt-390')
+  const [file] = await Promise.all([page.waitForEvent('download'), click('exportReceipt')])
+  const { readFile } = await import('node:fs/promises')
+  const json = await readFile(await file.path(), 'utf-8')
+  assert.doesNotMatch(json, /private-note-001|img src|runA/)
+  const report = JSON.parse(json)
+  assert.equal(report.approved, 1)
+  assert.equal(report.status, 'Completed')
+  assert.deepEqual(
+    report.history.map((h) => h.action),
+    ['pause', 'resume', 'approve'],
+  )
+  await click('trace')
+  await page.locator('#debug details').first().waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('Agent team builder keeps instructions, validates limits and stores only an unpublished zero-budget graph', async (t) => {
+  const { page, click, shot, errors } = await studio(t)
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto(origin + '/os/Flow.html#tasks')
+  await page.locator('#modal [data-action=team]').click()
+  const form = page.locator('#team')
+  await form.waitFor()
+  await page.fill('#teamName', '共同讀書計畫')
+  assert.equal(await form.locator('fieldset:visible').count(), 3)
+  await page.selectOption('#teamSize', '4')
+  assert.equal(await form.locator('fieldset:visible').count(), 5)
+  await page.fill('#team1Mission', '協助找出推論中缺少的證據')
+  await page.fill('#teamCost', '124')
+  await page.fill('#teamTokens', '900')
+  assert.match(await form.locator('#teamEstimate').innerText(), /4,500.*620.*預算 0/)
+  await page.check('#teamReserve')
+  assert.match(await form.locator('#teamEstimate').innerText(), /預算 620/)
+  await page.uncheck('#teamReserve')
+  await page.fill('#team1Label', '規劃')
+  await form.locator('button[type=submit]').click()
+  await page.locator('#notice', { hasText: '不同' }).waitFor()
+  await page.fill('#team1Label', '查核')
+  assert(await page.locator('#modal').evaluate((m) => m.scrollWidth <= m.clientWidth + 1))
+  await shot('team-375')
+  await form.locator('button[type=submit]').click()
+  await page.locator('#modal').waitFor({ state: 'hidden' })
+  await page.reload()
+  await page.waitForFunction(() => document.querySelector('#name')?.value === '共同讀書計畫')
+  const { flow, runs } = await page.evaluate(async () => {
+    const { db } = await import('./flow/browser.mjs')
+    return {
+      flow: (await db.list('flows')).find((f) => f.graph.name === '共同讀書計畫'),
+      runs: await db.list('runs'),
+    }
+  })
+  assert.equal(flow.graph.nodes.filter((n) => n.type === 'model').length, 5)
+  assert.equal(flow.graph.limits.outputTokens, 4500)
+  assert.equal(flow.graph.budget, 0)
+  assert.equal(flow.graph.limits.toolCalls, 0)
+  assert.match(flow.graph.nodes.find((n) => n.label === '查核').config.prompt, /缺少的證據/)
+  assert.equal(flow.versions.length, 0)
+  assert.equal(runs.length, 0)
+  assert.deepEqual(errors, [])
+})
+
+test('account switch hides a task search, reloads only that account and preserves the first draft', async (t) => {
+  const { page, errors, click } = await studio(t)
+  const other = await page.context().newPage()
+  await other.route('**/*', (r) =>
+    r.fulfill({ contentType: 'text/html', body: '<title>Sign-in tab</title>' }),
+  )
+  await other.goto(origin + '/other-tab')
+  async function sign(id) {
+    await Promise.all([
+      page.waitForEvent('framenavigated', (f) => f === page.mainFrame()),
+      other.evaluate((id) => localStorage.setItem('yowen_session', JSON.stringify({ id })), id),
+    ])
+    await page.locator('#studio[aria-busy="false"]:not([inert]) .node').first().waitFor({ state: 'attached' })
+    assert.equal(await page.evaluate(() => WMCP.owner()), 'local:' + id)
+  }
+  await sign('profile-from')
+  await page.fill('#name', '獨立草稿 489')
+  await click('save')
+  await page.locator('#saved', { hasText: '已儲存' }).waitFor()
+  await page.goto(origin + '/os/Flow.html#tasks')
+  await page.fill('#taskFind', 'PRIVATE SEARCH')
+  assert.equal(await page.inputValue('#name'), '獨立草稿 489')
+  await sign('profile-to')
+  await page.locator('#taskFind').waitFor()
+  assert.equal(await page.inputValue('#taskFind'), '')
+  assert.notEqual(await page.inputValue('#name'), '獨立草稿 489')
+  assert.doesNotMatch(
+    await page.evaluate(async () =>
+      JSON.stringify(await (await import('./flow/browser.mjs')).db.list('flows')),
+    ),
+    /獨立草稿/,
+  )
+  await sign('profile-from')
+  await page.locator('#taskFind').waitFor()
+  assert.equal(await page.inputValue('#name'), '獨立草稿 489')
+  assert.equal(await page.inputValue('#taskFind'), '')
+  assert.deepEqual(errors, [])
+})
+
+test('identity switches invalidate an in-flight database read, queued write and loopback client even under the same account', async (t) => {
+  const { page, errors } = await studio(t)
+  const locked = await page.evaluate(async () => {
+    const { db } = await import('./flow/browser.mjs')
+    const { remote } = await import('./flow/remote.mjs')
+    const previous = window.YWIdn
+    const remoteHost = remote(8796, 'x'.repeat(48))
+    const jobs = [db.list('flows'), db.change('settings', 'retired', () => true), db.recent()]
+    window.YWIdn = { ...previous, scope: 'other-identity' }
+    try {
+      jobs.push(remoteHost.list('runs'))
+      return (await Promise.allSettled(jobs)).map((x) => [x.status, x.reason?.message])
+    } finally {
+      window.YWIdn = previous
+    }
+  })
+  assert.equal(locked.length, 4)
+  for (const [status, reason] of locked) {
+    assert.equal(status, 'rejected')
+    assert.match(reason, /帳號/)
+  }
+  assert.equal(
+    await page.evaluate(
+      async () => !!(await (await import('./flow/browser.mjs')).db.get('settings', 'retired')),
+    ),
+    false,
+  )
   assert.deepEqual(errors, [])
 })

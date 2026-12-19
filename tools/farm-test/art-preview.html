@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>小小田園 · 像素美術預覽</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* 美術預覽頁：把 os/farm-art.js 畫出來的東西全部攤開，2 倍、最近鄰放大 */
+  body { margin: 0; padding: 16px 20px 60px; background: #7d8f7a; color: #1f2a22; font: 13px/1.5 system-ui, "Noto Sans TC", sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 28px 0 8px; padding-top: 8px; border-top: 2px solid #5f7060; }
+  h3 { font-size: 13px; margin: 12px 0 4px; }
+  nav a { margin-right: 12px; color: #18301f; }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+  .grid { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; }
+  .cell { display: flex; flex-direction: column; align-items: center; }
+  .cell span { font-size: 10px; margin-top: 2px; white-space: nowrap; }
+  .chk { background-image: linear-gradient(45deg, #8c9d88 25%, transparent 25%, transparent 75%, #8c9d88 75%), linear-gradient(45deg, #8c9d88 25%, transparent 25%, transparent 75%, #8c9d88 75%); background-size: 16px 16px; background-position: 0 0, 8px 8px; }
+  .dark { background: #2b2f45; padding: 6px; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+  #stats { font-size: 12px; opacity: .8; }
+</style>
+</head>
+<body>
+<h1>小小田園 PIXEL FARM · 像素美術預覽</h1>
+<nav><a href="#tiles">圖塊</a><a href="#scene">場景</a><a href="#objects">物件</a><a href="#crops">作物</a><a href="#icons">圖示</a><a href="#chars">人物</a><a href="#fx">特效</a></nav>
+<div id="stats"></div>
+<h2>圖塊（四季）</h2><div id="tiles"></div>
+<h2>示範場景（四季）</h2><div id="scene" class="row"></div>
+<h2>物件</h2><div id="objects"></div>
+<h2>作物 × 階段</h2><div id="crops"></div>
+<h2>物品圖示</h2><div id="icons" class="grid"></div>
+<h2>人物（分層：<span id="layers"></span>）</h2><div id="chars"></div>
+<h2>特效</h2><div id="fx" class="grid"></div>
+<script src="../../os/farm-data.js"></script>
+<script src="../../os/farm-art.js"></script>
+<script>
+(function () {
+  'use strict';
+  var A = window.FarmArt, D = window.FarmData, T = A.T, SCALE = 2;
+  var SEASONS = ['spring', 'summer', 'fall', 'winter'], SNAME = { spring: '春', summer: '夏', fall: '秋', winter: '冬' };
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  // 複製一張 canvas 並用 CSS 放大 2 倍
+  function show(cv, label, parent, cls) {
+    var c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
+    c.getContext('2d').drawImage(cv, 0, 0);
+    c.style.width = cv.width * SCALE + 'px'; c.style.height = cv.height * SCALE + 'px';
+    if (cls) c.className = cls;
+    var cell = el('div', 'cell'); cell.appendChild(c);
+    if (label != null) cell.appendChild(el('span', '', label));
+    parent.appendChild(cell);
+    return c;
+  }
+  var t0 = performance.now(), times = {};
+
+  /* 圖塊 */
+  SEASONS.forEach(function (s) {
+    var a = performance.now(), ts = A.tileset(s); times['tileset ' + s] = performance.now() - a;
+    $('tiles').appendChild(el('h3', '', SNAME[s] + '（' + Object.keys(ts.index).length + ' 格，每列 ' + ts.cols + '）'));
+    show(ts.canvas, null, $('tiles'), 'chk');
+  });
+  // 無縫檢查：草、水、泥土混著鋪
+  (function () {
+    $('tiles').appendChild(el('h3', '', '無縫拼接：草 / 水四格動畫 / 泥土 / 沙 / 地板 / 榻榻米 / 岩壁'));
+    var row = el('div', 'grid'); $('tiles').appendChild(row);
+    SEASONS.forEach(function (s) {
+      var ts = A.tileset(s), cv = document.createElement('canvas'), g = cv.getContext('2d'), x, y;
+      cv.width = 8 * T; cv.height = 4 * T;
+      function put(key, tx, ty) { var i = ts.index[key]; g.drawImage(ts.canvas, (i % ts.cols) * T, ((i / ts.cols) | 0) * T, T, T, tx * T, ty * T, T, T); }
+      for (y = 0; y < 4; y++) for (x = 0; x < 8; x++) put('grass.' + ((x * 7 + y * 13 + x * y) % 4), x, y);
+      show(cv, SNAME[s] + ' 草', row);
+    });
+    var ts = A.tileset('spring');
+    [['water', 4], ['sea', 4], ['dirt', 2], ['sand', 2], ['floor', 1], ['tatami', 1], ['cliff', 1]].forEach(function (d) {
+      var cv = document.createElement('canvas'), g = cv.getContext('2d'), x, y;
+      cv.width = 4 * T; cv.height = 4 * T;
+      for (y = 0; y < 4; y++) for (x = 0; x < 4; x++) {
+        var key = d[0] + '.' + (d[0] === 'water' || d[0] === 'sea' ? 0 : (x + y * 3) % d[1]);
+        if (d[0] === 'cliff' && y === 0) key = 'cliff.top';
+        var i = ts.index[key]; g.drawImage(ts.canvas, (i % ts.cols) * T, ((i / ts.cols) | 0) * T, T, T, x * T, y * T, T, T);
+      }
+      show(cv, d[0], row);
+    });
+  })();
+
+  /* 示範場景：16×11 格 */
+  function tileAt(g, ts, key, tx, ty) { var i = ts.index[key]; if (i == null) return; g.drawImage(ts.canvas, (i % ts.cols) * T, ((i / ts.cols) | 0) * T, T, T, tx * T, ty * T, T, T); }
+  var LOOKS = [
+    { skin: 0, hair: 1, hairColor: 2, eyes: 1, top: 2, topColor: 6, bottom: 0, bottomColor: 0, hat: 1, hatColor: 0 },
+    { skin: 1, hair: 3, hairColor: 11, eyes: 2, top: 4, topColor: 9, bottom: 2, bottomColor: 5, hat: 4, hatColor: 1 },
+    { skin: 3, hair: 5, hairColor: 0, eyes: 3, top: 3, topColor: 4, bottom: 1, bottomColor: 3, hat: 0, hatColor: 0 },
+    { skin: 2, hair: 2, hairColor: 9, eyes: 5, top: 5, topColor: 3, bottom: 2, bottomColor: 7, hat: 5, hatColor: 4 },
+    { skin: 4, hair: 8, hairColor: 6, eyes: 4, top: 1, topColor: 0, bottom: 0, bottomColor: 1, hat: 2, hatColor: 2 },
+    { skin: 5, hair: 11, hairColor: 1, eyes: 0, top: 0, topColor: 1, bottom: 1, bottomColor: 4, hat: 6, hatColor: 1 }
+  ];
+  window.PREVIEW_LOOKS = LOOKS;
+  function scene(season) {
+    var W = 16, H = 11, cv = document.createElement('canvas'), g = cv.getContext('2d'), ts = A.tileset(season), x, y;
+    cv.width = W * T; cv.height = H * T;
+    var water = {}, path = {}, dirt = {}, soil = {}, wet = {};
+    function K(x, y) { return x + ',' + y; }
+    for (y = 6; y <= 9; y++) for (x = 11; x <= 14; x++) water[K(x, y)] = 1;
+    delete water[K(11, 9)];
+    [[3, 4], [3, 5], [4, 5], [5, 5], [6, 5], [7, 5], [8, 5], [9, 5], [10, 5], [9, 4], [9, 6], [9, 7], [9, 8], [9, 9], [9, 10]].forEach(function (p) { path[K(p[0], p[1])] = 1; });
+    for (y = 6; y <= 10; y++) for (x = 4; x <= 8; x++) dirt[K(x, y)] = 1;
+    for (y = 7; y <= 9; y++) for (x = 5; x <= 7; x++) { soil[K(x, y)] = 1; if (x < 7 && y < 9) wet[K(x, y)] = 1; }
+    function m4(map, x, y) { return (map[K(x, y - 1)] ? 1 : 0) | (map[K(x + 1, y)] ? 2 : 0) | (map[K(x, y + 1)] ? 4 : 0) | (map[K(x - 1, y)] ? 8 : 0); }
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      var k = K(x, y);
+      if (water[k]) { tileAt(g, ts, 'water.0', x, y); tileAt(g, ts, 'bank.' + ((~m4(water, x, y)) & 15), x, y); }
+      else if (path[k]) tileAt(g, ts, 'path.' + m4(path, x, y), x, y);
+      else if (dirt[k]) { tileAt(g, ts, 'dirt.' + ((x + y) % 2), x, y); tileAt(g, ts, 'dirtedge.' + ((~m4(dirt, x, y)) & 15 & ~(path[K(x, y - 1)] ? 1 : 0) & ~(path[K(x + 1, y)] ? 2 : 0)), x, y); }
+      else tileAt(g, ts, 'grass.' + ((x * 7 + y * 13 + x * y) % 4), x, y);
+      if (soil[k]) tileAt(g, ts, (wet[k] ? 'soilwet.' : 'soil.') + m4(soil, x, y), x, y);
+    }
+    // 會擋住彼此的東西照 y 排序再畫
+    var things = [], sh = A.fx('shadow');
+    function obj(key, tx, ty) { var o = A.object(key, season), fh = (D.OBJECTS[key.split('.')[0]] || {}).h || 1; things.push({ y: (ty + fh) * T, draw: function () { g.drawImage(o.canvas, tx * T - o.ax, (ty + fh) * T - o.ay); } }); }
+    var cropIds = Object.keys(D.CROPS).filter(function (id) { return D.CROPS[id].seasons.indexOf(season) >= 0; });
+    var n = 0;
+    for (y = 7; y <= 9; y++) for (x = 5; x <= 7; x++) (function (x, y, i) {
+      var id = cropIds[i % cropIds.length], st = [4, 3, 4, 2, 4, 1, 0, 4, 4][i], c = A.crop(id, st);
+      things.push({ y: (y + 1) * T - 4, draw: function () { g.drawImage(c, x * T, (y + 1) * T - 44 - 4); } });
+    })(x, y, n++);
+    obj('house', 1, 0); obj('tree', 7, 2); obj('sakuratree', 12, 3); obj('pine', 15, 4); obj('tree', 0, 8); obj('rock', 10, 8); obj('bigrock', 13, 0); obj('stump', 11, 4);
+    obj('weed.0', 2, 7); obj('weed.1', 1, 9); obj('flower.0', 6, 4); obj('flower.1', 10, 3); obj('flower.2', 2, 10); obj('bush', 15, 9); obj('lantern', 10, 6); obj('bin', 6, 3); obj('scarecrow', 8, 8); obj('sign', 4, 4); obj('fence', 11, 10); obj('fence', 12, 10); obj('fence', 13, 10); obj('mailbox', 0, 3); obj('log', 11, 1);
+    function chr(look, tx, ty, dir, col) {
+      var c = A.character(look);
+      things.push({ y: (ty + 1) * T - 3, draw: function () { g.drawImage(sh, tx * T + 2, (ty + 1) * T - 12); g.drawImage(c, col * 48, dir * 64, 48, 64, tx * T - 8, (ty + 1) * T - 66, 48, 64); } });
+    }
+    chr(LOOKS[0], 4, 6, 0, 0); chr(LOOKS[1], 8, 6, 2, 3); chr(LOOKS[2], 10, 9, 7, 6); chr(LOOKS[3], 12, 5, 4, 0);
+    things.sort(function (a, b) { return a.y - b.y; }).forEach(function (t) { t.draw(); });
+    return cv;
+  }
+  SEASONS.forEach(function (s) { show(scene(s), SNAME[s], $('scene')).id = 'scene-' + s; });
+
+  /* 物件 */
+  SEASONS.forEach(function (s) {
+    $('objects').appendChild(el('h3', '', SNAME[s]));
+    var row = el('div', 'grid'); $('objects').appendChild(row);
+    (A.objectKeys || []).forEach(function (k) { var o = A.object(k, s); show(o.canvas, k, row, 'chk'); });
+  });
+
+  /* 作物 */
+  (function () {
+    var wrap = el('div', 'grid'); $('crops').appendChild(wrap);
+    Object.keys(D.CROPS).forEach(function (id) {
+      var n = D.CROPS[id].regrow ? 6 : 5, cv = document.createElement('canvas'), g = cv.getContext('2d'), i, ts = A.tileset(D.CROPS[id].seasons[0]);
+      cv.width = n * 32; cv.height = 52;
+      for (i = 0; i < n; i++) { tileAt2(g, ts, 'dirt.0', i * 32, 20); tileAt2(g, ts, 'soil.' + ((i > 0 ? 8 : 0) | (i < n - 1 ? 2 : 0)), i * 32, 20); g.drawImage(A.crop(id, i), i * 32, 0); }
+      show(cv, D.CROPS[id].name + ' ' + id, wrap);
+    });
+    function tileAt2(g, ts, key, px, py) { var i = ts.index[key]; g.drawImage(ts.canvas, (i % ts.cols) * T, ((i / ts.cols) | 0) * T, T, T, px, py, T, T); }
+  })();
+
+  /* 圖示 */
+  Object.keys(D.ITEMS).forEach(function (id) { show(A.icon(id), D.ITEMS[id].name, $('icons'), 'dark'); });
+
+  /* 人物 */
+  $('layers').textContent = (A.layers || []).join(' → ');
+  (function () {
+    var a = performance.now();
+    LOOKS.forEach(function (look, i) {
+      var row = el('div', 'grid'); $('chars').appendChild(row);
+      var sheet = A.character(look);
+      show(sheet, '外觀 ' + (i + 1) + '：' + D.LOOKS.hairNames[look.hair] + '・' + D.LOOKS.topNames[look.top] + '・' + D.LOOKS.bottomNames[look.bottom] + '・' + D.LOOKS.hatNames[look.hat], row, 'chk');
+      show(A.portrait(look), '頭像', row, 'chk');
+    });
+    times['6 character sheets'] = performance.now() - a;
+    // 每一種髮型、上衣、下身、帽子各一張正面＋四個方向
+    function strip(title, list, mk) {
+      $('chars').appendChild(el('h3', '', title));
+      var row = el('div', 'grid'); $('chars').appendChild(row);
+      list.forEach(function (name, i) {
+        var sheet = A.character(mk(i)), cv = document.createElement('canvas'), g = cv.getContext('2d'), d;
+        cv.width = 48 * 5; cv.height = 64;
+        for (d = 0; d < 5; d++) g.drawImage(sheet, 0, d * 64, 48, 64, d * 48, 0, 48, 64);
+        show(cv, name, row, 'chk');
+      });
+    }
+    strip('髮型', D.LOOKS.hairNames, function (i) { return { skin: 1, hair: i, hairColor: (i * 3 + 1) % 16, eyes: i % 8, top: 0, topColor: 6, bottom: 0, bottomColor: 0, hat: 0, hatColor: 0 }; });
+    strip('上衣', D.LOOKS.topNames, function (i) { return { skin: 1, hair: 0, hairColor: 2, eyes: 1, top: i, topColor: (i * 2 + 1) % 12, bottom: 0, bottomColor: 0, hat: 0, hatColor: 0 }; });
+    strip('下身', D.LOOKS.bottomNames, function (i) { return { skin: 2, hair: 6, hairColor: 4, eyes: 2, top: 0, topColor: 0, bottom: i, bottomColor: i * 2, hat: 0, hatColor: 0 }; });
+    strip('帽子', D.LOOKS.hatNames, function (i) { return { skin: 0, hair: 1, hairColor: 3, eyes: 3, top: 1, topColor: 5, bottom: 2, bottomColor: 3, hat: i, hatColor: i % 8 }; });
+    strip('膚色', D.LOOKS.skin, function (i) { return { skin: i, hair: 4, hairColor: i * 2, eyes: i, top: 5, topColor: 8, bottom: 1, bottomColor: 2, hat: 0, hatColor: 0 }; });
+  })();
+
+  /* 特效 */
+  (A.fxKeys || []).forEach(function (k) { show(A.fx(k), k, $('fx'), 'dark'); });
+
+  times.total = performance.now() - t0;
+  $('stats').textContent = Object.keys(times).map(function (k) { return k + '：' + times[k].toFixed(1) + ' ms'; }).join('　');
+  window.PREVIEW_READY = true;
+})();
+</script>
+</body>
+</html>

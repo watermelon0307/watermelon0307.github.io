@@ -171,6 +171,9 @@
     if (!r.ok || !r.body) return r;
     const coins = Number(r.headers.get('x-warmth-voice-coins') || NaN);
     const rc = Number(r.headers.get('x-warmth-voice-rc'));
+    // F2：記下這次之後官方語音今天還剩幾個字和一句的價格（只在記憶體，換帳號、過了台北日就不算）：深夜故事播放前照實顯示
+    const vLeft = r.headers.get('x-warmth-voice-left');
+    if (vLeft != null && vLeft !== '' && Number.isSafeInteger(Number(vLeft)) && Number(vLeft) >= 0) state.voiceSeen = { left: Number(vLeft), rc: Number.isSafeInteger(rc) && rc > 0 ? rc : null, day: tpDay(), uid: storedAuth().userId || '' };
     const current = () => ownsPage() && sameSession(account,storedAuth());
     const reader = r.body.getReader();
     let stopped = false, bytes = 0;
@@ -216,6 +219,8 @@
     });
     return new Response(output,{status:r.status,statusText:r.statusText,headers:r.headers});
   }
+  function tpDay() { return new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10); }   // 官方語音的每日字數按台北日算
+  function voiceLeft() { const v = state.voiceSeen; return v && v.day === tpDay() && v.uid === (storedAuth().userId || '') ? { left: v.left, rc: v.rc } : null; }
   function voiceOn() { return !!(BASE && storedToken() && state.ready && state.ready.voice); }   // 官方語音：每句扣虹幣；自己填了金鑰的人優先用自己的
   // 第三方 AI 資料分享同意（Apple 5.1.2(i)、Google Play AI 政策）：第一次把聊天送到官方對話服務前問一次，同意存在本機；不同意就不送出去
   var CK = 'warmth.ai.consent.v1', askP = null;
@@ -629,7 +634,7 @@
   })();
 
   window.YWOfficial = {
-    base: BASE, v1: BASE ? BASE + '/v1' : '', provider: PROV, is: is, status: status, statusMessage: statusMessage, voiceOn: voiceOn, voiceHeaders:voiceHeaders, voiceFail: voiceFail, quota: quota, plans: plans,
+    base: BASE, v1: BASE ? BASE + '/v1' : '', provider: PROV, is: is, status: status, statusMessage: statusMessage, voiceOn: voiceOn, voiceLeft: voiceLeft, voiceHeaders:voiceHeaders, voiceFail: voiceFail, quota: quota, plans: plans,
     order: function (kind, sku, channel, mobile) { return api('/order', { body: { kind: kind, sku: sku, channel: channel || '', mobile: !!mobile } }); },
     claim: function (code, payer) { return api('/order/claim', { body: { code: code, payer: payer || '' } }); },
     check: function (code) { return api('/order/check', { body: { code: code } }); },

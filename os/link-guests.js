@@ -34,13 +34,13 @@
      - 角色之間可以互相接話，但沒有真人插話時，所有角色加起來最多連著說 BOT_RUN 句，之後安靜等真人（伺服器那邊的回話函式也會再擋一次）。
      - 好幾個角色要接同一句時照順序來：名字先被叫到的先說，後面的晚一點開始；排在前面、又被叫到名字的角色（一定會回）
        還沒說話時先等 TA 說完，最多 BOT_HOLD（TA 的主人可能沒開 App），這樣才看得到 TA 說了什麼，不會搶話。
-     - 像真人打字：模型寫好之後照字數算打字的時間（一個字 BOT_TYPE＝0.75～1.2 秒，每一則隨機挑一個速度，模型寫的時間算在裡面），打完才送出。
-       伺服器擋同一個角色 6 秒內說第二句，所以很短的句子最少也等到 BOT_GAP；剛好被伺服器說太快，就等一下再送，不把回好的話丟掉。
-       多個角色同時在場、未點名的「每句都回」接話用較快的 0.75～0.9 秒，仍按字數打字。點名與引用沿用原速。
+     - 預設最快。模型完成後立即核對新訊息與授權，同一角色兩次發言仍相隔至少 6 秒。
+       自訂 60／70／80 WPM 時，每 5 個字元算一詞，模型生成時間算在內。
      - 打字的時候別的角色先說了話，或又有人叫 TA：像真人一樣看完再改寫一次（只改一次），不各說各的；送出前也會再看一眼有沒有新的話。
      - 授權還沒讀到、App 在背景時先記著，之後補回；收到超過 BOT_STALE 還沒回的就不回了。一批新訊息最多回一次。
      - 你不在時別人的 App 已經請官方模型替 TA 回了（client_id 'away:…'）：那之前的話都算回過了，這台不再回一次。 */
-  var BOT_GAP = 6200, BOT_RUN = 4, BOT_TURN = 2000, BOT_RESERVE = 15000, BOT_HOLD = 30000, BOT_STALE = 5 * 60000, BOT_TYPE = [750, 1200], BOT_AUTO_MAX = 900, AWAY = 5 * 60000, KEEP = 160;
+  var BOT_GAP = 6200, BOT_RUN = 4, BOT_START = 48, BOT_TURN = 180, BOT_RESERVE = 4400, BOT_NAMED = 3300, BOT_HOLD = 9000;
+  var BOT_STALE = 5 * 60000, AWAY = 5 * 60000, KEEP = 160;
   var ALIVE_EVERY = 25000, AWAY_RETRY = 3, AWAY_SHOW = 1200;   // 主人的裝置 60 秒內報過「我在」就等它回：每 20 秒再問一次，最多 3 次（突然關掉、沒報到「不在」也接得上）
   var rooms = {}, ignored = {}, me = null, acct = null, gen = 0, jobs = 0, hiddenAt = document.hidden ? Date.now() : 0;
   var cardOff = false, aliveT = 0, lastTok = '';
@@ -90,24 +90,116 @@
   function cfgOf(R) {
     if (!active(R)) return null;
     var c = store()[R.id];
-    return c && R.mine && c.key === R.mine.key && c.charId === R.charId ? c : null;
+    if (!c || !R.mine || c.key !== R.mine.key || c.charId !== R.charId) return null;
+    // 永遠忽略舊備份或匯入的 guest 記錄裡夾帶的 groupRole。
+    return { ...c, groupRole: localProfile(me.id,R.id,c) };
   }
   function permitted(scope) { return scope?.enabled === true && scope.consent === true && !!scope.epoch; }
   function lastId(R) { return R.msgs.length ? R.msgs[R.msgs.length - 1].id : 0; }
-  /** 打這一句要多久（毫秒）：空白不算，一個字 0.75～1.2 秒 */
-  function typingMs(text, automatic) {
-    var n = Array.from(String(text || '').replace(/\s+/g, '')).length;
-    var max = automatic ? BOT_AUTO_MAX : BOT_TYPE[1];
-    return Math.round(n * (BOT_TYPE[0] + Math.random() * (max - BOT_TYPE[0])));
+  // Member notes stay in this device's account/room/guest configuration.
+  // A nickname is display data, never an identity. Rejoining creates a new seat.
+  function roomPeers(info) {
+    const peers = [], members = new Map(), counts = new Map(), labels = new Set();
+    const label = value => String(value || '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/gu, ' ').trim().slice(0, 32);
+    const unique = p => {
+      const kind = p.bot ? '角色' : '成員', base = p.name || kind;
+      const k = kind + ':' + base.normalize('NFKC').toLowerCase();
+      let index = counts.get(k) || 0, canon;
+      do {
+        ++index;
+        p.label = base + (index === 1 ? '' : '（' + kind + index + '）');
+        canon = p.label.normalize('NFKC').replace(/[\u200b-\u200f\u2060\ufeff]/gu,'').toLowerCase();
+      } while (labels.has(canon));
+      labels.add(canon);
+      counts.set(k, index);
+      peers.push(p);
+    };
+    for (const m of info?.members || []) {
+      if (!m?.id || m.blocked || members.has(m.id)) continue;
+      const member = { key: 'member:' + m.id + ':' + String(m.joined_at || ''), name: label(m.nickname || m.nick),
+        me: !!m.me, host: !!m.owner, id: m.id, joined: m.joined_at };
+      members.set(m.id, member);
+      unique(member);
+    }
+    for (const g of info?.guests || []) {
+      const by = members.get(g?.owner);
+      if (!by || !g.key || g.mine || by.me) continue;
+      unique({ key: 'guest:' + by.key + ':' + g.key, bot: true, name: label(g.name), by: by.label, id: g.key, owner: g.owner, joined: by.joined });
+    }
+    return peers;
   }
-  function own(R, m) { return m.kind === 'bot' && (m.sender === (me && me.id) || !!(m.meta && R.mine && m.meta.key === R.mine.key)); }
+  // warmth.local.* 在雲端匯出及還原範圍之外。另一分頁可設定角色，
+  // 但只有持有這台裝置發言鎖的分頁會生成回覆。
+  function localProfile(member,room,cfg,value) {
+    const login = L.session()?.id;
+    if (!login || (acct && acct !== login) || !member || (me && member !== me.id) ||
+        !room || !cfg?.key || !cfg.charId) return null;
+    const slot = 'warmth.local.link.role.' + member + '.' + room;
+    const row = read(slot), match = row?.key === cfg.key && row.charId === cfg.charId;
+    if (value === undefined) return match ? row.profile : null;
+    try {
+      if (value === null) {
+        if (match) localStorage.removeItem(slot);
+      } else {
+        localStorage.setItem(slot, JSON.stringify({ key: cfg.key, charId: cfg.charId, profile: value }));
+      }
+      return true;
+    } catch { return false; }
+  }
+  function profileKey(cfg) { return JSON.stringify(cfg?.groupRole || null); }
+  function profileChanged(room) {
+    const R = rooms[room];
+    if (R && active(R) && R.job && R.profileKey !== profileKey(cfgOf(R))) abandon(R);
+  }
+  function roomContext(room, characterId, epoch, lines) {
+    const R = rooms[room];
+    if (!R || !active(R) || R.checking || !permitted(R.scope) || R.scope.epoch !== epoch || characterId !== R.charId) return null;
+    const cfg = cfgOf(R);
+    if (!cfg || !R.mine || R.mine.owner !== me?.id) return null;
+    const profile = cfg.groupRole || {}, peers = roomPeers(R.info);
+    const clip = (x, max) => typeof x === 'string' ? x.trim().slice(0, max) : '';
+    // 本群成員代號僅在這裡用來核對，回傳的資料不帶識別碼或私人備註。
+    const cast = peers.map(p => ({ label: p.label, name: p.name, by: p.by, bot: !!p.bot, me: !!p.me, host: !!p.host,
+      tie: clip(profile.ties?.[p.key], 80) }));
+    const authors = Object.create(null), replies = Object.create(null), addressed = Object.create(null);
+    for (const m of R.msgs.slice(-60)) {
+      if (m.recalled || !Number.isSafeInteger(m.id) || (m.kind !== 'text' && m.kind !== 'bot')) continue;
+      const i = peers.findIndex(p => p.bot ? m.kind === 'bot' && p.owner === m.sender && p.id === m.meta?.key :
+        m.kind === 'text' && p.id === m.sender);
+      if (i >= 0) authors[m.id] = i;
+      if (Number.isSafeInteger(m.reply) && m.reply < m.id) replies[m.id] = m.reply;
+      if (directCall(R,m)) addressed[m.id] = true;
+    }
+    // 伺服器可能已經多了幾句，本機還在等待即時通知。只依已授權
+    // 的 RPC 資料對位，絕不按暱稱猜測。舊版資料庫才採用本機對位。
+    if (Array.isArray(lines)) for (const x of lines) {
+      if (!Number.isSafeInteger(x?.id) || !x.member) continue;
+      const i = peers.findIndex(p => x.bot ? p.bot && p.owner === x.member && p.id === x.guest :
+        !p.bot && p.id === x.member);
+      delete authors[x.id]; delete replies[x.id]; delete addressed[x.id];
+      if (i >= 0) authors[x.id] = i;
+      if (Number.isSafeInteger(x.reply) && x.reply < x.id) replies[x.id] = x.reply;
+      if (!(x.me && x.bot) && (String(x.text || '').toLowerCase().includes(R.mine.name.toLowerCase()) ||
+          (x.reply && lines.some(q => q.id === x.reply && q.me && q.bot)))) addressed[x.id] = true;
+    }
+    return { key: R.mine.key, cast, authors, replies, addressed, every: !!cfg.every, style: clip(profile.style, 180) };
+  }
+  function typingMs(text, cfg) {
+    const rate = cfg?.groupRole?.wpm;
+    return [60, 70, 80].includes(rate) ? Math.round(Array.from(String(text || '').trim()).length * 12000 / rate) : 0;
+  }
+  function own(R, m) { return m.kind === 'bot' && m.sender === me?.id && (!m.meta?.key || m.meta.key === R.mine?.key); }
   /** 代說貼出的那一則（client_id 'away:觸發的那則:模型看到哪一則'）：回傳模型看到的最後一則，不是代說的就是 0 */
   function awaySeen(m) { var x = /^away:(\d+):(\d+)$/.exec(String((m && m.cid) || '')); return x ? Number(x[2]) : 0; }
   /** 這一句會讓我帶來的角色接話嗎（叫到名字、引用 TA 說的話，或開了「每句都回」） */
   function calls(R, m, cfg) {
     if (!cfg || m.recalled || (m.kind !== 'text' && m.kind !== 'bot') || own(R, m)) return false;   // 系統訊息、圖片、表情不觸發
-    if (cfg.every || String(m.body || '').toLowerCase().indexOf(String(R.mine.name).toLowerCase()) >= 0) return true;
-    return !!m.reply && R.msgs.some(function (x) { return x.id === m.reply && own(R, x); });
+    return !!cfg.every || directCall(R, m);
+  }
+  function directCall(R, m) {
+    if (!R.mine || own(R, m)) return false;
+    if (R.mine.name && String(m.body || '').toLowerCase().includes(R.mine.name.toLowerCase())) return true;
+    return !!m.reply && R.msgs.some(x => x.id === m.reply && !x.recalled && own(R, x));
   }
   function setTyping(R, name) { if (R.typing === name) return; R.typing = name; emit('typing', { room: R.id, name: name || awayName(R.id) }); }
   function note(R, kind, text) { if (R.told[kind]) return; R.told[kind] = 1; emit('note', { room: R.id, text: text }); }
@@ -124,10 +216,13 @@
     return n;
   }
   /** 好幾個角色要接這一句時的順序：先被叫到名字的先，其餘照代號排（每台裝置算出來都一樣；說這句的角色自己不算） */
+  // 角色代號由邀請人提供，兩位成員可能選用同一代號。
+  function seat(g) { return JSON.stringify([g?.key, g?.owner]); }
+  function author(m) { return JSON.stringify([m?.meta?.key, m?.sender]); }
   function lineup(gs, m) {
     var t = String(m.body || '').toLowerCase(), at = function (g) { var n = String(g.name || '').toLowerCase(), i = n ? t.indexOf(n) : -1; return i < 0 ? 1e9 : i; };
-    var list = (gs || []).filter(function (g) { return !(m.kind === 'bot' && m.meta && m.meta.key === g.key); });
-    list.sort(function (a, b) { return at(a) - at(b) || (String(a.key) < String(b.key) ? -1 : String(a.key) > String(b.key) ? 1 : 0); });
+    var list = (gs || []).filter(function (g) { return !(m.kind === 'bot' && author(m) === seat(g)); });
+    list.sort(function (a, b) { return at(a) - at(b) || (seat(a) < seat(b) ? -1 : seat(a) > seat(b) ? 1 : 0); });
     return { list: list, at: at };
   }
   /** 我帶來的排第幾，和排在我前面、被叫到名字的角色代號（TA 們會先說，要等） */
@@ -135,6 +230,13 @@
     var o = lineup(R.info && R.info.guests, m), gs = o.list, i = 0;
     // 引用某個角色時，讓 TA 排在其他未點名的角色之前。
     var quote = m.reply && R.msgs.find(function (x) { return x.id === m.reply && !x.recalled && x.kind === 'bot'; });
+    const quoted = quote ? author(quote) : '';
+    // 已公開為「僅點名」且確實沒被叫到的角色不佔候位時間。
+    // 未知狀態仍照舊保留位置，不推測任何人的在線狀態。
+    if (Array.isArray(R.scope?.guests)) {
+      gs = gs.filter(g => g.mine || o.at(g) < 1e9 || seat(g) === quoted ||
+        !R.scope.guests.some(s => s.owner === g.owner && s.key === g.key && s.every === false));
+    }
     // 只看最近一句真人發言以來的順序。沒講過的先，再依上次發言時間；
     // 同順位沿用 lineup 的代號順序，避免三人以上總是前兩位輪流。
     const recent = new Map();
@@ -142,17 +244,17 @@
       const x = R.msgs[j];
       if (x.id > m.id || x.recalled) continue;
       if (x.kind === 'text') break;
-      if (x.kind === 'bot' && x.meta?.key && !recent.has(x.meta.key)) recent.set(x.meta.key, x.id);
+      if (x.kind === 'bot' && x.meta?.key && !recent.has(author(x))) recent.set(author(x), x.id);
     }
     if (recent.size || quote?.meta?.key) gs.sort(function (a, b) {
-      return o.at(a) - o.at(b) || Number(b.key === quote?.meta?.key) - Number(a.key === quote?.meta?.key) ||
-        (recent.get(a.key) || 0) - (recent.get(b.key) || 0);
+      return o.at(a) - o.at(b) || Number(seat(b) === quoted) - Number(seat(a) === quoted) ||
+        (recent.get(seat(a)) || 0) - (recent.get(seat(b)) || 0);
     });
-    while (i < gs.length && !(R.mine && gs[i].key === R.mine.key)) i++;
+    while (i < gs.length && !(R.mine && seat(gs[i]) === seat(R.mine))) i++;
     if (i >= gs.length) i = 0;
     return { rank: i, before: gs.slice(0, i).filter(function (g) {
-      return o.at(g) < 1e9 || g.key === quote?.meta?.key;
-    }).map(function (g) { return g.key; }) };
+      return o.at(g) < 1e9 || seat(g) === quoted;
+    }).map(seat) };
   }
 
   // ---------- 收到新訊息 ----------
@@ -180,7 +282,19 @@
     if (R.skip) return;                                    // App 剛從背景回來：還在確認哪些是離開時的舊話
     var P = R.pending;
     if (P && !P.revised && fresher(R, P.seen)) revise(R, P);
-    consider(R, added);
+    const waiting = R.want;
+    // 等候點名順序時，其他角色的普通接話屬於背景。即使選了每句都回，
+    // 也保留原來點名的真人，除非有人再直接點名或引用。
+    const asked = waiting && R.msgs.some(m => m.id === waiting && !m.recalled && directCall(R, m));
+    const explicit = added.filter(m => m.id > Math.max(R.done, R.want) && !m.recalled &&
+      (m.kind === 'text' || m.kind === 'bot') && directCall(R, m));
+    consider(R, asked || explicit.length ? explicit : added);
+    // 同一句點名多人時，前一位回覆一抵達便輪到下一位。
+    if (R.want && !R.job && R.after?.length &&
+        added.some(m => !m.recalled && m.id > R.want && m.kind === 'bot' && R.after.includes(author(m)))) {
+      clearTimeout(R.t);
+      speak(R);
+    }
   }
   /** 你不在時官方模型已經替 TA 回到 seen 那一則：那之前的不回了，正在寫、正在打的那句也不送 */
   function cleared(R, upto) {
@@ -203,16 +317,22 @@
     if (!hit) return;
     if (hit.kind === 'bot' && botRun(R) >= BOT_RUN) return;   // 角色已經連著聊好幾句了：等真人
     var o = order(R, hit);
-    // 未點名的自動接話者無法知道前一位有沒有開啟「每句都回」。
+    // 前一位可能也會接話，但未必有公開設定。
     // 先留一個有限的發言時段。收到接話會立即重排，無須等到時段結束。
     R.want = hit.id; R.after = o.before; R.wantAt = Date.now();
+    // 預設最快時，前一位沒接話不必空等九秒。每增加一位被點名的
+    // 角色就多留一些時間，指定打字速度時仍保留原本的順序與上限。
+    const paced = [60,70,80].includes(cfg.groupRole?.wpm);
+    R.hold = paced ? BOT_HOLD : Math.min(BOT_HOLD, BOT_NAMED + Math.max(0,o.before.length - 1) * 750);
     R.wait = o.rank && !o.before.length ?
-      Math.min(BOT_HOLD, BOT_RESERVE + (o.rank - 1) * BOT_TURN) : 600 + o.rank * BOT_TURN;
+      Math.min(BOT_HOLD, BOT_RESERVE + (o.rank - 1) * BOT_TURN) : BOT_START + o.rank * BOT_TURN;
     soon(R);
   }
   function soon(R) {
     if (R.dead || R.job || !R.want) return;
-    clearTimeout(R.t); R.t = setTimeout(function () { speak(R); }, R.wait || 600);   // 打字的時間和 BOT_GAP 在模型寫好之後算
+    // 計入上一輪處理與授權讀取已經花掉的時間。
+    clearTimeout(R.t);
+    R.t = setTimeout(function () { speak(R); }, Math.max(0,(R.wait || BOT_START) - (Date.now() - R.wantAt)));
   }
   function speak(R) {
     if (R.dead || R.job || !R.want) return;
@@ -220,18 +340,25 @@
     if (!target || !calls(R, target, cfg) || R.want <= R.done || Date.now() - (R.wantAt || 0) > BOT_STALE) { R.want = 0; return; }   // 請 TA 離開了、已經回過、收到太久了
     if (!R.scope && !R.checking && !document.hidden) loadScope(R, true);
     if (document.hidden || R.checking || !permitted(R.scope)) return;   // 先記著：回到前景、讀到授權時再試
-    var w0 = R.want, wait = (R.after || []).filter(function (k) { return !R.msgs.some(function (m) { return m.id > w0 && m.kind === 'bot' && m.meta && m.meta.key === k; }); });
-    if (wait.length && Date.now() - R.wantAt < BOT_HOLD) { clearTimeout(R.t); R.t = setTimeout(function () { speak(R); }, 400); return; }   // 先被叫到的角色還沒說：再等一下
+    var w0 = R.want, wait = (R.after || []).filter(function (k) { return !R.msgs.some(function (m) { return m.id > w0 && !m.recalled && m.kind === 'bot' && author(m) === k; }); });
+    const remaining = R.hold - (Date.now() - R.wantAt);
+    if (wait.length && remaining > 0) {
+      clearTimeout(R.t);
+      // incoming() 會在前一位回覆時立刻喚醒，這裡只排一次截止計時。
+      R.t = setTimeout(function () { speak(R); }, remaining);
+      return;
+    }
     var want = R.want;
     R.want = 0; R.done = Math.max(R.done, want, lastId(R));   // 一批最多回一次：這之前的都算回過了
     R.job = ++jobs; R.origin = want;
-    R.automatic = Boolean(cfg.every && R.info?.guests?.length > 1 && !calls(R, target, { every: false }));
+    R.timing = { start:R.wantAt, queue:Math.max(0,Date.now()-R.wantAt), model:0, prepare:0, post:0 };
+    R.profileKey = profileKey(cfg);
     write(R, R.job, want, false);
   }
   /** 請模型寫一句（revised：打字到一半看到新的話，重寫的那一次） */
   function write(R, job, target, revised) {
     var cfg = cfgOf(R), g = R.mine, t0 = Date.now();
-    if (!cfg || !permitted(R.scope) || botRun(R) >= BOT_RUN ||
+    if (!cfg || profileKey(cfg) !== R.profileKey || !permitted(R.scope) || botRun(R) >= BOT_RUN ||
         !R.msgs.some(m => m.id === R.origin && calls(R, m, cfg)) ||
         !R.msgs.some(m => m.id === target && !m.recalled)) return finish(R, job);
     if (R.reader) R.reader.abort();
@@ -239,35 +366,52 @@
     R.jobEpoch = R.scope.epoch;
     R.jobTarget = target;
     setTyping(R, g.name);                                  // 聊天室標題下面顯示「… 正在輸入…」
-    api('/api/link/reply', { characterId: cfg.charId, roomId: R.id, origin: R.origin, messageId: target, owner: String((me && me.nickname) || ''), epoch: R.jobEpoch }, R.reader.signal).then(function (r) {
+    api('/api/link/reply', { characterId: cfg.charId, guestKey: g.key, roomId: R.id, origin: R.origin, messageId: target, epoch: R.jobEpoch }, R.reader.signal).then(function (r) {
       if (R.job !== job) return;
       if (!authorized(R, job) || (r?.text && r.epoch !== R.jobEpoch)) return finish(R, job);
-      if (!r || !r.text) { if (r && r.mock) note(R, 'mock', '還沒設定 AI，你在的時候 ' + g.name + ' 沒辦法用這台回話'); return finish(R, job); }
+      if (!r || !r.text) {
+        if (r?.mock) note(R,'mock','還沒設定 AI，你在的時候 ' + g.name + ' 沒辦法用這台回話');
+        else if (r?.error) note(R,'model','這次模型沒有產生回覆，請確認模型連線與額度。');
+        return finish(R, job);
+      }
+      const elapsed = Math.max(0,Date.now() - t0);
+      const model = Math.min(elapsed,Math.max(0,Math.round(Number(r.modelMs)||0)));
+      R.timing.model += model;
+      R.timing.prepare += elapsed-model;
       var seen = Math.max(Number(r.seen) || 0, target);
       if (seen > R.done) R.done = seen;                      // 模型已經看過的話（例如剛好先到的其他角色那句）算回過了
       if (R.want && R.want <= R.done) R.want = 0;
-      var P = R.pending = { job: job, target: target, text: String(r.text).slice(0, 2000), epoch: r.epoch, seen: seen, revised: revised, t: 0 };
+      var P = R.pending = { job: job, target: target, text: String(r.text).slice(0, 2000), epoch: r.epoch, seen: seen, revised: revised, t: 0,
+        stamp: L.sendChecked && typeof r.stamp === 'string' && Number(r.seen) === seen && /^[0-9a-f]{64}$/.test(r.stamp) ? r.stamp : null };
       if (!revised && fresher(R, seen)) return revise(R, P);  // 寫的時候就有人先說了
-      P.t = setTimeout(function () { ready(R, P); }, Math.max(typingMs(P.text, R.automatic) - (Date.now() - t0), R.at + BOT_GAP - Date.now(), 0));
+      P.t = setTimeout(function () { ready(R, P); }, Math.max(typingMs(P.text, cfg) - (Date.now() - t0), R.at + (P.stamp ? 6000 : BOT_GAP) - Date.now(), 0));
     }, function (e) {
       if (R.job !== job) return;
       if (active(R) && e && /找不到這個角色|拉黑/.test(e.message || '')) note(R, 'err', g.name + ' 沒辦法回話：' + e.message);
       finish(R, job);
     });
   }
-  /** 模型寫好之後才有的新話：別的角色說的，或又叫到我帶來的角色的 */
-  function fresher(R, seen) { var cfg = cfgOf(R); return R.msgs.some(function (m) { return m.id > seen && !m.recalled && (m.kind === 'bot' ? !own(R, m) : calls(R, m, cfg)); }); }
+  // 點名後，同一人接著補充的文字也要讓角色看到。只在已有回合內
+  // 改寫一次，既不以暱稱推測作者，也不讓沒點名的插話單獨觸發。
+  function followUp(R, seen) {
+    const cfg = cfgOf(R), invitation = R.msgs.find(m=>m.id===R.origin && !m.recalled && m.kind==='text');
+    for (let i=R.msgs.length-1;i>=0 && R.msgs[i].id>seen;i--) {
+      const m=R.msgs[i];
+      if (!m.recalled && (m.kind==='bot' ? !own(R,m) :
+        calls(R,m,cfg) || m.kind==='text' && !!m.sender && m.sender===invitation?.sender)) return m;
+    }
+  }
+  function fresher(R, seen) { return !!followUp(R,seen); }
   function revise(R, P) {
     clearTimeout(P.t); if (R.pending === P) R.pending = null;
-    var cfg = cfgOf(R), to = P.target;
-    R.msgs.forEach(function (m) { if (m.id > P.seen && !m.recalled && (m.kind === 'bot' ? !own(R, m) : calls(R, m, cfg))) to = m.id; });
+    var to = followUp(R,P.seen)?.id || P.target;
     if (R.msgs.some(function (m) { return m.id === to && m.kind === 'bot'; }) && botRun(R) >= BOT_RUN) return finish(R, P.job);   // 角色們已經說夠多了
     write(R, P.job, to, true);
   }
   function authorized(R, job) {
     if (!job || job !== R.job || !permitted(R.scope) || R.jobEpoch !== R.scope.epoch) return false;
     const cfg = cfgOf(R);
-    return !!cfg && botRun(R) < BOT_RUN && R.msgs.some(m => m.id === R.origin && calls(R, m, cfg)) &&
+    return !!cfg && profileKey(cfg) === R.profileKey && botRun(R) < BOT_RUN && R.msgs.some(m => m.id === R.origin && calls(R, m, cfg)) &&
       R.msgs.some(m => m.id === R.jobTarget && !m.recalled);
   }
   // Both the initial send and a rate-limit retry need a complete view
@@ -285,16 +429,18 @@
   async function ready(R, P) {
     if (R.pending !== P || P.job !== R.job) return;
     try {
-      const ok = await recheck(R, P);
+      // 新伺服器在發言鎖內驗證整段版本、成員和同意。無版本、正在重新
+      // 確認授權或舊版伺服器，仍走完整的讀取路徑。
+      const ok = P.stamp && !R.checking ? authorized(R, P.job) : await recheck(R, P);
       if (R.pending !== P || R.job !== P.job) return;  // rephrased, recalled or already answered
       R.pending = null;
-      if (ok) await send(R, P, L.clientId(), 0);
+      if (ok && (await send(R, P, L.clientId(), 0)) === true) return;
     } catch { /* Leave a failed request unsent. */ }
     finish(R, P.job);
   }
   function finish(R, job) {
     if (R.job !== job) return;
-    R.job = 0; R.origin = 0; R.posting = null;
+    R.job = 0; R.origin = 0; R.posting = null; R.timing = null;
     if (R.reader) { R.reader.abort(); R.reader = null; }
     if (R.pending) { clearTimeout(R.pending.t); R.pending = null; }
     if (R.retry) R.retry();
@@ -302,12 +448,13 @@
     if (R.want) soon(R);
   }
   function abandon(R) {
-    clearTimeout(R.t); R.want = 0;
+    clearTimeout(R.t); R.want = 0; R.lastTiming = null;
     finish(R, R.job);
   }
   // 新資料庫會在聊天室寫入鎖內核對這份草稿。只有明確缺少
   // send_turn 時才使用舊版，且第一次改走舊版前再確認一次最新對話。
   async function postTurn(R, P, cid) {
+    if (P.stamp) return L.sendChecked(R.id, R.key, P.text, P.epoch, R.origin, P.target, P.seen, cid, P.stamp);
     if (L.sendTurn && !R.session.legacy) {
       try {
         return await L.sendTurn(R.id, R.key, P.text, P.epoch, R.origin, P.target, P.seen, cid);
@@ -324,23 +471,44 @@
   function send(R, P, cid, tries) {
     if (!authorized(R, P.job) || fresher(R, P.seen)) return Promise.resolve();
     R.posting = cid;
-    return postTurn(R, P, cid).then(function (m) {
-      if (!authorized(R, P.job)) return;
-      if (!m?.id || m.recalled) { R.watcher?.now(); return; }
-      R.at = Date.now();
-      incoming(R, [m]);
-      emit('sent', { room: R.id, msg: m });
-      if (active(R)) awayCheck(R.id, m);
-    }, function (e) {
-      if (e?.code !== 'LINK_RATE' || tries || !authorized(R, P.job)) return;
+    function retry(ms) {
+      if (tries || !authorized(R, P.job)) return;
       R.posting = null;
       return new Promise(function (done) {
         var id = setTimeout(function () {
           R.retry = null;
-          recheck(R, P).then(ok => ok && !R.want ? send(R, P, cid, 1) : null).then(done, done);
-        }, BOT_GAP);
+          recheck(R, P).then(ok => ok && !R.want ? send(R, P, cid, 1) : null).then(done, () => done());
+        }, ms);
         R.retry = function () { clearTimeout(id); R.retry = null; done(); };
       });
+    }
+    const startedPost = Date.now();
+    return postTurn(R, P, cid).then(async function (m) {
+      if (!authorized(R, P.job)) return;
+      R.timing.post += Math.max(0,Date.now()-startedPost);
+      if (P.stamp && Number.isSafeInteger(m?.retryMs) && m.retryMs > 0 && m.retryMs <= BOT_GAP) return retry(m.retryMs);
+      if (m?.stale && P.stamp && !P.revised) {
+        // 寫入鎖內發現新話。只在確有新對象時改寫一次，不補發原稿。
+        R.posting = null;
+        await recheck(R, P);
+        if (authorized(R, P.job) && fresher(R, P.seen)) {
+          revise(R, P);
+          return true;
+        }
+      }
+      if (!m?.id || m.recalled) { R.watcher?.now(); return; }
+      R.at = Date.now();
+      const {start,queue,model,prepare,post}=R.timing;
+      const total=R.at-start, wait=total-queue-model-prepare-post;
+      // 只有本人目前的聊天室能查看最後一次成功送出的分段耗時。
+      // 不記錄對話、服務商、身份、時間點，不寫入備份或送往伺服器。
+      if (wait>=0 && total<=BOT_STALE) R.lastTiming={queue,prepare,model,wait,post,total};
+      incoming(R, [m]);
+      emit('sent', { room: R.id, msg: m });
+      if (active(R)) awayCheck(R.id, m);
+    }, function (e) {
+      if (authorized(R,P.job)) R.timing.post += Math.max(0,Date.now()-startedPost);
+      if (e?.code === 'LINK_RATE') return retry(BOT_GAP);
     });
   }
   /** 頁內後端（外殼的 fetch 接 /api/*）：你自己的模型寫一句、讀角色卡（人設只在這台裝置組成提示詞） */
@@ -364,7 +532,7 @@
       if (!t) { var e0 = new Error('要先登入'); e0.status = 401; throw e0; }
       var h = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }; if (key) h.apikey = key;
       var o = { method: 'POST', headers: h, body: JSON.stringify(body || {}) };
-      if (keep) o.keepalive = true; else o.signal = signal;   // 代說最久約 90 秒（等前面的角色、寫、照字數打字）
+      if (keep) o.keepalive = true; else o.signal = signal;   // 代說請求可能需要等待前一位、模型和伺服器發言間隔
       return window.fetch(url + path, o).then(function (r) {
         return r.text().then(function (s) {
           var j = null; try { j = s ? JSON.parse(s) : null; } catch (e) { j = null; }
@@ -476,11 +644,12 @@
         cards.forEach(function (c) {
           if (c.mine || c.owner === my) return;
           var g = gs.filter(function (x) { return x.owner === c.owner && x.key === c.key; })[0];
-          if (!g || (m.kind === 'bot' && m.meta && m.meta.key === g.key)) return;
-          var named = t.indexOf(String(g.name).toLowerCase()) >= 0, quoted = !!(hint && hint.replyKey && hint.replyKey === g.key);
+          if (!g || (m.kind === 'bot' && author(m) === seat(g))) return;
+          var named = t.indexOf(String(g.name).toLowerCase()) >= 0, quoted = !!(hint && hint.replyKey === g.key &&
+            (hint.replyOwner ? hint.replyOwner === g.owner : gs.filter(x=>x.key===g.key).length===1));
           if (!named && !quoted && !(c.every && direct)) return;
-          var rank = 0; while (rank < o.list.length && o.list[rank].key !== g.key) rank++;
-          awayAsk(state, room, g, m, 600 + (rank < o.list.length ? rank : 0) * BOT_TURN, 0);
+          var rank = 0; while (rank < o.list.length && seat(o.list[rank]) !== seat(g)) rank++;
+          awayAsk(state, room, g, m, BOT_START + (rank < o.list.length ? rank : 0) * BOT_TURN, 0);
         });
       });
     }).catch(noop);
@@ -520,7 +689,7 @@
   /** 這個角色在那一句之後說過話了嗎（再問一次之前看一下） */
   function answered(room, g, m) {
     return L.messages(room, { after: m.id, limit: 50 }).then(function (res) {
-      return ((res && res.messages) || []).some(function (x) { return x.kind === 'bot' && x.meta && x.meta.key === g.key; });
+      return ((res && res.messages) || []).some(function (x) { return x.kind === 'bot' && author(x) === seat(g); });
     }, function () { return false; });
   }
   function awayGot(room, msg) {
@@ -531,7 +700,7 @@
 
   // ---------- 盯哪些聊天室 ----------
   function watch(id, key, charId, my) {
-    var R = rooms[id] = { id: id, key: key, charId: charId, session: away, scopeId: 0, msgs: [], info: null, mine: null, scope: null, watcher: null, done: 0, want: 0, wantAt: 0, wait: 600, after: [],
+    var R = rooms[id] = { id: id, key: key, charId: charId, session: away, scopeId: 0, msgs: [], info: null, mine: null, scope: null, watcher: null, done: 0, want: 0, wantAt: 0, wait: BOT_START, after: [],
       job: 0, jobTarget: 0, pending: null, at: 0, t: 0, told: {}, typing: '', skip: false, dead: false, ready: false, cardClear: false, cardP: null };
     Promise.all([L.room(id), L.messages(id, { limit: 40 })]).then(function (r) {
       if (!active(R) || my !== gen) return;
@@ -593,6 +762,7 @@
     if (rooms[R.id] === R) delete rooms[R.id];
   }
   function forget(R) {
+    if (active(R)) localProfile(me.id,R.id,R,null);
     ignored[R.id] = R.key;
     var st = cardStore(); if (st[R.id]) { delete st[R.id]; cardSave(st); }   // 角色不在了：伺服器上的角色卡也跟著刪了
     drop(R);
@@ -638,6 +808,7 @@
           if (ignored[id] === c.key) return;
           var R = rooms[id];
           if (R && (R.key !== c.key || R.charId !== c.charId)) { drop(R); R = null; }
+          if (R?.job) profileChanged(id);
           if (!R) watch(id, c.key, c.charId, my); else if (R.mine) cardSync(R);   // 開關、每句都回改了：角色卡跟著改
         });
         each(function (R) { if (!keep[R.id]) drop(R); });
@@ -661,7 +832,7 @@
     var long = hiddenAt && Date.now() - hiddenAt > AWAY; hiddenAt = 0;
     aliveSoon(0);
     each(function (R) {
-      if (!long) { if (R.want && !R.job) { R.wait = Math.max(600, R.wait - (Date.now() - R.wantAt)); soon(R); } return; }
+      if (!long) { if (R.want && !R.job) { R.wait = Math.max(BOT_START, R.wait - (Date.now() - R.wantAt)); soon(R); } return; }
       abandon(R); R.skip = true;
       L.messages(R.id, { limit: 1 }).then(function (res) { R.done = Math.max(R.done, Number(res && res.last_id) || 0, lastId(R)); }, function () { R.done = Math.max(R.done, lastId(R)); }).then(function () {
         if (R.dead) return;
@@ -674,7 +845,10 @@
   // 登入、登出、換帳號；聊天室那一頁改了設定（同一個網站的其他頁框寫 localStorage 時，這裡會收到 storage 事件）
   document.addEventListener('yowen:logout', function () { aliveOff(); stopAll(); acct = ''; });
   document.addEventListener('yowen:authenticated', function () { L.bindInbox(); sync(); });
-  window.addEventListener('storage', function (e) { if (!e.key || e.key.indexOf('warmth.link.guest.') >= 0) sync(); });
+  window.addEventListener('storage', function (e) {
+    if (!e.key || e.key.includes('warmth.link.guest.')) sync();
+    if (!e.key || e.key.includes('warmth.local.link.role.')) each(R=>profileChanged(R.id));
+  });
 
   document.addEventListener('yw:guest-changed', function (ev) {
     each(function (R) {
@@ -686,7 +860,22 @@
   });
 
   window.WarmthGuests = {
+    roomPeers, roomContext, localProfile, profileChanged,
+    timing(room, member, guestKey) {
+      const R=rooms[room];
+      return R && active(R) && member===me?.id && !R.checking && permitted(R.scope) &&
+        cfgOf(R)?.key===guestKey && R.lastTiming ? {...R.lastTiming} : null;
+    },
     sync: sync,
+    // 聊天頁有時先收到新訊息。只拿序號喚醒這一群，仍由外殼在
+    // 目前登入和游標下讀取新訊息，不接受其他頁面的對話或作者。
+    arrived(room, member, id) {
+      const R = rooms[room];
+      if (!R || !active(R) || document.hidden || R.skip || !cfgOf(R) || me?.id !== member ||
+          !Number.isSafeInteger(id) || id <= Math.max(lastId(R),R.done,R.notified || 0)) return;
+      R.notified = id;
+      R.watcher?.now();
+    },
     nudge: function (room, m, hint) {
       if (!m || !m.id) return;
       try { m = JSON.parse(JSON.stringify(m)); hint = hint ? JSON.parse(JSON.stringify(hint)) : null; } catch (e) { return; }

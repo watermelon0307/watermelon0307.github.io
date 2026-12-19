@@ -15,6 +15,10 @@
   // 「最近」一列的文字：社群寫出名字；不認得的動作不顯示英文代號
   function logText(l) {
     var t = l.target, g = t && t.kind === 'community', note = l.note ? '：' + l.note : '';
+    if (l.act==='event_decision') return '社團表態（規則模擬）'+note;
+    if (l.act==='event_visit') return '參與活動（規則模擬）'+note;
+    if (l.act==='event_meet') return '與'+t.name+'共同參與（規則模擬）'+note;
+    if (l.act==='check_in') return '本人報到'+note;
     if (l.act === 'join' || l.act === 'leave') {
       var verb = l.act === 'join' ? '加入' : '退出';
       if (g) return verb + '社群「' + t.name + '」';
@@ -107,11 +111,23 @@
     if (!id) { if (raw) AN.panel({ title: '個人頁', aside: true, key: 'acc:bad', body: AN.gone('bad') }); return; }
     if (id === 'me' && AN.openSpace) { AN.openSpace(); return; }   // 頂部頭像、「帳號」第一列、你貼文旁的頭像、?u=me 都到我的空間
     var box = AN.panel({ title: '個人頁', aside: true, key: 'acc:' + id, body: AN.skel(2) });
-    let revision=0;
+    let revision=0, pendingRefresh=false, tab='posts';
+    box.refreshProfile=visible=>{
+      const current=++revision;
+      tab=box.querySelector('.an-ptabs [aria-selected=true]')?.dataset.tab || tab;
+      pendingRefresh=true;
+      box.innerHTML=AN.skel(2);
+      if(visible)queueMicrotask(()=>{
+        if(current===revision && box.isConnected && !worldDead)load();
+      });
+    };
+    box.resumeProfile=()=>{ if(pendingRefresh && box.isConnected)load(); };
     function load() {
+      pendingRefresh=true;
       const current=++revision;
       return AN.api('/api/an/account/' + encodeURIComponent(id)).then(function (a) {
-        if (!box.isConnected || current!==revision) return;
+        if (!box.isConnected || current!==revision || worldDead) return;
+        pendingRefresh=false;
         AN.remember(a.feed);
         if (a.prof && a.prof.featured) AN.remember(a.prof.featured);
         var me = a.id === 'me', blocked = a.block === 'block', muted = a.block === 'mute';   // an-space.js 沒載入時的退路：自己的頁面不放追蹤、封鎖
@@ -134,7 +150,7 @@
         if (!me) after += featHTML(a, blocked);
         var sub = [a.handle]; if (a.tag) sub.push(a.tag); if (a.gone) sub.push('已停用');
         box.innerHTML = AN.page({
-          key: 'acc:' + a.id, cls: 'an-prof', who: a, title: a.name, badge: AN.badge(a), sub: sub,
+          key: 'acc:' + a.id, cls: 'an-prof', who: a, title: a.name, badge: AN.badge(a), tab: tab, sub: sub,
           cover: coverSpec(a), bio: a.bio, chips: a.interests,
           stats: [[a.posts, '貼文'], [a.followers, '追蹤者', 'data-followers'], [a.following, '追蹤中']],
           actions: acts, after: after,
@@ -185,7 +201,8 @@
         });
         box.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function () { goOut(a, b.getAttribute('data-go'), b); }); });
       }).catch(function (e) {
-        if (!box.isConnected || current!==revision) return;
+        if (!box.isConnected || current!==revision || worldDead) return;
+        pendingRefresh=false;
         if (e && e.kind === 'missing') { box.innerHTML = AN.gone('account'); return; }
         box.innerHTML = AN.fail(e, 'retry-acc');
         var r = box.querySelector('[data-a="retry-acc"]');
@@ -339,14 +356,91 @@
   };
 
   // ---------- 事件 ----------
+  // 每次只替這個可見的分頁排一個最近的狀態變更。步驟只執行本機規則。
+  var worldTimer=0, worldDue=0, worldVisible=true, worldDead=false, worldPending=false;
+  function worldActive() {
+    return !worldDead && AN.LIVE && worldVisible && !document.hidden && AN.S.tab==='events';
+  }
+  function worldWake() {
+    clearTimeout(worldTimer);
+    if(!worldActive())return;
+    if(worldPending || (worldDue && worldDue<=Date.now())) {
+      worldTimer=setTimeout(function(){
+        if(!worldActive())return;
+        const due=worldDue && worldDue<=Date.now();
+        worldPending=false;worldDue=0;
+        const next=due ? AN.api('/api/an/world/advance',{}).catch(()=>{}) : Promise.resolve();
+        next.then(()=>{if(worldActive())AN.reload(true).catch(()=>{});});
+      },90);
+    } else if(worldDue)worldTimer=setTimeout(worldWake,Math.max(1,Math.min(2147483000,worldDue-Date.now())));
+  }
+  AN.worldRendered=function(el,tab) {
+    clearTimeout(worldTimer);
+    worldDue=0;
+    if(tab!=='events')return;
+    worldPending=false;
+    var jump=AN.S.worldLink;
+    delete AN.S.worldLink;
+    var target=null;
+    el.querySelectorAll('[data-world-id]').forEach(function(card){
+      const d=Number(card.dataset.due);
+      if(d>0 && (!worldDue || d<worldDue))worldDue=d;
+      if(card.dataset.worldId===jump)target=card;
+    });
+    if(target) {
+      target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
+    } else if(jump)AN.toast('這一章已不在最近的事件中');
+    worldWake();
+  };
+  if(W?.onVisibility)W.onVisibility(show=>{
+    const returned=!worldVisible && !!show;
+    worldVisible=!!show;worldWake();
+    if(returned && !worldDead)AN.refreshProfiles(true);
+  });
+  if(W?.onOwnerChange)W.onOwnerChange(()=>{worldDead=true;clearTimeout(worldTimer);AN.refreshProfiles(false);});
+  if(W?.on)W.on(function(e) {
+    if(worldDead || e?.type!=='refresh')return;
+    if(['an:contacts','an:world','an:events','characters','all'].includes(e.scope))AN.refreshProfiles(worldVisible);
+    if(!['an:world','an:events','all'].includes(e.scope))return;
+    if(AN.S.tab==='events') { worldPending=true;worldWake(); }
+    if(e.scope==='an:world' && AN.worldChanged)AN.worldChanged();
+  });
+  function worldData(e) {
+    const w=e.world;
+    if(!w)return '';
+    const bounds=[e.startsAt,e.endsAt,w.closeAt].filter(t=>w.enabled && !w.result && t>e.asOf);
+    const due=bounds.length?Date.now()+Math.min(...bounds)-e.asOf:0;
+    return ' data-world-id="'+esc(e.id)+'" data-due="'+due+'"';
+  }
+  function worldHTML(e) {
+    var w=e.world;
+    if(!w)return '';
+    var note=w.result || (!w.enabled ? '已暫停世界事件' : e.phase==='finished' ? '活動已結束，等候下一次結算。' :
+      w.mine ? '已報到 · 你選擇「'+w.mine+'」' : e.phase==='upcoming' ? '活動開始後可參與。' : '選擇會同時報到，每場限一次。也可以只看角色的選擇。');
+    if(!w.result && w.enabled && e.phase!=='finished')note+=' 結束時間 '+AN.full(e.endsAt)+'。';
+    const buttons=w.canChoose?['a','b'].map(function(k){
+      return '<button type="button" class="an-btn ghost sm" data-a="world-choice" data-id="'+esc(e.id)+'" data-ver="'+Number(e.ver)+'" data-choice="'+k+'">'+esc(k==='a'?w.left:w.right)+'</button>';
+    }).join(''):'';
+    return '<p class="an-hint" data-world-state>'+esc(note)+'</p>'+(buttons?'<div class="an-btns">'+buttons+'</div>':'');
+  }
+  AN.on('world-choice',function(b){
+    const id=AN.cleanId(b.dataset.id), mount=b.closest('[data-world-id]');
+    if(!id || !mount || b.disabled || !worldActive())return;
+    mount.querySelectorAll('[data-choice]').forEach(x=>{x.disabled=true;});
+    AN.api('/api/an/world/'+encodeURIComponent(id)+'/choice',{ver:Number(b.dataset.ver),choice:b.dataset.choice})
+      .then(()=>{if(worldActive())return AN.reload(true);})
+      .catch(e=>{if(worldActive())AN.toast(AN.why(e));})
+      .finally(()=>{if(mount.isConnected)mount.querySelectorAll('[data-choice]').forEach(x=>{x.disabled=false;});});
+  });
   AN.renderEvents = function (el) {
     return AN.api('/api/an/events').then(function (r) {
       var list = r.events || [];
-      var head = '<div class="an-sec"><h2>公共事件</h2><small>世界頻道的組隊結果、你發起的活動</small><button type="button" class="an-link" data-a="newevent">發起活動</button></div>';
+      var head = '<div class="an-sec"><h2>公共事件</h2><small>世界事件、世界頻道與你發起的活動</small><button type="button" class="an-link" data-a="newevent">發起活動</button></div>';
       if (!list.length) { el.innerHTML = head + AN.empty('還沒有事件', '世界頻道組隊回來、或你發起活動時，事件會出現在這裡，城市新聞會報導，相關的角色會在動態裡提起。', '<button type="button" class="an-btn sm" data-a="newevent">發起活動</button>'); return; }
       el.innerHTML = head + '<div class="an-list">' + list.map(function (e) {
-        return '<article class="an-post"><div class="an-who"><b>' + esc(e.title) + '</b><time datetime="' + new Date(e.at).toISOString() + '">' + AN.when(e.at) + '</time></div>' +
+        return '<article class="an-post"'+worldData(e)+'><div class="an-who"><b>' + esc(e.title) + '</b><time datetime="' + new Date(e.at).toISOString() + '">' + AN.when(e.at) + '</time></div>' +
           '<div class="an-sub">' + esc(e.srcLabel) + '</div>' + (e.body ? '<div class="an-txt">' + esc(e.body) + '</div>' : '') +
+          worldHTML(e) +
           (e.actors.length ? '<div class="an-meta"><span class="an-faces" aria-hidden="true">' + e.actors.slice(0, 5).map(function (a) { return AN.av(a, 24); }).join('') + '</span><span>' + e.actors.map(function (a) { return esc(a.id === 'me' ? '你' : a.name); }).join('、') + '</span></div>' : '') +
           (e.news ? '<div class="an-acts" style="margin-left:0"><button type="button" class="an-btn ghost sm" data-a="open" data-id="' + esc(e.news) + '">' + svg(IC.news) + '看新聞和大家的反應</button></div>' : '<p class="an-hint" style="margin-top:6px">城市新聞下次更新時會報導。</p>') + '</article>';
       }).join('') + '</div>';

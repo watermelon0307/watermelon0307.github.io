@@ -1,0 +1,14 @@
+{
+  "schema": "warmth.app",
+  "schemaVersion": 1,
+  "name": "一行拾光",
+  "author": "WARMTH",
+  "description": "記下今天看到的顏色，選一行文字帶回檔案，或為明天留個提醒。",
+  "icon": {"emoji": "✎", "color": "#75538F"},
+  "sdk": {
+    "api": 1,
+    "id": "example.warmth.ink",
+    "version": "1.0.0",
+    "permissions": ["notes.propose", "agenda.propose"]
+  }
+}

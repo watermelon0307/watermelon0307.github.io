@@ -11,10 +11,18 @@
 (function () {
   'use strict';
   var H = null;   // { api, toast, esc, when, oops }
+  var revision = 0;
+  function stop() {
+    revision++;
+    S.list = null;
+    S.sure = {};
+    S.full = {};
+    S.c = null;
+  }
   var S = { st: 'pending', list: null, c: null, sure: {}, full: {} };
   var TABS = [['pending', '審核中'], ['reported', '被檢舉'], ['approved', '已上架'], ['rejected', '被退回'], ['hidden', '已下架'], ['', '最近全部']];
   var ST = { pending: ['審核中', 'pending'], approved: ['已上架', 'approved'], rejected: ['被退回', 'rejected'], hidden: ['已下架', 'hidden'] };
-  var KIND = { app: 'App', theme: '主題', statusbar: '狀態欄', wallpaper: '桌布', icons: '圖示包', bubble: '聊天氣泡' };
+  var KIND = { stage: '展演劇本', table: '跑團模組', app: 'App', theme: '主題', statusbar: '狀態欄', wallpaper: '桌布', icons: '圖示包', bubble: '聊天氣泡' };
   var BY = { reports: '玩家檢舉（3 人）', ops: '營運', review: '自動審核' };
   var REP = { malware: '偷資料、惡意程式', sexual: '色情或露骨', minor: '涉及未成年', hate: '仇恨或歧視', harass: '騷擾、霸凌', spam: '廣告、洗版', privacy: '洩露個人資料', copyright: '抄襲、侵權', other: '其他' };   // 跟 os/market.js 的 REPORTS 一樣
   // App 試跑的沙盒：沒有 allow-same-origin（碰不到後台的登入資料），CSP 不准連網、不准載外部東西
@@ -52,11 +60,16 @@
   }
   function load() {
     var el = document.getElementById('mklist'); if (!el) return;
+    // Retire manuscripts on a filter switch, review or manual reload.
+    var generation = ++revision;
+    function active() { return generation === revision && el.isConnected; }
+    S.full = {}; S.list = null; S.sure = {};
     el.innerHTML = UI().loading('作品讀取中');
-    counts().then(function (c) { if (c) { S.c = c; chips(); } });
+    counts().then(function (c) { if (active() && c) { S.c = c; chips(); } });
     H.api('/admin/market?status=' + encodeURIComponent(S.st) + '&limit=60').then(function (r) {
+      if (!active()) return;
       S.list = Array.isArray(r) ? r : (r && r.list) || []; draw();
-    }, function (e) { el.innerHTML = UI().state(e, 'data-o="mk-re"', '市場的作品讀不到'); });
+    }, function (e) { if (active()) el.innerHTML = UI().state(e, 'data-o="mk-re"', '市場的作品讀不到'); });
   }
   function draw() {
     var el = document.getElementById('mklist'); if (!el) return;
@@ -88,8 +101,26 @@
   function content(id) {
     var r = S.full[id], c = r && r.content || {}, h = '';
     var rights = r.rights === 'original' ? '作者聲明原創' : r.rights === 'licensed' ? '作者聲明已取得分享授權' : '未提供授權聲明';
-    h += '<p class="op-fine">' + rights + (r.version ? ' · v' + esc(r.version) : '') +
-      (r.previous_id ? ' · 前一版 #' + esc(r.previous_id) + (r.previous_version ? ' v' + esc(r.previous_version) : '（已移除）') : '') + '</p>';
+    h += '<p class="op-fine">' + rights + (r.version ? ' · ' + esc(/^v/i.test(r.version)?r.version:'v'+r.version) : '') +
+      (r.previous_id ? ' · 前一版 #' + esc(r.previous_id) + (r.previous_version ? ' ' + esc(/^v/i.test(r.previous_version)?r.previous_version:'v'+r.previous_version) : '（已移除）') : '') + '</p>';
+    if (r.kind === 'stage') {
+      if (!c.script || !c.manifest || c.manifest.format!=='warmth.stage.edition/1' || !Array.isArray(c.script.scenes)) {
+        return h+'<p class="ol-reports">缺少完整劇本，請重新載入。</p>';
+      }
+      h += '<p class="op-fine">公開展演。請核對所有分支、舞台名、簡介與公開演出授權。不得含有聯絡方式、私人對話或引導離站的內容。</p>' +
+        '<pre>'+esc(JSON.stringify(c.script,null,2))+'</pre><p class="op-fine">SHA-256 · '+esc(c.manifest.sha)+'</p>';
+      if (c.withdrawn) return h+'<p class="ol-reports">作者已撤回，不能重新開放演出。</p>';
+      return h+'<label><input type="checkbox" id="mkreview'+esc(id)+'"> 已核對原稿、署名、全年齡規範與公開演出授權</label>';
+    }
+    if (r.kind === 'table') {
+      var doc=c.module, stamp=c.manifest;
+      if (!doc || !stamp || stamp.format!=='warmth.table.edition/1') return h+'<p class="ol-reports">原稿不完整，請重新載入。</p>';
+      h += '<p class="op-fine">主持人完整劇本，含未公開真相。請核對公開簡介有無劇透、內容分級、個人資料與散布權。</p>' +
+        '<p class="op-body">署名　'+esc(doc.author)+'<br>授權　'+esc(doc.license)+'</p>' +
+        '<pre>'+esc(JSON.stringify(doc,null,2))+'</pre><p class="op-fine">SHA-256 · '+esc(stamp.sha)+'</p>';
+      if (c.withdrawn) return h+'<p class="ol-reports">作者已撤回這一版，不能重新上架。</p>';
+      return h+'<label><input type="checkbox" id="mkreview'+esc(id)+'"> 已核對原稿、署名、全年齡規範與散布權</label>';
+    }
     if (r.kind === 'app') {
       var w = scan(c.html);
       h += w.length ? '<div class="ol-reports"><b>要留意</b>' + w.map(function (t) { return '<div>' + esc(t) + '</div>'; }).join('') + '</div>' : '<p class="op-fine">沒有看到需要特別留意的寫法。</p>';
@@ -104,11 +135,12 @@
     return h;
   }
   function see(b) {
-    var id = b.getAttribute('data-id'); b.disabled = true;
+    var id = b.getAttribute('data-id'), generation = revision; b.disabled = true;
     H.api('/admin/market/item?id=' + encodeURIComponent(id)).then(function (r) {
+      if (generation !== revision || !b.isConnected) return;
       S.full[id] = r || { kind: '', content: {} };
       var el = document.getElementById('mkc' + id); if (el) el.innerHTML = content(id);
-    }, function (e) { b.disabled = false; say(e); });
+    }, function (e) { if (generation !== revision || !b.isConnected) return; b.disabled = false; say(e); });
   }
   function run(b) {
     var id = b.getAttribute('data-id'), r = S.full[id], el = document.getElementById('mkrun' + id); if (!r || !el) return;
@@ -122,14 +154,26 @@
   }
   function review(b, action) {
     var id = Number(b.getAttribute('data-id')), k = String(id), ta = document.getElementById('mkwhy' + k), why = ta ? ta.value.trim() : '';
+    var target=(S.list||[]).find(function (x){return String(x.id)===k;});
+    if (!target || !b.isConnected) return;
+    if (action==='approve' && (target.kind==='table'||target.kind==='stage')) {
+      var copy=S.full[k], ack=document.getElementById('mkreview'+k);
+      if (!copy || copy.kind!==target.kind || copy.content.withdrawn || !ack || !ack.checked) {
+        H.toast('請先查看完整劇本，核對授權與分級。已撤回的版本無法重新上架。');
+        if (ack) ack.focus();
+        return;
+      }
+    }
     if ((action === 'reject' || action === 'hide') && !why) { H.toast('要寫原因：作者會在「我的上傳」看到'); if (ta) ta.focus(); return; }
     if (action === 'delete' && !S.sure[k]) { S.sure[k] = true; b.textContent = '確定刪除（找不回來）'; b.focus(); return; }
+    var generation = revision;
     b.disabled = true;
     H.api('/admin/market/review', { id: id, action: action, reason: why }).then(function () {
+      if (generation !== revision || !b.isConnected) return;
       delete S.sure[k]; delete S.full[k];
       H.toast(action === 'approve' ? '上架了' : action === 'reject' ? '退回了，作者看得到原因' : action === 'hide' ? '下架了，作者看得到原因' : '刪掉了');
       load();
-    }, function (e) { b.disabled = false; say(e); if (e.status === 404) load(); });
+    }, function (e) { if (generation !== revision || !b.isConnected) return; b.disabled = false; say(e); if (e.status === 404) load(); });
   }
   function click(a, b) {
     if (a === 'mk-st') { S.st = b.getAttribute('data-k'); S.sure = {}; chips(); load(); var f = document.querySelector('#mktabs [data-k="' + S.st + '"]'); if (f) f.focus(); return true; }
@@ -142,5 +186,5 @@
     if (a === 'mk-del') { review(b, 'delete'); return true; }
     return false;
   }
-  window.OpsMarket = { show: show, click: click, counts: counts, open: function (st) { S.st = st; } };   // open：從「舉報」頁點過來時先選好分類
+  window.OpsMarket = { stop: stop, show: show, click: click, counts: counts, open: function (st) { S.st = st; } };   // open：從「舉報」頁點過來時先選好分類
 })();

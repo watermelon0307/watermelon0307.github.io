@@ -4,7 +4,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {extname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const {chromium,webkit}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const types={
   '.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.html':'text/html',
@@ -26,9 +26,10 @@ export async function localBrowser(viewport={width:390,height:844},args=[],{serv
   try {
     await new Promise((ok,reject)=>srv.once('error',reject).listen(0,'127.0.0.1',ok));
     const base='http://127.0.0.1:'+srv.address().port;
-    browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args});
+    const touchKit=process.env.CHECK_WEBKIT==='1';
+    browser=touchKit?await webkit.launch():await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args});
     const context=await browser.newContext({viewport,locale:'zh-TW',serviceWorkers,
-      ...(mobileTouch?{hasTouch:true,isMobile:true,deviceScaleFactor:2}:{})});
+      ...(mobileTouch||touchKit?{hasTouch:true,isMobile:true,deviceScaleFactor:2}:{})});
     await context.route('**/*',route=>new URL(route.request().url()).origin===base ? route.continue() : route.abort());
     const page=await context.newPage();
     page.setDefaultTimeout(12000);

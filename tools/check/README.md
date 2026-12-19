@@ -58,6 +58,9 @@ node tools/check/offline-install.test.mjs # 換版核對必要檔、前次未完
 node tools/check/offline-delay.test.mjs # 預載逾時與排程釋放
 node tools/check/offline-warm.test.mjs # 預載核對的有效期限、版本、斷網和異常回應
 node tools/check/offline-delay.e2e.mjs # 連線仍在但沒有回應時的前景讀取
+node tools/check/asset-recovery.test.mjs # 同版快取、重試條件、退避、取消及跨視窗共用上限
+node tools/check/asset-recovery.e2e.mjs # 502／503／504 後套用 CSS、僅執行一次程式、離線比對檔案
+node tools/check/document-recovery.e2e.mjs # 首次打開生活頁、無憑證重試、既有快取與不重送 API
 node tools/check/offline-resume.test.mjs # 換版暫存、當前版本隔離、空間限制、網路錯誤與無效回應
 node tools/check/offline-resume.e2e.mjs # 最後一個檔案連續兩次中斷，重新核對主程式
 REPLACE_STAGED=1 node tools/check/offline-resume.e2e.mjs # 伺服器替換了同版本的主程式
@@ -70,6 +73,33 @@ node tools/relay-test/stream-reader.test.mjs # 首字等待、保活訊號、語
 node tools/relay-test/chat-burst.test.mjs # 重送「說完了」、不同資料庫、重疊批次、計時器與失敗復原
 ROOM_CASE=burst node tools/perf-test/chat-recovery.e2e.mjs # 手動連發、舊回執、封檔、刪除及兩次重開，核對等待數和操作按鈕
 PERF_ONLY=stream PERF_CPU=1 node tools/perf-test/perf.mjs # 在聊天室驗證斷線、逾時保留部分回覆、手動接續與過時寫入
+node tools/check/angel-events.test.mjs # 社團日期、時長、參與、關係、權限與讀取次數
+node tools/check/angel-events-guard.e2e.mjs # 交易中斷、撤回、恢復與背景邀約判斷
+node tools/check/agenda.test.mjs # 行事曆更新的時限、帳號與可見範圍
+node tools/check/agenda.e2e.mjs # 工作空間、社團、本週、群聊與重新進入
+ANGEL_DESKTOP=1 node tools/check/agenda.e2e.mjs # 桌面視窗重跑
+node tools/check/angel-world.test.mjs # 章節、分支、授權、千人上限與回滾
+node tools/check/angel-world.e2e.mjs # 世界事件、出席、行事曆、玩家選擇與下個篇章
+ANGEL_DESKTOP=1 node tools/check/angel-world.e2e.mjs # 桌面視窗重跑
+node tools/check/angel-events.e2e.mjs # 手機社團表態、臨時改期、報到、重開存檔
+ANGEL_DESKTOP=1 node tools/check/angel-events.e2e.mjs # 桌面重跑同一流程
+node tools/check/angel-sharing.test.mjs # ANGEL.NET 生活分享、輪替、安靜時段與遲到的模型回覆
+node tools/check/angel-sharing.e2e.mjs # 開啟與撤回授權、活動類別與心情隱藏
+node tools/check/angel-revoke.e2e.mjs # 生成期間停用再恢復，原請求不得發布
+node tools/check/phone-permission.e2e.mjs # 手機、日記授權、延遲回覆、到期及共用重試
+node tools/check/phone-pair.e2e.mjs # 兩部角色手機並行讀取、角色封鎖和共同對話
+node tools/check/phone-lease.e2e.mjs # 行動版到期、手動上鎖、跨視窗撤回及切換角色
+PHONE_DESKTOP=1 node tools/check/phone-lease.e2e.mjs # 桌面版重跑
+node tools/check/phone-directory.e2e.mjs # 角色聯絡人、最近七天、鎖定、撤回後遲到的資料
+PHONE_DESKTOP=1 node tools/check/phone-directory.e2e.mjs # 桌面版重跑
+node tools/check/angel-contacts.e2e.mjs # 生活排程實際出席、暫存的主頁與手機授權
+PHONE_DESKTOP=1 node tools/check/angel-contacts.e2e.mjs # 桌面側欄
+PERF_ONLY=angel node tools/perf-test/perf.mjs # 額度測試使用完整角色，讀書會涵蓋 07:29 休息和 07:30 醒來
+node tools/check/angel-music-privacy.e2e.mjs # 電台歌單、手機隱私鎖、深夜故事與中斷
+node tools/check/living-soul.test.mjs # 活動選擇、心情與時間邊界
+node tools/check/living-soul.e2e.mjs # 不開聊天室補算 72 小時，取最近 24 小時，暫停後不補發
+SOUL_DESKTOP=1 node tools/check/living-soul.e2e.mjs # 桌面端經由生命檔案開啟角色手機
+node tools/check/living-soul-guard.e2e.mjs # 五種延遲生成、撤權後再開、SQLite 交易回滾
 node tools/check/memory-correction.e2e.mjs # 更正讀書會時間、重建索引與重啟，核對模型收到的情境及撤權後的延遲結果
 node tools/vec-test/memo-scope.e2e.mjs    # 多選記憶的 24 種來源限制、延遲回覆、撤權和過期草稿
 node tools/vec-test/memo-boundary.e2e.mjs # 名稱和多媒體內容、原始模型回傳、個資模組故障與 60 則上限
@@ -123,10 +153,12 @@ node tools/check/offline-install.test.mjs
 OFFLINE_STARTUP=1 OFFLINE_AUDIT=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
 OFFLINE_STARTUP=visited OFFLINE_AUDIT=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
 OFFLINE_STARTUP=stale OFFLINE_AUDIT=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
+OFFLINE_STARTUP=voice OFFLINE_CHAT=1 node tools/check/offline-upgrade.e2e.mjs
 ```
 
 - `1` 驗證舊版已有的一般預載檔和舊版可能未下載的角色資料卡程式。對照組需使用支援本次清單中一般預載檔的版本，例如 V1.5.15。
 - `visited` 在舊版仍連線時先開啟聊天室，等待角色資料卡三個模組掛載。升級不得重新下載相同的三份程式。
+- `voice` 模擬上一版 `yw-voice-out.js` 內容不同。配合 `OFFLINE_CHAT=1` 或 `OFFLINE_ROLES=1`，檢查中斷後仍用舊版、重試只下載一次，以及離線可載入 `YWVoiceOut.speakLong`。這些檢查不發送真實語音請求。
 - `stale` 讓舊版的 `os/fx.css` 和 `os/mcp-chat.js` 內容不同，後者補抓時回傳 503。驗證離線時跳過兩份檔案，重連後內容全部相符。
 - 可與 `OFFLINE_CHAT=topics`、`OFFLINE_AUDIO=1`、`OFFLINE_DEVICE=bottle`、`OFFLINE_WORKSPACE=1` 等選項併用。曾開啟題庫時，`yw-hans.js` 仍由題庫的必要更新流程核對，選用檔案不得覆寫。
 

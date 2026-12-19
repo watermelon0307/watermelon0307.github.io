@@ -13,8 +13,13 @@
 #ws [hidden] { display: none !important; }
 .ws-vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+#ws-receipt { display:flex; align-items:center; gap:10px; margin:0 18px 12px; width:calc(100% - 36px); min-height:44px; border-radius:14px; padding:9px 14px; font-size:13px; color:var(--wk-ink,#27313D); background:var(--wk-card,#fff); box-shadow:var(--wk-shadow,0 1px 6px #1018300a) }
+#ws-receipt b { flex:none; font-weight:600 }
+#ws-receipt span { overflow-wrap:anywhere }
+#ws-receipt span:last-child { margin-left:auto; font-size:18px }
+
 /* 頂列 */
-.ws-top { position: absolute; z-index: 5; inset: 0 0 auto; height: 64px; padding: 12px 16px 0; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; }
+.ws-top { position: absolute; z-index: 5; inset: 0 0 auto; height: 64px; padding: 12px 16px 0; display: grid; grid-template-columns: 44px 1fr 44px 44px; align-items: center; }
 #ws .ws-top .wk-round { width: 44px; height: 44px; border-radius: 22px; margin: 0; }
 .ws-head { min-width: 0; text-align: center; }
 .ws-head h1 { font: 600 16px/1.2 var(--wk-serif, serif); letter-spacing: .16em; text-indent: .16em; white-space: nowrap; }

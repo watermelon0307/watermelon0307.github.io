@@ -18,7 +18,7 @@ const startup=process.env.OFFLINE_STARTUP?await import('./offline-startup.mjs'):
 const startupFiles=startup?.setup(current);
 let release=old,offline=false,drop='',loaded=0;
 const versions=new Map();
-let chatRequests=null;
+let chatRequests=null, attempt=null;
 const complete=['index.html','index.app.js','yw-sqlite.wasm','warmth-os.js','os/Main.dc.html','os/Home.dc.html','os/bridge.js','os/adapters.js'];
 const message='週日去圖書館，記得帶書。';
 const draft='我會帶上讀書筆記。';
@@ -35,18 +35,26 @@ async function serve(req,res,path,type){
     res.writeHead(503).end('offline profile script');
     return true;
   }
-  if (path===drop) {res.writeHead(503).end('unavailable');return true;}
-  const source=release===old?previous:root;
+  if (path===drop) {
+    if(attempt?.file===path)attempt.hits++;
+    res.writeHead(503,{'cache-control':'no-store'}).end('unavailable');
+    return true;
+  }
+  // Chromium can check for a worker on navigation back from the offline app.
+  // Only offer the candidate worker during the chosen interruption. Otherwise
+  // one install could cross two failure cases and fetch both files successfully.
+  const version=(path==='sw.js' && drop && !attempt) ? old : release;
+  const source=version===old?previous:root;
   let body=await readFile(resolve(source,path));
-  if (startup && release===old) body=startup.oldVersion(path,body);
-  if (path==='sw.js' && release===old) body=Buffer.from(body.toString().replace(/const VERSION = "[^"]+"/,'const VERSION = "'+old+'"'));
+  if (startup && version===old) body=startup.oldVersion(path,body);
+  if (path==='sw.js' && version===old) body=Buffer.from(body.toString().replace(/const VERSION = "[^"]+"/,'const VERSION = "'+old+'"'));
   if (path==='index.html' && release===old) body=Buffer.from(body.toString().replace(/(<meta name="yw-build" content=")[^"]+/, '$1'+old));
   // Even a CI run with a single checkout needs two distinguishable bundles.
   if (path==='index.app.js') body=Buffer.concat([body,Buffer.from('\nwindow.offlineBundle='+JSON.stringify(release)+';\n')]);
   if(chatApps && path==='os/chat-tidy.js' && release===old)
     body=Buffer.concat([body,Buffer.from(chatApps.marker)]);
-  let tag=versions.get(release+path);
-  if (!tag){tag='"'+createHash('sha256').update(body).digest('hex')+'"';versions.set(release+path,tag);}
+  let tag=versions.get(version+path);
+  if (!tag){tag='"'+createHash('sha256').update(body).digest('hex')+'"';versions.set(version+path,tag);}
   const headers={'content-type':type,'cache-control':'no-cache','etag':tag};
   const unchanged=req.headers['if-none-match']===tag;
   if(chatRequests && req.method==='GET')chatRequests.push({name:path,status:unchanged?304:200,bytes:unchanged?0:body.length});
@@ -154,6 +162,16 @@ async function sendWhileOffline(chat){
 const checkNotes=process.env.OFFLINE_NOTES==='1';
 const audio=process.env.OFFLINE_AUDIO==='1'?await import('./offline-audio.mjs'):null;
 const deviceApps=['1','bottle'].includes(process.env.OFFLINE_DEVICE)?await import('./offline-device.mjs'):null;
+const agent=process.env.OFFLINE_AGENT==='1'?await import('./offline-agent.mjs'):null;
+const widgets=process.env.OFFLINE_WIDGETS==='1'?await import('./offline-widgets.mjs'):null;
+const artworks=process.env.OFFLINE_ARTWORKS==='1'?await import('./offline-artworks.mjs'):null;
+const stage=process.env.OFFLINE_STAGE==='1'?await import('./offline-stage.mjs'):null;
+const developer=process.env.OFFLINE_SDK==='1'?await import('./offline-developer.mjs'):null;
+const quill=process.env.OFFLINE_QUILL==='1'?await import('./offline-quill.mjs'):null;
+const festival=process.env.OFFLINE_FESTIVAL==='1'?await import('./offline-festival.mjs'):null;
+const voyage=process.env.OFFLINE_VOYAGE==='1'?await import('./offline-voyage.mjs'):null;
+const play=process.env.OFFLINE_PLAY==='1'?await import('./offline-play.mjs'):null;
+const table=process.env.OFFLINE_TABLE==='1'?await import('./offline-table.mjs'):null;
 const workspace=process.env.OFFLINE_WORKSPACE==='1'?await import('./offline-workspace.mjs'):null;
 const roleApps=process.env.OFFLINE_ROLES==='1'?await import('./offline-roles.mjs'):null;
 const applications=process.env.OFFLINE_APPS==='1'?await import('./offline-apps.mjs'):null;
@@ -237,23 +255,63 @@ async function checkChat(expected) {
       report.device=await deviceApps.verify(page,build,auditCache);
       pass('換版後立即斷網，裝置設定可進入捷徑，主畫面能讀取先前的天氣，程式逐一符合新版');
     }
+    if (agent && expected===build) {
+      report.agent=await agent.verify(page,build,()=>boot(build));
+      pass('Flow 舊草稿與未核准任務離線保留，重開不沿用檢視票據，逐次確認才產生一次結果');
+    }
+    if (widgets && expected===build) {
+      report.widgets=await widgets.verify(page,build,report.originalWidgets,()=>boot(build));
+      pass('小組件換版後離線保存排列，關閉私人預覽後再重開，資料保留且預覽未恢復');
+    }
+    if (artworks && expected===build) {
+      report.artworks=await artworks.verify(page,build,report.originalTheme,()=>boot(build));
+      pass('舊版主題草稿離線換版，新增桌布畫板並套用，重開後原配色及畫板完整');
+    }
+    if (stage && expected===build) {
+      report.stage=await stage.verify(page,build,report.originalActor,()=>boot(build));
+      pass('舊版形象與小劇場更新後斷網，造型可還原，劇本和分支進度可重開');
+    }
+    if(developer&&expected===build){
+      report.developer=await developer.verify(page,build,()=>boot(build));
+      pass('工坊程式與舊設定在離線更新前後一致。新裝的 SDK 應用重新開機後仍需啟用');
+    }
+    if(quill&&expected===build){
+      report.quill=await quill.verify(page,build,()=>boot(build));
+      pass('雙人創作室更新後離線預覽，檢查本機原稿、提案安全性與快取內容');
+    }
+    if(festival&&expected===build){
+      report.festival=await festival.verify(page,build,()=>boot(build));
+      pass('展演離線重開劇本送審預覽，不含私人設定，不會投稿或保留觀眾資料');
+    }
+    if(voyage&&expected===build){
+      report.voyage=await voyage.verify(page,build,()=>boot(build));
+      pass('旅途手帳更新後保留舊章，斷線編輯短記，冷啟動後可進入夢境核對');
+    }
+    if (play && expected===build) {
+      report.play=await play.verify(page,build,()=>boot(build));
+      pass('遊戲中心換版後，離線可查看關卡與玩法，沒有建立任何對局或私聊快取');
+    }
+    if (table && expected===build) {
+      report.table=await table.verify(page,build,report.originalModule,()=>boot(build));
+      pass('跑團換版後斷網，從舊大廳開啟工坊、匯入模組、寫入虛擬檔案，重開後新舊資料完整');
+    }
     if (workspace && expected===build) {
       report.workspace=await workspace.verify(page,build,()=>boot(build));
       pass('工作空間離線更新後重開，釘選待辦和隨手記可讀寫、停用分享仍生效');
     }
     if (roleApps && expected===build) {
       report.roleApps=await roleApps.visit(page,build);
-      pass('斷網重開角色生命檔案、角色手機、夢境和時鐘，鬧鐘設定保持且程式檔案逐一符合新版');
+      pass('斷網重開角色生命檔案、角色手機、夢境、時鐘與 ANGEL.NET 分享設定，鬧鐘設定保持且程式檔案逐一符合新版');
     }
     if (expected===build) {
-      // Both defer scripts are part of the index now. Check actual execution
+      // The subscription and guest listeners load together. Check execution
       // as well as bytes before the reconnect / idle preloader can help.
-      const guestScripts=['os/link-api.js','os/link-guests.js'];
+      const guestScripts=['yowen-supabase.js','os/link-api.js','os/link-guests.js'];
       const expectedGuests=await Promise.all(guestScripts.map(async path=>
         createHash('sha256').update(await readFile(resolve(root,path))).digest('hex')));
       const cached=await page.evaluate(async({build,files})=>{
         const cache=await caches.open('yw-shell-'+build);
-        if (!window.WarmthLink?.bindInbox || !window.WarmthGuests?.sync) return [];
+        if (!window.YowenSupabaseAuth?.create || !window.WarmthLink?.bindInbox || !window.WarmthGuests?.sync) return [];
         return Promise.all(files.map(async path=>{
           const response=await cache.match('/'+path);
           if (!response?.ok) return '';
@@ -263,7 +321,7 @@ async function checkChat(expected) {
       },{build,files:guestScripts});
       assert.deepEqual(cached,expectedGuests);
       report.guestScripts=Object.fromEntries(guestScripts.map((path,i)=>[path,cached[i]]));
-      pass('離線啟動已載入聯機與群聊角色程式，兩個快取檔案內容均符合新版');
+      pass('離線啟動已載入即時訂閱、聯機與群聊角色程式，三個快取檔案內容均符合新版');
       assert.equal(await page.evaluate(()=>!!(window.WarmthChatHUD?.status && window.WarmthExtras?.prefs &&
         window.WarmthToolbox?.open && ['chat-hud','chat-tools'].every(name=>
           document.querySelector('link[href$="/'+name+'.css"]')?.sheet))),true);
@@ -272,6 +330,7 @@ async function checkChat(expected) {
     const chat=await openOfflineChat();
     if(startup && expected===build){
       report.startup=await startup.verify(chat,startupFiles,auditCache);
+      pass('立即離線後朗讀程式可用，未變更時無需再下載');
       pass('離線開啟角色資料卡程式，逐檔核對啟動資源，未沿用已變更的檔案');
     }
     if(chatApps){
@@ -426,6 +485,15 @@ async function checkPreloadAfterReconnection(){
 // already in flight, and require actual controller + versioned cache evidence
 // before accepting an update which finished before we could subscribe.
 async function update() {
+  assert.equal(attempt,null);
+  attempt={file:drop,hits:0};
+  try {
+    const state=await observeUpdate();
+    if(attempt.file)assert.ok(attempt.hits>0,'expected HTTP 503 for '+attempt.file);
+    return state;
+  } finally { attempt=null; }
+}
+async function observeUpdate() {
   return page.evaluate(async({build,old})=>{
     const registration=await navigator.serviceWorker.getRegistration();
     if(!registration)throw Error('Missing service worker registration');
@@ -518,6 +586,18 @@ try {
   if (chatApps) report.chatBefore=await chatApps.prepare(page,old);
   if (audio) report.audioBefore=await audio.prepare(page,old);
   if (deviceApps) report.deviceBefore=await deviceApps.prepare(page,old);
+  if (agent) report.originalAgent=await agent.prepare(page,old);
+  if (widgets) report.originalWidgets=await widgets.prepare(page,old);
+  if (artworks) report.originalTheme=await artworks.prepare(page,old);
+  if (stage) report.originalActor=await stage.prepare(page,old);
+  if (voyage) await voyage.prepare(page,old);
+  // Check TABLE's cold cache before visiting PLAY, which legitimately
+  // fetches their shared clock and refresh queue (os/shared/live.mjs).
+  if (table) report.originalModule=await table.prepare(page,old);
+  if (play) await play.prepare(page,old);
+  if (developer) await developer.prepare(page,old);
+  if (quill) await quill.prepare(page,old);
+  if (festival) await festival.prepare(page,old);
   if (workspace) report.workspaceBefore=await workspace.prepare(page,old);
   if (roleApps) report.roleBefore=await roleApps.visit(page);
   if (checkNotes) await prepareNotes();
@@ -547,6 +627,110 @@ try {
   await checkChat(old);
   pass('更新期間主程式 503，保留可離線開啟的舊版');
   await page.goto(base+'/check.html');
+  if(developer){
+    drop='os/developer/player.mjs';
+    const state=await update();
+    assert.equal(state,'redundant','SDK 缺少權限核對程式時應保留上一版');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await developer.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass('SDK 更新中斷時，離線舊版仍可讀工坊檔案');
+  }
+  if(quill){
+    drop='os/quill/document.mjs';
+    const state=await update();
+    assert.equal(state,'redundant','創作室缺少檔案檢查要保留上一版');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await quill.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass('創作室更新中斷時，仍可離線核對上一版劇本');
+  }
+  if(festival){
+    drop='os/festival/scene.mjs';
+    const state=await update();
+    assert.equal(state,'redundant','展演缺少場景要保留上一版');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await festival.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass('展演程式更新中斷時，仍可離線核對上一版劇本');
+  }
+  if(voyage){
+    drop='os/voyage/views.mjs';
+    const state=await update();
+    assert.equal(state,'redundant','旅途手帳內容不齊前保留前一版');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await voyage.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass('更新中斷時，仍可離線開啟上一版手帳的印章');
+  }
+  if(play){
+    drop='os/play/game.mjs';
+    const state=await update();
+    assert.equal(state,'redundant','不能啟用不完整的遊戲中心');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await play.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass('遊戲程式更新中斷時可從上一版離線開啟關卡說明');
+  }
+  if(table){
+    drop='os/modules/library.mjs';
+    const state=await update();
+    report.editionsInterrupted={state,previous:await shell(old)};
+    assert.equal(state,'redundant','書庫驗證程式中斷時不可啟用不完整的跑團套件');
+    assert.deepEqual(report.editionsInterrupted.previous,report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {
+      await boot(old);
+      report.editionsRollback=await table.rollback(page,report.originalModule);
+    } finally {
+      offline=false;
+      await context.setOffline(false);
+    }
+    await page.goto(base+'/check.html');
+    pass('模組書庫更新中斷時保留上一版，離線重開仍可讀取舊稿');
+  }
+  if(agent){
+    drop='os/flow/tasks.mjs';
+    const state=await update();
+    report.agentInterrupted={state,previous:await shell(old)};
+    assert.equal(state,'redundant','必須保留有完整執行器與編輯器的上一版');
+    assert.deepEqual(report.agentInterrupted.previous,report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {
+      await boot(old);
+      report.agentRollback=await agent.rollback(page);
+      assert.deepEqual(report.agentRollback,report.originalAgent);
+    } finally {
+      offline=false;
+      await context.setOffline(false);
+    }
+    await page.goto(base+'/check.html');
+    pass('任務列表更新中斷時，離線重開舊版仍保留草稿與待核准狀態');
+  }
   if(workspace){
     drop='os/workspace.js';
     const state=await update();
@@ -583,6 +767,18 @@ try {
     }
     pass(label);
   }
+  if(report.startupBefore?.replacePlayback && (chatApps || roleApps)){
+    drop='yw-voice-out.js';
+    const state=await update();
+    report.playbackInterrupted={state,previous:await shell(old)};
+    assert.equal(state,'redundant','不可啟用缺少語音播放程式的版本');
+    assert.deepEqual(report.playbackInterrupted.previous,report.original);
+    assert.equal((await shell(build)).files,0);
+    await checkChat(old);
+    assert.equal(await page.evaluate(()=>!!window.YWVoiceOut),true);
+    await page.goto(base+'/check.html');
+    pass('新版朗讀程式 503 時保留舊版，斷網可讀對話且播放程式仍在');
+  }
   if(chatApps){
     report.chatInterrupted={};
     for(const file of chatApps.interrupted){
@@ -607,7 +803,13 @@ try {
     assert.deepEqual(report.cloudInterrupted.previous.missing,[]);
     assert.equal((await shell(build)).files,0);
     await checkChat(old);
-    pass('雲端存檔模組 503 後仍能離線打開舊版，驗證原程式內容和訊息');
+    // Force the automatic navigation check between two fault injections.
+    await page.evaluate(async()=>{
+      const reg=await navigator.serviceWorker.getRegistration();
+      await reg.update();
+      if(reg.installing || reg.waiting)throw Error('unexpected update outside the test attempt');
+    });
+    pass('雲端存檔模組 503 後仍能離線打開舊版，重新連線檢查更新仍保留原版');
     await page.goto(base+'/check.html');
   }
   if(applications){
@@ -620,7 +822,7 @@ try {
     pass('權限程式 503 時，保留原版並清除未完成的下載');
     if (process.env.OFFLINE_GUESTS==='1') {
       report.guestInterrupted={};
-      for (const file of ['os/link-api.js','os/link-guests.js']) {
+      for (const file of ['yowen-supabase.js','os/link-api.js','os/link-guests.js']) {
         drop=file;
         const state=await update();
         report.guestInterrupted[file]={state,previous:await shell(old)};
@@ -628,11 +830,11 @@ try {
         assert.deepEqual(report.guestInterrupted[file].previous.missing,[]);
         assert.equal((await shell(build)).files,0);
       }
-      pass('聯機和群聊角色腳本依序中斷，各次安裝均保留舊版，沒有啟用未完成的下載');
+      pass('即時訂閱、聯機和群聊角色腳本依序中斷，各次安裝均保留舊版，沒有啟用未完成的下載');
     }
     if (roleApps) {
       report.roleInterrupted={};
-      for (const file of ['os/lifefile.js','os/ta-phone.js','os/clock3d.js','os/phone-agent.js','os/dream.js']) {
+      for (const file of ['os/lifefile.js','os/ta-phone.js','os/clock3d.js','os/phone-agent.js','os/dream.js','os/angel/an-settings.js']) {
         drop=file;
         const state=await update();
         report.roleInterrupted[file]={state,previous:await shell(old)};
@@ -651,7 +853,7 @@ try {
         assert.deepEqual(apps,[true,true,true,true]);
         report.previousAlarm=await page.evaluate(()=>window.YWPhoneAgent?.clock?.list()?.length);
         assert.equal(report.previousAlarm,1);
-        pass('五項角色與鬧鐘資源分別中斷後，舊版和原鬧鐘記錄均保留');
+        pass('六項角色、鬧鐘與社群資源分別中斷後，舊版和原鬧鐘記錄均保留');
       } finally {
         offline=false;
         await context.setOffline(false);

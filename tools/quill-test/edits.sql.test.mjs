@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import {desk,uuid,note,offer,state,list,history,act,propose,lookup} from './db.mjs';
+
+await desk(async({a,b,c,b2,scalar})=>{
+  const {id}=await offer(a,b,note());
+  await act(b,id,1,'join');
+  const first=await state(a,id);
+  const shared=first.body.lines;
+  await assert.rejects(propose(a,id,1,'text.3','','X'),/FIELD/);
+  await assert.rejects(propose(a,id,2,'text.0',shared[0],'X'),/CONFLICT/);
+  await assert.rejects(propose(c,id,1,'text.0',shared[0],'X'),/ACCESS/);
+  await assert.rejects(propose(a,id,1,'text.0',shared[0],'X',uuid(),false),/CONFIRM/);
+  await assert.rejects(propose(a,id,1,'text.0',shared[0],'X',uuid(),true,b.pid),/CONFIRM/);
+  await assert.rejects(propose(a,id,1,'text.0',shared[0],'https://example.invalid/'),/SAFETY/);
+  await assert.rejects(propose(a,id,1,'text.0','過期','X'),/CONFLICT/);
+  await Promise.all([
+    propose(a,id,1,'text.0',shared[0],'小島的黃昏。'),
+    propose(b,id,1,'text.0',shared[0],'日落後。')
+  ]);
+  const send=uuid();
+  const req=u=>propose(u,id,1,'text.1','','第二段。',send);
+  const [left,right]=await Promise.all([req(b),req(b2)]);
+  assert.notEqual(left.duplicate,right.duplicate);
+  await assert.rejects(propose(b,id,1,'text.1','','新的內容'),/PENDING/);
+  await assert.rejects(propose(b,id,1,'text.1','','新的內容',send),/REQUEST/);
+  const current=await state(b,id);
+  assert.equal(current.tick,5);assert.equal(current.revision,1);
+  assert.equal(current.changes.length,3);
+  assert.equal(current.waiting,1);
+  assert.equal((await state(a,id)).waiting,2);
+  assert.deepEqual(current.body,note());
+  const mine=current.changes.find(x=>x.mine&&x.path==='text.0').id;
+  const other=current.changes.find(x=>!x.mine).id;
+  const second=current.changes.find(x=>x.path==='text.1').id;
+  await assert.rejects(act(b,id,5,'accept',mine),/ACCESS/);
+  await assert.rejects(act(b,id,5,'withdraw',other),/ACCESS/);
+  await assert.rejects(act(c,id,5,'accept',mine),/ACCESS/);
+  const key=uuid();
+  const replies=await Promise.all([act(b,id,5,'accept',other,key),act(b2,id,5,'accept',other,key)]);
+  assert.notEqual(replies[0].duplicate,replies[1].duplicate);
+  assert.equal((await lookup(b,key)).revision,2);
+  await assert.rejects(act(a,id,5,'accept',mine),/CHANGED/);
+  await assert.rejects(act(a,id,6,'accept',mine),/CONFLICT/);
+  const decided=await state(a,id);
+  assert.equal(decided.changes.find(c=>c.id===mine).conflict,true);
+  assert.equal(decided.changes.find(c=>c.id===second).conflict,false);
+  await act(a,id,6,'accept',second);
+  await propose(a,id,3,'text.0','小島的黃昏。',shared[0]);
+  const revert=(await state(b,id)).changes.find(c=>!c.mine).id;
+  await act(b,id,8,'accept',revert);
+  // The line changed back but a reviewer must still see the conflict.
+  assert.equal((await state(a,id)).changes[0].conflict,true);
+  await assert.rejects(act(a,id,9,'accept',mine),/CONFLICT/);
+  await act(b,id,9,'withdraw',mine);
+  const out=await state(a,id);
+  assert.equal(out.body.lines[0],shared[0]);
+  assert.equal(out.body.lines[1],'第二段。');
+  assert.notEqual(first.digest,out.digest);
+  assert.equal(out.revision,4);
+  assert.equal(out.changes.length,0);
+  const log=await history(b,id);
+  assert.equal(log.items.length,4);
+  assert.deepEqual(log.items.map(x=>x.state).sort(),['accepted','accepted','accepted','withdrawn']);
+  const shut=uuid();
+  await act(a,id,10,'close',null,shut);
+  assert.equal((await act(a,id,10,'close',null,shut)).duplicate,true);
+  assert.equal((await list(a,'archive')).items.length,1);
+  assert.equal((await state(b,id)).phase,'closed');
+  assert.equal((await state(b,id)).body,undefined);
+  await assert.rejects(history(b,id),/ACCESS/);
+  assert.equal(await scalar('(select count(*)::int from warmth_studio_private.edits where project=$1)',id),0);
+  assert(await scalar("(select title='' and body is null and digest='' from warmth_studio_private.projects where id=$1)",id));
+  console.log('Overlapping changes, parallel unrelated fields, duplicate receipt, stale review, conflict after revert and mutual cleanup checked.');
+});

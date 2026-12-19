@@ -153,6 +153,84 @@
     if (!e.chatted) return 'TA 自己的生活還沒開始記錄：你們還沒在私聊說過話。';
     return met + 'TA 自己的生活還沒開始記錄。';
   }
+
+  const GAUGES = { mood:'心情',energy:'精力',focus:'專注力',social:'社交意願',satisfaction:'生活滿足感',stress:'壓力' };
+  const CAUSES = { instruction:'指定安排',schedule:'日程',energy:'補充精力',fatigue:'休息',need:'日常需求',mood:'心境',interest:'興趣',goal:'個人目標',weather:'城市天氣',event:'活動' };
+  function soulCurve(series) {
+    if (series.length < 2) return '';
+    // 時間橫軸固定為 24 小時，取樣中斷時斷線，不補點。
+    const last = series[series.length-1].at;
+    let path = '', prev = 0;
+    for (const s of series) {
+      const x = 235 - 230 * (last - s.at) / 864e5, y = 31 - .26*s.mood;
+      path += (prev && s.at - prev <= 3600000 ? 'L' : 'M') + x.toFixed(2) + ' ' + y.toFixed(2);
+      prev = s.at;
+    }
+    const text = series.map(s=>md(s.at)+' '+hm(s.at)+' '+s.mood+'%').join('，');
+    return '<ul class="lf-spark"><li><span class="lf-sp-n">24 小時心情</span>' +
+      '<span class="lf-sp-w" role="img" aria-label="'+esc(text)+'"><svg class="lf-sp" viewBox="0 0 240 36" preserveAspectRatio="none" aria-hidden="true">' +
+      '<path class="base" vector-effect="non-scaling-stroke" d="M5 31H235"/><path class="ln" vector-effect="non-scaling-stroke" d="'+path+'"/></svg></span>' +
+      '<b class="wk-num">'+Number(series[series.length-1].mood)+'%</b></li></ul>';
+  }
+  function soulWeek(s) {
+    if (!s.days?.length) return '';
+    const txt=(k,base,n,v)=>String(window.WarmthI18n?.t('soul.'+k,base) || base)
+      .replace('{n}',n).replace('{v}',v);
+    const trend=s.state?.trend;
+    const rows=s.days.slice().reverse().map(d=>{
+      const mean=Number.isInteger(d.mood) ? txt('mean','平均心情 {v}%（{n} 筆）',d.samples,d.mood) : '';
+      const work=d.activities.map(x=>x.label+' '+txt('duration','{n} 分鐘',x.minutes)).join(' · ');
+      return '<p class="lf-note"><b>'+esc(d.day)+'</b>'+esc(mean ? ' · '+mean : '')+'<br>'+esc(work)+'</p>';
+    });
+    return '<details data-part="week" class="lf-week"><summary>'+esc(txt('week','近 7 天的生活紀錄'))+'</summary>'+
+      '<p class="lf-note">'+esc(txt('note','按角色當地日期整理。只計入已模擬的時段，缺少取樣時不估算心情。'))+'</p>'+
+      (trend ? '<p class="lf-note"><b>'+esc(txt('trend','近期心境 {v}%（{n} 日平均）',trend.days,trend.mood))+'</b></p>' : '')+
+      rows.join('')+'</details>';
+  }
+  function soulHtml(s) {
+    if (!s || s.status==='off') return '';
+    const note = { locked:'行程尚未開放，生活狀態保密。', paused:'自主生活已暫停。', pending:'尚未有近期的模擬紀錄。' }[s.status];
+    if (note) return '<p class="lf-note">'+note+'</p>';
+    if (!s.metrics || !s.activity) return '';
+    const h = (s.history || []).slice().reverse(), last = h[0];
+    const motive = last && last.action===s.activity.action && s.asOf-last.at<=3600000 ? CAUSES[last.reason] : '';
+    const title = '模擬活動 · '+s.activity.label+(motive?'（'+motive+'）':'')+' · '+hm(s.asOf);
+    const meters = Object.keys(GAUGES).filter(k=>Number.isFinite(s.metrics[k]))
+      .map(k=>meter({name:GAUGES[k],value:s.metrics[k],percent:true})).join('');
+    const state = s.state;
+    const mood = state ? [state.label, state.recent==null ? '' : '近 6 小時平均 '+state.recent+'%',
+      state.baseline==null ? '' : '平常心情 '+state.baseline+'%'].filter(Boolean).join(' · ') : '';
+    return '<details data-part="now"><summary>'+esc(title)+'</summary><p class="lf-note">本機模擬，背景依裝置狀態更新。數值為估算。</p>' +
+      (s.intention ? '<p class="lf-note">想法示例（規則模擬）「'+esc(s.intention)+'」</p>' : '')+
+      '<div class="lf-acts"><button type="button" class="lf-link" data-a="soul-schedule">生活日程</button>'+
+      '<button type="button" class="lf-link" data-a="soul-phone">手機與日記</button>'+
+      '<button type="button" class="lf-link" data-a="soul-relation">關係與成長</button></div>'+
+      '<ul class="lf-meters">'+meters+'</ul>'+(mood ? '<p class="lf-note">'+esc(mood)+'</p>' : '')+soulCurve(s.curve || [])+
+      soulWeek(s)+(h.length ? '<details data-part="trail"><summary>近 24 小時生活軌跡</summary><ol>'+h.map(x=>'<li>'+esc(md(x.at)+' '+hm(x.at)+' · '+x.label+' · '+(CAUSES[x.reason]||'日常需求'))+'</li>').join('')+'</ol></details>' : '')+'</details>';
+  }
+  let soulRevision = 0, soulQueued = false;
+  // Only refresh this part of the profile. Never reset its open editor or pagination.
+  function updateSoul(drop) {
+    const el = $('lf-soul');
+    ++soulRevision;
+    if (drop && el) { el.replaceChildren(); if (S.d) S.d.soul = null; }
+    if (retired || parked || covered || document.hidden) { S.stale=true; return; }
+    if (soulQueued) return;
+    soulQueued = true;
+    queueMicrotask(async () => {
+      soulQueued = false;
+      const id=S.id, data=S.d, rev=soulRevision, box=$('lf-soul');
+      if (!id || !box || !data || !valid()) return;
+      try {
+        const r = await api(lifeUrl(id,'view=soul'));
+        if (!valid() || data!==S.d || rev!==soulRevision || id!==S.id || r?.id!==id || box!==$('lf-soul')) return;
+        const open=new Set(Array.from(box.querySelectorAll('details[open]'),x=>x.dataset.part));
+        data.soul=r.soul;
+        box.innerHTML=soulHtml(data.soul);
+        box.querySelectorAll('details').forEach(x=>{x.open=open.has(x.dataset.part);});
+      } catch { if (id===S.id && rev===soulRevision) S.stale=true; }
+    });
+  }
   function coverHtml() {
     const d = S.d, st = d.story || {}, e = d.engine || {};
     const age = st.age == null ? '' : String(st.age).trim();
@@ -162,7 +240,7 @@
       '<div class="lf-cv-m"><span class="lf-av" aria-hidden="true"><span>' + esc(initial(d.name)) + '</span></span>' +
       '<div class="lf-cv-n"><h2>' + esc(d.name) + '</h2><span>' + esc(KIND_LABEL[d.kind] || '角色') + '</span></div></div>' +
       (facts.length ? '<div class="lf-cv-fw">' + tag('author') + '<dl class="lf-cv-f">' + facts.map((f) => '<div><dt>' + f[0] + '</dt><dd>' + esc(f[1]) + '</dd></div>').join('') + '</dl></div>' : '') +
-      '<p class="lf-cv-s">' + esc(statusLine()) + '</p>';
+      '<p class="lf-cv-s">' + esc(statusLine()) + '</p><div id="lf-soul">' + soulHtml(d.soul) + '</div>';
   }
 
   /* ───────── 共用的小零件 ───────── */
@@ -447,8 +525,8 @@
   /* ───────── iv. 興趣與目標 ───────── */
   function meter(x) {
     const v = Math.max(0, Math.min(100, Math.round(+x.value || 0)));
-    return '<li><div class="lf-mt-h"><span>' + esc(x.name) + (x.loved ? svg('heart', 'lf-love') + '<span class="lf-love-t">最愛</span>' : '') + '</span><b class="wk-num">' + v + '</b></div>' +
-      '<span class="lf-bar" role="img" aria-label="' + esc(x.name + '的熱度 ' + v + '／100') + '"><i style="width:' + v + '%"></i></span></li>';
+    return '<li><div class="lf-mt-h"><span>' + esc(x.name) + (x.loved ? svg('heart', 'lf-love') + '<span class="lf-love-t">最愛</span>' : '') + '</span><b class="wk-num">' + v + (x.percent ? '%' : '') + '</b></div>' +
+      '<span class="lf-bar" role="img" aria-label="' + esc(x.name + (x.percent ? ' ' : '的熱度 ') + v + '／100') + '"><i style="width:' + v + '%"></i></span></li>';
   }
   function aimsHtml() {
     const d = S.d, ints = d.interests || [], goals = d.goals || [], arts = d.artifacts || [], now = d.now || Date.now();
@@ -992,6 +1070,14 @@
     else if (a === 'more') { if (S.ex) { S.ex.err = ''; loadMore(); } }
     else if (a === 'gfp-retry') { S.gfp = null; renderPanel(true); }
     else if (a === 'chat') goChat(b);
+    else if (a === 'soul-relation') setTab('growth');
+    else if (a === 'soul-schedule' || a === 'soul-phone') {
+      const schedule = a === 'soul-schedule';
+      try { sessionStorage.setItem(schedule ? 'warmth.schedule.char' : 'warmth.taphone.char', S.id); }
+      catch { if (schedule) { toast('無法傳送角色資料，請從日程選擇角色。'); return; } }
+      S.stale=true;
+      W.go(schedule ? 'Schedule.html' : 'TaPhone.html?c='+enc(S.id));
+    }
     else if (a === 'proactive') { S.stale = true; W.go('Proactive.html#c=' + enc(S.id)); }
     else if (a === 'ai') { S.stale = true; W.go('AI.html'); }
     else if (a === 'set') openSet();
@@ -1077,7 +1163,9 @@
   window.addEventListener('pagehide', (e) => { if (!e.persisted) { retired = true; if (job) job.abort(); if (draftJob) draftJob.abort(); } });
   if (W && W.on) W.on((ev) => {
     if (!ev || !S.id) return;
-    if ((ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'characters' || ev.scope === 'relationship:' + S.id))) S.stale = true;
+    if (ev.type === 'autonomy' || (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'characters' || ev.scope === 'relationship:' + S.id))) {
+      S.stale = true; updateSoul(true);
+    } else if (ev.type === 'refresh' && (ev.scope === 'state:' + S.id || ev.scope === 'soul:' + S.id)) updateSoul(false);
   });
   if (W && W.onOwnerChange) W.onOwnerChange(() => {
     retired = true; if (job) job.abort(); if (draftJob) draftJob.abort(); closeSheet();

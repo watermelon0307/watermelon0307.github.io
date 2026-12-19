@@ -103,7 +103,7 @@ test('TLS pairing, key isolation, operator confirmation, task event, outbox, rec
     assert.equal(run.status, 'WaitingApproval')
     const before = await synchronize(initial, '', call)
     assert.deepEqual(before.messages, [])
-    await host.control(run.id, 'approve', g.nodes[1].id)
+    await host.control(run.id, 'approve', g.nodes[1].id, (await host.review(run.id, g.nodes[1].id)).token)
     for (let i = 0; i < 5; i++) await runtime.tick()
     assert.equal((await host.get('runs', run.id)).status, 'Completed')
     const received = await synchronize(before, '', call)
