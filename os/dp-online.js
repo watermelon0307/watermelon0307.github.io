@@ -963,7 +963,7 @@
       var o = s.seatObj(x), r = room(), host = r.host === x.seat, me = x.seat === st().me.seat, pe = x.ai ? (AI.PERSONA[x.ai.persona] || null) : null;
       var tag = x.ai ? '<em class="dp-tag">AI</em>' : host ? '<em class="dp-tag host">' + ic('crown') + '房主</em>' : '';
       var sub = me ? '你' + (host ? ' ・ 房主' : '') : x.ai ? (pe ? pe.zh : '依個性') : (x.online ? (x.ready || host ? '準備好了' : '還沒準備') : '離線');
-      return '<button type="button" class="dp-seat' + (me ? ' me' : '') + (x.ready || host || x.ai ? ' ok' : '') + (x.online || x.ai ? '' : ' off') + '" data-a="seat" data-s="' + x.seat + '">' + DP.face(o, 52) + '<b>' + esc(o.name) + '</b><small>' + esc(sub) + '</small>' + tag +
+      return '<button type="button" class="dp-seat' + (me ? ' me' : '') + (x.ready || host || x.ai ? ' ok' : '') + (x.online || x.ai ? '' : ' off') + '" data-a="seat" data-s="' + x.seat + '" style="' + DP.pcs(x.seat) + '">' + DP.face(o, 52) + '<b>' + esc(o.name) + '</b><small>' + esc(sub) + '</small>' + tag +
         (!x.ai ? '<i class="dp-dot' + (x.online ? ' on' : '') + '" aria-label="' + (x.online ? '在線上' : '離線') + '"></i>' : '') + '</button>';
     }
     function cfgSummary(c) {

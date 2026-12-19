@@ -257,7 +257,7 @@
       return order.map(function (i) {
         var s = drv.seats[i], dr = t && t.drawers.indexOf(i) >= 0, ok = t && t.guessed.some(function (x) { return x.seat === i; });
         var act = dr && t.drawers.length > 1 && t.active === i && v.phase === 'draw';
-        return '<div class="dp-sc' + (dr ? ' dr' : '') + (ok ? ' ok' : '') + (i === drv.me ? ' me' : '') + (act ? ' act' : '') + (s.ai ? ' ai' : '') + '" data-i="' + i + '">' + DP.face(s, 30) + '<span><b>' + esc(s.name) + '</b><small>' + (dr ? (act ? '正在畫' : '畫家') : ok ? '猜中了' : (s.ai ? 'AI' + (s.persona ? ' ・ ' + esc(s.persona.zh) : '') : '')) + '</small></span><strong>' + (v.scores[i] || 0) + '</strong></div>';
+        return '<div class="dp-sc' + (dr ? ' dr' : '') + (ok ? ' ok' : '') + (i === drv.me ? ' me' : '') + (act ? ' act' : '') + (s.ai ? ' ai' : '') + '" data-i="' + i + '" style="' + DP.pcs(i) + '">' + DP.face(s, 30) + '<span><b>' + esc(s.name) + '</b><small>' + (dr ? (act ? '正在畫' : '畫家') : ok ? '猜中了' : (s.ai ? 'AI' + (s.persona ? ' ・ ' + esc(s.persona.zh) : '') : '')) + '</small></span><strong>' + (v.scores[i] || 0) + '</strong></div>';
       }).join('');
     }
     function chatHTML(v) {

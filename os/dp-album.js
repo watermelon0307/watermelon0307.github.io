@@ -81,11 +81,11 @@
     x.fillStyle = 'rgba(74,63,53,.09)';
     for (var yy = 18; yy < H; yy += 26) for (var xx = 18; xx < W; xx += 26) { x.beginPath(); x.arc(xx, yy, 1.3, 0, 7); x.fill(); }
   }
-  function faceDot(x, seat, cx, cy, r) {
+  function faceDot(x, seat, cx, cy, r, col) {
     var h = hue(seat && seat.name);
-    x.save(); x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fillStyle = 'hsl(' + h + ',62%,86%)'; x.fill();
-    x.lineWidth = Math.max(1.5, r * 0.09); x.strokeStyle = 'hsl(' + h + ',40%,55%)'; x.stroke();
-    x.fillStyle = 'hsl(' + h + ',35%,32%)'; x.font = '600 ' + Math.round(r * 1.05) + 'px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.save(); x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fillStyle = col ? '#FFFFFF' : 'hsl(' + h + ',62%,86%)'; x.fill();
+    x.lineWidth = Math.max(2, r * 0.16); x.strokeStyle = col || 'hsl(' + h + ',40%,55%)'; x.stroke();
+    x.fillStyle = col ? INK : 'hsl(' + h + ',35%,32%)'; x.font = '600 ' + Math.round(r * 1.05) + 'px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillText(Array.from(String((seat && seat.name) || '?'))[0] || '?', cx, cy + r * 0.04); x.restore();
   }
   /** 一頁的高度（寬 w） */
@@ -97,7 +97,9 @@
   }
   function drawPage(x, A, p, X, Y, w) {
     var s = A.seats[p.seat] || { name: '?' };
-    faceDot(x, s, X + 16, Y + 18, 15);
+    var col = DP.pc ? DP.pc(p.seat) : '';
+    if (col) { x.save(); x.fillStyle = col; rr(x, X, Y + 2, 5, 32, 2.5); x.fill(); x.restore(); X += 10; w -= 10; }
+    faceDot(x, s, X + 16, Y + 18, 15, col);
     x.fillStyle = INK; x.textBaseline = 'middle'; x.textAlign = 'left';
     x.font = '700 19px ' + FONT; var nm = (s.name || '?') + (s.ai ? '・AI 角色' : ''); x.fillText(nm, X + 40, Y + 19);
     var nw = x.measureText(nm).width; x.font = '400 17px ' + FONT; x.fillStyle = 'rgba(74,63,53,.62)'; x.fillText(verb(p) + (p.auto ? '（時間到）' : ''), X + 48 + nw, Y + 19);
@@ -246,8 +248,9 @@
     function tabsHTML() {
       return A.books.map(function (bk, b) {
         var open = bookOpen(b), o = A.seats[bk.owner] || {};
-        return '<button type="button" role="tab" class="dp-btab' + (b === tab ? ' on' : '') + (open ? '' : ' locked') + '" data-a="tab" data-b="' + b + '" aria-selected="' + (b === tab) + '"' + (open ? '' : ' disabled') + '>' +
-          DP.face(o, 26) + '<span>' + (open ? esc(DP.clip(bk.title || o.name + ' 的畫冊', 10)) : esc(o.name) + ' 的畫冊') + '</span>' + (open ? '' : ic('lock')) + '</button>';
+        var lbl = (o.name || '?') + ' 的畫冊' + (open ? (bk.title ? '：' + bk.title : '') : '（還沒翻到）');
+        return '<button type="button" role="tab" class="dp-btab' + (b === tab ? ' on' : '') + (open ? '' : ' locked') + '" data-a="tab" data-b="' + b + '" aria-selected="' + (b === tab) + '" aria-label="' + esc(lbl) + '" title="' + esc(lbl) + '" style="' + DP.pcs(bk.owner) + '"' + (open ? '' : ' disabled') + '>' +
+          DP.face(o, 34) + '<span>' + esc(DP.clip(o.name || '?', 6)) + '</span>' + (open ? '' : '<i class="dp-btlock">' + ic('lock') + '</i>') + '</button>';
       }).join('');
     }
     function reactsHTML(k) {
@@ -267,7 +270,7 @@
       var bodyH = isDraw(P)
         ? '<div class="dp-pgart" data-k="art"><img alt="' + esc(name(P.seat)) + ' 的畫" src="' + imgOf(b, pg) + '"></div><button type="button" class="dp-ib sm dp-replay" data-a="replay" aria-label="重播筆畫">' + ic('play') + '</button>' + (P.kind === 'panel' && P.text ? '<p class="dp-cap">' + esc(P.text) + '</p>' : '')
         : '<p class="dp-pgtext">' + esc(P.text || '') + '</p>';
-      return '<li class="dp-pg k-' + P.kind + '" data-k="' + k + '"><div class="dp-pgh">' + DP.face(s, 30) + '<b>' + esc(s.name || '?') + '</b>' + (s.ai ? '<em class="dp-tag ai" title="AI 角色畫的、寫的">AI</em>' : '') + '<span>' + esc(verb(P)) + '</span>' + (P.auto ? '<em class="dp-tag">時間到</em>' : '') + '</div>' +
+      return '<li class="dp-pg k-' + P.kind + '" data-k="' + k + '" style="' + DP.pcs(P.seat) + '"><div class="dp-pgh"><span class="dp-pgno">' + (pg + 1) + '</span>' + DP.face(s, 30) + '<b>' + esc(s.name || '?') + '</b>' + (s.ai ? '<em class="dp-tag ai" title="AI 角色畫的、寫的">AI</em>' : '') + '<span>' + esc(verb(P)) + '</span>' + (P.auto ? '<em class="dp-tag">時間到</em>' : '') + '</div>' +
         '<div class="dp-pgbody">' + bodyH + '</div>' +
         '<div class="dp-pgfx"><div class="dp-rxs" data-k="rxs">' + reactsHTML(k) + '</div><button type="button" class="dp-cbtn" data-a="cmt">' + ic('chat') + '<b>' + (nc || '') + '</b></button></div>' +
         '<div class="dp-cmts" data-k="cmts"' + (openCmt === k ? '' : ' hidden') + '>' + (openCmt === k ? cmtsHTML(k) : '') + '</div></li>';
@@ -288,14 +291,33 @@
       var bk = A.books[b], o = A.seats[bk.owner] || {}, all = !rv || b < rv.b || (b === rv.b && !!ended[b]);
       var secret = (m.flow === 'copy' || m.flow === 'frames' || m.flow === 'panels') && bk.title ? '<p class="dp-secret">' + (all ? '一開始的題目：「' + esc(bk.title) + '」' : '題目先保密，翻到最後再公布') + '</p>' : '';
       var list = bk.pages.map(function (_, pg) { return shown(b, pg) ? pageHTML(b, pg) : ''; }).join('');
-      return '<section class="dp-book" data-b="' + b + '"><div class="dp-bookh">' + DP.face(o, 40) + '<div><small>' + esc(o.name || '') + ' 的畫冊</small><h2>' + esc(all || m.flow === 'alt' || m.flow === 'story' ? (bk.title || '（沒有題目）') : '？？？') + '</h2></div><span class="dp-pgn">' + bk.pages.length + ' 頁</span></div>' + secret +
-        (anim && all ? flipHTML(b) : '') + '<ol class="dp-pages' + (m.flow === 'panels' ? ' comic' : '') + '" data-k="pages">' + list + '</ol>' +
-        (all ? endHTML(b) : '') + '</section>' + (!rv && b === tab ? votesHTML() : '');
+      var cmp = all ? endHTML(b) : '', top = cmp.indexOf('dp-compare') >= 0;
+      return '<section class="dp-book" data-b="' + b + '"><div class="dp-bookh" style="' + DP.pcs(bk.owner) + '">' + DP.face(o, 44) + '<div><small>' + esc(o.name || '') + ' 的畫冊 ・ 第 ' + (b + 1) + ' / ' + A.books.length + ' 本</small><h2>' + esc(all || m.flow === 'alt' || m.flow === 'story' ? (bk.title || '（沒有題目）') : '？？？') + '</h2>' +
+        '<div class="dp-trail" data-k="trail">' + trailHTML(b) + '</div></div><span class="dp-pgn"><b>' + bk.pages.length + '</b>頁</span></div>' + secret +
+        (top ? cmp : '') + (anim && all ? flipHTML(b) : '') + '<ol class="dp-pages' + (m.flow === 'panels' ? ' comic' : '') + '" data-k="pages">' + list + '</ol>' +
+        (top ? '<div class="dp-bookend sm">' + DP.art('book', 'sm') + '<span>這本畫冊翻完了</span></div>' : cmp) + '</section>' + (!rv && b === tab ? votesHTML() : '');
     }
+    /** 進度：每一頁一顆點，用那一頁作者的代表色；翻過的實心、正在看的放大 */
+    function trailHTML(b) {
+      var bk = A.books[b], cur = rv && rv.b === b && !ended[b] ? rv.p : -1;
+      return bk.pages.map(function (P, i) { return '<i class="' + (shown(b, i) ? 'on' : '') + (i === cur ? ' cur' : '') + '" style="' + DP.pcs(P.seat) + '"></i>'; }).join('') +
+        (cur >= 0 ? '<small>第 ' + (cur + 1) + ' / ' + bk.pages.length + ' 頁</small>' : '');
+    }
+    function syncTrail() { var t = $('[data-k=trail]', body), bb = $('.dp-book', body); if (t && bb) t.innerHTML = trailHTML(Number(bb.dataset.b)); }
+    /** 這一本翻完：「原本是…／最後變成…」的大對照 */
     function endHTML(b) {
       var bk = A.books[b], first = bk.pages[0], last = bk.pages[bk.pages.length - 1];
       if (!first || !last || first === last || m.flow !== 'alt') return '<div class="dp-bookend">' + DP.art('book', 'sm') + '<span>這本畫冊翻完了</span></div>';
-      return '<div class="dp-bookend"><span>從</span><b>' + esc(first.text || bk.title || '…') + '</b><span>傳到最後變成</span><b>' + (last.text != null ? esc(last.text) : '一張畫') + '</b></div>';
+      var li = bk.pages.length - 1;
+      function side(P, i, cls, label) {
+        var s = seatOf(P.seat);
+        return '<div class="dp-cmp ' + cls + '" style="' + DP.pcs(P.seat) + '"><small>' + label + '</small>' +
+          (isDraw(P) ? '<div class="dp-cmpart"><img alt="' + esc(name(P.seat)) + ' 的畫" src="' + imgOf(b, i) + '"></div>' : '<b>' + esc(P.text || bk.title || '…') + '</b>') +
+          '<span class="dp-cmpby">' + DP.face(s, 22) + esc(name(P.seat)) + (s.ai ? '<em class="dp-tag ai">AI</em>' : '') + '</span></div>';
+      }
+      return '<div class="dp-bookend dp-compare" role="group" aria-label="從頭到尾的對照">' + side(first, 0, 'a', '原本是…') +
+        '<div class="dp-cmpmid" aria-hidden="true"><svg viewBox="0 0 24 24" class="dp-i"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><small>傳了 ' + li + ' 手</small></div>' +
+        side(last, li, 'b', '最後變成…') + '</div>';
     }
     // ── 投票 ──
     function tally(cat) { var t = {}; Object.keys(A.fx.votes[cat] || {}).forEach(function (s) { var v = String(A.fx.votes[cat][s]); (t[v] || (t[v] = [])).push(Number(s)); }); return t; }
@@ -343,10 +365,11 @@
       if (!rv) return '<div class="dp-row center"><button type="button" class="dp-btn" data-a="again">' + ic('refresh') + '從頭再播一次</button><button type="button" class="dp-btn ghost" data-a="lobby">回大廳</button></div>';
       var bk = A.books[rv.b], lastPage = rv.p >= bk.pages.length - 1, lastBook = rv.b >= A.books.length - 1;
       var nextLabel = !lastPage ? '下一頁' : !ended[rv.b] ? (anim ? '播成動畫' : m.flow === 'alt' ? '看結果' : '翻完這本') : !lastBook ? '下一本' : '看完了，去投票';
-      return '<div class="dp-revbar">' + (ctl.host ? '<button type="button" class="dp-ib' + (auto ? ' on' : '') + '" data-a="auto" aria-pressed="' + auto + '" aria-label="' + (auto ? '暫停自動播放' : '自動播放') + '">' + ic(auto ? 'pause' : 'play') + '</button>' +
-        '<div class="dp-seg sm" data-a="speed">' + [['slow', '慢'], ['mid', '中'], ['fast', '快']].map(function (x) { return '<button type="button" data-v="' + x[0] + '"' + (speed === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>' : '<span class="dp-note">房主在翻頁</span>') +
-        '<span class="dp-revpos">' + (rv.b + 1) + ' / ' + A.books.length + ' 本 ・ ' + (rv.p + 1) + ' / ' + bk.pages.length + ' 頁</span>' +
-        (ctl.host ? '<button type="button" class="dp-btn pri" data-a="next">' + esc(nextLabel) + ic('next') + '</button><button type="button" class="dp-link" data-a="skip">全部打開</button>' : '') + '</div>';
+      return '<div class="dp-revmeta"><span class="dp-revpos"><b>' + (rv.b + 1) + '</b> / ' + A.books.length + ' 本 ・ <b>' + (rv.p + 1) + '</b> / ' + bk.pages.length + ' 頁</span>' +
+        (ctl.host ? '<button type="button" class="dp-link" data-a="skip">全部打開</button>' : '<span class="dp-note">房主在翻頁</span>') + '</div>' +
+        (ctl.host ? '<div class="dp-revbar"><button type="button" class="dp-ib dp-autob' + (auto ? ' on' : '') + '" data-a="auto" aria-pressed="' + auto + '" aria-label="' + (auto ? '暫停自動播放' : '自動播放') + '">' + ic(auto ? 'pause' : 'play') + '</button>' +
+        '<div class="dp-seg sm" data-a="speed" role="group" aria-label="翻頁速度">' + [['slow', '慢'], ['mid', '中'], ['fast', '快']].map(function (x) { return '<button type="button" data-v="' + x[0] + '"' + (speed === x[0] ? ' class="on"' : '') + ' aria-pressed="' + (speed === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+        '<button type="button" class="dp-btn pri dp-nextb" data-a="next">' + esc(nextLabel) + ic('next') + '</button></div>' : '');
     }
 
     function paint() {
@@ -356,11 +379,13 @@
       var on = $('.dp-btab.on', tabs); if (on) setTimeout(function () { DP.intoView(on); }, 30);
       body.innerHTML = bookHTML(tab);
       body.classList.toggle('has-votes', !!$('[data-k=votes]', body));
-      $('[data-k=foot]', scr).innerHTML = footHTML();
+      $('[data-k=foot]', scr).innerHTML = footHTML(); syncLive();
       DP.hydrate(scr);
       if (anim && $('[data-k=flip]', body)) startFlip(tab);
     }
-    function paintFoot() { $('[data-k=foot]', scr).innerHTML = footHTML(); }
+    function paintFoot() { $('[data-k=foot]', scr).innerHTML = footHTML(); syncLive(); }
+    /** 正在揭曉、這一本還沒翻完：舞台模式（一次一頁、放大）；翻完或全部打開就攤開整本 */
+    function syncLive() { var on = !!(rv && tab === rv.b && !ended[rv.b]); scr.classList.toggle('is-live', on); scr.classList.toggle('is-show', !!rv); syncTrail(); }
     /** 別人按的表情、留言、投票到了：只換那幾塊，打到一半的留言不會不見 */
     function refreshFx() {
       $$('.dp-pg[data-k]', body).forEach(function (li) {
@@ -396,7 +421,7 @@
     function revealCurrent() {
       var b = rv.b, pg = rv.p, list = $('[data-k=pages]', body); if (!list || tab !== b) return;
       var tmp = document.createElement('div'); tmp.innerHTML = pageHTML(b, pg);
-      var li = tmp.firstChild; li.classList.add('in'); list.appendChild(li); DP.hydrate(li);
+      var li = tmp.firstChild; li.classList.add('in'); list.appendChild(li); DP.hydrate(li); syncTrail();
       try { li.scrollIntoView({ behavior: DP.reduce ? 'auto' : 'smooth', block: 'center' }); } catch (e) { li.scrollIntoView(); }
       playPage(b, pg);
     }
@@ -477,7 +502,7 @@
       });
     }
     function bubble(li, seat, text) {
-      var d = document.createElement('div'); d.className = 'dp-abub'; d.innerHTML = DP.face(seat, 22) + (seat && seat.ai ? '<em class="dp-tag ai">AI</em>' : '') + '<span>' + esc(text) + '</span>';
+      var d = document.createElement('div'); d.className = 'dp-abub'; d.style.setProperty('--pc', DP.pc(live.indexOf(seat) >= 0 ? live.indexOf(seat) : A.seats.indexOf(seat))); d.innerHTML = DP.face(seat, 22) + (seat && seat.ai ? '<em class="dp-tag ai">AI</em>' : '') + '<span>' + esc(text) + '</span>';
       li.appendChild(d); DP.hydrate(d); setTimeout(function () { d.classList.add('out'); setTimeout(function () { d.remove(); }, 400); }, 3800);
     }
     function aiReact(b, pg) {

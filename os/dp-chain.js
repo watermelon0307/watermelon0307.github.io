@@ -159,10 +159,27 @@
         (v.net >= 2 ? '<p class="dp-warn dp-netwarn">連線不太穩，正在重新連上…（畫的東西會先留在這台裝置）</p>' : '') +
         '<div class="dp-seatbar">' + drv.seats.map(function (s, i) {
           var wait = v.waiting.indexOf(i) >= 0;
-          return '<span class="dp-sb' + (wait ? '' : ' done') + (i === drv.me ? ' me' : '') + (s.ai ? ' ai' : '') + '" data-i="' + i + '" title="' + esc(s.name + (s.ai ? '（AI 角色）' : '') + (wait ? ' ・ 還在' + (v.task && E.isDrawKind(v.task.kind) ? '畫' : '寫') : ' ・ 交了')) + '">' + DP.face(s, 34) + '<i>' + (wait ? ic('pen') : ic('check')) + '</i></span>';
+          return '<span class="dp-sb' + (wait ? '' : ' done') + (i === drv.me ? ' me' : '') + (s.ai ? ' ai' : '') + '" data-i="' + i + '" style="' + DP.pcs(i) + '" title="' + esc(s.name + (s.ai ? '（AI 角色）' : '') + (wait ? ' ・ 還在' + (v.task && E.isDrawKind(v.task.kind) ? '畫' : '寫') : ' ・ 交了')) + '">' + DP.face(s, 34) + '<i>' + (wait ? ic('pen') : ic('check')) + '</i></span>';
         }).join('') +
         // 角色說的話：排在頭像後面（不會蓋住題目），一次只留最新的一句
-        Object.keys(bubbles).slice(-1).map(function (i) { var s = drv.seats[i] || {}; return '<q class="dp-bub" data-i="' + i + '"><b>' + esc(s.name || '') + '</b>' + (s.ai ? '<em class="dp-tag ai">AI</em>' : '') + '<span>' + esc(bubbles[i].text) + '</span>' + (bubbles[i].demo ? '<small class="dp-demo">示範</small>' : '') + '</q>'; }).join('') + '</div>';
+        Object.keys(bubbles).slice(-1).map(function (i) { var s = drv.seats[i] || {}; return '<q class="dp-bub' + (Date.now() - bubbles[i].at < 450 ? ' new' : '') + '" data-i="' + i + '" style="' + DP.pcs(i) + '">' + DP.face(s, 24) + '<b>' + esc(s.name || '') + '</b>' + (s.ai ? '<em class="dp-tag ai">AI</em>' : '') + '<span>' + esc(bubbles[i].text) + '</span>' + (bubbles[i].demo ? '<small class="dp-demo">示範</small>' : '') + '</q>'; }).join('') + '</div>';
+    }
+    // 這本畫冊是誰的、上一頁是誰做的、接下來傳給誰（本機的局才知道傳遞順序；聯機的局不顯示，不猜）
+    function seatAt(t, step) { var g = drv.g; if (!g || !E.chain.seatFor || step < 0) return -1; var i = E.chain.seatFor(g, t.book, step); return i == null || !drv.seats[i] ? -1 : i; }
+    function who(i, verbTxt) {
+      var s = drv.seats[i]; if (!s) return '';
+      return '<span class="dp-who" style="' + DP.pcs(i) + '">' + DP.face(s, 26) + '<b>' + esc(i === drv.me ? '你' : s.name) + '</b>' + (s.ai ? '<em class="dp-tag ai">AI</em>' : '') + (verbTxt ? '<span>' + esc(verbTxt) + '</span>' : '') + '</span>';
+    }
+    function verbOf(k) { return E.isDrawKind(k) ? '畫' : k === 'guess' ? '猜' : k === 'story' ? '接著寫' : '寫'; }
+    function routeHTML(t, v) {
+      if (!drv.g || m.endless) return '';
+      var out = [], n = Math.min(3, (v.steps || 0) - t.step - 1);
+      for (var k = 1; k <= n; k++) { var i = seatAt(t, t.step + k); if (i < 0) return ''; out.push('<li style="' + DP.pcs(i) + '">' + DP.face(drv.seats[i], 34) + '<b>' + esc(i === drv.me ? '你' : drv.seats[i].name) + '</b><span>' + verbOf(E.kindAt(v.mode, t.step + k)) + '</span></li>'); }
+      if (!out.length) return '';
+      var rest = (v.steps || 0) - t.step - 1 - n;
+      return '<section class="dp-route" aria-label="這本畫冊接下來傳給誰"><small>接下來傳給</small><ol>' + out.join('') +
+        (rest > 0 ? '<li class="more"><i>+' + rest + '</i><b>還有 ' + rest + ' 頁</b><span>…</span></li>' : '') +
+        '<li class="end">' + DP.art('book', 'sm') + '<b>一起翻開</b><span>畫冊</span></li></ol></section>';
     }
     function prevBlock(t) {
       var pv = t.prev; if (!pv) return '';
@@ -183,26 +200,30 @@
       var isDraw = E.isDrawKind(k);
       // 題目／上一頁
       if (k === 'write') {
-        html += '<div class="dp-taskcard"><p class="dp-ask">' + esc(m.flow === 'story' ? '寫下故事的第一句' : info.s) + '</p>' +
+        html += '<div class="dp-taskcard dp-wcard" style="' + DP.pcs(drv.me) + '"><div class="dp-cardtop">' + DP.art(m.flow === 'story' ? 'story' : 'words', 'md') +
+          '<div><small>這是你的畫冊 ・ 第 ' + (v.step + 1) + ' 頁</small><p class="dp-ask">' + esc(m.flow === 'story' ? '寫下故事的第一句' : info.s) + '</p></div></div>' +
           (v.cfg.custom ? '<textarea class="dp-in big" data-k="text" maxlength="' + E.LIMITS.text + '" rows="3" placeholder="' + esc(m.flow === 'story' ? '從前從前，有一隻…' : '例如：一隻貓在洗衣機裡打瞌睡') + '"></textarea>' :
             '<div class="dp-given"><q data-k="given"></q><button type="button" class="dp-btn sm" data-a="reroll">' + ic('dice') + '換一題</button></div>') +
-          '<div class="dp-row">' + (v.cfg.custom ? '<button type="button" class="dp-btn" data-a="idea">' + ic('sparkle') + '給我靈感</button>' : '') + '<span class="dp-count" data-k="count"></span><button type="button" class="dp-btn pri" data-a="submit">' + ic('check') + '完成</button></div></div>';
+          '<div class="dp-row">' + (v.cfg.custom ? '<button type="button" class="dp-btn" data-a="idea">' + ic('sparkle') + '給我靈感</button>' : '') + '<span class="dp-count" data-k="count"></span><button type="button" class="dp-btn pri" data-a="submit">' + ic('check') + '完成</button></div></div>' + routeHTML(t, v);
       } else if (k === 'guess' || k === 'story') {
-        html += '<div class="dp-taskcard"><div class="dp-prevdraw" data-k="prev"></div><div class="dp-row tight"><button type="button" class="dp-btn sm ghost" data-a="replay">' + ic('play') + '看上一位怎麼畫</button></div>' +
+        var ps = seatAt(t, t.step - 1);
+        html += '<div class="dp-taskcard dp-gcard"' + (ps >= 0 ? ' style="' + DP.pcs(ps) + '"' : '') + '>' + (ps >= 0 ? '<div class="dp-cardby">' + who(ps, '畫的') + '</div>' : '') +
+          '<div class="dp-prevwrap"><div class="dp-prevdraw" data-k="prev"></div><button type="button" class="dp-btn sm dp-replaybtn" data-a="replay">' + ic('play') + '看上一位怎麼畫</button></div>' +
           '<p class="dp-ask">' + esc(info.s) + '</p><input class="dp-in big" data-k="text" maxlength="' + E.LIMITS.text + '" placeholder="' + (k === 'story' ? '然後…' : '我覺得這是…') + '" enterkeyhint="done">' +
           '<div class="dp-row"><span class="dp-count" data-k="count"></span><button type="button" class="dp-btn pri" data-a="submit">' + ic('check') + '完成</button></div></div>';
       } else {
         var topic = '';
         if (k === 'draw') topic = t.prev && t.prev.text != null ? t.prev.text : (t.secret || '');
         if ((k === 'copy' || k === 'frame' || k === 'panel') && t.secret) topic = t.secret;
-        html += '<div class="dp-drawtop">' + (topic ? '<div class="dp-topic"><small>' + (k === 'draw' ? '請畫出' : k === 'copy' ? '秘密題目' : k === 'frame' ? '動畫主題' : '漫畫主題') + '</small><q>' + esc(topic) + '</q></div>' : '') +
+        var ws = k === 'draw' && t.prev ? seatAt(t, t.step - 1) : -1;
+        html += '<div class="dp-drawtop">' + (topic ? '<div class="dp-topic"' + (ws >= 0 ? ' style="' + DP.pcs(ws) + '"' : '') + '><small>' + (k === 'draw' ? '請畫出' : k === 'copy' ? '秘密題目' : k === 'frame' ? '動畫主題' : '漫畫主題') + (ws >= 0 ? '<span class="dp-topicby">' + DP.face(drv.seats[ws], 20) + esc(ws === drv.me ? '你' : drv.seats[ws].name) + (drv.seats[ws].ai ? '<em class="dp-tag ai">AI</em>' : '') + ' 寫的</span>' : '') + '</small><q>' + esc(topic) + '</q></div>' : '') +
           (k === 'panel' && t.prev && t.prev.draw ? '<div class="dp-prevpanel"><div class="dp-prevdraw sm" data-k="prev"></div><q>' + esc(t.prev.text || '（沒有對白）') + '</q></div>' : '') +
           (k === 'frame' && t.prev ? '<label class="dp-mini"><input type="checkbox" data-k="onion" checked><span>描圖紙（看得到上一幀）</span></label>' : '') +
           rulesHTML(t.rules) + '</div>' +
           '<div class="dp-board play" data-k="board"></div>' +
           (k === 'panel' ? '<input class="dp-in" data-k="text" maxlength="' + E.LIMITS.caption + '" placeholder="這一格的對白（可以不寫）">' : '') +
           '<div class="dp-row dp-submitrow"><span class="dp-count">' + esc(info.s) + '</span><button type="button" class="dp-btn pri" data-a="submit">' + ic('check') + '完成</button></div>' +
-          (k === 'copy' && t.prev && t.prev.draw ? '<div class="dp-peek" data-k="peek"><div class="dp-peekcard"><small>記住它！</small><div class="dp-prevdraw" data-k="peekdraw"></div><b data-k="peekn">' + (t.rules.peek || 8) + '</b><div class="dp-row center">' + (drv.pause && !drv.online ? '<button type="button" class="dp-btn sm ghost" data-a="pause">' + ic('pause') + '暫停</button>' : '') + '<button type="button" class="dp-btn sm" data-a="peekdone">記住了</button></div></div></div>' : '');
+          (k === 'copy' && t.prev && t.prev.draw ? '<div class="dp-peek" data-k="peek"><div class="dp-peekcard"><div class="dp-peekh"><small>記住它！</small><b class="dp-peekn" data-k="peekn" role="timer" aria-label="記憶倒數">' + (t.rules.peek || 8) + '</b></div><div class="dp-prevdraw" data-k="peekdraw"></div><p class="dp-note">時間到畫面就收起來，憑印象畫出來</p><div class="dp-row center">' + (drv.pause && !drv.online ? '<button type="button" class="dp-btn sm ghost" data-a="pause">' + ic('pause') + '暫停</button>' : '') + '<button type="button" class="dp-btn sm" data-a="peekdone">記住了</button></div></div></div>' : '');
       }
       html += '</div>';
       scr.innerHTML = html; DP.hydrate(scr);
@@ -294,10 +315,14 @@
         '<div class="dp-waitlist">' + drv.seats.map(function (s, i) { var ok = w.indexOf(i) < 0; return '<span class="' + (ok ? 'ok' : '') + '">' + DP.face(s, 40) + '<small>' + esc(s.name) + '</small><i>' + (ok ? ic('check') : '<em class="dp-dots"><b></b><b></b><b></b></em>') + '</i></span>'; }).join('') + '</div></div>';
     }
     function waitHTML(v, still) {
-      var w = v.waiting.filter(function (i) { return i !== drv.me; });
-      return '<div class="dp-wait">' + DP.art('pencil', 'lg') + '<h2 class="dp-stamp' + (still ? ' still' : '') + '">交出去了！</h2><p>' + (w.length ? '還在等 ' + w.map(seatName).map(esc).join('、') : '大家都交了，翻到下一頁…') + '</p>' +
-        '<div class="dp-waitlist">' + drv.seats.map(function (s, i) { var ok = v.waiting.indexOf(i) < 0; return '<span class="' + (ok ? 'ok' : '') + '">' + DP.face(s, 40) + '<small>' + esc(s.name) + '</small><i>' + (ok ? ic('check') : '<em class="dp-dots"><b></b><b></b><b></b></em>') + '</i></span>'; }).join('') + '</div>' +
-        (drv.online ? '' : '<p class="dp-note">你交了以後，角色會加快速度。</p>') + '</div>';
+      var w = v.waiting.filter(function (i) { return i !== drv.me; }), n = drv.seats.length, got = n - v.waiting.length, t = v.task;
+      var nx = t && !m.endless && t.step + 1 < v.steps ? seatAt(t, t.step + 1) : -1;
+      return '<div class="dp-wait"><div class="dp-waitcard' + (still ? ' still' : '') + '"><div class="dp-waitart">' + DP.art('pencil', 'lg') + '</div><h2 class="dp-stamp' + (still ? ' still' : '') + '">交出去了！</h2>' +
+        '<p class="dp-waitmsg">' + (w.length ? '還在等 ' + w.map(seatName).map(esc).join('、') : '大家都交了，翻到下一頁…') + '</p>' +
+        '<div class="dp-wprog" role="progressbar" aria-label="交了幾個人" aria-valuemin="0" aria-valuemax="' + n + '" aria-valuenow="' + got + '"><i style="width:' + Math.round(got / Math.max(1, n) * 100) + '%"></i></div><p class="dp-wcount"><b>' + got + '</b> / ' + n + ' 交了</p>' +
+        '<div class="dp-waitlist">' + drv.seats.map(function (s, i) { var ok = v.waiting.indexOf(i) < 0; return '<span class="' + (ok ? 'ok' : '') + '" style="' + DP.pcs(i) + '">' + DP.face(s, 40) + '<small>' + esc(i === drv.me ? '你' : s.name) + '</small><i>' + (ok ? ic('check') : '<em class="dp-dots"><b></b><b></b><b></b></em>') + '</i></span>'; }).join('') + '</div>' +
+        (nx >= 0 ? '<p class="dp-wnext">你的這一頁會傳給 ' + who(nx, '') + '</p>' : '') +
+        (drv.online ? '' : '<p class="dp-note">你交了以後，角色會加快速度。</p>') + '</div></div>';
     }
     function submit() {
       var v = drv.view(), t = v.task; if (!t || t.done) return;
@@ -340,7 +365,7 @@
       var v = drv.view(), on = !!(v.held && v.phase === 'play'), el = $('.dp-pause', scr);
       if (on && !el) {
         el = document.createElement('div'); el.className = 'dp-pause'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '暫停');
-        el.innerHTML = '<div class="dp-pausecard"><i class="dp-tape"></i>' + DP.art('book', 'md') + '<h2>暫停中</h2><p>計時停住了，角色也會等你。畫到一半的東西都還在。</p>' +
+        el.innerHTML = '<div class="dp-pausecard"><i class="dp-tape"></i>' + DP.art('book', 'md') + '<small class="dp-pausek">' + esc(m.zh) + (m.endless ? '' : ' ・ 第 ' + (v.step + 1) + ' / ' + v.steps + ' 頁') + '</small><h2>暫停中</h2><p>計時停住了，角色也會等你。畫到一半的東西都還在。</p>' +
           '<div class="dp-row center"><button type="button" class="dp-btn pri big" data-a="resume">' + ic('play') + '繼續</button><button type="button" class="dp-btn ghost" data-a="back">離開這一局</button></div></div>';
         scr.appendChild(el); DP.hydrate(el);
         var rb = $('[data-a=resume]', el); if (rb) try { rb.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }

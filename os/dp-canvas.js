@@ -291,7 +291,8 @@
     eyeoff: '<path d="M3 3l18 18M10.6 6c.5-.1 1-.1 1.4-.1 6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.4 3.2M6.6 6.7C4 8.4 2.5 12 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.2-1"/>',
     plus: '<path d="M12 5v14M5 12h14"/>', up: '<path d="m6 14 6-6 6 6"/>', down: '<path d="m6 10 6 6 6-6"/>', star: '<path d="m12 4 2.4 5 5.4.6-4 3.8 1.1 5.4L12 16.2 7.1 18.8l1.1-5.4-4-3.8 5.4-.6z"/>',
     lock: '<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>', close: '<path d="M6 6l12 12M18 6 6 18"/>',
-    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>'
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    more: '<circle cx="5.5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18.5" cy="12" r="1.6" fill="currentColor"/>'
   };
   function svg(name, cls) { return '<svg class="' + (cls || 'dpc-i') + '" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (IC[name] || '') + '</svg>'; }
 
@@ -333,8 +334,10 @@
     var cssW = 0, cssH = 0, dpr = 1, RW = 0, RH = 0, paperCv = null, LC = {}, tmp = null, fadeCv = null, onion = null, onionA = 0.28, overlay = null, dirty = true, raf = 0, startedAt = Date.now();
 
     // ── 版面 ──
+    // 量版面大小用 clientWidth／clientHeight：外層正在做縮放動畫（例如畫冊翻頁時彈出來）也不會量到縮小的尺寸
+    function box() { var r = stage.getBoundingClientRect(); return { width: stage.clientWidth || r.width, height: stage.clientHeight || r.height }; }
     function fit() {
-      var r = stage.getBoundingClientRect(); if (!r.width || !r.height) return false;
+      var r = box(); if (!r.width || !r.height) return false;
       var w = r.width, h = w * ASPECT; if (h > r.height) { h = r.height; w = h / ASPECT; }
       w = Math.floor(w); h = Math.floor(h);
       var d2 = Math.min(2, root.devicePixelRatio || 1);
@@ -347,9 +350,9 @@
       centerView();
       dirty = true; return true;
     }
-    function centerView() { var r = stage.getBoundingClientRect(); st.view.x = (r.width - cssW * st.view.z) / 2; st.view.y = (r.height - cssH * st.view.z) / 2; clampView(); }
+    function centerView() { var r = box(); st.view.x = (r.width - cssW * st.view.z) / 2; st.view.y = (r.height - cssH * st.view.z) / 2; clampView(); }
     function clampView() {
-      var r = stage.getBoundingClientRect(), z = st.view.z, w = cssW * z, h = cssH * z;
+      var r = box(), z = st.view.z, w = cssW * z, h = cssH * z;
       if (z <= 1) { st.view.x = (r.width - w) / 2; st.view.y = (r.height - h) / 2; return; }
       st.view.x = clamp(st.view.x, r.width - w - 40, 40); st.view.y = clamp(st.view.y, r.height - h - 40, 40);
     }
@@ -509,6 +512,7 @@
     var pointers = {}, penSeen = 0, pinch = null;
     function down(e) {
       if (destroyed) return;
+      if (moreOpen) setMore(false);
       if (e.pointerType === 'pen') penSeen = Date.now();
       pointers[e.pointerId] = { x: e.clientX, y: e.clientY, type: e.pointerType };
       if (e.pointerType === 'touch' && touches().length >= 2 && !(P.live && P.live.pen)) {   // 兩指：縮放／平移；剛下筆的那一筆取消
@@ -825,20 +829,29 @@
       ui.bar = bar; ui.side = side;
       var tools = TOOLS.filter(function (t) { return !opts.tools || opts.tools.indexOf(t.id) >= 0; });
       var shapeIds = ['line', 'rect', 'ellipse'];
-      var tb = el('div', 'dpc-tools');
+      // 浮動工具膠囊（派對節目）：常用的筆刷／橡皮擦／油漆桶＋復原／重做一直看得到；
+      // 吸管、圖形、套索、移動、圖層、原尺寸、清空放在「更多」裡（窄畫板時是彈出的面板，寬畫板時直接排在工具列）
+      var MAIN = { brush: 1, eraser: 1, fill: 1 };
+      var tb = el('div', 'dpc-tools'), more = el('div', 'dpc-more');
+      more.setAttribute('role', 'group'); more.setAttribute('aria-label', '更多工具');
       tools.forEach(function (t) {
         if (shapeIds.indexOf(t.id) > 0) return;   // 直線／矩形／圓形收在同一顆
         var isShape = t.id === 'line';
         var b = el('button', 'dpc-btn', svg(isShape ? 'rect' : t.id === 'brush' ? 'brush' : t.id) + '<span>' + (isShape ? '圖形' : t.zh) + '</span>');
         b.type = 'button'; b.setAttribute('data-tool', isShape ? 'shape' : t.id); b.title = (isShape ? '圖形（直線、矩形、圓形）' : t.zh) + (t.key && !isShape ? '（' + t.key.toUpperCase() + '）' : '');
-        tb.appendChild(b);
+        (MAIN[t.id] ? tb : more).appendChild(b);
       });
       var hist = el('div', 'dpc-hist');
-      hist.innerHTML = '<button type="button" class="dpc-btn" data-act="undo" title="復原（Ctrl+Z）">' + svg('undo') + '<span>復原</span></button><button type="button" class="dpc-btn" data-act="redo" title="重做（Ctrl+Shift+Z）">' + svg('redo') + '<span>重做</span></button>' +
-        (opts.layers === false ? '' : '<button type="button" class="dpc-btn" data-act="layers" title="圖層">' + svg('layers') + '<span>圖層</span></button>') +
+      hist.innerHTML = '<button type="button" class="dpc-btn" data-act="undo" title="復原（Ctrl+Z）">' + svg('undo') + '<span>復原</span></button><button type="button" class="dpc-btn" data-act="redo" title="重做（Ctrl+Shift+Z）">' + svg('redo') + '<span>重做</span></button>';
+      var more2 = el('div', 'dpc-more2');
+      more2.innerHTML = (opts.layers === false ? '' : '<button type="button" class="dpc-btn" data-act="layers" title="圖層">' + svg('layers') + '<span>圖層</span></button>') +
         '<button type="button" class="dpc-btn" data-act="fit" title="重設畫布大小">' + svg('fit') + '<span>原尺寸</span></button>' +
         '<button type="button" class="dpc-btn dpc-danger" data-act="clear" title="清空畫布">' + svg('trash') + '<span>清空</span></button>';
-      bar.appendChild(tb); bar.appendChild(hist);
+      more.appendChild(more2);
+      var mb = el('button', 'dpc-btn dpc-morebtn', svg('more') + '<span>更多</span>');
+      mb.type = 'button'; mb.setAttribute('data-act', 'more'); mb.setAttribute('aria-expanded', 'false'); mb.title = '更多工具：吸管、圖形、套索、移動畫布、圖層、原尺寸、清空';
+      ui.more = more; ui.mb = mb;
+      bar.appendChild(tb); bar.appendChild(hist); bar.appendChild(mb); bar.appendChild(more);
       // 顏色與粗細
       var cols = el('div', 'dpc-colors');
       var swatches = (opts.colors && opts.colors.length) ? opts.colors : SWATCH.slice(0, opts.maxColors || SWATCH.length);
@@ -846,8 +859,9 @@
       cols.innerHTML = '<button type="button" class="dpc-cur" data-act="color" title="色盤"><i></i></button>' +
         swatches.slice(0, 12).map(function (c) { return '<button type="button" class="dpc-sw" data-c="' + c + '" style="--c:' + c + '" title="' + c + '"></button>'; }).join('');
       var sz = el('div', 'dpc-size');
-      sz.innerHTML = '<label><span>粗細</span><input type="range" min="1" max="60" step="1" data-k="size"><b data-v="size"></b></label>' +
-        '<label><span>不透明</span><input type="range" min="10" max="100" step="5" data-k="alpha"><b data-v="alpha"></b></label><i class="dpc-dot"></i>';
+      sz.innerHTML = '<span class="dpc-prev" title="目前的筆觸大小"><i class="dpc-dot"></i></span>' +
+        '<label><span>粗細</span><input type="range" min="1" max="60" step="1" data-k="size" aria-label="粗細"><b data-v="size"></b></label>' +
+        '<label><span>不透明</span><input type="range" min="10" max="100" step="5" data-k="alpha" aria-label="不透明"><b data-v="alpha"></b></label>';
       side.appendChild(cols); side.appendChild(sz);
       wrap.appendChild(bar); wrap.appendChild(side);
       var pop = el('div', 'dpc-pop'); pop.hidden = true; wrap.appendChild(pop); ui.pop = pop;
@@ -861,6 +875,9 @@
     function onClick(e) {
       var b = e.target.closest('button'); if (!b || !wrap.contains(b)) return;
       var t = b.getAttribute('data-tool'), a = b.getAttribute('data-act'), c = b.getAttribute('data-c');
+      if (a === 'more') { setMore(!moreOpen); return; }
+      if (moreOpen && b.closest('.dpc-more')) setMore(false);
+      else if (moreOpen && !b.closest('.dpc-pop')) setMore(false);
       if (t === 'brush') { if (st.tool === 'brush') openPop('brush'); else { setTool('brush'); closePop(); } return; }
       if (t === 'shape') { if (['line', 'rect', 'ellipse'].indexOf(st.tool) >= 0) openPop('shape'); else { setTool(st.lastShape || 'rect'); closePop(); } return; }
       if (t) { setTool(t); closePop(); return; }
@@ -880,6 +897,13 @@
       else if (a === 'ly-sel') { st.layer = +b.getAttribute('data-id'); refreshPop(); refreshUI(); }
       else if (a === 'ly-vis') { var id2 = +b.getAttribute('data-id'), L = layerOf(id2); layerAct('vis', id2, !(L && L.vis)); refreshPop(); }
       else if (a === 'ly-up' || a === 'ly-down' || a === 'ly-del') { layerAct(a.slice(3), +b.getAttribute('data-id')); refreshPop(); }
+    }
+    var moreOpen = false;
+    function setMore(on) {
+      moreOpen = !!on; if (!ui.more) return;
+      ui.more.classList.toggle('on', moreOpen); wrap.classList.toggle('dpc-moreopen', moreOpen);
+      if (ui.mb) ui.mb.setAttribute('aria-expanded', String(moreOpen));
+      if (moreOpen) closePop();
     }
     var popKind = '';
     function openPop(kind) { if (!ui.pop) return; if (popKind === kind && !ui.pop.hidden) { closePop(); return; } popKind = kind; ui.pop.hidden = false; refreshPop(); }
@@ -933,6 +957,12 @@
         b.classList.toggle('on', on);
         if (t === 'brush') b.querySelector('span').textContent = (BY[st.brush] || BY.pencil).zh;
       });
+      if (ui.mb) {
+        // 「更多」裡的工具正在用：膠囊上的「更多」換成那個工具的圖示和名字，一眼看得出現在拿的是什麼
+        var sec = ui.more.querySelector('.dpc-btn.on[data-tool]');
+        ui.mb.classList.toggle('on', !!sec);
+        ui.mb.innerHTML = sec ? sec.innerHTML : svg('more') + '<span>更多</span>';
+      }
       var u = ui.bar.querySelector('[data-act="undo"]'), r = ui.bar.querySelector('[data-act="redo"]');
       if (u) u.disabled = !draw.ops.length; if (r) r.disabled = !redo.length;
       ui.side.querySelectorAll('.dpc-sw').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-c').toUpperCase() === st.color); });
@@ -956,7 +986,7 @@
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (k === ' ') { P.space = true; stage.style.cursor = 'grab'; e.preventDefault(); return; }
       if (k === 'enter' && P.sel) { commitSel(); return; }
-      if (k === 'escape') { if (P.sel) dropSel(); closePop(); return; }
+      if (k === 'escape') { if (P.sel) dropSel(); closePop(); setMore(false); return; }
       if (k === '[') { setSize(st.size - 2); return; } if (k === ']') { setSize(st.size + 2); return; }
       if (k === '=' || k === '+') { zoomBy(1.25); return; } if (k === '-') { zoomBy(0.8); return; } if (k === '0') { st.view.z = 1; centerView(); redraw(); return; }
       for (var i = 0; i < TOOLS.length; i++) if (TOOLS[i].key === k) { setTool(TOOLS[i].id); return; }
