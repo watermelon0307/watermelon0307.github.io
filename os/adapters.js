@@ -3097,10 +3097,21 @@
         // older snapshot returns. It was never part of that snapshot.
         const prior = new Set(had.filter(m=>m.srv || !m.operationId).map(m=>m.id));
         const restored = new Set(list.filter(m=>m.operationId).map(m=>m.id));
-        live.forEach(function (m) {
+        var floor = list.length ? Number(list[0].ts) : NaN, head = [], anchor = -1;
+        // 請求送出時就在列表裡的第一則：排在它前面的新列是往上補進來的，排在後面的是剛收到／剛送出的
+        for (var a = 0; a < live.length; a++) if (prior.has(live[a].id)) { anchor = a; break; }
+        live.forEach(function (m, at) {
           if ((m.sid && ids.has(m.sid)) || (m.operationId && restored.has(m.id))) return;
-          if (!prior.has(m.id) || unsaved(m)) list.push(m);
+          // 那一則已經確認送達（伺服器那份回來了）：它的「未確認送達」提示不用再留。
+          if (m.from === 'sys' && m.failed && m.failFor != null && list.some(function (x) { return x.id === m.failFor && x.srv; })) return;
+          if (!prior.has(m.id) || unsaved(m)) {
+            // 重讀期間往上翻、跳到引用補進來的更早一頁：排在原本那些前面、又比這次讀到的每一則都早，留在最上面，不能接在最新訊息後面。
+            // 只看時間不夠：重讀期間剛收到的訊息時間可能比快照裡的還早一點，它要留在最後面。
+            if (at < anchor && m.srv && m.sid && !m.failed && Number.isFinite(m.ts) && m.ts <= floor) head.push(m);
+            else list.push(m);
+          }
         });
+        if (head.length) list = head.concat(list);
         if (olderEnd) { olderEnd[conv.id] = false; olderCur[conv.id] = 0; }
         var th = Object.assign({}, inst.state.threads); th[key] = list;
         keepThread(key,th);
@@ -3190,7 +3201,13 @@
         rows = all.filter(function (m) { return m && !have[m.id]; });
         // A simultaneous quote jump may already have inserted this entire
         // page. Only a short response proves there is no earlier history.
-        if (!rows.length) { if (all.length < OLDER_PAGE) olderEnd[conv.id] = true; return 0; }
+        // 整頁都已經在畫面上時把游標往前推，下一次才不會一直重問同一頁。
+        if (!rows.length) {
+          var top = all.find(Boolean);
+          if (all.length < OLDER_PAGE) olderEnd[conv.id] = true;
+          else if (top) olderCur[conv.id] = { ts: Number(top.createdAt), sid: top.id };
+          return 0;
+        }
         olderCur[conv.id] = { ts: Number(rows[0].createdAt), sid: rows[0].id };
         if (all.length < OLDER_PAGE) olderEnd[conv.id] = true;
         var add = withIds(rows.map(read.map).filter(Boolean));
@@ -3241,6 +3258,9 @@
       },180);
     }
     document.addEventListener('wos:shown',refreshGroups);
+    // 外殼閒置時預載的聊天視窗（warmth-os.js 的「閒置預載」）只先把畫面建好，名單等真的被打開（wos:live）才讀：
+    // 讀名單會連帶寫資料庫（角色狀態、關係列、預設表情）和 warmth.listen.cids，在背景做會讓雲端存檔誤判這台有新變更。
+    var asleep = !!(W.preloading && W.preloading());
     function load() {
       var round = ++loadRound;
       return Promise.all([W.api('/api/characters'), W.api('/api/conversations?latest=1')]).then(function (r) {
@@ -3379,7 +3399,7 @@
         if (msg.meta && msg.meta.rejected && inst.__blkRecheck) inst.__blkRecheck(who);
       }).catch(function (e) {
         if (owner !== W.draftOwner()) return;
-        inst.push(who, [{ from: 'sys', text: '未確認送達，請先核對對話。' + (e && e.message ? e.message : '連線失敗') + '（長按訊息可用原編號重送）', failed: true }]);
+        inst.push(who, [{ from: 'sys', text: '未確認送達，請先核對對話。' + (e && e.message ? e.message : '連線失敗') + '（長按訊息可用原編號重送）', failed: true, failFor: local ? local.id : undefined }]);
         if (local) patchMsg(who, function (m) { return m.id === local.id; }, { failed: true, failBody: body, failOwner:owner });
       });
     };
@@ -3394,7 +3414,7 @@
         W.confirmMessage(m.failBody.operationId, m.failOwner);
         refreshAff(who,msg.id);
         seen(msg.id);
-        patchMsg(who, function (x) { return x.id === localId; }, { sid: msg.id, srv: true, failed: false, failBody: null });
+        delivered(who, localId, { sid: msg.id, srv: true });
       });
     };
     // 表情包：畫面照樣顯示圖片，同時把「傳了什麼表情」告訴後端，TA 會用自己的方式回應
@@ -3456,6 +3476,13 @@
       A.openCharSheet(ch.id);
     };
 
+    // 送出失敗之後確認送達了（重送成功，或事件證實其實已經送到）：那一則的「未確認送達」提示一起拿掉。
+    function delivered(key, localId, fields) {
+      var th = Object.assign({}, inst.state.threads);
+      th[key] = (th[key] || []).filter(function (x) { return !(x.from === 'sys' && x.failed && x.failFor === localId); })
+        .map(function (x) { return x.id === localId ? Object.assign({}, x, fields, { failed: false, failBody: null }) : x; });
+      inst.setState({ threads: th });
+    }
     function patchMsg(key, test, fields, backgroundStream) {
       var th = Object.assign({}, inst.state.threads), list = th[key] || [];
       var changed = false;
@@ -3500,13 +3527,16 @@
             if (kind === 'sticker') { patch.stkId = dup.stkId || dup.sid; if (patch.stkId) localMapPut('stk', m.id, patch.stkId); }
             if (mm.type === 'rp' || mm.type === 'tf') { if (dup.skin) localMapPut('skin', m.id, { skin: dup.skin, mimg: dup.mimg || '' }); patch.st = mm.st === 'got' || mm.st === 'back' ? mm.st : dup.st; }
             if (kind === 'image') patch.picSrv = mm.pic;
-            patchMsg(key, function (y) { return y.id === dup.id; }, patch);
+            if (dup.failed) delivered(key, dup.id, patch);
+            else patchMsg(key, function (y) { return y.id === dup.id; }, patch);
             return;
           }
         }
         beginText(m, ev.generation);
         if (mm.from === 'npc') stopTyping(m.conversationId,ev.generation);
         inst.push(key, [mm]);
+        // 訊息免打擾：即時收到的也不算未讀數（跟重新載入列表時同一條規則）。
+        if (charOf[key]?.data?.rel?.mute && inst.state.unread?.[key]) inst.setState({ unread: Object.assign({}, inst.state.unread, { [key]: 0 }) });
         if (mm.from === 'npc' && inst.state.typing === key && !inst.__isTyping(key)) inst.setState({ typing: null });
         orderKeys(); W.refresh();
         if (inst.state.view === 'chat' && inst.state.who === key) W.api('/api/conversations/' + encodeURIComponent(m.conversationId) + '/read', { body: {} }).catch(function () {});
@@ -3551,7 +3581,11 @@
         if (ev.on) {
           // The multi-bubble renderer can repeat the typing signal without
           // a token. Keep the generation that must be cleared on cancellation.
-          waiting.set(ev.conversationId,ev.generation || waiting.get(ev.conversationId));
+          // After the first bubble cleared the entry, an untagged signal
+          // belongs to the generation still running for this conversation.
+          let gen = ev.generation || waiting.get(ev.conversationId);
+          if (!gen) for (const [g, id] of generating) if (id === ev.conversationId) gen = g;
+          waiting.set(ev.conversationId,gen);
         } else stopTyping(ev.conversationId,ev.generation);
         const current = inst.state;
         if (current.view === 'chat' && current.who !== key3) return;
@@ -3562,8 +3596,10 @@
         for (const id of ev.ids || []) streams.delete(id);
         if (key4) refreshAff(key4);
         if (key4) loadThread(key4).catch(function () {});
-      } else if (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'conversations')) {
-        load();
+      } else if (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'conversations' || (ev.scope === 'characters' && ev.createdId))) {
+        // 新角色建好時，聊天視窗可能早就開著（收在背景）：補讀名單，不然要重開 App 才看得到新角色。
+        // 預載、還沒打開過的不用補：打開時本來就會讀最新的名單。
+        if (!asleep) load();
       }
     });
 
@@ -3760,7 +3796,8 @@
         if (C) C.yes = line;
         npSet(true);
         if (P) P[k] = ['np', 'np', 'np'];   // 邀請卡片上的歌＝現在真的在放的
-        try { return origInvite.apply(self, args); } finally { if (P) P[k] = keep; if (C) C.yes = keepYes; setTimeout(function () { npSet(true); }, 2800); }
+        // 等 TA 那句話回來時可能已經換到別的聊天：邀請仍然送給當初點的那一位。
+        try { return origInvite.call(self, k); } finally { if (P) P[k] = keep; if (C) C.yes = keepYes; setTimeout(function () { npSet(true); }, 2800); }
       });
     };
     // 從音樂頁挑好歌回來：打開那段聊天後送出邀請
@@ -3800,8 +3837,8 @@
         listenMap(); openPending(); listenSync(); listenGo();
       }).catch(loadErr);
     }
-    const initialLoad = startLoad();
-    if (W.hold) W.hold(initialLoad);
+    if (asleep) window.addEventListener('wos:live', function () { asleep = false; startLoad(); }, { once: true });
+    else { const initialLoad = startLoad(); if (W.hold) W.hold(initialLoad); }
   });
 
   // ============================================================

@@ -531,6 +531,22 @@
         const dv=document.createElement('div'); dv.className='dv';
         motion.append(dv,row);
       }
+      // 效能監控中心（os/Monitor.html）：這台裝置實際量到的數字。外殼有收集器才顯示。
+      var monitorHost = null;
+      try { monitorHost = window.top && window.top.WarmthMonitor; } catch (e) { monitorHost = null; }
+      if (motion && monitorHost && !motion.querySelector('[data-wos="monitor"]')) {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'row';
+        row.dataset.wos = 'monitor';
+        row.dataset.shKeys = '效能 性能 監控 监控 延遲 延迟 記憶體 内存 錯誤 错误 可用性 追蹤 fps p95 monitor latency memory trace';
+        row.innerHTML = '<span class="tile" style="background:linear-gradient(135deg,#5b86b8,#3f6f9a);color:white">'+
+          icon('M4 19V5M4 19h16M8 15l3.5-4 3 2.5L19 8')+'</span><span style="flex:1;min-width:0"><span class="rt">'+
+          esc(T('monitor.title','效能監控中心'))+'</span><span class="rs">'+esc(T('monitor.hint','驗收目標、模型延遲、記憶體、背景任務與錯誤'))+'</span></span>';
+        row.onclick = () => W.go('Monitor.html');
+        const dv=document.createElement('div'); dv.className='dv';
+        motion.append(dv,row);
+      }
     }
     var HERO_KEYS = /工作室|外觀|外观|主題|主题|配色|顏色|颜色|桌布|壁紙|壁纸|字體|字体|字型|圖示|图标|icon|鍵盤|键盘|keyboard|聊天室|氣泡|气泡|材質|材质|玻璃|studio|theme/;
     function apply() {

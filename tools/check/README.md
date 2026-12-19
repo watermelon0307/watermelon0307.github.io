@@ -37,6 +37,8 @@ node tools/perf-test/motion.e2e.mjs # 轉場模式、按壓、滑動取消及減
 node tools/perf-test/chat-launch.e2e.mjs # 延遲與缺件時的聊天介面、好友模組順序、角色與好友篩選、首批資料和重試按鈕
 ROOM_CASE=panels node tools/perf-test/chat-recovery.e2e.mjs # 八個對話框、捲動位置和雙方頭像裝飾
 node tools/perf-test/notes-pages.e2e.mjs # 搜尋、分頁、卡片與清單、末頁刪除、儲存與直接開啟
+node tools/perf-test/messages-contacts.e2e.mjs # 短信：沒有示範角色（一個角色都沒有、只有自己建的角色）時照常顯示，長按選單與角色傳訊不丟錯
+node tools/perf-test/home-layout-stable.e2e.mjs # 主畫面：第一次存下來的預設排版再讀一次不會自己多出 App（新 App 要記得加進預設排版），第二次打開排版原封不動
 node tools/check/benchmarks-v151.test.mjs # 核對前後版順序、合併百分位、耗時計算及異常輸入
 node tools/check/notes-merge.test.mjs # 三方合併，檢查衝突、副本、刪除與格式
 node tools/perf-test/notes-chat.e2e.mjs # /note 新增後重開已在背景的備忘錄，從舊版捷徑開啟

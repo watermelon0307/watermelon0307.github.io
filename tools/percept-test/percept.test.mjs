@@ -1,5 +1,7 @@
 // 感知核心（yw-percept.js）的單元測試：node tools/percept-test/percept.test.mjs
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
 import assert from "node:assert/strict";
 const require = createRequire(import.meta.url);
 const P = require("../../yw-percept.js");
@@ -232,6 +234,93 @@ t("同身分其他頁的撤銷立即生效，其他鍵和值更新不觸發權�
   assert.equal(b.enabled("weather"),false);
   assert.equal(b.note(),"");
   assert.deepEqual(events,["sync","settings"]);
+});
+
+const MORNING = new Date(2026, 11, 11, 10, 0).getTime();   // 當地早上十點：「同一天／隔天」不會因為跑測試的時區不同而變
+
+t("網頁版沒有城市名：離開原本的城市 40 公里以上就算換了城市", () => {
+  const { k, adv } = kit(MORNING);
+  k.configure({ on: true, src: { city: { on: true } } });
+  const taipei = { lat: 25.033, lon: 121.565 }, kaohsiung = { lat: 22.627, lon: 120.301 };
+  assert.ok(!k.position(taipei).city, "第一次知道在哪：只記錨點，不算「換了」");
+  adv(10);
+  assert.ok(!k.position({ lat: 25.06, lon: 121.52 }).city, "同一座城市裡移動不算");
+  adv(120);
+  const a = k.position(kaohsiung);
+  assert.ok(a.city && a.city.event, "到了 300 公里外要成一件事");
+  assert.equal(a.city.event.text, "人已經在另一座城市了");
+  assert.ok(a.city.wake, "換城市是要緊的：叫醒");
+  assert.doesNotMatch(a.city.wake.note, /之前是/, "沒有名字就不寫「之前是」");
+  adv(10);
+  assert.ok(!k.position({ lat: 22.64, lon: 120.32 }).city, "到了以後在當地移動不再提");
+  adv(24 * 60);
+  const b = k.position(taipei);
+  assert.ok(b.city && b.city.event, "隔天回來也是一件事");
+});
+
+t("兩座城市來回跑：隔幾天再去同一座照樣提醒；同一天同一個方向只說一次", () => {
+  const { k, adv } = kit(MORNING);
+  k.configure({ on: true, src: { city: { on: true } } });
+  const go = (city) => k.report({ source: "city", value: { city } });
+  go("上海");
+  adv(60);
+  assert.equal(go("北京").event.text, "人已經在北京了");
+  adv(3 * 24 * 60);
+  assert.equal(go("上海").event.was, "北京");
+  adv(4 * 24 * 60);
+  const again = go("北京");
+  assert.ok(again.event, "一個星期後再到北京，要再提醒一次");
+  assert.equal(again.event.was, "上海");
+  adv(30); go("上海"); adv(30);
+  assert.equal(go("北京").code, "quiet", "同一天又跳回北京（定位在邊界來回跳）：不重複提醒");
+});
+
+t("兩個分頁共用一份資料：另一個分頁關掉的項目，不會被這個分頁記著的舊副本存回來", () => {
+  // 照瀏覽器的樣子各載一次 yw-percept.js（各有各的 window.YWPercept）；一邊寫入，另一邊收到 storage 事件
+  const code = readFileSync(new URL("../../yw-percept.js", import.meta.url), "utf8");
+  const disk = {}, tabs = [];
+  const tab = () => {
+    const me = { heard: [] };
+    const win = { addEventListener: (type, f) => { if (type === "storage") me.heard.push(f); } };
+    win.localStorage = me.ls = { getItem: (k) => disk[k] ?? null, setItem: (k, v) => { disk[k] = String(v); tabs.forEach((o) => { if (o !== me) o.heard.forEach((f) => f({ key: k, newValue: String(v), storageArea: o.ls })); }); } };
+    win.window = win;
+    vm.runInNewContext(code, win);
+    tabs.push(me);
+    return win.YWPercept;
+  };
+  const A = tab(), B = tab();
+  A.configure({ on: true, src: { place: { on: true }, battery: { on: true } } });
+  A.report({ source: "place", value: { label: "家", state: "arrive" } });
+  assert.equal(B.enabled("place"), true);                    // B 這時把整份資料讀進記憶體
+  A.configure({ src: { place: { on: false } } });             // 她在 A 關掉「到了常去的地方」
+  B.report({ source: "battery", value: { level: 40 } });      // B 的電量事件進來
+  const saved = JSON.parse(disk["yw.percept.v1"]);
+  assert.equal(saved.set.src.place.on, false, "她關掉的項目不能被另一個分頁打開回來");
+  assert.ok(!saved.cur.place && !saved.hist.place, "關掉時刪掉的資料不能跟著回來");
+  assert.equal(saved.cur.battery.v.level, 40, "B 這一筆本身照樣記下來");
+  assert.match(A.look("battery").text, /40%/, "A 也看得到 B 記的那一筆");
+});
+
+t("重送去重的記號不跟著兩個星期的回報一直累積；「同一件事只提醒一次」照樣算 14 天", () => {
+  const { k, adv, mem, clock } = kit();
+  k.configure({ on: true, src: { heart: { on: true }, workout: { on: true }, sleep: { on: true } } });
+  assert.ok(k.report({ source: "workout", value: { type: "swimming", minutes: 40, id: "w1" } }).event);
+  const woke = clock.t, night = { hours: 5, night: "2026-12-11" };
+  assert.ok(k.report({ source: "sleep", value: night, at: woke }).event);
+  for (let i = 0; i < 30 * 12; i++) { adv(5); k.report({ source: "heart", value: { bpm: 58 + (i * 7) % 45 } }); }   // 手錶每 5 分鐘一筆心率
+  // 原生 App 每次同步都把「最近一晚」整筆重送，最長到睡醒後 36 小時：30 小時後這一筆還是要認得出是重送
+  assert.equal(k.report({ source: "sleep", value: night, at: woke }).code, "dup");
+  for (let i = 0; i < 12 * 288; i++) { adv(5); k.report({ source: "heart", value: { bpm: 58 + (i * 7) % 45 } }); }   // 一共 13 天多
+  const keys = Object.keys(JSON.parse(mem["yw.percept.v1"]).keys);
+  const plain = keys.filter((x) => !x.startsWith("ev:"));
+  assert.ok(plain.length <= 2 * 288 + 10, `重送去重的記號只留兩天份，現在有 ${plain.length} 個（整份資料 ${Math.round(mem["yw.percept.v1"].length / 1024)} KB，每一筆回報都要整份重寫）`);
+  assert.ok(keys.includes("ev:workout:w1"), "事件的記號留 14 天");
+  const again = k.report({ source: "workout", value: { type: "swimming", minutes: 41, id: "w1" } });   // 快兩個星期後同一筆運動又送來
+  assert.ok(again.ok && !again.event, "同一件事不再提醒一次");
+  adv(1);
+  const hr = { source: "heart", value: { bpm: 77 } };
+  assert.equal(k.report(hr).ok, true);
+  assert.equal(k.report(hr).code, "dup", "剛送過的重送照樣擋掉");
 });
 
 console.log(`\n${n} 項全部通過`);

@@ -163,7 +163,14 @@
       if (c.state === "leave") return { text: "離開" + c.label + "了", strength: 1, key: "place:" + c.label + ":leave:" + Math.floor(at / (10 * MIN)) };
       return { text: (c.label === "家" ? "到家了" : "到" + c.label + "了"), strength: 2, key: "place:" + c.label + ":" + Math.floor(at / (10 * MIN)) };
     },
-    city: function (p, c) { if (!p || p.city === c.city) return null; return { text: "人已經在" + c.city + "了", was: p.city, strength: 3, key: "city:" + c.city + ":" + p.city }; },
+    city: function (p, c, h, at) {
+      // 網頁版沒有城市名：position() 只在離開上一個城市錨點 40 公里以上才送「另一座城市」，所以每一筆都是真的換了地方（名字永遠一樣，不能拿名字比）
+      var moved = c.city === "另一座城市";
+      if (!moved && (!p || p.city === c.city)) return null;
+      var was = p && p.city !== c.city ? p.city : "";
+      // 身分帶日期：兩座城市來回跑，改天再去同一座是新的一件事（不帶日期會被 14 天的「同一件事只提醒一次」吃掉）
+      return { text: "人已經在" + c.city + "了", was: was, strength: 3, key: "city:" + c.city + ":" + was + ":" + dayKey(at) };
+    },
     transit: function (p, c, h, at) {
       if (c.mode === "still") return null;
       if (p && p.mode === c.mode) return null;
@@ -315,7 +322,9 @@
         var h = d.hist[s.id];
         if (h && h.length) d.hist[s.id] = h.filter(function (r) { return now - r.at <= s.keep; }).slice(-200);
       });
-      for (var k in d.keys) if (now - d.keys[k] > 14 * DAY) delete d.keys[k];
+      // 「同一件事只提醒一次」的記號（ev:）留 14 天。每一筆回報的重送記號只留 2 天：它只擋剛送過又重送的（原生端最久會把最近一晚的睡眠重送到睡醒後 36 小時），
+      // 留 14 天的話，戴手錶的人會累積上萬個，而每一筆回報都要把整份資料重寫一次
+      for (var k in d.keys) if (now - d.keys[k] > (k.slice(0, 3) === "ev:" ? 14 * DAY : 2 * DAY)) delete d.keys[k];
       d.out = d.out.filter(function (e) { return now - e.at <= 2 * DAY; }).slice(-120);
       d.wakes = d.wakes.slice(-40);
       d.reads = d.reads.filter(function (r) { return now - r.at <= 30 * DAY; }).slice(-200);

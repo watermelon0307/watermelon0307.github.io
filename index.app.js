@@ -2609,6 +2609,19 @@ function ywWriteLarge(owner, bytes) {
   });
 }
 let ywRestoreTransaction = null;
+// 瀏覽器會自己關掉連線（裝成 App 後從背景回來、儲存空間被清理）。舊的 JE 之後每次開交易都丟
+// InvalidStateError，「重試儲存」也一樣失敗，只能重新整理、丟掉這段時間的變更。
+// 同時撞到的寫入共用同一次重開，再照原本的先後順序各自重寫。
+let ywReopening = null;
+function ywReopen(error) {
+  const name = JE.name;
+  return ywReopening ||= MIA().then(db => {
+    ywReopening = null;
+    // 同一頁的資料庫名稱（含帳號範圍）不會變。萬一不同，寧可這次存檔失敗，也不寫進別的資料庫。
+    if (db.name !== name) { db.close(); throw error; }
+    JE = db;
+  }, failure => { ywReopening = null; throw failure; });
+}
 // This device's first key might still be in flight or its own transaction
 // may have failed. Never commit new ciphertext without the corresponding key.
 // An earlier successful transaction is fine. A different key must be preserved.
@@ -2626,7 +2639,7 @@ function ywPairSecret(tx, pending) {
     } catch { try { tx.abort(); } catch {} }
   };
 }
-function AS(e, A, force, device, deviceOnly=false) {
+function AS(e, A, force, device, deviceOnly=false, reopened=false) {
   // 舊畫面的寫入只在還原失敗時補寫，避免蓋掉剛還原的資料。
   if (ywRestoreTransaction) return ywRestoreTransaction.then(() => {}, () => AS(e, A, force, device));
   if (!ywLoadOk && !force) {
@@ -2638,7 +2651,14 @@ function AS(e, A, force, device, deviceOnly=false) {
   } catch {
   }
   return JE ? new Promise((t) => {
-    const i = JE.transaction(XI, "readwrite");
+    let i;
+    try {
+      i = JE.transaction(XI, "readwrite");
+    } catch (error) {
+      if (reopened || !ywLoadOk || error?.name !== "InvalidStateError") throw error;
+      t(ywReopen(error).then(() => AS(e, A, force, device, deviceOnly, true)));
+      return;
+    }
     const pending=ywPendingSecret, first=pending && pending.path===e && pending.bytes===A;
     // Push settings and ordinary chat saves do not depend on this key.
     const pair=pending && (first || device && Object.values(device).some(v=>typeof v==="string" && v.includes("enc:v1:")));
@@ -13376,6 +13396,16 @@ class dCA {
       END;`);
     this.raw.exec("CREATE INDEX IF NOT EXISTS idx_memories_versions ON memories(character_id,superseded_by) WHERE superseded_by IS NOT NULL");
     this.raw.exec(`CREATE INDEX IF NOT EXISTS idx_memories_inactive_source ON memories(character_id,source_message_id) WHERE ${this.inactiveMemorySource}`);
+    // These two only make reads faster. If a table does not look as expected
+    // (a very old save, a cut-down table in a test), skip the index instead of
+    // failing the whole migration: the app still works, just slower there.
+    const speedup = (sql) => { try { this.raw.exec(sql); } catch { /* no index, slower reads */ } };
+    // The open chat asks which turns were regenerated after every message.
+    // Few turns ever are, so index only those instead of scanning every chat.
+    speedup("CREATE INDEX IF NOT EXISTS idx_turns_variants ON turns(conversation_id) WHERE variant_count > 1");
+    // Opening the app looks for a visit that was cut off mid-way. Normally there
+    // is none, so index only the open ones instead of scanning every message.
+    speedup("CREATE INDEX IF NOT EXISTS idx_messages_visit_run ON messages(created_at) WHERE kind = 'system' AND json_valid(meta) AND json_extract(meta, '$.visit.st') = 'run'");
     // Add after migrating unresolved.source_message_id for old saves. A
     // flag affects one source across roles, while schedules need only the
     // latest few still-open reminders in a single role.
@@ -22655,8 +22685,9 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
         }
         if (ywAC.signal.aborted && (!ywIdle || ywSg?.aborted)) ywStop = true;
       } catch (ywE) {
-        if (!ywAC.signal.aborted) throw ywE;
-        ywIdle && !ywSg?.aborted ? 0 : ywStop = true;
+        // 已經收到 [DONE]（官方服務在這之後還要等結算再補一行用量）才斷線：回覆是完整的，照常交回
+        if (!ywAC.signal.aborted) { if (!ywDn) throw ywE; }
+        else ywIdle && !ywSg?.aborted ? 0 : ywStop = true;
       } finally {
         clearTimeout(ywIt), ywSg?.removeEventListener("abort", ywAb);
       }
@@ -23312,30 +23343,34 @@ class LdA {
         console.error("[usage]", a);
       }
     };
-    return { name: A.name, model: A.model, vision: A.vision, tools: A.tools, stream: async (i, n, s) => {
+    const ywOut = { name: A.name, model: A.model, vision: A.vision, tools: A.tools, stream: async (i, n, s) => {
       let a = null;
       const r = { ...s, onUsage: (g) => {
         a = { input: (a?.input ?? 0) + g.input, output: (a?.output ?? 0) + g.output, cacheRead: (a?.cacheRead ?? 0) + (g.cacheRead ?? 0), cacheWrite: (a?.cacheWrite ?? 0) + (g.cacheWrite ?? 0) }, s?.onUsage?.(g);
       } };
+      const started = performance.now();
+      let ttft = null;
       try {
         let first = true;
-        const started = performance.now();
         const g = await A.stream(i, i.purpose === "chat" && n ? part => {
           if (first && part) {
             first = false;
-            globalThis.WarmthFluid?.note("ttft",performance.now()-started);
+            ttft = performance.now()-started;
+            globalThis.WarmthFluid?.note("ttft",ttft);
           }
           return n(part);
         } : n, r);
-        return t(i, a, g), g;
+        return ywModelSeen(ywOut, i, s, started, ttft, null), t(i, a, g), g;
       } catch (g) {
-        throw a && t(i, a, ""), g;
+        throw ywModelSeen(ywOut, i, s, started, ttft, g), a && t(i, a, ""), g;
       }
     } };
+    return ywOut;
   }
-  quirks = { noStreamUsage: (A) => Object.hasOwn(this.db.getSetting(sv, {}), A), setNoStreamUsage: (A) => {
+  // 「這個端點不送用量參數」只記七天：一次暫時的 500 剛好在重試後成功也會被記下來，過期後自己恢復；真的不支援的端點到時再記一次。
+  quirks = { noStreamUsage: (A) => Date.now() - (+this.db.getSetting(sv, {})[A] || 0) < 6048e5, setNoStreamUsage: (A) => {
     const t = this.db.getSetting(sv, {});
-    if (Object.hasOwn(t, A)) return;
+    if (Date.now() - (+t[A] || 0) < 6048e5) return;
     const i = Object.entries({ ...t, [A]: Date.now() }).sort((n, s) => n[1] - s[1]).slice(-50);
     this.db.setSetting(sv, Object.fromEntries(i));
   } };
@@ -23355,6 +23390,17 @@ class LdA {
       return { ok: false, latencyMs: Date.now() - t, models: [], error: kdA(i, { modelGiven: !!A.model }) };
     }
   }
+}
+// 效能監控中心（os/monitor-core.js）：只送固定分類與毫秒數。不含模型、服務商、內容或錯誤文字。監控出錯不可影響回覆。
+// 放在 class LdA 後面：上面的 stream 包裝每次回覆都會叫它，兩個要待在同一段（測試把這一段切出來單獨跑時才找得到）。
+function ywModelSeen(src, input, opts, started, ttft, error) {
+  try {
+    const monitor = globalThis.WarmthMonitor;
+    if (!monitor) return;
+    const official = src.ywSrc?.official === true;
+    const aborted = !!error && (error.name === "AbortError" || error.name === "APIUserAbortError" || input?.signal?.aborted === true || opts?.signal?.aborted === true);
+    monitor.model({ purpose: input?.purpose === "chat" ? "chat" : "task", ok: !error, ms: performance.now() - started, ttft, aborted, official, kind: error && !aborted ? ywErrOf(error, { official }).kind : "" });
+  } catch { /* 略過 */ }
 }
 const NdA = { key: "金鑰不對、已失效，或沒有使用這個服務的權限。重新複製一次金鑰，注意前後不要多貼空白。", url: "網址不對：確認填的是 API 網址（通常以 /v1 結尾），不是網站首頁；中轉站請試試切換「OpenAI 格式／Claude 格式」。", model: "模型名稱不對，或這把金鑰不能用這個模型。名稱要和服務商清單上的一模一樣（大小寫、連字號都要對），可以先留空只查模型清單。" };
 function kdA(e, A = {}) {
@@ -41287,7 +41333,7 @@ function ywVisitBoot(e) {
     if (cur && Date.now() - (Number(cur.at) || 0) < 18e4) return;
   } catch {
   }
-  const rows = e.db.all("SELECT * FROM messages WHERE kind = 'system' AND deleted_at IS NULL AND json_extract(meta, '$.visit.st') = 'run' ORDER BY created_at DESC LIMIT 20");
+  const rows = e.db.all("SELECT * FROM messages WHERE kind = 'system' AND json_valid(meta) AND json_extract(meta, '$.visit.st') = 'run' AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 20");
   for (const r of rows) {
     const x = ea(r), v = x.meta.visit || {};
     if (ywVisitCur && ywVisitCur.id === v.id) continue;
@@ -44928,6 +44974,10 @@ function FxA(e, A) {
   return e.db.get("SELECT id FROM jobs WHERE id = ? AND status = 'pending' AND type = 'promise_checkin'", A) ? (e.db.run("UPDATE jobs SET status = 'cancelled' WHERE id = ?", A), true) : false;
 }
 const xxA = { proactive: 3 * 36e5, netizen_comment: 24 * 36e5, char_comment: 24 * 36e5, char_post: 6 * 36e5, call_timeout: 24 * 36e5, call_retry: 30 * 6e4, greeting: 2 * 36e5, promise_checkin: 26 * 36e5, care: 24 * 36e5 };
+// 效能監控中心（os/monitor-core.js）：背景工作只送固定分類與毫秒數。監控出錯不可影響排程。（模型那一支 ywModelSeen 緊跟在 class LdA 後面。）
+function ywJobSeen(type, started, ok) {
+  try { globalThis.WarmthMonitor?.job(type, performance.now() - started, ok); } catch { /* 略過 */ }
+}
 class GxA {
   timer = null;
   busy = false;
@@ -44936,7 +44986,11 @@ class GxA {
   onStale;
   constructor(A, t, i = () => {
   }) {
-    this.ctx = A, this.handlers = t, this.onStale = i, A.db.run("UPDATE jobs SET status = 'pending' WHERE status = 'running'"), h7(A);
+    this.ctx = A, this.handlers = t, this.onStale = i, A.db.run("UPDATE jobs SET status = 'pending' WHERE status = 'running'");
+    // 取消的工作不會再跑、也沒有任何地方會讀，卻每送一則私聊就多一筆（改排主動訊息時舊的那筆），跟著每次存檔整份複製。
+    // 留 14 天。做完和失敗的不動：診斷畫面要列失敗的，舊存檔的搬移（感知喚醒只留本機代號）也要找得到原本那幾列。
+    A.db.run("DELETE FROM jobs WHERE status = 'cancelled' AND run_at < ?", A.now().getTime() - 14 * 864e5);
+    h7(A);
   }
   start(A = 5e3) {
     this.timer || (this.timer = setInterval(() => {
@@ -44981,9 +45035,12 @@ class GxA {
           continue;
         }
         this.ctx.db.run("UPDATE jobs SET status = 'running' WHERE id = ?", n.id);
+        const ywJobAt = performance.now();
         try {
           await a(this.ctx, n, st(n.payload, {})), this.ctx.db.run("UPDATE jobs SET status = 'done', last_error = NULL WHERE id = ? AND status = 'running'", n.id);
+          ywJobSeen(n.type, ywJobAt, true);
         } catch (r) {
+          ywJobSeen(n.type, ywJobAt, false);
           const g = n.attempts + 1, I = g < 3;
           this.ctx.db.run("UPDATE jobs SET status = ?, attempts = ?, run_at = ?, last_error = ? WHERE id = ? AND status = 'running'", I ? "pending" : "failed", g, this.ctx.now().getTime() + Math.pow(2, g) * 6e4, String(r?.message ?? r).slice(0, 300), n.id), console.error(`[job ${n.type}]`, r?.message);
         }
@@ -61488,21 +61545,25 @@ function ywSnapTx(db, stores, mode, fn) {
     tx.oncomplete = () => ok(r && "result" in r ? r.result : r), tx.onerror = () => no(tx.error), tx.onabort = () => no(tx.error || new Error("abort"));
   });
 }
+// 數角色、對話和訊息。傳進來的是已經開著的 sql.js 資料庫：只讀，不經過 dirty，不會觸發存檔。
+function ywCountOf(d) {
+  const q = (sql) => {
+    try {
+      const r = d.exec(sql);
+      return r[0] ? r[0].values : [];
+    } catch {
+      return [];
+    }
+  };
+  const n = (sql) => Number((q(sql)[0] || [0])[0]) || 0;
+  return { chars: n("SELECT COUNT(*) FROM characters WHERE kind != 'npc'"), convs: n("SELECT COUNT(*) FROM conversations"), msgs: n("SELECT COUNT(*) FROM messages"), names: q("SELECT name FROM characters WHERE kind != 'npc' ORDER BY rowid LIMIT 6").map((r) => String(r[0]).slice(0, 20)) };
+}
 function ywSnapCount(bytes) {
   if (!_y || !bytes) return null;
   let d = null;
   try {
     d = new _y.Database(bytes);
-    const q = (sql) => {
-      try {
-        const r = d.exec(sql);
-        return r[0] ? r[0].values : [];
-      } catch {
-        return [];
-      }
-    };
-    const n = (sql) => Number((q(sql)[0] || [0])[0]) || 0;
-    return { chars: n("SELECT COUNT(*) FROM characters WHERE kind != 'npc'"), convs: n("SELECT COUNT(*) FROM conversations"), msgs: n("SELECT COUNT(*) FROM messages"), names: q("SELECT name FROM characters WHERE kind != 'npc' ORDER BY rowid LIMIT 6").map((r) => String(r[0]).slice(0, 20)) };
+    return ywCountOf(d);
   } catch {
     return null;
   } finally {
@@ -61519,6 +61580,16 @@ function ywDay(t) {
 async function ywBackupNow(reason) {
   if (!ywLoadOk) throw new Error("尚未完整讀取存檔，無法製作本機備份");
   if (reason !== "daily") await bD();
+  else {
+    // 每次啟動和每小時都會走到這裡，多半今天已經備份過：先查，查到就結束。
+    // 以前先整理要備份的檔案才查，存檔正在寫入時會為了一份不會寫的備份把整個資料庫多載入、複製兩次。
+    const db = await ywSnapDb();
+    try {
+      if (await ywSnapTx(db, "meta", "readonly", (t) => t.objectStore("meta").count("daily|" + ywDay(Date.now())))) return null;
+    } finally {
+      db.close();
+    }
+  }
   const files = [...ywPortableFiles(zs)].filter(([k]) => !/^\/(uploads|tts)\//.test(k)), main = files.find(([k]) => k.startsWith("sqlite:"));
   if (!main) {
     if (reason === "daily") return null;
@@ -61575,7 +61646,10 @@ async function ywBackupBoot() {
     if (ywBootChecked) return;
     ywBootChecked = true;
     // 這台現在的資料是空的，但備份裡有角色：多半是以前被蓋掉了，主動告訴玩家
-    const cur = m || ywSnapCount([...zs].find(([k]) => k.startsWith("sqlite:"))?.[1]);
+    // 今天已經備份過時（m 是 null）只是要知道現在有沒有角色。資料庫本來就開著，直接數；
+    // 以前為了這幾個數字把整份存檔再載入一份，存檔越大，開機後這一下佔的記憶體和時間越多。
+    const key = [...zs.keys()].find((k) => k.startsWith("sqlite:")), live = [...DD].find((d) => d.key === key);
+    const cur = m || (live ? ywCountOf(live.db) : ywSnapCount(zs.get(key)));
     if (!cur || (cur.chars || 0) > 0 || (cur.convs || 0) > 0) return;
     const full = (await ywBackupList()).find((x) => (x.chars || 0) > 0 || (x.convs || 0) > 0);
     // 有登入：雲端保留的舊版本也是一條路（這台的自動備份可能也已經是空的）

@@ -23,7 +23,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Ledger","LiarManor","Library","LifeFile","Link","MCP","Manor","Market","Memory","Modules","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Ledger","LiarManor","Library","LifeFile","Link","MCP","Manor","Market","Memory","Modules","Monitor","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -41,7 +41,7 @@
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "錢包",
     Clock: "時鐘", Settings: "設定", Favorites: "收藏夾", Read: "一起看書", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
     Flow: "Flow Studio", StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "流光畫室", Feedback: "錯誤回報與建議", Account: "帳號與安全", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與裝置", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯", MCP: "萬物互聯",
-    Abyss: "開場",
+    Abyss: "開場", Monitor: "效能監控中心",
   };
   // 使用者自訂的 App 名稱（主畫面長按「重新命名」）：唯一來源是 Home 的 warmth.home.labels.v1，
   // Home 載入與改名時用 WarmthOS.setAppNames({頁面: 名稱}) 告訴外殼；視窗標題、最近使用、麵包屑都從 nameOf 拿。
@@ -607,8 +607,16 @@
     return !reduced() || introSettings().reduce === false;
   }
   function liveForced() { try { return localStorage.getItem(LIVE_KEY) === "on"; } catch { return false; } }
+  // 自己上傳的桌布整張圖存在同一個值裡（約 1 MB）。每次換畫面會問好幾次：字串沒變就不重新解析。
+  let wallRaw, wallId = "";
   function wallIsDream() {   // 主畫面的桌布還是開場主題的那張（自己選了別的桌布就不用動態的）
-    try { const w = JSON.parse(localStorage.getItem("warmth.wallpaper") || "null"); return !!(w && w.id === "dream:" + dreamTheme()); } catch { return false; }
+    let raw = null;
+    try { raw = localStorage.getItem("warmth.wallpaper"); } catch { return false; }
+    if (raw !== wallRaw) {
+      wallRaw = raw; wallId = "";
+      try { const w = JSON.parse(raw || "null"); if (w && typeof w.id === "string") wallId = w.id; } catch { /* 壞掉的值當作沒設 */ }
+    }
+    return wallId === "dream:" + dreamTheme();
   }
   const liveWall = () => !!layer && !artEnabled && !geom().tablet && liveOn() && wallIsDream();
   const INTRO_AUTO = "warmth.intro.auto";   // 這台裝置播不動開場時自動記下 "off"（watchOpening）；自己在設定裡再選一次開場長度（setIntro）就清掉
@@ -669,12 +677,12 @@
     if (dreamHold || dreamArmT || dream || document.hidden) return;
     dreamArmT = setTimeout(checkDream, 500);
   }
-  function dreamQuiet() { return booted && wins.length === 1 && busy === 0 && !dreamFront && Date.now() - lastPoke >= DREAM_QUIET && !document.getElementById("ywn"); }   // 公告開著時也不載（正要按「我知道了」）
+  function dreamQuiet() { return booted && visible && wins.length === 1 && busy === 0 && !dreamFront && Date.now() - lastPoke >= DREAM_QUIET && !document.getElementById("ywn"); }   // 公告開著時也不載（正要按「我知道了」）
   function checkDream() {
     dreamArmT = 0;
     if (dream || !layer || (geom().tablet ? tabletStill() : !liveWall())) return;
     if (!booted) { dreamArmT = setTimeout(checkDream, 1200); return; }
-    if (wins.length !== 1) return;   // 開著 App：回到主畫面時 syncDream 會再排
+    if (!visible || wins.length !== 1) return;   // 開著 App、或桌面整層收起來：回來時 syncDream 會再排，不用每半秒問一次
     if (!dreamQuiet()) { dreamArmT = setTimeout(checkDream, Math.max(500, DREAM_QUIET - (Date.now() - lastPoke))); return; }
     const go = () => {
       dreamArmT = 0;
@@ -800,12 +808,12 @@
     if (dream && ((!tab && !wall) || tabStill)) { dropDream(); return; }
     // 平板：場景還在載入（還沒畫出第一格）時使用者就開了 App：先收掉，別讓後面的載入卡住剛開的 App；回到主畫面、停手後再載
     if (dream && tab && !dreamLive && wins.length > 1) { dropDream(); return; }
-    const want = (tab && !tabStill) || (wall && !homeHidden);
+    const want = visible && ((tab && !tabStill) || (wall && !homeHidden));   // 桌面收起來（通話等舊畫面在前面）時不載場景
     if (!dream && booted && wins.length && want && dreamGo) makeDream(false);
     if (!dream && want) armDream();
     if (!dream) { paintLive(); return; }
     dream.classList.toggle("wall", wall);
-    const cov = (wall ? homeHidden : wins.length > 1) || (busy > 0 && wins.length > 1);   // 開關 App 的動畫期間，動態桌布先停在這一格
+    const cov = !visible || (wall ? homeHidden : wins.length > 1) || (busy > 0 && wins.length > 1);   // 開關 App 的動畫期間，動態桌布先停在這一格
     dream.classList.toggle("covered", cov);
     if (wall && cov) { if (!idleT) idleT = setTimeout(() => { idleT = 0; if (dream && dream.classList.contains("wall") && dream.classList.contains("covered")) dropDream(); }, 90000); }
     else { clearTimeout(idleT); idleT = 0; }
@@ -1027,6 +1035,7 @@
       try { return !w.unloaded && w.frame.contentWindow === win; } catch { return false; }
     };
     if (pendingTab && !pendingTab.controller.signal.aborted && matches(pendingTab.target)) return pendingTab.target;
+    if (prewarm && matches(prewarm)) return prewarm;
     return wins.find(matches);
   }
   function interrupt(next) {
@@ -1054,7 +1063,7 @@
   const stopAnims = (el) => { try { el.getAnimations && el.getAnimations().forEach((a) => a.cancel()); } catch { /* 略過 */ } };
   function moving(on) { layer && layer.classList.toggle("wos-moving", on); }
   function begin() { leaveTiles(); busy++; moving(true); if (busy === 1) syncDream(); }
-  function end() { busy = Math.max(0, busy - 1); if (!busy) { moving(false); syncDream(); const f = queued; queued = null; if (f) f(); } }
+  function end() { busy = Math.max(0, busy - 1); if (!busy) { moving(false); syncDream(); const f = queued; queued = null; if (f) f(); if (wins.length === 1) armPrewarm(); } }
 
   // ---------- 開啟畫面：視窗放大、內容還沒載好之前，先看到這個 App 的圖示和名字（不是空白卡片） ----------
   const LAUNCH = {
@@ -1253,6 +1262,8 @@
   }
   function evictionKey(cap, newest) {
     let victim = null, least = Infinity;
+    // 閒置預載、還沒被打開過的那份先讓位：它不能擠掉使用者自己關掉的 App。
+    for (const [key, candidate] of warm) if (candidate.spare && candidate !== newest && !keepsAlive(candidate)) return key;
     const weigh = cap > 2 && !window.WarmthFluid?.policy?.limited;
     for (const [key, candidate] of warm) {
       if (keepsAlive(candidate)) continue;
@@ -1266,6 +1277,16 @@
       candidate.chances = weigh ? candidate.chances - 1 : 0;
     }
     return victim;
+  }
+  // 閒置預載、還沒被打開過的那份（spare）不是使用者開過的 App：手機的多工切換器不列它、不算進「最近」的數目，
+  // 工作區要把 App 放進背景而位置不夠時，先收掉它。
+  function dropSpare() {
+    for (const [key, w] of warm) {
+      if (!w.spare || keepsAlive(w)) continue;
+      warm.delete(key); clearTimeout(w.warmT); removeWin(w); recentsChanged();
+      return true;
+    }
+    return false;
   }
   const NO_WARM = new Set(["NeonEntry", "Gashapon", "NeonCity", "Arrival", "Abyss", "Amethyst"]);   // 遊戲、3D、有自己背景音的不留
   function park(w) {
@@ -1320,7 +1341,7 @@
       if (pending.page !== page) continue;
       if (pending.ready && !pending.unloaded && !NO_WARM.has(page) && (!url || pending.url===url)) {
         const resumed=finish(true);
-        if (resumed) return revisited(resumed);
+        if (resumed) { sizeWin(resumed); return revisited(resumed); }
       } else finish();
     }
     const w = warm.get(page);
@@ -1329,10 +1350,91 @@
     clearTimeout(w.warmT);
     if (w.unloaded || (url && w.url !== url)) { removeWin(w); return null; }
     w.el.classList.remove("warm");
+    sizeWin(w);   // 收著的這段時間視窗大小可能變了（轉向、縮放），layout() 只會更新開著的
+    w.spare = false;
     if (w.page === "Main") w.el.inert = false;
+    goLive(w);
     try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:unpark")); } catch { /* 略過 */ }
     return revisited(w);
   }
+  // ---------- 閒置預載 ----------
+  // 停在主畫面、沒有操作時，先在背景把「聊天」的文件建好，放進 warm（跟剛關掉的 App 同一條路）。
+  // 第一次點開聊天就不用等新文件載入。量測見 docs/warmth-monitor-2026-12-17.md 與 tools/perf-test/prewarm.mjs。
+  // 只在性能設定允許預載時做（省電、省流量、降級都不做）、裝置記憶體至少 4 GB、warm 還有空位（不擠掉使用者剛關的 App）。
+  // 載入排進背景任務佇列的最低優先（os/tasks.js）：分頁在背景、有前景操作時都不會開始；使用者剛點過就重新等。
+  // 預載只建畫面、不讀資料（w.dry）：聊天讀名單會連帶寫資料庫（角色狀態、關係列、預設表情），在背景做會讓雲端存檔
+  // 以為這台有新變更——換裝置時本來會自動取回的存檔變成要使用者選。真的被打開時才由 goLive 通知畫面去讀。
+  const PREWARM_PAGE = "Main", PREWARM_QUIET = 2500;
+  let prewarm = null, prewarmT = 0, prewarmCount = 0;
+  // 這台開了雲端存檔、但還沒安定（還沒登入好、第一次同步前、正在同步、有變更還沒傳、等使用者選用哪一份）時不預載。
+  // 預載的畫面不讀寫資料，但它第一次載入仍會寫幾個初始設定；在這些時候寫，會被存檔當成這台的新變更。
+  function cloudQuiet() {
+    let wanted = false, s = null;
+    try { wanted = !!localStorage.getItem("warmth.cloud.on"); } catch { wanted = false; }
+    if (!wanted) return true;
+    try { s = window.YWCloud?.status?.(); } catch { s = null; }
+    return !!s && s.on === true && s.state === "idle" && s.at != null;
+  }
+  function prewarmOk() {
+    let memory = 0;
+    try { memory = Number(navigator.deviceMemory) || 0; } catch { memory = 0; }
+    const fluid = window.WarmthFluid;
+    return booted && visible && !document.hidden && busy === 0 && !dreamFront && wins.length === 1 && wins[0].ready && !prewarm &&
+      memory >= 4 && fluid?.policy.preload === true && fluid.config.mode !== "eco" && !warm.has(PREWARM_PAGE) && warm.size < WARM_MAX &&
+      !document.documentElement.classList.contains("wos-legacy") && ![...closing.keys()].some(w => w.page === PREWARM_PAGE) && cloudQuiet();
+  }
+  function armPrewarm() {
+    clearTimeout(prewarmT); prewarmT = 0;
+    if (!prewarmOk()) return;
+    prewarmT = setTimeout(() => {
+      prewarmT = 0;
+      if (!prewarmOk()) return;
+      if (Date.now() - lastPoke < PREWARM_QUIET) { armPrewarm(); return; }
+      const work = () => { if (prewarmOk() && Date.now() - lastPoke >= PREWARM_QUIET) return startPrewarm(); };
+      const tasks = window.WarmthTasks;
+      if (tasks) tasks.run(work, { owner: document, key: "prewarm", tag: "preload", priority: 5, disposable: true, timeout: 20000 }).catch(() => {});
+      else work();
+    }, PREWARM_QUIET);
+  }
+  function startPrewarm() {
+    const w = makeWin(PREWARM_PAGE, urlOf(PREWARM_PAGE));
+    prewarm = w;
+    w.dry = true;
+    w.el.classList.add("hid", "pre");   // 有版面、不畫、不能點：畫面照常排版，才會回報就緒
+    w.el.inert = true;
+    layer.appendChild(w.el);
+    return waitReady(w, 15000).then(ok => {
+      if (prewarm !== w) return;   // 使用者已經點開，由 push 接手
+      prewarm = null;
+      // 沒載好、同一頁已經另外開著、或這段時間 warm 滿了：收掉，不擠掉使用者的畫面。
+      if (!ok || w.unloaded || wins.some(x => x.page === w.page) || warm.has(w.page) || warm.size >= WARM_MAX) { removeWin(w); return; }
+      w.el.classList.remove("pre");
+      w.spare = true;
+      prewarmCount++;
+      park(w);
+    });
+  }
+  // 預載的畫面真的被打開了：告訴它可以讀資料了（os/adapters.js 的聊天轉接器聽 wos:live）。
+  function goLive(w) {
+    if (!w.dry) return;
+    w.dry = false;
+    try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:live")); } catch { /* 略過 */ }
+  }
+  // 預載還沒好就被點開：同一份文件直接變成這次要開的視窗（不用再建一份）；網址不同就收掉。
+  function takePrewarm(page, url) {
+    const w = prewarm;
+    if (!w || w.page !== page) return null;
+    prewarm = null;
+    if (w.unloaded || (url && w.url !== url)) { removeWin(w); return null; }
+    w.el.inert = false;
+    w.el.classList.remove("hid");
+    goLive(w);
+    return w;
+  }
+  document.addEventListener("wos:home-ready", armPrewarm);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) armPrewarm(); });
+  window.addEventListener("warmth:fluid", armPrewarm);
+  window.addEventListener("yw-cloud-change", armPrewarm);   // 雲端存檔同步完了：可以預載了
   function labelWindow(w){
     if(!w.layoutButton)return;
     const classes=w.el.classList;
@@ -1398,7 +1500,7 @@
     const depth=innerWidth<640?2:five?freeLimit:4;
     for (let i = 1; i < wins.length - depth; i++) {
       const w = wins[i];
-      if (w.unloaded) continue;
+      if (w.unloaded || keepsAlive(w)) continue;   // 畫面說自己還有事（正在放歌、草稿還沒存好）：跟 warm 一樣先不收
       discardFrame(w);
       resetCrumb(w);
       w.ready = false; w.el.classList.remove("ready");
@@ -2402,7 +2504,7 @@
   }
   // 「最近」小鍵：手機寬度、有 2 個以上 App（開著＋背景保留）時才出現在最上面那個視窗的 Home 條右邊
   function syncRecents() {
-    const n = wins.length - 1 + warm.size, phone = phoneWide(), on = phone && n >= 2;
+    const n = recentWindows().length, phone = phoneWide(), on = phone && n >= 2;
     for (const w of wins) {
       if (!w.recents) continue;
       w.recents.hidden = !on;
@@ -2416,7 +2518,7 @@
   const swId = (w) => { let id = swIds.get(w); if (!id) { id = "w" + (++swSeq); swIds.set(w, id); } return id; };
   function recentWindows() {
     const front = topW(), list = wins.slice(1);
-    for (const w of warm.values()) if (!list.includes(w)) list.push(w);
+    for (const w of warm.values()) if (!w.spare && !list.includes(w)) list.push(w);   // 閒置預載、還沒打開過的那份不是「最近用過的」
     return list.sort((a, b) => (b === front) - (a === front) || (b.usedAt || 0) - (a.usedAt || 0));
   }
   const byId = (id) => recentWindows().find((w) => swIds.get(w) === id) || null;
@@ -2564,6 +2666,8 @@
     if (topW()?.page !== page) return false;
     for (const item of state.items) {
       const p = pageOf(item);
+      // 閒置預載的那份剛好是這個工作區裡的 App：從這裡起算背景保留的 App，切換器才看得到
+      if (p && p !== page && warm.get(p)?.spare) { warm.get(p).spare = false; recentsChanged(); }
       if (!p || p === page || wins.some((w) => w.page === p) || warm.has(p)) continue;
       if (!deskable(p) || !(await preloadWarm(p))) phoneSkipped.push(nameOf(p));
     }
@@ -2571,6 +2675,7 @@
   }
   async function preloadWarm(page) {
     const cap = () => (window.WarmthFluid?.config.mode === "eco" ? 1 : WARM_MAX);
+    if (warm.size >= cap()) dropSpare();   // 閒置預載、還沒打開過的那份先讓位給工作區的 App
     if (warm.size >= cap() || NO_WARM.has(page) || !visible) return false;
     const w = makeWin(page, urlOf(page));
     w.usedAt = 0;
@@ -2664,7 +2769,7 @@
     if (w.crumb) w.crumb.hidden = true;
   }
   function lookCrumb(w, initial) {
-    if (!w.crumb || !w.ready || w.unloaded || w.childOpen) return;
+    if (!w.crumb || !w.ready || w.unloaded || w.childOpen || w.el.classList.contains("warm")) return;   // 收在背景的視窗量不到按鈕，會誤判成要補返回鍵；預載中、正在關的還量得到，照常問
     if (!initial && !w.needCrumb) return;   // 定時那一次只會「收起」自己補的返回鍵：沒補就不用問（問一次要把整頁的按鈕量過一遍）
     let has = true;
     try { const W = w.frame.contentWindow.WOS; has = W && W.hasBack ? !!W.hasBack() : true; } catch { has = true; }
@@ -2862,6 +2967,22 @@
     const want = wins.length - 1;
     if (d > want) { ignorePop++; history.go(want - d); }
   }
+  // 效能監控中心（os/monitor-core.js）的「頁面切換」：從開始開窗，到這個視窗回報就緒、而且已經超過半透明為止。
+  // 跟 tools/perf-test/compare-reopens.mjs 的「可操作」同一個定義（不做點擊測試）。中途換到別的視窗、切到背景或超過 8 秒就不記。
+  function noteOpen(w, start, reused) {
+    const monitor = window.WarmthMonitor;
+    if (!monitor?.enabled) return;
+    const check = now => {
+      if (topW() !== w || document.hidden || now - start > 8000) return;
+      // 還帶著 pre（CSS 讓它全透明）就不用問樣式：少一次強制計算，量測本身不佔轉場的時間。
+      if (w.el.classList.contains("pre") || Number(getComputedStyle(w.el).opacity) <= .5) { requestAnimationFrame(check); return; }
+      const ms = Math.max(0, now - start);
+      monitor.observe("open", ms);
+      monitor.observe(reused ? "open-warm" : "open-new", ms);
+      monitor.trace("window.open", ms, { page: /^[A-Za-z]{1,20}$/.test(w.page) ? w.page : "App", reused });
+    };
+    waitReady(w, 8000).then(ok => { if (ok) requestAnimationFrame(check); });
+  }
   async function push(page, url, rect) {
     const start = performance.now();
     window.WarmthFluid?.sample();
@@ -2870,8 +2991,9 @@
     let w = unpark(page, url);
     const reused = !!w;
     if (w) { setCover(w, false); w.el.classList.remove("hid"); w.el.classList.add("pre"); }
-    else { w = makeWin(page, url); w.el.classList.add("pre"); layer.appendChild(w.el); }
+    else if (!(w = takePrewarm(page, url))) { w = makeWin(page, url); w.el.classList.add("pre"); layer.appendChild(w.el); }
     wins.push(w);
+    noteOpen(w, start, reused);
     w.el.classList.add("wos-entering");
     markTop(); relabel(); pushHistory();
     try {
@@ -2905,7 +3027,9 @@
       else if (i === 0) await closeZoom(cur, iconRect(cur.page));
       else await closeSlide(cur, target);
     } finally {
-      wins.pop();
+      // 只拿掉自己這一個視窗：就算有另一個轉場同時在跑，也不會把主畫面一起拿掉。
+      const at = wins.lastIndexOf(cur);
+      if (at > 0) wins.splice(at, 1);
       cur.el.classList.remove("top");
       cur.el.style.visibility = "hidden";
       parkAfterTransition(cur);   // 動畫結束後的第一幀先畫主畫面，關掉的 App 晚一點再收起來
@@ -3189,6 +3313,7 @@
     } catch { /* 略過 */ }
   }
   function dragStart(w) {
+    if (busy || w !== topW()) return false;   // 按下之後、開始拖之前已經有別的轉場
     const i = wins.indexOf(w), below = wins[i - 1];
     if (!below) return false;
     begin();
@@ -3222,7 +3347,7 @@
           frames(below.shade, [{ opacity: s0 }, { opacity: 0 }], T, E, { opacity: "" }),
         ]);
         const i = wins.indexOf(below);
-        wins.splice(i + 1).forEach(park);
+        if (i >= 0) wins.splice(i + 1).forEach(park);
         resetWin(below); showWin(below); markTop(); relabel(); syncHistory();
       } else {
         await Promise.all([
@@ -3236,7 +3361,7 @@
     } finally { end(); }
   }
   function liftStart(w) {
-    if (wins.length < 2) return false;
+    if (busy || w !== topW() || wins.length < 2) return false;
     begin();
     const home0 = wins[0];
     wins.slice(1, -1).forEach(hideWin);
@@ -3262,7 +3387,9 @@
     lift = null;
     if (!L) return;
     const go = dy > 70 || v > 0.35;
-    if (go) { end(); popTo(0); return; }
+    // 先讓 popTo 接手（它一開始就 begin），再放掉手勢這一份 busy：busy 不會中途歸零，
+    // 手勢期間排隊的導航等 popTo 收尾才跑，不會兩個轉場同時動同一個視窗。
+    if (go) { popTo(0); end(); return; }
     const E = "cubic-bezier(.2,.8,.25,1)";
     try {
       await Promise.all([
@@ -3300,6 +3427,7 @@
     layer.hidden = false;
     pill.hidden = true;
     visible = true;
+    if (!was && booted) syncDream();   // 從舊畫面回來：動態桌布接著畫
     if (!was) window.dispatchEvent(new Event("wos:shell-visible"));
     html.classList.add("wos-on");
     html.classList.remove("wos-legacy");
@@ -3324,6 +3452,7 @@
     build();
     const tok = ++layerTok, wasVisible = visible;
     visible = false;
+    syncDream();   // 整層桌面收起來：動態桌布跟著停，不在通話畫面後面空轉
     if (wasVisible) window.dispatchEvent(new Event("wos:shell-visible"));
     html.classList.remove("wos-on");
     const done = () => { if (tok !== layerTok) return; layer.hidden = true; layer.style.opacity = ""; layer.style.transform = ""; };
@@ -4341,6 +4470,13 @@
       else if (dreamFront) html.classList.add("wos-dreaming");
     },
     get depth() { return Math.max(0, wins.length - 1); },
+    /** 這次開啟以來，閒置時預先建好並收進背景的畫面數（效能監控與測試用） */
+    get prewarmed() { return prewarmCount; },
+    /** 這個畫面是閒置時預載、還沒被打開過的嗎（bridge 的 WOS.preloading() 用；win＝畫面自己的 window）。是的話先別讀寫資料，等 wos:live */
+    preloading(win) {
+      const dry = w => { try { return !!w && w.dry === true && !w.unloaded && w.frame.contentWindow === win; } catch { return false; } };
+      return !!win && (dry(prewarm) || [...warm.values()].some(dry));
+    },
     mode: readMode,
     /** 畫面畫好了（bridge 呼叫；win＝畫面自己的 window） */
     screenReady(page, title, win) {

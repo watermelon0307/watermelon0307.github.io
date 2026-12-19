@@ -23,8 +23,10 @@
 
   function P() { return W.YWPercept || null; }
   function on(id) { var p = P(); return !!(p && p.enabled(id)); }
-  function rep(source, value, at, origin) { var p = P(); if (!p) return null; try { return p.report({ source: source, value: value, at: at, origin: origin || "web" }); } catch (e) { return null; } }
+  function rep(source, value, at, origin) { var p = P(); if (!p || !writer()) return null; try { return p.report({ source: source, value: value, at: at, origin: origin || "web" }); } catch (e) { return null; } }
   function paused() { try { return !!(W.YWDevice && W.YWDevice.privacy && W.YWDevice.privacy.paused); } catch (e) { return false; } }
+  /* 餘溫同時只在一個分頁寫資料（yw-lock.js）。這支每個分頁都會載入：停在「已經在另一個分頁開著」那張卡的分頁不回報，免得兩邊互相蓋 */
+  function writer() { try { return !(W.ywLock && W.ywLock.writable && W.ywLock.writable() === false); } catch (e) { return true; } }
   function native() { try { var C = W.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.WarmthPercept ? C.Plugins.WarmthPercept : null; } catch (e) { return null; } }
 
   /* ---------- 原生：把排隊的事拿回來 ---------- */
@@ -139,6 +141,7 @@
     if (geoWatch != null) return;
     var got = function (p) {
       if (paused() || geoWatch !== watch) return;
+      if (!writer()) return;                          // 不是正在使用的分頁：位置交給那個分頁算
       var pos = { lat: p.coords.latitude, lon: p.coords.longitude };
       if (!NAT && (on("place") || on("city"))) { try { P().position(pos); } catch (e) { /* 略過 */ } }
       weather(pos);
@@ -219,9 +222,13 @@
     if (!db) return;
     var T = iso(new Date());
     if (on("cycle") && !NAT) {
-      var per = (db.periods || []).filter(function (p) { return p && p.s && p.s <= T && (!p.e || p.e >= T); })[0];
-      var day = per ? Math.round((new Date(T) - new Date(per.s)) / 864e5) + 1 : undefined;
-      var ph = per && (!per.e || day <= 10) ? "period" : "none";
+      // 跟月汐畫面上同一套（os/cycle.js 的 perOf）：有記結束日期就照那天；沒記的，前 10 天當作還在經期，之後當成照平常天數結束了。
+      // 不然忘了記結束的那一次會一直被當成「生理期中」，TA 每次聊天都帶著這句
+      var dayOf = function (p) { return Math.round((new Date(T) - new Date(p.s)) / 864e5) + 1; };
+      var cap = Math.max(10, (db.cfg && db.cfg.periodLen) || 5);
+      var per = (db.periods || []).filter(function (p) { return p && p.s && p.s <= T && (p.e ? p.e >= T : dayOf(p) <= cap); })[0];
+      var day = per ? dayOf(per) : undefined;
+      var ph = per ? "period" : "none";
       if (ph + T !== cycLast) { cycLast = ph + T; rep("cycle", { phase: ph, day: day }, undefined, "web"); }
     }
     if (on("mood")) {

@@ -1,5 +1,5 @@
 /* 錯誤回報用的診斷資訊（外殼這一層）
- * 記下最近 20 個程式錯誤（外殼和各 App 的都算；各 App 的由 os/bridge.js 轉過來）、最近開過的畫面。
+ * 記下最近 20 種程式錯誤（外殼和各 App 的都算；各 App 的由 os/bridge.js 轉過來；同一個錯誤重複發生只佔一筆、累加次數）、最近開過的畫面。
  * 使用者送出錯誤回報時，經他同意才附上 YWDiag.snapshot()：版本、裝置、畫面、最近的錯誤、模型連線類型。
  * 不會附上：任何金鑰、聊天內容、角色資料、帳號密碼。
  * 版本：網頁版本＝index.html 的 <meta name="yw-build">（跟 sw.js 的 VERSION 一樣，node tools/app-bundle/split.mjs --check 會擋）；
@@ -13,7 +13,7 @@
   var CHANNEL = 'beta';
   var KEY = 'warmth.diag.errors', list = [], pages = [];
   // 只保存內建頁面與固定分類。例外文字、網址及堆疊可能包含私人內容。
-  var knownPages = new Set('AI Abyss Academy Account Album Alts Amethyst Anima AppLab Arrival Atlas Avatar Beta Blocklist BoardClub BoardWorkshop Buddy Camera CardClub CatPanic Farm ChessClub Clock Closet Components Connect Couple Create Creator Cycle Debate Device Diary DrawParty Dream Eats EternalNight Favorites Feedback Forum Frames Gallery GameCreator Gashapon Group Guide HeartPanic Help Home Hop IconStudio Identity Keyboard Ledger Letters LiarManor Library Link MCP Main Manor Market Me Memory Messages Moments Mood Music MyApp Mystery NeonCity NeonEntry Notes OST Paint Pay Percept Persona Pet PetMaker PhoneAgent Photos Proactive Read RoundTable Schedule Scripts Settings Shadow Shortcuts Sing SingLab Space Store Studio StudioPro TaPhone Theater TimeLab TrpgClub Tycoon Undercover Voice Wallet Wander Watch Weather Werewolf World WorldBook XiangqiClub'.split(' '));
+  var knownPages = new Set('AI Abyss Academy Account Album Alts Amethyst Anima AppLab Arrival Atlas Avatar Beta Blocklist BoardClub BoardWorkshop Buddy Camera CardClub CatPanic Farm ChessClub Clock Closet Components Connect Couple Create Creator Cycle Debate Device Diary DrawParty Dream Eats EternalNight Favorites Feedback Forum Frames Gallery GameCreator Gashapon Group Guide HeartPanic Help Home Hop IconStudio Identity Keyboard Ledger Letters LiarManor Library Link MCP Main Manor Market Me Memory Messages Moments Monitor Mood Music MyApp Mystery NeonCity NeonEntry Notes OST Paint Pay Percept Persona Pet PetMaker PhoneAgent Photos Proactive Read RoundTable Schedule Scripts Settings Shadow Shortcuts Sing SingLab Space Store Studio StudioPro TaPhone Theater TimeLab TrpgClub Tycoon Undercover Voice Wallet Wander Watch Weather Werewolf World WorldBook XiangqiClub'.split(' '));
   function pageName(page) { return knownPages.has(page) ? page : ''; }
   function category(message) {
     if (typeof message !== 'string') return 'RuntimeError';
@@ -37,9 +37,19 @@
   function push(e) {
     if (!e || !e.m) return;
     var item = record({ t: Date.now(), m: e.m, s: e.s, l: e.l, p: e.p });
-    var last = list[list.length - 1];
-    if (last && last.m === item.m && last.s === item.s && last.l === item.l && last.p === item.p && item.t - last.t < 3000) {
-      last.n++;
+    try { if (window.WarmthMonitor) window.WarmthMonitor.error(item.m); } catch (err) { /* 監控中心只收固定分類（os/monitor-core.js） */ }
+    // 同一個錯誤不管隔多久、中間有沒有夾著別的錯誤，都併成一筆：次數加一、時間改成最近這一次、移到最後面。
+    // 只跟前一筆比的話，一直重複的錯誤會佔滿 20 筆，把最早那個真正的原因擠掉。
+    var same = -1;
+    for (var i = list.length - 1; i >= 0; i--) {
+      var x = list[i];
+      if (x.m === item.m && x.s === item.s && x.l === item.l && x.p === item.p) { same = i; break; }
+    }
+    if (same >= 0) {
+      var hit = list.splice(same, 1)[0];
+      hit.n++;
+      hit.t = item.t;
+      list.push(hit);
     } else {
       list.push(item);
       if (list.length > 20) list.shift();
@@ -48,7 +58,15 @@
   }
   function errors() { return list.map(function (item) { return Object.assign({}, item); }); }
   window.addEventListener('error', function (e) { push({ m: e.message || (e.error && e.error.message) || '資源載入失敗', s: e.filename || (e.target && (e.target.src || e.target.href)) || '', l: e.lineno, p: cur() }); }, true);
-  window.addEventListener('unhandledrejection', function (e) { var r = e.reason; push({ m: 'Promise：' + (r && (r.message || r)) , s: r && r.stack ? String(r.stack).split('\n')[1] : '', p: cur() }); });
+  // 堆疊只用來找最上面那一格（出錯的地方）的檔案與行號，網址交給 record() 只留允許的檔名。
+  // 只認堆疊格的寫法——Chrome「at 函式 (網址:行:欄)」、Firefox／Safari「函式@網址:行:欄」——訊息那一行可能有私人內容，不拿來猜。
+  function where(stack) {
+    // 兩個前綴都不能跨行。^ 和 $ 把 \r、U+2028、U+2029 也當成行尾，只擋 \n 的話，一大段用 \r 換行的訊息會讓比對一路掃到底、卡住畫面
+    var m = /^(?:[ \t]*at (?:[^\n\r\u2028\u2029]*?\()?|[^@\n\r\u2028\u2029]*@)?([a-z][a-z0-9+.-]*:\/\/[^\s()]+?):(\d+):\d+\)?$/im.exec(typeof stack === 'string' ? stack : '');
+    return m ? { s: m[1], l: Number(m[2]) } : { s: '', l: 0 };
+  }
+  // 分類固定寫 'Promise'：原因可能是 Symbol 或讀了會丟錯的物件，拿來接字串會讓這個處理函式自己出錯。
+  window.addEventListener('unhandledrejection', function (e) { var w = { s: '', l: 0 }; try { w = where(e.reason && e.reason.stack); } catch (err) { /* 拿不到堆疊就只記分類 */ } push({ m: 'Promise', s: w.s, l: w.l, p: cur() }); });
   function cur() { try { return pageName(window.WarmthOS && window.WarmthOS.current); } catch (e) { return ''; } }
   // 最近開過的畫面（每 2 秒看一次）
   setInterval(function () { var c = cur(); if (c && pages[pages.length - 1] !== c) { pages.push(c); if (pages.length > 8) pages.shift(); } }, 2000);

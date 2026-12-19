@@ -37,7 +37,7 @@
     function burstMode(who) { var v = setOf(who).burst; return v === 'manual' || v === 'off' ? v : 'auto'; }
     function cut(s, n) { var a = Array.from(String(s || '')); return a.length > n ? a.slice(0, n).join('') + '…' : a.join(''); }
 
-    var openT = {}, openW = {}, pick = {}, busy = {}, known = {}, fresh = {};
+    var openT = {}, openW = {}, pick = {}, busy = {}, known = {}, knownN = {}, fresh = {};
 
     // ============================================================
     // 畫面欄位
@@ -108,21 +108,31 @@
         var s = inst.state, who = s.who, list = thread(who), now = Date.now();
         if (v && Array.isArray(v.msgs)) {
           var kn = known[who], first = !kn || !list.length;
-          if (!kn) kn = known[who] = {};
+          if (!kn) { kn = known[who] = {}; knownN[who] = 0; }
           var anim = !REDUCE && !lowPower();
           v.msgs.forEach(function (vm, i) {
             var m = list[i];
             if (!vm || !m) return;
             var a = 'i' + m.id, b = m.sid ? 's' + m.sid : '';
             if (!kn[a] && !(b && kn[b])) { if (!first && anim) fresh[a] = now; }
+            if (!kn[a]) knownN[who]++;
             kn[a] = 1; if (b) kn[b] = 1;
             var fr = fresh[a] && now - fresh[a] < 1100;
+            if (fresh[a] && !fr) delete fresh[a];
             if (fr && (vm.mine || vm.theirs)) vm.csG = String(vm.csG || '') + (vm.mine ? ' xm-rise xm-me' : ' xm-rise');
             vm.xlCls = fr ? 'xm-rise' : '';
             if (m.xk === 'think') paintThink(vm, m, who);
             else if (m.xk === 'search') paintSearch(vm, m, who);
             else if (m.xk === 'choice') paintChoice(vm, m, who);
           });
+          // 翻過的舊訊息收回之後不再留著它們的記號：看過四千則以上、而且比畫面上的多一倍，才照畫面上這些重建。
+          // 列表還很短（剛被收到只剩最後一則）的時候不重建，不然重新打開時整段舊訊息會被當成新的、再跑一次進場動效
+          if (knownN[who] > 4000 && list.length >= 60 && knownN[who] > list.length * 2) {
+            var keep = {}, kept = 0;
+            v.msgs.forEach(function (vm, i) { var m = list[i]; if (!vm || !m) return; keep['i' + m.id] = 1; kept++; if (m.sid) keep['s' + m.sid] = 1; });
+            known[who] = keep; knownN[who] = kept;
+            for (var f in fresh) if (now - fresh[f] >= 1100) delete fresh[f];
+          }
         }
         if (who !== lastWho) { lastWho = who; syncBurst(who); }
         schedulePill();

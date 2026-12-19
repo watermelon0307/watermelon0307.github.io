@@ -68,6 +68,8 @@ jobs:
         run: |
           node tools/percept-test/percept.test.mjs
           node tools/percept-test/percept-wake.test.mjs
+          node tools/percept-test/percept-collect.test.mjs
+          node tools/voice-music-test/listen-log-writer.test.mjs
       - name: 一起刷抖音：從 MCP 工具結果挑影片、給 TA 的清單、卡片
         run: node tools/douyin-test/douyin.test.mjs
       - name: 聊天錯誤提示、同步與記憶隱私
@@ -94,6 +96,8 @@ jobs:
           node tools/device-test/run.js core android ios iphone web topics vecmem memory-privacy tools websearch angel angel-room angel-fm taphone
           node tools/device-test/run.js legacy-clubs
           node tools/check/offline.test.mjs
+          node tools/check/chat-thread.test.mjs
+          node tools/check/chat-live.test.mjs
           node tools/check/offline-install.test.mjs
           node tools/check/diagnostics.test.mjs
           node tools/check/dream-store.test.mjs
@@ -119,9 +123,12 @@ jobs:
       - name: 官方服務健康狀態、商城額度、登入換證與重試
         run: |
           node tools/relay-test/official-status.e2e.mjs
+          node tools/relay-test/official-patrol.e2e.mjs
           node tools/relay-test/official-auth.e2e.mjs
           node tools/relay-test/login-retry.e2e.mjs
           node tools/relay-test/login-tabs.e2e.mjs
+          node tools/percept-test/percept-collect.e2e.mjs
+          node tools/voice-music-test/listen-panel.e2e.mjs
           node tools/check/feedback.e2e.mjs
           node tools/check/experiments.e2e.mjs
           node tools/check/draft-storage.e2e.mjs
@@ -139,6 +146,8 @@ jobs:
           node tools/check/chat-quality.test.mjs
           node tools/check/sticker-names.test.mjs
           node tools/perf-test/runtime.test.mjs
+          node tools/perf-test/memo-nested.test.mjs
+          node tools/perf-test/monitor.test.mjs
           node tools/check/cleanup.e2e.mjs
           OFFLINE_APPS=1 OFFLINE_NOTES=1 OFFLINE_SEND=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
           ROADMAP_EXHAUSTIVE=1 node tools/check/roadmap.e2e.mjs
@@ -152,6 +161,9 @@ jobs:
           node tools/perf-test/window-roots.e2e.mjs
           node tools/perf-test/window-cache.e2e.mjs
           node tools/perf-test/window-cost.e2e.mjs
+          node tools/perf-test/shell-guards.e2e.mjs
+          node tools/perf-test/prewarm.e2e.mjs
+          node tools/perf-test/monitor.e2e.mjs
           node tools/perf-test/home-widgets.e2e.mjs
           # 通知中心與控制中心：主畫面頂端往下拉／小膠囊／靈動島往下滑，真的訊息與待辦、暫停與勿擾開關、身分隔離（390×844、820×1180）
           node tools/perf-test/notify-center.e2e.mjs
@@ -170,10 +182,17 @@ jobs:
           node tools/perf-test/motion.e2e.mjs
           node tools/perf-test/chat-launch.e2e.mjs
           node tools/perf-test/notes-pages.e2e.mjs
+          node tools/perf-test/messages-contacts.e2e.mjs
+          node tools/perf-test/home-layout-stable.e2e.mjs
           node tools/perf-test/notes-privacy.e2e.mjs
           node tools/perf-test/notes-photos.e2e.mjs
           node tools/perf-test/notes-purge.e2e.mjs
           node tools/perf-test/notes-derived.e2e.mjs
+          node tools/perf-test/rollback-batch.e2e.mjs
+          node tools/perf-test/sql-indexes.e2e.mjs
+          node tools/perf-test/jobs-prune.e2e.mjs
+          node tools/perf-test/visit-boot.e2e.mjs
+          node tools/perf-test/roster-refresh.e2e.mjs
           node tools/check/notes-merge.test.mjs
           node tools/check/benchmarks-v151.test.mjs
           node tools/check/offline-reconnect.test.mjs
@@ -213,6 +232,9 @@ jobs:
           node tools/cloud-save-test/portable.e2e.mjs
           node tools/cloud-save-test/restore.e2e.mjs
           node tools/cloud-save-test/worker.e2e.mjs
+          node tools/cloud-save-test/backoff.e2e.mjs
+          node tools/cloud-save-test/reopen.e2e.mjs
+          node tools/cloud-save-test/backup-boot.e2e.mjs
       - name: Theme Studio 切換草稿、儲存與衝突
         run: node tools/check/studio-draft.e2e.mjs
       - name: 世界書案例與長對話撤回、綁到夢境世界線的詞條不出現在別條線和主線聊天

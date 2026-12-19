@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>效能監控中心</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Monitor" data-fit="flex"></script>
+<link rel="stylesheet" href="monitor.css?v=20261217a">
+</head>
+<body>
+<!-- 效能監控中心（os/Monitor.html）：這台裝置實際使用時量到的數字。
+     收集在外殼的 window.WarmthMonitor（os/monitor-core.js）：四項驗收目標、模型與 API 延遲、畫面流暢、記憶體、背景任務、錯誤分類、跨模組追蹤。
+     這一頁只負責顯示、匯出、暫停與清除。只有數字與固定分類，不含對話、網址、帳號或模型名稱；資料不離開裝置。
+     入口：設定 → 動態 → 效能監控中心。五種語言的字在 os/monitor.js。 -->
+<div id="mn" data-wos-root data-no-hans>
+  <header class="mn-top">
+    <button type="button" class="wk-round" id="mn-back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <h1 id="mn-title">效能監控中心</h1>
+    <span></span>
+  </header>
+  <main class="mn-scroll" id="mn-scroll" aria-labelledby="mn-title">
+    <div class="mn-col">
+      <div class="wk-seg mn-seg" id="mn-period" role="tablist"></div>
+      <p class="mn-lede" id="mn-lede"></p>
+      <p class="mn-alert" id="mn-alert" role="status" hidden></p>
+      <section id="mn-goals" aria-labelledby="mn-h-goals"></section>
+      <section id="mn-model" aria-labelledby="mn-h-model"></section>
+      <section id="mn-smooth" aria-labelledby="mn-h-smooth"></section>
+      <section id="mn-memory" aria-labelledby="mn-h-memory"></section>
+      <section id="mn-tasks" aria-labelledby="mn-h-tasks"></section>
+      <section id="mn-errors" aria-labelledby="mn-h-errors"></section>
+      <section id="mn-trace" aria-labelledby="mn-h-trace"></section>
+      <section id="mn-days" aria-labelledby="mn-h-days" hidden></section>
+      <section id="mn-foot"></section>
+    </div>
+  </main>
+</div>
+<script src="monitor.js?v=20261217a"></script>
+</body>
+</html>
