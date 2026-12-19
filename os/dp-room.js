@@ -30,6 +30,19 @@
       '<button type="button" data-d="-1" aria-label="減少">' + ic('minus') + '</button><b>' + esc(val) + (unit ? '<small>' + unit + '</small>' : '') + '</b><button type="button" data-d="1" aria-label="增加">' + ic('plus') + '</button></div></div>';
   }
   function toggle(key, label, note, on) { return '<label class="dp-toggle"><span><b>' + esc(label) + '</b><small>' + esc(note) + '</small></span><input type="checkbox" data-k="' + key + '"' + (on ? ' checked' : '') + '><i></i></label>'; }
+  // 進階設定（題目、畫具限制）預設收起來；打開過就記住（這次開著 App 的期間），重畫設定面板時不會又收回去
+  var ADV = { open: false };
+  function advSummary(cfg, m) {
+    var a = [];
+    a.push(cfg.cats && cfg.cats.length ? (cfg.cats.length > 2 ? cfg.cats.length + ' 個分類' : cfg.cats.map(DP.catZh).join('、')) : '全部題庫');
+    a.push(({ mix: '混合難度', 1: '簡單', 2: '普通', 3: '困難' })[cfg.lv] || '混合難度');
+    if (cfg.custom) a.push(m.fam === 'guess' ? '加入我的清單' : '自訂題目');
+    var L = cfg.limit || {};
+    a.push(L.brushes ? '限定 ' + L.brushes.length + ' 種筆刷' : '筆刷不限');
+    if (L.colors) a.push(L.colors + ' 色');
+    if (L.layers === false) a.push('不開圖層');
+    return a.join(' ・ ');
+  }
   function cfgHTML(cfg, o) {
     o = o || {};
     var m = E.mode(cfg.mode), s = cfg.secs, h = '';
@@ -45,21 +58,25 @@
       if (m.endless) h += '<p class="dp-note">無限接龍沒有回合上限（最多 ' + E.LIMITS.steps + ' 頁），房主隨時可以按「收尾」一起看畫冊。</p>';
     }
     h += '</section>';
+    // 角色補位常常要改，放在外面不收進「進階設定」
+    if (!o.online) h += '<section class="dp-card dp-fillcard">' + toggle('ai', '人數不夠時找角色補位', '按「開始」時自動請角色坐滿最少人數', cfg.ai) + '</section>';
     var Wd = DP.words();
+    h += '<details class="dp-adv" data-k="adv"' + (ADV.open ? ' open' : '') + '><summary><span><b>進階設定</b><small>' + esc(advSummary(cfg, m)) + '</small></span>' + ic('next', 'dp-i dp-advi') + '</summary>';
     h += '<section class="dp-card"><div class="dp-card-h"><b>題目</b></div>';
     if (Wd && Wd.CATS) h += '<div class="dp-sub">分類<small>沒選就是全部</small></div><div class="dp-chips" data-k="cats">' + Wd.CATS.map(function (c) { return '<button type="button" class="dp-chip' + (cfg.cats.indexOf(c.id) >= 0 ? ' on' : '') + '" data-v="' + c.id + '">' + esc(c.zh) + '</button>'; }).join('') + '</div>';
     h += '<div class="dp-field"><span>難度</span><div class="dp-seg" data-k="lv">' + LV.map(function (x) { return '<button type="button" data-v="' + x[0] + '"' + (String(cfg.lv) === String(x[0]) ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div>';
     h += toggle('custom', m.fam === 'guess' ? '加入我的題目清單' : '自訂題目', m.fam === 'guess' ? '題庫工坊裡打開的清單會出現在選項裡（目前 ' + DP.customWords().length + ' 個）' : '第一頁自己寫題目；關掉的話由題庫出題', cfg.custom);
-    if (!o.online) h += toggle('ai', '人數不夠時找角色補位', '按「開始」時自動請角色坐滿最少人數', cfg.ai);
     h += '</section>';
     h += '<section class="dp-card"><div class="dp-card-h"><b>畫具限制</b><small>房主決定大家能用什麼</small></div>' +
       '<div class="dp-sub">可用的筆刷<small>沒選就是全部；商城筆刷還是要買或試用</small></div><div class="dp-chips" data-k="brushes">' + C.BRUSHES.map(function (b) { var on = cfg.limit.brushes && cfg.limit.brushes.indexOf(b.id) >= 0; return '<button type="button" class="dp-chip' + (on ? ' on' : '') + '" data-v="' + b.id + '">' + esc(b.zh) + '</button>'; }).join('') + '</div>' +
       stepper('limit.colors', '色盤顏色數', cfg.limit.colors || '不限', 0, 12, 1, cfg.limit.colors ? '色' : '', '0＝不限；缺色挑戰另外指定三色') +
-      toggle('limit.layers', '可以開圖層', '最多 ' + C.MAX_LAYERS + ' 層', cfg.limit.layers) + '</section>';
+      toggle('limit.layers', '可以開圖層', '最多 ' + C.MAX_LAYERS + ' 層', cfg.limit.layers) + '</section></details>';
     return h;
   }
   /** 綁定設定面板：改了就呼叫 onChange(newCfg) */
   function bindCfg(box, getCfg, onChange) {
+    // <details> 的 toggle 不會冒泡，用捕捉階段聽
+    box.addEventListener('toggle', function (e) { if (e.target && e.target.classList && e.target.classList.contains('dp-adv')) ADV.open = e.target.open; }, true);
     box.addEventListener('click', function (e) {
       var st = e.target.closest('.dp-step [data-d]');
       if (st) {
@@ -114,8 +131,10 @@
     function paint() {
       var m = mode(), list = seatPeople(), n = 1 + list.length, need = Math.max(0, m.min - n);
       view().innerHTML = DP.head('開房間', { kicker: m.fam === 'guess' ? '你畫我猜' : '畫畫傳話', right: '<div class="dp-hbtns"><button type="button" class="dp-ib" data-a="code" aria-label="複製或貼上房間配置">' + ic('copy') + '</button></div>' }) +
-        '<div class="dp-room">' +
-        '<button type="button" class="dp-modepick t-' + ((DP.ART && DP.ART.TINT[m.id]) || 'pink') + '" data-a="mode">' + DP.art(m.id, 'md') + '<span><small>玩法 ・ 點一下換</small><b>' + esc(m.zh) + '</b><em>' + esc(m.desc) + '</em></span>' + ic('next') + '</button>' +
+        '<div class="dp-room dp-lroom"><div class="dp-rmain">' +
+        '<div class="dp-pickrow"><button type="button" class="dp-modepick t-' + ((DP.ART && DP.ART.TINT[m.id]) || 'pink') + '" data-a="mode">' + DP.art(m.id, 'md') + '<span><small>玩法 ・ 點一下換</small><b>' + esc(m.zh) + '</b><em>' + esc(m.desc) + '</em></span>' + ic('next') + '</button>' +
+          '<button type="button" class="dp-ib dp-howbtn" data-a="howto" aria-label="怎麼玩：' + esc(m.zh) + '">' + ic('info') + '</button></div>' +
+        (DP.tips().howto ? '' : '<div class="dp-tip">' + DP.art('bulb', 'sm') + '<p>第一次玩？先花半分鐘看看「' + esc(m.zh) + '」怎麼玩。</p><button type="button" class="dp-btn sm" data-a="howto">看怎麼玩</button><button type="button" class="dp-ib sm" data-a="tipx" aria-label="不用了，收起提示">' + ic('close') + '</button></div>') +
         '<section class="dp-card"><div class="dp-card-h"><b>玩家</b><small>' + n + ' / ' + m.max + ' 人 ・ 最少 ' + m.min + ' 人</small></div>' +
           '<div class="dp-seats">' +
             '<div class="dp-seat me">' + DP.face(DP.ME, 52) + '<b>' + esc(DP.ME.name) + '</b><small>你 ・ 房主</small></div>' +
@@ -126,9 +145,10 @@
           (m.needAI ? '<p class="dp-note">AI 異想世界會把真人和角色交錯排，一頁人、一頁 AI。</p>' : '') +
           (DP.BG && DP.BG.castInfo && DP.BG.castInfo.fallback && !loading ? '<p class="dp-note">讀不到你的角色庫，先用六位內建角色。</p>' : '') +
         '</section>' +
+        '<div class="dp-aiwrap">' + DP.aiChip() + '</div></div>' +
         '<div class="dp-cfg">' + cfgHTML(R.cfg) + '</div>' +
-        '<div class="dp-aiwrap">' + DP.aiChip() + '</div>' +
-        '<div class="dp-startbar"><button type="button" class="dp-btn pri big" data-a="start">' + ic('play') + '開始</button></div>' +
+        '<div class="dp-startbar"><button type="button" class="dp-btn pri big" data-a="start">' + ic('play') + '開始</button>' +
+          (need ? '<p class="dp-startwhy">' + (R.cfg.ai ? '人數不夠：開始時會請 ' + need + ' 位角色補位' : '還差 ' + need + ' 人') + '</p>' : '') + '</div>' +
         '</div>';
       DP.hydrate(view());
     }
@@ -236,6 +256,8 @@
       else if (a === 'add') addPeople();
       else if (a === 'seat') editSeat(Number(b.dataset.i));
       else if (a === 'code') codeSheet();
+      else if (a === 'howto') { DP.howto(R.mode); var tp = $('.dp-tip', view()); if (tp) tp.remove(); }
+      else if (a === 'tipx') { DP.tipDone('howto'); var tp2 = $('.dp-tip', view()); if (tp2) tp2.remove(); }
       else if (a === 'aisetup') DP.BG.setup();
       else if (a === 'start') start();
     };
