@@ -65,6 +65,11 @@
     vibrate: '<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 8v8M19.5 8v8"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
     paste: '<rect x="5" y="4.5" width="14" height="16" rx="2.5"/><path d="M9 4.5V3.5h6v1M9 11h6M9 15h4"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.7"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/>',
+    spring: '<path d="M7 20h10M7 4h10M8 16.5l8-2.5M8 12l8-2.5M8 7.5l8-1.5"/>',
+    ice: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M10 4.5l2 2 2-2M10 19.5l2-2 2 2"/>',
+    portal: '<ellipse cx="12" cy="12" rx="5.5" ry="8.5"/><ellipse cx="12" cy="12" rx="2.5" ry="5"/>',
+    move: '<path d="M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3"/>',
     bunny: '<path d="M8.5 10.5C7 7.5 6.8 3.5 8.2 3.2s2.6 3.6 2.6 6.8M15.5 10.5c1.5-3 1.7-7 .3-7.3s-2.6 3.6-2.6 6.8"/><ellipse cx="12" cy="15" rx="6.5" ry="5.5"/><circle cx="9.7" cy="14.3" r=".8" fill="currentColor"/><circle cx="14.3" cy="14.3" r=".8" fill="currentColor"/>'
   };
   function icon(n, cls) { return '<svg class="hop-i' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + (ICON[n] || '') + '</svg>'; }

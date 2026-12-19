@@ -51,7 +51,7 @@
       eq: { skin: 'bunny', chibi: '', trail: 'none', land: 'none', look: 'soft', bgm: 'auto', theme: 'sweet' },
       comp: null, ach: {},
       stats: { games: 0, jumps: 0, perfects: 0, bestCombo: 0, chests: 0, musics: 0, portals: 0, springs: 0, maxLevel: 0, threeStars: 0, raceWins: 0, ghostWins: 0, party8: 0, relayBest: 0, coopMax: 0, palMax: 0, themes: {}, play: 0, owned: 0 },
-      pals: {}, board: {}, codes: [], hist: [], seen: { hint: false, achN: 0 },
+      pals: {}, board: {}, codes: [], hist: [], seen: { hint: false, achN: 0, sp: {} },
       ui: { race: { type: 'ai', id: '', lv: 3 }, party: [], relay: [], per: 3, coop: { kind: 'ai', id: '', lv: 3, name: '' }, chapter: 0, board: 'classic', shop: 'skin', p2: '玩家 2' }
     };
   }
@@ -96,6 +96,9 @@
     return '<span class="hop-av ' + (cls || '') + '" style="--h:' + hueOf(p) + '"><b>' + esc(nm.charAt(0)) + '</b></span>';
   }
   function personaZh(id) { return (E.PERSONAS[id] || {}).zh || ''; }
+  /** 內建的來賓（示範角色）一律標「來賓」，才不會被當成玩家自己的角色 */
+  function guestTag(p) { var c = p && (p.kind === 'guest' ? p : charById(p.id)); return c && c.kind === 'guest' ? '<i class="hop-tag">來賓</i>' : ''; }
+  var MODE_PLAYERS = { classic: '1 人', timed: '1 人', dream: '1 人', casual: '1 人', level: '1 人', race: '2 人', party: '2～8 人', relay: '2～8 人', coop: '2 人' };
   function skillOf(per) { var s = E.SKILLS[(E.PERSONAS[per] || E.PERSONAS.cool).skill]; return s || { zh: '', d: '' }; }
   // 頭像：/uploads/ 的圖片在外殼的記憶體裡，要跟外殼拿；Q 版角色的顏色從頭像取樣
   var AVU = {}, TINT = {};
@@ -186,7 +189,7 @@
   document.addEventListener('keydown', unlockAudio, true);
 
   // ───────── 3D 場景與比賽控制器 ─────────
-  var SC = null, GM = null, BOOT = { err: '' };
+  var SC = null, GM = null, BOOT = { err: '', detail: '', busy: false, loop: false, tries: 0 };
   var envG = {
     sfx: function (n, o) { sfx(n, o); },
     charge: function (k) { var S2 = SFX(); if (S2 && ST.set.sfx && AUD.unlocked) S2.charge(k); },
@@ -197,7 +200,7 @@
       hud: function (st) { renderHud(st); },
       pop: function (p) { addPop(p); },
       turn: function (info) { onTurn(info); },
-      turnEnd: function (info) { toast(info.who.name + '：' + info.score + ' 分', 1400); },
+      turnEnd: function (info) { TURN.last = { name: info.who.kind === 'me' ? '你' : info.who.name, score: info.score, at: Date.now() }; toast(TURN.last.name + '：' + info.score + ' 分', 1300); },
       comp: function (ev, data) { onComp(ev, data); },
       theme: function (th, quiet) { setThemeCss(th); if (!quiet) flash(); bgm(th); },
       end: function (res) { onEnd(res); },
@@ -211,20 +214,29 @@
       tapFrozen: function () { var b = $('.hop-banner [data-a="go"]'); if (b) b.click(); }
     }
   };
+  /** 開 3D 畫面。打不開時主畫面說明原因、可以「重試」（例如在設定把畫質調低之後） */
   function boot() {
-    var q = ST.set.quality;
+    if (SC || BOOT.busy) return Promise.resolve();
+    var q = ST.set.quality, retry = BOOT.tries > 0;
+    BOOT.busy = true; BOOT.tries++;
+    if (retry && VIEW.name === 'home') render();
     return import('./hop-scene.js').then(function (mod) {
       return mod.create(canvas, { quality: q, reduce: reduced(), theme: ST.eq.theme, look: ST.eq.look });
     }).then(function (scene) {
       SC = scene; GM = HG.create(SC, envG);
+      BOOT.busy = false; BOOT.err = ''; BOOT.detail = '';
       SC.onQuality = function (lvl, auto) { if (auto) toast('畫面有點卡，畫質自動調成' + ({ mid: '中', low: '低' }[lvl] || lvl)); };
       setThemeCss(ST.eq.theme); applySet(); frameShift(true);
       attract();
-      requestAnimationFrame(loop);
+      if (!BOOT.loop) { BOOT.loop = true; requestAnimationFrame(loop); }
       window.__hop.S = SC; window.__hop.G = GM;
+      if (retry) { toast('3D 畫面開起來了'); if (VIEW.name === 'home') render(); }
     }).catch(function (e) {
-      BOOT.err = '這台裝置打不開 3D 畫面（' + ((e && e.message) || 'WebGL') + '）。可以換一個瀏覽器，或在設定裡把畫質調低再試一次。';
+      BOOT.busy = false;
+      BOOT.err = '這台裝置暫時打不開 3D 畫面';
+      BOOT.detail = String((e && e.message) || 'WebGL').slice(0, 300);
       if (VIEW.name === 'home') render();
+      if (retry) toast('還是打不開 3D 畫面，可以換一個瀏覽器試試');
       console.warn('[hop] boot', e);
     });
   }
@@ -234,6 +246,27 @@
     var dt = lastTs ? (ts - lastTs) / 1000 : 1 / 60; lastTs = ts;
     if (document.hidden || !GM) return;
     GM.frame(dt);
+    if (VIEW.name === 'play') playExtras();
+  }
+  /** 遊戲中每一幀的小東西：休閒模式的蓄力條、第一次遇到特殊平台的說明 */
+  var XTRA = { k: -1, tipAt: 0 };
+  function playExtras() {
+    var M = GM.match; if (!M || M.attract || M.over) return;
+    var P = M.me;
+    var bar = hudEl.querySelector('.hop-meter');
+    if (bar) {
+      var k = P && P.st === 'charge' ? clamp((M.t - P.c0) / E.T_FULL, 0, 1) : 0;
+      if (Math.abs(k - XTRA.k) > 0.01) { XTRA.k = k; bar.classList.toggle('on', k > 0); bar.style.setProperty('--k', k.toFixed(3)); }
+    }
+    var now = Date.now();
+    if (now - XTRA.tipAt < 900 || M.frozen || M.paused || !P || P.kind === 'ai' || P.kind === 'ghost' || !P.tr || !P.run) return;
+    XTRA.tipAt = now;
+    var nx = E.plat(P.tr, P.run.idx + 1), sp = nx && nx.special;
+    if (!sp || sp === 'goal' || !D.SPECIAL_ZH[sp]) return;
+    var seen = ST.seen.sp = ST.seen.sp && typeof ST.seen.sp === 'object' ? ST.seen.sp : {};
+    if (seen[sp]) return;
+    seen[sp] = 1; save();
+    toast('新平台・' + D.SPECIAL_ZH[sp], 3200);
   }
   window.addEventListener('resize', function () { if (SC) { SC.resize(); frameShift(true); } });
   document.addEventListener('visibilitychange', function () {
@@ -297,21 +330,47 @@
     else if (n === 'result') html = resultHTML(VIEW.data);
     else if (n === 'play') html = '';
     ui.innerHTML = html;
+    afterRender(n);
     // 換畫面後把焦點放回畫面裡（用鍵盤的人不會停在已經消失的按鈕上）；結算卡是對話框，焦點放在第一個按鈕
     var first = n === 'result' ? ui.querySelector('[data-focus]') : null;
     if (first) try { first.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
     else if (document.activeElement && document.activeElement !== document.body && !root.contains(document.activeElement)) try { document.activeElement.blur(); } catch (e) { /* 略過 */ }
   }
-  function topBar(title, backTo) {
+  /** 畫完之後：橫向捲動的列把選中的那個捲到看得到的地方；關卡圖捲到下一關；結算的分數從 0 數上去 */
+  function afterRender(n) {
+    $$('.hop-chips, .hop-tabs', ui).forEach(function (row) {
+      var on = row.querySelector('.on'); if (!on || row.scrollWidth <= row.clientWidth + 1) return;
+      var r = on.getBoundingClientRect(), pr = row.getBoundingClientRect();
+      row.scrollLeft += (r.left - pr.left) - (pr.width - r.width) / 2;
+    });
+    if (n === 'levels' || n === 'coopmap') {
+      var nx = $('.hop-lv.next', ui), pan = $('.hop-panel', ui);
+      if (nx && pan) { var a = nx.getBoundingClientRect(), b = pan.getBoundingClientRect(); if (a.bottom > b.bottom - 24 || a.top < b.top) pan.scrollTop += (a.top - b.top) - b.height / 2 + a.height / 2; }
+    }
+    if (n === 'result') countUp();
+  }
+  function countUp() {
+    var el = $('[data-count]', ui); if (!el) return;
+    var to = +el.getAttribute('data-count') || 0; if (reduced() || to < 4) return;
+    var t0 = performance.now(), dur = Math.min(900, 300 + to * 12);
+    el.textContent = '0';
+    (function step(now) {
+      if (!el.isConnected) return;
+      var k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = String(Math.round(to * e));
+      if (k < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+  function topBar(title, backTo, sub) {
     return '<header class="hop-top">' +
       '<button type="button" class="hop-ib" data-a="' + (backTo || 'home') + '" aria-label="' + (backTo === 'exit' ? '離開遊戲' : '返回') + '">' + ic('back') + '</button>' +
-      (title ? '<h2>' + esc(title) + '</h2>' : '<span class="hop-sp"></span>') +
+      (title ? '<div class="hop-ttl"><h2>' + esc(title) + '</h2>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>' : '<span class="hop-sp"></span>') +
       '<button type="button" class="hop-candy" data-a="shop" aria-label="糖果 ' + ST.candy + '，打開收藏">' + ic('candy') + '<b>' + ST.candy + '</b></button>' +
       (backTo === 'exit' ? '<button type="button" class="hop-ib" data-a="settings" aria-label="設定">' + ic('gear') + '</button>' : '') +
       '</header>';
   }
-  function themeChips(sel) {
-    var h = '<div class="hop-chips" role="radiogroup" aria-label="主題">';
+  function themeChips(sel, wrap) {
+    var h = '<div class="hop-chips' + (wrap ? ' wrap' : '') + '" role="radiogroup" aria-label="主題">';
     Object.keys(D.THEMES).forEach(function (id) { h += '<button type="button" role="radio" class="hop-chip t-' + id + (sel === id ? ' on' : '') + '" aria-checked="' + (sel === id) + '" data-a="theme" data-t="' + id + '"><i></i>' + esc(D.THEMES[id].zh) + '</button>'; });
     return h + '</div>';
   }
@@ -319,18 +378,30 @@
   // ───────── 主畫面 ─────────
   function homeHTML() {
     var c = compNow(), sk = c ? skillOf(c.persona) : null, achNew = Object.keys(ST.ach).length > (ST.seen.achN || 0);
-    var pal = c ? '<button type="button" class="hop-pal" data-a="pal">' + avHTML(c) + '<span><small>夥伴</small><b>' + esc(c.name) + '</b><em>' + esc(personaZh(c.persona)) + '・' + esc(sk.zh) + '</em></span>' + ic('refresh', 'sm') + '</button>'
+    var off = !!BOOT.err && !SC, dis = off ? ' aria-disabled="true" data-why="3D 畫面打不開，暫時不能開始遊戲"' : '';
+    var pal = c ? '<button type="button" class="hop-pal" data-a="pal">' + avHTML(c) + '<span><small>夥伴</small><b>' + esc(c.name) + guestTag(c) + '</b><em>' + esc(personaZh(c.persona)) + '・' + esc(sk.zh) + '</em></span>' + ic('refresh', 'sm') + '</button>'
       : '<button type="button" class="hop-pal none" data-a="pal"><span class="hop-av empty">' + ic('plus') + '</span><span><small>夥伴</small><b>找一位角色陪你跳</b><em>每個人格有不同的技能</em></span></button>';
     var modes = D.MODES.filter(function (m) { return m.id !== 'classic'; }).map(function (m) {
-      return '<button type="button" class="hop-mode m-' + m.id + '" data-a="mode" data-m="' + m.id + '">' + ic(m.ic) + '<b>' + esc(m.zh.replace(' 60 秒', '')) + '</b></button>';
+      var zh = m.zh.replace(' 60 秒', '');
+      return '<button type="button" class="hop-mode m-' + m.id + '" data-a="mode" data-m="' + m.id + '"' + dis + ' aria-label="' + esc(m.zh + '，' + MODE_PLAYERS[m.id] + '：' + m.d) + '">' +
+        '<span class="hop-mode-i">' + ic(m.ic) + '</span><span class="hop-mode-t"><b>' + esc(zh) + '</b><em>' + MODE_PLAYERS[m.id] + '</em></span><small>' + esc(m.d) + '</small></button>';
     }).join('');
-    return '<div class="hop-scr hop-home">' + topBar('', 'exit') +
+    var best = ST.best.classic;
+    var err = '';
+    if (off) {
+      err = '<div class="hop-err" role="alert"><b>' + ic('cube') + esc(BOOT.err) + '</b>' +
+        '<p>遊戲要用 3D 畫面（WebGL）。可以換一個瀏覽器，或先到「設定」把畫質調低，再按「重試」。收藏、排行、成就照常可以看。</p>' +
+        '<div class="hop-row"><button type="button" class="hop-btn pri" data-a="retryBoot"' + (BOOT.busy ? ' disabled' : '') + '>' + ic('refresh') + (BOOT.busy ? '正在重試…' : '重試') + '</button><button type="button" class="hop-btn" data-a="settings">' + ic('gear') + '設定</button></div>' +
+        (BOOT.detail ? '<details><summary>技術細節</summary><code>' + esc(BOOT.detail) + '</code></details>' : '') + '</div>';
+    }
+    return '<div class="hop-scr hop-home' + (off ? ' has-err' : '') + '">' + topBar(GAME_NAME, 'exit', '桌遊俱樂部') +
       '<div class="hop-logo"><h1 aria-label="' + GAME_NAME + '"><span>兔兔</span><span>跳跳</span></h1><p>按住蓄力・放開就跳</p></div>' +
-      (BOOT.err ? '<p class="hop-err" role="alert">' + esc(BOOT.err) + '</p>' : '') +
+      err +
       '<section class="hop-panel" aria-label="開始遊戲">' + pal + themeChips(ST.eq.theme) +
-      '<button type="button" class="hop-go" data-a="mode" data-m="classic" data-focus><span class="hop-go-i">' + ic('play') + '</span><b>開始</b><small>經典' + (ST.best.classic ? '・最高 ' + ST.best.classic : '') + '</small></button>' +
+      '<button type="button" class="hop-go" data-a="mode" data-m="classic" data-focus' + dis + '><span class="hop-go-i">' + ic('play') + '</span><b>開始</b><small>' + (off ? '需要 3D 畫面' : '經典・' + (best ? '最高 ' + best : '掉下去就結束')) + '</small></button>' +
       '<div class="hop-modes">' + modes + '</div>' +
       '<nav class="hop-dock" aria-label="更多">' +
+      '<button type="button" data-a="rules">' + ic('help') + '<span>玩法</span></button>' +
       '<button type="button" data-a="shop">' + ic('shirt') + '<span>收藏</span></button>' +
       '<button type="button" data-a="board">' + ic('trophy') + '<span>排行</span></button>' +
       '<button type="button" data-a="ach">' + ic('medal') + '<span>成就</span>' + (achNew ? '<i class="dot" aria-label="有新成就"></i>' : '') + '</button>' +
@@ -341,34 +412,41 @@
   // ───────── 關卡 ─────────
   function maxLevel() { var m = 0; Object.keys(ST.lv).forEach(function (k) { if (ST.lv[k] > 0) m = Math.max(m, +k); }); return m; }
   function levelsHTML() {
-    var ch = clamp(ST.ui.chapter | 0, 0, 5), top = maxLevel(), tabs = '', grid = '';
+    var ch = clamp(ST.ui.chapter | 0, 0, 5), top = maxLevel(), tabs = '', grid = '', nextCh = Math.min(5, Math.floor(Math.min(E.LEVELS - 1, top) / 50)), chStars = 0;
     E.CHAPTERS.forEach(function (th, i) {
       var stars = 0; for (var n = i * 50 + 1; n <= i * 50 + 50; n++) stars += ST.lv[n] || 0;
+      if (i === ch) chStars = stars;
       tabs += '<button type="button" role="tab" aria-selected="' + (i === ch) + '" class="hop-tab t-' + th + (i === ch ? ' on' : '') + '" data-a="chapter" data-i="' + i + '"><b>' + (i + 1) + '</b>' + esc(D.THEMES[th].zh) + '<small>' + ic('starF', 'xs') + stars + '/150</small></button>';
     });
     for (var n = ch * 50 + 1; n <= ch * 50 + 50; n++) {
       var s = ST.lv[n] || 0, lock = n > top + 1, boss = n % 10 === 0;
-      grid += '<button type="button" class="hop-lv' + (s ? ' done' : '') + (lock ? ' lock' : '') + (boss ? ' boss' : '') + (n === top + 1 ? ' next' : '') + '" data-a="lv" data-n="' + n + '"' + (lock ? ' aria-disabled="true"' : '') + ' aria-label="第 ' + n + ' 關' + (s ? '，' + s + ' 顆星' : lock ? '，還沒解鎖' : '') + '">' +
+      grid += '<button type="button" class="hop-lv' + (s ? ' done' : '') + (lock ? ' lock' : '') + (boss ? ' boss' : '') + (n === top + 1 ? ' next' : '') + '" data-a="lv" data-n="' + n + '"' + (lock ? ' aria-disabled="true"' : '') + ' aria-label="第 ' + n + ' 關' + (boss ? '（魔王關）' : '') + (s ? '，' + s + ' 顆星' : lock ? '，還沒解鎖' : n === top + 1 ? '，下一關' : '') + '">' +
         (lock ? ic('lock') : '<b>' + n + '</b>') + '<span class="hop-stars">' + [1, 2, 3].map(function (k) { return k <= s ? ic('starF', 'xs on') : ic('star', 'xs'); }).join('') + '</span></button>';
     }
-    return '<div class="hop-scr hop-sub">' + topBar('關卡') + '<div class="hop-panel tall"><div class="hop-tabs" role="tablist">' + tabs + '</div><div class="hop-lvgrid">' + grid + '</div>' +
-      '<p class="hop-note">' + esc(D.THEMES[E.CHAPTERS[ch]].zh) + '：' + chapterNote(ch) + '每 10 關有一個魔王關。</p></div></div>';
+    var th = E.CHAPTERS[ch];
+    var head = '<div class="hop-chap t-' + th + '"><i></i><div><b>第 ' + (ch + 1) + ' 章・' + esc(D.THEMES[th].zh) + '</b><small>' + esc(chapterNote(ch)) + '</small></div>' +
+      (nextCh !== ch && top < E.LEVELS ? '<button type="button" class="hop-btn sm" data-a="chapter" data-i="' + nextCh + '">' + ic('flag') + '到第 ' + (top + 1) + ' 關</button>' : '<span class="hop-chap-s">' + ic('starF', 'xs on') + chStars + '/150</span>') + '</div>';
+    return '<div class="hop-scr hop-sub">' + topBar('關卡') + '<div class="hop-panel tall solid"><div class="hop-tabs" role="tablist" aria-label="章節">' + tabs + '</div>' + head + legend(true) +
+      '<div class="hop-lvgrid">' + grid + '</div></div></div>';
   }
-  function chapterNote(ch) { var t = [['spring', 'chest', 'rainbow'], ['music', 'move'], ['ice'], ['spin'], ['portal', 'hidden'], []][ch]; return t.length ? '新平台：' + t.map(function (s) { return D.SPECIAL_ZH[s].split('：')[0]; }).join('、') + '。' : '所有平台一起出現。'; }
+  function legend(boss) {
+    return '<p class="hop-legend" aria-hidden="true"><span><i class="lg next"></i>下一關</span><span><i class="lg done"></i>過關</span>' + (boss ? '<span><i class="lg boss"></i>魔王關（每 10 關）</span>' : '') + '<span><i class="lg lock">' + ic('lock') + '</i>還沒解鎖</span></p>';
+  }
+  function chapterNote(ch) { var t = [['spring', 'chest', 'rainbow'], ['music', 'move'], ['ice'], ['spin'], ['portal', 'hidden'], []][ch]; return t.length ? '新平台：' + t.map(function (s) { return D.SPECIAL_ZH[s].split('：')[0]; }).join('、') : '所有平台一起出現'; }
   function coopHTML() {
     var cp = ST.ui.coop, partner = cp.kind === 'local' ? { kind: 'local', name: cp.name || '玩家 2' } : (charById(cp.id) || pool()[0]);
     var top = 0; Object.keys(ST.co).forEach(function (k) { if (ST.co[k] > 0) top = Math.max(top, +k); });
     var grid = '';
     for (var n = 1; n <= E.COOP_LEVELS; n++) {
       var s = ST.co[n] || 0, lock = n > top + 1;
-      grid += '<button type="button" class="hop-lv' + (s ? ' done' : '') + (lock ? ' lock' : '') + (n === top + 1 ? ' next' : '') + '" data-a="co" data-n="' + n + '"' + (lock ? ' aria-disabled="true"' : '') + ' aria-label="合作第 ' + n + ' 關">' + (lock ? ic('lock') : '<b>' + n + '</b>') +
+      grid += '<button type="button" class="hop-lv' + (s ? ' done' : '') + (lock ? ' lock' : '') + (n === top + 1 ? ' next' : '') + '" data-a="co" data-n="' + n + '"' + (lock ? ' aria-disabled="true"' : '') + ' aria-label="合作第 ' + n + ' 關' + (s ? '，' + s + ' 顆星' : lock ? '，還沒解鎖' : '') + '">' + (lock ? ic('lock') : '<b>' + n + '</b>') +
         '<span class="hop-stars">' + [1, 2, 3].map(function (k) { return k <= s ? ic('starF', 'xs on') : ic('star', 'xs'); }).join('') + '</span></button>';
     }
-    var who = partner.kind === 'local' ? '<span class="hop-av" style="--h:200">' + ic('phone') + '</span><b>' + esc(partner.name) + '</b><em>同一支手機輪流</em>'
-      : avHTML(partner) + '<b>' + esc(partner.name) + '</b><em>AI・' + esc(E.AI_LEVELS[cp.lv || 3].zh) + '・' + esc(personaZh(partner.persona)) + '</em>';
-    return '<div class="hop-scr hop-sub">' + topBar('合作') + '<div class="hop-panel tall">' +
+    var who = partner.kind === 'local' ? '<span class="hop-av" style="--h:200">' + ic('phone') + '</span><span class="hop-pal-n"><b>' + esc(partner.name) + '</b><em>同一支手機輪流</em></span>'
+      : avHTML(partner) + '<span class="hop-pal-n"><b>' + esc(partner.name) + guestTag(partner) + '</b><em>AI・' + esc(E.AI_LEVELS[cp.lv || 3].zh) + '・' + esc(personaZh(partner.persona)) + '</em></span>';
+    return '<div class="hop-scr hop-sub">' + topBar('合作') + '<div class="hop-panel tall solid">' +
       '<button type="button" class="hop-pal" data-a="coopPartner"><span class="hop-pal-l">搭檔</span>' + who + ic('refresh', 'sm') + '</button>' +
-      '<p class="hop-note">兩個人輪流跳同一條路，共用三顆愛心；兩個人都到終點才算過關。</p>' +
+      '<p class="hop-note">兩個人輪流跳同一條路，共用三顆愛心；兩個人都到終點才算過關。</p>' + legend(false) +
       '<div class="hop-lvgrid">' + grid + '</div></div></div>';
   }
 
@@ -378,19 +456,19 @@
     if (t === 'ai') {
       var list = pool(), sel = R.id && charById(R.id) ? R.id : list[0].id;
       body = '<div class="hop-people" role="radiogroup" aria-label="對手">' + list.map(function (p) {
-        return '<button type="button" role="radio" aria-checked="' + (p.id === sel) + '" class="hop-person' + (p.id === sel ? ' on' : '') + '" data-a="raceWho" data-id="' + esc(p.id) + '">' + avHTML(p) + '<b>' + esc(p.name) + '</b><small>' + esc(personaZh(p.persona)) + '</small></button>';
-      }).join('') + '</div>' + lvPicker(R.lv || 3, 'raceLv');
+        return '<button type="button" role="radio" aria-checked="' + (p.id === sel) + '" class="hop-person' + (p.id === sel ? ' on' : '') + '" data-a="raceWho" data-id="' + esc(p.id) + '">' + avHTML(p) + '<b>' + esc(p.name) + '</b><small>' + esc(personaZh(p.persona)) + guestTag(p) + '</small></button>';
+      }).join('') + '</div>' + '<h4 class="hop-h">AI 程度</h4>' + lvPicker(R.lv || 3, 'raceLv');
     } else if (t === 'local') {
-      body = '<div class="hop-local"><div class="hop-split">' + ic('split') + '</div><p>同一支手機，上下分割畫面。<br><b>上半部</b>按住是 2P、<b>下半部</b>按住是 1P。<br>鍵盤：空白鍵＝1P、Enter＝2P。</p>' +
+      body = '<div class="hop-local"><div class="hop-splitdemo" aria-hidden="true"><span class="p2">' + ic('up', 'sm') + '玩家 2 按這半邊</span><span class="p1">' + ic('up', 'sm') + '玩家 1（你）按這半邊</span></div><p>同一支手機，上下分割畫面。<br><b>上半部</b>按住是 2P、<b>下半部</b>按住是 1P。<br>鍵盤：空白鍵＝1P、Enter＝2P。</p>' +
         '<label class="hop-field"><span>2P 的名字</span><input type="text" maxlength="12" data-k="p2" value="' + esc(ST.ui.p2 || '玩家 2') + '"></label></div>';
     } else {
       body = codeBox();
     }
-    return '<div class="hop-scr hop-sub">' + topBar('雙人競速') + '<div class="hop-panel tall">' +
+    return '<div class="hop-scr hop-sub">' + topBar('雙人競速') + '<div class="hop-panel tall solid hop-setup">' +
       '<div class="hop-seg" role="tablist">' + [['ai', 'AI 對手', 'robot'], ['local', '同一支手機', 'phone'], ['code', '挑戰碼', 'ghost']].map(function (x) {
         return '<button type="button" role="tab" aria-selected="' + (t === x[0]) + '" class="' + (t === x[0] ? 'on' : '') + '" data-a="raceType" data-t="' + x[0] + '">' + ic(x[2]) + x[1] + '</button>';
       }).join('') + '</div>' + body +
-      (t !== 'code' ? themeChips(ST.eq.theme) + '<button type="button" class="hop-go" data-a="raceGo">' + ic('flag') + '<b>開始比賽</b><small>先跳到第 ' + E.MODES.race.goal + ' 格的贏・掉下去會回來</small></button>' : '') +
+      (t !== 'code' ? '<div class="hop-foot">' + themeChips(ST.eq.theme, true) + '<button type="button" class="hop-go" data-a="raceGo">' + ic('flag') + '<b>開始比賽</b><small>先跳到第 ' + E.MODES.race.goal + ' 格的贏・掉下去會回來</small></button></div>' : '') +
       '</div></div>';
   }
   function lvPicker(lv, act) {
@@ -418,19 +496,22 @@
     return L.filter(function (x) { return x.kind === 'local' || charById(x.id); }).slice(0, 7);
   }
   function teamHTML(kind) {
-    var L = teamList(kind), n = L.length + 1, max = 8;
-    var rows = '<li class="hop-pl me">' + avHTML({ kind: 'me' }) + '<b>' + esc(myName()) + '</b><small>你</small></li>' + L.map(function (x, i) {
-      if (x.kind === 'local') return '<li class="hop-pl"><span class="hop-av" style="--h:' + (i * 57 % 360) + '">' + ic('phone') + '</span><input type="text" maxlength="12" value="' + esc(x.name || '玩家 ' + (i + 2)) + '" data-k="pname" data-i="' + i + '" aria-label="玩家名字"><small>本機</small><button type="button" class="hop-ib sm" data-a="pdel" data-i="' + i + '" aria-label="移除">' + ic('close') + '</button></li>';
+    var L = teamList(kind), n = L.length + 1, max = 8, named = !!(ST.set.name || '').trim();
+    var meRow = '<li class="hop-pl me">' + avHTML({ kind: 'me' }) + (named ? '<b>' + esc(myName()) + '</b><small>你</small>' : '<b>你</b><button type="button" class="hop-link" data-a="nameEdit">' + ic('edit', 'sm') + '取名字</button>') + '</li>';
+    var rows = meRow + L.map(function (x, i) {
+      if (x.kind === 'local') return '<li class="hop-pl"><span class="hop-av" style="--h:' + (i * 57 % 360) + '">' + ic('phone') + '</span><input type="text" maxlength="12" value="' + esc(x.name || '玩家 ' + (i + 2)) + '" data-k="pname" data-i="' + i + '" aria-label="玩家名字"><small>本機</small><button type="button" class="hop-ib sm" data-a="pdel" data-i="' + i + '" aria-label="移除 ' + esc(x.name || '玩家 ' + (i + 2)) + '">' + ic('close') + '</button></li>';
       var p = charById(x.id);
-      return '<li class="hop-pl">' + avHTML(p) + '<b>' + esc(p.name) + '</b><button type="button" class="hop-lvs" data-a="plv" data-i="' + i + '" aria-label="AI 程度，點一下換">' + esc(E.AI_LEVELS[x.lv || 3].zh) + '</button><button type="button" class="hop-ib sm" data-a="pdel" data-i="' + i + '" aria-label="移除">' + ic('close') + '</button></li>';
+      return '<li class="hop-pl">' + avHTML(p) + '<b>' + esc(p.name) + guestTag(p) + '</b><button type="button" class="hop-lvs" data-a="plv" data-i="' + i + '" aria-label="AI 程度：' + esc(E.AI_LEVELS[x.lv || 3].zh) + '，點一下換"><span>' + esc(E.AI_LEVELS[x.lv || 3].zh) + '</span></button><button type="button" class="hop-ib sm" data-a="pdel" data-i="' + i + '" aria-label="移除 ' + esc(p.name) + '">' + ic('close') + '</button></li>';
     }).join('');
     var title = kind === 'party' ? '多人派對' : '接力', note = kind === 'party' ? '大家輪流在同一條路上跳（一樣的平台），掉下去就換下一個人，最多 60 秒。AI 的回合可以快轉或略過。' : '整隊共用一隻，每個人跳幾下就交棒；誰掉下去，整隊就結束。同一支手機傳來傳去。';
-    return '<div class="hop-scr hop-sub">' + topBar(title) + '<div class="hop-panel tall">' +
+    return '<div class="hop-scr hop-sub">' + topBar(title) + '<div class="hop-panel tall solid hop-setup">' +
+      '<h4 class="hop-h">參加的人<span>' + n + ' / ' + max + '</span></h4>' +
       '<ul class="hop-plist">' + rows + '</ul>' +
       '<div class="hop-row">' + (n < max ? '<button type="button" class="hop-btn" data-a="addLocal">' + ic('phone') + '本機玩家</button><button type="button" class="hop-btn" data-a="addAI">' + ic('robot') + 'AI 角色</button>' : '<span class="hop-note">最多 8 個人</span>') + '</div>' +
-      (kind === 'relay' ? '<div class="hop-lvpick" role="radiogroup" aria-label="每個人跳幾下">' + [1, 3, 5].map(function (k) { return '<button type="button" role="radio" aria-checked="' + (ST.ui.per === k) + '" class="' + (ST.ui.per === k ? 'on' : '') + '" data-a="per" data-n="' + k + '">每人 ' + k + ' 跳</button>'; }).join('') + '</div>' : '') +
-      '<p class="hop-note">' + note + '</p>' + themeChips(ST.eq.theme) +
-      '<button type="button" class="hop-go" data-a="teamGo" data-k="' + kind + '"' + (n < 2 ? ' disabled' : '') + '>' + ic(kind === 'party' ? 'party' : 'relay') + '<b>開始' + title + '</b><small>' + n + ' 個人</small></button>' +
+      (kind === 'relay' ? '<h4 class="hop-h">每個人跳幾下</h4><div class="hop-lvpick" role="radiogroup" aria-label="每個人跳幾下">' + [1, 3, 5].map(function (k) { return '<button type="button" role="radio" aria-checked="' + (ST.ui.per === k) + '" class="' + (ST.ui.per === k ? 'on' : '') + '" data-a="per" data-n="' + k + '">每人 ' + k + ' 跳</button>'; }).join('') + '</div>' : '') +
+      '<p class="hop-note">' + note + '</p>' +
+      '<div class="hop-foot">' + themeChips(ST.eq.theme, true) +
+      '<button type="button" class="hop-go" data-a="teamGo" data-k="' + kind + '"' + (n < 2 ? ' disabled' : '') + '>' + ic(kind === 'party' ? 'party' : 'relay') + '<b>開始' + title + '</b><small>' + n + ' 個人</small></button></div>' +
       '</div></div>';
   }
 
@@ -463,11 +544,13 @@
     var tab = ST.ui.board || 'classic', list = (ST.board[tab] || []).slice().sort(function (a, b) { return b.score - a.score; }).slice(0, 20);
     var rows = list.map(function (e, i) {
       var p = e.kind === 'me' ? { kind: 'me' } : (charById(e.id) || e);
-      return '<li class="' + (e.kind === 'me' ? 'me' : '') + '"><span class="n">' + (i < 3 ? ic('crown', 'r' + i) : i + 1) + '</span>' + avHTML(p) + '<b>' + esc(e.kind === 'me' ? myName() : e.name) + '</b><small>' + esc(e.kind === 'me' ? '你' : e.kind === 'local' ? '本機玩家' : e.kind === 'char' ? '角色' : 'AI') + '</small><em>' + e.score + '</em></li>';
+      return '<li class="' + (e.kind === 'me' ? 'me' : '') + '"><span class="n">' + (i < 3 ? ic('crown', 'r' + i) : i + 1) + '</span>' + avHTML(p) + '<b>' + esc(e.kind === 'me' ? myName() : e.name) + (e.kind === 'me' ? '' : guestTag({ id: e.id })) + '</b><small>' + esc(e.kind === 'me' ? '你' : e.kind === 'local' ? '本機玩家' : e.kind === 'char' ? '角色' : 'AI') + '</small><em>' + e.score + '</em></li>';
     }).join('');
-    return '<div class="hop-scr hop-sub">' + topBar('排行') + '<div class="hop-panel tall"><div class="hop-tabs" role="tablist">' + BOARD_TABS.map(function (t) {
+    var tabZh = (BOARD_TABS.filter(function (t) { return t[0] === tab; })[0] || BOARD_TABS[0])[1];
+    var empty = '<div class="hop-empty">' + ic('trophy') + '<p>「' + esc(tabZh) + '」還沒有紀錄，去跳一局吧！</p><button type="button" class="hop-btn pri" data-a="boardPlay" data-t="' + esc(tab) + '">' + ic('play') + (tab === 'party' ? '辦一場派對' : '玩一局' + esc(tabZh)) + '</button></div>';
+    return '<div class="hop-scr hop-sub">' + topBar('排行') + '<div class="hop-panel tall solid"><div class="hop-tabs" role="tablist" aria-label="排行榜">' + BOARD_TABS.map(function (t) {
       return '<button type="button" role="tab" aria-selected="' + (t[0] === tab) + '" class="hop-tab' + (t[0] === tab ? ' on' : '') + '" data-a="boardTab" data-t="' + t[0] + '">' + t[1] + '</button>';
-    }).join('') + '</div>' + (rows ? '<ol class="hop-rank">' + rows + '</ol>' : '<p class="hop-empty">' + ic('trophy') + '還沒有紀錄，去跳一局吧！</p>') +
+    }).join('') + '</div>' + (rows ? '<ol class="hop-rank">' + rows + '</ol>' : empty) +
       '<p class="hop-note">角色參加派對、競速時的分數也會上榜。真人好友目前用「挑戰碼」比；即時連線排行之後開放。</p></div></div>';
   }
   function achGrid() {
@@ -478,7 +561,7 @@
   }
   function achHTML() {
     var n = Object.keys(ST.ach).length; ST.seen.achN = n; save();
-    return '<div class="hop-scr hop-sub">' + topBar('成就') + '<div class="hop-panel tall"><p class="hop-note">已達成 ' + n + ' / ' + D.ACH.length + '</p>' + achGrid() + '</div></div>';
+    return '<div class="hop-scr hop-sub">' + topBar('成就') + '<div class="hop-panel tall solid"><p class="hop-note">已達成 ' + n + ' / ' + D.ACH.length + '</p>' + achGrid() + '</div></div>';
   }
 
   // ═════════════════════════ 開始一局 ═════════════════════════
@@ -538,22 +621,35 @@
 
   // ───────── 畫面上的資訊（HUD） ─────────
   function buildHud(cfg) {
-    var split = cfg.mode === 'race' || !!cfg.ghost;
-    hudEl.className = 'hop-hud' + (split ? ' split' : '');
+    var split = cfg.mode === 'race' || !!cfg.ghost, local = cfg.mode === 'race' && cfg.rival && cfg.rival.kind === 'local';
+    var meter = cfg.mode === 'casual' && !!ST.set.guide;
+    hudEl.className = 'hop-hud' + (split ? ' split' : '') + (local ? ' local' : '');
     hudEl.innerHTML = '<div class="hop-hudtop">' +
       '<button type="button" class="hop-ib" data-a="pause" aria-label="暫停">' + ic('pause') + '</button>' +
-      '<div class="hop-score" aria-live="off"><b>0</b><small></small></div>' +
+      '<div class="hop-score" aria-live="off"><b>0</b><small></small><div class="hop-order" aria-hidden="true"></div></div>' +
       '<div class="hop-hudr"></div></div>' +
       (split ? '<div class="hop-lane top"></div><div class="hop-lane bot"></div><div class="hop-divider"></div>' : '') +
+      (local ? '<div class="hop-zones" aria-hidden="true"><div class="z top"><span>' + ic('up', 'sm') + '按住這半邊＝<b>' + esc(cfg.rival.name === '玩家 2' ? '玩家 2' : '玩家 2・' + cfg.rival.name) + '</b></span></div><div class="z bot"><span>' + ic('up', 'sm') + '按住這半邊＝<b>' + esc('玩家 1・' + myName()) + '</b></span></div></div>' : '') +
       '<div class="hop-combo" aria-hidden="true"></div>' +
       '<div class="hop-bubble" aria-live="polite"></div>' +
       '<div class="hop-ctl"></div>' +
+      (meter ? '<div class="hop-meter" aria-hidden="true"><span>蓄力</span><i><b></b></i></div>' : '') +
       (!ST.seen.hint ? '<div class="hop-hint">' + ic('up', 'sm') + '按住螢幕蓄力，放開就跳</div>' : '');
+    HUDC.order = ''; HUDC.lanes = '';
+    if (local) { var z = $('.hop-zones', hudEl); setTimeout(function () { if (z && z.isConnected) z.classList.add('out'); }, 4200); setTimeout(function () { if (z && z.isConnected) z.remove(); }, 4800); }
   }
-  var HUDC = { combo: 0 };
+  /** 派對、接力、合作：分數下面一排小頭像，看得到輪到誰、下一個是誰 */
+  function orderHTML(list, cur, doneBefore) {
+    return list.map(function (P, i) {
+      var p = P.kind === 'me' ? { kind: 'me' } : P;
+      return '<span class="' + (i === cur ? 'cur' : doneBefore && i < cur ? 'done' : '') + '" title="' + esc(P.kind === 'me' ? '你' : P.name) + '">' + avHTML(p, 'xs') + '</span>';
+    }).join('');
+  }
+  var HUDC = { combo: 0, order: '', lanes: '' };
+  var TURN = { last: null };
   function renderHud(st) {
     if (VIEW.name !== 'play' || !hudEl.firstChild) return;
-    var sc = $('.hop-score', hudEl), b = sc && sc.querySelector('b'), sm = sc && sc.querySelector('small'), r = $('.hop-hudr', hudEl), ctl = $('.hop-ctl', hudEl);
+    var sc = $('.hop-score', hudEl), b = sc && sc.querySelector(':scope > b'), sm = sc && sc.querySelector(':scope > small'), r = $('.hop-hudr', hudEl), ctl = $('.hop-ctl', hudEl);
     var noScore = st.mode === 'casual';
     if (b) b.textContent = noScore ? (st.who && st.who.kind === 'me' && GM.match ? GM.match.me.run.jumps : 0) : (st.score || 0);
     if (sm) {
@@ -575,17 +671,27 @@
       if (st.relay) h += '<span class="hop-tag">第 ' + st.relay.idx + ' 格</span>';
       if (r.__h !== h) { r.__h = h; r.innerHTML = h; }   // 跟上次產生的字串比（瀏覽器讀回來的 innerHTML 會改寫 SVG，直接比永遠不一樣）
     }
-    // 雙人：上下兩半的名牌、進度
+    var ord = $('.hop-order', hudEl), M0 = GM && GM.match;
+    if (ord && M0) {
+      var oh = '';
+      if (st.kind === 'party' && M0.order) oh = orderHTML(M0.order, st.party.i, true);
+      else if (st.kind === 'relay' && M0.team) oh = orderHTML(M0.team.map(function (P) { return { kind: P.kind, name: P.name, id: P.id, avatar: P.avatar }; }), st.relay.i, false);
+      else if (st.kind === 'coop' && M0.players) oh = orderHTML(M0.players.map(function (P) { return { kind: P.kind, name: P.name, id: P.id, avatar: P.avatar }; }), st.cur, false);
+      if (HUDC.order !== oh) { HUDC.order = oh; ord.innerHTML = oh; }
+    }
+    // 雙人：上下兩半的名牌（頭像、跟跑道同色）、進度
     if (st.race || st.ghost) {
-      var top = $('.hop-lane.top', hudEl), bot = $('.hop-lane.bot', hudEl);
+      var top = $('.hop-lane.top', hudEl), bot = $('.hop-lane.bot', hudEl), rv = PLAY && PLAY.cfg.rival, lh = '';
+      var loc = rv && rv.kind === 'local';
       if (st.race) {
         var me = st.race[0], op = st.race[1], g = me.goal;
-        if (top) top.innerHTML = '<b>' + esc(op.name) + '</b><span class="hop-prog"><i style="width:' + Math.round(op.idx / g * 100) + '%"></i></span><em>' + op.idx + '/' + g + '</em>';
-        if (bot) bot.innerHTML = '<b>' + esc(me.name) + '</b><span class="hop-prog me"><i style="width:' + Math.round(me.idx / g * 100) + '%"></i></span><em>' + me.idx + '/' + g + '</em>';
+        var opAv = loc ? '<span class="hop-av xs p2">2P</span>' : avHTML(rv || op, 'xs');
+        lh = opAv + '<b>' + esc(op.name) + (rv ? guestTag(rv) : '') + '</b><span class="hop-prog"><i style="width:' + Math.round(op.idx / g * 100) + '%"></i></span><em>' + op.idx + '/' + g + '</em>' + '\u0001' +
+          (loc ? '<span class="hop-av xs p1">1P</span>' : avHTML({ kind: 'me' }, 'xs')) + '<b>' + esc(me.name) + '</b><span class="hop-prog me"><i style="width:' + Math.round(me.idx / g * 100) + '%"></i></span><em>' + me.idx + '/' + g + '</em>';
       } else {
-        if (top) top.innerHTML = ic('ghost', 'sm') + '<b>' + esc(st.ghost.name) + '</b><em>' + st.ghost.score + (st.ghost.done ? '（停了）' : '') + '</em>';
-        if (bot) bot.innerHTML = '<b>' + esc(myName()) + '</b><em>' + (st.score || 0) + '</em>';
+        lh = ic('ghost', 'sm') + '<b>' + esc(st.ghost.name) + '</b><em>' + st.ghost.score + (st.ghost.done ? '（停了）' : '') + '</em>\u0001' + avHTML({ kind: 'me' }, 'xs') + '<b>' + esc(myName()) + '</b><em>' + (st.score || 0) + '</em>';
       }
+      if (HUDC.lanes !== lh) { HUDC.lanes = lh; var parts = lh.split('\u0001'); if (top) top.innerHTML = parts[0]; if (bot) bot.innerHTML = parts[1]; }
     }
     if (st.combo !== HUDC.combo) {
       HUDC.combo = st.combo;
@@ -623,22 +729,27 @@
     var el = document.createElement('div'); el.className = 'hop-flashmsg'; el.innerHTML = '<b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '');
     ui.appendChild(el); setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.remove(); }, 300); }, ms || 1000);
   }
-  /** 派對、接力：輪到誰 */
+  /** 派對、接力：輪到誰（上方三分之一的小卡：上一位的分數、這一位、接下來的順序） */
   function onTurn(info) {
-    if (info.quick) { var b2 = $('.hop-score small', hudEl); if (b2) b2.textContent = '合作・輪到 ' + info.who.name; if (info.human && GM.match && GM.match.players.every(function (P) { return P.kind !== 'ai'; })) toast('輪到 ' + info.who.name, 900); return; }
+    if (info.quick) { var b2 = $('.hop-score > small', hudEl); if (b2) b2.textContent = '合作・輪到 ' + info.who.name; if (info.human && GM.match && GM.match.players.every(function (P) { return P.kind !== 'ai'; })) toast('輪到 ' + info.who.name, 900); return; }
     $$('.hop-banner').forEach(function (x) { x.remove(); });
     var who = info.who, p = who.kind === 'me' ? { kind: 'me' } : who, human = info.human;
     var auto = !human || (info.kind === 'relay' && (info.humans || 1) <= 1 && !info.first);
     var lvTxt = who.kind === 'ai' ? 'AI・' + (E.AI_LEVELS[who.level] || {}).zh : who.kind === 'local' ? '本機玩家' : '';
     var head = info.kind === 'party' ? '第 ' + (info.i + 1) + ' / ' + info.n + ' 位' : info.first ? '接力開始' : '交棒';
-    var el = document.createElement('div'); el.className = 'hop-banner';
-    el.innerHTML = '<small>' + esc(head) + '</small>' + avHTML(p, 'lg') + '<b>' + esc(who.kind === 'me' ? '輪到你' : '輪到 ' + who.name) + '</b>' + (lvTxt ? '<em>' + esc(lvTxt) + '</em>' : '') +
+    var prev = TURN.last && Date.now() - TURN.last.at < 6000 ? TURN.last : null; TURN.last = null;
+    if (prev) { toastEl.classList.remove('on'); clearTimeout(tT); }
+    var M0 = GM && GM.match, list = M0 ? (info.kind === 'party' ? M0.order : M0.team) : null;
+    var strip = list && list.length > 1 ? '<div class="hop-order big" aria-hidden="true">' + orderHTML(list.map(function (P) { return { kind: P.kind, name: P.name, id: P.id, avatar: P.avatar }; }), info.i, info.kind === 'party') + '</div>' : '';
+    var el = document.createElement('div'); el.className = 'hop-banner'; el.setAttribute('role', 'status');
+    el.innerHTML = (prev ? '<p class="hop-banner-prev">' + esc(prev.name) + ' 拿到 <b>' + prev.score + '</b> 分</p>' : '') +
+      '<div class="hop-banner-m">' + avHTML(p, 'lg') + '<div><small>' + esc(head) + '</small><b>' + esc(who.kind === 'me' ? '輪到你' : '輪到 ' + who.name) + guestTag(who) + '</b>' + (lvTxt ? '<em>' + esc(lvTxt) + '</em>' : '') + '</div></div>' + strip +
       (auto ? '' : '<button type="button" class="hop-btn pri" data-a="go">' + ic('play') + (human && info.kind !== 'relay' ? '準備好了' : '開始') + '</button>');
     ui.appendChild(el);
     sfx('pop');
     var go = function () { if (!el.parentNode) return; el.classList.add('out'); setTimeout(function () { el.remove(); }, 250); if (GM.match && GM.match.frozen) GM.go(); };
     el.addEventListener('click', function (e) { if (e.target.closest('[data-a="go"]')) { e.stopPropagation(); go(); } });
-    if (auto) setTimeout(go, who.kind === 'me' ? 800 : 1100);
+    if (auto) setTimeout(go, who.kind === 'me' ? 900 : (prev ? 1500 : 1100));
   }
 
   // ───────── 夥伴的話 ─────────
@@ -660,7 +771,7 @@
     var el = $('.hop-bubble', hudEl); if (!el) return;
     BUB.at = Date.now(); if (model) BUB.model = BUB.at;
     var p = who.kind === 'me' ? { kind: 'me' } : (charById(who.id) || who);
-    el.innerHTML = avHTML(p) + '<div><small>' + esc(who.name) + (model ? '' : '') + '</small><p>' + esc(text) + '</p></div>' + (react ? '<i class="hop-react">' + ic(react) + '</i>' : '');
+    el.innerHTML = avHTML(p) + '<div><small>' + esc(who.name) + (model ? '<i class="hop-tag ai">AI 生成</i>' : '') + '</small><p>' + esc(text) + '</p></div>' + (react ? '<i class="hop-react">' + ic(react) + '</i>' : '');
     el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
     clearTimeout(BUB.t); BUB.t = setTimeout(function () { el.classList.remove('on'); }, 3600 + text.length * 90);
   }
@@ -731,18 +842,20 @@
     if (!res) return '';
     var title = '', big = '', sub = '', extra = '', btns = '';
     var th = (D.THEMES[res.theme] || {}).zh || '';
-    var stats = '<div class="hop-res-stats"><span><b>' + (res.jumps || 0) + '</b>跳</span><span><b>' + (res.perfects || 0) + '</b>Perfect</span><span><b>' + (res.maxCombo || 0) + '</b>最長連擊</span>' + (res.chests ? '<span><b>' + res.chests + '</b>寶箱</span>' : '<span><b>' + fmtT(res.dur) + '</b>時間</span>') + '</div>';
+    var stats = '<div class="hop-res-stats"><span><b>' + (res.jumps || 0) + '</b>跳</span><span><b>' + (res.perfects || 0) + '</b>完美落地</span><span><b>' + (res.maxCombo || 0) + '</b>最長連擊</span>' + (res.chests ? '<span><b>' + res.chests + '</b>寶箱</span>' : '<span><b>' + fmtT(res.dur) + '</b>時間</span>') + '</div>';
     if (res.kind === 'solo') {
       if (res.level) {
         title = '第 ' + res.level + ' 關・' + th;
         big = res.clear ? '<div class="hop-res-big clear">過關！</div>' + starsHTML(res.stars) : '<div class="hop-res-big">差一點</div><p class="hop-res-sub">跳到第 ' + res.idx + ' / ' + res.count + ' 格</p>';
         btns = (res.clear && res.level < E.LEVELS ? '<button type="button" class="hop-btn pri" data-a="nextLv" data-focus>' + ic('play') + '下一關</button>' : '') + '<button type="button" class="hop-btn' + (res.clear ? '' : ' pri') + '" data-a="again"' + (res.clear ? '' : ' data-focus') + '>' + ic('refresh') + (res.clear ? '再挑戰三星' : '再試一次') + '</button><button type="button" class="hop-btn" data-a="levels">' + ic('flag') + '關卡列表</button>';
       } else if (res.mode === 'casual') {
-        title = '休閒・' + th; big = '<div class="hop-res-big">' + res.jumps + '<small>跳</small></div>';
+        title = '休閒・' + th; big = '<div class="hop-res-big"><span data-count="' + res.jumps + '">' + res.jumps + '</span><small>跳</small></div>';
         btns = '<button type="button" class="hop-btn pri" data-a="again" data-focus>' + ic('refresh') + '再跳一會兒</button>';
       } else {
         title = modeZh(res.mode) + '・' + th;
-        big = '<div class="hop-res-big">' + res.score + (res.record ? '<span class="hop-new">新紀錄</span>' : '') + '</div><p class="hop-res-sub">' + (res.record ? '之前最高 ' + res.prevBest : '最高 ' + (ST.best[res.mode] || res.score)) + (res.score !== res.base ? '・夥伴技能加了 ' + (res.score - res.base) + ' 分' : '') + '</p>';
+        var first = !res.prevBest, gap = res.prevBest - res.score;
+        var subTxt = res.record ? '之前最高 ' + res.prevBest + '，多了 ' + (res.score - res.prevBest) + ' 分' : first ? '第一局！' + (res.score ? '這就是你的最高分' : '再試一次看看') : gap > 0 ? '最高 ' + res.prevBest + '・距離最高還差 ' + gap + ' 分' : '追平最高 ' + res.prevBest;
+        big = '<div class="hop-res-big' + (res.record ? ' rec' : '') + '"><span data-count="' + res.score + '">' + res.score + '</span>' + (res.record ? '<span class="hop-new">新紀錄</span>' : '') + '</div><p class="hop-res-sub">' + subTxt + (res.score !== res.base ? '・夥伴技能加了 ' + (res.score - res.base) + ' 分' : '') + '</p>';
         btns = '<button type="button" class="hop-btn pri" data-a="again" data-focus>' + ic('refresh') + '再玩一次</button>';
       }
     } else if (res.kind === 'ghost') {
@@ -754,7 +867,7 @@
       title = '雙人競速・' + th;
       big = '<div class="hop-res-big ' + (res.win ? 'clear' : '') + '">' + (res.win ? '你贏了！' : op.who.kind === 'local' ? esc(op.who.name) + ' 贏了！' : '輸了一點點') + '</div>';
       extra = '<ol class="hop-rank sm">' + res.ranking.slice().sort(function (a, b) { return (b.win ? 1 : 0) - (a.win ? 1 : 0) || b.idx - a.idx; }).map(function (r, i) {
-        return '<li class="' + (r.who.kind === 'me' ? 'me' : '') + '"><span class="n">' + (i + 1) + '</span>' + avHTML(r.who.kind === 'me' ? { kind: 'me' } : r.who) + '<b>' + esc(r.who.name) + '</b><small>' + (r.time != null ? r.time.toFixed(1) + ' 秒' : '第 ' + r.idx + ' 格') + '・掉了 ' + r.falls + ' 次</small><em>' + r.perfects + '<small> Perfect</small></em></li>';
+        return '<li class="' + (r.who.kind === 'me' ? 'me' : '') + '"><span class="n">' + (i + 1) + '</span>' + avHTML(r.who.kind === 'me' ? { kind: 'me' } : r.who) + '<b>' + esc(r.who.name) + guestTag(r.who) + '</b><small>' + (r.time != null ? r.time.toFixed(1) + ' 秒' : '第 ' + r.idx + ' 格') + '・掉了 ' + r.falls + ' 次</small><em>' + r.perfects + '<small> 完美</small></em></li>';
       }).join('') + '</ol>';
       stats = ''; void me;
       btns = '<button type="button" class="hop-btn pri" data-a="again" data-focus>' + ic('refresh') + '再比一場</button>';
@@ -763,15 +876,15 @@
       var first = res.ranking[0];
       big = '<div class="hop-res-big clear">' + esc(first ? (first.who.kind === 'me' ? '你' : first.who.name) : '') + ' 第一名！</div>';
       extra = '<ol class="hop-rank sm">' + res.ranking.map(function (r, i) {
-        return '<li class="' + (r.who.kind === 'me' ? 'me' : '') + '"><span class="n">' + (i < 3 ? ic('crown', 'r' + i) : i + 1) + '</span>' + avHTML(r.who.kind === 'me' ? { kind: 'me' } : r.who) + '<b>' + esc(r.who.name) + '</b><small>' + r.jumps + ' 跳・' + r.perfects + ' Perfect</small><em>' + r.score + '</em></li>';
+        return '<li class="' + (r.who.kind === 'me' ? 'me' : '') + '"><span class="n">' + (i < 3 ? ic('crown', 'r' + i) : i + 1) + '</span>' + avHTML(r.who.kind === 'me' ? { kind: 'me' } : r.who) + '<b>' + esc(r.who.name) + guestTag(r.who) + '</b><small>' + r.jumps + ' 跳・完美 ' + r.perfects + '</small><em>' + r.score + '</em></li>';
       }).join('') + '</ol>';
       stats = '';
       btns = '<button type="button" class="hop-btn pri" data-a="again" data-focus>' + ic('refresh') + '再辦一場</button>';
     } else if (res.kind === 'relay') {
       title = '接力・' + th;
-      big = '<div class="hop-res-big">' + res.score + '</div><p class="hop-res-sub">整隊跳到第 ' + res.idx + ' 格</p>';
+      big = '<div class="hop-res-big"><span data-count="' + res.score + '">' + res.score + '</span></div><p class="hop-res-sub">整隊跳到第 ' + res.idx + ' 格</p>';
       extra = '<ol class="hop-rank sm">' + res.contrib.map(function (r, i) {
-        return '<li class="' + (r.who.kind === 'me' ? 'me' : '') + '"><span class="n">' + (i + 1) + '</span>' + avHTML(r.who.kind === 'me' ? { kind: 'me' } : r.who) + '<b>' + esc(r.who.name) + '</b><small>' + r.jumps + ' 跳・' + r.perfects + ' Perfect</small><em>+' + r.score + '</em></li>';
+        return '<li class="' + (r.who.kind === 'me' ? 'me' : '') + '"><span class="n">' + (i + 1) + '</span>' + avHTML(r.who.kind === 'me' ? { kind: 'me' } : r.who) + '<b>' + esc(r.who.name) + guestTag(r.who) + '</b><small>' + r.jumps + ' 跳・完美 ' + r.perfects + '</small><em>+' + r.score + '</em></li>';
       }).join('') + '</ol>';
       stats = '';
       btns = '<button type="button" class="hop-btn pri" data-a="again" data-focus>' + ic('refresh') + '再接力一次</button>';
@@ -784,7 +897,8 @@
     if (tk) {
       var ev = res.kind === 'race' ? (res.win ? 'rivalLose' : 'rivalWin') : res.kind === 'coop' ? (res.clear ? 'teamWin' : 'teamLose') : res.record ? 'record' : res.clear ? 'goal' : 'end';
       line = (PLAY.endLine = PLAY.endLine || D.line(tk.persona, ev));
-      extra += '<div class="hop-res-pal">' + avHTML(tk) + '<div><small>' + esc(tk.name) + (res.palGames ? '・一起玩了 ' + res.palGames + ' 局' : '') + '</small><p data-pal-line>' + esc(line) + '</p></div></div>';
+      var aiLine = !!PLAY.endLineAI;
+      extra += '<div class="hop-res-pal">' + avHTML(tk) + '<div><small>' + esc(tk.name) + guestTag(tk) + (res.palGames ? '・一起玩了 ' + res.palGames + ' 局' : '') + '<i class="hop-tag ai" data-ai-tag' + (aiLine ? '' : ' hidden') + '>AI 生成</i></small><p data-pal-line' + (aiLine ? ' data-ai="1"' : '') + '>' + esc(line) + '</p></div></div>';
     }
     if (res.newAch && res.newAch.length) extra += '<div class="hop-res-ach">' + res.newAch.map(function (a) { return '<span>' + ic('medal', 'sm') + '新成就「' + esc(a.zh) + '」<b>+' + a.candy + '</b></span>'; }).join('') + '</div>';
     var share = '<button type="button" class="hop-btn" data-a="shareMenu">' + ic('share') + '分享</button>' + (res.code ? '<button type="button" class="hop-btn" data-a="codeOut">' + ic('ghost') + '挑戰碼</button>' : '');
@@ -815,9 +929,13 @@
     g.font = '700 46px "Noto Sans TC", sans-serif'; g.fillText(GAME_NAME + '・' + (res.kind === 'solo' && res.level ? '第 ' + res.level + ' 關' : modeZh(res.mode)), Wd / 2, 860);
     g.font = '700 190px Fredoka, "Noto Sans TC", sans-serif'; g.fillText(res.kind === 'solo' && res.level ? (res.clear ? '★'.repeat(res.stars) + '☆'.repeat(3 - res.stars) : res.idx + '/' + res.count) : String(res.mode === 'casual' ? res.jumps : res.score), Wd / 2, 1050);
     g.font = '500 40px "Noto Sans TC", sans-serif';
-    g.fillText((res.perfects || 0) + ' 次 Perfect・最長連擊 ' + (res.maxCombo || 0) + '・' + ((D.THEMES[res.theme] || {}).zh || ''), Wd / 2, 1130);
+    g.fillText('完美落地 ' + (res.perfects || 0) + ' 次・最長連擊 ' + (res.maxCombo || 0) + '・' + ((D.THEMES[res.theme] || {}).zh || ''), Wd / 2, 1130);
     var tk = PLAY && talker(PLAY.cfg);
-    if (tk && PLAY.endLine) { g.font = '500 38px "Noto Sans TC", sans-serif'; g.fillText(tk.name + '：「' + PLAY.endLine.slice(0, 22) + '」', Wd / 2, 1200); }
+    if (tk && PLAY.endLine) {
+      g.font = '500 38px "Noto Sans TC", sans-serif'; g.fillText(tk.name + '：「' + PLAY.endLine.slice(0, 22) + '」', Wd / 2, PLAY.endLineAI ? 1188 : 1200);
+      // 模型寫的台詞：圖上也標「AI 生成」，轉發出去也看得出來
+      if (PLAY.endLineAI) { g.globalAlpha = 0.78; g.font = '700 28px "Noto Sans TC", sans-serif'; g.fillText('（這句台詞由 AI 生成）', Wd / 2, 1228); g.globalAlpha = 1; }
+    }
     g.globalAlpha = 0.7; g.font = '500 30px "Noto Sans TC", sans-serif'; var d = new Date(); g.fillText('餘溫・遊戲中心　' + d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate(), Wd / 2, 1262); g.globalAlpha = 1;
     return c.toDataURL('image/jpeg', 0.9);
   }
@@ -872,11 +990,15 @@
   }
 
   // ═════════════════════════ 底部面板（sheet） ═════════════════════════
-  var SHEET = { open: false, text: '', version: 0 };
-  function openSheet(html, cls) {
+  var SHEET = { open: false, text: '', version: 0, kind: '' };
+  /** 換一張面板時，上一張的 onClose（例如暫停面板的「繼續遊戲」）不能留下來 */
+  function openSheet(html, cls, back) {
     var version = ++SHEET.version;
+    SHEET.onClose = null; SHEET.kind = cls || '';
     sheetWrap.inert = false;
-    sheetWrap.innerHTML = '<div class="hop-shade" data-a="closeSheet"></div><div class="hop-sheet ' + (cls || '') + '" role="dialog" aria-modal="true"><button type="button" class="hop-ib hop-x" data-a="closeSheet" aria-label="關閉">' + ic('close') + '</button>' + html + '</div>';
+    sheetWrap.innerHTML = '<div class="hop-shade" data-a="closeSheet"></div><div class="hop-sheet ' + (cls || '') + (back ? ' has-back' : '') + '" role="dialog" aria-modal="true">' +
+      (back ? '<button type="button" class="hop-ib hop-back" data-a="' + back.a + '" aria-label="' + esc(back.label) + '">' + ic('back') + '</button>' : '') +
+      '<button type="button" class="hop-ib hop-x" data-a="closeSheet" aria-label="關閉">' + ic('close') + '</button>' + html + '</div>';
     sheetWrap.hidden = false; SHEET.open = true;
     requestAnimationFrame(function () { if (version !== SHEET.version) return; sheetWrap.classList.add('on'); var f = sheetWrap.querySelector('[data-focus]') || sheetWrap.querySelector('.hop-sheet button:not(.hop-x), .hop-sheet input, .hop-sheet textarea'); if (f && !('ontouchstart' in window)) try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } });
   }
@@ -901,7 +1023,7 @@
     openSheet('<h3>暫停</h3><div class="hop-col">' +
       '<button type="button" class="hop-btn pri big" data-a="resume" data-focus>' + ic('play') + '繼續</button>' +
       '<button type="button" class="hop-btn big" data-a="restart">' + ic('refresh') + '重新開始</button>' +
-      '<button type="button" class="hop-btn big" data-a="settings">' + ic('gear') + '設定</button>' +
+      '<div class="hop-row"><button type="button" class="hop-btn big" data-a="settings">' + ic('gear') + '設定</button><button type="button" class="hop-btn big" data-a="rules">' + ic('help') + '玩法</button></div>' +
       '<button type="button" class="hop-btn big ghost" data-a="quit">' + ic('home') + '回主畫面</button></div>', 'pause');
     var match = GM.match;
     SHEET.onClose = function () {
@@ -910,10 +1032,16 @@
       GM.pause(false);
     };
   }
-  function openSettings() {
-    var s = ST.set, tg = function (k, label, desc, icn) { return '<label class="hop-tg">' + ic(icn) + '<span><b>' + esc(label) + '</b>' + (desc ? '<small>' + esc(desc) + '</small>' : '') + '</span><input type="checkbox" data-set="' + k + '"' + (s[k] ? ' checked' : '') + '><i></i></label>'; };
+  /** 從暫停面板打開的設定、玩法：關掉時回到暫停面板（不直接繼續遊戲） */
+  function fromPause() { return SHEET.open && SHEET.kind === 'pause' && VIEW.name === 'play' && !!(GM && GM.busy && GM.match && GM.match.paused); }
+  function backToPause() {
+    SHEET.onClose = function () { if (GM && GM.busy && GM.match && GM.match.paused && VIEW.name === 'play') openPause(); };
+  }
+  function openSettings(opt) {
+    opt = opt || {};
+    var fp = fromPause(), s = ST.set, tg = function (k, label, desc, icn) { return '<label class="hop-tg">' + ic(icn) + '<span><b>' + esc(label) + '</b>' + (desc ? '<small>' + esc(desc) + '</small>' : '') + '</span><input type="checkbox" data-set="' + k + '"' + (s[k] ? ' checked' : '') + '><i></i></label>'; };
     var sl = function (k, label) { return '<label class="hop-sl"><span>' + esc(label) + '</span><input type="range" min="0" max="1" step="0.05" value="' + (+s[k]) + '" data-set="' + k + '"></label>'; };
-    openSheet('<h3>' + ic('gear') + '設定</h3><div class="hop-set">' +
+    openSheet('<h3>' + ic('gear') + '設定</h3>' + (BOOT.err && !SC ? '<p class="hop-note warn">3D 畫面打不開：可以把「畫質」調成「低（省電）」，再回主畫面按「重試」。</p>' : '') + '<div class="hop-set">' +
       tg('sfx', '音效', '', 'volume') + sl('vSfx', '音效音量') + tg('music', '背景音樂', '', 'music') + sl('vMusic', '音樂音量') +
       tg('voice', '夥伴說話的聲音', '用裝置的語音唸夥伴的台詞', 'voice') +
       tg('ai', '夥伴用 AI 模型聊天', '開始和結束時讓角色自己說一句，會記在你們的聊天裡（會用到 AI 額度）', 'chat') +
@@ -922,7 +1050,36 @@
       tg('reduce', '減少動態', '少一點粒子和閃光', 'leaf') +
       '<label class="hop-field"><span>畫質</span><select data-set="quality">' + [['auto', '自動'], ['high', '高'], ['mid', '中'], ['low', '低（省電）']].map(function (q) { return '<option value="' + q[0] + '"' + (s.quality === q[0] ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select></label>' +
       '<label class="hop-field"><span>你的名字（挑戰碼、派對裡顯示）</span><input type="text" maxlength="12" data-set="name" value="' + esc(s.name || '') + '" placeholder="你"></label>' +
-      '</div>');
+      '</div>', 'settings', fp ? { a: 'pause', label: '返回暫停選單' } : null);
+    if (fp) backToPause();
+    if (opt.focus === 'name') {
+      requestAnimationFrame(function () { requestAnimationFrame(function () {
+        var f = $('[data-set="name"]', sheetWrap); if (!f) return;
+        try { f.scrollIntoView({ block: 'center' }); } catch (e) { /* 略過 */ }
+        try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
+      }); });
+    }
+  }
+  /** 玩法：怎麼跳、怎麼算分、特殊平台、九種玩法（文字都從規則資料來） */
+  function openRules() {
+    var fp = fromPause();
+    var spIc = { spring: 'spring', music: 'music', chest: 'gift', ice: 'ice', move: 'move', spin: 'refresh', portal: 'portal', rainbow: 'palette', hidden: 'eye' };
+    var sps = E.SPECIALS.map(function (k) { var t = (D.SPECIAL_ZH[k] || '').split('：'); return '<li><span class="hop-ri">' + ic(spIc[k] || 'sparkle') + '</span><b>' + esc(t[0]) + '</b><small>' + esc(t[1] || '') + '</small></li>'; }).join('');
+    var modes = D.MODES.map(function (m) { return '<li><span class="hop-ri m-' + m.id + '">' + ic(m.ic) + '</span><b>' + esc(m.zh) + '<em>' + MODE_PLAYERS[m.id] + '</em></b><small>' + esc(m.d) + '</small></li>'; }).join('');
+    openSheet('<h3>' + ic('help') + '玩法</h3>' +
+      '<section class="hop-rule"><h4>一、按住蓄力，放開就跳</h4>' +
+      '<div class="hop-demo" aria-hidden="true"><span class="pf a"></span><span class="pf b"><i></i></span><span class="bun">' + ic('bunny') + '</span><span class="bar"><i></i></span></div>' +
+      '<p>按住螢幕，兔兔會蹲下來蓄力：<b>按越久跳越遠</b>，大約 ' + E.T_FULL + ' 秒蓄滿。放開就往下一個平台跳。跳太近會停在原地，跳太遠或太短就掉下去。鍵盤可以用空白鍵。</p></section>' +
+      '<section class="hop-rule"><h4>二、怎麼算分</h4><ul class="hop-score-list">' +
+      '<li><b>+1</b><span>落在平台上</span></li>' +
+      '<li><b>+2</b><span>落在正中央的小圈（完美落地，畫面會出現 Perfect）</span></li>' +
+      '<li><b>+4・+6…</b><span>連續完美落地，每次多 2 分（最多 +32）；沒踩中心連擊就歸零</span></li>' +
+      '<li><b>×2</b><span>彩虹平台：這一跳的分數加倍</span></li></ul></section>' +
+      '<section class="hop-rule"><h4>三、特殊平台</h4><ul class="hop-rlist">' + sps + '</ul></section>' +
+      '<section class="hop-rule"><h4>四、九種玩法</h4><ul class="hop-rlist modes">' + modes + '</ul></section>' +
+      '<section class="hop-rule"><h4>五、夥伴</h4><p>可以帶一位角色當夥伴：TA 會跟在你後面跳、替你加油，不同人格有不同技能。標著「來賓」的是遊戲內建的示範角色。夥伴說的話大多是內建台詞；開著「夥伴用 AI 模型聊天」時，AI 寫的台詞會標「AI 生成」。</p></section>',
+      'rules', fp ? { a: 'pause', label: '返回暫停選單' } : null);
+    if (fp) backToPause();
   }
   function openPal(mode) {
     // mode：'comp'（夥伴）、'chibi'（Q 版造型）、'coop'（合作搭檔）、'addAI'（派對／接力加人）
@@ -936,6 +1093,7 @@
         }).join('');
       var title = { comp: '選一位夥伴', chibi: 'Q 版造型：選一位角色', coop: '合作搭檔', addAI: '加入 AI 角色' }[mode];
       var note = mode === 'comp' ? (CH.list.length ? '夥伴會跟在你後面跳、替你加油，還會發動技能幫你。' : (W.live ? '還沒有角色，先到「角色搜尋」認識一位吧。也可以先找來賓陪你。' : '在餘溫裡打開，就能找你的角色一起玩。')) : '';
+      if (mode !== 'chibi') note += '標著「來賓」的是遊戲內建的示範角色，不是你的角色。';
       openSheet('<h3>' + esc(title) + '</h3>' + (note ? '<p class="hop-note">' + esc(note) + '</p>' : '') + (mode === 'coop' || mode === 'addAI' ? lvPicker(mode === 'coop' ? (ST.ui.coop.lv || 3) : (SHEET.lv || 3), 'sheetLv') : '') + '<div class="hop-pals">' + rows + '</div>', 'pals');
       SHEET.palMode = mode; SHEET.lv = mode === 'coop' ? (ST.ui.coop.lv || 3) : (SHEET.lv || 3);
     });
@@ -947,7 +1105,7 @@
   // ═════════════════════════ 點擊 ═════════════════════════
   root.addEventListener('click', function (e) {
     var b = e.target.closest('[data-a]'); if (!b || !root.contains(b)) return;
-    if (b.getAttribute('aria-disabled') === 'true' && b.getAttribute('data-a') !== 'lv' && b.getAttribute('data-a') !== 'co') return;
+    if (b.getAttribute('aria-disabled') === 'true' && b.getAttribute('data-a') !== 'lv' && b.getAttribute('data-a') !== 'co') { if (b.getAttribute('data-why')) toast(b.getAttribute('data-why')); return; }
     var a = b.getAttribute('data-a');
     if (a !== 'go') sfx('tap');
     act(a, b, e);
@@ -958,6 +1116,10 @@
       case 'exit': palEnd(); W.back(); break;
       case 'home': closeSheet(); if (GM && GM.busy) GM.stop(); PLAY = null; show('home'); attract(); break;
       case 'settings': openSettings(); break;
+      case 'nameEdit': openSettings({ focus: 'name' }); break;
+      case 'rules': openRules(); break;
+      case 'retryBoot': boot(); break;
+      case 'boardPlay': { var bt = d('t'); if (bt === 'party') loadChars().then(function () { show('party'); }); else if (bt === 'classic' || bt === 'timed' || bt === 'dream') launch(bt); break; }
       case 'closeSheet': closeSheet(); break;
       case 'shop': if (VIEW.name === 'play') return; show('shop'); break;
       case 'board': show('board'); break;
@@ -1073,7 +1235,7 @@
     if (dk === 'pname') { var kind = VIEW.name, L = teamList(kind), it = L[+el.getAttribute('data-i')]; if (it) { it.name = el.value.slice(0, 12); ST.ui[kind] = L; save(); } }
     if (dk === 'code') readCode(el.value);
   });
-  root.addEventListener('change', function (e) { var el = e.target; if (el.tagName === 'SELECT' && el.getAttribute('data-set')) { ST.set[el.getAttribute('data-set')] = el.value; save(); if (SC) SC.setQuality(el.value === 'auto' ? (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'mid' : 'high') : el.value); } });
+  root.addEventListener('change', function (e) { var el = e.target; if (el.tagName === 'SELECT' && el.getAttribute('data-set')) { ST.set[el.getAttribute('data-set')] = el.value; save(); if (SC) SC.setQuality(el.value === 'auto' ? (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'mid' : 'high') : el.value); else if (BOOT.err) toast('畫質改好了，回主畫面按「重試」'); } });
 
   // ═════════════════════════ 按住、放開 ═════════════════════════
   var PTR = {};
@@ -1146,7 +1308,8 @@
     palAct('game_end', { moments: m.slice(0, 300) });
   }
   window.addEventListener('pagehide', function () { palEnd(); });
-  if (W.on) W.on(function (ev) {
+  /** 外殼送來的即時事件：夥伴（模型）在聊天裡說的話，顯示在泡泡和結算卡上，都標「AI 生成」 */
+  function onHostEvent(ev) {
     if (!ev || !PAL.conv || PAL.ended && !(ev.message && ev.message.meta && ev.message.meta.gameSid === PAL.sid)) return;
     if ((ev.type === 'message' || ev.type === 'message_update') && ev.message && ev.message.conversationId === PAL.conv.id) {
       var m = ev.message, meta = m.meta || {};
@@ -1155,14 +1318,22 @@
       var txt = String(m.content || '').replace(/\[\[[^\]]*\]\]/g, '').replace(/<\/?think>[\s\S]*?(<\/think>|$)/g, '').trim();
       if (!txt || PAL.seen === m.id + txt.length) return;
       PAL.seen = m.id + txt.length;
-      if (ev.type === 'message_update' && PAL.shownId === m.id) { var p = $('.hop-bubble p', hudEl); if (p) p.textContent = txt; var rp = $('[data-pal-line]'); if (rp) rp.textContent = txt; return; }
+      if (ev.type === 'message_update' && PAL.shownId === m.id) { var bb = $('.hop-bubble', hudEl), p = bb && bb.querySelector('.hop-tag.ai') && bb.querySelector('p'); if (p) p.textContent = txt; var rp = $('[data-pal-line]'); if (rp && VIEW.name === 'result') markAI(rp, txt); return; }
       PAL.shownId = m.id;
       var who = { id: PAL.cid, name: PAL.ch.name, kind: 'char', persona: PAL.ch.persona };
       if (VIEW.name === 'play') bubble(who, txt, 'chat', true);
-      var rl = $('[data-pal-line]'); if (rl && VIEW.name === 'result') { rl.textContent = txt; if (PLAY) PLAY.endLine = txt; }
+      var rl = $('[data-pal-line]'); if (rl && VIEW.name === 'result') { markAI(rl, txt); }
       speak(txt, PAL.ch, true);
     }
-  });
+  }
+  if (W.on) W.on(onHostEvent);
+
+  /** 結算卡上的夥伴台詞換成模型寫的：一定要標「AI 生成」（卡片和分享圖都標） */
+  function markAI(rl, txt) {
+    rl.textContent = txt; rl.setAttribute('data-ai', '1');
+    var tag = rl.parentNode && rl.parentNode.querySelector('[data-ai-tag]'); if (tag) tag.hidden = false;
+    if (PLAY) { PLAY.endLine = txt; PLAY.endLineAI = true; }
+  }
 
   // ───────── 語音 ─────────
   var VOX = { el: null };
@@ -1193,7 +1364,7 @@
   }
 
   // ═════════════════════════ 啟動 ═════════════════════════
-  window.__hop = { ST: ST, D: D, E: E, show: show, launch: launch, act: act, save: save, reward: reward, get view() { return VIEW; }, get play() { return PLAY; }, CH: CH, PAL: function () { return PAL; } };
+  window.__hop = { ST: ST, D: D, E: E, show: show, launch: launch, act: act, save: save, reward: reward, get view() { return VIEW; }, get play() { return PLAY; }, CH: CH, PAL: function () { return PAL; }, hostEvent: onHostEvent };
   show('home');
   boot();
   loadChars().then(function () {

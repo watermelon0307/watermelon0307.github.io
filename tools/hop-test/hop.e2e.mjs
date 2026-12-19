@@ -7,6 +7,8 @@
    二、平板橫向（1180×820）：選單在右邊，遊戲照常開。
    三、在餘溫裡（本機後端、示範帳號）：在應用市場取得過，主畫面就有圖示，點了打開遊戲；
        結算「分享 → ANGEL.NET」打開發文框、文字填好但沒有發出去；「分享 → 朋友圈」打開發文框，結算圖和文字都放好、也沒有發出去。
+   四、版面保證（390×844、820×1180、1180×820）：每個畫面都沒有橫向捲動、按鈕至少 44×44、字至少 12px；
+       暫停 → 設定 → 關掉回到暫停；玩法面板；排行空的時候能直接開局；AI 寫的台詞標「AI 生成」；分割畫面標出各自那一半。
    全程不能有頁面錯誤。WebGL 用 SwiftShader（CI 沒有 GPU）。 */
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -77,6 +79,11 @@ async function phone() {
       console.log('  · 這個瀏覽器沒有 WebGL：3D 的部分略過');
       await page.waitForSelector('.hop-err', { timeout: 20000 }).catch(() => {});
       ok(/打不開 3D/.test(await page.evaluate(() => (document.querySelector('.hop-err') || {}).textContent || '')), '沒有 WebGL：主畫面照實說這台裝置打不開 3D 畫面');
+      const ng = await page.evaluate(() => ({ retry: !!document.querySelector('.hop-err [data-a="retryBoot"]'), off: document.querySelectorAll('[data-a="mode"][aria-disabled="true"]').length }));
+      ok(ng.retry && ng.off === 9, '沒有 WebGL：有「重試」按鈕，九種玩法都標成暫時不能按', ng);
+      await page.click('[data-a="retryBoot"]');
+      await page.waitForFunction(() => /還是打不開/.test(document.getElementById('hoptoast').textContent), null, { timeout: 15000 }).catch(() => {});
+      ok(/還是打不開/.test(await page.evaluate(() => document.getElementById('hoptoast').textContent)), '沒有 WebGL：按「重試」真的再開一次，打不開照實說');
       return L;
     }
     const up = await booted(page).then(() => true, () => false);
@@ -85,9 +92,9 @@ async function phone() {
     await sleep(600);
     ok(await page.title() === '兔兔跳跳', '頁面標題是「兔兔跳跳」');
     const home = await page.evaluate(() => ({ screen: document.getElementById('hop').getAttribute('data-screen'), modes: window.__hop.D.MODES.map((m) => m.id),
-      have: window.__hop.D.MODES.map((m) => !!document.querySelector('[data-a="mode"][data-m="' + m.id + '"]')), dock: ['shop', 'board', 'ach', 'code'].map((a) => !!document.querySelector('[data-a="' + a + '"]')) }));
+      have: window.__hop.D.MODES.map((m) => !!document.querySelector('[data-a="mode"][data-m="' + m.id + '"]')), dock: ['rules', 'shop', 'board', 'ach', 'code'].map((a) => !!document.querySelector('.hop-dock [data-a="' + a + '"]')) }));
     ok(home.screen === 'home' && home.modes.length === 9 && home.have.every(Boolean), '主畫面：九種玩法都有按鈕（經典是最大的「開始」）', home);
-    ok(home.dock.every(Boolean), '主畫面下方：收藏、排行、成就、挑戰碼', home.dock);
+    ok(home.dock.every(Boolean), '主畫面下方：玩法、收藏、排行、成就、挑戰碼', home.dock);
     ok(!/跳一跳/.test(await page.evaluate(() => document.body.innerText)), '畫面上沒有「跳一跳」這個名字');
     await shot(page, 'phone-home');
 
@@ -325,8 +332,180 @@ async function shell() {
   return L;
 }
 
+
+// ───────── 四、版面保證（手機、iPad 直向、iPad 橫向） ─────────
+// 每個畫面都量：頁面不能橫向捲動、東西不能跑出畫面外、看得到的按鈕至少 44×44、字至少 12px。
+// 也順便驗：暫停 → 設定 → 關掉要回到暫停（不能直接開跑）、玩法面板、排行空的時候有「玩一局」、AI 寫的台詞有「AI 生成」標籤。
+const LAYOUT_CHECK = () => {
+  const out = { overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1, small: [], fonts: [], out: [] };
+  const vis = (el) => { const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false; if (el.closest('[hidden]') || el.closest('[inert]')) return false; const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && +cs.opacity > 0.05; };
+  const name = (el) => (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).join('.') : el.tagName.toLowerCase()) + (el.getAttribute('data-a') ? '[' + el.getAttribute('data-a') + ']' : '') + ' ' + (el.textContent || '').trim().slice(0, 12);
+  document.querySelectorAll('#hop button, #hop [role=tab], #hop select, #hop textarea, #hop input:not([type=checkbox]), #hop label.hop-tg, #hop summary').forEach((el) => {
+    if (!vis(el)) return; const r = el.getBoundingClientRect();
+    if (r.width < 43.5 || r.height < 43.5) out.small.push(name(el) + ' ' + Math.round(r.width) + '×' + Math.round(r.height));
+  });
+  const tw = document.createTreeWalker(document.getElementById('hop'), NodeFilter.SHOW_TEXT); let n;
+  while ((n = tw.nextNode())) {
+    if (!n.textContent.trim()) continue; const el = n.parentElement; if (!vis(el) || el.closest('.hop-pops')) continue;
+    const fs = parseFloat(getComputedStyle(el).fontSize); if (fs < 11.95) out.fonts.push(name(el) + ' ' + fs + 'px');
+  }
+  const W = innerWidth;
+  document.querySelectorAll('#hopui *, #hopsheet *, #hophud *').forEach((el) => {
+    if (!vis(el)) return; const r = el.getBoundingClientRect(); if (r.right <= W + 1 && r.left >= -1) return;
+    let p = el.parentElement, clipped = false;
+    while (p && p.id !== 'hop') { const o = getComputedStyle(p).overflowX; if (o !== 'visible') { clipped = true; break; } p = p.parentElement; }
+    if (!clipped) out.out.push(name(el) + ' ' + Math.round(r.left) + '…' + Math.round(r.right));
+  });
+  out.small = [...new Set(out.small)].slice(0, 8); out.fonts = [...new Set(out.fonts)].slice(0, 8); out.out = [...new Set(out.out)].slice(0, 6);
+  return out;
+};
+async function layout(vpName, viewport) {
+  console.log('\n四、版面保證（' + vpName + ' ' + viewport.width + '×' + viewport.height + '）');
+  const L = await open(viewport, '版面' + vpName);
+  const { page, base } = L;
+  const bad = [];
+  const look = async (name) => {
+    await sleep(380);
+    await shot(page, 'layout-' + vpName + '-' + name);
+    const r = await page.evaluate(LAYOUT_CHECK);
+    if (r.overflow || r.small.length || r.fonts.length || r.out.length) bad.push({ name, ...r });
+    return r;
+  };
+  const act = (a, args) => page.evaluate(([a, args]) => window.__hop.act(a, { getAttribute: (k) => (args || {})[k.replace('data-', '')] ?? null }), [a, args || {}]);
+  const closeSheet = async () => { await act('closeSheet'); await page.waitForFunction(() => document.getElementById('hopsheet').hidden, null, { timeout: 4000 }).catch(() => {}); };
+  try {
+    if (!GL) { console.log('  · 沒有 WebGL，略過'); return L; }
+    await page.goto(base + '/os/Hop.html');
+    if (!await booted(page).then(() => true, () => false)) { ok(false, '3D 畫面開起來'); return L; }
+    await sleep(500);
+    await look('home');
+    // 玩法：九種玩法、九種特殊平台都有說明
+    await page.click('.hop-dock [data-a="rules"]');
+    await page.waitForSelector('#hopsheet.on .hop-sheet.rules');
+    const rules = await page.evaluate(() => ({ modes: document.querySelectorAll('#hopsheet .hop-rlist.modes li').length, sp: document.querySelectorAll('#hopsheet .hop-rlist:not(.modes) li').length, demo: !!document.querySelector('#hopsheet .hop-demo') }));
+    ok(rules.modes === 9 && rules.sp === 9 && rules.demo, vpName + '：「玩法」面板有蓄力示意、九種玩法、九種特殊平台', rules);
+    await look('rules');
+    await page.evaluate(() => { const s = document.querySelector('#hopsheet .hop-sheet'); s.scrollTop = s.scrollHeight; }); await look('rules-bottom');
+    await closeSheet();
+    await page.click('.hop-top [data-a="settings"]'); await page.waitForSelector('#hopsheet.on'); await look('settings');
+    await page.evaluate(() => { const s = document.querySelector('#hopsheet .hop-sheet'); s.scrollTop = s.scrollHeight; }); await look('settings-bottom');
+    await closeSheet();
+    await page.click('[data-a="pal"]'); await page.waitForSelector('#hopsheet.on .hop-pals'); await look('pal'); await closeSheet();
+    await page.click('.hop-dock [data-a="code"]'); await page.waitForSelector('#hopsheet.on [data-k="code"]');
+    await page.fill('#hopsheet [data-k="code"]', 'HOP1-亂打的'); await look('code-bad'); await closeSheet();
+    await page.click('[data-m="level"]'); await page.waitForSelector('.hop-lvgrid'); await look('levels');
+    const lv = await page.evaluate(() => { const n = document.querySelector('.hop-lv.next'), p = document.querySelector('.hop-panel'); const a = n.getBoundingClientRect(), b = p.getBoundingClientRect(); return { legend: !!document.querySelector('.hop-legend'), chap: !!document.querySelector('.hop-chap'), seen: a.top >= b.top - 1 && a.bottom <= b.bottom + 1, lockBg: getComputedStyle(document.querySelector('.hop-lv.lock')).backgroundColor }; });
+    ok(lv.legend && lv.chap && lv.seen && lv.lockBg !== 'rgba(0, 0, 0, 0)', vpName + '：關卡圖有章節卡和圖例、下一關在看得到的地方、鎖住的格子有底色', lv);
+    await act('home'); await page.click('[data-m="coop"]'); await page.waitForSelector('.hop-lvgrid'); await look('coopmap');
+    await act('home'); await page.click('[data-m="race"]'); await page.waitForSelector('.hop-people');
+    const race = await page.evaluate(() => { const g = document.querySelector('.hop-people').getBoundingClientRect(), go = document.querySelector('.hop-go').getBoundingClientRect(), p = document.querySelector('.hop-panel').getBoundingClientRect(); return { gap: Math.round(p.bottom - go.bottom), grid: Math.round(g.height), guests: document.querySelectorAll('.hop-person .hop-tag').length }; });
+    ok(race.gap < 40 && race.grid > 150 && race.guests > 0, vpName + '：競速設定的開始鍵貼在面板下方、對手清單吃掉中間的高度、來賓有標籤', race);
+    await look('race-ai');
+    await page.click('[data-a="raceType"][data-t="local"]'); await look('race-local');
+    await page.click('[data-a="raceType"][data-t="code"]'); await look('race-code');
+    await page.click('[data-a="raceType"][data-t="ai"]');
+    await act('home'); await page.click('[data-m="party"]'); await page.waitForSelector('.hop-plist'); await look('party');
+    await page.click('[data-a="addLocal"]'); await page.click('[data-a="addLocal"]'); await look('party-more');
+    await act('home'); await page.click('[data-m="relay"]'); await page.waitForSelector('.hop-plist'); await look('relay');
+    await act('home'); await page.click('.hop-dock [data-a="shop"]'); await look('shop');
+    for (const t of ['trail', 'look', 'badge']) { await page.click('[data-a="shopTab"][data-t="' + t + '"]'); await look('shop-' + t); }
+    await page.click('[data-a="shopTab"][data-t="skin"]');
+    await act('home'); await page.click('.hop-dock [data-a="ach"]'); await look('ach');
+    // 排行是空的：要有一顆真的能開局的按鈕
+    await act('home'); await page.click('.hop-dock [data-a="board"]');
+    await page.evaluate(() => { const H = window.__hop; H.ST.board = {}; H.ST.ui.board = 'timed'; H.save(); H.show('board'); });
+    await look('board');
+    await page.click('[data-a="boardPlay"]');
+    const bp = await page.waitForFunction(() => { const M = window.__hop.G.match; return M && !M.attract && M.mode === 'timed'; }, null, { timeout: 8000 }).then(() => true, () => false);
+    ok(bp, vpName + '：排行是空的時候「玩一局限時」真的開一局限時');
+    await page.evaluate(() => window.__hop.act('quit')); await waitScreen(page, 'home');
+
+    // 遊戲中：暫停 → 設定 → 關掉，要回到暫停面板，遊戲不能自己開跑
+    await page.click('.hop-go[data-m="classic"]');
+    await ready(page);
+    await look('play');
+    await page.click('[data-a="pause"]'); await page.waitForSelector('#hopsheet.on [data-a="resume"]'); await look('pause');
+    await page.click('#hopsheet [data-a="settings"]'); await page.waitForSelector('#hopsheet.on .hop-sheet.settings .hop-back');
+    await look('pause-settings');
+    await page.click('#hopsheet .hop-x');
+    await page.waitForSelector('#hopsheet.on [data-a="resume"]', { timeout: 4000 }).catch(() => {});
+    const ps = await page.evaluate(() => ({ paused: !!window.__hop.G.match.paused, pauseSheet: !!document.querySelector('#hopsheet.on [data-a="resume"]') }));
+    ok(ps.paused && ps.pauseSheet, vpName + '：暫停 → 設定 → 關掉，回到暫停面板，遊戲還停著', ps);
+    await page.click('#hopsheet [data-a="rules"]'); await page.waitForSelector('#hopsheet.on .hop-sheet.rules .hop-back');
+    await page.click('#hopsheet .hop-back'); await page.waitForSelector('#hopsheet.on [data-a="resume"]');
+    ok(await page.evaluate(() => !!window.__hop.G.match.paused), vpName + '：暫停 → 玩法 →「返回」回到暫停面板');
+    await page.click('#hopsheet [data-a="resume"]');
+    await ready(page);
+    if (vpName === 'phone') {
+      // 模型寫的台詞：泡泡和結算卡都標「AI 生成」，分享圖也記得
+      await page.evaluate(() => { const P = window.__hop.PAL(); Object.assign(P, { conv: { id: 'c-test' }, cid: 'g4', sid: 's-test', ended: false, ch: { name: '銀弦', persona: 'cool' } }); });
+      const say = (id, text) => page.evaluate(([id, text]) => window.__hop.hostEvent({ type: 'message', message: { id, conversationId: 'c-test', sender: 'g4', kind: 'text', content: text, meta: { gameSid: 's-test' } } }), [id, text]);
+      await say('m1', '跳得真好！');
+      const bub = await page.evaluate(() => { const b = document.querySelector('.hop-bubble'); return { text: b.textContent, tag: !!b.querySelector('.hop-tag.ai') }; });
+      ok(bub.tag && /AI 生成/.test(bub.text) && /跳得真好/.test(bub.text), 'AI 寫的台詞在泡泡上標「AI 生成」', bub);
+    }
+    await jump(page, page, 'over');
+    await waitScreen(page, 'result');
+    await sleep(800);
+    await look('result');
+    if (vpName === 'phone') {
+      const pre = await page.evaluate(() => !!document.querySelector('[data-pal-line]'));
+      if (!pre) {
+        // 沒帶夥伴就沒有夥伴台詞：帶一位來賓再玩一局
+        await page.evaluate(() => { const H = window.__hop; H.ST.comp = { id: 'g0', kind: 'guest', name: '銀弦', persona: 'cool' }; H.save(); });
+        await page.click('[data-a="again"]');
+        // 夥伴技能偶爾會救一次，掉到結算為止（最多四次）
+        for (let k = 0; k < 4 && (await screen(page)) !== 'result'; k++) {
+          await ready(page, 20000).catch(() => {});
+          if ((await screen(page)) === 'result') break;
+          await jump(page, page, 'over').catch(() => {});
+          await waitScreen(page, 'result', 8000).catch(() => {});
+        }
+        await waitScreen(page, 'result', 8000); await sleep(500);
+      }
+      const builtIn = await page.evaluate(() => { const l = document.querySelector('[data-pal-line]'), t = document.querySelector('[data-ai-tag]'); return { line: !!l, ai: l && l.getAttribute('data-ai'), tagHidden: !t || t.hidden }; });
+      ok(builtIn.line && !builtIn.ai && builtIn.tagHidden, '結算卡：內建台詞不掛 AI 標籤', builtIn);
+      await page.evaluate(() => { const P = window.__hop.PAL(); Object.assign(P, { conv: { id: 'c-test' }, cid: 'g4', sid: 's-test', ended: false, ch: { name: '銀弦', persona: 'cool' } }); });
+      await page.evaluate(() => window.__hop.hostEvent({ type: 'message', message: { id: 'm2', conversationId: 'c-test', sender: 'g4', kind: 'text', content: '下次一起拿第一！', meta: { gameSid: 's-test' } } }));
+      const res = await page.evaluate(() => { const l = document.querySelector('[data-pal-line]'), t = document.querySelector('[data-ai-tag]'); return { text: l.textContent, ai: l.getAttribute('data-ai'), tag: !!t && !t.hidden && t.textContent, flag: window.__hop.play.endLineAI }; });
+      ok(res.ai === '1' && res.tag === 'AI 生成' && res.flag === true && /第一/.test(res.text), '結算卡：模型寫的台詞換上去並標「AI 生成」（分享圖也會標）', res);
+      await page.evaluate(() => { const H = window.__hop; H.ST.comp = null; H.save(); });
+    }
+    await page.click('[data-a="shareMenu"]'); await page.waitForSelector('#hopsheet.on .hop-row-pal'); await look('share'); await closeSheet();
+    if (await page.$('[data-a="codeOut"]')) { await page.click('[data-a="codeOut"]'); await page.waitForSelector('#hopsheet.on .hop-code'); await look('code-out'); await closeSheet(); }
+    await act('home'); await waitScreen(page, 'home');
+    // 休閒：開著「顯示落點」時有蓄力條
+    await page.evaluate(() => window.__hop.launch('casual')); await ready(page);
+    const vp = page.viewportSize(); await page.mouse.move(vp.width / 2, vp.height * 0.72); await page.mouse.down(); await sleep(450);
+    const meter = await page.evaluate(() => { const m = document.querySelector('.hop-meter'); return m && { on: m.classList.contains('on'), k: +getComputedStyle(m).getPropertyValue('--k') }; });
+    await look('casual-charge');
+    await page.mouse.up();
+    ok(meter && meter.on && meter.k > 0.05, vpName + '：休閒模式蓄力時有蓄力條', meter);
+    await page.evaluate(() => window.__hop.act('quit')); await waitScreen(page, 'home');
+    // 同一支手機競速：開局標出「按住這半邊」、名牌有 1P／2P
+    await page.evaluate(() => { const H = window.__hop; H.ST.ui.race = Object.assign({}, H.ST.ui.race, { type: 'local' }); H.save(); H.launch('race'); });
+    await sleep(700);
+    const zones = await page.evaluate(() => ({ zones: document.querySelectorAll('.hop-zones .z').length, p1: !!document.querySelector('.hop-lane.bot .p1'), p2: !!document.querySelector('.hop-lane.top .p2') }));
+    ok(zones.zones === 2 && zones.p1 && zones.p2, vpName + '：同一支手機競速標出上下兩半各是誰、名牌有 1P／2P', zones);
+    await look('race-local-play');
+    await page.evaluate(() => window.__hop.act('quit')); await waitScreen(page, 'home');
+    // 派對：輪到誰的卡片在上方三分之一，有順序列
+    await page.evaluate(() => { const H = window.__hop; H.ST.ui.party = []; H.save(); H.launch('party'); });
+    await page.waitForSelector('.hop-banner');
+    const ban = await page.evaluate(() => { const b = document.querySelector('.hop-banner').getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), h: innerHeight, order: document.querySelectorAll('.hop-banner .hop-order > span').length }; });
+    ok(ban.bottom < ban.h * 0.55 && ban.order >= 4, vpName + '：派對「輪到你」卡片在上方、看得到接下來的順序', ban);
+    await look('party-turn');
+    await page.evaluate(() => window.__hop.act('quit')); await waitScreen(page, 'home');
+    await page.evaluate(() => { const H = window.__hop; H.ST.ui.relay = []; H.save(); H.launch('relay'); });
+    await page.waitForSelector('.hop-banner'); await look('relay-turn');
+    await page.evaluate(() => window.__hop.act('quit')); await waitScreen(page, 'home');
+    ok(bad.length === 0, vpName + '：每個畫面都沒有橫向捲動、沒有跑出畫面、按鈕至少 44×44、字至少 12px', bad.slice(0, 4));
+  } catch (e) { ok(false, vpName + ' 版面流程跑完', String(e && e.message || e).split('\n')[0]); }
+  return L;
+}
+
 const all = [];
-for (const run of [phone, tablet, shell]) {
+for (const run of [phone, tablet, shell, () => layout('phone', { width: 390, height: 844 }), () => layout('ipadP', { width: 820, height: 1180 }), () => layout('ipadL', { width: 1180, height: 820 })]) {
   const L = await run();
   all.push(...L.errs);
   await L.browser.close(); L.srv.close();
