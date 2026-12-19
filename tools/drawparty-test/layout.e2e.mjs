@@ -137,5 +137,30 @@ for (const [vn, vp] of Object.entries(VPS)) {
   await ctx.close();
 }
 
+// 依樣畫葫蘆：暫停時「記住它」的倒數也要停住（DP-R2）
+{
+  const { ctx, page, errors } = await open(VPS['手機 390×844'], { 'warmth.drawparty.room.chain': JSON.stringify({ cfg: { mode: 'copy', peek: 20 }, want: 3 }) });
+  await page.click('.dp-quick[data-m=copy]'); await page.waitForSelector('.dp-lroom');
+  await page.click('.dp-startbar [data-a=start]'); await page.waitForSelector('.dp-head [data-a=pause]', { timeout: 15000 });
+  // 第一頁畫一筆交出去
+  const cv = page.locator('.dp-task canvas').last(); const bx = await cv.boundingBox();
+  await page.mouse.move(bx.x + bx.width * 0.3, bx.y + bx.height * 0.3); await page.mouse.down();
+  await page.mouse.move(bx.x + bx.width * 0.6, bx.y + bx.height * 0.6, { steps: 8 }); await page.mouse.up();
+  await page.click('.dp-task [data-a=submit]');
+  await page.waitForSelector('[data-k=peekn]', { timeout: 30000 });
+  await page.waitForTimeout(1200);
+  await layoutOK(page, '手機 依樣畫葫蘆記憶');
+  // 「記住它」蓋住了上方的暫停鍵，卡片上要有自己的暫停
+  await page.click('.dp-peek [data-a=pause]', { timeout: 3000 }); await page.waitForSelector('.dp-pause');
+  const n1 = await page.locator('[data-k=peekn]').innerText(); await page.waitForTimeout(2600);
+  const n2 = await page.locator('[data-k=peekn]').innerText();
+  check(n1 === n2, '依樣畫葫蘆：暫停時記憶倒數停住（' + n1 + '）');
+  await page.click('.dp-pause [data-a=resume]'); await page.waitForTimeout(2300);
+  const n3 = await page.locator('[data-k=peekn]').innerText();
+  check(Number(n3) < Number(n2) && Number(n2) - Number(n3) <= 3, '依樣畫葫蘆：繼續之後記憶倒數接著走（' + n2 + '→' + n3 + '）');
+  check(!errors.length, '依樣畫葫蘆暫停：沒有頁面錯誤' + (errors.length ? '（' + errors.join('；') + '）' : ''));
+  await ctx.close();
+}
+
 await browser.close();
 console.log(`\n✓ ${passed} 項通過`);

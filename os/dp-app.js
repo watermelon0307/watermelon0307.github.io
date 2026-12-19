@@ -337,7 +337,7 @@
     var m = E.mode(modeId) || E.MODES.classic, steps = howSteps(m);
     var s = sheet('<div class="dp-howhead">' + art(m.id, 'md') + '<div><small>' + esc(m.en || '') + ' ・ ' + m.min + '–' + m.max + ' 人</small><b>' + esc(m.zh) + '</b><span>' + esc(m.desc) + '</span></div></div>' +
       '<ol class="dp-how">' + steps.map(function (x, i) { return '<li><span class="dp-hown">' + (i + 1) + '</span>' + art(x[0], 'sm') + '<div><b>' + esc(x[1]) + '</b><p>' + esc(x[2]) + '</p></div></li>'; }).join('') + '</ol>' +
-      '<p class="dp-note">AI 角色畫的、寫的、說的都會標「AI」；沒接上 AI 時角色用內建畫技，會再標「示範」。每一回合有時間限制，時間到會自動交出草稿。</p>' +
+      '<p class="dp-note">AI 角色畫的、寫的、說的都會標「AI」。沒接上 AI 時角色改用內建畫技和形狀辨識，大廳的 AI 狀態會寫明；這時角色說的話和留言會再標「示範」。每一回合有時間限制，時間到會自動交出草稿。</p>' +
       '<div class="dp-row end"><button type="button" class="dp-btn pri" data-a="sheetx">知道了</button></div>', { title: '怎麼玩' });
     tipDone('howto');
     return s;
@@ -618,7 +618,7 @@
           '<div class="dp-field"><span>AI 交卷速度<small>角色畫完、寫完的快慢（你交了以後角色會加快）</small></span><div class="dp-seg" data-a="pace">' + [['slow', '慢慢來'], ['normal', '一般'], ['fast', '很快']].map(function (x) { return '<button type="button" data-v="' + x[0] + '"' + (SET.aiPace === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div>' +
           '<div class="dp-field"><span>預設畫紙</span><div class="dp-seg" data-a="paper">' + Object.keys(C.PAPER).map(function (k) { return '<button type="button" data-v="' + k + '"' + (SET.paper === k ? ' class="on"' : '') + '>' + { cream: '奶油', lilac: '薰衣草', mint: '薄荷', night: '夜色', white: '白紙' }[k] + '</button>'; }).join('') + '</div></div>' +
         '</section>' +
-        '<section class="dp-card"><div class="dp-card-h"><b>AI 角色</b></div><div class="dp-aiwrap">' + aiChip() + '</div><p class="dp-note">角色只看得到輪到它的那一頁和公開的提示，看不到答案和別人的畫冊。沒接 AI 時用內建畫技和形狀辨識，畫面會標示「示範」。</p></section>' +
+        '<section class="dp-card"><div class="dp-card-h"><b>AI 角色</b></div><div class="dp-aiwrap">' + aiChip() + '</div><p class="dp-note">角色只看得到輪到它的那一頁和公開的提示，看不到答案和別人的畫冊。沒接 AI 時用內建畫技和形狀辨識（上面的 AI 狀態會寫明），角色說的話和留言會標示「示範」。</p></section>' +
         '<section class="dp-card"><div class="dp-card-h"><b>隱私與資料</b></div><p class="dp-note">畫冊、畫作、紀錄都只存在這台裝置（每個身分各一份）。和朋友聯機時，畫作只傳給同一個房間的人，房間結束後伺服器上的畫作會在 7 天內刪除。</p>' +
           '<div class="dp-row"><button type="button" class="dp-btn bad ghost" data-a="clearworks">清除作品集</button><button type="button" class="dp-btn bad ghost" data-a="clearstats">清除紀錄</button></div></section>' +
         '</div>';

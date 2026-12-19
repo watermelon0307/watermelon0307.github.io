@@ -202,7 +202,7 @@
           '<div class="dp-board play" data-k="board"></div>' +
           (k === 'panel' ? '<input class="dp-in" data-k="text" maxlength="' + E.LIMITS.caption + '" placeholder="這一格的對白（可以不寫）">' : '') +
           '<div class="dp-row dp-submitrow"><span class="dp-count">' + esc(info.s) + '</span><button type="button" class="dp-btn pri" data-a="submit">' + ic('check') + '完成</button></div>' +
-          (k === 'copy' && t.prev && t.prev.draw ? '<div class="dp-peek" data-k="peek"><div class="dp-peekcard"><small>記住它！</small><div class="dp-prevdraw" data-k="peekdraw"></div><b data-k="peekn">' + (t.rules.peek || 8) + '</b><button type="button" class="dp-btn sm" data-a="peekdone">記住了</button></div></div>' : '');
+          (k === 'copy' && t.prev && t.prev.draw ? '<div class="dp-peek" data-k="peek"><div class="dp-peekcard"><small>記住它！</small><div class="dp-prevdraw" data-k="peekdraw"></div><b data-k="peekn">' + (t.rules.peek || 8) + '</b><div class="dp-row center">' + (drv.pause && !drv.online ? '<button type="button" class="dp-btn sm ghost" data-a="pause">' + ic('pause') + '暫停</button>' : '') + '<button type="button" class="dp-btn sm" data-a="peekdone">記住了</button></div></div></div>' : '');
       }
       html += '</div>';
       scr.innerHTML = html; DP.hydrate(scr);
@@ -257,7 +257,12 @@
       var box = $('[data-k=peek]', scr), n = t.rules.peek || 8, nEl = $('[data-k=peekn]', scr);
       showDraw($('[data-k=peekdraw]', scr), t.prev.draw, false);
       if (pad) pad.lock(true);
+      // 暫停（按了暫停或切到背景）時記憶倒數也停住；繼續後重新給滿這一秒
+      var held = false;
       function stepPeek() {
+        if (done) return;
+        if (drv.view().paused) { held = true; peekT = setTimeout(stepPeek, 250); return; }
+        if (held) { held = false; peekT = setTimeout(stepPeek, 1000); return; }
         n--; if (nEl) nEl.textContent = Math.max(0, n);
         if (n <= 0) { endPeek(); return; }
         peekT = setTimeout(stepPeek, 1000);
