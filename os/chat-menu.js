@@ -795,6 +795,18 @@
       if (!OF || !OF.base || !OF.quota || !OF.signedIn) return Promise.resolve(null);
       return OF.quota().then(function (q) { if (q && q.tier) proTier = q; return proTier; }, function (e) { console.warn('[聊天設定] 查不到會員等級，主動訊息先不擋', e && e.message); return null; });
     }
+    // 回覆風格和「聊天長度」（餘溫官方模型照它算字數、扣額度）差太多：閒聊／面對面卻選了劇情、長篇模式，
+    // TA 會被要求寫上千字卻擠進聊天泡泡，要等很久才出現。說清楚，給一顆改成「長篇」的按鈕（按了還是要按儲存）。
+    function lenClash(mode) {
+      var L = null; try { L = window.top.YWLen; } catch (e) { L = null; }
+      if (!L || !L.get || !L.by || (mode !== 'chat' && mode !== 'face')) return '';
+      var l = L.by(L.get());
+      if (!l || !(l.min > 1000)) return '';
+      var cur = (MODES.filter(function (x) { return x[0] === mode; })[0] || MODES[0]);
+      return '<p class="xm-nlnote" data-lenclash>用餘溫官方模型時，「聊天長度」選的是' + esc(l.name) + '（' + l.min.toLocaleString('en-US') + '–' + l.max.toLocaleString('en-US') + ' 字），' +
+        '但回覆風格是「' + cur[1] + '」（' + cur[2].split('，')[0] + '）：TA 要寫完一大段才會冒出來，也比較耗額度。想看長文，回覆風格建議改成「長篇」；想短短聊，到「聊天長度」改回日常。</p>' +
+        '<div class="xm-chips"><button type="button" class="xm-chip" data-xm="set" data-k="mode" data-v="long">回覆風格改成長篇</button></div>';
+    }
     function proLocked() { return !!(proTier && proTier.tier === 'free'); }
     function proItems() { return PRO.map(function (x) { return x[0] === 'more' && proLocked() ? [x[0], x[1] + '（會員）'] : x; }); }
     function proLevel(d) { d = d || {}; if (d.proactiveOff) return 'off'; var c = +d.proactiveDailyCap || 0; return c && c <= 2 ? 'low' : c >= 6 ? 'more' : 'normal'; }
@@ -861,7 +873,7 @@
         var paint = function () {
           return '<div class="xm-peek"><b>聊天設定</b><p>' + esc(ch.name) + ' 跟你聊天時的方式。只影響這段聊天。</p></div>' +
             '<label class="xm-fld" data-nickname>這位角色怎麼稱呼你（留空沿用個人資料）</label>' +
-            '<div class="xm-sec">回覆風格</div>' + chips('mode', MODES, draft.mode) +
+            '<div class="xm-sec">回覆風格</div>' + chips('mode', MODES, draft.mode) + lenClash(draft.mode) +
             // 文風（write-style.js）：寫成文章的回覆風格（面對面、小說、長篇）才會套用
             (window.YWWriteStyle ? '<div class="xm-sec">文風<em>' + esc(styleLine(who, draft.mode)) + '</em></div><div class="xm-row"><button type="button" class="xm-btn" data-xm="style">文風設定…</button></div>' : '') +
             '<div class="xm-sec">TA 用哪個模型</div>' +

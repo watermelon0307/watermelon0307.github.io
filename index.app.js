@@ -40135,6 +40135,29 @@ function ywVfxCut(s, set) {
   const o = F.nl(s);
   return o.s !== s && set(o.s), o.i;
 }
+// 閒聊時模型寫成一大段沒換行（例如聊天長度選了劇情／長篇）：寫到句子結束就先出一個氣泡，不用等整段寫完
+// （以前要等上千字寫完才冒出來，看起來像 TA 不回）。〔唱〕、[[…]] 記號和括號裡面不切；引號太長才在引號裡的句尾切。
+function ywSoftCut(s) {
+  if (s.length < 140 || s.indexOf("\n") >= 0 || /[〔\[［]\s*(?:[\/／]\s*)?(?:唱|♪)/.test(s)) return -1;
+  const OPEN = "「『（(【〔", CLOSE = "」』）)】〕", END = "。！？!?…～~";
+  let depth = 0, mark = 0, best = -1, loose = -1;
+  for (let i = 0; i < s.length && i < 320; i++) {
+    const ch = s[i];
+    if (ch === "[" && s[i + 1] === "[") mark++;
+    else if (ch === "]" && s[i + 1] === "]" && mark > 0) mark--;
+    if (OPEN.includes(ch)) depth++;
+    else if (CLOSE.includes(ch) && depth > 0) depth--;
+    if (i < 40 || mark > 0 || !END.includes(ch)) continue;
+    // 句尾後面可能跟著收尾的引號、括號：一起留在這一則
+    let j = i + 1, d2 = depth;
+    while (j < s.length && (END.includes(s[j]) || CLOSE.includes(s[j]))) CLOSE.includes(s[j]) && d2 > 0 && d2--, j++;
+    if (j >= s.length) continue;   // 後面還沒有字：可能還在寫同一串標點
+    if (d2 === 0) best = j;
+    else loose = j;
+  }
+  if (best > 0) return best;
+  return s.length >= 320 && loose > 0 ? loose : -1;
+}
 // Ul 用：寫成文章的回覆風格才接上文風模組；閒聊、危機關懷照原本的寫法
 function ywStyleWrap(e, ch, conv, mode, cfg, user, crisis, sys) {
   sys = ywVfxSys(ch, conv, mode, crisis, sys);
@@ -40425,6 +40448,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
         IA += vA;
         let Ae;
         for (; !ywHold && (Ae = ywVfxCut(IA, (ywX) => IA = ywX)) >= 0; ) mA.push(IA.slice(0, Ae)), IA = IA.slice(Ae + 1);
+        for (; !ywHold && (Ae = ywSoftCut(IA)) > 0; ) mA.push(IA.slice(0, Ae)), IA = IA.slice(Ae);
       };
       // 手動「繼續生成」：接在被切斷的那一則後面，開頭重複的字去掉
       const ywJoinFeed = A.ywJoin ? ywContFeed(A.ywJoin.content, true, ywOnTxt) : null;
