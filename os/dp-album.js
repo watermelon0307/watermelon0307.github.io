@@ -16,7 +16,8 @@
   'use strict';
   var DP = window.DP; if (!DP) return;
   var E = DP.E, C = DP.C, AI = DP.AI, esc = DP.esc, $ = DP.$, $$ = DP.$$, ic = DP.ic;
-  var EMOJI = ['😂', '😍', '👏', '😳', '🤯', '❤️'];
+  // 和 DPAI.EMOJI、伺服器的白名單同一份：角色按的表情一定在這裡面
+  var EMOJI = (AI && AI.EMOJI) || ['😂', '😍', '👏', '😳', '🤯', '❤️'];
   var FONT = '"PingFang TC","Noto Sans TC","Hiragino Sans","Microsoft JhengHei","Heiti TC",sans-serif';
   var INK = '#4A3F35', PAPER = '#F7F1E6', SPEED = { slow: { k: 1, hold: 3400 }, mid: { k: 1.7, hold: 2300 }, fast: { k: 3, hold: 1400 } };
 
@@ -98,7 +99,7 @@
     var s = A.seats[p.seat] || { name: '?' };
     faceDot(x, s, X + 16, Y + 18, 15);
     x.fillStyle = INK; x.textBaseline = 'middle'; x.textAlign = 'left';
-    x.font = '700 19px ' + FONT; var nm = s.name || '?'; x.fillText(nm, X + 40, Y + 19);
+    x.font = '700 19px ' + FONT; var nm = (s.name || '?') + (s.ai ? '・AI 角色' : ''); x.fillText(nm, X + 40, Y + 19);
     var nw = x.measureText(nm).width; x.font = '400 17px ' + FONT; x.fillStyle = 'rgba(74,63,53,.62)'; x.fillText(verb(p) + (p.auto ? '（時間到）' : ''), X + 48 + nw, Y + 19);
     var y = Y + 44;
     if (isDraw(p)) {
@@ -140,9 +141,13 @@
       y += rh + gap;
     });
     x.textAlign = 'center'; x.font = '500 16px ' + FONT; x.fillStyle = 'rgba(74,63,53,.5)';
-    x.fillText('傳話遊戲 ・ 餘溫 WARMTH ・ ' + DP.fmtDate(A.t), W / 2, H - footH / 2);
+    var hasAI = aiIn(A, P);
+    x.fillText('傳話遊戲 ・ 餘溫 WARMTH ・ ' + DP.fmtDate(A.t), W / 2, H - footH / 2 - (hasAI ? 10 : 0));
+    if (hasAI) { x.font = '600 15px ' + FONT; x.fillStyle = 'rgba(74,63,53,.62)'; x.fillText('含 AI 角色的作品', W / 2, H - footH / 2 + 14); }
     return c;
   }
+  /** 這些頁面裡有沒有 AI 角色畫的、寫的 */
+  function aiIn(A, pages) { return (pages || []).some(function (p) { return p && A.seats[p.seat] && A.seats[p.seat].ai; }); }
   /** 一頁一張的卡片（GIF、ANGEL.NET 用；大小一樣） */
   function cardOf(A, b, p, W) {
     W = W || 640;
@@ -152,7 +157,7 @@
     var inner = 600, probe = pageH(x, pg, inner), y0 = Math.max(10, ((H / k - 34) - probe) / 2);
     drawPage(x, A, pg, 20, y0, inner);
     x.fillStyle = 'rgba(74,63,53,.5)'; x.font = '500 14px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText(DP.clip(book.title || '', 20) + ' ・ ' + (p + 1) + ' / ' + book.pages.length, 320, H / k - 16);
+    x.fillText(DP.clip(book.title || '', 20) + ' ・ ' + (p + 1) + ' / ' + book.pages.length + (aiIn(A, [pg]) ? ' ・ 含 AI 角色的作品' : ''), 320, H / k - 16);
     x.restore();
     return c;
   }
@@ -254,7 +259,7 @@
     }
     function cmtsHTML(k) {
       var cs = (A.fx.comments[k] || []).filter(function (c) { return !muted(c.seat); });
-      return cs.map(function (c) { return '<p class="dp-cmt">' + DP.face(seatOf(c.seat), 22) + '<b>' + esc(name(c.seat)) + '</b><span>' + esc(c.text) + '</span>' + (c.demo ? '<small class="dp-demo">示範</small>' : '') + '</p>'; }).join('') +
+      return cs.map(function (c) { return '<p class="dp-cmt">' + DP.face(seatOf(c.seat), 22) + '<b>' + esc(name(c.seat)) + '</b>' + (seatOf(c.seat).ai ? '<em class="dp-tag ai">AI</em>' : '') + '<span>' + esc(c.text) + '</span>' + (c.demo ? '<small class="dp-demo">示範</small>' : '') + '</p>'; }).join('') +
         '<form class="dp-cform" data-k="cform"><input class="dp-in" maxlength="80" placeholder="留言…" data-k="ctext" enterkeyhint="send"><button type="submit" class="dp-ib sm" aria-label="送出留言">' + ic('send') + '</button></form>';
     }
     function pageHTML(b, pg) {
@@ -262,7 +267,7 @@
       var bodyH = isDraw(P)
         ? '<div class="dp-pgart" data-k="art"><img alt="' + esc(name(P.seat)) + ' 的畫" src="' + imgOf(b, pg) + '"></div><button type="button" class="dp-ib sm dp-replay" data-a="replay" aria-label="重播筆畫">' + ic('play') + '</button>' + (P.kind === 'panel' && P.text ? '<p class="dp-cap">' + esc(P.text) + '</p>' : '')
         : '<p class="dp-pgtext">' + esc(P.text || '') + '</p>';
-      return '<li class="dp-pg k-' + P.kind + '" data-k="' + k + '"><div class="dp-pgh">' + DP.face(s, 30) + '<b>' + esc(s.name || '?') + '</b><span>' + esc(verb(P)) + '</span>' + (P.auto ? '<em class="dp-tag">時間到</em>' : '') + '</div>' +
+      return '<li class="dp-pg k-' + P.kind + '" data-k="' + k + '"><div class="dp-pgh">' + DP.face(s, 30) + '<b>' + esc(s.name || '?') + '</b>' + (s.ai ? '<em class="dp-tag ai" title="AI 角色畫的、寫的">AI</em>' : '') + '<span>' + esc(verb(P)) + '</span>' + (P.auto ? '<em class="dp-tag">時間到</em>' : '') + '</div>' +
         '<div class="dp-pgbody">' + bodyH + '</div>' +
         '<div class="dp-pgfx"><div class="dp-rxs" data-k="rxs">' + reactsHTML(k) + '</div><button type="button" class="dp-cbtn" data-a="cmt">' + ic('chat') + '<b>' + (nc || '') + '</b></button></div>' +
         '<div class="dp-cmts" data-k="cmts"' + (openCmt === k ? '' : ' hidden') + '>' + (openCmt === k ? cmtsHTML(k) : '') + '</div></li>';
@@ -298,19 +303,21 @@
       var draws = [], tb = tally('best'), tf = tally('fun');
       A.books.forEach(function (bk, b) { bk.pages.forEach(function (pg, i) { if (isDraw(pg) && !C.isEmpty(pg.draw)) draws.push({ k: key(b, i), pg: pg, b: b, i: i }); }); });
       var maxB = Math.max.apply(null, [0].concat(Object.keys(tb).map(function (k) { return tb[k].length; }))), maxF = Math.max.apply(null, [0].concat(Object.keys(tf).map(function (k) { return tf[k].length; })));
+      // 最多票的只有一個才叫「大家最喜歡」；好幾個一樣多就標「並列」
+      var tieB = Object.keys(tb).filter(function (k) { return tb[k].length === maxB; }).length > 1, tieF = Object.keys(tf).filter(function (k) { return tf[k].length === maxF; }).length > 1;
       function voters(arr) { return (arr || []).slice(0, 6).map(function (s) { return DP.face(seatOf(s), 18); }).join(''); }
       var mineB = A.fx.votes.best[meSeat], mineF = A.fx.votes.fun[meSeat];
-      return '<section class="dp-votes" data-k="votes"><div class="dp-card-h"><b>投票</b><small>可以不投，也可以改票；不排名次，只看大家喜歡哪一個</small></div>' +
+      return '<section class="dp-votes" data-k="votes"><div class="dp-card-h"><b>投票</b><small>可以不投，也可以改票；不排名次，只看大家喜歡哪一個' + (A.seats.some(function (q) { return q.ai; }) ? '。AI 角色也會投票' : '') + '</small></div>' +
         (draws.length ? '<h4>最佳畫作</h4><div class="dp-vgrid">' + draws.slice(0, 48).map(function (d) {
-          var arr = tb[d.k] || [], top = arr.length && arr.length === maxB, pv = A.books[d.b].pages[d.i - 1];
+          var arr = tb[d.k] || [], top = arr.length && arr.length === maxB, pv = A.books[d.b].pages[d.i - 1], badge = top ? (tieB ? '<em class="tie">並列</em>' : '<em>大家最喜歡</em>') : '';
           var aim = pv && !isDraw(pv) && pv.text ? pv.text : (m.flow !== 'alt' && m.flow !== 'story' ? A.books[d.b].title || '' : '');
-          return '<button type="button" class="dp-vcard' + (String(mineB) === d.k ? ' on' : '') + (top ? ' top' : '') + '" data-a="vote" data-c="best" data-v="' + d.k + '"><img alt="" src="' + imgOf(d.b, d.i) + '"><span><b>' + esc(name(d.pg.seat)) + '</b>' + (aim ? ' 畫「' + esc(DP.clip(aim, 14)) + '」' : '') + '</span>' + (arr.length ? '<i class="dp-vn">' + voters(arr) + '<b>' + arr.length + '</b></i>' : '') + (top ? '<em>大家最喜歡</em>' : '') + '</button>';
+          return '<button type="button" class="dp-vcard' + (String(mineB) === d.k ? ' on' : '') + (top ? ' top' : '') + '" data-a="vote" data-c="best" data-v="' + d.k + '"><img alt="" src="' + imgOf(d.b, d.i) + '"><span><b>' + esc(name(d.pg.seat)) + '</b>' + (seatOf(d.pg.seat).ai ? ' <small class="dp-tag ai">AI</small>' : '') + (aim ? ' 畫「' + esc(DP.clip(aim, 14)) + '」' : '') + '</span>' + (arr.length ? '<i class="dp-vn">' + voters(arr) + '<b>' + arr.length + '</b></i>' : '') + badge + '</button>';
         }).join('') + '</div>' : '') +
         (A.books.length > 1 ? '<h4>' + (m.flow === 'alt' ? '最好笑的傳話' : '最喜歡的一本') + '</h4><div class="dp-vlist">' + A.books.map(function (bk, b) {
-          var arr = tf[String(b)] || [], top = arr.length && arr.length === maxF, last = bk.pages[bk.pages.length - 1];
+          var arr = tf[String(b)] || [], top = arr.length && arr.length === maxF, last = bk.pages[bk.pages.length - 1], badge = top ? (tieF ? '<em class="tie">並列</em>' : '<em>大家最喜歡</em>') : '', withAI = aiIn(A, bk.pages);
           return '<button type="button" class="dp-vrow' + (String(mineF) === String(b) ? ' on' : '') + (top ? ' top' : '') + '" data-a="vote" data-c="fun" data-v="' + b + '">' + DP.face(A.seats[bk.owner], 28) +
-            '<span><b>' + esc(DP.clip(bk.title || name(bk.owner) + ' 的畫冊', 16)) + '</b><small>' + (last && last.text != null && m.flow === 'alt' ? '→ ' + esc(DP.clip(last.text, 16)) : bk.pages.length + ' 頁') + '</small></span>' +
-            (arr.length ? '<i class="dp-vn">' + voters(arr) + '<b>' + arr.length + '</b></i>' : '') + (top ? '<em>大家最喜歡</em>' : '') + '</button>';
+            '<span><b>' + esc(DP.clip(bk.title || name(bk.owner) + ' 的畫冊', 16)) + (withAI ? ' <small class="dp-tag ai">有 AI</small>' : '') + '</b><small>' + (last && last.text != null && m.flow === 'alt' ? '→ ' + esc(DP.clip(last.text, 16)) : bk.pages.length + ' 頁') + '</small></span>' +
+            (arr.length ? '<i class="dp-vn">' + voters(arr) + '<b>' + arr.length + '</b></i>' : '') + badge + '</button>';
         }).join('') + '</div>' : '') + '</section>';
     }
     function aiVotes() {
@@ -344,8 +351,11 @@
 
     function paint() {
       stopFlip(); dropLive();
-      $('[data-k=tabs]', scr).innerHTML = tabsHTML();
+      var tabs = $('[data-k=tabs]', scr);
+      tabs.innerHTML = tabsHTML(); DP.hscroll(tabs);
+      var on = $('.dp-btab.on', tabs); if (on) setTimeout(function () { DP.intoView(on); }, 30);
       body.innerHTML = bookHTML(tab);
+      body.classList.toggle('has-votes', !!$('[data-k=votes]', body));
       $('[data-k=foot]', scr).innerHTML = footHTML();
       DP.hydrate(scr);
       if (anim && $('[data-k=flip]', body)) startFlip(tab);
@@ -467,7 +477,7 @@
       });
     }
     function bubble(li, seat, text) {
-      var d = document.createElement('div'); d.className = 'dp-abub'; d.innerHTML = DP.face(seat, 22) + '<span>' + esc(text) + '</span>';
+      var d = document.createElement('div'); d.className = 'dp-abub'; d.innerHTML = DP.face(seat, 22) + (seat && seat.ai ? '<em class="dp-tag ai">AI</em>' : '') + '<span>' + esc(text) + '</span>';
       li.appendChild(d); DP.hydrate(d); setTimeout(function () { d.classList.add('out'); setTimeout(function () { d.remove(); }, 400); }, 3800);
     }
     function aiReact(b, pg) {

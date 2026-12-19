@@ -978,6 +978,15 @@
       if (c.limit && c.limit.layers === false) a.push('不能開圖層');
       return '<ul class="dp-cfgsum">' + a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
     }
+    /** 還不能開始的原因（按鈕下面寫的、按了之後提示的，都是同一份） */
+    function blockers() {
+      var x = st(), r = room(), mm = m(), players = x.seats.filter(function (q) { return q.seat < 100; });
+      var wait = players.filter(function (q) { return !q.ai && !q.ready && q.seat !== r.host && q.online; }), out = [];
+      if (players.length < mm.min) out.push({ k: 'need', t: '還差 ' + (mm.min - players.length) + ' 人', toast: '還差 ' + (mm.min - players.length) + ' 人，可以請 AI 角色補位' });
+      if (wait.length) out.push({ k: 'wait', t: wait.length + ' 人還沒準備', toast: '還在等 ' + wait.map(function (q) { return q.name; }).join('、') + ' 按準備' });
+      if (mm.needAI && !players.some(function (q) { return q.ai; })) out.push({ k: 'ai', t: '要有 AI 角色', toast: 'AI 異想世界要有 AI 角色一起玩' });
+      return out;
+    }
     function chatHTML() {
       var list = s.chat.filter(function (c) { return c.kind === 'chat' || c.kind === 'sys' || c.kind === 'line'; }).slice(-40);
       return list.map(function (c) {
@@ -992,8 +1001,8 @@
       var mine = x.seats.filter(function (q) { return q.seat === x.me.seat; })[0] || {}, n = players.length, wait = players.filter(function (q) { return !q.ai && !q.ready && q.seat !== r.host && q.online; }).length;
       var away = players.filter(function (q) { return !q.ai && !q.online && q.seat !== r.host; }).length;
       var over = r.phase === 'reveal' || r.phase === 'done';
-      var h = DP.head('房間 ' + r.code, { kicker: (mm.fam === 'guess' ? '你畫我猜' : '畫畫傳話') + ' ・ 聯機', right: '<div class="dp-hbtns"><button type="button" class="dp-ib" data-a="share" aria-label="邀請朋友">' + ic('share') + '</button></div>' }) +
-        '<div class="dp-room">';
+      var h = DP.head('房間 ' + r.code, { kicker: (mm.fam === 'guess' ? '你畫我猜' : '畫畫傳話') + ' ・ 聯機', right: '<div class="dp-hbtns"><button type="button" class="dp-ib" data-a="howto" aria-label="怎麼玩">' + ic('info') + '</button><button type="button" class="dp-ib" data-a="share" aria-label="邀請朋友">' + ic('share') + '</button></div>' }) +
+        '<div class="dp-room dp-oroomb">';
       if (s.fails >= 2) h += '<p class="dp-warn">連線不太穩，正在重新連上…</p>';
       if (over) h += '<section class="dp-card dp-onl-over"><p class="dp-p">' + (r.phase === 'reveal' ? '這一局還在看畫冊。' : '這一局結算好了。') + (host ? '按「再來一局」大家就會回到房間。' : '房主按「再來一局」之後，大家會回到這裡。') + '</p><div class="dp-row">' +
         (host ? '<button type="button" class="dp-btn pri" data-a="again">' + ic('refresh') + '再來一局</button>' : '') + '<button type="button" class="dp-btn" data-a="unpark">' + ic(r.phase === 'reveal' ? 'book' : 'image') + (r.phase === 'reveal' ? '回去看畫冊' : '回去看結算') + '</button></div></section>';
@@ -1021,7 +1030,9 @@
       }
       if (!over) {
         h += '<div class="dp-startbar">';
-        if (host) h += '<button type="button" class="dp-btn pri big" data-a="start"' + (wait || n < mm.min ? ' aria-disabled="true"' : '') + '>' + ic('play') + (wait ? '等 ' + wait + ' 人準備' : '開始') + '</button>';
+        var bl = host ? blockers() : [];
+        if (host) h += '<button type="button" class="dp-btn pri big" data-a="start"' + (bl.length ? ' aria-disabled="true" aria-describedby="dpwhy"' : '') + '>' + ic('play') + (wait ? '等 ' + wait + ' 人準備' : '開始') + '</button>' +
+          (bl.length ? '<p class="dp-startwhy" id="dpwhy">還不能開始：' + esc(bl.map(function (q) { return q.t; }).join(' ・ ')) + '</p>' : '');
         else if (watch) h += '<button type="button" class="dp-btn big" data-a="towatch" data-v="0">' + ic('users') + '換到玩家座位</button>';
         else h += '<button type="button" class="dp-btn ' + (mine.ready ? '' : 'pri ') + 'big" data-a="ready">' + ic(mine.ready ? 'check' : 'play') + (mine.ready ? '準備好了（再按取消）' : '我準備好了') + '</button>';
         h += '</div>';
@@ -1141,9 +1152,8 @@
     }
     function start() {
       var x = st(), r = room(), mm = m(), players = x.seats.filter(function (q) { return q.seat < 100; });
-      var wait = players.filter(function (q) { return !q.ai && !q.ready && q.seat !== r.host && q.online; });
-      if (players.length < mm.min) { DP.toast('還差 ' + (mm.min - players.length) + ' 人，可以請 AI 角色補位'); return; }
-      if (wait.length) { DP.toast('還在等 ' + wait.map(function (q) { return q.name; }).join('、') + ' 按準備'); return; }
+      var bl = blockers();
+      if (bl.length) { DP.toast(bl.map(function (q) { return q.toast; }).join('；')); return; }
       DP.sfx('start'); DP.buzz(12);
       var send = Promise.resolve();
       if (cfgT) { clearTimeout(cfgT); cfgT = 0; var c = JSON.parse(JSON.stringify(cfgDraft || r.cfg)); delete c.words_n; if (mm.fam === 'guess' && c.custom) c.words = DP.customWords(); else delete c.words; send = rpc('set', { p_room: s.room, p_cfg: c }); }
@@ -1162,6 +1172,7 @@
       else if (a === 'mode') { if (s.isHost()) pickMode(); }
       else if (a === 'copy' || a === 'share') DP.room.copyText(inviteText()).then(function (ok) { DP.toast(ok ? '邀請複製好了，貼給朋友吧' : '房間碼是 ' + room().code); });
       else if (a === 'invite') invite();
+      else if (a === 'howto') DP.howto(room().mode);
       else if (a === 'pass') DP.prompt('房間密碼', { ph: '最多 24 個字', max: 24, ok: '設定' }).then(function (v) { if (v == null) return; rpc('set', { p_room: s.room, p_pass: v }).then(function () { DP.toast(v ? '設好密碼了' : '拿掉密碼了'); s.poke(0); }, function (er) { DP.toast(msgOf(er)); }); });
       else if (a === 'nopass') rpc('set', { p_room: s.room, p_pass: '' }).then(function () { DP.toast('拿掉密碼了'); s.poke(0); }, function (er) { DP.toast(msgOf(er)); });
       else if (a === 'cfgcode') codeSheet();

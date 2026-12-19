@@ -900,7 +900,7 @@
         var all = (opts.colors && opts.colors.length) ? opts.colors : SWATCH.slice(0, opts.maxColors || SWATCH.length), free = !(opts.colors && opts.colors.length) && !opts.maxColors, rgb = rgbOf(st.color);
         p.innerHTML = head('色盤') + '<div class="dpc-grid">' + all.map(function (c) { return '<button type="button" class="dpc-sw' + (c.toUpperCase() === st.color ? ' on' : '') + '" data-c="' + c + '" style="--c:' + c + '"></button>'; }).join('') + '</div>' +
           (free ? '<div class="dpc-sub">最近用過</div><div class="dpc-grid sm">' + recent.map(function (c) { return '<button type="button" class="dpc-sw" data-c="' + c + '" style="--c:' + c + '"></button>'; }).join('') + '</div>' +
-            '<div class="dpc-sub">收藏的顏色 <button type="button" class="dpc-mini" data-act="fav">' + svg('star') + '收藏目前的顏色</button></div><div class="dpc-grid sm">' + (favs.length ? favs.map(function (c) { return '<span class="dpc-fav"><button type="button" class="dpc-sw" data-c="' + c + '" style="--c:' + c + '"></button><button type="button" class="dpc-unfav" data-act="unfav" data-c2="' + c + '" aria-label="拿掉">×</button></span>'; }).join('') : '<small class="dpc-note">還沒有收藏</small>') + '</div>' +
+            '<div class="dpc-sub">收藏的顏色 <button type="button" class="dpc-mini" data-act="fav">' + svg('star') + '收藏目前的顏色</button></div><div class="dpc-grid sm dpc-favs">' + (favs.length ? favs.map(function (c) { return '<span class="dpc-fav"><button type="button" class="dpc-sw" data-c="' + c + '" style="--c:' + c + '"></button><button type="button" class="dpc-unfav" data-act="unfav" data-c2="' + c + '" aria-label="拿掉這個收藏的顏色">×</button></span>'; }).join('') : '<small class="dpc-note">還沒有收藏</small>') + '</div>' +
             '<div class="dpc-sub">自訂</div><div class="dpc-rgb">' + ['R', 'G', 'B'].map(function (k, i) { return '<label><span>' + k + '</span><input type="range" min="0" max="255" value="' + rgb[i] + '" data-rgb="' + i + '"><b>' + rgb[i] + '</b></label>'; }).join('') +
             '<label class="hex"><span>HEX</span><input type="text" maxlength="7" value="' + st.color + '" data-hex spellcheck="false" autocomplete="off"><i style="--c:' + st.color + '"></i></label></div>'
             : '<p class="dpc-note">' + (opts.colors && opts.colors.length ? '缺色挑戰：這一回合只能用這幾個顏色。' : '房主限制了顏色數量。') + '</p>');
@@ -971,9 +971,19 @@
     cv.addEventListener('wheel', wheel, { passive: false });
     cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     doc.addEventListener('keydown', key); doc.addEventListener('keyup', keyUp);
-    var ro = root.ResizeObserver ? new ResizeObserver(function () { if (fit()) redraw(); }) : null;
-    if (ro) ro.observe(stage); else root.addEventListener('resize', function () { if (fit()) redraw(); });
+    // 工具列、色塊列放不下要左右滑的時候：邊緣淡出（dpc-fl／dpc-fr），讓人知道後面還有
+    function edges() {
+      [ui.bar, ui.cols].forEach(function (el) {
+        if (!el) return;
+        var max = el.scrollWidth - el.clientWidth;
+        el.classList.toggle('dpc-fl', max > 2 && el.scrollLeft > 2);
+        el.classList.toggle('dpc-fr', max > 2 && el.scrollLeft < max - 2);
+      });
+    }
+    var ro = root.ResizeObserver ? new ResizeObserver(function () { if (fit()) redraw(); edges(); }) : null;
+    if (ro) ro.observe(stage); else root.addEventListener('resize', function () { if (fit()) redraw(); edges(); });
     buildUI();
+    if (ui.bar) { ui.cols = ui.side && ui.side.querySelector('.dpc-colors'); ui.bar.addEventListener('scroll', edges, { passive: true }); if (ui.cols) ui.cols.addEventListener('scroll', edges, { passive: true }); edges(); }
     fit(); redraw();
 
     var api = {

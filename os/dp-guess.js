@@ -172,16 +172,21 @@
       seats.forEach(function (s, i) { if (s.ai && Math.random() < 0.6) line(i, rk[0].seat === i ? 'win' : 'lose'); });
       emit({ type: 'phase' });
     }
+    // 暫停：畫面切到背景時自動停；玩家按的暫停（held）要按「繼續」才會走
+    var held = false;
+    function setPaused(on) {
+      if (on) { if (!pausedAt) pausedAt = Date.now(); return; }
+      if (!pausedAt) return;
+      var d = Date.now() - pausedAt; pausedAt = 0; lastT = Date.now();
+      if (g.deadline) g.deadline += d;
+      var t = t0();
+      if (t) { if (t.drawAt) t.drawAt += d; if (t.endAt) t.endAt += d; if (chooseAt) chooseAt += d; }
+      emit({ type: 'phase' });
+    }
     function onVis() {
       if (stopped) return;
-      if (document.hidden) { if (!pausedAt) pausedAt = Date.now(); }
-      else if (pausedAt) {
-        var d = Date.now() - pausedAt; pausedAt = 0; lastT = Date.now();
-        if (g.deadline) g.deadline += d;
-        var t = t0();
-        if (t) { if (t.drawAt) t.drawAt += d; if (t.endAt) t.endAt += d; if (chooseAt) chooseAt += d; }
-        emit({ type: 'phase' });
-      }
+      if (document.hidden) setPaused(true);
+      else if (!held) setPaused(false);
     }
     document.addEventListener('visibilitychange', onVis);
     var timer = setInterval(tick, 120);
@@ -196,7 +201,7 @@
         if (turn && mine && g.phase === 'choose') turn.choices = t.choices.map(function (c) { return { w: c.w, cat: c.cat, lv: c.lv }; });
         if (turn && t.word && knows(me)) turn.word = t.word;
         var chat = g.chat.filter(function (c) { return c.kind !== 'known' || knows(me); });
-        return { phase: g.phase, mode: g.mode, cfg: g.cfg, turn: turn, hint: t && t.word ? E.guess.hint(g, me, now) : null, deadline: g.deadline, scores: Object.assign({}, g.scores), T: g.T, paused: !!pausedAt,
+        return { phase: g.phase, mode: g.mode, cfg: g.cfg, turn: turn, hint: t && t.word ? E.guess.hint(g, me, now) : null, deadline: g.deadline, scores: Object.assign({}, g.scores), T: g.T, paused: !!pausedAt, held: held,
           chat: chat.slice(-80), lines: lines.slice(-20), ranking: g.phase === 'done' ? E.guess.ranking(g) : null };
       },
       choose: function (i) { var t = t0(); if (!t || g.phase !== 'choose' || t.drawers[0] !== me) return false; var ok = E.guess.choose(g, me, i, Date.now()); if (ok) startDraw(); return ok; },
@@ -206,6 +211,8 @@
         if (kind === 'undo') drawing.ops.pop(); else drawing.ops.push(copyOp(op));
       },
       drawing: function () { return drawing; },
+      /** 玩家按的暫停／繼續（只有本機的局有） */
+      pause: function (on) { if (stopped || g.phase === 'done') return false; held = !!on; if (held) { setPaused(true); emit({ type: 'phase' }); } else if (!document.hidden) setPaused(false); else emit({ type: 'phase' }); return true; },
       report: function (reason) {
         var t = t0(); if (!t || g.phase !== 'draw' || reportedTurns[t.n]) return false;
         reportedTurns[t.n] = 1; t.reported = reason || '畫面上寫了答案';
@@ -226,11 +233,12 @@
   DP.SCREENS.guess = function (p) {
     var drv = p.drv || guessLocal({ cfg: p.cfg, seats: p.seats });
     var scr = document.createElement('div'); scr.className = 'dp-scr dp-gplay'; DP.view().appendChild(scr);
-    var m = E.mode(drv.view().mode), pad = null, padMode = '', clock = 0, unsub = null, lastPhase = '', lastTurn = -1, lastTick = -1, lastHint = '', recorded = false, myGuesses = 0;
+    var m = E.mode(drv.view().mode), pad = null, padMode = '', clock = 0, chatOpen = false, okSeen = {}, unsub = null, lastPhase = '', lastTurn = -1, lastTick = -1, lastHint = '', recorded = false, myGuesses = 0;
     function name(i) { var s = drv.seats[i]; return s ? s.name : (drv.nameOf ? drv.nameOf(i) : ''); }
     function isDrawer(v) { return v.turn && v.turn.drawers.indexOf(drv.me) >= 0; }
     function layout() {
-      scr.innerHTML = '<header class="dp-head dp-ghead"><button type="button" class="dp-ib dp-back" data-a="back" aria-label="返回">' + ic('back') + '</button><div class="dp-ttl" data-k="ttl"></div><div class="dp-timer" data-k="timer">' + ic('clock') + '<b></b></div></header>' +
+      scr.innerHTML = '<header class="dp-head dp-ghead"><button type="button" class="dp-ib dp-back" data-a="back" aria-label="返回">' + ic('back') + '</button><div class="dp-ttl" data-k="ttl"></div><div class="dp-timer" data-k="timer" role="timer">' + ic('clock') + '<b></b></div>' +
+        (drv.pause && !drv.online ? '<button type="button" class="dp-ib" data-a="pause" aria-label="暫停">' + ic('pause') + '</button>' : '') + '</header>' +
         '<div class="dp-gmain"><div class="dp-gleft"><div class="dp-hintbar" data-k="hint"></div><div class="dp-gboard" data-k="stage"><div class="dp-board play" data-k="board"></div><div class="dp-gover" data-k="over" hidden></div></div></div>' +
         '<aside class="dp-gside"><div class="dp-scores" data-k="scores"></div><div class="dp-chat" data-k="chat" aria-live="polite"></div>' +
         '<form class="dp-guessform" data-k="form"><input class="dp-in" data-k="msg" maxlength="' + E.LIMITS.chat + '" autocomplete="off" enterkeyhint="send" placeholder="猜猜看…"><button type="submit" class="dp-btn pri" aria-label="送出">' + ic('send') + '</button></form>' +
@@ -249,14 +257,14 @@
       return order.map(function (i) {
         var s = drv.seats[i], dr = t && t.drawers.indexOf(i) >= 0, ok = t && t.guessed.some(function (x) { return x.seat === i; });
         var act = dr && t.drawers.length > 1 && t.active === i && v.phase === 'draw';
-        return '<div class="dp-sc' + (dr ? ' dr' : '') + (ok ? ' ok' : '') + (i === drv.me ? ' me' : '') + (act ? ' act' : '') + '">' + DP.face(s, 30) + '<span><b>' + esc(s.name) + '</b><small>' + (dr ? (act ? '正在畫' : '畫家') : ok ? '猜中了' : (s.ai ? (s.persona ? s.persona.zh : 'AI') : '')) + '</small></span><strong>' + (v.scores[i] || 0) + '</strong></div>';
+        return '<div class="dp-sc' + (dr ? ' dr' : '') + (ok ? ' ok' : '') + (i === drv.me ? ' me' : '') + (act ? ' act' : '') + (s.ai ? ' ai' : '') + '" data-i="' + i + '">' + DP.face(s, 30) + '<span><b>' + esc(s.name) + '</b><small>' + (dr ? (act ? '正在畫' : '畫家') : ok ? '猜中了' : (s.ai ? 'AI' + (s.persona ? ' ・ ' + esc(s.persona.zh) : '') : '')) + '</small></span><strong>' + (v.scores[i] || 0) + '</strong></div>';
       }).join('');
     }
     function chatHTML(v) {
       var items = v.chat.map(function (c) { return { at: c.at, c: c }; }).concat(v.lines.filter(function (l) { return !DP.SET.mute[(drv.seats[l.seat] && drv.seats[l.seat].person && drv.seats[l.seat].person.id) || '']; }).map(function (l) { return { at: l.at, l: l }; }));
       items.sort(function (a, b) { return a.at - b.at; });
       return items.slice(-60).map(function (x) {
-        if (x.l) return '<p class="dp-cl line"><b>' + esc(name(x.l.seat)) + '</b><span>' + esc(x.l.text) + '</span>' + (x.l.demo ? '<small class="dp-demo">示範</small>' : '') + '</p>';
+        if (x.l) return '<p class="dp-cl line"><b>' + esc(name(x.l.seat)) + '</b>' + (drv.seats[x.l.seat] && drv.seats[x.l.seat].ai ? '<em class="dp-tag ai">AI</em>' : '') + '<span>' + esc(x.l.text) + '</span>' + (x.l.demo ? '<small class="dp-demo">示範</small>' : '') + '</p>';
         var c = x.c;
         if (c.kind === 'correct') return '<p class="dp-cl ok">' + ic('check') + '<b>' + esc(name(c.seat)) + '</b> 猜中了！<em>+' + c.pts + '</em></p>';
         if (c.kind === 'known') return '<p class="dp-cl known"><b>' + esc(name(c.seat)) + '</b><span>' + esc(c.text) + '</span><small>只有知道答案的人看得到</small></p>';
@@ -267,7 +275,8 @@
     function paintInfo(v) {
       var ttl = $('[data-k=ttl]', scr); if (!ttl) return;
       var t = v.turn;
-      ttl.innerHTML = '<small>' + esc(m.zh) + (t ? ' ・ 第 ' + (t.n + 1) + ' / ' + v.T + ' 輪' : '') + '</small><h1>' + (v.phase === 'done' ? '結算' : t ? (isDrawer(v) ? '輪到你畫' : esc(t.drawers.map(name).join('、')) + ' 在畫') : '') + '</h1>';
+      ttl.innerHTML = v.phase === 'done' ? '<small>你畫我猜 ・ ' + v.T + ' 輪</small><h1>' + esc(m.zh) + '</h1>' : '<small>' + esc(m.zh) + (t ? ' ・ 第 ' + (t.n + 1) + ' / ' + v.T + ' 輪' : '') + '</small><h1>' + (t ? (isDrawer(v) ? '輪到你畫' : esc(t.drawers.map(name).join('、')) + ' 在畫') : '') + '</h1>';
+      var pb = $('[data-a=pause]', scr); if (pb) pb.hidden = v.phase === 'done';
       $('[data-k=hint]', scr).innerHTML = hintHTML(v);
       $('[data-k=scores]', scr).innerHTML = scoresHTML(v);
       DP.hydrate($('[data-k=scores]', scr));
@@ -278,7 +287,8 @@
       inp.placeholder = v.watch ? (v.phase === 'draw' ? '觀戰中：畫的時候不能猜，其他時候可以聊天' : '聊天') : v.phase === 'draw' ? (mine ? '畫家說話只有猜中的人看得到' : v.turn && v.turn.helper === drv.me ? '你替角色出題，這一輪不能猜' : knowsIt ? '猜中了！說的話只有知道答案的人看得到' : '猜猜看…') : '聊天';
       form.classList.toggle('drawer', !!mine);
       var tools = $('[data-k=tools]', scr);
-      tools.innerHTML = (v.phase === 'draw' && !mine && !v.watch && !(v.turn && v.turn.helper === drv.me) ? '<button type="button" class="dp-btn sm ghost" data-a="report">' + ic('flag') + '檢舉這張畫</button>' : '') +
+      tools.innerHTML = (v.phase === 'done' ? '<button type="button" class="dp-btn sm ghost dp-chattog" data-a="chattog" aria-expanded="' + chatOpen + '">' + ic('chat') + (chatOpen ? '收起聊天' : '打開聊天（' + v.chat.length + '）') + '</button>' : '') +
+        (v.phase === 'draw' && !mine && !v.watch && !(v.turn && v.turn.helper === drv.me) ? '<button type="button" class="dp-btn sm ghost" data-a="report">' + ic('flag') + '檢舉這張畫</button>' : '') +
         (v.net >= 2 ? '<p class="dp-warn sm">連線不太穩，正在重新連上…</p>' : '');
     }
     function overlay(v) {
@@ -344,7 +354,21 @@
       }
       scr.classList.toggle('is-drawer', !!(isDrawer(v) && v.phase === 'draw'));
       scr.classList.toggle('is-final', v.phase === 'done');
-      mountBoard(v); paintInfo(v); overlay(v); relayLock(v);
+      scr.classList.toggle('chat-open', chatOpen);
+      mountBoard(v); paintInfo(v); overlay(v); relayLock(v); syncPause(v);
+      // 剛猜中的人：分數牌跳一下
+      var tk = v.turn ? v.turn.n : -1;
+      (v.turn ? v.turn.guessed : []).forEach(function (x) { var k = tk + ':' + x.seat; if (okSeen[k]) return; okSeen[k] = 1; var el = $('.dp-sc[data-i="' + x.seat + '"]', scr); if (el && !DP.reduce) el.classList.add('pop'); });
+    }
+    function syncPause(v) {
+      var on = !!(v.held && v.phase !== 'done'), el = $('.dp-pause', scr);
+      if (on && !el) {
+        el = document.createElement('div'); el.className = 'dp-pause'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '暫停');
+        el.innerHTML = '<div class="dp-pausecard"><i class="dp-tape"></i>' + DP.art('guess', 'md') + '<h2>暫停中</h2><p>計時停住了，角色也會等你。</p>' +
+          '<div class="dp-row center"><button type="button" class="dp-btn pri big" data-a="resume">' + ic('play') + '繼續</button><button type="button" class="dp-btn ghost" data-a="back">離開這一局</button></div></div>';
+        scr.appendChild(el); DP.hydrate(el);
+        var rb = $('[data-a=resume]', el); if (rb) try { rb.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
+      } else if (!on && el) el.remove();
     }
     function finish(v) {
       if (recorded || drv.online && !drv.host && false) return; recorded = true;
@@ -357,7 +381,7 @@
       var turns = drv.turns ? drv.turns() : [];
       if (!turns.length) { DP.toast('這局還沒有畫'); return; }
       var s = DP.sheet('<div class="dp-gallery">' + turns.map(function (t, i) {
-        return '<figure data-i="' + i + '"><div class="dp-gthumb">' + (t.draw ? '<img alt="" src="' + C.image(t.draw, { max: 360, type: 'image/webp', quality: 0.8 }) + '">' : '') + '</div><figcaption><b>' + esc(t.word) + '</b><small>' + esc(t.drawers.map(name).join('、')) + (t.reported ? ' ・ 被檢舉' : '') + '</small></figcaption>' +
+        return '<figure data-i="' + i + '"><div class="dp-gthumb">' + (t.draw ? '<img alt="" src="' + C.image(t.draw, { max: 360, type: 'image/webp', quality: 0.8 }) + '">' : '') + '</div><figcaption><b>' + esc(t.word) + '</b><small>' + esc(t.drawers.map(name).join('、')) + (t.drawers.some(function (d) { return drv.seats[d] && drv.seats[d].ai; }) ? ' <em class="dp-tag ai">AI</em>' : '') + (t.reported ? ' ・ 被檢舉' : '') + '</small></figcaption>' +
           '<button type="button" class="dp-btn sm" data-k="save" data-i="' + i + '">' + ic('star') + '存進作品集</button></figure>';
       }).join('') + '</div>', { title: '這局的畫', wide: true });
       s.el.onclick = function (e) {
@@ -368,6 +392,7 @@
       };
     }
     layout(); full();
+    DP.hscroll($('[data-k=scores]', scr));
     unsub = drv.on(function (ev) {
       if (ev.type === 'op') { if (pad && padMode.indexOf('view') === 0) pad.addOp(ev.op); else if (pad && padMode.indexOf('draw') === 0 && ev.seat != null) pad.addOp(ev.op); if (ev.op && ev.op.t === 's') DP.sfx('draw', { v: 0.4, gain: 0.5 }); return; }
       if (ev.type === 'partial') { if (pad && (padMode.indexOf('view') === 0 || ev.seat != null)) pad.partial(ev.op); return; }
@@ -376,10 +401,10 @@
       full();
     });
     clock = setInterval(function () {
-      var v = drv.view(), tm = $('[data-k=timer]', scr); if (!tm) return;
+      var v = drv.view(), tm = $('[data-k=timer]', scr); if (!tm || v.paused) return;
       var left = Math.max(0, Math.ceil((v.deadline - Date.now()) / 1000)), total = v.phase === 'choose' ? v.cfg.secs.choose : v.phase === 'draw' ? v.cfg.secs.draw : v.cfg.secs.reveal;
       tm.style.setProperty('--f', DP.clamp(left / (total || 1), 0, 1).toFixed(3)); tm.classList.toggle('hurry', left <= 10 && v.phase === 'draw'); tm.hidden = v.phase === 'done';
-      var b = $('b', tm); if (b) b.textContent = left;
+      var b = $('b', tm); if (b) b.textContent = left; tm.setAttribute('aria-label', '剩下 ' + left + ' 秒');
       if (v.phase === 'draw' && left <= 5 && left > 0 && left !== lastTick) { lastTick = left; DP.sfx('tick'); }
       // 提示多開一個字
       var hk = v.hint ? v.hint.mask.join('|') : '';
@@ -403,6 +428,9 @@
       var b = e.target.closest('[data-a]'); if (!b) return;
       var a = b.dataset.a;
       if (a === 'back') { leave(); return; }
+      if (a === 'pause') { if (drv.pause && drv.pause(true)) { DP.sfx('tap'); full(); } return; }
+      if (a === 'resume') { if (drv.pause) drv.pause(false); DP.sfx('tap'); full(); return; }
+      if (a === 'chattog') { chatOpen = !chatOpen; DP.sfx('tap'); full(); if (chatOpen) { var ci = $('[data-k=msg]', scr); if (ci) try { ci.focus({ preventScroll: true }); } catch (x) { /* 略過 */ } } return; }
       if (a === 'choose') { if (drv.choose(Number(b.dataset.i))) { DP.sfx('choose'); full(); } }
       else if (a === 'report') {
         var s = DP.sheet('<p class="dp-p">檢舉之後這一輪會提前結束，畫家這一輪不計分。</p><div class="dp-acts">' + ['畫面上寫了答案', '不當的內容', '故意亂畫'].map(function (r) { return '<button type="button" class="dp-act" data-r="' + r + '">' + ic('flag') + '<b>' + r + '</b></button>'; }).join('') + '</div>', { title: '檢舉這張畫' });

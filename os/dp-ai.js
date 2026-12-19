@@ -881,6 +881,8 @@
   }
 
   // ───────── 畫冊回放的反應、投票 ─────────
+  // 畫冊上能按的表情（和 dp-album.js、伺服器 warmth_link_party_fx_add 的白名單一樣；角色只能用這幾個）
+  var EMOJI = ['😂', '😍', '👏', '😳', '🤯', '❤️'];
   function overlap(a, b) { a = chars(a); b = chars(b); if (!a.length || !b.length) return 0; var n = 0; a.forEach(function (c) { if (b.indexOf(c) >= 0) n++; }); return n / Math.max(a.length, b.length); }
   /** page＝{ kind, text?, draw? }，prevText＝上一頁的文字（看圖猜那頁拿來比）→ { emoji } 或 null（大部分時候不出聲） */
   function react(s, page, o) {
@@ -890,12 +892,12 @@
     if (R() > talk) return null;
     if (page.text != null && o.prevText != null) {
       var drift = 1 - overlap(page.text, o.prevText);
-      return { emoji: drift > 0.7 ? pick(['😂', '🤣', '😳'], R) : drift > 0.4 ? pick(['😆', '👀'], R) : pick(['👏', '✨'], R) };
+      return { emoji: drift > 0.7 ? pick(['😂', '🤯', '😳'], R) : drift > 0.4 ? pick(['😂', '😳'], R) : pick(['👏', '😍'], R) };
     }
     if (page.draw) {
       var n = (page.draw.ops || []).length;
-      if (!n) return { emoji: pick(['😅', '🫥'], R) };
-      return { emoji: n > 25 ? pick(['😍', '👏', '✨'], R) : n < 4 ? pick(['😂', '🤏'], R) : pick(['👍', '😆', '❤️'], R) };
+      if (!n) return { emoji: pick(['😳', '😂'], R) };
+      return { emoji: n > 25 ? pick(['😍', '👏', '❤️'], R) : n < 4 ? pick(['😂', '😳'], R) : pick(['👏', '😂', '❤️'], R) };
     }
     return null;
   }
@@ -917,7 +919,7 @@
     PERSONAS: PERSONAS, PERSONA: PERSONA, personaFor: personaFor, seat: seat,
     chainStep: chainStep, drawText: drawText, describe: describe, writePrompt: writePrompt, fromMemory: fromMemory, nextFrame: nextFrame,
     chooseWord: chooseWord, drawWord: drawWord, guessTurn: guessTurn, candidates: candidates,
-    say: say, canned: canned, react: react, vote: vote, perceive: perceive, colorName: colorName, oneLine: oneLine, recolor: recolor,
+    say: say, canned: canned, react: react, vote: vote, EMOJI: EMOJI, perceive: perceive, colorName: colorName, oneLine: oneLine, recolor: recolor,
     vision: function () { return VISION.ok; }, state: state, ready: ready, LINES: LINES, EVENTS: Object.keys(EVENT_ZH)
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

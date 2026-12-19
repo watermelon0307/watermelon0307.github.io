@@ -67,6 +67,7 @@
     sound: '<path d="M4 9.5h4l5-4v13l-5-4H4zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>', mute: '<path d="M4 9.5h4l5-4v13l-5-4H4zM17 9.5l5 5M22 9.5l-5 5"/>',
     chat: '<path d="M4.5 5.5h15v10h-8l-4.5 3.5v-3.5h-2.5z"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     lock: '<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>', crown: '<path d="M4 17.5h16M5 17.5 4 7.5l5 4 3-6 3 6 5-4-1 10z"/>',
+    info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1" stroke-width="2.2"/>',
     paste: '<rect x="6" y="5" width="12" height="15" rx="2"/><path d="M9 5V3.5h6V5M9 11h6M9 15h4"/>', pen: '<path d="M4 20l1.5-5L16 4.5l3.5 3.5L9 18.5zM14 6.5l3.5 3.5"/>'
   };
   function ic(name, cls) { return '<svg class="' + (cls || 'dp-i') + '" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (IC[name] || '') + '</svg>'; }
@@ -207,6 +208,9 @@
     cur = SCREENS[p.name](p.params || {}) || {}; cur.params = p.params || {};
   }
   // 換畫面：清掉上一個畫面掛在 #dpview 上的事件（每個畫面用 onclick／oninput 這種屬性掛，換畫面一律歸零）
+  /** 點到的按鈕：一定要還在 #dpview 裡。子畫面（開房間、聯機…）把自己的按鈕處理完、換回這個畫面之後，同一下點擊還會往上冒到 #dpview；
+   *  那時候按鈕已經不在畫面上了，不能再算一次（不然「返回」會連退兩層，直接離開傳話遊戲）。 */
+  function hit(e, sel) { var b = e.target && e.target.closest ? e.target.closest(sel) : null; return b && view.contains(b) ? b : null; }
   function reset() {
     view.onclick = view.oninput = view.onchange = view.onsubmit = view.onkeydown = view.onpointerdown = null;
     view.scrollTop = 0; view.innerHTML = '';
@@ -304,28 +308,85 @@
   function words() { return window.DPWords || null; }
   function catZh(id) { var Wd = words(); if (!Wd || !Wd.CATS) return id === 'custom' ? '自訂' : ''; if (id === 'custom') return '自訂'; var c = Wd.CATS.filter(function (x) { return x.id === id; })[0]; return c ? c.zh : ''; }
 
+  // ───────── 怎麼玩（每種玩法三、四個步驟，用貼紙圖示） ─────────
+  var TIPS_KEY = 'warmth.drawparty.tips';
+  function tips() { var t = ls(TIPS_KEY); return t && typeof t === 'object' ? t : {}; }
+  function tipDone(k) { var t = tips(); t[k] = Date.now(); ls(TIPS_KEY, t); }
+  function howSteps(m) {
+    if (m.fam === 'guess') {
+      var solo = m.rule && m.rule.solo, pair = m.rule && m.rule.pair;
+      return [
+        ['guess', solo ? '你一直當畫家' : '輪流當畫家', '從三個詞裡挑一個（時間到沒選就隨便挑）。' + (pair ? '這個玩法兩位畫家一起畫' + (m.rule.relay ? '，每 ' + m.rule.relay + ' 秒換人接手。' : '。') : '')],
+        ['pencil', '畫出來', '不能寫字、不能寫答案。' + (m.rule && m.rule.blind ? '盲畫：畫家看不到自己畫了什麼。' : m.rule && m.rule.oneStroke ? '一筆畫：只能畫一筆。' : '提示會慢慢多開幾個字。')],
+        ['bulb', '大家搶答', '答案打在聊天框。越早猜中分數越高；猜中的人說的話，只有知道答案的人看得到。'],
+        ['trophy', '公布答案、計分', '畫家照猜中的人數得分，全部猜中還有加分。輪完之後看排名和這局的畫。']
+      ];
+    }
+    if (m.flow === 'copy') return [['copy', '看幾秒', '每個人先看上一張畫幾秒，記住它。'], ['pencil', '憑記憶重畫', '畫面收起來之後，憑印象畫出來。'], ['book', '一起翻畫冊', '傳完一圈，看看一張畫被傳成什麼樣子。']];
+    if (m.flow === 'frames') return [['pencil', '畫第一幀', '每個人從一個秘密題目開始畫。'], ['anim', '接著畫下一幀', '照著上一幀描（看得到描圖紙），動一點點。'], ['film', '播成動畫', '最後每本畫冊都能播放、調速度、存成 GIF。']];
+    if (m.flow === 'panels') return [['comic', '每人畫一格', '接著上一格畫下去，可以加一句對白。'], ['book', '排成漫畫頁', '全部畫完，兩欄排成一頁漫畫，可以存成長圖。']];
+    if (m.flow === 'story') return [['story', '寫故事的第一句', '每個人先寫一句開頭。'], ['pencil', '畫插圖', '下一位把這句畫出來。'], ['words', '接著寫', '再下一位看圖，寫出故事的下一句。'], ['book', '合成一本圖文書', '最後一起翻，看看大家合寫的故事。']];
+    return [
+      ['words', '寫一句題目', '每個人先寫一句話' + (m.rule && m.rule.interleave ? '；真人和 AI 角色會交錯排，一頁人、一頁 AI。' : '，或按「給我靈感」。')],
+      ['pencil', '傳下去畫', '下一位把這句話畫出來，不能寫字。' + (m.rule && m.rule.fade ? '神秘畫布：筆跡會慢慢消失。' : m.rule && m.rule.palette ? '缺色挑戰：只能用指定的三個顏色。' : m.rule && m.rule.oneStroke ? '一筆到底：只能畫一筆。' : '')],
+      ['bulb', '再傳下去猜', '再下一位看圖，寫下自己覺得是什麼。就這樣一直傳下去' + (m.endless ? '，直到房主按「收尾」。' : '。')],
+      ['book', '一起翻畫冊', '每本畫冊從頭播放，按表情、留言，最後投票選出最喜歡的。']
+    ];
+  }
+  function howto(modeId) {
+    var m = E.mode(modeId) || E.MODES.classic, steps = howSteps(m);
+    var s = sheet('<div class="dp-howhead">' + art(m.id, 'md') + '<div><small>' + esc(m.en || '') + ' ・ ' + m.min + '–' + m.max + ' 人</small><b>' + esc(m.zh) + '</b><span>' + esc(m.desc) + '</span></div></div>' +
+      '<ol class="dp-how">' + steps.map(function (x, i) { return '<li><span class="dp-hown">' + (i + 1) + '</span>' + art(x[0], 'sm') + '<div><b>' + esc(x[1]) + '</b><p>' + esc(x[2]) + '</p></div></li>'; }).join('') + '</ol>' +
+      '<p class="dp-note">AI 角色畫的、寫的、說的都會標「AI」。沒接上 AI 時角色改用內建畫技和形狀辨識，大廳的 AI 狀態會寫明；這時角色說的話和留言會再標「示範」。每一回合有時間限制，時間到會自動交出草稿。</p>' +
+      '<div class="dp-row end"><button type="button" class="dp-btn pri" data-a="sheetx">知道了</button></div>', { title: '怎麼玩' });
+    tipDone('howto');
+    return s;
+  }
+
+  // ───────── 左右捲動的長條：有東西在邊緣外面時淡出，提示還可以滑 ─────────
+  function hscroll(el) {
+    if (!el || el._hs) return; el._hs = true;
+    el.classList.add('dp-hs');
+    function sync() { var max = el.scrollWidth - el.clientWidth; el.classList.toggle('fl', el.scrollLeft > 2); el.classList.toggle('fr', max > 2 && el.scrollLeft < max - 2); }
+    el.addEventListener('scroll', sync, { passive: true });
+    if (window.ResizeObserver) { try { new ResizeObserver(sync).observe(el); } catch (e) { /* 略過 */ } }
+    sync(); setTimeout(sync, 60);
+    return sync;
+  }
+  function intoView(el) { if (!el || !el.parentNode) return; var p = el.parentNode, l = el.offsetLeft - p.offsetLeft, r = l + el.offsetWidth; if (l < p.scrollLeft || r > p.scrollLeft + p.clientWidth) { try { p.scrollTo({ left: Math.max(0, l - 24), behavior: REDUCE ? 'auto' : 'smooth' }); } catch (e) { p.scrollLeft = Math.max(0, l - 24); } } }
+
   // ───────── 大廳 ─────────
   SCREENS.lobby = function () {
-    var chainModes = E.CHAIN, guessModes = E.GUESS;
+    var chainModes = E.CHAIN, guessModes = E.GUESS, all = chainModes.concat(guessModes);
     function modeCard(m) {
-      var tint = (ART && ART.TINT[m.id]) || 'pink';
+      var tint = (ART && ART.TINT[m.id]) || 'pink', no = all.indexOf(m) + 1;
       return '<button type="button" class="dp-mode t-' + tint + '" data-a="mode" data-m="' + m.id + '">' + art(m.id, 'md') +
-        '<span class="dp-mode-t"><b>' + esc(m.zh) + '</b><small>' + esc(m.desc) + '</small><em>' + m.min + '–' + m.max + ' 人</em></span></button>';
+        '<span class="dp-mode-t"><i class="dp-mno">M' + (no < 10 ? '0' : '') + no + '</i><b>' + esc(m.zh) + '</b><em>' + esc(m.en || '') + ' ・ ' + m.min + '–' + m.max + ' 人</em><small>' + esc(m.desc) + '</small></span></button>';
+    }
+    // 上次玩的玩法（開房間記下來的設定）：快速開局用
+    function lastMode(fam) { var r = ls('warmth.drawparty.room.' + fam); var id = r && r.cfg && r.cfg.mode; var m = id && E.mode(id); return m && m.fam === fam ? m : null; }
+    function hero(fam, tint, tape, title, en, text) {
+      var def = fam === 'guess' ? 'guess' : 'classic', last = lastMode(fam);
+      return '<article class="dp-big t-' + tint + '"><i class="dp-tape' + tape + '"></i>' + art(def, 'lg') + '<div class="dp-bigt"><small class="dp-en">' + en + '</small><h2>' + title + '</h2><p>' + text + '</p>' +
+        '<div class="dp-row dp-herobtns"><button type="button" class="dp-btn pri big" data-a="start" data-m="' + def + '">' + ic('users') + '和角色一起玩</button>' +
+        '<button type="button" class="dp-btn" data-a="online" data-m="' + def + '">' + ic('link') + '找朋友聯機</button>' +
+        '<button type="button" class="dp-btn ghost" data-a="howto" data-m="' + def + '">' + ic('info') + '怎麼玩</button></div>' +
+        (last && last.id !== def ? '<button type="button" class="dp-quick" data-a="start" data-m="' + last.id + '">' + art(last.id, 'sm') + '<span><small>快速開局 ・ 上次玩的</small><b>' + esc(last.zh) + '</b></span>' + ic('next') + '</button>' : '') +
+        '</div></article>';
     }
     view.innerHTML = '<div class="dp-lobby">' +
       '<header class="dp-head dp-lhead"><button type="button" class="dp-ib dp-back" data-a="back" aria-label="返回">' + ic('back') + '</button>' +
-        '<div class="dp-logo"><b>傳話遊戲</b><small>畫畫傳話所 ・ 你畫我猜</small></div>' +
+        '<div class="dp-logo"><b>傳話遊戲</b><small>餘溫桌遊俱樂部 ・ WARMTH GAME CLUB</small></div>' +
         '<button type="button" class="dp-ib" data-a="settings" aria-label="設定">' + ic('gear') + '</button></header>' +
+      '<p class="dp-brand"><b>DRAW PARTY</b><span>畫畫傳話所 ・ 你畫我猜</span></p>' +
       '<div class="dp-aiwrap">' + aiChip() + '</div>' +
       '<section class="dp-hero">' +
-        '<article class="dp-big t-pink"><i class="dp-tape"></i>' + art('classic', 'lg') + '<div><h2>畫畫傳話</h2><p>每個人同時拿到一本畫冊：寫一句話、傳下去畫、再傳下去猜。最後一起翻開，看看一句話被傳成什麼樣子。</p>' +
-          '<div class="dp-row"><button type="button" class="dp-btn pri" data-a="start" data-m="classic">' + ic('users') + '和角色一起玩</button><button type="button" class="dp-btn" data-a="online" data-m="classic">' + ic('link') + '找朋友聯機</button></div></div></article>' +
-        '<article class="dp-big t-butter"><i class="dp-tape t2"></i>' + art('guess', 'lg') + '<div><h2>你畫我猜</h2><p>輪流當畫家，從三個詞挑一個畫出來，其他人搶答。答對的人越早分數越高，畫家也跟著得分。</p>' +
-          '<div class="dp-row"><button type="button" class="dp-btn pri" data-a="start" data-m="guess">' + ic('users') + '和角色一起玩</button><button type="button" class="dp-btn" data-a="online" data-m="guess">' + ic('link') + '找朋友聯機</button></div></div></article>' +
+        hero('chain', 'pink', '', '畫畫傳話', 'TELEPHONE PICTIONARY', '每個人同時拿到一本畫冊：寫一句話、傳下去畫、再傳下去猜。最後一起翻開，看看一句話被傳成什麼樣子。') +
+        hero('guess', 'butter', ' t2', '你畫我猜', 'DRAW &amp; GUESS', '輪流當畫家，從三個詞挑一個畫出來，其他人搶答。答對的人越早分數越高，畫家也跟著得分。') +
       '</section>' +
-      '<h3 class="dp-h3">傳話的玩法<small>' + chainModes.length + ' 種</small></h3><div class="dp-modes">' + chainModes.map(modeCard).join('') + '</div>' +
-      '<h3 class="dp-h3">你畫我猜的玩法<small>' + guessModes.length + ' 種</small></h3><div class="dp-modes">' + guessModes.map(modeCard).join('') + '</div>' +
-      '<h3 class="dp-h3">更多</h3><div class="dp-tiles">' +
+      '<h3 class="dp-h3"><span>傳話的玩法</span><small>' + chainModes.length + ' 種</small></h3><div class="dp-modes">' + chainModes.map(modeCard).join('') + '</div>' +
+      '<h3 class="dp-h3"><span>你畫我猜的玩法</span><small>' + guessModes.length + ' 種</small></h3><div class="dp-modes">' + guessModes.map(modeCard).join('') + '</div>' +
+      '<h3 class="dp-h3"><span>更多</span></h3><div class="dp-tiles">' +
         '<button type="button" class="dp-tile" data-a="go" data-s="studio">' + art('studio') + '<b>自由畫室</b><small>不計時，慢慢畫</small></button>' +
         '<button type="button" class="dp-tile" data-a="go" data-s="works">' + art('works') + '<b>作品集</b><small>畫冊和畫作</small></button>' +
         '<button type="button" class="dp-tile" data-a="go" data-s="words">' + art('words') + '<b>題庫工坊</b><small>自己的題目清單</small></button>' +
@@ -338,7 +399,7 @@
     if (BG && BG.watch) { try { unwatch = BG.watch(function () { detectAI().then(function () { var w = $('.dp-aiwrap', view); if (w) w.innerHTML = aiChip(); }); }); } catch (e) { unwatch = null; } }
     if (aiState === 'unknown') detectAI().then(function () { var w = $('.dp-aiwrap', view); if (w) w.innerHTML = aiChip(); });
     view.onclick = function (e) {
-      var b = e.target.closest('[data-a]'); if (!b) return;
+      var b = hit(e, '[data-a]'); if (!b) return;
       SFX.unlock(); var a = b.dataset.a;
       if (a === 'back') { back(); return; }
       sfx('tap');
@@ -346,6 +407,7 @@
       else if (a === 'go') show(b.dataset.s);
       else if (a === 'start' || a === 'mode') show('room', { mode: b.dataset.m });
       else if (a === 'online') { if (DP.online) DP.online.open(b.dataset.m); else toast('聯機還沒準備好'); }
+      else if (a === 'howto') howto(b.dataset.m);
       else if (a === 'aisetup') BG.setup();
     };
     return { leave: function () { if (typeof unwatch === 'function') unwatch(); } };
@@ -366,7 +428,7 @@
       return Works.put(w).then(function () { workId = id; if (!p.work) ls(STUDIO_KEY, { id: id, draw: d, t: Date.now() }); toast('存進作品集了'); return w; }, function (e) { toast(e.message || '存不進去'); return null; });
     }
     view.onclick = function (e) {
-      var b = e.target.closest('[data-a]'); if (!b) return;
+      var b = hit(e, '[data-a]'); if (!b) return;
       var a = b.dataset.a;
       if (a === 'back') { autosave(); back(); return; }
       if (a === 'replay') { sfx('page'); var d = pad.toJSON(); if (C.isEmpty(d)) { toast('還沒有筆畫可以回放'); return; } pad.play(d, { speed: 1.6, onSound: function (k, v) { sfx('draw', { v: v }); } }); }
@@ -419,16 +481,16 @@
         if (!list.length) { box.innerHTML = '<div class="dp-emptyart">' + art(tab === 'album' ? 'book' : 'pencil', 'lg') + '<p>' + (tab === 'album' ? '玩完一局傳話，畫冊會自動放在這裡。' : tab === 'pin' ? '按畫冊或畫作上的星星，就會收藏在這裡。' : '自由畫室和你畫我猜存下來的畫會在這裡。') + '</p></div>'; return; }
         box.innerHTML = '<div class="dp-wgrid">' + list.map(function (w) {
           var mode = w.mode && E.mode(w.mode);
-          return '<article class="dp-work" data-id="' + esc(w.id) + '"><button type="button" class="dp-wthumb" data-a="open">' + (w.thumb ? '<img src="' + esc(w.thumb) + '" alt="">' : art(w.kind === 'album' ? 'book' : 'pencil')) + '</button>' +
+          return '<article class="dp-work" data-id="' + esc(w.id) + '"><button type="button" class="dp-wthumb" data-a="open" aria-label="打開「' + esc(w.title || (mode ? mode.zh : '畫作')) + '」">' + (w.thumb ? '<img src="' + esc(w.thumb) + '" alt="">' : art(w.kind === 'album' ? 'book' : 'pencil')) + '</button>' +
             '<div class="dp-wmeta"><b>' + esc(w.title || (mode ? mode.zh : '畫作')) + '</b><small>' + (mode ? esc(mode.zh) + ' ・ ' : '') + fmtDate(w.t) + '</small></div>' +
-            '<button type="button" class="dp-ib sm" data-a="pin" aria-label="' + (w.pin ? '取消收藏' : '收藏') + '">' + ic(w.pin ? 'starf' : 'star') + '</button>' +
-            '<button type="button" class="dp-ib sm" data-a="del" aria-label="刪除">' + ic('trash') + '</button></article>';
+            '<div class="dp-wacts"><button type="button" class="dp-ib sm' + (w.pin ? ' is-pin' : '') + '" data-a="pin" aria-label="' + (w.pin ? '取消收藏' : '收藏') + '" aria-pressed="' + !!w.pin + '">' + ic(w.pin ? 'starf' : 'star') + '</button>' +
+            '<button type="button" class="dp-ib sm" data-a="del" aria-label="刪除">' + ic('trash') + '</button></div></article>';
         }).join('') + '</div>';
       }, function (e) { var box = $('#dpworks', view); if (box) box.innerHTML = '<p class="dp-empty">' + esc(e.message || '作品集打不開') + '</p>'; });
     }
     paint();
     view.onclick = function (e) {
-      var b = e.target.closest('[data-a],[data-t]'); if (!b) return;
+      var b = hit(e, '[data-a],[data-t]'); if (!b) return;
       if (b.dataset.t) { tab = b.dataset.t; cur.params.tab = tab; sfx('tap'); paint(); return; }
       var a = b.dataset.a; if (a === 'back') { back(); return; }
       var card = b.closest('[data-id]'), id = card && card.dataset.id; if (!id) return;
@@ -496,7 +558,7 @@
       var id = e.target.closest('[data-id]').dataset.id, all = lists(); all.forEach(function (l) { if (l.id === id) l.on = e.target.checked; }); saveLists(all); paint();
     };
     view.onclick = function (e) {
-      var b = e.target.closest('[data-a]'); if (!b || b.tagName === 'INPUT') return;
+      var b = hit(e, '[data-a]'); if (!b || b.tagName === 'INPUT') return;
       var a = b.dataset.a;
       if (a === 'back') { back(); return; }
       if (a === 'cat') { sfx('tap'); cat = cat === b.dataset.c ? '' : b.dataset.c; q = ''; paint(); return; }
@@ -535,7 +597,7 @@
       '</div>';
     hydrate(view);
     view.onclick = function (e) {
-      var b = e.target.closest('[data-a],[data-id]'); if (!b) return;
+      var b = hit(e, '[data-a],[data-id]'); if (!b) return;
       if (b.dataset.a === 'back') { back(); return; }
       if (b.dataset.id) Works.get(b.dataset.id).then(function (w) { if (w) show('album', { work: w }); else toast('這份畫冊已經不在作品集了'); });
     };
@@ -556,7 +618,7 @@
           '<div class="dp-field"><span>AI 交卷速度<small>角色畫完、寫完的快慢（你交了以後角色會加快）</small></span><div class="dp-seg" data-a="pace">' + [['slow', '慢慢來'], ['normal', '一般'], ['fast', '很快']].map(function (x) { return '<button type="button" data-v="' + x[0] + '"' + (SET.aiPace === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div>' +
           '<div class="dp-field"><span>預設畫紙</span><div class="dp-seg" data-a="paper">' + Object.keys(C.PAPER).map(function (k) { return '<button type="button" data-v="' + k + '"' + (SET.paper === k ? ' class="on"' : '') + '>' + { cream: '奶油', lilac: '薰衣草', mint: '薄荷', night: '夜色', white: '白紙' }[k] + '</button>'; }).join('') + '</div></div>' +
         '</section>' +
-        '<section class="dp-card"><div class="dp-card-h"><b>AI 角色</b></div><div class="dp-aiwrap">' + aiChip() + '</div><p class="dp-note">角色只看得到輪到它的那一頁和公開的提示，看不到答案和別人的畫冊。沒接 AI 時用內建畫技和形狀辨識，畫面會標示「示範」。</p></section>' +
+        '<section class="dp-card"><div class="dp-card-h"><b>AI 角色</b></div><div class="dp-aiwrap">' + aiChip() + '</div><p class="dp-note">角色只看得到輪到它的那一頁和公開的提示，看不到答案和別人的畫冊。沒接 AI 時用內建畫技和形狀辨識（上面的 AI 狀態會寫明），角色說的話和留言會標示「示範」。</p></section>' +
         '<section class="dp-card"><div class="dp-card-h"><b>隱私與資料</b></div><p class="dp-note">畫冊、畫作、紀錄都只存在這台裝置（每個身分各一份）。和朋友聯機時，畫作只傳給同一個房間的人，房間結束後伺服器上的畫作會在 7 天內刪除。</p>' +
           '<div class="dp-row"><button type="button" class="dp-btn bad ghost" data-a="clearworks">清除作品集</button><button type="button" class="dp-btn bad ghost" data-a="clearstats">清除紀錄</button></div></section>' +
         '</div>';
@@ -567,7 +629,7 @@
     view.onchange = function (e) { var k = e.target.dataset.k; if (k) { SET[k] = e.target.checked; saveSet(); if (k === 'sound' && SET.sound) { SFX.unlock(); sfx('tap'); } paint(); } };
     view.oninput = function (e) { if (e.target.dataset.a === 'vol') { SET.vol = clamp(Number(e.target.value) / 100, 0, 1); saveSet(); var b = e.target.parentNode.querySelector('b'); if (b) b.textContent = Math.round(SET.vol * 100); } };
     view.onclick = function (e) {
-      var b = e.target.closest('[data-a],[data-v]'); if (!b) return;
+      var b = hit(e, '[data-a],[data-v]'); if (!b) return;
       if (b.dataset.v) { var g = b.parentNode.dataset.a; if (g === 'pace') SET.aiPace = b.dataset.v; if (g === 'paper') SET.paper = b.dataset.v; saveSet(); sfx('tap'); paint(); return; }
       var a = b.dataset.a;
       if (a === 'back') { back(); return; }
@@ -599,7 +661,7 @@
     W: W, E: E, C: C, AI: AI, ART: ART, BG: BG, SFX: SFX, SET: SET, ME: ME, SCREENS: SCREENS, Works: Works,
     esc: esc, $: $, $$: $$, ls: ls, clamp: clamp, uid: uid, chars: chars, clip: clip, toSimp: toSimp, fmtDate: fmtDate, fileStamp: fileStamp,
     toast: toast, buzz: buzz, sfx: sfx, ic: ic, art: art, face: face, hydrate: hydrate, head: head, sheet: sheet, closeSheet: closeSheet, confirm: confirmBox, prompt: promptBox,
-    show: show, back: back, view: function () { return view; }, root: root, saveSet: saveSet, stats: stats, record: record, lists: lists, customWords: customWords,
+    show: show, back: back, view: function () { return view; }, howto: howto, tips: tips, tipDone: tipDone, hscroll: hscroll, intoView: intoView, root: root, saveSet: saveSet, stats: stats, record: record, lists: lists, customWords: customWords,
     cast: cast, aiSeat: aiSeat, aiState: function () { return aiState; }, detectAI: detectAI, aiChip: aiChip, board: board, unlocked: unlocked,
     saveFile: saveFile, canvasBlob: canvasBlob, toMoments: toMoments, words: words, catZh: catZh, reduce: REDUCE, boot: boot
   };
