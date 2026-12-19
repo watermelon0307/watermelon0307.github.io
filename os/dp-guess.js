@@ -257,7 +257,7 @@
       return order.map(function (i) {
         var s = drv.seats[i], dr = t && t.drawers.indexOf(i) >= 0, ok = t && t.guessed.some(function (x) { return x.seat === i; });
         var act = dr && t.drawers.length > 1 && t.active === i && v.phase === 'draw';
-        return '<div class="dp-sc' + (dr ? ' dr' : '') + (ok ? ' ok' : '') + (i === drv.me ? ' me' : '') + (act ? ' act' : '') + (s.ai ? ' ai' : '') + '" data-i="' + i + '">' + DP.face(s, 30) + '<span><b>' + esc(s.name) + '</b><small>' + (dr ? (act ? '正在畫' : '畫家') : ok ? '猜中了' : (s.ai ? 'AI' + (s.persona ? ' ・ ' + esc(s.persona.zh) : '') : '')) + '</small></span><strong>' + (v.scores[i] || 0) + '</strong></div>';
+        return '<div class="dp-sc' + (dr ? ' dr' : '') + (ok ? ' ok' : '') + (i === drv.me ? ' me' : '') + (act ? ' act' : '') + (s.ai ? ' ai' : '') + '" data-i="' + i + '" style="' + DP.pcs(i) + '">' + DP.face(s, 30) + '<span><b>' + esc(s.name) + '</b><small>' + (dr ? (act ? '正在畫' : '畫家') : ok ? '猜中了' : (s.ai ? 'AI' + (s.persona ? ' ・ ' + esc(s.persona.zh) : '') : '')) + '</small></span><strong>' + (v.scores[i] || 0) + '</strong></div>';
       }).join('');
     }
     function chatHTML(v) {
@@ -302,7 +302,7 @@
         over.hidden = false;
         var dpts = t.reported ? 0 : t.guessed.length * E.SCORE.drawerEach + (t.all ? E.SCORE.allBonus : 0);
         over.innerHTML = '<div class="dp-reveal">' + (t.reported ? '<p class="dp-warn">這一輪因為檢舉（' + esc(t.reported) + '）提前結束，畫家不計分。</p>' : '') + '<small>答案是</small><h2>' + esc(t.word || '') + '</h2>' +
-          (t.guessed.length ? '<ol class="dp-gotit">' + t.guessed.map(function (x) { return '<li>' + DP.face(drv.seats[x.seat], 28) + '<b>' + esc(name(x.seat)) + '</b><em>+' + x.pts + '</em></li>'; }).join('') + '</ol>' : '<p>這一輪沒有人猜中</p>') +
+          (t.guessed.length ? '<ol class="dp-gotit">' + t.guessed.map(function (x) { return '<li>' + DP.face(drv.seats[x.seat], 28, x.seat) + '<b>' + esc(name(x.seat)) + '</b><em>+' + x.pts + '</em></li>'; }).join('') + '</ol>' : '<p>這一輪沒有人猜中</p>') +
           '<p class="dp-drpts">' + esc(t.drawers.map(name).join('、')) + ' ' + (dpts ? '+' + dpts : '+0') + (t.all ? '（全員猜中 +' + E.SCORE.allBonus + '）' : '') + '</p></div>';
         DP.hydrate(over);
       } else if (v.phase === 'done') {

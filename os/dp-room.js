@@ -134,11 +134,11 @@
         '<div class="dp-room dp-lroom"><div class="dp-rmain">' +
         '<div class="dp-pickrow"><button type="button" class="dp-modepick t-' + ((DP.ART && DP.ART.TINT[m.id]) || 'pink') + '" data-a="mode">' + DP.art(m.id, 'md') + '<span><small>玩法 ・ 點一下換</small><b>' + esc(m.zh) + '</b><em>' + esc(m.desc) + '</em></span>' + ic('next') + '</button>' +
           '<button type="button" class="dp-ib dp-howbtn" data-a="howto" aria-label="怎麼玩：' + esc(m.zh) + '">' + ic('info') + '</button></div>' +
-        (DP.tips().howto ? '' : '<div class="dp-tip">' + DP.art('bulb', 'sm') + '<p>第一次玩？先花半分鐘看看「' + esc(m.zh) + '」怎麼玩。</p><button type="button" class="dp-btn sm" data-a="howto">看怎麼玩</button><button type="button" class="dp-ib sm" data-a="tipx" aria-label="不用了，收起提示">' + ic('close') + '</button></div>') +
+        (DP.tips().howto ? '' : '<div class="dp-tip">' + DP.art('bulb', 'sm') + '<p>第一次玩？先花半分鐘看看<span class="dp-nw">「' + esc(m.zh) + '」</span>怎麼玩。</p><button type="button" class="dp-btn sm" data-a="howto">看怎麼玩</button><button type="button" class="dp-ib sm" data-a="tipx" aria-label="不用了，收起提示">' + ic('close') + '</button></div>') +
         '<section class="dp-card"><div class="dp-card-h"><b>玩家</b><small>' + n + ' / ' + m.max + ' 人 ・ 最少 ' + m.min + ' 人</small></div>' +
           '<div class="dp-seats">' +
-            '<div class="dp-seat me">' + DP.face(DP.ME, 52) + '<b>' + esc(DP.ME.name) + '</b><small>你 ・ 房主</small></div>' +
-            list.map(function (x, i) { var pe = AI.PERSONA[x.s.persona] || AI.PERSONA[AI.personaFor(x.person)]; return '<button type="button" class="dp-seat" data-a="seat" data-i="' + i + '">' + DP.face({ ai: true, person: x.person, name: x.person.name }, 52) + '<b>' + esc(x.person.name) + '</b><small>' + esc(pe ? pe.zh : '') + (x.s.persona ? '' : ' ・ 依個性') + (DP.SET.mute[x.s.pid] ? ' ・ 靜音' : '') + '</small><em class="dp-tag">AI</em></button>'; }).join('') +
+            '<div class="dp-seat me" style="' + DP.pcs(0) + '">' + DP.face(DP.ME, 52) + '<b>' + esc(DP.ME.name) + '</b><small>你 ・ 房主</small></div>' +
+            list.map(function (x, i) { var pe = AI.PERSONA[x.s.persona] || AI.PERSONA[AI.personaFor(x.person)]; return '<button type="button" class="dp-seat" data-a="seat" data-i="' + i + '" style="' + DP.pcs(i + 1) + '">' + DP.face({ ai: true, person: x.person, name: x.person.name }, 52) + '<b>' + esc(x.person.name) + '</b><small>' + esc(pe ? pe.zh : '') + (x.s.persona ? '' : ' ・ 依個性') + (DP.SET.mute[x.s.pid] ? ' ・ 靜音' : '') + '</small><em class="dp-tag">AI</em></button>'; }).join('') +
             (n < m.max ? '<button type="button" class="dp-seat add" data-a="add">' + ic('plus') + '<b>加角色</b><small>' + (loading ? '讀取角色中…' : people.length + ' 位可以邀請') + '</small></button>' : '') +
           '</div>' +
           (need ? '<p class="dp-warn">' + (R.cfg.ai ? '還差 ' + need + ' 人，開始時會請角色補位。' : '還差 ' + need + ' 人才能開始。') + '</p>' : '') +

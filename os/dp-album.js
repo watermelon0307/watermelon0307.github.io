@@ -19,7 +19,7 @@
   // 和 DPAI.EMOJI、伺服器的白名單同一份：角色按的表情一定在這裡面
   var EMOJI = (AI && AI.EMOJI) || ['😂', '😍', '👏', '😳', '🤯', '❤️'];
   var FONT = '"PingFang TC","Noto Sans TC","Hiragino Sans","Microsoft JhengHei","Heiti TC",sans-serif';
-  var INK = '#4A3F35', PAPER = '#F7F1E6', SPEED = { slow: { k: 1, hold: 3400 }, mid: { k: 1.7, hold: 2300 }, fast: { k: 3, hold: 1400 } };
+  var INK = '#2B2340', PAPER = '#FFF7EE', SPEED = { slow: { k: 1, hold: 3400 }, mid: { k: 1.7, hold: 2300 }, fast: { k: 3, hold: 1400 } };
 
   // ───────── 格式 ─────────
   function albumFrom(o) {
@@ -78,14 +78,14 @@
   function rr(x, X, Y, W, H, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); }
   function dotPaper(x, W, H) {
     x.fillStyle = PAPER; x.fillRect(0, 0, W, H);
-    x.fillStyle = 'rgba(74,63,53,.09)';
+    x.fillStyle = 'rgba(43,35,64,.09)';
     for (var yy = 18; yy < H; yy += 26) for (var xx = 18; xx < W; xx += 26) { x.beginPath(); x.arc(xx, yy, 1.3, 0, 7); x.fill(); }
   }
-  function faceDot(x, seat, cx, cy, r) {
+  function faceDot(x, seat, cx, cy, r, col) {
     var h = hue(seat && seat.name);
-    x.save(); x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fillStyle = 'hsl(' + h + ',62%,86%)'; x.fill();
-    x.lineWidth = Math.max(1.5, r * 0.09); x.strokeStyle = 'hsl(' + h + ',40%,55%)'; x.stroke();
-    x.fillStyle = 'hsl(' + h + ',35%,32%)'; x.font = '600 ' + Math.round(r * 1.05) + 'px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.save(); x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fillStyle = col ? '#FFFFFF' : 'hsl(' + h + ',62%,86%)'; x.fill();
+    x.lineWidth = Math.max(2, r * 0.16); x.strokeStyle = col || 'hsl(' + h + ',40%,55%)'; x.stroke();
+    x.fillStyle = col ? INK : 'hsl(' + h + ',35%,32%)'; x.font = '600 ' + Math.round(r * 1.05) + 'px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillText(Array.from(String((seat && seat.name) || '?'))[0] || '?', cx, cy + r * 0.04); x.restore();
   }
   /** 一頁的高度（寬 w） */
@@ -97,15 +97,18 @@
   }
   function drawPage(x, A, p, X, Y, w) {
     var s = A.seats[p.seat] || { name: '?' };
-    faceDot(x, s, X + 16, Y + 18, 15);
+    var col = DP.pc ? DP.pc(p.seat) : '';
+    if (col) { x.save(); x.fillStyle = col; rr(x, X, Y + 2, 5, 32, 2.5); x.fill(); x.restore(); X += 10; w -= 10; }
+    faceDot(x, s, X + 16, Y + 18, 15, col);
     x.fillStyle = INK; x.textBaseline = 'middle'; x.textAlign = 'left';
     x.font = '700 19px ' + FONT; var nm = (s.name || '?') + (s.ai ? '・AI 角色' : ''); x.fillText(nm, X + 40, Y + 19);
-    var nw = x.measureText(nm).width; x.font = '400 17px ' + FONT; x.fillStyle = 'rgba(74,63,53,.62)'; x.fillText(verb(p) + (p.auto ? '（時間到）' : ''), X + 48 + nw, Y + 19);
+    var nw = x.measureText(nm).width; x.font = '400 17px ' + FONT; x.fillStyle = 'rgba(43,35,64,.62)'; x.fillText(verb(p) + (p.auto ? '（時間到）' : ''), X + 48 + nw, Y + 19);
+    if (p.step != null) { x.save(); x.font = '800 15px ' + FONT; x.textAlign = 'right'; x.fillStyle = col || 'rgba(43,35,64,.5)'; x.fillText('P.' + (p.step + 1), X + w, Y + 19); x.restore(); }
     var y = Y + 44;
     if (isDraw(p)) {
       var h = w * 0.75, img = C.render(p.draw, w, h);
       x.save(); rr(x, X, y, w, h, 14); x.clip(); x.drawImage(img, X, y, w, h); x.restore();
-      x.save(); rr(x, X + 0.5, y + 0.5, w - 1, h - 1, 14); x.strokeStyle = 'rgba(74,63,53,.18)'; x.lineWidth = 1.5; x.stroke(); x.restore();
+      x.save(); rr(x, X + 0.5, y + 0.5, w - 1, h - 1, 14); x.strokeStyle = 'rgba(43,35,64,.18)'; x.lineWidth = 1.5; x.stroke(); x.restore();
       y += h;
       if (p.kind === 'panel' && p.text) {
         x.font = '600 22px ' + FONT; x.fillStyle = '#fff'; rr(x, X + 10, y + 8, w - 20, 40, 12); x.fill(); x.strokeStyle = INK; x.lineWidth = 2; x.stroke();
@@ -114,7 +117,9 @@
     } else {
       x.font = '600 30px ' + FONT;
       var lines = wrap(x, '「' + (p.text || '') + '」', w - 60), bh = Math.max(110, lines.length * 42 + 50);
-      x.fillStyle = '#FFFDF8'; rr(x, X, y, w, bh, 16); x.fill(); x.strokeStyle = 'rgba(74,63,53,.2)'; x.lineWidth = 1.5; x.stroke();
+      x.fillStyle = '#FFFFFF'; rr(x, X, y, w, bh, 16); x.fill();
+      if (col) { x.save(); x.globalAlpha = 0.07; x.fillStyle = col; x.fill(); x.restore(); }
+      x.save(); x.globalAlpha = col ? 0.45 : 1; x.strokeStyle = col || 'rgba(43,35,64,.2)'; x.lineWidth = 1.5; x.stroke(); x.restore();
       x.fillStyle = INK; x.textAlign = 'center';
       lines.forEach(function (l, i) { x.fillText(l, X + w / 2, y + bh / 2 - (lines.length - 1) * 21 + i * 42); });
       x.textAlign = 'left';
@@ -126,24 +131,26 @@
     var cols = comic ? 2 : P.length <= 12 ? 1 : P.length <= 40 ? 2 : 3, cw = cols === 1 ? 640 : cols === 2 ? 480 : 360, gap = 28, M = 40;
     var probe = canvas(10, 10).getContext('2d'), rows = [];
     for (var i = 0; i < P.length; i += cols) { var hs = P.slice(i, i + cols).map(function (p) { return pageH(probe, p, cw); }); rows.push(Math.max.apply(null, hs)); }
-    var W = M * 2 + cols * cw + (cols - 1) * gap, headH = 120, footH = 64, H = headH + rows.reduce(function (a, r) { return a + r + gap; }, 0) + footH;
+    var W = M * 2 + cols * cw + (cols - 1) * gap, headH = 136, footH = 64, H = headH + rows.reduce(function (a, r) { return a + r + gap; }, 0) + footH;
     var c = canvas(W, H), x = c.getContext('2d');
     dotPaper(x, W, H);
     // 紙膠帶＋標題
-    x.save(); x.translate(W / 2, 22); x.rotate(-0.02); x.fillStyle = 'rgba(242,166,184,.55)'; x.fillRect(-90, -12, 180, 26); x.restore();
+    x.save(); var g = x.createLinearGradient(W / 2 - 110, 0, W / 2 + 110, 0); g.addColorStop(0, '#FF5D5D'); g.addColorStop(0.5, '#FF8A3D'); g.addColorStop(1, '#FFB020');
+    x.fillStyle = g; rr(x, W / 2 - 110, 10, 220, 28, 14); x.fill();
+    x.fillStyle = '#FFFFFF'; x.font = '800 14px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('DRAW PARTY ・ 傳話畫冊', W / 2, 25); x.restore();
     x.fillStyle = INK; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.font = '700 32px ' + FONT; x.fillText(DP.clip(book.title || (m ? m.zh : '畫冊'), 22), W / 2, 66, W - 60);
-    x.font = '400 17px ' + FONT; x.fillStyle = 'rgba(74,63,53,.6)';
-    x.fillText((m ? m.zh : '') + ' ・ ' + ((A.seats[book.owner] || {}).name || '') + ' 的畫冊 ・ ' + P.length + ' 頁', W / 2, 98);
+    x.font = '700 32px ' + FONT; x.fillText(DP.clip(book.title || (m ? m.zh : '畫冊'), 22), W / 2, 76, W - 60);
+    x.font = '400 17px ' + FONT; x.fillStyle = 'rgba(43,35,64,.6)';
+    x.fillText((m ? m.zh : '') + ' ・ ' + ((A.seats[book.owner] || {}).name || '') + ' 的畫冊 ・ ' + P.length + ' 頁', W / 2, 108);
     var y = headH;
     rows.forEach(function (rh, r) {
       for (var k = 0; k < cols; k++) { var p = P[r * cols + k]; if (p) drawPage(x, A, p, M + k * (cw + gap), y, cw); }
       y += rh + gap;
     });
-    x.textAlign = 'center'; x.font = '500 16px ' + FONT; x.fillStyle = 'rgba(74,63,53,.5)';
+    x.textAlign = 'center'; x.font = '500 16px ' + FONT; x.fillStyle = 'rgba(43,35,64,.5)';
     var hasAI = aiIn(A, P);
     x.fillText('傳話遊戲 ・ 餘溫 WARMTH ・ ' + DP.fmtDate(A.t), W / 2, H - footH / 2 - (hasAI ? 10 : 0));
-    if (hasAI) { x.font = '600 15px ' + FONT; x.fillStyle = 'rgba(74,63,53,.62)'; x.fillText('含 AI 角色的作品', W / 2, H - footH / 2 + 14); }
+    if (hasAI) { x.font = '600 15px ' + FONT; x.fillStyle = 'rgba(43,35,64,.62)'; x.fillText('含 AI 角色的作品', W / 2, H - footH / 2 + 14); }
     return c;
   }
   /** 這些頁面裡有沒有 AI 角色畫的、寫的 */
@@ -156,7 +163,7 @@
     x.save(); x.scale(k, k);
     var inner = 600, probe = pageH(x, pg, inner), y0 = Math.max(10, ((H / k - 34) - probe) / 2);
     drawPage(x, A, pg, 20, y0, inner);
-    x.fillStyle = 'rgba(74,63,53,.5)'; x.font = '500 14px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = 'rgba(43,35,64,.5)'; x.font = '500 14px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillText(DP.clip(book.title || '', 20) + ' ・ ' + (p + 1) + ' / ' + book.pages.length + (aiIn(A, [pg]) ? ' ・ 含 AI 角色的作品' : ''), 320, H / k - 16);
     x.restore();
     return c;
@@ -246,8 +253,9 @@
     function tabsHTML() {
       return A.books.map(function (bk, b) {
         var open = bookOpen(b), o = A.seats[bk.owner] || {};
-        return '<button type="button" role="tab" class="dp-btab' + (b === tab ? ' on' : '') + (open ? '' : ' locked') + '" data-a="tab" data-b="' + b + '" aria-selected="' + (b === tab) + '"' + (open ? '' : ' disabled') + '>' +
-          DP.face(o, 26) + '<span>' + (open ? esc(DP.clip(bk.title || o.name + ' 的畫冊', 10)) : esc(o.name) + ' 的畫冊') + '</span>' + (open ? '' : ic('lock')) + '</button>';
+        var lbl = (o.name || '?') + ' 的畫冊' + (open ? (bk.title ? '：' + bk.title : '') : '（還沒翻到）');
+        return '<button type="button" role="tab" class="dp-btab' + (b === tab ? ' on' : '') + (open ? '' : ' locked') + '" data-a="tab" data-b="' + b + '" aria-selected="' + (b === tab) + '" aria-label="' + esc(lbl) + '" title="' + esc(lbl) + '" style="' + DP.pcs(bk.owner) + '"' + (open ? '' : ' disabled') + '>' +
+          DP.face(o, 34) + '<span>' + esc(DP.clip(o.name || '?', 6)) + '</span>' + (open ? '' : '<i class="dp-btlock">' + ic('lock') + '</i>') + '</button>';
       }).join('');
     }
     function reactsHTML(k) {
@@ -259,15 +267,17 @@
     }
     function cmtsHTML(k) {
       var cs = (A.fx.comments[k] || []).filter(function (c) { return !muted(c.seat); });
-      return cs.map(function (c) { return '<p class="dp-cmt">' + DP.face(seatOf(c.seat), 22) + '<b>' + esc(name(c.seat)) + '</b>' + (seatOf(c.seat).ai ? '<em class="dp-tag ai">AI</em>' : '') + '<span>' + esc(c.text) + '</span>' + (c.demo ? '<small class="dp-demo">示範</small>' : '') + '</p>'; }).join('') +
+      return cs.map(function (c) { return '<p class="dp-cmt">' + DP.face(seatOf(c.seat), 22, c.seat) + '<b>' + esc(name(c.seat)) + '</b>' + (seatOf(c.seat).ai ? '<em class="dp-tag ai">AI</em>' : '') + '<span>' + esc(c.text) + '</span>' + (c.demo ? '<small class="dp-demo">示範</small>' : '') + '</p>'; }).join('') +
         '<form class="dp-cform" data-k="cform"><input class="dp-in" maxlength="80" placeholder="留言…" data-k="ctext" enterkeyhint="send"><button type="submit" class="dp-ib sm" aria-label="送出留言">' + ic('send') + '</button></form>';
     }
     function pageHTML(b, pg) {
       var P = A.books[b].pages[pg], k = key(b, pg), s = A.seats[P.seat] || {}, nc = (A.fx.comments[k] || []).filter(function (c) { return !muted(c.seat); }).length;
       var bodyH = isDraw(P)
         ? '<div class="dp-pgart" data-k="art"><img alt="' + esc(name(P.seat)) + ' 的畫" src="' + imgOf(b, pg) + '"></div><button type="button" class="dp-ib sm dp-replay" data-a="replay" aria-label="重播筆畫">' + ic('play') + '</button>' + (P.kind === 'panel' && P.text ? '<p class="dp-cap">' + esc(P.text) + '</p>' : '')
-        : '<p class="dp-pgtext">' + esc(P.text || '') + '</p>';
-      return '<li class="dp-pg k-' + P.kind + '" data-k="' + k + '"><div class="dp-pgh">' + DP.face(s, 30) + '<b>' + esc(s.name || '?') + '</b>' + (s.ai ? '<em class="dp-tag ai" title="AI 角色畫的、寫的">AI</em>' : '') + '<span>' + esc(verb(P)) + '</span>' + (P.auto ? '<em class="dp-tag">時間到</em>' : '') + '</div>' +
+        : '<p class="dp-pgtext"><span>' + esc(P.text || '') + '</span></p>';
+      // 後面還有幾頁：揭曉時（舞台模式）畫成疊在後面的紙，加一顆「還有 N 頁」
+      var left = A.books[b].pages.length - pg - 1;
+      return '<li class="dp-pg k-' + P.kind + (left >= 2 ? ' stk2' : left === 1 ? ' stk1' : '') + '" data-k="' + k + '" style="' + DP.pcs(P.seat) + '">' + (left > 0 ? '<span class="dp-pgleft">還有 ' + left + ' 頁</span>' : '') + '<div class="dp-pgh"><span class="dp-pgno">' + (pg + 1) + '</span>' + DP.face(s, 30) + '<b>' + esc(s.name || '?') + '</b>' + (s.ai ? '<em class="dp-tag ai" title="AI 角色畫的、寫的">AI</em>' : '') + '<span>' + esc(verb(P)) + '</span>' + (P.auto ? '<em class="dp-tag">時間到</em>' : '') + '</div>' +
         '<div class="dp-pgbody">' + bodyH + '</div>' +
         '<div class="dp-pgfx"><div class="dp-rxs" data-k="rxs">' + reactsHTML(k) + '</div><button type="button" class="dp-cbtn" data-a="cmt">' + ic('chat') + '<b>' + (nc || '') + '</b></button></div>' +
         '<div class="dp-cmts" data-k="cmts"' + (openCmt === k ? '' : ' hidden') + '>' + (openCmt === k ? cmtsHTML(k) : '') + '</div></li>';
@@ -288,14 +298,33 @@
       var bk = A.books[b], o = A.seats[bk.owner] || {}, all = !rv || b < rv.b || (b === rv.b && !!ended[b]);
       var secret = (m.flow === 'copy' || m.flow === 'frames' || m.flow === 'panels') && bk.title ? '<p class="dp-secret">' + (all ? '一開始的題目：「' + esc(bk.title) + '」' : '題目先保密，翻到最後再公布') + '</p>' : '';
       var list = bk.pages.map(function (_, pg) { return shown(b, pg) ? pageHTML(b, pg) : ''; }).join('');
-      return '<section class="dp-book" data-b="' + b + '"><div class="dp-bookh">' + DP.face(o, 40) + '<div><small>' + esc(o.name || '') + ' 的畫冊</small><h2>' + esc(all || m.flow === 'alt' || m.flow === 'story' ? (bk.title || '（沒有題目）') : '？？？') + '</h2></div><span class="dp-pgn">' + bk.pages.length + ' 頁</span></div>' + secret +
-        (anim && all ? flipHTML(b) : '') + '<ol class="dp-pages' + (m.flow === 'panels' ? ' comic' : '') + '" data-k="pages">' + list + '</ol>' +
-        (all ? endHTML(b) : '') + '</section>' + (!rv && b === tab ? votesHTML() : '');
+      var cmp = all ? endHTML(b) : '', top = cmp.indexOf('dp-compare') >= 0;
+      return '<section class="dp-book" data-b="' + b + '"><div class="dp-bookh" style="' + DP.pcs(bk.owner) + '">' + DP.face(o, 44) + '<div><small>' + esc(o.name || '') + ' 的畫冊 ・ 第 ' + (b + 1) + ' / ' + A.books.length + ' 本</small><h2>' + esc(all || m.flow === 'alt' || m.flow === 'story' ? (bk.title || '（沒有題目）') : '？？？') + '</h2>' +
+        '<div class="dp-trail" data-k="trail">' + trailHTML(b) + '</div></div><span class="dp-pgn"><b>' + bk.pages.length + '</b>頁</span></div>' + secret +
+        (top ? cmp : '') + (anim && all ? flipHTML(b) : '') + '<ol class="dp-pages' + (m.flow === 'panels' ? ' comic' : '') + '" data-k="pages">' + list + '</ol>' +
+        (top ? '<div class="dp-bookend sm">' + DP.art('book', 'sm') + '<span>這本畫冊翻完了</span></div>' : cmp) + '</section>' + (!rv && b === tab ? votesHTML() : '');
     }
+    /** 進度：每一頁一顆點，用那一頁作者的代表色；翻過的實心、正在看的放大 */
+    function trailHTML(b) {
+      var bk = A.books[b], cur = rv && rv.b === b && !ended[b] ? rv.p : -1;
+      return bk.pages.map(function (P, i) { return '<i class="' + (shown(b, i) ? 'on' : '') + (i === cur ? ' cur' : '') + '" style="' + DP.pcs(P.seat) + '"></i>'; }).join('') +
+        (cur >= 0 ? '<small>第 ' + (cur + 1) + ' / ' + bk.pages.length + ' 頁</small>' : '');
+    }
+    function syncTrail() { var t = $('[data-k=trail]', body), bb = $('.dp-book', body); if (t && bb) t.innerHTML = trailHTML(Number(bb.dataset.b)); }
+    /** 這一本翻完：「原本是…／最後變成…」的大對照 */
     function endHTML(b) {
       var bk = A.books[b], first = bk.pages[0], last = bk.pages[bk.pages.length - 1];
       if (!first || !last || first === last || m.flow !== 'alt') return '<div class="dp-bookend">' + DP.art('book', 'sm') + '<span>這本畫冊翻完了</span></div>';
-      return '<div class="dp-bookend"><span>從</span><b>' + esc(first.text || bk.title || '…') + '</b><span>傳到最後變成</span><b>' + (last.text != null ? esc(last.text) : '一張畫') + '</b></div>';
+      var li = bk.pages.length - 1;
+      function side(P, i, cls, label) {
+        var s = seatOf(P.seat);
+        return '<div class="dp-cmp ' + cls + '" style="' + DP.pcs(P.seat) + '"><small>' + label + '</small>' +
+          (isDraw(P) ? '<div class="dp-cmpart"><img alt="' + esc(name(P.seat)) + ' 的畫" src="' + imgOf(b, i) + '"></div>' : '<b>' + esc(P.text || bk.title || '…') + '</b>') +
+          '<span class="dp-cmpby">' + DP.face(s, 22, P.seat) + esc(name(P.seat)) + (s.ai ? '<em class="dp-tag ai">AI</em>' : '') + '</span></div>';
+      }
+      return '<div class="dp-bookend dp-compare" role="group" aria-label="從頭到尾的對照">' + side(first, 0, 'a', '原本是…') +
+        '<div class="dp-cmpmid" aria-hidden="true"><svg viewBox="0 0 24 24" class="dp-i"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><small>傳了 ' + li + ' 手</small></div>' +
+        side(last, li, 'b', '最後變成…') + '</div>';
     }
     // ── 投票 ──
     function tally(cat) { var t = {}; Object.keys(A.fx.votes[cat] || {}).forEach(function (s) { var v = String(A.fx.votes[cat][s]); (t[v] || (t[v] = [])).push(Number(s)); }); return t; }
@@ -305,7 +334,7 @@
       var maxB = Math.max.apply(null, [0].concat(Object.keys(tb).map(function (k) { return tb[k].length; }))), maxF = Math.max.apply(null, [0].concat(Object.keys(tf).map(function (k) { return tf[k].length; })));
       // 最多票的只有一個才叫「大家最喜歡」；好幾個一樣多就標「並列」
       var tieB = Object.keys(tb).filter(function (k) { return tb[k].length === maxB; }).length > 1, tieF = Object.keys(tf).filter(function (k) { return tf[k].length === maxF; }).length > 1;
-      function voters(arr) { return (arr || []).slice(0, 6).map(function (s) { return DP.face(seatOf(s), 18); }).join(''); }
+      function voters(arr) { return (arr || []).slice(0, 6).map(function (s) { return DP.face(seatOf(s), 18, s); }).join(''); }
       var mineB = A.fx.votes.best[meSeat], mineF = A.fx.votes.fun[meSeat];
       return '<section class="dp-votes" data-k="votes"><div class="dp-card-h"><b>投票</b><small>可以不投，也可以改票；不排名次，只看大家喜歡哪一個' + (A.seats.some(function (q) { return q.ai; }) ? '。AI 角色也會投票' : '') + '</small></div>' +
         (draws.length ? '<h4>最佳畫作</h4><div class="dp-vgrid">' + draws.slice(0, 48).map(function (d) {
@@ -315,7 +344,7 @@
         }).join('') + '</div>' : '') +
         (A.books.length > 1 ? '<h4>' + (m.flow === 'alt' ? '最好笑的傳話' : '最喜歡的一本') + '</h4><div class="dp-vlist">' + A.books.map(function (bk, b) {
           var arr = tf[String(b)] || [], top = arr.length && arr.length === maxF, last = bk.pages[bk.pages.length - 1], badge = top ? (tieF ? '<em class="tie">並列</em>' : '<em>大家最喜歡</em>') : '', withAI = aiIn(A, bk.pages);
-          return '<button type="button" class="dp-vrow' + (String(mineF) === String(b) ? ' on' : '') + (top ? ' top' : '') + '" data-a="vote" data-c="fun" data-v="' + b + '">' + DP.face(A.seats[bk.owner], 28) +
+          return '<button type="button" class="dp-vrow' + (String(mineF) === String(b) ? ' on' : '') + (top ? ' top' : '') + '" data-a="vote" data-c="fun" data-v="' + b + '">' + DP.face(A.seats[bk.owner], 30) +
             '<span><b>' + esc(DP.clip(bk.title || name(bk.owner) + ' 的畫冊', 16)) + (withAI ? ' <small class="dp-tag ai">有 AI</small>' : '') + '</b><small>' + (last && last.text != null && m.flow === 'alt' ? '→ ' + esc(DP.clip(last.text, 16)) : bk.pages.length + ' 頁') + '</small></span>' +
             (arr.length ? '<i class="dp-vn">' + voters(arr) + '<b>' + arr.length + '</b></i>' : '') + badge + '</button>';
         }).join('') + '</div>' : '') + '</section>';
@@ -343,10 +372,11 @@
       if (!rv) return '<div class="dp-row center"><button type="button" class="dp-btn" data-a="again">' + ic('refresh') + '從頭再播一次</button><button type="button" class="dp-btn ghost" data-a="lobby">回大廳</button></div>';
       var bk = A.books[rv.b], lastPage = rv.p >= bk.pages.length - 1, lastBook = rv.b >= A.books.length - 1;
       var nextLabel = !lastPage ? '下一頁' : !ended[rv.b] ? (anim ? '播成動畫' : m.flow === 'alt' ? '看結果' : '翻完這本') : !lastBook ? '下一本' : '看完了，去投票';
-      return '<div class="dp-revbar">' + (ctl.host ? '<button type="button" class="dp-ib' + (auto ? ' on' : '') + '" data-a="auto" aria-pressed="' + auto + '" aria-label="' + (auto ? '暫停自動播放' : '自動播放') + '">' + ic(auto ? 'pause' : 'play') + '</button>' +
-        '<div class="dp-seg sm" data-a="speed">' + [['slow', '慢'], ['mid', '中'], ['fast', '快']].map(function (x) { return '<button type="button" data-v="' + x[0] + '"' + (speed === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>' : '<span class="dp-note">房主在翻頁</span>') +
-        '<span class="dp-revpos">' + (rv.b + 1) + ' / ' + A.books.length + ' 本 ・ ' + (rv.p + 1) + ' / ' + bk.pages.length + ' 頁</span>' +
-        (ctl.host ? '<button type="button" class="dp-btn pri" data-a="next">' + esc(nextLabel) + ic('next') + '</button><button type="button" class="dp-link" data-a="skip">全部打開</button>' : '') + '</div>';
+      return '<div class="dp-revmeta"><span class="dp-revpos"><b>' + (rv.b + 1) + '</b> / ' + A.books.length + ' 本 ・ <b>' + (rv.p + 1) + '</b> / ' + bk.pages.length + ' 頁</span>' +
+        (ctl.host ? '<button type="button" class="dp-link" data-a="skip">全部打開</button>' : '<span class="dp-note">房主在翻頁</span>') + '</div>' +
+        (ctl.host ? '<div class="dp-revbar"><button type="button" class="dp-ib dp-autob' + (auto ? ' on' : '') + '" data-a="auto" aria-pressed="' + auto + '" aria-label="' + (auto ? '暫停自動播放' : '自動播放') + '">' + ic(auto ? 'pause' : 'play') + '</button>' +
+        '<div class="dp-seg sm" data-a="speed" role="group" aria-label="翻頁速度">' + [['slow', '慢'], ['mid', '中'], ['fast', '快']].map(function (x) { return '<button type="button" data-v="' + x[0] + '"' + (speed === x[0] ? ' class="on"' : '') + ' aria-pressed="' + (speed === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+        '<button type="button" class="dp-btn pri dp-nextb" data-a="next">' + esc(nextLabel) + ic('next') + '</button></div>' : '');
     }
 
     function paint() {
@@ -356,11 +386,13 @@
       var on = $('.dp-btab.on', tabs); if (on) setTimeout(function () { DP.intoView(on); }, 30);
       body.innerHTML = bookHTML(tab);
       body.classList.toggle('has-votes', !!$('[data-k=votes]', body));
-      $('[data-k=foot]', scr).innerHTML = footHTML();
+      $('[data-k=foot]', scr).innerHTML = footHTML(); syncLive();
       DP.hydrate(scr);
       if (anim && $('[data-k=flip]', body)) startFlip(tab);
     }
-    function paintFoot() { $('[data-k=foot]', scr).innerHTML = footHTML(); }
+    function paintFoot() { $('[data-k=foot]', scr).innerHTML = footHTML(); syncLive(); }
+    /** 正在揭曉、這一本還沒翻完：舞台模式（一次一頁、放大）；翻完或全部打開就攤開整本 */
+    function syncLive() { var on = !!(rv && tab === rv.b && !ended[rv.b]); scr.classList.toggle('is-live', on); scr.classList.toggle('is-show', !!rv); syncTrail(); }
     /** 別人按的表情、留言、投票到了：只換那幾塊，打到一半的留言不會不見 */
     function refreshFx() {
       $$('.dp-pg[data-k]', body).forEach(function (li) {
@@ -396,8 +428,9 @@
     function revealCurrent() {
       var b = rv.b, pg = rv.p, list = $('[data-k=pages]', body); if (!list || tab !== b) return;
       var tmp = document.createElement('div'); tmp.innerHTML = pageHTML(b, pg);
-      var li = tmp.firstChild; li.classList.add('in'); list.appendChild(li); DP.hydrate(li);
-      try { li.scrollIntoView({ behavior: DP.reduce ? 'auto' : 'smooth', block: 'center' }); } catch (e) { li.scrollIntoView(); }
+      var li = tmp.firstChild; li.classList.add('in'); $$('.dp-pg.in', list).forEach(function (x) { x.classList.remove('in'); }); list.appendChild(li); DP.hydrate(li); syncTrail();
+      // 正在前面某一頁打留言：不把畫面拉走（新的一頁就在下面，進度點也會亮）
+      if (!typing()) { try { li.scrollIntoView({ behavior: DP.reduce ? 'auto' : 'smooth', block: 'center' }); } catch (e) { li.scrollIntoView(); } }
       playPage(b, pg);
     }
     /** 剛翻開的這一頁：音效、角色的表情、畫的頁面重播筆畫；播完（或文字頁停一下）再決定下一步 */
@@ -422,7 +455,8 @@
       if (tab === b) {
         refreshBook(b);
         var endEl = $('.dp-bookend', body) || $('[data-k=flip]', body);
-        if (endEl) setTimeout(function () { try { (anim ? $('[data-k=flip]', body) || endEl : endEl).scrollIntoView({ behavior: DP.reduce ? 'auto' : 'smooth', block: 'center' }); } catch (e) { /* 略過 */ } }, 60);
+        // 正在打留言就停在那個留言框（整本攤開後位置會變），不然捲到「這本翻完了」
+        if (endEl) setTimeout(function () { var ci = typing() && $('.dp-pg[data-k="' + openCmt + '"] [data-k=cmts]', body); try { (ci || (anim ? $('[data-k=flip]', body) || endEl : endEl)).scrollIntoView({ behavior: DP.reduce || ci ? 'auto' : 'smooth', block: 'center' }); } catch (e) { /* 略過 */ } }, 60);
       }
       DP.sfx('reveal');
       paintFoot();
@@ -445,11 +479,18 @@
       var li = $('.dp-pg[data-k="' + key(rv.b, rv.p) + '"]', body); if (li) li.classList.add('in');
       playPage(rv.b, rv.p);
     }
+    /** 留言框裡有沒有打到一半的字、或游標正在裡面 */
+    function typing() { var i = openCmt && $('.dp-pg[data-k="' + openCmt + '"] [data-k=ctext]', body); return !!(i && (i.value || document.activeElement === i)); }
     function refreshBook(b) {
       if (tab !== b) return;
-      var keep = body.scrollTop;
+      var keep = body.scrollTop, pgs = $('[data-k=pages]', body), keepP = pgs ? pgs.scrollTop : 0;
+      var ci = openCmt && $('.dp-pg[data-k="' + openCmt + '"] [data-k=ctext]', body), typed = ci ? ci.value : '', focused = !!(ci && document.activeElement === ci);
       stopFlip();
       body.innerHTML = bookHTML(b); DP.hydrate(body); body.scrollTop = keep;
+      pgs = $('[data-k=pages]', body); if (pgs) pgs.scrollTop = keepP;
+      // 翻完這本整本重畫：打到一半的留言、游標都留著
+      var ni = openCmt && $('.dp-pg[data-k="' + openCmt + '"] [data-k=ctext]', body);
+      if (ni) { ni.value = typed; if (focused) try { ni.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }
       if (anim && $('[data-k=flip]', body)) startFlip(b);
     }
     function finish() {
@@ -477,7 +518,7 @@
       });
     }
     function bubble(li, seat, text) {
-      var d = document.createElement('div'); d.className = 'dp-abub'; d.innerHTML = DP.face(seat, 22) + (seat && seat.ai ? '<em class="dp-tag ai">AI</em>' : '') + '<span>' + esc(text) + '</span>';
+      var d = document.createElement('div'); d.className = 'dp-abub'; d.style.setProperty('--pc', DP.pc(live.indexOf(seat) >= 0 ? live.indexOf(seat) : A.seats.indexOf(seat))); d.innerHTML = DP.face(seat, 22) + '<b>' + esc((seat && seat.name) || '') + '</b>' + (seat && seat.ai ? '<em class="dp-tag ai">AI</em>' : '') + '<span>' + esc(text) + '</span>';
       li.appendChild(d); DP.hydrate(d); setTimeout(function () { d.classList.add('out'); setTimeout(function () { d.remove(); }, 400); }, 3800);
     }
     function aiReact(b, pg) {

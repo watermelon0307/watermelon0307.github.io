@@ -3,76 +3,124 @@
  * 深色：<html class="wk-night">（設定 → 外觀與主題 → 系統配色的夜／深夜／灰，或跟著裝置）時換成夜晚的手帳。
  * .dpc-* 是畫板（dp-canvas.js），.dp-* 是遊戲畫面（drawparty.js）。 */
 #dp {
-  --paper: #FBF6EC; --ink: #4A3F35; --sub: #6B5F54; --dim: #A79C8F; --line: rgba(74, 63, 53, .18); --line2: rgba(74, 63, 53, .32);
-  --card: #FFFDF7; --card2: #F5EEDF; --soft: rgba(74, 63, 53, .05); --well: rgba(74, 63, 53, .07);
-  --pink: #E9A8B5; --pink-d: #C97C8E; --sage: #8FA98B; --sage-d: #6E8A6A; --butter: #F3D58A; --butter-d: #C9A24A; --sky: #9CC6E8; --sky-d: #5F93BF; --lilac: #C3B1E1; --lilac-d: #8E76B8;
-  --acc: #D9826B; --acc-d: #B8634D; --on: #FFFFFF; --bad: #C9645F; --good: #5E9A6B;
+  /* ── 派對節目 Party show：設計系統（顏色、圓角、陰影、字級、間距、動態）──
+   * 顏色：奶油白的攝影棚底，飽和但互相協調的八色；每位玩家一個代表色（--s0～--s7，JS 用 DP.pc(座位) 給 --pc）。
+   * 形狀：胖胖的圓角卡片＋柔和的層次陰影；主要按鈕有一道厚底邊（按下去會沉）。
+   * 字：系統圓體（ui-rounded）＋蘋方；標題 800 粗。數字用圓體。 */
+  --paper: #FFF7EE; --ink: #2B2340; --sub: #5F5872; --dim: #A49DB3; --line: rgba(43, 35, 64, .11); --line2: rgba(43, 35, 64, .24);
+  --card: #FFFFFF; --card2: #F7F2FF; --soft: rgba(43, 35, 64, .05); --well: rgba(43, 35, 64, .06);
+  --pink: #FF8FB8; --pink-d: #D63D78; --sage: #5FD0A8; --sage-d: #13976E; --butter: #FFD15C; --butter-d: #C98A00; --sky: #79B4FF; --sky-d: #2F6FD6; --lilac: #B79CFF; --lilac-d: #6E43E0;
+  --acc: #FF5D5D; --acc-d: #E03E45; --on: #FFFFFF; --bad: #F05252; --good: #1FBF8F;
   /* 文字、實心按鈕用的深一點的版本（對比 4.5 以上）；--acc、--bad、--good 留給線條、底色、點綴 */
-  --acc-fill: #A8553F; --acc-fill-d: #7E3B2B; --acc-t: #9A4B37; --bad-t: #A94F4A; --good-t: #3F7A4C; --on-acc: #FFFDF7;
-  --r: 18px; --r2: 12px; --sk: 255px 18px 225px 18px / 18px 225px 18px 255px; --sk2: 18px 225px 18px 255px / 255px 18px 225px 18px;
-  --font: "Klee One", "Yomogi", "Zen Kurenaido", "jf-openhuninn-2.0", "HanziPen TC", "Hannotate TC", "Zen Maru Gothic", -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
-  --num: "Jost", "Avenir Next", "Futura", -apple-system, sans-serif;
-  --shadow: 0 6px 16px -10px rgba(74, 63, 53, .45); --shadow2: 0 14px 32px -18px rgba(74, 63, 53, .55);
-  --tape: rgba(233, 168, 181, .55); --tape2: rgba(156, 198, 232, .55); --tape3: rgba(243, 213, 138, .65);
-  --dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='2' cy='2' r='1' fill='%237A6E62' fill-opacity='.13'/%3E%3C/svg%3E") 0 0 / 24px 24px;
-  --board: #EFE6D6;
+  --acc-fill: #D93445; --acc-fill-d: #A31F31; --acc-t: #C42A3A; --bad-t: #C42A3A; --good-t: #0E7F5C; --on-acc: #FFFFFF;
+  /* 八個代表色 */
+  --s0: #FF5D5D; --s1: #3B8CFF; --s2: #FFB020; --s3: #8C5CF5; --s4: #1FBF8F; --s5: #FF5FA8; --s6: #12B5C9; --s7: #7CB342;
+  --party: linear-gradient(120deg, #FF5D5D 0%, #FF8A3D 48%, #FFB020 100%);
+  --party2: linear-gradient(120deg, #8C5CF5 0%, #3B8CFF 100%);
+  /* 圓角 */
+  --r: 24px; --r2: 16px; --r3: 12px; --sk: 18px; --sk2: 24px;
+  /* 字 */
+  --font: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "PingFang TC", "Hiragino Sans", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  --num: ui-rounded, "SF Pro Rounded", "Avenir Next", -apple-system, BlinkMacSystemFont, sans-serif;
+  --t-xs: 12px; --t-s: 13px; --t-m: 15px; --t-l: 18px; --t-xl: 22px; --t-2xl: 28px; --t-3xl: 36px;
+  /* 間距 */
+  --g1: 4px; --g2: 8px; --g3: 12px; --g4: 16px; --g5: 24px; --g6: 32px;
+  /* 陰影：一層很淡的實邊＋一層柔和的落影 */
+  --shadow: 0 1px 0 rgba(43, 35, 64, .04), 0 10px 24px -14px rgba(43, 35, 64, .38);
+  --shadow2: 0 2px 0 rgba(43, 35, 64, .05), 0 22px 44px -22px rgba(43, 35, 64, .5);
+  --float: 0 1px 0 rgba(43, 35, 64, .05), 0 12px 30px -12px rgba(43, 35, 64, .42), 0 0 0 1px rgba(43, 35, 64, .07);
+  /* 動態 */
+  --e-pop: cubic-bezier(.34, 1.56, .64, 1); --e-out: cubic-bezier(.2, .8, .2, 1); --d1: .15s; --d2: .28s; --d3: .5s;
+  --tape: rgba(255, 143, 184, .6); --tape2: rgba(121, 180, 255, .6); --tape3: rgba(255, 209, 92, .7);
+  --dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='6' cy='8' r='1.6' fill='%23FF5D5D' fill-opacity='.16'/%3E%3Ccircle cx='38' cy='22' r='1.4' fill='%233B8CFF' fill-opacity='.16'/%3E%3Crect x='20' y='44' width='6' height='2.4' rx='1.2' transform='rotate(-30 23 45)' fill='%23FFB020' fill-opacity='.24'/%3E%3Ccircle cx='54' cy='52' r='1.5' fill='%238C5CF5' fill-opacity='.14'/%3E%3C/svg%3E") 0 0 / 64px 64px;
+  --board: #ECE7F7; --mat: rgba(110, 67, 224, .07);
   color: var(--ink); font: 400 14px/1.55 var(--font); -webkit-font-smoothing: antialiased;
 }
 html.wk-night #dp {
-  --paper: #1E2130; --ink: #EDE6DA; --sub: #B9B0A4; --dim: #857D74; --line: rgba(237, 230, 218, .16); --line2: rgba(237, 230, 218, .3);
-  --card: #272B3C; --card2: #2F3346; --soft: rgba(237, 230, 218, .05); --well: rgba(237, 230, 218, .08);
-  --pink: #D98FA0; --pink-d: #F0B5C3; --sage: #7F9C7B; --sage-d: #A9C7A4; --butter: #D9B865; --butter-d: #F0D58E; --sky: #6F9CC4; --sky-d: #A6CBEB; --lilac: #9F8BC6; --lilac-d: #C9B8EC;
-  --acc: #E0937D; --acc-d: #F2B19F; --on: #1E2130; --bad: #E38A85; --good: #8CC79A;
-  --acc-fill: #E8A08A; --acc-fill-d: #B8634D; --acc-t: #F2B19F; --bad-t: #F0A39E; --good-t: #9AD3A8; --on-acc: #1E2130;
-  --shadow: 0 6px 18px -10px rgba(0, 0, 0, .7); --shadow2: 0 14px 34px -16px rgba(0, 0, 0, .8);
-  --tape: rgba(217, 143, 160, .4); --tape2: rgba(111, 156, 196, .45); --tape3: rgba(217, 184, 101, .45);
-  --dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='2' cy='2' r='1' fill='%23EDE6DA' fill-opacity='.08'/%3E%3C/svg%3E") 0 0 / 24px 24px;
-  --board: #171A26;
+  --paper: #16132A; --ink: #F4F0FF; --sub: #BCB4D0; --dim: #7E7796; --line: rgba(244, 240, 255, .12); --line2: rgba(244, 240, 255, .26);
+  --card: #221E3A; --card2: #2A2547; --soft: rgba(244, 240, 255, .05); --well: rgba(244, 240, 255, .08);
+  --pink: #FF8FB8; --pink-d: #FFB3CF; --sage: #4CC79E; --sage-d: #8BE3C3; --butter: #F2C24F; --butter-d: #FFDB85; --sky: #5E9EF5; --sky-d: #A9CBFF; --lilac: #9C82F0; --lilac-d: #CBB9FF;
+  --acc: #FF6B6B; --acc-d: #FF9A9A; --on: #16132A; --bad: #FF7A7A; --good: #4CD3A5;
+  --acc-fill: #FF6B6B; --acc-fill-d: #B83A47; --acc-t: #FF9A9A; --bad-t: #FF9A9A; --good-t: #7FE0BE; --on-acc: #22102A;
+  --s0: #FF6B6B; --s1: #5E9EF5; --s2: #FFBE3D; --s3: #A07BFF; --s4: #35CC9A; --s5: #FF77B4; --s6: #2CC3D6; --s7: #93C95A;
+  --shadow: 0 1px 0 rgba(0, 0, 0, .3), 0 10px 26px -12px rgba(0, 0, 0, .7); --shadow2: 0 2px 0 rgba(0, 0, 0, .3), 0 22px 44px -18px rgba(0, 0, 0, .8);
+  --float: 0 12px 30px -12px rgba(0, 0, 0, .8), 0 0 0 1px rgba(244, 240, 255, .1);
+  --tape: rgba(255, 143, 184, .4); --tape2: rgba(94, 158, 245, .45); --tape3: rgba(242, 194, 79, .45);
+  --dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='6' cy='8' r='1.6' fill='%23FF6B6B' fill-opacity='.2'/%3E%3Ccircle cx='38' cy='22' r='1.4' fill='%235E9EF5' fill-opacity='.2'/%3E%3Ccircle cx='54' cy='52' r='1.5' fill='%23A07BFF' fill-opacity='.2'/%3E%3C/svg%3E") 0 0 / 64px 64px;
+  --board: #0F0D1F; --mat: rgba(160, 123, 255, .08);
 }
 
-/* ───────── 畫板（dp-canvas.js） ───────── */
-.dpc { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: auto minmax(0, 1fr) auto; width: 100%; height: 100%; min-height: 0; container-type: size; container-name: dpc; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.dpc-stage { position: relative; grid-row: 2; grid-column: 1 / -1; min-height: 0; overflow: hidden; touch-action: none; cursor: crosshair; border-radius: var(--r2); background: var(--board) var(--dots); }
-.dpc-ro .dpc-stage, .dpc-bare .dpc-stage { grid-row: 1 / -1; cursor: default; }
+/* ───────── 畫板（dp-canvas.js） ─────────
+ * 畫紙放在一張淡紫色的切割墊上（墊子有細格線，一看就是「桌面」，不是畫壞的邊框）；
+ * 工具是一顆浮動的膠囊：窄的時候橫在畫布上方（常用的五顆＋「更多」），寬的時候直立在左邊、全部攤開；顏色與粗細是另一張浮動卡。 */
+.dpc { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; width: 100%; height: 100%; min-height: 0; container-type: size; container-name: dpc; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.dpc-stage { position: relative; grid-row: 2; grid-column: 1 / -1; min-height: 0; overflow: hidden; touch-action: none; cursor: crosshair; border-radius: 20px;
+  background: linear-gradient(var(--mat) 1px, transparent 1px) 0 0 / 22px 22px, linear-gradient(90deg, var(--mat) 1px, transparent 1px) 0 0 / 22px 22px, var(--board);
+  box-shadow: inset 0 0 0 1px var(--line), inset 0 3px 10px -6px rgba(43, 35, 64, .25); }
+.dpc-ro .dpc-stage, .dpc-bare .dpc-stage { grid-row: 1 / -1; cursor: default; border-radius: inherit; background: var(--board); box-shadow: none; }
+.dpc-ro, .dpc-bare { gap: 0; }
 .dpc-cv { position: absolute; left: 0; top: 0; display: block; touch-action: none; }
-.dpc-hint { position: absolute; left: 50%; top: 10px; z-index: 3; max-width: calc(100% - 24px); transform: translate(-50%, -8px); padding: 6px 14px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 13px; line-height: 1.4; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
-.dpc-hint.on { opacity: .94; transform: translate(-50%, 0); }
+.dpc-hint { position: absolute; left: 50%; top: 10px; z-index: 3; max-width: calc(100% - 24px); transform: translate(-50%, -8px); padding: 7px 16px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 600; line-height: 1.4; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s var(--e-pop); }
+.dpc-hint.on { opacity: .96; transform: translate(-50%, 0); }
 .dpc-locked .dpc-stage { cursor: not-allowed; }
 
-.dpc-bar { grid-row: 1; grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; padding: 4px 2px 8px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* 工具膠囊 */
+.dpc-bar { grid-row: 1; grid-column: 1 / -1; justify-self: center; display: flex; align-items: center; gap: 2px; max-width: 100%; padding: 4px; border-radius: 26px; background: var(--card); box-shadow: var(--float); overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .dpc-bar::-webkit-scrollbar { display: none; }
-.dpc-tools, .dpc-hist { display: flex; gap: 4px; flex: none; }
-.dpc-hist { margin-left: auto; padding-left: 8px; border-left: 1.5px dashed var(--line); }
-.dpc-btn { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 48px; height: 52px; padding: 4px 6px; border: 0; border-radius: 14px; background: transparent; color: var(--sub); font: inherit; font-size: 12px; line-height: 1.1; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .15s, color .15s, transform .1s; }
+.dpc-tools, .dpc-hist { display: flex; gap: 2px; flex: none; }
+.dpc-hist { margin-left: 2px; padding-left: 4px; border-left: 1.5px solid var(--line); }
+.dpc-morebtn { margin-left: 2px; }
+.dpc-btn { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 48px; height: 50px; padding: 4px 5px; border: 0; border-radius: 20px; background: transparent; color: var(--sub); font: inherit; font-size: 12px; font-weight: 600; line-height: 1.1; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background var(--d1), color var(--d1), transform var(--d1) var(--e-pop); }
 .dpc-btn span { white-space: nowrap; }
-.dpc-btn:active { transform: scale(.94); }
+.dpc-btn:active { transform: scale(.9); }
 .dpc-btn:hover { background: var(--soft); color: var(--ink); }
-.dpc-btn.on { color: var(--ink); background: linear-gradient(transparent 56%, var(--butter) 56%, var(--butter) 88%, transparent 88%); }
-.dpc-btn.on .dpc-i { stroke-width: 2; }
-.dpc-btn:disabled { opacity: .35; pointer-events: none; }
+.dpc-btn.on { color: #fff; background: var(--party2); box-shadow: 0 6px 14px -8px rgba(110, 67, 224, .9); }
+.dpc-btn.on .dpc-i { stroke-width: 2.1; }
+.dpc-btn:disabled { opacity: .32; pointer-events: none; }
 .dpc-danger { color: var(--bad-t); }
 .dpc-i { width: 24px; height: 24px; flex: none; }
+.dpc-morebtn[aria-expanded="true"] { background: var(--ink); color: var(--card); }
+/* 「更多」：窄的時候是從膠囊下面彈出來的面板 */
+.dpc-more { display: none; }
+.dpc-more.on { position: absolute; z-index: 7; top: 66px; left: 50%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; width: min(360px, calc(100% - 8px)); padding: 10px; border-radius: 24px; background: var(--card); box-shadow: var(--float); transform: translateX(-50%); animation: dpcPop var(--d2) var(--e-pop) both; }
+.dpc-more::before { content: "更多工具"; grid-column: 1 / -1; padding: 0 6px 2px; color: var(--sub); font-size: 12px; font-weight: 700; letter-spacing: .08em; }
+.dpc-more2 { display: contents; }
+.dpc-more .dpc-btn { width: auto; height: 60px; border-radius: 18px; background: var(--soft); }
+.dpc-more .dpc-btn.on { background: var(--party2); }
+.dpc-more .dpc-danger { color: var(--bad-t); }
+@keyframes dpcPop { from { opacity: 0; transform: translateX(-50%) translateY(-6px) scale(.96); } }
 
-.dpc-side { grid-row: 3; grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 2px 2px; }
-.dpc-colors { display: flex; align-items: center; gap: 6px; flex: 1 1 100%; flex-wrap: nowrap; min-width: 0; overflow-x: auto; padding: 3px 2px; scrollbar-width: none; }
+/* 顏色與粗細：一張浮動卡 */
+.dpc-side { grid-row: 3; grid-column: 1 / -1; display: flex; flex-direction: column; gap: 2px; padding: 4px 8px; border-radius: 22px; background: var(--card); box-shadow: var(--float); }
+.dpc-colors { display: flex; align-items: center; gap: 0; flex: none; flex-wrap: nowrap; min-width: 0; overflow-x: auto; padding: 0; scrollbar-width: none; }
 .dpc-colors::-webkit-scrollbar { display: none; }
 .dpc-colors > * { flex: none; }
-.dpc-cur { position: relative; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; background: conic-gradient(#E8536B, #F6D04D, #6BBF59, #3FA7A3, #4D8FE0, #8A6BD6, #E8536B); }
-.dpc-cur i { position: absolute; inset: 6px; border-radius: 50%; border: 2.5px solid var(--card); box-shadow: 0 0 0 1px var(--line); }
+.dpc-cur { position: relative; flex: none; width: 44px; height: 44px; margin-right: 4px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; background: conic-gradient(#FF5D5D, #FFB020, #FFE14D, #1FBF8F, #12B5C9, #3B8CFF, #8C5CF5, #FF5FA8, #FF5D5D); box-shadow: 0 3px 8px -3px rgba(43, 35, 64, .4); }
+.dpc-cur i { position: absolute; inset: 7px; border-radius: 50%; border: 3px solid var(--card); }
 /* 色塊：按得到的範圍 44×44，看得到的圓小一點（::before） */
 .dpc-sw { position: relative; width: 44px; height: 44px; flex: none; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.dpc-sw::before { content: ""; position: absolute; inset: 8px; border: 2px solid var(--card); border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px var(--line); transition: transform .12s, box-shadow .12s; }
-.dpc-sw:hover::before { transform: translateY(-1px); }
-.dpc-sw.on::before { transform: scale(1.14); box-shadow: 0 0 0 2px var(--ink); }
-.dpc-size { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: 1 1 100%; flex-wrap: wrap; }
-.dpc-size label, .dpc-rgb label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); }
-.dpc-size input[type=range], .dpc-rgb input[type=range] { width: 96px; height: 44px; margin: 0; accent-color: var(--acc); }
-.dpc-size b, .dpc-rgb b { min-width: 30px; font: 600 12px var(--num); color: var(--ink); text-align: right; }
-.dpc-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1px var(--line); }
-.dpc-dot.er { background: transparent; border: 1.5px dashed var(--sub); box-shadow: none; }
+.dpc-sw::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(43, 35, 64, .14); transition: transform var(--d1) var(--e-pop), box-shadow var(--d1); }
+.dpc-sw:hover::before { transform: scale(1.08); }
+.dpc-sw.on::before { transform: scale(1.12); box-shadow: inset 0 0 0 1px rgba(43, 35, 64, .14), 0 0 0 3px var(--card), 0 0 0 5px var(--ink); }
+.dpc-size { display: flex; align-items: center; gap: 8px; flex: none; flex-wrap: nowrap; min-width: 0; }
+.dpc-size label, .dpc-rgb label { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; font-weight: 600; color: var(--sub); }
+.dpc-size label { flex: 1 1 0; }
+.dpc-size label > span { flex: none; }
+.dpc-size input[type=range] { flex: 1 1 auto; width: auto; min-width: 0; }
+.dpc-size input[type=range], .dpc-rgb input[type=range] { height: 44px; margin: 0; accent-color: var(--lilac-d); }
+.dpc-size b, .dpc-rgb b { flex: none; min-width: 32px; font: 700 12px var(--num); color: var(--ink); text-align: right; }
+.dpc-prev { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: #F4EFE6; box-shadow: inset 0 0 0 1.5px var(--line); overflow: hidden; } /* 和紙一樣的底色：夜間也看得到深色筆的粗細 */
+.dpc-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1px rgba(43, 35, 64, .15); }
+.dpc-dot.er { background: var(--card) !important; border: 1.5px dashed var(--sub); box-shadow: none; }
+/* 滑桿：胖胖的軌道＋白色的圓鈕（按得到的高度還是 44） */
+.dpc-size input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
+.dpc-size input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 999px; background: linear-gradient(90deg, var(--sky), var(--lilac-d)); }
+.dpc-size input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -8px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--lilac-d), 0 3px 8px rgba(43, 35, 64, .3); }
+.dpc-size input[type=range]::-moz-range-track { height: 8px; border-radius: 999px; background: linear-gradient(90deg, var(--sky), var(--lilac-d)); }
+.dpc-size input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--lilac-d), 0 3px 8px rgba(43, 35, 64, .3); }
+.dpc-size input[type=range]:focus-visible { outline: 3px solid var(--sky-d); outline-offset: 2px; border-radius: 999px; }
 
-.dpc-pop { position: absolute; z-index: 5; left: 50%; bottom: 66px; width: min(420px, calc(100% - 16px)); max-height: min(62%, 460px); overflow-y: auto; transform: translateX(-50%); padding: 14px 14px 16px; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow2), 0 0 0 1px var(--line); }
-.dpc-pop::before { content: ""; position: absolute; top: -7px; left: 50%; width: 74px; height: 16px; transform: translateX(-50%) rotate(-2deg); background: var(--tape); border-radius: 2px; }
+.dpc-pop { position: absolute; z-index: 7; left: 50%; bottom: 8px; width: min(420px, calc(100% - 16px)); max-height: min(64%, 460px); overflow-y: auto; overscroll-behavior: contain; transform: translateX(-50%); padding: 14px 14px 16px; border-radius: var(--r); background: var(--card); box-shadow: var(--float); animation: dpcPop var(--d2) var(--e-pop) both; }
 .dpc-pop[hidden] { display: none; }
 .dpc-pop-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 15px; }
 .dpc-x { flex: none; width: 44px; height: 44px; padding: 11px; border: 0; border-radius: 50%; background: var(--soft); color: var(--sub); cursor: pointer; }
@@ -118,22 +166,46 @@ html.wk-night #dp {
 .dpc-wide:disabled { opacity: .4; }
 .dpc-wide .dpc-i { width: 20px; height: 20px; }
 
-/* 寬的畫板：工具直排在左邊、顏色與粗細在右邊（.dpc 是容器，所以版面規則都寫在子元素上；格線三欄三列一直都在，窄的時候大家橫跨全部） */
-@container dpc (min-width: 760px) and (min-height: 430px) {
-  .dpc-bar { grid-row: 1 / -1; grid-column: 1; flex-direction: column; align-items: stretch; overflow-x: visible; overflow-y: auto; padding: 0 8px 0 0; }
-  .dpc-tools, .dpc-hist { flex-direction: column; }
-  .dpc-hist { margin: 6px 0 0; padding: 6px 0 0; border-left: 0; border-top: 1.5px dashed var(--line); }
-  .dpc-btn { height: 46px; }
+
+/* 中等寬度（iPad 直拿、畫室）：膠囊還是橫的，但放得下，「更多」直接攤開成一排 */
+@container dpc (min-width: 640px) {
+  .dpc-tools { order: 1; } .dpc-more > .dpc-btn { order: 2; } .dpc-hist { order: 3; } .dpc-more2 > .dpc-btn { order: 4; }
+  .dpc-morebtn { display: none; }
+  .dpc-more, .dpc-more.on { display: contents; }
+  .dpc-more::before { display: none; }
+  .dpc-more .dpc-btn { width: auto; height: 50px; border-radius: 20px; background: transparent; }
+  .dpc-more .dpc-btn:hover { background: var(--soft); }
+  .dpc-more .dpc-btn.on { background: var(--party2); }
+  .dpc-more2 > :first-child { margin-left: 2px; padding-left: 6px; border-left: 1.5px solid var(--line); border-radius: 0 20px 20px 0; }
+  .dpc-btn { min-width: 52px; }
+  .dpc-side { flex-direction: row; align-items: center; gap: 8px; padding: 4px 10px; }
+  .dpc-side .dpc-colors { flex: 1 1 auto; }
+  .dpc-side .dpc-size { flex: 0 0 auto; flex-direction: column; align-items: stretch; gap: 0; width: 200px; }
+  .dpc-side .dpc-size label { flex: none; }
+  .dpc-side .dpc-prev { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
+/* 寬又是橫的畫板（iPad 橫拿）：工具膠囊直立在左邊排成兩欄、全部攤開；顏色與粗細在右邊（.dpc 是容器，所以版面規則都寫在子元素上） */
+@container dpc (min-width: 760px) and (min-height: 430px) and (min-aspect-ratio: 5 / 4) {
+  .dpc-bar { grid-row: 1 / -1; grid-column: 1; align-self: center; justify-self: start; display: grid; grid-template-columns: repeat(2, 58px); gap: 2px; max-height: 100%; overflow-x: visible; overflow-y: auto; padding: 6px; border-radius: 28px; }
+  .dpc-tools, .dpc-hist, .dpc-more, .dpc-more.on, .dpc-more2 { display: contents; }
+  .dpc-hist > :first-child { grid-column: 1; margin-top: 10px; }
+  .dpc-hist > :first-child + .dpc-btn { margin-top: 10px; }
+  .dpc-more2 > :first-child { margin: 0; padding: 0; border: 0; border-radius: 18px; }
+  .dpc-btn, .dpc-more .dpc-btn { min-width: 0; width: 58px; height: 52px; border-radius: 18px; }
   .dpc-stage { grid-row: 1 / -1; grid-column: 2; }
-  .dpc-side { grid-row: 1 / -1; grid-column: 3; flex-direction: column; flex-wrap: nowrap; align-items: stretch; width: 150px; padding: 0 0 0 10px; overflow-y: auto; }
-  .dpc-side .dpc-colors { display: grid; flex: none; grid-template-columns: repeat(3, 44px); gap: 0; justify-content: center; overflow: visible; }
-  .dpc-side .dpc-cur { grid-column: 1 / -1; justify-self: center; width: 44px; height: 44px; margin-bottom: 2px; }
-  .dpc-side .dpc-size { flex: none; flex-direction: column; align-items: stretch; margin: 6px 0 0; }
-  .dpc-side .dpc-size label { flex-wrap: wrap; justify-content: space-between; }
-  .dpc-side .dpc-size input[type=range] { width: 100%; order: 3; }
-  .dpc-side .dpc-dot { align-self: center; }
-  .dpc-pop { left: 74px; bottom: auto; top: 8px; transform: none; }
-  .dpc-pop::before { left: 40px; }
+  .dpc-side { grid-row: 1 / -1; grid-column: 3; align-self: center; flex-direction: column; flex-wrap: nowrap; align-items: stretch; width: 164px; max-height: 100%; padding: 10px; overflow-y: auto; border-radius: 28px; }
+  .dpc-side .dpc-colors { display: grid; flex: none; grid-template-columns: repeat(3, 44px); gap: 2px 0; justify-content: center; overflow: visible; }
+  .dpc-side .dpc-cur { grid-column: 1 / -1; justify-self: center; width: 52px; height: 52px; margin: 0 0 4px; }
+  .dpc-side .dpc-size { flex: none; flex-direction: column; align-items: stretch; gap: 0; width: auto; margin: 8px 0 0; padding-top: 8px; border-top: 1.5px solid var(--line); }
+  .dpc-side .dpc-size label { flex: none; flex-wrap: wrap; justify-content: space-between; }
+  .dpc-side .dpc-size input[type=range] { flex: none; width: 100%; height: 44px; order: 3; }
+  .dpc-side .dpc-prev { position: static; align-self: center; width: 56px; height: 56px; margin-bottom: 4px; overflow: hidden; clip: auto; }
+  .dpc-pop { left: 136px; bottom: auto; top: 8px; transform: none; animation-name: dpFade; }
+}
+/* 很矮的畫板（手機橫拿）：膠囊可以左右滑，復原那一組黏在右邊，一直看得到 */
+@container dpc (max-height: 379px) {
+  .dpc-bar { justify-self: stretch; }
+  .dpc-hist { position: sticky; right: 0; z-index: 1; background: var(--card); }
 }
 
 /* ───────── 遊戲畫面（dp-app.js、dp-room.js、dp-chain.js、dp-guess.js、dp-album.js） ───────── */
@@ -264,6 +336,8 @@ textarea.dp-in { resize: vertical; line-height: 1.5; }
 #dp .bg-face { --s: 44px; position: relative; flex: none; display: grid; place-items: center; width: var(--s); height: var(--s); overflow: hidden; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #F8E3E6, #E9C9CF); box-shadow: 0 0 0 1.5px var(--card), 0 0 0 2.5px var(--line2); }
 #dp .bg-face i { font: 700 calc(var(--s) * .42)/1 var(--font); font-style: normal; color: #8A5A64; }
 #dp .bg-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--card2); }
+/* 小於 29px 的頭像不印字（12px 放不下）：座位色的小圓，名字一定印在旁邊 */
+.dp-face.dp-ftiny, #dp .bg-face.dp-ftiny { background: radial-gradient(circle at 34% 30%, rgba(255, 255, 255, .6) 0 16%, transparent 17%), color-mix(in srgb, var(--pc, var(--sub)) 72%, var(--card)); }
 .dp-stk { display: inline-grid; place-items: center; flex: none; width: 56px; height: 56px; color: #4A3F35; }
 .dp-stk.sm { width: 40px; height: 40px; }
 .dp-stk.md { width: 64px; height: 64px; }
@@ -853,22 +927,9 @@ html.wk-night #dp .dp-reveal h2 { color: var(--acc); }
 .dp-gplay.is-final.chat-open .dp-gside { max-height: 40%; }
 
 /* 左右捲動的長條：邊緣淡出，表示還可以滑 */
-.dp-hs.fl, .dpc-bar.dpc-fl, .dpc-colors.dpc-fl { -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px); mask-image: linear-gradient(90deg, transparent, #000 28px); }
-.dp-hs.fr, .dpc-bar.dpc-fr, .dpc-colors.dpc-fr { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
-.dp-hs.fl.fr, .dpc-bar.dpc-fl.dpc-fr, .dpc-colors.dpc-fl.dpc-fr { -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
-
-/* 窄的畫板（手機直拿）：工具一列、復原那一組換到第二列，不用左右滑就找得到 */
-@container dpc (max-width: 520px) and (min-height: 380px) {
-  .dpc-bar { flex-wrap: wrap; overflow: visible; row-gap: 2px; padding-bottom: 4px; -webkit-mask-image: none !important; mask-image: none !important; }
-  .dpc-tools { flex-wrap: wrap; flex: 1 1 100%; justify-content: space-between; gap: 0; }
-  .dpc-hist { flex: 1 1 100%; justify-content: space-between; margin: 0; padding: 2px 0 0; border-left: 0; border-top: 1.5px dashed var(--line); }
-  .dpc-btn { min-width: 44px; height: 48px; padding: 3px 4px; }
-}
-/* 很矮的畫板（手機橫拿）：工具還是一列可滑，但復原那一組黏在右邊，一直看得到 */
-@container dpc (max-height: 379px) {
-  .dpc-hist { position: sticky; right: 0; z-index: 1; background: var(--paper); box-shadow: -8px 0 8px -6px var(--paper); }
-  .dpc-bar.dpc-fr { -webkit-mask-image: none; mask-image: none; }
-}
+.dp-hs.fl, .dpc-colors.dpc-fl { -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px); mask-image: linear-gradient(90deg, transparent, #000 28px); }
+.dp-hs.fr, .dpc-colors.dpc-fr { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+.dp-hs.fl.fr, .dpc-colors.dpc-fl.dpc-fr { -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 
 /* ───── 平板、電腦 ───── */
 @media (min-width: 600px) {
@@ -918,6 +979,550 @@ html.wk-night #dp .dp-reveal h2 { color: var(--acc); }
   .dp-abody.has-votes > * { grid-column: 1; }
   .dp-abody.has-votes > .dp-votes { grid-column: 2; grid-row: 1 / span 12; position: sticky; top: 4px; max-width: none; max-height: calc(100dvh - 190px); margin: 6px 0 0; overflow-y: auto; overscroll-behavior: contain; }
 }
+/* ═════════ 派對節目 Party show（2026-12 視覺改版）═════════
+ * 用上面的設計系統把每個畫面重新排：胖卡片、厚底邊的按鈕、圓形大計時、每位玩家的代表色、浮動的工具膠囊、像節目一樣一頁一頁揭曉的畫冊。
+ * 動態都放在這裡（彈出、搖一下、蓋章）；系統設定「減少動態」時最底下的規則會全部關掉。 */
+
+/* ── 共用元件 ── */
+#dp { font-feature-settings: "palt" 1; }
+.dp-head { min-height: 64px; background: color-mix(in srgb, var(--paper) 86%, transparent); }
+.dp-ttl small { font-weight: 600; letter-spacing: .02em; }
+.dp-ttl h1 { font-size: 21px; font-weight: 800; letter-spacing: .03em; }
+.dp-head .dp-ib { border: 0; background: var(--card); box-shadow: var(--float); }
+.dp-head .dp-ib:hover { background: var(--card2); }
+.dp-head .dp-ib.on { background: var(--ink); color: var(--card); }
+.dp-btn { border: 0; border-radius: 16px; background: var(--card); font-weight: 700; box-shadow: 0 0 0 1.5px var(--line2), 0 3px 0 var(--line2); transition: transform var(--d1) var(--e-pop), box-shadow var(--d1), background var(--d1); }
+.dp-btn:hover { background: var(--card2); }
+.dp-btn:active { transform: translateY(3px); box-shadow: 0 0 0 1.5px var(--line2), 0 0 0 var(--line2); }
+.dp-btn.pri { background: var(--acc-fill); color: var(--on-acc); box-shadow: 0 4px 0 var(--acc-fill-d), 0 10px 18px -10px var(--acc-fill); }
+.dp-btn.pri:hover { background: color-mix(in srgb, var(--acc-fill) 92%, #000); }
+.dp-btn.pri:active { transform: translateY(4px); box-shadow: 0 0 0 var(--acc-fill-d); }
+.dp-btn.big { min-height: 56px; border-radius: 20px; font-size: 18px; font-weight: 800; letter-spacing: .04em; }
+.dp-btn.ghost { box-shadow: inset 0 0 0 1.5px var(--line2); background: transparent; }
+.dp-btn.ghost:active { transform: translateY(1px); }
+.dp-btn.bad { box-shadow: 0 4px 0 color-mix(in srgb, var(--bad-t) 60%, #000); }
+.dp-link { color: var(--acc-t); font-weight: 700; }
+.dp-card { border-radius: var(--r); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
+.dp-card-h b { font-size: 17px; font-weight: 800; }
+.dp-in { border-radius: 16px; border-width: 2px; border-color: var(--line); background: var(--card); }
+.dp-in:focus { border-color: var(--lilac-d); box-shadow: 0 0 0 4px color-mix(in srgb, var(--lilac-d) 18%, transparent); }
+.dp-chip.on, .dp-tabs button.on { border-color: transparent; background: var(--ink); color: var(--card); }
+.dp-seg { background: var(--well); }
+.dp-seg button.on { color: var(--ink); font-weight: 800; box-shadow: 0 2px 6px rgba(43, 35, 64, .16); }
+.dp-toggle input:checked + i, .dp-sw input:checked + i { background: var(--good); }
+.dp-tag { font-weight: 700; }
+.dp-tag.ai { background: color-mix(in srgb, var(--s1) 18%, var(--card)); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--s1) 50%, transparent); }
+.dp-tape, .dp-onl-off::before, .dp-codecard::before, .dp-onl-over::before { display: none; }
+/* 面板：上面一條可以拉的把手（取代紙膠帶） */
+.dp-sheet { border-radius: 28px 28px 0 0; }
+.dp-sheet::before { top: 8px; width: 40px; height: 5px; transform: translateX(-50%); border-radius: 999px; background: var(--line2); }
+.dp-sheet-h { padding-top: 22px; font-size: 18px; font-weight: 800; }
+.dp-toast { border-radius: 18px; background: rgba(43, 35, 64, .96); font-weight: 600; box-shadow: 0 12px 30px -10px rgba(43, 35, 64, .6); }
+.dp-face, #dp .bg-face { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--pc, var(--line2)); }
+.dp-h3 { font-weight: 800; }
+.dp-h3::after { border-top: 2px dotted var(--line2); }
+.dp-aichip { border-radius: 999px; background: var(--card); box-shadow: 0 0 0 1px var(--line); font-weight: 600; }
+
+/* ── 大廳：兩張主視覺卡 ── */
+.dp-hero { gap: 16px; }
+.dp-big { overflow: hidden; padding: 0; border-radius: 28px; background: var(--card); box-shadow: var(--shadow2), 0 0 0 1px var(--line); }
+.dp-big::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 118px; background: radial-gradient(circle at 18% 120%, rgba(255, 255, 255, .35) 0 34px, transparent 35px), radial-gradient(circle at 86% -10%, rgba(255, 255, 255, .28) 0 46px, transparent 47px), var(--party); }
+.dp-big.t-butter::before { background: radial-gradient(circle at 18% 120%, rgba(255, 255, 255, .35) 0 34px, transparent 35px), radial-gradient(circle at 86% -10%, rgba(255, 255, 255, .28) 0 46px, transparent 47px), var(--party2); }
+.dp-big > .dp-stk { position: relative; z-index: 1; margin: 20px 0 0 18px; padding: 8px; border-radius: 26px; background: #FFFDF8; box-shadow: 0 10px 22px -12px rgba(43, 35, 64, .6); transform: rotate(-4deg); }
+.dp-big.t-butter > .dp-stk { transform: rotate(4deg); }
+/* 主視覺卡的色帶上撒幾筆白色的手繪線（星星、波浪、圈圈），像畫在節目看板上 */
+.dp-big::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 118px; pointer-events: none; opacity: .5;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 118' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M150 28l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z'/%3E%3Cpath d='M182 78c6-8 12 8 18 0s12 8 18 0'/%3E%3Ccircle cx='214' cy='34' r='7'/%3E%3Cpath d='M120 92c4 0 6-3 6-6s-3-5-5-4-2 4 0 5'/%3E%3Cpath d='M228 104l6-6M231 98l3 6'/%3E%3C/svg%3E") right 8px top 0 / 240px 118px no-repeat; }
+@media (max-width: 599px) { .dp-big::after { height: 96px; background-size: 200px 96px; } }
+.dp-bigt { position: relative; z-index: 1; padding: 14px 18px 18px; }
+.dp-big .dp-en { color: var(--sub); font-weight: 800; letter-spacing: .24em; }
+.dp-big h2 { margin: 2px 0 6px; font-size: 30px; font-weight: 900; letter-spacing: .04em; }
+.dp-big p { font-size: 14.5px; }
+.dp-herobtns .dp-btn:not(.big) { box-shadow: 0 0 0 1.5px var(--line2), 0 3px 0 var(--line2); }
+.dp-herobtns .dp-btn.ghost { box-shadow: inset 0 0 0 1.5px var(--line2); }
+.dp-quick { border-style: solid; border-color: var(--line); border-radius: 18px; background: var(--card2); }
+.dp-brand b { font-weight: 900; background: var(--party); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#dp .dp-big { display: block; }
+@media (max-width: 599px) {
+  .dp-big { display: block; padding: 0; }
+  .dp-big > .dp-stk { float: none; display: grid; width: 92px; height: 92px; margin: 18px 0 0 16px; }
+  .dp-bigt { padding: 10px 16px 16px; }
+  .dp-big::before { height: 96px; }
+}
+.dp-mode { border-radius: 20px; box-shadow: var(--shadow), 0 0 0 1px var(--line); }
+.dp-mode::before { width: 5px; }
+.dp-mode-t b { font-weight: 800; }
+.dp-tile { border-radius: 22px; }
+.dp-tile b { font-weight: 800; }
+
+/* ── 開房間 ── */
+.dp-modepick { padding: 14px 16px 14px 14px; border-radius: 24px; background: linear-gradient(135deg, color-mix(in srgb, var(--t) 42%, var(--card)), var(--card) 72%); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
+.dp-modepick .dp-stk { padding: 4px; border-radius: 20px; background: #FFFDF8; box-shadow: 0 6px 14px -8px rgba(43, 35, 64, .5); transform: rotate(-3deg); }
+.dp-modepick b { font-size: 22px; font-weight: 900; }
+.dp-howbtn { width: 52px !important; height: 52px !important; border: 0 !important; box-shadow: var(--float); }
+/* 第一次玩的提示：圖、字、按鈕排成一列，叉叉在右上角，不會掉到下一行留一大塊空白 */
+.dp-tip { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 12px; padding: 12px 52px 12px 12px; border-radius: 20px; background: color-mix(in srgb, var(--butter) 26%, var(--card)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--butter-d) 30%, transparent); }
+.dp-tip > .dp-stk { grid-row: 1 / span 2; }
+.dp-tip p { font-weight: 600; }
+.dp-tip .dp-btn { justify-self: start; }
+.dp-tip .dp-ib { position: absolute; top: 4px; right: 4px; margin: 0; }
+.dp-seat { border: 0; border-radius: 20px; background: var(--card); box-shadow: 0 0 0 1.5px var(--line), 0 3px 0 var(--line); }
+.dp-seat::before { content: ""; position: absolute; left: 12px; right: 12px; top: 0; height: 4px; border-radius: 0 0 4px 4px; background: var(--pc, transparent); }
+.dp-seat.me { background: color-mix(in srgb, var(--pc, var(--acc)) 9%, var(--card)); box-shadow: 0 0 0 2px var(--pc, var(--acc)), 0 3px 0 color-mix(in srgb, var(--pc, var(--acc)) 50%, transparent); }
+.dp-seat.add { box-shadow: inset 0 0 0 2px var(--line2); background: transparent; }
+.dp-seat.add::before { display: none; }
+.dp-seat b { font-weight: 800; }
+.dp-startbar .dp-btn { min-width: 240px; }
+
+/* ── 傳話回合：頁首的圓形大計時 ── */
+.dp-phead { gap: 10px; }
+.dp-timer { --tc: var(--good); justify-content: center; width: 56px; min-width: 0; height: 56px; padding: 0; border-radius: 50%; background: conic-gradient(var(--tc) calc(var(--f, 1) * 360deg), var(--well) 0); font: 800 19px/1 var(--num); box-shadow: 0 6px 14px -8px rgba(43, 35, 64, .5); transition: transform var(--d2) var(--e-pop); }
+.dp-timer::before { inset: 5px; border-radius: 50%; background: var(--card); }
+.dp-timer .dp-i { display: none; }
+.dp-timer.hurry { --tc: var(--bad); background: conic-gradient(var(--tc) calc(var(--f, 1) * 360deg), color-mix(in srgb, var(--bad) 16%, var(--well)) 0); }
+.dp-timer.paused { opacity: .55; }
+/* 座位列：每個人一個代表色的圈，交了的打勾 */
+.dp-seatbar { gap: 6px 4px; padding-top: 0; padding-bottom: 10px; }
+.dp-sb { padding: 4px; border-radius: 50%; }
+.dp-sb .dp-face, .dp-sb .bg-face { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4.5px var(--pc, var(--line2)); }
+.dp-sb:not(.done) .dp-face, .dp-sb:not(.done) .bg-face { opacity: .5; box-shadow: 0 0 0 2px var(--paper), 0 0 0 4.5px color-mix(in srgb, var(--pc, var(--line2)) 45%, transparent); }
+.dp-sb > i { right: -2px; bottom: -2px; width: 20px; height: 20px; background: var(--card); color: var(--sub); box-shadow: 0 1px 3px rgba(43, 35, 64, .25); }
+.dp-sb.done > i { background: var(--good); color: #fff; }
+.dp-sb.me .dp-face, .dp-sb.me .bg-face { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4.5px var(--pc, var(--acc)), 0 6px 12px -4px var(--pc, var(--acc)); }
+/* 角色說的話：白色對話框，左邊是說話的人（代表色的邊），小尾巴指向上面的座位列 */
+.dp-bub { position: relative; flex: 1 1 100%; gap: 2px 8px; margin-top: 6px; padding: 7px 14px 7px 7px; border-radius: 18px; background: var(--card); color: var(--ink); font-size: 14px; font-weight: 600; box-shadow: var(--float); animation: none; }
+.dp-bub.new { animation: dpPopIn var(--d2) var(--e-pop) both; }
+.dp-bub::before { content: ""; position: absolute; left: 22px; top: -6px; width: 12px; height: 12px; transform: rotate(45deg); border-radius: 2px; background: var(--card); box-shadow: -1px -1px 0 rgba(43, 35, 64, .07); }
+.dp-bub > b { font-size: 13px; font-weight: 800; color: var(--ink); opacity: 1; }
+.dp-bub > span { flex: 1 1 120px; color: var(--sub); font-weight: 500; }
+.dp-bub .dp-tag.ai { background: color-mix(in srgb, var(--s1) 18%, var(--card)); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--s1) 50%, transparent); }
+.dp-bub .dp-demo { border-color: var(--line2); color: var(--sub); }
+@media (min-width: 700px) { .dp-bub { flex: 0 1 auto; max-width: 560px; margin: 0 0 0 8px; } .dp-bub::before { left: -5px; top: 50%; margin-top: -6px; } }
+@keyframes dpPopIn { from { opacity: 0; transform: scale(.6); } }
+
+/* ── 任務卡（寫、猜） ── */
+.dp-task { padding-top: 2px; }
+/* 寫題目、看圖猜：卡片（和傳遞路線）放在畫面中間，不是貼在最上面留下一大片空白 */
+.dp-task.k-write > .dp-taskcard, .dp-task.k-guess > .dp-taskcard, .dp-task.k-story > .dp-taskcard { margin-top: auto; }
+.dp-task > .dp-taskcard { margin-bottom: 0; }
+.dp-task.k-write > :last-child, .dp-task.k-guess > :last-child, .dp-task.k-story > :last-child { margin-bottom: auto; }
+.dp-taskcard { position: relative; margin: 10px auto auto; padding: 18px; border-radius: 28px; box-shadow: var(--shadow2), 0 0 0 1px var(--line); animation: dpRise var(--d3) var(--e-out) both; }
+@keyframes dpRise { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+.dp-taskcard::before { content: ""; position: absolute; left: 24px; right: 24px; top: 0; height: 5px; border-radius: 0 0 6px 6px; background: var(--pc, var(--party)); }
+.dp-cardtop { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
+.dp-cardtop > div { display: grid; min-width: 0; gap: 2px; }
+.dp-cardtop small { color: var(--sub); font-size: 12.5px; font-weight: 700; letter-spacing: .04em; }
+.dp-cardtop .dp-stk { padding: 4px; border-radius: 18px; background: color-mix(in srgb, var(--pc, var(--butter)) 16%, var(--card)); transform: rotate(-4deg); }
+.dp-ask { margin: 4px 0 12px; font-size: 19px; font-weight: 800; line-height: 1.4; }
+.dp-cardtop .dp-ask { margin: 0; text-align: left; font-size: 20px; }
+.dp-wcard textarea.dp-in { min-height: 120px; font-size: 20px; font-weight: 600; resize: none; background: color-mix(in srgb, var(--pc, var(--butter)) 5%, var(--card)); }
+.dp-given { padding: 16px; border-radius: 18px; background: color-mix(in srgb, var(--pc, var(--butter)) 10%, var(--card)); }
+.dp-given q { font-size: 22px; font-weight: 800; }
+.dp-task .dp-row { margin-top: 14px; }
+.dp-count { font-weight: 600; }
+/* 平板直拿：卡片大一點、略高於正中（視覺中心），寫字區給足空間 */
+@media (min-width: 700px) and (min-height: 900px) {
+  .dp-task.k-write::after, .dp-task.k-guess::after, .dp-task.k-story::after { content: ""; flex: 0 0 6vh; }
+  .dp-task.k-write > .dp-taskcard, .dp-task.k-guess > .dp-taskcard, .dp-task.k-story > .dp-taskcard { padding: 24px 26px; }
+  .dp-wcard textarea.dp-in { min-height: 190px; font-size: 24px; }
+  .dp-cardtop .dp-ask { font-size: 23px; }
+}
+/* 這本畫冊接下來傳給誰：一排頭像，最後是「一起翻開」 */
+.dp-route { width: 100%; max-width: 620px; margin: 14px auto auto; padding: 14px 16px 12px; border-radius: 24px; background: color-mix(in srgb, var(--card) 70%, transparent); box-shadow: inset 0 0 0 1.5px var(--line); animation: dpRise var(--d3) .08s var(--e-out) both; }
+.dp-route > small { display: block; margin: 0 0 8px; color: var(--sub); font-size: 12.5px; font-weight: 800; letter-spacing: .08em; }
+.dp-route ol { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; }
+.dp-route li { position: relative; display: grid; justify-items: center; gap: 4px; flex: 1 1 0; min-width: 0; text-align: center; }
+.dp-route li:not(:last-child)::after { content: ""; position: absolute; top: 18px; left: calc(50% + 24px); right: calc(-50% + 24px); height: 0; border-top: 2.5px dotted var(--line2); }
+.dp-route li .dp-face, .dp-route li .bg-face { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--pc, var(--line2)); }
+.dp-route b { max-width: 100%; overflow: hidden; font-size: 12.5px; font-weight: 800; white-space: nowrap; text-overflow: ellipsis; }
+.dp-route li > span { padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--pc, var(--sub)) 16%, var(--card)); color: var(--ink); font-size: 12px; font-weight: 700; }
+.dp-route li > i.dp-rai { position: absolute; top: 22px; left: calc(50% + 6px); padding: 0 4px; border-radius: 6px; background: var(--card); color: var(--ink); font: 800 12px/1.25 var(--num); font-style: normal; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--s1) 55%, transparent), 0 1px 2px rgba(43, 35, 64, .15); }
+.dp-route li.more i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--well); font: 800 13px var(--num); font-style: normal; }
+.dp-route li.end .dp-stk { width: 38px; height: 38px; }
+.dp-route li.end > span { background: var(--butter); }
+/* 看圖猜：是誰畫的、畫作放大、「看上一位怎麼畫」疊在畫的右下角 */
+.dp-cardby { display: flex; justify-content: center; margin: 0 0 10px; }
+.dp-who { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 3px; border-radius: 999px; background: color-mix(in srgb, var(--pc, var(--sub)) 14%, var(--card)); font-size: 13px; }
+.dp-who b { font-weight: 800; }
+.dp-who > span { color: var(--sub); font-weight: 600; }
+.dp-prevwrap { position: relative; }
+.dp-gcard .dp-prevdraw { border-radius: 18px; box-shadow: 0 0 0 1px var(--line), 0 10px 22px -16px rgba(43, 35, 64, .6); }
+.dp-prevwrap { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.dp-replaybtn { min-height: 44px; font-size: 14px; }
+.dp-gcard .dp-ask { margin-top: 10px; text-align: center; }
+.dp-gcard .dp-in.big { font-size: 20px; font-weight: 700; text-align: center; }
+
+/* ── 畫出來：題目票卡 ── */
+.dp-drawtop { gap: 8px; padding-bottom: 10px; }
+.dp-topic { position: relative; display: grid; padding: 8px 16px 9px 18px; border-radius: 18px; background: var(--card); box-shadow: var(--float), inset 5px 0 0 var(--pc, var(--acc)); }
+.dp-topic small { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; color: var(--sub); font-size: 12px; font-weight: 800; letter-spacing: .06em; }
+.dp-topicby { display: inline-flex; align-items: center; gap: 5px; letter-spacing: 0; font-weight: 600; }
+.dp-topicby .dp-face, .dp-topicby .bg-face { box-shadow: 0 0 0 1.5px var(--card), 0 0 0 3px var(--pc, var(--line2)); }
+.dp-topic q { font-size: 19px; font-weight: 900; letter-spacing: .02em; }
+.dp-rule { border-radius: 999px; background: var(--card); box-shadow: 0 0 0 1px var(--line); font-weight: 600; }
+.dp-submitrow { margin-top: 10px !important; }
+.dp-submitrow .dp-count { font-weight: 600; }
+.dp-submitrow .dp-btn.pri, .dp-task .dp-row .dp-btn.pri { min-width: 120px; min-height: 50px; font-size: 17px; }
+/* 交出去的那一下：按鈕搖一下 */
+.dp-btn.pri[data-a=submit]:active { animation: dpWiggle .4s ease both; }
+@keyframes dpWiggle { 25% { transform: translateY(3px) rotate(-3deg); } 60% { transform: translateY(3px) rotate(3deg); } }
+
+/* ── 依樣畫葫蘆：記住它 ── */
+.dp-peek { background: color-mix(in srgb, var(--paper) 70%, transparent); }
+.dp-peekcard { gap: 12px; padding: 16px; border-radius: 28px; box-shadow: var(--shadow2), 0 0 0 1px var(--line); animation: dpRise var(--d3) var(--e-pop) both; }
+.dp-peekh { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.dp-peekcard .dp-peekh small { color: var(--ink); font-size: 22px; font-weight: 900; letter-spacing: .06em; }
+.dp-peekcard .dp-peekn { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; background: var(--party); color: #fff; font: 900 26px/1 var(--num); box-shadow: 0 8px 16px -8px var(--acc-fill); }
+.dp-peekcard .dp-prevdraw { border-radius: 18px; box-shadow: 0 0 0 1px var(--line); }
+.dp-peekcard .dp-note { margin: 0; text-align: center; }
+
+/* ── 交出去了：一張蓋章的卡 ── */
+.dp-wait { padding: 12px 16px 24px; }
+.dp-waitcard { position: relative; display: grid; justify-items: center; gap: 8px; width: min(100%, 560px); padding: 26px 20px 20px; border-radius: 32px; background: var(--card); text-align: center; box-shadow: var(--shadow2), 0 0 0 1px var(--line); animation: dpRise var(--d3) var(--e-pop) both; }
+.dp-waitcard.still { animation: none; }
+.dp-waitart { display: grid; place-items: center; width: 120px; height: 120px; margin: -2px 0 2px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--butter) 40%, var(--card)) 0 58%, transparent 59%), repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--butter) 55%, transparent) 0 10deg, transparent 10deg 20deg); }
+.dp-waitart .dp-stk { animation: dpBob 2.4s ease-in-out infinite; }
+@keyframes dpBob { 50% { transform: translateY(-5px) rotate(-4deg); } }
+.dp-stamp { padding: 4px 18px; border: 3px solid var(--acc-t); border-radius: 14px; font-size: 26px; font-weight: 900; letter-spacing: .08em; }
+.dp-waitmsg { color: var(--sub); font-weight: 600; }
+.dp-wprog { width: min(100%, 320px); height: 12px; margin-top: 6px; overflow: hidden; border-radius: 999px; background: var(--well); }
+.dp-wprog i { display: block; height: 100%; border-radius: inherit; background: var(--party); transition: width var(--d3) var(--e-out); }
+.dp-wcount { margin: 0; color: var(--sub); font: 600 13px var(--num); }
+.dp-wcount b { color: var(--ink); font-size: 16px; }
+.dp-waitlist { gap: 10px 6px; margin-top: 6px; }
+.dp-waitlist > span { width: 68px; }
+.dp-waitlist .dp-face, .dp-waitlist .bg-face { box-shadow: 0 0 0 2px var(--card), 0 0 0 4.5px var(--pc, var(--line2)); }
+.dp-waitlist > span:not(.ok) .dp-face, .dp-waitlist > span:not(.ok) .bg-face { opacity: .45; box-shadow: 0 0 0 2px var(--card), 0 0 0 4.5px color-mix(in srgb, var(--pc, var(--line2)) 35%, transparent); }
+.dp-waitlist small { font-weight: 700; color: var(--ink); }
+.dp-waitlist i { top: 24px; right: 4px; width: 22px; height: 22px; }
+.dp-waitcard:not(.still) .dp-waitlist .ok i { animation: dpPopIn var(--d3) var(--e-pop) both; }
+.dp-wnext { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; color: var(--sub); font-size: 13px; font-weight: 600; }
+.dp-waitcard .dp-note { margin: 0; }
+
+/* ── 暫停 ── */
+.dp-pause { background: color-mix(in srgb, var(--ink) 30%, transparent); }
+.dp-pausecard { gap: 10px; padding: 26px 22px 22px; border-radius: 32px; box-shadow: var(--shadow2), 0 0 0 1px var(--line); }
+.dp-pausecard::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 72px; border-radius: 32px 32px 0 0; background: var(--party2); opacity: .16; }
+.dp-pausecard > * { position: relative; }
+.dp-pausek { color: var(--sub); font-size: 12.5px; font-weight: 800; letter-spacing: .06em; }
+.dp-pausecard h2 { font-size: 28px; font-weight: 900; letter-spacing: .14em; }
+.dp-pausecard .dp-row { flex-direction: column; align-items: stretch; width: 100%; }
+.dp-pausecard .dp-btn { width: 100%; }
+
+/* ── 畫冊：像節目一樣揭曉 ── */
+.dp-album .dp-head { padding-bottom: 4px; }
+.dp-btabs { gap: 4px; padding: 2px 12px 10px; }
+.dp-btab { position: relative; display: grid; justify-items: center; gap: 2px; min-width: 58px; max-width: 72px; min-height: 64px; padding: 6px 4px 4px; border: 0; border-radius: 18px; background: transparent; color: var(--sub); font-size: 12px; font-weight: 700; }
+.dp-btab span { max-width: 100%; }
+.dp-btab .dp-face, .dp-btab .bg-face { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px color-mix(in srgb, var(--pc, var(--line2)) 55%, transparent); }
+.dp-btab.on { border: 0; background: var(--card); color: var(--ink); box-shadow: var(--float); }
+.dp-btab.on .dp-face, .dp-btab.on .bg-face { box-shadow: 0 0 0 2px var(--card), 0 0 0 4.5px var(--pc, var(--ink)); }
+.dp-btab.on::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 18px; height: 4px; margin-left: -9px; border-radius: 999px; background: var(--pc, var(--ink)); }
+.dp-btab.locked { opacity: .55; }
+.dp-btab.locked .dp-face, .dp-btab.locked .bg-face { filter: grayscale(.8); }
+.dp-btlock { position: absolute; top: 30px; left: calc(50% + 8px); display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--card); color: var(--sub); box-shadow: 0 1px 3px rgba(43, 35, 64, .3); }
+.dp-btlock .dp-i { width: 11px; height: 11px; }
+/* 書的封面：主人的代表色 */
+.dp-bookh { position: relative; overflow: hidden; gap: 14px; margin: 4px 0 14px; padding: 16px 16px 14px; border-radius: 26px; background: linear-gradient(135deg, color-mix(in srgb, var(--pc, var(--acc)) 22%, var(--card)), var(--card) 70%); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
+.dp-bookh::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: var(--pc, var(--acc)); }
+.dp-bookh small { font-weight: 700; }
+.dp-bookh h2 { font-size: 21px; font-weight: 900; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.dp-bookh .dp-face, .dp-bookh .bg-face { box-shadow: 0 0 0 2.5px var(--card), 0 0 0 5px var(--pc, var(--line2)); }
+.dp-pgn { display: grid; justify-items: center; align-self: flex-start; color: var(--sub); font: 700 12px var(--num); }
+.dp-pgn b { color: var(--ink); font-size: 22px; line-height: 1; }
+.dp-trail { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.dp-trail i { width: 10px; height: 10px; border-radius: 50%; background: color-mix(in srgb, var(--pc, var(--sub)) 25%, transparent); transition: transform var(--d2) var(--e-pop), background var(--d2); }
+.dp-trail i.on { background: var(--pc, var(--sub)); }
+.dp-trail i.cur { transform: scale(1.5); box-shadow: 0 0 0 2px var(--card); }
+.dp-trail small { margin-left: 6px; color: var(--sub); font: 700 12px var(--num); }
+.dp-secret { padding: 8px 14px; border-radius: 999px; background: var(--card); box-shadow: 0 0 0 1px var(--line); font-weight: 700; }
+/* 每一頁：代表色的頁首、頁碼 */
+.dp-pages { gap: 18px; }
+.dp-pg { padding: 12px 12px 10px; border-radius: 26px; box-shadow: var(--shadow2), 0 0 0 1px var(--line); }
+.dp-pg::before { content: ""; position: absolute; left: 22px; right: 22px; top: 0; height: 5px; border-radius: 0 0 6px 6px; background: var(--pc, var(--line2)); }
+.dp-pgh { gap: 8px; margin: 2px 0 10px; }
+.dp-pgh b { font-size: 15px; font-weight: 800; }
+.dp-pgh .dp-face, .dp-pgh .bg-face { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--pc, var(--line2)); }
+.dp-pgno { display: grid; place-items: center; flex: none; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 999px; background: var(--pc, var(--ink)); color: #fff; font: 800 13px var(--num); }
+.dp-pgart { border-radius: 18px; box-shadow: 0 0 0 1px var(--line); }
+.dp-pgtext { padding: 26px 18px; border-radius: 20px; background: color-mix(in srgb, var(--pc, var(--butter)) 9%, var(--card)); font-size: 23px; font-weight: 900; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pc, var(--butter)) 25%, transparent); }
+.dp-pgtext::before, .dp-pgtext::after { color: var(--pc, var(--dim)); }
+.dp-pg.in { animation: dpPageIn .6s var(--e-pop) both; }
+@keyframes dpPageIn { 0% { opacity: 0; transform: translateY(26px) scale(.9) rotate(-2deg); } 100% { opacity: 1; transform: none; } }
+/* 表情：一條托盤，不是七顆灰色的圓 */
+.dp-pgfx { gap: 4px; margin-top: 10px; padding: 0; border-radius: 999px; background: var(--well); }
+.dp-rxs { gap: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.dp-rxs::-webkit-scrollbar { display: none; }
+.dp-rx { flex: none; min-width: 44px; padding: 0 6px; border: 0; background: transparent; font-size: 19px; transition: transform var(--d1) var(--e-pop), background var(--d1); }
+.dp-rx:hover { background: var(--soft); }
+.dp-rx:active { transform: scale(.8); }
+.dp-rx.on { background: var(--card); box-shadow: 0 0 0 2px var(--acc); }
+.dp-rx.has b { color: var(--ink); }
+.dp-cbtn { flex: none; margin-left: auto; background: transparent; }
+.dp-cbtn:hover { background: var(--soft); }
+.dp-abub { left: 14px; bottom: -12px; padding: 6px 14px 6px 6px; border-radius: 18px; background: var(--card); color: var(--ink); font-weight: 600; box-shadow: var(--float); }
+.dp-abub > b { flex: none; font-weight: 800; }
+.dp-abub > span { min-width: 0; }
+.dp-float { font-size: 30px; }
+/* 舞台模式：剛翻開的一頁放大在舞台正中；翻過的頁留在上面（往上滑就回得去，表情、留言照樣能按） */
+.dp-album.is-live .dp-pg { padding: 14px 14px 12px; }
+.dp-album.is-live .dp-pgtext { padding: 40px 20px; font-size: 30px; }
+.dp-album.is-live .dp-book { max-width: min(720px, calc((100dvh - 480px) * 1.333 + 40px)); }
+.dp-album.is-live .dp-book { min-width: min(100%, 340px); }
+/* 「原本是…／最後變成…」 */
+.dp-bookend { border: 0; border-radius: 22px; background: var(--card); box-shadow: inset 0 0 0 2px var(--line); font-weight: 600; }
+.dp-bookend.sm { margin-top: 18px; padding: 10px 14px; }
+.dp-compare { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 8px; margin: 0 0 18px; padding: 14px; border-radius: 28px; background: var(--party); box-shadow: var(--shadow2); animation: dpRise var(--d3) var(--e-pop) both; }
+.dp-cmp { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 12px; border-radius: 20px; background: var(--card); color: var(--ink); text-align: left; box-shadow: 0 10px 20px -14px rgba(43, 35, 64, .7); }
+.dp-cmp small { color: var(--sub); font-size: 13px; font-weight: 900; letter-spacing: .06em; }
+.dp-cmp b { display: grid; place-items: center; min-height: 0; aspect-ratio: 4 / 3; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--pc, var(--butter)) 10%, var(--card)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pc, var(--butter)) 28%, transparent); font-size: 21px; font-weight: 900; line-height: 1.45; text-align: center; text-wrap: balance; word-break: break-word; }
+.dp-cmp.b { transform: rotate(1.2deg); }
+.dp-cmp.a { transform: rotate(-1.2deg); }
+.dp-cmpart { overflow: hidden; border-radius: 14px; aspect-ratio: 4 / 3; background: var(--board); }
+.dp-cmpart img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dp-cmpby { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: auto; color: var(--sub); font-size: 12.5px; font-weight: 700; }
+.dp-cmpby .dp-face, .dp-cmpby .bg-face { box-shadow: 0 0 0 1.5px var(--card), 0 0 0 3.5px var(--pc, var(--line2)); }
+.dp-cmpmid { display: grid; justify-items: center; align-content: center; gap: 4px; color: #fff; }
+.dp-cmpmid .dp-i { width: 30px; height: 30px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .2)); }
+.dp-cmpmid small { font-size: 12px; font-weight: 900; writing-mode: vertical-rl; letter-spacing: .1em; text-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
+@media (max-width: 520px) {
+  .dp-compare { grid-template-columns: minmax(0, 1fr); }
+  .dp-cmpmid { grid-auto-flow: column; gap: 6px; }
+  .dp-cmpmid .dp-i { transform: rotate(90deg); }
+  .dp-cmpmid small { writing-mode: horizontal-tb; }
+}
+/* 底下的節目控制台 */
+.dp-afoot { padding-top: 6px; border-top: 0; background: color-mix(in srgb, var(--paper) 94%, transparent); box-shadow: 0 -10px 24px -18px rgba(43, 35, 64, .45); }
+.dp-revmeta { display: flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 760px; margin: 0 auto; }
+.dp-revmeta .dp-revpos { flex: none; min-width: 0; text-align: left; font-weight: 700; }
+.dp-revmeta .dp-revpos b { color: var(--ink); font-size: 14px; }
+.dp-revmeta .dp-link { font-size: 13px; }
+.dp-revbar { flex-wrap: nowrap; gap: 8px; }
+.dp-autob { background: var(--ink) !important; color: var(--card) !important; }
+.dp-autob:not(.on) { background: var(--card) !important; color: var(--ink) !important; box-shadow: inset 0 0 0 1.5px var(--line2); }
+.dp-nextb { flex: 1 1 auto; min-width: 0; min-height: 52px; font-size: 17px; }
+/* 投票 */
+.dp-votes { border-radius: 28px; box-shadow: var(--shadow2), 0 0 0 1px var(--line); }
+.dp-votes h4 { font-weight: 900; }
+.dp-vcard, .dp-vrow { border: 0; background: var(--card); box-shadow: 0 0 0 1.5px var(--line), 0 3px 0 var(--line); transition: transform var(--d1) var(--e-pop); }
+.dp-vcard:active, .dp-vrow:active { transform: scale(.97); }
+.dp-vcard { border-radius: 18px; }
+.dp-vcard.on, .dp-vrow.on { background: color-mix(in srgb, var(--acc) 9%, var(--card)); box-shadow: 0 0 0 2.5px var(--acc), 0 3px 0 color-mix(in srgb, var(--acc) 45%, transparent); }
+.dp-vcard em, .dp-vrow em { background: var(--party); color: #fff; box-shadow: 0 3px 8px -3px var(--acc-fill); }
+
+/* ── 你畫我猜：計分膠囊也用代表色 ── */
+.dp-sc { box-shadow: 0 0 0 1px var(--line), inset 4px 0 0 var(--pc, transparent); }
+.dp-sc .dp-face, .dp-sc .bg-face { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--pc, var(--line2)); }
+.dp-sc.dr { box-shadow: 0 0 0 2px var(--pc, var(--acc)); }
+.dp-sc strong { font-weight: 900; }
+.dp-hmask i { border-bottom-width: 4px; border-radius: 2px; border-color: var(--lilac-d); }
+.dp-choice { border-radius: 20px; }
+.dp-chat { border-radius: 18px; }
+.dp-reveal h2 { font-weight: 900; }
+.dp-podium li { border-radius: 18px; }
+.dp-podium li.r1 { background: color-mix(in srgb, var(--butter) 34%, var(--card)); }
+.dp-gboard .dpc-side { padding: 2px 6px; }
+
+/* ═════════ 派對節目・第二輪精修 ═════════
+ * 紙就是畫板（四周不再有另一種顏色的色帶）、色卡兩排放得下全部顏色、楔形的粗細滑桿；
+ * 座位列的「交了幾個」、第一頁的玩法四步驟、看圖猜在寬螢幕分兩欄、交出去的那一頁貼在等待卡上、
+ * 畫冊揭曉時一頁放滿舞台、後面疊著還沒翻的紙。 */
+
+/* ── 畫板：工具膠囊、紙、色卡靠在一起放在中間；紙的大小剛好 4:3（dp-canvas.js 量好寫進 .dpc-stage） ── */
+.dpc-fitted { grid-template-rows: auto auto auto; align-content: center; row-gap: 10px; }
+.dpc-fitted.dpc-sidemode { grid-template-columns: auto auto auto; justify-content: center; column-gap: 16px; }
+.dpc-fitted .dpc-stage { justify-self: center; align-self: center; border-radius: 10px; background: var(--board);
+  box-shadow: 0 0 0 1px rgba(43, 35, 64, .1), 0 2px 0 rgba(43, 35, 64, .05), 0 22px 40px -22px rgba(43, 35, 64, .6); }
+html.wk-night #dp .dpc-fitted .dpc-stage { box-shadow: 0 0 0 1px rgba(244, 240, 255, .12), 0 22px 40px -18px rgba(0, 0, 0, .9); }
+.dp-gboard .dpc-ro .dpc-stage, .dp-prevdraw .dpc-ro .dpc-stage { background: transparent; }
+
+/* 工具膠囊：選到的工具是葡萄紫到藍的漸層 */
+.dpc-bar { padding: 5px; border-radius: 28px; }
+.dpc-btn { color: var(--sub); }
+.dpc-btn span { font-size: 12px; }
+
+/* 色卡：手機上目前顏色在左邊（佔兩排），十二色排成兩排，不用左右滑 */
+.dpc-side { gap: 2px; padding: 6px 10px 2px; border-radius: 24px; }
+.dpc-side .dpc-colors { display: grid; grid-template-columns: 54px repeat(6, minmax(44px, 1fr)); grid-auto-rows: 44px; align-items: center; justify-items: center; overflow: visible; }
+.dpc-side .dpc-cur { width: 50px; height: 50px; margin: 0; }
+.dpc-side .dpc-colors:has(> :nth-child(8)) .dpc-cur { grid-row: span 2; }
+.dpc-side .dpc-size { gap: 10px; padding: 2px 0 0; border-top: 1.5px dashed var(--line); }
+.dpc-size label > span { color: var(--sub); font-weight: 700; }
+/* 滑桿：粗細是一條楔形（左細右粗），不透明是由淡到深的一條；圓鈕白色、墨色的圈 */
+.dpc-size input[type=range]::-webkit-slider-runnable-track { height: 14px; border-radius: 999px; background: var(--well); }
+.dpc-size input[type=range][data-k=size]::-webkit-slider-runnable-track { background: linear-gradient(to top left, color-mix(in srgb, var(--ink) 72%, transparent) 50%, transparent 50.5%) top / 100% 50% no-repeat, linear-gradient(to bottom left, color-mix(in srgb, var(--ink) 72%, transparent) 50%, transparent 50.5%) bottom / 100% 50% no-repeat, linear-gradient(var(--well), var(--well)) center / 100% 4px no-repeat; border-radius: 0 7px 7px 0; }
+.dpc-size input[type=range][data-k=alpha]::-webkit-slider-runnable-track { height: 10px; margin: 2px 0; background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 6%, transparent), var(--ink)); box-shadow: inset 0 0 0 1px var(--line); }
+.dpc-size input[type=range]::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: -6px; background: #fff; box-shadow: 0 0 0 2.5px var(--ink), 0 4px 8px -2px rgba(43, 35, 64, .45); }
+.dpc-size input[type=range][data-k=alpha]::-webkit-slider-thumb { margin-top: -8px; }
+.dpc-size input[type=range]::-moz-range-track { height: 12px; border-radius: 999px; background: var(--well); }
+.dpc-size input[type=range][data-k=alpha]::-moz-range-track { background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 6%, transparent), var(--ink)); }
+.dpc-size input[type=range]::-moz-range-thumb { width: 24px; height: 24px; background: #fff; box-shadow: 0 0 0 2.5px var(--ink), 0 4px 8px -2px rgba(43, 35, 64, .45); }
+.dpc-prev { width: 44px; height: 44px; background: #F7F1E6; }
+
+/* iPad 直拿、畫室：工具全部排成一條（照順序：畫的工具 → 復原 → 圖層、清空），色卡一排：顏色兩排＋粗細兩條 */
+@container dpc (min-width: 640px) {
+  .dpc-tools, .dpc-hist, .dpc-more, .dpc-more.on, .dpc-more2 { display: contents; }
+  .dpc-bar [data-tool=brush] { order: 1; } .dpc-bar [data-tool=eraser] { order: 2; } .dpc-bar [data-tool=fill] { order: 3; } .dpc-bar [data-tool=picker] { order: 4; }
+  .dpc-bar [data-tool=shape] { order: 5; } .dpc-bar [data-tool=lasso] { order: 6; } .dpc-bar [data-tool=hand] { order: 7; } .dpc-bar [data-act=fit] { order: 8; }
+  .dpc-bar [data-act=undo] { order: 10; } .dpc-bar [data-act=redo] { order: 11; } .dpc-bar [data-act=layers] { order: 12; } .dpc-bar [data-act=clear] { order: 13; }
+  .dpc-more2 > :first-child { margin: 0; padding: 4px 5px; border: 0; border-radius: 20px; }
+  .dpc-bar [data-act=undo], .dpc-bar [data-act=layers], .dpc-more2:not(:has([data-act=layers])) [data-act=clear] { margin-left: 9px; }
+  .dpc-bar [data-act=undo]::before, .dpc-bar [data-act=layers]::before, .dpc-more2:not(:has([data-act=layers])) [data-act=clear]::before { content: ""; position: absolute; left: -6px; top: 12px; bottom: 12px; width: 1.5px; border-radius: 1px; background: var(--line2); }
+  .dpc-side { flex-direction: row; align-items: center; gap: 14px; padding: 6px 18px 6px 8px; }
+  .dpc-side .dpc-colors { flex: none; grid-template-columns: 54px repeat(6, 44px); }
+  .dpc-side .dpc-size { display: grid; flex: 1 1 auto; grid-template-columns: 48px minmax(0, 1fr); align-items: center; column-gap: 12px; row-gap: 0; width: auto; padding: 0 0 0 14px; border-top: 0; border-left: 1.5px dashed var(--line); }
+  .dpc-side .dpc-prev { position: static; grid-row: 1 / span 2; width: 48px; height: 48px; overflow: hidden; clip: auto; }
+  .dpc-side .dpc-size label { grid-column: 2; }
+}
+/* iPad 橫拿：左邊兩欄的工具（每排兩顆，不留空格）、右邊色卡 */
+@container dpc (min-width: 760px) and (min-height: 430px) and (min-aspect-ratio: 5 / 4) {
+  .dpc-bar { gap: 2px 2px; padding: 6px; }
+  .dpc .dpc-bar :is([data-act=undo], [data-act=redo], [data-act=layers], [data-act=clear]) { margin: 12px 0 0; padding: 4px 5px; }
+  .dpc .dpc-bar :is([data-act=undo], [data-act=redo], [data-act=layers], [data-act=clear])::before { content: ""; position: absolute; left: 10px; right: 10px; top: -7px; bottom: auto; width: auto; height: 1.5px; border-radius: 1px; background: var(--line); }
+  .dpc-bar:not(:has([data-act=layers])) [data-act=clear] { grid-column: 1 / -1; width: auto; }
+  .dpc-hist > :first-child, .dpc-hist > :first-child + .dpc-btn { margin-top: 12px; }
+  .dpc-side { flex-direction: column; align-items: stretch; gap: 0; width: 168px; padding: 12px 10px; }
+  .dpc-side .dpc-colors { grid-template-columns: repeat(3, 44px); justify-content: center; }
+  .dpc-side .dpc-colors .dpc-cur { grid-column: 1 / -1; grid-row: auto; width: 54px; height: 54px; margin: 0 0 6px; }
+  .dpc-side .dpc-size { display: flex; flex-direction: column; align-items: stretch; margin: 10px 0 0; padding: 10px 0 0; border-left: 0; border-top: 1.5px dashed var(--line); }
+  .dpc-side .dpc-prev { grid-row: auto; align-self: center; width: 56px; height: 56px; margin-bottom: 4px; }
+}
+/* 手機橫拿（很矮的畫板）：色卡回到一條可以左右滑 */
+@container dpc (max-height: 379px) {
+  .dpc-side .dpc-colors { display: flex; overflow-x: auto; }
+  .dpc-side .dpc-cur { width: 44px; height: 44px; }
+  .dpc-side .dpc-size { border-top: 0; }
+}
+
+/* ── 頁首：頁數的小進度條 ── */
+.dp-steps { display: flex; gap: 3px; max-width: 150px; margin-top: 5px; }
+.dp-steps i { flex: 1 1 0; height: 4px; border-radius: 2px; background: var(--well); }
+.dp-steps i.ok { background: color-mix(in srgb, var(--ink) 40%, transparent); }
+.dp-steps i.cur { background: var(--acc-fill); }
+/* 計時：葡萄紫到藍的圈，剩十秒變紅 */
+.dp-timer { background: conic-gradient(var(--s3) 0deg, var(--s1) calc(var(--f, 1) * 360deg), var(--well) 0); }
+.dp-timer.hurry { background: conic-gradient(var(--bad) calc(var(--f, 1) * 360deg), color-mix(in srgb, var(--bad) 16%, var(--well)) 0); }
+.dp-in:focus { border-color: color-mix(in srgb, var(--ink) 55%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ink) 10%, transparent); }
+
+/* ── 座位列：交了幾個；角色說的話排成一行（名字、AI、話、示範） ── */
+.dp-seatbar { align-items: center; }
+.dp-sbn { display: inline-flex; align-items: baseline; gap: 2px; flex: none; margin-left: 4px; padding: 5px 11px; border-radius: 999px; background: var(--card); box-shadow: 0 0 0 1px var(--line); color: var(--sub); font: 700 12px/1.2 var(--num); white-space: nowrap; }
+.dp-sbn b { color: var(--ink); font-size: 16px; font-weight: 900; }
+.dp-bub { flex-wrap: nowrap; align-items: center; }
+.dp-bub > .dp-face, .dp-bub > .bg-face, .dp-bub > b, .dp-bub > .dp-tag, .dp-bub > .dp-demo { flex: none; }
+.dp-bub > b { white-space: nowrap; }
+.dp-bub > span { flex: 0 1 auto; min-width: 0; }
+@media (min-width: 700px) { .dp-bub { flex: 0 1 auto; max-width: min(560px, 100%); } }
+
+/* ── 寫題目：第一頁的玩法四步驟 ── */
+.dp-howstrip { display: flex; width: 100%; max-width: 620px; margin: 4px auto 0; }
+.dp-task.k-write > .dp-howstrip { margin-top: auto; }
+.dp-task.k-write > .dp-howstrip + .dp-taskcard { margin-top: 18px; }
+.dp-howstrip li { position: relative; display: grid; justify-items: center; gap: 6px; flex: 1 1 0; min-width: 0; color: var(--sub); font-size: 12px; font-weight: 800; text-align: center; animation: dpRise var(--d3) calc(var(--d, 0) * 70ms) var(--e-out) both; }
+.dp-howstrip li > span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dp-howstrip .dp-stk { width: 46px; height: 46px; padding: 6px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
+.dp-howstrip li:first-child { color: var(--ink); }
+.dp-howstrip li:first-child .dp-stk { box-shadow: 0 0 0 2.5px var(--acc-fill), 0 8px 16px -10px var(--acc-fill); }
+.dp-howstrip li:not(:last-child)::after { content: ""; position: absolute; top: 22px; left: calc(50% + 30px); right: calc(-50% + 30px); border-top: 2.5px dotted var(--line2); }
+.dp-cardtop .dp-ask, .dp-given q, .dp-topic q, .dp-prevtext q { text-wrap: balance; }
+.dp-modepick em, .dp-tip p, .dp-foot, .dp-note { text-wrap: pretty; }
+.dp-nw { white-space: nowrap; }
+/* 開房間底部的「開始」：短短一段漸層後就是實色紙面，後面捲過的字不會半透明地疊在按鈕旁邊 */
+.dp-startbar { padding-top: 22px; background: linear-gradient(color-mix(in srgb, var(--paper) 0%, transparent), var(--paper) 20px); }
+
+/* ── 看圖猜：畫像拍立得一樣貼一條紙膠帶；路線收在卡片下面；寬的橫螢幕分兩欄 ── */
+.dp-gcard .dp-prevwrap::before { content: ""; position: absolute; z-index: 2; top: -11px; left: 50%; width: 92px; height: 22px; margin-left: -46px; transform: rotate(-3deg); border-radius: 2px; background: color-mix(in srgb, var(--pc, var(--butter)) 42%, rgba(255, 255, 255, .55)); box-shadow: 0 1px 2px rgba(43, 35, 64, .12); pointer-events: none; }
+.dp-gcard .dp-prevdraw { box-shadow: 0 0 0 7px #FFFDF8, 0 0 0 8px var(--line), 0 18px 30px -18px rgba(43, 35, 64, .6); }
+.dp-gcard .dp-cardby { margin-bottom: 22px; }
+html.wk-night #dp .dp-gcard .dp-prevdraw { box-shadow: 0 0 0 7px #E6DDCD, 0 0 0 8px rgba(0, 0, 0, .4), 0 18px 30px -18px rgba(0, 0, 0, .8); }
+/* 「看上一位怎麼畫」掛在畫框下緣的右邊，只壓到相框邊、不蓋住畫 */
+.dp-gcard .dp-prevwrap { margin-bottom: 52px; }
+.dp-gcard .dp-replaybtn { position: absolute; z-index: 2; right: 14px; bottom: -47px; min-height: 44px; padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--card) 90%, transparent); font-size: 13px; box-shadow: 0 0 0 1px var(--line), 0 6px 14px -8px rgba(43, 35, 64, .6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.dp-gcard .dp-replaybtn:active { transform: scale(.96); }
+.dp-gans .dp-route { width: auto; max-width: none; margin: 18px 0 0; padding: 14px 2px 0; border-radius: 0; background: none; box-shadow: none; border-top: 2px dashed var(--line); animation: none; }
+@media (min-width: 700px) and (min-aspect-ratio: 5 / 4) {
+  .dp-task.k-guess > .dp-gcard, .dp-task.k-story > .dp-gcard { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); align-items: center; column-gap: 28px; max-width: 1100px; padding: 24px 26px; }
+  .dp-gcard .dp-gart { min-width: 0; }
+  .dp-gcard .dp-prevwrap { align-items: center; }
+  .dp-gcard .dp-prevdraw { width: min(100%, max(220px, calc((100dvh - 300px) * 4 / 3))); }
+  .dp-gcard .dp-replaybtn { align-self: flex-end; }
+  .dp-gans { display: grid; align-content: center; }
+  .dp-gans .dp-ask { margin-top: 0; font-size: 21px; }
+}
+
+/* ── 畫出來：完成鍵旁邊寫「畫完交給誰」 ── */
+.dp-submitrow { flex-wrap: nowrap; }
+.dp-submitrow .dp-count { display: grid; gap: 3px; min-width: 0; }
+.dp-submitrow .dp-count > span:last-child { overflow: hidden; color: var(--sub); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.dp-handoff { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 5px; color: var(--sub); font-size: 13px; font-weight: 700; }
+.dp-handoff b { color: var(--ink); font-weight: 800; }
+.dp-handoff .dp-face, .dp-handoff .bg-face { box-shadow: 0 0 0 1.5px var(--card), 0 0 0 3px var(--pc, var(--line2)); }
+.dp-drawtop { padding-bottom: 6px; }
+.dp-topic { padding: 10px 18px 11px 20px; }
+
+/* ── 交出去了：交出去的那一頁貼在卡片上，蓋一個章 ── */
+.dp-waitcard.has-slip { gap: 10px; padding-top: 30px; }
+.dp-slipwrap { position: relative; width: 100%; max-width: 440px; margin: 0 0 14px; }
+.dp-slip { position: relative; display: grid; justify-items: center; gap: 8px; margin: 0; padding: 24px 20px 22px; border-radius: 6px; background: color-mix(in srgb, var(--pc, var(--butter)) 6%, #FFFDF8); color: #2B2340; box-shadow: 0 0 0 1px rgba(43, 35, 64, .08), 0 2px 0 rgba(43, 35, 64, .05), 0 16px 28px -18px rgba(43, 35, 64, .6); transform: rotate(-1.6deg); }
+.dp-slip::before { content: ""; position: absolute; top: -11px; left: 50%; width: 96px; height: 22px; margin-left: -48px; transform: rotate(3deg); border-radius: 2px; background: var(--tape); }
+.dp-slip figcaption { color: #6B6380; font-size: 12px; font-weight: 800; letter-spacing: .08em; }
+.dp-slip q { font-size: 22px; font-weight: 900; line-height: 1.45; text-wrap: balance; }
+.dp-slip.is-draw { padding: 12px 12px 10px; }
+.dp-slip.is-draw img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 3px; background: #F7F1E6; box-shadow: 0 0 0 1px rgba(43, 35, 64, .08); }
+.dp-slipwrap .dp-stamp { position: absolute; right: -4px; bottom: -18px; margin: 0; padding: 2px 14px; background: color-mix(in srgb, var(--card) 88%, transparent); font-size: 20px; }
+.dp-wnext { margin-top: 6px; }
+.dp-waitcard .dp-route { display: none; }
+@media (min-width: 700px) and (min-height: 900px) {
+  .dp-waitcard { width: min(100%, 620px); gap: 10px; padding: 34px 32px 26px; }
+  .dp-waitcard .dp-slipwrap { max-width: 500px; margin-bottom: 20px; }
+  .dp-slip q { font-size: 28px; }
+  .dp-waitcard .dp-stamp { font-size: 24px; }
+  .dp-waitcard .dp-route { display: block; margin: 12px 0 0; padding: 16px 4px 0; border-radius: 0; background: none; box-shadow: none; border-top: 2px dashed var(--line); animation: none; text-align: left; }
+}
+.dp-wnext .dp-who { font-size: 13px; }
+html.wk-night #dp .dp-slip { background: #F4ECDD; }
+
+/* ── 畫冊：揭曉時一頁放滿舞台，後面疊著還沒翻的紙 ── */
+.dp-trail { flex-wrap: nowrap; gap: 4px; margin-top: 10px; }
+.dp-trail i { flex: 1 1 0; width: auto; height: 6px; border-radius: 3px; }
+.dp-trail i.cur { transform: scaleY(1.7); box-shadow: none; }
+.dp-trail small { flex: none; }
+.dp-bookh h2 { text-wrap: balance; }
+.dp-pgtext::before, .dp-pgtext::after { content: none; }
+.dp-pgtext > span { display: block; padding: 0 .2em; line-height: 1.8; text-wrap: balance;
+  background: repeating-linear-gradient(to bottom, transparent 0 calc(1.8em - 2px), color-mix(in srgb, var(--pc, var(--dim)) 32%, transparent) calc(1.8em - 2px) 1.8em); }
+.dp-pgtext > span::before { content: "「"; color: var(--pc, var(--dim)); }
+.dp-pgtext > span::after { content: "」"; color: var(--pc, var(--dim)); }
+.dp-pgleft { display: none; }
+.dp-pg.in { animation: dpFlipIn .42s var(--e-out) both; transform-origin: 0 50%; }
+@keyframes dpFlipIn { 0% { opacity: .9; transform: perspective(1400px) translateX(40px) rotateY(-30deg); } 100% { opacity: 1; transform: none; } }
+
+.dp-album.is-live .dp-abody { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 4px; }
+.dp-album.is-live .dp-book { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; min-width: 0; max-width: 1040px; }
+.dp-album.is-live .dp-bookh { flex: none; margin: 2px 0 6px; padding: 12px 14px 12px 16px; }
+.dp-album.is-live .dp-secret { flex: none; margin: 0 4px 6px; }
+.dp-album.is-live .dp-pages { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 10px 6px 24px; overflow-y: auto; overscroll-behavior: contain; container-type: size; }
+.dp-album.is-live .dp-pg { flex: none; margin: 0 auto; width: min(100%, max(280px, calc((100cqh - 140px) * 4 / 3 + 28px))); }
+.dp-album.is-live .dp-pg:last-child { margin: auto; }
+/* 上面露出一截的翻過頁：上緣淡出，看得出「往上還有」，不會像被切掉 */
+.dp-album.is-live .dp-pages { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 26px); mask-image: linear-gradient(to bottom, transparent 0, #000 26px); }
+
+.dp-album.is-live .dp-pgtext { display: grid; place-items: center; aspect-ratio: 4 / 3; padding: 18px 22px; font-size: clamp(22px, 6.4cqw, 40px); }
+.dp-album.is-live .dp-pg.stk1:last-child { box-shadow: var(--shadow2), 0 0 0 1px var(--line), 7px 8px 0 -1px var(--card), 7px 8px 0 0 var(--line2); }
+.dp-album.is-live .dp-pg.stk2:last-child { box-shadow: var(--shadow2), 0 0 0 1px var(--line), 7px 8px 0 -1px var(--card), 7px 8px 0 0 var(--line2), 14px 16px 0 -2px var(--card), 14px 16px 0 -1px var(--line2); }
+.dp-album.is-live .dp-pg:last-child > .dp-pgleft { position: absolute; z-index: 3; right: -2px; bottom: -16px; display: block; padding: 4px 11px; border-radius: 999px; background: var(--ink); color: var(--card); font: 800 12px/1.3 var(--num); box-shadow: 0 6px 12px -6px rgba(43, 35, 64, .6); }
+/* 橫拿的 iPad：書的資訊在左邊，頁面放在右邊的舞台 */
+@media (min-width: 900px) and (min-aspect-ratio: 5 / 4) {
+  .dp-album.is-live .dp-book { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; column-gap: 28px; }
+  .dp-album.is-live .dp-bookh { grid-column: 1; grid-row: 2; flex-direction: column; align-items: flex-start; gap: 10px; margin: 0; padding: 18px 18px 16px 22px; }
+  .dp-album.is-live .dp-bookh > div { width: 100%; }
+  .dp-album.is-live .dp-bookh h2 { font-size: 24px; -webkit-line-clamp: 4; }
+  .dp-album.is-live .dp-pgn { position: absolute; top: 16px; right: 16px; }
+  .dp-album.is-live .dp-secret { grid-column: 1; grid-row: 3; margin: 10px 0 0; }
+  .dp-album.is-live .dp-pages { grid-column: 2; grid-row: 1 / -1; height: 100%; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  #dp *, #dp *::before, #dp *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  #dp *, #dp *::before, #dp *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+  #dp .dp-waitart .dp-stk, #dp .dp-timer.hurry { animation: none !important; }
 }

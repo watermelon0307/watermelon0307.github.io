@@ -153,13 +153,28 @@
       return ME;
     }, function () { return ME; });
   }
-  function face(p, size) {
+  /**
+   * 頭像。seat（可省略）是座位號，給小頭像上座位色。
+   * 小於 29px 的頭像放不下 12px 的字：不印名字的第一個字，改成座位色的圓（有頭像圖照樣顯示圖）；
+   * 這種小頭像旁邊一定要印名字（或只是裝飾），所以整顆標成 aria-hidden。
+   */
+  function face(p, size, seat) {
     size = size || 40;
-    if (p && p.ai && BG && BG.face) return BG.face(p.person || p, size);
+    var tiny = size < 29, pcv = seat != null ? '--pc:' + pc(seat) + ';' : '';
+    if (p && p.ai && BG && BG.face) {
+      var h = BG.face(p.person || p, size, tiny ? 'dp-ftiny' : '');
+      if (tiny) h = h.replace(/<i>[^<]*<\/i>/, '<i></i>');
+      return pcv ? h.replace('style="', 'style="' + pcv) : h;
+    }
     var src = p && p.avatar && BG && BG.avatarSrc ? BG.avatarSrc(p.avatar) : '';
-    var ch = esc(chars((p && p.name) || '我')[0] || '我');
-    return '<span class="dp-face" style="width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * 0.42) + 'px">' + ch + (src ? '<img src="' + esc(src) + '" alt="" onerror="this.remove()">' : '') + '</span>';
+    var ch = tiny ? '' : esc(chars((p && p.name) || '我')[0] || '我');
+    return '<span class="dp-face' + (tiny ? ' dp-ftiny" aria-hidden="true' : '') + '" style="' + pcv + 'width:' + size + 'px;height:' + size + 'px' + (tiny ? '' : ';font-size:' + Math.round(size * 0.42) + 'px') + '">' + ch + (src ? '<img src="' + esc(src) + '" alt="" onerror="this.remove()">' : '') + '</span>';
   }
+  // 每位玩家的代表色（派對節目）：座位 i 一直用同一個顏色——座位列、等待、畫冊每一頁、投票、分享圖都一樣
+  var SEATC = ['#FF5D5D', '#3B8CFF', '#FFB020', '#8C5CF5', '#1FBF8F', '#FF5FA8', '#12B5C9', '#7CB342'];
+  function pc(i) { i = Number(i); return SEATC[((isFinite(i) ? i : 0) % SEATC.length + SEATC.length) % SEATC.length]; }
+  /** 給 HTML 用的 style 片段：--pc（座位色） */
+  function pcs(i) { return '--pc:' + pc(i); }
   function hydrate(el) { if (BG && BG.hydrate) { try { BG.hydrate(el); } catch (e) { /* 略過 */ } } }
 
   // ───────── 角色（AI 玩家） ─────────
@@ -660,7 +675,7 @@
   var DP = window.DP = {
     W: W, E: E, C: C, AI: AI, ART: ART, BG: BG, SFX: SFX, SET: SET, ME: ME, SCREENS: SCREENS, Works: Works,
     esc: esc, $: $, $$: $$, ls: ls, clamp: clamp, uid: uid, chars: chars, clip: clip, toSimp: toSimp, fmtDate: fmtDate, fileStamp: fileStamp,
-    toast: toast, buzz: buzz, sfx: sfx, ic: ic, art: art, face: face, hydrate: hydrate, head: head, sheet: sheet, closeSheet: closeSheet, confirm: confirmBox, prompt: promptBox,
+    toast: toast, buzz: buzz, sfx: sfx, ic: ic, art: art, face: face, pc: pc, pcs: pcs, SEATC: SEATC, hydrate: hydrate, head: head, sheet: sheet, closeSheet: closeSheet, confirm: confirmBox, prompt: promptBox,
     show: show, back: back, view: function () { return view; }, howto: howto, tips: tips, tipDone: tipDone, hscroll: hscroll, intoView: intoView, root: root, saveSet: saveSet, stats: stats, record: record, lists: lists, customWords: customWords,
     cast: cast, aiSeat: aiSeat, aiState: function () { return aiState; }, detectAI: detectAI, aiChip: aiChip, board: board, unlocked: unlocked,
     saveFile: saveFile, canvasBlob: canvasBlob, toMoments: toMoments, words: words, catZh: catZh, reduce: REDUCE, boot: boot
