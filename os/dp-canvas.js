@@ -903,8 +903,10 @@
       moreOpen = !!on; if (!ui.more) return;
       ui.more.classList.toggle('on', moreOpen); wrap.classList.toggle('dpc-moreopen', moreOpen);
       if (ui.mb) ui.mb.setAttribute('aria-expanded', String(moreOpen));
-      if (moreOpen) closePop();
+      if (moreOpen) { closePop(); placeMore(); }
     }
+    // 「更多」的面板接在工具膠囊正下方（工具膠囊和紙一起置中，不一定在最上面）
+    function placeMore() { if (ui.more && ui.bar) ui.more.style.top = (ui.bar.offsetTop + ui.bar.offsetHeight + 8) + 'px'; }
     var popKind = '';
     function openPop(kind) { if (!ui.pop) return; if (popKind === kind && !ui.pop.hidden) { closePop(); return; } popKind = kind; ui.pop.hidden = false; refreshPop(); }
     function closePop() { if (!ui.pop) return; popKind = ''; ui.pop.hidden = true; }
@@ -1010,10 +1012,32 @@
         el.classList.toggle('dpc-fr', max > 2 && el.scrollLeft < max - 2);
       });
     }
+    // 有工具列的畫板：畫板量成剛好一張 4:3 的紙（外層扣掉工具膠囊和色卡），紙的四周不會留下另一種顏色的色帶；
+    // 工具膠囊、紙、色卡靠在一起放在中間（.dpc-fitted）。唯讀的畫板（畫冊、猜的人看的畫）照外層的大小。
+    function sizeStage() {
+      if (!ui.bar || destroyed) return;
+      var W = wrap.clientWidth, H = wrap.clientHeight; if (!W || !H) return;
+      var cs = root.getComputedStyle(wrap), rg = parseFloat(cs.rowGap) || 0, cg = parseFloat(cs.columnGap) || 0;
+      var side = root.getComputedStyle(ui.bar).display === 'grid';   // 寬又橫的畫板：工具在左、色卡在右
+      var aw = side ? W - ui.bar.offsetWidth - ui.side.offsetWidth - cg * 2 : W;
+      var ah = side ? H : H - ui.bar.offsetHeight - ui.side.offsetHeight - rg * 2;
+      var w = Math.max(0, aw), h = w * ASPECT; if (h > ah) { h = Math.max(0, ah); w = h / ASPECT; }
+      var sw = Math.floor(w) + 'px', sh = Math.floor(h) + 'px';
+      if (stage.style.width !== sw) stage.style.width = sw;
+      if (stage.style.height !== sh) stage.style.height = sh;
+      wrap.classList.toggle('dpc-sidemode', side);
+      if (moreOpen) placeMore();
+    }
     var ro = root.ResizeObserver ? new ResizeObserver(function () { if (fit()) redraw(); edges(); }) : null;
-    if (ro) ro.observe(stage); else root.addEventListener('resize', function () { if (fit()) redraw(); edges(); });
+    if (ro) ro.observe(stage); else root.addEventListener('resize', function () { sizeStage(); if (fit()) redraw(); edges(); });
     buildUI();
-    if (ui.bar) { ui.cols = ui.side && ui.side.querySelector('.dpc-colors'); ui.bar.addEventListener('scroll', edges, { passive: true }); if (ui.cols) ui.cols.addEventListener('scroll', edges, { passive: true }); edges(); }
+    if (ui.bar) {
+      ui.cols = ui.side && ui.side.querySelector('.dpc-colors'); ui.bar.addEventListener('scroll', edges, { passive: true }); if (ui.cols) ui.cols.addEventListener('scroll', edges, { passive: true }); edges();
+      wrap.classList.add('dpc-fitted'); sizeStage();
+      var rw = root.ResizeObserver ? new ResizeObserver(sizeStage) : null;
+      if (rw) { rw.observe(wrap); rw.observe(ui.bar); rw.observe(ui.side); }
+      ui.ro = rw;
+    }
     fit(); redraw();
 
     var api = {
@@ -1062,7 +1086,7 @@
       destroy: function () {
         destroyed = true; clearInterval(fadeTimer); api.stopPlay();
         doc.removeEventListener('keydown', key); doc.removeEventListener('keyup', keyUp);
-        if (ro) ro.disconnect();
+        if (ro) ro.disconnect(); if (ui.ro) ui.ro.disconnect();
         if (raf && root.cancelAnimationFrame) root.cancelAnimationFrame(raf);
         host.innerHTML = '';
       }

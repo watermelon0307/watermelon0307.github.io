@@ -152,7 +152,8 @@
     function paintTop(v) {
       var left = Math.max(0, Math.ceil((v.deadline - Date.now()) / 1000)), secs = v.task ? v.task.secs : 60, frac = DP.clamp(left / secs, 0, 1);
       return '<header class="dp-head dp-phead"><button type="button" class="dp-ib dp-back" data-a="back" aria-label="返回">' + ic('back') + '</button>' +
-        '<div class="dp-ttl"><small>' + esc(m.zh) + (m.endless ? '' : ' ・ 第 ' + (v.step + 1) + ' / ' + v.steps + ' 頁') + (m.endless ? ' ・ 第 ' + (v.step + 1) + ' 頁' : '') + '</small><h1>' + esc((KIND[v.task && v.task.kind] || KIND.write).t) + '</h1></div>' +
+        '<div class="dp-ttl"><small>' + esc(m.zh) + (m.endless ? '' : ' ・ 第 ' + (v.step + 1) + ' / ' + v.steps + ' 頁') + (m.endless ? ' ・ 第 ' + (v.step + 1) + ' 頁' : '') + '</small><h1>' + esc((KIND[v.task && v.task.kind] || KIND.write).t) + '</h1>' +
+          (!m.endless && v.steps > 1 && v.steps <= 24 ? '<span class="dp-steps" aria-hidden="true">' + Array.apply(null, Array(v.steps)).map(function (_, i) { return '<i class="' + (i < v.step ? 'ok' : i === v.step ? 'cur' : '') + '"></i>'; }).join('') + '</span>' : '') + '</div>' +
         '<div class="dp-timer' + (left <= 10 ? ' hurry' : '') + (v.paused ? ' paused' : '') + '" style="--f:' + frac.toFixed(3) + '" role="timer" aria-label="剩下 ' + left + ' 秒">' + ic('clock') + '<b>' + left + '</b></div>' +
         (drv.pause && !drv.online && v.phase === 'play' ? '<button type="button" class="dp-ib" data-a="pause" aria-label="暫停">' + ic('pause') + '</button>' : '') +
         (m.endless && drv.host ? '<button type="button" class="dp-btn sm" data-a="end">收尾</button>' : '') + '</header>' +
@@ -161,6 +162,7 @@
           var wait = v.waiting.indexOf(i) >= 0;
           return '<span class="dp-sb' + (wait ? '' : ' done') + (i === drv.me ? ' me' : '') + (s.ai ? ' ai' : '') + '" data-i="' + i + '" style="' + DP.pcs(i) + '" title="' + esc(s.name + (s.ai ? '（AI 角色）' : '') + (wait ? ' ・ 還在' + (v.task && E.isDrawKind(v.task.kind) ? '畫' : '寫') : ' ・ 交了')) + '">' + DP.face(s, 34) + '<i>' + (wait ? ic('pen') : ic('check')) + '</i></span>';
         }).join('') +
+        (v.phase === 'play' ? '<span class="dp-sbn" aria-label="' + (drv.seats.length - v.waiting.length) + ' 個人交了，共 ' + drv.seats.length + ' 人"><b>' + (drv.seats.length - v.waiting.length) + '</b>/' + drv.seats.length + ' 交了</span>' : '') +
         // 角色說的話：排在頭像後面（不會蓋住題目），一次只留最新的一句
         Object.keys(bubbles).slice(-1).map(function (i) { var s = drv.seats[i] || {}; return '<q class="dp-bub' + (Date.now() - bubbles[i].at < 450 ? ' new' : '') + '" data-i="' + i + '" style="' + DP.pcs(i) + '">' + DP.face(s, 24) + '<b>' + esc(s.name || '') + '</b>' + (s.ai ? '<em class="dp-tag ai">AI</em>' : '') + '<span>' + esc(bubbles[i].text) + '</span>' + (bubbles[i].demo ? '<small class="dp-demo">示範</small>' : '') + '</q>'; }).join('') + '</div>';
     }
@@ -170,16 +172,27 @@
       var s = drv.seats[i]; if (!s) return '';
       return '<span class="dp-who" style="' + DP.pcs(i) + '">' + DP.face(s, 26) + '<b>' + esc(i === drv.me ? '你' : s.name) + '</b>' + (s.ai ? '<em class="dp-tag ai">AI</em>' : '') + (verbTxt ? '<span>' + esc(verbTxt) + '</span>' : '') + '</span>';
     }
+    /** 畫完交給誰（本機的局才知道）：完成鍵旁邊的一行 */
+    function handoff(t, v) {
+      if (m.endless || t.step + 1 >= (v.steps || 0)) return '';
+      var i = seatAt(t, t.step + 1); if (i < 0) return '';
+      return '<span class="dp-handoff">畫完交給 ' + DP.face(drv.seats[i], 22) + '<b>' + esc(i === drv.me ? '你' : drv.seats[i].name) + '</b>' + (drv.seats[i].ai ? '<em class="dp-tag ai">AI</em>' : '') + '</span>';
+    }
     function verbOf(k) { return E.isDrawKind(k) ? '畫' : k === 'guess' ? '猜' : k === 'story' ? '接著寫' : '寫'; }
     function routeHTML(t, v) {
       if (!drv.g || m.endless) return '';
       var out = [], n = Math.min(3, (v.steps || 0) - t.step - 1);
-      for (var k = 1; k <= n; k++) { var i = seatAt(t, t.step + k); if (i < 0) return ''; out.push('<li style="' + DP.pcs(i) + '">' + DP.face(drv.seats[i], 34) + '<b>' + esc(i === drv.me ? '你' : drv.seats[i].name) + '</b><span>' + verbOf(E.kindAt(v.mode, t.step + k)) + '</span></li>'); }
+      for (var k = 1; k <= n; k++) { var i = seatAt(t, t.step + k); if (i < 0) return ''; out.push('<li style="' + DP.pcs(i) + '">' + DP.face(drv.seats[i], 34) + (drv.seats[i].ai ? '<i class="dp-rai" title="AI 角色">AI</i>' : '') + '<b>' + esc(i === drv.me ? '你' : drv.seats[i].name) + '</b><span>' + verbOf(E.kindAt(v.mode, t.step + k)) + '</span></li>'); }
       if (!out.length) return '';
       var rest = (v.steps || 0) - t.step - 1 - n;
       return '<section class="dp-route" aria-label="這本畫冊接下來傳給誰"><small>接下來傳給</small><ol>' + out.join('') +
         (rest > 0 ? '<li class="more"><i>+' + rest + '</i><b>還有 ' + rest + ' 頁</b><span>…</span></li>' : '') +
         '<li class="end">' + DP.art('book', 'sm') + '<b>一起翻開</b><span>畫冊</span></li></ol></section>';
+    }
+    // 第一頁的「這一局怎麼傳」：四個步驟（只在文字、圖畫交替的玩法顯示）
+    function howStrip() {
+      var st = [['words', '你寫一句'], ['pencil', '下一位畫'], ['guess', '再下一位猜'], ['book', '一起翻開']];
+      return '<ol class="dp-howstrip" aria-label="這一局怎麼傳">' + st.map(function (x, i) { return '<li style="--d:' + i + '">' + DP.art(x[0], 'sm') + '<span>' + x[1] + '</span></li>'; }).join('') + '</ol>';
     }
     function prevBlock(t) {
       var pv = t.prev; if (!pv) return '';
@@ -200,6 +213,7 @@
       var isDraw = E.isDrawKind(k);
       // 題目／上一頁
       if (k === 'write') {
+        if (m.flow === 'alt' && v.step === 0) html += howStrip();
         html += '<div class="dp-taskcard dp-wcard" style="' + DP.pcs(drv.me) + '"><div class="dp-cardtop">' + DP.art(m.flow === 'story' ? 'story' : 'words', 'md') +
           '<div><small>這是你的畫冊 ・ 第 ' + (v.step + 1) + ' 頁</small><p class="dp-ask">' + esc(m.flow === 'story' ? '寫下故事的第一句' : info.s) + '</p></div></div>' +
           (v.cfg.custom ? '<textarea class="dp-in big" data-k="text" maxlength="' + E.LIMITS.text + '" rows="3" placeholder="' + esc(m.flow === 'story' ? '從前從前，有一隻…' : '例如：一隻貓在洗衣機裡打瞌睡') + '"></textarea>' :
@@ -207,10 +221,10 @@
           '<div class="dp-row">' + (v.cfg.custom ? '<button type="button" class="dp-btn" data-a="idea">' + ic('sparkle') + '給我靈感</button>' : '') + '<span class="dp-count" data-k="count"></span><button type="button" class="dp-btn pri" data-a="submit">' + ic('check') + '完成</button></div></div>' + routeHTML(t, v);
       } else if (k === 'guess' || k === 'story') {
         var ps = seatAt(t, t.step - 1);
-        html += '<div class="dp-taskcard dp-gcard"' + (ps >= 0 ? ' style="' + DP.pcs(ps) + '"' : '') + '>' + (ps >= 0 ? '<div class="dp-cardby">' + who(ps, '畫的') + '</div>' : '') +
-          '<div class="dp-prevwrap"><div class="dp-prevdraw" data-k="prev"></div><button type="button" class="dp-btn sm dp-replaybtn" data-a="replay">' + ic('play') + '看上一位怎麼畫</button></div>' +
-          '<p class="dp-ask">' + esc(info.s) + '</p><input class="dp-in big" data-k="text" maxlength="' + E.LIMITS.text + '" placeholder="' + (k === 'story' ? '然後…' : '我覺得這是…') + '" enterkeyhint="done">' +
-          '<div class="dp-row"><span class="dp-count" data-k="count"></span><button type="button" class="dp-btn pri" data-a="submit">' + ic('check') + '完成</button></div></div>';
+        html += '<div class="dp-taskcard dp-gcard"' + (ps >= 0 ? ' style="' + DP.pcs(ps) + '"' : '') + '><div class="dp-gart">' + (ps >= 0 ? '<div class="dp-cardby">' + who(ps, '畫的') + '</div>' : '') +
+          '<div class="dp-prevwrap"><div class="dp-prevdraw" data-k="prev"></div><button type="button" class="dp-btn sm dp-replaybtn" data-a="replay">' + ic('play') + '看上一位怎麼畫</button></div></div>' +
+          '<div class="dp-gans"><p class="dp-ask">' + esc(info.s) + '</p><input class="dp-in big" data-k="text" maxlength="' + E.LIMITS.text + '" placeholder="' + (k === 'story' ? '然後…' : '我覺得這是…') + '" enterkeyhint="done">' +
+          '<div class="dp-row"><span class="dp-count" data-k="count"></span><button type="button" class="dp-btn pri" data-a="submit">' + ic('check') + '完成</button></div>' + routeHTML(t, v) + '</div></div>';
       } else {
         var topic = '';
         if (k === 'draw') topic = t.prev && t.prev.text != null ? t.prev.text : (t.secret || '');
@@ -222,7 +236,7 @@
           rulesHTML(t.rules) + '</div>' +
           '<div class="dp-board play" data-k="board"></div>' +
           (k === 'panel' ? '<input class="dp-in" data-k="text" maxlength="' + E.LIMITS.caption + '" placeholder="這一格的對白（可以不寫）">' : '') +
-          '<div class="dp-row dp-submitrow"><span class="dp-count">' + esc(info.s) + '</span><button type="button" class="dp-btn pri" data-a="submit">' + ic('check') + '完成</button></div>' +
+          '<div class="dp-row dp-submitrow"><span class="dp-count">' + handoff(t, v) + '<span>' + esc(info.s) + '</span></span><button type="button" class="dp-btn pri" data-a="submit">' + ic('check') + '完成</button></div>' +
           (k === 'copy' && t.prev && t.prev.draw ? '<div class="dp-peek" data-k="peek"><div class="dp-peekcard"><div class="dp-peekh"><small>記住它！</small><b class="dp-peekn" data-k="peekn" role="timer" aria-label="記憶倒數">' + (t.rules.peek || 8) + '</b></div><div class="dp-prevdraw" data-k="peekdraw"></div><p class="dp-note">時間到畫面就收起來，憑印象畫出來</p><div class="dp-row center">' + (drv.pause && !drv.online ? '<button type="button" class="dp-btn sm ghost" data-a="pause">' + ic('pause') + '暫停</button>' : '') + '<button type="button" class="dp-btn sm" data-a="peekdone">記住了</button></div></div></div>' : '');
       }
       html += '</div>';
@@ -317,11 +331,14 @@
     function waitHTML(v, still) {
       var w = v.waiting.filter(function (i) { return i !== drv.me; }), n = drv.seats.length, got = n - v.waiting.length, t = v.task;
       var nx = t && !m.endless && t.step + 1 < v.steps ? seatAt(t, t.step + 1) : -1;
-      return '<div class="dp-wait"><div class="dp-waitcard' + (still ? ' still' : '') + '"><div class="dp-waitart">' + DP.art('pencil', 'lg') + '</div><h2 class="dp-stamp' + (still ? ' still' : '') + '">交出去了！</h2>' +
+      var mine = sent && t && sent.step === t.step ? sent : null, slip = '';
+      if (mine && mine.img) slip = '<figure class="dp-slip is-draw"><img alt="你交出去的畫" src="' + esc(mine.img) + '"><figcaption>你交出去的這一頁</figcaption></figure>';
+      else if (mine && mine.text) slip = '<figure class="dp-slip"><figcaption>你交出去的這一頁</figcaption><q>' + esc(mine.text) + '</q></figure>';
+      return '<div class="dp-wait"><div class="dp-waitcard' + (still ? ' still' : '') + (slip ? ' has-slip' : '') + '">' + (slip ? '<div class="dp-slipwrap">' + slip + '<h2 class="dp-stamp' + (still ? ' still' : '') + '">交出去了！</h2></div>' : '<div class="dp-waitart">' + DP.art('pencil', 'lg') + '</div><h2 class="dp-stamp' + (still ? ' still' : '') + '">交出去了！</h2>') +
         '<p class="dp-waitmsg">' + (w.length ? '還在等 ' + w.map(seatName).map(esc).join('、') : '大家都交了，翻到下一頁…') + '</p>' +
         '<div class="dp-wprog" role="progressbar" aria-label="交了幾個人" aria-valuemin="0" aria-valuemax="' + n + '" aria-valuenow="' + got + '"><i style="width:' + Math.round(got / Math.max(1, n) * 100) + '%"></i></div><p class="dp-wcount"><b>' + got + '</b> / ' + n + ' 交了</p>' +
         '<div class="dp-waitlist">' + drv.seats.map(function (s, i) { var ok = v.waiting.indexOf(i) < 0; return '<span class="' + (ok ? 'ok' : '') + '" style="' + DP.pcs(i) + '">' + DP.face(s, 40) + '<small>' + esc(i === drv.me ? '你' : s.name) + '</small><i>' + (ok ? ic('check') : '<em class="dp-dots"><b></b><b></b><b></b></em>') + '</i></span>'; }).join('') + '</div>' +
-        (nx >= 0 ? '<p class="dp-wnext">你的這一頁會傳給 ' + who(nx, '') + '</p>' : '') +
+        (nx >= 0 ? '<p class="dp-wnext">下一頁輪到 ' + who(nx, verbOf(E.kindAt(v.mode, t.step + 1))) + '</p>' : '') + (t ? routeHTML(t, v) : '') +
         (drv.online ? '' : '<p class="dp-note">你交了以後，角色會加快速度。</p>') + '</div></div>';
     }
     function submit() {
@@ -340,9 +357,10 @@
         payload = { text: txt };
       }
       confirmEmpty = false;
+      sent = { step: t.step, text: payload.text || '', img: payload.img || '' };
       drv.submit(payload).then(function (ok) { if (ok) { DP.sfx('submit'); DP.buzz(12); paint(); } else DP.toast('交不出去，再試一次'); });
     }
-    var confirmEmpty = false;
+    var confirmEmpty = false, sent = null;
     function toAlbum() {
       if (done) return; done = true;
       clearInterval(clock); if (unsub) unsub();
