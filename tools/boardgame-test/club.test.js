@@ -17,7 +17,7 @@ module.exports = function (t) {
   const SPEC = {
     card: ['UNO 類玩法', '花札', '拉密', '情書類推理', '爆炸貓類派對'],
     deduction: ['狼人殺', '阿瓦隆類玩法', '誰是臥底', '間諜猜詞'],
-    party: ['大心臟', '傳情畫意', '字詞聯想', '真假問答'],
+    party: ['大心臟', '傳情畫意', '兔兔跳跳', '字詞聯想', '真假問答'],
     bluff: ['騙子酒館類虛擬卡牌', '虛張聲勢', '秘密身份'],
     abstract: ['西洋棋', '象棋', '圍棋', '將棋', '五子棋', '黑白棋'],
     mystery: ['海龜湯', '劇本殺', '懸疑解謎'],
@@ -36,12 +36,12 @@ module.exports = function (t) {
     t.eq(names, SPEC[c], c + '：名稱逐字、順序照原文');
     if (c !== 'workshop') games += names.length;
   });
-  t.eq(games, 31, '遊戲共 31 款（不含原創工坊）');
-  t.eq(CAT.LIST.length, 32, '目錄 32 項（31 款＋原創工坊）');
+  t.eq(games, 32, '遊戲共 32 款（原文 31 款＋使用者追加的兔兔跳跳，不含原創工坊）');
+  t.eq(CAT.LIST.length, 33, '目錄 33 項（32 款＋原創工坊）');
   const ids = CAT.LIST.map((x) => x.id);
   t.eq(new Set(ids).size, ids.length, 'id 不重複');
   t.ok(ids.every((id) => /^[a-z0-9_.-]+$/.test(id)), 'id 只用小寫英數字與 _ . -');
-  t.eq(BG.catalog.list().length, 32, 'BG.catalog.list() 列得到全部');
+  t.eq(BG.catalog.list().length, 33, 'BG.catalog.list() 列得到全部');
 
   t.section('狀態老實');
   const OK = ['research', 'planned', 'building', 'prototype', 'external'];
@@ -64,6 +64,10 @@ module.exports = function (t) {
   t.eq(BG.catalog.get('workshop').href, 'BoardWorkshop.html', '原創工坊 → 桌遊工坊');
   const cw = BG.catalog.get('chess-western');
   t.eq([cw.status, cw.href, cw.name], ['external', 'ChessClub.html', '西洋棋'], '西洋棋 → ChessClub.html（獨立頁面，名稱不變）');
+  const hp = BG.catalog.get('party-hop');
+  t.eq([hp.status, hp.href, hp.category, hp.name], ['external', 'Hop.html', 'party', '兔兔跳跳'], '兔兔跳跳 → Hop.html（派對遊戲，獨立頁面）');
+  const dp = BG.catalog.get('party-draw');
+  t.eq([dp.status, dp.href, dp.category], ['external', 'DrawParty.html', 'party'], '傳情畫意（傳話遊戲）→ DrawParty.html');
   const cx = BG.catalog.get('chess-xiangqi');
   t.eq([cx.status, cx.href, cx.name], ['external', 'XiangqiClub.html', '象棋'], '象棋 → XiangqiClub.html（獨立頁面，名稱不變）');
 
