@@ -371,6 +371,7 @@
       if (!authorized(R, job) || (r?.text && r.epoch !== R.jobEpoch)) return finish(R, job);
       if (!r || !r.text) {
         if (r?.mock) note(R,'mock','還沒設定 AI，你在的時候 ' + g.name + ' 沒辦法用這台回話');
+        else if (r?.filtered) note(R,'filtered',g.name + ' 這次的回覆沒有可用內容、重複或混入別人的台詞，已略過。');
         else if (r?.error) note(R,'model','這次模型沒有產生回覆，請確認模型連線與額度。');
         return finish(R, job);
       }
@@ -850,6 +851,13 @@
     if (!e.key || e.key.includes('warmth.local.link.role.')) each(R=>profileChanged(R.id));
   });
 
+  // Announce a newly configured local model promptly so an away caller
+  // does not also start answering the same message during first launch.
+  for (const key of ['yw-official-added','yw-official-locked']) {
+    window.addEventListener(key, function () {
+      each(function (R) { if (active(R) && !R.ready && R.mine) cardSync(R); });
+    });
+  }
   document.addEventListener('yw:guest-changed', function (ev) {
     each(function (R) {
       if (!active(R) || ev.detail !== R.charId) return;
