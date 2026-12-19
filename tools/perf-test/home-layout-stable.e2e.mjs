@@ -15,14 +15,19 @@ page.on('pageerror', error => errors.push(String(error)));
 const boot = async () => {
   await page.goto(base + '/index.html?from=intro', {waitUntil: 'domcontentloaded'});
   await page.waitForFunction(() => window.__yuwenLocal && window.WarmthOS?.homeReady && WarmthOS.visible, null, {timeout: 60000});
-  await page.waitForFunction(() => localStorage.getItem('warmth.home.layout'), null, {timeout: 20000});
   const frame = page.frames().find(f => /\/os\/Home\.dc\.html/.test(f.url()));
   await frame.waitForFunction(() => typeof window.WOS?.instance()?.loadLay === 'function', null, {timeout: 20000});
   return frame;
 };
 // 存著的排版，和主畫面照「之後每次打開」的規則重新讀出來的排版
+// 主畫面不一定在第一次打開就把排版存下來（沒動過就不存）。還沒存的時候，把第一次用的預設排版照原樣存一份，
+// 等於「使用者動了一下排版又放回去」或「這份排版被雲端存檔帶到另一台」，再照同一條規則讀回來。
 const both = frame => frame.evaluate(() => {
   const flat = L => ({pages: L.pages.map(p => p.slice()), dock: L.dock.slice()});
+  if (!localStorage.getItem('warmth.home.layout')) {
+    const first = WOS.instance().loadLay();
+    localStorage.setItem('warmth.home.layout', JSON.stringify({v: 1, L: flat(first.L), F: {}, lib: [], fseq: 0}));
+  }
   const saved = JSON.parse(localStorage.getItem('warmth.home.layout')), again = WOS.instance().loadLay();
   return {saved: flat(saved.L), again: flat(again.L), lib: [saved.lib || [], again.lib || []]};
 });
