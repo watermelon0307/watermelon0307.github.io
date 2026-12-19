@@ -176,7 +176,7 @@
     function handoff(t, v) {
       if (m.endless || t.step + 1 >= (v.steps || 0)) return '';
       var i = seatAt(t, t.step + 1); if (i < 0) return '';
-      return '<span class="dp-handoff">畫完交給 ' + DP.face(drv.seats[i], 22) + '<b>' + esc(i === drv.me ? '你' : drv.seats[i].name) + '</b>' + (drv.seats[i].ai ? '<em class="dp-tag ai">AI</em>' : '') + '</span>';
+      return '<span class="dp-handoff">畫完交給 ' + DP.face(drv.seats[i], 22, i) + '<b>' + esc(i === drv.me ? '你' : drv.seats[i].name) + '</b>' + (drv.seats[i].ai ? '<em class="dp-tag ai">AI</em>' : '') + '</span>';
     }
     function verbOf(k) { return E.isDrawKind(k) ? '畫' : k === 'guess' ? '猜' : k === 'story' ? '接著寫' : '寫'; }
     function routeHTML(t, v) {

@@ -267,7 +267,7 @@
     }
     function cmtsHTML(k) {
       var cs = (A.fx.comments[k] || []).filter(function (c) { return !muted(c.seat); });
-      return cs.map(function (c) { return '<p class="dp-cmt">' + DP.face(seatOf(c.seat), 22) + '<b>' + esc(name(c.seat)) + '</b>' + (seatOf(c.seat).ai ? '<em class="dp-tag ai">AI</em>' : '') + '<span>' + esc(c.text) + '</span>' + (c.demo ? '<small class="dp-demo">示範</small>' : '') + '</p>'; }).join('') +
+      return cs.map(function (c) { return '<p class="dp-cmt">' + DP.face(seatOf(c.seat), 22, c.seat) + '<b>' + esc(name(c.seat)) + '</b>' + (seatOf(c.seat).ai ? '<em class="dp-tag ai">AI</em>' : '') + '<span>' + esc(c.text) + '</span>' + (c.demo ? '<small class="dp-demo">示範</small>' : '') + '</p>'; }).join('') +
         '<form class="dp-cform" data-k="cform"><input class="dp-in" maxlength="80" placeholder="留言…" data-k="ctext" enterkeyhint="send"><button type="submit" class="dp-ib sm" aria-label="送出留言">' + ic('send') + '</button></form>';
     }
     function pageHTML(b, pg) {
@@ -320,7 +320,7 @@
         var s = seatOf(P.seat);
         return '<div class="dp-cmp ' + cls + '" style="' + DP.pcs(P.seat) + '"><small>' + label + '</small>' +
           (isDraw(P) ? '<div class="dp-cmpart"><img alt="' + esc(name(P.seat)) + ' 的畫" src="' + imgOf(b, i) + '"></div>' : '<b>' + esc(P.text || bk.title || '…') + '</b>') +
-          '<span class="dp-cmpby">' + DP.face(s, 22) + esc(name(P.seat)) + (s.ai ? '<em class="dp-tag ai">AI</em>' : '') + '</span></div>';
+          '<span class="dp-cmpby">' + DP.face(s, 22, P.seat) + esc(name(P.seat)) + (s.ai ? '<em class="dp-tag ai">AI</em>' : '') + '</span></div>';
       }
       return '<div class="dp-bookend dp-compare" role="group" aria-label="從頭到尾的對照">' + side(first, 0, 'a', '原本是…') +
         '<div class="dp-cmpmid" aria-hidden="true"><svg viewBox="0 0 24 24" class="dp-i"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><small>傳了 ' + li + ' 手</small></div>' +
@@ -334,7 +334,7 @@
       var maxB = Math.max.apply(null, [0].concat(Object.keys(tb).map(function (k) { return tb[k].length; }))), maxF = Math.max.apply(null, [0].concat(Object.keys(tf).map(function (k) { return tf[k].length; })));
       // 最多票的只有一個才叫「大家最喜歡」；好幾個一樣多就標「並列」
       var tieB = Object.keys(tb).filter(function (k) { return tb[k].length === maxB; }).length > 1, tieF = Object.keys(tf).filter(function (k) { return tf[k].length === maxF; }).length > 1;
-      function voters(arr) { return (arr || []).slice(0, 6).map(function (s) { return DP.face(seatOf(s), 18); }).join(''); }
+      function voters(arr) { return (arr || []).slice(0, 6).map(function (s) { return DP.face(seatOf(s), 18, s); }).join(''); }
       var mineB = A.fx.votes.best[meSeat], mineF = A.fx.votes.fun[meSeat];
       return '<section class="dp-votes" data-k="votes"><div class="dp-card-h"><b>投票</b><small>可以不投，也可以改票；不排名次，只看大家喜歡哪一個' + (A.seats.some(function (q) { return q.ai; }) ? '。AI 角色也會投票' : '') + '</small></div>' +
         (draws.length ? '<h4>最佳畫作</h4><div class="dp-vgrid">' + draws.slice(0, 48).map(function (d) {
@@ -344,7 +344,7 @@
         }).join('') + '</div>' : '') +
         (A.books.length > 1 ? '<h4>' + (m.flow === 'alt' ? '最好笑的傳話' : '最喜歡的一本') + '</h4><div class="dp-vlist">' + A.books.map(function (bk, b) {
           var arr = tf[String(b)] || [], top = arr.length && arr.length === maxF, last = bk.pages[bk.pages.length - 1], badge = top ? (tieF ? '<em class="tie">並列</em>' : '<em>大家最喜歡</em>') : '', withAI = aiIn(A, bk.pages);
-          return '<button type="button" class="dp-vrow' + (String(mineF) === String(b) ? ' on' : '') + (top ? ' top' : '') + '" data-a="vote" data-c="fun" data-v="' + b + '">' + DP.face(A.seats[bk.owner], 28) +
+          return '<button type="button" class="dp-vrow' + (String(mineF) === String(b) ? ' on' : '') + (top ? ' top' : '') + '" data-a="vote" data-c="fun" data-v="' + b + '">' + DP.face(A.seats[bk.owner], 30) +
             '<span><b>' + esc(DP.clip(bk.title || name(bk.owner) + ' 的畫冊', 16)) + (withAI ? ' <small class="dp-tag ai">有 AI</small>' : '') + '</b><small>' + (last && last.text != null && m.flow === 'alt' ? '→ ' + esc(DP.clip(last.text, 16)) : bk.pages.length + ' 頁') + '</small></span>' +
             (arr.length ? '<i class="dp-vn">' + voters(arr) + '<b>' + arr.length + '</b></i>' : '') + badge + '</button>';
         }).join('') + '</div>' : '') + '</section>';
@@ -428,8 +428,9 @@
     function revealCurrent() {
       var b = rv.b, pg = rv.p, list = $('[data-k=pages]', body); if (!list || tab !== b) return;
       var tmp = document.createElement('div'); tmp.innerHTML = pageHTML(b, pg);
-      var li = tmp.firstChild; li.classList.add('in'); list.appendChild(li); DP.hydrate(li); syncTrail();
-      try { li.scrollIntoView({ behavior: DP.reduce ? 'auto' : 'smooth', block: 'center' }); } catch (e) { li.scrollIntoView(); }
+      var li = tmp.firstChild; li.classList.add('in'); $$('.dp-pg.in', list).forEach(function (x) { x.classList.remove('in'); }); list.appendChild(li); DP.hydrate(li); syncTrail();
+      // 正在前面某一頁打留言：不把畫面拉走（新的一頁就在下面，進度點也會亮）
+      if (!typing()) { try { li.scrollIntoView({ behavior: DP.reduce ? 'auto' : 'smooth', block: 'center' }); } catch (e) { li.scrollIntoView(); } }
       playPage(b, pg);
     }
     /** 剛翻開的這一頁：音效、角色的表情、畫的頁面重播筆畫；播完（或文字頁停一下）再決定下一步 */
@@ -454,7 +455,8 @@
       if (tab === b) {
         refreshBook(b);
         var endEl = $('.dp-bookend', body) || $('[data-k=flip]', body);
-        if (endEl) setTimeout(function () { try { (anim ? $('[data-k=flip]', body) || endEl : endEl).scrollIntoView({ behavior: DP.reduce ? 'auto' : 'smooth', block: 'center' }); } catch (e) { /* 略過 */ } }, 60);
+        // 正在打留言就停在那個留言框（整本攤開後位置會變），不然捲到「這本翻完了」
+        if (endEl) setTimeout(function () { var ci = typing() && $('.dp-pg[data-k="' + openCmt + '"] [data-k=cmts]', body); try { (ci || (anim ? $('[data-k=flip]', body) || endEl : endEl)).scrollIntoView({ behavior: DP.reduce || ci ? 'auto' : 'smooth', block: 'center' }); } catch (e) { /* 略過 */ } }, 60);
       }
       DP.sfx('reveal');
       paintFoot();
@@ -477,11 +479,18 @@
       var li = $('.dp-pg[data-k="' + key(rv.b, rv.p) + '"]', body); if (li) li.classList.add('in');
       playPage(rv.b, rv.p);
     }
+    /** 留言框裡有沒有打到一半的字、或游標正在裡面 */
+    function typing() { var i = openCmt && $('.dp-pg[data-k="' + openCmt + '"] [data-k=ctext]', body); return !!(i && (i.value || document.activeElement === i)); }
     function refreshBook(b) {
       if (tab !== b) return;
-      var keep = body.scrollTop;
+      var keep = body.scrollTop, pgs = $('[data-k=pages]', body), keepP = pgs ? pgs.scrollTop : 0;
+      var ci = openCmt && $('.dp-pg[data-k="' + openCmt + '"] [data-k=ctext]', body), typed = ci ? ci.value : '', focused = !!(ci && document.activeElement === ci);
       stopFlip();
       body.innerHTML = bookHTML(b); DP.hydrate(body); body.scrollTop = keep;
+      pgs = $('[data-k=pages]', body); if (pgs) pgs.scrollTop = keepP;
+      // 翻完這本整本重畫：打到一半的留言、游標都留著
+      var ni = openCmt && $('.dp-pg[data-k="' + openCmt + '"] [data-k=ctext]', body);
+      if (ni) { ni.value = typed; if (focused) try { ni.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }
       if (anim && $('[data-k=flip]', body)) startFlip(b);
     }
     function finish() {
@@ -509,7 +518,7 @@
       });
     }
     function bubble(li, seat, text) {
-      var d = document.createElement('div'); d.className = 'dp-abub'; d.style.setProperty('--pc', DP.pc(live.indexOf(seat) >= 0 ? live.indexOf(seat) : A.seats.indexOf(seat))); d.innerHTML = DP.face(seat, 22) + (seat && seat.ai ? '<em class="dp-tag ai">AI</em>' : '') + '<span>' + esc(text) + '</span>';
+      var d = document.createElement('div'); d.className = 'dp-abub'; d.style.setProperty('--pc', DP.pc(live.indexOf(seat) >= 0 ? live.indexOf(seat) : A.seats.indexOf(seat))); d.innerHTML = DP.face(seat, 22) + '<b>' + esc((seat && seat.name) || '') + '</b>' + (seat && seat.ai ? '<em class="dp-tag ai">AI</em>' : '') + '<span>' + esc(text) + '</span>';
       li.appendChild(d); DP.hydrate(d); setTimeout(function () { d.classList.add('out'); setTimeout(function () { d.remove(); }, 400); }, 3800);
     }
     function aiReact(b, pg) {

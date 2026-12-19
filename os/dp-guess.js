@@ -302,7 +302,7 @@
         over.hidden = false;
         var dpts = t.reported ? 0 : t.guessed.length * E.SCORE.drawerEach + (t.all ? E.SCORE.allBonus : 0);
         over.innerHTML = '<div class="dp-reveal">' + (t.reported ? '<p class="dp-warn">這一輪因為檢舉（' + esc(t.reported) + '）提前結束，畫家不計分。</p>' : '') + '<small>答案是</small><h2>' + esc(t.word || '') + '</h2>' +
-          (t.guessed.length ? '<ol class="dp-gotit">' + t.guessed.map(function (x) { return '<li>' + DP.face(drv.seats[x.seat], 28) + '<b>' + esc(name(x.seat)) + '</b><em>+' + x.pts + '</em></li>'; }).join('') + '</ol>' : '<p>這一輪沒有人猜中</p>') +
+          (t.guessed.length ? '<ol class="dp-gotit">' + t.guessed.map(function (x) { return '<li>' + DP.face(drv.seats[x.seat], 28, x.seat) + '<b>' + esc(name(x.seat)) + '</b><em>+' + x.pts + '</em></li>'; }).join('') + '</ol>' : '<p>這一輪沒有人猜中</p>') +
           '<p class="dp-drpts">' + esc(t.drawers.map(name).join('、')) + ' ' + (dpts ? '+' + dpts : '+0') + (t.all ? '（全員猜中 +' + E.SCORE.allBonus + '）' : '') + '</p></div>';
         DP.hydrate(over);
       } else if (v.phase === 'done') {

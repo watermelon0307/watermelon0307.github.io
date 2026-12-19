@@ -336,6 +336,8 @@ textarea.dp-in { resize: vertical; line-height: 1.5; }
 #dp .bg-face { --s: 44px; position: relative; flex: none; display: grid; place-items: center; width: var(--s); height: var(--s); overflow: hidden; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #F8E3E6, #E9C9CF); box-shadow: 0 0 0 1.5px var(--card), 0 0 0 2.5px var(--line2); }
 #dp .bg-face i { font: 700 calc(var(--s) * .42)/1 var(--font); font-style: normal; color: #8A5A64; }
 #dp .bg-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--card2); }
+/* 小於 29px 的頭像不印字（12px 放不下）：座位色的小圓，名字一定印在旁邊 */
+.dp-face.dp-ftiny, #dp .bg-face.dp-ftiny { background: radial-gradient(circle at 34% 30%, rgba(255, 255, 255, .6) 0 16%, transparent 17%), color-mix(in srgb, var(--pc, var(--sub)) 72%, var(--card)); }
 .dp-stk { display: inline-grid; place-items: center; flex: none; width: 56px; height: 56px; color: #4A3F35; }
 .dp-stk.sm { width: 40px; height: 40px; }
 .dp-stk.md { width: 64px; height: 64px; }
@@ -1259,9 +1261,10 @@ html.wk-night #dp .dp-reveal h2 { color: var(--acc); }
 .dp-cbtn { flex: none; margin-left: auto; background: transparent; }
 .dp-cbtn:hover { background: var(--soft); }
 .dp-abub { left: 14px; bottom: -12px; padding: 6px 14px 6px 6px; border-radius: 18px; background: var(--card); color: var(--ink); font-weight: 600; box-shadow: var(--float); }
+.dp-abub > b { flex: none; font-weight: 800; }
+.dp-abub > span { min-width: 0; }
 .dp-float { font-size: 30px; }
-/* 舞台模式：一次只看一頁，畫放大；翻過的頁收進封面上的進度點 */
-.dp-album.is-live .dp-pages > .dp-pg:not(:last-child) { display: none; }
+/* 舞台模式：剛翻開的一頁放大在舞台正中；翻過的頁留在上面（往上滑就回得去，表情、留言照樣能按） */
 .dp-album.is-live .dp-pg { padding: 14px 14px 12px; }
 .dp-album.is-live .dp-pgtext { padding: 40px 20px; font-size: 30px; }
 .dp-album.is-live .dp-book { max-width: min(720px, calc((100dvh - 480px) * 1.333 + 40px)); }
@@ -1272,7 +1275,7 @@ html.wk-night #dp .dp-reveal h2 { color: var(--acc); }
 .dp-compare { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 8px; margin: 0 0 18px; padding: 14px; border-radius: 28px; background: var(--party); box-shadow: var(--shadow2); animation: dpRise var(--d3) var(--e-pop) both; }
 .dp-cmp { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 12px; border-radius: 20px; background: var(--card); color: var(--ink); text-align: left; box-shadow: 0 10px 20px -14px rgba(43, 35, 64, .7); }
 .dp-cmp small { color: var(--sub); font-size: 13px; font-weight: 900; letter-spacing: .06em; }
-.dp-cmp b { font-size: 19px; font-weight: 900; line-height: 1.4; word-break: break-word; }
+.dp-cmp b { display: grid; place-items: center; min-height: 0; aspect-ratio: 4 / 3; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--pc, var(--butter)) 10%, var(--card)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pc, var(--butter)) 28%, transparent); font-size: 21px; font-weight: 900; line-height: 1.45; text-align: center; text-wrap: balance; word-break: break-word; }
 .dp-cmp.b { transform: rotate(1.2deg); }
 .dp-cmp.a { transform: rotate(-1.2deg); }
 .dp-cmpart { overflow: hidden; border-radius: 14px; aspect-ratio: 4 / 3; background: var(--board); }
@@ -1433,8 +1436,8 @@ html.wk-night #dp .dpc-fitted .dpc-stage { box-shadow: 0 0 0 1px rgba(244, 240, 
 .dp-gcard .dp-cardby { margin-bottom: 22px; }
 html.wk-night #dp .dp-gcard .dp-prevdraw { box-shadow: 0 0 0 7px #E6DDCD, 0 0 0 8px rgba(0, 0, 0, .4), 0 18px 30px -18px rgba(0, 0, 0, .8); }
 /* 「看上一位怎麼畫」掛在畫框下緣的右邊，只壓到相框邊、不蓋住畫 */
-.dp-gcard .dp-prevwrap { margin-bottom: 36px; }
-.dp-gcard .dp-replaybtn { position: absolute; z-index: 2; right: 14px; bottom: -28px; min-height: 44px; padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--card) 90%, transparent); font-size: 13px; box-shadow: 0 0 0 1px var(--line), 0 6px 14px -8px rgba(43, 35, 64, .6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.dp-gcard .dp-prevwrap { margin-bottom: 52px; }
+.dp-gcard .dp-replaybtn { position: absolute; z-index: 2; right: 14px; bottom: -47px; min-height: 44px; padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--card) 90%, transparent); font-size: 13px; box-shadow: 0 0 0 1px var(--line), 0 6px 14px -8px rgba(43, 35, 64, .6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .dp-gcard .dp-replaybtn:active { transform: scale(.96); }
 .dp-gans .dp-route { width: auto; max-width: none; margin: 18px 0 0; padding: 14px 2px 0; border-radius: 0; background: none; box-shadow: none; border-top: 2px dashed var(--line); animation: none; }
 @media (min-width: 700px) and (min-aspect-ratio: 5 / 4) {
@@ -1498,12 +1501,16 @@ html.wk-night #dp .dp-slip { background: #F4ECDD; }
 .dp-album.is-live .dp-book { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; min-width: 0; max-width: 1040px; }
 .dp-album.is-live .dp-bookh { flex: none; margin: 2px 0 6px; padding: 12px 14px 12px 16px; }
 .dp-album.is-live .dp-secret { flex: none; margin: 0 4px 6px; }
-.dp-album.is-live .dp-pages { display: flex; flex: 1; min-height: 0; padding: 10px 6px 24px; overflow-y: auto; overscroll-behavior: contain; container-type: size; }
-.dp-album.is-live .dp-pg:last-child { flex: none; margin: auto; width: min(100%, max(280px, calc((100cqh - 140px) * 4 / 3 + 28px))); }
+.dp-album.is-live .dp-pages { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 10px 6px 24px; overflow-y: auto; overscroll-behavior: contain; container-type: size; }
+.dp-album.is-live .dp-pg { flex: none; margin: 0 auto; width: min(100%, max(280px, calc((100cqh - 140px) * 4 / 3 + 28px))); }
+.dp-album.is-live .dp-pg:last-child { margin: auto; }
+/* 上面露出一截的翻過頁：上緣淡出，看得出「往上還有」，不會像被切掉 */
+.dp-album.is-live .dp-pages { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 26px); mask-image: linear-gradient(to bottom, transparent 0, #000 26px); }
+
 .dp-album.is-live .dp-pgtext { display: grid; place-items: center; aspect-ratio: 4 / 3; padding: 18px 22px; font-size: clamp(22px, 6.4cqw, 40px); }
-.dp-album.is-live .dp-pg.stk1 { box-shadow: var(--shadow2), 0 0 0 1px var(--line), 7px 8px 0 -1px var(--card), 7px 8px 0 0 var(--line2); }
-.dp-album.is-live .dp-pg.stk2 { box-shadow: var(--shadow2), 0 0 0 1px var(--line), 7px 8px 0 -1px var(--card), 7px 8px 0 0 var(--line2), 14px 16px 0 -2px var(--card), 14px 16px 0 -1px var(--line2); }
-.dp-album.is-live .dp-pgleft { position: absolute; z-index: 3; right: -2px; bottom: -16px; display: block; padding: 4px 11px; border-radius: 999px; background: var(--ink); color: var(--card); font: 800 12px/1.3 var(--num); box-shadow: 0 6px 12px -6px rgba(43, 35, 64, .6); }
+.dp-album.is-live .dp-pg.stk1:last-child { box-shadow: var(--shadow2), 0 0 0 1px var(--line), 7px 8px 0 -1px var(--card), 7px 8px 0 0 var(--line2); }
+.dp-album.is-live .dp-pg.stk2:last-child { box-shadow: var(--shadow2), 0 0 0 1px var(--line), 7px 8px 0 -1px var(--card), 7px 8px 0 0 var(--line2), 14px 16px 0 -2px var(--card), 14px 16px 0 -1px var(--line2); }
+.dp-album.is-live .dp-pg:last-child > .dp-pgleft { position: absolute; z-index: 3; right: -2px; bottom: -16px; display: block; padding: 4px 11px; border-radius: 999px; background: var(--ink); color: var(--card); font: 800 12px/1.3 var(--num); box-shadow: 0 6px 12px -6px rgba(43, 35, 64, .6); }
 /* 橫拿的 iPad：書的資訊在左邊，頁面放在右邊的舞台 */
 @media (min-width: 900px) and (min-aspect-ratio: 5 / 4) {
   .dp-album.is-live .dp-book { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; column-gap: 28px; }

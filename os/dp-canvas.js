@@ -512,9 +512,10 @@
     var pointers = {}, penSeen = 0, pinch = null;
     function down(e) {
       if (destroyed) return;
-      if (moreOpen) setMore(false);
       if (e.pointerType === 'pen') penSeen = Date.now();
       pointers[e.pointerId] = { x: e.clientX, y: e.clientY, type: e.pointerType };
+      // 「更多」開著的時候點紙：只把面板收起來，不畫、不倒色、不用掉一筆到底的那一筆（第二根手指下來照樣能縮放）
+      if (moreOpen) { setMore(false); e.preventDefault(); return; }
       if (e.pointerType === 'touch' && touches().length >= 2 && !(P.live && P.live.pen)) {   // 兩指：縮放／平移；剛下筆的那一筆取消
         cancelLive(); P.shape = null; P.lasso = null; startPinch(); e.preventDefault(); return;
       }
