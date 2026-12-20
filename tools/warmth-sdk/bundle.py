@@ -8,12 +8,15 @@ root = pathlib.Path(__file__).resolve().parents[2]
 archive = root / 'docs/universe/warmth-sdk-1.zip'
 source = [
     'yw-sdk.js',
+    'yw-release.js',
     'tools/warmth-sdk/validate.mjs',
     'tools/warmth-sdk/index.d.ts',
     'tools/warmth-sdk/demo/app.json',
     'tools/warmth-sdk/demo/index.html',
     'tools/warmth-sdk/ink.warmth-app.json',
     'docs/universe/developer.md',
+    'docs/universe/releases.md',
+    'docs/warmth-v1.5.56-release.md',
     'docs/warmth-v1.5.45-release.md',
 ]
 
