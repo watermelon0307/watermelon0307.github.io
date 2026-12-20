@@ -726,8 +726,7 @@ try {
     await page.goto(base+'/check.html');
     pass('創作室更新中斷時，仍可離線核對上一版劇本');
   }
-  if(festival){
-    drop='os/stage/cues.css';
+  if(festival)for(drop of ['os/stage/cues.css','os/festival/rill-control.mjs','os/festival/shoal.mjs','os/festival/rill-score.mjs']){
     const state=await update();
     assert.equal(state,'redundant','展演缺少場景要保留上一版');
     assert.deepEqual(await shell(old),report.original);
@@ -737,7 +736,7 @@ try {
     try {await boot(old);await festival.rollback(page);}
     finally {offline=false;await context.setOffline(false);}
     await page.goto(base+'/check.html');
-    pass('展演程式更新中斷時，仍可離線核對上一版劇本');
+    pass(drop+' 更新中斷時，仍可離線核對上一版劇本');
   }
   if(casebook){
     drop='os/casebook/guide.mjs';

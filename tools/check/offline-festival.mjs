@@ -7,7 +7,8 @@ import {visuals,rehearse} from './offline-cues.mjs';
 import {script} from '../festival-test/story.mjs';
 
 const id=randomUUID();
-const files=['os/Festival.html',...['app.mjs','views.mjs','scene.mjs','copy.mjs','session.mjs','strings.mjs','styles.css'].map(n=>'os/festival/'+n)];
+const files=['os/Festival.html',...['app.mjs','views.mjs','scene.mjs','copy.mjs','session.mjs','strings.mjs','styles.css',
+  'rill.mjs','rill-control.mjs','rill-views.mjs','rill-player.mjs','rill-score.mjs','shoal.mjs'].map(n=>'os/festival/'+n)];
 const shared=['yw-stage.js','os/stage/cues.mjs','os/stage/showcase.mjs','os/stage/cues.css','os/stage/ambience.mjs','os/stage/figures.mjs',
   'os/link-api.js','os/shared/live.mjs','os/shared/markup.mjs','os/shared/uuid.mjs','os/air/music.mjs',
   'os/air/program.mjs','os/air/session.mjs','os/stage/cast.mjs','os/stage/media.mjs','os/stage/backdrop.mjs','os/stage/strings.mjs'];
@@ -44,6 +45,18 @@ export async function rollback(page,updated=false){
     assert.equal(await f.locator('[data-act=vote],[data-act=show]').count(),0);
     if(updated)await rehearse(f);
     await f.locator('dialog[open] [data-act=close]').first().click();
+    if(updated){
+      await f.locator('#top [data-act=back]').click();
+      await f.locator('[data-act=rill-sample]').click();
+      const tv=f.locator('#sheet .tide-tv');
+      await tv.locator('[data-slogan]').filter({hasText:'潮汐信箱'}).waitFor();
+      await tv.locator('[data-act=rill-audio]').click();
+      await tv.locator('[data-act=rill-audio][aria-pressed=true]').waitFor();
+      await f.locator('[data-act=rill-change][data-id="sky.2"]').click();
+      await tv.locator('[data-credit]').filter({hasText:'雨港'}).waitFor();
+      assert.equal(await f.locator('[data-act=rill-ai],[data-act=rill-cast]').count(),0);
+      await f.locator('dialog[open] [data-act=close]').first().click();
+    }
     assert.deepEqual(calls,[]);
   }finally{page.off('request',sent);}
 }
