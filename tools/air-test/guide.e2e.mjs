@@ -12,6 +12,8 @@ const width=Number(process.env.AIR_WIDTH||320);
 const files={};
 for(const p of ['angel-fm-guide.html','angel-fm.mp3','angel-fm.html','angel-fm-player.html','angel-fm-example.fm.json','angel-fm-example.srt','angel-fm-story.srt','angel-fm-story.html'])
   files['/docs/'+p]=await readFile(new URL('../../docs/'+p,import.meta.url));
+const takes=[1,2,3,4].map(n=>'angel-fm-takes/letter-'+n+'.wav');
+for(const p of takes)files['/docs/'+p]=await readFile(new URL('../../docs/'+p,import.meta.url));
 const audio=files['/docs/angel-fm.mp3'];
 const narrated=files['/os/air/letters.mp3']=await readFile(new URL('../../os/air/letters.mp3',import.meta.url));
 const bad=[],requests=[];
@@ -21,6 +23,10 @@ const server=createServer((req,res)=>{
   if(!data){
     if(req.url!=='/favicon.ico')bad.push(req.url);
     return res.writeHead(404).end();
+  }
+  if(req.url.endsWith('.wav')){
+    requests.push('take');
+    return res.writeHead(200,{'Content-Type':'audio/wav','Content-Length':data.length}).end(data);
   }
   if(data===narrated){
     requests.push('story');
@@ -61,6 +67,8 @@ try{
   assert.equal(layout.preload,'none');assert.equal(layout.autoplay,false);
   assert.equal(layout.paused,true);assert.equal(layout.size,0);assert.equal(layout.small,0);
   assert.equal(requests.length,0);
+  assert.equal(await q('#voice').textContent(),'試做自己的有聲版');
+  assert.equal(await q('a[href$=".wav"][download]').count(),4);
   const original=q('details').filter({hasText:'和兩到四位角色一起聽原創曲'});
   await original.locator('summary').tap();
   assert.match(await original.innerText(),/選原創曲一起聽[\s\S]+預設只聽音樂[\s\S]+核對一起聽[\s\S]+確認並播放[\s\S]+6 次[\s\S]+10 秒/);
@@ -84,7 +92,7 @@ try{
   const group=q('details').filter({hasText:'把自編內容播給群友'});
   const wav=q('details').filter({hasText:'下載整集 WAV 和同步字幕'});
   await wav.locator('summary').tap();
-  assert.match(await wav.innerText(),/匯出本集[\s\S]+準備 WAV 音檔[\s\S]+下載字幕 SRT[\s\S]+免登入[\s\S]+留白/);
+  assert.match(await wav.innerText(),/匯出本集[\s\S]+準備 WAV 音檔[\s\S]+下載字幕 SRT[\s\S]+免登入[\s\S]+留白[\s\S]+加入自己的 WAV 旁白[\s\S]+準備含旁白的 WAV[\s\S]+不會上傳/);
   assert(await wav.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await wav.locator('summary').tap();
   const poll=q('details').filter({hasText:'投票選下一首歌'});
@@ -158,6 +166,13 @@ try{
     assert.equal(await q('.af-story [data-cue]').count(),12);
     assert.equal(requests.length,count);
     await page.goto(guide);
+    // Start a new visit for the four optional audio files. Browsers may
+    // limit rapid consecutive downloads in a single document.
+    for(const p of takes){
+      const waiting=page.waitForEvent('download');
+      await q('a[download][href="'+p+'"]').tap();
+      assert((await readFile(await (await waiting).path())).equals(files['/docs/'+p]));
+    }
     await q('a[href="angel-fm-player.html"]:not([download])').tap();
     await q('#title').filter({hasText:'潮線郵局'}).waitFor();
     await q('#index').filter({hasText:'第 1 段'}).waitFor();
@@ -173,7 +188,7 @@ try{
     fail=false;
     await chapter(3);
     assert.deepEqual(bad,[]);
-    console.log('Native MP3 decoded. All nine chapters, seven downloads, no autoplay or storage, 503 and retry passed.',width,browser.version());
+    console.log('Native MP3 decoded. All nine chapters, eleven downloads, no autoplay or storage, 503 and retry passed.',width,browser.version());
   }catch(e){
     console.log('Audio diagnostics',await page.evaluate(()=>{
       const a=document.querySelector('audio');
