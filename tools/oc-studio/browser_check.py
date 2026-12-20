@@ -152,6 +152,9 @@ def exercise(browser, url, folder):
     page.wait_for_function("document.getElementById('tag').textContent==='VRM'")
     assert page.locator("#joint option").count() >= 15
     assert page.locator("#morph0").count()
+    assert page.eval_on_selector_all(
+        "#morphs input", "els=>els.map(el=>el.getAttribute('aria-label'))"
+    ) == ["happy", "jawOpen"]
     page.click("#addAvatar")
     page.click("#storeAvatar")
     page.wait_for_selector("dialog", state="hidden")
@@ -247,7 +250,12 @@ if __name__ == "__main__":
                     executable_path=shutil.which("chromium"),
                     args=["--enable-unsafe-swiftshader"],
                 )
-                exercise(browser, url, folder)
+                if "--face" in sys.argv:
+                    from face_check import exercise as exercise_face
+
+                    exercise_face(browser, url, folder)
+                else:
+                    exercise(browser, url, folder)
                 browser.close()
                 print("Browser check passed")
         finally:

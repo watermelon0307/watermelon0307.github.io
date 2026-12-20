@@ -52,6 +52,20 @@ python -m uvicorn server:app --host 127.0.0.1 --port 8130 --workers 1
 * 手機底部可展開創作或編輯工具。點「場景設定」切換面部特寫、光照及背景，操作中仍可在上方調整視角。平板直向可透過畫面上方的「場景設定」切換側欄。
 * 照片會定格拍攝時的姿勢。選「包含場景」會保留當時啟用的背景、網格、陰影及展示台。選「透明背景」只保留角色圖層，未去背的立繪仍會保留原有底圖。照片不含工具列。場景及相機設定只在目前工作階段有效。
 
+## 攝影機面捕
+
+可[用星芋試面捕](https://watermelon0307.github.io/oc-studio/#capture-demo)，或從[面捕入口](https://watermelon0307.github.io/oc-studio/#capture)選擇自己的 GLB、VRM 或本機資產。開啟連結只會載入工作區。面捕不需登入、虹幣或 Tripo。
+
+1. 在 HTTPS 或 localhost 用支援 WebGL 2、WebAssembly 和攝影機的瀏覽器開啟工作室。載入角色後點預覽區的「面捕」，再按「開啟攝影機」。只要求影像權限。按眼睛圖示可選擇顯示自己的本機預覽。
+2. 讓一張臉完整入鏡，放鬆表情看向前方，看到「追蹤中」後按「校準」。鏡像會交換左右表情和轉頭方向。可調整表情強度，手機用「設定」和「監看」切換。找不到臉時模型會逐漸回復，重新入鏡即可繼續。
+3. 「停止」會關閉攝影機並還原編輯狀態。「定格表情」會關閉攝影機、切回靜止並把表情和頭部角度留在編輯器。可再調整滑桿、拍攝或儲存新版本。需要帶著表情下載 GLB 時，匯出格式請選 GLB 編輯版。VRM 只可另存本機版本、取回未修改的原檔，或輸出當前姿勢的 OBJ。
+4. 支援 VRM 表情預設、未被預設綁定的獨立形態鍵、ARKit 名稱和常見的眨眼、笑容與母音別名。名稱對不上時，停止追蹤後展開「自訂表情對應」，選擇模型表情和連動動作，再重新開啟攝影機。儲存新版本會一併保存對應。模型自身的表情覆寫規則、二元表情和骨架軸向會影響效果。
+5. 立繪或靜態網格不能直接做表情。只有頭部骨骼時可以轉頭。面捕不會替模型建立缺少的臉部網格、骨骼或形態鍵，也不會錄製動畫片段或辨識身分。
+
+影像在瀏覽器處理，不會傳至工作室後端或生成服務。鏡頭畫面、分析點位和校準基準不寫入本機版本。切換分頁、離開面捕、開啟對話框或拍照時會釋放鏡頭。PNG 只使用模型畫面和所選場景圖層。若相機遭拒，請在系統和瀏覽器確認網站權限後再按一次「開啟攝影機」。
+
+使用 [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) 的單臉 VIDEO 模式。首次授權後從同網站讀取約 15 MB 的辨識資源，依裝置選一組 WASM。支援背景執行緒的裝置以 Worker 執行，無法使用離屏 WebGL 時以較低頻率在主執行緒處理。同一時間只分析一格。部署需保留 `oc-studio/vendor/face/`、`face-engine.min.js`、`face-worker.js` 和原始授權。自架伺服器須能用 `application/wasm` 傳送 WASM。變更版本前請核對套件隱私條款、模型、授權及瀏覽器實際網路請求。
+
 ## 自架 FastAPI 生成服務
 
 管理員在伺服器上提供環境變數後重啟服務。工作室存取碼與供應商 API 金鑰是不同憑證。禁止把金鑰、存取碼、SQLite 或上傳資料放進靜態網站、Git 或前端設定。
@@ -109,10 +123,23 @@ cd tools/oc-studio
 python -m unittest -v
 npm ci
 npm run build
+node --test face-rig.test.mjs
 python -m pip install playwright
 python -m playwright install chromium
 python browser_check.py
+python browser_check.py --face
 ```
+
+面捕測試會啟動隔離的本機測試站，用畫布媒體串流檢查權限拒絕、取消、找不到臉、關閉鏡頭和自訂對應，不會存取真實攝影機。要驗證實際辨識、校準、重新入鏡及定格後的 GLB 權重，可在測試環境取用 [MediaPipe 的微笑測試圖](https://storage.googleapis.com/mediapipe-assets/portrait.jpg)，不必將人像加入專案。
+
+```sh
+portrait=$(mktemp)
+curl -fsSL https://storage.googleapis.com/mediapipe-assets/portrait.jpg -o "$portrait"
+OC_TEST_PORTRAIT="$portrait" python browser_check.py --face
+rm "$portrait"
+```
+
+辨識程式的來源為 `face-engine.js`，建置時會驗證已附的模型檔並複製固定版本的執行檔。星芋是手工定義的獨立範例模型，可另執行 `node companion.mjs` 重建 `oc-studio/art/star.glb`。
 
 後端協議測試使用測試專用的 HTTP 傳輸，瀏覽器測試使用測試專用 GLB 與 VRM。它們不會發起付費生成。正式程式沒有示假成功的服務。前端開發原始碼在 oc-studio/，Three.js 來源在本目錄 renderer.js。修改介面模組、渲染器或圖示後，在本目錄執行 `npm run build` 並一併更新 `studio.min.js`、`renderer.min.js` 與 `icons.svg`。介面與 Three.js 分開打包，開啟模型時才載入渲染器。`gateway.js` 保持獨立，僅放公開端點。第三方授權見 oc-studio/licenses.txt。
 

@@ -13,7 +13,10 @@ function sync() {
   const openLeft = classes.contains('showLeft')
   const openRight = classes.contains('showRight')
   const editing = !$('editor').hidden
-  const left = !focused && (phone.matches ? openLeft : !classes.contains('hideLeft') && !openRight)
+  const left =
+    !focused &&
+    !classes.contains('faceMode') &&
+    (phone.matches ? openLeft : !classes.contains('hideLeft') && !openRight)
   const right = !focused && (tablet.matches ? openRight : !classes.contains('hideRight'))
   $('sheetTitle').textContent = editing ? '角色編輯' : '創作生成'
   $('leftToggle').setAttribute('aria-expanded', String(left))
@@ -29,7 +32,7 @@ function sync() {
     ['editTab', editing],
   ]) {
     const button = $(id)
-    const active = selected && !openRight
+    const active = selected && !openRight && !classes.contains('faceMode')
     button.classList.toggle('active', active && (!phone.matches || openLeft))
     button.setAttribute('aria-pressed', String(active && left))
     if (phone.matches) button.setAttribute('aria-expanded', String(active && left))

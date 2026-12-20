@@ -1,5 +1,5 @@
 export const $ = (id) => document.getElementById(id)
-export const icon = (id) => `<svg aria-hidden="true"><use href="icons.svg?v=2#${id}"/></svg>`
+export const icon = (id) => `<svg aria-hidden="true"><use href="icons.svg?v=3#${id}"/></svg>`
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -16,6 +16,7 @@ export function buttons(id, action) {
 }
 export const dialog = document.querySelector('dialog')
 export function modal(title, body) {
+  document.dispatchEvent(new Event('studio-dialog'))
   document.querySelector('.modalTitle h2').textContent = title
   $('content').innerHTML = body
   if (!dialog.open) dialog.showModal()
@@ -69,6 +70,7 @@ export function fileData(file) {
   })
 }
 export function tab(editor) {
+  document.dispatchEvent(new Event('studio-tab'))
   $('creation').hidden = editor
   $('editor').hidden = !editor
   const m = document.querySelector('main')

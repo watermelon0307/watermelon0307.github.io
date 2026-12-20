@@ -14,6 +14,7 @@ import {
   tab,
 } from './common.js'
 import { current, attach, axis, reference } from './viewport.js'
+import { setupCapture, closeCapture, openCapture } from './capture.js'
 
 let source,
   initial,
@@ -98,7 +99,7 @@ function modelSummary(obj) {
     ['面數', obj.triangles],
     ['部件', obj.parts.length],
     ['骨骼', obj.bones],
-    ['形態鍵', obj.shapes.length],
+    ['形態鍵', obj.shapeCount],
   ]
   $('metadata').innerHTML = stats.map(([label, n]) => `<span>${label}<b>${number(n)}</b></span>`).join('')
   for (const link of links) link.hidden = $(link.dataset.section).hidden
@@ -147,12 +148,14 @@ function controls(obj) {
   $('part').onchange = material
   material()
   const shapes = $('morphs')
-  shapes.hidden = !obj.shapes.length
+  shapes.hidden = !obj.shapeCount
   shapes.innerHTML = '<h2>' + icon('smile') + '表情與形態鍵</h2>'
-  obj.shapes.forEach((shape, i) =>
-    range(shapes, 'morph' + i, shape.name, 0, 100, Math.round(shape.get() * 100), '%', (v) =>
-      obj.shape(i, v / 100),
-    ),
+  obj.shapes.forEach(
+    (shape, i) =>
+      shape.available !== false &&
+      range(shapes, 'morph' + i, shape.name, 0, 100, Math.round(shape.get() * 100), '%', (v) =>
+        obj.shape(i, v / 100),
+      ),
   )
   const skeleton = $('skeleton')
   skeleton.hidden = !obj.joints.length
@@ -233,6 +236,7 @@ function controls(obj) {
   }
   $('restore').onclick = () => {
     obj.restore(initial)
+    obj.faceMap = { ...source.faceMap }
     controls(obj)
     toast('已還原載入時的狀態')
   }
@@ -241,18 +245,21 @@ document.addEventListener('reference-change', () => {
   modelSummary(null)
   for (const id of ['modelTools', 'editActions', 'parts', 'morphs', 'animation', 'skeleton'])
     $(id).hidden = true
-  if (current() && source) workspace = { ...source, state: current().state() }
+  if (current() && source) workspace = { ...source, state: current().state(), faceMap: current().faceMap }
   source = null
 })
 export async function loadModel(item) {
   if (loading) return
+  const capture = !$('capturePanel').hidden
+  closeCapture()
   loading = true
   dialog.close()
   busy('正在讀取模型…')
   try {
     if (!item.blob || item.blob.size > 150 * 1024 ** 2) throw Error('請使用 150 MB 以內的模型')
-    const { openModel } = await import('./renderer.min.js?v=2')
+    const { openModel } = await import('./renderer.min.js?v=3')
     const obj = await openModel(item.blob, axis, (t) => setTime?.(t))
+    obj.faceMap = { ...item.faceMap }
     if (item.state) obj.restore(item.state)
     attach(obj, item.name)
     if (item.draft) $('tag').textContent = '幾何草稿'
@@ -270,8 +277,10 @@ export async function loadModel(item) {
   } finally {
     loading = false
     busy()
+    if (capture) openCapture()
   }
 }
+setupCapture({ current, loadModel, refresh: controls, loading: () => loading })
 $('import').onclick = () => $('modelFile').click()
 $('browseModels').onclick = () => $('assets').click()
 function importFile(file) {
@@ -319,6 +328,7 @@ $('save').onclick = () => {
         created: Date.now(),
         thumb: thumb.toDataURL('image/webp'),
         state: obj.state(),
+        faceMap: obj.faceMap,
         kind: source.draft ? '幾何草稿' : obj.kind,
         draft: source.draft,
         job: source.job,

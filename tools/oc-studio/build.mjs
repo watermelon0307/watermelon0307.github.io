@@ -1,11 +1,14 @@
 import { build } from 'esbuild'
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 const dir = '../../oc-studio/'
 const lucide = 'node_modules/lucide-static/'
 const icons = new Set(
   [...readFileSync(dir + 'index.html', 'utf8').matchAll(/data-i="([\w-]+)"/g)].map((m) => m[1]),
 )
-for (const id of 'check x moon image-up trash-2 play pause download history file-up minimize'.split(' '))
+for (const id of 'check x moon image-up trash-2 play pause download history file-up minimize eye-off'.split(
+  ' ',
+))
   icons.add(id)
 const sprite = Array.from(icons, (id) => {
   const svg = readFileSync(lucide + 'icons/' + id + '.svg', 'utf8')
@@ -20,6 +23,37 @@ const sprite = Array.from(icons, (id) => {
 writeFileSync(dir + 'icons.svg', '<svg xmlns="http://www.w3.org/2000/svg">' + sprite.join('\n') + '</svg>')
 copyFileSync(lucide + 'LICENSE', dir + 'LICENSE.lucide')
 if (!process.argv.includes('--icons')) {
+  // Keep the recognizer off the app's first load. The same detector runs in a
+  // classic Worker, or directly in browsers without offscreen WebGL.
+  const face = dir + 'vendor/face/'
+  const task = readFileSync(face + 'face_landmarker.task')
+  if (
+    createHash('sha256').update(task).digest('hex') !==
+    '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff'
+  )
+    throw Error('Unexpected MediaPipe face_landmarker.task file')
+  for (const variant of ['', '_nosimd']) {
+    const stem = 'vision_wasm' + variant + '_internal'
+    const src = 'node_modules/@mediapipe/tasks-vision/wasm/' + stem
+    copyFileSync(src + '.wasm', face + stem + '.wasm')
+    const loader = readFileSync(src + '.js', 'utf8')
+      .replace(/[ \t]+$/gm, '')
+      .trimEnd()
+    writeFileSync(
+      face + stem + '.js',
+      '// MediaPipe Tasks Vision 0.10.35 (Apache-2.0). OC Studio removed trailing whitespace.\n' +
+        loader +
+        '\n',
+    )
+  }
+  await build({
+    entryPoints: ['face-engine.js'],
+    bundle: true,
+    minify: true,
+    format: 'esm',
+    target: 'es2020',
+    outfile: dir + 'face-engine.min.js',
+  })
   await build({
     entryPoints: ['renderer.js'],
     bundle: true,
@@ -37,7 +71,7 @@ if (!process.argv.includes('--icons')) {
     charset: 'utf8',
     format: 'esm',
     target: 'es2020',
-    external: ['./renderer.min.js*', './gateway.js'],
+    external: ['./renderer.min.js*', './gateway.js', './face-engine.min.js*'],
     outfile: dir + 'studio.min.js',
   })
 }

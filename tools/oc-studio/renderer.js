@@ -160,24 +160,37 @@ export async function openModel(blob, onAxis, onTime) {
       })
     }
     triangles += Math.floor((node.geometry.index?.count || node.geometry.attributes.position.count) / 3)
-    if (!vrm)
-      for (const [name, index] of Object.entries(node.morphTargetDictionary || {})) {
-        shapes.push({
-          name,
-          get: () => node.morphTargetInfluences[index],
-          set: (n) => (node.morphTargetInfluences[index] = n),
-        })
-      }
   })
   if (!parts.length) throw Error('未找到支援的網格與材質')
-  if (vrm?.expressionManager)
-    for (const name of Object.keys(vrm.expressionManager.expressionMap)) {
+  // Preserve the order of expression slots in older saved projects. VRM files
+  // can also contain empty presets and independent ARKit morphs on the meshes.
+  const bound = new Map()
+  if (vrm?.expressionManager) {
+    for (const [name, expression] of Object.entries(vrm.expressionManager.expressionMap)) {
+      for (const bind of expression.binds) {
+        for (const mesh of bind.primitives || []) {
+          if (!bound.has(mesh)) bound.set(mesh, new Set())
+          bound.get(mesh).add(bind.index)
+        }
+      }
       shapes.push({
         name,
+        available: expression.binds.some((b) => !b.primitives || (b.primitives.length && b.weight !== 0)),
         get: () => vrm.expressionManager.getValue(name),
         set: (n) => vrm.expressionManager.setValue(name, n),
       })
     }
+  }
+  for (const node of meshes) {
+    for (const [name, index] of Object.entries(node.morphTargetDictionary || {})) {
+      if (bound.get(node)?.has(index)) continue
+      shapes.push({
+        name,
+        get: () => node.morphTargetInfluences[index],
+        set: (n) => (node.morphTargetInfluences[index] = n),
+      })
+    }
+  }
   const joints = vrm
     ? Object.entries(vrm.humanoid.normalizedHumanBones).map(([name, b]) => ({ name, node: b.node }))
     : bones.map((node, i) => ({ node, name: node.name || '骨骼 ' + (i + 1) }))
@@ -192,6 +205,55 @@ export async function openModel(blob, onAxis, onTime) {
       .copy(j.base)
       .multiply(new T.Quaternion().setFromEuler(new T.Euler(...angles.map(T.MathUtils.degToRad))))
     mark()
+  }
+  // Overlay camera input after the animation mixer and before VRM evaluates its
+  // expressions. Keep the editor pose untouched until an explicit freeze.
+  let faceLayer
+  function beginFace(links, headIndex) {
+    const headJoint = joints[headIndex]
+    const original = headJoint?.node.quaternion.clone()
+    const turn = new T.Quaternion(),
+      euler = new T.Euler()
+    const targets = links.flatMap((key, i) =>
+      key ? [{ shape: shapes[i], key, before: shapes[i].get() }] : [],
+    )
+    let frame
+    function apply() {
+      if (!frame) return
+      for (const { shape, key } of targets) shape.set(frame.values[key])
+      if (headJoint) {
+        const [x, y, z] = frame.angles.map(T.MathUtils.degToRad)
+        turn.setFromEuler(euler.set(x, y, z, 'ZYX'))
+        headJoint.node.quaternion.copy(original).multiply(turn)
+      }
+    }
+    faceLayer = apply
+    return {
+      update(next) {
+        frame = next
+        apply()
+        mark()
+      },
+      end(keep) {
+        if (faceLayer !== apply) return
+        faceLayer = null
+        if (keep && frame) {
+          animate(-1, false)
+          apply()
+          if (headJoint) {
+            const q = headJoint.base.clone().invert().multiply(headJoint.node.quaternion)
+            const angles = euler.setFromQuaternion(q, 'XYZ').toArray().slice(0, 3).map(T.MathUtils.radToDeg)
+            pose(headIndex, angles)
+          }
+        } else {
+          for (const { shape, before } of targets) shape.set(before)
+          if (headJoint) headJoint.node.quaternion.copy(original)
+          if (action) mixer.update(0)
+        }
+        vrm?.update(0)
+        mark()
+      },
+    }
   }
   const animations = gltf.animations,
     mixer = new T.AnimationMixer(root)
@@ -222,8 +284,14 @@ export async function openModel(blob, onAxis, onTime) {
     ctx = secondary.getContext('2d')
   const head =
     vrm?.humanoid?.getRawBoneNode('head') || bones.find((b) => /head$|頭$/.test(b.name.toLowerCase()))
+  // A head joint halfway up a stylized character needs substantially more room
+  // than a human proportioned rig. Keep eyes and mouth inside the close-up.
+  const aboveHead = head && size.y ? 0.5 - head.getWorldPosition(vec()).y / size.y : 0
+  const portraitScale = T.MathUtils.clamp(aboveHead * 1.55, 0.27, 0.79)
   const facePoint = () =>
-    head ? head.getWorldPosition(vec()).add(vec(0, size.y * 0.034, 0)) : vec(0, size.y * 0.392, 0)
+    head
+      ? head.getWorldPosition(vec()).add(vec(0, aboveHead > 0.23 ? 0 : size.y * 0.034, 0))
+      : vec(0, size.y * 0.392, 0)
   let viewport,
     portrait,
     resize,
@@ -234,7 +302,7 @@ export async function openModel(blob, onAxis, onTime) {
     outline = false,
     dirty = true,
     prev = 0,
-    faceHeight = 0.27
+    faceHeight = portraitScale
   let active = true,
     detailOffset = 0
   const mark = () => (dirty = true)
@@ -282,6 +350,7 @@ export async function openModel(blob, onAxis, onTime) {
     controls.update()
     if (action && !action.paused) {
       mixer.update(dt)
+      faceLayer?.()
       onTime(action.time)
       mark()
     }
@@ -366,9 +435,11 @@ export async function openModel(blob, onAxis, onTime) {
     kind: vrm ? 'VRM' : 'GLB',
     parts,
     shapes,
+    shapeCount: shapes.filter((s) => s.available !== false).length,
     animations,
     joints,
     pose,
+    beginFace,
     bones: bones.length,
     triangles,
     state,
@@ -448,7 +519,10 @@ export async function openModel(blob, onAxis, onTime) {
       }
       const dir = camera.position.clone().sub(controls.target).normalize()
       controls.target.copy(facePoint())
-      camera.position.copy(controls.target).addScaledVector(dir, Math.max(0.6, size.y * 0.62))
+      const distance = size.y * Math.max(0.62, portraitScale * 2.15)
+      camera.position
+        .copy(controls.target)
+        .addScaledVector(dir, Math.max(0.6, distance, (distance * 0.82) / camera.aspect))
       controls.update()
       mark()
     },
@@ -478,6 +552,7 @@ export async function openModel(blob, onAxis, onTime) {
       const src = renderer.domElement
       c.width = src.width
       c.height = src.height
+      vrm?.update(0)
       paint()
       c.getContext('2d').drawImage(src, 0, 0)
     },
@@ -504,6 +579,7 @@ export async function openModel(blob, onAxis, onTime) {
     },
     dispose() {
       active = false
+      faceLayer = null
       cancelAnimationFrame(raf)
       resize?.disconnect()
       controls.dispose()

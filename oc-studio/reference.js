@@ -84,6 +84,7 @@ document.addEventListener('paste', (e) => {
   const focused = document.activeElement
   if (
     $('creation').hidden ||
+    !$('capturePanel').hidden ||
     document.querySelector('dialog').open ||
     focused?.isContentEditable ||
     focused?.matches('textarea, input:not([type=checkbox], [type=range], [type=color])')

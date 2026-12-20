@@ -13,8 +13,9 @@
     <link rel="stylesheet" href="studio.css?v=2" />
     <link rel="stylesheet" href="viewport.css" />
     <link rel="stylesheet" href="responsive.css" />
+    <link rel="stylesheet" href="capture.css?v=1" />
     <link rel="modulepreload" href="gateway.js" />
-    <script type="module" src="studio.min.js?v=2.1"></script>
+    <script type="module" src="studio.min.js?v=3"></script>
   </head>
   <body>
     <header>
@@ -139,6 +140,9 @@
                 <small>點選檔案或拖曳至此 · 上限 150 MB</small>
               </button>
               <button class="wide" id="browseModels"><i data-i="layers"></i>從我的資產開啟</button>
+              <button class="wide" id="editCapture" aria-controls="capturePanel">
+                <i data-i="scan-face"></i>即時面捕
+              </button>
               <div id="metadata" hidden></div>
               <div id="modelTools" hidden>
                 <div class="tabs" id="shading">
@@ -171,6 +175,108 @@
           </div>
         </div>
       </aside>
+      <aside id="capturePanel" aria-labelledby="captureTitle" hidden>
+        <h2 id="captureTitle">
+          <i data-i="scan-face"></i>即時面捕
+          <span id="captureState" role="status">未開啟</span>
+          <button
+            id="captureSwitch"
+            class="end textAction"
+            aria-controls="captureTuning"
+            aria-expanded="false"
+            hidden
+          >
+            <i data-i="sliders-horizontal"></i><span>設定</span>
+          </button>
+          <button class="end icon" id="closeCapture" title="關閉面捕及攝影機"><i data-i="x"></i></button>
+        </h2>
+        <div class="scroll" id="captureOptions">
+          <section id="chooseModel">
+            <p id="captureGuide"></p>
+            <button id="demoModel">
+              <span id="demoThumb" aria-hidden="true"></span>
+              <span
+                ><small>3D 面捕範例</small><b>星芋</b><span>載入範例角色 <i data-i="arrow-up-right"></i></span
+              ></span>
+            </button>
+            <div class="captureButtons">
+              <button class="wide" id="captureImport"><i data-i="file-box"></i>匯入模型</button>
+              <button class="wide" id="captureLibrary"><i data-i="layers"></i>我的資產</button>
+            </div>
+            <p>支援有表情的 VRM 或含臉部形態鍵的 GLB。只有頭部骨骼的模型可跟隨轉頭。</p>
+          </section>
+          <section id="captureMonitor" hidden>
+            <div id="captureReadings">
+              <div id="cameraMonitor">
+                <video
+                  id="cameraInput"
+                  muted
+                  playsinline
+                  disablepictureinpicture
+                  aria-label="本機鏡頭預覽"
+                ></video>
+                <svg id="expressionIcon" viewBox="0 0 128 104" aria-hidden="true">
+                  <path
+                    opacity=".48"
+                    d="M17 27V14Q17 9 22 9H35 M93 9H106Q111 9 111 14V27 M17 77V90Q17 95 22 95H35 M93 95H106Q111 95 111 90V77"
+                  />
+                  <g id="signalHead">
+                    <path
+                      d="M64 12Q30 12 32 45L35 64Q40 79 56 89Q64 94 72 89Q88 79 93 64L96 45Q98 12 64 12Z"
+                      fill="#bca8ff12"
+                    />
+                    <path
+                      opacity=".3"
+                      stroke-dasharray="2 4"
+                      d="M64 13V91M33 51Q64 62 95 51M40 24L64 32L88 24M36 62L53 73L64 87L75 73L92 62M32 44L45 29L64 14L83 29L96 44"
+                    />
+                    <path id="signalBrows" d="M41 38Q47 35 54 38M74 38Q81 35 87 38" />
+                    <g stroke-width="2.5">
+                      <path id="signalEyeL" d="M41 48Q48 40 55 48Q48 53 41 48Z" />
+                      <path id="signalEyeR" d="M73 48Q80 40 87 48Q80 53 73 48Z" />
+                      <path id="signalMouth" d="M54 70Q64 74 74 70" />
+                    </g>
+                    <path d="M64 50L61 59L65 60" />
+                  </g>
+                </svg>
+                <button class="icon" id="showCamera" title="顯示本機鏡頭預覽" aria-pressed="false" hidden>
+                  <i data-i="eye"></i>
+                </button>
+              </div>
+              <div id="signalMeters" aria-label="即時表情數值"></div>
+            </div>
+            <div id="captureSupport"></div>
+          </section>
+          <section id="captureTuning" hidden>
+            <h2><i data-i="sliders-horizontal"></i>追蹤設定</h2>
+            <div id="captureRanges"></div>
+            <label class="row">鏡像動作<input type="checkbox" checked id="captureMirror" /></label>
+            <label class="row" id="headTracking"
+              >頭部跟隨<input type="checkbox" checked id="captureHead"
+            /></label>
+            <details id="faceMapping">
+              <summary>自訂表情對應</summary>
+              <label for="faceTarget">模型表情</label>
+              <select id="faceTarget"></select>
+              <label for="faceSource">連動動作</label>
+              <select id="faceSource"></select>
+              <button class="wide" id="clearMapping"><i data-i="undo-2"></i>還原自動對應</button>
+              <p>先選模型表情，再指定要連動的動作。可在角色編輯儲存新版本以保留對應。</p>
+            </details>
+          </section>
+        </div>
+        <div id="captureActions" hidden>
+          <p id="captureMessage" role="status"></p>
+          <div class="captureButtons">
+            <button class="primary" id="startCapture"><i data-i="video"></i>開啟攝影機</button>
+            <button class="wide" id="stopCapture" hidden><i data-i="square"></i>停止</button>
+            <button class="wide" id="calibrate" title="正視鏡頭並保持自然表情，再按下校準" hidden>
+              <i data-i="focus"></i>校準
+            </button>
+            <button class="primary" id="freezeFace" hidden><i data-i="snowflake"></i>定格表情</button>
+          </div>
+        </div>
+      </aside>
       <div id="viewport" role="region" aria-label="角色預覽">
         <canvas id="environment" aria-hidden="true"></canvas>
         <canvas id="stage" aria-hidden="true"></canvas>
@@ -182,9 +288,16 @@
             <i data-i="panel-left"></i>
           </button>
           <div id="title" aria-live="polite"><span id="name">夜羽</span><span id="tag">範例立繪</span></div>
-          <button class="end" id="snapshot" title="拍攝與下載圖片 (P)">
-            <i data-i="camera"></i><span>拍攝</span>
+          <button
+            class="end"
+            id="faceCapture"
+            title="即時面捕"
+            aria-expanded="false"
+            aria-controls="capturePanel"
+          >
+            <i data-i="scan-face"></i><span>面捕</span>
           </button>
+          <button id="snapshot" title="拍攝與下載圖片 (P)"><i data-i="camera"></i><span>拍攝</span></button>
           <button class="icon" id="expand" title="專注模式 (F)"><i data-i="maximize"></i></button>
           <button id="rightToggle" title="收合或展開場景設定" aria-controls="inspector">
             <i data-i="panel-right"></i><span>場景設定</span>

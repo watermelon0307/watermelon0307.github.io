@@ -75,6 +75,11 @@ if (process.argv[3]) {
     bone(side + 'Hand', side + 'LowerArm', [sign * 0.3, 0, 0])
   }
   json.extensionsUsed = [...(json.extensionsUsed || []), 'VRMC_vrm']
+  // One independent mesh target and an empty preset exercise both VRM cases.
+  const face = json.meshes[0]
+  face.primitives[0].targets.push(face.primitives[0].targets[0])
+  face.weights.push(0)
+  face.extras.targetNames.push('jawOpen')
   const vrm = {
     specVersion: '1.0',
     humanoid: { humanBones },
@@ -84,6 +89,7 @@ if (process.argv[3]) {
         happy: {
           morphTargetBinds: [{ node: json.nodes.findIndex((n) => n.mesh === 0), index: 0, weight: 1 }],
         },
+        sad: {},
       },
     },
   }
