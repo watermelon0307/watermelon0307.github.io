@@ -53,8 +53,8 @@ async function renderTrack(track,{compact=false,signal}={}){
 // All 48 s cues use the same encoder as the album download. Concatenate
 // immutable PCM slices, not multiple RIFF headers. Repeated tracks and
 // silence reference existing blobs, avoiding an episode-sized PCM array.
-export async function renderWav(item,{compact=true,signal,progress=()=>{}}={}){
-  if(!Array.isArray(item?.chapters)||item.chapters.length>12||!item.chapters.some(c=>c.score))
+export async function renderWav(item,{compact=true,signal,progress=()=>{},captionBed=false}={}){
+  if(!Array.isArray(item?.chapters)||!item.chapters.length||item.chapters.length>12||(!captionBed&&!item.chapters.some(c=>c.score)))
     throw Error('no score');
   let cursor=0;
   for(const part of item.chapters){
@@ -90,4 +90,108 @@ export async function renderWav(item,{compact=true,signal,progress=()=>{}}={}){
   const file=new Blob(output,{type:'audio/wav'});
   if(file.size!==44+bytes(item.total))throw Error('length');
   return file;
+}
+
+// Preview the exact PCM file. Read at most two seconds per block instead
+// of handing a long Blob to a native media element or decoding it all at once.
+export function listen(q,item,file,compact,visible,failed){
+  const time=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
+  const {rate,channels,stride}=wavFormat(compact);
+  const frames=(file.size-44)/stride;
+  const seek=q('[data-seek]'),clock=q('[data-clock]'),caption=q('[data-subtitle]');
+  const toggle=q('[data-record=preview]');
+  let at=0,job=null,restart=false,dead=false;
+  function paint(){
+    const ms=Math.floor(1000*at/rate);
+    const stamp=time(ms)+' / '+time(item.total);
+    seek.value=String(ms);
+    if(clock.textContent!==stamp){clock.textContent=stamp;seek.setAttribute('aria-valuetext',stamp);}
+    const part=item.chapters.find(c=>ms>=c.from&&ms<c.to);
+    const line=part?.text||trackNames[part?.score]||'';
+    if(caption.textContent!==line)caption.textContent=line;
+    const label=job?'暫停試聽':at===frames?'再聽一次':at?'繼續試聽':'試聽音檔';
+    if(toggle.textContent!==label)toggle.textContent=label;
+  }
+  function stop(){
+    const prev=job;
+    job=null;
+    if(prev){
+      clearInterval(prev.tick);
+      clearTimeout(prev.startup);
+      prev.ctx.close().catch(()=>{});
+    }
+    paint();
+  }
+  function reject(j){
+    if(job!==j)return;
+    stop();
+    if(!dead&&visible())failed();
+  }
+  async function fill(j){
+    if(j.reading||j.cursor>=frames)return;
+    j.reading=true;
+    const ctx=j.ctx;
+    try{
+      while(job===j&&j.cursor<frames&&(j.origin===null||j.origin+j.cursor/rate<ctx.currentTime+1.1)){
+        const n=Math.min(2*rate,frames-j.cursor),start=44+stride*j.cursor;
+        const raw=await file.slice(start,start+n*stride).arrayBuffer();
+        if(job!==j)return;
+        if(!visible()||raw.byteLength!==n*stride)throw Error('read');
+        const pcm=new DataView(raw),chunk=ctx.createBuffer(channels,n,rate);
+        for(let ch=0;ch<channels;ch++){
+          const data=chunk.getChannelData(ch);
+          for(let i=0;i<n;i++)data[i]=pcm.getInt16(i*stride+ch*2,true)/32768;
+        }
+        const source=ctx.createBufferSource();
+        source.buffer=chunk;
+        source.connect(ctx.destination);
+        const earliest=ctx.currentTime+.035;
+        if(j.origin===null||j.origin+j.cursor/rate<earliest)
+          j.origin=earliest-j.cursor/rate;
+        source.start(j.origin+j.cursor/rate);
+        j.cursor+=n;
+        clearTimeout(j.startup);
+      }
+    }catch{reject(j);}
+    finally{j.reading=false;}
+  }
+  function tick(j){
+    if(job!==j)return;
+    if(!visible()||j.ctx.state!=='running'){reject(j);return;}
+    if(j.origin!==null)at=Math.min(j.cursor,Math.max(at,Math.floor((j.ctx.currentTime-j.origin)*rate)));
+    if(at>=frames){stop();return;}
+    paint();fill(j);
+  }
+  async function play(){
+    if(job||dead||!visible())return;
+    if(at===frames)at=0;
+    let j;
+    try{
+      const ctx=new (globalThis.AudioContext||globalThis.webkitAudioContext)();
+      j=job={ctx,cursor:at,origin:null,reading:false};
+      j.startup=setTimeout(()=>reject(j),7000);
+      paint();
+      await ctx.resume();
+      if(job!==j)return;
+      if(ctx.state!=='running'){reject(j);return;}
+      j.tick=setInterval(()=>tick(j),125);
+      tick(j);
+    }catch{if(j)reject(j);else failed();}
+  }
+  seek.oninput=()=>{
+    const ms=Number(seek.value);
+    if(job){restart=true;stop();}
+    at=Math.max(0,Math.min(frames,Math.round(ms*rate/1000)));
+    paint();
+  };
+  seek.onchange=()=>{
+    if(restart&&at<frames)play();
+    restart=false;
+  };
+  paint();
+  return {
+    toggle(){restart=false;if(job)stop();else play();},
+    pause(){restart=false;if(job)stop();},
+    destroy(){dead=true;stop();seek.oninput=seek.onchange=null;caption.textContent='';}
+  };
 }

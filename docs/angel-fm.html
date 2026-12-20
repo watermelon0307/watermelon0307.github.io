@@ -344,47 +344,6 @@ async function renderTrack(track,{compact=false,signal}={}){
   return new Blob([header(lengthMs),wav],{type:'audio/wav'});
 }
 
-// All 48 s cues use the same encoder as the album download. Concatenate
-// immutable PCM slices, not multiple RIFF headers. Repeated tracks and
-// silence reference existing blobs, avoiding an episode-sized PCM array.
-export async function renderWav(item,{compact=true,signal,progress=()=>{}}={}){
-  if(!Array.isArray(item?.chapters)||item.chapters.length>12||!item.chapters.some(c=>c.score))
-    throw Error('no score');
-  let cursor=0;
-  for(const part of item.chapters){
-    if(part.from!==cursor||!Number.isInteger(part.to)||part.to<=cursor||
-      (part.score?part.to-cursor!==lengthMs:part.to-cursor>320*230))throw Error('duration');
-    cursor=part.to;
-  }
-  if(cursor!==item.total)throw Error('duration');
-  check(signal);
-  const {bytes,header}=wavFormat(compact);
-  const output=[header(item.total)],cache=new Map();
-  const empty=new Blob([new Uint8Array(bytes(1000))]);
-  for(const {i,from,to,score} of item.chapters){
-    check(signal);
-    progress(i+1,item.chapters.length,score);
-    if(score){
-      if(!cache.has(score)){
-        const file=await makeWav(score,{compact,signal});
-        check(signal);
-        if(file.size!==44+bytes(lengthMs))throw Error('incomplete');
-        cache.set(score,file.slice(44));
-      }
-      output.push(cache.get(score));
-    }else{
-      let left=bytes(to)-bytes(from);
-      while(left>=empty.size){output.push(empty);left-=empty.size;}
-      if(left)output.push(empty.slice(0,left));
-    }
-    // Let the browser paint and deliver cancellation between tracks.
-    await new Promise(done=>setTimeout(done,0));
-  }
-  check(signal);
-  const file=new Blob(output,{type:'audio/wav'});
-  if(file.size!==44+bytes(item.total))throw Error('length');
-  return file;
-}
 
 
 

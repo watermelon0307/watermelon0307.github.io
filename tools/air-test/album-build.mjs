@@ -7,7 +7,9 @@ const read=name=>readFile(new URL(name,root),'utf8');
 const music=await read('os/air/music.mjs');
 const css=await read('os/air/album.css');
 const local=s=>s.replace(/^import [^\n]+\n/gm,'');
-const wav=local(await read('os/air/wav.mjs'));
+// This player only needs single-track rendering. Omit the episode mixer and preview.
+const wav=local(await read('os/air/wav.mjs')).split('// All 48 s cues')[0];
+assert(wav.includes('async function renderTrack(')&&!wav.includes('function renderWav('));
 const album=wav+'\n'+local(await read('os/air/album.mjs')).replace('export {makeWav};','');
 assert(!/^import /m.test(album+music));
 assert(!/<\/script/i.test(album+music)&&!/<\/style/i.test(css));
