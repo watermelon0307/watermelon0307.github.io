@@ -91,7 +91,25 @@ for(const path of startup){
 }
 assert.ok(size<=3*1024*1024 && rows.length<=120,'Startup copy limit exceeded');
 const start='const STARTUP_VERSION = ',end=']; // startup copies';
-const main=src.slice(0,from)+lines.join(',\n')+src.slice(to);
+// Bind each optional language to the same public file used by both views.
+// The service worker consults only explicit paths in the active catalog.
+const catalog=await readFile(new URL('os/academy-index.js',root),'utf8');
+const banks=JSON.parse(catalog.match(/window\.AcademyIndex = (.+);/)[1]);
+const lessons=[];
+for (const [id,bank] of Object.entries(banks)){
+  assert.match(id,/^[a-z]{2}$/);
+  const path='os/academy/'+id+'.json',body=await readFile(new URL(path,root));
+  assert.ok(body.length>0&&body.length<1024*1024,path);
+  const digest=createHash('sha256').update(body).digest('hex');
+  assert.equal(bank.digest,digest,'Rebuild os/academy-index.js for '+id);
+  lessons.push('  '+JSON.stringify([path,body.length,digest]));
+}
+assert.ok(lessons.length>0&&lessons.length<100);
+const left='const ACADEMY_COPIES = [\n',right=']; // academy copies';
+const edition=src.slice(0,from)+lines.join(',\n')+src.slice(to);
+assert.equal(edition.split(left).length,2);
+assert.equal(edition.split(right).length,2);
+const main=edition.slice(0,edition.indexOf(left)+left.length)+lessons.join(',\n')+'\n'+edition.slice(edition.indexOf(right));
 assert.equal(main.split(start).length,2);
 assert.equal(main.split(end).length,2);
 const begin=main.indexOf(start)+start.length;

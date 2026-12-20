@@ -28,6 +28,11 @@ const designerFiles=[designer,'theme-studio/studio.css','theme-studio/art-editor
 const flow='os/Flow.html',runner='os/flow/browser.mjs';
 const widgets='os/Widgets.html';
 const widgetFiles=[widgets,'os/widgets/view.mjs','os/widgets/cards.mjs','os/widgets/panel.css','os/widgets/strings.mjs','os/shared/markup.mjs'];
+const academy='os/Academy.html';
+const courseFiles=[academy,'os/academy.js','os/academy-index.js','os/academy-data.js','os/academy.css',
+  'os/shared/markup.mjs','os/shared/uuid.mjs','os/academy/questions.js','os/academy/exam.mjs',
+  'os/academy/exam.css','os/academy/attempts.mjs','os/academy/core.mjs'];
+const lessons=['ja','ko','en','fr','de','it','pt','ru','vi','id','th','es'].map(id=>'os/academy/'+id+'.json');
 const sdkEntries=['os/Developer.html','os/MyApp.html','os/AppLab.html'];
 const sdkAssets=[...sdkEntries,'yw-release.js','os/market-api.js','os/developer/editions.mjs','os/developer/keys.mjs',
   'os/shared/markup.mjs','os/skin/MyApp.css','os/skin/AppLab.css','os/ai-maker.js',
@@ -94,6 +99,8 @@ const retained={
   'story-outage':[stage],'stage-outage':[theater],'wardrobe-outage':[stage],'stage-core-outage':[],'viewer-outage':[viewer],
   flow:[flow],runner:[runner],'flow-worker':[flow,runner,connect],'flow-outage':[flow],'runner-outage':[runner],
   widgets:[widgets],'widgets-office':[workspace,widgets],'widgets-outage':[widgets],'widgets-core-outage':[],
+  school:[academy],course:[academy,lessons[0]],'school-outage':[academy],
+  'course-outage':[academy,lessons[0]],'course-wrong':[academy,lessons[0]],'course-html':[academy,lessons[0]],
   sdk:[sdkEntries[0]],'sdk-lab':[sdkEntries[2]],'sdk-run':[sdkEntries[1]],'sdk-outage':[sdkEntries[2]],'sdk-core-outage':[],
   casebook:[casebook],'casebook-all':[casebook,quill,knowledge],'casebook-outage':[casebook],
   knowledge:[knowledge],'knowledge-files':[knowledge,documents],'knowledge-outage':[knowledge],
@@ -126,6 +133,7 @@ const outage={
   'css-outage':'theme-studio/studio.css','editor-outage':'theme-studio/art-editor.mjs',
   'flow-outage':'os/flow/tasks.mjs','runner-outage':'os/flow/runtime.mjs',
   'widgets-outage':'os/widgets/cards.mjs','widgets-core-outage':'yw-widgets.js',
+  'school-outage':'os/academy/exam.mjs','course-outage':lessons[0],
   'sdk-outage':'os/developer/player.mjs','sdk-core-outage':'yw-extensions.js',
   'casebook-outage':'os/shared/link-room.mjs',
   'knowledge-outage':'os/knowledge/sources.mjs',
@@ -157,7 +165,7 @@ const outage={
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js','subscription-outage':'yowen-supabase.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js','ocr-outage':'os/ocr.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['casebook','casebook-all','knowledge','knowledge-files','isles','isles-3d','isles-score','isles-all','sdk','sdk-lab','sdk-run','quill','quill-workshop','festival','festival-troupe','voyage','cottage','play','play-together','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['school','course','casebook','casebook-all','knowledge','knowledge-files','isles','isles-3d','isles-score','isles-all','sdk','sdk-lab','sdk-run','quill','quill-workshop','festival','festival-troupe','voyage','cottage','play','play-together','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -217,6 +225,13 @@ function fixture(mode,crypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
+    if(lessons.includes(path)){
+      assert.equal(init.redirect,'error');assert.equal(init.credentials,'omit');
+      if(mode==='course-outage')return new Response('unavailable',{status:503});
+      const bytes=readFileSync(new URL('../../'+path,import.meta.url));
+      const content=mode==='course-wrong'?Buffer.alloc(bytes.length):bytes;
+      return resource(path,content,{'content-type':mode==='course-html'?'text/html':'application/json'});
+    }
     if(mode.startsWith('playback-')&&path==='yw-voice-out.js'){
       requests.push({path,redirect:init?.redirect,credentials:init?.credentials});
       assert.ok(init.signal);
@@ -289,7 +304,7 @@ function fixture(mode,crypto,source=src){
       assert.deepEqual(network,['offline.html']);
     }else if(successful.includes(mode)){
       const apps=retained[mode]||[];
-      assert.equal(conditional,2+apps.length);
+      assert.equal(conditional,2+apps.filter(p=>!lessons.includes(p)).length);
       const expected=new Set(required.REOPEN);
       // Check the exact document set independently of the worker manifest.
       const entries=new Set(apps);
@@ -328,15 +343,16 @@ function fixture(mode,crypto,source=src){
   }};
 }
 
-for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save-data','outage','wrong-type','versioned-type','private','full','cut','mismatch']){
-  const t=fixture(mode);
+for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-html','unreadable','low','save-data','outage','wrong-type','versioned-type','private','full','cut','mismatch']){
+  const t=fixture(mode,mode.startsWith('course')?webcrypto:undefined);
   if(mode==='new'){
     const {REOPEN,SHELL_LIST}=t.required;
     assert.equal(new Set(REOPEN).size,REOPEN.length);
     assert.equal(new Set(SHELL_LIST).size,SHELL_LIST.length);
     const listed=new Set(SHELL_LIST);
     const {APP_REOPEN,ALBUM_BUNDLE,WARM_LIST}=t.required;
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[casebook,knowledge,isles,isles3d,islesMusic,...sdkEntries,notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,cottage,table,trpg,documents,stage,theater,avatar,viewer,art,skin,designer,widgets,flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[academy,...lessons,casebook,knowledge,isles,isles3d,islesMusic,...sdkEntries,notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,cottage,table,trpg,documents,stage,theater,avatar,viewer,art,skin,designer,widgets,flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===academy)).sort(),[...courseFiles].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
     for(const path of Object.values(dynamic).flat()) {
@@ -390,7 +406,7 @@ for(const mode of [...successful,...Object.keys(outage),'unreadable','low','save
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===designer)),[...new Set([...designerFiles,...skinFiles,...artFiles])]);
     for(const file of [...artFiles,...designerFiles].filter(f=>f.startsWith('theme-studio/')))
       assert.ok(!WARM_LIST.includes(scope+file)&&!REOPEN.includes(scope+file),'Load on demand '+file);
-    for(const path of [...caseFiles,...knowledgeFiles,...islands,...islandView,...islandScore,...sdkAssets,...travelFiles,...cottageFiles,...quillFiles,...festivalFiles,...radioFiles,...playFiles,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs','os/stage/story.mjs','os/stage/figures.mjs']) {
+    for(const path of [...courseFiles,...lessons,...caseFiles,...knowledgeFiles,...islands,...islandView,...islandScore,...sdkAssets,...travelFiles,...cottageFiles,...quillFiles,...festivalFiles,...radioFiles,...playFiles,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs','os/stage/story.mjs','os/stage/figures.mjs']) {
       assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'only after use '+path);
       assert.ok(listed.has(scope+path),path);
     }

@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-20-v1556-sdk";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-20-v1557-academy";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -184,7 +184,31 @@ const FLOW_BUNDLE = [
   "os/flow/diagnostics.mjs", "os/flow/fields.mjs", "os/flow/library.mjs", "os/flow/link.mjs",
   "os/flow/remote.mjs", "os/flow/validate-worker.mjs"
 ];
+// The public course files are independent. Warm neither the school nor
+// unread languages during chat startup. Only carry a complete known course.
+const ACADEMY_BUNDLE = [
+  "os/Academy.html","os/academy-index.js","os/academy-data.js","os/academy.js","os/academy.css",
+  "os/academy/questions.js","os/academy/exam.css","os/academy/exam.mjs",
+  "os/academy/attempts.mjs","os/academy/core.mjs"
+];
+const ACADEMY_COPIES = [
+  ["os/academy/ja.json",248220,"ebecd1b5a7734e15abd7ca4c1e162006801dca7c58d52292f8d36676d43da64a"],
+  ["os/academy/ko.json",377088,"8aa7d08462f88a5fb2dee526929e3783dd4ea59145d82d63cd76513266228b9c"],
+  ["os/academy/en.json",91655,"6aa968b7ff1976c013e08bd90c06ca7ad06731118740222117cb27be5ecca7c2"],
+  ["os/academy/fr.json",185633,"30a4dda80a9b6cd7d3c6e9b705f7bc964af277a9ba67caca5edc0c307e0b79ff"],
+  ["os/academy/de.json",108258,"07cd17d3b9f13ad9971a09834168f96b876264db3220ed6507c2dabf79baff40"],
+  ["os/academy/es.json",189018,"71bf86a3d476abc2b440157541a317a58b8833643146b303005c787c38592a78"],
+  ["os/academy/it.json",138378,"e0b7fa1133c2df702cd61ab3413d9d6332889835502e5766116224728b9a20a9"],
+  ["os/academy/pt.json",99973,"677bf214e96f167b8e0a80714ce469efe53be85f142ebeff651a71b55d2e414b"],
+  ["os/academy/ru.json",173262,"8cd0765f5c4ac6c21f749477c97639a6deb262c5ffc0d4e6d47a5e10809683b5"],
+  ["os/academy/th.json",24400,"40e1a2607f4397b97e8a9869a979cf31cc250e50efae02f4017ef8065b195104"],
+  ["os/academy/vi.json",151199,"d946dfa1ee09ae8fb49229a7bb61192ae506601b906c62ed713e9c38c4584a4d"],
+  ["os/academy/id.json",105807,"e966ab86b6edd072936f3b0ef4b11ed684cc0e4752125eeb73b85025fe664371"]
+]; // academy copies
+const ACADEMY_PINS = new Map(ACADEMY_COPIES.map(row=>[new URL(row[0],SCOPE).href,row]));
+const ACADEMY_LESSONS = new Set(ACADEMY_COPIES.map(row=>row[0]));
 const APP_REOPEN = [
+  [...ACADEMY_BUNDLE,...SHARED_UI], ...ACADEMY_COPIES.map(([path])=>[path]),
   [...FLOW_BUNDLE, "os/mcp.js?v=20261216-mobile1"], FLOW_RUNNER,
   THEME_READER,WALLPAPER_FILES,[...new Set([...THEME_FILES,...THEME_READER,...WALLPAPER_FILES])],
   OST_BUNDLE, SHORTCUTS_BUNDLE, NOTES_BUNDLE, [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"], CONNECT_BUNDLE, IDENTITY_BUNDLE,
@@ -274,6 +298,7 @@ const SHELL_LIST = [
   "os/chat-scroll.js", "os/chat-topics.js", "os/chat-plus.js", "os/chat-vfx.js", "os/stk-plus.js", "os/sticker-names.mjs", "os/char-plus.js", ...PROFILE_SCRIPTS, "os/favorites.js", "os/archive-card.js", "os/archive-lock.js", "os/event-gifts.js", "os/event-card.js", "os/event-reply.js", "os/archive-events.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/Help.html", "os/help.js", "os/help-review.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
   "os/pinch-view.js",
   // 生命檔案（聊天室資料卡、角色搜尋的角色頁、記憶館「看完整成長」進來）：角色的人生故事、成長、經歷、興趣與目標、夢
+  ...ACADEMY_BUNDLE, ...ACADEMY_LESSONS,
   ...CASE_BUNDLE, SHARED_ROOM, SHARED_REVIEW,
   ...KNOWLEDGE_BUNDLE, ...ISLES_BUNDLE, ...ISLES_3D, ...ISLES_MUSIC, ...SDK_BUNDLE, ...QUILL_BUNDLE, ...FESTIVAL_BUNDLE, ...STAGE_CUES.filter(p=>!STUDIO_PATH.includes(p)), ...VOYAGE_BUNDLE, ...VOYAGE_3D,
   ...WIDGET_BUNDLE, ...PLAY_BUNDLE, ...AIR_BUNDLE, ...FILES_BUNDLE, ...TABLE_BUNDLE, ...TRPG_BUNDLE, ...STUDIO_PATH, ...RENDER_2D, ...RENDER_3D,
@@ -298,6 +323,7 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   if (STUDIO_PATH.includes(path) || RENDER_2D.includes(path) || RENDER_3D.includes(path)) return false;
   if (FLOW_BUNDLE.includes(path)) return false;
   if (CASE_BUNDLE.includes(path) || path===SHARED_ROOM || path===SHARED_REVIEW || KNOWLEDGE_BUNDLE.includes(path)) return false;
+  if (ACADEMY_BUNDLE.includes(path) || ACADEMY_LESSONS.has(path)) return false;
   if (ISLES_MUSIC.includes(path) || ISLES_BUNDLE.includes(path) || ISLES_3D.includes(path) || SDK_BUNDLE.includes(path) || QUILL_BUNDLE.includes(path) || FESTIVAL_BUNDLE.includes(path) || STAGE_CUES.includes(path) || VOYAGE_BUNDLE.includes(path) || VOYAGE_3D.includes(path)) return false;
   if (WIDGET_BUNDLE.includes(path) || PLAY_BUNDLE.includes(path) || AIR_BUNDLE.includes(path) || TABLE_BUNDLE.includes(path) || TRPG_BUNDLE.includes(path) || FILES_BUNDLE.includes(path)) return false;
   if (path === "os/topics-data.js" || WORKSPACE_BUNDLE.includes(path) || ANGEL_BUNDLE.includes(path)) return false;
@@ -342,7 +368,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-20-v1556-sdk";
+const STARTUP_VERSION = "2026-12-20-v1557-academy";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15531,"4a5f36fd767bb4a5369ac2702ebc6053949f57e75a3fa1ad57b05cbaa48e7287"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -616,6 +642,13 @@ async function installShell() {
   const voicePin=VERSION===STARTUP_VERSION && self.crypto?.subtle &&
     STARTUP_COPIES.find(row=>row[0]===VOICE_OUTPUT);
   async function download(url) {
+    const lesson=ACADEMY_PINS.get(url);
+    if (lesson) {
+      const pair=await resolvePinnedFile(lesson,previousFile,controller.signal);
+      if (!pair || controller.signal.aborted) throw Error("Incomplete academy course");
+      await cache.put(...pair);
+      return;
+    }
     if (url===voiceUrl && voicePin) {
       // 若舊版程式完全相同，連驗證請求也不必送。內容有變時，
       // 只有本版雜湊相符的公開副本才可加入即將啟用的快取。
@@ -676,7 +709,7 @@ async function pinnedFile([path,size,digest], read, signal) {
       !variesByEncoding(file) || file.headers.has("Content-Range")) return;
   const mime=(file.headers.get("Content-Type")||"").split(";",1)[0].trim().toLowerCase();
   if ((path.endsWith(".webp") && mime!=="image/webp") || (path.endsWith(".png") && mime!=="image/png") ||
-      (path.endsWith(".json") && (path!=="os/tutorial.json" || mime!=="application/json")) ||
+      (path.endsWith(".json") && ((path!=="os/tutorial.json" && !ACADEMY_LESSONS.has(path)) || mime!=="application/json")) ||
       (path.endsWith(".woff2") && mime!=="font/woff2" && mime!=="application/font-woff2")) return;
   if (!file.headers.has("Content-Encoding") && file.headers.has("Content-Length") &&
       Number(file.headers.get("Content-Length"))!==size) return;
@@ -1066,7 +1099,7 @@ async function pairedAsset(key) {
 // 只有使用者前景載入、沒命中快取的公開程式或指定靜態頁能重試一次。
 // 不重送表單、API、帶個人參數的頁面，也不延伸到安裝或預載流程。
 const retryDocuments=new Set([ANGEL_BUNDLE,WORKSPACE_BUNDLE,LIFE_BUNDLE,TA_PHONE_BUNDLE,SETTINGS_BUNDLE,
-  CASE_BUNDLE,KNOWLEDGE_BUNDLE,ISLES_BUNDLE,ISLES_3D,SDK_BUNDLE,QUILL_BUNDLE,FESTIVAL_BUNDLE,VOYAGE_BUNDLE,VOYAGE_3D,FLOW_BUNDLE,WIDGET_BUNDLE,PLAY_BUNDLE,AIR_BUNDLE,TABLE_BUNDLE,TRPG_BUNDLE,FILES_BUNDLE,STAGE_BUNDLE,THEATER_BUNDLE,OUTFIT_BUNDLE,VIEWER_BUNDLE]
+  ACADEMY_BUNDLE,CASE_BUNDLE,KNOWLEDGE_BUNDLE,ISLES_BUNDLE,ISLES_3D,SDK_BUNDLE,QUILL_BUNDLE,FESTIVAL_BUNDLE,VOYAGE_BUNDLE,VOYAGE_3D,FLOW_BUNDLE,WIDGET_BUNDLE,PLAY_BUNDLE,AIR_BUNDLE,TABLE_BUNDLE,TRPG_BUNDLE,FILES_BUNDLE,STAGE_BUNDLE,THEATER_BUNDLE,OUTFIT_BUNDLE,VIEWER_BUNDLE]
   .map(bundle=>new URL(bundle[0],SCOPE).href));
 const retriedAssets=new Map();
 async function retryAsset(req,url,first) {
@@ -1129,7 +1162,16 @@ async function viaNet(event, url, req, hit) {
     if (recovered.url!==url) return recovered;   // pairedAsset already belongs to the shell
     res=recovered;
   }
-  if (res.status === 200 && res.type === "basic" && !res.redirected && cacheableAsset(new URL(url))) event.waitUntil(keep(url, res.clone()));
+  if (res.status === 200 && res.type === "basic" && !res.redirected && cacheableAsset(new URL(url))) {
+    const lesson=ACADEMY_PINS.get(url);
+    if (lesson) {
+      // Do not replace an intact offline bank with a bad response (e.g.
+      // HTML fallback, truncated JSON, or a different release during rollout).
+      const pair=await pinnedFile(lesson,async()=>res,new AbortController().signal).catch(()=>null);
+      if (!pair) return hit || res;
+    }
+    event.waitUntil(keep(url, res.clone()));
+  }
   return res;
 }
 // 頁面重新包一次：網址列保持原本的（?from=intro 開機時要看）；內容已經解壓過，不帶原本的壓縮與長度標頭

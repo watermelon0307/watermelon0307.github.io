@@ -195,6 +195,7 @@ const agent=process.env.OFFLINE_AGENT==='1'?await import('./offline-agent.mjs'):
 const widgets=process.env.OFFLINE_WIDGETS==='1'?await import('./offline-widgets.mjs'):null;
 const artworks=process.env.OFFLINE_ARTWORKS==='1'?await import('./offline-artworks.mjs'):null;
 const stage=process.env.OFFLINE_STAGE==='1'?await import('./offline-stage.mjs'):null;
+const academy=process.env.OFFLINE_ACADEMY==='1'?await import('./offline-academy.mjs'):null;
 const developer=process.env.OFFLINE_SDK==='1'?await import('./offline-developer.mjs'):null;
 const quill=process.env.OFFLINE_QUILL==='1'?await import('./offline-quill.mjs'):null;
 const festival=process.env.OFFLINE_FESTIVAL==='1'?await import('./offline-festival.mjs'):null;
@@ -302,6 +303,10 @@ async function checkChat(expected) {
     if (stage && expected===build) {
       report.stage=await stage.verify(page,build,report.originalActor,()=>boot(build));
       pass('舊版形象與小劇場更新後斷網，造型可還原，劇本和分支進度可重開');
+    }
+    if(academy&&expected===build){
+      report.academy=await academy.verify(page,build,()=>boot(build));
+      pass('學院換版後離線讀取已用的題庫、續答舊練習，新的測驗能保存到下一次開機');
     }
     if(developer&&expected===build){
       report.developer=await developer.verify(page,build,()=>boot(build));
@@ -650,6 +655,7 @@ try {
   if (table) report.originalModule=await table.prepare(page,old);
   if (isles) await isles.prepare(page,old);
   if (play) await play.prepare(page,old);
+  if (academy) await academy.prepare(page,old);
   if (developer) await developer.prepare(page,old);
   if (quill) await quill.prepare(page,old);
   if (festival) await festival.prepare(page,old);
@@ -682,6 +688,18 @@ try {
   await checkChat(old);
   pass('更新期間主程式 503，保留可離線開啟的舊版');
   await page.goto(base+'/check.html');
+  if(academy){
+    drop='os/academy/core.mjs';
+    assert.equal(await update(),'redundant','學院升級不完整，應保留舊版');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await academy.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass('學院升級中斷時，離線舊版仍能繼續練習');
+  }
   if(developer){
     drop='os/developer/player.mjs';
     const state=await update();
