@@ -700,8 +700,8 @@ try {
     await page.goto(base+'/check.html');
     pass('學院升級中斷時，離線舊版仍能繼續練習');
   }
-  if(developer){
-    drop='os/developer/player.mjs';
+  if(developer)for(const dependency of ['os/developer/player.mjs','os/developer/handoff.mjs']){
+    drop=dependency;
     const state=await update();
     assert.equal(state,'redundant','SDK 缺少權限核對程式時應保留上一版');
     assert.deepEqual(await shell(old),report.original);
@@ -711,7 +711,7 @@ try {
     try {await boot(old);await developer.rollback(page);}
     finally {offline=false;await context.setOffline(false);}
     await page.goto(base+'/check.html');
-    pass('SDK 更新中斷時，離線舊版仍可讀工坊檔案');
+    pass(dependency+' 更新中斷時，離線舊版仍可讀工坊檔案');
   }
   if(quill){
     drop='os/stage/showcase.mjs';

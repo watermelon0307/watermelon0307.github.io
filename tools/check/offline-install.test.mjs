@@ -34,7 +34,7 @@ const courseFiles=[academy,'os/academy.js','os/academy-index.js','os/academy-dat
   'os/academy/exam.css','os/academy/attempts.mjs','os/academy/core.mjs'];
 const lessons=['ja','ko','en','fr','de','it','pt','ru','vi','id','th','es'].map(id=>'os/academy/'+id+'.json');
 const sdkEntries=['os/Developer.html','os/MyApp.html','os/AppLab.html'];
-const sdkAssets=[...sdkEntries,'yw-release.js','os/market-api.js','os/developer/editions.mjs','os/developer/keys.mjs',
+const sdkAssets=[...sdkEntries,'yw-release.js','os/market-api.js','os/developer/editions.mjs','os/developer/keys.mjs','os/developer/handoff.mjs',
   'os/shared/markup.mjs','os/skin/MyApp.css','os/skin/AppLab.css','os/ai-maker.js',
   'os/myapps.js','os/myapp.js','os/applab.js','os/applab.css','os/applab-tpl.js',
   ...['app.mjs','player.mjs','strings.mjs','example.mjs','styles.css'].map(name=>'os/developer/'+name)];

@@ -27,7 +27,8 @@ try{
   const source=await readFile(new URL('sw.js',root),'utf8');
   const header=await readFile(new URL('index.html',root),'utf8');
   const build=source.match(/^const VERSION = "([^"]+)"/m)[1];
-  const files=[...rows(source,'PUBLIC_COPIES','public copies'),...rows(source,'STARTUP_COPIES','startup copies')];
+  const files=[...rows(source,'PUBLIC_COPIES','public copies'),...rows(source,'STARTUP_COPIES','startup copies'),
+    ...rows(source,'SDK_PLAYER_COPIES','sdk player copies')];
   const lessons=rows(source,'ACADEMY_COPIES','academy copies');
   for(const path of [script,'sw.js','index.html','os/academy-index.js',...[...files,...lessons].map(row=>row[0])]){
     assert.match(path,/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/);

@@ -115,7 +115,32 @@ assert.equal(main.split(end).length,2);
 const begin=main.indexOf(start)+start.length;
 const stop=main.indexOf(end);
 assert.ok(stop>begin);
-const next=main.slice(0,begin)+JSON.stringify(version)+';\nconst STARTUP_COPIES = [\n'+rows.join(',\n')+'\n'+main.slice(stop);
+// The first SDK install may precede the first visit to the player. Pin
+// only public files needed by these two frames, never a user's program.
+const runtime=[
+  'os/MyApp.html','os/myapp.js','os/myapps.js','os/applab.css','os/skin/MyApp.css',
+  'os/Developer.html','os/market-api.js','os/shared/markup.mjs',
+  'os/bridge.js','os/bridge.css','os/skin/kit.css','os/skin/aero.css','os/skin/motion.js',
+  'os/i18n.js','yw-idn.js','yw-sdk.js','yw-release.js',
+  ...['app.mjs','example.mjs','editions.mjs','handoff.mjs','keys.mjs','strings.mjs','styles.css','player.mjs']
+    .map(name=>'os/developer/'+name)
+];
+const pinned=[];
+let bytes=0;
+assert.equal(new Set(runtime).size,runtime.length);
+for(const path of runtime){
+  const data=await readFile(new URL(path,root));
+  assert.ok(data.length>0&&data.length<=256*1024,path);
+  bytes+=data.length;
+  pinned.push('  '+JSON.stringify([path,data.length,createHash('sha256').update(data).digest('hex')]));
+}
+assert.ok(bytes<=768*1024);
+const stamped=main.slice(0,begin)+JSON.stringify(version)+';\nconst STARTUP_COPIES = [\n'+rows.join(',\n')+'\n'+main.slice(stop);
+const entry='const SDK_PLAYER_COPIES = [\n',endPlayer=']; // sdk player copies';
+assert.equal(stamped.split(entry).length,2);
+assert.equal(stamped.split(endPlayer).length,2);
+const next=stamped.slice(0,stamped.indexOf(entry)+entry.length)+pinned.join(',\n')+'\n'+stamped.slice(stamped.indexOf(endPlayer));
+console.log(runtime.length+' SDK files, '+bytes+' bytes');
 if(next!==src&&args[0]==='--write')await writeFile(worker,next);
 else assert.ok(next===src,'Optional offline assets changed. Run node tools/check/offline-carry.mjs --write and review sw.js.');
 console.log(paths.length+' optional assets, '+total+' bytes');

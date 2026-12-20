@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-20-v1562-rill";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-20-v1563-publisher";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -72,10 +72,37 @@ const CASE_BUNDLE=["os/Casebook.html","os/casebook/app.mjs","os/casebook/art.mjs
   "os/casebook/styles.css","os/casebook/views.mjs"];
 // Shared drafts and receipts remain outside Cache Storage. Reopen only
 // the static shell and the private, on-device source picker.
-const SDK_BUNDLE=["os/Developer.html","yw-release.js","os/market-api.js","os/developer/editions.mjs","os/developer/keys.mjs",
+const SDK_BUNDLE=["os/Developer.html","yw-release.js","os/market-api.js","os/developer/editions.mjs","os/developer/keys.mjs","os/developer/handoff.mjs",
   "os/developer/app.mjs","os/developer/player.mjs","os/developer/example.mjs",
   "os/developer/strings.mjs","os/developer/styles.css","os/myapps.js","os/MyApp.html","os/myapp.js","os/applab.css","os/skin/MyApp.css",
   "os/AppLab.html","os/applab.js","os/applab-tpl.js","os/ai-maker.js","os/skin/AppLab.css"];
+const SDK_PLAYER_COPIES = [
+  ["os/MyApp.html",2463,"0b3201168a749c0aaa87012c0d03f0194954a360a7e53b87b6ee7acaa6b0453b"],
+  ["os/myapp.js",3937,"396ede74cf2e082c4bd26d0a43723dfd655beb3278084d881f4cbfe6ae98f420"],
+  ["os/myapps.js",21245,"692e6c0d28cfab31e1feeb7f245eec133d28a61fefbde6af9bcb4060f4c7ced4"],
+  ["os/applab.css",9006,"ef9143fb02744e0d078fdc228262f61f204c05163d64277e70dd59a684d2aac1"],
+  ["os/skin/MyApp.css",293,"0127a76e56713f4a6a6d6e560bd09615666946572b5a0e6502cc8a3e24eb1a2f"],
+  ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
+  ["os/market-api.js",11213,"dabd836efd167578e78d6773157751512ac5139981a9708b20bde0bae4715197"],
+  ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
+  ["os/bridge.js",119635,"9029e551db88095b46d06fcd121a2f0554b4d1613a48b4ea9f6ea63987effab3"],
+  ["os/bridge.css",26294,"48b47d5cb4684a210d87597646bed5ac0e6c4c0092b78b811e7cc9ae711b28b3"],
+  ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
+  ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
+  ["os/skin/motion.js",12374,"3f18656a0829ebfebc5454f5c504b5f3ad063cf8325cc3115bbd11c93fdd56e4"],
+  ["os/i18n.js",162737,"482ce506a02198ca3f2703d88193fc8a58ffd4c2753ac58fa4dd7df0b6099c85"],
+  ["yw-idn.js",32861,"666a5a75926aff9d09764bf0239e4974b18c33ab7dceca5b242acb5e0cca3ed3"],
+  ["yw-sdk.js",5891,"59e6e93a0732933d782662ce34acd311c2a4a44a0b74e801acad14219a758233"],
+  ["yw-release.js",8144,"0c33758e16c038e76f75faff9d4d59890b6e68e1e9cf1c9d882f5463f6eb7687"],
+  ["os/developer/app.mjs",23664,"84dd59ad8b4138c81c5d430c93d6386fbca0071b06d6e8c99d0c92637a01fa0b"],
+  ["os/developer/example.mjs",2832,"519c1365693666ce2297f92c187975f4e79ba811b0246e79b3fc246192ad1983"],
+  ["os/developer/editions.mjs",10718,"16740e474e07bace6f1a647400b8c9a4a85506c50ea5919cc957916a195afd1e"],
+  ["os/developer/handoff.mjs",8519,"cfbf325138a62f62299ee9d7dfff3abd0ed2d1c77a7ef63ced5ad9df6bfac0c1"],
+  ["os/developer/keys.mjs",3594,"bd10b04d94fa3cd2cc222e43191ba8af464858ee517ee7db340ff33de9b7f4e8"],
+  ["os/developer/strings.mjs",43806,"f5e5c513b6877f131977dd10c62fdea22753112e0d917c955239f6c60f29221d"],
+  ["os/developer/styles.css",8552,"99b443c4c38d3e610b08baf8ef4bdbfca353eef6cc2da51d268f7a7f972d5403"],
+  ["os/developer/player.mjs",9459,"cd9b1ef485da059d479cdfc6a30f8c4ca998e0d1cb845325a60d61aa11ef0647"]
+]; // sdk player copies
 const STAGE_CUES=["os/stage/cues.mjs","os/stage/showcase.mjs","os/stage/cues.css","os/stage/ambience.mjs",
   "os/stage/strings.mjs","os/stage/figures.mjs","os/stage/backdrop.mjs"];
 const QUILL_BUNDLE=["os/Quill.html","os/quill/app.mjs","os/quill/views.mjs","os/quill/document.mjs",
@@ -381,7 +408,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-20-v1562-rill";
+const STARTUP_VERSION = "2026-12-20-v1563-publisher";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15531,"4a5f36fd767bb4a5369ac2702ebc6053949f57e75a3fa1ad57b05cbaa48e7287"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -896,8 +923,52 @@ async function shortcutsReady() {
   }));
   return ready.every(Boolean);
 }
+// Prepare the SDK frames for first launch, including when the player
+// has never opened. A client cannot choose URLs, headers or cache keys.
+// Keep verified progress on interruption. Ordinary warmup excludes SDK.
+let playerJob;
+async function preparePlayer() {
+  if (VERSION!==STARTUP_VERSION || !SDK_PLAYER_COPIES.length) return false;
+  const stop=new AbortController(), {signal}=stop;
+  const guard=setTimeout(()=>stop.abort(),12000);
+  try {
+    const cache=await shellCache();
+    const read=url=>cache.match(url,{ignoreVary:true});
+    const mayFetch=self.navigator?.onLine!==false&&!self.navigator?.connection?.saveData&&!await lowSpace();
+    let cursor=0,ready=0;
+    async function copy(){
+      while(!signal.aborted && cursor<SDK_PLAYER_COPIES.length) {
+        const row=SDK_PLAYER_COPIES[cursor++];
+        try {
+          const hit=await pinnedFile(row,read,signal);
+          if (hit) { ready++;continue; }
+          if (!mayFetch || signal.aborted)continue;
+          const pair=await resolvePinnedFile(row,async()=>null,signal);
+          if (!pair||signal.aborted)continue;
+          await cache.put(...pair);
+          ready++;
+        }catch{ /* A later attempt will fetch only the missing files. */ }
+      }
+    }
+    await Promise.all([copy(),copy(),copy()]);
+    return !signal.aborted && ready===SDK_PLAYER_COPIES.length;
+  }finally{clearTimeout(guard);}
+}
 self.addEventListener("message", (event) => {
   const d = event.data;
+  if (d?.type==="yw-sdk-offline") {
+    const port=event.ports?.[0];
+    if (!port)return;
+    const client=event.source;
+    const ok=client?.type==="window" && client.url?.split(/[?#]/,1)[0]===new URL("os/Developer.html",SCOPE).href &&
+      d.build===VERSION && Object.keys(d).length===2;
+    if (!ok){port.postMessage(false);port.close();return;}
+    if (!playerJob) playerJob=preparePlayer().catch(()=>false).finally(()=>{playerJob=null;});
+    event.waitUntil(playerJob.then(ready=>{
+      try{port.postMessage(ready);}finally{port.close();}
+    }));
+    return;
+  }
   if (d?.type==="yw-shortcuts-ready") {
     const port=event.ports?.[0];
     if (port) event.waitUntil(shortcutsReady().catch(()=>false).then(ok=>{
