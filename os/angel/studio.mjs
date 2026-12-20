@@ -1,26 +1,14 @@
-// The studio only writes to the active profile's local FM routes. Import
-// accepts plain captions and the built-in score IDs, never links or actors.
+// The studio uses the active profile's local FM drafts. Copies to the
+// virtual file system require an explicit review and confirmation.
 import {ScorePlayer,trackNames,lengthMs} from '../air/music.mjs';
 
-const type='warmth.fm.program';
+import {packet,serialize,filename,validPacket,programme,subtitles,listPrograms,readProgram,prepareCopy,saveCopy} from '../air/program-file.mjs';
 const blank=()=>({text:'',score:''});
 const first=()=>({title:'',parts:[blank()]});
 const clone=value=>JSON.parse(JSON.stringify(value));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const size=s=>Array.from(s).length;
 const time=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
-
-function validPacket(file,limits){
-  const shape=(obj,names)=>obj && typeof obj==='object' && !Array.isArray(obj) &&
-    Object.keys(obj).length===names.length && names.every(k=>Object.hasOwn(obj,k));
-  const valid=(s,max)=>typeof s==='string' && size(s)<=max && !/[\u0000-\u0008\u000B-\u001F\u007F\uD800-\uDFFF]/u.test(s);
-  if(!shape(file,['type','version','title','parts'])||file.type!==type||file.version!==1||
-      !valid(file.title,limits.title)||/[\n\t]/.test(file.title)||
-      !Array.isArray(file.parts)||!file.parts.length||file.parts.length>limits.parts)return null;
-  if(!file.parts.every(p=>shape(p,['text','score'])&&valid(p.text,limits.text)&&
-      typeof p.score==='string'&&(!p.score||Object.hasOwn(trackNames,p.score))))return null;
-  return {title:file.title,parts:file.parts.map(p=>({text:p.text,score:p.score}))};
-}
 
 export async function openStudio({AN,box,id,current,timeFor,finish,copyId}) {
   const esc=AN.esc;
@@ -44,6 +32,7 @@ export async function openStudio({AN,box,id,current,timeFor,finish,copyId}) {
   let state=initial,doc=clone(initial.draft||first()),saved=clone(doc);
   let screen='edit',incoming=null,erase=-1,conflict=false,processing=false;
   let closed=false,writing=null,saveTimer,prepared=null;
+  let reference=null,copy=null,files=null;
   const duration=part=>part.score?lengthMs:timeFor(part.text.trim());
   const length=()=>doc.parts.reduce((total,p)=>total+duration(p),0);
   const api=(op,extra={})=>request({op,v:1,rev:state.rev,stationAt:state.stationAt,...extra});
@@ -174,13 +163,16 @@ export async function openStudio({AN,box,id,current,timeFor,finish,copyId}) {
     finally{disable(false);}
   }
 
-  function exportFile(){
+  function exportFile(asSrt=false){
     if(!current())return;
-    const packet={type,version:1,title:doc.title,parts:doc.parts};
-    const href=URL.createObjectURL(new Blob([JSON.stringify(packet,null,2)],{type:'application/json;charset=utf-8'}));
+    const program=asSrt?programme(doc):null;
+    if(asSrt&&!program)return;
+    const type=asSrt?'application/x-subrip;charset=utf-8':'application/json;charset=utf-8';
+    const href=URL.createObjectURL(new Blob([asSrt?subtitles(program):serialize(doc)],{type}));
     const link=document.createElement('a');
     link.href=href;
-    link.download='ANGEL FM - '+(doc.title.trim().replace(/[\\/*?"<>:|\u0000-\u001f]/g,' ').slice(0,64)||'草稿')+'.json';
+    const name=filename(doc.title);
+    link.download=asSrt?name.slice(0,-8)+'.srt':name;
     root.appendChild(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(href),30000);
   }
@@ -202,13 +194,55 @@ export async function openStudio({AN,box,id,current,timeFor,finish,copyId}) {
         (doc.parts.length>1?btn('remove','移除'):'')+'</div>'+
       (erase===i?'<div class="fm-e-tools">'+btn('keep','保留')+btn('erase','確定移除第 '+number+' 段')+'</div>':'')+'</fieldset>';
   }
+  function fileError(e) {
+    const messages={
+      name_conflict:'已有同名檔案，請換一個檔名。原檔不會被取代。',
+      out_of_space:'虛擬檔案空間不足。可先匯出節目檔。',
+      bad_filename:'請換一個較短、不含斜線的檔名。',
+      missing_file:'這份檔案已移除。請重新選擇。',
+      file_changed:'這份檔案已有變動。請重新選擇並核對。',
+      invalid_program:'這份檔案不符合節目檔格式。請先核對內容和字數。'
+    };
+    show(messages[e?.message]||'無法處理虛擬檔案。請檢查檔名、剩餘空間和目前身分。');
+  }
+  function fileAction(work){
+    return perform(async()=>{
+      try{await work();}catch(e){if(visible())fileError(e);}
+    });
+  }
+  function fileList(cursor){
+    fileAction(async()=>{
+      const result=await listPrograms(AN.W,cursor);
+      if(!visible())return;
+      files=result;screen='files';draw();box.scrollTop=0;
+    });
+  }
   function draw(){
     stop();problem('');
     $('[data-desk-title]').textContent=screen==='review'?'核對成品':screen==='incoming'?'匯入前核對':screen==='discard'?'清除草稿？':'自編節目';
     $('[data-explain]').textContent=!state.open?'已停播，保留的草稿可以匯出。':
       '輸入後自動儲存在目前身分。每段可寫字幕或選一首 48 秒原創曲。只有字幕時會按字數停留，不使用模型或朗讀。';
     let html='';
-    if(screen==='incoming'){
+    if(screen==='text'){
+      $('[data-desk-title]').textContent='節目稿文字';
+      html='<p>手機無法選檔時，可在這裡貼上完整的 .fm.json 文字。按「預覽」核對後再決定是否取代草稿。</p>'+
+        '<label>要匯入的節目稿<textarea data-pasted rows="5" autocomplete="off" autocapitalize="none" spellcheck="false"></textarea></label>'+
+        '<div class="fm-e-tools">'+btn('edit','回去修改')+btn('paste','預覽貼上的稿')+'</div>'+
+        '<label>目前稿件，可選取複製<textarea data-copy rows="6" readonly></textarea></label>'+
+        '<div class="fm-e-tools">'+btn('select','選取目前稿件')+'</div>';
+    }else if(screen==='files'){
+      $('[data-desk-title]').textContent='從虛擬檔案匯入';
+      html='<p>這裡只列出目前身分可讀取、檔名以 .fm.json 結尾的文字檔。選擇後可先預覽。</p>'+
+        '<div class="fm-e-files">'+files.items.map((file,i)=>btn('read-file',file.title+' · 第 '+file.rev+' 版','data-file="'+i+'"')).join('')+'</div>'+
+        (files.items.length?'':'<p>這一頁沒有可匯入的節目檔。</p>')+
+        '<div class="fm-e-tools">'+btn('edit','返回')+(files.cursor?btn('prev-files','上一頁'):'')+
+        (files.next===null?'':btn('next-files','下一頁'))+'</div>';
+    }else if(screen==='file'){
+      $('[data-desk-title]').textContent='另存到虛擬檔案';
+      html='<p>會在「工作空間 → 虛擬檔案」新增獨立副本，只包含節目名稱、字幕和選曲。若已開啟雲端備份，副本可能一併保存。清除草稿不會移除此檔。</p>'+
+        '<label>檔名（自動加上 .fm.json）<input data-filename maxlength="92" type="text" autocomplete="off"></label>'+
+        display(doc,false)+'<div class="fm-e-tools">'+btn('edit','取消')+btn('write-file','確認另存','class="is-main"')+'</div>';
+    }else if(screen==='incoming'){
       html='<p>取代後只會更換這台的草稿，節目單會保留。可先匯出目前的草稿。</p>'+
         display(incoming,false)+'<div class="fm-e-tools">'+btn('export','匯出目前稿')+btn('edit','取消')+
         btn('replace','確認取代草稿','class="is-main"')+'</div>';
@@ -217,7 +251,8 @@ export async function openStudio({AN,box,id,current,timeFor,finish,copyId}) {
         '<div class="fm-e-tools">'+btn('edit','取消')+btn('export','匯出這份')+btn('confirm','確定清除')+'</div>';
     }else if(screen==='review'){
       html='<p>共 <b data-length></b>。按下確認會把這份稿存成新的一集，標示「我自編」。只在自己的電台收聽，不會發到群組或公開動態。</p>'+
-        '<div class="fm-e-tools">'+btn('all','從頭試播')+btn('edit','回去修改')+btn('export','匯出節目檔')+'</div>'+
+        '<div class="fm-e-tools">'+btn('all','從頭試播')+btn('edit','回去修改')+btn('export','匯出節目檔')+
+        (doc.parts.some(p=>p.text.trim())?btn('srt','匯出字幕 SRT'):'')+'</div>'+
         '<div data-test-status role="status"></div>'+display(doc,true)+
         '<div class="fm-e-tools">'+btn('finish','確認加入節目單','class="is-main"')+'</div>';
     }else if(!state.open){
@@ -225,7 +260,8 @@ export async function openStudio({AN,box,id,current,timeFor,finish,copyId}) {
         (state.draft?'<div class="fm-e-tools">'+btn('export','匯出節目檔')+btn('discard','清除草稿')+'</div>':'');
     }else{
       html='<label>節目名稱 <small data-title-count></small><input type="text" data-title autocomplete="off" placeholder="幫這一集取名"></label>'+
-        '<div class="fm-e-tools">'+btn('import','匯入節目檔')+btn('export','匯出節目檔')+'</div>'+
+        '<div class="fm-e-tools">'+btn('import','匯入節目檔')+btn('export','匯出節目檔')+
+         btn('files','從虛擬檔案匯入')+btn('file','另存到虛擬檔案')+btn('text','貼上或複製稿件')+'</div>'+
         '<div data-test-status role="status"></div>'+doc.parts.map(part).join('')+
         '<div class="fm-e-tools">'+btn('add','＋ 加一段',doc.parts.length>=limits.parts?'disabled':'')+
         '<span data-length></span></div><p class="an-hint">每集最多 '+limits.parts+' 段。稿件使用 ANGEL FM 的 JSON 格式，只包含節目名稱、字幕和選曲。完整資料庫備份可能包含草稿。</p>'+
@@ -233,6 +269,8 @@ export async function openStudio({AN,box,id,current,timeFor,finish,copyId}) {
           btn('review','預覽節目','class="is-main"')+'</div>';
     }
     body.innerHTML=html;
+    if($('[data-copy]'))$('[data-copy]').value=serialize(doc);
+    if($('[data-filename]'))$('[data-filename]').value=filename(doc.title).slice(0,-8);
     if($('[data-title]'))$('[data-title]').value=doc.title;
     for(const row of body.querySelectorAll('[data-row]'))row.querySelector('textarea').value=doc.parts[+row.dataset.row].text;
     counter();
@@ -262,10 +300,10 @@ export async function openStudio({AN,box,id,current,timeFor,finish,copyId}) {
       screen='review';draw();box.scrollTop=0;
     });
   }
-  function importPreview(data){
+  function importPreview(data,row=null){
     const parsed=validPacket(data,limits);
     if(!parsed){show('內容不符合 ANGEL FM 節目檔格式，已保留原稿。');return;}
-    incoming=parsed;screen='incoming';draw();box.scrollTop=0;
+    incoming=parsed;reference=row;screen='incoming';draw();box.scrollTop=0;
   }
   source.addEventListener('change',()=>{
     const file=source.files[0];
@@ -275,9 +313,9 @@ export async function openStudio({AN,box,id,current,timeFor,finish,copyId}) {
     perform(async()=>{
       try{
         if(!file.size||file.size>65536)throw Error('size');
-        const data=JSON.parse(await file.text());
+        const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()));
         if(visible())importPreview(data);
-      }catch{show('請選擇不超過 64 KB 的 ANGEL FM 節目檔。已保留原稿。');}
+      }catch{show('請選擇不超過 64 KiB 的 ANGEL FM 節目檔，或用「貼上或複製稿件」匯入。已保留原稿。');}
     });
   });
   body.addEventListener('input',e=>{
@@ -351,10 +389,60 @@ export async function openStudio({AN,box,id,current,timeFor,finish,copyId}) {
       return;
     }
     if(key==='review'){review();return;}
+    if(key==='srt'&&screen==='review'){exportFile(true);return;}
+    if(key==='text'&&state.open){screen='text';draw();box.scrollTop=0;return;}
+    if(key==='select'&&screen==='text'){
+      const field=$('[data-copy]');
+      field.focus();field.select();return;
+    }
+    if(key==='paste'&&screen==='text'&&state.open){
+      const value=$('[data-pasted]').value;
+      if(value.length>65536||new TextEncoder().encode(value).length>65536){
+        show('節目稿須在 64 KiB 以內。已保留原稿。');return;
+      }
+      try{importPreview(JSON.parse(value));}
+      catch{show('請貼上完整的 JSON 稿件。已保留原稿。');}
+      return;
+    }
     if(key==='save'){perform(flush);return;}
+    if(key==='file'){
+      if(guard()){show(guard());return;}
+      try{copy=prepareCopy(doc);}catch(e){fileError(e);return;}
+      screen='file';draw();box.scrollTop=0;return;
+    }
+    if(key==='write-file'&&copy&&screen==='file'){
+      const name=$('[data-filename]').value;
+      fileAction(async()=>{
+        const r=await saveCopy(AN.W,copy,name);
+        if(!visible())return;
+        copy=null;screen='edit';draw();box.scrollTop=0;
+        note('已另存 '+r.title);AN.toast('已另存到虛擬檔案');
+      });
+      return;
+    }
+    if(key==='files'){fileList(0);return;}
+    if(key==='prev-files'&&files){fileList(Math.max(0,files.cursor-50));return;}
+    if(key==='next-files'&&files?.next!=null){fileList(files.next);return;}
+    if(key==='read-file'&&screen==='files'){
+      const item=files.items[+b.dataset.file];
+      fileAction(async()=>{
+        const value=await readProgram(AN.W,item);
+        if(visible())importPreview(packet(value),item);
+      });
+      return;
+    }
     if(key==='import'){source.click();return;}
     if(key==='replace'&&screen==='incoming'&&incoming){
-      doc=incoming;incoming=null;screen='edit';erase=-1;draw();modified();perform(flush);box.scrollTop=0;return;
+      fileAction(async()=>{
+        if(reference){
+          const latest=await readProgram(AN.W,reference);
+          if(!same(latest,incoming))throw Error('file_changed');
+        }
+        if(!visible()||conflict)return;
+        doc=incoming;incoming=reference=null;screen='edit';erase=-1;draw();modified();box.scrollTop=0;
+        await flush();
+      });
+      return;
     }
     if(key==='add'&&doc.parts.length<limits.parts){
       doc.parts.push(blank());erase=-1;draw();modified();focusRow(doc.parts.length-1);return;
@@ -391,7 +479,7 @@ export async function openStudio({AN,box,id,current,timeFor,finish,copyId}) {
     try{
       const episode=await AN.api(base+'episode/'+encodeURIComponent(copyId));
       if(visible()&&episode.gen==='user'&&episode.room===id){
-        importPreview({type,version:1,title:episode.title,parts:episode.segs.map(p=>({text:p.text,score:p.song?.score||''}))});
+        importPreview(packet({title:episode.title,parts:episode.segs.map(p=>({text:p.text,score:p.song?.score||''}))}));
       }
     }catch(e){if(visible())show('讀取原節目失敗。'+AN.why(e));}
   }

@@ -265,6 +265,15 @@
       c.synth?.volume(c.scoreLevel);
     });
   }
+  function scoreDeck(c,music) {
+    if (!c.synth) c.synth = new music.ScorePlayer(() => {
+      if (c === cur && c.playing && c.phase === 'song' && c.song?.original) {
+        if (shown() && profile()) nextSeg(c);
+        else pause(c);
+      }
+    },2.5);
+    return c.synth;
+  }
   async function original(c,so,tok) {
     const current=()=>c===cur && tok===c.tok && c.playing;
     c.phase='song'; c.song={original:true,state:'loading'}; c.scrub=false;
@@ -282,13 +291,7 @@
       if(!current())return;
       if(!shown()||!profile()){pause(c);return;}
       if(!Object.hasOwn(music.trackNames,so.score))throw Error('score');
-      if(!c.synth)c.synth=new music.ScorePlayer(()=>{
-        if(c===cur && c.playing && c.phase==='song' && c.song?.original){
-          if(shown() && profile())nextSeg(c);
-          else pause(c);
-        }
-      },2.5);
-      const player=c.synth;
+      const player=scoreDeck(c,music);
       if(!await player.enable() || !current())return;
       if(!shown()||!profile()){pause(c);return;}
       clearTimeout(c.scoreClock);
@@ -320,7 +323,7 @@
     if (c.ctl) { try { c.ctl.abort(); } catch (e) { /* 略過 */ } c.ctl = null; }
     if (c.vo) { try { c.vo.stop(); } catch (e) { /* 略過 */ } c.vo = null; }   // F2：外殼 YWVoiceOut 念到一半的故事（請求一起取消）
     bgOff(c);
-    audios(c).forEach(function (a) { try { if (a.getAttribute('data-k') === 's' && c.phase === 'song') c.songPos = a.currentTime || 0; if (!a.paused) a.pause(); } catch (e) { /* 略過 */ } });
+    audios(c).forEach(function (a) { try { if (a.getAttribute('data-k') === 's' && c.phase === 'song' && !c.song?.original) c.songPos = a.currentTime || 0; if (!a.paused) a.pause(); } catch (e) { /* 略過 */ } });
     try { if (window.speechSynthesis && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) window.speechSynthesis.cancel(); } catch (e) { /* 略過 */ }
     c.playing = false;
   }
@@ -328,9 +331,13 @@
   function stopAll(why) {
     var c = cur;
     if (!c) return;
-    if(c.show?.gen==='user' && c.playing){pause(c);}
-    else if (why !== 'leave' && why !== 'tab' && c.playing) c.wasPlaying = true;
-    halt(c);
+    if (c.show?.gen === 'user') {
+      c.wasPlaying = false;
+      if (c.playing || c.synth) pause(c);
+    } else {
+      if (why !== 'leave' && why !== 'tab' && c.playing) c.wasPlaying = true;
+      halt(c);
+    }
     if (why === 'tab') { c.wasPlaying = false; if (AN.aside.contains(c.box)) { AN.closeAside(); why = 'leave'; } }
     if (why === 'leave') {
       c.listen?.dispose();
@@ -470,7 +477,7 @@
     el.innerHTML = (r.canManage ? '<button type="button" class="an-lv-chipb" data-a="fm-studio">' + svg(I.radio) + '<span>' + (r.open ? '自編節目' : '查看草稿') + '</span></button>' : '') +
       (s.personal ? '' : '<button type="button" class="an-lv-chipb" data-a="fm-picks">' + svg(I.music) + '<span>歌單 ' + n + ' 首' + (s.cands.total > n ? ' · 可放 ' + s.cands.total + ' 首' : '') + '</span></button>' +
       '<button type="button" class="an-lv-chipb" data-a="fm-cap">' + svg(IC.info) + '<span>今天 ' + d.used + '/' + d.cap + ' 次</span></button>') +
-      '<button type="button" class="an-lv-chipb" data-a="fm-night" aria-pressed="' + !!(c.sleep && c.sleep.mode || c.bg) + '">' + svg(I.moon) + '<span>' + esc(nightLabel(c)) + '</span></button>' +
+      '<button type="button" class="an-lv-chipb" data-a="fm-night" aria-pressed="' + !!(c.sleep && c.sleep.mode || c.bg && !s.personal && c.show?.gen !== 'user') + '">' + svg(I.moon) + '<span>' + esc(nightLabel(c)) + '</span></button>' +
       (s.trash ? '<button type="button" class="an-lv-chipb" data-a="fm-trash">' + svg(IC.trash) + '<span>最近刪除 ' + s.trash + ' 集</span></button>' : '') +
       (!s.personal && r.open && AN.band ? '<button type="button" class="an-lv-chipb" data-a="band-open">' + svg(IC.people) + '<span>和角色一起聽</span></button>' : '') +   // 音樂房（F3，檔尾）
       (r.canManage && r.open ? '<button type="button" class="an-btn danger sm an-lv-end" data-a="fm-end">' + svg(I.stop) + '停播</button>' : '');
@@ -547,7 +554,9 @@
     var el = c.box && c.box.querySelector('[data-player]');
     if (!el) return;
     var sh = c.show;
-    c.box.querySelector('.an-fm-voice').hidden = !!(c.st?.personal || sh?.gen === 'user');
+    const manual = !!(c.st?.personal || sh?.gen === 'user');
+    c.box.querySelector('.an-fm-voice').hidden = manual;
+    if(c.manual!==manual){c.manual=manual;paintBar(c);}
     if (!sh) {
       el.innerHTML = '<div class="an-lv-now empty"><span class="an-txt">' + esc(c.slept ? '睡眠定時到了：聲音、朗讀和還在進行的請求都停了。晚安。' : c.st?.personal ? (c.st.shows.length ? '選一集播放字幕和原創曲。' : c.st.station.open ? '從「自編節目」開始寫第一集。' : '這個電台停播了。') : c.st && c.st.shows.length ? '選一集開始聽，或按「播一集」做新的一集。' : c.st && c.st.station.open ? '還沒有節目：按「播一集」，主持人會寫第一集。' : '這個電台停播了。') + '</span></div>';
       return;
@@ -604,6 +613,10 @@
     if(sh.gen === 'user') {
       c.voiceNote = '我自編 · 只顯示字幕與播放原創曲';
       if(g.song) { original(c,g.song,tok); return; }
+      // On a text introduction, unlock audio on the user's first tap rather
+      // than waiting for a timer to start the following score on mobile.
+      if (!c.synth && sheetMusic && sh.segs.slice(c.i+1).some(part=>part.song))
+        scoreDeck(c,sheetMusic).enable().catch(()=>{});
       paintPlayer(c);
       wait(c,readMs(g.text),tok).then(function(){if(tok===c.tok&&c.playing)nextSeg(c);});
       return;
@@ -935,7 +948,7 @@
   function hm(t) { var d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
   function nightLabel(c) {
     var sl = c.sleep || {}, bg = BGS.filter(function (b) { return b[0] && b[0] === c.bg; })[0];
-    return (sl.at ? '定時 ' + hm(sl.at) + ' 停' : '睡眠定時') + (bg ? ' · ' + bg[1] : '');
+    return (sl.at ? '定時 ' + hm(sl.at) + ' 停' : '睡眠定時') + (bg && !c.st?.personal && c.show?.gen !== 'user' ? ' · ' + bg[1] : '');
   }
 
   // ---------- 背景音（TLSound：時光研究所的音境，即時合成、不用下載；只在播的時候響） ----------
@@ -985,7 +998,8 @@
   AN.on('fm-night', function () {
     var c = cur;
     if (!c) return;
-    var b = AN.panel({ title: '睡眠定時與背景音', key: 'fm-night', body: '' });
+    const manual=c.st?.personal||c.show?.gen==='user';
+    var b = AN.panel({ title: manual ? '睡眠定時' : '睡眠定時與背景音', key: 'fm-night', body: '' });
     function opts(list, on, k) {
       return list.map(function (o) { return '<button type="button" role="radio" aria-checked="' + (o[0] === on) + '" data-' + k + '="' + o[0] + '"><b>' + esc(o[1]) + '</b><small>' + esc(o[2]) + '</small></button>'; }).join('');
     }
@@ -994,7 +1008,7 @@
       b.innerHTML = '<div class="an-fm-night"><p class="an-bio">聽著聽著睡著也沒關係：時間到了，電台和故事的聲音、朗讀、還在進行的請求全部停下，背景音慢慢淡出。離開電台、切到別的畫面也會停。</p>' +
         '<div class="an-field"><span id="an-fm-sl">睡眠定時</span><div class="an-lv-caps an-fm-opts" role="radiogroup" aria-labelledby="an-fm-sl">' + opts(SLEEPS, sl.mode || '', 'sleep') + '</div>' +
         '<p class="an-hint" role="status">' + esc(sl.at ? '會在 ' + hm(sl.at) + ' 停，不管播到哪裡。' : '沒有定時：播完這一集（或這個故事）就停在那裡，不會自己接下一集。') + '</p></div>' +
-        '<div class="an-field"><span id="an-fm-bgl">背景音</span><div class="an-lv-caps an-fm-opts" role="radiogroup" aria-labelledby="an-fm-bgl">' + opts(BGS, c.bg || '', 'bg') + '</div>' +
+        '<div class="an-field"'+(manual?' hidden':'')+'><span id="an-fm-bgl">背景音</span><div class="an-lv-caps an-fm-opts" role="radiogroup" aria-labelledby="an-fm-bgl">' + opts(BGS, c.bg || '', 'bg') + '</div>' +
         '<p class="an-hint">背景音是這台裝置即時合成的（和時光研究所的音境同一套），不用下載、不花錢；只在播的時候小聲墊著，暫停、停下、定時到了就停。</p></div></div>';
     }
     paintN();

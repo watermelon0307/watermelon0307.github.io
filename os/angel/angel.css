@@ -783,6 +783,7 @@ button.an-lv-m:active { background: var(--s2); }
 .fm-editor li button { margin: 9px 0 0; }
 .fm-editor label { display: block; min-width: 0; margin: 6px 0; color: var(--ink); font-weight: 600; }
 .fm-editor label small { float: right; font-weight: 400; }
+.fm-editor [hidden] { display: none !important; }
 .fm-editor input,.fm-editor textarea,.fm-editor select {
   width: 100%; min-width: 0; min-height: 46px; margin-top: 5px; padding: 10px;
   display: block; color: var(--ink); background: var(--solid); border: 1px solid var(--line); border-radius: 12px;
@@ -804,3 +805,6 @@ button.an-lv-m:active { background: var(--s2); }
 .an-fm .fm-score label { display: grid; grid-template-columns: 41px minmax(0,1fr) 42px; align-items: center; gap: 6px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .an-fm .fm-score label :last-child { text-align: right; }
 .an-fm .fm-score input[type=range] { min-width: 0; min-height: 44px; margin: 0; width: 100%; accent-color: var(--acc); }
+
+.fm-editor .fm-e-files { display: grid; gap: 8px; margin: 15px 0; }
+.fm-editor .fm-e-files button { text-align: left; overflow-wrap: anywhere; }
