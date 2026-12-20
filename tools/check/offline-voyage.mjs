@@ -8,6 +8,7 @@ const files=['os/Voyage.html',...['app.mjs','views.mjs','art.mjs','home.mjs','st
 const coastFiles=[...['app','grid','engine','jobs','portrait','paper','view','panels','strings','workshop','controls','souvenir'].map(n=>'os/city/'+n+'.mjs'),'os/city/city.css'];
 const streetFiles=[...['street','miniature','districts','commuter'].map(n=>'os/city/'+n+'.mjs'),'vendor/three/three.min.js'];
 const companyFiles=[...['company','company-map','relay','outing','plan'].map(n=>'os/city/'+n+'.mjs'),'os/shared/live.mjs','os/shared/link-room.mjs'];
+const panes=['os/city/glass.mjs','os/city/glass-grid.mjs'];
 let visited=false,used3d=false,team=false;
 const homePage=(f)=>f.locator('#tabs [data-act=tab][data-id=map]').click();
 async function enter(f){
@@ -26,7 +27,7 @@ async function cityFromAlbum(f){
   await homePage(f);return enter(f);
 }
 export function partialFiles(){
-  return ['os/voyage/views.mjs','os/city/engine.mjs',...(used3d?['os/city/districts.mjs']:[]),...(team?['os/city/outing.mjs']:[])];
+  return ['os/voyage/views.mjs','os/city/engine.mjs',...(used3d?['os/city/districts.mjs']:[]),...(team?['os/city/outing.mjs',...panes]:[])];
 }
 const common=['os/album-store.js','yw-voyage.js','os/Dream.html','os/rating.js','os/shared/markup.mjs','os/shared/uuid.mjs'];
 async function visit(page){
@@ -98,7 +99,7 @@ export async function verify(page,build,boot){
       result[path]=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
     }
     return result;
-  },{build,team,files:[...files,...common,...coastFiles,...(used3d?streetFiles:[]),...(team?companyFiles:[])]});
+  },{build,team,files:[...files,...common,...coastFiles,...(used3d?streetFiles:[]),...(team?[...companyFiles,...panes]:[])]});
   for(const [path,hash] of Object.entries(hashes)){
     const body=await readFile(new URL('../../'+path,import.meta.url));
     assert.equal(hash,createHash('sha256').update(body).digest('hex'),path);
@@ -139,5 +140,18 @@ export async function verify(page,build,boot){
   await restored.locator('[data-act=remember]').click();
   const d=page.frameLocator('.wos-win.top.ready[data-page="Dream"] iframe');
   await d.locator('[data-s=append-trip]').waitFor();
+  // The cross-app preview leaves a cached Dream inside this specific
+  // conversation. Decline the import and follow the real back stack so
+  // the subsequent offline role audit starts in My Dreams as usual.
+  const history=()=>page.evaluate(()=>YWVecMemApp.db.all('SELECT id,data FROM dl_lines ORDER BY id')
+    .map(({id,data})=>[id,JSON.parse(data).saga?.text||'']));
+  const before=await history();
+  assert(before.length>0);
+  await d.locator('[data-s="x"]').last().click();
+  await d.locator('#drTrip').waitFor({state:'detached'});
+  await d.locator('[data-t="back"]').first().click();
+  await d.locator('[data-t="back"]').first().click();
+  await d.locator('#drview [data-t="new"]').waitFor();
+  assert.deepEqual(await history(),before,'declined trip must not enter a dream');
   return {checked:Object.keys(hashes).length,visited,used3d,mode,team};
 }
