@@ -80,7 +80,8 @@ export function monitor(canvas,store,row,onError){
 function record(canvas,audio,signal) {
   const mimeType=encoding(!!audio);
   check(mimeType,'CUT_RECORDER');
-  const stream=canvas.captureStream(30);
+  const manual=typeof globalThis.CanvasCaptureMediaStreamTrack?.prototype.requestFrame==='function';
+  const stream=canvas.captureStream(manual?0:30);
   let movie,resolve,reject,failed,bytes=0;
   const parts=[];
   const result=new Promise((yes,no)=>{resolve=yes;reject=no;});
@@ -115,6 +116,7 @@ function record(canvas,audio,signal) {
   }
   return {
     close,
+    frame(){if(manual)stream.getVideoTracks()[0].requestFrame();},
     check(){if(failed)throw failed;check(movie.state==='recording','CUT_RECORDER');},
     async finish(){movie.stop();return bounded(result,signal,'CUT_RECORDER',9000);}
   };
@@ -178,14 +180,15 @@ export async function play(canvas,store,row,start,exporting,signal,emit){
     }
     current=await load(scene,scene.position,read,local.signal);
     live(signal);queue();
-    draw(c,doc,scene,current,start);
+    const cache={};
+    draw(c,doc,scene,current,start,cache);
     const now=()=>ctx?ctx.currentTime:performance.now()/1000;
     await animate(current,scene);
     live(signal);
     if(exporting)capture=record(canvas,out,signal);
     const zero=now();
     source?.start(0,start/ticks);
-    let last=start;
+    let last=start,painted=-1,slow=0;
     for(;;){
       live(signal);capture?.check();
       check(!ctx||ctx.state==='running','CUT_SOUND');
@@ -200,6 +203,14 @@ export async function play(canvas,store,row,start,exporting,signal,emit){
         queue();await animate(current,plan[index]);
         continue;
       }
+      // A 120 Hz display must not quadruple work for a 30 fps recorder.
+      if(exporting&&at-last>.8)slow=at+2*ticks;
+      const frame=Math.floor((at-start)*30/ticks);
+      if(frame===painted||(painted>=0&&slow>at&&frame===painted+1&&at>plan[index].start+.34&&at<plan[index].stop-.33)){
+        await nextFrame(signal);
+        continue;
+      }
+      painted=frame;
       const item=plan[index],video=item.clip.media?.kind==='video'&&current.el;
       if(video){
         const expected=(item.clip.from+at-item.start)/ticks;
@@ -207,8 +218,9 @@ export async function play(canvas,store,row,start,exporting,signal,emit){
           await seek(video,expected,signal);
         // Never draw a decoded frame from beyond the requested cut.
         if(!video.seeking&&video.readyState>=2&&video.currentTime>=item.clip.from/ticks-.005&&
-            video.currentTime<item.clip.to/ticks)draw(c,doc,item,current,at);
-      }else draw(c,doc,item,current,at);
+            video.currentTime<item.clip.to/ticks)draw(c,doc,item,current,at,cache);
+      }else draw(c,doc,item,current,at,cache);
+      capture?.frame();
       if(Math.floor(at)!==Math.floor(last)||last===start)emit('run',Math.floor(at),end);
       last=at;
       await nextFrame(signal);
@@ -216,6 +228,10 @@ export async function play(canvas,store,row,start,exporting,signal,emit){
     current?.el?.pause?.();
     const file=capture?await capture.finish():null;
     if(file){
+      if(file.type==='video/webm'){
+        const {verify}=await import('./reel-verify.mjs');
+        await verify(file,(end-start)*1000/ticks,!!pcm,signal);
+      }
       await store.confirm(row,signal);
       live(signal);
     }
@@ -232,39 +248,46 @@ export async function play(canvas,store,row,start,exporting,signal,emit){
 
 // Deterministic alternative to live recording. Decode only the selected
 // frame. There is never a stream, microphone or real-time clock involved.
-export async function render(store,row,signal,emit){
+export async function render(store,row,signal,emit,compact=false){
   const {movie,maxOutput}=await import('./reel-movie.mjs');
   live(signal);await store.confirm(row,signal);
   const {doc}=row,read=reader(store,row,signal);
   const pcm=await mix(doc,read,signal,(n,count)=>emit('mix',n,count));
-  const frames=[],end=duration(doc);
+  const frames=[],end=duration(doc),cache={};
   check(end>0,'CUT_TRIM');
   const canvas=document.createElement('canvas');
   [canvas.width,canvas.height]=doc.canvas==='tall'?[540,960]:doc.canvas==='square'?[720,720]:[960,540];
+  if(compact)prepare(canvas,doc);
   const c=canvas.getContext('2d',{alpha:false});
   check(c,'CUT_MEDIA');
   let bytes=pcm?pcm.length*2:0;
-  for(const item of scenes(doc)){
-    const frame=await load(item,item.clip.from,read,signal);
-    try{
-      for(let at=item.start;at<item.stop;at++){
-        live(signal);
-        if(item.clip.media?.kind==='video'){
-          const time=(item.clip.from+at-item.start)/ticks;
-          await seek(frame.el,time,signal);
-          check(frame.el.currentTime>=item.clip.from/ticks-.005&&frame.el.currentTime<item.clip.to/ticks,'CUT_MEDIA');
+  const writer=compact?await (await import('./reel-compact.mjs')).encoder(doc,pcm,signal):null;
+  try{
+    for(const item of scenes(doc)){
+      const frame=await load(item,item.clip.from,read,signal);
+      try{
+        for(let at=item.start;at<item.stop;at++){
+          live(signal);
+          if(item.clip.media?.kind==='video'){
+            const time=(item.clip.from+at-item.start)/ticks;
+            await seek(frame.el,time,signal);
+            check(frame.el.currentTime>=item.clip.from/ticks-.005&&frame.el.currentTime<item.clip.to/ticks,'CUT_MEDIA');
+          }
+          draw(c,doc,item,frame,at,cache);
+          if(writer)await writer.write(canvas);
+          else{
+            const jpeg=await bounded(new Promise(yes=>canvas.toBlob(yes,'image/jpeg',.84)),signal,'CUT_OUTPUT');
+            check(jpeg&&jpeg.type==='image/jpeg'&&jpeg.size>100,'CUT_OUTPUT');
+            live(signal);
+            frames.push(jpeg);bytes+=jpeg.size;
+            check(bytes<=maxOutput,'CUT_OUTPUT');
+          }
+          emit('frame',at+1,end);
         }
-        draw(c,doc,item,frame,at);
-        const jpeg=await bounded(new Promise(yes=>canvas.toBlob(yes,'image/jpeg',.84)),signal,'CUT_OUTPUT');
-        check(jpeg&&jpeg.type==='image/jpeg'&&jpeg.size>100,'CUT_OUTPUT');
-        live(signal);
-        frames.push(jpeg);bytes+=jpeg.size;
-        check(bytes<=maxOutput,'CUT_OUTPUT');
-        emit('frame',at+1,end);
-      }
-    }finally{frame?.close();}
-  }
-  await store.confirm(row,signal);
-  live(signal);
-  return movie(canvas.width,canvas.height,frames,pcm);
+      }finally{frame?.close();}
+    }
+    await store.confirm(row,signal);
+    live(signal);
+    return writer?await writer.finish():movie(canvas.width,canvas.height,frames,pcm);
+  }finally{writer?.close();}
 }

@@ -12,7 +12,7 @@ export function layout(width,height,w,h,fill){
   const scale=fill?Math.max(width/w,height/h):Math.min(width/w,height/h);
   return [(width-w*scale)/2,(height-h*scale)/2,w*scale,h*scale];
 }
-function card(c,colors,w,h,at){
+function sky(c,colors,w,h){
   const ink=c.createLinearGradient(0,0,w*.6,h);
   ink.addColorStop(0,colors[0]);ink.addColorStop(1,colors[1]);
   c.fillStyle=ink;c.fillRect(0,0,w,h);
@@ -23,14 +23,29 @@ function card(c,colors,w,h,at){
   c.strokeStyle=colors[2]+'60';c.lineWidth=1.4;
   for(let i=0;i<6;i++){
     c.beginPath();c.arc(x,y,r*(.75+i*.24),0,Math.PI*2);c.stroke();
-    const angle=at*.003+i*2.38;
-    c.fillStyle=colors[2];
-    c.beginPath();
-    c.arc(x+r*(.75+i*.24)*Math.cos(angle),y+r*(.75+i*.24)*Math.sin(angle),3+i*.5,0,Math.PI*2);c.fill();
   }
   for(let i=0;i<5;i++){
     c.beginPath();c.moveTo(0,h*(.83+.025*i));
     c.bezierCurveTo(w*.3,h*.65,w*.64,h*(1.3-.052*i),w,h*(.76+.043*i));c.stroke();
+  }
+}
+function card(c,colors,w,h,at,cache){
+  // Only the dots move. Rasterize the two gradients and eleven strokes
+  // once per playback, even when the editor goes through several cards.
+  if(cache&&!cache.sky){
+    const plate=document.createElement('canvas');
+    plate.width=w;plate.height=h;
+    const ctx=plate.getContext('2d',{alpha:false});
+    if(ctx){sky(ctx,colors,w,h);cache.sky=plate;}
+  }
+  if(cache?.sky)c.drawImage(cache.sky,0,0);
+  else sky(c,colors,w,h);
+  const r=Math.max(w,h)*.27,x=w*.82,y=h*.13;
+  c.fillStyle=colors[2];
+  for(let i=0;i<6;i++){
+    const angle=at*.003+i*2.38;
+    c.beginPath();
+    c.arc(x+r*(.75+i*.24)*Math.cos(angle),y+r*(.75+i*.24)*Math.sin(angle),3+i*.5,0,Math.PI*2);c.fill();
   }
 }
 function label(c,text,w,h,center) {
@@ -60,15 +75,15 @@ function label(c,text,w,h,center) {
   c.fillStyle='#fff';c.shadowBlur=8;c.shadowColor='#101522f0';c.shadowOffsetY=2;
   lines.forEach((line,i)=>c.fillText(line,w/2,y+gap*(i+.5),mw));
 }
-export function draw(c,doc,scene,frame,at){
+export function draw(c,doc,scene,frame,at,cache){
   const {width,height}=c.canvas,clip=scene.clip;
   c.save();
   try{
-    c.fillStyle='#0d121d';c.fillRect(0,0,width,height);
     if(frame){
+      c.fillStyle='#0d121d';c.fillRect(0,0,width,height);
       c.imageSmoothingEnabled=true;
       c.drawImage(frame.el,...layout(width,height,frame.width,frame.height,clip.fit==='cover'));
-    }else card(c,palettes[doc.palette],width,height,at);
+    }else card(c,palettes[doc.palette],width,height,at,cache);
     if(clip.caption)label(c,clip.caption,width,height,!frame);
     const a=opacity(clip,at-scene.start);
     if(a<1){
