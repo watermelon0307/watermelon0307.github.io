@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 const origin='https://knowledge.inference.invalid',modelName='local-knowledge';
-export async function withInference(run){
+export async function withInference(run,{maxTokens=120}={}){
+  assert.ok(Number.isInteger(maxTokens) && maxTokens>0 && maxTokens<=700);
   const modelPath=process.env.KNOWLEDGE_MODEL_FILE;
   assert.ok(modelPath,'Provide a local instruct GGUF via KNOWLEDGE_MODEL_FILE');
   const mod=pathToFileURL(createRequire(import.meta.url).resolve('node-llama-cpp'));
@@ -28,7 +29,7 @@ export async function withInference(run){
     let text;
     try{
       const chat=new LlamaChatSession({contextSequence:ctx.getSequence(),systemPrompt:system});
-      text=await chat.prompt(user,{temperature:0,maxTokens:120});
+      text=await chat.prompt(user,{temperature:0,maxTokens});
     }finally{await ctx.dispose();}
     answers.push(text);
     if(release)await release();

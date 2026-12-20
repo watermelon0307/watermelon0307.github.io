@@ -1448,15 +1448,19 @@
     }
     const world=c.worldActors && c.worldSince>0 && permit(actor,'world') ? c.worldSince : null;
     const club=(!phone || (c.participate && c.participateSince>0)) && permit(actor,'event') ? (phone?c.participateSince:0) : null;
-    function pairs(ids) {
+    function pairs(ids,evidence=false) {
       if(ids && !ids.length || phone && world==null && club==null)return new Map();
       // 聚合後每位只取一列，舊版關係的計數包含事後撤下的活動，但這些活動不能成為可見依據。
       const marks=ids ? ' AND v.peer IN ('+ids.map(()=>'?').join(',')+')' : '';
+      // Only internal phone authorizations need the exact shared occurrence. The
+      // public directory continues to project just a display name and a reason.
+      // Both directions build the same key, even when arrival times differ.
+      const when=evidence?"printf('%016d',MAX(v.arrived_at,z.arrived_at))||json_array(v.event,v.ver,MIN(v.arrived_at,z.arrived_at))":"v.arrived_at";
       const rows=qa(db,"SELECT v.peer,COUNT(*) AS n,"+
         "MAX(CASE WHEN p.id IS NOT NULL AND z.account IS NOT NULL AND MAX(z.until_at,v.until_at)<=? AND e.src='city' "+
-        "AND MIN(v.arrived_at,z.arrived_at)>=? THEN v.arrived_at END) AS city,"+
+        "AND MIN(v.arrived_at,z.arrived_at)>=? THEN "+when+" END) AS city,"+
         "MAX(CASE WHEN p.id IS NOT NULL AND z.account IS NOT NULL AND MAX(z.until_at,v.until_at)<=? AND e.src='user' "+
-        "AND MIN(v.arrived_at,z.arrived_at)>=MAX(?,m.created_at,u.created_at,f.created_at) THEN v.arrived_at END) AS club "+
+        "AND MIN(v.arrived_at,z.arrived_at)>=MAX(?,m.created_at,u.created_at,f.created_at) THEN "+when+" END) AS club "+
         "FROM an_visits v LEFT JOIN an_events e ON e.id=v.event AND e.ver=v.ver AND e.spread<>2 "+
         "LEFT JOIN an_posts p ON p.id=e.ref AND p.event=e.id AND p.vis='public' AND p.deleted=0 "+PEER_JOIN+
         "WHERE v.account=? AND v.peer IS NOT NULL "+marks+" GROUP BY v.peer "+
@@ -1466,6 +1470,10 @@
     }
     function visible(r,a) {
       return (r?.city && permit(a,'world')) || (r?.club && permit(a,'event'));
+    }
+    function proof(r,a) {
+      const choices=[r?.city && permit(a,'world') && r.city,r?.club && permit(a,'event') && r.club];
+      return choices.filter(v=>typeof v==='string' && /^\d{16}\[/.test(v)).sort().pop() || '';
     }
     function ties(rows,acc) {
       const evidence=pairs(rows.filter(mayBeMeeting).map(t=>t.b));
@@ -1504,11 +1512,11 @@
           note:'「'+clip(e.title,40)+'」'+(decision?' · '+clip(r.note,30):'')};
       };
     }
-    return {pairs,visible,ties,journal};
+    return {pairs,visible,ties,journal,proof};
   }
   // 手機端只取曾確實相遇的角色鍵，再由手機檢查雙方的通訊設定。
   // 不用 migrate 或 sync，尚未啟用 ANGEL.NET 的舊存檔只會得到空清單。
-  function phonePeers(D,id) {
+  function phonePeers(D,id,evidence=false) {
     const db=D.db;
     if(typeof D.current!=='function' || !current(D) || typeof D.allowed!=='function')return [];
     const tables=db.get("SELECT COUNT(*) n FROM sqlite_master WHERE type='table' AND name IN "+
@@ -1517,11 +1525,12 @@
     const actor=db.get("SELECT id,ai,mine,active FROM an_accounts WHERE id=? AND active=1 AND ai=1 AND mine=1 "+
       "AND NOT EXISTS(SELECT 1 FROM an_blocks WHERE target=?)",id,id);
     if(!actor)return [];
-    const context=encounterView(D,actor,Object.create(null),true),rows=context.pairs();
+    const context=encounterView(D,actor,Object.create(null),true),rows=context.pairs(null,evidence);
     if(!rows.size)return [];
     const peers=qa(db,"SELECT id,ai,mine,active FROM an_accounts a WHERE id IN ("+Array(rows.size).fill('?').join(',')+
       ") AND active=1 AND ai=1 AND mine=1 AND NOT EXISTS(SELECT 1 FROM an_blocks b WHERE b.target=a.id)",[...rows.keys()]);
     const permitted=new Map(peers.map(a=>[a.id,a]));
+    if(evidence)return [...rows].map(([id,r])=>({id,proof:context.proof(r,permitted.get(id))})).filter(r=>r.proof);
     return [...rows.keys()].filter(k=>context.visible(rows.get(k),permitted.get(k)));
   }
   function account(D, id) {

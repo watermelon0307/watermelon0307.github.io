@@ -595,7 +595,73 @@
     return null;
   }
 
+  // 同一角色可有很多朋友，但一天只排入一段角色之間的對話。
+  // 同時打開三支手機也要鎖住兩位參與者。只共用完成通知，讀者各自重新查權限。
+  const pairsInFlight=new WeakMap();
+  function withPair(db,a,b,job) {
+    let set=pairsInFlight.get(db);
+    if(!set)pairsInFlight.set(db,set=new Map());
+    const busy=set.get(a)||set.get(b);
+    if(busy)return busy.then(()=>false,()=>false);
+    const work=Promise.resolve().then(job);
+    set.set(a,work);set.set(b,work);
+    const done=()=>{ for(const key of [a,b])if(set.get(key)===work)set.delete(key); };
+    work.then(done,done);
+    return work;
+  }
+  function peerKey(a,b) {
+    if(!a || !b || a.id===b.id || ![a,b].every(x=>typeof x.id==='string' && x.id.length>0 &&
+        x.id.length<=120 && Number.isSafeInteger(x.createdAt) && x.createdAt>0))return '';
+    return JSON.stringify((a.id<b.id?[a,b]:[b,a]).map(x=>[x.id,x.createdAt]));
+  }
+  function peerGrant(setting,source,proof='') {
+    // There is no implicit grant for a meeting. Changing or withdrawing the
+    // shared occurrence ends that grant. A per-pair refusal covers all sources.
+    if(!['relation','friend','meeting'].includes(source))return '';
+    if(source==='meeting' && !proof)return '';
+    if(setting===null)return source==='meeting'?'':'direct';
+    if(setting?.v!==1 || setting.on!==true || typeof setting.version!=='string' || !/^pl_[a-z0-9_-]{5,80}$/i.test(setting.version))return '';
+    if(source==='meeting' ? setting.proof!==proof : setting.proof!=='')return '';
+    return setting.version;
+  }
+  function peerLines(value,a,b,rule) {
+    let lines=Array.isArray(value)?value:value?.lines;
+    if(!lines && value && typeof value==='object'){
+      const slots=Array.from({length:rule.roundsMin*2},(_,i)=>(i%2?'B':'A')+(1+(i>>1)));
+      if(Object.keys(value).length!==slots.length || !slots.every(k=>Object.hasOwn(value,k)))return null;
+      lines=slots.map(k=>({speaker:k[0],text:value[k]}));
+    }
+    if(!Array.isArray(lines) || lines.length<rule.roundsMin*2 || lines.length>rule.roundsMax*2 || lines.length%2)return null;
+    const out=[];
+    for(const line of lines) {
+      if(!line || typeof line.speaker!=='string' || typeof line.text!=='string')return null;
+      const label=line.speaker.trim(), text=line.text.replace(/\s+/g,' ').trim();
+      // Speaker keys never come from a model-generated ID. Accept names from
+      // the old format only if they cannot be confused with the two keys.
+      const named=a.name!==b.name && !['A','B'].includes(a.name) && !['A','B'].includes(b.name);
+      const speaker=label==='A'||named && label===a.name?a.id:label==='B'||named && label===b.name?b.id:null;
+      if(!speaker || out.at(-1)?.speaker===speaker || !text || Array.from(text).length>rule.maxLineChars ||
+          /^(?:\.{2,}|…+|[AB]\s*[：:]|【[AB]】|<\|)/.test(text))return null;
+      out.push({speaker,text,src:'ai'});
+    }
+    return out;
+  }
+  function peerTranscript(row,link) {
+    if(!link?.grant || !row || row.a===row.b || ![row.a,row.b].every(k=>k===link.a || k===link.b))return null;
+    let lines;
+    try {lines=JSON.parse(row.lines);} catch {return null;}
+    if(!Array.isArray(lines) || !lines.length || lines.length>80 || aiChatSrc(lines)!=='ai')return null;
+    const mark=lines[0]?.link;
+    if(mark!==undefined ? mark?.v!==1 || mark.key!==link.key || mark.grant!==link.grant :
+        (link.grant!=='direct' || link.source==='meeting' || row.created_at<link.born))return null;
+    if(!lines.every(l=>l && [row.a,row.b].includes(l.speaker) && typeof l.text==='string' &&
+        l.text.trim() && l.text.length<=1000))return null;
+    return lines.map(l=>({self:l.speaker===link.a,text:l.text}));
+  }
+  const peers=Object.freeze({key:peerKey,grant:peerGrant,parse:peerLines,transcript:peerTranscript,run:withPair});
+
   var API = {
+    peers:peers,
     MAX_RETRY: MAX_RETRY,
     TPL: { songs: TPL_SONGS, captions: TPL_CAPTIONS, npc: TPL_NPC, aichat: TPL_AICHAT, purposes: TPL_PURPOSES },
     isTplSong: isTplSong, isTplCaption: isTplCaption, daySrc: daySrc, extraSrc: extraSrc, scheduleSrc: scheduleSrc, aiChatSrc: aiChatSrc, diarySrc: diarySrc,
