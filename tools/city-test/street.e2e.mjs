@@ -34,6 +34,13 @@ try{
       const p=camera.project(x+3,z+2,0),to=camera.tap(p.x,p.y);
       return {batches,instances,match:to?.x===x+3&&to?.z===z+2};
     };
+    window.crowd=(size,angle)=>{
+      city.peers=Array.from({length:size},(_,i)=>{
+        const face=initial().face;face[0]=i%6;face[2]=i;face[8]=i%4;face[9]=i;face[10]=i%4;
+        return {face,x:99+(i%4-1.5)*1.86,z:33+(i<4?-1.4:2.6),gesture:i%2?2:undefined};
+      });
+      return window.renderDistrict(0,400,angle,1.5,2);
+    };
     window.flat=()=>{
       camera.dispose();
       const map=document.createElement('canvas');
@@ -52,6 +59,14 @@ try{
     assert.equal(r.match,true);assert.ok(r.batches>0&&r.batches<80);assert.ok(r.instances<9000);
     if(dir)await page.screenshot({path:dir+'/'+name+'.png'});
   }
+  const count=async(size,angle=-.47)=>page.evaluate(args=>crowd(...args),[size,angle]);
+  const solo=await count(0),group=await count(7),spin=await count(7,-.81);
+  console.log('solo, eight, orbit',JSON.stringify([solo,group,spin]));
+  if(dir)await page.screenshot({path:dir+'/team.png'});
+  assert(group.instances>solo.instances+280&&group.match&&spin.match);
+  assert.ok(group.batches<=solo.batches+6&&spin.batches<=solo.batches+6,'peer silhouettes must share draw calls');
+  assert.equal(group.instances,spin.instances);
+  assert.deepEqual(await count(0),solo,'all peer instances disappear on revocation');
   assert.deepEqual(await page.evaluate(()=>window.flat()),{x:103,z:28});
   if(dir)await page.screenshot({path:dir+'/chart.png'});
   assert.deepEqual(errors,[]);
