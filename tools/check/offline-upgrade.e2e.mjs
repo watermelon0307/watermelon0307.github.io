@@ -334,7 +334,7 @@ async function checkChat(expected) {
     }
     if(voyage&&expected===build){
       report.voyage=await voyage.verify(page,build,()=>boot(build));
-      pass('旅途手帳更新後保留舊章，斷線編輯短記，冷啟動後可進入夢境核對');
+      pass('旅途手帳更新後保留舊章，斷線編輯短記、搭車，冷啟動後核對所在車站及夢境');
     }
     if (play && expected===build) {
       report.play=await play.verify(page,build,()=>boot(build));
@@ -778,8 +778,8 @@ try {
     await page.goto(base+'/check.html');
     pass('群島地圖更新中斷時，仍可離線開啟上一版單人地圖');
   }
-  if(voyage){
-    drop='os/voyage/views.mjs';
+  if(voyage)for(const path of voyage.partialFiles()){
+    drop=path;
     const state=await update();
     assert.equal(state,'redundant','旅途手帳內容不齊前保留前一版');
     assert.deepEqual(await shell(old),report.original);
@@ -789,7 +789,7 @@ try {
     try {await boot(old);await voyage.rollback(page);}
     finally {offline=false;await context.setOffline(false);}
     await page.goto(base+'/check.html');
-    pass('更新中斷時，仍可離線開啟上一版手帳的印章');
+    pass(path+' 中斷時，仍可離線開啟上一版手帳的印章及既有旅程');
   }
   if(play){
     drop='os/play/game.mjs';
