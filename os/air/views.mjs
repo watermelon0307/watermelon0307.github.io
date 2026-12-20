@@ -56,6 +56,9 @@ export const message=e=>({
   name_conflict:t('已有同名檔案，請換個名稱。'),out_of_space:t('虛擬檔案空間不足。'),
   AUDIO:t('無法播放，請確認瀏覽器是否允許聲音。'),REQUIRED:t('請檢查必填欄位。'),
   LOCAL:t('請從餘溫主畫面開啟此應用。'),POSITION:t('節目有更新，請重新開啟回看。'),
+  PLAYLIST_SIZE:t('請選擇至少一首，總數不能超過剩餘位置。'),
+  PLAYLIST_NAME:t('請改用其他名稱，最多 48 字，不含斜線。'),
+  PLAYLIST_FILE:t('無法另存。請檢查儲存空間與檔名，或改名另存。'),
   SCRIPT_FILES:t('讀不到虛擬檔案，請重新開啟。'),
   SCRIPT_FORMAT:t('請先用自編節目核對格式，填好標題與所有段落。'),
   CHANGED:t('來源已變動，請重新選取。'),AI:t('生成失敗，未發送。請確認模型設定與額度。'),
@@ -291,6 +294,7 @@ export function setlist(s,deck){
       ${s.host&&queue.length>0&&button('advanceSong',cue?t('跳到下一首'):t('開始連播'),'primary')}
       ${s.host&&cue&&button('stop',t('停止播歌'),'flat')}
       ${!s.muted&&button('tracks',s.host?t('選曲'):t('點歌'))}
+      ${!!(cue||queue.length)&&button('keepPlaylist',t('另存私人歌單'))}
     </div>
     ${!queue.length&&h`<p class="quiet">${t('待播清單是空的')}</p>`}
     ${!!queue.length&&sampleHint()}
@@ -393,7 +397,7 @@ export function replay(r){
 }
 
 // File names and unselected parts stay entirely in this host's dialog.
-export const scripts=page=>h`<p>${t('選擇虛擬檔案裡的 .fm.json。核對後一次只播一段。')}</p>
+export const scripts=(page,batch=false)=>h`<p>${batch?t('選擇 .fm.json，可播一段字幕與配樂，或只排入多首配樂。'):t('選擇虛擬檔案裡的 .fm.json。核對後一次只播一段。')}</p>
   <div class="sheetRows">${page.items.map((f,i)=>h`
     <button type="button" class="slot" data-act="scriptRead" data-id="${i}">
       <span class="grow"><strong dir="auto">${f.title}</strong><small>v${f.rev}</small></span>${icon('next')}
@@ -401,8 +405,9 @@ export const scripts=page=>h`<p>${t('選擇虛擬檔案裡的 .fm.json。核對�
   ${!page.items.length&&h`<p>${t('這一頁沒有節目稿。在 ANGEL.NET 的自編節目裡另存到虛擬檔案，再回來選取。')}</p>`}
   <div class="row">${page.cursor>0&&button('scripts',t('回到最新'))}
     ${page.next!==null&&button('scriptMore',t('更早的節目'))}</div>`;
-export const scriptParts=(file,done)=>h`
+export const scriptParts=(file,done,canQueue=false)=>h`
   <strong dir="auto">${file.title}</strong>
+  ${canQueue&&file.chapters.some(c=>c.score)&&button('pickPlaylist',t('從這份節目選配樂'))}
   <small>${t('選擇要核對的段落。標記只代表這次已收到播出確認。')}</small>
   <div class="sheetRows">${file.chapters.map(c=>h`
     <button type="button" class="slot" data-act="scriptPart" data-id="${c.i}">
@@ -425,3 +430,32 @@ export const scriptPreview=(show,part,repeat)=>h`
   </div>
   <small>${t('只發布這一段，群組可收聽與回看。請確認沒有私人內容。')}</small>
   <div class="row">${button('scriptBack',t('返回'))}${button('scriptSend',t('確認播出這段'),'primary')}</div>`;
+
+const playlistRows=(tracks,offset=0)=>h`<ol class="results">${tracks.map((k,i)=>h`<li class="member score">
+  <strong>${i+offset+1}　${song(k)}</strong>${sample(k)}</li>`)}</ol>`;
+export const playlistCount=(n,space)=>t('已選')+' '+n+' / '+space;
+export const pickPlaylist=(file,space,selected=[])=>h`<form data-form="playlist">
+  <strong dir="auto">${file.title}</strong>
+  <small>${t('只列出有配樂的段落。按原順序加入待播，可保留重複曲目。')}</small>
+  ${sampleHint()}
+  <fieldset class="choices"><legend>${t('批次排歌')}</legend>
+    ${file.chapters.filter(c=>c.score).map(c=>h`<div class="withSample">
+      <label><input type="checkbox" name="part.${c.i}" ${selected.includes(c.i)&&'checked'}/>${c.i+1}　${song(c.score)}</label>
+      ${sample(c.score)}</div>`)}
+  </fieldset>
+  <output class="pickCount" aria-live="polite">${playlistCount(selected.length,space)}</output>
+  <div class="row">${button('scriptBack',t('返回'))}${submit(t('核對曲單'))}</div>
+</form>`;
+export const checkPlaylist=(show,tracks,offset)=>h`<div class="panel mix">
+  <small>${t('群組與節目')}</small>
+  <strong dir="auto">${show.name}</strong><span dir="auto">${show.title}</span></div>
+  <p>${t('按下確認後，群友會看到以下曲目。檔名、標題和字幕不會傳到群組。')}</p>
+  ${playlistRows(tracks,offset)}
+  <small>${t('只加到隊尾，不會插播或開始播放。')}</small>
+  <div class="row">${button('pickPlaylist',t('返回'))}${button('queuePlaylist',t('確認加入待播'),'primary')}</div>`;
+export const keepPlaylist=tracks=>h`<form data-form="keepPlaylist">
+  <small>${t('只存這幾首配樂和你取的名字，不會附上節目或群友資料。')}</small>
+  ${playlistRows(tracks)}
+  <label>${t('歌單名稱')}<input type="text" name="title" maxlength="48" required autocomplete="off"/></label>
+  <small>${t('存入虛擬檔案後，可在自編節目匯入 .fm.json。')}</small>
+  ${submit(t('存入虛擬檔案'))}</form>`;

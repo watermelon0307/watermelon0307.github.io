@@ -1,5 +1,21 @@
 // Traditional Chinese is the canonical key. Translations are loaded with air only.
 const rows=`
+選擇 .fm.json，可播一段字幕與配樂，或只排入多首配樂。|选择 .fm.json，可播一段字幕与配乐，或只排入多首配乐。|.fm.jsonから字幕付きの1パートを放送するか、音楽だけをまとめて追加します。|.fm.json에서 자막과 음악 한 부분을 방송하거나 여러 곡만 대기 목록에 넣으세요.|Choose a .fm.json to air one part with its caption and music, or queue just the music from several parts.
+批次排歌|批次排歌|まとめて選曲|한 번에 선곡|Queue from a file
+從這份節目選配樂|从这份节目选配乐|この番組から曲を選ぶ|이 프로그램에서 곡 선택|Choose music from this show
+只列出有配樂的段落。按原順序加入待播，可保留重複曲目。|只列出有配乐的段落。按原顺序加入待播，可保留重复曲目。|音楽のあるパートだけを表示。重複を含め、元の順序で追加します。|음악이 있는 부분만 보여요. 같은 곡도 원래 순서대로 넣을 수 있어요.|Only parts with music appear. Tracks are added in their original order, including repeats.
+請選擇至少一首，總數不能超過剩餘位置。|请选择至少一首，总数不能超过剩余位置。|空き枠の範囲で1曲以上選んでください。|남은 자리 안에서 한 곡 이상 선택하세요.|Choose at least one track, up to the number of available slots.
+核對曲單|核对曲单|曲順を確認|곡 목록 확인|Review tracks
+按下確認後，群友會看到以下曲目。檔名、標題和字幕不會傳到群組。|按下确认后，群友会看到以下曲目。文件名、标题和字幕不会传到群组。|確定すると次の曲がグループに表示されます。ファイル名、タイトルや字幕は送りません。|확인하면 그룹에 아래 곡이 보여요. 파일 이름, 제목과 자막은 보내지 않아요.|After confirmation, the group will see these tracks. The file name, show title and captions stay private.
+只加到隊尾，不會插播或開始播放。|只加到队尾，不会插播或开始播放。|末尾に追加するだけです。割り込みや自動再生はしません。|맨 뒤에만 추가해요. 재생을 시작하거나 끊지 않아요.|Adds to the end without starting or interrupting playback.
+確認加入待播|确认加入待播|キューへの追加を確定|대기 목록에 추가 확인|Confirm and queue
+已加入待播清單。|已加入待播清单。|キューに追加しました。|대기 목록에 추가했어요.|Added to the queue.
+另存私人歌單|另存私人歌单|自分のプレイリストに保存|개인 재생 목록으로 저장|Save a private playlist
+歌單名稱|歌单名称|プレイリスト名|재생 목록 이름|Playlist name
+請改用其他名稱，最多 48 字，不含斜線。|请改用其他名称，最多 48 字，不含斜线。|スラッシュを含まない48文字以内の別の名前を入力してください。|슬래시 없이 48자 이내로 다른 이름을 입력하세요.|Choose a different name of up to 48 characters, without slashes.
+只存這幾首配樂和你取的名字，不會附上節目或群友資料。|只存这几首配乐和你取的名字，不会附上节目或群友资料。|この曲と入力した名前だけを保存します。番組やメンバーの情報は含めません。|곡과 직접 정한 이름만 저장해요. 방송이나 그룹 멤버 정보는 포함하지 않아요.|Only these tracks and the name you enter are saved. No show or group member data.
+存入虛擬檔案後，可在自編節目匯入 .fm.json。|存入虚拟文件后，可在自编节目导入 .fm.json。|仮想ファイルに保存し、自作番組に .fm.json を読み込めます。|가상 파일에 저장한 뒤 직접 만든 방송에서 .fm.json을 불러올 수 있어요.|Save in Virtual Files and import the .fm.json in the show editor.
+無法另存。請檢查儲存空間與檔名，或改名另存。|无法另存。请检查存储空间和文件名，或改名另存。|保存できません。空き容量と名前を確認するか、別の名前を試してください。|저장할 수 없어요. 공간과 파일 이름을 확인하거나 이름을 바꿔 보세요.|Could not save. Check space and the file name, or try a different name.
 請核對曲名，建議在稿中提到一次。|请核对曲名，建议在稿中提到一次。|曲名を確認してください。紹介には一度だけ入れるのがおすすめです。|곡명을 확인하세요. 소개에는 한 번만 넣는 것이 좋아요.|Check the track title. Try mentioning it once.
 串場稍長，建議精簡為一兩句。|串场稍长，建议精简为一两句。|少し長いので一、二文にまとめてみてください。|소개가 조금 길어요. 한두 문장으로 줄여 보세요.|This intro is long. Try one or two sentences.
 署名會自動加上，可以刪除稿首的角色名。|署名会自动加上，可以删除稿首的角色名。|名前は自動で表示されます。冒頭の役名は削除できます。|이름은 자동으로 표시돼요. 문장 앞의 캐릭터 이름은 지워도 돼요.|The character is credited automatically. You can remove their name at the start.

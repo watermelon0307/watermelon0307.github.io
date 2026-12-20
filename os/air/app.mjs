@@ -55,7 +55,7 @@ function paintSamples(){
 function sample(button,d){
   const track=trackFor(button);
   const valid=()=>d&&active(d)&&s.show?.phase==='live'&&sheet.open&&
-    (['pollNew','pollView','tracks','queue'].includes(d.type)||d.cue?.track===track)&&!document.hidden;
+    (['pollNew','pollView','tracks','queue','pickPlaylist','checkPlaylist','keepPlaylist'].includes(d.type)||d.cue?.track===track)&&!document.hidden;
   if(!valid()||!v.song(track))return;
   if(!music.level)return status(t('配樂音量為零。請先回到現場調高配樂音量。'),true);
   status();
@@ -434,13 +434,13 @@ async function openScripts(show,cursor){
     if(!active(d))return;
     require(m.presenting(s.show,show),'LINK_AIR_HOST');
     const page=await m.choices(W,cursor);
-    if(active(d)&&m.presenting(s.show,show))dialog('scripts',t('自編節目'),v.scripts(page),{m,page,writer:true});
+    if(active(d)&&m.presenting(s.show,show))dialog('scripts',t('自編節目'),v.scripts(page,s.show.mix.playlist===1),{m,page,writer:true});
   }catch(e){if(active(d))close();throw e;}
 }
 async function handleScript(key,id,d){
   require(d&&active(d)&&d.m?.presenting(s.show,d.show),'LINK_AIR_HOST');
   const {m,row,file}=d;
-  const list=(r,f)=>dialog('scriptList',t('自編節目'),v.scriptParts(f,marks(r)),{m,row:r,file:f,writer:true});
+  const list=(r,f)=>dialog('scriptList',t('自編節目'),v.scriptParts(f,marks(r),s.show.mix.playlist===1),{m,row:r,file:f,writer:true});
   if(key==='scriptRead'&&d.type==='scripts'){
     const selected=d.page.items[Number(id)];
     require(selected);
@@ -448,7 +448,20 @@ async function handleScript(key,id,d){
     if(active(d))list(selected,doc);
     return;
   }
-  if(key==='scriptBack'&&d.type==='scriptPreview')return list(row,file);
+  if(key==='scriptBack'&&['scriptPreview','pickPlaylist'].includes(d.type))return list(row,file);
+  if(key==='pickPlaylist'&&['scriptList','checkPlaylist'].includes(d.type)){
+    require(s.show.mix.playlist===1,'CHANGED');
+    const space=8-deck().queue.length;
+    require(space>0,'LINK_AIR_FULL');
+    return dialog('pickPlaylist',t('批次排歌'),v.pickPlaylist(file,space,d.indices),{m,row,file,space,writer:true});
+  }
+  if(key==='queuePlaylist'&&d.type==='checkPlaylist'){
+    try{
+      const ack=await m.submitPlaylist(W,s,d,()=>active(d),proof=>{scriptRetry=proof;});
+      if(ack&&local()&&s.show?.id===d.show.id)status(t('已加入待播清單。'));
+    }finally{if(!s.pending)scriptRetry=null;}
+    return;
+  }
   if(key==='scriptPart'&&d.type==='scriptList'){
     const index=Number(id);
     const part=m.partForAir(file.chapters[index]);
@@ -508,12 +521,15 @@ async function action(key,id,d){
   if(key==='angel')return W.go('Angel.html');
   if(key==='refresh')return s.refresh();
   if(key==='retry'){
-    if(s.pending?.name==='script'){
+    if(['script','playlist'].includes(s.pending?.name)){
       const prior=s.pending,m=await import('./script.mjs');
       const {p_show,p_me,p_text,p_track,p_scope}=prior.args;
       require(scriptRetry&&m.presenting(s.show)&&p_show===s.show.id&&p_me===s.show.me&&
         p_scope===s.show.scope,'CHANGED');
-      await m.validatePart(W,scriptRetry,p_text,p_track);
+      if(prior.name==='playlist'){
+        require(s.show.mix.playlist===1,'CHANGED');
+        await m.validatePlaylist(W,scriptRetry,prior.args.p_body.tracks);
+      }else await m.validatePart(W,scriptRetry,p_text,p_track);
       s.check();
       require(prior===s.pending&&m.presenting(s.show)&&p_scope===s.show.scope,'CHANGED');
     }
@@ -589,6 +605,14 @@ async function action(key,id,d){
   }
   if(key==='tracks')return dialog('tracks',a.host?t('播放曲目'):t('點歌'),v.library(a.host,a,deck()));
   if(key==='queue')return dialog('queue',t('待播清單'),v.setlist(a,deck()));
+  if(key==='keepPlaylist'){
+    require(d?.type==='queue'&&active(d),'LINK_AIR_STALE');
+    const m=await import('./script.mjs');
+    if(!active(d))return;
+    const tracks=m.lineup(deck());
+    require(tracks.length,'LINK_AIR_STALE');
+    return dialog('keepPlaylist',t('另存私人歌單'),v.keepPlaylist(tracks),{m,tracks});
+  }
   if(a.mix?.v===1){
     const apply=(op,body)=>s.mix(op,body,d?.show||a,d?.mixIndex??renderedIndex);
     if(['play','append','front'].includes(key))return apply(key,d?.item?{seq:d.item.seq}:{track:id});
@@ -632,7 +656,7 @@ async function action(key,id,d){
     require(Number.isSafeInteger(cursor)&&cursor>=0);
     return openScripts(a,cursor);
   }
-  if(['scriptRead','scriptPart','scriptBack','scriptSend'].includes(key))return handleScript(key,id,d);
+  if(['scriptRead','scriptPart','scriptBack','scriptSend','pickPlaylist','queuePlaylist'].includes(key))return handleScript(key,id,d);
   if(key==='cast')return cast(a);
   if(key==='intro'){
     require(d&&active(d)&&mayWrite(a,d.show,s.time())&&v.song(id),'LINK_AIR_DESK');
@@ -656,6 +680,22 @@ async function action(key,id,d){
 async function send(type,f,d) {
   if (d)require(active(d),'LINK_AIR_STALE');
   switch(type) {
+    case 'keepPlaylist':{
+      require(d?.type==='keepPlaylist','CHANGED');
+      await d.m.keepMusic(W,s,d,f.title,()=>active(d));
+      if(active(d)){close();status(t('已保存在虛擬檔案。'));}
+      return;
+    }
+    case 'playlist':{
+      require(d?.type==='pickPlaylist'&&d.m.presenting(s.show,d.show)&&s.show.mix.playlist===1,'LINK_AIR_HOST');
+      const {file,row,m}=d;
+      const indices=file.chapters.filter(c=>f['part.'+c.i]==='on').map(c=>c.i);
+      const tracks=m.playlist(file,indices);
+      const offset=deck().queue.length;
+      require(offset+tracks.length<=8,'PLAYLIST_SIZE');
+      return dialog('checkPlaylist',t('核對曲單'),v.checkPlaylist(s.show,tracks,offset),
+        {m,file,row,indices,tracks,writer:true});
+    }
     case 'pollStart':{
       require(d?.type==='pollNew','LINK_AIR_STALE');
       const tracks=poll.picked(f);
@@ -743,6 +783,7 @@ root.addEventListener('click',e=>{
 });
 root.addEventListener('input',e=>{
   if(e.target.id==='level')music.volume(Number(e.target.value));
+  if(e.target.name==='title'&&modal?.type==='keepPlaylist')status();
   if(e.target.name==='line'&&modal?.type==='publish'&&modal.cue){
     $('#introCheck').textContent=v.proofread(modal.cue,modal.draft.actor,e.target.value);
   }
@@ -750,6 +791,11 @@ root.addEventListener('input',e=>{
 root.addEventListener('change',e=>{
   const purpose=e.target.form?.dataset.form;
   if(purpose==='request'&&e.target.name==='track'){preview.end();paintSamples();}
+  if(purpose==='playlist'&&modal?.type==='pickPlaylist'){
+    status();
+    const n=e.target.form.querySelectorAll('input:checked').length;
+    $('#body .pickCount').textContent=v.playlistCount(n,modal.space);
+  }
   if(purpose==='pollBallot'||purpose==='pollStart')status();
   if(purpose==='pollStart'){
     const n=e.target.form.querySelectorAll('input:checked').length;
