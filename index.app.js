@@ -49628,6 +49628,17 @@ function ywAnRoomApp(e) {
     if (r && !r.error && r.crisis) r.help = ywCrisisRes(r.crisis);
     return r && !r.error && r.made && pub(id), out(c, r);
   }));
+  // Only the shared LLM service is needed here. The special never requests
+  // the private listening catalogue used by the ordinary radio format.
+  t.get("/api/an/rooms/:id/fm/special", wrap(async (c,R,D) =>
+    out(c,await R.fmSpecial(live(D),c.req.param("id")))));
+  t.post("/api/an/rooms/:id/fm/special", wrap(async (c,R,D) => {
+    const id=c.req.param("id"), p=await body(c);
+    const result=await R.fmSpecial(live(D),id,p,c.req.raw.signal);
+    if(result?.crisis)result.help=ywCrisisRes(result.crisis);
+    if(result?.made&&D.current())pub(id);
+    return out(c,result);
+  }));
   t.post("/api/an/rooms/:id/fm/picks", wrap(async (c, R, D) => {
     const b = await body(c), id = c.req.param("id"), r = D.db.tx(() => R.fmPick(D, id, { song: b.song, on: b.on !== false }));
     return r && !r.error && pub(id), out(c, r);

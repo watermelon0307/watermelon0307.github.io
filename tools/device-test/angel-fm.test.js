@@ -104,6 +104,113 @@ module.exports = async function (t) {
   const show = (title, ...segs) => JSON.stringify({ title, segs: segs.map(([text, song]) => ({ text, song: song || 0 })) });
   const shows = (db, id) => db.all('SELECT * FROM an_shows WHERE room = ?', id);
   const later = () => { T += R.FM.gap + 1000; };
+  t.section('原創配樂特輯 · 預覽、一次確認與個人電台範圍');
+  {
+    const prepare=()=>{
+      const self=mkFm();
+      self.D.current=()=>true;
+      self.D.voice=()=>({name:'江嶼',tone:'惜字如金',stamp:'PRIVATE_SOURCE'});
+      self.D.canGenerate=()=>true;
+      self.L.reply=JSON.stringify({title:'閘口外的晨光',lines:['快門停在水面的倒影，風從石階走過。','月光在小路盡頭畫了一個圈。','把畫面留給下一張底片。']});
+      return self;
+    };
+    const job={v:1,op:'preview',format:'walk',topic:'看一座橋',tracks:['pool','orbit']};
+    const send=(m,args)=>R.fmSpecial(m.D,m.id,args);
+    const approve=(m,r)=>send(m,{v:1,op:'make',token:r.token});
+    const m=prepare(),{D,db,id,calls}=m;
+    let sources=0;
+    D.me=D.schedule=D.songsFor=D.allowed=()=>{sources++;return null;};
+    const st=await send(m);
+    t.ok(Object.keys(st.scores).length===9&&st.host==='江嶼'&&!st.why,'只向本人開放可用角色、九首原創曲和特輯格式');
+    for(const data of [{format:'unknown'},{tracks:[]},{tracks:['pool','pool']},{tracks:['orbit','signal','garden','sunrise']},
+      {tracks:['__proto__']},{tracks:['https://example.invalid']},{topic:'風'.repeat(61)},{topic:'不雅'},
+      {topic:'聯繫 mail@example.invalid'},{topic:'電話０９１２３４５６７８'},{topic:'\u202e口信'},{topic:'https://example.invalid'},{actor:'me'},{tools:[]}])
+      t.ok((await send(m,{...job,...data})).status===400,'拒絕額外欄位、無效選曲或主題');
+    t.ok((await send(m,{...job,topic:'不想活'})).crisis,'有安全疑慮先回傳協助資訊，不請角色作節目');
+    const review=await send(m,job),parallel=await send(m,job);
+    t.ok(review.token&&review.preview?.host?.name==='江嶼'&&review.preview.topic===job.topic&&
+      review.preview.model.model==='m1'&&calls.length===0&&shows(db,id).length===0,'確認前只有內容與模型摘要，不生成、不扣次數');
+    t.ok(review.preview.host.tone==='惜字如金'&&!JSON.stringify(review).includes('PRIVATE_SOURCE'),'可以核對語氣，不附上本機比對的設定字串');
+    t.ok((await send(m,{op:'make',v:1,token:review.token,topic:'替換'})).status===400,'確認時不可夾帶其他主題');
+    const r=await approve(m,review);
+    t.ok(r.show?.gen==='ai'&&r.show.host.id==='c_a'&&r.show.kind==='special'&&r.day.used===1,'使用角色身分製作一集，計入共同上限');
+    t.eq(r.show?.segs?.map(s=>s.song?.score||''),['pool','orbit',''],'照核對曲序配樂，最後一句收尾不換曲');
+    t.ok(calls.length===1&&sources===0&&/攝影師/.test(calls[0].system)&&/潮池倒影/.test(calls[0].system)&&
+      /惜字如金/.test(calls[0].system)&&!/PRIVATE_SOURCE|小雨|暗房|底片和老歌|晴天|夜曲/.test(calls[0].system)&&calls[0].ywK===A.BILL_K,'只附上公開角色介紹、題材與選曲，沿用計費，不讀私人來源');
+    t.ok(review.preview.cues.length===2&&review.preview.cues.every(cue=>calls[0].system.includes(cue)),'先核對這兩首的編曲提示，沒有傳送未選曲目');
+    const raw=shows(db,id)[0];
+    t.ok(raw&&JSON.parse(raw.segs).every(g=>g.caption&&!g.text&&!g.song),'舊版無法把特輯當成朗讀或外部點歌請求');
+    t.eq(R.fmEpisode(D,id,raw.id).segs,r.show.segs,'重讀同一份字幕和曲序');
+    later();
+    t.ok((await approve(m,review)).status===409&&(await approve(m,parallel)).status===409&&calls.length===1,'超過冷卻時間，舊預覽與已確認頁面仍不會再消耗模型');
+    const stale=await send(m,job);
+    db.run("UPDATE an_accounts SET style='新說話方式' WHERE id='c_a'");
+    t.ok((await approve(m,stale)).status===409&&calls.length===1,'核對後改語氣要重看摘要');
+    const other=prepare();
+    const discarded=await send(other,job);
+    other.D.current=()=>false;
+    t.ok((await approve(other,discarded)).status===409&&!other.calls.length,'切換身分不能使用之前的預覽');
+    for(const change of ['pause','profile','close','cap','block','provider','tone','activity','sync','depart']){
+      const a=prepare(),ticket=await send(a,job);
+      a.L.during=()=>{
+        if(change==='pause')A.setCfg(a.db,{ai:false});
+        if(change==='profile')a.db.run("UPDATE an_accounts SET bio='角色資料更動' WHERE id='c_a'");
+        if(change==='close')a.db.run("UPDATE an_rooms SET state='closed'");
+        if(change==='cap')a.db.setSetting('an:fm.cfg',{dayCap:0});
+        if(change==='block')a.db.run("UPDATE an_accounts SET active=0 WHERE id='c_a'");
+        if(change==='tone')a.D.voice=()=>({name:'江嶼',tone:'換語氣'});
+        if(change==='depart')a.D.voice=()=>null;
+        if(change==='activity')a.D.canGenerate=()=>false;
+        if(change==='sync')a.db.setSetting('an:castDirty',true);
+        if(change==='provider')a.D.llmFor=()=>({llm:a.L.llm,route:{mode:'own',provider:'new',model:'m1'}});
+      };
+      const result=await approve(a,ticket);
+      t.ok(!result.made&&a.calls.length===1&&shows(a.db,a.id).length===0,'寫作中條件改變，結果不得入庫 '+change);
+    }
+    for(const [format,tracks,lines] of [
+      ['workshop',['garden'],['一筆畫出窗外的樹影。','把葉子的白留給陽光。']],
+      ['image',['signal','paper','orbit'],['潮水從岩縫吹起。','橋上飛過一道紙影。','遠處浮著一顆碎星。','河流最後停在了紙上。']]]){
+      const self=prepare(),p=await send(self,{...job,format,tracks,topic:''});
+      self.L.reply=JSON.stringify({title:'紙上行舟',lines});
+      const done=await approve(self,p);
+      t.eq(done.show?.segs?.map(g=>g.song?.score||''),[...tracks,''],'換一種編排，曲序與收尾仍然一一對應 '+format);
+    }
+    const temp=prepare(),once=await send(temp,job),now=Date.now();
+    const saveNow=Date.now;
+    try{
+      Date.now=()=>now+600001;
+      t.ok((await approve(temp,once)).status===409&&!temp.calls.length,'確認逾時要重新核對，沒有自動重試');
+    }finally{Date.now=saveNow;}
+    const block=prepare(),ticket=await send(block,job);
+    block.D.canGenerate=()=>false;
+    t.ok((await approve(block,ticket)).status===409&&!block.calls.length,'總開關停用時不調用模型');
+    const alt=prepare();
+    alt.D.llmFor=()=>({llm:alt.L.llm,route:{mode:'own',provider:'備用',honoured:false,model:'m2'}});
+    const moved=await send(alt,job);
+    t.ok(moved.preview.model.fallback&&moved.preview.model.provider==='備用','指定模型失效時提供實際路由和替代提示');
+    alt.D.llmFor=()=>({llm:alt.L.llm,route:{mode:'official',provider:'備用',honoured:false,model:'m2'}});
+    t.ok((await approve(alt,moved)).status===409&&!alt.calls.length,'確認後的服務類別變更必須先重新核對');
+    const conflict=prepare(),one=await send(conflict,job),two=await send(conflict,job);
+    const race=await Promise.all([approve(conflict,one),approve(conflict,one),approve(conflict,two)]);
+    t.ok(race.filter(x=>x.made).length===1&&conflict.calls.length===1&&shows(conflict.db,conflict.id).length===1,'同時確認三次只呼叫一次，保留一集');
+    const abstract=prepare();
+    abstract.L.reply=JSON.stringify({title:'紙船',lines:['橋是未乾的藍。','一陣淡黃的風。','水上漂著紙船。']});
+    const badExercise=await approve(abstract,await send(abstract,{...job,format:'workshop'}));
+    t.ok(!badExercise.made&&!shows(abstract.db,abstract.id).length,'靈感練習缺少創作動作時不當作成功節目');
+    const redacted=prepare();
+    redacted.db.run("UPDATE an_accounts SET bio='mail@example.invalid' WHERE id='c_a'");
+    const check=await send(redacted,job);
+    t.ok(check.preview.host.bio===''&&!JSON.stringify(check).includes('example.invalid'),'含聯絡資料的簡介不列入核對稿');
+    for(const response of [{lines:['一句就結束。']},
+      {title:'聯絡我',lines:['信箱 mail@example.invalid','夜裡升起一輪明月。','天邊透出一線光。']},
+      {title:'未完',lines:['第一段\u202e逆向字','夜裡升起一輪明月。','天邊透出一線光。']},{title:'標題',lines:['聽見帆船駛過。','夜裡升起一輪明月。','天邊透出一線光。'],url:'外部曲目'},
+      {title:'一',lines:['不雅的內容','夜裡升起一輪明月。','天邊透出一線光。']},{title:'二',lines:['帆船駛過橋面。','天邊透出一線光。','天邊透出一線光！']},{title:'三',lines:['《未選歌曲》','夜裡升起一輪明月。','天邊透出一線光。']}]){
+      const bad=prepare();
+      bad.L.reply=JSON.stringify(response);
+      const result=await approve(bad,await send(bad,job));
+      t.ok(!result.made&&bad.calls.length===1&&shows(bad.db,bad.id).length===0,'不合格內容不留半集，不使用預設稿');
+    }
+  }
 
   t.section('沒有模型（沒設定、示範用的假模型、新手教學角色）：一段都不寫，照實說原因，不算次數');
   {
