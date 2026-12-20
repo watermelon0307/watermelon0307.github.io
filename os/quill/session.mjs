@@ -1,5 +1,6 @@
 // The local browser owns a draft, never a shared revision.
 import {LinkRoom,id,fault} from '../shared/link-room.mjs';
+import {checkShelf} from './tape.mjs';
 export {id,fault};
 const seq=x=>typeof x==='string'&&/^[1-9]\d{0,18}$/.test(x);
 const int=n=>Number.isSafeInteger(n)&&n>0;
@@ -51,6 +52,20 @@ export class Quill extends LinkRoom{
         (write?typeof out.duplicate==='boolean':out.received===true)
     });
   }
+  async commit(){
+    const pending=this.pending;
+    try{return await super.commit();}
+    finally{
+      // An uncertain media upload can only look up its durable receipt.
+      // Never retain a retry payload after the recording panel has closed.
+      if(pending?.method==='sample'&&pending===this.pending)this.pending={nonce:pending.nonce};
+    }
+  }
+  pause(){
+    // The receipt number can survive suspension. The media must not.
+    if(this.pending?.method==='sample')this.pending={nonce:this.pending.nonce};
+    super.pause();
+  }
   async peers(){
     const p=await this.rpc('peers');
     if(p.v!==1||!Array.isArray(p.people))throw fault('NET');
@@ -63,9 +78,15 @@ export class Quill extends LinkRoom{
       this.guard(n);
       this.data=pageOf(result,cover);
     }else{
+      const requested=performance.now();
       const r=await this.rpc('state',{p_id:t.id,p_known:old?.body?old.tick:null});
       this.guard(n);
       const d=merge(old,r,t.id);
+      if(d.phase==='open'&&r.samples?.v===1) {
+        const info=checkShelf(r.samples);
+        d.samples=info;
+        d.due=info.until?requested+Math.max(0,Date.parse(info.until)-Date.parse(info.now)):null;
+      }else {delete d.samples;delete d.due;}
       let log=null;
       if(d.phase==='open'&&t.history){
         if(this.log?.tick===d.tick)log=this.log;
@@ -79,7 +100,8 @@ export class Quill extends LinkRoom{
       this.data=d;this.log=log;
     }
     return this.error||!old||(t.id?old.tick!==this.data.tick||old.phase!==this.data.phase||
-      old.peer!==this.data.peer||old.remark!==this.data.remark:JSON.stringify(old)!==JSON.stringify(this.data));
+      old.peer!==this.data.peer||old.remark!==this.data.remark||old.samples?.until!==this.data.samples?.until||
+      old.samples?.mode!==this.data.samples?.mode:JSON.stringify(old)!==JSON.stringify(this.data));
   }
   async verify(doc){
     if(this.target?.id!==doc.id||this.error||this.data?.digest!==doc.digest)throw fault('LINK_STUDIO_CHANGED');

@@ -45,6 +45,7 @@ function status(){
   set(p,p.hidden?null:v.pending(s.pending));
 }
 function close(){
+  modal?.booth?.stop();
   sample.stop();
   if(sheet.open)sheet.close();
   sheet.replaceChildren();modal=null;
@@ -113,7 +114,10 @@ function changed(event){
   }else if(event==='state'&&s.target?.id){
     const d=activeDoc();
     if(d.phase!=='open')draft=null;
-    if(modal?.doc?.id===d.id&&modal.doc.tick!==d.tick){
+    if(modal?.booth){
+      if(modal.booth.refresh(d))modal.doc=d;
+      else {close();notice(v.message({code:'LINK_STUDIO_CHANGED'}));}
+    }else if(modal?.doc?.id===d.id&&modal.doc.tick!==d.tick){
       close();notice(v.message({code:'LINK_STUDIO_CHANGED'}));
     }
     if(!s.pending&&draft&&draft.id===d.id&&(!modal||draft.rev!==d.revision))edit();
@@ -230,8 +234,47 @@ async function submit(type,values){
       ${v.btn('files','虛擬檔案')}${doc.kind==='stage'&&v.primary('open-stage','分鏡劇場')}</div>`,{file:r.id});
   }
 }
+async function openBooth(){
+  if(s.pending)throw fault('PENDING');
+  const doc=activeDoc(),n=s.epoch;
+  if(doc.phase!=='open'||!doc.samples)throw fault('MISSING');
+  const {createDesk}=await import('./take-desk.mjs');
+  s.guard(n);
+  const d=valid(doc);
+  const expire=()=>{close();notice(v.message({code:'LINK_STUDIO_OPTIN'}));s.wake(0);};
+  if(d.due!=null&&d.due<=performance.now())return expire();
+  dialog('takes','雙人試錄',h`<section id="booth"></section>`,{doc:d});
+  const ticket=modal;
+  const permit=target=>{
+    const now=valid(target);
+    if(!now.samples||now.samples.until!==target.samples.until||now.samples.mode!==target.samples.mode||
+        now.due!=null&&now.due<=performance.now())throw fault('LINK_STUDIO_OPTIN');
+  };
+  const fail=e=>{
+    if(modal!==ticket||!s.active()||e?.code==='RETIRED')return;
+    if(s.denied(e)){s.revoke();return;}
+    if(['LINK_STUDIO_CHANGED','LINK_STUDIO_OPTIN'].includes(e?.code))s.wake(0);
+    warn(v.message(e));
+  };
+  ticket.booth=createDesk($('#booth'),d,{
+    active:()=>s.active()&&modal===ticket,check:permit,expire,fail,
+    clear:()=>{const message=$('#warning');if(message)message.hidden=true;},
+    listen:(record,clip)=>s.rpc('listen',{p_id:record.id,p_me:s.me,p_tick:record.tick,p_clip:clip}),
+    publish:(record,op,body,media)=>run(async()=>{
+      permit(record);
+      const result=await s.send('sample',{p_id:record.id,p_tick:record.tick,p_until:record.samples.until,
+        p_op:op,p_body:body,p_bytes:media},()=>permit(record));
+      const inside=modal===ticket;
+      await applied(result);
+      if(inside&&s.active()&&!s.error&&s.data?.id===record.id&&s.data.phase==='open'&&s.data.tick>=result.tick){
+        await openBooth();
+      }
+    })
+  });
+}
 async function back(){
   if(modal){
+    if(modal.booth?.hasDraft()&&!window.confirm(t('放棄未送出的試錄？')))return;
     if(modal.type==='proposal')return edit();
     if(canDrop())close();
     return;
@@ -254,6 +297,7 @@ async function act(a,k,b){
   }
   if(a==='stage')return W.go('Stage.html',b);
   if(a==='friends')return W.go('Link.html',b);
+  if(a==='takes')return openBooth();
   if(a==='files')return W.go('Files.html',b);
   if(a==='account')return W.go('Account',b);
   if(a==='open-stage'&&modal?.type==='saved'){
@@ -325,6 +369,7 @@ root.addEventListener('click',e=>{
   if(!b)return;
   e.preventDefault();
   if(!s.alive){if(b.dataset.act==='back')W.back();return;}
+  if(b.dataset.act==='takes'&&!e.isTrusted)return;
   run(()=>act(b.dataset.act,b.dataset.id,b));
 });
 root.addEventListener('input',e=>{

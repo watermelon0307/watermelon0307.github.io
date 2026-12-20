@@ -100,3 +100,28 @@
   #quill .stationery{height:41%;max-height:112px}
   #quill .row,#quill .spread{gap:7px}
 }
+
+/* Rehearsal is visible only from an accepted manuscript. */
+#quill #booth,#booth :is(.take-info,.take-marks,[data-mark]){display:grid;align-content:start;grid-template-columns:minmax(0,1fr);gap:12px}
+#quill .takes-entry{border-top:1px solid var(--edge);padding-top:12px}
+#booth .take-info{padding:13px;border:1px solid var(--edge);border-radius:15px;background:#fffefa}
+#booth :is(.quote,.take-media){border-radius:10px;overflow:hidden}
+#booth .quote{background:var(--ice);color:var(--navy);padding:10px 13px;white-space:pre-wrap;max-height:8.5em;overflow:auto}
+#booth .take-media{display:block;max-width:100%;max-height:37vh;width:auto;height:auto;justify-self:center;background:#193338;object-fit:contain}
+#booth canvas[data-shape=wide]{width:100%;aspect-ratio:16/9}
+#booth canvas[data-shape=tall]{height:min(385px,37vh);aspect-ratio:9/16}
+#booth video{width:100%;height:32vh}
+#booth select{-webkit-appearance:none;appearance:none;overflow:hidden;text-overflow:ellipsis;padding-inline-end:34px;
+  background:linear-gradient(45deg,transparent 48%,var(--navy) 51%) right 18px center/7px 7px no-repeat,
+    linear-gradient(135deg,var(--navy) 48%,transparent 51%) right 11px center/7px 7px no-repeat,white}
+#booth output{font:600 14px/1.5 ui-monospace,monospace;color:var(--navy)}
+#booth input[type=range]{appearance:auto;accent-color:#15736b;padding:0;cursor:pointer}
+#booth .take-check{display:flex;flex-direction:row;align-items:center;min-height:44px;cursor:pointer}
+#booth .take-check input{flex:none;width:20px;height:20px;min-height:0;appearance:auto;accent-color:#15736b}
+#booth progress{width:100%;accent-color:#15736b}
+#booth .take-file{position:relative;border:1px dashed var(--dim);padding:10px 12px;border-radius:12px;cursor:pointer;overflow:hidden}
+#booth .take-file:focus-within{outline:2px solid var(--rust);outline-offset:2px}
+#booth .take-file input{position:absolute;inset:0 auto auto 0;width:1px;height:1px;min-height:1px;clip-path:inset(50%);border:0;padding:0;opacity:0}
+#booth .take-marks:empty{display:none}
+#booth [data-mark]{border-top:1px solid var(--edge);padding-top:12px}
+#booth[aria-busy=true]{opacity:.65}

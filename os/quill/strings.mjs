@@ -1,5 +1,76 @@
 // Traditional Chinese is the canonical key. Translations are loaded with quill only.
 const rows=`
+雙人試錄|双人试录|二人で試し録り|둘이서 시험 녹화|Private takes
+放棄未送出的試錄？|放弃未发送的试录？|未送信のテイクを破棄しますか？|보내지 않은 녹화를 버릴까요?|Discard your unsent take?
+未開放|未开放|オフ|꺼짐|Off
+只交換聲音|只交换声音|音声のみ|음성만 공유|Audio only
+交換聲音與短片|交换声音与短片|音声と動画|음성과 동영상 공유|Audio and video
+保留這裡|保留这里|ここはそのまま|이 부분 유지|Keep this part
+停頓一下|停顿一下|一拍置く|잠깐 쉬기|Add a pause
+放慢一點|放慢一点|少しゆっくり|조금 느리게|Slow down a little
+加快一點|加快一点|少し速く|조금 빠르게|Speed up a little
+再試一次|再试一次|もう一度|한 번 더|Try again
+再清楚一些|再清楚一些|もう少しはっきり|좀 더 또렷하게|A little clearer
+調整取景|调整取景|構図を調整|구도 조정|Adjust framing
+試音|试音|試し録音|시험 녹음|Voice take
+有聲短片|有声短片|音声付き動画|소리 있는 동영상|Video with sound
+無聲短片|无声短片|無音動画|무음 동영상|Silent video
+合作對象|合作对象|共同制作者|공동 작업자|Partner
+限這份合作，最長 24 小時。只開放雙方共同同意的範圍。試錄不會加入劇本、另存副本或公開展演。|仅限这份合作，最长 24 小时。只开放双方共同同意的范围。试录不会加入剧本、另存副本或公开展演。|この共同制作で最長24時間、二人が同意した範囲だけ共有します。台本、保存したコピー、公開公演には含まれません。|이 작업에서 최대 24시간, 두 사람이 모두 동의한 범위에서만 공유해요. 대본, 별도 저장본, 공개 공연에는 포함되지 않아요.|For this project only, up to 24 hours. Only modes you both allow are enabled. Takes stay out of the script, saved copies and public shows.
+任一方可關閉試錄並清除雙方片段與標記。已聽見、看過或另行錄製的內容無法收回。|任一方可关闭试录并清除双方片段与标记。已听见、看过或另行录制的内容无法收回。|どちらからでも共有をオフにして、両方のテイクと目印を消せます。見聞きした内容や別途録画したものは回収できません。|누구든 공유를 끄고 둘의 영상, 음성, 표시를 지울 수 있어요. 이미 보고 들었거나 따로 녹화한 내용은 회수할 수 없어요.|Either person can turn this off and erase all takes and markers. You cannot recall what someone has seen, heard or recorded separately.
+我的選擇|我的选择|自分の設定|내 선택|My choice
+對方的選擇|对方的选择|相手の設定|상대방의 선택|Partner’s choice
+等待對方選擇。尚未開放上傳或播放。|等待对方选择。尚未开放上传或播放。|相手の選択待ちです。まだアップロードや再生はできません。|상대방의 선택을 기다려요. 아직 올리거나 재생할 수 없어요.|Waiting for your partner. Upload and playback are off.
+這是較早稿件的試錄。|这是较早稿件的试录。|以前の原稿のテイクです。|이전 원고의 녹화예요.|From an earlier draft.
+時間標記|时间标记|時間マーカー|시간 표시|markers
+讀取試錄|读取试录|テイクを読み込む|녹화 불러오기|Load take
+撤回片段|撤回片段|テイクを取り消す|공유 취소|Withdraw take
+準備試錄|准备试录|試し録りを準備|녹화 준비|Prepare a take
+每人每份稿件同時一段，每日最多送出八段。關閉視窗或切到背景會清除未送出的試錄。|每人每份稿件同时一段，每日最多发送八段。关闭窗口或切到后台会清除未发送的试录。|各原稿に一人一件、送信は一日計8件まで。画面を閉じるか、別の画面に移ると未送信のテイクは消えます。|원고마다 한 사람당 한 건, 하루 총 여덟 건까지 보낼 수 있어요. 창을 닫거나 다른 화면으로 전환하면 보내지 않은 녹화는 지워져요.|One take each per draft, eight sends per day in total. Closing this window or switching away clears your unsent take.
+關閉並清除試錄|关闭并清除试录|オフにしてすべて消す|끄고 녹화 모두 지우기|Turn off and erase takes
+先在共同稿寫下一句台詞或文字。|先在共同稿写下一句台词或文字。|先に共同原稿に台詞か文章を書いてください。|먼저 공동 원고에 대사나 글을 적어 주세요.|Write a line in the shared draft first.
+對照文字|对照文字|対応する文章|참고 문구|Reference line
+按錄製才要求裝置權限。最長六秒，先在這裡預覽。|点录制才请求设备权限。最长六秒，先在这里预览。|録音か録画を選ぶと機器の許可を求めます。最長6秒、ここで確認できます。|녹음을 누르거나 촬영을 시작해야 기기 권한을 요청해요. 최대 6초, 여기서 먼저 확인하세요.|Device access is requested when you choose to record. Preview up to six seconds here.
+錄製聲音|录制声音|録音|음성 녹음|Record audio
+拍攝無聲短片|拍摄无声短片|無音で録画|무음 촬영|Record silent video
+拍攝有聲短片|拍摄有声短片|音声付きで録画|소리와 함께 촬영|Record video with sound
+選擇音訊檔|选择音频文件|音声ファイルを選ぶ|오디오 파일 선택|Choose audio file
+匯入影片畫面|导入视频画面|映像だけ読み込む|동영상 화면만 가져오기|Import video without sound
+檔案限一分鐘、12 MiB 內，取開頭最多六秒。影片只匯入畫面。請不要錄下私人資訊。|文件限一分钟、12 MiB 内，取开头最多六秒。视频只导入画面。请不要录下私人信息。|1分以内、12 MiBまで。冒頭の最大6秒を使います。動画は映像のみです。個人情報を録らないでください。|1분, 12 MiB 이내의 파일에서 처음 6초까지만 사용해요. 동영상은 화면만 가져와요. 개인 정보를 녹음하거나 촬영하지 마세요.|Files up to one minute and 12 MiB. Only the first six seconds are used. Video files lose their audio. Keep personal information out of recordings.
+取消|取消|キャンセル|취소|Cancel
+確認分享範圍|确认分享范围|共有範囲を確定|공유 범위 확인|Confirm sharing scope
+確定清除雙方的全部試錄、標記和授權？共同稿會保留。|确定清除双方的全部试录、标记和授权？共同稿会保留。|二人のテイク、目印、許可をすべて消しますか？共同原稿は残ります。|둘의 녹화, 표시, 권한을 모두 지울까요? 공동 원고는 유지돼요.|Erase all takes, markers and permissions for both of you? The shared draft stays.
+確認清除|确认清除|消去する|지우기 확인|Confirm erasure
+撤回會刪除這個片段及雙方的時間標記。|撤回会删除这个片段及双方的时间标记。|取り消すとこのテイクと二人の目印が消えます。|취소하면 이 녹화와 둘의 시간 표시가 지워져요.|Withdrawing deletes this take and both sets of markers.
+確認撤回|确认撤回|取り消す|공유 취소 확인|Confirm withdrawal
+播放|播放|再生|재생|Play
+時間位置|时间位置|再生位置|재생 위치|Playback position
+移除標記|移除标记|目印を外す|표시 지우기|Remove marker
+請確認片段與收件人。只送出這段試錄，沒有原始檔名。|请确认片段与收件人。只发送这段试录，没有原始文件名。|内容と宛先を確認してください。このテイクだけを元のファイル名なしで送ります。|내용과 받는 사람을 확인하세요. 이 녹화만 보내고 원래 파일 이름은 보내지 않아요.|Check the take and the recipient. Only this take will be sent. The original filename stays private.
+我有分享權，已取得錄製同意並確認不含私人資訊。|我有分享权，已取得录制同意并确认不含私人信息。|共有する権利と収録の同意があり、個人情報が含まれないことを確認しました。|공유 권한이 있고 녹음 또는 촬영 동의를 받았으며 개인 정보가 없음을 확인했어요.|I have the right to share, consent to record and have checked that the take contains no personal information.
+捨棄這段|舍弃这段|破棄|이 녹화 버리기|Discard take
+確認送出試錄|确认发送试录|テイクを送信|확인 후 전송|Confirm and send
+這裡已有你的標記。|这里已有你的标记。|すでに目印を付けた位置です。|이미 표시한 위치예요.|You already marked this point.
+每段最多八個標記。|每段最多八个标记。|一人一件につき目印は8つまでです。|한 건에 여덟 개까지 표시할 수 있어요.|Up to eight markers each per take.
+加入標記|添加标记|目印を付ける|표시 추가|Add marker
+標記內容|标记内容|目印の内容|표시 내용|Marker note
+等待裝置授權…|等待设备授权…|機器の許可待ち…|기기 권한 대기 중…|Waiting for device permission…
+停止並預覽|停止并预览|停止して確認|중지하고 확인|Stop and preview
+錄製中|录制中|収録中|녹화 중|Recording
+正在本機讀取…|正在本地读取…|この端末で読み込み中…|기기에서 불러오는 중…|Reading on this device…
+暫停|暂停|一時停止|일시 정지|Pause
+裝置無法錄製或播放，請檢查權限，也可以選擇檔案。|设备无法录制或播放，请检查权限，也可以选择文件。|収録か再生ができません。機器の許可を確認するか、ファイルを選んでください。|녹화 또는 재생할 수 없어요. 권한을 확인하거나 파일을 선택하세요.|Recording or playback unavailable. Check device permissions or choose a file.
+請至少錄製半秒鐘。|请至少录制半秒钟。|0.5秒以上収録してください。|0.5초 이상 녹화하세요.|Record at least half a second.
+無法讀取，請選擇此瀏覽器可播放的短檔案。|无法读取，请选择此浏览器可播放的短文件。|読み込めません。このブラウザで再生できる短いファイルを選んでください。|읽을 수 없어요. 브라우저에서 재생 가능한 짧은 파일을 선택하세요.|Cannot read this file. Choose a short file your browser can play.
+請先播放試錄再送出。|请先播放试录再发送。|送信の前にテイクを再生してください。|전송하기 전에 먼저 재생하세요.|Play the take before sending.
+請先核對內容和分享權。|请先核对内容和分享权。|内容と共有権限を確認してください。|먼저 내용과 공유 권한을 확인하세요.|Check the content and sharing rights first.
+試錄授權已變更，請重新核對。|试录授权已变更，请重新核对。|共有範囲が変わりました。再確認してください。|공유 권한이 변경됐어요. 다시 확인하세요.|Take permissions changed. Please review them again.
+請先撤回自己的上一段試錄。|请先撤回自己的上一段试录。|先に前のテイクを取り消してください。|먼저 이전 녹화를 취소하세요.|Withdraw your previous take first.
+只能撤回自己的試錄。|只能撤回自己的试录。|取り消せるのは自分のテイクだけです。|내가 보낸 녹화만 취소할 수 있어요.|You can only withdraw your own take.
+需雙方同意|需双方同意|二人の許可が必要|두 사람 모두 동의 필요|Both must agree
+對方已選擇分享範圍|对方已选择分享范围|相手が共有範囲を選びました|상대방이 공유 범위를 선택했어요|Partner has chosen a scope
+片段|片段|テイク|녹화|takes
+雙人試錄開發中|双人试录开发中|二人での試し録りは開発中|둘이서 시험 녹화 개발 중|Private takes in development
 處理中…|处理中…|処理中…|처리 중…|Working…
 關閉|关闭|閉じる|닫기|Close
 重試|重试|再試行|다시 시도|Retry

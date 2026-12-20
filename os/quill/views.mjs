@@ -16,6 +16,11 @@ const peer=p=>p.remark?p.remark+' · '+(p.name??p.peer):p.name??p.peer;
 const sign=name=>h`<bdi>${name}</bdi>`;
 const badge=(d)=>h`<span class="by">${sign(peer(d))}</span>`;
 const errors={
+  TAKE_DEVICE:'裝置無法錄製或播放，請檢查權限，也可以選擇檔案。',
+  TAKE_SHORT:'請至少錄製半秒鐘。',TAKE_FILE:'無法讀取，請選擇此瀏覽器可播放的短檔案。',
+  TAKE_REVIEW:'請先播放試錄再送出。',TAKE_RIGHTS:'請先核對內容和分享權。',
+  LINK_STUDIO_OPTIN:'試錄授權已變更，請重新核對。',LINK_STUDIO_TAKEN:'請先撤回自己的上一段試錄。',
+  LINK_STUDIO_AUTHOR:'只能撤回自己的試錄。',LINK_STUDIO_MARKS:'每段最多八個標記。',
   NET:'連線中斷，請檢查網路後再試。',HTTP:'伺服器暫時無法回應。',LOGIN:'請先登入 WARMTH 雲端帳號。',
   AUTH:'帳號已切換，請重新開啟。',MISSING:'雲端服務尚未開通。',LINK_TOO_BIG:'內容過大，請分成較小的稿件。',
   LINK_STUDIO_ACCESS:'請核對好友關係與邀請。雙方須開啟私聊和邀請，且原邀請仍然有效。',
@@ -192,6 +197,10 @@ export function room(d,tab,index,log,tgt){
     ${d.phase==='offer'&&h`<p>${t(d.host?'對方接受邀請後才能讀取共同稿。':'接受後，雙方都能查看、提案與另存。請只接受熟悉的好友邀請。')}</p>
       <div class="row">${d.host?btn('end','取消邀請'):[btn('decline','拒絕'),primary('join','接受邀請')]}</div>`}
     ${!active&&d.phase!=='offer'&&h`<p>${t('這份合作已無法存取，另存的個人副本仍然保留。')}</p>`}
+    ${active&&(d.samples?h`<div class="spread takes-entry">
+      ${btn('takes','雙人試錄','','glass')}
+      <small>${d.samples.mode==='off'?(d.samples.peer==='off'?t('需雙方同意'):t('對方已選擇分享範圍')):t('片段')+' · '+d.samples.items.length+' / 2'}</small>
+    </div>`:h`<small>${t('雙人試錄開發中')}</small>`)}
     ${active&&h`<div class="row tabs">${[['draft','共同稿'],['changes','待核對'],['history','修改紀錄']].map(([key,k])=>
       btn('tab',t(k)+(key==='changes'?' · '+d.changes.length:''),key,tab===key?'selected':''))}</div>`}
   </section>
