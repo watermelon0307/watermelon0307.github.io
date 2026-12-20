@@ -29,7 +29,8 @@ const flow='os/Flow.html',runner='os/flow/browser.mjs';
 const widgets='os/Widgets.html';
 const widgetFiles=[widgets,'os/widgets/view.mjs','os/widgets/cards.mjs','os/widgets/panel.css','os/widgets/strings.mjs','os/shared/markup.mjs'];
 const sdkEntries=['os/Developer.html','os/MyApp.html','os/AppLab.html'];
-const sdkAssets=[...sdkEntries,'os/shared/markup.mjs','os/skin/MyApp.css','os/skin/AppLab.css','os/ai-maker.js',
+const sdkAssets=[...sdkEntries,'yw-release.js','os/market-api.js','os/developer/editions.mjs','os/developer/keys.mjs',
+  'os/shared/markup.mjs','os/skin/MyApp.css','os/skin/AppLab.css','os/ai-maker.js',
   'os/myapps.js','os/myapp.js','os/applab.js','os/applab.css','os/applab-tpl.js',
   ...['app.mjs','player.mjs','strings.mjs','example.mjs','styles.css'].map(name=>'os/developer/'+name)];
 const casebook='os/Casebook.html';

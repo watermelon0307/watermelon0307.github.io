@@ -2,10 +2,12 @@
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import release from '../../yw-release.js';
+import demo from '../../os/developer/example.mjs';
 
 const code='<h1 id="legacy">舊 App</h1><script>document.getElementById("legacy").textContent=window.appStorage.getItem("entry")</script>';
 const text='留在原始應用 · PRIVATE_075';
-const files=['os/Developer.html',...['app.mjs','example.mjs','player.mjs','strings.mjs','styles.css'].map(n=>'os/developer/'+n),
+const files=['os/Developer.html','yw-release.js','os/market-api.js',...['editions.mjs','keys.mjs','app.mjs','example.mjs','player.mjs','strings.mjs','styles.css'].map(n=>'os/developer/'+n),
   'os/myapps.js','os/MyApp.html','os/myapp.js','os/applab.css','os/skin/MyApp.css','os/AppLab.html','os/applab.js',
   'os/applab-tpl.js','os/ai-maker.js','os/skin/AppLab.css','yw-sdk.js','yw-extensions.js','os/shared/markup.mjs'];
 let aid;
@@ -61,12 +63,29 @@ export async function verify(page,build,boot) {
   await f.locator('[data-do=approve]').click();
   await f.locator('[data-do=access]').waitFor();
   assert.equal(await f.locator('[data-do=open]').count(),0);
+  // Seed a previously validated signed installation through the real
+  // installer. Offline imports themselves must never auto-install.
+  const signed=await release.sign({...demo,html:'<h2 id="verified">風的圖鑑</h2>',
+    sdk:{...demo.sdk,id:'test.example.offline',permissions:[]}},
+    await release.issuer('offline fixture'),'original',await release.newKey());
+  const signedId=await f.locator('#content').evaluate((_,{pkg,seal})=>
+    YWApps.installSDK(pkg,seal.pin,'',()=>true,seal),signed);
   await page.evaluate(()=>__yuwenLocal.flush());
   await boot();
   await rollback(page);
   const again=await visit(page,'Developer');
-  await again.locator('[data-do=access]').waitFor();
+  const card=again.locator('[data-id="'+signedId+'"]');
+  await card.locator('[data-do=access]').waitFor();
+  assert.equal(await again.locator('[data-do=access]').count(),2);
   assert.equal(await again.locator('[data-do=open]').count(),0);
   assert(!((await again.locator('body').textContent())||'').includes('PRIVATE_075'));
-  return {checked:files.length};
+  await card.locator('[data-do=access]').click();
+  await again.locator('#accept').check();
+  await again.locator('[data-do=approve]').click();
+  await card.locator('[data-do=open]').click();
+  const player=page.frameLocator('.wos-win.top.ready[data-page="MyApp"] iframe').first();
+  await player.locator('[data-start]').click();
+  assert.equal(await player.frameLocator('.running iframe').locator('#verified').textContent(),'風的圖鑑');
+  assert.equal(await page.evaluate(()=>navigator.onLine),false);
+  return {checked:files.length,signed:true};
 }
