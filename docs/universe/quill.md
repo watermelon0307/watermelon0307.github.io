@@ -35,7 +35,7 @@ V1.5.55 加入[選擇性分享內建分鏡](cues.md)。預設仍為純劇本，�
 | `tools/quill-test/duet.e2e.mjs` | 僅限本機隔離的 GoTrue、PostgREST、Realtime 和 PostgreSQL。兩個新帳號在私聊邀請。三次在伺服器已提交後截斷回覆，確認沒有重送邀請、核准與提案。另存劇本、恢復連線、保留文字稿空行和撤權清除。分別用 Chromium 156 與 WebKit 26.5 測試 |
 | `OFFLINE_QUILL=1 node tools/check/offline-upgrade.e2e.mjs` | 斷網、下載中斷、冷啟動，逐檔核對雜湊。可額外指定 `OFFLINE_STAGE=1 OFFLINE_FESTIVAL=1` 在同個資料庫維護多份劇本 |
 
-協作限兩位真人逐項核對。多人影音素材和同時逐字共編仍在開發中。未在正式好友帳號發送驗收內容。
+協作限兩位真人逐項核對。另可雙方同意後開啟[短片試錄及時間標記](takes.md)。多人影音素材和同時逐字共編仍在開發中。未在正式好友帳號發送驗收內容。
 
 ## 舊功能回歸
 
