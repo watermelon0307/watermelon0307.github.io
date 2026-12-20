@@ -80,6 +80,31 @@ try{
   assert.equal((await older()).length,2);
   const audio={kind:'audio',hash:createHash('sha256').update('tone').digest('hex'),ticks:13,bytes:4};
   const two=m.addSound(more.doc,audio,4);
+  // WebKit can reject a Blob put. No project update may be waiting
+  // behind it. Losing write access at the successful source callback must
+  // roll the whole transition back, including the source itself.
+  const loss=await a.evaluate(async({row,doc,media})=>{
+    const store=IDBObjectStore.prototype,put=store.put,del=store.delete;
+    let pending=false,queued=false;
+    try{
+      store.put=function(...args){
+        queued||=pending;
+        const request=put.apply(this,args);
+        if(this.name==='sources'){
+          pending=true;
+          request.addEventListener('error',()=>{pending=false;});
+          request.addEventListener('success',()=>{pending=false;window.write=false;});
+        }
+        return request;
+      };
+      store.delete=function(...args){queued||=pending;return del.apply(this,args);};
+      const result=await attempt(cuts.save(row,doc,{media,file:new Blob(['tone'])}));
+      return {result,queued};
+    }finally{window.write=true;store.put=put;store.delete=del;}
+  },{row:more,doc:two,media:audio});
+  assert.deepEqual(loss,{result:'CUT_BUSY',queued:false});
+  assert.deepEqual(await b.evaluate(row=>cuts.confirm(row),more),more);
+  assert.equal((await older()).length,2);
   const updated=await b.evaluate(({row,doc,media})=>cuts.save(row,doc,{media,file:new Blob(['tone'])}),
     {row:more,doc:two,media:audio});
   assert.equal(updated.rev,more.rev+1);

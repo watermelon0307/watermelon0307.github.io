@@ -117,25 +117,30 @@ export function library({owner,live,writable}){
         const old=all.find(x=>x.id===key);
         check((old?.rev??0)===rev,'CUT_STALE');
         check(old||all.length<maxProjects,'CUT_COUNT');
-        const available=new Set(old?.ready), prior=old?assets(old.doc):null;
+        const available=new Set(old?.ready), prior=old?assets(old.doc):null,drop=[];
         for(const hash of available){
           if(!refs.has(hash)){
-            sources.delete([owner,key,hash]);available.delete(hash);
+            drop.push(hash);available.delete(hash);
           }else{
             // The same digest cannot be relabelled as a different asset.
             check(JSON.stringify(prior.get(hash))===JSON.stringify(refs.get(hash)),'CUT_MEDIA');
           }
         }
-        if(old&&old.doc.format!==fresh?.format)cuts.delete(keyFor(old.doc,key));
-        if(remove){set(null);return;}
-        if(incoming){
-          sources.put(payload,[owner,key,incoming.hash]);
-          available.add(incoming.hash);
+        if(incoming)available.add(incoming.hash);
+        const row=remove?null:clean({id:key,rev:rev+1,updated:Date.now(),doc:fresh,ready:[...available]});
+        if(row)check(all.reduce((n,x)=>n+(x.id===key?0:x.bytes),row.bytes)<=budget,'CUT_SPACE');
+        function finish(){
+          for(const hash of drop)sources.delete([owner,key,hash]);
+          if(old&&old.doc.format!==fresh?.format)cuts.delete(keyFor(old.doc,key));
+          if(row)cuts.put(row,keyFor(row.doc,key));
+          set(row);
         }
-        const row=clean({id:key,rev:rev+1,updated:Date.now(),doc:fresh,ready:[...available]});
-        check(all.reduce((n,x)=>n+(x.id===key?0:x.bytes),row.bytes)<=budget,'CUT_SPACE');
-        cuts.put(row,keyFor(row.doc,key));
-        set(row);
+        // WebKit can fail to deliver the abort event if another write is
+        // queued behind a failing Blob put. Save the source in isolation,
+        // still inside this transaction. Only schedule dependent writes in
+        // its success callback, after rechecking identity and cancellation.
+        if(incoming)sources.put(payload,[owner,key,incoming.hash]).onsuccess=checked(finish);
+        else finish();
       });
     });
     // Some WebKit storage modes cannot commit a Blob. Just like Album,
