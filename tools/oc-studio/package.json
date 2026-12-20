@@ -1,0 +1,21 @@
+{
+  "name": "oc-studio",
+  "version": "1.0.0",
+  "description": "Build the static OC Studio 3D renderer and run the FastAPI tests",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "python -m unittest -v",
+    "start": "python -m uvicorn server:app --workers 1"
+  },
+  "type": "module",
+  "dependencies": {
+    "@pixiv/three-vrm": "3.6.1",
+    "esbuild": "0.28.2",
+    "lucide-static": "1.94.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
+  },
+  "private": true
+}

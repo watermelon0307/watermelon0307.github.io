@@ -1,0 +1,184 @@
+"""Reproducible headless browser check. Requires npm ci and Playwright Chromium."""
+
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+from assets import validate_glb
+
+HERE = Path(__file__).resolve().parent
+
+
+def exercise(browser, url, folder):
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    page.set_default_timeout(90_000)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(url)
+    page.wait_for_selector("#angles button")
+    assert page.inner_text("#total") == "12,800"
+    assert "未設定" in page.inner_text("#service")
+    page.click("#next")
+    assert "side" in page.get_attribute("#figure", "src")
+    page.click("#tiers button:nth-child(3)")
+    assert page.is_checked('[data-key="rig"]')
+    assert page.is_disabled('[data-key="rig"]')
+    assert page.inner_text("#total") == "24,800"
+    page.click("#resetConfig")
+    page.click("#modes button:nth-child(2)")
+    page.click("#sample")
+    page.wait_for_selector(".remove")
+    assert page.locator(".slot img").count() == 3
+    page.click("#generate")
+    page.wait_for_selector("#recheck")
+    assert not page.locator("#confirm").count()
+    page.click("#close")
+    page.click("#editTab")
+    page.set_input_files("#modelFile", folder / "fixture.glb")
+    page.wait_for_selector("#surface canvas")
+    assert page.locator("#joint option").count() == 2
+    page.select_option("#joint", "1")
+    page.eval_on_selector(
+        "#joint2", "el=>{el.value=45;el.dispatchEvent(new Event('input'))}"
+    )
+    page.eval_on_selector(
+        "#morph0", "el=>{el.value=80;el.dispatchEvent(new Event('input'))}"
+    )
+    page.select_option("#clip", "0")
+    page.click("#play")
+    page.wait_for_function("Number(document.getElementById('time').value)>0")
+    page.click("#play")
+    page.click("#shading button:nth-child(2)")
+    page.click("#outline")
+    page.eval_on_selector(
+        "#tint", "el=>{el.value='#ff2222';el.dispatchEvent(new Event('input'))}"
+    )
+    page.click("#save")
+    page.click("#saveNow")
+    page.wait_for_selector("dialog", state="hidden")
+    page.reload()
+    page.click("#assets")
+    page.click("[data-open]")
+    page.wait_for_selector("#surface canvas")
+    assert page.input_value("#tint") == "#ff2222"
+    assert page.input_value("#morph0") == "80"
+    for fmt in ("GLB", "GLTF", "OBJ"):
+        page.click("#export")
+        page.select_option("#output", value=fmt)
+        with page.expect_download() as result:
+            page.click("#download")
+        path = folder / ("edited." + fmt.lower())
+        result.value.save_as(path)
+        assert path.stat().st_size > 500
+    assert validate_glb(folder / "edited.glb", {"options": ["rig"]})["skinned"]
+    gltf = json.loads((folder / "edited.gltf").read_text())
+    assert (
+        gltf["skins"]
+        and gltf["animations"]
+        and gltf["meshes"][0]["primitives"][0]["targets"]
+    )
+    page.set_input_files("#modelFile", folder / "edited.glb")
+    page.wait_for_function("document.getElementById('name').textContent==='edited'")
+    page.click("#snapshot")
+    with page.expect_download() as result:
+        page.click("#shoot")
+    result.value.save_as(folder / "shot.png")
+    assert (folder / "shot.png").read_bytes().startswith(b"\x89PNG")
+    page.set_input_files("#modelFile", folder / "fixture.vrm")
+    page.wait_for_function("document.getElementById('tag').textContent==='VRM'")
+    assert page.locator("#joint option").count() >= 15
+    assert page.locator("#morph0").count()
+    page.click("#addAvatar")
+    page.click("#storeAvatar")
+    page.wait_for_selector("dialog", state="hidden")
+    page.reload()
+    page.click("#assets")
+    page.click("[data-avatar]")
+    page.wait_for_function("document.getElementById('tag').textContent==='VRM'")
+    assert not page.is_visible("#addAvatar")
+    page.reload()
+    for w, h in [(1280, 720), (1024, 768), (820, 1180), (390, 844), (360, 740)]:
+        page.set_viewport_size({"width": w, "height": h})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        if w < 761:
+            page.click("#createTab")
+        assert page.is_visible("#generate")
+        if w < 761:
+            page.keyboard.press("Escape")
+        page.click("#rightToggle")
+        if w < 981:
+            assert page.is_visible("#face")
+        page.keyboard.press("Escape")
+    assert not errors, errors
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp, socket.socket() as sock:
+        folder = Path(tmp)
+        subprocess.run(
+            [
+                "node",
+                "fixture.mjs",
+                str(folder / "fixture.glb"),
+                str(folder / "fixture.vrm"),
+            ],
+            cwd=HERE,
+            check=True,
+        )
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        sock.close()
+        env = dict(
+            os.environ,
+            TRIPOSR_HOME="",
+            OC_STUDIO_DATA=tmp,
+            OC_STUDIO_USERS="{}",
+            TRIPO_API_KEY="",
+            MESHY_API_KEY="",
+            HUNYUAN_API_BASE_URL="",
+        )
+        url = f"http://127.0.0.1:{port}"
+        server = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "server:app",
+                "--port",
+                str(port),
+                "--log-level",
+                "warning",
+            ],
+            cwd=HERE,
+            env=env,
+        )
+        try:
+            for _ in range(100):
+                try:
+                    with urllib.request.urlopen(
+                        url + "/api/oc/status", timeout=2
+                    ) as response:
+                        assert response.status == 200
+                    break
+                except OSError:
+                    time.sleep(0.1)
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(
+                    executable_path=shutil.which("chromium"),
+                    args=["--enable-unsafe-swiftshader"],
+                )
+                exercise(browser, url, folder)
+                browser.close()
+                print("Browser check passed")
+        finally:
+            server.terminate()
+            server.wait(timeout=15)

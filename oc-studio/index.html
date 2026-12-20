@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <script src="../yw-idn.js"></script>
+    <script src="../os/avatar-store.js" defer></script>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#19191f" />
+    <title>OC Studio 3D · 餘溫角色工坊</title>
+    <link rel="icon" href="logo.svg" />
+    <link rel="stylesheet" href="studio.css" />
+    <link rel="preload" href="art/front.webp" as="image" />
+    <script type="module" src="studio.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="logo.svg" alt="" /><span>OC STUDIO</span><b>3D</b></div>
+      <nav>
+        <button class="active" id="createTab"><i data-i="sparkles"></i>創作生成</button>
+        <button id="editTab"><i data-i="box"></i>角色編輯</button>
+        <button id="assets"><i data-i="layers"></i>我的資產</button>
+      </nav>
+      <div class="utilities">
+        <button id="wallet" title="虹幣錢包">
+          <img class="gem" src="gem.svg" alt="" /><span>虹幣錢包</span>
+        </button>
+        <button class="icon" id="theme" title="切換主題"><i data-i="sun"></i></button>
+        <button class="icon" id="help" title="使用說明"><i data-i="circle-help"></i></button>
+      </div>
+    </header>
+    <main>
+      <aside class="left">
+        <div id="creation" class="panel">
+          <div class="scroll">
+            <section>
+              <h2>
+                <i data-i="image"></i>角色參考圖<button class="icon end" id="sample" title="使用範例立繪">
+                  <i data-i="images"></i>
+                </button>
+              </h2>
+              <div class="tabs" id="modes">
+                <button class="active">單張立繪</button><button>三視圖</button><button>多角度</button>
+              </div>
+              <div id="uploads"></div>
+              <div id="analysis" hidden></div>
+            </section>
+            <section>
+              <h2>
+                <i data-i="sliders-horizontal"></i>生成設定<button
+                  class="icon end"
+                  id="resetConfig"
+                  title="還原生成設定"
+                >
+                  <i data-i="rotate-ccw"></i>
+                </button>
+              </h2>
+              <div class="row">
+                <label for="engine">生成引擎</label>
+                <div class="select">
+                  <i data-i="boxes"></i
+                  ><select id="engine">
+                    <option value="tripo">Tripo AI</option>
+                    <option value="meshy">Meshy</option>
+                    <option value="hunyuan">Hunyuan3D</option></select
+                  ><i data-i="chevron-down"></i>
+                </div>
+              </div>
+              <p id="draftNote" hidden>
+                自架 CPU · 實驗性幾何草稿<br />限透明或已去背的單張立繪，輸出頂點色
+                GLB。可能有模糊、破面、零件黏連與比例偏差，不含貼圖與綁定。結果僅供檢視，請勿當作完成角色。
+              </p>
+              <div class="row spec">
+                生成規格<button class="icon small" id="specInfo" title="規格與費用說明">
+                  <i data-i="info"></i>
+                </button>
+              </div>
+              <div id="tiers"></div>
+              <div class="row format">
+                <label for="format">匯出格式</label>
+                <div class="select">
+                  <i data-i="file-box"></i
+                  ><select id="format">
+                    <option>GLB</option>
+                    <option>GLTF</option>
+                    <option>OBJ</option>
+                    <option>FBX</option>
+                    <option>VRM</option></select
+                  ><i data-i="chevron-down"></i>
+                </div>
+              </div>
+            </section>
+            <section id="extras">
+              <h2>
+                <button id="toggleExtras">
+                  <i data-i="list-plus"></i>額外選項<i data-i="chevron-down"></i></button
+                ><button class="icon end" id="copy" title="複製生成配置"><i data-i="copy"></i></button>
+              </h2>
+              <div id="addons"></div>
+            </section>
+          </div>
+          <div class="checkout">
+            <button id="quote">
+              預估費用 <i data-i="info"></i><img class="gem end" src="gem.svg" alt="" /><strong
+                id="total"
+              ></strong
+              >虹幣
+            </button>
+            <button class="primary" id="generate"><i data-i="sparkles"></i>生成 3D 模型</button>
+          </div>
+        </div>
+        <div id="editor" class="panel" hidden>
+          <div class="scroll">
+            <section>
+              <h2><i data-i="box"></i>角色模型</h2>
+              <button class="wide" id="import"><i data-i="folder-open"></i>匯入 GLB / VRM</button>
+              <p id="metadata">載入模型後即可旋轉、編輯與匯出。也可從「我的資產」開啟已儲存的版本。</p>
+              <div id="modelTools" hidden>
+                <div class="tabs" id="shading">
+                  <button class="active">原材質</button><button>三渲二</button><button>線框</button>
+                </div>
+                <label class="row">輪廓描邊<input type="checkbox" id="outline" /></label>
+                <button class="wide" id="addAvatar" hidden>將原檔加入餘溫「我的 VRM」</button>
+                <button class="wide" id="restore"><i data-i="undo-2"></i>還原載入時的狀態</button>
+              </div>
+            </section>
+            <section id="parts" hidden></section>
+            <section id="morphs" hidden></section>
+            <section id="skeleton" hidden></section>
+            <section id="animation" hidden></section>
+            <section id="limits">
+              <h2><i data-i="info"></i>編輯能力</h2>
+              <p>
+                部件、表情與動作依模型內附資料開放。未綁定的模型無法直接套用骨骼動作。此版本未開放局部 AI
+                重生成與自動換裝。
+              </p>
+            </section>
+          </div>
+          <div class="checkout" id="editActions" hidden>
+            <button class="wide" id="save"><i data-i="save"></i>儲存新版本</button>
+            <button class="primary" id="export"><i data-i="download"></i>匯出模型</button>
+          </div>
+        </div>
+      </aside>
+      <div id="viewport">
+        <div id="environment"></div>
+        <div id="grid"></div>
+        <div id="stage">
+          <div class="orbit"></div>
+          <div class="platform"></div>
+          <div id="shadow"></div>
+        </div>
+        <div id="surface">
+          <img id="figure" draggable="false" src="art/front.webp" alt="夜羽範例角色立繪" />
+        </div>
+        <div class="viewportTop">
+          <button class="icon" id="leftToggle" title="收合或展開左側工具">
+            <i data-i="panel-left"></i>
+          </button>
+          <div id="title"><span id="name">夜羽</span><span id="tag">範例立繪</span></div>
+          <button class="icon end" id="snapshot" title="拍攝與下載圖片"><i data-i="camera"></i></button>
+          <button class="icon" id="expand" title="專注模式 (F)"><i data-i="maximize"></i></button>
+          <button class="icon" id="rightToggle" title="收合或展開右側工具">
+            <i data-i="panel-right"></i>
+          </button>
+        </div>
+        <div class="tools">
+          <button class="icon active" id="orbit" title="切換視角 / 旋轉 (R)">
+            <i data-i="rotate-3d"></i>
+          </button>
+          <button class="icon" id="hand" title="平移 (H)"><i data-i="hand"></i></button>
+          <hr />
+          <button class="icon" id="zoomIn" title="放大 (+)"><i data-i="zoom-in"></i></button>
+          <button class="icon" id="zoomOut" title="縮小 (-)"><i data-i="zoom-out"></i></button>
+          <button class="icon" id="fit" title="重設視角 (0)"><i data-i="scan"></i></button>
+        </div>
+        <div class="views">
+          <button id="prev" class="icon" title="上一視角"><i data-i="chevron-left"></i></button>
+          <div id="angles">
+            <button class="active">正面</button><button>側面</button><button>背面</button>
+          </div>
+          <button id="next" class="icon" title="下一視角"><i data-i="chevron-right"></i></button>
+        </div>
+        <canvas id="axis" width="144" height="144" aria-label="方向軸"></canvas>
+        <div id="busy" role="status" hidden></div>
+      </div>
+      <aside class="right">
+        <div class="scroll">
+          <section>
+            <h2>
+              <i data-i="scan-face"></i>面部特寫<button
+                id="faceFocus"
+                class="icon end"
+                title="切換全身與特寫"
+              >
+                <i data-i="expand"></i>
+              </button>
+            </h2>
+            <div id="face"><img src="art/front.webp" alt="面部參考" draggable="false" /></div>
+          </section>
+          <section>
+            <h2>
+              <i data-i="sun"></i>場景光照<button class="icon end" id="resetLight" title="還原場景光照">
+                <i data-i="rotate-ccw"></i>
+              </button>
+            </h2>
+            <div id="lights">
+              <button class="active"><b></b>棚拍</button><button><b></b>日光</button
+              ><button><b></b>夜晚</button><button><b></b>舞台</button>
+            </div>
+            <div id="ranges"></div>
+          </section>
+          <section>
+            <h2><i data-i="palette"></i>背景設定</h2>
+            <div id="swatches"></div>
+            <label class="row">地面網格<input id="showGrid" type="checkbox" checked /></label>
+            <label class="row">角色陰影<input id="showShadow" type="checkbox" checked /></label>
+            <label class="row">展示台<input id="showStage" type="checkbox" checked /></label>
+          </section>
+        </div>
+      </aside>
+    </main>
+    <footer>
+      <button id="tasks">
+        <i data-i="list-checks"></i>生成任務 <b id="count">0</b><i data-i="chevron-up"></i>
+      </button>
+      <button id="service"><b></b><span>檢查服務中</span></button>
+      <span class="guide"><i data-i="mouse"></i>拖曳切換視角<i data-i="arrow-up-down"></i>滾輪縮放</span>
+      <button id="keys" class="end"><i data-i="keyboard"></i>快捷鍵</button>
+    </footer>
+    <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden />
+    <input type="file" id="modelFile" accept=".glb,.vrm" hidden />
+    <dialog>
+      <div class="modalTitle">
+        <h2></h2>
+        <button id="close" class="icon end" title="關閉"><i data-i="x"></i></button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>
