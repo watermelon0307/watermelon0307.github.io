@@ -1736,4 +1736,54 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
   assert.equal((await send("withdraw",{id,pin,confirm:true})).status,200);
   assert.deepEqual(calls,[{fn:"warmth_sdk_withdraw",args:{p_user:uid,p_id:id,p_pin:pin,p_confirm:true}}]);
   console.log("✓ authenticated SDK releases, integrity, content, consent and protected delivery");
+  {
+  const session=()=>{
+    const {call,calls,raw}=setup({rpc:{
+      warmth_sdk_station:a=>({issuer,app:a.p_app}),
+      warmth_sdk_handoff:a=>({state:a.p_step,nonce:a.p_record.nonce,duplicate:false}),
+      warmth_sdk_fetch:a=>sent
+    }});
+    return {calls,raw,send:(verb:string,body:any)=>call("POST","/market/sdk/"+verb,body)};
+  };
+  const {calls,raw,send}=session();
+  const H=release.handoff,newKey=await release.newKey(),app=program.sdk.id;
+  const request=await H.endorse({format:H.protocol,issuer,app,version:"1.0.0",seq:1,nonce:kit.random(),
+    previous:signed.seal.key,replacement:await release.publicKey(newKey),expires:1867200432},"request",newKey);
+  const approval=await H.endorse(request,"approval",key);
+  const activation=await H.endorse(approval,"activation",newKey);
+  for(const name of ["station","handoff"])
+    assert.equal((await raw("POST","/market/sdk/"+name,{},JSON.stringify({app}))).status,401);
+  for(const item of [{app,uid},{app:42},{app:"not an app"},{id:app},{}])
+    assert.equal((await send("station",item)).status,400);
+  assert.equal((await send("station",{app})).status,200);
+  assert.deepEqual(calls.shift(),{fn:"warmth_sdk_station",args:{p_user:uid,p_app:app}});
+  for(const [step,record] of Object.entries({request,approval,activation,cancel:{nonce:request.nonce}})) {
+    const {send,calls}=session();
+    const offer={app,step,record,confirm:true};
+    for (const patch of [{confirm:false},{uid},{step:"write"},{record:{}},{record:{...record,secret:uid}}])
+      assert.equal((await send("handoff",{...offer,...patch})).status,400);
+    if(step!=="cancel"){
+      for(const patch of [{issuer:await release.issuer("other")},{app:app+"x"},{approval:"0".repeat(128)},
+          {nonce:kit.random()},{request:approval.approval},{expires:1867200420},{extra:0}])
+        assert.equal((await send("handoff",{...offer,record:{...record,...patch}})).status,400);
+    }
+    assert.equal(calls.length,0);
+    assert.equal((await send("handoff",offer)).status,200);
+    assert.deepEqual(calls.shift(),{fn:"warmth_sdk_handoff",args:{p_user:uid,p_app:app,p_step:step,p_record:record,p_confirm:true}});
+  }
+  const newer=await release.sign({...program,sdk:{...program.sdk,version:"1.0.1"}},issuer,"original",newKey);
+  sent={id,...newer,history:[activation]};
+  const after={id,pin:newer.seal.pin};
+  const ok=await send("fetch",after);
+  assert.equal(ok.status,200);assert.deepEqual(await ok.json(),sent);
+  for(const history of [[approval],[{...activation,app:"another.app.demo"}],null,[{...activation,activation:request.request}]]){
+    sent={...sent,history};
+    assert.equal((await send("fetch",after)).status,400);
+  }
+  const burst=session();
+  for(let i=0;i<30;i++)assert.equal((await burst.send("station",{app})).status,200);
+  assert.equal((await burst.send("handoff",{step:"request",app,record:request,confirm:true})).status,429);
+  assert.equal(burst.calls.length,30);
+  console.log("✓ authenticated per-app handoffs, required confirmations, signatures, historical delivery, burst cap");
+  }
 }

@@ -167,7 +167,103 @@ const publicAPI={crypto:globalThis.crypto};
     const before=fields(old),after=fields(fresh);
     need(before.issuer===after.issuer&&before.key===after.key,'source_conflict');
   }
-  const value=Object.freeze({fields,verify,sign,upgrade,publicKey,newKey,fingerprint,issuer,format});
+  // Ownership changes are scoped to one app. Never export the old key,
+  // relax v1 verification, or let a request alone authorise an install.
+  const protocol='warmth.handoff/1';
+  const stages=['request','approval','activation'];
+  const header=['format','issuer','app','seq','version','previous','replacement','nonce','expires'];
+  const limit=32;
+  const transfer=ok=>need(ok,'bad_handoff');
+  function handoffRecord(value,depth){
+    transfer(Number.isInteger(depth)&&depth>=0&&depth<=3);
+    const keys=header.concat(stages.slice(0,depth));
+    transfer(K.record(value,keys));
+    const body=Object.fromEntries(keys.map(k=>[k,value[k]]));
+    transfer(body.format===protocol&&text(body.issuer,hex)&&Number.isSafeInteger(body.seq)&&
+      body.seq>=1&&body.seq<=limit&&text(body.previous,point)&&text(body.replacement,point)&&
+      body.previous!==body.replacement&&text(body.nonce,/^[a-f0-9]{32}$/)&&
+      Number.isSafeInteger(body.expires)&&body.expires>0&&body.expires<10000000000&&
+      stages.slice(0,depth).every(name=>text(body[name],sig)));
+    K.manifest({api:1,id:body.app,version:body.version,permissions:[]});
+    return body;
+  }
+  // Domain separation and a fixed tuple, including preceding signatures.
+  // Wire data never carries executable source, private keys or a URL.
+  function statement(body,i){
+    return utf8(JSON.stringify([protocol,stages[i],...header.slice(1).map(k=>body[k]),
+      ...stages.slice(0,i).map(k=>body[k])]));
+  }
+  const signingPoint=(body,i)=>i===1?body.previous:body.replacement;
+  async function validateHandoff(raw,depth=3){
+    const body=handoffRecord(raw,depth);
+    for(let i=0;i<depth;i++){
+      let ok=false;
+      try{
+        const key=await root.crypto.subtle.importKey('raw',bytes(signingPoint(body,i)),alg,false,['verify']);
+        ok=await root.crypto.subtle.verify(suite,key,bytes(body[stages[i]]),statement(body,i));
+      }catch{}
+      need(ok,'bad_signature');
+    }
+    return body;
+  }
+  async function endorse(raw,stage,pair){
+    const i=stages.indexOf(stage);
+    transfer(i>=0);
+    const body=await validateHandoff(raw,i);
+    need(await publicKey(pair)===signingPoint(body,i),'publisher_changed');
+    body[stage]=asHex(await root.crypto.subtle.sign(suite,pair.privateKey,statement(body,i)));
+    return validateHandoff(body,i+1);
+  }
+  // Reject gaps, reused keys, cycles, reordering and edits. The expiry
+  // bounds online activation. A completed certificate remains verifiable
+  // after the device exchange window ends. It is NOT market approval.
+  async function lineage(issuer,app,signer,history){
+    transfer(text(issuer,hex)&&text(signer,point)&&Array.isArray(history)&&history.length<=limit);
+    const list=Array.from(history,x=>handoffRecord(x,3)),seen=new Set(),ids=new Set();
+    let prior;
+    for(const [n,x] of list.entries()){
+      transfer(x.issuer===issuer&&x.app===app&&x.seq===n+1&&!ids.has(x.nonce));
+      if(prior)transfer(x.previous===prior.replacement&&K.compare(x.version,prior.version)>=0);
+      seen.add(x.previous);
+      transfer(!seen.has(x.replacement));
+      ids.add(x.nonce);prior=x;
+    }
+    if(prior)transfer(prior.replacement===signer);
+    for(const item of list)await validateHandoff(item);
+    return list;
+  }
+  async function authorize(pkg,seal,history=[],prior=null){
+    const next=await verify(pkg,seal);
+    const {issuer,key}=next.seal,{id,version}=next.pkg.sdk;
+    const list=await lineage(issuer,id,key,history);
+    // The old signer can only delegate versions above its existing head.
+    if(list.length)transfer(K.compare(version,list.at(-1).version)>0);
+    if(prior){
+      const before=await verify(prior.pkg,prior.seal);
+      need(before.seal.issuer===issuer&&before.pkg.sdk.id===id,'source_conflict');
+      need(K.compare(version,before.pkg.sdk.version)>0,'obsolete');
+      // A prior signed export may contain a verified prefix. Preserve
+      // that lineage even if the new version uses the same public key.
+      if(prior.history!==undefined){
+        const pinned=await lineage(issuer,id,before.seal.key,prior.history);
+        if(pinned.length){
+          const checkpoint=pinned.at(-1);
+          transfer(K.compare(before.pkg.sdk.version,checkpoint.version)>0);
+          need(pinned.length<=list.length&&JSON.stringify(pinned)===JSON.stringify(list.slice(0,pinned.length)),
+            'source_conflict');
+        }
+      }
+      const arrival=list.find(x=>x.replacement===before.seal.key);
+      if(arrival)need(K.compare(before.pkg.sdk.version,arrival.version)>0,'source_conflict');
+      if(before.seal.key!==key){
+        const step=list.find(x=>x.previous===before.seal.key);
+        need(step&&K.compare(before.pkg.sdk.version,step.version)<=0,'source_conflict');
+      }
+    }
+    return {...next,history:list};
+  }
+  const handoff=Object.freeze({protocol,limit,validate:validateHandoff,endorse,lineage,authorize});
+  const value=Object.freeze({handoff,fields,verify,sign,upgrade,publicKey,newKey,fingerprint,issuer,format});
   if(typeof module==='object'&&module.exports)module.exports=value;
   else Object.defineProperty(root,'YWRelease',{value});
 })(globalThis,typeof module==='object'&&module.exports?require('./yw-sdk.js'):globalThis.YWDevKit);

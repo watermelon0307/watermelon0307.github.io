@@ -35,9 +35,26 @@ declare global {
   interface Window { readonly WarmthSDK?: WarmthClient }
 }
 
+/** Delegation for one application only. Requires all three signatures. */
+export interface Handoff {
+  readonly format: 'warmth.handoff/1'
+  readonly issuer: string
+  readonly app: string
+  readonly seq: number
+  readonly version: string
+  readonly previous: string
+  readonly replacement: string
+  readonly nonce: string
+  readonly expires: number
+  readonly request: string
+  readonly approval: string
+  readonly activation: string
+}
+
 /** Public export only. These records contain no secret or automatic grant. */
 export interface SignedRelease {
   readonly pkg: Package
+  readonly history?: ReadonlyArray<Handoff>
   readonly seal: Readonly<{
     format: 'warmth.release/1'
     issuer: string

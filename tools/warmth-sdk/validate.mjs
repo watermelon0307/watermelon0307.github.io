@@ -13,9 +13,9 @@ async function read(path,limit) {
   return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
 }
 async function signed(file){
-  const doc=JSON.parse(await read(file,410000));
-  kit.check(kit.record(doc,['pkg','seal']),'bad_release');
-  return release.verify(doc.pkg,doc.seal);
+  const doc=JSON.parse(await read(file,450000));
+  kit.check(kit.record(doc,['pkg','seal','history'],['pkg','seal']),'bad_release');
+  return release.handoff.authorize(doc.pkg,doc.seal,doc.history);
 }
 async function run(args) {
   let pkg,publisher;
@@ -24,12 +24,11 @@ async function run(args) {
     pkg=current.pkg;
     if(args.length===4){
       const prev=await signed(args[3]);
-      release.upgrade(prev.seal,seal);
       kit.check(prev.pkg.sdk.id===pkg.sdk.id,'different_package');
-      kit.check(kit.compare(pkg.sdk.version,prev.pkg.sdk.version)>0,'obsolete');
+      await release.handoff.authorize(pkg,seal,current.history,prev);
     }
     publisher={issuer:seal.issuer,rights:seal.rights,keySHA256:await release.fingerprint(seal.key),
-      signature:'verified',marketStatus:'not_checked'};
+      signature:'verified',marketStatus:'not_checked',...current.history.length?{transfers:current.history.length}:{}};
   }else if(args[0]==='pack'&&args.length===4) {
     const doc=JSON.parse(await read(args[1],40000));
     kit.check(!Object.hasOwn(doc,'html'),'already_packed');
