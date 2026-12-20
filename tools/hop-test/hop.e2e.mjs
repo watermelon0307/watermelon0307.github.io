@@ -366,6 +366,13 @@ async function layout(vpName, viewport) {
   const bad = [];
   const look = async (name) => {
     await sleep(380);
+    // 彈出面板（平板橫放是從 96% 放大進場）要等動畫跑完再量，不然慢的機器會量到縮小中的尺寸。
+    await page.waitForFunction(() => {
+      const w = document.getElementById('hopsheet');
+      if (!w || w.hidden || !w.classList.contains('on')) return true;
+      const s = w.querySelector('.hop-sheet');
+      return !s || (getComputedStyle(s).transform === 'none' && !s.getAnimations().some((a) => a.playState === 'running'));
+    }, null, { timeout: 4000 }).catch(() => {});
     await shot(page, 'layout-' + vpName + '-' + name);
     const r = await page.evaluate(LAYOUT_CHECK);
     if (r.overflow || r.small.length || r.fonts.length || r.out.length) bad.push({ name, ...r });
