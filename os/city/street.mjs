@@ -5,7 +5,7 @@ import {traveler,train,visitor} from './commuter.mjs';
 import {light} from './engine.mjs';
 import {pitch,lots,point,near,areas} from './grid.mjs';
 
-export function street(canvas,context,lost){
+export function street(canvas,context,lost,islands=null){
   const scene=new T.Scene(),renderer=new T.WebGLRenderer({canvas,context,antialias:true,alpha:false,powerPreference:'low-power'});
   const camera=new T.OrthographicCamera(-8,8,8,-8,.1,168),ray=new T.Raycaster(),probe=new T.Vector3();
   const ground=new T.Plane(new T.Vector3(0,1,0),0);
@@ -13,10 +13,10 @@ export function street(canvas,context,lost){
   scene.add(sun,sky);
   const water=lib.layer(scene),blocks=lib.layer(scene),track=lib.layer(scene);
   const car=lib.layer(scene,true),person=traveler(scene,lib),feet=lib.layer(person.group,true);
-  const staticObjects=railway(),shadow=parts();
+  const staticObjects=islands?[]:railway(),shadow=parts();
   shadow.drum('#516069',0,.023,0,.451,.033,.306);
   feet.put([shadow.list]);
-  car.put([train()]);
+  car.put([islands?islands.launch():train()]);
   let w=1,h=1,view='',colour='',steps,sign='',disposed=false,night=false;
   const cache=new Map();
   let guests,roster,orientation;
@@ -29,7 +29,7 @@ export function street(canvas,context,lost){
   }
   function updateScene(city){
     const time=light(city);
-    const seed=time.period+'-'+time.sky;
+    const seed=time.period+'-'+time.sky+'-'+(islands?islands.level(city):'');
     if(seed!==colour){
       colour=seed;
       const foggy=time.sky==='薄霧',rain=time.sky==='飄雨';
@@ -41,14 +41,17 @@ export function street(canvas,context,lost){
       scene.background=new T.Color(rain?'#91adbe':back);
       scene.fog=new T.Fog(rain?'#a6b7ca':haze,foggy?55:60,foggy?73:rain?79:91);
       const model=parts();
-      model.box(tide,98,-.77,67,450,.5,370);
-      for(let i=0;i<160;i++){
-        const x=i*17.53%265-36,z=i*23.926%29+126.812;
-        model.box(night?'#365c7a':'#9edbd9',x,-.491,z,.85+i%3*.554,.029,.079);
+      if(islands)islands.sea(model,city,tide,night);
+      else{
+        model.box(tide,98,-.77,67,450,.5,370);
+        for(let i=0;i<160;i++){
+          const x=i*17.53%265-36,z=i*23.926%29+126.812;
+          model.box(night?'#365c7a':'#9edbd9',x,-.491,z,.85+i%3*.554,.029,.079);
+        }
       }
       water.put([model.list]);
     }
-    const changed=city.done.join(',')+'-'+night+'-'+(city.windowKey||'');
+    const changed=(islands?islands.revision(city):city.done.join(','))+'-'+night+'-'+(city.windowKey||'');
     if(changed!==sign){
       sign=changed;cache.clear();view='';
     }
@@ -60,12 +63,12 @@ export function street(canvas,context,lost){
     if(key===view)return;
     view=key;
     const jobs=[staticObjects];
-    for(const lot of lots){
+    for(const lot of islands?.blocks||lots){
       const dist=Math.max(Math.abs(lot.x/pitch-a),Math.abs(lot.z/pitch-b));
       if(dist>radius)continue;
       const detail=dist<2;
       const k=lot.x+':'+lot.z+':'+detail;
-      if(!cache.has(k))cache.set(k,blockParts(lot,city,night,detail));
+      if(!cache.has(k))cache.set(k,(islands?.blockParts||blockParts)(lot,city,night,detail));
       jobs.push(cache.get(k));
     }
     blocks.put(jobs);
@@ -92,7 +95,7 @@ export function street(canvas,context,lost){
     const rise=.72,base=Math.cos(rise)*58;
     neighborhood(x,z,Math.hypot(sx,height/Math.sin(rise)),city);
     camera.left=-sx;camera.right=sx;camera.top=height*1.19;camera.bottom=-height*.81;
-    const focus=ride?railHeight+1:1;
+    const focus=ride&&!islands?railHeight+1:1;
     camera.position.set(x+Math.sin(angle)*base,Math.sin(rise)*58+focus,z+Math.cos(angle)*base);
     camera.lookAt(x,focus,z);
     camera.updateProjectionMatrix();camera.updateMatrixWorld();
@@ -101,10 +104,13 @@ export function street(canvas,context,lost){
     person.pose(x,z,heading,stride,city.waving);
     group(city.peers,angle);
     person.group.visible=!ride;
-    const pin=near(city.at);
-    const station=areas[pin?.kind===0?pin.area:0];
-    car.group.position.set(ride?x:station.x+(station.x===165?-6.76:5.32),railHeight+.026,ride?z:station.z-railInset);
-    car.group.rotation.y=ride?ride.angle:0;
+    if(islands)islands.moor(car.group,city,x,z,ride);
+    else{
+      const pin=near(city.at);
+      const station=areas[pin?.kind===0?pin.area:0];
+      car.group.position.set(ride?x:station.x+(station.x===165?-6.76:5.32),railHeight+.026,ride?z:station.z-railInset);
+      car.group.rotation.y=ride?ride.angle:0;
+    }
     route(trail);renderer.render(scene,camera);
   }
   function project(x,z,y=.18){

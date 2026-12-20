@@ -6,13 +6,14 @@ import {chip} from './controls.mjs';
 
 // Render immediately after the WebGL draw. Only pixels from the virtual
 // scene enter the image. Do not read the OS, journal text, account or camera.
-export function souvenir(screen,city,mode){
+export function souvenir(screen,city,mode,atlas=null){
   const canvas=document.createElement('canvas');
   canvas.width=960;canvas.height=1200;
   const c=canvas.getContext('2d',{alpha:false});
   if(!c||!screen?.width||!screen?.height)throw Error('graphics');
-  const here=near(city.at),district=areas[location(city.at)],clock=light(city);
-  const code=here?.code||String.fromCharCode(65+location(city.at));
+  const here=(atlas?.near||near)(city.at),area=(atlas?.location||location)(city.at);
+  const district=(atlas?.areas||areas)[area],clock=light(city);
+  const code=here?.code||String.fromCharCode((atlas?71:65)+area);
   const ink='#12384c',red='#bf5241',paper='#fff8e8';
   c.fillStyle=paper;c.fillRect(0,0,960,1200);
   const gradient=c.createLinearGradient(0,0,960,0);
@@ -31,9 +32,9 @@ export function souvenir(screen,city,mode){
   line(36,924,888,10,gradient);
   line(36,958,13,116,district.hue);
   text(74,986,t(district.name)+'  /  '+clock.shown,28,592,district.hue);
-  text(71,1060,t(here?.name||'新霓市海岸線'),55,588);
+  text(71,1060,t(here?.name||(atlas?'潮汐列島':'新霓市海岸線')),55,588);
   line(36,1102,888,2,'#c5c6b9');
-  text(37,1158,'NEON CITY   /   COAST',26,475,ink,mono);
+  text(37,1158,atlas?'TIDE   /   ISLANDS':'NEON CITY   /   COAST',26,475,ink,mono);
   text(618,1158,'WARMTH  WORLD',27,305,district.hue,mono);
   c.save();
   c.translate(814,997);c.rotate(-.145);

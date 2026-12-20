@@ -376,3 +376,29 @@
 @media (max-height:520px){
   #city-sheet[data-wall] .ct-footer{position:static}
 }
+
+/* The island boards use the same focus, safe area and reduced-motion
+   preferences as the original coast. Tap targets stay usable without drag. */
+#city-sheet .ct-tidal{width:100%;border-bottom:1px solid var(--line);color:var(--active)}
+#city-sheet .ti-pair{border:0;margin:12px 0 0;padding:0;min-width:0}
+#city-sheet .ti-pair legend{margin:0 0 6px;padding:0;line-height:1.55;font-weight:650}
+#city-sheet .ti-pair .ct-chip{padding:8px 10px;min-height:44px}
+#city-sheet .ti-course{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:5px;width:min(100%,320px);margin:14px auto 10px}
+#city-sheet .ti-course button,#city-sheet .ti-patch>*{min-height:46px;display:grid;place-items:center;
+  border-radius:12px;background:var(--tint);font:700 20px/1.2 system-ui;color:var(--active);border:1px solid var(--line)}
+#city-sheet .ti-course [data-cell="sea"]:enabled{border:2px dashed var(--active);background:var(--surface)}
+#city-sheet .ti-course [data-cell="route"]{background:var(--active);color:var(--surface);opacity:1}
+#city-sheet .ti-course [data-cell="mark"]{background:#ffdd9f;color:#473012;opacity:1}
+#city-sheet .ti-course [data-cell="mark"]:enabled{border:2px solid #8d4525}
+#city-sheet .ti-course [data-cell="rock"]{background:#786b68;color:#fff;opacity:1}
+#city-sheet .ti-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(113px,1fr));gap:12px}
+#city-sheet .ti-patch{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
+#city-sheet .ti-patch b{background:var(--surface);color:var(--ink);border:1px dashed var(--line)}
+#city-sheet .ti-patch button{font-size:24px}
+#city-sheet .ti-log{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+#coast[data-region=islands] .ct-item{width:100%}
+#coast[data-region=islands] .ct-row{flex-wrap:wrap;gap:8px}
+#coast[data-region=islands] .ct-item .grow{min-width:0}
+#coast[data-region=islands] .ct-actions{display:flex}
+#coast[data-region=islands] .ct-body :is(p,b,span,small,button){overflow-wrap:anywhere}

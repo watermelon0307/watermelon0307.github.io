@@ -10,14 +10,15 @@ const railway=i=>({x:areas[i].x-railInset,z:areas[i].z-railInset});
 
 // Only animate a committed move. Reduced motion, a skipped ride and an
 // interrupted frame all end at exactly the same verified journal position.
-export function travel(prev,op,payload){
+export function travel(prev,op,payload,atlas){
   if(op==='walk'){
-    const path=trace(prev.at,payload.moves);
+    const path=(atlas?.trace||trace)(prev.at,payload.moves);
     if(!path)return null;
     const n=path.length-1;
     return {duration:Math.min(5500,n*105,590+n*43),path:path.map(point),trail:path};
   }
   if(op==='ride'){
+    if(atlas)return atlas.crossing(prev,payload.area);
     const origin=near(prev.at),to=payload.area;
     if(origin?.kind!==0)return null;
     const stops=service(origin.area,to);
@@ -38,7 +39,8 @@ export function frame(motion,progress){
 }
 
 export class View{
-  constructor(el,city,events){
+  constructor(el,city,events,atlas=null){
+    this.atlas=atlas;
     this.el=el;this.city=city;this.events=events;
     this.angle=home;this.zoom=1;this.mode='';this.busy=false;
     this.epoch=0;this.raf=0;this.renderer=null;this.disposed=false;
@@ -101,11 +103,11 @@ export class View{
       try{
         context=node.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'low-power'});
         if(!context)throw Error('graphics');
-        const {street}=await import('./street.mjs');
+        const [{street},islands]=await Promise.all([import('./street.mjs'),this.atlas?import('./tide-street.mjs'):null]);
         if(!active()||context.isContextLost())throw Error('graphics');
         this.renderer=street(node,context,()=>{
           if(active())this.fallback();
-        });
+        },islands);
         this.mode='3d';
       }catch{
         context?.getExtension('WEBGL_lose_context')?.loseContext();
@@ -114,7 +116,7 @@ export class View{
       }
     }
     if(flat){
-      this.renderer=chart(node);this.mode='flat';
+      this.renderer=chart(node,this.atlas);this.mode='flat';
     }
     this.canvas=node;this.el.prepend(node);
     this.busy=false;this.events.mode(this.mode);
@@ -163,7 +165,7 @@ export class View{
   }
   update(city,op,payload){
     if(this.disposed)return;
-    const motion=this.reduce.matches?null:travel(this.city,op,payload);
+    const motion=this.reduce.matches?null:travel(this.city,op,payload,this.atlas);
     this.city=city;
     if(motion&&this.renderer){
       this.motion={...motion,start:performance.now()};
@@ -192,9 +194,9 @@ export class View{
     if(motion){this.motion=null;this.events.moving(false);}
   }
   place(){
-    const at=near(this.city.at),target=nextPlace(this.city);
+    const at=(this.atlas?.near||near)(this.city.at),target=(this.atlas?.nextPlace||nextPlace)(this.city);
     const labels=[],pos=point(this.city.at);
-    for(const pin of pins){
+    for(const pin of this.atlas?.pins||pins){
       if(Math.abs(pos.x-pin.x)>65||Math.abs(pos.z-pin.z)>65)continue;
       const p=this.renderer.project(pin.x,pin.z);
       const here=pin===at;

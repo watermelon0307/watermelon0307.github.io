@@ -94,9 +94,15 @@ async function coastSave(op,payload){
     const cmd={...scope(s.trip),revision:s.trip.revision,op,payload};
     const hash=JSON.stringify(['coast',cmd]);
     if(s.pending?.hash!==hash)s.pending={hash,key:uuid()};
+    if(op==='tide-embark')await islands();
+    if(!s.visible||city!==s.city)return;
     const next=await api(from+'/coast',{...cmd,key:s.pending.key});
     if(city!==s.city)return;
     s.pending=null;s.trip=saved=next;
+    if(op==='tide-embark'||op==='tide-return'){
+      closeCity();
+      await enterCity(next);
+    }
   });
   return saved;
 }
@@ -142,18 +148,21 @@ async function enterCompany(hint){
     throw Error('coast_assets');
   }
 }
-async function enterCity(){
+const islands=()=>import('../city/islands.mjs').catch(()=>{throw Error('coast_assets');});
+async function enterCity(resume=null){
   if(!s.trip||s.city||s.tab!=='map'||s.land)return;
   const epoch=s.epoch;
   const {Coast}=await import('../city/app.mjs').catch(()=>{throw Error('coast_assets');});
   if(!s.visible||epoch!==s.epoch||!current())return;
-  const next=await api(from+'/coast',scope(s.trip));
+  const next=resume||await api(from+'/coast',scope(s.trip));
+  const Scene=next.tide?.away?(await islands()).Islands:Coast;
+  if(!s.visible||epoch!==s.epoch||!current())return;
   s.trip=next;
   dismiss(true);$('toast').hidden=true;
   const el=$('coast');
   root.dataset.city='open';el.hidden=false;
   try{
-    s.city=new Coast(el,next,{save:coastSave,close:returnToMap,check:withCoast,toast,
+    s.city=new Scene(el,next,{save:coastSave,close:returnToMap,check:withCoast,toast,
       flat:s.cityFlat,prefer:value=>{s.cityFlat=value;}});
     await s.city.start();
   }catch{

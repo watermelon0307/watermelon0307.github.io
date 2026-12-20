@@ -81,12 +81,24 @@ export function rail(trip,distance){
   const first=on?p:closest(city,distance),origin=first.area;
   return {title:'環線電車',body:h`<div class="ct-note"><small>${t(on?'現在月臺':'最近車站')}</small>
     <h3>${name(first)}</h3>${!on?h`<p>${t(trip.shared?'抵達月臺後就能搭車。':'抵達月臺後就能搭車。每站經過九分鐘的城市時間。')}</p>${walk(first,distance)}`:''}</div>
+    ${on&&!trip.shared?h`<button type="button" class="ct-item ct-tidal" data-city="islands">
+      ${mark('compass')}<span class="grow"><b>${t('潮汐列島')}</b>
+      <small>${t('轉乘渡船，前往三座離島。')}</small></span>${mark('next')}</button>`:''}
     <div class="ct-list">${loop.filter(i=>i!==origin).map(i=>{
       const pin=pins[i*8],hops=service(origin,i).length-1;
       return h`<button class="ct-item" type="button" data-city="${on?'line':'spot'}" data-key="${on?i:pin.id}">
         ${stop(pin)}<span class="grow"><b>${t(pin.name)}</b><small>${t(areas[i].name)}</small></span>
         <small>${on?trip.shared?hops+' '+t('站'):hops*9+' '+t('分鐘'):steps(distance[pin.at])}</small>${mark('next')}</button>`;
     })}</div>${on&&!trip.shared?seal(trip,origin):''}`};
+}
+export function departure(trip){
+  const city=trip.coast;
+  return {title:'潮汐列島',body:h`<div class="ct-note"><small>${t('現在月臺')}</small>
+    <h3>${name(near(city.at))}</h3>
+    <p>${t('接駁船經過十五分鐘的城市時間。海岸線的位置和原有委託都會保留。')}</p>
+    <p>${t('在島上觀察潮汐、修復棲地、繪製航線和拼貼牆畫。可以從任一座碼頭返程。')}</p>
+    ${trip.tide?h`<p>${t('繼續上次的列島進度')} · ${trip.tide.seen.length} / 24</p>`:''}</div>`,
+    actions:[chip('back','返回'),chip('tide-embark','搭船出發','','strong','compass')]};
 }
 export function line(city,i){
   const stations=service(near(city.at).area,i),n=(stations.length-1)*9;

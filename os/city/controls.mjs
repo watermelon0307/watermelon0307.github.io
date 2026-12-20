@@ -35,16 +35,17 @@ export const chip=(action,label,id='',kind='',icon='',disabled=false)=>h`<button
 export const tool=(action,label,icon,id='')=>h`<button type="button" class="ct-tool" data-city="${action}"
   data-key="${id}" title="${t(label)}" aria-label="${t(label)}">${mark(icon)}</button>`;
 export const delivery=['mail','tree','lamp'];
-export const stop=pin=>h`<span class="ct-stop" style="--code:${areas[pin.area].hue}">${pin.code}</span>`;
+export const stop=pin=>h`<span class="ct-stop" style="--code:${pin.hue||areas[pin.area].hue}">${pin.code}</span>`;
 export const name=pin=>h`<span class="ct-name">${stop(pin)} ${t(pin.name)}</span>`;
 export const stampCode=i=>'city-'+areas[i].key;
 export const collected=(trip,i)=>trip.state.album.some(c=>c.code===stampCode(i));
 export const placeName=at=>t(near(at)?.name||areas[location(at)].name);
 export const steps=n=>n+' '+t('步');
 const commands=[['index','地圖','map'],['rail','電車','rail'],['jobs','委託','work'],['face','旅人','person'],['log','足跡','log']];
+const islands=[['index','地圖','map'],['rail','渡船','rail'],['jobs','修復','work'],['face','旅人','person'],['log','觀察','log']];
 const together=[['index','地圖','map'],['rail','電車','rail'],['jobs','接力','work'],['crew','同行','person'],['wave','招呼','turn']];
-export function layout(shared=false){
-  return h`<div id="city-view" tabindex="0" role="application" aria-label="${t('海岸線街景。方向鍵移動，M 開地圖，Esc 返回。')}">
+export function layout(shared=false,tide=false){
+  return h`<div id="city-view" tabindex="0" role="application" aria-label="${t(tide?'潮汐列島。方向鍵移動，M 開地圖，Esc 返回。':'海岸線街景。方向鍵移動，M 開地圖，Esc 返回。')}">
       <div id="city-tags"></div>${shared?h`<div id="city-shouts" role="status"></div>`:''}</div>
     <div class="ct-top">
       ${tool('exit',shared?'離開同行':'回到旅途手帳','back')}
@@ -63,8 +64,8 @@ export function layout(shared=false){
       data-city="step" data-key="${d}">${mark('next')}</button>`)}</div>
     <section class="ct-status" id="city-status" aria-live="polite"></section>
     <div id="city-motion" hidden>${chip('skip','略過動畫','','strong','skip')}</div>
-    <nav class="ct-dock ct-glass" aria-label="${t('新霓市海岸線')}">
-      ${(shared?together:commands).map(([act,label,icon])=>h`<button type="button" data-city="${act}">${mark(icon)}<span>${t(label)}</span></button>`)}
+    <nav class="ct-dock ct-glass" aria-label="${t(tide?'潮汐列島':'新霓市海岸線')}">
+      ${(shared?together:tide?islands:commands).map(([act,label,icon])=>h`<button type="button" data-city="${act}">${mark(icon)}<span>${t(label)}</span></button>`)}
     </nav>
     <dialog id="city-sheet" aria-labelledby="city-title"></dialog>`;
 }
@@ -81,5 +82,5 @@ export function status(city){
 }
 export function tag({pin,goal}){
   return h`<button type="button" data-city="spot" data-key="${pin.id}" aria-label="${t(pin.name)}"
-    class="ct-pin ${goal?'goal':''}" style="--code:${areas[pin.area].hue}">${goal?mark('pin'):pin.code}</button>`;
+    class="ct-pin ${goal?'goal':''}" style="--code:${pin.hue||areas[pin.area].hue}">${goal?mark('pin'):pin.code}</button>`;
 }

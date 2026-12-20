@@ -4,11 +4,12 @@ import {light} from './engine.mjs';
 import {portrait} from './portrait.mjs';
 const circle=Math.PI*2;
 
-export function chart(canvas){
+export function chart(canvas,atlas=null){
   const ctx=canvas.getContext('2d',{alpha:false});
   if(!ctx)throw Error('graphics');
   const paper=document.createElement('canvas'),scale=9;
-  paper.width=width*scale;paper.height=depth*scale;
+  const rows=atlas?.depth||depth;
+  paper.width=width*scale;paper.height=rows*scale;
   const g=paper.getContext('2d',{alpha:false});
   if(!g)throw Error('graphics');
   const ocean='#7bcbd0';
@@ -63,7 +64,8 @@ export function chart(canvas){
       g.strokeStyle=areas[node.area].hue;g.lineWidth=.32;g.stroke();
     }
   }
-  terrain();
+  if(!atlas)terrain();
+  let chartKey='';
   let w=1,h=1,step=1,ox=0,oz=0;
   function resize(x,y,dpr){
     w=x;h=y;
@@ -73,16 +75,23 @@ export function chart(canvas){
   const project=(x,z)=>({x:x*step+ox,y:z*step+oz});
   function paint({x,z,zoom,city,trail,mode,elapsed}){
     const overview=mode==='index';
-    step=overview?Math.min((w-20)/width,(h-14)/depth):Math.max(9,Math.min(w,h)/20)*zoom;
+    if(atlas){
+      const key=atlas.keyForDrawing(city);
+      if(key!==chartKey){
+        atlas.draw(g,scale,city);
+        chartKey=key;
+      }
+    }
+    step=overview?Math.min((w-20)/width,(h-14)/rows):Math.max(9,Math.min(w,h)/20)*zoom;
     ox=w/2-(overview?(width-1)*.5:x)*step;
-    oz=h/2-(overview?(depth-1)*.5:z)*step;
+    oz=h/2-(overview?(rows-1)*.5:z)*step;
     ctx.fillStyle=ocean;ctx.fillRect(0,0,w,h);
     ctx.imageSmoothingEnabled=overview;
-    ctx.drawImage(paper,ox-step/2,oz-step/2,width*step,depth*step);
+    ctx.drawImage(paper,ox-step/2,oz-step/2,width*step,rows*step);
     const l=light(city);
     ctx.fillStyle=['#fff5cd15','#faffff0b','#ff98572d','#18275675'][l.period];
     ctx.fillRect(0,0,w,h);
-    for(const site of pins){
+    for(const site of atlas?.pins||pins){
       const p=project(site.x,site.z);
       if(site.kind===0&&!overview&&city.windows?.[site.area]?.length){
         const panels=city.windows[site.area],n=Math.max(3,Math.min(8,Math.round(step*.26)));
@@ -98,9 +107,9 @@ export function chart(canvas){
           });
         });
       }
-      const completed=[null,null,letters,null,blooms,null,lights][site.kind]?.(city,site.area);
+      const completed=atlas?atlas.installed(city,site):[null,null,letters,null,blooms,null,lights][site.kind]?.(city,site.area);
       if(p.x<-10||p.y<-10||p.x>w+10||p.y>h+10)continue;
-      ctx.fillStyle=completed?'#ffc238':city.seen.includes(site.id)?'#239680':areas[site.area].hue;
+      ctx.fillStyle=completed?'#ffc238':city.seen.includes(site.id)?'#239680':site.hue||areas[site.area].hue;
       ctx.beginPath();ctx.arc(p.x,p.y,overview?(site.kind===0?4:1.6):4.5,0,circle);ctx.fill();
     }
     if(!overview&&trail?.length){

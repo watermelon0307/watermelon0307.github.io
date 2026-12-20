@@ -18,17 +18,17 @@ const shortcuts={m:'index',j:'jobs',q:'left',e:'right','+':'plus','=':'plus','-'
 const diff=(a,b)=>JSON.stringify(a)!==JSON.stringify(b);
 
 export class Coast{
-  constructor(root,trip,bridge){
-    Object.assign(this,{root,trip,bridge,busy:false,gone:false,saving:false,stack:[],pad:false});
+  constructor(root,trip,bridge,atlas=null){
+    Object.assign(this,{root,trip,bridge,atlas,busy:false,gone:false,saving:false,stack:[],pad:false});
     this.abort=new AbortController();
-    set(root,layout(bridge.shared));
+    set(root,layout(bridge.shared,!!atlas));
     this.sheet=$('sheet');
     this.view=new View($('view'),this.city,{
       mode:value=>this.mode(value),tap:p=>this.tap(p),position:(angle,zoom)=>this.position(angle,zoom),
       labels:list=>this.labels(list),moving:on=>this.moving(on),
       fallback:()=>this.message(t('街景暫時無法使用，已切換為平面地圖。')),
       failed:()=>this.message(t('無法繪製地圖，仍可用地標清單移動。'),true)
-    });
+    },atlas);
     const signal=this.abort.signal;
     const listen=(el,event,fn)=>el.addEventListener(event,fn,{signal});
     listen(root,'click',e=>{
@@ -37,7 +37,7 @@ export class Coast{
       e.preventDefault();
       if(b.dataset.city==='step'&&e.detail>0)return;
       if(this.bridge.shared&&!e.isTrusted)return;
-      if(['keep','district'].includes(b.dataset.city)&&!e.isTrusted)return;
+      if(['keep','district','tide-embark','tide-return','tide-note','export-log'].includes(b.dataset.city)&&!e.isTrusted)return;
       this.act(b.dataset.city,b.dataset.key,b).catch(()=>this.message(t('操作沒有完成，請重新載入確認。'),true));
     });
     listen(this.sheet,'input',e=>this.input(e.target));
@@ -76,7 +76,7 @@ export class Coast{
   get form(){return this.stack.at(-1);}
   get blocked(){return this.busy||this.saving||this.gone||this.view.busy;}
   get paths(){
-    if(this.at!==this.city.at){this.at=this.city.at;this.routes=routes(this.at);}
+    if(this.at!==this.city.at){this.at=this.city.at;this.routes=(this.atlas?.routes||routes)(this.at);}
     return this.routes;
   }
   async start(){
@@ -136,7 +136,7 @@ export class Coast{
     // Recreate the stage controls without destroying the canvas or drafts.
     if(this.gone)return;
     const shell=document.createElement('div');
-    set(shell,layout(this.bridge.shared));
+    set(shell,layout(this.bridge.shared,!!this.atlas));
     for(const target of ['.ct-top','.ct-side','#city-pad','#city-motion','.ct-dock']){
       const prior=this.root.querySelector(target),next=shell.querySelector(target);
       next.hidden=prior.hidden;prior.replaceWith(next);
@@ -147,11 +147,12 @@ export class Coast{
     if(this.sheet.open)this.show(true);
   }
   paint(){
-    this.root.setAttribute('aria-label',t('新霓市海岸線'));
+    this.root.setAttribute('aria-label',t(this.atlas?'潮汐列島':'新霓市海岸線'));
+    this.root.dataset.region=this.atlas?'islands':'coast';
     this.root.dataset.at=String(this.city.at);
     this.root.dataset.revision=String(this.trip.revision);
-    set($('time'),timeplate(this.city));
-    set($('status'),status(this.city));
+    set($('time'),(this.atlas?.timeplate||timeplate)(this.city));
+    set($('status'),(this.atlas?.status||status)(this.city));
     this.root.querySelector('[data-city="pad"]').setAttribute('aria-pressed',String(this.pad));
     this.root.querySelector('.ct-dock [data-city="jobs"]').classList.toggle('current',!!this.city.task);
   }
@@ -178,7 +179,7 @@ export class Coast{
     const dir=this.view.direction(d);
     let moves='',at=this.city.at;
     while(moves.length<n){
-      at=next(at,dir);if(at<0)break;
+      at=(this.atlas?.next||next)(at,dir);if(at<0)break;
       moves+=dir;
     }
     if(!moves){
@@ -190,12 +191,13 @@ export class Coast{
   tap(p){
     if(this.blocked||this.sheet.open)return;
     this.release();if(this.pad)this.togglePad();
-    if(!walkable(p.x,p.z)){
+    if(!(this.atlas?.walkable||walkable)(p.x,p.z)){
       this.message(t('這一格無法通行，請選街道或空地。'));
       return;
     }
-    const at=key(p.x,p.z),pin=near(at);
-    if(pin&&pin!==near(this.city.at))this.open('spot',pin.id);
+    const site=this.atlas?.near||near;
+    const at=key(p.x,p.z),pin=site(at);
+    if(pin&&pin!==site(this.city.at))this.open('spot',pin.id);
     else if(at===this.city.at)this.open(pin?'spot':'index',pin?.id);
     else this.go(at);
   }
@@ -208,7 +210,7 @@ export class Coast{
     if(this.blocked||this.view.motion)return false;
     this.saving=true;
     let data;
-    try{data=await this.bridge.save(op,payload);}
+    try{data=await this.bridge.save(this.atlas&&['walk','ride'].includes(op)?'tide-'+op:op,payload);}
     finally{this.saving=false;}
     if(!data||this.gone)return false;
     this.dismiss();
@@ -247,7 +249,7 @@ export class Coast{
     const ready=await this.bridge.check(async valid=>{
       if(!this.view.renderer)throw Error('graphics');
       this.view.draw(performance.now());
-      const image=await souvenir(this.view.canvas,this.city,this.view.mode);
+      const image=await souvenir(this.view.canvas,this.city,this.view.mode,this.atlas);
       if(!valid())return;
       record={blob:image,url:URL.createObjectURL(image),key:uuid()};
       try{
@@ -285,9 +287,9 @@ export class Coast{
     if(this.stack.length>=12)this.forget(this.stack.splice(1,1)[0]);
     const form={action,id,scroll:0,...extra};
     if(action==='index'){form.area=id??-1;form.query='';}
-    if(action==='jobs')form.area=location(this.city.at);
+    if(action==='jobs')form.area=(this.atlas?.location||location)(this.city.at);
     if(action==='face'){form.group=0;form.face=this.city.face.slice();}
-    if(action==='game')form.answer=craft.begin(jobs[id].k);
+    if(action==='game')form.answer=this.atlas?this.atlas.begin(id):craft.begin(jobs[id].k);
     this.stack.push(form);
     this.show();
   }
@@ -299,6 +301,7 @@ export class Coast{
       case 'rail':return panel.rail(this.trip,this.paths.distance);
       case 'stamp':return panel.stamp(this.trip,id);
       case 'line':return panel.line(c,id);
+      case 'islands':return panel.departure(this.trip);
       case 'time':return panel.clock(c);
       case 'photo':return postcard(f);
       case 'face':return craft.styling(f);
@@ -341,7 +344,7 @@ export class Coast{
   miniMap(){
     const el=$('overview');
     try{
-      const overview=this.overview=chart(el);
+      const overview=this.overview=chart(el,this.atlas);
       const refresh=()=>{
         if(!el.isConnected||!el.clientWidth||!el.clientHeight)return;
         overview.resize(el.clientWidth,el.clientHeight,Math.min(devicePixelRatio||1,2));
@@ -353,9 +356,9 @@ export class Coast{
         const p=overview.tap((e.clientX-r.left)*el.clientWidth/r.width,(e.clientY-r.top)*el.clientHeight/r.height);
         if(!p||this.blocked)return;
         const d=q=>Math.hypot(q.x-p.x,q.z-p.z);
-        const pin=pins.slice().sort((a,b)=>d(a)-d(b))[0];
+        const pin=(this.atlas?.pins||pins).slice().sort((a,b)=>d(a)-d(b))[0];
         if(d(pin)<7)this.open('spot',pin.id);
-        else if(p.x>=0&&p.x<width&&p.z>=0&&p.z<depth)this.zone(location(key(p.x,p.z)));
+        else if(p.x>=0&&p.x<width&&p.z>=0&&p.z<(this.atlas?.depth||depth))this.zone((this.atlas?.location||location)(key(p.x,p.z)));
       });
     }catch{el.hidden=true;this.message(t('無法繪製地圖，仍可用地標清單移動。'),true);}
   }
@@ -418,7 +421,10 @@ export class Coast{
       case 'area':return this.open('index',id);
       case 'nearest':return this.open('spot',panel.closest(c,this.paths.distance).id);
       case 'active':return this.open('job',c.task.id);
-      case 'walk':return this.go(pins[id].at);
+      case 'walk':return this.go((this.atlas?.pins||pins)[id].at);
+      case 'tide-embark':
+        if(!this.bridge.shared&&!this.atlas&&f?.action==='islands')return this.commit(action,{confirm:true});
+        return;
       case 'ride':return this.commit(action,{area:id});
       case 'district':return this.commit(action,{area:id,confirm:true});
       case 'album':return this.bridge.close(stampCode(id));
