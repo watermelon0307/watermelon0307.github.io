@@ -4,18 +4,18 @@
 
 ## 範圍
 
-掃描根目錄、os、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 1257 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 156 份 HTML、138 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
+掃描根目錄、os、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 1261 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 156 份 HTML、138 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
 
 | 檢查項目 | 不同名稱 | 跨檔案出現 |
 |---|---:|---:|
 | warmth.* 鍵名或前綴 | 621 | 195 |
 | API 路徑或前綴 | 359 | 243 |
-| 建表語句中的表名 | 248 | 7 |
+| 建表語句中的表名 | 248 | 8 |
 | 常見介面函式名稱 | 11 | 11 |
 
 ## 路由、資料結構與狀態
 
-找到 52 種前端路徑、469 種 HTTP 方法與路徑組合、248 種引擎與表名組合。JSON 索引另含直接讀寫、彈窗、手勢及設定入口的檔案與行號。路由參數名稱會正規化。重複建表須核對遷移版本與資料庫範圍。
+找到 57 種前端路徑、469 種 HTTP 方法與路徑組合、248 種引擎與表名組合。JSON 索引另含直接讀寫、彈窗、手勢及設定入口的檔案與行號。路由參數名稱會正規化。重複建表須核對遷移版本與資料庫範圍。
 
 | 重複候選 | 名稱 | 宣告或寫入位置 |
 |---|---|---|
@@ -26,6 +26,7 @@
 | 建表 | `PostgreSQL games` | [supabase/migrations/20270118_warmth_table.sql#L8](../supabase/migrations/20270118_warmth_table.sql#L8)、[supabase/migrations/20270122_warmth_play.sql#L9](../supabase/migrations/20270122_warmth_play.sql#L9) |
 | 建表 | `PostgreSQL passes` | [supabase/migrations/20270201_warmth_studio_takes.sql#L7](../supabase/migrations/20270201_warmth_studio_takes.sql#L7)、[supabase/migrations/20270202_warmth_coast.sql#L122](../supabase/migrations/20270202_warmth_coast.sql#L122) |
 | 建表 | `PostgreSQL seats` | [supabase/migrations/20270126_warmth_isles.sql#L67](../supabase/migrations/20270126_warmth_isles.sql#L67)、[supabase/migrations/20270127_warmth_casebook.sql#L38](../supabase/migrations/20270127_warmth_casebook.sql#L38) |
+| 建表 | `SQLite jobs` | [index.app.js#L12919](../index.app.js#L12919)、[supabase/functions/oc-studio/persistence.ts#L41](../supabase/functions/oc-studio/persistence.ts#L41) |
 | 儲存寫入 | `sessionStorage setItem warmth.charset.open` | [os/Mood.dc.html#L356](../os/Mood.dc.html#L356)、[os/char-plus.js#L74](../os/char-plus.js#L74)、[os/chat-menu.js#L195](../os/chat-menu.js#L195)、[os/hub-ui.js#L784](../os/hub-ui.js#L784)、[os/lifefile.js#L689](../os/lifefile.js#L689)、[os/proactive.js#L504](../os/proactive.js#L504)、[os/recovery.js#L96](../os/recovery.js#L96)、[os/ta-phone.js#L1144](../os/ta-phone.js#L1144) |
 | 儲存寫入 | `localStorage setItem warmth.wallpaper` | [os/Home.dc.html#L1974](../os/Home.dc.html#L1974)、[os/IconStudio.html#L248](../os/IconStudio.html#L248)、[os/Photos.dc.html#L335](../os/Photos.dc.html#L335)、[os/adapters.js#L2406](../os/adapters.js#L2406)、[os/album.js#L1606](../os/album.js#L1606)、[os/gallery-archive.js#L465](../os/gallery-archive.js#L465)、[warmth-os.js#L943](../warmth-os.js#L943) |
 | 儲存寫入 | `sessionStorage setItem wos.openConv` | [os/adapters.js#L1891](../os/adapters.js#L1891)、[os/island.js#L689](../os/island.js#L689)、[os/notify-center.js#L270](../os/notify-center.js#L270)、[yw-device-android.js#L110](../yw-device-android.js#L110)、[yw-device-ios.js#L81](../yw-device-ios.js#L81)、[yw-device-web.js#L478](../yw-device-web.js#L478)、[yw-tutorial.js#L211](../yw-tutorial.js#L211) |
@@ -137,6 +138,7 @@
 | 資料表 | `receipts` | 3 | supabase/migrations/20270118_warmth_table.sql、supabase/migrations/20270123_warmth_festival.sql、supabase/migrations/20270124_warmth_studio.sql |
 | 資料表 | `editions` | 2 | supabase/migrations/20270121_warmth_table_market.sql、supabase/migrations/20270130_warmth_sdk_editions.sql |
 | 資料表 | `games` | 2 | supabase/migrations/20270118_warmth_table.sql、supabase/migrations/20270122_warmth_play.sql |
+| 資料表 | `jobs` | 2 | index.app.js、supabase/functions/oc-studio/persistence.ts |
 | 資料表 | `passes` | 2 | supabase/migrations/20270201_warmth_studio_takes.sql、supabase/migrations/20270202_warmth_coast.sql |
 | 資料表 | `seats` | 2 | supabase/migrations/20270126_warmth_isles.sql、supabase/migrations/20270127_warmth_casebook.sql |
 | 同名介面函式 | `toast` | 94 | ncm_web/index.html、ops/ops.js、os/GameCreator.html |
