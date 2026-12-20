@@ -1272,7 +1272,7 @@
   // b：現在打開的音樂房 { id（電台）, key, box, st（GET …/band）, sel（選了誰）, msgs, i（第幾首）, phase（''｜loading｜play｜fail｜end）, playing, wasPlaying,
   //      req（說話的請求）, ctl（網易雲的請求）, timer, nextAt, ask（''｜done：這首不再問）, note, songNote, link, op, sending, sum（結束後的紀錄） }
   var b = null, pageVis = true;
-  function pageShown() { return pageVis && !document.hidden && !document.documentElement.matches('.wos-parked,.wos-covered'); }
+  function pageShown() { return W.isCurrentProfile?.()!==false && pageVis && !document.hidden && !document.documentElement.matches('.wos-parked,.wos-covered'); }
   function shown() { return !!(b && b.box.isConnected && pageShown() && AN.sheetOpen() && AN.sheetEl.contains(b.box) && AN.sheetEl.classList.contains('on')); }
   if (W.onVisibility) try { W.onVisibility(function (v) { pageVis = !!v; check(); }); } catch (e) { pageVis = true; }
   function audio() { return b && b.box ? b.box.querySelector('audio[data-k="band"]') : null; }
@@ -1287,7 +1287,8 @@
   function localPlayer(x,mod){
     return new mod.BandScore({
       tick(){
-        if(x!==b||!x.playing||!shown())return;
+        if(x!==b||!x.playing)return;
+        if(!shown()){check();return;}
         const el=x.box.querySelector('[data-clock]');
         const pos=Math.floor(x.score.currentTime);
         if(el&&el.dataset.time!==String(pos)){
@@ -1371,7 +1372,7 @@
     x.score?.release();x.setup?.destroy();
     b = null;
     if (a) try { a.removeAttribute('src'); a.load(); } catch (e) { /* 略過 */ }
-    if (!on) return;
+    if (!on||W.isCurrentProfile?.()===false) return;
     AN.api(base(x.id) + '/band/end', last).then(function (r) {
       var t = endText(r);
       if (t) AN.toast(t);

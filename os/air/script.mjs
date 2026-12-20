@@ -1,6 +1,6 @@
 // Only opt in on the hosting account, from a file the host actually opens.
 // Keep private file metadata separate from the transport and its retries.
-import {listPrograms,readProgram,programme,prepareCopy,saveCopy} from './program-file.mjs';
+import {listPrograms,readProgram,programme,musicCopy,saveCopy} from './program-file.mjs';
 import {fault,mayWrite} from './session.mjs';
 import {deckAt,trackNames} from './music.mjs';
 
@@ -75,13 +75,7 @@ export async function submitPlaylist(W,s,d,current,prepared){
 // A private snapshot is portable between FM players. Keep only the checked
 // music, not the room, presenter's identity, comments, request text or votes.
 export const lineup=deck=>[...(deck.cue?[deck.cue.track]:[]),...deck.queue];
-export function musicCopy(title,tracks){
-  const name=title.trim().replace(/\.fm\.json$/i,'').trim();
-  if(!name||name.length>48||/[\\/\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(name))throw fault('PLAYLIST_NAME');
-  if(!Array.isArray(tracks)||!tracks.length||tracks.length>9||
-    !tracks.every(k=>typeof k==='string'&&Object.hasOwn(trackNames,k)))throw fault('CHANGED');
-  return {name,copy:prepareCopy({title:name,parts:tracks.map(score=>({text:'',score}))})};
-}
+export {musicCopy};
 export async function keepMusic(W,s,d,title,current){
   const live=()=>current()&&s.show?.phase==='live'&&s.show.scope===d.show.scope&&
     s.show.me===d.show.me&&s.show.id===d.show.id;

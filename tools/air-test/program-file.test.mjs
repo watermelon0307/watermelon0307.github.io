@@ -5,6 +5,8 @@ import {randomUUID} from 'node:crypto';
 import '../../yw-files.js';
 import {partForAir,presenting,submitPart,validatePart} from '../../os/air/script.mjs';
 import {trackNames} from '../../os/air/music.mjs';
+import {musicCopy} from '../../os/air/program-file.mjs';
+import {collectMusic,combineMusic,acceptMusic} from '../../os/angel/playlist.mjs';
 import {packet,validPacket,filename,readProgram,prepareCopy,saveCopy,listPrograms,serialize} from '../../os/air/program-file.mjs';
 
 const doc={title:'早班車',parts:[{text:'今天從老街出發。',score:'sunrise'},{text:'',score:'orbit'}]};
@@ -112,4 +114,53 @@ test('only an approved local chapter can be transferred, even if focus changes d
   s.show=source;
   await queue(W);
   assert.deepEqual(sent,['confirmed',[doc.parts[0].text,'sunrise',source,-1]]);
+});
+
+test('ensemble takes only reviewed original IDs, drops script text and reports duplicates',async t=>{
+  const {W,docs,retire}=store(t),AN={W};
+  const yes=()=>true;
+  const file=await saveCopy(W,prepareCopy({title:'PRIVATE_NAME',parts:[
+    {text:'PRIVATE_INTRO',score:''},{text:'SECRET_THEME',score:'paper'},
+    {text:'',score:'signal'},{text:'PRIVATE_CAPTION',score:'paper'}]}),'Private');
+  const preview=await collectMusic(AN,yes,file);
+  assert.deepEqual(preview,{keys:['paper','signal'],repeated:1,onlyText:1});
+  assert.deepEqual(await acceptMusic(AN,yes,preview,file,['pool','paper']),['pool','paper','signal']);
+  assert.deepEqual(await acceptMusic(AN,yes,preview,file,[]),['paper','signal']);
+  assert.deepEqual(combineMusic([],Array(12).fill('rain')),['rain']);
+  for(const invalid of [[],Array(13).fill('rain'),['foo'],['constructor'],[['pool']],null])
+    assert.throws(()=>combineMusic([],invalid),/invalid_program/);
+  let reads=0;
+  await assert.rejects(acceptMusic(AN,()=>++reads===1,preview,file,[]),/changed_account/);
+  docs.write({id:file.id,op:'rename',title:'Changed.fm.json',rev:file.rev});
+  await assert.rejects(acceptMusic(AN,yes,preview,file,[]),/file_changed/);
+  const textOnly=await saveCopy(W,prepareCopy({title:'No sound',parts:[{text:'OK',score:''}]}),'Silent');
+  await assert.rejects(collectMusic(AN,yes,textOnly),/no_music/);
+  const shared=musicCopy('霧中合聽',preview.keys);
+  const snapshot=await saveCopy(W,shared.copy,shared.name);
+  assert.deepEqual(await readProgram(W,snapshot),{title:'霧中合聽',parts:[
+    {text:'',score:'paper'},{text:'',score:'signal'}]});
+  retire();
+  await assert.rejects(collectMusic(AN,yes,snapshot),/profile_changed/);
+});
+test('album uses the record order, ignores playback-only changes and rejects stale favourites',async()=>{
+  const likes=['garden','sunrise','pool'];
+  let rev=1,live=true;
+  const AN={api:async(path,...extra)=>{
+    assert.equal(path,'/api/an/fm/album');
+    assert.equal(extra.length,0);
+    return {v:1,rev,likes,point:{track:'rain',ms:16000}};
+  }};
+  const now=()=>live;
+  const first=await collectMusic(AN,now);
+  assert.deepEqual(first,{keys:['sunrise','pool','garden'],repeated:0,onlyText:0});
+  rev++;
+  assert.deepEqual(await acceptMusic(AN,now,first,null,['pool']),['pool','sunrise','garden']);
+  likes.push('garden');
+  await assert.rejects(collectMusic(AN,now),/invalid_album/);
+  likes.splice(-2);
+  await assert.rejects(acceptMusic(AN,now,first,null,[]),/album_changed/);
+  likes.length=0;
+  await assert.rejects(collectMusic(AN,now),/empty_album/);
+  live=false;
+  await assert.rejects(collectMusic(AN,now),/changed_account/);
 });

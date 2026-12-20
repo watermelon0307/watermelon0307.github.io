@@ -1,6 +1,7 @@
 // Private ANGEL FM listening. The clock below is the audio device clock,
 // never elapsed wall time. A suspended context cannot earn a listen.
 import {ScorePlayer,trackNames,lengthMs} from '../air/music.mjs';
+import {library} from './playlist.mjs';
 
 // Keep a margin for the next answer. An unfinished line is cancelled at
 // the end of each track and may already count toward a provider's bill.
@@ -88,7 +89,7 @@ export function arrange({AN,box,id,st,cast,current,done,back}){
   const titles=keys=>keys.map(k=>'《'+byId(k).title+'》').join(' → ');
   const selected=[],events=new AbortController();
   let limit=0,remember=false,preview='',timer,sample='',active=0,working=false,starting=false;
-  const alive=()=>current()&&!events.signal.aborted&&box.isConnected;
+  const alive=()=>current()&&!events.signal.aborted&&box.isConnected&&AN.W?.isCurrentProfile?.()!==false;
   const trial=new ScorePlayer(stop,2.5);
   const button=(k,text,more='')=>'<button type="button" data-ensemble="'+k+'" '+more+'>'+esc(text)+'</button>';
   const actions=html=>'<div class="fm-e-tools">'+html+'</div>';
@@ -97,6 +98,7 @@ export function arrange({AN,box,id,st,cast,current,done,back}){
     '<div class="fm-e-head"><strong tabindex="-1">原創合聽</strong><span data-status role="status"></span></div>'+
     '<p role="alert" data-issue></p><div data-body></div></section>';
   const root=box.firstElementChild,q=s=>root.querySelector(s),body=q('[data-body]'),issue=q('[data-issue]'),status=q('[data-status]');
+  const fromLibrary=library({AN,body,status,actions,button,alive,lock,stop,top,error,pick,selected,titles});
   function top(){q('strong').focus({preventScroll:true});box.scrollTop=0;}
   function error(text){
     issue.textContent=text;
@@ -132,13 +134,18 @@ export function arrange({AN,box,id,st,cast,current,done,back}){
     preview='';
     status.textContent='每首 48 秒';
     body.innerHTML='<p>和 '+esc(who)+' 一起聽</p><small>依點選順序排歌。音樂在本機播放，試聽不會請角色發言。</small>'+
+      actions(button('likes','從收藏選歌')+button('files','從私人歌單或節目選歌'))+
       '<fieldset><legend>選 1 至 9 首</legend>'+
       tracks.map(t=>'<div class="fm-e-tools">'+
         button('track',t.title,'data-key="'+esc(t.score)+'" aria-pressed="'+selected.includes(t.score)+'"')+
         button('sample','試聽 8 秒','data-preview="'+esc(t.score)+'" aria-pressed="false"')+
         '<small>'+esc(t.cue)+'</small></div>').join('')+
       actions(button('all','全選')+button('clear','清空曲序'))+
-      '<div data-order role="status"></div></fieldset>'+
+      '<div data-order role="status"></div><div data-arrange hidden>'+
+      '<label>調整順序<select data-choice></select></label>'+
+      actions(button('up','上移')+button('down','下移')+button('remove','移除'))+
+      actions(button('save','另存私人歌單'))+
+      '</div></fieldset>'+
       '<fieldset><legend>這次的選擇</legend>'+
       '<label>角色短評上限<select data-budget></select></label>'+
       '<small>預設關閉。每首每位最多一句，整首最多三句，兩次至少隔 20 秒。每天已用 '+st.day.used+' / '+st.day.cap+' 次。模型服務可能計費，失敗或取消也會計入次數。</small>'+
@@ -147,9 +154,25 @@ export function arrange({AN,box,id,st,cast,current,done,back}){
       actions(button('back','換角色')+button('review','核對一起聽','class="is-main"'));
     update();top();
   }
-  function update(){
+  function position(){
+    const index=q('[data-choice]').selectedIndex;
+    q('[data-ensemble=up]').disabled=index<=0;
+    q('[data-ensemble=down]').disabled=index<0||index>=selected.length-1;
+  }
+  function move(step){
+    const i=q('[data-choice]').selectedIndex,j=i+step;
+    if(i<0||j<0||j>=selected.length)return;
+    const [key]=selected.splice(i,1);
+    if(step)selected.splice(j,0,key);
+    update(step?key:selected[i]||selected.at(-1));
+  }
+  function update(focus){
     for(const b of body.querySelectorAll('[data-key]'))b.setAttribute('aria-pressed',String(selected.includes(b.dataset.key)));
     q('[data-order]').textContent=selected.length?selected.length+' 首 · '+titles(selected):'尚未選歌';
+    const dropdown=q('[data-choice]'),item=focus||dropdown.value;
+    q('[data-arrange]').hidden=!selected.length;
+    dropdown.innerHTML=selected.map((k,i)=>opt(k,(i+1)+' · '+byId(k).title,k===item)).join('');
+    position();
     const max=Math.min(selected.length*Math.min(st.max.songCap,cast.length),6,Math.max(0,st.day.cap-st.day.used));
     limit=Math.min(limit,max);
     q('[data-budget]').innerHTML=Array.from({length:max+1},(_,n)=>opt(n,n?'最多 '+n+' 次':'只聽音樂，不生成',limit===n)).join('');
@@ -174,7 +197,15 @@ export function arrange({AN,box,id,st,cast,current,done,back}){
   }
   function lock(on){
     working=on;
-    for(const b of body.querySelectorAll('button,select'))b.disabled=on;
+    if(on){
+      for(const b of body.querySelectorAll('button:enabled,select:enabled,input:enabled')){
+        b.disabled=true;
+        b.dataset.wasEnabled='1';
+      }
+    }else for(const b of body.querySelectorAll('[data-was-enabled]')){
+      b.disabled=false;
+      delete b.dataset.wasEnabled;
+    }
     root.setAttribute('aria-busy',String(on));
   }
   async function submit(start){
@@ -215,6 +246,7 @@ export function arrange({AN,box,id,st,cast,current,done,back}){
   }
   root.addEventListener('change',e=>{
     if(working)return;
+    if(e.target.matches('[data-choice]'))position();
     if(e.target.matches('[data-budget]'))limit=Number(e.target.value);
     if(e.target.matches('[data-memory]'))remember=e.target.value==='1';
   },{signal:events.signal});
@@ -229,12 +261,16 @@ export function arrange({AN,box,id,st,cast,current,done,back}){
         if(selected.includes(key))selected.splice(selected.indexOf(key),1);
         else selected.push(key);
         update();break;
+      case 'up':move(-1);break;
+      case 'down':move(1);break;
+      case 'remove':move(0);break;
       case 'clear':selected.length=0;update();break;
       case 'all':for(const t of tracks)if(!selected.includes(t.score))selected.push(t.score);update();break;
       case 'back':destroy();back();break;
       case 'review':submit(false);break;
       case 'edit':pick();break;
       case 'start':if(preview)submit(true);break;
+      default:fromLibrary(b.dataset.ensemble,b);
     }
   },{signal:events.signal});
   pick();

@@ -76,3 +76,15 @@ export async function saveCopy(W,copy,name){
   if(!title||title.length>100-suffix.length||/[\\/\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(title))throw Error('bad_filename');
   return W.api(base,{body:{...copy,title:title+suffix}});
 }
+
+// One private music-only file type for individual and group listening.
+// No source file ID, captions, role settings, ballots or station metadata.
+export function musicCopy(title,tracks){
+  const fault=code=>Object.assign(new Error(code),{code});
+  if(typeof title!=='string')throw fault('PLAYLIST_NAME');
+  const name=title.trim().replace(/\.fm\.json$/i,'').trim();
+  if(!name||name.length>48||/[\\/\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(name))throw fault('PLAYLIST_NAME');
+  if(!Array.isArray(tracks)||!tracks.length||tracks.length>9||
+    !tracks.every(k=>typeof k==='string'&&Object.hasOwn(trackNames,k)))throw fault('CHANGED');
+  return {name,copy:prepareCopy({title:name,parts:tracks.map(score=>({text:'',score}))})};
+}
