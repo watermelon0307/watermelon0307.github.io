@@ -241,6 +241,10 @@ async function openGuestNew(fr) {
 }
 async function approveCard(fr, id) {
   await fr.waitForSelector('#lksheet [data-card-preview]',{timeout:8000});
+  if(process.env.WARMTH_REVIEW_SHOTS==='1'&&id==='a'){
+    await sheetOpen(fr);
+    await fr.page().screenshot({path:join(SHOTS,'06-preview.png'),scale:'css'});
+  }
   const preview=await fr.textContent('#lksheet [data-card-preview]');
   ok(preview===PERSONA[id]&&!card(UID[id])?.persona,'上傳前只在本機核對人設，伺服器沒有這張代答卡');
   await sfn(fr,'cardAccept');
@@ -305,6 +309,10 @@ async function run() {
   await openRoom(fa, G); await openRoom(fb, G); await openRoom(fc, G);
 
   await openGuestNew(fa);
+  if(process.env.WARMTH_REVIEW_SHOTS==='1'){
+    await fa.locator('#lksheet .lk-list.pick [role="radio"]').filter({hasText:'阿澈'}).first().click();
+    await A.p.screenshot({path:join(SHOTS,'01-invite.png'),scale:'css'});
+  }
   ok((await fa.getAttribute('#lksheet [data-f="away"]', 'aria-checked')) === 'false', '新角色預設不啟用代答，不上傳人設');
   await sfn(fa,'away');
   let st = await sheetText(fa);
@@ -344,9 +352,14 @@ async function run() {
       ok(status===200,'本機真實編輯角色人設');
       await A.p.evaluate(()=>window.WarmthGuests.sync());
     };
+    let shot=false;
     const review=async()=>{
       await guestCard(fa,'阿澈');
       await fa.waitForSelector('#lksheet [data-f="cardUpdate"]',{timeout:8000});
+      if(process.env.WARMTH_REVIEW_SHOTS==='1'&&!shot){
+        await A.p.screenshot({path:join(SHOTS,'02-card.png'),scale:'css'});
+        shot=true;
+      }
       await sfn(fa,'cardUpdate');
       await fa.waitForSelector(preview,{timeout:6000});
     };
