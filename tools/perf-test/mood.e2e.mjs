@@ -170,9 +170,12 @@ const past=D>3 ? D-3 : 0, past2=D>4 ? D-4 : 0;   // 這個月已經過去的兩�
     await shot(page,'mood-off-390');
     // 打開角色設定是真的：記下要開哪一位，打開角色創建頁
     await mood.locator('button[aria-label^="'+(M+1)+' 月 '+D+' 日"]').click();
+    // Create.html 一打開就讀完並刪掉 warmth.charset.open；快的機器上等 iframe 出現時已經被拿走了，所以在寫入的當下就記下來
+    await page.evaluate(()=>{window.__charsetOpen=null;addEventListener('storage',e=>{if(e.key==='warmth.charset.open'&&e.newValue)window.__charsetOpen=e.newValue;});});
     await mood.getByRole('button',{name:'打開許星河的角色設定 ›'}).click();
     await page.waitForFunction(()=>[...document.querySelectorAll('iframe')].some(f=>/Create\.html/.test(f.src)),null,{timeout:20000});
-    assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('warmth.charset.open')||'{}').id),IDS.c);
+    await page.waitForFunction(()=>window.__charsetOpen||sessionStorage.getItem('warmth.charset.open'),null,{timeout:5000});
+    assert.equal(await page.evaluate(()=>JSON.parse(window.__charsetOpen||sessionStorage.getItem('warmth.charset.open')||'{}').id),IDS.c);
     noOldLines(await textOf(mood),'最後');
     assert.deepEqual(errors,[]);
 
