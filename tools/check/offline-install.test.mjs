@@ -62,7 +62,7 @@ const festivalFiles=[festival,...['app.mjs','views.mjs','scene.mjs','copy.mjs','
   'rill.mjs','rill-control.mjs','rill-views.mjs','rill-player.mjs','rill-score.mjs','shoal.mjs'].map(n=>'os/festival/'+n),
   'os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/live.mjs','os/air/music.mjs','os/air/program.mjs','os/air/session.mjs',
   'os/stage/cast.mjs','os/stage/media.mjs',...stageCues];
-const companyFiles=[...['company','company-map','relay','outing','plan','glass','glass-grid'].map(n=>'os/city/'+n+'.mjs'),'os/shared/live.mjs','os/shared/link-room.mjs'];
+const companyFiles=[...['company','company-map','relay','outing','plan','glass','glass-grid','harbor-model','harbor'].map(n=>'os/city/'+n+'.mjs'),'os/shared/live.mjs','os/shared/link-room.mjs'];
 const company=companyFiles[0];
 const coastFiles=[...['app','grid','engine','jobs','portrait','paper','view','panels','strings','workshop','controls','souvenir','islands','tide-grid','tide-work','tide-engine','tide-journal','tide-art','tide-panels'].map(n=>'os/city/'+n+'.mjs'),'os/city/city.css'];
 const streetFiles=[...['street','miniature','districts','commuter','tide-street'].map(n=>'os/city/'+n+'.mjs'),'vendor/three/three.min.js'];
@@ -121,6 +121,7 @@ const retained={
   quill:[quill],'quill-workshop':[quill,festival,stage,documents],'quill-outage':[quill],'quill-shot-outage':[quill],'quill-cut-outage':[quill],
   festival:[festival],'festival-troupe':[festival,air,stage],'festival-outage':[festival],'festival-set-outage':[festival],'festival-css-outage':[festival],
   'rill-outage':[festival],'rill-player-outage':[festival],'rill-audio-outage':[festival],
+  'harbor-outage':[voyage,company],'harbor-plan-outage':[voyage,company],
   company:[voyage,company],'company-outage':[voyage,company],'glass-outage':[voyage,company],voyage:[voyage],coast:[voyage,street],'coast-outage':[voyage],
   'tide-outage':[voyage],'tide-journal-outage':[voyage],'tide-street-outage':[voyage,street],'street-outage':[voyage,street],cottage:[voyage,cottage],'voyage-outage':[voyage],'cottage-outage':[voyage,cottage],'voyage-core-outage':[],
   play:[play],'play-together':[play,air,table],'play-outage':[play],'live-outage':[play],'air-live-outage':[air],
@@ -158,6 +159,7 @@ const outage={
   'quill-outage':'os/quill/document.mjs','quill-shot-outage':'os/stage/showcase.mjs','quill-cut-outage':'os/quill/joint-player.mjs','festival-css-outage':'os/stage/cues.css',
   'festival-outage':'os/festival/scene.mjs','festival-set-outage':'os/stage/backdrop.mjs',
   'rill-outage':'os/festival/rill-control.mjs','rill-player-outage':'os/festival/shoal.mjs','rill-audio-outage':'os/festival/rill-score.mjs',
+  'harbor-outage':'os/city/harbor.mjs','harbor-plan-outage':'os/city/harbor-model.mjs',
   'company-outage':'os/city/outing.mjs','glass-outage':'os/city/glass-grid.mjs','coast-outage':'os/city/engine.mjs',
   'tide-outage':'os/city/tide-engine.mjs','tide-journal-outage':'os/city/tide-journal.mjs','tide-street-outage':'os/city/tide-street.mjs','street-outage':'os/city/districts.mjs',
   'voyage-outage':'os/voyage/views.mjs','cottage-outage':'os/voyage/room3d.mjs','voyage-core-outage':'yw-voyage.js',
