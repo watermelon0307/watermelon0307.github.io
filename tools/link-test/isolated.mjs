@@ -27,13 +27,13 @@ async function account(nick) {
   }
   return {session,rpc,me:await rpc('hello',{p_nick:nick})};
 }
-async function openPeer(a,width) {
+async function openPeer(a,width,{opaqueFrame=false}={}) {
   const isSafari=process.env.TABLE_WEBKIT==='1'&&width===390;
   const browser=isSafari ? await webkit.launch({}) : await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--allow-loopback-in-peer-connection','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--proxy-server=http://127.0.0.1:2','--proxy-bypass-list=127.0.0.1','--disable-background-networking']});
   console.log(isSafari?'WebKit':'Chromium',browser.version(),width);
   running.push(browser);
   browser.on("disconnected",()=>console.log('mobile browser disconnected',width));
-  const ctx=await browser.newContext({isMobile:width<700,hasTouch:true,viewport:{width,height:844},serviceWorkers:'block',locale:'zh-TW'});
+  const ctx=await browser.newContext({isMobile:width<700,hasTouch:true,viewport:{width,height:844},serviceWorkers:opaqueFrame?'allow':'block',locale:'zh-TW'});
   const p=await ctx.newPage();a.errors=0;p.on('pageerror',()=>a.errors++);
   p.on('close',()=>console.log('mobile page closed',width));
   p.on('crash',()=>console.log('mobile page crashed',width));
@@ -51,6 +51,10 @@ async function openPeer(a,width) {
   }));
   await ctx.route('**/*',route=>{
     const path=route.request().url();
+    // The Playwright blocker reads navigator.serviceWorker in opaque child
+    // frames. Deny script delivery here instead, before any worker can run.
+    if(opaqueFrame&&path.startsWith(base+'/')&&new URL(path).pathname==='/sw.js')
+      return route.fulfill({status:404,body:''});
     return path.startsWith(base+'/') || path.startsWith(url+'/') ? route.continue() : route.abort();
   });
   await p.addInitScript(({url,apikey,session,turnKey})=>{

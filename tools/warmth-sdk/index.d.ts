@@ -34,3 +34,16 @@ export interface WarmthClient {
 declare global {
   interface Window { readonly WarmthSDK?: WarmthClient }
 }
+
+/** Public export only. These records contain no secret or automatic grant. */
+export interface SignedRelease {
+  readonly pkg: Package
+  readonly seal: Readonly<{
+    format: 'warmth.release/1'
+    issuer: string
+    rights: 'original' | 'licensed'
+    pin: string
+    key: string
+    signature: string
+  }>
+}
