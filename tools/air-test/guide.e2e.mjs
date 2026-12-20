@@ -69,6 +69,11 @@ try{
   assert.equal(requests.length,0);
   assert.equal(await q('#voice').textContent(),'試做自己的有聲版');
   assert.equal(await q('a[href$=".wav"][download]').count(),4);
+  const carry=q('#carry');
+  await carry.locator('summary').tap();
+  assert.match(await carry.innerText(),/隨行收聽[\s\S]+收合[\s\S]+靈動島[\s\S]+本段結束[\s\S]+本機合成[\s\S]+換帳號/);
+  assert(await carry.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
+  await carry.locator('summary').tap();
   const shelf=q('#shelf');
   await shelf.locator('summary').tap();
   assert.match(await shelf.innerText(),/接著聽[\s\S]+書籤[\s\S]+稍後播放[\s\S]+開啟第 2 段[\s\S]+從第 2 段播放[\s\S]+重新整理[\s\S]+封鎖/);
