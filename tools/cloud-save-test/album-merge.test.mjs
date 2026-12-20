@@ -94,3 +94,31 @@ assert.throws(()=>parseManifest('{'),{code:'ALBUM_FORMAT'});
 assert.deepEqual(valid(m([p],{v:1,gone:{a:1}})).photos,[p]);
 assert.throws(()=>merge(m([q,p]),m([other]),{uid:()=>q.id}),{code:'ALBUM_FORMAT'});
 console.log('✓ strict identity and file formats, legacy restore, no malformed empty replacement');
+
+// Repeated scans while private backup is disabled must not acknowledge
+// an upload/download that never happened. Retain the last common version.
+const hiddenOnly=merge(local([secret]),m([p]));
+const closed=hiddenOnly.finish();
+assert.equal(closed.photos[0].priv,true);
+assert.equal(closed.photos[0].note,p.note);
+const idle=merge(m([secret],{base:hiddenOnly.base}),closed,{now:30});
+assert.deepEqual(idle.finish(),closed);
+const resume=merge(m([secret],{base:idle.base}),closed,{privateBackup:true,now:40});
+assert.equal(resume.conflicts,0);
+assert.equal(resume.finish().photos[0].note,'PRIVATE','re-enabled backup must upload local edits');
+assert.equal(resume.uploads.length,1);
+const conceal=merge(local([p]),m([secret]));
+const remoteSecret=conceal.finish();
+const protectedLocal=conceal.changes[0].photo;
+assert.equal(protectedLocal.note,p.note);
+const pull=merge(m([protectedLocal],{base:conceal.base}),remoteSecret,{privateBackup:true,now:40});
+assert.equal(pull.conflicts,0);
+assert.equal(pull.changes[0].photo.note,'PRIVATE');
+const second={...protectedLocal,note:'offline second edit',mt:23};
+const clash=merge(m([second],{base:conceal.base}),remoteSecret);
+const retained=clash.finish();
+const resolveBoth=merge(m([second],{base:clash.base}),retained,{privateBackup:true,now:40});
+assert.equal(resolveBoth.conflicts,1);
+assert.deepEqual(resolveBoth.finish().photos.map(row=>row.note),['offline second edit','PRIVATE']);
+assert.ok(resolveBoth.finish().photos.every(row=>row.priv));
+console.log('✓ opt-in resumes pending uploads, downloads and two-sided private edits after repeated scans');

@@ -364,6 +364,7 @@
       return guarded(['photos','blobs','kv'],'readwrite',['gone','lock','prefs'],(t,get,meta,done)=>{
         const photos=t.objectStore('photos'),blobs=t.objectStore('blobs');
         const save=()=>get('photos',id,old=>{
+          if(opts.source?.access)check(opts.source.access(meta.lock));
           if(!old)check(!meta.gone?.[id]);
           if(opts.remote){
             check(opts.remote.guard(meta.prefs)&&stamp(old)===opts.remote.expected);
@@ -381,6 +382,7 @@
         });
         if(opts.source)get('photos',opts.source.id,p=>{
           check(readable(p,meta.lock)&&!p.del&&stamp(p)===opts.source.expected);
+          if(opts.source.access)check(p.priv&&opts.source.access(meta.lock));
           save();
         });
         else save();
@@ -461,6 +463,19 @@
       p.mt=now;
       return commitMedia(p.id,{o:b,t:d.thumb},old=>old?null:p,{source});
     });
+  }
+  // Explicitly copy only the visible media to the ordinary gallery.
+  // Leave the private source, previous backups and personal notes alone.
+  function prepareVisibleCopy(p){
+    check(p?.priv&&!p.del&&version(p)===version(byId(p.id)));
+    const id=p.id,access=historyAccess(),expected=version(p),verify=permission([id]);
+    return async()=>{
+      await verify();
+      const media=await fullBlob(id);
+      check(media);
+      await verify();
+      return add(media,{name:'一般相簿副本',src:'copy'},{id,expected,access:access.valid});
+    };
   }
   /** 編輯後存回：保留原圖，e: 換成新的；copy＝另存一張新的 */
   // 保留原圖與所有 ID 引用，避免選檔期間另一個分頁已更新照片。
@@ -605,10 +620,17 @@
       t.objectStore('blobs').delete(IDBKeyRange.bound('stage:','stage:'+cutoff+':'));
     });
   }
+  // Viewing a private historical record needs the same unlocked session
+  // from selection to commit. Automatic backup uses separate consent.
+  function historyAccess(){
+    const session=verification,open=unlocked;
+    const valid=record=>open&&session===verification&&readable({priv:true},record);
+    return {valid,check:async()=>open&&valid(await readLock())};
+  }
   async function applyCloud(guard,before,plan,batch){
     let touched=false;
-    await guarded(['kv','photos','blobs'],'readwrite',cloudKeys,(t,get,meta)=>{
-      check(guard(meta.prefs));
+    await guarded(['kv','photos','blobs'],'readwrite',[...cloudKeys,'lock'],(t,get,meta)=>{
+      check(guard(meta.prefs)&&(!plan.historyConsent||plan.historyConsent(meta.lock)));
       const kv=t.objectStore('kv'),photos=t.objectStore('photos'),media=t.objectStore('blobs');
       get('photos',undefined,rows=>{
         const currentState={
@@ -616,6 +638,7 @@
           gone:meta.gone||{},goneA:meta.goneA||{},base:meta.albumBase||null
         };
         check(current()&&guard(meta.prefs)&&digestState(currentState)===digestState(before));
+        if(plan.historyConsent)check(plan.historyConsent(meta.lock));
         const local=new Map(currentState.photos.map(p=>[p.id,p]));
         for(const item of plan.changes){
           const p=norm(item.photo),old=local.get(p.id);
@@ -627,6 +650,7 @@
             const key=mediaKey(batch,p.id);
             get('blobs',key,parts=>{
               check(parts?.o&&!!parts.e===!!p.edited&&guard(meta.prefs));
+              if(plan.historyConsent)check(plan.historyConsent(meta.lock));
               for(const name of ['o','e','t']){
                 const dest=name+':'+p.id;
                 if(parts[name])media.put(parts[name],dest);
@@ -920,7 +944,7 @@
   }
 
   window.WarmthAlbum = {
-    permission, cloud:{snapshot:cloudSnapshot,validate:cloudValidate,source:cloudSource,stage:stageCloud,
+    permission,prepareVisibleCopy, cloud:{historyAccess,snapshot:cloudSnapshot,validate:cloudValidate,source:cloudSource,stage:stageCloud,
       discard:discardStaged,clean:cleanStaged,apply:applyCloud,stamp}, stillPage: stillPage, stillSource: stillSource,
     archiveThumb: archiveThumb, all: all, byId: byId, markViewed: markViewed, add: add, put: put, patch: patch, url: url, blob: blob, fullBlob: fullBlob, saveEdit: saveEdit, replaceImage: replaceImage, revert: revert,
     trash: trash, restore: restore, destroy: destroy, albums: albums, saveAlbums: saveAlbums, mkAlbum: mkAlbum, prefs: prefs, setPrefs: setPrefs,

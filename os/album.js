@@ -1331,7 +1331,8 @@
       mrow('m:wall', '設為主畫面桌布', '', 'wall', '#7FA8E0', '#34507F') +
       mrow('m:cover', '設為相冊封面', '', 'photo', '#CDB58A', '#7A6030') +
       mrow('m:mem', p.noMem ? '在回憶中出現' : '不在回憶中出現', p.noMem ? '目前被排除在自動回顧外' : '自動回顧不會再放這張', 'mem', '#8FD6C3', '#2F7A6A') +
-      mrow('m:priv', p.priv ? '移出私密相冊' : '移到私密相冊', '', 'lock', '#8A93AA', '#3A4256') +
+      mrow('m:priv', p.priv ? '移出私密相冊' : '移到私密相冊', p.priv&&S.PR.cloudOwner?'若雲端已標為私密，同步時會再次隱藏':'', 'lock', '#8A93AA', '#3A4256') +
+      (p.priv ? mrow('m:visibleCopy','另存一般副本','保留私密原件，不帶入備註或日記','photo','#CDB58A','#7A6030') : '') +
       (p.edited ? mrow('m:revert', '還原成原圖', '編輯過 ' + p.edited + ' 次，原圖一直保留著', 'recent', '#FF9AAE', '#8A3A4A') : '') +
       mrow('m:dl', '下載原圖', (p.name || '') + ' · ' + size(p.size || 0), 'down', '#6FB4FF', '#2D4F95') + '</div>');
     s.el.addEventListener('click', function (e) {
@@ -1343,10 +1344,21 @@
       else if (a === 'm:wall') setWallpaper(p);
       else if (a === 'm:cover') pickAlbum('當哪本相冊的封面').then(function (id) { if (!id) return; var al = albumOf(id); al.cover = p.id; if (p.albums.indexOf(id) < 0) DB.patch([p.id], function (x) { x.albums.push(id); }).catch(saveError); DB.saveAlbums(S.A).then(function () { toast('已設為「' + al.n + '」的封面'); }).catch(saveError); });
       else if (a === 'm:mem') { DB.put({...p,noMem:!p.noMem}).then(function () { toast(p.noMem ? '不會再出現在回憶裡' : '會出現在回憶裡'); }).catch(saveError); }
+      else if(a==='m:visibleCopy'){
+        (async()=>{
+          const copy=DB.prepareVisibleCopy(p);
+          if(!await confirmBox('另存到一般相簿？',
+            '只複製目前的圖檔或影片。檔案可能含拍攝資訊。副本無須密碼即可查看，開啟一般備份時也會同步到雲端。私密原件不變。','另存副本'))return;
+          await copy();
+          toast('已另存一般副本，原件仍保留在私密相冊');
+        })().catch(saveError);
+      }
       else if(a==='m:priv'){
         const verify=DB.permission([p.id]),wasPrivate=!!p.priv;
         const move=async()=>{
           try{
+            if(wasPrivate&&!await confirmBox('移出私密相冊？',
+              '照片及備註將無須密碼即可查看，開啟一般備份時會同步。若雲端仍標為私密，下一次同步會再次隱藏。','移出'))return;
             await verify();
             await DB.patch(p.id,row=>{row.priv=!wasPrivate;});
             toast(wasPrivate?'已移出私密相冊':'已移到私密相冊');

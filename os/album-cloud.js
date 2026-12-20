@@ -301,34 +301,60 @@
   }
   // Restore selected photos as local copies only, never replace a row or
   // restore a previously deleted item just by opening the history list.
-  async function listVersion(token){
-    const c=await openTransfer(new AbortController().signal);
-    const row=(await c.versions()).versions.find(x=>x.token===token);
+  // A photo may have been hidden after the selected backup was made.
+  // Combine the local state and every newer retained privacy label, even
+  // if the latest manifest no longer contains that photo. Do not fetch
+  // any image bytes to perform this check.
+  async function readHistory(c,token,format){
+    const before=await local.snapshot(c.guard);
+    const {head,versions}=await c.versions();
+    const row=versions.find(x=>x.token===token);
     requireValue(row,'STALE','找不到這一版，請重開版本紀錄。');
-    const {data}=await c.manifest(row,await import('./album-sync.mjs'));
-    const allowed=c.permission.cloudPriv&&DB.isUnlocked();
-    return data.photos.filter(p=>!p.priv||allowed).map(p=>({id:p.id,
+    const hidden=new Set(before.photos.filter(p=>p.priv).map(p=>p.id));
+    for(const version of versions){
+      if(version.rev<=row.rev)continue;
+      const {data}=await c.manifest(version,format);
+      for(const p of data.photos)if(p.priv)hidden.add(p.id);
+    }
+    const {data}=await c.manifest(row,format);
+    const photos=data.photos.map(p=>hidden.has(p.id)?{...p,priv:true}:p);
+    async function verify(){
+      requireValue((await c.versions()).head.token===head.token,'STALE','備份已變更，請重開版本紀錄。');
+      await c.verify();
+      await local.validate(c.guard,before);
+    }
+    await verify();
+    return {row,before,photos,verify};
+  }
+  async function listVersion(token){
+    const access=local.historyAccess();
+    const c=await openTransfer(new AbortController().signal);
+    const {photos}=await readHistory(c,token,await import('./album-sync.mjs'));
+    const allowed=c.permission.cloudPriv&&await access.check();
+    return photos.filter(p=>!p.priv||allowed).map(p=>({id:p.id,
       name:String(p.name||'未命名照片'),bytes:p.size,at:p.at,deleted:!!p.del,private:!!p.priv}));
   }
   async function restore(token,ids){
     requireValue(Array.isArray(ids)&&ids.length&&ids.length<=50,'COUNT','請選擇 1 至 50 張照片');
+    const access=local.historyAccess();
     return launch('讀取歷史版本…',signal=>withStage(signal,async(c,format,batch)=>{
-      const row=(await c.versions()).versions.find(x=>x.token===token);
-      requireValue(row,'STALE','找不到這一版，請重開版本紀錄。');
-      const before=await local.snapshot(c.guard),wanted=new Set(ids);
-      const {data}=await c.manifest(row,format);
-      const changes=[];
-      for(const p of data.photos.filter(p=>wanted.has(p.id))){
+      const {row,before,photos,verify}=await readHistory(c,token,format);
+      const wanted=new Set(ids),changes=[];
+      const selected=photos.filter(p=>wanted.has(p.id));
+      requireValue(selected.length===wanted.size);
+      const hasPrivate=selected.some(p=>p.priv);
+      const checkAccess=async()=>requireValue(!hasPrivate||c.permission.cloudPriv&&await access.check(),
+        'LOCKED','請先開啟私密備份並解鎖私密相冊。');
+      for(const p of selected){
+        await checkAccess();
         const restored=format.copyOf(p,freshId(),Date.now(),'還原自版本 '+row.rev);
-        requireValue(!p.priv||c.permission.cloudPriv&&DB.isUnlocked(),'LOCKED','請先解鎖私密相冊。');
         progress('還原副本',changes.length+1,wanted.size);
         await c.stage(batch,restored,format);
         changes.push({photo:restored,staged:true});
       }
-      requireValue(changes.length===wanted.size);
-      await c.verify();
-      requireValue(changes.every(x=>!x.photo.priv||DB.isUnlocked()));
-      await local.apply(c.guard,before,{changes},batch);
+      await verify();
+      await checkAccess();
+      await local.apply(c.guard,before,{changes,historyConsent:hasPrivate?access.valid:null},batch);
       schedule();
       return changes.length;
     }));

@@ -114,7 +114,7 @@ function catalog(local,remote,base,plan){
 }
 export function mergeAlbum(local,remote,{privateBackup,now,uid}){
   const left=rows(local.photos),right=rows(remote.photos),base=local.base;
-  const output=new Map(),device=new Map(left);
+  const output=new Map(),device=new Map(left),deferred=new Map();
   const tomb=tombstones(remote.gone),dropped=tombstones(local.gone);
   const plan={changes:[],uploads:[],conflicts:0,catalogConflicts:0,del:0,restoreConflicts:0};
   catalog(local,remote,base,plan);
@@ -152,8 +152,20 @@ export function mergeAlbum(local,remote,{privateBackup,now,uid}){
     // The more restrictive label wins. With private backup off we may
     // conceal an existing backup, never upload a new private byte/note.
     if((a?.priv||b?.priv)&&!privateBackup){
-      if(b)output.set(id,privateVersion(b,now));
-      if(a&&!a.priv)change(privateVersion(a,now),false);
+      const hiddenLocal=a&&privateVersion(a,now);
+      const hiddenRemote=b&&privateVersion(b,now);
+      if(b)output.set(id,hiddenRemote);
+      if(a!==hiddenLocal)change(hiddenLocal,false);
+      // A privacy-only scan cannot acknowledge skipped edits. Advance
+      // only label changes made here on a previously unchanged side.
+      // When permission returns, merge from the last shared contents.
+      const pending=(previous,record,hidden)=>{
+        const stamp=previous||'';
+        return stamp===mark(record)?mark(hidden):stamp;
+      };
+      deferred.set(id,[
+        pending(old?.[0],a,hiddenLocal),pending(old?.[1],b,hiddenRemote)
+      ]);
       continue;
     }
     if(a&&b){
@@ -191,7 +203,7 @@ export function mergeAlbum(local,remote,{privateBackup,now,uid}){
     const photos=[...output.values()].sort(order).map(serializable);
     const manifest={v:2,photos,albums:plan.albums,albumsAt:plan.albumsAt,gone:tomb,goneA:plan.goneA};
     const saved=Object.fromEntries([...new Set([...device.keys(),...output.keys()])]
-      .map(id=>[id,[mark(device.get(id)),mark(output.get(id))]]));
+      .map(id=>[id,deferred.get(id)??[mark(device.get(id)),mark(output.get(id))]]));
     plan.base={rows:saved,albums:Object.fromEntries(plan.albums.map(a=>[a.id,JSON.stringify(a)]))};
     return manifest;
   };
