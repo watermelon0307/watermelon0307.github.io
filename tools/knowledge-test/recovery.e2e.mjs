@@ -1,0 +1,76 @@
+import {withAngel} from '../check/angel-fixture.mjs';
+import {screen} from './screen.mjs';
+import assert from 'node:assert/strict';
+
+await withAngel(async page=>{
+  const {q,btn,call,idle,act,put,send,shot,nav,create,write,search,report}=screen(page);
+  try{
+    await nav();
+    const id=await create('工作手帳');
+    await write('雨聲','街角筆記 · 新店');
+    const first=await call({op:'view',id});
+    const card=first.doc.cards[0].id;
+    const kid=q('#kb');
+    const warns=()=>kid.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true})));
+    assert.equal(await warns(),false);
+    const cover=how=>kid.evaluate((el,e)=>window.dispatchEvent(new CustomEvent('wos:'+e)),how);
+    const hidden=async()=>{
+      await cover('cover');
+      assert.equal((await kid.textContent()).trim(),'');
+      assert.equal(await q('textarea').count(),0);
+    };
+    const show=async()=>{await cover('uncover');await q('#page .desk, #page .wrap').first().waitFor();await idle();};
+    await search('街角');
+    const ime=q('[data-form=query] [name=text]');
+    await ime.evaluate(el=>{
+      el.focus();
+      el.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
+      el.value+='筆記';
+      el.dispatchEvent(new InputEvent('input',{inputType:'insertCompositionText',data:'筆記',bubbles:true,isComposing:true}));
+      if(document.activeElement!==el||!el.isConnected)throw Error('lost IME');
+      el.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true}));
+    });
+    assert.equal(await q('.hit').count(),0);
+    assert.equal(await ime.inputValue(),'街角筆記');
+    await act('write');await put('name','未儲存的卡片');await put('text','待完成的字');
+    assert.equal(await warns(),true);
+    await hidden();assert.equal(await warns(),true);await show();
+    assert.equal(await q('#sheet textarea').inputValue(),'待完成的字');
+    await put('tags','同名,同名');
+    const changed=await call({op:'save',id,title:'別處已改名',rev:first.rev,doc:first.doc});
+    await q('#sheet #warning:not([hidden])').waitFor();await idle();
+    assert.equal(await q('#sheet textarea').inputValue(),'待完成的字');
+    await send('card');
+    assert.equal(await q('#sheet textarea').inputValue(),'待完成的字');
+    await put('tags','沿街，小雨');
+    await send('card');await shot('conflict');
+    await act('copy');await put('name','工作手帳 · 部分修訂');
+    await send('create');
+    const read=()=>call({op:'view',id});
+    const books=(await call({op:'list'})).items;
+    assert.equal(books.length,2);
+    assert.deepEqual(await read(),changed);
+    const twin=await call({op:'view',id:books.find(b=>b.id!==id).id});
+    assert.equal(twin.doc.cards[1].text,'待完成的字');
+    await act('tab','cards');await act('read',card);await act('edit',card);await put('text','我想保留的文字');
+    await hidden();
+    await page.evaluate(({id,rev})=>api('core/files',{op:'trash',id,rev}),twin);
+    await show();
+    assert.equal(await q('#sheet textarea').inputValue(),'我想保留的文字');
+    assert.doesNotMatch(await q('#page').innerText(),/待完成|部分修訂|雨聲/);
+    await send('card');await put('name','僅保留這一張');await send('create');
+    const kept=(await call({op:'list'})).items.find(b=>b.title==='僅保留這一張');
+    const saved=await call({op:'view',id:kept.id});
+    assert.equal(saved.doc.cards.length,1);
+    assert.equal(saved.doc.cards[0].text,'我想保留的文字');
+    await act('write');await put('name','不要儲存');await put('text','工作暫存');
+    await kid.evaluate(()=>document.dispatchEvent(new Event('yw:owner-leaving')));
+    assert.equal((await kid.textContent()).trim(),'');
+    assert.equal(await q('textarea').count(),0);
+    assert.equal(await warns(),false);
+    await cover('uncover');
+    assert.equal((await kid.textContent()).trim(),'');
+    assert.equal(await btn('new').count(),0);
+    console.log('Uncommitted forms survive hiding, invalid tags and a race with another writer. Deleted original rescued as one new card. Owner exit retires the view.');
+  }catch(e){await report(e);}
+},{width:390,height:844});

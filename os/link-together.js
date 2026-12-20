@@ -3,6 +3,13 @@
 window.WarmthTogether = function ({L,S,el,add,action,openSheet,closeSheet,fail,toast,setPanel,memName,onIncoming,media}) {
   const titles={voicecall:'語音通話',videocall:'視訊通話',grid:'圈圈叉叉',draw:'一起畫畫',study:'一起學習',music:'一起聽歌',video:'一起看影片'};
   function card(m) {
+    if(m.meta?.type==='casebook'){
+      const title=['第七封潮信','消失的首映','玻璃花房的雪'][m.meta.story];
+      return el('button.lk-bub.lk-invite',{'data-a':'case-room','data-id':m.meta.activity},[
+        el('small',{text:'WARMTH  /  MIST HARBOUR'}),el('b',{text:title||'霧港調查社'}),
+        el('span',{text:'真人推理 · 查看調查  ›'})
+      ]);
+    }
     if(m.meta?.type==='studio'){
       return el('button.lk-bub.lk-invite',{'data-a':'studio-room','data-id':m.meta.activity},[
         el('small',{text:'ANGEL  /  STUDIO'}),el('b',{text:m.meta.kind==='stage'?'共同編劇':'共同寫作'}),

@@ -536,19 +536,30 @@
   // 每個人都用「餘溫模型」：登入後自動接上並設成預設（每台裝置只做一次；之後使用者自己改回別的就尊重）。
   // 還沒登入就每 20 秒看一次，登入了馬上接上；後端還沒架好就下次再試。
   var PROV = { kind: 'openai', preset: 'warmth', name: '餘溫模型', baseUrl: BASE + '/v1', apiKey: 'warmth-official', model: 'warmth-binary', vision: true };   // 新帳號預設「餘溫・雙星」（看得懂圖）；舊的 warmth-basic 照樣能用
-  var AUTO_KEY = 'warmth.official.auto2', autoBusy = false;
-  function autoProvide() {
-    if (!BASE || !window.WarmthOS || !window.WarmthOS.fetch || autoBusy) return;
+  var AUTO_KEY = 'warmth.official.auto2', autoBusy = null;
+  function autoProvide(firstRoom) {
+    if (!BASE || !window.WarmthOS?.fetch || !ownsPage()) return;
+    if (autoBusy) return autoBusy;
     try { if (localStorage.getItem(AUTO_KEY) === 'done') return; } catch (e) { return; }
-    if (!storedToken()) return;
-    autoBusy = true;
-    status().then(function (s) {
-      if (!s || !s.ready) return null;
-      return addProvider(true).then(function () {
+    const owner = storedAuth();
+    if (!owner.token) return;
+    const current = () => ownsPage() && sameSession(owner, storedAuth()) && !!storedToken();
+    // A room may join the regular first-run setup early, never select a
+    // different service for a configured user. Check again inside the writer.
+    const guard = () => current() && (!firstRoom || firstRoom());
+    if (!guard()) return;
+    autoBusy = status().then(function (s) {
+      if (!s?.ready || !guard()) return;
+      return addProvider(true, guard, !!firstRoom).then(function (id) {
+        if (!id || !current()) return;
         try { localStorage.setItem(AUTO_KEY, 'done'); localStorage.setItem('warmth.official.auto', 'done'); } catch (e) { /* 略過 */ }
         emit('yw-official-added', null);
       });
-    }).catch(function () { /* 下次再試 */ }).then(function () { autoBusy = false; });
+    }).catch(function () { /* 下次再試 */ }).finally(function () { autoBusy = null; });
+    return autoBusy;
+  }
+  function prepareLink(current) {
+    if (typeof current === 'function' && current()) return autoProvide(current);
   }
   var providerWrites = Promise.resolve();
   async function providerRequest(path, init) {
@@ -556,15 +567,17 @@
     if (!response.ok) throw new Error('讀寫本機模型設定失敗（HTTP ' + response.status + '），請重試。');
     return response.json();
   }
-  function addProvider(makeDefault) {
+  function addProvider(makeDefault, guard, onlyIfEmpty) {
     var operation = providerWrites.then(async function () {
+      if (guard && !guard()) return null;
       var list = await providerRequest('/api/providers');
       if (!Array.isArray(list?.providers)) throw new Error('無法讀取本機模型清單。');
+      if ((guard && !guard()) || (onlyIfEmpty && list.providers.length)) return null;
       var hit = list.providers.find(function (p) { return p.baseUrl === PROV.baseUrl; });
       var id = hit?.id;
       if (!id) {
         var created = await providerRequest('/api/providers', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ makeDefault: !!makeDefault }, PROV))
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ makeDefault: !!makeDefault }, onlyIfEmpty ? { onlyIfEmpty: true } : {}, PROV))
         });
         id = created?.id;
         if (!id) throw new Error('本機尚未確認模型已加入，請重試。');
@@ -638,7 +651,7 @@
     redeem: function (sku) { return api('/redeem', { body: { sku: sku } }).then(function (r) { state.quotaAt = 0; return r; }); },
     orders: function () { return api('/orders'); },
     content: function (sku) { return api('/content?sku=' + encodeURIComponent(sku)); },          // 付費劇本的內容（買了才給）：{ sku, version, pack }；沒買 → 錯誤的 status 是 403
-    addProvider: addProvider,
+    addProvider: addProvider, prepareLink: prepareLink,
     ownApi: function () { return membership().ownApi === true; },
     locked: locked,
     // 最近一次問到的會員等級（free／lite／plus／twilight／premium／pro／infinity；沒問過是空字串）：引擎同步要用（主動訊息高頻率限會員）

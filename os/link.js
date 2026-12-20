@@ -126,6 +126,17 @@
   // ---------- 狀態 ----------
   var S = { gate: null, me: null, tab: ls('warmth.link.tab') === 'friends' ? 'friends' : 'msgs', rooms: null, friends: null, reqs: { incoming: [], outgoing: [] }, nav: [{ v: 'home' }], chat: null, pay: null, listW: null };
   function top() { return S.nav[S.nav.length - 1]; }
+  function casebook(b,room){
+    const C=S.chat,user=L.session()?.id;
+    if(!C?.info||!user||!W?.go)return;
+    const group=C.info.kind==='group';
+    if(!group&&!C.info.peer?.friend)return toast('需要先成為好友');
+    const route=room?{game:b.dataset.id}:group?{room:C.id}:{friend:C.info.peer.id};
+    // No nickname, chat text, authorization or join command in the handoff.
+    try{sessionStorage.setItem('warmth.casebook.open',JSON.stringify({...route,at:Date.now(),user}));}catch{}
+    setPanel('');
+    W.go('Casebook.html',b);
+  }
   function pairApp(b,room,quill=false){
     const peer=S.chat?.info?.peer;
     if(!peer?.friend||!L.session()?.id||!W?.go){toast('需要先成為好友');return;}
@@ -821,8 +832,10 @@
         return;
       }
       const tools=[['photo','圖片','pick-img'],['mic','錄音','record'],['files','檔案','files'],['spark','邀請 AI','guest-new']];
-      if (C.info?.kind==='group' && W?.go) tools.push(['music','群組電台','group-fm']);
+      if (C.info?.kind==='group' && W?.go) tools.push(['music','群組電台','group-fm'],['grid','渡星群島','group-isles']);
       if (C.info?.peer?.friend && W?.go) tools.push(['grid','遊戲中心','play-hub','play-hub'],['draw','雙人創作室','studio-hub','studio-hub']);
+      if ((C.info?.peer?.friend || (C.info?.kind==='group' && C.info.me?.owner)) && W?.go)
+        tools.push(['study','霧港調查社','case-hub','case-hub']);
       if (C.info?.peer?.friend) tools.push(['grid','好友聯機'],['draw','一起畫畫'],['study','一起學習'],['music','一起聽歌'],['play','一起看片',null,'video']);
       if (C.info?.peer?.friend && !L.protectedMode()) tools.push(['phone','語音通話','call-voice'],['camera','視訊通話','call-video']);
       tools.push(['play','文字朗讀','voice-new'], ['packet','紅包','packet-new'],['transfer','轉帳','transfer-new']);
@@ -966,18 +979,18 @@
   /** 「我不在時也能聊」的說明：開著、關著各一段（mine＝角色已經在聊天室裡） */
   function awayFine(on, mine) {
     return on
-      ? '「我不在時也能聊」開著：TA 的角色卡（人設）會存到伺服器，只有伺服器讀得到，不會給聊天室裡的任何人看；你沒開 WARMTH（關掉、放到背景）或這台還沒設定 AI 時，別人叫到 TA，由餘溫官方模型照角色卡代 TA 說話，費用算叫 TA 的那個人的（扣對方的對話額度）。關掉就會清除伺服器上的角色卡。'
-      : '「我不在時也能聊」關著：' + (mine ? '伺服器上沒有 TA 的角色卡，' : '') + '會傳到伺服器的只有 TA 的名字、頭像和說出來的話；你沒開 WARMTH 時 TA 就安靜。打開的話，角色卡（人設）會存到伺服器（只有伺服器讀得到），你不在時由餘溫官方模型代 TA 說話，費用算叫 TA 的那個人的。';
+      ? '「我不在時也能聊」開著：TA 的角色卡（人設）會上傳。儲存的角色卡只有伺服器讀得到，代答時會送給官方模型處理，群友無法直接讀取。你沒開 WARMTH（關掉、放到背景）或這台還沒設定 AI 時，別人叫到 TA，由餘溫官方模型照角色卡代 TA 說話，費用算叫 TA 的那個人的（扣對方的對話額度）。關掉並連線清除成功後，伺服器才會移除角色卡。'
+      : '「我不在時也能聊」關著：' + (mine ? '如果剛關閉，請等伺服器確認清除。離線時仍可能代答。' : '') + '群友能看到的只有 TA 的名字、頭像和說出來的話。你沒開 WARMTH 時 TA 就安靜。打開的話，角色卡（人設）會存到伺服器（只有伺服器讀得到），你不在時由餘溫官方模型代 TA 說話，費用算叫 TA 的那個人的。';
   }
   function guestNew() {
     var C = S.chat; if (!C || !C.info) return;
     var box = el('div.lk-list.pick', { role: 'radiogroup', 'aria-label': '選一個角色' }, el('p.lk-loading', { role: 'status', text: '讀取角色…' })), pick = null, every = C.info.kind === 'direct', awayOn = true;
     var swb = el('button.wk-switch', { 'data-a': 'sheet-fn', 'data-f': 'every', role: 'switch', 'aria-checked': every ? 'true' : 'false', 'aria-label': '每句都回' });
     var swa = el('button.wk-switch', { 'data-a': 'sheet-fn', 'data-f': 'away', role: 'switch', 'aria-checked': 'true', 'aria-label': '我不在時也能聊' });
-    var okb = el('button.wk-btn', { 'data-a': 'sheet-fn', 'data-f': 'ok', 'aria-disabled': 'true', text: '帶 TA 進來' });
+    var okb = el('button.wk-btn', { 'data-a': 'sheet-fn', 'data-f': 'ok', 'aria-disabled': 'true', text: '帶 TA 進來並啟用代答' });
     var fineA = el('p.lk-fine', { text: awayFine(true) });
     sheetFns.every = function () { every = !every; swb.setAttribute('aria-checked', every ? 'true' : 'false'); };
-    sheetFns.away = function () { awayOn = !awayOn; swa.setAttribute('aria-checked', awayOn ? 'true' : 'false'); fineA.textContent = awayFine(awayOn); };
+    sheetFns.away = function () { awayOn = !awayOn; swa.setAttribute('aria-checked', awayOn ? 'true' : 'false'); fineA.textContent = awayFine(awayOn); okb.textContent = awayOn ? '帶 TA 進來並啟用代答' : '帶 TA 進來'; };
     sheetFns.tog = function (b) { pick = b.getAttribute('data-id'); Array.prototype.forEach.call(box.querySelectorAll('[aria-checked]'), function (x) { x.setAttribute('aria-checked', x === b ? 'true' : 'false'); }); okb.removeAttribute('aria-disabled'); };
     var list = [];
     sheetFns.ok = function (b) {
@@ -995,7 +1008,7 @@
         el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: '每句都回' }), el('small', { text: '關著的時候，有人（或其他角色）叫 TA 的名字才回' })]), swb]),
         el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: '我不在時也能聊' }), el('small', { text: '你沒開 WARMTH 時，別人叫 TA，由餘溫官方模型代 TA 說話' })]), swa])
       ]),
-      el('p.lk-fine', { text: 'TA 用的是你這台裝置上設定的 AI：只要這台裝置開著 WARMTH，離開聊天室、去別的 App，TA 都照樣回話。預設最快回覆。帶進來後，點上方角色卡設定群內人設、關係和回覆速度。不會讀取你的私人聊天記憶；在這裡 TA 說的內容一律是全年齡的。' }),
+      el('p.lk-fine', { text: 'WARMTH 在前景執行時，由你設定的模型接收角色人設與群內授權內容，不讀私人聊天記憶。預設最快回覆。點上方角色卡可設定群內人設、關係和回覆速度。群聊一律全年齡。' }),
       fineA,
       el('div.lk-acts.one', null, okb)
     ], { cls: 'tall' });
@@ -1578,8 +1591,18 @@
     'create-activity':b=>together.create(b.dataset.type).catch(fail),
     'play-hub': b=>pairApp(b,false),
     'play-room': b=>pairApp(b,true),
+    'case-room': b=>casebook(b,true),
+    'case-hub': b=>casebook(b,false),
     'studio-hub': b=>pairApp(b,false,true),
     'studio-room': b=>pairApp(b,true,true),
+    'group-isles': b=>{
+      const C=S.chat;
+      if(!C||C.info?.kind!=='group'||!W?.go)return;
+      // A lobby filter only. Opening or joining needs fresh consent.
+      try {sessionStorage.setItem('warmth.isles.open',JSON.stringify({room:C.id,at:Date.now(),user:L.session()?.id}));}catch{}
+      setPanel('');
+      W.go('Isles.html',b);
+    },
     'group-fm': b=>{
       const C=S.chat;
       if (!C||C.info?.kind!=='group'||!W?.go) return;

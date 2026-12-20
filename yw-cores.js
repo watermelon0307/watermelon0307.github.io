@@ -325,9 +325,11 @@
     else if (j && core(j.model) && !avail(j.model)) { j.model = pickOk(j.model); init = Object.assign({}, init, { body: JSON.stringify(j) }); }   // 選的核心還沒開：改用開了的
     var c = j && core(j.model), w = (j && j.warmth) || {};
     if (!(String(w.p || '') === 'chat' || TALK_K.test(String(w.k || '')))) return inner.call(this, input, init);   // 記憶整理這類背景請求：不加風格、不顯示動畫
+    // Link has its own room-approved voice. Keep the model route and
+    // progress indicator, but never add the private direct-chat style.
     if (!c) return inner.call(this, input, init);
     var p = prefs();
-    if (p.on && Array.isArray(j.messages)) {
+    if (w.k !== 'link' && p.on && Array.isArray(j.messages)) {
       var i = 0; while (i < j.messages.length && j.messages[i] && j.messages[i].role === 'system') i++;
       j.messages.splice(i, 0, { role: 'system', content: promptFor(c.key) });
       init = Object.assign({}, init, { body: JSON.stringify(j) });

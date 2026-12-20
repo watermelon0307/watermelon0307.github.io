@@ -173,8 +173,37 @@ ok(await until(page, () => PixelFarm.fish && PixelFarm.fish.phase === 'wait' && 
 ok(await until(page, () => PixelFarm.fish && PixelFarm.fish.phase === 'bite', 9000), '等一下有魚上鉤（跳出提示）');
 await page.keyboard.press('Space');
 ok(await page.waitForSelector('.fpanel.k-fishgame .fgtrack', { timeout: 3000 }).then(() => true, () => false), '按下去進入拉線小遊戲');
-// 真的玩：魚在框上面就按住，在下面就放開
-const played = await st(page, () => new Promise((res) => { const t0 = performance.now(); let down = false; const key = (d) => window.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { key: ' ' })); const tick = () => { const bar = document.querySelector('.fgbar'), fish = document.querySelector('.fgfish'); if (!bar || !fish) return res({ done: true, ms: performance.now() - t0 }); const want = parseFloat(fish.style.bottom) + 12 > parseFloat(bar.style.bottom || 0) + bar.offsetHeight / 2; if (want !== down) { down = want; key(down); } if (performance.now() - t0 > 40000) return res({ done: false }); requestAnimationFrame(tick); }; tick(); }));
+// Read the actual rendered positions. The green bar has momentum, so
+// release before it reaches the fish and start lifting before it falls
+// past the target. No writes to the simulation, catches or inventory.
+const played = await st(page, () => new Promise((res) => {
+  const t0=performance.now();
+  let down=false,at,position,previous,frames=0;
+  const key=d=>window.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{key:' '}));
+  const finish=done=>{
+    if(down)key(false);
+    res({done,ms:performance.now()-t0,frames});
+  };
+  function tick(now){
+    const bar=document.querySelector('.fgbar'),fish=document.querySelector('.fgfish');
+    if(!bar||!fish)return finish(true);
+    if(now-t0>40000)return finish(false);
+    const center=parseFloat(bar.style.bottom||0)+bar.offsetHeight/2;
+    const target=parseFloat(fish.style.bottom)+fish.offsetHeight/2;
+    if(Number.isFinite(target)){
+      const dt=at==null?0:Math.max(.001,Math.min(.05,(now-at)/1000));
+      const velocity=dt?(center-position)/dt:0;
+      const drift=dt?(target-previous)/dt:0;
+      const lead=Math.max(-18,Math.min(18,drift*.09));
+      const stop=velocity*Math.abs(velocity)/(velocity>0?840:1040);
+      const want=center+stop<target+lead;
+      if(want!==down){down=want;key(down);}
+      at=now;position=center;previous=target;frames++;
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}));
 await sleep(300);
 s = await st(page, () => ({ fish: PixelFarm.me().inv.filter((x) => x && FarmData.ITEMS[x.id].kind === 'fish').map((x) => x.id), caught: PixelFarm.state.stats.caught, paused: PixelFarm.paused, xp: PixelFarm.me().xp.fish }));
 ok(played.done && s.fish.length === 1 && s.xp > 0 && s.paused === 0, '照著魚的位置按住／放開，把魚釣起來：背包多一條' + (s.fish[0] ? FarmDataName(s.fish[0]) : ''), { played, s });

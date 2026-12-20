@@ -307,7 +307,7 @@
         joinChecks = 0;
       }
       if (topic === 'typing') { if (!hidden()) opt.onTyping?.(); return; }
-      if (topic === 'activity' || topic === 'play' || topic === 'studio' || topic === 'table' || topic === 'table_voice' || topic === 'air' || topic === 'air_voice') return;
+      if (topic === 'activity' || topic === 'isles' || topic === 'play' || topic === 'casebook' || topic === 'studio' || topic === 'table' || topic === 'table_voice' || topic === 'air' || topic === 'air_voice') return;
       if (busy) again = true; else plan(40,true);
     });
     function plan(ms, earlier) {
@@ -373,7 +373,7 @@
   function watchList(cb, onError) {
     var stopped = false, timer = 0, busy = false, again = false;
     const off = listen(topic => {
-      if (['fallback','activity','typing','play','studio','table','table_voice','air','air_voice'].includes(topic)) return;
+      if (['fallback','activity','typing','isles','play','casebook','studio','table','table_voice','air','air_voice'].includes(topic)) return;
       if (busy) { again=true; return; }
       clearTimeout(timer); timer=setTimeout(tick,100);
     });

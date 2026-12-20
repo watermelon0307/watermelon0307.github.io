@@ -13,7 +13,7 @@ export function header(page,connected){
     h`${tool('home',t('遊戲中心'),'menu')}${tool('refresh',t('重新整理'),'repeat')}`}</div></div>`;
 }
 const prompts={farm:'把當季作物裝進野餐籃。',bake:'為末班列車烤一盤點心。',canal:'讓乾涸的小花園再度盛開。'};
-const other=[['DrawParty','傳話遊戲','房間碼聯機'],['Link','圈圈叉叉與共畫','好友私聊'],['Table','跑團大廳','好友戰役'],
+const other=[['Casebook','霧港調查社','2–6 人協力推理'],['DrawParty','傳話遊戲','房間碼聯機'],['Link','圈圈叉叉與共畫','好友私聊'],['Table','跑團大廳','好友戰役'],
   ['Farm','農場','單機'],['Hop','兔兔跳跳','同機輪流']];
 export function home(friend,connected){
   return h`<section class="hero">

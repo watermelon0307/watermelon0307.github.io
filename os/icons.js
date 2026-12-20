@@ -15,6 +15,23 @@
 
   // ---------- App 清單（主體線稿取自設計稿主畫面） ----------
   var APPS = {
+    // The Home adapter resolves these optional titles before loading the saved layout.
+    developer: { n: '開發者控制台', c: ['#759FDB', '#242A57'], d: 'M9 7L3 12l6 5m6-10 6 5-6 5M14 3l-4 18',
+      market: 'Developer.html', g: 'gForum', k: 'WARMTH Developer 開發者 SDK 應用套件 APP 工坊' },
+    quill: { n: '雙人創作室', c: ['#779FD0', '#243E77'], d: 'M5 18c1-8 6-14 16-15l-2 6-5 2h4c-3 5-8 7-13 7zM3 21l11-12M11 21h10',
+      market: 'Quill.html', g: 'gForum', k: 'ANGEL Studio 劇本 分鏡 共筆 合作 雙人創作' },
+    festival: { n: '公開展演', c: ['#E1A06D', '#722C59'], d: 'M3 5h18v14H3zM4 6q6 4 1 10v3M20 6q-6 4-1 10v3M12 7.5l1.4 3.1 3.1.3-2.3 2.2.7 3.2-2.9-1.7-2.9 1.7.7-3.2-2.3-2.2 3.1-.3Z',
+      market: 'Festival.html', g: 'gCycle', k: 'ANGEL Festival 展演 劇場 文化祭 直播' },
+    knowledge: { n: '知識庫', c: ['#A9D8DF', '#3454A1'], d: 'M9 5.5a3 3 0 1 1 -6 0 3 3 0 1 1 6 0ZM21 12a3 3 0 1 1 -6 0 3 3 0 1 1 6 0ZM11 18.5a3 3 0 1 1 -6 0 3 3 0 1 1 6 0ZM8.6 7l6.8 3.5M10.5 17l5-3.5M6.5 8.5l1 7',
+      market: 'Knowledge.html', g: 'gForum', k: '知識庫 心智圖 筆記 搜尋 專案 Knowledge' },
+    casebook: { n: '霧港調查社', c: ['#4FA0A3', '#15324D'], d: 'M17.5 10a7 7 0 1 0-14 0 7 7 0 0 0 14 0Zm-2 5 6 6M7 11l3-3h4',
+      market: 'Casebook.html', g: 'gForum', k: 'Mist Harbour Casebook 推理 海龜湯 迷霧劇場 真人聯機' },
+    isles: { n: '渡星群島', c: ['#93D1C4', '#1B6171'], d: 'M12 3v12H3l9-12Zm3 4v8h6l-6-8ZM3 18h18l-3 3H6l-3-3Z',
+      market: 'Isles.html', g: 'gForum', k: 'WARMTH WORLD Islands Isles 地圖 私人島嶼 展場 3D VR' },
+    voyage: { n: '旅途手帳', c: ['#A8E1DC', '#3B789B'], d: 'M7 4.5H5.5C4.1 4.5 3 5.6 3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2.5 2.5 0 0 0-2.5-2.5H17M8 20V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v16M11 11l1-2 1 2-1 2-1-2Z',
+      market: 'Voyage.html', g: 'gForum', k: 'WARMTH WORLD Voyage 旅行 世界線 地圖 印章' },
+    play: { n: '遊戲中心', c: ['#DDF1D4', '#225E51'], d: 'M8 5h8c2.4 0 3.8 2 4.6 5l1.3 6a3 3 0 0 1-5.1 2.7L14.3 16H9.7l-2.5 2.7A3 3 0 0 1 2.1 16l1.3-6C4 7 5.6 5 8 5ZM6.5 10.5h4m-2-2v4M15 11.5h.12M17.3 9h.12',
+      market: 'Play.html', g: 'gCycle', k: 'WARMTH PLAY 聯機 合作 農場 烘焙 水道' },
     forum: { n: 'ANGEL TALK', c: ['#C9B8FF', '#FF9AD5'], d: 'M12 3.4c3.2 0 5.8.7 5.8 1.6S15.2 6.6 12 6.6 6.2 5.9 6.2 5 8.8 3.4 12 3.4zM4.5 9.6h15v8.2h-8.4l-4.1 3v-3H4.5zM8.4 13.7h7.2' },
     closet: { n: '衣間', c: ['#FFE0B0', '#FFAFC6'], d: 'M12 8.2a2.2 2.2 0 1 1 2.2-2.2M12 8.2v1.9l8.6 5.7a1.3 1.3 0 0 1-.7 2.4H4.1a1.3 1.3 0 0 1-.7-2.4L12 10.1' },
     mood: { n: '心情日曆', c: ['#FFEC9E', '#FFB46B'], d: 'M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v10.5A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5V8A1.5 1.5 0 0 1 5 6.5zM3.5 11h17M8.5 4v4.5M15.5 4v4.5M12 13.6c1.4 0 2.4 1 2.4 2.2s-1 2.2-2.4 2.2-2.4-1-2.4-2.2 1-2.2 2.4-2.2z' },

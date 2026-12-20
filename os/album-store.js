@@ -44,11 +44,11 @@
   function tx(store, mode, fn) {
     return open().then(function (db) {
       return new Promise(function (res, rej) {
-        var t = db.transaction(store, mode), out;
-        try { out = fn(t); } catch (e) { rej(e); return; }
+        var t = db.transaction(store, mode), out, reason;
         t.oncomplete = function () { res(out && out.__req ? out.__req.result : out); };
-        t.onerror = function () { rej(t.error || new Error('存不進去（可能是裝置空間不夠）')); };
-        t.onabort = function () { rej(t.error || new Error('存不進去（可能是裝置空間不夠）')); };
+        t.onerror = function (e) { reason = reason || e.target.error; };
+        t.onabort = function () { rej(reason || t.error || new Error('存不進去（可能是裝置空間不夠）')); };
+        try { out = fn(t); } catch (e) { reason=e; try { t.abort(); } catch { rej(e); } }
       });
     });
   }
@@ -171,7 +171,70 @@
   }
   // ---------- 圖檔 ----------
   var urls = {};
-  function blob(key) { return tx('blobs', 'readonly', function (t) { return wrap(t.objectStore('blobs').get(key)); }); }
+  // Some WebKit sessions can commit structured data but reject even a small
+  // Blob in IndexedDB. Fall back only after the *whole* transaction aborts.
+  // Read both representations indefinitely, with no bulk conversion on open.
+  let preferBuffer=false;
+  function material(value){
+    if(!value||value.format!=='warmth.album/bytes-1')return value;
+    if(!(value.bytes instanceof ArrayBuffer)||value.bytes.byteLength!==value.size||
+      typeof value.type!=='string')throw Error('照片資料不完整');
+    return new Blob([value.bytes],{type:value.type});
+  }
+  function blob(key){
+    return tx('blobs','readonly',t=>wrap(t.objectStore('blobs').get(key))).then(material);
+  }
+  async function encodeMedia(parts){
+    const packed={};
+    for(const [key,value] of Object.entries(parts)){
+      if(!value){packed[key]=null;continue;}
+      const bytes=await value.arrayBuffer();
+      if(bytes.byteLength!==value.size)throw Error('讀取圖片失敗');
+      packed[key]={format:'warmth.album/bytes-1',size:value.size,type:value.type,bytes};
+    }
+    return packed;
+  }
+  async function commitMedia(id,parts,change){
+    async function write(values){
+      let next=null,failed;
+      await tx(['photos','blobs'],'readwrite',t=>{
+        const photos=t.objectStore('photos'),blobs=t.objectStore('blobs');
+        const req=photos.get(id);
+        req.onsuccess=()=>{
+          if(window.YWIdn?.isCurrent?.()===false)return;
+          next=change(req.result);
+          if(!next)return;
+          try{
+            for(const [k,v] of Object.entries(values)){
+              if(v)blobs.put(v,k+':'+id);
+              else blobs.delete(k+':'+id);
+            }
+            photos.put(next);
+          }catch(e){failed=e;t.abort();}
+        };
+      }).catch(e=>{throw failed||e;});
+      if(!next)throw Error('照片狀態已變更，請重新整理');
+      return next;
+    }
+    let next;
+    if(preferBuffer)next=await write(await encodeMedia(parts));
+    else{
+      try{next=await write(parts);}
+      catch(e){
+        if(e.name!=='DataCloneError'&&!(e.name==='UnknownError'&&/blob|file data/i.test(e.message)))throw e;
+        next=await write(await encodeMedia(parts));
+        preferBuffer=true;
+      }
+    }
+    forget(id);
+    if(cache){
+      const pos=position(id);
+      if(pos===undefined){positions.set(id,cache.length);cache.push(next);}
+      else Object.assign(cache[pos],next);
+    }
+    emit('photos');
+    return next;
+  }
   /** 顯示用網址：t＝縮圖、f＝完整（編輯過的優先，否則原圖）、o＝原圖 */
   function url(id, which) {
     which = which || 't';
@@ -243,11 +306,8 @@
         kind: meta.kind || [], albums: meta.albums || [], chars: meta.chars || [], place: meta.place || '', tags: meta.tags || [], note: meta.note || '',
         fav: !!meta.fav, stars: meta.stars || 0, ai: !!meta.ai, src: meta.src || 'import', origin: meta.origin || '', priv: !!meta.priv
       });
-      return tx('blobs', 'readwrite', function (t) {
-        var s = t.objectStore('blobs');
-        s.put(b, 'o:' + p.id);
-        if (d.thumb) s.put(d.thumb, 't:' + p.id);
-      }).then(function () { return put(p); }).then(function () { return p; });
+      p.mt=now;
+      return commitMedia(p.id,{o:b,t:d.thumb},old=>old?null:p);
     });
   }
   /** 編輯後存回：保留原圖，e: 換成新的；copy＝另存一張新的 */
@@ -256,42 +316,36 @@
     if (!/^image\/(png|jpeg|webp|avif)$/i.test(file.type)) throw Error('請選擇 PNG、JPEG、WebP 或 AVIF');
     const d = await derive(file);
     if (!d.thumb) throw Error('無法建立縮圖');
-    let next;
-    await tx(['photos','blobs'], 'readwrite', t => {
-      const photos = t.objectStore('photos'), blobs = t.objectStore('blobs');
-      const req = photos.get(id);
-      req.onsuccess = () => {
-        const p = req.result;
-        if (!p || p.mt !== mt || p.del || p.priv || p.video || p.raw) return;
-        next = {...p, edited:(p.edited || 0)+1, mt:Math.max(Date.now(), (mt || 0)+1)};
-        blobs.put(file, 'e:'+id);
-        blobs.put(d.thumb, 't:'+id);
-        photos.put(next);
-      };
+    await commitMedia(id,{e:file,t:d.thumb},p=>{
+      if(!p||p.mt!==mt||p.del||p.priv||p.video||p.raw)return null;
+      return {...p,edited:(p.edited||0)+1,mt:Math.max(Date.now(),(mt||0)+1)};
     });
-    if (!next) throw Error('照片狀態已變更，請重新整理');
-    forget(id);
-    const current = byId(id);
-    if (current) Object.assign(current, next);
-    emit('photos');
   }
-  function saveEdit(id, b, copy) {
-    var p = byId(id);
-    if (!p) return Promise.reject(new Error('找不到這張照片'));
-    if (copy) {
-      var m = JSON.parse(JSON.stringify(p)); delete m.id; m.src = 'edit'; m.name = (p.name || '照片') + '（副本）'; m.fav = false;
-      return add(b, m);
+  async function saveEdit(id,b,copy){
+    const p=byId(id);
+    if(!p||p.del||p.priv&&!unlocked)throw Error('找不到這張照片');
+    if(copy){
+      const m=JSON.parse(JSON.stringify(p));
+      delete m.id;m.src='edit';m.name=(p.name||'照片')+'（副本）';m.fav=false;
+      return add(b,m);
     }
-    return derive(b).then(function (d) {
-      return tx('blobs', 'readwrite', function (t) { var s = t.objectStore('blobs'); s.put(b, 'e:' + id); s.put(d.thumb, 't:' + id); });
-    }).then(function () { forget(id); p.edited = (p.edited || 0) + 1; p.hash = p.hash; return put(p); });
+    const mt=p.mt,d=await derive(b);
+    if(!d.thumb)throw Error('無法建立縮圖');
+    return [await commitMedia(id,{e:b,t:d.thumb},old=>{
+      if(!old||old.del||old.priv&&!unlocked||old.mt!==mt)return null;
+      return {...old,edited:(old.edited||0)+1,mt:Math.max(Date.now(),(mt||0)+1)};
+    })];
   }
-  function revert(id) {
-    var p = byId(id);
-    if (!p) return Promise.resolve();
-    return blob('o:' + id).then(function (o) { return o && !p.video ? derive(o) : null; }).then(function (d) {
-      return tx('blobs', 'readwrite', function (t) { var s = t.objectStore('blobs'); s.delete('e:' + id); if (d) s.put(d.thumb, 't:' + id); });
-    }).then(function () { forget(id); p.edited = 0; return put(p); });
+  async function revert(id){
+    const p=byId(id);
+    if(!p)return;
+    const mt=p.mt,o=await blob('o:'+id);
+    if(!o)throw Error('找不到原圖');
+    const d=p.video?null:await derive(o);
+    return [await commitMedia(id,{e:null,t:d&&d.thumb},old=>{
+      if(!old||old.del||old.priv&&!unlocked||old.mt!==mt)return null;
+      return {...old,edited:0,mt:Math.max(Date.now(),(mt||0)+1)};
+    })];
   }
 
   // ---------- 刪除：先進「最近刪除」，30 天後才真的刪 ----------
@@ -393,12 +447,11 @@
     return all().then(function () { return mk; }).then(function (d) {
       var p = norm(JSON.parse(JSON.stringify(meta)));
       if (d) { p.w = p.w || d.w; p.h = p.h || d.h; p.hash = p.hash || d.hash; p.col = p.col || d.col; p.raw = false; }
-      return tx('blobs', 'readwrite', function (t) {
-        var s = t.objectStore('blobs');
-        if (o) s.put(o, 'o:' + p.id);
-        if (e) s.put(e, 'e:' + p.id); else s.delete('e:' + p.id);
-        if (d && d.thumb) s.put(d.thumb, 't:' + p.id);
-      }).then(function () { forget(p.id); return put(p, true); }).then(function () { return p; });
+      const parts={e:e||null,t:d&&d.thumb};
+      if(o)parts.o=o;
+      if(e&&!p.edited)p.edited=1;
+      if(!e)p.edited=0;
+      return commitMedia(p.id,parts,old=>old&&(old.mt||0)>(p.mt||0)?null:p);
     });
   }
   function kv(k, v) { return v === undefined ? kget(k, null) : kset(k, v); }
@@ -446,9 +499,15 @@
   }
 
   function usage() {
-    return tx('blobs', 'readonly', function (t) { return wrap(t.objectStore('blobs').getAll()); }).then(function (l) {
-      var n = 0; (l || []).forEach(function (b) { n += (b && b.size) || 0; }); return n;
-    });
+    // ArrayBuffer fallbacks contain the actual bytes. Count one row at a time.
+    let size=0;
+    return tx('blobs','readonly',t=>{
+      const req=t.objectStore('blobs').openCursor();
+      req.onsuccess=()=>{
+        const cur=req.result;
+        if(cur){size+=cur.value?.size||0;cur.continue();}
+      };
+    }).then(()=>size);
   }
 
   // 用同一筆交易讀取最新權限及縮圖，不採用相簿頁快取。
@@ -460,13 +519,60 @@
         const p = req.result;
         if (!p || p.priv || p.del || p.video) return;
         const image = t.objectStore('blobs').get('t:'+id);
-        image.onsuccess = ()=>{ thumb = image.result || null; };
+        image.onsuccess = ()=>{ thumb = material(image.result) || null; };
       };
     });
     return thumb;
   }
 
+  // Story Universe uses no unfiltered album list, cached URLs, filenames
+  // or account information. These transactions never unlock private photos.
+  function usableStill(p) {
+    return p&&!p.priv&&!p.del&&!p.raw&&!p.video&&typeof p.id==='string'&&
+      /^[a-zA-Z0-9_-]{1,120}$/.test(p.id)&&Number.isSafeInteger(p.mt)&&p.mt>0&&
+      Number.isInteger(p.w)&&Number.isInteger(p.h)&&p.w>0&&p.h>0&&p.w*p.h<=24000000;
+  }
+  function raster(b,max){
+    return b instanceof Blob&&b.size>0&&b.size<=max&&/^image\/(png|jpeg|webp|avif)$/i.test(b.type);
+  }
+  async function stillPage(before='') {
+    const items=[];
+    let next='';
+    await tx(['photos','blobs'],'readonly', t=>{
+      const req=t.objectStore('photos').openCursor(before?IDBKeyRange.upperBound(before,true):null,'prev');
+      req.onsuccess=()=>{
+        const cur=req.result,p=cur?.value;
+        if(!cur)return;
+        if(!usableStill(p)){cur.continue();return;}
+        const get=t.objectStore('blobs').get('t:'+p.id);
+        get.onsuccess=()=>{
+          const value=material(get.result);
+          if(raster(value,1024*1024)){
+            if(items.length===12){next=items.at(-1).id;return;}
+            items.push({id:p.id,mt:p.mt,w:p.w,h:p.h,thumb:value});
+          }
+          cur.continue();
+        };
+      };
+    });
+    return {items,next};
+  }
+  async function stillSource(id,mt) {
+    let result=null;
+    await tx(['photos','blobs'],'readonly',t=>{
+      const req=t.objectStore('photos').get(id);
+      req.onsuccess=()=>{
+        const p=req.result;
+        if(!usableStill(p)||p.id!==id||p.mt!==mt)return;
+        const get=t.objectStore('blobs').get((p.edited?'e:':'o:')+id);
+        get.onsuccess=()=>{const value=material(get.result);if(raster(value,12*1024*1024))result=value;};
+      };
+    });
+    return result;
+  }
+
   window.WarmthAlbum = {
+    stillPage: stillPage, stillSource: stillSource,
     archiveThumb: archiveThumb, all: all, byId: byId, markViewed: markViewed, add: add, put: put, patch: patch, url: url, blob: blob, fullBlob: fullBlob, saveEdit: saveEdit, replaceImage: replaceImage, revert: revert,
     trash: trash, restore: restore, destroy: destroy, albums: albums, saveAlbums: saveAlbums, mkAlbum: mkAlbum, prefs: prefs, setPrefs: setPrefs,
     hasLock: hasLock, setLock: setLock, unlock: unlock, cancelUnlock: cancelUnlock, lock: lock, isUnlocked: function () { return unlocked; },

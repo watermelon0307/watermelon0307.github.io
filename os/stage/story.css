@@ -1,0 +1,101 @@
+/* Story Universe · direction, route map and reader */
+#studio .director {margin-top:16px}
+#studio .director>div:first-child small {font:600 10px/1.6 var(--wk-sans,system-ui);letter-spacing:.17em;color:var(--muted)}
+#studio .frame-select {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+#studio .director .controls {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(127px,100%),1fr));gap:10px;align-items:end}
+#studio .controls label {display:grid;gap:4px}
+#studio .controls small {font-weight:600}
+#studio .story-read,#studio .story-proof {isolation:isolate;gap:10px}
+#studio .story-proof .image {height:clamp(152px,31vh,265px)}
+#studio .image .landscape,#studio .story-photo,#studio .story-photo img,#studio .weather {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+#studio .image .landscape {isolation:isolate;z-index:-1}
+#studio .light-warm .landscape {filter:sepia(.35) saturate(1.4)}
+#studio .light-cyan .landscape {filter:grayscale(.18) hue-rotate(-20deg)}
+#studio .light-cyan .landscape:after,#studio .light-dusk .landscape:after {content:"";position:absolute;inset:0;background:#06bfba35;mix-blend-mode:color}
+#studio .light-dusk .landscape:after {background:linear-gradient(#33125d80,#ee6e4875);mix-blend-mode:hard-light}
+#studio .light-mono .landscape {filter:grayscale(100%) contrast(1.12)}
+#studio .shot-left #person {right:34%}
+#studio .shot-right #person {left:34%}
+#studio .shot-close #person {overflow:clip;contain:paint}
+#studio .shot-close #person>* {transform:scale(1.44);transform-origin:50% 26%}
+#studio .shot-wide #person {transform:scale(.7);transform-origin:50% 90%}
+#studio .art-state {position:absolute;bottom:25px;left:12px;right:12px;margin:auto;width:fit-content;max-width:90%;padding:5px 10px;color:white;background:#211d30ef;border-radius:8px;font-size:12px}
+#studio .image .weather {overflow:hidden}
+#studio .weather i {position:absolute;display:block;border-radius:50%;background:#fff;opacity:.66;animation:story-fall calc(4s + var(--n)*.64s) linear infinite}
+#studio .air-rain .weather i {width:1px;height:30px;opacity:.4;animation-name:story-rain;animation-duration:calc(.67s + var(--n)*.127s)}
+#studio .air-snow .weather i {width:calc(2px + var(--n)*1px);aspect-ratio:1}
+#studio .air-leaves .weather i {width:calc(6px + var(--n)*1px);height:6px;border-radius:10px 1px;background:#f8af65;animation-name:story-leaves}
+#studio .air-glow .weather i {width:4px;height:4px;background:#fff1a4;box-shadow:0 0 9px 3px #fff780bd;animation-name:story-rise}
+@keyframes story-fall{0%{transform:translate(-22px,-360px)}100%{transform:translate(15px,440px)}}
+@keyframes story-rain{0%{transform:translate(60px,-480px) rotate(7deg)}100%{transform:translate(-60px,480px) rotate(7deg)}}
+@keyframes story-leaves{0%{transform:translate(-18px,-420px) rotate(-80deg)}55%{transform:translate(39px,40px) rotate(290deg)}100%{transform:translate(-22px,460px) rotate(480deg)}}
+@keyframes story-rise{0%,100%{opacity:.1;transform:translate(-9px,26px)}52%{opacity:.9;transform:translate(22px,-26px)}}
+@media (prefers-reduced-motion:reduce){#studio .weather i{animation:none}}
+#studio :is(.story-read,.story-proof) .speech {
+  position:relative;z-index:1;margin:-28px 10px 0;padding:16px 19px 18px;
+  border:1px solid #fffd;border-radius:19px;
+  box-shadow:0 12px 24px -18px #17102b64;
+  background:linear-gradient(125deg,#fdfdfff0,#f0effbf5);color:#252039;
+  --brand:#514483;--soft:#dcd8f393;--muted:#534977;--line:#27293522;--paper:#fffffff0}
+#studio .story-proof .speech {display:grid;gap:5px}
+#studio :is(.story-read,.story-proof).skin-paper .speech {background:#fff5e1;color:#332519;--soft:#ecd8b5;--muted:#714429;--brand:#784125;border-radius:5px;border:1px solid #eed9b4}
+#studio .skin-paper .words {font-family:var(--serif)}
+#studio :is(.story-read,.story-proof).skin-ink .speech {background:#151a2af7;color:#f6f6ff;--muted:#c1c8e5;--soft:#2e3455;--line:#a9b7ff66;--paper:#2f3554;--brand:#5b4a98;border-color:#929ac654}
+#studio .proof-text .words {font-size:16px;max-height:7.4em;overflow-y:auto}
+#studio .screen .speech small {color:var(--muted)}
+#studio .read-tools {justify-content:flex-end}
+#studio :is(.proof-grid,.slot-list) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(176px,100%),1fr));gap:9px}
+#studio .proof-grid {grid-template-columns:repeat(2,1fr)}
+#studio .proof-grid button {display:grid;padding:5px;gap:5px}
+#studio :is(.confirm-art,.proof-grid img){display:block;border-radius:10px;width:100%;aspect-ratio:1.6;object-fit:cover}
+#studio .slot-list .sheet {padding:13px}
+
+#studio .route-map {
+  position:relative;isolation:isolate;max-height:240px;overflow:auto;overscroll-behavior:contain;border-radius:15px;
+  background-color:#191e32;background-image:radial-gradient(#4a5476 1px,transparent 1.3px);
+  background-size:13px 13px;scrollbar-width:thin;scrollbar-color:#7880ad #202642}
+#studio .route-map>div{position:relative;margin:auto}
+#studio .route-map>div>svg {position:absolute;inset:0;overflow:visible;max-width:none;pointer-events:none}
+#studio .route-map path {fill:none;stroke:#7b8ab8;stroke-width:2}
+#studio .route-map path.lit {stroke:#f5cf92}
+#studio .route-map button {position:absolute;text-align:left;display:grid;gap:2px;
+  padding:5px 8px;width:118px;height:58px;border:1px solid #8594bc;background:#2c344d;color:#fff;border-radius:12px}
+#studio .route-map button span,#studio .route-map button small {display:block;color:inherit;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#studio .route-map button small {letter-spacing:.09em;color:#becdef;font-weight:600;font-size:11px}
+#studio .route-map button.visited {background:#384367;border-color:#a9bdfd}
+#studio .route-map button.broken{border-color:#f9a180;border-style:dashed}
+#studio .route-map button[aria-pressed=true]{background:#ffe1b3;border-color:#ffe1b3;color:#361e35}
+#studio .route-map button[aria-pressed=true] small {color:#663957}
+#studio .story-proof .speech b {font-size:14px}
+@media(max-width:480px){
+  #studio .tabs{display:grid;grid-template-columns:1fr 1fr}
+  #studio .tabs button{padding:5px;min-height:44px;font-size:13px}
+  #studio .controls {column-gap:7px}
+  #studio :is(.story-read,.story-proof) .speech{margin-inline:6px;padding:13px}
+  #studio .read-tools {justify-content:space-between}
+  #studio .frame-select button {font-size:13px}
+}
+#studio button.sample {width:100%;margin-top:16px;padding:13px 16px;display:grid;align-items:center;gap:14px;grid-template-columns:auto 1fr 20px;text-align:start;border-radius:20px;background:linear-gradient(110deg,var(--paper),var(--soft))}
+#studio .sample .stamp {border:1px dashed #ffdea7bb;padding:8px;border-radius:46% 46% 7px 7px;font:italic 22px var(--serif);text-align:center;background:#3d3659;color:#ffd798;box-shadow:0 0 0 3px #3d3659}
+#studio .sample strong,#studio .sample small{display:block}
+#studio .sample strong {font:650 18px/1.5 var(--serif)}
+#studio .sample small {font-weight:400;font-size:12px}
+#studio .sample>span:last-child {font-size:19px}
+/* A long native option can contribute its intrinsic width to a flex parent
+   in WebKit while an inert sheet is open. Bound the select, keep focus visible. */
+#studio .proof-options {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+#studio .proof-line {max-width:100%;display:grid;grid-template-columns:minmax(0,1fr)}
+@media(max-width:460px){#studio .proof-options{grid-template-columns:minmax(0,1fr)}#studio .proof-options button{width:100%}}
+#studio .proof-line select{display:block;max-width:100%;text-overflow:ellipsis;contain:inline-size}
+#studio #person .actor-art {height:100%;max-width:100%;width:auto;min-height:0;filter:drop-shadow(0 6px 9px #150e383b)}
+#studio .puppets {padding:0}
+#studio .puppets .controls small {text-wrap:pretty}
+
+@media (min-width:610px) and (max-height:520px){
+  #studio .screen.story-read {grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:start}
+  #studio .story-read .image {height:clamp(174px,52vh,246px)}
+  #studio .screen.story-read .speech {margin:0;padding:12px 14px;gap:8px;min-height:clamp(174px,52vh,246px)}
+  #studio .story-read .words {font-size:17px;line-height:1.65}
+  #studio .story-read :is(.read-tools,#voice,details) {grid-column:1/-1}
+  #studio .story-read .branch {padding:8px 13px}
+}
