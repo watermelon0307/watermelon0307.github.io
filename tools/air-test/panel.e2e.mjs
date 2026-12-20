@@ -59,7 +59,9 @@ async function run(){
   assert.equal(await host.q('#comment textarea').inputValue(),privateText);
   const history=await read(listener);
   assert(!JSON.stringify(history).includes(privateText));
-  assert.equal(history.feed.length,3);
+  assert.equal(history.feed[0].kind,'open');
+  assert.equal(history.feed.length,4);
+  assert.equal(history.feed.filter(p=>p.cohost).length,3);
   for(const [i,u] of writers.entries()){
     const line=history.feed.find(p=>p.text===lines[i]);
     assert(line.cohost&&line.author===u.me.id);
