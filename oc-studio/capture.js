@@ -291,7 +291,7 @@ export function setupCapture(api) {
     const button = e.currentTarget
     button.disabled = true
     try {
-      const res = await fetch('./art/star.glb')
+      const res = await fetch('./art/star.glb?v=2')
       if (!res.ok) throw Error()
       const blob = await res.blob()
       if (!panel.hidden) await editor.loadModel({ name: '星芋', blob })

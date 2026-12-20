@@ -131,6 +131,10 @@ def run_camera_check(page, url, folder, portrait=None):
         download.value.save_as(path)
         data = path.read_bytes()
         doc = json.loads(data[20 : 20 + int.from_bytes(data[12:16], "little")])
+        # The demo's skinned meshes must stay at the scene root after export.
+        scene = doc["scenes"][doc.get("scene", 0)]
+        skins = {i for i, node in enumerate(doc["nodes"]) if "skin" in node}
+        assert scene["name"] == "StarTaro" and skins and skins.issubset(scene["nodes"])
         assert any(
             "mouthSmile" in m.get("extras", {}).get("targetNames", [])
             and m["weights"][m["extras"]["targetNames"].index("mouthSmile")] > 0.65

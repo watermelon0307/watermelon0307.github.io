@@ -136,6 +136,9 @@ def exercise(browser, url, folder):
         assert path.stat().st_size > 500
     assert validate_glb(folder / "edited.glb", {"options": ["rig"]})["skinned"]
     gltf = json.loads((folder / "edited.gltf").read_text())
+    original = (folder / "fixture.glb").read_bytes()
+    source = json.loads(original[20 : 20 + int.from_bytes(original[12:16], "little")])
+    assert len(gltf["nodes"]) == len(source["nodes"])
     assert (
         gltf["skins"]
         and gltf["animations"]

@@ -564,7 +564,14 @@ export async function openModel(blob, onAxis, onTime) {
         scene.updateMatrixWorld(true)
         if (fmt === 'OBJ') return objExport(root)
         const binary = fmt === 'GLB'
-        const out = await new GLTFExporter().parseAsync(root, {
+        // GLTFLoader represents the file's scene as a Group. Exporting that
+        // group directly adds a parent node on every round trip. Give the
+        // exporter a scene view without reparenting any live meshes or bones.
+        const outputScene = new T.Scene()
+        outputScene.name = root.name
+        outputScene.userData = root.userData
+        outputScene.children = root.children.slice()
+        const out = await new GLTFExporter().parseAsync(outputScene, {
           binary,
           onlyVisible: true,
           animations,

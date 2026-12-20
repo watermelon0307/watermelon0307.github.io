@@ -257,7 +257,7 @@ export async function loadModel(item) {
   busy('正在讀取模型…')
   try {
     if (!item.blob || item.blob.size > 150 * 1024 ** 2) throw Error('請使用 150 MB 以內的模型')
-    const { openModel } = await import('./renderer.min.js?v=3')
+    const { openModel } = await import('./renderer.min.js?v=4')
     const obj = await openModel(item.blob, axis, (t) => setTime?.(t))
     obj.faceMap = { ...item.faceMap }
     if (item.state) obj.restore(item.state)

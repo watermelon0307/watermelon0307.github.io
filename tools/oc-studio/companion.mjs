@@ -16,7 +16,7 @@ const { lerp, clamp } = T.MathUtils
 const vec = (xyz) => new T.Vector3(...xyz)
 const color = (c) => new T.Color(c)
 const mix = (a, b, f) => color(a).lerp(color(b), clamp(f, 0, 1))
-const root = new T.Group()
+const root = new T.Scene()
 root.name = 'StarTaro'
 const base = new T.Bone(),
   head = new T.Bone()
