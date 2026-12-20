@@ -1,7 +1,7 @@
 import * as T from '../../vendor/three/three.min.js';
 import {library,parts} from './miniature.mjs';
 import {railway,blockParts,skies,railHeight,railInset} from './districts.mjs';
-import {traveler,train} from './commuter.mjs';
+import {traveler,train,visitor} from './commuter.mjs';
 import {light} from './engine.mjs';
 import {pitch,lots,point,near,areas} from './grid.mjs';
 
@@ -19,6 +19,14 @@ export function street(canvas,context,lost){
   car.put([train()]);
   let w=1,h=1,view='',colour='',steps,sign='',disposed=false,night=false;
   const cache=new Map();
+  let guests,roster,orientation;
+  function group(peers,angle){
+    if(!peers?.length&&!guests)return;
+    if(peers===roster&&orientation===angle)return;
+    roster=peers;orientation=angle;
+    guests??=lib.layer(scene,true);
+    guests.put((peers||[]).map(p=>visitor(p,angle)));
+  }
   function updateScene(city){
     const time=light(city);
     const seed=time.period+'-'+time.sky;
@@ -90,7 +98,8 @@ export function street(canvas,context,lost){
     camera.updateProjectionMatrix();camera.updateMatrixWorld();
     lib.cut.value.set(x,focus,z).applyMatrix4(camera.matrixWorldInverse);
     person.dress(city.face);
-    person.pose(x,z,heading,stride);
+    person.pose(x,z,heading,stride,city.waving);
+    group(city.peers,angle);
     person.group.visible=!ride;
     const pin=near(city.at);
     const station=areas[pin?.kind===0?pin.area:0];

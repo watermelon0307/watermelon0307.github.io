@@ -61,7 +61,7 @@ export function spot(trip,id,distance){
     ${j?h`<div class="ct-note"><b>${t(j.role)} · ${t(j.cargo)}</b>
       <p>${finish?t(rewards[j.k]):h`${t(source?'送往':'來自')} ${name(source?j.target:j.source)}`}</p>
       ${!finish?chip('job','查看委託',j.id,'',delivery[j.k]):''}</div>`:''}
-    ${here&&p.kind===0?seal(trip,p.area):''}`,
+    ${!trip.shared&&here&&p.kind===0?seal(trip,p.area):''}`,
     actions:here?[p.kind===0?chip('rail','搭電車','','strong','rail'):'',
       p.kind===7||p.kind===4||finish?chip('vista','遠眺','','','view'):'',
       chip('area','探索這一區',p.area,'','map')]:walk(p,distance)};
@@ -80,19 +80,19 @@ export function rail(trip,distance){
   const city=trip.coast,p=near(city.at),on=p?.kind===0;
   const first=on?p:closest(city,distance),origin=first.area;
   return {title:'環線電車',body:h`<div class="ct-note"><small>${t(on?'現在月臺':'最近車站')}</small>
-    <h3>${name(first)}</h3>${!on?h`<p>${t('抵達月臺後就能搭車。每站經過九分鐘的城市時間。')}</p>${walk(first,distance)}`:''}</div>
+    <h3>${name(first)}</h3>${!on?h`<p>${t(trip.shared?'抵達月臺後就能搭車。':'抵達月臺後就能搭車。每站經過九分鐘的城市時間。')}</p>${walk(first,distance)}`:''}</div>
     <div class="ct-list">${loop.filter(i=>i!==origin).map(i=>{
       const pin=pins[i*8],hops=service(origin,i).length-1;
       return h`<button class="ct-item" type="button" data-city="${on?'line':'spot'}" data-key="${on?i:pin.id}">
         ${stop(pin)}<span class="grow"><b>${t(pin.name)}</b><small>${t(areas[i].name)}</small></span>
-        <small>${on?hops*9+' '+t('分鐘'):steps(distance[pin.at])}</small>${mark('next')}</button>`;
-    })}</div>${on?seal(trip,origin):''}`};
+        <small>${on?trip.shared?hops+' '+t('站'):hops*9+' '+t('分鐘'):steps(distance[pin.at])}</small>${mark('next')}</button>`;
+    })}</div>${on&&!trip.shared?seal(trip,origin):''}`};
 }
 export function line(city,i){
   const stations=service(near(city.at).area,i),n=(stations.length-1)*9;
   return {title:'搭電車',body:h`<div class="ct-line">${stations.map(j=>h`<div>
     ${name(pins[j*8])}<small>${t(areas[j].name)}</small></div>`)}</div>
-    <p>${t('城市時間')} +${n} ${t('分鐘')}</p>`,
+    <p>${city.peers?(n/9)+' '+t('站'):t('城市時間')+' +'+n+' '+t('分鐘')}</p>`,
     actions:chip('ride','出發',i,'strong','rail')};
 }
 export function clock(city){

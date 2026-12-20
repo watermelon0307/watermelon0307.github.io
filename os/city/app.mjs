@@ -21,7 +21,7 @@ export class Coast{
   constructor(root,trip,bridge){
     Object.assign(this,{root,trip,bridge,busy:false,gone:false,saving:false,stack:[],pad:false});
     this.abort=new AbortController();
-    set(root,layout());
+    set(root,layout(bridge.shared));
     this.sheet=$('sheet');
     this.view=new View($('view'),this.city,{
       mode:value=>this.mode(value),tap:p=>this.tap(p),position:(angle,zoom)=>this.position(angle,zoom),
@@ -36,6 +36,7 @@ export class Coast{
       if(!b||b.disabled||this.blocked)return;
       e.preventDefault();
       if(b.dataset.city==='step'&&e.detail>0)return;
+      if(this.bridge.shared&&!e.isTrusted)return;
       if(['keep','district'].includes(b.dataset.city)&&!e.isTrusted)return;
       this.act(b.dataset.city,b.dataset.key,b).catch(()=>this.message(t('操作沒有完成，請重新載入確認。'),true));
     });
@@ -43,7 +44,7 @@ export class Coast{
     listen(this.sheet,'cancel',e=>{e.preventDefault();this.back();});
     listen(root,'pointerdown',e=>{
       const b=e.target.closest('[data-city="step"]');
-      if(!b||!e.isPrimary||e.button!==0||this.blocked||this.sheet.open)return;
+      if(!b||this.bridge.shared&&!e.isTrusted||!e.isPrimary||e.button!==0||this.blocked||this.sheet.open)return;
       e.preventDefault();b.setPointerCapture(e.pointerId);
       this.hold(b.dataset.key,'pointer'+e.pointerId);
     });
@@ -54,7 +55,7 @@ export class Coast{
       if(this.held?.source==='pointer'+e.pointerId&&!(e.buttons&1))this.release();
     });
     listen(document,'keydown',e=>{
-      if(this.gone||this.sheet.open||e.defaultPrevented||e.altKey||e.metaKey||e.ctrlKey)return;
+      if(this.gone||this.bridge.shared&&!e.isTrusted||this.sheet.open||e.defaultPrevented||e.altKey||e.metaKey||e.ctrlKey)return;
       const k=e.key.length>1?e.key:e.key.toLowerCase();
       const d=direction[k],action=shortcuts[k];
       if(!d&&!action&&k!=='Escape')return;
@@ -135,7 +136,7 @@ export class Coast{
     // Recreate the stage controls without destroying the canvas or drafts.
     if(this.gone)return;
     const shell=document.createElement('div');
-    set(shell,layout());
+    set(shell,layout(this.bridge.shared));
     for(const target of ['.ct-top','.ct-side','#city-pad','#city-motion','.ct-dock']){
       const prior=this.root.querySelector(target),next=shell.querySelector(target);
       next.hidden=prior.hidden;prior.replaceWith(next);
@@ -236,7 +237,7 @@ export class Coast{
   }
   disposeMap(){
     this.mapWatch?.disconnect();this.mapWatch=null;
-    this.overview?.dispose();this.overview=null;
+    this.overview?.dispose();this.overview=this.redrawMap=null;
   }
   forget(f){
     if(f?.url)URL.revokeObjectURL(f.url);
@@ -346,7 +347,7 @@ export class Coast{
         overview.resize(el.clientWidth,el.clientHeight,Math.min(devicePixelRatio||1,2));
         overview.paint({city:this.city,...point(this.city.at),mode:'index',elapsed:0,zoom:1});
       };
-      this.mapWatch=new ResizeObserver(refresh);this.mapWatch.observe(el);refresh();
+      this.redrawMap=refresh;this.mapWatch=new ResizeObserver(refresh);this.mapWatch.observe(el);refresh();
       el.addEventListener('click',e=>{
         const r=el.getBoundingClientRect();
         const p=overview.tap((e.clientX-r.left)*el.clientWidth/r.width,(e.clientY-r.top)*el.clientHeight/r.height);

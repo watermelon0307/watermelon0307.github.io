@@ -113,6 +113,35 @@ async function withCoast(fn){
   });
   return completed;
 }
+function groupHint(){
+  try{
+    const key='warmth.coast.open',data=sessionStorage.getItem(key);
+    if(!data)return;
+    sessionStorage.removeItem(key);
+    const h=JSON.parse(data),age=Date.now()-h.at,auth=window.top.YowenID?.session()?.id;
+    if(auth&&auth===h.user&&age>=0&&age<90000&&typeof h.room==='string'&&/^[a-f0-9-]{36}$/i.test(h.room))return h.room;
+  }catch{}
+}
+async function enterCompany(hint){
+  if(s.city||s.tab!=='map'||s.land)return;
+  const epoch=s.epoch;
+  const {Company}=await import('../city/company.mjs').catch(()=>{throw Error('coast_assets');});
+  if(!s.visible||epoch!==s.epoch||!current())return;
+  const el=$('coast');
+  $('toast').hidden=true;root.dataset.city='open';el.hidden=false;
+  try{
+    const company=s.city=new Company(el,{current,toast,hint,flat:s.cityFlat,prefer:value=>{s.cityFlat=value;},
+      close(){
+        if(s.city!==company||!current())return;
+        closeCity();paint(false);
+        main.querySelector('[data-act="meet"]')?.focus({preventScroll:true});
+      }});
+    company.start();
+  }catch{
+    closeCity();el.hidden=true;delete root.dataset.city;
+    throw Error('coast_assets');
+  }
+}
 async function enterCity(){
   if(!s.trip||s.city||s.tab!=='map'||s.land)return;
   const epoch=s.epoch;
@@ -357,6 +386,7 @@ async function perform(act,id,el){
     toast(t('已移除手帳。'));
     return;
   }
+  if(act==='meet')return enterCompany();
   if(act==='coast')return enterCity();
   if(act==='new'){
     show(t('新旅程'),ui.fresh(s.book,s.who),button('begin',t('建立世界線'),'','solid'),{key:uuid()});return;
@@ -377,7 +407,7 @@ async function perform(act,id,el){
     show(t('關於旅行'),h`<p>${t('旅行是事先編寫的互動故事。只在你做選擇時前進，不會呼叫模型或扣除虹幣。')}</p>
       <p>${t('手帳跟著目前身分的完整存檔。每條線的印章和小屋都獨立，封存後可從夢境恢復。')}</p>
       <p>${t('從其他世界帶回的印章保留兩分鐘。選定世界線並確認後才收藏。')}</p>
-      <p>${t('多人世界與 VR 實機支援仍在開發中。')}</p>`,button('cancel',t('關閉')));return;
+      <p>${t('多人同行需要連線。大型常駐城市與 VR 實機支援仍在開發中。')}</p>`,button('cancel',t('關閉')));return;
   }
   if(act==='path'){change('map',id);paint();return;}
   if(act==='choose'){
@@ -459,7 +489,7 @@ function activate(on){
     return;
   }
   if(!current())return retire();
-  const handoff=V.pending('Voyage');
+  const handoff=V.pending('Voyage'),hint=groupHint();
   execute(async()=>{
     const draft=s.dialog?.mode==='edit'&&$('note')?.value!==s.dialog.original||s.house?.dirty;
     if(handoff&&!draft){
@@ -467,6 +497,10 @@ function activate(on){
       return;
     }
     await refresh(s.trip,true);
+    if(hint&&!draft&&!s.dialog&&!s.city){
+      change();
+      return enterCompany(hint);
+    }
     if(s.dialog&&sheet.firstChild&&!sheet.open)sheet.showModal();
   });
 }
@@ -503,6 +537,11 @@ if(!W.live||!V){
 }else{
   W.on(ev=>{
     if(s.gone||!s.visible||ev.type!=='refresh'||!['characters','all','core:privacy','journey:change','dream:lines'].includes(ev.scope))return;
+    if(s.city?.shared&&current()&&!s.trip){
+      // This outing has no private worldline or journal grant to refresh.
+      if(ev.scope==='core:privacy'||ev.scope==='all')s.city.refresh();
+      return;
+    }
     // Never drop a permission change while a save or file copy is awaiting
     // its response. Retire that in-flight view if the new grant is invalid.
     if(s.busy){

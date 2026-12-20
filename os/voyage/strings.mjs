@@ -1,5 +1,6 @@
 // Traditional Chinese is the canonical key. Translations are loaded with voyage only.
 const rows=`
+新霓市・群組同行|新霓市・群组同行|新霓市・グループでお出かけ|신예시 · 그룹 동행|Neon City · Group outing
 渡星群島|渡星群岛|星渡り諸島|별나루 군도|Starferry Isles
 管理已刪除世界線留下的手帳|管理已删除世界线留下的手帐|削除した世界線の手帳を管理|삭제한 세계선의 수첩 관리|Manage journals from deleted worldlines
 已刪除的世界線|已删除的世界线|削除した世界線|삭제한 세계선|Deleted worldlines
@@ -62,7 +63,7 @@ const rows=`
 旅行是事先編寫的互動故事。只在你做選擇時前進，不會呼叫模型或扣除虹幣。|旅行是事先编写的互动故事。只在你做选择时前进，不会呼叫模型或扣除虹币。|旅は書き下ろしの物語です。選択した時だけ進み、モデルや虹コインを使いません。|미리 쓴 이야기를 선택으로 진행해요. 모델 호출이나 무지개 코인 사용은 없어요.|These original stories move forward when you make a choice. They use no model calls or Rainbow Coins.
 手帳跟著目前身分的完整存檔。每條線的印章和小屋都獨立，封存後可從夢境恢復。|手账跟着目前身份的完整存档。每条线的印章和小屋都独立，封存后可从梦境恢复。|手帳は現在のプロフィールの完全なセーブに入ります。スタンプと小屋は世界線ごとに独立し、アーカイブした線は夢で戻せます。|수첩은 현재 프로필의 전체 저장에 포함돼요. 세계선마다 도장과 집이 따로 있고 보관한 세계선은 꿈에서 복원해요.|Your full profile save includes this journal. Stamps and cottages belong to each worldline. Restore archived lines in Dreams.
 從其他世界帶回的印章保留兩分鐘。選定世界線並確認後才收藏。|从其他世界带回的印章保留两分钟。选定世界线并确认后才收藏。|他の世界のスタンプは2分間保留します。世界線を選んで確認すると保存されます。|다른 세계에서 받은 도장은 2분간 보류돼요. 세계선을 고르고 확인해야 저장돼요.|Visiting stamps wait for two minutes. Select a worldline and confirm to keep one.
-多人世界與 VR 實機支援仍在開發中。|多人世界与 VR 实机支援仍在开发中。|マルチプレイの世界とVR実機対応は開発中です。|멀티플레이 세계와 VR 기기 지원은 개발 중이에요.|Multiplayer worlds and VR device support are in development.
+多人同行需要連線。大型常駐城市與 VR 實機支援仍在開發中。|多人同行需要联网。大型常驻城市与 VR 实机支持仍在开发中。|グループでのお出かけはオンライン専用です。常設の大都市とVR実機対応は開発中です。|그룹 동행에는 인터넷 연결이 필요해요. 상시 대도시와 VR 기기 지원은 개발 중이에요.|Group outings require a connection. Persistent cities and VR device support are in development.
 移除這枚印章的短記？|移除这枚印章的短记？|このスタンプのメモを削除しますか？|이 도장의 메모를 지울까요?|Remove this stamp’s note?
 只會另存下方文字。分享前請檢查短記，檔案副本不會隨著手帳修改。|只会另存下方文字。分享前请检查短记，文件副本不会随着手账修改。|下記の文章だけ保存します。共有前に内容を確認してください。手帳を編集してもコピーは変わりません。|아래 글만 저장해요. 공유 전 내용을 확인하세요. 수첩을 고쳐도 사본은 바뀌지 않아요.|Only the text below will be saved. Review it before sharing. Editing the journal won’t change this copy.
 已另存到檔案|已另存到文件|ファイルに保存しました|파일에 저장했어요|Saved to Files

@@ -42,11 +42,12 @@ export const collected=(trip,i)=>trip.state.album.some(c=>c.code===stampCode(i))
 export const placeName=at=>t(near(at)?.name||areas[location(at)].name);
 export const steps=n=>n+' '+t('步');
 const commands=[['index','地圖','map'],['rail','電車','rail'],['jobs','委託','work'],['face','旅人','person'],['log','足跡','log']];
-export function layout(){
+const together=[['index','地圖','map'],['rail','電車','rail'],['jobs','接力','work'],['crew','同行','person'],['wave','招呼','turn']];
+export function layout(shared=false){
   return h`<div id="city-view" tabindex="0" role="application" aria-label="${t('海岸線街景。方向鍵移動，M 開地圖，Esc 返回。')}">
-      <div id="city-tags"></div></div>
+      <div id="city-tags"></div>${shared?h`<div id="city-shouts" role="status"></div>`:''}</div>
     <div class="ct-top">
-      ${tool('exit','回到旅途手帳','back')}
+      ${tool('exit',shared?'離開同行':'回到旅途手帳','back')}
       <button class="ct-glass" type="button" data-city="time" id="city-time"></button>
       ${tool('help','操作說明','help')}
     </div>
@@ -54,7 +55,7 @@ export function layout(){
       <button class="ct-tool" type="button" data-city="mode" id="city-mode" disabled>…</button>
       ${tool('north','重設視角','compass')}
       ${tool('vista','遠眺','view')}
-      ${tool('photo','旅行明信片','photo')}
+      ${shared?'':tool('photo','旅行明信片','photo')}
       <div class="ct-scale">${tool('plus','拉近','plus')}${tool('minus','拉遠','minus')}</div>
       ${tool('pad','方向鍵','pad')}
     </div>
@@ -63,7 +64,7 @@ export function layout(){
     <section class="ct-status" id="city-status" aria-live="polite"></section>
     <div id="city-motion" hidden>${chip('skip','略過動畫','','strong','skip')}</div>
     <nav class="ct-dock ct-glass" aria-label="${t('新霓市海岸線')}">
-      ${commands.map(([act,label,icon])=>h`<button type="button" data-city="${act}">${mark(icon)}<span>${t(label)}</span></button>`)}
+      ${(shared?together:commands).map(([act,label,icon])=>h`<button type="button" data-city="${act}">${mark(icon)}<span>${t(label)}</span></button>`)}
     </nav>
     <dialog id="city-sheet" aria-labelledby="city-title"></dialog>`;
 }

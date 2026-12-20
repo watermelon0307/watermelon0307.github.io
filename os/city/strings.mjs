@@ -1,5 +1,93 @@
 import {t as base,lang} from '../voyage/strings.mjs';
 const rows=`
+你的顯示名稱|你的显示名称|あなたの表示名|내 표시 이름|Your display name
+顯示名稱已變更，請重新確認。|显示名称已变更，请重新确认。|表示名が変わりました。もう一度確認してください。|표시 이름이 변경됐어요. 다시 확인하세요.|Your display name changed. Review it again.
+重新讀取|重新读取|再読み込み|다시 읽기|Reload
+終點|终点|終点|도착지|Finish
+你好|你好|こんにちは|안녕하세요|Hello
+在這裡|在这里|ここだよ|여기예요|Over here
+出發吧|出发吧|出発しよう|출발해요|Let's go
+等一下|等一下|ちょっと待って|잠시만요|Wait a moment
+收到|收到|了解|알겠어요|Got it
+謝謝|谢谢|ありがとう|고마워요|Thanks
+圓形|圆形|丸|동그라미|Circle
+三角形|三角形|三角|세모|Triangle
+菱形|菱形|ひし形|마름모|Diamond
+正方形|正方形|正方形|네모|Square
+郵務員按原順序排列。|邮递员按原顺序排列。|配達員は元の順番で並べます。|우편물은 원래 순서대로 놓으세요.|Mail goes in the original order.
+植栽師從最後一個開始倒排。|园艺师从最后一个开始倒排。|庭師は最後から逆の順に並べます。|정원사는 마지막부터 역순으로 놓으세요.|For plants, reverse the entire order.
+燈光師互換前兩個，再互換後兩個。|灯光师互换前两个，再互换后两个。|照明係は最初の2つと最後の2つをそれぞれ入れ替えます。|조명 담당은 앞의 두 개를 바꾸고 뒤의 두 개도 바꾸세요.|For lights, swap the first pair and then the last pair.
+同行旅人|同行旅人|旅の仲間|동행자|Fellow travelers
+結束時間|结束时间|終了予定|종료 시각|Ends
+自己|自己|自分|나|You
+群主|群主|グループ管理者|그룹장|Owner
+接力|接力|リレー|릴레이|Relay
+前往|前往|向かう|가기|Go
+只走到對方目前的位置，不會自動跟隨。|只走到对方目前的位置，不会自动跟随。|相手の現在地まで歩きます。自動追尾はしません。|상대의 현재 위치로만 가요. 계속 따라가지는 않아요.|Walk to their current spot. You won't follow them automatically.
+打招呼|打招呼|あいさつ|인사하기|Say hello
+表情顯示六秒，不會傳到群聊。|表情显示六秒，不会传到群聊。|あいさつは6秒間表示されます。グループチャットには送りません。|인사는 6초간 보이며 그룹 채팅으로 전송되지 않아요.|Greetings last six seconds and stay out of group chat.
+共同完成|共同完成|みんなで達成|함께 완료|Team progress
+點街道移動，或從地圖選目的地。鍵盤可用方向鍵、M 地圖、J 接力。|点街道移动，或从地图选目的地。键盘可用方向键、M 地图、J 接力。|道をタップするか地図で行き先を選びます。矢印キーで移動、Mで地図、Jでリレー。|거리를 누르거나 지도에서 목적지를 고르세요. 방향키로 이동하고 M으로 지도, J로 릴레이를 열어요.|Tap the road or pick a place on the map. Use arrows to move, M for the map and J for relays.
+一人在起點發出圖案，另一人在終點依規則重排。兩人都要留在現場。|一人在起点发出图案，另一人在终点按规则重排。两人都要留在现场。|一人が出発点で図形を送り、もう一人が終点で並べ替えます。二人ともその場で待ちましょう。|한 명이 출발지에서 모양을 보내고 다른 한 명은 도착지에서 규칙에 맞게 정렬해요. 둘 다 자리를 지켜 주세요.|One person sends shapes from the start. Another sorts them at the finish. Both must stay in place.
+訊號最多保留九十秒。移動或離開會收回訊號。|信号最多保留九十秒。移动或离开会收回信号。|合図は最長90秒間有効です。移動や退出で取り消されます。|신호는 최대 90초간 유지돼요. 이동하거나 나가면 취소돼요.|Signals last up to 90 seconds. Moving or leaving cancels yours.
+離開後不再分享位置。關閉或切到背景會離場。斷線最遲四十秒後失效。|离开后不再分享位置。关闭或切到后台会离场。断线最迟四十秒后失效。|退出すると位置共有が止まります。画面を閉じるか裏に回すと退出します。切断後は最長40秒で失効します。|나가면 위치 공유가 끝나요. 화면을 닫거나 백그라운드로 전환하면 퇴장해요. 연결이 끊기면 최대 40초 후 만료돼요.|Closing or hiding this screen leaves the outing and stops sharing your game position. A lost connection expires within 40 seconds.
+城市接力|城市接力|街のリレー|도시 릴레이|City relay
+等待接力|等待接力|相手待ち|대기 중|Waiting
+按起點篩選|按起点筛选|出発点で絞り込む|출발지로 필터링|Filter by starting district
+收回訊號|撤回信号|合図を取り消す|신호 취소|Cancel signal
+發出圖案|发出图案|図形を送る|모양 보내기|Send shapes
+等待另一位旅人在起點發出圖案。|等待另一位旅人在起点发出图案。|もう一人が出発点で図形を送るのを待ちましょう。|다른 여행자가 출발지에서 모양을 보낼 때까지 기다리세요.|Wait for another traveler to send shapes from the start.
+請到終點接力。|请到终点接力。|終点で受け取りましょう。|도착지에서 이어받으세요.|Go to the finish to take over.
+請先到起點發出圖案。|请先到起点发出图案。|出発点で図形を送りましょう。|출발지에서 모양을 보내세요.|Go to the start to send shapes.
+接收圖案|接收图案|図形を受け取る|모양 받기|Receive shapes
+起點|起点|出発点|출발지|Start
+此訊號已結束，請選新的接力。|此信号已结束，请选新的接力。|合図が終了しました。新しいリレーを選んでください。|신호가 끝났어요. 새 릴레이를 고르세요.|This signal ended. Choose a new relay.
+重排|重排|やり直す|초기화|Reset
+交付圖案|提交图案|図形を届ける|제출|Deliver shapes
+依序點選四個圖案。再點一次可取回。|依序点选四个图案。再点一次可取回。|図形を順に4つ選びます。もう一度押すと戻せます。|모양 4개를 순서대로 누르세요. 다시 누르면 선택이 취소돼요.|Tap all four shapes in order. Tap again to undo a choice.
+請稍候再做下一個動作。|请稍等再做下一个动作。|次の操作まで少し待ってください。|잠시 후 다음 동작을 하세요.|Wait a moment before your next move.
+這份接力已完成。|这份接力已完成。|リレーが完了しました。|릴레이를 완료했어요.|Relay complete.
+圖案順序需要調整。|图案顺序需要调整。|図形の順を見直してください。|모양 순서를 다시 확인하세요.|Check the order of the shapes.
+請重新核對操作。|请重新核对操作。|操作を確認してください。|동작을 다시 확인하세요.|Check your action.
+請先抵達指定地點。|请先抵达指定地点。|先に指定の場所へ移動してください。|지정된 장소로 먼저 이동하세요.|Reach the marked place first.
+場次已更新，請重新選擇。|场次已更新，请重新选择。|状況が変わりました。もう一度選んでください。|현황이 변경되었어요. 다시 선택하세요.|The outing has changed. Choose again.
+你已入場，請從原分頁離開，或等候四十秒。|你已入场，请从原标签页离开，或等候四十秒。|すでに参加中です。元のタブで退出するか40秒お待ちください。|이미 참여 중이에요. 기존 탭에서 나가거나 40초 기다리세요.|You're already in. Leave from your original tab or wait 40 seconds.
+本場已有八人。|本场已有八人。|8人が参加中で満員です。|8명이 모두 참여 중이에요.|All eight places are taken.
+需要至少一位可邀請的群友。|需要至少一位可邀请的群友。|招待できるメンバーが1人以上必要です。|초대할 수 있는 멤버가 한 명 이상 필요해요.|You need at least one eligible group member.
+已離場或同行已結束。|已离场或同行已结束。|退出したか、お出かけが終了しました。|퇴장했거나 동행이 끝났어요.|You left or the outing ended.
+位置已更新，請重新入場。|位置已更新，请重新入场。|位置が変わりました。もう一度参加してください。|위치가 변경되었어요. 다시 입장하세요.|Your position changed. Please rejoin.
+操作次數已達上限，請稍後再試。|操作次数已达上限，请稍后再试。|回数制限に達しました。少し待ってお試しください。|횟수 제한에 도달했어요. 잠시 후 시도하세요.|Too many actions. Try again later.
+地圖版本不同，請更新餘溫。|地图版本不同，请更新余温。|地図の版が異なります。餘溫を更新してください。|지도 버전이 달라요. WARMTH를 업데이트하세요.|Your map version differs. Update WARMTH.
+請先登入餘溫雲端帳號。|请先登录余温云端账号。|先に餘溫のクラウドにログインしてください。|먼저 WARMTH 클라우드에 로그인하세요.|Sign in to WARMTH Cloud first.
+同行服務尚未提供，請稍後再試。|同行服务暂未提供，请稍后再试。|お出かけは準備中です。後でお試しください。|동행 기능을 준비 중이에요. 나중에 다시 시도하세요.|Group outings aren't available yet. Try again later.
+無法確認地圖，請重新整理。|无法确认地图，请刷新。|地図を確認できません。再読み込みしてください。|지도를 확인할 수 없어요. 새로고침하세요.|Map verification failed. Refresh to try again.
+身分已變更，請重新開啟。|身份已变更，请重新打开。|アカウントが変わりました。開き直してください。|계정이 바뀌었어요. 다시 열어 주세요.|Account changed. Reopen the journal.
+未收到確認，請重新讀取。|未收到确认，请重新读取。|結果を確認できません。再読み込みしてください。|결과를 확인할 수 없어요. 다시 읽으세요.|No confirmation received. Reload to check.
+連線中斷。請連網後重新讀取。|连接中断。请联网后重新读取。|接続が切れました。再接続して読み込み直してください。|연결이 끊겼어요. 다시 연결한 후 새로고침하세요.|Connection lost. Reconnect and reload.
+移動會收回目前的接力訊號。繼續嗎？|移动会撤回当前的接力信号。继续吗？|移動すると合図を取り消します。続けますか？|이동하면 신호가 취소돼요. 계속할까요?|Moving cancels your current signal. Continue?
+已送出招呼。|已送出招呼。|あいさつしました。|인사를 보냈어요.|Greeting sent.
+我的真人群組|我的真人群组|参加グループ|내 그룹|My groups
+重新整理|刷新|更新|새로고침|Refresh
+目前沒有可加入的同行。|目前没有可加入的同行。|参加できるお出かけはありません。|현재 참여할 동행이 없어요.|No outing available.
+選擇旅人|选择旅人|旅人を選ぶ|여행자 선택|Choose a traveler
+結束同行|结束同行|全員のお出かけを終了|동행 종료|End outing
+開啟同行|开启同行|お出かけを開く|동행 열기|Start outing
+請先到聯機好友建立或加入真人群組。|请先到联机好友创建或加入真人群组。|まずオンラインフレンドでグループに参加するか作成してください。|온라인 친구에서 그룹을 만들거나 참여하세요.|Create or join a group in Online Friends first.
+群主開場後，原本就在群組的成員才能加入。最多八人同時在場。|群主开场后，原本就在群组的成员才能加入。最多八人同时在场。|開始時点でグループにいるメンバーだけが参加できます。同時に8人までです。|그룹장이 시작할 때 이미 그룹에 있는 사람만 참여할 수 있어요. 최대 8명이 함께할 수 있어요.|Only members present when the owner starts the outing can join. Up to eight people at a time.
+確認分享範圍|确认分享范围|共有範囲を確認|공유 범위 확인|Review sharing
+同場群友會看見群組暱稱、旅人造型、遊戲位置、招呼和接力圖案。|同场群友会看见群组昵称、旅人造型、游戏位置、招呼和接力图案。|参加者にはグループ内の名前、旅人の姿、ゲーム内の位置、あいさつと図形が見えます。|동행자는 그룹 닉네임, 여행자 모습, 게임 속 위치, 인사와 릴레이 모양을 볼 수 있어요.|Other participants see your group name, traveler, game position, greetings and relay shapes.
+從中央站出發。不讀取真實位置，不會分享你的手帳、角色或相簿。|从中央站出发。不读取真实位置，不会分享你的手账、角色或相册。|中央駅から出発します。実際の位置は取得せず、手帳、キャラクター、アルバムも共有しません。|중앙역에서 출발해요. 실제 위치를 읽지 않으며 수첩, 캐릭터, 앨범을 공유하지 않아요.|Start at Central Station. Your real location isn't accessed. Your journal, characters and albums stay private.
+同意並入場|同意并入场|同意して参加|동의하고 입장|Agree and join
+所有旅人將離場，本場共同進度無法再開啟。|所有旅人将离场，本场共同进度无法再打开。|全員が退出し、この回の進捗は開けなくなります。|모두 퇴장하며 이번 진행 기록은 다시 열 수 없어요.|Everyone will leave. This outing's progress can't be reopened.
+確認結束|确认结束|終了を確定|종료 확인|Confirm end
+場次維持兩小時。開場不會自動入場、發送群聊訊息或扣除虹幣。|场次维持两小时。开场不会自动入场、发送群聊消息或扣除虹币。|2時間開催します。自動参加、グループへの投稿、虹コインの消費はありません。|2시간 동안 열려요. 자동 참여나 그룹 메시지 전송, 코인 차감은 없어요.|An outing lasts two hours. Starting one won't join you, post to chat or spend coins.
+確認開場|确认开场|開催を確定|시작 확인|Confirm start
+這個造型只用於本次同行。|这个造型只用于本次同行。|この姿は今回のお出かけ専用です。|이번 동행에서만 이 모습을 사용해요.|This look is only for the current outing.
+同行|同行|仲間|동행|Group
+招呼|招呼|挨拶|인사|Wave
+離開同行|离开同行|退出|나가기|Leave outing
+抵達月臺後就能搭車。|抵达站台后就能搭车。|ホームに着いたら乗車できます。|승강장에서 탈 수 있어요.|Reach the platform to board.
+站|站|駅|정거장|stops
 街景暫時無法使用，已切換為平面地圖。|街景暂时无法使用，已切换为平面地图。|街の3D表示が使えないため平面地図に切り替えました。|거리 모습을 불러올 수 없어 평면 지도로 바꿨어요.|Street view unavailable. Switched to the flat map.
 無法繪製地圖，仍可用地標清單移動。|无法绘制地图，仍可用地标列表移动。|地図を描けません。場所の一覧から移動できます。|지도를 그릴 수 없어요. 명소 목록에서 이동할 수 있어요.|Map unavailable. Use the list of places to move.
 這一格無法通行，請選街道或空地。|这一格无法通行，请选街道或空地。|ここは通れません。道か空き地を選んでください。|지나갈 수 없어요. 길이나 빈터를 골라 주세요.|That tile is blocked. Tap a street or open ground.

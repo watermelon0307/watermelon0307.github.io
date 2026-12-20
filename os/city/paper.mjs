@@ -95,6 +95,18 @@ export function chart(canvas){
       for(const at of trail){const q=point(at),b=project(q.x,q.z);ctx.lineTo(b.x,b.y);}
       ctx.stroke();ctx.restore();
     }
+    for(const peer of city.peers||[]){
+      const p=project(peer.x,peer.z);
+      if(p.x<-24||p.x>w+24||p.y<-24||p.y>h+40)continue;
+      ctx.save();ctx.translate(p.x,p.y);
+      ctx.fillStyle=peer.relay?'#ffd04c':'#d8584a';ctx.strokeStyle='#fff9e5';ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(0,0,overview?4:8,0,circle);ctx.fill();ctx.stroke();
+      if(!overview){
+        ctx.translate(-16,-37);ctx.scale(.32,.32);
+        portrait(ctx,peer.face);
+      }
+      ctx.restore();
+    }
     const p=project(x,z);
     ctx.save();
     ctx.translate(p.x,p.y);

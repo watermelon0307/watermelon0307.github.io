@@ -832,7 +832,7 @@
         return;
       }
       const tools=[['photo','圖片','pick-img'],['mic','錄音','record'],['files','檔案','files'],['spark','邀請 AI','guest-new']];
-      if (C.info?.kind==='group' && W?.go) tools.push(['music','群組電台','group-fm'],['grid','渡星群島','group-isles']);
+      if (C.info?.kind==='group' && W?.go) tools.push(['music','群組電台','group-fm'],['grid','渡星群島','group-isles'],['pin','新霓市同行','group-coast']);
       if (C.info?.peer?.friend && W?.go) tools.push(['grid','遊戲中心','play-hub','play-hub'],['draw','雙人創作室','studio-hub','studio-hub']);
       if ((C.info?.peer?.friend || (C.info?.kind==='group' && C.info.me?.owner)) && W?.go)
         tools.push(['study','霧港調查社','case-hub','case-hub']);
@@ -1595,6 +1595,14 @@
     'case-hub': b=>casebook(b,false),
     'studio-hub': b=>pairApp(b,false,true),
     'studio-room': b=>pairApp(b,true,true),
+    'group-coast': b=>{
+      const C=S.chat;
+      if(!C||C.info?.kind!=='group'||!W?.go)return;
+      // Single-use lobby hint. Never transfer the draft or grant a seat.
+      try {sessionStorage.setItem('warmth.coast.open',JSON.stringify({room:C.id,at:Date.now(),user:L.session()?.id}));}catch{}
+      setPanel('');
+      W.go('Voyage.html',b);
+    },
     'group-isles': b=>{
       const C=S.chat;
       if(!C||C.info?.kind!=='group'||!W?.go)return;

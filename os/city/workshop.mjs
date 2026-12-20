@@ -11,7 +11,7 @@ export function styling(form){
     <div class="ct-actions">${['臉型','髮型','穿搭'].map((label,i)=>h`<button type="button"
       aria-pressed="${String(form.group===i)}" class="ct-chip" data-city="trait-group" data-key="${i}">${t(label)}</button>`)}</div></div>
     <div class="ct-fields">${groups[form.group].map(i=>control(form,i))}</div>
-    <p>${t('造型只屬於這本手帳，不改動角色卡或帳號頭像。')}</p>`,
+    <p>${t(form.shared?'這個造型只用於本次同行。':'造型只屬於這本手帳，不改動角色卡或帳號頭像。')}</p>`,
     actions:[chip('undo-face','還原'),chip('save-face','套用造型','','strong','done')]};
 }
 function control({face},i){
