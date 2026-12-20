@@ -1419,7 +1419,7 @@
       const plan=await access.open(bytes,full.rev);
       await verifyHead();
       preview=plan;
-      ticket.sheet.show({entries:plan.entries,same:plan.same,skipped:plan.skipped,
+      ticket.sheet.show({entries:plan.entries,same:plan.same,skipped:plan.skipped,tree:plan.tree,
         name:meta.device_name||t('unknown'),version:meta.rev,at:fmtTime(meta.updated_at)});
     }
     async function verifyHead() {
@@ -1428,7 +1428,7 @@
       check();
       if (!sameVersion(live,meta) || live.revision_guard!==1)throw mkErr('SAVE_STALE');
     }
-    async function add(selected) {
+    async function add(selected,tree) {
       check();
       if (!preview || committed)throw mkErr('SAVE_STALE');
       await L.flush();
@@ -1437,7 +1437,7 @@
       if (!held && (!lsSet(K_REVIEW,reviewOwner()) || !heldForReview()))throw mkErr('SAVE_LOCAL');
       let result;
       try {
-        result=preview.apply(selected);
+        result=preview.apply(selected,tree);
         committed=true;
       } catch(error) {
         if(!held)lsDel(K_REVIEW);
@@ -1483,7 +1483,7 @@
       if(ticket!==comparison)return;
       ticket.sheet=openChoice({lang:lang(),back,
         retry:()=>action(()=>download(true)),
-        apply:selected=>action(()=>add(selected),true)});
+        apply:(selected,tree)=>action(()=>add(selected,tree),true)});
       action(()=>download(false));
     } catch {
       if (ticket===comparison) { back(); toast(t('e_gen')); }

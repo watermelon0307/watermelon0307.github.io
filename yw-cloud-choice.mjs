@@ -10,6 +10,20 @@ const words={
   review: ["核對選取項目","核对所选项","選択を確認","선택 항목 확인","Review selection"],
   add: ["確認加入這台裝置","确认添加到这台设备","この端末に追加する","이 기기에 추가 확인","Confirm and add locally"],
   hint: ["只新增勾選的內容。相同或已匯入的項目會略過。","只添加勾选的内容。相同或已导入的项目会跳过。","選んだ分だけを追加します。同じ内容や取り込み済みの項目は省きます。","선택한 항목만 추가합니다. 일치하거나 이미 가져온 항목은 건너뜁니다.","Only checked items will be added. Matching or previously imported items are skipped."],
+  folder: ["空資料夾","空文件夹","空のフォルダー","빈 폴더","Empty folders"],
+  directory: ["資料夾","文件夹","フォルダー","폴더","Folders"],
+  tree: ["保留資料夾","保留文件夹","フォルダーを保持","폴더 구조 유지","Keep folders"],
+  flat: ["只放根目錄","只放根目录","最上位にまとめる","최상위에만 추가","Root only"],
+  reset: ["切換方式會清空勾選。","切换方式会清空勾选。","保存方法を変えると選択が解除されます。","저장 방식을 바꾸면 선택이 해제됩니다.","Switching modes clears your selection."],
+  allFolders: ["全部位置","全部位置","すべての場所","모든 위치","All locations"],
+  checkFolder: ["勾選整個資料夾","勾选整个文件夹","このフォルダー内をすべて選択","폴더 전체 선택","Select entire folder"],
+  clearFolder: ["取消勾選此夾","取消勾选此文件夹","このフォルダー内を選択解除","폴더 선택 해제","Deselect folder"],
+  checkPage: ["勾選這一頁","勾选这一页","このページを選択","이 페이지 선택","Select page"],
+  clearPage: ["取消勾選這一頁","取消勾选这一页","このページを選択解除","이 페이지 선택 해제","Deselect page"],
+  subtree: ["含子資料夾及其他頁面，只勾選可帶回的項目。","含子文件夹和其他页面，只勾选可带回的项目。","サブフォルダーと他のページも含め、取り込める項目だけを選びます。","하위 폴더와 다른 페이지의 가져올 수 있는 항목도 포함됩니다.","Includes eligible items in subfolders and on other pages."],
+  scopeTree: ["只帶回文字檔、空資料夾與自己建立的待辦。聊天、角色、圖片及其他檔案會略過。","只带回文本文件、空文件夹和自己创建的待办。聊天、角色、图片和其他文件会跳过。","文書、空のフォルダー、自分のタスクのみが対象です。チャット、キャラ、画像などは除外します。","텍스트 파일과 빈 폴더, 직접 만든 할 일만 가져옵니다. 대화, 캐릭터, 이미지 등은 제외됩니다.","Only text files, empty folders and tasks you created are eligible. Chats, characters, images and other files are excluded."],
+  whereTree: ["每批會依下列路徑新建資料夾，同名會另取名稱。待辦保留日期與完成狀態，沿用本機行事曆分享設定。","每批按下列路径新建文件夹，同名会另取名称。待办保留日期与完成状态，沿用本地日历共享设置。","毎回、表示したパスに新しいフォルダーを作ります。同名の場合は別名になります。タスクは日付と完了状態を保ち、この端末のカレンダー共有設定に従います。","표시한 경로에 매번 폴더를 새로 만듭니다. 이름이 겹치면 새 이름을 씁니다. 할 일은 날짜와 완료 상태를 유지하며 이 기기의 일정 공유 설정을 따릅니다.","Each batch creates new folders at the paths shown. Duplicate names are renamed. Tasks keep dates and completion status and use this device’s calendar sharing settings."],
+  total: ["含新資料夾","含新文件夹","新規フォルダー込み","새 폴더 포함","Including new folders"],
   scope: ["只比較雲端文字檔與自己建立的待辦。聊天、角色、圖片和其他檔案不在此清單。","只比较云端文本文件和自己创建的待办。聊天、角色、图片和其他文件不在此清单。","対象はクラウドのテキスト文書と自分のタスクだけです。チャット、キャラ、画像や他のファイルは含みません。","클라우드의 텍스트 파일과 직접 만든 할 일만 비교합니다. 대화, 캐릭터, 이미지 등은 제외됩니다.","This compares cloud text files and tasks you created. Chats, characters, images and other files are excluded."],
   where: ["文字檔會加入虛擬檔案根目錄。待辦會保留日期及完成狀態，沿用這台裝置的行事曆分享設定。","文本文件会添加到虚拟文件根目录。待办保留日期和完成状态，沿用这台设备的日历共享设置。","文書は仮想ファイルの最上位へ。タスクは日付と完了状態を保ち、この端末のカレンダー共有設定に従います。","파일은 가상 파일 최상위에 추가됩니다. 할 일은 날짜와 완료 상태를 유지하고 이 기기의 캘린더 공유 설정을 따릅니다.","Text files go to the virtual root folder. Tasks keep dates and completion status and use this device’s calendar sharing settings."],
   confirm: ["只會新增下列項目，不會蓋掉本機內容。這個步驟不會上傳存檔。","只会添加以下项目，不会覆盖本地内容。此步骤不会上传存档。","以下だけを追加します。端末の既存データは上書きせず、アップロードもしません。","아래 항목만 추가합니다. 기존 내용을 덮어쓰거나 저장 데이터를 업로드하지 않습니다.","These items will be added as new entries. Local data stays intact and nothing is uploaded."],
@@ -62,6 +76,13 @@ const css=`
 #ywcm .eyebrow{font-size:11px;font-weight:800;color:var(--accent);letter-spacing:.15em}
 #ywcm button{border-radius:14px;padding:8px 13px;min-height:44px;cursor:pointer;font:600 14px/1.35 system-ui,sans-serif;
   background:var(--paper);color:var(--ink);appearance:none;border:1px solid var(--border);touch-action:manipulation}
+#ywcm .location{display:block;position:relative}
+#ywcm .location:after{content:'';position:absolute;right:16px;top:16px;width:8px;height:8px;
+  border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);pointer-events:none}
+#ywcm select{display:block;width:100%;max-width:100%;font:inherit;font-size:16px;color:var(--ink);box-sizing:border-box;
+  appearance:none;-webkit-appearance:none;-webkit-text-fill-color:currentColor;text-overflow:ellipsis;
+  background:var(--paper)!important;border:1px solid var(--border);padding:8px 38px 8px 10px;min-height:44px;border-radius:10px}
+#ywcm .switch{border-top:1px solid var(--border);padding-top:6px;margin-top:8px}
 #ywcm button.selected{background:var(--shade);color:var(--accent);border-color:var(--accent)}
 #ywcm button.action{background:var(--accent);color:var(--base);border-color:var(--accent);flex:1 1 55%}
 #ywcm button:disabled{opacity:.5;cursor:default}
@@ -123,9 +144,51 @@ export function openChoice({lang,back,retry,apply}) {
   dialog.append(style,content);
   const selected=new Set();
   let model=null,filter='all',page=0,writing=false,confirm=false,alive=true;
-  let entries=[],bytes=0;
-  const rowSize=r=>format.encode(r.remote.text).length;
-  const cap=()=>selected.size>50||bytes>2*1024*1024;
+  let entries=[],tree=false,folder='',subset=[],folders=[];
+  const data=()=>tree?model.tree:model;
+  const sizes=new WeakMap();
+  const rowSize=r=>{
+    if(!sizes.has(r))sizes.set(r,format.encode(r.remote.text).length);
+    return sizes.get(r);
+  };
+  const measure=rows=>{
+    const dirs=new Set();
+    let writes=0,bytes=0;
+    for(const r of rows){
+      if(r.kind!=='folder')writes++;
+      bytes+=rowSize(r);
+      for(const d of r.branch||[])dirs.add(d.id);
+    }
+    return {bytes,folders:dirs.size,writes:writes+dirs.size};
+  };
+  const tally=()=>measure(data().entries.filter(r=>selected.has(r.stamp)));
+  const cap=({writes,bytes}=tally())=>writes>50||bytes>2*1024*1024;
+  function listFolders(records) {
+    const groups=new Map();
+    for(const r of records){
+      const path=[];
+      for(const d of r.branch){
+        path.push(d.title);
+        if(!groups.has(d.id))groups.set(d.id,{id:d.id,label:path.join(' / '),count:0});
+        groups.get(d.id).count++;
+      }
+    }
+    return Array.from(groups.values()).sort((a,b)=>a.label.localeCompare(b.label,lang));
+  }
+  const allChecked=rows=>rows.every(r=>selected.has(r.stamp));
+  function modes() {
+    if(!model.tree)return '';
+    return h`<div class="switch"><div class="row filters">
+      ${['flat','tree'].map(k=>h`<button type="button" data-do="${k}" aria-pressed="${String(tree===(k==='tree'))}"
+        class="${tree===(k==='tree')?'selected':''}">${t(k)}</button>`)}</div>
+      <small>${t('reset')}</small>
+      ${tree&&h`<label><small>${t('directory')}</small>
+        <span class="location"><select data-folder><option value="">${t('allFolders')}</option>${folders.map(d=>
+          h`<option value="${d.id}">${d.label} (${d.count})</option>`)}</select></span></label>
+        ${folder&&h`<p dir="auto"><bdi>${folders.find(d=>d.id===folder).label}</bdi></p>
+          <div class="row filters"><button data-do="batch"></button></div><small>${t('subtree')}</small>`}`}
+    </div>`;
+  }
   function frame(title,body,buttons) {
     if(!alive)return;
     set(content,h`<header><div class="eyebrow" lang="en">WARMTH · CLOUD</div>
@@ -144,8 +207,10 @@ export function openChoice({lang,back,retry,apply}) {
       <div class="copy" dir="auto" tabindex="0">${r.text||t('noText')}</div></div>`;
   }
   function article(r,i) {
+    const path=(r.branch||[]).map(d=>d.title);
+    if(r.kind!=='folder')path.push(r.title);
     const title=h`<div>${legend(r)}<b><bdi>${r.remote.title}</bdi></b>
-      ${r.title!==r.remote.title&&h`<small>${t('saveAs')} · <bdi>${r.title}</bdi></small>`}</div>`;
+      ${(tree&&r.kind!=='task'||r.title!==r.remote.title)&&h`<small>${t('saveAs')} · <bdi>${path.join(' / ')}</bdi></small>`}</div>`;
     return h`<article data-row="${i}">
       ${confirm?title:h`<label><input type="checkbox" value="${i}">${title}</label>`}
       <details><summary>${t('inspect')}</summary><div class="panels"></div></details>
@@ -154,17 +219,23 @@ export function openChoice({lang,back,retry,apply}) {
   function count() {
     const button=content.querySelector('[data-do=review]');
     if(!button)return;
-    button.disabled=!selected.size || cap();
-    set(content.querySelector('#ywcm-count'),h`<span class="count">${t('selected')} ${selected.size} / 50</span> · ${Math.ceil(bytes/1024)} KiB
-      ${cap()&&h`<div class="warning">${t('cap')}</div>`}`);
+    const info=tally();
+    button.disabled=!selected.size||cap(info);
+    const batch=content.querySelector('[data-do=batch]');
+    if(batch)batch.textContent=t(allChecked(subset)?'clearFolder':'checkFolder')+' ('+subset.length+')';
+    const pageButton=content.querySelector('[data-do=page]');
+    if(pageButton)pageButton.textContent=t(allChecked(entries)?'clearPage':'checkPage')+' ('+entries.length+')';
+    set(content.querySelector('#ywcm-count'),h`<span class="count">${t('selected')} ${selected.size}${tree&&h` · ${t('total')} ${info.writes}`} / 50</span> · ${Math.ceil(info.bytes/1024)} KiB
+      ${cap(info)&&h`<div class="warning">${t('cap')}</div>`}`);
   }
   function showList() {
-    const records=model.entries;
-    const filters=['all','diff','text','task'];
+    const records=data().entries;
+    subset=folder?records.filter(r=>r.branch.some(d=>d.id===folder)):records;
+    const filters=['all','diff','text',...(tree?['folder']:[]),...(folder?[]:['task'])];
     const accept=(r,k)=>k==='all'||r.kind===k||(k==='diff'&&r.conflict);
     const bar=filters.map(k=>h`<button class="${filter===k?'selected':''}" aria-pressed="${filter===k?'true':'false'}"
-      data-filter="${k}">${t(k)} ${records.filter(r=>accept(r,k)).length}</button>`);
-    const shown=confirm?records.filter(r=>selected.has(r.stamp)):records.filter(r=>accept(r,filter));
+      data-filter="${k}">${t(k)} ${subset.filter(r=>accept(r,k)).length}</button>`);
+    const shown=confirm?records.filter(r=>selected.has(r.stamp)):subset.filter(r=>accept(r,filter));
     const pages=Math.max(1,Math.ceil(shown.length/10));
     page=Math.min(page,pages-1);
     entries=confirm?shown:shown.slice(page*10,page*10+10);
@@ -172,13 +243,14 @@ export function openChoice({lang,back,retry,apply}) {
       <button type="button" data-do="prev">${t('prev')}</button>
       <b>${page+1} / ${pages}</b><button type="button" data-do="more">${t('more')}</button></div>`;
     frame(confirm?'review':'title',h`
-      ${confirm?h`<p>${t('confirm')}</p><p>${t('where')}</p><p class="count">${t('selected')} ${selected.size}</p>`:
-        h`<p>${t('hint')}</p><small>${t('scope')}</small>
-          <aside>${t('same')} ${model.same} · ${t('skipped')} ${model.skipped}</aside>
-          ${!!records.length&&h`<div class="row filters">${bar}</div>`}`}
+      ${confirm?h`<p>${t('confirm')}</p><p>${t(tree?'whereTree':'where')}</p><p class="count">${t('selected')} ${selected.size}${tree&&h` · ${t('directory')} ${tally().folders} · ${t('total')} ${tally().writes} / 50`}</p>`:
+        h`${!tree&&h`<p>${t('hint')}</p>`}<small>${t(tree?'scopeTree':'scope')}</small>
+          ${modes()}
+          <aside>${t('same')} ${data().same} · ${t('skipped')} ${data().skipped}</aside>
+          ${!!records.length&&h`<div class="row filters">${bar}${tree&&pages>1&&h`<button data-do="page"></button>`}</div>`}`}
       ${shown.length?entries.map(article):h`<p role="status">${t('empty')}</p>`}
       ${!confirm&&pages>1&&nav}
-      <aside>${confirm?t('next'):t('where')}</aside>`,
+      <aside>${confirm?t('next'):t(tree?'whereTree':'where')}</aside>`,
       confirm?h`<div class="row"><button data-do="revise">${t('back')}</button>
         <button class="action" data-do="add">${t('add')}</button></div>`:
         h`<small id="ywcm-count" role="status"></small>
@@ -187,7 +259,9 @@ export function openChoice({lang,back,retry,apply}) {
       content.querySelector('[data-do=prev]').disabled=page===0;
       content.querySelector('[data-do=more]').disabled=page===pages-1;
     }
-    for(const box of content.querySelectorAll('input'))box.checked=selected.has(entries[Number(box.value)].stamp);
+    const select=content.querySelector('select[data-folder]');
+    if(select)select.value=folder;
+    syncChecks();
     for(const details of content.querySelectorAll('details')){
       details.addEventListener('toggle',()=>{
         const region=details.querySelector('.panels');
@@ -198,20 +272,34 @@ export function openChoice({lang,back,retry,apply}) {
     }
     count();
   }
+  function syncChecks() {
+    for(const box of content.querySelectorAll('input'))box.checked=selected.has(entries[Number(box.value)].stamp);
+  }
   function clear() {
     model=null;
     selected.clear();
     entries=[];
-    bytes=page=0;
+    page=0;
+    tree=false;
+    folder='';
+    subset=folders=[];
     filter='all';
     confirm=false;
   }
   content.addEventListener('change',e=>{
-    if(writing||confirm||!e.target.matches('input'))return;
+    if(writing||confirm||!model)return;
+    if(e.target.matches('select[data-folder]')&&tree){
+      folder=e.target.value;
+      filter='all';page=0;
+      showList();
+      content.querySelector('select[data-folder]').focus();
+      return;
+    }
+    if(!e.target.matches('input'))return;
     const r=entries[Number(e.target.value)];
     if(!r||e.target.checked===selected.has(r.stamp))return;
-    if(e.target.checked){selected.add(r.stamp);bytes+=rowSize(r);}
-    else {selected.delete(r.stamp);bytes-=rowSize(r);}
+    if(e.target.checked)selected.add(r.stamp);
+    else selected.delete(r.stamp);
     count();
   });
   content.addEventListener('click',e=>{
@@ -221,14 +309,33 @@ export function openChoice({lang,back,retry,apply}) {
     if(act==='back')return back();
     if(act==='retry')return retry();
     if(!model)return;
-    if(k){filter=k;page=0;}
+    if((act==='tree'||act==='flat')&&model.tree&&!confirm){
+      if(tree===(act==='tree'))return;
+      selected.clear();folder='';page=0;filter='all';
+      tree=act==='tree';
+      if(tree&&!folders.length)folders=listFolders(model.tree.entries);
+    }else if((act==='batch'&&folder||act==='page')&&tree&&!confirm){
+      const rows=act==='batch'?subset:entries;
+      const clear=allChecked(rows);
+      for(const r of rows)if(clear)selected.delete(r.stamp);else selected.add(r.stamp);
+      syncChecks();
+      count();
+      return;
+    }else if(k){filter=k;page=0;}
     else if(act==='prev')page=Math.max(0,page-1);
     else if(act==='more')page++;
     else if(act==='review'&&selected.size&&!cap())confirm=true;
     else if(act==='revise')confirm=false;
-    else if(act==='add'&&confirm&&selected.size&&!cap())return apply([...selected]);
+    else if(act==='add'&&confirm&&selected.size&&!cap())return apply([...selected],tree);
     else return;
     showList();
+    if(tree&&!confirm&&(k||act==='more'||act==='prev')){
+      const first=content.querySelector('article input');
+      if(first){
+        first.focus({preventScroll:true});
+        first.closest('article').scrollIntoView({block:'start'});
+      }
+    }
   });
   dialog.addEventListener('cancel',e=>{e.preventDefault();if(!writing)back();});
   dialog.addEventListener('close',()=>{if(alive&&!writing)back();});
@@ -241,9 +348,9 @@ export function openChoice({lang,back,retry,apply}) {
       clear();
       frame('title',h`<p role="status">${t(write?'writing':'loading')}</p><div class="loading"></div>`,write?'':exit());
     },
-    done({files,tasks}) {
+    done({files,tasks,folders:created}) {
       clear();writing=false;
-      frame('done',h`<p class="count" role="status">${t('text')} ${files} · ${t('task')} ${tasks}</p>
+      frame('done',h`<p class="count" role="status">${created&&h`${t('directory')} ${created} · `}${t('text')} ${files} · ${t('task')} ${tasks}</p>
         <p>${t('next')}</p>`,h`<div class="row"><button class="action" data-do="back">${t('dismiss')}</button></div>`);
     },
     fail(code) {

@@ -29,13 +29,20 @@ function bound(db,table,fields,filter) {
   const totals=db.all('SELECT count(*) AS n,coalesce(sum('+sizes+'),0) AS bytes FROM '+table+filter)[0];
   check(totals.n<=(table==='todos'?5000:2000) && totals.bytes<=limit,'SAVE_MERGE_LIMIT');
 }
+// A copied directory has a new local ID. Link it to the source only by a
+// fingerprint so Trash still hides new cloud children while the copy is held.
+const origin=(hash,id)=>hash(JSON.stringify(['tree',id]));
 function list(db,hash,local) {
-  const seen=new Set();
+  const seen=new Set(),links=[];
   const docs=new Map(),tasks=new Map(),names=new Map(),taken=new Set();
+  const dirs=new Map(),chains=new Map(),parents=new Set();
   let skipped=0;
   let bytes=0;
   if(local&&has(db,'os_merge_receipts')){
-    for(const r of db.all('SELECT stamp FROM os_merge_receipts'))seen.add(r.stamp);
+    for(const r of db.all('SELECT stamp,category,target FROM os_merge_receipts')){
+      if(r.category==='tree')links.push(r);
+      else seen.add(r.stamp);
+    }
   }
   if(has(db,'os_documents')){
     bound(db,'os_documents',['id','parent','kind','title','removed'],"");
@@ -46,12 +53,15 @@ function list(db,hash,local) {
       THEN body END AS text FROM os_documents ORDER BY id LIMIT 2001`);
     check(entries.length<=2000,'SAVE_MERGE_LIMIT');
     const folders=new Map(entries.map(row=>[row.id,row]));
+    check(folders.size===entries.length);
+    for (const row of entries)parents.add(row.parent);
     const path=row=>{
       const parts=[];
       while(row.parent!==''){
         row=folders.get(row.parent);
-        if(!row || row.kind!=='folder'||row.removed!=null || !filename(row.title) || parts.length>=12)return null;
-        parts.unshift(row.title);
+        if(!row || row.kind!=='folder' || row.removed!=null || typeof row.id!=='string' ||
+          !textId.test(row.id) || !filename(row.title) || parts.length>=12)return null;
+        parts.unshift(row.id);
       }
       return parts;
     };
@@ -60,13 +70,23 @@ function list(db,hash,local) {
         taken.add(r.id);
         if(r.removed==null && r.parent==='' && filename(r.title))names.set(folded(r.title),r.id);
       }
-      if(r.kind!=='text' || r.removed!=null)continue;
-      const parents=path(r);
-      if(!parents)continue;
+      if(r.removed!=null||!['text','folder'].includes(r.kind))continue;
+      const chain=path(r);
+      if(!chain)continue;
+      const route=chain.map(id=>folders.get(id).title);
+      if(r.kind==='folder'){
+        if(chain.length>=12 || typeof r.id!=='string'||!textId.test(r.id)||!filename(r.title))continue;
+        const dir={kind:'folder',id:r.id,title:r.title,text:'',path:route};
+        dir.stamp=hash(JSON.stringify(['folder',dir.id,dir.title]));
+        dirs.set(r.id,dir);
+        chains.set(r.id,[...chain,r.id]);
+        continue;
+      }
       if(typeof r.id!=='string'||!textId.test(r.id)||!filename(r.title)||!text(r.text,131072)){skipped++;continue;}
       bytes+=utf8.encode(r.text).byteLength;
       check(bytes<=limit,'SAVE_MERGE_LIMIT');
-      const doc={kind:'text',id:r.id,title:r.title,text:r.text,path:parents};
+      const doc={kind:'text',id:r.id,title:r.title,text:r.text,path:route};
+      chains.set(r.id,chain);
       doc.stamp=hash(JSON.stringify(['text',doc.id,doc.title,doc.text]));
       docs.set(r.id,doc);
     }
@@ -87,54 +107,123 @@ function list(db,hash,local) {
       tasks.set(task.id,task);
     }
   }
-  return {docs,tasks,names,taken,seen,skipped};
+  const held=new Set(links.filter(r=>taken.has(r.target)&&!dirs.has(r.target)).map(r=>r.stamp.split('.')[0]));
+  const linked=new Set(links.map(r=>r.target));
+  return {docs,tasks,names,taken,seen,skipped,dirs,chains,parents,held,linked};
 }
 function label(title,suffix,max) {
   const characters=Array.from(title);
   while(characters.length && characters.join('').length+suffix.length>max)characters.pop();
   return characters.join('').trimEnd()+suffix;
 }
-function plan(local,other,rev) {
-  const entries=[];
-  const used=new Set(local.names.keys());
-  const titles=new Map(Array.from(local.tasks.values(),r=>[folded(r.title),r]));
-  const copied=new Set();
-  let same=0,skipped=other.skipped;
-  function avoid(name,known,max,force=false) {
-    if(!force&&!known.has(folded(name)))return name;
-    let i=0,next;
-    do {next=label(name,' (r'+rev+(i?'-'+i:'')+')',max);i++;}while(known.has(folded(next)));
+
+// Reserve names per destination, even for unchecked rows. Checking a second
+// item must never rename an item the user has already reviewed.
+function namePool(keys,max,rev) {
+  const used=new Set(keys),nextIndex=new Map();
+  return (name,force=false)=>{
+    const key=folded(name);
+    if(!force&&!used.has(key)){used.add(key);return name;}
+    let i=nextIndex.get(key)||0,next;
+    do {next=label(name,' (r'+rev+(i?'-'+i:'')+')',max);i++;}while(used.has(folded(next)));
+    used.add(folded(next));
+    nextIndex.set(key,i);
     return next;
+  };
+}
+function plan(local,other,rev,hash,tree) {
+  const entries=[];
+  const titles=new Map(Array.from(local.tasks.values(),r=>[folded(r.title),r]));
+  const copied=new Set(),folders=new Map();
+  const names=new Map([['',namePool(local.names.keys(),100,rev)]]);
+  const taskTitle=namePool(titles.keys(),120,rev);
+  let same=0,skipped=other.skipped;
+  // Never restore a local removal implicitly. A new cloud child with its own
+  // ID can also belong to a directory that was sent to Trash on this device.
+  const blocked=new Set();
+  for(const id of other.dirs.keys()){
+    if(local.taken.has(id)&&!local.dirs.has(id)||local.held.size&&local.held.has(origin(hash,id)))blocked.add(id);
   }
-  function entry(src,match,target) {
-    const conflict=local.taken.has(src.id)||!!match;
+  function visible(chain) {
+    return chain.every(id=>!blocked.has(id));
+  }
+  function branch(chain) {
+    if(!tree)return [];
+    let parent='';
+    return chain.map(source=>{
+      if(!folders.has(source)){
+        const src=other.dirs.get(source);
+        const title=names.get(parent)(src.title);
+        // New directories only. Do not adopt existing folders or reveal
+        // local orphans with a dangling parent reference.
+        let id,n=0;
+        do {
+          id='merge_dir_'+hash(JSON.stringify([rev,source,parent,n++])).slice(0,40);
+          check(n<=10000,'SAVE_MERGE_LIMIT');
+        }while(local.taken.has(id)||local.parents.has(id)||local.linked.has(id)||copied.has(id)||other.chains.has(id));
+        copied.add(id);
+        names.set(id,namePool([],100,rev));
+        folders.set(source,{id,title,parent,renamed:title!==src.title,origin:origin(hash,source)});
+      }
+      const result=folders.get(source);
+      parent=result.id;
+      return result;
+    });
+  }
+  function entry(src,match,chain=[]) {
     const issued=(src.kind==='text'?'merge_':'td_merge_')+src.stamp.slice(0,40);
     const id=local.taken.has(src.id)||copied.has(src.id)?issued:src.id;
     if(local.taken.has(id)||copied.has(id)){skipped++;return;}
     copied.add(id);
+    const path=branch(chain);
+    const title=src.kind==='task'?taskTitle(src.title,!!match):
+      names.get(path.at(-1)?.id||'')(src.title,!path.length&&!!match);
+    const conflict=local.taken.has(src.id)||!!match||title!==src.title||path.some(d=>d.renamed);
     entries.push({kind:src.kind,remote:src,local:match||null,
-      id,stamp:src.stamp,title:target,conflict});
+      id,stamp:src.stamp,title,conflict,branch:path});
   }
   for(const src of other.docs.values()){
-    const match=local.docs.get(src.id)||local.docs.get(local.names.get(folded(src.title)));
+    const chain=other.chains.get(src.id);
+    if(!visible(chain)||local.taken.has(src.id)&&!local.docs.has(src.id)){skipped++;continue;}
+    const match=local.docs.get(src.id)||(!(tree&&chain.length)&&local.docs.get(local.names.get(folded(src.title))));
     if(local.seen.has(src.stamp)||match?.text===src.text&&match.title===src.title){same++;continue;}
-    // Do not undo a local removal or make a trashed ancestor visible.
-    if(local.taken.has(src.id)&&!local.docs.has(src.id)){skipped++;continue;}
-    const n=avoid(src.title,used,100,!!match);
-    used.add(folded(n));
-    entry(src,match,n);
+    entry(src,match,chain);
   }
-  const reserved=new Set(titles.keys());
+  if(tree)for(const src of other.dirs.values()){
+    // A folder containing only private, unsupported or trashed items is not
+    // empty. Never use its name to advertise those items in the picker.
+    if(other.parents.has(src.id))continue;
+    const chain=other.chains.get(src.id);
+    if(!visible(chain)){skipped++;continue;}
+    if(local.seen.has(src.stamp)||local.dirs.has(src.id)){same++;continue;}
+    const path=branch(chain);
+    const {id,title}=path.at(-1);
+    entries.push({kind:'folder',remote:src,local:null,id,stamp:src.stamp,title,
+      conflict:path.some(d=>d.renamed),branch:path});
+  }
   for(const src of other.tasks.values()){
     const match=local.tasks.get(src.id)||titles.get(folded(src.title));
     if(local.taken.has(src.id)&&!local.tasks.has(src.id)){skipped++;continue;}
     if(local.seen.has(src.stamp)||match?.title===src.title && match.text===src.text && match.due===src.due && match.done===src.done){same++;continue;}
-    const n=avoid(src.title,reserved,120,!!match);
-    reserved.add(folded(n));
-    entry(src,match,n);
+    entry(src,match);
   }
   entries.sort((a,b)=>Number(b.conflict)-Number(a.conflict));
   return {entries,same,skipped};
+}
+
+// File and task receipt keys deliberately keep their original format. Bind
+// folder placement to this preview separately, including every target ID.
+function signature(v,hash) {
+  const folders=new Map();
+  for(const r of v.entries)for(const d of r.branch)folders.set(d.id,d);
+  return hash(JSON.stringify([Array.from(folders.values()),v.entries.map(r=>[
+    r.stamp,r.local?.stamp,r.local?.path,r.id,r.title,r.conflict,r.branch.at(-1)?.id
+  ])]));
+}
+function present({entries,same,skipped}) {
+  const copy=r=>r?{...r,path:r.path?.slice()}:null;
+  return {entries:entries.map(r=>({...r,remote:copy(r.remote),local:copy(r.local),
+    branch:r.branch.map(({id,parent,title})=>({id,parent,title}))})),same,skipped};
 }
 
 export function compare(host,remote,rev) {
@@ -142,46 +231,56 @@ export function compare(host,remote,rev) {
   check(Number.isSafeInteger(rev)&&rev>0);
   check(host.current(),'SAVE_STALE');
   const other=list(remote,hash,false);
-  const build=()=>plan(list(db,hash,true),other,rev);
-  const first=build();
-  const view=v=>hash(JSON.stringify(v.entries.map(r=>[r.stamp,r.local?.stamp,r.local?.path,r.id,r.title,r.conflict])));
-  const sig=view(first);
+  const local=list(db,hash,true);
+  const flat=plan(local,other,rev,hash,false);
+  const nested=other.dirs.size?plan(local,other,rev,hash,true):null;
+  const sig=signature(flat,hash);
+  const treeSig=nested?.entries.some(r=>r.branch.length)?signature(nested,hash):null;
   let used=false;
-  function apply(stamps) {
-    check(!used && host.current(),'SAVE_STALE');
+  function apply(stamps,tree=false) {
+    check(!used&&host.current()&&(tree===false||tree===true&&treeSig),'SAVE_STALE');
     check(Array.isArray(stamps)&&stamps.length>0&&stamps.length<=50&&new Set(stamps).size===stamps.length,'SAVE_MERGE_LIMIT');
-    const fresh=build();
-    check(view(fresh)===sig,'SAVE_STALE');
-    const picked=fresh.entries.filter(r=>stamps.includes(r.stamp));
+    const fresh=plan(list(db,hash,true),other,rev,hash,tree);
+    check(signature(fresh,hash)===(tree?treeSig:sig),'SAVE_STALE');
+    const wanted=new Set(stamps);
+    const picked=fresh.entries.filter(r=>wanted.has(r.stamp));
     check(picked.length===stamps.length,'SAVE_STALE');
-    check(picked.reduce((n,r)=>n+utf8.encode(r.remote.text).length,0)<=2*1024*1024,'SAVE_MERGE_LIMIT');
+    const dirs=new Map();
+    for(const r of picked)for(const d of r.branch)dirs.set(d.id,d);
+    const writes=dirs.size+picked.filter(r=>r.kind!=='folder').length;
+    check(writes<=50&&picked.reduce((n,r)=>n+utf8.encode(r.remote.text).length,0)<=2*1024*1024,'SAVE_MERGE_LIMIT');
     const now=host.now();
     used=true;
     const result=db.tx(()=>{
       db.run(`CREATE TABLE IF NOT EXISTS os_merge_receipts(
         stamp TEXT PRIMARY KEY, category TEXT NOT NULL, target TEXT NOT NULL, revision INTEGER NOT NULL, created INTEGER NOT NULL)`);
       let files=0,tasks=0;
+      const record=(stamp,kind,id)=>db.run(
+        'INSERT INTO os_merge_receipts(stamp,category,target,revision,created) VALUES(?,?,?,?,?)',stamp,kind,id,rev,now);
+      for(const {id,parent,title,origin} of dirs.values()){
+        check(host.current(),'SAVE_STALE');
+        host.file({op:'create',id,parent,title,kind:'folder'});
+        record(origin+'.'+id,'tree',id);
+      }
       for(const row of picked) {
         const {remote:r,id,title}=row;
         check(host.current(),'SAVE_STALE');
-        db.run('INSERT INTO os_merge_receipts(stamp,category,target,revision,created) VALUES(?,?,?,?,?)',
-          r.stamp,r.kind,id,rev,now);
+        record(r.stamp,r.kind,id);
         if(r.kind==='text'){
-          host.file({op:'create',id,title,kind:'text',text:r.text});
+          host.file({op:'create',id,title,kind:'text',parent:row.branch.at(-1)?.id||'',text:r.text});
           files++;
-        }else{
+        }else if(r.kind==='task'){
           db.run("INSERT INTO todos(id,title,note,due_at,done_at,created_by,created_at) VALUES(?,?,?,?,?,'user',?)",
             id,title,r.text,r.due,r.done,r.created);
           tasks++;
         }
       }
       check(host.current(),'SAVE_STALE');
-      return {files,tasks};
+      return dirs.size?{files,tasks,folders:dirs.size}:{files,tasks};
     });
     // Notification subscribers cannot roll back the transaction.
     try{host.changed?.(result);}catch{/* refresh on next load */}
     return result;
   }
-  // Copies for rendering. UI cannot supply or mutate the actual commit data.
-  return {...first,entries:first.entries.map(r=>({...r,remote:{...r.remote,path:r.remote.path?.slice()},local:r.local?{...r.local,path:r.local.path?.slice()}:null})),apply};
+  return {...present(flat),tree:treeSig?present(nested):null,apply};
 }

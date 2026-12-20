@@ -62552,7 +62552,7 @@ function ywMergeAccess() {
         if(result.tasks)ywCalendarChanged(e);
         for (const row of events)ywCorePost(e,'file.change',row.id+':'+row.rev);
         if(result.tasks)e.bus.publish({type:'refresh',scope:'todos'});
-        if(result.files)e.bus.publish({type:'refresh',scope:'files:change'});
+        if(result.files||result.folders)e.bus.publish({type:'refresh',scope:'files:change'});
       }
     };
     let copy;
