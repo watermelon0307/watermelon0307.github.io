@@ -12,7 +12,7 @@ const files=['os/Avatar.html','os/Theater.html','os/Stage.html','os/avatar-stage
   'os/theater.js?v=20261218b','os/theater.css?v=20261207a','yw-stage.js','yw-files.js','os/Files.html',
   'os/shared/markup.mjs','os/shared/uuid.mjs','os/album-store.js',
   ...['app.mjs','views.mjs','backdrop.mjs','media.mjs','cast.mjs','strings.mjs','stage.css',
-    'story.mjs','story.css','ambience.mjs','picture.mjs','direction.mjs','routes.mjs','sample.mjs','figures.mjs'].map(x=>'os/stage/'+x)];
+    'cues.mjs','cues.css','story.mjs','story.css','ambience.mjs','picture.mjs','direction.mjs','routes.mjs','sample.mjs','figures.mjs'].map(x=>'os/stage/'+x)];
 async function frame(page,name){
   const el=page.locator('.wos-win.top.ready[data-page="'+name+'"] iframe');
   return (await el.elementHandle({timeout:16000})).contentFrame();

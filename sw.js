@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-20-v1554-albums";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-20-v1555-cues";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -75,6 +75,7 @@ const CASE_BUNDLE=["os/Casebook.html","os/casebook/app.mjs","os/casebook/art.mjs
 const SDK_BUNDLE=["os/Developer.html","os/developer/app.mjs","os/developer/player.mjs","os/developer/example.mjs",
   "os/developer/strings.mjs","os/developer/styles.css","os/myapps.js","os/MyApp.html","os/myapp.js","os/applab.css","os/skin/MyApp.css",
   "os/AppLab.html","os/applab.js","os/applab-tpl.js","os/ai-maker.js","os/skin/AppLab.css"];
+const STAGE_CUES=["os/stage/cues.mjs","os/stage/showcase.mjs","os/stage/cues.css","os/stage/ambience.mjs"].concat(["os/stage/strings.mjs","os/stage/figures.mjs","os/stage/backdrop.mjs"]);
 const QUILL_BUNDLE=["os/Quill.html","os/quill/app.mjs","os/quill/views.mjs","os/quill/document.mjs",
   "os/quill/session.mjs","os/quill/strings.mjs","os/quill/styles.css"];
 // PLAY keeps its small lobby and instructions locally only after use.
@@ -113,7 +114,7 @@ const FILES_BUNDLE = ["os/Files.html", "os/files.mjs", "os/files.css", ...SHARED
 // or theater. Only a prior renderer download opts into its heavy runtime.
 const STAGE_BUNDLE=["os/Stage.html","os/stage/app.mjs","os/stage/cast.mjs","os/stage/media.mjs",
   "os/stage/views.mjs","os/stage/backdrop.mjs","os/stage/strings.mjs","os/stage/stage.css",
-  "os/stage/story.mjs","os/stage/story.css","os/stage/ambience.mjs","os/stage/picture.mjs",
+  "os/stage/cues.mjs","os/stage/cues.css","os/stage/story.mjs","os/stage/story.css","os/stage/ambience.mjs","os/stage/picture.mjs",
   "os/stage/direction.mjs","os/stage/routes.mjs","os/stage/sample.mjs","os/stage/figures.mjs"];
 const THEATER_BUNDLE=["os/Theater.html","os/theater.css?v=20261207a","os/theater.js?v=20261218b","os/skin/Theater.css"];
 const OUTFIT_BUNDLE=["os/Avatar.html","os/avatar.css?v=20261218a","os/avatar.js?v=20261218a",
@@ -194,10 +195,10 @@ const APP_REOPEN = [
   [...ISLES_BUNDLE, ...SHARED_UI, SHARED_LIVE],
   [...ISLES_MUSIC, "os/air/music.mjs"],
   [...ISLES_3D, "vendor/three/three.min.js"],
-  [...QUILL_BUNDLE, ...SHARED_UI, SHARED_LIVE, SHARED_ROOM],
+  [...QUILL_BUNDLE, ...SHARED_UI, SHARED_LIVE, SHARED_ROOM, ...STAGE_CUES],
   ...["os/Developer.html","os/MyApp.html","os/AppLab.html"].map(entry=>[entry,...SDK_BUNDLE.filter(p=>p!==entry),"os/shared/markup.mjs"]),
   [...FESTIVAL_BUNDLE, ...SHARED_UI, SHARED_LIVE, "os/air/music.mjs","os/air/program.mjs","os/air/session.mjs",
-    "os/stage/cast.mjs","os/stage/media.mjs","os/stage/backdrop.mjs","os/stage/strings.mjs"],
+    "os/stage/cast.mjs","os/stage/media.mjs",...STAGE_CUES],
   [...VOYAGE_BUNDLE, ...SHARED_UI, ...DREAM_BUNDLE, "os/rating.js"],
   [...VOYAGE_3D, "os/w3d-gpu.js", "vendor/three/three.min.js"],
   [...AIR_BUNDLE, ...SHARED_UI, SHARED_LIVE, SHARED_AUDIO, "os/stage/cast.mjs"],
@@ -272,7 +273,7 @@ const SHELL_LIST = [
   "os/pinch-view.js",
   // 生命檔案（聊天室資料卡、角色搜尋的角色頁、記憶館「看完整成長」進來）：角色的人生故事、成長、經歷、興趣與目標、夢
   ...CASE_BUNDLE, SHARED_ROOM, SHARED_REVIEW,
-  ...KNOWLEDGE_BUNDLE, ...ISLES_BUNDLE, ...ISLES_3D, ...ISLES_MUSIC, ...SDK_BUNDLE, ...QUILL_BUNDLE, ...FESTIVAL_BUNDLE, ...VOYAGE_BUNDLE, ...VOYAGE_3D,
+  ...KNOWLEDGE_BUNDLE, ...ISLES_BUNDLE, ...ISLES_3D, ...ISLES_MUSIC, ...SDK_BUNDLE, ...QUILL_BUNDLE, ...FESTIVAL_BUNDLE, ...STAGE_CUES, ...VOYAGE_BUNDLE, ...VOYAGE_3D,
   ...WIDGET_BUNDLE, ...PLAY_BUNDLE, ...AIR_BUNDLE, ...FILES_BUNDLE, ...TABLE_BUNDLE, ...TRPG_BUNDLE, ...STUDIO_PATH, ...RENDER_2D, ...RENDER_3D,
   ...ANGEL_BUNDLE, ...WORKSPACE_BUNDLE, ...LIFE_BUNDLE, ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE,
   // 角色搜尋（聊天的「角色」分頁、主畫面的「角色搜尋」；取代舊的角色庫 library.js／char-lib-ui.js）
@@ -295,7 +296,7 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   if (STUDIO_PATH.includes(path) || RENDER_2D.includes(path) || RENDER_3D.includes(path)) return false;
   if (FLOW_BUNDLE.includes(path)) return false;
   if (CASE_BUNDLE.includes(path) || path===SHARED_ROOM || path===SHARED_REVIEW || KNOWLEDGE_BUNDLE.includes(path)) return false;
-  if (ISLES_MUSIC.includes(path) || ISLES_BUNDLE.includes(path) || ISLES_3D.includes(path) || SDK_BUNDLE.includes(path) || QUILL_BUNDLE.includes(path) || FESTIVAL_BUNDLE.includes(path) || VOYAGE_BUNDLE.includes(path) || VOYAGE_3D.includes(path)) return false;
+  if (ISLES_MUSIC.includes(path) || ISLES_BUNDLE.includes(path) || ISLES_3D.includes(path) || SDK_BUNDLE.includes(path) || QUILL_BUNDLE.includes(path) || FESTIVAL_BUNDLE.includes(path) || STAGE_CUES.includes(path) || VOYAGE_BUNDLE.includes(path) || VOYAGE_3D.includes(path)) return false;
   if (WIDGET_BUNDLE.includes(path) || PLAY_BUNDLE.includes(path) || AIR_BUNDLE.includes(path) || TABLE_BUNDLE.includes(path) || TRPG_BUNDLE.includes(path) || FILES_BUNDLE.includes(path)) return false;
   if (path === "os/topics-data.js" || WORKSPACE_BUNDLE.includes(path) || ANGEL_BUNDLE.includes(path)) return false;
   if (ALBUM_BUNDLE.includes(path) || IDENTITY_BUNDLE.includes(path) || CONNECT_BUNDLE.includes(path) ||
@@ -339,7 +340,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-20-v1554-albums";
+const STARTUP_VERSION = "2026-12-20-v1555-cues";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15531,"4a5f36fd767bb4a5369ac2702ebc6053949f57e75a3fa1ad57b05cbaa48e7287"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],

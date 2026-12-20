@@ -685,7 +685,7 @@ try {
     pass('SDK 更新中斷時，離線舊版仍可讀工坊檔案');
   }
   if(quill){
-    drop='os/quill/document.mjs';
+    drop='os/stage/showcase.mjs';
     const state=await update();
     assert.equal(state,'redundant','創作室缺少檔案檢查要保留上一版');
     assert.deepEqual(await shell(old),report.original);
@@ -698,7 +698,7 @@ try {
     pass('創作室更新中斷時，仍可離線核對上一版劇本');
   }
   if(festival){
-    drop='os/festival/scene.mjs';
+    drop='os/stage/cues.css';
     const state=await update();
     assert.equal(state,'redundant','展演缺少場景要保留上一版');
     assert.deepEqual(await shell(old),report.original);

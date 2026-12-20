@@ -7,6 +7,7 @@ import {openPeer,running,account} from '../link-test/isolated.mjs';
 import {api,ops,moderate} from '../link-test/market-review.mjs';
 import {script} from './story.mjs';
 
+const directed=process.env.STAGE_TEST_DIRECTIONS==='1';
 const all=[],shots=process.env.FESTIVAL_SHOTS;
 async function open(name,width){
   const auth=await account(name);
@@ -84,6 +85,12 @@ try{
   const request={id:randomUUID(),title,rev:0,version:0,cast:[],script:script()};
   request.script.roles[0].part='PRIVATE_STAGE_195';
   request.script.scenes[0].id='PRIVATE_ID_347';
+  if(directed)request.visual=[
+    {id:'PRIVATE_ID_347',frame:'left',light:'warm',air:'rain',tone:'paper',sound:'breeze',
+      art:{id:'PRIVATE_PHOTO',hash:'b'.repeat(64),mt:12},figures:[{role:'r1',figure:'cat'}]},
+    {id:'s2',frame:'right',light:'cyan',air:'glow',tone:'ink',sound:'surf',art:null,figures:[{role:'r1',figure:'post'}]},
+    {id:'s3',frame:'wide',light:'dusk',air:'leaves',tone:'glass',sound:'chimes',art:null,figures:[]}
+  ];
   await a.local('core/stage',request);
   await a.act('local');await a.act('preview',request.id);
   await a.wait('dialog[open] .book');
@@ -104,13 +111,36 @@ try{
   assert.equal(a.calls.filter(n=>n==='publish').length,0);
   await a.act('close');await a.act('refresh');await a.act('preview',request.id);
   await fill();await a.field('title').fill(title);
+  if(directed){
+    assert.equal(await a.q('[data-act=proof]').count(),0);
+    await a.act('directions');
+    await a.wait('[data-act=proof]');
+    assert.equal(await a.field('title').inputValue(),title);
+    assert.equal(await a.field('summary').inputValue(),caption);
+    assert.equal(await a.field('rights').inputValue(),'original');
+    assert.equal(await a.field('confirm').isChecked(),false);
+    await a.act('proof',0);
+    await a.act('proofLine',1);
+    await a.wait('.cue-stage .actor-art');
+    await a.act('ambience','sample');
+    await a.wait('.cue-sample [aria-pressed=true]');
+    await a.shot('staging');
+    await a.act('proof',0);
+    assert.equal(await a.q('.cue-sample button').count(),0);
+    await a.field('confirm').check();
+  }
   const {id}=await interrupt(a,'publish',a.submit);
   await a.wait('[data-work="'+id+'"]');
   assert.equal(await a.q('[data-work]').count(),1);
   const pending=await ops('get',{p_id:id});
   assert.equal(pending.status,'pending');
   assert.equal(pending.kind,'stage');
-  assert.deepEqual(pending.content.script,script());
+  if(directed){
+    const {cues,...base}=pending.content.script;
+    assert.deepEqual(base,script());
+    assert.deepEqual(cues.s1,{frame:'left',light:'warm',air:'rain',tone:'paper',sound:'breeze',figures:{r1:'cat'}});
+    assert.equal(cues.s3.sound,'chimes');
+  }else assert.deepEqual(pending.content.script,script());
   assert.doesNotMatch(JSON.stringify(pending),/PRIVATE_|castings/);
   await moderate(a.p,id,/站前的貓/);
   await a.act('refresh');await a.act('date',id);
@@ -126,6 +156,13 @@ try{
   assert.match(await b.q('#notice').textContent(),/已經/);
   await confirm(a,'start');await words(a,'黃昏');
   await words(b,'黃昏');
+  if(directed){
+    await b.wait('.screen .shot-left.air-rain');
+    assert.equal(await b.q('.actor-art').count(),0);
+    await b.wait('#ambience [aria-pressed=false]');
+    await b.act('ambience');await b.wait('#ambience [aria-pressed=true]');
+    assert.doesNotMatch(await b.q('main').innerText(),/風鈴|落葉|站前的貓/);
+  }
   await a.act('music','paper');
   await b.q('#sound').filter({hasText:'紙飛機'}).waitFor();
   await b.act('sound');
@@ -136,6 +173,10 @@ try{
   await a.act('cue');await words(b,'車站');
   await b.q('dialog[open] .history').filter({hasText:'車站'}).waitFor();
   await b.act('close');
+  if(directed){
+    await b.wait('.skin-paper .cue-stage .actor-art');
+    await b.wait('#ambience [aria-pressed=true]');
+  }
   await interrupt(b,'act',()=>b.act('vote',1));
   await b.wait('[data-act=vote][data-id="1"][aria-pressed=true]');
   await a.wait('[data-act=fork][data-id="0"][disabled]');
@@ -144,8 +185,18 @@ try{
   await a.wait('[data-act=fork][data-id="1"][disabled]');
   await confirm(a,'fork',0);
   await words(b,'燈塔亮了');
+  if(directed){
+    await b.wait('.skin-ink .shot-right.air-glow');
+    await b.wait('#ambience [aria-pressed=false]');
+    await b.act('ambience');await b.wait('#ambience [aria-pressed=true]');
+  }
   await confirm(a,'end');await b.wait('[data-act=save]');
   await words(b,'黃昏');
+  if(directed){
+    await b.wait('.screen .air-rain');await b.wait('#ambience [aria-pressed=false]');
+    await b.act('frame',1);await b.wait('.skin-paper .actor-art');await b.act('frame',0);
+    console.log('Opt-in, permissions, original visuals, silent start, ambience lifecycle and on-path replay verified.');
+  }
   await b.act('history');assert.doesNotMatch(await b.q('.history').textContent(),/站前的貓/);
   await b.tap('dialog[open] [data-act=frame][data-id="1"]');await words(b,'車站');await b.shot('replay');
   await b.act('save');

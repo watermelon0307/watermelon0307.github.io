@@ -7,6 +7,7 @@ import {openPeer,running,account} from '../link-test/isolated.mjs';
 import {randomUUID} from 'node:crypto';
 import {script} from '../festival-test/story.mjs';
 
+const directed=process.env.STAGE_TEST_DIRECTIONS==='1';
 const ready=u=>u.el('#quill[aria-busy="false"]').waitFor({timeout:13500});
 async function initLink(u,width,room){
   const p=await openPeer(u,width);
@@ -76,6 +77,22 @@ async function invite(a,b,doc,title,link=false){
   const visible=await a.el('dialog').textContent();
   assert.doesNotMatch(visible,/PRIVATE|FORBIDDEN/);
   assert(visible.includes(title));
+  if(link&&directed){
+    assert.equal(await a.button('proof').count(),0);
+    await a.tap('directions');
+    await a.button('proof',0).waitFor({state:'attached'});
+    await a.button('proof',0).evaluate(el=>{el.closest('details').open=true;});
+    await a.tap('proof',0);
+    await a.tap('proofLine',1);
+    await a.el('.cue-sample .actor-art').waitFor();
+    await a.tap('ambience','sample');
+    await a.el('[data-act=ambience][aria-pressed=true]').waitFor();
+    await shot(a,'proof');
+    await a.tap('directions');
+    assert.equal(await a.button('proof').count(),0);
+    await a.tap('directions');
+    await a.button('proof',0).waitFor({state:'attached'});
+  }
   await a.tap('peers');
   if(!link)await a.tap('friend',b.me.id);
   const form=a.el('form[data-form=offer]');
@@ -179,6 +196,23 @@ async function stage(a,b,id,original){
   await a.submit('proposal');await a.tap('propose');await b.tick(9);
   await b.tap('tab','changes');await b.tap('accept');await b.tap('confirm');
   await Promise.all([a.tick(10),b.tick(10)]);
+  if(directed){
+    assert.equal(draft.body.cues.s1.figures.r1,'cat');
+    assert.equal(draft.body.cues.s1.air,'rain');
+    await a.tap('tab','draft');await a.select(2);
+    let tick=10;
+    for(const [path,value] of [['cue.0.air','snow'],['figure.0.0','post']]){
+      await a.tap('edit',path);
+      await a.el('dialog select').selectOption(value);
+      await a.submit('proposal');await a.tap('propose');await b.tick(++tick);
+      const pending=await state(b,id);
+      assert.equal(pending.changes[0].path,path);
+      assert.equal(pending.body.cues.s1.figures.r1,'cat');
+      await b.tap('tab','changes');await b.tap('accept');await b.tap('confirm');
+      tick++;await Promise.all([a.tick(tick),b.tick(tick)]);
+    }
+    assert.equal((await state(a,id)).body.cues.s1.air,'snow');
+  }
   const copy=await save(b,'海岸重寫');
   assert.equal(copy.kind,'stage');
   const script=JSON.parse(copy.body);
@@ -186,6 +220,15 @@ async function stage(a,b,id,original){
   assert.equal(script.scenes[0].lines[0].feeling,'relaxed');
   assert.equal(script.scenes[0].lines[1].text,line);
   assert.equal(script.roles[0].part,'');
+  if(directed){
+    const local=await b.local('stage/'+copy.id);
+    assert.equal(local.visual[0].air,'snow');
+    assert.equal(local.visual[0].sound,'surf');
+    assert.deepEqual(local.visual[0].figures,[{role:'r1',figure:'post'}]);
+    assert.equal(local.visual[0].art,null);
+    assert.equal((await a.local('stage/'+original)).visual[0].air,'rain');
+    console.log('Direction preview, opt-in, sound, two approvals and separate local staging verified.');
+  }
   assert.equal((await a.local('stage/'+original)).script.roles[0].part,'PRIVATE_NOTE');
   await a.tap('end');await a.tap('confirm');
   await Promise.all([a.phase('closed'),b.phase('closed')]);
@@ -226,7 +269,8 @@ try{
   source.roles[0].part='PRIVATE_NOTE';
   source.roles[0].id='FORBIDDEN';
   for(const scene of source.scenes)for(const line of scene.lines)if(line.role)line.role='FORBIDDEN';
-  await a.local('stage',{id,title:'海岸原稿',script:source,cast:[],rev:0,version:0});
+  const visual=[{id:'s1',light:'warm',air:'rain',frame:'left',tone:'ink',sound:'surf',art:null,figures:[{role:'FORBIDDEN',figure:'cat'}]}];
+  await a.local('stage',{id,title:'海岸原稿',script:source,cast:[],rev:0,version:0,...(directed?{visual}:{})});
   await a.local('files',{op:'create',kind:'text',text:'有人來敲門。\n\n海風在回信。',id:file,title:'燈塔文稿'});
   await a.chat.locator('#lk-in').fill('PRIVATE_UNSENT');
   await a.chat.locator('[data-p=plus]').tap();
