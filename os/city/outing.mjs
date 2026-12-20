@@ -7,6 +7,7 @@ import {appearance} from './engine.mjs';
 import {free,valid,near} from './grid.mjs';
 import {jobs} from './jobs.mjs';
 import {galleryValid,wallValid} from './glass-grid.mjs';
+import {bayValid,atSea} from './harbor-model.mjs';
 import {cityPlan} from './plan.mjs';
 
 const date=s=>typeof s==='string'&&Number.isFinite(Date.parse(s));
@@ -17,13 +18,14 @@ const room=r=>r&&id(r.room)&&typeof r.name==='string'&&r.name.length<=100&&typeo
     r.outing.asName.length<=128&&typeof r.outing.badge==='string'&&/^[a-f0-9]{64}$/.test(r.outing.badge)&&typeof r.outing.inside==='boolean'&&valid(r.outing.generation,1000000));
 const relay=(q,at)=>q&&id(q.id)&&valid(q.job,17)&&jobs[q.job].source===near(at)&&date(q.until)&&
   Array.isArray(q.pattern)&&q.pattern.length===4&&q.pattern.every(x=>valid(x,3))&&new Set(q.pattern).size===4;
-const player=p=>p&&id(p.id)&&typeof p.name==='string'&&p.name.length<=128&&typeof p.host==='boolean'&&
-  free(p.cell)&&appearance(p.face)&&(p.gesture===undefined||valid(p.gesture,5)&&date(p.gestured))&&
-  (p.relay===undefined||relay(p.relay,p.cell));
+const player=(p,r)=>p&&id(p.id)&&typeof p.name==='string'&&p.name.length<=128&&typeof p.host==='boolean'&&
+  appearance(p.face)&&(p.gesture===undefined||valid(p.gesture,5)&&date(p.gestured))&&
+  (r.harbor?.inside?atSea(p,r.harbor,Date.parse(r.now)):
+    p.aid===undefined&&free(p.cell)&&(p.relay===undefined||relay(p.relay,p.cell)));
 const isLost=e=>!e.code||['NET','HTTP'].includes(e.code);
 const ownArgs=q=>({p_id:q.id,p_sid:q.sid,p_generation:q.generation});
 const actionErrors=['LINK_COAST_INPUT','LINK_COAST_PATH','LINK_COAST_SLOW','LINK_COAST_TURN',
-  'LINK_COAST_DONE','LINK_COAST_ORDER','LINK_RATE'];
+  'LINK_COAST_DONE','LINK_COAST_PLAN','LINK_COAST_PUZZLE','LINK_COAST_ORDER','LINK_RATE'];
 const adapter={topic:'coast',code:'LINK_COAST',private:true};
 
 export class Outing extends LinkRoom{
@@ -57,7 +59,7 @@ export class Outing extends LinkRoom{
       // In the last 24 seconds the server cannot renew past the end.
       if(this.data.lease===this.data.until)ms=this.poll?2400:5500;
       for(const p of this.data.players){
-        for(const end of [Date.parse(p.gestured)+6000,Date.parse(p.relay?.until)]){
+        for(const end of [Date.parse(p.gestured)+6000,Date.parse(p.relay?.until),Date.parse(p.aid?.until)]){
           const remaining=end-this.time();
           if(remaining>-1400)ms=Math.min(ms,Math.max(300,remaining+120));
         }
@@ -83,10 +85,11 @@ export class Outing extends LinkRoom{
       typeof r.cursor==='string'&&/^[0-9a-f]{64}$/.test(r.cursor));
     if(r.same){
       check(prev&&r.cursor===prev.cursor&&!act);
-      r={...r,players:prev.players,done:prev.done,gallery:prev.gallery};
+      r={...r,players:prev.players,done:prev.done,gallery:prev.gallery,harbor:prev.harbor};
     }else{
+      check(bayValid(r.harbor),'PLAN');
       check(Array.isArray(r.players)&&r.players.length>=1&&r.players.length<=8&&
-        r.players.every(player)&&new Set(r.players.map(p=>p.id)).size===r.players.length&&
+        r.players.every(p=>player(p,r))&&new Set(r.players.map(p=>p.id)).size===r.players.length&&
         r.players.some(p=>p.id===this.me)&&valid(r.done,262143)&&galleryValid(r.gallery));
     }
     const ttl=Math.min(40000,Date.parse(r.lease)-Date.parse(r.now))-(performance.now()-start);

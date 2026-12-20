@@ -45,6 +45,7 @@ const commands=[['index','地圖','map'],['rail','電車','rail'],['jobs','委�
 const islands=[['index','地圖','map'],['rail','渡船','rail'],['jobs','修復','work'],['face','旅人','person'],['log','觀察','log']];
 const together=[['index','地圖','map'],['rail','電車','rail'],['jobs','接力','work'],['crew','同行','person'],['wave','招呼','turn']];
 export function layout(shared=false,tide=false){
+  const dock=shared?(tide?[...islands.slice(0,3),...together.slice(3)]:together):tide?islands:commands;
   return h`<div id="city-view" tabindex="0" role="application" aria-label="${t(tide?'潮汐列島。方向鍵移動，M 開地圖，Esc 返回。':'海岸線街景。方向鍵移動，M 開地圖，Esc 返回。')}">
       <div id="city-tags"></div>${shared?h`<div id="city-shouts" role="status"></div>`:''}</div>
     <div class="ct-top">
@@ -65,7 +66,7 @@ export function layout(shared=false,tide=false){
     <section class="ct-status" id="city-status" aria-live="polite"></section>
     <div id="city-motion" hidden>${chip('skip','略過動畫','','strong','skip')}</div>
     <nav class="ct-dock ct-glass" aria-label="${t(tide?'潮汐列島':'新霓市海岸線')}">
-      ${(shared?together:tide?islands:commands).map(([act,label,icon])=>h`<button type="button" data-city="${act}">${mark(icon)}<span>${t(label)}</span></button>`)}
+      ${dock.map(([act,label,icon])=>h`<button type="button" data-city="${act}">${mark(icon)}<span>${t(label)}</span></button>`)}
     </nav>
     <dialog id="city-sheet" aria-labelledby="city-title"></dialog>`;
 }

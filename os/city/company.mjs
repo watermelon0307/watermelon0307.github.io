@@ -147,7 +147,8 @@ export class Company{
         this.form=null;this.failure=fault('LINK_COAST_STALE');
       }
       if(!this.busy&&!this.form)this.paint();
-    }else if(kind==='enter'){
+    }else if(kind==='enter'||kind==='state'&&!!this.map?.atlas!==!!this.net.data.harbor?.inside){
+      this.map?.dispose();
       this.form=null;
       $('sheet')?.close();
       this.root.dataset.shared='inside';

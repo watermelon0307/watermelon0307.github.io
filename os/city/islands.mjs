@@ -7,7 +7,7 @@ import {draw,revision,ferry} from './tide-art.mjs';
 import {jobs,begin,nextPlace,installed,rotate,allowed,chart} from './tide-work.mjs';
 import {t} from './strings.mjs';
 
-const atlas={
+export const atlas={
   ...map,draw,keyForDrawing:revision,installed,nextPlace,timeplate:ui.timeplate,status:ui.status,
   begin:id=>begin(jobs[id]),ferry
 };
@@ -57,27 +57,6 @@ export class Islands extends Coast{
     if(f?.action==='game')return String(f.answer)===String(atlas.begin(f.id))||confirm(t('離開這次作答？委託與物品會保留。'));
     return super.guard();
   }
-  solve(action,n,b){
-    const f=this.form;
-    if(f.action!=='game')return;
-    const j=jobs[f.id],a=f.answer;
-    if(action==='clear')f.answer=begin(j);
-    else if(action==='specimen'&&j.k===0)a[Math.floor(n/3)]=n%3;
-    else if(action==='tile'&&j.k===2)f.answer=rotate(a,n);
-    else if(action==='chart'&&j.k===1&&allowed(chart(j),a,n))a.push(n);
-    else if(action==='erase'&&j.k===1&&a.length>1)a.pop();
-    else return;
-    const puzzle=document.getElementById('city-puzzle');
-    const focused=b.matches(':focus-visible');
-    document.getElementById('city-feedback').hidden=true;
-    set(puzzle,ui.puzzle(j,f.answer));
-    if(focused&&action!=='clear'){
-      const buttons=Array.from(puzzle.querySelectorAll('button:not(:disabled)'));
-      const next=buttons.find(btn=>btn.dataset.city===action&&btn.dataset.key===String(n))||
-        buttons.find(btn=>btn.dataset.city==='chart')||this.sheet.querySelector('[data-city="tide-complete"]');
-      next?.focus();
-    }
-  }
   async act(action,value,b){
     if(this.blocked)return;
     const f=this.form,n=Number(value);
@@ -101,7 +80,7 @@ export class Islands extends Coast{
         if(await this.commit(action,{id:n,confirm:true}))this.open('spot',f.id);
         return;
       case 'specimen':case 'chart':case 'tile':case 'erase':case 'clear':
-        return this.solve(action,n,b);
+        return solve(f,action,n,b);
       case 'tide-complete':
         if(f?.action==='game'&&await this.commit(action,{id:f.id,answer:f.answer.slice()}))this.open('complete',n);
         return;
@@ -124,5 +103,26 @@ export class Islands extends Coast{
       }
       default:return super.act(action,value,b);
     }
+  }
+}
+
+export function solve(f,action,n,b){
+  if(f?.action!=='game')return;
+  const j=jobs[f.id],a=f.answer;
+  if(action==='clear')f.answer=begin(j);
+  else if(action==='specimen'&&j.k===0)a[Math.floor(n/3)]=n%3;
+  else if(action==='tile'&&j.k===2)f.answer=rotate(a,n);
+  else if(action==='chart'&&j.k===1&&allowed(chart(j),a,n))a.push(n);
+  else if(action==='erase'&&j.k===1&&a.length>1)a.pop();
+  else return;
+  const puzzle=document.getElementById('city-puzzle');
+  const focused=b.matches(':focus-visible');
+  document.getElementById('city-feedback').hidden=true;
+  set(puzzle,ui.puzzle(j,f.answer));
+  if(focused&&action!=='clear'){
+    const buttons=Array.from(puzzle.querySelectorAll('button:not(:disabled)'));
+    const next=buttons.find(btn=>btn.dataset.city===action&&btn.dataset.key===String(n))||
+      buttons.find(btn=>btn.dataset.city==='chart')||puzzle.closest('dialog')?.querySelector('[data-city="tide-complete"], [data-city="submit-repair"]');
+    next?.focus();
   }
 }

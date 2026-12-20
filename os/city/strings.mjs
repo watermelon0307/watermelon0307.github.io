@@ -1,5 +1,19 @@
 import {t as base,lang} from '../voyage/strings.mjs';
 const rows=`
+雙岸修復|双岸修复|ふたりの修復|두 사람의 복원|Restore together
+起點調查|起点调查|出発地点の調査|출발지 조사|Field survey
+開始調查|开始调查|調査する|조사 시작|Start survey
+檢查並發出訊號|检查并发出信号|確認して合図を送る|확인하고 신호 보내기|Check and signal
+這份修復已完成。|这份修复已完成。|この修復は完了しました。|이미 복원했어요.|Restoration complete.
+離開後會清除本次作答。確定返回？|离开后会清除本次作答。确定返回？|今回の解答を消して戻りますか？|돌아가면 이번 답안이 지워져요. 돌아갈까요?|Go back and discard this answer?
+等待另一位旅人在起點發出訊號。|等待另一位旅人在起点发出信号。|出発地点にいる仲間の合図を待ちましょう。|출발지에 있는 다른 여행자의 신호를 기다리세요.|Wait for another traveler to signal from the start.
+只會顯示同一張地圖上的同行旅人。|只会显示同一张地图上的同行旅人。|同じ地図にいる仲間だけが表示されます。|같은 지도에 있는 일행만 표시돼요.|Only travelers on your map are shown.
+各站可轉乘渡船。只有同一張地圖上的人看得見彼此。|各站可转乘渡船。只有同一张地图上的人看得见彼此。|各駅で船に乗れます。お互いの姿が見えるのは同じ地図にいる間だけです。|각 역에서 배로 갈아탈 수 있어요. 같은 지도에 있을 때만 서로 볼 수 있어요.|Board a ferry at any station. You can only see one another on the same map.
+從潮音碼頭出發。回程可在任何碼頭返回原車站。|从潮音码头出发。回程可在任何码头返回原车站。|潮音桟橋から出発します。どの桟橋からも元の駅に戻れます。|파도소리 선착장에서 출발해요. 어느 선착장에서든 원래 역으로 돌아갈 수 있어요.|Start at Echo Pier. Any pier can take you back to your original station.
+兩人各解一道題。第一人在起點完成調查並留在原地，第二人在修復地點接手。|两人各解一道题。第一人在起点完成调查并留在原地，第二人在修复地点接手。|一人一問ずつ解きます。一人目は出発地点で調査を終えて待機し、二人目は修復場所で引き継ぎます。|두 사람이 한 문제씩 풀어요. 첫 번째 사람은 출발지에서 조사를 마치고 기다리고, 두 번째 사람은 복원 장소에서 이어받아요.|Solve one puzzle each. One traveler completes the survey and stays at the start. The other finishes at the repair site.
+訊號最多保留三分鐘。移動、離開或換圖會收回訊號。|信号最多保留三分钟。移动、离开或换图会收回信号。|合図は最長3分間有効です。移動、退出、地図の切り替えで消えます。|신호는 최대 3분간 유지돼요. 이동하거나 나가거나 지도를 바꾸면 취소돼요.|Your signal lasts up to three minutes. Moving, leaving or changing maps cancels it.
+修復成果只保留到本場同行結束，不會更動私人手帳。|修复成果只保留到本场同行结束，不会更动私人手帐。|修復の成果は今回の旅が終わるまで残ります。個人の手帳は変わりません。|복원 결과는 이번 동행이 끝날 때까지만 남고 개인 수첩은 바뀌지 않아요.|Repairs last until this outing ends. Your personal journal stays unchanged.
+渡船即時出發，所有人使用同一個時鐘。|渡船即时出发，所有人使用同一个时钟。|船はすぐに出発します。全員で同じ時計を使います。|배는 바로 출발해요. 모두 같은 시계를 사용해요.|Ferries leave immediately. Everyone shares the same clock.
 到夢境預覽這一則|到梦境预览这一条|夢でこの記録を確認|꿈에서 이 기록 미리 보기|Preview this note in Dream
 潮汐列島|潮汐列岛|潮の島々|밀물 군도|Tide Islands
 渡船|渡船|渡し船|배|Ferry

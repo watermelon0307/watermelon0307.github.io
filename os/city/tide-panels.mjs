@@ -22,7 +22,7 @@ const here=(c,p)=>near(c.at)===p;
 const walk=(pin,dist)=>chip('walk',t('步行前往')+' · '+steps(dist[pin.at]),pin.id,'strong','walk');
 const wait=(c,n)=>chip('wait',t('等到')+' '+t(phases[n])+' · '+minutes(until(c.clock,n)),n,'','time');
 const clue=p=>h`<b>${name(p)}</b><small>${t(areas[p.area].name)} · ${t(kinds[p.kind])}</small>`;
-const total=c=>h`<small>${t('地標')} ${c.seen.length}/24　${t('修復')} ${c.done.length}/9　${t('觀察')} ${c.notes.length}/12</small>`;
+const total=c=>c.shared?h`<small>${t('地標')} ${c.seen.length}/24　${t('共同完成')} ${c.done.length}/9</small>`:h`<small>${t('地標')} ${c.seen.length}/24　${t('修復')} ${c.done.length}/9　${t('觀察')} ${c.notes.length}/12</small>`;
 const highlight=i=>h`<div class="ct-row">${areas.map((a,j)=>h`<button class="ct-chip" type="button" data-city="zone"
   data-key="${j}" aria-pressed="${String(i===j)}">${t(a.name)}</button>`)}</div>`;
 export const nearest=distance=>areas.map((_,i)=>pier(i)).sort((a,b)=>distance[a.at]-distance[b.at])[0];
@@ -58,7 +58,7 @@ export function places(c,f,dist){
 }
 export function spot(c,id,d){
   const p=pins[id],at=here(c,p),job=jobs.find(j=>j.source===p||j.target===p);
-  const note=watch.find(n=>n.pin===p),saved=note&&known(c,note.id);
+  const note=!c.shared&&watch.find(n=>n.pin===p),saved=note&&known(c,note.id);
   return {title:p.name,body:h`<div class="ct-row">${stop(p)}<span class="grow">
     <b>${t(areas[p.area].name)} · ${t(kinds[p.kind])}</b>
     <small>${t(at?'所在位置':c.seen.includes(id)?'曾經到訪':'尚未到訪')} · X ${p.x} · Z ${p.z}</small></span></div>
@@ -82,18 +82,18 @@ export function rail(c,d){
     const plan=timetable(c.clock,first.area,i);
     return [h`<button type="button" class="ct-item" data-city="${at?'line':'spot'}" data-key="${at?i:pier(i).id}">
       ${stop(pier(i))}<span class="grow"><b>${t(area.name)}</b><small>${t(pier(i).name)}</small></span>
-      <small>${at?plan.depart+' → '+plan.arrive:steps(d[pier(i).at])}</small>${mark('next')}</button>`];
+      <small>${at?c.shared?'':plan.depart+' → '+plan.arrive:steps(d[pier(i).at])}</small>${mark('next')}</button>`];
   });
   return {title:'渡船',body:h`<div class="ct-note"><small>${t(at?'所在位置':'最近碼頭')}</small>
-    <h3>${name(first)}</h3><p>${t(at?'每十五分鐘一班，只推進城市時間。':'請先到碼頭搭船或返回海岸。')}</p>
+    <h3>${name(first)}</h3><p>${t(at?c.shared?'渡船即時出發，所有人使用同一個時鐘。':'每十五分鐘一班，只推進城市時間。':'請先到碼頭搭船或返回海岸。')}</p>
     ${!at?walk(first,d):''}</div><div class="ct-list">${routes}</div>`,
     actions:at?chip('return','返回海岸線','','','compass'):''};
 }
 export function line(c,i){
   const p=near(c.at),to=pier(i),v=timetable(c.clock,p.area,i);
-  return {title:'渡船',body:h`<div class="ct-note"><div class="ct-row">${name(p)}<b>${v.depart}</b></div>
-    <div class="ct-row">${name(to)}<b>${v.arrive}</b></div></div><p>${t(stories[i])}</p>`,
-    actions:[chip('back','返回'),chip('ride',t('搭船出發')+' · '+minutes(v.ticks),i,'strong','rail')]};
+  return {title:'渡船',body:h`<div class="ct-note"><div class="ct-row">${name(p)}<b>${c.shared?'':v.depart}</b></div>
+    <div class="ct-row">${name(to)}<b>${c.shared?'':v.arrive}</b></div></div><p>${t(stories[i])}</p>`,
+    actions:[chip('back','返回'),chip('ride',t('搭船出發')+(c.shared?'':' · '+minutes(v.ticks)),i,'strong','rail')]};
 }
 export function mainland(){
   return {title:'返回海岸線',body:h`<p>${t('接駁船會回到原來的海岸位置，經過十五分鐘的城市時間。下次可從這座碼頭繼續。')}</p>`,
