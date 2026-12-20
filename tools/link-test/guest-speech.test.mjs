@@ -58,6 +58,14 @@ assert.equal(clean('阿澄：小夏社長，今天社團活動要做什麼呢？
     {text:input.message,ours:false}],target);
   assert.equal(answer('文姐，你叫阿澄，我叫你阿文。摺起來！'),'我叫你阿文。');
   assert.equal(answer('我是阿文。'),'');
+  assert.equal(answer('阿文，叫你阿文。摺起來！'),'叫你阿文。');
+  assert.equal(answer('阿文，你叫阿澄，我叫你阿文。'),'我叫你阿文。');
+  assert.equal(answer('阿文, 我平時都叫你「阿文」。'),'我平時都叫你「阿文」。');
+  assert.equal(answer('阿文，我叫你阿文的時候你笑了。'),'阿文，我叫你阿文的時候你笑了。');
+  assert.equal(answer('阿文，大家也叫你阿文嗎？'),'阿文，大家也叫你阿文嗎？');
+  assert.equal(clean('文姐，我叫你文姐。','阿澄',people,true,[],{...target,nickname:'文姐'}),'我叫你文姐。');
+  assert.equal(clean('阿(文)，我叫你阿(文)。','阿澄',people,false,[],{...target,nickname:'阿(文)'}),'我叫你阿(文)。');
+  assert.equal(clean('阿文，叫你阿文。','阿澄',people,false,[],{...target,asked:false}),'阿文，叫你阿文。');
   assert.equal(answer('摺起來！'),'');
   assert.equal(answer('你叫我阿文就好。'),'');
   assert.equal(answer('阿文就好！'),'阿文就好！');

@@ -231,7 +231,7 @@ function ywLinkTurn(t: LinkTurn) {
   // Use a form of address only if this person's consent-bound room tie
   // actually supplies one. A question in the transcript is not a tie.
   const askingName = !!t.nickname && /(?:(?:怎[麼么樣样]|如何|平[常時时]|都|會|会)(?:稱呼|称呼|叫|喊)我(?:[啊呢嗎吗呀嘛]?[!！?？。~～]|$)|(?:叫|喊)我(?:什[麼么]|啥)|我的(?:暱稱|昵称|稱呼|称呼)(?:是|[?？])|what do you call me\b)/iu.test(t.message);
-  const detail = askingName ? `對方問的是自己的稱呼。你平時叫對方「${t.nickname}」，直接回答，別介紹自己。` :
+  const detail = askingName ? `對方問的是自己的稱呼。你平時叫對方「${t.nickname}」，直接回答，稱呼只說一次，別介紹自己。` :
     /[？?]|嗎|吗|怎[麼么]|什[麼么]|為什|为什/u.test(t.message) ?
       "用你的經驗和喜好直接答這個問題，說一個具體想法。" : "順著這句的一個細節自然接話，別每次反問。";
   const sys = [
@@ -334,6 +334,17 @@ function ywLinkText(raw: unknown, self: string, people: Set<string>, owner: bool
     }).join("").trim();
     if (removed && (!result || /[，,]$/u.test(result))) return "";
     if (address.asked && nick && !key(result).includes(key(nick))) return "";
+    // A small model may name the listener twice in one answer. Only trim
+    // an exact, isolated salutation followed by a complete naming clause for
+    // the same verified nickname. Never interpolate a name into a regexp.
+    if (address.asked && nick && distinct) {
+      const intro = /^([^，,。！？!?\n]{1,48})[，,][ \t]*(.+)$/su.exec(result);
+      if (intro && normalizeName(intro[1]) === nick) {
+        const start = key(intro[2].split(/[，,。！？!?；;\n]/u,1)[0]);
+        const naming = /^(?:我(?:平[時时常]|一直|都|會|会)?(?:就|都)?)?(?:叫|喊|稱呼|称呼)[你妳您](.+)$/u.exec(start);
+        if (naming && naming[1] === key(nick)) result = intro[2];
+      }
+    }
   }
   // Compare full lines only. Ignore a changed addressee before a copied
   // question, but keep short acknowledgments and titles inside real answers.

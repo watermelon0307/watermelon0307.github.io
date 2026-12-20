@@ -183,6 +183,7 @@ await withLocalEdge(async lab=>{
       if(response){
         ++sent;
         assert.notEqual(response.body,text);
+        assert.doesNotMatch(response.body,/^(文姐|阿文)[，,]\s*(我)?叫你\1[。！!]/u);
         let from=0;
         for(const clause of response.body.split(/[，,！!。？?\n]/u).filter(Boolean)) {
           const found=lab.answers[i].indexOf(clause,from);
