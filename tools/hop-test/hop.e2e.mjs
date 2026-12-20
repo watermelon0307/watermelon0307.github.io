@@ -192,8 +192,15 @@ async function phone() {
     await page.evaluate(() => window.__hop.act('quit'));
     await waitScreen(page, 'home');
 
-    // 派對：輪到你 → 準備好了 → 摔下去 → AI 自己跳 → 跳過
-    await page.evaluate(() => { const H = window.__hop; H.ST.ui.party = []; H.save(); H.launch('party'); });
+    // 固定這一場的賽道與首位來賓，確保同一位 AI 有連續落地的機會。
+    // 隨機路線（例如種子 39）可能在第一格後失足，下一輪本來就會換掉控制列。
+    await page.evaluate(() => {
+      const H = window.__hop, start = H.G.start;
+      H.ST.ui.party = ['g0','g1','g2'].map(id=>({kind:'ai',id,lv:3}));
+      H.save();
+      H.G.start = cfg => start({...cfg, seed:1});
+      try { H.launch('party'); } finally { H.G.start = start; }
+    });
     await page.waitForSelector('.hop-banner [data-a="go"]', { timeout: 12000 });
     ok(/輪到你/.test(await page.evaluate(() => document.querySelector('.hop-banner').textContent)), '派對：先輪到你，要按「準備好了」');
     await page.click('.hop-banner [data-a="go"]', { force: true });
@@ -202,11 +209,23 @@ async function phone() {
     ok(ai && ai.cur === 1, 'AI 玩家自己按、自己跳上平台', ai);
     // 「略過」按鈕不能每次分數一變就被換掉（按下到放開之間換掉，點擊會落空）
     await page.waitForSelector('[data-a="skip"]', { timeout: 5000 });
-    await page.evaluate(() => { window.__sk = document.querySelector('[data-a="skip"]'); window.__sk0 = window.__hop.G.match.me.run.idx; });
-    await page.waitForFunction(() => window.__hop.G.match.me.run.idx > window.__sk0 || window.__hop.G.match.cur !== 1, null, { timeout: 8000 }).catch(() => {});
-    ok(await page.evaluate(() => document.querySelector('[data-a="skip"]') === window.__sk), 'AI 跳上下一格時「快轉／略過」按鈕沒有被重畫（按得到）');
-    const sk = await page.$('[data-a="skip"]').then((h) => h && h.boundingBox());
-    if (sk) await page.mouse.click(sk.x + sk.width / 2, sk.y + sk.height / 2);
+    const point = await page.evaluate(() => {
+      const b=document.querySelector('[data-a="skip"]'), r=b.getBoundingClientRect();
+      window.__sk=b;
+      return [r.left+r.width/2,r.top+r.height/2];
+    });
+    await page.mouse.move(...point);
+    await page.mouse.down();
+    try {
+      const previous=await page.evaluate(()=>window.__hop.G.match.me.shown);
+      await page.waitForFunction(score=>{
+        const m=window.__hop.G.match;
+        if(m.cur!==1||m.turnDone)throw Error('檢查按鈕期間提前換人');
+        return m.me.shown>score;
+      },previous,{timeout:14000});
+      ok(await page.evaluate(() => document.querySelector('[data-a="skip"]') === window.__sk), 'AI 跳上下一格時「快轉／略過」按鈕沒有被重畫（按得到）');
+    } finally { await page.mouse.up(); }
+    ok(await page.evaluate(()=>window.__hop.G.match.turnDone||window.__hop.G.match.cur>1), '按下後跨過一次分數更新，放開立即結束這一輪');
     const nxt = await page.waitForFunction(() => { const M = window.__hop.G.match; return M && M.cur >= 2 ? M.cur : false; }, null, { timeout: 8000 }).then((h) => h.jsonValue(), () => null);
     ok(nxt >= 2, '真的點「略過」換下一位', nxt);
     await page.evaluate(() => window.__hop.act('quit'));
