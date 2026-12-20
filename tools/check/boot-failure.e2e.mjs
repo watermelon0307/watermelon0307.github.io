@@ -1,11 +1,7 @@
 // Disposable origin only. Exercise real IndexedDB, directly block the WASM
 // request, then fail in app setup after SQLite opens but before the root mounts.
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
 import {localBrowser} from './browser-fixture.mjs';
-const source=await readFile(new URL('../../index.app.js',import.meta.url),'utf8');
-const anchor='globalThis.YWVecMemApp = e.ctx, globalThis.YWVecMem?.attach?.(e.ctx);';
-assert.equal(source.split(anchor).length,2);
 let fault='',release;
 const hold=new Promise(ok=>{release=ok;});
 const {browser,page,base,srv}=await localBrowser({width:320,height:640},[],{
@@ -15,10 +11,6 @@ const {browser,page,base,srv}=await localBrowser({width:320,height:640},[],{
     if(fault==='engine'&&path==='yw-sqlite.wasm'){
       await hold;
       res.writeHead(503,headers).end('offline');
-      return true;
-    }
-    if(fault==='app'&&path==='index.app.js'){
-      res.writeHead(200,headers).end(source.replace(anchor,anchor+'throw new Error("PRIVATE_FIXTURE_DETAILS");'));
       return true;
     }
   }
@@ -52,6 +44,15 @@ async function recover(pos){
 try {
   await page.addInitScript(()=>{
     if(window!==top)return;
+    // Module preloads can survive a WebKit reload. Exercise the unmodified
+    // app and fail once at local storage publication, independent of the cache.
+    if(sessionStorage.getItem('test-boot-once')){
+      sessionStorage.removeItem('test-boot-once');
+      Object.defineProperty(window,'__yuwenLocal',{configurable:true,set(ctx){
+        Object.defineProperty(window,'__yuwenLocal',{value:ctx,writable:true,configurable:true});
+        throw new Error('PRIVATE_FIXTURE_DETAILS');
+      }});
+    }
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});
     sessionStorage.setItem('warmth.intro.session','1');
     for(const [k,v] of Object.entries({'warmth.intro.v2':'1','warmth.intro.seen':'1','warmth.beta.welcome.v1':'1','warmth.guide.offer.v1':'1',
@@ -75,9 +76,10 @@ try {
   await failed('engine','無法啟動本機資料庫引擎。');
   await recover(0);
   console.log('✓ 引擎延遲後中斷，提示改為具體階段，重新整理後讀回原存檔');
-  fault='app';
+  await page.evaluate(()=>sessionStorage.setItem('test-boot-once','1'));
   await page.reload({waitUntil:'domcontentloaded'});
   await failed('app','開啟餘溫主程式時發生錯誤。');
+  assert.equal(await page.evaluate(()=>!!window.YWVecMemApp?.db && !!window.__yuwenLocal?.ok),true);
   // Both 15s watchdogs have expired. Neither may overwrite the cause.
   await page.waitForTimeout(16000);
   await failed('app','開啟餘溫主程式時發生錯誤。');
