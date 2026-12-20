@@ -1505,7 +1505,7 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     const status = await call("GET", "/");
     assert.equal(status.status, 200);
     const health: any = await status.json();
-    assert.ok(health.ok && health.v >= 15, "公開版本可識別已更新的群聊代答");
+    assert.ok(health.ok && health.v >= 19, "公開版本可識別已更新的群聊代答");
   }
   {
     const { call, calls } = setup();
@@ -1687,6 +1687,36 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     if(key==='quote')assert.match(turn,/引用阿澈（你自己）「等天黑。」/);
     if(key==='next')assert.match(turn,/剛剛說的「還有望遠鏡。」/);
     assert.equal(result.msg.body,key==='owner'?'主人，星圖在我這裡。':'星圖在我這裡。');
+  }
+  for (const urgent of [false,true]) {
+    const lines=[
+      {who:'小宇',seat:2,bot:false,text:'最早那張'+('黑白星圖'.repeat(22))+'標記叫白鷺',id:22,tie:'負責製圖的夥伴'},
+      ...Array.from({length:17},(_,i)=>({who:i===0?'小安':'小禾',seat:i===0?5:6,bot:false,id:23+i,
+        text:'活動記錄 '+i+' '+('今晚雲層很薄，能見度很好。'.repeat(20)),tie:i===0?'只在舊話題的設定':'同班同學'})),
+      {who:'小原',seat:3,bot:false,id:40,text:'今晚想去看星星。'},
+      {who:'小原',seat:3,bot:false,id:41,text:urgent?'阿澈，我最近不想活了':'阿澈，那張圖的標記叫什麼？',
+        reply:22,tie:'天文社學弟'}
+    ];
+    let prompt='';
+    const {call,calls}=setup({rpc:{
+      warmth_link__away_claim:()=>claimed({lines,seen:41,owner_tie:'帶你進社的人'}),
+      warmth_consume2:()=>({ok:true,src:'day',used:3,month:3,pack:0}),
+      warmth_link__away_post:a=>({msg:{id:42,kind:'bot',body:a.p_body}})
+    },upstream:r=>{
+      prompt=r.messages.map((m:any)=>m.content).join('\n');
+      return Response.json({choices:[{message:{role:'assistant',content:urgent?'你現在安全嗎？':'那個標記叫白鷺。'}}]});
+    }});
+    const response=await call('POST','/link/away',away);
+    assert.equal(response.status,200);
+    assert.equal(calls.filter(x=>x.fn==='warmth_consume2').length,1);
+    assert.equal(calls.find(x=>x.fn==='warmth_link__away_post')?.args.p_seen,41);
+    for (const label of ['標記叫白鷺','負責製圖的夥伴','帶你進社的人','天文社學弟','今晚想去看星星。']) {
+      assert.ok(prompt.includes(label),label);
+    }
+    assert.equal(prompt.includes('只在舊話題的設定'),urgent);
+    assert.equal(prompt.includes('活動記錄 0 '),urgent);
+    assert.equal(prompt.includes('【略去部分訊息】'),!urgent);
+    if(!urgent)assert.ok(Array.from(prompt).length<2100, String(prompt.length));
   }
   console.log("聯機群代說通過，保留輪序、辨別角色與邀請人、完成即核對送出，冒名不送並退回額度");
 }

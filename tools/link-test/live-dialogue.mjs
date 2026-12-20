@@ -13,7 +13,8 @@ const key='gtest23',cfg={key,charId:'test_craft',name:'阿澄',every:false,away:
 const base=process.env.LOCAL_SUPABASE_URL;
 assert.match(base||'',/^http:\/\/127\.0\.0\.1:\d+$/);
 const mode=process.argv[2]||'live';
-assert.ok(['live','away'].includes(mode));
+assert.ok(['live','away','long','long-away'].includes(mode));
+const long=mode.startsWith('long');
 await withLocalEdge(async lab=>{
   const host=await account('小夏'),owner=await account('小文'),peer=await account('小文');
   for(const other of [owner,peer]){
@@ -46,7 +47,17 @@ await withLocalEdge(async lab=>{
     }
     console.log('✓',expected,'unit(s) on the caller, matched receipts, zero on both other accounts');
   }
-  const say=(who,text)=>who.rpc('send',{...args,p_kind:'text',p_body:text,p_meta:{},p_client_id:randomUUID()});
+  const say=(who,text,reply)=>who.rpc('send',{...args,p_kind:'text',p_body:text,p_meta:reply?{reply}:{},p_client_id:randomUUID()});
+  const question='阿澄，剛剛引用的那艘紙船叫什麼名字？只回答名字就可以了。';
+  async function seed(){
+    if(!long)return;
+    const m=await say(host,'我打算把那艘小紙船留給彎道對面的書店，大家可以把祝福寫在船帆上。名字我想了好幾天，去海邊的路上突然有了靈感。這次就不再改了，我把它命名為「晨霧」。');
+    for(let i=1;i<=18;i++){
+      await say(i%2?owner:host,'活動通知第'+i+'組。社團聯展當天下午一點半在校門口集合，有幫忙的同學記得先向值日生報到。場地分配和整理方式都在行前通知上，有不清楚的地方記得在前一天和負責人確認好，以免當天臨時調整。');
+    }
+    assert.ok(m.id);
+    return m.id;
+  }
   const posts=async id=>(await peer.rpc('messages',{...args,p_after:id})).messages.filter(x=>x.kind==='bot');
   function verify(index,text,tie){
     assert.equal(lab.requests.length,index+1,'one upstream request only');
@@ -60,9 +71,18 @@ await withLocalEdge(async lab=>{
     assert.match(system,/一律全年齡/);
     assert.doesNotMatch(all,/PRIVATE|【親情設定】|【風格偏好】|51[～\-–]300/);
     assert.ok(!all.includes('是使用者的家人'),'do not pull an unrelated private namesake into a room');
+    if(long){
+      assert.match(user,/晨霧/);
+      assert.match(user,/【略去部分訊息】/);
+      assert.doesNotMatch(user,/活動通知第1組/);
+      assert.match(user,/活動通知第18組/);
+      assert.ok(Array.from(user).length<1150);
+      assert.ok(system.includes(labels[1]),'note for the older cited speaker');
+      assert.match(system,/阿文/);
+    }
     return Array.from(all).length;
   }
-  if(mode==='away'){
+  if(mode.endsWith('away')){
     const profile=await owner.rpc('guest_card',{...args,p_key:key,p_persona:persona,p_every:false});
     assert.equal(profile.away,true);
     const {members}=await owner.rpc('room',args);
@@ -78,8 +98,8 @@ await withLocalEdge(async lab=>{
       return r.json();
     }
     await owner.rpc('guest_alive',{p_rooms:[room]});
-    const text='阿澄，手作社今天要用彩紙做什麼？';
-    const msg=await say(peer,text);
+    const text=long?question:'阿澄，手作社今天要用彩紙做什麼？';
+    const msg=await say(peer,text,await seed());
     const wait=await speak(peer,msg);
     assert.ok(wait.skip&&wait.again>0);
     await owner.rpc('guest_alive',{p_rooms:[room],p_off:true});
@@ -92,7 +112,7 @@ await withLocalEdge(async lab=>{
     console.log('away',Date.now()-start,'ms',size,'characters',sent.length,'posts',JSON.stringify(lab.answers[0]).slice(0,180));
     assert.equal(sent.length,1,'one real model reply should reach the room');
     assert.equal(concurrent.filter(x=>x.skip).length,1);
-    assert.match(sent[0].msg.body,/[紙纸船摺折]/u);
+    assert.match(sent[0].msg.body,long?/晨[霧雾]/u:/[紙纸船摺折]/u);
     assert.ok((await speak(peer,msg)).skip);
     assert.equal((await posts(msg.id)).length,1);
     await host.rpc('ai',{...args,p_consent:false,p_expected:epoch});
@@ -102,6 +122,7 @@ await withLocalEdge(async lab=>{
     console.log('✓ present owner, wrong sender, same-sender race, replay and revoked consent');
     return;
   }
+  const reply=await seed();
   const p=await openPeer(owner,390);
   try{
     const requests=[],rpc=[];
@@ -137,12 +158,13 @@ await withLocalEdge(async lab=>{
     const first=(await p.evaluate(async()=>await (await fetch('/api/ai/design')).json())).route?.mode;
     console.log('First model route',first);
     let sent=0;
-    for(const [i,[who,text,pattern]] of [
+    const turns=long?[[peer,question,/晨[霧雾]/u]]:[
       [owner,'阿澄，今天的紙我帶來啦。你平時怎麼叫我？',/文姐/],
       [host,'阿澄，今天的社團活動要做什麼？',/[紙纸船摺折]/u],
       [peer,'阿澄，這裡有兩個小文。你怎麼叫我？',/阿文/],
-    ].entries()){
-      const started=Date.now(),msg=await say(who,text);
+    ];
+    for(const [i,[who,text,pattern]] of turns.entries()){
+      const started=Date.now(),msg=await say(who,text,reply);
       assert.ok(msg.id);
       let response;
       await until(async()=>{
@@ -150,7 +172,7 @@ await withLocalEdge(async lab=>{
         response=(await posts(msg.id))[0];
         return !!response||await p.evaluate(n=>guestOutcomes.length>n&&guestOutcomes[n]==='note',i);
       },68000);
-      const size=verify(i,text,labels[i]);
+      const size=verify(i,text,labels[long?2:i]);
       assert.equal(requests.length,i+1);
       const {at,...model}=requests[i];
       assert.deepEqual(model,{purpose:'chat',kind:'link',hasLength:false,pay:false});
@@ -168,18 +190,18 @@ await withLocalEdge(async lab=>{
           from=found+clause.length;
         }
         assert.doesNotMatch(response.body,/(?:你叫|你是)阿澄|(?:我叫|我是)(?:文姐|阿文)|剛剛說|角色設定/u);
-        assert.doesNotMatch(response.body,i===0?/^(?:夏社長|阿文)[，,]/u:i===1?/^(?:文姐|阿文)[，,]/u:/^(?:夏社長|文姐)[，,]/u);
+        assert.doesNotMatch(response.body,who===owner?/^(?:夏社長|阿文)[，,]/u:who===host?/^(?:文姐|阿文)[，,]/u:/^(?:夏社長|文姐)[，,]/u);
       }
-      if(process.env.DIALOGUE_STRICT==='1')assert.match(response?.body||'',pattern);
+      if(long||process.env.DIALOGUE_STRICT==='1')assert.match(response?.body||'',pattern);
     }
     assert.ok(sent>0,'at least one real answer must reach the room');
     assert.ok(owner.joins>0);
     await host.rpc('ai',{...args,p_consent:false,p_expected:epoch});
     const withdrawn=await say(peer,'阿澄，還在嗎？');
     await sleep(2400);
-    assert.equal(lab.requests.length,3,'no generation after consent withdrawal');
+    assert.equal(lab.requests.length,turns.length,'no generation after consent withdrawal');
     assert.deepEqual(await posts(withdrawn.id),[]);
-    await verifyMeter(owner,3);
+    await verifyMeter(owner,turns.length);
     assert.equal(owner.errors,0);
     console.log('✓ three authenticated members, live channel, caller scope, shared posture, private namesake excluded, revocation');
   }finally{await Promise.all(running.map(b=>b.close()));}

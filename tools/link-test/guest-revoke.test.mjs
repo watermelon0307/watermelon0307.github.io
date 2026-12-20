@@ -122,6 +122,12 @@ console.log('✓ 角色排程、打字、確認、重試均重新核對原訊息
   assert.deepEqual({...ctx.replies},{11:10});
   assert.deepEqual({...ctx.addressed},{11:true});
   assert.equal(ctx.cast[3].tie,'對象3');
+  const slots=G.roomContext('books','reader',1,[],[
+    {owner:b.id,key:'cloud'}, {owner:c.id,key:'cloud'}, {owner:b.id,key:'new'},
+    {name:peers[3].name}, null
+  ]);
+  assert.deepEqual(Array.from(slots.roster),[3,-1,-1,-1,-1]);
+  assert.doesNotMatch(JSON.stringify(slots),/member-A|friend|peer-3|cloud|私下備註|j-b/);
   assert.doesNotMatch(JSON.stringify(ctx),/member-A|friend|peer-3|私人測試|私下備註|已封鎖|j-b/);
   b.nickname='夏日';
   x.watch.onRev(3);

@@ -1,0 +1,82 @@
+// Optional CPU benchmark. Provide a local instruct GGUF as KNOWLEDGE_MODEL_FILE
+// and node-llama-cpp on NODE_PATH. No user data, remote service or login.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {runInNewContext} from 'node:vm';
+import {pathToFileURL} from 'node:url';
+import {sharedDialogue} from './shared.mjs';
+
+const modelPath=process.env.KNOWLEDGE_MODEL_FILE;
+assert.ok(modelPath,'Set KNOWLEDGE_MODEL_FILE');
+const {ywLinkTurn,ywLinkHistory,ywLinkText}=runInNewContext(
+  (await sharedDialogue())+'\n;({ywLinkTurn,ywLinkHistory,ywLinkText})',{}, {timeout:1000});
+const mod=pathToFileURL(createRequire(import.meta.url).resolve('node-llama-cpp'));
+const {getLlama,LlamaChatSession,LlamaLogLevel}=await import(mod);
+const llama=await getLlama({gpu:false,build:'never',progressLogs:false,logLevel:LlamaLogLevel.error});
+const tasks=['搬椅子','印節目單','整理雨具','確認教室','測試廣播','放指示牌','借剪刀','寫信封','印簽到表',
+  '分組','核對時間','保留座位','桌面清潔','布置禮堂','確認人數','清點用具','暖場','打掃'];
+const source=(word)=>[
+  {actor:'阿澄（你自己）',me:true,text:'我打算把那艘小紙船留給彎道對面的書店，大家可以把祝福寫在船帆上。名字我想了好幾天，去海邊的路上突然有了靈感。這次就不再改了，我把它命名為「'+word+'」。'},
+  ...tasks.map((task,i)=>({actor:i%2?'小夏（群主）':'小文（帶你來的人）',
+    text:'第'+(i+1)+'組負責'+task+'。社團聯展當天下午一點半在校門口集合，有幫忙的同學記得先向值日生報到。場地分配和整理方式都在行前通知上，有不清楚的地方記得在前一天和負責人確認好，以免當天臨時調整。'})),
+  {actor:'小文（成員2）（其他成員）',text:'阿澄，你剛才說你把這艘小紙船取名叫什麼？只要名字就好。',reply:0}
+];
+const prompts=word=>{
+  const rows=source(word),target=rows.at(-1);
+  const speech=x=>x.actor+'：'+x.text;
+  const args={
+    self:'阿澄',mine:'小文',persona:'在手作社編紙船，收集彩色紙。說話乾脆。',voices:'習慣用繁體中文。',
+    others:[],nickname:'阿文',book:'',away:false,minor:true,focus:'這次的對象是「'+target.actor+'」，是新同學。',run:0,
+    target:target.actor,message:target.text,quote:'（引用'+rows[0].actor+'「'+rows[0].text.slice(0,60)+'」）',after:'',crisis:''
+  };
+  const {history}=ywLinkHistory(rows,{target,crisis:false,speech,anchors:[target],quote:x=>rows[x.reply],
+    ours:x=>x.me,same:()=>false});
+  const full=ywLinkTurn({...args,history:rows.slice(0,-1).map(speech)});
+  const clipped=ywLinkTurn({...args,history});
+  assert.equal(full.sys,clipped.sys);
+  assert(!args.quote.includes(word));
+  for(const p of [full,clipped])assert.equal(p.pr.split(word).length,2);
+  assert.ok(clipped.pr.length<full.pr.length*.55);
+  return {full,clipped};
+};
+
+try{
+  const model=await llama.loadModel({modelPath});
+  console.log(model.fileInfo.metadata.general?.name||'Local GGUF');
+  const results=[];
+  async function run(prompt,arm,word){
+    const ctx=await model.createContext({contextSize:4096,threads:2,batchSize:128});
+    try{
+      const seq=ctx.getSequence();
+      const chat=new LlamaChatSession({contextSequence:seq,systemPrompt:prompt.sys});
+      const start=performance.now();
+      let first;
+      const text=await chat.prompt(prompt.pr,{temperature:0,maxTokens:38,
+        onToken:tokens=>{if(tokens.length)first??=Math.round(performance.now()-start);}});
+      const total=Math.round(performance.now()-start);
+      const input=seq.tokenMeter.usedInputTokens,output=seq.tokenMeter.usedOutputTokens;
+      const answer=ywLinkText(text,'阿澄',new Set(['阿澄','小文','小夏']),false,
+        source(word).map(x=>({text:x.text,ours:!!x.me})),{...prompt.address,otherNames:['文姐','阿文']});
+      assert.ok(input>0&&output>0&&first>0&&input+output<ctx.contextSize,
+        JSON.stringify({input,output,first,window:ctx.contextSize}));
+      const result={arm,word,input,output,first,total,correct:answer.includes(word),answer};
+      console.log(JSON.stringify(result));
+      results.push(result);
+    }finally{await ctx.dispose();}
+  }
+  // Same prompt except for the history formatter. Fresh contexts keep
+  // a prefix cache from favoring the second variant of a pair.
+  for(const [i,word] of ['晨霧','秋葉','流星'].entries()){
+    const p=prompts(word);
+    for(const arm of i%2?['clipped','full']:['full','clipped'])await run(p[arm],arm,word);
+    assert.ok(results.find(x=>x.word===word&&x.arm==='clipped').input<
+      results.find(x=>x.word===word&&x.arm==='full').input);
+  }
+  for(const arm of ['full','clipped']){
+    const a=results.filter(x=>x.arm===arm);
+    const median=k=>a.map(x=>x[k]).sort((a,b)=>a-b)[1];
+    console.log(arm,'medians',JSON.stringify({input:median('input'),first:median('first'),
+      total:median('total'),correct:a.filter(x=>x.correct).length,n:a.length}));
+  }
+  assert.ok(results.filter(x=>x.arm==='clipped').every(x=>x.correct),'inspect the local model answers');
+}finally{await llama.dispose();}
