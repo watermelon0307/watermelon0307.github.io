@@ -5,6 +5,14 @@
   'use strict';
   var W = window.WOS || {}, K = window.YWMarket, P = window.YWMarketPicks, API = window.WarmthMarket, APPS = window.YWApps, SBR = window.YWStatusBar;
   var $ = function (id) { return document.getElementById(id); };
+  function editionTitle() {
+    var lang;
+    try { lang=window.top.WarmthI18n?.lang?.() || localStorage.getItem('warmth.lang'); } catch (_) {}
+    var label=document.querySelector('[data-m="sdk"] b');
+    if(label)label.textContent=({'zh-Hans':'已审核应用',ja:'審査済みアプリ',ko:'승인된 앱',en:'Reviewed apps'})[lang] || '已審核應用';
+  }
+  editionTitle();
+  document.addEventListener('warmth:lang',editionTitle);
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function hex(c, d) { return /^#[0-9a-f]{6}$/i.test(String(c || '')) ? String(c) : d; }
   function okImg(u) { return typeof u === 'string' && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : ''; }
@@ -664,6 +672,7 @@
     var bia = b.getAttribute('data-bi'); if (bia) { biAct(bia, b.getAttribute('data-id')); return; }
     if (m === 'back') { if (S.sheet) close(); else { try { W.back(); } catch (x) { history.back(); } } return; }
     if (m === 'close') { close(); return; }
+    if (m === 'sdk') { go('Developer.html#shelf'); return; }
     if (m === 'modules') { go('Modules.html'); return; }
     if (m === 'upload') { openUpload({ kind: S.kind || 'theme' }); return; }
     if (m === 'retry') { loadCloud(false); return; }

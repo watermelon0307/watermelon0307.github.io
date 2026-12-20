@@ -37,15 +37,15 @@
       const pkg=kit.stored(m,stored('warmth.myapp.'+aid));
       const pin=host.sha256(kit.serialize(pkg));
       check(pin===m.pin,'changed',409);
-      const local=stored(key);
-      const enabled=!!(local && local.pin===pin && local.id===pkg.sdk.id && local.enabled===true &&
+      const local=stored(key),source=kit.source(m);
+      const enabled=!!(local && (local.source??'')===source && local.pin===pin && local.id===pkg.sdk.id && local.enabled===true &&
         /^[a-f0-9]{32}$/.test(local.generation));
-      return {aid,sdk:pkg.sdk,pin,name:pkg.name,enabled,generation:local?.generation||'',key};
+      return {aid,sdk:pkg.sdk,pin,name:pkg.name,enabled,generation:local?.generation||'',key,source};
     }
     function inspect(aid) {
       clock();
-      const {name,sdk,pin,enabled,generation}=installed(aid);
-      return {name,sdk,pin,enabled,generation};
+      const {name,sdk,pin,enabled,generation,source}=installed(aid);
+      return {name,sdk,pin,enabled,generation,...(source?{source}:{})};
     }
     function end(run,now,reason) {
       runs.delete(run.key);
@@ -69,14 +69,15 @@
     }
     function enable(p) {
       const now=clock();
-      check(record(p,['aid','pin','generation','enabled'])&&typeof p.enabled==='boolean','invalid_request');
+      check(record(p,['aid','pin','generation','enabled','source'],['aid','pin','generation','enabled'])&&typeof p.enabled==='boolean','invalid_request');
       const app=verify(p);
+      check(!p.enabled || (p.source??'')===app.source,'changed',409);
       const old=stored(app.key);
       if(p.enabled && old?.id===app.sdk.id && old.pin!==app.pin)
         check(kit.compare(app.sdk.version,old.version)>0,'obsolete',409);
       // Rotation invalidates any outstanding tickets before recording access.
       const oldKey=storage.getItem(app.key);
-      const val=JSON.stringify({id:app.sdk.id,version:app.sdk.version,pin:app.pin,generation:kit.random(),enabled:p.enabled});
+      const val=JSON.stringify({id:app.sdk.id,version:app.sdk.version,pin:app.pin,...(app.source?{source:app.source}:{}),generation:kit.random(),enabled:p.enabled});
       storage.setItem(app.key,val);
       check(storage.getItem(app.key)===val,'storage',409);
       try{

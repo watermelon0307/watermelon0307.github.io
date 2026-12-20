@@ -60,6 +60,7 @@
     if (managed) {
       b.sdk = m.sdk = managed.sdk;
       b.pin = m.pin = managed.pin;
+      if(managed.seal) b.seal = m.seal = managed.seal;
       // A rollback would resurrect unreviewed code. Old exports can
       // be inspected as text but must be versioned again to execute.
       hist = [];
@@ -75,8 +76,9 @@
     emit();
     return { ok: true, id: id, app: m };
   }
-  async function installSDK(raw, pin, previous, current) {
+  async function installSDK(raw, pin, previous, current, release=null) {
     const kit=window.YWDevKit, pkg=kit.normalize(raw), owner=window.WOS?.draftOwner?.();
+    const seal=release?(await window.YWRelease.verify(pkg,release)).seal:null;
     const actual=await kit.digest(pkg);
     kit.check(actual===pin,'changed',409);
     const commit=()=>{
@@ -85,6 +87,7 @@
       kit.check(matches.length<=1 && (old?.pin||'')===previous,'changed',409);
       if(old) {
         const last=kit.stored(old,body(old.id));
+        if(old.seal||seal)window.YWRelease.upgrade(old.seal,seal);
         kit.check(kit.compare(pkg.sdk.version,last.sdk.version)>0,'obsolete',409);
       }
       const id=old?.id||('a'+kit.random().slice(0,21));
@@ -95,7 +98,7 @@
       // Installing new source never silently enables it. Existing versions
       // keep their identity and home icon, but cannot reuse launch consent.
       const result=save({id,name:pkg.name,html:pkg.html,author:pkg.author,desc:pkg.description,
-        emoji:pkg.icon.emoji,color:pkg.icon.color},{sdk:pkg.sdk,pin});
+        emoji:pkg.icon.emoji,color:pkg.icon.color},{sdk:pkg.sdk,pin,seal});
       kit.check(result.ok,'storage',409);
       return id;
     };

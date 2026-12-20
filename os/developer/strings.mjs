@@ -1,4 +1,58 @@
 const rows=`
+已上架|已上架|公開中|게시됨|Published
+審核中|审核中|審査中|검토 중|Under review
+已隱藏|已隐藏|非表示|숨김|Hidden
+未通過|未通过|非承認|반려됨|Rejected
+已撤回|已撤回|取り下げ済み|철회됨|Withdrawn
+原創|原创|自作|직접 제작|Original work
+已取得發行授權|已取得发行授权|配布許諾あり|배포 허가 받음|Licensed to distribute
+發行資訊|发行信息|配布情報|배포 정보|Release details
+發行者|发行者|配布元|배포자|Publisher
+發行金鑰|发行密钥|署名鍵|서명 키|Signing key
+檢視版本|查看版本|この版を見る|버전 보기|Inspect version
+撤回|撤回|取り下げる|철회|Withdraw
+檢舉|举报|報告|신고|Report
+我的投稿|我的投稿|投稿履歴|내 제출 내역|My submissions
+已審核應用|已审核应用|審査済みアプリ|승인된 앱|Reviewed apps
+簽章可核對發行來源，無法保證身分、著作權或安全性。|签名可核对发行来源，无法保证身份、版权或安全性。|署名で配布元を確認できます。本人性、著作権、安全性は保証されません。|서명으로 배포 출처를 확인할 수 있습니다. 신원, 저작권 및 안전성은 보장되지 않습니다.|A signature checks the source. It cannot guarantee identity, rights or safety.
+搜尋作品|搜索作品|作品を検索|작품 검색|Find an app
+搜尋|搜索|検索|검색|Search
+沒有符合的作品。|没有匹配的作品。|該当する作品がありません。|조건에 맞는 작품이 없습니다.|No matching apps.
+上一頁|上一页|前へ|이전|Previous
+下一頁|下一页|次へ|다음|Next
+發行前核對|发行前核对|配布前の確認|배포 전 확인|Review before publishing
+審核人員會看到完整程式。通過後，登入者可查看、下載並保留程式和署名。請移除密鑰和私人資料。|审核人员会看到完整程序。通过后，登录者可查看、下载并保留代码和署名。请移除密钥和隐私信息。|審査担当者に全コードが渡ります。承認後はログインした人がコードと作者名を閲覧、ダウンロード、保存できます。秘密鍵と個人情報は削除してください。|검토자는 모든 코드를 볼 수 있습니다. 승인 후 로그인한 사용자는 코드와 작성자 이름을 보고, 다운로드하고 보관할 수 있습니다. 비밀 키와 개인 정보를 지우세요.|Reviewers see all code. After approval, signed-in users can view, download and keep the code and credits. Remove secrets and private data first.
+首次送審會在這個瀏覽器建立專用金鑰，不會備份。清除資料或遺失金鑰後，無法再更新同一 ID。|首次送审会在此浏览器创建专用密钥，不会备份。清除数据或丢失密钥后，无法再更新同一 ID。|初回の申請時にこのブラウザに署名鍵を作成します。バックアップはありません。データを消すか鍵を失うと、同じ ID で更新できません。|처음 제출할 때 이 브라우저에 전용 키가 만들어집니다. 백업되지 않습니다. 데이터를 지우거나 키를 분실하면 같은 ID로 업데이트할 수 없습니다.|The first submission creates a key in this browser. There is no backup. Clearing browser data or losing the key prevents updates to this ID.
+權利聲明|权利声明|権利の申告|권리 확인|Distribution rights
+我有權發行，並同意審核通過後公開上述內容。|我有权发行，并同意审核通过后公开上述内容。|配布する権利があり、審査通過後の公開に同意します。|배포 권한이 있으며 승인 후 위 내용을 공개하는 데 동의합니다.|I have distribution rights and agree to publish this content upon approval.
+簽署並送審|签名并送审|署名して申請|서명 및 제출|Sign and submit
+已確認先前的投稿。|已确认先前的投稿。|前回の投稿を確認しました。|기존 제출 내역을 확인했습니다.|Previous submission confirmed.
+已收到投稿。|已收到投稿。|受け付けました。|제출되었습니다.|Submission received.
+個人資料|个人信息|個人情報|개인 정보|Personal data
+可疑程式|可疑程序|不審なコード|의심스러운 코드|Suspicious code
+侵權|侵权|権利侵害|권리 침해|Rights infringement
+其他|其他|その他|기타|Other
+原因|原因|理由|사유|Reason
+補充說明，請勿填寫私人資料。|补充说明，请勿填写隐私信息。|補足に個人情報を書かないでください。|추가 설명에 개인 정보를 적지 마세요.|Details. Leave out private information.
+送出檢舉|提交举报|報告を送る|신고 제출|Send report
+已收到檢舉。|已收到举报。|報告を受け付けました。|신고를 접수했습니다.|Report received.
+這一版將無法再次上架。已安裝的副本仍能使用。|此版本将无法再次上架。已安装的副本仍可使用。|この版は再公開できません。インストール済みのアプリは引き続き使えます。|이 버전은 다시 게시할 수 없습니다. 이미 설치한 앱은 계속 사용할 수 있습니다.|You cannot republish this version. Installed copies will still work.
+確認撤回|确认撤回|取り下げを確定|철회 확인|Confirm withdrawal
+發行|发行|配布|배포|Publish
+匯出簽章版|导出签名版|署名付きで書き出す|서명된 버전 내보내기|Export signed release
+已核對簽章。請從發行頁確認上架狀態與安裝，編輯副本不含簽章。|签名已核实。请从发行页确认上架状态与安装，编辑副本不含签名。|署名を確認しました。公開状況の確認とインストールは配布ページから。編集用のコピーには署名が付きません。|서명이 확인됐습니다. 배포 탭에서 게시 상태를 확인하고 설치하세요. 편집용 사본에는 서명이 없습니다.|Signature verified. Check availability and install from Publish. Editable copies are unsigned.
+編輯副本|编辑副本|コピーを編集|사본 편집|Edit a copy
+請先登入餘溫帳號。|请先登录余温账号。|先に餘溫にログインしてください。|먼저 WARMTH에 로그인하세요.|Sign in to WARMTH first.
+請回到原先發行的裝置與身分。|请使用最初发行的设备和身份。|最初に配布した端末とプロフィールを使ってください。|처음 배포한 기기와 프로필을 사용하세요.|Use the original publishing device and profile.
+已收到同一份申請，請重新整理。|已收到同一份申请，请刷新。|受け付け済みです。更新してください。|이미 접수됐습니다. 새로고침하세요.|Already received. Refresh to check.
+目前無法取得這個版本，請重新整理。|目前无法获取此版本，请刷新。|この版は取得できません。更新してください。|이 버전을 받을 수 없습니다. 새로고침하세요.|This version is unavailable. Refresh to check.
+發行簽章核對失敗。|发行签名核对失败。|配布元の署名を確認できません。|배포 서명을 확인할 수 없습니다.|Could not verify the release signature.
+無法連線。送審或撤回後，請先查閱我的投稿。|无法连接。送审或撤回后，请先查看我的投稿。|接続できません。申請や取り下げの後は、まず投稿履歴を確認してください。|연결할 수 없습니다. 제출하거나 철회한 뒤에는 먼저 내 제출 내역을 확인하세요.|Connection lost. After submitting or withdrawing, check My submissions first.
+發行服務尚未開放，本機功能可繼續使用。|发行服务尚未开放，本地功能可继续使用。|配布サービスは未提供です。ローカル機能は使えます。|배포 서비스를 아직 사용할 수 없습니다. 기기 기능은 계속 이용할 수 있습니다.|Publishing is unavailable. Local tools still work.
+內容未通過檢查，請檢查程式和簡介。|内容未通过检查，请检查程序和简介。|審査に必要な条件を満たしていません。コードと説明を見直してください。|검사를 통과하지 못했습니다. 코드와 설명을 검토하세요.|Validation failed. Check the code and description.
+發行作品需要署名。|发行作品需要署名。|配布には作者名が必要です。|배포하려면 작성자 이름이 필요합니다.|Add an author credit before publishing.
+無法使用發行金鑰，請確認瀏覽器支援本機安全儲存。|无法使用发行密钥，请确认浏览器支持本地安全存储。|署名鍵を利用できません。安全なローカル保存に対応したブラウザが必要です。|서명 키를 사용할 수 없습니다. 브라우저가 안전한 로컬 저장을 지원하는지 확인하세요.|Signing key unavailable. Check support for secure browser storage.
+來源不同，無法覆蓋已安裝的版本。|来源不同，无法覆盖已安装的版本。|配布元が異なるため、インストール済みの版を置き換えられません。|출처가 달라 설치된 버전을 덮어쓸 수 없습니다.|This source cannot replace the installed version.
 未要求任何能力|未要求任何能力|リクエストなし|요청한 기능 없음|No capabilities requested
 程式發生錯誤|程序发生错误|アプリでエラーが発生しました|앱 오류가 발생했습니다|App error
 已攔下外部資源|已拦截外部资源|外部リソースをブロックしました|외부 리소스를 차단했습니다|External resource blocked
@@ -135,7 +189,21 @@ export function t(key) {
   return index>0 && dict.get(key)?.[index] || key;
 }
 export const capName=k=>t(k==='notes.propose'?'新增虛擬文字檔':'加入行事曆待辦');
+const market={
+  login:'請先登入餘溫帳號。',account:'請回到原本的身分與可寫入的視窗。',
+  signer:'請回到原先發行的裝置與身分。',version:'同一套件只能升級。請提高版本號碼。',
+  dup:'已收到同一份申請，請重新整理。',rate:'請求過多，請稍後再試。',
+  gone:'目前無法取得這個版本，請重新整理。',seal:'發行簽章核對失敗。',
+  offline:'無法連線。送審或撤回後，請先查閱我的投稿。',timeout:'無法連線。送審或撤回後，請先查閱我的投稿。',
+  nocloud:'發行服務尚未開放，本機功能可繼續使用。',not_ready:'發行服務尚未開放，本機功能可繼續使用。',
+  unsafe:'內容未通過檢查，請檢查程式和簡介。',text:'內容未通過檢查，請檢查程式和簡介。',
+  bad:'內容未通過檢查，請檢查程式和簡介。',field:'內容未通過檢查，請檢查程式和簡介。'
+};
 const errors={
+  release_credit:'發行作品需要署名。',key_storage:'無法使用發行金鑰，請確認瀏覽器支援本機安全儲存。',
+  bad_signature:'發行簽章核對失敗。',bad_release:'發行簽章核對失敗。',release_changed:'發行簽章核對失敗。',
+  publisher_changed:'請回到原本的身分與可寫入的視窗。',sign_in:'請先登入餘溫帳號。',
+  source_conflict:'來源不同，無法覆蓋已安裝的版本。',
   invalid_package:'套件結構不符。請匯入 SDK 1 的 warmth.app 檔。',invalid_json:'JSON 讀取失敗。',
   unsupported_api:'只支援 SDK 1。',invalid_id:'ID 請填 3 到 6 段小寫名稱，例如 example.team.app。',
   invalid_version:'請填三段數字版本，例如 1.0.1。',invalid_permission:'含有未開放或重複的能力。',
@@ -148,7 +216,7 @@ const errors={
   expired:'核對已逾時。',busy:'請先完成目前的核對。',name_conflict:'已有同名檔案，未覆寫。',
   out_of_space:'虛擬檔案空間不足。',bad_filename:'請換個檔名。'
 };
-export const error=e=>t(Object.hasOwn(errors,e?.message)?errors[e.message]:'操作未完成，請回到餘溫重新整理。');
+export const error=e=>t(Object.hasOwn(market,e?.code)?market[e.code]:Object.hasOwn(errors,e?.message)?errors[e.message]:'操作未完成，請回到餘溫重新整理。');
 const labels={access:'裝置權限',launch:'開啟應用',isolated:'未授權',review:'待核對',approved:'已核准',denied:'已拒絕',
   expired:'逾時',closed:'已關閉',revoked:'已撤銷',replaced:'已換到其他視窗',failed:'未完成',enabled:'已啟用',disabled:'已停用'};
 export const outcome=s=>s.split('+').map(k=>Object.hasOwn(labels,k)?t(labels[k]):capName(k)).join(' · ');
