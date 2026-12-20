@@ -13,6 +13,8 @@ files = glob.glob(os.path.join(ROOT, 'os', 'academy', '*.json'))
 files.sort(key=lambda f: ORDER.index(os.path.basename(f)[:-5]) if os.path.basename(f)[:-5] in ORDER else 99)
 for f in files:
     d = json.load(open(f, encoding='utf-8'))
+    if d['meta'].get('release') == 'review':
+        raise SystemExit('審校稿不可加入正式課程索引 ' + os.path.basename(f))
     c = d['meta'].get('counts', {})
     lang = d['meta']['lang']
     with open(f, 'rb') as bank:

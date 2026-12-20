@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>餘溫學院 · 離線校對稿</title>
+<style>
+:root{font:16px/1.62 system-ui,sans-serif;color:#273e3b;background:#f6f6ed;--ink:#174e46;--sub:#546863;--line:#d5dcd2}
+*{box-sizing:border-box}
+body{max-width:45rem;margin:auto;padding:1.2rem clamp(.75rem,4vw,2rem) 3rem;overflow-wrap:anywhere}
+header,footer{margin:.5rem .3rem 1.2rem}
+h1,h2{font-family:"Noto Serif TC","Songti TC",serif;color:var(--ink);line-height:1.45;letter-spacing:.02em}
+h1{font-size:1.65rem;margin:.42rem 0}h2{font-size:1.4rem;margin:.28rem 0 .7rem}
+small,label,summary,footer,.soft{font-size:.9rem;color:var(--sub)}header b{font-size:.8rem;color:#9e5126;letter-spacing:.17em}
+summary{cursor:pointer}p,ol{margin:.35rem 0 .7rem;white-space:pre-line}ol{padding-left:1.55rem}
+input,textarea,button,select{border-radius:.58rem;border:1px solid #bdcac0;color:inherit;background:white;min-width:0;min-height:2.75rem;font:inherit;padding:.42rem .65rem}
+input,textarea,select{width:100%}button{cursor:pointer}button:hover{border-color:var(--ink)}:focus-visible{outline:3px solid #127d9a;outline-offset:2px}
+button[aria-pressed=true],.primary{background:var(--ink);border-color:var(--ink);color:#fff}button:disabled{opacity:.58;cursor:default}
+main{padding:clamp(.85rem,4vw,1.5rem);background:#fffefb;border:1px solid var(--line);border-radius:1rem;margin:.7rem 0}
+#bar{width:100%;height:.55rem;accent-color:var(--ink)}
+.grid,.row,nav{display:flex;align-items:center;flex-wrap:wrap;gap:.48rem;margin:.56rem 0}
+.row>*,nav>*,.grid>*{min-width:0;flex:1 1 5rem}.grid>*{flex-basis:7.2rem}
+#meta,#save,#intro,#position{font-size:.88rem;color:var(--sub)}
+#position{margin-right:auto}
+#meta{letter-spacing:.02em}
+#answer{margin:.65rem 0;background:#eaf1eb;padding:.65rem .85rem;border-radius:.6rem}
+#answer summary{font-size:1rem;color:var(--ink);font-weight:600}
+#answer p{margin:.55rem 0 0}
+#card{border-bottom:1px solid var(--line);padding-bottom:.55rem}
+#status{margin:.85rem 0}
+#status button{padding:.35rem}
+#note{min-height:5.6rem;resize:vertical}
+#message{font-weight:600;color:#974423}
+#message:empty{display:none}
+#jump{width:5.5rem}
+input[type=checkbox]{min-height:1.2rem;width:1.2rem;height:1.2rem;margin:0 .35rem 0 0;vertical-align:middle;accent-color:var(--ink)}
+#storage{display:flex;align-items:center;min-height:2.75rem}
+label{display:block}label+label{margin-top:0}
+footer{margin-top:1.25rem;border-top:1px solid var(--line);padding-top:.8rem}
+[hidden]{display:none!important}
+@media (max-width:360px){#status button{flex-basis:42%}h1{font-size:1.4rem}}
+</style></head>
+<body>
+<header>
+<b>WARMTH　語伴學院　／　開發中</b>
+<h1 id="title">離線校對稿</h1>
+<div id="intro"></div>
+<details><summary>審閱方式與資料範圍</summary>
+<p id="notice"></p>
+<p>先核對原文、讀音、語氣或答案，再標記結果。請在備註寫明用字、理由或參考出處。校對只會留下個人紀錄，不會修改教材、送出資料或開放正式課程。</p>
+<p>校對稿與正式學習存檔分開。備註請勿寫入個資。匯出檔是純文字 JSON，請保管好。若手機的檔案預覽無法操作，請用支援網頁腳本的瀏覽器開啟。</p>
+</details>
+</header>
+<noscript>請使用能執行 JavaScript 的瀏覽器開啟這份檔案。</noscript>
+<div class="grid">
+<label>項目類別<select id="kind"><option value="">全部類別</option></select></label>
+<label>校對結果<select id="filter"><option value="">全部結果</option><option value="new">未看</option><option value="ok">已看</option><option value="edit">需修訂</option><option value="ask">待查證</option></select></label>
+</div>
+<label>搜尋字詞、拼音、題號或備註<input type="search" id="query" autocomplete="off" maxlength="100" placeholder="輸入關鍵字"></label>
+<progress id="bar" aria-label="整份稿件檢視進度"></progress>
+<div id="count" aria-live="polite"></div>
+<div id="save" role="status"></div>
+<p id="message" role="alert"></p>
+<div class="row">
+<span id="position"></span><input id="jump" type="number" inputmode="numeric" min="1" step="1" aria-label="篩選結果序號">
+<button id="go">前往</button>
+</div>
+<main>
+<div id="card">
+<div id="meta"></div>
+<h2 id="name" tabindex="-1"></h2>
+<div id="lines"></div>
+<ol type="A" id="options"></ol>
+<details id="answer"><summary>顯示答案與解析</summary><p id="why"></p></details>
+</div>
+<div id="rating">
+<div class="row" role="group" aria-label="本項校對結果" id="status">
+<button data-value="new">未看</button><button data-value="ok">已看</button><button data-value="edit">需修訂</button><button data-value="ask">待查證</button>
+</div>
+<label>校對備註<textarea id="note" maxlength="600" rows="3" placeholder="這裡可以寫修改建議或待查問題"></textarea></label>
+</div>
+</main>
+<nav aria-label="校對稿">
+<button id="prev">上一項</button><button id="next" class="primary">下一項</button><button id="todo">找未看</button>
+</nav>
+<footer>
+<label id="storage"><input type="checkbox" id="remember">在這個瀏覽器自動儲存校對紀錄</label>
+<div class="row"><button id="export">匯出紀錄</button><button id="import">匯入紀錄</button><input hidden id="file" type="file" accept=".json,application/json"></div>
+<details id="transfer"><summary>改用文字匯入或匯出</summary>
+<p>若離線時無法選檔或下載，請用下方欄位。顯示後自行複製到私人備忘錄，匯入時再貼回。這個欄位不會自動儲存。</p>
+<label>紀錄 JSON<textarea id="text" rows="3" maxlength="6291456" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea></label>
+<div class="row"><button id="show">顯示並選取</button><button id="paste">讀取文字</button><button id="empty">清空欄位</button></div>
+</details>
+<p id="result" role="status"></p>
+<p>匯入只接受同一份稿件。內容不同時保留目前裝置的註記。關閉自動儲存會移除這份稿件在瀏覽器的副本，這個分頁裡的文字會留到關閉為止。</p>
+<p id="credit"></p>
+</footer>
+<!--review-data-->
+<!--review-logic-->
+</body>
+</html>
