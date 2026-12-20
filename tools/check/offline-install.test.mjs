@@ -52,7 +52,8 @@ const islandView=[isles3d,'os/isles/landscape.mjs','vendor/three/three.min.js'];
 const islandScore=[islesMusic,'os/air/music.mjs'];
 const stageCues=['cues.mjs','showcase.mjs','cues.css','ambience.mjs','strings.mjs','figures.mjs','backdrop.mjs'].map(k=>'os/stage/'+k);
 const quill='os/Quill.html';
-const quillFiles=[quill,...['app.mjs','views.mjs','document.mjs','session.mjs','strings.mjs','styles.css','tape.mjs','take-desk.mjs','take-player.mjs','take-source.mjs','take-mic.mjs'].map(n=>'os/quill/'+n),
+const quillFiles=[quill,...['app.mjs','views.mjs','document.mjs','session.mjs','strings.mjs','styles.css','tape.mjs','take-desk.mjs','take-player.mjs','take-source.mjs','take-mic.mjs',
+  'reel-desk.mjs','reel-views.mjs','reel-model.mjs','reel-media.mjs','reel-store.mjs','reel-play.mjs','reel-movie.mjs','reel-mix.mjs','reel-paint.mjs'].map(n=>'os/quill/'+n),
   'os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/live.mjs','os/shared/link-room.mjs',...stageCues];
 const festival='os/Festival.html';
 const festivalFiles=[festival,...['app.mjs','views.mjs','scene.mjs','copy.mjs','session.mjs','strings.mjs','styles.css',

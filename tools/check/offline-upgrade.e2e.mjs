@@ -713,8 +713,7 @@ try {
     await page.goto(base+'/check.html');
     pass(dependency+' 更新中斷時，離線舊版仍可讀工坊檔案');
   }
-  if(quill){
-    drop='os/stage/showcase.mjs';
+  if(quill)for(drop of ['os/stage/showcase.mjs','os/quill/reel-play.mjs','os/quill/reel-movie.mjs']){
     const state=await update();
     assert.equal(state,'redundant','創作室缺少檔案檢查要保留上一版');
     assert.deepEqual(await shell(old),report.original);
@@ -724,7 +723,7 @@ try {
     try {await boot(old);await quill.rollback(page);}
     finally {offline=false;await context.setOffline(false);}
     await page.goto(base+'/check.html');
-    pass('創作室更新中斷時，仍可離線核對上一版劇本');
+    pass(drop+' 更新中斷時，仍可離線核對上一版劇本');
   }
   if(festival)for(drop of ['os/stage/cues.css','os/festival/rill-control.mjs','os/festival/shoal.mjs','os/festival/rill-score.mjs']){
     const state=await update();

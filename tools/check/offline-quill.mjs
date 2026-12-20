@@ -7,7 +7,8 @@ import {visuals,rehearse} from './offline-cues.mjs';
 import {script} from '../festival-test/story.mjs';
 
 const id=randomUUID();
-const files=['os/Quill.html',...['app.mjs','views.mjs','document.mjs','session.mjs','strings.mjs','styles.css','tape.mjs','take-desk.mjs','take-player.mjs','take-source.mjs','take-mic.mjs'].map(n=>'os/quill/'+n)];
+const files=['os/Quill.html',...['app.mjs','views.mjs','document.mjs','session.mjs','strings.mjs','styles.css','tape.mjs','take-desk.mjs','take-player.mjs','take-source.mjs','take-mic.mjs',
+  'reel-desk.mjs','reel-views.mjs','reel-model.mjs','reel-media.mjs','reel-store.mjs','reel-play.mjs','reel-movie.mjs','reel-mix.mjs','reel-paint.mjs'].map(n=>'os/quill/'+n)];
 const shared=['os/stage/cues.mjs','os/stage/showcase.mjs','os/stage/cues.css','os/stage/ambience.mjs','os/stage/strings.mjs','os/stage/figures.mjs','os/stage/backdrop.mjs',
   'yw-stage.js','os/link-api.js','os/shared/live.mjs','os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/link-room.mjs'];
 async function visit(page){
@@ -29,7 +30,7 @@ export async function prepare(page,old){
   await page.waitForFunction(async old=>!!await caches.match('/os/Quill.html',{cacheName:'yw-pages-'+old})||
     !!await caches.match('/os/Quill.html',{cacheName:'yw-shell-'+old}),old);
 }
-export async function rollback(page,updated=false){
+export async function rollback(page,updated=false,again=false){
   const calls=[];
   const sent=r=>{if(r.url().includes('warmth_link_'))calls.push(r.method());};
   page.on('request',sent);
@@ -43,6 +44,27 @@ export async function rollback(page,updated=false){
     assert.equal(await f.locator('[data-act=propose],[data-act=friend],form[data-form=offer]').count(),0);
     if(updated)await rehearse(f);
     await f.locator('dialog[open] [data-act=close]').first().click();
+    if(updated){
+      await f.locator('#top [data-act=back]').click();
+      await f.locator('[data-act=reel]').click();
+      const btn=k=>f.locator('[data-reel="'+k+'"]');
+      await f.locator('form[data-cut=create]').waitFor();
+      if(!again){
+        await f.locator('input[name=title]').fill('離線剪接');
+        await f.locator('[data-cut=create] [type=submit]').click();
+        await btn('title').click();
+        await f.locator('input[name=caption]').fill('PRIVATE_CUT');
+        await f.locator('[data-cut=title] [type=submit]').click();
+      }else await btn('open').click();
+      await f.locator('[data-cut=clip] [name=caption]').waitFor();
+      assert.equal(await f.locator('[name=caption]').inputValue(),'PRIVATE_CUT');
+      await btn('tab').and(f.locator('[data-value=output]')).click();
+      await btn('export').and(f.locator('[data-value=movie]')).click();
+      await f.locator('.reel-result [download$=".mov"]').waitFor();
+      await btn('back').click();
+      await btn('open').waitFor();
+      await btn('back').click();
+    }
     assert.deepEqual(calls,[]);
   }finally{page.off('request',sent);}
 }
@@ -64,6 +86,6 @@ export async function verify(page,build,boot){
   }
   await rollback(page,true);
   await boot();
-  await rollback(page,true);
+  await rollback(page,true,true);
   return {checked:Object.keys(hashes).length};
 }
