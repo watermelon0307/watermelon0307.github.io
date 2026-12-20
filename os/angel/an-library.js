@@ -23,7 +23,9 @@
     root.innerHTML='<div class="fm-heading"><h3>我的收聽</h3><button type="button" data-fm-op="privacy" aria-expanded="false">紀錄設定</button></div>'+
       '<div data-privacy hidden></div><div data-categories class="fm-categories" role="group" aria-label="收聽分類"></div>'+
       '<form data-find role="search" hidden><label>搜尋全部節目<input autocomplete="off" maxlength="100" type="search" placeholder="節目名、主持稿、歌名或歌手" required></label>'+
-      '<button type="submit">搜尋</button></form><div data-listmsg role="status">讀取收聽紀錄…</div><div data-hits></div>';
+      '<button type="submit">搜尋</button></form><div data-listmsg role="status">讀取收聽紀錄…</div>'+
+      '<div data-lineup-area hidden><button type="button" data-a="fm-lineup">預覽原創連播</button>'+
+      '<div data-lineup-panel hidden></div></div><div data-hits></div>';
     function message(text){el('[data-listmsg]').textContent=text;}
     function safe(){return active()&&box.contains(root);}
     function items(){return tab==='search'?hits:data?.[tab]||[];}
@@ -40,7 +42,7 @@
         const next=data.later[data.later.findIndex(x=>same(x,sh))+1];
         put(player,(c.i>0?act('listen','上一段',ref(sh,c.i-1)):'')+
           act(marked?'unmark':'mark',marked?'移除書籤':'加入書籤',idx,' aria-pressed="'+marked+'"')+
-          later(ref(sh))+(c.phase==='end'&&next?act('listen','接著聽 · '+next.title,next):''));
+          later(ref(sh))+(c.phase==='end'&&next&&!c.lineup?.running()?act('listen','接著聽 · '+next.title,next):''));
       }
       box.querySelectorAll('[data-fm-list-tools]').forEach(node=>{
         const r={id:node.dataset.sid,at:Number(node.dataset.at),i:0};
@@ -59,7 +61,7 @@
       }
       controls+=later(r);
       return '<article class="fm-bookmark"'+key(r)+'><small>'+
-        (tab==='later'?(index+1)+' · ':'')+(r.kind==='story'?'深夜故事':'電台節目')+' · '+esc(r.genLabel)+' · '+
+        (tab==='later'?(index+1)+' · ':'')+(r.kind==='story'?'深夜故事':r.kind==='special'?'原創配樂特輯':'電台節目')+' · '+esc(r.genLabel)+' · '+
         (done?'已播完':'第 '+(r.i+1)+' / '+r.parts+' 段')+'</small>'+
         '<strong>'+esc(r.title)+'</strong><p>'+esc(r.preview)+'</p>'+
         (r.song?'<small>♫ '+esc(r.song)+'</small>':'')+'<div class="fm-actions">'+controls+'</div></article>';
@@ -69,12 +71,13 @@
       put(el('[data-categories]'),Object.entries(tabNames).map(([k,label])=>
         act('tab',label+(k==='search'?'':' '+data[k].length),null,' data-tab="'+k+'" aria-pressed="'+(tab===k)+'"')).join(''));
       const privacy=el('[data-privacy]');
-      put(privacy,'<p>只記在這個身分的電台。完整資料庫備份可能包含紀錄。續聽從該段開頭播放，下一集需自己選。開關不影響手動書籤。</p>'+
+      put(privacy,'<p>只記在這個身分的電台。完整資料庫備份可能包含紀錄。續聽從該段開頭播放。只有按下「開始連播」才會自動換集。開關不影響手動書籤。</p>'+
         (confirm?'<p>清除這個電台全部播放進度和收聽時間？包含最近刪除的節目，會保留書籤和稍後播放。</p>'+
           act('cancel','取消')+act('clear','確定清除'):
           act('remember',data.remember?'暫停記錄進度':'恢復記錄進度')+act('confirm','清除收聽歷史')));
       el('[data-find]').hidden=tab!=='search';
       const rows=items();
+      el('[data-lineup-area]').hidden=tab!=='later'||!rows.length;
       const hint=tab==='search'?(looking?'搜尋中…':!query?'輸入關鍵字，包含更早的節目。':
         '「'+query+'」找到 '+rows.length+' 集，每集列出第一個符合的段落。'):
         tab==='history'&&!data.remember?'進度記錄已暫停。':tab&&!rows.length?empty[tab]:'';
