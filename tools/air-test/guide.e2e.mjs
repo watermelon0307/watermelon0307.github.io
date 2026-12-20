@@ -61,6 +61,11 @@ try{
   assert.match(await original.innerText(),/選原創曲一起聽[\s\S]+預設只聽音樂[\s\S]+核對一起聽[\s\S]+確認並播放[\s\S]+6 次[\s\S]+10 秒/);
   assert(await original.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await original.locator('summary').tap();
+  const library=q('details').filter({hasText:'把收藏和私人歌單帶進合聽'});
+  await library.locator('summary').tap();
+  assert.match(await library.innerText(),/從收藏選歌[\s\S]+從私人歌單或節目選歌[\s\S]+確認接在後面[\s\S]+調整順序[\s\S]+另存私人歌單[\s\S]+備份/);
+  assert(await library.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
+  await library.locator('summary').tap();
   const special=q('details').filter({hasText:'讓角色主持一集原創配樂特輯'});
   await special.locator('summary').tap();
   assert.match(await special.innerText(),/核對特輯內容[\s\S]+確認生成 1 集[\s\S]+不會自動發到群組/);
