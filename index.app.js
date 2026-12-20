@@ -49684,6 +49684,12 @@ function ywAnRoomApp(e) {
   t.get("/api/an/band/cfg", wrap((c, R, D) => c.json(R.bandCfg(D))));
   t.post("/api/an/band/cfg", wrap(async (c, R, D) => { const b = await body(c); return out(c, D.db.tx(() => R.setBandCfg(D, { dayCap: b.dayCap }))); }));
   t.get("/api/an/rooms/:id/band", wrap((c, R, D) => out(c, R.bandStatus(band(D), c.req.param("id")))));
+  t.get("/api/an/rooms/:id/band/partners",wrap((c,R,D)=>
+    out(c,R.bandPartners(reviewedBand(D),c.req.param("id")))));
+  t.post("/api/an/rooms/:id/band/partners",wrap(async (c,R,D)=>{
+    const id=c.req.param("id"),p=await body(c);
+    return out(c,D.db.tx(()=>R.bandPartners(reviewedBand(D),id,p??null)));
+  }));
   t.post("/api/an/rooms/:id/band/original",wrap(async (c,R,D)=>{
     const id=c.req.param("id"),p=await body(c);
     const result=D.db.tx(()=>R.bandOriginal(reviewedBand(live(D)),id,p));

@@ -2499,8 +2499,11 @@
     var r = fmRoom(D, id);
     if (!r || r.error) return r;
     var db = D.db, lib = L(), now = D.now(), acc = lib.accounts(db, true), blocks = lib.blocks(db), b = bandOf(cfgOf(r));
+    var bandMuted = cfgOf(r).muted;
     var mine = db.all("SELECT * FROM an_accounts WHERE mine = 1 AND active = 1 AND ai = 1 AND kind <> 'news' ORDER BY created_at, id").map(function (a) {
-      var v = lib.view(a), ck = castCheck(D, a, blocks, now, true); v.ok = ck.ok; v.talk = ck.talk; v.why = ck.why; v.host = a.id === r.host; return v;
+      var v = lib.view(a), ck = castCheck(D, a, blocks, now, true); v.ok = ck.ok; v.talk = ck.talk; v.why = ck.why; v.host = a.id === r.host;
+      if (bandMuted[a.id]) v.bandMuted = true;
+      return v;
     });
     var g = b.on ? b.original&&!b.original.limit ? {why:''} : bandGate(D, r, b, {}, now) : { why: r.state !== 'open' ? 'closed' : '' };
     if (g.why === 'gap' || g.why === 'song-done') g = { why: '' };   // 只是在等下一句：不是要你處理的事
@@ -2515,6 +2518,105 @@
       max: { cast: BAND.max, min: BAND.min, songCap: BAND.songCap, perChar: BAND.perChar, gap: BAND.gap, heard: BAND.heard }
     }, now);
   }
+  // A saved cast is a private selection shortcut, never a live session or
+  // a permission to generate, listen, speak, or add a memory.
+  const partnersKey='an:fm.partners',partnersMax=12;
+  // A revision can be reused after a restore. Never address a saved group
+  // by ordinal or revision alone when applying or removing it.
+  const partnerKey=k=>typeof k==='string'&&/^bp_[a-zA-Z0-9_-]{8,85}$/.test(k);
+  const partnerTime=n=>Number.isSafeInteger(n)&&n>=0;
+  const partnerId=s=>typeof s==='string'&&s.trim().length>0&&s.length<=160&&!/[\u0000-\u001f\u007f]/.test(s);
+  const partnerIds=ids=>Array.isArray(ids)&&ids.length>=BAND.min&&ids.length<=BAND.max&&
+    ids.every(partnerId)&&new Set(ids).size===ids.length;
+  function validPartners(value){
+    if(!studioFields(value,['v','rev','rows'])||value.v!==1||!partnerTime(value.rev)||
+       !Array.isArray(value.rows)||value.rows.length>partnersMax||value.rev<value.rows.length)return false;
+    const seen=new Set();
+    for(const row of value.rows){
+      if(!studioFields(row,['key','members'])||!partnerKey(row.key)||seen.has(row.key)||
+         !Array.isArray(row.members)||row.members.length>BAND.max||
+         !row.members.every(m=>Array.isArray(m)&&m.length===2&&partnerTime(m[1]))||
+         !partnerIds(row.members.map(m=>m[0])))return false;
+      seen.add(row.key);
+    }
+    return true;
+  }
+  function bandPartners(D,id,p){
+    const changed=()=>err('常用搭檔已更新。請重新整理後再選。',409);
+    const stale=()=>err('帳號或角色已變更。請重新開啟 ANGEL.NET。',409);
+    const blocked=()=>err('這組目前無法使用。請檢查角色是否可參加這個電台。',409);
+    const unreadable=()=>err('無法辨識常用搭檔，原資料已保留。',409);
+    if(typeof D.current!=='function'||!L().current(D)||typeof D.bandIdentity!=='function')return stale();
+    const r=fmRoom(D,id);
+    if(!r||r.error)return r;
+    if(r.state!=='open')return err('電台已停播。',409);
+    const db=D.db;
+    if(db.getSetting('an:castDirty',false))return stale();
+    let before;
+    try{before=db.getSetting(partnersKey,{v:1,rev:0,rows:[]});}catch{return unreadable();}
+    if(!validPartners(before))return unreadable();
+
+    const op=p===undefined?'list':p?.op;
+    if(p!==undefined){
+      if(!['save','use','remove'].includes(op)||p.v!==1||!partnerTime(p.rev))return err('請核對常用搭檔操作。');
+      if(op==='save'){
+        if(!studioFields(p,['v','rev','op','cast'])||!partnerIds(p.cast))return err('請選擇 2 到 4 位不同的角色。');
+      }else if(!studioFields(p,op==='remove'?['v','rev','op','key','confirm']:['v','rev','op','key'])||
+          !partnerKey(p.key)||op==='remove'&&p.confirm!==true)return err('請核對搭檔編號和操作。');
+      if(p.rev!==before.rev)return changed();
+    }
+
+    const now=D.now(),acc=L().accounts(db,true),blocks=L().blocks(db),muted=cfgOf(r).muted;
+    const lookup=new Map();
+    function resolve(who){
+      if(!lookup.has(who)){
+        const a=acc.get(who);
+        const birth=castCheck(D,a,blocks,now,false).ok&&!muted[who]?D.bandIdentity(who):null;
+        lookup.set(who,partnerTime(birth)?{birth,name:a.name}:null);
+      }
+      return lookup.get(who);
+    }
+    function describe(row){
+      const names=[];
+      for(const [who,birth] of row.members){
+        const profile=resolve(who);
+        // No names, IDs, avatar data or partial selection from a stale group.
+        if(!profile||profile.birth!==birth)return {key:row.key,ok:false};
+        names.push(profile.name);
+      }
+      return {key:row.key,ok:true,names};
+    }
+    let rows=before.rows,extra={};
+    if(op==='save'){
+      const members=[];
+      for(const who of p.cast){
+        const profile=resolve(who);
+        if(!profile)return blocked();
+        members.push([who,profile.birth]);
+      }
+      if(rows.some(row=>JSON.stringify(row.members)===JSON.stringify(members)))extra.duplicate=true;
+      else{
+        if(rows.length>=partnersMax)return err('已存滿 12 組。請先移除不再使用的搭檔。',409);
+        const key=D.id('bp_');
+        if(!partnerKey(key)||rows.some(e=>e.key===key))return changed();
+        rows=rows.concat({key,members});
+      }
+    }else if(op==='use'||op==='remove'){
+      const row=rows.find(e=>e.key===p.key);
+      if(!row)return changed();
+      if(op==='remove')rows=rows.filter(e=>e!==row);
+      else{
+        if(!describe(row).ok)return blocked();
+        extra.cast=row.members.map(m=>m[0]);
+      }
+    }
+    if(!L().current(D))return stale();
+    const rev=before.rev+Number(rows!==before.rows);
+    if(!partnerTime(rev))return changed();
+    if(rows!==before.rows)db.setSetting(partnersKey,{v:1,rev,rows});
+    return {v:1,rev,limit:partnersMax,rows:rows.map(describe),...extra};
+  }
+
   // ANGEL FM 原創合聽。只把曲序、次數、已聽的秒數和紀錄選項放進
   // cfg.band。模型核對結果只在本機這次開啟的帳號中有效，不隨存檔轉移。
   const ensembles=new WeakMap();
@@ -2888,7 +2990,7 @@
   }
 
   // 音樂房（F3）：和 2～4 位你的角色一起聽電台歌單裡的網易雲歌曲（bandStart／bandStep／bandEnd），聽完各寫一筆一起聽的紀錄
-  Object.assign(API, { BAND: BAND, BAND_TAG: BAND_TAG, bandOriginal, bandStatus: bandStatus, bandStart: bandStart, bandStep: bandStep, bandEnd: bandEnd, bandCfg: bandCfgView, setBandCfg: setBandCfg });
+  Object.assign(API, { BAND: BAND, BAND_TAG: BAND_TAG, bandOriginal, bandPartners, bandStatus: bandStatus, bandStart: bandStart, bandStep: bandStep, bandEnd: bandEnd, bandCfg: bandCfgView, setBandCfg: setBandCfg });
 
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (G) G.YWAngelRoom = API;
