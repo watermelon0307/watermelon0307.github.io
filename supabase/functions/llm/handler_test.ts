@@ -1671,3 +1671,50 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
   }
   console.log("聯機群代說通過，保留輪序、辨別角色與邀請人、完成即核對送出，冒名不送並退回額度");
 }
+
+{
+  // The service role may persist a public release only after identity,
+  // digest, rights, capabilities, content screening and opt-in agree.
+  const {kit,release}=await import("../_shared/app-release.mjs");
+  const uid="11111111-2222-3333-4444-555555555555";
+  const key=await release.newKey(),issuer=await release.issuer(uid);
+  const program={schema:"warmth.app",schemaVersion:1,name:"雪花簿",author:"北風",
+    sdk:{id:"app.example.snow",version:"1.0.0",api:1,permissions:["notes.propose"]},html:"<p>第一場雪</p>"};
+  const signed=await release.sign(program,issuer,"original",key);
+  const post={...signed,operation:kit.random(),confirm:true};
+  const {pin}=signed.seal,id="193";
+  let sent:any={id,...signed};
+  const {call,calls,raw}=setup({rpc:{
+    warmth_sdk_catalog:a=>({issuer,items:[],next:null}),
+    warmth_sdk_submit:a=>({pin,status:"pending",duplicate:false,id}),
+    warmth_sdk_fetch:a=>sent,
+    warmth_sdk_withdraw:a=>({id,withdrawn:true})
+  }});
+  const send=(operation:string,body:any)=>call("POST","/market/sdk/"+operation,body);
+  const query={mine:false,query:"",before:null};
+  assert.equal((await raw("POST","/market/sdk/catalog",{},JSON.stringify(query))).status,401);
+  for(const patch of [{p_user:uid},{mine:0},{query:"x".repeat(65)},{before:1},{before:"-1"}])
+    assert.equal((await send("catalog",{...query,...patch})).status,400);
+  assert.equal((await send("catalog",query)).status,200);
+  assert.deepEqual(calls.shift(),{fn:"warmth_sdk_catalog",args:{p_user:uid,p_mine:false,p_query:"",p_before:null}});
+  for(const change of [{confirm:false},{p_user:uid},{operation:""},{seal:{...signed.seal,rights:"licensed"}},
+    {pkg:{...program,author:"其他人"}},{pkg:{...program,sdk:{...program.sdk,permissions:[]}}},
+    await release.sign(program,await release.issuer("different"),"licensed",key)])
+    assert.equal((await send("submit",{...post,...change})).status,400);
+  const external=await release.sign({...program,html:'<script src="https://example.test/app.js"></script>'},issuer,"original",key);
+  assert.equal((await send("submit",{...post,...external})).status,400);
+  assert.equal(calls.length,0);
+  assert.equal((await send("submit",post)).status,200);
+  assert.deepEqual(calls.shift(),{fn:"warmth_sdk_submit",args:{p_user:uid,p_source:kit.serialize(program),
+    p_operation:post.operation,p_confirm:true,p_seal:signed.seal}});
+  assert.equal((await send("fetch",{id,pin})).status,200);
+  assert.deepEqual(calls.shift(),{fn:"warmth_sdk_fetch",args:{p_user:uid,p_id:id,p_pin:pin}});
+  sent={...sent,pkg:{...sent.pkg,html:"changed"}};
+  assert.equal((await send("fetch",{id,pin})).status,400);
+  calls.length=0;
+  assert.equal((await send("withdraw",{id,pin})).status,400);
+  assert.equal((await send("withdraw",{id,pin,confirm:false})).status,400);
+  assert.equal((await send("withdraw",{id,pin,confirm:true})).status,200);
+  assert.deepEqual(calls,[{fn:"warmth_sdk_withdraw",args:{p_user:uid,p_id:id,p_pin:pin,p_confirm:true}}]);
+  console.log("✓ authenticated SDK releases, integrity, content, consent and protected delivery");
+}

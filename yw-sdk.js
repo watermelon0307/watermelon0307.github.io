@@ -69,8 +69,20 @@
     check(typeof aid==='string'&&local.test(aid),'invalid_app');
     return 'warmth.local.sdk.v1.'+aid;
   }
+  // Device consent is bound to the publisher as well as the package
+  // digest. A synced or restored program cannot inherit a different origin.
+  function source(m) {
+    if(!own(m,'seal'))return '';
+    const s=m.seal;
+    check(record(s,['format','issuer','rights','pin','key','signature'])&&s.format==='warmth.release/1'&&
+      s.pin===m.pin&&typeof s.issuer==='string'&&hex.test(s.issuer)&&['original','licensed'].includes(s.rights)&&
+      typeof s.key==='string'&&/^04[a-f0-9]{128}$/.test(s.key)&&
+      typeof s.signature==='string'&&/^[a-f0-9]{128}$/.test(s.signature),'changed',409);
+    return [s.issuer,s.key,s.rights].join('.');
+  }
   function stored(m,b) {
     check(m?.sdk && b?.sdk && JSON.stringify(manifest(m.sdk))===JSON.stringify(manifest(b.sdk)) &&
+      source(m)===source(b) && m.seal?.signature===b.seal?.signature &&
       m.pin===b.pin && typeof m.pin==='string' && hex.test(m.pin),'changed',409);
     return normalize({schema:'warmth.app',schemaVersion:1,name:m.name,author:m.author,description:m.desc,
       icon:{emoji:m.emoji,color:m.color},sdk:b.sdk,html:b.html});
@@ -90,7 +102,7 @@
     return {title:data.title,due:data.due};
   }
   const value=Object.freeze({permissions,manifest,normalize,parse,serialize,random,digest,compare,
-    pinKey,stored,request,check,record});
+    pinKey,source,stored,request,check,record});
   if(typeof module==='object' && module.exports)module.exports=value;
   else Object.defineProperty(root,'YWDevKit',{value});
 })(globalThis);

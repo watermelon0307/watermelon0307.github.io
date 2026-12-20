@@ -131,12 +131,14 @@
 //   GET  /llm/market/item?id=          一件作品（完整內容 content）；POST /llm/market/download { id, d: 裝置代號 } 算一次下載（不用登入）
 //   POST /llm/market/upload            { kind, title, desc, tags, version, content, preview, author_name } 上傳送審（要登入；content 只收白名單欄位，見 marketCheck）
 //   POST /llm/market/submit            新版送審，另帶 operationId、rights 與選填的 previousId
+//   POST /llm/market/sdk/{catalog,submit,fetch,withdraw}   登入後核對發行、版本與授權
 //   POST /llm/market/like { id, on }；POST /llm/market/report { id, kind, reason }；POST /llm/market/delete { id } 刪自己的
 //   GET  /llm/admin/market?status=pending|reported|approved|rejected|hidden&limit=｜admin/market/counts｜admin/market/item?id=
 //   POST /llm/admin/market/review      { id, action: approve|reject|hide|delete, reason }
 
 import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME, COIN_PER_REPLY, firstDayDaily, CHECKIN_COINS, dailyCoinsOf } from "./quota.ts";
 import { originOk, siteList } from "../_shared/origins.ts";
+import { kit as SDK, release as publisher } from "../_shared/app-release.mjs";
 
 // Keep this source together with the Edge handler for single-file deploys.
 // The browser copy is checked by node tools/link-test/shared.mjs.
@@ -309,7 +311,7 @@ function ywLinkText(raw: unknown, self: string, people: Set<string>, owner: bool
 }
 // END shared room dialogue
 
-const VERSION = 15;   // 15：本機和代答共用群聊回話與發言檢查。14：代答核對群內關係、發言對象和引用，縮短多角色輪候。13：聯機代答保留點名對象、過濾多人台詞，寫完直接核對發送。12：聯機群裡主人不在時，帶來的角色由官方模型代說（POST /link/away，要 20270113_warmth_link_away.sql）。11：三種智能核心（拾光／雙星／失序，warmth-afterglow／binary／chaos）。10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
+const VERSION = 16;   // 16：SDK 1 發行簽章、送審與下載。15：本機和代答共用群聊回話與發言檢查。14：代答核對群內關係、發言對象和引用，縮短多角色輪候。13：聯機代答保留點名對象、過濾多人台詞，寫完直接核對發送。12：聯機群裡主人不在時，帶來的角色由官方模型代說（POST /link/away，要 20270113_warmth_link_away.sql）。11：三種智能核心（拾光／雙星／失序，warmth-afterglow／binary／chaos）。10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
 
 // ---------- 等級與額度 ----------
 // 每天的額度（次），台北時間 0 點重置；基礎聊天另外有每月上限（每天 × 30，見 quota.ts）。
@@ -2615,7 +2617,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     try { return json(req, 200, await run()); } catch (e) {
       const m = String((e as Error).message || ""), hit = /MARKET_([A-Z]+):\s*([^"\\]+)/.exec(m);
       if (hit) {
-        const k = hit[1], st = k === "AUTH" ? 401 : k === "RATE" ? 429 : k === "GONE" || k === "NONE" ? 404 : k === "DUP" ? 409 : 400;
+        const k = hit[1], st = k === "AUTH" ? 401 : k === "RATE" ? 429 : k === "GONE" || k === "NONE" ? 404 : ["DUP","SIGNER","VERSION"].includes(k) ? 409 : 400;
         return json(req, st, { error: hit[2].trim(), code: "MARKET_" + k });
       }
       if (/warmth_market_items_\w+_ck/.test(m)) return json(req, 400, { error: "內容格式不對或太大", code: "MARKET_SHAPE" });
@@ -2648,11 +2650,63 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     const key = me ? await hexKey("u:" + me.uid) : dev ? await hexKey("d:" + dev) : "";
     return await marketDb(req, () => rpc("warmth_market_download", { p_id: id, p_key: key }));
   }
+  // SDK content is only visible to a confirmed operator or via this
+  // authenticated route. Do not accept a caller-provided user or forward
+  // rejected packages into the legacy single-file app installer.
+  async function sdkMarket(req: Request, path: string, uid: string, body: any) {
+    const invalid = () => json(req, 400, { code: "MARKET_FIELD", error: "請核對發行資料" });
+    const id = (v: unknown) => typeof v === "string" && /^[1-9]\d{0,17}$/.test(v);
+    if (path === "/market/sdk/catalog") {
+      if (!SDK.record(body, ["mine","query","before"]) || typeof body.mine !== "boolean" ||
+          typeof body.query !== "string" || body.query.length > 64 || (body.before !== null && !id(body.before))) return invalid();
+      return await marketDb(req, () => rpc("warmth_sdk_catalog", {
+        p_user:uid,p_mine:body.mine,p_query:body.query,p_before:body.before,
+      }));
+    }
+    if (path === "/market/sdk/submit") {
+      if (!SDK.record(body, ["pkg","seal","operation","confirm"]) || body.confirm !== true ||
+          typeof body.operation !== "string" || !/^[a-f0-9]{32}$/.test(body.operation)) return invalid();
+      let checked;
+      try {
+        checked = await publisher.verify(body.pkg, body.seal, await publisher.issuer(uid));
+      } catch {
+        return json(req, 400, { code:"MARKET_SEAL",error:"無法核對簽章、發行人或授權" });
+      }
+      const {pkg,seal} = checked;
+      const {sdk,...app} = pkg;
+      const c = marketCheck("app",app);
+      if (c.ok !== true) return json(req, 400, { code:c.code,error:c.error });
+      const bad = forumCheck([sdk.id,app.name,app.author,app.description,c.words].join(" "));
+      if (bad) return json(req,400,{code:"MARKET_TEXT",error:FORUM_MSG[bad].replace("論壇","應用市場")});
+      const source = SDK.serialize(pkg);
+      if (new TextEncoder().encode(source).length > 400000) return invalid();
+      return await marketDb(req, () => rpc("warmth_sdk_submit", {
+        p_user:uid,p_operation:body.operation,p_source:source,p_seal:seal,p_confirm:true,
+      }));
+    }
+    if (path === "/market/sdk/fetch" || path === "/market/sdk/withdraw") {
+      const withdraw = path.endsWith("/withdraw");
+      if (!SDK.record(body,withdraw?["id","pin","confirm"]:["id","pin"]) ||
+          !id(body.id) || typeof body.pin !== "string" || !/^[0-9a-f]{64}$/.test(body.pin) ||
+          (withdraw && body.confirm !== true)) return invalid();
+      const args = {p_user:uid,p_id:body.id,p_pin:body.pin};
+      if (withdraw) return await marketDb(req, () => rpc("warmth_sdk_withdraw",{...args,p_confirm:true}));
+      return await marketDb(req,async()=>{
+        const edition = await rpc("warmth_sdk_fetch",args);
+        if (!edition || edition.id !== body.id || edition.seal?.pin !== body.pin)
+          throw new Error("MARKET_GONE: 無法核對這個版本");
+        try { return {id:body.id,...await publisher.verify(edition.pkg,edition.seal)}; }
+        catch { throw new Error("MARKET_SEAL: 無法核對發行簽章"); }
+      });
+    }
+    return json(req,404,{error:"沒有這個路徑"});
+  }
   async function marketWrite(req: Request, path: string, who: { uid: string }) {
     if (req.method !== "POST") return json(req, 405, { error: "不支援" });
     if (forumBurst("m:" + who.uid)) return json(req, 429, { error: "太頻繁了，等一下再試", code: "MARKET_RATE" });
     if (Number(req.headers.get("content-length") || 0) > 900_000) return json(req, 413, { error: "上傳的內容太大了（最多約 600KB）", code: "MARKET_SIZE" });
     const b = await req.json().catch(() => ({})) || {};
+    if (path.startsWith("/market/sdk/")) return await sdkMarket(req, path, who.uid, b);
     if (path === "/market/upload" || path === "/market/submit") {
       const kind = String(b.kind || "");
       if (!MARKET_KINDS.includes(kind)) return json(req, 400, { error: "選一個種類", code: "MARKET_KIND" });
