@@ -48693,13 +48693,13 @@ function ywCoreApp(e) {
     cursor:Number(c.req.query('cursor')||0)})));
   api.get('/api/core/studio/sources/:id',run((c,h)=>{
     const {id,title,kind,rev,body}=ywVirtualFiles(A,h).read(c.req.param('id'));
-    if(kind==='stage')return {...ywDirector(A,h).festival(id),kind};
+    if(kind==='stage')return {...ywDirector(A,h).festival(id,c.req.query('cues')==='1'),kind};
     if(kind!=='text')throw Object.assign(new Error('missing_file'),{status:404});
     return {id,title,kind,rev,body};
   }));
   api.get('/api/core/stage',run((c,h)=>ywVirtualFiles(A,h).listing({stage:true,q:c.req.query('q')||'',
     cursor:Number(c.req.query('cursor')||0)})));
-  api.get('/api/core/stage/:id/festival',run((c,h)=>ywDirector(A,h).festival(c.req.param('id'))));
+  api.get('/api/core/stage/:id/festival',run((c,h)=>ywDirector(A,h).festival(c.req.param('id'),c.req.query('cues')==='1')));
   api.get('/api/core/stage/:id',run((c,h)=>ywDirector(A,h).read(c.req.param('id'))));
   api.post('/api/core/stage',run((c,h,b)=>ywDirector(A,h).save(b)));
   api.post('/api/core/stage/:id/step',run((c,h,b)=>ywDirector(A,h).step(c.req.param('id'),b)));

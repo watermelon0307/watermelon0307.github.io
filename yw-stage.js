@@ -112,6 +112,40 @@
     };
     return script(result,true);
   }
+  // Optional collaborative directions. Scene and role IDs are generated
+  // by projection(). Each shareable field has a finite vocabulary. No
+  // private ID, image locator, raw markup or unperformed branch is needed
+  // to draw and score a frame.
+  function production(input,views){
+    const story=script(input,true),shared=projection(story);
+    const settings=new Map(directions(story,views).map(row=>[row.id,row]));
+    shared.cues=Object.fromEntries(story.scenes.map(({id},i)=>{
+      const {art,figures:cast,id:ignored,...light}=settings.get(id)??visual(id);
+      const paint=new Map(cast.map(r=>[r.role,r.figure]));
+      const people=Object.fromEntries(story.roles.map((r,j)=>
+        [shared.roles[j].id,paint.get(r.id)||'none']));
+      return [shared.scenes[i].id,{...light,figures:people}];
+    }));
+    size(JSON.stringify(shared));
+    return shared;
+  }
+  function splitProduction(raw){
+    const directed=Object.hasOwn(raw||{},'cues');
+    record(raw,['format','roles','scenes',...(directed?['cues']:[])]);
+    const {cues,...data}=raw;
+    const text=script(data,true);
+    check(JSON.stringify(text)===JSON.stringify(projection(text)),'bad_script');
+    if(!directed)return {script:text,visual:[]};
+    size(JSON.stringify(raw));
+    record(cues,text.scenes.map(s=>s.id));
+    const views=text.scenes.map(({id})=>{
+      const {figures:cast,...values}=record(cues[id],[...Object.keys(visualKeys),'figures']);
+      record(cast,text.roles.map(r=>r.id));
+      const actors=Object.entries(cast).filter(([,v])=>v!=='none').map(([role,figure])=>({role,figure}));
+      return {...values,id,art:null,figures:actors};
+    });
+    return {script:text,visual:directions(text,views,true)};
+  }
   function ready(data) {
     try {script(data,true);return null;} catch(e){return e.message;}
   }
@@ -372,14 +406,18 @@
       }
       return result;
     }
-    function festival(id){
+    function festival(id,withCues=false){
       live();
       const row=files.read(id);
       check(row.kind==='stage'&&one(id),'missing_file',404);
-      return {id,title:row.title,rev:row.rev,script:projection(row.body)};
+      const body=script(row.body,true);
+      if(!withCues)return {id,title:row.title,rev:row.rev,script:projection(body)};
+      const staging=book(id,body,row.rev);
+      check(!staging.detached,'book_changed',409);
+      return {id,title:row.title,rev:row.rev,script:production(body,staging.visual)};
     }
     return Object.freeze({read,save,step,festival});
   }
-  root.YWStage=Object.freeze({format,sets,feelings,max,script,ready,next,open,projection,
+  root.YWStage=Object.freeze({format,sets,feelings,max,script,ready,next,open,projection,production,splitProduction,
     edition,maxEdition,visualKeys,figures,visual,directions,portable,unpack,slotCount});
 })(typeof globalThis!=='undefined'?globalThis:this);
