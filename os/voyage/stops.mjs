@@ -47,7 +47,7 @@ export function entry(code){
   if(id){
     const town=k==='city';
     return {k,area:land(k),name:t((town?cities:rooms)[id]),action:t('旅行留念'),
-      result:t(town?'從像素城市帶回一枚行政區章。':'從立體房間帶回一枚主題章。')};
+      result:t(town?'從新霓市帶回一枚行政區章。':'從立體房間帶回一枚主題章。')};
   }
   const path=k.slice(0,-2),i=Number(k.at(-2)),j=Number(k.at(-1)),r=places[path].stops[i];
   return {k:path,area:land(path),name:t(r[0]),action:t(r[2+j*2]),result:t(r[3+j*2])};

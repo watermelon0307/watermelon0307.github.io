@@ -72,6 +72,17 @@ export function tag(o){
 export function map(o,c){
   const doc=o.state,ready=c.trails.slice(0,3).filter(k=>c.cleared(doc,k)).length;
   return h`${tag(o)}${incoming(o.offer,o)}
+    <button type="button" class="coast-pass" data-act="coast">
+      <svg viewBox="0 0 116 78" aria-hidden="true">
+        <circle cx="69" cy="36" r="30" fill="#ffc788"/>
+        <path fill="#a7dcd8" d="M0 59V36h11v-7h9v23h5V18h12v24h4V31h10v19h8V38h12v12h7V9h5V4h2v5h5v34h7v-9h9v25z"/>
+        <path fill="#397190" d="M0 65V47h9V36h9v21h9V43h13v6h6V24h8V11h1v13h2v28h9V39h7v17h8v-8h6v-6h12v8h7v15z"/>
+        <path fill="#243e5e" d="M0 60h116v6H0zM15 65h6v13h-6zM91 65h6v13h-6z"/>
+        ${[0,1,2].map(i=>h`<g transform="translate(${12+i*29},45)"><rect width="28" height="15" rx="3" fill="#ffead2"/>
+          <path fill="#f96446" d="M0 10h28v3H0z"/><path fill="#325e76" d="M3 3h6v5H3zM11 3h6v5h-6zM19 3h6v5h-6z"/></g>`)}
+      </svg>
+      <span class="grow"><span class="eyebrow">NEON CITY · 01</span><b>${t('新霓市海岸線')}</b>
+        <small>${t('搭環線電車，走訪六區，接下城市委託。')}</small></span>${icon('arrow')}</button>
     <div class="hd"><h2>${t('行旅路線')}</h2><span class="meta">${t('抵達終點')} ${c.trails.filter(k=>c.cleared(doc,k)).length}/4</span></div>
     <section class="grid trails">${c.trails.map(k=>{
       const p=places[k],n=doc.paths[k]||0,locked=k==='lights'&&ready<3;

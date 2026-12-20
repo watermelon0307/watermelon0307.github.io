@@ -446,7 +446,7 @@
 
   var VIDEO = /^video\//, OK = /^(image|video)\//;
   /** 存一張進來。b＝Blob／File；meta 可帶 at、kind、albums、chars、place、tags、note、ai、src、name */
-  function add(b, meta,source) {
+  function add(b, meta,source,allowed) {
     meta = meta || {};
     if (!b || !OK.test(b.type || 'image/')) return Promise.reject(new Error('只能放圖片或影片'));
     var isVid = VIDEO.test(b.type || '');
@@ -461,7 +461,12 @@
         fav: !!meta.fav, stars: meta.stars || 0, ai: !!meta.ai, src: meta.src || 'import', origin: meta.origin || '', priv: !!meta.priv
       });
       p.mt=now;
-      return commitMedia(p.id,{o:b,t:d.thumb},old=>old?null:p,{source});
+      // A virtual scene can close while decoding a thumbnail. Recheck
+      // its grant inside the IDB transaction before storing either blob.
+      return commitMedia(p.id,{o:b,t:d.thumb},old=>{
+        if(allowed)check(allowed()===true);
+        return old?null:p;
+      },{source});
     });
   }
   // Explicitly copy only the visible media to the ordinary gallery.
