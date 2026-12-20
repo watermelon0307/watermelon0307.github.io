@@ -2,6 +2,7 @@
 
   python3 -I tools/academy/build.py fr          # 檢查並輸出
   python3 -I tools/academy/build.py fr --check  # 只檢查
+  python3 -I tools/academy/build.py en --available  # 僅發行已齊備的連續等級，保留原始等級與數量要求
 
 原始檔的寫法見 tools/academy/FORMAT.md。有任何一行不合格就列出來並停止（不輸出）。
 意思選擇、看中文選字、例句填空這三種題目由 App 依單字與例句自動出題，不用寫在原始檔裡。
@@ -37,6 +38,24 @@ def main():
     vocab, qs, grammar, alpha, reading, dialogs = [], [], [], [], [], []
     seen_w = {}
     files = [('intro', cfg.get('intro'))] + [(lv['id'], lv) for lv in cfg['levels']]
+
+    # Explicit opt-in. Only a missing suffix is allowed. Never skip an
+    # incomplete file or move the course's free/paid boundary.
+    missing = []
+    if '--available' in sys.argv:
+        for lv, info in files:
+            if info is None:
+                continue
+            if not os.path.isfile(os.path.join(src, lv + '.txt')):
+                missing.append(lv)
+            elif missing:
+                die(['教材等級不連續，請先完成 ' + missing[0]])
+        files = [(lv, info) for lv, info in files if lv not in missing]
+        if not any(info is not None for _, info in files):
+            die(['還沒有可發行的教材'])
+        cfg['levels'] = [level for level in cfg['levels'] if level['id'] not in missing]
+        if 'intro' in missing:
+            cfg['intro'] = None
 
     def zh_ok(s, where):
         bad = sorted(set(c for c in s if c in SIMP))
@@ -192,6 +211,9 @@ def main():
                     'intro': cfg.get('intro'), 'levels': levels, 'zhOnly': zh_only,
                     'counts': {'vocab': len(vocab), 'q': len(qs) + auto, 'authored': len(qs), 'grammar': len(grammar), 'reading': len(reading), 'dialog': len(dialogs), 'alpha': len(alpha)}},
            'vocab': vocab, 'q': qs, 'grammar': grammar, 'extra': {'alphabet': alpha, 'reading': reading, 'dialogs': dialogs}}
+    if missing:
+        out['meta']['developing'] = missing
+        out['meta']['notice'] += '　開發中：' + '、'.join(missing) + '。'
     c = out['meta']['counts']
     print('✓ %s：%d 單字、%d 文法點、%d 題（手寫 %d＋自動出題 %d）、%d 篇閱讀、%d 段會話、%d 個字母/發音' % (lang, c['vocab'], c['grammar'], c['q'], c['authored'], auto, c['reading'], c['dialog'], c['alpha']))
     if not check_only:

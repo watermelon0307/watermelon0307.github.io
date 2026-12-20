@@ -2,7 +2,7 @@
 
   python3 -I tools/academy/index.py
 """
-import glob, json, os
+import glob, json, os, hashlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # 顯示順序與中文名稱（商城的說明也用這份）
@@ -15,7 +15,16 @@ for f in files:
     d = json.load(open(f, encoding='utf-8'))
     c = d['meta'].get('counts', {})
     lang = d['meta']['lang']
-    out[lang] = {'n': dict(NAMES).get(lang, lang)}
+    with open(f, 'rb') as bank:
+        digest = hashlib.sha256(bank.read().replace(b'\r\n', b'\n')).hexdigest()
+    out[lang] = {'n': dict(NAMES).get(lang, lang), 'digest': digest}
+    extra = d.get('extra', {})
+    # Word-card progress includes alphabet, phonology and specialist cards.
+    # Japanese kana and the old trial chapters still come from academy-data.js.
+    out[lang]['cards'] = len(d.get('vocab', [])) + sum(
+        len(extra.get(key, [])) for key in ('alphabet', 'phonology', 'specialty'))
+    if d['meta'].get('developing'):
+        out[lang]['developing'] = d['meta']['developing']
     out[lang].update({k: c[k] for k in ('vocab', 'q', 'authored', 'grammar', 'reading', 'dialog', 'alpha') if c.get(k)})
     tot['vocab'] += c.get('vocab', 0); tot['q'] += c.get('q', 0)
     print('%-3s %s' % (lang, out[lang]))

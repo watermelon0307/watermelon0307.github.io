@@ -387,10 +387,10 @@
     ks.forEach(function (k) { tv += AI[k].vocab || 0; tq += AI[k].q || 0; });
     openSheet('<div class="st-grab"></div><h2>' + esc(it.name) + '</h2><p class="sub">' + esc(it.en || '') + ' · 永久買斷</p>' +
       '<div class="st-kv app"><span>價格</span><b>¥' + it.price + ' · ' + coins(it.price) + ' 虹幣（內測價；首發 ¥68、正式 ¥88，已買的不用補差價）</b></div>' +
-      (ks.length ? '<div class="st-kv app"><span>語言</span><b>' + ks.length + ' 種：' + esc(ks.map(function (k) { return AI[k].n || k; }).join('、')) + '</b></div>' +
-        '<div class="st-kv app"><span>內容</span><b>共 ' + tv.toLocaleString('en-US') + ' 個單字、' + tq.toLocaleString('en-US') + ' 題練習（含由單字和例句出的題），各語言有入門發音、分級單字、文法、閱讀與情境會話</b></div>' : '') +
+      (ks.length ? '<div class="st-kv app"><span>語言</span><b>' + ks.length + ' 種：' + esc(ks.map(function (k) { return (AI[k].n || k) + (AI[k].developing?.length ? '（部分開放）' : ''); }).join('、')) + '</b></div>' +
+        '<div class="st-kv app"><span>內容</span><b>共 ' + tv.toLocaleString('en-US') + ' 個單字、' + tq.toLocaleString('en-US') + ' 題練習（含由單字和例句出的題），各語言可用單元不同，泰文目前只有發音入門，其他章節開發中</b></div>' : '') +
       '<div class="st-kv app"><span>功能</span><b>學習地圖、單字卡與間隔複習、錯題本、程度測驗、5 種學習遊戲、學習報告、AI 私人老師與寫作批改</b></div>' +
-      '<div class="st-kv app"><span>試讀</span><b>每種語言的入門和第一個等級免費</b></div>' +
+      '<div class="st-kv app"><span>試讀</span><b>已開放的入門及第一個等級免費</b></div>' +
       '<p class="st-note">教材是餘溫自編的練習教材（AI 輔助編寫），結構檢查過，還沒有經過母語教師逐題審校；不是官方檢定題庫。發音用裝置語音，不是真人錄音。AI 老師與寫作批改每次用你的 AI 額度（跟聊天一樣算）。其他語言之後陸續開放、包含在買斷內，還在製作中，不保證時程。</p>' +
       '<div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="st-btn" style="margin:0" data-s="academy">免費試讀</button>' +
         (owned ? '<button type="button" class="st-btn pri" style="margin:0" data-s="academy">已擁有 · 打開</button>' : '<button type="button" class="st-btn pri" style="margin:0" data-s="buy" data-kind="item" data-sku="' + it.sku + '">購買 ¥' + it.price + '</button>') + '</div>', it.name);
