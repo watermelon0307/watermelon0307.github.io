@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 
 const files=['os/Air.html','os/link-api.js','os/shared/live.mjs','os/shared/markup.mjs','os/shared/uuid.mjs',
-  'os/stage/cast.mjs',...['app.mjs','program.mjs','views.mjs','session.mjs','strings.mjs','styles.css','music.mjs','dusk.svg']
+  'os/stage/cast.mjs',...['app.mjs','program.mjs','views.mjs','session.mjs','strings.mjs','styles.css','music.mjs','poll.mjs','dusk.svg']
   .map(path=>'os/air/'+path)];
 
 async function visit(page){
