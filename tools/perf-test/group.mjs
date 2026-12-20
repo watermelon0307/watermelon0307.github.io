@@ -233,13 +233,24 @@ export async function verifyGroup({p,ch,api,page,errs}) {
     assert.equal((await all()).some(m=>m.content===response),!drop,op);
   };
   await adjust(n0+2,'graph',([a,b])=>YWVecMemApp.db.run("INSERT OR REPLACE INTO relations(a,b,description) VALUES(?,?,'合唱團的學妹')",a,b));
-  await adjust(n0+3,'correction',([a])=>YWVecMemApp.db.run("INSERT INTO rules(id,character_id,content,created_at,source) VALUES('ooc_change',?,'避免提到旅行',?,'ooc')",a,Date.now()));
+  await adjust(n0+3,'correction',([a])=>YWVecMemApp.db.run(`INSERT INTO rules
+    (id,character_id,content,created_at,source,ooc_room,ooc_message,ooc_tip)
+    SELECT 'ooc_change',sender,'語氣不對',?,'ooc',conversation_id,id,'避免提到旅行' FROM messages
+    WHERE conversation_id='perf_group' AND sender=? AND content='我看到更新了' AND deleted_at IS NULL LIMIT 1`,Date.now(),a));
   assert.match(await requestText(n0+3),/合唱團的學妹/);
   await adjust(n0+4,'unrelated',([,b,c])=>YWVecMemApp.db.run("INSERT OR REPLACE INTO relations(a,b,description) VALUES(?,?,'社團朋友')",b,c),false);
   assert.match(await requestText(n0+4),/避免提到旅行/);
   assert.doesNotMatch(await requestText(n0+4),/社團朋友/);
   await adjust(n0+5,'world',()=>YWVecMemApp.db.run("UPDATE conversations SET settings=json_set(settings,'$.world','新的世界設定') WHERE id='perf_group'"));
-  console.log('✓ 群員間關係、人設修正與世界改動會淘汰舊答案，無關關係改動不會中斷發言');
+  await adjust(n0+6,'old_feedback',([a])=>YWVecMemApp.db.run(
+    "INSERT INTO rules(id,character_id,content,created_at,source) VALUES('old_feedback',?,'舊版私下原句',?,'ooc')",a,Date.now()),false);
+  await adjust(n0+7,'retired_source',()=>YWVecMemApp.db.run(
+    "UPDATE messages SET deleted_at=? WHERE id=(SELECT ooc_message FROM rules WHERE id='ooc_change')",Date.now()));
+  assert.doesNotMatch(await requestText(n0+7),/舊版私下原句/);
+  assert.match(await requestText(n0+7),/避免提到旅行/);
+  await adjust(n0+8,'unrelated_cleanup',()=>YWVecMemApp.db.run("DELETE FROM rules WHERE id='old_feedback'"),false);
+  assert.doesNotMatch(await requestText(n0+8),/舊版私下原句|避免提到旅行/);
+  console.log('✓ 群員關係、本群回饋、回饋來源刪除與世界改動會淘汰舊答案，無關關係與舊回饋不會中斷發言');
   await verifyActivity({p,api,room,stream,emit,idle,all,requestText,count});
   assert.deepEqual(errs,[]);
 }

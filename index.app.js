@@ -13278,7 +13278,7 @@ CREATE TABLE IF NOT EXISTS npc_state (
   npc_id TEXT PRIMARY KEY, affinity INTEGER NOT NULL DEFAULT 0, met INTEGER NOT NULL DEFAULT 0,
   flags TEXT NOT NULL DEFAULT '{}', last_seen_day INTEGER, updated_at INTEGER NOT NULL DEFAULT 0
 );
-`, QCA = [["turns","user_message_id","TEXT"], ["memories", "superseded_by", "TEXT"], ["posts", "images", "TEXT NOT NULL DEFAULT '[]'"], ["memories", "card", "TEXT"], ["rules", "source", "TEXT NOT NULL DEFAULT 'user'"], ["memories", "valence", "REAL"], ["memories", "arousal", "REAL"], ["memories", "why", "TEXT"], ["memories", "resolved_at", "INTEGER"], ["memories", "flash_at", "INTEGER"], ["usage", "cache_read_tokens", "INTEGER NOT NULL DEFAULT 0"], ["usage", "cache_write_tokens", "INTEGER NOT NULL DEFAULT 0"], ["posts", "category", "TEXT"], ["posts", "club_id", "TEXT"], ["posts", "repost_of", "TEXT"], ["posts", "saved", "INTEGER NOT NULL DEFAULT 0"], ["posts", "shares", "INTEGER NOT NULL DEFAULT 0"], ["posts", "art", "TEXT"], ["neon_ledger", "currency", "TEXT NOT NULL DEFAULT 'free'"], ["memories", "source_quote", "TEXT"], ["memories", "fix_kind", "TEXT"], ["memories", "fix_quote", "TEXT"], ["memories", "fixed_at", "INTEGER"], ["unresolved", "importance", "INTEGER"], ["unresolved", "arousal", "REAL"], ["unresolved", "source_message_id", "TEXT"], ["memories", "kwords", "TEXT"]];
+`, QCA = [["turns","user_message_id","TEXT"], ["memories", "superseded_by", "TEXT"], ["posts", "images", "TEXT NOT NULL DEFAULT '[]'"], ["memories", "card", "TEXT"], ["rules", "source", "TEXT NOT NULL DEFAULT 'user'"], ["rules","ooc_room","TEXT"], ["rules","ooc_message","TEXT"], ["rules","ooc_tip","TEXT"], ["memories", "valence", "REAL"], ["memories", "arousal", "REAL"], ["memories", "why", "TEXT"], ["memories", "resolved_at", "INTEGER"], ["memories", "flash_at", "INTEGER"], ["usage", "cache_read_tokens", "INTEGER NOT NULL DEFAULT 0"], ["usage", "cache_write_tokens", "INTEGER NOT NULL DEFAULT 0"], ["posts", "category", "TEXT"], ["posts", "club_id", "TEXT"], ["posts", "repost_of", "TEXT"], ["posts", "saved", "INTEGER NOT NULL DEFAULT 0"], ["posts", "shares", "INTEGER NOT NULL DEFAULT 0"], ["posts", "art", "TEXT"], ["neon_ledger", "currency", "TEXT NOT NULL DEFAULT 'free'"], ["memories", "source_quote", "TEXT"], ["memories", "fix_kind", "TEXT"], ["memories", "fix_quote", "TEXT"], ["memories", "fixed_at", "INTEGER"], ["unresolved", "importance", "INTEGER"], ["unresolved", "arousal", "REAL"], ["unresolved", "source_message_id", "TEXT"], ["memories", "kwords", "TEXT"]];
 class dCA {
   raw;
   // Keep the original in chat history and explicit searches. Do not turn it
@@ -13362,6 +13362,9 @@ class dCA {
         known.add(column);
       }
     }
+    // Leave old, unattributed feedback intact for the local notebook. Never guess
+    // its source by matching text, particularly across forks or after a restore.
+    this.raw.exec("CREATE INDEX IF NOT EXISTS idx_rules_ooc_room ON rules(character_id,ooc_room,created_at DESC) WHERE source='ooc' AND ooc_message IS NOT NULL");
     // A memory can refer to more than one message. Keep only identifiers
     // and revision times. Old saves need no scan or source reconstruction.
     this.raw.exec(`CREATE TABLE IF NOT EXISTS memory_inputs (
@@ -28568,21 +28571,58 @@ function Gm(e, A, t, i, n = {}) {
   return ywT;
 }
 function mr(e, A) {
-  return KD(e, A).filter((t) => t.source !== "ooc");
+  // Do not even fetch local corrections or quoted lines for ordinary rules.
+  return e.db.all("SELECT id,content,character_id FROM rules WHERE (character_id=? OR character_id IS NULL) AND source<>'ooc' ORDER BY created_at",A)
+    .map(t=>({id:t.id,content:t.content,global:t.character_id===null,source:"user"}));
 }
 function KD(e, A) {
-  return e.db.all("SELECT * FROM rules WHERE character_id = ? OR character_id IS NULL ORDER BY created_at", A).map((t) => ({ id: t.id, content: t.content, global: t.character_id === null, source: t.source === "ooc" ? "ooc" : "user" }));
+  return e.db.all("SELECT * FROM rules WHERE character_id = ? OR character_id IS NULL ORDER BY created_at", A).map(t=>{
+    const correction=t.source==="ooc";
+    const scope=correction?(t.ooc_room&&t.ooc_message?"conversation":"archive"):null;
+    return {id:t.id,content:scope==="conversation"?ywFeedbackText(t):t.content,global:t.character_id===null,
+      source:correction?"ooc":"user",...(scope?{scope}:{})};
+  });
 }
 function bJ(e, A, t, i = "user") {
   e.db.run("INSERT INTO rules(id, character_id, content, created_at, source) VALUES(?,?,?,?,?)", Ze("r_"), A, t.slice(0, 300), e.now().getTime(), i);
 }
-function yS(e, A, t = 5) {
-  return e.db.all("SELECT content FROM rules WHERE character_id = ? AND source = 'ooc' ORDER BY created_at DESC LIMIT ?", A, t).map((i) => i.content).reverse();
+function ywFeedbackText(row) {
+  return [row.content,row.ooc_tip].filter(Boolean).join("；");
+}
+// Feedback belongs to one actor in one conversation. A correction intentionally
+// survives the replacement variant it requests, but never quotes the old reply.
+// The source must still exist on the visible side of a seal or a new member's
+// join. Old feedback, including reports, has no verified room and stays local.
+function yS(e, actor, room) {
+  if(!room?.id||!room.members?.includes(actor)||!["direct","group","story"].includes(room.type))return [];
+  const after=Number(room.settings?.sealAt??0);
+  if(!Number.isFinite(after))return [];
+  return e.db.all(`SELECT r.content,r.ooc_tip FROM rules r
+    JOIN messages m ON m.id=r.ooc_message AND m.conversation_id=r.ooc_room AND m.sender=r.character_id
+    JOIN turns t ON t.id=m.turn_id AND t.conversation_id=m.conversation_id
+    WHERE r.source='ooc' AND r.character_id=? AND r.ooc_room=? AND r.ooc_message IS NOT NULL
+      AND m.deleted_at IS NULL AND m.created_at>?
+      AND COALESCE(json_extract(m.meta,'$.recalled'),0)=0 AND json_extract(m.meta,'$.visit') IS NULL
+      AND COALESCE(json_extract(m.meta,'$.edited'),0)=0
+    ORDER BY r.created_at DESC,r.rowid DESC LIMIT 5`,actor,room.id,Math.max(0,after))
+    .map(ywFeedbackText).reverse();
+}
+function ywCallFeedback(e,actor) {
+  // Resolve the canonical conversation explicitly. Do not inherit a note
+  // from the most recently opened branch or a duplicate after a restore.
+  const roots=e.db.all(`SELECT id FROM conversations WHERE type='direct' AND members=?
+    AND COALESCE(json_extract(settings,'$.branchOf'),'')='' LIMIT 2`,JSON.stringify([actor]));
+  return roots.length===1?yS(e,actor,Xn(e.db,roots[0].id)):[];
 }
 const c$ = { too_warm: "太熱情、太黏，平常不會這麼直接", too_cold: "太冷淡、太客氣，平常會更在意對方", wrong_voice: "不會這樣說話（用詞或語氣不對）", other: "" };
-function C$(e, A, t, i, n) {
-  const s = c$[t] ?? "", r = [`${n.trim() ? `說「${n.trim().replace(/\s+/g, " ").slice(0, 40)}」` : "那樣回"}時${s || "不像本人"}`, i.trim().slice(0, 80)].filter(Boolean).join("；");
-  return bJ(e, A, r, "ooc"), r;
+function C$(e, message, reason, note) {
+  const content=Object.hasOwn(c$,reason)&&c$[reason]||"回覆不像角色本人，請核對人設與語氣";
+  // Only a generic reason goes into the column older clients understand.
+  // Never duplicate the reply. The optional tip can only be used with its source.
+  const tip=note.trim().slice(0,120);
+  e.db.run(`INSERT INTO rules(id,character_id,content,created_at,source,ooc_room,ooc_message,ooc_tip)
+    VALUES(?,?,?,?,'ooc',?,?,?)`,Ze("r_"),message.sender,content,e.now().getTime(),message.conversationId,message.id,tip);
+  return ywFeedbackText({content,ooc_tip:tip});
 }
 function pc(e, A, manage=false, ids=null, take=0) {
   if (ids && !ids.length || !manage && !ywMP(e,A).longTerm) return [];
@@ -31316,7 +31356,7 @@ async function SAA(e, A) {
   t.kind === "wake" || t.kind === "reminder" ? (await ki(e, t.characterId, `你打電話叫對方（${t.reason}），TA沒接。傳訊息叫TA，語氣要符合你的性格（第 ${t.attempt} 次）。`), t.attempt < s.wakeMaxRetries && $t(e, "call_retry", e.now().getTime() + s.wakeRetryMin * 6e4, { reason: t.reason, kind: t.kind, attempt: t.attempt + 1 }, t.characterId)) : i && i.data.personality.clingy >= 70 && !i.data.virtualSelf && await ki(e, t.characterId, "你剛剛打電話給對方，TA沒接。傳一則訊息（符合你的性格，不要太長）。"), i && await tu(e, { title: `${i.name} 的未接來電`, body: t.kind === "wake" ? "TA 在叫你起床" : "回撥給 TA？", url: `/chat/${n.id}`, tag: `missed-${t.id}`, icon: i.avatar });
 }
 async function OJ(e, A, t, ywO) {
-  const i = zA(e.db, A.characterId), n = ot(e.db), s = Zl({ character: i, user: n, rules: mr(e, i.id).map((B) => B.content), relations: dc(e.db, i.id), allowActions: false, scene: "call", oocNotes: yS(e, i.id), stageLines: ywTone.add((GtA(e, i) ?? "").split(`
+  const i = zA(e.db, A.characterId), n = ot(e.db), s = Zl({ character: i, user: n, rules: mr(e, i.id).map((B) => B.content), relations: dc(e.db, i.id), allowActions: false, scene: "call", oocNotes: ywCallFeedback(e, i.id), stageLines: ywTone.add((GtA(e, i) ?? "").split(`
 `).map((B) => B.replace(/^[-・\s]+/, "").trim()).filter(Boolean), i, ywToneOk(e, i), "call"), speechLine: oi(e), worldLine: Lg(e, i) }), a = fAA(e, A)?.seed ?? A.reason, g = [{ role: "user", content: A.kind === "user" ? "（導演提示）對方打電話給你，你剛接起來。" : `（導演提示）你打電話給對方，TA剛接起來。你打這通電話的原因：${a}` }];
   for (const B of A.transcript) {
     const c = B.who === "user" ? "user" : "assistant", E = g[g.length - 1];
@@ -40447,7 +40487,7 @@ async function Ul(e, A) {
   if (contact && !contact.current()) return [];
   if (contact && !A.turnId) contact.turns.add(I);
   if (!A.turnId && !A.burstTurn?.resume) e.db.run("INSERT INTO turns(id,conversation_id,user_message_id,created_at) VALUES(?,?,?,?)",I,t.id,A.burstTurn?.source??null,e.now().getTime());
-  const B = !A.burstTurn?.resume && (A.allowActions ?? t.type === "direct"), c = t.type === "direct", E = ywStyleWrap(e, i, t, r, g, i.data?.speech?.callUser || a, A.crisis, Zl({ character: i, user: s, rules: mr(e, i.id).map((hA) => hA.content), relations: dc(e.db, i.id), allowActions: B, scene: t.type === "story" ? "story" : "chat", oocNotes: c ? yS(e, i.id) : [], stageLines: c ? ywTone.add([...QY(e, i), ...ywCplLines(e, i)], i, ywToneOk(e, i), "chat") : t.type === "story" ? ywTone.add([], i, ywToneOk(e, i), "story") : [], emotionOn: c && hc(i), speechLine: oi(e), worldLine: Lg(e, i), selfLine: c ? Vi.personaTail(e, i) : "", nl: r === "chat" && t.type !== "story" ? "chat" : "prose", pmKeep: c ? ywPMKeep(e, i.id) : [] })), f = e.llm.get({ characterId: i.id }),
+  const B = !A.burstTurn?.resume && (A.allowActions ?? t.type === "direct"), c = t.type === "direct", E = ywStyleWrap(e, i, t, r, g, i.data?.speech?.callUser || a, A.crisis, Zl({ character: i, user: s, rules: mr(e, i.id).map((hA) => hA.content), relations: dc(e.db, i.id), allowActions: B, scene: t.type === "story" ? "story" : "chat", oocNotes: yS(e, i.id, t), stageLines: c ? ywTone.add([...QY(e, i), ...ywCplLines(e, i)], i, ywToneOk(e, i), "chat") : t.type === "story" ? ywTone.add([], i, ywToneOk(e, i), "story") : [], emotionOn: c && hc(i), speechLine: oi(e), worldLine: Lg(e, i), selfLine: c ? Vi.personaTail(e, i) : "", nl: r === "chat" && t.type !== "story" ? "chat" : "prose", pmKeep: c ? ywPMKeep(e, i.id) : [] })), f = e.llm.get({ characterId: i.id }),
     replyPlan = ywReplyPlan(f,t.settings,n,A.ywVisit || A.crisis || t.type === "group"),
     d = ywSealCut(t, ta(e.db, t.id, A.historyBefore ?? null, replyPlan.history)), m = $iA(d, i.id, /* @__PURE__ */ new Map([[i.id, i.name]]), a, false, f.vision ? (hA) => atA(e, hA) : void 0, 3, e.now().getTime());
   const ywGeneration = Ze("gen_");
@@ -43862,7 +43902,7 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
   };
   const contextVersion=engine.dialogueKey(A.title,A.members,cfg);
   const castById=new Map(actors.map(m=>[m.id,m]));
-  const groupRules=m=>[mr(e,m.id),dc(e.db,m.id).filter(x=>castById.has(x.id)),yS(e,m.id)];
+  const groupRules=m=>[mr(e,m.id),dc(e.db,m.id).filter(x=>castById.has(x.id)),yS(e,m.id,audience)];
   // Invalidate affected requests when a rule or an edge between actors
   // changes. Unrelated edits must not abort a different room. Message
   // inserts and partial chunks do not need another scan of the graph.
@@ -43870,7 +43910,8 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
   const localValue=key=>{try{return globalThis.localStorage.getItem(key);}catch{return null;}};
   let recipe=localValue("warmth.persona.v1");
   const bonds=members.map(m=>["warmth.bond."+m.id,localValue("warmth.bond."+m.id)]);
-  let knownRevision=atStart;
+  let knownRevision=atStart, knownMessages=e.db.raw?.messageRevision;
+  const feedbackInputs=new Map();
   const sameCast=()=>{
     if(bonds.some(([key,value])=>localValue(key)!==value))return false;
     const recipes=localValue("warmth.persona.v1");
@@ -43880,7 +43921,15 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
       recipe=recipes;
     }
     const revision=e.db.raw?.roleRevision;
-    if(knownRevision!==undefined&&revision===knownRevision)return true;
+    const changedMessages=e.db.raw?.messageRevision;
+    if(knownRevision!==undefined&&revision===knownRevision) {
+      // The source may have been removed while the model was streaming.
+      if(knownMessages===undefined||changedMessages!==knownMessages) {
+        for(const [id,value] of feedbackInputs)if(JSON.stringify(yS(e,id,audience))!==value)return false;
+        knownMessages=changedMessages;
+      }
+      return true;
+    }
     for(const m of actors){
       const a=zA(e.db,m.id);
       if(!permitted(a)||a.name!==m.name||a.createdAt!==m.createdAt)return false;
@@ -43922,6 +43971,7 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
   const prepare=async m=>{
     if(signal.aborted)return;
     const details=groupRules(m),[rules,relations,oocNotes]=details;
+    if(oocNotes.length)feedbackInputs.set(m.id,JSON.stringify(oocNotes));
     inputKeys.set(m.id,JSON.stringify(details));
     for(const rule of rules)if(rule.global)globalRules.add(rule.content);
     const name=roster.label(m.id);
@@ -44125,11 +44175,14 @@ async function ywContinue(e, P) {
   const join = last.kind === "text" && !last.meta?.edited && !/[。！？!?…~～」』）)\]]$/.test(String(last.content).trim()) ? last : null;
   await Ul(e, { live: true, conv, character: ch, turnId: t.id, variant: t.active_variant, directorNote: ywContNote(ywContTail(last.content), true), ywJoin: join });
 }
-async function mY(e, A) {
+async function mY(e, A, feedbackSpeaker) {
   const t = e.db.get("SELECT * FROM turns WHERE id = ?", A);
   if (!t) throw new Error("找不到這一輪");
-  const i = Xn(e.db, t.conversation_id), n = e.db.all("SELECT id, created_at FROM messages WHERE turn_id = ? AND variant = ? AND deleted_at IS NULL", A, t.active_variant), s = n.length ? Math.min(...n.map((r) => r.created_at)) : e.now().getTime(), a = t.variant_count;
-  if (e.db.run("UPDATE turns SET variant_count = variant_count + 1, active_variant = ? WHERE id = ?", a, A), e.bus.publish({ type: "messages_removed", conversationId: i.id, ids: n.map((r) => r.id) }), i.type === "group" || i.members.length > 1) await bQ(e, i, null, { turnId: A, variant: a, historyBefore: s });
+  const i = Xn(e.db, t.conversation_id), n = e.db.all("SELECT id, sender, created_at FROM messages WHERE turn_id = ? AND variant = ? AND deleted_at IS NULL ORDER BY created_at", A, t.active_variant), s = n.length ? Math.min(...n.map((r) => r.created_at)) : e.now().getTime(), a = t.variant_count;
+  // A corrected reply belongs to its actual speaker. Keep the rest of the
+  // previous cast where permitted, without drawing a new random speaker.
+  const retryIds=feedbackSpeaker?[...new Set([feedbackSpeaker,...n.map(m=>m.sender).filter(id=>i.members.includes(id))])]:undefined;
+  if (e.db.run("UPDATE turns SET variant_count = variant_count + 1, active_variant = ? WHERE id = ?", a, A), e.bus.publish({ type: "messages_removed", conversationId: i.id, ids: n.map((r) => r.id) }), i.type === "group" || i.members.length > 1) await bQ(e, i, null, { turnId: A, variant: a, historyBefore: s, retryIds });
   else {
     const r = zA(e.db, i.members[0]), g = e.db.get("SELECT meta FROM messages WHERE conversation_id = ? AND sender = 'user' AND deleted_at IS NULL AND created_at < ? ORDER BY created_at DESC LIMIT 1", i.id, s), ywM = st(g?.meta, {}), I = !!ywM.crisis;
     await Ul(e, { live: true, conv: i, character: r, turnId: A, variant: a, historyBefore: s, crisis: I, crisisKind: ywM.crisisKind });
@@ -44156,8 +44209,16 @@ async function snA(e, A, t, i) {
   if (!n) return null;
   const s = ea(n);
   if (s.sender === "user" || s.sender === "system" || !s.turnId || !zA(e.db, s.sender)) return null;
-  const a = s.kind === "text" || s.kind === "voice" ? s.content : "", r = C$(e, s.sender, t, i, a);
-  return mY(e, s.turnId).catch((g) => console.error("[ooc]", g)), r;
+  const room=Xn(e.db,s.conversationId);
+  if(!room?.members.includes(s.sender)||!["direct","group","story"].includes(room.type)||s.meta?.recalled||
+    s.meta?.edited||s.meta?.visit||s.createdAt<=(Number(room.settings?.sealAt)||0)||
+    !e.db.get("SELECT 1 FROM turns WHERE id=? AND conversation_id=? AND active_variant=?",s.turnId,room.id,s.variant)||
+    /^\s*[［\[]檢舉[］\]]/.test(i))return null;
+  if(room.type==="group"&&(room.settings?.muted?.includes?.(s.sender)||
+    !ywStageAvailable(e,zA(e.db,s.sender))||
+    s.createdAt<=(Number(room.settings?.joinedAt?.[s.sender]?.after)||0)))return null;
+  const r=C$(e,s,t,i);
+  return mY(e, s.turnId, s.sender).catch((g) => console.error("[ooc]", g)), r;
 }
 function anA(e, A, t) {
   const i = e.db.get("SELECT * FROM turns WHERE id = ?", A);
@@ -52815,7 +52876,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     return E ? c.json(E) : c.json({ error: "這則訊息不能收藏" }, 400);
   }), i.post("/api/messages/:id/ooc", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = await snA(A, c.req.param("id"), String(E.reason ?? "other"), String(E.note ?? ""));
-    return d ? c.json({ ok: true, note: d }) : c.json({ error: "只有 TA 說的話可以這樣回饋" }, 400);
+    return d ? c.json({ ok: true, note: d }) : c.json({ error: "請選擇仍在這段對話中的角色原始回覆" }, 400);
   }), i.get("/api/ooc-lab/templates", c => c.json({ items: A.db.getSetting("lab.templates.v1", []) })),
   i.post("/api/ooc-lab/templates", async c => {
     const t = await c.req.json().catch(() => null);
@@ -57087,7 +57148,7 @@ function CTA({ m: e, name: A, onClose: t }) {
     if (!(!e || !i || r)) {
       g(true);
       try {
-        await oA.post(`/api/messages/${e.id}/ooc`, { reason: i, note: s.trim() }), t(), _A.toast({ title: "收到了", body: `${A} 會把這一輪重說一次，之後也會記得` });
+        await oA.post(`/api/messages/${e.id}/ooc`, { reason: i, note: s.trim() }), t(), _A.toast({ title: "收到了", body: `${A} 會在這段對話參考這則回饋` });
       } catch (c) {
         _A.toast({ title: "沒送出去", body: c.message }), g(false);
       }
@@ -57095,7 +57156,7 @@ function CTA({ m: e, name: A, onClose: t }) {
   };
   return o.jsxs(Ot, { open: !!e, onClose: t, title: `哪裡不像 ${A}？`, children: [C && o.jsx("div", { className: "v4-quote", children: C }), o.jsx("div", { className: "chips v4-ooc-reasons", role: "radiogroup", "aria-label": "原因", children: tTA.map((c) => o.jsx("button", { className: `chip ${i === c.value ? "on" : ""}`, role: "radio", "aria-checked": i === c.value, onClick: () => n(c.value), children: c.label }, c.value)) }), o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["補充一句", o.jsx("em", { children: "選填" })] }), o.jsx("input", { className: "input", value: s, maxLength: 60, placeholder: "例：TA 不會這麼快就說喜歡", onChange: (c) => a(c.target.value), onKeyDown: (c) => {
     c.key === "Enter" && !c.nativeEvent.isComposing && B();
-  } })] }), o.jsx("p", { className: "small muted", style: { margin: "0 0 12px" }, children: "送出後 TA 會把這一輪重說一次，並記住這個回饋。" }), o.jsx("button", { className: "btn primary block", disabled: !i || r, onClick: () => {
+  } })] }), o.jsx("p", { className: "small muted", style: { margin: "0 0 12px" }, children: "送出後模型會在這段對話重新生成，可能使用額度。補充只在這段對話使用，請避免填入個資。" }), o.jsx("button", { className: "btn primary block", disabled: !i || r, onClick: () => {
     B();
   }, children: r ? "送出中…" : "送出，請 TA 重說" })] });
 }
@@ -57947,7 +58008,7 @@ function c5A() {
     J();
   } })] }), i === "rules" && o.jsxs("div", { style: { marginTop: 14 }, children: [o.jsx("p", { className: "small muted", children: "TA 必須遵守的規則，例如「不准叫我寶寶」「每天晚上十一點催我睡覺」「不要提到我前任」。" }), o.jsxs("div", { className: "row", style: { marginBottom: 8 }, children: [o.jsx("input", { className: "input", value: E, onChange: (H) => d(H.target.value), placeholder: "新增一條規則" }), o.jsx("button", { className: "btn primary", onClick: async () => {
     E.trim() && (await oA.post(`/api/characters/${e}/rules`, { content: E, global: f }), d(""), J());
-  }, children: "加入" })] }), o.jsxs("label", { className: "row small muted", style: { marginBottom: 14 }, children: [o.jsx("input", { type: "checkbox", checked: f, onChange: (H) => m(H.target.checked) }), " 套用到所有角色"] }), z.map((H) => o.jsxs("div", { className: "mem row", children: [o.jsxs("span", { className: "grow mem-wrap", children: [H.content, " ", H.global && o.jsx("span", { className: "tag gray", children: "全部角色" })] }), o.jsx("button", { className: "icon-btn", "aria-label": "刪除", onClick: () => oA.del(`/api/rules/${H.id}`).then(J), children: o.jsx(Vs, { size: 15 }) })] }, H.id)), o.jsxs("div", { className: "ooc-group", children: [o.jsxs("div", { className: "ooc-title", children: [o.jsx(nT, { size: 15, "aria-hidden": "true" }), "不像 TA 的回饋"] }), o.jsx("p", { className: "small muted", style: { margin: "0 4px 10px" }, children: "你在聊天裡長按 TA 的訊息、選「不像 TA」時留下的筆記。TA 之後說話會參考最近幾條；刪掉就不再參考。" }), q.length === 0 && o.jsx("p", { className: "small muted center", style: { padding: "10px 0" }, children: "目前沒有回饋筆記。" }), q.map((H) => o.jsxs("div", { className: "mem row ooc-note", children: [o.jsx("span", { className: "grow mem-wrap", children: H.content }), o.jsx("button", { className: "icon-btn", "aria-label": "刪除這則回饋", onClick: () => oA.del(`/api/rules/${H.id}`).then(J).catch(() => {
+  }, children: "加入" })] }), o.jsxs("label", { className: "row small muted", style: { marginBottom: 14 }, children: [o.jsx("input", { type: "checkbox", checked: f, onChange: (H) => m(H.target.checked) }), " 套用到所有角色"] }), z.map((H) => o.jsxs("div", { className: "mem row", children: [o.jsxs("span", { className: "grow mem-wrap", children: [H.content, " ", H.global && o.jsx("span", { className: "tag gray", children: "全部角色" })] }), o.jsx("button", { className: "icon-btn", "aria-label": "刪除", onClick: () => oA.del(`/api/rules/${H.id}`).then(J), children: o.jsx(Vs, { size: 15 }) })] }, H.id)), o.jsxs("div", { className: "ooc-group", children: [o.jsxs("div", { className: "ooc-title", children: [o.jsx(nT, { size: 15, "aria-hidden": "true" }), "不像 TA 的回饋"] }), o.jsx("p", { className: "small muted", style: { margin: "0 4px 10px" }, children: "每段對話只用最近 5 則仍有來源的語氣回饋。刪除回饋或原訊息後停止引用。無法核對對話的舊筆記僅供查看。" }), q.length === 0 && o.jsx("p", { className: "small muted center", style: { padding: "10px 0" }, children: "目前沒有回饋筆記。" }), q.map((H) => o.jsxs("div", { className: "mem row ooc-note", children: [o.jsxs("span", { className: "grow mem-wrap", children: [H.content,o.jsx("small",{className:"muted",children:H.scope==="conversation"?"（僅原對話）":"（舊版・僅供查看）"})] }), o.jsx("button", { className: "icon-btn", "aria-label": "刪除這則回饋", onClick: () => oA.del(`/api/rules/${H.id}`).then(J).catch(() => {
   }), children: o.jsx(Vs, { size: 15 }) })] }, H.id))] })] }), i === "open" && o.jsxs("div", { style: { marginTop: 14 }, children: [o.jsx("p", { className: "small muted", children: "還沒結束的事（約好要做的、等結果的、還在煩惱的）。TA 會主動追問後續。" }), o.jsxs("div", { className: "row", style: { marginBottom: 14 }, children: [o.jsx("input", { className: "input", value: p, onChange: (H) => y(H.target.value), placeholder: "例：下週三的面試結果" }), o.jsx("button", { className: "btn primary", onClick: async () => {
     p.trim() && (await oA.post(`/api/characters/${e}/unresolved`, { content: p }), y(""), J());
   }, children: "加入" })] }), s?.unresolved.length === 0 && o.jsx(so, { icon: "🌿", children: "目前沒有懸著的事。" }), s?.unresolved.map((H) => o.jsxs("div", { className: "mem row", children: [o.jsx("span", { className: "grow", children: H.content }), o.jsxs("button", { className: "btn sm", onClick: () => oA.post(`/api/unresolved/${H.id}/close`).then(J), children: [o.jsx(Sc, { size: 14 }), " 結束了"] })] }, H.id))] })] }), o.jsxs(Ot, { open: !!r, onClose: () => g(null), title: r === "new" ? "告訴 TA 一件事" : "更正這段記憶", children: [r !== "new" && o.jsx("p", { className: "small muted", style: { marginTop: -8 }, children: "舊的記憶會被標記為「已更正」並保留紀錄，不會被默默覆蓋。" }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "發生了什麼" }), o.jsx("textarea", { className: "textarea", value: I, onChange: (H) => C(H.target.value), placeholder: "例：我們第一次約會去了淡水看夕陽" })] }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "現在的狀態" }), o.jsx("input", { className: "input", value: B, onChange: (H) => c(H.target.value), placeholder: "例：一直說好要再去一次，還沒去" })] }), o.jsx("button", { className: "btn primary block", onClick: Y, children: "儲存" })] })] });
