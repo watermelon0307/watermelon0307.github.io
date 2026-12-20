@@ -130,14 +130,12 @@ async function load(files, i) {
 $('sample').onclick = async () => {
   try {
     const files = await Promise.all(
-      ['front', 'side', 'back']
-        .slice(0, count())
-        .map(
-          async (n) =>
-            new File([await (await fetch('art/' + n + '.webp')).blob()], '夜羽.webp', {
-              type: 'image/webp',
-            }),
-        ),
+      ['front', 'side', 'back'].slice(0, count()).map(
+        async (n) =>
+          new File([await (await fetch('art/' + n + '.webp')).blob()], '夜羽.webp', {
+            type: 'image/webp',
+          }),
+      ),
     )
     await load(files, 0)
     if (mode === 2) toast('範例只有三視圖，請另補右側圖片')
@@ -215,3 +213,26 @@ async function processBackground() {
   refresh()
 }
 draw()
+
+// WebP is supported by the editor. Tripo's upload endpoint accepts JPEG/PNG.
+// Re-encode only after confirmation to remove EXIF and keep each upload bounded.
+export async function uploadPng(file) {
+  const bitmap = await createImageBitmap(file)
+  const canvas = document.createElement('canvas')
+  try {
+    let scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height))
+    for (let i = 0; i < 4; i++) {
+      canvas.width = Math.round(bitmap.width * scale)
+      canvas.height = Math.round(bitmap.height * scale)
+      if (Math.min(canvas.width, canvas.height) < 32) break
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+      const png = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
+      if (png && png.size <= 8 * 1024 ** 2) return png
+      scale *= 0.78
+    }
+    throw Error('圖片比例或大小不適合上傳，請調整後再試')
+  } finally {
+    bitmap.close()
+    canvas.width = canvas.height = 0
+  }
+}

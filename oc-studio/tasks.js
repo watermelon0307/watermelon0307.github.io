@@ -1,6 +1,6 @@
 import { $, icon, esc, modal, number, toast, busy, dialog, download } from './common.js'
 import { config, unsupported, tiers } from './config.js'
-import { pictures, modeName } from './reference.js'
+import { pictures, modeName, uploadPng } from './reference.js'
 import { loadModel, localAssets, deleteLocal, example } from './editor.js'
 import { gateway } from './gateway.js'
 
@@ -32,38 +32,53 @@ const stageText = {
 }
 let auth = sessionStorage.getItem('oc.session') || '',
   status,
+  balance,
   jobs = [],
   timer,
   requestNumber = 0
 const active = (j) => !['failed', 'done', 'draft', 'cancelled'].includes(j.state)
+const edge = () => status?.backend === 'tripo-v3'
+const connected = () => !edge() || (status.cloud && status.connection === 'verified')
+function disconnect() {
+  auth = ''
+  balance = undefined
+  sessionStorage.removeItem('oc.session')
+  jobs = []
+  clearTimeout(timer)
+  $('count').textContent = '0'
+}
 async function api(path, method = 'GET', body, token = auth) {
-  const res = await fetch(gateway + path, {
-    method,
-    body,
-    headers: token ? { Authorization: 'Bearer ' + token } : {},
-    cache: 'no-store',
-    redirect: 'error',
-    signal: AbortSignal.timeout(method === 'POST' || path.includes('/files/') ? 180000 : 12000),
-  })
+  let res
+  try {
+    res = await fetch(gateway + path, {
+      method,
+      body,
+      headers: token ? { Authorization: 'Bearer ' + token } : {},
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(method === 'POST' || path.includes('/files/') ? 180000 : 25000),
+    })
+  } catch {
+    throw Error(method === 'POST' ? '未收到回執，請先查看生成任務，避免重複送出。' : '工作室後端連線失敗')
+  }
   if (!res.ok) {
     const data = await res.json().catch(() => null)
-    throw Error(typeof data?.detail === 'string' ? data.detail : '工作室後端未連線')
+    if (res.status === 401 && token && token === auth) disconnect()
+    throw Error(typeof data?.detail === 'string' ? data.detail : '工作室無法處理請求')
   }
   return path.includes('/files/') ? res.blob() : res.json()
 }
 function displayStatus() {
   const p = $('engine').value
-  const ready = status?.access && status.providers[p] && auth
+  const ready = status?.access && status.providers[p] && auth && connected()
   $('service').classList.toggle('online', !!ready)
-  $('service').querySelector('span').textContent = !status
-    ? '本機模式 · 後端未連線'
-    : !status.providers[p]
-      ? labels[p] + ' 未設定'
-      : !status.access
-        ? '工作室權限未設定'
-        : !auth
-          ? '連接工作室'
-          : labels[p] + ' 已設定'
+  const label = $('service').querySelector('span')
+  if (!status) label.textContent = '本機模式 · 後端未連線'
+  else if (!status.providers[p]) label.textContent = labels[p] + ' 未設定'
+  else if (!connected()) label.textContent = status.cloud ? 'Tripo 驗證失敗' : '資產庫未連線'
+  else if (!status.access) label.textContent = '工作室權限未設定'
+  else if (!auth) label.textContent = '連接工作室'
+  else label.textContent = edge() ? 'Tripo 已連線' : labels[p] + ' 已設定'
 }
 async function check() {
   try {
@@ -80,6 +95,14 @@ async function check() {
   }
   displayStatus()
 }
+async function verify(value) {
+  if (!edge()) return api('/jobs', 'GET', null, value)
+  const result = await api('/verify', 'GET', null, value)
+  if (!result.verified || !Number.isFinite(result.balance)) throw Error('Tripo 未確認帳戶狀態')
+  balance = result.balance
+  status.connection = 'verified'
+  status.cloud = true
+}
 function service() {
   const names = {
     triposr: 'TRIPOSR_HOME',
@@ -87,46 +110,81 @@ function service() {
     meshy: 'MESHY_API_KEY',
     hunyuan: 'HUNYUAN_API_BASE_URL',
   }
+  const connection = {
+    missing: '尚未設定金鑰',
+    verified: '帳戶已驗證',
+    denied: '請檢查金鑰及帳戶權限',
+    unreachable: '暫時無法連線',
+  }
+  const panel = edge()
+    ? `
+    <div class="row">工作室 API<small>已連線</small></div>
+    <div class="row">Tripo AI<small>${connection[status.connection] || '未驗證'}</small></div>
+    <div class="row">私有資產庫<small>${status.cloud ? '可連線' : '無法連線'}</small></div>
+    <div class="row">工作室權限<small>${auth ? '已登入' : status.access ? '需要存取碼' : '尚未設定'}</small></div>
+    ${auth && Number.isFinite(balance) ? `<div class="row">Tripo 可用點數<small>${number(balance)} 點 · 查詢時餘額</small></div>` : ''}
+    ${config().provider !== 'tripo' ? '<p>此站點目前只提供 Tripo AI。請切換生成引擎。</p>' : ''}
+    ${!status.providers.tripo || !status.access ? '<p>管理員需在 Supabase 的 Edge Functions Secrets 設定 TRIPO_API_KEY 和獨立的 OC_STUDIO_ACCESS_CODE。請勿在網頁輸入 API 金鑰。</p>' : ''}
+    <p>匯入與編輯不需登入。確認生成後才會傳送圖片並由 Tripo 計費。重開工作室可續查任務，請在七天內回來保存結果。</p>`
+    : `<p>${status ? '服務狀態依後端設定顯示，尚未驗證帳戶餘額或金鑰有效性。' : '目前為本機模式。可匯入、預覽與匯出模型。生成需要連接 OC Studio 後端。'}</p>
+    ${Object.keys(labels)
+      .map(
+        (k) =>
+          `<div class="row">${labels[k]}<small>${status?.providers[k] ? '已設定' : status ? '未設定' : '未連線'}</small></div>`,
+      )
+      .join('')}
+    ${status && (!status.providers[config().provider] || !status.access) ? `<p>請在後端設定 ${names[config().provider]} 與 OC_STUDIO_USERS。供應商金鑰只可存放於伺服器。</p>` : ''}`
   modal(
     '生成服務',
-    `
-   <p>${status ? '服務狀態依後端設定顯示，尚未驗證帳戶餘額或金鑰有效性。' : '目前為本機模式。可匯入、預覽與匯出模型。生成需要連接 OC Studio 後端。'}</p>
-   ${Object.keys(labels)
-     .map(
-       (k) =>
-         `<div class="row">${labels[k]}<small>${status?.providers[k] ? '已設定' : status ? '未設定' : '未連線'}</small></div>`,
-     )
-     .join('')}
-   ${!status?.providers[config().provider] || !status?.access ? `<p>請在後端設定 ${names[config().provider]} 與 OC_STUDIO_USERS。供應商金鑰只可存放於伺服器。</p>` : ''}
-   ${status?.access && !auth ? '<label>工作室存取碼<input id="code" type="password" autocomplete="off" placeholder="請勿輸入 API 金鑰"></label><button class="primary" id="login">連接工作室</button>' : ''}
-   ${auth ? '<button id="logout" class="wide">中斷連接</button>' : ''}
-   <button class="wide" id="recheck">重新檢查</button>`,
+    `${panel}
+    ${status?.access && !auth && (!edge() || status.providers.tripo) ? '<label>工作室存取碼<input id="code" type="password" autocomplete="off" autocapitalize="off" placeholder="請勿輸入 API 金鑰"></label><button class="primary" id="login">連接工作室</button>' : ''}
+    ${auth ? '<button class="wide" id="logout">中斷連接</button>' : ''}
+    <button class="wide" id="recheck">重新檢查</button>`,
   )
-  $('recheck').onclick = async () => {
+  $('recheck').onclick = async (e) => {
+    e.currentTarget.disabled = true
     await check()
-    service()
-  }
-  if ($('login'))
-    $('login').onclick = async () => {
-      const value = $('code').value.trim()
+    if (edge() && auth) {
       try {
-        if (!value) throw Error('請輸入存取碼')
-        await api('/jobs', 'GET', null, value)
+        await verify(auth)
+      } catch (error) {
+        balance = undefined
+        toast(error.message)
+      }
+    }
+    displayStatus()
+    if (dialog.open && $('recheck')) service()
+  }
+  if ($('login')) {
+    $('code').onkeydown = (e) => {
+      if (e.key === 'Enter') $('login').click()
+    }
+    $('login').onclick = async (e) => {
+      const button = e.currentTarget
+      const value = $('code').value.trim()
+      button.disabled = true
+      try {
+        if (!value || /^(tsk_|sk-|Bearer )/i.test(value))
+          throw Error('請使用工作室存取碼，請勿輸入 API 金鑰')
+        await verify(value)
+        if (!dialog.open || !button.isConnected) return
         auth = value
         sessionStorage.setItem('oc.session', auth)
+        $('code').value = ''
         dialog.close()
         displayStatus()
         refresh()
-        toast('已連接工作室')
-      } catch (e) {
-        toast(e.message)
+        toast(edge() ? '已連接 Tripo · 可用 ' + number(balance) + ' 點' : '已連接工作室')
+      } catch (err) {
+        toast(err.message)
+      } finally {
+        button.disabled = false
       }
     }
+  }
   if ($('logout'))
     $('logout').onclick = () => {
-      auth = ''
-      sessionStorage.removeItem('oc.session')
-      jobs = []
+      disconnect()
       displayStatus()
       refresh()
       dialog.close()
@@ -158,22 +216,33 @@ $('generate').onclick = async () => {
     document.querySelector('#creation .scroll').scrollTop = 0
     return
   }
-  if (!status?.providers[cfg.provider] || !auth) {
+  if (!status?.providers[cfg.provider] || !auth || !connected()) {
     await check()
     service()
     return
   }
+  const cloud = edge()
+  const requestId = cloud ? crypto.randomUUID() : undefined
   const draft = cfg.provider === 'triposr'
+  const details = cfg.options.includes('parts')
+    ? '部件分離會輸出無貼圖網格。'
+    : cfg.tier === 'PRO'
+      ? '包含 20K 面重拓撲及雙足骨骼。'
+      : ''
+  const privacy = cloud ? '將以移除相片資訊的 PNG 副本存入私有資產庫。' : ''
   const plan = tiers.find((t) => t[0] === cfg.tier)?.[1]
   confirmAction(
     draft ? '建立草稿' : '生成模型',
     draft
       ? '將上傳圖片至工作室的 CPU 推論服務。請使用已去背圖片。此實驗輸出只供幾何檢視，運算需數分鐘，不扣虹幣。'
-      : `${cfg.name} · ${cfg.mode} · ${plan} · ${cfg.format}。將傳送 ${files.length} 張圖片至工作室與 ${labels[cfg.provider]}。預估 ${number(cfg.estimate)} 虹幣，尚未啟用虹幣扣款。供應商將依實際使用收費，確認後才會送出。`,
+      : `${cfg.name} · ${cfg.mode} · ${plan} · ${cfg.format}。將傳送 ${files.length} 張圖片至工作室與 ${labels[cfg.provider]}。預估 ${number(cfg.estimate)} 虹幣，尚未啟用虹幣扣款。${details}${privacy}供應商將依實際使用收費，確認後才會送出。`,
     async () => {
       const body = new FormData()
-      body.append('config', JSON.stringify(cfg))
-      files.forEach((file) => body.append('images', file))
+      body.append('config', JSON.stringify(cloud ? { ...cfg, requestId, confirmed: true } : cfg))
+      for (const file of files) {
+        if (cloud) body.append('images', await uploadPng(file), 'reference.png')
+        else body.append('images', file)
+      }
       await api('/jobs', 'POST', body)
       await refresh()
       showTasks()
@@ -301,10 +370,14 @@ async function refresh() {
     if (data.some((j) => j.state === 'draft' && jobs.some((old) => old.id === j.id && active(old))))
       toast('幾何草稿已就緒，請從生成任務檢視')
     jobs = data
+    displayStatus()
     $('count').textContent = jobs.filter(active).length
     drawJobs()
   } catch {
-    if (seq === requestNumber) $('service').querySelector('span').textContent = '無法同步任務'
+    if (seq === requestNumber) {
+      if (auth) $('service').querySelector('span').textContent = '無法同步任務'
+      else displayStatus()
+    }
   }
   if (auth && seq === requestNumber) timer = setTimeout(refresh, jobs.some(active) ? 4000 : 30000)
 }

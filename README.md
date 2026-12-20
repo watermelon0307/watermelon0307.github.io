@@ -3,7 +3,7 @@
 
 ## [OC Studio 3D · 原創角色工坊](oc-studio/)
 
-從「形象」右上角的立方體開啟。支援參考圖、匯入 GLB 與 VRM、材質編輯、版本儲存和模型匯出。AI 生成需要另行啟動[工作室後端](tools/oc-studio/README.md)，GitHub Pages 僅提供靜態前端。
+從「形象」右上角的立方體開啟。支援參考圖、匯入 GLB 與 VRM、材質編輯、版本儲存和模型匯出。正式站透過 Supabase 串接 Tripo，需[設定伺服器金鑰與工作室存取碼](tools/oc-studio/README.md)才能生成。
 
 ## [QQ Bot · 萬物互聯](https://watermelon0307.github.io/os/Connect.html#qq)
 

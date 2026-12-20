@@ -34,7 +34,7 @@ def configuration(provider, tier, options, fmt, name, count):
             "estimate": 0,
             "count": 1,
         }
-    costs = {"BASIC": (7000, 20000), "HD": (12800, 60000), "PRO": (24800, 100000)}
+    costs = {"BASIC": (7000, 20000), "HD": (12800, 60000), "PRO": (24800, 20000)}
     extra = {"views": 2800, "rig": 5800, "parts": 8800}
     if tier not in costs or fmt not in ("GLB", "GLTF", "OBJ", "FBX"):
         raise ValueError
@@ -51,6 +51,8 @@ def configuration(provider, tier, options, fmt, name, count):
     options = set(options)
     if tier == "PRO":
         options.add("rig")
+    if "parts" in options and "rig" in options:
+        raise ValueError
     price, faces = costs[tier]
     price += sum(extra[k] for k in options if not (tier == "PRO" and k == "rig"))
     models = {

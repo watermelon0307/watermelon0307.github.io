@@ -1,6 +1,25 @@
 # 餘溫 OC Studio 3D
 
-工作室入口為 `/oc-studio/`，也能從《餘溫》的「形象」頁右上角立方體開啟。介面使用繁體中文。GitHub Pages 可以直接提供前端，AI 生成需要 FastAPI 後端。
+工作室入口為 `/oc-studio/`，也能從《餘溫》的「形象」頁右上角立方體開啟。介面使用繁體中文。正式站由 Supabase 代接 Tripo，亦可自行部署 FastAPI 後端。
+
+## 正式站 Tripo 連線
+
+[線上工作室](https://watermelon0307.github.io/oc-studio/) 由 GitHub Pages 提供。在正式網域，生成請求會送至本專案的 Supabase Edge Function `oc-studio`。此函式只接 Tripo API v3，其他引擎可用下方的 FastAPI 版本。未取得工作室授權時，匯入、預覽、本機版本和匯出仍可使用。
+
+1. 在 [Tripo 開發者控制台](https://developers.tripo3d.ai/en/keys) 取得 API 金鑰，設定供應商用量上限並確認可用點數。
+2. 在[專案 Edge Functions Secrets](https://supabase.com/dashboard/project/lsgxrixqabdtlabjqyuz/functions/secrets) 設定 `TRIPO_API_KEY` 及 `OC_STUDIO_ACCESS_CODE`。後者必須是獨立的隨機存取碼，建議密碼管理器產生 32 位英數字。禁止將任一憑證貼到聊天、Git、工作流程記錄或前端程式。
+3. 點工作室下方的服務狀態，再按「重新檢查」。只需在「工作室存取碼」輸入第二個值。登入會以 Tripo 的 [GET /v3/account/balance](https://developers.tripo3d.ai/en/docs/account) 驗證帳戶，這一步不建立模型。只有持有存取碼的人能查詢餘額或操作任務。關閉分頁或點「中斷連接」可移除這個瀏覽器分頁的存取碼。
+4. 選擇單張立繪、三視圖或四個視角。確認送出後，瀏覽器將去除照片中繼資料的 PNG 副本上傳至私有資產庫與 Tripo，最長邊 2048 像素、每張不超過 8 MiB。伺服器只保留實際送出的版本，原始檔請另外留存。Tripo 依實際 API 用量計費，虹幣欄位僅供試算。
+5. 在「生成任務」查看階段、點數和 Tripo 回報的進度，完成後開啟或下載 GLB。部件分離會生成未貼圖網格，不能搭配骨骼。專業版使用 20K 面智慧重拓撲與雙足綁定。取消只停止後續步驟，已交給 Tripo 的工作可能繼續計費。
+
+### 維運與限制
+
+* 這是單人工作室。取得工作室存取碼者可使用該 Tripo 帳戶的點數、檢視及刪除該工作室全部資產。請勿將存取碼交給公開訪客。換碼不影響既有資料。切換擁有者前應先處理舊資產。
+* [服務狀態](https://lsgxrixqabdtlabjqyuz.supabase.co/functions/v1/oc-studio/status) 只公開服務可用性。設定生效後須看到 `connection` 為 `verified`、`access` 和 `cloud` 皆為 true，再透過工作室存取碼登入。登入與帳戶可用不保證特定模型權限、點數充足或生成品質。
+* 函式使用 Supabase 管理的資料庫連線與儲存憑證。首次通過工作室授權時建立獨立 schema `warmth_oc_studio` 與私有 Bucket `warmth-oc-studio`。任務資料表啟用 RLS，禁止匿名或一般前端角色直接讀寫。GLB 通過結構檢查後才列為完成，最大 150 MiB。請備份資料並追蹤儲存空間及流量。刪除工作室任務不會清除供應商紀錄。
+* 同時最多三個活動任務。Edge Function 使用有限時間的背景處理，Tripo 會繼續執行已送出的階段。離開頁面較久時，後續階段或下載可能要等再次登入才續跑。請在 [Tripo 的七天保留期](https://developers.tripo3d.ai/en/docs/task-query) 內回來保存結果。提交結果不明時會停止自動送出，先到 Tripo 確認帳單再手動重試。
+* 變更後端時，在「後端部署（Supabase）」工作流程中只指定 `functions=oc-studio` 及 `migrations=skip`。預設來源限定 `https://watermelon0307.github.io`。其他網域需調整 `oc-studio/gateway.js` 與後端 `OC_STUDIO_ORIGIN`。不要將個人憑證放進兩者。
+* 在專案根目錄使用 `deno test --node-modules-dir=none --allow-env --allow-read tools/oc-studio/edge_test.ts` 執行離線測試。若另提供 `TEST_DATABASE_URL` 指向本機 127.0.0.1 的一次性空白 PostgreSQL，並預先建立 anon 及 authenticated 角色，加入 `--allow-net=127.0.0.1` 可執行資料庫整合測試。不要使用正式資料庫。
 
 ## 在自己的電腦執行
 
@@ -26,7 +45,7 @@ python -m uvicorn server:app --host 127.0.0.1 --port 8130 --workers 1
 6. GLB 可匯出原始檔、編輯後 GLB、內嵌資料的 GLTF 或當前姿勢的 OBJ 幾何。編輯版以 Three.js 重建，第三方擴充和特殊材質可能無法保留。VRM 提供原檔與 OBJ。三渲二預覽、線框、描邊、場景燈光不會烘焙進模型。相機按鈕可下載透明背景 PNG。
 7. 同一網站、瀏覽器與餘溫身分下，可開啟「我的 VRM」，或將外部 VRM 原檔加入餘溫形象庫。到餘溫「形象」頁選擇角色並綁定。不同網域的 IndexedDB 無法共用。
 
-## 開放真實生成
+## 自架 FastAPI 生成服務
 
 管理員在伺服器上提供環境變數後重啟服務。工作室存取碼與供應商 API 金鑰是不同憑證。禁止把金鑰、存取碼、SQLite 或上傳資料放進靜態網站、Git 或前端設定。
 
@@ -56,7 +75,7 @@ python -m uvicorn server:app --host 127.0.0.1 --port 8130 --workers 1
 
 在工作室底部點服務狀態，輸入剛才印出的隨機工作室存取碼。此碼僅存於該分頁的 sessionStorage，可手動中斷連接。前端的「已設定」僅表示後端存在必要設定，無法保證供應商帳戶餘額、權限、金鑰或模型版本有效。
 
-若在 GitHub Pages 使用獨立後端，請把 `oc-studio/gateway.js` 的 gateway 改為自己可信任的完整 HTTPS API 前綴，例如 `https://api.example.org/api/oc`，並設定 OC_STUDIO_ORIGIN。若由 FastAPI 同源提供前端則維持預設。
+若要改用另一個獨立後端，請把 `oc-studio/gateway.js` 的 gateway 改為自己可信任的完整 HTTPS API 前綴，例如 `https://api.example.org/api/oc`，並設定 OC_STUDIO_ORIGIN。若由 FastAPI 同源提供前端則維持預設。
 
 ### 支援範圍
 

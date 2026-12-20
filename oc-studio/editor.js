@@ -34,7 +34,14 @@ function dbOp(action) {
     req.onsuccess = () => {
       const db = req.result
       const tx = db.transaction('versions', 'readwrite')
-      const result = action(tx.objectStore('versions'))
+      let result
+      try {
+        result = action(tx.objectStore('versions'))
+      } catch (error) {
+        db.close()
+        reject(error)
+        return
+      }
       tx.oncomplete = () => {
         db.close()
         resolve(result.result)
@@ -48,7 +55,15 @@ function dbOp(action) {
 }
 export async function localAssets() {
   try {
-    return (await dbOp((s) => s.getAll())).reverse()
+    const versions = await dbOp((s) => s.getAll())
+    // WebKit's private store can clone an ArrayBuffer but rejects Blob and File.
+    for (const v of versions) {
+      if (v.bytes) {
+        v.blob = new Blob([v.bytes], { type: 'model/gltf-binary' })
+        delete v.bytes
+      }
+    }
+    return versions.reverse()
   } catch {
     toast('瀏覽器未開放本機儲存')
     return []
@@ -249,18 +264,23 @@ $('save').onclick = () => {
       thumb.width = 120
       thumb.height = Math.round((120 * c.height) / c.width)
       thumb.getContext('2d').drawImage(c, 0, 0, 120, thumb.height)
-      await dbOp((s) =>
-        s.add({
-          name,
-          created: Date.now(),
-          blob: source.blob,
-          thumb: thumb.toDataURL('image/webp'),
-          state: obj.state(),
-          kind: source.draft ? '幾何草稿' : obj.kind,
-          draft: source.draft,
-          job: source.job,
-        }),
-      )
+      const version = {
+        name,
+        created: Date.now(),
+        thumb: thumb.toDataURL('image/webp'),
+        state: obj.state(),
+        kind: source.draft ? '幾何草稿' : obj.kind,
+        draft: source.draft,
+        job: source.job,
+      }
+      const { blob } = source
+      try {
+        await dbOp((s) => s.add({ ...version, blob }))
+      } catch (error) {
+        if (!['DataCloneError', 'UnknownError'].includes(error?.name)) throw error
+        const bytes = await blob.arrayBuffer()
+        await dbOp((s) => s.add({ ...version, bytes }))
+      }
       dialog.close()
       toast('已儲存至我的資產')
     } catch {
