@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 
 const files=['os/Angel.html','os/angel/an-core.js?v=20261220studio','os/angel/an-fm.js?v=20261220studio',
-  'os/angel/an-library.js?v=20261220shelf','os/angel/studio.mjs','os/angel/angel.css?v=20261220studio',
+  'os/angel/an-library.js?v=20261220shelf','os/angel/studio.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261220studio',
   'os/angel/an-club.js?v=20261220tap','os/air/album.mjs','os/air/album.css',
   'os/air/music.mjs','yw-angel-room.js'];
 
@@ -29,6 +29,8 @@ export async function prepare(page,old){
     db.tx(()=>{
       db.run("INSERT INTO an_rooms (id,kind,host,title,created_at) VALUES (?,?,?,?,?)",
         'offline_fm','radio','offline_char','保留下來的電台',stamp);
+      db.run("INSERT INTO an_rooms (id,kind,host,title,created_at) VALUES (?,?,?,?,?)",
+        'offline_own','radio','me','離線自編工作室',stamp);
       db.run("INSERT INTO an_shows (id,room,host,title,segs,basis,created_at,played_at) VALUES(?,?,?,?,?,?,?,?)",
         'offline_fm_1','offline_fm','offline_char','備份前的一集',
         JSON.stringify([{text:'日出前的海灘',who:'offline_char',basis:{},gen:'ai'}]),'{}',stamp,stamp+3000);
@@ -107,5 +109,44 @@ export async function verify(page,build,boot){
     return [album.likes,album.point,state.marks.map(x=>x.id),state.history];
   });
   assert.deepEqual(saved,[['rain'],null,['offline_fm_1'],[]]);
-  return {checked:files.length,marks:saved[2].length,likes:saved[0].length};
+  await reopened.locator('#ansheet .an-sh-h [data-a=close]').click();
+  const own=async frame=>{
+    await frame.locator('[data-a=fm-open][data-id=offline_own]').click();
+    await frame.locator('.an-fm [data-bar] [data-a=fm-studio]').click();
+    await frame.locator('.fm-editor [data-title]').waitFor();
+  };
+  await own(reopened);
+  await reopened.locator('.fm-editor [data-title]').fill('離線聲景');
+  await reopened.locator('.fm-editor textarea').fill('沒有網路時寫下的段落。');
+  await reopened.locator('.fm-editor select').selectOption('garden');
+  await reopened.locator('.fm-editor [data-edit=save]').click();
+  await reopened.locator('.fm-editor [data-status]').filter({hasText:'已儲存'}).waitFor();
+  await reopened.locator('.fm-editor [data-edit=file]').click();
+  await reopened.locator('.fm-editor [data-filename]').fill('離線備用稿');
+  await reopened.locator('.fm-editor [data-edit=write-file]').click();
+  await reopened.locator('.fm-editor [data-status]').filter({hasText:'已另存'}).waitFor();
+  await page.evaluate(()=>__yuwenLocal.flush());
+  await boot();
+  const restored=await oldEpisode(page);
+  await own(restored);
+  assert.equal(await restored.locator('.fm-editor [data-title]').inputValue(),'離線聲景');
+  assert.equal(await restored.locator('.fm-editor textarea').inputValue(),'沒有網路時寫下的段落。');
+  assert.equal(await restored.locator('.fm-editor select').inputValue(),'garden');
+  await restored.locator('.fm-editor [data-edit=files]').click();
+  await restored.locator('.fm-editor [data-edit=read-file]').filter({hasText:'離線備用稿'}).click();
+  await restored.locator('.fm-editor [data-edit=replace]').waitFor();
+  await restored.locator('.fm-editor [data-edit=edit]').click();
+  await restored.locator('.fm-editor [data-edit=review]').click();
+  await restored.locator('.fm-editor [data-edit=finish]').click();
+  await restored.locator('.an-fm [data-a=fm-play]').first().click();
+  await restored.locator('.fm-score[data-songst=playing]').filter({hasText:'植物睡前'}).waitFor();
+  await restored.locator('[data-score-time]').filter({hasText:'0:01'}).waitFor();
+  await restored.locator('.an-fm [data-a=fm-stop]').click();
+  const storage=await page.evaluate(()=>{
+    const db=YWVecMemApp.db;
+    return [db.getSetting('an:fm.studio.offline_own',null).draft,
+      db.get("SELECT COUNT(*) n FROM an_shows WHERE room='offline_own' AND gen='user' AND host='me'").n];
+  });
+  assert.deepEqual(storage,[null,1]);
+  return {checked:files.length,marks:saved[2].length,likes:saved[0].length,authored:storage[1]};
 }

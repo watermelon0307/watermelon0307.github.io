@@ -348,7 +348,7 @@ async function checkChat(expected) {
     }
     if(fm&&expected===build){
       report.fm=await fm.verify(page,build,()=>boot(build));
-      pass('換版後離線播放原創電台，重啟保留收藏與舊節目，沒有自動記錄歌曲位置');
+      pass('換版後離線聽原創電台、編輯草稿和儲存節目，重啟保留收藏與舊節目，沒有自動記錄歌曲位置');
     }
     if(air&&expected===build){
       report.air=await air.verify(page,build,()=>boot(build));
@@ -789,7 +789,7 @@ try {
     await page.goto(base+'/check.html');
     pass(drop+' 更新中斷時，角色群保留原有訊息及草稿');
   }
-  if(fm)for(drop of ['os/angel/an-library.js','os/air/album.mjs']){
+  if(fm)for(drop of ['os/angel/an-library.js','os/air/album.mjs','os/angel/studio.mjs','os/air/program-file.mjs']){
     const state=await update();
     assert.equal(state,'redundant','缺少原創電台或書籤元件時應保留舊版');
     assert.deepEqual(await shell(old),report.original);

@@ -7,6 +7,16 @@
 - 「ANGEL.NET → 直播 → 電台」內也可聽原創選集。獨立播放器的收藏只留在瀏覽器，和餘溫身分分開。兩邊預設都不記住歌曲位置，打開後約每八秒及暫停、跳段時保存，取消勾選會清除。
 - 角色電台的「我的收聽」可搜尋標題、歌手、歌名及主持稿，從命中的段落聽起。同一集能存多個書籤。「稍後播放」可以重新排序，播完一集後由你選下一集。角色節目延續原有收聽時間設定，預設記錄段落，能暫停或清除全部收聽歷史。清除包含回收區的播放時間，保留書籤和稍後播放。
 
+## 自編節目與隨身聽
+
+1. 在「ANGEL.NET → 直播 → 電台」按「開電台」，選「自己主持」並取名。個人電台與自己角色的電台都可以開「自編節目」。停播後只能檢視、匯出或清除草稿。
+2. 每集最多 12 段，標題 48 字，每段 320 字。字幕和配樂可擇一。純字幕至少停留 3.5 秒，超過時每字 0.23 秒。配樂每段 48 秒。可重新排序、單段試播、整集試播和下載 SRT，純音樂段落不產生字幕。
+3. 「確認加入節目單」只在本機建立一集「我自編」。播放時不會把自編文字交給朗讀、搜歌或模型服務。想再修改可「改編成新稿」，原集保留。自編不會自動轉到群組、角色記憶或公開動態。
+4. 「另存到虛擬檔案」會先預覽，再建立獨立副本。副本不會因為清除稿件而刪除，可能隨已啟用的雲端備份保存。匯入前可取消，確定取代時會再次比對檔案身分、版本和內容。若另一頁已改稿，請先匯出手邊這份再讀取新稿。
+5. [隨身聽](../angel-fm-player.html)內含《潮線郵局》，可直接開啟[節目稿](../angel-fm-example.fm.json)，[下載字幕](../angel-fm-example.srt)，或開啟你完成的稿件。播放器不會連網、存檔或在離開頁面時繼續播放。瀏覽器不允許讀檔時，可由餘溫的「貼上或複製稿件」選取文字，手動複製貼到隨身聽。
+
+交換檔為 UTF-8 的 `.fm.json`，上限 64 KiB。只接受 `type: warmth.fm.program`、`version: 1`、`title` 與有序的 `parts`。每段限 `text` 和 `score`。曲目為本機原創曲代號或空字串。文字一律當純文字處理。請先自行檢查標題和稿件裡的私人資訊。空白未完成的草稿可以帶回編輯器，不能直接播放。
+
 ## 本機資料與升級
 
 原創播放器和角色節目直接使用目前身分的 SQLite 與備份機制，群組的播出順序另由伺服器驗證。這次個人收聽更新不需要雲端遷移。查詢、收藏和進度變更不清空動態分頁快取。
@@ -14,6 +24,7 @@
 | 入口 | 內容與限制 |
 | --- | --- |
 | `GET /api/an/fm/album` 和 `POST /api/an/fm/album` | 每個身分一份 `an:fm.album`。只接受九首內的曲目，不重複。位置為空或小於 48,000 毫秒。舊版本號無法蓋掉後來的收藏。 |
+| `GET /api/an/rooms/:id/fm/studio` 和對應的 POST | `an:fm.studio.<電台>` 保存本機草稿和上次加入節目單的回執。依目前身分、主持權、開台時間及版本檢查操作，成功後才在同一筆交易裡更新 `an_shows` 和草稿。重送同一版本不重複建集。 |
 | `GET /api/an/rooms/:id/fm/library` 和對應的 POST | `an:fm.listen.<電台>` 只保留偏好、版本和參照。寫入驗證當前身分、電台、節目、建立時間、段落和版本。重新排序會再確認相鄰節目。 |
 | `POST /api/an/rooms/:id/fm/search` | 本機查詢涵蓋較早的節目，略過刪除項目。每集只回傳首個符合段落的摘要，搜尋詞不寫入設定或網址。 |
 | `GET /api/an/rooms/:id/fm/episode/:sid` | 播放前複查電台存取權。封鎖、節目移除或角色切換會中止讀取。 |
@@ -77,6 +88,8 @@
 
 ### 個人電台
 
+- `node tools/air-test/reader-build.mjs --write` 由共用格式、樂譜、範例稿及播放程式重建單檔隨身聽與 SRT。省略 `--write` 檢查版本。需要獨立四首 MP3 時，指定 `FM_EXAMPLE_FILE=/tmp/letters.mp3 node tools/air-test/record.mjs --example --write`。
+- `tools/air-test/{reader,studio,studio-api}.e2e.mjs` 測試音訊輸出、字幕時間、離線貼稿、草稿衝突、虛擬檔案匯入、重複提交、使用者隔離和交易回復。`node --test tools/air-test/program-file.test.mjs` 驗證檔案格式。
 - `node tools/air-test/album-build.mjs --write` 以共用播放器重建單檔版。`node tools/air-test/record.mjs --write` 用 Chromium 和 FFmpeg 從九首 WAV 樣本建立 MP3 章節。不帶 `--write` 可檢查現有產物。
 - `tools/air-test/{album,portable,guide,library,listening}.e2e.mjs` 分別驗收身分隔離與舊版拒寫、斷網播放與 WAV、原生 MP3 章節、真實 SQLite 清單與手機操作。`node tools/device-test/run.js angel-fm` 複查舊節目。
 - `OFFLINE_FM=1 node tools/check/offline-upgrade.e2e.mjs` 模擬書籤或播放器載入中斷、舊節目保留、換版後斷網收聽、收藏和離線重啟。可指定 `OFFLINE_BASE` 為前一版網站目錄。
