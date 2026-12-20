@@ -56,6 +56,12 @@ try{
   assert.equal(layout.preload,'none');assert.equal(layout.autoplay,false);
   assert.equal(layout.paused,true);assert.equal(layout.size,0);assert.equal(layout.small,0);
   assert.equal(requests.length,0);
+  const group=q('details').filter({hasText:'把自編內容播給群友'});
+  await group.locator('summary').tap();
+  assert.match(await group.innerText(),/前往群組電台[\s\S]+確認播出這段[\s\S]+不會自動播出/);
+  assert(await group.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
+  await group.locator('summary').tap();
+  assert.equal(requests.length,0);
   assert.deepEqual(await q('.chapters b').allTextContents(),Object.values(trackNames));
   const rows=q('.chapters a');
   assert.equal(await rows.count(),9);

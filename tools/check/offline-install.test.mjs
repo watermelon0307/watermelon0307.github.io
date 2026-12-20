@@ -76,7 +76,7 @@ const playFiles=[play,'os/play/app.mjs','os/play/session.mjs','os/play/views.mjs
 const museumFiles=["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"],museum=museumFiles[0];
 const groups='os/Group.html', groupFiles=[groups,'os/group.css','os/group.js','os/group-info.js','os/skin/Group.css'];
 const air='os/Air.html', sharedAudio='os/shared/voice.mjs';
-const radioFiles=[air,'os/air/app.mjs','os/air/styles.css','os/air/dusk.svg','os/air/music.mjs','os/air/program.mjs',
+const radioFiles=[air,'os/air/script.mjs','os/air/program-file.mjs','os/air/app.mjs','os/air/styles.css','os/air/dusk.svg','os/air/music.mjs','os/air/program.mjs',
   'os/air/session.mjs','os/air/strings.mjs','os/air/views.mjs','os/shared/markup.mjs','os/shared/uuid.mjs',sharedLive,sharedAudio,'os/stage/cast.mjs'];
 const table='os/Table.html',trpg='os/TrpgClub.html',documents='os/Files.html';
 const music='os/OST.html';
