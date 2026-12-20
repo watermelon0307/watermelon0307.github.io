@@ -248,6 +248,17 @@ export class AirSession {
     return this.send('mix',{p_show:source.id,p_me:current.me,p_op:op,p_body:body,
       p_edition:op==='ask'?null:source.edition,p_index:op==='ask'?null:index});
   }
+  async broadcast(text,track,source,index){
+    this.check();
+    const live=this.show;
+    if(!source||!mayWrite(live,source)||!live.host||live.me!==live.owner||live.me!==this.me?.id||
+       live.mix?.script!==1||source.mix?.script!==1)throw fault('LINK_AIR_HOST');
+    if(live.edition!==source.edition||track&&index!==deckAt(live,this.time()).index){
+      this.plan(0);throw fault('LINK_AIR_STALE');
+    }
+    return this.send('script',{p_show:live.id,p_me:live.me,p_scope:live.scope,p_edition:source.edition,
+      p_index:index,p_text:text,p_track:track});
+  }
   async change(act,body={},source=this.show){
     if (!source||source.id!==this.show?.id||source.scope!==this.show.scope) throw fault('LINK_AIR_STALE');
     if((act==='note'||act==='cast')&&!source.host)return this.desk(act,source.me,source,body);

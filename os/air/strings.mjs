@@ -1,5 +1,19 @@
 // Traditional Chinese is the canonical key. Translations are loaded with air only.
 const rows=`
+自編節目|自编节目|自作番組|내가 만든 방송|My scripts
+讀不到虛擬檔案，請重新開啟。|读不到虚拟文件，请重新打开。|仮想ファイルを開き直してください。|가상 파일을 다시 열어 주세요.|Cannot read virtual files. Open them again.
+請先用自編節目核對格式，填好標題與所有段落。|请先用自编节目核对格式，填好标题与所有段落。|自作番組で形式、タイトルと全パートを確認してください。|내가 만든 방송에서 형식과 제목, 모든 부분을 확인하세요.|Check the format, title and every part in the radio editor.
+選擇虛擬檔案裡的 .fm.json。核對後一次只播一段。|选择虚拟文件里的 .fm.json。核对后一次只播一段。|仮想ファイルから .fm.json を選び、確認したパートだけを放送します。|가상 파일에서 .fm.json을 선택하고 확인한 부분만 방송하세요.|Choose a .fm.json from virtual files. Review and air one part at a time.
+這一頁沒有節目稿。在 ANGEL.NET 的自編節目裡另存到虛擬檔案，再回來選取。|这一页没有节目稿。在 ANGEL.NET 的自编节目里另存到虚拟文件，再回来选取。|このページには台本がありません。ANGEL.NET の自作番組から仮想ファイルに保存してください。|이 페이지에는 대본이 없습니다. ANGEL.NET 방송 편집기에서 가상 파일로 저장한 뒤 선택하세요.|No scripts on this page. Save one to virtual files in the ANGEL.NET radio editor first.
+選擇要核對的段落。標記只代表這次已收到播出確認。|选择要核对的段落。标记只代表本次已收到播出确认。|パートを選んで確認してください。印は今回確認できた放送分のみです。|검토할 부분을 선택하세요. 표시는 이번에 방송 확인을 받은 부분에만 나타납니다.|Choose a part to review. Marks only show broadcasts confirmed in this session.
+純字幕|纯字幕|字幕のみ|자막만|Captions only
+純音樂|纯音乐|音楽のみ|음악만|Music only
+已播出|已播出|放送済み|방송됨|Aired
+群組與節目|群组与节目|グループと番組|그룹과 방송|Group and show
+這一段已播過，再確認會重播。|这一段已播过，再确认会重播。|放送済みです。確認するともう一度放送されます。|이미 방송했습니다. 확인하면 다시 방송됩니다.|Already aired. Confirm to air it again.
+兩秒後開始配樂，會取代目前這首。待播清單保留。|两秒后开始配乐，会取代当前这首。待播清单保留。|2秒後に曲が切り替わります。待ちリストは残ります。|2초 뒤 현재 곡을 바꿉니다. 대기 목록은 유지됩니다.|Music starts in two seconds and replaces the current track. The queue stays intact.
+只發布這一段，群組可收聽與回看。請確認沒有私人內容。|只发布这一段，群组可收听与回看。请确认没有私人内容。|このパートだけを公開します。グループ内で再生・見返しができるため、個人情報がないか確認してください。|이 부분만 공개합니다. 그룹에서 다시 볼 수 있으니 개인 정보가 없는지 확인하세요.|Only this part goes live. The group can replay it. Check for private details before airing.
+確認播出這段|确认播出这段|このパートを放送|이 부분 방송하기|Confirm and air
 雨巷散步|雨巷散步|雨の小道|비 오는 골목길|Rainy Lane
 第一班晨車|第一班晨车|朝の始発|아침 첫차|First Train
 潮池倒影|潮池倒影|潮だまりの影|조수 웅덩이의 풍경|Tide Pool Reflections

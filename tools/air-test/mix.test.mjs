@@ -88,3 +88,17 @@ test('replay interleaves public text, omits cancelled music, clips and exports o
   assert.match(copy,/雨巷散步[\s\S]+現在聽見了[\s\S]+植物睡前/);
   assert.doesNotMatch(copy,/紙飛機|午夜|PRIVATE|風箏/);
 });
+
+test('the script permission and viewer scope must survive confirmation and the song boundary',async()=>{
+  const calls=[],s=new AirSession({session:()=>({id:'host'})},()=>true,()=>{});
+  const accepted={...show,mix:{...show.mix,script:1}};
+  Object.assign(s,{me:{id:'one'},enabled:true,show:accepted,time:()=>now+span,
+    plan:()=>{},send:(name,args)=>calls.push([name,args])});
+  const send=(src,index=1)=>s.broadcast('一段話','rain',src,index);
+  for(const source of [null,show,{...accepted,scope:'changed'}])await assert.rejects(send(source),{code:'LINK_AIR_HOST'});
+  await assert.rejects(send({...accepted,edition:10}),{code:'LINK_AIR_STALE'});
+  await assert.rejects(send(accepted,0),{code:'LINK_AIR_STALE'});
+  assert.deepEqual(calls,[]);
+  await send(accepted);
+  assert.deepEqual(calls,[['script',{p_show:'evening',p_me:'one',p_scope:'local',p_edition:11,p_index:1,p_text:'一段話',p_track:'rain'}]]);
+});

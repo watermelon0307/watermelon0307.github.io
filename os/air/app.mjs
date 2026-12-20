@@ -11,7 +11,11 @@ const progress=$('#progress'),notice=$('#notice'),uncertain=$('#uncertain');
 const s=new AirSession(L,()=>W.isCurrentProfile(),notify);
 const music=new ScorePlayer(()=>renderMusic(true));
 let voice,interval,noticeTimer,modal=null,task=null,renderKey='',lastFeed='',lastMix='';
-let castRetry=null,unsent=null;
+let castRetry=null,unsent=null,scriptRetry=null;
+// No text or file names persist across shows. A mark is local to this
+// rendering and only appears after a server receipt (including a retry).
+const aired=new Map();
+const marks=row=>aired.get(row.id+'-'+row.rev)||new Set();
 const local=()=>s.enabled&&s.alive&&W.isCurrentProfile();
 const active=d=>local()&&modal===d&&(!d.show||d.show.id===s.show?.id&&d.show.scope===s.show?.scope)&&
   (!d.writer||mayWrite(s.show,d.show,s.time()))&&
@@ -102,6 +106,7 @@ function release(){
   paper.replaceChildren();
   bottom.replaceChildren();
   cached.delete(bottom);
+  aired.clear();
   lastFeed=renderKey=lastMix='';
 }
 function renderVoice(err){
@@ -226,7 +231,12 @@ function captureDraft(){
   unsent=form.elements.text.value ? {show:renderKey,user:s.user,kind:form.elements.kind.value,value:form.elements.text.value} : null;
 }
 function notify(why,obj) {
+  if(obj?.name==='script'&&why==='receipt'&&scriptRetry&&obj.args.p_show===renderKey){
+    const {row,index}=scriptRetry;
+    aired.set(row.id+'-'+row.rev,marks(row).add(index));
+  }
   if (!s.pending)castRetry=null;
+  if (!s.pending&&(why==='closed'||why==='receipt'))scriptRetry=null;
   if (why==='voice'){voice?.wake();return;}
   if (why==='heartbeat'){renderMusic();return;}
   if (why==='receipt') {
@@ -365,6 +375,45 @@ async function replayControl(key,r){
   replay(r);
 }
 
+async function openScripts(show,cursor){
+  require(show.host&&show.phase==='live'&&show.mix?.script===1,'LINK_AIR_HOST');
+  const d=dialog('progress',t('自編節目'),t('準備中…'),{writer:true});
+  try{
+    const m=await import('./script.mjs');
+    if(!active(d))return;
+    require(m.presenting(s.show,show),'LINK_AIR_HOST');
+    const page=await m.choices(W,cursor);
+    if(active(d)&&m.presenting(s.show,show))dialog('scripts',t('自編節目'),v.scripts(page),{m,page,writer:true});
+  }catch(e){if(active(d))close();throw e;}
+}
+async function handleScript(key,id,d){
+  require(d&&active(d)&&d.m?.presenting(s.show,d.show),'LINK_AIR_HOST');
+  const {m,row,file}=d;
+  const list=(r,f)=>dialog('scriptList',t('自編節目'),v.scriptParts(f,marks(r)),{m,row:r,file:f,writer:true});
+  if(key==='scriptRead'&&d.type==='scripts'){
+    const selected=d.page.items[Number(id)];
+    require(selected);
+    const doc=await m.selectFile(W,selected);
+    if(active(d))list(selected,doc);
+    return;
+  }
+  if(key==='scriptBack'&&d.type==='scriptPreview')return list(row,file);
+  if(key==='scriptPart'&&d.type==='scriptList'){
+    const index=Number(id);
+    const part=m.partForAir(file.chapters[index]);
+    return dialog('scriptPreview',t('發布前確認'),v.scriptPreview(s.show,part,marks(row).has(index)),
+      {m,row,file,index,...part,writer:true});
+  }
+  if(key==='scriptSend'&&d.type==='scriptPreview'){
+    try{
+      const ack=await m.submitPart(W,s,d,()=>active(d),()=>{scriptRetry={row,index:d.index};});
+      if(ack&&local()&&s.show?.id===d.show.id)status(t('已播出'));
+    }finally{if(!s.pending)scriptRetry=null;}
+    return;
+  }
+  throw fault('CHANGED');
+}
+
 async function cast(show) {
   require(mayWrite(s.show,show,s.time()),'LINK_AIR_DESK');
   const d=dialog('progress',t('角色主持'),t('準備中…'),{writer:true});
@@ -407,6 +456,15 @@ async function action(key,id,d){
   if(key==='angel')return W.go('Angel.html');
   if(key==='refresh')return s.refresh();
   if(key==='retry'){
+    if(s.pending?.name==='script'){
+      const prior=s.pending,m=await import('./script.mjs');
+      const {p_show,p_me,p_text,p_track,p_scope}=prior.args;
+      require(scriptRetry&&m.presenting(s.show)&&p_show===s.show.id&&p_me===s.show.me&&
+        p_scope===s.show.scope,'CHANGED');
+      await m.validatePart(W,scriptRetry,p_text,p_track);
+      s.check();
+      require(prior===s.pending&&m.presenting(s.show)&&p_scope===s.show.scope,'CHANGED');
+    }
     if ((s.pending?.args.p_act??s.pending?.args.p_op)==='cast'){
       require(castRetry&&castRetry.show.id===s.target&&s.show?.phase==='live'&&
         castRetry.show.scope===s.show.scope,'CHANGED');
@@ -493,6 +551,12 @@ async function action(key,id,d){
     return;
   }
   if(key==='report')return dialog('report',t('檢舉'),v.reporting(d.item),{item:d.item});
+  if(key==='scripts'||key==='scriptMore'){
+    const cursor=key==='scriptMore'&&d?.type==='scripts'?d.page.next:0;
+    require(Number.isSafeInteger(cursor)&&cursor>=0);
+    return openScripts(a,cursor);
+  }
+  if(['scriptRead','scriptPart','scriptBack','scriptSend'].includes(key))return handleScript(key,id,d);
   if(key==='cast')return cast(a);
   if(key==='station'){
     const station=d.stations[Number(id)];

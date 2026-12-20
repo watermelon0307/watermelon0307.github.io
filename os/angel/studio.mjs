@@ -21,13 +21,15 @@ export async function openStudio({AN,box,id,current,timeFor,finish,copyId}) {
   box.innerHTML='<section class="fm-editor" data-no-press aria-label="自編節目">'+
     '<div class="fm-e-head"><strong data-desk-title></strong><span data-status role="status"></span></div>'+
     '<p class="an-hint" data-explain></p><p data-issue role="alert"></p>'+
-    '<div data-resolution></div><div data-body></div>'+
+    '<div data-resolution></div><div data-air-start hidden><p class="an-hint">副本已儲存。前往群組電台只會打開節目單，開播後仍需逐段確認。</p>'+
+    '<div class="fm-e-tools"><button type="button" data-edit="open-air">前往群組電台 ↗</button></div></div><div data-body></div>'+
     '<input type="file" accept=".json,application/json" hidden data-source aria-label="匯入稿件"></section>';
   const root=box.firstElementChild;
   const $=q=>root.querySelector(q);
   const btn=(key,label,attr='')=>'<button type="button" data-edit="'+key+'" '+attr+'>'+esc(label)+'</button>';
   const body=$('[data-body]'),status=$('[data-status]'),issue=$('[data-issue]');
   const source=$('[data-source]'),resolution=$('[data-resolution]');
+  const airStart=$('[data-air-start]');
   const {limits}=initial;
   let state=initial,doc=clone(initial.draft||first()),saved=clone(doc);
   let screen='edit',incoming=null,erase=-1,conflict=false,processing=false;
@@ -141,6 +143,7 @@ export async function openStudio({AN,box,id,current,timeFor,finish,copyId}) {
     return writing;
   }
   function modified(){
+    airStart.hidden=true;
     prepared=null;
     stop();counter();clearTimeout(saveTimer);
     if(conflict||!state.open)return;
@@ -218,6 +221,7 @@ export async function openStudio({AN,box,id,current,timeFor,finish,copyId}) {
     });
   }
   function draw(){
+    airStart.hidden=true;
     stop();problem('');
     $('[data-desk-title]').textContent=screen==='review'?'核對成品':screen==='incoming'?'匯入前核對':screen==='discard'?'清除草稿？':'自編節目';
     $('[data-explain]').textContent=!state.open?'已停播，保留的草稿可以匯出。':
@@ -336,6 +340,16 @@ export async function openStudio({AN,box,id,current,timeFor,finish,copyId}) {
     const b=e.target.closest('[data-edit]');
     if(!b||b.disabled||processing||!visible())return;
     const key=b.dataset.edit,row=b.closest('fieldset'),i=row?+row.dataset.row:-1;
+    if(key==='open-air'&&!airStart.hidden&&screen==='edit'&&AN.LIVE&&AN.W?.go){
+      if(navigator.onLine===false){show('群組電台需要網路。副本已另存，連網後再前往。');return;}
+      stop();
+      perform(async()=>{
+        if(!await flush()||!visible()||airStart.hidden)return;
+        AN.room?.stopAll('leave');
+        AN.W.go('Air.html',b);
+      });
+      return;
+    }
     if(key==='export'){exportFile();return;}
     if(key==='reload'){
       resolution.innerHTML='<p>尚未儲存的修改會被取代。確定讀取最新稿？</p><div class="fm-e-tools">'+
@@ -417,6 +431,7 @@ export async function openStudio({AN,box,id,current,timeFor,finish,copyId}) {
         if(!visible())return;
         copy=null;screen='edit';draw();box.scrollTop=0;
         note('已另存 '+r.title);AN.toast('已另存到虛擬檔案');
+        airStart.hidden=!(AN.LIVE&&AN.W?.go);
       });
       return;
     }

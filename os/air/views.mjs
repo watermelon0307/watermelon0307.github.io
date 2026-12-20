@@ -52,6 +52,8 @@ export const message=e=>({
   name_conflict:t('已有同名檔案，請換個名稱。'),out_of_space:t('虛擬檔案空間不足。'),
   AUDIO:t('無法播放，請確認瀏覽器是否允許聲音。'),REQUIRED:t('請檢查必填欄位。'),
   LOCAL:t('請從餘溫主畫面開啟此應用。'),POSITION:t('節目有更新，請重新開啟回看。'),
+  SCRIPT_FILES:t('讀不到虛擬檔案，請重新開啟。'),
+  SCRIPT_FORMAT:t('請先用自編節目核對格式，填好標題與所有段落。'),
   CHANGED:t('來源已變動，請重新選取。'),AI:t('生成失敗，未發送。請確認模型設定與額度。'),
   no_model:t('請先在餘溫設定可使用的 AI 模型。'),role_permission:t('角色資料已變動，請重新選角。'),
   ai_empty:t('沒有取得完整的演出，未發送。'),position_changed:t('來源已變動，請重新選取。')
@@ -167,6 +169,7 @@ ${s.phase==='planned'&&h`
 ${s.phase==='live'&&!s.muted&&h`
   ${button('tracks',s.host?t('播放曲目'):t('點歌'),'primary','','music')}
   ${(s.host||guestWriter(s))&&button('cast',t('角色主持'))}
+  ${s.host&&s.mix?.script===1&&button('scripts',t('自編節目'))}
   ${s.host&&button('roster',t('主持台'))}
   ${s.host&&button('end',t('結束直播'),'flat danger')}`}
 ${s.phase==='ended'&&h`${button('replay',t('節目回看'),'primary')}${button('save',t('存入虛擬檔案'))}`}
@@ -351,3 +354,37 @@ export function replay(r){
       ${button('replaySound',r.sound?t('關閉配樂'):t('開啟配樂'))}
     </div><small>${t('依照發言順序回看，略去空白時間。配樂需自行開啟。')}</small>`;
 }
+
+// File names and unselected parts stay entirely in this host's dialog.
+export const scripts=page=>h`<p>${t('選擇虛擬檔案裡的 .fm.json。核對後一次只播一段。')}</p>
+  <div class="sheetRows">${page.items.map((f,i)=>h`
+    <button type="button" class="slot" data-act="scriptRead" data-id="${i}">
+      <span class="grow"><strong dir="auto">${f.title}</strong><small>v${f.rev}</small></span>${icon('next')}
+    </button>`)}</div>
+  ${!page.items.length&&h`<p>${t('這一頁沒有節目稿。在 ANGEL.NET 的自編節目裡另存到虛擬檔案，再回來選取。')}</p>`}
+  <div class="row">${page.cursor>0&&button('scripts',t('回到最新'))}
+    ${page.next!==null&&button('scriptMore',t('更早的節目'))}</div>`;
+export const scriptParts=(file,done)=>h`
+  <strong dir="auto">${file.title}</strong>
+  <small>${t('選擇要核對的段落。標記只代表這次已收到播出確認。')}</small>
+  <div class="sheetRows">${file.chapters.map(c=>h`
+    <button type="button" class="slot" data-act="scriptPart" data-id="${c.i}">
+      <span>${c.i+1}</span><span class="grow">
+        <strong>${song(c.score)||t('純字幕')}${done.has(c.i)&&h` · ${t('已播出')}`}</strong>
+        <small dir="auto">${c.text?Array.from(c.text).slice(0,48).join(''):t('純音樂')}</small>
+      </span>${icon('next')}
+    </button>`)}</div>
+  <div class="row">${button('scripts',t('返回'))}</div>`;
+export const scriptPreview=(show,part,repeat)=>h`
+  <div class="panel mix">
+    <small>${t('群組與節目')}</small>
+    <strong dir="auto">${show.name}</strong><span dir="auto">${show.title}</span>
+  </div>
+  ${repeat&&h`<strong>${t('這一段已播過，再確認會重播。')}</strong>`}
+  <div class="panel mix" data-script-preview>
+    ${part.text&&h`<strong>${t('主持人')}</strong><p dir="auto" class="scriptCopy">${part.text}</p>`}
+    ${part.track&&h`<strong>♫ ${song(part.track)} · 0:48</strong>
+      <small>${t('兩秒後開始配樂，會取代目前這首。待播清單保留。')}</small>`}
+  </div>
+  <small>${t('只發布這一段，群組可收聽與回看。請確認沒有私人內容。')}</small>
+  <div class="row">${button('scriptBack',t('返回'))}${button('scriptSend',t('確認播出這段'),'primary')}</div>`;

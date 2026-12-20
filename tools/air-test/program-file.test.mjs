@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {randomUUID} from 'node:crypto';
 import '../../yw-files.js';
+import {partForAir,presenting,submitPart,validatePart} from '../../os/air/script.mjs';
 import {trackNames} from '../../os/air/music.mjs';
 import {packet,validPacket,filename,readProgram,prepareCopy,saveCopy,listPrograms,serialize} from '../../os/air/program-file.mjs';
 
@@ -82,4 +83,33 @@ test('paged file picker filters unrelated file types, size, suffix and a trashed
   assert(first.items.concat(next.items).every(r=>r.title.startsWith('節目')));
   assert.equal(reads.length,0);
   assert(writes.length>53);
+});
+
+test('only an approved local chapter can be transferred, even if focus changes during file read',async t=>{
+  const {W}=store(t);
+  const row=await saveCopy(W,prepareCopy(doc),'一張時刻表');
+  const source={id:'show',scope:'room',host:true,owner:'a',me:'a',phase:'live',mix:{script:1}};
+  const {text,track}=partForAir({text:' 今天從老街出發。\r\n',score:'sunrise'});
+  const d={row,index:0,text,track,show:source,mixIndex:-1};
+  const sent=[];
+  const s={show:source,broadcast:(...items)=>sent.push(items)};
+  const cancel={api:async path=>{
+    const file=await W.api(path);
+    s.show={...source,scope:'changed'};
+    return file;
+  }};
+  const queue=w=>submitPart(w,s,d,()=>true,()=>sent.push('confirmed'));
+  for(const update of [{host:false},{muted:true},{mix:{}},{phase:'ended'},{me:'b'},{owner:'b'}]){
+    assert(!presenting({...source,...update},source));
+  }
+  assert.throws(()=>partForAir({text:'\u202e隱藏',score:'rain'}),{code:'SCRIPT_FORMAT'});
+  assert.throws(()=>partForAir({text:' ',score:''}),{code:'SCRIPT_FORMAT'});
+  await assert.rejects(validatePart(W,d,text,'kite'),{code:'CHANGED'});
+  await assert.rejects(validatePart(W,{row,index:1},text,track),{code:'CHANGED'});
+  await assert.rejects(queue(cancel),{code:'CHANGED'});
+  await assert.rejects(queue(W),{code:'LINK_AIR_HOST'});
+  assert.deepEqual(sent,[]);
+  s.show=source;
+  await queue(W);
+  assert.deepEqual(sent,['confirmed',[doc.parts[0].text,'sunrise',source,-1]]);
 });

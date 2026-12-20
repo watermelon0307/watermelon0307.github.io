@@ -161,3 +161,7 @@
 @media (prefers-color-scheme:dark) {
   #air {color-scheme:dark;--fg:#eaf6f0;--dim:#abc1c4;--edge:#c6e3da29;--hot:#ffb49f;--blue:#9fdbdb;--card:#173240de;--field:#132937;--soft:#243e4b;--accent:#92dcce;--contrast:#0b2934;background:radial-gradient(ellipse at 10% -10%,#363941,transparent 62%),#0e202d}
 }
+#air .sheetRows,#air .sheetRows .grow{min-width:0;overflow-wrap:anywhere}
+#air .sheetRows .slot{align-items:center}
+#air .sheetRows .grow{display:grid;gap:3px}
+#air .scriptCopy{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
