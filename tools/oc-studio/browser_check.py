@@ -58,6 +58,20 @@ def exercise(browser, url, folder):
     assert page.get_attribute("#hand", "aria-pressed") == "true"
     page.click(".remove")
     assert not page.is_disabled("#orbit")
+    # Firefox may keep an earlier checkbox as the paste target.
+    page.focus("#showStage")
+    page.focus("#resetScene")
+    page.evaluate(
+        """async () => {
+          const image = await (await fetch('art/front.webp')).blob()
+          const file = new File([image], 'pasted.webp', {type:'image/webp'})
+          const event = new Event('paste', {bubbles:true, cancelable:true})
+          Object.defineProperty(event, 'clipboardData', {value:{files:[file]}})
+          document.querySelector('#showStage').dispatchEvent(event)
+        }"""
+    )
+    page.wait_for_function("document.querySelector('#name').textContent === 'pasted'")
+    page.click(".remove")
     page.click("#next")
     assert "side" in page.get_attribute("#figure", "src")
     page.click("#tiers button:nth-child(3)")

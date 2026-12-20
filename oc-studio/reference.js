@@ -79,10 +79,14 @@ input.onchange = () => {
   input.value = ''
 }
 document.addEventListener('paste', (e) => {
+  // Firefox can dispatch paste on the previously selected checkbox even
+  // after focus has moved. Only defer to controls that accept text.
+  const focused = document.activeElement
   if (
     $('creation').hidden ||
     document.querySelector('dialog').open ||
-    e.target.matches('input,textarea,select,[contenteditable]')
+    focused?.isContentEditable ||
+    focused?.matches('textarea, input:not([type=checkbox], [type=range], [type=color])')
   )
     return
   const files = Array.from(e.clipboardData?.files || []).filter((f) => f.type.startsWith('image/'))
