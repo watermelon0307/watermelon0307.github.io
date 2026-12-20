@@ -16,6 +16,7 @@ const file=(kind,alter=false)=>{
 const dir=await mkdtemp(join(tmpdir(),'warmth-cut-'));
 try{
   await withAngel(async page=>{
+    page.setDefaultTimeout(30000);
     const calls=[],dialogs=[];
     page.on('request',r=>{if(/warmth_link_|\/rest\/v1|\/api\/(?:llm|ai\/)|PRIVATE_SOURCE/.test(r.url()))calls.push(r.method());});
     const f=page.frameLocator('iframe[src*="Quill.html"]').last(),q=s=>f.locator(s);
@@ -172,8 +173,33 @@ try{
       assert.equal(await btn('stop').count(),0);
       console.log('Back in the editor.');
       await go('tab','output');
-      await press(btn('export','movie'));await press(btn('stop'));await ok();
+      // Pause delivery of the real first JPEG. Otherwise a short movie
+      // can finish before WebKit completes the tap on the stop control.
+      await q('canvas').evaluate(()=>{
+        const original=HTMLCanvasElement.prototype.toBlob;
+        HTMLCanvasElement.prototype.toBlob=function(done,type,...args){
+          if(type!=='image/jpeg')return original.call(this,done,type,...args);
+          HTMLCanvasElement.prototype.toBlob=original;
+          original.call(this,blob=>{
+            window.deliverLateFrame=()=>{done(blob);return blob.size;};
+          },type,...args);
+        };
+      });
+      await press(btn('export','movie'));
+      await q('canvas').evaluate(()=>new Promise((yes,no)=>{
+        const start=performance.now();
+        function ready(){
+          if(window.deliverLateFrame)return yes();
+          if(performance.now()-start>7000)return no(Error('First JPEG never arrived'));
+          requestAnimationFrame(ready);
+        }
+        ready();
+      }));
+      await press(btn('stop'));await ok();
+      assert(await q('canvas').evaluate(()=>window.deliverLateFrame())>100);
+      await q('canvas').evaluate(()=>new Promise(yes=>requestAnimationFrame(()=>yes())));
       assert.equal(await q('.reel-result [download]').count(),0);
+      console.log('Stopped at first encoded JPEG. Its late callback produced no download.');
       await go('export','list');
       const addr=await q('.reel-result a').getAttribute('href');
       await page.evaluate(()=>document.dispatchEvent(new CustomEvent('yowen:logout')));

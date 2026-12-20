@@ -22,13 +22,12 @@ try{
     const store=library({owner:'editor',live:()=>true,writable:()=>true});
     const signal=new AbortController().signal;
     const cuts=(shape,length)=>m.edit(m.create('夜行',shape),'add',0,{...m.frame(null,'雨後的車站'),to:length});
-    if(!await available(cuts('tall',3)))return null;
     const issue=async run=>{
       try{await run();return null;}catch(e){return e.message;}
     };
     const list=[];
     const source=await inspect(new Blob([Uint8Array.from(atob(audio),s=>s.charCodeAt(0))]),'audio',signal);
-    for(const [shape,length,sound] of [['tall',3,false],['square',423,true]]){
+    for(const [shape,length,sound] of [['tall',3,false],['wide',121,false],['square',423,true]]){
       let doc=cuts(shape,length);
       if(sound)doc=m.edit(doc,'music',0,{media:source.media,start:0,offset:0,volume:80});
       if(!await available(doc))continue;
@@ -51,28 +50,34 @@ try{
         }
       }finally{info.close();}
       const original=await store.confirm(row,signal);
-      list.push({stop,short,broken,progress,tracks,positions,frames:info.frames,bytes:movie.size,
+      list.push({shape,stop,short,broken,progress,tracks,positions,frames:info.frames,bytes:movie.size,
         size:[info.width,info.height],same:original.rev===row.rev});
     }
     return list;
   },inputs().audio);
-  if(process.env.CHECK_WEBKIT!=='1')assert.equal(result?.length,2);
-  for(const [i,item] of (result||[]).entries()){
+  if(process.env.CHECK_WEBKIT!=='1')assert.equal(result?.length,3);
+  for(const item of result){
     console.log(item);
-    const n=i?423:3;
+    const i=item.shape==='square',n=i?423:item.shape==='tall'?3:121;
     assert.equal(item.stop,'CUT_SCOPE');
     assert.equal(item.short,'CUT_SLOW');
     assert.equal(item.broken,'CUT_RECORDER');
     assert.equal(item.same,true);
     assert.equal(item.frames,n);
     assert.equal(item.progress,n);
-    assert.deepEqual(item.size,i?[900,900]:[720,1280]);
+    assert.deepEqual(item.size,i?[900,900]:item.shape==='tall'?[720,1280]:[1280,720]);
     assert.deepEqual(item.positions,[n-1,1,Math.floor(n/2)]);
     assert.equal(item.tracks.length,i?2:1);
     assert.equal(item.tracks[0].count,n);
     assert.equal(item.tracks[0].last,(n-1)*100);
     if(i)assert.equal(item.tracks[1].count,n*5+1);
   }
+  assert.equal(await page.evaluate(async()=>{
+    const m=await import('/os/quill/reel-model.mjs');
+    const {available}=await import('/os/quill/reel-compact.mjs');
+    Object.defineProperty(window,'VideoEncoder',{value:undefined,configurable:true});
+    return available(m.create('軟體備援'));
+  }),false);
   assert.deepEqual(errors,[]);
-  if(!result)console.log('VP8 WebCodecs unavailable. The export control stays hidden.');
+  if(!result.length)console.log('VP8 export unavailable for these canvas shapes.');
 }finally{await browser.close();srv.close();}

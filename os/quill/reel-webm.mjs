@@ -48,7 +48,7 @@ const videoTrack=(w,h)=>el(0xae,u(0xd7,1),u(0x73c5,1),u(0x83,1),u(0x9c,0),
 const audioTrack=(opus,delay)=>el(0xae,u(0xd7,2),u(0x73c5,2),u(0x83,2),u(0x9c,0),
   el(0x86,text('A_OPUS')),el(0x63a2,opus),u(0x56aa,delay),u(0x56bb,80000000),
   el(0xe1,el(0xb5,float(48000)),u(0x9f,1)));
-const cue=(time,offset)=>el(0xbb,u(0xb3,time),el(0xb7,u(0xf7,1),u(0xf1,offset)));
+const cue=(time,offset)=>el(0xbb,u(0xb3,time),el(0xb7,u(0xf7,1),el(0xf1,number(offset,4))));
 const ms=1000/ticks;
 export const group=2*ticks; // each cluster starts on a seekable key frame
 export function mux(width,height,video,audio,opus){
@@ -62,7 +62,11 @@ export function mux(width,height,video,audio,opus){
   }
   const desc=info(duration);
   const tracks=el(0x1654ae6b,videoTrack(width,height),...(delay?[audioTrack(opus,delay)]:[]));
-  let offset=seek(0).length+desc.length+tracks.length;
+  // Keep the seek index before the clusters. A Blob reader may not
+  // support a second range request to the end during initial demux.
+  const startOfCues=seek(0).length+desc.length+tracks.length;
+  const indexBytes=el(0x1c53bb6b,...Array.from({length:Math.ceil(frames/group)},(_,i)=>cue(i*group*ms,0))).length;
+  let offset=startOfCues+indexBytes;
   const clusters=[],index=[];
   for(let from=0;from<frames;from+=group){
     const start=from*ms,end=Math.min(frames,from+group);
@@ -87,7 +91,8 @@ export function mux(width,height,video,audio,opus){
     clusters.push(cluster);
   }
   const cues=el(0x1c53bb6b,...index);
-  const file=new Blob([header,prefix(0x18538067,offset+cues.length),seek(offset),desc,tracks,...clusters,cues],
+  check(cues.length===indexBytes,'CUT_OUTPUT');
+  const file=new Blob([header,prefix(0x18538067,offset),seek(startOfCues),desc,tracks,cues,...clusters],
     {type:'video/webm'});
   check(file.size<=maxOutput,'CUT_OUTPUT');
   return file;

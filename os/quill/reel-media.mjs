@@ -83,22 +83,72 @@ export async function seek(el,seconds,signal){
     if(id!=null)el.cancelVideoFrameCallback?.(id);
   }
 }
-export async function openMedia(file,kind,signal){
+// Some WebKit Blob readers lose track of the beginning of a large WebM
+// after a backward seek. For supported VP8 files feed the local bytes in
+// order. No URL, filename or decoded frame ever leaves this tab.
+async function localStream(file,signal){
+  const Source=globalThis.MediaSource||globalThis.ManagedMediaSource;
+  if(!Source?.isTypeSupported||file.size>maxFile)return null;
+  const header=new TextDecoder().decode(await file.slice(0,4096).arrayBuffer());
+  live(signal);
+  if(!header.includes('V_VP8')||(!header.includes('WARMTH')&&file.size<1024*1024))return null;
+  const format=header.includes('A_OPUS')?'video/webm;codecs="vp8,opus"':'video/webm;codecs="vp8"';
+  try{
+    if(!Source.isTypeSupported(format))return null;
+    return {format,media:new Source()};
+  }catch{return null;}
+}
+async function feed(stream,el,url,file,signal){
+  const {media,format}=stream;
+  await wait(media,'sourceopen',()=>{el.src=url;},signal);
+  const buffer=media.addSourceBuffer(format);
+  const chunk=1024*1024;
+  for(let i=0;i<file.size;i+=chunk){
+    const data=await file.slice(i,i+chunk).arrayBuffer();
+    live(signal);
+    await wait(buffer,'updateend',()=>buffer.appendBuffer(data),signal);
+    check(!el.error&&media.readyState==='open','CUT_MEDIA');
+  }
+  media.endOfStream();
+  if(el.readyState<2)await wait(el,'loadeddata',()=>{},signal);
+  check(!el.error&&el.buffered.length&&el.buffered.start(0)<.1,'CUT_MEDIA');
+}
+export async function openMedia(file,kind,signal,preferStream=true){
   live(signal);
   const type=mime(new Uint8Array(await file.slice(0,32).arrayBuffer()),kind);
   check(type,'CUT_MEDIA');live(signal);
   const still=kind==='photo';
-  const url=URL.createObjectURL(file.slice(0,file.size,type));
+  const stream=preferStream&&type==='video/webm'?await localStream(file,signal):null;
+  live(signal);
+  const url=URL.createObjectURL(stream?.media||file.slice(0,file.size,type));
   const el=still?new Image():document.createElement(kind==='audio'?'audio':'video');
   let closed=false;
   function close(){
     if(closed)return;
     closed=true;signal.removeEventListener('abort',close);
-    if(!still)el.pause();
-    el.removeAttribute('src');
+    const decoding=!still&&el.hasAttribute('src')&&!el.error&&(el.readyState<2||el.seeking);
+    if(!still&&!el.paused)el.pause();
     el.remove();
-    if(!still)el.load();
     URL.revokeObjectURL(url);
+    if(!decoding){
+      el.removeAttribute('src');
+      if(!still)el.load();
+      return;
+    }
+    // Re-entering load() from an in-flight seek or initial demux can
+    // stall the WebKit media thread. The element is already detached,
+    // muted, stopped and its blob URL revoked. Release the decoder when
+    // the current operation settles, even if it never emits an event.
+    let timer;
+    const events=['loadeddata','error','seeked','abort'];
+    function release(){
+      clearTimeout(timer);
+      for(const event of events)el.removeEventListener(event,release);
+      el.removeAttribute('src');
+      if(!el.seeking&&(el.readyState>=2||el.error))el.load();
+    }
+    for(const event of events)el.addEventListener(event,release,{once:true});
+    timer=setTimeout(release,2500);
   }
   signal.addEventListener('abort',close,{once:true});
   try{
@@ -113,7 +163,8 @@ export async function openMedia(file,kind,signal){
         document.body.append(el);
       }
     }
-    await wait(el,still?'load':'loadeddata',()=>{el.src=url;},signal);
+    if(stream)await feed(stream,el,url,file,signal);
+    else await wait(el,still?'load':'loadeddata',()=>{el.src=url;},signal);
     if(!still&&el.duration===Infinity){
       // A browser-produced WebM may only expose its length after a seek.
       await wait(el,'seeked',()=>{el.currentTime=1e7;},signal);
@@ -124,7 +175,11 @@ export async function openMedia(file,kind,signal){
     const width=still?el.naturalWidth:el.videoWidth,height=still?el.naturalHeight:el.videoHeight;
     if(kind!=='audio')check(width>0&&height>0&&width*height<=(still?24000000:8847360),'CUT_DIM');
     return {el,frames,width,height,type,close};
-  }catch(e){close();throw e;}
+  }catch(e){
+    close();live(signal);
+    if(stream&&!['CUT_DIM','CUT_DURATION'].includes(e.message))return openMedia(file,kind,signal,false);
+    throw e;
+  }
 }
 export async function inspect(file,kind,signal,expected=null){
   live(signal);
