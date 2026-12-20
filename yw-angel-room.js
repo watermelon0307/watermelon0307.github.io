@@ -1441,7 +1441,9 @@
   }
 
   function listenState(db, room) {
-    var data = db.getSetting(LISTEN_KEY + room, null);
+    return listenRecord(db.getSetting(LISTEN_KEY + room, null));
+  }
+  function listenRecord(data) {
     if (data == null) return { v: 1, rev: 0, remember: true, history: [], later: [], marks: [] };
     if (data.v !== 1 || !Number.isSafeInteger(data.rev) || data.rev < 0 || typeof data.remember !== 'boolean' ||
         !['history', 'marks', 'later'].every(function (k) {
@@ -1643,6 +1645,109 @@
     return {v:1,items,total,skipped,token,offset:p.offset,limit:LINEUP_LIMIT};
   }
 
+  // A private, read-only index over the existing stations. The search
+  // text is a POST body, never a URL or a persisted search history.
+  const FM_SHELF_BATCH=48;
+  function fmShelf(D,p){
+    const stale=()=>err('節目或收聽紀錄有變動。請重新整理後再選。',409);
+    if(typeof D.current!=='function'||!L().current(D))return err('身分已變更，請重開電台。',409);
+    const validId=s=>typeof s==='string'&&s.length>0&&s.length<=120&&!/[\s\u0000-\u001f\u007f<>"'`\\]/.test(s);
+    const time=n=>Number.isSafeInteger(n)&&n>=0;
+    if(!studioFields(p,['v','tab','text','kind','cursor','pick'])||p.v!==1||
+        !['continue','marks','later','search'].includes(p.tab)||
+        !['all','user','special','story','radio'].includes(p.kind)||
+        typeof p.text!=='string'||p.text.length>100||/[\u0000-\u001f\u007f]/.test(p.text))
+      return err('請確認收聽分類和搜尋內容。');
+    const {tab,kind,cursor,pick}=p,term=norm(p.text);
+    const lookup=tab==='search',resume=tab==='continue';
+    if(lookup?!term:!!p.text)return err('請輸入節目、電台、主持人或歌曲關鍵字。');
+    if(cursor!=null&&(!studioFields(cursor,['stamp','id'])||!time(cursor.stamp)||!validId(cursor.id)))
+      return err('請重新載入列表。');
+    if(pick!=null&&(cursor!=null||!studioFields(pick,['id','at','i','room','roomAt'])||
+      !validId(pick.room)||!validId(pick.id)||!time(pick.at)||!time(pick.roomAt)||!time(pick.i)))
+      return err('請重新選取節目。');
+    const db=fmDb(D.db),args=[];
+    const stamp=resume?'s.played_at':'s.created_at';
+    const cond=[
+      "r.kind='radio' AND r.deleted_at IS NULL AND s.deleted_at IS NULL",
+      "((s.gen='user' AND s.host='me') OR (s.gen='ai' AND s.host=r.host))",
+      "NOT EXISTS (SELECT 1 FROM an_blocks b WHERE b.target=r.host AND b.kind='block')"
+    ];
+    if(resume)cond.push('s.played_at IS NOT NULL');
+    if(!lookup){
+      cond.push('EXISTS (SELECT 1 FROM settings t WHERE t.key=?||r.id)');
+      args.push(LISTEN_KEY);
+    }
+    if(kind==='user')cond.push("s.gen='user'");
+    else if(kind!=='all')cond.push("s.gen='ai'");
+    if(pick){
+      cond.push('r.id=? AND r.created_at=? AND s.id=? AND s.created_at=?');
+      args.push(pick.room,pick.roomAt,pick.id,pick.at);
+    }else if(cursor){
+      cond.push('('+stamp+'<? OR ('+stamp+'=? AND s.id<?))');
+      args.push(cursor.stamp,cursor.stamp,cursor.id);
+    }
+    const sql='SELECT s.id,s.room,s.title,s.gen,s.host,s.segs,s.basis,s.created_at,'+
+      stamp+' AS stamp,r.created_at AS roomAt,r.title AS station,a.name AS presenter '+
+      'FROM an_shows s JOIN an_rooms r ON r.id=s.room LEFT JOIN an_accounts a ON a.id=r.host '+
+      'WHERE '+cond.join(' AND ')+' ORDER BY '+stamp+' DESC,s.id DESC LIMIT ?';
+    const rows=db.all(sql,...args,FM_SHELF_BATCH+1);
+    const more=rows.length>FM_SHELF_BATCH;
+    if(more)rows.pop();
+    const states=new Map();
+    if(!lookup&&rows.length){
+      // A single batch for the settings referenced by this page only.
+      const keys=[...new Set(rows.map(r=>LISTEN_KEY+r.room))];
+      const settings=db.all('SELECT key,value FROM settings WHERE key IN ('+keys.map(()=>'?').join(',')+')',...keys);
+      for(const {key,value} of settings){
+        const raw=J(value,null);
+        const state=raw&&listenRecord(raw);
+        states.set(key.slice(LISTEN_KEY.length),state&&!state.error?state:null);
+      }
+    }
+    const items=[];
+    let skipped=false;
+    for(const row of rows){
+      if(!validId(row.id)||!validId(row.room)||!time(row.created_at)||!time(row.roomAt)||
+          typeof row.title!=='string'||typeof row.station!=='string')continue;
+      const segs=listenData(row);
+      const type=row.gen==='user'?'user':row.kind;
+      if(kind!=='all'&&kind!==type)continue;
+      const presenter=clip(row.presenter||'',60);
+      const parts=[];
+      if(lookup){
+        const index=segs.findIndex(s=>s&&[s.text,s.song?.title,s.song?.artist].some(v=>norm(v).includes(term)));
+        if(index>=0)parts.push(index);
+        else if([row.title,row.station,presenter].some(v=>norm(v).includes(term)))parts.push(0);
+      }else{
+        const state=states.get(row.room);
+        if(!state){skipped=true;continue;}
+        if(resume&&!state.remember)continue;
+        const refs=state[resume?'history':tab];
+        for(const ref of refs){
+          if(ref.id===row.id&&ref.at===row.created_at&&(!resume||ref.done===false))parts.push(ref.i);
+        }
+      }
+      for(const i of new Set(parts)){
+        const item=listenPreview(row,segs,i,term);
+        if(!item)continue;
+        if(pick){
+          if(i!==pick.i)continue;
+          const show=fmEpisode(D,row.room,row.id);
+          if(!show||show.error||show.at!==row.created_at||!show.segs[i])return stale();
+          return {v:1,show};
+        }
+        // No AI prompt, host profile, cost, listening timestamp or hidden
+        // basis is sent in a search result. Limit each excerpt to one cue.
+        items.push({...item,kind:type,title:clip(row.title,96),room:row.room,roomAt:row.roomAt,
+          station:clip(row.station,96),presenter});
+      }
+    }
+    if(pick)return stale();
+    const last=rows.at(-1);
+    return {v:1,items,skipped,next:more?{id:last.id,stamp:last.stamp}:null};
+  }
+
   function fmLibrary(D, id, p) {
     var room = fmReader(D, id);
     if (!room || room.error) return room;
@@ -1718,7 +1823,7 @@
     db.setSetting(FM_KEY.cfg, { dayCap: n });
     return fmCfgView(D);
   }
-  Object.assign(API, { FM: FM, FM_TAG: FM_TAG, FM_STEP: FM_STEP, FM_FROM: FM_FROM, fmAlbum: fmAlbum, fmNarratedMarks: fmNarratedMarks, fmStudio: fmStudio, fmLibrary: fmLibrary, fmLineup, fmRecording, fmSearch: fmSearch, fmEpisode: fmEpisode, fmStatus: fmStatus, fmAir: fmAir, fmSpecial: fmSpecial, fmPick: fmPick, fmDelete: fmDelete, fmPlayed: fmPlayed, fmCfg: fmCfgView, setFmCfg: setFmCfg });
+  Object.assign(API, { FM: FM, FM_TAG: FM_TAG, FM_STEP: FM_STEP, FM_FROM: FM_FROM, fmAlbum: fmAlbum, fmNarratedMarks: fmNarratedMarks, fmStudio: fmStudio, fmLibrary: fmLibrary, fmLineup, fmRecording, fmShelf, fmSearch: fmSearch, fmEpisode: fmEpisode, fmStatus: fmStatus, fmAir: fmAir, fmSpecial: fmSpecial, fmPick: fmPick, fmDelete: fmDelete, fmPlayed: fmPlayed, fmCfg: fmCfgView, setFmCfg: setFmCfg });
 
   // ======================================================================
   // 深夜故事（F2）：主持人（你的角色）寫給你的睡前故事，存成這個電台的一集（an_shows，basis.kind 'story'；沒有新表、沒有新欄位）

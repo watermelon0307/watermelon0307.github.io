@@ -49621,6 +49621,7 @@ function ywAnRoomApp(e) {
     const value=await body(c);
     return out(c,D.db.tx(()=>R.fmNarratedMarks(D,value)));
   }));
+  t.post("/api/an/fm/shelf", wrap(async (c,R,D) => out(c, R.fmShelf(D, await body(c)))));
   t.get("/api/an/fm/album", wrap((c,R,D) => out(c, R.fmAlbum(D))));
   t.post("/api/an/fm/album", wrap(async (c,R,D) => {
     const value = await body(c);
