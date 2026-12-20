@@ -42,8 +42,20 @@ async function open(u,id,width){
     }
   });
   await p.evaluate(()=>WarmthOS.nav('Quill.html',{}));
-  await u.act('desk').tap();
-  await u.act('room',id).tap();
+  await u.get('.hero').waitFor();
+  await p.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
+  await u.quiet();
+  const desk=u.act('desk'),entry=u.act('room',id);
+  await desk.tap();
+  // During first launch the notice handler can consume a navigation tap.
+  // Only repeat the read-only navigation on a confirmed, untouched home.
+  try{await entry.waitFor({timeout:5500});}
+  catch(e){
+    if(e.name!=='TimeoutError'||!await u.get('.hero').isVisible()||u.calls.length||
+      !await p.evaluate(()=>localStorage.getItem('warmth.notice.seen')))throw e;
+    await desk.tap();
+  }
+  await entry.tap();
   await u.wait(2);
   await u.quiet();
 }
