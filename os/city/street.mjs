@@ -48,7 +48,7 @@ export function street(canvas,context,lost){
       }
       water.put([model.list]);
     }
-    const changed=city.done.join(',')+'-'+night;
+    const changed=city.done.join(',')+'-'+night+'-'+(city.windowKey||'');
     if(changed!==sign){
       sign=changed;cache.clear();view='';
     }

@@ -6,6 +6,7 @@ import {uuid} from '../shared/uuid.mjs';
 import {appearance} from './engine.mjs';
 import {free,valid,near} from './grid.mjs';
 import {jobs} from './jobs.mjs';
+import {galleryValid,wallValid} from './glass-grid.mjs';
 import {cityPlan} from './plan.mjs';
 
 const date=s=>typeof s==='string'&&Number.isFinite(Date.parse(s));
@@ -29,6 +30,11 @@ export class Outing extends LinkRoom{
   constructor(link,current,notify){
     super(link,current,notify,null,adapter);
     this.rooms=[];this.poll=true;this.target={};
+  }
+  reset(){
+    clearTimeout(this.cutoff);
+    this.wall=null;this.workshop=null;
+    super.reset();
   }
   time(){return serverTime(this.anchor);}
   async start(){
@@ -57,6 +63,7 @@ export class Outing extends LinkRoom{
         }
       }
     }
+    if(this.wall)ms=Math.min(this.poll?4500:9600,Math.max(150,Date.parse(this.wall.until)-this.time()+75));
     this.wake(this.again?85:ms);this.again=false;
   }
   async readRooms(){
@@ -76,11 +83,11 @@ export class Outing extends LinkRoom{
       typeof r.cursor==='string'&&/^[0-9a-f]{64}$/.test(r.cursor));
     if(r.same){
       check(prev&&r.cursor===prev.cursor&&!act);
-      r={...r,players:prev.players,done:prev.done};
+      r={...r,players:prev.players,done:prev.done,gallery:prev.gallery};
     }else{
       check(Array.isArray(r.players)&&r.players.length>=1&&r.players.length<=8&&
         r.players.every(player)&&new Set(r.players.map(p=>p.id)).size===r.players.length&&
-        r.players.some(p=>p.id===this.me)&&valid(r.done,262143));
+        r.players.some(p=>p.id===this.me)&&valid(r.done,262143)&&galleryValid(r.gallery));
     }
     const ttl=Math.min(40000,Date.parse(r.lease)-Date.parse(r.now))-(performance.now()-start);
     check(ttl>0,'LINK_COAST_GONE');
@@ -104,7 +111,7 @@ export class Outing extends LinkRoom{
     if(this.writing||this.reading){this.again=true;return this.reading;}
     this.queue.clear();
     const n=this.epoch;
-    this.reading=(this.seat?this.readState():this.readRooms()).catch(e=>{
+    this.reading=(this.seat?this.readState():this.workshop?this.readWall():this.readRooms()).catch(e=>{
       if(n===this.epoch)this.retire(e);
       throw e;
     }).finally(()=>{
@@ -153,6 +160,56 @@ export class Outing extends LinkRoom{
     this.guard();
     if(this.seat||this.writing)throw fault('PENDING');
     this.watch();return this.refresh();
+  }
+  acceptWall(r,start,committed=false){
+    const prev=this.wall;
+    check(wallValid(r,this.workshop,this.me,prev));
+    this.anchor=serverAnchor(Date.parse(r.now),start);
+    // No presence heartbeat. Expire a stale shared view even if a read
+    // never returns. The server checks membership on every single read.
+    clearTimeout(this.cutoff);
+    const wait=18000-(performance.now()-start);
+    check(wait>0,'NET');
+    this.cutoff=setTimeout(()=>this.retire(fault('NET')),wait);
+    if(!r.same){
+      this.wall=r;
+      this.notify(committed?'fitted':'wall');
+    }
+  }
+  async readWall(){
+    const start=performance.now();
+    const r=await this.rpc('glass',{p_actor:this.me,p_room:this.workshop,p_known:this.wall?.cursor||null});
+    this.acceptWall(r,start);
+  }
+  browse(room){
+    return this.write(async()=>{
+      check(!this.seat&&(!room||this.rooms.some(x=>x.room===room)),'LINK_COAST_STALE');
+      clearTimeout(this.cutoff);
+      this.wall=null;this.workshop=room;
+      if(room)await this.readWall();
+      else await this.readRooms();
+    });
+  }
+  submitWall(permit,action,payload){
+    return this.write(async()=>{
+      check(!this.seat&&this.wall?.permit===permit,'LINK_GLASS_STALE');
+      const req={p_actor:this.me,p_room:this.workshop,p_nonce:uuid()};
+      let r,start=performance.now();
+      try{
+        r=await this.rpc('fit',{...req,p_action:action,p_permit:permit,p_data:payload,p_confirm:true});
+      }catch(e){
+        if(!isLost(e))throw e;
+        start=performance.now();
+        r=await this.rpc('glass',req);
+      }
+      check(!r.same&&r.ack===req.p_nonce,'UNCERTAIN');
+      if(action==='fit'){
+        const rows=r.panels?.[payload.panel]?.rows;
+        check(r.active&&permit===r.permit&&(payload.panel!==6||payload.day===r.day)&&
+          payload.rows.every((v,i)=>v===-1||v===rows?.[i]),'LINK_GLASS_STALE');
+      }else check(r.active===(action==='start'),'LINK_GLASS_STALE');
+      this.acceptWall(r,start,true);
+    });
   }
   manage(r,closing=false){
     return this.write(async()=>{

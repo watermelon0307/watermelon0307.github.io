@@ -1,5 +1,62 @@
 import {t as base,lang} from '../voyage/strings.mjs';
 const rows=`
+每日窗|每日窗|本日の窓|오늘의 창|Daily window
+橫列|横行|行|행|Row
+直行|竖列|列|열|Column
+未決定|未决定|未定|미정|Undecided
+留白|留白|白|비우기|Blank
+上色|上色|塗る|칠하기|Fill
+已點亮|已点亮|点灯済み|불이 켜졌어요|Lit
+車站光窗|车站光窗|駅の光窓|역의 빛창|Station windows
+常駐街區|常驻街区|常設の街区|상설 거리|Shared district
+街區已暫停|街区已暂停|街区は休止中|거리가 일시 정지됐어요|District paused
+等群主開啟街區|等待群主开启街区|グループ管理者の開始待ち|그룹장이 열면 시작돼요|The group owner can open the district
+選一扇窗。每人拼一列也能完成，拼好的圖案會出現在同行的車站。|选一扇窗。每人拼一行也能完成，拼好的图案会出现在同行的车站。|窓を選んで一行ずつ組み立てましょう。できた模様は同行中の駅に飾られます。|창을 골라 한 줄씩 맞춰 보세요. 완성한 무늬는 동행 지도 속 역에 걸려요.|Choose a window. Work on a row at a time. Your pattern will appear at the station on group trips.
+每日窗在臺灣時間午夜換題。固定六站持續保留。|每日窗在台湾时间午夜换题。固定六站持续保留。|本日の窓は台湾時間の午前0時に交代します。6駅の常設窓は残ります。|매일 대만 시간 자정에 새 창이 열려요. 여섯 역의 고정 창은 그대로 남아요.|The daily puzzle changes at midnight in Taiwan. All six permanent windows stay.
+近七天|近七天|過去7日|지난 7일|Past 7 days
+暫停街區|暂停街区|街区を休止|거리 일시 정지|Pause district
+在六座車站一起拼光窗。無須同時上線，不會進入同行或分享位置。|在六座车站一起拼光窗。无需同时上线，不会进入同行或分享位置。|6駅の光窓をみんなで作ります。別々の時間でも参加でき、同行への参加や位置の共有はありません。|여섯 역에 빛창을 함께 만들어요. 동시에 접속할 필요가 없고 동행에 참여하거나 위치를 공유하지 않아요.|Make windows together across six stations, at your own pace. This does not join a trip or share your position.
+群內現在和以後的成員都能看見成品，不顯示作者。個人手帳不受影響。|群内现在和以后的成员都能看见成品，不显示作者。个人手帐不受影响。|作品は作者名なしで今後参加する人を含むグループ全員に表示されます。個人の手帳は変わりません。|현재와 미래의 그룹원 모두에게 작성자 없이 작품이 보여요. 개인 수첩은 그대로예요.|Current and future members can see the work without author names. Your personal journal stays private.
+恢復街區|恢复街区|街区を再開|거리 다시 열기|Resume district
+開啟街區|开启街区|街区を開く|거리 열기|Open district
+已安裝|已安装|設置済み|설치 완료|Installed
+在今天的同行地圖，這扇窗會和車站的固定窗一起展出。|在今天的同行地图，这扇窗会和车站的固定窗一起展出。|今日の同行マップで、この窓は駅の常設窓と一緒に展示されます。|오늘의 동행 지도에서 이 창을 역의 고정 창과 함께 볼 수 있어요.|This window is on today’s group map alongside the station’s permanent window.
+下次一起走到這座車站，就能看見光窗。|下次一起走到这座车站，就能看见光窗。|次の同行で駅を訪れると光窓が見られます。|다음 동행 때 역을 방문하면 이 창을 볼 수 있어요.|Visit the station on your next group trip to see the window.
+回到街區|回到街区|街区に戻る|거리로 돌아가기|Back to district
+提示有衝突，請檢查亮起邊框的行列。|提示有冲突，请检查高亮的行列。|ヒントと一致しません。枠の付いた行や列を確認してください。|힌트와 맞지 않아요. 테두리가 표시된 줄을 확인해 주세요.|Check the outlined line. It conflicts with a clue.
+符合的排法|符合的排法|可能な並べ方|가능한 배열|Possible layouts
+點格子切換上色、留白和未決定。打勾的橫列已由群組裝好。|点格子切换上色、留白和未决定。打勾的行已由群组装好。|マスを押して塗る・白・未定を切り替えます。チェック付きの行は設置済みです。|칸을 눌러 칠하기, 비우기, 미정을 바꿔요. 체크된 줄은 설치됐어요.|Tap a tile to switch between filled, blank and undecided. Check marks show installed rows.
+讀提示|读提示|遊び方|힌트 읽는 법|Read clues
+復原|撤销|元に戻す|실행 취소|Undo
+提示|提示|ヒント|힌트|Hint
+完成至少一橫列再預覽。未送出的格子只留在這個視窗。|完成至少一行再预览。未提交的格子只留在这个窗口。|一行以上完成したら確認できます。送信前のマスはこの画面だけに残ります。|한 줄 이상 마친 뒤 미리 보세요. 제출 전까지는 이 창에만 남아요.|Finish a row to preview. Unsent tiles stay in this window.
+預覽安裝|预览安装|設置の確認|설치 미리 보기|Preview
+數字是連續上色的格數。|数字是连续上色的格数。|数字は続けて塗るマスの数です。|숫자는 연속으로 칠할 칸 수예요.|Each number counts connected colored tiles.
+左邊從左到右，上方從上到下。兩段之間至少留一格空白。|左边从左到右，上方从上到下。两段之间至少留一格空白。|左の数字は左から右へ、上の数字は上から下へ読みます。各まとまりの間を1マス以上空けます。|왼쪽 숫자는 왼쪽에서 오른쪽으로, 위 숫자는 위에서 아래로 읽어요. 묶음 사이에 한 칸 이상 비워요.|Read rows from left to right and columns from top to bottom. Leave at least one blank between runs.
+例如 2 和 1 代表兩格連在一起，隔開後再上一格顏色。0 代表整行留白。|例如 2 和 1 代表两格连在一起，隔开后再上一格颜色。0 代表整行留白。|2と1なら2マス続けて塗り、間を空けてもう1マス塗ります。0なら全部空白です。|예를 들어 2와 1은 두 칸을 이어 칠하고 띄운 뒤 한 칸을 더 칠해요. 0은 줄 전체를 비워요.|For 2 and 1, color two adjacent tiles, leave a gap and color one more. A zero means the whole line is blank.
+留白也要標記。按提示會指出一個由目前線索可確定的格子。|留白也要标记。按提示会指出一个由目前线索可确定的格子。|空白も指定します。ヒントを押すと、今の手がかりから確定できるマスを一つ示します。|빈칸도 표시하세요. 힌트를 누르면 지금 단서로 확정할 수 있는 칸 하나를 알려 줘요.|Mark the blanks too. A hint shows one tile you can deduce from the current clues.
+繼續拼|继续拼|続ける|계속 맞추기|Keep working
+這裡只收錄有人安裝過的每日窗。|这里只收录有人安装过的每日窗。|一行以上設置した日の窓だけを表示します。|한 줄이라도 설치된 오늘의 창만 모아 놓았어요.|Only daily windows with installed rows appear here.
+目前沒有紀錄。|目前没有记录。|まだ記録がありません。|아직 기록이 없어요.|Nothing here yet.
+離開這扇窗|离开这扇窗|この窓を閉じる|이 창 닫기|Leave this window
+這次尚未送出的格子會清除，已安裝的橫列會保留。|这次尚未提交的格子会清除，已安装的行会保留。|未送信のマスは消えます。設置した行は残ります。|제출하지 않은 칸은 지워져요. 설치한 줄은 남아요.|Unsent tiles will be cleared. Installed rows will stay.
+放棄草稿|放弃草稿|下書きを破棄|초안 버리기|Discard draft
+只安裝上列完成的橫列。確認後無法取下。|只安装以上完成的行。确认后无法取下。|上にある完成した行だけを設置します。確定すると取り外せません。|위에 표시된 완성한 줄만 설치해요. 확인 후에는 뗄 수 없어요.|Only the rows listed above will be installed. Once confirmed, they cannot be removed.
+確認安裝|确认安装|設置を確定|설치 확인|Confirm installation
+開啟後，成員可以隨時到大廳拼窗。同行結束後，群組進度仍會保留。|开启后，成员可以随时到大厅拼窗。同行结束后，群组进度仍会保留。|開くとメンバーはいつでもロビーで組み立てられます。同行の終了後も進み具合は残ります。|열면 그룹원이 언제든 로비에서 창을 만들 수 있어요. 동행이 끝나도 진행 상황은 남아요.|Once open, members can work in the lobby at any time. Group progress survives the end of a trip.
+所有車站光窗會暫時隱藏，其他人的草稿可能會清除。恢復後可以接著拼。|所有车站光窗会暂时隐藏，其他人的草稿可能会清除。恢复后可以接着拼。|すべての窓を一時的に隠します。他の人の下書きが消える場合があります。再開後は続きを作れます。|모든 역의 창을 잠시 숨겨요. 다른 사람의 초안이 지워질 수 있어요. 다시 열면 이어서 만들 수 있어요.|All station windows will be hidden. Members may lose unsent drafts. Resume to continue building.
+更換群主時會暫停。解散群組後會移除作品。|更换群主时会暂停。解散群组后会移除作品。|管理者が変わると休止します。グループを解散すると作品は削除されます。|그룹장이 바뀌면 잠시 닫혀요. 그룹을 해산하면 작품이 사라져요.|Changing the group owner pauses the district. Disbanding the group removes the work.
+確認開啟|确认开启|開始を確定|열기 확인|Confirm opening
+確認暫停|确认暂停|休止を確定|일시 정지 확인|Confirm pause
+街區已開啟|街区已开启|街区を開きました|거리가 열렸어요|District open
+權限已更新，請重新選窗。|权限已更新，请重新选窗。|権限が更新されました。窓を選び直してください。|권한이 변경됐어요. 창을 다시 선택하세요.|Access changed. Choose a window again.
+每日窗已換題，請重新選窗。|每日窗已换题，请重新选窗。|本日の窓が変わりました。選び直してください。|오늘의 창이 바뀌었어요. 창을 다시 선택하세요.|The daily window changed. Choose a window again.
+橫列已安裝。|已安装整行。|設置しました。|줄을 설치했어요.|Rows installed.
+群友已安裝新橫列，請再核對。|群友已安装新行，请再核对。|仲間が行を設置しました。もう一度確認してください。|그룹원이 줄을 설치했어요. 다시 확인하세요.|A member added a row. Please review your work again.
+目前沒有街區權限。|目前没有街区权限。|現在この街区を利用できません。|지금은 이 거리에 접근할 권한이 없어요.|You do not have access to this district.
+請由群主開啟街區。|请由群主开启街区。|管理者に街区を開いてもらってください。|그룹장이 거리를 열어야 해요.|The group owner needs to open the district.
+街區已更新，請重新選窗。|街区已更新，请重新选窗。|街区が更新されました。窓を選び直してください。|거리가 변경됐어요. 창을 다시 선택하세요.|The district changed. Choose a window again.
+橫列與提示不符，請重新讀取。|该行与提示不符，请重新加载。|行がヒントと一致しません。再読み込みしてください。|줄과 힌트가 맞지 않아요. 새로 불러오세요.|The row does not match the clues. Reload the puzzle.
 你的顯示名稱|你的显示名称|あなたの表示名|내 표시 이름|Your display name
 顯示名稱已變更，請重新確認。|显示名称已变更，请重新确认。|表示名が変わりました。もう一度確認してください。|표시 이름이 변경됐어요. 다시 확인하세요.|Your display name changed. Review it again.
 重新讀取|重新读取|再読み込み|다시 읽기|Reload

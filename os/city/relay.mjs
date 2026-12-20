@@ -5,6 +5,7 @@ import {jobs} from './jobs.mjs';
 import {name,delivery,mark,chip,placeName} from './controls.mjs';
 import {districts,walk} from './panels.mjs';
 import {t} from './strings.mjs';
+import {pixels,dailyStop} from './glass-grid.mjs';
 
 export const self=d=>d.players.find(p=>p.id===d.me);
 const waves=['你好','在這裡','出發吧','等一下','收到','謝謝'];
@@ -44,6 +45,15 @@ export function projection(d,now,prev){
   });
   city.waving=!!says(me,now);
   city.at=me.cell;city.face=me.face;
+  if(d.gallery){
+    city.windowKey=JSON.stringify(d.gallery);
+    city.windows=Array.from({length:6},(_,i)=>{
+      const windows=[];
+      if(d.gallery[i])windows.push({daily:false,tiles:pixels(d.gallery[i])});
+      if(d.gallery[6]&&dailyStop(d.gallery.day)===i)windows.push({daily:true,tiles:pixels(d.gallery[6])});
+      return windows;
+    });
+  }
   city.done=jobs.filter(j=>done(d,j)).map(j=>j.id);
   city.seen=[...new Set([...(prev?.seen||[0]),...(pin?[pin.id]:[])])];
   // One full in-world day passes over the scheduled two hours.

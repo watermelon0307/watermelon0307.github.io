@@ -84,6 +84,20 @@ export function chart(canvas){
     ctx.fillRect(0,0,w,h);
     for(const site of pins){
       const p=project(site.x,site.z);
+      if(site.kind===0&&!overview&&city.windows?.[site.area]?.length){
+        const panels=city.windows[site.area],n=Math.max(3,Math.min(8,Math.round(step*.26)));
+        const span=n*5+6;
+        const roof=project(site.x+5.5,site.z-5.5);
+        const left=Math.round(roof.x-(span*panels.length+(panels.length-1)*4)*.5),top=Math.round(roof.y-span*.5);
+        panels.forEach(({tiles,daily},i)=>{
+          const x=left+i*(span+4);
+          ctx.fillStyle='#1b334e';ctx.fillRect(x,top,span,span);
+          tiles.forEach((v,j)=>{
+            ctx.fillStyle=v===1?(daily?'#affdff':'#ffd676'):v===0?areas[site.area].hue:'#3a4a5c';
+            ctx.fillRect(x+3+j%5*n,top+3+Math.floor(j/5)*n,n-1,n-1);
+          });
+        });
+      }
       const completed=[null,null,letters,null,blooms,null,lights][site.kind]?.(city,site.area);
       if(p.x<-10||p.y<-10||p.x>w+10||p.y>h+10)continue;
       ctx.fillStyle=completed?'#ffc238':city.seen.includes(site.id)?'#239680':areas[site.area].hue;

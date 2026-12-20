@@ -78,7 +78,7 @@ async function open(u,width,room,useLink){
   await get('#city-sheet .ct-room').waitFor({timeout:13500});
   assert(!u.logs.some(x=>x.op==='enter'||x.op==='create'));
 }
-export async function tour(fn,{link=true,extra=0}={}){
+export async function tour(fn,{link=true,extra=0,before}={}){
   const pair=[];
   try{
     const a=await account('輕舟'),b=await account('岸邊');
@@ -92,6 +92,7 @@ export async function tour(fn,{link=true,extra=0}={}){
     }
     const {room}=await a.rpc('group_create',{p_name:'黃昏小隊',p_ids:[b,...guests].map(u=>u.me.id)});
     await Promise.all([open(a,1024,room,link),open(b,390,room,false)]);
+    if(before)await before(a,b,room,guests);
     assert.equal(await b.cmd('organize').count(),0);
     await a.panel('organize',room);
     assert(!a.logs.some(x=>x.op==='create'));

@@ -1,5 +1,6 @@
 import {Coast} from './app.mjs';
 import {set} from '../shared/markup.mjs';
+import {frameAt} from './glass.mjs';
 import {jobs} from './jobs.mjs';
 import {light} from './engine.mjs';
 import {timeplate} from './controls.mjs';
@@ -11,6 +12,12 @@ const $=id=>document.getElementById('city-'+id);
 const shared=new Set(['back','exit','skip','close','mode','pad','step','minus','plus','left','right','north',
   'vista','zone','area','nearest','active','walk','ride','index','rail','jobs','job','crew','wave','spot','line','help','time']);
 const code={
+  LINK_GLASS_ACCESS:'目前沒有街區權限。',
+  LINK_GLASS_HOST:'請由群主開啟街區。',
+  LINK_GLASS_STALE:'街區已更新，請重新選窗。',
+  LINK_GLASS_DAY:'每日窗已換題，請重新選窗。',
+  LINK_GLASS_PATTERN:'橫列與提示不符，請重新讀取。',
+  LINK_GLASS_INPUT:'請重新核對操作。',
   LINK_COAST_SLOW:'請稍候再做下一個動作。',
   LINK_COAST_TURN:'此訊號已結束，請選新的接力。',
   LINK_COAST_DONE:'這份接力已完成。',
@@ -120,7 +127,11 @@ export class CompanyMap extends Coast{
       case 'crew':return team.crew(d,this.now);
       case 'wave':return team.greetings();
       case 'help':case 'time':return team.info(d,this.net.seat.name);
-      case 'index':case 'rail':case 'spot':case 'line':return super.model();
+      case 'spot':{
+        const m=super.model();
+        return {...m,body:[m.body,frameAt(d.gallery,f.id)]};
+      }
+      case 'index':case 'rail':case 'line':return super.model();
       default:throw Error('unsupported');
     }
   }

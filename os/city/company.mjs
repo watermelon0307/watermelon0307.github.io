@@ -2,6 +2,7 @@ import '../link-api.js';
 import {h,set} from '../shared/markup.mjs';
 import {fault} from '../shared/link-room.mjs';
 import {initial} from './engine.mjs';
+import {GlassDesk} from './glass.mjs';
 import {Outing} from './outing.mjs';
 import {CompanyMap,reason} from './company-map.mjs';
 import {t} from './strings.mjs';
@@ -26,6 +27,7 @@ function list(rooms,hint){
         <small>${signal?t('結束時間')+' · '+format(signal.until):t('目前沒有可加入的同行。')}</small>
         ${signal?.inside?h`<p>${t('你已入場，請從原分頁離開，或等候四十秒。')}</p>`:''}
         <div class="ct-actions">
+          ${chip('glass','車站光窗',r.room,'','lamp')}
           ${signal&&!signal.inside?chip('style','選擇旅人',r.room,'strong','person'):''}
           ${r.host?signal?chip('finish','結束同行',r.room):chip('organize','開啟同行',r.room,'strong','map'):''}
         </div></div>`;
@@ -98,7 +100,9 @@ export class Company{
   back(){
     if(this.gone)return;
     if(this.map)return this.map.back();
-    if(this.busy||!this.form)return this.shutdown();
+    if(this.busy)return this.shutdown();
+    if(this.desk)return this.glassCommand('gw-back');
+    if(!this.form)return this.shutdown();
     if(this.form.mode==='review')this.form.mode='style';
     else this.form=null;
     this.paint(false);
@@ -133,6 +137,11 @@ export class Company{
       this.failure=this.net.error||fault('AUTH');
       this.busy=false;this.form=null;
       this.paint(false);
+    }else if(kind==='wall'||kind==='fitted'){
+      let refresh=true;
+      if(!this.desk)this.desk=new GlassDesk(this.net.wall);
+      else refresh=this.desk.receive(this.net.wall,kind==='fitted');
+      if(!this.busy&&refresh)this.paint();
     }else if(kind==='list'){
       if(this.form&&!this.net.rooms.some(x=>same(this.form.r,x))){
         this.form=null;this.failure=fault('LINK_COAST_STALE');
@@ -151,13 +160,14 @@ export class Company{
   paint(keep=true){
     if(this.gone||this.map)return;
     this.root.dataset.shared='lobby';
-    const error=this.failure,form=this.form;
+    const error=this.failure,form=this.form,desk=this.desk,focused=keep&&desk?document.activeElement?.dataset:null;
     const {title,body,actions}=error?{title:dock,body:h`<p role="alert">${reason(error)}</p>`,
       actions:error.code==='LOGIN'||error.code==='AUTH'?'':chip('retry','重新讀取','','strong','turn')}:
-      form?review(form):this.busy&&!this.net.anchor?{title:dock,body:''}:list(this.net.rooms,this.bridge.hint);
+      desk?desk.render():form?review(form):this.busy&&!this.net.anchor?{title:dock,body:''}:list(this.net.rooms,this.bridge.hint);
     if(!$('sheet'))set(this.root,h`<dialog id="city-sheet" aria-labelledby="city-title"></dialog>`);
     const sheet=$('sheet'),top=keep?sheet.scrollTop:0;
-    set(sheet,h`<div class="ct-heading">${tool('return',form?'返回':'回到旅途手帳','back')}
+    if(desk)sheet.dataset.wall=desk.mode;else delete sheet.dataset.wall;
+    set(sheet,h`<div class="ct-heading">${tool('return',form||desk?'返回':'回到旅途手帳','back')}
       <h2 id="city-title" tabindex="-1">${t(title)}</h2></div>
       <div class="ct-body">${body}</div><div class="ct-footer">
         ${this.busy?h`<p role="status">${t('處理中…')}</p>`:
@@ -165,13 +175,27 @@ export class Company{
     if(this.busy)for(const b of sheet.querySelectorAll('button:not([data-city="return"]),input'))b.disabled=true;
     if(!sheet.open)sheet.showModal();
     if(form?.face&&$('mirror'))preview($('mirror'),form.face);
-    $('title').focus({preventScroll:true});
+    const target=focused?.city&&Array.from(sheet.querySelectorAll('button:not(:disabled)')).find(el=>
+      el.dataset.city===focused.city&&el.dataset.key===focused.key);
+    (target||$('title')).focus({preventScroll:true});
     sheet.scrollTop=top;
+  }
+  glassCommand(op,key){
+    const {leave,keep,submit,focus}=this.desk.command(op,key);
+    if(leave){
+      this.desk=null;
+      return this.run(()=>this.net.browse(null));
+    }
+    if(submit)return this.run(()=>this.net.submitWall(...submit));
+    this.paint(keep===true);
+    if(focus!=null)$('sheet')?.querySelector('.gw-cell[data-key="'+focus+'"]')?.focus({preventScroll:true});
   }
   command(b){
     const {city:op,key}=b.dataset,f=this.form,net=this.net;
     if(op==='return')return this.back();
     if(this.busy||this.gone)return;
+    if(this.desk)return this.glassCommand(op,key);
+    if(op==='glass'&&!f&&net?.rooms.some(r=>r.room===key))return this.run(()=>net.browse(key));
     if(op==='retry')return this.start();
     if(op==='refresh')return this.run(()=>net.retry());
     if(['organize','finish','style'].includes(op)){
@@ -199,7 +223,7 @@ export class Company{
     this.paint(false);
   }
   clear(){
-    this.map?.dispose();this.map=null;this.form=null;
+    this.map?.dispose();this.map=null;this.form=this.desk=null;
     $('sheet')?.close();
     this.root.replaceChildren();
   }

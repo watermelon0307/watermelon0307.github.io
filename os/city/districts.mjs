@@ -145,6 +145,24 @@ function ferris(p,x,z,h,lit){
   for(const s of [-1,1])p.box('#cf6250',x+s*.83,h+2.37,z+.26,.244,4.911,.18,0,s*.342);
   p.sphere(gold,x,y,z+.46,.364,.364,.237,true);
 }
+// Tilt the glass toward the sky. Identical flat panels viewed from above
+// would otherwise lose almost half a tile at the normal camera elevation.
+function skylight(p,x,h,z,panel,colour){
+  const yaw=-.58,tilt=-.49,a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(tilt),s=Math.sin(tilt);
+  const y=h+2.36;
+  const front=(material,t,u,v,d,w,height,thickness)=>{
+    const depth=s*v+c*d;
+    material(t,x+a*u+b*depth,y+c*v-s*d,z-b*u+a*depth,w,height,thickness,yaw,0,tilt);
+  };
+  for(const u of [-.74,.74])p.box(ink,x+a*u,h+1.37,z-b*u,.125,1.95,.125);
+  front(p.box,ink,0,0,0,2.4,2.4,.184);
+  front(p.glow,panel.daily?'#9eecff':gold,0,0,.105,2.29,2.29,.066);
+  front(p.box,'#243245',0,0,.15,2.2,2.2,.058);
+  panel.tiles.forEach((v,k)=>{
+    const tint=v===1?(panel.daily?'#affdff':'#ffd676'):v===0?colour:'#384052';
+    front(v===1?p.glow:p.box,tint,(k%5-2)*.419,(2-Math.floor(k/5))*.419,.203,.382,.382,.078);
+  });
+}
 function landmark(p,block,city,night){
   const {pin,area}=block;
   const x=block.x+5.5,z=block.z+5.5;
@@ -154,6 +172,10 @@ function landmark(p,block,city,night){
   gate(p,block,lit);
   switch(pin.kind){
     case 0:
+      city.windows?.[area]?.forEach((panel,i,all)=>{
+        const dx=all.length===1?0:(i-.5)*2.85;
+        skylight(p,x+dx*.84-.85,h,z+dx*.55+1.1,panel,color);
+      });
       // Curved, cantilevered station roof with a circular station clock.
       for(let i=-2;i<=2;i++)p.box(i%2?'#aed8d8':paper,x+i*1.23,h+.68-Math.abs(i)*.18,z,1.3,.25,6.6,0,-i*.14);
       p.box(color,x,2.196,z+3.119,4.31,.992,.179);
