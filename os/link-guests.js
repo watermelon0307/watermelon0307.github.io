@@ -151,7 +151,7 @@
     const R = rooms[room];
     if (R && active(R) && R.job && R.profileKey !== profileKey(cfgOf(R))) abandon(R);
   }
-  function roomContext(room, characterId, epoch, lines) {
+  function roomContext(room, characterId, epoch, lines, guests) {
     const R = rooms[room];
     if (!R || !active(R) || R.checking || !permitted(R.scope) || R.scope.epoch !== epoch || characterId !== R.charId) return null;
     const cfg = cfgOf(R);
@@ -182,7 +182,11 @@
       if (!(x.me && x.bot) && (String(x.text || '').toLowerCase().includes(R.mine.name.toLowerCase()) ||
           (x.reply && lines.some(q => q.id === x.reply && q.me && q.bot)))) addressed[x.id] = true;
     }
-    return { key: R.mine.key, cast, authors, replies, addressed, every: !!cfg.every, style: clip(profile.style, 180) };
+    // Match the authorized roster to a current invitation, never to a
+    // display name. Return offsets only. An unknown key has no room tie.
+    const roster = Array.isArray(guests) ? guests.map(g => peers.findIndex(p =>
+      p.bot && p.owner === g?.owner && p.id === g?.key)) : [];
+    return { key: R.mine.key, cast, roster, authors, replies, addressed, every: !!cfg.every, style: clip(profile.style, 180) };
   }
   function typingMs(text, cfg) {
     const rate = cfg?.groupRole?.wpm;

@@ -150,6 +150,12 @@ type LinkTurn = {
 type LinkRecent = { text: string; ours: boolean };
 type LinkAddress = { nickname: string; target: string; asked: boolean; otherNames: string[] };
 
+type LinkWindow<T> = {
+  target: T; ahead?: T; anchors: (T | undefined)[]; crisis: boolean;
+  quote: (x: T) => T | undefined; same: (x: T) => boolean; ours: (x: T) => boolean;
+  speech: (x: T) => string;
+};
+
 // BEGIN shared room dialogue
 // Parse only a plainly declared form of address in a verified room tie.
 // Unstructured biographies, reported speech and alternative names are
@@ -164,6 +170,60 @@ function ywLinkNickname(tie: string) {
     if (/^[\p{L}\p{N}·._-]{1,16}$/u.test(name) && !/(?:不要|請|只能|或者|系統|設定|提示詞|使用者|主人|master)|^(?:他|她|我|你|對方|這位|TA)$/iu.test(name)) names.push(name);
   }
   return names.length === 1 ? names[0] : "";
+}
+
+// Compact only the formatted model history. Authority, trigger selection,
+// crisis detection, output checks and the database stamp use the full
+// transcript. Rows are the actual objects in one authorized window, never
+// identities reconstructed from names or authored text.
+function ywLinkHistory<T>(lines: T[], opts: LinkWindow<T>) {
+  const { target, ahead, quote, speech } = opts;
+  const rows = lines.filter(x => opts.crisis || (x !== target && x !== ahead));
+  const text = new Map(rows.map(x => [x, speech(x)] as const));
+  const size = (x: T) => Array.from(text.get(x) || "").length + 1;
+  const budget = 880;
+  if (opts.crisis || rows.reduce((n, x) => n + size(x), 0) <= budget) {
+    return { history: rows.map(x => text.get(x)!), used: new Set(lines) };
+  }
+  const chosen = new Set<T>();
+  let remaining = budget;
+  const take = (x: T | undefined, required = false) => {
+    if (x === undefined || !text.has(x) || chosen.has(x)) return;
+    const cost = size(x);
+    if (!required && cost > remaining) return;
+    remaining -= cost;
+    chosen.add(x);
+  };
+  // Keep a cited message all the way to its end, even if the target
+  // refers to the beginning of the 20-message window. Don't split rows.
+  take(quote(target), true);
+  for (const x of opts.anchors) take(x, true);
+  take(rows.at(-1), true);
+  const latest = [...rows].reverse();
+  const earlier = latest.find(opts.same), lastOwn = latest.find(opts.ours);
+  take(earlier);
+  take(lastOwn);
+  for (const x of [...opts.anchors, earlier, lastOwn, ahead]) {
+    if (x !== undefined) take(quote(x));
+  }
+  for (const x of latest) take(x);
+  const used = new Set<T>([...chosen, target]);
+  if (ahead !== undefined) used.add(ahead);
+  // A quote preview also uses its speaker. Do not carry along unrelated
+  // room-specific notes or recursively pull a chain of earlier quotes.
+  for (const x of [...used]) {
+    const ref = quote(x);
+    if (ref !== undefined && lines.includes(ref)) used.add(ref);
+  }
+  const history: string[] = [];
+  let gap = false;
+  for (const x of rows) {
+    if (!chosen.has(x)) { gap = true; continue; }
+    if (gap) history.push("【略去部分訊息】");
+    gap = false;
+    history.push(text.get(x)!);
+  }
+  return { history, used };
 }
 
 function ywLinkTurn(t: LinkTurn) {
@@ -311,7 +371,7 @@ function ywLinkText(raw: unknown, self: string, people: Set<string>, owner: bool
 }
 // END shared room dialogue
 
-const VERSION = 18;   // 18：SDK 1 以新舊裝置共同簽署移交單一應用。17：用戶核准的編排可逐一嘗試不同服務，避免同一路線重跑。16：SDK 1 發行簽章、送審與下載。15：本機和代答共用群聊回話與發言檢查。14：代答核對群內關係、發言對象和引用，縮短多角色輪候。13：聯機代答保留點名對象、過濾多人台詞，寫完直接核對發送。12：聯機群裡主人不在時，帶來的角色由官方模型代說（POST /link/away，要 20270113_warmth_link_away.sql）。11：三種智能核心（拾光／雙星／失序，warmth-afterglow／binary／chaos）。10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
+const VERSION = 19;   // 19：群聊長回合保留引述和點名，服務端代答共用選句。18：SDK 1 以新舊裝置共同簽署移交單一應用。17：用戶核准的編排可逐一嘗試不同服務，避免同一路線重跑。16：SDK 1 發行簽章、送審與下載。15：本機和代答共用群聊回話與發言檢查。14：代答核對群內關係、發言對象和引用，縮短多角色輪候。13：聯機代答保留點名對象、過濾多人台詞，寫完直接核對發送。12：聯機群裡主人不在時，帶來的角色由官方模型代說（POST /link/away，要 20270113_warmth_link_away.sql）。11：三種智能核心（拾光／雙星／失序，warmth-afterglow／binary／chaos）。10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
 
 // ---------- 等級與額度 ----------
 // 每天的額度（次），台北時間 0 點重置；基礎聊天另外有每月上限（每天 × 30，見 quota.ts）。
@@ -3393,25 +3453,30 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       const tie = line(x.tie).slice(0,80);
       return "「"+actor(x)+"」是"+kind+(tie ? "，只對這位沿用關係和稱呼"+JSON.stringify(tie) : x.owner ? "" : "，未設定交情，從初識開始");
     };
-    const roles = new Set<string>();
-    for (const x of lines) if (!x.owner && !x.self && (x.tie || x.host || x.by)) roles.add(relation(x));
-    const ownerTie = line(c.owner_tie).slice(0,80), style = line(c.style).slice(0,180);
-    const extra = [style ? "這個群的說話習慣："+JSON.stringify(style) : "",
-      ownerTie ? "只對邀請人「"+mine+"」沿用的關係和稱呼："+JSON.stringify(ownerTie) : "",
-      c.owner_host ? "你的邀請人也是群主。" : "", ...roles].filter(Boolean).join("\n");
     const run = Number(c.run) || 0;
     const crisis = awayCrisis(humans.slice(-3).map(x => String(x.text || "")).join("\n"));
     const reference = (x: any) => {
       const previous = quote(x);
       return previous ? "（引用"+actor(previous)+"「"+line(previous.text).slice(0,60)+"」）" : "";
     };
+    const { history, used } = ywLinkHistory(lines, {
+      target: last, ahead, anchors: [trig], crisis: !!crisis, quote,
+      same: x => !!seat(x) && seat(x) === seat(last) && !!x.bot === !!last.bot,
+      ours: x => !!x.self,
+      speech: x => (x.bot || x.owner || x.host || seat(x) ? actor(x) : label(x))+reference(x)+"："+line(x.text).slice(0,300)
+    });
+    const roles = new Set<string>();
+    for (const x of lines) if (used.has(x) && !x.owner && !x.self && (x.tie || x.host || x.by)) roles.add(relation(x));
+    const ownerTie = line(c.owner_tie).slice(0,80), style = line(c.style).slice(0,180);
+    const extra = [style ? "這個群的說話習慣："+JSON.stringify(style) : "",
+      ownerTie ? "只對邀請人「"+mine+"」沿用的關係和稱呼："+JSON.stringify(ownerTie) : "",
+      c.owner_host ? "你的邀請人也是群主。" : "", ...roles].filter(Boolean).join("\n");
     const nickname = ywLinkNickname(line(last.owner ? c.owner_tie : last.tie).slice(0,80));
     const { sys, pr, address } = ywLinkTurn({
       self, mine, others, nickname, away: true, minor: !!c.minor, voices: extra, run, crisis,
       persona: String(c.persona || "").slice(0,1200), book: String(c.book || "").slice(0,1500),
       focus: "這次的對象是"+relation(last)+"。", target: actor(last), message: line(last.text).slice(0,300),
-      quote: reference(last), history: lines.filter(x => crisis || x !== last && x !== ahead).map(x =>
-        (x.bot || x.owner || x.host || seat(x) ? actor(x) : label(x))+reference(x)+"："+line(x.text).slice(0,300)),
+      quote: reference(last), history,
       after: ahead ? `${actor(ahead)}已經先接了「${line(ahead.text).slice(0,300)}」，補充你的觀點。` : ""
     });
     // 走一般的官方聊天（扣呼叫的人）。同一句重送用同一個扣點編號，不會扣兩次
