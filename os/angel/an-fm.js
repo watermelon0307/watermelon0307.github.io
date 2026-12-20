@@ -64,6 +64,9 @@
       var day = cfg ? (cfg.dayCap ? '今天電台用了 ' + cfg.used + '/' + cfg.dayCap + ' 次模型' : '模型節目上限為 0，仍可自編') : '';
       var intro = '<div class="an-card an-lv-intro"><p>可以自己主持，用字幕和原創曲做一集，或請你的角色主持。角色稿會標「AI 生成」，選用的網易雲歌曲找不到時會跳過。離開電台就停。</p>' +
         (cfg ? '<div class="an-lv-introbar"><span class="an-hint">' + esc(day) + '</span><button type="button" class="an-link" data-a="fm-cap">調整每天上限</button></div>' : '') + '</div>';
+      head+='<button type="button" data-a="fm-narrated" class="an-fm-original" data-no-press>'+
+        '<span><small>ANGEL FM　·　有聲短篇</small><b>潮線郵局</b><small>AI 中文旁白 · 3:12 · 免模型額度</small></span>'+
+        '<span class="an-fm-disc" aria-hidden="true">'+svg(I.play)+'</span></button>';
       head+='<button type="button" data-a="fm-album" class="an-fm-original" data-no-press>'+
         '<span><small>ANGEL FM　·　原創選集</small><b>晴雨之間</b><small>9 首 · 7:12 · 免模型額度</small></span>'+
         '<span class="an-fm-disc" aria-hidden="true">'+svg(I.play)+'</span></button>';
@@ -91,6 +94,25 @@
     album=null;
     old.player?.destroy();
   }
+  AN.on('fm-narrated',async function(){
+    if(!profile())return;
+    if(cur?.playing)pause(cur);
+    if(liveOn())AN.room.stopAll('leave');
+    closeAlbum();
+    const box=AN.panel({title:'有聲短篇',key:'fm-narrated',body:AN.skel(3)});
+    const section=album={box};
+    try{
+      const {mountStory}=await import('../air/story.mjs');
+      if(album!==section||!box.isConnected||!profile())return;
+      const path='/api/an/fm/story/tide1';
+      section.player=mountStory(box,{
+        personal:true,current:()=>album===section&&profile(),
+        storage:AN.LIVE?{read:()=>AN.api(path),save:value=>AN.api(path,value)}:null
+      });
+    }catch(e){
+      if(album===section)box.innerHTML=AN.fail(e);
+    }
+  });
   AN.on('fm-album',async function(){
     if(!profile())return;
     // Never mix with an active role program. Opening the record sheet does

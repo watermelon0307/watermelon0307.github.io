@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 
-const files=['os/Angel.html','os/angel/an-core.js?v=20261220lineup','os/angel/an-fm.js?v=20261220music',
+const files=['os/Angel.html','os/angel/an-core.js?v=20261220lineup','os/angel/an-fm.js?v=20261220story',
   'os/angel/an-library.js?v=20261220lineup','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/recording.mjs', 'os/air/wav.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261220wav',
-  'os/angel/an-club.js?v=20261220tap','os/air/album.mjs','os/air/album.css',
+  'os/angel/an-club.js?v=20261220tap','os/air/album.mjs','os/air/album.css','os/air/story.css','os/air/letters.mjs','os/air/story.mjs',
   'os/air/music.mjs','yw-angel-room.js'];
 
 async function visit(page){
@@ -87,6 +87,15 @@ export async function verify(page,build,boot){
     return ep.id;
   });
   assert.equal(valid,'offline_fm_1');
+  await f.locator('#anmain [data-a=fm-narrated]').click();
+  const star=f.locator('[data-mark="2"]:enabled');
+  await star.waitFor();
+  assert.equal(await f.locator('[data-cue]').count(),12);
+  assert.equal(await f.locator('.af-story audio').getAttribute('src'),null);
+  if((await star.getAttribute('aria-pressed'))!=='true')await star.click();
+  await f.locator('[data-mark="2"][aria-pressed=true]').waitFor();
+  await f.locator('#ansheet .an-sh-h [data-a=close]').click();
+  await star.waitFor({state:'detached'});
   await f.locator('#anmain [data-a=fm-album]').click();
   const btn=f.locator('[data-record=like]:enabled');
   await btn.waitFor();
@@ -99,6 +108,8 @@ export async function verify(page,build,boot){
   await page.evaluate(()=>__yuwenLocal.flush());
   await boot();
   const reopened=await oldEpisode(page);
+  assert.deepEqual(await reopened.locator('body').evaluate(()=>AN.api('/api/an/fm/story/tide1')),
+    {v:1,rev:1,point:null,marks:[2]});
   await reopened.locator('#anmain [data-a=fm-album]').click();
   await reopened.locator('[data-record=like][aria-pressed=true]').waitFor();
   assert.equal(await reopened.locator('[data-remember]').isChecked(),false);

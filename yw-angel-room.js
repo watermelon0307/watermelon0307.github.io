@@ -1308,6 +1308,26 @@
     db.setSetting(key,result);
     return result;
   }
+  // Narrated edition 1 has twelve fixed cue points. Marking a cue or
+  // saving the playhead is always explicit; never write what was played.
+  function fmNarratedMarks(D,p) {
+    if(D.current&&!D.current())return err('請用目前身分重開有聲短篇。',409);
+    const db=fmDb(D.db),key='an:fm.story.tide1';
+    const valid=x=>x&&x.v===1&&Object.keys(x).length===4&&Number.isSafeInteger(x.rev)&&x.rev>=0&&
+      (x.point===null||Number.isSafeInteger(x.point)&&x.point>=0&&x.point<192000)&&
+      Array.isArray(x.marks)&&x.marks.length<=12&&x.marks.every((a,i)=>Number.isSafeInteger(a)&&
+        a>=0&&a<12&&(!i||x.marks[i-1]<a));
+    const before=db.getSetting(key,{v:1,rev:0,point:null,marks:[]});
+    if(!valid(before))return err('無法辨識這份收聽位置，原資料已保留。',409);
+    const view=(x,rev)=>({v:1,rev,point:x.point,marks:x.marks.slice()});
+    if(p===undefined)return view(before,before.rev);
+    if(!valid(p))return err('請確認收聽位置和句子。');
+    if(before.rev!==p.rev||before.rev===Number.MAX_SAFE_INTEGER)
+      return err('位置或標記已有變動，請重新讀取。',409);
+    const result=view(p,before.rev+1);
+    db.setSetting(key,result);
+    return result;
+  }
   function fmReader(D, id) {
     if (D.current && !D.current()) return err('身分已切換，請重開電台。', 409);
     return fmRoom(D, id);
@@ -1698,7 +1718,7 @@
     db.setSetting(FM_KEY.cfg, { dayCap: n });
     return fmCfgView(D);
   }
-  Object.assign(API, { FM: FM, FM_TAG: FM_TAG, FM_STEP: FM_STEP, FM_FROM: FM_FROM, fmAlbum: fmAlbum, fmStudio: fmStudio, fmLibrary: fmLibrary, fmLineup, fmRecording, fmSearch: fmSearch, fmEpisode: fmEpisode, fmStatus: fmStatus, fmAir: fmAir, fmSpecial: fmSpecial, fmPick: fmPick, fmDelete: fmDelete, fmPlayed: fmPlayed, fmCfg: fmCfgView, setFmCfg: setFmCfg });
+  Object.assign(API, { FM: FM, FM_TAG: FM_TAG, FM_STEP: FM_STEP, FM_FROM: FM_FROM, fmAlbum: fmAlbum, fmNarratedMarks: fmNarratedMarks, fmStudio: fmStudio, fmLibrary: fmLibrary, fmLineup, fmRecording, fmSearch: fmSearch, fmEpisode: fmEpisode, fmStatus: fmStatus, fmAir: fmAir, fmSpecial: fmSpecial, fmPick: fmPick, fmDelete: fmDelete, fmPlayed: fmPlayed, fmCfg: fmCfgView, setFmCfg: setFmCfg });
 
   // ======================================================================
   // 深夜故事（F2）：主持人（你的角色）寫給你的睡前故事，存成這個電台的一集（an_shows，basis.kind 'story'；沒有新表、沒有新欄位）
