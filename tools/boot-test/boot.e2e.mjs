@@ -212,15 +212,25 @@ async function casePull(br, BASE, conflict=false) {
   const label=conflict?'不同指紋':'相同指紋';
   const ls={'warmth.cloud.on':UID,'warmth.cloud.act':'0'};
   if (conflict) ls['warmth.cloud.sync']=JSON.stringify({uid:UID,rev:3,sig:'old',at:Date.now()});
-  let cloud=null, newer=conflict, downloads=0, commits=0, recorded='';
+  let cloud=null, newer=conflict, downloads=0, commits=0, recorded='', comparisons=0;
+  const remote={scope:'origin',rev:4,size:1024,device_name:'另一台',
+    summary:{chars:2,convs:1},updated_at:new Date().toISOString()};
   const rest=async (route,u)=>{
     if (u.pathname.endsWith('/rpc/warmth_save_list')) {
-      const remote={scope:'origin',rev:(cloud?.rev||3)+1,size:1024,device_name:'另一台',
-        summary:{chars:2,convs:1},updated_at:new Date().toISOString()};
+      remote.rev=(cloud?.rev||3)+1;
+      if(!conflict)remote.updated_at=new Date().toISOString();
       await json(route,newer?[remote]:cloud?[cloud]:[]);
       return true;
     }
-    if (u.pathname.endsWith('/rpc/warmth_save_get')) { downloads++; return true; } // 停在下載，不回應
+    if (u.pathname.endsWith('/rpc/warmth_save_get')) {
+      // 本機與上次回執不同時先核對雲端清單，避免把遺失上傳回應誤判為衝突。
+      // 讓核對收到另一份指紋。真正取回時才停住，兩種情境都不可自行重試。
+      if(conflict && !comparisons){
+        comparisons++;
+        await json(route,{...remote,manifest:{v:1,sig:'remote',files:[]}});
+      }else downloads++;
+      return true;
+    }
     if (u.pathname.endsWith('/rpc/warmth_save_commit')) {
       const b=route.request().postDataJSON();
       commits++;
@@ -243,12 +253,23 @@ async function casePull(br, BASE, conflict=false) {
     if (conflict) {
       const choice=o.page.locator('#ywcl [data-a="use-cloud"]');
       await choice.waitFor({state:'visible',timeout:25000});
+      note('不同指紋・先核對一次雲端清單',comparisons===1);
       note('不同指紋・先讓使用者選擇，未自行覆蓋',downloads===0 && commits===0 && !(await look(o.page)).overlay);
       await choice.click();
       const yes=o.page.locator('#ywcl [data-a="yes"]');
       await yes.waitFor({state:'visible'});
       note('不同指紋・確認之前不下載',downloads===0 && commits===0);
       await yes.click();
+      // 首次啟動可能仍在寫入偏好。只接受明確的「版本已變」提示，
+      // 逐次核對未曾下載或提交，絕不對不明對話框重按。
+      for(let round=0;round<2;round++){
+        await o.page.waitForFunction(()=>document.querySelector('#ywclo.on,#ywcl.in [data-review-changed]'),null,{timeout:15000});
+        if((await look(o.page)).overlay)break;
+        note('不同指紋・本機版本變動時再次確認',downloads===0 && commits===0 &&
+          await o.page.locator('#ywcl.in [data-review-changed]').isVisible());
+        await choice.click();
+        await yes.click();
+      }
     } else {
       // 由正式同步流程計算並記錄當下的存檔指紋，只有外部儲存與 RPC 由測試攔截。
       await o.page.waitForFunction(()=>window.YWCloud?.status().at && window.WarmthOS?.visible,null,{timeout:25000});
