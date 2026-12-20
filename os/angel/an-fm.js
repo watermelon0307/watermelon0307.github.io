@@ -64,6 +64,9 @@
       var day = cfg ? (cfg.dayCap ? '今天電台用了 ' + cfg.used + '/' + cfg.dayCap + ' 次模型' : '電台每天能做的集數設成 0：不做新節目') : '';
       var intro = '<div class="an-card an-lv-intro"><p>電台由你的角色主持。每一集的主持稿都是 AI 依角色資料寫的，每一段標「AI 生成」；放的歌是網易雲上真的歌，找不到就照實說、不換別首。你在聽才會播，離開電台就停。</p>' +
         (cfg ? '<div class="an-lv-introbar"><span class="an-hint">' + esc(day) + '</span><button type="button" class="an-link" data-a="fm-cap">調整每天上限</button></div>' : '') + '</div>';
+      head+='<button type="button" data-a="fm-album" class="an-fm-original" data-no-press>'+
+        '<span><small>ANGEL FM　·　原創選集</small><b>晴雨之間</b><small>9 首 · 7:12 · 免模型額度</small></span>'+
+        '<span class="an-fm-disc" aria-hidden="true">'+svg(I.play)+'</span></button>';
       if (!open.length && !done.length) {
         el.innerHTML = head + intro + AN.empty('還沒有電台', '請你的角色開一個電台：取個名字、選主題，加幾首網易雲的歌，再按「播一集」。',
           AN.LIVE ? '<button type="button" class="an-btn sm an-lv-b" data-a="fm-new">' + svg(I.plus) + '開電台</button>' : '');
@@ -78,6 +81,37 @@
   AN.addSub('live', 'fm', SUB);
   function refreshList() { if (AN.S.tab === 'live' && AN.reload) AN.reload(true); }
   AN.on('fm-open', function (el) { openStation(el.getAttribute('data-id')); });
+
+  let album=null;
+  const profile=()=>!W.isCurrentProfile||W.isCurrentProfile();
+  function closeAlbum(){
+    if(!album)return;
+    const old=album;
+    album=null;
+    old.player?.destroy();
+  }
+  AN.on('fm-album',async function(){
+    if(!profile())return;
+    // Never mix with an active role program. Opening the record sheet does
+    // not submit a turn, open the microphone or change the station quota.
+    if(cur?.playing)pause(cur);
+    if(liveOn())AN.room.stopAll('leave');
+    closeAlbum();
+    const box=AN.panel({title:'原創電台',key:'fm-album',body:AN.skel(3)});
+    const section=album={box};
+    try{
+      const module=await import('../air/album.mjs');
+      if(album!==section||!box.isConnected||!profile())return;
+      box.innerHTML='<div data-no-press data-records></div>';
+      const opt=AN.LIVE?{personal:true,storage:{
+        read:()=>AN.api('/api/an/fm/album'),
+        save:value=>AN.api('/api/an/fm/album',value)
+      }}:{};
+      section.player=module.mountAlbum(box.firstElementChild,{...opt,current:profile});
+    }catch(e){
+      if(album===section)box.innerHTML=AN.fail(e);
+    }
+  });
 
   // ---------- 每天上限（GET／POST /api/an/fm/cfg） ----------
   var CAPS = [0, 3, 6, 10, 20];
@@ -192,6 +226,7 @@
     halt(c);
     if (why === 'tab') { c.wasPlaying = false; if (AN.aside.contains(c.box)) { AN.closeAside(); why = 'leave'; } }
     if (why === 'leave') {
+      c.listen?.dispose();
       cur = null; c.wasPlaying = false;
       clearTimeout(c.sleepT); c.sleepT = 0;   // F2：睡眠定時一起清掉
       if (c.airCtl) { try { c.airCtl.abort(); } catch (e) { /* 略過 */ } c.airCtl = null; }
@@ -202,6 +237,10 @@
     paintPlayer(c);
   }
   function check() {
+    if(album){
+      if(!profile()||!AN.sheetOpen())closeAlbum();
+      else if(!pageShown()||!album.box.isConnected)album.player?.suspend();
+    }
     if (!cur) return;
     var c = cur;
     // 全高抽屜的樣式只在沒有直播間開著時由電台管（兩邊同時改會互相觸發，沒完沒了）
@@ -218,17 +257,18 @@
   var mo = typeof MutationObserver === 'function' ? new MutationObserver(function () { check(); }) : null;
   if (mo) { mo.observe(AN.sheetEl, { childList: true, attributes: true, attributeFilter: ['class'] }); mo.observe(AN.aside, { childList: true }); }
   ['visibilitychange', 'wos:shown', 'wos:hidden', 'wos:covered', 'wos:uncovered'].forEach(function (t) { document.addEventListener(t, check); });
-  window.addEventListener('pagehide', function () { stopAll('leave'); });
+  window.addEventListener('pagehide', function (e) { if(e.persisted)album?.player?.suspend();else closeAlbum(); stopAll('leave'); });
   // 換分頁：an-main.js 的 setTab 叫 AN.room.stopAll('tab')（an-room.js）；包一層，電台也一起停
   if (AN.room && typeof AN.room.stopAll === 'function' && !AN.room.stopAll.fm) {
     var liveStop = AN.room.stopAll;
-    AN.room.stopAll = function (why) { liveStop(why); stopAll(why); };
+    AN.room.stopAll = function (why) { liveStop(why); stopAll(why); if(why==='tab'||why==='leave')closeAlbum(); };
     AN.room.stopAll.fm = true;
   }
 
   // ---------- 打開 ----------
   function goneHTML(title, text) { return '<div class="an-state an-gone" data-gone="room">' + svg(I.radio) + '<h3>' + esc(title) + '</h3><p>' + esc(text) + '</p></div>'; }
   function openStation(raw, replace) {
+    closeAlbum();
     var id = AN.cleanId(raw);
     if (replace) AN.closeSheet(true, true);
     if (!id) { AN.panel({ title: '電台', aside: true, key: 'fm:bad', body: AN.gone('bad') }); return; }
@@ -250,7 +290,7 @@
       if (c !== cur) return;
       c.st = s;
       if (first || !c.box.querySelector('.an-fm')) paint(c);
-      else { paintShows(c); paintNote(c); paintBar(c); paintAir(c); paintStory(c); }
+      else { paintShows(c); paintNote(c); paintBar(c); paintAir(c); paintStory(c); c.listen?.refresh(); }
     });
   }
 
@@ -267,6 +307,7 @@
         '<div class="an-lv-bar" data-bar></div>' +
       '</section>' +
       '<div class="an-lv-note" data-note role="status" hidden></div>' +
+      '<section class="an-card fm-library" data-library data-no-press aria-label="我的收聽"></section>' +
       '<div data-air></div><div data-story></div>' +
       '<section class="an-fm-list"><div class="an-sec"><h2>節目單</h2><small data-count></small></div><div data-shows></div></section>' +
       '<audio data-k="v" preload="none" hidden></audio><audio data-k="s" preload="none" hidden></audio>' +
@@ -278,6 +319,18 @@
       c.box.querySelectorAll('[data-voice]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
       paintAir(c); paintPlayer(c);
     });
+    c.listen?.dispose();
+    const current = () => c === cur && (!W.isCurrentProfile || W.isCurrentProfile());
+    if (AN.listenDesk) c.listen = AN.listenDesk(c, current, function (sh, i) {
+      if (!current() || !shown()) return;
+      const turn = c.tok;
+      gate(c, sh, i, function () {
+        if (!current() || !shown() || c.tok !== turn) return;
+        play(c, sh, i);
+        c.box.querySelector('[data-player]')?.scrollIntoView({ block: 'nearest', behavior: AN.reduce() ? 'auto' : 'smooth' });
+      });
+    });
+    else c.box.querySelector('[data-library]').hidden = true;
     paintPlayer(c); paintBar(c); paintNote(c); paintAir(c); paintStory(c); paintShows(c);
   }
   function paintBar(c) {
@@ -326,7 +379,8 @@
     return '<div class="an-fm-show' + (on ? ' on' : '') + '" data-sid="' + esc(sh.id) + '">' +
       '<button type="button" class="an-fm-showb" data-a="fm-play" data-sid="' + esc(sh.id) + '" aria-label="' + esc('播放「' + sh.title + '」') + '">' + svg(on && c.playing ? I.pause : I.play) + '</button>' +
       '<span class="an-rm"><b>' + esc(sh.title) + '</b><small>' + esc(AN.when(sh.at) + ' · ' + (sh.kind === 'story' ? sh.chars + ' 字 · ' + sh.segs.length + ' 段' : sh.segs.length + ' 段 · ' + (songs ? songs + ' 首歌' : '只有談話'))) + '</small>' +
-      '<small class="an-lv-meta"><span class="an-gen">' + esc(sh.genLabel) + '</span>' + (sh.kind === 'story' ? '<span class="an-fm-kind">' + svg(I.moon) + '深夜故事</span>' + (sh.ask ? '<span>' + esc('你想聽的：' + sh.ask) + '</span>' : '') : sh.ask ? '<span>回應你的留言</span>' : '') + '</small></span>' +
+      '<small class="an-lv-meta"><span class="an-gen">' + esc(sh.genLabel) + '</span>' + (sh.kind === 'story' ? '<span class="an-fm-kind">' + svg(I.moon) + '深夜故事</span>' + (sh.ask ? '<span>' + esc('你想聽的：' + sh.ask) + '</span>' : '') : sh.ask ? '<span>回應你的留言</span>' : '') + '</small>' +
+        '<span class="fm-actions" data-fm-list-tools data-no-press data-sid="' + esc(sh.id) + '" data-at="' + Number(sh.at) + '"></span></span>' +
       (c.st.station.canManage ? '<button type="button" class="an-ic an-fm-del" data-a="fm-del" data-sid="' + esc(sh.id) + '" aria-label="' + esc('刪除「' + sh.title + '」') + '">' + svg(IC.trash) + '</button>' : '') + '</div>';
   }
   function paintShows(c) {
@@ -337,6 +391,7 @@
     el.innerHTML = s.shows.length ? '<div class="an-rows an-fm-shows">' + s.shows.map(function (sh) { return showRow(c, sh); }).join('') + '</div>' +
       (s.more ? '<button type="button" class="an-btn ghost sm an-more" data-a="fm-more">載入更早的節目</button>' : '')
       : '<p class="an-hint an-lv-none">' + esc(s.station.open ? '還沒有節目。按上面的「播一集」，主持人會用 TA 的口吻寫一集（AI 生成）。' : '這個電台沒有留下節目。') + '</p>';
+    c.listen?.tools();
   }
   function segHTML(c, g, k) {
     var on = k === c.i;
@@ -372,7 +427,9 @@
         '<button type="button" class="an-ic" data-a="fm-next" aria-label="下一段"' + (end ? ' disabled' : '') + '>' + svg(I.next) + '</button>' +
         '<button type="button" class="an-ic" data-a="fm-stop" aria-label="停止">' + svg(I.stop) + '</button>' +
         '<span class="an-fm-state" aria-live="polite">' + esc(c.playing ? (c.phase === 'song' ? (c.song && c.song.state === 'fail' ? '這首跳過' : '放歌中') : '主持中') : end ? '播完了' : '暫停中') + '</span></div>' +
+      '<div class="fm-actions" data-fm-tools data-no-press></div>' +
       '<details class="an-fm-run"' + (c.runOpen ? ' open' : '') + '><summary>這一集的節目單（' + sh.segs.length + ' 段）</summary><ol>' + sh.segs.map(function (x, k) { return segHTML(c, x, k); }).join('') + '</ol></details>';
+    c.listen?.tools();
     var d = el.querySelector('.an-fm-run');
     if (d) d.addEventListener('toggle', function () { c.runOpen = d.open; });
     var list = c.box.querySelectorAll('.an-fm-show');
@@ -397,11 +454,12 @@
     halt(c);
     c.show = sh; c.i = Math.max(0, Math.min(i || 0, sh.segs.length - 1)); c.phase = ''; c.song = null; c.songPos = 0; c.songUrl = ''; c.voiceNote = '';
     c.playing = true; c.slept = false;
-    if (!c.played[sh.id]) { c.played[sh.id] = 1; AN.api('/api/an/fm/shows/' + encodeURIComponent(sh.id) + '/played', {}).catch(function () { /* 只是記下聽過，沒記到不影響播放 */ }); }
+    if (!c.listen && !c.played[sh.id]) { c.played[sh.id] = 1; AN.api('/api/an/fm/shows/' + encodeURIComponent(sh.id) + '/played', {}).catch(function () { /* 只是記下聽過，沒記到不影響播放 */ }); }
     runSeg(c);
   }
   function runSeg(c) {
     var sh = c.show, g = sh && sh.segs[c.i];
+    c.listen?.progress(sh, c.i, !g);
     if (!g) { c.phase = 'end'; c.playing = false; paintPlayer(c); return; }
     var tok = c.tok = {};
     c.phase = 'talk'; c.song = null; c.songPos = 0; c.songUrl = '';
@@ -594,6 +652,7 @@
       if (c.show && c.show.id === id) clearPlayer(c);   // 刪掉的正在播：先停
       c.st.shows = c.st.shows.filter(function (x) { return x.id !== id; }); c.st.count = Math.max(0, (c.st.count || 1) - 1); c.st.trash = (c.st.trash || 0) + 1;
       paintShows(c); paintBar(c); paintPlayer(c);
+      c.listen?.refresh();
       var list = c.box.querySelector('[data-shows]');
       if (list) list.insertAdjacentHTML('afterbegin', '<div class="an-fm-gone" data-gone-sid="' + esc(id) + '"><span>' + esc('已刪除「' + sh.title + '」，可以在「最近刪除」復原') + '</span><button type="button" class="an-btn ghost sm an-lv-b" data-a="fm-undo" data-sid="' + esc(id) + '">' + svg(I.undo) + '復原</button></div>');
     }).catch(function (e) { btn.disabled = false; AN.toast('沒有刪除：' + AN.why(e)); });

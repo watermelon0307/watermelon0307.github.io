@@ -302,13 +302,14 @@ module.exports = async function (t) {
     const ui = fs.readFileSync(path.join(t.root, 'os/angel/an-fm.js'), 'utf8'), html = fs.readFileSync(path.join(t.root, 'os/Angel.html'), 'utf8');
     t.ok(/AN\.addSub\('live', 'fm', SUB\)/.test(ui), '登記「直播」分頁的「電台」子頁');
     const at = (s) => html.indexOf(s);
-    t.ok(Math.max(at('angel/an-fm.js?v=20261217fm'), at('angel/an-fm.js?v=20261217story'), at('angel/an-fm.js?v=20261217band'), at('angel/an-fm.js?v=20261217sb')) > at('angel/an-room.js') && at('angel/an-fm.js') < at('angel/an-main.js') && at('ncm-client.js') < at('angel/an-fm.js'), 'Angel.html：ncm-client.js、an-room.js 之後、an-main.js 之前載入 an-fm.js');
+    t.ok(['ncm-client.js', 'angel/an-room.js', 'angel/an-library.js', 'angel/an-fm.js', 'angel/an-main.js']
+      .map(src => at('<script src="' + src)).every((pos, i, all) => pos >= 0 && (!i || pos > all[i - 1])), 'Angel.html：ncm-client.js、an-room.js、an-library.js 之後、an-main.js 之前載入 an-fm.js');
     const halt = ui.slice(ui.indexOf('function halt('), ui.indexOf('function stopAll('));
     t.ok(/clearTimeout\(c\.timer\)/.test(halt) && /c\.ctl\.abort\(\)/.test(halt) && /\.pause\(\)/.test(halt) && /speechSynthesis/.test(halt), '停：清計時、取消請求、停聲音和系統朗讀');
     const stop = ui.slice(ui.indexOf('function stopAll('), ui.indexOf('function check('));
     t.ok(/airCtl\.abort\(\)/.test(stop) && /removeAttribute\('src'\)/.test(stop) && /revokeObjectURL/.test(stop), '離開：寫到一半的節目也取消、放掉音檔');
     for (const ev of ['visibilitychange', 'wos:shown', 'wos:hidden', 'wos:covered', 'wos:uncovered']) t.ok(ui.includes("'" + ev + "'"), '跟著 ' + ev + ' 停或接著播');
-    t.ok(/window\.addEventListener\('pagehide', function \(\) \{ stopAll\('leave'\); \}\)/.test(ui) && /AN\.room\.stopAll = function \(why\) \{ liveStop\(why\); stopAll\(why\); \}/.test(ui), 'pagehide、換分頁（包住 AN.room.stopAll）都停');
+    t.ok(/window\.addEventListener\('pagehide', function \(e\) \{ [^}]*stopAll\('leave'\); \}\)/.test(ui) && /AN\.room\.stopAll = function \(why\) \{ liveStop\(why\); stopAll\(why\); [^}]*closeAlbum\(\); \}/.test(ui), 'pagehide、換分頁（包住 AN.room.stopAll）都停');
     t.ok(!/setInterval/.test(ui), '沒有 setInterval');
     const chk = ui.slice(ui.indexOf('function check('), ui.indexOf('function liveOn('));
     t.ok(/if \(!liveOn\(\)\) AN\.sheetEl\.classList\.toggle\('an-lv-full'/.test(chk) && /if \(liveOn\(\)\) AN\.room\.stopAll\('leave'\)/.test(ui), '全高抽屜的樣式：直播間開著時電台不碰（兩邊互改會一直觸發），開電台先離開直播間');

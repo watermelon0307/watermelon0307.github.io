@@ -405,7 +405,10 @@
       if (nIn) box.querySelector('[data-nc]').textContent = chars(nIn.value.trim()) + ' / 40';
       if (dIn) box.querySelector('[data-dc]').textContent = chars(dIn.value) + ' / 200';
       save.disabled = sending || (nIn && !nIn.value.trim()) || !atIn.value;
-      save.textContent = sending ? '送出中…' : e ? '儲存新的時間' : '發起活動';
+      // WebKit can lose a tap if the previous input's blur/change
+      // replaces the button's text node between pointerdown and click.
+      const label = sending ? '送出中…' : e ? '儲存新的時間' : '發起活動';
+      if (save.textContent !== label) save.textContent = label;
     }
     [nIn, atIn, dIn].forEach(function (el) { if (el) { el.addEventListener('input', function () { showErr(''); paint(); }); el.addEventListener('change', paint); } });
     save.addEventListener('click', function () {

@@ -222,6 +222,7 @@ const academy=process.env.OFFLINE_ACADEMY==='1'?await import('./offline-academy.
 const developer=process.env.OFFLINE_SDK==='1'?await import('./offline-developer.mjs'):null;
 const quill=process.env.OFFLINE_QUILL==='1'?await import('./offline-quill.mjs'):null;
 const groups=process.env.OFFLINE_GROUP==='1'?await import('./offline-group.mjs'):null;
+const fm=process.env.OFFLINE_FM==='1'?await import('./offline-fm.mjs'):null;
 const air=process.env.OFFLINE_AIR==='1'?await import('./offline-air.mjs'):null;
 const festival=process.env.OFFLINE_FESTIVAL==='1'?await import('./offline-festival.mjs'):null;
 const casebook=process.env.OFFLINE_CASEBOOK==='1'?await import('./offline-casebook.mjs'):null;
@@ -344,6 +345,10 @@ async function checkChat(expected) {
     if(groups&&expected===build){
       report.groups=await groups.verify(page,build,()=>boot(build));
       pass('角色群升級保留草稿與舊訊息，離線建群不會生成開場');
+    }
+    if(fm&&expected===build){
+      report.fm=await fm.verify(page,build,()=>boot(build));
+      pass('換版後離線播放原創電台，重啟保留收藏與舊節目，沒有自動記錄歌曲位置');
     }
     if(air&&expected===build){
       report.air=await air.verify(page,build,()=>boot(build));
@@ -701,6 +706,7 @@ try {
   if (quill) await quill.prepare(page,old);
   if (festival) await festival.prepare(page,old);
   if (groups) await groups.prepare(page,old);
+  if (fm) await fm.prepare(page,old);
   if (air) await air.prepare(page,old);
   if (workspace) report.workspaceBefore=await workspace.prepare(page,old);
   if (roleApps) report.roleBefore=await roleApps.visit(page);
@@ -782,6 +788,18 @@ try {
     finally {offline=false;await context.setOffline(false);}
     await page.goto(base+'/check.html');
     pass(drop+' 更新中斷時，角色群保留原有訊息及草稿');
+  }
+  if(fm)for(drop of ['os/angel/an-library.js','os/air/album.mjs']){
+    const state=await update();
+    assert.equal(state,'redundant','缺少原創電台或書籤元件時應保留舊版');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await fm.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass(drop+' 更新中斷時，斷網仍可重開舊電台並讀取原節目');
   }
   if(air)for(drop of ['os/air/session.mjs','os/air/views.mjs','os/air/program.mjs']){
     const state=await update();

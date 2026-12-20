@@ -1,0 +1,111 @@
+// Exercise an actual ANGEL.NET offline upgrade with a pre-existing show.
+// No account, providers or device permissions. Never write the fixture into a cache.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+
+const files=['os/Angel.html','os/angel/an-core.js?v=20261220fm','os/angel/an-fm.js?v=20261220shelf',
+  'os/angel/an-library.js?v=20261220shelf','os/angel/angel.css?v=20261220shelf',
+  'os/angel/an-club.js?v=20261220tap','os/air/album.mjs','os/air/album.css',
+  'os/air/music.mjs','yw-angel-room.js'];
+
+async function visit(page){
+  await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
+  await page.evaluate(()=>{if(WarmthOS.depth)WarmthOS.home();});
+  await page.waitForFunction(()=>!WarmthOS.depth&&!document.querySelector('.wos-moving,.wos-slash'));
+  await page.evaluate(()=>WarmthOS.nav('Angel.html',{}));
+  const f=page.frameLocator('.wos-win.top.ready[data-page="Angel"] iframe');
+  await f.locator('#annav [data-tab=live]').click({timeout:21000});
+  await f.locator('#anmain [data-sub=fm]').click();
+  await f.locator('#anmain [data-a=fm-new]').first().waitFor();
+  return f;
+}
+export async function prepare(page,old){
+  const f=await visit(page);
+  await f.locator('body').evaluate(async()=>{
+    // Legacy played_at is present before there is a private library.
+    const db=parent.YWVecMemApp.db;
+    const stamp=Date.now()-45000;
+    db.tx(()=>{
+      db.run("INSERT INTO an_rooms (id,kind,host,title,created_at) VALUES (?,?,?,?,?)",
+        'offline_fm','radio','offline_char','保留下來的電台',stamp);
+      db.run("INSERT INTO an_shows (id,room,host,title,segs,basis,created_at,played_at) VALUES(?,?,?,?,?,?,?,?)",
+        'offline_fm_1','offline_fm','offline_char','備份前的一集',
+        JSON.stringify([{text:'日出前的海灘',who:'offline_char',basis:{},gen:'ai'}]),'{}',stamp,stamp+3000);
+    });
+    await parent.__yuwenLocal.flush();
+  });
+  await page.waitForFunction(async old=>!!await caches.match('/os/Angel.html',{cacheName:'yw-pages-'+old})||
+    !!await caches.match('/os/Angel.html',{cacheName:'yw-shell-'+old}),old);
+}
+async function oldEpisode(page){
+  const f=await visit(page);
+  await f.locator('[data-a=fm-open][data-id=offline_fm]').waitFor();
+  const show=await f.locator('body').evaluate(()=>AN.api('/api/an/rooms/offline_fm/fm'));
+  assert.equal(show.shows[0].title,'備份前的一集');
+  assert.equal(show.shows[0].segs[0].text,'日出前的海灘');
+  const delta=await page.evaluate(()=>{
+    const r=YWVecMemApp.db.get('SELECT created_at,played_at FROM an_shows WHERE id=?','offline_fm_1');
+    return r.played_at-r.created_at;
+  });
+  assert.equal(delta,3000);
+  return f;
+}
+export async function rollback(page){
+  await oldEpisode(page);
+  assert.equal(await page.evaluate(()=>YWVecMemApp.db.getSetting('an:fm.album',null)),null);
+}
+export async function verify(page,build,boot){
+  const sums=await page.evaluate(async({files,build})=>{
+    const cache=await caches.open('yw-shell-'+build), hashes={};
+    for(const k of await caches.keys()){
+      const c=await caches.open(k);
+      for(const r of await c.keys()){
+        if(/\/api\/an\/|offline_fm|\/rest\/|\/functions\//.test(r.url))throw Error('Private data in cache');
+      }
+    }
+    for(const path of files){
+      const r=await cache.match('/'+path);
+      if(!r)throw Error('Missing ANGEL FM asset '+path);
+      const sum=await crypto.subtle.digest('SHA-256',await r.arrayBuffer());
+      hashes[path]=Array.from(new Uint8Array(sum),n=>n.toString(16).padStart(2,'0')).join('');
+    }
+    return hashes;
+  },{files,build});
+  for(const [path,sum] of Object.entries(sums)){
+    const src=await readFile(new URL('../../'+path.split('?')[0],import.meta.url));
+    assert.equal(createHash('sha256').update(src).digest('hex'),sum,path);
+  }
+  const f=await oldEpisode(page);
+  const valid=await f.locator('body').evaluate(async()=>{
+    const path='/api/an/rooms/offline_fm/fm/';
+    const ep=await AN.api(path+'episode/offline_fm_1');
+    const s=await AN.api(path+'library');
+    if(!s.marks.length)await AN.api(path+'library',{op:'mark',id:ep.id,at:ep.at,i:0,rev:s.rev});
+    return ep.id;
+  });
+  assert.equal(valid,'offline_fm_1');
+  await f.locator('#anmain [data-a=fm-album]').click();
+  const btn=f.locator('[data-record=like]:enabled');
+  await btn.waitFor();
+  await f.locator('[data-track=rain] button').click();
+  await f.locator('[data-record=toggle][aria-label=暫停]').waitFor();
+  await page.waitForFunction(()=>Number(document.querySelector('iframe[src*="Angel.html"]')?.contentDocument?.querySelector('[data-seek]')?.value)>310);
+  await f.locator('[data-record=toggle]').click();
+  if((await btn.getAttribute('aria-pressed'))!=='true')await btn.click();
+  await page.waitForFunction(()=>YWVecMemApp.db.getSetting('an:fm.album',null)?.likes.includes('rain'));
+  await page.evaluate(()=>__yuwenLocal.flush());
+  await boot();
+  const reopened=await oldEpisode(page);
+  await reopened.locator('#anmain [data-a=fm-album]').click();
+  await reopened.locator('[data-record=like][aria-pressed=true]').waitFor();
+  assert.equal(await reopened.locator('[data-remember]').isChecked(),false);
+  assert.equal(await reopened.locator('[data-record=toggle]').getAttribute('aria-label'),'播放');
+  const saved=await reopened.locator('body').evaluate(async()=>{
+    const state=await AN.api('/api/an/rooms/offline_fm/fm/library');
+    const album=await AN.api('/api/an/fm/album');
+    return [album.likes,album.point,state.marks.map(x=>x.id),state.history];
+  });
+  assert.deepEqual(saved,[['rain'],null,['offline_fm_1'],[]]);
+  return {checked:files.length,marks:saved[2].length,likes:saved[0].length};
+}

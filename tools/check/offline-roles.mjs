@@ -5,9 +5,10 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 
 const files=[
-  "os/Angel.html", "os/ncm-client.js", "os/angel/angel.css?v=20261217bkf",
-  "os/angel/an-core.js?v=20261217contacts1", "os/angel/an-feed.js?v=20261217vis", "os/angel/an-people.js?v=20261217contacts1",
-  "os/angel/an-club.js?v=20261217agenda1", "os/angel/an-room.js?v=20261217af", "os/angel/an-fm.js?v=20261217sb2",
+  "os/Angel.html", "os/ncm-client.js", "os/angel/angel.css?v=20261220shelf",
+  "os/air/album.css", "os/air/album.mjs", "os/air/music.mjs",
+  "os/angel/an-core.js?v=20261220fm", "os/angel/an-feed.js?v=20261217vis", "os/angel/an-people.js?v=20261217contacts1",
+  "os/angel/an-club.js?v=20261220tap", "os/angel/an-room.js?v=20261217af", "os/angel/an-library.js?v=20261220shelf", "os/angel/an-fm.js?v=20261220shelf",
   "os/angel/an-space.js?v=20261217vis", "os/angel/an-settings.js?v=20261217world1", "os/angel/an-main.js?v=20261218air",
   'yw-angel.js','yw-angel-room.js','os/proactive.js?v=20261217b','os/preferences.js',
   'yw-events.js','os/Universe.html','os/universe.js','os/universe.css',
