@@ -39,13 +39,19 @@ let auth = sessionStorage.getItem('oc.session') || '',
 const active = (j) => !['failed', 'done', 'draft', 'cancelled'].includes(j.state)
 const edge = () => status?.backend === 'tripo-v3'
 const connected = () => !edge() || (status.cloud && status.connection === 'verified')
+function updateCount() {
+  const count = jobs.filter(active).length
+  $('count').textContent = count
+  $('count').classList.toggle('empty', count === 0)
+}
+updateCount()
 function disconnect() {
   auth = ''
   balance = undefined
   sessionStorage.removeItem('oc.session')
   jobs = []
   clearTimeout(timer)
-  $('count').textContent = '0'
+  updateCount()
 }
 async function api(path, method = 'GET', body, token = auth) {
   let res
@@ -79,6 +85,20 @@ function displayStatus() {
   else if (!status.access) label.textContent = '工作室權限未設定'
   else if (!auth) label.textContent = '連接工作室'
   else label.textContent = edge() ? 'Tripo 已連線' : labels[p] + ' 已設定'
+  const badge = $('engineStatus')
+  badge.classList.toggle('online', !!ready)
+  badge.title = label.textContent + ' · 查看生成服務'
+  badge.querySelector('span').textContent = ready
+    ? edge()
+      ? '已連線'
+      : '已設定'
+    : !status
+      ? '本機模式'
+      : !status.providers[p] || !status.access
+        ? '未設定'
+        : !connected()
+          ? '未連線'
+          : '待登入'
 }
 async function check() {
   try {
@@ -164,8 +184,7 @@ function service() {
       const value = $('code').value.trim()
       button.disabled = true
       try {
-        if (!value || /^(tsk_|sk-|Bearer )/i.test(value))
-          throw Error('請使用工作室存取碼，請勿輸入 API 金鑰')
+        if (!value || /^(tsk_|sk-|Bearer )/i.test(value)) throw Error('請使用工作室存取碼，請勿輸入 API 金鑰')
         await verify(value)
         if (!dialog.open || !button.isConnected) return
         auth = value
@@ -191,6 +210,7 @@ function service() {
     }
 }
 $('service').onclick = service
+$('engineStatus').onclick = service
 document.addEventListener('engine-change', displayStatus)
 function confirmAction(title, text, fn) {
   modal(title, `<p>${esc(text)}</p><button class="primary" id="confirm">確認${esc(title)}</button>`)
@@ -315,7 +335,8 @@ function drawJobs() {
         const phase = active(j) && phaseText[j.phase] ? phaseText[j.phase] : stateText[j.state]
         return `<div class="entry"><div>${esc(j.config.name)}<small>${labels[j.config.provider]} · ${stageText[j.stage]} · ${phase}${pct}</small><small>${esc(j.error)}</small></div><button data-detail="${j.id}">明細</button><button data-action="${j.id}">${active(j) ? '取消' : ['draft', 'done'].includes(j.state) ? '開啟' : '重試'}</button></div>`
       })
-      .join('') || '<p>尚無生成任務。</p>'
+      .join('') ||
+    `<div class="empty">${icon('list-checks')}<b>尚無生成任務</b><p>${auth ? '確認送出後，可在此追蹤進度、開啟模型或查看費用。' : '連接工作室後，可在這裡查看生成進度和費用。'}</p></div>`
   if (list.innerHTML === html) return
   list.innerHTML = html
   list.onclick = (e) => {
@@ -351,7 +372,12 @@ function drawJobs() {
   }
 }
 function showTasks() {
-  modal('生成任務', '<div id="jobList"></div><button class="wide" id="settings">生成服務設定</button>')
+  modal(
+    '生成任務',
+    '<div id="jobList"></div><button class="wide" id="settings">' +
+      icon('sliders-horizontal') +
+      '生成服務設定</button>',
+  )
   $('settings').onclick = service
   drawJobs()
 }
@@ -371,7 +397,7 @@ async function refresh() {
       toast('幾何草稿已就緒，請從生成任務檢視')
     jobs = data
     displayStatus()
-    $('count').textContent = jobs.filter(active).length
+    updateCount()
     drawJobs()
   } catch {
     if (seq === requestNumber) {
@@ -388,10 +414,10 @@ async function assets() {
   modal(
     '我的資產',
     `<button id="addModel" class="wide">${icon('file-up')}匯入 GLB / VRM</button>
- <div class="entry"><img src="art/front.webp" alt=""><div>夜羽<small>範例立繪 · 3 個視角</small></div><button id="example">查看</button></div>
- <b>本機版本 · ${versions.length}</b>${versions.map((v, i) => `<div class="entry"><img src="${esc(v.thumb)}" alt=""><div>${esc(v.name)}<small>${esc(v.kind)} · ${new Date(v.created).toLocaleString('zh-TW')}</small></div><button data-open="${i}">開啟</button><button title="刪除版本" data-delete="${i}">${icon('trash-2')}</button></div>`).join('') || '<p>可在角色編輯中儲存版本。清除瀏覽器資料會移除本機資產。</p>'}
- ${avatars.length ? '<b>餘溫 · 我的 VRM</b>' : ''}${avatars.map((v, i) => `<div class="entry"><div>${esc(v.name)}<small>VRM · ${number(Math.round(v.size / 1024))} KB</small></div><button data-avatar="${i}">開啟</button></div>`).join('')}
- <b>生成模型 · ${completed.length}</b>${completed.map((j, i) => `<div class="entry"><div>${esc(j.config.name)}<small>${labels[j.config.provider]} · ${j.config.tier}</small></div><button data-job="${i}">開啟</button></div>`).join('') || '<p>尚無已完成的模型。</p>'}`,
+ <button id="example"><span><b>夜羽</b><small>範例立繪 · 3 個視角</small><em>查看立繪 ${icon('chevron-right')}</em></span><img src="art/front.webp" alt=""></button>
+ <b class="groupTitle">${icon('history')}本機版本 <small>${versions.length}</small></b>${versions.map((v, i) => `<div class="entry"><img src="${esc(v.thumb)}" alt=""><div>${esc(v.name)}<small>${esc(v.kind)} · ${new Date(v.created).toLocaleString('zh-TW')}</small></div><button data-open="${i}">開啟</button><button title="刪除版本" aria-label="刪除版本" data-delete="${i}">${icon('trash-2')}</button></div>`).join('') || '<p>可在角色編輯中儲存版本。清除瀏覽器資料會移除本機資產。</p>'}
+ ${avatars.length ? `<b class="groupTitle">${icon('box')}餘溫 · 我的 VRM <small>${avatars.length}</small></b>` : ''}${avatars.map((v, i) => `<div class="entry"><div>${esc(v.name)}<small>VRM · ${number(Math.round(v.size / 1024))} KB</small></div><button data-avatar="${i}">開啟</button></div>`).join('')}
+ <b class="groupTitle">${icon('sparkles')}生成模型 <small>${completed.length}</small></b>${completed.map((j, i) => `<div class="entry"><div>${esc(j.config.name)}<small>${labels[j.config.provider]} · ${j.config.tier}</small></div><button data-job="${i}">開啟</button></div>`).join('') || '<p>尚無已完成的模型。</p>'}`,
   )
   document.querySelectorAll('[data-avatar]').forEach(
     (b) =>

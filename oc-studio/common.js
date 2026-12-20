@@ -1,5 +1,5 @@
 export const $ = (id) => document.getElementById(id)
-export const icon = (id) => `<svg aria-hidden="true"><use href="icons.svg#${id}"/></svg>`
+export const icon = (id) => `<svg aria-hidden="true"><use href="icons.svg?v=2#${id}"/></svg>`
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,
@@ -71,8 +71,6 @@ export function fileData(file) {
 export function tab(editor) {
   $('creation').hidden = editor
   $('editor').hidden = !editor
-  $('createTab').classList.toggle('active', !editor)
-  $('editTab').classList.toggle('active', editor)
   const m = document.querySelector('main')
   m.classList.remove('hideLeft', 'focus', 'showRight')
   if (innerWidth <= 760) m.classList.add('showLeft')

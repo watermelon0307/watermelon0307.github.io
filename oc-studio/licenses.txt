@@ -7,3 +7,4 @@ Draco glTF decoder, Apache License 2.0. See draco/LICENSE.
 Lucide static icons 1.94.0, ISC and MIT. See LICENSE.lucide.
 
 The three original character views in art/ were generated specifically for this studio with OpenAI image generation. They are illustrative references. They are not model exports.
+The moon, dusk and snow scene backgrounds in art/ were also created for OC Studio with OpenAI image generation.

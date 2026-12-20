@@ -20,14 +20,13 @@ const engine = $('engine'),
   format = $('format')
 $('tiers').innerHTML = tiers
   .map(
-    ([id, label, , desc]) =>
-      `<button title="${desc}"><small>${id}</small>${label}${icon('check')}</button>`,
+    ([id, label, , desc], index) =>
+      `<button title="${desc}${index > 2 ? ' · 僅供試算' : ''}" aria-label="${id} ${label}${index > 2 ? '，僅供試算' : ''}">
+        <small>${id}</small>${label}${index > 2 ? icon('lock-keyhole') : icon('check')}</button>`,
   )
   .join('')
 function included(key) {
-  return (
-    (key === 'rig' && tier >= 2) || (key === 'parts' && tier >= 3) || (key === 'texture8k' && tier === 5)
-  )
+  return (key === 'rig' && tier >= 2) || (key === 'parts' && tier >= 3) || (key === 'texture8k' && tier === 5)
 }
 function checked(key) {
   return included(key) || (!!opts[key] && (key !== 'views' || count() === 1))
@@ -87,12 +86,18 @@ function update() {
       return `<label class="row">${label}<small>${note}</small><input type="checkbox" ${checked(key) ? 'checked' : ''} ${off ? 'disabled' : ''} data-key="${key}"></label>`
     })
     .join('')
-  $('total').textContent = number(config().estimate)
-  $('generate').title = unsupported() || '確認配置並送出生成'
+  const { estimate, options } = config()
+  $('optionCount').textContent = options.length ? String(options.length) : ''
+  $('total').textContent = number(estimate)
+  const issue = unsupported()
+  if (issue) $('generate').innerHTML = icon('info') + '僅供試算 · 查看限制'
+  $('generate').title = issue || '確認配置並送出生成'
 }
 $('addons').onchange = (e) => {
-  opts[e.target.dataset.key] = e.target.checked
+  const key = e.target.dataset.key
+  opts[key] = e.target.checked
   update()
+  $('addons').querySelector(`[data-key="${key}"]`).focus({ preventScroll: true })
 }
 buttons('tiers', (i) => {
   tier = i
@@ -165,9 +170,10 @@ function extras(show) {
   $('toggleExtras').setAttribute('aria-expanded', show)
   $('addons').hidden = !show
 }
-extras(innerHeight >= 880 || innerWidth <= 760)
+const expanded = matchMedia('(min-height:856px) and (pointer:fine), (min-height:1030px), (max-width:760px)')
+extras(expanded.matches)
 $('toggleExtras').onclick = () => {
   extras($('addons').hidden)
   if (!$('addons').hidden) $('addons').scrollIntoView({ block: 'nearest', behavior: 'smooth' })
 }
-matchMedia('(min-height:880px)').addEventListener('change', (e) => extras(e.matches || innerWidth <= 760))
+expanded.addEventListener('change', (e) => extras(e.matches))

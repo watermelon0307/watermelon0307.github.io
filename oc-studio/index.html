@@ -5,20 +5,28 @@
     <script src="../yw-idn.js"></script>
     <script src="../os/avatar-store.js" defer></script>
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#19191f" />
+    <meta name="theme-color" content="#17171e" />
     <title>OC Studio 3D · 餘溫角色工坊</title>
     <link rel="icon" href="logo.svg" />
-    <link rel="stylesheet" href="studio.css" />
     <link rel="preload" href="art/front.webp" as="image" />
-    <script type="module" src="studio.js"></script>
+    <link rel="preload" href="art/moon.webp" as="image" />
+    <link rel="stylesheet" href="studio.css?v=2" />
+    <link rel="stylesheet" href="viewport.css" />
+    <link rel="stylesheet" href="responsive.css" />
+    <link rel="modulepreload" href="gateway.js" />
+    <script type="module" src="studio.min.js"></script>
   </head>
   <body>
     <header>
-      <div class="brand"><img src="logo.svg" alt="" /><span>OC STUDIO</span><b>3D</b></div>
-      <nav>
-        <button class="active" id="createTab"><i data-i="sparkles"></i>創作生成</button>
-        <button id="editTab"><i data-i="box"></i>角色編輯</button>
-        <button id="assets"><i data-i="layers"></i>我的資產</button>
+      <h1 class="brand" aria-label="OC Studio 3D 餘溫角色工坊">
+        <img src="logo.svg" alt="" /><span>OC STUDIO</span><b>3D</b>
+      </h1>
+      <nav aria-label="工作區">
+        <button class="active" id="createTab" aria-controls="creation">
+          <i data-i="sparkles"></i><span>創作生成</span>
+        </button>
+        <button id="editTab" aria-controls="editor"><i data-i="box"></i><span>角色編輯</span></button>
+        <button id="assets" aria-haspopup="dialog"><i data-i="layers"></i><span>我的資產</span></button>
       </nav>
       <div class="utilities">
         <button id="wallet" title="虹幣錢包">
@@ -29,16 +37,20 @@
       </div>
     </header>
     <main>
-      <aside class="left">
+      <aside class="left" id="workbench" aria-label="創作工具">
+        <div class="sheetHead">
+          <b id="sheetTitle">創作生成</b>
+          <button class="icon end" id="closeLeft" title="收合創作工具"><i data-i="x"></i></button>
+        </div>
         <div id="creation" class="panel">
           <div class="scroll">
             <section>
               <h2>
-                <i data-i="image"></i>角色參考圖<button class="icon end" id="sample" title="使用範例立繪">
-                  <i data-i="images"></i>
+                <i data-i="image"></i>角色參考圖<button class="end" id="sample" title="使用夜羽範例立繪">
+                  <i data-i="images"></i>使用範例
                 </button>
               </h2>
-              <div class="tabs" id="modes">
+              <div class="tabs" id="modes" role="group" aria-label="參考圖模式">
                 <button class="active">單張立繪</button><button>三視圖</button><button>多角度</button>
               </div>
               <div id="uploads"></div>
@@ -46,11 +58,11 @@
             </section>
             <section>
               <h2>
-                <i data-i="sliders-horizontal"></i>生成設定<button
-                  class="icon end"
-                  id="resetConfig"
-                  title="還原生成設定"
-                >
+                <i data-i="sliders-horizontal"></i>生成設定
+                <button class="end status" id="engineStatus" title="查看生成服務狀態" aria-haspopup="dialog">
+                  <b></b><span>檢查中</span>
+                </button>
+                <button class="icon" id="resetConfig" title="還原生成設定">
                   <i data-i="rotate-ccw"></i>
                 </button>
               </h2>
@@ -73,8 +85,9 @@
                 生成規格<button class="icon small" id="specInfo" title="規格與費用說明">
                   <i data-i="info"></i>
                 </button>
+                <small class="end"><i data-i="lock-keyhole"></i>僅供試算</small>
               </div>
-              <div id="tiers"></div>
+              <div id="tiers" role="group" aria-label="生成規格"></div>
               <div class="row format">
                 <label for="format">匯出格式</label>
                 <div class="select">
@@ -91,8 +104,9 @@
             </section>
             <section id="extras">
               <h2>
-                <button id="toggleExtras">
-                  <i data-i="list-plus"></i>額外選項<i data-i="chevron-down"></i></button
+                <button id="toggleExtras" aria-controls="addons">
+                  <i data-i="list-plus"></i>額外選項<small id="optionCount"></small
+                  ><i data-i="chevron-down"></i></button
                 ><button class="icon end" id="copy" title="複製生成配置"><i data-i="copy"></i></button>
               </h2>
               <div id="addons"></div>
@@ -101,6 +115,7 @@
           <div class="checkout">
             <button id="quote">
               預估費用 <i data-i="info"></i><img class="gem end" src="gem.svg" alt="" /><strong
+                aria-live="polite"
                 id="total"
               ></strong
               >虹幣
@@ -109,11 +124,22 @@
           </div>
         </div>
         <div id="editor" class="panel" hidden>
+          <div id="modelSections" role="group" aria-label="跳至編輯工具" hidden>
+            <button data-section="modelPanel">模型</button>
+            <button data-section="parts">材質</button>
+            <button data-section="morphs">表情</button>
+            <button data-section="skeleton">姿勢</button>
+            <button data-section="animation">動作</button>
+          </div>
           <div class="scroll">
-            <section>
+            <section id="modelPanel">
               <h2><i data-i="box"></i>角色模型</h2>
-              <button class="wide" id="import"><i data-i="folder-open"></i>匯入 GLB / VRM</button>
-              <p id="metadata">載入模型後即可旋轉、編輯與匯出。也可從「我的資產」開啟已儲存的版本。</p>
+              <button class="wide" id="import">
+                <i data-i="file-box"></i><b>匯入 GLB / VRM</b>
+                <small>點選檔案或拖曳至此 · 上限 150 MB</small>
+              </button>
+              <button class="wide" id="browseModels"><i data-i="layers"></i>從我的資產開啟</button>
+              <div id="metadata" hidden></div>
               <div id="modelTools" hidden>
                 <div class="tabs" id="shading">
                   <button class="active">原材質</button><button>三渲二</button><button>線框</button>
@@ -128,11 +154,15 @@
             <section id="skeleton" hidden></section>
             <section id="animation" hidden></section>
             <section id="limits">
-              <h2><i data-i="info"></i>編輯能力</h2>
-              <p>
-                部件、表情與動作依模型內附資料開放。未綁定的模型無法直接套用骨骼動作。此版本未開放局部 AI
-                重生成與自動換裝。
-              </p>
+              <h2><i data-i="sliders-horizontal"></i>編輯工具</h2>
+              <div class="capabilities">
+                <div><i data-i="layers"></i>部件與材質<small>顯示、配色與表面質感</small></div>
+                <div><i data-i="smile"></i>表情與形態<small>需模型內含形態鍵</small></div>
+                <div><i data-i="bone"></i>骨骼姿勢<small>需已綁定的骨架</small></div>
+                <div><i data-i="activity"></i>動作與時間軸<small>需內嵌動畫片段</small></div>
+              </div>
+              <p>匯入後依模型內容開放對應工具。編輯與匯出可在本機完成，無需連接生成服務。</p>
+              <p>局部 AI 重新生成與自動換裝尚未開放。</p>
             </section>
           </div>
           <div class="checkout" id="editActions" hidden>
@@ -141,97 +171,122 @@
           </div>
         </div>
       </aside>
-      <div id="viewport">
-        <div id="environment"></div>
-        <div id="grid"></div>
-        <div id="stage">
-          <div class="orbit"></div>
-          <div class="platform"></div>
-          <div id="shadow"></div>
-        </div>
+      <div id="viewport" role="region" aria-label="角色預覽">
+        <canvas id="environment" aria-hidden="true"></canvas>
+        <canvas id="stage" aria-hidden="true"></canvas>
         <div id="surface">
           <img id="figure" draggable="false" src="art/front.webp" alt="夜羽範例角色立繪" />
         </div>
         <div class="viewportTop">
-          <button class="icon" id="leftToggle" title="收合或展開左側工具">
+          <button class="icon" id="leftToggle" title="收合或展開創作工具" aria-controls="workbench">
             <i data-i="panel-left"></i>
           </button>
-          <div id="title"><span id="name">夜羽</span><span id="tag">範例立繪</span></div>
-          <button class="icon end" id="snapshot" title="拍攝與下載圖片"><i data-i="camera"></i></button>
+          <div id="title" aria-live="polite"><span id="name">夜羽</span><span id="tag">範例立繪</span></div>
+          <button class="end" id="snapshot" title="拍攝與下載圖片 (P)">
+            <i data-i="camera"></i><span>拍攝</span>
+          </button>
           <button class="icon" id="expand" title="專注模式 (F)"><i data-i="maximize"></i></button>
-          <button class="icon" id="rightToggle" title="收合或展開右側工具">
-            <i data-i="panel-right"></i>
+          <button id="rightToggle" title="收合或展開場景設定" aria-controls="inspector">
+            <i data-i="panel-right"></i><span>場景設定</span>
           </button>
         </div>
-        <div class="tools">
+        <div class="tools" role="group" aria-label="預覽工具">
           <button class="icon active" id="orbit" title="切換視角 / 旋轉 (R)">
             <i data-i="rotate-3d"></i>
           </button>
           <button class="icon" id="hand" title="平移 (H)"><i data-i="hand"></i></button>
           <hr />
-          <button class="icon" id="zoomIn" title="放大 (+)"><i data-i="zoom-in"></i></button>
-          <button class="icon" id="zoomOut" title="縮小 (-)"><i data-i="zoom-out"></i></button>
+          <button class="icon" id="zoomIn" title="放大 (+)"><i data-i="plus"></i></button>
+          <button id="zoomValue" title="重設縮放">100%</button>
+          <button class="icon" id="zoomOut" title="縮小 (-)"><i data-i="minus"></i></button>
+          <hr />
+          <button class="icon" id="portraitFocus" title="面部特寫 (C)"><i data-i="scan-face"></i></button>
           <button class="icon" id="fit" title="重設視角 (0)"><i data-i="scan"></i></button>
         </div>
         <div class="views">
           <button id="prev" class="icon" title="上一視角"><i data-i="chevron-left"></i></button>
-          <div id="angles">
-            <button class="active">正面</button><button>側面</button><button>背面</button>
-          </div>
+          <div id="angles" role="group" aria-label="角色視角"></div>
           <button id="next" class="icon" title="下一視角"><i data-i="chevron-right"></i></button>
         </div>
         <canvas id="axis" width="144" height="144" aria-label="方向軸"></canvas>
         <div id="busy" role="status" hidden></div>
       </div>
-      <aside class="right">
+      <aside class="right" id="inspector" aria-label="場景設定">
+        <div class="sheetHead">
+          <div class="tabs" id="sceneTabs" role="group" aria-label="場景工具">
+            <button>面部特寫</button><button>光照</button><button>背景</button>
+          </div>
+          <button class="icon end" id="closeRight" title="收合場景設定"><i data-i="x"></i></button>
+        </div>
         <div class="scroll">
-          <section>
+          <section id="detailPanel">
             <h2>
               <i data-i="scan-face"></i>面部特寫<button
                 id="faceFocus"
-                class="icon end"
-                title="切換全身與特寫"
+                class="end textAction"
+                title="切換全身與特寫 (C)"
               >
-                <i data-i="expand"></i>
+                <i data-i="expand"></i><span>放大</span>
               </button>
             </h2>
-            <div id="face"><img src="art/front.webp" alt="面部參考" draggable="false" /></div>
+            <div id="face" title="拖曳調整特寫位置">
+              <img src="art/front.webp" alt="面部參考" draggable="false" />
+            </div>
           </section>
-          <section>
+          <section id="lightPanel">
             <h2>
               <i data-i="sun"></i>場景光照<button class="icon end" id="resetLight" title="還原場景光照">
                 <i data-i="rotate-ccw"></i>
               </button>
             </h2>
-            <div id="lights">
+            <div id="lights" role="group" aria-label="光照預設">
               <button class="active"><b></b>棚拍</button><button><b></b>日光</button
               ><button><b></b>夜晚</button><button><b></b>舞台</button>
             </div>
             <div id="ranges"></div>
           </section>
-          <section>
-            <h2><i data-i="palette"></i>背景設定</h2>
-            <div id="swatches"></div>
-            <label class="row">地面網格<input id="showGrid" type="checkbox" checked /></label>
-            <label class="row">角色陰影<input id="showShadow" type="checkbox" checked /></label>
-            <label class="row">展示台<input id="showStage" type="checkbox" checked /></label>
+          <section id="backgroundPanel" class="selected">
+            <h2>
+              <i data-i="mountain"></i>場景背景
+              <button class="icon end" id="resetScene" title="還原背景與展示台">
+                <i data-i="rotate-ccw"></i>
+              </button>
+            </h2>
+            <div id="scenes" role="group" aria-label="場景預設">
+              <button><img src="art/moon.webp" alt="" />月夜</button>
+              <button><img src="art/dusk.webp" alt="" />夕景</button>
+              <button><img src="art/snow.webp" alt="" />雪湖</button>
+              <button><b></b>攝影棚</button>
+            </div>
+            <div id="swatches" role="group" aria-label="攝影棚底色"></div>
+            <div class="switches">
+              <label class="row"
+                ><i data-i="grid-2x2"></i>地面網格<input id="showGrid" type="checkbox"
+              /></label>
+              <label class="row"
+                ><i data-i="blend"></i>角色陰影<input id="showShadow" type="checkbox" checked
+              /></label>
+              <label class="row"
+                ><i data-i="disc-3"></i>展示台<input id="showStage" type="checkbox" checked
+              /></label>
+            </div>
           </section>
         </div>
       </aside>
     </main>
     <footer>
-      <button id="tasks">
-        <i data-i="list-checks"></i>生成任務 <b id="count">0</b><i data-i="chevron-up"></i>
+      <button id="tasks" aria-haspopup="dialog">
+        <i data-i="list-checks"></i><span>生成任務</span> <b id="count">0</b><i data-i="chevron-up"></i>
       </button>
-      <button id="service"><b></b><span>檢查服務中</span></button>
+      <button id="service" class="status" aria-haspopup="dialog"><b></b><span>檢查服務中</span></button>
       <span class="guide"><i data-i="mouse"></i>拖曳切換視角<i data-i="arrow-up-down"></i>滾輪縮放</span>
       <button id="keys" class="end"><i data-i="keyboard"></i>快捷鍵</button>
     </footer>
     <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden />
     <input type="file" id="modelFile" accept=".glb,.vrm" hidden />
-    <dialog>
+    <dialog aria-labelledby="dialogTitle">
       <div class="modalTitle">
-        <h2></h2>
+        <h2 id="dialogTitle"></h2>
         <button id="close" class="icon end" title="關閉"><i data-i="x"></i></button>
       </div>
       <div id="content"></div>

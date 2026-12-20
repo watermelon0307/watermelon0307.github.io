@@ -266,7 +266,12 @@ export async function openModel(blob, onAxis, onTime) {
     renderer.setViewport(0, 0, canvas.width, canvas.height)
     draw(camera)
     const foot = vec(0, -size.y * 0.5, 0).project(camera)
-    onAxis(controls.getAzimuthalAngle(), Math.PI / 2 - controls.getPolarAngle() + 0.25, foot)
+    onAxis(
+      controls.getAzimuthalAngle(),
+      Math.PI / 2 - controls.getPolarAngle() + 0.25,
+      foot,
+      fittedDistance() / controls.getDistance(),
+    )
   }
   function loop(time) {
     if (!active) return
@@ -286,9 +291,11 @@ export async function openModel(blob, onAxis, onTime) {
     }
     if (dirty) paint()
   }
+  function fittedDistance() {
+    return Math.max(size.y, size.x / camera.aspect) / (0.74 * 2 * Math.tan(Math.PI / 12)) + size.z * 0.5
+  }
   function fit() {
-    const distance =
-      Math.max(size.y, size.x / camera.aspect) / (0.74 * 2 * Math.tan(Math.PI / 12)) + size.z * 0.5
+    const distance = fittedDistance()
     controls.target.set(0, -size.y * 0.015, 0)
     camera.position.copy(controls.target).add(vec(0, 0, distance))
     controls.update()
@@ -300,7 +307,13 @@ export async function openModel(blob, onAxis, onTime) {
       dpr = Math.min(devicePixelRatio, 2, 2400 / Math.max(w, h))
     if (!w || !h) return
     renderer.setSize(Math.round(w * dpr), Math.round(h * dpr), false)
+    const previous = fittedDistance()
     camera.aspect = w / h
+    // Keep apparent framing when a touch inspector is opened or the device rotates.
+    camera.position
+      .sub(controls.target)
+      .multiplyScalar(fittedDistance() / previous)
+      .add(controls.target)
     camera.updateProjectionMatrix()
     secondary.width = Math.round(portrait.clientWidth * dpr)
     secondary.height = Math.round(portrait.clientHeight * dpr)

@@ -26,7 +26,38 @@ def exercise(browser, url, folder):
     page.goto(url)
     page.wait_for_selector("#angles button")
     assert page.inner_text("#total") == "12,800"
+    page.wait_for_function("!document.getElementById('service').textContent.includes('檢查服務中')")
     assert "未設定" in page.inner_text("#service")
+    assert page.locator("#angles img").count() == 3
+    page.click("#angles button:nth-child(3)")
+    assert "back" in page.get_attribute("#figure", "src")
+    page.click("#fit")
+    page.keyboard.press("c")
+    assert page.inner_text("#zoomValue") == "310%"
+    page.click("#zoomValue")
+    assert page.inner_text("#zoomValue") == "100%"
+    for index in (2, 3, 4, 1):
+        button = f"#scenes button:nth-child({index})"
+        page.click(button)
+        assert page.get_attribute(button, "aria-pressed") == "true"
+    page.click("#swatches button:nth-child(3)")
+    assert page.inner_text("#scenes button.active") == "攝影棚"
+    page.click("#resetScene")
+    page.click("#snapshot")
+    alpha = "el=>el.getContext('2d').getImageData(0,0,1,1).data[3]"
+    assert page.eval_on_selector("#preview", alpha) == 255
+    page.click("#photoStyle button:nth-child(2)")
+    assert page.eval_on_selector("#preview", alpha) == 0
+    page.click("#close")
+    page.click("#theme")
+    assert page.locator("html.light").count()
+    page.click("#theme")
+    page.click("#sample")
+    page.wait_for_selector(".remove")
+    assert page.is_disabled("#orbit")
+    assert page.get_attribute("#hand", "aria-pressed") == "true"
+    page.click(".remove")
+    assert not page.is_disabled("#orbit")
     page.click("#next")
     assert "side" in page.get_attribute("#figure", "src")
     page.click("#tiers button:nth-child(3)")
@@ -45,6 +76,16 @@ def exercise(browser, url, folder):
     page.click("#editTab")
     page.set_input_files("#modelFile", folder / "fixture.glb")
     page.wait_for_selector("#surface canvas")
+    assert page.locator("#modelSections button:visible").count() == 5
+    page.click("[data-section=skeleton]")
+    assert page.locator("#joint").evaluate(
+        "el=>el.getBoundingClientRect().top < document.querySelector('#editActions').getBoundingClientRect().top"
+    )
+    page.click("#angles button:nth-child(4)")
+    assert page.inner_text("#angles button.active") == "右側"
+    page.click("#zoomIn")
+    page.wait_for_function("document.querySelector('#zoomValue').textContent==='120%'")
+    page.click("#fit")
     assert page.locator("#joint option").count() == 2
     page.select_option("#joint", "1")
     page.eval_on_selector(
@@ -110,14 +151,30 @@ def exercise(browser, url, folder):
         page.set_viewport_size({"width": w, "height": h})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         if w < 761:
+            assert not page.is_visible("#inspector")
             page.click("#createTab")
+            assert page.is_visible("#closeLeft")
         assert page.is_visible("#generate")
         if w < 761:
             page.keyboard.press("Escape")
         page.click("#rightToggle")
+        if w < 761:
+            assert page.is_visible("#sceneTabs")
+            page.click("#sceneTabs button:nth-child(3)")
+            assert page.is_visible("#scenes")
+            page.click("#sceneTabs button:nth-child(2)")
+            assert page.is_visible("#strength")
+            page.click("#sceneTabs button:first-child")
         if w < 981:
             assert page.is_visible("#face")
+        if 760 < w < 981:
+            page.click("#leftToggle")
+            assert page.is_visible("#generate")
+            assert not page.is_visible("#inspector")
+            page.click("#rightToggle")
         page.keyboard.press("Escape")
+        if w < 981:
+            assert not page.is_visible("#inspector")
     assert not errors, errors
 
 

@@ -18,8 +18,9 @@ function draw() {
       const slot = slots[i]
       const content = slot
         ? `<img src="${slot.url}" alt="${esc(slot.name)}"><span>${mode === 0 ? '替換圖片' : label}</span>`
-        : icon(mode === 0 ? 'cloud-upload' : 'plus') +
-          (mode === 0 ? '上傳 OC 立繪<small>PNG · JPG · WEBP</small>' : label)
+        : mode === 0
+          ? `<span class="uploadIcon">${icon('image-up')}</span><b>點擊上傳<span> 或拖曳立繪至此</span></b><small>PNG · JPG · WEBP  /  上限 12 MB</small>`
+          : icon('plus') + label
       return `<div class="slot"><button class="drop" title="點擊或拖曳上傳${label}圖片，最多 12 MB">${content}</button>${slot ? '<button class="icon remove" title="移除' + label + '">' + icon('x') + '</button>' : ''}</div>`
     })
     .join('')
@@ -63,6 +64,7 @@ function refresh() {
     reference(
       Array.from({ length: count() }, (_, i) => slots[i]?.url),
       projectName(),
+      slots.map((item) => item?.sample),
     )
   else reference()
 }
@@ -76,6 +78,20 @@ input.onchange = () => {
   load([...input.files], index)
   input.value = ''
 }
+document.addEventListener('paste', (e) => {
+  if (
+    $('creation').hidden ||
+    document.querySelector('dialog').open ||
+    e.target.matches('input,textarea,select,[contenteditable]')
+  )
+    return
+  const files = Array.from(e.clipboardData?.files || []).filter((f) => f.type.startsWith('image/'))
+  if (!files.length) return
+  const i = pictures().findIndex((p) => !p)
+  if (i < 0) return toast('參考圖已填滿，點擊圖片即可替換')
+  e.preventDefault()
+  load(files, i)
+})
 function colors(bitmap) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 96
@@ -114,11 +130,12 @@ async function read(file) {
     bitmap.close()
   }
 }
-async function load(files, i) {
+async function load(files, i, sample = false) {
   try {
     if (files.length > count() - i) throw Error('此模式最多還可放 ' + (count() - i) + ' 張圖片')
     for (const file of files) {
       const slot = await read(file)
+      slot.sample = sample
       if (slots[i]) URL.revokeObjectURL(slots[i].url)
       slots[i++] = slot
     }
@@ -137,7 +154,7 @@ $('sample').onclick = async () => {
           }),
       ),
     )
-    await load(files, 0)
+    await load(files, 0, true)
     if (mode === 2) toast('範例只有三視圖，請另補右側圖片')
   } catch {
     toast('範例載入失敗')

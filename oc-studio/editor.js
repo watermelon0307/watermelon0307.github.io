@@ -70,10 +70,42 @@ export async function localAssets() {
   }
 }
 export const deleteLocal = (id) => dbOp((s) => s.delete(id))
+const scroll = document.querySelector('#editor .scroll')
+const links = Array.from($('modelSections').children)
+function markSection() {
+  if ($('editor').hidden || $('modelSections').hidden) return
+  const y = scroll.getBoundingClientRect().top + 22
+  const end = scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 2
+  const active = links
+    .filter((link) => !link.hidden && (end || $(link.dataset.section).getBoundingClientRect().top <= y))
+    .at(-1)
+  links.forEach((link) => link.setAttribute('aria-current', link === active ? 'location' : 'false'))
+}
+scroll.onscroll = markSection
+for (const button of links) {
+  button.onclick = () => {
+    const section = $(button.dataset.section)
+    scroll.scrollTop += section.getBoundingClientRect().top - scroll.getBoundingClientRect().top
+    section.querySelector('select,button,input')?.focus({ preventScroll: true })
+  }
+}
+function modelSummary(obj) {
+  $('editor').classList.toggle('loaded', !!obj)
+  $('limits').hidden = $('browseModels').hidden = !!obj
+  $('metadata').hidden = $('modelSections').hidden = !obj
+  if (!obj) return
+  const stats = [
+    ['面數', obj.triangles],
+    ['部件', obj.parts.length],
+    ['骨骼', obj.bones],
+    ['形態鍵', obj.shapes.length],
+  ]
+  $('metadata').innerHTML = stats.map(([label, n]) => `<span>${label}<b>${number(n)}</b></span>`).join('')
+  for (const link of links) link.hidden = $(link.dataset.section).hidden
+  markSection()
+}
 function controls(obj) {
   const s = obj.state()
-  $('metadata').textContent =
-    `${number(obj.triangles)} 面 · ${obj.parts.length} 個部件 · ${obj.bones} 根骨骼 · ${obj.shapes.length} 個形態鍵`
   for (const id of ['modelTools', 'editActions', 'parts']) $(id).hidden = false
   buttons('shading', (i) => {
     select('shading', i)
@@ -178,6 +210,7 @@ function controls(obj) {
     timeline(i)
   }
   timeline(s.clip, s.time)
+  modelSummary(obj)
   $('addAvatar').hidden = obj.kind !== 'VRM' || !window.YWAvatars || !!source.avatar
   $('addAvatar').onclick = () => {
     modal(
@@ -205,7 +238,7 @@ function controls(obj) {
   }
 }
 document.addEventListener('reference-change', () => {
-  $('metadata').textContent = '載入模型後即可旋轉、編輯與匯出。也可從「我的資產」開啟已儲存的版本。'
+  modelSummary(null)
   for (const id of ['modelTools', 'editActions', 'parts', 'morphs', 'animation', 'skeleton'])
     $(id).hidden = true
   if (current() && source) workspace = { ...source, state: current().state() }
@@ -218,7 +251,7 @@ export async function loadModel(item) {
   busy('正在讀取模型…')
   try {
     if (!item.blob || item.blob.size > 150 * 1024 ** 2) throw Error('請使用 150 MB 以內的模型')
-    const { openModel } = await import('./renderer.min.js')
+    const { openModel } = await import('./renderer.min.js?v=2')
     const obj = await openModel(item.blob, axis, (t) => setTime?.(t))
     if (item.state) obj.restore(item.state)
     attach(obj, item.name)
@@ -228,7 +261,9 @@ export async function loadModel(item) {
     initial = obj.state()
     controls(obj)
     tab(true)
-    if (item.draft) $('metadata').textContent += ' · 實驗性幾何，未精修'
+    scroll.scrollTop = 0
+    markSection()
+    if (item.draft) $('metadata').insertAdjacentHTML('beforeend', '<small>實驗性幾何，未精修</small>')
     if (innerWidth <= 760) document.querySelector('main').classList.remove('showLeft')
   } catch (e) {
     toast('載入失敗 · ' + e.message)
@@ -238,9 +273,24 @@ export async function loadModel(item) {
   }
 }
 $('import').onclick = () => $('modelFile').click()
+$('browseModels').onclick = () => $('assets').click()
+function importFile(file) {
+  if (!file) return
+  if (!/\.(glb|vrm)$/i.test(file.name)) return toast('請選擇 GLB 或 VRM 檔案')
+  loadModel({ name: file.name.replace(/\.[^.]+$/, ''), blob: file })
+}
+$('import').ondragover = (event) => {
+  event.preventDefault()
+  $('import').classList.add('over')
+}
+$('import').ondragleave = () => $('import').classList.remove('over')
+$('import').ondrop = (event) => {
+  event.preventDefault()
+  $('import').classList.remove('over')
+  importFile(event.dataTransfer.files[0])
+}
 $('modelFile').onchange = (e) => {
-  const file = e.target.files[0]
-  if (file) loadModel({ name: file.name.replace(/\.[^.]+$/, ''), blob: file })
+  importFile(e.target.files[0])
   e.target.value = ''
 }
 $('save').onclick = () => {

@@ -1,0 +1,811 @@
+/* Keep the actions pinned and let the control lists scroll independently. */
+@media (min-height: 961px) and (max-height: 1040px) {
+  :root {
+    --gap: 16px;
+    --step: 13px;
+  }
+  .drop {
+    height: 125px;
+  }
+  #tiers button {
+    height: 52px;
+  }
+  #addons label {
+    min-height: 28px;
+  }
+  .checkout {
+    padding-block: 12px 14px;
+    gap: 10px;
+  }
+}
+@media (max-height: 960px) {
+  :root {
+    --head: 64px;
+    --foot: 34px;
+    --gap: 15px;
+    --step: 12px;
+    --lh: 35px;
+  }
+  .drop {
+    height: 119px;
+  }
+  #tiers button {
+    height: 50px;
+  }
+  #addons label {
+    min-height: 26px;
+  }
+  #extras {
+    padding-block: 12px 9px;
+  }
+  #extras h2 {
+    margin-bottom: 7px;
+  }
+  .checkout {
+    padding-block: 12px 14px;
+    gap: 9px;
+  }
+  .range {
+    margin-top: 9px;
+  }
+  #face {
+    height: 19.4dvh;
+  }
+  #swatches {
+    margin-block: 13px;
+  }
+  .switches label {
+    min-height: 32px;
+  }
+}
+@media (max-height: 899px) {
+  :root {
+    --head: 60px;
+    --foot: 32px;
+    --gap: 13px;
+    --step: 11px;
+    --lh: 34px;
+  }
+  .drop {
+    height: clamp(95px, 13.4dvh, 115px);
+  }
+  .drop .uploadIcon {
+    height: 33px;
+    width: 33px;
+    margin-bottom: 1px;
+    border-radius: 9px;
+  }
+  .drop svg {
+    width: 20px;
+    height: 20px;
+  }
+  .tabs button {
+    height: 27px;
+  }
+  #uploads {
+    margin-top: 10px;
+  }
+  #tiers button {
+    height: 46px;
+  }
+  .spec {
+    margin-block: 9px 7px;
+  }
+  .checkout {
+    padding-block: 10px 13px;
+    gap: 7px;
+  }
+  .primary {
+    height: 42px;
+  }
+  #swatches {
+    margin-block: 12px;
+  }
+  #swatches button {
+    max-width: 27px;
+  }
+  #face {
+    height: 18.5dvh;
+  }
+  .switches label {
+    min-height: 29px;
+  }
+  .switches {
+    padding-top: 6px;
+  }
+  #lights button,
+  #scenes button {
+    gap: 4px;
+  }
+  .range {
+    margin-top: 6px;
+  }
+}
+@media (min-height: 780px) and (max-height: 819px) and (min-width: 981px) {
+  .right section {
+    padding-block: 10px;
+  }
+  #face {
+    height: 17.5dvh;
+  }
+  #scenes img,
+  #scenes b {
+    height: 42px;
+  }
+  #lights b {
+    height: 46px;
+  }
+}
+@media (max-height: 779px) and (min-width: 761px) {
+  :root {
+    --gap: 11px;
+    --step: 9px;
+    --head: 56px;
+    --foot: 30px;
+    --lh: 32px;
+  }
+  nav button {
+    height: 32px;
+  }
+  .drop {
+    height: 91px;
+  }
+  #swatches {
+    margin-block: 9px;
+  }
+  #swatches button {
+    max-width: 24px;
+  }
+  .switches label {
+    min-height: 27px;
+  }
+  #face {
+    height: 17.5dvh;
+    min-height: 112px;
+  }
+  #lights b {
+    height: 42px;
+  }
+  #scenes img,
+  #scenes b {
+    height: 38px;
+  }
+  .checkout {
+    padding-block: 8px 11px;
+    gap: 6px;
+  }
+}
+@media (max-height: 750px) and (min-width: 761px) {
+  .right section {
+    padding-block: 9px;
+  }
+  .right .range {
+    margin-top: 4px;
+  }
+}
+@media (max-width: 1150px) {
+  :root {
+    --pad: 15px;
+    --left: 282px;
+    --right: 256px;
+  }
+  .brand {
+    font-size: 17px;
+    letter-spacing: 0.5px;
+  }
+  .brand img {
+    width: 31px;
+    margin-right: 9px;
+  }
+  nav button {
+    padding: 0 13px;
+    gap: 7px;
+  }
+  #lights,
+  #scenes {
+    gap: 6px;
+  }
+  #tiers {
+    gap: 6px;
+  }
+  #tiers svg {
+    width: 10px;
+    right: 4px;
+    top: 3px;
+  }
+  .guide {
+    display: none;
+  }
+  .utilities {
+    gap: 4px;
+  }
+  #wallet {
+    margin-right: 6px;
+  }
+}
+@media (max-width: 980px) {
+  :root {
+    --left: clamp(286px, 34vw, 330px);
+    --right: var(--left);
+  }
+  main:not(.showRight) .right,
+  main.showRight .left {
+    display: none;
+  }
+  main.showRight .right {
+    order: -1;
+    border-left: 0;
+    border-right: 1px solid var(--border);
+  }
+  .brand b,
+  #wallet span {
+    display: none;
+  }
+  #wallet {
+    margin: 0;
+    padding: 6px;
+  }
+  .viewportTop #rightToggle.active {
+    background: #514368;
+    color: var(--tint);
+  }
+  .viewportTop #rightToggle {
+    width: auto;
+    padding: 0 10px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .viewportTop #rightToggle span {
+    display: block;
+  }
+  nav button {
+    padding: 0 11px;
+    font-size: 13px;
+  }
+  .utilities {
+    gap: 3px;
+  }
+}
+@media (max-width: 760px) {
+  :root {
+    --head: calc(54px + env(safe-area-inset-top));
+    --foot: calc(69px + env(safe-area-inset-bottom));
+    --left: 100%;
+    --right: 100%;
+    --gap: 16px;
+    --step: 12px;
+    --lh: 38px;
+    --pad: 18px;
+  }
+  header {
+    padding: env(safe-area-inset-top) 13px 0;
+  }
+  .brand b {
+    display: block;
+  }
+  .brand {
+    font-size: 16px;
+  }
+  .brand img {
+    width: 29px;
+  }
+  .utilities .icon {
+    width: 36px;
+    height: 38px;
+  }
+  header nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 6px max(5px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom))
+      max(5px, env(safe-area-inset-right));
+    align-items: stretch;
+    background: var(--bar);
+    border: none;
+    border-top: 1px solid var(--border);
+    position: fixed;
+    inset: auto 0 0;
+    transform: none;
+    border-radius: 0;
+    height: var(--foot);
+    gap: 3px;
+  }
+  nav button {
+    height: auto;
+    font-size: 12px;
+    padding: 0;
+    flex-direction: column;
+    gap: 4px;
+    position: relative;
+    color: var(--soft);
+  }
+  nav button svg {
+    width: 20px;
+    height: 20px;
+  }
+  nav button:hover {
+    background: none;
+  }
+  #createTab:not(.active) svg {
+    color: var(--accent);
+  }
+  #tasks svg:last-child,
+  #count.empty,
+  footer,
+  #leftToggle {
+    display: none;
+  }
+  #count {
+    position: absolute;
+    left: calc(50% + 8px);
+    top: 1px;
+    padding: 0 4px;
+    color: #241e31;
+    background: #cab5ff;
+    font-size: 10px;
+    line-height: 15px;
+  }
+  main {
+    flex-direction: column;
+  }
+  main:not(.showLeft) .left {
+    display: none;
+  }
+  main.showLeft .left {
+    height: min(88%, 780px);
+    display: flex;
+    flex-direction: column;
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    border: 0;
+    border-radius: 18px 18px 0 0;
+    overflow: hidden;
+    box-shadow: 0 -10px 34px #0908164a;
+    animation: reveal 0.2s ease;
+  }
+  main.showLeft:after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #09081466;
+    z-index: 1;
+  }
+  .sheetHead {
+    display: flex;
+    align-items: center;
+    flex: none;
+    padding: 8px var(--pad);
+    border-bottom: 1px solid var(--border);
+    gap: 16px;
+  }
+  .sheetHead b {
+    font-size: 16px;
+  }
+  .sheetHead button.icon {
+    width: 36px;
+    height: 36px;
+    background: var(--card);
+    border-radius: 10px;
+  }
+  #sceneTabs {
+    flex: 1;
+  }
+  #sceneTabs button {
+    height: 30px;
+  }
+  main.showRight #inspector {
+    display: flex;
+    flex-direction: column;
+    max-height: 48%;
+    order: 2;
+    border: none;
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -3px 12px #1412211c;
+    animation: reveal 0.18s ease;
+  }
+  #inspector .scroll {
+    height: auto;
+  }
+  #inspector section:not(.selected) {
+    display: none;
+  }
+  #inspector section {
+    padding-block: 10px 12px;
+    border: 0;
+  }
+  #inspector section h2 {
+    margin-bottom: 9px;
+  }
+  #face {
+    height: clamp(122px, 19dvh, 205px);
+  }
+  #lights b {
+    height: 46px;
+  }
+  #scenes img,
+  #scenes b {
+    height: 48px;
+  }
+  #swatches {
+    margin: 12px 8px;
+  }
+  #swatches button {
+    width: 30px;
+    max-width: 30px;
+  }
+  .switches {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 6px;
+  }
+  .switches label {
+    gap: 6px;
+    font-size: 12px;
+    min-height: 34px;
+  }
+  .switches label svg {
+    display: none;
+  }
+  #analysis button {
+    height: 32px;
+  }
+  .drop {
+    height: 120px;
+  }
+  #addons label {
+    min-height: 36px;
+  }
+  .tabs button {
+    height: 32px;
+  }
+  #tiers button {
+    height: 55px;
+  }
+  #toast {
+    bottom: calc(var(--foot) + 9px);
+  }
+  .checkout {
+    padding: 9px var(--pad) 11px;
+  }
+  .primary {
+    height: 45px;
+  }
+  .wide {
+    height: 43px;
+  }
+  .slot .remove {
+    width: 30px;
+    height: 30px;
+  }
+  dialog {
+    max-height: 86dvh;
+    width: min(93vw, 450px);
+  }
+  #content input,
+  #content select,
+  #content textarea {
+    font-size: 16px;
+  }
+  #content {
+    padding: 16px;
+  }
+  #axis {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  :root {
+    --pad: 13px;
+  }
+  .brand b {
+    display: none;
+  }
+  .switches label {
+    gap: 4px;
+  }
+  .switches {
+    gap: 4px;
+  }
+  .switches input {
+    scale: 0.9;
+  }
+  .utilities {
+    gap: 0;
+  }
+  nav button {
+    font-size: 11px;
+  }
+}
+@media (max-height: 500px) and (min-width: 600px) and (max-width: 760px) {
+  :root {
+    --head: 43px;
+    --foot: 48px;
+  }
+  nav button {
+    flex-direction: row;
+  }
+  #count {
+    display: none;
+  }
+  main {
+    flex-direction: row;
+  }
+  main.showLeft .left {
+    height: 100%;
+    width: min(360px, 88vw);
+  }
+  main.showRight #inspector {
+    width: min(350px, 50%);
+    max-height: none;
+    --pad: 12px;
+  }
+  .sheetHead {
+    padding-block: 4px;
+  }
+}
+@media (max-height: 540px) and (max-width: 599px) {
+  :root {
+    --head: calc(44px + env(safe-area-inset-top));
+    --foot: calc(57px + env(safe-area-inset-bottom));
+  }
+  header nav {
+    padding-top: 3px;
+    padding-bottom: calc(3px + env(safe-area-inset-bottom));
+  }
+  nav button {
+    gap: 1px;
+  }
+  main.showLeft .left {
+    height: 96%;
+  }
+  .sheetHead {
+    padding-block: 4px;
+  }
+  .checkout {
+    padding-block: 5px;
+    gap: 4px;
+  }
+}
+@media (pointer: coarse) {
+  input[type='range'] {
+    height: 24px;
+  }
+  input[type='range']::-webkit-slider-thumb {
+    width: 17px;
+    height: 17px;
+  }
+  .tabs button {
+    min-height: 31px;
+  }
+  #addons label {
+    min-height: 35px;
+  }
+}
+@media (pointer: coarse) and (min-width: 981px) and (max-height: 849px) {
+  .right .range {
+    margin-top: 4px;
+  }
+  .right input[type='range'] {
+    height: 20px;
+  }
+}
+@keyframes reveal {
+  from {
+    transform: translateY(12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Size the overlays to the visible artboard, independent of the sidebars. */
+@container port (max-width:630px) {
+  .viewportTop {
+    inset: 12px 12px auto;
+    gap: 6px;
+  }
+  .tools {
+    right: 10px;
+    gap: 2px;
+    padding: 4px;
+  }
+  #axis {
+    display: none;
+  }
+  #angles button {
+    gap: 7px;
+    padding-inline: 11px;
+  }
+  #angles img {
+    width: 33px;
+    height: 33px;
+  }
+  .views {
+    gap: 2px;
+  }
+  .views .icon {
+    width: 26px;
+  }
+}
+@container port (max-width:490px) {
+  #figure {
+    width: 96%;
+  }
+  #title {
+    gap: 7px;
+    padding: 0 10px;
+  }
+  #tag {
+    padding-left: 7px;
+  }
+  #name {
+    max-width: 26cqw;
+  }
+  #snapshot {
+    padding-inline: 9px;
+  }
+  .tools {
+    right: 9px;
+    top: auto;
+    bottom: 19.5%;
+    padding: 3px;
+    transform: none;
+  }
+  .tools .icon {
+    width: 35px;
+    height: 34px;
+  }
+  .views {
+    padding: 5px;
+    gap: 2px;
+    bottom: 15px;
+  }
+  #angles button {
+    padding: 4px 8px;
+    gap: 6px;
+    height: 43px;
+    font-size: 12px;
+  }
+  #angles img {
+    width: 31px;
+    height: 33px;
+  }
+  #angles:has(:nth-child(4)) img,
+  #angles:has(:nth-child(4)) svg {
+    display: none;
+  }
+  #angles:has(:nth-child(4)) button {
+    padding: 0 10px;
+  }
+  #angles button:has(img) {
+    padding-left: 4px;
+  }
+  .views .icon {
+    width: 24px;
+  }
+  #angles {
+    gap: 3px;
+  }
+}
+@container port (max-width:355px) {
+  #snapshot span {
+    display: none;
+  }
+  #angles button {
+    padding-right: 6px;
+    gap: 3px;
+  }
+  .views .icon {
+    width: 21px;
+  }
+  .views {
+    padding: 4px;
+  }
+}
+@container port (max-height:670px) {
+  #figure {
+    top: 8.5%;
+    height: 75%;
+  }
+  .views {
+    bottom: 2cqh;
+    padding: 4px;
+  }
+  #angles button,
+  .views .icon {
+    height: 39px;
+  }
+  #angles img {
+    width: 30px;
+    height: 30px;
+  }
+  .viewportTop {
+    top: 11px;
+  }
+  .tools {
+    gap: 1px;
+  }
+}
+@container port (max-height:530px) {
+  #figure {
+    top: 9%;
+    height: 74%;
+  }
+  .viewportTop {
+    inset: 6px 8px auto;
+  }
+  #snapshot span,
+  .tools :is(#zoomIn, #zoomOut, #zoomValue, hr),
+  #axis {
+    display: none;
+  }
+  .tools {
+    right: 6px;
+    bottom: 50%;
+    top: auto;
+    transform: translateY(50%);
+  }
+  .views {
+    bottom: 6px;
+    padding: 3px;
+  }
+  #angles img {
+    display: none;
+  }
+  #angles button,
+  #angles button:has(img) {
+    height: 33px;
+    padding: 0 10px;
+  }
+  .views .icon {
+    height: 33px;
+  }
+}
+@container port (max-height:355px) {
+  #figure {
+    top: 4%;
+    height: 89%;
+    width: 75%;
+  }
+  .views {
+    left: 8px;
+    transform: none;
+    flex-direction: column;
+    gap: 0;
+    top: 50%;
+    bottom: auto;
+    translate: 0 -50%;
+  }
+  .views .icon {
+    display: none;
+  }
+  #angles {
+    flex-direction: column;
+  }
+  #angles button,
+  #angles button:has(img) {
+    font-size: 11px;
+    height: 29px;
+    padding: 0 6px;
+  }
+  #title {
+    max-width: 25%;
+    overflow: hidden;
+  }
+  #tag {
+    display: none;
+  }
+  .tools {
+    padding: 3px;
+  }
+  .tools .icon {
+    height: 30px;
+  }
+}
