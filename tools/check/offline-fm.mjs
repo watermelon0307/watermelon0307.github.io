@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 
-const files=['os/Angel.html','os/angel/an-core.js?v=20261220special','os/angel/an-fm.js?v=20261220special',
-  'os/angel/an-library.js?v=20261220shelf','os/angel/studio.mjs','os/angel/special.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261220studio',
+const files=['os/Angel.html','os/angel/an-core.js?v=20261220lineup','os/angel/an-fm.js?v=20261220lineup',
+  'os/angel/an-library.js?v=20261220lineup','os/angel/studio.mjs','os/angel/special.mjs','os/angel/lineup.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261220lineup',
   'os/angel/an-club.js?v=20261220tap','os/air/album.mjs','os/air/album.css',
   'os/air/music.mjs','yw-angel-room.js'];
 
@@ -142,6 +142,15 @@ export async function verify(page,build,boot){
   await restored.locator('.fm-score[data-songst=playing]').filter({hasText:'植物睡前'}).waitFor();
   await restored.locator('[data-score-time]').filter({hasText:'0:01'}).waitFor();
   await restored.locator('.an-fm [data-a=fm-stop]').click();
+  await restored.locator('.an-fm-show [data-fm-op=later]').first().click();
+  await restored.locator('.an-fm-show [data-fm-op=remove]').first().waitFor();
+  await restored.locator('.an-fm [data-fm-op=tab][data-tab=later]').click();
+  await restored.locator('.an-fm [data-a=fm-lineup]').click();
+  await restored.locator('[data-lineup-panel]').filter({hasText:'離線聲景'}).waitFor();
+  await restored.locator('[data-lineup=start]').click();
+  await restored.locator('.fm-score[data-songst=playing]').filter({hasText:'植物睡前'}).waitFor();
+  await restored.locator('[data-lineup=stop]').click();
+  await restored.locator('[data-run-status]').waitFor({state:'detached'});
   const storage=await page.evaluate(()=>{
     const db=YWVecMemApp.db;
     return [db.getSetting('an:fm.studio.offline_own',null).draft,

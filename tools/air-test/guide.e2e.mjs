@@ -61,6 +61,11 @@ try{
   assert.match(await special.innerText(),/核對特輯內容[\s\S]+確認生成 1 集[\s\S]+不會自動發到群組/);
   assert(await special.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await special.locator('summary').tap();
+  const queue=q('details').filter({hasText:'讓自編節目和角色特輯接著播'});
+  await queue.locator('summary').tap();
+  assert.match(await queue.innerText(),/預覽原創連播[\s\S]+開始連播[\s\S]+12 集[\s\S]+停止連播/);
+  assert(await queue.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
+  await queue.locator('summary').tap();
   const group=q('details').filter({hasText:'把自編內容播給群友'});
   await group.locator('summary').tap();
   assert.match(await group.innerText(),/前往群組電台[\s\S]+確認播出這段[\s\S]+不會自動播出/);
