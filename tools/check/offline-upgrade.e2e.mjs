@@ -128,6 +128,29 @@ async function boot(expected) {
     if(expected===build)assert.equal(await page.evaluate(()=>typeof window.YWOfficial?.prepareLink),'function');
     (report.roomDigests??={})[expected===old?'previous':'current']=verified;
   }
+  if(offline && process.env.OFFLINE_PICKER==='1'){
+    const files=['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-save.js','yw-files.js','os/shared/markup.mjs'];
+    const found=await page.evaluate(async({files,expected})=>{
+      const cache=await caches.open('yw-shell-'+expected);
+      const hashes={};
+      for(const file of files){
+        const hit=await cache.match('/'+file);
+        if(!hit?.ok)continue;
+        const digest=await crypto.subtle.digest('SHA-256',await hit.arrayBuffer());
+        hashes[file]=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+      }
+      if(files.some(f=>!hashes[f]))return hashes;
+      const {openChoice}=await import('/yw-cloud-choice.mjs');
+      const {compare}=await import('/yw-cloud-merge.mjs');
+      if(typeof openChoice!=='function'||typeof compare!=='function'||typeof window.YWFiles?.open!=='function')return {};
+      return hashes;
+    },{expected,files});
+    for(const file of files){
+      const source=await readFile(resolve(expected===old?previous:root,file));
+      assert.equal(found[file],createHash('sha256').update(source).digest('hex'),expected+' '+file);
+    }
+    (report.pickerDigests??={})[expected===old?'previous':'current']=found;
+  }
   if(offline && process.env.OFFLINE_CLOUD==='1'){
     const path='yw-cloud-save.js';
     const digest=createHash('sha256').update(await readFile(resolve(expected===old?previous:root,path))).digest('hex');
@@ -648,6 +671,14 @@ try {
     });
     await __yuwenLocal.flush();
   },message);
+  if(process.env.OFFLINE_PICKER==='1'&&previous!==root){
+    // v1.5.72 only cached its shared renderer after a first online visit.
+    // Prime via real imports on older builds. Same-build runs use a cold cache.
+    await page.evaluate(async()=>{
+      await import('/yw-cloud-choice.mjs');
+      await import('/yw-cloud-merge.mjs');
+    });
+  }
   await warmCache(old,[...complete,...(chatApps?.ensure||[]),...(startupFiles?.regular||[])]);
   if(startup)report.startupBefore=await startup.prepare(page,openOfflineChat,old,startupFiles);
   if (chatApps) report.chatBefore=await chatApps.prepare(page,old);
@@ -952,6 +983,17 @@ try {
     await checkChat(old);
     await page.goto(base+'/check.html');
     pass('角色、模型與群聊腳本分別中斷，核對三份離線資源仍屬於同一版');
+  }
+  if(process.env.OFFLINE_PICKER==='1'){
+    for(const file of ['yw-cloud-choice.mjs','yw-cloud-merge.mjs']){
+      drop=file;
+      assert.equal(await update(),'redundant',file+' 缺檔不可啟用半套更新');
+      assert.equal((await shell(build)).files,0);
+      assert.deepEqual((await shell(old)).missing,[]);
+    }
+    await checkChat(old);
+    await page.goto(base+'/check.html');
+    pass('雲端存檔選取頁和合併程式分別中斷，舊版五個相關模組仍可離線載入');
   }
   if(process.env.OFFLINE_CLOUD==='1'){
     drop='yw-cloud-save.js';
