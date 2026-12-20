@@ -77,6 +77,22 @@
       <button id="save">下載節目稿</button>
       <button id="captions">下載字幕 SRT</button>
     </div>
+    <details id="recording" hidden>
+      <summary>製作整集 WAV 音檔</summary>
+      <p>配樂直接在這一頁製作，不含人聲。純字幕段落會留白，和「下載字幕 SRT」的時間一致。請保持頁面開啟。</p>
+      <label for="quality">音檔品質</label>
+      <select id="quality">
+        <option value="mobile">手機版 · 24 kHz 單聲道</option>
+        <option value="stereo">立體聲 · 44.1 kHz</option>
+      </select>
+      <p id="wavInfo"></p>
+      <div class="options">
+        <button id="prepare">準備 WAV 音檔</button>
+        <button id="abort" hidden>取消準備</button>
+        <button id="download" hidden>下載 WAV</button>
+      </div>
+      <p id="wavStatus" role="status"></p>
+    </details>
     <details id="editor">
       <summary>用文字匯入或複製節目稿</summary>
       <p>不能選檔時，把整份 JSON 貼在這裡。按「顯示目前稿」可手動複製，內容只包含標題、字幕和曲目。</p>

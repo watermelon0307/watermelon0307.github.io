@@ -43,7 +43,7 @@ async function render(){
       const url=new URL(route.request().url());
       if(url.origin!=='http://127.0.0.1:19021')return route.abort();
       if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8">'});
-      if(!['/album.mjs','/music.mjs'].includes(url.pathname))return route.abort();
+      if(!['/album.mjs','/music.mjs','/wav.mjs'].includes(url.pathname))return route.abort();
       const body=await readFile(new URL('../../os/air'+url.pathname,import.meta.url));
       return route.fulfill({contentType:'application/javascript',body});
     });

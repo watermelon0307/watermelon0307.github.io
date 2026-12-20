@@ -106,6 +106,38 @@ try{
   assert.deepEqual(JSON.parse(packet.body),example);
   const captions=await readFile(new URL('../../docs/angel-fm-example.srt',import.meta.url),'utf8');
   assert.equal(srt.body.trim().replaceAll('\r',''),captions.trim());
+  const prepare=async()=>{
+    await tap('prepare');
+    await q('download').waitFor({timeout:32000});
+    assert(await q('abort').isHidden());
+  };
+  const wav=async(name,rate,channels,ms)=>{
+    const requested=page.waitForEvent('download');
+    await tap('download');
+    const d=await requested;
+    assert.equal(d.suggestedFilename(),name+'.wav');
+    const bytes=await readFile(await d.path());await d.delete();
+    assert.equal(bytes.toString('ascii',0,4),'RIFF');
+    assert.equal(bytes.readUInt32LE(24),rate);
+    assert.equal(bytes.readUInt16LE(22),channels);
+    assert.equal(bytes.length,44+ms/1000*rate*channels*2);
+    assert.equal(bytes.readUInt32LE(40),bytes.length-44);
+    return bytes;
+  };
+  await page.locator('#recording summary').tap();
+  await q('wavInfo').filter({hasText:'9.2 MB'}).waitFor();
+  await q('recording').evaluate(el=>{
+    el.querySelector('#prepare').click();
+    el.querySelector('#abort').click();
+  });
+  assert(await q('prepare').isVisible());
+  assert(await q('download').isHidden());
+  await prepare();assert.equal(await q('notice').innerText(),'');await inspect('wav');
+  const full=await wav(example.title,24000,1,192000);
+  assert.match(await q('wavStatus').innerText(),/已送出 WAV 下載請求/);
+  for(let i=0;i<4;i++)assert(full.subarray(44+48000*48*i,44+48000*48*(i+1)).some(Boolean));
+  await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+  assert(await q('download').isHidden());
   const pasted={...example,title:'離線隨身聽'};
   await page.locator('#editor summary').tap();await tap('show');
   assert.deepEqual(JSON.parse(await q('copy').inputValue()),example);
@@ -147,12 +179,17 @@ try{
   assert.equal(fileSrt.split(' --> ').length,3);
   await upload({...edit,title:'音樂',parts:[edit.parts[1]]});await q('title').filter({hasText:'音樂'}).waitFor();
   assert(await q('captions').isDisabled());
+  await page.locator('#recording summary').tap();
+  await q('quality').selectOption('stereo');await prepare();
+  await wav('音樂',44100,2,48000);
   await upload({...edit,title:'短文',parts:[edit.parts[0]]});await q('title').filter({hasText:'短文'}).waitFor();
   assert(await q('level').isDisabled());
+  assert(await q('recording').isHidden());
+  assert(await q('download').isHidden());
   await tap('play');await goto(3020);await q('status').filter({hasText:'本期播畢'}).waitFor();
   await tap('example');await part(1);
   assert.equal(await q('title').innerText(),example.title);
   assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
   assert.deepEqual(network,[]);assert.deepEqual(errors,[]);
-  console.log('Private reader. Two exports, import validation, decoded signal, mixed cues, seeking, pause and cleanup.',browser.version(),width);
+  console.log('Private reader. Stereo and mobile WAV, SRT and JSON, native abort, import validation, decoded signal, mixed cues, seeking, pause and cleanup.',browser.version(),width);
 }finally{await browser.close();}

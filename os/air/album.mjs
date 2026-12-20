@@ -1,4 +1,6 @@
-import {trackNames,bar,scheduleNote,ScorePlayer,lengthMs} from './music.mjs';
+import {trackNames,ScorePlayer,lengthMs} from './music.mjs';
+import {makeWav,gain} from './wav.mjs';
+export {makeWav};
 
 // One score player shared with the group desk. Standalone listening never
 // reaches the room, a language model, an external catalogue or a microphone.
@@ -17,7 +19,6 @@ const paths={
 const glyph=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
 const num=i=>String(i).padStart(2,'0');
 const mmss=sec=>Math.floor(sec/60)+':'+num(Math.floor(sec%60));
-const gain=2.5;
 
 function landscape(){
   const lines=Array.from({length:27},(_,i)=>{
@@ -55,30 +56,6 @@ function landscape(){
     <path fill="#092f39" d="M-20 161q119-23 214 43t128 50q80-5 140 67l20 28H-20z"/>
     <path stroke="#d5e5ce" stroke-width="1.6" fill="none" opacity=".52" d="M0 236q155-1 224 43t146 55M0 254q155-1 224 43t146 55M0 272q155-1 224 43t146 55"/>
   </svg>`;
-}
-
-// Render one selected title on demand and create a stereo PCM WAV. The
-// listener chooses when to save. No audio blobs go into storage or sync.
-export async function makeWav(track){
-  if(!Object.hasOwn(trackNames,track))throw Error('track');
-  const Offline=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;
-  if(!Offline)throw Error('offline audio');
-  const rate=44100,length=rate*(lengthMs/1000);
-  const ctx=new Offline(2,length,rate);
-  for(let n=0;n<16;n++)for(const event of bar(track,n))
-    scheduleNote(ctx,ctx.destination,event,event.at,Math.min(lengthMs/1000,event.at+event.hold));
-  const decoded=await ctx.startRendering();
-  const wav=new ArrayBuffer(44+length*4), out=new DataView(wav);
-  const tag=(i,s)=>{for(let n=0;n<s.length;n++)out.setUint8(i+n,s.charCodeAt(n));};
-  const u32=(i,v)=>out.setUint32(i,v,true),u16=(i,v)=>out.setUint16(i,v,true);
-  tag(0,'RIFF');u32(4,wav.byteLength-8);tag(8,'WAVE');tag(12,'fmt ');u32(16,16);
-  u16(20,1);u16(22,2);u32(24,rate);u32(28,rate*4);u16(32,4);u16(34,16);
-  tag(36,'data');u32(40,length*4);
-  for(let n=0;n<2;n++){
-    const samples=decoded.getChannelData(n);
-    for(let i=0;i<length;i++)out.setInt16(44+4*i+2*n,Math.round(32767*Math.max(-1,Math.min(1,samples[i]*gain))),true);
-  }
-  return new Blob([wav],{type:'audio/wav'});
 }
 
 const empty=()=>({v:1,rev:0,likes:[],point:null});

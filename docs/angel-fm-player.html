@@ -69,6 +69,12 @@ details label{display:block;font-size:14px;margin-top:10px}
 textarea{display:block;width:100%;min-height:92px;margin:6px 0;padding:10px;background:var(--desk);color:var(--ink);border:1px solid var(--edge);border-radius:10px;resize:vertical;font-size:16px;overflow-wrap:anywhere}
 textarea[readonly]{margin-top:14px}
 
+#quality{width:100%;min-height:46px;margin-top:5px;border-radius:12px;border:1px solid var(--edge);padding:9px;font:inherit;color:var(--ink);background:var(--desk)}
+#recording .options{grid-template-columns:minmax(0,1fr)}
+#recording button:not(#abort){background:var(--ink);color:var(--paper)}
+#wavInfo,#wavStatus{font-size:14px;color:var(--note);font-variant-numeric:tabular-nums}
+#wavStatus:empty{display:none}
+
 </style>
 </head>
 <body>
@@ -135,6 +141,22 @@ textarea[readonly]{margin-top:14px}
       <button id="save">下載節目稿</button>
       <button id="captions">下載字幕 SRT</button>
     </div>
+    <details id="recording" hidden>
+      <summary>製作整集 WAV 音檔</summary>
+      <p>配樂直接在這一頁製作，不含人聲。純字幕段落會留白，和「下載字幕 SRT」的時間一致。請保持頁面開啟。</p>
+      <label for="quality">音檔品質</label>
+      <select id="quality">
+        <option value="mobile">手機版 · 24 kHz 單聲道</option>
+        <option value="stereo">立體聲 · 44.1 kHz</option>
+      </select>
+      <p id="wavInfo"></p>
+      <div class="options">
+        <button id="prepare">準備 WAV 音檔</button>
+        <button id="abort" hidden>取消準備</button>
+        <button id="download" hidden>下載 WAV</button>
+      </div>
+      <p id="wavStatus" role="status"></p>
+    </details>
     <details id="editor">
       <summary>用文字匯入或複製節目稿</summary>
       <p>不能選檔時，把整份 JSON 貼在這裡。按「顯示目前稿」可手動複製，內容只包含標題、字幕和曲目。</p>
@@ -395,6 +417,99 @@ export function subtitles({chapters}){
   }).join('');
 }
 
+
+export const gain=2.5;
+const check=signal=>{if(signal?.aborted)throw new DOMException('cancelled','AbortError');};
+
+// The album and full-episode writer share one PCM encoder. Compute byte
+// offsets from the cumulative clock, including silent caption intervals.
+export function wavFormat(compact=false){
+  const rate=compact?24000:44100,channels=compact?1:2,stride=2*channels;
+  const bytes=ms=>Math.round(ms*rate/1000)*stride;
+  function header(ms){
+    const size=bytes(ms);
+    if(!Number.isSafeInteger(size)||size<=0||size>0xffffffff-36)throw Error('duration');
+    const out=new DataView(new ArrayBuffer(44));
+    const tag=(i,s)=>{for(let n=0;n<s.length;n++)out.setUint8(i+n,s.charCodeAt(n));};
+    const u32=(i,v)=>out.setUint32(i,v,true),u16=(i,v)=>out.setUint16(i,v,true);
+    tag(0,'RIFF');u32(4,36+size);tag(8,'WAVE');tag(12,'fmt ');u32(16,16);
+    u16(20,1);u16(22,channels);u32(24,rate);u32(28,rate*stride);u16(32,stride);u16(34,16);
+    tag(36,'data');u32(40,size);
+    return out.buffer;
+  }
+  return {rate,channels,stride,bytes,header};
+}
+
+// Render one selected title on demand. No audio blobs go into storage or sync.
+// Browser audio rendering cannot be aborted once the engine has started.
+// Bound work to one active OfflineAudioContext, even across quick retries.
+let rendering=Promise.resolve();
+export function makeWav(track,options){
+  const job=rendering.then(()=>renderTrack(track,options));
+  rendering=job.then(()=>{},()=>{});
+  return job;
+}
+async function renderTrack(track,{compact=false,signal}={}){
+  if(!Object.hasOwn(trackNames,track))throw Error('track');
+  const Offline=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;
+  if(!Offline)throw Error('offline audio');
+  check(signal);
+  const {rate,channels,stride,header}=wavFormat(compact),length=rate*(lengthMs/1000);
+  const ctx=new Offline(channels,length,rate);
+  for(let n=0;n<16;n++)for(const event of bar(track,n))
+    scheduleNote(ctx,ctx.destination,event,event.at,Math.min(lengthMs/1000,event.at+event.hold));
+  const decoded=await ctx.startRendering();
+  check(signal);
+  const wav=new ArrayBuffer(length*stride), out=new DataView(wav);
+  for(let n=0;n<channels;n++){
+    const samples=decoded.getChannelData(n);
+    for(let i=0;i<length;i++)out.setInt16(stride*i+2*n,Math.round(32767*Math.max(-1,Math.min(1,samples[i]*gain))),true);
+  }
+  return new Blob([header(lengthMs),wav],{type:'audio/wav'});
+}
+
+// All 48 s cues use the same encoder as the album download. Concatenate
+// immutable PCM slices, not multiple RIFF headers. Repeated tracks and
+// silence reference existing blobs, avoiding an episode-sized PCM array.
+export async function renderWav(item,{compact=true,signal,progress=()=>{}}={}){
+  if(!Array.isArray(item?.chapters)||item.chapters.length>12||!item.chapters.some(c=>c.score))
+    throw Error('no score');
+  let cursor=0;
+  for(const part of item.chapters){
+    if(part.from!==cursor||!Number.isInteger(part.to)||part.to<=cursor||
+      (part.score?part.to-cursor!==lengthMs:part.to-cursor>320*230))throw Error('duration');
+    cursor=part.to;
+  }
+  if(cursor!==item.total)throw Error('duration');
+  check(signal);
+  const {bytes,header}=wavFormat(compact);
+  const output=[header(item.total)],cache=new Map();
+  const empty=new Blob([new Uint8Array(bytes(1000))]);
+  for(const {i,from,to,score} of item.chapters){
+    check(signal);
+    progress(i+1,item.chapters.length,score);
+    if(score){
+      if(!cache.has(score)){
+        const file=await makeWav(score,{compact,signal});
+        check(signal);
+        if(file.size!==44+bytes(lengthMs))throw Error('incomplete');
+        cache.set(score,file.slice(44));
+      }
+      output.push(cache.get(score));
+    }else{
+      let left=bytes(to)-bytes(from);
+      while(left>=empty.size){output.push(empty);left-=empty.size;}
+      if(left)output.push(empty.slice(0,left));
+    }
+    // Let the browser paint and deliver cancellation between tracks.
+    await new Promise(done=>setTimeout(done,0));
+  }
+  check(signal);
+  const file=new Blob(output,{type:'audio/wav'});
+  if(file.size!==44+bytes(item.total))throw Error('length');
+  return file;
+}
+
 // A portable, single-document reader. It runs with no profile, storage,
 // service worker or network access. Only embedded local instruments play.
 
@@ -504,7 +619,10 @@ export function mountReader(example){
   el('next').onclick=()=>jump(show.chapters[current.i+1]?.from??show.total);
   el('reset').onclick=()=>jump(0);
   el('level').oninput=e=>{player.volume(+e.target.value);put('loud',e.target.value+'%');};
-  const leave=()=>{if(playing||busy)pause('已暫停。按播放再繼續。',drag);};
+  const leave=()=>{
+    if(playing||busy)pause('已暫停。按播放再繼續。',drag);
+    if(build||audioFile)discard('頁面已收起，請重新準備音檔。');
+  };
   document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();});
   window.addEventListener('pagehide',leave);
 
@@ -526,6 +644,9 @@ export function mountReader(example){
     el('example').hidden=isExample;
     el('captions').disabled=!data.chapters.some(c=>c.text);
     sounding=data.chapters.some(c=>c.score);
+    el('recording').open=false;
+    el('recording').hidden=!sounding;
+    discard();
     el('level').disabled=!sounding;
     put('status',sounding?'按播放開始。配樂搭配字幕，沒有語音。':'按播放開始。這一期只有字幕。');
     put('play','播放節目');
@@ -597,6 +718,51 @@ export function mountReader(example){
     setTimeout(()=>URL.revokeObjectURL(link.href),45000);
     notify('已送出下載請求。若沒有檔案，請改用瀏覽器開啟。');
   }
+  let build=null,audioFile=null;
+  const compact=()=>el('quality').value==='mobile';
+  function discard(message=''){
+    build?.abort();build=null;
+    audioFile=null;
+    el('quality').disabled=false;
+    el('download').hidden=el('abort').hidden=true;
+    const supported=!!(globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext);
+    el('prepare').hidden=!supported;
+    const size=44+wavFormat(compact()).bytes(show.total);
+    const silence=show.chapters.reduce((n,c)=>c.score?n:n+c.to-c.from,0);
+    put('wavInfo',mmss(show.total)+'　·　約 '+(size/1e6).toFixed(1)+' MB'+
+      (silence?'　·　留白 '+Number((silence/1000).toFixed(2))+' 秒':''));
+    put('wavStatus',supported?message:'這個瀏覽器無法製作 WAV。仍可下載稿件和字幕。');
+  }
+  el('quality').onchange=()=>{discard();notify('');};
+  el('abort').onclick=()=>{discard('已取消，沒有下載。');el('prepare').focus();};
+  el('recording').ontoggle=()=>{if(!el('recording').open&&build)discard('已取消。');};
+  el('prepare').onclick=async()=>{
+    if(build||!sounding||document.hidden)return;
+    notify('');
+    const source=show,job=build=new AbortController();
+    el('prepare').hidden=el('quality').disabled=true;
+    el('abort').hidden=false;
+    try{
+      const file=await renderWav(source,{compact:compact(),signal:job.signal,progress(i,n,score){
+        put('wavStatus','準備第 '+i+' / '+n+' 段 · '+(score?trackNames[score]:'字幕留白'));
+      }});
+      if(job!==build||source!==show)return;
+      if(document.hidden){discard();return;}
+      build=null;audioFile=file;
+      el('abort').hidden=true;
+      el('quality').disabled=el('download').hidden=false;
+      put('wavStatus','已準備好。請按「下載 WAV」儲存到裝置。');
+      if(el('recording').open)el('download').focus({preventScroll:true});
+    }catch{
+      if(build===job)discard('無法製作音檔。請重試，或改選手機版。');
+    }
+  };
+  el('download').onclick=()=>{
+    if(!audioFile||!sounding||document.hidden)return;
+    save(audioFile,filename(doc.title).slice(0,-8)+'.wav','audio/wav');
+    put('wavStatus','已送出 WAV 下載請求。若沒有檔案，請用瀏覽器開啟。');
+    notify('');
+  };
   el('save').onclick=()=>save(serialize(doc),filename(doc.title),'application/json;charset=utf-8');
   el('captions').onclick=()=>save(subtitles(show),filename(doc.title).slice(0,-8)+'.srt','application/x-subrip;charset=utf-8');
   render(example,true);

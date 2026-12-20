@@ -1,6 +1,7 @@
 // A portable, single-document reader. It runs with no profile, storage,
 // service worker or network access. Only embedded local instruments play.
 import {ScorePlayer,trackNames,lengthMs} from './music.mjs';
+import {renderWav,wavFormat} from './wav.mjs';
 import {filename,serialize,validPacket,programme,subtitles} from './program-file.mjs';
 
 export function mountReader(example){
@@ -109,7 +110,10 @@ export function mountReader(example){
   el('next').onclick=()=>jump(show.chapters[current.i+1]?.from??show.total);
   el('reset').onclick=()=>jump(0);
   el('level').oninput=e=>{player.volume(+e.target.value);put('loud',e.target.value+'%');};
-  const leave=()=>{if(playing||busy)pause('已暫停。按播放再繼續。',drag);};
+  const leave=()=>{
+    if(playing||busy)pause('已暫停。按播放再繼續。',drag);
+    if(build||audioFile)discard('頁面已收起，請重新準備音檔。');
+  };
   document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();});
   window.addEventListener('pagehide',leave);
 
@@ -131,6 +135,9 @@ export function mountReader(example){
     el('example').hidden=isExample;
     el('captions').disabled=!data.chapters.some(c=>c.text);
     sounding=data.chapters.some(c=>c.score);
+    el('recording').open=false;
+    el('recording').hidden=!sounding;
+    discard();
     el('level').disabled=!sounding;
     put('status',sounding?'按播放開始。配樂搭配字幕，沒有語音。':'按播放開始。這一期只有字幕。');
     put('play','播放節目');
@@ -202,6 +209,51 @@ export function mountReader(example){
     setTimeout(()=>URL.revokeObjectURL(link.href),45000);
     notify('已送出下載請求。若沒有檔案，請改用瀏覽器開啟。');
   }
+  let build=null,audioFile=null;
+  const compact=()=>el('quality').value==='mobile';
+  function discard(message=''){
+    build?.abort();build=null;
+    audioFile=null;
+    el('quality').disabled=false;
+    el('download').hidden=el('abort').hidden=true;
+    const supported=!!(globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext);
+    el('prepare').hidden=!supported;
+    const size=44+wavFormat(compact()).bytes(show.total);
+    const silence=show.chapters.reduce((n,c)=>c.score?n:n+c.to-c.from,0);
+    put('wavInfo',mmss(show.total)+'　·　約 '+(size/1e6).toFixed(1)+' MB'+
+      (silence?'　·　留白 '+Number((silence/1000).toFixed(2))+' 秒':''));
+    put('wavStatus',supported?message:'這個瀏覽器無法製作 WAV。仍可下載稿件和字幕。');
+  }
+  el('quality').onchange=()=>{discard();notify('');};
+  el('abort').onclick=()=>{discard('已取消，沒有下載。');el('prepare').focus();};
+  el('recording').ontoggle=()=>{if(!el('recording').open&&build)discard('已取消。');};
+  el('prepare').onclick=async()=>{
+    if(build||!sounding||document.hidden)return;
+    notify('');
+    const source=show,job=build=new AbortController();
+    el('prepare').hidden=el('quality').disabled=true;
+    el('abort').hidden=false;
+    try{
+      const file=await renderWav(source,{compact:compact(),signal:job.signal,progress(i,n,score){
+        put('wavStatus','準備第 '+i+' / '+n+' 段 · '+(score?trackNames[score]:'字幕留白'));
+      }});
+      if(job!==build||source!==show)return;
+      if(document.hidden){discard();return;}
+      build=null;audioFile=file;
+      el('abort').hidden=true;
+      el('quality').disabled=el('download').hidden=false;
+      put('wavStatus','已準備好。請按「下載 WAV」儲存到裝置。');
+      if(el('recording').open)el('download').focus({preventScroll:true});
+    }catch{
+      if(build===job)discard('無法製作音檔。請重試，或改選手機版。');
+    }
+  };
+  el('download').onclick=()=>{
+    if(!audioFile||!sounding||document.hidden)return;
+    save(audioFile,filename(doc.title).slice(0,-8)+'.wav','audio/wav');
+    put('wavStatus','已送出 WAV 下載請求。若沒有檔案，請用瀏覽器開啟。');
+    notify('');
+  };
   el('save').onclick=()=>save(serialize(doc),filename(doc.title),'application/json;charset=utf-8');
   el('captions').onclick=()=>save(subtitles(show),filename(doc.title).slice(0,-8)+'.srt','application/x-subrip;charset=utf-8');
   render(example,true);

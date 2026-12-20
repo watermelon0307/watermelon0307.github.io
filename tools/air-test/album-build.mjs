@@ -6,7 +6,9 @@ const root=new URL('../../',import.meta.url);
 const read=name=>readFile(new URL(name,root),'utf8');
 const music=await read('os/air/music.mjs');
 const css=await read('os/air/album.css');
-const album=(await read('os/air/album.mjs')).replace(/^import \{trackNames,bar,scheduleNote,ScorePlayer,lengthMs\} from '\.\/music\.mjs';\s*/,'');
+const local=s=>s.replace(/^import [^\n]+\n/gm,'');
+const wav=local(await read('os/air/wav.mjs'));
+const album=wav+'\n'+local(await read('os/air/album.mjs')).replace('export {makeWav};','');
 assert(!/^import /m.test(album+music));
 assert(!/<\/script/i.test(album+music)&&!/<\/style/i.test(css));
 const html=`<!doctype html>
