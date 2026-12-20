@@ -63,3 +63,7 @@
 - `tools/check/flow-handoff.test.mjs` 和 `tools/check/flow-clock-health.test.mjs` 沿用隔離的 PostgreSQL。後者只建立測試排程所需的欄位，核對不同時區、連續缺口、未完成的啟動及重複紀錄。`python3 tools/check/flow-clock-log.test.py` 驗證輸出欄位及唯讀查詢範圍。
 - `tools/check/flow-handoff.e2e.mjs` 在本機登入、Edge、資料庫和兩個瀏覽器驗證。兩次接手、一次被收回、一次成功但回覆遺失，應記錄完成一次。切換身分不再顯示舊版內容。
 - `OFFLINE_AGENT=1 node tools/check/offline-upgrade.e2e.mjs` 分別中斷工作列表和統計模組，舊版應能重開草稿及待確認項目。回復網頁時一併還原相依檔案與版本，無需回寫任務。
+
+### 正式環境的啟動觀測
+
+[2026 年 12 月 20 日的唯讀檢查](https://github.com/watermelon0307/watermelon0307.github.io/actions/runs/50621228690) 涵蓋 12 月 19 日 23:48 至 20 日 11:48 UTC，結束分鐘不計。720 個完整分鐘各有一次可見的排程啟動。未觀測到的分鐘、重複次數及失敗次數都是 0。起始偏移 P95 為 188 毫秒，資料庫工作執行時間 P95 為 32 毫秒。這次查的是排程器的運作紀錄。HTTP 送達、Edge 結果、實際收據與裝置接手需要分開核對。U34 仍標示開發中。
