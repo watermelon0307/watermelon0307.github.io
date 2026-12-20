@@ -9,7 +9,7 @@ const files=[
   "os/angel/an-core.js?v=20261217contacts1", "os/angel/an-feed.js?v=20261217vis", "os/angel/an-people.js?v=20261217contacts1",
   "os/angel/an-club.js?v=20261217agenda1", "os/angel/an-room.js?v=20261217af", "os/angel/an-fm.js?v=20261217sb2",
   "os/angel/an-space.js?v=20261217vis", "os/angel/an-settings.js?v=20261217world1", "os/angel/an-main.js?v=20261218air",
-  'yw-angel.js','yw-angel-room.js',
+  'yw-angel.js','yw-angel-room.js','os/proactive.js?v=20261217b','os/preferences.js',
   'yw-events.js','os/Universe.html','os/universe.js','os/universe.css',
   'yw-living-soul.js','yw-taphone.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js',
   'os/LifeFile.html','os/lifefile.css?v=20261218hit1','os/lifefile.js?v=20261217soul','os/skin/LifeFile.css',
@@ -40,6 +40,17 @@ export async function visit(page,build=null){
   if (!build) {
     const saved=await page.evaluate(label=>YWPhoneAgent.clock.add({h:9,m:25,label,on:false}),label);
     assert.ok(saved.ok);
+    await page.evaluate(async()=>{
+      const {db}=YWVecMemApp, at=Date.now()-1000;
+      db.tx(()=>{
+        for(const [id,name] of [['offline_river','小溪'],['offline_path','山徑']]){
+          db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",id,name,
+            JSON.stringify({privacyLock:{phone:false},growth:{enabled:false},proactiveOff:true}),at,at);
+        }
+        db.run("INSERT INTO relations(a,b,description) VALUES('offline_river','offline_path','PRIVATE_PAIR')");
+      });
+      await __yuwenLocal.flush();
+    });
   }
   const alarms=await page.evaluate(()=>YWPhoneAgent.clock.list().map(x=>[x.label,x.h,x.m,x.on]));
   assert.deepEqual(alarms,[[label,9,25,false]]);
@@ -68,11 +79,25 @@ export async function visit(page,build=null){
   if(build) {
     assert.ok(await page.evaluate(()=>typeof YWAngel.phonePeers==='function'));
     const locked=await phone.evaluate(async()=>{
-      const values=await Promise.all(['contacts','activity'].map(t=>WOS.api('/api/characters/offline_char/phone/'+t)));
-      return values.every(x=>x.locked && !x.contacts && !x.items);
+      const values=await Promise.all(['contacts','activity','links','chatlog'].map(t=>WOS.api('/api/characters/offline_char/phone/'+t)));
+      return values.every(x=>x.locked && !x.contacts && !x.items && !x.chats && !x.links);
     });
     assert.ok(locked,'離線升級後預設仍須先申請查看聯絡人與 App 紀錄');
     assert.equal(await phone.locator('[data-a="directory"]').count(),0);
+    const other=await enter(page,'TaPhone.html?c=offline_river');
+    await other.waitForFunction(()=>document.querySelector('#tptitle')?.textContent==='小溪 的手機');
+    await other.locator('[data-a="directory"]').first().click();
+    await other.locator('[data-t="links"]').first().click();
+    await other.getByText('山徑',{exact:true}).first().waitFor();
+    assert.doesNotMatch(await other.locator('#tpview').textContent(),/PRIVATE_PAIR/);
+    const state=await other.evaluate(async()=>{
+      const q=()=>WOS.api('/api/characters/offline_river/phone/links');
+      const x=await q();
+      if(x.links[0].enabled)await WOS.api('/api/characters/offline_river/phone/links',{method:'PUT',body:{on:false,token:x.links[0].token}});
+      return {enabled:(await q()).links[0].enabled,on:(await q()).on};
+    });
+    assert.deepEqual(state,{enabled:false,on:false});
+    assert.equal(await page.evaluate(()=>YWVecMemApp.db.get("SELECT count(*) n FROM ai_chats").n),0);
   }
   if (build) {
     const hub=await enter(page,'Universe.html');

@@ -989,34 +989,37 @@ try {
       }
       pass('即時訂閱、聯機和群聊角色腳本依序中斷，各次安裝均保留舊版，沒有啟用未完成的下載');
     }
-    if (roleApps) {
-      report.roleInterrupted={};
-      for (const file of ['os/lifefile.js','os/ta-phone.js','os/clock3d.js','os/phone-agent.js','os/dream.js','os/angel/an-settings.js']) {
-        drop=file;
-        const state=await update();
-        report.roleInterrupted[file]={state,previous:await shell(old)};
-        assert.equal(state,'redundant',file);
-        assert.deepEqual(report.roleInterrupted[file].previous.missing,[]);
-        assert.equal((await shell(build)).files,0);
-      }
-      offline=true;
-      await context.setOffline(true);
-      try {
-        await boot(old);
-        const apps=await page.evaluate(async()=>{
-          const files=['os/TaPhone.html','os/LifeFile.html','os/Clock.dc.html','os/Dream.html'];
-          return Promise.all(files.map(async path=>(await caches.match('/'+path))?.ok || false));
-        });
-        assert.deepEqual(apps,[true,true,true,true]);
-        report.previousAlarm=await page.evaluate(()=>window.YWPhoneAgent?.clock?.list()?.length);
-        assert.equal(report.previousAlarm,1);
-        pass('六項角色、鬧鐘與社群資源分別中斷後，舊版和原鬧鐘記錄均保留');
-      } finally {
-        offline=false;
-        await context.setOffline(false);
-      }
-      await page.goto(base+'/check.html');
+  }
+  if (roleApps) {
+    report.roleInterrupted={};
+    for (const file of ['os/lifefile.js','os/ta-phone.js','os/clock3d.js','os/phone-agent.js','os/dream.js','os/angel/an-settings.js',
+        'os/proactive.js','yw-taphone.js','yw-angel.js']) {
+      drop=file;
+      const state=await update();
+      report.roleInterrupted[file]={state,previous:await shell(old)};
+      assert.equal(state,'redundant',file);
+      assert.deepEqual(report.roleInterrupted[file].previous.missing,[]);
+      assert.equal((await shell(build)).files,0);
     }
+    offline=true;
+    await context.setOffline(true);
+    try {
+      await boot(old);
+      const apps=await page.evaluate(async()=>{
+        const files=['os/TaPhone.html','os/LifeFile.html','os/Clock.dc.html','os/Dream.html'];
+        return Promise.all(files.map(async path=>(await caches.match('/'+path))?.ok || false));
+      });
+      assert.deepEqual(apps,[true,true,true,true]);
+      report.previousAlarm=await page.evaluate(()=>window.YWPhoneAgent?.clock?.list()?.length);
+      assert.equal(report.previousAlarm,1);
+      pass('九項角色、鬧鐘與社群資源分別中斷後，舊版和原鬧鐘記錄均保留');
+    } finally {
+      offline=false;
+      await context.setOffline(false);
+    }
+    await page.goto(base+'/check.html');
+  }
+  if(applications){
     // The old gallery has never loaded the new merge module. Its entry in
     // the cache must still make this dependency mandatory for the update.
     report.albumInterrupted={};
