@@ -726,6 +726,7 @@ try {
     pass(dependency+' 更新中斷時，離線舊版仍可讀工坊檔案');
   }
   if(quill)for(drop of ['os/stage/showcase.mjs','os/quill/reel-play.mjs','os/quill/reel-movie.mjs',
+    'os/quill/reel-compact.mjs','os/quill/reel-webm.mjs','os/quill/reel-verify.mjs',
     'os/quill/joint-model.mjs','os/quill/joint-views.mjs','os/quill/joint-player.mjs','os/quill/joint-desk.mjs']){
     const state=await update();
     assert.equal(state,'redundant','創作室缺少檔案檢查要保留上一版');

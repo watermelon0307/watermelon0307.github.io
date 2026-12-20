@@ -19,7 +19,8 @@ async function makeCard(f,title,caption){
 }
 const files=['os/Quill.html',...['app.mjs','views.mjs','document.mjs','session.mjs','strings.mjs','styles.css','tape.mjs','take-desk.mjs','take-player.mjs','take-source.mjs','take-mic.mjs',
   'joint-model.mjs','joint-views.mjs','joint-player.mjs','joint-desk.mjs',
-  'reel-desk.mjs','reel-views.mjs','reel-model.mjs','reel-media.mjs','reel-store.mjs','reel-play.mjs','reel-movie.mjs','reel-mix.mjs','reel-paint.mjs'].map(n=>'os/quill/'+n)];
+  'reel-desk.mjs','reel-views.mjs','reel-model.mjs','reel-media.mjs','reel-store.mjs','reel-play.mjs','reel-movie.mjs','reel-mix.mjs','reel-paint.mjs',
+  'reel-compact.mjs','reel-webm.mjs','reel-verify.mjs'].map(n=>'os/quill/'+n)];
 const shared=['os/stage/cues.mjs','os/stage/showcase.mjs','os/stage/cues.css','os/stage/ambience.mjs','os/stage/strings.mjs','os/stage/figures.mjs','os/stage/backdrop.mjs',
   'yw-stage.js','os/link-api.js','os/shared/live.mjs','os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/link-room.mjs'];
 async function visit(page){
@@ -91,6 +92,10 @@ export async function rollback(page,updated=false,again=false){
       await btn('tab').and(f.locator('[data-value=output]')).click();
       await btn('export').and(f.locator('[data-value=movie]')).click();
       await f.locator('.reel-result [download$=".mov"]').waitFor();
+      if(updated){
+        await btn('export').and(f.locator('[data-value=compact]')).click();
+        await f.locator('.reel-result [download$=".webm"]').waitFor();
+      }
       await btn('back').click();
       await btn('open').first().waitFor();
       await btn('back').click();
