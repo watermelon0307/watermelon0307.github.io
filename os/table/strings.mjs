@@ -1,5 +1,58 @@
 // Traditional Chinese is the canonical key. Translations are loaded with TABLE only.
 const rows=`
+戰役紀念圖|战役纪念图|冒険の記念マップ|모험 기념 지도|Campaign postcard
+圓形編號為隊員，菱形為人物，金點為調查點，星形為全團標記。|圆形编号为队员，菱形为人物，金点为调查点，星形为全团标记。|丸数字は仲間、ひし形は登場人物、金色の点は調査地点、星は共有マーカーです。|동그라미 숫자는 일행, 마름모는 등장인물, 금색 점은 조사 지점, 별은 공유 표시예요.|Numbers show party members, diamonds show people, gold dots show points of interest and a star marks the party pin.
+只存這張圖到一般相簿，不含姓名或發言。離團後仍會保留，啟用雲端相簿後可隨相簿備份。|只保存这张图到普通相册，不含姓名或发言。离团后仍会保留，启用云端相册后可随相册备份。|この画像だけを通常のアルバムに保存します。氏名や発言は含みません。退出後も残り、クラウドアルバムを有効にするとバックアップの対象になります。|이름과 대화를 제외한 이 그림만 일반 앨범에 저장해요. 모임을 떠나도 남고 클라우드 앨범을 켜면 백업할 수 있어요.|Only this picture goes to your regular album. It omits names and dialogue, stays after leaving the party and can be backed up if you enable cloud albums.
+確認存入相簿|确认存入相册|アルバムに保存|앨범에 저장 확인|Confirm and save to album
+已存入一般相簿。|已存入普通相册。|通常のアルバムに保存しました。|일반 앨범에 저장했어요.|Saved to your regular album.
+編輯地圖|编辑地图|マップを編集|지도 편집|Edit map
+請保留至少八格可通行的地形。|请保留至少八格可通行的地形。|通行可能なマスを8つ以上残してください。|이동 가능한 칸을 최소 8개 남겨 주세요.|Leave at least eight passable squares.
+請把人物和調查點移到能通行的格子。|请把人物和调查点移到能通行的格子。|登場人物と調査地点を通行可能なマスに移してください。|등장인물과 조사 지점을 이동 가능한 칸에 놓아 주세요.|Place people and investigation points on passable squares.
+兩名場景人物不能站在同一格。|两名场景人物不能站在同一格。|同じマスに登場人物を二人置くことはできません。|한 칸에 등장인물을 두 명 놓을 수 없어요.|Place each scene character on a separate square.
+不能在角色腳下畫石牆或水面。|不能在角色脚下画石墙或水面。|キャラクターの足元に石壁や水面は描けません。|캐릭터가 있는 칸에는 돌벽이나 물을 그릴 수 없어요.|Keep walls and water clear of party members.
+覆蓋迷霧|覆盖迷雾|霧で隠す|안개 씌우기|Add fog
+揭開迷霧|揭开迷雾|霧を晴らす|안개 걷기|Clear fog
+迷霧|迷雾|霧|안개|Fog
+未定位|未定位|位置指定なし|위치 미지정|Off map
+已探索|已探索|探索済み|탐색 완료|Explored
+切換格子大小|切换格子大小|マスの大きさを切替|칸 크기 전환|Toggle square size
+關閉會捨棄這份地圖草稿。|关闭会舍弃这份地图草稿。|閉じるとマップの下書きは破棄されます。|닫으면 지도 초안이 사라져요.|Closing discards this map draft.
+繼續編輯|继续编辑|編集を続ける|계속 편집|Keep editing
+這一幕的地圖已變動。請重新開啟編輯器查看新版本。|这一幕的地图已变动。请重新打开编辑器查看新版本。|このシーンのマップが変更されました。編集画面を開き直して最新版を確認してください。|이 장면의 지도가 바뀌었어요. 편집기를 다시 열어 최신 지도를 확인하세요.|The map for this scene changed. Reopen the editor for the latest version.
+戰役進度已更新。請先重新核對地圖和角色位置。|战役进度已更新。请先重新核对地图和角色位置。|進行状況が変わりました。マップと現在位置をもう一度確認してください。|진행 상황이 바뀌었어요. 지도와 캐릭터 위치를 다시 확인하세요.|The campaign changed. Check the map and positions again.
+重新核對|重新核对|再確認|다시 확인|Check again
+只有主持人能編輯。每次儲存一幕，斷線或切到背景會清除未送出的草稿。|只有主持人能编辑。每次保存一幕，断线或切到后台会清除未发送的草稿。|編集は進行役のみ。シーンごとに保存します。切断時やバックグラウンドへの移行時に未送信の下書きは消えます。|진행자만 한 번에 한 장면씩 편집할 수 있어요. 연결이 끊기거나 백그라운드로 전환하면 미전송 초안이 사라져요.|Only the host can edit. Save one scene at a time. Disconnecting or leaving the app clears unsent drafts.
+一般地圖|普通地图|通常マップ|일반 지도|Standard map
+覆蓋迷霧無法收回已公開的內容、發言或紀錄點。|覆盖迷雾无法收回已公开的内容、发言或记录点。|霧で隠しても、公開済みの内容や発言、記録は取り消せません。|안개를 씌워도 이미 공개한 내용이나 대화, 저장 기록은 회수되지 않아요.|Fog cannot retract shared details, messages or checkpoints.
+還原會移除此幕的地形與迷霧，所有場景人物和調查點都會公開。|还原会移除此幕的地形与迷雾，所有场景人物和调查点都会公开。|戻すと地形と霧を解除し、このシーンの登場人物と調査地点がすべて公開されます。|복원하면 이 장면의 지형과 안개가 사라지고 등장인물과 조사 지점이 모두 공개돼요.|Restoring removes terrain and fog. Everyone will see all people and investigation points in this scene.
+確認還原|确认还原|元に戻す|복원 확인|Confirm restore
+角色同格和上下左右會自動揭開，未定位的人物與調查點一律公開。|角色同格和上下左右会自动揭开，未定位的人物与调查点一律公开。|キャラクターの足元と上下左右は自動で見えます。位置未指定の人物や調査地点は常に公開されます。|캐릭터가 선 칸과 상하좌우 칸은 자동으로 공개돼요. 위치가 없는 인물과 조사 지점은 항상 보여요.|Each party member reveals their square and its four neighbors. People and points off the map are always visible.
+以目前隊伍試算。入場時依實際位置調整，遇到障礙會移到最近的空格。|以目前队伍试算。入场时依实际位置调整，遇到障碍会移到最近的空格。|現在の一行で試算しています。入場時は実際の位置に合わせ、障害物があれば一番近い空きマスに移動します。|현재 일행을 기준으로 한 예상도예요. 입장 시 실제 위치에 장애물이 있으면 가장 가까운 빈칸으로 옮겨져요.|This estimate uses the current party. On entry, anyone on an obstacle moves to the nearest free square.
+玩家視角預覽|玩家视角预览|プレイヤー視点で確認|플레이어 시점 미리보기|Preview as a player
+確認套用地圖|确认应用地图|このマップを適用|지도 적용 확인|Confirm and apply map
+選擇場景|选择场景|シーンを選択|장면 선택|Choose scene
+還原一般地圖|还原普通地图|通常マップに戻す|일반 지도 복원|Restore standard map
+復原|撤销|元に戻す|실행 취소|Undo
+重做|重做|やり直す|다시 실행|Redo
+預覽|预览|プレビュー|미리보기|Preview
+選好畫筆後點格子|选好画笔后点格子|ブラシを選んでマスをタップ|브러시 선택 후 칸을 누르세요|Choose a brush and tap a square
+取消定位|取消定位|位置を解除|위치 해제|Remove pin
+全部覆霧|全部覆雾|全体を隠す|모두 가리기|Fog all
+全部揭開|全部揭开|全体を表示|모두 공개|Reveal all
+斜紋表示玩家看不到的格子。請替隊伍留下可以前進的路。|斜纹表示玩家看不到的格子。请为队伍留出可以前进的路。|斜線のマスはプレイヤーには見えません。進める道を残してください。|빗금 친 칸은 플레이어에게 안 보여요. 일행이 지나갈 길을 남겨 두세요.|Hatched squares are hidden from players. Leave the party a way forward.
+平地|平地|平地|평지|Open land
+坡地|坡地|坂道|비탈|Slope
+水面|水面|水面|수면|Water
+橋面|桥面|橋|다리|Bridge
+石牆|石墙|石壁|돌벽|Stone wall
+每回合可移動一次，最多四點。坡地花兩點，平地與橋面各一點。只能調查同格或相鄰一格。|每回合可移动一次，最多四点。坡地花两点，平地与桥面各一点。只能调查同格或相邻一格。|1ターンに1回、4点まで移動できます。坂道は2点、平地と橋は1点。調査は足元と上下左右のみ。|턴마다 한 번, 4점까지 이동해요. 비탈은 2점, 평지와 다리는 1점이에요. 현재 칸과 상하좌우만 조사해요.|Move once per turn with up to four points. Slopes cost two, open land and bridges one. Investigate your square and its four neighbors.
+這格尚未探索。走到相鄰的格子可以揭開迷霧。|这格尚未探索。走到相邻的格子可以揭开迷雾。|未探索です。隣のマスに移動すると霧が晴れます。|아직 탐색하지 않은 칸이에요. 옆 칸으로 가면 안개가 걷혀요.|Unexplored. Move to a neighboring square to clear the fog.
+無法通行|无法通行|通行不可|이동 불가|Impassable
+移動消耗|移动消耗|移動コスト|이동 비용|Move cost
+請先靠近|请先靠近|もっと近くへ|더 가까이 가세요|Move closer
+目前看不到調查點。|目前看不到调查点。|見えている調査地点はありません。|보이는 조사 지점이 없어요.|No investigation points in sight.
+調整戰術地圖|调整战术地图|戦術マップを更新|전술 지도 변경|Updated tactical map
+戰術地形開發中|战术地形开发中|戦術地形は開発中|전술 지형 개발 중|Tactical terrain in development
 這次僅使用中繼，無法使用時不直連|这次仅使用中继，无法使用时不直连|今回は中継のみを使用し、利用不可でも直接接続しない|이번에는 중계만 사용하고 연결할 수 없어도 직접 연결하지 않기|Use relay only this time. Never fall back to direct.
 預設允許直連，對方可能得知你的網路位址。使用中繼時，服務商會看見你的網路位址。|默认允许直连，对方可能得知你的网络地址。使用中继时，服务商会看见你的网络地址。|標準では直接接続が許可され、相手にネットワークアドレスが伝わる場合があります。中継時には中継業者に伝わります。|기본 설정에서는 직접 연결을 허용해 상대에게 네트워크 주소가 보일 수 있습니다. 중계를 쓰면 중계 서비스에 주소가 보입니다.|Direct connections are allowed by default and may reveal your network address to peers. When using a relay, the provider sees your address.
 中繼目前無法使用，請稍後再試。|中继目前无法使用，请稍后再试。|中継を利用できません。しばらくしてからお試しください。|현재 중계를 사용할 수 없습니다. 잠시 후 다시 시도하세요.|Relay unavailable. Try again later.

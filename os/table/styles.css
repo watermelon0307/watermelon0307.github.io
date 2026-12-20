@@ -148,3 +148,39 @@
 #table .editorNav button:not(.primary) {background:transparent}
 #table input,#table select,#table textarea {scroll-margin:80px 0 40px}
 #tabs {padding-bottom:calc(17px + env(safe-area-inset-bottom,0px))}
+
+/* Atlas uses patterns and glyphs as well as contrast. Large cells stay
+   within their own scroller on a phone, including the host's private view. */
+#table .map-scroll {overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;border-radius:9px}
+#table.map-large .map-scroll .gridmap {min-width:568px}
+#table .atlas-key {display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;color:var(--muted);font-size:13px}
+#table .atlas-key span {display:inline-flex;align-items:center;gap:5px}
+#table .ground,#table .gridmap.frozen .cell {display:grid;place-items:center;aspect-ratio:1;border-radius:3px;line-height:1}
+#table .ground {width:22px}
+#table :is(.cell,.ground)[data-tile="p"] {background:#294e4d;color:#badfcb}
+#table :is(.cell,.ground)[data-tile="r"] {background:linear-gradient(32deg,#6c5040,#554538);color:#ffdbab}
+#table :is(.cell,.ground)[data-tile="b"] {background:repeating-linear-gradient(0deg,#6c5130 0 5px,#856942 5px 6px);color:#ffeabf}
+#table :is(.cell,.ground)[data-tile="x"] {background:repeating-linear-gradient(135deg,#465361 0 5px,#344250 5px 8px);color:#ebf3fb}
+#table :is(.cell,.ground)[data-tile="w"] {background:linear-gradient(#275671,#133954);color:#9fe3ff}
+#table :is(.cell,.ground)[data-tile="?"] {background:#11242f;color:#839ca7;border-color:transparent}
+#table .gridmap .cell[data-tile].reachable {border-color:#9dfce2;box-shadow:inset 0 0 0 1px #97f4d760}
+#table .gridmap .cell[data-tile].spot {color:var(--gold)}
+#table .gridmap .cell[data-tile].veiled {background-image:repeating-linear-gradient(45deg,#081520ce 0 4px,transparent 4px 8px)}
+#table .gridmap .cell:focus-visible {outline:3px solid var(--gold);outline-offset:-2px;z-index:1}
+#table button[data-act="mapScene"] {justify-content:space-between;text-align:start}
+#table button[data-act="mapScene"] small {flex-shrink:0;max-width:44%}
+#table .gridmap .cell {scroll-margin-block:84px 48px}
+@media(max-width:379px) {
+  #table:not(.map-large) .map-scroll .gridmap {gap:1px;padding:2px}
+  #table .gridmap .cell {min-height:0;font-size:12px}
+}
+
+#table .postcard {width:100%;aspect-ratio:5/4;border-radius:10px;display:block}
+/* Native iOS selects can impose the longest character name as a hard
+   minimum. Keep the system picker and draw its indicator in the control. */
+#table select[name="brush"] {
+  -webkit-appearance:none;appearance:none;overflow:hidden;text-overflow:ellipsis;
+  min-inline-size:0;max-inline-size:100%;padding-inline-end:36px;
+  background:linear-gradient(45deg,transparent 48%,var(--mint) 51%) right 18px center/7px 7px no-repeat,
+    linear-gradient(135deg,var(--mint) 48%,transparent 51%) right 11px center/7px 7px no-repeat,var(--field)
+}

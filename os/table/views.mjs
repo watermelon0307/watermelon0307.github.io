@@ -1,4 +1,5 @@
 import {h,t,label,select,area,input,btn,submit,tool,icon,title,attr,attrs,sign,phase,rules,current,canMove,time} from './ui.mjs';
+import {cellOf,site,near,terrain,symbols,weight,actorAt,routes,legend,frozen,point as coord} from './atlas.mjs';
 const ready=g=>g.phase==='lobby'||g.phase==='paused';
 const active=g=>g.phase==='active';
 const finished=g=>g.phase==='finished';
@@ -159,24 +160,30 @@ export function turnControls(g) {
 }
 function map(g,mode) {
   const c=current(g);
-  const marker=g.board.marker;
+  const marker=g.board.marker,atlas=g.board.atlas,paths=routes(g,c);
   const can=canMove(g);
   const flag=mode==='marker'&&g.host&&active(g);
-  const spots=g.scene.spots.filter(p=>p.at).map(p=>({...p,x:Math.min(11,Math.floor(p.at[0]*12/1000)),y:Math.min(7,Math.floor(p.at[1]*8/600))}));
+  const spots=g.scene.spots.filter(p=>p.at&&!p.used);
   const cells=Array.from({length:96},(_,i)=>{
     const x=i%12,y=Math.floor(i/12),at=point(x,y);
     const pawn=g.cards.find(p=>p.x===x&&p.y===y);
     const marked=marker?.x===x&&marker?.y===y;
-    const objects=spots.filter(p=>p.x===x&&p.y===y&&!p.used);
-    const reachable=can&&!pawn&&Math.abs(c.x-x)+Math.abs(c.y-y)<=4;
-    const name=[at,pawn?.name,...objects.map(o=>o.label),marked&&t('標記')].filter(Boolean).join(' · ');
-    return h`<button type="button" data-act="cell" data-id="${i}" class="cell ${marked?'marked':''} ${reachable&&!flag?'reachable':''} ${objects.length?'spot':''}" aria-label="${name}" title="${name}">
-      ${pawn?h`<span class="token ${pawn.seat===g.turn?'current':''}" data-n="${pawn.seat}">${pawn.seat}</span>`:objects.length?h`<b>${objects[0].i+1}</b>`:marked?'✧':''}
+    const objects=spots.filter(p=>site(p)===i),tile=atlas?.tiles[i],person=actorAt(g,i);
+    const reachable=can&&!pawn&&(atlas?paths.has(i):Math.abs(c.x-x)+Math.abs(c.y-y)<=4);
+    const name=[at,tile&&terrain(tile),pawn?.name,person?.name,...objects.map(o=>o.label),marked&&t('標記'),
+      reachable&&t('移動'),paths.get(i)?.cost].filter(Boolean).join(' · ');
+    return h`<button type="button" data-act="cell" data-id="${i}" data-tile="${tile}" tabindex="${i===(c?cellOf(c):0)?0:-1}" class="cell ${marked?'marked':''} ${reachable&&!flag?'reachable':''} ${objects.length?'spot':''}" aria-label="${name}" title="${name}">
+      ${pawn?h`<span class="token ${pawn.seat===g.turn?'current':''}" data-n="${pawn.seat}">${pawn.seat}</span>`:objects.length?h`<b>${objects[0].i+1}</b>`:marked?'✧':person?'◆':tile&&tile!=='p'?symbols[tile]:''}
     </button>`;
   });
   return h`<section class="panel map">
     <div class="line"><h2>${t('戰術地圖')}</h2>${g.host&&active(g)&&btn('mark',flag?t('取消標記模式'):t('放置標記'),flag?'primary':'quiet')}</div>
-    <div class="gridmap">${cells}</div>
+    <div class="map-scroll"><div class="gridmap">${cells}</div></div>
+    ${atlas&&h`${legend()}
+      <div class="line"><small>${t('已探索')} ${96-atlas.tiles.split('?').length+1} / 96</small>
+        ${btn('zoomGrid',t('切換格子大小'),'quiet')}</div>
+      ${hint(t('每回合可移動一次，最多四點。坡地花兩點，平地與橋面各一點。只能調查同格或相鄰一格。'))}
+      ${atlas.actors.map(a=>h`<small>◆ ${g.scene.npcs[a.i]?.name} · ${coord(a.cell)}</small>`)}`}
     <div class="row legends">${g.cards.map(p=>h`<span><span class="token" data-n="${p.seat}">${p.seat}</span> ${p.name} · ${point(p.x,p.y)}</span>`)}</div>
     ${hint(flag?t('選一格放下全團可見的標記。'):can?t('選取亮格移動。金色數字代表調查點，圓形數字代表角色。'):t('點選格子查看位置和調查點。'))}
     ${marker&&h`<small>${t('標記')} · ${point(marker.x,marker.y)}</small>`}
@@ -185,13 +192,21 @@ function map(g,mode) {
 export function cellInfo(g,i,mode) {
   const x=i%12,y=Math.floor(i/12),c=current(g);
   const actor=g.cards.find(p=>p.x===x&&p.y===y);
-  const spots=g.scene.spots.filter(p=>p.at&&Math.min(11,Math.floor(p.at[0]*12/1000))===x&&Math.min(7,Math.floor(p.at[1]*8/600))===y);
-  const move=!actor&&canMove(g)&&Math.abs(c.x-x)+Math.abs(c.y-y)<=4;
-  return h`${actor&&character(actor,g)}${spots.map(p=>h`<p>${p.label} ${p.used?t('已調查'):''}</p>`)}
+  const atlas=g.board.atlas,tile=atlas?.tiles[i],person=actorAt(g,i);
+  const spots=g.scene.spots.filter(p=>site(p)===i);
+  const route=routes(g,c).get(i);
+  const move=!actor&&canMove(g)&&(atlas?!!route:Math.abs(c.x-x)+Math.abs(c.y-y)<=4);
+  if(tile==='?')return hint(t('這格尚未探索。走到相鄰的格子可以揭開迷霧。'));
+  return h`${atlas&&h`<div class="row"><b>${terrain(tile)}</b>
+      ${!Number.isFinite(weight(tile))&&badge(t('無法通行'))}
+      ${move&&badge(t('移動消耗')+' · '+route.cost+' / 4')}</div>
+      ${move&&h`<p>${[coord(cellOf(c)),...route.path.map(coord)].join(' → ')}</p>`}
+      ${person&&h`<p>◆ ${person.name} · ${person.role}</p>`}`}
+    ${actor&&character(actor,g)}${spots.map(p=>h`<p>${p.label} ${p.used?t('已調查'):''}</p>`)}
     ${mode==='marker'&&g.host&&active(g)?btn('marker',t('放置標記'),'primary',i):
       h`${move&&btn('move',t('移動到此格'),'primary',i)}
-        ${!actor&&!move&&!spots.length&&hint(t('這裡沒有角色或調查點。'))}
-        ${c?.mine&&active(g)&&spots.filter(p=>!p.used).map(p=>btn('spot',t('調查')+' · '+p.label,'',p.i))}`}`;
+        ${!actor&&!person&&!move&&!spots.length&&!atlas&&hint(t('這裡沒有角色或調查點。'))}
+        ${c?.mine&&active(g)&&spots.filter(p=>!p.used&&near(g,p,c)).map(p=>btn('spot',t('調查')+' · '+p.label,'',p.i))}`}`;
 }
 export const cellName=i=>point(i%12,Math.floor(i/12));
 
@@ -209,9 +224,9 @@ function spots(g) {
   return h`<section class="panel">
     <h2>${t('調查點')}</h2>
     ${g.scene.spots.length?g.scene.spots.map(p=>h`<div class="line">
-      <span>${p.i+1} · ${p.label}</span>
-      ${p.used?badge(t('已調查')):play?btn('spot',p.attr?attr(p.attr)+' · '+t('調查'):t('調查'),'soft',p.i):badge(attr(p.attr)||t('未調查'))}
-    </div>`):hint(t('這一幕沒有調查點。'))}
+      <span>${p.i+1} · ${p.label}${g.board.atlas&&p.at?' · '+coord(site(p)):''}</span>
+      ${p.used?badge(t('已調查')):play&&!near(g,p,current(g))?badge(t('請先靠近')):play?btn('spot',p.attr?attr(p.attr)+' · '+t('調查'):t('調查'),'soft',p.i):badge(attr(p.attr)||t('未調查'))}
+    </div>`):hint(g.board.atlas?t('目前看不到調查點。'):t('這一幕沒有調查點。'))}
     ${play&&hint(t('調查會結束你的回合。需要檢定時會自動擲骰。'))}
   </section>`;
 }
@@ -286,7 +301,7 @@ export function eventText(op) {
     consent:t('變更模型授權'),card:t('加入角色卡'),drop:t('收回角色卡'),start:t('開始戰役'),pause:t('休團'),resume:t('繼續戰役'),
     checkpoint:t('紀錄點'),say:t('場外聊天'),narrate:t('旁白'),npc:t('人物發言'),dice:t('自由擲骰'),travel:t('轉場'),finale:t('結局'),
     finish:t('結團'),reveal:t('公開線索'),marker:t('標記'),pin:t('移動圖釘'),link:t('關聯線索'),move:t('移動'),act:t('描述行動'),
-    spot:t('調查'),check:t('檢定'),rest:t('休息'),pass:t('交棒')})[op]||op;
+    chart:t('調整戰術地圖'),spot:t('調查'),check:t('檢定'),rest:t('休息'),pass:t('交棒')})[op]||op;
 }
 const band=k=>({full:t('成功'),cost:t('有代價'),miss:t('未通過')})[k];
 export function outcome(roll) {
@@ -322,10 +337,11 @@ export function journal(s,count) {
 }
 export function snapshot(s) {
   const g=s.data;
-  return h`<small>${time(s.at)} · #${s.rev}</small>${stage(g)}
+  return h`<small>${time(s.at)} · #${s.rev}</small>${stage(g)}${frozen(g)}
     ${g.cards.map(c=>h`<h3>${c.seat} · ${c.name} · ${point(c.x,c.y)}</h3>${meters(c)}`)}
     ${g.clues.map(c=>h`<h3>${c.name}</h3><p>${c.text}</p>`)}
-    <div class="row">${btn('archive',t('收藏到虛擬檔案'),'primary')}${btn('exportSave',t('匯出公開快照'))}</div>`;
+    <div class="row">${btn('archive',t('收藏到虛擬檔案'),'primary')}${btn('exportSave',t('匯出公開快照'))}
+      ${g.board?.atlas&&btn('postcard',t('戰役紀念圖'),'soft')}</div>`;
 }
 export function director(g) {
   if (!g.host) return '';
@@ -335,6 +351,7 @@ export function director(g) {
       ${active(g)&&btn('pause',t('休團'),'soft')}
       ${g.scene&&!finished(g)&&btn('checkpoint',t('新增紀錄點'))}
       ${btn('secrets',t('查看主持資料'))}
+      ${!finished(g)&&(g.atlasVersion===1?btn('atlas',t('編輯地圖'),'soft'):badge(t('戰術地形開發中')))}
     </div>
     ${active(g)&&h`<h3>${t('演出')}</h3>
       <div class="row">${btn('narrate',t('寫旁白'),'soft')}
