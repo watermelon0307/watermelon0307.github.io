@@ -859,8 +859,7 @@ try {
     await page.goto(base+'/check.html');
     pass('模組書庫更新中斷時保留上一版，離線重開仍可讀取舊稿');
   }
-  if(agent){
-    drop='os/flow/tasks.mjs';
+  if(agent)for(drop of ['os/flow/tasks.mjs','os/flow/cloud-metrics.mjs']){
     const state=await update();
     report.agentInterrupted={state,previous:await shell(old)};
     assert.equal(state,'redundant','必須保留有完整執行器與編輯器的上一版');
@@ -877,7 +876,7 @@ try {
       await context.setOffline(false);
     }
     await page.goto(base+'/check.html');
-    pass('任務列表更新中斷時，離線重開舊版仍保留草稿與待核准狀態');
+    pass(drop+' 更新中斷時，離線重開舊版仍保留草稿與待核准狀態');
   }
   if(workspace){
     drop='os/workspace.js';
