@@ -979,28 +979,153 @@
   /** 「我不在時也能聊」的說明：開著、關著各一段（mine＝角色已經在聊天室裡） */
   function awayFine(on, mine) {
     return on
-      ? '「我不在時也能聊」開著：TA 的角色卡（人設）會上傳。儲存的角色卡只有伺服器讀得到，代答時會送給官方模型處理，群友無法直接讀取。你沒開 WARMTH（關掉、放到背景）或這台還沒設定 AI 時，別人叫到 TA，由餘溫官方模型照角色卡代 TA 說話，費用算叫 TA 的那個人的（扣對方的對話額度）。關掉並連線清除成功後，伺服器才會移除角色卡。'
+      ? '「我不在時也能聊」開著：只在你核對後上傳這次的人設。修改本機人設不會自動替換。儲存的角色卡只有伺服器讀得到，代答時會送給官方模型處理，群友無法直接讀取。你沒開 WARMTH（關掉、放到背景）或這台還沒設定 AI 時，別人叫到 TA，由餘溫官方模型照角色卡代 TA 說話，費用算叫 TA 的那個人的（扣對方的對話額度）。關掉並連線清除成功後，伺服器才會移除角色卡。'
       : '「我不在時也能聊」關著：' + (mine ? '如果剛關閉，請等伺服器確認清除。離線時仍可能代答。' : '') + '群友能看到的只有 TA 的名字、頭像和說出來的話。你沒開 WARMTH 時 TA 就安靜。打開的話，角色卡（人設）會存到伺服器（只有伺服器讀得到），你不在時由餘溫官方模型代 TA 說話，費用算叫 TA 的那個人的。';
+  }
+  // Keep private character text only in the current sheet. Validation and
+  // sending use the same account, invitation and version. An old shell
+  // cannot use a saved preference as permission to republish a new persona.
+  function cardAccess(C,key) {
+    const owner=uid(), login=L.session()?.id;
+    return {owner,valid:()=>W?.isCurrentProfile?.()!==false&&
+      !!login&&owner!=='x'&&owner===uid()&&login===L.session()?.id&&
+      C===S.chat&&(!key||(C.guestMine?.key===key&&C.guestMine.owner===owner))};
+  }
+  async function reviewRpc(C,owner,key,op,params={}) {
+    let data;
+    try{
+      data=await L.rpc('guest_review',{p_room:C.id,p_owner:owner,p_key:key,p_op:op,...params});
+    }catch(e){
+      if(e?.code==='MISSING'){
+        if(op==='stop')return L.rpc('guest_card',{p_room:C.id,p_key:key,p_persona:null,p_every:false});
+        throw new Error('代答卡核對功能等待伺服器更新，請暫時只用本機回覆。');
+      }
+      throw e;
+    }
+    if(!data?.version||data.owner!==owner||data.key!==key||data.room!==C.id||
+        typeof data.away!=='boolean'||typeof data.every!=='boolean')throw new Error('未收到代答設定，請重新核對。');
+    return data;
+  }
+  const cardFlag=room=>(ls('warmth.link.card.'+uid())||{})[room]==='?';
+  function clearingCard(room,on){
+    const k='warmth.link.card.'+uid(),cs=ls(k)||{};
+    if(on)cs[room]='?';else delete cs[room];
+    ls(k,cs);
+  }
+  function cardPreference(C,key,values){
+    const st=guestStore(),old=st[C.id];
+    if(old?.key!==key)return false;
+    const next={...old,...values};
+    st[C.id]=next;guestStore(st);
+    if(C.guestCfg?.key===key)Object.assign(C.guestCfg,values);
+    const check=guestStore()[C.id];
+    return check?.key===key&&Object.entries(values).every(([k,v])=>check[k]===v);
+  }
+  async function localAwayText(charId){
+    const card=await api('/api/link/card',{body:{characterId:charId}});
+    const persona=String(card?.persona||'').trim().slice(0,1200).replace(/[\ud800-\udbff]$/,'');
+    if(/[\u0000\ud800-\udfff]/u.test(persona))throw new Error('角色設定含有無法儲存的字元，請先修正。');
+    if(!persona)throw new Error('沒有可分享的人設。請先確認角色設定及群聊權限。');
+    return persona;
+  }
+  async function previewAway(button,C,g,cfg,submit) {
+    const access=cardAccess(C,g?.key), {owner}=access, original=shTok;
+    const current=()=>access.valid()&&(!g||(C.guestCfg?.charId===cfg.charId&&
+      guestStore()[C.id]?.key===g.key&&!cardFlag(C.id)));
+    if(!current())return toast('請重新核對邀請身分和代答狀態');
+    let persona='',prior;
+    try {
+      [persona,prior]=await run(button,Promise.all([localAwayText(cfg.charId),
+        g?reviewRpc(C,owner,g.key,'read'):null]));
+    }catch(e){if(current()&&original===shTok&&!e?.quiet)fail(e);return;}
+    if(!current()||original!==shTok)return;
+    let token,sending=false;
+    const valid=()=>current()&&shOpen?.tok===token;
+    const note=el('p.lk-fine',{role:'status','aria-live':'polite'});
+    const approve=el('button.wk-btn',{'data-a':'sheet-fn','data-f':'cardAccept',
+      text:g?(prior.away?'確認替換代答卡':'確認啟用代答'):'確認帶入並啟用代答'});
+    const accept=async b=>{
+      if(sending||!valid())return;
+      sending=true;note.textContent='正在重新核對人設…';
+      try {
+        await run(b,(async()=>{
+          const checked=await localAwayText(cfg.charId);
+          if(!valid())return;
+          if(checked!==persona||g&&!!guestStore()[C.id]?.every!==cfg.every){
+            note.textContent='人設或接話方式剛剛變更。請關閉後重新核對。';
+            approve.disabled=true;
+            return;
+          }
+          note.textContent='正在送出已核對的代答卡…';
+          await submit(b,owner,persona,prior,valid);
+        })());
+      }catch(e){
+        if(valid()&&!e?.quiet){
+          note.textContent=(e.message||'連線中斷')+'。請關閉後重新確認代答狀態。';
+          approve.disabled=true;
+        }
+      }finally{sending=false;}
+    };
+    sheetFns.cardAccept=accept;
+    openSheet('核對代答卡',[
+      el('p.lk-p',{text:cfg.name+' · '+(C.info?.name||C.info?.peer?.name||'目前的聊天室')}),
+      el('p.lk-p',{text:'以下是這次分享的人設，最多 1200 字。確認後會存到餘溫伺服器，供官方模型在你不在時以角色身分回覆。'}),
+      el('p.lk-p.pre',{'data-card-preview':'',dir:'auto',text:persona}),
+      el('p.lk-p',{text:'接話方式 · '+(cfg.every?'每句都回':'點名或引用才回')}),
+      el('p.lk-fine',{text:'群友可以看到回覆，不能直接讀取人設。費用算叫 TA 的那個人的對話額度。請移除私人資訊。你修改本機人設後，需要重新核對才會替換。'}),
+      el('p.lk-fine',{text:'這次不附上私聊、記憶或群內補充。換人設會清除雲端原有的群內補充，本機仍保留。關閉代答要等伺服器確認才生效。'}),
+      note,el('div.lk-acts.one',null,approve)
+    ],{cls:'tall',onClose:()=>{persona='';if(sheetFns.cardAccept===accept)delete sheetFns.cardAccept;}});
+    token=shTok;
   }
   function guestNew() {
     var C = S.chat; if (!C || !C.info) return;
-    var box = el('div.lk-list.pick', { role: 'radiogroup', 'aria-label': '選一個角色' }, el('p.lk-loading', { role: 'status', text: '讀取角色…' })), pick = null, every = C.info.kind === 'direct', awayOn = true;
+    var box = el('div.lk-list.pick', { role: 'radiogroup', 'aria-label': '選一個角色' }, el('p.lk-loading', { role: 'status', text: '讀取角色…' })), pick = null, every = C.info.kind === 'direct', awayOn = false;
     var swb = el('button.wk-switch', { 'data-a': 'sheet-fn', 'data-f': 'every', role: 'switch', 'aria-checked': every ? 'true' : 'false', 'aria-label': '每句都回' });
-    var swa = el('button.wk-switch', { 'data-a': 'sheet-fn', 'data-f': 'away', role: 'switch', 'aria-checked': 'true', 'aria-label': '我不在時也能聊' });
-    var okb = el('button.wk-btn', { 'data-a': 'sheet-fn', 'data-f': 'ok', 'aria-disabled': 'true', text: '帶 TA 進來並啟用代答' });
-    var fineA = el('p.lk-fine', { text: awayFine(true) });
+    var swa = el('button.wk-switch', { 'data-a': 'sheet-fn', 'data-f': 'away', role: 'switch', 'aria-checked': 'false', 'aria-label': '我不在時也能聊' });
+    var okb = el('button.wk-btn', { 'data-a': 'sheet-fn', 'data-f': 'ok', 'aria-disabled': 'true', text: '帶 TA 進來' });
+    var fineA = el('p.lk-fine', { text: awayFine(false) });
     sheetFns.every = function () { every = !every; swb.setAttribute('aria-checked', every ? 'true' : 'false'); };
-    sheetFns.away = function () { awayOn = !awayOn; swa.setAttribute('aria-checked', awayOn ? 'true' : 'false'); fineA.textContent = awayFine(awayOn); okb.textContent = awayOn ? '帶 TA 進來並啟用代答' : '帶 TA 進來'; };
+    sheetFns.away = function () { awayOn = !awayOn; swa.setAttribute('aria-checked', awayOn ? 'true' : 'false'); fineA.textContent = awayFine(awayOn); okb.textContent = awayOn ? '核對代答卡' : '帶 TA 進來'; };
     sheetFns.tog = function (b) { pick = b.getAttribute('data-id'); Array.prototype.forEach.call(box.querySelectorAll('[aria-checked]'), function (x) { x.setAttribute('aria-checked', x === b ? 'true' : 'false'); }); okb.removeAttribute('aria-disabled'); };
     var list = [];
+    const access=cardAccess(C);
     sheetFns.ok = function (b) {
-      var c = list.filter(function (x) { return String(x.id) === pick; })[0]; if (!c) return;
-      var key = 'g' + Math.random().toString(36).slice(2, 12);
-      run(b, L.avatarFrom(c.avatar, 90 * 1024).catch(function () { return ''; }).then(function (a) { return L.guestSet(C.id, String(c.name).slice(0, 24), a || null, key); })).then(function () {
-        var st = guestStore(); st[C.id] = { key: key, charId: c.id, name: c.name, every: every, away: awayOn }; guestStore(st);
-        closeSheet(); setPanel(''); toast(c.name + ' 進來了'); guestSync();
-        return refreshInfo();
-      }, function (e) { if (!e || !e.quiet) fail(e); });
+      var c = list.filter(function (x) { return String(x.id) === pick; })[0];
+      if(!c||!access.valid()||b.getAttribute('aria-disabled')==='true')return;
+      const key='g'+crypto.randomUUID().replaceAll('-',''),token=shTok;
+      const cfg={key,charId:c.id,name:c.name,every,away:false,reviewed:true};
+      const bring=async (_b,owner,persona,_prior,valid)=>{
+        const avatar=await L.avatarFrom(c.avatar,90*1024).catch(()=>'');
+        if(!access.valid()||!valid())return;
+        await L.guestSet(C.id,String(c.name).slice(0,24),avatar||null,key);
+        if(!access.valid())return;
+        var st=guestStore();
+        st[C.id]=cfg;guestStore(st);clearingCard(C.id,false);
+        let outcome=c.name+' 進來了';
+        if(guestStore()[C.id]?.key!==key){
+          outcome='角色已加入，本機設定儲存失敗。請檢查儲存空間，代答尚未啟用。';
+        }else if(persona&&valid()){
+          try{
+            const state=await reviewRpc(C,owner,key,'read');
+            if(!valid()||guestStore()[C.id]?.key!==key||state.away)throw new Error('邀請已變更');
+            const sent=await reviewRpc(C,owner,key,'share',{p_expected:state.version,p_persona:persona,p_every:cfg.every});
+            if(!access.valid())return;
+            if(!sent.away||!cardPreference(C,key,{away:true}))throw new Error('請重新檢查代答');
+            outcome+='，代答已啟用';
+          }catch(e){
+            outcome='角色已加入，請打開角色卡核對代答。'+(e.message||'沒有收到回覆');
+          }
+        }
+        if(!access.valid())return;
+        if(valid()){closeSheet();setPanel('');}
+        toast(outcome);guestSync();
+        await refreshInfo();
+      };
+      if(awayOn)return previewAway(b,C,null,cfg,bring);
+      run(b,bring(b,access.owner,null,null,()=>shOpen?.tok===token)).catch(e=>{
+        if(access.valid()&&!e?.quiet)fail(e);
+      });
     };
     openSheet('帶角色進來', [
       el('p.lk-p', { text: '邀請 AI 角色。全員同意後，模型才會讀取最近 20 則新文字、聯機暱稱和群世界書。' }), box,
@@ -1126,33 +1251,140 @@
     ],{cls:'tall'});
     const token=shTok;
   }
+  function manageAway(C,g,cfg,kids){
+    const {valid,owner}=cardAccess(C,g.key);
+    const here=()=>valid()&&status.isConnected;
+    let on=cfg?.away===true,known=null,busy=false,seq=0;
+    const status=el('p.lk-fine',{'data-card-state':'',role:'status','aria-live':'polite',text:'正在核對伺服器的代答狀態…'});
+    const toggle=el('button.wk-switch',{'data-a':'sheet-fn','data-f':'away',role:'switch','aria-checked':String(on),'aria-label':'我不在時也能聊'});
+    const fine=el('p.lk-fine',{text:awayFine(on,true)});
+    const update=el('button.wk-btn-ghost',{'data-a':'sheet-fn','data-f':'cardUpdate',text:'核對並更新代答卡'});
+    const retry=el('button.lk-link',{'data-a':'sheet-fn','data-f':'cardStop',text:'再次確認關閉代答'});
+    const refetch=el('button.lk-link',{'data-a':'sheet-fn','data-f':'cardRead',text:'重新核對代答狀態'});
+    const every=el('button.wk-switch',{'data-a':'sheet-fn','data-f':'every',role:'switch','aria-checked':String(!!cfg?.every),'aria-label':'每句都回'});
+    const current=()=>{
+      const saved=guestStore()[C.id];
+      return cfg&&saved?.key===g.key&&saved.charId===cfg.charId?saved:null;
+    };
+    function draw(message){
+      const pending=cardFlag(C.id);
+      toggle.setAttribute('aria-checked',String(on&&!pending));
+      toggle.disabled=busy||(!cfg&&!on);
+      every.disabled=busy;
+      every.setAttribute('aria-checked',String(!!current()?.every));
+      fine.textContent=awayFine(on&&!pending,true);
+      update.hidden=!cfg||!on||pending;
+      update.disabled=busy;
+      retry.hidden=!pending;retry.disabled=busy;
+      refetch.disabled=busy;
+      if(message)status.textContent=message;
+    }
+    function reflect(data){
+      known=data;on=data.away;
+      const pending=cardFlag(C.id);
+      if(!on&&pending)clearingCard(C.id,false);
+      if(current()&&!cardFlag(C.id))cardPreference(C,g.key,{away:on,reviewed:true});
+      draw(!on?'伺服器已確認關閉代答。':pending?'代答尚未關閉，請重新確認。':
+        '伺服器已啟用代答 · '+(data.every?'每句都回':'點名或引用才回')+'。'+
+        (!data.managed?'這張卡由舊版分享。請重新核對，避免舊分頁同步本機人設。':''));
+    }
+    const read=async()=>{
+      if(busy||!here())return;
+      const n=++seq;
+      draw('正在核對伺服器的代答狀態…');
+      try{
+        const data=await reviewRpc(C,owner,g.key,'read');
+        if(here()&&seq===n)reflect(data);
+      }catch(e){
+        if(here()&&seq===n)draw((e.message||'讀取失敗')+' 目前無法確認伺服器狀態。');
+      }
+    };
+    const stop=async()=>{
+      if(!here()||busy)return;
+      ++seq;busy=true;
+      if(current())cardPreference(C,g.key,{away:false,reviewed:true});
+      clearingCard(C.id,true);
+      draw('正在關閉。確認前仍可能代答。');
+      try{
+        const data=await reviewRpc(C,owner,g.key,'stop');
+        if(!valid())return;
+        if(data?.away!==false)throw new Error('沒有收到關閉確認');
+        clearingCard(C.id,false);
+        if(C.scope)C.scope.shared=false;
+        if(here())reflect(data);
+        toast('關掉了：伺服器上 '+g.name+' 的角色卡已經清除');
+      }catch(e){
+        if(here())draw((e.message||'未收到確認')+'。代答仍可能開著。'+
+          (current()?'本機會在連線時重試。':'請連網後按「再次確認關閉代答」。'));
+      }finally{
+        busy=false;
+        if(here())draw();
+        if(valid())guestSync();
+      }
+    };
+    const review=b=>{
+      const local=current();
+      if(!local||busy||!here()||cardFlag(C.id))return;
+      ++seq;
+      return previewAway(b,C,g,{...local,name:g.name,every:!!local.every},async(_b,who,persona,prior,active)=>{
+        const sent=await reviewRpc(C,who,g.key,'share',{p_expected:prior.version,p_persona:persona,p_every:!!local.every});
+        if(!valid()||!sent.away)return;
+        const saved=cardPreference(C,g.key,{away:true,reviewed:true});
+        if(active())closeSheet();
+        toast(saved?'已啟用核對過的代答卡':'已啟用代答，本機儲存失敗。請重新檢查設定。');
+        guestSync();
+        await refreshInfo();
+      });
+    };
+    sheetFns.cardUpdate=review;sheetFns.cardStop=stop;sheetFns.cardRead=read;
+    sheetFns.away=b=>on||cardFlag(C.id)?stop():review(b);
+    sheetFns.every=async()=>{
+      const old=current();
+      if(!old||!here()||busy)return;
+      ++seq;busy=true;draw('正在儲存接話方式…');
+      const choice=!old.every;
+      try{
+        let result=null;
+        if(on&&!cardFlag(C.id)){
+          const base=known||await reviewRpc(C,owner,g.key,'read');
+          if(!here()||!current())return;
+          if(!base.away)return reflect(base);
+          result=await reviewRpc(C,owner,g.key,'mode',{p_expected:base.version,p_every:choice});
+        }
+        if(!valid())return;
+        if(!cardPreference(C,g.key,{every:choice}))throw new Error('本機儲存失敗，請重新核對');
+        if(here()){
+          if(result)reflect(result);
+          else draw('已儲存本機接話方式。');
+        }
+        paintHead();guestSync();
+      }catch(e){if(here())draw((e.message||'儲存失敗')+'。請重新核對代答狀態。');}
+      finally{busy=false;if(here())draw();}
+    };
+    if(cfg){
+      sheetFns.profile=()=>guestProfile(C,g,current()||cfg);
+      kids.push(el('div.lk-list',null,[
+        el('div.lk-row.kv',null,[el('span.lk-tx',null,[el('b',{text:'每句都回'}),el('small',{text:'會同時調整本機和已啟用的代答，不重傳人設。群內代答仍需點名或引用。'})]),every]),
+        el('div.lk-row.kv',null,[el('span.lk-tx',null,[el('b',{text:'我不在時也能聊'}),el('small',{text:'核對後由餘溫官方模型以 '+g.name+' 的身分代答。'})]),toggle])
+      ]));
+      kids.push(el('p.lk-fine',{text:'本機開著 WARMTH 時，離開聊天室也會接話。角色連續聊幾句後會停下來等真人發言。'}));
+      kids.push(el('div.lk-acts.one',null,el('button.wk-btn-ghost',{'data-a':'sheet-fn','data-f':'profile',text:'群內人設與關係'})));
+    }else{
+      kids.push(el('p.lk-fine',{text:'這台裝置沒有原始角色。你可以核對或關閉代答。更新人設請使用帶入角色的裝置。'}));
+      kids.push(el('div.lk-row.kv',null,[el('b',{text:'我不在時也能聊'}),toggle]));
+    }
+    kids.push(status,fine);
+    if(cfg)kids.push(update);
+    kids.push(retry,refetch);
+    draw();
+    queueMicrotask(read);
+  }
   function guestSheet(key) {
     var C = S.chat; if (!C || !C.info) return; var g = C.guests[key]; if (!g) return;
     var isOwner = C.info.me && C.info.me.owner, kids = [el('div.lk-who-card', null, [av(g.name, g.avatar, 56), el('span.lk-tx', null, [el('b', { text: g.name }), el('small', { text: g.mine ? '你帶來的角色' : '由 ' + memName(g.owner) + ' 帶來的角色' })])])];
     if (g.mine) {
-      var cfg = C.guestCfg;
-      if (cfg) {
-        var swb = el('button.wk-switch', { 'data-a': 'sheet-fn', 'data-f': 'every', role: 'switch', 'aria-checked': cfg.every ? 'true' : 'false', 'aria-label': '每句都回' });
-        var swa = el('button.wk-switch', { 'data-a': 'sheet-fn', 'data-f': 'away', role: 'switch', 'aria-checked': cfg.away === true ? 'true' : 'false', 'aria-label': '我不在時也能聊' });
-        var fineA = el('p.lk-fine', { text: awayFine(cfg.away === true, true) });
-        sheetFns.every = function () { cfg.every = !cfg.every; swb.setAttribute('aria-checked', cfg.every ? 'true' : 'false'); var st = guestStore(); st[C.id] = cfg; guestStore(st); paintHead(); guestSync(); };
-        sheetFns.away = function () {
-          cfg.away = cfg.away !== true; swa.setAttribute('aria-checked', cfg.away ? 'true' : 'false'); fineA.textContent = awayFine(cfg.away, true);
-          var st = guestStore(); st[C.id] = cfg; guestStore(st);
-          if (cfg.away) { guestSync(); toast('打開了：你不在時，別人叫「' + g.name + '」由官方模型代 TA 說話'); return; }
-          // 關掉：這一頁直接清掉伺服器上的角色卡（外殼不在也一樣），再叫外殼對齊
-          var cs = ls('warmth.link.card.' + uid()) || {}; cs[C.id] = '?'; ls('warmth.link.card.' + uid(), cs);   // 「待清除」：這裡沒清成（例如離線），外殼會再清
-          L.rpc('guest_card', { p_room: C.id, p_key: g.key, p_persona: null, p_every: !!cfg.every }).then(function () { if(C.scope)C.scope.shared=false; toast('關掉了：伺服器上 ' + g.name + ' 的角色卡已經清除'); }, function (e) { if (e && e.code !== 'MISSING' && e.code !== 'LINK_GONE') fail(e); }).then(guestSync);
-        };
-        kids.push(el('div.lk-list', null, [
-          el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: '每句都回' }), el('small', { text: '關著的時候，有人（或其他角色）叫「' + g.name + '」才回' })]), swb]),
-          el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: '我不在時也能聊' }), el('small', { text: '你沒開 WARMTH 時，別人叫「' + g.name + '」由餘溫官方模型代 TA 說話' })]), swa])
-        ]));
-        kids.push(el('p.lk-fine', { text: '只要這台裝置開著 WARMTH，離開聊天室 TA 也照樣回話。別人帶來的角色叫到 TA 也會接話，角色之間連著聊幾句就會停下來等大家說話。模型只會收到角色設定與本聊天授權範圍內的內容。' }));
-        sheetFns.profile=()=>guestProfile(C,g,cfg);
-        kids.push(el('div.lk-acts.one',null,el('button.wk-btn-ghost',{'data-a':'sheet-fn','data-f':'profile',text:'群內人設與關係'})));
-        kids.push(fineA);
-      } else kids.push(el('p.lk-fine', { text: '這個角色是在別的裝置（或清過資料之前）帶進來的，這台裝置不知道 TA 是誰，所以不會回話。要 TA 說話，先請 TA 離開，再重新帶一次。' }));
+      var cfg=C.guestCfg;
+      manageAway(C,g,cfg,kids);
     } else {
       // 別人帶來的角色：主人開了「我不在時也能聊」的話，主人不在時由官方模型代說，費用扣叫 TA 的人（不透露主人現在在不在）
       var plain = memName(g.owner) + ' 開著 WARMTH 時，叫「' + g.name + '」的名字 TA 才會回；對方沒開 App，TA 就不會說話。', tip = el('p.lk-fine', { text: plain });

@@ -5,13 +5,13 @@
  * 放在外殼之後，只要這台裝置開著 WARMTH，離開聊天室、去別的 App，角色都照樣回話。
  * App 關掉、放到背景（手機會暫停背景的網頁）就停；回到前景時，離開不到 5 分鐘的補回，超過 5 分鐘的那段不回了（太舊）。
  *
- * 主人不在時也能說話（預設開；資料庫 supabase/migrations/20270113_warmth_link_away.sql，後端 supabase/functions/llm 的 /link/away）：
- *   這台裝置把你帶來的角色的角色卡（人設 1200 字內、每句都回）存到伺服器，只有後端讀得到；App 開著、這台會回話時每 25 秒報一次「我在」，
+ * 主人不在時也能說話（預設關閉，核對代答卡後開啟。資料庫 supabase/migrations/20270113_warmth_link_away.sql，後端 supabase/functions/llm 的 /link/away）：
+ *   你選擇分享後，聯機好友把核對過的人設（1200 字內）和接話方式送到伺服器，只有後端讀得到；App 開著、這台會回話時每 25 秒報一次「我在」，
  *   放到背景馬上報「不在」。你不在的時候，叫到 TA 的成員的 App 請官方模型代 TA 說話，費用扣叫 TA 的那個人。
  *   反過來，別人帶來的角色主人不在時，你說的話（或你帶來的角色說的話）叫到 TA，這台就請官方模型代說，扣你自己的對話額度。
  *
  * 盯哪些聊天室：這台裝置記著帶了角色的聊天室（localStorage warmth.link.guest.<我的聯機 id>＝{ 聊天室 id: { key, charId, name, every, away } }，
- * 由 link.js 帶角色進來時寫、請 TA 離開時刪）。away＝「我不在時也能聊」：新帶進來的預設 true；這個開關出現之前帶進來的沒有這一項，
+ * 由 link.js 帶角色進來時寫、請 TA 離開時刪）。away＝「我不在時也能聊」：新帶進來的預設 false；這個開關出現之前帶進來的沒有這一項，
  * 當成關著（當時說好只傳名字、頭像和說出來的話），主人在角色的小卡裡打開才存角色卡。每個聊天室用 WarmthLink.watchRoom 收新訊息（即時通知＋輪詢補抓）。
  * 同一台裝置開了好幾個分頁時只有一個分頁負責（navigator.locks），不會重複回。
  *
@@ -559,9 +559,9 @@
   }
   function cardStore() { return (me && me.id && read('warmth.link.card.' + me.id)) || {}; }
   function cardSave(st) { if (me && me.id) try { localStorage.setItem('warmth.link.card.' + me.id, JSON.stringify(st)); } catch (e) { /* 略過 */ } }
-  function hash(s) { s = String(s); var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36) + '.' + s.length; }
-  /** 角色卡跟這台的設定對齊：開著就存（人設、每句都回改了才重送），關著就清空；順便看這台會不會回話（會才報「我在」）。
-      warmth.link.card.<我的聯機 id>＝{ 聊天室 id: 上次存的內容的雜湊 }；'?'＝聊天室那一頁關掉時清過、但不確定清成了沒，這裡再清一次 */
+  /** 代答卡只在聯機好友核對並明確同意時更新。
+      背景只檢查本機能否回覆、重試待撤銷的授權或清除失效角色。
+      舊版雜湊不能視為同意。'?' 為還未收到清除確認。 */
   function cardSync(R) {
     if (!cfgOf(R) || cardOff || R.dead) return;
     R.cardP = (R.cardP || Promise.resolve()).then(function () { return cardOnce(R); }).catch(function (e) { if (active(R) && e?.code === 'MISSING') cardOff = true; });   // 一次一個，最後一次照最新的設定
@@ -575,12 +575,23 @@
       var cfg = cfgOf(R); if (R.dead || !cfg || cfg.charId !== c0.charId || cardOff) return;   // 等的時候改了設定：用改過的
       var was = R.ready; R.ready = !!(d && d.ready);
       if (R.ready && !was) aliveSoon(300);
-      var persona = String((d && d.persona) || '').trim().slice(0, 1200), on = cfg.away === true && !!persona;   // 這個開關出現之前帶進來的角色（沒有 away）不存：當時說好只傳名字、頭像和說出來的話
-      var want = on ? hash(R.mine.key + '|' + (cfg.every ? 1 : 0) + '|' + persona) : '', st = cardStore();
-      if ((st[R.id] || '') === want && (want || R.cardClear)) return;
-      return L.rpc('guest_card', { p_room: R.id, p_key: R.mine.key, p_persona: on ? persona : null, p_every: !!cfg.every }).then(function () {
-        if (!active(R)) return;
-        var s2 = cardStore(); if (want) s2[R.id] = want; else { delete s2[R.id]; R.cardClear = true; } cardSave(s2);
+      // Never transfer a local persona from the watcher. A new card can
+      // only be submitted via the reviewed sheet, including after restore.
+      var st=cardStore(), pending=st[R.id]==='?';
+      var usable=!!String(d?.persona||'').trim();
+      if(!pending && usable && (cfg.away===true||cfg.away===false&&cfg.reviewed===true)){
+        R.cardClear=false;
+        return;
+      }
+      if(!pending && R.cardClear)return;
+      var clear=()=>L.rpc('guest_card',{p_room:R.id,p_key:R.mine.key,p_persona:null,p_every:false});
+      const revoke=pending||cfg.reviewed===true||cfg.away===true;
+      return (revoke?L.rpc('guest_review',{p_room:R.id,p_owner:me.id,p_key:R.mine.key,p_op:'stop'})
+        .catch(e=>{if(e?.code==='MISSING'&&active(R))return clear();throw e;}):clear()).then(function (r) {
+        if(!active(R)||r?.away!==false)return;
+        var s2=cardStore();
+        if(s2[R.id]===st[R.id]){delete s2[R.id];cardSave(s2);}
+        R.cardClear=true;
       });
     });
   }
@@ -814,7 +825,7 @@
           var R = rooms[id];
           if (R && (R.key !== c.key || R.charId !== c.charId)) { drop(R); R = null; }
           if (R?.job) profileChanged(id);
-          if (!R) watch(id, c.key, c.charId, my); else if (R.mine) cardSync(R);   // 開關、每句都回改了：角色卡跟著改
+          if (!R) watch(id, c.key, c.charId, my); else if (R.mine) cardSync(R);   // 只檢查目前是否能回話及是否需要撤銷
         });
         each(function (R) { if (!keep[R.id]) drop(R); });
       });
