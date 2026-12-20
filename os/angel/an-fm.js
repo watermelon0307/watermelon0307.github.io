@@ -84,6 +84,7 @@
 
   let album=null;
   const profile=()=>!W.isCurrentProfile||W.isCurrentProfile();
+  const scoreEpisode=sh=>sh?.gen==='user'||sh?.kind==='special';
   function closeAlbum(){
     if(!album)return;
     const old=album;
@@ -239,7 +240,7 @@
     return '<div class="fm-score" data-songst="'+esc(st.state || '')+'">' +
       '<b>♫ '+esc(so.title)+'</b><small>ANGEL FM 原創 · '+label+'</small>' +
       '<label><span data-score-time>'+scoreTime(pos)+'</span><input type="range" aria-label="曲目位置" data-score-seek min="0" max="47" value="'+Math.floor(pos)+'"><span>0:48</span></label>'+
-      '<label><span>音量</span><input type="range" aria-label="自編節目音量" data-score-level min="0" max="100" value="'+(c.scoreLevel ?? 48)+'"><output>'+(c.scoreLevel ?? 48)+'%</output></label></div>';
+      '<label><span>音量</span><input type="range" aria-label="原創配樂音量" data-score-level min="0" max="100" value="'+(c.scoreLevel ?? 48)+'"><output>'+(c.scoreLevel ?? 48)+'%</output></label></div>';
   }
   function wireScore(c,el) {
     const seek = el.querySelector('[data-score-seek]'), level = el.querySelector('[data-score-level]');
@@ -331,7 +332,7 @@
   function stopAll(why) {
     var c = cur;
     if (!c) return;
-    if (c.show?.gen === 'user') {
+    if (scoreEpisode(c.show)) {
       c.wasPlaying = false;
       if (c.playing || c.synth) pause(c);
     } else {
@@ -403,11 +404,36 @@
     return AN.api('/api/an/rooms/' + encodeURIComponent(c.id) + '/fm').then(function (s) {
       if (c !== cur) return;
       c.st = s;
-      if (!sheetMusic && s.shows.some(sh=>sh.gen==='user')) preloadScores().catch(()=>{});
+      if (!sheetMusic && s.shows.some(scoreEpisode)) preloadScores().catch(()=>{});
       if (first || !c.box.querySelector('.an-fm')) paint(c);
       else { paintShows(c); paintNote(c); paintBar(c); paintAir(c); paintStory(c); c.listen?.refresh(); }
     });
   }
+
+  AN.on('fm-special',async function(){
+    const c=cur;
+    if(!c||!c.st?.station?.canManage||!c.st.station.open||c.st.personal||!profile())return;
+    if(c.airCtl){AN.toast('請等這次節目生成結束。');return;}
+    if(c.playing)pause(c);
+    const box=AN.panel({title:'原創配樂特輯',key:'fm-special',body:AN.skel(2)});
+    try{
+      const [module]=await Promise.all([import('./special.mjs'),preloadScores()]);
+      if(!box.isConnected||cur!==c||!profile())return;
+      module.openSpecial({AN,box,id:c.id,current:()=>cur===c&&profile(),
+        finish:async function(show){
+          if(c!==cur||!profile())return;
+          AN.toast('已加入個人節目單，按播放開始收聽。');
+          try{
+            await loadStatus(c,false);
+            if(c!==cur||!profile())return;
+            const row=[...c.box.querySelectorAll('.an-fm-show')].find(e=>e.dataset.sid===show.id);
+            row?.scrollIntoView({block:'nearest'});
+            row?.querySelector('[data-a=fm-play]')?.focus({preventScroll:true});
+          }catch{AN.toast('節目已儲存，請重新打開電台。');}
+        }
+      });
+    }catch(e){if(box.isConnected&&profile())box.innerHTML=AN.fail(e);}
+  });
 
   AN.on('fm-studio',async function(el){
     const c=cur;
@@ -464,7 +490,7 @@
       gate(c, sh, i, function () {
         if (!current() || !shown() || c.tok !== turn) return;
         play(c, sh, i);
-        c.box.querySelector('[data-player]')?.scrollIntoView({ block: 'nearest', behavior: AN.reduce() ? 'auto' : 'smooth' });
+        revealPlayer(c);
       });
     });
     else c.box.querySelector('[data-library]').hidden = true;
@@ -475,9 +501,10 @@
     if (!el) return;
     var s = c.st, r = s.station, n = s.picks.length, d = s.day;
     el.innerHTML = (r.canManage ? '<button type="button" class="an-lv-chipb" data-a="fm-studio">' + svg(I.radio) + '<span>' + (r.open ? '自編節目' : '查看草稿') + '</span></button>' : '') +
+      (r.canManage && r.open && !s.personal ? '<button type="button" class="an-lv-chipb" data-a="fm-special">'+svg(I.music)+'<span>原創配樂特輯</span></button>' : '')+
       (s.personal ? '' : '<button type="button" class="an-lv-chipb" data-a="fm-picks">' + svg(I.music) + '<span>歌單 ' + n + ' 首' + (s.cands.total > n ? ' · 可放 ' + s.cands.total + ' 首' : '') + '</span></button>' +
       '<button type="button" class="an-lv-chipb" data-a="fm-cap">' + svg(IC.info) + '<span>今天 ' + d.used + '/' + d.cap + ' 次</span></button>') +
-      '<button type="button" class="an-lv-chipb" data-a="fm-night" aria-pressed="' + !!(c.sleep && c.sleep.mode || c.bg && !s.personal && c.show?.gen !== 'user') + '">' + svg(I.moon) + '<span>' + esc(nightLabel(c)) + '</span></button>' +
+      '<button type="button" class="an-lv-chipb" data-a="fm-night" aria-pressed="' + !!(c.sleep && c.sleep.mode || c.bg && !s.personal && !scoreEpisode(c.show)) + '">' + svg(I.moon) + '<span>' + esc(nightLabel(c)) + '</span></button>' +
       (s.trash ? '<button type="button" class="an-lv-chipb" data-a="fm-trash">' + svg(IC.trash) + '<span>最近刪除 ' + s.trash + ' 集</span></button>' : '') +
       (!s.personal && r.open && AN.band ? '<button type="button" class="an-lv-chipb" data-a="band-open">' + svg(IC.people) + '<span>和角色一起聽</span></button>' : '') +   // 音樂房（F3，檔尾）
       (r.canManage && r.open ? '<button type="button" class="an-btn danger sm an-lv-end" data-a="fm-end">' + svg(I.stop) + '停播</button>' : '');
@@ -518,7 +545,7 @@
     return '<div class="an-fm-show' + (on ? ' on' : '') + '" data-sid="' + esc(sh.id) + '">' +
       '<button type="button" class="an-fm-showb" data-a="fm-play" data-sid="' + esc(sh.id) + '" aria-label="' + esc('播放「' + sh.title + '」') + '">' + svg(on && c.playing ? I.pause : I.play) + '</button>' +
       '<span class="an-rm"><b>' + esc(sh.title) + '</b><small>' + esc(AN.when(sh.at) + ' · ' + (sh.kind === 'story' ? sh.chars + ' 字 · ' + sh.segs.length + ' 段' : sh.segs.length + ' 段 · ' + (songs ? songs + ' 首歌' : '只有談話'))) + '</small>' +
-      '<small class="an-lv-meta"><span class="an-gen">' + esc(sh.genLabel) + '</span>' + (sh.kind === 'story' ? '<span class="an-fm-kind">' + svg(I.moon) + '深夜故事</span>' + (sh.ask ? '<span>' + esc('你想聽的：' + sh.ask) + '</span>' : '') : sh.ask ? '<span>回應你的留言</span>' : '') + '</small>' +
+      '<small class="an-lv-meta"><span class="an-gen">' + esc(sh.genLabel) + '</span>' + (sh.kind==='special'?'<span class="an-fm-kind">原創配樂特輯</span>':sh.kind === 'story' ? '<span class="an-fm-kind">' + svg(I.moon) + '深夜故事</span>' + (sh.ask ? '<span>' + esc('你想聽的：' + sh.ask) + '</span>' : '') : sh.ask ? '<span>回應你的留言</span>' : '') + '</small>' +
         '<span class="fm-actions" data-fm-list-tools data-no-press data-sid="' + esc(sh.id) + '" data-at="' + Number(sh.at) + '"></span>' +
         (sh.gen==='user' && c.st.station.canManage && c.st.station.open ? '<span class="fm-actions"><button type="button" data-a="fm-studio" data-sid="'+esc(sh.id)+'">改編成新稿</button></span>' : '')+'</span>' +
       (c.st.station.canManage ? '<button type="button" class="an-ic an-fm-del" data-a="fm-del" data-sid="' + esc(sh.id) + '" aria-label="' + esc('刪除「' + sh.title + '」') + '">' + svg(IC.trash) + '</button>' : '') + '</div>';
@@ -539,12 +566,12 @@
       (g.song ? '<span class="an-fm-songl">' + svg(I.music) + esc('《' + g.song.title + '》' + (g.song.artist ? ' — ' + g.song.artist : '')) + '</span>' : '') + '</button>' +
       (g.gen === 'user' ? '<span class="an-gen">我自編 · '+(g.song?'ANGEL FM 原創曲':'字幕')+'</span></li>' :
       '<details class="an-fm-why"><summary><span class="an-gen">' + esc(g.genLabel) + '</span> · 看根據</summary><p>' + esc(g.basis || '') + '</p>' +
-      (g.song ? '<p>歌：' + esc(g.song.fromLabel || '') + '（網易雲上真的歌，放之前才去找）</p>' : '') + '<p>這是 AI 依角色資料寫的，不是 TA 本人說的。</p></details></li>');
+      (g.song ? '<p>歌：' + esc(g.song.fromLabel || '') + (g.song.from==='original'?'（站內配樂）</p>':'（網易雲上真的歌，放之前才去找）</p>') : '') + '<p>這是 AI 依角色資料寫的，不是 TA 本人說的。</p></details></li>');
   }
   function songHTML(c) {
     var g = c.show && c.show.segs[c.i], so = g && g.song, st = c.song || {};
     if (!so || c.phase === 'talk' && !st.state) return '';
-    if (so.from === 'original' && c.show.gen === 'user') return scoreControls(c,so,st);
+    if (so.from === 'original' && scoreEpisode(c.show)) return scoreControls(c,so,st);
     var txt = st.state === 'loading' ? '正在網易雲找這首…' : st.state === 'playing' ? (st.trial ? '只有試聽片段（需要 VIP）' : '網易雲 · 播放中') : st.state === 'paused' ? '網易雲 · 暫停' : st.state === 'fail' ? st.msg : '接著放這首';
     return '<div class="an-fm-song' + (st.state === 'fail' ? ' bad' : '') + '" data-songst="' + esc(st.state || '') + '">' + svg(I.music) + '<span class="an-rm"><b>' + esc('《' + so.title + '》') + '</b><small>' + esc(so.artist || '歌手不明') + ' · ' + esc(txt) + '</small></span>' +
       (st.state === 'fail' && st.link ? '<a class="an-btn ghost sm an-lv-b an-fm-out" href="' + esc(st.link) + '" target="_blank" rel="noopener">在網易雲打開</a>' : '') + '</div>';
@@ -554,7 +581,7 @@
     var el = c.box && c.box.querySelector('[data-player]');
     if (!el) return;
     var sh = c.show;
-    const manual = !!(c.st?.personal || sh?.gen === 'user');
+    const manual = !!(c.st?.personal || scoreEpisode(sh));
     c.box.querySelector('.an-fm-voice').hidden = manual;
     if(c.manual!==manual){c.manual=manual;paintBar(c);}
     if (!sh) {
@@ -565,7 +592,7 @@
     var now = end ? '<div class="an-lv-now empty"><span class="an-txt">這一集播完了。</span></div>' :
       '<div class="an-lv-now an-fm-now"><span class="an-fm-pos">' + esc('第 ' + (c.i + 1) + '/' + sh.segs.length + ' 段') + '</span><span class="an-txt' + (sh.kind === 'story' ? ' an-fm-tale' : '') + '">' + esc(g ? g.text : '') + '</span>' +
       '<span class="an-lv-meta"><span class="an-gen">' + esc(g ? g.genLabel : '') + '</span><span>' + esc(g ? g.basis : '') + '</span></span></div>';
-    el.innerHTML = '<div class="an-fm-ttl"><b>' + esc(sh.title) + '</b><small>' + esc((sh.kind === 'story' ? '深夜故事 · ' : '') + AN.when(sh.at) + ' · ' + sh.genLabel) + '</small></div>' + now + songHTML(c) +
+    el.innerHTML = '<div class="an-fm-ttl"><b>' + esc(sh.title) + '</b><small>' + esc((sh.kind === 'story' ? '深夜故事 · ' : sh.kind==='special'?'原創配樂特輯 · ':'') + AN.when(sh.at) + ' · ' + sh.genLabel) + '</small></div>' + now + songHTML(c) +
       (c.voiceNote ? '<p class="an-hint an-fm-vnote">' + esc(c.voiceNote) + '</p>' : '') +
       '<div class="an-fm-ctl">' +
         '<button type="button" class="an-fm-pp" data-a="fm-toggle" aria-label="' + (c.playing ? '暫停' : '播放') + '">' + svg(c.playing ? I.pause : I.play) + '</button>' +
@@ -610,8 +637,8 @@
     var tok = c.tok = {};
     c.phase = 'talk'; c.song = null; c.songPos = 0; c.songUrl = '';
     c.playing = true;
-    if(sh.gen === 'user') {
-      c.voiceNote = '我自編 · 只顯示字幕與播放原創曲';
+    if(scoreEpisode(sh)) {
+      c.voiceNote = sh.kind==='special'?'原創配樂特輯 · AI 生成字幕，不使用朗讀服務':'我自編 · 只顯示字幕與播放原創曲';
       if(g.song) { original(c,g.song,tok); return; }
       // On a text introduction, unlock audio on the user's first tap rather
       // than waiting for a timer to start the following score on mobile.
@@ -723,7 +750,7 @@
   function resume(c) {
     if (!c.show || c.phase === 'end') return;
     c.playing = true; c.voiceNote = '';
-    if (c.phase === 'song' && c.show.gen === 'user') { original(c,c.show.segs[c.i].song,c.tok={}); return; }
+    if (c.phase === 'song' && scoreEpisode(c.show)) { original(c,c.show.segs[c.i].song,c.tok={}); return; }
     if (c.phase === 'song' && c.songUrl) { var tok = c.tok = {}; startSong(c, tok, c.song && c.song.trial); return; }
     if (c.phase === 'song') { var t2 = c.tok = {}; playSong(c, c.show.segs[c.i].song, t2); return; }
     runSeg(c);   // 主持的段落從這一段的開頭再唸一次
@@ -733,6 +760,16 @@
     if (c.phase === 'song' && c.song && c.song.state === 'playing') c.song = { state: 'paused', trial: c.song.trial, original:c.song.original };
     paintPlayer(c);
   }
+  // Scroll the station only. WebKit may discard scrollIntoView in an
+  // embedded sheet when the audio state replaces part of the player.
+  function revealPlayer(c) {
+    if(c!==cur||!shown())return;
+    const box=c.box,player=box.querySelector('[data-player]');
+    if(!player)return;
+    const bounds=box.getBoundingClientRect(),rect=player.getBoundingClientRect();
+    if(rect.top<bounds.top || rect.bottom>bounds.bottom)
+      box.scrollTop+=rect.top-bounds.top-8;
+  }
   function findShow(c, id) { return c.st ? c.st.shows.find(function (x) { return x.id === id; }) || (c.show && c.show.id === id ? c.show : null) : null; }
   AN.on('fm-play', function (el) {
     var c = cur, sh = c && findShow(c, el.getAttribute('data-sid'));
@@ -740,7 +777,7 @@
     if (c.show && c.show.id === sh.id && c.phase !== 'end') { if (c.playing) pause(c); else gate(c, sh, c.i, function () { resume(c); }); return; }
     gate(c, sh, 0, function () {
       play(c, sh, 0);
-      var p = c.box.querySelector('[data-player]'); if (p && p.scrollIntoView) try { p.scrollIntoView({ block: 'nearest', behavior: AN.reduce() ? 'auto' : 'smooth' }); } catch (e) { /* 略過 */ }
+      revealPlayer(c);
     });
   });
   AN.on('fm-toggle', function () { var c = cur; if (!c || !c.show) return; if (c.playing) pause(c); else if (c.phase === 'end') gate(c, c.show, 0, function () { play(c, c.show, 0); }); else gate(c, c.show, c.i, function () { resume(c); }); });
@@ -948,7 +985,7 @@
   function hm(t) { var d = new Date(t); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
   function nightLabel(c) {
     var sl = c.sleep || {}, bg = BGS.filter(function (b) { return b[0] && b[0] === c.bg; })[0];
-    return (sl.at ? '定時 ' + hm(sl.at) + ' 停' : '睡眠定時') + (bg && !c.st?.personal && c.show?.gen !== 'user' ? ' · ' + bg[1] : '');
+    return (sl.at ? '定時 ' + hm(sl.at) + ' 停' : '睡眠定時') + (bg && !c.st?.personal && !scoreEpisode(c.show) ? ' · ' + bg[1] : '');
   }
 
   // ---------- 背景音（TLSound：時光研究所的音境，即時合成、不用下載；只在播的時候響） ----------
@@ -971,7 +1008,7 @@
   }
   function bgSync(c) {
     if (!c) return;
-    var want = c === cur && c.playing && c.show?.gen !== 'user' && c.bg ? c.bg : '', S = window.TLSound;
+    var want = c === cur && c.playing && !scoreEpisode(c.show) && c.bg ? c.bg : '', S = window.TLSound;
     if (want === (c.bgOn || '')) return;
     if (c.bgOn) bgOff(c);
     if (!want) return;
@@ -998,7 +1035,7 @@
   AN.on('fm-night', function () {
     var c = cur;
     if (!c) return;
-    const manual=c.st?.personal||c.show?.gen==='user';
+    const manual=c.st?.personal||scoreEpisode(c.show);
     var b = AN.panel({ title: manual ? '睡眠定時' : '睡眠定時與背景音', key: 'fm-night', body: '' });
     function opts(list, on, k) {
       return list.map(function (o) { return '<button type="button" role="radio" aria-checked="' + (o[0] === on) + '" data-' + k + '="' + o[0] + '"><b>' + esc(o[1]) + '</b><small>' + esc(o[2]) + '</small></button>'; }).join('');
@@ -1129,7 +1166,7 @@
         AN.toast('故事寫好了：「' + r.show.title + '」');
         if (!c.playing) { halt(c); c.show = r.show; c.i = 0; c.phase = ''; c.song = null; c.voiceNote = ''; c.voiceOff = false; c.slept = false; }   // 放進播放器，按播放才念（不自己出聲）
         paintShows(c); paintBar(c); paintAir(c); paintStory(c); paintNote(c); paintPlayer(c);
-        var p = c.box.querySelector('[data-player]'); if (p && p.scrollIntoView) try { p.scrollIntoView({ block: 'nearest', behavior: AN.reduce() ? 'auto' : 'smooth' }); } catch (e) { /* 略過 */ }
+        revealPlayer(c);
         return;
       }
       c.note = r.why === 'cancelled' ? null : r.notice;
