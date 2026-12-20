@@ -1,5 +1,49 @@
 // Traditional Chinese is the canonical key. Translations are loaded with quill only.
 const rows=`
+一次一份提案。另一人採用後才更新共同版本。要加入影片或音樂，先用個人剪接台製作。|一次一份提案。另一人采纳后才更新共同版本。要加入视频或音乐，先用个人剪辑台制作。|提案は一度に一つ。相手が採用すると共有版が更新されます。映像や音楽は先に個人編集で追加してください。|제안은 한 번에 하나씩, 상대가 수락해야 공동 버전에 적용돼요. 영상이나 음악은 개인 편집실에서 먼저 추가하세요.|One proposal at a time. Your coauthor must accept it to update the shared cut. Add footage and music in the personal editor first.
+修改共同版|修改共同版|共有版を編集|공동 버전 수정|Edit shared cut
+共同剪接|共同剪辑|共同編集|공동 편집|Shared editing
+共同剪接已結束或授權已變動。|共同剪辑已结束或授权已变更。|共同編集が終了したか、権限が変わりました。|공동 편집이 끝났거나 권한이 변경됐어요.|Shared editing ended or access changed.
+共同版本|共同版本|共有版|공동 버전|Shared cut
+共同版本已更新。請先比對差異，草稿仍然保留。|共同版本已更新。请先对比差异，草稿仍然保留。|共有版が更新されました。下書きを残したまま差分を確認できます。|공동 버전이 바뀌었어요. 초안은 유지되니 먼저 차이를 확인하세요.|The shared cut changed. Your draft is still here. Compare it with the new version first.
+分割後兩段的淡化會歸零。|分割后两段的淡化会归零。|分割後は両方のフェードがゼロになります。|분할하면 두 구간 모두 페이드가 0으로 초기화돼요.|Splitting resets the fades on both parts.
+分割片段|分割片段|クリップを分割|클립 분할|Split clip
+剪接狀態已變動，請重新核對。|剪辑状态已变更，请重新核对。|編集状況が変わりました。もう一度確認してください。|편집 상태가 바뀌었어요. 다시 확인하세요.|Editing status changed. Check again.
+另存到個人剪接台|另存到个人剪辑台|個人編集に別名保存|개인 편집실에 복사|Save to personal editor
+另存草稿到個人剪接台|另存草稿到个人剪辑台|下書きを個人編集に保存|개인 편집실에 초안 복사|Copy draft to personal editor
+只交換片名、字幕、剪點、配樂設定和素材資料。原始檔案與檔名留在各自裝置。|只交换片名、字幕、剪辑点、配乐设置和素材信息。原始文件和文件名留在各自设备。|作品名、字幕、カット、音楽設定と素材情報だけを共有します。元ファイルとファイル名は各自の端末に残ります。|제목, 자막, 편집점, 음악 설정과 소재 정보만 공유해요. 원본 파일과 파일명은 각자의 기기에 남아요.|Only the title, captions, cuts, music settings and asset details are shared. Original files and filenames stay on each device.
+同意後可互相提交剪輯清單。作品不會自動公開。|同意后可相互提交剪辑清单。作品不会自动公开。|同意後は互いに編集リストを提案できます。作品は自動公開されません。|동의하면 서로 편집 목록을 제안할 수 있어요. 작품은 자동 공개되지 않아요.|I agree to exchange cut lists. Nothing is published automatically.
+完整提案|完整提案|提案全体|전체 제안|Full proposal
+對方想一起剪接|对方想一起剪辑|共同編集のリクエスト|공동 편집 요청|Your coauthor would like to edit together
+尚無可用的片段。可以先從字卡開始。|暂无可用片段。可以先从字幕卡开始。|利用できるクリップがありません。タイトルカードから始められます。|아직 사용 가능한 클립이 없어요. 자막 카드부터 시작할 수 있어요.|No clips available yet. You can start with a title card.
+已另存為新的個人專案。|已另存为新的个人项目。|新しい個人プロジェクトに保存しました。|새 개인 프로젝트로 저장했어요.|Saved as a new personal project.
+已有待審提案，請先回到共同剪接。|已有待审提案，请先回到共同剪辑。|確認待ちの提案があります。共同編集に戻ってください。|검토 중인 제안이 있어요. 공동 편집으로 돌아가세요.|A proposal is pending. Return to shared editing first.
+從個人專案提案|从个人项目提案|個人プロジェクトから提案|개인 프로젝트로 제안|Use a personal project
+從字卡開始|从字幕卡开始|タイトルカードで始める|자막 카드로 시작|Start with a title card
+從本段開始（秒）|从本段开始（秒）|クリップの先頭から（秒）|클립 시작부터 (초)|Seconds into this clip
+從第一人開啟起最多 24 小時。收回會刪除共同清單與提案，不能收回對方已取得的副本。|从第一人开启起最多 24 小时。撤销会删除共同清单与提案，无法收回对方已取得的副本。|最初の同意から最大24時間です。取り消すと共有リストと提案は削除されますが、取得済みのコピーは残ります。|첫 동의 시점부터 최대 24시간이에요. 철회하면 공동 목록과 제안이 삭제돼요. 이미 받은 사본은 회수할 수 없어요.|Access lasts up to 24 hours from the first grant. Revoking deletes the shared list and proposal. Copies already received cannot be recalled.
+復原|撤销|元に戻す|실행 취소|Undo
+我有分享權，已核對清單、素材指紋和收件人。|我有分享权，已核对清单、素材指纹和收件人。|共有する権利があり、リストと素材の指紋、送信先を確認しました。|공유할 권리가 있으며 목록과 소재 지문, 받는 사람을 확인했어요.|I have the right to share this list and checked its contents, fingerprints and recipient.
+採用提案|采纳提案|提案を採用|제안 수락|Accept proposal
+撤回後移除提案，保留共同版本。|撤回后移除提案，保留共同版本。|提案を取り下げ、共有版を維持します。|제안을 철회하고 기존 공동 버전을 유지해요.|Withdraw this proposal and keep the shared cut.
+收到剪接提案|收到剪辑提案|編集提案が届きました|새 편집 제안|Editing proposal received
+收回授權|撤销授权|許可を取り消す|권한 철회|Revoke access
+會建立新的個人專案。若有素材，請在個人剪接台重新選取相同原檔。|会建立新的个人项目。如有素材，请在个人剪辑台重新选择相同原文件。|新しい個人プロジェクトを作成します。素材がある場合は、個人編集で同じ元ファイルを選び直してください。|새 개인 프로젝트를 만들어요. 소재가 있다면 개인 편집실에서 동일한 원본 파일을 다시 선택하세요.|Create a new personal project. If it has media, select the same original files again in the personal editor.
+未送出的剪接草稿|未发送的剪辑草稿|未送信の編集案|보내지 않은 편집 초안|Unsent editing draft
+查看清單|查看清单|リストを見る|목록 보기|View list
+比對提案|对比提案|提案を比較|제안 비교|Compare proposal
+等候對方同意|等待对方同意|相手の同意待ち|상대 동의 대기 중|Waiting for consent
+等候對方審閱|等待对方审阅|相手の確認待ち|상대 검토 대기 중|Waiting for review
+素材資料含種類、長度、大小與 SHA-256 指紋。持有原檔的人可以核對內容。|素材信息含类型、长度、大小与 SHA-256 指纹。持有原文件的人可以核对内容。|素材情報には種類、長さ、サイズ、SHA-256 指紋が含まれます。元ファイルを持つ人は照合できます。|소재 정보에는 종류, 길이, 크기, SHA-256 지문이 포함돼요. 원본을 가진 사람은 일치 여부를 확인할 수 있어요.|Asset details include type, duration, size and a SHA-256 fingerprint. Someone with the original can check for a match.
+草稿只暫存於這個視窗。切換應用或斷線前，請先另存。|草稿仅暂存于此窗口。切换应用或断网前，请先另存。|下書きはこの画面にのみ一時保存されます。アプリを切り替えたり、接続を切る前に別名保存してください。|초안은 이 창에서만 임시로 유지돼요. 앱을 전환하거나 연결을 끊기 전에 복사해 두세요.|This draft only stays in this window. Save a copy before switching apps or disconnecting.
+請核對字幕、片名、素材大小與時間。|请核对字幕、片名、素材大小与时间。|字幕、作品名、素材のサイズと時間を確認してください。|자막, 제목, 소재 크기와 시간을 확인하세요.|Check the captions, title, asset sizes and timing.
+退回後移除提案，保留共同版本。|退回后移除提案，保留共同版本。|提案を却下し、共有版を維持します。|제안을 거절하고 기존 공동 버전을 유지해요.|Decline this proposal and keep the shared cut.
+退回提案|退回提案|提案を却下|제안 거절|Decline proposal
+這份提案會替換目前共同版。已另存的個人專案不會改動。|这份提案会替换当前共同版。已另存的个人项目不会改动。|この提案で共有版を置き換えます。保存済みの個人プロジェクトはそのままです。|이 제안으로 현재 공동 버전을 교체해요. 이미 저장한 개인 프로젝트는 그대로 유지돼요.|Replace the shared cut with this proposal. Saved personal projects stay unchanged.
+這份清單和共同版本相同。|这份清单和共同版本相同。|共有版と同じリストです。|공동 버전과 동일한 목록이에요.|This list matches the shared cut.
+這會清除雙方的共同清單、未送出的剪接草稿與待審提案。|这会清除双方的共同清单、未发送的剪辑草稿与待审提案。|共有リスト、未送信の編集案と確認待ちの提案を双方から削除します。|공동 목록, 보내지 않은 편집 초안 및 검토 중인 제안을 양쪽에서 모두 지워요.|Clear the shared list, unsent drafts and pending proposal for both participants.
+重做|重做|やり直す|다시 실행|Redo
+開啟共同剪接|开启共同剪辑|共同編集を許可|공동 편집 허용|Allow shared editing
 字卡|字卡|タイトルカード|자막 카드|Title card
 照片|照片|写真|사진|Photo
 音訊|音频|音声|오디오|Audio

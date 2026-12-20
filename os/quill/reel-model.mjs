@@ -134,3 +134,25 @@ export function subtitles(doc){
     (n+1)+'\r\n'+cue(start)+' --> '+cue(stop)+'\r\n'+clip.caption.replaceAll('&','&amp;')
       .replaceAll('<','&lt;').replaceAll('>','&gt;')+'\r\n\r\n').join('');
 }
+
+// Editing a shared proposal must mean the same thing as editing a personal
+// cut. Both forms use decimal seconds; only integer ticks enter the file.
+export function formEdit(doc,index,op,d){
+  const number=value=>value===undefined?0:Number(value);
+  const tick=value=>Math.round(number(value)*ticks);
+  if(op==='settings')return edit(doc,'settings',0,d);
+  if(op==='title')return edit(doc,'add',0,{...frame(null,d.caption),to:tick(d.to)});
+  if(op==='music'&&doc.music){
+    return edit(doc,'music',0,{media:doc.music.media,volume:number(d.volume),start:tick(d.start),offset:tick(d.offset)});
+  }
+  if(op==='clip'){
+    return edit(doc,'set',index,{caption:d.caption,from:tick(d.from),to:tick(d.to),
+      fit:d.fit||'contain',volume:number(d.volume),fade:tick(d.fade)});
+  }
+  if(op==='split'){
+    const value=tick(d.at);
+    check(doc.clips[index]&&whole(value,3,length(doc.clips[index])-3),'CUT_SPLIT');
+    return edit(doc,'split',index,value);
+  }
+  check(false);
+}

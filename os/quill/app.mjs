@@ -13,6 +13,7 @@ const current=()=>W.isCurrentProfile()&&owner===W.draftOwner();
 let store;
 try{store=sessionStorage;}catch{}
 const s=new Quill(L,current,changed,store);
+s.onProjection=d=>modal?.joint?.refresh(d);
 const signed=()=>{
   if(!s.user)return false;
   try{
@@ -62,6 +63,7 @@ function status(){
 }
 function close(){
   modal?.booth?.stop();
+  modal?.joint?.stop();
   sample.stop();
   if(sheet.open)sheet.close();
   sheet.replaceChildren();modal=null;
@@ -130,7 +132,9 @@ function changed(event){
   }else if(event==='state'&&s.target?.id){
     const d=activeDoc();
     if(d.phase!=='open')draft=null;
-    if(modal?.booth){
+    if(modal?.joint){
+      if(d.phase!=='open')close();
+    }else if(modal?.booth){
       if(modal.booth.refresh(d))modal.doc=d;
       else {close();notice(v.message({code:'LINK_STUDIO_CHANGED'}));}
     }else if(modal?.doc?.id===d.id&&modal.doc.tick!==d.tick){
@@ -150,7 +154,7 @@ async function run(action){
     if(s.active()&&e.code!=='RETIRED'){
       if(s.pending&&modal)close();
       if(e.code==='LINK_STUDIO_CONFLICT'||e.code==='LINK_STUDIO_CHANGED')s.wake(0);
-      warn(v.message(e));
+      warn(modal?.joint?.fail(e)||v.message(e));
     }
   }finally{
     task=false;status();
@@ -250,6 +254,51 @@ async function submit(type,values){
       ${v.btn('files','虛擬檔案')}${doc.kind==='stage'&&v.primary('open-stage','分鏡劇場')}</div>`,{file:r.id});
   }
 }
+async function openJoint(){
+  if(s.pending)throw fault('PENDING');
+  const original=activeDoc(),n=s.epoch;
+  if(original.phase!=='open')throw fault('LINK_STUDIO_CHANGED');
+  const {createJoint}=await import('./joint-desk.mjs');
+  s.guard(n);
+  const doc=valid(original);
+  dialog('joint','共同剪接',h`<section id="joint" class="reel-stack">
+    <div data-head class="reel-stack"></div><p role="status" data-feedback hidden></p>
+    <div data-body class="reel-stack"><p>${t('處理中…')}</p></div></section>`,{doc});
+  const ticket=modal;
+  const active=()=>s.active()&&modal===ticket;
+  const expire=()=>{
+    if(active()){close();notice(t('共同剪接已結束或授權已變動。'));}
+  };
+  ticket.joint=createJoint($('#joint'),{
+    owner,active,expire,check:valid,message:v.message,
+    fail:e=>{
+      if(!active())return;
+      if(s.denied(e)){s.revoke();return;}
+      const msg=ticket.joint.fail(e);close();notice(msg);s.wake(0);
+    },
+    run:action=>run(async()=>{
+      if(!active())return;
+      const bar=$('#warning');
+      if(bar)bar.hidden=true;
+      const el=$('#joint');
+      el.setAttribute('aria-busy','true');
+      try{await action();}finally{if(active())el.removeAttribute('aria-busy');}
+    }),
+    read:(d,known)=>s.rpc('cut_view',{p_id:d.id,p_me:s.me,p_tick:d.tick,p_known:known}),
+    publish:async(d,state,op,body,check)=>{
+      const result=await s.send('cut',{p_id:d.id,p_tick:d.tick,p_token:state.token,p_op:op,p_body:body},check);
+      if(!active())return;
+      if(op==='revoke')close();
+      else ticket.joint.acknowledge(op);
+      if(s.reading)await s.reading;
+      s.guard(n);
+      await s.refresh();
+      if(!s.active()||s.data?.tick<result.tick)throw fault('LINK_STUDIO_CHANGED');
+      if(!modal)notice(t('操作已確認。'));
+    }
+  });
+  await ticket.joint.refresh(doc);
+}
 async function openBooth(){
   if(s.pending)throw fault('PENDING');
   const doc=activeDoc(),n=s.epoch;
@@ -290,6 +339,8 @@ async function openBooth(){
 }
 async function back(){
   if(modal){
+    if(modal.joint?.back())return;
+    if(modal.joint?.hasDraft()&&!window.confirm(t('放棄尚未送出的修改？')))return;
     if(modal.booth?.hasDraft()&&!window.confirm(t('放棄未送出的試錄？')))return;
     if(modal.type==='proposal')return edit();
     if(canDrop())close();
@@ -314,6 +365,7 @@ async function act(a,k,b){
   if(a==='stage')return W.go('Stage.html',b);
   if(a==='friends')return W.go('Link.html',b);
   if(a==='takes')return openBooth();
+  if(a==='joint')return openJoint();
   if(a==='reel')return openReel();
   if(a==='files')return W.go('Files.html',b);
   if(a==='account')return W.go('Account',b);
@@ -386,7 +438,7 @@ root.addEventListener('click',e=>{
   if(!b)return;
   e.preventDefault();
   if(!s.alive){if(b.dataset.act==='back')W.back();return;}
-  if(b.dataset.act==='takes'&&!e.isTrusted)return;
+  if(['takes','joint'].includes(b.dataset.act)&&!e.isTrusted)return;
   run(()=>act(b.dataset.act,b.dataset.id,b));
 });
 root.addEventListener('input',e=>{

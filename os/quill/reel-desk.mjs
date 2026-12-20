@@ -16,7 +16,6 @@ const accepts={
 };
 const base='/api/core/files';
 const num=value=>value===undefined?0:Number(value);
-const tick=value=>Math.round(num(value)*m.ticks);
 const ask=text=>window.confirm(t(text));
 const json=(doc)=>new Blob([m.serialize(doc)+'\n'],{type:'application/json'});
 
@@ -234,19 +233,11 @@ export function desk({owner,active,leave,top,main,scroll,W}){
       loaded(await store.save(null,doc,null,signal));return;
     }
     if(op==='files')return saveFile(d.filename,signal);
-    if(op==='settings')return commit(m.edit(row.doc,'settings',0,d),null,signal,index,tab,cursor);
-    if(op==='title'){
-      const clip={...m.frame(null,d.caption),to:tick(d.to)};
-      return commit(m.edit(row.doc,'add',0,clip),null,signal,row.doc.clips.length);
-    }
-    if(op==='music'){
-      const next={media:row.doc.music.media,volume:num(d.volume),start:tick(d.start),offset:tick(d.offset)};
-      return commit(m.edit(row.doc,'music',0,next),null,signal,index,tab,cursor);
-    }
-    if(op==='clip'){
-      const fields={caption:d.caption,from:tick(d.from),to:tick(d.to),fit:d.fit||'contain',volume:num(d.volume),fade:tick(d.fade)};
-      return commit(m.edit(row.doc,'set',index,fields),null,signal);
-    }
+    if(!['settings','title','music','clip'].includes(op))return;
+    const next=m.formEdit(row.doc,index,op,d);
+    if(op==='title')return commit(next,null,signal,row.doc.clips.length);
+    if(op==='clip')return commit(next,null,signal);
+    return commit(next,null,signal,index,tab,cursor);
   }
   async function action(op,k,signal){
     if(op==='reload')return reload(signal);

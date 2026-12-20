@@ -201,7 +201,7 @@ export function room(d,tab,index,log,tgt){
       <div class="row">${d.host?btn('end','取消邀請'):[btn('decline','拒絕'),primary('join','接受邀請')]}</div>`}
     ${!active&&d.phase!=='offer'&&h`<p>${t('這份合作已無法存取，另存的個人副本仍然保留。')}</p>`}
     ${active&&(d.samples?h`<div class="spread takes-entry">
-      ${btn('takes','雙人試錄','','glass')}
+      <div class="row">${btn('takes','雙人試錄','','glass')}${btn('joint','共同剪接','','glass')}</div>
       <small>${d.samples.mode==='off'?(d.samples.peer==='off'?t('需雙方同意'):t('對方已選擇分享範圍')):t('片段')+' · '+d.samples.items.length+' / 2'}</small>
     </div>`:h`<small>${t('雙人試錄開發中')}</small>`)}
     ${active&&h`<div class="row tabs">${[['draft','共同稿'],['changes','待核對'],['history','修改紀錄']].map(([key,k])=>

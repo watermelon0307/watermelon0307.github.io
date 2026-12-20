@@ -161,3 +161,22 @@
   #quill .reel-grid>.reel-stack{position:static}
   #quill .monitor canvas{max-height:54vh}
 }
+
+/* The private timeline uses the same clip controls as the personal editor. */
+#joint [data-head]{border-block:1px solid var(--edge);padding-block:10px;gap:6px}
+#joint [data-head] bdi{font-weight:700}
+#joint [data-feedback]{background:var(--ice);border-radius:12px;padding:9px 12px}
+#joint [data-body]>*{min-width:0}
+#joint[aria-busy=true] [data-body]{opacity:.64;pointer-events:none}
+#joint .joint-wait{border-inline-start:4px solid var(--rust)}
+#joint summary{cursor:pointer;min-height:38px;padding-block:8px;font-weight:650;line-height:1.4}
+#joint code{font:12px/1.6 ui-monospace,monospace;word-break:break-all;white-space:normal}
+#joint .joint-compare h4{margin:0 0 7px}
+#joint .joint-check{display:flex;flex-direction:row;align-items:center;min-height:44px;cursor:pointer}
+#joint .joint-check input{width:21px;height:21px;min-height:0;flex:none;appearance:auto;accent-color:#15736b}
+#joint [data-body] .reel-track{max-width:100%;overscroll-behavior-inline:contain}
+#joint .row button{min-height:44px}
+#joint :is(.reel-track,form,[data-next]){scroll-margin-block:10px}
+#joint time{font-variant-numeric:tabular-nums}
+#joint .diff>div{min-width:0;overflow-wrap:anywhere}
+#joint bdi{white-space:pre-wrap;overflow-wrap:anywhere}

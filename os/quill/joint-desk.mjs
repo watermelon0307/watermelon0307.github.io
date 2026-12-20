@@ -1,0 +1,261 @@
+import {h,set} from '../shared/markup.mjs';
+import {fault} from '../shared/link-room.mjs';
+import {t} from './strings.mjs';
+import {library} from './reel-store.mjs';
+import * as m from './reel-model.mjs';
+import {button,message as localMessage} from './reel-views.mjs';
+import {projection,remaining,now,allowed,identical} from './joint-model.mjs';
+import * as v from './joint-views.mjs';
+
+const changed=()=>fault('LINK_STUDIO_CHANGED');
+const actionLabel=op=>Object.hasOwn(v.labels,op);
+const localOp=op=>op==='save'||op==='keep';
+const bound=(n,max)=>Math.max(0,Math.min(n,max));
+export function failure(e,fallback){
+  if(/^CUT_/.test(e?.message))return localMessage(e);
+  if(['LINK_STUDIO_CUT','LINK_FESTIVAL_SCRIPT'].includes(e?.code))return t('請核對字幕、片名、素材大小與時間。');
+  if(['LINK_STUDIO_OPTIN','LINK_STUDIO_REVIEW','LINK_STUDIO_CHANGED'].includes(e?.code))
+    return t('剪接狀態已變動，請重新核對。');
+  return fallback(e);
+}
+
+export function createJoint(root,options){
+  const ctrl=new AbortController(),{signal}=ctrl,hooks={signal};
+  const live=()=>!signal.aborted&&options.active();
+  const store=library({owner:options.owner,live,writable:()=>window.top.ywLock?.writable?.()!==false});
+  const body=root.querySelector('[data-body]'),head=root.querySelector('[data-head]');
+  let record=null,d=null,screen='lobby',dirty=false,draft=null,proof=null,confirm=null,choices=[],notice='';
+  let revision=0,timer=null,applied=false;
+  const guard=()=>{
+    if(!live())throw fault('RETIRED');
+    if(!d||!record||remaining(d)<=0)throw changed();
+    options.check(record);
+    return d;
+  };
+  const verify=(r)=>{
+    guard();
+    if(!r||r.tick!==d.tick||r.token!==d.token||r.id!==d.id)throw changed();
+  };
+  function stop(){
+    clearTimeout(timer);ctrl.abort();revision++;
+    record=d=draft=proof=confirm=null;choices=[];
+    root.replaceChildren();
+  }
+  function watchDeadline(){
+    clearTimeout(timer);
+    if(!d?.token||!live())return;
+    const ms=remaining(d);
+    if(ms<=0){options.expire();return;}
+    timer=setTimeout(watchDeadline,Math.ceil(ms));
+  }
+  const status=msg=>{
+    const p=root.querySelector('[data-feedback]');
+    if(p){p.textContent=msg||'';p.hidden=!msg;}
+  };
+  function repaint(next,focus=false){
+    guard();
+    screen=next;dirty=false;
+    status(notice);notice='';
+    if(next!=='sources')choices=[];
+    if(next!=='confirm')confirm=null;
+    if(!['confirm','review','proof'].includes(next))proof=null;
+    let view;
+    if(next==='lobby')view=v.lobby(d,draft);
+    if(next==='sources')view=v.sources(choices);
+    if(next==='plan')view=h`${v.list(d.plan)}${button('return','返回')}`;
+    if(next==='edit')view=v.editor(d,draft);
+    if(next==='review'||next==='proof'){
+      proof=d;
+      view=v.proof(d,next==='proof'?draft:null);
+    }
+    if(next==='confirm')view=v.confirm(d,confirm.op,draft);
+    set(body,view);
+    const sheet=root.closest('dialog');
+    if(sheet)sheet.scrollTop=0;
+    const clip=body.querySelector('.reel-track [aria-pressed=true]');
+    if(clip){
+      const list=clip.parentElement;
+      list.scrollLeft=clip.offsetLeft-(list.clientWidth-clip.offsetWidth)/2;
+    }
+    if(focus){
+      const target=body.querySelector('form input,form select');
+      target?.focus({preventScroll:true});
+    }
+  }
+  const load=(doc,cache)=>options.read(doc,cache?.token??null);
+  async function refresh(doc){
+    if(!live())return;
+    if(doc.phase!=='open'||record&&record.id!==doc.id){options.expire();return;}
+    const turn=++revision,at=now(),old=d;
+    try{
+      const raw=await load(doc,old);
+      if(!live()||turn!==revision)return;
+      options.check(doc);
+      const latest=projection(raw,doc,old,at);
+      if(remaining(latest)<=0||old?.until&&old.until!==latest.until){options.expire();return;}
+      d=latest;record=doc;watchDeadline();
+      if(!live())return;
+      set(head,v.head(d,record));
+      if(!old||applied){
+        if(applied)notice=t('操作已確認。');
+        applied=false;repaint('lobby');return;
+      }
+      if(old.token===d.token&&old.tick===d.tick)return;
+      // Never move a confirmation or comparison to another token. Unsent
+      // edits and even the active input stay private and intact.
+      if(screen==='edit'&&draft){
+        set(body.querySelector('[data-next]'),v.next(d,draft));
+        if(old.token!==d.token)status(t('剪接狀態已變動，請重新核對。'));
+        return;
+      }
+      if(old.token===d.token&&!['review','proof','confirm'].includes(screen))return;
+      notice=t('剪接狀態已變動，請重新核對。');
+      repaint('lobby');
+    }catch(e){
+      if(live()&&turn===revision)options.fail(e);
+    }
+  }
+  function prepare(doc,source=null){
+    draft={doc:m.normalize(doc),base:d.version,source,index:0,tab:doc.clips.length?'clip':'title',past:[],future:[]};
+    repaint('edit');
+  }
+  const remember=()=>({doc:draft.doc,index:draft.index});
+  function restore(next,tab='clip'){
+    draft.doc=next.doc;draft.index=bound(next.index,draft.doc.clips.length-1);
+    draft.tab=draft.doc.clips.length?tab:'title';
+    repaint('edit');
+  }
+  function change(doc,index,tab){
+    if(!identical(doc,draft.doc)){
+      draft.past.push(remember());
+      if(draft.past.length>48)draft.past.shift();
+      draft.future.length=0;
+    }
+    restore({doc,index},tab);
+  }
+  function back(){
+    if(!live()||!d||screen==='lobby')return false;
+    if(dirty&&!window.confirm(t('放棄尚未套用的欄位變更？')))return true;
+    repaint(screen==='confirm'?confirm.origin:screen==='proof'?'edit':'lobby');
+    return true;
+  }
+  async function permit(){
+    const ticket=confirm;
+    verify(ticket?.state);
+    const {op,state}=ticket;
+    if(op==='keep'||op==='save'){
+      const doc=op==='keep'?draft.doc:d.plan;
+      if(!doc||op==='save'&&!allowed(d,'save'))throw changed();
+      const at=now();
+      const fresh=projection(await load(record,state),record,state,at);
+      verify(state);
+      if(confirm!==ticket||fresh.token!==state.token||remaining(fresh)<=0)throw changed();
+      await store.save(null,doc,null,signal);
+      if(!live())return;
+      notice=t('已另存為新的個人專案。');
+      repaint('lobby');
+      return;
+    }
+    if(!allowed(state,op))throw changed();
+    const payload=op==='submit'?m.normalize(draft.doc):{};
+    await options.publish(record,state,op,payload,async()=>{
+      // Re-check the source *after* any in-flight refresh. Never fall
+      // forward to a new local version that wasn't on the confirmation.
+      if(op==='submit'&&draft?.source)await store.confirm(draft.source,signal);
+      verify(state);
+      if(confirm!==ticket||!allowed(state,op))throw changed();
+    });
+  }
+
+  async function action(op,value){
+    guard();status('');
+    if(op==='return'){back();return;}
+    if(dirty&&op!=='reset')throw fault('CUT_EDIT');
+    if(actionLabel(op)){
+      if(!localOp(op)||op==='save'){
+        if(!allowed(d,op))throw changed();
+      }
+      if(['submit','approve','reject','withdraw'].includes(op)){
+        verify(proof);
+        if(op==='submit'?(screen!=='proof'||identical(d.plan,draft.doc)):screen!=='review')throw changed();
+      }
+      confirm={op,origin:screen,state:d};
+      return repaint('confirm');
+    }
+    if(!d.own||!d.peer)throw changed();
+    if(op==='plan'&&d.plan)return repaint('plan');
+    if(op==='review'&&d.proposal)return repaint('review');
+    if(op==='resume'&&draft)return repaint('edit');
+    if(op==='discard'&&draft){
+      if(!window.confirm(t('放棄尚未送出的修改？')))return;
+      draft=null;return repaint('lobby');
+    }
+    if(!draft&&!d.proposal){
+      if(op==='edit'&&d.plan)return prepare(d.plan);
+      if(op==='new')return prepare(m.create(Array.from(record.title).slice(0,48).join('').trim()||t('共同剪接')));
+      if(op==='source'){
+        const before=d;
+        const rows=(await store.list(signal)).filter(r=>r.doc.clips.length>0);
+        verify(before);choices=rows;
+        return repaint('sources');
+      }
+      if(op==='select'){
+        const before=d,source=choices[Number(value)];
+        if(!source)throw changed();
+        const current=await store.confirm(source,signal);
+        verify(before);return prepare(current.doc,current);
+      }
+    }
+    if(!draft||screen!=='edit')throw changed();
+    const {doc,index}=draft;
+    if(op==='proof'){
+      if(!allowed(d,'submit')||!doc.clips.length)throw changed();
+      return repaint('proof');
+    }
+    if(op==='tab')draft.tab=value;
+    else if(op==='choose'){
+      m.check(m.whole(Number(value),0,doc.clips.length-1));
+      draft.index=Number(value);draft.tab='clip';
+    }else if(op==='split')draft.tab='split';
+    else if(op==='undo'||op==='redo'){
+      const undo=op==='undo',list=undo?draft.past:draft.future;
+      if(!list.length)return;
+      (undo?draft.future:draft.past).push(remember());return restore(list.pop());
+    }else if(op==='no-music')return change(m.edit(doc,'music',0,null),index);
+    else if(['copy','move','remove'].includes(op)){
+      return change(m.edit(doc,op,index,Number(value)),op==='copy'?index+1:op==='move'?Number(value):index);
+    }else if(op!=='reset')throw changed();
+    repaint('edit');
+  }
+  function submit(op,fields){
+    guard();status('');
+    if(op==='confirm'&&screen==='confirm'&&fields.yes==='on')return permit();
+    if(screen!=='edit'||!draft)throw changed();
+    const {doc,index}=draft;
+    const next=m.formEdit(doc,index,op,fields);
+    const focus=op==='title'?doc.clips.length:op==='split'?index+1:index;
+    return change(next,focus,['music','settings'].includes(op)?op:'clip');
+  }
+  root.addEventListener('click',e=>{
+    const btn=e.target.closest('button[data-reel]');
+    if(!btn)return;
+    e.preventDefault();e.stopPropagation();
+    if(!e.isTrusted)return;
+    options.run(()=>action(btn.dataset.reel,btn.dataset.value));
+  },hooks);
+  root.addEventListener('input',()=>{
+    if(screen==='edit')dirty=true;
+  },hooks);
+  root.addEventListener('submit',e=>{
+    e.preventDefault();e.stopPropagation();
+    if(!e.isTrusted)return;
+    const fields=Object.fromEntries(new FormData(e.target));
+    options.run(()=>submit(e.target.dataset.cut,fields));
+  },hooks);
+  function acknowledge(op){
+    if(op==='submit')draft=null;
+    applied=true;dirty=false;screen='lobby';proof=confirm=null;
+    set(body,h`<p role="status">${t('處理中…')}</p>`);
+  }
+  return {stop,refresh,back,acknowledge,hasDraft:()=>!!draft,fail:e=>failure(e,options.message)};
+}

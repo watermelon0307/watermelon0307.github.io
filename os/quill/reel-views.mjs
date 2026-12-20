@@ -63,7 +63,7 @@ function timeline(doc,selected){
     </button>`)}
   </div>`;
 }
-function panel(doc,n){
+function panel(doc,n,local=true){
   const clip=doc.clips[n];
   if(!clip)return h`<p>${t('加入第一段素材或字卡，開始剪接。')}</p>`;
   const type=clip.media?.kind;
@@ -85,9 +85,9 @@ function panel(doc,n){
     ${type==='video'&&h`<small>${t('影片預設靜音。調高音量前，請確認原音適合使用。')}</small>`}
     ${apply()}
   </form>
-  <div class="row">${button('split','在播放點分割')}${button('copy','複製片段')}${button('remove','移除片段','','danger')}</div>`;
+  <div class="row">${(local||length(clip)>=6)&&button('split',local?'在播放點分割':'分割片段')}${button('copy','複製片段')}${button('remove','移除片段','','danger')}</div>`;
 }
-function music(doc){
+function music(doc,pick=true){
   const m=doc.music;
   return h`<p>${t('配樂從指定位置開始，播放到原檔或影片結束。剪短影片後請核對起點。')}</p>
     ${m&&h`<form data-cut="music">
@@ -97,7 +97,7 @@ function music(doc){
         ${gain(m.volume)}</div>${apply()}
       ${m.start>=duration(doc)&&h`<small class="accent">${t('目前配樂在片尾之後，匯出時聽不到。')}</small>`}
     </form>`}
-    <div class="row">${button('pick',m?'更換配樂':'選擇配樂','music')}${m&&button('no-music','移除配樂','','danger')}</div>`;
+    <div class="row">${pick&&button('pick',m?'更換配樂':'選擇配樂','music')}${m&&button('no-music','移除配樂','','danger')}</div>`;
 }
 function output(doc,ready){
   return h`<h3>${t('匯出到裝置')}</h3>
@@ -187,4 +187,20 @@ const errors={
 };
 export function message(e){
   return t(Object.hasOwn(errors,e?.message)?errors[e.message]:'操作未完成，請重試。');
+}
+
+// Shared editing uses the same cut fields without the local file picker,
+// transport, export or storage actions.
+export {kind,shape,theme,timeline};
+export function cutFields(doc,n,tab){
+  if(tab==='title')return h`<form data-cut="title">${line('caption','字卡文字','',80,true)}
+    ${seconds('to','長度（秒）',30,3,3000)}${apply('加入字卡')}</form>`;
+  if(tab==='settings')return h`<form data-cut="settings">${preferences(doc)}${apply()}</form>`;
+  if(tab==='music')return music(doc,false);
+  if(tab==='split'){
+    const end=length(doc.clips[n]);
+    return h`<form data-cut="split">${seconds('at','從本段開始（秒）',Math.floor(end/2),3,end-3)}
+      <small>${t('分割後兩段的淡化會歸零。')}</small>${apply('分割片段')}</form>`;
+  }
+  return panel(doc,n,false);
 }

@@ -56,14 +56,14 @@ export class Quill extends LinkRoom{
     const pending=this.pending;
     try{return await super.commit();}
     finally{
-      // An uncertain media upload can only look up its durable receipt.
-      // Never retain a retry payload after the recording panel has closed.
-      if(pending?.method==='sample'&&pending===this.pending)this.pending={nonce:pending.nonce};
+      // Look up an uncertain receipt without retaining a media upload or
+      // reissuing a cut-list mutation after the shared panel has closed.
+      if(['sample','cut'].includes(pending?.method)&&pending===this.pending)this.pending={nonce:pending.nonce};
     }
   }
   pause(){
     // The receipt number can survive suspension. The media must not.
-    if(this.pending?.method==='sample')this.pending={nonce:this.pending.nonce};
+    if(['sample','cut'].includes(this.pending?.method))this.pending={nonce:this.pending.nonce};
     super.pause();
   }
   async peers(){
@@ -98,6 +98,9 @@ export class Quill extends LinkRoom{
         }
       }
       this.data=d;this.log=log;
+      // A privacy setting can invalidate a cut without changing the
+      // manuscript tick. Only a mounted co-editing panel checks its grant.
+      this.onProjection?.(d);
     }
     return this.error||!old||(t.id?old.tick!==this.data.tick||old.phase!==this.data.phase||
       old.peer!==this.data.peer||old.remark!==this.data.remark||old.samples?.until!==this.data.samples?.until||
