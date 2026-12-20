@@ -6,7 +6,7 @@ const read = name => readFileSync(name,'utf8');
 const matches = (text,re) => [...text.matchAll(re)].map(m=>m[1]);
 const uniq = list => [...new Set(list)].sort();
 // 僅列入產品、服務端及管理端的原始碼，排除工具、第三方庫與建置產物。
-const roots = ['os','theme-studio','cyber-life-neon-city','design-system','intro','legal','ncm_web','ops',
+const roots = ['os','oc-studio','theme-studio','cyber-life-neon-city','design-system','intro','legal','ncm_web','ops',
   'preview','roles','native','supabase','deploy/server','music-server','phone_mcp'];
 // Capacitor copies the same website into all three ignored directories.
 // A local sync must not change the source inventory or duplicate routes.
@@ -20,7 +20,7 @@ function files(dir) {
   if (!existsSync(dir)) return list;
   for (const ent of readdirSync(dir,{withFileTypes:true})) {
     const path = join(dir,ent.name);
-    if (bundledWeb.has(path)) continue;
+    if (bundledWeb.has(path) || path===join('oc-studio','draco')) continue;
     if (dir!=='.' && ent.isDirectory() && !['lib','vendor','node_modules','dist','build','.git'].includes(ent.name)) list.push(...files(path));
     if (ent.isFile() && /\.(?:html|m?js|ts|sql)$/.test(ent.name) && !/(?:\.min\.js|_test\.ts|\.d\.ts)$/.test(ent.name)) list.push(path);
   }
@@ -73,7 +73,7 @@ for (const file of source) {
   sites(apiRoutes,file,lines,/\.(get|post|put|patch|delete|all)\(\s*["'`](\/api\/[^"'`?$]*)["'`](?=\s*,\s*(?:async\s*)?(?:function\b|\(|[\w$]+\s*=>))/gi,
     m=>m[1].toUpperCase()+' '+m[2].replace(/:[\w-]+/g,':param'));
   sites(schemas,file,lines,/\bcreate\s+table\s+(?:if\s+not\s+exists\s+)?(?:[\w"]+\.)?["`\[]?([a-zA-Z_]\w*)/gi,
-    m=>(file.endsWith('.sql')?'PostgreSQL ':'SQLite ')+m[1].toLowerCase());
+    m=>(file.endsWith('.sql')||file.startsWith('supabase/functions/')?'PostgreSQL ':'SQLite ')+m[1].toLowerCase());
   sites(accesses,file,lines,/\b(localStorage|sessionStorage)\.(getItem|setItem|removeItem)\(\s*['"`]([\w.:-]{2,100})['"`]/g,
     m=>m[1]+' '+m[2]+' '+m[3]);
   sites(menus,file,lines,/\b(registerMenu|openMenuFor)\s*\(|\b(contextmenu|oncontextmenu)\b/gi,m=>m[1]||m[2].toLowerCase());
