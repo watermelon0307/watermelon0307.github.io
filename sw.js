@@ -186,10 +186,10 @@ const DREAM_BUNDLE = ["os/Dream.html", "os/dream.css?v=20261217b", "os/dream-sto
 const CLOCK_BUNDLE = ["os/Clock.dc.html", "os/clock3d.js", "os/slash.js", "os/skin/Clock.css"];
 // 用過 ANGEL.NET 才保留整套程式，斷網可管理分享權限。無影音串流、使用者貼文或 API 快取。
 const ANGEL_BUNDLE = [
-  "os/Angel.html", "os/ncm-client.js", "os/angel/angel.css?v=20261220shelf",
-  "os/air/album.css", "os/air/album.mjs", "os/air/story.css", "os/air/letters.mjs", "os/air/story.mjs",
-  "os/angel/an-core.js?v=20261220shelf", "os/angel/an-feed.js?v=20261217vis", "os/angel/an-people.js?v=20261217contacts1",
-  "os/angel/an-club.js?v=20261220tap", "os/angel/an-room.js?v=20261217af", "os/angel/an-library.js?v=20261220lineup", "os/angel/studio.mjs", "os/angel/special.mjs", "os/angel/ensemble.mjs", "os/angel/playlist.mjs", "os/angel/lineup.mjs", "os/angel/shelf.mjs", "os/angel/recording.mjs", "os/air/voiceover.mjs", "os/air/compressed.mjs", "os/air/wav.mjs", "os/air/program-file.mjs", "os/angel/an-fm.js?v=20261220shelf",
+  "os/Angel.html", "os/ncm-client.js", "os/angel/angel.css?v=20261220carry",
+  "os/air/carry.mjs", "os/air/album.css", "os/air/album.mjs", "os/air/story.css", "os/air/letters.mjs", "os/air/story.mjs",
+  "os/angel/an-core.js?v=20261220carry", "os/angel/an-feed.js?v=20261217vis", "os/angel/an-people.js?v=20261217contacts1",
+  "os/angel/an-club.js?v=20261220tap", "os/angel/an-room.js?v=20261217af", "os/angel/an-library.js?v=20261220lineup", "os/angel/studio.mjs", "os/angel/special.mjs", "os/angel/ensemble.mjs", "os/angel/playlist.mjs", "os/angel/lineup.mjs", "os/angel/shelf.mjs", "os/angel/recording.mjs", "os/air/voiceover.mjs", "os/air/compressed.mjs", "os/air/wav.mjs", "os/air/program-file.mjs", "os/angel/an-fm.js?v=20261220carry",
   "os/angel/an-space.js?v=20261217vis", "os/angel/an-settings.js?v=20261217world1", "os/angel/an-main.js?v=20261218air"
 ];
 // 聊天朗讀和 ANGEL FM 共用外殼的播放程式。用過其中一個入口時，
@@ -443,7 +443,7 @@ const STARTUP_COPIES = [
   ["os/chat-sing.js",31069,"206239a7f9f7ef997d2285d98a99dda6a91ab503599f4b3facf4688aea07b73e"],
   ["os/sing-client.js",11604,"e84a8e5dbc6ad60dfe37138853013a2cbb337835a8a89a2671ac4c5a0c74f938"],
   ["yw-audio.css",14354,"f705bd46eeba6b24d2fd4b7c2010fe867012c46cf1552fde94caea59c0312ced"],
-  ["yw-audio.js",45548,"cd17fad8d117d231501f316702893e745f24160e79eb2988f308c1da5cc42943"],
+  ["yw-audio.js",45586,"880c4e0ffcfbb9de3938729bbdb4de6dcba138d3f2322cccc3529154d0e6b95a"],
   ["yw-call-avatar.js",16465,"ded5a077e2436596523d787bed2cefcbdcdc5655c918c40b1f322f1026b57d74"],
   ["yw-call-l2d.css",4774,"40216575c68e7dc21cb0761c41b30d9ade0d6535329e506052e7866897b76218"],
   ["yw-call-l2d.js",15672,"e1c7166f71d3d9d2dc4ac9469739445e8affd1ac3fa8a9c2a98089a141d0484c"],
@@ -517,7 +517,7 @@ const STARTUP_COPIES = [
   ["yw-discover.css",1202,"9513b1a83dd0f56e84b9fc2c09373752830f7ae0a22df372a678c323d38bdcbf"],
   ["yw-discover.js",3520,"8186ad90b5962b25ab5d0cb806e4ece6080e7612b5ec0e54ec63918928313a99"],
   ["yw-gift.js",10213,"ecc706ca5ad1ba61d14e829a5e44c26faeae5425be0539fb7edf31e589946be5"],
-  ["yw-listen-log.js",7291,"a322680bc3b5212004d6ca65e6df585c256b8509f00e1c9c3818cec2d8f1d33f"],
+  ["yw-listen-log.js",7530,"153a27aa1ae3c9831bd15d357cef8e22b36690bf9d97d6768503885d3757207f"],
   ["yw-moss-live.js",29816,"e1379c09b4583dedd52ba61891bbcc4691e3121e8505b9ef1209c1c4be7255ee"],
   ["yw-music-account.js",6355,"afedc9e39dcc49c32b878faefe5af3a459eba9e2ec3b920b5a64275612c2ef8b"],
   ["yw-music-companion.css",3882,"e2c9e388fd957db039efdc4115a839eebff28256c3ef62c4e18b462ba78000ea"],

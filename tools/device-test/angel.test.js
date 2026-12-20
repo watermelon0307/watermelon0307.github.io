@@ -1723,11 +1723,11 @@ module.exports = async function (t) {
     t.ok(/home\?view=conversation/.test(src) && /conversationIntent\.send/.test(src), '「和 TA 聊天」走既有的聊天室入口');
     t.ok(/\/prof'/.test(src) && /t\.post\("\/api\/an\/account\/:id\/prof", wrap/.test(app) && /D\.db\.tx\(\(\) => N\.setProf\(D/.test(app), '設定路由寫入包在交易裡');
     t.ok(/\.an-pf-go \{[^}]*min-height: 64px/.test(css) && /\.an-sp-blk \.an-sec \.an-link \{[^}]*min-height: 44px/.test(css), '出口按鈕、編輯主頁至少 44px');
-    t.ok(/angel\/an-people\.js\?v=20261217contacts1/.test(html) && /angel\/an-core\.js\?v=20261220shelf/.test(html) && /angel\/angel\.css\?v=20261220shelf/.test(html), 'Angel.html 換了改到的三個檔的 ?v=');
+    t.ok(/angel\/an-people\.js\?v=20261217contacts1/.test(html) && /angel\/an-core\.js\?v=20261220carry/.test(html) && /angel\/angel\.css\?v=20261220carry/.test(html), 'Angel.html 換了改到的三個檔的 ?v=');
     const worker=fs.readFileSync(path.join(t.root,'sw.js'),'utf8');
     const angelAssets=[...html.matchAll(/(?:href|src)="(angel\/[^"?]+\.(?:js|css)\?v=[^"]+)"/g)].map(m=>'os/'+m[1]);
     t.ok(angelAssets.length>=10&&angelAssets.every(p=>worker.includes(JSON.stringify(p))),'Angel.html 的每個版本化腳本和樣式都使用與離線快取相同的網址');
-    t.ok(angelAssets.includes('os/angel/an-fm.js?v=20261220shelf')&&worker.includes('"os/angel/special.mjs"')&&worker.includes('"os/angel/ensemble.mjs"')&&worker.includes('"os/angel/playlist.mjs"')&&worker.includes('"os/air/story.mjs"')&&worker.includes('"os/air/letters.mjs"')&&!worker.includes('"os/air/letters.mp3"'),'特輯更新同時提供播放器與獨立編輯器');
+    t.ok(angelAssets.includes('os/angel/an-fm.js?v=20261220carry')&&worker.includes('"os/angel/special.mjs"')&&worker.includes('"os/angel/ensemble.mjs"')&&worker.includes('"os/angel/playlist.mjs"')&&worker.includes('"os/air/story.mjs"')&&worker.includes('"os/air/letters.mjs"')&&!worker.includes('"os/air/letters.mp3"'),'特輯更新同時提供播放器與獨立編輯器');
     t.ok(worker.includes('"os/angel/recording.mjs"')&&worker.includes('"os/air/voiceover.mjs"')&&worker.includes('"os/air/compressed.mjs"')&&worker.includes('"os/air/album.mjs"'),'電台匯出與共用配樂編碼可離線開啟');
     t.ok(angelAssets.includes('os/angel/an-library.js?v=20261220lineup')&&worker.includes('"os/angel/lineup.mjs"')&&worker.includes('"os/angel/shelf.mjs"'),'原創連播與收聽清單可一併快取');
   }
@@ -1993,7 +1993,7 @@ module.exports = async function (t) {
     t.ok(/genLabel/.test(src) && /AI 生成/.test(src) && /改期前/.test(src), '角色的表態標 AI 生成；改期前的另外標');
     t.ok(/\.an-ev-seg button \{[^}]*height: 44px/.test(css) && /\.an-field \.an-ev-at \{[^}]*min-height: 46px/.test(css), '表態按鈕 44px、時間欄 46px');
     t.ok(/t\.post\("\/api\/an\/event\/:id\/time", wrap[\s\S]{0,120}D\.db\.tx\(\(\) => N\.reschedule/.test(app) && /t\.post\("\/api\/an\/event\/:id\/rsvp", wrap[\s\S]{0,120}D\.db\.tx\(\(\) => N\.rsvp/.test(app) && /t\.get\("\/api\/an\/event\/:id"/.test(app), 'index.app.js 有三條路由，寫入包在交易裡');
-    t.ok(/an-club\.js\?v=20261220tap/.test(html) && /angel\.css\?v=20261220shelf/.test(html), '活動分頁載入有出席功能的版本');
+    t.ok(/an-club\.js\?v=20261220tap/.test(html) && /angel\.css\?v=20261220carry/.test(html), '活動分頁載入有出席功能的版本');
     t.ok(/type="datetime-local"/.test(gi) && /G\.newActivity = function/.test(gi) && /opOf\(a\)/.test(gi), '群活動：開始時間欄、改期通知帶每一版的 operationId');
     t.ok(/\(window\.GR\.newActivity \|\| startActivity\)\(\)/.test(fs.readFileSync(path.join(t.root, 'os/group.js'), 'utf8')), '群聊工具列的「群活動」也走有時間的版本');
   }
@@ -2206,7 +2206,7 @@ module.exports = async function (t) {
       t.ok(new RegExp(r.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + ', wrap\\(async[\\s\\S]{0,200}D\\.db\\.tx\\(').test(app), '路由包在交易裡：' + r);
     t.ok(/t\.post\("\/api\/an\/rooms\/:id\/book"[\s\S]{0,300}signal: c\.req\.raw\.signal/.test(app) && /angel_book: "ANGEL\.NET 讀書會"/.test(app), '請成員聊聊的請求取消會傳下去；用量頁有「ANGEL.NET 讀書會」');
     t.ok((rk3.match(/say\(D, /g) || []).length === 1 && /gen: 'ai', text: g1\.text, basis: \{ facts: g1\.facts \}/.test(rk3) && !/Math\.random|templates/.test(rk3), '讀書會只有一個寫入點（gen=ai＋basis），沒有範本句和亂數');
-    t.ok(/an-club\.js\?v=20261220tap/.test(html) && /angel\.css\?v=20261220shelf/.test(html), '讀書會頁載入新版社團程式與既有樣式');
+    t.ok(/an-club\.js\?v=20261220tap/.test(html) && /angel\.css\?v=20261220carry/.test(html), '讀書會頁載入新版社團程式與既有樣式');
   }
 
   // ---------- K4b：舊版社團搬到新版（不刪舊功能） ----------
