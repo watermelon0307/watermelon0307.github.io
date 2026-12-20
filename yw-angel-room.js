@@ -1547,6 +1547,22 @@
     return {id:row.id,at:Number(row.created_at),title:row.title,parts:parts.length,
       kind:studio?'studio':'special',songs,ms};
   }
+  // Return only local original scores and captions to the file writer.
+  // The wider playback view contains personal context and provider data.
+  function fmRecording(D,id,sid){
+    if(typeof D.current!=='function'||!L().current(D))return err('身分已變更，請重開電台。',409);
+    const room=fmReader(D,id);
+    if(!room||room.error)return room;
+    if(!canManage(D.db,room))return err('請使用自己管理的電台。',403);
+    const row=listenEpisode(D.db,room.id,sid);
+    if(!row)return null;
+    const item=lineupItem(row);
+    if(!item||item.kind==='special'&&row.host!==room.host)
+      return err('只可匯出自編節目和本站原創配樂特輯。',403);
+    const copy=studioForm({title:row.title,parts:J(row.segs,[]).map(({caption,score})=>({text:caption,score}))});
+    if(!copy)return err('無法匯出，已保留原稿。',409);
+    return {v:1,kind:item.kind,at:item.at,stationAt:Number(room.created_at),...copy};
+  }
   function fmLineup(D,id,p){
     if(typeof D.current!=='function'||!L().current(D))return err('身分已變更，請重開電台。',409);
     const room=fmReader(D,id);
@@ -1682,7 +1698,7 @@
     db.setSetting(FM_KEY.cfg, { dayCap: n });
     return fmCfgView(D);
   }
-  Object.assign(API, { FM: FM, FM_TAG: FM_TAG, FM_STEP: FM_STEP, FM_FROM: FM_FROM, fmAlbum: fmAlbum, fmStudio: fmStudio, fmLibrary: fmLibrary, fmLineup, fmSearch: fmSearch, fmEpisode: fmEpisode, fmStatus: fmStatus, fmAir: fmAir, fmSpecial: fmSpecial, fmPick: fmPick, fmDelete: fmDelete, fmPlayed: fmPlayed, fmCfg: fmCfgView, setFmCfg: setFmCfg });
+  Object.assign(API, { FM: FM, FM_TAG: FM_TAG, FM_STEP: FM_STEP, FM_FROM: FM_FROM, fmAlbum: fmAlbum, fmStudio: fmStudio, fmLibrary: fmLibrary, fmLineup, fmRecording, fmSearch: fmSearch, fmEpisode: fmEpisode, fmStatus: fmStatus, fmAir: fmAir, fmSpecial: fmSpecial, fmPick: fmPick, fmDelete: fmDelete, fmPlayed: fmPlayed, fmCfg: fmCfgView, setFmCfg: setFmCfg });
 
   // ======================================================================
   // 深夜故事（F2）：主持人（你的角色）寫給你的睡前故事，存成這個電台的一集（an_shows，basis.kind 'story'；沒有新表、沒有新欄位）
