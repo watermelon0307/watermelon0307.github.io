@@ -184,3 +184,5 @@
 #air .sample{font-size:13px;padding-inline:9px;background:var(--soft);color:var(--blue);gap:5px}
 #air .sample .ic{width:18px;height:18px}
 #air .sample[data-state]{color:var(--contrast);background:var(--accent);border-color:transparent}
+#air .introReview{white-space:normal;display:grid;gap:7px}
+#air .introReview p{white-space:pre-wrap;margin:0}

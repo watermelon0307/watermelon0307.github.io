@@ -2,7 +2,7 @@
 // No browser storage, autoplay, names, comments or local prediction of totals.
 import {h} from '../shared/markup.mjs';
 import {trackNames} from './music.mjs';
-import {button,song,submit,sample,sampleHint} from './views.mjs';
+import {button,song,submit,sample,sampleHint,intro} from './views.mjs';
 import {t} from './strings.mjs';
 
 const ids=Object.keys(trackNames);
@@ -87,6 +87,7 @@ function results(show,deck){
     ${p.queued?h`<p>${t('本輪已採用')} · ${song(p.queued)}</p>`:
       choose&&h`<small>${full?t('待播已滿，請先移除或播放一首。'):
         t('只加到隊尾，不會中斷正在播放的曲目。每輪可採用一次。')}</small>`}
+    ${p.queued&&intro(show,p.queued)}
     <div class="row">${button('queue',t('待播清單'))}${show.host&&!show.muted&&button('pollNew',t('再開一輪'))}</div>`;
 }
 export function view(show,deck){

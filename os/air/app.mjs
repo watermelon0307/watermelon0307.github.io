@@ -55,7 +55,7 @@ function paintSamples(){
 function sample(button,d){
   const track=trackFor(button);
   const valid=()=>d&&active(d)&&s.show?.phase==='live'&&sheet.open&&
-    ['pollNew','pollView','tracks','queue'].includes(d.type)&&!document.hidden;
+    (['pollNew','pollView','tracks','queue'].includes(d.type)||d.cue?.track===track)&&!document.hidden;
   if(!valid()||!v.song(track))return;
   if(!music.level)return status(t('配樂音量為零。請先回到現場調高配樂音量。'),true);
   status();
@@ -165,7 +165,10 @@ function renderMusic(force=false) {
     if (s.show.phase==='live') {
       renderedIndex=now.index;
       patch($('#mixer'),v.mixer(s.show,music,playing,now));
-      if(modal?.type==='pollView'&&s.show.poll?.stage==='closed'&&modal.mixIndex!==now.index&&active(modal)){
+      if(modal?.type==='pollView'&&s.show.poll?.stage==='closed'&&active(modal)){
+        // A text seat may start or end while the tally is open. Only
+        // the selected track is eligible, and permissions stay current.
+        modal.show=s.show;
         modal.mixIndex=now.index;
         patch($('#body'),poll.view(s.show,now));
       }
@@ -462,29 +465,30 @@ async function handleScript(key,id,d){
   throw fault('CHANGED');
 }
 
-async function cast(show) {
+async function cast(show,track) {
   require(mayWrite(s.show,show,s.time()),'LINK_AIR_DESK');
   const d=dialog('progress',t('角色主持'),t('準備中…'),{writer:true});
   try {
     const m=await import('./program.mjs');
     if (!active(d)) return;
     const actors=await m.castList(W,d.controller.signal);
-    if (active(d)&&s.show?.id===show.id)dialog('actor',t('角色主持'),v.actorSelect(actors),{actors,m});
+    const cue=track?Object.freeze({track,...m.songCard(track)}):null;
+    if(active(d))dialog('actor',cue?t('角色串場'):t('角色主持'),v.actorSelect(actors,cue),{actors,m,cue});
   }catch(e){if(active(d))close();throw e;}
 }
 async function selectActor(form,d) {
   const actor=d.actors[Number(form.actor)],m=d.m;
   require(actor);
-  if (form.method==='station'){
+  if (!d.cue&&form.method==='station'){
     const stations=await m.stations(W,actor,d.controller.signal);
     if(active(d))dialog('station',actor.name,v.stations(stations),{stations,actor,m});
   }else{
     const preview=await m.proposal(W,actor,d.controller.signal);
-    if(active(d))dialog('brief',t('主持稿'),v.preview(actor,preview),{preview,actor,m});
+    if(active(d))dialog('brief',t('主持稿'),v.preview(actor,preview,d.cue),{preview,actor,m,cue:d.cue});
   }
 }
 function examine(d,draft){
-  if (active(d)) dialog('publish',t('發布前確認'),v.finalDraft(draft),{draft,m:d.m});
+  if (active(d)) dialog('publish',t('發布前確認'),v.finalDraft(draft,d.cue),{draft,m:d.m,cue:d.cue});
 }
 async function perform(d) {
   const {show,actor,m,preview,content}=d;
@@ -630,6 +634,14 @@ async function action(key,id,d){
   }
   if(['scriptRead','scriptPart','scriptBack','scriptSend'].includes(key))return handleScript(key,id,d);
   if(key==='cast')return cast(a);
+  if(key==='intro'){
+    require(d&&active(d)&&mayWrite(a,d.show,s.time())&&v.song(id),'LINK_AIR_DESK');
+    const current=deck();
+    const listed=d.type==='queue'&&(current.cue?.track===id||current.queue.includes(id));
+    const picked=d.type==='pollView'&&a.poll?.stage==='closed'&&a.poll.queued===id;
+    require(listed||picked,'LINK_AIR_STALE');
+    return cast(a,id);
+  }
   if(key==='station'){
     const station=d.stations[Number(id)];
     require(station);
@@ -693,8 +705,9 @@ async function send(type,f,d) {
     }
     case 'actor':return selectActor(f,d);
     case 'brief':{
-      const content=d.m.hostCopy(d.actor,text(f.theme),f.style,lang());
-      const data={m:d.m,actor:d.actor,preview:d.preview,content};
+      const content=d.cue?d.m.introCopy(d.actor,d.cue.track,f.theme,f.style,lang()):
+        d.m.hostCopy(d.actor,text(f.theme),f.style,lang());
+      const data={m:d.m,actor:d.actor,preview:d.preview,content,cue:d.cue};
       return dialog('prompt',t('生成前確認'),v.draftPrompt(data),data);
     }
     case 'publish':{
@@ -730,6 +743,9 @@ root.addEventListener('click',e=>{
 });
 root.addEventListener('input',e=>{
   if(e.target.id==='level')music.volume(Number(e.target.value));
+  if(e.target.name==='line'&&modal?.type==='publish'&&modal.cue){
+    $('#introCheck').textContent=v.proofread(modal.cue,modal.draft.actor,e.target.value);
+  }
 });
 root.addEventListener('change',e=>{
   const purpose=e.target.form?.dataset.form;

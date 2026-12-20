@@ -1,5 +1,22 @@
 // Traditional Chinese is the canonical key. Translations are loaded with air only.
 const rows=`
+請核對曲名，建議在稿中提到一次。|请核对曲名，建议在稿中提到一次。|曲名を確認してください。紹介には一度だけ入れるのがおすすめです。|곡명을 확인하세요. 소개에는 한 번만 넣는 것이 좋아요.|Check the track title. Try mentioning it once.
+串場稍長，建議精簡為一兩句。|串场稍长，建议精简为一两句。|少し長いので一、二文にまとめてみてください。|소개가 조금 길어요. 한두 문장으로 줄여 보세요.|This intro is long. Try one or two sentences.
+署名會自動加上，可以刪除稿首的角色名。|署名会自动加上，可以删除稿首的角色名。|名前は自動で表示されます。冒頭の役名は削除できます。|이름은 자동으로 표시돼요. 문장 앞의 캐릭터 이름은 지워도 돼요.|The character is credited automatically. You can remove their name at the start.
+角色串場|角色串场|キャラクターの曲紹介|캐릭터 곡 소개|Character intro
+用這首寫串場|用这首写串场|この曲の紹介を書く|이 곡 소개 쓰기|Write an intro
+只帶入這首歌的曲名和曲風。名單、投票與現場留言都不會帶入。|只带入这首歌的曲名和曲风。名单、投票与现场留言都不会带入。|曲名と曲調だけを使います。メンバー、投票やコメントは含めません。|곡명과 곡 분위기만 가져와요. 참여자, 투표와 실시간 댓글은 포함하지 않아요.|Only the track title and musical description are carried over. No member lists, votes or live comments.
+選一位角色替這首歌寫一段介紹。稍後可以檢查內容和模型，再決定要不要生成。|选一位角色替这首歌写一段介绍。稍后可以检查内容和模型，再决定要不要生成。|この曲を紹介するキャラクターを選んでください。生成する前に内容とモデルを確認できます。|이 곡을 소개할 캐릭터를 고르세요. 생성 전 내용과 모델을 확인할 수 있어요.|Pick a character to introduce the song. Review the material and model before you decide to generate.
+補充主題（選填）|补充主题（选填）|テーマを追加（任意）|주제 추가 (선택)|Extra theme (optional)
+柔和小調，音符像細雨|柔和小调，音符像细雨|小雨のような柔らかい短調|가랑비 같은 부드러운 단조|Soft minor notes like fine rain
+明亮短音與拍點|明亮短音与拍点|明るい短音と拍のきざみ|밝고 짧은 음과 박자|Short, bright notes and a marked beat
+緩慢浮起的小調和弦|缓慢浮起的小调和弦|ゆっくり浮かぶ短調の和音|천천히 떠오르는 단조 화음|Minor chords rising slowly
+輕快的搖擺節奏|轻快的摇摆节奏|軽やかなスウィング|경쾌한 스윙 리듬|A light swinging rhythm
+搖擺的小調與脈動|摇摆的小调与脉动|短調のスウィングと鼓動|스윙하는 단조와 맥박|A pulsing minor swing
+音色緩慢展開|音色缓慢展开|徐々に広がる音色|천천히 펼쳐지는 음색|Tones unfolding slowly
+圓潤的循環琶音|圆润的循环琶音|丸い音のアルペジオの繰り返し|둥근 음색의 반복 아르페지오|Warm, repeating arpeggios
+清脆的跳進音型|清脆的跳进音型|くっきりした跳躍の旋律|맑게 도약하는 선율|Crisp melodic leaps
+一高一低的短音|一高一低的短音|高低交互の短い音|높고 낮은 짧은 음의 교차|Short notes alternating high and low
 試聽 8 秒|试听 8 秒|8秒試聴|8초 미리 듣기|Preview 8s
 停止試聽|停止试听|試聴を停止|미리 듣기 중지|Stop preview
 只有你聽得到試聽片段。結束後，已開啟的配樂會接回現場進度。|只有你听得到试听片段。结束后，已开启的配乐会接回现场进度。|試聴は自分だけに聞こえます。音楽をオンにしていた場合は試聴後にライブの位置に戻ります。|미리 듣기는 나에게만 들려요. 배경 음악이 켜져 있었다면 미리 듣기가 끝나면 실시간 재생 위치로 돌아가요.|Only you hear the preview. If music was on, it returns to the live position afterward.

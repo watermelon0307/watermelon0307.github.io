@@ -1,7 +1,7 @@
 import {h} from '../shared/markup.mjs';
 import {t,lang} from './strings.mjs';
 import {scores,baseTracks,trackNames} from './music.mjs';
-import {guestWriter,canInvite,seats} from './session.mjs';
+import {guestWriter,canInvite,seats,mayWrite} from './session.mjs';
 
 const paths={
  back:'M14 5 7 12l7 7',reload:'M20 11a8 8 0 1 0-2 6M20 4v7h-7',close:'M6 6l12 12M6 18 18 6',
@@ -278,11 +278,14 @@ export function library(host,show,deck){
     ${ready&&h`<small>${t('群友會看到點歌和附言。主持人採用後，待播只留曲名，撤回留言不會取消已排入的歌。')}</small>`}
     ${area('text',t('附言（選填）'),60,'',false)}${submit(t('送出點歌'))}</form>`}`;
 }
+export const intro=(show,k)=>mayWrite(show)&&!!song(k)&&
+  button('intro',t('用這首寫串場'),'flat',k);
 export function setlist(s,deck){
   const {cue,queue}=deck;
   return h`<div class="row">
     <strong class="grow">${cue?h`♫　${song(cue.track)}`:t('等待下一首')}</strong>
     <small>${queue.length} / 8</small></div>
+    ${cue&&intro(s,cue.track)}
     ${s.host&&h`<p>${t('每次調整都會同步到本場。停止或跳過會結束目前這首，保留其他待播曲目。')}</p>`}
     <div class="row">
       ${s.host&&queue.length>0&&button('advanceSong',cue?t('跳到下一首'):t('開始連播'),'primary')}
@@ -292,7 +295,7 @@ export function setlist(s,deck){
     ${!queue.length&&h`<p class="quiet">${t('待播清單是空的')}</p>`}
     ${!!queue.length&&sampleHint()}
     ${queue.map((key,i)=>h`<div class="member score">
-      <strong><small>${i+1}　</small>${song(key)}</strong>${sample(key)}
+      <strong><small>${i+1}　</small>${song(key)}</strong>${sample(key)}${intro(s,key)}
       ${s.host&&h`<div class="row">
         ${i>0&&button('songUp',t('往前移'),'',i)}
         ${i<queue.length-1&&button('songDown',t('往後移'),'',i)}
@@ -300,36 +303,64 @@ export function setlist(s,deck){
       </div>`}
     </div>`)}`;
 }
-export function actorSelect(actors) {
+function cueLabel(cue){
+  return h`<div class="row"><strong class="grow">♫ ${cue.title}</strong>${sample(cue.track)}</div>
+    <small>${cue.sound}</small><small>${t('只帶入這首歌的曲名和曲風。名單、投票與現場留言都不會帶入。')}</small>`;
+}
+export function actorSelect(actors,cue) {
   return actors.length?h`<form data-form="actor">
-    <p>${t('選一位可以參加群聊的角色。角色資料留在本機，最後由你確認要公開的片段。')}</p>
+    ${cue&&cueLabel(cue)}
+    <p>${cue?t('選一位角色替這首歌寫一段介紹。稍後可以檢查內容和模型，再決定要不要生成。'):t('選一位可以參加群聊的角色。角色資料留在本機，最後由你確認要公開的片段。')}</p>
     ${select('actor',actors.map((a,i)=>option(i,'#'+(i+1)+' · '+a.name)),t('角色'))}
-    ${select('method',[option('draft',t('請角色撰寫主持稿')),option('station',t('選取本機電台的一段稿件'))],t('來源'))}
+    ${!cue&&select('method',[option('draft',t('請角色撰寫主持稿')),option('station',t('選取本機電台的一段稿件'))],t('來源'))}
     ${submit(t('下一步'))}</form>`:h`<p>${t('目前沒有能參與的角色。請確認角色的群聊與暫停設定。')}</p>`;
 }
-export function preview(actor,info){
+export function preview(actor,info,cue){
   const r=info.route;
   return h`<form data-form="brief"><strong>${actor.name}</strong>
     <small>${r.mode==='official'?t('餘溫官方'):t('自訂模型')} · ${r.provider} · ${r.model}</small>
-    ${area('theme',t('這一段的主題'),240)}
+    ${cue&&cueLabel(cue)}
+    ${cue?area('theme',t('補充主題（選填）'),240,'',false):area('theme',t('這一段的主題'),240)}
     ${area('style',t('說話習慣（選填）'),360,'',false)}
     ${info.excerpt&&button('excerpt',t('帶入角色設定摘要'))}
     <p>${t('生成前可核對電台提供的文字。請勿輸入聽眾或其他人的私人資料。')}</p>
     ${submit(t('預覽模型輸入'))}</form>`;
 }
+function checkIntro(content){
+  // Derive this summary from the exact payload. Keep the raw input available.
+  const {track,presenter,theme,style}=JSON.parse(content.prompt);
+  return h`<section class="passage introReview">
+    <strong>${presenter} · ${track.title}</strong>
+    <p>${track.sound}</p>
+    ${theme&&h`<p><small>${t('補充主題（選填）')}</small>${theme}</p>`}
+    ${style&&h`<p><small>${t('說話習慣（選填）')}</small>${style}</p>`}
+  </section>`;
+}
 export function draftPrompt(data) {
   return h`<p>${t('這次只生成一段，不會自動發布。模型服務可能計費，輸出上限 300 tokens。')}</p>
     <b>${data.preview.route.provider} · ${data.preview.route.model}</b>
     ${data.preview.route.mode==='official'&&h`<small>${t('官方服務還會附上模型名稱、共用規則與調配台的語氣偏好。模型完成後即使用額度，取消發布也一樣。')}</small>`}
-    <details open><summary>${t('電台提供的內容')}</summary>
+    ${data.cue&&checkIntro(data.content)}
+    <details ${!data.cue&&'open'}><summary>${t('電台提供的內容')}</summary>
       <pre>${data.content.system}
 
 ${data.content.prompt}</pre></details>
     ${button('generate',t('確認生成一次'),'primary')}`;
 }
-export function finalDraft(data){
+export function proofread(cue,actor,line){
+  const value=line.trim();
+  const tips=[line.length+' / 640'];
+  if(value.split(cue.title).length!==2)tips.push(t('請核對曲名，建議在稿中提到一次。'));
+  if(value.length>(lang()==='en'?220:90))tips.push(t('串場稍長，建議精簡為一兩句。'));
+  if(value.startsWith(actor.name)&&/^\s*[：:]/.test(value.slice(actor.name.length)))
+    tips.push(t('署名會自動加上，可以刪除稿首的角色名。'));
+  return tips.join('　');
+}
+export function finalDraft(data,cue){
   return h`<form data-form="publish"><strong>AI　/　${data.actor.name}</strong>
+    ${cue&&h`<b>♫ ${cue.title}</b>`}
     ${area('line',t('主持片段'),640,data.text)}
+    ${cue&&h`<small id="introCheck" aria-live="polite">${proofread(cue,data.actor,data.text)}</small>`}
     <p>${t('請確認已獲授權且不含私人資料。將以你的名片發布，標示為 AI 角色，群友可回看。')}</p>
     ${submit(t('發布到本場節目'))}</form>`;
 }
