@@ -130,6 +130,26 @@ const strip = (o) => { const x = { ...o }; delete x.signal; return x; };
   await post({...base,distinctRoutes:true,characterId:cid,expectedRoute:route});
   ok(!last().opts.ywDistinct&&String(last().opts.system).includes(ctx.ywKinTag),'原有指定角色走既有保護');
 
+  // A reviewed character segment keeps its typed route and the all-roles
+  // family guard or the character's existing fixed family protection.
+  ctx.ywStageRole=(_,id)=>id===cid?{createdAt:71}:null;
+  const radio={system:'介紹一首曲子。',prompt:'海邊的紙飛機',distinctRoutes:true,characterId:cid,
+    expectedRoleName:'哥哥',stageActor:{created:71},expectedRoute:route};
+  const before=calls.length;
+  ok((await post({...radio,stageActor:{created:72}})).status===409&&calls.length===before,'角色變動不能重用已核准的電台請求');
+  ok((await post({...radio,expectedRoleName:'小雨'})).status===409&&calls.length===before,'人設不符不送出');
+  ok((await post(radio)).status===200&&last().opts.ywDistinct&&calls.length===before+1,'電台角色稿同一路線只試一次');
+  ok(last().model==='m-bound'&&String(last().opts.system).includes(ctx.ywKinTag+'（固定設定'),'電台使用角色綁定模型並保留該角色的親情鎖');
+  const plainId='c_plain',expected=(await probe({characterId:plainId})).body.route;
+  ctx.ywStageRole=(_,id)=>[cid,plainId].includes(id)?{createdAt:71}:null;
+  const ordinary=await post({...radio,characterId:plainId,expectedRoleName:'小雨',expectedRoute:expected,prompt:'哥哥'});
+  ok(ordinary.status===200&&last().opts.ywDistinct&&String(last().opts.system).includes(ctx.ywKinTag)&&
+    String(last().opts.system).includes('本場所有角色')&&!String(last().opts.system).includes('哥哥'),
+    '一般電台角色保護全場，不會帶入同名的私人角色');
+  await post({...radio,distinctRoutes:false});
+  ok(!last().opts.ywDistinct,'未選擇限制的原有舞台稿沿用原本策略');
+  delete ctx.ywStageRole;
+
   // 沒帶 characterId：預設服務、預設模型，計價標記照舊
   const r = await post({ ...base });
   ok(r.status === 200 && /p1 寫的/.test(r.body.text), '沒帶 characterId：回覆來自預設服務', r);

@@ -129,6 +129,7 @@ test('model draft denied on stale host seat, revoked actor or changed model',asy
     if(p.startsWith('/api/core/stage/actors/'))return profile;
     assert.equal(p,'/api/ai/design');calls++;
     assert.equal(body.maxTokens,300);
+    assert.equal(body.distinctRoutes,true);
     assert.doesNotMatch(JSON.stringify(body),/PRIVATE|hostName|listenerId/);
     return {route:result,text:'Hello'};
   }};

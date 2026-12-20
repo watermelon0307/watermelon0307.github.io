@@ -34,7 +34,7 @@ export async function proposal(W,p,signal) {
   return {route,excerpt:a.excerpt};
 }
 
-export async function generate({W,p,proposal,content,signal,current}) {
+export async function generate({W,p,proposal,content,signal,current,distinctRoutes=false}) {
   const verify=()=>require(!signal.aborted&&current(),'position_changed');
   async function recheck(){
     verify();
@@ -46,6 +46,7 @@ export async function generate({W,p,proposal,content,signal,current}) {
   const expectedRoute=proposal.route;
   const result=await W.api('/api/ai/design',{signal,body:{
     characterId:p.cid,expectedRoleName:p.name,stageActor:{created:p.created},expectedRoute,
+    ...(distinctRoutes?{distinctRoutes:true}:{}),
     fast:true,maxTokens:300,timeoutMs:48000,system:content.system,prompt:content.prompt
   }});
   await recheck();

@@ -53280,9 +53280,12 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     let ywFin = null;
     try {
       const ywLn = /^(minimal|daily|detailed|immersive|story|novel)$/.test(String(E.len || "")) ? String(E.len) : "";
-      // A reviewed, character-free score uses a blanket family guard in
-      // ywKinScan. Do not expand private names from homonyms in the catalog.
-      const ywScore = E.distinctRoutes === true && E.expectedRoute && !ywCid && !ywLn && !ywIm;
+      // Reviewed scores and role-checked radio lines opt in to one attempt
+      // per distinct route. Keep the fixed character guard or ywKinScan's
+      // all-roles guard when there is no locked character.
+      // Never expand unrelated private names from homonyms in public material.
+      const ywScore = E.distinctRoutes === true && E.expectedRoute && !ywLn && !ywIm &&
+        (!ywCid || (E.stageActor !== void 0 && Number.isSafeInteger(E.stageActor?.created)));
       const r10 = await (ywLl || A.llm.get(ywRole ? { characterId: ywCid } : {})).stream({ purpose: "task", ...ywLn ? { ywK: "chat", ywLen: ywLn } : {}, ...ywScore ? { ywDistinct: true } : {}, fast: E.fast === true, priority: E.priority !== "low", signal: ywAc?.signal, maxTokens: Math.min(E.long === true ? 6e3 : 2e3, Math.max(200, Number(E.maxTokens) || 900)), system: ywScore ? String(E.system ?? "").slice(0, 8e3) : ywKinSys(A, String(E.system ?? "").slice(0, 8e3), String(E.prompt ?? "")), messages: [{ role: "user", content: ywIm ? [ywIm, { type: "text", text: String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }] : String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }], mock: { kind: "persona", topic: String(E.prompt ?? "").slice(0, 60) } }, void 0, { onFinish: (f) => {
         ywFin = f;
       } }), ywTx = String(r10 ?? "");
