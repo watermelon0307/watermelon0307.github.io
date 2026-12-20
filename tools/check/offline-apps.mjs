@@ -17,7 +17,7 @@ const files=[
   'yw-percept.js','yw-percept-collect.js','yw-device.js','yw-device-iphone.js','yw-device-web.js',
   'yw-device-android.js','yw-device-ios.js','os/island.js','os/call-pill.js',
   'os/WorldBook.html','os/world-studio.css','os/vecmem.js','os/context-menu.js','os/world-studio.js','os/world-engine.js',
-  'os/Album.html','os/album.js','os/album-store.js','os/album-cloud.js','os/album-tools.js','os/album-studio.js',
+  'os/Album.html','os/album.js','os/album-store.js','os/album-cloud.js','os/album-sync.mjs','os/album-tools.js','os/album-studio.js',
   'os/album.css','os/favorites.js'
 ];
 async function home(page) {

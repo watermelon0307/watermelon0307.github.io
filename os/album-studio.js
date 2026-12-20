@@ -177,6 +177,7 @@
   var TABS = [['base', '基礎'], ['color', '色彩'], ['filter', '濾鏡'], ['deco', '裝飾'], ['frame', '相框'], ['priv', '隱私'], ['ai', 'AI 工具']];
   AL.edit = function (id) {
     var p = DB.byId(id); if (!p) return;
+    const verify=DB.permission(id);
     var E = { rot: 0, fh: false, fv: false, crop: 'free', str: 0, f: 'none', items: [], draw: [], mask: [], frame: 'none', cap: '', at: p.at, stamp: false };
     ADJ.forEach(function (a) { E[a[0]] = 0; });
     var hist = [], tab = 'base', mode = null, selItem = -1, img = null, prev = null, pv = null, pvK = 1;
@@ -455,8 +456,8 @@
           var out;
           try { out = render(img, E, 4096); if (E.sharp) sharpen(out); } catch (er) { toast('照片太大，處理不了'); return; }
           var png = E.frame === 'round' || !!E.alpha;
-          DB.canvasBlob(out, png ? 'image/png' : 'image/jpeg', .92).then(function (b2) { return DB.saveEdit(id, b2, x === 'copy'); }).then(function (r) {
-            if (E.frame === 'polaroid') DB.patch([x === 'copy' && r && r.id ? r.id : id], function (q) { if (q.kind.indexOf('polaroid') < 0) q.kind.push('polaroid'); });
+          DB.canvasBlob(out, png ? 'image/png' : 'image/jpeg', .92).then(async function (b2) { await verify();return DB.saveEdit(id,b2,x==='copy'); }).then(function (r) {
+            if (E.frame === 'polaroid') DB.patch([x === 'copy' && r && r.id ? r.id : id], function (q) { if (q.kind.indexOf('polaroid') < 0) q.kind.push('polaroid'); }).catch(e=>toast(e.message||'相簿未儲存'));
             toast(x === 'copy' ? '另存了一張副本' : '存好了'); close(); AL.viewerRefresh();
           }, function (er) { toast(er && er.message ? er.message : '存不進去'); });
         }, 30);
@@ -474,12 +475,13 @@
     g.putImageData(d, 0, 0);
   }
   AL.batchFilter = function (ids, f) {
+    const verify=DB.permission(ids);
     var n = 0;
     toast('套用中… 0 / ' + ids.length);
     ids.reduce(function (pr, id) {
       return pr.then(function () {
         var p = DB.byId(id); if (!p || p.video) return;
-        return srcImg(id).then(function (im) { var out = render(im, { f: f, frame: f === 'film' ? 'none' : 'none' }, 4096); return DB.canvasBlob(out, 'image/jpeg', .92); }).then(function (b) { return DB.saveEdit(id, b, false); }).then(function () { n++; if (n % 3 === 0) toast('套用中… ' + n + ' / ' + ids.length); }, function () { /* 略過 */ });
+        return srcImg(id).then(function (im) { var out = render(im, { f: f, frame: f === 'film' ? 'none' : 'none' }, 4096); return DB.canvasBlob(out, 'image/jpeg', .92); }).then(async function(b){await verify(id);return DB.saveEdit(id,b,false);}).then(function () { n++; if (n % 3 === 0) toast('套用中… ' + n + ' / ' + ids.length); }, function () { /* 略過 */ });
       });
     }, Promise.resolve()).then(function () { toast('套用了 ' + n + ' 張「' + (FK[f] ? FK[f][1] : f) + '」，原圖都還在'); });
   };
@@ -595,17 +597,17 @@
       var k = b.getAttribute('data-b');
       if (k === 'close') close();
       else if (k === 'prev') go(-1); else if (k === 'next') go(1);
-      else if (k === 'snd') { snd = !snd; DB.setPrefs({ bookSnd: snd }); lay(); }
-      else if (k === 'mus') { mus = !box; DB.setPrefs({ bookMusic: mus }); music(mus); toast(mus ? '背景音樂：音樂盒（' + { warm: '溫暖', night: '夜晚', snow: '冬雪' }[mood] + '）' : '音樂關了'); }
-      else if (k === 'mark') { var all = Object.assign({}, AL.S.PR.bookmarks || {}); bm = bm === cur ? 0 : cur; all[key] = bm; DB.setPrefs({ bookmarks: all }); toast(bm ? '夾了書籤' : '拿掉書籤'); lay(); }
+      else if (k === 'snd') { snd = !snd; DB.setPrefs({ bookSnd: snd }).catch(e=>toast(e.message||'相簿未儲存')); lay(); }
+      else if (k === 'mus') { mus = !box; DB.setPrefs({ bookMusic: mus }).catch(e=>toast(e.message||'相簿未儲存')); music(mus); toast(mus ? '背景音樂：音樂盒（' + { warm: '溫暖', night: '夜晚', snow: '冬雪' }[mood] + '）' : '音樂關了'); }
+      else if (k === 'mark') { var all = Object.assign({}, AL.S.PR.bookmarks || {}); bm = bm === cur ? 0 : cur; all[key] = bm; DB.setPrefs({ bookmarks: all }).catch(e=>toast(e.message||'相簿未儲存')); toast(bm ? '夾了書籤' : '拿掉書籤'); lay(); }
       else if (k === 'cap') {
         var p = DB.byId(b.getAttribute('data-id'));
-        AL.prompt('寫在照片下面', p.note, '今天的雪下得很安靜。').then(function (t) { if (t == null) return; p.note = t; DB.put(p).then(function () { b.textContent = t || '輕觸寫一句話…'; }); });
+        AL.prompt('寫在照片下面', p.note, '今天的雪下得很安靜。').then(function (t) { if (t == null) return; DB.put({...p,note:t}).then(function () { b.textContent = t || '輕觸寫一句話…'; }).catch(e=>toast(e.message||'相簿未儲存')); });
       }
       else if (k === 'letter') {
         var lt = (a && a.letter) || '';
         var s = AL.sheet('<div class="bk-letter"><span class="kick">Dear me</span><textarea class="inp" rows="9" maxlength="1500" placeholder="寫一封信給以後翻開這本相冊的自己…">' + esc(lt) + '</textarea></div><div class="btns"><button class="pill" data-x="0">闔上</button>' + (a ? '<button class="pill pri" data-x="1">封好信</button>' : '') + '</div>', { focus: !lt });
-        s.el.addEventListener('click', function (e2) { var x = e2.target.closest('[data-x]'); if (!x) return; if (x.getAttribute('data-x') === '1' && a) { a.letter = $('textarea', s.el).value.trim(); DB.saveAlbums(AL.S.A).then(function () { $('.to', b).textContent = a.letter ? '給未來的自己' : '寫一封信放在這裡'; toast('信封好了'); }); } s.close(); });
+        s.el.addEventListener('click', function (e2) { var x = e2.target.closest('[data-x]'); if (!x) return; if (x.getAttribute('data-x') === '1' && a) { a.letter = $('textarea', s.el).value.trim(); DB.saveAlbums(AL.S.A).then(function () { $('.to', b).textContent = a.letter ? '給未來的自己' : '寫一封信放在這裡'; toast('信封好了'); }).catch(e=>toast(e.message||'相簿未儲存')); } s.close(); });
       }
     });
     el.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); });
@@ -678,8 +680,11 @@
   }
   AL.widget = function (kind, ids) {
     var need = kind === 'wall' ? 6 : 1;
-    (ids && ids.length ? Promise.resolve(ids) : AL.pickPhotos(kind === 'wall' ? '照片牆：選 2～6 張' : '選一張放到桌面', { max: need })).then(function (ids2) {
+    (ids && ids.length ? Promise.resolve(ids) : AL.pickPhotos(kind === 'wall' ? '照片牆：選 2～6 張' : '選一張放到桌面', { max: need })).then(async function (ids2) {
       if (!ids2 || !ids2.length) return;
+      const verify=DB.permission(ids2);
+      if(ids2.some(id=>DB.byId(id)?.priv)&&!await AL.confirmBox('將私密照片放在桌面？','這會另存一份桌面可見的圖片。','同意使用'))return;
+      await verify();
       var frameK = kind === 'film' ? 'film' : kind === 'wall' ? 'none' : 'polaroid', sz = kind === 'wall' ? 'm' : 's';
       var now = new Date(), cap = kind === 'film' ? 'FILM NO.001' : kind === 'wall' ? '生活中的小小碎片' : 'Little memories♡';
       var p0 = DB.byId(ids2[0]); if (p0 && p0.note && kind === 'polaroid') cap = p0.note.slice(0, 16);
@@ -690,7 +695,8 @@
         ims.forEach(function (im, i) { var r = cells[i]; if (r && r[2]) { g.save(); rrPath(g, r[0] + 3, r[1] + 3, r[2] - 6, r[3] - 6, 14); g.clip(); cover(g, im, r[0] + 3, r[1] + 3, r[2] - 6, r[3] - 6); g.restore(); } });
         return c.toDataURL('image/jpeg', .84);
       }) : DB.fullBlob(ids2[0]).then(function (b) { return AL.shrinkData(b, 640, .85); }).then(function (r) { return r.url; });
-      mk.then(function (img) {
+      return mk.then(async function (img) {
+        await verify();
         if (img.length > 880000) { toast('照片太大，放不進小組件'); return; }
         var cfg = { img: img, frame: frameK, cap: cap, pre: 0 };
         var inst = homeInst();
@@ -699,7 +705,8 @@
           if (same.length) { inst.wCfg(same[same.length - 1].id, cfg); done(); return; }
           var before = (inst.state.wl || []).map(function (w) { return w.id; });
           inst.wAdd('photo', sz);
-          setTimeout(function () {
+          setTimeout(async function () {
+            try{await verify();}catch(e){toast(e.message);return;}
             var nw = (inst.state.wl || []).filter(function (w) { return w.k === 'photo' && before.indexOf(w.id) < 0; })[0];
             if (!nw) { toast('主畫面放滿了，先移除一些小組件吧'); return; }
             inst.wCfg(nw.id, cfg); done();
@@ -717,9 +724,9 @@
         } catch (e) { toast('裝置空間不夠，小組件沒有存到'); }
       }, function () { toast('照片讀不出來'); });
       function done() {
-        ids2.forEach(function (id) { var p = DB.byId(id); if (p && kind === 'polaroid' && p.kind.indexOf('polaroid') < 0) { p.kind.push('polaroid'); DB.put(p); } });
+        ids2.forEach(function (id) { var p = DB.byId(id); if (p && kind === 'polaroid' && p.kind.indexOf('polaroid') < 0) { DB.put({...p,kind:p.kind.concat('polaroid')}).catch(e=>toast(e.message||'相簿未儲存')); } });
         toast('放到主畫面了（' + (kind === 'film' ? '膠片' : kind === 'wall' ? '照片牆' : '拍立得') + '）', AL.W && AL.W.home ? { n: '去看看', go: function () { AL.W.home(); } } : null);
       }
-    });
+    }).catch(e=>toast(e.message||'相簿狀態已改變，請重新選擇'));
   };
 })();
