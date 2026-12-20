@@ -24,8 +24,14 @@ function shuffle(values,random) {
   return shuffled;
 }
 function problem(q){
-  const {id,c,q:text,o:options,a:answer,e:explanation,ps:passage=''}=q;
-  need(str(id,100)&&id&&str(c,40)&&str(text,2500)&&text.trim()&&Array.isArray(options)&&
+  const {id,c,q:stem,o:options,a:answer,e:explanation,ps:passage=''}=q;
+  // A translated example disambiguates generated clozes ("She has ___ books"
+  // can take "white", "new" and "many"). Snapshot this cue once when creating
+  // the attempt. Old attempts already have final text and must not be rebuilt.
+  const cue=c==='cloze' && q.v ? (q.hint??'') : '';
+  need(str(stem,2500)&&stem.trim()&&str(cue,1200),'invalid_bank',409);
+  const text=cue ? stem+'　（'+cue+'）' : stem;
+  need(str(id,100)&&id&&str(c,40)&&str(text,2500)&&Array.isArray(options)&&
     options.length>=2&&options.length<=8&&options.every(o=>str(o,1200)&&o.trim())&&
     new Set(options).size===options.length&&integer(answer)&&answer>=0&&answer<options.length&&
     str(explanation,3500)&&str(passage,7000)&&(c!=='reading'||passage.trim()),'invalid_bank',409);

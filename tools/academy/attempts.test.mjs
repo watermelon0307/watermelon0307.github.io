@@ -46,11 +46,18 @@ function fixture(t,loader=load) {
   };
   return {db,state,call:open(input).request,reopen:()=>open(input).request};
 }
-test('validate the actual course inventory, reading links, option sets, trial cards and all 12 mock exams',async t=>{
+test('validate the actual course inventory, reading links, option sets, trial cards and all 13 mock exams',async t=>{
   const {call}=fixture(t);
   let count=0;
   for(const [lang,entry] of Object.entries(courses)){
-    const b=await load(lang,entry);
+    const doc=await questions.read(new Response(await raw(lang)),lang,entry);
+    const source=JSON.stringify(doc);
+    const b=library.lessons(lang,doc);
+    const pristine=library.build(lang,doc);
+    // A lesson should not erase cloze markers for the following assessment.
+    assert.equal(JSON.stringify(doc)===source,true,lang+' changed input');
+    assert.equal(pristine.q.length,b.q.length,lang);
+    assert.equal(JSON.stringify(pristine.q)===JSON.stringify(b.q),true,lang+' drift between projections');
     const cards=b.chs.flatMap(c=>c.vocab.map(v=>v.id));
     assert.equal(library.cardCount(lang,entry),new Set(cards).size,lang+' card denominator');
     assert.equal(cards.length,new Set(cards).size,lang+' unique cards');
@@ -80,15 +87,17 @@ test('validate the actual course inventory, reading links, option sets, trial ca
     assert.equal(exam.items.length,18);
     assert.equal(new Set(exam.items.map(q=>allowed.get(q.id))).size,18);
     for(const item of exam.items){
+      const src=b.q.find(q=>q.id===item.id);
+      if(src.c==='cloze' && src.v && src.hint)assert.ok(item.text.includes(src.hint));
       assert(allowed.has(item.id));assert(!('answer' in item||'explanation' in item));
     }
     const end=await call(finish(exam));assert.equal(end.correct,0);
     assert(end.items.every(q=>q.options[q.answer]&&q.explanation));
   }
   assert.equal(count,Object.values(courses).reduce((n,x)=>n+x.q,0));
-  assert.equal(Object.keys(courses).length,12);
+  assert.equal(Object.keys(courses).length,13);
   await assert.rejects(questions.read(new Response(await raw('fr')),'de',courses.de));
-  console.log('Checked',count,'questions and 12 free chapter projections');
+  console.log('Checked',count,'questions and',Object.keys(courses).length,'free chapter projections');
 });
 test('two windows, duplicate actions, deadline and missed-only retries survive a new service',async t=>{
   const {call,state,reopen}=fixture(t);
@@ -156,8 +165,66 @@ test('fail closed after identity transition, aborted loads, malformed input and 
   const ctl=new AbortController();
   const interrupted=call(create(),ctl.signal);ctl.abort();resume();
   await assert.rejects(interrupted,/cancelled/);
-  for(const patch of [{entry:{}},{lang:'unknown'},{minutes:-1},{size:30},{answers:[]},{lang:'zh'}])
+  for(const patch of [{entry:{}},{lang:'unknown'},{minutes:-1},{size:30},{answers:[]},{lang:'yue'}])
     await assert.rejects(call(create(patch)));
   state.writable=false;await assert.rejects(call(create()),/profile_changed/);
   assert.equal(db.get('SELECT count(*) n FROM os_assessments').n,0);
+});
+
+test('retain translation cues for ambiguous generated clozes on new attempts, reload and retry',async t=>{
+  const bank=await load('en',courses.en);
+  const examples=bank.q.filter(q=>q.c==='cloze'&&q.lv==='A1');
+  const books=examples.find(q=>q.id==='c:en-A1-v028');
+  assert.ok(books.o.includes('white')&&books.o.includes('many')&&books.o.includes('new'));
+  const list=[books,...examples.filter(q=>q!==books).slice(0,5)];
+  const {call,reopen,db}=fixture(t,async()=>({...bank,chs:[{free:true,q:list}]}));
+  const a=await call(create({size:6}));
+  const getBooks=x=>x.items.find(i=>i.id===books.id);
+  const snapshot=getBooks(a).text;
+  assert.match(snapshot,/She has ＿＿＿ books in her room\..*很多書/u);
+  assert(!snapshot.includes('many'));
+  assert.equal(getBooks(await reopen()(get(a))).text,snapshot);
+  const review=await call(finish(a));
+  const b=await call(create({from:a.id,size:0}));
+  assert.equal(getBooks(review).text,snapshot);
+  assert.equal(getBooks(b).text,snapshot);
+  assert.equal(getBooks(b).pick,null);
+  // Pre-upgrade snapshots used the short stem, even if their bank is still installed.
+  const stored=JSON.parse(db.get('SELECT items FROM os_assessments WHERE id=?',b.id).items);
+  stored.find(i=>i.id===books.id).text=books.q;
+  db.run('UPDATE os_assessments SET items=? WHERE id=?',JSON.stringify(stored),b.id);
+  assert.equal(getBooks(await reopen()(get(b))).text,books.q);
+});
+
+test('Chinese keeps the original trial and readings; full material is distinct and contextual',async()=>{
+  const b=await load('zh',courses.zh);
+  assert.deepEqual(b.chs.map(c=>[c.id,c.free,c.vocab.length,c.q.length,c.read.length]),[
+    ['CY1',true,80,265,3],['CY2',false,80,265,3],['TS',false,80,265,3],['WY',false,80,265,3],
+    ['zh-idiom',true,12,12,5]
+  ]);
+  const legacy=b.chs.at(-1);
+  assert.equal(legacy.read[0].ps,'床前明月光，疑是地上霜。舉頭望明月，低頭思故鄉。');
+  assert.ok(legacy.read[0].t.includes('靜夜思')&&legacy.read[0].t.includes('李白'));
+  assert.ok(legacy.read[0].pz.includes('井欄'));
+  const duplicateWords=new Set(b.chs.flatMap(ch=>ch.vocab.map(v=>v.w)));
+  assert.equal(duplicateWords.size,332);
+  for(const ch of b.chs.filter(ch=>!ch.legacy)){
+    for(const v of ch.vocab){
+      const [m,w,c]=ch.q.filter(q=>q.v===v.id);
+      const sameTheme=ch.vocab.filter(x=>x.t===v.t&&x!==v);
+      for(const x of sameTheme){
+        assert(!m.o.includes(x.m)&&!w.o.includes(x.w)&&!c.o.includes(x.cz),v.w+' '+x.w);
+      }
+      assert(c.q.includes(v.cx)&&!c.hint);
+      if(ch.id==='WY')assert(m.q.includes(v.ex)&&w.q.includes(v.r)&&c.q.includes(v.m));
+      if(ch.id==='TS')assert(m.q.includes(v.ex)&&v.ex.includes('〈')&&c.q.includes('原文'));
+    }
+  }
+  const collision=b.chs[3].vocab.filter(v=>['咸','具','皆'].includes(v.w));
+  for(const v of collision)for(const q of b.chs[3].q.filter(q=>q.v===v.id)){
+    for(const x of collision.filter(x=>x!==v))assert(!q.o.includes(x.w)&&!q.o.includes(x.m));
+  }
+  const letter=b.chs[2].vocab.find(v=>v.ex.includes('張籍'));
+  assert(letter.exz.includes('歸書')&&letter.ex.includes('家書'));
+  for(const q of b.chs[2].q.filter(q=>q.v===letter.id))assert(q.o.every(x=>!x.includes('歸書')));
 });

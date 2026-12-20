@@ -9,6 +9,15 @@
       var units = starterUnits(id), vocab = [];
       units.forEach(function (u) { (u.items || []).forEach(function (it) { if (!it.lines) vocab.push(cardOf(it, u.id)); }); });
       var chs = units.map(function (u, i) { var v = vocab.filter(function (x) { return x.lv === u.id; }); return { id: u.id, n: u.n, sub: v.length + ' 個試讀單字', free: true, vocab: v, q: autoQ(v, vocab), grammar: [], read: [] }; }).filter(function (c) { return c.vocab.length; });
+      if(id==='zh'){
+        const ch=chs.find(c=>c.id==='zh-idiom');
+        const poems=units.flatMap(u=>(u.items||[]).filter(it=>Array.isArray(it.lines)));
+        if(ch&&poems.length){
+          ch.sub+='、'+poems.length+' 首唐詩';
+          ch.read=poems.map(it=>({t:it.r+'〈'+it.w+'〉 · '+it.m,
+            ps:it.lines.map((line,i)=>line+(i%2?'。':'，')).join(''),pz:it.note||'',note:true,q:[]}));
+        }
+      }
       return { id: id, meta: { title: '試讀單字', notice: '這是試讀單字（自編），完整課程還在製作中，開放順序見語言列表下方。', counts: { vocab: vocab.length, q: 0, grammar: 0 } }, vocab: vocab, q: [], chs: chs, trial: true };
     }
     // 試讀語言沒有題庫：用單字做「意思選擇」題
@@ -25,7 +34,10 @@
       var vocab = d.vocab || [], q = d.q || [], X = d.extra || {};
       // 日文：起步教材裡同一個字的搭配、近反義、用法補到詞條上
       var rich = {}; starterUnits(id).forEach(function (u) { (u.items || []).forEach(function (it) { if (it.w && !rich[it.w]) rich[it.w] = it; }); });
-      vocab.forEach(function (v) { var r = rich[v.w]; if (r) { v.col = r.col || []; v.syn = r.syn || []; v.ant = r.ant || []; v.note = r.note || ''; } });
+      if(id==='ja')vocab=vocab.map(function(v){
+        var r=rich[v.w];
+        return r?{...v,col:r.col||[],syn:r.syn||[],ant:r.ant||[],note:r.note||''}:v;
+      });
       var chs = [];
       function ch(o) { o.vocab = o.vocab || []; o.q = o.q || []; o.grammar = o.grammar || []; o.read = o.read || []; chs.push(o); }
       function passages(list) { var m = {}, out = []; list.filter(function (x) { return x.c === 'reading' && x.ps; }).forEach(function (x) { if (!m[x.ps]) { m[x.ps] = { ps: x.ps, pz: x.pz || '', t: x.t || '', q: [] }; out.push(m[x.ps]); } m[x.ps].q.push(x); }); return out; }
@@ -72,20 +84,52 @@
       if (hint) q.hint = hint;
       return q;
     }
-    function courseQ(list, zhOnly) {
+    const similarUses=[['咸','皆','具'],['及','越'],['惟','獨'],['孰','何'],['以','當','或']];
+    function courseQ(list, zhOnly, lang) {
       var out = [];
       list.forEach(function (v) {
         var r = rng(v.id), other = list.filter(function (x) { return x.id !== v.id && x.m !== v.m && x.w !== v.w; });
         var near = other.filter(function (x) { return x.p === v.p; }), pool = near.length >= 3 ? near : other;
+        // A loose idiom cloze can have several acceptable completions.
+        // Keep same-theme contrasts in the authored questions. For a classical
+        // word, supply the actual passage instead of treating it as monosemous.
+        var meaning='「' + v.w + '」的意思是？', wording='哪一個是「' + v.m + '」？';
+        var gap=v.cx, hint=v.exz && !zhOnly ? v.exz : '提示：' + v.m;
+        if(zhOnly){
+          var outside=other.filter(function(x){return x.t!==v.t;});
+          // These uses can share a gloss even in different works.
+          var group=v.lv==='WY' && similarUses.find(function(xs){return xs.includes(v.w);});
+          if(group)outside=outside.filter(function(x){return !group.includes(x.w);});
+          var samePart=outside.filter(function(x){return x.p===v.p;});
+          if(outside.length>=3)pool=samePart.length>=3?samePart:outside;
+          if(v.lv==='WY'){
+            meaning=v.ex+'　這裡的「'+v.w+'」是什麼意思？';
+            wording='在〈'+v.t+'〉中，哪個字詞讀作「'+v.r+'」，表示「'+v.m+'」？';
+            gap='按原文填入「'+v.m+'」的用字。'+v.cx;
+          }else if(v.lv==='TS'){
+            meaning=v.ex+'　「'+v.w+'」在這裡寫的是什麼？';
+            wording='哪一句詩詞的意思是「'+v.m+'」？';
+            gap='按詩詞原文填空。'+v.cx;
+          }else{
+            gap='依「'+v.m+'」的意思填入成語。'+v.cx;
+          }
+          hint='';
+        }else if(lang==='yue' && v.r){
+          // A direct translation often contains the very same written word.
+          hint='按粵拼「'+v.r+'」填空';
+        }
         var e = v.w + (v.r ? '（' + v.r + '）' : '') + '：' + v.m + (v.ex ? '\n' + v.ex + (v.exz ? '　' + v.exz : '') : '');
-        out.push(mcq('m:' + v.id, v, 'vocab', '「' + v.w + '」的意思是？', v.m, pool.map(function (x) { return x.m; }), e, r));
-        out.push(mcq('w:' + v.id, v, 'vocab2', '哪一個是「' + v.m + '」？', v.w, pool.map(function (x) { return x.w; }), e, r));
-        if (v.cz) out.push(mcq('c:' + v.id, v, 'cloze', v.cx, v.cz, pool.map(function (x) { return x.cz; }), e, r, v.exz && !zhOnly ? v.exz : '提示：' + v.m));
+        out.push(mcq('m:' + v.id, v, 'vocab', meaning, v.m, pool.map(function (x) { return x.m; }), e, r));
+        out.push(mcq('w:' + v.id, v, 'vocab2', wording, v.w, pool.map(function (x) { return x.w; }), e, r));
+        if (v.cz) out.push(mcq('c:' + v.id, v, 'cloze', gap, v.cz, pool.map(function (x) { return x.cz; }), e, r, hint));
       });
       return out.filter(Boolean);
     }
     function buildCourse(id, d) {
-      var vocab = d.vocab || [], q = d.q || [], X = d.extra || {}, M = d.meta || {}, chs = [], allQ = q.slice();
+      // Student and exam projections can share one verified document.
+      // Expand clozes and reading links on private copies.
+      var vocab = (d.vocab || []).map(v=>({...v})), q = (d.q || []).map(v=>({...v}));
+      var X = d.extra || {}, M = d.meta || {}, chs = [], allQ = q.slice();
       vocab.forEach(function (v) { var m = /\[([^\[\]]+)\]/.exec(v.ex || ''); if (m) { v.cz = m[1]; v.cx = v.ex.replace(m[0], '＿＿＿'); v.ex = v.ex.replace(m[0], m[1]); } });
       (X.reading || []).forEach(function (r) { q.forEach(function (x) { if (x.rd === r.id) { x.ps = r.ps; x.pz = r.pz; } }); });
       function gramOf(lv) { return (d.grammar || []).filter(function (g) { return g.lv === lv; }).map(function (g) { return { id: g.id, pat: g.pat, e: g.e, ex: g.ex, exz: g.exz, q: q.filter(function (x) { return x.g === g.id; })[0] || null, key: g.id }; }); }
@@ -94,10 +138,10 @@
           q: q.filter(function (x) { return x.lv === 'intro'; }), grammar: gramOf('intro'), read: [], talk: [] });
       }
       (M.levels || []).forEach(function (lv) {
-        var vs = vocab.filter(function (v) { return v.lv === lv.id; }), aq = courseQ(vs, M.zhOnly);
+        var vs = vocab.filter(function (v) { return v.lv === lv.id; }), aq = courseQ(vs, M.zhOnly, id);
         allQ = allQ.concat(aq);
         chs.push({ id: lv.id, n: lv.n, sub: '', hint: lv.sub || '', free: !!lv.free, vocab: vs, q: aq.concat(q.filter(function (x) { return x.lv === lv.id; })), grammar: gramOf(lv.id),
-          read: (X.reading || []).filter(function (r) { return r.lv === lv.id; }).map(function (r) { return { t: r.t, ps: r.ps, pz: r.pz, q: q.filter(function (x) { return x.rd === r.id; }) }; }),
+          read: (X.reading || []).filter(function (r) { return r.lv === lv.id; }).map(function (r) { return { id: r.id, t: r.t, ps: r.ps, pz: r.pz, q: q.filter(function (x) { return x.rd === r.id; }) }; }),
           talk: (X.dialogs || []).filter(function (t) { return t.lv === lv.id; }) });
       });
       return { id: id, meta: M, vocab: vocab, q: allQ, chs: chs, writing: null, course: true };
