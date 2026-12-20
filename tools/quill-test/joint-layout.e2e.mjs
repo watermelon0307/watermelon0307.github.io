@@ -39,7 +39,19 @@ await withAngel(async page=>{
         const enabled={...entry,tracks:true,mineTracks:true,peerTracks:true,proposal:null};
         const half={...enabled,mineTracks:false};
         const layered={...draft,doc:mixed,sound:23,tab:'layers'};
+        const live={id:'test',mine:true,start:24,last:'layer/23',byMe:false,stamps:{'layer/23':99099},
+          work:{...mixed,palette:'rose'}};
+        const active={...enabled,plan:mixed,coediting:true,live};
+        const section=slot=>({slot,clip:2,sound:23,id:'test',base:24});
+        const sync=stale=>v.sync(active,{...section('settings'),review:{doc:mixed,stale}});
         const screens={
+          invite:v.lobby({...active,live:null}),
+          invited:v.lobby({...active,live:{mine:false}}),
+          paired:v.lobby(active),agree:v.confirm(active,'pair'),finish:v.confirm(active,'finish'),
+          close:v.confirm(active,'dissolve'),cut:v.studio(active,section('clip/0')),
+          volume:v.studio(active,section('music')),color:v.studio(active,section('settings')),
+          sound:v.studio(active,section('layer/23')),ready:sync(false),conflict:sync(true),
+          final:v.liveProof(active),
           tracks:v.lobby(half),allow:v.confirm(half,'tracks'),
           blocked:v.sources([{doc:mixed,updated:Date.now(),rev:999}],half),
           layers:v.editor(enabled,layered),layerSplit:v.editor(enabled,{...layered,tab:'layer-split'}),
@@ -79,6 +91,6 @@ await withAngel(async page=>{
   }
   if(issues.length)console.log('Issues',issues.length,JSON.stringify(issues.slice(0,4)));
   assert.deepEqual(exceptions,[]);assert.deepEqual(network,[]);assert.equal(issues.length,0);
-  assert.equal(count,18*sizes.length*languages.length);
+  assert.equal(count,31*sizes.length*languages.length);
   console.log(count,'shared editing layouts, long labels, 5 locales and up to 125% text without private requests');
 },{width:320,height:568});
