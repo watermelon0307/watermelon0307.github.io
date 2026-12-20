@@ -4,18 +4,18 @@
 
 ## 範圍
 
-掃描根目錄、os、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 1228 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 156 份 HTML、138 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
+掃描根目錄、os、oc-studio、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 1241 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 157 份 HTML、138 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
 
 | 檢查項目 | 不同名稱 | 跨檔案出現 |
 |---|---:|---:|
 | warmth.* 鍵名或前綴 | 620 | 194 |
-| API 路徑或前綴 | 358 | 243 |
-| 建表語句中的表名 | 247 | 6 |
+| API 路徑或前綴 | 359 | 243 |
+| 建表語句中的表名 | 247 | 7 |
 | 常見介面函式名稱 | 11 | 11 |
 
 ## 路由、資料結構與狀態
 
-找到 52 種前端路徑、469 種 HTTP 方法與路徑組合、247 種引擎與表名組合。JSON 索引另含直接讀寫、彈窗、手勢及設定入口的檔案與行號。路由參數名稱會正規化。重複建表須核對遷移版本與資料庫範圍。
+找到 57 種前端路徑、469 種 HTTP 方法與路徑組合、248 種引擎與表名組合。JSON 索引另含直接讀寫、彈窗、手勢及設定入口的檔案與行號。路由參數名稱會正規化。重複建表須核對遷移版本與資料庫範圍。
 
 | 重複候選 | 名稱 | 宣告或寫入位置 |
 |---|---|---|
@@ -136,8 +136,9 @@
 | 資料表 | `receipts` | 3 | supabase/migrations/20270118_warmth_table.sql、supabase/migrations/20270123_warmth_festival.sql、supabase/migrations/20270124_warmth_studio.sql |
 | 資料表 | `editions` | 2 | supabase/migrations/20270121_warmth_table_market.sql、supabase/migrations/20270130_warmth_sdk_editions.sql |
 | 資料表 | `games` | 2 | supabase/migrations/20270118_warmth_table.sql、supabase/migrations/20270122_warmth_play.sql |
+| 資料表 | `jobs` | 2 | index.app.js、supabase/functions/oc-studio/persistence.ts |
 | 資料表 | `seats` | 2 | supabase/migrations/20270126_warmth_isles.sql、supabase/migrations/20270127_warmth_casebook.sql |
-| 同名介面函式 | `toast` | 94 | ncm_web/index.html、ops/ops.js、os/GameCreator.html |
+| 同名介面函式 | `toast` | 95 | ncm_web/index.html、oc-studio/common.js、ops/ops.js |
 | 同名介面函式 | `sheet` | 35 | os/Read.html、os/album.js、os/alts.js |
 | 同名介面函式 | `toggle` | 17 | ncm_web/index.html、os/Percept.html、os/angel/an-feed.js |
 | 同名介面函式 | `dialog` | 9 | os/air/app.mjs、os/developer/app.mjs、os/festival/app.mjs |
@@ -145,8 +146,8 @@
 | 同名介面函式 | `btn` | 6 | os/bg-play.js、os/farm-ui.js、os/link-together.js |
 | 同名介面函式 | `button` | 5 | os/neon/e/atlas.js、os/neon/e/streets.js、os/stage/views.mjs |
 | 同名介面函式 | `input` | 5 | os/bgw-app.js、os/neon/e/journey.js、os/stk-plus.js |
+| 同名介面函式 | `modal` | 4 | oc-studio/common.js、os/GameCreator.html、os/hub-ui.js |
 | 同名介面函式 | `charCard` | 3 | os/create.js、os/debate.js、os/trpg.js |
-| 同名介面函式 | `modal` | 3 | os/GameCreator.html、os/hub-ui.js、os/starlight.js |
 
 ## 頁面與組件線索
 
