@@ -22,7 +22,7 @@ export function reel(page,dir){
   const submit=async(k,fields={})=>{
     for(const [name,value] of Object.entries(fields)){
       const el=form(k).locator('[name='+name+']');
-      if(await el.evaluate(x=>x.tagName)==='SELECT')await el.selectOption(value);
+      if(await el.evaluate(x=>x.tagName)==='SELECT')await el.selectOption({value});
       else await el.fill(value);
     }
     await press(form(k).locator('[type=submit]'));
