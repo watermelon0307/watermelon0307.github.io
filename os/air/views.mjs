@@ -1,6 +1,7 @@
 import {h} from '../shared/markup.mjs';
 import {t,lang} from './strings.mjs';
 import {scores} from './music.mjs';
+import {guestWriter} from './session.mjs';
 
 const paths={
  back:'M14 5 7 12l7 7',reload:'M20 11a8 8 0 1 0-2 6M20 4v7h-7',close:'M6 6l12 12M6 18 18 6',
@@ -33,6 +34,8 @@ export const message=e=>({
   LINK_CALL_PROTECTED:t('帳號保護已限制即時通話。'),LINK_AIR_PERMISSION:t('現在沒有發言或語音連線權限。'),
   LINK_AIR_SESSION:t('語音已中斷，請重新加入。'),LINK_AIR_PEER:t('對方已離開語音。'),
   LINK_TABLE_VOICE:t('語音已中斷，請重新加入。'),LINK_TABLE_PEER:t('對方已離開語音。'),
+  LINK_AIR_DESK:t('請核對共同主持邀請、好友關係及雙方的訊息與邀請設定。'),
+  LINK_SAFETY:t('請移除敏感資訊或不適合分享的內容。'),
   LINK_AIR_ACCESS:t('你已無法查看這個節目，請確認群組或封鎖設定。'),
   LINK_AIR_BUSY:t('群裡已經有節目在直播。'),LINK_AIR_EMPTY:t('需要至少一位其他群友。'),
   LINK_AIR_HOST:t('僅限主持人'),LINK_AIR_LIMIT:t('已達使用上限，請稍後再試。'),
@@ -109,6 +112,39 @@ export const layout=()=>h`<div class="wrap program"><section class="booth">
   <section class="conversation"><div id="heading"></div>
     <ol id="feed" aria-live="off"></ol><div id="bottom"></div>
   </section></div>`;
+const scope=()=>h`<p>${t('搭檔可用自己的名義發布文字與 AI 角色稿，群友可以回看。控場及語音權限不變。')}</p>
+  <small>${t('邀請有效 10 分鐘。接受後最長 45 分鐘，雙方都能停止。已送出的內容可個別撤回。')}</small>`;
+const cancelText=s=>s.duet.seat.active?'結束共同主持':s.host?'收回邀請':'婉拒邀請';
+export const deskDecision=(s,op,name)=>h`<p><strong>${s.title}</strong> · ${s.name}</p>
+  <p>${s.presenter}　×　${name}</p>
+  ${op==='close'?h`<p>${t('停止後無法繼續發主持稿。這場不會再邀請同一人，已送出的內容仍會保留。')}</p>`:scope()}`;
+export const deskChoice=s=>h`${scope()}
+  <p>${t('請選雙方都開放訊息與邀請的同群好友。每場最多邀請八人，每人一次，同時一位。')}</p>
+  ${s.roster.filter(p=>!p.host&&!p.muted&&!s.duet.tried.includes(p.id)).map(p=>h`<div class="member">
+    <b>${p.name}</b><small>${t('成員識別碼')} · ${p.id.slice(-6)}</small>
+    <div class="row">${button('desk-offer',t('邀請共同主持'),'',p.id)}</div>
+  </div>`)}`;
+function desk(s){
+  if(s.phase!=='live'||s.muted)return '';
+  if(s.duet?.v!==1)return s.host?h`<small>${t('共同主持開發中，等待伺服器更新。')}</small>`:'';
+  const {seat,full,tried}=s.duet;
+  if(!seat){
+    if(!s.host)return '';
+    if(full||!s.roster?.some(p=>!p.host&&!p.muted&&!tried?.includes(p.id)))
+      return h`<small>${t('本場已沒有可邀請的搭檔。')}</small>`;
+    return h`<div class="row">${button('desk',t('邀請共同主持'))}</div>`;
+  }
+  return h`<div class="panel duet">
+    <strong>${seat.active?t('文字共同主持'):s.host?t('等待對方接受'):t('邀請你共同主持')}</strong>
+    <p>${s.presenter}　×　${seat.name}</p>
+    <small>${t('有效至')} ${stamp(seat.until)}</small>
+    ${seat.mine&&!seat.active&&scope()}
+    ${(seat.mine||s.host)&&h`<div class="row">
+      ${seat.mine&&!seat.active&&button('desk-accept',t('接受邀請'),'primary')}
+      ${button('desk-close',t(cancelText(s)),'danger')}
+    </div>`}
+  </div>`;
+}
 export const story=s=>h`<div class="hero compact"><div class="heroInk">
   <span class="dial">${format(s)}　/　№ ${s.number}</span>
   <h1>${s.title}</h1><div class="row">${badge(s)}<time>${when(s)}</time></div>
@@ -121,11 +157,12 @@ ${s.phase==='planned'&&h`
   ${s.host&&button('cancel',t('取消節目'),'flat danger')}`}
 ${s.phase==='live'&&!s.muted&&h`
   ${button('tracks',s.host?t('播放曲目'):t('點歌'),'primary','','music')}
-  ${s.host&&button('cast',t('角色主持'))}
+  ${(s.host||guestWriter(s))&&button('cast',t('角色主持'))}
   ${s.host&&button('roster',t('主持台'))}
   ${s.host&&button('end',t('結束直播'),'flat danger')}`}
 ${s.phase==='ended'&&h`${button('replay',t('節目回看'),'primary')}${button('save',t('存入虛擬檔案'))}`}
 </div>
+${desk(s)}
 ${s.phase==='planned'&&h`<small>${t('預告不會自動開麥。開播後可以聽歌和留言。')}</small>`}
 ${s.phase==='ended'&&h`<small>${t('回看僅含目前可見的文字及配樂，沒有語音錄音。')}</small>`}
 ${s.muted&&h`<small>${t('目前被禁言。')}</small>`}`;
@@ -172,7 +209,7 @@ export const heading=(s,more)=>h`<div class="line"><h2>${s.phase==='live'?t('現
    ${more&&button('older',t('載入更早的紀錄'),'flat')}</div>
    ${s.phase==='live'&&h`<small>${t('原群友能回看留言，請勿留下個資。')}</small>`}
    ${!s.feed.length&&h`<div class="quiet">${t('目前沒有紀錄。')}</div>`}`;
-const type=e=>({open:t('開始直播'),end:t('結束直播'),chat:t('留言'),note:t('主持人'),cast:t('AI 角色'),question:t('提問'),song:t('點歌'),play:t('播放曲目'),stop:t('停止播歌')})[e.kind];
+const type=e=>e.cohost?t(e.kind==='cast'?'共同主持 · AI 角色':'文字共同主持'):({open:t('開始直播'),end:t('結束直播'),chat:t('留言'),note:t('主持人'),cast:t('AI 角色'),question:t('提問'),song:t('點歌'),play:t('播放曲目'),stop:t('停止播歌')})[e.kind];
 const words=e=>h`${e.track&&h`<b>♫　${song(e.track)}</b>`}${e.text&&h`<p>${e.text}</p>`}`;
 export const by=e=>e.artist?e.artist+' · '+e.name:e.name;
 export const messageCard=e=>h`<small>${type(e)}　/　${by(e)}</small>${words(e)}`;
@@ -191,8 +228,8 @@ export function inspect(s,e) {
   </div>`;
 }
 export const composer=s=>s.phase==='live'&&!s.muted?h`<form class="wrap" data-form="comment" id="comment">
-  <select name="kind" aria-label="${t('發言方式')}">${option('chat',t('留言'))}${option('question',t('提問'))}${s.host&&option('note',t('主持人'))}</select>
-  <textarea name="text" rows="1" maxlength="${s.host?640:240}" placeholder="${t('留言給群友')}" aria-label="${t('留言給群友')}" required></textarea>
+  <select name="kind" aria-label="${t('發言方式')}">${option('chat',t('留言'))}${option('question',t('提問'))}${s.host?option('note',t('主持人')):guestWriter(s)&&option('note',t('文字共同主持'))}</select>
+  <textarea name="text" rows="1" maxlength="${s.host||guestWriter(s)?640:240}" placeholder="${t('留言給群友')}" aria-label="${t('留言給群友')}" required></textarea>
   <button type="submit" class="primary tool" aria-label="${t('發送')}">${icon('send')}</button></form>`:'';
 export function members(s) {
   return h`<small>${t('同時可以有一位來賓。發言權需先舉手，換人時會收回上一位的權限。')}</small>
@@ -222,13 +259,14 @@ export function preview(actor,info){
     ${area('theme',t('這一段的主題'),240)}
     ${area('style',t('說話習慣（選填）'),360,'',false)}
     ${info.excerpt&&button('excerpt',t('帶入角色設定摘要'))}
-    <p>${t('生成前可核對送到模型的完整文字。請勿輸入聽眾或其他人的私人資料。')}</p>
+    <p>${t('生成前可核對電台提供的文字。請勿輸入聽眾或其他人的私人資料。')}</p>
     ${submit(t('預覽模型輸入'))}</form>`;
 }
 export function draftPrompt(data) {
   return h`<p>${t('這次只生成一段，不會自動發布。模型服務可能計費，輸出上限 300 tokens。')}</p>
     <b>${data.preview.route.provider} · ${data.preview.route.model}</b>
-    <details open><summary>${t('送到模型的內容')}</summary>
+    ${data.preview.route.mode==='official'&&h`<small>${t('官方服務還會附上模型名稱、共用規則與調配台的語氣偏好。模型完成後即使用額度，取消發布也一樣。')}</small>`}
+    <details open><summary>${t('電台提供的內容')}</summary>
       <pre>${data.content.system}
 
 ${data.content.prompt}</pre></details>

@@ -1,5 +1,25 @@
 // Traditional Chinese is the canonical key. Translations are loaded with air only.
 const rows=`
+請核對共同主持邀請、好友關係及雙方的訊息與邀請設定。|请核对共同主持邀请、好友关系及双方的消息与邀请设置。|招待、フレンド関係と双方のメッセージ・招待設定を確認してください。|공동 진행 초대와 친구 관계, 양쪽의 메시지 및 초대 설정을 확인하세요.|Check the invitation, friendship and both parties’ message and invitation settings.
+請移除敏感資訊或不適合分享的內容。|请移除敏感信息或不适合分享的内容。|機密情報や共有に適さない内容を削除してください。|민감한 정보나 공유하기 부적절한 내용을 지우세요.|Remove sensitive or unsuitable content.
+搭檔可用自己的名義發布文字與 AI 角色稿，群友可以回看。控場及語音權限不變。|搭档可以自己的名义发布文字与 AI 角色稿，群友可以回看。控场及语音权限不变。|共同司会者は自分の名前で文章とAIキャラクターの原稿を投稿できます。メンバーは再読できます。管理と音声の権限は変わりません。|공동 진행자는 본인 이름으로 글과 AI 캐릭터 대본을 게시할 수 있고 멤버는 다시 볼 수 있어요. 관리 및 음성 권한은 바뀌지 않아요.|Co-hosts can post text and AI character scripts under their own name. Members can read them later. Moderation and voice permissions stay the same.
+邀請有效 10 分鐘。接受後最長 45 分鐘，雙方都能停止。已送出的內容可個別撤回。|邀请有效 10 分钟。接受后最长 45 分钟，双方都能停止。已发送的内容可单独撤回。|招待は10分間有効です。承認後は最長45分間で、どちらからも終了できます。投稿は個別に撤回できます。|초대는 10분간 유효해요. 수락 후 최대 45분 동안 진행하며 양쪽 모두 종료할 수 있어요. 게시물은 개별적으로 철회할 수 있어요.|Invitations last 10 minutes. Co-hosting lasts up to 45 minutes. Either person can stop. Posts can be withdrawn individually.
+結束共同主持|结束共同主持|共同司会を終了|공동 진행 종료|End co-hosting
+收回邀請|收回邀请|招待を取り消す|초대 취소|Withdraw invitation
+婉拒邀請|拒绝邀请|招待を辞退|초대 거절|Decline invitation
+停止後無法繼續發主持稿。這場不會再邀請同一人，已送出的內容仍會保留。|停止后无法继续发主持稿。本场不会再邀请同一人，已发送的内容仍会保留。|終了すると共同司会者の投稿ができなくなります。今回の番組で再招待はできません。投稿済みの内容は残ります。|종료하면 공동 진행 글을 올릴 수 없어요. 이 방송에서는 다시 초대할 수 없어요. 기존 게시물은 남아요.|This ends permission to post as co-host. The same person can’t be invited again this show. Existing posts stay available.
+請選雙方都開放訊息與邀請的同群好友。每場最多邀請八人，每人一次，同時一位。|请选择双方都开放消息与邀请的同群好友。每场最多邀请八人，每人一次，同时一位。|同じグループで双方がメッセージと招待を許可したフレンドを選んでください。各番組で計8人まで、各人1回、同時に1人です。|같은 그룹에서 양쪽 모두 메시지와 초대를 허용한 친구를 선택하세요. 방송당 최대 8명, 한 사람당 한 번, 한 번에 한 명만 초대할 수 있어요.|Choose a group friend with messages and invitations enabled both ways. Up to eight invitations per show, once per person, one at a time.
+成員識別碼|成员标识|メンバー識別番号|멤버 식별 코드|Member ID ending
+邀請共同主持|邀请共同主持|共同司会に招待|공동 진행 초대|Invite co-host
+共同主持開發中，等待伺服器更新。|共同主持开发中，等待服务器更新。|共同司会は開発中です。サーバー更新をお待ちください。|공동 진행은 개발 중이에요. 서버 업데이트를 기다려 주세요.|Co-hosting is in development, awaiting a server update.
+本場已沒有可邀請的搭檔。|本场已没有可邀请的搭档。|この番組で招待できる人はいません。|이 방송에 초대할 수 있는 사람이 없어요.|No more co-hosts can be invited to this show.
+文字共同主持|文字共同主持|テキスト共同司会|텍스트 공동 진행|Text co-host
+等待對方接受|等待对方接受|承認待ち|수락 대기 중|Waiting for acceptance
+邀請你共同主持|邀请你共同主持|共同司会への招待|공동 진행 초대장|You’re invited to co-host
+有效至|有效至|有効期限|만료 시각|Until
+接受邀請|接受邀请|招待を承認|초대 수락|Accept invitation
+共同主持 · AI 角色|共同主持 · AI 角色|共同司会 · AIキャラ|공동 진행 · AI 캐릭터|Co-host · AI character
+確認邀請|确认邀请|招待を確定|초대 확인|Confirm invitation
 這次僅使用中繼，無法使用時不直連|这次仅使用中继，无法使用时不直连|今回は中継のみを使用し、利用不可でも直接接続しない|이번에는 중계만 사용하고 연결할 수 없어도 직접 연결하지 않기|Use relay only this time. Never fall back to direct.
 預設允許直連，對方可能得知你的網路位址。使用中繼時，服務商會看見你的網路位址。|默认允许直连，对方可能得知你的网络地址。使用中继时，服务商会看见你的网络地址。|標準では直接接続が許可され、相手にネットワークアドレスが伝わる場合があります。中継時には中継業者に伝わります。|기본 설정에서는 직접 연결을 허용해 상대에게 네트워크 주소가 보일 수 있습니다. 중계를 쓰면 중계 서비스에 주소가 보입니다.|Direct connections are allowed by default and may reveal your network address to peers. When using a relay, the provider sees your address.
 中繼目前無法使用，請稍後再試。|中继目前无法使用，请稍后再试。|中継を利用できません。しばらくしてからお試しください。|현재 중계를 사용할 수 없습니다. 잠시 후 다시 시도하세요.|Relay unavailable. Try again later.
@@ -205,10 +225,11 @@ AI 角色|AI 角色|AIキャラクター|AI 캐릭터|AI character
 這一段的主題|这一段的主题|今回のテーマ|이번 주제|Topic for this segment
 說話習慣（選填）|说话习惯（选填）|話し方（任意）|말투(선택)|Speaking style (optional)
 帶入角色設定摘要|带入角色设定摘要|キャラクター設定の要約を含める|캐릭터 설정 요약 포함|Include character summary
-生成前可核對送到模型的完整文字。請勿輸入聽眾或其他人的私人資料。|生成前可核对送到模型的完整文字。请勿输入听众或其他人的私人资料。|生成前にモデルに送る全文を確認できます。リスナーやほかの人の個人情報は入力しないでください。|생성 전에 모델에 보낼 전체 내용을 검토할 수 있습니다. 청취자 등 타인의 개인 정보를 입력하지 마세요.|Review the entire prompt before generation. Leave out private details about listeners and other people.
+生成前可核對電台提供的文字。請勿輸入聽眾或其他人的私人資料。|生成前可核对电台提供的文字。请勿输入听众或其他人的私人资料。|生成前にラジオから送る文章を確認できます。リスナーやほかの人の個人情報は入力しないでください。|생성 전에 라디오에서 보내는 내용을 검토할 수 있습니다. 청취자 등 타인의 개인 정보를 입력하지 마세요.|Review the radio brief before generation. Leave out private details about listeners and other people.
 預覽模型輸入|预览模型输入|入力をプレビュー|모델 입력 미리보기|Preview model input
 這次只生成一段，不會自動發布。模型服務可能計費，輸出上限 300 tokens。|这次只生成一段，不会自动发布。模型服务可能计费，输出上限 300 tokens。|1回分のみ生成し、自動では公開しません。モデルの料金がかかる場合があります。出力は最大300トークンです。|한 번만 생성하며 자동 게시하지 않습니다. 모델 사용료가 들 수 있습니다. 최대 출력은 300토큰입니다.|Generate one private draft. Model charges may apply. Output is limited to 300 tokens.
-送到模型的內容|送到模型的内容|モデルに送る内容|모델에 보낼 내용|Content sent to the model
+官方服務還會附上模型名稱、共用規則與調配台的語氣偏好。模型完成後即使用額度，取消發布也一樣。|官方服务还会附上模型名称、共用规则与调配台的语气偏好。模型完成后即使用额度，取消发布也一样。|公式サービスはモデル名、共通ルールと文体設定を追加します。公開を取りやめても、生成が完了すると利用枠を消費します。|공식 서비스는 모델 이름, 공통 규칙 및 말투 설정도 함께 보냅니다. 게시를 취소해도 생성이 완료되면 할당량이 차감됩니다.|The official service adds the model name, shared rules and style preferences. A completed draft uses your quota even if you choose not to publish.
+電台提供的內容|电台提供的内容|ラジオから送る内容|라디오에서 보내는 내용|Radio brief
 確認生成一次|确认生成一次|1回生成する|한 번 생성 확인|Generate once
 主持片段|主持片段|トーク原稿|진행 대본|Host script
 請確認已獲授權且不含私人資料。將以你的名片發布，標示為 AI 角色，群友可回看。|请确认已获授权且不含私人资料。将以你的名片发布，标示为 AI 角色，群友可回看。|公開の許可を得たことと、個人情報がないことを確認してください。あなたのプロフィールでAIキャラクターと明記して公開し、メンバーが見返せます。|권한이 있고 개인 정보가 없는지 확인하세요. 내 프로필로 AI 캐릭터 표시와 함께 게시되며 그룹 멤버가 다시 볼 수 있습니다.|Check you have permission and have removed private details. Members can revisit this post under your profile with an AI character label.

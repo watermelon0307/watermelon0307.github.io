@@ -5,6 +5,20 @@ export const fault=code=>Object.assign(new Error(code),{code});
 const denied=e=>['LINK_AIR_ACCESS','LINK_AUTH','LINK_NO_PROFILE','AUTH'].includes(e?.code);
 const controls=new Set(['open','cancel','end','note','cast','play','stop','pin','unpin','grant','remove','mute','allow']);
 
+// A text presenter can submit only a host note or their own approved
+// character segment. No general host bit is ever derived from this seat.
+export function guestWriter(show,now){
+  const seat=show?.duet?.seat;
+  return !!(show?.phase==='live'&&show.duet?.v===1&&!show.host&&!show.muted&&
+    seat?.active&&seat.mine&&seat.id===show.me&&seat.ticket&&Date.parse(seat.until)>(now??Date.parse(show.now)));
+}
+export function mayWrite(show,original=show,now){
+  if(!show||show.id!==original?.id||show.phase!=='live'||show.muted||
+     show.owner!==original.owner||show.me!==original.me||show.scope!==original.scope)return false;
+  if(show.host)return !!original.host;
+  return guestWriter(show,now)&&guestWriter(original,now)&&show.duet.seat.ticket===original.duet.seat.ticket;
+}
+
 // A pulse is a reason to re-read, never program data. The server's cursor
 // describes a particular viewer's projection, including blocks and rejoins.
 export class AirSession {
@@ -166,7 +180,10 @@ export class AirSession {
       const again=this.again;
       this.again=false;
       if (denied(this.error) || ['MISSING','LOGIN'].includes(this.error?.code)) return;
-      this.plan(this.retry?Math.min(30000,2000*2**Math.min(4,this.retry-1)):again?120:this.poll?3200:19000);
+      const due=Date.parse(this.show?.duet?.seat?.until)-this.time();
+      const normal=again?120:this.poll?3200:19000;
+      const next=Number.isFinite(due)?Math.min(normal,Math.max(500,due+100)):normal;
+      this.plan(this.retry?Math.min(30000,2000*2**Math.min(4,this.retry-1)):next);
     });
     return this.reading;
   }
@@ -181,8 +198,24 @@ export class AirSession {
     this.more=r.more;
     this.notify('earlier');
   }
+  async desk(op,peer,source=this.show,body={}){
+    this.check();
+    const live=this.show,seat=source?.duet?.seat;
+    if(!source||!live||source.id!==live.id||source.me!==this.me?.id||live.phase!=='live'||
+        live.duet?.v!==1||live.muted||source.me!==live.me)throw fault('LINK_AIR_DESK');
+    if(op!=='close'&&(source.scope!==live.scope||source.edition!==live.edition))throw fault('LINK_AIR_STALE');
+    if(op==='offer'){
+      if(!live.host||seat||live.duet.seat||!live.roster?.some(p=>p.id===peer&&!p.host&&!p.muted))
+        throw fault('LINK_AIR_DESK');
+    }else if(!seat?.ticket||live.duet.seat?.ticket!==seat.ticket||seat.id!==peer||
+        !(live.host||seat.mine)||Date.parse(seat.until)<=this.time())throw fault('LINK_AIR_DESK');
+    if((op==='note'||op==='cast')&&!mayWrite(live,source,this.time()))throw fault('LINK_AIR_DESK');
+    return this.send('duet',{p_show:source.id,p_me:source.me,p_peer:peer,p_op:op,
+      p_body:body,p_ticket:seat?.ticket??null,p_edition:source.edition});
+  }
   async change(act,body={},source=this.show){
     if (!source||source.id!==this.show?.id||source.scope!==this.show.scope) throw fault('LINK_AIR_STALE');
+    if((act==='note'||act==='cast')&&!source.host)return this.desk(act,source.me,source,body);
     return this.send('action',{p_show:source.id,p_act:act,p_body:body,p_edition:controls.has(act)?source.edition:null});
   }
   send(name,args){

@@ -1,7 +1,7 @@
 // Public episode actions copy deliberately selected fields, not the native
 // article/character/FM objects. Nothing from real group chat goes to a model.
 import {identity,proposal,generate} from '../stage/cast.mjs';
-import {fault} from './session.mjs';
+import {fault,mayWrite} from './session.mjs';
 import {uuid} from '../shared/uuid.mjs';
 const require=(v,code='CHANGED')=>{if(!v)throw fault(code);};
 
@@ -62,14 +62,24 @@ export function hostCopy(p,topic,style,locale){
 }
 export async function write({W,s,show,actor,preview,content,signal,current}){
   const active=()=>current()&&!signal.aborted&&s.show?.phase==='live'&&s.show?.id===show.id&&
-    s.show?.edition===show.edition&&s.show?.host;
+    s.show?.edition===show.edition&&mayWrite(s.show,show,s.time?.());
   require(active());
-  const projection=await s.call('state',{p_show:show.id,p_known:show.cursor});
-  require(active()&&(projection.same||projection.host&&projection.edition===show.edition&&projection.phase==='live'));
+  // Re-read the viewer's seat both before and after the model call. A
+  // reconnect can delay a revocation pulse beyond the model response.
+  const recheck=async()=>{
+    require(active());
+    const fresh=await s.call('state',{p_show:show.id,p_known:show.cursor});
+    const allowed=fresh.same
+      ?fresh.id===show.id&&fresh.cursor===show.cursor
+      :fresh.scope===show.scope&&fresh.edition===show.edition&&mayWrite(fresh,show,s.time?.());
+    if(!allowed)s.plan?.(0);
+    require(active()&&allowed);
+  };
+  await recheck();
   let text;
   try {text=await generate({W,p:actor,proposal:preview,content,signal,current:active});}
   catch(e){if(['ai_empty','role_permission','position_changed'].includes(e.message))throw e;throw fault('AI');}
-  require(active());
+  await recheck();
   return {actor,text,preview};
 }
 export async function stations(W,actor,signal) {
