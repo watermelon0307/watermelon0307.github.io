@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-20-v1560-coast";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-20-v1561-company";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -100,6 +100,9 @@ const VOYAGE_NOTES=["os/voyage/stops.mjs","os/voyage/strings.mjs"];
 const COAST_MAP=["os/city/app.mjs","os/city/grid.mjs","os/city/engine.mjs","os/city/jobs.mjs","os/city/portrait.mjs",
   "os/city/paper.mjs","os/city/view.mjs","os/city/panels.mjs","os/city/strings.mjs","os/city/workshop.mjs",
   "os/city/controls.mjs","os/city/souvenir.mjs","os/city/city.css"];
+// Entering a group lobby loads these static modules. Account and session
+// responses stay on the authenticated POST path, never in shell storage.
+const COAST_TEAM=["os/city/company.mjs","os/city/company-map.mjs","os/city/relay.mjs","os/city/outing.mjs","os/city/plan.mjs"];
 const COAST_3D=["os/city/street.mjs","os/city/miniature.mjs","os/city/districts.mjs","os/city/commuter.mjs"];
 const VOYAGE_BUNDLE=["os/Voyage.html","os/voyage/app.mjs","os/voyage/views.mjs","os/voyage/art.mjs",
   "os/voyage/home.mjs","os/voyage/voyage.css",...VOYAGE_NOTES,...COAST_MAP];
@@ -233,6 +236,7 @@ const APP_REOPEN = [
   [...FESTIVAL_BUNDLE, ...SHARED_UI, SHARED_LIVE, "os/air/music.mjs","os/air/program.mjs","os/air/session.mjs",
     "os/stage/cast.mjs","os/stage/media.mjs",...STAGE_CUES],
   [...VOYAGE_BUNDLE, ...SHARED_UI, ...DREAM_BUNDLE, "os/album-store.js", "os/rating.js"],
+  [...COAST_TEAM, SHARED_LIVE, SHARED_ROOM],
   [...COAST_3D, "vendor/three/three.min.js"],
   [...VOYAGE_3D, "os/w3d-gpu.js", "vendor/three/three.min.js"],
   [...AIR_BUNDLE, ...SHARED_UI, SHARED_LIVE, SHARED_AUDIO, "os/stage/cast.mjs"],
@@ -308,7 +312,7 @@ const SHELL_LIST = [
   // 生命檔案（聊天室資料卡、角色搜尋的角色頁、記憶館「看完整成長」進來）：角色的人生故事、成長、經歷、興趣與目標、夢
   ...ACADEMY_BUNDLE, ...ACADEMY_LESSONS,
   ...CASE_BUNDLE, SHARED_ROOM, SHARED_REVIEW,
-  ...KNOWLEDGE_BUNDLE, ...ISLES_BUNDLE, ...ISLES_3D, ...ISLES_MUSIC, ...SDK_BUNDLE, ...QUILL_BUNDLE, ...FESTIVAL_BUNDLE, ...STAGE_CUES.filter(p=>!STUDIO_PATH.includes(p)), ...VOYAGE_BUNDLE, ...VOYAGE_3D, ...COAST_3D,
+  ...KNOWLEDGE_BUNDLE, ...ISLES_BUNDLE, ...ISLES_3D, ...ISLES_MUSIC, ...SDK_BUNDLE, ...QUILL_BUNDLE, ...FESTIVAL_BUNDLE, ...STAGE_CUES.filter(p=>!STUDIO_PATH.includes(p)), ...VOYAGE_BUNDLE, ...VOYAGE_3D, ...COAST_3D, ...COAST_TEAM,
   ...WIDGET_BUNDLE, ...PLAY_BUNDLE, ...AIR_BUNDLE, ...FILES_BUNDLE, ...TABLE_BUNDLE, ...TRPG_BUNDLE, ...STUDIO_PATH, ...RENDER_2D, ...RENDER_3D,
   ...ANGEL_BUNDLE, ...WORKSPACE_BUNDLE, ...LIFE_BUNDLE, ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE,
   // 角色搜尋（聊天的「角色」分頁、主畫面的「角色搜尋」；取代舊的角色庫 library.js／char-lib-ui.js）
@@ -332,7 +336,7 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   if (FLOW_BUNDLE.includes(path)) return false;
   if (CASE_BUNDLE.includes(path) || path===SHARED_ROOM || path===SHARED_REVIEW || KNOWLEDGE_BUNDLE.includes(path)) return false;
   if (ACADEMY_BUNDLE.includes(path) || ACADEMY_LESSONS.has(path)) return false;
-  if (ISLES_MUSIC.includes(path) || ISLES_BUNDLE.includes(path) || ISLES_3D.includes(path) || SDK_BUNDLE.includes(path) || QUILL_BUNDLE.includes(path) || FESTIVAL_BUNDLE.includes(path) || STAGE_CUES.includes(path) || VOYAGE_BUNDLE.includes(path) || VOYAGE_3D.includes(path) || COAST_3D.includes(path)) return false;
+  if (ISLES_MUSIC.includes(path) || ISLES_BUNDLE.includes(path) || ISLES_3D.includes(path) || SDK_BUNDLE.includes(path) || QUILL_BUNDLE.includes(path) || FESTIVAL_BUNDLE.includes(path) || STAGE_CUES.includes(path) || VOYAGE_BUNDLE.includes(path) || VOYAGE_3D.includes(path) || COAST_3D.includes(path) || COAST_TEAM.includes(path)) return false;
   if (WIDGET_BUNDLE.includes(path) || PLAY_BUNDLE.includes(path) || AIR_BUNDLE.includes(path) || TABLE_BUNDLE.includes(path) || TRPG_BUNDLE.includes(path) || FILES_BUNDLE.includes(path)) return false;
   if (path === "os/topics-data.js" || WORKSPACE_BUNDLE.includes(path) || ANGEL_BUNDLE.includes(path)) return false;
   if (ALBUM_BUNDLE.includes(path) || IDENTITY_BUNDLE.includes(path) || CONNECT_BUNDLE.includes(path) ||
@@ -376,7 +380,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-20-v1560-coast";
+const STARTUP_VERSION = "2026-12-20-v1561-company";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15531,"4a5f36fd767bb4a5369ac2702ebc6053949f57e75a3fa1ad57b05cbaa48e7287"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -1107,7 +1111,7 @@ async function pairedAsset(key) {
 // 只有使用者前景載入、沒命中快取的公開程式或指定靜態頁能重試一次。
 // 不重送表單、API、帶個人參數的頁面，也不延伸到安裝或預載流程。
 const retryDocuments=new Set([ANGEL_BUNDLE,WORKSPACE_BUNDLE,LIFE_BUNDLE,TA_PHONE_BUNDLE,SETTINGS_BUNDLE,
-  ACADEMY_BUNDLE,CASE_BUNDLE,KNOWLEDGE_BUNDLE,ISLES_BUNDLE,ISLES_3D,SDK_BUNDLE,QUILL_BUNDLE,FESTIVAL_BUNDLE,VOYAGE_BUNDLE,VOYAGE_3D,COAST_3D,FLOW_BUNDLE,WIDGET_BUNDLE,PLAY_BUNDLE,AIR_BUNDLE,TABLE_BUNDLE,TRPG_BUNDLE,FILES_BUNDLE,STAGE_BUNDLE,THEATER_BUNDLE,OUTFIT_BUNDLE,VIEWER_BUNDLE]
+  ACADEMY_BUNDLE,CASE_BUNDLE,KNOWLEDGE_BUNDLE,ISLES_BUNDLE,ISLES_3D,SDK_BUNDLE,QUILL_BUNDLE,FESTIVAL_BUNDLE,VOYAGE_BUNDLE,VOYAGE_3D,COAST_3D,COAST_TEAM,FLOW_BUNDLE,WIDGET_BUNDLE,PLAY_BUNDLE,AIR_BUNDLE,TABLE_BUNDLE,TRPG_BUNDLE,FILES_BUNDLE,STAGE_BUNDLE,THEATER_BUNDLE,OUTFIT_BUNDLE,VIEWER_BUNDLE]
   .map(bundle=>new URL(bundle[0],SCOPE).href));
 const retriedAssets=new Map();
 async function retryAsset(req,url,first) {

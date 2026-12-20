@@ -58,6 +58,8 @@ const festival='os/Festival.html';
 const festivalFiles=[festival,...['app.mjs','views.mjs','scene.mjs','copy.mjs','session.mjs','strings.mjs','styles.css'].map(n=>'os/festival/'+n),
   'os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/live.mjs','os/air/music.mjs','os/air/program.mjs','os/air/session.mjs',
   'os/stage/cast.mjs','os/stage/media.mjs',...stageCues];
+const companyFiles=[...['company','company-map','relay','outing','plan'].map(n=>'os/city/'+n+'.mjs'),'os/shared/live.mjs','os/shared/link-room.mjs'];
+const company=companyFiles[0];
 const coastFiles=[...['app','grid','engine','jobs','portrait','paper','view','panels','strings','workshop','controls','souvenir'].map(n=>'os/city/'+n+'.mjs'),'os/city/city.css'];
 const streetFiles=[...['street','miniature','districts','commuter'].map(n=>'os/city/'+n+'.mjs'),'vendor/three/three.min.js'];
 const street=streetFiles[0];
@@ -111,7 +113,7 @@ const retained={
   'isles-outage':[isles],'isles-3d-outage':[isles,isles3d],'isles-score-outage':[isles,islesMusic],
   quill:[quill],'quill-workshop':[quill,festival,stage,documents],'quill-outage':[quill],'quill-shot-outage':[quill],
   festival:[festival],'festival-troupe':[festival,air,stage],'festival-outage':[festival],'festival-set-outage':[festival],'festival-css-outage':[festival],
-  voyage:[voyage],coast:[voyage,street],'coast-outage':[voyage],'street-outage':[voyage,street],cottage:[voyage,cottage],'voyage-outage':[voyage],'cottage-outage':[voyage,cottage],'voyage-core-outage':[],
+  company:[voyage,company],'company-outage':[voyage,company],voyage:[voyage],coast:[voyage,street],'coast-outage':[voyage],'street-outage':[voyage,street],cottage:[voyage,cottage],'voyage-outage':[voyage],'cottage-outage':[voyage,cottage],'voyage-core-outage':[],
   play:[play],'play-together':[play,air,table],'play-outage':[play],'live-outage':[play],'air-live-outage':[air],
   air:[air],'air-with-table':[air,table,stage],'air-outage':[air],'air-voice-outage':[trpg],'air-cast-outage':[air],
   table:[table],trpg:[trpg],documents:[documents],both:[trpg,table,workspace,documents],
@@ -143,7 +145,7 @@ const outage={
   'isles-outage':'os/isles/chart.mjs','isles-3d-outage':'os/isles/landscape.mjs','isles-score-outage':'os/isles/music.mjs',
   'quill-outage':'os/quill/document.mjs','quill-shot-outage':'os/stage/showcase.mjs','festival-css-outage':'os/stage/cues.css',
   'festival-outage':'os/festival/scene.mjs','festival-set-outage':'os/stage/backdrop.mjs',
-  'coast-outage':'os/city/engine.mjs','street-outage':'os/city/districts.mjs',
+  'company-outage':'os/city/outing.mjs','coast-outage':'os/city/engine.mjs','street-outage':'os/city/districts.mjs',
   'voyage-outage':'os/voyage/views.mjs','cottage-outage':'os/voyage/room3d.mjs','voyage-core-outage':'yw-voyage.js',
   'play-outage':'os/play/game.mjs','live-outage':sharedLive,'air-live-outage':sharedLive,
   'air-outage':'os/air/music.mjs','air-voice-outage':sharedAudio,'air-cast-outage':'os/stage/cast.mjs',
@@ -169,7 +171,7 @@ const outage={
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js','subscription-outage':'yowen-supabase.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js','ocr-outage':'os/ocr.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['school','course','casebook','casebook-all','knowledge','knowledge-files','isles','isles-3d','isles-score','isles-all','sdk','sdk-lab','sdk-run','quill','quill-workshop','festival','festival-troupe','voyage','coast','cottage','play','play-together','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['school','course','casebook','casebook-all','knowledge','knowledge-files','isles','isles-3d','isles-score','isles-all','sdk','sdk-lab','sdk-run','quill','quill-workshop','festival','festival-troupe','voyage','coast','company','cottage','play','play-together','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -355,7 +357,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     assert.equal(new Set(SHELL_LIST).size,SHELL_LIST.length);
     const listed=new Set(SHELL_LIST);
     const {APP_REOPEN,ALBUM_BUNDLE,WARM_LIST}=t.required;
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[academy,...lessons,casebook,knowledge,isles,isles3d,islesMusic,...sdkEntries,notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,cottage,street,table,trpg,documents,stage,theater,avatar,viewer,art,skin,designer,widgets,flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[academy,...lessons,casebook,knowledge,isles,isles3d,islesMusic,...sdkEntries,notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,cottage,street,company,table,trpg,documents,stage,theater,avatar,viewer,art,skin,designer,widgets,flow,runner].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===academy)).sort(),[...courseFiles].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
@@ -394,13 +396,14 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     for(const path of sdkEntries)assert.deepEqual(
       Array.from(APP_REOPEN.find(b=>b[0]===path)).sort(),[...sdkAssets].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===cottage)),cottageFiles);
-    for(const group of [caseFiles,knowledgeFiles,islands,islandView,islandScore,streetFiles]) {
+    for(const group of [caseFiles,knowledgeFiles,islands,islandView,islandScore,streetFiles,companyFiles]) {
       assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===group[0])),group);
     }
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===quill)),quillFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===festival)),festivalFiles);
     const journal=APP_REOPEN.find(b=>b[0]===voyage);
     for(const path of [...travelFiles,...coastFiles,'os/album-store.js',dream,'os/shared/markup.mjs','os/shared/uuid.mjs','os/rating.js'])assert(journal.includes(path));
+    assert(!journal.includes(company),'group modules load on first use only');
     for(const path of [...cottageFiles,...streetFiles])assert(!journal.includes(path),'load 3D after use');
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===widgets)),widgetFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===play)),playFiles);
@@ -410,7 +413,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===designer)),[...new Set([...designerFiles,...skinFiles,...artFiles])]);
     for(const file of [...artFiles,...designerFiles].filter(f=>f.startsWith('theme-studio/')))
       assert.ok(!WARM_LIST.includes(scope+file)&&!REOPEN.includes(scope+file),'Load on demand '+file);
-    for(const path of [...courseFiles,...lessons,...caseFiles,...knowledgeFiles,...islands,...islandView,...islandScore,...sdkAssets,...travelFiles,...coastFiles,...streetFiles,...cottageFiles,...quillFiles,...festivalFiles,...radioFiles,...playFiles,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs','os/stage/story.mjs','os/stage/figures.mjs']) {
+    for(const path of [...courseFiles,...lessons,...caseFiles,...knowledgeFiles,...islands,...islandView,...islandScore,...sdkAssets,...travelFiles,...coastFiles,...streetFiles,...companyFiles,...cottageFiles,...quillFiles,...festivalFiles,...radioFiles,...playFiles,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs','os/stage/story.mjs','os/stage/figures.mjs']) {
       assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'only after use '+path);
       assert.ok(listed.has(scope+path),path);
     }

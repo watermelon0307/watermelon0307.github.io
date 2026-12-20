@@ -7,7 +7,8 @@ import {createHash} from 'node:crypto';
 const files=['os/Voyage.html',...['app.mjs','views.mjs','art.mjs','home.mjs','stops.mjs','voyage.css','strings.mjs'].map(n=>'os/voyage/'+n)];
 const coastFiles=[...['app','grid','engine','jobs','portrait','paper','view','panels','strings','workshop','controls','souvenir'].map(n=>'os/city/'+n+'.mjs'),'os/city/city.css'];
 const streetFiles=[...['street','miniature','districts','commuter'].map(n=>'os/city/'+n+'.mjs'),'vendor/three/three.min.js'];
-let visited=false,used3d=false;
+const companyFiles=[...['company','company-map','relay','outing','plan'].map(n=>'os/city/'+n+'.mjs'),'os/shared/live.mjs','os/shared/link-room.mjs'];
+let visited=false,used3d=false,team=false;
 const homePage=(f)=>f.locator('#tabs [data-act=tab][data-id=map]').click();
 async function enter(f){
   await f.locator('[data-act=coast]').click();
@@ -25,7 +26,7 @@ async function cityFromAlbum(f){
   await homePage(f);return enter(f);
 }
 export function partialFiles(){
-  return ['os/voyage/views.mjs','os/city/engine.mjs',...(used3d?['os/city/districts.mjs']:[])];
+  return ['os/voyage/views.mjs','os/city/engine.mjs',...(used3d?['os/city/districts.mjs']:[]),...(team?['os/city/outing.mjs']:[])];
 }
 const common=['os/album-store.js','yw-voyage.js','os/Dream.html','os/rating.js','os/shared/markup.mjs','os/shared/uuid.mjs'];
 async function visit(page){
@@ -40,6 +41,13 @@ async function visit(page){
 export async function prepare(page,old){
   assert.equal(await page.evaluate(async old=>!!await(await caches.open('yw-shell-'+old)).match('/os/Voyage.html'),old),false);
   const f=await visit(page);
+  if(await f.locator('[data-act=meet]').count()){
+    team=true;
+    await f.locator('[data-act=meet]').click();
+    await f.locator('#city-sheet [role=alert]').waitFor();
+    assert(!await f.locator('#city-view').count());
+    await f.locator('#city-sheet [data-city=return]').click();
+  }
   const action=x=>f.locator('[data-act="'+x+'"]').first().click();
   await action('new');
   await f.locator('#companion').selectOption('offline_char');
@@ -59,7 +67,7 @@ export async function prepare(page,old){
   await page.waitForFunction(async({files,old})=>{
     const one=await caches.open('yw-shell-'+old),two=await caches.open('yw-pages-'+old);
     return (await Promise.all(files.map(async path=>!!(await one.match('/'+path)||await two.match('/'+path))))).every(Boolean);
-  },{old,files:[...files,...(visited?coastFiles:[]),...(used3d?streetFiles:[])]});
+  },{old,files:[...files,...(visited?coastFiles:[]),...(used3d?streetFiles:[]),...(team?companyFiles:[])]});
 }
 async function check(page,rev){
   const f=await visit(page);
@@ -77,9 +85,10 @@ export async function rollback(page){
   }
 }
 export async function verify(page,build,boot){
-  const hashes=await page.evaluate(async({build,files})=>{
+  const hashes=await page.evaluate(async({build,files,team})=>{
     const c=await caches.open('yw-shell-'+build),result={};
     if(await c.match('/os/voyage/room3d.mjs'))throw Error('Fetched a 3D preview before use');
+    if(!team&&await c.match('/os/city/company.mjs'))throw Error('Fetched the outing before use');
     for(const key of await c.keys())assertPublic(key.url);
     function assertPublic(url){if(new URL(url).pathname.includes('/api/'))throw Error('private entry in cache')}
     for(const path of files){
@@ -89,13 +98,26 @@ export async function verify(page,build,boot){
       result[path]=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
     }
     return result;
-  },{build,files:[...files,...common,...coastFiles,...(used3d?streetFiles:[])]});
+  },{build,team,files:[...files,...common,...coastFiles,...(used3d?streetFiles:[]),...(team?companyFiles:[])]});
   for(const [path,hash] of Object.entries(hashes)){
     const body=await readFile(new URL('../../'+path,import.meta.url));
     assert.equal(hash,createHash('sha256').update(body).digest('hex'),path);
   }
   const rev=visited?2:1;
   const f=await check(page,rev);
+  await f.locator('#dialog [data-act=cancel]').click();
+  await homePage(f);
+  await f.locator('[data-act=meet]').click();
+  if(team){
+    await f.locator('#city-sheet [role=alert]').waitFor();
+    assert.equal(await f.locator('#city-view').count(),0);
+    await f.locator('#city-sheet [data-city=return]').click();
+  }else{
+    await f.locator('#toast').waitFor();
+    assert.equal(await f.locator('#coast').isVisible(),false);
+  }
+  await f.locator('[data-act=tab][data-id=album]').click();
+  await f.locator('[data-act=card][data-id=peak00]').first().click();
   await f.locator('[data-act=edit]').click();
   await f.locator('#note').fill('旅途中離線寫下的短記');
   await f.locator('[data-act=note]').click();
@@ -117,5 +139,5 @@ export async function verify(page,build,boot){
   await restored.locator('[data-act=remember]').click();
   const d=page.frameLocator('.wos-win.top.ready[data-page="Dream"] iframe');
   await d.locator('[data-s=append-trip]').waitFor();
-  return {checked:Object.keys(hashes).length,visited,used3d,mode};
+  return {checked:Object.keys(hashes).length,visited,used3d,mode,team};
 }
