@@ -56,6 +56,11 @@ try{
   assert.equal(layout.preload,'none');assert.equal(layout.autoplay,false);
   assert.equal(layout.paused,true);assert.equal(layout.size,0);assert.equal(layout.small,0);
   assert.equal(requests.length,0);
+  const original=q('details').filter({hasText:'和兩到四位角色一起聽原創曲'});
+  await original.locator('summary').tap();
+  assert.match(await original.innerText(),/選原創曲一起聽[\s\S]+預設只聽音樂[\s\S]+核對一起聽[\s\S]+確認並播放[\s\S]+6 次[\s\S]+10 秒/);
+  assert(await original.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
+  await original.locator('summary').tap();
   const special=q('details').filter({hasText:'讓角色主持一集原創配樂特輯'});
   await special.locator('summary').tap();
   assert.match(await special.innerText(),/核對特輯內容[\s\S]+確認生成 1 集[\s\S]+不會自動發到群組/);
