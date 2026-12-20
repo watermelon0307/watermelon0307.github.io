@@ -49608,6 +49608,13 @@ function ywAnRoomApp(e) {
     const value = await body(c);
     return out(c, D.db.tx(() => R.fmAlbum(D, value)));
   }));
+  t.get("/api/an/rooms/:id/fm/studio", wrap((c, R, D) => out(c, R.fmStudio(D, c.req.param("id")))));
+  t.post("/api/an/rooms/:id/fm/studio", wrap(async (c, R, D) => {
+    const b = await body(c), id = c.req.param("id");
+    const result = D.db.tx(() => R.fmStudio(D, id, b));
+    if (result?.episode && !result.repeated && D.current()) pub(id);
+    return out(c, result);
+  }));
   t.get("/api/an/rooms/:id/fm/library", wrap((c, R, D) => out(c, R.fmLibrary(D, c.req.param("id")))));
   t.post("/api/an/rooms/:id/fm/library", wrap(async (c, R, D) => {
     const b = await body(c);

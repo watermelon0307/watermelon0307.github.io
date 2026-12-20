@@ -840,7 +840,7 @@
   // - 規則和直播一樣：暫停生成（含「暫停所有自主活動」）、關掉模型、安靜時段、主持人在睡覺、封鎖或靜音、每天上限都不呼叫模型，照實回原因。
   // - 歌只能從候選清單挑（你加進電台的網易雲歌曲、你和 TA 在「一起聽」聽過的、TA 手機今天的歌單）；模型寫了清單外的《歌名》那段就不收。
   //   真的放歌由畫面用網易雲（os/ncm-client.js）找、拿播放地址，找不到就照實說，不換別首。網易雲沒有電台（DJ）節目，所以一集只有真的歌＋AI 稿。
-  // - 每一段都是 gen 'ai'、附 basis.facts；刪除是軟刪除（deleted_at），可以復原。
+  // - 角色生成的各段都是 gen 'ai'、附 basis.facts。自編稿另標 gen 'user'，字幕不進模型。兩種節目都能還原。
   // D 另外要有：llmFor(id)（同直播）、songsFor(id) → [{ title, artist, from }]（index.app.js 的 ywAnFmSongs，只讀）、schedule、awake、bad、userText、crisis、me。
   var FM = { dayCap: 6, dayMax: 20, gap: 60e3, songs: 3, segs: 8, minSegs: 2, segMax: 200, picks: 30, cands: 20, shows: 200, ask: 60, timeout: 45e3 };
   var FM_KEY = { st: 'an:fm.st', cfg: 'an:fm.cfg' }, FM_TAG = 'angel_fm';
@@ -848,7 +848,7 @@
     name: 'fm',
     src: 'yw-angel-room.js',
     tables: ['an_shows'],
-    down: function (db) { db.run("DELETE FROM settings WHERE key LIKE 'an:fm.listen.%' OR key = 'an:fm.album'"); },
+    down: function (db) { db.run("DELETE FROM settings WHERE key LIKE 'an:fm.listen.%' OR key = 'an:fm.album' OR key LIKE 'an:fm.studio.%'"); },
     up: function (db) {
       db.raw.exec([
         "CREATE TABLE IF NOT EXISTS an_shows (id TEXT PRIMARY KEY, room TEXT NOT NULL, host TEXT NOT NULL, title TEXT NOT NULL, segs TEXT NOT NULL DEFAULT '[]', basis TEXT NOT NULL DEFAULT '{}', gen TEXT NOT NULL DEFAULT 'ai', route TEXT, ask TEXT, created_at INTEGER NOT NULL, played_at INTEGER, deleted_at INTEGER);",
@@ -870,7 +870,7 @@
     busy: ['正在寫上一集', '上一集還在寫，寫好就會出現在節目單。', []],
     'no-model': ['還沒有可用的模型', '電台的節目要模型寫；設定好之前做不了新的一集，也不會放範本稿。', ['ai']],
     sandbox: ['新手教學角色不做電台節目', '教學角色只用示範內容、不連網；換一位角色當主持人，或到 AI 設定看看。', ['ai']],
-    'no-host': ['電台要由你的角色主持', '節目是主持人用自己的口吻寫的；你自己當主持人時沒有人可以寫，開一個由你的角色主持的電台。', []],
+    'no-host': ['AI 節目需要你的角色主持', '自己主持的電台可以用字幕和原創曲自編節目。', []],
     'host-gone': ['主持人的帳號停用了', '這位角色已經不在 ANGEL.NET 上，電台沒有人主持；以前的節目照樣可以聽。', []],
     'host-asleep': ['主持人現在在睡覺', '照 TA 的作息，這個時間在睡覺，所以不做新節目；醒著的時候再來。', []],
     'host-muted': ['主持人被你封鎖或靜音了', '封鎖或靜音的帳號在 ANGEL.NET 上不說話，電台也一樣；解除之後再來。', []],
@@ -960,19 +960,20 @@
     return o;
   }
   function songView(s) {
+    if (s && s.from === 'original' && Object.hasOwn(STUDIO_SCORES,s.score)) return { ...s, fromLabel:'ANGEL FM 原創曲' };
     return s ? { title: s.title, artist: s.artist || '', ncm: s.ncm || null, from: s.from, fromLabel: FM_FROM[s.from] || '' } : null;
   }
   function showView(s, acc) {
-    var lib = L(), segs = J(s.segs, []) || [], b = J(s.basis, {}) || {};
+    var lib = L(), segs = studioSegments(s,J(s.segs, [])), b = J(s.basis, {}) || {};
     return {
       id: s.id, room: s.room, title: s.title, at: Number(s.created_at), playedAt: s.played_at == null ? null : Number(s.played_at),
       deleted: s.deleted_at != null, deletedAt: s.deleted_at == null ? null : Number(s.deleted_at),
-      gen: s.gen, genLabel: lib.genLabel(s.gen), host: lib.view(acc.get(s.host)), ask: s.ask || '', route: J(s.route, null),
+      gen: s.gen, genLabel: fmGenLabel(s.gen), host: lib.view(acc.get(s.host)), ask: s.ask || '', route: J(s.route, null),
       kind: b.kind === 'story' ? 'story' : 'radio', chars: b.kind === 'story' ? Math.max(0, Math.floor(+b.chars) || 0) : 0,   // F2：深夜故事也是一集（basis.kind 'story'）
       basis: (b.facts || []).length ? '根據：' + b.facts.join('；') : '',
       segs: segs.map(function (g, i) {
         var f = g && g.basis && Array.isArray(g.basis.facts) ? g.basis.facts : [];
-        return { i: i, who: g.who, text: g.text, gen: g.gen, genLabel: lib.genLabel(g.gen), basis: f.length ? '根據：' + f.join('；') : '', song: songView(g.song) };
+        return { i: i, who: g.who, text: g.text, gen: g.gen, genLabel: fmGenLabel(g.gen), basis: f.length ? '根據：' + f.join('；') : '', song: songView(g.song) };
       })
     };
   }
@@ -1083,17 +1084,18 @@
     }
     var rows = db.all.apply(db, ['SELECT * FROM an_shows WHERE ' + where.join(' AND ') + ' ORDER BY created_at DESC, id DESC LIMIT ?'].concat(args, [lim + 1]));
     var more = rows.length > lim; rows = rows.slice(0, lim);
-    var last = rows[rows.length - 1], m = modelOf(D, r), g = fmGate(D, r, {}, now), cands = fmCands(D, r), by = { pick: 0, listen: 0, phone: 0 };
+    const personal = r.host === 'me';
+    var last = rows[rows.length - 1], m = personal ? {} : modelOf(D, r), g = fmGate(D, r, {}, now), cands = personal ? [] : fmCands(D, r), by = { pick: 0, listen: 0, phone: 0 };
     if (!g.why && !m.llm) g = { why: m.why };
     cands.forEach(function (c) { by[c.from]++; });
     var o = fmOut(D, r, g, {
-      station: roomView(db, r, now, acc), shows: rows.map(function (s) { return showView(s, acc); }),
+      personal:personal, station: roomView(db, r, now, acc), shows: rows.map(function (s) { return showView(s, acc); }),
       more: more && last ? Number(last.created_at) : null, moreId: more && last ? last.id : null,
       trash: Number((db.get('SELECT COUNT(*) AS n FROM an_shows WHERE room = ? AND deleted_at IS NOT NULL', r.id) || {}).n) || 0,
       count: showCount(db, r.id), picks: fmOf(cfgOf(r)).picks, cands: { total: cands.length, by: by }, max: { picks: FM.picks, shows: FM.shows, songs: FM.songs },
       ready: !!m.llm, route: m.route || null
     }, now);
-    if (g.why === 'closed') o.notice = null;
+    if (personal || g.why === 'closed') o.notice = null;
     return o;
   }
   // 歌單：只收網易雲找得到的歌（有網易雲的歌曲 id；畫面從 YWNcmClient.search 的結果加進來）。上限照實說，不默默丟。
@@ -1156,6 +1158,107 @@
     if (D.current && !D.current()) return err('身分已切換，請重開電台。', 409);
     return fmRoom(D, id);
   }
+  // A self-written episode is always credited to the profile, even on a
+  // character's station. A caption and score are kept apart from AI speech
+  // fields: old players cannot hand user text to TTS or a catalogue search.
+  const STUDIO_KEY = 'an:fm.studio.';
+  const STUDIO_SCORES = Object.freeze({
+    rain:'雨巷散步', sunrise:'第一班晨車', pool:'潮池倒影',
+    kite:'風箏越過山', midnight:'午夜留聲機', garden:'植物睡前',
+    orbit:'近地軌道', paper:'紙飛機', signal:'海岸訊號'
+  });
+  const STUDIO_LIMITS = Object.freeze({title:48, parts:12, text:320});
+  function fmGenLabel(gen) {
+    return gen === 'user' ? '我自編' : L().genLabel(gen);
+  }
+  function studioSegments(row, raw) {
+    if (!Array.isArray(raw)) return [];
+    if (row.gen !== 'user') return raw;
+    return raw.map(function (part) {
+      const k = part && part.score;
+      const song = typeof k === 'string' && Object.hasOwn(STUDIO_SCORES, k) ?
+        { title:STUDIO_SCORES[k], artist:'ANGEL FM', from:'original', score:k } : null;
+      return { text:typeof part?.caption === 'string' ? part.caption : '', gen:'user', who:'me',
+        basis:{facts:['私人自編稿']}, song };
+    });
+  }
+  function studioFields(x, names) {
+    return !!x && typeof x === 'object' && !Array.isArray(x) &&
+      Object.keys(x).every(k => names.includes(k));
+  }
+  function studioForm(draft) {
+    const valid = (s, n) => typeof s === 'string' && s.length <= 2*n &&
+      !/[\u0000-\u0008\u000B-\u001F\u007F\uD800-\uDFFF]/u.test(s) && Array.from(s).length <= n;
+    const l = STUDIO_LIMITS;
+    if (!studioFields(draft, ['title','parts']) || !valid(draft.title,l.title) || /[\n\t]/.test(draft.title) ||
+        !Array.isArray(draft.parts) || !draft.parts.length || draft.parts.length > l.parts) return null;
+    const parts = [];
+    for (const p of draft.parts) {
+      if (!studioFields(p,['text','score']) || !valid(p.text,l.text) ||
+          typeof p.score !== 'string' || (p.score !== '' && !Object.hasOwn(STUDIO_SCORES,p.score))) return null;
+      parts.push({text:p.text,score:p.score});
+    }
+    return { title:draft.title, parts };
+  }
+  // Each draft is scoped to one profile and one station. The local SQLite
+  // router wraps changes, including the insert and receipt, in a transaction.
+  // Finishing can only consume the exact saved revision already previewed.
+  function fmStudio(D, id, p) {
+    const room = fmReader(D,id);
+    if (!room || room.error) return room;
+    if (!canManage(D.db,room)) return err('只有你和自己角色的電台能自編節目。',403);
+    const at = Number(room.created_at), key = STUDIO_KEY+room.id;
+    const state = D.db.getSetting(key,{v:1, rev:0, stationAt:at, draft:null, last:null});
+    if (!studioFields(state,['v','rev','stationAt','draft','last']) || state.v !== 1 ||
+        !Number.isSafeInteger(state.rev) || state.rev < 0 || state.stationAt !== at ||
+        (state.draft !== null && !studioForm(state.draft)) ||
+        (state.last !== null && !(studioFields(state.last,['id','rev']) && typeof state.last.id === 'string' &&
+          Number.isSafeInteger(state.last.rev) && state.last.rev >= 0 && state.last.rev < state.rev)))
+      return err('這個草稿版本無法讀取，已保留原資料。',409);
+    const open = room.state === 'open';
+    const view = () => ({ v:1, rev:state.rev, stationAt:at, open, draft:state.draft, limits:STUDIO_LIMITS, scores:STUDIO_SCORES });
+    if (p === undefined) return view();
+    const op = p && p.op;
+    const extra = op === 'save' ? ['draft'] : op === 'discard' ? ['confirm'] : [];
+    if (!studioFields(p,['v','stationAt','op','rev'].concat(extra)) || p.v !== 1 || !Number.isSafeInteger(p.rev) ||
+        !['save','finish','discard'].includes(op)) return err('請確認自編節目的操作。');
+    if (p.stationAt !== at) return err('電台有變動，請重新打開。',409);
+    if (op === 'finish' && state.last && state.last.rev === p.rev) {
+      const row = listenEpisode(D.db,room.id,state.last.id);
+      if (!row || row.gen !== 'user') return err('這份稿已做成節目，目前不在節目單。',409);
+      return { ...view(), episode:row.id, repeated:true };
+    }
+    if (p.rev !== state.rev) return err('草稿在其他畫面已更新。請先匯出這份，再讀取最新草稿。',409);
+    let episode;
+    if (op === 'discard') {
+      if (p.confirm !== true) return err('清除前請先確認。');
+      state.draft = null;
+    } else {
+      if (!open) return err('電台已停播。可以匯出原稿，無法新增節目。',409);
+      if (op === 'save') {
+        const draft = studioForm(p.draft);
+        if (!draft) return err('請核對標題、段落長度和選曲。原稿不會被截斷。');
+        state.draft = draft;
+      } else {
+        const draft = state.draft;
+        if (!draft || !draft.title.trim()) return err('請先儲存有標題的草稿。');
+        if (draft.parts.some(part => !part.text.trim() && !part.score)) return err('每段至少寫一段字幕或選一首曲目。');
+        if (showCount(D.db,room.id) >= FM.shows) return err('這台已有 '+FM.shows+' 集，請先整理節目單。',409);
+        const lines = [draft.title,...draft.parts.map(p=>p.text)].filter(t=>t.trim());
+        if (D.bad && lines.some(t=>D.bad(t))) return err('部分字句不適合做成節目，請修改。已保留草稿。');
+        const segs = draft.parts.map(part => ({ caption:part.text.trim(), score:part.score, gen:'user', who:'me' }));
+        episode = D.id('sh_');
+        D.db.run("INSERT INTO an_shows(id,room,host,title,segs,basis,gen,created_at) VALUES(?,?,'me',?,?,?,'user',?)",
+          episode,room.id,draft.title.trim(),JSON.stringify(segs),JSON.stringify({kind:'studio',v:1,facts:['私人自編稿']}),D.now());
+        state.last = {rev:state.rev,id:episode};
+        state.draft = null;
+      }
+    }
+    state.rev++;
+    D.db.setSetting(key,state);
+    return episode ? {...view(),episode,repeated:false} : view();
+  }
+
   function listenState(db, room) {
     var data = db.getSetting(LISTEN_KEY + room, null);
     if (data == null) return { v: 1, rev: 0, remember: true, history: [], later: [], marks: [] };
@@ -1199,13 +1302,13 @@
     var seg = segs[i];
     if (!seg || typeof seg.text !== 'string') return null;
     return { id: row.id, at: Number(row.created_at), title: row.title, i: i, parts: segs.length,
-      kind: row.kind, genLabel: L().genLabel(row.gen), preview: term ? listenExcerpt(seg.text, term) : clip(seg.text, 96),
+      kind: row.kind, genLabel: fmGenLabel(row.gen), preview: term ? listenExcerpt(seg.text, term) : clip(seg.text, 96),
       song: seg.song ? clip([seg.song.title, seg.song.artist].filter(Boolean).join(' · '), 100) : '' };
   }
   function listenData(row) {
     var segs = J(row.segs, []);
     row.kind = (J(row.basis, {}) || {}).kind === 'story' ? 'story' : 'radio';
-    return Array.isArray(segs) ? segs : [];
+    return studioSegments(row, segs);
   }
   // Match the first relevant passage in each episode, including earlier
   // pages. Return a short excerpt only. Reading the episode rechecks access.
@@ -1333,7 +1436,7 @@
     db.setSetting(FM_KEY.cfg, { dayCap: n });
     return fmCfgView(D);
   }
-  Object.assign(API, { FM: FM, FM_TAG: FM_TAG, FM_STEP: FM_STEP, FM_FROM: FM_FROM, fmAlbum: fmAlbum, fmLibrary: fmLibrary, fmSearch: fmSearch, fmEpisode: fmEpisode, fmStatus: fmStatus, fmAir: fmAir, fmPick: fmPick, fmDelete: fmDelete, fmPlayed: fmPlayed, fmCfg: fmCfgView, setFmCfg: setFmCfg });
+  Object.assign(API, { FM: FM, FM_TAG: FM_TAG, FM_STEP: FM_STEP, FM_FROM: FM_FROM, fmAlbum: fmAlbum, fmStudio: fmStudio, fmLibrary: fmLibrary, fmSearch: fmSearch, fmEpisode: fmEpisode, fmStatus: fmStatus, fmAir: fmAir, fmPick: fmPick, fmDelete: fmDelete, fmPlayed: fmPlayed, fmCfg: fmCfgView, setFmCfg: setFmCfg });
 
   // ======================================================================
   // 深夜故事（F2）：主持人（你的角色）寫給你的睡前故事，存成這個電台的一集（an_shows，basis.kind 'story'；沒有新表、沒有新欄位）
