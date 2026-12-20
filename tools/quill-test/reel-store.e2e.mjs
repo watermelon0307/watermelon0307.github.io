@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
 import {localBrowser} from '../check/browser-fixture.mjs';
 import {createHash} from 'node:crypto';
 import * as m from '../../os/quill/reel-model.mjs';
-const {base,browser,page:a,srv,context}=await localBrowser({width:380,height:700},[],{serve:(_req,res,path)=>{
+// Optional real prior checkout alongside the current editor on the same
+// loopback origin. Only these three static modules are exposed.
+const legacy=process.env.CUT_LEGACY_ROOT;
+const modules=['os/shared/uuid.mjs','os/quill/reel-store.mjs','os/quill/reel-model.mjs'];
+const {base,browser,page:a,srv,context}=await localBrowser({width:380,height:700},[],{serve:async(_req,res,path,type)=>{
+  if(legacy&&path.startsWith('legacy/')&&modules.includes(path.slice(7))){
+    res.writeHead(200,{'content-type':type}).end(await readFile(join(legacy,path.slice(7))));
+    return true;
+  }
   if(path==='cuts.html'){res.writeHead(200,{'content-type':'text/html'}).end('<title>cut store</title>');return true;}
 }});
 const hash=createHash('sha256').update('temporary bytes').digest('hex');
@@ -74,6 +84,16 @@ try{
     {row:more,doc:two,media:audio});
   assert.equal(updated.rev,more.rev+1);
   assert.deepEqual(await older(),[[copy.id,m.format]]);
+  if(legacy){
+    const prior=await b.evaluate(async row=>{
+      const {library}=await import('/legacy/os/quill/reel-store.mjs');
+      const {format,layerFormat}=await import('/legacy/os/quill/reel-model.mjs');
+      window.oldCuts=library({owner:'owner-one',live:()=>true,writable:()=>true});
+      return [format,!!layerFormat,await oldCuts.list(),await attempt(oldCuts.save(row,row.doc)),
+        await attempt(oldCuts.save(row,null)),await attempt(oldCuts.read(row,row.doc.clips[0].media))];
+    },more);
+    assert.deepEqual(prior,[m.format,false,[copy],'CUT_STALE','CUT_STALE','CUT_STALE']);
+  }
   assert.equal(await a.evaluate(row=>attempt(cuts.save(row,row.doc)),more),'CUT_STALE');
   assert.equal(await a.evaluate(row=>attempt(cuts.read(row,row.doc.clips[0].media)),more),'CUT_STALE');
   await boot(a);
@@ -83,6 +103,14 @@ try{
   assert.equal(await a.evaluate(row=>cuts.read(row,row.doc.layers[0].media).then(blob=>blob.text()),updated),'tone');
   assert.equal(await a.evaluate(row=>cuts.read(row,row.doc.clips[0].media).then(blob=>blob.text()),updated),'temporary bytes');
   const restoredV1=await a.evaluate(({row,doc})=>cuts.save(row,doc),{row:updated,doc:m.editSound(two,'delete',0)});
+  if(legacy){
+    const previous=await b.evaluate(async row=>{
+      const found=(await oldCuts.list()).find(item=>item.id===row.id);
+      return [found,await (await oldCuts.read(found,row.doc.clips[0].media)).text()];
+    },restoredV1);
+    assert.deepEqual(previous,[restoredV1,'temporary bytes']);
+    console.log('The legacy reader cannot overwrite a multitrack cut and can reopen it after the last sound is removed.');
+  }
   assert.equal(restoredV1.id,more.id);
   assert.deepEqual(restoredV1.doc,more.doc);
   assert.deepEqual(restoredV1.ready,more.ready);
