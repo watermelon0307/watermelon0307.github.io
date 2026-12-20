@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#123d43">
+<meta name="description" content="直接聽 ANGEL FM《晴雨之間》，下載九首連播音檔，或回餘溫找角色電台與群友一起點歌。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>收聽指南 · 餘溫 ANGEL FM</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light dark;--paper:#fbfaf4;--ink:#153a3c;--quiet:#436560;--line:#cddcd4;--accent:#155954;--mint:#e3efea}
+@media(prefers-color-scheme:dark){:root{--paper:#0c2025;--ink:#eff5ed;--quiet:#a6c1bc;--line:#355358;--accent:#ade1cf;--mint:#173b40}}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.75 -apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif}
+main{max-width:670px;margin:auto;padding:0 clamp(15px,4vw,30px) max(24px,env(safe-area-inset-bottom))}
+header,footer,.line,.chapters a{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{padding:max(12px,env(safe-area-inset-top)) 0 10px;letter-spacing:.08em;font-size:13px}
+a{color:var(--accent);text-underline-offset:4px;display:inline-flex;align-items:center;min-height:44px;overflow-wrap:anywhere}
+:focus-visible{outline:3px solid #ce6b33;outline-offset:3px}
+.feature{color:#fff9e7;background:linear-gradient(125deg,#0b2c34,#176266 76%,#447e78);padding:clamp(18px,4vw,30px);border-radius:22px;position:relative;isolation:isolate;overflow:hidden}
+.feature:before,.feature:after{content:"";position:absolute;z-index:-1}
+.feature:before{top:22px;right:-12px;width:154px;height:154px;border-radius:50%;background:repeating-radial-gradient(circle at center,transparent 0 10px,#dae9d236 11px 12px),radial-gradient(circle at center,#ffdd9d 0 33px,#ffdd9d11 34px)}
+.feature:after{right:-9%;top:88px;width:52%;height:100px;border-radius:65% 10% 0 0;background:linear-gradient(177deg,#267371 7%,#25605d 30%,transparent 65%);transform:rotate(6deg)}
+.play{position:absolute;top:67px;right:33px;display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#ffdda0;color:#13494c;border:0;box-shadow:0 3px 18px #193d3a44;cursor:pointer}
+.play[hidden],.play[aria-pressed=true] .go,.play[aria-pressed=false] .wait{display:none}
+.play svg{width:26px;height:26px;fill:currentColor}
+.feature p{font-size:13px;margin:0;letter-spacing:.1em}
+h1,h2{font-family:"Songti TC","Noto Serif CJK TC",serif;margin:0}
+h1{font-size:clamp(27px,7vw,42px);letter-spacing:.1em;line-height:1.28;margin:9px 0}
+.feature audio{width:100%;display:block;height:54px;margin:18px 0 7px}
+.feature a{color:inherit;font-size:15px}
+.feature small{font-size:13px}
+.links{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin:17px 0}
+.links a{justify-content:center;border:1px solid var(--line);text-decoration:none;border-radius:14px;padding:8px 12px;flex:1 1 180px;font-weight:600}
+.links a:first-child{background:var(--mint);border-color:transparent}
+h2{font-size:22px;line-height:1.5;letter-spacing:.05em;margin-top:25px}
+p{margin:8px 0 0;overflow-wrap:anywhere}
+.note,.chapters time,.chapters span,footer{color:var(--quiet);font-size:14px}
+.chapters{list-style:none;margin:12px 0 22px;padding:0}
+.chapters li{border-top:1px solid var(--line)}
+.chapters a{justify-content:start;text-decoration:none;gap:14px;padding:8px 10px;min-height:50px;font-size:16px;line-height:1.5}
+.chapters time{margin-left:auto}
+.chapters span,.chapters time{font:14px ui-monospace,monospace}
+.chapters a:hover,.chapters a[aria-current=true]{background:var(--mint)}
+.chapters a[aria-current=true] span{color:var(--accent);font-weight:bold}
+.chapters a[aria-current=true]:before{content:"▶";font-size:11px}
+section,footer{border-top:1px solid var(--line);margin-top:25px}
+details{padding:4px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600;min-height:44px;padding:9px 0}
+details p{margin:0 0 12px}
+footer{padding:13px 0}
+@media(max-width:359px){.feature:before{right:-23px;top:11px}.play{top:56px;right:22px}.feature:after{width:45%}.feature a{font-size:14px}}
+</style>
+</head>
+<body>
+<main>
+<header><b>餘溫　ANGEL FM</b><a href="../?v=1581">開啟餘溫 ↗</a></header>
+<div class="feature">
+<p>原創選集　/　01</p>
+<h1>晴雨之間</h1>
+<p>09 首　·　07:12</p>
+<button type="button" hidden class="play" aria-label="播放選集" aria-pressed="false" aria-controls="music">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M6 3v18l15-9z"/><path class="wait" d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>
+</button>
+<audio id="music" controls playsinline preload="none" src="angel-fm.mp3" aria-label="晴雨之間九首連播"></audio>
+<div class="line"><a href="angel-fm.mp3" download="晴雨之間 - ANGEL FM.mp3">下載連播 MP3 ↓</a><small id="now">按播放開始收聽</small></div>
+</div>
+<nav class="links" aria-label="其他播放方式">
+<a href="angel-fm.html">進入原創電台</a>
+<a href="angel-fm.html" download="ANGEL FM 晴雨之間.html">儲存離線播放器 ↓</a>
+</nav>
+<p class="note">手機打不開下載的網頁時，可以直接聽 MP3。想收藏歌曲、單曲循環、定時停止或製作 WAV，請進入原創電台。</p>
+<h2>從哪一首開始？</h2>
+<ol class="chapters">
+<li><a href="angel-fm.mp3#t=0"><span>01</span><b>雨巷散步</b><time>0:00</time></a></li>
+<li><a href="angel-fm.mp3#t=48"><span>02</span><b>第一班晨車</b><time>0:48</time></a></li>
+<li><a href="angel-fm.mp3#t=96"><span>03</span><b>潮池倒影</b><time>1:36</time></a></li>
+<li><a href="angel-fm.mp3#t=144"><span>04</span><b>風箏越過山</b><time>2:24</time></a></li>
+<li><a href="angel-fm.mp3#t=192"><span>05</span><b>午夜留聲機</b><time>3:12</time></a></li>
+<li><a href="angel-fm.mp3#t=240"><span>06</span><b>植物睡前</b><time>4:00</time></a></li>
+<li><a href="angel-fm.mp3#t=288"><span>07</span><b>近地軌道</b><time>4:48</time></a></li>
+<li><a href="angel-fm.mp3#t=336"><span>08</span><b>紙飛機</b><time>5:36</time></a></li>
+<li><a href="angel-fm.mp3#t=384"><span>09</span><b>海岸訊號</b><time>6:24</time></a></li>
+</ol>
+<section>
+<h2>在餘溫裡收聽</h2>
+<p>從「ANGEL.NET → 直播 → 電台」進入。點《晴雨之間》就能聽九首原創曲，不必先開台，也不會使用模型額度。</p>
+<details open>
+<summary>從角色節目的某一段接著聽</summary>
+<p>進入已有節目的電台，在「我的收聽」用歌名、歌手、節目名或主持稿搜尋，點想聽的段落，例如「從第 2 段聽」。播放時按「加入書籤」，之後就能從該段開頭重聽。</p>
+<p>想排幾集一起聽，在節目單按「稍後播放」，再用「往前」或「往後」改順序。播完一集後自行選下一集。製作新的角色節目可能會使用模型額度。</p>
+</details>
+<details>
+<summary>和群友一起點歌</summary>
+<p>在「真人群聊 → ＋ → 群組電台」進入群主開的節目。想一起聽時，自己按「開啟配樂」。點歌附言會給群友看。</p>
+<p>原主持人用「播放曲目 → 加入待播 → 開始連播」安排曲目。直播還需要連網，離線版只含原創選集。</p>
+</details>
+<details>
+<summary>管理聽過的紀錄</summary>
+<p>角色節目預設會記錄播放進度。到「我的收聽 → 紀錄設定」可暫停記錄，或確認清除這個電台的收聽歷史。書籤與稍後播放會保留。</p>
+<p>原創電台預設不記住位置，勾選後才會儲存。取消勾選即清掉上次的位置。餘溫內的收藏跟著目前身分，獨立播放器的收藏只存在瀏覽器。這個指南不記錄播放進度。</p>
+</details>
+</section>
+<footer><span>WARMTH　·　ANGEL.NET</span><a href="../?v=1581">回到餘溫 ↗</a></footer>
+</main>
+<script>
+(function(){
+  const audio=document.getElementById('music'),now=document.getElementById('now');
+  const rows=Array.from(document.querySelectorAll('.chapters a'));
+  const fallback=()=>{now.textContent='請試試下載 MP3 或進入原創電台';};
+  if(!audio.canPlayType('audio/mpeg')){fallback();return;}
+  const button=document.querySelector('.play');
+  button.hidden=false;
+  button.addEventListener('click',function(){
+    if(!audio.paused&&!audio.error){audio.pause();return;}
+    if(audio.error)audio.load();
+    const task=audio.play();
+    if(task)task.catch(fallback);
+  });
+  const begin=row=>Number(row.hash.slice(3));
+  let epoch=0,pending=null;
+  function sync(){
+    const active=!audio.paused&&!audio.error;
+    button.setAttribute('aria-pressed',String(active));
+    button.setAttribute('aria-label',active?'暫停選集':'播放選集');
+    if(audio.error){fallback();return;}
+    if(pending!==null)return;
+    let row=rows[0];
+    for(const a of rows)if(audio.currentTime>=begin(a))row=a;
+    for(const a of rows)a.setAttribute('aria-current',String(a===row&&!audio.ended));
+    now.textContent=audio.ended?'已播完':(audio.paused?'暫停 · ':'')+row.querySelector('b').textContent;
+  }
+  for(const t of ['timeupdate','play','pause','ended','error'])audio.addEventListener(t,sync);
+  function seek(){
+    if(pending===null)return;
+    audio.currentTime=pending;
+    pending=null;
+    sync();
+  }
+  audio.addEventListener('loadedmetadata',seek);
+  for(const row of rows)row.addEventListener('click',function(e){
+    if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.button!==0)return;
+    e.preventDefault();
+    const token=++epoch;
+    pending=begin(row);
+    now.textContent='載入 '+row.querySelector('b').textContent+'…';
+    if(audio.readyState>=1)seek();
+    else if(audio.error)audio.load();
+    const task=audio.play();
+    if(task)task.catch(()=>{if(token===epoch)fallback();});
+  });
+})();
+</script>
+</body>
+</html>

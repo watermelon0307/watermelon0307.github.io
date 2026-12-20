@@ -2,6 +2,10 @@
 // locally. No material, microphone stream or external player is downloaded.
 export const lengthMs=48000;
 export const baseTracks=['orbit','paper','signal'];
+export const trackNames=Object.freeze({
+  rain:'雨巷散步',sunrise:'第一班晨車',pool:'潮池倒影',kite:'風箏越過山',midnight:'午夜留聲機',
+  garden:'植物睡前',orbit:'近地軌道',paper:'紙飛機',signal:'海岸訊號'
+});
 
 // Only the current slot and the next eight songs are actionable. The
 // clock is anchored to a fresh server response by AirSession.
@@ -116,7 +120,7 @@ export function scheduleNote(ctx,out,event,from,end){
 }
 
 export class ScorePlayer {
-  constructor(changed) {this.changed=changed;this.level=.56;this.order=0;}
+  constructor(changed,trim=1) {this.changed=changed;this.level=.56;this.order=0;this.trim=trim;}
   available(){return !!(globalThis.AudioContext||globalThis.webkitAudioContext);}
   async enable(){
     if (!this.available()) throw Error('audio');
@@ -131,7 +135,7 @@ export class ScorePlayer {
   }
   volume(percent){
     this.level=Math.min(1,Math.max(0,percent/100))||0;
-    if (this.out)this.out.gain.setTargetAtTime(this.level,this.context.currentTime,.02);
+    if (this.out)this.out.gain.setTargetAtTime(this.level*this.trim,this.context.currentTime,.02);
   }
   stop(){
     clearTimeout(this.timer);
@@ -164,7 +168,7 @@ export class ScorePlayer {
     this.now=cue.seq;
     this.origin=ctx.currentTime-delta;
     this.out=ctx.createGain();
-    this.out.gain.value=this.level;
+    this.out.gain.value=this.level*this.trim;
     this.out.connect(ctx.destination);
     let index=Math.max(0,Math.floor(delta/3));
     const ahead=()=>{

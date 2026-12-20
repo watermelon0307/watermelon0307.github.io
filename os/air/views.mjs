@@ -1,6 +1,6 @@
 import {h} from '../shared/markup.mjs';
 import {t,lang} from './strings.mjs';
-import {scores,baseTracks} from './music.mjs';
+import {scores,baseTracks,trackNames} from './music.mjs';
 import {guestWriter,canInvite,seats} from './session.mjs';
 
 const paths={
@@ -19,8 +19,7 @@ export const tool=(key,label,glyph,id='')=>h`<button type="button" class="flat t
 export const option=(id,label,selected=false)=>h`<option value="${id}" ${selected&&'selected'}>${label}</option>`;
 export const select=(name,options,label)=>h`<label>${label}<select name="${name}" required>${options}</select></label>`;
 export const area=(name,title,max,value='',required=true)=>h`<label>${title}<textarea rows="4" maxlength="${max}" name="${name}" ${required&&'required'}>${value}</textarea></label>`;
-export const song=track=>({orbit:t('近地軌道'),paper:t('紙飛機'),signal:t('海岸訊號'),
-  rain:t('雨巷散步'),sunrise:t('第一班晨車'),pool:t('潮池倒影'),kite:t('風箏越過山'),midnight:t('午夜留聲機'),garden:t('植物睡前')})[track];
+export const song=track=>Object.hasOwn(trackNames,track)?t(trackNames[track]):'';
 const phase=s=>({planned:t('預告'),live:t('直播中'),ended:t('回看'),cancelled:t('已取消')})[s.phase];
 const format=s=>s.mode==='studio'?t('談話節目'):t('音樂電台');
 export const stamp=(iso,full=true)=>new Date(iso).toLocaleString(lang(),{

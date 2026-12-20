@@ -1,0 +1,114 @@
+// Local byte-range server, real MP3 decoder and tap gestures. The web app
+// and all external origins stay disconnected during this public player test.
+import {createRequire} from 'node:module';
+import {createServer} from 'node:http';
+import {join} from 'node:path';
+import {readFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import {trackNames,lengthMs} from '../../os/air/music.mjs';
+const {chromium,webkit}=createRequire(import.meta.url)('playwright');
+const wk=process.env.CHECK_WEBKIT==='1';
+const width=Number(process.env.AIR_WIDTH||320);
+const files={};
+for(const p of ['angel-fm-guide.html','angel-fm.mp3','angel-fm.html'])
+  files['/docs/'+p]=await readFile(new URL('../../docs/'+p,import.meta.url));
+const audio=files['/docs/angel-fm.mp3'];
+const bad=[],requests=[];
+let fail=false;
+const server=createServer((req,res)=>{
+  const data=files[req.url];
+  if(!data){
+    if(req.url!=='/favicon.ico')bad.push(req.url);
+    return res.writeHead(404).end();
+  }
+  if(data!==audio)return res.writeHead(200,{'Content-Type':'text/html;charset=utf-8'}).end(data);
+  requests.push(req.headers.range||'all');
+  if(fail)return res.writeHead(503).end();
+  const match=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||'');
+  if(!match)return res.writeHead(200,{'Content-Type':'audio/mpeg','Accept-Ranges':'bytes','Content-Length':data.length}).end(data);
+  const begin=+match[1],end=Math.min(+match[2]||data.length-1,data.length-1);
+  if(begin>end)return res.writeHead(416,{'Content-Range':'bytes */'+data.length}).end();
+  return res.writeHead(206,{'Content-Type':'audio/mpeg','Accept-Ranges':'bytes',
+    'Content-Length':1+end-begin,'Content-Range':'bytes '+begin+'-'+end+'/'+data.length}).end(data.subarray(begin,end+1));
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const base='http://127.0.0.1:'+server.address().port;
+const browser=await (wk?webkit:chromium).launch(wk?{}:{executablePath:process.env.CHROMIUM_PATH});
+try{
+  const ctx=await browser.newContext({viewport:{width,height:824},locale:'zh-TW',hasTouch:true,isMobile:true,
+    colorScheme:process.env.AIR_DARK==='1'?'dark':'light',acceptDownloads:true});
+  await ctx.route('**/*',r=>{
+    if(new URL(r.request().url()).origin===base)return r.continue();
+    bad.push('external origin');return r.abort();
+  });
+  const page=await ctx.newPage();
+  page.on('pageerror',e=>bad.push(e.message));
+  page.setDefaultTimeout(12000);
+  const q=s=>page.locator(s);
+  const guide=base+'/docs/angel-fm-guide.html';
+  await page.goto(guide);
+  const layout=await page.evaluate(()=>{
+    const a=document.querySelector('audio');
+    return {autoplay:a.autoplay,paused:a.paused,playable:a.canPlayType('audio/mpeg'),preload:a.preload,
+      size:document.documentElement.scrollWidth-innerWidth,
+      small:[...document.links].filter(x=>x.getBoundingClientRect().height<43).length};
+  });
+  assert.equal(layout.preload,'none');assert.equal(layout.autoplay,false);
+  assert.equal(layout.paused,true);assert.equal(layout.size,0);assert.equal(layout.small,0);
+  assert.equal(requests.length,0);
+  assert.deepEqual(await q('.chapters b').allTextContents(),Object.values(trackNames));
+  const rows=q('.chapters a');
+  assert.equal(await rows.count(),9);
+  for(let i=0;i<9;i++)assert.equal(await rows.nth(i).getAttribute('href'),'angel-fm.mp3#t='+i*lengthMs/1000);
+  if(process.env.FM_SHOTS)await page.screenshot({path:join(process.env.FM_SHOTS,'guide-'+width+'.png'),fullPage:true,scale:'css'});
+  assert(layout.playable,'test browser needs MP3 playback');
+  const chapter=async i=>{
+    const row=rows.nth(i);
+    await row.tap();
+    await page.waitForFunction(([i,offset])=>{
+      const a=document.querySelector('audio');
+      const active=document.querySelector('.chapters [aria-current=true]');
+      return !a.paused&&a.currentTime>offset+.09&&a.currentTime<offset+5&&!a.seeking&&
+        active===document.querySelectorAll('.chapters a')[i];
+    },[i,i*lengthMs/1000]);
+  };
+  try{
+    await chapter(4);
+    await q('button.play[aria-pressed=true]').tap();
+    await q('button.play[aria-pressed=false]').waitFor();
+    assert.equal(await q('audio').evaluate(a=>a.paused),true);
+    await q('button.play').tap();
+    await q('button.play[aria-pressed=true]').waitFor();
+    for(const i of [0,8,1,7,2,3,5,6])await chapter(i);
+    const duration=await q('audio').evaluate(a=>{a.pause();return a.duration;});
+    assert(Math.abs(duration-432)<.5);
+    assert.equal(await page.evaluate(()=>localStorage.length),0);
+    assert.equal(await page.evaluate(()=>sessionStorage.length),0);
+    const download=page.waitForEvent('download');
+    await q('a[download$=".mp3"]').tap();
+    const file=await download;
+    assert((await readFile(await file.path())).equals(audio));
+    const save=page.waitForEvent('download');
+    await q('a[download$=".html"]').tap();
+    assert((await readFile(await (await save).path())).equals(files['/docs/angel-fm.html']));
+    await q('a[href="angel-fm.html"]:not([download])').tap();
+    await q('[data-record=toggle]').waitFor();
+    assert.equal(await q('[data-track]').count(),9);
+    await page.goto(guide);
+    fail=true;
+    await rows.nth(0).tap();
+    await q('#now').filter({hasText:'下載 MP3'}).waitFor();
+    fail=false;
+    await chapter(3);
+    assert.deepEqual(bad,[]);
+    console.log('Native MP3 decoded. All nine chapters, both downloads, no autoplay or storage, 503 and retry passed.',width,browser.version());
+  }catch(e){
+    console.log('Audio diagnostics',await page.evaluate(()=>{
+      const a=document.querySelector('audio');
+      return a?[a.error?.code,a.currentTime,a.paused,a.duration,a.networkState,a.readyState,document.getElementById('now').textContent]:[];
+    }).catch(()=>[]),requests.slice(-8),bad.slice(-3));
+    throw e;
+  }
+}finally{
+  await browser.close();server.close();server.closeAllConnections();
+}
