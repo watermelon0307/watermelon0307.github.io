@@ -129,7 +129,9 @@
   function wideAside() { return window.matchMedia && window.matchMedia('(min-width: 1180px)').matches; }
   AN.reduce = function () { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
   // AN.panel({ title, body, aside: 寬螢幕可以放右側欄, key, flush })：回傳裝內容的元素
+  let sheetFocus;
   AN.panel = function (o) {
+    clearTimeout(sheetFocus);
     var head = '<div class="an-sh-h"><h2>' + AN.esc(o.title || '') + '</h2><button type="button" class="an-ic" data-a="close" aria-label="' + (stack.length || sheetOn ? '返回' : '關閉') + '">' + AN.svg(sheetOn ? AN.IC.back : AN.IC.close) + '</button></div>';
     var inner = '<div class="an-sh-b' + (o.flush ? ' flush' : '') + '">' + (o.body || '') + '</div>';
     if (o.aside && wideAside()) {
@@ -149,12 +151,22 @@
     AN.sheetEl.hidden = false; AN.scrim.hidden = false;
     sheetOn = o.key || 'sheet';
     if (!was) requestAnimationFrame(function () { requestAnimationFrame(function () { if (sheetOn) { AN.sheetEl.classList.add('on'); AN.scrim.classList.add('on'); } }); });
-    setTimeout(function () { var f = AN.sheetEl.querySelector('[data-focus]') || AN.sheetEl.querySelector('.an-sh-h button'); if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 80);
-    return AN.sheetEl.querySelector('.an-sh-b');
+    const body=AN.sheetEl.querySelector('.an-sh-b');
+    const initial=document.activeElement;
+    sheetFocus=setTimeout(function () {
+      // Do not steal a keystroke from an editor that became usable before
+      // the sheet transition finished. A newer sheet owns its own focus.
+      if(!sheetOn||!body.isConnected||document.hidden||AN.sheetEl.contains(document.activeElement))return;
+      if(document.activeElement!==initial&&document.activeElement!==document.body)return;
+      const f=body.querySelector('[data-focus]')||AN.sheetEl.querySelector('.an-sh-h button');
+      if(f)try{f.focus({preventScroll:true});}catch(e){ /* 略過 */ }
+    },80);
+    return body;
   };
   // closeSheet()：關掉最上面一層（下面還有就回到那一層）；all＝全部關掉；now＝不等動畫
   function closeSheet(now, all) {
     if (!sheetOn) return false;
+    clearTimeout(sheetFocus);
     if (stack.length && !all) {
       var prev = stack.pop();
       AN.sheetEl.innerHTML = '';
