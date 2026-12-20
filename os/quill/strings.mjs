@@ -1,5 +1,129 @@
 // Traditional Chinese is the canonical key. Translations are loaded with quill only.
 const rows=`
+字卡|字卡|タイトルカード|자막 카드|Title card
+照片|照片|写真|사진|Photo
+音訊|音频|音声|오디오|Audio
+影片|视频|動画|동영상|Video
+橫式 16∶9|横向 16∶9|横長 16∶9|가로 16∶9|Wide 16∶9
+直式 9∶16|纵向 9∶16|縦長 9∶16|세로 9∶16|Vertical 9∶16
+方形 1∶1|正方形 1∶1|正方形 1∶1|정사각형 1∶1|Square 1∶1
+夜航|夜航|夜間飛行|야간 비행|Night flight
+海霧|海雾|海霧|바다 안개|Sea mist
+晚霞|晚霞|夕焼け|저녁노을|Sunset
+套用變更|应用更改|変更を適用|변경 적용|Apply changes
+還原欄位|还原字段|入力を元に戻す|입력 초기화|Reset fields
+音量|音量|音量|음량|Volume
+畫面比例|画面比例|画面比率|화면 비율|Aspect ratio
+字卡底色|字卡底色|カードの背景|카드 배경|Card background
+個人剪接台|个人剪辑台|個人編集室|개인 편집실|Personal editor
+在這個瀏覽器剪接自己的素材。雙人試錄不會帶入，完成的影片也不會自動發佈。|在此浏览器剪辑自己的素材。不会带入双人试录，也不会自动发布视频。|このブラウザーで自分の素材を編集します。二人の試し録りは取り込まれません。作品は自動公開されません。|이 브라우저에서 내 미디어를 편집해요. 공동 시험 녹화는 가져오지 않고 완성된 영상도 자동으로 게시하지 않아요.|Edit your own media in this browser. Private takes stay separate and nothing is published automatically.
+建立空白專案|建立空白项目|空のプロジェクトを作成|빈 프로젝트 만들기|Create blank project
+從剪輯清單開始|从剪辑清单开始|編集リストから始める|편집 목록으로 시작|Start with a cut list
+清單保存片序、字幕、時間和素材指紋。匯入後會另建專案，請重新選取相同原檔。|清单保存顺序、字幕、时间和素材指纹。导入后会新建项目，请重新选择相同原件。|リストに順序、字幕、時間と素材の指紋を保存します。読み込むと別のプロジェクトができます。同じ元ファイルを再選択してください。|목록에 순서, 자막, 시간과 파일 지문을 저장해요. 가져오면 새 프로젝트가 생겨요. 같은 원본을 다시 선택하세요.|A list contains clip order, captions, timing and file fingerprints. Import creates a separate project. Select the same originals again.
+匯入清單|导入清单|リストを読み込む|목록 가져오기|Import list
+從虛擬檔案選擇|从虚拟文件选择|仮想ファイルから選択|가상 파일에서 선택|Choose from Files
+這一頁沒有剪輯清單。|这一页没有剪辑清单。|このページに編集リストはありません。|이 페이지에는 편집 목록이 없어요.|No cut lists on this page.
+每份最多 48 段、合計 5 分鐘。每個身分最多 12 份，本機原檔共用 192 MiB。|每个项目最多 48 段，共 5 分钟。每个身份最多 12 个项目，本地原件共用 192 MiB。|1作品につき48本、合計5分まで。1つのプロフィールで12作品、保存した素材は合計192 MiBまでです。|프로젝트당 48개, 총 5분까지 가능해요. 프로필당 최대 12개 프로젝트와 총 192 MiB의 원본을 저장할 수 있어요.|Up to 48 clips and 5 minutes per project. Each profile has room for 12 projects and 192 MiB of local media in total.
+請保留自己的原檔。清除網站資料會移除這台裝置上的專案與素材。|请保留原件。清除网站数据会移除此设备上的项目和素材。|元ファイルを保管してください。サイトデータを消去すると、この端末の作品と素材も消えます。|원본은 따로 보관하세요. 사이트 데이터를 지우면 이 기기의 프로젝트와 미디어가 삭제돼요.|Keep your originals. Clearing site data removes local projects and media.
+這台裝置的專案|此设备的项目|この端末の作品|이 기기의 프로젝트|Projects on this device
+待連結素材|待关联素材|未接続の素材|연결할 미디어|Missing media
+繼續剪接|继续剪辑|編集を続ける|계속 편집|Continue editing
+刪除專案|删除项目|作品を削除|프로젝트 삭제|Delete project
+時間軸|时间轴|タイムライン|타임라인|Timeline
+加入第一段素材或字卡，開始剪接。|添加第一段素材或字卡，开始剪辑。|最初の素材かタイトルカードを追加しましょう。|미디어나 자막 카드를 추가해서 시작하세요.|Add media or a title card to begin.
+前移|前移|前へ移動|앞으로|Move earlier
+後移|后移|後ろへ移動|뒤로|Move later
+原檔長度|原件长度|元の長さ|원본 길이|Source duration
+字幕|字幕|字幕|자막|Caption
+字卡文字|字卡文字|カードの文字|카드 내용|Card text
+起點（秒）|起点（秒）|開始（秒）|시작(초)|In (s)
+終點（秒）|终点（秒）|終了（秒）|끝(초)|Out (s)
+長度（秒）|长度（秒）|長さ（秒）|길이(초)|Length (s)
+取景|取景|表示方法|화면 맞춤|Framing
+顯示完整畫面|显示完整画面|全体を表示|전체 표시|Fit
+填滿並裁邊|填满并裁边|端を切り抜いて拡大|잘라서 채우기|Crop to fill
+淡入與淡出（秒）|淡入和淡出（秒）|フェードイン・アウト（秒）|페이드 인·아웃(초)|Fade in and out (s)
+影片預設靜音。調高音量前，請確認原音適合使用。|视频默认静音。调高音量前，请确认原声适合使用。|動画は最初は無音です。音量を上げる前に、元の音声を使ってよいか確認してください。|동영상은 기본적으로 음소거돼요. 음량을 높이기 전에 원음을 사용해도 되는지 확인하세요.|Video starts muted. Check the original audio before turning up the volume.
+在播放點分割|在播放点分割|再生位置で分割|재생 위치에서 분할|Split at playhead
+複製片段|复制片段|クリップを複製|클립 복제|Duplicate clip
+移除片段|移除片段|クリップを削除|클립 제거|Remove clip
+配樂從指定位置開始，播放到原檔或影片結束。剪短影片後請核對起點。|配乐从指定位置开始，到原件或视频结束为止。剪短视频后请核对起点。|指定位置から音源または動画の終わりまで再生します。動画を短くしたら開始位置を確認してください。|배경 음악은 지정한 위치부터 원본이나 영상이 끝날 때까지 재생돼요. 영상을 줄였다면 시작점을 확인하세요.|Music plays from the chosen time until the track or movie ends. Check its start time after trimming.
+影片起點（秒）|视频起点（秒）|動画内の開始位置（秒）|영상 시작점(초)|Start in movie (s)
+音檔起點（秒）|音频起点（秒）|音源内の開始位置（秒）|오디오 시작점(초)|Start in audio (s)
+目前配樂在片尾之後，匯出時聽不到。|配乐在片尾之后开始，导出时听不到。|音楽の開始位置が動画の後なので、書き出しても音楽は聞こえません。|음악이 영상 끝나고 시작해서 내보내도 들리지 않아요.|Music starts past the end and won’t be heard in the export.
+更換配樂|更换配乐|音楽を差し替え|배경 음악 변경|Replace music
+選擇配樂|选择配乐|音楽を選択|배경 음악 선택|Choose music
+移除配樂|移除配乐|音楽を削除|배경 음악 제거|Remove music
+匯出到裝置|导出到设备|端末に書き出す|기기로 내보내기|Export to device
+請確認自己有權使用素材。輸出時保持畫面開啟，切換應用會停止。影片最大 144 MiB。|请确认有权使用素材。导出时保持画面打开，切换应用会停止。视频最大 144 MiB。|素材の使用権を確認してください。書き出し中にアプリを切り替えると停止します。動画は最大144 MiBです。|사용 권한을 확인하세요. 내보내는 중에 앱을 전환하면 중단돼요. 동영상은 최대 144 MiB예요.|Check your rights to the media. Keep this screen open during export. Switching apps stops it. Videos are limited to 144 MiB.
+即時錄製影片|实时录制视频|リアルタイム録画|실시간 녹화|Record in real time
+逐格影片 MOV|逐帧视频 MOV|コマごとに書き出す MOV|프레임별 MOV|Frame-by-frame MOV
+混音 WAV|混音 WAV|ミックス WAV|믹스 WAV|Audio mix WAV
+逐格輸出為每秒 10 格的 MOV，檔案較大。即時錄製依瀏覽器提供 WebM 或 MP4。|逐帧导出为每秒 10 帧的 MOV，文件较大。实时录制视浏览器提供 WebM 或 MP4。|コマごとのMOVは毎秒10コマで、容量が大きくなります。リアルタイム録画はブラウザーに応じてWebMかMP4です。|프레임별 내보내기는 초당 10프레임의 큰 MOV 파일이에요. 실시간 녹화는 브라우저에 따라 WebM 또는 MP4예요.|Frame-by-frame export creates a larger MOV at 10 fps. Real-time recording uses WebM or MP4 depending on the browser.
+剪輯清單 JSON|剪辑清单 JSON|編集リスト JSON|편집 목록 JSON|Cut list JSON
+字幕 SRT|字幕 SRT|字幕 SRT|자막 SRT|Captions SRT
+只寫入剪輯清單，含字幕和素材指紋。開啟雲端存檔時，這份文字檔會跟著同步。|仅写入剪辑清单，含字幕和素材指纹。开启云端存档时，这份文本文件会一起同步。|字幕と素材の指紋を含む編集リストだけを保存します。クラウド保存が有効なら、このテキストも同期されます。|자막과 파일 지문이 포함된 편집 목록만 저장해요. 클라우드 저장을 켜면 이 텍스트 파일도 동기화돼요.|Only the list is saved, including captions and file fingerprints. If cloud saves are on, this text file will sync.
+檔案名稱|文件名称|ファイル名|파일 이름|File name
+另存剪輯清單|另存剪辑清单|編集リストを別名保存|편집 목록을 다른 이름으로 저장|Save list as a copy
+配樂|配乐|音楽|음악|Music
+設定|设置|設定|설정|Settings
+匯出|导出|書き出し|내보내기|Export
+本機已保存|本地已保存|端末に保存済み|기기에 저장됨|Saved locally
+選取指紋相同的原始檔案。重新連結後可在本機剪接，清單裡的時間點會保留。|选择指纹相同的原始文件。重新关联后可在本地剪辑，保留清单里的时间点。|指紋の一致する元ファイルを選択してください。再接続すると、時間を引き継いでこの端末で編集できます。|지문이 같은 원본을 선택하세요. 다시 연결하면 목록의 시간을 유지한 채 이 기기에서 편집할 수 있어요.|Choose the original with the same fingerprint. Relinking keeps your timing and enables local editing.
+重新連結|重新关联|再接続|다시 연결|Relink
+影片預覽|视频预览|動画プレビュー|영상 미리보기|Movie preview
+播放點|播放点|再生位置|재생 위치|Playhead
+＋ 影片|＋ 视频|＋ 動画|＋ 동영상|＋ Video
+＋ 照片|＋ 照片|＋ 写真|＋ 사진|＋ Photo
+＋ 音訊|＋ 音频|＋ 音声|＋ 오디오|＋ Audio
+＋ 字卡|＋ 字卡|＋ カード|＋ 카드|＋ Title
+選取後會保存整份原檔，包含未使用區段。影片或音訊上限 64 MiB 和 5 分鐘，照片上限 12 MiB。|选择后会保存整个原件，包括未使用部分。视频或音频上限 64 MiB 和 5 分钟，照片上限 12 MiB。|未使用部分も含めて元ファイル全体を保存します。動画・音声は64 MiB、5分まで。写真は12 MiBまでです。|사용하지 않은 부분을 포함한 원본 전체를 저장해요. 영상과 오디오는 64 MiB 및 5분, 사진은 12 MiB까지예요.|Selection saves the full original, including unused parts. Video and audio can be up to 64 MiB and 5 minutes. Photos can be up to 12 MiB.
+加入字卡|添加字卡|カードを追加|카드 추가|Add card
+所有專案|所有项目|すべての作品|모든 프로젝트|All projects
+停止|停止|停止|중지|Stop
+儲存到裝置|保存到设备|端末に保存|기기에 저장|Save to device
+請核對名稱、字幕與字數。|请核对名称、字幕和字数。|名前、字幕と文字数を確認してください。|이름, 자막, 글자 수를 확인하세요.|Check the name, captions and character counts.
+剪輯清單格式不符。|剪辑清单格式不符。|編集リストの形式が違います。|편집 목록 형식이 맞지 않아요.|Invalid cut list format.
+請減少片段、片長或素材大小。|请减少片段、片长或素材大小。|クリップ数、長さ、または容量を減らしてください。|클립 수, 길이 또는 크기를 줄이세요.|Reduce the number, length or size of clips.
+無法解碼這個檔案，請確認格式及裝置支援。|无法解码此文件，请确认格式及设备支持。|このファイルを読み込めません。形式と端末の対応を確認してください。|파일을 해독할 수 없어요. 형식과 기기 지원 여부를 확인하세요.|Can’t decode this file. Check its format and device support.
+原檔長度須介於 0.3 秒和 5 分鐘。|原件长度须介于 0.3 秒和 5 分钟。|元ファイルの長さは0.3秒から5分までです。|원본 길이는 0.3초에서 5분 사이여야 해요.|The original must be between 0.3 seconds and 5 minutes.
+圖片或影片解析度過高。|图片或视频分辨率过高。|画像か動画の解像度が高すぎます。|이미지나 영상 해상도가 너무 높아요.|Image or video resolution is too high.
+每段至少 0.3 秒。請核對起點和終點。|每段至少 0.3 秒。请核对起点和终点。|各クリップは0.3秒以上必要です。開始と終了を確認してください。|클립당 최소 0.3초가 필요해요. 시작과 끝을 확인하세요.|Each clip needs at least 0.3 seconds. Check the in and out points.
+請核對音量和淡入淡出時間，每側最多兩秒或片段的一半。|请核对音量和淡入淡出时间，每侧最多两秒或片段的一半。|音量とフェード時間を確認してください。各端で2秒以内、長さの半分までです。|음량과 페이드 시간을 확인하세요. 각 끝에서 2초와 클립 절반 중 더 짧은 쪽이 한도예요.|Check volume and fades. Each fade can last up to two seconds or half the clip, whichever is shorter.
+此身分已達 12 份專案。|此身份已达 12 个项目。|このプロフィールは上限の12作品に達しました。|이 프로필은 프로젝트 12개 한도에 도달했어요.|This profile has reached 12 projects.
+目前身分或頁面已切換。|当前身份或页面已切换。|プロフィールかページが切り替わりました。|프로필이나 페이지가 바뀌었어요.|The profile or page has changed.
+請在可寫入的分頁操作。|请在可写入的标签页操作。|書き込み可能なタブで操作してください。|쓰기 가능한 탭에서 작업하세요.|Use the tab with write access.
+儲存空間不足，專案未變更。|存储空间不足，项目未更改。|保存容量が足りません。作品は変更されませんでした。|저장 공간이 부족해요. 프로젝트는 그대로예요.|Not enough storage. The project is unchanged.
+需要重新連結原檔。|需要重新关联原件。|元ファイルを再接続してください。|원본을 다시 연결하세요.|Relink the original file.
+無法讀寫本機素材，請確認瀏覽器允許儲存。|无法读写本地素材，请确认浏览器允许存储。|端末の素材を読み書きできません。ブラウザーの保存許可を確認してください。|기기의 미디어에 접근할 수 없어요. 브라우저의 저장 권한을 확인하세요.|Can’t access local media. Check your browser’s storage permissions.
+另一個分頁已修改或刪除專案。請重新整理後核對。|另一个标签页已修改或删除项目。请刷新后核对。|別のタブで変更または削除されました。再読み込みして確認してください。|다른 탭에서 프로젝트를 수정하거나 삭제했어요. 새로 고침 후 확인하세요.|Another tab changed or deleted this project. Refresh and check it again.
+原檔指紋不符，未變更專案。|原件指纹不符，项目未更改。|元ファイルの指紋が一致しません。作品は変更されませんでした。|원본 지문이 달라요. 프로젝트는 변경되지 않았어요.|Fingerprint mismatch. The project is unchanged.
+檔案過大或沒有內容。|文件过大或没有内容。|ファイルが大きすぎるか空です。|파일이 너무 크거나 비어 있어요.|The file is too large or empty.
+請在選取的片段內分割，兩側各留至少 0.3 秒。|请在所选片段内分割，两侧各留至少 0.3 秒。|選んだクリップの中で分割し、両側に0.3秒以上残してください。|선택한 클립 안에서 양쪽에 0.3초 이상 남도록 분할하세요.|Split the selected clip with at least 0.3 seconds on each side.
+無法解碼或播放音訊。若影片沒有原音，請把該段音量調為零。|无法解码或播放音频。若视频没有原声，请将这段音量调为零。|音声を再生できません。音声がない動画なら音量をゼロにしてください。|오디오를 해독하거나 재생할 수 없어요. 무음 동영상이라면 음량을 0으로 설정하세요.|Can’t decode or play audio. Set the clip volume to zero if the video has no sound.
+沒有可匯出的聲音。|没有可导出的声音。|書き出せる音声がありません。|내보낼 소리가 없어요.|There’s no sound to export.
+裝置未能即時錄製，請改用逐格輸出。|设备未能实时录制，请改用逐帧导出。|端末の処理が追いつきません。コマごとに書き出してください。|실시간 녹화가 지연됐어요. 프레임별 내보내기를 사용하세요.|This device couldn’t keep up. Try frame-by-frame export.
+無法即時錄製，請改用逐格輸出。|无法实时录制，请改用逐帧导出。|リアルタイム録画ができません。コマごとに書き出してください。|실시간 녹화가 안 돼요. 프레임별 내보내기를 사용하세요.|Real-time recording failed. Try frame-by-frame export.
+無法輸出或已超過 144 MiB，請縮短後重試。|无法导出或已超过 144 MiB，请缩短后重试。|書き出しに失敗したか144 MiBを超えました。短くして再試行してください。|내보내기에 실패했거나 144 MiB를 넘었어요. 길이를 줄이고 다시 시도하세요.|Export failed or exceeded 144 MiB. Shorten the movie and try again.
+請先套用變更或還原欄位。|请先应用更改或还原字段。|先に変更を適用するか入力を戻してください。|먼저 변경을 적용하거나 입력을 초기화하세요.|Apply changes or reset the fields first.
+無法讀寫虛擬檔案，請核對名稱、版本和可用空間。|无法读写虚拟文件，请核对名称、版本和可用空间。|仮想ファイルにアクセスできません。名前、版と空き容量を確認してください。|가상 파일에 접근할 수 없어요. 이름, 버전과 남은 공간을 확인하세요.|Can’t access Files. Check the name, version and available space.
+操作未完成，請重試。|操作未完成，请重试。|完了できませんでした。もう一度お試しください。|작업이 완료되지 않았어요. 다시 시도하세요.|Operation incomplete. Try again.
+處理音訊…|处理音频…|音声処理中…|오디오 처리 중…|Mixing audio…
+逐格輸出中…|逐帧导出中…|コマごとに書き出し中…|프레임별 내보내기 중…|Exporting frames…
+播放中…|播放中…|再生中…|재생 중…|Playing…
+放棄尚未套用的欄位變更？|放弃尚未应用的字段更改？|未適用の入力を破棄しますか？|적용하지 않은 입력을 버릴까요?|Discard unapplied edits?
+另建本機專案？清單內不含素材，需另行連結原檔。|另建本地项目？清单不含素材，需另行关联原件。|端末に別の作品を作りますか？素材は含まれていないので再接続が必要です。|새 로컬 프로젝트를 만들까요? 목록에는 미디어가 없어 원본을 다시 연결해야 해요.|Create a separate local project? Lists don’t include media. Relink the originals afterwards.
+在虛擬檔案建立剪輯清單？若已開啟雲端存檔，字幕及素材指紋會一起同步。|在虚拟文件创建剪辑清单？若已开启云端存档，字幕和素材指纹会一起同步。|仮想ファイルにリストを作りますか？クラウド保存が有効なら字幕と素材の指紋も同期されます。|가상 파일에 편집 목록을 만들까요? 클라우드 저장이 켜져 있으면 자막과 파일 지문도 동기화돼요.|Save a cut list in Files? With cloud saves on, captions and file fingerprints will sync.
+更換配樂並清除不再使用的本機副本？|更换配乐并清除不再使用的本地副本？|音楽を差し替え、使わなくなった端末のコピーを削除しますか？|배경 음악을 바꾸고 더 이상 사용하지 않는 로컬 사본을 지울까요?|Replace music and remove unused local copies?
+錄製中…|录制中…|録画中…|녹화 중…|Recording…
+檔案已備妥，請選擇儲存到裝置。|文件已备妥，请选择保存到设备。|準備できました。端末に保存してください。|파일이 준비됐어요. 기기에 저장하세요.|File ready. Choose Save to device.
+移除整份專案及其在剪接台的素材副本？此操作無法復原。|移除整个项目及其在剪辑台的素材副本？此操作无法撤销。|作品全体と編集用の素材コピーを削除しますか？元に戻せません。|프로젝트 전체와 편집실의 미디어 사본을 삭제할까요? 되돌릴 수 없어요.|Delete this project and its media copies in the editor? This can’t be undone.
+移除配樂並清除不再使用的本機副本？|移除配乐并清除不再使用的本地副本？|音楽と使わなくなった端末のコピーを削除しますか？|배경 음악과 더 이상 사용하지 않는 로컬 사본을 지울까요?|Remove music and delete unused local copies?
+移除片段並清除不再使用的本機副本？|移除片段并清除不再使用的本地副本？|クリップと使わなくなった端末のコピーを削除しますか？|클립과 더 이상 사용하지 않는 로컬 사본을 지울까요?|Remove this clip and delete unused local copies?
+準備播放與輸出…|准备播放和导出…|再生・書き出しを準備中…|재생 및 내보내기 준비 중…|Preparing playback and export…
+核對素材…|核对素材…|素材を確認中…|미디어 확인 중…|Checking media…
+剪接你自己的影片、照片與聲音。加入字幕和配樂，在本機匯出。|剪辑自己的视频、照片和声音。添加字幕和配乐，在本地导出。|自分の動画、写真、音声を編集。字幕と音楽を加えて端末で書き出せます。|내 영상, 사진, 소리를 편집하세요. 자막과 음악을 넣고 기기에서 내보낼 수 있어요.|Cut your own videos, photos and sounds. Add captions and music, then export on this device.
+開啟剪接台|打开剪辑台|編集室を開く|편집실 열기|Open editor
 雙人試錄|双人试录|二人で試し録り|둘이서 시험 녹화|Private takes
 放棄未送出的試錄？|放弃未发送的试录？|未送信のテイクを破棄しますか？|보내지 않은 녹화를 버릴까요?|Discard your unsent take?
 未開放|未开放|オフ|꺼짐|Off

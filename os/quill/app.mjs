@@ -23,7 +23,23 @@ const signed=()=>{
 const listing=(filter='desk',stack=[null])=>({filter,stack,before:stack.at(-1)});
 const room=(id,history=false,stack=[null])=>({id,history,stack,before:stack.at(-1)});
 let task=false,started=false,modal=null,draft=null,local=null,part=0,tab='draft',from=null;
-let linked=null,timer,headerKey;
+let linked=null,timer,headerKey,reel;
+function endReel(){
+  if(!reel)return;
+  reel.close();reel=null;headerKey='';
+}
+async function openReel(){
+  if(reel||s.target||local||modal)return;
+  if(s.pending)throw fault('PENDING');
+  const epoch=s.epoch;
+  const {desk}=await import('./reel-desk.mjs');
+  s.guard(epoch);
+  reel=desk({owner,active:()=>s.active(),leave:()=>{
+    endReel();draw();status();scroll.scrollTop=0;
+    main.querySelector('[data-act="reel"]')?.focus({preventScroll:true});
+  },top:$('#top'),main,scroll,W});
+  scroll.scrollTop=0;
+}
 const sample=rehearsal(()=>s.active(),warn);
 function notice(msg=''){
   const n=$('#notice');
@@ -85,7 +101,7 @@ function canDrop(){
   draft=null;return true;
 }
 function draw(){
-  if(!s.active())return;
+  if(!s.active()||reel)return;
   if(!modal)sample.stop();
   document.documentElement.lang=lang();
   document.title=t('雙人創作室')+' · ANGEL Studio';
@@ -103,7 +119,7 @@ function draw(){
 }
 function changed(event){
   if(event==='closed'){
-    close();notice();draft=local=from=linked=null;
+    endReel();close();notice();draft=local=from=linked=null;
     headerKey='';set($('#top'),v.btn('back','返回'));
     set(main,h`<p class="hint">${v.message({code:'AUTH'})}</p>`);status();
     return;
@@ -298,6 +314,7 @@ async function act(a,k,b){
   if(a==='stage')return W.go('Stage.html',b);
   if(a==='friends')return W.go('Link.html',b);
   if(a==='takes')return openBooth();
+  if(a==='reel')return openReel();
   if(a==='files')return W.go('Files.html',b);
   if(a==='account')return W.go('Account',b);
   if(a==='open-stage'&&modal?.type==='saved'){
@@ -386,6 +403,7 @@ root.addEventListener('submit',e=>{
 sheet.addEventListener('cancel',e=>{e.preventDefault();run(back);});
 W.hasBack=()=>true;
 W.handleBack=()=>{
+  if(reel){reel.back();return true;}
   if(!s.alive||!modal&&!task&&!local&&!s.target)return false;
   run(back);return true;
 };
@@ -397,7 +415,8 @@ async function launch(){
 }
 function pause(){
   if(!s.enabled)return;
-  s.pause();close();notice();main.replaceChildren();
+  reel?.pause();s.pause();close();notice();
+  if(!reel)main.replaceChildren();
   // Unsaved edits stay in memory only until a new authorised projection
   // arrives. Never restore private markup from the back/forward cache.
   status();
@@ -405,7 +424,9 @@ function pause(){
 function resume(){
   if(!s.alive||s.enabled)return;
   try{
-    s.resume();draw();status();
+    s.resume();
+    if(reel){reel.resume();status();return;}
+    draw();status();
     if(!started){started=true;run(launch);}
     else if(local)run(()=>sources(local.query,local.stack));
   }catch{s.close();}
@@ -418,6 +439,7 @@ window.addEventListener('online',()=>s.wake(0));
 window.addEventListener('offline',()=>{if(s.enabled&&s.target){pause();resume();}});
 document.addEventListener('warmth:lang',()=>{
   if(!s.active())return;
+  if(reel){document.documentElement.lang=lang();reel.translate();return;}
   draw();status();
   if(modal?.type==='edit'&&draft)edit();
 });

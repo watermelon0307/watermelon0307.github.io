@@ -88,6 +88,9 @@ export function home(signed){
     <section class="card"><b class="eyebrow">02　/　DUET</b><h2>${t('來自好友')}</h2>
       <p>${t('每次只邀請一人。好友接受後可以閱讀、提案、核准和另存共同稿。')}</p>
       <div class="row">${btn('desk','收到的邀請','inbox')}${btn('friends','真人好友')}</div></section>
+    <section class="card"><b class="eyebrow">03　/　CUT</b><h2>${t('個人剪接台')}</h2>
+      <p>${t('剪接你自己的影片、照片與聲音。加入字幕和配樂，在本機匯出。')}</p>
+      <div class="row">${primary('reel','開啟剪接台')}</div></section>
   </div>
   <p class="hint">${t('合作需要雲端帳號。稿件不會自動公開或交給 AI，原稿與個人備註保留在本機。')}</p>`;
 }

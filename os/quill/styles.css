@@ -125,3 +125,39 @@
 #booth .take-marks:empty{display:none}
 #booth [data-mark]{border-top:1px solid var(--edge);padding-top:12px}
 #booth[aria-busy=true]{opacity:.65}
+
+/* Personal timelines keep the controls reachable in the OS phone window. */
+#quill :is(.reel-stack,.reel-files,.reel-result){display:flex;flex-direction:column;gap:14px}
+#quill #reel label{gap:5px;font-weight:650;color:var(--dim)}
+#quill #reel :is(input,select){font-weight:500;color:var(--ink);padding-inline:10px}
+#quill #reel-error{background:#fff1ed;border-color:#f1cbbf;color:#852918;padding:12px}
+#quill #reel-status{position:sticky;top:0;z-index:4;background:#153356f5;color:white;padding:9px 14px;border-radius:12px;box-shadow:0 4px 13px #17375724}
+#quill .reel-grid{display:grid;gap:var(--gap);align-items:start}
+#quill .reel-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(122px,100%),1fr));gap:12px}
+#quill .monitor{display:grid;place-items:center;background:#101e32;border-radius:17px;overflow:hidden;color:#e6edf9;min-height:125px}
+#quill .monitor span{padding:32px}
+#quill .monitor canvas{display:block;width:100%;height:auto;max-height:40vh;object-fit:contain}
+#quill .reel-transport{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#quill .reel-transport input[type=range]{padding:0;accent-color:var(--rust);flex:1 1 110px;cursor:pointer}
+#quill .reel-transport output{margin-left:auto;font:13px ui-monospace,monospace}
+#quill .reel-track{position:relative;display:flex;overflow-x:auto;gap:6px;padding:7px 5px 10px;scroll-padding:12px;overscroll-behavior-x:contain}
+#quill .reel-track button{position:relative;flex:none;text-align:start;width:calc(130px + var(--units));font-size:13px;padding:10px 8px;border:2px solid transparent;background:#e6edfa;color:#173b73}
+#quill .reel-track [data-kind=photo]{background:#f2e6f6;color:#643385}
+#quill .reel-track [data-kind=audio]{background:#d8eceb;color:#215458}
+#quill .reel-track [data-kind=title]{background:#fae6dc;color:#803321}
+#quill .reel-track button[aria-pressed=true]{border-color:currentColor}
+#quill .reel-track .on-air:before{content:"";position:absolute;top:-6px;left:8px;border:6px solid transparent;border-top-color:var(--rust)}
+#quill .reel-track span{display:block;font-size:12px;padding-top:4px}
+#quill :is(.reel-add,.reel-tabs) button{padding:7px 9px;font-size:14px;flex:auto}
+#quill .reel-missing{background:#fff4dc}
+#quill .reel-files{max-height:35vh;overflow:auto;padding:5px;gap:7px}
+#quill .reel-result{padding:12px;border-radius:14px;background:#e3eef9;gap:7px}
+#quill .reel-result a{padding:12px;border-radius:10px;text-align:center}
+@media(min-width:760px){
+  #quill .reel-grid{grid-template-columns:minmax(0,1.3fr) minmax(324px,1fr)}
+  #quill .reel-grid>.reel-stack{position:sticky;top:65px}
+}
+@media(max-height:590px){
+  #quill .reel-grid>.reel-stack{position:static}
+  #quill .monitor canvas{max-height:54vh}
+}
