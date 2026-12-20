@@ -44,8 +44,7 @@ for(const pin of pins){
   for(const [u,v] of [[0,0],[-1,0],[1,0],[0,1],[0,-1]])nearby[key(pin.x+u,pin.z+v)]=pin.id;
 }
 export const near=at=>pins[nearby[at]];
-export const free=at=>valid(at,cells-1)&&foot[at]===1;
-export const walkable=(x,z)=>valid(x,width-1)&&valid(z,depth-1)&&free(key(x,z));
+export const {free,walkable,next,trace,routes}=streets(foot,depth);
 export const lots=[];
 // Short shops across from a landmark leave a sightline at street level.
 const plazas=new Set(pins.map(p=>key(p.x-pitch,p.z)));
@@ -105,45 +104,53 @@ for(const vertical of [false,true])for(const u of vertical?[33,165]:[33,99]){
 }
 export const directions=[{k:'N',x:0,z:-1},{k:'E',x:1,z:0},{k:'S',x:0,z:1},{k:'W',x:-1,z:0}];
 const moves=Object.fromEntries(directions.map(d=>[d.k,d]));
-export function next(at,dir){
-  const d=moves[dir];
-  if(!d||!free(at))return -1;
-  const x=at%width+d.x,z=Math.floor(at/width)+d.z;
-  return walkable(x,z)?key(x,z):-1;
-}
-export function trace(from,steps){
-  if(!free(from)||typeof steps!=='string'||steps.length>512||!/^[NESW]+$/.test(steps))return null;
-  const path=[from];
-  for(const d of steps){
-    from=next(from,d);
-    if(from===-1)return null;
-    path.push(from);
+// Both sides of the ferry use the same 198-cell stride and direction
+// ordering. Keep the mainland bitmap and multiplayer plan unchanged.
+export function streets(foot,depth){
+  const cells=foot.length;
+  const free=at=>valid(at,cells-1)&&foot[at]===1;
+  const walkable=(x,z)=>valid(x,width-1)&&valid(z,depth-1)&&free(key(x,z));
+  function next(at,dir){
+    const d=moves[dir];
+    if(!d||!free(at))return -1;
+    const x=at%width+d.x,z=Math.floor(at/width)+d.z;
+    return walkable(x,z)?key(x,z):-1;
   }
-  return path;
-}
-// Compute a complete shortest-path tree once per selected position. This
-// bounds directory lookup to one flood and a cheap backtrace per outing.
-export function routes(origin){
-  if(!free(origin))throw Error('city_route');
-  const distance=new Int16Array(cells).fill(-1),from=new Int32Array(cells),dir=new Uint8Array(cells);
-  const queue=new Int32Array(cells);
-  let h=0,t=1;
-  queue[0]=origin;distance[origin]=0;
-  while(h<t){
-    const a=queue[h++],x=a%width,z=Math.floor(a/width);
-    for(let j=0;j<4;j++){
-      const b=x+directions[j].x,c=z+directions[j].z,k=key(b,c);
-      if(!inside(b,c)||foot[k]!==1||distance[k]!==-1)continue;
-      distance[k]=distance[a]+1;from[k]=a;dir[k]=j;
-      queue[t++]=k;
+  function trace(from,steps){
+    if(!free(from)||typeof steps!=='string'||steps.length>512||!/^[NESW]+$/.test(steps))return null;
+    const path=[from];
+    for(const d of steps){
+      from=next(from,d);
+      if(from===-1)return null;
+      path.push(from);
     }
+    return path;
   }
-  return {distance,count:t,path(target){
-    if(!free(target)||distance[target]<0||distance[target]>512)return null;
-    let s='';
-    while(target!==origin){s=directions[dir[target]].k+s;target=from[target];}
-    return s;
-  }};
+  // Compute a complete shortest-path tree once per selected position. This
+  // bounds directory lookup to one flood and a cheap backtrace per outing.
+  function routes(origin){
+    if(!free(origin))throw Error('city_route');
+    const distance=new Int16Array(cells).fill(-1),from=new Int32Array(cells),dir=new Uint8Array(cells);
+    const queue=new Int32Array(cells);
+    let h=0,t=1;
+    queue[0]=origin;distance[origin]=0;
+    while(h<t){
+      const a=queue[h++],x=a%width,z=Math.floor(a/width);
+      for(let j=0;j<4;j++){
+        const b=x+directions[j].x,c=z+directions[j].z,k=key(b,c);
+        if(b<0||b>=width||c<0||c>=depth||foot[k]!==1||distance[k]!==-1)continue;
+        distance[k]=distance[a]+1;from[k]=a;dir[k]=j;
+        queue[t++]=k;
+      }
+    }
+    return {distance,count:t,path(target){
+      if(!free(target)||distance[target]<0||distance[target]>512)return null;
+      let s='';
+      while(target!==origin){s=directions[dir[target]].k+s;target=from[target];}
+      return s;
+    }};
+  }
+  return {free,walkable,next,trace,routes};
 }
 export function service(start,end){
   const i=loop.indexOf(start),j=loop.indexOf(end);

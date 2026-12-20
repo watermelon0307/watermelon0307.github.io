@@ -190,7 +190,9 @@
         check(item,'version_changed',409);
         const doc=db.get('SELECT * FROM world_journals WHERE line=?',item.line);
         check(doc&&good(read(doc.data)),'newer_journal',409);
-        check(doc.coast==null||city?.good(read(doc.coast)),'newer_coast',409);
+        const coast=doc.coast==null?null:read(doc.coast);
+        check(doc.coast==null||city?.good(coast),'newer_coast',409);
+        check(doc.tide==null||coast&&city?.tides?.good(read(doc.tide),coast.clock),'newer_coast',409);
         db.run(`DELETE FROM world_journals WHERE line=? AND revision=?
           AND NOT EXISTS(SELECT 1 FROM dl_lines WHERE id=?)`,item.line,item.revision,item.line);
         check(db.get('SELECT changes() AS n').n===1,'version_changed',409);
@@ -209,12 +211,16 @@
       if(city){
         s.coast=row?.coast==null?city.initial():read(row.coast);
         check(city.good(s.coast),'newer_coast',409);
+        if(row?.tide!=null){
+          s.tide=read(row.tide);
+          check(row.coast!=null&&city.tides?.good(s.tide,s.coast.clock),'newer_coast',409);
+        }
       }
       return s;
     }
     function view(m,s,result={}){
       const dayNumber=day(host.now());
-      return {...m,state:s.state,revision:s.revision,day:dayNumber,offer:host.offer(),...(s.coast?{coast:s.coast}:{}),...result};
+      return {...m,state:s.state,revision:s.revision,day:dayNumber,offer:host.offer(),...(s.coast?{coast:s.coast}:{}),...(s.tide?{tide:s.tide}:{}),...result};
     }
     function load(t){
       guard();
@@ -262,7 +268,17 @@
           return view(m,s,{...s.last.result,duplicate:true});
         }
         check(s.revision===cmd.revision&&int(s.revision+1),'version_changed',409);
-        const result=city?city.advance(s.coast,op,payload):decide(s.state,op,payload,now,op==='collect'?host.offer():null);
+        const islands=city&&op.startsWith('tide-');
+        let result;
+        if(islands){
+          check(city.tides,'newer_coast',409);
+          s.tide??=city.tides.initial();
+          result=city.tides.advance(s.coast,s.tide,op,payload);
+          check(city.good(s.coast),'newer_coast',409);
+        }else if(city){
+          check(!s.tide?.away||op==='style'||op==='rest','version_changed',409);
+          result=city.advance(s.coast,op,payload);
+        }else result=decide(s.state,op,payload,now,op==='collect'?host.offer():null);
         if(city&&result.code){
           // A stamp can be claimed from either connected city scene.
           // Both use the same album key, never replacing an existing note.
@@ -295,6 +311,17 @@
           check(content.length<=8192);
           db.run('UPDATE world_journals SET coast=? WHERE line=? AND revision=?',content,m.line,s.revision+1);
           check(db.get('SELECT changes() AS n').n===1,'version_changed',409);
+          if(islands){
+            // Same transaction, revision and receipt. A mainland-only client
+            // can update old fields but never replace a newer island save.
+            if(!db.all('PRAGMA table_info(world_journals)').some(r=>r.name==='tide')){
+              db.run('ALTER TABLE world_journals ADD COLUMN tide TEXT');
+            }
+            const islandData=JSON.stringify(s.tide);
+            check(islandData.length<=8192);
+            db.run('UPDATE world_journals SET tide=? WHERE line=? AND revision=?',islandData,m.line,s.revision+1);
+            check(db.get('SELECT changes() AS n').n===1,'version_changed',409);
+          }
         }
         s.revision++;
         return view(m,s,result);

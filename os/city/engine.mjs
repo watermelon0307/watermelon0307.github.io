@@ -1,5 +1,6 @@
 import {areas,pins,near,free,trace,service,valid,point,zone} from './grid.mjs';
 import {jobs,correct,hhmm} from './jobs.mjs';
+export * as tides from './tide-engine.mjs';
 
 const shape=(o,names)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===names.length&&names.every(k=>Object.hasOwn(o,k));
 const vector=(a,size)=>Array.isArray(a)&&a.length<=size&&Array.from(a).every(v=>valid(v,size-1))&&new Set(a).size===a.length;
