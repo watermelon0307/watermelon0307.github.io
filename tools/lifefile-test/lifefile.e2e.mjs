@@ -182,9 +182,35 @@ async function reload(fr, qid) {
   await sleep(900);
 }
 async function tab(fr, t) {
+  // Sample the actual hit area while pressed and during the spring. A
+  // stationary measurement after the animation can miss a 41px-high tab.
+  await fr.evaluate(t => {
+    const button = document.getElementById('lf-t-' + t);
+    window.tabTouch = new Promise(resolve => {
+      const missed = setTimeout(() => resolve({ min: 0, frames: 0 }), 10000);
+      button.addEventListener('pointerdown', () => {
+        clearTimeout(missed);
+        const start = performance.now();
+        let min = Infinity, frames = 0;
+        function measure() {
+          const box = button.getBoundingClientRect();
+          min = Math.min(min, box.width, box.height);
+          frames++;
+          if (performance.now() - start < 380) requestAnimationFrame(measure);
+          else resolve({ min, frames });
+        }
+        measure();
+      }, { once: true });
+    });
+  }, t);
   await fr.click('#lf-t-' + t);
+  const touch = await fr.evaluate(async () => {
+    const measured = await window.tabTouch;
+    delete window.tabTouch;
+    return measured;
+  });
+  ok(touch.frames > 1 && touch.min >= 43.5, '切換 ' + t + ' 時觸控範圍保持 44×44', touch);
   await fr.waitForFunction((t) => document.getElementById('lf-t-' + t).getAttribute('aria-selected') === 'true' && !!document.querySelector('#lf-panel .lf-sh'), t);
-  await sleep(300);
 }
 const panelText = (fr) => fr.evaluate(() => document.getElementById('lf-panel').innerText);
 // 每一張卡片右上角都有出處章
