@@ -1,6 +1,6 @@
 import {h} from '../shared/markup.mjs';
 import {t,lang} from './strings.mjs';
-import {scores} from './music.mjs';
+import {scores,baseTracks} from './music.mjs';
 import {guestWriter,canInvite,seats} from './session.mjs';
 
 const paths={
@@ -19,7 +19,8 @@ export const tool=(key,label,glyph,id='')=>h`<button type="button" class="flat t
 export const option=(id,label,selected=false)=>h`<option value="${id}" ${selected&&'selected'}>${label}</option>`;
 export const select=(name,options,label)=>h`<label>${label}<select name="${name}" required>${options}</select></label>`;
 export const area=(name,title,max,value='',required=true)=>h`<label>${title}<textarea rows="4" maxlength="${max}" name="${name}" ${required&&'required'}>${value}</textarea></label>`;
-export const song=track=>({orbit:t('近地軌道'),paper:t('紙飛機'),signal:t('海岸訊號')})[track];
+export const song=track=>({orbit:t('近地軌道'),paper:t('紙飛機'),signal:t('海岸訊號'),
+  rain:t('雨巷散步'),sunrise:t('第一班晨車'),pool:t('潮池倒影'),kite:t('風箏越過山'),midnight:t('午夜留聲機'),garden:t('植物睡前')})[track];
 const phase=s=>({planned:t('預告'),live:t('直播中'),ended:t('回看'),cancelled:t('已取消')})[s.phase];
 const format=s=>s.mode==='studio'?t('談話節目'):t('音樂電台');
 export const stamp=(iso,full=true)=>new Date(iso).toLocaleString(lang(),{
@@ -38,6 +39,7 @@ export const message=e=>({
   LINK_SAFETY:t('請移除敏感資訊或不適合分享的內容。'),
   LINK_AIR_ACCESS:t('你已無法查看這個節目，請確認群組或封鎖設定。'),
   LINK_AIR_BUSY:t('群裡已經有節目在直播。'),LINK_AIR_EMPTY:t('需要至少一位其他群友。'),
+  LINK_AIR_FULL:t('待播已滿，請先移除或播放一首。'),
   LINK_AIR_HOST:t('僅限主持人'),LINK_AIR_LIMIT:t('已達使用上限，請稍後再試。'),
   LINK_AIR_PHASE:t('節目狀態有變動，請重新確認。'),LINK_AIR_HAND:t('舉手已取消或逾時，請重新申請。'),
   LINK_AIR_INPUT:t('請核對操作內容、格式與長度。'),LINK_AIR_ENTRY:t('找不到可操作的內容。'),
@@ -174,16 +176,20 @@ ${desk(s)}
 ${s.phase==='planned'&&h`<small>${t('預告不會自動開麥。開播後可以聽歌和留言。')}</small>`}
 ${s.phase==='ended'&&h`<small>${t('回看僅含目前可見的文字及配樂，沒有語音錄音。')}</small>`}
 ${s.muted&&h`<small>${t('目前被禁言。')}</small>`}`;
-export function mixer(s,music,playing){
+export function mixer(s,music,playing,deck={cue:s.music,queue:[]}){
   return h`<div class="panel mix">
     <div class="row"><div class="record ${playing&&music.on&&'spinning'}"></div>
       <div class="grow"><small>ANGEL FM　／　STEREO</small>
-        <strong>${playing?song(s.music.track):t('等待下一首')}</strong>
+        <strong>${playing?song(deck.cue.track):t('等待下一首')}</strong>
       </div>
       ${button('tune',music.on?t('關閉配樂'):t('開啟配樂'),music.on?'':'primary')}
     </div>
     ${playing&&h`<div class="row clock"><progress id="elapsed" max="48" value="0"></progress><small id="position"></small>
        ${s.host&&button('stop',t('停止播歌'),'flat')}</div>`}
+    ${s.mix?.v===1&&h`<div class="row next">
+      <small class="grow">${deck.queue.length?h`${t('下一首')}　${song(deck.queue[0])}`:t('待播清單是空的')}</small>
+      ${button('queue',t('待播清單')+' · '+deck.queue.length)}
+    </div>`}
     ${music.on&&h`<label class="row level">${t('配樂音量')}<input id="level" type="range" min="0" max="100" value="${Math.round(music.level*100)}"></label>`}
     ${!music.on&&h`<small>${t('只播放站內短曲，語音需另外加入。')}</small>`}
   </div>`;
@@ -218,7 +224,7 @@ export const heading=(s,more)=>h`<div class="line"><h2>${s.phase==='live'?t('現
    ${s.phase==='live'&&h`<small>${t('原群友能回看留言，請勿留下個資。')}</small>`}
    ${!s.feed.length&&h`<div class="quiet">${t('目前沒有紀錄。')}</div>`}`;
 const type=e=>e.cohost?t(e.kind==='cast'?'共同主持 · AI 角色':'文字共同主持'):({open:t('開始直播'),end:t('結束直播'),chat:t('留言'),note:t('主持人'),cast:t('AI 角色'),question:t('提問'),song:t('點歌'),play:t('播放曲目'),stop:t('停止播歌')})[e.kind];
-const words=e=>h`${e.track&&h`<b>♫　${song(e.track)}</b>`}${e.text&&h`<p>${e.text}</p>`}`;
+const words=e=>h`${e.track&&h`<b>♫　${e.played&&!e.played.ms?t('倒數時已取消'):song(e.track)}</b>${e.played?.tracks?.length>1&&h`<small>${e.played.tracks.slice(1).map(song).join(' · ')}</small>`}`}${e.text&&h`<p>${e.text}</p>`}`;
 export const by=e=>e.artist?e.artist+' · '+e.name:e.name;
 export const messageCard=e=>h`<small>${type(e)}　/　${by(e)}</small>${words(e)}`;
 export const pinned=s=>s.pin?h`<div class="pin">${icon('pin')}<div>${messageCard(s.pin)}
@@ -230,7 +236,9 @@ export function inspect(s,e) {
   const retract=['question','cast','note','chat','song'].includes(e.kind),live=s.phase==='live';
   return h`<div class="passage">${messageCard(e)}</div><div class="row">
     ${s.host&&live&&retract&&button('pin',t('置頂留言'),'primary',e.seq)}
-    ${s.host&&live&&e.kind==='song'&&button('play',t('播放曲目'),'',e.track)}
+    ${s.host&&live&&e.kind==='song'&&h`
+      ${button('play',t('播放曲目'),'',e.track)}
+      ${s.mix?.v===1&&h`${button('front',t('排在下一首'))}${button('append',t('加入待播'))}`}`}
     ${!e.mine&&button('report',t('檢舉'),'',e.seq)}
     ${retract&&(s.host||e.mine)&&button('erase',e.mine?t('撤回內容'):t('移除內容'),'danger',e.seq)}
   </div>`;
@@ -248,11 +256,42 @@ export function members(s) {
         ${a.muted?button('allow',t('解除禁言'),'',a.id):button('mute',t('禁言'),'danger',a.id)}</div>
     </div>`)}`;
 }
-export const library=host=>h`<p>${t('三首原創短曲，每首 48 秒。開啟配樂後會從節目目前的位置播放。')}</p>
- ${host?Object.keys(scores).map(key=>h`<div class="line member"><strong>${song(key)}</strong>${button('play',t('播放曲目'),'primary',key,'music')}</div>`):
-  h`<form data-form="request">${select('track',Object.keys(scores).map(key=>option(key,song(key))),t('曲目'))}
+export function library(host,show,deck){
+  const ready=show?.mix?.v===1;
+  const tracks=ready?Object.keys(scores):baseTracks;
+  return h`<p>${ready?t('九首原創曲，每首 48 秒。開啟配樂就能跟大家一起聽。'):
+    t('三首原創短曲，每首 48 秒。開啟配樂後會從節目目前的位置播放。')}</p>
+  ${ready&&host&&h`<div class="row">${button('queue',t('待播清單')+' · '+deck.queue.length+' / 8')}</div>`}
+  ${host?tracks.map((key,i)=>h`<div class="member score">
+    <strong><small>${String(i+1).padStart(2,'0')}　</small>${song(key)}</strong>
+    <div class="row">${button('play',t('播放曲目'),'primary',key,'music')}
+      ${ready&&deck.queue.length<8&&button('append',t('加入待播'),'',key)}</div>
+  </div>`):h`<form data-form="request">
+    ${select('track',tracks.map(key=>option(key,song(key))),t('曲目'))}
+    ${ready&&h`<small>${t('群友會看到點歌和附言。主持人採用後，待播只留曲名，撤回留言不會取消已排入的歌。')}</small>`}
     ${area('text',t('附言（選填）'),60,'',false)}${submit(t('送出點歌'))}</form>`}`;
-
+}
+export function setlist(s,deck){
+  const {cue,queue}=deck;
+  return h`<div class="row">
+    <strong class="grow">${cue?h`♫　${song(cue.track)}`:t('等待下一首')}</strong>
+    <small>${queue.length} / 8</small></div>
+    ${s.host&&h`<p>${t('每次調整都會同步到本場。停止或跳過會結束目前這首，保留其他待播曲目。')}</p>`}
+    <div class="row">
+      ${s.host&&queue.length>0&&button('advanceSong',cue?t('跳到下一首'):t('開始連播'),'primary')}
+      ${s.host&&cue&&button('stop',t('停止播歌'),'flat')}
+      ${!s.muted&&button('tracks',s.host?t('選曲'):t('點歌'))}
+    </div>
+    ${!queue.length&&h`<p class="quiet">${t('待播清單是空的')}</p>`}
+    ${queue.map((key,i)=>h`<div class="member score">
+      <strong><small>${i+1}　</small>${song(key)}</strong>
+      ${s.host&&h`<div class="row">
+        ${i>0&&button('songUp',t('往前移'),'',i)}
+        ${i<queue.length-1&&button('songDown',t('往後移'),'',i)}
+        ${button('songDrop',t('移出待播'),'danger flat',i)}
+      </div>`}
+    </div>`)}`;
+}
 export function actorSelect(actors) {
   return actors.length?h`<form data-form="actor">
     <p>${t('選一位可以參加群聊的角色。角色資料留在本機，最後由你確認要公開的片段。')}</p>

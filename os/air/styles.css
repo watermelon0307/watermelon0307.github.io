@@ -123,6 +123,12 @@
 #air .pick{display:grid;text-align:left;justify-content:start}
 #air .member{padding-top:12px;border-top:1px solid var(--edge)}
 #air .member small{margin-bottom:8px}
+#air .member.score{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+#air .member.score small{display:inline;color:var(--blue);letter-spacing:.04em}
+#air .score .row{gap:6px}
+#air .score button{padding-inline:10px}
+#air .mix .next{border-top:1px solid var(--edge);padding-top:8px}
+#air .mix .next .grow{min-width:7em;font-size:13px;letter-spacing:0}
 #air .passage,#air pre{white-space:pre-wrap;font:inherit;line-height:1.85;margin:0;border-radius:13px;background:var(--soft);padding:12px}
 #air pre{max-height:35vh;overflow:auto;font-size:13px;word-break:break-word}
 #air summary{cursor:pointer;padding-block:6px}

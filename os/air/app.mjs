@@ -1,6 +1,6 @@
 import {h,set} from '../shared/markup.mjs';
 import {AirSession,fault,mayWrite,seatFor,canInvite} from './session.mjs';
-import {ScorePlayer,lengthMs} from './music.mjs';
+import {ScorePlayer,lengthMs,deckAt} from './music.mjs';
 import {lang,t} from './strings.mjs';
 import * as v from './views.mjs';
 const {button,submit,tool}=v;
@@ -18,7 +18,8 @@ const active=d=>local()&&modal===d&&(!d.show||d.show.id===s.show?.id&&d.show.sco
   (!d.ticket||d.ticket===seatFor(s.show,d.peer)?.ticket&&
     d.accepted===seatFor(s.show,d.peer)?.active);
 const all=()=>[...s.earlier||[],...s.show?.feed||[]];
-const liveSong=()=>s.show?.music&&s.time()-Date.parse(s.show.music.cue)<lengthMs;
+const deck=()=>deckAt(s.show,s.time());
+let renderedIndex=-1;
 const require=(ok,code='REQUIRED')=>{if (!ok)throw fault(code);};
 const text=v=>{require(v?.trim());return v.trim();};
 const cached=new WeakMap();
@@ -53,7 +54,7 @@ function close() {
 function dialog(type,title,content,data={}){
   if (!local()) return;
   const prev=modal;
-  const d={type,show:s.show,controller:new AbortController(),...data};
+  const d={type,show:s.show,controller:new AbortController(),mixIndex:s.show?deck().index:-1,...data};
   if(['actor','station','parts','brief','prompt','publish'].includes(type))d.writer=true;
   prev?.controller.abort();
   clearTimeout(prev?.timer);
@@ -111,20 +112,31 @@ function renderVoice(err){
 }
 function renderMusic(force=false) {
   if (!local()||!s.show||!$('#mixer'))return;
-  const playing=!!liveSong(),cue=s.show.music;
-  const key=[s.show.phase,playing,cue?.seq,music.on].join('|');
+  const now=deck(),cue=now.cue,playing=!!cue;
+  const key=[s.show.phase,playing,cue?.seq,now.queue.join('/'),music.on,s.show.edition].join('|');
   if (key!==lastMix || force) {
     if (s.show.phase==='live') {
-      patch($('#mixer'),v.mixer(s.show,music,playing));
-      if(music.on) music.sync(playing?cue:null,s.time());
+      renderedIndex=now.index;
+      patch($('#mixer'),v.mixer(s.show,music,playing,now));
+      if(s.show.mix?.v===1&&(modal?.type==='queue'||modal?.type==='tracks'&&s.show.host)){
+        // Keep the visible ordering and its revision together. A listener's
+        // unsent request and an inspected post must stay exactly as reviewed.
+        modal.show=s.show;
+        modal.mixIndex=now.index;
+        patch($('#body'),modal.type==='queue'?v.setlist(s.show,now):v.library(true,s.show,now));
+      }
+      if(music.on) music.sync(cue,s.time());
     } else $('#mixer').replaceChildren();
     lastMix=key;
     lock();
   }
   if(!playing||!$('#elapsed'))return;
-  const seconds=Math.max(0,Math.floor((s.time()-Date.parse(cue.cue))/1000));
-  $('#elapsed').value=seconds;
-  $('#position').textContent='0:'+String(seconds).padStart(2,'0')+' / 0:48';
+  const seconds=Math.floor((s.time()-Date.parse(cue.cue))/1000);
+  const total=Math.ceil(cue.lengthMs/1000);
+  const clock=value=>(value<0?'−':'')+'0:'+String(Math.abs(value)).padStart(2,'0');
+  $('#elapsed').max=total;
+  $('#elapsed').value=Math.max(0,seconds);
+  $('#position').textContent=clock(seconds)+' / '+clock(total);
 }
 function fillLog(first,earlier){
   const entries=all(),key=s.show.cursor+'|'+entries.length;
@@ -225,7 +237,8 @@ function notify(why,obj) {
         const field=$('#comment textarea');
         if(field?.value.trim()===obj.args.p_body.text)field.value='';
       }
-      close();
+      if(!(obj.name==='mix'&&['queue','tracks'].includes(modal?.type)&&
+        ['append','up','down','drop'].includes(obj.args.p_op)))close();
     } else if (s.pending&&sheet.open) close();
     lock();
     return;
@@ -327,7 +340,7 @@ function replay(r,reset=true){
   const next=r.entries[r.index+1];
   const goal=Math.min(10000,Math.max(2400,1600+115*(e.text?.length||0)));
   const elapsed=next?Date.parse(next.at)-Date.parse(e.at):goal;
-  const ms=e.kind==='play'&&r.sound?Math.min(lengthMs,Math.max(goal,elapsed)):goal;
+  const ms=e.kind==='play'&&r.sound?Math.min(e.lengthMs??lengthMs,Math.max(goal,elapsed)):goal;
   r.timer=setTimeout(()=>{
     if(!active(r))return;
     if (next)r.index++;
@@ -440,7 +453,14 @@ async function action(key,id,d){
         t('群友會看到取消狀態。這項操作無法復原。')}</p>`,()=>s.change(key,{},a),hint);
   }
   if(key==='calendar'||key==='replay'||key==='save')return readySource(key,a);
-  if(key==='tracks')return dialog('tracks',a.host?t('播放曲目'):t('點歌'),v.library(a.host));
+  if(key==='tracks')return dialog('tracks',a.host?t('播放曲目'):t('點歌'),v.library(a.host,a,deck()));
+  if(key==='queue')return dialog('queue',t('待播清單'),v.setlist(a,deck()));
+  if(a.mix?.v===1){
+    const apply=(op,body)=>s.mix(op,body,d?.show||a,d?.mixIndex??renderedIndex);
+    if(['play','append','front'].includes(key))return apply(key,d?.item?{seq:d.item.seq}:{track:id});
+    if(['songUp','songDown','songDrop'].includes(key))return apply(key.slice(4).toLowerCase(),{slot:Number(id)});
+    if(key==='stop'||key==='advanceSong')return apply(key==='stop'?'stop':'advance',{});
+  }
   if(key==='play')return s.change('play',{track:id},d.show);
   if(['rolling','previous','advance','replaySound'].includes(key))return replayControl(key,d);
   if(key==='tune') {
@@ -500,7 +520,10 @@ async function send(type,f,d) {
       if (id===s.show?.id)paper.scrollTop=paper.scrollHeight;
       return;
     }
-    case 'request':return s.change('song',{track:f.track,text:f.text.trim()},d.show);
+    case 'request':{
+      const request={track:f.track,text:f.text.trim()};
+      return d.show.mix?.v===1?s.mix('ask',request,d.show,null):s.change('song',request,d.show);
+    }
     case 'report':{
       const reason=v.reasonOptions()[Number(f.reason)][0];
       await s.call('report',{p_show:d.show.id,p_seq:d.item.seq,p_reason:reason});

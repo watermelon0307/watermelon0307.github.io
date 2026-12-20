@@ -1,5 +1,27 @@
 // Traditional Chinese is the canonical key. Translations are loaded with air only.
 const rows=`
+雨巷散步|雨巷散步|雨の小道|비 오는 골목길|Rainy Lane
+第一班晨車|第一班晨车|朝の始発|아침 첫차|First Train
+潮池倒影|潮池倒影|潮だまりの影|조수 웅덩이의 풍경|Tide Pool Reflections
+風箏越過山|风筝越过山|山を越える凧|산을 넘는 연|Kite over the Hills
+午夜留聲機|午夜留声机|真夜中の蓄音機|한밤의 축음기|Midnight Gramophone
+植物睡前|植物睡前|草木が眠る前に|풀잎이 잠들기 전|Before the Garden Sleeps
+待播已滿，請先移除或播放一首。|待播已满，请先移除或播放一首。|予約がいっぱいです。1曲再生するか、予約から外してください。|대기 목록이 가득 찼어요. 한 곡을 빼거나 재생하세요.|Queue full. Remove or play a track first.
+下一首|下一首|次の曲|다음 곡|Up next
+待播清單是空的|待播清单是空的|予約はありません|대기 중인 곡이 없어요|No tracks in the queue
+待播清單|待播清单|再生待ち|재생 대기 목록|Queue
+倒數時已取消|倒计时时已取消|開始前にキャンセル|시작 전에 취소됨|Cancelled before playback
+排在下一首|排在下一首|次に予約|다음으로 예약|Play next
+加入待播|加入待播|最後に追加|맨 뒤에 추가|Add to queue
+九首原創曲，每首 48 秒。開啟配樂就能跟大家一起聽。|九首原创曲，每首 48 秒。开启配乐就能跟大家一起听。|オリジナル曲は全9曲、各48秒です。音楽をオンにすると現在の位置から聴けます。|각 48초 길이의 오리지널 곡 아홉 곡이에요. 음악을 켜면 현재 재생 위치부터 들을 수 있어요.|Nine original tracks, 48 seconds each. Turn on music to join at the current position.
+群友會看到點歌和附言。主持人採用後，待播只留曲名，撤回留言不會取消已排入的歌。|群友会看到点歌和附言。主持人采用后，待播只留歌名，撤回留言不会取消已排入的歌。|リクエストと一言はグループに表示されます。予約には曲名だけが残り、投稿を取り消しても予約した曲は残ります。|그룹에 신청곡과 메시지가 보여요. 진행자가 고른 곡은 제목만 목록에 남고 메시지를 지워도 취소되지 않아요.|Your group sees the request and note. Only the track goes into the queue. Withdrawing the note won’t remove a queued track.
+每次調整都會同步到本場。停止或跳過會結束目前這首，保留其他待播曲目。|每次调整都会同步到本场。停止或跳过会结束当前这首，保留其他待播曲目。|この番組の全員に変更が反映されます。停止やスキップで今の曲が終わり、残りの予約は残ります。|변경 사항은 이 방송에 동기화돼요. 정지하거나 건너뛰면 지금 곡은 끝나고 남은 목록은 유지돼요.|Changes apply to everyone in this show. Stopping or skipping ends the current track and keeps the rest of the queue.
+跳到下一首|跳到下一首|次の曲へ|다음 곡으로|Skip track
+開始連播|开始连播|連続再生|연속 재생|Start queue
+選曲|选曲|選曲|곡 고르기|Pick tracks
+往前移|往前移|上へ|위로|Move up
+往後移|往后移|下へ|아래로|Move down
+移出待播|移出待播|予約から外す|목록에서 빼기|Remove from queue
 多人文字主持|多人文字主持|テキスト共同司会チーム|여럿이 함께하는 글 진행|Text panel
 邀請多人主持|邀请多人主持|共同司会チームに招待|여러 명을 진행자로 초대|Invite to panel
 多人主持最多三位搭檔，接受後才會顯示姓名。其他搭檔可能稍後加入，每個人只能編寫自己的稿件。|多人主持最多三位搭档，接受后才会显示姓名。其他搭档可能稍后加入，每个人只能编写自己的稿件。|共同司会は最大3名。承諾後に名前が表示されます。他の人が後から加わることもあります。各自が編集できるのは自分の原稿だけです。|공동 진행자는 최대 세 명이며 수락 후에만 이름이 표시됩니다. 나중에 다른 진행자가 합류할 수 있으며 각자 자신의 원고만 쓸 수 있습니다.|Up to three co-hosts can join. Names appear after acceptance. Others may join later. Each person can edit only their own script.

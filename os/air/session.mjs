@@ -1,3 +1,4 @@
+import {deckAt} from './music.mjs';
 import {uuid} from '../shared/uuid.mjs';
 import {WakeQueue,serverAnchor,serverTime} from '../shared/live.mjs';
 
@@ -231,6 +232,21 @@ export class AirSession {
     if((op==='note'||op==='cast')&&!mayWrite(live,source,this.time()))throw fault('LINK_AIR_DESK');
     return this.send('duet',{p_show:source.id,p_me:source.me,p_peer:peer,p_op:op,
       p_body:body,p_ticket:seat?.ticket??null,p_edition:source.edition});
+  }
+  async mix(op,body,source,index){
+    this.check();
+    const current=this.show;
+    if(!source||source.mix?.v!==1||current?.mix?.v!==1||source.id!==current.id||current.me!==this.me?.id||
+       source.me!==current.me||source.scope!==current.scope||current.phase!=='live')throw fault('LINK_AIR_ACCESS');
+    if(current.muted)throw fault('LINK_AIR_MUTED');
+    if(op!=='ask'){
+      if(!current.host||!source.host)throw fault('LINK_AIR_HOST');
+      if(current.edition!==source.edition||index!==deckAt(current,this.time()).index){
+        this.plan(0);throw fault('LINK_AIR_STALE');
+      }
+    }
+    return this.send('mix',{p_show:source.id,p_me:current.me,p_op:op,p_body:body,
+      p_edition:op==='ask'?null:source.edition,p_index:op==='ask'?null:index});
   }
   async change(act,body={},source=this.show){
     if (!source||source.id!==this.show?.id||source.scope!==this.show.scope) throw fault('LINK_AIR_STALE');

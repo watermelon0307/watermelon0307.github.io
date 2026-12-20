@@ -1,6 +1,7 @@
 // Public episode actions copy deliberately selected fields, not the native
 // article/character/FM objects. Nothing from real group chat goes to a model.
 import {identity,proposal,generate} from '../stage/cast.mjs';
+import {timeline} from './music.mjs';
 import {fault,mayWrite} from './session.mjs';
 import {uuid} from '../shared/uuid.mjs';
 const require=(v,code='CHANGED')=>{if(!v)throw fault(code);};
@@ -39,7 +40,7 @@ export async function roundup(s,show,active,progress) {
     more=p.more;
   }
   await verify(s,show,active);
-  return {...show,entries};
+  return {...show,entries:timeline(entries)};
 }
 export async function verify(s,show,active) {
   require(active(),'POSITION');
