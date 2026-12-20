@@ -188,7 +188,7 @@
 #quill [data-lane="3"]{--lane:#a04c36}
 #quill .sound-map .lane{display:grid;grid-template-columns:16px 1fr;align-items:center;color:var(--lane);font-size:12px}
 #quill .lane span{position:relative;height:14px;border-radius:4px;background:linear-gradient(to right,#dae3f0 var(--end),#efd4cc var(--end));overflow:hidden}
-#quill .lane i{display:block;position:absolute;height:100%;background:var(--lane);border-radius:3px;opacity:.67;min-width:1px;box-shadow:inset 0 0 0 1px #fff5}
+#quill .lane em{display:block;position:absolute;height:100%;background:var(--lane);border-radius:3px;opacity:.67;min-width:1px;box-shadow:inset 0 0 0 1px #fff5}
 #quill .lane .chosen{opacity:1;box-shadow:inset 0 0 0 2px var(--ink)}
 #quill .lane span:after{content:"";position:absolute;height:100%;left:var(--cursor);width:2px;background:#eab630;box-shadow:0 0 1px #351c00}
 #quill .sound-list{display:flex;position:relative;flex-direction:column;gap:6px;max-height:196px;overflow:auto;padding:4px;overscroll-behavior-inline:contain}

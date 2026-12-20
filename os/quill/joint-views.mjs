@@ -1,8 +1,8 @@
 import {h} from '../shared/markup.mjs';
 import {lang,t} from './strings.mjs';
-import {duration,clock,scenes} from './reel-model.mjs';
-import {button,kind,timeline,cutFields,shape,theme} from './reel-views.mjs';
-import {compare} from './joint-model.mjs';
+import {duration,clock,scenes,finish,layers,assets} from './reel-model.mjs';
+import {button,kind,timeline,cutFields,shape,theme,soundFields,overhang} from './reel-views.mjs';
+import {compare,eligible,multitrack,allowed} from './joint-model.mjs';
 
 const primary=(op,text,value)=>button(op,text,value,'ink');
 const danger=(op,text,value)=>button(op,text,value,'danger');
@@ -13,12 +13,17 @@ const version=d=>h`<span class="chip">${t('共同版本')} · v${d.version}</spa
 const title=(doc)=>h`<bdi>${doc.title}</bdi>`;
 const overview=doc=>h`<div class="spread"><strong>${title(doc)}</strong>
   <small>${clock(duration(doc))} · ${t('片段')} × ${doc.clips.length}</small></div>
-  <small>${t(shape[doc.canvas])} · ${t(theme[doc.palette])}</small>`;
+  <small>${t(shape[doc.canvas])} · ${t(theme[doc.palette])}
+    ${doc.layers&&' · '+t('附加音軌')+' × '+doc.layers.length}</small>${overhang(doc)}`;
 const media=a=>h`<details><summary>${t(kind[a.kind])} · <code>${a.hash.slice(0,10)}…</code></summary>
   <small>${a.kind!=='photo'&&clock(a.ticks)+' · '}${a.bytes} B · SHA-256</small>
   <code dir="ltr">${a.hash}</code></details>`;
 const soundtrack=a=>h`${media(a.media)}
   <small>${t('時間軸')} ${clock(a.start)} · ${t('音訊')} ${clock(a.offset)} · ${t('音量')} ${a.volume}%</small>`;
+const layer=a=>h`<strong>${t('音軌')} ${a.track+1} · ${a.volume}%</strong>${media(a.media)}
+  <small>${t('時間軸')} <bdi dir="ltr">${clock(a.start)} → ${clock(finish(a))}</bdi></small>
+  <small>${t('音訊')} <bdi dir="ltr">${clock(a.from)} → ${clock(a.to)}</bdi></small>
+  <small>${t('淡入（秒）')} ${a.fadeIn/10} · ${t('淡出（秒）')} ${a.fadeOut/10}</small>`;
 function shot(row){
   const {clip:c,start,stop}=row;
   return h`<small dir="ltr">${clock(start)} → ${clock(stop)}</small>
@@ -30,6 +35,8 @@ function shot(row){
 }
 const note=()=>h`<p>${t('只交換片名、字幕、剪點、配樂設定和素材資料。原始檔案與檔名留在各自裝置。')}</p>
   <small>${t('素材資料含種類、長度、大小與 SHA-256 指紋。持有原檔的人可以核對內容。')}</small>`;
+const trackGrant=()=>h`<small>${t('雙方另行同意後，可在本次合作交換音軌剪點、音量與素材指紋。原檔留在本機，授權時間不變。')}</small>
+  <small>${t('舊版無法開啟含多軌的共同清單或提案。請先更新兩人的裝置。')}</small>`;
 const expiry=()=>h`<small>${t('從第一人開啟起最多 24 小時。收回會刪除共同清單與提案，不能收回對方已取得的副本。')}</small>`;
 export function head(d,doc){
   return h`<div class="spread"><bdi>${doc.remark?doc.remark+' · ':''}${doc.peer}</bdi>${version(d)}</div>
@@ -51,27 +58,41 @@ export function lobby(d,draft){
     !draft&&!d.proposal&&h`<div class="row">${d.plan&&primary('edit','修改共同版')}
       ${button('source','從個人專案提案')}${!d.plan&&primary('new','從字卡開始')}</div>`,
     h`<small>${t('一次一份提案。另一人採用後才更新共同版本。要加入影片或音樂，先用個人剪接台製作。')}</small>`,
+    d.tracks&&h`<section class="excerpt" data-track-consent>
+      <strong>${t(multitrack(d)?'多軌共剪已開啟':'多軌共剪')}</strong>
+      ${!multitrack(d)&&trackGrant()}
+      ${d.mineTracks&&!d.peerTracks&&h`<small>${t('等候對方同意')}</small>`}
+      ${!d.mineTracks&&d.peerTracks&&h`<small>${t('對方已同意多軌共剪。')}</small>`}
+      ${!multitrack(d)&&d.proposal&&h`<small>${t('請先處理待審提案，再開啟多軌共剪。')}</small>`}
+      ${allowed(d,'tracks')&&h`<div class="row">${button('tracks','開啟多軌共剪')}</div>`}
+    </section>`,
     h`<div class="row">${danger('revoke','收回授權')}</div>`
   );
 }
-export function sources(rows){
+export function sources(rows,d){
   return stack(h`<h3>${t('這台裝置的專案')}</h3>`,note(),
     !rows.length&&h`<p>${t('尚無可用的片段。可以先從字卡開始。')}</p>`,
     rows.map((row,i)=>h`<article class="card">${overview(row.doc)}
       <small>v${row.rev} · ${stamp(row.updated)}</small>
-      <div class="row">${button('select','繼續剪接',i)}</div></article>`),back());
+      ${eligible(d,row.doc)?h`<div class="row">${button('select','繼續剪接',i)}</div>`:
+        h`<small class="accent">${t(d?.tracks?'此專案需雙方先開啟多軌共剪。':'多軌共剪尚未開放，仍可在個人剪接台編輯。')}</small>`}</article>`),back());
 }
 export function editor(d,draft){
   const {doc,index,tab}=draft;
   const tabs={clip:'片段',title:'＋ 字卡',settings:'設定'};
   if(doc.music)tabs.music='配樂';
+  const sounds=multitrack(d)&&[...assets(doc).values()].some(v=>v.kind==='audio');
+  if(sounds)tabs.layers='多軌';
+  const active=tab==='layer-split'?'layers':tab;
+  const start=scenes(doc)[index]?.start||0;
   return stack(
     h`<div class="spread"><strong>${t('未送出的剪接草稿')}</strong>${back()}</div>
       <small>${t('草稿只暫存於這個視窗。切換應用或斷線前，請先另存。')}</small>`,
     overview(doc),
     doc.clips.length>0&&timeline(doc,index),
-    h`<div class="row reel-tabs">${Object.entries(tabs).map(([k,v])=>button('tab',v,k,k===tab?'selected':''))}</div>
-      <section class="card">${cutFields(doc,index,tab)}</section>`,
+    h`<div class="row reel-tabs">${Object.entries(tabs).map(([k,v])=>button('tab',v,k,k===active?'selected':''))}</div>
+      <section class="card">${sounds&&active==='layers'?
+        soundFields(doc,draft.sound||0,tab==='layer-split',start,false):cutFields(doc,index,tab)}</section>`,
     h`<div class="row">${draft.past.length>0&&button('undo','復原')}
       ${draft.future.length>0&&button('redo','重做')}
       ${doc.clips.length>0&&button('keep','另存草稿到個人剪接台')}</div>`,
@@ -90,15 +111,16 @@ function changes(plan,doc){
   const rows=compare(plan,doc);
   if(!rows.length)return h`<p>${t('這份清單和共同版本相同。')}</p>`;
   return rows.map(({type,n,left,right})=>{
-    const render={spec:overview,music:soundtrack,shot}[type];
+    const render={spec:overview,music:soundtrack,layer,shot}[type];
     return h`<section class="joint-compare" data-change="${type}">
-      <h4>${t(({spec:'設定',music:'配樂',shot:'片段'})[type])} ${n}</h4>
+      <h4>${t(({spec:'設定',music:'配樂',layer:'附加音軌',shot:'片段'})[type])} ${n}</h4>
       <div class="diff">${side('目前版本',render,left)}${side('提案',render,right)}</div></section>`;
   });
 }
 export const audition=()=>h`<section data-screening class="reel-stack"><div class="row">${button('watch','本機試播')}</div></section>`;
 export function list(doc){
   return stack(overview(doc),doc.music&&h`<div class="excerpt"><strong>${t('配樂')}</strong>${soundtrack(doc.music)}</div>`,
+    layers(doc).map((a,i)=>h`<div class="excerpt"><b>${t('附加音軌')} ${i+1}</b>${layer(a)}</div>`),
     scenes(doc).map((row,i)=>h`<div class="excerpt"><b>${t('片段')} ${i+1}</b>${shot(row)}</div>`));
 }
 export function proof(d,draft){
@@ -112,12 +134,13 @@ export function proof(d,draft){
       h`<div class="row">${d.mine?danger('withdraw','撤回提案'):[danger('reject','退回提案'),primary('approve','採用提案')]}</div>`);
 }
 export const labels={approve:'採用提案',reject:'退回提案',withdraw:'撤回提案',submit:'送出提案',
-  grant:'開啟共同剪接',revoke:'收回授權',save:'另存到個人剪接台',keep:'另存草稿到個人剪接台'};
+  grant:'開啟共同剪接',tracks:'開啟多軌共剪',revoke:'收回授權',save:'另存到個人剪接台',keep:'另存草稿到個人剪接台'};
 const changes0={
   approve:'這份提案會替換目前共同版。已另存的個人專案不會改動。',
   reject:'退回後移除提案，保留共同版本。',
   withdraw:'撤回後移除提案，保留共同版本。',
   submit:'我有分享權，已核對清單、素材指紋和收件人。',
+  tracks:'同意在這份合作啟用多軌。每份提案仍須另外確認。',
   grant:'同意後可互相提交剪輯清單。作品不會自動公開。',
   revoke:'這會清除雙方的共同清單、未送出的剪接草稿與待審提案。',
   save:'會建立新的個人專案。若有素材，請在個人剪接台重新選取相同原檔。',
@@ -126,7 +149,8 @@ const changes0={
 export function confirm(d,op,draft){
   const doc=op==='save'?d.plan:op==='submit'||op==='keep'?draft.doc:d.proposal;
   return stack(h`<h3>${t(labels[op])}</h3>`,doc&&overview(doc),
-    ['submit','grant','approve'].includes(op)&&note(),['revoke','grant'].includes(op)&&expiry(),
+    ['submit','grant','approve','tracks'].includes(op)&&note(),op==='tracks'&&trackGrant(),
+    ['revoke','grant','tracks'].includes(op)&&expiry(),
     h`<form data-cut="confirm">
       <label class="joint-check"><input type="checkbox" name="yes" required>${t(changes0[op])}</label>
       <div class="row">${button('return','取消')}<button type="submit" class="ink">${t(labels[op])}</button></div></form>`);

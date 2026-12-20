@@ -33,7 +33,17 @@ await withAngel(async page=>{
         const shared={peer:'<i>F</i>'+'P'.repeat(40),remark:'Q'.repeat(40)};
         const entry={version:99,peer:true,own:true,until:new Date().toISOString(),plan:doc,
           proposal:{...doc,clips:doc.clips.toReversed(),palette:'sea',music:null}};
+        const mixed={...doc,format:'warmth.cut/2',layers:Array.from({length:24},(_,i)=>({
+          start:480*Math.floor(i/4),track:i%4,media:music,from:100,to:580,volume:60,fadeIn:41,fadeOut:100
+        }))};
+        const enabled={...entry,tracks:true,mineTracks:true,peerTracks:true,proposal:null};
+        const half={...enabled,mineTracks:false};
+        const layered={...draft,doc:mixed,sound:23,tab:'layers'};
         const screens={
+          tracks:v.lobby(half),allow:v.confirm(half,'tracks'),
+          blocked:v.sources([{doc:mixed,updated:Date.now(),rev:999}],half),
+          layers:v.editor(enabled,layered),layerSplit:v.editor(enabled,{...layered,tab:'layer-split'}),
+          comparison:v.proof({...enabled,proposal:mixed}),
           grant:v.lobby({...entry,own:false,token:'yes'}),list:v.lobby(entry,draft),
           proposal:v.proof(entry),edit:v.editor({...entry,proposal:null},draft),
           settings:v.editor(entry,{...draft,tab:'settings'}),

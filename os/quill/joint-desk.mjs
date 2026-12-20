@@ -3,8 +3,8 @@ import {fault} from '../shared/link-room.mjs';
 import {t} from './strings.mjs';
 import {library} from './reel-store.mjs';
 import * as m from './reel-model.mjs';
-import {button,message as localMessage} from './reel-views.mjs';
-import {projection,remaining,now,allowed,identical} from './joint-model.mjs';
+import {button,message as localMessage,focusSound} from './reel-views.mjs';
+import {projection,remaining,now,allowed,identical,eligible,multitrack} from './joint-model.mjs';
 import * as v from './joint-views.mjs';
 
 const changed=()=>fault('LINK_STUDIO_CHANGED');
@@ -62,7 +62,7 @@ export function createJoint(root,options){
     if(!['confirm','review','proof'].includes(next))proof=null;
     let view;
     if(next==='lobby')view=v.lobby(d,draft);
-    if(next==='sources')view=v.sources(choices);
+    if(next==='sources')view=v.sources(choices,d);
     if(next==='plan')view=h`${v.audition()}${v.list(d.plan)}${button('return','返回')}`;
     if(next==='edit')view=v.editor(d,draft);
     if(next==='review'||next==='proof'){
@@ -71,6 +71,7 @@ export function createJoint(root,options){
     }
     if(next==='confirm')view=v.confirm(d,confirm.op,draft);
     set(body,view);
+    focusSound(body);
     const sheet=root.closest('dialog');
     if(sheet)sheet.scrollTop=0;
     const clip=body.querySelector('.reel-track [aria-pressed=true]');
@@ -120,22 +121,27 @@ export function createJoint(root,options){
     }
   }
   function prepare(doc,source=null){
-    draft={doc:m.normalize(doc),base:d.version,source,index:0,tab:doc.clips.length?'clip':'title',past:[],future:[]};
+    if(!eligible(d,doc))throw changed();
+    draft={doc:m.normalize(doc),base:d.version,source,index:0,sound:0,tab:doc.clips.length?'clip':'title',past:[],future:[]};
     repaint('edit');
   }
-  const remember=()=>({doc:draft.doc,index:draft.index});
+  const remember=()=>({doc:draft.doc,index:draft.index,sound:draft.sound,
+    tab:['layers','layer-split'].includes(draft.tab)?'layers':'clip'});
   function restore(next,tab='clip'){
     draft.doc=next.doc;draft.index=bound(next.index,draft.doc.clips.length-1);
+    const sounds=m.layers(draft.doc);
+    draft.sound=bound(next.sound??draft.sound,sounds.length-1);
+    if(tab==='layers'&&![...m.assets(draft.doc).values()].some(ref=>ref.kind==='audio'))tab='clip';
     draft.tab=draft.doc.clips.length?tab:'title';
     repaint('edit');
   }
-  function change(doc,index,tab){
+  function change(doc,index,tab,sound){
     if(!identical(doc,draft.doc)){
       draft.past.push(remember());
       if(draft.past.length>48)draft.past.shift();
       draft.future.length=0;
     }
-    restore({doc,index},tab);
+    restore({doc,index,sound},tab);
   }
   function back(){
     if(!live()||!d||screen==='lobby')return false;
@@ -163,6 +169,7 @@ export function createJoint(root,options){
     }
     if(!allowed(state,op))throw changed();
     const payload=op==='submit'?m.normalize(draft.doc):{};
+    if(op==='submit'&&!eligible(state,payload))throw changed();
     await options.publish(record,state,op,payload,async()=>{
       // Re-check the source *after* any in-flight refresh. Never fall
       // forward to a new local version that wasn't on the confirmation.
@@ -195,7 +202,7 @@ export function createJoint(root,options){
     guard();status('');
     if(op==='return'){if(player)leavePlayer();back();return;}
     if(op==='watch')return preview();
-    if(dirty&&op!=='reset')throw fault('CUT_EDIT');
+    if(dirty&&op!=='reset'&&op!=='layer-back')throw fault('CUT_EDIT');
     if(actionLabel(op)){
       if(!localOp(op)||op==='save'){
         if(!allowed(d,op))throw changed();
@@ -226,7 +233,7 @@ export function createJoint(root,options){
       }
       if(op==='select'){
         const before=d,source=choices[Number(value)];
-        if(!source)throw changed();
+        if(!source||!eligible(before,source.doc))throw changed();
         const current=await store.confirm(source,signal);
         verify(before);return prepare(current.doc,current);
       }
@@ -234,10 +241,24 @@ export function createJoint(root,options){
     if(!draft||screen!=='edit')throw changed();
     const {doc,index}=draft;
     if(op==='proof'){
-      if(!allowed(d,'submit')||!doc.clips.length)throw changed();
+      if(!allowed(d,'submit')||!doc.clips.length||!eligible(d,doc))throw changed();
       return repaint('proof');
     }
-    if(op==='tab')draft.tab=value;
+    if(op.startsWith('layer-')){
+      if(!multitrack(d))throw changed();
+      const sel=draft.sound;
+      if(op==='layer-select'){
+        m.check(m.whole(Number(value),0,m.layers(doc).length-1));
+        draft.sound=Number(value);draft.tab='layers';
+      }else if(op==='layer-back')draft.tab='layers';
+      else if(op==='layer-split')draft.tab=op;
+      else if(op==='layer-delete')return change(m.editSound(doc,'delete',sel),index,'layers',sel);
+      else if(op==='layer-copy')return change(m.editSound(doc,'duplicate',sel),index,'layers',m.layers(doc).length);
+      else if(op==='layer-reuse'){
+        const start=m.scenes(doc)[index]?.start;
+        return change(m.addSound(doc,m.assets(doc).get(value),start),index,'layers',m.layers(doc).length);
+      }else throw changed();
+    }else if(op==='tab')draft.tab=value;
     else if(op==='choose'){
       m.check(m.whole(Number(value),0,doc.clips.length-1));
       draft.index=Number(value);draft.tab='clip';
@@ -245,7 +266,8 @@ export function createJoint(root,options){
     else if(op==='undo'||op==='redo'){
       const undo=op==='undo',list=undo?draft.past:draft.future;
       if(!list.length)return;
-      (undo?draft.future:draft.past).push(remember());return restore(list.pop());
+      (undo?draft.future:draft.past).push(remember());
+      const item=list.pop();return restore(item,item.tab);
     }else if(op==='no-music')return change(m.edit(doc,'music',0,null),index);
     else if(['copy','move','remove'].includes(op)){
       return change(m.edit(doc,op,index,Number(value)),op==='copy'?index+1:op==='move'?Number(value):index);
@@ -257,6 +279,11 @@ export function createJoint(root,options){
     if(op==='confirm'&&screen==='confirm'&&fields.yes==='on')return permit();
     if(screen!=='edit'||!draft)throw changed();
     const {doc,index}=draft;
+    if(op==='layer'||op==='layer-split'){
+      if(!multitrack(d))throw changed();
+      const next=m.formSound(doc,op,draft.sound,fields);
+      return change(next,index,'layers',draft.sound+Number(op==='layer-split'));
+    }
     const next=m.formEdit(doc,index,op,fields);
     const focus=op==='title'?doc.clips.length:op==='split'?index+1:index;
     return change(next,focus,['music','settings'].includes(op)?op:'clip');

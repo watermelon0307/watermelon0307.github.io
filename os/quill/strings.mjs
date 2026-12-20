@@ -1,5 +1,15 @@
 // Traditional Chinese is the canonical key. Translations are loaded with quill only.
 const rows=`
+多軌共剪|多轨共剪|マルチトラック共同編集|멀티트랙 공동 편집|Shared audio tracks
+開啟多軌共剪|开启多轨共剪|マルチトラック共同編集を許可|멀티트랙 공동 편집 허용|Allow shared tracks
+多軌共剪已開啟|多轨共剪已开启|マルチトラック共同編集中|멀티트랙 공동 편집 사용 중|Shared tracks enabled
+對方已同意多軌共剪。|对方已同意多轨共剪。|相手はマルチトラック共同編集を許可しました。|상대가 멀티트랙 공동 편집을 허용했어요.|Your coauthor has allowed shared tracks.
+請先處理待審提案，再開啟多軌共剪。|请先处理待审提案，再开启多轨共剪。|先に審査中の提案を処理してください。|대기 중인 제안을 먼저 처리하세요.|Resolve the pending proposal before enabling shared tracks.
+雙方另行同意後，可在本次合作交換音軌剪點、音量與素材指紋。原檔留在本機，授權時間不變。|双方另行同意后，可在本次合作交换音轨剪点、音量与素材指纹。原文件留在本机，授权时间不变。|双方の追加同意で、この共同編集で音声の編集点、音量、素材の指紋を共有できます。原本は端末に残り、期限は変わりません。|두 사람이 따로 동의하면 이번 협업에서 오디오 편집점, 음량, 소재 지문을 공유할 수 있어요. 원본은 기기에 남고 만료 시간은 그대로예요.|If both agree separately, proposals here can include audio edits, volume and file fingerprints. Originals stay on your device. The expiry stays the same.
+舊版無法開啟含多軌的共同清單或提案。請先更新兩人的裝置。|旧版无法打开含多轨的共同清单或提案。请先更新两人的设备。|旧版ではマルチトラックの共有リストや提案を開けません。双方の端末を更新してください。|구버전에서는 멀티트랙 목록이나 제안을 열 수 없어요. 두 사람 모두 기기를 업데이트하세요.|Older versions cannot open multitrack proposals or lists. Update both editors’ devices first.
+同意在這份合作啟用多軌。每份提案仍須另外確認。|同意在这份合作启用多轨。每份提案仍须另外确认。|この共同編集でマルチトラックを許可します。各提案には別途確認が必要です。|이 협업에서 멀티트랙을 허용해요. 제안은 각각 따로 확인해야 해요.|I allow multiple tracks for this collaboration. Each proposal still needs separate confirmation.
+此專案需雙方先開啟多軌共剪。|此项目需双方先开启多轨共剪。|双方がマルチトラック共同編集を許可する必要があります。|이 프로젝트를 사용하려면 두 사람 모두 멀티트랙 공동 편집을 허용해야 해요.|Both editors must allow shared tracks to use this project.
+多軌共剪尚未開放，仍可在個人剪接台編輯。|多轨共剪尚未开放，仍可在个人剪辑台编辑。|マルチトラック共同編集はまだ利用できません。個人編集は可能です。|멀티트랙 공동 편집은 아직 사용할 수 없어요. 개인 편집실에서 계속 편집할 수 있어요.|Shared tracks are unavailable here. You can still edit in the personal editor.
 多軌|多轨|マルチトラック|멀티트랙|Tracks
 附加音軌|附加音轨|追加の音声トラック|추가 오디오 트랙|Additional tracks
 音軌|音轨|トラック|트랙|Track

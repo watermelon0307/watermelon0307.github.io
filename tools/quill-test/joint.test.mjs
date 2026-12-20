@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {randomUUID} from 'node:crypto';
-import {projection,remaining,compare,allowed,identical,now} from '../../os/quill/joint-model.mjs';
-import {create,formEdit,frame,normalize} from '../../os/quill/reel-model.mjs';
+import {projection,remaining,compare,allowed,identical,now,multitrack,eligible} from '../../os/quill/joint-model.mjs';
+import {create,formEdit,frame,normalize,addSound,editSound} from '../../os/quill/reel-model.mjs';
 import {Quill} from '../../os/quill/session.mjs';
 const id=randomUUID(),token=randomUUID(),doc={id,tick:3,phase:'open'};
 const start=Date.parse('2026-12-20T00:00:00.000Z'),iso=ms=>new Date(start+ms).toISOString();
@@ -61,4 +61,33 @@ test('a lost response never retains a cut body for automatic submission',async()
   assert.deepEqual(Object.keys(q.pending),['nonce']);
   assert.deepEqual(log,['studio_cut']);
   q.pause();assert.deepEqual(Object.keys(q.pending),['nonce']);q.close();
+});
+
+test('legacy consent has no tracks, each party must opt in before a layered view is accepted',()=>{
+  const mixed=addSound(plan,{...src,kind:'audio',hash:'e'.repeat(64)},4);
+  const old=projection(raw,doc,null,now());
+  assert(!multitrack(old));assert(!allowed(old,'tracks'));assert(!eligible(old,mixed));assert(eligible(old,plan));
+  const flags={layers:true,mine_tracks:false,peer_tracks:false};
+  const half={...flags,mine_tracks:true},both={...half,peer_tracks:true};
+  for(const invalid of [
+    {layers:true},{...flags,layers:undefined},{...flags,mine_tracks:1},{...flags,peer_tracks:'true'},
+    {...flags,proposal:mixed,mine:true},{...half,plan:mixed},{plan:mixed},
+    {...both,own:false,version:0,plan:null},{...both,token:null,version:0,plan:null,own:false,peer:false,until:null}
+  ])assert.throws(()=>projection({...raw,...invalid},doc,null,now()),/NET/);
+  const current=projection({...raw,...flags},doc,null,now());
+  assert(allowed(current,'tracks'));assert(!multitrack(current));
+  assert(!allowed({...current,proposal:plan},'tracks'));
+  assert(!allowed({...current,peer:false},'tracks'));
+  assert(!allowed(projection({...raw,...half},doc,null,now()),'tracks'));
+  const full=projection({...raw,...both,proposal:mixed,mine:false},doc,null,now());
+  assert(!allowed(full,'tracks'));assert(allowed(full,'approve'));
+  assert(multitrack(full));assert(eligible(full,mixed));
+  const same={v:1,layers:true,id,tick:4,token,now:iso(2000),until:raw.until,same:true};
+  assert(multitrack(projection(same,{...doc,tick:4},full,now())));
+  assert.throws(()=>projection({...same,layers:undefined},{...doc,tick:4},full,now()),/NET/);
+  assert.throws(()=>projection({...same,peer_tracks:false},{...doc,tick:4},full,now()),/NET/);
+  const edited=editSound(mixed,'set',0,{track:1,start:7,from:3,to:18,volume:34,fadeIn:2,fadeOut:3});
+  assert.deepEqual(compare(plan,mixed),[{type:'layer',n:1,left:undefined,right:mixed.layers[0]}]);
+  assert.deepEqual(compare(mixed,edited),[{type:'layer',n:1,left:mixed.layers[0],right:edited.layers[0]}]);
+  assert.deepEqual(compare(edited,plan),[{type:'layer',n:1,left:edited.layers[0],right:undefined}]);
 });

@@ -114,8 +114,8 @@ function map(doc,n,at){
   return h`<div class="sound-map" dir="ltr" aria-hidden="true" data-scale="${scale}"
       style="--end:${pct(last)};--cursor:${pct(at)}">
     ${Object.keys(lanes).map(key=>h`<div class="lane" data-lane="${key}">
-      <b>${lanes[key]}</b><span>${list.map((a,i)=>a.track===Number(key)&&h`<i class="${n===i?'chosen':''}"
-        style="left:${pct(a.start)};width:${pct(length(a))}"></i>`)}</span></div>`)}
+      <b>${lanes[key]}</b><span>${list.map((a,i)=>a.track===Number(key)&&h`<em class="${n===i?'chosen':''}"
+        style="left:${pct(a.start)};width:${pct(length(a))}"></em>`)}</span></div>`)}
     <div class="spread"><small>00:00.0</small><small>${clock(scale)}</small></div>
   </div>`;
 }
