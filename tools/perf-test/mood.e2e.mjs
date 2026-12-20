@@ -171,8 +171,16 @@ const past=D>3 ? D-3 : 0, past2=D>4 ? D-4 : 0;   // 這個月已經過去的兩�
     // 打開角色設定是真的：記下要開哪一位，打開角色創建頁
     await mood.locator('button[aria-label^="'+(M+1)+' 月 '+D+' 日"]').click();
     await mood.getByRole('button',{name:'打開許星河的角色設定 ›'}).click();
-    await page.waitForFunction(()=>[...document.querySelectorAll('iframe')].some(f=>/Create\.html/.test(f.src)),null,{timeout:20000});
-    assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('warmth.charset.open')||'{}').id),IDS.c);
+    // Create consumes and removes the one-shot navigation request on
+    // startup. Assert the actual loaded record, even on a fast device.
+    const editor=page.frameLocator('.wos-win.top.ready[data-page="Create"] iframe');
+    await editor.getByText(NAMES.c,{exact:true}).first().waitFor({timeout:20000});
+    const loaded=await editor.locator('body').evaluate(el=>{
+      const state=el.ownerDocument.defaultView.YWCreate.S;
+      return {view:state.view,status:state.cs?.st,id:state.cs?.id,character:state.edit?.ch?.id};
+    });
+    assert.deepEqual(loaded,{view:'cset',status:'ready',id:IDS.c,character:IDS.c});
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('warmth.charset.open')),null);
     noOldLines(await textOf(mood),'最後');
     assert.deepEqual(errors,[]);
 
