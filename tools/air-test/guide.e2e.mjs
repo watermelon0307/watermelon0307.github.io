@@ -67,6 +67,11 @@ try{
   assert(await queue.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await queue.locator('summary').tap();
   const group=q('details').filter({hasText:'把自編內容播給群友'});
+  const wav=q('details').filter({hasText:'下載整集 WAV 和同步字幕'});
+  await wav.locator('summary').tap();
+  assert.match(await wav.innerText(),/匯出本集[\s\S]+準備 WAV 音檔[\s\S]+下載字幕 SRT[\s\S]+免登入[\s\S]+留白/);
+  assert(await wav.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
+  await wav.locator('summary').tap();
   const poll=q('details').filter({hasText:'投票選下一首歌'});
   await poll.locator('summary').tap();
   assert.match(await poll.innerText(),/發起選歌[\s\S]+確認投票[\s\S]+改票或撤回[\s\S]+小群組[\s\S]+收票並公布[\s\S]+加入待播[\s\S]+隊尾/);

@@ -32,6 +32,14 @@
 
 交換檔為 UTF-8 的 `.fm.json`，上限 64 KiB。只接受 `type: warmth.fm.program`、`version: 1`、`title` 與有序的 `parts`。每段限 `text` 和 `score`。曲目為本機原創曲代號或空字串。文字一律當純文字處理。請先自行檢查標題和稿件裡的私人資訊。空白未完成的草稿可以帶回編輯器，不能直接播放。
 
+## 匯出整集原創音檔
+
+- 餘溫內的節目單有「匯出本集」。只支援目前身分能管理的自編節目與本站原創配樂特輯。`GET /api/an/rooms/:id/fm/recording/:sid` 每次檢查身分、主持資格、電台與節目歸屬、刪除狀態、格式與曲目。只回傳標題、段落、類型、建立時間與格式版本。不傳回主持人資料、提示詞、私人題目、聽眾紀錄或模型設定。
+- 請確認檔名和字幕本身沒有私人資訊。開始製作、完成製作、要求下載都會重新比對同一集。製作完成後按「試聽音檔」才出聲。可拖曳到任一段，播放器每次從這份 WAV 讀取至多兩秒的樣本，依音檔時間顯示字幕。音檔和字幕是各自獨立的下載，刪除節目不會刪掉已下載的副本。若行動裝置不允許下載，字幕可展開手動複製。
+- [隨身聽](../angel-fm-player.html)的「我的節目」也可製作 WAV，只處理本頁的範例或使用者開啟的 `.fm.json`。不接受外部歌曲連結。純文字節目沒有音檔選項，純配樂沒有 SRT。
+- 手機版為 24 kHz 單聲道，每分鐘約 2.9 MB。立體聲為 44.1 kHz，每分鐘約 10.6 MB。兩者都是 16 位元 PCM。輸出只有配樂，無主持人錄音或合成旁白。純字幕段落依播放時間留白。AI 特輯的檔名和每段字幕保留 AI 標示。
+- 編碼共用 `os/air/wav.mjs`。同一頁同時只跑一個音訊渲染器。每首只製作一次，再依段落時間串接，不把整集解碼為大型陣列。取消會捨棄當前結果並停止後續段落，瀏覽器已經開始處理的單曲仍可能跑完。應用程式收起、關閉或切換身分會釋放試聽音檔。輸出不進資料庫或雲端存檔。
+
 ## 本機資料與升級
 
 原創播放器和角色節目直接使用目前身分的 SQLite 與備份機制，群組的播出順序另由伺服器驗證。這次個人收聽更新不需要雲端遷移。查詢、收藏和進度變更不清空動態分頁快取。
@@ -126,6 +134,7 @@
 - `node tools/device-test/run.js angel-fm` 驗收內容審核、身分與費用控制。`node tools/air-test/special.e2e.mjs` 在隔離瀏覽器驗收試聽、核對、製作、取消和播放。預設使用測試服務。若安裝 `node-llama-cpp` 且有本機指令模型，指定 `KNOWLEDGE_MODEL_FILE` 的 GGUF 路徑和 `AIR_FORMAT=walk`、`image` 或 `workshop` 可驗證真實模型路由，瀏覽器連線限制在測試環境內。
 - `node tools/air-test/reader-build.mjs --write` 由共用格式、樂譜、範例稿及播放程式重建單檔隨身聽與 SRT。省略 `--write` 檢查版本。需要獨立四首 MP3 時，指定 `FM_EXAMPLE_FILE=/tmp/letters.mp3 node tools/air-test/record.mjs --example --write`。
 - `tools/air-test/{reader,studio,studio-api}.e2e.mjs` 測試音訊輸出、字幕時間、離線貼稿、草稿衝突、虛擬檔案匯入、重複提交、使用者隔離和交易回復。`node --test tools/air-test/program-file.test.mjs` 驗證檔案格式。
+- `tools/air-test/recording-api.e2e.mjs` 使用隔離的本機資料庫核對匯出權限與欄位。`tools/air-test/recording.e2e.mjs` 驗證實際下載的 PCM、字幕時間、試聽、撤銷與切換身分。`tools/air-test/wav.e2e.mjs` 核對 12 段、重複曲、取消後重試和轉檔併發上限。
 - `node tools/air-test/album-build.mjs --write` 以共用播放器重建單檔版。`node tools/air-test/record.mjs --write` 用 Chromium 和 FFmpeg 從九首 WAV 樣本建立 MP3 章節。不帶 `--write` 可檢查現有產物。
 - `tools/air-test/{album,portable,guide,library,listening}.e2e.mjs` 分別驗收身分隔離與舊版拒寫、斷網播放與 WAV、原生 MP3 章節、真實 SQLite 清單與手機操作。`node tools/device-test/run.js angel-fm` 複查舊節目。
 - `OFFLINE_FM=1 node tools/check/offline-upgrade.e2e.mjs` 模擬書籤或播放器載入中斷、舊節目保留、換版後斷網收聽、收藏和離線重啟。可指定 `OFFLINE_BASE` 為前一版網站目錄。
