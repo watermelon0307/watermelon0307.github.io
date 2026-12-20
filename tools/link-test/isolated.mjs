@@ -55,7 +55,10 @@ async function openPeer(a,width,{opaqueFrame=false}={}) {
     // frames. Deny script delivery here instead, before any worker can run.
     if(opaqueFrame&&path.startsWith(base+'/')&&new URL(path).pathname==='/sw.js')
       return route.fulfill({status:404,body:''});
-    return path.startsWith(base+'/') || path.startsWith(url+'/') ? route.continue() : route.abort();
+    // WebKit can route same-origin Blob URLs through the request filter.
+    // Permit only this local page's memory-backed objects, never external hosts.
+    return path.startsWith(base+'/') || path.startsWith(url+'/') || path.startsWith('blob:'+base+'/')
+      ? route.continue() : route.abort();
   });
   await p.addInitScript(({url,apikey,session,turnKey})=>{
     if (!location.origin.startsWith('http://127.0.0.1:')) return;
