@@ -7,7 +7,7 @@ import {visuals,rehearse} from './offline-cues.mjs';
 import {script} from '../festival-test/story.mjs';
 
 const id=randomUUID();
-const files=['os/Quill.html',...['app.mjs','views.mjs','document.mjs','session.mjs','strings.mjs','styles.css'].map(n=>'os/quill/'+n)];
+const files=['os/Quill.html',...['app.mjs','views.mjs','document.mjs','session.mjs','strings.mjs','styles.css','tape.mjs','take-desk.mjs','take-player.mjs','take-source.mjs','take-mic.mjs'].map(n=>'os/quill/'+n)];
 const shared=['os/stage/cues.mjs','os/stage/showcase.mjs','os/stage/cues.css','os/stage/ambience.mjs','os/stage/strings.mjs','os/stage/figures.mjs','os/stage/backdrop.mjs',
   'yw-stage.js','os/link-api.js','os/shared/live.mjs','os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/link-room.mjs'];
 async function visit(page){
