@@ -72,6 +72,18 @@ export function desk({owner,active,leave,top,main,scroll,W}){
     view??=monitor(canvas,store,row,warn);
     view.show(cursor);
   }
+  function compactOption(){
+    const slot=q('[data-compact]');
+    if(!slot?.hidden)return;
+    const doc=row.doc;
+    import('./reel-compact.mjs').then(m=>m.available(doc)).catch(()=>false).then(ok=>{
+      if(!current()||!slot.isConnected||doc!==row?.doc)return;
+      if(ok){
+        set(slot,v.button('export','逐格影片 WebM','compact','ink'));
+        slot.hidden=false;
+      }else slot.remove();
+    });
+  }
   function draw(focus=false){
     if(!current())return;
     revoke();rewind();dirty=false;choose=null;warn();
@@ -81,6 +93,7 @@ export function desk({owner,active,leave,top,main,scroll,W}){
       index=Math.max(0,Math.min(row.doc.clips.length-1,index));
       cursor=Math.max(0,Math.min(m.duration(row.doc)-1,cursor));
       set(controls,v.editor(row,index,tab,cursor));
+      compactOption();
       const track=q('.reel-track'),selected=q('.reel-track [aria-pressed=true]');
       if(track&&selected)track.scrollLeft=selected.offsetLeft-12;
       if(q('canvas')){scrub(cursor);void still();}
@@ -206,8 +219,9 @@ export function desk({owner,active,leave,top,main,scroll,W}){
         progress(phase,i,n);if(phase==='run')status.querySelector('span').textContent=t('錄製中…')+' '+m.clock(i);
       });
       ext=file.type==='video/mp4'?'.mp4':'.webm';
-    }else if(kind==='movie'){
-      file=await render(store,row,signal,progress);ext='.mov';
+    }else if(kind==='movie'||kind==='compact'){
+      file=await render(store,row,signal,progress,kind==='compact');
+      ext=kind==='compact'?'.webm':'.mov';
     }else if(kind==='wave'){
       const audio=await mix(row.doc,reader(store,row,signal),signal,(i,n)=>progress('mix',i,n));
       file=wave(audio);ext='.wav';
@@ -335,7 +349,7 @@ export function desk({owner,active,leave,top,main,scroll,W}){
     paused=false;
     if(!current())return;
     root.hidden=false;report();
-    if(row)run(async signal=>{await store.confirm(row,signal);void still();});
+    if(row)run(async signal=>{await store.confirm(row,signal);compactOption();void still();});
     else if(!dirty)run(reload);
   }
   function close(){

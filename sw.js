@@ -111,7 +111,8 @@ const QUILL_BUNDLE=["os/Quill.html","os/quill/app.mjs","os/quill/views.mjs","os/
   "os/quill/joint-model.mjs","os/quill/joint-views.mjs","os/quill/joint-player.mjs","os/quill/joint-desk.mjs",
   "os/quill/reel-desk.mjs","os/quill/reel-views.mjs","os/quill/reel-model.mjs",
   "os/quill/reel-media.mjs","os/quill/reel-store.mjs","os/quill/reel-play.mjs",
-  "os/quill/reel-movie.mjs","os/quill/reel-mix.mjs","os/quill/reel-paint.mjs"];
+  "os/quill/reel-movie.mjs","os/quill/reel-mix.mjs","os/quill/reel-paint.mjs",
+  "os/quill/reel-compact.mjs","os/quill/reel-webm.mjs","os/quill/reel-verify.mjs"];
 // PLAY keeps its small lobby and instructions locally only after use.
 // No credentials, private game projections or actions go into Cache Storage.
 // Only static stage assets persist. All performances, ballots and rights

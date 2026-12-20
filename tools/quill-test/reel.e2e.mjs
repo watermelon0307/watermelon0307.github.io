@@ -99,6 +99,14 @@ try{
       assert.equal(summary.colors,'BBBBBBBBYYYYYYYYYY..........');
       assert.equal(summary.audioSeconds,2.8);
       assert(loudness(.05,.25)<.001&&loudness(.8,.5)>.025);
+      const compact=await f.locator('[data-reel=export][data-value=compact]').count();
+      if(!wk)assert.equal(compact,1);
+      if(compact){
+        const small=measure(await output('compact','webm'),[1280,720]);
+        assert.equal(small.summary.colors,summary.colors);
+        assert.equal(small.summary.audioSeconds,2.8);
+        assert(small.loudness(.05,.25)<.001&&small.loudness(.8,.5)>.025);
+      }
       const wav=await readFile(await output('wave','wav'));
       assert.equal(wav.length,44+2*24000*2.8);
       const srt=await readFile(await output('srt','srt'),'utf8');

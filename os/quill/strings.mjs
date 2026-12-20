@@ -109,7 +109,9 @@ const rows=`
 即時錄製影片|实时录制视频|リアルタイム録画|실시간 녹화|Record in real time
 逐格影片 MOV|逐帧视频 MOV|コマごとに書き出す MOV|프레임별 MOV|Frame-by-frame MOV
 混音 WAV|混音 WAV|ミックス WAV|믹스 WAV|Audio mix WAV
-逐格輸出為每秒 10 格的 MOV，檔案較大。即時錄製依瀏覽器提供 WebM 或 MP4。|逐帧导出为每秒 10 帧的 MOV，文件较大。实时录制视浏览器提供 WebM 或 MP4。|コマごとのMOVは毎秒10コマで、容量が大きくなります。リアルタイム録画はブラウザーに応じてWebMかMP4です。|프레임별 내보내기는 초당 10프레임의 큰 MOV 파일이에요. 실시간 녹화는 브라우저에 따라 WebM 또는 MP4예요.|Frame-by-frame export creates a larger MOV at 10 fps. Real-time recording uses WebM or MP4 depending on the browser.
+逐格影片 WebM|逐帧视频 WebM|コマ書き出し WebM|프레임별 WebM|Frame-by-frame WebM
+逐格影片每秒 10 格，支援時可選較小的 WebM。即時錄製可能漏格，格式為 WebM 或 MP4。|逐帧视频每秒 10 帧，支持时可选较小的 WebM。实时录制可能丢帧，格式为 WebM 或 MP4。|コマ書き出しは毎秒10コマ。対応端末では軽い WebM を選べます。リアルタイム録画は WebM または MP4 で、コマ落ちする場合があります。|프레임별 출력은 초당 10프레임이며 지원 기기에서는 더 작은 WebM을 고를 수 있어요. 실시간 녹화는 WebM 또는 MP4 형식이며 프레임이 누락될 수 있어요.|Frame-by-frame movies use 10 fps. Choose a smaller WebM if supported. Live recording uses WebM or MP4 and may drop frames.
+無法完成逐格 WebM，請改用逐格 MOV。|无法完成逐帧 WebM，请改用逐帧 MOV。|WebM の書き出しに失敗しました。MOV をお試しください。|프레임별 WebM을 내보낼 수 없어요. MOV를 사용하세요.|Could not export a frame-by-frame WebM. Try MOV.
 剪輯清單 JSON|剪辑清单 JSON|編集リスト JSON|편집 목록 JSON|Cut list JSON
 字幕 SRT|字幕 SRT|字幕 SRT|자막 SRT|Captions SRT
 只寫入剪輯清單，含字幕和素材指紋。開啟雲端存檔時，這份文字檔會跟著同步。|仅写入剪辑清单，含字幕和素材指纹。开启云端存档时，这份文本文件会一起同步。|字幕と素材の指紋を含む編集リストだけを保存します。クラウド保存が有効なら、このテキストも同期されます。|자막과 파일 지문이 포함된 편집 목록만 저장해요. 클라우드 저장을 켜면 이 텍스트 파일도 동기화돼요.|Only the list is saved, including captions and file fingerprints. If cloud saves are on, this text file will sync.

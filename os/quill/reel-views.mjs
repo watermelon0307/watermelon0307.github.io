@@ -103,11 +103,12 @@ function output(doc,ready){
   return h`<h3>${t('匯出到裝置')}</h3>
     <small>${t('請確認自己有權使用素材。輸出時保持畫面開啟，切換應用會停止。影片最大 144 MiB。')}</small>
     ${ready&&h`<div class="row">
-        ${supported(doc)&&primary('export','即時錄製影片','live')}
+        <span data-compact hidden></span>
+        ${supported(doc)&&button('export','即時錄製影片','live')}
         ${button('export','逐格影片 MOV','movie')}
         ${clips(doc).length>0&&button('export','混音 WAV','wave')}
       </div>
-      <small>${t('逐格輸出為每秒 10 格的 MOV，檔案較大。即時錄製依瀏覽器提供 WebM 或 MP4。')}</small>`}
+      <small>${t('逐格影片每秒 10 格，支援時可選較小的 WebM。即時錄製可能漏格，格式為 WebM 或 MP4。')}</small>`}
     <div class="row">${button('export','剪輯清單 JSON','list')}${subtitles(doc)&&button('export','字幕 SRT','srt')}</div>
     <div class="reel-result" hidden></div>
     <form data-cut="files">
@@ -182,7 +183,7 @@ const errors={
   CUT_SIZE:'檔案過大或沒有內容。',CUT_SPLIT:'請在選取的片段內分割，兩側各留至少 0.3 秒。',
   CUT_SOUND:'無法解碼或播放音訊。若影片沒有原音，請把該段音量調為零。',CUT_NO_SOUND:'沒有可匯出的聲音。',
   CUT_SLOW:'裝置未能即時錄製，請改用逐格輸出。',CUT_RECORDER:'無法即時錄製，請改用逐格輸出。',
-  CUT_OUTPUT:'無法輸出或已超過 144 MiB，請縮短後重試。',CUT_EDIT:'請先套用變更或還原欄位。',
+  CUT_COMPACT:'無法完成逐格 WebM，請改用逐格 MOV。',CUT_OUTPUT:'無法輸出或已超過 144 MiB，請縮短後重試。',CUT_EDIT:'請先套用變更或還原欄位。',
   CUT_EXPORT:'無法讀寫虛擬檔案，請核對名稱、版本和可用空間。'
 };
 export function message(e){
