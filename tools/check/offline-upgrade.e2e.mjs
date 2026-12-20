@@ -198,6 +198,7 @@ const stage=process.env.OFFLINE_STAGE==='1'?await import('./offline-stage.mjs'):
 const academy=process.env.OFFLINE_ACADEMY==='1'?await import('./offline-academy.mjs'):null;
 const developer=process.env.OFFLINE_SDK==='1'?await import('./offline-developer.mjs'):null;
 const quill=process.env.OFFLINE_QUILL==='1'?await import('./offline-quill.mjs'):null;
+const air=process.env.OFFLINE_AIR==='1'?await import('./offline-air.mjs'):null;
 const festival=process.env.OFFLINE_FESTIVAL==='1'?await import('./offline-festival.mjs'):null;
 const casebook=process.env.OFFLINE_CASEBOOK==='1'?await import('./offline-casebook.mjs'):null;
 const knowledge=process.env.OFFLINE_KNOWLEDGE==='1'?await import('./offline-knowledge.mjs'):null;
@@ -315,6 +316,10 @@ async function checkChat(expected) {
     if(quill&&expected===build){
       report.quill=await quill.verify(page,build,()=>boot(build));
       pass('雙人創作室更新後離線預覽，檢查本機原稿、提案安全性與快取內容');
+    }
+    if(air&&expected===build){
+      report.air=await air.verify(page,build,()=>boot(build));
+      pass('群組電台更新後離線重開，未登入不能播出，快取不含節目資料');
     }
     if(festival&&expected===build){
       report.festival=await festival.verify(page,build,()=>boot(build));
@@ -659,6 +664,7 @@ try {
   if (developer) await developer.prepare(page,old);
   if (quill) await quill.prepare(page,old);
   if (festival) await festival.prepare(page,old);
+  if (air) await air.prepare(page,old);
   if (workspace) report.workspaceBefore=await workspace.prepare(page,old);
   if (roleApps) report.roleBefore=await roleApps.visit(page);
   if (checkNotes) await prepareNotes();
@@ -724,6 +730,18 @@ try {
     finally {offline=false;await context.setOffline(false);}
     await page.goto(base+'/check.html');
     pass(drop+' 更新中斷時，仍可離線核對上一版劇本');
+  }
+  if(air)for(drop of ['os/air/session.mjs','os/air/views.mjs','os/air/program.mjs']){
+    const state=await update();
+    assert.equal(state,'redundant','缺少群組電台元件時應保留舊版');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await air.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass(drop+' 更新中斷時，離線啟動舊版不會送出請求');
   }
   if(festival)for(drop of ['os/stage/cues.css','os/festival/rill-control.mjs','os/festival/shoal.mjs','os/festival/rill-score.mjs']){
     const state=await update();
