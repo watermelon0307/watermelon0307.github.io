@@ -2,7 +2,7 @@
 // No browser storage, autoplay, names, comments or local prediction of totals.
 import {h} from '../shared/markup.mjs';
 import {trackNames} from './music.mjs';
-import {button,song,submit} from './views.mjs';
+import {button,song,submit,sample,sampleHint} from './views.mjs';
 import {t} from './strings.mjs';
 
 const ids=Object.keys(trackNames);
@@ -38,10 +38,10 @@ export function summary(show){
 
 export function start(show){
   if(!active(show)||!show.host||show.muted||open(show.poll))return;
-  return h`<form data-form="pollStart">
+  return h`<form data-form="pollStart">${sampleHint()}
     ${closed(show.poll)&&h`<small>${t('開始新一輪會取代上輪結果，保留待播清單。')}</small>`}
     <fieldset class="choices"><legend>${t('從九首原創曲選二至四首。')}</legend>
-      ${ids.map(k=>h`<label><input type="checkbox" name="song.${k}"/>${song(k)}</label>`)}
+      ${ids.map(k=>h`<div class="withSample"><label><input type="checkbox" name="song.${k}"/>${song(k)}</label>${sample(k)}</div>`)}
     </fieldset>
     <output class="pickCount" aria-live="polite">${count(0)}</output>
     ${rules()}
@@ -53,13 +53,13 @@ export const count=n=>t('已選')+' '+n+' / 4';
 function ballot(show){
   const p=show.poll;
   const available=!show.muted&&!limited(p)&&!show.host;
-  return h`${rules()}
+  return h`${rules()}${sampleHint()}
     ${available?h`<form data-form="pollBallot">
       <fieldset class="choices"><legend>${t('選一首，確認後送出。')}</legend>
-        ${p.tracks.map(k=>h`<label><input type="radio" name="track" value="${k}" required ${p.choice===k&&'checked'}/>${song(k)}</label>`)}
+        ${p.tracks.map(k=>h`<div class="withSample"><label><input type="radio" name="track" value="${k}" required ${p.choice===k&&'checked'}/>${song(k)}</label>${sample(k)}</div>`)}
       </fieldset>
       ${submit(p.choice?t('確認改票'):t('確認投票'))}
-    </form>`:h`<ol>${p.tracks.map(k=>h`<li class="member">${song(k)}</li>`)}</ol>`}
+    </form>`:h`<ol>${p.tracks.map(k=>h`<li class="member score">${song(k)}${sample(k)}</li>`)}</ol>`}
     ${show.host?h`<p>${t('主持人不能投票。收票後可將一首最高票曲目加入待播。')}</p>
       <div class="row">${button('pollClose',t('收票並公布'),'primary')}${button('pollCancel',t('取消本輪'))}</div>`:
       h`${show.muted?h`<small>${t('目前被禁言。')}</small>`:limited(p)&&h`<small>${t('本輪已達改票上限。')}</small>`}
@@ -78,8 +78,9 @@ function results(show,deck){
   return h`<p>${title()} · ${t('已收票')}</p>
     ${!leads.length?h`<small>${t('本輪沒有有效票。')}</small>`:
       leads.length>1&&h`<p>${t('最高票並列，由主持人擇一加入待播。')}</p>`}
+    ${sampleHint()}
     <ol class="results">${p.tracks.map((k,i)=>h`<li class="member score">
-      <strong>${song(k)}</strong><span>${t('票數')} ${p.counts[i]}</span>
+      <strong>${song(k)}</strong>${sample(k)}<span>${t('票數')} ${p.counts[i]}</span>
       ${leads.includes(k)&&h`<small>${t('最高票')}</small>`}
       ${choose&&!full&&leads.includes(k)&&button('pollAppend',t('加入待播'),'primary',k)}
     </li>`)}</ol>

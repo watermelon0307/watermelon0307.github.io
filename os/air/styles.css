@@ -178,3 +178,9 @@
 #air .pickCount{font-size:14px;font-variant-numeric:tabular-nums;color:var(--blue)}
 #air .results{display:grid;gap:12px}
 #air .results .score small{margin:0}
+#air .withSample{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#air .withSample label{flex:1 1 122px}
+#air .choices{min-inline-size:0}
+#air .sample{font-size:13px;padding-inline:9px;background:var(--soft);color:var(--blue);gap:5px}
+#air .sample .ic{width:18px;height:18px}
+#air .sample[data-state]{color:var(--contrast);background:var(--accent);border-color:transparent}

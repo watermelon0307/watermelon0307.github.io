@@ -20,6 +20,9 @@ export const option=(id,label,selected=false)=>h`<option value="${id}" ${selecte
 export const select=(name,options,label)=>h`<label>${label}<select name="${name}" required>${options}</select></label>`;
 export const area=(name,title,max,value='',required=true)=>h`<label>${title}<textarea rows="4" maxlength="${max}" name="${name}" ${required&&'required'}>${value}</textarea></label>`;
 export const song=track=>Object.hasOwn(trackNames,track)?t(trackNames[track]):'';
+export const sampleHint=()=>h`<small>${t('只有你聽得到試聽片段。結束後，已開啟的配樂會接回現場進度。')}</small>`;
+export const sample=(track='')=>h`<button type="button" class="sample" data-act="sample" data-id="${track}"
+    aria-label="${t('試聽 8 秒')} ${song(track)}">${icon('headphones')}<span>${t('試聽 8 秒')}</span></button>`;
 const phase=s=>({planned:t('預告'),live:t('直播中'),ended:t('回看'),cancelled:t('已取消')})[s.phase];
 const format=s=>s.mode==='studio'?t('談話節目'):t('音樂電台');
 export const stamp=(iso,full=true)=>new Date(iso).toLocaleString(lang(),{
@@ -264,13 +267,14 @@ export function library(host,show,deck){
   const tracks=ready?Object.keys(scores):baseTracks;
   return h`<p>${ready?t('九首原創曲，每首 48 秒。開啟配樂就能跟大家一起聽。'):
     t('三首原創短曲，每首 48 秒。開啟配樂後會從節目目前的位置播放。')}</p>
+  ${sampleHint()}
   ${ready&&host&&h`<div class="row">${button('queue',t('待播清單')+' · '+deck.queue.length+' / 8')}</div>`}
   ${host?tracks.map((key,i)=>h`<div class="member score">
     <strong><small>${String(i+1).padStart(2,'0')}　</small>${song(key)}</strong>
-    <div class="row">${button('play',t('播放曲目'),'primary',key,'music')}
+    <div class="row">${sample(key)}${button('play',t('播放曲目'),'primary',key,'music')}
       ${ready&&deck.queue.length<8&&button('append',t('加入待播'),'',key)}</div>
   </div>`):h`<form data-form="request">
-    ${select('track',tracks.map(key=>option(key,song(key))),t('曲目'))}
+    ${select('track',tracks.map(key=>option(key,song(key))),t('曲目'))}${sample()}
     ${ready&&h`<small>${t('群友會看到點歌和附言。主持人採用後，待播只留曲名，撤回留言不會取消已排入的歌。')}</small>`}
     ${area('text',t('附言（選填）'),60,'',false)}${submit(t('送出點歌'))}</form>`}`;
 }
@@ -286,8 +290,9 @@ export function setlist(s,deck){
       ${!s.muted&&button('tracks',s.host?t('選曲'):t('點歌'))}
     </div>
     ${!queue.length&&h`<p class="quiet">${t('待播清單是空的')}</p>`}
+    ${!!queue.length&&sampleHint()}
     ${queue.map((key,i)=>h`<div class="member score">
-      <strong><small>${i+1}　</small>${song(key)}</strong>
+      <strong><small>${i+1}　</small>${song(key)}</strong>${sample(key)}
       ${s.host&&h`<div class="row">
         ${i>0&&button('songUp',t('往前移'),'',i)}
         ${i<queue.length-1&&button('songDown',t('往後移'),'',i)}

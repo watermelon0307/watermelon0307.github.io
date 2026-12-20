@@ -1,5 +1,9 @@
 // Traditional Chinese is the canonical key. Translations are loaded with air only.
 const rows=`
+試聽 8 秒|试听 8 秒|8秒試聴|8초 미리 듣기|Preview 8s
+停止試聽|停止试听|試聴を停止|미리 듣기 중지|Stop preview
+只有你聽得到試聽片段。結束後，已開啟的配樂會接回現場進度。|只有你听得到试听片段。结束后，已开启的配乐会接回现场进度。|試聴は自分だけに聞こえます。音楽をオンにしていた場合は試聴後にライブの位置に戻ります。|미리 듣기는 나에게만 들려요. 배경 음악이 켜져 있었다면 미리 듣기가 끝나면 실시간 재생 위치로 돌아가요.|Only you hear the preview. If music was on, it returns to the live position afterward.
+配樂音量為零。請先回到現場調高配樂音量。|配乐音量为零。请先回到现场调高配乐音量。|音楽の音量がゼロです。ライブに戻って音量を上げてください。|배경 음악의 볼륨이 0이에요. 방송으로 돌아가 볼륨을 높여 주세요.|Music volume is zero. Go back to the live show to raise it first.
 聽眾選歌|听众选歌|リスナー投票|청취자 선곡|Listener poll
 發起選歌|发起选歌|曲を募る|투표 만들기|Create poll
 查看選歌|查看选歌|投票を見る|투표 보기|View poll

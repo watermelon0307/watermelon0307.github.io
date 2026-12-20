@@ -4,6 +4,7 @@ import {ScorePlayer,lengthMs,deckAt} from './music.mjs';
 import {lang,t} from './strings.mjs';
 import * as v from './views.mjs';
 import * as poll from './poll.mjs';
+import {Audition} from './audition.mjs';
 const {button,submit,tool}=v;
 
 const W=window.WOS,L=window.WarmthLink,$=q=>document.querySelector(q);
@@ -25,6 +26,41 @@ const active=d=>local()&&modal===d&&(!d.show||d.show.id===s.show?.id&&d.show.sco
     d.accepted===seatFor(s.show,d.peer)?.active);
 const all=()=>[...s.earlier||[],...s.show?.feed||[]];
 const deck=()=>deckAt(s.show,s.time());
+const preview=new Audition(music,{
+  paint:paintSamples,
+  restore:()=>{
+    if(local()&&s.show?.phase==='live')music.sync(deck().cue,s.time());
+  },
+  failed:()=>error(fault('AUDIO'))
+});
+const trackFor=button=>button.dataset.id||button.form?.elements.track?.value;
+function paintSamples(){
+  const cut=preview.current;
+  const controls=sheet.querySelectorAll('button[data-act=sample]');
+  let found=false;
+  for(const button of controls){
+    const track=trackFor(button);
+    const here=!!cut&&cut.track===track;
+    const label=here?(cut.playing?t('停止試聽'):t('準備中…')):t('試聽 8 秒');
+    if(here){
+      found=true;
+      button.dataset.state=cut.playing?'playing':'loading';
+    }else delete button.dataset.state;
+    const word=button.querySelector('span');
+    if(word.textContent!==label)word.textContent=label;
+    button.setAttribute('aria-label',(here?t('停止試聽'):label)+' · '+v.song(track));
+  }
+  if(cut&&!found)preview.end();
+}
+function sample(button,d){
+  const track=trackFor(button);
+  const valid=()=>d&&active(d)&&s.show?.phase==='live'&&sheet.open&&
+    ['pollNew','pollView','tracks','queue'].includes(d.type)&&!document.hidden;
+  if(!valid()||!v.song(track))return;
+  if(!music.level)return status(t('配樂音量為零。請先回到現場調高配樂音量。'),true);
+  status();
+  return preview.toggle(track,valid);
+}
 let renderedIndex=-1;
 const require=(ok,code='REQUIRED')=>{if (!ok)throw fault(code);};
 const text=v=>{require(v?.trim());return v.trim();};
@@ -47,6 +83,7 @@ function error(e) {
   if (local()&&e.code!=='RETIRED' && e.name!=='AbortError') status(v.message(e),true);
 }
 function close() {
+  preview.end();
   const d=modal;
   modal=null;
   if (d) {
@@ -59,6 +96,7 @@ function close() {
 }
 function dialog(type,title,content,data={}){
   if (!local()) return;
+  preview.end();
   const prev=modal;
   const d={type,show:s.show,controller:new AbortController(),mixIndex:s.show?deck().index:-1,...data};
   if(['actor','station','parts','brief','prompt','publish'].includes(type))d.writer=true;
@@ -69,6 +107,7 @@ function dialog(type,title,content,data={}){
   set(sheet,h`<div class="line cap"><h2 id="caption">${title}</h2>${tool('close',t('關閉'),'close')}</div>
     <div role="alert" id="feedback" hidden></div><div id="body"></div>`);
   set($('#body'),content);
+  paintSamples();
   if (!sheet.open)sheet.showModal();
   sheet.scrollTop=0;
   return d;
@@ -101,6 +140,7 @@ async function run(fn,hint=''){
 }
 function release(){
   clearInterval(interval);
+  preview.end(false);
   music.release();
   voice?.leave();
   close();
@@ -136,7 +176,8 @@ function renderMusic(force=false) {
         modal.mixIndex=now.index;
         patch($('#body'),modal.type==='queue'?v.setlist(s.show,now):v.library(true,s.show,now));
       }
-      if(music.on) music.sync(cue,s.time());
+      if(preview.current)paintSamples();
+      if(music.on&&!preview.current?.held) music.sync(cue,s.time());
     } else $('#mixer').replaceChildren();
     lastMix=key;
     lock();
@@ -671,6 +712,7 @@ root.addEventListener('submit',e=>{
   e.preventDefault();
   const f=e.target;
   if (!f.dataset.form)return;
+  preview.end();
   const values=Object.fromEntries(new FormData(f));
   run(()=>send(f.dataset.form,values,modal));
 });
@@ -678,6 +720,8 @@ root.addEventListener('click',e=>{
   const el=e.target.closest('button[data-act]');
   if (!el||el.disabled)return;
   const {act,id}=el.dataset;
+  if(act==='sample')return sample(el,modal);
+  preview.end();
   if(act==='close')return close();
   if(act==='leave')return voice?.leave();
   if(act==='silence')return voice?.mute();
@@ -689,6 +733,7 @@ root.addEventListener('input',e=>{
 });
 root.addEventListener('change',e=>{
   const purpose=e.target.form?.dataset.form;
+  if(purpose==='request'&&e.target.name==='track'){preview.end();paintSamples();}
   if(purpose==='pollBallot'||purpose==='pollStart')status();
   if(purpose==='pollStart'){
     const n=e.target.form.querySelectorAll('input:checked').length;

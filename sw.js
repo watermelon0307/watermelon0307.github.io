@@ -149,7 +149,7 @@ const SHARED_AUDIO = "os/shared/voice.mjs";
 // Entering a group broadcast only retains static assets. Never cache
 // rosters, transcripts, signalling, authentication or permission decisions.
 const AIR_BUNDLE = ["os/Air.html", "os/air/app.mjs", "os/air/styles.css", "os/air/dusk.svg",
-  "os/air/music.mjs", "os/air/program.mjs", "os/air/script.mjs", "os/air/poll.mjs", "os/air/session.mjs", "os/air/strings.mjs", "os/air/views.mjs"];
+  "os/air/music.mjs", "os/air/program.mjs", "os/air/script.mjs", "os/air/poll.mjs","os/air/audition.mjs", "os/air/session.mjs", "os/air/strings.mjs", "os/air/views.mjs"];
 const SHARED_UI = ["os/shared/markup.mjs", "os/shared/uuid.mjs"];
 // A previously used knowledge base needs both the on-device document
 // service and its editor. No query or model response enters this cache.
