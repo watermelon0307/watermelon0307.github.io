@@ -726,7 +726,7 @@ button.an-lv-m:active { background: var(--s2); }
 @container (min-width: 312px) {
   .an-fm .fm-categories { grid-template-columns: 1fr 1fr 1.4fr .85fr; }
 }
-.an-fm [data-fm-op],.an-fm [data-find] button,.an-fm [data-a="fm-lineup"],.an-fm [data-lineup] {
+.an-fm [data-fm-op],.an-fm [data-fm-stage],.an-fm [data-find] button,.an-fm [data-a="fm-lineup"],.an-fm [data-lineup] {
   min-height: 44px; min-width: 44px; max-width: 100%; padding: 8px 10px; border-radius: 14px;
   font: 600 13px/1.45 var(--wk-sans, sans-serif); color: var(--acc);
   background: var(--card); box-shadow: inset 0 0 0 1px var(--line);
@@ -829,3 +829,29 @@ button.an-lv-m:active { background: var(--s2); }
 .fm-recording .af-takes input[type=range] { min-height:44px;width:100%;padding:0 }
 .fm-recording .af-takes [data-take-error]:not(:empty) { border-inline-start:3px solid currentColor;padding-inline-start:9px }
 .fm-recording .af-takes [hidden],.fm-recording button[data-record=render][hidden]{display:none!important}
+
+/* Cross-station listening uses the existing player and theme. */
+.fm-shelf {padding:12px 14px;margin-block:10px;overflow-wrap:anywhere;container-type:inline-size}
+.fm-shelf [hidden] {display:none!important}
+.fm-shelf [data-fm-tabs] {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}
+@container (min-width:346px) {
+  .fm-shelf [data-fm-tabs] {grid-template-columns:1fr .9fr 1.16fr 1.14fr}
+}
+.fm-shelf button,.fm-shelf input,.fm-shelf select {
+  box-sizing:border-box;min-height:44px;min-width:0;max-width:100%;padding:8px 10px;
+  font:600 14px/1.45 var(--wk-sans,sans-serif);touch-action:manipulation;
+  background:var(--card);border-radius:14px;color:var(--acc);box-shadow:inset 0 0 0 1px var(--line);
+}
+.fm-shelf button {min-width:44px;overflow-wrap:anywhere}
+.fm-shelf [data-a="fm-shelf"],.fm-shelf [data-fm-more] {width:100%}
+.fm-shelf [aria-pressed=true],.fm-shelf [type=submit] {background:var(--btn);color:var(--btn-ink)}
+.fm-shelf :focus-visible {outline:2px solid var(--acc);outline-offset:1px}
+.fm-shelf form,.fm-shelf [data-fm-filter] {display:flex;align-items:end;flex-wrap:wrap;gap:6px;margin-top:12px}
+.fm-shelf label {min-width:0;flex:1 1 148px;font-size:14px}
+.fm-shelf input,.fm-shelf select {display:block;width:100%;margin-top:5px;font-size:16px;font-weight:400;color:inherit}
+.fm-shelf [data-fm-result],.fm-shelf .an-hint {font-size:14px;margin:10px 0 0;line-height:1.5}
+.fm-shelf article {display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding-block:14px;border-top:1px solid var(--line);margin-top:9px}
+.fm-shelf article strong {font-size:16px}
+.fm-shelf article small {font-size:13px}
+.fm-shelf article p {font-size:15px;margin:2px 0;line-height:1.58}
+.fm-shelf article button {justify-self:start;margin-top:3px}

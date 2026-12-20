@@ -70,6 +70,9 @@
       head+='<button type="button" data-a="fm-album" class="an-fm-original" data-no-press>'+
         '<span><small>ANGEL FM　·　原創選集</small><b>晴雨之間</b><small>9 首 · 7:12 · 免模型額度</small></span>'+
         '<span class="an-fm-disc" aria-hidden="true">'+svg(I.play)+'</span></button>';
+      if(AN.LIVE&&(open.length||done.length||res[0].more||res[1].more))head+='<section class="an-card fm-shelf" data-no-press>'+
+        '<button type="button" data-a="fm-shelf" aria-expanded="false">跨台搜尋與續聽</button>'+
+        '<div data-fm-shelf hidden></div></section>';
       if (!open.length && !done.length) {
         el.innerHTML = head + intro + AN.empty('還沒有電台', '按「開電台」選擇自己或角色主持，取好名字就能做第一集。',
           AN.LIVE ? '<button type="button" class="an-btn sm an-lv-b" data-a="fm-new">' + svg(I.plus) + '開電台</button>' : '');
@@ -94,6 +97,31 @@
     album=null;
     old.player?.destroy();
   }
+  AN.on('fm-shelf',async button=>{
+    if(!profile()||!pageShown())return;
+    const root=button.nextElementSibling;
+    if(!root?.hasAttribute('data-fm-shelf'))return;
+    if(!root.hidden){
+      root.desk?.destroy();
+      root.hidden=true;
+      button.setAttribute('aria-expanded','false');
+      return;
+    }
+    root.hidden=false;
+    button.setAttribute('aria-expanded','true');
+    root.textContent='正在開啟…';
+    const job=root.job={};
+    try{
+      const {mountShelf}=await import('./shelf.mjs');
+      if(!root.isConnected||root.hidden||root.job!==job||!profile())return;
+      root.desk=mountShelf(root,{AN,profile,open(id,choice){
+        if(!profile()||!pageShown()||!root.isConnected||root.hidden)return;
+        openStation(id,false,choice);
+      }});
+    }catch(e){
+      if(root.isConnected&&!root.hidden&&root.job===job)root.textContent='無法開啟。請收合後再試。'+AN.why(e);
+    }
+  });
   AN.on('fm-narrated',async function(){
     if(!profile())return;
     if(cur?.playing)pause(cur);
@@ -366,6 +394,7 @@
     if (why === 'leave') {
       c.lineup?.dispose();
       c.listen?.dispose();
+      c.shelfOff?.();c.choice=null;
       cur = null; c.wasPlaying = false;
       clearTimeout(c.sleepT); c.sleepT = 0;   // F2：睡眠定時一起清掉
       if (c.airCtl) { try { c.airCtl.abort(); } catch (e) { /* 略過 */ } c.airCtl = null; }
@@ -406,7 +435,7 @@
 
   // ---------- 打開 ----------
   function goneHTML(title, text) { return '<div class="an-state an-gone" data-gone="room">' + svg(I.radio) + '<h3>' + esc(title) + '</h3><p>' + esc(text) + '</p></div>'; }
-  function openStation(raw, replace) {
+  function openStation(raw, replace, choice) {
     closeAlbum();
     var id = AN.cleanId(raw);
     if (replace) AN.closeSheet(true, true);
@@ -416,6 +445,13 @@
     var key = 'fm:' + id, box = AN.panel({ title: '電台', aside: true, key: key, body: AN.skel(3) });
     var c = cur = { id: id, key: key, box: box, st: null, show: null, i: 0, phase: '', playing: false, wasPlaying: false, timer: 0, ctl: null, airCtl: null, tok: {}, song: null, voice: voicePref(), played: {},
       bg: nightPref().bg, bgOn: '', sleep: { mode: '', at: 0 }, sleepT: 0, costOk: {}, len: 'm' };   // F2：背景音、睡眠定時、看過費用的故事、故事長度
+    if(choice?.body?.pick?.room===id){
+      c.choice=choice;
+      c.shelfOff=W.onOwnerChange?.(()=>{
+        if(cur===c)stopAll('leave');
+        box.replaceChildren();
+      });
+    }
     AN.sheetEl.classList.toggle('an-lv-full', AN.sheetEl.contains(box));
     loadStatus(c, true).catch(function (e) {
       if (c !== cur) return;
@@ -648,9 +684,27 @@
     var el = c.box && c.box.querySelector('[data-player]');
     if (!el) return;
     var sh = c.show;
-    const manual = !!(c.st?.personal || scoreEpisode(sh));
+    const manual = !!(c.st?.personal || scoreEpisode(sh||c.choice?.show));
     c.box.querySelector('.an-fm-voice').hidden = manual;
     if(c.manual!==manual){c.manual=manual;paintBar(c);}
+    if(!sh&&c.choice){
+      const {body,show}=c.choice;
+      const {i,roomAt}=body.pick;
+      const seg=show.segs[i];
+      if(c.st.station.at!==roomAt||!seg||!profile()){
+        c.choice=null;
+        el.textContent='這個電台已更新，請重新選擇。';
+        return;
+      }
+      el.innerHTML='<div class="an-fm-ttl"><b>'+esc(show.title)+'</b><small>'+esc(show.genLabel)+'</small></div>'+
+        '<div class="an-lv-now an-fm-now"><span class="an-fm-pos">第 '+(i+1)+'/'+show.segs.length+' 段</span>'+
+        '<span class="an-txt">'+esc(seg.text||seg.song?.title||'')+'</span></div>'+
+        '<div class="fm-actions"><button type="button" data-a="fm-shelf-play" data-fm-stage>從第 '+(i+1)+' 段播放</button>'+
+        '<button type="button" data-a="fm-shelf-clear" data-fm-stage>取消</button></div>'+
+        '<p class="an-hint" role="status" data-fm-stage-note>'+
+        (scoreEpisode(show)?'按播放才會開始，不使用模型或朗讀。':'按播放才會開始。請先核對下方的朗讀方式與費用。')+'</p>';
+      return;
+    }
     if (!sh) {
       el.innerHTML = '<div class="an-lv-now empty"><span class="an-txt">' + esc(c.slept ? '睡眠定時到了：聲音、朗讀和還在進行的請求都停了。晚安。' : c.st?.personal ? (c.st.shows.length ? '選一集播放字幕和原創曲。' : c.st.station.open ? '從「自編節目」開始寫第一集。' : '這個電台停播了。') : c.st && c.st.shows.length ? '選一集開始聽，或按「播一集」做新的一集。' : c.st && c.st.station.open ? '還沒有節目：按「播一集」，主持人會寫第一集。' : '這個電台停播了。') + '</span></div>';
       return;
@@ -690,7 +744,47 @@
     return new Promise(function (ok) { clearTimeout(c.timer); c.timer = setTimeout(function () { c.timer = 0; if (tok === c.tok) ok(); }, ms); });
   }
   function readMs(text) { return Math.max(T.readMin, Array.from(String(text || '')).length * T.perChar); }
+  AN.on('fm-shelf-clear',function(){
+    const c=cur;
+    if(!c?.choice)return;
+    c.choice=null;paintPlayer(c);
+  });
+  AN.on('fm-shelf-play',async button=>{
+    const c=cur,choice=c?.choice;
+    if(!choice||choice.busy||!profile()||!shown())return;
+    const live=()=>cur===c&&c.choice===choice&&profile()&&shown();
+    const message=text=>{
+      const note=c.box.querySelector('[data-fm-stage-note]');
+      if(note)note.textContent=text;
+    };
+    choice.busy=true;button.disabled=true;message('正在核對節目…');
+    try{
+      const {show}=await AN.api('/api/an/fm/shelf',choice.body);
+      if(!live())return;
+      const snapshot=sh=>JSON.stringify([sh.room,sh.id,sh.at,sh.kind,sh.title,sh.gen,
+        sh.segs.map(s=>[s.who,s.text,s.gen,s.song])]);
+      if(snapshot(show)!==snapshot(choice.show))throw Object.assign(Error(),{status:409});
+      const i=choice.body.pick.i;
+      message('');
+      gate(c,show,i,function(){
+        if(!live())return;
+        play(c,show,i);
+        revealPlayer(c);
+      });
+    }catch(e){
+      if(!live())return;
+      if([403,404,409].includes(e.status)){
+        c.choice=null;
+        paintPlayer(c);
+        AN.toast('節目或收聽紀錄已變更。請回到跨台搜尋重新整理。');
+      }else message('這次未能播放。'+AN.why(e));
+    }finally{
+      choice.busy=false;
+      button.disabled=false;
+    }
+  });
   function play(c, sh, i, inLineup=false) {
+    c.choice=null;
     if(!inLineup)c.lineup?.stop();
     halt(c,inLineup);
     c.show = sh; c.i = Math.max(0, Math.min(i || 0, sh.segs.length - 1)); c.phase = ''; c.song = null; c.songPos = 0; c.songUrl = ''; c.voiceNote = '';
