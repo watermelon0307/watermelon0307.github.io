@@ -92,7 +92,7 @@ try{
   const group=q('details').filter({hasText:'把自編內容播給群友'});
   const wav=q('details').filter({hasText:'下載整集 WAV 和同步字幕'});
   await wav.locator('summary').tap();
-  assert.match(await wav.innerText(),/匯出本集[\s\S]+準備 WAV 音檔[\s\S]+下載字幕 SRT[\s\S]+免登入[\s\S]+留白[\s\S]+加入自己的 WAV 旁白[\s\S]+準備含旁白的 WAV[\s\S]+不會上傳/);
+  assert.match(await wav.innerText(),/匯出本集[\s\S]+準備 WAV 音檔[\s\S]+下載字幕 SRT[\s\S]+免登入[\s\S]+留白[\s\S]+加入自己的旁白[\s\S]+M4A[\s\S]+MP3[\s\S]+準備含旁白的 WAV[\s\S]+取消讀取[\s\S]+不會上傳/);
   assert(await wav.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await wav.locator('summary').tap();
   const poll=q('details').filter({hasText:'投票選下一首歌'});
