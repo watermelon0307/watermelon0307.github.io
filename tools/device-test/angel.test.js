@@ -1723,7 +1723,11 @@ module.exports = async function (t) {
     t.ok(/home\?view=conversation/.test(src) && /conversationIntent\.send/.test(src), '「和 TA 聊天」走既有的聊天室入口');
     t.ok(/\/prof'/.test(src) && /t\.post\("\/api\/an\/account\/:id\/prof", wrap/.test(app) && /D\.db\.tx\(\(\) => N\.setProf\(D/.test(app), '設定路由寫入包在交易裡');
     t.ok(/\.an-pf-go \{[^}]*min-height: 64px/.test(css) && /\.an-sp-blk \.an-sec \.an-link \{[^}]*min-height: 44px/.test(css), '出口按鈕、編輯主頁至少 44px');
-    t.ok(/angel\/an-people\.js\?v=20261217contacts1/.test(html) && /angel\/an-core\.js\?v=20261220studio/.test(html) && /angel\/angel\.css\?v=20261220studio/.test(html), 'Angel.html 換了改到的三個檔的 ?v=');
+    t.ok(/angel\/an-people\.js\?v=20261217contacts1/.test(html) && /angel\/an-core\.js\?v=20261220special/.test(html) && /angel\/angel\.css\?v=20261220studio/.test(html), 'Angel.html 換了改到的三個檔的 ?v=');
+    const worker=fs.readFileSync(path.join(t.root,'sw.js'),'utf8');
+    const angelAssets=[...html.matchAll(/(?:href|src)="(angel\/[^"?]+\.(?:js|css)\?v=[^"]+)"/g)].map(m=>'os/'+m[1]);
+    t.ok(angelAssets.length>=10&&angelAssets.every(p=>worker.includes(JSON.stringify(p))),'Angel.html 的每個版本化腳本和樣式都使用與離線快取相同的網址');
+    t.ok(angelAssets.includes('os/angel/an-fm.js?v=20261220special')&&worker.includes('"os/angel/special.mjs"'),'特輯更新同時提供播放器與獨立編輯器');
   }
 
   // ---------- K2：社團活動（開始時間、真的表態、改期只通知一次、退社後不提醒） ----------
