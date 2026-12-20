@@ -1,4 +1,6 @@
 import {h} from '../shared/markup.mjs';
+import {optIn,summary,listen} from '../stage/cues.mjs';
+import {proof,image} from '../stage/showcase.mjs';
 import {artwork} from './scene.mjs';
 import {t,lang} from './strings.mjs';
 
@@ -160,12 +162,12 @@ const replayNav=(index,count)=>h`<div class="row center">
   ${index>0&&button('frame','上一句',index-1)}<b>${index+1} / ${count}</b>
   ${index<count-1&&button('frame','下一句',index+1,'fill')}
 </div>`;
-export function show(x,at){
+export function show(x,at,playing=false){
   const live=x.phase==='live',host=x.work.mine,f=x.frames[at],may=live&&host&&x.enrolled;
   return h`${showHeading(x)}
     <div class="stage">
-      <div class="play">
-        <div class="screen">${artwork(f)}<h2><span>${f.pos} · ${f.title}</span></h2></div>
+      <div class="${f.direction?'play skin-'+f.direction.tone:'play'}">
+        <div class="screen">${f.direction?image(f):artwork(f)}<h2><span>${f.pos} · ${f.title}</span></h2></div>
         <div class="speech" aria-live="polite">
           <div class="spread"><strong>${f.speaker||t('旁白')}</strong>${chip(mood[f.feeling])}</div>
           <p id="words" class="copy" dir="auto">${f.text}</p>
@@ -182,6 +184,7 @@ export function show(x,at){
           ${button('history','台詞紀錄')}${button('voice','本機朗讀')}
           ${!live&&button('save','另存回放','','fill')}
         </div>
+        ${f.direction&&h`<div id="ambience">${listen(f.direction.sound,playing)}</div>`}
         <div id="sound"></div>
         ${may&&h`<div class="mix"><b>${t('切換現場配樂')}</b>
           <div class="row">${Object.entries(tracks).map(([k,v])=>button('music',v,k))}
@@ -215,6 +218,7 @@ function manuscript(doc){
     ${doc.scenes.map((s,i)=>h`<section>
       <small>${t(sets[s.set])}</small>
       <h3>${i+1}　${s.title}</h3>
+      ${doc.cues&&h`${summary(doc.cues[s.id],doc.roles)}${proof(i)}`}
       ${s.lines.map(l=>h`<p class="copy"><b>${roles.get(l.role)||t('旁白')}</b> · ${t(mood[l.feeling])}<br>${l.text}</p>`)}
       <strong>${t(exits[s.exit])}</strong>
       ${s.choices.map(o=>h`<p>${o.caption} → ${o.to.slice(1)}　${doc.scenes.find(x=>x.id===o.to)?.title}</p>`)}
@@ -226,6 +230,7 @@ const note=(key,name,required)=>h`<label>${t(key)}<textarea rows="3" name="${nam
 const check=key=>h`<label class="check"><input type="checkbox" name="confirm" required><span>${t(key)}</span></label>`;
 export function preview(data,signed,connected){
   return h`<p>${t('以下為公開內容，不含私人角色設定、造型和排演進度。請逐句檢查所有分支及舞台名。')}</p>
+    ${optIn(!!data.script.cues)}
     ${manuscript(data.script)}
     ${!signed?button('account','登入雲端帳號','','fill'):h`<form data-form="publish">
       ${field('公開劇名','title',30,Array.from(data.title).slice(0,30).join(''))}

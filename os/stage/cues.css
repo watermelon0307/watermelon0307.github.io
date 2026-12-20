@@ -1,0 +1,42 @@
+/* Stage, Quill and Festival use the same lighting and particle rules. */
+:is(#studio,.cue-stage) .light-warm .landscape {filter:sepia(.35) saturate(1.4)}
+:is(#studio,.cue-stage) .light-cyan .landscape {filter:grayscale(.18) hue-rotate(-20deg)}
+:is(#studio,.cue-stage) .light-cyan .landscape:after,:is(#studio,.cue-stage) .light-dusk .landscape:after {content:"";position:absolute;inset:0;background:#06bfba35;mix-blend-mode:color}
+:is(#studio,.cue-stage) .light-dusk .landscape:after {background:linear-gradient(#33125d80,#ee6e4875);mix-blend-mode:hard-light}
+:is(#studio,.cue-stage) .light-mono .landscape {filter:grayscale(100%) contrast(1.12)}
+:is(#studio,.cue-stage) .image .weather {overflow:hidden}
+:is(#studio,.cue-stage) .weather i {position:absolute;display:block;border-radius:50%;background:#fff;opacity:.66;animation:story-fall calc(4s + var(--n)*.64s) linear infinite}
+:is(#studio,.cue-stage) .air-rain .weather i {width:1px;height:30px;opacity:.4;animation-name:story-rain;animation-duration:calc(.67s + var(--n)*.127s)}
+:is(#studio,.cue-stage) .air-snow .weather i {width:calc(2px + var(--n)*1px);aspect-ratio:1}
+:is(#studio,.cue-stage) .air-leaves .weather i {width:calc(6px + var(--n)*1px);height:6px;border-radius:10px 1px;background:#f8af65;animation-name:story-leaves}
+:is(#studio,.cue-stage) .air-glow .weather i {width:4px;height:4px;background:#fff1a4;box-shadow:0 0 9px 3px #fff780bd;animation-name:story-rise}
+@keyframes story-fall{0%{transform:translate(-22px,-360px)}100%{transform:translate(15px,440px)}}
+@keyframes story-rain{0%{transform:translate(60px,-480px) rotate(7deg)}100%{transform:translate(-60px,480px) rotate(7deg)}}
+@keyframes story-leaves{0%{transform:translate(-18px,-420px) rotate(-80deg)}55%{transform:translate(39px,40px) rotate(290deg)}100%{transform:translate(-22px,460px) rotate(480deg)}}
+@keyframes story-rise{0%,100%{opacity:.1;transform:translate(-9px,26px)}52%{opacity:.9;transform:translate(22px,-26px)}}
+@media (prefers-reduced-motion:reduce){:is(#studio,.cue-stage) .weather i{animation:none}}
+
+.cue-choice,.cue-list,.cue-proof {display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:8px;margin:8px 0}
+.cue-list {font-size:14px;line-height:1.55}
+.cue-choice small {line-height:1.55}
+.cue-proof,.cue-sample,.cue-card {min-width:0;width:100%}
+.cue-sample[hidden] {display:none}
+#festival .book:has(.cue-sample:not([hidden])) {max-height:68vh;max-height:68dvh}
+.cue-sample .row {margin-top:8px}
+.cue-card {overflow:hidden;border-radius:14px}
+.cue-card strong {font-size:14px}
+.cue-speech {padding:12px 16px;background:#eeeaf5;color:#241a33;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap}
+.cue-shot {position:relative;width:100%;max-width:100%;aspect-ratio:1.94;min-height:128px;max-height:300px;background:#251934}
+.cue-stage,.cue-stage :is(.image,.landscape,.landscape>svg,.weather) {position:absolute;display:block;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none}
+.cue-stage .cue-actor {position:absolute;inset:12% 0 0;display:flex;align-items:center;justify-content:center}
+.cue-stage .actor-art {height:100%;max-width:100%;filter:drop-shadow(0 5px 5px #2813454d)}
+.cue-stage .cue-initial {display:grid;place-items:center;height:55%;aspect-ratio:1;border:1px solid #fff8;border-radius:50%;color:white;font:600 clamp(18px,4.8vw,38px)/1.1 serif;background:linear-gradient(135deg,#8668ad,#442957)}
+.cue-stage .shot-left .cue-actor {right:34%}
+.cue-stage .shot-right .cue-actor {left:34%}
+.cue-stage .shot-close .cue-actor {transform:scale(1.46);transform-origin:50% 25%}
+.cue-stage .shot-wide .cue-actor {transform:scale(.68);transform-origin:50% 90%}
+#festival .skin-paper .speech,.skin-paper .cue-speech {background:#fff4de;color:#381f1b;--gold:#75361d;font-family:var(--serif,serif)}
+#festival .skin-paper .speech .chip {color:#693f26;background:#f7dbad}
+#festival .skin-ink .speech,.skin-ink .cue-speech {background:#101729;color:#f5f6ff;--gold:#ffdc9f}
+#festival .skin-glass .speech {background:linear-gradient(135deg,#43395b,#281f42)}
+@media(prefers-reduced-motion:reduce){.cue-stage .image .weather i{animation:none}}

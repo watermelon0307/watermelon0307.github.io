@@ -1,4 +1,6 @@
 import {h} from '../shared/markup.mjs';
+import {optIn,hint} from '../stage/cues.mjs';
+import {proof} from '../stage/showcase.mjs';
 import {parts,display,fields} from './document.mjs';
 import {t,lang} from './strings.mjs';
 
@@ -119,7 +121,8 @@ const describe=(f,v=f.value)=>h`<div class="words" dir="auto">${display(f,v)}</d
 function book(doc,write=false,index=0){
   const sections=parts(doc),set=sections[index]||sections[0];
   const mark=path=>doc.changes?.some(e=>e.path===path);
-  const render=b=>h`<div class="lines">${b.items.map(f=>write?h`<button type="button" class="field" data-act="edit" data-id="${f.path}">
+  const render=b=>h`<div class="lines">
+    ${b.proof!=null&&proof(b.proof)}${b.items.map(f=>write?h`<button type="button" class="field" data-act="edit" data-id="${f.path}">
     <span class="spread"><small>${f.label} ${mark(f.path)&&chip('待核對')}</small><span aria-hidden="true">✎</span></span>
     ${describe(f)}</button>`:h`<div class="field"><small>${f.label}</small>${describe(f)}</div>`)}
     ${b.exit&&h`<p class="hint">●　${b.exit}</p>`}</div>`;
@@ -134,7 +137,9 @@ function book(doc,write=false,index=0){
   </section>`;
 }
 export const preview=(d,signed)=>h`<div class="row">${chip(file(d.kind))}<small>v${d.rev}</small></div>
-  <h3>${sign(d.title)}</h3><p>${t(d.kind==='text'?'只會分享文字，換行統一為一個分段。':'只會分享舞台名、台詞、情緒、場景與選項。')}</p>${book(d)}
+  <h3>${sign(d.title)}</h3>
+  ${d.kind==='stage'&&optIn(!!d.body.cues)}
+  ${!d.body.cues&&h`<p>${t(d.kind==='text'?'只會分享文字，換行統一為一個分段。':'只會分享舞台名、台詞、情緒、場景與選項。')}</p>`}${book(d)}
   <div class="row">${signed?primary('peers','選擇好友'):primary('account','登入雲端帳號')}</div>`;
 export const selectFriend=(people,selected)=>h`<p>${t('每次只邀請一人。好友接受後可以閱讀、提案、核准和另存共同稿。')}</p>
   ${!people.length&&h`<p>${t('找不到可邀請的好友。請核對私聊和邀請設定。')}</p>${btn('friends','真人好友')}`}
@@ -146,7 +151,7 @@ export function invitation(doc,p){
     <p class="accent">${t('不要分享個資、聯絡資料、外部連結或未取得授權的作品。')}</p>
     <form data-form="offer">
       <label>${t('共同稿名稱')}<input name="title" maxlength="60" required value="${Array.from(doc.title).slice(0,60).join('')}"></label>
-      ${book(doc)}${explain()}
+      ${doc.body.cues&&h`<small>${hint()}</small>`}${book(doc)}${explain()}
       <div class="spread">${badge(p)}<small>${p.id.slice(0,8)}</small></div>
       <label class="check"><input type="checkbox" name="ok" required><span>${t('我有分享權，已核對稿件與收件人。')}</span></label>
       <div class="row">${btn('peers','選擇好友')}${submit('送出好友邀請')}</div>

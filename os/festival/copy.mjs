@@ -4,9 +4,15 @@ import {uuid} from '../shared/uuid.mjs';
 import {fault} from './session.mjs';
 
 export const base='/api/core/stage';
+export async function localSource(W,id,include=false){
+  const copy=await W.api(base+'/'+encodeURIComponent(id)+'/festival'+(include?'?cues=1':''));
+  if(copy.id!==id||!!copy.script?.cues!==include)throw fault('STALE');
+  globalThis.YWStage.splitProduction(copy.script);
+  return copy;
+}
 export async function reviewed(W,source){
   let copy;
-  try{copy=await W.api(base+'/'+encodeURIComponent(source.id)+'/festival');}
+  try{copy=await localSource(W,source.id,!!source.script.cues);}
   catch{throw fault('STALE');}
   if(copy.id!==source.id||copy.rev!==source.rev||copy.title!==source.title||
      JSON.stringify(copy.script)!==JSON.stringify(source.script))throw fault('STALE');

@@ -1,5 +1,13 @@
 // Traditional Chinese is the canonical key. Translations are loaded with stage only.
 const rows=`
+試看這一幕|试看这一幕|この場面を試す|이 장면 미리 보기|Preview this scene
+收起試看|收起试看|プレビューを閉じる|미리 보기 닫기|Close preview
+上一句|上一句|前の台詞|이전 대사|Previous line
+未指定插畫|未指定插画|イラストなし|지정된 그림 없음|No illustration
+名字首字|名字首字|名前の頭文字|이름 첫 글자|Initial
+加入分鏡設定|加入分镜设置|演出設定を含める|연출 설정 포함|Include stage directions
+移除分鏡設定|移除分镜设置|演出設定を外す|연출 설정 제외|Remove stage directions
+只加入內建的取景、色調、景物、對話框、環境聲與插畫。私人背景圖、實際選角和角色筆記不會分享。|只加入内置的取景、色调、景物、对话框、环境声与插画。私人背景图、实际选角和角色笔记不会分享。|内蔵の構図、色調、天候、台詞枠、環境音、イラストだけを追加します。個人の背景画像、配役、役のメモは共有されません。|내장 구도, 색감, 날씨, 대화창, 환경음, 그림만 포함됩니다. 개인 배경, 실제 배역과 역할 메모는 공유하지 않습니다.|Adds built-in framing, lighting, weather, dialogue style, ambience and illustrations. Personal images, casting and role notes stay private.
 站務員|站务员|駅員|역무원|Station attendant
 小銅鈴|小铜铃|小さな鈴|작은 방울|Little bell
 月台貓|站台猫|ホームの猫|승강장 고양이|Platform cat

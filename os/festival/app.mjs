@@ -2,7 +2,10 @@ import {h,set} from '../shared/markup.mjs';
 import {ScorePlayer,lengthMs} from '../air/music.mjs';
 import {media,voices} from '../stage/media.mjs';
 import {Festival,fault} from './session.mjs';
-import {base,reviewed,pages} from './copy.mjs';
+import {sound as ambient} from '../stage/ambience.mjs';
+import {listen,muted} from '../stage/cues.mjs';
+import {rehearsal} from '../stage/showcase.mjs';
+import {base,localSource,reviewed,pages} from './copy.mjs';
 import {t,lang} from './strings.mjs';
 import * as v from './views.mjs';
 const {button}=v;
@@ -22,7 +25,9 @@ const music=new ScorePlayer(()=>{if(s.active())sound();});
 const speech=media(W,()=>s.active(),code=>warn(v.message({code})));
 const target=(filter='live',catalog=false,work=null)=>({filter,catalog,work,stack:[],query:''});
 let local=null,task=false,modal=null,voice='',renderKey='',mixKey='',at=0,noticeTimer,expiryTimer;
-let topHTML='',ballotKey='',returnTo=null,voiceKey='';
+let topHTML='',ballotKey='',returnTo=null,voiceKey='',sceneKey='';
+const sample=rehearsal(()=>s.active(),warn);
+const effects=ambient(()=>s.active()&&!s.error&&!!sceneKey);
 
 function notice(words){
   clearTimeout(noticeTimer);
@@ -38,6 +43,7 @@ function warn(words){
 }
 function close(){
   if(!modal)return;
+  sample.stop();
   if(modal.type==='voice')speech.stop();
   modal=null;sheet.close();sheet.replaceChildren();
 }
@@ -60,6 +66,7 @@ function status(){
     <div class="row">${button('retry','重試','','fill')}${button('abandon','放棄重試')}</div>`);
 }
 function stop(){
+  sample.stop();effects.stop();sceneKey='';
   speech.stop();music.release();
   clearTimeout(expiryTimer);
   mixKey=voiceKey=ballotKey='';
@@ -139,11 +146,13 @@ function draw(){
   if(live)at=x.pos-1;
   else if(at<0||at>=x.pos||voiceKey&&voiceKey.startsWith('live'))at=0;
   const key=JSON.stringify([x.id,x.phase,x.rev,x.enrolled,at,x.work,lang(),x.phase==='planned'&&Date.parse(x.due)>s.time()]);
+  const f=x.frames?.[at],next=f?.direction?JSON.stringify([x.id,x.phase,x.enrolled,f.scene,f.direction.sound]):'';
+  if(sceneKey!==next){effects.stop();sceneKey=next;}
   if(renderKey!==key){
     const vk=x.phase+':'+x.pos+':'+at;
     if(voiceKey!==vk){speech.stop();if(!live)music.release();voiceKey=vk;}
     renderKey=key;mixKey=ballotKey='';
-    replace(main,x.phase==='planned'?v.waiting(x,s.time()):v.show(x,at));
+    replace(main,x.phase==='planned'?v.waiting(x,s.time()):v.show(x,at,effects.playing));
   }
   if($('#audience'))$('#audience').textContent=String(x.audience);
   if($('#votes')){
@@ -191,13 +200,22 @@ async function drafts(q='',cursor=0){
   if(!local)await open(null);
   s.guard();local={previous,data,q,cursor};scroll.scrollTop=0;draw();
 }
-async function preview(id){
+async function preview(id,include=false,prior=null){
   if(!local?.data.items.some(d=>d.id===id))throw fault('STALE');
   const n=s.epoch;
   let data;
-  try{data=await W.api(base+'/'+encodeURIComponent(id)+'/festival');}
+  try{data=await localSource(W,id,include);}
   catch{throw fault('LOCAL');}
-  s.guard(n);dialog('publish','送審預覽',v.preview(data,connectedAccount(),!!s.me),{data});
+  s.guard(n);
+  if(prior&&(modal!==prior||prior.data.rev!==data.rev))throw fault('STALE');
+  // Preserve typed credits and rights. Changing the contents always
+  // invalidates the prior confirmation.
+  const before=prior&&sheet.querySelector('form');
+  const draft=before&&new FormData(before);
+  dialog('publish','送審預覽',v.preview(data,connectedAccount(),!!s.me),{data});
+  const form=sheet.querySelector('form');
+  if(draft&&form)for(const name of ['title','credit','summary','rights'])
+    form.elements.namedItem(name).value=draft.get(name)||'';
 }
 function requireTime(){
   if(!s.info?.id||s.error||s.target?.id!==s.info.id)throw fault('STALE');
@@ -283,6 +301,9 @@ async function choose(key,id,b){
   }
   if(key==='local')return drafts();
   if(key==='preview')return preview(id);
+  if(key==='directions'&&modal?.type==='publish')return preview(modal.data.id,!modal.data.script.cues,modal);
+  if(key==='proof'||key==='proofLine'||key==='ambience'&&id==='sample')
+    return sample.click(b,modal?.data?.script);
   if(key==='next'||key==='prev'){
     const forward=key==='next';
     if(local)return drafts(local.q,forward?local.data.next:Math.max(0,local.cursor-50));
@@ -314,6 +335,19 @@ async function choose(key,id,b){
   if(key==='history')return dialog('history','台詞紀錄',v.history(show),{show});
   if(key==='voice')return dialog('voice','本機朗讀',v.read(show.frames[at],voices(),voice),{show});
   if(key==='stop'){speech.stop();return;}
+  if(key==='ambience'){
+    const before=sceneKey,kind=show.frames[at]?.direction?.sound;
+    if(!before||!kind)throw fault('STALE');
+    try{await effects.toggle(kind);}
+    catch{if(s.active())warn(muted());}
+    if(!s.active()||before!==sceneKey)return;
+    const holder=$('#ambience');
+    if(holder){
+      set(holder,listen(kind,effects.playing));
+      holder.querySelector('button')?.focus({preventScroll:true});
+    }
+    return;
+  }
   if(key==='sound'){
     const live=show.phase==='live',n=s.epoch;
     if(music.on&&(live||music.now)){music.release();sound();return;}

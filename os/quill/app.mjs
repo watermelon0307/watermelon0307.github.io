@@ -1,5 +1,6 @@
 import {h,set} from '../shared/markup.mjs';
 import {uuid} from '../shared/uuid.mjs';
+import {rehearsal} from '../stage/showcase.mjs';
 import {Quill,takeLink,fault} from './session.mjs';
 import {t,lang} from './strings.mjs';
 import * as v from './views.mjs';
@@ -23,6 +24,7 @@ const listing=(filter='desk',stack=[null])=>({filter,stack,before:stack.at(-1)})
 const room=(id,history=false,stack=[null])=>({id,history,stack,before:stack.at(-1)});
 let task=false,started=false,modal=null,draft=null,local=null,part=0,tab='draft',from=null;
 let linked=null,timer,headerKey;
+const sample=rehearsal(()=>s.active(),warn);
 function notice(msg=''){
   const n=$('#notice');
   clearTimeout(timer);
@@ -43,6 +45,7 @@ function status(){
   set(p,p.hidden?null:v.pending(s.pending));
 }
 function close(){
+  sample.stop();
   if(sheet.open)sheet.close();
   sheet.replaceChildren();modal=null;
 }
@@ -82,6 +85,7 @@ function canDrop(){
 }
 function draw(){
   if(!s.active())return;
+  if(!modal)sample.stop();
   document.documentElement.lang=lang();
   document.title=t('雙人創作室')+' · ANGEL Studio';
   const head=v.header(!!s.target||!!local,!!s.target);
@@ -151,8 +155,8 @@ async function sources(query='',stack=[0]){
   if(s.target)await s.open(null);
   close();draft=null;local={...data,query,stack};draw();scroll.scrollTop=0;
 }
-async function preview(id){
-  const n=s.epoch,doc=await m.read(W,id);
+async function preview(id,include=false){
+  const n=s.epoch,doc=await m.read(W,id,include);
   s.guard(n);
   dialog('preview','本機預覽',v.preview(doc,signed()),{doc});
 }
@@ -272,6 +276,9 @@ async function act(a,k,b){
   }
   if(a==='local')return sources();
   if(a==='preview')return preview(k);
+  if(a==='directions'&&modal?.type==='preview')return preview(modal.doc.id,!modal.doc.body.cues);
+  if(['proof','proofLine','ambience'].includes(a))
+    return sample.click(b,modal?.doc?.body??s.data?.body);
   if(a==='peers')return peers(modal.doc);
   if(a==='friend')return invite(modal.doc,modal.people.find(x=>x.id===k));
   if(a==='prev'||a==='next')return page(a==='next');
@@ -310,6 +317,9 @@ async function act(a,k,b){
     return applied(await s.send('act',{p_id:doc.id,p_op:op,p_tick:doc.tick,p_edit:c?.id||null},()=>valid(doc)));
   }
 }
+root.addEventListener('toggle',e=>{
+  if(e.target.tagName==='DETAILS'&&!e.target.open&&e.target.querySelector('.cue-sample:not([hidden])'))sample.stop();
+},true);
 root.addEventListener('click',e=>{
   const b=e.target.closest('button[data-act]');
   if(!b)return;
