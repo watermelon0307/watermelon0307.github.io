@@ -1,5 +1,37 @@
 // Traditional Chinese is the canonical key. Translations are loaded with air only.
 const rows=`
+聽眾選歌|听众选歌|リスナー投票|청취자 선곡|Listener poll
+發起選歌|发起选歌|曲を募る|투표 만들기|Create poll
+查看選歌|查看选歌|投票を見る|투표 보기|View poll
+管理選歌|管理选歌|投票を管理|투표 관리|Manage poll
+投票中|投票中|投票受付中|투표 중|Voting open
+已收票|已收票|投票終了|투표 마감|Poll closed
+本輪已採用|本轮已采用|今回の採用曲|이번 선정곡|Selected this round
+查看結果|查看结果|結果を見る|결과 보기|View results
+再開一輪|再开一轮|次の投票|새 투표|Another round
+我的選擇|我的选择|自分の選択|내 선택|My pick
+已選|已选|選択中|선택함|Selected
+從九首原創曲選二至四首。|从九首原创曲选二至四首。|オリジナル曲9曲から2〜4曲を選んでください。|아홉 곡 중 두 곡에서 네 곡을 골라 주세요.|Choose two to four of the nine original tracks.
+已選這首。想改票請選別首。|已选这首。想改票请选择别首。|この曲に投票済みです。変更するには別の曲を選んでください。|이미 투표한 곡입니다. 변경하려면 다른 곡을 선택하세요.|You already picked this track. Choose another to change your vote.
+開始新一輪會取代上輪結果，保留待播清單。|开始新一轮会取代上轮结果，保留待播清单。|次の投票を始めると前の結果が消えます。再生待ちの曲は残ります。|새로 시작하면 이전 결과가 사라집니다. 대기 목록은 유지됩니다.|Starting another round replaces these results and keeps the queue.
+每位聽眾一票，可改選或撤回。收票時只計入仍有權參加、未被禁言的聽眾。|每位听众一票，可改选或撤回。收票时只计入仍有权参加、未被禁言的听众。|1人1票。変更、取り消しができます。締め切り時に参加資格があり、発言を制限されていない人の票だけを数えます。|청취자 한 명당 한 표이며 변경하거나 철회할 수 있어요. 마감 시 참여 권한이 있고 발언이 제한되지 않은 청취자의 표만 집계해요.|One vote per listener. You can change or withdraw it. Only eligible, unmuted listeners count when the poll closes.
+收票後只顯示各曲票數。人數少時，其他人仍可能猜出你的選擇。|收票后只显示各曲票数。人数少时，其他人仍可能猜出你的选择。|締め切り後は曲別の票数のみ表示します。少人数だと誰がどの曲に投票したか推測できることがあります。|마감 후에는 곡별 득표수만 공개해요. 소규모 그룹에서는 다른 사람이 내 선택을 짐작할 수 있어요.|Only totals per track are shown after voting. In a small group, others might still guess your choice.
+主持人不能投票。收票後可將一首最高票曲目加入待播。|主持人不能投票。收票后可将一首最高票曲目加入待播。|主催者は投票できません。締め切り後、最多得票の曲を1曲だけキューに追加できます。|진행자는 투표할 수 없어요. 마감 후 최다 득표곡 하나를 대기 목록에 추가할 수 있어요.|Hosts cannot vote. After closing you can queue one winning track.
+開始投票|开始投票|投票受付を開始|투표 시작|Open voting
+選一首，確認後送出。|选一首，确认后送出。|1曲選んで確定してください。|한 곡을 선택하고 확인해 주세요.|Choose one track, then confirm.
+確認投票|确认投票|投票を確定|투표 확정|Confirm vote
+確認改票|确认改票|変更を確定|변경 확정|Confirm change
+撤回我的票|撤回我的票|投票を取り消す|내 투표 철회|Withdraw my vote
+收票並公布|收票并公布|締め切って発表|마감하고 공개|Close and publish
+現在收票並公布各曲票數？收票後不能再改票或撤回。|现在收票并公布各曲票数？收票后不能再改票或撤回。|締め切って曲別の票数を発表しますか？以降は票の変更や取り消しはできません。|지금 마감하고 곡별 득표수를 공개할까요? 마감 후에는 투표 변경이나 철회가 불가능해요.|Close now and show vote totals? Nobody can change or withdraw their vote after closing.
+取消本輪|取消本轮|今回の投票を中止|이번 투표 취소|Cancel round
+取消後將清除本輪投票，群友看不到票數。|取消后将清除本轮投票，群友看不到票数。|中止すると今回の票が削除され、票数は公開されません。|취소하면 이번 투표 내역이 지워지고 득표수는 공개되지 않아요.|This clears all ballots for the round. Vote totals will stay private.
+本輪已達改票上限。|本轮已达改票上限。|今回の投票変更回数は上限に達しました。|이번 투표 변경 횟수를 모두 썼어요.|Vote change limit reached for this round.
+本輪沒有有效票。|本轮没有有效票。|有効な票はありません。|이번 투표에 유효표가 없어요.|No valid votes this round.
+最高票並列，由主持人擇一加入待播。|最高票并列，由主持人择一加入待播。|同票です。主催者が最多得票の曲から1曲を選べます。|공동 1위입니다. 진행자가 한 곡을 골라 대기 목록에 추가할 수 있어요.|The host can queue one of the tied winners.
+最高票|最高票|最多得票|최다 득표|Top pick
+票數|票数|得票数|득표수|Votes
+只加到隊尾，不會中斷正在播放的曲目。每輪可採用一次。|只加到队尾，不会中断正在播放的曲目。每轮可采用一次。|再生中の曲はそのまま、キューの最後に追加します。各回1回限りです。|재생 중인 곡을 멈추지 않고 대기 목록 끝에 추가합니다. 한 번만 가능해요.|Add to the end of the queue once per round. The current track keeps playing.
 自編節目|自编节目|自作番組|내가 만든 방송|My scripts
 讀不到虛擬檔案，請重新開啟。|读不到虚拟文件，请重新打开。|仮想ファイルを開き直してください。|가상 파일을 다시 열어 주세요.|Cannot read virtual files. Open them again.
 請先用自編節目核對格式，填好標題與所有段落。|请先用自编节目核对格式，填好标题与所有段落。|自作番組で形式、タイトルと全パートを確認してください。|내가 만든 방송에서 형식과 제목, 모든 부분을 확인하세요.|Check the format, title and every part in the radio editor.

@@ -248,6 +248,24 @@ export class AirSession {
     return this.send('mix',{p_show:source.id,p_me:current.me,p_op:op,p_body:body,
       p_edition:op==='ask'?null:source.edition,p_index:op==='ask'?null:index});
   }
+  async submitPoll(op,body,source){
+    this.check();
+    const live=this.show,p=live?.poll,seen=source?.poll;
+    if(!live||live.phase!=='live'||!source||source.id!==live.id||source.scope!==live.scope||
+       live.me!==this.me?.id||source.me!==live.me||source.owner!==live.owner||
+       source.host!==live.host||p?.v!==1||seen?.v!==1)throw fault('LINK_AIR_ACCESS');
+    const vote=op==='vote';
+    if(vote?live.host:!live.host)throw fault('LINK_AIR_HOST');
+    if(live.muted&&!(vote&&body.choice===''))throw fault('LINK_AIR_MUTED');
+    if(p.round!==seen.round||p.stage!==seen.stage||
+        (vote?(p.change!==seen.change||p.stage!=='open'):source.edition!==live.edition)||
+        (op==='append'&&(p.stage!=='closed'||p.queued||deckAt(live,this.time()).index!==body.index))){
+      this.plan(0);
+      throw fault('LINK_AIR_STALE');
+    }
+    return this.send('poll',{p_show:live.id,p_me:live.me,p_op:op,p_round:seen.round,
+      p_edition:vote?null:source.edition,p_body:vote?{choice:body.choice,change:seen.change}:body});
+  }
   async broadcast(text,track,source,index){
     this.check();
     const live=this.show;

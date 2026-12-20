@@ -3,6 +3,7 @@ import {AirSession,fault,mayWrite,seatFor,canInvite} from './session.mjs';
 import {ScorePlayer,lengthMs,deckAt} from './music.mjs';
 import {lang,t} from './strings.mjs';
 import * as v from './views.mjs';
+import * as poll from './poll.mjs';
 const {button,submit,tool}=v;
 
 const W=window.WOS,L=window.WarmthLink,$=q=>document.querySelector(q);
@@ -19,6 +20,7 @@ const marks=row=>aired.get(row.id+'-'+row.rev)||new Set();
 const local=()=>s.enabled&&s.alive&&W.isCurrentProfile();
 const active=d=>local()&&modal===d&&(!d.show||d.show.id===s.show?.id&&d.show.scope===s.show?.scope)&&
   (!d.writer||mayWrite(s.show,d.show,s.time()))&&
+  (!d.poll||poll.matches(s.show,d.show))&&
   (!d.ticket||d.ticket===seatFor(s.show,d.peer)?.ticket&&
     d.accepted===seatFor(s.show,d.peer)?.active);
 const all=()=>[...s.earlier||[],...s.show?.feed||[]];
@@ -123,6 +125,10 @@ function renderMusic(force=false) {
     if (s.show.phase==='live') {
       renderedIndex=now.index;
       patch($('#mixer'),v.mixer(s.show,music,playing,now));
+      if(modal?.type==='pollView'&&s.show.poll?.stage==='closed'&&modal.mixIndex!==now.index&&active(modal)){
+        modal.mixIndex=now.index;
+        patch($('#body'),poll.view(s.show,now));
+      }
       if(s.show.mix?.v===1&&(modal?.type==='queue'||modal?.type==='tracks'&&s.show.host)){
         // Keep the visible ordering and its revision together. A listener's
         // unsent request and an inspected post must stay exactly as reviewed.
@@ -201,6 +207,7 @@ function render(why='fresh') {
     patch($('#story'),v.story(show));
     patch($('#heading'),v.heading(show,s.more));
     patch($('#pin'),v.pinned(show));
+    patch($('#poll'),poll.summary(show));
     // The draft stays only in this frame and is never sent on reconnect.
     // A fresh projection must still authorize this member and this form.
     captureDraft();
@@ -511,6 +518,30 @@ async function action(key,id,d){
         t('群友會看到取消狀態。這項操作無法復原。')}</p>`,()=>s.change(key,{},a),hint);
   }
   if(key==='calendar'||key==='replay'||key==='save')return readySource(key,a);
+  if(key==='pollNew'||key==='pollView'){
+    if(d?.poll)require(active(d),'LINK_AIR_STALE');
+    const body=key==='pollNew'?poll.start(a):poll.view(a,deck());
+    require(body,'LINK_AIR_STALE');
+    return dialog(key,poll.title(),body,{poll:true});
+  }
+  if(['pollClose','pollCancel','pollAppend','pollWithdraw'].includes(key)){
+    require(d?.type==='pollView'&&active(d),'LINK_AIR_STALE');
+    const show=d.show,p=show.poll;
+    if(key==='pollAppend'){
+      require(poll.winners(p).includes(id),'LINK_AIR_STALE');
+      return s.submitPoll('append',{choice:id,index:d.mixIndex},show);
+    }
+    if(key==='pollWithdraw'){
+      require(p.choice,'LINK_AIR_STALE');
+      return s.submitPoll('vote',{choice:''},show);
+    }
+    const finish=key==='pollClose';
+    const label=finish?t('收票並公布'):t('取消本輪');
+    const confirm=yes(label,finish?poll.confirmClose():poll.confirmCancel(),
+      ()=>s.submitPoll(finish?'close':'cancel',{},show),label);
+    confirm.poll=true;
+    return;
+  }
   if(key==='tracks')return dialog('tracks',a.host?t('播放曲目'):t('點歌'),v.library(a.host,a,deck()));
   if(key==='queue')return dialog('queue',t('待播清單'),v.setlist(a,deck()));
   if(a.mix?.v===1){
@@ -572,6 +603,17 @@ async function action(key,id,d){
 async function send(type,f,d) {
   if (d)require(active(d),'LINK_AIR_STALE');
   switch(type) {
+    case 'pollStart':{
+      require(d?.type==='pollNew','LINK_AIR_STALE');
+      const tracks=poll.picked(f);
+      require(tracks.length>=2&&tracks.length<=4,'POLL_SIZE');
+      return s.submitPoll('open',{tracks},d.show);
+    }
+    case 'pollBallot':{
+      require(d?.type==='pollView'&&d.show.poll.tracks?.includes(f.track),'LINK_AIR_STALE');
+      require(f.track!==d.show.poll.choice,'POLL_SAME');
+      return s.submitPoll('vote',{choice:f.track},d.show);
+    }
     case 'create':{
       const due=f.due?new Date(f.due):null;
       require(!due||Number.isFinite(due.getTime()));
@@ -646,6 +688,12 @@ root.addEventListener('input',e=>{
   if(e.target.id==='level')music.volume(Number(e.target.value));
 });
 root.addEventListener('change',e=>{
+  const purpose=e.target.form?.dataset.form;
+  if(purpose==='pollBallot'||purpose==='pollStart')status();
+  if(purpose==='pollStart'){
+    const n=e.target.form.querySelectorAll('input:checked').length;
+    $('#body .pickCount').textContent=poll.count(n);
+  }
   if(e.target.id==='room')run(()=>s.open(null,e.target.value||null));
 });
 sheet.addEventListener('cancel',e=>{e.preventDefault();close();});

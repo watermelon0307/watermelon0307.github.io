@@ -165,3 +165,16 @@
 #air .sheetRows .slot{align-items:center}
 #air .sheetRows .grow{display:grid;gap:3px}
 #air .scriptCopy{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+
+#air #poll:empty{display:none}
+#air .panel.poll{margin:0;padding:12px}
+#air .poll .grow{min-width:min(100%,8em)}
+#air .choices{display:grid;gap:5px;border:0;padding:0;margin:0}
+#air .choices legend{margin-bottom:8px}
+#air .choices label{display:flex;gap:10px;align-items:center;padding:8px 12px;min-height:44px;
+  color:var(--fg);background:var(--field);border:1px solid var(--edge);border-radius:13px;cursor:pointer}
+#air .choices label:has(:checked){border-color:var(--accent);background:var(--soft)}
+#air .choices input{appearance:auto;accent-color:var(--accent);width:20px;height:20px;flex:none;min-height:0;padding:0}
+#air .pickCount{font-size:14px;font-variant-numeric:tabular-nums;color:var(--blue)}
+#air .results{display:grid;gap:12px}
+#air .results .score small{margin:0}

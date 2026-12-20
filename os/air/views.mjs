@@ -38,6 +38,7 @@ export const message=e=>({
   LINK_SAFETY:t('請移除敏感資訊或不適合分享的內容。'),
   LINK_AIR_ACCESS:t('你已無法查看這個節目，請確認群組或封鎖設定。'),
   LINK_AIR_BUSY:t('群裡已經有節目在直播。'),LINK_AIR_EMPTY:t('需要至少一位其他群友。'),
+  POLL_SIZE:t('從九首原創曲選二至四首。'),POLL_SAME:t('已選這首。想改票請選別首。'),
   LINK_AIR_FULL:t('待播已滿，請先移除或播放一首。'),
   LINK_AIR_HOST:t('僅限主持人'),LINK_AIR_LIMIT:t('已達使用上限，請稍後再試。'),
   LINK_AIR_PHASE:t('節目狀態有變動，請重新確認。'),LINK_AIR_HAND:t('舉手已取消或逾時，請重新申請。'),
@@ -111,7 +112,7 @@ export function createForm(s) {
 }
 
 export const layout=()=>h`<div class="wrap program"><section class="booth">
-  <div id="story"></div><div id="mixer"></div><div id="onmic"></div><div id="pin"></div></section>
+  <div id="story"></div><div id="mixer"></div><div id="poll"></div><div id="onmic"></div><div id="pin"></div></section>
   <section class="conversation"><div id="heading"></div>
     <ol id="feed" aria-live="off"></ol><div id="bottom"></div>
   </section></div>`;
