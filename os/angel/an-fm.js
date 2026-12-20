@@ -1276,6 +1276,77 @@
   function shown() { return !!(b && b.box.isConnected && pageShown() && AN.sheetOpen() && AN.sheetEl.contains(b.box) && AN.sheetEl.classList.contains('on')); }
   if (W.onVisibility) try { W.onVisibility(function (v) { pageVis = !!v; check(); }); } catch (e) { pageVis = true; }
   function audio() { return b && b.box ? b.box.querySelector('audio[data-k="band"]') : null; }
+  function original(s){return s?.on&&s.original||null;}
+  function media(){return b?.score||audio();}
+  function match(a,c){return !!a&&!!c&&(a.score?a.score===c.score:a.ncm===c.ncm);}
+  function progress(song,m,s){
+    const pos=m?.currentTime||0;
+    if(original(s))return {ref:s.original.ref,song:song?{score:song.score}:null,pos};
+    return {song:song?{ncm:song.ncm}:null,pos};
+  }
+  function localPlayer(x,mod){
+    return new mod.BandScore({
+      tick(){
+        if(x!==b||!x.playing||!shown())return;
+        const el=x.box.querySelector('[data-clock]');
+        const pos=Math.floor(x.score.currentTime);
+        if(el&&el.dataset.time!==String(pos)){
+          el.dataset.time=pos;
+          el.textContent='0:'+String(pos).padStart(2,'0')+' / 0:48';
+        }
+        onTime();
+      },
+      ended(){if(x===b&&x.playing&&shown())next(x);},
+      interrupted(){
+        if(x!==b)return;
+        x.vnote='播放已中斷，請按播放繼續。';halt(x);paintCtl(x);
+      }
+    });
+  }
+  function startScore(x,restart){
+    if(x!==b||!x.score||!cur()?.score||!shown()){
+      x.playing=false;paintCtl(x);return;
+    }
+    x.phase='loading';x.playing=true;x.vnote='';paintCtl(x);
+    x.score.start(cur().score,restart).then(on=>{
+      if(x!==b||!on)return;
+      if(!shown()){halt(x);return;}
+      x.phase='play';paintCtl(x);
+    }).catch(()=>{
+      if(x!==b)return;
+      x.playing=false;x.wasPlaying=false;x.phase='fail';
+      x.songNote='音訊無法啟動，請確認瀏覽器的播放設定。';
+      paintCtl(x);
+    });
+  }
+  AN.on('band-original',async btn=>{
+    const x=b;
+    if(!x||x.loading||session()||x.sel.length<x.st.max.min||x.sel.length>x.st.max.cast)return;
+    const title=btn.textContent;
+    btn.disabled=x.loading=true;btn.textContent='載入原創曲…';
+    try{
+      const mod=await import('./ensemble.mjs');
+      if(x!==b||!shown()||!x.box.contains(btn))return;
+      const close=()=>{x.setup=null;paintPick(x);x.box.scrollTop=0;};
+      x.setup=mod.arrange({AN,box:x.box,id:x.id,st:x.st,cast:x.sel.slice(),
+        current:(visible)=>x===b&&(!visible||shown()),back:close,
+        done:{create:()=>localPlayer(x,mod),begin(score,st){
+          x.setup=null;x.score=score;x.st=st;x.msgs=[];x.i=0;x.note=null;
+          x.permit=st.permit;x.st.permit=undefined;
+          x.phase='';x.wasPlaying=false;
+          paint(x);x.box.scrollTop=0;playAt(x,0);
+        }}
+      });
+    }catch(e){
+      if(x===b){x.setup=null;paintPick(x);AN.toast('無法載入原創曲，請更新網頁後再試。');}
+    }finally{x.loading=false;btn.disabled=false;btn.textContent=title;}
+  });
+  AN.on('band-order',()=>{
+    const el=b?.box.querySelector('[data-queue]');
+    if(!el)return;
+    el.open=!el.open;
+    if(el.open)el.scrollIntoView({block:'nearest'});
+  });
   function session() { return b && b.st && b.st.session && b.st.session.on ? b.st.session : null; }
   function cur() { var q = b && b.st ? b.st.queue : null; return q && q[b.i] || null; }
 
@@ -1284,6 +1355,8 @@
     clearTimeout(x.timer); x.timer = 0;
     if (x.req) { try { x.req.abort(); } catch (e) { /* 略過 */ } x.req = null; }
     if (x.ctl) { try { x.ctl.abort(); } catch (e) { /* 略過 */ } x.ctl = null; }
+    x.setup?.suspend();
+    x.score?.pause();
     var a = x.box && x.box.querySelector('audio[data-k="band"]');
     if (a && !a.paused) try { a.pause(); } catch (e) { /* 略過 */ }
     x.playing = false;
@@ -1292,13 +1365,14 @@
   function leave() {
     var x = b;
     if (!x) return;
-    var a = x.box.querySelector('audio[data-k="band"]'), so = cur(), pos = a ? a.currentTime || 0 : 0, on = !!session();
+    var a = audio(), last = progress(cur(),media(),session()), on = !!session();
     if (x.playing) x.wasPlaying = false;
     halt(x);
+    x.score?.release();x.setup?.destroy();
     b = null;
     if (a) try { a.removeAttribute('src'); a.load(); } catch (e) { /* 略過 */ }
     if (!on) return;
-    AN.api(base(x.id) + '/band/end', { song: so ? { ncm: so.ncm } : null, pos: pos }).then(function (r) {
+    AN.api(base(x.id) + '/band/end', last).then(function (r) {
       var t = endText(r);
       if (t) AN.toast(t);
     }).catch(function () { /* 沒送到：下次打開時還在，可以按「結束一起聽」 */ });
@@ -1341,6 +1415,14 @@
       if (x !== b) return;
       x.st = st;
       if (!x.sel.length) x.sel = st.session.on ? st.session.cast.map(function (a) { return a.id; }) : st.mine.filter(function (a) { return a.host && a.ok; }).map(function (a) { return a.id; });
+      if(original(st.session)){
+        x.score?.release();x.permit='';x.phase='';x.playing=false;
+        return Promise.all([import('./ensemble.mjs'),loadMsgs(x)]).then(([mod])=>{
+          if(x!==b)return;
+          x.score=localPlayer(x,mod);
+          paint(x);
+        });
+      }
       if (st.session.on) return loadMsgs(x).then(function () { paint(x); });
       paint(x);
     });
@@ -1356,8 +1438,13 @@
     AN.api(base(x.id) + '/band').then(function (st) {
       if (x !== b) return;
       var was = cur();
+      if(x.setup)return;
+      if(original(x.st.session)?.ref!==original(st.session)?.ref){
+        halt(x);x.score?.release();x.score=null;x.permit='';x.phase='';x.i=0;
+        load(x).catch(e=>{if(x===b)x.box.innerHTML=AN.fail(e);});return;
+      }
       x.st = st;
-      if (was) { var k = st.queue.findIndex(function (q) { return q.ncm === was.ncm; }); if (k >= 0) x.i = k; }
+      if (was) { var k = st.queue.findIndex(function (q) { return match(q,was); }); if (k >= 0) x.i = k; }
       if (session()) { paintStage(x); paintNote(x); paintQueue(x); paintCtl(x); } else paint(x);
     }).catch(function () { /* 略過：畫面照舊 */ });
   }
@@ -1381,7 +1468,7 @@
       '<div class="an-lv-note" data-note role="status" hidden></div>' +
       '<div class="an-lv-chat" role="log" aria-live="polite" aria-label="一起聽的聊天" data-chat></div>' +
       '<details class="an-fm-run" data-queue></details>' +
-      (st.station.open ? '<div class="an-reply an-lv-say"><textarea id="an-band-say" rows="1" maxlength="300" placeholder="說點什麼（下一位說話的角色會看到）" aria-label="在音樂房說點什麼"></textarea>' +
+      (st.station.open ? '<div class="an-reply an-lv-say"><textarea id="an-band-say" rows="1" maxlength="300" placeholder="'+(st.session.original?'留言只留在電台':'說點什麼（下一位說話的角色會看到）')+'" aria-label="在音樂房說點什麼"></textarea>' +
         '<button type="button" class="an-ic an-lv-send" data-a="band-say" aria-label="送出">' + svg(IC.send) + '</button></div>' : '') +
       '<audio data-k="band" preload="none" hidden></audio></div>';
     var a = audio();
@@ -1400,26 +1487,43 @@
     if (!el || !s) return;
     var names = s.cast.map(function (a) { return a.name; }).join('、'), so = cur(), d = st.day;
     var off = s.cast.filter(function (a) { return !a.talk; });
-    el.innerHTML = '<div class="an-lv-top">' + castHTML(s.cast) + '<span class="an-lv-tt"><b>和 ' + esc(names) + ' 一起聽</b><small>' + esc('電台「' + st.station.title + '」的歌單 · ' + AN.when(s.at) + ' 開始') + '</small></span></div>' +
+    el.innerHTML = '<div class="an-lv-top">' + castHTML(s.cast) + '<span class="an-lv-tt"><b>和 ' + esc(names) + ' 一起聽</b><small>' + esc((s.original?'ANGEL FM 原創合聽':'電台「' + st.station.title + '」的歌單')+' · '+ AN.when(s.at) + ' 開始') + '</small></span></div>' +
       (off.length ? '<p class="an-hint">' + esc(off.map(function (a) { return a.name + '：' + a.why; }).join('；')) + '</p>' : '') +
       '<div class="an-fm-player" data-player></div>' +
       '<div class="an-lv-bar"><button type="button" class="an-lv-chipb" data-a="band-cap">' + svg(IC.info) + '<span>今天 ' + d.used + '/' + d.cap + ' 次</span></button>' +
-        '<button type="button" class="an-lv-chipb" data-a="fm-picks">' + svg(I.music) + '<span>歌單 ' + st.queue.length + ' 首</span></button>' +
+        '<button type="button" class="an-lv-chipb" data-a="'+(s.original?'band-order':'fm-picks')+'">' + svg(I.music) + '<span>歌單 ' + st.queue.length + ' 首</span></button>' +
         '<button type="button" class="an-btn ghost sm an-lv-end" data-a="band-end">' + svg(I.stop) + '結束一起聽</button></div>';
     paintCtl(x);
   }
   function paintCtl(x) {
     var el = x.box && x.box.querySelector('[data-player]'), so = cur(), s = session();
     if (!el || !s) return;
-    var said = s.song && so && s.song.ncm === so.ncm ? s.song.said + '/' + s.song.cap : '';
+    var said = match(s.song,so) ? s.song.said + '/' + s.song.cap : '';
     var stTxt = x.phase === 'loading' ? '正在網易雲拿這首…' : x.phase === 'fail' ? x.songNote : x.phase === 'end' ? '歌單放完了' : x.playing ? '網易雲 · 播放中' + (x.trial ? '（只有試聽片段，需要 VIP）' : '') : so ? '網易雲 · 暫停' : '';
+    const local=original(s);
+    const spoken=local&&local.limit&&x.permit;
+    if(local)stTxt=x.phase==='loading'?'準備音訊中…':x.phase==='fail'?x.songNote:x.phase==='end'?'歌單放完了':x.playing?'原創曲 · 播放中':'原創曲 · 暫停';
+    const state=x.score&&!x.score.level?'靜音，暫停短評':x.req?'有人正在想要說什麼…':
+      local&&!spoken?(local.limit?'請重新核對才可發言':'只聽音樂'):local&&s.calls>=local.limit?'短評次數用完了':
+      said?'這首說了 '+said+' 句':x.playing?'放到 '+T.first+' 秒後角色才開口':'';
     el.innerHTML = (so ? '<div class="an-fm-song' + (x.phase === 'fail' ? ' bad' : '') + '" data-songst="' + esc(x.phase) + '">' + svg(I.music) + '<span class="an-rm"><b>' + esc('《' + so.title + '》') + '</b><small>' + esc((so.artist || '歌手不明') + ' · ' + stTxt) + '</small></span>' +
       (x.phase === 'fail' && x.link ? '<a class="an-btn ghost sm an-lv-b an-fm-out" href="' + esc(x.link) + '" target="_blank" rel="noopener">在網易雲打開</a>' : '') + '</div>'
       : '<div class="an-lv-now empty"><span class="an-txt">' + esc(x.st.queue.length ? '按播放，從歌單第一首開始。' : '歌單是空的：先到「歌單」加幾首網易雲的歌。') + '</span></div>') +
       (x.vnote ? '<p class="an-hint an-fm-vnote">' + esc(x.vnote) + '</p>' : '') +
       '<div class="an-fm-ctl"><button type="button" class="an-fm-pp" data-a="band-toggle" aria-label="' + (x.playing ? '暫停' : '播放') + '"' + (x.st.queue.length ? '' : ' disabled') + '>' + svg(x.playing ? I.pause : I.play) + '</button>' +
         '<button type="button" class="an-ic" data-a="band-next" aria-label="下一首"' + (x.st.queue.length > 1 ? '' : ' disabled') + '>' + svg(I.next) + '</button>' +
-        '<span class="an-fm-state" aria-live="polite">' + esc(x.req ? '有人正在想要說什麼…' : said ? '這首說了 ' + said + ' 句' : x.playing ? '放到 ' + T.first + ' 秒後角色才開口' : '') + '</span></div>';
+        '<span class="an-fm-state" aria-live="polite">'+esc(state)+'</span></div>'+
+      (local?'<div class="fm-score">'+
+        (so?'<b data-clock>0:'+String(Math.floor(x.score?.currentTime||0)).padStart(2,'0')+' / 0:48</b>':'')+
+        '<label>音量<input data-level type="range" min="0" max="100" value="'+(x.score?.level??56)+'"><span>'+(x.score?.level??56)+'%</span></label>'+
+        '<small>這場短評 '+s.calls+' / '+local.limit+' 次 · '+(local.remember?'留下曲名與時間':'不寫入角色記憶')+'</small></div>':'');
+    const vol=el.querySelector('[data-level]');
+    if(vol)vol.oninput=()=>{
+      x.score.volume(Number(vol.value));vol.nextElementSibling.textContent=x.score.level+'%';
+      if(!x.score.level&&x.req){x.req.abort();x.req=null;x.ask='done';}
+      const ctl=el.querySelector('.an-fm-state');
+      if(ctl)ctl.textContent=!x.score.level?'靜音，暫停短評':x.ask==='done'?'這首不再生成':state;
+    };
   }
   function paintNote(x) {
     var el = x.box.querySelector('[data-note]'), s = x.st, n = x.note || (s && s.notice ? s.notice : null);
@@ -1437,7 +1541,7 @@
   function paintChat(x) {
     var el = x.box.querySelector('[data-chat]');
     if (!el) return;
-    el.innerHTML = x.msgs.length ? x.msgs.map(msgHTML).join('') : '<p class="an-hint an-lv-none">' + esc('還沒有人說話。歌放到 ' + T.first + ' 秒以後，角色會輪流說一句（AI 生成）。') + '</p>';
+    el.innerHTML = x.msgs.length ? x.msgs.map(msgHTML).join('') : '<p class="an-hint an-lv-none">' + esc(session()?.original&&!x.permit?'這次只播放音樂。留言仍會留在電台。':'還沒有人說話。歌放到 ' + T.first + ' 秒以後，角色會輪流說一句（AI 生成）。') + '</p>';
   }
   function addMsg(x, m) {
     if (!m || x.msgs.some(function (y) { return y.id === m.id; })) return;
@@ -1448,11 +1552,11 @@
   function paintQueue(x) {
     var el = x.box.querySelector('[data-queue]'), q = x.st.queue, s = session(), done = {};
     if (!el) return;
-    (s ? s.played : []).forEach(function (p) { done[p.ncm] = 1; });
+    (s ? s.played : []).forEach(function (p) { done[p.score||p.ncm] = 1; });
     var op = el.open;
     el.innerHTML = '<summary>歌單（' + q.length + ' 首）' + (s && s.played.length ? ' · 真的放過 ' + s.played.length + ' 首' : '') + '</summary><ol>' + q.map(function (so, k) {
       return '<li class="an-fm-seg' + (k === x.i && x.phase ? ' on' : '') + '"><button type="button" class="an-fm-segb" data-a="band-song" data-i="' + k + '" aria-label="' + esc('放《' + so.title + '》') + '"><span class="an-txt">' + esc('《' + so.title + '》') + '</span>' +
-        '<span class="an-fm-songl">' + esc((so.artist || '歌手不明') + (done[so.ncm] ? ' · 放過了' : '')) + '</span></button></li>';
+        '<span class="an-fm-songl">' + esc((so.artist || '歌手不明') + (done[so.score||so.ncm] ? ' · 放過了' : '')) + '</span></button></li>';
     }).join('') + '</ol>';
     el.open = op;
   }
@@ -1463,15 +1567,19 @@
     if (!st.station.open) { x.box.innerHTML = AN.empty('這個電台停播了', '停播的電台不能再一起聽；以前的紀錄都留著。'); return; }
     if (!mine.length) { x.box.innerHTML = AN.empty('還沒有可以一起聽的角色', '一起聽要有你自己的角色。先在餘溫建立角色，ANGEL.NET 整理好帳號之後就能一起聽。'); return; }
     x.box.innerHTML = '<div class="an-band-pick">' +
-      '<div class="an-card an-lv-intro"><p>' + esc('選 ' + m.min + '～' + m.cast + ' 位你的角色，一起聽電台「' + st.station.title + '」歌單裡的網易雲歌曲。你在這裡、歌真的在放的時候，角色會輪流對正在放的歌說一句——每一句都是 AI 依角色資料寫的，標「AI 生成」。離開就停；聽完會在每位角色的聊天室留一筆「一起聽」的紀錄，TA 之後會記得。') + '</p></div>' +
+      '<div class="an-card an-lv-intro"><p>'+esc('選 '+m.min+'～'+m.cast+' 位你的角色，再選站內原創曲或電台「'+st.station.title+'」的網易雲歌單。')+'</p></div>' +
       '<div class="an-field"><span id="an-band-hl">和誰一起聽（已選 ' + n + ' 位）</span><div class="an-rows an-lv-pick" role="group" aria-labelledby="an-band-hl">' + mine.map(function (a) {
         var on = x.sel.indexOf(a.id) >= 0, dis = !a.ok || (!on && n >= m.cast);
         return '<button type="button" role="checkbox" class="an-row an-vis-o" aria-checked="' + on + '" data-cast="' + esc(a.id) + '"' + (dis ? ' aria-disabled="true"' : '') + '>' + AN.av(a, 36) +
           '<span class="an-rm"><b>' + esc(a.name) + AN.badge(a) + (a.host ? '<span class="an-tag">主持人</span>' : '') + '</b><small>' + esc([a.tag, a.why || (a.talk ? '可以一起聽' : '')].filter(Boolean).join(' · ')) + '</small></span><span class="an-vis-dot" aria-hidden="true"></span></button>';
       }).join('') + '</div></div>' +
-      '<div class="an-sec"><h2>要放的歌</h2><small>' + q.length + ' 首</small></div>' +
+      (st.originals?.length?'<div class="an-sec"><h2>站內原創</h2><small>'+st.originals.length+' 首</small></div>'+
+        '<p class="an-hint">免外部音樂帳號。可以試聽、排歌，自己決定要不要角色短評和紀錄。</p>'+
+        '<div class="an-btns"><button type="button" class="an-btn wide an-lv-b" data-a="band-original"'+(n>=m.min&&n<=m.cast?'':' disabled')+'>'+svg(I.music)+'選原創曲一起聽</button></div>':'')+
+      '<div class="an-sec"><h2>網易雲歌單</h2><small>' + q.length + ' 首</small></div>' +
+      (q.length?'<p class="an-hint">播放時會依角色資料、聆聽歷史和電台聊天輪流說一句，標示「AI 生成」。離開就停，每位角色會在聊天室留一筆「一起聽」的紀錄。</p>':'')+
       (q.length ? '<p class="an-hint">' + esc(q.slice(0, 6).map(function (so) { return '《' + so.title + '》'; }).join('、') + (q.length > 6 ? ' 等 ' + q.length + ' 首' : '') + '：都是你加進這個電台歌單的網易雲歌曲，依序播放；放不了的照實說、跳過，不換別首。') + '</p>'
-        : '<p class="an-hint">電台的歌單是空的。一起聽只放你加進歌單的網易雲歌曲，先加幾首。</p><div class="an-btns"><button type="button" class="an-btn ghost sm an-lv-b" data-a="fm-picks">' + svg(I.music) + '去歌單加歌</button></div>') +
+        : '<p class="an-hint">還沒有加入網易雲歌曲。可以先聽上面的站內原創曲。</p><div class="an-btns"><button type="button" class="an-btn ghost sm an-lv-b" data-a="fm-picks">' + svg(I.music) + '去歌單加歌</button></div>') +
       '<div class="an-card an-lv-capnote"><p class="an-hint">' + esc(costText(st)) + '</p>' + '<div class="an-btns"><button type="button" class="an-btn ghost sm an-lv-b" data-a="band-cap">調整每天上限</button></div></div>' +
       '<p class="an-sp-err" data-err role="alert" hidden></p>' +
       '<div class="an-btns"><button type="button" class="an-btn wide an-lv-b" data-a="band-start"' + (n >= m.min && n <= m.cast && q.length ? '' : ' disabled') + '>' + svg(I.play) + '開始一起聽</button></div></div>';
@@ -1482,13 +1590,18 @@
   }
   function sumText(r) {
     if (!r) return '';
+    if(r.original?.expired)return '這場的核對已失效，沒有寫入角色聊天室和記憶。';
+    if(r.original&&!r.original.remember)return '這場聽了 '+r.songs.length+' 首原創曲。依照你的選擇，沒有寫入聊天室和記憶。';
     var ok = (r.logged || []).map(function (x) { return x.name; }), none = (r.skipped || []).filter(function (x) { return x.why === 'none'; }).length;
     if (ok.length) return '聽了 ' + r.songs.length + ' 首' + (r.minutes ? '、約 ' + r.minutes + ' 分鐘' : '') + '。已經在 ' + ok.join('、') + ' 的聊天室留下「一起聽」的紀錄，TA 之後聊天會記得。' +
       ((r.skipped || []).length && !none ? '（' + r.skipped.map(function (x) { return x.name; }).join('、') + ' 沒有寫成紀錄：帳號停用、被封鎖或寫入失敗。）' : '');
     if (none) return '這一段沒有一首歌真的放過（每首要放到 ' + (b && b.st ? b.st.max.heard : 10) + ' 秒以上才算），所以沒有寫紀錄。';
     return '沒有寫成紀錄。';
   }
-  function endText(r) { return r && !r.duplicate ? (r.logged && r.logged.length ? '一起聽結束：已在 ' + r.logged.map(function (x) { return x.name; }).join('、') + ' 的聊天室留下紀錄' : '一起聽結束：沒有歌真的放過，沒有寫紀錄') : ''; }
+  function endText(r) {
+    if(r?.original&&(!r.original.remember||r.original.expired))return '原創合聽已結束，未寫入角色聊天室';
+    if(r?.original&&r.songs.length&&!r.logged.length)return '合聽已結束，未能寫入角色紀錄';
+    return r && !r.duplicate ? (r.logged && r.logged.length ? '一起聽結束：已在 ' + r.logged.map(function (x) { return x.name; }).join('、') + ' 的聊天室留下紀錄' : '一起聽結束：沒有歌真的放過，沒有寫紀錄') : ''; }
 
   document.addEventListener('click', function (e) {   // 勾選角色（role=checkbox 的按鈕）
     var el = e.target.closest && e.target.closest('[data-cast]');
@@ -1525,6 +1638,7 @@
     var so = q[x.i];
     if (!so) { x.phase = 'end'; paintCtl(x); paintQueue(x); return; }
     x.phase = 'loading'; x.playing = true; paintCtl(x); paintQueue(x);
+    if(so.score){startScore(x,true);return;}
     var C = ncm(), a = audio();
     if (!C) { fail(x, '音樂用戶端沒有載入，這首先跳過'); return; }
     x.ctl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -1557,6 +1671,7 @@
   }
   function next(x) { playAt(x, x.i + 1); }
   function resume(x) {
+    if(x.score&&cur()?.score&&x.phase==='play'){x.vnote='';startScore(x,false);return;}
     var a = audio();
     if (x.phase === 'play' && a && a.getAttribute('src')) { x.vnote = ''; start(x); return; }
     if (x.phase === 'end') { playAt(x, 0); return; }
@@ -1573,20 +1688,26 @@
 
   // ---------- 角色輪流說一句（只在看得見、歌真的在放、播到 T.first 秒以後） ----------
   function onTime() {
-    var x = b, a = audio();
+    var x = b, a = media();
     if (!x || !a || a.paused || !x.playing || x.phase !== 'play' || !session() || !shown()) return;
+    if(x.score&&(!x.permit||!x.score.running||!x.score.timeForComment||!x.score.level||session().calls>=session().original.limit))return;
     if (x.req || x.ask === 'done' || Date.now() < x.nextAt || (a.currentTime || 0) < T.first) return;
     step(x, false);
   }
   function step(x, force) {
-    var a = audio(), so = cur();
+    var a = media(), so = cur();
     if (!a || !so) return;
+    if(x.score&&force&&!x.score.timeForComment){AN.toast('這首即將結束，下一首再試。');return;}
+    if(x.score&&(!x.permit||!x.score.running||!x.score.timeForComment||!x.score.level||a.currentTime<T.first||
+      session().calls>=session().original.limit)){onTime();return;}
     x.req = typeof AbortController === 'function' ? new AbortController() : { signal: undefined, abort: function () {} };
     var req = x.req;
+    const started=performance.now();
     paintCtl(x);
-    AN.api(base(x.id) + '/band/step', { song: { ncm: so.ncm }, pos: a.currentTime || 0, dur: isFinite(a.duration) ? a.duration : 0, visible: shown(), force: !!force }, 'POST', req.signal).then(function (r) {
+    AN.api(base(x.id) + '/band/step', { ...progress(so,a,session()),permit:x.permit, dur: isFinite(a.duration) ? a.duration : 0, visible: shown(), force: !!force }, 'POST', req.signal).then(function (r) {
       if (x !== b || req !== x.req) return;
       x.req = null;
+      if(x.score&&r.session.calls>x.st.session.calls)x.score.latency=performance.now()-started;
       x.st.session = r.session; x.st.day = r.day;
       if (r.made && r.msg) { addMsg(x, r.msg); x.note = null; x.st.notice = null; x.nextAt = Date.now() + (r.wait || T.gap); }
       else if (MOVE[r.why]) x.nextAt = Date.now() + (r.wait || T.gap);
@@ -1605,9 +1726,14 @@
   }
   AN.on('band-retry', function () { var x = b; if (!x || !session() || x.req) return; x.note = null; x.st.notice = null; paintNote(x); x.ask = ''; if (x.playing && x.phase === 'play') step(x, true); else AN.toast('先放歌，角色才會說話'); });
   function heard(x) {   // 這首聽到哪裡（只記下，不說話）：聽完寫紀錄用
-    var a = audio(), so = cur();
-    if (!a || !so || !session() || (a.currentTime || 0) < T.first || !shown()) return;
-    AN.api(base(x.id) + '/band/step', { song: { ncm: so.ncm }, pos: a.ended && isFinite(a.duration) ? a.duration : a.currentTime || 0, visible: true, only: 'heard' }).catch(function () { /* 只是記下聽到哪裡 */ });
+    var a = media(), so = cur();
+    if (!a || !so || !session() || (a.currentTime || 0) < (x.score?x.st.max.heard:T.first) || !shown()) return;
+    AN.api(base(x.id) + '/band/step', { ...progress(so,a,session()), pos: a.ended && isFinite(a.duration) ? a.duration : a.currentTime || 0, visible: true, only: 'heard' }).then(r=>{
+      if(x!==b||!x.score||r.session?.original?.ref!==session()?.original?.ref||!r.heard)return;
+      if(r.session.played.length>session().played.length){
+        x.st.session.played=r.session.played;paintQueue(x);
+      }
+    }).catch(function () { /* 只是記下聽到哪裡 */ });
   }
 
   // ---------- 你說話（POST …/msgs；很難受的話給專線，角色先不接話） ----------
@@ -1640,14 +1766,15 @@
   AN.on('band-end', function (btn) {
     var x = b;
     if (!x || btn.getAttribute('aria-busy') === 'true') return;
-    var a = audio(), so = cur(), pos = a ? a.currentTime || 0 : 0;
+    var a = audio(), last=progress(cur(),media(),session());
     btn.setAttribute('aria-busy', 'true'); btn.disabled = true;
     halt(x); x.wasPlaying = false;
+    x.score?.release();
     if (a) try { a.removeAttribute('src'); a.load(); } catch (e) { /* 略過 */ }
     x.phase = '';
-    AN.api(base(x.id) + '/band/end', { song: so ? { ncm: so.ncm } : null, pos: pos }).then(function (r) {
+    AN.api(base(x.id) + '/band/end', last).then(function (r) {
       if (x !== b) return;
-      x.sum = r; x.st.session = { on: false }; paint(x);
+      x.score=null;x.permit='';x.sum = r; x.st.session = { on: false }; paint(x);
     }).catch(function (e) { if (x !== b) return; btn.removeAttribute('aria-busy'); btn.disabled = false; AN.toast('沒有結束：' + AN.why(e)); });
   });
   var CAPS = [0, 10, 30, 60, 120];
@@ -1681,6 +1808,7 @@
 
   AN.band = { open: open, leave: leave, T: T, state: function () {
     var x = b, a = audio(), so = cur();
-    return x ? { id: x.id, on: !!session(), phase: x.phase, playing: x.playing, i: x.i, song: so ? so.ncm : null, req: !!x.req, ctl: !!x.ctl, timer: !!x.timer, ask: x.ask, msgs: x.msgs.length, src: a ? a.getAttribute('src') || '' : '', paused: a ? a.paused : true } : null;
+    return x ? { id: x.id, on: !!session(), phase: x.phase, playing: x.playing, i: x.i, song: so ? so.score||so.ncm : null, req: !!x.req, ctl: !!x.ctl, timer: !!x.timer, ask: x.ask, msgs: x.msgs.length, src: a ? a.getAttribute('src') || '' : '', paused: x.score?x.score.paused:a ? a.paused : true,
+      ...(x.score?{time:x.score.currentTime,level:x.score.level}:{} ) } : null;
   } };
 })();
