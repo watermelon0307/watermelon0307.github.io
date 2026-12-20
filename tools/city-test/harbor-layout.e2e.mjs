@@ -9,10 +9,10 @@ await tour(async(a,b)=>{
     await u.get('#coast[data-mode=flat]').waitFor();
   };
   await flat(a);await flat(b);
-  await b.dock('rail');await b.panel('islands');await inspect('embark');
+  await b.dock('rail');await b.panel('harbor');await inspect('embark');
   await b.panel('embark');await b.get('#coast[data-region=islands][data-mode]').waitFor();
   await flat(b);await b.count(1);await inspect('hud');
-  await a.dock('rail');await a.panel('islands');await a.panel('embark');await b.count(2);
+  await a.dock('rail');await a.panel('harbor');await a.panel('embark');await b.count(2);
   await b.tap('help');await inspect('instructions');await b.panel('close');
   await b.dock('crew');await inspect('island-roster');await b.panel('close');
   await b.dock('rail');await inspect('departures');await b.panel('line',2);await inspect('sailing');

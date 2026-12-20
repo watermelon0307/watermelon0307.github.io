@@ -10,7 +10,10 @@ import {self} from './db.mjs';
 const cards=[[2,0,1],[1,2,0],[2,1,0]];
 const courses=[[13,9,5,6,2,3],[8,9,5,4,0,1,2,3],[13,14,10,9,8,4,5,1,2,3]];
 const enter=async u=>{
-  await u.dock('rail');await u.panel('islands');
+  await u.dock('rail');
+  assert.equal(await u.cmd('islands').count(),0);
+  await u.panel('harbor');
+  assert.equal(await u.cmd('tide-embark').count(),0);
   assert.equal((await u.state()).harbor.inside,false);
   await u.shot('embark');
   await u.panel('embark');

@@ -16,7 +16,7 @@ import * as team from './relay.mjs';
 
 const $=id=>document.getElementById('city-'+id);
 const shared=new Set(['back','exit','skip','close','mode','pad','step','minus','plus','left','right','north',
-  'vista','zone','area','nearest','active','walk','ride','index','rail','jobs','job','crew','islands','return','wave','spot','line','help','time']);
+  'vista','zone','area','nearest','active','walk','ride','index','rail','jobs','job','crew','harbor','return','wave','spot','line','help','time']);
 const code={
   LINK_GLASS_ACCESS:'目前沒有街區權限。',
   LINK_GLASS_HOST:'請由群主開啟街區。',
@@ -147,7 +147,7 @@ export class CompanyMap extends Coast{
     const f=this.form,d=this.world;
     if(this.atlas&&!['crew','wave'].includes(f.action))return harbor.panel(d,this.now,this.city,f,this.paths.distance,this.net.seat.name);
     switch(f.action){
-      case 'islands':return harbor.departure(d);
+      case 'harbor':return harbor.departure(d);
       case 'jobs':return team.offers(d,f,this.now);
       case 'job':return team.offer(d,this.now,jobs[f.id],this.paths.distance);
       case 'sort':return team.arrange(d,this.now,f);
@@ -205,7 +205,7 @@ export class CompanyMap extends Coast{
     const f=this.form;
     switch(action){
       case 'embark':case 'land':
-        if(f?.action===(action==='embark'?'islands':'return'))return this.commit(action,{confirm:true});
+        if(f?.action===(action==='embark'?'harbor':'return'))return this.commit(action,{confirm:true});
         return;
       case 'survey':case 'receive':{
         if(!this.atlas||f?.action!=='job')return;

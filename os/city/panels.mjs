@@ -81,7 +81,7 @@ export function rail(trip,distance){
   const first=on?p:closest(city,distance),origin=first.area;
   return {title:'環線電車',body:h`<div class="ct-note"><small>${t(on?'現在月臺':'最近車站')}</small>
     <h3>${name(first)}</h3>${!on?h`<p>${t(trip.shared?'抵達月臺後就能搭車。':'抵達月臺後就能搭車。每站經過九分鐘的城市時間。')}</p>${walk(first,distance)}`:''}</div>
-    ${on&&(!trip.shared||trip.harbor)?h`<button type="button" class="ct-item ct-tidal" data-city="islands">
+    ${on&&(!trip.shared||trip.harbor)?h`<button type="button" class="ct-item ct-tidal" data-city="${trip.shared?'harbor':'islands'}">
       ${mark('compass')}<span class="grow"><b>${t('潮汐列島')}</b>
       <small>${t('轉乘渡船，前往三座離島。')}</small></span>${mark('next')}</button>`:''}
     <div class="ct-list">${loop.filter(i=>i!==origin).map(i=>{
