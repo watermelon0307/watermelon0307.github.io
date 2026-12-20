@@ -1522,6 +1522,91 @@
     });
     return view;
   }
+  // A throwaway listening session over existing "later" references. There
+  // is no second playlist table. Each boundary is authorised again, and
+  // only literal local scores and captions can enter continuous playback.
+  const lineupPlans=new WeakMap(),LINEUP_LIMIT=12;
+  function lineupItem(row){
+    const studio=row.gen==='user'&&row.host==='me';
+    const basis=J(row.basis,{});
+    if(!studio&&!specialRow(row)||basis?.v!==1||studio&&basis.kind!=='studio'||
+        !Array.isArray(basis.facts)||typeof row.title!=='string'||!row.title.trim())return null;
+    const parts=J(row.segs,null);
+    if(!Array.isArray(parts)||!parts.length||parts.length>STUDIO_LIMITS.parts)return null;
+    let songs=0,ms=0;
+    for(const part of parts){
+      if(!studioFields(part,['caption','score','who','gen'])||
+          part.gen!==row.gen||part.who!==row.host||typeof part.score!=='string'||
+          typeof part.caption!=='string'||part.caption.length>2*STUDIO_LIMITS.text||
+          Array.from(part.caption).length>STUDIO_LIMITS.text||(!part.caption.trim()&&!part.score))return null;
+      if(part.score){
+        if(!Object.hasOwn(STUDIO_SCORES,part.score))return null;
+        ms+=48000;songs++;
+      }else ms+=Math.max(3500,230*Array.from(part.caption).length);
+    }
+    return {id:row.id,at:Number(row.created_at),title:row.title,parts:parts.length,
+      kind:studio?'studio':'special',songs,ms};
+  }
+  function fmLineup(D,id,p){
+    if(typeof D.current!=='function'||!L().current(D))return err('身分已變更，請重開電台。',409);
+    const room=fmReader(D,id);
+    if(!room||room.error)return room;
+    if(!p||p.v!==1||!['preview','episode'].includes(p.op))return err('請確認連播操作。');
+    const db=D.db,state=listenState(db,room.id);
+    if(state.error)return state;
+    const station=JSON.stringify([room.id,room.created_at,room.host]);
+    const queue=JSON.stringify(state.later.map(x=>[x.id,x.at]));
+    let plans=lineupPlans.get(db);
+    if(!plans){plans=new Map();lineupPlans.set(db,plans);}
+    const stamp=Date.now();
+    for(const [key,plan] of plans)if(plan.until<=stamp)plans.delete(key);
+    const signature=row=>JSON.stringify([row.id,row.created_at,row.host,row.gen,row.title,row.segs,row.basis]);
+    const stale=()=>err('連播清單已變更或失效，請重新預覽。',409);
+    if(p.op==='episode'){
+      if(!studioFields(p,['v','op','token','index'])||typeof p.token!=='string'||
+          !Number.isInteger(p.index)||p.index<0)return err('請選擇預覽過的節目。');
+      const plan=plans.get(p.token);
+      if(!plan||!plan.current()||plan.station!==station||plan.queue!==queue)return stale();
+      const ref=plan.refs[p.index];
+      if(!ref)return err('請選擇預覽過的節目。');
+      const row=listenEpisode(db,room.id,ref.id);
+      if(!row||signature(row)!==ref.signature||!lineupItem(row)){
+        plans.delete(p.token);return stale();
+      }
+      return {v:1,index:p.index,show:showView(row,L().accounts(db,true))};
+    }
+    if(!studioFields(p,['v','op','offset'])||!Number.isSafeInteger(p.offset)||
+        p.offset<0||p.offset%LINEUP_LIMIT!==0)return err('請重新選擇連播清單。');
+    // A station can have at most FM.shows live rows. Do not read scripts
+    // from any other station or follow an id supplied by the request.
+    const rows=new Map(),ids=[...new Set(state.later.map(r=>r.id).filter(k=>k&&k.length<=120))];
+    for(let i=0;i<ids.length;i+=150){
+      const batch=ids.slice(i,i+150);
+      const sql='SELECT id,host,gen,title,segs,basis,created_at FROM an_shows WHERE room=? AND deleted_at IS NULL AND id IN ('+
+        batch.map(()=>'?').join(',')+')';
+      for(const row of db.all(sql,room.id,...batch))rows.set(row.id,row);
+    }
+    const items=[],refs=[];
+    let total=0,skipped=0;
+    for(const r of state.later){
+      const row=rows.get(r.id);
+      if(!row||Number(row.created_at)!==r.at)continue;
+      rows.delete(r.id);
+      const item=lineupItem(row);
+      if(!item){skipped++;continue;}
+      if(total++<p.offset||items.length>=LINEUP_LIMIT)continue;
+      items.push(item);
+      refs.push({id:r.id,signature:signature(row)});
+    }
+    if(!items.length&&p.offset)return stale();
+    const token=items.length?D.id('fq_'):'';
+    if(token){
+      while(plans.size>=6)plans.delete(plans.keys().next().value);
+      plans.set(token,{current:D.current,station,queue,refs,until:stamp+4*3600000});
+    }
+    return {v:1,items,total,skipped,token,offset:p.offset,limit:LINEUP_LIMIT};
+  }
+
   function fmLibrary(D, id, p) {
     var room = fmReader(D, id);
     if (!room || room.error) return room;
@@ -1597,7 +1682,7 @@
     db.setSetting(FM_KEY.cfg, { dayCap: n });
     return fmCfgView(D);
   }
-  Object.assign(API, { FM: FM, FM_TAG: FM_TAG, FM_STEP: FM_STEP, FM_FROM: FM_FROM, fmAlbum: fmAlbum, fmStudio: fmStudio, fmLibrary: fmLibrary, fmSearch: fmSearch, fmEpisode: fmEpisode, fmStatus: fmStatus, fmAir: fmAir, fmSpecial: fmSpecial, fmPick: fmPick, fmDelete: fmDelete, fmPlayed: fmPlayed, fmCfg: fmCfgView, setFmCfg: setFmCfg });
+  Object.assign(API, { FM: FM, FM_TAG: FM_TAG, FM_STEP: FM_STEP, FM_FROM: FM_FROM, fmAlbum: fmAlbum, fmStudio: fmStudio, fmLibrary: fmLibrary, fmLineup, fmSearch: fmSearch, fmEpisode: fmEpisode, fmStatus: fmStatus, fmAir: fmAir, fmSpecial: fmSpecial, fmPick: fmPick, fmDelete: fmDelete, fmPlayed: fmPlayed, fmCfg: fmCfgView, setFmCfg: setFmCfg });
 
   // ======================================================================
   // 深夜故事（F2）：主持人（你的角色）寫給你的睡前故事，存成這個電台的一集（an_shows，basis.kind 'story'；沒有新表、沒有新欄位）
