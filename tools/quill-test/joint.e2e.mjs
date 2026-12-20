@@ -36,7 +36,7 @@ async function open(u,id,width,media){
   const submit=async(op,fields={})=>{
     for(const [name,value] of Object.entries(fields)){
       const el=form(op).locator('[name='+name+']');
-      if(await el.evaluate(x=>x.tagName)==='SELECT')await el.selectOption(value);
+      if(await el.evaluate(x=>x.tagName)==='SELECT')await el.selectOption({value});
       else await el.fill(value);
     }
     await form(op).locator('[type=submit]').tap();await ready();
@@ -261,6 +261,73 @@ try{
   await a.get('#joint').waitFor({state:'detached'});
   for(const u of peers){assert.deepEqual(u.leaks,[]);assert.equal(u.errors,0);}
   console.log('PASS card-only project, playback stopped by remote withdrawal, private copy, suspend clears unsent draft');
+
+  // A new grant starts from scratch. Converting a personal copy does not
+  // authorize submitting additional track metadata on either device.
+  await a.act('home').tap();await a.act('reel').tap();await a.key('open').waitFor();
+  await a.tap('open');await a.tap('tab','layers');
+  a.p.once('dialog',d=>d.accept());
+  await a.get('.sound-bank summary').tap();await a.tap('layer-reuse');
+  await a.submit('layer',{start:'0.2',from:'0.3',to:'1.5',volume:'32',fadeIn:'0.2',fadeOut:'0.1'});
+  await a.tap('back');await a.tap('back');await a.act('desk').tap();await a.act('room',id).tap();
+  await a.wait(18);await a.enter();await b.enter();
+  await a.confirm('grant');await b.wait(19);
+  assert.equal(await a.key('tracks').count(),0);
+  await b.confirm('grant');await a.wait(20);
+  await a.key('tracks').waitFor();
+  await a.tap('source');
+  assert.equal(await a.key('select').count(),0);
+  assert.match(await a.get('#joint').innerText(),/需雙方先開啟多軌/);
+  await a.tap('return');await a.tap('tracks');
+  assert.equal(await a.form('confirm').locator('[name=yes]').isChecked(),false);
+  await a.tap('return');
+  assert.equal(a.posts.filter(x=>x.p_op==='tracks').length,0);
+  await a.confirm('tracks');await b.wait(21);
+  await a.tap('source');assert.equal(await a.key('select').count(),0);await a.tap('return');
+  await b.confirm('tracks');await a.wait(22);
+  await a.get('[data-track-consent]').filter({hasText:'多軌共剪已開啟'}).waitFor();
+  await a.tap('source');await a.tap('select',0);await a.tap('tab','layers');
+  assert.equal(await a.key('pick').count(),0);
+  await a.get('.sound-bank summary').tap();await a.tap('layer-reuse');
+  await a.submit('layer',{track:'2',start:'0.6',from:'0.7',to:'1.8',volume:'24',fadeOut:'0.4'});
+  await a.tap('layer-split');await a.submit('layer-split',{at:'0.4'});
+  await a.tap('undo');assert.equal(await a.get('[data-reel=layer-select]').count(),2);
+  await a.tap('redo');assert.equal(await a.get('[data-reel=layer-select]').count(),3);
+  await a.tap('layer-copy');await a.tap('layer-delete');
+  await screen(a,'layers');await a.tap('proof');
+  assert.equal(await a.get('[data-change=layer]').count(),3);
+  await a.confirm('submit');await b.wait(23);
+  await b.tap('review');await screen(b,'mix-diff');
+  const change=b.get('[data-change=layer]').nth(2);
+  assert.match(await change.innerText(),/音軌 3 · 24%/);
+  assert.match(await change.innerText(),/淡出（秒） 0.4/);
+  const pending=await view(a,id,23);
+  assert.equal(pending.plan,null);
+  assert.deepEqual(pending.proposal.layers.map(v=>[v.track,v.start,v.from,v.to,v.volume,v.fadeIn,v.fadeOut]),
+    [[0,2,3,15,32,2,1],[2,6,7,11,24,0,0],[2,10,11,18,24,0,4]]);
+  for(const part of pending.proposal.layers)assert.equal(part.media.hash,hash('audio'));
+  await preview(b,true,false);await b.confirm('approve');await a.wait(24);
+  await b.tap('edit');await b.tap('tab','layers');await b.tap('layer-select',1);
+  await b.submit('layer',{volume:'39',fadeIn:'0.2'});
+  await b.tap('proof');assert.equal(await b.get('[data-change=layer]').count(),1);
+  await b.confirm('submit');await a.wait(25);
+  await a.tap('review');assert.equal(await a.get('[data-change=layer]').count(),1);
+  await a.confirm('approve');await b.wait(26);
+  const accepted=await view(b,id,26);
+  assert.equal(accepted.version,2);assert.equal(accepted.plan.layers[1].volume,39);
+  assert.equal(accepted.until,pending.until);assert.equal(accepted.proposal,null);
+  await b.confirm('save');await b.get('#joint [data-feedback]').filter({hasText:'個人專案'}).waitFor();
+  await a.confirm('revoke');await b.wait(27);await b.get('#joint').waitFor({state:'detached'});
+  assert.equal((await view(a,id,27)).token,null);
+  for(const u of peers){
+    await u.act('home').tap();await u.act('reel').tap();await u.key('open').waitFor();
+    await u.tap('open');await u.tap('tab','layers');
+    assert.equal(await u.get('[data-reel=layer-select]').count(),u===a?1:3);
+    assert.equal(await u.get('[data-reel=match]').count(),u===a?0:2);
+    assert.equal(u.posts.filter(o=>o.p_op==='tracks').length,1);
+    assert.deepEqual(u.leaks,[]);assert.equal(u.errors,0);
+  }
+  console.log('PASS two track grants, scoped source picker, undo, split, exact review diff, linked local preview, revision and private copies');
 }catch(err){
   for(const u of peers)if(u.get)try{
     const state=await u.get('#quill').evaluate(el=>[el.querySelector('.cover')?.dataset.tick,

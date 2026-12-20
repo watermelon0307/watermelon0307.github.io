@@ -79,6 +79,6 @@ await withAngel(async page=>{
   }
   if(issues.length)console.log('Issues',issues.length,JSON.stringify(issues.slice(0,4)));
   assert.deepEqual(exceptions,[]);assert.deepEqual(network,[]);assert.equal(issues.length,0);
-  assert.equal(count,360);
+  assert.equal(count,18*sizes.length*languages.length);
   console.log(count,'shared editing layouts, long labels, 5 locales and up to 125% text without private requests');
 },{width:320,height:568});
