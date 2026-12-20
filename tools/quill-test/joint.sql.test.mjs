@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import {desk,offer,act,state,uuid,lookup,history,list,note,script} from './db.mjs';
 import {normalize,create,frame} from '../../os/quill/reel-model.mjs';
 const sql=name=>readFileSync(new URL('../../supabase/migrations/'+name+'.sql',import.meta.url),'utf8');
-const migration=sql('20270207_warmth_studio_cut');
+const legacyCut=sql('20270207_warmth_studio_cut'),tracks=sql('20270208_warmth_studio_layers');
+const migration=legacyCut+'\n'+tracks;
 const movie={kind:'video',hash:'a'.repeat(64),ticks:25,bytes:400};
 const sound={kind:'audio',hash:'b'.repeat(64),ticks:48,bytes:670};
 const photo={kind:'photo',hash:'c'.repeat(64),ticks:3000,bytes:830};
@@ -186,4 +187,99 @@ await desk(async({a,b,pg,query})=>{
   assert.equal((await query('select * from warmth_studio_private.cuts')).length,0);
   await assert.rejects(read(a),/ACCESS/);
   console.log('PASS unrelated desk update invalidates review, separate permissions, rate limit and unfriend');
+});
+
+await desk(async({a,b,a2,b2,c,pg,query})=>{
+  await pg.query(sql('20270201_warmth_studio_takes'));
+  await pg.query(legacyCut);
+  const {id}=await offer(a,b,note());await act(b,id,1,'join');
+  const read=async(z,known=null)=>z.call('studio_cut_view',id,z.pid,(await state(z,id)).tick,known);
+  const doAt=(z,view,op,body={},key=uuid(),yes=true)=>z.call('studio_cut',id,z.pid,key,view.tick,op,yes,view.token,body);
+  const go=async(z,op,body={},key=uuid())=>doAt(z,await read(z),op,body,key);
+  await go(a,'grant');await go(b,'grant');await go(a,'submit',cut);
+  const before=await read(a);assert.equal(before.layers,undefined);
+  await pg.query(tracks);await pg.query(tracks);
+  const upgraded=await read(a);
+  assert(upgraded.layers);assert.equal(upgraded.mine_tracks,false);assert.equal(upgraded.peer_tracks,false);
+  for(const prop of ['plan','proposal','mine','token','tick','own','peer','version','until']){
+    assert.deepEqual(upgraded[prop],before[prop],prop);
+  }
+  for(const role of ['anon','service_role','authenticated']){
+    const [{v1,v2,internal,table0}]=await query(`select
+      has_function_privilege('${role}','public.warmth_link_studio_cut_view(uuid,uuid,int,uuid)','execute') v1,
+      has_function_privilege('${role}','public.warmth_link_studio_cut(uuid,uuid,uuid,int,text,boolean,uuid,jsonb)','execute') v2,
+      has_function_privilege('${role}','warmth_studio_private.validate_cut(jsonb)','execute') internal,
+      has_table_privilege('${role}','warmth_studio_private.cuts','select,insert,update,delete') table0`);
+    assert.equal(v1,role==='authenticated');assert.equal(v2,v1);assert(!internal&&!table0);
+  }
+  await assert.rejects(go(b,'tracks'),/REVIEW/);
+  await go(b,'approve');
+  const sound0={media:sound,track:0,start:1,from:2,to:12,volume:99,fadeIn:3,fadeOut:7};
+  const doc=normalize({...cut,format:'warmth.cut/2',layers:[
+    sound0,{...sound0,start:11},{...sound0,track:1},{...sound0,track:3,start:2990}
+  ]});
+  const review=await read(b),key=uuid();
+  await assert.rejects(doAt(c,review,'tracks'),/ACCESS/);
+  await assert.rejects(doAt(a,review,'tracks',{},uuid(),false),/CONFIRM/);
+  await assert.rejects(doAt(a,review,'tracks',{share:true}),/INPUT/);
+  await assert.rejects(go(b,'submit',doc),/OPTIN/);
+  const receipt=await doAt(a,review,'tracks',{},key);
+  assert(!receipt.duplicate);assert((await doAt(a2,review,'tracks',{},key)).duplicate);
+  await assert.rejects(doAt(a2,review,'grant',{},key),/REQUEST/);
+  await assert.rejects(doAt(b2,review,'tracks'),/CHANGED/);
+  const half=await read(b);assert(!half.mine_tracks&&half.peer_tracks);
+  assert.equal(half.until,before.until);assert.equal(half.version,1);assert.deepEqual(half.plan,cut);
+  await assert.rejects(go(a,'tracks'),/OPTIN/);
+  for(const z of [a,b])await assert.rejects(go(z,'submit',doc),/OPTIN/);
+  await go(b,'tracks');
+  const joint=await read(a2);assert(joint.mine_tracks&&joint.peer_tracks);
+  assert.notEqual(half.token,joint.token);assert.equal(joint.until,before.until);
+  console.log('PASS multitrack migration on an active Cut/1 review, permissions, two grants, retries and fixed expiry');
+  const invalid=[
+    o=>o.format='warmth.cut/1',o=>delete o.layers,o=>o.layers=[],o=>o.layers=null,o=>o.layers=[null],
+    o=>o.layers=[true],o=>o.layers='x',o=>o.layers[0].file='name.wav',o=>delete o.layers[0].from,
+    o=>o.layers[0].media={...sound,url:'file:///private'},o=>o.layers[0].media=movie,
+    o=>o.layers[0].media={...sound,bytes:10},o=>o.layers[0].media={...sound,ticks:14},
+    o=>o.layers[0].track=-1,o=>o.layers[0].track=4,o=>o.layers[0].track='0',o=>o.layers[0].track=false,
+    o=>o.layers[0].volume=null,o=>o.layers[0].volume=-1,o=>o.layers[0].volume=101,
+    o=>o.layers[0].from=10,o=>o.layers[0].to=49,o=>o.layers[0].to=11,o=>o.layers[0].start=-1,
+    o=>o.layers[3].start=2991,o=>o.layers[0].start=1.5,o=>o.layers[0].fadeIn=4,
+    o=>o.layers[0].fadeOut=8,o=>o.layers[0].fadeOut=-1,o=>o.layers[1].start=10,
+    o=>o.layers[2].track=0,o=>o.layers[0].start=12,o=>o.layers[0].start=16,
+    o=>o.layers=Array.from({length:25},(_,i)=>({...sound0,start:i*10})),
+    o=>o.layers=Array.from('def',ch=>({...sound0,track:ch.charCodeAt(0)-100,
+      media:{...sound,hash:ch.repeat(64),bytes:67108864}}))
+  ];
+  for(const mutate of invalid){
+    const bad=structuredClone(doc);mutate(bad);
+    assert.throws(()=>normalize(bad),/CUT_/,String(mutate));
+    await assert.rejects(doAt(a,joint,'submit',bad),/LINK_STUDIO_CUT/,String(mutate));
+  }
+  assert((await read(b2,joint.token)).same);
+  const submitKey=uuid();
+  await go(a,'submit',doc,submitKey);
+  const pending=await read(b2);
+  assert.deepEqual(pending.proposal,doc);assert.deepEqual(pending.plan,cut);
+  for(const value of [await read(a,pending.token),await state(a,id),await history(b,id),await list(b),await lookup(a,submitKey)])privateData(value);
+  await pg.query(tracks);
+  await assert.rejects(go(a2,'approve'),/REVIEW/);
+  await go(b2,'approve');
+  const chosen=await read(a);assert.deepEqual(chosen.plan,doc);assert.equal(chosen.version,2);
+  const largest=normalize({...doc,clips:Array(48).fill(frame(movie,'🍃'.repeat(80))),
+    layers:Array.from({length:24},(_,i)=>({...sound0,start:10*i}))});
+  await go(b,'submit',largest);await go(a,'approve');
+  assert.deepEqual((await read(b)).plan,largest);
+  await go(a,'submit',cut);await go(b,'approve');
+  assert.equal((await read(a)).plan.format,'warmth.cut/1');
+  await go(b,'submit',doc);await go(a,'revoke');
+  assert.equal((await read(b)).token,null);
+  await go(a,'grant');await assert.rejects(go(a,'tracks'),/OPTIN/);await go(b,'grant');
+  const reset=await read(a);assert(!reset.mine_tracks&&!reset.peer_tracks&&!reset.plan&&!reset.proposal);
+  await assert.rejects(go(a,'submit',doc),/OPTIN/);
+  await go(b,'tracks');await go(a,'tracks');await go(a,'submit',doc);
+  const last=await read(b);
+  await pg.query("update warmth_studio_private.cuts set until_at=now()-interval '1 second'");
+  assert.equal((await read(a,last.token)).token,null);
+  await assert.rejects(doAt(b,last,'approve'),/CHANGED/);
+  console.log('PASS',invalid.length,'invalid mixes refused by SQL and the editor, 24 sounds + 48 shots, revoke, expiry and return to Cut/1');
 });
