@@ -180,7 +180,7 @@
       guard();
       return {items:detached()};
     }
-    function remove(cmd){
+    function remove(cmd,city){
       guard();
       const keys=['line','created','updated','revision','key'];
       check(same(cmd,[...keys,'confirm'])&&cmd.confirm===true);
@@ -188,8 +188,9 @@
       db.tx(()=>{
         const item=detached().find(o=>keys.every(k=>o[k]===cmd[k]));
         check(item,'version_changed',409);
-        const doc=db.get('SELECT data FROM world_journals WHERE line=?',item.line);
+        const doc=db.get('SELECT * FROM world_journals WHERE line=?',item.line);
         check(doc&&good(read(doc.data)),'newer_journal',409);
+        check(doc.coast==null||city?.good(read(doc.coast)),'newer_coast',409);
         db.run(`DELETE FROM world_journals WHERE line=? AND revision=?
           AND NOT EXISTS(SELECT 1 FROM dl_lines WHERE id=?)`,item.line,item.revision,item.line);
         check(db.get('SELECT changes() AS n').n===1,'version_changed',409);
@@ -197,17 +198,23 @@
       host.changed({revision:cmd.revision},'');
       return {removed:true};
     }
-    function snapshot(m){
+    function snapshot(m,city){
       const row=table()?db.get('SELECT * FROM world_journals WHERE line=?',m.line):null;
-      if(!row)return {revision:0,state:defaults(),last:null};
-      check(match(m,row),'line_unavailable',409);
-      const doc=read(row.data),last=read(row.receipt);
-      check(int(row.revision)&&good(doc)&&validKey(last?.key),'newer_journal',409);
-      return {revision:row.revision,state:doc,last};
+      const s={revision:0,state:defaults(),last:null};
+      if(row){
+        check(match(m,row),'line_unavailable',409);
+        s.state=read(row.data);s.last=read(row.receipt);s.revision=row.revision;
+        check(int(s.revision)&&good(s.state)&&validKey(s.last?.key),'newer_journal',409);
+      }
+      if(city){
+        s.coast=row?.coast==null?city.initial():read(row.coast);
+        check(city.good(s.coast),'newer_coast',409);
+      }
+      return s;
     }
     function view(m,s,result={}){
       const dayNumber=day(host.now());
-      return {...m,state:s.state,revision:s.revision,day:dayNumber,offer:host.offer(),...result};
+      return {...m,state:s.state,revision:s.revision,day:dayNumber,offer:host.offer(),...(s.coast?{coast:s.coast}:{}),...result};
     }
     function load(t){
       guard();
@@ -233,21 +240,37 @@
       }
       return load(meta(row,ch));
     }
-    function update(cmd){
+    function coast(cmd,city){
+      guard();
+      if(same(cmd,target)){
+        const m=getTarget(cmd);
+        return view(m,snapshot(m,city));
+      }
+      return update(cmd,city);
+    }
+    function update(cmd,city=null){
       guard();
       check(same(cmd,[...target,'revision','op','payload','key'])&&int(cmd.revision)&&validKey(cmd.key)&&
         typeof cmd.op==='string'&&obj(cmd.payload)&&JSON.stringify(cmd.payload).length<=2048);
       check(host.writable(),'profile_changed',409);
       const info=db.tx(()=>{
-        const m=getTarget(cmd),s=snapshot(m),now=host.now();
+        const m=getTarget(cmd),s=snapshot(m,city),now=host.now();
         const {key,op,payload}=cmd;
-        const sig=JSON.stringify([cmd.revision,op,payload]);
+        const sig=JSON.stringify(city?['coast',cmd.revision,op,payload]:[cmd.revision,op,payload]);
         if(s.last?.key===key){
           check(s.last.sig===sig,'version_changed',409);
           return view(m,s,{...s.last.result,duplicate:true});
         }
         check(s.revision===cmd.revision&&int(s.revision+1),'version_changed',409);
-        const result=decide(s.state,op,payload,now,op==='collect'?host.offer():null);
+        const result=city?city.advance(s.coast,op,payload):decide(s.state,op,payload,now,op==='collect'?host.offer():null);
+        if(city&&result.code){
+          // A stamp can be claimed from either connected city scene.
+          // Both use the same album key, never replacing an existing note.
+          check(cities.some(k=>'city-'+k===result.code));
+          check(!s.state.album.some(a=>a.code===result.code),'already_collected',409);
+          s.state.album.unshift({code:result.code,at:now,note:''});
+          result.fresh=true;
+        }
         check(good(s.state));
         const data=JSON.stringify(s.state);
         check(data.length<=32768);
@@ -262,10 +285,21 @@
             stamp=stamp||? WHERE line=? AND revision=?`,now,data,receipt,stamp,m.line,s.revision);
           check(db.get('SELECT changes() AS n').n===1,'version_changed',409);
         }
+        if(city){
+          // Leave old v1 data intact. Older clients use explicit columns,
+          // so a note edit or room update cannot drop this extension.
+          if(!db.all('PRAGMA table_info(world_journals)').some(r=>r.name==='coast')){
+            db.run('ALTER TABLE world_journals ADD COLUMN coast TEXT');
+          }
+          const content=JSON.stringify(s.coast);
+          check(content.length<=8192);
+          db.run('UPDATE world_journals SET coast=? WHERE line=? AND revision=?',content,m.line,s.revision+1);
+          check(db.get('SELECT changes() AS n').n===1,'version_changed',409);
+        }
         s.revision++;
         return view(m,s,result);
       });
-      if(cmd.op==='collect'){
+      if(!city&&cmd.op==='collect'){
         host.consume(cmd.payload.token);
         info.offer=host.offer();
       }
@@ -279,7 +313,7 @@
         return !!row&&getTarget(row).cid===cid;
       }catch{return false}
     }
-    return Object.freeze({listing,load,create,update,visible,retired,remove});
+    return Object.freeze({listing,load,create,update:cmd=>update(cmd),coast,visible,retired,remove});
   }
   for(const v of Object.values(furniture))Object.freeze(v);
   const catalog=Object.freeze({

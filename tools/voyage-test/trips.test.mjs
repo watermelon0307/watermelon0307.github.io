@@ -291,3 +291,97 @@ test('five complete catalogues, original routes, world offers and unlocks agree 
     }
   }finally{delete globalThis.WarmthI18n}
 });
+
+import * as coast from '../../os/city/engine.mjs';
+import * as grid from '../../os/city/grid.mjs';
+
+test('city opens old journals read-only, uses a nullable extension and shares stamps, notes and receipts',t=>{
+  const {trips,start,db,env}=scenario(t);
+  const read=o=>trips.coast(scope(o),coast);
+  const act=(o,k,p)=>trips.coast(change(o,k,p),coast);
+  let a=start(),b=start(1);
+  assert.deepEqual(read(a).coast,coast.initial());
+  assert.equal(db.get("SELECT 1 FROM sqlite_master WHERE name='world_journals'"),undefined);
+  a=trips.update(run(a,'tide'));
+  assert(!db.all('PRAGMA table_info(world_journals)').some(v=>v.name==='coast'));
+  const before=JSON.stringify(a.state);
+  const ticket=change(a,'ride',{area:1});
+  a=trips.coast(ticket,coast);
+  assert.equal(a.coast.at,grid.pins[8].at);
+  assert.equal(JSON.stringify(a.state),before);
+  assert.equal(trips.coast(ticket,coast).duplicate,true);
+  assert.throws(()=>trips.coast({...ticket,payload:{area:2}},coast),/version_changed/);
+  assert.throws(()=>trips.update(ticket),/version_changed/);
+  assert.deepEqual(read(b).coast,coast.initial());
+  b=trips.update(run(b,'peak'));
+  assert.equal(db.get('SELECT coast FROM world_journals WHERE line=?',b.line).coast,null);
+  assert.deepEqual(read(b).coast,coast.initial());
+  for(const n of [9,10,11,8]){
+    const moves=grid.routes(a.coast.at).path(grid.pins[n].at);
+    a=act(a,'walk',{moves});
+  }
+  assert.throws(()=>act(a,'district',{area:2,confirm:true}),/platform/);
+  const stamp=change(a,'district',{area:1,confirm:true});
+  const prev=env.save.length;
+  a=trips.coast(stamp,coast);
+  assert.equal(env.save.length,prev+1);assert.equal(env.save.at(-1)[1],stamp.key);
+  assert(a.fresh);assert.equal(a.code,'city-alley');
+  assert.equal(trips.coast(stamp,coast).duplicate,true);
+  assert.equal(env.save.length,prev+1);
+  assert(trips.visible(a.cid,stamp.key));
+  assert.equal(a.state.album.length,2);
+  assert.equal(YWVoyage.catalog.unlocked(a.state,'city'),true);
+  const copy=trips.update(change(a,'write',{code:'city-alley',note:'一張老車票'}));
+  assert.throws(()=>act(a,'ride',{area:2}),/version_changed/);
+  assert.throws(()=>act(copy,'district',{area:1,confirm:true}),/already_collected/);
+  env.ticket={code:'city-alley',token:randomUUID()};
+  assert.throws(()=>trips.update(change(copy,'collect',env.ticket)),/already_collected/);
+  assert.equal(read(copy).state.album[0].note,'一張老車票');
+  assert.deepEqual(read(copy).coast,a.coast);
+  assert(!('coast' in trips.load(scope(a))));
+  assert(!JSON.stringify(trips.listing()).includes('一張老車票'));
+  assert.equal(read(b).state.album.length,1);
+});
+test('permission changes, newer format, event scope and interrupted city writes preserve both records',t=>{
+  const {trips,start,db,env}=scenario(t);
+  const a=start(),read=()=>trips.coast(scope(a),coast);
+  const changeCity=change(a,'rest',{hour:17});
+  env.fail=true;
+  assert.throws(()=>trips.coast(changeCity,coast),/disk full/);
+  assert.equal(db.get("SELECT 1 FROM sqlite_master WHERE name='world_journals'"),undefined);
+  env.fail=false;
+  env.write=false;assert.throws(()=>trips.coast(changeCity,coast),/profile_changed/);
+  env.write=true;
+  const b=trips.coast(changeCity,coast);
+  env.chars[0].disabled=true;
+  assert.throws(read,/line_unavailable/);
+  assert.throws(()=>trips.coast(change(b,'ride',{area:2}),coast),/line_unavailable/);
+  env.chars[0].disabled=false;
+  for(const patch of [{cid:'b'},{created:17},{born:731}])
+    assert.throws(()=>trips.coast({...scope(a),...patch},coast),/line_unavailable/);
+  const save=db.get('SELECT * FROM world_journals WHERE line=?',a.line);
+  env.fail=true;
+  assert.throws(()=>trips.coast(change(b,'ride',{area:2}),coast),/disk full/);
+  assert.deepEqual(db.get('SELECT * FROM world_journals WHERE line=?',a.line),save);
+  env.fail=false;
+  db.run('UPDATE world_journals SET coast=? WHERE line=?','{"v":307}',a.line);
+  assert.throws(read,/newer_coast/);
+  assert.throws(()=>trips.coast(change(b,'rest',{hour:7}),coast),/newer_coast/);
+  assert.equal(trips.update(run(b,'tide')).revision,b.revision+1);
+  assert.equal(db.get('SELECT coast FROM world_journals WHERE line=?',a.line).coast,'{"v":307}');
+});
+
+test('an explicit deleted-world cleanup checks the private city version before deleting anything',t=>{
+  const {start,db,trips}=scenario(t);
+  const one=start();
+  const state=trips.coast(change(one,'ride',{area:5}),coast);
+  db.run('DELETE FROM dl_lines WHERE id=?',one.line);
+  db.setSetting('dl:gone',[one.line]);
+  const request={...trips.retired().items[0],confirm:true};
+  assert.throws(()=>trips.remove(request),/newer_coast/);
+  db.run('UPDATE world_journals SET coast=? WHERE line=?','{"v":77}',one.line);
+  assert.throws(()=>trips.remove(request,coast),/newer_coast/);
+  db.run('UPDATE world_journals SET coast=? WHERE line=?',JSON.stringify(state.coast),one.line);
+  assert.equal(trips.remove(request,coast).removed,true);
+  assert.equal(trips.retired().items.length,0);
+});

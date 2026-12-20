@@ -48674,8 +48674,21 @@ function ywCoreApp(e) {
   api.post('/api/core/voyage/read',run((c,h,b)=>ywWorldTrips(A,h).load(b)));
   api.post('/api/core/voyage/create',run((c,h,b)=>ywWorldTrips(A,h).create(b)));
   api.post('/api/core/voyage/change',run((c,h,b)=>ywWorldTrips(A,h).update(b)));
+  const cityJournal=op=>async c=>{
+    const owner=ywSessionOwner(),epoch=Go(A),file=ywFileEpoch;
+    let city;
+    try{city=await import('./os/city/engine.mjs');}
+    catch{
+      // Older offline journals without a city still support explicit cleanup.
+      // remove() refuses records with a nonempty coast if the reader is missing.
+      if(op!=='remove')return c.json({error:'unavailable'},503);
+    }
+    if(owner!==ywSessionOwner()||epoch!==Go(A)||file!==ywFileEpoch)return c.json({error:'profile_changed'},409);
+    return run((ctx,h,b)=>ywWorldTrips(A,h)[op](b,city))(c);
+  };
+  api.post('/api/core/voyage/coast',cityJournal('coast'));
   api.get('/api/core/voyage/retired',run((c,h)=>ywWorldTrips(A,h).retired()));
-  api.post('/api/core/voyage/remove',run((c,h,b)=>ywWorldTrips(A,h).remove(b)));
+  api.post('/api/core/voyage/remove',cityJournal('remove'));
   api.get('/api/core/widgets',run((c,h)=>ywWidgetService(A,h).read(c.req.query('desk'),c.req.query('preview')==='1')));
   api.post('/api/core/widgets',run((c,h,b)=>ywWidgetService(A,h).write(b)));
   api.get('/api/core/stage/actors',run(()=>En(A.db)
