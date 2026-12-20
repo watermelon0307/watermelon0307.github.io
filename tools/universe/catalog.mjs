@@ -112,7 +112,7 @@ export const modules = [
   ["Mystery Club",6,12,28,36],
   ["WARMTH Agent",30,33,35],
   ["Workflow Studio",31,32,34],
-  ["WARMTH Academy",25,27],
+  ["WARMTH Academy",25,27,28],
   ["WARMTH Creator",38],
   ["WARMTH Marketplace",39],
   ["WARMTH Developer",40,41]
@@ -160,7 +160,7 @@ export const moduleScope=[
   "可與好友或群組合作推理，經全員同意後邀請 AI 提示",
   "可建立多代理分工、單步核准、用量收據",
   "可建立技能、流程版本、雲端排程與裝置接手",
-  "可進入學習與練習功能",
+  "可用 12 種語言模擬考、重練錯題，部分等級開發中",
   "開發中·可共編內建分鏡，自錄影音協作待開發",
   "可送審、檢舉及安裝免費模組，支援多版本共存",
   "可編輯、簽署、送審及撤回，跨裝置金鑰移轉開發中"
