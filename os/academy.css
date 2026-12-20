@@ -27,7 +27,7 @@
 
 .ac-view { position: absolute; inset: 0; overflow-y: auto; padding: 0 0 48px; scrollbar-width: none; overscroll-behavior: contain; }
 .ac-view::-webkit-scrollbar { display: none; }
-.ac-view.anim > * { animation: acIn .42s var(--ease) both; }
+.ac-view.anim > * { animation: acIn 80ms var(--ease) both; }
 @keyframes acIn { from { opacity: 0; transform: translateY(8px); } }
 .ac-view.v-lang { display: flex; flex-direction: column; padding-bottom: 14px; }
 .ac-view.v-lang > * { flex: none; }
@@ -389,4 +389,12 @@
 
 .ac-toast { position: absolute; left: 50%; bottom: 96px; z-index: 60; max-width: 320px; padding: 10px 16px; border-radius: 16px; transform: translate(-50%, 10px); opacity: 0; pointer-events: none; font-size: 13px; line-height: 1.6; text-align: center; color: #fff; background: rgba(42, 36, 32, .94); transition: opacity .25s, transform .25s var(--ease); }
 .ac-toast.on { opacity: 1; transform: translate(-50%, 0); }
+/* Floating buttons and the dock already have a 92% opaque surface.
+   Avoid re-blurring the entire moving background on each touch frame. */
+@media (pointer: coarse), (max-width: 740px) {
+  #acroot .ac-ic, #acroot .ac-dock { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  #acroot .ac-view.anim > * { animation: none; }
+}
+html.wk-lite #acroot .ac-ic, html.wk-lite #acroot .ac-dock { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.wk-lite #acroot .ac-view.anim > *, html.wk-lite #acroot .ac-float i, html.wk-lite #acroot .ac-path li.here .ring { animation: none; }
 @media (prefers-reduced-motion: reduce) { #acroot *, #acroot *::before, #acroot *::after { animation: none !important; transition: none !important; } }
