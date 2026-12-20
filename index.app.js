@@ -2923,6 +2923,7 @@ class FIA {
   saveFailed = false;
   messageRevision = 0;
   listRevision = 0;
+  roleRevision = 0;
   sqlChanged = true;
   dirty(sql, deviceOnly=false) {
     if (!deviceOnly) this.sqlChanged=true;
@@ -2934,6 +2935,7 @@ class FIA {
     }
     // jobs 和 inner_state 的背景寫入不會更動角色資料。
     if (!sql || /\b(characters|rollback|attach|detach|vacuum)\b/i.test(sql)) this.characterRows.clear();
+    if (!sql || /\b(characters|relations|rules|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.roleRevision;
     // During a write the first edit owns the deadline. If autoFlush has
     // already requested the next copy, further edits share it.
     if (this.pendingSave && this.changed) return;
@@ -29144,9 +29146,10 @@ function TpA(e, A, t) {
 }
 function OpA(e) {
   const { character: A } = e, { data: t, direction, ageContext } = ywFanPrompt(A), i = [
-    `- 和使用者的關係：${t.relation || "很親近的人"}`,
+    `- 和使用者的關係：${t.relation || (e.group?"群主與群友，不推測其他交情":"很親近的人")}`,
     /*ywBondP1*/
     function() {
+      if(e.roomRelation)return "";
       try {
         var q = JSON.parse(localStorage.getItem("warmth.bond." + A.id) || "null");
         if (!q || !q.t) return "";
@@ -29169,7 +29172,7 @@ function OpA(e) {
     t.background && `- 背景故事：${t.background}`,
     ...ywKinTone(m$(t.personality), t).map((s) => `- ${s}`),
     ...ywKinTone(p$(t.personality), t).map((s) => `- ${s}`),
-    t.speech.catchphrases.length ? `- 口頭禪（自然地用，不要每句都塞）：${t.speech.catchphrases.join("、")}` : "- 沒有特別的口頭禪",
+    e.opening ? "" : t.speech.catchphrases.length ? `- 口頭禪（自然地用，不要每句都塞）：${t.speech.catchphrases.join("、")}` : "- 沒有特別的口頭禪",
     t.speech.emojis.length ? `- 常用表情：${t.speech.emojis.join(" ")}` : "- 幾乎不用 emoji",
     `- 訊息長度：${{ short: "很短，常常一則只有幾個字", medium: "一則一兩句", long: "習慣打比較長的一段" }[t.speech.length]}`,
     `- 稱呼使用者：「${e.callUser}」`,
@@ -42989,6 +42992,128 @@ const Vi = { onUserText: (e, A, t, i) => {
 }, afterTurn: (e, A, t) => {
 }, turnNote: (e, A, t, i) => "", afterDateTurn: async (e, A) => null, actionNote: (e, A) => "", personaTail: (e, A) => "", afterReply: async (e, A, t, i, n, s, a) => [], busyDelay: async (e, A, t, i, n) => false };
 const ywGT = { private: "普通群聊（好友日常交流）", community: "興趣交流群", classroom: "班級群聊", family: "家庭群聊", game: "遊戲群聊", story: "劇情群聊（群像故事）", work: "工作群聊", secret: "秘密小屋（私人小型交流）" };
+
+// Both group entry points and the old POST share one transaction. The
+// idempotency receipt contains only the derived id and the request digest.
+// No script, chat text or character card is copied into the receipt.
+function ywCheckRoomTies(e,rows,prior=[]) {
+  for(const tie of rows){
+    if(prior.some(t=>t?.from===tie.from&&t.to===tie.to&&t.relation===tie.relation&&t.address===tie.address))continue;
+    const actor=zA(e.db,tie.from);
+    if(!ywStageAvailable(e,actor)||tie.to!=='user'&&!ywStageAvailable(e,zA(e.db,tie.to)))
+      throw Object.assign(new Error("請先確認雙方的群聊權限"),{groupSetup:true,status:409});
+    if(ywKinRelBad(e.db,tie.from,tie.to,tie.relation,tie.address)||
+       tie.to==='user'&&actor.data.familyLock&&!ywKinRelOk(tie.relation))
+      throw Object.assign(new Error("請核對家人角色的關係與稱呼"),{groupSetup:true,status:400});
+  }
+}
+async function ywCreateGroup(e,c,requireTicket=false){
+  const db=e.db, epoch=Go(e), profile=ywSessionOwner(), file=ywFileEpoch;
+  const valid=()=>profile&&profile===ywSessionOwner()&&epoch===Go(e)&&file===ywFileEpoch&&
+    globalThis.YWIdn?.isCurrent?.()!==false&&!gF&&!ywRestoreTransaction;
+  if(!valid())return c.json({error:"請重新確認使用中的帳號"},409);
+  const request=await c.req.json().catch(()=>null);
+  const engine=await import("./os/group-turns.mjs");
+  if(!valid())return c.json({error:"帳號已切換，請重新建立"},409);
+  if(!request||typeof request!=='object'||Array.isArray(request))return c.json({error:"請核對群組設定"},400);
+  if(requireTicket&&(!request.operationId||typeof request.owner!=="string"))
+    return c.json({error:"請重新開啟群組建立頁面"},400);
+  if(request.owner!==undefined&&request.owner!==JSON.parse(profile)[0])return c.json({error:"帳號已切換"},409);
+  try {
+    const spec=engine.groupStart(request);
+    const {members,title,links,opening,operationId}=spec;
+    const digest=raw=>Lo.createHash('sha256').update(raw).digest('hex');
+    const id=operationId?'c_g'+digest('local.group:'+operationId).slice(0,28):Ze('c_');
+    const stamp=operationId&&digest(JSON.stringify(spec));
+    const journal='group.create.v1';
+    const refuse=(message,status=409)=>{throw Object.assign(new Error(message),{groupSetup:true,status});};
+    const {room,duplicate,notice}=db.tx(()=>{
+      const prior=db.getSetting(journal,[]);
+      if(!Array.isArray(prior))refuse('請確認本機群組儲存狀態');
+      const seen=operationId&&prior.find(x=>x?.id===id);
+      if(seen){
+        if(stamp!==seen.stamp)refuse('這個操作編號已用於其他設定');
+        const previous=Xn(db,id);
+        if(!previous||previous.type!=='group')refuse('原群組已移除，請重新建立');
+        return {room:previous,duplicate:true};
+      }
+      if(db.get("SELECT 1 FROM conversations WHERE id=?",id))refuse('這次建立已處理，請先核對群組列表');
+      const actors=members.map(cid=>zA(db,cid));
+      if(!actors.every(a=>ywStageAvailable(e,a)))refuse('有角色暫停、隱藏、已移除或不允許群聊，請重新選擇');
+      if(spec.expected?.some(([name,t],i)=>actors[i].name!==name||actors[i].createdAt!==t))
+        refuse('選擇的角色已更動，請返回列表重新確認');
+      if(opening){
+        const provider=e.llm.get();
+        if(!provider||['mock','sandbox'].includes(provider.name))
+          refuse('開場需要可用的模型，也可以選擇自己先發言');
+      }
+      ywCheckRoomTies(e,spec.settings.roomTies);
+      for(const {a,b,text} of links){
+        if(ywKinRelBad(db,a,b,text,text))refuse('請核對家人角色的關係設定',400);
+        const prior=db.all("SELECT description FROM relations WHERE (a=? AND b=?) OR (a=? AND b=?)",a,b,b,a);
+        if(prior.some(x=>x.description!==text))refuse('已有不同的人際關係。請先核對角色關係，或留空沿用');
+      }
+      const at=e.now().getTime();
+      const settings=engine.firstSettings(spec,id,actors,ywGT[spec.settings.type],at,new Date());
+      db.run("INSERT INTO conversations(id,type,title,members,settings,created_at,last_message_at) VALUES(?,'group',?,?,?,?,?)",
+        id,title,JSON.stringify(members),JSON.stringify(settings),at,at);
+      for(const {a,b,text} of links)uf(e,a,b,text,text,true);
+      if(operationId)db.setSetting(journal,[...prior.slice(-255),{id,stamp}]);
+      const noticeId=Ze('m_');
+      db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES(?,?,'system','system',?,?,?)",
+        noticeId,id,"你建立了群組，邀請了 "+actors.map(x=>x.name).join("、"),JSON.stringify({noMem:at}),at);
+      return {room:Xn(db,id),duplicate:false,notice:ea(db.get("SELECT * FROM messages WHERE id=?",noticeId))};
+    });
+    if(!duplicate){
+      e.bus.publish({type:"message",message:notice});
+      if(opening&&valid())bQ(e,room,null,{opening}).catch(err=>console.error('[群組開場]',err?.name));
+    }
+    return c.json(duplicate?{...room,duplicate:true}:room);
+  } catch(err) {
+    if(err?.groupSetup)return c.json({error:err.message},err.status);
+    throw err;
+  }
+}
+// The roster, notice and permission boundary are one change. An invitation
+// is a local edit, not a request to any model or external social service.
+function ywChangeGroup(e,c,room,request,engine) {
+  if((request.settings&&Object.keys(request.settings).length)||
+    Object.keys(request).some(k=>!['members','ifMembers','ifJoinedAt','expected','owner','settings'].includes(k)))
+    return c.json({error:"請分開儲存群組設定與成員名單"},400);
+  if(request.owner!==undefined&&request.owner!==JSON.parse(ywSessionOwner())[0])
+    return c.json({error:"帳號已切換"},409);
+  try{
+    const {members,expected}=request, {same,added,left}=engine.casting(room.members,request);
+    if(same)return c.json(room);
+    if(request.ifJoinedAt!==undefined&&JSON.stringify(request.ifJoinedAt)!==JSON.stringify(room.settings?.joinedAt||{}))
+      return c.json({error:"成員名單有更新，請重新確認"},409);
+    const {db}=e;
+    const joining=added.map(id=>zA(db,id));
+    if(!joining.every(ch=>ywStageAvailable(e,ch)&&(!expected||(
+      expected[members.indexOf(ch.id)]?.[0]===ch.name&&expected[members.indexOf(ch.id)]?.[1]===ch.createdAt))))
+      return c.json({error:"角色或互動權限有更新，請先重新確認成員"},409);
+    const text=[left.length&&left.map(id=>zA(db,id)?.name||"成員").join("、")+" 離開了群組",
+      joining.length&&joining.map(ch=>ch.name).join("、")+" 加入了群組"].filter(Boolean).join("。");
+    const notice=db.tx(()=>{
+      const last=db.get("SELECT MAX(created_at) t FROM messages WHERE conversation_id=?",room.id)?.t||0;
+      const at=Math.max(e.now().getTime(),last+1);
+      const settings=engine.recastSettings(room,members,added,at,Date.now(),text);
+      db.run("UPDATE conversations SET members=?,settings=? WHERE id=?",JSON.stringify(members),JSON.stringify(settings),room.id);
+      if(!text)return null;
+      const id=Ze("m_");
+      db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES(?,?,'system','system',?,?,?)",
+        id,room.id,text,JSON.stringify({noMem:at}),at);
+      db.run("UPDATE conversations SET last_message_at=? WHERE id=?",at,room.id);
+      return ea(db.get("SELECT * FROM messages WHERE id=?",id));
+    });
+    if(notice)e.bus.publish({type:"message",message:notice});
+    e.bus.publish({type:"refresh",scope:"group_members",conversationId:room.id});
+    return c.json(Xn(db,room.id));
+  }catch(err){
+    if(err?.groupSetup)return c.json({error:err.message},err.status);
+    throw err;
+  }
+}
 function ywGI(A, n, r, db, engine, query) {
   const S = A.settings || {}, o10 = [];
   S.type && ywGT[S.type] && o10.push(`群組類型：${ywGT[S.type]}`);
@@ -43032,6 +43157,10 @@ function ywPick(e, A, actors, text, roster, mode, options) {
   if (!active.length) return [];
   const max = mode === "shared" ? tuning.maxResponders : Math.min(5,tuning.maxLines);
   const byId=new Map(active.map(x=>[x.id,x]));
+  if(options.opening) {
+    if(cfg.speakMode==="mention"||cfg.speakMode==="turns"&&active[0]?.id!==options.opening)return [];
+    return byId.has(options.opening)?[byId.get(options.opening)]:[];
+  }
   if (options.retryIds) return options.retryIds.map(id=>byId.get(id)).filter(Boolean).slice(0,max);
   if (options.directorNote) return active;
   const md=cfg.speakMode;
@@ -43411,10 +43540,10 @@ function ywSessionOwner(){
 async function bQ(e,A,t,i={}) {
   let queues=ywGroupQueues.get(e);
   if(!queues)ywGroupQueues.set(e,queues=new Map());
-  const previous=queues.get(A.id),ctrl=ywReg(null,A.id),owner=ywSessionOwner();
+  const previous=queues.get(A.id),ctrl=ywReg(null,A.id),owner=ywSessionOwner(),epoch=Go(e),file=ywFileEpoch;
   const pending=(async()=>{
     if(previous)await previous.catch(()=>{});
-    if(ctrl.signal.aborted||owner!==ywSessionOwner())return [];
+    if(ctrl.signal.aborted||owner!==ywSessionOwner()||epoch!==Go(e)||file!==ywFileEpoch)return [];
     const current=Xn(e.db,A.id);
     if(!current)return [];
     return ywGroupTurn(e,current,i,ctrl,owner);
@@ -43483,10 +43612,10 @@ async function ywGroupBooks(e,A,history,turn,regenerating) {
 // 把本輪發言者的口吻和對象放在對話附近，長對話中也不把稱呼傳給別人。
 function ywGroupVoiceKey(m) {
   const d=m.data;
-  return JSON.stringify([d.persona,d.relation,d.occupation,d.speech,d.personality,d.activeVersion,
+  return JSON.stringify([m.kind,d.gender,d.age,d.district,d.nativeLang,d.persona,d.relation,d.occupation,d.speech,d.personality,d.activeVersion,
     d.distilled,d.neverDo,d.attachment,d.familyLock,d.appearance,d.background,d.tags,d.virtualSelf,d.growth]);
 }
-function ywGroupVoice(m,label,user,crisis) {
+function ywGroupVoice(m,label,user,crisis,opening=false) {
   const {speech={},relation,occupation}=m.data||{}, cues=[];
   const clip=(s,n)=>String(s||"").replace(/\s+/g," ").trim().slice(0,n);
   if(occupation)cues.push(clip(occupation,28));
@@ -43495,20 +43624,26 @@ function ywGroupVoice(m,label,user,crisis) {
   if(!crisis){
     const tone=clip(speech.notes,64)||ywGuestTone(m.data);
     if(tone)cues.push(tone);
-    if(speech.catchphrases?.length)cues.push("合適才用「"+clip(speech.catchphrases[0],18)+"」");
+    if(!opening&&speech.catchphrases?.length)cues.push("合適才用「"+clip(speech.catchphrases[0],18)+"」");
   }
   return cues.length?"【"+label+"】"+cues.join("，"):"";
 }
 async function ywGroupTurn(e,A,options,ctrl,owner){
   const {signal}=ctrl, cfg=A.settings||{}, tuning=e.data.tuning.group;
-  const sourceId=options.sourceId;
+  const sourceId=options.sourceId,epoch=Go(e),file=ywFileEpoch,atStart=e.db.raw?.roleRevision;
   const seed=sourceId?e.db.get("SELECT content,created_at,meta FROM messages WHERE id=? AND conversation_id=? AND sender='user' AND deleted_at IS NULL",sourceId,A.id):null;
   if(sourceId&&(!seed||st(seed.meta,{}).recalled||seed.created_at<=(Number(cfg.sealAt)||0)))return [];
   const listed=[...new Set(A.members)].map(id=>zA(e.db,id)).filter(Boolean);
-  const actors=listed.filter(m=>ywRelOf(e,m).group);
+  const permitted=m=>{
+    if(!m)return false;
+    const access=ywRelOf(e,m);
+    return access.group&&!access.paused&&!access.hidden;
+  };
+  const actors=listed.filter(permitted);
   if(!actors.length)return [];
   const profile=ot(e.db),user=cfg.myNick||profile.nickname||profile.name||"我";
   const provider=e.llm.get(),plan=ywReplyPlan(provider,cfg,e.data.tuning.chat,false);
+  if(options.opening&&(!provider||["mock","sandbox"].includes(provider.name)))return [];
   const history=ywSealCut(A,ta(e.db,A.id,options.historyBefore??(seed?seed.created_at+1:null),plan.history))
     .filter(m=>m.sender!=="system"&&!["tool","system","thinking"].includes(m.kind)&&!m.meta?.visit&&!m.meta?.recalled);
   const lastUser=[...history].reverse().find(m=>m.sender==="user");
@@ -43516,12 +43651,20 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
   const engine=await import("./os/group-turns.mjs");
   if(signal.aborted||owner!==ywSessionOwner())return [];
   const roster=engine.roster(listed,cfg.nicknames,user);
-  const {mode,limit}=engine.strategy(cfg,provider,options.directorNote||crisis);
+  const {mode,limit}=engine.strategy(cfg,provider,options.opening||options.directorNote||crisis);
   const picks=ywPick(e,A,actors,text,roster,mode,options);
   if(!picks.length)return [];
-  const strict=options.retryIds||(!options.directorNote&&(["mention","turns"].includes(cfg.speakMode)||/[@＠]/.test(text)));
+  const strict=options.opening||options.retryIds||(!options.directorNote&&(["mention","turns"].includes(cfg.speakMode)||/[@＠]/.test(text)));
   const members=mode==="shared"&&!strict?actors.filter(m=>!(Array.isArray(cfg.muted)&&cfg.muted.includes(m.id))):picks;
-  const when=e.now(),turn=options.turnId??Ze("t_"),variant=options.variant??0;
+  const audience=engine.sharedHistory(A,members.map(m=>m.id));
+  const visible=audience===A?history:ywSealCut(audience,history);
+  const since=Number(audience.settings?.sealAt)||0;
+  if(seed&&seed.created_at<=since||audience!==A&&options.turnId&&
+    !(e.db.get("SELECT created_at FROM turns WHERE id=? AND conversation_id=?",options.turnId,A.id)?.created_at>since))
+    return [];
+  const visibleUser=visible.findLast(m=>m.sender==="user");
+  const naturalText=visibleUser?.content||"";
+  const when=new Date(Math.max(+e.now(),since+1)),turn=options.turnId??Ze("t_"),variant=options.variant??0;
   if(!options.turnId)e.db.run("INSERT INTO turns(id,conversation_id,created_at) VALUES(?,?,?)",turn,A.id,when.getTime());
   const messages=[], seen=engine.repeated(), typing=new Set();
   const setTyping=(id,on)=>{
@@ -43529,31 +43672,60 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
     if(on)typing.add(id);else typing.delete(id);
     e.bus.publish({type:"typing",conversationId:A.id,sender:id,on});
   };
-  const memoryVersion=JSON.stringify(cfg.groupMemory||[]);
+  const contextVersion=engine.dialogueKey(A.title,A.members,cfg);
   const castById=new Map(actors.map(m=>[m.id,m]));
+  const groupRules=m=>[mr(e,m.id),dc(e.db,m.id).filter(x=>castById.has(x.id)),yS(e,m.id)];
+  // Invalidate affected requests when a rule or an edge between actors
+  // changes. Unrelated edits must not abort a different room. Message
+  // inserts and partial chunks do not need another scan of the graph.
+  const inputKeys=new Map();
+  const localValue=key=>{try{return globalThis.localStorage.getItem(key);}catch{return null;}};
+  let recipe=localValue("warmth.persona.v1");
+  const bonds=members.map(m=>["warmth.bond."+m.id,localValue("warmth.bond."+m.id)]);
+  let knownRevision=atStart;
+  const sameCast=()=>{
+    if(bonds.some(([key,value])=>localValue(key)!==value))return false;
+    const recipes=localValue("warmth.persona.v1");
+    if(recipe!==recipes){
+      const before=st(recipe,null)?.chars,after=st(recipes,null)?.chars;
+      if(members.some(m=>JSON.stringify(before?.[m.id])!==JSON.stringify(after?.[m.id])))return false;
+      recipe=recipes;
+    }
+    const revision=e.db.raw?.roleRevision;
+    if(knownRevision!==undefined&&revision===knownRevision)return true;
+    for(const m of actors){
+      const a=zA(e.db,m.id);
+      if(!permitted(a)||a.name!==m.name||a.createdAt!==m.createdAt)return false;
+      if(inputKeys.has(m.id)&&(ywGroupVoiceKey(a)!==ywGroupVoiceKey(m)||
+        inputKeys.get(m.id)!==JSON.stringify(groupRules(a))))return false;
+    }
+    knownRevision=revision;
+    return true;
+  };
   const current=(id)=>{
-    if(owner!==ywSessionOwner()||world&&!world.current())return false;
-    const row=Xn(e.db,A.id);
-    if(!row||Number(row.settings?.sealAt||0)!==Number(cfg.sealAt||0))return false;
+    if(owner!==ywSessionOwner()||file!==ywFileEpoch||epoch!==Go(e)||gF||ywRestoreTransaction||
+      globalThis.YWIdn?.isCurrent?.()===false||world&&!world.current()||!sameCast())return false;
+    const row=e.db.get("SELECT title,members,settings FROM conversations WHERE id=? AND type='group'",A.id);
+    if(!row||engine.dialogueKey(row.title||"",st(row.members,[]),st(row.settings,{}))!==contextVersion)return false;
     if(e.db.get("SELECT active_variant FROM turns WHERE id=? AND conversation_id=?",turn,A.id)?.active_variant!==variant)return false;
     if(seed) {
       const check=e.db.get("SELECT content,meta FROM messages WHERE id=? AND conversation_id=? AND deleted_at IS NULL",sourceId,A.id);
       if(!check||check.content!==seed.content||st(check.meta,{}).recalled)return false;
     }
-    if(row.settings?.myNick!==cfg.myNick)return false;
-    if(cfg.sharedMemory!==false&&(row.settings?.sharedMemory===false||
-      memoryVersion!==JSON.stringify(row.settings?.groupMemory||[])))return false;
     if(!id)return true;
-    if(!row.members.includes(id)||row.settings?.muted?.includes?.(id))return false;
+    if(!cfg.myNick){
+      const latest=ot(e.db);
+      if((latest.nickname||latest.name||"我")!==user)return false;
+    }
+    if(cfg.muted?.includes?.(id))return false;
     const actor=zA(e.db,id), original=castById.get(id);
-    return actor&&original&&actor.name===original.name&&cfg.nicknames?.[id]===row.settings?.nicknames?.[id]&&
-      ywGroupVoiceKey(actor)===ywGroupVoiceKey(original)&&
-      ywRelOf(e,actor).group;
+    return original&&permitted(actor)&&actor.name===original.name&&actor.createdAt===original.createdAt&&
+      ywGroupVoiceKey(actor)===ywGroupVoiceKey(original);
   };
-  const group=ywGI(A,actors,user,e.db,engine,text),transcript=ywGroupTranscript(e,A,history,user,roster);
+  const group=ywGI(audience,actors,user,e.db,engine,naturalText),transcript=ywGroupTranscript(e,audience,visible,user,roster);
   const scene=cfg.chapterId?e.data.story.chapters.find(ch=>ch.id===cfg.chapterId)?.scene:null;
   const clock=`【情境】現在是 ${Ye(when)}（${SJ[when.getDay()]}）${String(when.getHours()).padStart(2,"0")}:${String(when.getMinutes()).padStart(2,"0")}${scene?`\n【故事場景】${scene}`:""}`;
-  const safety=crisis?`\n${ywCrisisNote(lastUser.meta.crisisKind)}\n（成員要放下玩笑，認真回應。）`:"";
+  const safety=crisis&&lastUser===visibleUser?`\n${ywCrisisNote(lastUser.meta.crisisKind)}\n（成員要放下玩笑，認真回應。）`:"";
   const style={face:"自然對話，可用括號簡短描述動作。",novel:"以連續的小說段落描寫場景、感受及動作。",long:"充分交代原因與細節，依完整語意自然分段。"}[cfg.mode]||"簡潔自然的群組對話，一次表達一個重點。";
   const budget=TpA(tuning.personaBudgetChars,tuning.personaMaxChars,mode==="shared"?members.length:1);
   const state=new Map(), globalRules=new Set();
@@ -43561,24 +43733,45 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
   let world,lineCount=0;
   const prepare=async m=>{
     if(signal.aborted)return;
-    const rules=mr(e,m.id);
+    const details=groupRules(m),[rules,relations,oocNotes]=details;
+    inputKeys.set(m.id,JSON.stringify(details));
     for(const rule of rules)if(rule.global)globalRules.add(rule.content);
     const name=roster.label(m.id);
-    const persona=OpA({character:{...m,name},callUser:m.data.speech.callUser||user,
-      rules:rules.filter(x=>!x.global).map(x=>x.content),
-      relations:dc(e.db,m.id).filter(x=>A.members.includes(x.id)),distilledBudget:budget,stageLines:QY(e,m),oocNotes:yS(e,m.id)});
-    // 群聊只取已授權的當日公開行程，空白時不排隊生成或存入新行程。
-    const row=ywNowSchedSafe(e,m);
+    // A later change to a protected family profile supersedes any
+    // older room setting, including records restored from a backup.
+    const localTies=Array.isArray(cfg.roomTies)?cfg.roomTies.filter(t=>t?.from===m.id&&
+      (t.to==='user'||castById.has(t.to))&&
+      !ywKinRelBad(e.db,m.id,t.to,t.relation,t.address)&&
+      (t.to!=='user'||!m.data.familyLock||ywKinRelOk(t.relation))):[];
+    const ties=engine.speakerTies(localTies,m.id,relations,castById,roster.label);
+    const own=ties.owner;
+    const role=own?{...m,data:{...m.data,relation:own.relation||m.data.relation,
+      speech:{...m.data.speech,callUser:own.address||m.data.speech.callUser}}}:m;
+    const persona=OpA({group:true,opening:!!options.opening,roomRelation:own?.relation,character:{...role,name},callUser:role.data.speech.callUser||user,
+      rules:rules.filter(x=>!x.global).map(x=>x.content),relations:ties.relations,
+      distilledBudget:budget,stageLines:own?.relation?[]:QY(e,m),oocNotes});
+    // A story's setting is independent of the character's ordinary day.
+    // Never seed a greeting with private status, a mood score or an unrelated clock.
+    const inScene=options.opening||scene||cfg.world&&(cfg.type==="story"||cfg.speakMode==="story");
+    const row=inScene?null:ywNowSchedSafe(e,m);
     const activity=row?row.activity+(row.place?"（"+row.place+"）":""):null;
-    const mood=crisis?null:await XmA(e,m.id).catch(()=>null);
-    state.set(m.id,{name,persona,activity,mood,style:crisis?null:ywPMStyle(e,m)});
+    const mood=crisis||inScene?null:await XmA(e,m.id).catch(()=>null);
+    state.set(m.id,{name,role,persona,activity,mood,style:crisis?null:ywPMStyle(e,m)});
   };
   const note=selected=>{
+    if(options.opening){
+      const speaker=selected[0],label=roster.label(speaker.id);
+      const focus=String(cfg.world||scene||cfg.intro||"").slice(0,220);
+      return [ywGroupVoice(state.get(speaker.id).role,label,user,false,true),
+        focus&&"眼前的場景："+focus,cfg.rules&&"大家約定："+String(cfg.rules).slice(0,300),
+        "你是【"+label+"】。用你的口吻發第一則短訊息，"+(focus?"從場景裡一個具體細節聊起。":"分享一件和群組主題有關的小事。")+
+        "不假設大家互相認識，不作自我介紹，不替別人說話。只輸出一行：【"+label+"】加上你的話。"].filter(Boolean).join("\n");
+    }
     if(options.directorNote)return options.directorNote;
     const names=selected.map(m=>roster.label(m.id)).join("、");
     const instruction=mode!=="shared"||strict?`本次只能由 ${names} 發言，不可扮演任何其他成員。`:
       `主要由 ${names} 回應。其他列有角色設定的成員可以自然接話。`;
-    const cues=selected.map(m=>ywGroupVoice(m,roster.label(m.id),user,crisis)).filter(Boolean);
+    const cues=selected.map(m=>ywGroupVoice(state.get(m.id).role,roster.label(m.id),user,crisis)).filter(Boolean);
     return [...cues,instruction+(cfg.speakMode==="story"?" 兼顧情節推進，場景與動作用括號表示。":"")].join("\n");
   };
   const request=async (cast,index,jobSignal)=>{
@@ -43589,7 +43782,7 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
     const selected=mode==="shared"?picks.filter(m=>allowed.has(m.id)):live;
     if(!selected.length)return;
     const personal=live.map(m=>state.get(m.id)),names=live.map(m=>roster.label(m.id));
-    const cap=mode==="shared"?tuning.maxLines:Math.floor(tuning.maxLines/picks.length)+(index<tuning.maxLines%picks.length?1:0);
+    const cap=options.opening?1:mode==="shared"?tuning.maxLines:Math.floor(tuning.maxLines/picks.length)+(index<tuning.maxLines%picks.length?1:0);
     const system=`你在扮演群組聊天成員。群組名稱：「${A.title}」。成員：${actors.map(m=>roster.label(m.id)).join("、")}，以及使用者（${user}）。${group}
 
 ## 成員設定
@@ -43627,14 +43820,15 @@ ${note(selected)}${ywKinGrpEnd(actors)}`}];
       const m=Et(e,{conversationId:A.id,sender:id,content:value,turnId:turn,variant,
         meta:{...(s.sub?{sub:s.sub}:{}),...(partial?{partial:true}:{}),...(mode==="shared"?{}:{speakerOrder:mode})}});
       slot.msg=m;messages.push(m);lines++;lineCount++;
+      if(options.opening&&cfg.speakMode==="turns")ywConvSet(e,A.id,{turnIdx:1});
     });
     for(const m of selected)setTyping(m.id,true);
     try {
-      await provider.stream({system,context:[clock,HpA(personal),safety].filter(Boolean).join("\n"),messages:prompt,
-        maxTokens:mode==="shared"?900:Math.max(192,Math.ceil(900/picks.length)),purpose:"chat",fast:true,signal:jobSignal,
+      await provider.stream({system,context:[options.opening||scene||cfg.world?scene&&"【故事場景】"+scene:clock,HpA(personal),safety].filter(Boolean).join("\n"),messages:prompt,
+        maxTokens:options.opening?240:mode==="shared"?900:Math.max(192,Math.ceil(900/picks.length)),purpose:"chat",fast:true,signal:jobSignal,
         ywConversation:A.id,ywWid:`${turn}~${variant}`.slice(0,40),ywLen:plan.id,
         mock:{kind:"group",members:selected.map(m=>({nl:ywNL.code(m),name:roster.label(m.id),catchphrases:m.data.speech.catchphrases,emojis:m.data.speech.emojis})),
-          lastUser:text,extra:{crisis}}},
+          lastUser:naturalText,extra:{crisis}}},
         chunk=>{if(!ended&&!signal.aborted&&!jobSignal.aborted)buffer.push(chunk);},
         {onFinish:info=>{truncated=!!info?.truncated;}});
       ended=true;
@@ -43652,7 +43846,7 @@ ${note(selected)}${ywKinGrpEnd(actors)}`}];
   let failures=[];
   try {
     const preparation=await Promise.all([
-      crisis?null:ywGroupBooks(e,A,history,turn,!!options.turnId),
+      crisis?null:ywGroupBooks(e,audience,visible,turn,!!options.turnId),
       engine.runSpeakers(members,3,signal,prepare)
     ]);
     world=preparation[0];
@@ -43678,7 +43872,9 @@ ${note(selected)}${ywKinGrpEnd(actors)}`}];
     }:ywErrOf(error,{official:!!provider?.ywSrc?.official});
     const prefix=ids?ids.map(roster.label).join("、")+" · ":"";
     const meta={...ywErrMeta({...detail,title:prefix+detail.title},turn),
-      groupRetry:{ids,sourceId:sourceId||null,mode,directorNote:options.directorNote||null}};
+      groupRetry:{ids,sourceId:sourceId||null,mode,directorNote:options.directorNote||null,
+        cast:JSON.stringify([A.members,cfg.joinedAt]),
+        ...(options.opening?{opening:options.opening}:{})}};
     messages.push(Et(e,{conversationId:A.id,sender:"system",kind:"system",
       content:`（群組訊息沒送出：${prefix}${detail.title}）`,turnId:turn,variant,meta}));
   }
@@ -43695,11 +43891,13 @@ function ywRetryGroup(e,turnId,messageId){
     return {status:404,error:"找不到可重試的群組回覆"};
   if(ywGroupQueues.get(e)?.has(conversation.id))
     return {status:409,error:"這個群組還在回覆中"};
+  if(retry.cast?retry.cast!==JSON.stringify([conversation.members,conversation.settings?.joinedAt]):conversation.settings?.joinedAt)
+    return {status:409,error:"群組成員已更動，請重新發言"};
   if(e.db.get("SELECT id FROM messages WHERE conversation_id=? AND sender='user' AND deleted_at IS NULL AND created_at>? LIMIT 1",conversation.id,row.created_at))
     return {status:409,error:"這一輪之後已有新訊息"};
   const retained=e.db.all("SELECT sender,content FROM messages WHERE turn_id=? AND variant=? AND deleted_at IS NULL AND sender!='system'",turnId,row.variant);
   bQ(e,conversation,null,{turnId,variant:row.variant,sourceId:retry.sourceId,retryCard:messageId,retained,
-    retryIds:retry.ids,directorNote:retry.directorNote}).catch(err=>console.error("[群組重試]",err));
+    retryIds:retry.ids,directorNote:retry.directorNote,opening:retry.opening}).catch(err=>console.error("[群組重試]",err));
   return {ok:true};
 }
 
@@ -50697,6 +50895,18 @@ function zUA(e) {
           version:Number.isSafeInteger(row.version) && row.version>0 ? row.version : 1,conv:direct.get(row.id)||""
         })));
     }
+    if (view==="group") {
+      if (globalThis.YWIdn?.isCurrent?.()===false) return c.json({error:"已切換帳號"},409);
+      // Names are needed to read existing threads, including old NPC messages.
+      // Drafts and invitations only need a small subset of an eligible profile.
+      return c.json(En(A.db,{includeNpc:true}).map(ch=>{
+        const available=ywStageAvailable(A,ch);
+        const {occupation,relation,nativeLang}=ch.data;
+        const code=typeof nativeLang==="string"?nativeLang:nativeLang?.code;
+        return {id:ch.id,name:ch.name,avatar:ch.avatar,createdAt:ch.createdAt,available,
+          data:available?{occupation,relation,nativeLang:code}:{}};
+      }));
+    }
     if (view==="labels") return c.json(A.db.all("SELECT id,name FROM characters ORDER BY pinned DESC,kind='official',created_at"));
     if (view==="frames") return c.json(A.db.all(`SELECT id,name,avatar FROM characters
       WHERE id<>'' AND name<>'' ORDER BY pinned DESC, kind='official',created_at LIMIT 12`));
@@ -51360,14 +51570,10 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       ywMemoryChanged(A,row.character_id);
     }
     return c.json({ok:true});
-  }), i.get("/api/conversations", (c) => c.json(p3(A.db, c.req.query("latest")==="1"))), i.post("/api/conversations", async (c) => {
-    const E = await c.req.json(), d = (E.members ?? []).filter((p) => zA(A.db, p));
-    if (d.length < 2) return c.json({ error: "群組至少要兩個角色" }, 400);
-    const f = Ze("c_");
-    A.db.run("INSERT INTO conversations(id, type, title, members, settings, created_at, last_message_at) VALUES(?, 'group', ?, ?, '{}', ?, ?)", f, E.title?.trim() || "新群組", JSON.stringify(d), A.now().getTime(), A.now().getTime()), Et(A, { conversationId: f, sender: "system", kind: "system", content: `你建立了群組，邀請了 ${d.map((p) => zA(A.db, p).name).join("、")}` });
-    const m = Xn(A.db, f);
-    return bQ(A, m, null, { directorNote: "群組剛建立，大家被拉進來。由一兩位成員先開口打招呼、互相認出彼此、起個哄。" }), c.json(m);
-  }), i.get("/api/conversations/:id", (c) => {
+  }), i.get("/api/conversations", (c) => c.json(p3(A.db, c.req.query("latest")==="1"))),
+  i.post("/api/conversations",c=>ywCreateGroup(A,c)),
+  i.post("/api/core/groups/create",c=>ywCreateGroup(A,c,true)),
+  i.get("/api/conversations/:id", (c) => {
     const E = Xn(A.db, c.req.param("id"));
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
   }), i.get("/api/conversations/:id/compare/:other", c => {
@@ -51393,7 +51599,31 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const id=ywSaveBranch(A,source,rows,messageId,name);
     return c.json({id,count:rows.length});
   }), i.put("/api/conversations/:id", async (c) => {
-    const E = c.req.param("id"), d = await c.req.json(), f = Xn(A.db, E);
+    const owner=ywSessionOwner(),epoch=Go(A),file=ywFileEpoch;
+    const E = c.req.param("id"), d = await c.req.json();
+    const engine=d?.members!==undefined||d?.settings?.roomTies!==undefined?await import("./os/group-turns.mjs"):null;
+    if(!d||typeof d!=="object"||Array.isArray(d))return c.json({error:"請核對設定"},400);
+    if(!owner||owner!==ywSessionOwner()||epoch!==Go(A)||file!==ywFileEpoch||globalThis.YWIdn?.isCurrent?.()===false||gF||ywRestoreTransaction)
+      return c.json({error:"請重新確認帳號"},409);
+    const f=Xn(A.db,E);
+    if(f?.type==="group"&&d.members!==undefined)return ywChangeGroup(A,c,f,d,engine);
+    if(f?.type==="group"&&(d.owner!==undefined&&d.owner!==JSON.parse(owner)[0]||
+      d.ifMembers!==undefined&&JSON.stringify(d.ifMembers)!==JSON.stringify(f.members)||
+      d.ifJoinedAt!==undefined&&JSON.stringify(d.ifJoinedAt)!==JSON.stringify(f.settings?.joinedAt||{})))
+      return c.json({error:"成員名單有更新，請重新確認"},409);
+    if(d.settings?.joinedAt!==undefined)delete d.settings.joinedAt;
+    if(d.settings?.roomTies!==undefined){
+      if(f?.type!=="group"||typeof d.owner!=="string"||!Array.isArray(d.ifMembers)||!d.ifJoinedAt||
+          JSON.stringify(d.ifTies)!==JSON.stringify(f.settings?.roomTies||[]))
+        return c.json({error:"關係或群組資料已更新，請重新確認"},409);
+      try{
+        d.settings.roomTies=engine.roomTies(d.settings.roomTies,f.members);
+        ywCheckRoomTies(A,d.settings.roomTies,f.settings?.roomTies||[]);
+      }catch(err){
+        if(err?.groupSetup)return c.json({error:err.message},err.status);
+        throw err;
+      }
+    }
     if (d.settings?.voiceMessages !== undefined && typeof d.settings.voiceMessages !== "boolean")
       return c.json({error:"請選擇是否允許角色發語音條"},400);
     if (f && d.settings?.vnSaves && d.ifVnSaves !== void 0) {
@@ -51401,7 +51631,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       if (JSON.stringify(current) !== JSON.stringify(d.ifVnSaves))
         return c.json({error:"劇情書籤已有更新",vnSaves:current}, 409);
     }
-    return f ? (d.title !== void 0 && A.db.run("UPDATE conversations SET title = ? WHERE id = ?", d.title, E), d.settings && (I(d.settings.background) && delete d.settings.background, I(d.settings.bubbleMine?.preset) && delete d.settings.bubbleMine, I(d.settings.bubbleTheirs?.preset) && delete d.settings.bubbleTheirs, d.settings.style !== void 0 && !fb(d.settings.style) && delete d.settings.style, d.settings.styleScan !== void 0 && (d.settings.styleScan = !!d.settings.styleScan), A.db.run("UPDATE conversations SET settings = ? WHERE id = ?", JSON.stringify({ ...f.settings, ...d.settings }), E), d.settings.burst === "manual" && ywBurstHold(A, E), d.settings.sealAt && ywBurstTrim(A, E)), d.pinned !== void 0 && A.db.run("UPDATE conversations SET pinned = ? WHERE id = ?", d.pinned ? 1 : 0, E), d.members && f.type === "group" && A.db.run("UPDATE conversations SET members = ? WHERE id = ?", JSON.stringify(d.members.filter((m) => zA(A.db, m))), E),
+    return f ? (d.title !== void 0 && A.db.run("UPDATE conversations SET title = ? WHERE id = ?", d.title, E), d.settings && (I(d.settings.background) && delete d.settings.background, I(d.settings.bubbleMine?.preset) && delete d.settings.bubbleMine, I(d.settings.bubbleTheirs?.preset) && delete d.settings.bubbleTheirs, d.settings.style !== void 0 && !fb(d.settings.style) && delete d.settings.style, d.settings.styleScan !== void 0 && (d.settings.styleScan = !!d.settings.styleScan), A.db.run("UPDATE conversations SET settings = ? WHERE id = ?", JSON.stringify({ ...f.settings, ...d.settings }), E), d.settings.burst === "manual" && ywBurstHold(A, E), d.settings.sealAt && ywBurstTrim(A, E)), d.pinned !== void 0 && A.db.run("UPDATE conversations SET pinned = ? WHERE id = ?", d.pinned ? 1 : 0, E),
       f.type === "group" && (d.settings?.activities !== undefined || (d.title !== undefined && f.settings?.activities?.length)) && ywCalendarChanged(A),
       c.json(Xn(A.db, E))) : c.json({ error: "not found" }, 404);
   }), i.delete("/api/conversations/:id", async (c) => {
@@ -57517,26 +57747,56 @@ function c5A() {
   }, children: "加入" })] }), s?.unresolved.length === 0 && o.jsx(so, { icon: "🌿", children: "目前沒有懸著的事。" }), s?.unresolved.map((H) => o.jsxs("div", { className: "mem row", children: [o.jsx("span", { className: "grow", children: H.content }), o.jsxs("button", { className: "btn sm", onClick: () => oA.post(`/api/unresolved/${H.id}/close`).then(J), children: [o.jsx(Sc, { size: 14 }), " 結束了"] })] }, H.id))] })] }), o.jsxs(Ot, { open: !!r, onClose: () => g(null), title: r === "new" ? "告訴 TA 一件事" : "更正這段記憶", children: [r !== "new" && o.jsx("p", { className: "small muted", style: { marginTop: -8 }, children: "舊的記憶會被標記為「已更正」並保留紀錄，不會被默默覆蓋。" }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "發生了什麼" }), o.jsx("textarea", { className: "textarea", value: I, onChange: (H) => C(H.target.value), placeholder: "例：我們第一次約會去了淡水看夕陽" })] }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "現在的狀態" }), o.jsx("input", { className: "input", value: B, onChange: (H) => c(H.target.value), placeholder: "例：一直說好要再去一次，還沒去" })] }), o.jsx("button", { className: "btn primary block", onClick: Y, children: "儲存" })] })] });
 }
 function C5A() {
-  const e = Ct(), A = Lt((E) => E.boot?.characters ?? NQ), [t, i] = M.useState([]), [n, s] = M.useState(""), [a, r] = M.useState({}), [g, I] = M.useState(false), C = [];
+  const request=M.useRef(null),[opening,setOpening]=M.useState("");
+  const owner=M.useRef(ywSessionOwner()),[catalog,setCatalog]=M.useState(null),[attempt,retry]=M.useState(0);
+  const valid=()=>owner.current&&owner.current===ywSessionOwner()&&globalThis.YWIdn?.isCurrent?.()!==false;
+  M.useEffect(()=>{
+    let active=true;
+    Promise.all([oA.get("/api/characters?view=group"),oA.get("/api/providers").catch(()=>null)])
+      .then(([chars,info])=>{
+        if(!active)return;
+        if(!valid()){setCatalog({error:"帳號已變更，請重新開啟群聊。"});return;}
+        const provider=info?.active?.provider;
+        setCatalog({list:chars.filter(ch=>ch.available),canOpen:!!provider&&!["mock","sandbox"].includes(provider)});
+      }).catch(()=>{if(active)setCatalog({error:"無法讀取角色，請重試"});});
+    return ()=>{active=false;};
+  },[attempt]);
+  const e = Ct(), A = catalog?.list||[], [t, i] = M.useState([]), [n, s] = M.useState(""), [a, r] = M.useState({}), [g, I] = M.useState(false), C = [];
+  if(!catalog||catalog.error||!A.length)return o.jsxs("div",{className:"page no-tab",children:[
+    o.jsx(ai,{title:"建立群聊"}),o.jsxs("div",{className:"page-pad",role:"status",children:[
+      !catalog?"正在讀取角色…":catalog.error||"目前沒有能加入群聊的角色。請先新增角色，或到角色頁確認互動權限。",
+      catalog?.error&&valid()&&o.jsx("button",{className:"btn sm",onClick:()=>{setCatalog(null);retry(x=>x+1);},children:"重試"})]})
+  ]});
   for (let E = 0; E < t.length; E++) for (let d = E + 1; d < t.length; d++) C.push([t[E], t[d]]);
   const B = (E) => A.find((d) => d.id === E)?.name ?? "", c = async () => {
     I(true);
     try {
-      for (const [d, f] of C) {
-        const m = a[`${d}|${f}`]?.trim();
-        m && await oA.post("/api/relations", { a: d, b: f, aSeesB: m, bSeesA: m });
-      }
-      const E = await oA.post("/api/conversations", { title: n || t.map(B).join("、"), members: t });
-      await _A.refreshLists(), e(`/chat/${E.id}`, { replace: true });
+      const relations=C.flatMap(([d,f])=>{
+        const text=a[`${d}|${f}`]?.trim();
+        return text?[{a:d,b:f,text}]:[];
+      });
+      if(!valid())throw Error("帳號已變更，請重新開啟群聊。");
+      const expected=t.map(id=>A.find(ch=>ch.id===id)).map(ch=>[ch.name,ch.createdAt]);
+      const body={title:n||t.map(B).join("、").slice(0,256),members:t,relations,expected,
+        owner:JSON.parse(owner.current)[0],opening:catalog.canOpen&&t.includes(opening)?opening:""};
+      const signature=JSON.stringify(body);
+      if(request.current?.signature!==signature)request.current={signature,id:Ze("group_")};
+      const E=await oA.post("/api/core/groups/create",{...body,operationId:request.current.id});
+      if(valid())await _A.refreshLists();
+      if(valid())e(`/chat/${E.id}`, { replace: true });
     } catch (E) {
       _A.toast({ title: "建立失敗", body: E.message });
     }
     I(false);
   };
-  return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "建立群聊", right: o.jsx("button", { className: "btn primary sm", disabled: t.length < 2 || g, onClick: c, children: "建立" }) }), o.jsxs("div", { className: "page-pad", children: [o.jsx("div", { className: "section-title", children: "邀請誰（至少兩位）" }), o.jsx("div", { className: "dress-grid", children: A.map((E) => {
+  return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "建立群聊", right: o.jsx("button", { className: "btn primary sm", disabled: t.length < 2 || t.length>12 || g, onClick: c, children: "建立" }) }), o.jsxs("div", { className: "page-pad", children: [o.jsx("div", { className: "section-title", children: "邀請誰（2 至 12 位）" }), o.jsx("div", { className: "dress-grid", children: A.map((E) => {
     const d = t.includes(E.id);
-    return o.jsxs("button", { className: `dress-item ${d ? "on" : ""}`, onClick: () => i((f) => d ? f.filter((m) => m !== E.id) : [...f, E.id]), children: [o.jsx(Xi, { ch: E, size: 52 }), E.name] }, E.id);
-  }) }), o.jsx("div", { className: "section-title", children: "群組名稱" }), o.jsx("input", { className: "input", value: n, onChange: (E) => s(E.target.value), placeholder: "例：頂樓會議、廢物聯盟" }), C.length > 0 && o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "section-title", children: "他們彼此認識嗎？（選填）" }), o.jsxs("div", { className: "card", children: [o.jsx("p", { className: "small muted", style: { marginTop: 0 }, children: "寫下兩人的關係，群聊和社交平台上他們會照這個互動。不寫就當作剛認識。" }), C.map(([E, d]) => o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: [B(E), " × ", B(d)] }), o.jsx("input", { className: "input", value: a[`${E}|${d}`] ?? "", onChange: (f) => r({ ...a, [`${E}|${d}`]: f.target.value }), placeholder: "例：大學室友，互相看不順眼但很挺對方" })] }, `${E}|${d}`))] })] })] })] });
+    return o.jsxs("button", { className: `dress-item ${d ? "on" : ""}`, disabled:g||!d&&t.length>=12, onClick: () => {setOpening("");i((f) => d ? f.filter((m) => m !== E.id) : [...f, E.id]);}, children: [o.jsx(Xi, { ch: E, size: 52 }), E.name] }, E.id);
+  }) }), o.jsx("div", { className: "section-title", children: "群組名稱" }), o.jsx("input", { className: "input", value: n, onChange: (E) => s(E.target.value), maxLength:256, placeholder: "例：頂樓會議、廢物聯盟" }),
+    t.length>1&&catalog.canOpen&&o.jsxs("label",{className:"field",children:["開場角色",o.jsxs("select",{className:"input",disabled:g,value:opening,onChange:x=>setOpening(x.target.value),children:[
+      o.jsx("option",{value:"",children:"自己先發言"}),...t.map((id,index)=>o.jsx("option",{value:id,children:(index+1)+" · "+B(id)},id))
+    ]}),o.jsx("small",{className:"muted",children:"選擇角色後，建立群組時會請目前的群聊模型生成一句，可能用到額度。"})]}),
+    C.length > 0 && o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "section-title", children: "他們彼此認識嗎？（選填）" }), o.jsxs("div", { className: "card", children: [o.jsx("p", { className: "small muted", style: { marginTop: 0 }, children: "新增的關係也會用在社交平台。留空會沿用既有紀錄，若填寫的關係與紀錄不同，請先到角色頁核對。" }), C.map(([E, d]) => o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: [B(E), " × ", B(d)] }), o.jsx("input", { className: "input", value: a[`${E}|${d}`] ?? "", maxLength:200, onChange: (f) => r({ ...a, [`${E}|${d}`]: f.target.value }), placeholder: "例：大學室友，互相看不順眼但很挺對方" })] }, `${E}|${d}`))] })] })] })] });
 }
 function u5A() {
   const e = Ct(), A = Lt((n) => n.boot?.characters ?? NQ), [t, i] = M.useState(null);

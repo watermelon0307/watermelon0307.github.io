@@ -79,10 +79,13 @@ export async function verifyGroup({p,ch,api,page,errs}) {
   assert.doesNotMatch(prompt,/窗邊的風鈴|整理相片|不能讀出內心話/);
   assert.equal((await send('@樺 單獨回答','one')).id,first.id);
   assert.equal(await count(),1);
-  const idle=async()=>p.waitForFunction(async()=>{
-    const r=await fetch('/api/generation?conversationId=perf_group');
-    return (await r.json()).active===0;
-  },null,{timeout:12000});
+  const idle=async()=>{
+    const until=Date.now()+12000;
+    while((await api(p,'/api/generation?conversationId=perf_group')).body.active){
+      assert(Date.now()<until,'群組回覆在時限內結束');
+      await p.waitForTimeout(40);
+    }
+  };
   const requestText=i=>p.evaluate(i=>JSON.stringify(__chunks[i].messages),i);
   const assigned=async(i,n)=>{
     const raw=await requestText(i);
@@ -220,6 +223,23 @@ export async function verifyGroup({p,ch,api,page,errs}) {
   await idle();
   assert.ok((await all()).some(m=>m.content==='我看到更新了'));
   console.log('✓ 角色關係或稱呼更改後丟棄舊草稿，下一句帶入新的設定');
+  const adjust=async(index,op,edit,drop=true)=>{
+    await send('@樺 更新檢查',op);
+    await stream(index+1);
+    await p.evaluate(edit,ids);
+    const response='回應_'+op;
+    await emit(index,'【樺】'+response);
+    await idle();
+    assert.equal((await all()).some(m=>m.content===response),!drop,op);
+  };
+  await adjust(n0+2,'graph',([a,b])=>YWVecMemApp.db.run("INSERT OR REPLACE INTO relations(a,b,description) VALUES(?,?,'合唱團的學妹')",a,b));
+  await adjust(n0+3,'correction',([a])=>YWVecMemApp.db.run("INSERT INTO rules(id,character_id,content,created_at,source) VALUES('ooc_change',?,'避免提到旅行',?,'ooc')",a,Date.now()));
+  assert.match(await requestText(n0+3),/合唱團的學妹/);
+  await adjust(n0+4,'unrelated',([,b,c])=>YWVecMemApp.db.run("INSERT OR REPLACE INTO relations(a,b,description) VALUES(?,?,'社團朋友')",b,c),false);
+  assert.match(await requestText(n0+4),/避免提到旅行/);
+  assert.doesNotMatch(await requestText(n0+4),/社團朋友/);
+  await adjust(n0+5,'world',()=>YWVecMemApp.db.run("UPDATE conversations SET settings=json_set(settings,'$.world','新的世界設定') WHERE id='perf_group'"));
+  console.log('✓ 群員間關係、人設修正與世界改動會淘汰舊答案，無關關係改動不會中斷發言');
   await verifyActivity({p,api,room,stream,emit,idle,all,requestText,count});
   assert.deepEqual(errs,[]);
 }
