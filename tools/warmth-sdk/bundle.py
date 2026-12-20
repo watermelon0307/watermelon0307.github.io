@@ -16,6 +16,8 @@ source = [
     'tools/warmth-sdk/ink.warmth-app.json',
     'docs/universe/developer.md',
     'docs/universe/releases.md',
+    'docs/universe/publisher.md',
+    'docs/warmth-v1.5.63-release.md',
     'docs/warmth-v1.5.56-release.md',
     'docs/warmth-v1.5.45-release.md',
 ]
