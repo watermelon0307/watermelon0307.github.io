@@ -163,6 +163,9 @@ async function enterCity(resume=null){
   root.dataset.city='open';el.hidden=false;
   try{
     s.city=new Scene(el,next,{save:coastSave,close:returnToMap,check:withCoast,toast,
+      remember:code=>{
+        if(!V.transfer(window,s.trip,code))throw Error('expired_transfer');
+      },
       flat:s.cityFlat,prefer:value=>{s.cityFlat=value;}});
     await s.city.start();
   }catch{

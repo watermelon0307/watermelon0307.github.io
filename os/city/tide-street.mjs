@@ -193,10 +193,13 @@ export function blockParts(block,city,night,detail){
     p.drum(areas[area].hue,x,.018,z,1.018,.046,1.018,night);
     p.drum(done?butter:white,x,.046,z,.81,.034,.81,night);
     if(kind===0)for(const side of [-1,1]){
-      p.drum(wood,x+side*1.96,.82,z,.138,3.03);
-      p.drum(ink,x+side*1.96,2.08,z,.256,.11);
-      p.drum(night?'#ffe27b':white,x+side*1.96,2.29,z,.164,.46,.164,night);
-      p.cone(pink,x+side*1.96,2.6,z,.28,.27);
+      // Keep both lamps above the steps and out of the arrival camera's
+      // cutaway around the traveler.
+      const lampX=x+side*2.18,lampZ=z-2.16;
+      p.drum(wood,lampX,.82,lampZ,.138,3.03);
+      p.drum(ink,lampX,2.08,lampZ,.256,.11);
+      p.drum(night?'#ffe27b':white,lampX,2.29,lampZ,.164,.46,.164,night);
+      p.cone(pink,lampX,2.6,lampZ,.28,.27);
       p.drum('#734939',x+side*2.12,-.29,z+1.31,.25,1.47);
       p.drum(white,x+side*2.12,.45,z+1.31,.27,.1);
     }

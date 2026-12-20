@@ -981,7 +981,7 @@
   function sheet(html, onClick) {
     sheetWrap.innerHTML = '<div class="dr-scrim" data-s="x"></div><div class="dr-sheet" role="dialog" aria-modal="true"><div class="dr-grab"></div>' + html + '</div>';
     sheetWrap.hidden = false;
-    sheetWrap.onclick = function (e) { var b = e.target.closest('[data-s]'); if (!b) return; var a = b.getAttribute('data-s'); if (a === 'x') { closeSheet(); return; } onClick(a, b); };
+    sheetWrap.onclick = function (e) { var b = e.target.closest('[data-s]'); if (!b) return; var a = b.getAttribute('data-s'); if (a === 'append-trip' && !e.isTrusted) return; if (a === 'x') { closeSheet(); return; } onClick(a, b); };
   }
   function closeSheet() { sheetWrap.innerHTML = ''; sheetWrap.hidden = true; sheetWrap.onclick = null; }
 
@@ -1814,18 +1814,20 @@
     try { o = JSON.parse(sessionStorage.getItem('warmth.dream.open') || 'null'); sessionStorage.removeItem('warmth.dream.open'); } catch (e) { o = null; }
     return o && typeof o.id === 'string' ? o : null;
   }
-  // A hand-off is only a reference. Read the stamp here and again when
+  // A hand-off is only a reference. Read the record here and again when
   // confirmed, binding both reads to this cast, world and journal revision.
   async function travelMemo(o,original) {
     var key, saving = false;
+    var field=typeof o.code==='string' && /^shore-(?:[0-9]|1[01])$/.test(o.code);
     function fits() {
       return ownerOK() && !busy && S.cur === o.id && S.view === 'chat' && !document.hidden &&
         (!key || sheetWrap.contains(key));
     }
     async function read() {
-      var r=await api('/api/core/voyage/read',{body:{line:o.id,cid:o.cid,created:o.created,born:o.born}});
+      var r=await api(field?'/api/core/voyage/coast':'/api/core/voyage/read',{body:{line:o.id,cid:o.cid,created:o.created,born:o.born}});
       if (!fits() || r.revision!==o.revision || r.line!==o.id || r.cid!==o.cid) throw Error('changed');
-      var card=r.state.album.find(function(x){return x.code===o.code;});
+      var card=field?r.tide&&r.tide.notes.find(function(x){return 'shore-'+x.id===o.code;}):
+        r.state.album.find(function(x){return x.code===o.code;});
       if (!card) throw Error('gone');
       var d=dreamOf(o.id);
       if (!d || d.at!==o.created || d.cid!==o.cid || D.health() || lineState(original)!==lineState(d) ||
@@ -1839,15 +1841,15 @@
     sheet('<h2 id="drTrip">正在核對旅途手帳…</h2><button class="dr-ghost" data-s="x">取消</button>',function(){});
     key=document.getElementById('drTrip');
     try {
-      var notes=await import('./voyage/stops.mjs');
+      var notes=field?await import('./city/tide-journal.mjs'):await import('./voyage/stops.mjs');
       var card=await read(), m=D.memoOf(original);
       var added=notes.caption(card), prior=m.saga ? m.saga.text : '';
       var copy=(prior?[prior,added]:[added]).join('\n\n');
-      var seen=prior===added || prior.endsWith('\n\n'+added);
+      var seen=field?prior.split('\n\n').indexOf(added)!==-1:prior===added || prior.endsWith('\n\n'+added);
       var over=copy.length>D.SAGA_MAX;
       sheet('<h2 id="drTrip">加入這條線的經歷</h2><p>'+esc(charFor(original).name)+' · '+esc(original.world.name)+'</p>'+
         '<div class="dr-cut"><span style="white-space:pre-wrap">'+esc(added)+'</span></div>'+
-        (seen?'<p>這則紀錄已在經歷的最後一段。</p>':over?'<p>加上原本的經歷會超過 '+D.SAGA_MAX+' 字。請先在夢境整理經歷，或縮短手帳的短記。</p>':
+        (seen?(field?'<p>這則觀察已在這條線的經歷中。</p>':'<p>這則紀錄已在經歷的最後一段。</p>'):over?'<p>加上原本的經歷會超過 '+D.SAGA_MAX+' 字。請先在夢境整理經歷，或縮短手帳的短記。</p>':
           '<p>原有經歷會保留，合共 '+copy.length+'／'+D.SAGA_MAX+' 字。之後在這場夢中回覆時，模型可能會讀到這段內容。主線及其他夢不會自動加入。</p>'+
           histWarn(m)+'<button class="dr-btn" type="button" data-s="append-trip">確認加入</button>')+
         '<button class="dr-ghost" type="button" data-s="x">關閉</button>',

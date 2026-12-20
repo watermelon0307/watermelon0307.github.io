@@ -11,7 +11,7 @@ const stories=[
   '這裡曾用小船運送瓷土。碼頭的藍色屋頂在滿潮時會映進水裡。',
   '織工用風車捲起晾乾的染布，山丘下方是成片的蘆葦。'
 ];
-const pieces=['棲地','航標','展牆'],symbols=['tree','compass','field'];
+const symbols=['tree','compass','field'];
 const doneText=['岸邊種下新草，水鳥回到淺池。','海上的航標亮起了。','工坊把完成的拼畫嵌進了展牆。'];
 const offer=['讀懂三種生物的特徵，將觀察卡配對。','避開礁石，經過兩個浮標再抵達港口。','轉動四塊彩磚，讓圖案和樣板一致。'];
 const inPhase=(c,phase)=>tide(c.clock).phase===phase;
@@ -23,7 +23,7 @@ const walk=(pin,dist)=>chip('walk',t('步行前往')+' · '+steps(dist[pin.at]),
 const wait=(c,n)=>chip('wait',t('等到')+' '+t(phases[n])+' · '+minutes(until(c.clock,n)),n,'','time');
 const clue=p=>h`<b>${name(p)}</b><small>${t(areas[p.area].name)} · ${t(kinds[p.kind])}</small>`;
 const total=c=>h`<small>${t('地標')} ${c.seen.length}/24　${t('修復')} ${c.done.length}/9　${t('觀察')} ${c.notes.length}/12</small>`;
-const highlight=(c,i)=>h`<div class="ct-row">${areas.map((a,j)=>h`<button class="ct-chip" type="button" data-city="zone"
+const highlight=i=>h`<div class="ct-row">${areas.map((a,j)=>h`<button class="ct-chip" type="button" data-city="zone"
   data-key="${j}" aria-pressed="${String(i===j)}">${t(a.name)}</button>`)}</div>`;
 export const nearest=distance=>areas.map((_,i)=>pier(i)).sort((a,b)=>distance[a.at]-distance[b.at])[0];
 
@@ -64,7 +64,8 @@ export function spot(c,id,d){
     <small>${t(at?'所在位置':c.seen.includes(id)?'曾經到訪':'尚未到訪')} · X ${p.x} · Z ${p.z}</small></span></div>
     <p>${t(stories[p.area])}</p>
     ${note?h`<div class="ct-note"><b>${t('觀察')} · ${t(phases[note.phase])}</b>
-      ${saved?h`<p>${t(note.text)}</p><small>${when(saved.at)}</small>`:
+      ${saved?h`<p>${t(note.text)}</p><small>${when(saved.at)}</small>
+        ${chip('tide-dream','到夢境預覽這一則',saved.id,'','log')}`:
         at&&inPhase(c,note.phase)?h`<p>${t(note.text)}</p>${chip('tide-note','記入觀察簿',note.id,'strong','log')}`:
         h`<p>${t('在指定潮位抵達此處，就能記錄觀察。')}</p>${at?wait(c,note.phase):''}`}</div>`:''}
     ${job?h`<button data-city="job" type="button" class="ct-item" data-key="${job.id}">
@@ -114,7 +115,7 @@ export function offers(c,f){
   return {title:'島嶼修復',body:h`${total(c)}${selected?h`<div class="ct-note"><small>${t('進行中')}</small>
     ${chip('job',selected.name,selected.id,'strong',symbols[selected.k])}</div>`:''}
     <p>${t('選擇接案地點。要前往其他島嶼，可以走棧橋或搭渡船。')}</p>
-    ${highlight(c,f.area)}<div class="ct-list">${rows.map(j=>h`<button type="button" class="ct-item" data-city="job" data-key="${j.id}">
+    ${highlight(f.area)}<div class="ct-list">${rows.map(j=>h`<button type="button" class="ct-item" data-city="job" data-key="${j.id}">
       ${mark(symbols[j.k])}<span class="grow"><b>${t(j.name)}</b><small>${t(j.role)} · ${t(phases[j.phase])}</small></span>
       ${selected===j?mark('pin'):installed(c,j.target)?mark('done'):''}${mark('next')}</button>`)}</div>`};
 }
@@ -156,7 +157,8 @@ export function complete(c,id){
     actions:[chip('jobs','島嶼修復','','','work'),chip('vista','遠眺','','strong','view')]};
 }
 
-const directions=['↑','→','↓','←'];
+const directions=['↑','→','↓','←'],compass=['向上','向右','向下','向左'];
+const cell=(n,width)=>t('橫列')+' '+(1+Math.floor(n/width))+' · '+t('直行')+' '+(1+n%width);
 export function puzzle(j,a){
   if(j.k===0)return observations(j).map((label,i)=>h`<fieldset class="ti-pair">
     <legend>${i+1}　${t(label)}</legend>
@@ -169,16 +171,17 @@ export function puzzle(j,a){
       const at=a.indexOf(n),rock=plan.reefs.includes(n),mark=plan.marks.includes(n);
       const label=rock?'礁石':mark?'浮標':n===3?'港口':n===12?'起點':'水道';
       return h`<button type="button" data-city="chart" data-key="${n}"
-        aria-label="${t(label)} · ${n+1}${at<0?'':' / '+(at+1)}"
+        aria-label="${t(label)} · ${cell(n,4)}${at<0?'':' · '+t('步數')+' '+(at+1)}"
         data-cell="${rock?'rock':at>=0?'route':mark||n===3?'mark':'sea'}"
         ${allowed(plan,a,n)?'':h`disabled`}>${at>=0?at+1:rock?'×':n===3?'⚑':mark?'◆':'·'}</button>`;
-    })}</div><p>${t('浮標')}　${plan.marks.filter(n=>a.includes(n)).length} / 2</p>
+    })}</div><p role="status">${t('浮標')}　${plan.marks.filter(n=>a.includes(n)).length} / 2</p>
     ${chip('erase','退一步','','','back',a.length<=1)}`;
   }
-  return h`<div class="ti-tiles"><div><p>${t('樣板')}</p><div class="ti-patch">
+  return h`<div class="ti-tiles"><div><p>${t('樣板')}</p><div class="ti-patch" role="img"
+    aria-label="${motifs[j.area].map((v,i)=>cell(i,2)+' '+t(compass[v])).join(' / ')}">
     ${motifs[j.area].map(v=>h`<b>${directions[v]}</b>`)}</div></div>
     <div><p>${t('彩磚')}</p><div class="ti-patch">${a.map((v,i)=>h`<button type="button"
-      aria-label="${t('旋轉')} ${i+1} · ${directions[v]}" data-city="tile" data-key="${i}">${directions[v]}</button>`)}</div></div></div>`;
+      aria-label="${t('旋轉')} · ${cell(i,2)} · ${t(compass[v])} · ${t('樣板')} ${t(compass[motifs[j.area][i]])}" data-city="tile" data-key="${i}">${directions[v]}</button>`)}</div></div></div>`;
 }
 export function game(f){
   const j=jobs[f.id];

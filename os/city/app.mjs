@@ -37,7 +37,7 @@ export class Coast{
       e.preventDefault();
       if(b.dataset.city==='step'&&e.detail>0)return;
       if(this.bridge.shared&&!e.isTrusted)return;
-      if(['keep','district','tide-embark','tide-return','tide-note','export-log'].includes(b.dataset.city)&&!e.isTrusted)return;
+      if(['keep','district','tide-embark','tide-return','tide-note','export-log','tide-dream'].includes(b.dataset.city)&&!e.isTrusted)return;
       this.act(b.dataset.city,b.dataset.key,b).catch(()=>this.message(t('操作沒有完成，請重新載入確認。'),true));
     });
     listen(this.sheet,'input',e=>this.input(e.target));

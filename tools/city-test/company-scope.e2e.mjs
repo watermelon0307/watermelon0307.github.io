@@ -26,6 +26,7 @@ await tour(async(a,b,room)=>{
   assert.equal(await b.cmd('face').count(),0);
   await b.dock('rail');
   assert.equal(await b.cmd('stamp').count(),0);
+  assert.equal(await b.cmd('islands').count(),0,'solo journals must stay off group voyages');
   await b.panel('line',1);
   const getLost=await lose(b,'act');
   await b.panel('ride',1);await b.at(pins[8].at);

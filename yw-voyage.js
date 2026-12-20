@@ -403,7 +403,11 @@
       const dest=fromDream?'Voyage':'Dream';
       const out={line:line.line,cid:line.cid,created:line.created,dest};
       if(!fromDream){
-        check(int(line.born)&&int(line.revision)&&(!code||all.has(code)));
+        // Observation references are never added to the v1 stamp catalog.
+        // Their content is looked up under the same character and line in Dream.
+        const observed=typeof code==='string'&&/^shore-(?:[0-9]|1[01])$/.test(code)&&
+          line.tide?.notes?.some(item=>'shore-'+item.id===code);
+        check(int(line.born)&&int(line.revision)&&(!code||all.has(code)||observed));
         Object.assign(out,{born:line.born,revision:line.revision,code});
       }
       queued=wrap(out);

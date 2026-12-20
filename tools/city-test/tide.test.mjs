@@ -4,6 +4,7 @@ import {initial as mainland,good as original,advance as onLand} from '../../os/c
 import * as charts from '../../os/city/tide-grid.mjs';
 import * as tides from '../../os/city/tide-engine.mjs';
 import * as work from '../../os/city/tide-work.mjs';
+import {frame,travel} from '../../os/city/view.mjs';
 
 test('island atlas has 24 unique sites, all walkable cells form a single connected component and all ferries use water',()=>{
   const {pins,width,depth,walkable,free,near,routes,trace,trees,lots,land,SEA,FLAT}=charts;
@@ -175,5 +176,37 @@ test('wrong dock, tide, person, answer, command order and unknown records are re
   for(const patch of [{v:2},{at:-1},{away:false},{done:[s.done[0],s.done[0]]},{notes:[{id:8,at:0}]},
     {task:{id:0,started:false}},{seen:[0,999]},{payment:true},{sails:NaN}]){
     assert.equal(tides.good({...s,...patch},c.clock),false);
+  }
+});
+
+test('six crossings clear land and all six buoys without a heading jump or a frame outside the channel',()=>{
+  const {areas,pier,key,land,SEA}=charts;
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+    const departure={at:pier(i).at};
+    const motion=travel(departure,'ride',{area:j},charts);
+    if(i===j){assert.equal(motion,null);continue;}
+    const reverse=travel({at:pier(j).at},'ride',{area:i},charts);
+    assert.deepEqual(motion.path,reverse.path.slice().reverse());
+    const pose=progress=>frame(motion,progress);
+    assert.equal(pose(0).x,areas[i].x);
+    assert.equal(pose(1).x,areas[j].x);
+    let prev=0;
+    for(let n=0;n<=360;n++){
+      const {x,z,ride}=pose(n/360);
+      const a=ride.angle,s=Math.sin(a),c=Math.cos(a);
+      assert(Math.abs(a-prev)<.09);prev=a;
+      assert(z>=68&&z<=72);
+      // Approximate the hull with a slightly larger enclosing rectangle.
+      for(const u of [-3.28,0,3.28])for(const v of [-1.16,0,1.16]){
+        const px=Math.round(x+u*c+v*s),pz=Math.round(z-u*s+v*c);
+        assert.equal(land[key(px,pz)],SEA,'land at '+px+','+pz);
+      }
+      for(const p of areas)for(const side of [-1,1]){
+        const dx=p.x+side*4.3-x,dz=68.8-z;
+        const du=Math.max(0,Math.abs(dx*c-dz*s)-3.28);
+        const dv=Math.max(0,Math.abs(dx*s+dz*c)-1.16);
+        assert(Math.hypot(du,dv)>.38,'buoy at '+x+','+z);
+      }
+    }
   }
 });

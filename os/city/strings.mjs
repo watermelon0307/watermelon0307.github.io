@@ -1,5 +1,160 @@
 import {t as base,lang} from '../voyage/strings.mjs';
 const rows=`
+到夢境預覽這一則|到梦境预览这一条|夢でこの記録を確認|꿈에서 이 기록 미리 보기|Preview this note in Dream
+潮汐列島|潮汐列岛|潮の島々|밀물 군도|Tide Islands
+渡船|渡船|渡し船|배|Ferry
+修復|修复|修復|복원|Restore
+觀察|观察|観察|관찰|Observe
+潮汐列島。方向鍵移動，M 開地圖，Esc 返回。|潮汐列岛。方向键移动，M 打开地图，Esc 返回。|潮の島々。矢印キーで移動、Mで地図を開き、Escで戻ります。|밀물 군도. 방향키로 이동하고 M으로 지도를 열어요. Esc로 돌아가요.|Tide Islands. Move with the arrow keys, press M for the map and Esc to go back.
+現在的潮位不符，請核對時刻。|当前潮位不符，请核对时间。|潮位が違います。時刻を確認してください。|지금은 물때가 맞지 않아요. 시간을 확인해 주세요.|Check the time. The tide has changed.
+請核對觀察地點和紀錄。|请核对观察地点和记录。|観察場所と記録を確認してください。|관찰 장소와 기록을 확인해 주세요.|Check the observation site and your notes.
+請先到碼頭。|请先到码头。|先に船着き場へ行ってください。|먼저 선착장으로 가세요.|Head to a pier first.
+還差一點，請核對線索後再試。作答已保留。|还差一点，请核对线索后再试。当前答案已保留。|あと一歩です。手がかりを確認して再挑戦できます。解答はそのまま残ります。|거의 다 됐어요. 단서를 확인하고 다시 시도하세요. 답은 그대로 남아 있어요.|Check the clues and try again. Your answers are still here.
+轉乘渡船，前往三座離島。|转乘渡船，前往三座离岛。|船に乗り換えて3つの離島へ。|배를 갈아타고 세 섬으로 가요.|Take the ferry to three islands.
+接駁船經過十五分鐘的城市時間。海岸線的位置和原有委託都會保留。|接驳船耗时十五分钟城市时间。海岸线的位置和原有委托都会保留。|連絡船は街の時間で15分。海岸での位置と依頼はそのまま残ります。|배로 도시 시간 15분이 걸려요. 해안에서의 위치와 기존 의뢰는 유지돼요.|The crossing takes 15 minutes of city time. Your place on the coast and your current job are saved.
+在島上觀察潮汐、修復棲地、繪製航線和拼貼牆畫。可以從任一座碼頭返程。|在岛上观察潮汐、修复栖息地、绘制航线和拼贴壁画。可以从任一座码头返程。|島で潮を観察し、生息地を整え、航路を描いて壁画を作りましょう。どの船着き場からでも戻れます。|섬에서 물때를 살피고 서식지 복원, 항로 그리기, 벽화 맞추기를 해 보세요. 어느 선착장에서나 돌아갈 수 있어요.|Observe the tides, restore habitats, chart routes and tile murals. Return from any pier.
+繼續上次的列島進度|继续上次的列岛进度|前回の島旅を続ける|섬 여행 이어서 하기|Resume your island trip
+搭船出發|搭船出发|船に乗る|배 타기|Set sail
+低潮|低潮|干潮|간조|Low tide
+漲潮|涨潮|上げ潮|밀물|Rising
+滿潮|满潮|満潮|만조|High tide
+退潮|退潮|引き潮|썰물|Falling
+潮音埠|潮音埠|潮音港|파도소리항|Echo Port
+潮音碼頭|潮音码头|潮音桟橋|파도소리 선착장|Echo Pier
+拾潮站|拾潮站|潮拾いの駅|물결 관찰소|Tide Station
+潮池棧道|潮池栈道|潮だまりの木道|조수 웅덩이 산책로|Tide Pool Walk
+海圖工房|海图工房|海図工房|해도 공방|Chart Workshop
+霧笛塔|雾笛塔|霧笛の塔|안개 나팔탑|Foghorn Tower
+貝彩工坊|贝彩工坊|貝彩工房|조개빛 공방|Shell Studio
+音階長廊|音阶长廊|音階回廊|음계 회랑|Scale Gallery
+燕鷗岬|燕鸥岬|アジサシ岬|제비갈매기곶|Tern Point
+白瓷灣|白瓷湾|白磁湾|백자만|Porcelain Bay
+白瓷碼頭|白瓷码头|白磁桟橋|백자 선착장|Porcelain Pier
+河口小屋|河口小屋|河口の小屋|강어귀 오두막|Estuary Hut
+紅樹沙洲|红树沙洲|マングローブの砂州|맹그로브 모래톱|Mangrove Bar
+帆布圖室|帆布图室|帆布の製図室|돛천 제도실|Canvas Chart Room
+窯火浮標|窑火浮标|窯火のブイ|가마불 부표|Kiln Buoy
+練土場|练土场|土練り場|흙 반죽터|Clay Yard
+瓷磚廣場|瓷砖广场|タイル広場|타일 광장|Tile Plaza
+青花亭|青花亭|染付のあずまや|청화정|Cobalt Pavilion
+風織丘|风织丘|風織の丘|바람결 언덕|Windweave Hill
+風織碼頭|风织码头|風織桟橋|바람결 선착장|Windweave Pier
+蘆葦站|芦苇站|ヨシの駅|갈대 관찰소|Reed Station
+潮汐草原|潮汐草原|潮の草原|물결 초원|Tidal Meadow
+風向工房|风向工房|風向工房|풍향 공방|Wind Workshop
+引航風車|引航风车|水先の風車|길잡이 풍차|Pilot Windmill
+染料花圃|染料花圃|染めの花畑|염료 꽃밭|Dye Garden
+織風牆|织风墙|風織の壁|바람결 벽|Windweave Wall
+雲梯瞭望台|云梯瞭望台|雲はしごの展望台|구름사다리 전망대|Sky Ladder Lookout
+渡口|渡口|船着き場|나루터|Landing
+自然教室|自然教室|自然教室|자연 교실|Nature center
+棲地|栖息地|生息地|서식지|Habitat
+海圖室|海图室|海図室|해도실|Chart room
+航標|航标|航路標識|항로 표지|Beacon
+材料所|材料所|資材置き場|재료실|Supplies
+展牆|展墙|展示壁|전시 벽|Mural
+觀景點|观景点|眺望スポット|전망대|Lookout
+棲地調查員|栖息地调查员|生息地調査員|서식지 조사원|Habitat surveyor
+航線繪圖員|航线绘图员|海図製作者|항로 제도사|Chart maker
+拼磚師|拼砖师|タイル職人|타일 공예가|Mosaic artist
+潮池圖鑑|潮池图鉴|潮だまり図鑑|조수 웅덩이 도감|Tide Pool Guide
+白瓷灣航標|白瓷湾航标|白磁湾の航路標識|백자만 항로 표지|Porcelain Beacon
+織風牆拼畫|织风墙拼画|風織の壁のモザイク|바람결 벽 모자이크|Windweave Mosaic
+紅樹林圖鑑|红树林图鉴|マングローブ図鑑|맹그로브 도감|Mangrove Guide
+風織丘航標|风织丘航标|風織の丘の航路標識|바람결 언덕 항로 표지|Windweave Beacon
+音階長廊拼畫|音阶长廊拼画|音階回廊のモザイク|음계 회랑 모자이크|Scale Gallery Mosaic
+蘆葦圖鑑|芦苇图鉴|ヨシ原図鑑|갈대밭 도감|Reed Bed Guide
+潮音埠航標|潮音埠航标|潮音港の航路標識|파도소리항 항로 표지|Echo Beacon
+瓷磚廣場拼畫|瓷砖广场拼画|タイル広場のモザイク|타일 광장 모자이크|Tile Plaza Mosaic
+潮花蟹|潮花蟹|シオハナガニ|밀물꽃게|Tideflower crab
+星點螺|星点螺|ホシマキガイ|별무늬고둥|Star snail
+雨傘葵|雨伞葵|カサイソギンチャク|우산말미잘|Umbrella anemone
+紅帆鷺|红帆鹭|アカホサギ|붉은돛왜가리|Redsail heron
+鏡葉樹|镜叶树|カガミバノキ|거울잎나무|Mirrorleaf tree
+跳石魚|跳石鱼|イワトビウオ|돌망둑|Rockskipper
+葦笛鳥|苇笛鸟|ヨシブエドリ|갈대피리새|Reed piper
+燈心蜻蜓|灯心蜻蜓|トウシントンボ|등심지잠자리|Wick dragonfly
+橙尾蝶|橙尾蝶|ミカンオチョウ|귤빛꼬리나비|Orangetail butterfly
+兩隻鉗子，橫著走|两只钳子，横着走|はさみが2本、横に歩く|집게가 두 개이고 옆으로 걸어요|Two claws, walks sideways
+帶著螺旋的殼|带着螺旋的壳|渦巻きの殻を背負う|나선형 껍데기를 지녀요|Carries a spiral shell
+花瓣似的觸手隨水擺動|花瓣似的触手随水摆动|花びらに似た触手が水に揺れる|꽃잎 같은 촉수가 물결을 따라 흔들려요|Petal-like tentacles sway in the water
+細長雙腳，嘴像長矛|细长双脚，嘴像长矛|細い長い脚と槍のようなくちばし|가늘고 긴 두 다리와 창 같은 부리가 있어요|Long legs and a spear-shaped bill
+葉背銀亮，氣根伸出泥面|叶背银亮，气根伸出泥面|葉の裏が銀色で、気根が泥から出る|잎 뒷면이 은빛이고 공기뿌리가 진흙 위로 나와요|Silvery under the leaves, aerial roots rise from mud
+眼睛長在頭頂，用鰭爬行|眼睛长在头顶，用鳍爬行|目が頭の上にあり、ひれで這う|머리 위에 눈이 있고 지느러미로 기어요|Eyes on top of the head, crawls on fins
+翅膀有羽毛，嘴短而尖|翅膀有羽毛，嘴短而尖|羽毛に覆われた翼、短くとがったくちばし|깃털 달린 날개와 짧고 뾰족한 부리가 있어요|Feathered wings, short pointed beak
+四片透明翅膀，飛行時能懸停|四片透明翅膀，飞行时能悬停|透明な羽が4枚、空中で静止できる|투명한 날개 네 장으로 공중에 멈춰 있어요|Four clear wings, can hover in flight
+寬闊的花翅，吸蜜時伸出捲管|宽阔的花翅，吸蜜时伸出卷管|幅広い模様のある羽、巻いた口を伸ばして蜜を吸う|넓은 무늬 날개가 있고 꿀을 빨 때 말린 관을 펴요|Broad patterned wings, unrolls a tube to sip nectar
+向上|向上|上向き|위쪽|Up
+向右|向右|右向き|오른쪽|Right
+向下|向下|下向き|아래쪽|Down
+向左|向左|左向き|왼쪽|Left
+潮池邊有一串米粒大的泡泡。潮花蟹側身鑽進石縫，留下兩行腳印。|潮池边有一串米粒大的泡泡。潮花蟹侧身钻进石缝，留下两行脚印。|潮だまりの縁に米粒ほどの泡が並ぶ。シオハナガニが横向きに岩の隙間へ潜り、二筋の足跡を残した。|웅덩이 가장자리에 쌀알만 한 거품이 줄지어 있다. 밀물꽃게가 바위틈으로 옆걸음질하며 발자국 두 줄을 남겼다.|Bubbles the size of rice grains line the pool. A tideflower crab slips sideways into a crack, leaving two rows of prints.
+潮水順著木尺向上爬。白色浪線剛碰到第三顆銅釘。|潮水顺着木尺向上爬。白色浪线刚碰到第三颗铜钉。|潮が木の物差しを上がっていく。白い波の縁が三つ目の銅釘に触れた。|바닷물이 나무 자를 따라 차오른다. 하얀 물결이 세 번째 구리못에 닿았다.|The tide climbs the wooden gauge. A white crest just touches the third copper nail.
+燕鷗把小魚叼回岩棚。高處傳來幼鳥短促的回應。|燕鸥把小鱼叼回岩棚。高处传来幼鸟短促的回应。|アジサシが小魚をくわえて岩棚に戻る。高いところでひなが短く鳴き返した。|제비갈매기가 작은 물고기를 물고 바위턱으로 돌아온다. 높은 곳에서 새끼가 짧게 화답한다.|A tern carries a little fish back to the ledge. A chick chirps once in reply.
+霧笛響過兩聲，岩壁下的深色水痕露了出來。|雾笛响过两声，岩壁下的深色水痕露了出来。|霧笛が二度鳴り、岩壁の下に濃い水の跡が現れた。|안개 나팔이 두 번 울리고 절벽 아래 짙은 물자국이 드러났다.|The foghorn sounds twice. A dark tide mark emerges at the foot of the cliff.
+跳石魚用鰭撐住身體，在濕潤的泥灘上留下一道淺痕。|跳石鱼用鳍撑住身体，在湿润的泥滩上留下一道浅痕。|イワトビウオがひれで体を支え、湿った干潟に浅い跡を引いた。|돌망둑이 지느러미로 몸을 받치고 젖은 갯벌에 얕은 자국을 남겼다.|Propped up on its fins, a rockskipper draws a shallow line in the wet mud.
+一片鏡葉樹的葉子隨水旋轉，銀色的葉背翻了三次。|一片镜叶树的叶子随水旋转，银色的叶背翻了三次。|カガミバノキの葉が流れに回り、銀色の裏が三度光った。|거울잎나무 잎이 물을 따라 돌며 은빛 뒷면을 세 번 내보였다.|A mirrorleaf spins in the current. Its silver underside flashes three times.
+青花亭下只剩幾顆石頭露出水面。紅帆鷺在最細的那顆上站穩。|青花亭下只剩几颗石头露出水面。红帆鹭在最细的那颗上站稳。|染付のあずまやの下で水面に残った岩は数個だけ。アカホサギが一番細い岩にしっかり立つ。|청화정 아래 물 위로 드러난 돌은 몇 개뿐이다. 붉은돛왜가리가 가장 가느다란 돌 위에 자리를 잡았다.|Only a few rocks still break the surface below Cobalt Pavilion. A redsail heron balances on the narrowest one.
+水退後，岸邊的陶土分出深淺兩層，底下的一層還閃著光。|水退后，岸边的陶土分出深浅两层，底下的一层还闪着光。|潮が引くと岸の陶土が濃淡二層に分かれ、下の層はまだ光っている。|물 빠진 기슭의 찰흙이 짙고 옅은 두 층으로 나뉜다. 아래층은 아직 반짝인다.|The water recedes to reveal two shades of clay along the bank. The lower layer still glistens.
+橙尾蝶落在沙地的小水窪邊，翅膀開合得很慢。|橙尾蝶落在沙地的小水洼边，翅膀开合得很慢。|ミカンオチョウが砂の水たまりの縁に降り、ゆっくりと羽を開き閉じする。|귤빛꼬리나비가 모래 위 물웅덩이 가장자리에 내려앉아 천천히 날개를 여닫는다.|An orangetail butterfly lands by a puddle in the sand. Its wings open and close very slowly.
+風車轉了半圈，蘆葦也跟著朝東低頭。|风车转了半圈，芦苇也跟着朝东低头。|風車が半回転すると、ヨシもつられて東へこうべを垂れた。|풍차가 반 바퀴 돌자 갈대도 따라서 동쪽으로 고개를 숙였다.|The windmill makes half a turn. The reeds bow to the east.
+高處看得見一整片水光，葦笛鳥的歌從草叢裡一段段接上。|高处看得见一整片水光，苇笛鸟的歌从草丛里一段段接上。|高台から一面に水のきらめきが見える。草むらでヨシブエドリの歌が一節ずつつながっていく。|높은 곳에서 보니 물빛이 가득하다. 풀숲에서 갈대피리새의 노랫소리가 한 소절씩 이어진다.|From up here the water shines as far as I can see. The reed pipers pass a tune through the grass, phrase by phrase.
+燈心蜻蜓懸停在水溝上方，水面映出另外四片翅膀。|灯心蜻蜓悬停在水沟上方，水面映出另外四片翅膀。|トウシントンボが水路の上で静止し、水面にも四枚の羽が映った。|등심지잠자리가 도랑 위에 멈춰 서자 수면에 또 다른 날개 네 장이 비친다.|A wick dragonfly hovers over the channel. Four more wings appear in the water.
+潮水流進岩石間的小池，岸上是觀察海鳥的木屋。|潮水流进岩石间的小池，岸上是观察海鸟的木屋。|潮が岩間の小さな池に流れ込む。岸には海鳥観察の小屋がある。|바닷물이 바위 사이 작은 웅덩이로 흘러들어요. 물가에는 바닷새를 관찰하는 오두막이 있어요.|Tides fill the pools between the rocks. A wooden shelter on shore overlooks the seabirds.
+這裡曾用小船運送瓷土。碼頭的藍色屋頂在滿潮時會映進水裡。|这里曾用小船运送瓷土。码头的蓝色屋顶在满潮时会映入水中。|かつて小舟で磁土を運んだ場所。満潮には桟橋の青い屋根が水に映る。|작은 배로 백토를 나르던 곳이에요. 만조가 되면 선착장의 파란 지붕이 물에 비쳐요.|Small boats once carried porcelain clay here. At high tide the water reflects the blue roof on the pier.
+織工用風車捲起晾乾的染布，山丘下方是成片的蘆葦。|织工用风车卷起晾干的染布，山丘下方是成片的芦苇。|織り手は乾いた染め布を風車で巻き取る。丘の下は一面のヨシ原。|직공들은 풍차로 다 마른 염색 천을 감아요. 언덕 아래는 온통 갈대밭이에요.|Weavers use windmills to roll up the dyed cloth as it dries. Reeds cover the foot of the hill.
+岸邊種下新草，水鳥回到淺池。|岸边种下新草，水鸟回到浅池。|岸に新しい草を植えると水鳥が浅い池に戻ってきた。|물가에 새 풀을 심자 물새들이 얕은 웅덩이로 돌아왔어요.|With new grass along the bank, water birds are back in the shallows.
+海上的航標亮起了。|海上的航标亮起来了。|海の航路標識に灯がともった。|바다의 항로 표지에 불이 켜졌어요.|The beacon out at sea lights up.
+工坊把完成的拼畫嵌進了展牆。|工坊把完成的拼画嵌进了展墙。|工房の職人が完成したモザイクを展示壁にはめ込んだ。|공방에서 완성한 모자이크를 전시 벽에 끼웠어요.|The studio has set the finished mosaic into the wall.
+讀懂三種生物的特徵，將觀察卡配對。|根据三种生物的特征，匹配观察卡。|3種類の生き物を特徴と照らし合わせてください。|관찰 카드의 특징을 세 생물과 짝지어 주세요.|Match the three species to the descriptions on the field cards.
+避開礁石，經過兩個浮標再抵達港口。|避开礁石，经过两个浮标再抵达港口。|岩礁を避けてブイを2つ通り、港を目指しましょう。|암초를 피하고 부표 두 개를 거쳐 항구로 가세요.|Avoid the reefs and pass both buoys before reaching port.
+轉動四塊彩磚，讓圖案和樣板一致。|转动四块彩砖，让图案和样板一致。|4枚のタイルを回して見本と同じ模様にします。|타일 네 장을 돌려 본보기와 같은 모양을 만드세요.|Turn the four tiles to match the pattern.
+旅程日|旅程日|旅の日数|여행일|Day
+等到|等到|潮待ち|기다리기|Wait for
+三座島嶼由棧橋連接。渡船沿著南岸往返。|三座岛屿由栈桥相连。渡船沿着南岸往返。|3つの島は桟橋でつながり、南岸を船が行き来します。|다리로 이어진 세 섬의 남쪽 해안을 배가 오가요.|Boardwalks link three islands. Ferries run along the south shore.
+最近碼頭|最近的码头|最寄りの桟橋|가까운 선착장|Nearest pier
+全部|全部|すべて|전체|All
+找不到地標。試試其他字詞。|找不到地标。试试其他关键词。|地点が見つかりません。別の言葉で探してください。|장소를 찾을 수 없어요. 다른 말로 검색해 보세요.|No landmarks found. Try another search.
+記入觀察簿|记入观察簿|観察帳に記録|관찰장에 기록|Log observation
+在指定潮位抵達此處，就能記錄觀察。|在指定潮位到达这里，就能记录观察。|指定の潮位でここに来ると観察を記録できます。|해당 물때에 이곳에 오면 관찰한 내용을 기록할 수 있어요.|Visit at the indicated tide to log your observation.
+修復地點|修复地点|修復場所|복원 장소|Restoration site
+每十五分鐘一班，只推進城市時間。|每十五分钟一班，只推进城市时间。|15分間隔で出航。街の時間だけが進みます。|15분마다 출발해요. 도시 시간만 흘러요.|Every 15 minutes. Only the city clock advances.
+請先到碼頭搭船或返回海岸。|请先到码头乘船或返回海岸。|乗船や海岸への帰還は桟橋からです。|다른 섬이나 해안으로 가려면 선착장으로 가세요.|Go to a pier to take the ferry or return to the coast.
+返回海岸線|返回海岸线|海岸に戻る|해안으로 돌아가기|Back to the coast
+接駁船會回到原來的海岸位置，經過十五分鐘的城市時間。下次可從這座碼頭繼續。|接驳船会回到原来的海岸位置，耗时十五分钟城市时间。下次可从这座码头继续。|連絡船で元の海岸に戻ります。所要時間は街の時間で15分。次回はこの桟橋から再開できます。|도시 시간 15분 후 원래 해안 위치에 도착해요. 다음 여행은 이 선착장에서 이어갈 수 있어요.|Return to your previous spot on the coast in 15 minutes of city time. Your next visit starts at this pier.
+確認返程|确认返程|帰りの船に乗る|돌아가는 배 타기|Take return ferry
+島嶼潮汐|岛屿潮汐|島の潮汐|섬의 물때|Island tides
+每三小時換一次潮位。可以直接等到需要的潮位，不用在現實中等待。|每三小时换一次潮位。可以直接快进到需要的潮位，无需在现实中等待。|潮位は3時間ごとに変わります。目的の潮位まで街の時間を進められます。|세 시간마다 물때가 바뀌어요. 실제로 기다리지 않고 원하는 물때로 바로 갈 수 있어요.|The tide changes every three hours. Skip straight to the tide you need without waiting in real time.
+想調整光線，可以選擇另一個時段。|想调整光线，可以选择其他时段。|明るさを変えるには別の時刻を選びます。|다른 시간대를 골라 빛을 바꿔 보세요.|Choose another time of day to change the light.
+島嶼修復|岛屿修复|島の修復|섬 복원|Island restoration
+選擇接案地點。要前往其他島嶼，可以走棧橋或搭渡船。|选择接单地点。前往其他岛屿可走栈桥或乘渡船。|依頼を受ける島を選んでください。ほかの島へは桟橋か船で行けます。|의뢰를 받을 섬을 고르세요. 다리를 건너거나 배를 타고 다른 섬에 갈 수 있어요.|Choose where to take a job. Walk the bridges or take a ferry to reach the other islands.
+承接委託|接受委托|依頼を受ける|의뢰 받기|Take job
+查看現在的委託|查看当前委托|今の依頼を見る|현재 의뢰 보기|View current job
+領取工具|领取工具|道具を受け取る|도구 받기|Collect tools
+開始修復|开始修复|修復を始める|복원 시작|Start work
+指定潮位|指定潮位|必要な潮位|필요한 물때|Tide needed
+目前|当前|現在|현재|Now
+可以重新承接，工具需重新領取。|可以重新接受委托，需重新领取工具。|依頼は再び受けられます。道具は受け取り直してください。|의뢰를 다시 받을 수 있어요. 도구도 다시 받아야 해요.|You can take the job again. You will need to collect the tools again.
+修復完成|修复完成|修復完了|복원 완료|Restoration complete
+礁石|礁石|岩礁|암초|Reef
+浮標|浮标|ブイ|부표|Buoy
+港口|港口|港|항구|Port
+水道|水道|水路|물길|Channel
+退一步|退一步|一歩戻す|한 칸 뒤로|Undo step
+樣板|样板|見本|본보기|Pattern
+彩磚|彩砖|タイル|타일|Tiles
+旋轉|旋转|回す|돌리기|Rotate
+從左下的 1 出發，點相鄰水道，經過兩個 ◆ 到右上 ⚑。不能斜走、重走或穿過 ×。|从左下角的 1 出发，点相邻水道，经过两个 ◆ 到右上角的 ⚑。不能斜走、重复经过或穿过 ×。|左下の1から隣の水路を選び、◆を2つ経由して右上の⚑へ。斜め移動、同じマスの再通過、×の通過はできません。|왼쪽 아래 1에서 이웃한 물길을 눌러 ◆ 두 개를 거쳐 오른쪽 위 ⚑로 가세요. 대각선, 이미 지나간 칸, ×는 갈 수 없어요.|Start at 1 in the lower left. Tap adjacent channels to visit both ◆ and reach ⚑ at the top right. Avoid diagonals, repeat visits and ×.
+點一塊彩磚順時針轉動，同一排的另一塊會逆時針轉動。|点一块彩砖让它顺时针转动，同一行的另一块会逆时针转动。|押したタイルは右に、同じ行のもう1枚は左に回ります。|타일을 누르면 시계 방향으로, 같은 줄의 다른 타일은 반시계 방향으로 돌아요.|Tap a tile to turn it clockwise. Its neighbor in the same row turns counterclockwise.
+重新開始|重新开始|やり直す|다시 시작|Restart
+檢查成果|检查成果|確認する|결과 확인|Check work
+觀察簿|观察簿|観察帳|관찰장|Field notes
+點選地標查看潮位與路線，抵達後可記錄觀察。|点击地标查看潮位与路线，到达后可记录观察。|地点を選ぶと潮位と道順を確認できます。到着したら観察を記録しましょう。|장소를 눌러 물때와 경로를 확인하고 도착하면 관찰 내용을 기록하세요.|Select a landmark for tides and directions. Record observations when you arrive.
+完成的修復|完成的修复|修復の記録|완료한 복원|Completed work
+只會將下列記錄另存為虛擬文字檔。刪除手帳時，副本仍會保留。|只会将以下记录另存为虚拟文本文件。删除手帐时，副本仍会保留。|以下の記録だけを仮想テキストファイルに保存します。手帳を削除してもこのコピーは残ります。|아래 기록만 가상 텍스트 파일로 저장해요. 수첩을 지워도 사본은 남아요.|Only the notes below will be saved to a virtual text file. The copy stays if you delete the journal.
+點地面或用方向鍵移動。M 開地圖，J 查看修復。拖曳旋轉視角。|点击地面或用方向键移动。M 打开地图，J 查看修复。拖动旋转视角。|地面をタップするか矢印キーで移動。Mで地図、Jで修復を開きます。ドラッグで視点を回せます。|땅을 누르거나 방향키로 이동하세요. M으로 지도, J로 복원을 열고 드래그로 시점을 돌려요.|Tap the ground or use arrow keys to move. Press M for the map and J for jobs. Drag to turn the view.
+先承接修復、領取工具，再到指定地點等候潮位。觀察記錄可以在觀察簿另存成檔案。|先接受修复、领取工具，再到指定地点等候潮位。观察记录可以在观察簿另存为文件。|修復を引き受けて道具を受け取り、現地で潮を待ちます。観察帳から記録をファイルに保存できます。|복원 의뢰를 받고 도구를 챙긴 뒤 현장에서 물때를 기다리세요. 관찰장에서 기록을 파일로 저장할 수 있어요.|Take a job, collect tools and wait for the right tide at the site. Use Field notes to save a copy to Files.
+離開手帳時進度會保留。想回海岸線，請從最近碼頭選擇返程。|离开手帐时进度会保留。想回海岸线，请在最近的码头选择返程。|手帳を閉じても進み具合は残ります。海岸に戻るには最寄りの桟橋で帰りの船を選んでください。|수첩을 닫아도 진행 상황이 남아요. 가장 가까운 선착장에서 해안으로 가는 배를 탈 수 있어요.|Your progress stays when you close the journal. To return to the coast, take the return ferry at the nearest pier.
 每日窗|每日窗|本日の窓|오늘의 창|Daily window
 橫列|横行|行|행|Row
 直行|竖列|列|열|Column

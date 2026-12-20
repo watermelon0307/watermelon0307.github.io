@@ -45,8 +45,8 @@ export function draw(g,scale,city){
     if(kind===WOOD)box(x,z+.84,w,.09,'#b9875c');
   });
   g.strokeStyle='#287a98';g.lineWidth=.36;g.beginPath();g.setLineDash([1.1,.65]);
-  for(const area of areas){g.moveTo(area.x,65);g.lineTo(area.x,71);}
-  g.moveTo(33,71);g.lineTo(165,71);g.stroke();g.setLineDash([]);
+  for(const area of areas){g.moveTo(area.x,65);g.lineTo(area.x,72);}
+  g.moveTo(33,72);g.lineTo(165,72);g.stroke();g.setLineDash([]);
   for(const item of lots){
     const {x,z,w,d,area,pin,kind}=item,pal=palette[area];
     const x0=x-(w-1)*.5,z0=z-(d-1)*.5;
@@ -70,4 +70,15 @@ export function draw(g,scale,city){
     dot(p.x,p.z,1.42,p.hue);dot(p.x,p.z,1.09,installed(city,p)?'#ffc449':'#fff6e1');
   }
   g.restore();
+}
+
+export function ferry(ctx,angle){
+  ctx.rotate(-angle);
+  ctx.fillStyle='#183952';ctx.beginPath();ctx.ellipse(0,1,26,13,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#fff6dc';ctx.beginPath();ctx.ellipse(0,-1,24,11,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#ad7244';ctx.fillRect(-17,-7,34,13);
+  ctx.fillStyle='#2f697a';ctx.fillRect(-11,-10,22,18);
+  ctx.fillStyle='#f56b4a';ctx.fillRect(-12,-8,24,14);
+  ctx.fillStyle='#233d56';ctx.fillRect(-7,-5,6,7);
+  ctx.fillStyle='#ffc357';ctx.fillRect(6,-5,3,3);
 }

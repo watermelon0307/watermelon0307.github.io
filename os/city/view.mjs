@@ -34,7 +34,7 @@ export function frame(motion,progress){
   const a=motion.path[i],b=motion.path[i+1];
   const dx=b.x-a.x,dz=b.z-a.z;
   return {x:blend(a.x,b.x,f),z:blend(a.z,b.z,f),heading:Math.atan2(dx,dz),
-    ride:motion.rail?{angle:Math.atan2(-dz,dx)}:null,
+    ride:motion.rail?{angle:a.yaw==null?Math.atan2(-dz,dx):blend(a.yaw,b.yaw,f)}:null,
     stride:Math.sin(t*Math.PI*Math.min(n,21)),elapsed:t*motion.duration,trail:motion.trail};
 }
 

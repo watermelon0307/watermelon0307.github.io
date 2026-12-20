@@ -34,7 +34,7 @@ for(let at=0;at<cells;at++){
   const pier=z>=55&&z<=65&&Math.abs(dx)<=2;
   const bridge=Math.abs(z-32)<=1&&x>=52&&x<=146&&Math.abs(dx)>24;
   const street=edge(dx,z)<=1||Math.abs(z-8)<=1&&Math.abs(dx)<9;
-  const channel=z>=66&&Math.abs(dx)<=3;
+  const channel=z>=66&&Math.abs(dx)<=5;
   const kind=pier||bridge?WOOD:channel||radius>32.5?SEA:radius>29?FLAT:
     street&&radius<=27.9?ROAD:radius>25.2?SAND:GRASS;
   land[at]=kind;
@@ -78,11 +78,30 @@ export function sailing(from,to){
   if(!valid(from,2)||!valid(to,2)||from===to)return null;
   const a=pier(from),b=pier(to);
   const path=[{x:a.x,z:a.z}];
-  for(let z=a.z+1;z<=71;z++)path.push({x:a.x,z});
+  for(let z=a.z+1;z<=72;z++)path.push({x:a.x,z});
   for(let x=a.x;x!==b.x;){
     x+=Math.sign(b.x-a.x);
-    path.push({x,z:71});
+    path.push({x,z:72});
   }
-  for(let z=70;z>=b.z;z--)path.push({x:b.x,z});
+  for(let z=71;z>=b.z;z--)path.push({x:b.x,z});
   return path;
+}
+
+// Leave the berth sideways, then ease the double-ended hull into the
+// channel. The last eleven samples mirror the first at the other pier.
+export function crossing(c,area){
+  const start=near(c.at);
+  if(start?.kind!==0)return null;
+  const lane=sailing(start.area,area)?.slice(4,-4);
+  if(!lane)return null;
+  const last=lane.length-1,turn=11,heading=Math.sign(area-start.area);
+  const path=lane.map((p,i)=>{
+    const end=i>last/2,d=end?last-i:i;
+    if(d>=turn)return {...p,yaw:0};
+    const t=d/turn,side=end?-heading:heading;
+    const x=lane[end?last:0].x+side*t*t*(10-3*t);
+    const z=72-4*(1-t)**3;
+    return {x,z,yaw:-side*.24*Math.sin(Math.PI*t)**2};
+  });
+  return {path,rail:true,trail:[],duration:1100+Math.abs(start.area-area)*1850};
 }

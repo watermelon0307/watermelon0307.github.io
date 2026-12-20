@@ -3,21 +3,13 @@ import {uuid} from '../shared/uuid.mjs';
 import {set} from '../shared/markup.mjs';
 import * as map from './tide-grid.mjs';
 import * as ui from './tide-panels.mjs';
-import {draw,revision} from './tide-art.mjs';
+import {draw,revision,ferry} from './tide-art.mjs';
 import {jobs,begin,nextPlace,installed,rotate,allowed,chart} from './tide-work.mjs';
 import {t} from './strings.mjs';
 
 const atlas={
   ...map,draw,keyForDrawing:revision,installed,nextPlace,timeplate:ui.timeplate,status:ui.status,
-  begin:id=>begin(jobs[id]),
-  crossing(c,area){
-    const start=map.near(c.at);
-    if(start?.kind!==0)return null;
-    const path=map.sailing(start.area,area);
-    if(!path)return null;
-    // The last three deck tiles are crossed on foot before the boarding cut.
-    return {path:path.slice(3,-3),rail:true,trail:[],duration:900+Math.abs(start.area-area)*1270};
-  }
+  begin:id=>begin(jobs[id]),ferry
 };
 export class Islands extends Coast{
   constructor(root,trip,bridge){super(root,trip,bridge,atlas);}
@@ -113,15 +105,21 @@ export class Islands extends Coast{
       case 'tide-complete':
         if(f?.action==='game'&&await this.commit(action,{id:f.id,answer:f.answer.slice()}))this.open('complete',n);
         return;
+      case 'tide-dream':
+        if(f?.action!=='spot')return;
+        return this.bridge.check(valid=>{
+          if(valid()&&this.form===f&&this.sheet.open)this.bridge.remember('shore-'+n);
+        });
       case 'file-log':
         return this.open('file-log',null,{doc:ui.report(this.city,uuid())});
       case 'export-log':{
         if(f?.action!=='file-log')return;
         const ok=await this.bridge.check(async valid=>{
           if(!valid()||f!==this.form||!this.sheet.open)return;
-          await window.WOS.api('/api/core/files',{body:f.doc});
+          const saved=await window.WOS.api('/api/core/files',{body:f.doc});
+          if(saved?.id!==f.doc.id)throw Error('unavailable');
         });
-        if(ok&&this.form===f){this.dismiss();this.message(t('已另存到檔案')+' · '+f.doc.title);}
+        if(ok&&this.form===f&&this.sheet.open){this.dismiss();this.message(t('已另存到檔案')+' · '+f.doc.title);}
         return;
       }
       default:return super.act(action,value,b);

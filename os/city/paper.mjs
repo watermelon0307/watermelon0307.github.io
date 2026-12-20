@@ -73,7 +73,7 @@ export function chart(canvas,atlas=null){
     ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
   }
   const project=(x,z)=>({x:x*step+ox,y:z*step+oz});
-  function paint({x,z,zoom,city,trail,mode,elapsed}){
+  function paint({x,z,zoom,city,trail,mode,elapsed,ride}){
     const overview=mode==='index';
     if(atlas){
       const key=atlas.keyForDrawing(city);
@@ -133,6 +133,11 @@ export function chart(canvas,atlas=null){
     const p=project(x,z);
     ctx.save();
     ctx.translate(p.x,p.y);
+    if(!overview&&ride&&atlas?.ferry){
+      atlas.ferry(ctx,ride.angle);
+      ctx.restore();
+      return;
+    }
     ctx.fillStyle='#153753';ctx.strokeStyle='#fff8dc';ctx.lineWidth=2.5;
     ctx.beginPath();ctx.arc(0,0,overview?5:9,0,circle);ctx.fill();ctx.stroke();
     if(!overview){
