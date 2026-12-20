@@ -71,6 +71,7 @@ vm.runInContext([
   section('function ywKinBlock(', 'function ywCardBook('),
   section('function ywLabProviders(', 'function ywKinGrp('),
   section('function ywKinSys(', 'function ywKinTone('),
+  section('function ywBlkOn(', '// ───────── 關係管理'),
   section('function ywRegion()', 'function ywSchoolGuard('),
   section('class LdA {', 'const NdA = '),
   'this.LdA = LdA; this.ywKinTag = ywKinTag;'
@@ -119,6 +120,16 @@ const base = { system: '你是夢裡的 TA。', prompt: '你好', maxTokens: 700
 const strip = (o) => { const x = { ...o }; delete x.signal; return x; };
 
 {
+  // 無角色的人工核准編排只需共用保護，不要由選單文字推斷私人關係。
+  const expectedRoute=(await probe({})).body.route;
+  const q=await post({system:'安排節目。',prompt:'哥哥',distinctRoutes:true,expectedRoute});
+  ok(q.status===200&&last().opts.ywDistinct,'人工確認後可以限制每條路線只試一次');
+  ok(!String(last().opts.system).includes('哥哥')&&String(last().opts.system).includes('本場所有角色')&&
+    String(last().opts.system).includes(ctx.ywKinTag),'保留所有角色的親情保護，不送出同名私人角色和親屬關係');
+  const cid='c_kin',route=(await probe({characterId:cid})).body.route;
+  await post({...base,distinctRoutes:true,characterId:cid,expectedRoute:route});
+  ok(!last().opts.ywDistinct&&String(last().opts.system).includes(ctx.ywKinTag),'原有指定角色走既有保護');
+
   // 沒帶 characterId：預設服務、預設模型，計價標記照舊
   const r = await post({ ...base });
   ok(r.status === 200 && /p1 寫的/.test(r.body.text), '沒帶 characterId：回覆來自預設服務', r);

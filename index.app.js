@@ -22445,7 +22445,7 @@ async function ywGuard(P, A, cb2, call) {
     if (D.html) throw Object.assign(cl(200, D.html), { ywWhy: "provider" });
     const w = D.err || !D.n && D.raw ? "provider" : D.rf ? "refusal" : D.fr === "content_filter" || D.pf || /safety|recitation|blocklist|prohibited|spii/i.test(D.fr) ? "filter" : cut ? "length" : saw ? "think" : "empty";
     // 自訂供應商沒有餘溫收據。即使 200 是空內容或只有推理，也可能計費。
-    if (A.ywWid && globalThis.YWOfficial?.is?.(P.baseUrl) && !A.requireImage && A.tag !== "flow-studio" && !again && !D.tc && (w === "length" || w === "think" || w === "empty")) {
+    if (!A.ywDistinct && A.ywWid && globalThis.YWOfficial?.is?.(P.baseUrl) && !A.requireImage && A.tag !== "flow-studio" && !again && !D.tc && (w === "length" || w === "think" || w === "empty")) {
       again = 1, boost = w === "empty" ? 0 : 1;
       continue;
     }
@@ -22532,7 +22532,7 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
       let E;
       try {
         E = await this.complete(A.maxTokens, { stream: true, messages: a, ...r.length ? { tools: r } : {}, ...ywPx(this.ywExtra, ywQ?.off ? "chat" : A.purpose, this), ...(A.tag === "flow-studio" && Number.isFinite(A.temperature) ? {temperature:A.temperature} : {}), .../*ywOfficialV1*/
-        globalThis.YWOfficial && globalThis.YWOfficial.is(this.baseUrl) ? { warmth: { p: A.purpose || "", k: A.ywK || A.mock?.kind || "", id: A.ywWid || "", ...A.ywLen ? { len: A.ywLen } : {} } } : {} }, ywAC.signal, ywQ, A.requireImage);
+        globalThis.YWOfficial && globalThis.YWOfficial.is(this.baseUrl) ? { warmth: { p: A.purpose || "", k: A.ywK || A.mock?.kind || "", id: A.ywWid || "", ...A.ywLen ? { len: A.ywLen } : {}, ...A.ywDistinct ? { distinct: true } : {} } } : {} }, ywAC.signal, ywQ, A.requireImage, A.ywDistinct);
       } catch (ywE) {
         if (ywSg?.removeEventListener("abort", ywAb), ywAC.signal.aborted) return ywD.ab = 1, g;
         throw ywE;
@@ -22737,7 +22737,7 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
     }
     return g;
   }
-  async complete(A, t, ywSig, ywO, requireImage = false) {
+  async complete(A, t, ywSig, ywO, requireImage = false, distinct = false) {
     const st2 = this.ywSt(), ywL = ywO?.list ?? null;
     let ywC = ywO?.ctl ?? null, ywI = ywO?.ci ?? 0, ywN = ywO?.on ?? null, ywA2 = st2.nb ? 0 : ywO?.add ?? 0, ywT = 0, ywDc = 0, ywDa = 0, ywCap = 0, ywSh = 0, ywCx = 0;
     t = { ...t };
@@ -22754,7 +22754,7 @@ ${A.context}` : A.system }, ...A.messages.map((B) => ({ role: B.role, content: t
       }
       else this.streamUsage = true;
     };
-    for (let I = 0; I < 8 && !n.ok; I++) {
+    for (let I = 0; I < 8 && !n.ok && !distinct; I++) {
       const ywQ = n.status === 400 || n.status === 422, C = ywQ && !!t.stream && this.streamUsage;
       const ywR = ywT < 2 && (n.status === 429 || official && (n.status === 408 || n.status >= 502 && n.status <= 504 || n.status >= 520 && n.status <= 529 || n.status === 546));
       if (n.headers?.get?.("x-should-retry")?.toLowerCase() === "false" || ywSig?.aborted || (!ywQ && (requireImage || !ywR))) break;
@@ -23764,7 +23764,7 @@ function ywKinScan(e, A) {
   return t.stream = (i, n, s) => {
     const a = String(i.system ?? "");
     if (a.includes(`${ywKinTag}（固定設定`)) return e.stream(i, n, s);
-    const r = (Array.isArray(i.messages) ? i.messages.slice(-2) : []).map((B) => typeof B?.content == "string" ? B.content : Array.isArray(B?.content) ? B.content.map((c) => c && typeof c.text == "string" ? c.text : "").join(" ") : "").join("\n"), g = ywKinHits(A, `${a}
+    const r = (Array.isArray(i.messages) ? i.messages.slice(-2) : []).map((B) => typeof B?.content == "string" ? B.content : Array.isArray(B?.content) ? B.content.map((c) => c && typeof c.text == "string" ? c.text : "").join(" ") : "").join("\n"), g = i.ywDistinct === true ? ["本場所有角色"] : ywKinHits(A, `${a}
 ${i.context ?? ""}
 ${r}`);
     if (!g.length) return e.stream(i, n, s);
@@ -52680,7 +52680,11 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     }
     let ywFin = null;
     try {
-      const ywLn = /^(minimal|daily|detailed|immersive|story|novel)$/.test(String(E.len || "")) ? String(E.len) : "", r10 = await (ywLl || A.llm.get(ywRole ? { characterId: ywCid } : {})).stream({ purpose: "task", ...ywLn ? { ywK: "chat", ywLen: ywLn } : {}, fast: E.fast === true, priority: E.priority !== "low", signal: ywAc?.signal, maxTokens: Math.min(E.long === true ? 6e3 : 2e3, Math.max(200, Number(E.maxTokens) || 900)), system: ywKinSys(A, String(E.system ?? "").slice(0, 8e3), String(E.prompt ?? "")), messages: [{ role: "user", content: ywIm ? [ywIm, { type: "text", text: String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }] : String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }], mock: { kind: "persona", topic: String(E.prompt ?? "").slice(0, 60) } }, void 0, { onFinish: (f) => {
+      const ywLn = /^(minimal|daily|detailed|immersive|story|novel)$/.test(String(E.len || "")) ? String(E.len) : "";
+      // A reviewed, character-free score uses a blanket family guard in
+      // ywKinScan. Do not expand private names from homonyms in the catalog.
+      const ywScore = E.distinctRoutes === true && E.expectedRoute && !ywCid && !ywLn && !ywIm;
+      const r10 = await (ywLl || A.llm.get(ywRole ? { characterId: ywCid } : {})).stream({ purpose: "task", ...ywLn ? { ywK: "chat", ywLen: ywLn } : {}, ...ywScore ? { ywDistinct: true } : {}, fast: E.fast === true, priority: E.priority !== "low", signal: ywAc?.signal, maxTokens: Math.min(E.long === true ? 6e3 : 2e3, Math.max(200, Number(E.maxTokens) || 900)), system: ywScore ? String(E.system ?? "").slice(0, 8e3) : ywKinSys(A, String(E.system ?? "").slice(0, 8e3), String(E.prompt ?? "")), messages: [{ role: "user", content: ywIm ? [ywIm, { type: "text", text: String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }] : String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }], mock: { kind: "persona", topic: String(E.prompt ?? "").slice(0, 60) } }, void 0, { onFinish: (f) => {
         ywFin = f;
       } }), ywTx = String(r10 ?? "");
       if (ywAc?.signal.aborted && !ywFin?.reason) return ywLate(ywTx);

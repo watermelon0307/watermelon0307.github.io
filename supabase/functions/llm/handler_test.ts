@@ -1366,6 +1366,25 @@ console.log("串流與 JSON 斷線、取消、分段及結算失敗通過");
   }
   console.log("Flow Studio billing guards and settlement passed");
 }
+// A user-approved arrangement can select each real route once, with
+// exactly the same multi quota category and a single reservation.
+for(const fallback of [false,true]){
+  const {call,calls,ups}=upSetup({
+    up:{first:{status:503,body:"busy"},second:OK("score")},
+    env:{WARMTH_MODEL_BASIC:"first",WARMTH_MODEL_FALLBACK:fallback?"first,second":"first"}
+  });
+  const r=await call("POST","/v1/chat/completions",{
+    messages:[{role:"user",content:"Score a scene."}],max_tokens:200,
+    warmth:{p:"task",k:"persona",id:"manual-score",distinct:true}
+  });
+  assert.deepEqual(ups.map(x=>x.model),fallback?["first","second"]:["first"]);
+  assert.equal(r.ok,fallback);
+  assert.equal(r.headers.get("x-should-retry"),fallback?null:"false");
+  const reservations=calls.filter(x=>x.fn==="warmth_consume2");
+  assert.equal(reservations.length,1);
+  assert.equal(reservations[0].args.p_cat,"multi");
+  assert.equal(calls.filter(x=>x.fn==="warmth_refund").length,fallback?0:1);
+}
 // Group turns must not use the same slow upstream as its own fallback.
 // A real second route remains eligible under a single charge.
 for (const fallback of [false,true]) {

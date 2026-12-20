@@ -311,7 +311,7 @@ function ywLinkText(raw: unknown, self: string, people: Set<string>, owner: bool
 }
 // END shared room dialogue
 
-const VERSION = 16;   // 16：SDK 1 發行簽章、送審與下載。15：本機和代答共用群聊回話與發言檢查。14：代答核對群內關係、發言對象和引用，縮短多角色輪候。13：聯機代答保留點名對象、過濾多人台詞，寫完直接核對發送。12：聯機群裡主人不在時，帶來的角色由官方模型代說（POST /link/away，要 20270113_warmth_link_away.sql）。11：三種智能核心（拾光／雙星／失序，warmth-afterglow／binary／chaos）。10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
+const VERSION = 17;   // 17：用戶核准的編排可逐一嘗試不同服務，避免同一路線重跑。16：SDK 1 發行簽章、送審與下載。15：本機和代答共用群聊回話與發言檢查。14：代答核對群內關係、發言對象和引用，縮短多角色輪候。13：聯機代答保留點名對象、過濾多人台詞，寫完直接核對發送。12：聯機群裡主人不在時，帶來的角色由官方模型代說（POST /link/away，要 20270113_warmth_link_away.sql）。11：三種智能核心（拾光／雙星／失序，warmth-afterglow／binary／chaos）。10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
 
 // ---------- 等級與額度 ----------
 // 每天的額度（次），台北時間 0 點重置；基礎聊天另外有每月上限（每天 × 30，見 quota.ts）。
@@ -848,7 +848,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
   }
   const TRANSIENT = new Set([408, 500, 502, 503, 504, 520, 522, 524]);
   // 送一次給上游：主要模型 → （進階時）一般模型 → 備援模型；「模型不存在」換下一個；上游太久沒回、連不上、暫時出錯也換下一個（只有一個模型時同一個再試一次）
-  async function callUp(up: any, adv: boolean, conf: LlmConf, signal: AbortSignal | null, u = "", core: { model: string; key: string; url: string } | null = null, publicModel?: string, roomTurn = false): Promise<{ ok: true; res: Response; stream?: ReadableStream<ReplyFrame>; model: string; fallback: boolean; tried: any[]; finish: (code?: string) => void } | { ok: false; code: string; status: number; text: string; model: string; tried: any[] }> {
+  async function callUp(up: any, adv: boolean, conf: LlmConf, signal: AbortSignal | null, u = "", core: { model: string; key: string; url: string } | null = null, publicModel?: string, distinct = false): Promise<{ ok: true; res: Response; stream?: ReadableStream<ReplyFrame>; model: string; fallback: boolean; tried: any[]; finish: (code?: string) => void } | { ok: false; code: string; status: number; text: string; model: string; tried: any[] }> {
     const key1 = get("WARMTH_LLM_KEY"), prim = core ? core.model : adv ? conf.adv : conf.basic;
     type Cand = { model: string; url: string; key: string; tag: string };
     const one = (model: string): Cand => ({ model, url: llmBase() + "/chat/completions", key: key1, tag: model });
@@ -862,11 +862,11 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     // 第二把金鑰（例如另一個分組的 GPT）：主要的模型都卡住／出錯時最後試它（WARMTH_LLM_KEY2＋WARMTH_MODEL_BACKUP，網址預設同一個中轉站）
     const bk = backupCand();
     if (bk && !((badModel.get(bk.tag) || 0) > now) && !(coreCand && coreCand.key === bk.key && coreCand.model === bk.model)) { cands = cands.slice(0, 2); cands.push(bk); }
-    else if (!roomTurn && cands.length === 1) cands.push(cands[0]);   // 原有非群聊的單模型重試
-    // A group turn has already reserved the speaker and their quota.
+    else if (!distinct && cands.length === 1) cands.push(cands[0]);   // 保留既有自動重試
+    // A group turn or explicitly approved arrangement has one reservation.
     // Never put the *same* upstream in both slots: that would cut its
     // time to first byte to 20s and re-run a slow generation from scratch.
-    if (roomTurn) cands = cands.filter((c,i,list) => i === list.findIndex(x =>
+    if (distinct) cands = cands.filter((c,i,list) => i === list.findIndex(x =>
       x.url === c.url && x.key === c.key && x.model === c.model));
     if (trial) {
       cands = cands.slice(0, 2);
@@ -1573,6 +1573,9 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     // 一對一聊天才用「聊天長度」（背景工作要照 App 原本的格式回，不能改長度）
     const k = String(w.k || ""), talk = cat === "chat" || cat === "adv";
     const roomTurn = talk && k === "link" && w.p === "chat";
+    // An explicit one-shot task can restrict retries without changing the
+    // category, price, model eligibility, token cap or reservation.
+    const distinct = roomTurn || (w.p === "task" && k === "persona" && w.distinct === true);
     const lm: Len | null = talk && (paidFlow || k === "chat" || (!k && String(w.p || "") === "chat")) ? (LEN[String(w.len || "")] || LEN.daily) : null;
     const { cost: base, image } = costOf(body);
     let cost = talk ? base : 1;                                         // 背景工作一次算 1 次
@@ -1696,7 +1699,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       if (up.max_tokens === undefined && up.max_completion_tokens === undefined) up.max_tokens = maxTok;
     }
     delete up.user; delete up.warmth;
-    const U = await callUp(up, adv, LC, req.signal, who.uid.slice(0, 8), core && !adv ? core : null, paidFlow ? undefined : pubModel, roomTurn);
+    const U = await callUp(up, adv, LC, req.signal, who.uid.slice(0, 8), core && !adv ? core : null, paidFlow ? undefined : pubModel, distinct);
     if (U.ok !== true) {
       let refunded = false;
       if (!reused) {
@@ -1713,9 +1716,9 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       const billing = reused ? "這次重送未新增扣款" : refunded ? (hold ? "虹幣已退回" : "這句沒有扣點") : "退回金額或額度尚待確認，請查看交易紀錄";
       if (req.signal.aborted) return oaiErr(req, 499, "cancelled", "已取消請求，" + billing, {}, { "x-should-retry": "false" });
       const E = UP_ERR[U.code] || UP_ERR.upstream_request;
-      // The room has already exhausted its distinct routes. Replaying
+      // This request has already exhausted its distinct routes. Replaying
       // the same request in the browser would reopen a settled turn.
-      const retry = !roomTurn && E[2] && (reused || refunded);
+      const retry = !distinct && E[2] && (reused || refunded);
       return oaiErr(req, E[0], U.code, E[1] + "，" + billing + (retry ? "，等一下再試" : ""),
         { warmth: { err: { code: U.code, status: U.status, retry, refunded, billing: reused ? "reused" : refunded ? "refunded" : "pending", ledger: holdRef ? "coins" : "quota", tried: U.tried.length } } }, retry ? {} : { "x-should-retry": "false" });
     }
