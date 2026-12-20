@@ -433,3 +433,10 @@
 .g-composer :focus-visible, #yw-commands button:focus-visible { outline: 2px solid var(--ga,currentColor); outline-offset: -3px; }
 @media (pointer:coarse) { .g-composer textarea { font-size:16px; } }
 @media (max-width:360px) { .g-composer { padding-inline:6px; gap:2px; } .g-composer textarea { padding-inline:10px; } }
+
+.g-first select{display:block;width:100%;max-width:100%;min-height:44px;padding:8px 10px;border-radius:12px;border:1px solid var(--ga);font:inherit;font-size:16px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+.g-first select option{background:Canvas;color:CanvasText}
+.g-first select:focus-visible{outline:2px solid var(--ga);outline-offset:2px}
+.g-first select:disabled{opacity:.86}
+.g-form .g-sw small,.g-note{overflow-wrap:anywhere}
+#gview[aria-busy="true"]{cursor:progress}

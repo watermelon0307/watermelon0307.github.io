@@ -55,14 +55,16 @@
 
   // ---------- 資料 ----------
   function loadAll() {
-    return Promise.all([api('/api/characters'), api('/api/conversations'), api('/api/providers').catch(function () { return null; })]).then(function (r) {
-      S.chars = (Array.isArray(r[0]) ? r[0] : []).filter(function (c) { return c && c.id; });
-      S.byId = {}; S.chars.forEach(function (c) { S.byId[c.id] = c; });
+    return Promise.all([api('/api/characters?view=group'), api('/api/conversations'), api('/api/providers').catch(function () { return null; })]).then(function (r) {
+      if(S.view==='retired'||!W.isCurrentProfile())return;
+      const profiles = (Array.isArray(r[0]) ? r[0] : []).filter(c=>c&&c.id);
+      S.byId = Object.fromEntries(profiles.map(c=>[c.id,c]));
+      S.chars = profiles.filter(c=>c.available);
       var convs = Array.isArray(r[1]) ? r[1] : [];
       S.groups = convs.filter(function (c) { return c.type === 'group'; });
       S.directs = convs.filter(function (c) { return c.type === 'direct'; });
       S.ownModel = r[2]?.groupIndependent === true;
-      S.mock = !!(r[2] && r[2].active && r[2].active.provider === 'mock');
+      S.mock = !r[2]?.active?.provider || ['mock','sandbox'].includes(r[2].active.provider);
       S.loading = false;
       if (S.conv) { var fresh = S.groups.filter(function (g) { return g.id === S.conv.id; })[0]; if (fresh) S.conv = fresh; }
     });
@@ -105,13 +107,22 @@
   function saveSettings(patch, extra, target) {
     var g = target || S.conv; if (!g) return Promise.reject(new Error('沒有群組'));
     var body = Object.assign({ settings: patch }, extra || {});
+    if(body.members||patch.groupMemory||patch.roomTies){
+      body.owner=W.draftOwner();
+      body.ifMembers=g.members;
+      body.ifJoinedAt=st(g).joinedAt||{};
+      if(body.members)body.expected=body.members.map(id=>{
+        const c=S.byId[id];
+        return c?[c.name,c.createdAt]:null;
+      });
+    }
     return api('/api/conversations/' + encodeURIComponent(g.id), { method: 'PUT', body: body }).then(function (c) {
       if (c && c.id === g.id) { if (active(c.id)) S.conv = c; S.groups = S.groups.map(function (x) { return x.id === c.id ? c : x; }); }
       return c;
     });
   }
   function addHistory(text) {
-    var g = S.conv; if (!g) return Promise.resolve();
+    var g = S.conv; if (!g||st(g).sharedMemory===false) return Promise.resolve();
     var gm = (st(g).groupMemory || []).slice();
     if (gm.length >= 200) return Promise.resolve();
     gm.push({ id: 'gm' + Date.now().toString(36), kind: 'history', text: text, at: Date.now(), src: 'system' });
@@ -195,7 +206,86 @@
 
   // ---------- 建立（四步） ----------
   var cd = null;
-  function newDraft() { return { step: 1, q: '', members: [], type: 'private', title: '', intro: '', theme: 'mist', tags: [], privacy: 'private', avatar: 'mosaic', emoji: '🌙', image: '', mode: 'natural', shared: true, act: false, actTime: '20:30', rules: '', world: '' }; }
+  const startLabel=key=>WarmthI18n.t('group.new.'+key);
+  const firstSpeaker=d=>d.mode==='turns'||!d.members.includes(d.first)?d.members[0]:d.first;
+  function startChoice(d){
+    if(d.mode==='mention'||S.mock)return '<p class="g-note">'+esc(startLabel(d.mode==='mention'?'mention':'demo'))+'</p>';
+    let content=sw('c-greet',startLabel('title'),startLabel('cost'),d.greet);
+    if(d.greet){
+      const who=firstSpeaker(d);
+      content+='<label class="g-fld g-first"><span>'+esc(startLabel('first'))+'</span>'+
+        '<select data-in="c-first"'+(d.mode==='turns'?' disabled':'')+'>'+
+        d.members.map((id,i)=>'<option value="'+esc(id)+'"'+(id===who?' selected':'')+'>'+
+          (i+1)+' · '+esc(realName(id))+'</option>').join('')+'</select></label>';
+    }
+    return content;
+  }
+  function editTies(draft){
+    const c=draft?cd:S.conv;
+    if(!c)return;
+    const active=()=>draft?cd===c&&S.view==='create':S.view==='info'&&S.conv?.id===c.id&&W.isCurrentProfile();
+    const label=startLabel;
+    const rows=(draft?c.roomTies:st(c).roomTies)||[];
+    const people=c.members;
+    const name=id=>id==='user'?label('ownerName'):(people.indexOf(id)+1)+' · '+realName(id);
+    const options=(list,value)=>list.map(id=>'<option value="'+esc(id)+'"'+(id===value?' selected':'')+'>'+esc(name(id))+'</option>').join('');
+    const head=sheetHead(label('ties'))+'<div class="g-sbody"><p class="g-note">'+esc(label('local'))+'</p>';
+    const buttons=rows.map((v,i)=>'<button type="button" class="g-irow" data-sx="tie" data-index="'+i+'">'+
+      '<span class="t"><b>'+esc(name(v.from))+' → '+esc(name(v.to))+'</b><small>'+esc([v.relation,v.address].filter(Boolean).join(' · '))+
+      '</small></span>'+ico(I.chev)+'</button>').join('');
+    const fresh=people.filter(id=>S.byId[id]?.available);
+    const pair=fresh.flatMap(from=>['user',...fresh].filter(to=>to!==from).map(to=>({from,to})))
+      .find(p=>!rows.some(v=>v.from===p.from&&v.to===p.to));
+    const add=pair?'<button type="button" class="g-btn p g-wide" data-sx="tie-new">'+esc(label('add'))+'</button>':'';
+    sheet(head+buttons+add+(!pair&&!buttons?esc(label('empty')):'')+'</div>',label('ties'),(key,button)=>{
+      if(!active())return;
+      if(key==='tie-new')edit(-1);
+      if(key==='tie')edit(Number(button.dataset.index));
+    },'g-ties');
+    function edit(index){
+      const old=rows[index],selected=old||pair;
+      const field=(key,inner)=>'<label class="g-fld g-first"><span>'+esc(label(key))+'</span>'+inner+'</label>';
+      const who=(key,values,id)=>field(key,'<select data-in="tie-'+key+'"'+(old?' disabled':'')+'>'+options(values,id)+'</select>');
+      const form=head+
+        who('person',old?[old.from]:fresh,selected.from)+who('who',old?[old.to]:['user',...fresh],selected.to)+
+        field('about','<input data-in="tie-about" maxlength="160" placeholder="'+esc(label('example'))+'" value="'+esc(old?.relation)+'">')+
+        field('nickname','<input data-in="tie-nickname" maxlength="24" value="'+esc(old?.address)+'">')+
+        '<p class="g-note" role="status"></p>'+
+        '<button type="button" class="g-btn p g-wide" data-sx="tie-save">'+esc(label(draft?'apply':'save'))+'</button>'+
+        (old?'<button type="button" class="g-btn bad g-wide" data-sx="tie-remove">'+esc(label('remove'))+'</button>':'')+'</div>';
+      let busy=false;
+      const box=sheet(form,label('ties'),async key=>{
+        if(busy||!active()||!['tie-save','tie-remove'].includes(key))return;
+        const value=k=>$('[data-in="tie-'+k+'"]',box).value.trim();
+        const node=$('.g-scard',box),report=text=>{$('[role="status"]',node).textContent=text;};
+        const updated=rows.slice();
+        if(key==='tie-remove'&&old)updated.splice(index,1);
+        else{
+          const from=value('person'),to=value('who'),relation=value('about'),address=value('nickname');
+          if(from===to||rows.some((r,i)=>i!==index&&r.from===from&&r.to===to))return report(label('conflict'));
+          if(!relation&&!address)return report(label('missing'));
+          updated[old?index:updated.length]={from,to,relation,address};
+        }
+        if(draft){c.roomTies=updated;closeSheet();rerenderKeep();return;}
+        busy=true;
+        node.inert=true;node.setAttribute('aria-busy','true');report(label('saving'));
+        try{
+          await saveSettings({roomTies:updated},{ifTies:rows},c);
+          if(!active())return;
+          if(node.isConnected)closeSheet();
+          rerenderKeep();toast(label('saved'));
+        }catch(error){
+          if(active()&&node.isConnected){
+            report(error.status>=400&&error.status<500&&error.data?.error?error.message:label('keep'));
+            if(error.status===409)loadAll().catch(()=>{});
+          }
+        }finally{
+          busy=false;node.inert=false;node.removeAttribute('aria-busy');
+        }
+      },'g-ties');
+    }
+  }
+  function newDraft() { return { owner:W.draftOwner(),roomTies:[],greet:false,first:null,step: 1, q: '', members: [], type: 'private', title: '', intro: '', theme: 'mist', tags: [], privacy: 'private', avatar: 'mosaic', emoji: '🌙', image: '', mode: 'natural', shared: true, act: false, actTime: '20:30', rules: '', world: '' }; }
   function stepper(n) { return '<div class="g-steps" aria-label="第 ' + n + ' 步，共 4 步">' + [1, 2, 3, 4].map(function (i) { return '<i class="' + (i < n ? 'done' : i === n ? 'on' : '') + '"></i>'; }).join('') + '<span>0' + n + ' / 04</span></div>'; }
   function draftGroup() { return { id: 'draft', members: cd.members, settings: { theme: cd.theme, avatar: cd.avatar === 'emoji' ? { emoji: cd.emoji } : cd.avatar === 'image' && cd.image ? { image: cd.image } : null } }; }
   function createHtml() {
@@ -210,8 +300,8 @@
       h += '<div class="g-card g-plist">' + (list.length ? list.map(function (c) {
         var on = d.members.indexOf(c.id) >= 0, sub = (c.data && (c.data.occupation || c.data.relation)) || '';
         return '<button type="button" class="g-prow" data-g="c-pick" data-id="' + esc(c.id) + '" aria-pressed="' + on + '"><i class="ck" aria-hidden="true">' + ico('M5 12.5l4.5 4.5L19 7.5') + '</i>' + av(c, 44) + '<span><b>' + esc(c.name) + '</b><small>' + esc(String(sub).slice(0, 24) || 'AI 角色') + '</small></span></button>';
-      }).join('') : '<p class="g-empty">找不到「' + esc(d.q) + '」</p>') + '</div>';
-      h += '<p class="g-note">真人好友加入需要雲端多人功能，目前群組成員是你和 AI 角色。</p>';
+      }).join('') : '<p class="g-empty">' + (d.q?'找不到「' + esc(d.q) + '」':esc(startLabel('empty'))) + '</p>') + '</div>';
+      h += '<p class="g-note">'+esc(startLabel('blocked'))+' '+esc(startLabel('quiet'))+'</p>';
       h += '</main><footer class="g-cfoot"><button type="button" class="g-btn" data-g="c-quick"' + (d.members.length < 2 ? ' disabled' : '') + '>直接開始聊天</button><button type="button" class="g-btn p" data-g="c-next"' + (d.members.length < 2 ? ' disabled' : '') + '>設定群組</button></footer>';
     } else if (d.step === 2) {
       h += bar('群聊類型', backBtn('上一步', 'c-prev'), '<button type="button" class="g-pill g-next" data-g="c-next">下一步</button>');
@@ -229,20 +319,22 @@
       if (d.avatar === 'image') h += '<label class="g-upl"><input type="file" accept="image/*" data-in="c-file" hidden><span>' + (d.image ? '換一張圖片' : '選擇圖片（5MB 以內）') + '</span></label>';
       h += '<label class="g-fld"><span>群聊名稱</span><input type="text" maxlength="24" data-in="c-title" value="' + esc(d.title) + '" placeholder="例如：放學後的秘密基地"></label>';
       h += '<label class="g-fld"><span>群組簡介</span><textarea rows="2" maxlength="160" data-in="c-intro" placeholder="例如：分享日常、音樂和一些有趣的事情。">' + esc(d.intro) + '</textarea></label>';
+      h += '<button type="button" class="g-irow" data-g="c-ties"><span class="t"><b>'+esc(startLabel('ties'))+' · '+d.roomTies.length+'</b></span>'+ico(I.chev)+'</button>';
       h += '<div class="g-sec">群聊主題色</div><div class="g-themes">' + THEMES.map(function (x) { return '<button type="button" data-g="c-theme" data-v="' + x.id + '" aria-pressed="' + (d.theme === x.id) + '" aria-label="' + x.n + '" style="background:linear-gradient(150deg,' + x.a + ',' + x.b + ')">' + ico('M5 12.5l4.5 4.5L19 7.5') + '</button>'; }).join('') + '</div>';
       var ty = TYPES.filter(function (x) { return x.id === d.type; })[0] || TYPES[0];
       h += '<div class="g-sec">群標籤</div><div class="g-chips">' + ty.tags.concat(d.tags.filter(function (x) { return ty.tags.indexOf(x) < 0; })).map(function (x) { return '<button type="button" class="g-chip" data-g="c-tag" data-v="' + esc(x) + '" aria-pressed="' + (d.tags.indexOf(x) >= 0) + '">#' + esc(x) + '</button>'; }).join('') + '<input class="g-taginp" data-in="c-tagnew" maxlength="8" placeholder="＋自訂（Enter）"></div>';
       h += '<div class="g-sec">群組隱私</div><div class="g-radios">' + PRIVACY.map(function (x) { return '<button type="button" class="g-radio" data-g="c-priv" data-v="' + x[0] + '" aria-pressed="' + (d.privacy === x[0]) + '"><i></i><b>' + x[1] + '</b><small>' + x[2] + '</small></button>'; }).join('') + '</div>';
-      h += '</div></main>';
+      h += '<p class="g-note">'+esc(startLabel('setting'))+'</p></div></main>';
     } else {
       h += bar('AI 互動規則', backBtn('上一步', 'c-prev'));
       h += '<main class="g-scroll">' + stepper(4) + '<div class="g-card g-form">';
       h += '<div class="g-sec">AI 成員發言模式</div><div class="g-radios">' + MODES.map(function (x) { return '<button type="button" class="g-radio" data-g="c-mode" data-v="' + x.id + '" aria-pressed="' + (d.mode === x.id) + '"><i></i><b>' + x.zh + '</b><small>' + x.d + '</small></button>'; }).join('') + '</div>';
       if (d.type === 'story' || d.mode === 'story') h += '<label class="g-fld"><span>世界觀與場景<em>劇情群聊用，AI 會照這個設定演出</em></span><textarea rows="3" maxlength="600" data-in="c-world" placeholder="例如：海底城市的燈塔學院，夜裡會有奇怪的潮聲…">' + esc(d.world) + '</textarea></label>';
       h += '<label class="g-fld"><span>群規<em>選填，所有成員都會遵守</em></span><textarea rows="2" maxlength="300" data-in="c-rules" placeholder="例如：不要劇透、深夜小聲一點">' + esc(d.rules) + '</textarea></label>';
-      h += '<div class="g-sws">' + sw('c-shared', '啟用群組共享記憶', '群組有自己的共同歷史、群內用語與共識，和角色的個人記憶分開', d.shared) +
+      h += '<div class="g-sws">' + startChoice(d) + sw('c-shared', '啟用群組共享記憶', '群組有自己的共同歷史、群內用語與共識，和角色的個人記憶分開', d.shared) +
         sw('c-act', '啟用定時群組活動', '每天到了設定時間，打開群聊時大家會一起開啟一個話題', d.act) + '</div>';
       if (d.act) h += '<label class="g-fld"><span>活動時間</span><input type="time" data-in="c-acttime" value="' + esc(d.actTime) + '"></label>';
+      if(d.act)h += '<p class="g-note">'+esc(startLabel('next'))+'</p>';
       h += '<button type="button" class="g-btn p g-wide" data-g="c-create">建立群聊（' + (d.members.length + 1) + ' 人）</button></div></main>';
     }
     return h;
@@ -250,29 +342,57 @@
   function sw(act, title, sub, on) { return '<button type="button" class="g-sw" data-g="' + act + '" role="switch" aria-checked="' + !!on + '"><span><b>' + esc(title) + '</b><small>' + esc(sub) + '</small></span><i aria-hidden="true"></i></button>'; }
   function readDraft() {
     if (!cd) return;
-    var m = { 'c-title': 'title', 'c-intro': 'intro', 'c-world': 'world', 'c-rules': 'rules', 'c-acttime': 'actTime', cq: 'q' };
+    var m = { 'c-title': 'title', 'c-intro': 'intro', 'c-world': 'world', 'c-rules': 'rules', 'c-acttime': 'actTime', 'c-first': 'first', cq: 'q' };
     Object.keys(m).forEach(function (k) { var el = $('[data-in="' + k + '"]'); if (el) cd[m[k]] = el.value; });
   }
   function rerenderKeep() { var sc = $('.g-scroll'), y = sc ? sc.scrollTop : 0; render(); var sc2 = $('.g-scroll'); if (sc2) sc2.scrollTop = y; }
   function create(quick) {
     var d = cd;
+    if (!d || d.busy) return;
     if (d.members.length < 2) { toast('至少要選 2 位角色'); return; }
-    $$('[data-g="c-create"],[data-g="c-quick"]').forEach(function (b) { b.disabled = true; });
-    var title = d.title.trim() || (quick ? d.members.slice(0, 3).map(function (id) { return realName(id); }).join('、') + (d.members.length > 3 ? '…' : '') : '新群組');
-    api('/api/conversations', { body: { title: title, members: d.members } }).then(function (conv) {
-      var now = Date.now(), ty = TYPES.filter(function (x) { return x.id === d.type; })[0] || TYPES[0];
-      var hist = [{ id: 'gm' + now.toString(36), kind: 'history', text: '群組建立（' + (quick ? '普通群聊' : ty.zh) + '），成員：' + d.members.map(realName).join('、'), at: now, src: 'system' }];
-      var settings = quick ? { type: 'private', theme: d.theme, speakMode: 'natural', sharedMemory: true, number: String(10000000 + hash(conv.id) % 89999999), groupMemory: hist } : {
-        type: d.type, intro: d.intro.trim(), tags: d.tags.slice(0, 8), theme: d.theme, privacy: d.privacy, speakMode: d.mode, sharedMemory: d.shared,
-        avatar: d.avatar === 'emoji' ? { emoji: d.emoji } : d.avatar === 'image' && d.image ? { image: d.image } : null,
-        rules: d.rules.trim(), world: d.world.trim(), number: String(10000000 + hash(conv.id) % 89999999),
-        activity: d.act ? { enabled: true, time: d.actTime || '20:30', lastDay: '' } : { enabled: false }, groupMemory: hist
-      };
-      return api('/api/conversations/' + encodeURIComponent(conv.id), { method: 'PUT', body: { settings: settings } }).catch(function () { return conv; });
-    }).then(function (conv) {
-      cd = null;
-      return loadAll().then(function () { openGroup(conv.id); });
-    }).catch(function (e) { $$('[data-g="c-create"],[data-g="c-quick"]').forEach(function (b) { b.disabled = false; }); toast('建立失敗：' + (e && e.message || '')); });
+    const current=()=>cd===d&&S.view==='create'&&W.isCurrentProfile()&&W.draftOwner()===d.owner;
+    if(!current()){toast(startLabel('owner'));return;}
+    const title=d.title.trim()||(quick?d.members.slice(0,3).map(realName).join('、').slice(0,254)+(d.members.length>3?'…':''):'新群組');
+    const setup=quick?{theme:d.theme}:{
+      type:d.type,intro:d.intro.trim(),tags:d.tags.slice(0,8),theme:d.theme,privacy:d.privacy,roomTies:d.roomTies,
+      speakMode:d.mode,sharedMemory:d.shared,rules:d.rules.trim(),
+      avatar:d.avatar==='emoji'?{emoji:d.emoji}:d.avatar==='image'&&d.image?{image:d.image}:null,
+      world:d.type==='story'||d.mode==='story'?d.world.trim():'',
+      activity:d.act?{enabled:true,time:d.actTime||'20:30'}:{enabled:false}
+    };
+    const opening=quick||!d.greet||S.mock||d.mode==='mention'?'':firstSpeaker(d);
+    const expected=d.members.map(id=>[S.byId[id].name,S.byId[id].createdAt]);
+    const body={title,members:d.members.slice(),expected,owner:d.owner,setup,opening};
+    const signature=JSON.stringify(body);
+    if(d.last?.signature!==signature){
+      const bytes=crypto.getRandomValues(new Uint8Array(16));
+      d.last={signature,id:'group_'+Array.from(bytes,n=>n.toString(16).padStart(2,'0')).join('')};
+    }
+    body.operationId=d.last.id;
+    d.busy=true;
+    const screen=$('#gview'),button=$(quick?'[data-g="c-quick"]':'[data-g="c-create"]');
+    const before=button?.textContent;
+    screen.setAttribute('aria-busy','true');
+    screen.inert=true;
+    if(button){button.disabled=true;button.textContent=startLabel('busy');}
+    api('/api/core/groups/create',{body}).then(function(conv){
+      if(!current())return;
+      if(!conv?.id||conv.type!=='group'||!Array.isArray(conv.members))throw Error('missing receipt');
+      // Opening the committed room cannot depend on a second settings
+      // write or reloading every character, provider and conversation.
+      S.groups=[conv,...S.groups.filter(row=>row.id!==conv.id)];
+      cd=null;
+      openGroup(conv.id);
+      if(conv.duplicate)toast(startLabel('existing'));
+    }).catch(function(e){
+      if(!current())return;
+      toast(e.status>=400&&e.status<500&&e.data?.error?e.message:startLabel('fail'));
+    }).finally(function(){
+      d.busy=false;
+      screen.inert=false;
+      screen.removeAttribute('aria-busy');
+      if(button?.isConnected){button.disabled=false;button.textContent=before;}
+    });
   }
   function uploadImage(file) {
     if (!file) return Promise.reject(new Error('沒有選檔案'));
@@ -943,13 +1063,16 @@
     }
     if (a === 'exit') { W.back(); return; }
     if (a === 'new') { cd = newDraft(); S.view = 'create'; render(); return; }
+    if (cd?.busy && S.view==='create')return;
     if (a === 'cancel-new') { cd = null; S.view = 'list'; render(); return; }
     if (cd && /^c-/.test(a)) {
       readDraft();
-      if (a === 'c-pick') { var id = b.getAttribute('data-id'), ix = cd.members.indexOf(id); if (ix >= 0) cd.members.splice(ix, 1); else if (cd.members.length < 12) cd.members.push(id); else toast('最多 12 位'); }
+      if(a==='c-pick'||a==='c-all'){cd.greet=false;cd.first=null;}
+      if (a === 'c-pick') { var id = b.getAttribute('data-id'), ix = cd.members.indexOf(id); if (ix >= 0) cd.members.splice(ix, 1); else if (!S.byId[id]?.available)toast(startLabel('blocked')); else if (cd.members.length < 12) cd.members.push(id); else toast('最多 12 位'); }
       else if (a === 'c-all') { var all = S.chars.slice(0, 12).map(function (c) { return c.id; }); cd.members = cd.members.length === all.length ? [] : all; }
       else if (a === 'c-next') { if (cd.step === 1 && cd.members.length < 2) { toast('至少選 2 位角色'); return; } cd.step = Math.min(4, cd.step + 1); if (cd.step === 3 && !cd.tags.length) cd.tags = (TYPES.filter(function (x) { return x.id === cd.type; })[0] || TYPES[0]).tags.slice(0, 2); render(); $('.g-scroll') && ($('.g-scroll').scrollTop = 0); return; }
       else if (a === 'c-prev') { cd.step = Math.max(1, cd.step - 1); render(); return; }
+      else if (a === 'c-ties'){editTies(true);return;}
       else if (a === 'c-quick') { create(true); return; }
       else if (a === 'c-create') { create(false); return; }
       else if (a === 'c-type') { cd.type = b.getAttribute('data-v'); cd.tags = []; if (cd.type === 'story') cd.mode = 'story'; }
@@ -958,9 +1081,11 @@
       else if (a === 'c-theme') cd.theme = b.getAttribute('data-v');
       else if (a === 'c-tag') { var tg = b.getAttribute('data-v'), ti = cd.tags.indexOf(tg); if (ti >= 0) cd.tags.splice(ti, 1); else cd.tags.push(tg); }
       else if (a === 'c-priv') cd.privacy = b.getAttribute('data-v');
-      else if (a === 'c-mode') cd.mode = b.getAttribute('data-v');
+      else if (a === 'c-mode') {cd.mode=b.getAttribute('data-v');if(cd.mode==='mention')cd.greet=false;}
+      else if (a === 'c-greet')cd.greet=!cd.greet;
       else if (a === 'c-shared') cd.shared = !cd.shared;
       else if (a === 'c-act') cd.act = !cd.act;
+      if(a==='c-pick'||a==='c-all')cd.roomTies=cd.roomTies.filter(t=>cd.members.includes(t.from)&&(t.to==='user'||cd.members.includes(t.to)));
       rerenderKeep(); return;
     }
     if (a === 'open') { openGroup(b.getAttribute('data-id')); return; }
@@ -1021,7 +1146,7 @@
     S: S, TYPES: TYPES, THEMES: THEMES, MODES: MODES, PRIVACY: PRIVACY, EMO: EMO, I: I,
     $: $, $$: $$, esc: esc, api: api, toast: toast, ico: ico, av: av, gIcon: gIcon, st: st, theme: theme, typeOf: typeOf, groupNo: groupNo,
     nameOf: nameOf, realName: realName, render: render, bar: bar, backBtn: backBtn, sw: sw, sheet: sheet, closeSheet: closeSheet, sheetHead: sheetHead,
-    saveSettings: saveSettings, addHistory: addHistory, groupEvent: groupEvent, loadAll: loadAll, loadMsgs: loadMsgs, findRow: findRow, repaintMsgs: repaintMsgs,
+    groupTurns:()=>import('./group-turns.mjs'), editTies:()=>editTies(false), saveSettings: saveSettings, addHistory: addHistory, groupEvent: groupEvent, loadAll: loadAll, loadMsgs: loadMsgs, findRow: findRow, repaintMsgs: repaintMsgs,
     uploadImage: uploadImage, openSearch: openSearch, openGroup: openGroup, send: send, tone: tone, annTop: annTop, dayLabel: dayLabel, hm: hm, copy: copy
   });
 
@@ -1050,11 +1175,22 @@
       S.typing[ev.sender] = !!ev.on; if (S.view === 'room') repaintMsgs(true);
     } else if (ev.type === 'messages_removed') loadMsgs().then(function () { if (S.view === 'room') repaintMsgs(); });
   });
+  W.onOwnerChange(()=>{
+    cd=null;
+    retries.clear();
+    S.conv=null;S.chars=[];S.groups=[];S.byId={};S.directs=[];S.msgs=[];S.reply=null;S.draft='';
+    S.view='retired';
+    disconnectBatches();
+    closeSheet();
+    $('#gview').textContent=startLabel('owner');
+  });
   loadAll().then(function () {
+    if(S.view==='retired')return;
     var want = null; try { want = sessionStorage.getItem('warmth.group.open'); sessionStorage.removeItem('warmth.group.open'); } catch (e) { want = null; }
     var pre = null; try { pre = sessionStorage.getItem('warmth.group.new'); sessionStorage.removeItem('warmth.group.new'); } catch (e) { pre = null; }
-    if (want && S.groups.some(function (g) { return g.id === want; })) openGroup(want);
-    else if (pre && S.byId[pre]) { cd = newDraft(); cd.members = [pre]; S.view = 'create'; render(); }
+    if(new URLSearchParams(location.search).get('new')==='1'){cd=newDraft();S.view='create';render();}
+    else if (want && S.groups.some(function (g) { return g.id === want; })) openGroup(want);
+    else if (pre && S.byId[pre]?.available) { cd = newDraft(); cd.members = [pre]; S.view = 'create'; render(); }
     else render();
   }, function () { $('#gview').innerHTML = '<p class="g-empty" style="margin-top:120px">讀不到群組資料</p>'; });
 })();

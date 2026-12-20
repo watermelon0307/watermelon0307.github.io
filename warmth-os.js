@@ -18,7 +18,8 @@
   // 動態廣場及仍由舊 App 提供的系統畫面（來電、AI 與語音、外部服務、清除資料）；其他路由一律回到 WARMTH OS
   const LEGACY_OK = /^#\/(studio|call\/[^/?#]+|me\/(mcp|diagnostics)(\/[^?#]*)?|feed(?:\/(?:explore|clubs|notes|me|settings|saved|messages(?:\/[^/?#]+)?|u\/[^/?#]+))?)(\?[^#]*)?$/;
   // 已經搬進 WARMTH OS 的舊頁面：舊 App 或舊連結要去那裡時，改開新的畫面
-  const MOVED = [[/^#\/me\/ai(\/|\?|$)/, "AI"]];
+  const MOVED = [[/^#\/me\/ai(\/|\?|$)/, "AI"], [/^#\/group\/new(?:\?|$)/,"Group"]];
+  const movedUrl = page => urlOf(page)+(page==="Group"?"?new=1":"");
   const movedPage = (h) => { for (const [re, p] of MOVED) if (re.test(h || "")) return p; return ""; };
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
@@ -3345,7 +3346,7 @@
   /** 打開舊 App 的系統畫面（來電、AI 與語音…）；離開那個畫面就自動回到 WARMTH OS。其他路由不再開舊介面 */
   function openApp(route) {
     const mv = movedPage(route);
-    if (mv) { if (!visible) show(); nav(urlOf(mv), {}); return true; }
+    if (mv) { if (!visible) show(); nav(movedUrl(mv), {}); return true; }
     if (typeof route !== "string" || !LEGACY_OK.test(route)) { toast("這個功能已經搬進 WARMTH OS 了"); return false; }
     const prev = location.hash;
     backHash = LEGACY_OK.test(prev) ? "" : prev;
@@ -3380,7 +3381,7 @@
       return;
     }
     const mv = movedPage(location.hash);
-    if (mv) { leaveLegacy(); nav(urlOf(mv), {}); return; }
+    if (mv) { leaveLegacy(); nav(movedUrl(mv), {}); return; }
     if (location.hash === backHash || !LEGACY_OK.test(location.hash)) leaveLegacy();
   }
   window.addEventListener("hashchange", onRoute);

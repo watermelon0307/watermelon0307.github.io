@@ -51,6 +51,9 @@ async function prepare(actor){
       const card=await add('characters',{name,data:{age:25,persona:'主持天文節目。專注觀察，說一句簡短的繁體中文。',relation:'PRIVATE_RELATION'}});
       ids.push(card.character.id);
     }
+    // A local group created for these same characters must neither spend
+    // a request nor contribute private context to the co-host's script.
+    await add('conversations',{title:'PRIVATE_LOCAL',members:ids});
     return ids;
   });
   assert.equal(list.length,2);
