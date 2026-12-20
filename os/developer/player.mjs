@@ -73,7 +73,7 @@ export function launch(el,aid) {
       kit.check(app.enabled,'disabled',409);
       const pkg=A.exportObj(aid),meta=A.meta(aid);
       kit.check(pkg && meta && kit.source(meta)===(app.source??'') && await kit.digest(pkg)===app.pin,'changed',409);
-      if(meta.seal)await window.YWRelease.verify(pkg,meta.seal);
+      if(meta.seal)await window.YWRelease.handoff.authorize(pkg,meta.seal,meta.handoffs);
       if(!alive(r))return;
       current={app,pkg};
       set(el,h`<div class="gate stack">

@@ -79,13 +79,54 @@ function card(m) {
       ${app?buttons('export',app.stamp?'匯出簽章版':'匯出'):''}${buttons('remove','卸載','danger')}
     </div></article>`;
 }
+// Public runtime files only. A worker must confirm its exact build.
+// Installation and explicit launch approval never wait for warmup.
+let runtime;
+function service(){
+  try{return navigator.serviceWorker;}
+  catch{return null;}
+}
+function prepareRuntime(force=false){
+  const target=$('#runtime-state');
+  if(!target||!current()||!visible)return;
+  const worker=service()?.controller;
+  const build=window.top.document.querySelector('meta[name=yw-build]')?.content;
+  if(!worker||!build){target.hidden=true;return;}
+  target.hidden=false;
+  const n=revision;
+  if(!runtime||runtime.worker!==worker||runtime.build!==build||force){
+    let done;
+    const result=new Promise(resolve=>{done=resolve;});
+    const task=runtime={worker,build,result};
+    const channel=new MessageChannel();
+    const finish=value=>{
+      clearTimeout(timer);
+      channel.port1.close();
+      task.done=true;
+      done(value);
+    };
+    const timer=setTimeout(()=>finish(false),14500);
+    channel.port1.onmessage=event=>finish(event.data===true);
+    try{worker.postMessage({type:'yw-sdk-offline',build},[channel.port2]);}
+    catch{finish(false);}
+  }
+  const job=runtime;
+  if(!job.done)set(target,t('正在準備離線執行頁…'));
+  job.result.then(ready=>{
+    if(!foreground(n)||runtime!==job||!target.isConnected)return;
+    set(target,ready?t('這台裝置已備妥離線執行頁。'):h`<span>${t('離線執行頁尚未備妥。請確認連線、儲存空間及省流量設定。')}</span>
+      ${buttons('retry-runtime','重試')}`);
+  });
+}
+service()?.addEventListener('controllerchange',()=>prepareRuntime(true));
+for(const event of ['online','offline'])window.addEventListener(event,()=>prepareRuntime(true));
 async function library(n) {
   const list=A.list().filter(m=>m.sdk);
   const rows=await Promise.all(list.map(async m=>{
     try{
       const result=await api('inspect/'+m.id);
       K.check(K.source(m)===(result.source??''),'changed');
-      if(m.seal)result.stamp=await stamped(A.exportObj(m.id),m.seal);
+      if(m.seal)result.stamp=await stamped(A.exportObj(m.id),m.seal,m.handoffs);
       return [m.id,result];
     }catch{return [m.id,null];}
   }));
@@ -101,9 +142,11 @@ async function library(n) {
     </section>
     <div class="flex"><h2>${t('此身分的應用')} · ${list.length}</h2>${buttons('lab','APP 工坊','quiet')}</div>
     <small>${t('開啟雲端存檔後，程式會隨存檔同步。啟用決定只留在這台裝置。')}</small>
+    ${list.length?h`<small class="flex" id="runtime-state" role="status" hidden></small>`:''}
     <div class="grid">${list.length?list.map(card):h`<div class="sheet empty">
       <b>${t('尚未安裝 SDK 應用')}</b><p>${t('先預覽範例，再回到編輯頁檢查程式。')}</p></div>`}</div>
   </div>`);
+  if(list.length)prepareRuntime();
   if(focusId) {
     const el=Array.from(main.querySelectorAll('[data-id]')).find(m=>m.dataset.id===focusId);
     if(el){el.scrollIntoView({block:'nearest'});el.classList.add('active');}
@@ -165,8 +208,9 @@ function showPreview() {
   formRunner=preview(box,p,s=>{$('#trace').textContent=s;});
   box.closest('section').scrollIntoView({block:'nearest'});
 }
-function download(p,seal) {
-  const url=URL.createObjectURL(new Blob([JSON.stringify(seal?{pkg:p,seal}:p,null,2)+'\n'],{type:'application/json'}));
+function download(p,seal,history) {
+  const signed=seal?{pkg:p,seal,...history?.length?{history}:{}}:p;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(signed,null,2)+'\n'],{type:'application/json'}));
   const link=document.createElement('a');
   link.download=p.sdk.id+'-'+p.sdk.version+(seal?'.warmth-release.json':'.warmth-app.json');
   link.href=url;document.body.append(link);link.click();link.remove();
@@ -175,17 +219,18 @@ function download(p,seal) {
 function notifyAccess(aid) {
   try{window.top.dispatchEvent(new CustomEvent('warmth:sdk:changed',{detail:{aid}}));}catch{}
 }
-function installEdition(p,seal,row) {
+async function installEdition(n,p,seal,row,history) {
   const old=A.list().find(m=>m.sdk?.id===p.sdk.id);
-  let problem='';
+  let problem='',previous='';
   if(old){
     try{
       K.source(old);
-      window.YWRelease.upgrade(old.seal,seal);
-      K.check(K.compare(p.sdk.version,old.sdk.version)>0,'obsolete');
+      K.check(old.seal,'source_conflict');
+      await window.YWRelease.handoff.authorize(p,seal,history,{pkg:A.exportObj(old.id),seal:old.seal,history:old.handoffs});
+      if(old.seal.key!==seal.key)previous=await window.YWRelease.fingerprint(old.seal.key);
     }catch(e){problem=error(e);}
   }
-  return reviewPackage('install',p,seal.pin,old,null,{row,seal,problem});
+  if(shelf.valid(n))return reviewPackage('install',p,seal.pin,old,null,{row,seal,history,problem,previous});
 }
 function reviewPackage(kind,p,pin,old,record,edition) {
   const change=!!old;
@@ -199,6 +244,12 @@ function reviewPackage(kind,p,pin,old,record,edition) {
     <p class="warn">${t((edition||record?.stamp)?'簽章可核對發行來源，無法保證身分、著作權或安全性。':'作者與 ID 由製作者填寫。指紋可比對檔案，無法證明作者身分。')}</p>
     ${edition?.problem?h`<p role="alert">${edition.problem}</p>`:h`
     <small>${t(kind==='enable'?'每次打開都要選擇允許的請求。':'安裝後需另外啟用。原有檔案和待辦將保留。')}</small>
+    ${edition?.previous?h`<div class="stack key-upgrade">
+      <strong>${t('此版更換了發行金鑰。')}</strong>
+      <small>${t('已安裝版本的金鑰指紋')}</small><code dir="ltr">${edition.previous}</code>
+      <small>${t('新金鑰指紋')}</small><code dir="ltr">${edition.row.fingerprint}</code>
+      <label class="check"><input id="key-update" type="checkbox">${t('我同意採用這個應用的新發行金鑰。')}</label>
+    </div>`:''}
     <label class="check"><input id="accept" type="checkbox">${t('已核對版本與來源')}</label>
     <button type="button" data-do="approve" class="ink" disabled>${t(kind==='enable'?'啟用':change?'升級':'安裝')}</button>`}`,
     {kind,p,pin,old,record,edition});
@@ -291,7 +342,8 @@ async function action(k,b,n) {
   if(k==='lab')return W.go('AppLab.html#mine');
   if(k==='close')return close();
   if(k==='dismiss')return;
-  if(k==='refresh')return show(page);
+  if(k==='refresh'){runtime=null;return show(page);}
+  if(k==='retry-runtime')return prepareRuntime(true);
   if(k==='more')return audit(n,true);
   if(k==='guide')return help();
   if(k==='demo-download')return download(demo);
@@ -318,10 +370,12 @@ async function action(k,b,n) {
     if(info.kind!=='install')return;
     if(info.edition){
       const fresh=await shelf.fetchEdition(n,info.edition.row);
-      K.check(fresh.seal.signature===info.edition.seal.signature,'changed');
+      K.check(!info.edition.problem&&fresh.seal.signature===info.edition.seal.signature&&
+        JSON.stringify(fresh.history)===JSON.stringify(info.edition.history),'changed');
     }
     const aid=await A.installSDK(info.p,info.pin,info.old?.pin||'',
-      ()=>foreground(n)&&review===info&&(!info.edition||shelf.valid(n)),info.edition?.seal);
+      ()=>foreground(n)&&review===info&&(!info.edition||shelf.valid(n)),info.edition?.seal,
+      info.edition?.history,$('#key-update')?.checked===true);
     notifyAccess(aid);
     if(!foreground(n))return;
     focusId=aid;if(!info.edition)hasChanges=false;
@@ -346,7 +400,7 @@ async function action(k,b,n) {
   K.check(info&&info.pin===m.pin&&K.source(m)===(info.source??''),'changed',409);
   const pkg=A.exportObj(aid);
   K.check(pkg && info.pin===await K.digest(pkg),'changed',409);
-  if(m.seal)await window.YWRelease.verify(pkg,m.seal);
+  const release=m.seal?await window.YWRelease.handoff.authorize(pkg,m.seal,m.handoffs):null;
   if(!foreground(n))return;
   if(k==='access'){
     const record={...info,aid};
@@ -355,7 +409,7 @@ async function action(k,b,n) {
   }
   if(k==='open')return W.go('MyApp.html#'+aid,b);
   if(k==='code')return changeDraft(pkg);
-  if(k==='export')return download(pkg,m.seal);
+  if(k==='export')return download(pkg,m.seal,release?.history);
   if(k==='home'){
     K.check(A.patch(aid,{home:!m.home}),'storage',409);
     focusId=aid;
@@ -371,13 +425,13 @@ $('#upload').addEventListener('change',e=>{
   const f=e.target.files?.[0],r=revision;
   e.target.value='';
   if(f)run(async()=>{
-    K.check(f.size<=410000,'package_limit');
+    K.check(f.size<=450000,'package_limit');
     const text=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());
     let doc;
     try{doc=JSON.parse(text);}catch{K.check(false,'invalid_json');}
     if(!foreground(r))return;
-    if(!K.record(doc,['pkg','seal']))return changeDraft(K.parse(text));
-    const p=K.normalize(doc.pkg),seal=await stamped(p,doc.seal);
+    if(!K.record(doc,['pkg','seal','history'],['pkg','seal']))return changeDraft(K.parse(text));
+    const p=K.normalize(doc.pkg),seal=await stamped(p,doc.seal,doc.history);
     if(foreground(r))dialog('發行資訊',h`<h3>${p.name} · ${p.author}</h3>
       ${signature(p,seal.pin)}${publisher(seal)}${capabilities(p.sdk)}
       <details><summary>${t('檢視程式')}</summary><pre class="code" dir="ltr">${p.html}</pre></details>
@@ -388,7 +442,12 @@ $('#upload').addEventListener('change',e=>{
 sheet.addEventListener('cancel',ev=>{ev.preventDefault();if(!busy)close();});
 sheet.addEventListener('change',e=>{
   if(review?.kind==='submit')sheet.querySelector('[data-do=sdk-send]').disabled=!$('#confirm-release')?.checked||!$('[name=rights]:checked');
-  if(e.target.id==='accept')sheet.querySelector('[data-do=approve]').disabled=!e.target.checked;
+  if(e.target.id==='accept'||e.target.id==='key-update'){
+    const transferred=!review?.edition?.previous||$('#key-update')?.checked;
+    sheet.querySelector('[data-do=approve]').disabled=!$('#accept')?.checked||!transferred;
+  }
+  if(e.target.id==='key-accept'&&review?.kind==='exchange')
+    sheet.querySelector('button.ink[data-do^=sdk-key-]').disabled=!e.target.checked;
 });
 main.addEventListener('keydown',ev=>{
   if(ev.isTrusted&&!ev.isComposing&&ev.target.id==='find-sdk'&&ev.key==='Enter'){
@@ -407,10 +466,10 @@ function resume() {
 W.onVisibility(v=>{
   visible=v;
   if(v)resume();
-  else{revision++;shelf.reset(true);stopPreview();close();}
+  else{revision++;runtime=null;shelf.reset(true);stopPreview();close();}
 });
 W.onOwnerChange(()=>{
-  dead=true;revision++;shelf.reset(true);stopPreview();close();
+  dead=true;revision++;runtime=null;shelf.reset(true);stopPreview();close();
   state.clear();log=[];draft=null;
   main.replaceChildren();notify('');
 });

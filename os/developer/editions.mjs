@@ -1,7 +1,8 @@
 import {h,set} from '../shared/markup.mjs';
 import {t} from './strings.mjs';
 import {signature,capabilities} from './player.mjs';
-import {signingKey} from './keys.mjs';
+import {publishingKey} from './keys.mjs';
+import {exchange} from './handoff.mjs';
 
 const M=window.WarmthMarket,K=window.YWDevKit,S=window.YWRelease;
 const appStatus={approved:'已上架',pending:'審核中',hidden:'已隱藏',rejected:'未通過',withdrawn:'已撤回'};
@@ -13,11 +14,12 @@ export function publisher(s) {
   return h`<details><summary>${t('發行資訊')} · ${credit(s)}</summary>
     <div class="stack"><small>${t('發行者')} · SHA-256</small><code dir="ltr">${s.issuer}</code>
       <small>${t('發行金鑰')} · SHA-256</small><code dir="ltr">${s.fingerprint}</code>
+      ${s.transfers>0?h`<small>${t('已核對的移交')} · ${s.transfers}</small>`:''}
     </div></details>`;
 }
-export async function stamped(pkg,seal) {
-  const checked=await S.verify(pkg,seal);
-  return {...checked.seal,fingerprint:await S.fingerprint(checked.seal.key)};
+export async function stamped(pkg,seal,history) {
+  const checked=await S.handoff.authorize(pkg,seal,history);
+  return {...checked.seal,transfers:checked.history.length,fingerprint:await S.fingerprint(checked.seal.key)};
 }
 const credentials=()=>{
   const id=M.account()?.id;
@@ -37,6 +39,7 @@ export function editions({main,dialog,notify,buttons,foreground,show,install}) {
   const $=q=>document.querySelector(q);
   const valid=n=>foreground(n)&&owner===M.owner()&&!ctl.signal.aborted;
   const guard=n=>K.check(valid(n),'profile_changed');
+  const handoff=exchange({request,valid,guard,dialog,buttons});
   function reset(clear=false) {
     ctl.abort();
     ctl=new AbortController();
@@ -69,6 +72,7 @@ export function editions({main,dialog,notify,buttons,foreground,show,install}) {
       ${mine&&row.review?h`<p class="warn">${row.review}</p>`:''}
       <div class="flex">
         ${row.status==='approved'?buttons('sdk-get','檢視版本','ink'):''}
+        ${mine&&row.mine?buttons('sdk-key','移交發行權'):''}
         ${row.mine?(mine&&row.status!=='withdrawn'?buttons('sdk-take','撤回','danger'):''):buttons('sdk-flag','檢舉')}
       </div></article>`;
   }
@@ -99,7 +103,7 @@ export function editions({main,dialog,notify,buttons,foreground,show,install}) {
       <p>${p.description}</p>${signature(p,pin)}${capabilities(p.sdk)}
       <details><summary>${t('檢視程式')}</summary><pre class="code" dir="ltr">${p.html}</pre></details>
       <p>${t('審核人員會看到完整程式。通過後，登入者可查看、下載並保留程式和署名。請移除密鑰和私人資料。')}</p>
-      <p class="warn">${t('首次送審會在這個瀏覽器建立專用金鑰，不會備份。清除資料或遺失金鑰後，無法再更新同一 ID。')}</p>
+      <p class="warn">${t('首次送審會在這個瀏覽器建立金鑰，不會備份。換機前請在「我的投稿」移交發行權。原金鑰遺失後將無法更新同一 ID。')}</p>
       <small>${t('發行者')} · SHA-256</small><code dir="ltr">${issuer}</code>
       <fieldset class="stack"><legend>${t('權利聲明')}</legend>
         <label class="check"><input type="radio" name="rights" value="original">${t('原創')}</label>
@@ -114,7 +118,9 @@ export function editions({main,dialog,notify,buttons,foreground,show,install}) {
     if(info?.kind!=='submit'||!rights||!$('#confirm-release')?.checked)return;
     const {p,pin,issuer,operation}=info;
     guard(n);
-    const pair=await signingKey(issuer,()=>valid(n));
+    const state=await handoff.status(n,issuer,p.sdk.id);
+    const pair=await publishingKey(state,()=>valid(n));
+    guard(n);
     const signed=await S.sign(p,issuer,rights,pair);
     check(signed.seal.pin===pin);
     const receipt=await request(n,'submit',{...signed,operation,confirm:true});
@@ -128,12 +134,12 @@ export function editions({main,dialog,notify,buttons,foreground,show,install}) {
   async function fetchEdition(n,row) {
     const {id,pin}=row;
     const data=await request(n,'fetch',{id,pin});
-    const {pkg,seal}=await S.verify(data.pkg,data.seal,row.issuer);
-    check(data.id===id&&seal.pin===pin&&seal.key===row.key&&seal.rights===row.rights&&
+    const {pkg,seal,history}=await S.handoff.authorize(data.pkg,data.seal,data.history);
+    check(seal.issuer===row.issuer&&data.id===id&&seal.pin===pin&&seal.key===row.key&&seal.rights===row.rights&&
       pkg.author===row.author&&pkg.name===row.name&&pkg.description===row.description&&
       JSON.stringify(pkg.sdk)===JSON.stringify(row.sdk)&&new TextEncoder().encode(K.serialize(pkg)).length===row.bytes);
     guard(n);
-    return {pkg,seal};
+    return {pkg,seal,history};
   }
   function reportDialog(row) {
     const reasons=[['privacy','個人資料'],['malware','可疑程式'],['copyright','侵權'],['other','其他']];
@@ -144,6 +150,7 @@ export function editions({main,dialog,notify,buttons,foreground,show,install}) {
   }
   async function act(k,b,n,info) {
     if(k==='sdk-send')return submit(n,info);
+    if(k.startsWith('sdk-key-'))return handoff.act(k.slice(8),n,info);
     if(k==='sdk-back'||k==='sdk-next'||k==='sdk-search'||k==='sdk-toggle'){
       if(k==='sdk-back'&&pages.length>1)pages.pop();
       if(k==='sdk-next'&&next)pages.push(next);
@@ -171,14 +178,15 @@ export function editions({main,dialog,notify,buttons,foreground,show,install}) {
     }
     const row=items.find(x=>x.id===b.closest('[data-edition]')?.dataset.edition);
     if(!row)return;
+    if(k==='sdk-key'&&mine&&row.mine)return handoff.open(n,row);
     if(k==='sdk-take'&&row.mine&&row.status!=='withdrawn')return dialog('撤回',h`
         <strong>${row.name} · v${row.version}</strong>${signature(row,row.pin)}
         <p>${t('這一版將無法再次上架。已安裝的副本仍能使用。')}</p>
         ${buttons('sdk-withdraw','確認撤回','danger')}`,{kind:'withdraw',row});
     if(k==='sdk-flag'&&!row.mine)return reportDialog(row);
     if(k==='sdk-get'&&row.status==='approved'){
-      const {pkg,seal}=await fetchEdition(n,row);
-      return install(pkg,seal,row);
+      const {pkg,seal,history}=await fetchEdition(n,row);
+      return install(n,pkg,seal,{...row,transfers:history.length},history);
     }
   }
   return {prepare,browse,act,reset,fetchEdition,valid};

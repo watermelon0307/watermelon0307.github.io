@@ -11,7 +11,7 @@ assert.ok(apikey,'Run with a disposable local stack');
 const headers={apikey,'Content-Type':'application/json'};
 const running=[];
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function account(nick) {
+async function account(nick,{allowSecondSession=false}={}) {
   const credentials={email:randomUUID()+'@example.com',password:randomUUID()};
   const res=await fetch(url+'/auth/v1/signup',{method:'POST',headers,
     body:JSON.stringify({...credentials,data:{nick}})});
@@ -25,10 +25,22 @@ async function account(nick) {
     else assert.ok(r.ok,name+' '+j?.message+' '+j?.details);
     return j;
   }
-  return {session,rpc,me:await rpc('hello',{p_nick:nick})};
+  const me=await rpc('hello',{p_nick:nick});
+  if(!allowSecondSession)return {session,rpc,me};
+  async function signInAgain(){
+    const response=await fetch(url+'/auth/v1/token?grant_type=password',{method:'POST',headers,
+      redirect:'error',body:JSON.stringify(credentials)});
+    assert.ok(response.ok,'Second loopback login failed');
+    const other=await response.json();
+    assert.ok(other.access_token&&other.access_token!==session.access_token);
+    assert.equal(other.user.id,session.user.id);
+    return {session:other,me};
+  }
+  return {session,rpc,me,signInAgain};
 }
-async function openPeer(a,width,{opaqueFrame=false}={}) {
+async function openPeer(a,width,{opaqueFrame=false,offlineShell=false}={}) {
   const isSafari=process.env.TABLE_WEBKIT==='1'&&width===390;
+  if(offlineShell)assert(opaqueFrame&&!isSafari,'Use a loopback-only Chromium for service worker scenarios');
   const browser=isSafari ? await webkit.launch({}) : await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--allow-loopback-in-peer-connection','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--proxy-server=http://127.0.0.1:2','--proxy-bypass-list=127.0.0.1','--disable-background-networking']});
   console.log(isSafari?'WebKit':'Chromium',browser.version(),width);
   running.push(browser);
@@ -53,7 +65,7 @@ async function openPeer(a,width,{opaqueFrame=false}={}) {
     const path=route.request().url();
     // The Playwright blocker reads navigator.serviceWorker in opaque child
     // frames. Deny script delivery here instead, before any worker can run.
-    if(opaqueFrame&&path.startsWith(base+'/')&&new URL(path).pathname==='/sw.js')
+    if(opaqueFrame&&!offlineShell&&path.startsWith(base+'/')&&new URL(path).pathname==='/sw.js')
       return route.fulfill({status:404,body:''});
     // WebKit can route same-origin Blob URLs through the request filter.
     // Permit only this local page's memory-backed objects, never external hosts.

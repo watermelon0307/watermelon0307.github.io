@@ -15,12 +15,28 @@ await withAngel(async page=>{
   const el=q=>f.locator(q),btn=k=>el('[data-do="'+k+'"]');
   await btn('sample').waitFor();
   const readKeys=()=>el('#developer').evaluate(async(_,{issuer,other})=>{
-    const {signingKey}=await import('./developer/keys.mjs');
+    const {signingKey,knownKey,candidateKey,publishingKey}=await import('./developer/keys.mjs');
     const pub=async id=>{const pair=await signingKey(id,()=>true);return {key:await YWRelease.publicKey(pair),exportable:pair.privateKey.extractable};};
     const all=await Promise.all([pub(issuer),pub(issuer),pub(issuer),pub(other)]);
+    const app='me.example.notes',active=()=>true;
+    const initial={issuer,app,history:[],key:all[0].key};
+    const keys=await Promise.all([initial,initial,{...initial,app:'me.example.board'},{...initial,issuer:other}]
+      .map(async state=>{
+        const pair=await candidateKey(state,active);
+        if(pair.privateKey.extractable)throw Error('unprotected key');
+        return YWRelease.publicKey(pair);
+      }));
+    const pending={...initial,pending:{record:{replacement:keys[0]}}};
+    const later={...initial,history:[{}],key:keys[0]};
+    const selected=await Promise.all([knownKey(pending,active,true),publishingKey(initial,active),
+      publishingKey(later,active),publishingKey({...initial,app:'me.example.board'},active),
+      candidateKey(later,active)].map(async pair=>YWRelease.publicKey(await pair)));
+    const rejected=async task=>task.catch(e=>e.message);
+    const missing=await rejected(publishingKey({...later,key:all[3].key},active));
+    const denied=await rejected(candidateKey(later,()=>false));
     let stale;
     try{await signingKey(issuer,()=>false);}catch(e){stale=e.message;}
-    return {all,stale,lang:WarmthI18n.lang(),publicInStorage:Object.values(localStorage).some(row=>row.includes(all[0].key))};
+    return {all,stale,keys,selected,missing,denied,lang:WarmthI18n.lang(),publicInStorage:Object.values(localStorage).some(row=>row.includes(all[0].key))};
   },{issuer,other});
   const result=await readKeys();
   assert.equal(result.lang,lang);
@@ -30,6 +46,12 @@ await withAngel(async page=>{
   assert.notEqual(first.key,fourth.key);
   assert(result.all.every(r=>r.exportable===false));
   assert.equal(result.publicInStorage,false);
+  const [key,concurrent,another,foreign]=result.keys;
+  assert.equal(key,concurrent);
+  assert.equal(new Set([key,another,foreign,first.key,fourth.key,result.selected[4]]).size,6);
+  assert.deepEqual(result.selected.slice(0,4),[key,first.key,key,first.key]);
+  assert.equal(result.denied,'profile_changed');
+  assert.equal(result.missing,'signer_missing');
   const upload=doc=>el('#upload').setInputFiles({name:'source.warmth-release.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify(doc))});
   await upload({...signed,pkg:{...demo,html:'<h1>changed</h1>'}});
@@ -53,6 +75,6 @@ await withAngel(async page=>{
   const reloaded=frame.waitForNavigation({waitUntil:'domcontentloaded'});
   await frame.evaluate(()=>location.reload());
   await reloaded;await btn('sample').waitFor();
-  assert.deepEqual((await readKeys()).all,result.all);
+  assert.deepEqual(await readKeys(),result);
   console.log('Local-only signed import, account isolation, concurrent initialization and persisted key passed',width,lang);
 },{width,height:760});

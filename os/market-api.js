@@ -32,7 +32,7 @@
   function signedIn() { return token().then(function (t) { return !!t; }); }
   function nick() { var a = account(); return String((a && (a.nick || a.login)) || '').replace(/@.*$/, '').trim().slice(0, 24); }
   function fail(code, msg) { var e = new Error(msg); e.code = code; return e; }
-  var CODE = { MARKET_SIGNER:'signer', MARKET_VERSION:'version', MARKET_SEAL:'seal', MARKET_AUTH: 'login', MARKET_RATE: 'rate', MARKET_TEXT: 'text', MARKET_UNSAFE: 'unsafe', MARKET_FIELD: 'field', MARKET_VALUE: 'field', MARKET_SHAPE: 'field', MARKET_SIZE: 'bad', MARKET_IMAGE: 'bad', MARKET_KIND: 'bad', MARKET_EMPTY: 'bad', MARKET_GONE: 'gone', MARKET_NONE: 'gone', MARKET_DUP: 'dup', MARKET_SELF: 'bad', not_ready: 'not_ready' };
+  var CODE = { MARKET_STALE:'stale', MARKET_SIGNER:'signer', MARKET_VERSION:'version', MARKET_SEAL:'seal', MARKET_AUTH: 'login', MARKET_RATE: 'rate', MARKET_TEXT: 'text', MARKET_UNSAFE: 'unsafe', MARKET_FIELD: 'field', MARKET_VALUE: 'field', MARKET_SHAPE: 'field', MARKET_SIZE: 'bad', MARKET_IMAGE: 'bad', MARKET_KIND: 'bad', MARKET_EMPTY: 'bad', MARKET_GONE: 'gone', MARKET_NONE: 'gone', MARKET_DUP: 'dup', MARKET_SELF: 'bad', not_ready: 'not_ready' };
 
   /** opt：{ method, body, auth: 'need'（一定要登入）| 'try'（有登入就帶） } */
   function owner() {
@@ -144,7 +144,7 @@
   root.WarmthMarket = {
     v: 2, owner: owner, account: account, signedIn: signedIn, nick: nick, shrink: shrink,
     sdk: function (name, body, signal) {
-      if (!['catalog','submit','fetch','withdraw'].includes(name)) throw fail('bad','無法識別這項操作');
+      if (!['catalog','submit','fetch','withdraw','station','handoff'].includes(name)) throw fail('bad','無法識別這項操作');
       return req('/market/sdk/' + name, { method:'POST', auth:'need', body:body, signal:signal });
     },
     list: function (o) { o = o || {}; return req('/market/list' + qs({ kind: o.kind, sort: o.sort, q: o.q, mine: !!o.mine, offset: o.offset || 0, limit: o.limit || 20 }), { auth: o.mine ? 'need' : 'try', signal: o.signal }); },

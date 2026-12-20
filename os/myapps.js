@@ -61,6 +61,7 @@
       b.sdk = m.sdk = managed.sdk;
       b.pin = m.pin = managed.pin;
       if(managed.seal) b.seal = m.seal = managed.seal;
+      if(managed.history?.length)m.handoffs=managed.history;
       // A rollback would resurrect unreviewed code. Old exports can
       // be inspected as text but must be versioned again to execute.
       hist = [];
@@ -76,9 +77,13 @@
     emit();
     return { ok: true, id: id, app: m };
   }
-  async function installSDK(raw, pin, previous, current, release=null) {
+  async function installSDK(raw, pin, previous, current, release=null, history=[], approveTransfer=false) {
     const kit=window.YWDevKit, pkg=kit.normalize(raw), owner=window.WOS?.draftOwner?.();
-    const seal=release?(await window.YWRelease.verify(pkg,release)).seal:null;
+    const source=release&&list().find(m=>m.sdk?.id===pkg.sdk.id);
+    const prior=source?.seal?{pkg:kit.stored(source,body(source.id)),seal:source.seal,history:source.handoffs}:null;
+    const checked=release?await window.YWRelease.handoff.authorize(pkg,release,history,prior):null;
+    const seal=checked?.seal||null;
+    if(prior&&prior.seal.key!==seal.key)kit.check(approveTransfer===true,'source_conflict',409);
     const actual=await kit.digest(pkg);
     kit.check(actual===pin,'changed',409);
     const commit=()=>{
@@ -87,7 +92,13 @@
       kit.check(matches.length<=1 && (old?.pin||'')===previous,'changed',409);
       if(old) {
         const last=kit.stored(old,body(old.id));
-        if(old.seal||seal)window.YWRelease.upgrade(old.seal,seal);
+        if(prior){
+          // No async operations between this re-read and the local write.
+          // A synced replacement cannot inherit a previous review.
+          kit.check(old.id===source.id&&old.seal?.signature===prior.seal.signature&&
+            kit.source(old)===kit.source(source)&&JSON.stringify(old.handoffs)===JSON.stringify(prior.history)&&
+            kit.serialize(last)===kit.serialize(prior.pkg),'changed',409);
+        }else if(old.seal||seal)window.YWRelease.upgrade(old.seal,seal);
         kit.check(kit.compare(pkg.sdk.version,last.sdk.version)>0,'obsolete',409);
       }
       const id=old?.id||('a'+kit.random().slice(0,21));
@@ -98,7 +109,7 @@
       // Installing new source never silently enables it. Existing versions
       // keep their identity and home icon, but cannot reuse launch consent.
       const result=save({id,name:pkg.name,html:pkg.html,author:pkg.author,desc:pkg.description,
-        emoji:pkg.icon.emoji,color:pkg.icon.color},{sdk:pkg.sdk,pin,seal});
+        emoji:pkg.icon.emoji,color:pkg.icon.color},{sdk:pkg.sdk,pin,seal,history:checked?.history});
       kit.check(result.ok,'storage',409);
       return id;
     };

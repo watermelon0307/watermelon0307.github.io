@@ -102,3 +102,13 @@
 #ma.wos-fit.sdk-active{transform:none!important;width:100vw!important;height:100vh!important}
 @supports(height:100dvh){#ma.wos-fit.sdk-active{height:100dvh!important}}
 #developer .sdk-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+
+.sdk .key-print code,.sdk .key-upgrade code{display:block;white-space:normal;word-break:break-all;font-size:13px}
+.sdk .key-upgrade{background:var(--tint);border-radius:14px;padding:14px}
+.sdk .pairing{padding:14px 12px;border-radius:16px;text-align:center;background:var(--ink)}
+.sdk .pairing small{color:#d5e4ff}
+.sdk .pairing code{display:block;margin-top:5px;color:white;background:transparent;font-size:clamp(15px,5vw,23px);font-weight:750}
+.sdk .exchange #key-code{font:600 17px/1.35 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em}
+.sdk .exchange p[role=status]{font-weight:700;color:var(--good)}
+.sdk[aria-busy="false"] .exchange .key-busy{display:none}
+.sdk .exchange .key-busy{position:sticky;top:0;z-index:2;color:var(--ink);background:var(--tint);padding:10px 14px;border-radius:12px}
