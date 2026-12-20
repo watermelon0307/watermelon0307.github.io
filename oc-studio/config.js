@@ -3,7 +3,7 @@ import { count, modeName, palette, projectName } from './reference.js'
 export const tiers = [
   ['BASIC', '基礎版', 7000, '基礎幾何與貼圖 · 20K 面'],
   ['HD', '高清版', 12800, '高清幾何與材質 · 60K 面'],
-  ['PRO', '專業版', 24800, '重拓撲與骨骼 · 100K 面'],
+  ['PRO', '專業版', 24800, '智慧重拓撲與骨骼 · 目標 20K 面'],
   ['ULTRA', '旗艦版', 45800, '部件分離與物理'],
   ['MASTER', '大師版', 79800, '表情與全身精修'],
   ['STUDIO', '工作室版', 158000, '完整角色資產'],
@@ -63,6 +63,8 @@ export function unsupported() {
     return '物理、表情精修與 8K 升級尚未開放。請選擇較低規格或取消升級。'
   if (tier === 2 && provider !== 'tripo') return '專業版目前僅提供 Tripo AI 的重拓撲與綁定流程。'
   if (options.length && provider !== 'tripo') return '此引擎尚未支援額外選項。'
+  if (options.includes('parts') && options.includes('rig'))
+    return '部件分離會生成無貼圖的獨立網格，請選基礎版或高清版並關閉骨骼綁定。'
   if (provider === 'hunyuan' && count() > 1) return 'Hunyuan3D 目前只支援單張立繪。'
   if (format === 'VRM') return '目前僅支援匯入與保存原始 VRM，無法自動轉換。'
   if (format === 'FBX' && provider !== 'meshy') return 'FBX 目前僅由 Meshy 提供。'
@@ -77,7 +79,11 @@ function update() {
   $('addons').innerHTML = addons
     .map(([key, label, cost]) => {
       const off = included(key) || (key === 'views' && count() > 1)
-      const note = included(key) ? '已包含' : off ? '已提供視角' : '+' + number(cost)
+      const note = included(key)
+        ? '已包含'
+        : off
+          ? '已提供視角'
+          : (key === 'parts' ? '無貼圖 ' : '') + '+' + number(cost)
       return `<label class="row">${label}<small>${note}</small><input type="checkbox" ${checked(key) ? 'checked' : ''} ${off ? 'disabled' : ''} data-key="${key}"></label>`
     })
     .join('')

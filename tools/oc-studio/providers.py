@@ -71,12 +71,27 @@ class Tripo(Provider):
         if step in ("retopo", "rig"):
             if step == "retopo":
                 route = "mesh/decimate"
-                payload = {"input": previous, "face_limit": cfg["faces"], "bake": True}
-            else:
-                route = "animations/rig"
                 payload = {
                     "input": previous,
-                    "model": "v2.5-20260210",
+                    "model": "v2.0",
+                    "face_limit": min(cfg["faces"], 20000),
+                    "bake": True,
+                }
+            else:
+                route = "animations/rig"
+                if cfg["tier"] == "PRO":
+                    # Rig accepts generation task IDs. A decimation result is a model URL.
+                    model = await self.poll(client, previous)
+                    previous = model.files.get("glb")
+                    if (
+                        model.state != "done"
+                        or not previous
+                        or urlsplit(previous).scheme != "https"
+                    ):
+                        raise ProviderError("重拓撲結果無法用於骨骼綁定")
+                payload = {
+                    "input": previous,
+                    "model": "v3.0-20260909",
                     "rig_type": "biped",
                     "spec": "tripo",
                     "out_format": "glb",
@@ -97,17 +112,25 @@ class Tripo(Provider):
                 route = "generation/image-to-multiview"
                 payload = {"input": tokens[0]}
             else:
-                payload = {"model": cfg["model"], "texture": True, "pbr": True}
+                parts = "parts" in cfg["options"]
+                payload = {
+                    "model": cfg["model"],
+                    "texture": not parts,
+                    "pbr": not parts,
+                }
                 if cfg["tier"] != "PRO":
                     payload["face_limit"] = cfg["faces"]
-                if "parts" in cfg["options"]:
+                if parts:
                     payload["generate_parts"] = True
                 if previous or len(tokens) > 1:
                     route = "generation/multiview-to-model"
                     payload["inputs"] = (
                         [{"task_id": previous}]
                         if previous
-                        else tokens + [None] * (4 - len(tokens))
+                        else [
+                            {v: t}
+                            for v, t in zip(("front", "left", "back", "right"), tokens)
+                        ]
                     )
                 else:
                     route = "generation/image-to-model"

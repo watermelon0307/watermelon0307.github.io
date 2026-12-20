@@ -206,6 +206,17 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
         def handle(req):
             if req.url.path == "/v3/files":
                 return httpx.Response(200, json={"data": {"file_token": "file_x"}})
+            if req.url.path == "/v3/tasks/mesh":
+                return httpx.Response(
+                    200,
+                    json={
+                        "code": 0,
+                        "data": {
+                            "status": "success",
+                            "output": {"model_url": "https://cdn.invalid/retopo.glb"},
+                        },
+                    },
+                )
             calls.append(
                 (req.url.path, json.loads(req.content) if req.content else None)
             )
@@ -223,11 +234,23 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
         async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
             cfg = configuration("tripo", "PRO", ["rig"], "GLB", "角色", 3)
             await self.tripo.submit(client, cfg, "model", None, self.images)
-            self.assertEqual(calls[-1][1]["inputs"], ["file_x"] * 3 + [None])
+            self.assertEqual(
+                calls[-1][1]["inputs"],
+                [{"front": "file_x"}, {"left": "file_x"}, {"back": "file_x"}],
+            )
             await self.tripo.submit(client, cfg, "model", "prior", [])
             self.assertEqual(calls[-1][1]["inputs"], [{"task_id": "prior"}])
+            await self.tripo.submit(client, cfg, "retopo", "raw", [])
+            self.assertEqual(calls[-1][1]["face_limit"], 20000)
             await self.tripo.submit(client, cfg, "rig", "mesh", [])
-            self.assertEqual(calls[-1][1]["input"], "mesh")
+            self.assertEqual(calls[-1][1]["input"], "https://cdn.invalid/retopo.glb")
+            self.assertEqual(calls[-1][1]["model"], "v3.0-20260909")
+            parts = configuration("tripo", "HD", ["parts"], "GLB", "角色", 1)
+            await self.tripo.submit(client, parts, "model", None, self.images[:1])
+            self.assertTrue(calls[-1][1]["generate_parts"])
+            self.assertFalse(calls[-1][1]["pbr"] or calls[-1][1]["texture"])
+            with self.assertRaises(ValueError):
+                configuration("tripo", "PRO", ["parts"], "GLB", "角色", 1)
             cfg = configuration("meshy", "BASIC", [], "FBX", "角色", 3)
             meshy = self.providers["meshy"]
             await meshy.submit(client, cfg, "model", None, self.images)
