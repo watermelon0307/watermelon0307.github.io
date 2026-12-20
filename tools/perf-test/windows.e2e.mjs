@@ -402,8 +402,14 @@ try {
   console.log('✓ wide screens: no recents button, homebar long-press unchanged')
   await page.evaluate(()=>localStorage.removeItem('yowen_supabase_auth_v1'))
   await page.route(base+'/intro/**',route=>route.fulfill({contentType:'text/html',body:'offline gate'}))
-  await page.reload({waitUntil:'commit'})
-  await page.waitForURL(url=>url.pathname==='/intro/')
+  // The inline gate immediately replaces the old navigation. Chromium may
+  // abort that navigation before Playwright observes its first commit.
+  // Subscribe before the reload and verify the committed destination itself.
+  await Promise.all([
+    page.waitForURL(url=>url.origin===base&&url.pathname==='/intro/'&&url.searchParams.get('next')==='/'),
+    page.evaluate(()=>{ setTimeout(()=>location.reload(),0) })
+  ])
+  assert.equal(await page.locator('body').innerText(),'offline gate')
   console.log('✓ unsigned reload redirects to intro')
   assert.deepEqual(errors,[])
   console.log('✓ focus, single, mobile')
