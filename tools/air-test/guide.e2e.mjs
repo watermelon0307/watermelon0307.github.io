@@ -10,7 +10,7 @@ const {chromium,webkit}=createRequire(import.meta.url)('playwright');
 const wk=process.env.CHECK_WEBKIT==='1';
 const width=Number(process.env.AIR_WIDTH||320);
 const files={};
-for(const p of ['angel-fm-guide.html','angel-fm.mp3','angel-fm.html'])
+for(const p of ['angel-fm-guide.html','angel-fm.mp3','angel-fm.html','angel-fm-player.html','angel-fm-example.fm.json','angel-fm-example.srt'])
   files['/docs/'+p]=await readFile(new URL('../../docs/'+p,import.meta.url));
 const audio=files['/docs/angel-fm.mp3'];
 const bad=[],requests=[];
@@ -89,8 +89,18 @@ try{
     const file=await download;
     assert((await readFile(await file.path())).equals(audio));
     const save=page.waitForEvent('download');
-    await q('a[download$=".html"]').tap();
+    await q('a[href="angel-fm.html"][download]').tap();
     assert((await readFile(await (await save).path())).equals(files['/docs/angel-fm.html']));
+    for(const p of ['angel-fm-player.html','angel-fm-example.fm.json','angel-fm-example.srt']){
+      const waiting=page.waitForEvent('download');
+      await q('a[download][href="'+p+'"]').tap();
+      assert((await readFile(await (await waiting).path())).equals(files['/docs/'+p]));
+    }
+    await q('a[href="angel-fm-player.html"]:not([download])').tap();
+    await q('#title').filter({hasText:'潮線郵局'}).waitFor();
+    await q('#index').filter({hasText:'第 1 段'}).waitFor();
+    assert.equal(await q('#chapters button').count(),4);
+    await page.goto(guide);
     await q('a[href="angel-fm.html"]:not([download])').tap();
     await q('[data-record=toggle]').waitFor();
     assert.equal(await q('[data-track]').count(),9);
@@ -101,7 +111,7 @@ try{
     fail=false;
     await chapter(3);
     assert.deepEqual(bad,[]);
-    console.log('Native MP3 decoded. All nine chapters, both downloads, no autoplay or storage, 503 and retry passed.',width,browser.version());
+    console.log('Native MP3 decoded. All nine chapters, five downloads, no autoplay or storage, 503 and retry passed.',width,browser.version());
   }catch(e){
     console.log('Audio diagnostics',await page.evaluate(()=>{
       const a=document.querySelector('audio');

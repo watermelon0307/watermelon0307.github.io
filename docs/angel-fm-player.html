@@ -1,0 +1,608 @@
+<!doctype html>
+<!-- Generated with node tools/air-test/reader-build.mjs --write -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#133e4b">
+<meta name="description" content="跟著第一班車，把一枚車票寄給大海。聽四首原創配樂、讀短篇《潮線郵局》，也能開啟餘溫電台的自編節目。">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>潮線郵局 · ANGEL FM 隨身聽</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{--desk:#e9eee7;--paper:#fffaf0;--edge:#d0d8ce;--ink:#163c46;--note:#496363;--hero:#133e4b;--tag:#a43d24;--sun:#ffdf9c;--focus:#065fc0;--play:#b24529;--wave:#dcebe1;color-scheme:light}
+body{margin:0;background:var(--desk);font:16px/1.55 -apple-system,BlinkMacSystemFont,'PingFang TC','Microsoft JhengHei',sans-serif;color:var(--ink)}
+main{max-width:572px;margin:0 auto;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+header,.now,.line,.sound{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{margin:0 4px 12px;font-size:13px;letter-spacing:.08em}
+header b{font-size:15px;letter-spacing:.14em}
+article{background:var(--paper);border-radius:22px;box-shadow:0 14px 34px #112b3814}
+.cover{background:radial-gradient(ellipse 70% 130% at 100% 100%,#266763,transparent),var(--hero);color:#fff8e5;border-radius:22px 22px 0 0;padding:24px;display:flex;align-items:center;gap:12px}
+.stamp{order:1;transform:rotate(6deg);background:#fff5dc;background-clip:padding-box;border:3px dashed #fff5dc;padding:5px;width:25%;max-width:112px;flex-shrink:0}
+svg{display:block;width:100%}
+.story{flex:1;min-width:0;overflow-wrap:anywhere}
+small{font-size:13px;color:var(--sun);letter-spacing:.1em}
+h1,#text{font-family:'Songti TC','Noto Serif TC','PMingLiU',serif}
+h1{font-size:clamp(28px,7.7vw,42px);letter-spacing:.06em;line-height:1.26;margin:.16em 0}
+#count{font-size:14px;letter-spacing:.04em}
+.paper,.files{padding:20px 24px}
+.now{font-size:14px;color:var(--tag);flex-wrap:wrap;font-weight:650}
+#text{font-size:clamp(18px,4.8vw,22px);line-height:1.77;margin:12px 0 22px;min-height:5.31em;white-space:pre-wrap;overflow-wrap:anywhere;letter-spacing:.035em}
+.line,.sound,.hint,footer,.files p{color:var(--note);font-size:14px}
+output,.time,#count{font-variant-numeric:tabular-nums}
+input,button{min-height:46px;margin:0;touch-action:manipulation;cursor:pointer}
+button{-webkit-appearance:none;appearance:none;background:var(--paper);border:1px solid var(--edge);border-radius:14px;font-family:inherit;color:var(--ink);font-size:15px;line-height:1.4;font-weight:600;padding:10px 7px}
+button:active{transform:translateY(1px)}
+button:disabled{color:var(--note);background:var(--desk);cursor:default;transform:none}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+input{width:100%;min-width:0;accent-color:var(--play);display:block}
+.transport{display:grid;grid-template-columns:1fr 1.58fr 1fr;gap:8px}
+#play{background:var(--play);border:0;color:white;letter-spacing:.04em;font-size:16px;min-height:50px}
+.sound{margin:10px 0 2px;gap:8px}
+.sound input{flex:1}
+#loud{min-width:40px;text-align:right}
+#reset{background:none;border-color:transparent;font-size:14px;padding:6px 2px 6px 8px}
+p{margin:6px 0 0}
+.hint{line-height:1.55}
+.list{margin:22px 0 18px}
+h2{font-size:18px;margin:0;letter-spacing:.08em}
+.list h2{margin-left:6px}
+#chapters{display:grid;gap:6px;margin-top:10px}
+#chapters button{display:flex;gap:12px;padding:14px;align-items:baseline;text-align:start;width:100%;min-width:0}
+#chapters button[aria-current]{background:var(--wave);border-color:var(--note)}
+.time{font-size:13px;color:var(--tag)}
+.detail{flex:1;display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.detail span{font-weight:400;font-size:14px;color:var(--note)}
+.files{background:var(--paper);border-radius:20px}
+.options{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));margin-top:14px}
+.options button{font-size:14px}
+#open{background:var(--ink);color:var(--paper)}
+#notice{color:var(--tag);overflow-wrap:anywhere}
+#notice:empty{display:none}
+footer{text-align:center;margin-top:22px;font-size:13px;letter-spacing:.05em}
+@media(max-width:405px){.cover,.paper,.files{padding:16px}.transport{gap:5px}#text{margin-bottom:14px}.stamp{min-width:66px}}
+@media(prefers-color-scheme:dark){:root{--desk:#0d2128;--paper:#18333b;--hero:#143e4b;--edge:#44616a;--ink:#f5f0e2;--note:#b7cfce;--tag:#ffc5a3;--play:#af432d;--wave:#224953;--focus:#ffd884;color-scheme:dark}}
+summary{cursor:pointer;font-size:15px;line-height:1.55;font-weight:600;padding:12px 0;min-height:48px;margin-top:8px}
+details label{display:block;font-size:14px;margin-top:10px}
+textarea{display:block;width:100%;min-height:92px;margin:6px 0;padding:10px;background:var(--desk);color:var(--ink);border:1px solid var(--edge);border-radius:10px;resize:vertical;font-size:16px;overflow-wrap:anywhere}
+textarea[readonly]{margin-top:14px}
+
+</style>
+</head>
+<body>
+<main>
+  <header><b>ANGEL FM</b><span>餘溫　/　隨身聽</span></header>
+  <article>
+    <div class="cover">
+      <div class="stamp" aria-hidden="true">
+        <svg viewBox="0 0 112 132" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="112" height="132" fill="#aedddb"/>
+          <circle cx="79" cy="40" r="24" fill="#ffecaf"/>
+          <path d="M0 85 Q27 77 59 83 T112 78V132H0Z" fill="#23809a"/>
+          <path d="M0 94 Q27 86 59 92 T112 87V132H0Z" fill="#095c74"/>
+          <path d="M0 96 Q30 82 66 102 Q82 111 112 103V132H0Z" fill="#143e4b"/>
+          <path d="M25 94L30 51H47L52 95Z" fill="#fff3d6"/>
+          <path d="M30 57L48 64L50 77L28 68ZM27 79L51 88L52 95L42 95L26 89Z" fill="#d05e3d"/>
+          <path d="M29 38H48V52H29Z" fill="#143e4b"/><path d="M32 40H45V47H32Z" fill="#ffda82"/>
+          <path d="M24 38L38 26L53 38ZM23 49H54V53H23ZM35 82Q39 78 42 82V95H35Z" fill="#143e4b"/>
+          <g stroke="#143e4b" stroke-width="1.8" stroke-linecap="round">
+            <path d="M69 43L76 46L81 40M83 58L89 54L96 56M38 26V18"/>
+          </g>
+          <path d="M75 88H91M76 92H84M58 89H66M61 96H75" stroke="#fff3d6" stroke-width="1.4"/>
+          <text font-family="serif" x="9" y="122" fill="#fff3d6" font-size="12" letter-spacing="1">ANGEL　FM</text>
+        </svg>
+      </div>
+      <div class="story"><small id="kind">海岸短篇　•　01</small>
+        <h1 id="title" dir="auto">潮線郵局</h1>
+        <div id="count">4 段配樂・03:12</div>
+      </div>
+    </div>
+    <section class="paper" aria-label="節目內容">
+      <div class="now"><span id="index"></span><b id="score"></b></div>
+      <div id="text" lang="zh-Hant" dir="auto" aria-live="polite"></div>
+      <div class="line">
+        <label for="seek">節目進度</label>
+        <output id="times" aria-live="off" for="seek"></output>
+      </div>
+      <input type="range" id="seek" min="0" max="192000" value="0" step="10">
+      <div class="transport">
+        <button id="previous" aria-label="上一段">上一段</button>
+        <button id="play">播放節目</button>
+        <button id="next" aria-label="下一段">下一段</button>
+      </div>
+      <div class="sound">
+        <label for="level">音量</label>
+        <input id="level" type="range" min="0" max="100" value="48">
+        <output for="level" id="loud" aria-live="off">48%</output>
+        <button id="reset">回到開頭</button>
+      </div>
+      <noscript>請用支援 JavaScript 和 Web Audio 的瀏覽器打開。</noscript>
+      <p class="hint" role="status" id="status">按播放開始。只有配樂和字幕，沒有語音。</p>
+    </section>
+  </article>
+  <section class="list">
+    <h2>選段</h2><div id="chapters"></div>
+  </section>
+  <section class="files">
+    <h2>我的節目</h2>
+    <p>在餘溫「自編節目」匯出完整的節目稿，選取 .fm.json 就能在這裡聽。選檔只在這一頁讀取，關閉後不會保留。</p>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+    <div class="options">
+      <button id="open">開啟節目稿</button>
+      <button id="example" hidden>回到潮線郵局</button>
+      <button id="save">下載節目稿</button>
+      <button id="captions">下載字幕 SRT</button>
+    </div>
+    <details id="editor">
+      <summary>用文字匯入或複製節目稿</summary>
+      <p>不能選檔時，把整份 JSON 貼在這裡。按「顯示目前稿」可手動複製，內容只包含標題、字幕和曲目。</p>
+      <label for="pasted">稿件文字</label>
+      <textarea id="pasted" rows="6" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="貼上節目稿 JSON"></textarea>
+      <div class="options">
+        <button id="read">開啟貼上的稿</button>
+        <button id="show">顯示目前稿</button>
+      </div>
+      <textarea aria-label="目前稿件，供複製" readonly id="copy" rows="6" hidden></textarea>
+    </details>
+    <p id="notice" role="status"></p>
+  </section>
+  <footer>WARMTH　 /　可離線播放　 /　免登入</footer>
+</main>
+<script type="module">
+// Nine original sixteen-bar sketches. Each audio event is synthesised
+// locally. No material, microphone stream or external player is downloaded.
+export const lengthMs=48000;
+export const baseTracks=['orbit','paper','signal'];
+export const trackNames=Object.freeze({
+  rain:'雨巷散步',sunrise:'第一班晨車',pool:'潮池倒影',kite:'風箏越過山',midnight:'午夜留聲機',
+  garden:'植物睡前',orbit:'近地軌道',paper:'紙飛機',signal:'海岸訊號'
+});
+
+// Only the current slot and the next eight songs are actionable. The
+// clock is anchored to a fresh server response by AirSession.
+export function deckAt(s,now){
+  const deck=s?.mix?.v===1?s.mix:null;
+  const end=Date.parse(s?.started)+10800000;
+  const idle={cue:null,index:-1,queue:[]};
+  if(s?.phase!=='live'||!Number.isFinite(now)||now>=end)return idle;
+  const run=deck?deck.run:s.music&&{...s.music,tracks:[s.music.track]};
+  const start=Date.parse(run?.cue);
+  if(run&&Number.isFinite(start)&&Array.isArray(run.tracks)){
+    const index=Math.max(0,Math.floor((now-start)/lengthMs));
+    const track=run.tracks[index];
+    if(Object.hasOwn(scores,track)){
+      const at=start+lengthMs*index;
+      return {index,cue:{seq:run.seq+'-'+index,track,cue:new Date(at).toISOString(),
+        lengthMs:Math.min(lengthMs,end-at)},queue:run.tracks.slice(index+1,index+9)};
+    }
+  }
+  return {...idle,queue:Array.isArray(deck?.queue)?deck.queue.slice(0,8):[]};
+}
+
+// Preserve authored IDs on the server. For replay only, interleave the
+// reached cue times with the actual text entries. Never synthesize posts.
+export function timeline(entries){
+  return entries.flatMap(e=>{
+    if(e.kind!=='play'||!e.played)return [e];
+    return e.played.tracks.flatMap((track,i)=>{
+      const duration=Math.min(lengthMs,e.played.ms-i*lengthMs);
+      if(duration<=0||!Object.hasOwn(scores,track))return [];
+      const cue=new Date(Date.parse(e.cue)+i*lengthMs).toISOString();
+      return [{...e,played:undefined,at:cue,cue,track,seq:e.seq+'-'+i,lengthMs:duration}];
+    });
+  }).sort((l,r)=>Date.parse(l.at)-Date.parse(r.at));
+}
+export const scores={
+  orbit:{root:47,changes:[0,5,9,7],steps:[0,2,4,1,3,4,2,1],line:[11,14,7,9,12,7,11,9,14,16,14,12,7,9,4,7],wave:'sine'},
+  paper:{root:44,changes:[0,9,5,7],steps:[0,4,1,2,4,1,3,2],line:[7,9,12,11,9,4,2,7,9,14,16,11,7,4,9,7],wave:'triangle'},
+  signal:{root:49,changes:[5,7,4,9],steps:[4,1,3,1,4,2,3,0],line:[12,16,14,9,11,14,12,7,4,7,11,12,9,7,4,9],wave:'sine'},
+  rain:{root:50,changes:[0,8,3,10,0,5,8,7],line:[19,15,14,12,19,22,20,15,26,24,22,27,24,20,19,12],
+    steps:[4,2,3,1,3,2,4,3],swing:.024,attack:.055,minor:true,wave:'sine'},
+  sunrise:{root:45,changes:[0,7,9,5,0,4,5,7],line:[12,16,21,19,23,19,16,14,24,23,21,24,19,16,14,12],
+    steps:[0,2,1,3,0,2,4,3],swing:.012,attack:.012,beat:true,wave:'triangle'},
+  pool:{root:46,changes:[0,5,10,3,8,5,7,0],line:[15,24,19,22,20,24,23,19,22,20,19,27,26,24,19,12],
+    steps:[0,1,3,4,2,1],swing:0,attack:.15,minor:true,wave:'sine'},
+  kite:{root:48,changes:[5,7,4,9,2,7,0,0],line:[21,19,16,21,17,14,16,19,21,23,24,21,26,23,19,24],
+    steps:[2,0,1,4,2,3,1,3],swing:.09,attack:.014,beat:true,wave:'sine'},
+  midnight:{root:43,changes:[0,5,10,3,8,2,7,0],line:[19,20,22,27,24,20,23,19,24,22,17,15,20,17,14,12],
+    steps:[0,1,2,3,1,0,3,2],swing:.125,attack:.035,minor:true,beat:true,wave:'triangle'},
+  garden:{root:49,changes:[0,4,5,0,9,4,2,7],line:[16,14,12,19,21,16,17,19,24,23,21,16,24,23,19,12],
+    steps:[2,1,3,2,4,3],swing:0,attack:.24,wave:'sine'}
+};
+const hz=midi=>440*2**((midi-69)/12);
+export function bar(key,n) {
+  const song=scores[key],root=song.changes[n%4];
+  if(song.changes.length>4)return arrangement(song,n);
+  const intervals=[0,7,12,([4,9].includes(root)?15:16),21];
+  const note=(beat,pitch,gain,hold,wave='sine')=>({at:n*3+beat*.75,hz:hz(song.root+pitch),gain,hold,wave});
+  const notes=[note(0,root-12,.11,2.65)];
+  song.steps.forEach((index,i)=>notes.push(note(i/2,root+intervals[index],i%2?.034:.058,.76,song.wave)));
+  notes.push(note(.25,song.line[n]+12,.065,1.88));
+  if (n%2===1) notes.push(note(2.5,song.line[(n+2)%16]+12,.045,1.1));
+  return notes;
+}
+
+// Eight-bar changes, a contrasting middle eight and a quiet cadence.
+// All notes stay on the 48-second grid even in compound and swung time.
+function arrangement(s,n){
+  const root=s.changes[n%8],m=s.line[n],end=n===15;
+  const soft=n<2||n>=14,events=[];
+  const third=(s.minor?[0,2,5]:[2,4,9]).includes(root)?3:4;
+  const chord=[0,7,12,12+third,19];
+  const put=(offset,pitch,gain,hold,wave='sine',pan=0,attack=.022)=>{
+    const at=3*n+offset;
+    events.push({at,hz:hz(s.root+pitch),gain:gain*(soft?.77:1),
+      hold:Math.min(48-at,hold),wave,pan,attack});
+  };
+  put(0,root-12,.115,s.beat?1.15:2.87);
+  put(1.5,root-5,.054,1.27);
+  s.steps.forEach((step,i)=>{
+    if(end&&i>3)return;
+    const offset=i*(3/s.steps.length)+(i%2?s.swing:0);
+    const p=(n>=8&&n<12&&i%3===0)?(step+2)%5:step;
+    put(offset,root+chord[p],i%2?.028:.049,s.beat?.47:1.12,s.wave,i%2?-.38:.38,s.attack);
+  });
+  put(0,m,.076,soft?2.42:1.6,'sine',.09,s.attack);
+  if(!end){
+    put(s.beat?1.5:1.93,s.line[(n+1)%16],.052,.97,'sine',-.16,s.attack);
+    if(n%4===2)put(2.55,s.line[n+1]+7,.025,.77,'sine',.34);
+  }
+  if(s.beat&&!soft){
+    for(const beat of [0,1.5])put(beat,-10,.073,.19,'sine',0,.005);
+    for(const beat of [.75,2.25])put(beat,28,.014,.085,'triangle',-.27,.006);
+  }else put(.1,root+third,.041,2.81,'sine',-.29,.18);
+  return events;
+}
+
+export function scheduleNote(ctx,out,event,from,end){
+  if(end-from<.005)return null;
+  const node=ctx.createOscillator(),env=ctx.createGain();
+  const pan=event.pan&&ctx.createStereoPanner?ctx.createStereoPanner():null;
+  node.type=event.wave;node.frequency.value=event.hz;
+  env.gain.setValueAtTime(.0001,from);
+  env.gain.exponentialRampToValueAtTime(event.gain,Math.min(end-.002,from+(event.attack||.026)));
+  env.gain.exponentialRampToValueAtTime(.0001,end);
+  node.connect(env);
+  if(pan){pan.pan.value=event.pan;env.connect(pan);pan.connect(out);}
+  else env.connect(out);
+  node.onended=()=>{node.disconnect();env.disconnect();pan?.disconnect();};
+  node.start(from);node.stop(end);
+  return node;
+}
+
+export class ScorePlayer {
+  constructor(changed,trim=1) {this.changed=changed;this.level=.56;this.order=0;this.trim=trim;}
+  available(){return !!(globalThis.AudioContext||globalThis.webkitAudioContext);}
+  async enable(){
+    if (!this.available()) throw Error('audio');
+    const order=++this.order;
+    this.context??=new (globalThis.AudioContext||globalThis.webkitAudioContext)();
+    const ctx=this.context;
+    if (ctx.state!=='running') await ctx.resume();
+    if (order!==this.order || ctx!==this.context) return false;
+    if (ctx.state!=='running') {this.release();throw Error('audio');}
+    this.on=true;
+    return true;
+  }
+  volume(percent){
+    this.level=Math.min(1,Math.max(0,percent/100))||0;
+    if (this.out)this.out.gain.setTargetAtTime(this.level*this.trim,this.context.currentTime,.02);
+  }
+  stop(){
+    clearTimeout(this.timer);
+    try {this.out?.disconnect();}catch{}
+    this.out=null;
+    for(const node of this.nodes||[]) {node.onended=null;try{node.stop();}catch{}}
+    this.nodes=null;
+    this.now=null;
+  }
+  release(){
+    this.order++;
+    this.stop();
+    this.on=false;
+    const ctx=this.context;
+    this.context=null;
+    if (ctx&&ctx.state!=='closed')ctx.close().catch(()=>{});
+  }
+  sync(cue,at){
+    const ctx=this.context;
+    if (!this.on||!ctx)return;
+    const delta=(at-Date.parse(cue?.cue))/1000;
+    const span=Math.min(lengthMs,cue?.lengthMs??lengthMs)/1000;
+    if (!cue || !Object.hasOwn(scores,cue.track) || !Number.isFinite(delta) || !Number.isFinite(span)||span<=0||delta>=span || delta< -12) {
+      this.stop();
+      return;
+    }
+    if (this.now===cue.seq && Math.abs((ctx.currentTime-this.origin)-delta)<.4) return;
+    this.stop();
+    this.nodes=new Set();
+    this.now=cue.seq;
+    this.origin=ctx.currentTime-delta;
+    this.out=ctx.createGain();
+    this.out.gain.value=this.level*this.trim;
+    this.out.connect(ctx.destination);
+    let index=Math.max(0,Math.floor(delta/3));
+    const ahead=()=>{
+      const cursor=ctx.currentTime-this.origin;
+      if (cursor>=span) {this.stop();this.changed();return;}
+      // Never enqueue a missed verse or a whole track on a slow device.
+      while (index<16 && index*3<=cursor+1.5) {
+        for(const event of bar(cue.track,index)) {
+          if(event.at+event.hold<=cursor||event.at>=span)continue;
+          const from=Math.max(ctx.currentTime,this.origin+event.at);
+          const end=Math.min(this.origin+span,this.origin+event.at+event.hold);
+          const node=scheduleNote(ctx,this.out,event,from,end);
+          if(!node)continue;
+          const done=node.onended;
+          node.onended=()=>{this.nodes?.delete(node);done();};
+          this.nodes.add(node);
+        }
+        index++;
+      }
+      this.timer=setTimeout(ahead,Math.min(530,Math.max(5,(span-cursor)*1000+2)));
+    };
+    ahead();
+  }
+}
+
+// Only plain title/caption text and local score IDs. Text may literally
+// contain a URL or markup. Never interpret it or pass it to a remote player.
+const type='warmth.fm.program',suffix='.fm.json',base='/api/core/files';
+const defaults=Object.freeze({title:48,parts:12,text:320});
+const idPattern=/^[a-z0-9_-]{12,64}$/i;
+const size=s=>Array.from(s).length;
+const shape=(obj,names)=>obj && typeof obj==='object' && !Array.isArray(obj) &&
+  Object.keys(obj).length===names.length && names.every(k=>Object.hasOwn(obj,k));
+const valid=(s,max)=>typeof s==='string' && size(s)<=max && !/[\u0000-\u0008\u000B-\u001F\u007F\uD800-\uDFFF]/u.test(s);
+export function validPacket(file,limits=defaults){
+  if(!shape(file,['type','version','title','parts'])||file.type!==type||file.version!==1||
+      !valid(file.title,limits.title)||/[\n\t]/.test(file.title)||
+      !Array.isArray(file.parts)||!file.parts.length||file.parts.length>limits.parts)return null;
+  if(!file.parts.every(p=>shape(p,['text','score'])&&valid(p.text,limits.text)&&
+      typeof p.score==='string'&&(!p.score||Object.hasOwn(trackNames,p.score))))return null;
+  return {title:file.title,parts:file.parts.map(p=>({text:p.text,score:p.score}))};
+}
+export const packet=doc=>({type,version:1,title:doc.title,parts:doc.parts.map(({text,score})=>({text,score}))});
+export const serialize=doc=>JSON.stringify(packet(doc),null,2);
+export function filename(title){
+  return Array.from(title.replace(/[\\/*?"<>:|\p{Cc}\u202a-\u202e\u2066-\u2069]/gu,' ').trim()||'未命名節目')
+    .slice(0,44).join('')+suffix;
+}
+// Match the local AN player. Empty text is valid for instrumentals and
+// unfinished drafts, but a playable programme cannot have empty segments.
+export function programme(doc){
+  if(!doc?.title.trim()||doc.parts.some(p=>!p.text.trim()&&!p.score))return null;
+  let total=0;
+  const chapters=doc.parts.map(({text,score},i)=>{
+    const from=total;
+    text=text.trim();
+    total+=score?lengthMs:Math.max(3500,size(text)*230);
+    return {i,from,to:total,text,score};
+  });
+  return {title:doc.title.trim(),chapters,total};
+}
+const srtTime=ms=>new Date(ms).toISOString().slice(11,23).replace('.',',');
+// Subtitle viewers may interpret HTML, blank lines or ASS overrides. Keep
+// captions in a single cue and neutralise commands in untrusted imports.
+export function subtitles({chapters}){
+  return chapters.filter(c=>c.text).map(({text,from,to},i)=>{
+    const caption=text.split('\n').map(s=>s.trim()).filter(Boolean).join('\r\n')
+      .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+      .replaceAll('{','｛').replaceAll('}','｝').replaceAll('\\','＼');
+    return [String(i+1),srtTime(from)+' --> '+srtTime(to),caption].join('\r\n')+'\r\n\r\n';
+  }).join('');
+}
+
+// A portable, single-document reader. It runs with no profile, storage,
+// service worker or network access. Only embedded local instruments play.
+
+export function mountReader(example){
+  const el=id=>document.getElementById(id);
+  const put=(id,text)=>{el(id).textContent=text;};
+  const mmss=ms=>new Date(ms).toISOString().slice(14,19);
+  const notify=text=>put('notice',text);
+  const player=new ScorePlayer(advance,2.5);
+  const seek=el('seek'),play=el('play'),list=el('chapters');
+  let doc,show,current,at=0,origin=0,playing=false,sounding=false,busy=false;
+  let generation=0,timer,drag=false,loading=0;
+  const now=()=>player.context?player.context.currentTime*1000:performance.now();
+  const clock=()=>playing?Math.min(show.total,Math.max(0,now()-origin)):at;
+  const chapter=()=>show.chapters.find(c=>c.to>at)||show.chapters.at(-1);
+  function position(){
+    seek.value=String(Math.floor(at));
+    const value=mmss(at)+' / '+mmss(show.total);
+    if(value!==el('times').textContent){
+      put('times',value);
+      seek.setAttribute('aria-valuetext',value);
+    }
+  }
+  function select(){
+    const c=chapter();
+    if(current!==c){
+      current=c;
+      put('index','第 '+(c.i+1)+' 段　/　'+show.chapters.length);
+      put('score',trackNames[c.score]||'純字幕');
+      put('text',c.text||'純音樂');
+      el('previous').disabled=c.i===0;
+      el('next').disabled=c.i===show.chapters.length-1;
+      [...list.children].forEach((b,i)=>{
+        if(i===c.i)b.setAttribute('aria-current','true');
+        else b.removeAttribute('aria-current');
+      });
+    }
+    position();
+  }
+  function sync(){
+    if(!playing||!sounding||!current.score){player.stop();return;}
+    player.sync({seq:current.i,track:current.score,cue:new Date(0).toISOString(),lengthMs},at-current.from);
+  }
+  function pause(message,freeze=false){
+    generation++;
+    clearInterval(timer);
+    if(!freeze)at=clock();
+    playing=busy=drag=false;
+    player.release();
+    select();
+    put('play',at>=show.total?'重新播放':at?'繼續播放':'播放節目');
+    put('status',message);
+  }
+  function advance(){
+    if(!playing||drag)return;
+    const c=current;
+    at=clock();
+    if(at>=show.total){pause('本期播畢。',true);return;}
+    if(sounding&&player.context?.state!=='running'){
+      pause('配樂已中斷。按繼續播放試試。',true);return;
+    }
+    select();
+    if(c!==current)sync();
+  }
+  function jump(ms){
+    if(busy)pause('已定位到選取的段落。');
+    drag=false;
+    at=Math.min(show.total,Math.max(0,ms));
+    if(at>=show.total){pause('已到節目末尾。',true);return;}
+    select();
+    if(playing){origin=now()-at;player.stop();sync();}
+    else put('play',at?'從這裡播':'播放節目');
+  }
+  play.onclick=async()=>{
+    if(busy||playing){pause('已暫停。');return;}
+    if(at>=show.total)jump(0);
+    const id=++generation;
+    busy=true;
+    put('play','取消載入');
+    put('status','準備播放…');
+    if(sounding){
+      try{
+        if(!await player.enable()||id!==generation)return;
+        player.volume(+el('level').value);
+      }catch{
+        if(id===generation)pause('配樂無法啟動。請允許瀏覽器播放聲音，再試一次。');
+        return;
+      }
+    }
+    if(document.hidden){pause('回到這一頁再按播放。');return;}
+    busy=false;
+    playing=true;
+    origin=now()-at;
+    sync();
+    timer=setInterval(advance,125);
+    put('play','暫停');
+    put('status',sounding?'配樂與字幕播放中。離開這一頁會暫停。':'字幕播放中，這一期沒有配樂。');
+  };
+  seek.oninput=()=>{
+    if(busy)pause('已暫停。');
+    if(!drag){drag=true;player.stop();}
+    at=+seek.value;select();
+  };
+  seek.onchange=()=>jump(+seek.value);
+  seek.onblur=seek.onpointercancel=()=>{if(drag)jump(+seek.value);};
+  el('previous').onclick=()=>jump(show.chapters[current.i-1]?.from||0);
+  el('next').onclick=()=>jump(show.chapters[current.i+1]?.from??show.total);
+  el('reset').onclick=()=>jump(0);
+  el('level').oninput=e=>{player.volume(+e.target.value);put('loud',e.target.value+'%');};
+  const leave=()=>{if(playing||busy)pause('已暫停。按播放再繼續。',drag);};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();});
+  window.addEventListener('pagehide',leave);
+
+  function render(file,isExample=false){
+    const clean=validPacket(file),data=clean&&programme(clean);
+    if(!clean)throw Error('invalid');
+    if(!data)throw Error('unfinished');
+    if(show)pause('');
+    el('copy').value='';
+    el('copy').hidden=true;
+    doc=clean;
+    show=data;
+    current=null;
+    at=0;
+    seek.max=String(data.total);
+    put('kind',isExample?'海岸短篇　•　01':'我的節目');
+    put('title',show.title);
+    put('count',data.chapters.length+' 段・'+mmss(show.total));
+    el('example').hidden=isExample;
+    el('captions').disabled=!data.chapters.some(c=>c.text);
+    sounding=data.chapters.some(c=>c.score);
+    el('level').disabled=!sounding;
+    put('status',sounding?'按播放開始。配樂搭配字幕，沒有語音。':'按播放開始。這一期只有字幕。');
+    put('play','播放節目');
+    list.replaceChildren();
+    for(const c of data.chapters){
+      const b=document.createElement('button'),time=document.createElement('span');
+      const detail=document.createElement('span'),excerpt=document.createElement('span');
+      time.className='time';
+      time.textContent=mmss(c.from);
+      detail.className='detail';
+      detail.textContent=(c.i+1)+'　'+(trackNames[c.score]||'純字幕');
+      const chars=Array.from(c.text);
+      excerpt.dir='auto';
+      excerpt.textContent=chars.slice(0,26).join('')+(chars.length>26?'…':'')||'純音樂';
+      detail.append(excerpt);
+      b.append(time,detail);
+      b.onclick=()=>{jump(c.from);play.focus();};
+      list.append(b);
+    }
+    select();
+  }
+  el('open').onclick=()=>el('file').click();
+  el('example').onclick=()=>{loading++;render(example,true);notify('');play.focus();};
+  function loadText(text){
+    try{
+      if(text.length>65536||new TextEncoder().encode(text).length>65536){
+        notify('請使用 64 KiB 以內的節目稿。');return;
+      }
+      render(JSON.parse(text));
+      notify('已開啟節目，按播放開始。');
+      play.focus();
+    }catch(err){
+      notify(err.message==='unfinished'?'請先在餘溫填好標題與所有段落，再匯出。':'無法開啟這份內容。請使用餘溫匯出的 .fm.json 節目稿。');
+    }
+  }
+  el('read').onclick=()=>{loading++;loadText(el('pasted').value);};
+  el('show').onclick=()=>{
+    const copy=el('copy');
+    copy.value=serialize(doc);
+    copy.hidden=false;
+    copy.focus();
+    copy.select();
+    notify('已選取目前的稿件，請使用裝置的複製功能。');
+  };
+  el('file').onchange=async e=>{
+    const file=e.target.files[0];
+    e.target.value='';
+    if(!file)return;
+    const key=++loading;
+    if(!file.size||file.size>65536){notify('請選擇 64 KiB 以內的節目稿。');return;}
+    notify('正在檢查節目稿…');
+    try{
+      const bytes=await file.arrayBuffer();
+      if(key!==loading)return;
+      loadText(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+    }catch{
+      if(key!==loading)return;
+      el('editor').open=true;
+      notify('瀏覽器無法讀取檔案，請改用文字匯入，貼上完整的節目稿。');
+    }
+  };
+  function save(text,name,type){
+    const link=document.createElement('a');
+    link.download=name;
+    link.href=URL.createObjectURL(new Blob([text],{type}));
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href),45000);
+    notify('已送出下載請求。若沒有檔案，請改用瀏覽器開啟。');
+  }
+  el('save').onclick=()=>save(serialize(doc),filename(doc.title),'application/json;charset=utf-8');
+  el('captions').onclick=()=>save(subtitles(show),filename(doc.title).slice(0,-8)+'.srt','application/x-subrip;charset=utf-8');
+  render(example,true);
+}
+
+mountReader({"type":"warmth.fm.program","version":1,"title":"潮線郵局","parts":[{"text":"雨停之前，老街的信箱響了一聲。裡頭躺著一枚濕漉漉的車票。背面只寫了四個字，「寄給大海」。","score":"rain"},{"text":"清晨六點，郵差帶著車票上了第一班車。列車長看了一眼，把票剪成一尾小魚。車門打開的時候，小魚朝站外游去。","score":"sunrise"},{"text":"退潮的沙灘上，幾百枚貝殼排成一行。郵差把小魚交給最末一枚，聽見整條海岸，從遠到近，依次說了聲「收到」。","score":"pool"},{"text":"傍晚，老街的信箱又響了。這一次，郵差打開小門，裡面是一片藍。從那天起，只要有人想聽海，就會去那裡寄一封空白的信。","score":"signal"}]});
+</script>
+</body>
+</html>

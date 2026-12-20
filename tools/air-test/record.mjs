@@ -10,8 +10,20 @@ import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {trackNames,lengthMs} from '../../os/air/music.mjs';
 
-const target=fileURLToPath(new URL('../../docs/angel-fm.mp3',import.meta.url));
-const tracks=Object.keys(trackNames),rate=44100;
+// --example renders the four selections straight from the synth as a
+// separate attachment. Do not transcode the already compressed album.
+const example=process.argv.includes('--example')?
+  JSON.parse(await readFile(new URL('../../docs/angel-fm-example.fm.json',import.meta.url),'utf8')):null;
+const title=example?example.title:'晴雨之間';
+const target=example?process.env.FM_EXAMPLE_FILE:fileURLToPath(new URL('../../docs/angel-fm.mp3',import.meta.url));
+if(example){
+  assert(target?.endsWith('.mp3')&&!target.endsWith('/angel-fm.mp3'));
+  assert.equal(title,'潮線郵局');
+  assert.equal(example.parts.length,4);
+}
+const tracks=example?example.parts.map(p=>p.score):Object.keys(trackNames),rate=44100;
+assert.equal(new Set(tracks).size,tracks.length);
+assert(tracks.every(k=>Object.hasOwn(trackNames,k)));
 const seconds=lengthMs/1000,size=rate*seconds*4;
 const directory=await mkdtemp(join(tmpdir(),'originals-'));
 const tool=(name,args)=>{
@@ -57,7 +69,7 @@ async function render(){
     }
   }finally{await browser.close();}
   const tags=join(directory,'tracks.txt');
-  const header=';FFMETADATA1\ntitle=晴雨之間\nalbum=晴雨之間\nartist=ANGEL FM\ngenre=Instrumental\n';
+  const header=';FFMETADATA1\ntitle='+title+'\nalbum=晴雨之間\nartist=ANGEL FM\ngenre=Instrumental\n';
   await writeFile(tags,header+tracks.map((key,i)=>'[CHAPTER]\nTIMEBASE=1/1000\nSTART='+i*lengthMs+
     '\nEND='+(i+1)*lengthMs+'\ntitle='+trackNames[key]+'\n').join(''));
   const output=join(directory,'angel-fm.mp3');
@@ -71,7 +83,7 @@ async function verify(path){
   assert.equal(audio.codec_name,'mp3');
   assert.equal(+audio.sample_rate,rate);
   assert.equal(audio.channels,2);
-  assert.equal(info.format.tags.title,'晴雨之間');
+  assert.equal(info.format.tags.title,title);
   assert.equal(info.format.tags.artist,'ANGEL FM');
   assert(Math.abs(+info.format.duration-tracks.length*seconds)<.1);
   assert.equal(info.chapters.length,tracks.length);
