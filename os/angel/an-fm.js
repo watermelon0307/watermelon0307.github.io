@@ -438,6 +438,20 @@
     finally{el.disabled=false;el.textContent='預覽原創連播';}
   });
 
+  AN.on('fm-recording',async function(el){
+    const c=cur,sid=el.getAttribute('data-sid');
+    if(!c||!sid||!profile()||!shown()||!c.st?.station?.canManage)return;
+    const sh=findShow(c,sid);
+    if(!sh||!scoreEpisode(sh))return;
+    if(c.playing)pause(c);
+    const current=()=>cur===c&&profile();
+    const box=AN.panel({title:'匯出本集',key:'fm-recording',body:AN.skel(2)});
+    try{
+      const module=await import('./recording.mjs');
+      if(!current()||!box.isConnected)return;
+      await module.openRecording({AN,box,id:c.id,sid,current,visible:pageShown});
+    }catch(e){if(current()&&box.isConnected)box.innerHTML=AN.fail(e);}
+  });
   AN.on('fm-special',async function(){
     const c=cur;
     if(!c||!c.st?.station?.canManage||!c.st.station.open||c.st.personal||!profile())return;
@@ -576,7 +590,9 @@
       '<span class="an-rm"><b>' + esc(sh.title) + '</b><small>' + esc(AN.when(sh.at) + ' · ' + (sh.kind === 'story' ? sh.chars + ' 字 · ' + sh.segs.length + ' 段' : sh.segs.length + ' 段 · ' + (songs ? songs + ' 首歌' : '只有談話'))) + '</small>' +
       '<small class="an-lv-meta"><span class="an-gen">' + esc(sh.genLabel) + '</span>' + (sh.kind==='special'?'<span class="an-fm-kind">原創配樂特輯</span>':sh.kind === 'story' ? '<span class="an-fm-kind">' + svg(I.moon) + '深夜故事</span>' + (sh.ask ? '<span>' + esc('你想聽的：' + sh.ask) + '</span>' : '') : sh.ask ? '<span>回應你的留言</span>' : '') + '</small>' +
         '<span class="fm-actions" data-fm-list-tools data-no-press data-sid="' + esc(sh.id) + '" data-at="' + Number(sh.at) + '"></span>' +
-        (sh.gen==='user' && c.st.station.canManage && c.st.station.open ? '<span class="fm-actions"><button type="button" data-a="fm-studio" data-sid="'+esc(sh.id)+'">改編成新稿</button></span>' : '')+'</span>' +
+        (scoreEpisode(sh) && c.st.station.canManage ? '<span class="fm-actions">'+
+          (sh.gen==='user' && c.st.station.open ? '<button type="button" data-a="fm-studio" data-sid="'+esc(sh.id)+'">改編成新稿</button>' : '')+
+          '<button type="button" data-a="fm-recording" data-sid="'+esc(sh.id)+'">匯出本集</button></span>' : '')+'</span>' +
       (c.st.station.canManage ? '<button type="button" class="an-ic an-fm-del" data-a="fm-del" data-sid="' + esc(sh.id) + '" aria-label="' + esc('刪除「' + sh.title + '」') + '">' + svg(IC.trash) + '</button>' : '') + '</div>';
   }
   function paintShows(c) {

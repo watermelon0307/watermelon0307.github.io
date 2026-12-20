@@ -800,7 +800,12 @@ button.an-lv-m:active { background: var(--s2); }
 }
 .fm-editor textarea { resize: vertical; min-height: 100px; }
 .fm-editor :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-.fm-editor button,.an-fm .fm-actions [data-a="fm-studio"] {
+.fm-recording input[data-seek] { border:0; padding:0; accent-color:var(--acc); }
+.fm-recording [data-clock] { font-size:14px; font-variant-numeric:tabular-nums; }
+.fm-recording [data-subtitle] { white-space:pre-wrap; margin:0 0 10px; font-size:16px; }
+.fm-recording summary { cursor:pointer; min-height:44px; padding-block:10px; }
+.fm-recording [data-status] { font-size:14px; color:var(--ink2); margin:8px 0; }
+.fm-editor button,.an-fm .fm-actions [data-a="fm-studio"],.an-fm .fm-actions [data-a="fm-recording"] {
   min-height: 44px; min-width: 44px; max-width: 100%; padding: 8px 12px; border-radius: 14px;
   white-space: normal; font: 600 14px/1.45 var(--wk-sans,sans-serif); color: var(--acc);
   background: var(--card); box-shadow: inset 0 0 0 1px var(--line); touch-action: manipulation;
