@@ -64,14 +64,14 @@ function timeline(doc,selected){
     </button>`)}
   </div>`;
 }
-function panel(doc,n,local=true){
+function panel(doc,n,local=true,fixed=false){
   const clip=doc.clips[n];
   if(!clip)return h`<p>${t('加入第一段素材或字卡，開始剪接。')}</p>`;
   const type=clip.media?.kind;
   const timed=type==='video'||type==='audio';
   return h`<div class="spread">
     <strong>${n+1} / ${doc.clips.length}　${t(kind[type||'title'])}</strong>
-    <div class="row">${n>0&&button('move','前移',n-1)}${n<doc.clips.length-1&&button('move','後移',n+1)}</div>
+    ${!fixed&&h`<div class="row">${n>0&&button('move','前移',n-1)}${n<doc.clips.length-1&&button('move','後移',n+1)}</div>`}
   </div>
   ${timed&&h`<small>${t('原檔長度')} · ${clock(clip.media.ticks)}</small>`}
   <form data-cut="clip">
@@ -84,21 +84,21 @@ function panel(doc,n,local=true){
       ${seconds('fade','淡入與淡出（秒）',clip.fade,0,20)}
     </div>
     ${type==='video'&&h`<small>${t('影片預設靜音。調高音量前，請確認原音適合使用。')}</small>`}
-    ${apply()}
+    ${apply(fixed?'預覽修改':undefined)}
   </form>
-  <div class="row">${(local||length(clip)>=6)&&button('split',local?'在播放點分割':'分割片段')}${button('copy','複製片段')}${button('remove','移除片段','','danger')}</div>`;
+  ${!fixed&&h`<div class="row">${(local||length(clip)>=6)&&button('split',local?'在播放點分割':'分割片段')}${button('copy','複製片段')}${button('remove','移除片段','','danger')}</div>`}`;
 }
-function music(doc,pick=true){
+function music(doc,pick=true,fixed=false){
   const m=doc.music;
   return h`<p>${t('配樂從指定位置開始，播放到原檔或影片結束。剪短影片後請核對起點。')}</p>
     ${m&&h`<form data-cut="music">
       <small>${t('原檔長度')} · ${clock(m.media.ticks)}</small>
       <div class="reel-pair">${seconds('start','影片起點（秒）',m.start,0,2997)}
         ${seconds('offset','音檔起點（秒）',m.offset,0,m.media.ticks-3)}
-        ${gain(m.volume)}</div>${apply()}
+        ${gain(m.volume)}</div>${apply(fixed?'預覽修改':undefined)}
       ${m.start>=duration(doc)&&h`<small class="accent">${t('目前配樂在片尾之後，匯出時聽不到。')}</small>`}
     </form>`}
-    <div class="row">${pick&&button('pick',m?'更換配樂':'選擇配樂','music')}${m&&button('no-music','移除配樂','','danger')}</div>`;
+    ${!fixed&&h`<div class="row">${pick&&button('pick',m?'更換配樂':'選擇配樂','music')}${m&&button('no-music','移除配樂','','danger')}</div>`}`;
 }
 
 const lanes=Object.fromEntries(Array.from({length:tracks},(_,i)=>[i,String(i+1)]));
@@ -119,7 +119,7 @@ function map(doc,n,at){
     <div class="spread"><small>00:00.0</small><small>${clock(scale)}</small></div>
   </div>`;
 }
-export function soundFields(doc,n,split,at,local=true){
+export function soundFields(doc,n,split,at,local=true,fixed=false){
   const list=layers(doc),a=list[n],end=duration(doc);
   const audio=[...assets(doc).values()].filter(item=>item.kind==='audio');
   const ordered=list.map((v,i)=>({v,i})).sort((a,b)=>a.v.track-b.v.track||a.v.start-b.v.start);
@@ -134,7 +134,7 @@ export function soundFields(doc,n,split,at,local=true){
   return h`<div class="spread"><strong>${t('附加音軌')}</strong><small>${list.length} / ${maxLayers}</small></div>
     <small>${t('可疊放四軌。同軌不可重疊。移動影片片段時，音軌會留在原本的時間點。')}</small>
     ${!end&&h`<p>${t('加入第一段素材或字卡，開始剪接。')}</p>`}
-    ${end>0&&list.length<maxLayers&&h`<div class="row">${local&&primary('pick','加入音檔','layer')}
+    ${!fixed&&end>0&&list.length<maxLayers&&h`<div class="row">${local&&primary('pick','加入音檔','layer')}
       ${audio.length>0&&h`<details class="sound-bank"><summary>${t('重用音檔')}</summary>
         ${audio.map(ref=>h`<button type="button" data-reel="layer-reuse" data-value="${ref.hash}">
           ＋ <code>${ref.hash.slice(0,12)}…</code> · ${clock(ref.ticks)} · ${size(ref.bytes)}</button>`)}
@@ -161,13 +161,13 @@ export function soundFields(doc,n,split,at,local=true){
         ${gain(a.volume)}
       </div>
       ${local&&end>0&&button('layer-align','將起點設為播放點')}
-      ${apply()}
+      ${apply(fixed?'預覽修改':undefined)}
     </form>
-    <div class="row">
+    ${!fixed&&h`<div class="row">
       ${list.length<maxLayers&&length(a)>=6&&button('layer-split','分割聲音')}
       ${list.length<maxLayers&&button('layer-copy','複製聲音')}
       ${button('layer-delete','移除聲音','','danger')}
-    </div>`}`;
+    </div>`}`}`;
 }
 export function focusSound(controls){
   const sel=controls.querySelector('.sound-list [aria-pressed=true]');
@@ -274,15 +274,15 @@ export function message(e){
 // Shared editing uses the same cut fields without the local file picker,
 // transport, export or storage actions.
 export {kind,shape,theme,timeline};
-export function cutFields(doc,n,tab){
+export function cutFields(doc,n,tab,fixed=false){
   if(tab==='title')return h`<form data-cut="title">${line('caption','字卡文字','',80,true)}
     ${seconds('to','長度（秒）',30,3,3000)}${apply('加入字卡')}</form>`;
-  if(tab==='settings')return h`<form data-cut="settings">${preferences(doc)}${apply()}</form>`;
-  if(tab==='music')return music(doc,false);
+  if(tab==='settings')return h`<form data-cut="settings">${preferences(doc)}${apply(fixed?'預覽修改':undefined)}</form>`;
+  if(tab==='music')return music(doc,false,fixed);
   if(tab==='split'){
     const end=length(doc.clips[n]);
     return h`<form data-cut="split">${seconds('at','從本段開始（秒）',Math.floor(end/2),3,end-3)}
       <small>${t('分割後兩段的淡化會歸零。')}</small>${apply('分割片段')}</form>`;
   }
-  return panel(doc,n,false);
+  return panel(doc,n,false,fixed);
 }

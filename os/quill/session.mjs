@@ -100,7 +100,7 @@ export class Quill extends LinkRoom{
       this.data=d;this.log=log;
       // A privacy setting can invalidate a cut without changing the
       // manuscript tick. Only a mounted co-editing panel checks its grant.
-      this.onProjection?.(d);
+      await this.onProjection?.(d);
     }
     return this.error||!old||(t.id?old.tick!==this.data.tick||old.phase!==this.data.phase||
       old.peer!==this.data.peer||old.remark!==this.data.remark||old.samples?.until!==this.data.samples?.until||

@@ -5,6 +5,7 @@ import {library} from './reel-store.mjs';
 import * as m from './reel-model.mjs';
 import {button,message as localMessage,focusSound} from './reel-views.mjs';
 import {projection,remaining,now,allowed,identical,eligible,multitrack} from './joint-model.mjs';
+import {selection,slotKind,indexOf,revise,current} from './joint-live.mjs';
 import * as v from './joint-views.mjs';
 
 const changed=()=>fault('LINK_STUDIO_CHANGED');
@@ -12,6 +13,7 @@ const actionLabel=op=>Object.hasOwn(v.labels,op);
 const localOp=op=>op==='save'||op==='keep';
 const bound=(n,max)=>Math.max(0,Math.min(n,max));
 export function failure(e,fallback){
+  if(e?.code==='LINK_STUDIO_CONFLICT')return t('此區段已變更。你的輸入仍在，請比對後再同步。');
   if(/^CUT_/.test(e?.message))return localMessage(e);
   if(['LINK_STUDIO_CUT','LINK_FESTIVAL_SCRIPT'].includes(e?.code))return t('請核對字幕、片名、素材大小與時間。');
   if(['LINK_STUDIO_OPTIN','LINK_STUDIO_REVIEW','LINK_STUDIO_CHANGED'].includes(e?.code))
@@ -25,6 +27,7 @@ export function createJoint(root,options){
   const store=library({owner:options.owner,live,writable:()=>window.top.ywLock?.writable?.()!==false});
   const body=root.querySelector('[data-body]'),head=root.querySelector('[data-head]');
   let record=null,d=null,screen='lobby',dirty=false,draft=null,proof=null,confirm=null,choices=[],notice='';
+  let work=null,misses=0;
   let revision=0,timer=null,applied=false,player;
   const guard=()=>{
     if(!live())throw fault('RETIRED');
@@ -38,7 +41,7 @@ export function createJoint(root,options){
   };
   function stop(){
     clearTimeout(timer);ctrl.abort();revision++;player?.stop();player=null;
-    record=d=draft=proof=confirm=null;choices=[];
+    record=d=draft=proof=confirm=work=null;choices=[];
     root.replaceChildren();
   }
   function watchDeadline(){
@@ -57,13 +60,14 @@ export function createJoint(root,options){
     // Keep the editing controls near the user's hand on a phone. A new
     // review or confirmation must always start at the top of the sheet.
     const sheet=root.closest('dialog');
-    const offset=next==='edit'&&screen==='edit'&&sheet?sheet.scrollTop:0;
+    const offset=next===screen&&['edit','studio'].includes(next)&&sheet?sheet.scrollTop:0;
     player?.stop();player=null;
     screen=next;dirty=false;
     status(notice);notice='';
     if(next!=='sources')choices=[];
     if(next!=='confirm')confirm=null;
-    if(!['confirm','review','proof'].includes(next))proof=null;
+    if(!['confirm','review','proof','compare-live'].includes(next))proof=null;
+    if(next==='lobby')work=null;
     let view;
     if(next==='lobby')view=v.lobby(d,draft);
     if(next==='sources')view=v.sources(choices,d);
@@ -73,8 +77,19 @@ export function createJoint(root,options){
       proof=d;
       view=v.proof(d,next==='proof'?draft:null);
     }
+    if(next==='studio')view=v.studio(d,work);
+    if(next==='sync')view=v.sync(d,work);
+    if(next==='compare-live'){
+      proof=d;
+      view=v.liveProof(d);
+    }
     if(next==='confirm')view=v.confirm(d,confirm.op,draft);
     set(body,view);
+    if(next==='studio'&&work.fields){
+      const form=body.querySelector('form[data-cut]');
+      for(const el of form.elements)if(el.name&&Object.hasOwn(work.fields,el.name))el.value=work.fields[el.name];
+      dirty=true;
+    }
     focusSound(body);
     if(sheet)sheet.scrollTop=offset;
     const clip=body.querySelector('.reel-track [aria-pressed=true]');
@@ -98,14 +113,32 @@ export function createJoint(root,options){
       options.check(doc);
       const latest=projection(raw,doc,old,at);
       if(remaining(latest)<=0||old?.until&&old.until!==latest.until){options.expire();return;}
-      d=latest;record=doc;watchDeadline();
+      misses=0;d=latest;record=doc;watchDeadline();
       if(!live())return;
       set(head,v.head(d,record));
       if(!old||applied){
         if(applied)notice=t('操作已確認。');
-        applied=false;repaint('lobby');return;
+        const resume=applied==='patch'&&work?.id===d.live?.id&&work;
+        applied=false;
+        if(resume)return select(work.slot);
+        repaint('lobby');return;
       }
       if(old.token===d.token&&old.tick===d.tick)return;
+      if(work&&work.id===d.live?.id){
+        if(screen==='studio'){
+          if(dirty){
+            // Keep the actual inputs and IME selection intact. Rebase
+            // explicitly at preview time, never on an incoming update.
+            set(body.querySelector('[data-live-progress]'),v.progress(d,work));
+            return;
+          }
+          return select(work.slot);
+        }
+        if(screen==='sync'){
+          if(old.token===d.token)return;
+          return showSync(work.fields,true);
+        }
+      }
       // Never move a confirmation or comparison to another token. Unsent
       // edits and even the active input stay private and intact.
       if(screen==='edit'&&draft){
@@ -120,8 +153,43 @@ export function createJoint(root,options){
       notice=t('剪接狀態已變動，請重新核對。');
       repaint('lobby');
     }catch(e){
-      if(live()&&turn===revision)options.fail(e);
+      if(live()&&turn===revision){
+        // A peer can commit between studio_state and cut_view. Request
+        // a new pair of projections, keeping unsent input device-local.
+        if(e?.code==='LINK_STUDIO_CHANGED'&&options.reread&&++misses<=4)return options.reread();
+        options.fail(e);
+      }
     }
+  }
+  function select(slot){
+    const choice=selection(d.live,slot);
+    const same=work?.id===choice.id;
+    const clip=slotKind(slot)==='clip'?indexOf(slot):same?work.clip:0;
+    const sound=slotKind(slot)==='layer'?indexOf(slot):same?work.sound:0;
+    work={...choice,clip,sound,fields:null,review:null};
+    repaint('studio');
+  }
+  function showSync(fields,remote=false){
+    try{
+      work.review=revise(d.live,work,fields);
+      work.fields=fields;
+      if(remote)notice=t('同步草稿已更新，請核對目前的差異。');
+      repaint('sync');
+    }catch(e){
+      if(!remote)throw e;
+      work.review=null;
+      notice=failure(e,options.message);
+      repaint('studio');
+    }
+  }
+  async function syncBlock(){
+    const reviewed=work?.review,state=d,owner=record;
+    if(screen!=='sync'||!reviewed||reviewed.identical||reviewed.stale||!current(d.live,work))throw changed();
+    await options.publish(owner,state,'patch',reviewed.payload,()=>{
+      guard();
+      if(screen!=='sync'||work?.review!==reviewed||!current(d.live,work)||
+          owner.peer!==record.peer||owner.remark!==record.remark)throw changed();
+    });
   }
   function prepare(doc,source=null){
     if(!eligible(d,doc))throw changed();
@@ -150,6 +218,8 @@ export function createJoint(root,options){
     if(!live()||!d||screen==='lobby')return false;
     if(player){leavePlayer();return true;}
     if(dirty&&!window.confirm(t('放棄尚未套用的欄位變更？')))return true;
+    if(screen==='sync'){repaint('studio');return true;}
+    if(screen==='compare-live'&&work){select(work.slot);return true;}
     repaint(screen==='confirm'?confirm.origin:screen==='proof'?'edit':'lobby');
     return true;
   }
@@ -191,14 +261,14 @@ export function createJoint(root,options){
     }
   }
   async function preview(){
-    if(!['review','proof','plan'].includes(screen)||player)throw changed();
+    if(!['review','proof','plan','compare-live'].includes(screen)||player)throw changed();
     const state=d;
     const at=now();
     const [{audition},raw]=await Promise.all([import('./joint-player.mjs'),load(record,state)]);
     verify(state);
     const checked=projection(raw,record,state,at);
     if(checked.token!==state.token||remaining(checked)<=0)throw changed();
-    const doc=screen==='plan'?d.plan:screen==='review'?d.proposal:draft.doc;
+    const doc=screen==='plan'?d.plan:screen==='review'?d.proposal:screen==='compare-live'?d.live.work:draft.doc;
     player=audition(body.querySelector('[data-screening]'),doc,store,()=>verify(state),leavePlayer);
   }
   async function action(op,value){
@@ -206,9 +276,31 @@ export function createJoint(root,options){
     if(op==='return'){if(player)leavePlayer();back();return;}
     if(op==='watch')return preview();
     if(dirty&&op!=='reset'&&op!=='layer-back')throw fault('CUT_EDIT');
+    if(op==='studio'&&d.live?.id)return select('clip/0');
+    if(op==='compare-live'&&d.live?.id)return repaint('compare-live');
+    if(screen==='sync'&&op==='sync')return syncBlock();
+    if(screen==='sync'&&op==='reconcile'){
+      const review=work.review;
+      if(!review.stale||review.identical||work.id!==d.live?.id)throw changed();
+      // Retain the original comparison baseline. A subsequent remote
+      // change to a different block must not reapply untouched old fields.
+      work.base=review.payload.stamp;
+      work.review={...review,stale:false};
+      return repaint('sync');
+    }
+    if((screen==='studio'||screen==='sync')&&op==='reset')return select(work.slot);
+    if(screen==='studio'){
+      if(op==='choose')return select('clip/'+value);
+      if(op==='layer-select')return select('layer/'+value);
+      if(op==='live-tab')return select(value==='clip'?'clip/'+work.clip:value==='layer'?'layer/'+work.sound:value);
+    }
     if(actionLabel(op)){
       if(!localOp(op)||op==='save'){
         if(!allowed(d,op))throw changed();
+      }
+      if(op==='finish'){
+        verify(proof);
+        if(screen!=='compare-live')throw changed();
       }
       if(['submit','approve','reject','withdraw'].includes(op)){
         verify(proof);
@@ -225,7 +317,7 @@ export function createJoint(root,options){
       if(!window.confirm(t('放棄尚未送出的修改？')))return;
       draft=null;return repaint('lobby');
     }
-    if(!draft&&!d.proposal){
+    if(!draft&&!d.proposal&&!d.live){
       if(op==='edit'&&d.plan)return prepare(d.plan);
       if(op==='new')return prepare(m.create(Array.from(record.title).slice(0,48).join('').trim()||t('共同剪接')));
       if(op==='source'){
@@ -280,6 +372,7 @@ export function createJoint(root,options){
   function submit(op,fields){
     guard();status('');
     if(op==='confirm'&&screen==='confirm'&&fields.yes==='on')return permit();
+    if(screen==='studio'&&slotKind(work.slot)===op)return showSync(fields);
     if(screen!=='edit'||!draft)throw changed();
     const {doc,index}=draft;
     if(op==='layer'||op==='layer-split'){
@@ -299,7 +392,7 @@ export function createJoint(root,options){
     options.run(()=>action(btn.dataset.reel,btn.dataset.value));
   },hooks);
   root.addEventListener('input',()=>{
-    if(screen==='edit')dirty=true;
+    if(screen==='edit'||screen==='studio')dirty=true;
   },hooks);
   root.addEventListener('submit',e=>{
     e.preventDefault();e.stopPropagation();
@@ -309,7 +402,7 @@ export function createJoint(root,options){
   },hooks);
   function acknowledge(op){
     if(op==='submit')draft=null;
-    applied=true;dirty=false;screen='lobby';proof=confirm=null;
+    applied=op;dirty=false;screen='lobby';proof=confirm=null;
     set(body,h`<p role="status">${t('處理中…')}</p>`);
   }
   return {stop,refresh,back,acknowledge,hasDraft:()=>!!draft,fail:e=>failure(e,options.message)};

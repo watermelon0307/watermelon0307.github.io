@@ -1,5 +1,34 @@
 // Traditional Chinese is the canonical key. Translations are loaded with quill only.
 const rows=`
+預覽修改|预览修改|変更を確認|수정 미리 보기|Preview edit
+同步草稿|同步草稿|同期下書き|공유 초안|Shared draft
+撤回邀請|撤回邀请|招待を取り消す|초대 취소|Cancel invite
+同步共剪|同步共剪|同期編集|동시 편집|Live editing
+比對共同版|比对共同版|共同版と比べる|공동 버전과 비교|Compare with approved cut
+開啟同步草稿|打开同步草稿|同期下書きを開く|공유 초안 열기|Open shared draft
+同意同步共剪|同意同步共剪|同期編集に同意|동시 편집 동의|Allow live editing
+使用最新內容|使用最新内容|最新版を使う|최신 내용 사용|Use latest version
+結束同步共剪|结束同步共剪|同期編集を終了|동시 편집 종료|End live editing
+你剛剛同步了|你刚刚同步了|自分が同期|내가 동기화함|You synced
+邀請同步共剪|邀请同步共剪|同期編集に招待|동시 편집에 초대|Invite to live editing
+將同步草稿送審|将同步草稿送审|下書きの確認を依頼|초안 검토 요청|Propose shared draft
+對方剛剛同步了|对方刚刚同步了|相手が同期|상대가 동기화함|Your coauthor synced
+確認同步此區段|确认同步此区段|この部分を同期する|이 구간 동기화|Confirm and sync section
+重新核對我的修改|重新核对我的修改|自分の変更を再確認|내 수정 다시 확인|Review my edits again
+內容和同步草稿相同。|内容和同步草稿相同。|同期下書きと同じ内容です。|공유 초안과 내용이 같아요.|No changes to the shared draft.
+對方邀請你同步共剪。|对方邀请你同步共剪。|同期編集に招待されました。|동시 편집 초대를 받았어요.|Your coauthor invited you to edit together.
+同步草稿已更新，請核對目前的差異。|同步草稿已更新，请核对当前的差异。|同期下書きが更新されました。現在の差分を確認してください。|공유 초안이 바뀌었어요. 최신 차이를 확인하세요.|The shared draft changed. Review the latest differences.
+請先結束同步共剪，才能送出其他提案。|请先结束同步共剪，才能送出其他提案。|別の提案を送る前に同期編集を終了してください。|다른 제안을 보내려면 동시 편집을 먼저 종료하세요.|End live editing before sending another proposal.
+我同意在這份合作中同步編輯共同版本的副本。|我同意在这份合作中同步编辑共同版本的副本。|この共同制作で共同版のコピーを同期編集することに同意します。|이번 작업에서 공동 버전의 복사본을 함께 편집하는 데 동의해요.|I agree to edit a copy of this approved cut with my coauthor.
+只更新雙方的同步草稿，正式共同版保持原樣。|只更新双方的同步草稿，正式共同版保持原样。|同期下書きだけを更新し、採用済みの共同版は変更しません。|공유 초안만 업데이트해요. 승인된 공동 버전은 유지돼요.|Only the shared draft will change. The approved cut stays as it is.
+此區段已變更。你的輸入仍在，請比對後再同步。|此区段已变更。你的输入仍在，请比对后再同步。|この部分は変更されました。入力内容は残っています。比較してから同期してください。|이 구간이 바뀌었어요. 입력한 내용은 남아 있으니 비교한 뒤 동기화하세요.|This section changed. Your input is still here. Compare before syncing.
+輸入只留在這個視窗。預覽後確認同步，對方才看得到。|输入只留在这个窗口。预览后确认同步，对方才能看到。|入力内容はこの画面内に残ります。プレビュー後、同期を確定すると相手に表示されます。|입력은 이 창에만 남아요. 미리 보고 동기화를 확인해야 상대에게 보여요.|Your input stays in this window until you preview and confirm the sync.
+只帶入你改過的欄位。兩人都改過的欄位會顯示你的版本。|只带入你改过的字段。两人都改过的字段会显示你的版本。|変更した項目だけを反映します。両者が変更した項目にはあなたの値が表示されます。|내가 바꾼 항목만 반영해요. 둘 다 수정한 항목은 내 버전으로 보여요.|Only your edits carry over. If both edited a field, the proposal shows your value.
+撤回邀請或刪除雙方的同步草稿，保留已採用的共同版本。|撤回邀请或删除双方的同步草稿，保留已采用的共同版本。|招待を取り消すか、両者の同期下書きを削除します。採用した共同版は残ります。|초대를 취소하거나 두 사람의 공유 초안을 삭제해요. 승인된 버전은 유지돼요.|Cancel the invite or delete the draft for both editors. Keep the approved cut.
+兩人各自同意後才會開始。只有按下同步的區段會交給對方。|两人各自同意后才会开始。只有按下同步的区段会交给对方。|双方が同意すると開始します。同期した部分だけが相手に送られます。|두 사람 모두 동의해야 시작해요. 동기화를 누른 구간만 상대에게 전해져요.|Both editors must agree. The other editor sees only the sections you choose to sync.
+可改字幕、剪點、配樂與音軌。新增或重排素材請另開提案。|可改字幕、剪点、配乐与音轨。新增或重排素材请另开提案。|字幕、カット、音楽と音声を調整できます。素材の追加や並べ替えは別の提案で行います。|자막과 편집점, 배경 음악, 트랙을 조정하세요. 소재 추가나 순서 변경은 별도 제안으로 보내세요.|Edit captions, trims, music and tracks. Use another proposal to add or reorder clips.
+結束同步並將這份草稿交給對方審閱。採用後才會更新共同版。|结束同步并将这份草稿交给对方审阅。采用后才会更新共同版。|同期を終了し、下書きを相手に送ります。相手が採用すると共同版が更新されます。|동기화를 마치고 초안 검토를 요청해요. 상대가 승인해야 공동 버전이 바뀌어요.|End live editing and send this draft to your coauthor. It becomes the new cut only after approval.
+同一份草稿留到授權到期。任一人可提前結束，已採用的版本不變。|同一份草稿保留到授权到期。任一人可提前结束，已采用的版本不变。|下書きは許可の期限まで残ります。どちらも途中で終了でき、共同版は変わりません。|초안은 권한이 만료될 때까지 남아요. 누구나 먼저 끝낼 수 있으며 승인본은 유지돼요.|The draft lasts until permission expires. Either editor can end it early without changing the approved cut.
 多軌共剪|多轨共剪|マルチトラック共同編集|멀티트랙 공동 편집|Shared audio tracks
 開啟多軌共剪|开启多轨共剪|マルチトラック共同編集を許可|멀티트랙 공동 편집 허용|Allow shared tracks
 多軌共剪已開啟|多轨共剪已开启|マルチトラック共同編集中|멀티트랙 공동 편집 사용 중|Shared tracks enabled

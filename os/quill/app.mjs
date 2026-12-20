@@ -284,9 +284,10 @@ async function openJoint(){
       el.setAttribute('aria-busy','true');
       try{await action();}finally{if(active())el.removeAttribute('aria-busy');}
     }),
+    reread:()=>s.wake(100),
     read:(d,known)=>s.rpc('cut_view',{p_id:d.id,p_me:s.me,p_tick:d.tick,p_known:known}),
     publish:async(d,state,op,body,check)=>{
-      const result=await s.send('cut',{p_id:d.id,p_tick:d.tick,p_token:state.token,p_op:op,p_body:body},check);
+      const result=await s.send('cut',{p_id:d.id,p_tick:d.tick,p_token:op==='patch'?state.live.id:state.token,p_op:op,p_body:body},check);
       if(!active())return;
       if(op==='revoke')close();
       else ticket.joint.acknowledge(op);

@@ -1,5 +1,6 @@
 // The timeline is not part of the manuscript or trial recordings. A token
 // represents exactly one confirmed version and optional review candidate.
+import {working} from './joint-live.mjs';
 import {fault,id} from '../shared/link-room.mjs';
 import {normalize,serialize,scenes,layers,layerFormat} from './reel-model.mjs';
 
@@ -22,9 +23,11 @@ export function projection(raw,desk,old,at){
   const tracks=raw.layers===true;
   check(tracks||raw.layers===undefined);
   const clean=raw.mine_tracks===undefined&&raw.peer_tracks===undefined;
-  const empty={tracks,mineTracks:false,peerTracks:false,id:desk.id,tick:desk.tick,token:null,until:null,due:null,own:false,peer:false,plan:null,version:0,proposal:null,mine:null};
+  const coediting=raw.coediting===true;
+  check(coediting?tracks:raw.coediting===undefined&&raw.live===undefined);
+  const empty={coediting,live:null,tracks,mineTracks:false,peerTracks:false,id:desk.id,tick:desk.tick,token:null,until:null,due:null,own:false,peer:false,plan:null,version:0,proposal:null,mine:null};
   if(raw.token===null){
-    check(clean&&!raw.same&&!raw.plan&&!raw.proposal&&!raw.own&&!raw.peer&&!raw.version&&!raw.until);
+    check(raw.live===undefined&&clean&&!raw.same&&!raw.plan&&!raw.proposal&&!raw.own&&!raw.peer&&!raw.version&&!raw.until);
     return empty;
   }
   const span=Date.parse(raw.until)-Date.parse(raw.now);
@@ -33,9 +36,9 @@ export function projection(raw,desk,old,at){
   // sleep or correcting the clock must never extend access on a quiet tab.
   const due={elapsed:at.elapsed+span,wall:at.wall+span};
   if(raw.same){
-    check(clean&&old?.id===raw.id&&(!old.tracks||tracks)&&old.token===raw.token&&old.until===raw.until&&old.tick<=raw.tick&&
+    check(raw.live===undefined&&(!old?.coediting||coediting)&&clean&&old?.id===raw.id&&(!old.tracks||tracks)&&old.token===raw.token&&old.until===raw.until&&old.tick<=raw.tick&&
       raw.same===true&&raw.plan===undefined&&raw.proposal===undefined);
-    return {...old,tracks,tick:raw.tick,due:{elapsed:Math.min(old.due.elapsed,due.elapsed),wall:Math.min(old.due.wall,due.wall)}};
+    return {...old,coediting,tracks,tick:raw.tick,due:{elapsed:Math.min(old.due.elapsed,due.elapsed),wall:Math.min(old.due.wall,due.wall)}};
   }
   const {version,mine,own,peer,token,until}=raw;
   check(Number.isSafeInteger(version)&&version>=0&&typeof own==='boolean'&&typeof peer==='boolean'&&(own||peer));
@@ -47,7 +50,10 @@ export function projection(raw,desk,old,at){
   check(!!plan===(version>0)&&(proposal?typeof mine==='boolean':mine===null));
   check(own&&peer||!plan&&!proposal);
   check(!old||old.id===raw.id&&old.tick<=raw.tick&&(old.until!==until||version>=old.version));
-  return {...state,plan,proposal};
+  const next={...state,plan,proposal};
+  check(!coediting||Object.hasOwn(raw,'live'));
+  next.live=working(raw.live,next,old,cut);
+  return next;
 }
 export const now=()=>({elapsed:performance.now(),wall:Date.now()});
 export const remaining=(d,at=now())=>d?.due?Math.min(d.due.elapsed-at.elapsed,d.due.wall-at.wall):Infinity;
@@ -56,8 +62,13 @@ export const allowed=(d,op)=>{
   if(op==='grant')return !d.own;
   if(op==='revoke')return !!d.token;
   if(!d.own||!d.peer)return false;
-  if(op==='tracks')return !!d.tracks&&!d.mineTracks&&!d.proposal;
   if(op==='save')return !!d.plan;
+  if(op==='pair')return !!(d.coediting&&d.plan&&!d.proposal&&!d.live?.id&&!d.live?.mine);
+  if(op==='dissolve')return !!d.live;
+  if(op==='finish')return !!d.live?.id&&!identical(d.live.work,d.plan);
+  if(op==='patch')return !!d.live?.id;
+  if(d.live)return false;
+  if(op==='tracks')return !!d.tracks&&!d.mineTracks&&!d.proposal;
   if(op==='submit')return !d.proposal;
   if(!d.proposal)return false;
   return d.mine?op==='withdraw':['reject','approve'].includes(op);
