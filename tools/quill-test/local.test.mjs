@@ -108,6 +108,35 @@ test('a lost receipt never causes an implicit second offer, including after relo
   assert.equal((await s.retry()).id,key);
   assert.equal(calls.filter(([k])=>k==='studio_offer').length,1);
 });
+test('a lost media acknowledgement leaves a nonce only, even before suspension',async t=>{
+  let found=false;
+  const {s,calls,db}=await setup(t,async name=>{
+    if(name==='studio_lookup')return found?{...ack,received:true}:{received:false};
+    throw fault('NET');
+  });
+  await assert.rejects(s.send('sample',{p_id:key,p_op:'post',p_bytes:'PRIVATE_CLIP'}),/NET/);
+  const nonce=calls[0][1].p_nonce;
+  assert.deepEqual(s.pending,{nonce});
+  assert(!JSON.stringify([...db.data]).includes('PRIVATE'));
+  await assert.rejects(s.retry(),/NO_RECEIPT/);
+  assert.deepEqual(s.pending,{nonce});
+  found=true;
+  assert.equal((await s.lookup()).id,key);
+  assert.equal(calls.filter(([k])=>k==='studio_sample').length,1);
+  assert.equal(db.data.size,0);
+});
+test('suspend discards media and an obsolete result cannot reopen a preview',async t=>{
+  let release;
+  const {s,calls}=await setup(t,()=>new Promise(r=>{release=r;}));
+  const wait=s.send('sample',{p_id:key,p_bytes:'PRIVATE_CLIP'});
+  assert.equal(s.pending.args.p_bytes,'PRIVATE_CLIP');
+  s.pause();
+  assert.deepEqual(s.pending,{nonce:calls[0][1].p_nonce});
+  release(ack);
+  await assert.rejects(wait,/RETIRED/);
+  assert.equal(s.data,null);
+  assert(!s.pending.args);
+});
 test('a retry checks for completion and keeps the original confirmed command',async t=>{
   let attempts=0;
   const {s,calls}=await setup(t,async name=>{
