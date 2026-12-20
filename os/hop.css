@@ -626,7 +626,7 @@
   .hop-sub .hop-panel.tall { align-self: stretch; }
   #hop[data-screen="shop"] .hop-panel { max-height: calc(100% - 8px); }
   .hop-sheetwrap { align-items: center; }
-  .hop-sheet { border-radius: 28px; max-height: 86%; transform: translateY(30px) scale(.96); opacity: 0; transition: transform .3s var(--ease), opacity .2s; }
+  .hop-sheet { border-radius: 28px; max-height: 86%; transform: translateY(30px); opacity: 0; transition: transform .3s var(--ease), opacity .2s; }
   .hop-sheetwrap.on .hop-sheet { opacity: 1; }
   .hop-hint { bottom: calc(18% + var(--safe-b)); }
 }
