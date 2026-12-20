@@ -1,5 +1,6 @@
 import {t as base,lang} from '../voyage/strings.mjs';
 const rows=`
+接駁船會送你回到出發的車站。|接驳船会送你回到出发的车站。|連絡船で出発した駅に戻ります。|배를 타고 출발했던 역으로 돌아가요.|The ferry takes you back to the station you left from.
 雙岸修復|双岸修复|ふたりの修復|두 사람의 복원|Restore together
 起點調查|起点调查|出発地点の調査|출발지 조사|Field survey
 開始調查|开始调查|調査する|조사 시작|Start survey

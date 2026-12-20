@@ -88,8 +88,10 @@ export function validGame(d,now,f){
 }
 function game(d,now,f){
   const j=jobs[f.job],p=from(d,now,f);
-  if(!validGame(d,now,f))return {title:j.name,body:h`<p>${t(repaired(d,j)?'這份修復已完成。':'此訊號已結束，請選新的接力。')}</p>`,
-    actions:chip('back','返回')};
+  if(!validGame(d,now,f))return {title:j.name,body:h`<div class="ct-note"><small>${status(d)}</small>
+    <p>${t(repaired(d,j)?'這份修復已完成。':'此訊號已結束，請選新的接力。')}</p></div>
+    <div class="ct-row">${name(j.source)}${mark('walk')}${name(j.target)}</div>`,
+    actions:chip('jobs','修復','','strong','work')};
   const puzzle=ui.game(f);
   return {title:j.name,body:h`<div class="ct-row">${p?h`<b>${p.name}</b>${timer(p.aid.until)}`:
     h`<b>${t('起點調查')}</b><small>${t(survey(j).role)}</small>`}</div>${puzzle.body}`,
@@ -102,7 +104,9 @@ export function panel(d,now,c,f,dist,group){
     case 'spot':return ui.spot(c,f.id,dist);
     case 'rail':return ui.rail(c,dist);
     case 'line':return ui.line(c,f.id);
-    case 'return':return {title:'返回海岸線',body:h`<p>${t('從潮音碼頭出發。回程可在任何碼頭返回原車站。')}</p>`,
+    case 'return':return {title:'返回海岸線',body:h`<div class="ct-note"><small>${t('所在位置')}</small>
+      <h3>${name(near(c.at))}</h3><p>${t('接駁船會送你回到出發的車站。')}</p></div>
+      <p>${status(d)} · ${t('結束時間')} ${format(d.until)}</p>`,
       actions:[chip('back','返回'),chip('land','確認返程','','strong','rail')]};
     case 'help':case 'time':return info(d,c,group);
     case 'jobs':return offers(d,f,now);
