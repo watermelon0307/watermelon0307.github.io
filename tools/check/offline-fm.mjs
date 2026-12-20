@@ -60,7 +60,7 @@ export async function rollback(page){
 // Save with the new API after a real upgrade. A second offline boot must
 // re-open that profile and re-evaluate the group without a model or network.
 async function offlinePartners(frame,key){
-  const info=await frame.locator('body').evaluate(async key=>{
+  const info=await frame.locator('body').evaluate(async (body,key)=>{
     const app=parent.YWVecMemApp,db=app.db;
     const cast=['fm_morning','fm_evening'],path='/api/an/rooms/offline_fm/band';
     const time=new Date();time.setHours(14,0,0,0);
