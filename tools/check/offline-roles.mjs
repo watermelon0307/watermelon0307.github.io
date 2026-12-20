@@ -15,7 +15,7 @@ const files=[
   'os/LifeFile.html','os/lifefile.css?v=20261218hit1','os/lifefile.js?v=20261217soul','os/skin/LifeFile.css',
   'os/TaPhone.html','os/ta-phone.css','os/ta-phone.js','os/skin/TaPhone.css',
   'os/Clock.dc.html','os/skin/Clock.css','os/clock3d.js','os/slash.js','os/demo-chars.js',
-  'os/Dream.html','os/dream.css?v=20261217b','os/dream-store.js?v=20261217d','os/dream.js?v=20261217e',
+  'os/Dream.html','os/dream.css?v=20261217b','os/dream-store.js?v=20261217d','os/dream.js?v=20261220tide',
   'os/rating.js','os/skin/Dream.css','os/dream-store.js'
 ];
 const label='借書提醒';

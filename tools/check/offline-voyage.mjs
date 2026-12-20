@@ -7,6 +7,9 @@ import {createHash} from 'node:crypto';
 const files=['os/Voyage.html',...['app.mjs','views.mjs','art.mjs','home.mjs','stops.mjs','voyage.css','strings.mjs'].map(n=>'os/voyage/'+n)];
 const coastFiles=[...['app','grid','engine','jobs','portrait','paper','view','panels','strings','workshop','controls','souvenir'].map(n=>'os/city/'+n+'.mjs'),'os/city/city.css'];
 const streetFiles=[...['street','miniature','districts','commuter'].map(n=>'os/city/'+n+'.mjs'),'vendor/three/three.min.js'];
+// The source version may predate the islands. Only require these files on the destination.
+const tideFiles=['islands','tide-grid','tide-work','tide-engine','tide-journal','tide-art','tide-panels'].map(n=>'os/city/'+n+'.mjs');
+const tideView='os/city/tide-street.mjs';
 const companyFiles=[...['company','company-map','relay','outing','plan'].map(n=>'os/city/'+n+'.mjs'),'os/shared/live.mjs','os/shared/link-room.mjs'];
 const panes=['os/city/glass.mjs','os/city/glass-grid.mjs'];
 let visited=false,used3d=false,team=false;
@@ -27,7 +30,7 @@ async function cityFromAlbum(f){
   await homePage(f);return enter(f);
 }
 export function partialFiles(){
-  return ['os/voyage/views.mjs','os/city/engine.mjs',...(used3d?['os/city/districts.mjs']:[]),...(team?['os/city/outing.mjs',...panes]:[])];
+  return ['os/voyage/views.mjs','os/city/engine.mjs','os/city/tide-engine.mjs','os/city/tide-journal.mjs',...(used3d?['os/city/districts.mjs',tideView]:[]),...(team?['os/city/outing.mjs',...panes]:[])];
 }
 const common=['os/album-store.js','yw-voyage.js','os/Dream.html','os/rating.js','os/shared/markup.mjs','os/shared/uuid.mjs'];
 async function visit(page){
@@ -99,7 +102,7 @@ export async function verify(page,build,boot){
       result[path]=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
     }
     return result;
-  },{build,team,files:[...files,...common,...coastFiles,...(used3d?streetFiles:[]),...(team?[...companyFiles,...panes]:[])]});
+  },{build,team,files:[...files,...common,...coastFiles,...tideFiles,...(used3d?[...streetFiles,tideView]:[]),...(team?[...companyFiles,...panes]:[])]});
   for(const [path,hash] of Object.entries(hashes)){
     const body=await readFile(new URL('../../'+path,import.meta.url));
     assert.equal(hash,createHash('sha256').update(body).digest('hex'),path);
@@ -130,9 +133,55 @@ export async function verify(page,build,boot){
   await ride(f,5,rev+2);
   await page.evaluate(()=>__yuwenLocal.flush());
   await boot();
-  const restored=await check(page,rev+2);
+  const inland=await check(page,rev+2);
+  assert.equal(await inland.locator('blockquote').textContent(),'旅途中離線寫下的短記');
+  await cityFromAlbum(inland);
+  await inland.locator('#city-status [data-city=spot][data-key="40"]').waitFor();
+  const cross=async(view,open,confirm,to)=>{
+    await view.locator('.ct-dock [data-city=rail]').click();
+    for(const key of [open,confirm])await view.locator('#city-sheet [data-city="'+key+'"]').click();
+    await view.locator('#voyage[aria-busy=false] #coast[data-region='+to+']:is([data-mode="3d"],[data-mode=flat])').waitFor();
+    if(used3d)assert.equal(await view.locator('#coast').getAttribute('data-mode'),'3d');
+  };
+  // The islands were never opened online. Board, sail and reopen there on
+  // another cold boot without losing the original coast, note or stamp.
+  await cross(inland,'islands','tide-embark','islands');
+  await ride(inland,2,rev+4);
+  await page.evaluate(()=>__yuwenLocal.flush());
+  await boot();
+  const restored=await check(page,rev+4);
   assert.equal(await restored.locator('blockquote').textContent(),'旅途中離線寫下的短記');
   await cityFromAlbum(restored);
+  await restored.locator('#coast[data-region=islands] #city-status [data-city=spot][data-key="16"]').waitFor();
+  // Take one observation into the Dream review and decline it. The owner
+  // still has the observation, but none of the dream memories may change.
+  const tap=async(key,id)=>{
+    const sel='[data-city="'+key+'"]'+(id==null?'':'[data-key="'+id+'"]');
+    const source=await restored.locator('#city-sheet[open]').count()?'#city-sheet ':key==='spot'?'#city-status ':'';
+    await restored.locator('#voyage[aria-busy=false] '+source+sel).first().click();
+  };
+  const stopped=async()=>{
+    await restored.locator('#voyage[aria-busy=false] #city-motion[hidden]').waitFor({state:'attached'});
+  };
+  await tap('log');await tap('spot',18);await tap('walk',18);await stopped();
+  await tap('spot',18);
+  if(await restored.locator('#city-sheet [data-city=wait]').count())await tap('wait',0);
+  await tap('tide-note',8);
+  const memo=()=>page.evaluate(()=>YWVecMemApp.db.all('SELECT id,data FROM dl_lines ORDER BY id')
+    .map(({id,data})=>[id,JSON.parse(data).saga?.text||'']));
+  const prior=await memo();
+  await tap('tide-dream',8);
+  const dream=page.frameLocator('.wos-win.top.ready[data-page="Dream"] iframe');
+  await dream.locator('[data-s=append-trip]').waitFor();
+  assert.match(await dream.locator('#drTrip ~ .dr-cut').first().textContent(),/橙尾蝶/);
+  await dream.locator('[data-s=x]').last().click();
+  assert.deepEqual(await memo(),prior);
+  await dream.locator('[data-t=menu]').first().click();
+  await dream.locator('[data-s=voyage]').click();
+  await restored.locator('main[data-view=map]').waitFor();
+  await enter(restored);
+  await tap('index');await tap('spot',16);await tap('walk',16);await stopped();
+  await cross(restored,'return','tide-return','coast');
   await restored.locator('#city-status [data-city=spot][data-key="40"]').waitFor();
   await restored.locator('[data-city=exit]').click();
   await restored.locator('[data-act=tab][data-id=album]').click();
@@ -143,15 +192,13 @@ export async function verify(page,build,boot){
   // The cross-app preview leaves a cached Dream inside this specific
   // conversation. Decline the import and follow the real back stack so
   // the subsequent offline role audit starts in My Dreams as usual.
-  const history=()=>page.evaluate(()=>YWVecMemApp.db.all('SELECT id,data FROM dl_lines ORDER BY id')
-    .map(({id,data})=>[id,JSON.parse(data).saga?.text||'']));
-  const before=await history();
+  const before=await memo();
   assert(before.length>0);
   await d.locator('[data-s="x"]').last().click();
   await d.locator('#drTrip').waitFor({state:'detached'});
   await d.locator('[data-t="back"]').first().click();
   await d.locator('[data-t="back"]').first().click();
   await d.locator('#drview [data-t="new"]').waitFor();
-  assert.deepEqual(await history(),before,'declined trip must not enter a dream');
-  return {checked:Object.keys(hashes).length,visited,used3d,mode,team};
+  assert.deepEqual(await memo(),before,'declined trip must not enter a dream');
+  return {checked:Object.keys(hashes).length,visited,used3d,mode,team,islands:true,observation:true};
 }

@@ -64,8 +64,8 @@ const festivalFiles=[festival,...['app.mjs','views.mjs','scene.mjs','copy.mjs','
   'os/stage/cast.mjs','os/stage/media.mjs',...stageCues];
 const companyFiles=[...['company','company-map','relay','outing','plan','glass','glass-grid'].map(n=>'os/city/'+n+'.mjs'),'os/shared/live.mjs','os/shared/link-room.mjs'];
 const company=companyFiles[0];
-const coastFiles=[...['app','grid','engine','jobs','portrait','paper','view','panels','strings','workshop','controls','souvenir'].map(n=>'os/city/'+n+'.mjs'),'os/city/city.css'];
-const streetFiles=[...['street','miniature','districts','commuter'].map(n=>'os/city/'+n+'.mjs'),'vendor/three/three.min.js'];
+const coastFiles=[...['app','grid','engine','jobs','portrait','paper','view','panels','strings','workshop','controls','souvenir','islands','tide-grid','tide-work','tide-engine','tide-journal','tide-art','tide-panels'].map(n=>'os/city/'+n+'.mjs'),'os/city/city.css'];
+const streetFiles=[...['street','miniature','districts','commuter','tide-street'].map(n=>'os/city/'+n+'.mjs'),'vendor/three/three.min.js'];
 const street=streetFiles[0];
 const voyage='os/Voyage.html',cottage='os/voyage/room3d.mjs';
 const travelFiles=[voyage,...['app.mjs','views.mjs','art.mjs','home.mjs','voyage.css','stops.mjs','strings.mjs'].map(n=>'os/voyage/'+n)];
@@ -121,7 +121,8 @@ const retained={
   quill:[quill],'quill-workshop':[quill,festival,stage,documents],'quill-outage':[quill],'quill-shot-outage':[quill],'quill-cut-outage':[quill],
   festival:[festival],'festival-troupe':[festival,air,stage],'festival-outage':[festival],'festival-set-outage':[festival],'festival-css-outage':[festival],
   'rill-outage':[festival],'rill-player-outage':[festival],'rill-audio-outage':[festival],
-  company:[voyage,company],'company-outage':[voyage,company],'glass-outage':[voyage,company],voyage:[voyage],coast:[voyage,street],'coast-outage':[voyage],'street-outage':[voyage,street],cottage:[voyage,cottage],'voyage-outage':[voyage],'cottage-outage':[voyage,cottage],'voyage-core-outage':[],
+  company:[voyage,company],'company-outage':[voyage,company],'glass-outage':[voyage,company],voyage:[voyage],coast:[voyage,street],'coast-outage':[voyage],
+  'tide-outage':[voyage],'tide-journal-outage':[voyage],'tide-street-outage':[voyage,street],'street-outage':[voyage,street],cottage:[voyage,cottage],'voyage-outage':[voyage],'cottage-outage':[voyage,cottage],'voyage-core-outage':[],
   play:[play],'play-together':[play,air,table],'play-outage':[play],'live-outage':[play],'air-live-outage':[air],
   museum:[museum],'museum-feedback':[museum],'museum-skin':[museum],
   groups:[groups],'groups-script':[groups],'groups-style':[groups],'groups-info':[groups],'groups-skin':[groups],'groups-vn':[groups],
@@ -157,7 +158,8 @@ const outage={
   'quill-outage':'os/quill/document.mjs','quill-shot-outage':'os/stage/showcase.mjs','quill-cut-outage':'os/quill/joint-player.mjs','festival-css-outage':'os/stage/cues.css',
   'festival-outage':'os/festival/scene.mjs','festival-set-outage':'os/stage/backdrop.mjs',
   'rill-outage':'os/festival/rill-control.mjs','rill-player-outage':'os/festival/shoal.mjs','rill-audio-outage':'os/festival/rill-score.mjs',
-  'company-outage':'os/city/outing.mjs','glass-outage':'os/city/glass-grid.mjs','coast-outage':'os/city/engine.mjs','street-outage':'os/city/districts.mjs',
+  'company-outage':'os/city/outing.mjs','glass-outage':'os/city/glass-grid.mjs','coast-outage':'os/city/engine.mjs',
+  'tide-outage':'os/city/tide-engine.mjs','tide-journal-outage':'os/city/tide-journal.mjs','tide-street-outage':'os/city/tide-street.mjs','street-outage':'os/city/districts.mjs',
   'voyage-outage':'os/voyage/views.mjs','cottage-outage':'os/voyage/room3d.mjs','voyage-core-outage':'yw-voyage.js',
   'play-outage':'os/play/game.mjs','live-outage':sharedLive,'air-live-outage':sharedLive,
   'museum-feedback':'os/memory-eyes.js','museum-skin':'os/skin/Memory.css',
@@ -174,7 +176,7 @@ const outage={
   'workspace-outage':'os/workspace.js','workspace-style-outage':'os/skin/Workspace.css',
   'workspace-mood-outage':'os/mood-store.js','workspace-album-outage':'os/album-store.js',
   'tidy-outage':'os/chat-tidy.js','voice-outage':'os/chat-voice.css','topic-outage':'os/topics-data.js',
-  'dream-outage':'os/dream.js?v=20261217e','dream-shell-outage':'os/dream-store.js',
+  'dream-outage':'os/dream.js?v=20261220tide','dream-shell-outage':'os/dream-store.js',
   'life-outage':'os/lifefile.js?v=20261217soul','phone-outage':'os/ta-phone.js','clock-outage':'os/clock3d.js',
   'agent-outage':'os/phone-agent.js','ring-outage':'yw-ring.js','taphone-outage':'yw-taphone.js','soul-outage':'yw-living-soul.js',
   'connect-outage':'os/connect.js?v=20261216-mobile1','identity-outage':'os/identity.js?v=20261208a',
