@@ -2,7 +2,7 @@
 // suffix. Within it every key also starts with the current OS profile. Clips
 // never enter localStorage, SQLite, sync, a shared draft, or the model.
 import {uuid} from '../shared/uuid.mjs';
-import {assets,budget,check,normalize,source,whole} from './reel-model.mjs';
+import {assets,budget,check,normalize,source,whole,layerFormat} from './reel-model.mjs';
 
 const database='warmth.local.studio.cuts.v1';
 const maxProjects=12;
@@ -70,10 +70,29 @@ export function library({owner,live,writable}){
       };
     });
   }
-  const partition=()=>IDBKeyRange.bound([owner],[owner,[]]);
+  // v1 readers normalize every row in the original string partition.
+  // Use a nested key for a multitrack row so it can never break their list.
+  // Both partitions share the source keys, quota and transaction.
+  const multi=[owner,layerFormat];
+  const keyFor=(doc,id)=>[doc?.format===layerFormat?multi:owner,id];
+  const partition=key=>IDBKeyRange.bound([key],[key,[]]);
+  function rows(cuts,checked,done){
+    const result=[],seen=new Set();
+    for(const key of [owner,multi]){
+      cuts.getAll(partition(key)).onsuccess=checked(e=>{
+        for(const raw of e.target.result){
+          const row=clean(raw);
+          check(!seen.has(row.id)&&(row.doc.format===layerFormat)===(key===multi),'CUT_STORE');
+          seen.add(row.id);result.push(row);
+        }
+        // IndexedDB requests on this transaction finish in creation order.
+        if(key===multi)done(result);
+      });
+    }
+  }
   function list(signal){
     return run(false,signal,({cuts,checked,set})=>{
-      cuts.getAll(partition()).onsuccess=checked(e=>set(e.target.result.map(clean).sort((a,b)=>b.updated-a.updated)));
+      rows(cuts,checked,all=>set(all.sort((a,b)=>b.updated-a.updated)));
     });
   }
   // The version check happens in the same read-write transaction as blob
@@ -94,8 +113,8 @@ export function library({owner,live,writable}){
     }
     const blob=incoming?addition.file.slice(0,incoming.bytes,addition.file.type):null;
     const commit=payload=>run(true,signal,({cuts,sources,checked,set})=>{
-      cuts.getAll(partition()).onsuccess=checked(e=>{
-        const all=e.target.result.map(clean),index=all.findIndex(x=>x.id===key),old=all[index];
+      rows(cuts,checked,all=>{
+        const old=all.find(x=>x.id===key);
         check((old?.rev??0)===rev,'CUT_STALE');
         check(old||all.length<maxProjects,'CUT_COUNT');
         const available=new Set(old?.ready), prior=old?assets(old.doc):null;
@@ -107,14 +126,15 @@ export function library({owner,live,writable}){
             check(JSON.stringify(prior.get(hash))===JSON.stringify(refs.get(hash)),'CUT_MEDIA');
           }
         }
-        if(remove){cuts.delete([owner,key]);set(null);return;}
+        if(old&&old.doc.format!==fresh?.format)cuts.delete(keyFor(old.doc,key));
+        if(remove){set(null);return;}
         if(incoming){
           sources.put(payload,[owner,key,incoming.hash]);
           available.add(incoming.hash);
         }
         const row=clean({id:key,rev:rev+1,updated:Date.now(),doc:fresh,ready:[...available]});
         check(all.reduce((n,x)=>n+(x.id===key?0:x.bytes),row.bytes)<=budget,'CUT_SPACE');
-        cuts.put(row,[owner,key]);
+        cuts.put(row,keyFor(row.doc,key));
         set(row);
       });
     });
@@ -137,7 +157,7 @@ export function library({owner,live,writable}){
     const ref=source(item);
     check(id(row.id));
     return run(false,signal,({cuts,sources,checked,set})=>{
-      cuts.get([owner,row.id]).onsuccess=checked(e=>{
+      cuts.get(keyFor(row.doc,row.id)).onsuccess=checked(e=>{
         const now=e.target.result;
         check(now&&now.rev===row.rev,'CUT_STALE');
         const current=clean(now);

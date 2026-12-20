@@ -1,29 +1,36 @@
 // Render mono PCM off the playback clock, one decoded source at a time.
 // Explicit in/out windows prevent discarded audio leaking into transitions.
-import {check,duration,length,scenes,ticks} from './reel-model.mjs';
+import {check,duration,length,scenes,ticks,layers} from './reel-model.mjs';
 import {bounded,live} from './reel-media.mjs';
 export const rate=24000,unit=rate/ticks;
 export function clips(doc){
   const result=new Map();
-  function put(media,start,offset,wanted,volume,fade){
+  function put(media,start,offset,wanted,volume,fadeIn,fadeOut=fadeIn){
     if(!media||volume===0||wanted<=0)return;
     if(!result.has(media.hash))result.set(media.hash,{media,segments:[]});
-    result.get(media.hash).segments.push({start,offset,wanted,volume,fade});
+    result.get(media.hash).segments.push({start,offset,wanted,volume,fadeIn,fadeOut});
   }
   for(const {clip:c,start} of scenes(doc))put(c.media,start,c.from,length(c),c.volume,c.fade);
   const m=doc.music;
   if(m)put(m.media,m.start,m.offset,Math.min(duration(doc)-m.start,m.media.ticks-m.offset),m.volume,0);
+  const end=duration(doc);
+  for(const a of layers(doc)){
+    put(a.media,a.start,a.from,Math.min(end-a.start,length(a)),a.volume,a.fadeIn,a.fadeOut);
+  }
   return [...result.values()];
 }
-export function add(out,channels,{start,offset,wanted,volume,fade}){
+export function add(out,channels,{start,offset,wanted,volume,fade=0,fadeIn=fade,fadeOut=fade}){
   const begin=offset*unit,amount=wanted*unit,at=start*unit;
   const count=Math.min(amount,channels[0].length-begin,out.length-at);
   check(count>0&&amount-count<=unit,'CUT_SOUND');
-  const ramp=Math.max(96,fade*unit),gain=volume/100/channels.length;
+  // Four millisecond anti-click ramps also apply to hard cuts and the
+  // audible edge if a visual edit shortened the timeline.
+  const attack=Math.max(96,fadeIn*unit),release=Math.max(96,fadeOut*unit);
+  const gain=volume/100/channels.length;
   for(let i=0;i<count;i++){
     let sample=0;
     for(let n=0;n<channels.length;n++)sample+=channels[n][begin+i];
-    if(Number.isFinite(sample))out[at+i]+=sample*gain*Math.min(1,i/ramp,(count-i-1)/ramp);
+    if(Number.isFinite(sample))out[at+i]+=sample*gain*Math.min(1,i/attack,(count-i-1)/release);
   }
 }
 async function decoded(file,signal){

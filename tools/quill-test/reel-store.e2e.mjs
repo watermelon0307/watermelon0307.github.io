@@ -55,7 +55,40 @@ try{
     return cuts.save(next,edit(next.doc,'remove',1));
   },saved);
   assert.equal(more.bytes,15);
-  await b.evaluate(row=>cuts.save(row,null),more);
+  // A v1 installation must still be able to enumerate all of its own
+  // projects. Use its exact key range while the other tab mixes layers.
+  const older=()=>a.evaluate(()=>new Promise((resolve,reject)=>{
+    const r=indexedDB.open('warmth.local.studio.cuts.v1');
+    r.onsuccess=()=>{
+      const db=r.result,key='owner-one';
+      const q=db.transaction('cuts').objectStore('cuts').getAll(IDBKeyRange.bound([key],[key,[]]));
+      q.onsuccess=()=>{db.close();resolve(q.result.map(item=>[item.id,item.doc.format]));};
+      q.onerror=reject;
+    };
+    r.onerror=reject;
+  }));
+  assert.equal((await older()).length,2);
+  const audio={kind:'audio',hash:createHash('sha256').update('tone').digest('hex'),ticks:13,bytes:4};
+  const two=m.addSound(more.doc,audio,4);
+  const updated=await b.evaluate(({row,doc,media})=>cuts.save(row,doc,{media,file:new Blob(['tone'])}),
+    {row:more,doc:two,media:audio});
+  assert.equal(updated.rev,more.rev+1);
+  assert.deepEqual(await older(),[[copy.id,m.format]]);
+  assert.equal(await a.evaluate(row=>attempt(cuts.save(row,row.doc)),more),'CUT_STALE');
+  assert.equal(await a.evaluate(row=>attempt(cuts.read(row,row.doc.clips[0].media)),more),'CUT_STALE');
+  await boot(a);
+  assert.equal((await a.evaluate(()=>cuts.list())).length,2);
+  assert.deepEqual(await a.evaluate(()=>another.list()),[]);
+  assert.equal(await a.evaluate(row=>attempt(another.read(row,row.doc.layers[0].media)),updated),'CUT_STALE');
+  assert.equal(await a.evaluate(row=>cuts.read(row,row.doc.layers[0].media).then(blob=>blob.text()),updated),'tone');
+  assert.equal(await a.evaluate(row=>cuts.read(row,row.doc.clips[0].media).then(blob=>blob.text()),updated),'temporary bytes');
+  const restoredV1=await a.evaluate(({row,doc})=>cuts.save(row,doc),{row:updated,doc:m.editSound(two,'delete',0)});
+  assert.equal(restoredV1.id,more.id);
+  assert.deepEqual(restoredV1.doc,more.doc);
+  assert.deepEqual(restoredV1.ready,more.ready);
+  assert.equal((await older()).length,2);
+  assert.equal(await b.evaluate(row=>attempt(cuts.save(row,null)),updated),'CUT_STALE');
+  await b.evaluate(row=>cuts.save(row,null),restoredV1);
   assert.deepEqual(await a.evaluate(()=>cuts.list()),[copy]);
   assert.equal(await a.evaluate(()=>new Promise((resolve,reject)=>{
     const r=indexedDB.open('warmth.local.studio.cuts.v1');
@@ -67,8 +100,8 @@ try{
     };
     r.onerror=reject;
   })),0);
-  const max=await a.evaluate(async()=>{for(let i=0;i<11;i++)await cuts.save(null,(await cuts.list())[0].doc);
-    return attempt(cuts.save(null,(await cuts.list())[0].doc));});
+  const max=await a.evaluate(async doc=>{for(let i=0;i<11;i++)await cuts.save(null,doc);
+    return attempt(cuts.save(null,(await cuts.list())[0].doc));},two);
   assert.equal(max,'CUT_COUNT');
   console.log('Real IndexedDB: two tabs, two profiles, lost write permission, cancellation, restart, reference counts and limits passed.');
 }finally{await browser.close();srv.close();}
