@@ -71,7 +71,10 @@
     if (signal) opt.signal=signal;
     return W.api(path,opt).then(result=>{
       const unchangedTick=path==='/api/an/tick' && !(result?.made || result?.stories || result?.likes || result?.ai || result?.news);
-      if (opt.method && opt.method!=='GET' && !path.endsWith('/react') && !unchangedTick) AN.invalidateTabs?.();
+      // Saving a local playback point or looking up a passage does not
+      // change a post. Keep the reader's position when returning to the feed.
+      const personalFM=path==='/api/an/fm/album'||/^\/api\/an\/rooms\/[^/]+\/fm\/(library|search)$/.test(path);
+      if (opt.method && opt.method!=='GET' && !path.endsWith('/react') && !unchangedTick && !personalFM) AN.invalidateTabs?.();
       return result;
     }).catch(function (e) {
       var s = e && e.status;

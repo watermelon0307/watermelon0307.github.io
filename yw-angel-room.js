@@ -848,6 +848,7 @@
     name: 'fm',
     src: 'yw-angel-room.js',
     tables: ['an_shows'],
+    down: function (db) { db.run("DELETE FROM settings WHERE key LIKE 'an:fm.listen.%' OR key = 'an:fm.album'"); },
     up: function (db) {
       db.raw.exec([
         "CREATE TABLE IF NOT EXISTS an_shows (id TEXT PRIMARY KEY, room TEXT NOT NULL, host TEXT NOT NULL, title TEXT NOT NULL, segs TEXT NOT NULL DEFAULT '[]', basis TEXT NOT NULL DEFAULT '{}', gen TEXT NOT NULL DEFAULT 'ai', route TEXT, ask TEXT, created_at INTEGER NOT NULL, played_at INTEGER, deleted_at INTEGER);",
@@ -1126,10 +1127,199 @@
     D.db.run('UPDATE an_shows SET deleted_at = ? WHERE id = ?', on === false ? null : (x.s.deleted_at == null ? D.now() : x.s.deleted_at), x.s.id);
     return { ok: true, deleted: on !== false };
   }
+  // The station belongs to this profile's SQLite DB. Keep only references in
+  // the private listener settings. Never copy scripts, search text, song URLs
+  // or reading history into room config, posts, AI context or the public feed.
+  var LISTEN_KEY = 'an:fm.listen.';
+  // The public score collection can be played without a character, a model
+  // or a group. Only explicit likes and optional playback position are saved.
+  function fmAlbum(D, p) {
+    if (D.current && !D.current()) return err('請用目前身分重開原創電台。', 409);
+    const db = fmDb(D.db), key = 'an:fm.album';
+    const names = ['rain','sunrise','pool','kite','midnight','garden','orbit','paper','signal'];
+    const valid = x => x && Array.isArray(x.likes) && x.likes.length <= names.length &&
+      x.likes.every(t => names.includes(t)) && new Set(x.likes).size === x.likes.length &&
+      (x.point === null || x.point && names.includes(x.point.track) && Number.isInteger(x.point.ms) &&
+        x.point.ms >= 0 && x.point.ms < 48000);
+    const state = db.getSetting(key, { v: 1, rev: 0, likes: [], point: null });
+    if (!valid(state) || state.v !== 1 || !Number.isSafeInteger(state.rev) || state.rev < 0)
+      return err('無法辨識這份原創電台紀錄，已保留原資料。', 409);
+    const view = (r, rev) => ({ v: 1, rev, likes: r.likes.slice(), point: r.point && { track: r.point.track, ms: r.point.ms } });
+    if (p === undefined) return view(state,state.rev);
+    if (!valid(p) || p.v !== 1) return err('請核對曲目和播放位置。');
+    if (p.rev !== state.rev) return err('收藏或進度有變動，請重開原創電台。', 409);
+    const result = view(p,state.rev+1);
+    db.setSetting(key,result);
+    return result;
+  }
+  function fmReader(D, id) {
+    if (D.current && !D.current()) return err('身分已切換，請重開電台。', 409);
+    return fmRoom(D, id);
+  }
+  function listenState(db, room) {
+    var data = db.getSetting(LISTEN_KEY + room, null);
+    if (data == null) return { v: 1, rev: 0, remember: true, history: [], later: [], marks: [] };
+    if (data.v !== 1 || !Number.isSafeInteger(data.rev) || data.rev < 0 || typeof data.remember !== 'boolean' ||
+        !['history', 'marks', 'later'].every(function (k) {
+          return Array.isArray(data[k]) && data[k].every(function (r) {
+            return r && typeof r.id === 'string' && Number.isSafeInteger(r.at) && Number.isInteger(r.i) && r.i >= 0;
+          });
+        })) return err('無法辨識這個電台的收聽紀錄，已保留原資料。', 409);
+    return data;
+  }
+  function listenEpisode(db, room, sid) {
+    if (typeof sid !== 'string' || !sid || sid.length > 120) return null;
+    return db.get('SELECT * FROM an_shows WHERE room = ? AND id = ? AND deleted_at IS NULL', room, sid) || null;
+  }
+  function fmEpisode(D, id, sid) {
+    var room = fmReader(D, id);
+    if (!room || room.error) return room;
+    var row = listenEpisode(D.db, room.id, sid);
+    return row ? showView(row, L().accounts(D.db, true)) : null;
+  }
+  // Keep a match in view, including a search that skips punctuation or
+  // whitespace. Slice by Unicode character so the excerpt cannot cut an emoji
+  // surrogate in half. Only the snippet ever leaves the local query.
+  function listenExcerpt(value, term) {
+    const text = String(value || '').replace(/\s+/g, ' ').trim();
+    const at = term ? norm(text).indexOf(term) : -1;
+    if (at < 0) return clip(text, 96);
+    const chars = Array.from(text);
+    let start = 0, end = 0, pos = 0;
+    for (let i = 0; i < chars.length; i++) {
+      const len = norm(chars[i]).length;
+      if (pos <= at && len) start = i;
+      pos += len;
+      if (pos >= at + term.length) { end = i + 1; break; }
+    }
+    const first = Math.max(0, start - 28), last = Math.max(first + 96, Math.min(first + 180, end + 18));
+    return (first ? '…' : '') + chars.slice(first, last).join('') + (last < chars.length ? '…' : '');
+  }
+  function listenPreview(row, segs, i, term) {
+    var seg = segs[i];
+    if (!seg || typeof seg.text !== 'string') return null;
+    return { id: row.id, at: Number(row.created_at), title: row.title, i: i, parts: segs.length,
+      kind: row.kind, genLabel: L().genLabel(row.gen), preview: term ? listenExcerpt(seg.text, term) : clip(seg.text, 96),
+      song: seg.song ? clip([seg.song.title, seg.song.artist].filter(Boolean).join(' · '), 100) : '' };
+  }
+  function listenData(row) {
+    var segs = J(row.segs, []);
+    row.kind = (J(row.basis, {}) || {}).kind === 'story' ? 'story' : 'radio';
+    return Array.isArray(segs) ? segs : [];
+  }
+  // Match the first relevant passage in each episode, including earlier
+  // pages. Return a short excerpt only. Reading the episode rechecks access.
+  function fmSearch(D, id, q) {
+    var room = fmReader(D, id);
+    if (!room || room.error) return room;
+    var term = q && typeof q.text === 'string' && q.text.length <= 100 ? norm(q.text) : '';
+    if (!term) return err('請輸入節目、主持稿或歌曲的關鍵字。');
+    var rows = D.db.all('SELECT id,title,segs,basis,created_at,gen FROM an_shows WHERE room = ? AND deleted_at IS NULL ORDER BY created_at DESC,id DESC', room.id);
+    var hits = [];
+    rows.forEach(function (row) {
+      var segs = listenData(row);
+      var i = segs.findIndex(function (s) {
+        return s && (norm(s.text).includes(term) || s.song && (norm(s.song.title).includes(term) || norm(s.song.artist).includes(term)));
+      });
+      if (i === -1 && norm(row.title).includes(term)) i = 0;
+      var hit = i >= 0 && listenPreview(row, segs, i, term);
+      if (hit) hits.push(hit);
+    });
+    return { items: hits };
+  }
+  // Re-resolve every reference against its own station. Soft-deleted items
+  // are hidden, including their timestamps, and return only after restore.
+  function listenView(db, room, state) {
+    var view = { v: 1, rev: state.rev, remember: state.remember };
+    // A bookmark, queue entry and progress can all point at the same show.
+    // Fetch each script once in bounded batches, without one SQL round trip
+    // per entry or a join that would leak another station's data.
+    const cache = new Map(), keys = ['history', 'marks', 'later'];
+    const ids = Array.from(new Set(keys.flatMap(k => state[k].map(r => r.id).filter(id => id && id.length <= 120))));
+    for (let a = 0; a < ids.length; a += 150) {
+      const batch = ids.slice(a, a + 150);
+      const sql = 'SELECT id,title,segs,basis,created_at,gen FROM an_shows WHERE room = ? AND deleted_at IS NULL AND id IN (' +
+        batch.map(() => '?').join(',') + ')';
+      db.all.apply(db, [sql, room].concat(batch)).forEach(function (row) {
+        cache.set(row.id, { row: row, segs: listenData(row) });
+      });
+    }
+    keys.forEach(function (k) {
+      view[k] = [];
+      state[k].forEach(function (ref) {
+        var data = cache.get(ref.id);
+        if (!data || Number(data.row.created_at) !== ref.at) return;
+        var item = listenPreview(data.row, data.segs, ref.i);
+        if (item) {
+          if (k === 'history') item.done = ref.done === true;
+          view[k].push(item);
+        }
+      });
+    });
+    return view;
+  }
+  function fmLibrary(D, id, p) {
+    var room = fmReader(D, id);
+    if (!room || room.error) return room;
+    var db = D.db, state = listenState(db, room.id);
+    if (state.error) return state;
+    if (p === undefined) return listenView(db, room.id, state);
+    if (!p || !Number.isSafeInteger(p.rev) || p.rev !== state.rev)
+      return err('收聽清單有更新，請核對後再操作。', 409);
+    var op = p.op;
+    if (op === 'remember' && typeof p.on === 'boolean') {
+      state.remember = p.on;
+    } else if (op === 'clear' && p.confirm === true) {
+      state.history = [];
+      db.run('UPDATE an_shows SET played_at = NULL WHERE room = ? AND played_at IS NOT NULL', room.id);
+    } else {
+      if (!['progress', 'mark', 'unmark', 'later', 'remove', 'up', 'down'].includes(op))
+        return err('請確認收聽清單的操作。');
+      var row = listenEpisode(db, room.id, p.id);
+      if (!row || Number(row.created_at) !== p.at) return err('找不到這一集，請重開電台。', 404);
+      var segs = listenData(row);
+      if (!Number.isInteger(p.i) || !listenPreview(row, segs, p.i)) return err('找不到這一段。');
+      var ref = { id: row.id, at: p.at, i: p.i };
+      var same = function (r) { return r.id === ref.id && r.at === ref.at; };
+      if (op === 'progress') {
+        if (!state.remember) return err('這個電台已暫停記錄收聽進度。', 409);
+        if (typeof p.done !== 'boolean' || (p.done && p.i !== segs.length - 1)) return err('請確認目前段落。');
+        ref.done = p.done;
+        state.history = [ref].concat(state.history.filter(function (r) { return !same(r); }));
+        db.run('UPDATE an_shows SET played_at = ? WHERE id = ? AND room = ?', D.now(), row.id, room.id);
+      } else if (op === 'mark' || op === 'unmark') {
+        state.marks = state.marks.filter(function (r) { return !(same(r) && r.i === ref.i); });
+        if (op === 'mark') state.marks.unshift(ref);
+      } else {
+        var list = state.later, from = list.findIndex(same);
+        if (op === 'later') {
+          if (from === -1) { ref.i = 0; list.push(ref); }
+        } else if (op === 'remove') {
+          if (from !== -1) list.splice(from, 1);
+        } else {
+          var dir = op === 'up' ? -1 : 1;
+          // A deletion/restore between display and click must not move a
+          // different neighbour, even when no listening record changed.
+          var shown = listenView(db, room.id, state).later;
+          var neighbour = shown[shown.findIndex(same) + dir];
+          if (from < 0 || !neighbour || neighbour.id !== p.neighbour) return err('待聽順序有變動，請重新核對。', 409);
+          var to = list.findIndex(function (r) { return r.id === neighbour.id && r.at === neighbour.at; });
+          list[from] = list[to]; list[to] = ref; ref.i = 0;
+        }
+      }
+    }
+    state.rev++;
+    db.setSetting(LISTEN_KEY + room.id, state);
+    return listenView(db, room.id, state);
+  }
+
   function fmPlayed(D, sid) {
     var x = showRow(D, sid);
     if (!x) return null;
     if (x.s.deleted_at != null) return err('這一集已經刪掉了', 409);
+    var state = listenState(D.db, x.r.id);
+    if (state.error) return state;
+    if (!state.remember) return { ok: true, recorded: false };
     D.db.run('UPDATE an_shows SET played_at = ? WHERE id = ?', D.now(), x.s.id);
     return { ok: true };
   }
@@ -1143,7 +1333,7 @@
     db.setSetting(FM_KEY.cfg, { dayCap: n });
     return fmCfgView(D);
   }
-  Object.assign(API, { FM: FM, FM_TAG: FM_TAG, FM_STEP: FM_STEP, FM_FROM: FM_FROM, fmStatus: fmStatus, fmAir: fmAir, fmPick: fmPick, fmDelete: fmDelete, fmPlayed: fmPlayed, fmCfg: fmCfgView, setFmCfg: setFmCfg });
+  Object.assign(API, { FM: FM, FM_TAG: FM_TAG, FM_STEP: FM_STEP, FM_FROM: FM_FROM, fmAlbum: fmAlbum, fmLibrary: fmLibrary, fmSearch: fmSearch, fmEpisode: fmEpisode, fmStatus: fmStatus, fmAir: fmAir, fmPick: fmPick, fmDelete: fmDelete, fmPlayed: fmPlayed, fmCfg: fmCfgView, setFmCfg: setFmCfg });
 
   // ======================================================================
   // 深夜故事（F2）：主持人（你的角色）寫給你的睡前故事，存成這個電台的一集（an_shows，basis.kind 'story'；沒有新表、沒有新欄位）

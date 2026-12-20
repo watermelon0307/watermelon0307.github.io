@@ -49602,6 +49602,19 @@ function ywAnRoomApp(e) {
     return out(c, D.db.tx(() => R.setFmCfg(D, { dayCap: b.dayCap })));
   }));
   t.get("/api/an/rooms/:id/fm", wrap((c, R, D) => out(c, R.fmStatus(fm(D), c.req.param("id"), { before: q(c, "before"), beforeId: q(c, "beforeId"), deleted: q(c, "deleted"), limit: Number(q(c, "limit")) || 0 }))));
+  // Personal FM library. Same local identity and SQLite transaction as the shows.
+  t.get("/api/an/fm/album", wrap((c,R,D) => out(c, R.fmAlbum(D))));
+  t.post("/api/an/fm/album", wrap(async (c,R,D) => {
+    const value = await body(c);
+    return out(c, D.db.tx(() => R.fmAlbum(D, value)));
+  }));
+  t.get("/api/an/rooms/:id/fm/library", wrap((c, R, D) => out(c, R.fmLibrary(D, c.req.param("id")))));
+  t.post("/api/an/rooms/:id/fm/library", wrap(async (c, R, D) => {
+    const b = await body(c);
+    return out(c, D.db.tx(() => R.fmLibrary(D, c.req.param("id"), b)));
+  }));
+  t.get("/api/an/rooms/:id/fm/episode/:sid", wrap((c, R, D) => outShow(c, R.fmEpisode(D, c.req.param("id"), c.req.param("sid")))));
+  t.post("/api/an/rooms/:id/fm/search", wrap(async (c, R, D) => out(c, R.fmSearch(D, c.req.param("id"), await body(c)))));
   t.post("/api/an/rooms/:id/fm", wrap(async (c, R, D) => {
     const b = await body(c), id = c.req.param("id");
     const r = await R.fmAir(fm(D), id, { ask: typeof b.ask === "string" ? b.ask.slice(0, 200) : "", force: b.force === true, signal: c.req.raw.signal });
