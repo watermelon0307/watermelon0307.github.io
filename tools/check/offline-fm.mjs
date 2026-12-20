@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 
-const files=['os/Angel.html','os/angel/an-core.js?v=20261220lineup','os/angel/an-fm.js?v=20261220story',
-  'os/angel/an-library.js?v=20261220lineup','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/recording.mjs', 'os/air/voiceover.mjs', 'os/air/compressed.mjs', 'os/air/wav.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261220takes',
+const files=['os/Angel.html','os/angel/an-core.js?v=20261220shelf','os/angel/an-fm.js?v=20261220shelf',
+  'os/angel/an-library.js?v=20261220lineup','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/shelf.mjs', 'os/angel/recording.mjs', 'os/air/voiceover.mjs', 'os/air/compressed.mjs', 'os/air/wav.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261220shelf',
   'os/angel/an-club.js?v=20261220tap','os/air/album.mjs','os/air/album.css','os/air/story.css','os/air/letters.mjs','os/air/story.mjs',
   'os/air/music.mjs','yw-angel-room.js'];
 
@@ -87,6 +87,25 @@ export async function verify(page,build,boot){
     return ep.id;
   });
   assert.equal(valid,'offline_fm_1');
+  const shelf=f.locator('#anmain [data-fm-shelf]');
+  await f.locator('#anmain [data-a=fm-shelf]').click();
+  await shelf.locator('[data-tab=marks]').click();
+  await shelf.locator('article').filter({hasText:'日出前的海灘'}).waitFor();
+  await shelf.locator('[data-tab=search]').click();
+  await shelf.locator('input').fill('日出前');
+  await shelf.locator('form button').click();
+  await shelf.locator('[data-fm-result]').filter({hasText:'已顯示 1 筆'}).waitFor();
+  await shelf.locator('article button').click();
+  const cue=f.locator('[data-player] [data-a=fm-shelf-play]');
+  await cue.waitFor();
+  assert.equal(await cue.textContent(),'從第 1 段播放');
+  assert.equal(await page.evaluate(()=>{
+    const data=YWVecMemApp.db.get("SELECT played_at-created_at AS delta FROM an_shows WHERE id='offline_fm_1'");
+    return data.delta;
+  }),3000);
+  await f.locator('.an-sh-h [data-a=close]').filter({visible:true}).last().click();
+  await cue.waitFor({state:'detached'});
+  await f.locator('#anmain [data-a=fm-shelf]').click();
   await f.locator('#anmain [data-a=fm-narrated]').click();
   const star=f.locator('[data-mark="2"]:enabled');
   await star.waitFor();

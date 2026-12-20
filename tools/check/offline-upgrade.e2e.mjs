@@ -44,7 +44,13 @@ async function serve(req,res,path,type){
   // Chromium can check for a worker on navigation back from the offline app.
   // Only offer the candidate worker during the chosen interruption. Otherwise
   // one install could cross two failure cases and fetch both files successfully.
-  const version=(path==='sw.js' && drop && !attempt) ? old : release;
+  let version=(path==='sw.js' && drop && !attempt) ? old : release;
+  if(path==='sw.js'&&attempt){
+    if(attempt.defer){
+      // Test the same response as a coalesced old-version navigation.
+      version=old;attempt.defer=false;attempt.deferred=true;
+    }else if(version===build)attempt.offers++;
+  }
   const source=version===old?previous:root;
   let body=await readFile(resolve(source,path));
   // The connection can disappear during the asynchronous disk read.
@@ -582,9 +588,24 @@ async function checkPreloadAfterReconnection(){
 // before accepting an update which finished before we could subscribe.
 async function update() {
   assert.equal(attempt,null);
-  attempt={file:drop,hits:0};
+  const defer=process.env.OFFLINE_COALESCE==='1'&&drop==='index.app.js';
+  attempt={file:drop,hits:0,offers:0,defer,deferred:false};
   try {
-    const state=await observeUpdate();
+    let state=await observeUpdate();
+    // A navigation may already have requested the OLD worker. A merged
+    // update() then resolves without an install. Only re-issue a request if
+    // the server has not yet offered this build or hit the missing asset.
+    if(state==='unchanged'){
+      assert.equal(attempt.offers,0,'an offered update needs a worker state');
+      assert.equal(attempt.hits,0,'do not repeat a failed install');
+      assert.deepEqual((await shell(old)).missing,[]);
+      state=await observeUpdate();
+      assert.notEqual(state,'unchanged','worker still did not request a candidate');
+      if(defer){
+        assert(attempt.deferred&&attempt.offers&&attempt.hits);
+        pass('瀏覽器合併舊版檢查後，重新取得更新並驗證真實缺檔');
+      }
+    }else if(defer)assert.fail('expected a coalesced update in this fixture');
     if(attempt.file)assert.ok(attempt.hits>0,'expected HTTP 503 for '+attempt.file);
     return state;
   } finally { attempt=null; }
@@ -595,14 +616,14 @@ async function observeUpdate() {
     if(!registration)throw Error('Missing service worker registration');
     const workers=new Set(), container=navigator.serviceWorker;
     return new Promise((resolve,reject)=>{
-      let done=false;
+      let done=false,settle;
       const timer=setTimeout(()=>finish(null,Error('worker update took too long: '+
         [registration.installing?.state,registration.waiting?.state,registration.active?.state].join('/')+
         ' watched='+workers.size)),45000);
       function finish(state,error) {
         if(done)return;
         done=true;
-        clearTimeout(timer);
+        clearTimeout(timer);clearTimeout(settle);
         registration.removeEventListener('updatefound',observe);
         container.removeEventListener('controllerchange',inspect);
         for(const sw of workers)sw.removeEventListener('statechange',changed);
@@ -636,7 +657,17 @@ async function observeUpdate() {
       }
       registration.addEventListener('updatefound',observe);
       container.addEventListener('controllerchange',inspect);
-      if(!observe())registration.update().then(inspect,error=>finish(null,error));
+      const prior=registration.active;
+      if(!observe())registration.update().then(async()=>{
+        await inspect();
+        if(done||workers.size||!prior)return;
+        // Allow queued updatefound/statechange events to run first. This
+        // branch cannot satisfy an interrupted or successful install check.
+        settle=setTimeout(()=>{
+          if(!done&&!workers.size&&!observe()&&registration.active===prior&&prior.state==='activated')
+            finish('unchanged');
+        },250);
+      },error=>finish(null,error));
     });
   },{build,old});
 }
@@ -790,7 +821,7 @@ try {
     await page.goto(base+'/check.html');
     pass(drop+' 更新中斷時，角色群保留原有訊息及草稿');
   }
-  if(fm)for(drop of ['os/angel/an-library.js','os/air/story.mjs','os/air/letters.mjs','os/air/album.mjs','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/recording.mjs', 'os/air/voiceover.mjs', 'os/air/compressed.mjs', 'os/air/wav.mjs','os/air/program-file.mjs']){
+  if(fm)for(drop of ['os/angel/an-library.js','os/air/story.mjs','os/air/letters.mjs','os/air/album.mjs','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/shelf.mjs', 'os/angel/recording.mjs', 'os/air/voiceover.mjs', 'os/air/compressed.mjs', 'os/air/wav.mjs','os/air/program-file.mjs']){
     const state=await update();
     assert.equal(state,'redundant','缺少原創電台或書籤元件時應保留舊版');
     assert.deepEqual(await shell(old),report.original);
