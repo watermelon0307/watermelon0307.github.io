@@ -503,7 +503,7 @@
     'set.todo':           { 'zh-Hant': '待辦與行事曆', 'zh-Hans': '待办与日程', ja: 'やることとカレンダー', ko: '할 일과 캘린더', en: 'To-dos & Calendar' },
     'set.todo.sub':       { 'zh-Hant': '{a} 件待辦，本週 {b} 個安排', 'zh-Hans': '{a} 件待办，本周 {b} 个安排', ja: 'やること {a} 件、今週の予定 {b} 件', ko: '할 일 {a}개, 이번 주 일정 {b}개', en: '{a} to-dos, {b} plans this week' },
     'set.priv':           { 'zh-Hant': '角色之間會私下聊天', 'zh-Hans': '角色之间会私下聊天', ja: 'キャラクター同士の内緒話', ko: '캐릭터끼리 몰래 대화', en: 'Characters chat privately' },
-    'set.priv.sub':       { 'zh-Hant': '會出現在 TA 手機的聊天記錄裡；關掉可以省 AI 用量', 'zh-Hans': '会出现在 TA 手机的聊天记录里；关掉可以省 AI 用量', ja: '相手のスマホの履歴に残ります。オフにすると AI の使用量を節約', ko: '상대 폰의 대화 기록에 남아요. 끄면 AI 사용량이 줄어요', en: 'Shows up in their phone’s chat history; turn off to save AI usage' },
+    'set.priv.sub':       { 'zh-Hant': '雙方開放手機後，將人設、興趣和關係送到 AI 服務生成，可能用到額度', 'zh-Hans': '双方开放手机后，将人设、兴趣和关系发送至 AI 服务生成，可能消耗额度', ja: '両者のスマホが公開されている場合に設定・興味・関係を AI に送信します。利用枠を消費する場合があります', ko: '두 폰을 공개하면 캐릭터 설정, 관심사와 관계가 AI로 전송되며 사용량이 차감될 수 있어요', en: 'With both phones open, the AI service may use both profiles, interests and relationship details. Usage may be billed.' },
     'set.priv.t.on':      { 'zh-Hant': '他們又會私下聊天了', 'zh-Hans': '他们又会私下聊天了', ja: 'また内緒話をするようになりました', ko: '다시 몰래 대화해요', en: 'They’ll chat privately again' },
     'set.priv.t.off':     { 'zh-Hant': '已關閉 · 可以省一點 AI 用量', 'zh-Hans': '已关闭 · 可以省一点 AI 用量', ja: 'オフにしました。AI の使用量を少し節約できます', ko: '껐어요. AI 사용량을 조금 아낄 수 있어요', en: 'Off: saves a little AI usage' },
     'set.speech':         { 'zh-Hant': '用語風格', 'zh-Hans': '用语风格', ja: '言葉づかい', ko: '말투', en: 'Wording style' },
