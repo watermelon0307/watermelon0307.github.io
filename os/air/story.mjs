@@ -1,0 +1,431 @@
+import {letters} from './letters.mjs';
+
+// No playback history. The caller supplies one profile's revision-checked
+// marker store, or a separate browser store for the standalone edition.
+const fresh=()=>({v:1,rev:0,point:null,marks:[]});
+export function validMarks(x){
+  return !!(x&&x.v===1&&Object.keys(x).length===4&&Number.isSafeInteger(x.rev)&&x.rev>=0&&
+    (x.point===null||Number.isSafeInteger(x.point)&&x.point>=0&&x.point<letters.total)&&
+    Array.isArray(x.marks)&&x.marks.length<=letters.cues.length&&x.marks.every((item,i)=>
+      Number.isInteger(item)&&item>=0&&item<letters.cues.length&&(!i||item>x.marks[i-1])));
+}
+export function browserMarks(){
+  const key='warmth:fm:public:'+letters.id;
+  function read(){
+    const s=localStorage.getItem(key);
+    return s===null?fresh():JSON.parse(s);
+  }
+  async function save(record){
+    const write=()=>{
+      const data=read();
+      if(!validMarks(data)||!validMarks(record)||record.rev!==data.rev||data.rev===Number.MAX_SAFE_INTEGER)throw Error('changed');
+      const next={...record,rev:record.rev+1};
+      localStorage.setItem(key,JSON.stringify(next));
+      return next;
+    };
+    return navigator.locks?.request?navigator.locks.request(key,write):write();
+  }
+  return {read,save};
+}
+const clock=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
+function element(name,text){
+  const node=document.createElement(name);
+  node.textContent=text;
+  return node;
+}
+const numbered=n=>String(n+1).padStart(2,'0');
+function stamp(){
+  return `<svg class="af-postmark" aria-hidden="true" viewBox="0 0 132 80">
+    <g fill="none" stroke="currentColor" stroke-width="1.5">
+      <circle cx="93" cy="40" r="34"/><circle cx="93" cy="40" r="29"/>
+      <path d="M3 28q12 6 25 0t25 0t22 0M3 34q12 6 25 0t25 0t22 0M3 40q12 6 25 0t25 0t22 0"/>
+      <path d="M78 45h31v16H78zM78 45l15.5 10L109 45M85 37h17M93 19v10m-10-6 5 8m15-8-5 8"/>
+    </g></svg>`;
+}
+export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).href,current=()=>true,storage,embedded=false,personal=false}){
+  const {chapters,cues,total}=letters;
+  const root=document.createElement('article');
+  root.className='af-story';
+  root.dataset.noPress='';
+  root.innerHTML=`
+    <div class="af-front">
+      <div class="af-letter"><span>有聲短篇　/　01</span><h1></h1>${stamp()}</div>
+      <p>中文 AI 旁白　·　四首原創配樂　·　3:12</p>
+      <audio playsinline preload="none" aria-hidden="true"></audio>
+      <div class="af-caption"><b data-station></b><p data-words>一枚寄給大海的車票，會收到什麼回信？</p></div>
+      <div class="af-scale"><time data-clock>0:00</time>
+        <input type="range" min="0" max="${total}" step="10" value="0" aria-label="收聽位置" aria-valuetext="0:00"><time>3:12</time></div>
+      <div class="af-transport">
+        <button type="button" data-story="prev" aria-label="往前十秒">−10 秒</button>
+        <button type="button" data-story="play" class="af-listen">播放</button>
+        <button type="button" data-story="next" aria-label="往後十秒">+10 秒</button>
+      </div>
+      <div class="af-setting"><label>播放速度<select data-speed>
+        <option value=".85">0.85 ×</option><option selected value="1">1 ×</option>
+        <option value="1.15">1.15 ×</option><option value="1.3">1.3 ×</option>
+      </select></label><span role="status" data-phase></span></div>
+      <p data-problem role="alert" hidden></p>
+    </div>
+    <div class="af-body">
+      <div data-tools>
+        <div class="af-marks">
+          <button type="button" data-story="pin" disabled>記住這裡</button>
+          <button type="button" data-story="recall" hidden></button>
+          <button type="button" data-story="forget" hidden>清除位置</button>
+          <button type="button" data-story="reload" hidden>重新讀取</button>
+        </div>
+        <small data-save role="status">正在讀取標記…</small>
+      </div>
+      <div class="af-heading"><h2>逐句收聽</h2><button type="button" data-story="mini" hidden>暫停</button><button type="button" data-story="filter" aria-pressed="false" hidden>只看標記</button></div>
+      <p class="af-hint">按曲名從該章開始，按句子從旁白聽起。</p>
+      <div data-text></div>
+      <div class="af-actions">
+        <a download="潮線郵局・有聲版.mp3" data-download>下載 MP3</a>
+        <label data-local>選用已下載的 MP3<input type="file" accept="audio/mpeg,.mp3"></label>
+      </div>
+      <small data-source></small>
+    </div>`;
+  const q=selector=>root.querySelector(selector);
+  const button=key=>q('[data-story="'+key+'"]');
+  const player=q('audio'),slider=q('input[type=range]'),speed=q('select'),note=q('[data-phase]');
+  const save=q('[data-save]'),problem=q('[data-problem]'),lineNodes=[],chapterNodes=[];
+  const title=q('h1');title.textContent=letters.title;
+  let closed=false,wanted=false,dragging=false,loaded=false,failed=false,started=false;
+  let at=0,stampID=0,request=0,watchdog,metadataCheck,pending=null,fileURL='',media=url;
+  let state=null,filter=false,blocked=true,writing=false;
+  const live=()=>!closed&&root.isConnected&&current();
+  const visible=()=>live()&&!document.hidden;
+  const clamp=ms=>Math.round(Math.max(0,Math.min(total,ms)));
+  const watch=new AbortController();
+  const on=(el,name,fn)=>el.addEventListener(name,fn,{signal:watch.signal});
+  const help=personal?'只儲存手動選的位置和標記。開啟雲端備份時可能一併備份。':'只把手動選的位置和標記留在這個瀏覽器，和餘溫帳號分開。';
+  q('[data-tools]').hidden=!storage;
+  q('[data-download]').href=url;
+  q('[data-local]').hidden=embedded;
+  function sourceNote(){
+    note.textContent=embedded?'已內含音檔':fileURL?'使用本機音檔':'播放時載入音檔';
+    q('[data-source]').textContent=embedded?'此檔內含原創音樂、音效、AI 旁白與完整字幕，可離線播放。':
+      fileURL?'正在使用你選的本機 MP3，關閉後會解除。原檔不會改動。':
+      '網路收聽約 3.8 MB。下載後也能在這裡選取本集原版 MP3，僅在本機核對和播放，不會上傳。';
+  }
+  sourceNote();
+  for(const [n,chapter] of chapters.entries()){
+    const group=element('section','');
+    const start=element('button','');
+    start.type='button';
+    start.className='af-part';start.dataset.part=n;
+    start.append(element('span',numbered(n)),element('strong',chapter.name),element('time',clock(chapter.from)));
+    group.append(start);
+    chapterNodes.push(start);
+    for(const [i,cue] of cues.entries()){
+      if(cue.from<chapter.from||cue.from>=(chapters[n+1]?.from??total))continue;
+      const row=element('div',''),jump=element('button',cue.text),mark=element('button','☆');
+      row.className='af-sentence';
+      jump.type=mark.type='button';jump.dataset.cue=i;
+      mark.dataset.mark=i;mark.disabled=true;mark.hidden=!storage;
+      mark.setAttribute('aria-label','標記第 '+(i+1)+' 句');
+      mark.setAttribute('aria-pressed','false');
+      row.append(jump,mark);
+      lineNodes.push({row,jump,mark});
+      group.append(row);
+    }
+    q('[data-text]').append(group);
+  }
+  target.replaceChildren(root);
+  function markers(){
+    const saved=state?.marks||[],pos=state?.point;
+    if(!saved.length)filter=false;
+    button('filter').hidden=!saved.length;
+    button('filter').textContent=filter?'看全部':'只看標記（'+saved.length+'）';
+    button('filter').setAttribute('aria-pressed',String(filter));
+    for(const [i,{row,mark}] of lineNodes.entries()){
+      const marked=saved.includes(i);
+      row.hidden=filter&&!marked;
+      mark.disabled=blocked||writing;
+      mark.textContent=marked?'★':'☆';
+      mark.setAttribute('aria-pressed',String(marked));
+    }
+    for(const b of chapterNodes)b.parentNode.hidden=!b.parentNode.querySelector('.af-sentence:not([hidden])');
+    for(const k of ['recall','forget','pin'])button(k).disabled=blocked||writing;
+    button('pin').disabled||=at>=total;
+    button('recall').hidden=button('forget').hidden=pos==null;
+    if(pos!=null)button('recall').textContent='從 '+clock(pos)+' 聽';
+  }
+  async function access(next){
+    if(!storage||writing||!live())return;
+    writing=true;
+    markers();
+    button('reload').hidden=true;
+    save.textContent=next?'儲存中…':'正在讀取標記…';
+    try{
+      const result=await(next?storage.save(next):storage.read());
+      if(!live())return;
+      if(!validMarks(result))throw Error('invalid');
+      state=result;
+      blocked=false;
+      save.textContent=(next?'已儲存。':'')+help;
+    }catch{
+      if(!live())return;
+      blocked=true;
+      button('reload').hidden=false;
+      save.textContent=next?'無法確認儲存結果。請重新讀取，再決定是否重試。':'無法讀取標記，仍可收聽。';
+    }finally{
+      writing=false;
+      if(live())markers();
+    }
+  }
+  let lastDraw='';
+  function display(){
+    if(!dragging)slider.value=at;
+    const position=dragging?Number(slider.value):at;
+    const n=chapters.reduce((last,x,i)=>position>=x.from?i:last,0);
+    const i=cues.findIndex(c=>position>=c.from&&position<c.to);
+    const time=clock(position);
+    const draw=[time,i,n,position===0,position>=total,wanted,failed,started,blocked,writing].join(':');
+    if(lastDraw===draw)return;
+    lastDraw=draw;
+    q('[data-clock]').textContent=time;
+    slider.setAttribute('aria-valuetext',time);
+    q('[data-station]').textContent=numbered(n)+'　'+chapters[n].name;
+    q('[data-words]').textContent=position>=total?'本集播畢。':i>=0?cues[i].text:
+      position||started?'♪　'+chapters[n].name:'一枚寄給大海的車票，會收到什麼回信？';
+    for(const [j,el] of chapterNodes.entries())if(j===n)el.setAttribute('aria-current','true');else el.removeAttribute('aria-current');
+    for(const [j,{jump}] of lineNodes.entries())if(j===i)jump.setAttribute('aria-current','true');else jump.removeAttribute('aria-current');
+    button('pin').disabled=blocked||writing||at>=total;
+    button('prev').disabled=at===0;
+    button('next').disabled=at>=total;
+    button('play').textContent=wanted?'暫停':failed?'重試播放':at>=total?'再聽一次':at?'繼續聽':'播放';
+    button('play').setAttribute('aria-pressed',String(wanted));
+    button('mini').hidden=!started;
+    button('mini').textContent=button('play').textContent;
+    button('mini').setAttribute('aria-pressed',String(wanted));
+  }
+  function warn(text=''){
+    problem.textContent=text;
+    problem.hidden=!text;
+  }
+  // timeupdate may trail the audio clock by 250 ms or more. Sample the
+  // actual playhead for a user action, except during an outstanding seek.
+  function sample(){
+    if(wanted&&!dragging&&pending===null&&loaded&&!player.seeking&&player.readyState>=2&&Number.isFinite(player.currentTime))
+      at=clamp(player.currentTime*1000);
+    return at;
+  }
+  function stop(label){
+    if(label==='已暫停')sample();
+    ++stampID;
+    clearTimeout(metadataCheck);
+    clearTimeout(watchdog);
+    wanted=false;
+    player.pause();
+    if(label)note.textContent=label;
+    display();
+  }
+  function broken(){
+    if(closed)return;
+    failed=true;
+    loaded=false;
+    pending=null;
+    stop('播放中斷');
+    warn(embedded||fileURL?'這個瀏覽器無法播放音檔。可下載 MP3 或繼續閱讀。':
+      '音檔載入失敗。請檢查連線再試，或在下方選取已下載的本集 MP3。');
+  }
+  function wait(){
+    if(!wanted)return;
+    note.textContent='載入中…';
+    clearTimeout(watchdog);
+    watchdog=setTimeout(()=>{if(wanted)broken();},20000);
+  }
+  function apply(){
+    if(pending===null||player.readyState<1||!loaded)return;
+    // WebKit may emit loadedmetadata while the MP3 duration is still
+    // zero or estimated from the first frame. Seeking against that value
+    // can jump to the wrong sentence. Keep only the most recent target.
+    clearTimeout(metadataCheck);
+    if(!Number.isFinite(player.duration)||Math.abs(player.duration-total/1000)>.55){
+      if(wanted){
+        player.muted=true;
+        metadataCheck=setTimeout(apply,80);
+      }
+      return;
+    }
+    const pos=pending;
+    pending=null;
+    try{
+      player.currentTime=pos/1000;
+      player.muted=false;
+      if(wanted&&!player.seeking&&!player.paused&&player.readyState>=3){
+        clearTimeout(watchdog);
+        note.textContent='播放中';
+      }
+    }catch{broken();}
+  }
+  function move(ms){
+    at=clamp(ms);
+    pending=at;
+    if(at===total)stop('已播完');
+    if(loaded)apply();
+    display();
+  }
+  function play(ms=at>=total?0:at){
+    if(!visible())return;
+    const id=++stampID;
+    warn();
+    started=true;failed=false;wanted=true;
+    if(!loaded){
+      loaded=true;
+      player.src=media;
+    }
+    player.playbackRate=Number(speed.value);
+    move(ms);
+    if(!wanted)return;
+    wait();
+    try{
+      const task=player.play();
+      task?.then(()=>{
+        if(id!==stampID||closed){if(!wanted)player.pause();return;}
+        if(!visible())stop('已暫停');
+        else if(!player.paused&&!player.seeking)playing();
+      },e=>{
+        if(id!==stampID||closed)return;
+        if(e?.name==='NotAllowedError'){
+          stop('等待點選');
+          warn('瀏覽器暫停了聲音。請按播放再試。');
+        }else broken();
+      });
+    }catch{broken();}
+  }
+  function playing(){
+    if(!wanted){player.pause();return;}
+    if(!visible()){stop('已暫停');return;}
+    apply();
+    if(!wanted||pending!==null||player.seeking)return;
+    clearTimeout(watchdog);
+    note.textContent='播放中';
+    display();
+  }
+  function suspend(){
+    dragging=false;
+    if(wanted||!player.paused)stop('已暫停');
+  }
+  function release(){
+    stop();
+    loaded=false;
+    player.removeAttribute('src');
+    player.load();
+    fileURL='';
+    media=url;
+  }
+  function destroy(){
+    if(closed)return;
+    closed=true;
+    ++request;
+    watch.abort();
+    release();
+  }
+  function step(delta){
+    if(!visible())return;
+    const next=clamp(sample()+delta);
+    if(wanted&&next<total)play(next);
+    else move(next);
+  }
+  on(player,'loadedmetadata',apply);
+  on(player,'durationchange',apply);
+  on(player,'playing',playing);
+  on(player,'waiting',wait);
+  on(player,'seeked',()=>{if(wanted&&!player.paused)playing();});
+  on(player,'ended',()=>{
+    if(!loaded||!player.ended||pending!==null)return;
+    at=total;pending=null;
+    stop('已播完');
+  });
+  on(player,'pause',()=>{
+    if(wanted&&player.paused&&!player.ended&&!player.error)stop('已暫停');
+  });
+  on(player,'error',()=>{if(loaded&&player.error)broken();});
+  on(player,'timeupdate',()=>{
+    if(!wanted||player.seeking||pending!==null||!loaded||dragging)return;
+    if(!visible()){suspend();return;}
+    const next=clamp(player.currentTime*1000);
+    if(!Number.isFinite(next))return;
+    at=next;
+    display();
+  });
+  on(document,'visibilitychange',()=>{if(document.hidden)suspend();});
+  on(window,'pagehide',e=>{if(e.persisted)suspend();else destroy();});
+  on(slider,'input',()=>{dragging=true;display();});
+  on(slider,'change',()=>{
+    const n=clamp(Number(slider.value));
+    dragging=false;
+    if(wanted&&n<total)play(n);
+    else move(n);
+  });
+  on(slider,'pointercancel',()=>{dragging=false;display();});
+  on(slider,'blur',()=>{if(dragging){dragging=false;display();}});
+  on(speed,'change',()=>{player.playbackRate=Number(speed.value);});
+  on(q('input[type=file]'),'change',async e=>{
+    const f=e.target.files[0];
+    e.target.value='';
+    if(!f||!visible())return;
+    const seq=++request;
+    suspend();
+    warn();
+    note.textContent='核對音檔中…';
+    try{
+      if(f.size!==letters.bytes)throw Error('file');
+      const bytes=await f.arrayBuffer();
+      const hash=await crypto.subtle.digest('SHA-256',bytes);
+      if(Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')!==letters.sha)throw Error('file');
+      if(!visible()||seq!==request)return;
+      // Hold one verified copy in memory. WebKit can reject a blob URL
+      // during a change of media source, especially when disconnected.
+      const next=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=reader.onabort=()=>reject(Error('read'));
+        reader.readAsDataURL(new Blob([bytes],{type:'audio/mpeg'}));
+      });
+      if(!visible()||seq!==request)return;
+      release();
+      fileURL=media=next;
+      failed=false;
+      display();
+      sourceNote();
+    }catch(err){
+      if(!live()||seq!==request)return;
+      sourceNote();
+      warn(err?.message==='file'?'檔案和目前的有聲版不符。若使用早期試聽檔，可改用下方的「下載 MP3」。':'無法在本機核對音檔。可直接用手機播放器開啟 MP3。');
+    }
+  });
+  on(root,'click',e=>{
+    const b=e.target.closest('button');
+    if(!b||!visible()||b.disabled)return;
+    const {cue,part,story,mark}=b.dataset;
+    if(cue!=null){play(cues[Number(cue)].from);return;}
+    if(part!=null){play(chapters[Number(part)].from);return;}
+    if(story==='play'||story==='mini'){if(wanted)stop('已暫停');else play();return;}
+    if(story==='prev'||story==='next'){step(story==='prev'?-10000:10000);return;}
+    if(story==='reload'){access();return;}
+    if(story==='filter'){filter=!filter;markers();return;}
+    if(!state||blocked||writing)return;
+    if(story==='recall'&&state.point!=null){play(state.point);return;}
+    if(story==='pin'||story==='forget'){
+      const point=story==='pin'?sample():null;
+      if(point!==null&&point>=total){display();return;}
+      access({...state,point});
+      return;
+    }
+    if(mark!=null){
+      const i=Number(mark);
+      const marks=state.marks.includes(i)?state.marks.filter(k=>k!==i):[...state.marks,i].sort((a,b)=>a-b);
+      access({...state,marks});
+    }
+  });
+  if(!personal)on(window,'storage',e=>{
+    if(e.key===null||e.key==='warmth:fm:public:'+letters.id)access();
+  });
+  display();
+  markers();
+  access();
+  return {suspend,destroy};
+}
