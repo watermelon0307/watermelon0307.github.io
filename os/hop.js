@@ -1235,7 +1235,7 @@
     if (dk === 'pname') { var kind = VIEW.name, L = teamList(kind), it = L[+el.getAttribute('data-i')]; if (it) { it.name = el.value.slice(0, 12); ST.ui[kind] = L; save(); } }
     if (dk === 'code') readCode(el.value);
   });
-  root.addEventListener('change', function (e) { var el = e.target; if (el.tagName === 'SELECT' && el.getAttribute('data-set')) { ST.set[el.getAttribute('data-set')] = el.value; save(); if (SC) SC.setQuality(el.value === 'auto' ? (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'mid' : 'high') : el.value); else if (BOOT.err) toast('畫質改好了，回主畫面按「重試」'); } });
+  root.addEventListener('change', function (e) { var el = e.target; if (el.tagName === 'SELECT' && el.getAttribute('data-set')) { ST.set[el.getAttribute('data-set')] = el.value; save(); if (SC) SC.setQuality(el.value); else if (BOOT.err) toast('畫質改好了，回主畫面按「重試」'); } });
 
   // ═════════════════════════ 按住、放開 ═════════════════════════
   var PTR = {};
