@@ -149,7 +149,7 @@ const SHARED_AUDIO = "os/shared/voice.mjs";
 // Entering a group broadcast only retains static assets. Never cache
 // rosters, transcripts, signalling, authentication or permission decisions.
 const AIR_BUNDLE = ["os/Air.html", "os/air/app.mjs", "os/air/styles.css", "os/air/dusk.svg",
-  "os/air/music.mjs", "os/air/program.mjs", "os/air/program-file.mjs", "os/air/script.mjs", "os/air/session.mjs", "os/air/strings.mjs", "os/air/views.mjs"];
+  "os/air/music.mjs", "os/air/program.mjs", "os/air/script.mjs", "os/air/session.mjs", "os/air/strings.mjs", "os/air/views.mjs"];
 const SHARED_UI = ["os/shared/markup.mjs", "os/shared/uuid.mjs"];
 // A previously used knowledge base needs both the on-device document
 // service and its editor. No query or model response enters this cache.
@@ -284,7 +284,7 @@ const APP_REOPEN = [
   [...COAST_TEAM, SHARED_LIVE, SHARED_ROOM],
   [...COAST_3D, "vendor/three/three.min.js"],
   [...VOYAGE_3D, "os/w3d-gpu.js", "vendor/three/three.min.js"],
-  [...AIR_BUNDLE, ...SHARED_UI, SHARED_LIVE, SHARED_AUDIO, "os/stage/cast.mjs"],
+  [...AIR_BUNDLE, "os/air/program-file.mjs", ...SHARED_UI, SHARED_LIVE, SHARED_AUDIO, "os/stage/cast.mjs"],
   [...TRPG_BUNDLE, ...TABLE_BUNDLE, ...FILES_BUNDLE, ...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js"],
   [...TABLE_BUNDLE, ...TRPG_BUNDLE, ...FILES_BUNDLE, ...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js"],
   ...[STAGE_BUNDLE,THEATER_BUNDLE,OUTFIT_BUNDLE].map(([entry])=>[entry,...STUDIO_PATH.filter(p=>p!==entry),...STAGE_PATH]),
