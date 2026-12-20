@@ -1,5 +1,9 @@
 // Traditional Chinese is the canonical key. Translations are loaded with air only.
 const rows=`
+多人文字主持|多人文字主持|テキスト共同司会チーム|여럿이 함께하는 글 진행|Text panel
+邀請多人主持|邀请多人主持|共同司会チームに招待|여러 명을 진행자로 초대|Invite to panel
+多人主持最多三位搭檔，接受後才會顯示姓名。其他搭檔可能稍後加入，每個人只能編寫自己的稿件。|多人主持最多三位搭档，接受后才会显示姓名。其他搭档可能稍后加入，每个人只能编写自己的稿件。|共同司会は最大3名。承諾後に名前が表示されます。他の人が後から加わることもあります。各自が編集できるのは自分の原稿だけです。|공동 진행자는 최대 세 명이며 수락 후에만 이름이 표시됩니다. 나중에 다른 진행자가 합류할 수 있으며 각자 자신의 원고만 쓸 수 있습니다.|Up to three co-hosts can join. Names appear after acceptance. Others may join later. Each person can edit only their own script.
+請選雙方都開放訊息與邀請的同群好友。每場最多邀請八人，每人一次。等待回覆時也會保留一席。|请选择双方都开放消息与邀请的同群好友。每场最多邀请八人，每人一次。等待回复时也会保留一席。|同じグループの友だちで、お互いにメッセージと招待を許可している人を選びます。1番組につき8名まで、各1回です。返事を待つ間も席を確保します。|서로 메시지와 초대를 허용한 같은 그룹 친구를 고르세요. 방송마다 여덟 명까지 한 번씩 초대할 수 있고, 답을 기다리는 동안에도 자리는 유지됩니다.|Choose a group friend. Both of you must allow messages and invites. You can invite up to eight people per show, once each. A pending invite reserves a seat.
 請核對共同主持邀請、好友關係及雙方的訊息與邀請設定。|请核对共同主持邀请、好友关系及双方的消息与邀请设置。|招待、フレンド関係と双方のメッセージ・招待設定を確認してください。|공동 진행 초대와 친구 관계, 양쪽의 메시지 및 초대 설정을 확인하세요.|Check the invitation, friendship and both parties’ message and invitation settings.
 請移除敏感資訊或不適合分享的內容。|请移除敏感信息或不适合分享的内容。|機密情報や共有に適さない内容を削除してください。|민감한 정보나 공유하기 부적절한 내용을 지우세요.|Remove sensitive or unsuitable content.
 搭檔可用自己的名義發布文字與 AI 角色稿，群友可以回看。控場及語音權限不變。|搭档可以自己的名义发布文字与 AI 角色稿，群友可以回看。控场及语音权限不变。|共同司会者は自分の名前で文章とAIキャラクターの原稿を投稿できます。メンバーは再読できます。管理と音声の権限は変わりません。|공동 진행자는 본인 이름으로 글과 AI 캐릭터 대본을 게시할 수 있고 멤버는 다시 볼 수 있어요. 관리 및 음성 권한은 바뀌지 않아요.|Co-hosts can post text and AI character scripts under their own name. Members can read them later. Moderation and voice permissions stay the same.

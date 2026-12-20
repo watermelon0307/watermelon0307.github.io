@@ -1,5 +1,5 @@
 import {h,set} from '../shared/markup.mjs';
-import {AirSession,fault,mayWrite} from './session.mjs';
+import {AirSession,fault,mayWrite,seatFor,canInvite} from './session.mjs';
 import {ScorePlayer,lengthMs} from './music.mjs';
 import {lang,t} from './strings.mjs';
 import * as v from './views.mjs';
@@ -15,7 +15,8 @@ let castRetry=null,unsent=null;
 const local=()=>s.enabled&&s.alive&&W.isCurrentProfile();
 const active=d=>local()&&modal===d&&(!d.show||d.show.id===s.show?.id&&d.show.scope===s.show?.scope)&&
   (!d.writer||mayWrite(s.show,d.show,s.time()))&&
-  (!d.ticket||d.ticket===s.show?.duet?.seat?.ticket);
+  (!d.ticket||d.ticket===seatFor(s.show,d.peer)?.ticket&&
+    d.accepted===seatFor(s.show,d.peer)?.active);
 const all=()=>[...s.earlier||[],...s.show?.feed||[]];
 const liveSong=()=>s.show?.music&&s.time()-Date.parse(s.show.music.cue)<lengthMs;
 const require=(ok,code='REQUIRED')=>{if (!ok)throw fault(code);};
@@ -172,8 +173,8 @@ function render(why='fresh') {
     if (modal&&!active(modal) || (modal?.show&&show.phase!==modal.show.phase) ||
         (modal?.reviewed&&modal.show.cursor!==show.cursor)) close();
     if(modal?.type==='desk'&&!task){
-      if(!show.host||show.duet?.v!==1||show.duet.seat)close();
-      else {modal.show=show;patch($('#body'),v.deskChoice(show));}
+      if(!canInvite(show,modal.multi))close();
+      else {modal.show=show;patch($('#body'),v.deskChoice(show,modal.multi));}
     }
     if (modal?.type==='roster'&&!task) {
       modal.show=show;
@@ -410,23 +411,25 @@ async function action(key,id,d){
   const a=s.show;
   require(a,'LINK_AIR_STALE');
   if(key==='older')return s.older();
-  if(key==='desk'){
-    require(a.host&&a.duet?.v===1&&!a.duet.seat&&!a.duet.full,'LINK_AIR_DESK');
-    return dialog('desk',t('邀請共同主持'),v.deskChoice(a));
+  if(key==='desk'||key==='panel'){
+    const multi=key==='panel';
+    require(canInvite(a,multi),'LINK_AIR_DESK');
+    return dialog('desk',multi?t('邀請多人主持'):t('邀請共同主持'),v.deskChoice(a,multi),{multi});
   }
   if(key==='desk-offer'){
     const person=d?.show?.roster?.find(p=>p.id===id&&!p.host&&!p.muted);
-    require(active(d)&&d.type==='desk'&&person,'LINK_AIR_STALE');
-    return yes(t('邀請共同主持'),v.deskDecision(a,'offer',person.name+' · '+id.slice(-6)),
-      ()=>s.desk('offer',id,a),t('確認邀請'));
+    require(active(d)&&d.type==='desk'&&person&&canInvite(a,d.multi),'LINK_AIR_STALE');
+    const op=d.multi?'panel':'offer';
+    return yes(d.multi?t('邀請多人主持'):t('邀請共同主持'),v.deskDecision(a,op,person.name+' · '+id.slice(-6)),
+      ()=>s.desk(op,id,a),t('確認邀請'));
   }
   if(key==='desk-accept'||key==='desk-close'){
-    const seat=a.duet?.seat;
+    const seat=seatFor(a,id);
     require(seat?.ticket&&(seat.mine||a.host),'LINK_AIR_DESK');
     const op=key==='desk-accept'?'accept':'close';
     const label=op==='accept'?'接受邀請':seat.active?'結束共同主持':a.host?'收回邀請':'婉拒邀請';
-    const prompt=yes(t(label),v.deskDecision(a,op,seat.name),()=>s.desk(op,seat.id,a),t(label));
-    prompt.ticket=seat.ticket;
+    const prompt=yes(t(label),v.deskDecision(a,op,seat.name+' · '+seat.id.slice(-6)),()=>s.desk(op,seat.id,a),t(label));
+    prompt.ticket=seat.ticket;prompt.peer=seat.id;prompt.accepted=seat.active;
     return;
   }
   if(key==='open'||key==='end'||key==='cancel'){

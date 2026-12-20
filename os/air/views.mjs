@@ -1,7 +1,7 @@
 import {h} from '../shared/markup.mjs';
 import {t,lang} from './strings.mjs';
 import {scores} from './music.mjs';
-import {guestWriter} from './session.mjs';
+import {guestWriter,canInvite,seats} from './session.mjs';
 
 const paths={
  back:'M14 5 7 12l7 7',reload:'M20 11a8 8 0 1 0-2 6M20 4v7h-7',close:'M6 6l12 12M6 18 18 6',
@@ -114,36 +114,44 @@ export const layout=()=>h`<div class="wrap program"><section class="booth">
   </section></div>`;
 const scope=()=>h`<p>${t('搭檔可用自己的名義發布文字與 AI 角色稿，群友可以回看。控場及語音權限不變。')}</p>
   <small>${t('邀請有效 10 分鐘。接受後最長 45 分鐘，雙方都能停止。已送出的內容可個別撤回。')}</small>`;
-const cancelText=s=>s.duet.seat.active?'結束共同主持':s.host?'收回邀請':'婉拒邀請';
+const panelInfo=()=>h`<p>${t('多人主持最多三位搭檔，接受後才會顯示姓名。其他搭檔可能稍後加入，每個人只能編寫自己的稿件。')}</p>`;
+const cancelText=(s,p)=>p.active?'結束共同主持':s.host?'收回邀請':'婉拒邀請';
 export const deskDecision=(s,op,name)=>h`<p><strong>${s.title}</strong> · ${s.name}</p>
   <p>${s.presenter}　×　${name}</p>
-  ${op==='close'?h`<p>${t('停止後無法繼續發主持稿。這場不會再邀請同一人，已送出的內容仍會保留。')}</p>`:scope()}`;
-export const deskChoice=s=>h`${scope()}
-  <p>${t('請選雙方都開放訊息與邀請的同群好友。每場最多邀請八人，每人一次，同時一位。')}</p>
-  ${s.roster.filter(p=>!p.host&&!p.muted&&!s.duet.tried.includes(p.id)).map(p=>h`<div class="member">
+  ${op==='close'?h`<p>${t('停止後無法繼續發主持稿。這場不會再邀請同一人，已送出的內容仍會保留。')}</p>`:
+    h`${(op==='panel'||s.duet.v===2)&&panelInfo()}${scope()}`}`;
+const candidates=s=>s.roster?.filter(p=>!p.host&&!p.muted&&!s.duet.tried?.includes(p.id))||[];
+export const deskChoice=(s,multi=false)=>h`${scope()}
+  ${multi&&panelInfo()}
+  <p>${multi?t('請選雙方都開放訊息與邀請的同群好友。每場最多邀請八人，每人一次。等待回覆時也會保留一席。'):
+    t('請選雙方都開放訊息與邀請的同群好友。每場最多邀請八人，每人一次，同時一位。')}</p>
+  ${candidates(s).map(p=>h`<div class="member">
     <b>${p.name}</b><small>${t('成員識別碼')} · ${p.id.slice(-6)}</small>
-    <div class="row">${button('desk-offer',t('邀請共同主持'),'',p.id)}</div>
+    <div class="row">${button('desk-offer',multi?t('邀請多人主持'):t('邀請共同主持'),'',p.id)}</div>
   </div>`)}`;
 function desk(s){
   if(s.phase!=='live'||s.muted)return '';
-  if(s.duet?.v!==1)return s.host?h`<small>${t('共同主持開發中，等待伺服器更新。')}</small>`:'';
-  const {seat,full,tried}=s.duet;
-  if(!seat){
-    if(!s.host)return '';
-    if(full||!s.roster?.some(p=>!p.host&&!p.muted&&!tried?.includes(p.id)))
-      return h`<small>${t('本場已沒有可邀請的搭檔。')}</small>`;
-    return h`<div class="row">${button('desk',t('邀請共同主持'))}</div>`;
-  }
-  return h`<div class="panel duet">
+  if(![1,2].includes(s.duet?.v))return s.host?h`<small>${t('共同主持開發中，等待伺服器更新。')}</small>`:'';
+  const desks=seats(s);
+  const possible=s.host&&!s.duet.full&&candidates(s).length>0;
+  if(s.host&&!desks.length&&!possible)return h`<small>${t('本場已沒有可邀請的搭檔。')}</small>`;
+  return h`${s.duet.v===2&&h`<p><strong>${t('多人文字主持')}</strong>
+    ${s.host&&h`<small>${desks.length} / ${s.duet.panelMax}</small>`}
+  </p>`}
+  ${desks.map(seat=>h`<div class="panel duet">
     <strong>${seat.active?t('文字共同主持'):s.host?t('等待對方接受'):t('邀請你共同主持')}</strong>
-    <p>${s.presenter}　×　${seat.name}</p>
+    <p>${s.presenter}　×　${seat.name} <small>· ${seat.id.slice(-6)}</small></p>
     <small>${t('有效至')} ${stamp(seat.until)}</small>
-    ${seat.mine&&!seat.active&&scope()}
+    ${seat.mine&&!seat.active&&h`${s.duet.v===2&&panelInfo()}${scope()}`}
     ${(seat.mine||s.host)&&h`<div class="row">
-      ${seat.mine&&!seat.active&&button('desk-accept',t('接受邀請'),'primary')}
-      ${button('desk-close',t(cancelText(s)),'danger')}
+      ${seat.mine&&!seat.active&&button('desk-accept',t('接受邀請'),'primary',seat.id)}
+      ${button('desk-close',t(cancelText(s,seat)),'danger',seat.id)}
     </div>`}
-  </div>`;
+  </div>`)}
+  ${possible&&(canInvite(s)||canInvite(s,true))&&h`<div class="row">
+    ${canInvite(s)&&button('desk',t('邀請共同主持'))}
+    ${canInvite(s,true)&&button('panel',t('邀請多人主持'))}
+  </div>`}`;
 }
 export const story=s=>h`<div class="hero compact"><div class="heroInk">
   <span class="dial">${format(s)}　/　№ ${s.number}</span>
