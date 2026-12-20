@@ -25626,7 +25626,7 @@ function ywListenLogDo(A, d, E) {
   if (!songs.length) return ywConvSet(A, cv.id, { listenNow: null }), { ok: true, skipped: true };
   const now = A.now().getTime();
   const note = chat.length ? chat.slice(-2).map((x) => `${x.k === "me" ? "對方" : "你"}說「${x.t.slice(0, 16)}」`).join("，") : "";
-  const hist = [...(Array.isArray(cv.settings?.listenHist) ? cv.settings.listenHist : []), { at: now, songs: songs.slice(0, 8), minutes, note }].slice(-12);
+  const hist = [...(Array.isArray(cv.settings?.listenHist) ? cv.settings.listenHist : []), { at: now, songs: songs.slice(0, E.origin==="angel-fm"?9:8), minutes, note, ...(E.origin==="angel-fm"?{origin:"angel-fm"}:{}) }].slice(-12);
   ywConvSet(A, cv.id, { listenNow: null, lastListen: { at: now, songs, minutes, chat }, listenHist: hist });
   const list = songs.slice(0, 5).map((x) => `《${x}》`).join("、") + (songs.length > 5 ? ` 等 ${songs.length} 首` : "");
   Et(A, { conversationId: cv.id, sender: "system", kind: "system", content: `🎧 你和${d.name}${wth ? `、${wth}` : ""}${where ? `在${where}` : ""}一起聽了${minutes ? ` ${minutes} 分鐘的` : ""}歌：${list}`, meta: { listenLog: true } });
@@ -49492,11 +49492,15 @@ function ywAnApp(e) {
    這裡只接路由、共用 ywAnD。房間本身不生成內容；直播的內容（RL1）由 yw-angel-room.js 的 liveStep 寫，計費一律 YWAngel.BILL_K。寫入都包在交易裡。
    直播用主持人自己的模型：ywAnLiveLlm 走和 /api/ai/design 帶 characterId 同一條路（ywRoutingRole → A.llm.get({ characterId })：綁定的服務和模型、
    親情鎖、國服規範都一樣）；你自己開播、或主持人不是你的角色時用預設的模型。示範用的假模型（mock）和新手教學角色（sandbox）算「沒有模型」，一句都不寫。 */
-function ywAnLiveLlm(A, id) {
+function ywAnLiveLlm(A, id, reviewedBand=false) {
   const role = id && id !== "me" ? ywRoutingRole(A.db, id) : null;
   let l = null;
   try {
-    l = A.llm.get(role ? { characterId: id } : {});
+    // For the original score room, only the selected speaker's approved
+    // profile belongs in the prompt. Keep that speaker's family lock and
+    // the shared content policy. Do not scan other saved character aliases.
+    if(reviewedBand&&(!role||ywBlkOn(A,role)||role.data.sandbox))return {llm:null,why:"no-model"};
+    l = reviewedBand&&!ywKinName(role,id)?A.llm.forRoom(id):A.llm.get(role ? { characterId: id } : {});
   } catch {
     l = null;
   }
@@ -49515,7 +49519,7 @@ function ywAnFmSongs(A, id) {
   const out = [];
   try {
     const cv = A.db.get("SELECT settings FROM conversations WHERE type = 'direct' AND members = ?", JSON.stringify([id])), cs = cv ? st(cv.settings, {}) || {} : {};
-    (Array.isArray(cs.listenHist) ? cs.listenHist : []).slice().reverse().forEach((x) => (Array.isArray(x?.songs) ? x.songs : []).forEach((t) => typeof t == "string" && t.trim() && out.push({ title: t.trim().slice(0, 60), artist: "", from: "listen" })));
+    (Array.isArray(cs.listenHist) ? cs.listenHist : []).filter(x=>x?.origin!=="angel-fm").reverse().forEach((x) => (Array.isArray(x?.songs) ? x.songs : []).forEach((t) => typeof t == "string" && t.trim() && out.push({ title: t.trim().slice(0, 60), artist: "", from: "listen" })));
   } catch {
     /* 略過 */
   }
@@ -49579,6 +49583,15 @@ function ywAnRoomApp(e) {
   //   POST /api/an/rooms/:id/live { by:'auto'|'reply', msg?, visible, typing?, force? }：auto 只在畫面看得見（visible:true）時叫；reply 在你說了話之後叫。
   //   GET／POST /api/an/live/cfg { dayCap, auto:{on,cap}, stage:{voice,avatar} }：直播每天最多用幾次模型（0＝不寫直播內容）；RL3 的依作息開播與舞台（都預設關）。
   const live = (D) => (D.llmFor = (id) => ywAnLiveLlm(A, id), D);
+  const reviewedBand = D=>{
+    D.scoreFor=id=>ywAnLiveLlm(A,id,true);
+    D.bandIdentity=id=>{
+      const role=ywRoutingRole(A.db,id);
+      if(!role||ywBlkOn(A,role))return null;
+      return A.db.get("SELECT created_at FROM characters WHERE id=?",id)?.created_at??null;
+    };
+    return D;
+  };
   t.get("/api/an/live/cfg", wrap((c, R, D) => c.json(R.liveCfg(D))));
   t.post("/api/an/live/cfg", wrap(async (c, R, D) => {
     const b = await body(c);
@@ -49661,21 +49674,27 @@ function ywAnRoomApp(e) {
   //   一次一位角色、用 TA 自己的模型說一句（計費 YWAngel.BILL_K）；結束時每位角色各寫一筆一起聽的紀錄（ywListenLogDo，和 /api/listen/log 同一個）。
   //   GET  /api/an/rooms/:id/band：這一段、你可以選的角色、歌單、今天用了幾次（不呼叫模型、不寫資料）｜POST …/band { cast }：開始一起聽
   //   POST …/band/step { song:{ncm}, pos, dur, visible, only?, force? }｜POST …/band/end { song?, pos? }｜GET／POST /api/an/band/cfg { dayCap }
-  const band = (D) => (fm(D), D.listenLog = (cid, E) => { const d = zA(A.db, cid); return d ? ywListenLogDo(A, d, E) : { ok: false }; }, D);
+  const band = (D) => (fm(D), D.listenLog = (cid, E) => { const d = zA(A.db, cid); return d ? ywListenLogDo(A, d, E) : { ok: false }; }, reviewedBand(D));
   t.get("/api/an/band/cfg", wrap((c, R, D) => c.json(R.bandCfg(D))));
   t.post("/api/an/band/cfg", wrap(async (c, R, D) => { const b = await body(c); return out(c, D.db.tx(() => R.setBandCfg(D, { dayCap: b.dayCap }))); }));
   t.get("/api/an/rooms/:id/band", wrap((c, R, D) => out(c, R.bandStatus(band(D), c.req.param("id")))));
+  t.post("/api/an/rooms/:id/band/original",wrap(async (c,R,D)=>{
+    const id=c.req.param("id"),p=await body(c);
+    const result=D.db.tx(()=>R.bandOriginal(reviewedBand(live(D)),id,p));
+    if(result?.started&&D.current())pub(id);
+    return out(c,result);
+  }));
   t.post("/api/an/rooms/:id/band", wrap(async (c, R, D) => {
     const b = await body(c), id = c.req.param("id"), r = D.db.tx(() => R.bandStart(band(D), id, { cast: b.cast }));
     return r && !r.error && pub(id), out(c, r);
   }));
   t.post("/api/an/rooms/:id/band/step", wrap(async (c, R, D) => {
     const b = await body(c), id = c.req.param("id");
-    const r = await R.bandStep(band(D), id, { song: b.song && typeof b.song == "object" ? { ncm: b.song.ncm } : null, pos: b.pos, dur: b.dur, visible: b.visible === true, only: b.only === "heard" ? "heard" : "", force: b.force === true, signal: c.req.raw.signal });
+    const r = await R.bandStep(band(D), id, { song: b.song && typeof b.song == "object" ? { ncm: b.song.ncm,score:b.song.score } : null, ref:b.ref, permit:b.permit, pos: b.pos, dur: b.dur, visible: b.visible === true, only: b.only === "heard" ? "heard" : "", force: b.force === true, signal: c.req.raw.signal });
     return r && !r.error && r.made && pub(id), out(c, r);
   }));
   t.post("/api/an/rooms/:id/band/end", wrap(async (c, R, D) => {
-    const b = await body(c), id = c.req.param("id"), r = D.db.tx(() => R.bandEnd(band(D), id, { song: b.song && typeof b.song == "object" ? { ncm: b.song.ncm } : null, pos: b.pos }));
+    const b = await body(c), id = c.req.param("id"), r = D.db.tx(() => R.bandEnd(band(D), id, { song: b.song && typeof b.song == "object" ? { ncm: b.song.ncm,score:b.song.score } : null, ref:b.ref, pos: b.pos }));
     return r && !r.error && pub(id), out(c, r);
   }));
   // 讀書會（K3，yw-angel-room.js 的「讀書會」一段）：書只來自你在一起看書（os/Read.html）按「帶到讀書會」帶過來的那一本；沒有匯入的書不能建立讀書會。
