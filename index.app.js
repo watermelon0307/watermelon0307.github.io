@@ -48583,6 +48583,14 @@ function ywWidgetService(e,h) {
   });
   return h.widgets;
 }
+function ywExamService(e,h,engine) {
+  if(!h.exams)h.exams=engine.open({
+    db:e.db,current:h.current,now:()=>Date.now(),files:ywVirtualFiles(e,h),
+    writable:()=>globalThis.YWIdn?.isCurrent?.()!==false&&globalThis.ywLock?.writable?.()!==false,
+    remind:(ticket,data)=>{PiA(e,data,ticket);ywCalendarChanged(e);}
+  });
+  return h.exams;
+}
 function ywExtensionService(e,h) {
   if(!h.current()||!globalThis.YWExtensions)throw new Error('unavailable');
   if(!h.extensions)h.extensions=globalThis.YWExtensions.open({
@@ -48633,11 +48641,11 @@ function ywCoreApp(e) {
     const h=ywCoreHandle(A),signal=c.req.raw?.signal;
     if(!h)return c.json({error:'unavailable'},503);
     try {
-      const knowledge=feature==='knowledge';
-      const engine=knowledge?await import('./os/knowledge/core.mjs'):await import('./os/casebook/guide.mjs');
+      const knowledge=feature==='knowledge',academy=feature==='academy';
+      const engine=academy?await import('./os/academy/core.mjs'):knowledge?await import('./os/knowledge/core.mjs'):await import('./os/casebook/guide.mjs');
       const request=await c.req.json().catch(()=>null);
       if(!h.current())return c.json({error:'profile_changed'},409);
-      const client=knowledge?ywKnowledge(A,h,engine):ywCasebook(A,h,engine);
+      const client=academy?ywExamService(A,h,engine):knowledge?ywKnowledge(A,h,engine):ywCasebook(A,h,engine);
       const output=await client.request(request,signal);
       if(!h.current())return c.json({error:'profile_changed'},409);
       return c.json(output);
@@ -48646,6 +48654,7 @@ function ywCoreApp(e) {
       return c.json({error:status===503?'unavailable':err.message},status);
     }
   };
+  api.post('/api/core/academy',reviewedTask('academy'));
   api.post('/api/core/knowledge',reviewedTask('knowledge'));
   api.post('/api/core/casebook',reviewedTask('casebook'));
   // A local trip belongs to this profile. The optional group session only

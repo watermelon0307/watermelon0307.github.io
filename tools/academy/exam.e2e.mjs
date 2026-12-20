@@ -1,0 +1,98 @@
+// Two writers, an expired exam and explicit file/calendar exports in the real
+// OS. SQLite inspection and time compression apply to this disposable save only.
+import assert from 'node:assert/strict';
+import {withAngel} from '../check/angel-fixture.mjs';
+const wk=process.env.CHECK_WEBKIT==='1',lang='en';
+await withAngel(async page=>{
+  const f=page.frameLocator('iframe[src*="Academy.html"]').last(),q=s=>f.locator(s);
+  const tap=el=>wk?el.tap():el.click();
+  const call=cmd=>page.evaluate(cmd=>api('core/academy',cmd),cmd);
+  const history=()=>call({op:'history',lang});
+  const idle=()=>q('#ac-exam[aria-busy=false]').waitFor();
+  const btn=(op,key)=>q('[data-exam="'+op+'"]'+(key==null?'':'[data-key="'+key+'"]')).first();
+  const act=async(op,key)=>{await tap(btn(op,key));await idle();};
+  const shot=async name=>{
+    const dir=process.env.ACADEMY_SHOTS;
+    const over=await q('#acview').evaluate(el=>el.scrollWidth-el.clientWidth);
+    assert.ok(over<=1,name+' overflow '+over);
+    if(dir)await page.screenshot({path:dir+'/'+name+(wk?'wk':'')+'.png',scale:'css'});
+  };
+  page.setDefaultTimeout(7000);
+  await page.addLocatorHandler(page.locator('.ywt-hint.on'), async hint => {
+    await tap(hint.getByRole('button',{name:'知道了',exact:true}));
+  });
+  try {
+    await page.evaluate(()=>WarmthOS.nav('Academy.html#en',{}));
+    await tap(q('[data-a=exam]'));await idle();
+    assert.equal((await history()).count,0);await shot('entry');
+    await q('[name=size]').selectOption('6');await act('begin');
+    await q('#ex-question').waitFor();await shot('question');
+    const {id}=(await history()).rows[0],get=()=>call({op:'get',id});
+    const raw=await get();
+    assert.equal(raw.total,6);
+    assert.ok(raw.items.every(r=>!('answer' in r)&&!('explanation' in r)));
+    const first=await page.evaluate(id=>JSON.parse(YWVecMemApp.db.get('SELECT items FROM os_assessments WHERE id=?',id).items)[0].answer,id);
+    await act('choose',first);await act('flag');
+    assert.equal((await get()).items[0].flag,true);
+    await act('jump',1);await act('choose',0);await act('clear');
+    assert.equal((await get()).answered,1);
+    const v=await get();
+    await call({op:'mark',id,rev:v.rev,index:1,pick:null,flag:true});
+    await act('choose',1);await q('[role=alert]').first().waitFor();
+    assert.match(await q('#ac-exam').textContent(),/其他視窗/);
+    assert.deepEqual((await get()).items.map(q=>q.flag),[true,true,false,false,false,false]);
+    await act('list');await act('open',id);await q('#ex-question').waitFor();
+    assert.equal(await q('#ex-question').textContent(),raw.items[1].text);
+    await act('check');await act('cancel');assert.equal((await get()).closed,null);
+    await act('check');await act('confirm');await btn('drill').waitFor();
+    assert.equal((await get()).correct,1);assert.equal(await q('article').count(),6);
+    await shot('grade');await act('filter');
+    await act('paper');await act('cancel');assert.equal((await get()).file,false);
+    await act('paper');const preview=await q('#ac-exam pre').textContent();
+    assert.ok(preview.includes(raw.items[0].text));await act('confirm');
+    assert.equal((await get()).file,true);
+    const file=()=>page.evaluate(id=>api('core/files/exam_'+id),id);
+    assert.equal((await file()).body,preview);
+    await act('schedule');const when=q('[name=when]'),proposed=await when.inputValue();
+    await when.fill('2000-12-03T09:15');await act('confirm');
+    assert.equal((await get()).todo,null);
+    await when.fill(proposed);await act('confirm');
+    const due=(await get()).todo;assert.ok(due>Date.now());
+    const todos=await page.evaluate(id=>YWVecMemApp.db.all('SELECT * FROM todos WHERE id=?','td_event_exam_'+id),id);
+    assert.equal(todos.length,1);assert.equal(todos[0].due_at,due);
+    assert.equal(todos[0].title,(await get()).share.title);assert.equal(todos[0].note,'');
+    await act('drill');
+    const retry=(await history()).rows.find(r=>r.id!==id);
+    assert.equal(retry.review,true);assert.equal(retry.total,5);
+    const ids=(await call({op:'get',id:retry.id})).items.map(x=>x.id);
+    assert.deepEqual(ids.sort(),raw.items.slice(1).map(x=>x.id).sort());
+    await act('list');await act('remove',id);await act('cancel');assert.equal((await history()).count,2);
+    await act('remove',id);await act('confirm');assert.equal((await history()).count,1);
+    assert.equal((await file()).body,preview);
+    await act('remove',retry.id);await act('confirm');assert.equal((await history()).count,0);
+    await q('[name=minutes]').selectOption('5');await act('begin');await act('list');
+    const timed=(await history()).rows[0];
+    assert.equal(timed.due-timed.created,300000);
+    await page.evaluate(id=>{YWVecMemApp.db.run('UPDATE os_assessments SET due=? WHERE id=?',Date.now()+1900,id);},timed.id);
+    await act('open',timed.id);await q('#exam-time').waitFor();await btn('drill').waitFor();
+    const expired=await call({op:'get',id:timed.id});
+    assert.equal(expired.closed,expired.due);assert.equal(expired.correct,0);
+    await act('list');await tap(q('[data-a=back]'));await q('[data-a=exam]').waitFor();
+    await tap(q('[data-a=exam]'));await idle();
+    await act('open',timed.id);await btn('drill').waitFor();
+    await q('#acroot').evaluate(()=>document.dispatchEvent(new Event('wos:hidden')));
+    assert.equal(await q('#ac-exam').count(),0);
+    await q('#acroot').evaluate(()=>document.dispatchEvent(new Event('wos:shown')));
+    await idle();await act('open',timed.id);await btn('drill').waitFor();
+    await page.evaluate(()=>document.dispatchEvent(new CustomEvent('yowen:logout')));
+    await q('#ac-exam').waitFor({state:'detached'});
+    await q('#acroot').evaluate(()=>document.dispatchEvent(new Event('wos:shown')));
+    assert.equal(await q('#ac-exam').count(),0);
+    assert.match(await q('#acview').textContent(),/帳號已切換/);
+    console.log('PASS',wk?'WebKit':'Chromium','live exam, resume, conflicts, grade, drill, file, calendar, removal & expiry');
+  }catch(error){
+    console.error(await q('#acroot').innerText({timeout:900}).catch(()=>page.url()).then(t=>t.slice(0,350)));
+    await shot('error').catch(()=>{});
+    throw error;
+  }
+},{width:390,height:844});
