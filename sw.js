@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-20-v1570-timing";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-20-v1571-feedback";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -252,8 +252,12 @@ const ACADEMY_PINS = new Map(ACADEMY_COPIES.map(row=>[new URL(row[0],SCOPE).href
 const ACADEMY_LESSONS = new Set(ACADEMY_COPIES.map(row=>row[0]));
 // Preserve the whole group client after the first visit. Shared chat
 // components already in REOPEN don't need to be requested a second time.
+// The notebook is usable offline with text and navigation alone. Do not
+// require the optional 3D runtime for reviewing or deleting a correction.
+const MEMORY_BUNDLE = ["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"];
 const GROUP_BUNDLE = ["os/Group.html","os/group.css","os/group.js","os/group-info.js","os/skin/Group.css"];
 const APP_REOPEN = [
+  [...MEMORY_BUNDLE, "os/state-engine.js","os/context-menu.js","os/favorites.js"],
   [...GROUP_BUNDLE, "os/favorites.js","os/ja-reading.js","os/vn.js"],
   [...ACADEMY_BUNDLE,...SHARED_UI], ...ACADEMY_COPIES.map(([path])=>[path]),
   [...FLOW_BUNDLE, "os/mcp.js?v=20261216-mobile1"], FLOW_RUNNER,
@@ -302,7 +306,7 @@ const PROFILE_SCRIPTS = ["os/mcp-chat.js", "os/shop-chat.js", "os/snoop-chat.js"
 const SHELL_LIST = [
   "os/topics-data.js",
   "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "yw-save-worker.js", "offline.html", "manifest.webmanifest",
-  ...NOTES_BUNDLE, ...ALBUM_BUNDLE, ...GROUP_BUNDLE,
+  ...NOTES_BUNDLE, ...ALBUM_BUNDLE, ...GROUP_BUNDLE, ...MEMORY_BUNDLE,
   "os/chat-err.js", "os/home-chat.js", "yw-chat-sync.js", "yw-gift.js", "yw-call-avatar.js", "os/char-alts.js", "os/char-gone.js",
   "os/dream-store.js", "os/ledger-agent.js", "os/meituan-agent.js", "os/shop-agent.js", "os/snoop.js",
   "os/chat-err.css", "os/chat-call.css", "os/chat-call.js", "os/chat-more.css", "os/chat-more.js",
@@ -374,7 +378,7 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   if (CASE_BUNDLE.includes(path) || path===SHARED_ROOM || path===SHARED_REVIEW || KNOWLEDGE_BUNDLE.includes(path)) return false;
   if (ACADEMY_BUNDLE.includes(path) || ACADEMY_LESSONS.has(path)) return false;
   if (ISLES_MUSIC.includes(path) || ISLES_BUNDLE.includes(path) || ISLES_3D.includes(path) || SDK_BUNDLE.includes(path) || QUILL_BUNDLE.includes(path) || FESTIVAL_BUNDLE.includes(path) || STAGE_CUES.includes(path) || VOYAGE_BUNDLE.includes(path) || VOYAGE_3D.includes(path) || COAST_3D.includes(path) || COAST_TEAM.includes(path)) return false;
-  if (GROUP_BUNDLE.includes(path)) return false;
+  if (GROUP_BUNDLE.includes(path) || MEMORY_BUNDLE.includes(path)) return false;
   if (WIDGET_BUNDLE.includes(path) || PLAY_BUNDLE.includes(path) || AIR_BUNDLE.includes(path) || TABLE_BUNDLE.includes(path) || TRPG_BUNDLE.includes(path) || FILES_BUNDLE.includes(path)) return false;
   if (path === "os/topics-data.js" || WORKSPACE_BUNDLE.includes(path) || ANGEL_BUNDLE.includes(path)) return false;
   if (ALBUM_BUNDLE.includes(path) || IDENTITY_BUNDLE.includes(path) || CONNECT_BUNDLE.includes(path) ||
@@ -418,7 +422,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-20-v1570-timing";
+const STARTUP_VERSION = "2026-12-20-v1571-feedback";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15531,"4a5f36fd767bb4a5369ac2702ebc6053949f57e75a3fa1ad57b05cbaa48e7287"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],

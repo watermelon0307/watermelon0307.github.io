@@ -739,14 +739,14 @@ try {
     await page.goto(base+'/check.html');
     pass(drop+' 更新中斷時，仍可離線核對上一版劇本');
   }
-  if(groups)for(drop of ['os/group.js','os/group-info.js','os/group.css','os/skin/Group.css']){
+  if(groups)for(drop of ['os/memory-eyes.js','os/chat-menu.js','os/group.js','os/group-info.js','os/group.css','os/skin/Group.css']){
     const state=await update();
     assert.equal(state,'redundant','缺少角色群元件時應保留舊版');
     assert.deepEqual(await shell(old),report.original);
     assert.equal((await shell(build)).files,0);
     offline=true;
     await context.setOffline(true);
-    try {await boot(old);await groups.rollback(page);}
+    try {await boot(old);if(drop==='os/memory-eyes.js')await groups.notebook(page);await groups.rollback(page);}
     finally {offline=false;await context.setOffline(false);}
     await page.goto(base+'/check.html');
     pass(drop+' 更新中斷時，角色群保留原有訊息及草稿');

@@ -9,6 +9,27 @@ const html=await readFile(new URL('../../os/Group.html',import.meta.url),'utf8')
 const files=new Set(['os/Group.html','os/group-turns.mjs','os/skin/Group.css','os/skin/kit.css','os/skin/aero.css','os/skin/motion.js',...[...html.matchAll(/(?:href|src)="([^"]+\.(?:js|css))"/g)]
   .map(m=>new URL(m[1],'https://offline.invalid/os/Group.html').pathname.slice(1))]);
 
+const oldText='只有本機可讀的語氣回饋';
+for(const file of ['os/Memory.html','os/memory.css','os/memory-tidy.css','os/skin/Memory.css','os/memory.js',
+  'os/memory-eyes.js','os/memory-vec.js','os/memory-tidy.js','os/memory-3d.js','os/memory-3d-lite.js','os/chat-menu.js'])files.add(file);
+
+export async function notebook(page){
+  await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
+  await page.evaluate(()=>{
+    sessionStorage.setItem('warmth.memory.char','offline_guide');
+    if(WarmthOS.depth)WarmthOS.home();
+  });
+  await page.waitForFunction(()=>!WarmthOS.depth&&!document.querySelector('.wos-moving'));
+  await page.evaluate(()=>WarmthOS.nav('Memory.html',{}));
+  const frame=page.frameLocator('.wos-win.top.ready[data-page="Memory"] iframe');
+  await frame.locator('[data-m="go"][data-v="notes"]').first().click({timeout:10000});
+  const row=frame.locator('[data-m="rule-del"][data-id="offline_ooc"]');
+  await row.waitFor({timeout:8000});
+  const text=await row.evaluate(el=>el.closest('li').innerText);
+  assert(text.includes(oldText));
+  return {row,text};
+}
+
 async function visit(page){
   await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
   await page.evaluate(()=>{if(WarmthOS.depth)WarmthOS.home();});
@@ -23,7 +44,7 @@ async function visit(page){
 }
 
 export async function prepare(page,old){
-  await page.evaluate(async({room,last})=>{
+  await page.evaluate(async({room,last,oldText})=>{
     const {db}=YWVecMemApp,at=Date.now()-1000;
     db.tx(()=>{
       db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",
@@ -32,9 +53,11 @@ export async function prepare(page,old){
         room,'["offline_char","offline_guide"]',JSON.stringify({sharedMemory:false,speakMode:'mention'}),at,at,at);
       db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,created_at) VALUES(?,?,?,'text',?,?)",
         'offline_group_msg',room,'offline_guide',last,at);
+      db.run("INSERT INTO rules(id,character_id,source,content,created_at) VALUES('offline_ooc','offline_guide','ooc',?,?)",oldText,at);
     });
     await __yuwenLocal.flush();
-  },{room,last});
+  },{room,last,oldText});
+  await notebook(page);
   const f=await visit(page);
   await f.locator('#gdraft').fill(draft);
   const end=Date.now()+12000;
@@ -51,8 +74,9 @@ export async function rollback(page){
   assert.equal(await f.locator('#gdraft').inputValue(),draft);
   assert.deepEqual(await page.evaluate(room=>{
     const {db}=YWVecMemApp;
-    return db.all('SELECT content FROM messages WHERE conversation_id=?',room).map(m=>m.content);
-  },room),[last]);
+    return [db.all('SELECT content FROM messages WHERE conversation_id=?',room).map(m=>m.content),
+      db.get("SELECT content FROM rules WHERE id='offline_ooc'")?.content];
+  },room),[[last],oldText]);
   return f;
 }
 
@@ -94,5 +118,14 @@ export async function verify(page,build,boot){
     return db.all('SELECT sender FROM messages WHERE conversation_id=?',id).map(m=>m.sender);
   },id);
   assert.deepEqual(saved,['system']);
+  const {row,text}=await notebook(page);
+  assert.match(text,/僅供查看/);
+  assert.equal(await page.evaluate(()=>YWVecMemApp.db.get("SELECT count(*) n FROM rules WHERE id='offline_ooc' AND ooc_room IS NULL AND ooc_message IS NULL AND ooc_tip IS NULL").n),1);
+  await row.click();
+  await row.waitFor({state:'detached',timeout:8000});
+  await page.evaluate(()=>__yuwenLocal.flush());
+  await boot();
+  assert.equal(await page.evaluate(()=>YWVecMemApp.db.get("SELECT count(*) n FROM rules WHERE id='offline_ooc'").n),0);
+  console.log('✓ 離線保留舊版回饋。記憶館標示僅供查看，自行刪除後重開不再出現。');
   return {checked:files.size};
 }
