@@ -171,6 +171,20 @@
   // 以前只有外殼本身沒載到時才有「重新整理」（index.html 開頭），外殼載到了、但主程式或主畫面卡住時會一直停在遮罩
   const STUCK_MS = 15000;
   let stuckT = setTimeout(stuck, STUCK_MS);
+  function startupIssue(){
+    const el=document.getElementById("boot");
+    return el?.dataset.startupFailed==="yes"?el.querySelector(".boot-msg")?.textContent:"";
+  }
+  window.addEventListener("warmth:startup-failed",()=>{
+    const text=startupIssue();
+    if(!text)return;
+    clearTimeout(stuckT);
+    const current=document.getElementById("wos-stuck");
+    if(!current){stuck();return;}
+    current.querySelector(".t").textContent="餘溫未能啟動";
+    current.querySelector(".s").textContent=text;
+    current.querySelector(".e")?.remove();
+  });
   function stuck() {
     stuckT = 0;
     if (wins[0] && wins[0].ready) return;   // 主畫面好了（遮罩也會跟著拿掉）
@@ -180,7 +194,9 @@
     if (document.getElementById("wos-stuck") || document.getElementById("ywlock") || !document.body) return;   // ywlock：另一個分頁開著（yw-lock.js 自己會說明）
     let why = "還在準備畫面";
     try {
-      if (!booted) why = document.getElementById("root")?.children.length ? "餘溫的主程式還在啟動" : "餘溫的主程式還沒開始執行";
+      const stage=document.getElementById("boot")?.dataset.startupStage;
+      if (!booted) why = stage==="engine"?"正在啟動本機資料庫引擎":stage==="save"?"正在讀取本機存檔":
+        stage==="app"||window.YWVecMemApp||document.getElementById("root")?.children.length?"餘溫的主程式還在啟動":"餘溫的主程式還沒開始執行";
       else if (!(wins[0] && wins[0].ready)) why = "主畫面還在載入";
     } catch { /* 略過 */ }
     let err = "";
@@ -190,8 +206,10 @@
     box.setAttribute("role", "alert");
     const p1 = document.createElement("p"); p1.className = "t"; p1.textContent = "載入得比平常久";
     const p2 = document.createElement("p"); p2.className = "s"; p2.textContent = why + "（已經 " + Math.round((Date.now() - BOOT_T0) / 1000) + " 秒）。網路慢時會這樣；一直沒好的話，試試下面兩個按鈕。";
+    const issue=startupIssue();
+    if(issue){p1.textContent="餘溫未能啟動";p2.textContent=issue;}
     box.append(p1, p2);
-    if (err) { const p3 = document.createElement("p"); p3.className = "e"; p3.textContent = "最近的錯誤：" + err; box.appendChild(p3); }
+    if (err&&!issue) { const p3 = document.createElement("p"); p3.className = "e"; p3.textContent = "最近的錯誤：" + err; box.appendChild(p3); }
     const row = document.createElement("div"); row.className = "r";
     const b1 = document.createElement("button"); b1.type = "button"; b1.className = "go"; b1.textContent = "重新整理";
     b1.addEventListener("click", () => location.reload());

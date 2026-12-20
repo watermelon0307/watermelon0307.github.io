@@ -62720,9 +62720,30 @@ function BKA() {
   globalThis.YWDreamDB = ywDreamDB(e.ctx);   // 夢境的存檔（os/dream-store.js 讀寫這個身分的 dl_lines、dl_msgs；見 ywDreamStore）   // 向量記憶（os/vecmem.js）：新訊息自動建索引、讀記憶表與 AI 設定
   A.route("/", zUA(e)), lKA(A, IF.dataDir), uKA(), e.scheduler.start(5e3), moA(), OIA.createRoot(document.getElementById("root")).render(M.createElement(M.StrictMode, null, M.createElement(TWA)));
 }
+// Record only the startup stage. A later loading hint must never replace
+// a terminal failure or expose a database key, profile or provider message.
+function ywStartupStage(step) {
+  const el=document.getElementById("boot");
+  if(el)el.dataset.startupStage=step;
+}
 function wG(e) {
   const A = document.getElementById("boot");
-  A && (A.innerHTML = `<div class="boot-msg">${e}</div>`);
+  if (A&&!A.dataset.startupFailed) A.innerHTML = `<div class="boot-msg">${e}</div>`;
+}
+function ywStartupFailure() {
+  const el=document.getElementById("boot");
+  if(!el||el.dataset.startupFailed)return;
+  const stage=el.dataset.startupStage;
+  const reason=stage==="engine"?"無法啟動本機資料庫引擎。":
+    stage==="app"?"開啟餘溫主程式時發生錯誤。":
+    stage==="save"?"開啟本機存檔時發生錯誤。":"啟動餘溫時發生錯誤。";
+  el.dataset.startupFailed="yes";
+  const note=document.createElement("div");
+  note.className="boot-msg";
+  note.setAttribute("role","alert");
+  note.textContent=reason+"請重新整理。若問題持續，請恢復網路後重新開啟網頁，並保留瀏覽器內的資料。";
+  el.replaceChildren(note);
+  window.dispatchEvent(new Event("warmth:startup-failed"));
 }
 function ZoA(e) {
   ywBanner(e);
@@ -62779,6 +62800,7 @@ async function dKA() {
   return t;
 }
 async function hKA() {
+  ywStartupStage("lock");
   const e = setTimeout(() => wG("一直打不開嗎？<br>請用 <b>Chrome、Edge 或 Safari</b> 直接打開這個檔案，<br>不要用聊天 App 或檔案 App 的「預覽」。"), 15e3);
   if (await EKA() === "busy") return clearTimeout(e), wG("餘溫已經在另一個分頁開著了。<br>請關掉這頁，回到那個分頁。"), void (() => {
     try {
@@ -62787,6 +62809,7 @@ async function hKA() {
     }
   })();
   let A = true, ywWhy = "";
+  ywStartupStage("save");
   clearTimeout(e);   // 讀存檔有自己的提示：資料多的時候要等，不能 15 秒就說「打不開」
   const ywSlow = setTimeout(() => wG("正在讀取你的資料…<br><small>資料比較多或手機比較忙時要久一點，請先不要關掉這一頁。</small>"), 3e3);
   try {
@@ -62796,6 +62819,7 @@ async function hKA() {
     console.warn("[存檔] 這次沒有讀完：", ywWhy, x);
   }
   clearTimeout(ywSlow);
+  ywStartupStage("engine");
   const ywStuck = setTimeout(() => wG("一直打不開嗎？<br>請用 <b>Chrome、Edge 或 Safari</b> 直接打開這個檔案，<br>不要用聊天 App 或檔案 App 的「預覽」。"), 15e3);
   NIA(await bIA({ wasmBinary: (await dKA()).buffer, useOldExtensionFunctions: false }));
   const t = () => {
@@ -62807,7 +62831,9 @@ async function hKA() {
     });
   } catch {
   }
-  BKA(), clearTimeout(ywStuck), document.getElementById("boot")?.remove();
+  ywStartupStage("app");
+  try { BKA(); } finally { clearTimeout(ywStuck); }
+  document.getElementById("boot")?.remove();
   if (A) QKA(), setTimeout(() => ywBackupBoot(), 1500), setInterval(() => ywBackupBoot(), 36e5);
   else if (ywWhy === "timeout" || ywWhy === "interrupted") {
     const why = ywWhy === "timeout" ? "存檔讀取逾時" : "存檔讀取中斷";
@@ -62822,7 +62848,8 @@ async function hKA() {
   else ZoA("這裡<b>不能保存資料</b>（可能是 App 內預覽或無痕模式），關掉就會消失。<br>想留下聊天，請用 Chrome、Edge 或 Safari 直接打開這個檔案。");
 }
 hKA().catch((e) => {
-  console.error(e), wG(`啟動失敗：${String(e?.message ?? e).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c])}<br>請用 Chrome、Edge 或 Safari 直接打開這個檔案。`);
+  console.error(e);
+  ywStartupFailure();
 });
 function Pi(e) {
   throw new Ue(`${e} requires Node.js or a Node-compatible runtime`);

@@ -99,6 +99,7 @@ async function boot(expected) {
   } catch(e) {
     report.boot=await page.evaluate(()=>({
       sqlite:window.__yuwenLocal?.ok||false,os:!!window.WarmthOS,home:!!window.WarmthOS?.homeReady,visible:!!window.WarmthOS?.visible,
+      startupStage:document.getElementById('boot')?.dataset.startupStage,failed:document.getElementById('boot')?.dataset.startupFailed==='yes',
       app:!!window.YWVecMemApp,bundle:window.offlineBundle,body:document.body.innerText.slice(0,100)
     }));
     console.log(report.boot);
@@ -789,7 +790,7 @@ try {
     await page.goto(base+'/check.html');
     pass(drop+' 更新中斷時，角色群保留原有訊息及草稿');
   }
-  if(fm)for(drop of ['os/angel/an-library.js','os/air/album.mjs','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs','os/angel/lineup.mjs', 'os/angel/recording.mjs', 'os/air/wav.mjs','os/air/program-file.mjs']){
+  if(fm)for(drop of ['os/angel/an-library.js','os/air/album.mjs','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/recording.mjs', 'os/air/wav.mjs','os/air/program-file.mjs']){
     const state=await update();
     assert.equal(state,'redundant','缺少原創電台或書籤元件時應保留舊版');
     assert.deepEqual(await shell(old),report.original);
