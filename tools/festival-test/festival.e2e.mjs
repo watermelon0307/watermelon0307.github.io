@@ -7,6 +7,7 @@ import {openPeer,running,account} from '../link-test/isolated.mjs';
 import {api,ops,moderate} from '../link-test/market-review.mjs';
 import {script} from './story.mjs';
 
+const rill=process.env.RILL_TEST?await import('./mailbox.mjs'):null;
 const directed=process.env.STAGE_TEST_DIRECTIONS==='1';
 const all=[],shots=process.env.FESTIVAL_SHOTS;
 async function open(name,width){
@@ -82,6 +83,7 @@ const title='島嶼來信';
 const caption='一班只在日落停靠的電車，帶著一封沒有地址的信。';
 try{
   const a=await open('幕後人員',432);
+  if(rill)await rill.sample(a);
   const request={id:randomUUID(),title,rev:0,version:0,cast:[],script:script()};
   request.script.roles[0].part='PRIVATE_STAGE_195';
   request.script.scenes[0].id='PRIVATE_ID_347';
@@ -163,6 +165,7 @@ try{
     await b.act('ambience');await b.wait('#ambience [aria-pressed=true]');
     assert.doesNotMatch(await b.q('main').innerText(),/風鈴|落葉|站前的貓/);
   }
+  if(rill)await rill.live(a,b,interrupt);
   await a.act('music','paper');
   await b.q('#sound').filter({hasText:'紙飛機'}).waitFor();
   await b.act('sound');
@@ -192,6 +195,7 @@ try{
   }
   await confirm(a,'end');await b.wait('[data-act=save]');
   await words(b,'黃昏');
+  if(rill)await rill.replay(b);
   if(directed){
     await b.wait('.screen .air-rain');await b.wait('#ambience [aria-pressed=false]');
     await b.act('frame',1);await b.wait('.skin-paper .actor-art');await b.act('frame',0);
@@ -201,6 +205,7 @@ try{
   await b.tap('dialog[open] [data-act=frame][data-id="1"]');await words(b,'車站');await b.shot('replay');
   await b.act('save');
   assert.match(await b.q('pre.book').textContent(),/燈塔亮了/);
+  if(rill)assert.match(await b.q('pre.book').textContent(),/ANGEL Live · 漣漣/);
   assert.doesNotMatch(await b.q('pre.book').textContent(),/站前的貓|來賓|幕後人員|PRIVATE_/);
   await b.submit();await b.wait('#notice');
   const stored=(await b.local('core/files')).items.filter(f=>f.title.includes(title));

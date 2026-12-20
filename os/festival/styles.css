@@ -137,3 +137,39 @@
 @media(prefers-reduced-motion:reduce){
   #festival button{transition:none}
 }
+
+/* The tide box belongs to a particular performed line. */
+#festival .card.tide{background:linear-gradient(146deg,#27234c,#513461);color:#fff5e2;border:0}
+#festival .tide :is(.folio,p){color:#fff1dd}
+#festival .tide .fill{background:#ffdfad;border-color:transparent;color:#382343}
+#festival .tide-desk,#festival .tide-post,#festival .tide-box{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+#festival .tide-desk fieldset{padding:0;margin:0;border:0;display:grid;gap:5px}
+#festival .tide-desk legend{font-size:14px;color:var(--accent);font-weight:700}
+/* WebKit gives a native menu the intrinsic width of its longest option.
+   Constrain the grid track and preserve the real select and keyboard. */
+#festival .tide-desk select{
+  -webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;width:100%;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:34px;
+  background:linear-gradient(45deg,transparent 48%,var(--accent) 52%) right 17px center/6px 6px no-repeat,
+     #fff linear-gradient(135deg,var(--accent) 48%,transparent 52%) right 11px center/6px 6px no-repeat
+}
+#festival .tide-desk .row button{flex:auto}
+#festival .tide-desk label{display:grid;width:100%;grid-template-columns:minmax(0,1fr);gap:4px}
+#festival .tide-post p{font-size:14px;color:var(--muted)}
+#festival .tide-takes{padding:0 12px 14px}
+#festival .tide-tv{border-radius:16px;overflow:hidden;color:#fff;background:#191432}
+#festival .tide-tv canvas{width:100%;height:auto;display:block;aspect-ratio:16/9}
+#festival .tide-tv .spread{padding:8px 12px;font-size:14px;color:var(--gold)}
+#festival .tide-tv [data-state]{color:white;font-size:13px}
+#festival .tide-tv progress{display:block;width:100%;height:4px;border:none;accent-color:#ffdc99}
+#festival .tide-tv .tide-lines{display:grid;gap:4px;padding:12px}
+#festival .tide-lines strong{font-size:17px;line-height:1.5}
+#festival .tide-lines small{color:#dbd5ff}
+#festival .tide-tv .row{padding:0 12px 12px}
+#festival .tide-tv .row button,#festival .tide-takes button{border:1px solid #ffffff61;color:white;background:transparent;min-height:44px;padding:8px 12px;font-size:14px}
+#festival .tide-tv .row button::before{content:'○';display:inline-block;width:1.2em;margin-right:.2em}
+#festival .tide-tv .row [aria-pressed=true]::before{content:'✓'}
+#festival .tide-tv .row [aria-pressed=true]{background:#ffe5b3;color:#382142}
+#festival .tide-box+.screen{border-radius:0}
+#festival #requests:empty{display:none}
+#festival .tide-post button{min-height:44px}

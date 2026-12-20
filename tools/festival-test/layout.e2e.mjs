@@ -37,8 +37,13 @@ await withAngel(async page=>{
       const w=el.ownerDocument.defaultView;
       await new Promise(resolve=>w.requestAnimationFrame(()=>w.requestAnimationFrame(resolve)));
       const problems=[];
-      for(const n of [el,...el.querySelectorAll('#top,#main,#scroll,dialog[open],.row,.poster,.slip,.book,.card,.title,.spread,button,form,.cue-choice,.cue-card,.cue-speech,.cue-proof,.cue-sample,.cue-list')]){
+      for(const n of [el,...el.querySelectorAll('#top,#main,#scroll,dialog[open],.row,.poster,.slip,.book,.card,.title,.spread,button,form,.cue-choice,.cue-card,.cue-speech,.cue-proof,.cue-sample,.cue-list,.tide-desk,.tide-tv,.tide-lines,fieldset')]){
         if(n.clientWidth&&n.scrollWidth>n.clientWidth+2)problems.push([n.id||n.className||n.tagName,n.clientWidth,n.scrollWidth]);
+      }
+      const menu=el.querySelector('.tide-desk select');
+      if(menu){
+        const bounds=menu.getBoundingClientRect(),area=menu.closest('.tide-desk').getBoundingClientRect();
+        if(bounds.width<150||bounds.right>area.right+2)problems.push(['menu',bounds.width,area.width]);
       }
       const poster=el.querySelector('.poster');
       if(poster&&poster.querySelector('button').getBoundingClientRect().bottom>poster.getBoundingClientRect().bottom-5)problems.push('cropped button');
@@ -56,6 +61,21 @@ await withAngel(async page=>{
       await q('main').evaluate((el,l)=>el.ownerDocument.defaultView.WarmthI18n.setLang(l),l);
       await q('html[lang="'+l+'"]').waitFor();
       await check('entry',width,l);
+      await go('rill-sample');
+      await q('#sheet [data-credit]').filter({hasText:/./}).waitFor();
+      await check('rill',width,l);
+      await q('#sheet [data-act=rill-motion][aria-pressed]').waitFor();
+      if(width===320&&l==='zh-Hant'){
+        await q('#festival').evaluate(el=>{
+          const w=el.ownerDocument.defaultView;
+          w.dispatchEvent(new w.PageTransitionEvent('pagehide',{persisted:true}));
+          w.dispatchEvent(new w.PageTransitionEvent('pageshow',{persisted:true}));
+        });
+        assert.equal(await q('#sheet[open],.tide-tv').count(),0);
+        await go('rill-sample');
+        await q('#sheet .tide-tv[data-mode=playing]').waitFor();
+      }
+      await go('close');
       await go('local');
       await check('archive',width,l);
       await go('preview');

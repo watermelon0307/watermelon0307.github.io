@@ -1,5 +1,7 @@
 // Only the performed path is available to this exporter. Exclude viewer
 // identifiers, ballots and unperformed branches even from a director's copy.
+import {lines} from './rill.mjs';
+import {t} from './strings.mjs';
 import {uuid} from '../shared/uuid.mjs';
 import {fault} from './session.mjs';
 
@@ -28,6 +30,7 @@ export function pages(show,labels){
   const add=()=>result.push({id:uuid(),op:'create',kind:'text',title,text:words});
   for(const x of show.frames){
     const fields=['','','· '+x.pos+'   '+x.title,(x.speaker||labels.narration)+'\n'+x.text];
+    for(const p of x.signals||[])fields.push('ANGEL Live · '+t('漣漣')+'　'+t(lines[p.line]));
     if(Number.isInteger(x.chosen)&&x.choices[x.chosen])fields.push('→ '+x.choices[x.chosen]);
     const next=fields.join('\n'),size=encode.encode(next).length;
     if(bytes+size>limit){add();words=heading;bytes=encode.encode(heading).length;}

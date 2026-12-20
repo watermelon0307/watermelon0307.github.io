@@ -1,6 +1,8 @@
 import {h,set} from '../shared/markup.mjs';
 import {ScorePlayer,lengthMs} from '../air/music.mjs';
 import {media,voices} from '../stage/media.mjs';
+import {mailbox} from './rill-control.mjs';
+import {board} from './rill-views.mjs';
 import {Festival,fault} from './session.mjs';
 import {sound as ambient} from '../stage/ambience.mjs';
 import {listen,muted} from '../stage/cues.mjs';
@@ -26,6 +28,7 @@ const speech=media(W,()=>s.active(),code=>warn(v.message({code})));
 const target=(filter='live',catalog=false,work=null)=>({filter,catalog,work,stack:[],query:''});
 let local=null,task=false,modal=null,voice='',renderKey='',mixKey='',at=0,noticeTimer,expiryTimer;
 let topHTML='',ballotKey='',returnTo=null,voiceKey='',sceneKey='';
+const rill=mailbox({W,s,$,get:()=>modal,dialog,verify,commit,warn,message:v.message});
 const sample=rehearsal(()=>s.active(),warn);
 const effects=ambient(()=>s.active()&&!s.error&&!!sceneKey);
 
@@ -43,12 +46,15 @@ function warn(words){
 }
 function close(){
   if(!modal)return;
+  rill.covered(modal);
   sample.stop();
   if(modal.type==='voice')speech.stop();
   modal=null;sheet.close();sheet.replaceChildren();
+  rill.reveal();
 }
 function dialog(type,title,body,extra={}){
   close();notice('');
+  rill.covered();
   modal={type,...extra};
   set(sheet,v.dialog(title,body));sheet.showModal();sheet.scrollTop=0;
 }
@@ -61,12 +67,12 @@ function status(){
   if(pending&&modal)close();
   div.hidden=!pending;
   if(!pending){div.replaceChildren();return;}
-  const labels={publish:'提交審核',act:'現場',schedule:'公開預告',review:'作品庫'};
+  const labels={publish:'提交審核',act:'現場',schedule:'公開預告',air:'潮汐信箱',review:'作品庫'};
   set(div,h`<p>${t(labels[pending.method])} · ${t('尚未取得確認。重試會沿用原請求，放棄重試不會撤銷已生效的操作。')}</p>
     <div class="row">${button('retry','重試','','fill')}${button('abandon','放棄重試')}</div>`);
 }
 function stop(){
-  sample.stop();effects.stop();sceneKey='';
+  rill.stop();sample.stop();effects.stop();sceneKey='';
   speech.stop();music.release();
   clearTimeout(expiryTimer);
   mixKey=voiceKey=ballotKey='';
@@ -154,10 +160,14 @@ function draw(){
     renderKey=key;mixKey=ballotKey='';
     replace(main,x.phase==='planned'?v.waiting(x,s.time()):v.show(x,at,effects.playing));
   }
+  rill.follow(x,f);
   if($('#audience'))$('#audience').textContent=String(x.audience);
   if($('#votes')){
-    const newKey=JSON.stringify([x.phase,x.pos,at,x.totals,x.mine,lang()]);
-    if(ballotKey&&ballotKey!==newKey)replace($('#votes'),v.votes(x,x.frames[at],live));
+    const newKey=JSON.stringify([x.phase,x.pos,at,x.totals,x.mine,f?.requested,lang()]);
+    if(ballotKey&&ballotKey!==newKey){
+      replace($('#votes'),v.votes(x,x.frames[at],live));
+      replace($('#requests'),board(x,f));
+    }
     ballotKey=newKey;
   }
   sound();
@@ -287,6 +297,7 @@ async function choose(key,id,b){
     await s.refresh();return;
   }
   if(s.pending)throw fault('PENDING');
+  if(key.startsWith('rill-'))return rill.action(key,id,x?.frames?.[at]);
   if(key==='account')return W.go('Account',b);
   if(key==='stage')return W.go('Stage.html',b);
   if(key==='air')return W.go('Air.html',b);
@@ -435,6 +446,9 @@ root.addEventListener('click',e=>{
   if(!s.alive){if(act==='back')W.back();return;}
   run(()=>choose(act,id,b));
 });
+root.addEventListener('change',e=>{
+  if(e.target.name==='rill-line')run(()=>choose('rill-change','line.'+e.target.value));
+});
 root.addEventListener('submit',e=>{
   e.preventDefault();
   const data=Object.fromEntries(new FormData(e.target));
@@ -450,7 +464,8 @@ function pause(){
   if(!s.enabled)return;
   s.pause();stop();notice('');renderKey='';
   // Never keep a revoked public projection visible underneath a resume.
-  if(s.target){close();main.replaceChildren();}
+  if(s.target||modal?.type?.startsWith('rill-'))close();
+  if(s.target)main.replaceChildren();
 }
 function resume(){
   if(!s.alive||s.enabled)return;
