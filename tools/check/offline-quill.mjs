@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import {visuals,rehearse} from './offline-cues.mjs';
+import {wave,rate} from '../../os/quill/reel-mix.mjs';
 import {script} from '../festival-test/story.mjs';
 
 const id=randomUUID();
@@ -89,7 +90,32 @@ export async function rollback(page,updated=false,again=false){
       else await f.locator('article').filter({hasText:'離線剪接'}).locator('[data-reel=open]').click();
       await f.locator('[data-cut=clip] [name=caption]').waitFor();
       assert.equal(await f.locator('[name=caption]').inputValue(),'PRIVATE_CUT');
+      if(updated){
+        await btn('tab').and(f.locator('[data-value=layers]')).click();
+        if(!again){
+          const pcm=Float32Array.from({length:rate},(_,i)=>.15*Math.sin(2*Math.PI*440*i/rate));
+          const [chooser]=await Promise.all([page.waitForEvent('filechooser'),f.locator('[data-reel=pick][data-value=layer]').click()]);
+          page.once('dialog',d=>d.accept());
+          await chooser.setFiles({name:'PRIVATE_CUT.wav',mimeType:'audio/wav',buffer:Buffer.from(await wave(pcm).arrayBuffer())});
+          await f.locator('[data-cut=layer] [name=start]').fill('0.3');
+          await f.locator('[data-cut=layer] [type=submit]').click();
+          await f.locator('#reel-controls[aria-busy=false]').waitFor();
+        }
+        await f.locator('[data-cut=layer] [name=start]').waitFor();
+        assert.equal(await f.locator('[data-cut=layer] [name=start]').inputValue(),'0.3');
+        assert.equal(await btn('layer-select').count(),1);
+        assert.equal(await btn('match').count(),0);
+      }
       await btn('tab').and(f.locator('[data-value=output]')).click();
+      if(updated){
+        await btn('export').and(f.locator('[data-value=wave]')).click();
+        const sound=f.locator('.reel-result [download$=".wav"]');
+        await sound.waitFor();
+        assert.deepEqual(await sound.evaluate(async el=>{
+          const v=new Int16Array(await (await fetch(el.href)).arrayBuffer(),44);
+          return [v.length,v.subarray(0,7200).every(n=>!n),v.subarray(7200,31200).some(n=>n>3200),v.subarray(31200).every(n=>!n)];
+        }),[rate*3,true,true,true]);
+      }
       await btn('export').and(f.locator('[data-value=movie]')).click();
       await f.locator('.reel-result [download$=".mov"]').waitFor();
       if(updated){
