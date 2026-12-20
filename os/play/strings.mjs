@@ -1,5 +1,7 @@
 // Traditional Chinese is the canonical key. Translations are loaded with play only.
 const rows=`
+霧港調查社|雾港调查社|霧港探偵社|안개항 조사단|Mist Harbour
+2–6 人協力推理|2–6 人合作推理|2–6人で協力推理|2–6인 협력 추리|Co-op mystery for 2–6
 帳號已切換或登入失效，請重新開啟。|账号已切换或登录失效，请重新开启。|アカウントが変わったかログインが切れました。開き直してください。|계정이 변경되었거나 로그인이 만료되었습니다. 다시 여세요.|Account changed or session expired. Reopen this page.
 操作沒有完成，請重試。|操作没有完成，请重试。|操作できませんでした。再試行してください。|작업에 실패했습니다. 다시 시도하세요.|Action failed. Please try again.
 關閉|关闭|閉じる|닫기|Close

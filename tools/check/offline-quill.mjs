@@ -7,7 +7,7 @@ import {script} from '../festival-test/story.mjs';
 
 const id=randomUUID();
 const files=['os/Quill.html',...['app.mjs','views.mjs','document.mjs','session.mjs','strings.mjs','styles.css'].map(n=>'os/quill/'+n)];
-const shared=['yw-stage.js','os/link-api.js','os/shared/live.mjs','os/shared/markup.mjs','os/shared/uuid.mjs'];
+const shared=['yw-stage.js','os/link-api.js','os/shared/live.mjs','os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/link-room.mjs'];
 async function visit(page){
   await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
   await page.evaluate(()=>{if(WarmthOS.depth)WarmthOS.home();});

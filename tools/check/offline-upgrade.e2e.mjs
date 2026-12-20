@@ -12,6 +12,7 @@ const previous=process.env.OFFLINE_BASE||root;
 const current=await readFile(resolve(root,'sw.js'),'utf8');
 const build=current.match(/const VERSION = "([^"]+)"/)[1];
 const old='previous-offline-fixture';
+const roomScripts=process.env.OFFLINE_LINK==='1'?['os/link-guests.js','yw-official.js','yw-cores.js']:[];
 const report={checks:[],errors:[],requests:{},realPrevious:previous!==root};
 const chatApps=['1','topics'].includes(process.env.OFFLINE_CHAT)?await import('./offline-chat.mjs'):null;
 const startup=process.env.OFFLINE_STARTUP?await import('./offline-startup.mjs'):null;
@@ -68,10 +69,13 @@ async function serve(req,res,path,type){
 const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWorkers:'allow',serve});
 report.browser=browser.version();
 const errors=report.errors;
-const missing=new Set();
+const missing=new Set(),loadFailures=[];
 page.on('requestfailed',req=>{
   const u=new URL(req.url());
   if(offline && release===build && !drop && u.origin===base)missing.add(u.pathname);
+  if(u.origin===base&&req.resourceType()==='script'){
+    loadFailures.push([u.pathname,req.failure()?.errorText]);if(loadFailures.length>15)loadFailures.shift();
+  }
 });
 page.on('pageerror',e=>errors.push(e.message.slice(0,160)));
 const log=tag=>{report.requests[tag]={bytes:loaded};console.log(tag,loaded,'bytes');loaded=0;};
@@ -95,10 +99,32 @@ async function boot(expected) {
       app:!!window.YWVecMemApp,bundle:window.offlineBundle,body:document.body.innerText.slice(0,100)
     }));
     console.log(report.boot);
+    console.log('Startup diagnostics',JSON.stringify({
+      build:expected,interrupted:drop,scriptFailures:loadFailures,errors:errors.slice(-5),shell:await shell(expected)
+    }));
     throw e;
   }
   const ids=await page.evaluate(()=>[document.querySelector('meta[name="yw-build"]').content,window.offlineBundle]);
   assert.deepEqual(ids,[expected,expected],'文件與主程式必須來自同一版');
+  if(offline && roomScripts.length){
+    const verified=await page.evaluate(async({expected,files})=>{
+      const cache=await caches.open('yw-shell-'+expected);
+      const result={};
+      for(const file of files){
+        const r=await cache.match('/'+file);
+        if(!r?.ok)continue;
+        const hash=await crypto.subtle.digest('SHA-256',await r.arrayBuffer());
+        result[file]=[...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('');
+      }
+      return result;
+    },{expected,files:roomScripts});
+    for(const file of roomScripts){
+      const content=await readFile(resolve(expected===old?previous:root,file));
+      assert.equal(verified[file],createHash('sha256').update(content).digest('hex'),expected+' '+file);
+    }
+    if(expected===build)assert.equal(await page.evaluate(()=>typeof window.YWOfficial?.prepareLink),'function');
+    (report.roomDigests??={})[expected===old?'previous':'current']=verified;
+  }
   if(offline && process.env.OFFLINE_CLOUD==='1'){
     const path='yw-cloud-save.js';
     const digest=createHash('sha256').update(await readFile(resolve(expected===old?previous:root,path))).digest('hex');
@@ -169,6 +195,9 @@ const stage=process.env.OFFLINE_STAGE==='1'?await import('./offline-stage.mjs'):
 const developer=process.env.OFFLINE_SDK==='1'?await import('./offline-developer.mjs'):null;
 const quill=process.env.OFFLINE_QUILL==='1'?await import('./offline-quill.mjs'):null;
 const festival=process.env.OFFLINE_FESTIVAL==='1'?await import('./offline-festival.mjs'):null;
+const casebook=process.env.OFFLINE_CASEBOOK==='1'?await import('./offline-casebook.mjs'):null;
+const knowledge=process.env.OFFLINE_KNOWLEDGE==='1'?await import('./offline-knowledge.mjs'):null;
+const isles=process.env.OFFLINE_ISLES==='1'?await import('./offline-isles.mjs'):null;
 const voyage=process.env.OFFLINE_VOYAGE==='1'?await import('./offline-voyage.mjs'):null;
 const play=process.env.OFFLINE_PLAY==='1'?await import('./offline-play.mjs'):null;
 const table=process.env.OFFLINE_TABLE==='1'?await import('./offline-table.mjs'):null;
@@ -282,6 +311,18 @@ async function checkChat(expected) {
     if(festival&&expected===build){
       report.festival=await festival.verify(page,build,()=>boot(build));
       pass('展演離線重開劇本送審預覽，不含私人設定，不會投稿或保留觀眾資料');
+    }
+    if(casebook&&expected===build){
+      report.casebook=await casebook.verify(page,build,()=>boot(build));
+      pass('霧港調查社換版後離線開啟案件簡介和規則，不建立房間或送出邀請');
+    }
+    if(knowledge&&expected===build){
+      report.knowledge=await knowledge.verify(page,build,()=>boot(build));
+      pass('斷線更新後，知識庫可以瀏覽、寫入及搜尋，重開仍可找到兩筆資料');
+    }
+    if(isles&&expected===build){
+      report.isles=await isles.verify(page,build,()=>boot(build));
+      pass('群島保留化身和點燈進度，離線重開後可繼續旅程');
     }
     if(voyage&&expected===build){
       report.voyage=await voyage.verify(page,build,()=>boot(build));
@@ -590,10 +631,13 @@ try {
   if (widgets) report.originalWidgets=await widgets.prepare(page,old);
   if (artworks) report.originalTheme=await artworks.prepare(page,old);
   if (stage) report.originalActor=await stage.prepare(page,old);
+  if (casebook) await casebook.prepare(page,old);
+  if (knowledge) await knowledge.prepare(page,old);
   if (voyage) await voyage.prepare(page,old);
-  // Check TABLE's cold cache before visiting PLAY, which legitimately
+  // Check TABLE's cold cache before visiting PLAY or Isles. Both legitimately
   // fetches their shared clock and refresh queue (os/shared/live.mjs).
   if (table) report.originalModule=await table.prepare(page,old);
+  if (isles) await isles.prepare(page,old);
   if (play) await play.prepare(page,old);
   if (developer) await developer.prepare(page,old);
   if (quill) await quill.prepare(page,old);
@@ -665,6 +709,45 @@ try {
     finally {offline=false;await context.setOffline(false);}
     await page.goto(base+'/check.html');
     pass('展演程式更新中斷時，仍可離線核對上一版劇本');
+  }
+  if(casebook){
+    drop='os/casebook/guide.mjs';
+    const state=await update();
+    assert.equal(state,'redundant','推理提示缺件，保留前一版');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await casebook.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass('推理程式升級中斷，離線仍可開啟舊版三個案件');
+  }
+  if(knowledge){
+    drop='os/knowledge/search.mjs';
+    const state=await update();
+    assert.equal(state,'redundant','知識庫搜尋缺件，保留前一版');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await knowledge.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass('知識庫更新中斷時，仍可離線讀取及搜尋舊版卡片');
+  }
+  if(isles){
+    drop='os/isles/chart.mjs';
+    const state=await update();
+    assert.equal(state,'redundant','群島地圖缺件，保留前一版');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await isles.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass('群島地圖更新中斷時，仍可離線開啟上一版單人地圖');
   }
   if(voyage){
     drop='os/voyage/views.mjs';
@@ -794,6 +877,17 @@ try {
     await checkChat(old);
     await page.goto(base+'/check.html');
     pass('已選取的聊天擴充逐一中斷，清除半成品後仍能斷網開舊版聊天室');
+  }
+  if(roomScripts.length){
+    for(const file of roomScripts){
+      drop=file;
+      assert.equal(await update(),'redundant',file+' missing must not switch the installed app');
+      assert.deepEqual((await shell(old)).missing,[]);
+      assert.equal((await shell(build)).files,0);
+    }
+    await checkChat(old);
+    await page.goto(base+'/check.html');
+    pass('角色、模型與群聊腳本分別中斷，核對三份離線資源仍屬於同一版');
   }
   if(process.env.OFFLINE_CLOUD==='1'){
     drop='yw-cloud-save.js';

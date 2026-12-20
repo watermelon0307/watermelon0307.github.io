@@ -363,7 +363,7 @@ async function perform(act,id,el){
     dismiss(true);clearHouse();
     return;
   }
-  if(act==='app'&&['NeonEntry','Space','Files','Dream'].includes(id)){
+  if(act==='app'&&['NeonEntry','Space','Files','Dream','Isles'].includes(id)){
     if(!canLeave())return;
     dismiss(true);clearHouse();
     W.go(id+'.html',el);return;

@@ -638,6 +638,7 @@
     const dy = diaryBooks();
     let html = '<div class="ws-files">';
     if (live()) html += '<div class="ws-file"><button type="button" class="ws-file-h" data-go="Files.html"><span class="ws-file-i">' + svg('folder') + '</span><span><b>' + esc(window.WarmthI18n?.t('files.title') || '虛擬檔案') + '</b><small>' + esc(window.WarmthI18n?.t('files.sub') || '資料夾、文件、戰役紀錄與回收站') + '</small></span></button></div>';
+    if (live()) html += '<div class="ws-file"><button type="button" class="ws-file-h" data-go="Knowledge.html"><span class="ws-file-i">' + svg('note') + '</span><span><b>' + esc(window.WarmthI18n?.t('files.knowledge') || '知識庫') + '</b><small>' + esc(window.WarmthI18n?.t('files.knowledgeHint') || '專案、心智圖與摘錄搜尋') + '</small></span></button></div>';
     if (live()) html += '<div class="ws-file"><button type="button" class="ws-file-h" data-go="Stage.html"><span class="ws-file-i">' + svg('folder') + '</span><span><b>' + esc(window.WarmthI18n?.t('files.newStage') || '分鏡劇場') + '</b><small>' + esc(window.WarmthI18n?.t('files.stageNote') || '選角、劇本與多結局演出') + '</small></span></button></div>';
     // 備忘錄
     html += '<div class="ws-file"><button type="button" class="ws-file-h" data-go="Notes.dc.html"><span class="ws-file-i">' + svg('note') + '</span><span><b>備忘錄</b><small>' + esc(nd.err ? nd.err : notes.length ? notes.length + ' 則' + (locked ? '，上鎖的 ' + locked + ' 則不列出' : '') : '還沒有備忘錄') + '</small></span>' + svg('right') + '</button>';

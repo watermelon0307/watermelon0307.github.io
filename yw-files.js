@@ -26,7 +26,9 @@
       doc TEXT NOT NULL, rev INTEGER NOT NULL, updated INTEGER NOT NULL, size INTEGER NOT NULL,
       body TEXT NOT NULL, PRIMARY KEY(doc,rev))`,
     `CREATE TABLE IF NOT EXISTS os_stage (
-      doc TEXT PRIMARY KEY, castings TEXT NOT NULL, position TEXT NOT NULL, last TEXT NOT NULL)`
+      doc TEXT PRIMARY KEY, castings TEXT NOT NULL, position TEXT NOT NULL, last TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS os_stage_story (
+      doc TEXT PRIMARY KEY, base INTEGER NOT NULL, visual TEXT NOT NULL, slots TEXT NOT NULL, size INTEGER NOT NULL)`
   ];
   function open(host) {
     const {db}=host;
@@ -40,7 +42,12 @@
     db.tx(()=>{for (const statement of schema)db.run(statement);});
     const one=id=>db.get('SELECT '+fields+' FROM os_documents WHERE id=?',id);
     const usage=()=>db.get(`SELECT (SELECT count(*) FROM os_documents) AS count,
-      coalesce((SELECT sum(size) FROM os_documents),0)+coalesce((SELECT sum(size) FROM os_revisions),0) AS bytes`);
+      coalesce((SELECT sum(size) FROM os_documents),0)+coalesce((SELECT sum(size) FROM os_revisions),0)+
+      coalesce((SELECT sum(size) FROM os_stage_story),0) AS bytes`);
+    function checkCapacity(){
+      clock();
+      require(usage().bytes<=capacity,'out_of_space',409);
+    }
     // Compute visibility by walking ancestors, not by copying a privacy flag
     // onto each descendant. A trashed parent immediately hides the subtree.
     function path(id,lookup=one) {
@@ -147,7 +154,10 @@
           if (op==='purge') {
             require(body.confirm===row.title,'confirm_required');
             require(!db.get('SELECT 1 FROM os_documents WHERE parent=? LIMIT 1',id),'not_empty',409);
-            if (row.kind==='stage')db.run('DELETE FROM os_stage WHERE doc=?',id);
+            if (row.kind==='stage'){
+              db.run('DELETE FROM os_stage_story WHERE doc=?',id);
+              db.run('DELETE FROM os_stage WHERE doc=?',id);
+            }
             db.run('DELETE FROM os_revisions WHERE doc=?',id);
             db.run('DELETE FROM os_documents WHERE id=?',id);
             return {id,purged:true};
@@ -179,8 +189,9 @@
       return result;
     }
     // Typed documents share the path, capacity, revision and trash rules.
-    // Only a validated director can supply the private sidecar transaction.
-    function commitScript({id,title,text,rev},direction) {
+    // Only typed adapters below can choose the stored kind. The public
+    // write API cannot edit a structured document as generic text.
+    function commitTyped(kind,{id,title,text,rev},direction) {
       const now=clock();
       require(valid(id)&&typeof direction==='function'&&Number.isSafeInteger(rev)&&rev>=0);
       const name=normalized(title);
@@ -190,11 +201,11 @@
           require(!rev,'missing_file',404);
           const size=space(text,true);
           unique('',name.key,id);
-          db.run("INSERT INTO os_documents(id,parent,kind,title,title_key,rev,updated,size,body) VALUES(?,'','stage',?,?,1,?,?,?)",
-            id,name.title,name.key,now,size,text);
+          db.run("INSERT INTO os_documents(id,parent,kind,title,title_key,rev,updated,size,body) VALUES(?,'',?,?,?,1,?,?,?)",
+            id,kind,name.title,name.key,now,size,text);
           direction(null,false);
         } else {
-          require(row.kind==='stage'&&row.removed==null&&path(row.parent),'missing_file',404);
+          require(row.kind===kind&&row.removed==null&&path(row.parent),'missing_file',404);
           const same=db.get('SELECT body FROM os_documents WHERE id=?',id).body===text;
           const exact=same && row.title===name.title;
           require(row.rev===rev || (exact&&row.rev===rev+1),'file_changed',409);
@@ -215,9 +226,20 @@
         return one(id);
       });
       if (!result.duplicate) {
-        try { host.changed?.(result,'script'); } catch { /* already durable */ }
+        try { host.changed?.(result,kind==='stage'?'script':'knowledge'); } catch { /* already durable */ }
       }
       return result;
+    }
+    const commitScript=(data,direction)=>commitTyped('stage',data,direction);
+    const commitKnowledge=data=>commitTyped('knowledge',data,()=>false);
+    // A knowledge reference may resolve only the current, visible text.
+    // No historical body, directory path or non-text payload leaves here.
+    function source(id) {
+      clock();
+      require(valid(id));
+      const row=one(id);
+      if (!row || row.kind!=='text' || row.removed!=null || !path(row.parent)) return null;
+      return db.get("SELECT id,title,rev,body FROM os_documents WHERE id=? AND length(CAST(body AS BLOB))<=?",id,limit)||null;
     }
     function recentTitles(kind) {
       clock();
@@ -232,19 +254,21 @@
       }
       return recent;
     }
-    // A narrow Agent picker. No regular titles, paths, previous revisions or
-    // file bodies in the listing. The second operation is all-or-nothing.
-    function tableCatalog(q='',cursor=0) {
+    // Only titles for the requested document type. The Agent picker is
+    // permanently restricted to Table, regardless of caller-provided fields.
+    function catalog(kind,q='',cursor=0) {
       clock();
+      require(['table','knowledge','text'].includes(kind));
       require(typeof q==='string'&&q.length<=120&&Number.isSafeInteger(cursor)&&cursor>=0&&cursor<=items);
       const term=q.trim().normalize('NFKC').toLowerCase();
-      const rows=db.all("SELECT "+fields+" FROM os_documents WHERE kind IN ('folder','table') ORDER BY updated DESC,id LIMIT "+items);
+      const rows=db.all("SELECT "+fields+" FROM os_documents WHERE kind IN ('folder',?) ORDER BY updated DESC,id LIMIT "+items,kind);
       const index=new Map(rows.map(d=>[d.id,d])),get=id=>index.get(id);
-      const found=rows.filter(r=>r.kind==='table'&&r.removed==null&&path(r.parent,get)&&
+      const found=rows.filter(r=>r.kind===kind&&r.removed==null&&path(r.parent,get)&&
         (!term||r.title.normalize('NFKC').toLowerCase().includes(term)));
       return {items:found.slice(cursor,cursor+30).map(({id,title,rev,updated,size})=>({id,title,rev,updated,size})),
         next:cursor+30<found.length?cursor+30:null};
     }
+    const tableCatalog=(q,cursor)=>catalog('table',q,cursor);
     function tableArchive(sources) {
       clock();
       require(Array.isArray(sources)&&sources.length>=1&&sources.length<=4);
@@ -264,7 +288,7 @@
         return {items};
       });
     }
-    return Object.freeze({visible,listing,read,write,commitScript,recentTitles,tableCatalog,tableArchive});
+    return Object.freeze({visible,listing,read,write,checkCapacity,commitScript,commitKnowledge,source,catalog,recentTitles,tableCatalog,tableArchive});
   }
   root.YWFiles=Object.freeze({open});
 })(typeof globalThis!=='undefined'?globalThis:this);

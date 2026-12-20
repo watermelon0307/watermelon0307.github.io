@@ -15,6 +15,34 @@
   if (!W) return;
   var LIVE = !!W.live;
 
+  // Home computes its layout in its class fields, before the first W.adapt
+  // callback. Install the extra builtins at that boundary so custom folders,
+  // hidden icons and dock slots survive both a cold start and a storage event.
+  if (W.page === 'Home' && window.WarmthIcons) {
+    var attachHome = W.attach;
+    W.attach = function (home) {
+      var load = home.loadLay, original = home.mktIds;
+      var apps = window.WarmthIcons.APPS;
+      var extra = Object.keys(apps).filter(function (key) { return !!apps[key].market; });
+      if (typeof load === 'function' && typeof original === 'function') {
+        home.mktIds = function () { return Array.from(new Set(original.call(this).concat(extra))); };
+        home.loadLay = function () {
+          var list = this.A;
+          extra.forEach(function (key) {
+            if (list[key]) return;
+            var app = apps[key], c = parseInt(app.c[0].slice(1), 16);
+            list[key] = {
+              n: app.n, k: app.k, href: app.market, g: app.g, d: app.d,
+              glow: 'rgba(' + (c >> 16) + ',' + ((c >> 8) & 255) + ',' + (c & 255) + ',.32)'
+            };
+          });
+          return load.apply(this, arguments);
+        };
+      }
+      return attachHome.call(this, home);
+    };
+  }
+
   // TA 回覆最後的手機動作標記 [[手機 …]]：外殼的 phone-agent.js 負責執行，聊天畫面只顯示其餘的文字
   // 記帳標記 [[記帳 …]]（ledger-agent.js 跳確認卡）、[[查崗 …]]（snoop.js 跳卡片問你）、[[代購 …]]（shop-agent.js 跳確認卡）：聊天畫面都不顯示
   var PHONE_MARK = /\[\[\s*(?:手機\s+|記帳\s+|查崗|代購|美團|美团)[^\]]*\]\]/g; PHONE_MARK = new RegExp(PHONE_MARK.source + '|\\[\\[\\s*工具\\s[\\s\\S]*?\\]\\]', 'g');   // 萬物互聯的工具標記（os/mcp-agent.js，參數是 JSON，可能有 ]）

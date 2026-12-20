@@ -1366,6 +1366,38 @@ console.log("串流與 JSON 斷線、取消、分段及結算失敗通過");
   }
   console.log("Flow Studio billing guards and settlement passed");
 }
+// Group turns must not use the same slow upstream as its own fallback.
+// A real second route remains eligible under a single charge.
+for (const fallback of [false,true]) {
+  const {call,calls,ups}=upSetup({
+    up:{first:{status:503,body:"busy"},second:OK("我來畫封面。")},
+    env:{WARMTH_MODEL_BASIC:"first",WARMTH_MODEL_FALLBACK:fallback?"first,second":"first"}
+  });
+  const r=await call("POST","/v1/chat/completions",{
+    ...chatBody("daily","group-turn"),warmth:{p:"chat",k:"link",id:"group-turn"}
+  });
+  assert.deepEqual(ups.map(x=>x.model),fallback?["first","second"]:["first"]);
+  assert.equal(r.ok,fallback);
+  assert.equal(r.headers.get("x-should-retry"),fallback?null:"false");
+  assert.equal(r.headers.get("x-warmth-len"),null);
+  assert.equal(calls.filter(x=>x.fn==="warmth_consume2").length,1);
+  assert.equal(calls.find(x=>x.fn==="warmth_consume2")!.args.p_cat,"chat");
+  assert.equal(calls.filter(x=>x.fn==="warmth_refund").length,fallback?0:1);
+}
+for (const effort of ["off","low"]){
+  let cap=0;
+  const {call}=setup({env:{WARMTH_REASONING:effort},rpc:{
+    warmth_consume2:()=>({ok:true,src:"day",used:3,month:3,pack:0})},
+    upstream:body=>{
+      cap=body.max_tokens;
+      return Response.json({choices:[{message:{role:"assistant",content:"明天一起畫吧。"}}]});
+    }});
+  const r=await call("POST","/v1/chat/completions",{
+    ...chatBody("daily","room-think"),max_tokens:220,warmth:{p:"chat",k:"link",id:"room-think"}
+  });
+  assert.equal(r.status,200);
+  assert.equal(cap,effort==="off"?320:1856);
+}
 // 408 是已知的模型逾時。只在取得成功回應前換路，整輪沿用一次預扣。
 {
   const {calls, ups, call} = upSetup({
@@ -1454,7 +1486,7 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     const status = await call("GET", "/");
     assert.equal(status.status, 200);
     const health: any = await status.json();
-    assert.ok(health.ok && health.v >= 14, "公開版本可識別已更新的群聊代答");
+    assert.ok(health.ok && health.v >= 15, "公開版本可識別已更新的群聊代答");
   }
   {
     const { call, calls } = setup();
@@ -1552,6 +1584,32 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     assert.equal(result.msg?.body||"",body);
     assert.equal(calls.filter(x=>x.fn==="warmth_link__away_post").length,Number(!!body));
     assert.equal(calls.filter(x=>x.fn==="warmth_refund").length,Number(!body));
+  }
+  // Full echo, renamed echo and role boilerplate must never become a
+  // successful charged reply, even on the Edge-only away path.
+  for (const reply of ["阿澈：「阿文，這裡有兩個小文。你怎麼叫我？」",
+      "小文（其他成員）剛剛說：我是小文。", "阿文，摺起來！", "作為一個AI語言模型，我可以幫忙。"]) {
+    const question = "阿澈，這裡有兩個小文。你怎麼叫我？";
+    const {call,calls}=setup({rpc:{
+      warmth_link__away_claim:()=>claimed({owner_name:"小文",owner_tie:"叫我文姐",lines:[
+        {id:40,who:"阿澈",bot:true,self:true,seat:1,text:"文姐，摺起來！"},
+        {id:41,who:"小文",bot:false,seat:2,tie:"新同學，叫「阿文」",text:question}]}),
+      warmth_consume2:()=>({ok:true,src:"day",used:3,month:3,pack:0}),
+      warmth_link__away_release:()=>({ok:true}),warmth_refund:()=>({ok:true})
+    },upstream:r=>{
+      const sys=r.messages.filter((m:any)=>m.role==="system").map((m:any)=>m.content).join("\n");
+      const prompt=r.messages.find((m:any)=>m.role==="user").content;
+      assert.match(sys,/這次的對象是「小文（成員2）（其他成員）」/);
+      assert.ok(sys.includes("阿文") && sys.includes("文姐"));
+      assert.equal(prompt.split(question).length,2);
+      assert.doesNotMatch(sys+prompt,/風格偏好|親情設定|51.300/);
+      return Response.json({choices:[{message:{role:"assistant",content:reply}}]});
+    }});
+    assert.deepEqual(await (await call("POST","/link/away",away)).json(),{skip:true});
+    for (const fn of ["warmth_consume2","warmth_refund","warmth_link__away_release"])
+      assert.equal(calls.filter(x=>x.fn===fn).length,1,fn);
+    assert.equal(calls.filter(x=>x.fn==="warmth_link__away_post").length,0);
+    assert.equal(calls.find(x=>x.fn==="warmth_refund")!.args.p_charge,"11111111:lk:aaaaaaaa:bbbbbbbb:41");
   }
   for (const [extra,target] of [["我來遲了","阿原"],["阿澈，你帶星圖嗎？","小禾"]]) {
     let turn="";

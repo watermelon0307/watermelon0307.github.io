@@ -10,8 +10,9 @@ const files=['os/Avatar.html','os/Theater.html','os/Stage.html','os/avatar-stage
   'os/avatar.js?v=20261218a','os/avatar.css?v=20261218a','os/avatar-store.js?v=20261218a',
   'os/avatar-stage.js?v=20261218a','os/l2d-emotion.js','os/wardrobe.js',
   'os/theater.js?v=20261218b','os/theater.css?v=20261207a','yw-stage.js','yw-files.js','os/Files.html',
-  'os/shared/markup.mjs','os/shared/uuid.mjs',
-  ...['app.mjs','views.mjs','backdrop.mjs','media.mjs','cast.mjs','strings.mjs','stage.css'].map(x=>'os/stage/'+x)];
+  'os/shared/markup.mjs','os/shared/uuid.mjs','os/album-store.js',
+  ...['app.mjs','views.mjs','backdrop.mjs','media.mjs','cast.mjs','strings.mjs','stage.css',
+    'story.mjs','story.css','ambience.mjs','picture.mjs','direction.mjs','routes.mjs','sample.mjs','figures.mjs'].map(x=>'os/stage/'+x)];
 async function frame(page,name){
   const el=page.locator('.wos-win.top.ready[data-page="'+name+'"] iframe');
   return (await el.elementHandle({timeout:16000})).contentFrame();
@@ -115,6 +116,40 @@ export async function verify(page,build,data,restart){
   await rendered(again);
   await again.locator('[data-op=advance]').click();
   await again.getByText('演出結束',{exact:true}).waitFor();
+  await again.locator('#nav [data-op=finish]').click();
+  await again.locator('#back').click();
+  await again.locator('[data-op=sample]').click();
+  await again.locator('select[data-key=figure][data-i="0"]').selectOption('cat');
+  await again.locator('[data-op=save]').click();
+  await again.locator('#status').filter({hasText:'已儲存'}).waitFor();
+  await again.locator('[data-op=run]').click();
+  await again.locator('[data-op=begin]').click();
+  await again.locator('[data-op=advance]').click();
+  await again.locator('[data-op=advance]').click();
+  await again.locator('#person .actor-art').waitFor();
+  await again.locator('[data-op=marks]').click();
+  page.once('dialog',d=>d.accept('回音'));
+  await again.locator('[data-op=mark]').first().click();
+  await again.locator('#status').filter({hasText:'已記下'}).waitFor();
+  await again.locator('[data-op=choose]').last().click();
+  await again.locator('[data-op=advance]').waitFor();
+  const story=await again.evaluate(async()=>{
+    const {items}=await WOS.api('/api/core/stage?q='+encodeURIComponent('零號月台'));
+    return items.find(x=>x.title==='零號月台').id;
+  });
+  await page.evaluate(()=>window.__yuwenLocal.flush());
   await restart();
-  return {files:Object.keys(hashes).length,renderer:data.gl,offline:true,resumed:true};
+  const reader=await enter();
+  await reader.locator('[data-op=open][data-k="'+story+'"]').click();
+  await reader.locator('[data-op=marks]').click();
+  page.once('dialog',d=>d.accept());
+  await reader.locator('[data-op=recall]').click();
+  await reader.locator('[data-op=choose]').last().waitFor();
+  await reader.locator('#person .actor-art').waitFor();
+  const row=await reader.evaluate(id=>WOS.api('/api/core/stage/'+id),story);
+  assert.equal(row.slots[0].name,'回音');
+  assert.equal(row.position.scene,0);assert.equal(row.position.line,2);
+  assert.equal(row.visual.find(x=>x.id==='zero').figures.find(x=>x.role==='light').figure,'cat');
+  await restart();
+  return {files:Object.keys(hashes).length,renderer:data.gl,offline:true,resumed:true,bookmark:true};
 }

@@ -296,11 +296,11 @@ async function run() {
   await openGuestNew(fa);
   ok((await fa.getAttribute('#lksheet [data-f="away"]', 'aria-checked')) === 'true', '帶角色進來：「我不在時也能聊」預設是開的');
   let st = await sheetText(fa);
-  ok(/我不在時也能聊/.test(st) && /只有伺服器讀得到/.test(st) && /餘溫官方模型/.test(st) && /費用算叫 TA 的那個人的/.test(st) && /關掉就會清除伺服器上的角色卡/.test(st), '說明寫清楚：角色卡存到伺服器、只有伺服器讀得到、官方模型代說、誰叫誰付、關掉就清除', st.slice(0, 400));
+  ok(/我不在時也能聊/.test(st) && /只有伺服器讀得到/.test(st) && /餘溫官方模型/.test(st) && /費用算叫 TA 的那個人的/.test(st) && /關掉並連線清除成功後，伺服器才會移除角色卡/.test(st) && /帶 TA 進來並啟用代答/.test(st) && /代答時會送給官方模型處理/.test(st), '帶入時標明會上傳角色卡、官方模型代說、誰叫誰付、清除需要網路', st.slice(0, 400));
   await A.p.screenshot({ path: join(SHOTS, '01-bring-guest-away-switch.png') });
   await sfn(fa, 'away');
   st = await sheetText(fa);
-  ok(/「我不在時也能聊」關著/.test(st) && /只有 TA 的名字、頭像和說出來的話/.test(st), '關掉時說明跟著換：只傳名字、頭像和說出來的話，你不在時 TA 就安靜', st.slice(0, 400));
+  ok(!/帶 TA 進來並啟用代答/.test(st) && /「我不在時也能聊」關著/.test(st) && /只有 TA 的名字、頭像和說出來的話/.test(st), '關掉時說明跟著換：只傳名字、頭像和說出來的話，你不在時 TA 就安靜', st.slice(0, 400));
   await sfn(fa, 'away');
   await pickAndBring(fa, '阿澈');
   await openGuestNew(fb); await pickAndBring(fb, '小雪');
@@ -352,7 +352,7 @@ async function run() {
   ok(ch1.length === 1 && ch1[0].user === UID.c && ch1[0].cat === 'chat' && ch1[0].cost === 1 && /^00000000:lk:/.test(ch1[0].charge), '扣的是叫到阿澈的小魚：一般聊天一次', ch1);
   const oc = OFF.calls.slice(off0)[0];
   ok(oc && oc.sys.indexOf(PERSONA.a) >= 0 && /小禾現在不在/.test(oc.sys) && /一律全年齡/.test(oc.sys), '官方模型照阿澈的角色卡說話，知道小禾現在不在，內容一律全年齡', oc && oc.sys.slice(0, 260));
-  ok(oc && /小魚（其他成員）：阿澈 晚上要不要一起看星星？/.test(oc.user) && /阿澈（你自己）：阿澈的第\d+句話。/.test(oc.user), '看得到聊天室最近的對話（包括阿澈剛剛由小禾的裝置說的話）', oc && oc.user.slice(0, 300));
+  ok(oc && /回應小魚（其他成員）剛剛說的「阿澈 晚上要不要一起看星星？」/.test(oc.user) && oc.user.split('阿澈 晚上要不要一起看星星？').length === 2 && /阿澈（你自己）：阿澈的第\d+句話。/.test(oc.user), '看得到聊天室最近的對話（包括阿澈剛剛由小禾的裝置說的話）', oc && oc.user.slice(0, 300));
   ok(a1&&oc&&a1.t>=oc.ready&&a1.t-oc.ready<2800,'代說等模型完成後直接核對並貼出，沒有額外逐字延遲',a1&&oc&&[a1.t-oc.ready]);
   ok(oc&&oc.sys.includes('「小禾」是你的邀請人')&&oc.user.includes('回應小魚（其他成員）'),'代答分清角色主人和提問的其他真人');
   ok(!!(await until(() => fc.evaluate((t) => [...document.querySelectorAll('#lk-msgs .lk-msg.bot')].some((n) => n.innerText.indexOf(t) >= 0), '阿澈代說第1句'), 6000)), '小魚的聊天室馬上看到代說的那句');
@@ -404,7 +404,7 @@ async function run() {
   const ch3 = charges(t0);
   ok(ch3.length === 2 && ch3[0].user === UID.c && ch3[1].user === UID.b, '第一次代說扣小魚（她叫的），第二次扣阿原（他帶來的小雪叫的）', ch3.map((c) => WHO[c.user]));
   const oc2 = OFF.calls.slice(off0)[1];
-  ok(oc2 && bots[1] && oc2.user.indexOf('小雪（AI 角色）：' + bots[1].body) >= 0 && /簡短收尾/.test(oc2.user), '第二次代說看得到小雪剛說的話，而且知道該簡短收尾了', oc2 && oc2.user.slice(-260));
+  ok(oc2 && bots[1] && oc2.user.includes('回應小雪（AI 角色）剛剛說的「' + bots[1].body + '」') && oc2.user.split(bots[1].body).length === 2 && /簡短收尾/.test(oc2.user), '第二次代說看得到小雪剛說的話，而且知道該簡短收尾了', oc2 && oc2.user.slice(-260));
   await setSwitch(fb, '小雪', 'every', false);
 
   /* ============ 四、關掉「我不在時也能聊」 ============ */

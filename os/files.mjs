@@ -10,7 +10,7 @@ const state={parent:'',trash:false,q:'',cursor:0,data:null,live:false,closed:fal
 const active=()=>!state.closed&&state.live&&W.isCurrentProfile();
 const time=at=>new Intl.DateTimeFormat(I.lang(),{dateStyle:'medium',timeStyle:'short'}).format(at);
 const kb=n=>(n/1024).toLocaleString(I.lang(),{maximumFractionDigits:1})+' KiB';
-const kind=k=>t(k==='folder'?'folder':k==='table'?'table':k==='stage'?'stage':'text');
+const kind=k=>t(k==='knowledge'?'knowledge':k==='folder'?'folder':k==='table'?'table':k==='stage'?'stage':'text');
 const svg=k=>h`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${k==='folder'?'M2 6a2 2 0 012-2h5l3 3h8a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2zM2 11h20':
   k==='table'?'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15':
   'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h5'}"/></svg>`;
@@ -94,7 +94,7 @@ function render() {
     ${state.q&&button('reset',t('reset'))}
   </form>
   ${!state.trash&&h`<div class="row">
-    ${button('folder',t('newFolder'))}${button('text',t('newFile'),'primary')}
+    ${button('folder',t('newFolder'))}${button('text',t('newFile'),'primary')}${button('knowledge',t('knowledge'))}
     <label class="file">${t('import')}<input id="source" type="file" accept="text/plain,.txt,.md"></label>
   </div>`}
   ${!state.trash&&!state.q&&d.dir.length>0&&h`<nav>${button('parent',t('root'),'plain')}
@@ -158,6 +158,8 @@ function doc(d) {
     ${d.kind==='table'&&h`<p>${t('read_only')}</p>`}
     <label>${t('body')}<textarea rows="10" maxlength="131072" name="text" ${editable?'':'readonly'}>${d.body}</textarea></label>
     <div class="row">${button('download',t('export'))}${d.kind==='stage'?button('stage',t('openStage'),'primary'):button('copy',t('copy'))}</div>
+    ${d.kind==='knowledge'&&h`<p>${t('knowledgeBody')}</p>${!old&&button('knowledge',t('knowledgeOpen'),'primary')}`}
+    ${editable&&h`<div class="row">${button('knowledge',t('knowledgeLink'))}</div>`}
     ${!old&&(d.kind==='stage'||editable)&&h`<div class="row">${button('quill','ANGEL Studio')}</div>`}
     ${old&&d.kind==='stage'&&h`<p>${t('stageOld')}</p>`}
     ${d.kind==='table'&&h`<p>${t('selection')}</p><div class="row">
@@ -224,7 +226,7 @@ async function action(key,id) {
   if (key==='trash') return navigate('','',!state.trash);
   if (key==='reset') return navigate(state.parent,'',state.trash);
   if (key==='next'||key==='prev') return navigate(state.parent,state.q,state.trash,key==='next'?state.data.next:Math.max(0,state.cursor-50));
-  if (!item)return;
+  if (!item&&key!=='knowledge')return;
   if (key==='agent'&&current?.kind==='table'&&active()) {
     clear();
     return W.go('Flow.html#table='+encodeURIComponent(current.id));
@@ -253,6 +255,15 @@ async function action(key,id) {
     if (check(epoch))doc(data);
   } else if (key==='actions')prompt(item);
   else if (key==='download')exportText(current.title,$('textarea').value,current.kind==='stage');
+  else if (key==='knowledge') {
+    if (current && current.reading===current.rev && ['knowledge','text'].includes(current.kind)) {
+      if(isDirty())return say(t('knowledgeDirty'),true);
+      sessionStorage.setItem('warmth.knowledge.open',JSON.stringify({id:current.id,rev:current.rev,kind:current.kind,
+        owner:W.draftOwner(),at:Date.now()}));
+      clear();
+    } else sessionStorage.removeItem('warmth.knowledge.open');
+    W.go('Knowledge.html');
+  }
   else if (key==='quill'&&current?.reading===current?.rev&&['stage','text'].includes(current?.kind)) {
     if(!discard())return;
     sessionStorage.setItem('warmth.quill.open',JSON.stringify({file:current.id,owner:W.draftOwner(),at:Date.now()}));

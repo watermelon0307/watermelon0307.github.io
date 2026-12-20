@@ -7,6 +7,8 @@
   const sets=Object.freeze(['twilight','library','coast','sky','station','plain']);
   const feelings=Object.freeze(['neutral','happy','angry','sad','surprised','shy','relaxed','think']);
   const max=Object.freeze({roles:8,scenes:40,cues:240,lines:48,choices:6,bytes:128*1024});
+  // The envelope may contain a full script plus a full side table.
+  const maxEdition=max.bytes+64*1024+1024;
   const encode=new TextEncoder();
   function check(test,code='bad_script',status=400) {
     if (!test) throw Object.assign(new Error(code),{status});
@@ -130,6 +132,111 @@
     }
     return result.sort((a,b)=>a.role<b.role?-1:1);
   }
+  // Scene directions are private adjuncts to a stage script. Portable editions
+  // never carry an album reference, a bookmark or a private actor assignment.
+  const edition='warmth.story/1';
+  const visualKeys=Object.freeze({
+    frame:Object.freeze(['center','left','right','close','wide']),
+    light:Object.freeze(['natural','warm','cyan','dusk','mono']),
+    air:Object.freeze(['clear','rain','snow','leaves','glow']),
+    tone:Object.freeze(['glass','paper','ink']),
+    sound:Object.freeze(['mute','surf','shower','chimes','breeze'])
+  });
+  const figures=Object.freeze(['station','bell','cat','post']);
+  const slotCount=6;
+  function visual(id){
+    return {id,frame:'center',light:'natural',air:'clear',tone:'glass',sound:'mute',art:null,figures:[]};
+  }
+  function directions(data,raw,portable=false){
+    const seen=new Set(),settings=Object.keys(visualKeys);
+    const items=array(raw,0,max.scenes).map(v=>{
+      record(v,['id',...settings,'art',...(Object.hasOwn(v||{},'figures')?['figures']:[])]);
+      check(data.scenes.some(s=>s.id===v.id),'bad_scene');
+      unique(v.id,seen);
+      const row=visual(v.id);
+      for(const k of settings){
+        check(visualKeys[k].includes(v[k]),'bad_scene');
+        row[k]=v[k];
+      }
+      if(v.figures!==undefined){
+        const used=new Set();
+        row.figures=array(v.figures,0,max.roles).map(item=>{
+          record(item,['role','figure']);
+          check(data.roles.some(r=>r.id===item.role)&&figures.includes(item.figure),'bad_scene');
+          return {role:unique(item.role,used),figure:item.figure};
+        }).sort((a,b)=>a.role<b.role?-1:1);
+      }
+      if(v.art!==null){
+        check(!portable,'private_art');
+        const a=record(v.art,['id','mt','hash']);
+        check(typeof a.id==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(a.id)&&
+          Number.isSafeInteger(a.mt)&&a.mt>0&&typeof a.hash==='string'&&/^[a-f0-9]{64}$/.test(a.hash),'bad_art');
+        row.art={id:a.id,mt:a.mt,hash:a.hash};
+      }
+      return row;
+    });
+    return items.filter(v=>v.art||v.figures.length||settings.some(k=>v[k]!==visualKeys[k][0]))
+      .sort((a,b)=>a.id<b.id?-1:1);
+  }
+  function portable(data,raw) {
+    const text=script(data);
+    const views=directions(text,raw).map(x=>({...x,art:null}));
+    return {format:edition,script:text,visual:directions(text,views,true)};
+  }
+  function unpack(raw,playable=true){
+    if(typeof raw==='string'){
+      check(raw.length<=maxEdition&&encode.encode(raw).length<=maxEdition,'too_large');
+      try{raw=JSON.parse(raw);}catch{check(false);}
+    }
+    if(raw?.format!==edition)return {script:script(raw,playable),visual:[]};
+    record(raw,['format','script','visual']);
+    const story=script(raw.script,playable);
+    return {script:story,visual:directions(story,raw.visual,true)};
+  }
+  // Only a previously visited position can be memorised. Recheck reachability
+  // against the current script before resuming even a restored local backup.
+  function checkpoint(data,raw) {
+    const m=record(raw,['slot','name','at','path','line']);
+    check(Number.isInteger(m.slot)&&m.slot>=0&&m.slot<slotCount&&Number.isSafeInteger(m.at)&&m.at>0,'bad_slot');
+    const path=array(m.path,1,max.scenes);
+    check(path[0]===0&&new Set(path).size===path.length,'bad_slot');
+    path.forEach((x,i)=>{
+      check(Number.isInteger(x)&&x>=0&&x<data.scenes.length,'bad_slot');
+      if(!i)return;
+      const prev=data.scenes[path[i-1]];
+      check(prev.exit==='choose'?prev.choices.some(v=>v.to===data.scenes[x].id):prev.exit==='next'&&x===path[i-1]+1,'bad_slot');
+    });
+    check(Number.isInteger(m.line)&&m.line>=0&&m.line<data.scenes[path.at(-1)].lines.length,'bad_slot');
+    return {slot:m.slot,name:string(m.name,32),at:m.at,path:path.slice(),line:m.line};
+  }
+  function slotsOf(data,raw){
+    const seen=new Set();
+    return array(raw,0,slotCount).map(v=>{
+      const m=checkpoint(data,v);
+      check(!seen.has(m.slot),'bad_slot');
+      seen.add(m.slot);
+      return m;
+    }).sort((a,b)=>a.slot-b.slot);
+  }
+  function bookmark(data,old,slots,body,now){
+    const {action,slot}=body;
+    check(Number.isInteger(slot)&&slot>=0&&slot<slotCount,'bad_slot');
+    const found=slots.find(x=>x.slot===slot);
+    const position={...old,version:old.version+1};
+    const other=slots.filter(x=>x.slot!==slot);
+    if(action==='mark'){
+      check(old.started&&!old.finished,'position_changed',409);
+      if(found)check(body.confirm===true,'confirm_required',409);
+      const mark=checkpoint(data,{slot,name:body.name,at:now,path:old.path,line:old.line});
+      return {position,slots:slotsOf(data,[...other,mark])};
+    }
+    check(found,'bad_slot',409);
+    check(body.confirm===true,'confirm_required',409);
+    if(action==='erase')return {position,slots:other};
+    check(action==='recall','bad_slot');
+    return {position:{...position,started:true,finished:false,path:found.path.slice(),
+      scene:found.path.at(-1),line:found.line},slots};
+  }
   function initial(version=0,endings=[]) {
     return {version,scene:0,line:0,started:false,finished:false,path:[],endings};
   }
@@ -158,9 +265,30 @@
     state.line=0;
     return state;
   }
-  function open({db,current,files,guest,finished}) {
+  function open({db,current,files,guest,finished,now=Date.now}) {
     const live=()=>check(current()===true,'profile_changed',409);
     const one=id=>db.get('SELECT castings,position,last FROM os_stage WHERE doc=?',id);
+    function book(id,data,rev){
+      const saved=db.get('SELECT base,visual,slots FROM os_stage_story WHERE doc=?',id);
+      const empty={visual:[],slots:[],detached:false};
+      if(!saved)return empty;
+      // Old clients may change a script without knowing about the side table.
+      // Renames and moves do not add a revision body. Script changes do.
+      if(saved.base>rev||db.get('SELECT 1 AS n FROM os_revisions WHERE doc=? AND rev>=? LIMIT 1',id,saved.base))
+        return {...empty,detached:true};
+      return {visual:directions(data,JSON.parse(saved.visual)),slots:slotsOf(data,JSON.parse(saved.slots)),detached:false};
+    }
+    function writeBook(id,rev,visual,slots){
+      if(!visual.length&&!slots.length){
+        db.run('DELETE FROM os_stage_story WHERE doc=?',id);
+        return;
+      }
+      const text=JSON.stringify(visual),marks=JSON.stringify(slots);
+      const bytes=encode.encode(text).length+encode.encode(marks).length;
+      check(bytes<=64*1024,'too_large');
+      db.run('INSERT OR REPLACE INTO os_stage_story(doc,base,visual,slots,size) VALUES(?,?,?,?,?)',id,rev,text,marks,bytes);
+      files.checkCapacity();
+    }
     function read(id) {
       live();
       const row=files.read(id);
@@ -170,6 +298,7 @@
       const saved=JSON.parse(entry.castings);
       const actors=cast(data,saved,guest,false);
       return {id,title:row.title,rev:row.rev,updated:row.updated,script:data,cast:actors,
+        ...book(id,data,row.rev),
         missing:saved.length-actors.length,position:JSON.parse(entry.position),issue:ready(data)};
     }
     function save(request) {
@@ -179,20 +308,28 @@
       const castings=JSON.stringify(cast(data,request.cast,guest,true));
       const text=JSON.stringify(data);
       check(Number.isSafeInteger(rev)&&rev>=0&&Number.isSafeInteger(version)&&version>=0);
+      const visual=request.visual===undefined?undefined:directions(data,request.visual);
       files.commitScript({id,title,text,rev},(old,sameText)=>{
         live();
         const saved=one(id);
         if (old) {
           check(saved,'missing_file',404);
-          if(sameText&&saved.castings===castings)return false;
+          const before=book(id,sameText?data:script(files.read(id).body),old.rev);
+          if(before.detached)check(request.resetBook===true,'book_changed',409);
+          if(!sameText&&visual===undefined&&before.visual.length)check(false,'book_changed',409);
+          const look=visual??before.visual;
+          if(sameText&&saved.castings===castings&&!before.detached&&
+            JSON.stringify(look)===JSON.stringify(before.visual))return false;
           const pos=JSON.parse(saved.position);
           check(version===pos.version,'position_changed',409);
-          if(!sameText&&pos.started)check(request.reset===true,'confirm_required',409);
+          if(!sameText&&(pos.started||before.slots.length))check(request.reset===true,'confirm_required',409);
           db.run("UPDATE os_stage SET castings=?,position=?,last='' WHERE doc=?",castings,
             JSON.stringify(sameText?{...pos,version:version+1}:initial(version+1)),id);
+          writeBook(id,rev+1,look,sameText?before.slots:[]);
         } else {
           check(!saved&&version===0);
           db.run("INSERT INTO os_stage(doc,castings,position,last) VALUES(?,?,?,'')",id,castings,JSON.stringify(initial()));
+          if(visual?.length)writeBook(id,1,visual,[]);
         }
         return true;
       });
@@ -202,7 +339,13 @@
       live();
       const {rev,version,action,choice,key}=body;
       check(typeof key==='string'&&/^[0-9a-f-]{32,40}$/i.test(key));
-      const stamp=JSON.stringify([key,rev,version,action,choice]);
+      const admin=['mark','erase','recall'].includes(action);
+      if(admin){
+        check(Number.isInteger(body.slot)&&body.slot>=0&&body.slot<slotCount,'bad_slot');
+        if(action==='mark')string(body.name,32);
+      }
+      const stamp=JSON.stringify(admin?[key,rev,version,action,body.slot,action==='mark'?body.name:null,body.confirm===true]:
+        [key,rev,version,action,choice]);
       const result=db.tx(()=>{
         live();
         const row=files.read(id);
@@ -212,15 +355,19 @@
         const data=script(row.body,true);
         const old=JSON.parse(entry.position);
         const actors=cast(data,JSON.parse(entry.castings),guest,false);
-        if(entry.last===stamp)return {position:old,cast:actors,duplicate:true};
+        const bookData=book(id,data,row.rev);
+        if(admin)check(!bookData.detached,'book_changed',409);
+        if(entry.last===stamp)return {position:old,cast:actors,slots:bookData.slots,duplicate:true};
         check(version===old.version,'position_changed',409);
         if (action==='start'&&old.started&&!old.finished)check(body.reset===true,'confirm_required',409);
-        const position=next(data,old,action,choice);
+        const {position,slots}=admin?bookmark(data,old,bookData.slots,body,now()):
+          {position:next(data,old,action,choice),slots:bookData.slots};
+        if(admin&&action!=='recall')writeBook(id,rev,bookData.visual,slots);
         db.run('UPDATE os_stage SET position=?,last=? WHERE doc=?',JSON.stringify(position),stamp,id);
         live();
-        return {position,cast:actors};
+        return {position,cast:actors,slots};
       });
-      if (!result.duplicate && result.position.finished) {
+      if (!admin && !result.duplicate && result.position.finished) {
         try { finished?.(id,rev,result.position.version); } catch { /* progress committed */ }
       }
       return result;
@@ -233,5 +380,6 @@
     }
     return Object.freeze({read,save,step,festival});
   }
-  root.YWStage=Object.freeze({format,sets,feelings,max,script,ready,next,open,projection});
+  root.YWStage=Object.freeze({format,sets,feelings,max,script,ready,next,open,projection,
+    edition,maxEdition,visualKeys,figures,visual,directions,portable,unpack,slotCount});
 })(typeof globalThis!=='undefined'?globalThis:this);
