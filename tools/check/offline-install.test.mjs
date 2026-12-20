@@ -44,13 +44,14 @@ const islands=[isles,...['app.mjs','art.mjs','atlas.mjs','chart.mjs','harbor.svg
   'session.mjs','strings.mjs','styles.css','views.mjs'].map(n=>'os/isles/'+n),'os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/live.mjs'];
 const islandView=[isles3d,'os/isles/landscape.mjs','vendor/three/three.min.js'];
 const islandScore=[islesMusic,'os/air/music.mjs'];
+const stageCues=['cues.mjs','showcase.mjs','cues.css','ambience.mjs','strings.mjs','figures.mjs','backdrop.mjs'].map(k=>'os/stage/'+k);
 const quill='os/Quill.html';
 const quillFiles=[quill,...['app.mjs','views.mjs','document.mjs','session.mjs','strings.mjs','styles.css'].map(n=>'os/quill/'+n),
-  'os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/live.mjs','os/shared/link-room.mjs'];
+  'os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/live.mjs','os/shared/link-room.mjs',...stageCues];
 const festival='os/Festival.html';
 const festivalFiles=[festival,...['app.mjs','views.mjs','scene.mjs','copy.mjs','session.mjs','strings.mjs','styles.css'].map(n=>'os/festival/'+n),
   'os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/live.mjs','os/air/music.mjs','os/air/program.mjs','os/air/session.mjs',
-  'os/stage/cast.mjs','os/stage/media.mjs','os/stage/backdrop.mjs','os/stage/strings.mjs'];
+  'os/stage/cast.mjs','os/stage/media.mjs',...stageCues];
 const voyage='os/Voyage.html',cottage='os/voyage/room3d.mjs';
 const travelFiles=[voyage,...['app.mjs','views.mjs','art.mjs','home.mjs','voyage.css','stops.mjs','strings.mjs'].map(n=>'os/voyage/'+n)];
 const cottageFiles=[cottage,'os/w3d.js','os/w3d-light.js','os/w3d-gpu.js','vendor/three/three.min.js'];
@@ -97,8 +98,8 @@ const retained={
   knowledge:[knowledge],'knowledge-files':[knowledge,documents],'knowledge-outage':[knowledge],
   isles:[isles],'isles-3d':[isles,isles3d],'isles-score':[isles,islesMusic,air],'isles-all':[isles,isles3d,islesMusic,voyage,cottage],
   'isles-outage':[isles],'isles-3d-outage':[isles,isles3d],'isles-score-outage':[isles,islesMusic],
-  quill:[quill],'quill-workshop':[quill,festival,stage,documents],'quill-outage':[quill],
-  festival:[festival],'festival-troupe':[festival,air,stage],'festival-outage':[festival],'festival-set-outage':[festival],
+  quill:[quill],'quill-workshop':[quill,festival,stage,documents],'quill-outage':[quill],'quill-shot-outage':[quill],
+  festival:[festival],'festival-troupe':[festival,air,stage],'festival-outage':[festival],'festival-set-outage':[festival],'festival-css-outage':[festival],
   voyage:[voyage],cottage:[voyage,cottage],'voyage-outage':[voyage],'cottage-outage':[voyage,cottage],'voyage-core-outage':[],
   play:[play],'play-together':[play,air,table],'play-outage':[play],'live-outage':[play],'air-live-outage':[air],
   air:[air],'air-with-table':[air,table,stage],'air-outage':[air],'air-voice-outage':[trpg],'air-cast-outage':[air],
@@ -128,7 +129,7 @@ const outage={
   'casebook-outage':'os/shared/link-room.mjs',
   'knowledge-outage':'os/knowledge/sources.mjs',
   'isles-outage':'os/isles/chart.mjs','isles-3d-outage':'os/isles/landscape.mjs','isles-score-outage':'os/isles/music.mjs',
-  'quill-outage':'os/quill/document.mjs',
+  'quill-outage':'os/quill/document.mjs','quill-shot-outage':'os/stage/showcase.mjs','festival-css-outage':'os/stage/cues.css',
   'festival-outage':'os/festival/scene.mjs','festival-set-outage':'os/stage/backdrop.mjs',
   'voyage-outage':'os/voyage/views.mjs','cottage-outage':'os/voyage/room3d.mjs','voyage-core-outage':'yw-voyage.js',
   'play-outage':'os/play/game.mjs','live-outage':sharedLive,'air-live-outage':sharedLive,
