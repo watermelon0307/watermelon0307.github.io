@@ -19,7 +19,7 @@ async function makeCard(f,title,caption){
   await f.locator('[data-cut=clip] [name=caption]').waitFor();
 }
 const files=['os/Quill.html',...['app.mjs','views.mjs','document.mjs','session.mjs','strings.mjs','styles.css','tape.mjs','take-desk.mjs','take-player.mjs','take-source.mjs','take-mic.mjs',
-  'joint-model.mjs','joint-views.mjs','joint-player.mjs','joint-desk.mjs',
+  'joint-live.mjs','joint-model.mjs','joint-views.mjs','joint-player.mjs','joint-desk.mjs',
   'reel-desk.mjs','reel-views.mjs','reel-model.mjs','reel-media.mjs','reel-store.mjs','reel-play.mjs','reel-movie.mjs','reel-mix.mjs','reel-paint.mjs',
   'reel-compact.mjs','reel-webm.mjs','reel-verify.mjs'].map(n=>'os/quill/'+n)];
 const shared=['os/stage/cues.mjs','os/stage/showcase.mjs','os/stage/cues.css','os/stage/ambience.mjs','os/stage/strings.mjs','os/stage/figures.mjs','os/stage/backdrop.mjs',

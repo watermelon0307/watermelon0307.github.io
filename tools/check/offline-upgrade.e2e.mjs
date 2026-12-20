@@ -759,7 +759,7 @@ try {
   if(quill)for(drop of ['os/stage/showcase.mjs','os/quill/reel-model.mjs','os/quill/reel-store.mjs',
     'os/quill/reel-mix.mjs','os/quill/reel-desk.mjs','os/quill/reel-views.mjs','os/quill/reel-play.mjs','os/quill/reel-movie.mjs',
     'os/quill/reel-compact.mjs','os/quill/reel-webm.mjs','os/quill/reel-verify.mjs',
-    'os/quill/joint-model.mjs','os/quill/joint-views.mjs','os/quill/joint-player.mjs','os/quill/joint-desk.mjs']){
+    'os/quill/joint-live.mjs','os/quill/joint-model.mjs','os/quill/joint-views.mjs','os/quill/joint-player.mjs','os/quill/joint-desk.mjs']){
     const state=await update();
     assert.equal(state,'redundant','創作室缺少檔案檢查要保留上一版');
     assert.deepEqual(await shell(old),report.original);
