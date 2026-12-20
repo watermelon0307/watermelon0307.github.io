@@ -859,3 +859,12 @@ button.an-lv-m:active { background: var(--s2); }
   width:100%;border-radius:14px;margin:10px 0 0;padding:9px 6px;color:var(--f-ink,var(--af-text));
   background:var(--f-wash,var(--af-back));font-size:14px;line-height:1.45;
 }
+.an-partners{padding:4px 0 18px;overflow-wrap:anywhere}
+.an-partners :is([data-list],[data-current]){display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-block:12px}
+.an-partners :is([data-list],[data-current]) .an-card{margin:0}
+.an-partners p{margin:8px 0;line-height:1.55}
+.an-partners [data-notice]:empty,.an-partners [hidden]{display:none}
+.an-partners :is(button.an-lv-b,.an-btn){min-height:44px;white-space:normal;height:auto}
+.an-partners .an-btns{display:flex;gap:8px;flex-wrap:wrap}
+.an-partners .an-btns button{min-width:100px;flex:1}
+.an-partners [data-team=confirm]{color:var(--bad)}

@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 
-const files=['os/Angel.html','os/angel/an-core.js?v=20261220carry','os/angel/an-fm.js?v=20261220carry',
-  'os/angel/an-library.js?v=20261220lineup','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/shelf.mjs', 'os/angel/recording.mjs', 'os/air/voiceover.mjs', 'os/air/compressed.mjs', 'os/air/wav.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261220carry',
+const files=['os/Angel.html','os/angel/an-core.js?v=20261220partners','os/angel/an-fm.js?v=20261220partners',
+  'os/angel/an-library.js?v=20261220lineup','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs','os/angel/partners.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/shelf.mjs', 'os/angel/recording.mjs', 'os/air/voiceover.mjs', 'os/air/compressed.mjs', 'os/air/wav.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261220partners',
   'os/angel/an-club.js?v=20261220tap','os/air/album.mjs','os/air/album.css','os/air/carry.mjs','os/air/story.css','os/air/letters.mjs','os/air/story.mjs',
   'os/air/music.mjs','yw-angel-room.js'];
 
@@ -57,6 +57,39 @@ export async function rollback(page){
   await oldEpisode(page);
   assert.equal(await page.evaluate(()=>YWVecMemApp.db.getSetting('an:fm.album',null)),null);
 }
+// Save with the new API after a real upgrade. A second offline boot must
+// re-open that profile and re-evaluate the group without a model or network.
+async function offlinePartners(frame,key){
+  const info=await frame.locator('body').evaluate(async key=>{
+    const app=parent.YWVecMemApp,db=app.db;
+    const cast=['fm_morning','fm_evening'],path='/api/an/rooms/offline_fm/band';
+    const time=new Date();time.setHours(14,0,0,0);
+    const before=app.now;
+    try{
+      app.now=()=>new Date(+time);
+      if(!key){
+        db.tx(()=>{
+          db.setSetting('an:cfg',{freq:'off',ai:false});
+          for(const id of cast){
+            db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",
+              id,id,JSON.stringify({age:23,growth:{enabled:false},likes:['音樂']}),+time,+time);
+          }
+        });
+        await AN.api('/api/an/tick',{sync:true,syncOnly:true});
+      }
+      const status=await AN.api(path);
+      const base={v:1,op:'save',rev:0,cast};
+      const list=await AN.api(path+'/partners',key?{v:1,op:'use',rev:1,key}:base);
+      return {on:status.session.on,rev:list.rev,rows:list.rows,cast:list.cast||null};
+    }finally{app.now=before;}
+  },key||null);
+  const entry=key||info.rows[0].key;
+  assert.match(entry,/^bp_[A-Za-z0-9_-]{8,85}$/);
+  const names=['fm_morning','fm_evening'];
+  assert.deepEqual(info,{on:false,rev:1,rows:[{key:entry,ok:true,names}],cast:key?names:null});
+  return entry;
+}
+
 export async function verify(page,build,boot){
   const sums=await page.evaluate(async({files,build})=>{
     const cache=await caches.open('yw-shell-'+build), hashes={};
@@ -124,9 +157,11 @@ export async function verify(page,build,boot){
   await f.locator('[data-record=toggle]').click();
   if((await btn.getAttribute('aria-pressed'))!=='true')await btn.click();
   await page.waitForFunction(()=>YWVecMemApp.db.getSetting('an:fm.album',null)?.likes.includes('rain'));
+  const partners=await offlinePartners(f);
   await page.evaluate(()=>__yuwenLocal.flush());
   await boot();
   const reopened=await oldEpisode(page);
+  await offlinePartners(reopened,partners);
   assert.deepEqual(await reopened.locator('body').evaluate(()=>AN.api('/api/an/fm/story/tide1')),
     {v:1,rev:1,point:null,marks:[2]});
   await reopened.locator('#anmain [data-a=fm-album]').click();

@@ -1442,6 +1442,37 @@
       paintCtl(x);
     });
   }
+  AN.on('band-partners',async btn=>{
+    const x=b;
+    if(!x||session()||x.loading||x.setup||!shown()||!x.box.contains(btn))return;
+    const selection=x.sel.slice();
+    btn.disabled=x.loading=true;
+    btn.textContent='正在開啟…';
+    try{
+      const {openPartners}=await import('./partners.mjs');
+      if(x!==b||!shown()||!x.box.contains(btn)||session())return;
+      x.setup=openPartners({AN,box:x.box,path:base(x.id)+'/band',selection,
+        visible:()=>x===b&&shown(),
+        back(cast,room){
+          if(x!==b)return;
+          x.setup=null;
+          if(room)x.st=room;
+          x.sel=cast||selection.filter(id=>x.st.mine.some(a=>a.ok&&a.id===id));
+          paintPick(x);
+          x.box.scrollTop=0;
+          const target=x.box.querySelector(cast?'[data-a=band-original]':'[data-a=band-partners]');
+          target?.focus({preventScroll:true});
+          if(cast)AN.toast('已選 '+cast.length+' 位搭檔，請確認人選。');
+        }
+      });
+    }catch(e){
+      if(x===b&&shown()){
+        x.setup=null;
+        paintPick(x);
+        AN.toast('無法開啟常用搭檔。請更新餘溫後再試。');
+      }
+    }finally{x.loading=false;btn.disabled=false;btn.textContent='常用搭檔';}
+  });
   AN.on('band-original',async btn=>{
     const x=b;
     if(!x||x.loading||session()||x.sel.length<x.st.max.min||x.sel.length>x.st.max.cast)return;
@@ -1510,6 +1541,7 @@
     }
     if (AN.sheetEl.contains(x.box) && !AN.sheetOpen()) { leave(); return; }
     if (!shown()) { if (x.playing) x.wasPlaying = true; halt(x); paintCtl(x); return; }
+    x.setup?.resume?.();
     if (x.back) { x.back = false; refresh(x); }
     if (x.wasPlaying && !x.playing) { x.wasPlaying = false; resume(x); }
   }
@@ -1688,9 +1720,11 @@
   function paintPick(x) {
     var st = x.st, mine = st.mine, m = st.max, q = st.queue, n = x.sel.length;
     if (!st.station.open) { x.box.innerHTML = AN.empty('這個電台停播了', '停播的電台不能再一起聽；以前的紀錄都留著。'); return; }
-    if (!mine.length) { x.box.innerHTML = AN.empty('還沒有可以一起聽的角色', '一起聽要有你自己的角色。先在餘溫建立角色，ANGEL.NET 整理好帳號之後就能一起聽。'); return; }
+    const partners=AN.LIVE?'<div class="an-btns"><button type="button" class="an-btn ghost wide an-lv-b" data-a="band-partners">常用搭檔</button></div>':'';
+    if (!mine.length) { x.box.innerHTML = partners+AN.empty('還沒有可以一起聽的角色', '一起聽要有你自己的角色。先在餘溫建立角色，ANGEL.NET 整理好帳號之後就能一起聽。'); return; }
     x.box.innerHTML = '<div class="an-band-pick">' +
       '<div class="an-card an-lv-intro"><p>'+esc('選 '+m.min+'～'+m.cast+' 位你的角色，再選站內原創曲或電台「'+st.station.title+'」的網易雲歌單。')+'</p></div>' +
+      partners+
       '<div class="an-field"><span id="an-band-hl">和誰一起聽（已選 ' + n + ' 位）</span><div class="an-rows an-lv-pick" role="group" aria-labelledby="an-band-hl">' + mine.map(function (a) {
         var on = x.sel.indexOf(a.id) >= 0, dis = !a.ok || (!on && n >= m.cast);
         return '<button type="button" role="checkbox" class="an-row an-vis-o" aria-checked="' + on + '" data-cast="' + esc(a.id) + '"' + (dis ? ' aria-disabled="true"' : '') + '>' + AN.av(a, 36) +
@@ -1732,7 +1766,7 @@
     var id = el.getAttribute('data-cast'), k = b.sel.indexOf(id);
     if (k >= 0) b.sel.splice(k, 1); else b.sel.push(id);
     var y = b.box.scrollTop; paintPick(b); b.box.scrollTop = y;
-    var f = b.box.querySelector('[data-cast="' + id + '"]'); if (f) try { f.focus({ preventScroll: true }); } catch (er) { /* 略過 */ }
+    var f = Array.from(b.box.querySelectorAll('[data-cast]')).find(item=>item.dataset.cast===id); if (f) try { f.focus({ preventScroll: true }); } catch (er) { /* 略過 */ }
   });
   AN.on('band-start', function (btn) {
     var x = b;
