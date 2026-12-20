@@ -124,7 +124,7 @@ try{
     assert.equal(bytes.readUInt32LE(40),bytes.length-44);
     return bytes;
   };
-  await page.locator('#recording summary').tap();
+  await page.locator('#recording > summary').tap();
   await q('wavInfo').filter({hasText:'9.2 MB'}).waitFor();
   await q('recording').evaluate(el=>{
     el.querySelector('#prepare').click();
@@ -179,12 +179,15 @@ try{
   assert.equal(fileSrt.split(' --> ').length,3);
   await upload({...edit,title:'音樂',parts:[edit.parts[1]]});await q('title').filter({hasText:'音樂'}).waitFor();
   assert(await q('captions').isDisabled());
-  await page.locator('#recording summary').tap();
+  await page.locator('#recording > summary').tap();
   await q('quality').selectOption('stereo');await prepare();
   await wav('音樂',44100,2,48000);
   await upload({...edit,title:'短文',parts:[edit.parts[0]]});await q('title').filter({hasText:'短文'}).waitFor();
   assert(await q('level').isDisabled());
-  assert(await q('recording').isHidden());
+  assert(await q('recording').isVisible());
+  await page.locator('#recording > summary').tap();
+  assert(await q('prepare').isHidden());
+  assert(await q('voiceDesk').isVisible());
   assert(await q('download').isHidden());
   await tap('play');await goto(3020);await q('status').filter({hasText:'本期播畢'}).waitFor();
   await tap('example');await part(1);

@@ -62,3 +62,15 @@ textarea[readonly]{margin-top:14px}
 #recording button:not(#abort){background:var(--ink);color:var(--paper)}
 #wavInfo,#wavStatus{font-size:14px;color:var(--note);font-variant-numeric:tabular-nums}
 #wavStatus:empty{display:none}
+.af-takes{margin:12px 0;padding:5px 0;border-block:1px solid currentColor}
+.af-takes p {font-size:.9em;overflow-wrap:anywhere;margin:10px 0}
+.af-takes [data-script] {font-size:1em;white-space:pre-wrap}
+.af-takes label{display:grid;gap:6px;margin:10px 0}
+.af-takes select,.af-takes input {min-height:44px;width:100%;box-sizing:border-box;min-width:0}
+.af-take-buttons {display:flex;flex-wrap:wrap;gap:8px}
+.af-takes [data-take-error]:not(:empty){padding-inline-start:8px;border-inline-start:3px solid currentColor}
+.af-takes [hidden]{display:none!important}
+#mix{margin-top:12px;border-top:1px solid var(--edge);padding-top:12px}
+#mix [data-clock]{color:var(--note);font-variant-numeric:tabular-nums}
+#mix [data-subtitle]{white-space:pre-wrap;overflow-wrap:anywhere}
+#mix [data-seek]{width:100%;min-height:44px;margin:0;accent-color:var(--play)}

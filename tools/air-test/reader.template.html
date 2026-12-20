@@ -79,7 +79,8 @@
     </div>
     <details id="recording" hidden>
       <summary>製作整集 WAV 音檔</summary>
-      <p>配樂直接在這一頁製作，不含人聲。純字幕段落會留白，和「下載字幕 SRT」的時間一致。請保持頁面開啟。</p>
+      <p>預設只匯出配樂，純字幕段落留白。可為每段加入一份 WAV，時間會和字幕對齊。上方播放器仍播放原本的配樂和字幕。</p>
+      <div id="voiceDesk"></div>
       <label for="quality">音檔品質</label>
       <select id="quality">
         <option value="mobile">手機版 · 24 kHz 單聲道</option>
@@ -89,7 +90,15 @@
       <div class="options">
         <button id="prepare">準備 WAV 音檔</button>
         <button id="abort" hidden>取消準備</button>
-        <button id="download" hidden>下載 WAV</button>
+      </div>
+      <div id="mix" hidden>
+        <div class="options">
+          <button id="hear" data-record="preview">試聽音檔</button>
+          <span data-clock></span>
+        </div>
+        <input data-seek type="range" min="0" step="10" value="0" aria-label="準備好的 WAV 播放位置">
+        <p data-subtitle dir="auto"></p>
+        <div class="options"><button id="download" hidden>下載 WAV</button></div>
       </div>
       <p id="wavStatus" role="status"></p>
     </details>

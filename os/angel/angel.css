@@ -822,3 +822,10 @@ button.an-lv-m:active { background: var(--s2); }
 
 .fm-editor .fm-e-files { display: grid; gap: 8px; margin: 15px 0; }
 .fm-editor .fm-e-files button { text-align: left; overflow-wrap: anywhere; }
+.fm-recording .af-takes { border-block:1px solid var(--line); margin:14px 0; padding:6px 0 }
+.fm-recording .af-takes p { font-size:14px;line-height:1.55 }
+.fm-recording .af-takes [data-script] { font-size:16px;overflow-wrap:anywhere;white-space:pre-wrap }
+.fm-recording .af-takes .af-take-buttons { display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 }
+.fm-recording .af-takes input[type=range] { min-height:44px;width:100%;padding:0 }
+.fm-recording .af-takes [data-take-error]:not(:empty) { border-inline-start:3px solid currentColor;padding-inline-start:9px }
+.fm-recording .af-takes [hidden],.fm-recording button[data-record=render][hidden]{display:none!important}

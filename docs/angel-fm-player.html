@@ -74,6 +74,18 @@ textarea[readonly]{margin-top:14px}
 #recording button:not(#abort){background:var(--ink);color:var(--paper)}
 #wavInfo,#wavStatus{font-size:14px;color:var(--note);font-variant-numeric:tabular-nums}
 #wavStatus:empty{display:none}
+.af-takes{margin:12px 0;padding:5px 0;border-block:1px solid currentColor}
+.af-takes p {font-size:.9em;overflow-wrap:anywhere;margin:10px 0}
+.af-takes [data-script] {font-size:1em;white-space:pre-wrap}
+.af-takes label{display:grid;gap:6px;margin:10px 0}
+.af-takes select,.af-takes input {min-height:44px;width:100%;box-sizing:border-box;min-width:0}
+.af-take-buttons {display:flex;flex-wrap:wrap;gap:8px}
+.af-takes [data-take-error]:not(:empty){padding-inline-start:8px;border-inline-start:3px solid currentColor}
+.af-takes [hidden]{display:none!important}
+#mix{margin-top:12px;border-top:1px solid var(--edge);padding-top:12px}
+#mix [data-clock]{color:var(--note);font-variant-numeric:tabular-nums}
+#mix [data-subtitle]{white-space:pre-wrap;overflow-wrap:anywhere}
+#mix [data-seek]{width:100%;min-height:44px;margin:0;accent-color:var(--play)}
 
 </style>
 </head>
@@ -143,7 +155,8 @@ textarea[readonly]{margin-top:14px}
     </div>
     <details id="recording" hidden>
       <summary>製作整集 WAV 音檔</summary>
-      <p>配樂直接在這一頁製作，不含人聲。純字幕段落會留白，和「下載字幕 SRT」的時間一致。請保持頁面開啟。</p>
+      <p>預設只匯出配樂，純字幕段落留白。可為每段加入一份 WAV，時間會和字幕對齊。上方播放器仍播放原本的配樂和字幕。</p>
+      <div id="voiceDesk"></div>
       <label for="quality">音檔品質</label>
       <select id="quality">
         <option value="mobile">手機版 · 24 kHz 單聲道</option>
@@ -153,7 +166,15 @@ textarea[readonly]{margin-top:14px}
       <div class="options">
         <button id="prepare">準備 WAV 音檔</button>
         <button id="abort" hidden>取消準備</button>
-        <button id="download" hidden>下載 WAV</button>
+      </div>
+      <div id="mix" hidden>
+        <div class="options">
+          <button id="hear" data-record="preview">試聽音檔</button>
+          <span data-clock></span>
+        </div>
+        <input data-seek type="range" min="0" step="10" value="0" aria-label="準備好的 WAV 播放位置">
+        <p data-subtitle dir="auto"></p>
+        <div class="options"><button id="download" hidden>下載 WAV</button></div>
       </div>
       <p id="wavStatus" role="status"></p>
     </details>
@@ -471,8 +492,8 @@ async function renderTrack(track,{compact=false,signal}={}){
 // All 48 s cues use the same encoder as the album download. Concatenate
 // immutable PCM slices, not multiple RIFF headers. Repeated tracks and
 // silence reference existing blobs, avoiding an episode-sized PCM array.
-export async function renderWav(item,{compact=true,signal,progress=()=>{}}={}){
-  if(!Array.isArray(item?.chapters)||item.chapters.length>12||!item.chapters.some(c=>c.score))
+export async function renderWav(item,{compact=true,signal,progress=()=>{},captionBed=false}={}){
+  if(!Array.isArray(item?.chapters)||!item.chapters.length||item.chapters.length>12||(!captionBed&&!item.chapters.some(c=>c.score)))
     throw Error('no score');
   let cursor=0;
   for(const part of item.chapters){
@@ -510,8 +531,388 @@ export async function renderWav(item,{compact=true,signal,progress=()=>{}}={}){
   return file;
 }
 
+// Preview the exact PCM file. Read at most two seconds per block instead
+// of handing a long Blob to a native media element or decoding it all at once.
+export function listen(q,item,file,compact,visible,failed){
+  const time=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
+  const {rate,channels,stride}=wavFormat(compact);
+  const frames=(file.size-44)/stride;
+  const seek=q('[data-seek]'),clock=q('[data-clock]'),caption=q('[data-subtitle]');
+  const toggle=q('[data-record=preview]');
+  let at=0,job=null,restart=false,dead=false;
+  function paint(){
+    const ms=Math.floor(1000*at/rate);
+    const stamp=time(ms)+' / '+time(item.total);
+    seek.value=String(ms);
+    if(clock.textContent!==stamp){clock.textContent=stamp;seek.setAttribute('aria-valuetext',stamp);}
+    const part=item.chapters.find(c=>ms>=c.from&&ms<c.to);
+    const line=part?.text||trackNames[part?.score]||'';
+    if(caption.textContent!==line)caption.textContent=line;
+    const label=job?'暫停試聽':at===frames?'再聽一次':at?'繼續試聽':'試聽音檔';
+    if(toggle.textContent!==label)toggle.textContent=label;
+  }
+  function stop(){
+    const prev=job;
+    job=null;
+    if(prev){
+      clearInterval(prev.tick);
+      clearTimeout(prev.startup);
+      prev.ctx.close().catch(()=>{});
+    }
+    paint();
+  }
+  function reject(j){
+    if(job!==j)return;
+    stop();
+    if(!dead&&visible())failed();
+  }
+  async function fill(j){
+    if(j.reading||j.cursor>=frames)return;
+    j.reading=true;
+    const ctx=j.ctx;
+    try{
+      while(job===j&&j.cursor<frames&&(j.origin===null||j.origin+j.cursor/rate<ctx.currentTime+1.1)){
+        const n=Math.min(2*rate,frames-j.cursor),start=44+stride*j.cursor;
+        const raw=await file.slice(start,start+n*stride).arrayBuffer();
+        if(job!==j)return;
+        if(!visible()||raw.byteLength!==n*stride)throw Error('read');
+        const pcm=new DataView(raw),chunk=ctx.createBuffer(channels,n,rate);
+        for(let ch=0;ch<channels;ch++){
+          const data=chunk.getChannelData(ch);
+          for(let i=0;i<n;i++)data[i]=pcm.getInt16(i*stride+ch*2,true)/32768;
+        }
+        const source=ctx.createBufferSource();
+        source.buffer=chunk;
+        source.connect(ctx.destination);
+        const earliest=ctx.currentTime+.035;
+        if(j.origin===null||j.origin+j.cursor/rate<earliest)
+          j.origin=earliest-j.cursor/rate;
+        source.start(j.origin+j.cursor/rate);
+        j.cursor+=n;
+        clearTimeout(j.startup);
+      }
+    }catch{reject(j);}
+    finally{j.reading=false;}
+  }
+  function tick(j){
+    if(job!==j)return;
+    if(!visible()||j.ctx.state!=='running'){reject(j);return;}
+    if(j.origin!==null)at=Math.min(j.cursor,Math.max(at,Math.floor((j.ctx.currentTime-j.origin)*rate)));
+    if(at>=frames){stop();return;}
+    paint();fill(j);
+  }
+  async function play(){
+    if(job||dead||!visible())return;
+    if(at===frames)at=0;
+    let j;
+    try{
+      const ctx=new (globalThis.AudioContext||globalThis.webkitAudioContext)();
+      j=job={ctx,cursor:at,origin:null,reading:false};
+      j.startup=setTimeout(()=>reject(j),7000);
+      paint();
+      await ctx.resume();
+      if(job!==j)return;
+      if(ctx.state!=='running'){reject(j);return;}
+      j.tick=setInterval(()=>tick(j),125);
+      tick(j);
+    }catch{if(j)reject(j);else failed();}
+  }
+  seek.oninput=()=>{
+    const ms=Number(seek.value);
+    if(job){restart=true;stop();}
+    at=Math.max(0,Math.min(frames,Math.round(ms*rate/1000)));
+    paint();
+  };
+  seek.onchange=()=>{
+    if(restart&&at<frames)play();
+    restart=false;
+  };
+  paint();
+  return {
+    toggle(){restart=false;if(job)stop();else play();},
+    pause(){restart=false;if(job)stop();},
+    destroy(){dead=true;stop();seek.oninput=seek.onchange=null;caption.textContent='';}
+  };
+}
+
+
+// One explicit local PCM take per chapter. Never serialise audio into an FM
+// document, inspect a file name, open a microphone or send media to a service.
+const takeBytes=16*1024*1024,totalBytes=48*1024*1024;
+const takeError=code=>Object.assign(Error(code),{code});
+function checkTake(signal){
+  if(signal?.aborted)throw new DOMException('cancelled','AbortError');
+}
+export async function readTake(input,duration){
+  if(!Number.isSafeInteger(duration)||duration<=0||duration>73600)throw takeError('duration');
+  if(!Number.isSafeInteger(input?.size)||input.size<46||typeof input.arrayBuffer!=='function')throw takeError('format');
+  if(input.size>takeBytes)throw takeError('large');
+  const buffer=await input.arrayBuffer();
+  if(input.size!==buffer.byteLength)throw takeError('format');
+  const view=new DataView(buffer);
+  const tag=p=>view.getUint32(p,false),u16=p=>view.getUint16(p,true),u32=p=>view.getUint32(p,true);
+  if(tag(0)!==0x52494646||u32(4)!==buffer.byteLength-8||tag(8)!==0x57415645)throw takeError('format');
+  let rate=0,channels=0,start=0,size=0,count=0;
+  for(let p=12;p<buffer.byteLength;){
+    if(++count>128||p+8>buffer.byteLength)throw takeError('format');
+    const chunk=tag(p),n=u32(p+4),at=p+8;
+    p=at+n+(n&1);
+    if(p>buffer.byteLength)throw takeError('format');
+    if(chunk===0x666d7420){
+      if(rate||n<16||u16(at)!==1||u16(at+14)!==16)throw takeError('format');
+      channels=u16(at+2);
+      rate=u32(at+4);
+      if((channels!==1&&channels!==2)||rate<8000||rate>48000||
+        u16(at+12)!==channels*2||u32(at+8)!==rate*channels*2)throw takeError('format');
+    }
+    if(chunk===0x64617461){
+      if(start||!rate||!n||n%(channels*2))throw takeError('format');
+      start=at;size=n;
+    }
+  }
+  if(!size)throw takeError('format');
+  const frames=size/(2*channels);
+  const ms=Math.ceil(frames*1000/rate);
+  if(ms>duration)throw takeError('long');
+  if(ms<80)throw takeError('short');
+  const data=new Uint8Array(buffer,start,size);
+  if(!data.some(b=>b!==0))throw takeError('silent');
+  // Strip all headers and metadata. The snapshot cannot change after review.
+  return Object.freeze({rate,channels,frames,ms,pcm:new Blob([data])});
+}
+
+// 24-tap windowed sinc for speech. Limit the pass band when downsampling.
+// Coefficients are shared across a channel pair and all whole-second blocks.
+function resampler(from,to){
+  if(from===to)return null;
+  const cutoff=Math.min(1,to/from)*.94;
+  return Array.from({length:256},(_,phase)=>{
+    const kernel=new Float32Array(24);
+    let sum=0;
+    for(let j=0;j<24;j++){
+      const t=j-11-phase/256,x=Math.PI*t*cutoff;
+      const w=(1+Math.cos(Math.PI*t/12))/2;
+      kernel[j]=(x===0?1:Math.sin(x)/x)*w;
+      sum+=kernel[j];
+    }
+    return kernel.map(v=>v/sum);
+  });
+}
+function channelReader(take,buffer,rate){
+  const data=new DataView(buffer),kernel=resampler(take.rate,rate);
+  const sample=(i,ch)=>data.getInt16((i*take.channels+ch)*2,true);
+  if(!kernel)return sample;
+  return (n,ch)=>{
+    const pos=n*take.rate/rate;
+    const k=Math.floor(pos),weights=kernel[Math.floor(256*(pos-k))];
+    const start=k-11;
+    let value=0;
+    for(let j=Math.max(0,-start),last=Math.min(24,take.frames-start);j<last;j++)
+      value+=weights[j]*sample(start+j,ch);
+    return value;
+  };
+}
+function ceiling(v){
+  const a=Math.abs(v);
+  if(a<27000)return Math.round(v);
+  return Math.sign(v)*Math.round(27000+5300*Math.tanh((a-27000)/5300));
+}
+async function mixPart(source,format,c,layer,signal){
+  const {take,delay,under}=layer,{rate,stride,bytes,channels}=format;
+  const base=44+bytes(c.from);
+  const frames=(bytes(c.to)-bytes(c.from))/stride;
+  const begin=Math.round(delay*rate/1000);
+  const end=begin+Math.round(take.frames*rate/take.rate);
+  if(end>frames+1)throw takeError('long');
+  const samples=await take.pcm.arrayBuffer();
+  checkTake(signal);
+  const voice=channelReader(take,samples,rate);
+  const blocks=[],ramp=rate*.008;
+  for(let first=0;first<frames;first+=rate){
+    checkTake(signal);
+    const length=Math.min(rate,frames-first);
+    const part=source.slice(base+first*stride,base+(first+length)*stride);
+    if(first+length<begin-.24*rate||first>end+.45*rate){
+      blocks.push(part);
+      continue;
+    }
+    const out=new DataView(await part.arrayBuffer());
+    checkTake(signal);
+    for(let i=0;i<length;i++){
+      const n=first+i;
+      const blend=Math.max(0,Math.min(1,1+(n-begin)/(.24*rate),1+(end-n)/(.45*rate)));
+      const backing=1-(1-under/100)*blend;
+      if(!blend)continue;
+      const spoken=n>=begin&&n<end;
+      const fade=spoken?Math.min(1,(n-begin)/ramp,(end-n)/ramp):0;
+      const left=spoken?voice(n-begin,0):0;
+      const right=spoken&&take.channels===2?voice(n-begin,1):left;
+      for(let ch=0;ch<channels;ch++){
+        const sample=channels===1?(left+right)*.5:ch?right:left;
+        const p=i*stride+ch*2;
+        out.setInt16(p,ceiling(out.getInt16(p,true)*backing+sample*fade),true);
+      }
+    }
+    blocks.push(out.buffer);
+    // Yield to input and cancellation between bounded blocks.
+    if((first/rate)%3===0)await new Promise(ok=>setTimeout(ok,0));
+  }
+  return new Blob(blocks);
+}
+export async function renderWithTakes(item,layers,{compact=true,signal,progress=()=>{}}={}){
+  if(!layers?.size)return renderWav(item,{compact,signal,progress});
+  const format=wavFormat(compact),{header,bytes}=format;
+  let cursor=0,sum=0,found=0;
+  if(!Array.isArray(item?.chapters)||!item.chapters.length||item.chapters.length>12)throw takeError('duration');
+  for(const [i,c] of item.chapters.entries()){
+    if(c.i!==i||c.from!==cursor||!Number.isSafeInteger(c.to)||c.to<=cursor||c.to-cursor>73600)throw takeError('duration');
+    cursor=c.to;
+    if(!layers.has(i))continue;
+    const {take,under,delay}=layers.get(i);
+    if(!Number.isSafeInteger(delay)||delay<0||delay+take.ms>c.to-c.from||
+       ![0,20,35,60,100].includes(under)||take.frames*take.channels*2!==take.pcm.size)throw takeError('long');
+    sum+=take.pcm.size;found++;
+  }
+  if(cursor!==item.total||sum>totalBytes||found!==layers.size)throw takeError('duration');
+  checkTake(signal);
+  // Reuse the immutable bed of one-second silence blocks for caption-only mixes too.
+  const source=await renderWav(item,{compact,signal,progress,captionBed:true});
+  const all=[header(item.total)];
+  for(const c of item.chapters){
+    checkTake(signal);
+    if(layers.has(c.i)){
+      progress(c.i+1,item.chapters.length,c.score,true);
+      all.push(await mixPart(source,format,c,layers.get(c.i),signal));
+    }else all.push(source.slice(44+bytes(c.from),44+bytes(c.to)));
+  }
+  checkTake(signal);
+  const file=new Blob(all,{type:'audio/wav'});
+  if(file.size!==44+bytes(item.total))throw takeError('duration');
+  return file;
+}
+
+// Shared by the owned-episode export and the standalone reader. The file
+// picker is independent of this view's text controls; it is cleared as soon
+// as a file is chosen, even on error. Unsaved local audio never leaves here.
+export function voiceDesk(node,item,{alive=()=>true,changed=()=>{}}={}){
+  let seq=0,busy=false,locked=false,closed=false;
+  const layers=new Map();
+  const sec=ms=>Number((ms/1000).toFixed(3))+' 秒';
+  node.innerHTML=`<details class="af-takes">
+    <summary>加入自己的 WAV 旁白</summary>
+    <p>只選有權使用的音檔。每段一份 16 位元 PCM WAV，8–48 kHz，單聲道或雙聲道。每份最多 16 MB，整集旁白最多 48 MB。</p>
+    <label>選擇段落<select data-segment></select></label>
+    <p data-script dir="auto"></p>
+    <p data-span></p>
+    <input type="file" data-take accept=".wav,audio/wav,audio/x-wav" hidden>
+    <div class="af-take-buttons"><button type="button" data-pick>選取 WAV</button>
+    <button type="button" data-remove hidden>移除這段旁白</button></div>
+    <div data-controls hidden>
+      <label>開始時間 <span data-position></span><input type="range" min="0" step="100" value="0" data-delay></label>
+      <label data-back>旁白期間的配樂音量<select data-under>
+        <option value="0">靜音</option><option value="20">20%</option><option value="35">35%</option>
+        <option value="60">60%</option><option value="100">維持原音量</option>
+      </select></label>
+    </div>
+    <p role="status" data-take-note></p>
+    <p role="alert" data-take-error></p>
+    <p>旁白只加入本次 WAV 匯出，與字幕共用原時間軸。不會上傳或寫進節目稿。更換節目或關閉匯出頁面後需重新選取。</p>
+    </details>`;
+  const q=key=>node.querySelector('[data-'+key+']');
+  const parts=q('segment'),upload=q('take'),delay=q('delay'),under=q('under');
+  const current=()=>!closed&&alive()&&node.isConnected;
+  const index=()=>Number(parts.value);
+  const show=()=>{
+    const i=index(),layer=layers.get(i),part=item.chapters[i];
+    const duration=part.to-part.from;
+    q('script').textContent=part.text||'本段沒有字幕。';
+    q('span').textContent='本段 '+sec(duration)+(layer?'　·　旁白 '+sec(layer.take.ms):'');
+    q('controls').hidden=q('remove').hidden=!layer;
+    q('pick').textContent=layer?'更換 WAV':'選取 WAV';
+    if(layer){
+      delay.max=Math.floor((duration-layer.take.ms)/100)*100;
+      delay.value=layer.delay;
+      q('position').textContent='段落開始後 '+sec(layer.delay);
+      delay.setAttribute('aria-valuetext',q('position').textContent);
+      q('back').hidden=!part.score;
+      under.value=layer.under;
+    }
+    for(const option of parts.options){
+      const n=Number(option.value),c=item.chapters[n];
+      option.textContent=(n+1)+' · '+(trackNames[c.score]||'純字幕')+(layers.has(n)?'　已配音':'');
+    }
+    q('take-note').textContent=busy?'正在檢查音檔…':layers.size?'已替 '+layers.size+' / '+item.chapters.length+' 段加入旁白。準備 WAV 後才會合成。':'尚未加入旁白。';
+    for(const el of node.querySelectorAll('button,input,select'))el.disabled=busy||locked;
+    if(layer&&Number(delay.max)===0)delay.disabled=true;
+    node.setAttribute('aria-busy',String(busy));
+  };
+  const errors={
+    long:'旁白超過這個段落的長度，請先剪短再加入。',
+    short:'音檔短於 0.08 秒。',large:'單份 WAV 不能超過 16 MB。',
+    format:'請選 16 位元的 PCM WAV 音檔，取樣率 8–48 kHz。',
+    budget:'整集旁白超過 48 MB。請先移除部分旁白或縮小音檔。',
+    silent:'這份音檔只有靜音，請換一份。'
+  };
+  for(const part of item.chapters){
+    const opt=document.createElement('option');opt.value=part.i;parts.add(opt);
+  }
+  parts.onchange=()=>{q('take-error').textContent='';show();};
+  q('pick').onclick=()=>{if(current()&&!busy&&!locked)upload.click();};
+  upload.onchange=async()=>{
+    const file=upload.files?.[0];
+    upload.value='';
+    if(!file||busy||locked||!current())return;
+    const id=++seq,i=index(),part=item.chapters[i];
+    const previous=layers.get(i);
+    q('take-error').textContent='';
+    busy=true;
+    changed();show();
+    try{
+      const take=await readTake(file,part.to-part.from);
+      if(!current()||seq!==id)return;
+      let size=take.pcm.size;
+      for(const [k,r] of layers)if(k!==i)size+=r.take.pcm.size;
+      if(size>totalBytes)throw takeError('budget');
+      layers.set(i,{take,delay:0,under:35});
+    }catch(e){
+      if(!current()||seq!==id)return;
+      q('take-error').textContent=(errors[e?.code]||'無法讀取音檔，請重新選取。')+(previous?' 原旁白已保留。':'');
+    }finally{
+      if(!closed&&seq===id){
+        busy=false;
+        show();
+        if(current())changed();
+      }
+    }
+  };
+  const modify=remove=>{
+    if(locked||busy||!current())return;
+    const i=index(),layer=layers.get(i);
+    if(!layer)return;
+    if(remove)layers.delete(i);
+    else layers.set(i,{take:layer.take,delay:Number(delay.value),under:Number(under.value)});
+    q('take-error').textContent='';
+    changed();
+    show();
+  };
+  q('remove').onclick=()=>modify(true);
+  delay.oninput=under.onchange=()=>modify(false);
+  show();
+  return {
+    get size(){return layers.size;},
+    silentMs(){return item.chapters.reduce((n,c)=>c.score?n:n+c.to-c.from-(layers.get(c.i)?.take.ms||0),0);},
+    get busy(){return busy;},
+    snapshot(){
+      if(busy||!current())throw takeError('closed');
+      return new Map(layers);
+    },
+    lock(on){locked=on;if(!closed)show();},
+    destroy(){closed=true;++seq;layers.clear();node.replaceChildren();}
+  };
+}
+
 // A portable, single-document reader. It runs with no profile, storage,
-// service worker or network access. Only embedded local instruments play.
+// service worker or network access. Mix only explicitly selected WAV files.
 
 export function mountReader(example){
   const el=id=>document.getElementById(id);
@@ -585,6 +986,7 @@ export function mountReader(example){
   }
   play.onclick=async()=>{
     if(busy||playing){pause('已暫停。');return;}
+    preview?.pause();
     if(at>=show.total)jump(0);
     const id=++generation;
     busy=true;
@@ -645,7 +1047,12 @@ export function mountReader(example){
     el('captions').disabled=!data.chapters.some(c=>c.text);
     sounding=data.chapters.some(c=>c.score);
     el('recording').open=false;
-    el('recording').hidden=!sounding;
+    el('recording').hidden=false;
+    desk?.destroy();
+    desk=voiceDesk(el('voiceDesk'),show,{
+      alive:()=>show===data,
+      changed:()=>discard()
+    });
     discard();
     el('level').disabled=!sounding;
     put('status',sounding?'按播放開始。配樂搭配字幕，沒有語音。':'按播放開始。這一期只有字幕。');
@@ -718,47 +1125,70 @@ export function mountReader(example){
     setTimeout(()=>URL.revokeObjectURL(link.href),45000);
     notify('已送出下載請求。若沒有檔案，請改用瀏覽器開啟。');
   }
-  let build=null,audioFile=null;
+  let build=null,audioFile=null,desk=null,preview=null;
   const compact=()=>el('quality').value==='mobile';
   function discard(message=''){
     build?.abort();build=null;
+    preview?.destroy();preview=null;
+    el('mix').hidden=true;
     audioFile=null;
     el('quality').disabled=false;
     el('download').hidden=el('abort').hidden=true;
-    const supported=!!(globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext);
-    el('prepare').hidden=!supported;
+    const supported=!sounding||!!(globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext);
+    desk?.lock(false);
+    el('prepare').hidden=!supported||(!sounding&&!desk?.size);
+    el('prepare').disabled=!!desk?.busy;
+    put('prepare',desk?.size?'準備含旁白的 WAV':'準備 WAV 音檔');
     const size=44+wavFormat(compact()).bytes(show.total);
-    const silence=show.chapters.reduce((n,c)=>c.score?n:n+c.to-c.from,0);
+    const silence=desk.silentMs();
     put('wavInfo',mmss(show.total)+'　·　約 '+(size/1e6).toFixed(1)+' MB'+
-      (silence?'　·　留白 '+Number((silence/1000).toFixed(2))+' 秒':''));
-    put('wavStatus',supported?message:'這個瀏覽器無法製作 WAV。仍可下載稿件和字幕。');
+      (silence?'　·　留白 '+Number((silence/1000).toFixed(3))+' 秒':''));
+    put('wavStatus',supported?(message||(!sounding&&!desk?.size?'先選取旁白，再準備音檔。':'')):'這個瀏覽器無法製作 WAV。仍可下載稿件和字幕。');
   }
   el('quality').onchange=()=>{discard();notify('');};
   el('abort').onclick=()=>{discard('已取消，沒有下載。');el('prepare').focus();};
-  el('recording').ontoggle=()=>{if(!el('recording').open&&build)discard('已取消。');};
+  el('recording').ontoggle=()=>{
+    if(el('recording').open)return;
+    preview?.pause();
+    if(build)discard('已取消。');
+  };
+  el('hear').onclick=()=>{
+    if(!audioFile||build||desk.busy||document.hidden)return;
+    if(busy||playing)pause('試聽匯出音檔時，原節目會暫停。');
+    preview?.toggle();
+  };
   el('prepare').onclick=async()=>{
-    if(build||!sounding||document.hidden)return;
+    if(build||desk.busy||(!sounding&&!desk.size)||document.hidden)return;
     notify('');
     const source=show,job=build=new AbortController();
     el('prepare').hidden=el('quality').disabled=true;
     el('abort').hidden=false;
     try{
-      const file=await renderWav(source,{compact:compact(),signal:job.signal,progress(i,n,score){
-        put('wavStatus','準備第 '+i+' / '+n+' 段 · '+(score?trackNames[score]:'字幕留白'));
+      const takes=desk.snapshot();
+      desk.lock(true);
+      const file=await renderWithTakes(source,takes,{compact:compact(),signal:job.signal,progress(i,n,score,mixing){
+        put('wavStatus','準備第 '+i+' / '+n+' 段 · '+(mixing?'合成旁白':score?trackNames[score]:'字幕留白'));
       }});
       if(job!==build||source!==show)return;
       if(document.hidden){discard();return;}
+      const q=selector=>el('mix').querySelector(selector);
+      q('[data-seek]').max=String(source.total);
+      preview=listen(q,source,file,compact(),
+        ()=>audioFile===file&&show===source&&!document.hidden&&el('recording').open,
+        ()=>put('wavStatus','試聽中斷。可再試一次，或直接下載 WAV。'));
       build=null;audioFile=file;
+      el('mix').hidden=false;
+      desk.lock(false);
       el('abort').hidden=true;
       el('quality').disabled=el('download').hidden=false;
-      put('wavStatus','已準備好。請按「下載 WAV」儲存到裝置。');
-      if(el('recording').open)el('download').focus({preventScroll:true});
+      put('wavStatus','已準備好。'+(takes.size?'含 '+takes.size+' 段旁白。':'')+'請按「下載 WAV」儲存到裝置。');
+      if(el('recording').open)el('hear').focus({preventScroll:true});
     }catch{
       if(build===job)discard('無法製作音檔。請重試，或改選手機版。');
     }
   };
   el('download').onclick=()=>{
-    if(!audioFile||!sounding||document.hidden)return;
+    if(!audioFile||build||desk.busy||document.hidden)return;
     save(audioFile,filename(doc.title).slice(0,-8)+'.wav','audio/wav');
     put('wavStatus','已送出 WAV 下載請求。若沒有檔案，請用瀏覽器開啟。');
     notify('');

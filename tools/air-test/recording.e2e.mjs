@@ -90,7 +90,7 @@ await withAngel(async page=>{
   await q('#anmain [data-sub=fm]').tap();
   await q('#anmain [data-a=fm-open][data-id="'+stationData.id+'"]').tap();
   await open(refs.speech);
-  assert.equal(await action('render').count(),0);
+  assert(await action('render').isHidden(),'text-only episode has no audio until an explicit take is added');
   assert.match((await download('srt')).bytes.toString('utf8'),/00:00:03,500\r\n只有字幕/);
   await close();
   await open('tide');
@@ -115,7 +115,7 @@ await withAngel(async page=>{
   assert.match(caption.bytes.toString('utf8'),/00:01:39,500 --> 00:01:43,000\r\n下次見/);
   assert(!/[\\/]/.test(caption.name));
   for(const [name,rate,channels] of [['mobile',24000,1],['stereo',44100,2]]){
-    await panel.locator('select').selectOption(name);
+    await panel.locator('[data-format]').selectOption(name);
     await action('render').tap();
     await action('wav').waitFor({timeout:31000});
     const seek=panel.locator('[data-seek]');
