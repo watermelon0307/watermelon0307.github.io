@@ -56,6 +56,11 @@ try{
   assert.equal(layout.preload,'none');assert.equal(layout.autoplay,false);
   assert.equal(layout.paused,true);assert.equal(layout.size,0);assert.equal(layout.small,0);
   assert.equal(requests.length,0);
+  const special=q('details').filter({hasText:'讓角色主持一集原創配樂特輯'});
+  await special.locator('summary').tap();
+  assert.match(await special.innerText(),/核對特輯內容[\s\S]+確認生成 1 集[\s\S]+不會自動發到群組/);
+  assert(await special.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
+  await special.locator('summary').tap();
   const group=q('details').filter({hasText:'把自編內容播給群友'});
   await group.locator('summary').tap();
   assert.match(await group.innerText(),/前往群組電台[\s\S]+確認播出這段[\s\S]+不會自動播出/);

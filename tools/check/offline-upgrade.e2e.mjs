@@ -789,7 +789,7 @@ try {
     await page.goto(base+'/check.html');
     pass(drop+' 更新中斷時，角色群保留原有訊息及草稿');
   }
-  if(fm)for(drop of ['os/angel/an-library.js','os/air/album.mjs','os/angel/studio.mjs','os/air/program-file.mjs']){
+  if(fm)for(drop of ['os/angel/an-library.js','os/air/album.mjs','os/angel/studio.mjs','os/angel/special.mjs','os/air/program-file.mjs']){
     const state=await update();
     assert.equal(state,'redundant','缺少原創電台或書籤元件時應保留舊版');
     assert.deepEqual(await shell(old),report.original);

@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 
-const files=['os/Angel.html','os/angel/an-core.js?v=20261220studio','os/angel/an-fm.js?v=20261220studio',
-  'os/angel/an-library.js?v=20261220shelf','os/angel/studio.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261220studio',
+const files=['os/Angel.html','os/angel/an-core.js?v=20261220special','os/angel/an-fm.js?v=20261220special',
+  'os/angel/an-library.js?v=20261220shelf','os/angel/studio.mjs','os/angel/special.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261220studio',
   'os/angel/an-club.js?v=20261220tap','os/air/album.mjs','os/air/album.css',
   'os/air/music.mjs','yw-angel-room.js'];
 
