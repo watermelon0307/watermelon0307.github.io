@@ -77,6 +77,11 @@ try{
   assert.match(await poll.innerText(),/發起選歌[\s\S]+試聽 8 秒[\s\S]+確認投票[\s\S]+改票或撤回[\s\S]+小群組[\s\S]+收票並公布[\s\S]+加入待播[\s\S]+隊尾/);
   assert(await poll.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await poll.locator('summary').tap();
+  const playlist=q('details').filter({hasText:'一次排入多首配樂，或另存私人歌單'});
+  await playlist.locator('summary').tap();
+  assert.match(await playlist.innerText(),/從這份節目選配樂[\s\S]+核對曲單[\s\S]+確認加入待播[\s\S]+另存私人歌單[\s\S]+從虛擬檔案匯入/);
+  assert(await playlist.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
+  await playlist.locator('summary').tap();
   const intro=q('details').filter({hasText:'讓角色介紹一首群組電台的歌'});
   await intro.locator('summary').tap();
   assert.match(await intro.innerText(),/用這首寫串場[\s\S]+預覽模型輸入[\s\S]+確認生成一次[\s\S]+可能計費[\s\S]+發布到本場節目/);
