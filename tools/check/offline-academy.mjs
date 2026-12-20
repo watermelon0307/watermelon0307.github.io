@@ -1,10 +1,11 @@
-// A real v1 study card, a previously visited Japanese course and no English
-// course file. None of the old UI scripts may leak into the new exam window.
+// A real Chinese starter card and a previously visited Japanese course.
+// The v1.5.71 starter had no separate Chinese bank to carry. A later
+// upgrade should retain that bank only if it had already been visited.
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 
-let original;
+let original,hadChinese;
 const files=['os/Academy.html','os/academy.js','os/academy-index.js','os/academy-data.js','os/academy.css',
   'os/academy/questions.js','os/academy/ja.json','os/academy/exam.mjs','os/academy/exam.css',
   'os/academy/attempts.mjs','os/academy/core.mjs','os/shared/uuid.mjs','os/shared/markup.mjs'];
@@ -22,24 +23,26 @@ export async function prepare(page,old) {
   await page.addLocatorHandler(page.locator('.ywt-hint.on'),async hint=>{
     await hint.getByRole('button',{name:'知道了',exact:true}).click();
   });
-  const q=await visit(page,'en');
-  await q('[data-a=ch][data-v=en-life]').first().click();
+  const q=await visit(page,'zh');
+  await q('[data-a=ch][data-v=zh-idiom]').first().click();
+  hadChinese=await q('#acroot').evaluate(()=>!!window.AcademyIndex?.zh);
+  if(hadChinese)files.push('os/academy/zh.json');
   await q('[data-a=cards][data-v=new]').click();
   await q('#acrate [data-a=flip]').click();await q('[data-a=rate][data-v="2"]').click();
   original=await card(q);
   assert.ok(original);
   await q('#acroot').evaluate(()=>WarmthAcademy.loadBank('ja').then(b=>b.q.length));
-  await page.waitForFunction(async old=>{
-    for(const key of ['/os/Academy.html','/os/academy/ja.json']){
+  await page.waitForFunction(async ({old,hadChinese})=>{
+    for(const key of ['/os/Academy.html','/os/academy/ja.json',...(hadChinese?['/os/academy/zh.json']:[])]){
       if(!await caches.match(key,{cacheName:'yw-pages-'+old})&&
           !await caches.match(key,{cacheName:'yw-shell-'+old}))return false;
     }
     return true;
-  },old);
+  },{old,hadChinese});
   await page.evaluate(()=>__yuwenLocal.flush());
 }
 export async function rollback(page) {
-  const q=await visit(page,'en');
+  const q=await visit(page,'zh');
   await q('[data-a=resume]').click();
   assert.equal(await card(q),original);
   assert.equal(await page.evaluate(()=>navigator.onLine),false);
@@ -47,8 +50,11 @@ export async function rollback(page) {
 export async function verify(page,build,boot) {
   const actual=await page.evaluate(async({files,build})=>{
     const cache=await caches.open('yw-shell-'+build),out={};
-    for(const key of await cache.keys())if(/\/api\/|\/rest\/|\/academy\/(?!ja)[a-z]{2}\.json/.test(key.url))
-      throw Error('unexpected entry '+new URL(key.url).pathname);
+    for(const key of await cache.keys()){
+      const path=new URL(key.url).pathname.slice(1);
+      if(/\/(api|rest)\//.test('/'+path)||/^os\/academy\/[a-z]{2,3}\.json$/.test(path)&&!files.includes(path))
+        throw Error('unexpected entry '+path);
+    }
     for(const path of files){
       const r=await cache.match('/'+path);if(!r)throw Error('missing '+path);
       const digest=await crypto.subtle.digest('SHA-256',await r.arrayBuffer());
@@ -60,8 +66,9 @@ export async function verify(page,build,boot) {
     const data=await readFile(new URL('../../'+path,import.meta.url));
     assert.equal(hash,createHash('sha256').update(data).digest('hex'),path);
   }
-  const q=await visit(page,'en');
-  await q('[data-a=starter]').click();await q('[data-a=resume]').click();
+  const q=await visit(page,'zh');
+  if(!hadChinese)await q('[data-a=starter]').click();
+  await q('[data-a=resume]').click();
   assert.equal(await card(q),original);
   await boot();
   const j=await visit(page,'ja');
@@ -80,5 +87,5 @@ export async function verify(page,build,boot) {
   await qa('[data-exam=check]').click();await qa('[data-exam=confirm]').click();
   await qa('[data-exam=drill]').waitFor();
   assert.equal(await page.evaluate(()=>navigator.onLine),false);
-  return {checked:files.length,resumed:true,closed:true};
+  return {checked:files.length,resumed:true,closed:true,hadChinese};
 }

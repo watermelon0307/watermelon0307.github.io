@@ -64,7 +64,7 @@
   function fullLangs() { return LANGS.filter(function (l) { return l.full; }); }
   // 還沒開放的語言（企劃書的開發順序）。方言、古典語言、較少見的語言要先有可靠來源和母語／專業審校才開放
   var PLAN = [
-    ['審校後開放', '廣東話（目前只有試讀單字）、閩南語、客家話、古典日語'],
+    ['審校後開放', '廣東話（目前可試讀 12 個單字，新教材待審）、閩南語、客家話、古典日語'],
     ['歐洲語言', '烏克蘭語、荷蘭語、瑞典語、挪威語、丹麥語、芬蘭語、冰島語、波蘭語、捷克語、斯洛伐克語、匈牙利語、羅馬尼亞語、希臘語、愛爾蘭語、威爾斯語、加泰隆尼亞語'],
     ['東南亞', '馬來文、菲律賓語、緬甸語、高棉語、寮語、爪哇語'],
     ['南亞中東', '印地語、孟加拉語、泰米爾語、泰盧固語、烏爾都語、尼泊爾語、僧伽羅語、阿拉伯語、土耳其語、波斯語、希伯來語'],
@@ -259,6 +259,12 @@
   }
 
   // ---------- 語言首頁：學習地圖 ----------
+  function hasStarter(id) {
+    // Japanese and Korean use their own native course formats. Only
+    // previously available, independent word units provide a fallback.
+    return !!IDX[id] && !['ja','ko'].includes(id) &&
+      starterUnits(id).some(u=>u.items?.some(x=>!x.lines));
+  }
   function withBank(f) {
     var B = BANK[S.lang];
     if (B) { touchBank(S.lang); return f(B); }
@@ -270,7 +276,7 @@
       const reason=e.name==='TypeError'||!navigator.onLine?'目前讀不到這份教材。連線後再試一次。':e.message||'教材讀不到';
       view.innerHTML = top(lang(id).n)+'<div class="ac-empty"><p>'+esc(reason)+'</p>'+
         '<button class="ac-btn" data-a="retry">再試一次</button>'+
-        (page==='lang'&&['en','fr','de','es'].includes(id)&&starterUnits(id).length?
+        (page==='lang'&&hasStarter(id)?
           '<button class="ac-btn" data-a="starter">使用原有試讀單字</button>':'')+
         (page==='lang'&&LIVE&&IDX[id]?'<button class="ac-btn" data-a="exam">我的模擬考紀錄</button>':'')+'</div>';
     });
@@ -290,7 +296,7 @@
       if(B.fallback)h+='<div class="ac-row2 pad"><button class="ac-btn" data-a="reloadCourse">重試載入課程</button>'+
         (LIVE?'<button class="ac-btn" data-a="exam">我的模擬考紀錄</button>':'')+'</div>';
       if(B.meta?.developing?.length)h+='<p class="ac-fine">開發中 · '+esc(B.meta.developing.join('、'))+'，目前只列出已有教材的單元。</p>';
-      if (p.practice) h+='<div class="ac-row2 pad"><button class="ac-btn pri" data-a="resume">繼續 · '+esc(p.practice.title || '上次練習')+'</button><button class="ac-btn" data-a="skipPractice">捨棄這一輪</button></div>';
+      h+=savedRounds(B,false);
       h += '<h2 class="ac-h">學習地圖' + (L.theme ? '<small>' + esc(L.theme) + '</small>' : '') + '</h2><ol class="ac-path">' + B.chs.map(function (c, i) {
         var lock = !canUse(c), pc = chPct(c), done = pc >= 100;
         return '<li class="' + (lock ? 'lock' : done ? 'done' : '') + (here && here.id === c.id && !lock ? ' here' : '') + '"><button data-a="ch" data-v="' + esc(c.id) + '">' + ring(lock ? 0 : pc, lock ? ic('lock') : done ? ic('ok') : '<b>' + (i + 1) + '</b>') +
@@ -324,9 +330,41 @@
 
   // ---------- 單字卡 ----------
   // Store identifiers and decisions, never copies of the full question bank.
+  // While a course file is unavailable, a round with full-course ids
+  // must remain restorable. The starter gets a second slot only if needed.
+  function usableStarterSave(B,x,game) {
+    const ids=game?x.words:x.ids;
+    const index=B.index;
+    return Array.isArray(ids)&&ids.length>0&&ids.length<=10000&&ids.every(id=>
+      (game||x.type==='cards')?index.words.has(id):Object.hasOwn(index.questions,id));
+  }
+  function saveSlot(B,game) {
+    const main=game?'gameSave':'practice', alt=game?'starterGame':'starterPractice';
+    const p=P();
+    if(B?.fallback && (p[alt] || p[main]&&!usableStarterSave(B,p[main],game)))return alt;
+    return main;
+  }
+  function savedRounds(B,game) {
+    const keys=game?['gameSave','starterGame']:['practice','starterPractice'];
+    return keys.map(function(key,i){
+      const x=P()[key];
+      if(!x)return '';
+      const rule=game&&GAMES.find(g=>g[0]===x.id);
+      if(game&&!rule)return '';
+      if(B.fallback&&!usableStarterSave(B,x,game)){
+        return '<p class="ac-fine">'+(game?'上次遊戲':'上次練習')+'已保留，連線載入課程後就能繼續。</p>';
+      }
+      const label=game?rule[1]+' · '+x.score+' 分':x.title||'上次練習';
+      const attr=i?' data-v="starter"':'';
+      return '<div class="ac-row2 pad"><button class="ac-btn pri" data-a="'+(game?'continueGame':'resume')+'"'+attr+'>繼續 · '+
+        (i?'試讀 · ':'')+esc(label)+'</button><button class="ac-btn" data-a="'+(game?'dropGame':'skipPractice')+'"'+attr+'>'+
+        (game?'捨棄這一局':'捨棄這一輪')+'</button></div>';
+    }).join('');
+  }
   function rememberPractice(type) {
     var p=P(), round=type==='cards' ? CS:QS;
-    if (round.i>=round.list.length) { delete p.practice; save(); return; }
+    round.slot??=saveSlot(BANK[S.lang],false);
+    if (round.i>=round.list.length) { delete p[round.slot]; save(); return; }
     var info={type:type,ch:S.ch,title:round.title,version:BANK[S.lang].meta?.version || ''};
     if (type==='cards') {
       info.ids=round.list.slice(round.i).map(function(v){return v.id;});
@@ -335,17 +373,19 @@
       info.ids=round.list.map(function(q){return q.id;});
       info.answers=round.answers.slice(); info.i=round.i; info.src=round.src; info.read=round.read;
     }
-    p.practice=info; save();
+    p[round.slot]=info; save();
   }
   function sameEdition(B,version,ids) {
     if(version===(B.meta?.version||''))return true;
-    if(version!==''||!Array.isArray(ids)||!B.course)return false;
+    if(!Array.isArray(ids)||!ids.length||ids.length>10000)return false;
+    if(B.fallback)return ids.every(id=>B.index.words.has(id)||Object.hasOwn(B.index.questions,id));
+    if(version!==''||!B.course)return false;
     const allowed=new Set();
     for(const c of B.chs)if(c.legacy)for(const item of [...c.vocab,...c.q])allowed.add(item.id);
     return ids.every(k=>allowed.has(k));
   }
-  function restorePractice(B) {
-    var p=P(), x=p.practice;
+  function restorePractice(B,slot) {
+    var p=P(), x=p[slot];
     if (!x || !Array.isArray(x.ids) || !x.ids.length || x.ids.length>10000 || !sameEdition(B,x.version,x.ids)) {
       toast('這一輪的教材版本已變更，請重新開始'); return;
     }
@@ -354,7 +394,7 @@
     if (x.type==='cards') {
       var words=x.ids.map(function(id){return canUse(B.index.chapters.get(id)) && B.index.words.get(id);});
       if (words.some(function(v){return !v;})) { toast(notFound); return; }
-      CS={list:words,i:0,done:Number(x.done)||0,flip:!!x.flip,title:x.title};
+      CS={slot,list:words,i:0,done:Number(x.done)||0,flip:!!x.flip,title:x.title};
     } else {
       if (x.type!=='quiz' || !Number.isInteger(x.i) || x.i<0 || x.i>=x.ids.length || !Array.isArray(x.answers) ||
           x.answers.length<x.i || x.answers.length>x.i+1) { toast(notFound);return; }
@@ -368,7 +408,7 @@
       });
       var questions=x.ids.map(function(id){return available.get(id);});
       if (questions.some(function(q){return !q;})) { toast(notFound);return; }
-      var round={list:questions,i:x.i,answers:x.answers.slice(),pick:-1,ok:0,title:x.title,src:x.src,read:x.read,wrong:[],res:[]};
+      var round={slot,list:questions,i:x.i,answers:x.answers.slice(),pick:-1,ok:0,title:x.title,src:x.src,read:x.read,wrong:[],res:[]};
       for (var i=0;i<x.answers.length;i++) {
         var q=questions[i], selected=q.o.indexOf(x.answers[i]);
         if (selected<0) { toast(notFound); return; }
@@ -518,7 +558,7 @@
     withBank(function (B) {
       var c = curCh(B), L = lang(S.lang);
       view.innerHTML = top('閱讀殿堂', c.n) + '<div class="ac-gram">' + c.read.map(function (r, i) {
-        return '<article><h3><i>' + (i + 1) + '</i>' + esc(r.t && !/^KO-R/.test(r.t) ? r.t : '短文 ' + (i + 1)) + '</h3><p class="ex" lang="' + esc(L.tts) + '">' + esc(r.ps) + '</p>' + (r.pz ? '<details><summary>' + (S.lang === 'zh' ? '白話語譯' : '中文翻譯') + '</summary><p class="z">' + esc(r.pz) + '</p></details>' : '') +
+        return '<article><h3><i>' + (i + 1) + '</i>' + esc(r.t && !/^KO-R/.test(r.t) ? r.t : '短文 ' + (i + 1)) + '</h3><p class="ex" lang="' + esc(L.tts) + '">' + esc(r.ps) + '</p>' + (r.pz ? '<details><summary>' + (r.note ? '註解' : S.lang === 'zh' ? '白話語譯' : '中文翻譯') + '</summary><p class="z">' + esc(r.pz) + '</p></details>' : '') +
           '<div class="ac-row2">' + (ttsOk() ? '<button class="ac-btn" data-a="say" data-v="' + esc(r.ps) + '">' + ic('spk') + '唸</button>' : '') + (r.q.length ? '<button class="ac-btn pri" data-a="rq" data-v="' + i + '">做題（' + r.q.length + '）</button>' : '') + '</div></article>';
       }).join('') + '</div>';
     });
@@ -567,7 +607,8 @@
   function rememberGame() {
     if (!GM || GM.ended) return;
     var g=GM;
-    P().gameSave={id:g.id, ch:S.ch, version:BANK[S.lang].meta?.version || '', score:g.score,
+    g.slot??=saveSlot(BANK[S.lang],true);
+    P()[g.slot]={id:g.id, ch:S.ch, version:BANK[S.lang].meta?.version || '', score:g.score,
       elapsed:gameTime(),round:g.round, moves:g.moves,got:g.got,sel:g.sel,res:g.res,
       words:g.vs.map(v=>v.id), cards:g.cards?.map(c=>[c.k,c.w]), open:g.open,
       right:g.right?.map(v=>v.id), opts:g.opts?.map(v=>v.id), parts:g.parts?.map(p=>p.i),
@@ -580,8 +621,8 @@
     GM.elapsed=gameTime(); GM.started=null; rememberGame();
     if (!sleeping) flushProgress();
   }
-  function resumeGame(B) {
-    var stored=P().gameSave, meta=GAMES.find(x=>x[0]===stored?.id);
+  function resumeGame(B,slot) {
+    var stored=P()[slot], meta=GAMES.find(x=>x[0]===stored?.id);
     if (!stored || !meta || (!OWN && !meta[3]) || (stored.id==='listen' && !ttsOk())) { toast('目前無法使用這一局的教材或語音');return; }
     try {
       if (!sameEdition(B,stored.version,stored.words) || !Array.isArray(stored.words) || !stored.words.length || stored.words.length>10000) throw Error();
@@ -590,7 +631,7 @@
         var v=B.index.words.get(id);
         return stored.id==='spell' ? Object.assign({},v,{sw:spellWord(v.w)}) : v;
       }
-      var g={id:stored.id,n:meta[1],vs:stored.words.map(word),score:Math.max(0,Number(stored.score)||0),
+      var g={slot,id:stored.id,n:meta[1],vs:stored.words.map(word),score:Math.max(0,Number(stored.score)||0),
         elapsed:Math.max(0,Number(stored.elapsed)||0),round:Math.max(0,Math.floor(stored.round||0)), started:performance.now(),
         moves:Math.max(0,Number(stored.moves)||0),got:stored.got || {},sel:stored.sel,res:stored.res};
       if (g.id==='flip') {
@@ -635,9 +676,8 @@
   function gamesView() {
     withBank(function (B) {
       var c = curCh(B), GI = { flip: 'card', match: 'grid', bubble: 'bub', spell: 'pen', listen: 'spk' };
-      var last=P().gameSave, saved=GAMES.find(x=>x[0]===last?.id);
       view.innerHTML = top('語言遊樂場', lang(S.lang).n) +
-        (saved ? '<div class="ac-row2 pad"><button class="ac-btn pri" data-a="continueGame">繼續 · '+esc(saved[1])+' · '+esc(last.score)+' 分</button><button class="ac-btn" data-a="dropGame">捨棄這一局</button></div>' : '') + '<p class="ac-note pad">用「' + esc(c.n) + '」的單字玩（在學習地圖換章節就會換字）。不扣體力、不用看廣告。</p><div class="ac-games">' + GAMES.map(function (g) {
+        savedRounds(B,true) + '<p class="ac-note pad">用「' + esc(c.n) + '」的單字玩（在學習地圖換章節就會換字）。不扣體力、不用看廣告。</p><div class="ac-games">' + GAMES.map(function (g) {
         var lock = !OWN && !g[3], off = g[0] === 'listen' && !ttsOk();
         return '<button data-a="game" data-v="' + g[0] + '"' + (off ? ' disabled' : '') + '><span class="gi">' + ic(GI[g[0]]) + '</span><b>' + esc(g[1]) + (lock ? ' ' + ic('lock') : '') + '</b><small>' + esc(off ? '這台裝置沒有語音，玩不了' : g[2]) + '</small><em>' + (lock ? '買斷後開放' : '最高 ' + (P().gm[g[0]] || 0)) + '</em></button>';
       }).join('') + '</div><p class="ac-fine">目前開放 5 種，其他遊戲之後陸續加入。</p>';
@@ -710,7 +750,7 @@
   function winHtml(t) {
     if (!GM.ended) {
       GM.elapsed=gameTime(); GM.started=null; GM.ended=true; GM.resultText=t;
-      stopGame(); best(); delete P().gameSave; save(); flushProgress();
+      stopGame(); best(); delete P()[GM.slot||saveSlot(BANK[S.lang],true)]; save(); flushProgress();
     }
     return '<div class="ac-done sm"><b>完成！</b><p>' + esc(t) + ' · ' + Math.round(GM.elapsed/1000) + ' 秒</p><button class="ac-btn pri" data-a="game" data-v="' + GM.id + '">再玩一次</button></div>'; }
   function best() { var p = P(); if (GM.score > (p.gm[GM.id] || 0)) { p.gm[GM.id] = GM.score; save(); } }
@@ -944,19 +984,19 @@
     if (a === 'buy') { closeSheet(); if (W && W.go) W.go('Store.html#item=' + PRICE.sku, b); else location.href = 'Store.html#item=' + PRICE.sku; return; }
     if (a === 'say') { say(v); return; }
     if (a === 'retry') { render(); return; }
-    if(a==='starter'&&S.view==='lang'&&['en','fr','de','es'].includes(S.lang)&&starterUnits(S.lang).length){
+    if(a==='starter'&&S.view==='lang'&&hasStarter(S.lang)){
       const saved=trialBank(S.lang);
       saved.fallback=true;
-      saved.meta.notice='目前只顯示原有試讀單字。連線後可重試載入全部已開放的教材。';
+      saved.meta.notice='目前使用原有試讀教材。連線後可重試載入全部已開放的教材。';
       indexBank(saved);render();return;
     }
     if(a==='reloadCourse'&&BANK[S.lang]?.fallback){delete BANK[S.lang];render();return;}
     if (a === 'lang') { S.lang = v; S.ch = ''; ST.cur = v; save(); BK = { q: '', ch: '' }; go('lang'); return; }
     var B = BANK[S.lang];
-    if (a==='resume') { restorePractice(B); return; }
+    if (a==='resume') { restorePractice(B,v==='starter'?'starterPractice':'practice'); return; }
     if (a==='skipPractice') {
       if (!b.dataset.sure) { b.dataset.sure='1'; b.textContent='確定捨棄？'; return; }
-      delete P().practice; save(); langView(); return;
+      delete P()[v==='starter'?'starterPractice':'practice']; save(); langView(); return;
     }
     if (a === 'ch') { var c = B.chs.filter(function (x) { return x.id === v; })[0]; if (!canUse(c)) { buySheet('「' + c.n + '」要買斷才能學。入門和第一個等級可以免費試讀。'); return; } S.ch = v; go('ch'); return; }
     if (a === 'review') { var all = [].concat.apply([], B.chs.filter(canUse).map(function (x) { return x.vocab; })); startCards(shuffle(due(all)).slice(0, 30), '今日複習'); return; }
@@ -988,13 +1028,13 @@
       startQuiz(shuffle(ids.map(function (id) { return byId[id]; })).slice(0, 20), '錯題重測'); return;
     }
     if (a === 'games') { go('games'); return; }
-    if (a==='continueGame') { resumeGame(B); return; }
+    if (a==='continueGame') { resumeGame(B,v==='starter'?'starterGame':'gameSave'); return; }
     if (a==='dropGame') {
       if (!b.dataset.sure) { b.dataset.sure='1'; b.textContent='確定捨棄？'; return; }
-      delete P().gameSave; save(); gamesView(); return;
+      delete P()[v==='starter'?'starterGame':'gameSave']; save(); gamesView(); return;
     }
     if (a === 'game') {
-      if (P().gameSave && !b.dataset.sure && (OWN || GAMES.find(g=>g[0]===v)?.[3])) {
+      if (P()[saveSlot(B,true)] && !b.dataset.sure && (OWN || GAMES.find(g=>g[0]===v)?.[3])) {
         b.dataset.sure='1'; b.textContent='確定另開新局，取代目前存檔？'; return;
       }
       if (S.view === 'game') S.view = S.back.pop() || 'games'; startGame(v); return; }
