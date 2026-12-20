@@ -47,6 +47,9 @@ async function serve(req,res,path,type){
   const version=(path==='sw.js' && drop && !attempt) ? old : release;
   const source=version===old?previous:root;
   let body=await readFile(resolve(source,path));
+  // The connection can disappear during the asynchronous disk read.
+  // A response from a pending GET cannot cross the simulated disconnect.
+  if(offline){req.socket.destroy();return true;}
   if (startup && version===old) body=startup.oldVersion(path,body);
   if (path==='sw.js' && version===old) body=Buffer.from(body.toString().replace(/const VERSION = "[^"]+"/,'const VERSION = "'+old+'"'));
   if (path==='index.html' && release===old) body=Buffer.from(body.toString().replace(/(<meta name="yw-build" content=")[^"]+/, '$1'+old));
@@ -421,6 +424,14 @@ async function checkChat(expected) {
         report.audit={paths,before:await auditCache(paths)};
       }
       pass('啟動後離線超過 16 秒，頁面沒有請求背景預載');
+    }
+    // Count every payload until this point, including any accidental
+    // transfer between activation and the first offline navigation. The
+    // browser can start an online prefetch before setOffline(false) resolves.
+    if(expected===build){
+      report.offlineBytes=loaded;
+      assert.equal(loaded,0,'離線啟動不應依賴網路');
+      pass('恢復連線前核對離線階段的傳輸量為零');
     }
   } finally {
     offline=false;
@@ -999,6 +1010,9 @@ try {
     if(race==='installing')assert.equal(await page.evaluate(()=>!!window.earlyWorker),true);
   }
   const active=await update();
+  // Cut the app server off before reading any cache inventory or result.
+  // checkChat also puts the browser itself into offline mode.
+  offline=true;
   console.log('worker:',active);
   report.upgraded={state:active,cache:await shell(build)};
   log('upgrade');
@@ -1013,7 +1027,7 @@ try {
   await checkChat(build);
   pass('更新成功即刻斷網，不等背景預載，文件與主程式同版，原訊息及本分頁草稿均保留');
   assert.deepEqual(errors,[]);
-  assert.equal(loaded,0,'離線啟動不應依賴網路');
+  assert.equal(report.offlineBytes,0);
   if(process.env.OFFLINE_WARM==='1')await checkPreloadAfterReconnection();
   assert.deepEqual(errors,[]);
 } finally {
