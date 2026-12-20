@@ -212,8 +212,9 @@ begin
       (select project from warmth_studio_private.cuts where until_at<=clock_timestamp() and project<>p_id
         order by until_at limit 12 for update skip locked) old0 where c.project=old0.project;
     if d.project is null then
-      insert into warmth_studio_private.cuts(project,host_on,guest_on)
-        values(p_id,mine,not mine) returning * into d;
+      insert into warmth_studio_private.cuts(project,host_on,guest_on,until_at)
+        values(p_id,mine,not mine,least(clock_timestamp()+interval '1 day',x.updated_at+interval '30 days'))
+        returning * into d;
     else
       update warmth_studio_private.cuts set host_on=true,guest_on=true,token=gen_random_uuid()
         where project=p_id returning * into d;

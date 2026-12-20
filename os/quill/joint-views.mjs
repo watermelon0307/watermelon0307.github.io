@@ -96,6 +96,7 @@ function changes(plan,doc){
       <div class="diff">${side('目前版本',render,left)}${side('提案',render,right)}</div></section>`;
   });
 }
+export const audition=()=>h`<section data-screening class="reel-stack"><div class="row">${button('watch','本機試播')}</div></section>`;
 export function list(doc){
   return stack(overview(doc),doc.music&&h`<div class="excerpt"><strong>${t('配樂')}</strong>${soundtrack(doc.music)}</div>`,
     scenes(doc).map((row,i)=>h`<div class="excerpt"><b>${t('片段')} ${i+1}</b>${shot(row)}</div>`));
@@ -104,7 +105,7 @@ export function proof(d,draft){
   const doc=draft?draft.doc:d.proposal;
   const same=draft&&compare(d.plan,doc).length===0;
   return stack(h`<div class="spread"><strong>${t('比對提案')}</strong>${back()}</div>`,overview(doc),
-    changes(d.plan,doc),
+    audition(),changes(d.plan,doc),
     h`<details><summary>${t('完整提案')} · ${t('片段')} × ${doc.clips.length}</summary>${list(doc)}</details>`,
     note(),expiry(),
     draft?h`<div class="row">${button('return','繼續修改')}${!same&&primary('submit','送出提案')}</div>`:

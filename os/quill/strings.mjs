@@ -1,5 +1,11 @@
 // Traditional Chinese is the canonical key. Translations are loaded with quill only.
 const rows=`
+本機試播|本机试播|端末で試写|기기에서 미리 보기|Local preview
+結束試播|结束试播|試写を閉じる|미리 보기 닫기|Close preview
+原檔只用於這次試播，不會傳給對方或另存。切換畫面後請重新選取。|原文件仅用于本次试播，不会发给对方或另存。切换画面后请重新选择。|元ファイルは今回の試写にだけ使います。送信や保存はしません。画面を離れたら再選択してください。|원본은 이 미리 보기에만 사용해요. 전송하거나 따로 저장하지 않아요. 화면을 전환한 뒤 다시 선택하세요.|Originals are used only for this preview. Nothing is sent or saved. Select them again after leaving this screen.
+從個人專案比對|从个人项目对比|個人プロジェクトと照合|개인 프로젝트와 비교|Check my local projects
+使用相同素材|使用相同素材|一致する素材を使用|일치하는 소재 사용|Use matching media
+找不到相同素材，請自行選檔。|没有找到相同素材，请自行选文件。|一致する素材がありません。ファイルを選んでください。|일치하는 소재가 없어요. 파일을 직접 선택하세요.|No matches. Select the originals manually.
 一次一份提案。另一人採用後才更新共同版本。要加入影片或音樂，先用個人剪接台製作。|一次一份提案。另一人采纳后才更新共同版本。要加入视频或音乐，先用个人剪辑台制作。|提案は一度に一つ。相手が採用すると共有版が更新されます。映像や音楽は先に個人編集で追加してください。|제안은 한 번에 하나씩, 상대가 수락해야 공동 버전에 적용돼요. 영상이나 음악은 개인 편집실에서 먼저 추가하세요.|One proposal at a time. Your coauthor must accept it to update the shared cut. Add footage and music in the personal editor first.
 修改共同版|修改共同版|共有版を編集|공동 버전 수정|Edit shared cut
 共同剪接|共同剪辑|共同編集|공동 편집|Shared editing

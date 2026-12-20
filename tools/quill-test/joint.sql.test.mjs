@@ -163,7 +163,11 @@ await desk(async({a,b,pg,query})=>{
     const view=await read(z);
     return z.call('studio_cut',id,z.pid,uuid(),view.tick,op,true,view.token,body);
   };
-  await go(a,'grant');await go(b,'grant');await go(a,'submit',cut);
+  await pg.query("update warmth_studio_private.projects set updated_at=now()-interval '29 days 23 hours' where id=$1",[id]);
+  await go(a,'grant');
+  const short=await read(a);
+  assert(Date.parse(short.until)-Date.parse(short.now)<=3600000);
+  await go(b,'grant');await go(a,'submit',cut);
   // A separate sample permission affects the desk tick, never promotes a cut.
   const pending=await read(b);
   await a.call('studio_sample',id,a.pid,uuid(),pending.tick,'grant',true,null,{mode:'audio'},'');

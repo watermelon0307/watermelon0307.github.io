@@ -25,7 +25,7 @@ export function createJoint(root,options){
   const store=library({owner:options.owner,live,writable:()=>window.top.ywLock?.writable?.()!==false});
   const body=root.querySelector('[data-body]'),head=root.querySelector('[data-head]');
   let record=null,d=null,screen='lobby',dirty=false,draft=null,proof=null,confirm=null,choices=[],notice='';
-  let revision=0,timer=null,applied=false;
+  let revision=0,timer=null,applied=false,player;
   const guard=()=>{
     if(!live())throw fault('RETIRED');
     if(!d||!record||remaining(d)<=0)throw changed();
@@ -37,7 +37,7 @@ export function createJoint(root,options){
     if(!r||r.tick!==d.tick||r.token!==d.token||r.id!==d.id)throw changed();
   };
   function stop(){
-    clearTimeout(timer);ctrl.abort();revision++;
+    clearTimeout(timer);ctrl.abort();revision++;player?.stop();player=null;
     record=d=draft=proof=confirm=null;choices=[];
     root.replaceChildren();
   }
@@ -54,6 +54,7 @@ export function createJoint(root,options){
   };
   function repaint(next,focus=false){
     guard();
+    player?.stop();player=null;
     screen=next;dirty=false;
     status(notice);notice='';
     if(next!=='sources')choices=[];
@@ -62,7 +63,7 @@ export function createJoint(root,options){
     let view;
     if(next==='lobby')view=v.lobby(d,draft);
     if(next==='sources')view=v.sources(choices);
-    if(next==='plan')view=h`${v.list(d.plan)}${button('return','返回')}`;
+    if(next==='plan')view=h`${v.audition()}${v.list(d.plan)}${button('return','返回')}`;
     if(next==='edit')view=v.editor(d,draft);
     if(next==='review'||next==='proof'){
       proof=d;
@@ -108,7 +109,10 @@ export function createJoint(root,options){
         if(old.token!==d.token)status(t('剪接狀態已變動，請重新核對。'));
         return;
       }
-      if(old.token===d.token&&!['review','proof','confirm'].includes(screen))return;
+      if(old.token===d.token&&!['review','proof','confirm'].includes(screen)){
+        if(player)leavePlayer();
+        return;
+      }
       notice=t('剪接狀態已變動，請重新核對。');
       repaint('lobby');
     }catch(e){
@@ -135,6 +139,7 @@ export function createJoint(root,options){
   }
   function back(){
     if(!live()||!d||screen==='lobby')return false;
+    if(player){leavePlayer();return true;}
     if(dirty&&!window.confirm(t('放棄尚未套用的欄位變更？')))return true;
     repaint(screen==='confirm'?confirm.origin:screen==='proof'?'edit':'lobby');
     return true;
@@ -167,9 +172,29 @@ export function createJoint(root,options){
     });
   }
 
+  function leavePlayer(){
+    player?.stop();player=null;
+    const slot=body.querySelector('[data-screening]');
+    if(slot){
+      set(slot,h`<div class="row">${button('watch','本機試播')}</div>`);
+      slot.querySelector('button')?.focus({preventScroll:true});
+    }
+  }
+  async function preview(){
+    if(!['review','proof','plan'].includes(screen)||player)throw changed();
+    const state=d;
+    const at=now();
+    const [{audition},raw]=await Promise.all([import('./joint-player.mjs'),load(record,state)]);
+    verify(state);
+    const checked=projection(raw,record,state,at);
+    if(checked.token!==state.token||remaining(checked)<=0)throw changed();
+    const doc=screen==='plan'?d.plan:screen==='review'?d.proposal:draft.doc;
+    player=audition(body.querySelector('[data-screening]'),doc,store,()=>verify(state),leavePlayer);
+  }
   async function action(op,value){
     guard();status('');
-    if(op==='return'){back();return;}
+    if(op==='return'){if(player)leavePlayer();back();return;}
+    if(op==='watch')return preview();
     if(dirty&&op!=='reset')throw fault('CUT_EDIT');
     if(actionLabel(op)){
       if(!localOp(op)||op==='save'){
