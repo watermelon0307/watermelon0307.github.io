@@ -74,7 +74,7 @@ try{
   await wav.locator('summary').tap();
   const poll=q('details').filter({hasText:'投票選下一首歌'});
   await poll.locator('summary').tap();
-  assert.match(await poll.innerText(),/發起選歌[\s\S]+確認投票[\s\S]+改票或撤回[\s\S]+小群組[\s\S]+收票並公布[\s\S]+加入待播[\s\S]+隊尾/);
+  assert.match(await poll.innerText(),/發起選歌[\s\S]+試聽 8 秒[\s\S]+確認投票[\s\S]+改票或撤回[\s\S]+小群組[\s\S]+收票並公布[\s\S]+加入待播[\s\S]+隊尾/);
   assert(await poll.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await poll.locator('summary').tap();
   await group.locator('summary').tap();
