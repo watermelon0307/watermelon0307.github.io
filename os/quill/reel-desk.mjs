@@ -14,6 +14,7 @@ const accepts={
   audio:'audio/wav,audio/x-wav,audio/mpeg,audio/mp4,audio/ogg,audio/webm',
   list:'.json,application/json'
 };
+const typeOf=kind=>kind==='layer'||kind==='music'?'audio':kind;
 const base='/api/core/files';
 const num=value=>value===undefined?0:Number(value);
 const ask=text=>window.confirm(t(text));
@@ -21,7 +22,7 @@ const json=(doc)=>new Blob([m.serialize(doc)+'\n'],{type:'application/json'});
 
 export function desk({owner,active,leave,top,main,scroll,W}){
   let retired=false,paused=false,working=null,view=null,result='',choose=null,dirty=false,receipt;
-  let row=null,rows=[],files=null,index=0,tab='clip',cursor=0;
+  let row=null,rows=[],files=null,index=0,tab='clip',cursor=0,sound=0;
   const current=()=>!retired&&!paused&&active()&&owner===W.draftOwner();
   const writable=()=>window.top.ywLock?.writable?.()!==false;
   const store=library({owner,live:current,writable});
@@ -50,6 +51,8 @@ export function desk({owner,active,leave,top,main,scroll,W}){
     const input=q('[data-scrub]');
     if(!input)return;
     input.value=String(at);
+    const strip=q('.sound-map');
+    if(strip)strip.style.setProperty('--cursor',at*100/Number(strip.dataset.scale)+'%');
     q('output').textContent=m.clock(at)+' / '+m.clock(m.duration(row.doc));
     const now=m.locate(m.scenes(row.doc),at).i;
     for(const b of controls.querySelectorAll('[data-reel=choose]'))b.classList.toggle('on-air',Number(b.dataset.value)===now);
@@ -92,7 +95,9 @@ export function desk({owner,active,leave,top,main,scroll,W}){
     if(row){
       index=Math.max(0,Math.min(row.doc.clips.length-1,index));
       cursor=Math.max(0,Math.min(m.duration(row.doc)-1,cursor));
-      set(controls,v.editor(row,index,tab,cursor));
+      sound=Math.max(0,Math.min(sound,m.layers(row.doc).length-1));
+      set(controls,v.editor(row,index,tab,cursor,sound));
+      v.focusSound(controls);
       compactOption();
       const track=q('.reel-track'),selected=q('.reel-track [aria-pressed=true]');
       if(track&&selected)track.scrollLeft=selected.offsetLeft-12;
@@ -101,7 +106,7 @@ export function desk({owner,active,leave,top,main,scroll,W}){
     }else set(controls,v.library(rows,files));
   }
   function loaded(next){
-    row=next;tab='clip';index=0;cursor=0;files=null;receipt=null;
+    row=next;tab='clip';index=0;sound=0;cursor=0;files=null;receipt=null;
     draw();scroll.scrollTop=0;
   }
   async function reload(signal){
@@ -137,13 +142,23 @@ export function desk({owner,active,leave,top,main,scroll,W}){
     row=null;tab='clip';files=null;dirty=false;
     return run(reload);
   }
-  async function commit(doc,addition,signal,n=index,panel='clip',at=null){
+  async function commit(doc,addition,signal,n=index,panel='clip',at=null,sel=sound){
     const next=await store.save(row,doc,addition,signal);
     live(signal);
-    row=next;index=n;tab=panel;
+    row=next;index=n;tab=panel;sound=sel;
     cursor=at??(m.scenes(row.doc)[Math.max(0,Math.min(index,row.doc.clips.length-1))]?.start||0);
     // The project heading also displays the durable revision.
     receipt=null;draw();
+  }
+  function saveSound(doc,n,signal,addition=null){
+    const start=m.layers(doc)[n]?.start;
+    return commit(doc,addition,signal,index,'layers',start<m.duration(doc)?start:cursor,n);
+  }
+  function appendSound(media,signal,addition=null){
+    m.check(m.duration(row.doc)>0,'CUT_TRIM');
+    const next=m.addSound(row.doc,media,cursor);
+    if(!row.doc.layers&&!ask('加入第一段聲音會轉為多軌專案，舊版將看不到它。移除所有附加聲音可恢復原格式。繼續嗎？'))return;
+    return saveSound(next,m.layers(next).length-1,signal,addition);
   }
   async function vfs(path,body){
     m.check(current()&&(!body||writable()),'CUT_SCOPE');
@@ -188,9 +203,9 @@ export function desk({owner,active,leave,top,main,scroll,W}){
   }
   function pick(kind,expected){
     if(!current()||working)return;
-    m.check(Object.hasOwn(accepts,kind==='music'?'audio':kind),'CUT_MEDIA');
+    m.check(Object.hasOwn(accepts,typeOf(kind)),'CUT_MEDIA');
     choose={kind,expected,id:row?.id,rev:row?.rev};
-    upload.value='';upload.accept=accepts[kind==='music'?'audio':kind];upload.click();
+    upload.value='';upload.accept=accepts[typeOf(kind)];upload.click();
   }
   async function addFile(file,picked,signal){
     const {kind,expected,id,rev}=picked;
@@ -200,9 +215,10 @@ export function desk({owner,active,leave,top,main,scroll,W}){
       const data=await file.arrayBuffer();live(signal);
       return restore(m.parse(new TextDecoder('utf-8',{fatal:true}).decode(data)),signal);
     }
-    const a=await inspect(file,kind==='music'?'audio':kind,signal,expected);
+    const a=await inspect(file,typeOf(kind),signal,expected);
     live(signal);
     if(expected)return commit(row.doc,a,signal,index,tab,cursor);
+    if(kind==='layer')return appendSound(a.media,signal,a);
     if(kind==='music'){
       if(row.doc.music&&!ask('更換配樂並清除不再使用的本機副本？'))return;
       const data={media:a.media,start:0,offset:0,volume:30};
@@ -247,6 +263,9 @@ export function desk({owner,active,leave,top,main,scroll,W}){
       loaded(await store.save(null,doc,null,signal));return;
     }
     if(op==='files')return saveFile(d.filename,signal);
+    if(op==='layer'||op==='layer-split'){
+      return saveSound(m.formSound(row.doc,op,sound,d),sound+Number(op==='layer-split'),signal);
+    }
     if(!['settings','title','music','clip'].includes(op))return;
     const next=m.formEdit(row.doc,index,op,d);
     if(op==='title')return commit(next,null,signal,row.doc.clips.length);
@@ -268,6 +287,12 @@ export function desk({owner,active,leave,top,main,scroll,W}){
     if(op==='play'){
       await play(q('canvas'),store,row,cursor,false,signal,progress);
       live(signal);scrub(0);void still();return;
+    }
+    if(op==='layer-reuse')return appendSound(m.assets(row.doc).get(k),signal);
+    if(op==='layer-copy')return saveSound(m.editSound(row.doc,'duplicate',sound),m.layers(row.doc).length,signal);
+    if(op==='layer-delete'){
+      if(!ask('移除這段聲音並清除不再使用的本機副本？'))return;
+      return saveSound(m.editSound(row.doc,'delete',sound),sound,signal);
     }
     if(op==='no-music'){
       if(!ask('移除配樂並清除不再使用的本機副本？'))return;
@@ -294,8 +319,24 @@ export function desk({owner,active,leave,top,main,scroll,W}){
     if(op==='stop'){stop();void still();return;}
     if(working)return;
     if(op==='reset'){draw();return;}
+    if(op==='layer-back'){if(permit()){tab='layers';draw();}return;}
+    if(op==='layer-align'){
+      const input=q('form[data-cut=layer] [name=start]');
+      if(input){input.value=String(cursor/m.ticks);dirty=true;input.focus();}
+      return;
+    }
     if(op==='reload'){if(permit())run(reload);return;}
     if(dirty){warn(new Error('CUT_EDIT'));return;}
+    if(op==='layer-select'){
+      const a=m.layers(row.doc)[num(k)];
+      if(!a)return;
+      sound=num(k);tab='layers';
+      if(a.start<m.duration(row.doc))cursor=a.start;
+      draw();return;
+    }
+    if(op==='layer-split'){
+      tab=op;draw();q('[name=at]')?.focus();return;
+    }
     if(op==='choose'){
       const item=m.scenes(row.doc)[num(k)];
       if(!item)return;

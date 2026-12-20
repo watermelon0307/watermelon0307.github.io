@@ -1,6 +1,6 @@
 import {h} from '../shared/markup.mjs';
 import {t} from './strings.mjs';
-import {assets,duration,length,clock,scenes,subtitles} from './reel-model.mjs';
+import {assets,duration,length,clock,scenes,subtitles,layers,finish,maxLayers,tracks} from './reel-model.mjs';
 import {supported} from './reel-play.mjs';
 import {clips} from './reel-mix.mjs';
 
@@ -49,6 +49,7 @@ export function library(rows,files){
     ${rows.map(r=>h`<article class="card"><strong>${r.doc.title}</strong>
       <span>${clock(duration(r.doc))}　·　${t(shape[r.doc.canvas])}　·　${size(r.bytes)}</span>
       <small>${new Date(r.updated).toLocaleString()} · v${r.rev}</small>
+      ${extraBadge(r.doc)}
       ${missing(r).length>0&&h`<small class="accent">${t('待連結素材')} · ${missing(r).length}</small>`}
       <div class="row">${primary('open','繼續剪接',r.id)}${button('delete','刪除專案',r.id,'danger')}</div></article>`)}
   </div>`;
@@ -99,9 +100,84 @@ function music(doc,pick=true){
     </form>`}
     <div class="row">${pick&&button('pick',m?'更換配樂':'選擇配樂','music')}${m&&button('no-music','移除配樂','','danger')}</div>`;
 }
+
+const lanes=Object.fromEntries(Array.from({length:tracks},(_,i)=>[i,String(i+1)]));
+const extraCount=doc=>layers(doc).length;
+const extraBadge=doc=>extraCount(doc)?h`<small>${t('多軌')} · ${extraCount(doc)} / ${maxLayers}</small>`:null;
+export function overhang(doc){
+  const end=duration(doc);
+  return layers(doc).some(a=>finish(a)>end)&&h`<small class="accent" data-overhang>${t('超出片尾的聲音會保留在清單，預覽與輸出只播放片長內的部分。')}</small>`;
+}
+function map(doc,n,at){
+  const list=layers(doc),last=duration(doc),scale=Math.max(last,...list.map(finish));
+  const pct=x=>(x*100/scale).toFixed(4)+'%';
+  return h`<div class="sound-map" dir="ltr" aria-hidden="true" data-scale="${scale}"
+      style="--end:${pct(last)};--cursor:${pct(at)}">
+    ${Object.keys(lanes).map(key=>h`<div class="lane" data-lane="${key}">
+      <b>${lanes[key]}</b><span>${list.map((a,i)=>a.track===Number(key)&&h`<i class="${n===i?'chosen':''}"
+        style="left:${pct(a.start)};width:${pct(length(a))}"></i>`)}</span></div>`)}
+    <div class="spread"><small>00:00.0</small><small>${clock(scale)}</small></div>
+  </div>`;
+}
+export function soundFields(doc,n,split,at,local=true){
+  const list=layers(doc),a=list[n],end=duration(doc);
+  const audio=[...assets(doc).values()].filter(item=>item.kind==='audio');
+  const ordered=list.map((v,i)=>({v,i})).sort((a,b)=>a.v.track-b.v.track||a.v.start-b.v.start);
+  if(split&&a&&length(a)>=6){
+    const cut=at>=a.start+3&&at<=finish(a)-3?at-a.start:Math.floor(length(a)/2);
+    return h`<strong>${t('分割聲音')} · ${clock(a.start)} → ${clock(finish(a))}</strong>
+      <form data-cut="layer-split">${seconds('at','從本段開始（秒）',cut,3,length(a)-3)}
+        <small>${t('分割點須避開淡入與淡出區間。')}</small>
+        <div class="row"><button type="submit" class="ink">${t('分割聲音')}</button>${button('layer-back','取消')}</div>
+      </form>`;
+  }
+  return h`<div class="spread"><strong>${t('附加音軌')}</strong><small>${list.length} / ${maxLayers}</small></div>
+    <small>${t('可疊放四軌。同軌不可重疊。移動影片片段時，音軌會留在原本的時間點。')}</small>
+    ${!end&&h`<p>${t('加入第一段素材或字卡，開始剪接。')}</p>`}
+    ${end>0&&list.length<maxLayers&&h`<div class="row">${local&&primary('pick','加入音檔','layer')}
+      ${audio.length>0&&h`<details class="sound-bank"><summary>${t('重用音檔')}</summary>
+        ${audio.map(ref=>h`<button type="button" data-reel="layer-reuse" data-value="${ref.hash}">
+          ＋ <code>${ref.hash.slice(0,12)}…</code> · ${clock(ref.ticks)} · ${size(ref.bytes)}</button>`)}
+      </details>`}
+      <small>${t(local?'從播放點尋找空位。放不下時，會從頭尋找。':'從所選片段的起點找空位。要加入其他音檔，請先在個人剪接台製作。')}</small></div>`}
+    ${list.length>0&&h`${map(doc,n,at)}${overhang(doc)}
+      <div class="sound-list" aria-label="${t('附加音軌')}">
+        ${ordered.map(({v,i})=>h`<button type="button" data-reel="layer-select" data-lane="${v.track}"
+          data-value="${i}" aria-pressed="${String(n===i)}">
+          <b>${t('音軌')} ${v.track+1} · ${v.volume}%</b> <code>${v.media.hash.slice(0,8)}…</code>
+          <span dir="ltr">${clock(v.start)} → ${clock(finish(v))}</span>
+          ${finish(v)>end&&h`<small class="accent">${t('超出片尾')}</small>`}
+        </button>`)}
+      </div>`}
+    ${a&&h`<form data-cut="layer">
+      <small><code>${a.media.hash.slice(0,12)}…</code> · ${t('原檔長度')} ${clock(a.media.ticks)}</small>
+      <div class="reel-pair">
+        ${option('track','音軌',lanes,String(a.track))}
+        ${seconds('start','影片起點（秒）',a.start,0,2997)}
+        ${seconds('from','音檔起點（秒）',a.from,0,a.media.ticks-3)}
+        ${seconds('to','音檔終點（秒）',a.to,3,a.media.ticks)}
+        ${seconds('fadeIn','淡入（秒）',a.fadeIn,0,100)}
+        ${seconds('fadeOut','淡出（秒）',a.fadeOut,0,100)}
+        ${gain(a.volume)}
+      </div>
+      ${local&&end>0&&button('layer-align','將起點設為播放點')}
+      ${apply()}
+    </form>
+    <div class="row">
+      ${list.length<maxLayers&&length(a)>=6&&button('layer-split','分割聲音')}
+      ${list.length<maxLayers&&button('layer-copy','複製聲音')}
+      ${button('layer-delete','移除聲音','','danger')}
+    </div>`}`;
+}
+export function focusSound(controls){
+  const sel=controls.querySelector('.sound-list [aria-pressed=true]');
+  if(sel)sel.parentElement.scrollTop=sel.offsetTop-(sel.parentElement.clientHeight-sel.offsetHeight)/2;
+}
+
 function output(doc,ready){
   return h`<h3>${t('匯出到裝置')}</h3>
     <small>${t('請確認自己有權使用素材。輸出時保持畫面開啟，切換應用會停止。影片最大 144 MiB。')}</small>
+    ${overhang(doc)}
     ${ready&&h`<div class="row">
         <span data-compact hidden></span>
         ${supported(doc)&&button('export','即時錄製影片','live')}
@@ -119,9 +195,10 @@ function output(doc,ready){
     </form>`;
 }
 
-export function editor(row,n,tab,cursor){
+export function editor(row,n,tab,cursor,selected=0){
   const doc=row.doc,miss=missing(row),total=duration(doc),ready=!miss.length&&total>0;
-  const labels={clip:'片段',music:'配樂',settings:'設定',output:'匯出'};
+  const labels={clip:'片段',music:'配樂',layers:'多軌',settings:'設定',output:'匯出'};
+  const active=tab==='layer-split'?'layers':tab;
   return h`<div class="reel-heading spread"><div><b class="eyebrow">${t('個人剪接台')} · v${row.rev}</b>
     <h2>${doc.title}</h2></div>
     <small>${t('本機已保存')} · ${size(row.bytes)} · ${doc.clips.length} / 48</small></div>
@@ -150,8 +227,9 @@ export function editor(row,n,tab,cursor){
       </section>
       <section class="card">
         <div class="row reel-tabs">${Object.entries(labels).map(([key,value])=>h`<button type="button" data-reel="tab" data-value="${key}"
-          aria-pressed="${String(key===tab)}" class="${tab===key?'selected':''}">${t(value)}</button>`)}</div>
-        ${tab==='music'?music(doc):tab==='settings'?h`<form data-cut="settings">${preferences(doc)}${apply()}</form>`:
+          aria-pressed="${String(key===active)}" class="${active===key?'selected':''}">${t(value)}</button>`)}</div>
+        ${active==='layers'?soundFields(doc,selected,tab==='layer-split',cursor):
+          tab==='music'?music(doc):tab==='settings'?h`<form data-cut="settings">${preferences(doc)}${apply()}</form>`:
           tab==='output'?output(doc,ready):tab==='title'?h`<form data-cut="title">${line('caption','字卡文字','',80,true)}
           ${seconds('to','長度（秒）',30,3,3000)}
           <button type="submit" class="ink">${t('加入字卡')}</button></form>`:panel(doc,n)}
@@ -173,6 +251,9 @@ export function status(msg,canStop){
 export const download=(url,title,bytes)=>h`<a href="${url}" download="${title}" class="ink">
   ${t('儲存到裝置')} · ${size(bytes)}</a><small>${title}</small>`;
 const errors={
+  CUT_TRACK:'請核對音軌和數值。時間最小單位為 0.1 秒。',CUT_LAYERS:'四軌合計最多 24 段聲音。',
+  CUT_OVERLAP:'這條音軌已有聲音。請換一軌或調整時間。',CUT_ENVELOPE:'淡入與淡出各最多 10 秒，總和須在片段內。分割點須避開淡化區間。',
+  CUT_NO_SPACE:'五分鐘內沒有可用的空位。請先縮短或移除聲音。',
   CUT_TEXT:'請核對名稱、字幕與字數。',CUT_FILE:'剪輯清單格式不符。',CUT_LIMIT:'請減少片段、片長或素材大小。',
   CUT_MEDIA:'無法解碼這個檔案，請確認格式及裝置支援。',CUT_DURATION:'原檔長度須介於 0.3 秒和 5 分鐘。',
   CUT_DIM:'圖片或影片解析度過高。',CUT_TRIM:'每段至少 0.3 秒。請核對起點和終點。',

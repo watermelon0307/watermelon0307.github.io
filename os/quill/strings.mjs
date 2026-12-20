@@ -1,5 +1,30 @@
 // Traditional Chinese is the canonical key. Translations are loaded with quill only.
 const rows=`
+多軌|多轨|マルチトラック|멀티트랙|Tracks
+附加音軌|附加音轨|追加の音声トラック|추가 오디오 트랙|Additional tracks
+音軌|音轨|トラック|트랙|Track
+超出片尾|超出片尾|映像より後|영상 끝 초과|Past the end
+超出片尾的聲音會保留在清單，預覽與輸出只播放片長內的部分。|超出片尾的声音会保留在清单，预览与输出只播放片长内的部分。|映像終了後の音声はリストに残ります。試写と書き出しでは映像の長さまで再生します。|영상을 넘어간 소리도 목록에 남아요. 미리 보기와 내보내기는 영상 길이까지만 재생해요.|Audio past the end stays on the list. Previews and exports stop at the end of the picture.
+可疊放四軌。同軌不可重疊。移動影片片段時，音軌會留在原本的時間點。|可叠放四轨。同轨不可重叠。移动影片片段时，音轨会留在原本的时间点。|4トラックまで重ねられます。同じトラックでは重ねられません。映像の順番を変えても音の開始位置は変わりません。|네 트랙을 겹칠 수 있어요. 같은 트랙 안에서는 겹칠 수 없어요. 영상을 옮겨도 소리의 시작 시간은 유지돼요.|Mix up to four tracks. Sounds in the same track cannot overlap. Moving the picture leaves sounds at their original times.
+加入音檔|加入音频文件|音声を追加|오디오 파일 추가|Add audio file
+重用音檔|重用音频文件|音声を再利用|오디오 파일 다시 사용|Reuse audio
+從播放點尋找空位。放不下時，會從頭尋找。|从播放点寻找空位。放不下时，会从头寻找。|再生位置から空きを探します。入らない場合は先頭から探し直します。|재생 위치부터 빈 곳을 찾아요. 들어갈 곳이 없으면 처음부터 찾아요.|Placement starts at the playhead. If the sound won’t fit, the search restarts at the beginning.
+從所選片段的起點找空位。要加入其他音檔，請先在個人剪接台製作。|从所选片段的起点找空位。要加入其他音频文件，请先在个人剪辑台制作。|選択した映像の頭から空きを探します。別の音声は個人編集で追加してください。|선택한 장면의 시작부터 빈 곳을 찾아요. 다른 소리는 개인 편집실에서 먼저 추가하세요.|Placement starts at the selected shot. To add other files, start in the personal editor.
+加入第一段聲音會轉為多軌專案，舊版將看不到它。移除所有附加聲音可恢復原格式。繼續嗎？|加入第一段声音会转为多轨项目，旧版将看不到它。移除所有附加声音可恢复原格式。继续吗？|音声を追加するとマルチトラック形式になり、旧版では表示されません。追加した音声をすべて外すと元の形式に戻ります。続けますか？|첫 소리를 추가하면 구버전에서 볼 수 없는 멀티트랙 프로젝트가 돼요. 추가한 소리를 모두 제거하면 원래 형식으로 돌아가요. 계속할까요?|Adding a sound converts this project to multitrack. Older versions will no longer list it. Remove all additional sounds to restore the original format. Continue?
+將起點設為播放點|将起点设为播放点|開始位置を再生位置に合わせる|재생 위치를 시작점으로 설정|Set start to playhead
+音檔終點（秒）|音频终点（秒）|音声の終了位置（秒）|오디오 종료 지점(초)|Audio out (s)
+淡入（秒）|淡入（秒）|フェードイン（秒）|페이드 인(초)|Fade in (s)
+淡出（秒）|淡出（秒）|フェードアウト（秒）|페이드 아웃(초)|Fade out (s)
+分割聲音|分割声音|音声を分割|소리 나누기|Split sound
+分割點須避開淡入與淡出區間。|分割点须避开淡入与淡出区间。|フェード中は分割できません。|페이드 구간에서는 나눌 수 없어요.|Choose a point outside the fades.
+複製聲音|复制声音|音声を複製|소리 복제|Duplicate sound
+移除聲音|移除声音|音声を外す|소리 제거|Remove sound
+移除這段聲音並清除不再使用的本機副本？|移除这段声音并清除不再使用的本机副本？|この音声を外し、未使用になった端末のコピーを削除しますか？|이 소리를 제거하고 사용하지 않는 기기 사본을 삭제할까요?|Remove this sound and delete the local copy if no longer used?
+請核對音軌和數值。時間最小單位為 0.1 秒。|请核对音轨和数值。时间最小单位为 0.1 秒。|トラックと数値を確認してください。時間は0.1秒単位です。|트랙과 숫자를 확인하세요. 시간은 0.1초 단위예요.|Check the track and values. Use 0.1 s increments.
+四軌合計最多 24 段聲音。|四轨合计最多 24 段声音。|4トラック合わせて24個までです。|네 트랙에 소리를 총 24개까지 넣을 수 있어요.|Up to 24 sounds across four tracks.
+這條音軌已有聲音。請換一軌或調整時間。|这条音轨已有声音。请换一轨或调整时间。|この位置に音声があります。トラックまたは時間を変えてください。|이 트랙에 소리가 겹쳐요. 다른 트랙을 선택하거나 시간을 바꾸세요.|This overlaps another sound. Change track or adjust the timing.
+淡入與淡出各最多 10 秒，總和須在片段內。分割點須避開淡化區間。|淡入与淡出各最多 10 秒，总和须在片段内。分割点须避开淡化区间。|フェードは各10秒までで、合計は音声の長さ以内です。フェード中は分割できません。|각 페이드는 10초 이내이며 합계는 소리 길이를 넘을 수 없어요. 페이드 구간은 나눌 수 없어요.|Fades can be up to 10 s each and must fit together inside the sound. Split outside the fades.
+五分鐘內沒有可用的空位。請先縮短或移除聲音。|五分钟内没有可用的空位。请先缩短或移除声音。|5分以内に空きがありません。音声を短くするか外してください。|5분 안에 빈 곳이 없어요. 소리를 줄이거나 제거하세요.|No room in five minutes. Shorten or remove a sound first.
 本機試播|本机试播|端末で試写|기기에서 미리 보기|Local preview
 結束試播|结束试播|試写を閉じる|미리 보기 닫기|Close preview
 原檔只用於這次試播，不會傳給對方或另存。切換畫面後請重新選取。|原文件仅用于本次试播，不会发给对方或另存。切换画面后请重新选择。|元ファイルは今回の試写にだけ使います。送信や保存はしません。画面を離れたら再選択してください。|원본은 이 미리 보기에만 사용해요. 전송하거나 따로 저장하지 않아요. 화면을 전환한 뒤 다시 선택하세요.|Originals are used only for this preview. Nothing is sent or saved. Select them again after leaving this screen.

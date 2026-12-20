@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {inputs} from './reel-fixture.mjs';
 import {withAngel} from '../check/angel-fixture.mjs';
 const shots=process.env.QUILL_SHOTS;
 const wk=process.env.CHECK_WEBKIT==='1';
@@ -57,6 +58,17 @@ await withAngel(async page=>{
   for(let i=0;i<6;i++)await go('copy');
   await go('choose','6');
   await sizes('editor');
+  await go('tab','layers');
+  page.once('dialog',async d=>d.accept());
+  const [chooser]=await Promise.all([page.waitForEvent('filechooser'),press(btn('pick','layer'))]);
+  await chooser.setFiles({name:'tone.wav',mimeType:'audio/wav',buffer:Buffer.from(inputs().audio,'base64')});
+  await q('form[data-cut=layer]').waitFor();await ready();
+  for(let i=0;i<4;i++)await go('layer-copy');
+  await press(q('.sound-bank summary'));
+  await sizes('layers');
+  await go('layer-split');
+  await sizes('split-sound');
+  await go('layer-back');
   await go('tab','settings');
   await q('[name=title]').fill('XXXXXXXX'.repeat(6));
   await q('[name=canvas]').selectOption('tall');
