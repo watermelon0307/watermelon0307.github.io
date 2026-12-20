@@ -148,6 +148,29 @@ export async function checkApps(page,activeKey,verifyCode){
   await album.locator('#al-q').fill('公開範例');
   await album.locator('.pg.on .th[data-id="sample"]').first().waitFor();
   assert.equal(await album.locator('.pg.on .th[data-id="hidden"]').count(),0);
+  if(verifyCode){
+    const proof=await album.evaluate(async()=>{
+      const db=WarmthAlbum;
+      async function pixel(id){
+        const data=await db.fullBlob(id);
+        if(!data)return null;
+        const image=await createImageBitmap(data);
+        const target=document.createElement('canvas').getContext('2d');
+        target.drawImage(image,0,0);
+        image.close();
+        return [...target.getImageData(0,0,1,1).data];
+      }
+      const visible=await pixel('sample'),before=await pixel('hidden');
+      let opened,privatePixel;
+      try{
+        opened=await db.unlock('5738');
+        privatePixel=await pixel('hidden');
+      }finally{db.lock();}
+      return {visible,before,opened,privatePixel,after:await pixel('hidden'),locked:!db.isUnlocked()};
+    });
+    assert.deepEqual(proof,{visible:[96,126,166,255],before:null,opened:true,
+      privatePixel:[128,32,68,255],after:null,locked:true});
+  }
   await home(page);
   if(verifyCode){
     const wanted=await Promise.all(files.map(async path=>createHash('sha256')

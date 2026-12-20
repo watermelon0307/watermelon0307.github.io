@@ -954,6 +954,21 @@ try {
       }
       await page.goto(base+'/check.html');
     }
+    // The old gallery has never loaded the new merge module. Its entry in
+    // the cache must still make this dependency mandatory for the update.
+    report.albumInterrupted={};
+    for(const file of ['os/album-store.js','os/album-cloud.js','os/album-sync.mjs']){
+      drop=file;
+      const state=await update();
+      const previous=await shell(old);
+      report.albumInterrupted[file]={state,previous};
+      assert.equal(state,'redundant',file+' missing must keep the previous gallery');
+      assert.deepEqual(previous,report.original);
+      assert.equal((await shell(build)).files,0,'discard incomplete gallery installation');
+    }
+    await checkChat(old);
+    await page.goto(base+'/check.html');
+    pass('相簿儲存、備份或版本比對模組分別中斷，舊版仍能離線查詢且不顯示私密照片');
     drop='os/album-studio.js';
     const interrupted=await update();
     report.appInterrupted={state:interrupted,previous:await shell(old)};
