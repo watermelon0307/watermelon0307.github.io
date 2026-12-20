@@ -7,10 +7,10 @@ const only='離線港口',saved='離線手記';
 const files=['os/TrpgClub.html','os/trpg.js','os/trpg-rules.js','os/trpg-modules.js',
   'os/trpg-gm.js','os/trpg-scenes.js','os/trpg.css','os/Table.html','os/shared/voice.mjs','os/shared/live.mjs',
   ...['app.mjs','portable.mjs','workshop.mjs','story.mjs','ui.mjs','performer.mjs','voice.mjs','session.mjs',
-    'views.mjs','strings.mjs','styles.css','observatory.svg'].map(x=>'os/table/'+x)];
+    'views.mjs','atlas.mjs','atlas-editor.mjs','postcard.mjs','strings.mjs','styles.css','observatory.svg'].map(x=>'os/table/'+x)];
 const editions=['os/Modules.html',...['app.mjs','catalog.mjs','library.mjs','views.mjs','strings.mjs',
   'styles.css','library.svg'].map(n=>'os/modules/'+n)];
-const docs=['yw-files.js','os/Files.html','os/files.css','os/files.mjs','os/shared/markup.mjs','os/shared/uuid.mjs'];
+const docs=['os/album-store.js','yw-files.js','os/Files.html','os/files.css','os/files.mjs','os/shared/markup.mjs','os/shared/uuid.mjs'];
 async function app(page,name){
   await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
   await page.evaluate(()=>{ if (WarmthOS.depth) WarmthOS.home(); });
