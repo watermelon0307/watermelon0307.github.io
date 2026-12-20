@@ -238,12 +238,22 @@ await withAngel(async(page,base)=>{
     await close();
     await page.waitForFunction(key=>YWVecMemApp.db.getSetting('an:fm.studio.'+key,{}).draft?.parts[0].text==='關閉前輸入，應該留下',id);
     await enter();
+    // Make sure the reopened editor has the first revision before the other
+    // writer commits. Check both values so an input event lost during a sheet
+    // transition can never pass for a successful conflict test.
+    await q('.fm-editor [data-status]').filter({hasText:'已載入草稿'}).waitFor();
+    const older=await data();
+    assert.equal(await text(0).inputValue(),older.draft.parts[0].text);
     // Simulate another view saving to the same SQLite profile.
     const newer=await page.evaluate(async key=>{
       const path='an/rooms/'+key+'/fm/studio',s=await api(path);
       return api(path,{op:'save',v:1,rev:s.rev,stationAt:s.stationAt,draft:{...s.draft,title:'最新的草稿'}});
     },id);
+    assert.equal(newer.rev,older.rev+1);
+    assert.equal((await data()).draft.title,'最新的草稿');
+    await text(0).focus();
     await text(0).fill('只能保留在畫面的修改');
+    assert.equal(await text(0).inputValue(),'只能保留在畫面的修改');
     await tap('save');
     await panel('reload').waitFor();
     assert.deepEqual((await data()).draft,newer.draft);

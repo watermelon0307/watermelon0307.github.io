@@ -278,15 +278,26 @@ async function phone() {
   const subs = await f.$$eval('#anmain .an-subs [data-sub]', (b) => b.map((x) => x.textContent));
   ok(JSON.stringify(subs) === JSON.stringify(['直播', '電台']), '「直播」分頁有「直播」「電台」兩個子頁按鈕', subs);
   await fmSub(f);
-  ok(/還沒有電台/.test(await f.textContent('#anmain')) && /AI 生成/.test(await f.textContent('#anmain .an-lv-intro')) && /網易雲上真的歌/.test(await f.textContent('#anmain .an-lv-intro')), '沒有電台時照實說，並說明主持稿是 AI 生成、歌是網易雲上真的歌');
+  const intro=await f.textContent('#anmain .an-lv-intro');
+  ok(/還沒有電台/.test(await f.textContent('#anmain')) && /自己主持/.test(intro) &&
+    /字幕和原創曲/.test(intro) && /角色稿.*AI 生成/.test(intro) && /網易雲歌曲找不到時會跳過/.test(intro),
+    '空清單區分自己主持和 AI 主持，缺少網易雲曲目時會跳過');
+  ok(/晴雨之間.*9 首.*免模型額度/.test(await f.textContent('#anmain [data-a=fm-album]')),
+    '空清單仍有九首原創曲可選');
   ok(/今天電台用了 0\/6 次模型/.test(await f.textContent('#anmain .an-lv-intro')), '列表寫今天電台用了幾次（0/6）', await f.textContent('#anmain .an-lv-intro'));
   await layout(f, '電台列表（空）', '#anroot');
   await shot(p, f, 'phone-fm-empty');
   await f.click('#anmain .an-lv-head [data-a=fm-new]');
   await f.waitForSelector('#ansheet #an-fm-t');
-  const picks = await f.$$eval('#ansheet [data-acc]', (b) => b.map((x) => x.textContent));
-  ok(picks.length === 1 && /江嶼/.test(picks[0]), '「請哪一位主持」只列你自己的角色', picks);
+  const picks = await f.$$eval('#ansheet [data-acc]', (b) => b.map(x=>({id:x.dataset.acc,name:x.textContent})));
+  ok(picks.length===2 && picks.some(v=>v.id===host&&/江嶼/.test(v.name)) &&
+    picks.some(v=>v.id==='me'&&/自己主持/.test(v.name)), '主持人只列自己的角色與本人', picks);
+  await f.click('#ansheet [data-acc=me]');
+  ok(await f.isVisible('#ansheet [data-manual-note]')&&!await f.isVisible('#ansheet [data-model-note]'),
+    '自己主持不要求設定模型');
   await f.click('#ansheet [data-acc="' + host + '"]');
+  ok(await f.isVisible('#ansheet [data-model-note]')&&!await f.isVisible('#ansheet [data-manual-note]'),
+    '改回角色主持再次說明模型額度');
   await f.click('#ansheet [data-go]');
   ok(/幫電台取個名字/.test(await f.textContent('#ansheet [data-err]')), '沒取名字：照實提醒，不送出');
   await f.fill('#an-fm-t', '深夜暗房電台');
