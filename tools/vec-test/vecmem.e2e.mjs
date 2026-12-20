@@ -70,7 +70,8 @@ async function routes(ctx) {
       if (!/\/chat\/completions$/.test(u.pathname)) return route.fulfill({ status: 404, headers: cors, body: '{}' });
       const msgs = body.messages || [], sys = msgs.filter((m) => m.role === 'system').map((m) => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join('\n');
       const wantsJson = !!body.response_format || /JSON/.test(sys.slice(0, 400));
-      LLM.calls.push({ sys, groupMatches:/群組名稱：「讀書群」/.test(sys)
+      LLM.calls.push({ sys, privateHint:/麻糬|期末考|hunter2/.test(JSON.stringify(body)),
+        oldFeedback:/舊版私下原句|舊版私下補充/.test(JSON.stringify(body)), groupMatches:/群組名稱：「讀書群」/.test(sys)
         ? JSON.stringify(msgs).match(/讀書群集合地點在白塔|舊地點在紅塔|對方下個月要考期末考|我家的貓咪麻糬/g)||[] : null, json: wantsJson, scene:msgs.some(m=>m.role==='user' && JSON.stringify(m.content).includes('紫藤車站')) });
       const text = wantsJson ? '{}' : '嗯，我記得。';
       if (body.stream) {
@@ -1089,9 +1090,24 @@ async function run(BR) {
 
   console.log('\n私聊與群聊的記憶隔離');
   const other = await api(p, '/api/characters', { body: { name: '小晴', data: { age: 23 } } });
-  // 建群會非同步發出開場白。先獨立檢查這個請求，避免算進開啟共享後的第一則訊息。
+  // Old feedback has no conversation id. It can include a direct quote and
+  // a personal note. Keep the record readable without sending either field.
+  await p.evaluate(cid=>YWVecMem._app().db.run(
+    "INSERT INTO rules(id,character_id,source,content,created_at) VALUES('old_private',?,'ooc',?,?)",
+    cid,'說「舊版私下原句」時不像本人；舊版私下補充',Date.now()),cid);
+  // Both creation paths should respect the private/group boundary. Wait for
+  // the actual generation queue, including any deferred or repeated speaker.
+  const groupBody = { title: '讀書群', members: [cid, other.body.character.id] };
+  async function groupIdle(id) {
+    for (let i = 0; i < 100; i++) {
+      const state = await api(p, '/api/generation?conversationId=' + encodeURIComponent(id));
+      if (state.status === 200 && state.body?.active === 0) return;
+      await sleep(100);
+    }
+    throw Error('群聊等待逾時');
+  }
   LLM.calls.length = 0;
-  const group = await api(p, '/api/conversations', { body: { title: '讀書群', members: [cid, other.body.character.id] } });
+  const group = await api(p, '/api/conversations', { body: groupBody });
   const gid = group.body.id;
   ok(!!gid, '建立測試群聊', group.status);
   const groupCalls = () => LLM.calls.filter(c => Array.isArray(c.groupMatches));
@@ -1099,8 +1115,22 @@ async function run(BR) {
     for (let i = 0; i < 60 && !groupCalls().length; i++) await sleep(150);
     return groupCalls();
   }
-  const greeting = await waitForGroup();
-  ok(greeting.length === 1 && !greeting[0].groupMatches.length, '建群開場白不讀取私聊記憶');
+  await groupIdle(gid);
+  const notices = (await api(p, '/api/conversations/' + gid + '/messages')).body;
+  ok(notices?.length === 1 && notices[0].sender === 'system' && LLM.calls.length === 0,
+    '預設建群只有系統通知，沒有模型請求', {calls:LLM.calls.length});
+  const ticket = { owner:await p.evaluate(() => JSON.parse(localStorage.yowen_session).id), operationId:'vec_' + crypto.randomUUID() };
+  const create = () => api(p, '/api/core/groups/create', { body: { ...groupBody, ...ticket, opening:cid } });
+  const invited = await create();
+  const again = await create();
+  ok(invited.status === 200 && !!invited.body.id && invited.body.id !== gid &&
+    again.body?.id === invited.body.id && again.body.duplicate === true,
+    '指定角色開場，重送建立請求沿用同一群聊', [invited.status,again.status]);
+  await groupIdle(invited.body.id);
+  const greeting = groupCalls();
+  ok(greeting.length === 1 && LLM.calls.length === 1 && !greeting[0].groupMatches.length &&
+    !greeting[0].privateHint, '建群開場白不讀取私聊記憶', {calls:LLM.calls.length,group:greeting.length});
+  ok(greeting.length === 1 && !greeting[0].oldFeedback, '開場不附上未註明對話的舊版「不像 TA」原句及補充');
   await p.evaluate(gid=>YWVecMem._app().db.run(
     "INSERT INTO messages(id,conversation_id,turn_id,variant,sender,kind,content,meta,created_at) VALUES(?,?,NULL,0,'user','text',?,'{}',?)",
     'm_group_public',gid,'白塔集合',Date.now()-1000),gid);
@@ -1112,7 +1142,10 @@ async function run(BR) {
   const testGroup = async (shared) => {
     LLM.calls.length = 0;
     await api(p, '/api/conversations/' + gid + '/messages', { body: { text: '期末考和集合地點還記得嗎？' } });
-    const calls = await waitForGroup();
+    await waitForGroup();
+    await groupIdle(gid);
+    const calls = groupCalls();
+    ok(calls.length > 0 && calls.every(c=>!c.oldFeedback), '群聊不帶入未註明對話的舊版回饋（共享' + (shared?'開':'關') + '）');
     const matches=calls.flatMap(c=>c.groupMatches);
     ok(calls.length>0 && calls.every(c=>c.groupMatches.length===Number(shared) &&
       (!shared || c.groupMatches[0]==='讀書群集合地點在白塔')),
@@ -1505,8 +1538,20 @@ async function run(BR) {
     const i=WOS.instance();await i.__live.reload();i.__openConv(id);
     window.prompt=()=> '新路線';
   },branchConv);
-  const pivot=dm.locator('.cr-room .xp-bub[data-xmid]').filter({hasText:'point'}).first();
-  await pivot.waitFor({timeout:5000});
+  // Both rooms render "point". Do not open an action on the previous
+  // room's copy while switching the selected conversation and its thread.
+  async function branchBubble(room,sid){
+    const result=await dm.waitForFunction(([room,sid])=>{
+      const i=WOS.instance(),who=i.state.who;
+      if(i.__live.convOf[who]?.id!==room)return false;
+      return [...document.querySelectorAll('.cr-room .xp-bub[data-xmid]')].find(el=>
+        i.__xmApi.msgById(who,el.dataset.xmid)?.sid===sid && el.textContent.includes('point'))?.dataset.xmid;
+    },[room,sid],{timeout:6000});
+    const key=await result.jsonValue();
+    await result.dispose();
+    return dm.locator('.cr-room .xp-bub[data-xmid='+JSON.stringify(key)+']').first();
+  }
+  const pivot=await branchBubble(branchConv,'m_branch_point');
   await pivot.dispatchEvent('contextmenu');
   await dm.locator('.xm-sheet:not(.out) [data-xm=branch]').click({timeout:4000});
   await dm.waitForFunction(()=>WOS.instance().state.who.startsWith('branch_'),null,{timeout:6000});
@@ -1521,8 +1566,9 @@ async function run(BR) {
   },[branchConv,branchId]);
   ok(fork[0].map(m=>m.content).join('|')==='first|point' && fork[0].every(m=>!m.id.startsWith('m_branch_')&&JSON.parse(m.meta).noMem)
     &&fork[1]===4&&fork[2]==='新路線','分支只含起點以前可見文字，獨立識別、保留原對話',fork);
-  await pivot.dispatchEvent('contextmenu');
-  await dm.locator('.xm-sheet:not(.out) [data-xm=branches]').click({timeout:4000});
+  const copy=await branchBubble(branchId,fork[0][1].id);
+  await copy.dispatchEvent('contextmenu');
+  await dm.locator('.xm-sheet.in:not(.out) [data-xm=branches]').click({timeout:4000});
   const manager=dm.locator('.xm-sheet:not(.out)[aria-label="管理分支"]');
   ok(await manager.locator('section').count()===2,'分支管理只顯示相同對話家族');
   await dm.evaluate(()=>{window.prompt=()=> '改名 <分支>';});
@@ -1551,17 +1597,20 @@ async function run(BR) {
     db.run=function(sql,...args){
       if(sql.startsWith('UPDATE messages SET content =')&&args.at(-1)==='m_branch_point'){
         db.run=original;
+        window.__branchFailureInjected=true;
         throw new Error('Simulated edit write failure');
       }
       return original.call(this,sql,...args);
     };
   });
-  await pivot.dispatchEvent('contextmenu');
-  await dm.locator('.xm-sheet:not(.out) [data-xm=edit]').click({timeout:4000});
-  const branchRetryPanel=dm.locator('.xm-sheet:not(.out)[aria-label="編輯訊息"]');
+  const originalBubble=await branchBubble(branchConv,'m_branch_point');
+  await originalBubble.dispatchEvent('contextmenu');
+  await dm.locator('.xm-sheet.in:not(.out) [data-xm=edit]').click({timeout:4000});
+  const branchRetryPanel=dm.locator('.xm-sheet.in:not(.out)[aria-label="編輯訊息"]');
   const branchRetryPanelText=branchRetryPanel.locator('[data-in=t]');
   await branchRetryPanelText.fill('新版');
   await branchRetryPanel.locator('[data-xm=save]').click();
+  await p.waitForFunction(()=>window.__branchFailureInjected===true,null,{timeout:4000});
   await branchRetryPanel.locator('[role=alert]').waitFor({timeout:4000});
   ok(JSON.stringify(await snapshot())===JSON.stringify(beforeEdit),'編輯寫入失敗時回復分支、訊息數與原文');
   ok(await branchRetryPanelText.inputValue()==='新版'&&await branchRetryPanelText.isEditable(),'失敗保留編輯草稿並解除唯讀');
