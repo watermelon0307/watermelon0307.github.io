@@ -249,7 +249,7 @@ export function formSound(doc,op,index,d){
   // silently rounding edits made on another browser.
   const number=(k,time=false)=>{
     const v=String(d[k]);
-    check((time?/^\d{1,3}(?:[.]\d)?$/:/^\d{1,3}$/).test(v),'CUT_TRACK');
+    check(v.length<=16&&(time?/^(?:\d{1,3}|[0-9]{0,3}[.]\d0*)$/:/^\d{1,3}(?:[.]0+)?$/).test(v),'CUT_TRACK');
     return time?Math.round(Number(v)*ticks):Number(v);
   };
   if(op==='layer-split')return editSound(doc,'split',index,number('at',true));

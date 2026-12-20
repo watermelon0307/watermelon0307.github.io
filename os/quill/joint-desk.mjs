@@ -54,6 +54,10 @@ export function createJoint(root,options){
   };
   function repaint(next,focus=false){
     guard();
+    // Keep the editing controls near the user's hand on a phone. A new
+    // review or confirmation must always start at the top of the sheet.
+    const sheet=root.closest('dialog');
+    const offset=next==='edit'&&screen==='edit'&&sheet?sheet.scrollTop:0;
     player?.stop();player=null;
     screen=next;dirty=false;
     status(notice);notice='';
@@ -72,8 +76,7 @@ export function createJoint(root,options){
     if(next==='confirm')view=v.confirm(d,confirm.op,draft);
     set(body,view);
     focusSound(body);
-    const sheet=root.closest('dialog');
-    if(sheet)sheet.scrollTop=0;
+    if(sheet)sheet.scrollTop=offset;
     const clip=body.querySelector('.reel-track [aria-pressed=true]');
     if(clip){
       const list=clip.parentElement;

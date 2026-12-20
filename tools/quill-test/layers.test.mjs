@@ -66,6 +66,8 @@ test('tenth-second fields preserve exact offsets and refuse empty or fractional 
   const fields={track:'2',volume:'61',start:'7.2',from:'0.6',to:'4.3',fadeIn:'0.2',fadeOut:'1'};
   assert.deepEqual(m.formSound(all,'layer',0,fields).layers[0],
     {...segment(72,2),volume:61,from:6,to:43,fadeIn:2,fadeOut:10});
+  assert.deepEqual(m.formSound(all,'layer',0,{...fields,from:'.6',to:'4.30',volume:'61.0',start:'7.200'}),
+    m.formSound(all,'layer',0,fields));
   assert.equal(m.formSound(all,'layer-split',0,{at:'1.3'}).layers[1].start,13);
   for(const value of ['',undefined,'4.33','1e1','+1',' 1','70.99']){
     assert.throws(()=>m.formSound(all,'layer',0,{...fields,start:value}));
