@@ -64,7 +64,9 @@
 .hop-dark .hop-top h2 { text-shadow: 0 1px 8px rgba(0, 0, 0, .35); }
 .hop-sp { flex: 1; }
 .hop-ib { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--glass); box-shadow: var(--shadow); flex: none; color: var(--ink); transition: transform .2s var(--spring); }
-.hop-ib:active { transform: scale(.9); }
+/* Keep the hit target stable while a finger is down and throughout release. */
+.hop-ib .hop-i { transition: transform .2s var(--spring); }
+.hop-ib:active .hop-i { transform: scale(.9); }
 .hop-ib.sm { width: var(--tap); height: var(--tap); box-shadow: none; background: radial-gradient(circle, var(--chip) 0 15px, transparent 16px); }
 .hop-ib.sm .hop-i { width: 18px; height: 18px; }
 .hop-candy { height: 44px; padding: 0 14px 0 10px; border-radius: 22px; display: inline-flex; align-items: center; gap: 6px; background: var(--glass); box-shadow: var(--shadow); font: 600 16px/1 var(--num); color: var(--ink); }
@@ -108,7 +110,7 @@
 .hop-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: var(--tap); padding: 0 12px 0 8px; border-radius: 22px; scroll-snap-align: start; white-space: nowrap; background: var(--chip); font-size: 13px; font-weight: 700; color: var(--ink2); box-shadow: inset 0 0 0 1px var(--line); transition: transform .2s var(--spring), background .2s; }
 .hop-chip i { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .7); }
 .hop-chip.on { background: var(--accSoft); color: var(--accText); box-shadow: inset 0 0 0 2px var(--acc), 0 6px 14px -8px var(--acc); font-weight: 800; }
-.hop-chip:active { transform: scale(.94); }
+.hop-chip:active { filter: brightness(.93); }
 .t-sweet i { background: linear-gradient(135deg, #FFB3C7 0 50%, #BDEBD6 50%); }
 .t-star i { background: linear-gradient(135deg, #2E3180 0 50%, #FFD86B 50%); }
 .t-neon i { background: linear-gradient(135deg, #24184D 0 50%, #FF5FA2 50%); }
@@ -173,7 +175,7 @@
 .hop-row > .hop-btn { flex: 1; }
 .hop-col { display: flex; flex-direction: column; gap: 10px; }
 .hop-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--chip); color: var(--ink); font-size: 14px; font-weight: 800; box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; transition: transform .2s var(--spring); }
-.hop-btn:active { transform: scale(.95); }
+.hop-btn:active { filter: brightness(.93); }
 .hop-btn.pri { background: linear-gradient(120deg, var(--acc), var(--acc2)); color: var(--accInk); box-shadow: 0 10px 20px -12px var(--acc), inset 0 2px 0 rgba(255, 255, 255, .3); }
 .hop-btn.ghost { background: transparent; box-shadow: none; color: var(--ink2); }
 .hop-btn.sm { min-height: var(--tap); padding: 0 14px; font-size: 13px; border-radius: 22px; }
@@ -200,7 +202,7 @@
 .hop-lv.lock { color: var(--ink3); background: var(--lockBg); box-shadow: inset 0 0 0 1px var(--line); }
 .hop-lv.lock .hop-i { opacity: .6; }
 .hop-lv:not(.done) .hop-stars { display: none; }
-.hop-lv:active { transform: scale(.9); }
+.hop-lv:active { filter: brightness(.93); }
 @keyframes hopPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
 .hop-stars { display: inline-flex; gap: 2px; }
 .hop-stars.big { justify-content: center; gap: 8px; color: var(--ink3); }
@@ -256,7 +258,7 @@
 .hop-item.on { background: var(--glass); box-shadow: inset 0 0 0 2.5px var(--acc); }
 .hop-item.on small { color: var(--accText); }
 .hop-item.poor small { color: var(--ink3); }
-.hop-item:active { transform: scale(.94); }
+.hop-item:active { filter: brightness(.93); }
 .hop-sw { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--glass2); color: var(--acc); box-shadow: inset 0 0 0 1px var(--line); }
 .hop-sw .hop-i { width: 26px; height: 26px; }
 .hop-sw.skin { background: radial-gradient(circle at 50% 70%, var(--b) 0 34%, var(--a) 35%); }
@@ -532,10 +534,9 @@
 
 /* 統一的按下回饋（跟著減少動態的設定，動畫時間會被壓到 0） */
 .hop-seg button, .hop-lvpick button, .hop-tab, .hop-dock button, .hop-pal, .hop-row-pal, .hop-person, .hop-lvs, .hop-candy, .hop-link, .hop-ib, .hop-chip { transition: transform .2s var(--spring), background-color .15s; }
-.hop-seg button:active, .hop-lvpick button:active, .hop-tab:active, .hop-dock button:active, .hop-pal:active, .hop-row-pal:active, .hop-person:active, .hop-candy:active, .hop-link:active { transform: scale(.95); background-color: var(--line); }
+.hop-seg button:active, .hop-lvpick button:active, .hop-tab:active, .hop-dock button:active, .hop-pal:active, .hop-row-pal:active, .hop-person:active, .hop-candy:active, .hop-link:active { background-color: var(--line); }
 .hop-lvs:active span { background: var(--line); }
 .hop-ib.sm:active { background: radial-gradient(circle, var(--line) 0 15px, transparent 16px); }
-.hop-person:active, .hop-pal:active, .hop-row-pal:active { transform: scale(.97); }
 
 /* 頭像小尺寸：輪流順序、分割畫面名牌 */
 .hop-av.xs { width: 26px; height: 26px; font-size: 12px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }

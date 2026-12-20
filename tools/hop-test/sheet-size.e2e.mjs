@@ -12,6 +12,32 @@ try{
   for(const motion of ['no-preference','reduce']){
     await page.emulateMedia({reducedMotion:motion});
     await page.locator('.hop-top [data-a=settings]').waitFor({timeout:20000});
+    // A held button and its release used to shrink the hit target even
+    // after opening another panel (e.g. the in-game pause control).
+    const trigger=page.locator('.hop-top [data-a=settings]');
+    await trigger.hover();
+    await page.mouse.down();
+    try{
+      const pressed=await trigger.evaluate(async el=>{
+        await Promise.all(el.getAnimations().map(anim=>anim.finished));
+        const r=el.getBoundingClientRect();
+        return {pressed:el.matches(':active'),width:r.width,height:r.height};
+      });
+      console.log('held',motion,pressed);
+      assert.ok(pressed.pressed&&Math.min(pressed.width,pressed.height)>=43.5);
+    }finally{await page.mouse.up();}
+    const released=await trigger.evaluate(async el=>{
+      let min=Infinity;
+      for(let i=0;i<4;i++){
+        const bounds=el.getBoundingClientRect();
+        min=Math.min(min,bounds.width,bounds.height);
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+      }
+      return min;
+    });
+    assert.ok(released>=43.5,'release animation must preserve hit target');
+    await page.locator('#hopsheet .hop-x').click();
+    await page.waitForFunction(()=>document.getElementById('hopsheet').hidden);
     const result=await page.evaluate(async()=>{
       const sizes=[];
       const root=document.getElementById('hopsheet');
