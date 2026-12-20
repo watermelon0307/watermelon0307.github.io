@@ -7,7 +7,18 @@ import {visuals,rehearse} from './offline-cues.mjs';
 import {script} from '../festival-test/story.mjs';
 
 const id=randomUUID();
+const carry=process.env.OFFLINE_CUT==='1';
+let legacyId=null;
+async function makeCard(f,title,caption){
+  await f.locator('input[name=title]').fill(title);
+  await f.locator('[data-cut=create] [type=submit]').click();
+  await f.locator('[data-reel=title]').click();
+  await f.locator('input[name=caption]').fill(caption);
+  await f.locator('[data-cut=title] [type=submit]').click();
+  await f.locator('[data-cut=clip] [name=caption]').waitFor();
+}
 const files=['os/Quill.html',...['app.mjs','views.mjs','document.mjs','session.mjs','strings.mjs','styles.css','tape.mjs','take-desk.mjs','take-player.mjs','take-source.mjs','take-mic.mjs',
+  'joint-model.mjs','joint-views.mjs','joint-player.mjs','joint-desk.mjs',
   'reel-desk.mjs','reel-views.mjs','reel-model.mjs','reel-media.mjs','reel-store.mjs','reel-play.mjs','reel-movie.mjs','reel-mix.mjs','reel-paint.mjs'].map(n=>'os/quill/'+n)];
 const shared=['os/stage/cues.mjs','os/stage/showcase.mjs','os/stage/cues.css','os/stage/ambience.mjs','os/stage/strings.mjs','os/stage/figures.mjs','os/stage/backdrop.mjs',
   'yw-stage.js','os/link-api.js','os/shared/live.mjs','os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/link-room.mjs'];
@@ -26,6 +37,17 @@ export async function prepare(page,old){
   local.roles[0].part='PRIVATE_783';
   await f.locator('#main').evaluate((el,body)=>el.ownerDocument.defaultView.WOS.api('/api/core/stage',{body}),
     {id,cast:[],script:local,visual:visuals(),rev:0,version:0,title:'離線創作的星光'});
+  if(carry){
+    await f.locator('[data-act=reel]').click();
+    await makeCard(f,'上一版的剪接','CARRIED_CUT');
+    await f.locator('[data-reel=back]').click();
+    const button=f.locator('[data-reel=open]');
+    await button.waitFor();
+    legacyId=await button.getAttribute('data-value');
+    assert.ok(legacyId);
+    await f.locator('[data-reel=back]').click();
+    await f.locator('.hero').waitFor();
+  }
   await page.evaluate(()=>__yuwenLocal.flush());
   await page.waitForFunction(async old=>!!await caches.match('/os/Quill.html',{cacheName:'yw-pages-'+old})||
     !!await caches.match('/os/Quill.html',{cacheName:'yw-shell-'+old}),old);
@@ -37,6 +59,7 @@ export async function rollback(page,updated=false,again=false){
   try{
     const f=await visit(page);
     assert.equal(await page.evaluate(()=>navigator.onLine),false);
+    assert.equal(await f.locator('[data-act=joint],#joint').count(),0);
     await f.locator('[data-act=local]').first().click();
     await f.locator('[data-act=preview][data-id="'+id+'"]').click();
     const body=await f.locator('dialog[open] .book').textContent();
@@ -44,25 +67,32 @@ export async function rollback(page,updated=false,again=false){
     assert.equal(await f.locator('[data-act=propose],[data-act=friend],form[data-form=offer]').count(),0);
     if(updated)await rehearse(f);
     await f.locator('dialog[open] [data-act=close]').first().click();
-    if(updated){
+    if(updated||carry){
       await f.locator('#top [data-act=back]').click();
       await f.locator('[data-act=reel]').click();
       const btn=k=>f.locator('[data-reel="'+k+'"]');
       await f.locator('form[data-cut=create]').waitFor();
-      if(!again){
-        await f.locator('input[name=title]').fill('離線剪接');
-        await f.locator('[data-cut=create] [type=submit]').click();
-        await btn('title').click();
-        await f.locator('input[name=caption]').fill('PRIVATE_CUT');
-        await f.locator('[data-cut=title] [type=submit]').click();
-      }else await btn('open').click();
+      if(carry){
+        await f.locator('[data-reel=open][data-value="'+legacyId+'"]').click();
+        await f.locator('[data-cut=clip] [name=caption]').waitFor();
+        assert.equal(await f.locator('[name=caption]').inputValue(),'CARRIED_CUT');
+        await btn('back').click();
+        await f.locator('form[data-cut=create]').waitFor();
+        if(!updated){
+          await btn('back').click();
+          assert.deepEqual(calls,[]);
+          return;
+        }
+      }
+      if(!again)await makeCard(f,'離線剪接','PRIVATE_CUT');
+      else await f.locator('article').filter({hasText:'離線剪接'}).locator('[data-reel=open]').click();
       await f.locator('[data-cut=clip] [name=caption]').waitFor();
       assert.equal(await f.locator('[name=caption]').inputValue(),'PRIVATE_CUT');
       await btn('tab').and(f.locator('[data-value=output]')).click();
       await btn('export').and(f.locator('[data-value=movie]')).click();
       await f.locator('.reel-result [download$=".mov"]').waitFor();
       await btn('back').click();
-      await btn('open').waitFor();
+      await btn('open').first().waitFor();
       await btn('back').click();
     }
     assert.deepEqual(calls,[]);
