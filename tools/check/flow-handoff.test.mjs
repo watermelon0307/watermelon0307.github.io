@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { disposable, job } from './flow-db.mjs'
+import { analyze } from '../../os/flow/cloud-metrics.mjs'
 import { auditReceipt } from '../../os/flow/cloud-handoff.mjs'
 import { chain } from '../../os/flow/graph.mjs'
 import { executeCloud, deviceResult } from '../../os/flow/cloud.mjs'
@@ -75,6 +76,11 @@ await disposable(async ({db, owners:[a,b], api, tick, send, connect, upgrade})=>
   assert.ok(!JSON.stringify(trace).includes(lease))
   const scrubbed = auditReceipt({...trace, lease, owner:a, events:trace.events.map(e=>({...e, secret:hidden, ticket:lease}))})
   assert.equal(scrubbed.format,'warmth.flow.receipt.v1')
+  const local=analyze(scrubbed).report
+  assert.equal(local.intervals.handoff.count,1)
+  assert.equal(local.intervals.scheduled.count,0)
+  assert.equal(local.counts.cloudDone,0)
+  assert.ok(!JSON.stringify(local).includes(receipt))
   assert.equal(scrubbed.events.at(-1).receipt,receipt)
   assert.ok(!JSON.stringify(scrubbed).includes(lease) && !JSON.stringify(scrubbed).includes(hidden))
   assert.throws(()=>auditReceipt({...trace,events:[{...trace.events[0],source:'payload'}]}))
@@ -92,6 +98,15 @@ await disposable(async ({db, owners:[a,b], api, tick, send, connect, upgrade})=>
   assert.deepEqual(await tick(),[])
   const row=await read(id)
   assert.equal(row.resultSource,'cloud')
+  const mixed=analyze(auditReceipt(await journal(id))).report
+  assert.equal(mixed.counts.cloudDone,1)
+  assert.equal(mixed.counts.deviceDone,1)
+  assert.equal(mixed.counts.claimed,1)
+  assert.equal(mixed.intervals.overall.count,1)
+  assert.equal(mixed.intervals.delivery.count,1)
+  assert.equal(mixed.intervals.processing.count,1)
+  assert.equal(mixed.intervals.handoff.count,1)
+  assert.equal(mixed.intervals.scheduled.count,0)
   assert.equal(row.state,'queued')
   assert.equal(row.remaining,1)
   assert.ok(Math.abs(Date.parse(row.due)-Date.now()-17*3600000)<15000)
