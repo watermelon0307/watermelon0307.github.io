@@ -74,6 +74,11 @@ try{
   assert.match(await carry.innerText(),/隨行收聽[\s\S]+收合[\s\S]+靈動島[\s\S]+本段結束[\s\S]+本機合成[\s\S]+換帳號/);
   assert(await carry.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await carry.locator('summary').tap();
+  const partners=q('#partners');
+  await partners.locator('summary').tap();
+  assert.match(await partners.innerText(),/常用搭檔[\s\S]+2 到 4[\s\S]+記住這組[\s\S]+12 組[\s\S]+選用這組[\s\S]+短評額度[\s\S]+不會播放[\s\S]+移除/);
+  assert(await partners.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
+  await partners.locator('summary').tap();
   const shelf=q('#shelf');
   await shelf.locator('summary').tap();
   assert.match(await shelf.innerText(),/接著聽[\s\S]+書籤[\s\S]+稍後播放[\s\S]+開啟第 2 段[\s\S]+從第 2 段播放[\s\S]+重新整理[\s\S]+封鎖/);
@@ -124,6 +129,17 @@ try{
   assert.match(await group.innerText(),/前往群組電台[\s\S]+確認播出這段[\s\S]+不會自動播出/);
   assert(await group.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await group.locator('summary').tap();
+  assert.equal(requests.length,0);
+  for(const name of ['partners','shelf','carry']){
+    await page.goto(guide+'#'+name);
+    await q('#'+name+'[open]').waitFor();
+    assert(await q('#'+name+' summary').evaluate(el=>{
+      const bounds=el.getBoundingClientRect();
+      return bounds.top>=-1&&bounds.bottom<innerHeight;
+    }));
+    await q('#'+name+' summary').tap();
+  }
+  await page.goto(guide);
   assert.equal(requests.length,0);
   assert.deepEqual(await q('.chapters b').allTextContents(),Object.values(trackNames));
   const rows=q('.chapters a');

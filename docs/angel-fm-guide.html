@@ -54,7 +54,7 @@ footer{padding:13px 0}
 </head>
 <body>
 <main>
-<header><b>餘溫　ANGEL FM</b><a href="../?v=1597">開啟餘溫 ↗</a></header>
+<header><b>餘溫　ANGEL FM</b><a href="../?v=1598">開啟餘溫 ↗</a></header>
 <div class="feature">
 <p>原創選集　/　01</p>
 <h1>晴雨之間</h1>
@@ -117,6 +117,12 @@ footer{padding:13px 0}
 <p>點上方的音樂圖示回到播放器，長按可以暫停或停止。關閉靈動島時，點浮在畫面上的曲名。想播完一段就停，在「自動停止」選「本段結束」。也可選 1、3、5 分鐘。</p>
 <p>故事會用原版 MP3 和選好的語速，約 3.8 MB，需要連線。選集使用本機合成，從當前曲目依序播到最後。原本的收藏篩選、循環、隨機和定時不會套用。選用本機檔案時，只能留在故事頁收聽。</p>
 <p>只有本次收聽有效。瀏覽器分頁隱藏時暫停，回來要手動按播放。換帳號、重載或按「結束收聽」就會關閉。不會把曲名送給角色，也不會改動書籤。</p>
+</details>
+<details id="partners">
+<summary>常和同一組角色聽歌？存一組常用搭檔</summary>
+<p>開啟一個角色主持的電台，按「和角色一起聽」。依喜歡的順序勾選 2 到 4 位自己的角色，點「常用搭檔 → 記住這組」。每個身分最多保留 12 組。</p>
+<p>換另一台時，在「和角色一起聽 → 常用搭檔」按「選用這組」。回到選人畫面後可以再調整。只有人選和順序會帶過去。原創合聽的短評額度、記憶和曲目仍由你當場決定，選名單不會播放或呼叫模型。</p>
+<p>有人休息、被封鎖或靜音時，整組會暫時隱藏姓名。等角色方便時按「重新整理」。按「移除」再確認只會移除這組搭檔，角色和過往紀錄都保留。</p>
 </details>
 <details id="shelf">
 <summary>忘了在哪一台聽過？跨台搜尋與續聽</summary>
@@ -203,10 +209,18 @@ footer{padding:13px 0}
 <p>原創電台預設不記住位置，勾選後才會儲存。取消勾選即清掉上次的位置。餘溫內的收藏跟著目前身分，獨立播放器的收藏只存在瀏覽器。這個指南不記錄播放進度。</p>
 </details>
 </section>
-<footer><span>WARMTH　·　ANGEL.NET</span><a href="../?v=1597">回到餘溫 ↗</a></footer>
+<footer><span>WARMTH　·　ANGEL.NET</span><a href="../?v=1598">回到餘溫 ↗</a></footer>
 </main>
 <script>
 (function(){
+  function showGuide(){
+    const section=document.getElementById(location.hash.slice(1));
+    if(section?.tagName!=='DETAILS')return;
+    section.open=true;
+    section.scrollIntoView({block:'start'});
+  }
+  showGuide();
+  window.addEventListener('hashchange',showGuide);
   const audio=document.getElementById('music'),now=document.getElementById('now');
   const rows=Array.from(document.querySelectorAll('.chapters a'));
   const fallback=()=>{now.textContent='請試試下載 MP3 或進入原創電台';};
