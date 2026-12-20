@@ -77,6 +77,11 @@ try{
   assert.match(await poll.innerText(),/發起選歌[\s\S]+試聽 8 秒[\s\S]+確認投票[\s\S]+改票或撤回[\s\S]+小群組[\s\S]+收票並公布[\s\S]+加入待播[\s\S]+隊尾/);
   assert(await poll.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await poll.locator('summary').tap();
+  const intro=q('details').filter({hasText:'讓角色介紹一首群組電台的歌'});
+  await intro.locator('summary').tap();
+  assert.match(await intro.innerText(),/用這首寫串場[\s\S]+預覽模型輸入[\s\S]+確認生成一次[\s\S]+可能計費[\s\S]+發布到本場節目/);
+  assert(await intro.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
+  await intro.locator('summary').tap();
   await group.locator('summary').tap();
   assert.match(await group.innerText(),/前往群組電台[\s\S]+確認播出這段[\s\S]+不會自動播出/);
   assert(await group.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
