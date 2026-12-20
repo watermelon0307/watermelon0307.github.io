@@ -7,6 +7,15 @@
 - 「ANGEL.NET → 直播 → 電台」內也可聽原創選集。獨立播放器的收藏只留在瀏覽器，和餘溫身分分開。兩邊預設都不記住歌曲位置，打開後約每八秒及暫停、跳段時保存，取消勾選會清除。
 - 角色電台的「我的收聽」可搜尋標題、歌手、歌名及主持稿，從命中的段落聽起。同一集能存多個書籤。「稍後播放」可以重新排序，預設只播放你選的那一集。角色節目延續原有收聽時間設定，預設記錄段落，能暫停或清除全部收聽歷史。清除包含回收區的播放時間，保留書籤和稍後播放。
 
+## 有聲短篇《潮線郵局》
+
+[直接收聽](../angel-fm-story.html)　[手機操作](../warmth-v1.5.93-release.md)　[音檔](../../os/air/letters.mp3)　[同步字幕](../angel-fm-story.srt)
+
+- 有聲版以 `angel-fm-example.fm.json` 為底稿。四首站內原創配樂各 48 秒，另外以合成器製作雨聲、信箱、列車和海浪。旁白使用 [Kokoro 1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) 的中文預設音色，透過 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 在本機離線合成。模型採 Apache 2.0 授權。網頁只載入完成的音檔，不分發模型或呼叫推論服務。
+- 母帶 44.1 kHz 雙聲道，共 8,467,200 個取樣影格。以固定 160 kbps 輸出 MP3，寫入四個章節。軌道時間使用 0、48、96、144 秒。站內瀏覽器延後載入媒體，未播放時能離線閱讀已快取的字幕。斷線後可以讀取預先下載的本集 MP3。比對檔案長度和 SHA-256，確認後只播放核對過的位元組，關閉時釋放音檔。
+- `GET /api/an/fm/story/tide1` 讀取目前身分在 SQLite 的 `an:fm.story.tide1`，`POST` 在同一筆交易中檢查版本並更新。只接受手動標記的句子編號與毫秒位置，失效身分、版本衝突或舊資料不符格式均不寫入。首次讀取沒有存檔副作用。免登入網頁獨立保存，未授權瀏覽器儲存時仍可播放。
+- 執行 `node tools/air-test/story-build.mjs` 核對字幕、原稿、章節和 MP3，帶 `--write` 可重建清單及網頁。設 `STORY_PORTABLE` 為新 HTML 的輸出路徑可產生不需其他檔案的離線版。`tools/air-test/story-audio.test.mjs` 用 FFmpeg 解碼並驗證兩聲道、章節、音量和長度。`story.e2e.mjs` 測試網頁、媒體錯誤重試、雙分頁與中斷連線。`story-account.e2e.mjs` 測試 SQLite 和餘溫內播放器。`tools/check/offline-upgrade.e2e.mjs` 設 `OFFLINE_FM=1` 驗證版本中斷還原、離線閱讀及標記重開。
+
 ## 和自己的角色一起聽原創曲
 
 [從收藏或私人檔案排歌](../warmth-v1.5.92-release.md)時，可取代本場選曲，也可以保留目前順序、在最後加上還沒選過的曲目。
