@@ -223,9 +223,9 @@ export function mountReader(example){
     preview?.destroy();preview=null;
     el('mix').hidden=true;
     audioFile=null;
-    el('quality').disabled=false;
     el('download').hidden=el('abort').hidden=true;
     const supported=!sounding||!!(globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext);
+    el('quality').disabled=el('voiceDesk').hidden=!supported;
     desk?.lock(false);
     el('prepare').hidden=!supported||(!sounding&&!desk?.size);
     el('prepare').disabled=!!desk?.busy;

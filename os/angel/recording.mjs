@@ -42,7 +42,7 @@ export async function openRecording({AN,box,id,sid,current,visible}){
     '<div class="fm-e-head"><strong>'+esc(item.title)+'</strong><span>'+(item.ai?'AI 生成字幕':'我自編')+'</span></div>'+
     '<p>'+item.chapters.length+' 段 · '+item.songs+' 首 · 約 '+time(item.total)+'</p>'+
     '<p class="an-hint">請先核對檔名及字幕裡的私人資訊。檔案會下載到裝置，不會自動分享。'+
-    (item.songs?'預設只匯出原創配樂。'+note:'這一集只有文字，可下載字幕。加入 WAV 旁白後也能匯出音檔。')+'</p>'+
+    (item.songs?'預設只匯出原創配樂。'+note:'這一集只有文字，可下載字幕。加入旁白後也能匯出音檔。')+'</p>'+
     '<details><summary>查看段落和字幕</summary><ol>'+item.chapters.map(c=>
       '<li><span>'+time(c.from)+' – '+time(c.to)+'</span><b>'+esc(c.score?trackNames[c.score]:'只有字幕')+
       '</b>'+(c.text?'<p>'+esc(c.text)+'</p>':'')+'</li>').join('')+'</ol></details>'+

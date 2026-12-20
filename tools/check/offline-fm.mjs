@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 
 const files=['os/Angel.html','os/angel/an-core.js?v=20261220lineup','os/angel/an-fm.js?v=20261220story',
-  'os/angel/an-library.js?v=20261220lineup','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/recording.mjs', 'os/air/voiceover.mjs', 'os/air/wav.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261220takes',
+  'os/angel/an-library.js?v=20261220lineup','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/recording.mjs', 'os/air/voiceover.mjs', 'os/air/compressed.mjs', 'os/air/wav.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261220takes',
   'os/angel/an-club.js?v=20261220tap','os/air/album.mjs','os/air/album.css','os/air/story.css','os/air/letters.mjs','os/air/story.mjs',
   'os/air/music.mjs','yw-angel-room.js'];
 

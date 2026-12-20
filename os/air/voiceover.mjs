@@ -1,7 +1,8 @@
 import {renderWav,wavFormat} from './wav.mjs';
 import {trackNames} from './music.mjs';
+import {decodeClip} from './compressed.mjs';
 
-// One explicit local PCM take per chapter. Never serialise audio into an FM
+// One explicit local audio take per chapter. Never serialise audio into an FM
 // document, inspect a file name, open a microphone or send media to a service.
 const takeBytes=16*1024*1024,totalBytes=48*1024*1024;
 const takeError=code=>Object.assign(Error(code),{code});
@@ -16,7 +17,8 @@ export async function readTake(input,duration){
   if(input.size!==buffer.byteLength)throw takeError('format');
   const view=new DataView(buffer);
   const tag=p=>view.getUint32(p,false),u16=p=>view.getUint16(p,true),u32=p=>view.getUint32(p,true);
-  if(tag(0)!==0x52494646||u32(4)!==buffer.byteLength-8||tag(8)!==0x57415645)throw takeError('format');
+  if(tag(0)!==0x52494646)return decodeClip(new Uint8Array(buffer),duration);
+  if(u32(4)!==buffer.byteLength-8||tag(8)!==0x57415645)throw takeError('format');
   let rate=0,channels=0,start=0,size=0,count=0;
   for(let p=12;p<buffer.byteLength;){
     if(++count>128||p+8>buffer.byteLength)throw takeError('format');
@@ -41,7 +43,14 @@ export async function readTake(input,duration){
   if(ms>duration)throw takeError('long');
   if(ms<80)throw takeError('short');
   const data=new Uint8Array(buffer,start,size);
-  if(!data.some(b=>b!==0))throw takeError('silent');
+  let nonzero=false;
+  for(let p=0;p<size;p+=524288){
+    const end=Math.min(size,p+524288);
+    for(let i=p;i<end;i++)if(data[i]){nonzero=true;break;}
+    if(nonzero)break;
+    if(end<size)await new Promise(ok=>setTimeout(ok,0));
+  }
+  if(!nonzero)throw takeError('silent');
   // Strip all headers and metadata. The snapshot cannot change after review.
   return Object.freeze({rate,channels,frames,ms,pcm:new Blob([data])});
 }
@@ -160,17 +169,17 @@ export async function renderWithTakes(item,layers,{compact=true,signal,progress=
 // picker is independent of this view's text controls; it is cleared as soon
 // as a file is chosen, even on error. Unsaved local audio never leaves here.
 export function voiceDesk(node,item,{alive=()=>true,changed=()=>{}}={}){
-  let seq=0,busy=false,locked=false,closed=false;
+  let seq=0,busy=false,locked=false,closed=false,release=null;
   const layers=new Map();
   const sec=ms=>Number((ms/1000).toFixed(3))+' 秒';
   node.innerHTML=`<details class="af-takes">
-    <summary>加入自己的 WAV 旁白</summary>
-    <p>只選有權使用的音檔。每段一份 16 位元 PCM WAV，8–48 kHz，單聲道或雙聲道。每份最多 16 MB，整集旁白最多 48 MB。</p>
+    <summary>加入自己的旁白</summary>
+    <p>只選有權使用的音檔。每段一份 M4A（AAC-LC）、MP3 或 WAV（16 位元 PCM）。單聲道或雙聲道，8–48 kHz。每份最多 16 MB，整集解碼後最多 48 MB。</p>
     <label>選擇段落<select data-segment></select></label>
     <p data-script dir="auto"></p>
     <p data-span></p>
-    <input type="file" data-take accept=".wav,audio/wav,audio/x-wav" hidden>
-    <div class="af-take-buttons"><button type="button" data-pick>選取 WAV</button>
+    <input type="file" data-take accept=".wav,audio/wav,audio/x-wav,.m4a,audio/x-m4a,audio/mp4,.mp3,audio/mpeg" hidden>
+    <div class="af-take-buttons"><button type="button" data-pick>選取音檔</button>
     <button type="button" data-remove hidden>移除這段旁白</button></div>
     <div data-controls hidden>
       <label>開始時間 <span data-position></span><input type="range" min="0" step="100" value="0" data-delay></label>
@@ -180,6 +189,7 @@ export function voiceDesk(node,item,{alive=()=>true,changed=()=>{}}={}){
       </select></label>
     </div>
     <p role="status" data-take-note></p>
+    <button type="button" data-abort-import hidden>取消讀取</button>
     <p role="alert" data-take-error></p>
     <p>旁白只加入本次 WAV 匯出，與字幕共用原時間軸。不會上傳或寫進節目稿。更換節目或關閉匯出頁面後需重新選取。</p>
     </details>`;
@@ -191,9 +201,9 @@ export function voiceDesk(node,item,{alive=()=>true,changed=()=>{}}={}){
     const i=index(),layer=layers.get(i),part=item.chapters[i];
     const duration=part.to-part.from;
     q('script').textContent=part.text||'本段沒有字幕。';
-    q('span').textContent='本段 '+sec(duration)+(layer?'　·　旁白 '+sec(layer.take.ms):'');
+    q('span').textContent='本段 '+sec(duration)+(layer?'　·　'+(layer.take.kind||'WAV')+' 旁白 '+sec(layer.take.ms):'');
     q('controls').hidden=q('remove').hidden=!layer;
-    q('pick').textContent=layer?'更換 WAV':'選取 WAV';
+    q('pick').textContent=layer?'更換音檔':'選取音檔';
     if(layer){
       delay.max=Math.floor((duration-layer.take.ms)/100)*100;
       delay.value=layer.delay;
@@ -208,14 +218,18 @@ export function voiceDesk(node,item,{alive=()=>true,changed=()=>{}}={}){
     }
     q('take-note').textContent=busy?'正在檢查音檔…':layers.size?'已替 '+layers.size+' / '+item.chapters.length+' 段加入旁白。準備 WAV 後才會合成。':'尚未加入旁白。';
     for(const el of node.querySelectorAll('button,input,select'))el.disabled=busy||locked;
+    q('abort-import').disabled=q('abort-import').hidden=!busy;
     if(layer&&Number(delay.max)===0)delay.disabled=true;
     node.setAttribute('aria-busy',String(busy));
   };
   const errors={
+    cancelled:'已取消讀取。',timeout:'讀取時間過久。請重新選取，或改用較小的檔案。',
     long:'旁白超過這個段落的長度，請先剪短再加入。',
-    short:'音檔短於 0.08 秒。',large:'單份 WAV 不能超過 16 MB。',
-    format:'請選 16 位元的 PCM WAV 音檔，取樣率 8–48 kHz。',
-    budget:'整集旁白超過 48 MB。請先移除部分旁白或縮小音檔。',
+    short:'音檔短於 0.08 秒。',large:'單份音檔不能超過 16 MB。',
+    format:'請選完整的 MP3、單一音軌的 M4A（AAC-LC），或 16 位元 PCM WAV。',
+    codec:'目前只支援一般的 AAC-LC 音軌。也可以選 MP3 或 16 位元 PCM WAV。',
+    decode:'瀏覽器無法解碼這份音檔。請改用 16 位元 PCM WAV，或換瀏覽器。',
+    budget:'整集旁白解碼後超過 48 MB。請先移除部分旁白或縮小音檔。',
     silent:'這份音檔只有靜音，請換一份。'
   };
   for(const part of item.chapters){
@@ -223,6 +237,7 @@ export function voiceDesk(node,item,{alive=()=>true,changed=()=>{}}={}){
   }
   parts.onchange=()=>{q('take-error').textContent='';show();};
   q('pick').onclick=()=>{if(current()&&!busy&&!locked)upload.click();};
+  q('abort-import').onclick=()=>release?.('cancelled');
   upload.onchange=async()=>{
     const file=upload.files?.[0];
     upload.value='';
@@ -232,8 +247,12 @@ export function voiceDesk(node,item,{alive=()=>true,changed=()=>{}}={}){
     q('take-error').textContent='';
     busy=true;
     changed();show();
+    // A native read or decoder may outlive the view. Only the current
+    // selection can install a layer; an abandoned operation is ignored.
+    const abort=new Promise((_,reject)=>{release=code=>reject(takeError(code));});
+    const timer=setTimeout(()=>release?.('timeout'),20000);
     try{
-      const take=await readTake(file,part.to-part.from);
+      const take=await Promise.race([readTake(file,part.to-part.from),abort]);
       if(!current()||seq!==id)return;
       let size=take.pcm.size;
       for(const [k,r] of layers)if(k!==i)size+=r.take.pcm.size;
@@ -243,7 +262,9 @@ export function voiceDesk(node,item,{alive=()=>true,changed=()=>{}}={}){
       if(!current()||seq!==id)return;
       q('take-error').textContent=(errors[e?.code]||'無法讀取音檔，請重新選取。')+(previous?' 原旁白已保留。':'');
     }finally{
+      clearTimeout(timer);
       if(!closed&&seq===id){
+        release=null;
         busy=false;
         show();
         if(current())changed();
@@ -272,6 +293,6 @@ export function voiceDesk(node,item,{alive=()=>true,changed=()=>{}}={}){
       return new Map(layers);
     },
     lock(on){locked=on;if(!closed)show();},
-    destroy(){closed=true;++seq;layers.clear();node.replaceChildren();}
+    destroy(){closed=true;++seq;release?.('cancelled');release=null;layers.clear();node.replaceChildren();}
   };
 }
