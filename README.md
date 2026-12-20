@@ -1,6 +1,10 @@
 # watermelon0307.github.io
 餘溫 WARMTH — AI 陪伴、音樂與新霓市人生沙盒
 
+## [OC Studio 3D · 原創角色工坊](oc-studio/)
+
+從「形象」右上角的立方體開啟。支援參考圖、匯入 GLB 與 VRM、材質編輯、版本儲存和模型匯出。AI 生成需要另行啟動[工作室後端](tools/oc-studio/README.md)，GitHub Pages 僅提供靜態前端。
+
 ## [QQ Bot · 萬物互聯](https://watermelon0307.github.io/os/Connect.html#qq)
 
 [手機綁定機器人](https://warmth-qq-gateway.yami0307.chatgpt.site/) · [24 個快捷指令](https://watermelon0307.github.io/qqbot/) · [原生接入與 MCP 設定](docs/qq-official.md) · [桌面版好友私訊](docs/qqbot.md)

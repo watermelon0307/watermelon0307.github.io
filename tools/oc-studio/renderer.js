@@ -1,0 +1,512 @@
+import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
+import { OBJExporter } from 'three/addons/exporters/OBJExporter.js'
+import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
+import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm'
+
+// A small studio panorama gives metallic PBR surfaces something to reflect.
+function studioLight() {
+  const w = 128,
+    h = 64,
+    rgba = new Uint8Array(w * h * 4)
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const u = i / w,
+        v = j / h
+      let intensity = 24 + Math.max(0, v - 0.35) * 115
+      if (v > 0.33 && v < 0.77 && (Math.abs(u - 0.22) < 0.09 || Math.abs(u - 0.77) < 0.04)) intensity = 250
+      if (v > 0.85) intensity = 195
+      rgba.set([intensity * 0.96, intensity * 0.95, intensity, 255], 4 * (j * w + i))
+    }
+  const texture = new T.DataTexture(rgba, w, h)
+  texture.mapping = T.EquirectangularReflectionMapping
+  texture.needsUpdate = true
+  return texture
+}
+function glbDocument(data) {
+  const header = new DataView(data)
+  if (
+    data.byteLength < 20 ||
+    header.getUint32(0, true) !== 0x46546c67 ||
+    header.getUint32(4, true) !== 2 ||
+    header.getUint32(8, true) !== data.byteLength
+  )
+    throw Error('無法辨識 GLB 2.0 格式')
+  const length = header.getUint32(12, true)
+  if (length > 20 * 1024 * 1024 || length > data.byteLength - 20) throw Error('GLB 索引過大或不完整')
+  const doc = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 20, length)))
+  if ([...(doc.buffers || []), ...(doc.images || [])].some((o) => o.uri && !o.uri.startsWith('data:')))
+    throw Error('請使用已嵌入所有貼圖與網格的模型')
+  if (doc.accessors?.some((a) => a.count > 10000000)) throw Error('模型資料超出預覽限制')
+  return doc
+}
+const vec = (...args) => new T.Vector3(...args)
+const colorHex = (m) => (m.color ? '#' + m.color.getHexString() : '#ffffff')
+function materialInfo(m) {
+  return {
+    color: colorHex(m),
+    metalness: m.metalness,
+    roughness: m.roughness,
+    opacity: m.opacity,
+    transparent: m.transparent,
+  }
+}
+function applyMaterial(m, s) {
+  m.color?.set(s.color)
+  if (m.roughness != null) m.roughness = s.roughness
+  if (m.metalness != null) m.metalness = s.metalness
+  m.opacity = s.opacity
+  m.transparent = s.transparent || s.opacity < 1
+  m.needsUpdate = true
+}
+function toon(m) {
+  return new T.MeshToonMaterial({
+    color: m.color || 0xffffff,
+    map: m.map || null,
+    normalMap: m.normalMap || null,
+    alphaMap: m.alphaMap || null,
+    opacity: m.opacity,
+    transparent: m.transparent,
+    side: m.side,
+    vertexColors: m.vertexColors,
+    alphaTest: m.alphaTest,
+    depthWrite: m.depthWrite,
+  })
+}
+function objExport(root) {
+  const group = new T.Group()
+  const inverse = root.parent.matrixWorld.clone().invert()
+  root.traverseVisible((node) => {
+    if (!node.isMesh) return
+    const geometry = node.geometry.clone()
+    const points = geometry.attributes.position
+    const p = vec()
+    for (let i = 0; i < points.count; i++) {
+      node.getVertexPosition(i, p)
+      points.setXYZ(i, p.x, p.y, p.z)
+    }
+    geometry.applyMatrix4(inverse.clone().multiply(node.matrixWorld))
+    geometry.computeVertexNormals()
+    const mesh = new T.Mesh(geometry, node.material)
+    mesh.name = node.name
+    group.add(mesh)
+  })
+  return new Blob([new OBJExporter().parse(group)], { type: 'text/plain' })
+}
+
+export async function openModel(blob, onAxis, onTime) {
+  const data = await blob.arrayBuffer()
+  const doc = glbDocument(data)
+  const manager = new T.LoadingManager()
+  manager.setURLModifier((url) => {
+    if (/^blob:|^data:/.test(url)) return url
+    throw Error('不允許外部模型資源')
+  })
+  const loader = new GLTFLoader(manager)
+  loader.setMeshoptDecoder(MeshoptDecoder)
+  const draco = new DRACOLoader().setDecoderPath(new URL('./draco/', import.meta.url).href)
+  loader.setDRACOLoader(draco)
+  if (doc.extensions?.VRM || doc.extensions?.VRMC_vrm)
+    loader.register((parser) => new VRMLoaderPlugin(parser))
+  let gltf
+  try {
+    gltf = await loader.parseAsync(data, '')
+  } finally {
+    draco.dispose()
+  }
+  const root = gltf.scene,
+    vrm = gltf.userData.vrm
+  if (vrm) VRMUtils.rotateVRM0(vrm)
+  const scene = new T.Scene(),
+    frame = new T.Group()
+  scene.add(frame)
+  frame.add(root)
+  root.updateMatrixWorld(true)
+  const bounds = new T.Box3().setFromObject(root)
+  if (bounds.isEmpty()) throw Error('模型中沒有可顯示的幾何')
+  const size = bounds.getSize(vec()),
+    center = bounds.getCenter(vec())
+  const max = Math.max(size.x, size.y, size.z)
+  if (!Number.isFinite(max) || !max) throw Error('模型尺寸不正確')
+  frame.scale.setScalar(2 / max)
+  frame.position.copy(center).multiplyScalar(-2 / max)
+  frame.updateMatrixWorld(true)
+  size.multiplyScalar(2 / max)
+  const meshes = [],
+    parts = [],
+    shapes = [],
+    bones = []
+  let triangles = 0
+  root.traverse((node) => {
+    if (node.isBone) bones.push(node)
+    if (!node.isMesh) return
+    meshes.push(node)
+    const m = node.material
+    // glTF primitives are individual meshes. Make their colour overrides independent.
+    if (!Array.isArray(m) && !vrm) node.material = m.clone()
+    const material = node.material
+    if (!Array.isArray(material)) {
+      parts.push({
+        name: [node.name, material.name].filter(Boolean).join(' · ') || '網格 ' + meshes.length,
+        node,
+        material,
+        initial: materialInfo(material),
+        toon: toon(material),
+        wire: new T.MeshBasicMaterial({ wireframe: true, color: 0xc4adff }),
+      })
+    }
+    triangles += Math.floor((node.geometry.index?.count || node.geometry.attributes.position.count) / 3)
+    if (!vrm)
+      for (const [name, index] of Object.entries(node.morphTargetDictionary || {})) {
+        shapes.push({
+          name,
+          get: () => node.morphTargetInfluences[index],
+          set: (n) => (node.morphTargetInfluences[index] = n),
+        })
+      }
+  })
+  if (!parts.length) throw Error('未找到支援的網格與材質')
+  if (vrm?.expressionManager)
+    for (const name of Object.keys(vrm.expressionManager.expressionMap)) {
+      shapes.push({
+        name,
+        get: () => vrm.expressionManager.getValue(name),
+        set: (n) => vrm.expressionManager.setValue(name, n),
+      })
+    }
+  const joints = vrm
+    ? Object.entries(vrm.humanoid.normalizedHumanBones).map(([name, b]) => ({ name, node: b.node }))
+    : bones.map((node, i) => ({ node, name: node.name || '骨骼 ' + (i + 1) }))
+  for (const j of joints) {
+    j.base = j.node.quaternion.clone()
+    j.angles = [0, 0, 0]
+  }
+  function pose(i, angles) {
+    const j = joints[i]
+    j.angles = [...angles]
+    j.node.quaternion
+      .copy(j.base)
+      .multiply(new T.Quaternion().setFromEuler(new T.Euler(...angles.map(T.MathUtils.degToRad))))
+    mark()
+  }
+  const animations = gltf.animations,
+    mixer = new T.AnimationMixer(root)
+  const camera = new T.PerspectiveCamera(30, 1, 0.01, 200)
+  const detail = camera.clone()
+  const ambient = new T.HemisphereLight(0xffffff, 0xbab5d6, 1.7)
+  const key = new T.DirectionalLight(0xffffff, 2.2),
+    rim = new T.DirectionalLight(0xb6a9ff, 1.6)
+  rim.position.set(2, 2, -3)
+  scene.add(ambient, key, rim)
+  let renderer
+  try {
+    renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' })
+  } catch {
+    throw Error('此瀏覽器無法啟用 WebGL 2，請開啟硬體加速後重試')
+  }
+  if (parts.some((p) => p.material.isMeshStandardMaterial)) scene.environment = studioLight()
+  const effect = new OutlineEffect(renderer, {
+    defaultThickness: 0.0022,
+    defaultColor: [0.035, 0.028, 0.065],
+  })
+  const controls = new OrbitControls(camera, renderer.domElement)
+  controls.enableDamping = true
+  controls.dampingFactor = 0.15
+  controls.minDistance = 0.1
+  controls.maxDistance = 70
+  const secondary = document.createElement('canvas'),
+    ctx = secondary.getContext('2d')
+  const head =
+    vrm?.humanoid?.getRawBoneNode('head') || bones.find((b) => /head$|頭$/.test(b.name.toLowerCase()))
+  const facePoint = () =>
+    head ? head.getWorldPosition(vec()).add(vec(0, size.y * 0.034, 0)) : vec(0, size.y * 0.392, 0)
+  let viewport,
+    portrait,
+    resize,
+    raf,
+    action,
+    clip = -1,
+    mode = 0,
+    outline = false,
+    dirty = true,
+    prev = 0,
+    faceHeight = 0.27
+  let active = true,
+    detailOffset = 0
+  const mark = () => (dirty = true)
+  controls.addEventListener('change', mark)
+  function draw(cam) {
+    if (outline) effect.render(scene, cam)
+    else renderer.render(scene, cam)
+  }
+  function paint() {
+    dirty = false
+    const canvas = renderer.domElement
+    const delta = camera.position.clone().sub(controls.target).normalize()
+    const target = facePoint()
+    target.y += detailOffset
+    detail.position
+      .copy(target)
+      .addScaledVector(delta, (Math.max(size.y, 0.5) * faceHeight) / (2 * Math.tan(Math.PI / 12)))
+    detail.lookAt(target)
+    const sw = Math.min(canvas.width, secondary.width),
+      sh = Math.min(canvas.height, secondary.height)
+    if (sw && sh) {
+      detail.aspect = sw / sh
+      detail.updateProjectionMatrix()
+      renderer.setViewport(0, 0, sw, sh)
+      draw(detail)
+      ctx.clearRect(0, 0, secondary.width, secondary.height)
+      ctx.drawImage(canvas, 0, canvas.height - sh, sw, sh, 0, 0, secondary.width, secondary.height)
+    }
+    renderer.setViewport(0, 0, canvas.width, canvas.height)
+    draw(camera)
+    const foot = vec(0, -size.y * 0.5, 0).project(camera)
+    onAxis(controls.getAzimuthalAngle(), Math.PI / 2 - controls.getPolarAngle() + 0.25, foot)
+  }
+  function loop(time) {
+    if (!active) return
+    raf = requestAnimationFrame(loop)
+    if (document.hidden || time - prev < 16) return
+    const dt = Math.min((time - prev) * 0.001, 0.06)
+    prev = time
+    controls.update()
+    if (action && !action.paused) {
+      mixer.update(dt)
+      onTime(action.time)
+      mark()
+    }
+    if (vrm) {
+      vrm.update(dt)
+      mark()
+    }
+    if (dirty) paint()
+  }
+  function fit() {
+    const distance =
+      Math.max(size.y, size.x / camera.aspect) / (0.74 * 2 * Math.tan(Math.PI / 12)) + size.z * 0.5
+    controls.target.set(0, -size.y * 0.015, 0)
+    camera.position.copy(controls.target).add(vec(0, 0, distance))
+    controls.update()
+    mark()
+  }
+  function resizeCanvases() {
+    const w = viewport.clientWidth,
+      h = viewport.clientHeight,
+      dpr = Math.min(devicePixelRatio, 2, 2400 / Math.max(w, h))
+    if (!w || !h) return
+    renderer.setSize(Math.round(w * dpr), Math.round(h * dpr), false)
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+    secondary.width = Math.round(portrait.clientWidth * dpr)
+    secondary.height = Math.round(portrait.clientHeight * dpr)
+    mark()
+  }
+  function shade(n) {
+    mode = n
+    for (const p of parts) {
+      applyMaterial(p.toon, materialInfo(p.material))
+      p.node.material = [p.material, p.toon, p.wire][n]
+    }
+    mark()
+  }
+  function animate(i, play) {
+    if (action) action.stop()
+    clip = i
+    action = null
+    if (i >= 0) {
+      action = mixer.clipAction(animations[i])
+      action.play()
+      action.paused = !play
+    }
+    mark()
+  }
+  function state() {
+    return {
+      mode,
+      outline,
+      pose: joints.map((j) => j.angles),
+      parts: parts.map((p) => ({ ...materialInfo(p.material), visible: p.node.visible })),
+      shapes: shapes.map((s) => s.get()),
+      clip,
+      time: action?.time || 0,
+    }
+  }
+  function restore(s) {
+    s.pose?.forEach((angles, i) => pose(i, angles))
+    animate(s.clip, false)
+    if (action) mixer.setTime(s.time)
+    s.parts.forEach((val, i) => {
+      const p = parts[i]
+      applyMaterial(p.material, val)
+      p.node.visible = val.visible
+    })
+    s.shapes.forEach((v, i) => shapes[i].set(v))
+    outline = s.outline
+    shade(s.mode)
+  }
+  return {
+    kind: vrm ? 'VRM' : 'GLB',
+    parts,
+    shapes,
+    animations,
+    joints,
+    pose,
+    bones: bones.length,
+    triangles,
+    state,
+    restore,
+    shade,
+    fit,
+    mount(surface, face) {
+      viewport = surface
+      portrait = face
+      surface.append(renderer.domElement)
+      face.append(secondary)
+      let drag
+      secondary.onpointerdown = (e) => {
+        drag = [e.clientY, detailOffset]
+        secondary.setPointerCapture(e.pointerId)
+      }
+      secondary.onpointermove = (e) => {
+        if (drag) {
+          detailOffset = T.MathUtils.clamp(
+            drag[1] + ((e.clientY - drag[0]) * faceHeight * size.y) / face.clientHeight,
+            -size.y,
+            0.25 * size.y,
+          )
+          mark()
+        }
+      }
+      secondary.onlostpointercapture = () => (drag = null)
+      secondary.onwheel = (e) => {
+        e.preventDefault()
+        faceHeight = T.MathUtils.clamp(faceHeight * Math.exp(e.deltaY * 0.001), 0.12, 1.5)
+        mark()
+      }
+      resize = new ResizeObserver(resizeCanvases)
+      resize.observe(surface)
+      resize.observe(face)
+      resizeCanvases()
+      fit()
+      raf = requestAnimationFrame(loop)
+    },
+    update(i, values) {
+      const p = parts[i]
+      applyMaterial(p.material, { ...p.initial, ...values })
+      p.node.visible = values.visible
+      shade(mode)
+    },
+    shape(i, v) {
+      shapes[i].set(v)
+      mark()
+    },
+    outline(enabled) {
+      outline = enabled
+      mark()
+    },
+    light(a, b, strength, angle) {
+      scene.environmentIntensity = 0.75 * strength
+      scene.environmentRotation.y = (angle * Math.PI) / 180
+      key.color.set(a)
+      rim.color.set(b)
+      key.position.set(3 * Math.sin((angle * Math.PI) / 180), 2, 3 * Math.cos((angle * Math.PI) / 180))
+      key.intensity = 2.2 * strength
+      rim.intensity = 1.3 * strength
+      ambient.intensity = 1.65 * strength
+      mark()
+    },
+    zoom(factor) {
+      camera.position
+        .sub(controls.target)
+        .multiplyScalar(1 / factor)
+        .add(controls.target)
+      controls.update()
+      mark()
+    },
+    focus(close) {
+      if (!close) {
+        fit()
+        return
+      }
+      const dir = camera.position.clone().sub(controls.target).normalize()
+      controls.target.copy(facePoint())
+      camera.position.copy(controls.target).addScaledVector(dir, Math.max(0.6, size.y * 0.62))
+      controls.update()
+      mark()
+    },
+    orient(i) {
+      const d = controls.getDistance(),
+        a = (i * Math.PI) / 2
+      camera.position.set(d * Math.sin(a), 0, d * Math.cos(a)).add(controls.target)
+      controls.update()
+      mark()
+    },
+    panMode(pan) {
+      controls.mouseButtons.LEFT = pan ? T.MOUSE.PAN : T.MOUSE.ROTATE
+      controls.touches.ONE = pan ? T.TOUCH.PAN : T.TOUCH.ROTATE
+    },
+    animate,
+    play(value) {
+      if (action) action.paused = !value
+    },
+    seek(t) {
+      if (action) {
+        action.time = t
+        mixer.update(0)
+        mark()
+      }
+    },
+    capture(c) {
+      const src = renderer.domElement
+      c.width = src.width
+      c.height = src.height
+      paint()
+      c.getContext('2d').drawImage(src, 0, 0)
+    },
+    async export(fmt) {
+      if (!parts.some((p) => p.node.visible)) throw Error('請至少顯示一個網格')
+      const old = mode
+      try {
+        shade(0)
+        scene.updateMatrixWorld(true)
+        if (fmt === 'OBJ') return objExport(root)
+        const binary = fmt === 'GLB'
+        const out = await new GLTFExporter().parseAsync(root, {
+          binary,
+          onlyVisible: true,
+          animations,
+          trs: true,
+        })
+        return new Blob([binary ? out : JSON.stringify(out)], {
+          type: binary ? 'model/gltf-binary' : 'model/gltf+json',
+        })
+      } finally {
+        shade(old)
+      }
+    },
+    dispose() {
+      active = false
+      cancelAnimationFrame(raf)
+      resize?.disconnect()
+      controls.dispose()
+      mixer.stopAllAction()
+      mixer.uncacheRoot(root)
+      shade(0)
+      for (const p of parts) {
+        p.toon.dispose()
+        p.wire.dispose()
+      }
+      VRMUtils.deepDispose(root)
+      scene.environment?.dispose()
+      renderer.dispose()
+      renderer.forceContextLoss()
+      secondary.remove()
+      renderer.domElement.remove()
+    },
+  }
+}

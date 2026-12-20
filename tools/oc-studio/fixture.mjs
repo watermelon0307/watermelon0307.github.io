@@ -1,0 +1,102 @@
+// Browser test fixture. Run with node fixture.mjs <target.glb>. Never used by the application.
+import * as T from 'three'
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
+import { writeFileSync } from 'node:fs'
+globalThis.FileReader = class {
+  async readAsArrayBuffer(blob) {
+    this.result = await blob.arrayBuffer()
+    this.onloadend()
+  }
+}
+const root = new T.Group(),
+  g = new T.CylinderGeometry(0.25, 0.38, 2, 32, 20)
+const m = new T.MeshStandardMaterial({ color: 0xb3a1ff, roughness: 0.25, metalness: 0.55 })
+const indices = [],
+  weights = [],
+  positions = g.attributes.position.clone()
+for (let i = 0; i < positions.count; i++) {
+  const y = positions.getY(i)
+  indices.push(0, 1, 0, 0)
+  const w = Math.min(Math.max(0, y + 0.5), 1)
+  weights.push(1 - w, w, 0, 0)
+  positions.setX(i, positions.getX(i) * 1.8)
+}
+g.setAttribute('skinIndex', new T.Uint16BufferAttribute(indices, 4))
+g.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
+positions.name = 'Width'
+g.morphAttributes.position = [positions]
+const mesh = new T.SkinnedMesh(g, m)
+mesh.name = 'RigTest'
+const a = new T.Bone(),
+  b = new T.Bone()
+a.name = 'base'
+b.name = 'tip'
+a.position.y = -1
+b.position.y = 1
+a.add(b)
+mesh.add(a)
+root.add(mesh)
+mesh.bind(new T.Skeleton([a, b]))
+const track = new T.QuaternionKeyframeTrack(
+  'tip.quaternion',
+  [0, 1, 2],
+  [0, 0, 0, 1, 0, 0, 0.3826834, 0.9238795, 0, 0, 0, 1],
+)
+const anim = new T.AnimationClip('Sway', 2, [track])
+const data = await new GLTFExporter().parseAsync(root, { binary: true, animations: [anim], trs: true })
+writeFileSync(process.argv[2], new Uint8Array(data))
+// A second fixture exercises the VRM loader, expression manager and shared local store.
+if (process.argv[3]) {
+  const glb = Buffer.from(data)
+  const jsonLength = glb.readUInt32LE(12)
+  const json = JSON.parse(glb.toString('utf8', 20, 20 + jsonLength))
+  const humanBones = {}
+  function bone(name, parent, translation) {
+    const node = json.nodes.length
+    json.nodes.push({ name, translation })
+    humanBones[name] = { node }
+    if (parent) (json.nodes[humanBones[parent].node].children ??= []).push(node)
+    else json.scenes[0].nodes.push(node)
+  }
+  bone('hips', null, [0, 0, 0])
+  bone('spine', 'hips', [0, 0.3, 0])
+  bone('chest', 'spine', [0, 0.3, 0])
+  bone('neck', 'chest', [0, 0.1, 0])
+  bone('head', 'neck', [0, 0.2, 0])
+  for (const [side, sign] of [
+    ['left', 1],
+    ['right', -1],
+  ]) {
+    bone(side + 'UpperLeg', 'hips', [sign * 0.1, -0.1, 0])
+    bone(side + 'LowerLeg', side + 'UpperLeg', [0, -0.4, 0])
+    bone(side + 'Foot', side + 'LowerLeg', [0, -0.4, 0])
+    bone(side + 'UpperArm', 'chest', [sign * 0.2, 0, 0])
+    bone(side + 'LowerArm', side + 'UpperArm', [sign * 0.3, 0, 0])
+    bone(side + 'Hand', side + 'LowerArm', [sign * 0.3, 0, 0])
+  }
+  json.extensionsUsed = [...(json.extensionsUsed || []), 'VRMC_vrm']
+  const vrm = {
+    specVersion: '1.0',
+    humanoid: { humanBones },
+    meta: { name: 'VRM test', authors: ['Studio test suite'], licenseUrl: 'https://vrm.dev/licenses/1.0/' },
+    expressions: {
+      preset: {
+        happy: {
+          morphTargetBinds: [{ node: json.nodes.findIndex((n) => n.mesh === 0), index: 0, weight: 1 }],
+        },
+      },
+    },
+  }
+  json.extensions = { ...json.extensions, VRMC_vrm: vrm }
+  const encoded = Buffer.from(JSON.stringify(json))
+  const length = Math.ceil(encoded.length / 4) * 4
+  const result = Buffer.concat([
+    glb.subarray(0, 20),
+    encoded,
+    Buffer.alloc(length - encoded.length, 32),
+    glb.subarray(20 + jsonLength),
+  ])
+  result.writeUInt32LE(result.length, 8)
+  result.writeUInt32LE(length, 12)
+  writeFileSync(process.argv[3], result)
+}
