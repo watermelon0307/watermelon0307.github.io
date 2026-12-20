@@ -1204,6 +1204,7 @@
   // router wraps changes, including the insert and receipt, in a transaction.
   // Finishing can only consume the exact saved revision already previewed.
   function fmStudio(D, id, p) {
+    if (!D.current || !D.current()) return err('身分已切換，請重開電台。',409);
     const room = fmReader(D,id);
     if (!room || room.error) return room;
     if (!canManage(D.db,room)) return err('只有你和自己角色的電台能自編節目。',403);
@@ -1228,7 +1229,7 @@
       if (!row || row.gen !== 'user') return err('這份稿已做成節目，目前不在節目單。',409);
       return { ...view(), episode:row.id, repeated:true };
     }
-    if (p.rev !== state.rev) return err('草稿在其他畫面已更新。請先匯出這份，再讀取最新草稿。',409);
+    if (p.rev !== state.rev) return err('草稿在別的畫面已更新。請先匯出這份，再讀取最新草稿。',409);
     let episode;
     if (op === 'discard') {
       if (p.confirm !== true) return err('清除前請先確認。');

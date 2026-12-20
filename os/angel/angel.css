@@ -760,3 +760,47 @@ button.an-lv-m:active { background: var(--s2); }
 #anroot .an-fm-disc { display:grid; flex:none; place-items:center; border-radius:50%; width:62px; height:62px; color:#ffddae;
   background:#123a40; box-shadow:0 0 0 4px #ffffff48,inset 0 0 0 6px #10323b,inset 0 0 0 7px #efddae66; }
 #anroot .an-fm-disc svg { width:22px; height:22px; fill:currentColor; }
+
+/* Personal ANGEL FM studio. Keep native controls usable in the narrow sheet. */
+.fm-editor { min-width: 0; flex: none; font-size: 15px; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; }
+.fm-editor .fm-e-head,.fm-editor .fm-e-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.fm-editor .fm-e-head { justify-content: space-between; }
+.fm-editor .fm-e-head strong { font-size: 17px; }
+.fm-editor .fm-e-head span,.fm-editor small,.fm-editor [data-length],.fm-editor [data-test-status],
+.fm-editor li > span:first-child { font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.fm-editor [data-issue]:not(:empty),.fm-editor [data-resolution]:not(:empty) {
+  color: var(--ink); padding: 10px; border-radius: 14px; border: 1px solid var(--line); margin: 12px 0; background: var(--card);
+}
+.fm-editor [data-body] { margin-top: 14px; }
+.fm-editor fieldset,.fm-editor li {
+  background: var(--card); border: 1px solid var(--line); border-radius: 19px;
+  min-inline-size: 0; min-width: 0; margin: 12px 0; padding: 10px 13px;
+}
+.fm-editor legend { font-weight: 600; font-size: 14px; padding: 2px 9px; background: var(--solid); border-radius: 11px; }
+.fm-editor ol { list-style: none; margin: 0; padding: 0; }
+.fm-editor li b { display: block; font-size: 15px; }
+.fm-editor li p { margin: 5px 0; white-space: pre-wrap; }
+.fm-editor li button { margin: 9px 0 0; }
+.fm-editor label { display: block; min-width: 0; margin: 6px 0; color: var(--ink); font-weight: 600; }
+.fm-editor label small { float: right; font-weight: 400; }
+.fm-editor input,.fm-editor textarea,.fm-editor select {
+  width: 100%; min-width: 0; min-height: 46px; margin-top: 5px; padding: 10px;
+  display: block; color: var(--ink); background: var(--solid); border: 1px solid var(--line); border-radius: 12px;
+  font: 400 16px/1.5 var(--wk-sans,sans-serif);
+}
+.fm-editor textarea { resize: vertical; min-height: 100px; }
+.fm-editor :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.fm-editor button,.an-fm .fm-actions [data-a="fm-studio"] {
+  min-height: 44px; min-width: 44px; max-width: 100%; padding: 8px 12px; border-radius: 14px;
+  white-space: normal; font: 600 14px/1.45 var(--wk-sans,sans-serif); color: var(--acc);
+  background: var(--card); box-shadow: inset 0 0 0 1px var(--line); touch-action: manipulation;
+}
+.fm-editor button.is-main,.fm-editor button[aria-pressed=true] { color: var(--btn-ink); background: var(--btn); }
+.fm-editor button:disabled { opacity: .6; }
+.fm-editor .is-main { flex: 1 0 100%; }
+.an-fm .fm-score { margin: 8px 0; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+.an-fm .fm-score b,.an-fm .fm-score small { display: block; }
+.an-fm .fm-score small { color: var(--ink2); font-size: 13px; }
+.an-fm .fm-score label { display: grid; grid-template-columns: 41px minmax(0,1fr) 42px; align-items: center; gap: 6px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.an-fm .fm-score label :last-child { text-align: right; }
+.an-fm .fm-score input[type=range] { min-width: 0; min-height: 44px; margin: 0; width: 100%; accent-color: var(--acc); }
