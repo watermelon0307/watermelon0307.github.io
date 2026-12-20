@@ -61,6 +61,7 @@ export function openSpecial({AN,box,id,current,finish}){
     };
     timer=setTimeout(failed,4500);
     try{
+      AN.W?.host?.music?.stopRadio?.();
       if(!await audio.enable()){failed();return;}
       if(ticket!==serial||!alive())return;
       clearTimeout(timer);

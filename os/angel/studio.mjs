@@ -83,6 +83,7 @@ export async function openStudio({AN,box,id,current,timeFor,finish,copyId}) {
     if(p.score||all&&doc.parts.slice(i+1).some(x=>x.score)){
       probe=setTimeout(fail,4500);
       try{
+        AN.W?.host?.music?.stopRadio?.();
         if(!await trial.enable()||token!==sequence)return;
         clearTimeout(probe);
         if(document.hidden||!visible()){stop();return;}

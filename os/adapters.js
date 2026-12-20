@@ -1412,6 +1412,7 @@
       }
     }
     function tryPlay() {
+      if (host && host.music && host.music.stopRadio) host.music.stopRadio();
       var p = AU.play();
       if (p && p.catch) p.catch(function (e) {
         if (e && e.name === 'NotAllowedError') { inst.setState({ playing: false }); W.toast('按一下播放鍵開始'); }

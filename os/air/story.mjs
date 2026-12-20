@@ -42,7 +42,7 @@ function stamp(){
       <path d="M78 45h31v16H78zM78 45l15.5 10L109 45M85 37h17M93 19v10m-10-6 5 8m15-8-5 8"/>
     </g></svg>`;
 }
-export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).href,current=()=>true,storage,embedded=false,personal=false}){
+export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).href,current=()=>true,storage,embedded=false,personal=false,radio}){
   const {chapters,cues,total}=letters;
   const root=document.createElement('article');
   root.className='af-story';
@@ -64,6 +64,7 @@ export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).
         <option value=".85">0.85 ×</option><option selected value="1">1 ×</option>
         <option value="1.15">1.15 ×</option><option value="1.3">1.3 ×</option>
       </select></label><span role="status" data-phase></span></div>
+      ${radio?'<button type="button" data-ride>隨行收聽　·　3.8 MB</button>':''}
       <p data-problem role="alert" hidden></p>
     </div>
     <div class="af-body">
@@ -103,6 +104,7 @@ export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).
   q('[data-download]').href=url;
   q('[data-local]').hidden=embedded;
   function sourceNote(){
+    if(radio)q('[data-ride]').hidden=!!fileURL;
     note.textContent=embedded?'已內含音檔':fileURL?'使用本機音檔':'播放時載入音檔';
     q('[data-source]').textContent=embedded?'此檔內含原創音樂、音效、AI 旁白與完整字幕，可離線播放。':
       fileURL?'正在使用你選的本機 MP3，關閉後會解除。原檔不會改動。':
@@ -269,6 +271,7 @@ export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).
   }
   function play(ms=at>=total?0:at){
     if(!visible())return;
+    radio?.stopRadio();
     const id=++stampID;
     warn();
     started=true;failed=false;wanted=true;
@@ -348,6 +351,12 @@ export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).
     if(!visible()){suspend();return;}
     const next=clamp(player.currentTime*1000);
     if(!Number.isFinite(next))return;
+    // Some WebKit seeks emit a late waiting event without another playing
+    // event. The media clock actually advancing is evidence of recovery.
+    if(next>at&&player.readyState>=2&&!player.paused&&!player.muted&&note.textContent==='載入中…'){
+      clearTimeout(watchdog);
+      note.textContent='播放中';
+    }
     at=next;
     display();
   });
@@ -396,6 +405,20 @@ export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).
       sourceNote();
       warn(err?.message==='file'?'檔案和目前的有聲版不符。若使用早期試聽檔，可改用下方的「下載 MP3」。':'無法在本機核對音檔。可直接用手機播放器開啟 MP3。');
     }
+  });
+  if(radio)on(q('[data-ride]'),'click',async e=>{
+    const button=e.currentTarget;
+    if(!visible()||fileURL||button.disabled)return;
+    button.disabled=true;
+    warn();
+    try{
+      await radio.openRadio('tide1',()=>{
+        if(!visible()||fileURL||dragging)return null;
+        suspend();
+        return {ms:at>=total?0:at,rate:Number(speed.value)};
+      });
+    }catch(error){if(live())warn('隨行收聽無法開啟。'+error.message);}
+    finally{button.disabled=false;}
   });
   on(root,'click',e=>{
     const b=e.target.closest('button');

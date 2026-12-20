@@ -89,6 +89,10 @@
   AN.on('fm-open', function (el) { openStation(el.getAttribute('data-id')); });
 
   let album=null;
+  const radio=W.host?.music?.openRadio?{
+    openRadio:(id,point)=>W.host.music.openRadio(id,()=>pageShown()&&profile()?point():null),
+    stopRadio:()=>W.host.music.stopRadio()
+  }:null;
   const profile=()=>!W.isCurrentProfile||W.isCurrentProfile();
   const scoreEpisode=sh=>sh?.gen==='user'||sh?.kind==='special';
   function closeAlbum(){
@@ -134,7 +138,7 @@
       if(album!==section||!box.isConnected||!profile())return;
       const path='/api/an/fm/story/tide1';
       section.player=mountStory(box,{
-        personal:true,current:()=>album===section&&profile(),
+        personal:true,radio,current:()=>album===section&&profile(),
         storage:AN.LIVE?{read:()=>AN.api(path),save:value=>AN.api(path,value)}:null
       });
     }catch(e){
@@ -158,7 +162,7 @@
         read:()=>AN.api('/api/an/fm/album'),
         save:value=>AN.api('/api/an/fm/album',value)
       }}:{};
-      section.player=module.mountAlbum(box.firstElementChild,{...opt,current:profile});
+      section.player=module.mountAlbum(box.firstElementChild,{...opt,radio,current:()=>album===section&&profile()});
     }catch(e){
       if(album===section)box.innerHTML=AN.fail(e);
     }
@@ -784,6 +788,7 @@
     }
   });
   function play(c, sh, i, inLineup=false) {
+    radio?.stopRadio();
     c.choice=null;
     if(!inLineup)c.lineup?.stop();
     halt(c,inLineup);
@@ -915,6 +920,7 @@
   }
   function resume(c) {
     if (!c.show || c.phase === 'end') return;
+    radio?.stopRadio();
     c.playing = true; c.voiceNote = '';
     if (c.phase === 'song' && scoreEpisode(c.show)) { original(c,c.show.segs[c.i].song,c.tok={}); return; }
     if (c.phase === 'song' && c.songUrl) { var tok = c.tok = {}; startSong(c, tok, c.song && c.song.trial); return; }

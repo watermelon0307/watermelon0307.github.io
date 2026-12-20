@@ -132,7 +132,7 @@ export async function openRecording({AN,box,id,sid,current,visible}){
     const action=e.target.closest('[data-record]')?.dataset.record;
     if(!action||retired||!alive()||!visible())return;
     if(action==='cancel'){stop();return;}
-    if(action==='preview'&&!busy){player?.toggle();return;}
+    if(action==='preview'&&!busy){AN.W?.host?.music?.stopRadio?.();player?.toggle();return;}
     if(busy||desk?.busy)return;
     const job=busy=new AbortController();
     lock(true);issue.textContent='';status.textContent='正在核對節目…';

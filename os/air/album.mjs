@@ -83,7 +83,7 @@ export function publicStorage(){
   }};
 }
 
-function cover(personal){
+function cover(personal,radio){
   return `<header class="af-art">${landscape()}
     <div class="af-caption"><span>ANGEL <i>FM</i>　/　01</span><h2>晴雨之間</h2><small>原創選集　·　09 首　07:12</small></div>
   </header>
@@ -105,6 +105,7 @@ function cover(personal){
     </div>
     <div class="af-level">${glyph('volume')}<input data-vol type="range" min="0" max="100" value="48" aria-label="音量"><output data-percent>48%</output></div>
     <small data-remain></small>
+    ${radio?'<button type="button" data-ride>隨行收聽　·　切換應用繼續聽</button>':''}
     <p class="af-alert" role="alert" data-issue></p><p class="af-alert" data-store-issue></p>
   </section>
   <section class="af-list" aria-label="曲目清單">
@@ -121,15 +122,15 @@ function cover(personal){
   </section>
   <footer class="af-foot">
     <label><input type="checkbox" data-remember disabled>記住播放位置</label>
-    <p>${personal?'收藏和進度保存在目前的餘溫身分。':'收藏和進度只保存在這個瀏覽器，與餘溫帳號分開。'}關閉記錄會清除上次的位置。切換畫面會暫停。</p>
+    <p>${personal?'收藏和進度保存在目前的餘溫身分。':'收藏和進度只保存在這個瀏覽器，與餘溫帳號分開。'}關閉記錄會清除上次的位置。${radio?'除非選擇「隨行收聽」，切換畫面會暫停。':'切換畫面會暫停。'}</p>
     <button type="button" data-record="render">${glyph('export')}製作目前曲目的 WAV</button>
     <div data-ready role="status"></div>
   </footer>`;
 }
-export function mountAlbum(root,{storage=publicStorage(),current=()=>true,personal=false}={}){
+export function mountAlbum(root,{storage=publicStorage(),current=()=>true,personal=false,radio}={}){
   const $=q=>root.querySelector(q), btn=x=>$('[data-record="'+x+'"]');
   root.classList.add('af-records');
-  root.innerHTML=cover(personal);
+  root.innerHTML=cover(personal,radio);
   const elTitle=$('[data-title]'), seek=$('[data-seek]'), vol=$('[data-vol]'),mode=$('[data-mode]'),
     timer=$('[data-timer]'),remember=$('[data-remember]'),issue=$('[data-issue]'),warning=$('[data-store-issue]');
   const events=new AbortController(), watch=(el,name,cb)=>el.addEventListener(name,cb,{signal:events.signal});
@@ -253,6 +254,7 @@ export function mountAlbum(root,{storage=publicStorage(),current=()=>true,person
   }
   async function start(next,offset){
     if(!live()||!order.includes(next))return;
+    radio?.stopRadio();
     const token=++request;
     clearInterval(tick);
     issue.textContent='';fresh=false;pressed=playing=slept=ended=false;
@@ -333,6 +335,22 @@ export function mountAlbum(root,{storage=publicStorage(),current=()=>true,person
     }
     if(k==='all'||k==='filter')collection(k==='filter');
     if(k==='render')render();
+  });
+  if(radio)watch($('[data-ride]'),'click',async e=>{
+    const button=e.currentTarget;
+    if(!live()||button.disabled)return;
+    issue.textContent='';
+    button.disabled=true;
+    try{
+      await radio.openRadio('fair',()=>{
+        if(!live()||pressed)return null;
+        if(timer.value)throw Error('原定時仍有效。請先取消定時，再於隨行收聽內設定。');
+        const point=order.indexOf(track)*lengthMs+position();
+        pause(true);
+        return {ms:ended?0:point,volume:Number(vol.value)/100};
+      });
+    }catch(error){if(present())issue.textContent='隨行收聽無法開啟。'+error.message;}
+    finally{button.disabled=false;}
   });
   watch(remember,'change',()=>save(true));
   watch(vol,'input',()=>{

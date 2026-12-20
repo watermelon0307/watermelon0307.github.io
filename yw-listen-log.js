@@ -79,6 +79,9 @@
   }
   let soloSeen = "";
   function tick() {
+    // ANGEL FM is private listening. Do not treat it as a song change
+    // or extend an earlier session at the expense of an unrelated player.
+    if (window.WarmthOS?.music?.state?.radio) { solo = null; soloSeen = seen = ""; return; }
     const s = session();
     if (!s) {
       seen = "";

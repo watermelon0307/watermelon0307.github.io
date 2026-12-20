@@ -855,3 +855,7 @@ button.an-lv-m:active { background: var(--s2); }
 .fm-shelf article small {font-size:13px}
 .fm-shelf article p {font-size:15px;margin:2px 0;line-height:1.58}
 .fm-shelf article button {justify-self:start;margin-top:3px}
+.af-records .af-deck button[data-ride],.af-story .af-front button[data-ride]{
+  width:100%;border-radius:14px;margin:10px 0 0;padding:9px 6px;color:var(--f-ink,var(--af-text));
+  background:var(--f-wash,var(--af-back));font-size:14px;line-height:1.45;
+}

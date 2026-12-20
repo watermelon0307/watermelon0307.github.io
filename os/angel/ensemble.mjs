@@ -121,6 +121,7 @@ export function arrange({AN,box,id,st,cast,current,done,back}){
     b.setAttribute('aria-pressed','true');b.textContent='停止試聽';
     try{
       timer=setTimeout(()=>{stop();error('音訊尚未啟用。請再按一次試聽。');},2400);
+      AN.W?.host?.music?.stopRadio?.();
       if(!await trial.enable()||order!==active||!alive())return;
       clearTimeout(timer);
       const now=Date.now();

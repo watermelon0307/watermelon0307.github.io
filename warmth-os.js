@@ -3559,10 +3559,10 @@
     const carryEl = () => {
       if (carryAu) return carryAu;
       carryAu = new Audio(); carryAu.preload = "auto";
-      const tick = () => { if (!carry) return; state = { ...state, at: carryAu.currentTime || 0, duration: isFinite(carryAu.duration) ? carryAu.duration : (carry.duration || 0), playing: !carryAu.paused && !carryAu.ended }; emit(); };
+      const tick = () => { if (!carry || carry.remote) return; state = { ...state, at: carryAu.currentTime || 0, duration: isFinite(carryAu.duration) ? carryAu.duration : (carry.duration || 0), playing: !carryAu.paused && !carryAu.ended }; emit(); };
       ["timeupdate", "play", "pause", "loadedmetadata"].forEach((e) => carryAu.addEventListener(e, tick));
-      carryAu.addEventListener("ended", () => { if (carry) { carry.ended = true; tick(); } });
-      carryAu.addEventListener("error", () => { if (carry && !carryAu.paused) return; if (carry) { state = { ...state, playing: false }; emit(); } });
+      carryAu.addEventListener("ended", () => { if (carry && !carry.remote) { carry.ended = true; tick(); } });
+      carryAu.addEventListener("error", () => { if (carry?.remote || carry && !carryAu.paused) return; if (carry) { state = { ...state, playing: false }; emit(); } });
       return carryAu;
     };
     // iPhone：外殼自己的 <audio> 要先在使用者點擊時播過一次，之後才能在沒有點擊的當下開始播（離開「一起聽」時交棒是在動畫結束後，不是點擊當下）。
@@ -3597,13 +3597,14 @@
       return true;
     }
     function carryUpdate(info) {
-      if (!carry || !carry.remote || !info) return;
+      if (!carry || carry.radio || !carry.remote || !info) return;
       if (info.song) state = { ...state, song: songOf(info.song) };
       if ("together" in info) carry.together = String(info.together || "").slice(0, 40);
       state = { ...state, at: Number(info.at) || 0, duration: Number(info.duration) || state.duration, playing: !!info.playing };
       emit();
     }
     function carryStart(info) {
+      if (carry?.radio && info && (typeof info.remote?.toggle === "function" || /^https?:\/\//.test(info.src))) stopRadio();
       if (info && info.remote && typeof info.remote.toggle === "function") return carryRemote(info);
       if (!info || typeof info.src !== "string" || !/^https?:\/\//.test(info.src)) return false;
       if (frame2) return false;   // 自己的雲端播放器正在用：不搶
@@ -3627,7 +3628,7 @@
       return true;
     }
     function carryTake() {
-      if (!carry) return null;
+      if (!carry || carry.radio) return null;
       if (carry.remote) { carry = null; caps = []; state = { song: null, at: 0, duration: 0, playing: false }; emit(); return { remote: true }; }
       const a = carryEl(), out = { src: carry.src, ncm: carry.ncm, at: a.currentTime || 0, playing: !a.paused && !a.ended, ended: !!carry.ended, together: carry.together, meta: carry.meta };
       carryStop();
@@ -3636,6 +3637,7 @@
     function carryStop() {
       if (!carry) return;
       const rm = carry.remote;
+      if (carry.radio) open = false;
       carry = null;
       if (rm) { try { rm.stop(); } catch { /* 略過 */ } caps = []; state = { song: null, at: 0, duration: 0, playing: false }; emit(); return; }
       try { carryAu.pause(); carryAu.removeAttribute("src"); carryAu.load(); } catch { /* 略過 */ }
@@ -3643,6 +3645,62 @@
       state = { song: null, at: 0, duration: 0, playing: false };
       emit();
     }
+
+
+    // A radio session lives exclusively in this window. It never enters
+    // the cloud player, the chat sharing flow, or another app's takeBack().
+    let radioRequest = 0;
+    const radioOwner = id => !!id && desktopOwner() === id && window.YWIdn?.isCurrent?.() !== false;
+    function stopRadio() {
+      ++radioRequest;
+      if (carry?.radio) carryStop();
+    }
+    async function openRadio(id, point) {
+      const seq = ++radioRequest, owner = desktopOwner();
+      if ((id !== "tide1" && id !== "fair") || !radioOwner(owner) || document.hidden) throw Error("請在目前帳號重新開啟電台。");
+      const canStart = () => !shareTo && !frame2 && (!carry || carry.radio) && (!open || carry?.radio);
+      const busy = "請先關閉其他音樂播放器或結束一起聽。";
+      if (!canStart()) throw Error(busy);
+      const { createRadio } = await import("./os/air/carry.mjs");
+      if (seq !== radioRequest || !radioOwner(owner) || document.hidden) return;
+      if (!canStart()) throw Error(busy);
+      const options = point();
+      if (!options) return;
+      const session = { radio: id, together: "", remote: null, owner };
+      session.remote = createRadio({ id, ms: options.ms, rate: options.rate, volume: options.volume }, {
+        valid: () => carry === session && radioOwner(owner),
+        finish(text) {
+          if (carry !== session) return;
+          carryStop();
+          if (text) toast(text);
+        },
+        change(info) {
+          if (carry !== session) return;
+          const { open: visible, ready, ...next } = info;
+          if (next.playing && !state.playing) {
+            const a = window.__ywAudio?.audioEl;
+            if (a && !a.paused) a.pause();
+          }
+          caps = ready ? ["toggle"] : [];
+          open = visible;
+          state = next;
+          emit();
+        }
+      });
+      if (carry?.radio) carryStop();
+      build();
+      carry = session;
+      try { session.remote.start(); }
+      catch (error) { carryStop(); throw error; }
+    }
+    window.addEventListener("pagehide", stopRadio);
+    window.addEventListener("storage", e => {
+      if (e.key === null || e.key === "yowen_session" && carry?.radio && !radioOwner(carry.owner)) stopRadio();
+    });
+    document.addEventListener("yowen:logout", stopRadio);
+    document.addEventListener("yowen:authenticated", e => {
+      if (carry?.radio && (!radioOwner(carry.owner) || e.detail?.id && e.detail.id !== carry.owner)) stopRadio();
+    });
 
     function css() {
       if (document.getElementById("wosMusicCss")) return;
@@ -3750,6 +3808,10 @@
       return `<div class="wosm-bar"><b>網易雲 · 一起聽</b><button type="button" data-m="share" title="把正在聽的歌傳給 TA">♡ 傳給 TA</button><button type="button" data-m="min">⌄ 收合</button><button type="button" data-m="setup" aria-label="播放器設定">⚙</button></div>`;
     }
     function show(page) {
+      if (carry?.radio) {
+        if (page !== "setup") { carry.remote.open(); return; }
+        stopRadio();
+      }
       // 外殼正在接手播「一起聽」的歌：打開＝回到音樂頁（頁面會把歌拿回去接著播）
       if (carry && !frame2 && page !== "setup") { try { nav(carry.page); } catch { /* 略過 */ } return; }
       build();
@@ -3775,14 +3837,15 @@
         try { frame2.contentWindow.postMessage({ type: "music:ask" }, origin); } catch { /* 略過 */ }
       }
     }
-    function minimize() { if (!panel) return; open = false; panel.hidden = true; emit(); }
+    function minimize() { if (carry?.radio) { carry.remote.hide(); return; } if (!panel) return; open = false; panel.hidden = true; emit(); }
     function openCloud() {
       if (!window.YWNcm) { toast("雲端音樂還在載入，等一下再按一次"); return false; }
       if (panel && !frame2) { open = false; panel.hidden = true; renderPill(); }
+      stopRadio();
       window.YWNcm.open();
       return true;
     }
-    function quit() { if (frame2) { frame2.remove(); frame2 = null; } caps = []; state = { song: null, at: 0, duration: 0, playing: false }; minimize(); emit(); }
+    function quit() { stopRadio(); if (frame2) { frame2.remove(); frame2 = null; } caps = []; state = { song: null, at: 0, duration: 0, playing: false }; minimize(); emit(); }
     function control(cmd) {
       if (carry && !frame2) {
         if (cmd !== "toggle") return false;
@@ -3825,6 +3888,7 @@
       } catch { return []; }
     }
     async function share(to) {
+      if (carry?.radio) return false;
       const s = state.song;
       if (!s || !s.name) { toast("播放器還沒在放歌"); return false; }
       const target = to || shareTo;
@@ -3837,8 +3901,10 @@
     }
     let pickList = [];
     async function shareFlow() {
+      if (carry?.radio) return;
       if (!panel || panel.hidden) show();
       pickList = await pickCompanion();
+      if (carry?.radio) return;
       if (!pickList.length) { toast("還沒有可以一起聽的角色"); return; }
       panel.querySelector(".wosm-pick")?.remove();
       const box = document.createElement("div");
@@ -3906,6 +3972,7 @@
       get configured() { return !!readCfg(); },
       get state() { return { ...state, open, together: shareTo ? shareTo.name : (carry ? carry.together : "") }; },
       // 「一起聽」頁面離開時交棒、回來時拿回去（只收網易雲的 https 播放地址）
+      openRadio, stopRadio,
       carry: carryStart, carryUpdate, takeBack: carryTake, stopCarry: carryStop, unlock: carryUnlock,
       get carrying() { return !!carry; },
       get caps() { return caps.slice(); },
