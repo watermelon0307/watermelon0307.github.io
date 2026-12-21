@@ -36,6 +36,14 @@
 - 按段落時核對電台、節目建立時間與段落歸屬，按播放時再次讀取並比對內容。選取不會朗讀、記錄進度或查找外部歌曲。真正播放仍經過該台既有的朗讀與消費提示流程。書籤已移除、排隊狀態或續聽段落變動、資料版本不符時應重新整理。已損壞的設定不會被查詢覆蓋。
 - `node tools/air-test/shelf-api.e2e.mjs` 驗證兩台節目、同時間 160 集分頁、封鎖和刪除、身分切換、段落錯接、無效設定與批次讀取。`node tools/air-test/shelf.e2e.mjs` 透過手機操作定位、檢查開播前沒有副作用、重新核對後播放，再模擬刪除與登出。`OFFLINE_FM=1` 的升級檢查另從舊電台找回原書籤與台詞。
 
+## 公開廣播劇 Podcast
+
+[用手機加入節目](../angel-fm-guide.html#podcast)　[節目表與限制](../warmth-v1.6.11-release.md)　[RSS](../angel-fm-tide.xml)　[OPML](../angel-fm-tide.opml)
+
+- `node tools/air-test/podcast-build.mjs --write` 從 `storyList()` 的公開清單建立 RSS 2.0、OPML 2.0、每集的 WebVTT 字幕與 Podcast 章節檔。不帶 `--write` 會核對全部檔案、封面與三份 MP3 的大小、雜湊及順序。網址固定，既有 GUID 和發布時間不隨重建改變。
+- 只收錄隨網站發布的原創作品。訂閱檔不會讀取登入狀態或任何節目資料庫，不做帳號遷移。ANGEL.NET 中的複製按鈕只存取固定的公開網址。使用者決定是否交給第三方播放器。
+- `node tools/air-test/podcast.e2e.mjs` 以獨立的讀取端解析 RSS 與 OPML，核對封面和音檔，透過瀏覽器原生字幕軌逐一比對 84 段字幕與 12 章位置。`podcast-account.e2e.mjs` 及 `guide.e2e.mjs` 驗證斷網複製、被拒絕時改為選取網址與小螢幕排版。外部播放器目錄與下載管理由使用者選擇的服務提供。
+
 ## 逐句搜尋與公開定位連結
 
 [手機指南](../angel-fm-guide.html#find)　[示例與範圍](../warmth-v1.6.10-release.md)　[水壺的哨音](../angel-fm-platform.html#cue=20)
