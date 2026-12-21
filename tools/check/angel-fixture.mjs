@@ -17,7 +17,18 @@ export async function withAngel(run,viewport,prepare,browserOptions) {
     });
     await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.__yuwenLocal && window.YWAngel && window.WarmthOS?.homeReady,null,{timeout:45000});
-    await page.evaluate(()=>{
+    await prepareAngel(page);
+    await run(page,base);
+    assert.deepEqual(errors,[]);
+  } catch (err) {
+    if (errors.length) console.error(errors);
+    throw err;
+  } finally { await browser.close();srv.close(); }
+}
+
+// Shared only by disposable, local profiles.
+export async function prepareAngel(page){
+    return page.evaluate(()=>{
       window.api=async (path,body,method)=>{
         const r=await fetch('/api/'+path,body ? {method:method||'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {});
         const result=await r.json();
@@ -47,10 +58,4 @@ export async function withAngel(run,viewport,prepare,browserOptions) {
         db.run("INSERT INTO daily(date,kind,ref,data) VALUES(?,'schedule',?,?)",date,id,JSON.stringify(agenda));
       };
     });
-    await run(page,base);
-    assert.deepEqual(errors,[]);
-  } catch (err) {
-    if (errors.length) console.error(errors);
-    throw err;
-  } finally { await browser.close();srv.close(); }
 }

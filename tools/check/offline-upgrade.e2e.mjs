@@ -412,6 +412,14 @@ async function checkChat(expected) {
     }
     if (roleApps && expected===build) {
       report.roleApps=await roleApps.visit(page,build);
+      if(process.env.OFFLINE_REUNION==='1'){
+        const {prepareAngel}=await import('./angel-fixture.mjs');
+        const {verifyReunion}=await import('./angel-reunion.mjs');
+        await prepareAngel(page);
+        await verifyReunion(page,base,()=>boot(build));
+        assert(await page.evaluate(()=>!navigator.onLine));
+        pass('斷網時按實際到場找下一場。撤回和送出均經本機確認，重開後保留兩場及關聯');
+      }
       pass('斷網重開角色生命檔案、角色手機、夢境、時鐘與 ANGEL.NET 分享設定，鬧鐘設定保持且程式檔案逐一符合新版');
     }
     if (expected===build) {
