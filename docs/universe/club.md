@@ -1,6 +1,6 @@
 # 社團活動與共同空檔
 
-對應 U05、U06、U08、U09、U13 與 M10。[手機操作圖](../warmth-club.html) · [發起和改期](../warmth-v1.6.23-release.md) · [再約一場](../warmth-v1.6.24-release.md)
+對應 U05、U06、U08、U09、U13 與 M10。[手機操作圖](../warmth-club.html) · [發起和改期](../warmth-v1.6.23-release.md) · [活動後的社交足跡](outings.md) · [再約一場](../warmth-v1.6.24-release.md)
 
 ## 依賴與資料
 

@@ -4,12 +4,15 @@ import {localBrowser} from './browser-fixture.mjs';
 import assert from 'node:assert/strict';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
+const outings=process.env.OUTINGS_GUIDE==='1';
+const slug=outings?'warmth-outings':'warmth-club';
+const edition=outings?'v1625':'v1624';
 const {browser,page,base,srv}=await localBrowser({width:390,height:844},[],{mobileTouch:true});
 try{
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',r=>{if(!r.ok())errors.push(r.status()+' '+r.url());});
-  await page.goto(base+'/docs/warmth-club.html');
+  await page.goto(base+'/docs/'+slug+'.html');
   const sections=page.locator('main > section'),links=page.locator('nav a');
   assert.equal(await sections.count(),6);
   for(const width of [320,390,820,1280]){
@@ -18,7 +21,7 @@ try{
       const el=sections.nth(i);
       const id=await el.getAttribute('id');
       await links.nth(i).tap();
-      await page.waitForURL('**/warmth-club.html#'+id);
+      await page.waitForURL('**/'+slug+'.html#'+id);
       assert(await el.evaluate(async step=>{
         const img=step.querySelector('img');
         await img.decode();
@@ -29,16 +32,19 @@ try{
     console.log('✓',width,'six steps and complete images');
   }
   assert.deepEqual(errors,[]);
-  const dest=process.env.CLUB_GUIDE_DIR;
+  const dest=outings?process.env.OUTINGS_GUIDE_DIR:process.env.CLUB_GUIDE_DIR;
   if(dest && process.env.CHECK_WEBKIT!=='1'){
     const root=new URL('../../docs/',import.meta.url);
-    let html=await readFile(new URL('warmth-club.html',root),'utf8');
-    for(const [,file] of html.matchAll(/src="(warmth-club\/[a-z]+\.png)"/g)){
+    let html=await readFile(new URL(slug+'.html',root),'utf8');
+    const images=[...html.matchAll(/src="(warmth-(?:club|outings)\/[a-z]+\.png)"/g)];
+    assert.equal(images.length,6);
+    for(const [,file] of images){
+      assert(file.startsWith(slug+'/'));
       const bytes=await readFile(new URL(file,root));
       html=html.replace('src="'+file+'"','src="data:image/png;base64,'+bytes.toString('base64')+'"');
     }
     html=html.replace('href="../index.html"','href="https://watermelon0307.github.io/"')
-      .replace('href="warmth-group.html','href="https://watermelon0307.github.io/docs/warmth-group.html');
+      .replaceAll('href="warmth-','href="https://watermelon0307.github.io/docs/warmth-');
     const offline=await page.context().newPage();
     await offline.setViewportSize({width:446,height:880});
     await offline.context().setOffline(true);
@@ -59,7 +65,7 @@ try{
     assert.deepEqual(urls,[]);
     assert(sizes.every(([,h,w,top,bottom])=>h<=880&&w<=446&&top>=7&&bottom>=5));
     await mkdir(dest,{recursive:true});
-    await writeFile(join(dest,'warmth-club-v1624.html'),html);
-    await offline.pdf({path:join(dest,'warmth-club-v1624.pdf'),tagged:true,printBackground:true,preferCSSPageSize:true});
+    await writeFile(join(dest,slug+'-'+edition+'.html'),html);
+    await offline.pdf({path:join(dest,slug+'-'+edition+'.pdf'),tagged:true,printBackground:true,preferCSSPageSize:true});
   }
 }finally{await browser.close();srv.close();}
