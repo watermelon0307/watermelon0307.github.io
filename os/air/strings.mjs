@@ -1,5 +1,24 @@
 // Traditional Chinese is the canonical key. Translations are loaded with air only.
 const rows=`
+提問箱|提问箱|質問箱|질문함|Question box
+跳到提問|跳到提问|質問へ移動|질문으로 이동|Go to question
+跳到答覆|跳到答复|回答へ移動|답변으로 이동|Go to answer
+回到提問箱|回到提问箱|質問箱に戻る|질문함으로 돌아가기|Back to questions
+所有提問|所有提问|すべての質問|전체 질문|All questions
+待回答|待回答|未回答|답변 대기|Unanswered
+已回答|已回答|回答済み|답변 완료|Answered
+我的提問|我的提问|自分の質問|내 질문|My questions
+查看提問|查看提问|質問を見る|질문 보기|View question
+回答這一題|回答这一题|この質問に答える|이 질문에 답변|Answer question
+這則提問已無法查看。|这则提问已无法查看。|この質問は表示できません。|이 질문은 더 이상 볼 수 없어요.|This question is no longer available.
+這一頁沒有符合的提問。|这一页没有符合的提问。|このページに該当する質問はありません。|이 페이지에 해당하는 질문이 없어요.|No matching questions on this page.
+公開答覆|公开答复|公開回答|공개 답변|Public answer
+答覆將以主持稿公開，請勿轉貼提問者的個人資料。|答复将以主持稿公开，请勿转贴提问者的个人资料。|回答は司会者の投稿として公開されます。質問者の個人情報は載せないでください。|답변은 진행자 글로 공개돼요. 질문자의 개인정보를 옮겨 적지 마세요.|Your answer will appear as a host post. Leave out the listener’s personal information.
+核對答覆|核对答复|回答を確認|답변 확인|Review answer
+只有答覆文字會以主持稿播出。原群友可以回看，提問撤回後答覆仍會保留。|只有答复文字会以主持稿播出。原群友可以回看，提问撤回后答复仍会保留。|回答文だけが司会者の投稿になります。元のメンバーは放送後も読めます。質問が取り消されても回答は残ります。|답변 내용만 진행자 글로 올라가요. 기존 멤버는 방송 뒤에도 볼 수 있고 질문을 취소해도 답변은 남아요.|Only the answer is posted. Original group members can read it later. Removing the question leaves the answer in place.
+返回修改|返回修改|戻って編集|돌아가서 수정|Back to edit
+確認公開答覆|确认公开答复|確認して公開|확인 후 공개|Publish answer
+節目有更新，請重新核對提問。|节目有更新，请重新核对提问。|番組が更新されました。質問を再確認してください。|방송이 업데이트됐어요. 질문을 다시 확인하세요.|The show changed. Check the question again.
 我的排班|我的排班|自分の出演予定|내 방송 일정|My schedule
 返回我的排班|返回我的排班|自分の出演予定に戻る|내 방송 일정으로 돌아가기|Back to my schedule
 所有排班|所有排班|すべての予定|모든 일정|All shifts

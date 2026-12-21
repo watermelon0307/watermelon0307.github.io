@@ -343,10 +343,11 @@ export function speech(s,voice,protectedMode){
   </div>`;
 }
 export const heading=(s,more)=>h`<div class="line"><h2>${s.phase==='live'?t('現場留言'):t('節目紀錄')}</h2>
+   ${s.inbox===1&&['live','ended'].includes(s.phase)&&button('questions',t('提問箱'),'lookup')}
    ${more&&button('older',t('載入更早的紀錄'),'flat')}</div>
    ${s.phase==='live'&&h`<small>${t('原群友能回看留言，請勿留下個資。')}</small>`}
    ${!s.feed.length&&h`<div class="quiet">${t('目前沒有紀錄。')}</div>`}`;
-const type=e=>e.cohost?t(e.kind==='cast'?'共同主持 · AI 角色':'文字共同主持'):({open:t('開始直播'),end:t('結束直播'),chat:t('留言'),note:t('主持人'),cast:t('AI 角色'),question:t('提問'),song:t('點歌'),play:t('播放曲目'),stop:t('停止播歌')})[e.kind];
+const type=e=>e.cohost?t(e.kind==='cast'?'共同主持 · AI 角色':'文字共同主持'):({open:t('開始直播'),end:t('結束直播'),chat:t('留言'),note:t('主持人'),cast:t('AI 角色'),question:t('提問')+(Number.isSafeInteger(e.seq)?' #'+e.seq:''),song:t('點歌'),play:t('播放曲目'),stop:t('停止播歌')})[e.kind];
 const words=e=>h`${e.track&&h`<b>♫　${e.played&&!e.played.ms?t('倒數時已取消'):song(e.track)}</b>${e.played?.tracks?.length>1&&h`<small>${e.played.tracks.slice(1).map(song).join(' · ')}</small>`}`}${e.text&&h`<p>${e.text}</p>`}`;
 export const by=e=>e.artist?e.artist+' · '+e.name:e.name;
 export const messageCard=e=>h`<small>${type(e)}　/　${by(e)}</small>${words(e)}`;
@@ -358,6 +359,7 @@ export const line=e=>h`<li data-seq="${e.seq}" class="entry ${e.kind}">
 export function inspect(s,e) {
   const retract=['question','cast','note','chat','song'].includes(e.kind),live=s.phase==='live';
   return h`<div class="passage">${messageCard(e)}</div><div class="row">
+    ${s.inbox===1&&e.kind==='question'&&button('questions',t('查看提問'),'',e.seq)}
     ${s.host&&live&&retract&&button('pin',t('置頂留言'),'primary',e.seq)}
     ${s.host&&live&&e.kind==='song'&&h`
       ${button('play',t('播放曲目'),'',e.track)}
@@ -521,6 +523,7 @@ export function replay(r,level){
     <div class="row reviewLinks">
       <button type="button" class="lookup" data-act="replayLookup" aria-controls="replayIndex" aria-expanded="false">${t('找段落')}</button>
       ${r.show?.bookmarks===1&&button('replayMarks',t('私人書籤'),'lookup','','pin')}
+      ${r.origin&&button('replayQuestions',t('回到提問箱'),'lookup')}
     </div>
   </div>
   <section id="replayMarks" hidden></section>

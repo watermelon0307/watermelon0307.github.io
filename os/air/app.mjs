@@ -6,6 +6,7 @@ import {ScorePlayer,deckAt} from './music.mjs';
 import {lang,t} from './strings.mjs';
 import * as v from './views.mjs';
 import * as poll from './poll.mjs';
+import * as box from './questions.mjs';
 import {Audition} from './audition.mjs';
 const {button,submit,tool}=v;
 
@@ -243,6 +244,10 @@ function render(why='fresh') {
     if (show.phase!=='live'&&modal?.type!=='replay')music.release();
     if (modal&&!active(modal) || (modal?.show&&show.phase!==modal.show.phase) ||
         (modal?.reviewed&&modal.show.cursor!==show.cursor)) close();
+    if(modal?.inbox&&!modal.stale&&modal.show.cursor!==show.cursor){
+      if(!box.stillValid(show,modal))resetQuestions(modal);
+      else modal.show=show;
+    }
     if(modal?.type==='shifts'&&!task){
       const pairs=shiftPairs(show,s.time());
       if(!pairs.length)close();
@@ -376,9 +381,10 @@ function askVoice(talk,show){
     <small>${t('目前未保證跨網路連線。切到背景或權限變動時會停止。')}</small>`,
     ()=>enter(talk,show,$('#body [data-voice-relay]').checked),talk?t('確認開麥'):t('確認收聽'));
 }
-async function readySource(type,show) {
+async function readySource(type,show,origin=null,source=null) {
   const m=await import('./program.mjs');
-  if (!local()||s.show?.id!==show.id)return;
+  if (!local()||s.show?.id!==show.id||source&&!active(source))return;
+  if(source)require(show===s.show&&!source.stale,'POSITION');
   if (type==='calendar') {
     dialog(type,t('加入行事曆'),h`<form data-form="calendar">
       <b>${v.stamp(show.due)}</b>
@@ -396,7 +402,11 @@ async function readySource(type,show) {
     if (type==='replay') {
       if (!a.entries.length)throw fault('CHANGED');
       const deck=new ReplayDeck(a.entries);
-      const r=dialog('replay',t('節目回看'),v.replay({deck,show},music.level),{reviewed:true,deck,sound:false});
+      if(origin){
+        const index=a.entries.findIndex(e=>e.kind===origin.kind&&e.seq===origin.id);
+        require(deck.jump(index),'POSITION');
+      }
+      const r=dialog('replay',t('節目回看'),v.replay({deck,show,origin},music.level),{reviewed:true,deck,sound:false,origin});
       replay(r);
     } else {
       const doc=m.archive(a,{track:v.song,date:v.stamp(show.started)});
@@ -490,6 +500,11 @@ async function replayControl(key,id,r){
     });
     r.marks=box;
     return box.start();
+  }
+  if(key==='replayQuestions'&&r.origin){
+    const {policy,row}=r.origin;
+    close();
+    return run(()=>loadQuestions(policy,null,row));
   }
   if(key==='replayLookup')return browse(r,$('#replayIndex').hidden);
   if(key==='replayPage'){
@@ -627,6 +642,91 @@ async function perform(d) {
   } finally {if(active(d))$('#feedback').hidden=true;}
 }
 
+// Never infer a question from nearby chat lines. The server returns the
+// visible pair and a viewer-scoped cursor for this page.
+function resetQuestions(d,reason){
+  if(!active(d))return;
+  if(d.pair){
+    const text=$('#body [name=reply]')?.value??d.text??'';
+    d.retry={seq:d.pair.question.seq,text};
+  }
+  d.show=s.show;d.stale=true;d.page=d.pair=d.text=null;
+  status();
+  $('#caption').textContent=t('提問箱');
+  set($('#body'),box.refresh(reason));
+  sheet.scrollTop=0;
+}
+async function loadQuestions(policy={},retry=null,row=null){
+  const query=retry?{focus:retry.seq}:policy;
+  const args=box.request(s.show,query);
+  const d=dialog('questions',t('提問箱'),h`<p role="status">${t('處理中…')}</p>`,
+    {inbox:true,policy,query,retry});
+  if(!d)return;
+  try{
+    const data=await s.call('questions',args);
+    if(!active(d)||d.stale)return;
+    if(!box.stillValid(s.show,d))return resetQuestions(d);
+    const page=box.read(d.show,query,data);
+    const pair=page.items[0];
+    if(retry&&pair&&!pair.answer&&s.show.host&&!s.show.muted&&s.show.phase==='live'){
+      return answerForm(pair,policy,retry.text);
+    }
+    d.page=page;d.retry=null;
+    set($('#body'),box.list(s.show,page));
+    if(row){
+      const node=$('#body [data-qid="'+row+'"]');
+      node?.focus({preventScroll:true});
+      node?.scrollIntoView({block:'nearest'});
+    }
+  }catch(e){
+    if(!active(d)||d.stale)return;
+    if(['LINK_AIR_ACCESS','LINK_AUTH','AUTH'].includes(e.code)){
+      close();s.plan(0);
+      throw e;
+    }
+    resetQuestions(d,e);
+    if(e.code==='LINK_AIR_STALE')s.plan(0);
+  }
+}
+function answerForm(pair,policy,draft=''){
+  require(s.show?.inbox===1&&s.show.host&&!s.show.muted&&s.show.phase==='live'&&
+    pair?.question&&!pair.answer,'LINK_AIR_ENTRY');
+  return dialog('qReply',t('回答這一題'),box.form(pair,draft),{inbox:true,policy,pair});
+}
+function checkQuestion(d){
+  require(d?.inbox&&!d.stale&&active(d)&&box.stillValid(s.show,d),'LINK_AIR_STALE');
+}
+async function questionAction(key,id,d){
+  if(key==='questions'){
+    if(id)require(d?.item?.kind==='question'&&d.item.seq===Number(id)&&active(d),'LINK_AIR_ENTRY');
+    return loadQuestions(id?{focus:Number(id)}:{});
+  }
+  if(key==='qReload'){
+    require(d?.inbox&&active(d),'LINK_AIR_STALE');
+    if(d.stale)await s.refresh();
+    if(active(d))return loadQuestions(d.policy,d.retry);
+    return;
+  }
+  checkQuestion(d);
+  if(key==='qPage'&&d.page)return loadQuestions(box.move(d.page,id));
+  if(key==='qJump'&&d.page)return readySource('replay',s.show,box.replayPoint(s.show,d,Number(id)),d);
+  if(key==='qAnswer'&&d.page)return answerForm(d.page.items.find(item=>item.question.seq===Number(id)),d.policy);
+  if(key==='qReturn'&&d.pair)return loadQuestions(d.policy);
+  if(key==='qEdit'&&d.type==='qReview')return answerForm(d.pair,d.policy,d.text);
+  if(key==='qSend'&&d.type==='qReview'){
+    const args=box.prepare(s.show,d.pair,d.text);
+    try{
+      await s.send('answer',args);
+      if(local()&&s.show?.id===args.p_show)status(t('已回答'));
+    }catch(e){
+      if(active(d)&&['LINK_AIR_ENTRY','LINK_AIR_STALE','LINK_AIR_PHASE'].includes(e.code)){
+        resetQuestions(d,e);s.plan(0);return;
+      }
+      throw e;
+    }
+  }
+}
+
 async function action(key,id,d){
   if(key==='back')return back();
   if(key==='account')return W.go('Account');
@@ -682,6 +782,7 @@ async function action(key,id,d){
   }
   const a=s.show;
   require(a,'LINK_AIR_STALE');
+  if(['questions','qPage','qReload','qJump','qAnswer','qReturn','qEdit','qSend'].includes(key))return questionAction(key,id,d);
   if(key==='shifts'){
     const pairs=shiftPairs(a,s.time());
     require(a.phase==='planned'&&pairs.length,'LINK_AIR_SHIFT');
@@ -825,6 +926,14 @@ async function action(key,id,d){
 async function send(type,f,d) {
   if (d)require(active(d),'LINK_AIR_STALE');
   switch(type) {
+    case 'qReply':{
+      checkQuestion(d);
+      require(d.type==='qReply','LINK_AIR_STALE');
+      const {pair,policy}=d;
+      const args=box.prepare(s.show,pair,f.reply);
+      return dialog('qReview',t('核對答覆'),box.review(s.show,pair,args.p_text),
+        {inbox:true,policy,pair,text:args.p_text});
+    }
     case 'keepPlaylist':{
       require(d?.type==='keepPlaylist','CHANGED');
       await d.m.keepMusic(W,s,d,f.title,()=>active(d));

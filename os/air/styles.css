@@ -211,6 +211,7 @@
 #air #replayResults .row{justify-content:space-between}
 
 #air .reviewLinks button{flex:1}
+#air .reviewLinks button[data-act=replayQuestions]{flex-basis:100%}
 #air #replayMarks{display:grid;gap:12px}
 #air #replayMarks .passage,#air #replayMarks button.markJump{white-space:normal;display:grid;justify-content:stretch;text-align:start;gap:7px}
 #air #replayMarks .savedSpot{display:flex;align-items:center;gap:6px}
@@ -229,3 +230,12 @@
 #air .agenda .clash{color:var(--hot);font-weight:650}
 #air .crewLink{margin-block:10px 16px}
 #air .member .crewBadge{display:inline-block;margin-inline-end:8px;padding-inline:9px;border-radius:9px;color:var(--blue);background:var(--soft);font-weight:650}
+
+#air .box-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#air .box-filters button[aria-pressed=true]{border-color:var(--blue);font-weight:700;color:var(--blue)}
+#air .box-list{list-style:none;padding:0;margin:0;min-width:0}
+#air .box-list li{padding:13px 0;border-top:1px solid var(--edge);display:grid;gap:8px;overflow-wrap:anywhere}
+#air .box-list p{margin:0;white-space:pre-wrap}
+#air .box-list .passage{white-space:normal}
+#air .box-list .passage small{color:var(--hot)}
+#air .box-list button{justify-self:start}
