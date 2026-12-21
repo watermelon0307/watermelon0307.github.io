@@ -487,18 +487,37 @@
     return !!db && fragments(db,cid).some(function(m){return m && m.id===id && activeFragment(db,cid,m,owner,Date.now());});
   }
 
-  // ---------- 給主線聊天的提示（外殼的 Vi.actionNote 每次回覆前呼叫） ----------
+  // ---------- 給主線聊天的提示（限已核對的一對一主線） ----------
   function ago(t) { var h = Math.max(1, Math.round((Date.now() - t) / 3600000)); return h < 20 ? '昨晚' : h < 48 ? '前幾天' : Math.round(h / 24) + ' 天前'; }
-  function note(character) {
-    var id = character && (character.id || character);
-    if (!id || typeof id !== 'string') return '';
+  // A chat may wait for other context or a model slot. Re-check the selected
+  // grants at dispatch, continuation and save boundaries, excluding only
+  // the soft mention counter. A later re-share is a different permission.
+  function selection(character) {
+    var id=character && (character.id || character);
+    if (!id || typeof id!=='string') return null;
     var owner=scope(id);
-    if (owner && ADB()?.promptAllowed?.(id)===false) return '';
-    if (owner===null || (typeof character==='object' && (!owner || character.createdAt!==owner.born))) return '';
+    if (owner && ADB()?.promptAllowed?.(id)===false) return null;
+    if (owner===null || (typeof character==='object' && (!owner || character.createdAt!==owner.born))) return null;
     var db=shares(id), now=Date.now();
-    if (!db) return '';
-    var use=fragments(db,id).filter(function(m){return activeFragment(db,id,m,owner,now);}).slice(0,2);
-    if (!use.length) return '';
+    if (!db) return null;
+    var list=fragments(db,id);
+    if (list.length>KEEP || new Set(list.map(function(m){return m && m.id;})).size!==list.length) return null;
+    var use=list.filter(function(m){return activeFragment(db,id,m,owner,now);}).slice(0,2);
+    if (!use.length) return null;
+    var key=JSON.stringify([owner,use.map(function(m){return [m.id,m.at,m.grant,m.lineAt,m.wakeAt,m.name,m.me,m.ta,m.gist];})]);
+    return {db:db,use:use,key:key};
+  }
+  function countUse(pick) {
+    var use=pick.use,db=pick.db;
+    if (!use.some(function(m){return (m.turns||0)<3;})) return true;
+    if (typeof db.advance==='function') return db.advance(use.map(function(m){return m.id;}));
+    use.forEach(function(m){m.turns=Math.min(3,(Number(m.turns)||0)+1);});
+    return save(db).ok;
+  }
+  function prompt(character) {
+    var pick=selection(character);
+    if (!pick) return null;
+    var use=pick.use,key=pick.key;
     var t = '\n【隱約記得的夢】你最近做過' + (use.length > 1 ? '幾個' : '一個') + '和對方有關的夢。夢不是真的發生過的事，你只記得零碎的片段和感覺，細節很模糊：';
     var fresh = false;
     use.slice(0, 2).forEach(function (m) {
@@ -508,13 +527,22 @@
     t += fresh
       ? '\n可以在聊天自然的時候提一下（例如「我好像夢到你了…」），照你的個性說，提一次就好，不要硬塞進每一句；對方問起再多說一點，但不要把夢裡的身分或事情當成現實。'
       : '\n平常不用主動提；對方聊到夢、或問起時，可以說你好像夢過，記得的只有片段。';
-    if (fresh && typeof db.advance==='function') {
-      if (!db.advance(use.map(function(m){return m.id;}))) return '';
-    } else if (fresh) {
-      use.forEach(function (m) { m.turns = Math.min(3,(Number(m.turns)||0)+1); });
-      if (!save(db).ok) return '';
-    }
-    return t;
+    var counted=false;
+    return {text:t,
+      until:Math.min.apply(null,use.map(function(m){return m.at+DAYS*86400000;})),
+      current:function(dispatch){
+        var freshPick=selection(character);
+        if (!freshPick || freshPick.key!==key) return false;
+        if (dispatch && !counted) {
+          if (!countUse(freshPick)) return false;
+          counted=true;
+        }
+        return true;
+      }};
+  }
+  function note(character) {
+    var grant=prompt(character);
+    return grant && grant.current(true) ? grant.text : '';
   }
 
   // ---------- 存在哪：資料庫或 localStorage（index.app.js 的 ywDreamStore） ----------
@@ -536,7 +564,7 @@
   root.YWDream = { v: 1, KEY: KEY, AKEY: AKEY, BKEY: BKEY, MAXD: MAXD, MAXM: MAXM, load: load, save: save, prepareRetry: prepareRetry, status: status, health: function () { return health; }, newId: newId, clip: clip,
     loadArchive: loadArchive, archive: archive, oldest: oldest, restore: restore, dropArchived: dropArchived, exportData: exportData,
     linked: linked, attach: attach, grantStatus: grantStatus, shareDays:DAYS, stageShare: stageShare, setKeep: setKeep, changed: changed,
-    fit: fit, ask: ask, remember: remember, forget: forget, remembered: remembered, note: note,
+    fit: fit, ask: ask, remember: remember, forget: forget, remembered: remembered, note: note, prompt: prompt,
     KINDS: KINDS, lines: lines, cast: cast, mark: mark,
     SAGA_MAX: SAGA_MAX, REL_MAX: REL_MAX, MEMO_HIST: MEMO_HIST, memoOf: memoOf, setMemo: setMemo, undoMemo: undoMemo, setPersona: setPersona,
     where: where, info: info, move: move, storage: LS, localRaw: localRaw,

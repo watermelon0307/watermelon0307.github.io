@@ -11,7 +11,7 @@ try {
     const response=await route.fetch();
     const extension=`
     window.readLab={sc,zA,Kl,ywRecallRows,PeA,om,QRA,ywTidyCands,ywTidyPlan,ywTidyApply,n0A,e0A,qpA,VpA,AyA,ywRecallGuard,
-      Wo,ywDayRaw,Qb,hRA,sm,Vi,
+      Wo,ywDayRaw,Qb,hRA,sm,ywDreamTurn,
       readersLeft(e){return typeof ywMemoryReaders==="undefined" ? -1 : (ywMemoryReaders.get(e.db)?.size||0)+ywReaderStops.size;},
       async life(app,id,what){
         const ch=zA(app.db,id),t=app.data.tuning.inner;
@@ -269,16 +269,28 @@ try {
     const roleDream='dream_reader';
     seed(roleDream,'active');
     const clip='橋下漂著四隻藍色紙船';
-    YWDream.remember({id:'d1',cid:roleDream,world:{name:'月港',me:'路人',ta:'記者'}},clip);
-    const dreamNote=id=>f.Vi.actionNote(app,f.zA(db,id),'月港').includes(clip);
+    const stamp=Date.now(),story={id:'d1',cid:roleDream,at:stamp,upd:stamp,world:{name:'月港',me:'路人',ta:'記者'},
+      msgs:[{id:'m',r:'a',t:'夜色',at:stamp}],woke:{title:'月港',ta:clip,text:'夜色',at:stamp,keep:false}};
+    const shelf=YWDream.load();
+    shelf.dreams.push(story);
+    if (!YWDream.attach(story,f.zA(db,roleDream)) || !YWDream.save(shelf).ok || !YWDream.remember(story).ok)
+      throw Error('dream fixture');
+    const dreamNote=async id=>{
+      const turn=f.ywDreamTurn(app,{id:'r_'+id},f.zA(db,id));
+      if (!turn) return false;
+      try {
+        turn.start();
+        return await turn.stream({stream:async input=>input.context.includes(clip)},{context:turn.text});
+      } finally { turn.close(); }
+    };
     const mentions=()=>YWDream.load().mem[roleDream]?.[0]?.turns;
-    checks.dreamOptIn=dreamNote(roleDream) && !dreamNote('controls') && mentions()===1;
+    checks.dreamOptIn=await dreamNote(roleDream) && !await dreamNote('controls') && mentions()===1;
     prefs(roleDream,false);
-    checks.dreamPaused=!dreamNote(roleDream) && mentions()===1;
+    checks.dreamPaused=!await dreamNote(roleDream) && mentions()===1;
     prefs(roleDream,true);
-    checks.dreamResume=dreamNote(roleDream) && mentions()===2;
+    checks.dreamResume=await dreamNote(roleDream) && mentions()===2;
     YWDream.forget(roleDream,'d1');
-    checks.dreamDropped=!dreamNote(roleDream);
+    checks.dreamDropped=!await dreamNote(roleDream);
 
     const blocked='stale_permissions';
     seed(blocked,'active');

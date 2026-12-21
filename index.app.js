@@ -41235,6 +41235,76 @@ function ywReplyPlan(provider, settings, tuning, restricted) {
   const [messages, chars] = profiles[id];
   return {history:chosen > 0 ? base : Math.min(base, messages), chars, id};
 }
+// Dream fragments belong to a verified direct conversation only. A
+// visitor or a stale room snapshot must not even advance the hint count.
+function ywDreamTurn(e,room,character) {
+  const cid=character.id;
+  function ownsRoom() {
+    const rec=e.db.get("SELECT type,members FROM conversations WHERE id=?",room.id);
+    const members=rec?.type==="direct" && st(rec.members,null);
+    return Array.isArray(members) && members.length===1 && members[0]===cid;
+  }
+  try {
+    if (typeof globalThis.YWDream?.prompt!=="function" || !ywMemoryReady(e,cid) || !ownsRoom()) return null;
+    const grant=globalThis.YWDream.prompt(character);
+    if (!grant?.text || !Number.isSafeInteger(grant.until) || grant.until<=Date.now()) return null;
+    const valid=ywRecallGuard(e.db,cid);
+    let ctrl,reader,timer,closed=false;
+    const cancelled=()=>new DOMException("已停止使用這次分享的夢境","AbortError");
+    function start() {
+      ctrl=new AbortController();
+      reader=ywMemoryReader(e,cid,ctrl);
+      timer=setTimeout(()=>ctrl.abort(),Math.max(0,grant.until-Date.now()));
+    }
+    function close() {
+      closed=true;
+      clearTimeout(timer);
+      reader?.close();
+    }
+    function live() {
+      return !closed && !ctrl.signal.aborted && Date.now()<grant.until && valid();
+    }
+    function current(dispatch=false) {
+      try {
+        if (live() && reader.current() && ownsRoom() && grant.current(dispatch)) return true;
+      } catch { /* a closed or unreadable save never grants access */ }
+      ctrl?.abort();
+      return false;
+    }
+    async function stream(model,request,write,hooks) {
+      if (!current(true)) throw cancelled();
+      const signal=ctrl.signal;
+      // Providers may ignore cancellation, emit more chunks, or even try
+      // another tool. Discard late callbacks, including those from an older
+      // continuation. Token callbacks do not query SQLite.
+      let stopped=false,abort;
+      const active=()=>!stopped && live();
+      const guard=(fn,verify=false)=>typeof fn!=="function"?fn:(...args)=>{
+        if (active() && (!verify || current())) return fn(...args);
+      };
+      const safeHooks=Object.fromEntries(Object.entries(hooks||{}).map(([key,fn])=>
+        [key,guard(fn,key==="onTool" || key==="onThinking")]));
+      const tools=request.tools?.map(tool=>({...tool,run:(...args)=>{
+        if (!active() || !current()) throw cancelled();
+        return tool.run(...args);
+      }}));
+      const cancel=new Promise((_,reject)=>{
+        abort=()=>reject(cancelled());
+        signal.addEventListener("abort",abort,{once:true});
+      });
+      try {
+        const reply=await Promise.race([cancel,
+          model.stream({...request,tools,signal},guard(write),safeHooks)]);
+        if (!current()) throw cancelled();
+        return reply;
+      } finally {
+        stopped=true;
+        signal.removeEventListener("abort",abort);
+      }
+    }
+    return {text:grant.text,start,close,current,stream};
+  } catch { return null; }
+}
 async function Ul(e, A) {
   const { conv: t, character: i } = A, n = e.data.tuning.chat, s = ot(e.db), a = s.nickname || s.name || "你", r = A.ywVisit ? "chat" : t.settings.mode ?? (t.type === "story" ? "novel" : "chat"), g = n.modes[r], I = A.turnId ?? A.burstTurn?.id ?? Ze("t_"), C = A.variant ?? 0;
   const contact = A.contact;
@@ -41324,13 +41394,14 @@ async function Ul(e, A) {
     trace.valid = validRecall;
     if (note) A = { ...A, extraContext: ((A.extraContext ?? "") + note).trim() };
   }
+  const dream=A.live && B && mayRecall && !A.crisis && !contact ? ywDreamTurn(e,t,i) : null;
   const x = y$({ now: L, weekday: SJ[L.getDay()], activity, memories,
     profile: mayRecall ? ywPMProfile(e, i.id, {rows,skip:memories}) : "",
     episodes: mayRecall && !A.crisis ? ywPMEpisodes(e,t.id) : "",
     unresolved: mayRecall ? ywMindLoops(e,i.id) : "", thread: mayRecall ? ywMindThread(e,t.id) : null,
     fixes: mayRecall && !A.crisis ? ywMindFixNote(e,i.id,rows) : "", careHints: t.type === "group" ? "" : CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock, localTime: uNA(e, i.id), facts: c && t.type === "direct" ? QJ(e, i.id) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
 ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAngel ? globalThis.YWAngel.ctxFor(e.db, i.id, e.now().getTime(), ywEventBridge(e)) : "") + ywQuoteCtx(e, t, i, d, a, c && r === "chat" && !A.crisis && ({ ...iJ, ...i.data.alive ?? {} }).quote !== false) + (c && !A.crisis ? XkA(e, i.id, [...d].reverse().find((hA) => hA.sender === "user")?.content ?? "") : "") + (c && !A.crisis && !t.settings.chapterId ? mvA(e, i.id) : "") + (B ? `
-你手上的零錢：${i.wallet} 元` : "") + (B ? oRA(e, i.id) : "") + (B && c && !A.crisis && !contact ? Vi.actionNote(e, i, d.filter(h => h.sender === "user").at(-1)?.content || "") : "") + S + (b?.length ? `
+你手上的零錢：${i.wallet} 元` : "") + (B ? oRA(e, i.id) : "") + (B && c && !A.crisis && !contact ? Vi.actionNote(e, i, d.filter(h => h.sender === "user").at(-1)?.content || "") : "") + (dream?.text || "") + S + (b?.length ? `
 需要時可以使用工具（查天氣、記下重要的事、翻事件簿、待辦、換頭像、布置小家…），用完自然地接著聊，不要說「我呼叫了工具」。` : ""), J = [...d].reverse().find((hA) => hA.sender === "user"), R = J ? J.kind === "image" ? `${J.meta.caption ?? ""} [圖片]` : J.content : "", Y = { ...iJ, ...i.data.alive ?? {} }, O = e.data.tuning.alive, P = t.type === "direct" && r === "chat" && !A.crisis && !A.ywVisit, z = P && !A.directorNote && !!J;
   if (z && Y.react && J && (J.kind === "text" || J.kind === "voice") && !J.meta.reactions?.[i.id]) {
     const hA = mhA(J.content, O, e.rand);
@@ -41342,7 +41413,9 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
   const nA = [];
   let rA = "", CA = null;
   // ywWid：這一輪＋版本的請求編號。接著寫完、風格重寫、手動「繼續生成」都帶同一個，餘溫官方不會重複扣虹幣（重新生成是新的版本，照常計價）
-  const transport = contact ? {stream:(...args)=>ywContactStream(contact,f,...args)} : f;
+  const transport = contact ? {stream:(...args)=>ywContactStream(contact,f,...args)} :
+    dream ? {stream:(...args)=>dream.stream(f,...args)} : f;
+  const permit=contact || dream;
   const ywWid = `${I}~${C}`.slice(0, 40);
   // A partial reply can be deleted, superseded, or edited between SSE chunks.
   // Validate ownership only at checkpoints. Never poll SQLite for a preview frame.
@@ -41366,7 +41439,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
     return prefix + space + next;
   }
   function writeProse(state, text, final, os) {
-    if (contact && !contact.current()) return false;
+    if (permit && !permit.current()) return false;
     const checking = text === null && proseBase && final;
     if (state.discarded || (!text && !checking)) return false;
     const discard = () => { state.discarded = true; return false; };
@@ -41405,8 +41478,9 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
     u && (ywUse = { in: (+u.input || 0) + (+u.cacheRead || 0) + (+u.cacheWrite || 0), out: (ywUse?.out || 0) + (+u.output || 0), cr: +u.cacheRead || 0, cw: +u.cacheWrite || 0, ck: !!u.ck || !!ywUse?.ck });
   };
   try {
+    dream?.start();
     if (r === "chat") {
-      const hA = A.crisis || !c ? 1 : await $mA(e, i.id).catch(() => 1), mA = new IRA(e, t.id, i.id, I, C, n.maxBubbles, { contact, quoteFrom: H, typo: W, delayMult: hA, pm: ywSt, bubbleName: c && r === "chat" && !A.crisis && !A.ywVisit && !A.ywJoin ? i.name : "", join: A.ywJoin || null, ywVisit: A.ywVisit || null, gen: { m: String(f.model || "").slice(0, 60), p: String(f.name || "").slice(0, 30) } });
+      const hA = A.crisis || !c ? 1 : await $mA(e, i.id).catch(() => 1), mA = new IRA(e, t.id, i.id, I, C, n.maxBubbles, { contact:permit, quoteFrom: H, typo: W, delayMult: hA, pm: ywSt, bubbleName: c && r === "chat" && !A.crisis && !A.ywVisit && !A.ywJoin ? i.name : "", join: A.ywJoin || null, ywVisit: A.ywVisit || null, gen: { m: String(f.model || "").slice(0, 60), p: String(f.name || "").slice(0, 30) } });
       let IA = "", ywHold = ywSt?.fit === "strict" && !A.crisis, ywTool = false;
       ywMA = mA, ywTailOf = () => IA;
       // 自動偵測（12/11）：沒照格式寫的思路、選項也認得出來（IRA.push）
@@ -41453,7 +41527,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
       };
       ywHud?.update("connecting");
       rA = await transport.stream({ system: ywChatSystem, context: x, messages: m, maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, tools: b, deepThinking: i.data.deepThinking, ywWid, ywLen:replyPlan.id, ywConversation: t.id }, ywJoinFeed ? ywJoinFeed.push : ywOnTxt, V);
-      if (contact && !contact.current()) return nA;
+      if (permit && !permit.current()) return nA;
       commitWorld?.();
       ywJoinFeed && ywJoinFeed.end();
       // 被長度上限切斷：接著寫完（最多 2 次）；接上的字直接接在還沒送出的那一行後面，不會變成另一個氣泡
@@ -41474,15 +41548,16 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
           });
           ywR && ywR.trim() && ywBadOf(ywR).length < ywBad.length && (rA = ywR, IA = ywR);
         } catch (ywE) {
+          if (dream && !dream.current()) throw ywE;
           console.error("[pm] redo", ywE);
         }
         globalThis.YWVfx && (IA = globalThis.YWVfx.join(IA));
         IA = IA.split(`
 `), IA.slice(0, -1).forEach((ywL) => mA.push(ywL)), IA = IA[IA.length - 1];
       }
-      if (contact && !contact.current()) return nA;
+      if (permit && !permit.current()) return nA;
       mA.push(IA), IA = "", nA.push(...await mA.drain());
-      if (contact && !contact.current()) return nA;
+      if (permit && !permit.current()) return nA;
       ywNL.flush(e, nA, pa, ea);
       if (!contact) await ywSearchCite(e, mA, rA).catch((ywE) => console.warn("[search] cite", ywE));
       const EA = (vA) => {
@@ -41558,7 +41633,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
       }
       ywCut = ywFin?.truncated ? String(ywFin.reason || "length") : "";
       hA.close();
-      if (contact && !contact.current()) return nA;
+      if (permit && !permit.current()) return nA;
       const V = proseText(rA,true), EA = t.type === "direct" && Y.innerVoice ? q3(rA) : null;
       if (hA.discarded || (V && !writeProse(hA,V,true,EA))) return nA;
       if (proseBase && !V) {
@@ -41574,7 +41649,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
     ywHudFailed = true;
     // 連線斷開或取消時禁止舊計時器覆寫最後一段。
     try { ywProse?.close(); } catch (cause) { console.warn("[chat] stream", cause?.name); }
-    if (contact && !contact.current()) {
+    if (permit && !permit.current()) {
       if (ywMA) nA.push(...await ywMA.drain());
       if (ywProse?.msg) nA.push(ywProse.msg);
       return nA;
@@ -41610,6 +41685,7 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
     const IA = Et(e, { conversationId: t.id, sender: mA ? i.id : "system", kind: mA ? "text" : "system", content: mA ? ywNL.alt(i, "……這個我不太想聊，換個話題好不好", "refuse") : `（${i.name} ${ywPart ? "的回覆沒有說完" : "的訊息沒送出"}：${ywE.title}）`, turnId: I, variant: C, meta: ywEM });
     nA.push(IA);
   } finally {
+    dream?.close();
     ywHud?.update(ywHudFailed ? "error" : "completed");
     A.ywVisit || e.bus.publish({ type: "typing", conversationId: t.id, sender: i.id, generation: ywGeneration, on: false });
   }
@@ -42636,6 +42712,7 @@ class IRA {
   }
   pushChip(A, t, i) {
     this.chain = this.chain.then(() => {
+      if (this.style.contact && !this.style.contact.current()) return;
       const n = this.add(t, A, i);
       i && i.search && (this.ywSearch = this.ywSearch ?? []).push(n);
     });
@@ -42643,6 +42720,7 @@ class IRA {
   // 思路卡片：同一輪只有一張（kind thinking）。想起的記憶、模型的思考、[[think]] 那一行都併進來
   ywThink(p) {
     this.chain = this.chain.then(() => {
+      if (this.style.contact && !this.style.contact.current()) return;
       const k = this.ywTk ? this.latest.get(this.ywTk.id) ?? this.ywTk : null, o = k ? k.meta || {} : {}, meta = { ...o, ...p };
       p.mems && o.mems && (meta.mems = [...new Set([...o.mems, ...p.mems])].slice(0, 5));
       p.memIds && o.memIds && (meta.memIds = { ...o.memIds, ...p.memIds });
@@ -47023,7 +47101,7 @@ function oGA(e, A = {}) {
   }, Vi.turnNote = ZRA, Vi.afterDateTurn = qRA, n.llm.usageSink = (I) => LyA(n, I), Vi.actionNote = (I, C, query) => jFA(I, C) + RvA(I, C) + YvA(I, C) + oyA(I, C) + (() => {
     try {
       const sensing = globalThis.YWPercept?.note?.(C.id);
-      return (sensing ? "\n" + sensing : "") + (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWMcpAgent?.note?.(C, query) || "") + (globalThis.YWMeituan?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (ywMemoryReady(I,C.id) && ywMP(I,C.id).longTerm && typeof globalThis.YWDream?.linked==="function" ? globalThis.YWDream?.note?.(C) || "" : "");   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js；夢境：os/dream-store.js（TA 隱約記得的夢）
+      return (sensing ? "\n" + sensing : "") + (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWMcpAgent?.note?.(C, query) || "") + (globalThis.YWMeituan?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "");   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js
     } catch {
       return "";
     }
