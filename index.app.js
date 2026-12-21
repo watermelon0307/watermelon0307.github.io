@@ -48763,6 +48763,11 @@ function ywAnD(e) {
   ywSocDb(e);
   return {
     ...ywEventBridge(e),
+    bandIdentity(id){
+      const role=ywRoutingRole(e.db,id);
+      if(!role||ywBlkOn(e,role))return null;
+      return e.db.get("SELECT created_at FROM characters WHERE id=?",id)?.created_at??null;
+    },
     cast: () => [...ywSocCast(e).values()].map((a) => {
       let likes = [];
       if (a.mine) {
@@ -49585,11 +49590,6 @@ function ywAnRoomApp(e) {
   const live = (D) => (D.llmFor = (id) => ywAnLiveLlm(A, id), D);
   const reviewedBand = D=>{
     D.scoreFor=id=>ywAnLiveLlm(A,id,true);
-    D.bandIdentity=id=>{
-      const role=ywRoutingRole(A.db,id);
-      if(!role||ywBlkOn(A,role))return null;
-      return A.db.get("SELECT created_at FROM characters WHERE id=?",id)?.created_at??null;
-    };
     return D;
   };
   t.get("/api/an/live/cfg", wrap((c, R, D) => c.json(R.liveCfg(D))));
@@ -49652,6 +49652,16 @@ function ywAnRoomApp(e) {
   }));
   // Only the shared LLM service is needed here. The special never requests
   // the private listening catalogue used by the ordinary radio format.
+  // Only a confirmed relay turn can invoke one character's model.
+  t.get("/api/an/rooms/:id/fm/relay",wrap(async (c,R,D)=>
+    out(c,await R.fmRelay(reviewedBand(D),c.req.param("id"),undefined,c.req.raw.signal))));
+  t.post("/api/an/rooms/:id/fm/relay",wrap(async (c,R,D)=>{
+    const id=c.req.param("id"),b=await body(c);
+    const result=await R.fmRelay(reviewedBand(D),id,b??null,c.req.raw.signal);
+    if(result?.made&&!result.repeated&&D.current())pub(id);
+    if(result?.crisis)result.help=ywCrisisRes(result.crisis);
+    return out(c,result);
+  }));
   t.get("/api/an/rooms/:id/fm/special", wrap(async (c,R,D) =>
     out(c,await R.fmSpecial(live(D),c.req.param("id")))));
   t.post("/api/an/rooms/:id/fm/special", wrap(async (c,R,D) => {
