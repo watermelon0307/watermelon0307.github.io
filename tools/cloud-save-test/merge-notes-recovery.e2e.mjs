@@ -22,7 +22,19 @@ const count = (d) => d.requests.filter((r) => r.path.includes('warmth_save_commi
 await withDevices(async (open) => {
   const source = await open(who.first)
   await source.page.evaluate((book) => localStorage.setItem('warmth.notes', JSON.stringify(book)), book)
-  assert.equal(await enable(source), 'idle')
+  // First-start preferences can change while the initial upload is in
+  // flight. Wait for the service's own follow-up sync, then freeze the source.
+  const started = await enable(source)
+  assert(['idle', 'pending'].includes(started))
+  await source.page.waitForFunction(
+    () => {
+      const s = YWCloud.status()
+      return s.state === 'idle' && s.cloud?.rev >= 1
+    },
+    null,
+    { timeout: 36000 },
+  )
+  assert(count(source) >= 1)
   await source.page.evaluate(() => YWCloud.disable())
   const target = await open(await who.signIn(), { name: '另一台' })
   const page = target.page

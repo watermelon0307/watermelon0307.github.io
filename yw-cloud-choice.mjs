@@ -66,6 +66,15 @@ const noteWords={
   noResults: ["找不到符合的標題，已勾選的筆記仍會保留。","找不到匹配的标题，已勾选的笔记仍会保留。","該当するタイトルがありません。選択したメモは保持されています。","일치하는 제목이 없습니다. 선택한 메모는 유지됩니다.","No matching titles. Your selections are still checked."],
   memoFormat: ["這份備忘錄無法安全比對。請先在原裝置開啟備忘錄，核對格式與版本。","这份备忘录无法安全比较。请先在原设备打开备忘录，核对格式与版本。","メモを比較できません。元の端末でメモを開き、形式とバージョンを確認してください。","메모를 비교할 수 없습니다. 원래 기기에서 메모를 열어 형식과 버전을 확인하세요.","This notebook cannot be compared safely. Open Notes on the original device and check its format and version."],
 };
+const earlierWords={
+  whenOff:["自動同步未開啟。加入的副本只保留在這台裝置，不會取代雲端存檔。","自动同步未开启。加入的副本只保留在这台设备，不会替换云端存档。","自動同期はオフです。コピーは端末のみに追加され、クラウドは変更されません。","자동 동기화가 꺼져 있습니다. 사본은 이 기기에만 저장되고 클라우드 저장본은 바뀌지 않습니다.","Automatic sync is off. Copies stay on this device and do not replace your cloud save."],
+
+  title:["從舊版挑選備忘錄","从旧版挑选备忘录","以前のメモを選ぶ","이전 메모 선택","Choose notes from an earlier save"],
+  cloud:["舊版","旧版","以前の版","이전 버전","Earlier save"],
+  scope:["只挑選一般文字與清單。這台、舊版或最新雲端有上鎖、刪除、封存、共用或私人標記的筆記會略過。","只选普通文字和清单。这台、旧版或最新云端有上锁、删除、存档、共享或私人标记的笔记会跳过。","テキストとリストのみ。端末、以前の版、最新のクラウドでロック、削除、保管、共有、非公開のメモは除外します。","일반 텍스트와 목록만 선택합니다. 기기, 이전 또는 최신 저장본에서 잠금, 삭제, 보관, 공유 또는 비공개인 메모는 제외됩니다.","Text and lists only. Notes marked locked, deleted, archived, shared or private on this device or in either save are skipped."],
+  historyChanged:["這份舊存檔已移除或變更。請返回並重新開啟舊版清單。","这份旧存档已移除或更改。请返回并重新打开旧版列表。","以前のセーブが削除または変更されました。一覧を開き直してください。","이전 저장본이 사라지거나 변경되었습니다. 목록을 다시 열어 주세요.","This earlier save changed or is no longer available. Reopen the list of earlier saves."],
+  currentRequired:["無法核對目前的雲端存檔和筆記權限，暫時不能逐則取回。這台的資料沒有變更。","无法核对当前云端存档和笔记权限，暂时不能逐条取回。本机资料没有更改。","現在のセーブとメモの権限を確認できないため、個別に取り込めません。変更はありません。","현재 클라우드 저장본과 메모 권한을 확인할 수 없어 개별 복구할 수 없습니다. 변경 사항이 없습니다.","A current cloud save is required to check note privacy before restoring individual notes. Nothing was changed."],
+};
 const css=`
 #ywcm {
   --base:#faf8f5;--ink:#202d38;--muted:#5e666e;--accent:#22675c;--shade:#e2eeeb;--paper:#fff;
@@ -141,9 +150,10 @@ const css=`
   --paper:#1d2b34;--border:rgba(180,209,211,.27);--warn:#ffb099;color-scheme:dark}
 }`;
 
-export function openChoice({lang,back,retry,apply,notes=false,visit}) {
+export function openChoice({lang,back,retry,apply,notes=false,earlier=false,syncOn=true,visit}) {
   const locale=['zh-Hant','zh-Hans','ja','ko','en'].indexOf(lang);
-  const labels=notes?{...words,...noteWords}:words;
+  const labels=notes?{...words,...noteWords,...(earlier?earlierWords:{})}:words;
+  if(notes && earlier && !syncOn)labels.next=earlierWords.whenOff;
   const t=k=>labels[k][locale]||labels[k][0];
   const date=d=>new Date(d).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'});
   const format=new TextEncoder();
@@ -370,6 +380,14 @@ export function openChoice({lang,back,retry,apply,notes=false,visit}) {
       }
     }
   });
+  // Escape belongs to this modal only. Do not close the history sheet
+  // underneath, or cancel a write already accepted for final verification.
+  dialog.addEventListener('keydown',e=>{
+    if(e.key!=='Escape'||e.isComposing)return;
+    e.preventDefault();
+    e.stopPropagation();
+    if(!writing&&!e.repeat)back();
+  });
   dialog.addEventListener('cancel',e=>{e.preventDefault();if(!writing)back();});
   dialog.addEventListener('close',()=>{if(alive&&!writing)back();});
   document.body.append(dialog);
@@ -389,11 +407,11 @@ export function openChoice({lang,back,retry,apply,notes=false,visit}) {
     },
     fail(code) {
       clear();writing=false;
-      const msg=({SAVE_NOTE_FORMAT:'memoFormat',SAVE_STALE:'stale',SAVE_CONFLICT:'stale',SAVE_MERGE_LIMIT:'limit',SAVE_OLD:'broken',
+      const msg=({SAVE_HISTORY_CHANGED:'historyChanged',SAVE_CURRENT_REQUIRED:'currentRequired',SAVE_NOTE_FORMAT:'memoFormat',SAVE_STALE:'stale',SAVE_CONFLICT:'stale',SAVE_MERGE_LIMIT:'limit',SAVE_OLD:'broken',
         SAVE_GONE:'stale',SAVE_CORRUPT:'broken',SAVE_MISSING:'broken',SAVE_LOCAL:'space',out_of_space:'space',
         unconfirmed:'unconfirmed'})[code]||'error';
       frame('title',h`<p class="warning" role="alert">${t(msg)}</p>`,h`<div class="row">${exit()}
-        ${msg!=='unconfirmed'&&h`<button class="action" data-do="retry">${t('retry')}</button>`}</div>`);
+        ${!['unconfirmed','historyChanged'].includes(msg)&&h`<button class="action" data-do="retry">${t('retry')}</button>`}</div>`);
     },
     dispose() {
       alive=false;
