@@ -873,3 +873,11 @@ button.an-lv-m:active { background: var(--s2); }
 .fm-relay [data-review] p {margin-block:8px}
 .fm-relay h3 {font-size:16px;margin:16px 0 6px}
 .fm-relay [data-review] {margin-block:12px}
+
+#anroot .fm-podcast{display:block;margin:10px 0;padding:6px 15px;color:var(--ink);overflow-wrap:anywhere}
+#anroot .fm-podcast summary{font-size:15px;font-weight:620;min-height:46px;cursor:pointer;line-height:1.5;padding:12px 0}
+#anroot .fm-podcast p,#anroot .fm-podcast small{display:block;font-size:14px;line-height:1.65;margin:4px 0 12px}
+#anroot .fm-podcast :is(textarea,button){box-sizing:border-box;width:100%;font-size:16px;min-height:46px;margin:3px 0 7px}
+@media(min-width:390px){#anroot .fm-podcast textarea{height:4.4em}}
+#anroot .fm-podcast textarea{word-break:break-all;font:400 16px/1.4 system-ui;overflow-wrap:anywhere;white-space:pre-wrap;resize:vertical;border-radius:11px;padding:9px 12px;background:transparent;color:inherit;border:1px solid var(--line)}
+#anroot .fm-podcast :focus-visible{outline:2px solid var(--acc);outline-offset:2px}

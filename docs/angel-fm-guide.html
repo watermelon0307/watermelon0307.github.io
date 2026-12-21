@@ -4,8 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#123d43">
-<meta name="description" content="直接聽 ANGEL FM《晴雨之間》，下載九首連播音檔，或回餘溫找角色電台與群友一起點歌。">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<meta name="description" content="用 Podcast 訂閱原創廣播劇《潮線郵局》，聽《晴雨之間》九首配樂，或回餘溫找角色電台與群友一起點歌。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<link rel="alternate" type="application/rss+xml" title="潮線郵局 · ANGEL FM" href="https://watermelon0307.github.io/docs/angel-fm-tide.xml">
+<meta property="og:image" content="https://watermelon0307.github.io/docs/angel-fm-tide.png">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="1600">
+<meta property="og:image:alt" content="紙飛機越過海面的夕陽，下方有一列沿海列車">
 <title>收聽指南 · 餘溫 ANGEL FM</title>
 <style>
 *{box-sizing:border-box}
@@ -50,11 +55,21 @@ summary{cursor:pointer;color:var(--accent);font-weight:600;min-height:44px;paddi
 details p{margin:0 0 12px}
 footer{padding:13px 0}
 @media(max-width:359px){.feature:before{right:-23px;top:11px}.play{top:56px;right:22px}.feature:after{width:45%}.feature a{font-size:14px}}
+#podcast .cover{display:flex;align-items:center;gap:15px;margin:6px 0 15px}
+#podcast img{width:clamp(86px,28%,145px);height:auto;aspect-ratio:1;border-radius:12px}
+#podcast .cover b{display:block;font:650 1.4rem/1.6 "Songti TC","Noto Serif CJK TC",serif;letter-spacing:.08em}
+#podcast .cover small{color:var(--quiet);font:500 .9rem/1.6 system-ui}
+#podcast .source{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+#podcast textarea,#podcast button{min-height:46px;min-width:0;font:inherit;color:inherit;border:1px solid var(--line);border-radius:12px;padding:7px 11px}
+#podcast textarea{flex:1 1 312px;background:var(--paper);font:400 16px/1.4 system-ui;word-break:break-all;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(min-width:360px){#podcast textarea{height:4.2em}}
+#podcast button{flex:1 1 130px;cursor:pointer;background:var(--mint);font-weight:620}
+#podcast [role=status]{display:block;margin:7px 0 14px}
 </style>
 </head>
 <body>
 <main>
-<header><b>餘溫　ANGEL FM</b><a href="../?v=1610">開啟餘溫 ↗</a></header>
+<header><b>餘溫　ANGEL FM</b><a href="../?v=1611">開啟餘溫 ↗</a></header>
 <div class="feature">
 <p>原創選集　/　01</p>
 <h1>晴雨之間</h1>
@@ -70,6 +85,23 @@ footer{padding:13px 0}
 <a href="angel-fm.html" download="ANGEL FM 晴雨之間.html">儲存離線播放器 ↓</a>
 </nav>
 <p class="note">手機打不開下載的網頁時，可以直接聽 MP3。想收藏歌曲、單曲循環、定時停止或製作 WAV，請進入原創電台。</p>
+<details id="podcast">
+<summary>用 Podcast 訂閱《潮線郵局》</summary>
+<div class="cover"><img src="angel-fm-tide.png" width="1600" height="1600" loading="lazy" decoding="async" alt="紙飛機飛過沿海列車和夕陽">
+<div><b>潮線郵局</b><small>ANGEL FM　·　全三集<br>中文 AI 配音　·　9:36</small></div></div>
+<p>複製下方網址，在支援 RSS 的 Podcast 播放器選「透過網址加入節目」，貼上後自行確認訂閱。也可以下載 OPML，匯入支援這種格式的播放器。</p>
+<div class="source">
+<textarea readonly rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="公開 Podcast 訂閱網址">https://watermelon0307.github.io/docs/angel-fm-tide.xml</textarea>
+<button type="button" hidden>複製訂閱網址</button>
+</div>
+<small class="note" role="status">只提供三集公開廣播劇。外部播放器會依自己的設定連線、更新和下載。</small>
+<nav class="links" aria-label="訂閱檔案">
+<a href="angel-fm-tide.opml" download="潮線郵局.opml">下載 OPML ↓</a>
+<a href="angel-fm-tide.xml">查看 RSS</a>
+<a href="angel-fm-tide.png" download="潮線郵局.png">下載封面 ↓</a>
+</nav>
+<p class="note">訂閱網址不含帳號、私人節目或書籤。是否顯示章節與字幕取決於播放器。想逐句聽或製作離線版，可以直接開下方任一集。</p>
+</details>
 <details id="find">
 <summary>找一句台詞或音效，傳給朋友聽</summary>
 <p>在任一集有聲短篇打開「找台詞與音效」。輸入「郵差 海」找郵差說到海的句子，或選「音效」找日期章和水壺。可以限定集數與說話人，也能輸入簡體字。沒找到原句時，會繼續找章節和配樂。</p>
@@ -296,10 +328,26 @@ footer{padding:13px 0}
 <p>原創電台預設不記住位置，勾選後才會儲存。取消勾選即清掉上次的位置。餘溫內的收藏跟著目前身分，獨立播放器的收藏只存在瀏覽器。這個指南不記錄播放進度。</p>
 </details>
 </section>
-<footer><span>WARMTH　·　ANGEL.NET</span><a href="../?v=1610">回到餘溫 ↗</a></footer>
+<footer><span>WARMTH　·　ANGEL.NET</span><a href="../?v=1611">回到餘溫 ↗</a></footer>
 </main>
 <script>
 (function(){
+  const subscription=document.getElementById('podcast');
+  const copy=subscription.querySelector('button');
+  const field=subscription.querySelector('textarea');
+  const result=subscription.querySelector('[role=status]');
+  copy.hidden=false;
+  copy.addEventListener('click',async()=>{
+    if(copy.disabled)return;
+    copy.disabled=true;
+    try{
+      await navigator.clipboard.writeText(field.defaultValue);
+      result.textContent='已複製公開網址。請到 Podcast 播放器貼上並確認訂閱。';
+    }catch{
+      result.textContent='手機無法自動複製。請長按網址，選擇「複製」。';
+      if(subscription.open&&!document.hidden){field.focus();field.select();}
+    }finally{copy.disabled=false;}
+  });
   function showGuide(){
     const section=document.getElementById(location.hash.slice(1));
     if(section?.tagName!=='DETAILS')return;

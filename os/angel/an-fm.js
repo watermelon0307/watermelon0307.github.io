@@ -76,6 +76,12 @@
       head+='<button type="button" data-a="fm-album" class="an-fm-original" data-no-press>'+
         '<span><small>ANGEL FM　·　原創選集</small><b>晴雨之間</b><small>9 首 · 7:12 · 免模型額度</small></span>'+
         '<span class="an-fm-disc" aria-hidden="true">'+svg(I.play)+'</span></button>';
+      head+='<details class="an-card fm-podcast" data-podcast data-no-press>'+
+        '<summary>用 Podcast 訂閱《潮線郵局》</summary>'+
+        '<p>把這個公開網址貼到支援 RSS 的播放器。三集有聲短篇，中文 AI 配音。</p>'+
+        '<textarea readonly rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="公開 Podcast 訂閱網址">'+podcastFeed+'</textarea>'+
+        '<button type="button" class="an-btn" data-a="fm-podcast">複製訂閱網址</button>'+
+        '<small role="status">不含帳號、私人節目或書籤。外部播放器依自己的設定更新和下載。</small></details>';
       if(AN.LIVE&&(open.length||done.length||res[0].more||res[1].more))head+='<section class="an-card fm-shelf" data-no-press>'+
         '<button type="button" data-a="fm-shelf" aria-expanded="false">跨台搜尋與續聽</button>'+
         '<div data-fm-shelf hidden></div></section>';
@@ -94,6 +100,21 @@
   function refreshList() { if (AN.S.tab === 'live' && AN.reload) AN.reload(true); }
   AN.on('fm-open', function (el) { openStation(el.getAttribute('data-id')); });
 
+  const podcastFeed='https://watermelon0307.github.io/docs/angel-fm-tide.xml';
+  AN.on('fm-podcast',async button=>{
+    const panel=button.closest('[data-podcast]');
+    if(!panel||button.disabled||!pageShown()||!profile())return;
+    const status=panel.querySelector('[role=status]');
+    const field=panel.querySelector('textarea');
+    button.disabled=true;
+    try{
+      await navigator.clipboard.writeText(podcastFeed);
+      status.textContent='已複製公開網址。請在 Podcast 播放器貼上並確認訂閱。';
+    }catch{
+      status.textContent='請長按上方網址複製，再到 Podcast 播放器貼上。';
+      if(panel.isConnected&&panel.open&&pageShown()&&profile()){field.focus();field.select();}
+    }finally{button.disabled=false;}
+  });
   let album=null;
   const radio=W.host?.music?.openRadio?{
     openRadio:(id,point)=>W.host.music.openRadio(id,()=>pageShown()&&profile()?point():null),

@@ -95,11 +95,17 @@ const template=await read('tools/air-test/story.template.html');
 const original=(await read('os/air/original.mjs')).replace(/^export /gm,'');
 const exporter=await read('tools/air-test/story-portable.mjs');
 const tokens={id:'EPISODE_ID',title:'EPISODE_TITLE',lead:'EPISODE_LEAD'};
+const podcastMeta=`<link rel="alternate" type="application/rss+xml" title="潮線郵局 · ANGEL FM" href="https://watermelon0307.github.io/docs/angel-fm-tide.xml">
+<meta property="og:image" content="https://watermelon0307.github.io/docs/angel-fm-tide.png">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="1600">
+<meta property="og:image:alt" content="紙飛機越過海面的夕陽，下方有一列沿海列車">`;
 function render({id,title,lead},data,extras=''){
   const offline=!!data;
   assert(!/[<&>]/.test(title+lead));
   return template.replace('/*CSS*/',()=>style).replace('/*APP*/',()=>js)
     .replace('MEDIA_POLICY',()=>offline?"media-src data:;":"media-src 'self' data: blob:; connect-src 'self';")
+    .replace('<!--PODCAST-->',()=>offline?'':podcastMeta)
     .replace('/*PUBLIC_PANEL*/',()=>offline?'':'offline:portablePanel,')
     .replace('/*ID*/',()=>JSON.stringify(id)).replace('/*SOURCE*/',()=>JSON.stringify(data))
     .replace('<!--TITLE-->',()=>title).replace('STORY_LEAD',()=>lead)
