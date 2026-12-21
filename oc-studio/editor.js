@@ -293,8 +293,10 @@ $('import').onclick = () => $('modelFile').click()
 $('browseModels').onclick = () => $('assets').click()
 function importFile(file) {
   if (!file) return
-  if (!/\.(glb|vrm)$/i.test(file.name)) return toast('請選擇 GLB 或 VRM 檔案')
-  loadModel({ name: file.name.replace(/\.[^.]+$/, ''), blob: file })
+  // iOS and Android file providers may use a generic MIME type or no suffix.
+  // The loader checks the binary header, JSON and embedded resources locally.
+  if (file.size < 20) return toast('檔案不完整，請選擇已下載的 VRM 或 GLB')
+  loadModel({ name: file.name.replace(/\.(glb|vrm)$/i, '') || '我的角色', blob: file })
 }
 $('import').ondragover = (event) => {
   event.preventDefault()
