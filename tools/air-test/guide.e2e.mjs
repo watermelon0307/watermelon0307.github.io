@@ -169,6 +169,12 @@ try{
   assert.match(await shifts.innerText(),/班底排班[\s\S]+詢問時間[\s\S]+三人[\s\S]+排班待回覆[\s\S]+答應排班[\s\S]+撤回排班[\s\S]+重新邀請/);
   assert(await shifts.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await shifts.locator('summary').tap();
+  for(const id of ['sun','tide'])assert.equal(await q('a[href="angel-fm-dial.html#station='+id+'"]').count(),1);
+  const dial=q('#dial');
+  await dial.locator('summary').tap();
+  assert.match(await dial.innerText(),/分享頻道[\s\S]+裝置時鐘[\s\S]+跟上現在[\s\S]+3\.8 MB/);
+  assert(await dial.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
+  await dial.locator('summary').tap();
   const letters=q('#letters');
   await letters.locator('summary').tap();
   assert.match(await letters.innerText(),/角色回信[\s\S]+本機電台[\s\S]+不會呼叫模型[\s\S]+回信重點[\s\S]+預覽模型輸入[\s\S]+可能計費[\s\S]+AI 署名[\s\S]+確認公開答覆[\s\S]+重試/);
@@ -245,7 +251,7 @@ try{
   assert(await group.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await group.locator('summary').tap();
   assert.equal(requests.length,0);
-  for(const name of ['relay','partners','shelf','carry','find','podcast','questions','repeat','mix','mixdown','letters']){
+  for(const name of ['relay','partners','shelf','carry','find','podcast','questions','repeat','mix','mixdown','letters','dial']){
     await page.goto(guide+'#'+name);
     await q('#'+name+'[open]').waitFor();
     assert(await q('#'+name+' summary').evaluate(el=>{

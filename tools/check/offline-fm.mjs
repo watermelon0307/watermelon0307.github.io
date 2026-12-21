@@ -5,9 +5,9 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {letters} from '../../os/air/letters.mjs';
 
-const files=['os/Angel.html','os/angel/an-core.js?v=20261221segment','os/angel/an-fm.js?v=20261221set',
+const files=['os/Angel.html','os/angel/an-core.js?v=20261221segment','os/angel/an-fm.js?v=20261221dial',
   'os/angel/an-library.js?v=20261220lineup','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs','os/angel/partners.mjs', 'os/angel/relay.mjs', 'os/angel/relay-engine.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/shelf.mjs', 'os/angel/recording.mjs', 'os/air/voiceover.mjs', 'os/air/compressed.mjs', 'os/air/wav.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261221podcast',
-  'os/angel/an-club.js?v=20261220tap','os/air/album.mjs','os/air/album-list.mjs','os/air/mixdown.mjs','os/air/album.css','os/air/carry.mjs','os/air/story.css','os/air/letters.mjs','os/air/cue-index.mjs','os/air/repeat.mjs', 'os/air/story.mjs','os/air/offline-story.mjs','os/air/original.mjs',
+  'os/angel/an-club.js?v=20261220tap','os/air/dial.css','os/air/dial.mjs','os/air/dial-plan.mjs','os/air/dial-engine.mjs','os/air/album.mjs','os/air/album-list.mjs','os/air/mixdown.mjs','os/air/album.css','os/air/carry.mjs','os/air/story.css','os/air/letters.mjs','os/air/cue-index.mjs','os/air/repeat.mjs', 'os/air/story.mjs','os/air/offline-story.mjs','os/air/original.mjs',
   'os/air/music.mjs','yw-angel-room.js'];
 
 async function visit(page){
@@ -213,6 +213,12 @@ export async function verify(page,build,boot){
   assert.equal(await f.locator('.af-story audio').getAttribute('src'),null);
   await f.locator('#ansheet .an-sh-h [data-a=close]').click();
   await star.waitFor({state:'detached'});
+  await f.locator('#anmain [data-a=fm-dial]').click();
+  await f.locator('.af-dial[data-state=idle] [data-dial-toggle]').click();
+  await f.locator('.af-dial[data-station=sun][data-state=playing]').waitFor();
+  await f.locator('.af-dial [data-dial-end]').click();
+  await f.locator('#ansheet .an-sh-h [data-a=close]').click();
+  await f.locator('.af-dial').waitFor({state:'detached'});
   await f.locator('#anmain [data-a=fm-album]').click();
   const btn=f.locator('[data-record=like]:enabled');
   await btn.waitFor();
