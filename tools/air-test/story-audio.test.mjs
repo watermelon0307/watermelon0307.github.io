@@ -4,9 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
-import {letters,weather,storyById,otherStory} from '../../os/air/letters.mjs';
+import {letters,weather,platform,storyById,adjacentStory} from '../../os/air/letters.mjs';
 import {validMarks} from '../../os/air/story.mjs';
-for(const recording of [letters,weather])test(recording.title+' has gapless audio, original score timings and four chapter tags',()=>{
+for(const recording of [letters,weather,platform])test(recording.title+' has gapless audio, original score timings and four chapter tags',()=>{
   const path=fileURLToPath(new URL('../../os/air/'+recording.src,import.meta.url));
   const meta=JSON.parse(execFileSync('ffprobe',['-v','error','-show_chapters','-show_format','-show_streams','-of','json',path]));
   assert.equal(meta.format.tags.title,recording.title);
@@ -44,17 +44,31 @@ test('Only an explicit playhead and ordered unique sentence marks can be restore
     {marks:null},{marks:[1,1]},{marks:[11,0]},{marks:[12]},{marks:[-1]},{marks:['1']},{id:'foreign'}])
     assert(!validMarks({...base,...record}));
 });
-test('Each edition has bounded, independent cue numbers and one explicit continuation',()=>{
+test('Each edition has bounded, independent cue numbers and bounded neighbours',()=>{
   const first={v:1,rev:2,marks:[0,1,11],point:167042};
   const second={...first,marks:[0,10,11,28,29]};
   assert(validMarks(first,'tide1'));assert(!validMarks(second,'tide1'));assert(validMarks(second,'tide2'));
-  for(const bad of ['tide3','__proto__','constructor','tide2/external.mp3',null]) {
+  for(const bad of ['tide4','tide03','__proto__','constructor','tide2/external.mp3',null]) {
     assert.equal(storyById(bad),null);
-    assert.equal(otherStory(bad),null);
+    for(const dir of [-1,1])assert.equal(adjacentStory(bad,dir),null);
     assert(!validMarks(first,bad));
   }
   assert(!validMarks({...first,marks:[0,30]},'tide2'));
-  assert.equal(otherStory('tide2'),letters);assert.equal(otherStory('tide1'),weather);
+  assert.equal(adjacentStory('tide2',-1),letters);assert.equal(adjacentStory('tide1',1),weather);
+  assert.equal(adjacentStory('tide3',-1),weather);assert.equal(adjacentStory('tide2',1),platform);
+  assert.equal(adjacentStory('tide1',-1),null);assert.equal(adjacentStory('tide3',1),null);
+  assert.equal(adjacentStory('tide1',2),null);assert.equal(adjacentStory('tide2',0),null);
+  assert.equal(storyById('tide3'),platform);
+  assert(validMarks({...first,marks:[0,29,41]},'tide3'));
+  assert(!validMarks({...first,marks:[0,42]},'tide3'));
+  assert(!validMarks({...first,marks:[0,41]},'tide2'));
+  assert.equal(platform.cues.length,42);assert.equal(platform.bytes,weather.bytes);
+  assert.notEqual(platform.sha,weather.sha);
+  for(const {from,to,role,text} of platform.cues){
+    assert(['郵差','館員','廣播','音效'].includes(role));
+    assert(text.startsWith(role+'｜'));
+    assert(from>=0&&to-from>805&&to<192000);
+  }
   assert.equal(weather.cues.length,30);
   for(const {from,to,role,text} of weather.cues){
     assert(['郵差','氣象員'].includes(role));
