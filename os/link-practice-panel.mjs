@@ -170,9 +170,12 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
       value('邀請人 · ' + r.owner + (r.ownerHost ? '（群主）' : ''), r.mine),
       ...(r.who !== 'me' ? [value('這位發言者 · ' + r.target, r.tie || '初識')] : []),
       ...(r.nickname ? [value('辨識到的稱呼', r.nickname)] : []),
+      ...(r.bookTotal !== undefined
+        ? [note('命中 ' + r.matchedTopics + ' 組話題，這句帶入 ' + Array.from(r.book).length + ' / ' + r.bookTotal + ' 字。')]
+        : []),
       ...(r.book
         ? [value('本群世界書', r.book)]
-        : [note(include.checked ? '本群沒有世界書內容。' : '不帶入世界書。')]),
+        : [note(!include.checked ? '不帶入世界書。' : r.bookTotal ? '沒有共同背景或符合這句的話題。' : '本群沒有世界書內容。')]),
     ]
     const cost = r.mode === 'own' ? '依自訂服務的費率計費。' : '使用你的聊天額度，依帳號設定可能扣虹幣。'
     show(

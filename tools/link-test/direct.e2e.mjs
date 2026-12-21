@@ -23,7 +23,15 @@ const makeRoom=async()=>{
   const {room}=await writer.rpc('group_create',{p_name:'社團小書房',p_ids:[a.me.id,b.me.id]});
   const invite=u=>u.rpc('guest_set',{p_room:room,p_name:name,p_key:key});
   await invite(a);await invite(b);
-  const {epoch}=await writer.rpc('ai',{p_room:room});
+  let {epoch}=await writer.rpc('ai',{p_room:room});
+  if(process.env.LINK_BOOK==='1'){
+    const book=await writer.rpc('book_save',{p_room:room,p_expected:epoch,p_book:'週六在美術室。',p_topics:[
+      {keys:['社團','聚會'],body:'這次會帶藍色的紙。'},
+      {keys:['園藝社','花盆'],body:'向日葵每週澆水。'}
+    ]});
+    assert(book.changed&&!book.enabled);
+    epoch=book.epoch;
+  }
   for(const u of [writer,a,b])await u.rpc('ai',{p_room:room,p_consent:true,p_expected:epoch});
   return {writer,a,b,room,epoch};
 };
@@ -136,6 +144,12 @@ async function run(lab){
     if(side)assert.equal(await q('.lk-msg[data-id="'+side.id+'"] button.lk-directed').count(),0);
     const context=JSON.stringify(lab.requests);
     assert(context.includes('手作社社員'));
+    if(process.env.LINK_BOOK==='1'){
+      assert(context.includes('週六在美術室。'));
+      assert(context.includes('這次會帶藍色的紙。'));
+      assert(!context.includes('向日葵'));
+      console.log('✓ 使用群世界書的共同內容與命中話題，排除未命中段落');
+    }
     assert.equal(context.includes('略過其他角色的點名問答'),parallel);
     if(parallel)assert(!context.includes('園藝社'));
     for (const secret of [key,epoch,room,a.me.id,b.me.id,writer.me.id,'仙人掌'])assert(!context.includes(secret));

@@ -20,7 +20,15 @@ await withLocalEdge(async lab=>{
   await b.rpc('respond',{p_id:list.incoming[0].id,p_accept:true});
   const {room}=await a.rpc('group_create',{p_name:'兩個手作社',p_ids:[b.me.id]});
   for(const u of [a,b])await u.rpc('guest_set',{p_room:room,p_name:name,p_key:key});
-  const {epoch}=await a.rpc('ai',{p_room:room});
+  let {epoch}=await a.rpc('ai',{p_room:room});
+  if(process.env.LINK_BOOK==='1'){
+    const book=await a.rpc('book_save',{p_room:room,p_expected:epoch,p_book:'週六在美術室。',p_topics:[
+      {keys:['今天的線','平常'],body:'集合前記得先洗手。'},
+      {keys:['園藝社','花盆'],body:'向日葵每週澆水。'}
+    ]});
+    assert(book.changed&&!book.enabled);
+    epoch=book.epoch;
+  }
   for(const u of [a,b])await u.rpc('ai',{p_room:room,p_consent:true,p_expected:epoch});
   const calls=[],away=[],peers=new Map();
   try{
@@ -148,6 +156,12 @@ await withLocalEdge(async lab=>{
       assert(posts[0].body.includes(address));
       const prompt=JSON.stringify(lab.requests[i].messages);
       assert(prompt.includes(topic)&&prompt.includes(address));
+      if(process.env.LINK_BOOK==='1'){
+        assert(prompt.includes('週六在美術室。'));
+        assert(prompt.includes('集合前記得先洗手。'));
+        assert(!prompt.includes('向日葵'));
+        console.log('✓ 使用群世界書的共同內容與命中話題，排除未命中段落');
+      }
       for(const omit of ['PRIVATE_',wrong,room,epoch,a.me.id,b.me.id,key])assert(!prompt.includes(omit));
     }
     await sleep(5500);

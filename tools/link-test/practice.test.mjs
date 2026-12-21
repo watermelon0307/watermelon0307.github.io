@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { open } from '../../os/link-practice.mjs'
+import { formatBook } from '../../os/link-book.mjs'
 
 const own = {
   me: true,
@@ -104,6 +105,40 @@ function setup() {
     gate.request({ op: 'ask', ticket: p.ticket, proof: p.proof, draft: d, confirm: true }, signal)
   return { h, draft, gate, review, submit }
 }
+
+test('Review and generation agree on selected topics. A changed consent cancels a pending rehearsal.', async () => {
+  for (const mode of ['off', 'on', 'stale']) {
+    const { h, review, submit, draft } = setup()
+    const base = '每週六集合。',
+      topics = [
+        { keys: ['社刊', '雜誌'], body: '本期叫遠洋。' },
+        { keys: ['海報'], body: '這次主題是潮汐。' },
+      ]
+    const book = formatBook(base, topics)
+    Object.assign(h.scope, { book, book_parts: { base, topics } })
+    Object.assign(draft, { message: '最新一期雜誌叫什麼？', includeBook: mode !== 'off' })
+    const v = await review()
+    if (mode === 'off') {
+      assert.equal(v.book, '')
+      assert.equal(v.matchedTopics, undefined)
+    } else {
+      assert.match(v.book, /每週六集合。/)
+      assert.match(v.book, /本期叫遠洋。/)
+      assert.equal(v.matchedTopics, 1)
+      assert.equal(v.bookTotal, Array.from(book).length)
+    }
+    if (mode === 'stale') {
+      h.scope.epoch = 'edited'
+      await assert.rejects(submit(v), /consent_changed/)
+      assert.equal(h.sends.length, 0)
+      continue
+    }
+    await submit(v)
+    assert.equal(h.sends.length, 1)
+    assert.equal(JSON.stringify(h.sends).includes('遠洋'), mode === 'on')
+    assert.doesNotMatch(JSON.stringify([v, h.sends]), /潮汐|海報/)
+  }
+})
 
 test('The sample only uses two confirmed seats and the typed question. There is no real transcript, ID or other relationship.', async () => {
   const { h, review, submit } = setup()

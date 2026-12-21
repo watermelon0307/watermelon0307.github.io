@@ -44318,9 +44318,21 @@ async function ywGuestReply(A,c,E,d,L) {
       parallel:initial.to_me===true||target.to_me===true||last.to_me===true?x=>x.to_me===false:undefined,
       same:x=>same(x,last),ours:x=>x.me&&x.bot
     });
+    // Only validated, public room data can contribute. An optional topic
+    // book is selected locally before any request reaches the model.
+    let groupBook;
+    try {
+      groupBook = scope.book_parts
+        ? (await import('./os/link-book.mjs')).selectBook(scope,last.text,cited(last)?.text).text
+        : Array.from(String(scope.book||"")).slice(0,1500).join("");
+    } catch {
+      if (!current() || signal.aborted) return skip();
+      return c.json({ text:null, error:"讀不到這份群世界書，請重新載入並核對內容。" },409);
+    }
+    if (!current() || signal.aborted) return skip();
     const {sys,pr,address}=ywLinkTurn({
       self, mine, others, nickname:nickname(last), away:false, minor:ywMinorOn(A), run,
-      persona:String(d.data?.persona||"").slice(0,1200),book:String(scope.book||"").slice(0,1500),
+      persona:String(d.data?.persona||"").slice(0,1200),book:groupBook,
       voices:[tone&&"你的說話傾向："+tone, style&&"本群語氣："+JSON.stringify(style), roles(used,last,omitted)].filter(Boolean).join("\n"),
       focus:focus(last), target:speaker(last), message:quote(last,300), quote:reference(last),
       history,

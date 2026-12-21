@@ -21,6 +21,12 @@ export async function sharedDialogue(write = false) {
   const common = stripTypeScriptTypes(ts).replace(/  +(?=[),=])/g, (s, i, a) => a[i+s.length] === '=' ? ' ' : '');
   if (write && previous !== common) await writeFile(shell, js.replace(region, () => common));
   else assert.equal(previous, common, 'Regenerate with node tools/link-test/shared.mjs --write');
+  const book=new URL('../../os/link-book.mjs',import.meta.url);
+  const model=await readFile(new URL('./link-book.mjs',source),'utf8');
+  const expected='// Generated from supabase/functions/llm/link-book.mjs. Do not edit this copy.\n'+model;
+  const found=await readFile(book,'utf8').catch(e=>{if(e.code==='ENOENT')return ''; throw e;});
+  if(write&&found!==expected)await writeFile(book,expected);
+  else assert.equal(found,expected,'Regenerate the group book selector with node tools/link-test/shared.mjs --write');
   return common;
 }
 

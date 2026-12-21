@@ -1505,7 +1505,7 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     const status = await call("GET", "/");
     assert.equal(status.status, 200);
     const health: any = await status.json();
-    assert.ok(health.ok && health.v >= 21, "公開版本可識別已更新的群聊代答");
+    assert.ok(health.ok && health.v >= 22, "公開版本可識別已更新的群聊代答");
   }
   {
     const { call, calls } = setup();
@@ -1762,6 +1762,42 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     for(const term of ['仙人掌','一起種花的同學'])assert.equal(prompt.includes(term),mode!=='side',mode);
     for(const term of ['盆栽','植物社學長'])assert.equal(prompt.includes(term),mode==='urgent'||mode==='ordinary',mode);
     assert.equal(prompt.includes('略過其他角色的點名問答'),mode==='side'||mode==='cited',mode);
+  }
+  for (const mode of ['reply','uncited','invalid']) {
+    const book_parts={base:'週六集合。',topics:[
+      {keys:['社刊','雜誌'],body:'本期叫遠洋。'},
+      {keys:['海報'],body:'主題是潮汐。'},
+      {keys:['花店'],body:'只在花園見面。'}
+    ]};
+    const book='週六集合。\n\n【話題｜社刊、雜誌】\n本期叫遠洋。\n\n【話題｜海報】\n主題是潮汐。\n\n【話題｜花店】\n只在花園見面。';
+    const lines=[
+      {id:39,bot:false,who:'阿原',text:'我在花店。'},
+      {id:40,bot:false,who:'小何',text:'海報印好了嗎？'},
+      {id:41,bot:false,who:'阿原',text:'阿澈，有雜誌嗎？',to_me:true,reply:mode==='reply'?40:undefined}
+    ];
+    let prompt='';
+    const {call,calls}=setup({rpc:{
+      warmth_link__away_claim:()=>claimed({lines,seen:41,book:mode==='invalid'?'不一致':book,book_parts}),
+      warmth_consume2:()=>({ok:true,src:'day',used:2,month:2,pack:0}),
+      warmth_link__away_release:()=>true,
+      warmth_link__away_post:a=>({msg:{id:42,kind:'bot',body:a.p_body}})
+    },upstream:r=>{
+      prompt=r.messages.map((m:any)=>m.content).join('\n');
+      return Response.json({choices:[{message:{role:'assistant',content:'我有一本。'}}]});
+    }});
+    const result=await call('POST','/link/away',away);
+    if(mode==='invalid'){
+      assert.equal(result.status,409);
+      assert.deepEqual(calls.map(c=>c.fn),['warmth_link__away_claim','warmth_link__away_release']);
+      assert.equal(prompt,'');
+      continue;
+    }
+    assert.equal(result.status,200);
+    assert.match(prompt,/週六集合。/);
+    assert.match(prompt,/本期叫遠洋。/);
+    assert.equal(prompt.includes('主題是潮汐。'),mode==='reply');
+    assert.doesNotMatch(prompt,/只在花園見面。/);
+    assert.equal(calls.filter(c=>c.fn==='warmth_link__away_post').length,1);
   }
   console.log("聯機群代說通過，保留輪序、辨別角色與邀請人、完成即核對送出，冒名不送並退回額度");
 }

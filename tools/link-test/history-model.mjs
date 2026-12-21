@@ -5,6 +5,7 @@ import {createRequire} from 'node:module';
 import {runInNewContext} from 'node:vm';
 import {pathToFileURL} from 'node:url';
 import {sharedDialogue} from './shared.mjs';
+import {selectBook,formatBook} from '../../os/link-book.mjs';
 
 const modelPath=process.env.KNOWLEDGE_MODEL_FILE;
 assert.ok(modelPath,'Set KNOWLEDGE_MODEL_FILE');
@@ -40,6 +41,35 @@ const prompts=word=>{
   return {full,clipped};
 };
 
+// --topics compares the previous whole-book input with the selected
+// public sections. The same model and prompt are used within each pair.
+const topicMode=process.argv.includes('--topics');
+const topicPrompts=word=>{
+  const groups=['攝影','烘焙','文學','舞台','手作','合唱','繪畫','科普'];
+  const names=['光影','花園','晴空','夜幕',word,'樂章','晚霞','北斗'];
+  const item=['相簿','食譜','詩集','劇本','紙船','歌單','版畫','星圖'];
+  const base='大家要在社團日交換作品。當天的作品都有各自的名稱。';
+  const topics=groups.map((group,i)=>({keys:[group+'組',item[i]],body:
+    group+'組的'+item[i]+'名字是「'+names[i]+'」。'+
+    '負責的同學會在活動室門口等候，請把作品的作者和日期寫在介紹卡上。'+
+    '展示結束後，依照登記順序整理桌面。工具裝回標有'+group+'的藍色箱子，交給下一位同學。'}));
+  const book=formatBook(base,topics);
+  const target='小文（成員2）（其他成員）';
+  const message='阿澄，這次手作組的紙船叫什麼名字？只要名字。';
+  const args={self:'阿澄',mine:'小文',persona:'手作組社員，會摺紙船。惜字如金。',voices:'用繁體中文。',
+    others:[],nickname:'阿文',away:false,minor:true,focus:'這次的對象是「'+target+'」，是新同學。',run:0,
+    target,message,history:[],quote:'',after:'',crisis:''};
+  const found=selectBook({book,book_parts:{base,topics}},message);
+  assert.equal(found.matches.length,1);
+  const full=ywLinkTurn({...args,book});
+  const clipped=ywLinkTurn({...args,book:found.text});
+  assert.equal(full.pr,clipped.pr);
+  assert.equal(full.sys.replace(book,found.text),clipped.sys);
+  for(const p of [full,clipped])assert.equal(p.sys.split(word).length,2);
+  console.log('book chars',found.total,'→',found.used);
+  return {full,clipped};
+};
+
 try{
   const model=await llama.loadModel({modelPath});
   console.log(model.fileInfo.metadata.general?.name||'Local GGUF');
@@ -56,7 +86,7 @@ try{
       const total=Math.round(performance.now()-start);
       const input=seq.tokenMeter.usedInputTokens,output=seq.tokenMeter.usedOutputTokens;
       const answer=ywLinkText(text,'阿澄',new Set(['阿澄','小文','小夏']),false,
-        source(word).map(x=>({text:x.text,ours:!!x.me})),{...prompt.address,otherNames:['文姐','阿文']});
+        topicMode?[]:source(word).map(x=>({text:x.text,ours:!!x.me})),{...prompt.address,otherNames:['文姐','阿文']});
       assert.ok(input>0&&output>0&&first>0&&input+output<ctx.contextSize,
         JSON.stringify({input,output,first,window:ctx.contextSize}));
       const result={arm,word,input,output,first,total,correct:answer.includes(word),answer};
@@ -64,10 +94,10 @@ try{
       results.push(result);
     }finally{await ctx.dispose();}
   }
-  // Same prompt except for the history formatter. Fresh contexts keep
+  // Same prompt except for the selected history or book. Fresh contexts keep
   // a prefix cache from favoring the second variant of a pair.
   for(const [i,word] of ['晨霧','秋葉','流星'].entries()){
-    const p=prompts(word);
+    const p=topicMode?topicPrompts(word):prompts(word);
     for(const arm of i%2?['clipped','full']:['full','clipped'])await run(p[arm],arm,word);
     assert.ok(results.find(x=>x.word===word&&x.arm==='clipped').input<
       results.find(x=>x.word===word&&x.arm==='full').input);

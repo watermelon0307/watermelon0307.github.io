@@ -1,5 +1,6 @@
 // An owner can rehearse one hypothetical line. This adapter has no
 // transcript, posting capability, away card writer or persistent store.
+import { selectBook } from './link-book.mjs'
 import { privateModel } from './shared/private-model.mjs'
 const fail = (code, status = 409) => {
   throw Object.assign(Error(code), { status })
@@ -103,7 +104,8 @@ export function open(host) {
     const role = host.role(d.characterId)
     const style = d.style.trim()
     const line = d.message.replace(/[\t\r\n]+/gu, ' ').trim()
-    const book = d.includeBook ? String(scope.book || '').slice(0, 1500) : ''
+    const selection = d.includeBook ? selectBook(scope, line) : null
+    const book = selection?.text || ''
     const voice = host.phrase({ role, cast, style, line, book })
     const person = cast.at(-1)
     return {
@@ -115,6 +117,7 @@ export function open(host) {
         tone: role.tone,
         style,
         book,
+        ...(selection && scope.book_parts ? { matchedTopics: selection.matches.length, bookTotal: selection.total } : {}),
         line,
         owner: owner.label,
         mine: cast[0].tie,

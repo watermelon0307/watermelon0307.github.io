@@ -137,6 +137,7 @@
 //   POST /llm/admin/market/review      { id, action: approve|reject|hide|delete, reason }
 
 import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME, COIN_PER_REPLY, firstDayDaily, CHECKIN_COINS, dailyCoinsOf } from "./quota.ts";
+import { selectBook } from "./link-book.mjs";
 import { originOk, siteList } from "../_shared/origins.ts";
 import { kit as SDK, release as publisher } from "../_shared/app-release.mjs";
 
@@ -421,7 +422,7 @@ function ywLinkText(raw: unknown, self: string, people: Set<string>, owner: bool
 }
 // END shared room dialogue
 
-const VERSION = 21;   // 21：點名時分開其他角色的問答。20：真人群聊聚焦本輪關係和引用，防止誤認邀請人。19：群聊長回合保留引述和點名，服務端代答共用選句。18：SDK 1 以新舊裝置共同簽署移交單一應用。17：用戶核准的編排可逐一嘗試不同服務，避免同一路線重跑。16：SDK 1 發行簽章、送審與下載。15：本機和代答共用群聊回話與發言檢查。14：代答核對群內關係、發言對象和引用，縮短多角色輪候。13：聯機代答保留點名對象、過濾多人台詞，寫完直接核對發送。12：聯機群裡主人不在時，帶來的角色由官方模型代說（POST /link/away，要 20270113_warmth_link_away.sql）。11：三種智能核心（拾光／雙星／失序，warmth-afterglow／binary／chaos）。10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
+const VERSION = 22;   // 22：群世界書依本句和直接引用選取話題。21：點名時分開其他角色的問答。20：真人群聊聚焦本輪關係和引用，防止誤認邀請人。19：群聊長回合保留引述和點名，服務端代答共用選句。18：SDK 1 以新舊裝置共同簽署移交單一應用。17：用戶核准的編排可逐一嘗試不同服務，避免同一路線重跑。16：SDK 1 發行簽章、送審與下載。15：本機和代答共用群聊回話與發言檢查。14：代答核對群內關係、發言對象和引用，縮短多角色輪候。13：聯機代答保留點名對象、過濾多人台詞，寫完直接核對發送。12：聯機群裡主人不在時，帶來的角色由官方模型代說（POST /link/away，要 20270113_warmth_link_away.sql）。11：三種智能核心（拾光／雙星／失序，warmth-afterglow／binary／chaos）。10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
 
 // ---------- 等級與額度 ----------
 // 每天的額度（次），台北時間 0 點重置；基礎聊天另外有每月上限（每天 × 30，見 quota.ts）。
@@ -3508,7 +3509,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     const crisis = awayCrisis(humans.slice(-3).map(x => String(x.text || "")).join("\n"));
     const reference = (x: any) => {
       const previous = quote(x);
-      return previous ? "（引用"+actor(previous)+"「"+line(previous.text).slice(0,60)+"」）" : "";
+      return previous ? "（引用"+actor(previous)+"「"+Array.from(line(previous.text)).slice(0,60).join("")+"」）" : "";
     };
     const { history, used } = ywLinkHistory(lines, {
       target: last, ahead, anchors: [trig], crisis: !!crisis, quote,
@@ -3531,10 +3532,17 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       c.owner_host ? "你的邀請人也是群主。" : "", ...roles].filter(Boolean).join("\n");
     const nickname = ywLinkNickname(line(last.owner ? c.owner_tie : last.tie).slice(0,80));
     const focus = relation(last.owner ? {...last,tie:ownerTie} : last);
+    let book = "";
+    try {
+      book = selectBook(c, last.text, quote(last)?.text).text;
+    } catch {
+      await release();
+      return json(req, 409, { code: "link_book", error: "群世界書格式已變動，請重新核對。" });
+    }
     const { sys, pr, address } = ywLinkTurn({
       self, mine, others, nickname, away: true, minor: !!c.minor, voices: extra, run, crisis,
-      persona: String(c.persona || "").slice(0,1200), book: String(c.book || "").slice(0,1500),
-      focus: "這次的對象是"+focus+"。", target: actor(last), message: line(last.text).slice(0,300),
+      persona: String(c.persona || "").slice(0,1200), book,
+      focus: "這次的對象是"+focus+"。", target: actor(last), message: Array.from(line(last.text)).slice(0,300).join(""),
       quote: reference(last), history,
       after: ahead ? `${actor(ahead)}已經先接了「${line(ahead.text).slice(0,300)}」，補充你的觀點。` : ""
     });
