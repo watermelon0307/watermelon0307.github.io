@@ -46,7 +46,7 @@ function dreamStore(){try{const Y=window.top?.YWDream;return Y&&typeof Y.load===
 function dreamLines(){
   const Y=dreamStore()
   if(!Y)return null
-  const pick=(d,arc)=>({id:String(d.id),cid:String(d.cid),cname:String(d.cname||''),name:String(d.world?.name||'平行世界').slice(0,24),tpl:String(d.world?.tpl||''),arc})
+  const pick=(d,arc)=>({id:String(d.id),cid:String(d.cid),cname:String(d.cname||''),name:String(d.world?.name||'平行世界').slice(0,24),tpl:String(d.world?.tpl||''),arc,linked:Y.linked?.(d)===true})
   try{
     const live=Y.load().dreams.map(d=>pick(d,false))
     let arc=[]
@@ -64,6 +64,7 @@ function dreamBind(x,lines=dreamLines()){
     if(!lines)return {text:'夢境'+nm+'（讀不到夢境的存檔）',state:'unknown'}
     const l=lines.find(y=>y.id===x.dream)
     if(!l)return {text:'這條線已刪除・原本是'+nm,state:'gone'}
+    if(!l.linked)return {text:'夢境「'+l.name+'」（原角色已變動，只供回看）',state:'past'}
     return {text:'夢境「'+l.name+'」'+(l.arc?'（已封存）':''),state:l.arc?'arc':'line'}
   }
   if(typeof x.dreamKind==='string'&&x.dreamKind)return {text:'每一條「'+kindName(x.dreamKind)+'」夢境',state:'kind'}
@@ -71,7 +72,7 @@ function dreamBind(x,lines=dreamLines()){
 }
 function dreamField(){
   const lines=dreamLines(),who=e.character||b.character||''
-  const mine=lines?lines.filter(l=>!who||l.cid===who):[]
+  const mine=lines?lines.filter(l=>l.linked&&(!who||l.cid===who)):[]
   const cur=typeof e.dream==='string'&&e.dream?'id:'+e.dream:typeof e.dreamKind==='string'&&e.dreamKind?'kind:'+e.dreamKind:''
   const bind=dreamBind(e,lines)
   const groups=new Map()
@@ -87,14 +88,17 @@ function dreamField(){
   if(ks.length)html+=`<optgroup label="這一種世界的每一條夢">${ks.map(([k,n])=>opt('kind:'+k,'每一條「'+n+'」夢境',cur)).join('')}</optgroup>`
   if(cur.startsWith('kind:')&&!ks.some(([k])=>'kind:'+k===cur))html+=opt(cur,'「'+kindName(e.dreamKind)+'」夢境',cur)
   const note=!lines?'<p class="fine" role="status">讀不到夢境的存檔：請從餘溫主畫面打開世界書，才列得出你的世界線。</p>'
+    :bind?.state==='past'?'<p class="fine" role="status">這場夢只供回看。原本的綁定會保留，無法套用到新角色。</p>'
     :bind?.state==='gone'?'<p class="fine" role="status">這條線已刪除（或不在這台裝置上）。詞條和綁定都還在，只是不會套用到任何夢；可以改綁別條或選「不綁」。</p>'
     :!mine.length?'<p class="fine">'+(who?esc(charName(who)||'這位角色')+'還沒有夢境的世界線。':'還沒有夢境的世界線。')+'可以先綁「這一種世界」，之後開的那種夢都會帶。</p>':''
   return `<label>只用在夢境的世界線<select id="dreambind" style="min-height:44px">${html}</select></label>${note}<p class="fine">綁了之後，這個詞條只在那條世界線（或那一種世界的每一條夢）裡、符合觸發條件時帶給 TA；主線聊天、群聊和別條世界線都不會帶。不綁＝照舊只用在聊天和群聊，夢境不帶。分支是另一條線，不會跟著帶。</p>`
 }
 function setDreamBind(value){
+  const target=value.startsWith('id:')&&(dreamLines()||[]).find(y=>y.id===value.slice(3))
+  if(value.startsWith('id:')&&!target?.linked){render();status('原角色或夢境已變動，請重新選擇。',true);return false}
   for(const k of ['dream','dreamKind','dreamName','dreamCid'])delete e[k]
   if(value.startsWith('id:')){
-    const id=value.slice(3),l=(dreamLines()||[]).find(y=>y.id===id)
+    const id=value.slice(3),l=target
     e.dream=id
     if(l){e.dreamName=l.name;e.dreamCid=l.cid}
   }else if(value.startsWith('kind:'))e.dreamKind=value.slice(5)
@@ -103,14 +107,16 @@ function dreamSimField(){
   const lines=dreamLines()
   if(!lines)return ''
   const who=speaker||b.character||''
-  const mine=lines.filter(l=>!l.arc&&(!who||l.cid===who))
+  const mine=lines.filter(l=>l.linked&&!l.arc&&(!who||l.cid===who))
   return `<label>模擬夢境的世界線<select id="dreamsim" style="min-height:44px">${opt('','不是夢境（主線聊天）',simDream)}${mine.map(l=>opt('id:'+l.id+'|'+l.tpl,(charName(l.cid)||l.cname)+' · '+l.name,simDream)).join('')}${kinds().map(([k,n])=>opt('kind:'+k,'任一條「'+n+'」夢境',simDream)).join('')}</select></label>`
 }
 function simCtx(v=simDream){
   if(!v||typeof v!=='string')return null
   if(v.startsWith('kind:'))return {id:'',kind:v.slice(5)}
   const [id,tpl]=v.slice(3).split('|')
-  return {id,kind:tpl||''}
+  const line=(dreamLines()||[]).find(l=>l.id===id&&l.linked&&!l.arc)
+  if(!line||line.tpl!==(tpl||''))throw Error('原角色或夢境已變動，請重新選擇世界線。')
+  return {id,kind:line.tpl}
 }
 function resetSimulation(){simulation={};future=null;round=1;selectedCase=null;latestHits=null}
 const status=(text,bad=false)=>{$('#status').textContent=text;$('#status').classList.toggle('fail',bad)}
@@ -390,7 +396,7 @@ main.oninput=ev=>{
   if(el.id==='dreamsim'){simDream=el.value;resetSimulation()}
   if(el.id==='dreambind'&&e){
     resetSimulation()
-    setDreamBind(el.value)
+    if(setDreamBind(el.value)===false)return
     if($('#items'))$('#items').innerHTML=list()
     change()
     render()

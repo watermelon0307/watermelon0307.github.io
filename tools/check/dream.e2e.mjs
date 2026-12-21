@@ -103,7 +103,18 @@ const replyLast = (p, text) => p.evaluate((t) => { const q = window.__dr.reqs; q
 // 夢的存檔：搬進資料庫之後讀寫 YWDream.storage()（資料庫那一份；HANDOVER 7ax），不是 localStorage
 const stored = (fr) => fr.evaluate(() => JSON.parse(YWDream.storage().getItem('warmth.dream.v1') || 'null'));
 const storedArc = (fr) => fr.evaluate(() => JSON.parse(YWDream.storage().getItem('warmth.dream.archive.v1') || 'null'));
-const seedDreams = (p, ds) => p.evaluate(([ds]) => YWDream.storage().setItem('warmth.dream.v1', JSON.stringify({ v: 1, dreams: ds, mem: {} })), [ds]);
+// These historical fixtures deliberately predate the test run. Use the
+// original character birth for their owner, as for an imported save. A
+// later re-creation is covered separately in dream-identity.e2e.mjs.
+const backdateFixtureOwners = (p, ids) => p.evaluate(ids=>{
+  YWVecMemApp.db.tx(()=>{
+    for(const id of ids) YWVecMemApp.db.run('UPDATE characters SET created_at=? WHERE id=?',1600000000000,id);
+  });
+},[...new Set(ids)]);
+const seedDreams = async (p, ds) => {
+  await backdateFixtureOwners(p,ds.map(d=>d.cid));
+  await p.evaluate(ds=>YWDream.storage().setItem('warmth.dream.v1',JSON.stringify({v:1,dreams:ds,mem:{}})),ds);
+};
 const tap = async (fr, sel) => { await fr.locator(sel).first().click(); await sleep(250); };
 const sheetText = (fr) => fr.evaluate(() => (document.querySelector('#drsheet .dr-sheet') || {}).innerText || '');
 const layout = (fr) => fr.evaluate(() => {
@@ -136,6 +147,7 @@ async function run(w, h) {
   ok(big && big.id && plain && plain.id, '建立兩位測試角色');
   // 40 個舊夢（第 41 個從畫面做）
   // 40 個舊夢放在 localStorage（還沒搬的使用者）：搬進資料庫、核對一樣，localStorage 的原檔留著
+  await backdateFixtureOwners(p,[plain.id]);
   const seed40 = JSON.stringify({ v: 1, dreams: Array.from({ length: 40 }, (_, i) => dream(i, plain.id, plain.name)), mem: {} });
   await p.evaluate((raw) => localStorage.setItem('warmth.dream.v1', raw), seed40);
   const mv = await p.evaluate(() => { const w = YWDreamDB.move(); return { w, info: YWDreamDB.info() }; });

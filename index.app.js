@@ -35711,6 +35711,22 @@ function sc(e, A, t, batchReview=false) {
 }
 // Settings mix per-character values with account preferences, conversation
 // cursors and extension keys. Never infer ownership from a substring of a key.
+// Dream lines remain the user's stories after a role is removed. Record
+// only an opaque role revision, never any fragment or character content.
+// A later import may reuse BOTH the id and the original creation time.
+function ywDreamRoleKey(id) {
+  return "dream:revision:v1:"+ywDayRevision(JSON.stringify(id));
+}
+function ywDreamScope(e,id) {
+  if (!id || typeof id!=="string" || gF || ywRestoreTransaction || !ywBurstCurrent(e)) return null;
+  const row=e.db.get("SELECT created_at FROM characters WHERE id=?",id);
+  const raw=e.db.get("SELECT value FROM settings WHERE key=?",ywDreamRoleKey(id));
+  const revision=raw ? st(raw.value,null) : "";
+  if (!Number.isSafeInteger(row?.created_at) || row.created_at<0 ||
+      typeof revision!=="string" || (raw && !revision))return null;
+  const profile=ywDayRevision(JSON.stringify([globalThis.YWIdn?.account||"",globalThis.YWIdn?.scope||"",id]));
+  return {v:1,born:row.created_at,revision,profile};
+}
 function ywForgetRoleSettings(db,id) {
   const keys=[
     "life:hidden:", "life:outings:v1:", "pstate:", "inner:chat-interest:", "firstmeet:",
@@ -35744,11 +35760,13 @@ function CMA(e, A) {
     for (const i of ["stickers_ai", "ai_photos", "letters", "letter_dispatch", "footprints", "character_fact_archive", "character_facts", "character_fact_suggestions"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
     ywTpForget(e,A);
     ywForgetRoleSettings(e.db,A);
+    e.db.setSetting(ywDreamRoleKey(A),Ze("dream_role_"));
     e.db.run("DELETE FROM quotes WHERE author = ?", A), e.db.run("DELETE FROM daily WHERE ref = ?", A), e.db.run("DELETE FROM ai_chats WHERE a = ? OR b = ?", A, A), e.db.run("DELETE FROM relations WHERE a = ? OR b = ?", A, A), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND character_id = ?", A), e.db.run("DELETE FROM characters WHERE id = ?", A), e.db.run("DELETE FROM pets WHERE owner = ?", A), IMA(e, A),
       // 刪角色連朋友圈一起清：TA 發的動態（底下的留言一起）、TA 在別人動態底下的留言
       e.db.run("DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author_type = 'character' AND author_id = ?)", A), e.db.run("DELETE FROM posts WHERE author_type = 'character' AND author_id = ?", A), e.db.run("DELETE FROM comments WHERE author_type = 'character' AND author_id = ?", A),
       e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND type IN ('char_post','char_comment','letter_delivery') AND character_id = ?", A);
   });
+  try { ywMemoryChanged(e,A); } catch {}
   try { if(e.db.getSetting('core.permissions.v1',null))ywCoreHandle(e)?.events.revoke(A); } catch { /* 已刪角色也不能通過讀取檢查 */ }
   ywTpChanged(e,A,["phone","diary"],true);
   ywGuestChanged(e,A);
@@ -47005,7 +47023,7 @@ function oGA(e, A = {}) {
   }, Vi.turnNote = ZRA, Vi.afterDateTurn = qRA, n.llm.usageSink = (I) => LyA(n, I), Vi.actionNote = (I, C, query) => jFA(I, C) + RvA(I, C) + YvA(I, C) + oyA(I, C) + (() => {
     try {
       const sensing = globalThis.YWPercept?.note?.(C.id);
-      return (sensing ? "\n" + sensing : "") + (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWMcpAgent?.note?.(C, query) || "") + (globalThis.YWMeituan?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (ywMemoryReady(I,C.id) && ywMP(I,C.id).longTerm ? globalThis.YWDream?.note?.(C) || "" : "");   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js；夢境：os/dream-store.js（TA 隱約記得的夢）
+      return (sensing ? "\n" + sensing : "") + (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWMcpAgent?.note?.(C, query) || "") + (globalThis.YWMeituan?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (ywMemoryReady(I,C.id) && ywMP(I,C.id).longTerm && typeof globalThis.YWDream?.linked==="function" ? globalThis.YWDream?.note?.(C) || "" : "");   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js；夢境：os/dream-store.js（TA 隱約記得的夢）
     } catch {
       return "";
     }
@@ -50095,6 +50113,7 @@ function ywWorldTrips(e,h) {
     db:e.db,current:h.current,now:()=>e.now().getTime(),
     ready:()=>dreams.where()==='db',available:()=>dreams.peek()==='db',
     writable:()=>globalThis.YWIdn?.isCurrent?.()!==false&&globalThis.ywLock?.writable?.()!==false,
+    ownsLine:(id,cid)=>dreams.binding(id,line=>globalThis.YWDream?.linked?.(line)===true)?.cid===cid,
     // Travel consent is revalidated independently of the chat display cache.
     actor:id=>{
       const row=e.db.get("SELECT id,name,kind,data,created_at,updated_at FROM characters WHERE id=?",id);
@@ -50106,7 +50125,10 @@ function ywWorldTrips(e,h) {
       const r=ywRelOf(e,ch);
       return r.dm && !r.hidden;
     },
-    addLine:dreams.addTrip,
+    addLine:(id,ch,title)=>{
+      const stamp=ywDreamScope(e,ch.id);
+      return !!stamp && stamp.born===ch.createdAt && dreams.addTrip(id,ch,title,stamp);
+    },
     offer:lib.offer,consume:lib.consume,
     changed:(info,stamp)=>{
       if(!h.current())return;
@@ -52261,29 +52283,75 @@ function ywDreamStore(A, opt = {}) {
   function exportRows() {
     return tables() ? { dl_lines: db.all("SELECT * FROM dl_lines ORDER BY arc IS NOT NULL, ord"), dl_msgs: db.all("SELECT * FROM dl_msgs ORDER BY line_id, seq") } : {};
   }
+  // Read at most three granted line headers. A normal chat must not load
+  // the transcripts of every live and archived dream on each turn.
+  function shareSlice(cid) {
+    if (!moved()) return undefined; // legacy localStorage adapter
+    if (globalThis.YWIdn?.isCurrent?.()===false) return null;
+    const rev=db.getSetting("dl:rev",0);
+    const meta=db.getSetting("dl:meta",null);
+    if (!meta || meta.v!==1 || !meta.mem || !Object.hasOwn(meta.mem,cid)) return null;
+    const list=meta.mem[cid];
+    if (!Array.isArray(list) || list.length===0 || list.length>3) return null;
+    const seen=new Set(), dreams=[];
+    for (const m of list) {
+      if (!m || typeof m.id!=="string" || seen.has(m.id)) return null;
+      seen.add(m.id);
+      // Duplicate ids in a recovered document cannot prove ownership.
+      if (Array.isArray(meta.dlKeep) && meta.dlKeep.some(d=>d?.id===m.id)) continue;
+      const row=db.get("SELECT data FROM dl_lines WHERE id=? AND cid=? AND arc IS NULL",m.id,cid);
+      if (!row) continue;
+      const d=JSON.parse(row.data);
+      if (d?.id===m.id && d.cid===cid && d.world) dreams.push(d);
+    }
+    const before=JSON.stringify(list);
+    // Do not apply a stale counter to a replacement grant or bump an
+    // unrelated field. Always read the current metadata inside the write.
+    const advance=ids=>{
+      if (!writable() || !Array.isArray(ids) || ids.length>2) return false;
+      let ok=false;
+      try {
+        db.tx(()=>{
+          const fresh=db.getSetting("dl:meta",null);
+          if (!moved() || db.getSetting("dl:rev",0)!==rev || fresh?.v!==1 ||
+              !fresh.mem || !Object.hasOwn(fresh.mem,cid) || JSON.stringify(fresh.mem[cid])!==before) return;
+          for (const m of fresh.mem[cid]) {
+            if (ids.includes(m.id)) m.turns=Math.min(3,(Number(m.turns)||0)+1);
+          }
+          db.setSetting("dl:meta",fresh);
+          db.setSetting("dl:rev",(Number(rev)||0)+1);
+          ok=true;
+        });
+      } catch { return false; }
+      return ok;
+    };
+    return {dreams,mem:{[cid]:list},advance};
+  }
   // Read authority for a world-book lookup. Do not run the legacy
   // migration or trust the caller to attach another cast to a saved line.
-  function binding(id) {
+  function binding(id,accept) {
     if (!id || typeof id!=='string' || globalThis.YWIdn?.isCurrent?.()===false) return null;
     try {
       if (moved()) {
-        const row=db.get("SELECT cid,tpl FROM dl_lines WHERE id=? AND arc IS NULL",id);
-        return row ? {cid:row.cid, kind:row.tpl||''} : null;
+        const row=db.get("SELECT cid,tpl,data FROM dl_lines WHERE id=? AND arc IS NULL",id);
+        if (!row) return null;
+        const line=JSON.parse(row.data);
+        return line?.id===id && line.cid===row.cid && (!accept || accept(line)) ? {cid:row.cid, kind:row.tpl||''} : null;
       }
       const doc=ywDlParse(ls().getItem(ywDlKey)).v;
       if (!doc || doc.v>1 || !Array.isArray(doc.dreams))return null;
       const matches=doc.dreams.filter(d=>ywDlOk(d) && d.id===id);
       const d=matches.length===1 && matches[0];
-      return d ? {cid:String(d.cid),kind:String(d.world.tpl||'')} : null;
+      return d && (!accept || accept(d)) ? {cid:String(d.cid),kind:String(d.world.tpl||'')} : null;
     } catch { return null; }
   }
   // Create only the new line. Never enumerate and rewrite existing messages.
-  function addTrip(id,ch,title) {
+  function addTrip(id,ch,title,roleStamp) {
     if(!writable()||where()!=='db'||!/^dr_v_[0-9a-f-]{36}$/.test(id))return false;
     if(db.getSetting('dl:gone',[]).includes(id))return false;
     if(db.get('SELECT 1 FROM dl_lines WHERE id=?',id))return false;
     const at=now();
-    const d={id,cid:ch.id,cname:ch.name,at,upd:at,len:'daily',wall:'abyss',hue:'116,173,190',
+    const d={id,cid:ch.id,cname:ch.name,roleStamp,at,upd:at,len:'daily',wall:'abyss',hue:'116,173,190',
       world:{tpl:'custom',name:title,desc:'一趟可以穿梭不同風景的旅行。',me:'同行人',ta:'旅伴',open:'',style:'warm'},
       persona:{ver:'chat',mix:'chat',at},msgs:[]};
     db.tx(()=>{
@@ -52294,7 +52362,7 @@ function ywDreamStore(A, opt = {}) {
     cache=null;
     return true;
   }
-  return { v: 1, KEY: ywDlKey, AKEY: ywDlAKey, addTrip, binding, storage, where, peek, ensure, move: () => ensure(true), info, dropLocal, rollback, importData, exportRows };
+  return { v: 1, KEY: ywDlKey, AKEY: ywDlAKey, addTrip, binding, shareSlice, storage, where, peek, ensure, move: () => ensure(true), info, dropLocal, rollback, importData, exportRows };
 }
 const ywDreamStores = new WeakMap();
 function ywDreamDB(A) {
@@ -54788,7 +54856,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     if (!cid || !id || q.kind!=null && kind!==q.kind) return c.json({ error: "缺少角色或世界線" }, 400);
     const current=()=>{
       if (owner!==ywSessionOwner() || epoch!==Go(A) || file!==ywFileEpoch || !ywBurstCurrent(A))return false;
-      const saved=ywDreamDB(A).binding(id);
+      const saved=ywDreamDB(A).binding(id,line=>globalThis.YWDream?.linked?.(line)===true);
       return saved?.cid===cid && saved.kind===kind;
     };
     const changed=()=>c.json({error:"世界線或世界書已變動，請重新開啟這場夢"},409);
@@ -63804,6 +63872,10 @@ function BKA() {
     id => !!ywMomentAuthor(e.ctx,id));
   globalThis.YWVecMemApp = e.ctx, globalThis.YWVecMem?.attach?.(e.ctx);
   globalThis.YWDreamDB = ywDreamDB(e.ctx);   // 夢境的存檔（os/dream-store.js 讀寫這個身分的 dl_lines、dl_msgs；見 ywDreamStore）   // 向量記憶（os/vecmem.js）：新訊息自動建索引、讀記憶表與 AI 設定
+  globalThis.YWDreamDB.roleScope = id=>ywDreamScope(e.ctx,id);
+  globalThis.YWDreamDB.revokeMemory = id=>{
+    if (ywBurstCurrent(e.ctx)) ywMemoryChanged(e.ctx,id);
+  };
   A.route("/", zUA(e)), lKA(A, IF.dataDir), uKA(), e.scheduler.start(5e3), moA(), OIA.createRoot(document.getElementById("root")).render(M.createElement(M.StrictMode, null, M.createElement(TWA)));
 }
 // Record only the startup stage. A later loading hint must never replace

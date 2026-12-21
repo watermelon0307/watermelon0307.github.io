@@ -550,13 +550,16 @@
 
   /* ───────── v. 夢 ───────── */
   /* TA 的其他世界線：你和 TA 在「夢境」App 一起演的平行世界（os/dream-store.js 存在這台裝置、這個身分的 warmth.dream.v1）。
-     只讀：外殼的 YWDream.lines(角色 id)（舊版外殼沒有就自己讀存檔、不分層）；不叫 /api、不叫模型、不寫任何東西。點一條＝在夢境打開那一條。 */
+     只讀：外殼的 YWDream.lines(角色 id)（無法核對身分時不列出其他存檔）；不叫 /api、不叫模型、不寫任何東西。點一條＝在夢境打開那一條。 */
   const WL_MAX = 6;
   function worldLines(id) {
     let Y = null;
     try { Y = window.top && window.top.YWDream; } catch (e) { Y = null; }
     if (!Y) Y = window.YWDream || null;
-    try { if (Y && typeof Y.lines === 'function') { const L = Y.lines(id); return { ok: !(Y.health && Y.health() === 'read'), count: L.count, lines: L.lines, cur: L.cur, archived: L.archived || 0 }; } } catch (e) { /* 改讀存檔 */ }
+    try { if (Y && typeof Y.lines === 'function') { const L = Y.lines(id); return { ok: !(Y.health && Y.health() === 'read'), count: L.count, lines: L.lines, cur: L.cur, archived: L.archived || 0 }; } } catch (e) { return { ok: false, count: 0, lines: [], cur: null, archived: 0 }; }
+    // Do not fall through to another profile's old localStorage backup
+    // when the account-bound reader failed or is still loading.
+    if (window.top !== window) return { ok: false, count: 0, lines: [], cur: null, archived: 0 };
     let raw = null;
     try { raw = localStorage.getItem('warmth.dream.v1'); } catch (e) { return { ok: false, count: 0, lines: [], cur: null, archived: 0 }; }
     let db = null; try { db = raw ? JSON.parse(raw) : null; } catch (e) { return { ok: false, count: 0, lines: [], cur: null, archived: 0 }; }

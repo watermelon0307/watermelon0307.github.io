@@ -125,7 +125,8 @@
     }
     function actor(ch){return {cid:ch.id,born:ch.createdAt,name:String(ch.name).slice(0,80)}}
     function validLine(m){
-      return m&&validId(m.id)&&int(m.at)&&typeof m.name==='string'&&typeof m.cid==='string';
+      return m&&validId(m.id)&&int(m.at)&&typeof m.name==='string'&&typeof m.cid==='string'&&
+        (!host.ownsLine||host.ownsLine(m.id,m.cid)===true);
     }
     function meta(r,ch){
       return {...actor(ch),line:r.id,created:r.at,title:r.name.slice(0,80),kind:String(r.tpl||'').slice(0,40)};
