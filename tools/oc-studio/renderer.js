@@ -10,6 +10,7 @@ export { convertFBX } from './pro/fbx.ts'
 import { VRMLoaderPlugin, VRMUtils, VRMMetaLoaderPlugin } from '@pixiv/three-vrm'
 import { bindHands, restPose } from './hand-pose.js'
 import { bindBody } from './body-pose.js'
+import { collectParts } from './pro/mesh-parts.ts'
 import { RenderQuality } from './pro/quality.ts'
 import { AvatarController } from './pro/avatar.ts'
 import { PhysicsController } from './pro/physics.ts'
@@ -78,38 +79,6 @@ function glbDocument(data) {
   return doc
 }
 const vec = (...args) => new T.Vector3(...args)
-const colorHex = (m) => (m.color ? '#' + m.color.getHexString() : '#ffffff')
-function materialInfo(m) {
-  return {
-    color: colorHex(m),
-    metalness: m.metalness,
-    roughness: m.roughness,
-    opacity: m.opacity,
-    transparent: m.transparent,
-  }
-}
-function applyMaterial(m, s) {
-  m.color?.set(s.color)
-  if (m.roughness != null) m.roughness = s.roughness
-  if (m.metalness != null) m.metalness = s.metalness
-  m.opacity = s.opacity
-  m.transparent = s.transparent || s.opacity < 1
-  m.needsUpdate = true
-}
-function toon(m) {
-  return new T.MeshToonMaterial({
-    color: m.color || 0xffffff,
-    map: m.map || null,
-    normalMap: m.normalMap || null,
-    alphaMap: m.alphaMap || null,
-    opacity: m.opacity,
-    transparent: m.transparent,
-    side: m.side,
-    vertexColors: m.vertexColors,
-    alphaTest: m.alphaTest,
-    depthWrite: m.depthWrite,
-  })
-}
 function objExport(root) {
   const group = new T.Group()
   const inverse = root.parent.matrixWorld.clone().invert()
@@ -188,7 +157,6 @@ export async function openModel(blob, onAxis, onTime) {
   frame.updateMatrixWorld(true)
   size.multiplyScalar(2 / max)
   const meshes = [],
-    parts = [],
     shapes = [],
     bones = []
   let triangles = 0
@@ -196,23 +164,11 @@ export async function openModel(blob, onAxis, onTime) {
     if (node.isBone) bones.push(node)
     if (!node.isMesh) return
     meshes.push(node)
-    const m = node.material
-    // glTF primitives are individual meshes. Make their colour overrides independent.
-    if (!Array.isArray(m) && !vrm) node.material = m.clone()
-    const material = node.material
-    if (!Array.isArray(material)) {
-      parts.push({
-        name: [node.name, material.name].filter(Boolean).join(' · ') || '網格 ' + meshes.length,
-        node,
-        material,
-        initial: materialInfo(material),
-        toon: toon(material),
-        wire: new T.MeshBasicMaterial({ wireframe: true, color: 0xc4adff }),
-      })
-    }
     triangles += Math.floor((node.geometry.index?.count || node.geometry.attributes.position.count) / 3)
   })
-  if (!parts.length) throw Error('未找到支援的網格與材質')
+  if (!meshes.length) throw Error('模型沒有三角網格。請確認選到的是完整角色模型。')
+  const parts = collectParts(meshes, !!vrm)
+  if (!parts.length) throw Error('模型有網格，但缺少可顯示的表面材質。請向模型提供者確認原檔。')
   // Preserve the order of expression slots in older saved projects. VRM files
   // can also contain empty presets and independent ARKit morphs on the meshes.
   const bound = new Map()
@@ -562,10 +518,7 @@ export async function openModel(blob, onAxis, onTime) {
   }
   function shade(n) {
     mode = n
-    for (const p of parts) {
-      applyMaterial(p.toon, materialInfo(p.material))
-      p.node.material = [p.material, p.toon, p.wire][n]
-    }
+    for (const p of parts) p.shade(n)
     mark()
   }
   function animate(i, play) {
@@ -586,7 +539,7 @@ export async function openModel(blob, onAxis, onTime) {
       outline,
       pose: joints.map((j) => j.angles),
       positions: joints.map((j) => j.savedPosition.toArray()),
-      parts: parts.map((p) => ({ ...materialInfo(p.material), visible: p.node.visible })),
+      parts: parts.map((p) => p.state()),
       shapes: shapes.map((s) => s.get()),
       clip,
       time: action?.time || 0,
@@ -608,11 +561,7 @@ export async function openModel(blob, onAxis, onTime) {
       action.time = s.time || 0
       mixer.update(0)
     }
-    s.parts.forEach((val, i) => {
-      const p = parts[i]
-      applyMaterial(p.material, val)
-      p.node.visible = val.visible
-    })
+    s.parts.forEach((val, i) => parts[i]?.update(val))
     s.shapes.forEach((v, i) => shapes[i].set(v))
     outline = s.outline
     shade(s.mode)
@@ -746,9 +695,7 @@ export async function openModel(blob, onAxis, onTime) {
       raf = requestAnimationFrame(loop)
     },
     update(i, values) {
-      const p = parts[i]
-      applyMaterial(p.material, { ...p.initial, ...values })
-      p.node.visible = values.visible
+      parts[i].update(values)
       shade(mode)
     },
     shape(i, v) {
@@ -875,10 +822,7 @@ export async function openModel(blob, onAxis, onTime) {
       mixer.stopAllAction()
       mixer.uncacheRoot(root)
       shade(0)
-      for (const p of parts) {
-        p.toon.dispose()
-        p.wire.dispose()
-      }
+      for (const p of parts) p.dispose()
       VRMUtils.deepDispose(root)
       scene.environment?.dispose()
       renderer.dispose()

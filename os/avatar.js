@@ -234,11 +234,11 @@
     } else {
       var mods = S.models.filter(function (m) { return m.kind === tab; });
       h += '<section class="av-sec"><div class="av-h"><b>' + (tab === 'vrm' ? '我的 VRM' : '我的 Live2D') + '</b><span>點「用這個」綁給這位角色</span></div>';
-      if (!mods.length) h += '<div class="av-empty">' + (tab === 'vrm' ? '還沒有 VRM。可直接匯入 .vrm 檔，或<a href="../oc-studio/?v=6.2.1#face-pro-vrm" target="_blank" rel="noopener">用星芋試試面捕 PRO ↗</a>。' : '還沒有 Live2D 模型。匯入 zip 或整個模型資料夾。') + '</div>';
+      if (!mods.length) h += '<div class="av-empty">' + (tab === 'vrm' ? '還沒有 VRM。可直接匯入 .vrm 檔，或<a href="../oc-studio/?v=6.2.2#face-pro-vrm" target="_blank" rel="noopener">用星芋試試面捕 PRO ↗</a>。' : '還沒有 Live2D 模型。匯入 zip 或整個模型資料夾。') + '</div>';
       else h += '<div class="av-mods">' + mods.map(function (m) {
         var on = b && b.model === m.id, others = A.boundTo(m.id).filter(function (k) { return k !== S.cid; }).map(function (k) { var c = chOf(k); return c ? c.name : ''; }).filter(Boolean);
         var sub = A.mb(m.size) + '・' + ago(m.at) + (m.kind === 'live2d' && m.info ? '・表情 ' + (m.info.expressions || []).length + ' 個' : '') + (others.length ? '・也給了 ' + others.join('、') : '');
-        var capture = m.kind === 'vrm' ? '<a class="av-face-link" target="_blank" rel="noopener" href="../oc-studio/?v=6.2.1#face-pro/' + encodeURIComponent(m.id) + '" aria-label="在面捕 PRO 開啟 ' + esc(m.name) + '">面捕 PRO ↗</a>' : '';
+        var capture = m.kind === 'vrm' ? '<a class="av-face-link" target="_blank" rel="noopener" href="../oc-studio/?v=6.2.2#face-pro/' + encodeURIComponent(m.id) + '" aria-label="在面捕 PRO 開啟 ' + esc(m.name) + '">面捕 PRO ↗</a>' : '';
         return '<div class="av-mod' + (on ? ' on' : '') + '"><span class="av-thumb">' + (m.thumb ? '<img src="' + esc(m.thumb) + '" alt="">' : (m.kind === 'vrm' ? 'VRM' : 'L2D')) + '</span><div><b>' + esc(m.name) + '</b><small>' + esc(sub) + '</small>' + capture + '</div>' +
           '<button type="button" class="av-use" data-t="use" data-id="' + esc(m.id) + '">' + (on ? '用中' : '用這個') + '</button>' +
           '<button type="button" class="av-more" data-t="more" data-id="' + esc(m.id) + '" aria-label="' + esc(m.name) + '的更多動作">' + svg(IC.more) + '</button></div>';

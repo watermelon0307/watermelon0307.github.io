@@ -104,6 +104,15 @@ function modelSummary(obj) {
     ['形態鍵', obj.shapeCount],
   ]
   $('metadata').innerHTML = stats.map(([label, n]) => `<span>${label}<b>${number(n)}</b></span>`).join('')
+  if (obj.kind === 'VRM') {
+    const format = document.createElement('small')
+    const outlined = obj.parts.filter((p) => p.outlined).length
+    format.textContent =
+      'VRM ' +
+      (obj.vrmVersion === '0' ? '0.x' : '1.0') +
+      (outlined ? ' · ' + number(outlined) + ' 個部件含 MToon 描邊' : '')
+    $('metadata').append(format)
+  }
   for (const link of links) link.hidden = $(link.dataset.section).hidden
   markSection()
 }
@@ -299,13 +308,14 @@ export async function loadModel(item) {
   if (loading) return
   // Keep the single-file picker on retry, except for formats with sidecars.
   const retrySingle = item.files?.length === 1 && !/\.(gltf|fbx)$/i.test(item.files[0].name)
+  const isAvatar = !!item.avatar || /\.(vrm|zip)$/i.test(item.files?.[0]?.name || item.blob?.name || '')
   const capture = !$('capturePanel').hidden
   closeCapture()
   loading = true
   dialog.close()
   busy('正在讀取模型…')
   try {
-    const { openModel, convertFBX } = await import('./renderer.min.js?v=6.2.1')
+    const { openModel, convertFBX } = await import('./renderer.min.js?v=6.2.2')
     if (item.files)
       item = await selectModel(item.files, convertFBX, async (archive) => {
         busy('正在檢查 ZIP 內的 VRM…')
@@ -352,11 +362,16 @@ export async function loadModel(item) {
           : /Out of memory|Array buffer allocation|memory access|Allocation failed/i.test(e?.message)
             ? '裝置記憶體不足，請關閉其他分頁或降低貼圖尺寸再試。'
             : (e?.message || '格式不支援').slice(0, 230)
+    const hint = isAvatar
+      ? '支援 VRM 0.x、1.0 和只含一個 VRM 的 ZIP。請確認是完整的角色檔。若只有這份模型無法匯入，請保留上方錯誤訊息，無須公開模型。'
+      : '請在「檔案」先下載模型。支援 VRM 0.x、1.0、GLB、glTF 2.0 與 FBX。若有獨立 .bin 或貼圖，請和模型一起選取。相同名稱的貼圖請先打包為 GLB。'
     modal(
       '無法匯入角色',
       '<p role="alert">' +
         esc(reason) +
-        '</p><p>請在「檔案」先下載模型。支援 VRM 0.x、1.0、GLB、glTF 2.0 與 FBX。若有獨立 .bin 或貼圖，請和模型一起選取。相同名稱的貼圖請先打包為 GLB。</p><button class="primary" id="retryModel">重新選檔</button>',
+        '</p><p>' +
+        hint +
+        '</p><button class="primary" id="retryModel">重新選檔</button>',
     )
     $('retryModel').onclick = () => {
       dialog.close()

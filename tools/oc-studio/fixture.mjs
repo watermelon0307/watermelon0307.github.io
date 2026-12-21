@@ -103,15 +103,71 @@ if (process.argv[3]) {
     },
   }
   json.extensions = { ...json.extensions, VRMC_vrm: vrm }
-  const encoded = Buffer.from(JSON.stringify(json))
-  const length = Math.ceil(encoded.length / 4) * 4
-  const result = Buffer.concat([
-    glb.subarray(0, 20),
-    encoded,
-    Buffer.alloc(length - encoded.length, 32),
-    glb.subarray(20 + jsonLength),
-  ])
-  result.writeUInt32LE(result.length, 8)
-  result.writeUInt32LE(length, 12)
-  writeFileSync(process.argv[3], result)
+  function writeVariant(path) {
+    const encoded = Buffer.from(JSON.stringify(json))
+    const length = Math.ceil(encoded.length / 4) * 4
+    const result = Buffer.concat([
+      glb.subarray(0, 20),
+      encoded,
+      Buffer.alloc(length - encoded.length, 32),
+      glb.subarray(20 + jsonLength),
+    ])
+    result.writeUInt32LE(result.length, 8)
+    result.writeUInt32LE(length, 12)
+    writeFileSync(path, result)
+  }
+  writeVariant(process.argv[3])
+  // Exercise the loader's actual two-pass materials for both VRM generations.
+  if (process.argv[4]) {
+    json.extensionsUsed.push('VRMC_materials_mtoon')
+    json.materials[0].extensions = {
+      VRMC_materials_mtoon: {
+        specVersion: '1.0',
+        outlineWidthMode: 'screenCoordinates',
+        outlineWidthFactor: 0.002,
+      },
+    }
+    writeVariant(process.argv[4])
+    delete json.materials[0].extensions
+  }
+  if (process.argv[5]) {
+    json.extensionsUsed = ['VRM']
+    json.extensions = {
+      VRM: {
+        specVersion: '0.0',
+        meta: { title: 'VRM 0 test', author: 'Studio test suite', licenseName: 'Redistribution_Prohibited' },
+        humanoid: {
+          humanBones: Object.entries(humanBones).map(([name, { node }]) => ({
+            bone: name
+              .replace('ThumbProximal', 'ThumbIntermediate')
+              .replace('ThumbMetacarpal', 'ThumbProximal'),
+            node,
+          })),
+        },
+        blendShapeMaster: {
+          blendShapeGroups: [
+            {
+              name: 'Joy',
+              presetName: 'joy',
+              binds: [{ mesh: 0, index: 0, weight: 100 }],
+              materialValues: [],
+            },
+          ],
+        },
+        materialProperties: [
+          {
+            name: 'Material',
+            shader: 'VRM/MToon',
+            renderQueue: 2000,
+            floatProperties: { _OutlineWidthMode: 1, _OutlineWidth: 0.5, _CullMode: 2, _ZWrite: 1 },
+            vectorProperties: { _Color: [0.6, 0.5, 1, 1], _OutlineColor: [0, 0, 0, 1] },
+            textureProperties: {},
+            keywordMap: {},
+            tagMap: {},
+          },
+        ],
+      },
+    }
+    writeVariant(process.argv[5])
+  }
 }

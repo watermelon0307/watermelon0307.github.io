@@ -18,6 +18,46 @@ from assets import validate_glb
 HERE = Path(__file__).resolve().parent
 
 
+def check_mtoon(page, folder):
+    # The old importer silently skipped arrays and rejected these two rigs.
+    for name, version in (("outlined0", "0.x"), ("outlined1", "1.0")):
+        with page.expect_file_chooser() as picker:
+            page.click("#singleImport")
+        picker.value.set_files(folder / (name + ".vrm"))
+        page.wait_for_function(
+            "name=>document.querySelector('dialog[open]') || document.getElementById('name').textContent===name",
+            arg=name,
+        )
+        assert not page.is_visible("dialog"), page.inner_text("dialog")
+        assert f"VRM {version} · 1 個部件含 MToon" in page.inner_text("#metadata")
+        assert page.locator("#part option").count() == 1
+        assert page.locator("#morphs input").count() == 2
+    for mode in (2, 3, 1):
+        page.click(f"#shading button:nth-child({mode})")
+    page.eval_on_selector(
+        "#tint", "el=>{el.value='#6930af';el.dispatchEvent(new Event('input'))}"
+    )
+    page.uncheck("#visible")
+    page.click("#save")
+    page.fill("#version", "MToon edits")
+    page.click("#saveNow")
+    page.wait_for_selector("dialog", state="hidden")
+    page.reload()
+    page.click("#assets")
+    page.locator("[data-open]").first.click()
+    page.wait_for_function("document.getElementById('name').textContent==='MToon edits'")
+    assert page.input_value("#tint") == "#6930af"
+    assert not page.is_checked("#visible")
+    page.check("#visible")
+    page.click("#export")
+    page.select_option("#output", "original")
+    with page.expect_download() as result:
+        page.click("#download")
+    result.value.save_as(folder / "original.vrm")
+    assert (folder / "original.vrm").read_bytes() == (folder / "outlined1.vrm").read_bytes()
+    print("VRM 0.x/1.0 MToon imports, saved edits and original bytes OK", flush=True)
+
+
 def exercise(browser, url, folder):
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     page.set_default_timeout(90_000)
@@ -168,6 +208,7 @@ def exercise(browser, url, folder):
     page.click("[data-avatar]")
     page.wait_for_function("document.getElementById('tag').textContent==='VRM'")
     assert not page.is_visible("#addAvatar")
+    check_mtoon(page, folder)
     page.reload()
     for w, h in [(1280, 720), (1024, 768), (820, 1180), (390, 844), (360, 740)]:
         page.set_viewport_size({"width": w, "height": h})
@@ -209,6 +250,8 @@ if __name__ == "__main__":
                 "fixture.mjs",
                 str(folder / "fixture.glb"),
                 str(folder / "fixture.vrm"),
+                str(folder / "outlined1.vrm"),
+                str(folder / "outlined0.vrm"),
             ],
             cwd=HERE,
             check=True,
