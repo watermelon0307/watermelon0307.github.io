@@ -134,6 +134,12 @@ html.wos-wide #lkroot .lk-sheet { left: max(0px, (100% - 560px) / 2); right: max
 .lk-sh-b::-webkit-scrollbar { display: none; }
 /* Keep the rehearsal inside the open role editor, including landscape phones. */
 #lkroot .lk-practice { overflow-wrap: anywhere; }
+#lkroot .lk-profile-row { display:block; font-size:14px; padding:14px 0 4px; border-top:1px solid var(--line2); }
+#lkroot .lk-profile-pick { display:grid; grid-template-columns:24px minmax(0,1fr); gap:10px; align-items:start; cursor:pointer; }
+#lkroot .lk-profile-pick input { margin:15px 0 0; width:22px; height:22px; accent-color:var(--acc); }
+#lkroot .lk-profile-pick:has(input:checked) .lk-profile-row { color:var(--ink); background:var(--acc-soft); }
+#lkroot .lk-profile-same summary { padding:12px 0; cursor:pointer; }
+#lkroot .lk-profile-review .lk-sample p { white-space:pre-wrap; }
 #lkroot .lk-topics .lk-topic-field { display:grid; grid-template-columns:minmax(0,1fr); gap:7px; margin:12px 0; font-size:14px; }
 #lkroot .lk-topics .wk-input { min-width:0; width:100%; }
 #lkroot .lk-topics .lk-topic { border-top:1px solid var(--line2); margin-top:14px; padding-top:2px; }
