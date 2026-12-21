@@ -76,6 +76,7 @@
 #air .slot+.slot,#air .entry+.entry{border-top:1px solid var(--edge)}
 #air .slot .label{width:clamp(94px,26vw,138px)}
 #air .slot .label small{font-size:12px}
+#air .slot .shiftHint{color:var(--blue);font-weight:700}
 #air .slot strong{font-size:17px;font-family:var(--display)}
 #air .slot small{font-weight:450;margin-top:3px}
 #air .badge{font:650 12px/1.6 var(--body);padding:4px 10px;border-radius:24px;display:inline-flex;align-items:center;gap:5px;background:#d1e7e5;color:#194b50;text-shadow:none}

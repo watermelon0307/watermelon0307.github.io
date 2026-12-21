@@ -2,7 +2,7 @@ import {h} from '../shared/markup.mjs';
 import {t,lang} from './strings.mjs';
 import {scores,baseTracks,trackNames} from './music.mjs';
 import {filters,pageSize,stampMs} from './replay.mjs';
-import {guestWriter,canInvite,seats,mayWrite,crewPairs,regulars} from './session.mjs';
+import {guestWriter,canInvite,seats,mayWrite,crewPairs,regulars,shiftPairs,booked} from './session.mjs';
 
 const paths={
  back:'M14 5 7 12l7 7',reload:'M20 11a8 8 0 1 0-2 6M20 4v7h-7',close:'M6 6l12 12M6 18 18 6',
@@ -44,6 +44,8 @@ export const message=e=>({
   LINK_AIR_BUSY:t('群裡已經有節目在直播。'),LINK_AIR_EMPTY:t('需要至少一位其他群友。'),
   POLL_SIZE:t('從九首原創曲選二至四首。'),POLL_SAME:t('已選這首。想改票請選別首。'),
   LINK_AIR_FULL:t('待播已滿，請先移除或播放一首。'),
+  LINK_AIR_SHIFT:t('排班已變更或已到預告時間，請重新核對。'),
+  LINK_AIR_SHIFT_FULL:t('排班最多三人，包含待回覆的詢問。'),
   LINK_AIR_CREW:t('班底或主持席有更新，請重新核對。'),
   LINK_AIR_CREW_FULL:t('這個群組已有十二位固定搭檔，請先整理名單。'),
   LINK_AIR_HOST:t('僅限主持人'),LINK_AIR_LIMIT:t('已達使用上限，請稍後再試。'),
@@ -82,9 +84,14 @@ export function gate(error) {
       ${!['AUTH','LOGIN'].includes(error?.code)&&button('refresh',t('重新整理'),'primary')}
       ${button('back',t('返回'))}</div></div></div>`;
 }
-const slot=s=>h`<button type="button" class="slot" data-act="show" data-id="${s.id}">
+const shiftHint=(show,s)=>{
+  if(show.phase!=='planned'||show.host||!show.shifts)return '';
+  const [p]=shiftPairs({...show,me:s.me?.id},s.time());
+  return p?h`<small class="shiftHint">${p.stage==='ready'?t('已答應排班'):t('排班待回覆')}</small>`:'';
+};
+const slot=(s,session)=>h`<button type="button" class="slot" data-act="show" data-id="${s.id}">
  <span class="label">${badge(s)}<small>${when(s)}</small></span>
- <span class="grow"><strong>${s.title}</strong><small>${s.name} · ${s.presenter}${s.host?' / '+t('我主持'):''}</small></span>
+ <span class="grow"><strong>${s.title}</strong><small>${s.name} · ${s.presenter}${s.host?' / '+t('我主持'):''}</small>${shiftHint(s,session)}</span>
  ${icon('next')}</button>`;
 export function lobby(s) {
   const {rooms,shows}=s.lobby,host=rooms.some(r=>r.host);
@@ -102,7 +109,7 @@ export function lobby(s) {
     ${shows.length?['live','planned','ended','cancelled'].map(phase=>{
       const items=shows.filter(r=>r.phase===phase);
       if (phase==='planned')items.sort((a,b)=>Date.parse(a.due)-Date.parse(b.due));
-      return !!items.length&&h`<div class="panel slate">${items.map(slot)}</div>`;
+      return !!items.length&&h`<div class="panel slate">${items.map(show=>slot(show,s))}</div>`;
     }):h`<div class="panel empty"><b>${t('目前沒有節目')}</b><p>${host?t('選擇你主持的群組，先建立節目預告。'):t('節目由聯機群主建立。已加入的群有節目時，會在這裡列出。')}</p></div>`}
     <div class="line">${s.before&&button('first',t('回到最新'))}${shows.length===30&&button('next',t('更早的節目'),'','', 'next')}</div>
     <div class="explain"><p>${t('只有建立節目時就在群裡、仍保有原成員資格的群友能查看。文字和點歌會保留供回看，電台不錄音。')}</p>
@@ -160,17 +167,49 @@ function crewDesk(s,seat){
       ${button('crewDrop',p.agreed?(s.host?t('移出班底'):t('退出班底')):(s.host?t('婉拒加入'):t('收回意願')),'flat',p.key)}
     </div></div>`;
 }
+const shiftNote=()=>h`<small>${t('排班只供雙方查看，不發群聊訊息，也不會加入行事曆。開播後仍要重新邀請和接受才能共同主持。')}</small>`;
+const shiftClose=()=>t('結束這筆排班後，本場不再詢問。');
+const shiftAction=(op,stage)=>({
+  ask:t('詢問時間'),yes:t('答應排班'),no:t('婉拒排班'),withdraw:t('撤回排班'),
+  cancel:stage==='asked'?t('收回詢問'):t('取消排班')
+})[op];
+const shiftStage=stage=>({free:t('尚未詢問'),asked:t('排班待回覆'),ready:t('已答應排班'),closed:t('排班已結束')})[stage];
+export const shiftLabel=plan=>shiftAction(plan.request.p_op,plan.stage);
+const shiftDate=(title,group,due)=>h`<p><strong>${title}</strong> · ${group}<br><time>${stamp(due)}</time></p>`;
+const shiftWho=(name,id)=>h`<b>${name}</b><small>${t('成員識別碼')} · ${id.slice(-6)}</small>`;
+export const shiftDecision=plan=>h`${shiftDate(plan.title,plan.group,plan.request.p_due)}
+  ${shiftWho(plan.name,plan.host?plan.request.p_peer:plan.owner)}
+  <p>${plan.request.p_op==='ask'?t('詢問這位搭檔能否一起主持。未回覆的詢問在預告時間或提早開播時失效。'):
+    plan.request.p_op==='yes'?t('告訴群主你有空。開播前可以撤回。'):shiftClose()}</p>
+  ${shiftNote()}`;
+export function shifts(s,pairs){
+  const full=booked(pairs)>=3;
+  return h`${shiftDate(s.title,s.name,s.due)}
+    ${s.host&&h`<p>${t('排班最多三人，包含待回覆的詢問。')} · ${booked(pairs)} / 3</p>`}
+    ${shiftNote()}
+    ${pairs.map(p=>{
+      const act=op=>button('shift-'+op,shiftAction(op,p.stage),['ask','yes'].includes(op)?'primary':'',p.key);
+      return h`<div class="member">
+        <small class="crewBadge">${shiftStage(p.stage)}</small>${shiftWho(p.name,s.host?p.id:s.owner)}
+        <div class="row">${s.host?
+          (p.stage==='free'?!full&&act('ask'):!!p.key&&act('cancel')):
+          p.stage==='asked'?h`${act('yes')}${act('no')}`:act('withdraw')}</div>
+      </div>`;
+    })}`;
+}
 function candidates(s){
+  const ready=new Set(shiftPairs(s).map(p=>p.id));
   const first=new Set(crewPairs(s).filter(p=>p.agreed).map(p=>p.id));
   return (s.roster||[]).filter(p=>!p.host&&!p.muted&&!s.duet.tried?.includes(p.id))
-    .map(p=>({...p,regular:first.has(p.id)})).sort((a,b)=>Number(b.regular)-Number(a.regular));
+    .map(p=>({...p,regular:first.has(p.id),scheduled:ready.has(p.id)&&first.has(p.id)}))
+    .sort((a,b)=>Number(b.scheduled)-Number(a.scheduled)||Number(b.regular)-Number(a.regular));
 }
 export const deskChoice=(s,multi=false)=>h`${scope()}
   ${multi&&panelInfo()}
   <p>${multi?t('請選雙方都開放訊息與邀請的同群好友。每場最多邀請八人，每人一次。等待回覆時也會保留一席。'):
     t('請選雙方都開放訊息與邀請的同群好友。每場最多邀請八人，每人一次，同時一位。')}</p>
   ${candidates(s).map(p=>h`<div class="member">
-    ${p.regular&&h`<small class="crewBadge">${t('固定班底')}</small>`}<b>${p.name}</b><small>${t('成員識別碼')} · ${p.id.slice(-6)}</small>
+    ${p.regular&&h`<small class="crewBadge">${p.scheduled?t('已答應排班'):t('固定班底')}</small>`}<b>${p.name}</b><small>${t('成員識別碼')} · ${p.id.slice(-6)}</small>
     <div class="row">${button('desk-offer',multi?t('邀請多人主持'):t('邀請共同主持'),'',p.id)}</div>
   </div>`)}`;
 function desk(s){
@@ -198,7 +237,7 @@ function desk(s){
     ${canInvite(s,true)&&button('panel',t('邀請多人主持'))}
   </div>`}`;
 }
-export const story=s=>h`<div class="hero compact"><div class="heroInk">
+export const story=(s,now)=>h`<div class="hero compact"><div class="heroInk">
   <span class="dial">${format(s)}　/　№ ${s.number}</span>
   <h1>${s.title}</h1><div class="row">${badge(s)}<time>${when(s)}</time></div>
 </div></div>
@@ -206,6 +245,7 @@ export const story=s=>h`<div class="hero compact"><div class="heroInk">
 <div class="row tools">
 ${s.phase==='planned'&&h`
   ${s.host&&button('open',t('開始直播'),'primary','','dial')}
+  ${!!shiftPairs(s,now).length&&button('shifts',s.host?t('班底排班'):t('查看排班'))}
   ${button('calendar',t('加入行事曆'))}
   ${s.host&&button('cancel',t('取消節目'),'flat danger')}`}
 ${s.phase==='live'&&!s.muted&&h`

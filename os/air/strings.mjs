@@ -1,5 +1,23 @@
 // Traditional Chinese is the canonical key. Translations are loaded with air only.
 const rows=`
+班底排班|班底排班|レギュラーの予定|고정 멤버 일정|Crew availability
+查看排班|查看排班|出演予定の確認|일정 확인|Review availability
+詢問時間|询问时间|予定を聞く|일정 묻기|Ask about availability
+答應排班|答应排班|参加できる|참여 가능|I’m available
+婉拒排班|婉拒排班|辞退する|거절하기|Decline
+收回詢問|收回询问|依頼を取り消す|문의 취소|Cancel request
+撤回排班|撤回排班|参加を取り消す|참여 철회|Withdraw availability
+取消排班|取消排班|予定を取り消す|일정 취소|Cancel shift
+已答應排班|已答应排班|参加可能|참여 가능 확인|Available
+排班待回覆|排班待回复|予定の返答待ち|일정 답변 대기 중|Availability pending
+尚未詢問|尚未询问|未確認|아직 묻지 않음|Not asked
+排班已結束|排班已结束|受付終了|일정 마감|Request closed
+排班已變更或已到預告時間，請重新核對。|排班已变更或已到预告时间，请重新核对。|予定が変更されたか、放送予定時刻になりました。ご確認ください。|일정이 바뀌었거나 예고된 시각이 지났어요. 다시 확인해 주세요.|Availability changed or the scheduled time has passed. Please check again.
+排班最多三人，包含待回覆的詢問。|排班最多三人，包含待回复的询问。|返答待ちを含め、3人までです。|응답 대기 중인 사람을 포함해 최대 3명이에요.|Up to three partners, including pending requests.
+排班只供雙方查看，不發群聊訊息，也不會加入行事曆。開播後仍要重新邀請和接受才能共同主持。|排班只供双方查看，不发群聊消息，也不会加入日历。开播后仍要重新邀请和接受才能共同主持。|予定は当事者2人だけに表示されます。グループへの投稿もカレンダー登録も行いません。共同司会には、放送開始後に改めて招待と承諾が必要です。|일정은 두 사람만 볼 수 있어요. 그룹 채팅에 전송하거나 캘린더에 추가하지 않아요. 방송 시작 후 초대를 다시 보내고 수락해야 함께 진행할 수 있어요.|Only you two see this. No group message or calendar entry is created. To co-host, send and accept a fresh invite after the show starts.
+詢問這位搭檔能否一起主持。未回覆的詢問在預告時間或提早開播時失效。|询问这位搭档能否一起主持。未回复的询问在预告时间或提早开播时失效。|この方に共同司会の都合を聞きます。返事がなければ放送予定時刻か、繰り上げて放送を開始した時点で失効します。|함께 진행할 수 있는지 물어봐요. 답장이 없으면 예정된 시각이나 방송을 일찍 시작할 때 만료돼요.|Ask if this partner can co-host. Unanswered requests expire at the scheduled time or when you start early.
+告訴群主你有空。開播前可以撤回。|告诉群主你有空。开播前可以撤回。|グループ主に参加できると伝えます。放送開始前なら取り消せます。|그룹장에게 참여 가능하다고 알려요. 방송 시작 전에는 철회할 수 있어요.|Tell the host you’re available. You can withdraw before the show starts.
+結束這筆排班後，本場不再詢問。|结束这笔排班后，本场不再询问。|この予定を取り消すと、今回の放送では再度予定を聞けません。|일정을 마감하면 이 방송에 대해 다시 묻지 않아요.|Once closed, this request can’t be made again for this show.
 班底或主持席有更新，請重新核對。|班底或主持席有更新，请重新核对。|メンバーか司会席が更新されました。再確認してください。|고정 멤버 또는 진행자 자리가 바뀌었어요. 다시 확인해 주세요.|The crew or host seat has changed. Please check again.
 這個群組已有十二位固定搭檔，請先整理名單。|这个群组已有十二位固定搭档，请先整理名单。|このグループのレギュラーは上限の12人です。先にリストを整理してください。|이미 고정 멤버가 12명이에요. 먼저 명단을 정리하세요.|This group has 12 regulars. Review the list before adding another.
 我的固定班底|我的固定班底|自分のレギュラー|내 고정 멤버|My radio crew

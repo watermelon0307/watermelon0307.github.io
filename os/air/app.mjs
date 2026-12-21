@@ -1,5 +1,5 @@
 import {h,set} from '../shared/markup.mjs';
-import {AirSession,fault,mayWrite,seatFor,canInvite,crewIntent,crewCurrent,regulars} from './session.mjs';
+import {AirSession,fault,mayWrite,seatFor,canInvite,crewIntent,crewCurrent,regulars,shiftPairs,shiftIntent,shiftCurrent} from './session.mjs';
 import {openBookmarks} from './bookmarks.mjs';
 import {ReplayDeck,pageSize,stampMs} from './replay.mjs';
 import {ScorePlayer,deckAt} from './music.mjs';
@@ -25,6 +25,7 @@ const active=d=>local()&&modal===d&&(!d.show||d.show.id===s.show?.id&&d.show.sco
   (!d.writer||mayWrite(s.show,d.show,s.time()))&&
   (!d.poll||poll.matches(s.show,d.show))&&
   (!d.crewPlan||crewCurrent(s,d.crewPlan))&&
+  (!d.shiftPlan||shiftCurrent(s,d.shiftPlan))&&
   (!d.ticket||d.ticket===seatFor(s.show,d.peer)?.ticket&&
     d.accepted===seatFor(s.show,d.peer)?.active);
 const all=()=>[...s.earlier||[],...s.show?.feed||[]];
@@ -242,6 +243,11 @@ function render(why='fresh') {
     if (show.phase!=='live'&&modal?.type!=='replay')music.release();
     if (modal&&!active(modal) || (modal?.show&&show.phase!==modal.show.phase) ||
         (modal?.reviewed&&modal.show.cursor!==show.cursor)) close();
+    if(modal?.type==='shifts'&&!task){
+      const pairs=shiftPairs(show,s.time());
+      if(!pairs.length)close();
+      else {modal.show=show;patch($('#body'),v.shifts(show,pairs));}
+    }
     if(modal?.type==='desk'&&!task){
       if(!canInvite(show,modal.multi))close();
       else {modal.show=show;patch($('#body'),v.deskChoice(show,modal.multi));}
@@ -251,7 +257,7 @@ function render(why='fresh') {
       patch($('#body'),v.members(show));
     }
     if (modal?.item&&!all().some(e=>e.seq===modal.item.seq))close();
-    patch($('#story'),v.story(show));
+    patch($('#story'),v.story(show,s.time()));
     patch($('#heading'),v.heading(show,s.more));
     patch($('#pin'),v.pinned(show));
     patch($('#poll'),poll.summary(show));
@@ -665,6 +671,19 @@ async function action(key,id,d){
   }
   const a=s.show;
   require(a,'LINK_AIR_STALE');
+  if(key==='shifts'){
+    const pairs=shiftPairs(a,s.time());
+    require(a.phase==='planned'&&pairs.length,'LINK_AIR_SHIFT');
+    return dialog('shifts',a.host?t('班底排班'):t('查看排班'),v.shifts(a,pairs));
+  }
+  if(key.startsWith('shift-')){
+    const plan=shiftIntent(s,key.slice(6),id);
+    require(plan&&d?.type==='shifts'&&active(d),'LINK_AIR_SHIFT');
+    const label=v.shiftLabel(plan);
+    const prompt=yes(label,v.shiftDecision(plan),()=>s.shift(plan),label);
+    if(prompt)prompt.shiftPlan=plan;
+    return;
+  }
   if(key==='older')return s.older();
   if(key==='desk'||key==='panel'){
     const multi=key==='panel';

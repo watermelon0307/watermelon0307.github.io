@@ -80,6 +80,36 @@ export function crewCurrent(s,previous){
   return !!args&&JSON.stringify(crewIntent(s,args.p_op,args.p_key))===JSON.stringify(previous);
 }
 
+// A shift is availability for one future broadcast. Only duet tickets
+// authorize writing, including when this list is used to sort live offers.
+export function shiftPairs(show,now=Date.parse(show?.now)){
+  if(!show?.me||!show.owner||show.muted||show.host!==(show.owner===show.me)||
+      !['planned','live'].includes(show.phase)||show.shifts?.v!==1||!Array.isArray(show.shifts.pairs))return [];
+  const future=Date.parse(show.due)>now;
+  return show.shifts.pairs.filter(p=>{
+    if(!p?.id||!p.name||p.id===show.owner||(!show.host&&p.id!==show.me))return false;
+    if(show.phase==='live')return p.stage==='ready'&&!p.key;
+    if(p.stage==='closed')return show.host&&future&&!p.key;
+    return !!p.key&&(p.stage==='ready'||(future&&(p.stage==='asked'||show.host&&p.stage==='free')));
+  });
+}
+export const booked=pairs=>pairs.filter(p=>p.stage==='asked'||p.stage==='ready').length;
+export function shiftIntent(s,op,key){
+  const a=s.show;
+  if(!key||!a||a.phase!=='planned'||a.id!==s.target||a.me!==s.me?.id||!Number.isFinite(Date.parse(a.due)))return;
+  const pairs=shiftPairs(a,s.time()),p=pairs.find(p=>p.key===key);
+  if(!p)return;
+  if(a.host){
+    if(op==='ask'?(p.stage!=='free'||booked(pairs)>=3):op!=='cancel'||!['asked','ready'].includes(p.stage))return;
+  }else if(p.stage==='ready'?op!=='withdraw':p.stage!=='asked'||!['yes','no'].includes(op))return;
+  return {request:{p_show:a.id,p_me:a.me,p_peer:p.id,p_op:op,p_key:key,p_due:a.due},
+    owner:a.owner,host:a.host,room:a.room,group:a.name,title:a.title,stage:p.stage,name:p.name,scope:a.scope};
+}
+export function shiftCurrent(s,previous){
+  const args=previous?.request;
+  return !!args&&JSON.stringify(shiftIntent(s,args.p_op,args.p_key))===JSON.stringify(previous);
+}
+
 // A pulse is a reason to re-read, never program data. The server's cursor
 // describes a particular viewer's projection, including blocks and rejoins.
 export class AirSession {
@@ -241,7 +271,9 @@ export class AirSession {
       const again=this.again;
       this.again=false;
       if (denied(this.error) || ['MISSING','LOGIN'].includes(this.error?.code)) return;
-      const due=Math.min(...seats(this.show).map(p=>Date.parse(p.until)))-this.time();
+      const now=this.time(),expiries=seats(this.show).map(p=>Date.parse(p.until));
+      if(this.show?.phase==='planned'&&this.show.shifts&&Date.parse(this.show.due)>now)expiries.push(Date.parse(this.show.due));
+      const due=Math.min(...expiries)-now;
       const normal=again?120:this.poll?3200:19000;
       const next=Number.isFinite(due)?Math.min(normal,Math.max(500,due+100)):normal;
       this.plan(this.retry?Math.min(30000,2000*2**Math.min(4,this.retry-1)):next);
@@ -334,6 +366,11 @@ export class AirSession {
     }
     return this.send('script',{p_show:live.id,p_me:live.me,p_scope:live.scope,p_edition:source.edition,
       p_index:index,p_text:text,p_track:track});
+  }
+  async shift(plan){
+    this.check();
+    if(!shiftCurrent(this,plan))throw fault('LINK_AIR_SHIFT');
+    return this.send('shift',plan.request);
   }
   async crew(plan){
     this.check();
