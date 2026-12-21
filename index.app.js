@@ -49552,6 +49552,51 @@ function ywLinkAgenda(e,h,engine){
   h.linkAgenda={current,client};
   return client;
 }
+// The remote reader authenticates only the message coordinates. Settings
+// stay in the same account/room namespace used by foreground group turns.
+function ywLinkCorrection(e,h,engine){
+  const link=globalThis.WarmthLink,group=globalThis.WarmthGuests;
+  if(h.linkCorrection?.current())return h.linkCorrection.client;
+  const owns=link?.loginGuard?.();
+  const current=()=>!!owns?.()&&h.current()&&!globalThis.document?.hidden&&
+    globalThis.YowenID?.mode==='supabase'&&globalThis.YWIdn?.isCurrent?.()!==false;
+  if(!current()||!group)throw Object.assign(Error('profile_changed'),{status:409});
+  const writable=()=>globalThis.ywLock?.writable?.()!==false&&!ywRestoreTransaction;
+  const slot=d=>'warmth.local.link.role.'+d.owner+'.'+d.room;
+  const cfg=d=>({key:d.key,charId:d.character});
+  const seat=d=>{
+    const invited=group.practiceSeat(d.room,d.owner,d.character,d.key,d.epoch);
+    if(!invited)return null;
+    const c=zA(e.db,d.character);
+    if(!c||c.kind==='npc'||c.data?.sandbox||!ywRelOf(e,c).group||
+       String(c.name).slice(0,24)!==invited.name)return null;
+    let profile=null;
+    try{
+      const raw=globalThis.localStorage.getItem(slot(d));
+      if(raw!==null){
+        const row=JSON.parse(raw);
+        if(row?.key!==d.key||row.charId!==d.character||!row.profile||Object.keys(row).length!==3)return null;
+        profile=row.profile;
+      }
+    }catch{return null;}
+    if(invited.profile!==JSON.stringify(profile))return null;
+    return {name:invited.name,created:c.createdAt,profile};
+  };
+  const client=engine.open({
+    current,writable,seat,clock:Date.now,uuid:()=>globalThis.crypto.randomUUID(),
+    hash:s=>Lo.createHash('sha256').update(s).digest('hex'),
+    peers:info=>group.roomPeers(info),
+    read:(args,signal)=>link.rpc('correction',args,signal),
+    replace(d,expected,next){
+      if(!current()||!writable()||JSON.stringify(seat(d))!==JSON.stringify(expected))return false;
+      if(!group.localProfile(d.owner,d.room,cfg(d),next))return false;
+      group.profileChanged(d.room);
+      return JSON.stringify(group.localProfile(d.owner,d.room,cfg(d)))===JSON.stringify(next);
+    }
+  });
+  h.linkCorrection={current,client};
+  return client;
+}
 function ywLinkPractice(e,h,engine){
   const auth=()=>globalThis.YowenID?.session?.()?.id;
   const login=auth();
@@ -49860,13 +49905,13 @@ function ywCoreApp(e) {
     const h=ywCoreHandle(A),signal=c.req.raw?.signal;
     if(!h)return c.json({error:'unavailable'},503);
     try {
-      const knowledge=feature==='knowledge',academy=feature==='academy',notes=feature==='notes',toDo=feature==='note-tasks',practice=feature==='link-practice',agenda=feature==='link-agenda';
+      const knowledge=feature==='knowledge',academy=feature==='academy',notes=feature==='notes',toDo=feature==='note-tasks',practice=feature==='link-practice',agenda=feature==='link-agenda',correction=feature==='link-correction';
       if(notes||toDo)await import('./os/notes-merge.js');
-      const engine=agenda?await import('./os/link-agenda.mjs'):practice?await import('./os/link-practice.mjs'):toDo?await import('./os/notes/tasks.mjs'):notes?await import('./os/notes/assistant.mjs'):academy?await import('./os/academy/core.mjs'):knowledge?await import('./os/knowledge/core.mjs'):await import('./os/casebook/guide.mjs');
+      const engine=correction?await import('./os/link-correction.mjs'):agenda?await import('./os/link-agenda.mjs'):practice?await import('./os/link-practice.mjs'):toDo?await import('./os/notes/tasks.mjs'):notes?await import('./os/notes/assistant.mjs'):academy?await import('./os/academy/core.mjs'):knowledge?await import('./os/knowledge/core.mjs'):await import('./os/casebook/guide.mjs');
       const request=await c.req.json().catch(()=>null);
       if(!h.current())return c.json({error:'profile_changed'},409);
       if(signal?.aborted)return c.json({error:'stopped'},409);
-      const client=agenda?ywLinkAgenda(A,h,engine):practice?ywLinkPractice(A,h,engine):toDo?ywNoteTasks(A,h,engine):notes?ywNoteAssistant(A,h,engine):academy?ywExamService(A,h,engine):knowledge?ywKnowledge(A,h,engine):ywCasebook(A,h,engine);
+      const client=correction?ywLinkCorrection(A,h,engine):agenda?ywLinkAgenda(A,h,engine):practice?ywLinkPractice(A,h,engine):toDo?ywNoteTasks(A,h,engine):notes?ywNoteAssistant(A,h,engine):academy?ywExamService(A,h,engine):knowledge?ywKnowledge(A,h,engine):ywCasebook(A,h,engine);
       const output=await client.request(request,signal);
       if(!h.current())return c.json({error:'profile_changed'},409);
       return c.json(output);
@@ -49881,6 +49926,7 @@ function ywCoreApp(e) {
   api.post('/api/core/note-tasks',reviewedTask('note-tasks'));
   api.post('/api/link/practice',reviewedTask('link-practice'));
   api.post('/api/link/agenda',reviewedTask('link-agenda'));
+  api.post('/api/link/correction',reviewedTask('link-correction'));
   api.post('/api/core/casebook',reviewedTask('casebook'));
   // A local trip belongs to this profile. The optional group session only
   // receives the confirmed, fixed-slot scenery and the chosen avatar number.
