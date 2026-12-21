@@ -76,7 +76,7 @@ async function run(){
     await a.tap('calendar');await a.submit();await a.q('dialog[open]').waitFor({state:'detached'});
   }
   const copies=(await calendar()).filter(r=>r.title.includes(title));
-  assert.equal(copies.length,1);assert.equal(Date.parse(copies[0].due),Date.parse(due));
+  assert.equal(copies.length,1);assert.equal(copies[0].dueAt,Date.parse(due));
   await a.tap('back');await item.waitFor();
   await shift('cancel');
   await a.q('.agenda .empty').waitFor({timeout:24500});
