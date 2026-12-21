@@ -873,9 +873,10 @@
   // Read the latest eligible receipt, leaving the workspace unchanged when
   // logging is off or the host is an older build. Never persist this preview.
   const receipt=$('ws-receipt');
-  let receiptSeq=0, onScreen=false, queuedReceipt=false;
+  let receiptSeq=0, onScreen=false, queuedReceipt=false, receiptToken=null;
   function clearReceipt(){
     ++receiptSeq;
+    receiptToken=null;
     receipt.hidden=true;
     receipt.children[1].textContent='';
   }
@@ -887,22 +888,27 @@
       if(!valid() || !onScreen)return;
       const seq=++receiptSeq;
       try{
-        const {recent}=await api('/api/core/activity');
+        const {recent,token}=await api('/api/core/activity?link=1');
         if(seq!==receiptSeq || !valid() || !onScreen)return;
         if(!recent){clearReceipt();return;}
         const l=window.WarmthI18n;
         const at=new Intl.DateTimeFormat(l.lang(),{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(recent.at);
         receipt.children[0].textContent=l.t('core.title');
         receipt.children[1].textContent=at+' · '+l.t('core.'+recent.topic);
+        receiptToken=token;
         receipt.hidden=false;
       } catch { if(seq===receiptSeq)clearReceipt(); }
     });
   }
-  receipt.onclick=()=>{if(valid() && onScreen && !receipt.hidden)W.go('Universe.html',receipt);};
+  receipt.onclick=()=>{
+    if(!valid() || !onScreen || receipt.hidden)return;
+    W.receiptIntent?.send(receiptToken);
+    W.go('Universe.html',receipt);
+  };
   W?.onVisibility?.(v=>{onScreen=v;if(v)loadReceipt();else clearReceipt();});
   W?.on?.(ev=>{
     if(!ev || !valid())return;
-    if(ev.type==='memory_change' || ev.type==='refresh' && /^(?:core:privacy|an:|character|proactive|relationship|privacy|pause|all$)/.test(ev.scope||'')){
+    if(ev.type==='memory_change' || ev.type==='refresh' && /^(?:core:privacy|an:|character|proactive|relationship|life:outings|privacy|pause|all$)/.test(ev.scope||'')){
       clearReceipt();loadReceipt();
     } else if(ev.type==='refresh' && ev.scope==='core:changes')loadReceipt();
   });

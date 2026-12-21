@@ -274,7 +274,7 @@
     if (ta && el.classList.contains('an-act') && host.querySelector('.an-post[data-post="' + CSS.escape(id) + '"]')) { ta.focus(); return; }
     AN.openPost(id);
   });
-  AN.openPost = function (id) {
+  AN.openPost = function (id, firstPost) {
     if (!id) return;
     var box = AN.panel({ title: '貼文', aside: true, key: 'post:' + id, body: AN.skel(2) });
     let initial={};
@@ -282,7 +282,11 @@
     let replyTo=initial.replyTo || null, sending=false, request=initial.operationId || '', revision=0;
     function load(keep) {
       const current=++revision;
-      return AN.api('/api/an/post/' + encodeURIComponent(id)).then(function (p) {
+      // A one-use receipt supplies the authorized first read. Refreshes
+      // after a reply or an explicit retry still ask for current content.
+      const selected=current===1 && firstPost?.id===id && Array.isArray(firstPost.thread) ? firstPost : null;
+      firstPost=null;
+      return (selected ? Promise.resolve(selected) : AN.api('/api/an/post/' + encodeURIComponent(id))).then(function (p) {
         if (!box.isConnected || current!==revision) return;
         AN.remember([p]);
         var likers = (p.likers || []).filter(function (l) { return l.who && l.who.id; });

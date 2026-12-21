@@ -7,7 +7,8 @@
   const ui=$('universe'), feed=$('events'), note=$('notice'), perms=$('permissions'), select=$('sources');
   const api='/api/core/events';
   let view=null, visible=false, retired=false, busy=false, sequence=0, queued=false;
-  let filter='', cursors=[null];
+  let filter='', cursors=[null], picked=null;
+  const focusedPage=()=>picked && cursors.length===2 && cursors[1]===picked+1;
   const active=()=>visible && !retired && W?.live && W.isCurrentProfile?.()!==false;
   const text=(tag,value)=>{const el=document.createElement(tag); el.textContent=value; return el;};
   const time=t=>new Intl.DateTimeFormat(L.lang(),{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(t);
@@ -24,7 +25,7 @@
     select.setAttribute('aria-label',T('all'));
   }
   function reset(){
-    ++sequence; view=null; cursors=[null];
+    ++sequence; view=null; cursors=[null]; picked=null;
     feed.replaceChildren(); perms.replaceChildren(); select.replaceChildren();
     $('prev').hidden=$('next').hidden=true;
     note.textContent='';
@@ -62,6 +63,34 @@
     } catch(e){if(active() && seq===sequence) {ol.replaceChildren();report(e);}}
     finally { b.disabled=busy; }
   }
+  async function visit(row,b){
+    if(b.disabled || !b.isConnected)return;
+    const seq=++sequence, owner=W.draftOwner?.();
+    let raw='';
+    controls(true);
+    note.textContent=T('loading');
+    try{
+      if(typeof owner!=='string' || !owner)throw Error();
+      const r=await W.api(api+'/'+row.id+'/source',{body:{revision:row.revision}});
+      if(!active() || seq!==sequence || !b.isConnected || owner!==W.draftOwner?.())return;
+      if(!/^visit_[a-z0-9]{36,64}$/.test(r?.token||''))throw Error();
+      // Never displace a draft or a pending link from another app.
+      if(sessionStorage.getItem('an:open') || sessionStorage.getItem('an:compose')){
+        note.textContent=T('awaitAngel');
+        return;
+      }
+      raw=JSON.stringify({visit:r.token,owner,t:Date.now()});
+      sessionStorage.setItem('an:open',raw);
+      note.textContent='';
+      W.go('Angel.html',b);
+    }catch(e){
+      try{if(raw && sessionStorage.getItem('an:open')===raw)sessionStorage.removeItem('an:open');}catch{}
+      if(active() && seq===sequence)report(e);
+    }finally{
+      controls(false);
+      if(active() && seq!==sequence)load();
+    }
+  }
   function openSource(row,b){
     if(!active() || busy || !view?.items.includes(row))return;
     let path='Workspace.html';
@@ -71,7 +100,7 @@
       catch {report();return;}
       path=memory?'Memory.html':'LifeFile.html';
     }
-    if(['club.visit','world.visit'].includes(row.topic))path='Angel.html';
+    if(['club.visit','world.visit'].includes(row.topic))return visit(row,b);
     if(['table.saved','file.change'].includes(row.topic))path='Files.html';
     if(row.topic==='journey.stamp')path='Voyage.html';
     if(['stage.saved','stage.finished'].includes(row.topic))path='Stage.html';
@@ -80,9 +109,23 @@
   function card(row){
     const el=document.createElement('article');
     el.dataset.id=row.id;
-    const date=text('time',time(row.createdAt)+' · '+T(row.status));
+    if(row.id===picked && focusedPage()){
+      const latest=button('latest',()=>{if(!busy){picked=null;cursors=[null];load();}});
+      el.dataset.picked='true';
+      el.tabIndex=-1;
+      const from=text('div','');
+      from.className='picked';
+      from.append(text('strong',T('fromWorkspace')),latest);
+      el.append(from);
+    }
+    const date=text('time',(row.visitedAt?T('loggedAt')+' ':'')+time(row.createdAt)+' · '+T(row.status));
     date.dateTime=new Date(row.createdAt).toISOString();
     el.append(date,text('h3',(row.label?row.label+' · ':'')+T(row.topic)));
+    if(row.visitedAt){
+      const arrival=text('time',T('visitedAt')+' '+time(row.visitedAt));
+      arrival.dateTime=new Date(row.visitedAt).toISOString();
+      el.append(arrival);
+    }
     const actions=document.createElement('div'), log=document.createElement('ol');
     log.hidden=true;
     actions.className='actions';
@@ -94,7 +137,9 @@
     }
     const b=button('history',()=>inspect(row,b,log));
     b.setAttribute('aria-expanded','false');
-    actions.append(b,button('open',ev=>openSource(row,ev.currentTarget)));
+    const open=button('open',ev=>openSource(row,ev.currentTarget));
+    if(row.topic==='club.visit'||row.topic==='world.visit')open.textContent=T('visitSource');
+    actions.append(b,open);
     el.append(actions,log);
     return el;
   }
@@ -116,7 +161,8 @@
     }));
     feed.replaceChildren(...view.items.map(card));
     note.textContent=view.items.length?'':T('empty');
-    $('prev').hidden=cursors.length<=1;
+    $('prev').hidden=cursors.length<=1 || !!(focusedPage() && view.items.length===1 && view.items[0].id===picked);
+    $('prev').textContent=T(focusedPage()?'latest':'newer');
     $('next').hidden=!view.before;
     if(last){
       const focus=[...ui.querySelectorAll('[data-cmd]')].find(el=>el.dataset.cmd===last && el.closest('article')?.dataset.id===id);
@@ -125,18 +171,46 @@
   }
   async function load(){
     if (!active() || busy)return;
-    const seq=++sequence;
+    const seq=++sequence,token=W.receiptIntent?.take();
+    if(token)controls(true);
     if (!view)note.textContent=T('loading');
     const q=new URLSearchParams();
     if(filter)q.set('source',filter);
     if(cursors.at(-1))q.set('before',cursors.at(-1));
     feed.setAttribute('aria-busy','true');
     try {
-      const r=await W.api(api+'?'+q);
-      if (!active() || seq!==sequence)return;
+      let r,issue;
+      if(token){
+        try{
+          r=await W.api('/api/core/activity/open',{body:{token}});
+          if(!active() || seq!==sequence)return;
+          if(!r?.items?.[0]?.id)throw Error();
+          picked=r.items[0].id;
+          cursors=[null,picked+1];
+          filter='';
+        }catch(e){
+          if(!active() || seq!==sequence)return;
+          issue=e;
+          r=null;
+        }
+      }
+      if(!r)r=await W.api(api+'?'+q);
+      if(!active() || seq!==sequence)return;
       view=r;paint();
+      if(issue)report(issue);
+      else if(token){
+        const card=feed.querySelector('[data-picked]');
+        card?.focus({preventScroll:true});
+        card?.scrollIntoView({block:'nearest'});
+      }
     } catch(e){if(active() && seq===sequence) {reset();report(e);}}
-    finally {if(!busy && (seq===sequence||!view)) feed.setAttribute('aria-busy','false');}
+    finally {
+      if(token){
+        controls(false);
+        if(active() && seq!==sequence)load();
+      }
+      if(!busy && (seq===sequence||!view)) feed.setAttribute('aria-busy','false');
+    }
   }
   function invalidate(privateChange){
     if(!active())return;
@@ -149,7 +223,7 @@
   $('refresh').onclick=()=>load();
   $('prev').onclick=()=>{if(!busy && cursors.length>1){cursors.pop();load();}};
   $('next').onclick=()=>{if(!busy && view?.before){cursors.push(view.before);load();}};
-  select.onchange=()=>{filter=select.value;cursors=[null];load();};
+  select.onchange=()=>{picked=null;filter=select.value;cursors=[null];load();};
   document.addEventListener('warmth:lang',()=>{translate();invalidate(false);});
   translate();
   if(!W?.live){note.textContent=T('error');feed.setAttribute('aria-busy','false');return;}
@@ -158,9 +232,9 @@
   W.on(ev=>{
     if(ev.type==='refresh' && ev.scope==='core:changes')invalidate(false);
     if(ev.type==='memory_change'||ev.type==='refresh' &&
-      /^(?:core:privacy|an:|character|proactive|relationship|privacy|pause|all$)/.test(ev.scope||''))invalidate(true);
+      /^(?:core:privacy|an:|character|proactive|relationship|life:outings|privacy|pause|all$)/.test(ev.scope||''))invalidate(true);
   });
-  // Opening the inbox again (including the workspace shortcut) starts on
-  // recent events. A filter that has since been disabled must not hide them.
+  // Discard any old filter. Only a fresh, validated workspace handoff can
+  // start deeper in history. Returning via Settings always shows recent items.
   W.onVisibility(on=>{visible=on;if(on)load();else {filter='';reset();}});
 })();
