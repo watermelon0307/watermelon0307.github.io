@@ -11,7 +11,7 @@ const files=[
   'os/mcp-cards.js?v=20261215-flow3','os/didi.js?v=20261216-mobile1',
   'os/connect-mobile.js?v=20261216-mobile1','os/connect.js?v=20261216-mobile1',
   'os/Identity.html','os/identity.css?v=20261207b','os/identity.js?v=20261208a',
-  'os/home-library.js','os/home-sticky.js','os/Settings.dc.html','os/skin/Settings.css','os/recovery.js',
+  'os/home-library.js','os/finder/panel.mjs','os/finder/catalog.mjs','os/home-sticky.js','os/Settings.dc.html','os/skin/Settings.css','os/recovery.js',
   'os/recovery.css','os/sing-settings.js','os/settings-hub.js','os/fluid-panel.js','os/fluid-panel.css',
   'os/Device.html','os/device-page.js','os/Percept.html','os/Proactive.html','os/proactive.js?v=20261217b',
   'yw-percept.js','yw-percept-collect.js','yw-device.js','yw-device-iphone.js','yw-device-web.js',

@@ -1,0 +1,74 @@
+// A search is still usable with the network disconnected immediately after
+// the upgrade. Private rows must originate in the profile, not CacheStorage.
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {createHash} from 'node:crypto'
+
+const frame=(page,name)=>page.frameLocator('.wos-win.top.ready[data-page="'+name+'"] iframe').first()
+async function home(page){
+  await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'))
+  await page.evaluate(()=>{if(WarmthOS.depth)WarmthOS.home()})
+  await page.waitForFunction(()=>!WarmthOS.depth&&!document.querySelector('.wos-moving,.wos-slash'))
+  return frame(page,'Home')
+}
+export async function prepare(page){
+  // These two destinations are optional apps. Use each on the old build.
+  await home(page)
+  await page.evaluate(()=>WarmthOS.nav('LifeFile.html'))
+  await frame(page,'LifeFile').locator('body').waitFor()
+  await home(page)
+  await page.evaluate(()=>WarmthOS.nav('Files.html'))
+  await frame(page,'Files').locator('body').waitFor()
+  await page.waitForFunction(async()=>!!await caches.match('/os/files.mjs')&&
+      !!await caches.match('/os/lifefile.js',{ignoreSearch:true}))
+  await page.evaluate(async()=>{
+    const r=await fetch('/api/core/files',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({op:'create',kind:'text',id:crypto.randomUUID(),title:'借閱卡片',text:'新書到館。'})})
+    if(!r.ok)throw Error('document '+r.status)
+    await __yuwenLocal.flush()
+  })
+  await home(page)
+}
+export async function verify(page,build,restart){
+  const files=['os/home-library.js','os/finder/panel.mjs','os/finder/catalog.mjs','os/i18n.js',
+    'os/files.mjs','os/lifefile.js?v=20261221find','os/chat-scroll.js',
+    'os/chat-ops.js','os/bridge.js','yw-files.js']
+  const hashes=await page.evaluate(async({build,files})=>{
+    const store=await caches.open('yw-shell-'+build),report=[]
+    for(const path of files){
+      const data=await store.match('/'+path)
+      if(!data?.ok)throw Error('missing '+path)
+      const hash=await crypto.subtle.digest('SHA-256',await data.arrayBuffer())
+      report.push([...new Uint8Array(hash)].map(v=>v.toString(16).padStart(2,'0')).join(''))
+    }
+    for(const entry of await store.keys())if(entry.url.includes('/api/core/find'))throw Error('cached result')
+    return report
+  },{build,files})
+  for(const [i,file] of files.entries()){
+    const actual=createHash('sha256').update(await readFile(new URL('../../'+file,import.meta.url))).digest('hex')
+    assert.equal(hashes[i],actual,file)
+  }
+  async function visit(group,q){
+    const panel=await home(page)
+    await panel.locator('.hl-btn[aria-label*="App"]').click()
+    await panel.locator('.hl-choice[data-find='+group+']').click()
+    await panel.locator('.hl-pane input').fill(q)
+    await panel.locator('.hl-hit').filter({hasText:q}).first().click()
+  }
+  await visit('roles','小禾')
+  await frame(page,'LifeFile').locator('.lf-cv-n h2').filter({hasText:'小禾'}).waitFor()
+  await visit('files','借閱')
+  assert.equal(await frame(page,'Files').locator('#action textarea').inputValue(),'新書到館。')
+  await restart()
+  await visit('messages','圖書館')
+  await frame(page,'Main').locator('.xo-flash').filter({hasText:'圖書館'}).first().waitFor()
+  await restart()
+  const picker=await home(page)
+  await picker.locator('.hl-btn[aria-label*="App"]').click()
+  await picker.locator('.hl-choice[aria-pressed=true][data-find=apps]').waitFor()
+  assert.equal(await picker.locator('.hl-pane input').inputValue(),'')
+  assert.equal(await picker.locator('.hl-hit').count(),0)
+  await picker.locator('.hl-close').click()
+  assert.equal(await page.evaluate(()=>navigator.onLine),false)
+  return {verified:files.length}
+}

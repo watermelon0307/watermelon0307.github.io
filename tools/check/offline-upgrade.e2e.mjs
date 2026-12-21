@@ -262,6 +262,7 @@ const flowCalendar=process.env.OFFLINE_FLOW_CALENDAR==='1';
 const agent=flowCalendar||process.env.OFFLINE_AGENT==='1'?await import('./offline-agent.mjs'):null;
 const widgets=process.env.OFFLINE_WIDGETS==='1'?await import('./offline-widgets.mjs'):null;
 const artworks=process.env.OFFLINE_ARTWORKS==='1'?await import('./offline-artworks.mjs'):null;
+const finder=process.env.OFFLINE_FIND==='1'?await import('./offline-finder.mjs'):null;
 const stage=process.env.OFFLINE_STAGE==='1'?await import('./offline-stage.mjs'):null;
 const academy=process.env.OFFLINE_ACADEMY==='1'?await import('./offline-academy.mjs'):null;
 const developer=process.env.OFFLINE_SDK==='1'?await import('./offline-developer.mjs'):null;
@@ -472,6 +473,10 @@ async function checkChat(expected) {
     if (artworks && expected===build) {
       report.artworks=await artworks.verify(page,build,report.originalTheme,()=>boot(build));
       pass('舊版主題草稿離線換版，新增桌布畫板並套用，重開後原配色及畫板完整');
+    }
+    if (finder && expected===build) {
+      report.finder=await finder.verify(page,build,()=>boot(build));
+      pass('離線升級後能從搜尋回到生命檔案、虛擬文件和私聊原文，重開後不留查詢');
     }
     if (stage && expected===build) {
       report.stage=await stage.verify(page,build,report.originalActor,()=>boot(build));
@@ -910,6 +915,7 @@ try {
   if (agent) report.originalAgent=await agent.prepare(page,old);
   if (widgets) report.originalWidgets=await widgets.prepare(page,old);
   if (artworks) report.originalTheme=await artworks.prepare(page,old);
+  if (finder) await finder.prepare(page);
   if (stage) report.originalActor=await stage.prepare(page,old);
   if (casebook) await casebook.prepare(page,old);
   if (knowledge) await knowledge.prepare(page,old);

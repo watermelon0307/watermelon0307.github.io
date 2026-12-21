@@ -136,6 +136,7 @@ const retained={
   air:[air],'air-with-table':[air,table,stage],'air-outage':[air],'air-voice-outage':[trpg],'air-cast-outage':[air],
   table:[table],trpg:[trpg],documents:[documents],both:[trpg,table,workspace,documents],
   'table-outage':[trpg],'shared-outage':[table],'documents-outage':[workspace],'files-core-outage':[],
+  'finder-outage':[],'finder-ui-outage':[],
   workspace:[workspace],'workspace-shell':[workspace],'workspace-outage':[workspace],
   'workspace-style-outage':[workspace],'workspace-mood-outage':[workspace],'workspace-album-outage':[workspace],
   dream:[dream],'dream-outage':[dream],'dream-privacy-outage':[dream],'dream-shell-outage':[],life:[life],routine:[routine],'week-outage':[routine],'routine-outage':[routine],phone:[phone],clock:[clock],'life-outage':[life],'phone-outage':[phone],'clock-outage':[clock],
@@ -183,6 +184,7 @@ const outage={
   'air-outage':'os/air/music.mjs','air-voice-outage':sharedAudio,'air-cast-outage':'os/stage/cast.mjs',
   'table-outage':'os/table/workshop.mjs','shared-outage':'os/shared/markup.mjs',
   'documents-outage':'os/files.mjs','files-core-outage':'yw-files.js',
+  'finder-outage':'os/finder/catalog.mjs','finder-ui-outage':'os/finder/panel.mjs',
   'people-outage':'os/angel/an-people.js?v=20261217contacts1',
   'angel-outage':'os/angel/an-settings.js?v=20261221slots','club-outage':'os/angel/an-club.js?v=20261221return',
   'music-outage':'os/ost-page.js','music-style-outage':'os/skin/OST.css',
@@ -194,7 +196,7 @@ const outage={
   'tidy-outage':'os/chat-tidy.js','voice-outage':'os/chat-voice.css','topic-outage':'os/topics-data.js',
   'dream-privacy-outage':'os/dream-sharing.mjs','dream-outage':'os/dream.js?v=20261221grant','dream-shell-outage':'os/dream-store.js',
   'week-outage':'os/schedule-week.mjs','routine-outage':'os/schedule.js?v=20261221impact',
-  'life-outage':'os/lifefile.js?v=20261221scope','phone-outage':'os/ta-phone.js','clock-outage':'os/clock3d.js',
+  'life-outage':'os/lifefile.js?v=20261221find','phone-outage':'os/ta-phone.js','clock-outage':'os/clock3d.js',
   'agent-outage':'os/phone-agent.js','ring-outage':'yw-ring.js','taphone-outage':'yw-taphone.js','soul-outage':'yw-living-soul.js',
   'connect-outage':'os/connect.js?v=20261216-mobile1','identity-outage':'os/identity.js?v=20261208a',
   'notes-outage':'os/notes-merge.js','notes-client-outage':'os/notes/panel.mjs',
@@ -521,7 +523,10 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
       }
     }
     for(const entry of [phone,routine,clock,dream])assert.ok(!WARM_LIST.includes(scope+entry),'no background preload for '+entry);
-    assert.ok(REOPEN.includes(scope+'os/home-library.js'));
+    for (const path of ['os/home-library.js','os/finder/catalog.mjs','os/finder/panel.mjs']){
+      assert.ok(REOPEN.includes(scope+path),path);
+      assert.ok(WARM_LIST.includes(scope+path),path);
+    }
     for (const asset of ['chat-hud.js','chat-hud-ui.js','chat-hud.css','chat-tools.js','chat-tools-ui.js','chat-tools.css'])
       assert.ok(REOPEN.includes(scope+'os/'+asset),asset);
     // A cached app must keep its own scripts and styles plus dependencies
