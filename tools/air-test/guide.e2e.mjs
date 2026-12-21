@@ -10,7 +10,7 @@ const {chromium,webkit}=createRequire(import.meta.url)('playwright');
 const wk=process.env.CHECK_WEBKIT==='1';
 const width=Number(process.env.AIR_WIDTH||320);
 const files={};
-for(const p of ['angel-fm-guide.html','angel-fm-tide.png','angel-fm-tide.xml','angel-fm-tide.opml','angel-fm.mp3','angel-fm.html','angel-fm-player.html','angel-fm-example.fm.json','angel-fm-example.srt','angel-fm-story.srt','angel-fm-story.html','angel-fm-weather.srt','angel-fm-weather.html','angel-fm-platform.html','angel-fm-platform.srt'])
+for(const p of ['angel-fm-guide.html','angel-fm-tide.html','angel-fm-tide.mp3','angel-fm-tide.png','angel-fm-tide.xml','angel-fm-tide.opml','angel-fm.mp3','angel-fm.html','angel-fm-player.html','angel-fm-example.fm.json','angel-fm-example.srt','angel-fm-story.srt','angel-fm-story.html','angel-fm-weather.srt','angel-fm-weather.html','angel-fm-platform.html','angel-fm-platform.srt'])
   files['/docs/'+p]=await readFile(new URL('../../docs/'+p,import.meta.url));
 const takes=[1,2,3,4].map(n=>'angel-fm-takes/letter-'+n+'.wav');
 for(const p of takes)files['/docs/'+p]=await readFile(new URL('../../docs/'+p,import.meta.url));
@@ -32,7 +32,7 @@ const server=createServer((req,res)=>{
     requests.push('take');
     return res.writeHead(200,{'Content-Type':'audio/wav','Content-Length':data.length}).end(data);
   }
-  if(data===narrated||data===dual||data===train){
+  if(data===narrated||data===dual||data===train||data===files['/docs/angel-fm-tide.mp3']){
     requests.push('story');
     return res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':data.length}).end(data);
   }
@@ -63,6 +63,8 @@ try{
   const guide=base+'/docs/angel-fm-guide.html';
   await page.goto(guide);
   const subscription=q('#podcast');
+  assert.equal(await q('#longplay a[href="angel-fm-tide.html"]').count(),1);
+  assert.equal(await q('#longplay a[href="angel-fm-tide.mp3"][download]').count(),1);
   await subscription.locator('summary').tap();
   const finder=q('#find');
   await finder.locator('summary').tap();
@@ -283,6 +285,11 @@ try{
       assert((await readFile(await (await waiting).path())).equals(files['/docs/angel-fm-tide.'+ext]));
     }
     const beforeCue=requests.length;
+    await q('#longplay a[href="angel-fm-tide.html"]').tap();
+    await q('a[data-slot="11"]').waitFor();
+    assert(await q('audio').evaluate(a=>a.paused&&a.preload==='none'));
+    assert.equal(requests.length,beforeCue);
+    await page.goto(guide);
     await q('#find summary').tap();
     await q('#find a[href$="#cue=20"]').tap();
     await q('[data-episode=tide3] [data-cue="19"][aria-current=true]').waitFor();
