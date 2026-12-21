@@ -305,7 +305,7 @@ export async function loadModel(item) {
   dialog.close()
   busy('正在讀取模型…')
   try {
-    const { openModel, convertFBX } = await import('./renderer.min.js?v=6.2')
+    const { openModel, convertFBX } = await import('./renderer.min.js?v=6.2.1')
     if (item.files)
       item = await selectModel(item.files, convertFBX, async (archive) => {
         busy('正在檢查 ZIP 內的 VRM…')

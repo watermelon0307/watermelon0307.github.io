@@ -274,6 +274,10 @@ if __name__ == "__main__":
                     from bridge_check import exercise as exercise_bridge
 
                     exercise_bridge(browser, url + "/oc-studio/", folder)
+                elif "--app" in sys.argv:
+                    from app_check import exercise as exercise_app
+
+                    exercise_app(browser, url, folder)
                 elif "--pro" in sys.argv:
                     from pro_check import exercise as exercise_pro
 

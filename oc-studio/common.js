@@ -1,3 +1,4 @@
+import { nativeDownload } from './app-host.js'
 export const $ = (id) => document.getElementById(id)
 export const icon = (id) => `<svg aria-hidden="true"><use href="icons.svg?v=5#${id}"/></svg>`
 export const esc = (s) =>
@@ -51,6 +52,7 @@ export function range(root, id, title, min, max, value, unit, fn, step = 1) {
   return set
 }
 export function download(blob, name) {
+  if (nativeDownload(blob, name, toast, fileData)) return
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = name

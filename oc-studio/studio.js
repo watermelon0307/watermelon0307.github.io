@@ -1,9 +1,11 @@
 import './tasks.js'
 import { resume } from './editor.js'
-import { $, icon, modal, dialog, tab } from './common.js'
+import { $, icon, modal, dialog, tab, toast, download } from './common.js'
 import './config.js'
 import './viewport.js'
 import { clearPanels } from './panels.js'
+import { mountInApp } from './app-host.js'
+mountInApp(icon, toast, dialog, download)
 document.querySelectorAll('[data-i]').forEach((el) => (el.outerHTML = icon(el.dataset.i)))
 document.querySelectorAll('button[title]').forEach((el) => {
   if (!el.textContent.trim()) el.setAttribute('aria-label', el.title)

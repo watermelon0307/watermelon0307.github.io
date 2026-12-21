@@ -44,7 +44,92 @@
     return '<span class="av-face">' + (c && c.avatar ? '<img src="' + esc(c.avatar) + '" alt="">' : esc(n)) + '</span>';
   }
   var pend = null, pendT = 0;   // 拉桿拉動中的設定：先套到預覽，停一下才存（不要每一格都寫 localStorage）
-  var visible = true;
+  var visible = true, studio = null;
+  // Capacitor passes target=_blank to the OS. An external browser can't
+  // resolve capacitor://localhost or see this profile's IndexedDB.
+  function inApp() {
+    try {
+      var app = window.top;
+      return location.protocol === 'capacitor:' || app.Capacitor?.isNativePlatform?.() ||
+        app.navigator.standalone === true || app.matchMedia?.('(display-mode: standalone)').matches;
+    } catch (_) { return false; }
+  }
+  function closeStudio(leavePage) {
+    if (!studio) return false;
+    var current = studio;
+    if (!leavePage && current.back && current.back()) return true;
+    studio = null;
+    current.suspend?.();
+    current.frame.remove();
+    current.panel.close();
+    current.panel.remove();
+    if (!leavePage && W?.isCurrentProfile?.() !== false) {
+      syncPreview();
+      if (current.trigger.isConnected) current.trigger.focus({ preventScroll: true });
+    }
+    return true;
+  }
+  function releaseAfterShare(fs, folder) {
+    // Android can finish the chooser while the receiving app is still
+    // reading the file. Keep only the expiry task, not the WebGL frame.
+    if (!/^oc-studio-\d+-\d+-\d+$/.test(folder)) return;
+    window.top.setTimeout(function () {
+      fs.rmdir({ path: folder, directory: 'CACHE', recursive: true }).catch(function () {});
+    }, 5 * 60 * 1000);
+  }
+  function enterStudio(link, target) {
+    if (studio || S.busy || !visible || W?.isCurrentProfile?.() === false || !flush()) return;
+    var panel = document.createElement('dialog');
+    panel.className = 'av-oc-window';
+    panel.setAttribute('aria-label', 'OC Studio 3D');
+    panel.innerHTML = '<div class="av-oc-wait"><button type="button">‹ 返回形象</button><span role="status">正在載入工作室…</span></div>';
+    var frame = document.createElement('iframe');
+    frame.title = 'OC Studio 3D 角色工作室';
+    frame.allow = "camera 'self'; fullscreen 'self'; microphone 'none'";
+    // Use a file path, not a directory that could resolve to the app shell.
+    target.pathname += 'index.html';
+    var current = { panel: panel, frame: frame, trigger: link };
+    frame.ocStudioHost = {
+      releaseAfterShare: releaseAfterShare,
+      active: function () { return studio === current && visible && W?.isCurrentProfile?.() !== false; },
+      close: function () { if (studio === current) closeStudio(false); },
+      ready: function (hooks) {
+        if (studio !== current) return;
+        current.suspend = hooks.suspend;
+        current.resume = hooks.resume;
+        current.back = hooks.back;
+        panel.firstElementChild.hidden = true;
+        if (visible) frame.focus(); else current.suspend();
+      }
+    };
+    panel.querySelector('button').onclick = frame.ocStudioHost.close;
+    panel.oncancel = function (e) { e.preventDefault(); closeStudio(false); };
+    panel.onclose = function () { if (studio === current) closeStudio(false); };
+    root.appendChild(panel);
+    studio = current;
+    panel.showModal();
+    // Drop the viewer's model before allocating a second WebGL context.
+    if (S.stage) { S.stage.pause(true); S.stage.destroy(); S.pvFor = ''; }
+    frame.src = target.href;
+    panel.appendChild(frame);
+    frame.addEventListener('load', function () {
+      if (!current.suspend) panel.querySelector('span').textContent = '若工作室未顯示，請連網後重新開啟。';
+    });
+  }
+  root.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var link = e.target.closest('a[href]');
+    if (!link || !inApp()) return;
+    var target = new URL(link.href);
+    if (target.protocol !== location.protocol || target.host !== location.host ||
+        target.pathname !== new URL('../oc-studio/', location.href).pathname) return;
+    e.preventDefault();
+    enterStudio(link, target);
+  });
+  if (W && typeof W.handleBack === 'function') {
+    var originalBack = W.handleBack;
+    W.handleBack = function () { return closeStudio(false) || originalBack.apply(this, arguments); };
+  }
   function pendingFor(b) { return b && pend && pend.owner === S.cid && pend.model === b.model && pend.since === b.at; }
   function curBind() { var b = S.cid ? A.binding(S.cid) : null; return pendingFor(b) ? Object.assign(b, pend.patch) : b; }
   function live(p) {
@@ -149,11 +234,11 @@
     } else {
       var mods = S.models.filter(function (m) { return m.kind === tab; });
       h += '<section class="av-sec"><div class="av-h"><b>' + (tab === 'vrm' ? '我的 VRM' : '我的 Live2D') + '</b><span>點「用這個」綁給這位角色</span></div>';
-      if (!mods.length) h += '<div class="av-empty">' + (tab === 'vrm' ? '還沒有 VRM。可直接匯入 .vrm 檔，或<a href="../oc-studio/?v=6.2#face-pro-vrm" target="_blank" rel="noopener">用星芋試試面捕 PRO ↗</a>。' : '還沒有 Live2D 模型。匯入 zip 或整個模型資料夾。') + '</div>';
+      if (!mods.length) h += '<div class="av-empty">' + (tab === 'vrm' ? '還沒有 VRM。可直接匯入 .vrm 檔，或<a href="../oc-studio/?v=6.2.1#face-pro-vrm" target="_blank" rel="noopener">用星芋試試面捕 PRO ↗</a>。' : '還沒有 Live2D 模型。匯入 zip 或整個模型資料夾。') + '</div>';
       else h += '<div class="av-mods">' + mods.map(function (m) {
         var on = b && b.model === m.id, others = A.boundTo(m.id).filter(function (k) { return k !== S.cid; }).map(function (k) { var c = chOf(k); return c ? c.name : ''; }).filter(Boolean);
         var sub = A.mb(m.size) + '・' + ago(m.at) + (m.kind === 'live2d' && m.info ? '・表情 ' + (m.info.expressions || []).length + ' 個' : '') + (others.length ? '・也給了 ' + others.join('、') : '');
-        var capture = m.kind === 'vrm' ? '<a class="av-face-link" target="_blank" rel="noopener" href="../oc-studio/?v=6.2#face-pro/' + encodeURIComponent(m.id) + '" aria-label="在面捕 PRO 開啟 ' + esc(m.name) + '">面捕 PRO ↗</a>' : '';
+        var capture = m.kind === 'vrm' ? '<a class="av-face-link" target="_blank" rel="noopener" href="../oc-studio/?v=6.2.1#face-pro/' + encodeURIComponent(m.id) + '" aria-label="在面捕 PRO 開啟 ' + esc(m.name) + '">面捕 PRO ↗</a>' : '';
         return '<div class="av-mod' + (on ? ' on' : '') + '"><span class="av-thumb">' + (m.thumb ? '<img src="' + esc(m.thumb) + '" alt="">' : (m.kind === 'vrm' ? 'VRM' : 'L2D')) + '</span><div><b>' + esc(m.name) + '</b><small>' + esc(sub) + '</small>' + capture + '</div>' +
           '<button type="button" class="av-use" data-t="use" data-id="' + esc(m.id) + '">' + (on ? '用中' : '用這個') + '</button>' +
           '<button type="button" class="av-more" data-t="more" data-id="' + esc(m.id) + '" aria-label="' + esc(m.name) + '的更多動作">' + svg(IC.more) + '</button></div>';
@@ -338,6 +423,7 @@
     S.pv = null; S.stage = null; S.stageState = ''; S.pvFor = '';
   }
   function syncPreview() {
+    if (studio) return;
     var box = document.getElementById('avpv'); if (!box) return;
     var b = curBind(), c = chOf(S.cid);
     var showMine = b && S.tab === b.kind;
@@ -393,6 +479,7 @@
   }
   function expLabel(b, n) { var l = b && b.label && b.label[n]; return l ? l : n; }
   function openStage() {
+    if (studio) return;
     var st = S.stage, b = curBind(); if (!st || !b) return;
     var key = b.model, owner = S.cid;
     st.pause(!visible || !!root.querySelector('dialog[open]'));
@@ -645,14 +732,16 @@
   }, true);
   // 別的地方改了（例如在通話裡拖曳過）：重新讀
   window.addEventListener('storage', function (e) { if (e.key === 'warmth.avatar.rev' && !S.busy) loadModels().then(function () { if (S.cid) renderBody(); else render(); }); });
-  window.addEventListener('pagehide', function () { flush(); teardownPreview(); });
+  window.addEventListener('pagehide', function () { flush(); closeStudio(true); teardownPreview(); });
 
   if (W?.onVisibility) W.onVisibility(function (on) {
     visible=on;
-    if (!on) { flush(); if (closet) closet.close(); }
-    if (S.stage) S.stage.pause(!on);
+    if (!on) { flush(); if (closet) closet.close(); studio?.suspend?.(); }
+    else studio?.resume?.();
+    if (S.stage) S.stage.pause(!on || !!studio);
   });
   if (W?.onOwnerChange) W.onOwnerChange(function () {
+    closeStudio(true);
     if (closet) closet.close();
     clearTimeout(pendT); pend = null;
     teardownPreview(); closeSheet();

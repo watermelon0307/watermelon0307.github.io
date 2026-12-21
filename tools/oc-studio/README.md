@@ -4,7 +4,7 @@
 
 ## 匯入 VRM 與面捕
 
-* [直接選檔](https://watermelon0307.github.io/oc-studio/?v=6.2#vrm)可匯入自己的角色。[開啟面捕 PRO](https://watermelon0307.github.io/oc-studio/?v=6.2#face-pro)或[以星芋 VRM 1.0 試用](https://watermelon0307.github.io/oc-studio/?v=6.2#face-pro-vrm)。有手掌及手指骨骼的模型請選「臉＋手」。[全身動捕](https://watermelon0307.github.io/oc-studio/?v=6.2#precision-demo)可載入具備全身骨架的 GLB 範例。
+* [直接選檔](https://watermelon0307.github.io/oc-studio/?v=6.2.1#vrm)可匯入自己的角色。[開啟面捕 PRO](https://watermelon0307.github.io/oc-studio/?v=6.2.1#face-pro)或[以星芋 VRM 1.0 試用](https://watermelon0307.github.io/oc-studio/?v=6.2.1#face-pro-vrm)。有手掌及手指骨骼的模型請選「臉＋手」。[全身動捕](https://watermelon0307.github.io/oc-studio/?v=6.2.1#precision-demo)可載入具備全身骨架的 GLB 範例。
 * iPhone 與 iPad 請先在「檔案」把 .vrm 下載到裝置。從「角色編輯」點「改用單檔選取」。如果仍是灰色，請在「檔案」長按模型，選「壓縮」，再選取只有一個 VRM 的 ZIP。角色和動作選檔器不指定 MIME 或副檔名篩選，選取後會檢查實際內容。即使系統將檔案識別為一般二進位檔仍可使用。
 * 詳見[動捕與模型綁定手冊](FACE-STUDIO.md)、[外部連線協定](BRIDGE.md)及[橋接工具下載頁](https://watermelon0307.github.io/oc-studio/bridge.html)。動捕功能獨立運作，不需要供應商金鑰或工作室存取碼。
 
@@ -166,6 +166,8 @@ python -m pip install -r requirements-bridge.txt
 python -m unittest -v test_bridge
 python browser_check.py --bridge
 ```
+
+完整《餘溫》原始碼另支援 `python browser_check.py --app`。此項測試需要 `os/Avatar.html`、角色庫和預覽器。它用記憶體中的測試介面代替手機儲存選單，確認 ZIP 匯入、內嵌面捕、暫停、返回及分段寫入後的模型內容。未操作真實系統分享、相機、帳戶或個人檔案。原生安裝包需要重新編譯後才會取得這項更新。獨立部署工作室不需要 App 外殼。
 
 動捕測試會啟動隔離的本機測試站，用畫布媒體串流檢查權限拒絕、取消、未入鏡、停止、模型按需載入和自訂對應。要測試真實辨識、校準、雙手獨立進出畫面、鏡像、VRM 和 GLB 定格結果，可在測試環境取用 MediaPipe 測試圖。測試不會啟用實體攝影機，測試圖不需加入專案。
 

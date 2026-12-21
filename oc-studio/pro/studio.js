@@ -325,7 +325,7 @@ export class FaceStudio {
       const frame = (time) => {
         if (!this.enabled || this.model !== model) return
         this.raf = requestAnimationFrame(frame)
-        if (document.hidden) return
+        if (document.hidden || document.documentElement.hasAttribute('data-oc-paused')) return
         this.actor.tick(time)
         if (this.output.connected)
           this.output.send(() => ({ type: 'avatar', version: 1, time, ...model.streamPose() }), time)

@@ -856,6 +856,7 @@ export function setupCapture(api) {
     if (document.hidden) hide()
   })
   window.addEventListener('pagehide', hide)
+  window.addEventListener('oc-studio-suspend', hide)
   // Shared links can open a clean studio, never the camera itself.
   if (fromLibrary) {
     try {

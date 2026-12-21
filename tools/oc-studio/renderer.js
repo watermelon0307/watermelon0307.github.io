@@ -477,7 +477,13 @@ export async function openModel(blob, onAxis, onTime) {
   function loop(time) {
     if (!active) return
     raf = requestAnimationFrame(loop)
-    if (document.hidden || time - prev < (onRender ? 6 : 15)) return
+    // In the app the studio may be covered without a document visibility event.
+    if (
+      document.hidden ||
+      document.documentElement.hasAttribute('data-oc-paused') ||
+      time - prev < (onRender ? 6 : 15)
+    )
+      return
     // Limit the pixel cost only while simultaneous inference and rendering
     // cannot keep up. Restore full quality for editing and still photos.
     const frameMs = time - prev
