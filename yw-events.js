@@ -65,11 +65,11 @@
       for (const src of sources) if (typeof stored?.[src]==='boolean') p[src]=stored[src];
       return {version:VERSION,revision:Number.isSafeInteger(stored?.revision)?stored.revision:0,allowed:p};
     }
-    function permitted(row,p){
+    function permitted(row,p,onVisit){
       const type=known(row.topic)&&topics[row.topic];
       if (!type || !p.allowed[type.source] || !validId(row.ref) ||
           (type.actor ? !validId(row.actor) : row.actor!=='')) return false;
-      try { return host.current()===true && host.allowed(row.topic,row.actor,row.ref)===true; }
+      try { return host.current()===true && host.allowed(row.topic,row.actor,row.ref,onVisit)===true; }
       catch { return false; }
     }
     function forget(where,...args) {
@@ -139,8 +139,7 @@
       const at=assertCurrent();
       if (!Number.isSafeInteger(id) || id<1 || !Number.isSafeInteger(rev) || rev<1) throw problem(400,'invalid_id');
       const out=db.tx(()=>{
-        const r=lookup(id);
-        if (!r || !permitted(r,policy()) || r.created_at<at-TTL) throw problem(404,'unavailable');
+        const r=visible(id);
         if (r.revision!==rev) throw problem(409,'revision');
         if (r.revision>=48 && command!=='cancel') throw problem(409,'limit');
         const can={pending:['cancel','defer','deliver'],failed:['retry','cancel'],done:['replay']};
@@ -210,8 +209,13 @@
       let next=null;
       for (const r of rows.slice(0,120)) {
         next=r.id;
-        if (!permitted(r,p)) continue;
+        // Get the actual attendance time from the same permission check.
+        // It is never copied into the outbox or the workspace preview.
+        let visitedAt;
+        const visit=r.topic==='club.visit' || r.topic==='world.visit';
+        if (!permitted(r,p,visit ? t=>{if(validTime(t) && t<=r.created_at)visitedAt=t;} : undefined)) continue;
         items.push({id:r.id,topic:r.topic,revision:r.revision,status:r.status,attempts:r.attempts,
+          ...(visitedAt ? {visitedAt} : {}),
           createdAt:r.created_at,dueAt:r.due_at,deliveredAt:r.delivered_at,
           actor:topics[r.topic].actor ? r.actor : null,
           label:topics[r.topic].actor ? String(host.name?.(r.actor)||'').slice(0,48) : ''});
@@ -221,20 +225,46 @@
     }
     // The OS subscribes to approved, committed receipts only. No label,
     // actor, private reference or durable identifier crosses this boundary.
-    function latest() {
+    function latest(selected) {
       const at=assertCurrent(),p=policy();
       if (!sources.some(k=>p.allowed[k]))return null;
-      const rows=db.all(`SELECT e.topic,e.actor,e.ref,a.delivered_at
+      const rows=db.all(`SELECT e.id,e.revision,e.topic,e.actor,e.ref,a.delivered_at
         FROM core_activity a JOIN core_events e ON e.id=a.event_id
         WHERE a.delivered_at<=? AND e.created_at BETWEEN ? AND ? AND e.status='done'
         ORDER BY a.delivered_at DESC,a.event_id DESC LIMIT 24`,at,at-TTL,at);
       const row=rows.find(r=>permitted(r,p));
-      return row ? {topic:row.topic,at:row.delivered_at} : null;
+      if(!row)return null;
+      if(typeof selected==='function')selected({id:row.id,revision:row.revision,at:row.delivered_at});
+      return {topic:row.topic,at:row.delivered_at};
+    }
+    // Workspace shows delivery order while the journal is in creation order.
+    // Start with exactly the selected record, even if it was replayed long
+    // after creation. Never silently select a replacement with the same date.
+    function focus({id,revision,at}={}) {
+      const row=visible(id);
+      if(row.status!=='done' || row.revision!==revision)throw problem(409,'revision');
+      const page=list({before:id+1});
+      const first=page.items[0];
+      if(first?.id!==id || first.revision!==revision || first.deliveredAt!==at)throw problem(409,'revision');
+      return page;
+    }
+    function visible(id){
+      const now=assertCurrent();
+      const row=Number.isSafeInteger(id) && id>0 && lookup(id);
+      if(!row || row.created_at<now-TTL || row.created_at>now || !permitted(row,policy()))
+        throw problem(404,'unavailable');
+      return row;
+    }
+    // Internal adapter only. No private references go on a card, navigation
+    // URL, activity preview, delivery event or audit response.
+    function visit(id,revision) {
+      const r=visible(id);
+      if(r.topic!=='club.visit' && r.topic!=='world.visit')throw problem(404,'unavailable');
+      if(r.revision!==revision)throw problem(409,'revision');
+      return {topic:r.topic,actor:r.actor,ref:r.ref};
     }
     function history(id){
-      const now=assertCurrent();
-      const row=Number.isSafeInteger(id)&&lookup(id);
-      if(!row || !permitted(row,policy()) || row.created_at<now-TTL)throw problem(404,'unavailable');
+      visible(id);
       return db.all('SELECT at,op,revision FROM core_audit WHERE event_id=? ORDER BY revision',id);
     }
     function revoke(actor){
@@ -243,7 +273,7 @@
       db.tx(()=>forget('actor=?',actor));
       wake(true);
     }
-    return Object.freeze({post,drain,list,latest,history,configure,dispatch,revoke});
+    return Object.freeze({post,drain,list,latest,history,configure,dispatch,revoke,visit,focus});
   }
   const api=Object.freeze({open,topics,sources});
   if (typeof module==='object' && module.exports)module.exports=api;

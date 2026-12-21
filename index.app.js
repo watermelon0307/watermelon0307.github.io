@@ -38302,6 +38302,7 @@ function ywTpPeerBook(e,id,change) {
 }
 function ywTpReview(e){
   ywTpOffers.delete(e.db);
+  ywCoreHandles.get(e.db)?.visits.clear();
   // Even an off/on cycle must require a fresh decision to call a model.
   const offers=ywOutingOffers.get(e.db);
   if(offers)for(const [key,ticket] of offers)if(ticket.approval)offers.delete(key);
@@ -49200,7 +49201,7 @@ function ywV1List(e, moved) {
 // from native domain operations to the local inbox. A replay never calls
 // the producer, an external tool, a model, a notification or the wallet.
 const ywCoreHandles=new WeakMap();
-function ywCoreAllowed(e,topic,id,ref) {
+function ywCoreAllowed(e,topic,id,ref,onVisit) {
   if (topic==='agenda.change') return true;
   if (topic==='journey.stamp')return ywWorldTrips(e,ywCoreHandle(e)).visible(id,ref);
   if (topic==='file.change'||topic==='table.saved'||topic==='stage.saved'||topic==='stage.finished') {
@@ -49217,23 +49218,49 @@ function ywCoreAllowed(e,topic,id,ref) {
   }
   if (ywSoulPermission(e,ch)!=='running' || pi(ch) && !QS('schedule',bg(e,ch,true,false).stage,true)) return false;
   if (topic==='life.day') return true;
-  if (topic!=='club.visit' && topic!=='world.visit') return false;
-  const N=globalThis.YWAngel, cfg=N?.cfg(e.db), world=topic==='world.visit';
-  const since=world?cfg?.worldSince:cfg?.participateSince;
-  if (!since || !(world?cfg.world && cfg.worldActors:cfg.participate)) return false;
-  const a=e.db.get("SELECT id,ai,mine,active FROM an_accounts WHERE id=? AND mine=1",id);
-  if (!a || !ywAnPermit(e,a,world?'world':'event')) return false;
-  const pos=ref.lastIndexOf(':');
-  if (pos<1) return false;
-  return !!e.db.get(`SELECT 1 FROM an_visits v JOIN an_events x ON x.id=v.event AND x.ver=v.ver
-    JOIN an_posts p ON p.id=x.ref AND p.event=x.id AND p.deleted=0 AND p.vis='public'
-    WHERE v.account=? AND v.event=? AND v.ver=? AND v.source='rule' AND x.spread<>2 AND x.src=?
-    AND v.arrived_at>=? AND v.until_at<=? AND NOT EXISTS (SELECT 1 FROM an_blocks WHERE target=v.account)
-    AND (x.src='city' OR EXISTS (SELECT 1 FROM an_communities c
-      JOIN an_members m ON m.community=c.id AND m.account=v.account
-      JOIN an_members u ON u.community=c.id AND u.account='me'
-      WHERE c.id=x.community AND c.archived_at IS NULL AND MAX(m.created_at,u.created_at)<=v.arrived_at))`,
-    id,ref.slice(0,pos),Number(ref.slice(pos+1)),world?'city':'user',since,e.now().getTime());
+  const visit=ywCoreVisit(e,topic,id,ref,ch);
+  if(visit)onVisit?.(visit.at);
+  return !!visit;
+}
+function ywCoreVisit(e,topic,id,ref,ch=zA(e.db,id)) {
+  if(topic!=='club.visit' && topic!=='world.visit')return null;
+  const v=globalThis.YWAngel?.visitSource?.(ywEventBridge(e),id,ref,topic==='world.visit');
+  if(!v || !Number.isSafeInteger(ch?.createdAt) || ch.createdAt>v.at)return null;
+  const hidden=ywLifeHidden(e,id).map(r=>r.id);
+  if(hidden.length && e.db.get("SELECT 1 FROM footprints WHERE character_id=? AND kind='life' AND created_at=? "+
+      "AND id IN (SELECT value FROM json_each(?)) LIMIT 1",id,v.at,JSON.stringify(hidden)))return null;
+  return {...v,born:ch.createdAt};
+}
+// The shell carries an opaque, one-use ticket. Both views resolve the
+// current receipt. Its event, actor and post never go in a browser URL.
+function ywCoreVisitTicket(e,h,id,body) {
+  const fail=status=>{throw Object.assign(new Error('unavailable'),{status});};
+  const wall=Date.now(),now=e.now().getTime(), next=id===null, issued=h.visits;
+  for(const [token,r] of issued)if(wall<r.wall || wall-r.wall>=60000 || now<r.now || now-r.now>=60000)issued.delete(token);
+  if(Object.keys(body).length!==1)return fail(400);
+  const p=next?issued.get(body.token):null;
+  if(next) {
+    if(typeof body.token!=='string' || !p)return fail(409);
+    issued.delete(body.token);
+    id=p.id;
+  }
+  const revision=next?p.revision:body.revision;
+  if(!Number.isSafeInteger(id) || id<1 || !Number.isSafeInteger(revision) || revision<1)return fail(400);
+  const {topic,actor,ref}=h.events.visit(id,revision), source=ywCoreVisit(e,topic,actor,ref);
+  if(!source || !h.current())return fail(404);
+  const stamp=JSON.stringify([topic,actor,ref,source.at,source.post,source.born]);
+  if(next){
+    if(p.stamp!==stamp)return fail(409);
+    // Read the same viewer-filtered detail as ANGEL in this turn. A later
+    // generic lookup could outlive the permission which allowed this jump.
+    const post=globalThis.YWAngel.post(ywAnD(e),source.post);
+    if(!h.current() || post?.id!==source.post)return fail(404);
+    return {post};
+  }
+  while(issued.size>=32)issued.delete(issued.keys().next().value);
+  const token=Ze("visit_")+Lo.randomBytes(12).toString("hex");
+  issued.set(token,{id,revision,stamp,now,wall});
+  return {token};
 }
 function ywCoreHandle(e) {
   const api=globalThis.YWCoreEvents;
@@ -49246,12 +49273,15 @@ function ywCoreHandle(e) {
     !gF && !ywRestoreTransaction && ywBurstCurrent(e);
   const refresh=scope=>source.bus.publish({type:'refresh',scope});
   const events=api.open({db:e.db,current,now:()=>source.now().getTime(),
-    allowed:(t,id,ref)=>ywCoreAllowed(source,t,id,ref),
+    allowed:(t,id,ref,onVisit)=>ywCoreAllowed(source,t,id,ref,onVisit),
     name:id=>zA(e.db,id)?.name,
-    changed:privateChange=>refresh(privateChange?'core:privacy':'core:changes'),
+    changed:privateChange=>{
+      if(privateChange && h){h.visits.clear();h.preview=null;}
+      refresh(privateChange?'core:privacy':'core:changes');
+    },
     delivered:ev=>source.bus.publish({type:'core',topic:ev.topic,receipt:ev.id})
   });
-  h={events,current,next:0,busy:false};
+  h={events,current,next:0,busy:false,visits:new Map(),preview:null};
   ywCoreHandles.set(e.db,h);
   return h;
 }
@@ -49481,8 +49511,27 @@ function ywCoreApp(e) {
   };
   api.get('/api/core/activity',c=>{
     if(!ywBurstCurrent(A) || !A.db.getSetting('core.permissions.v1',null))return c.json({recent:null});
-    return run((_,h)=>({recent:h.events.latest()}))(c);
+    c.header('Cache-Control','no-store');
+    return run((_,h)=>{
+      if(c.req.query('link')!=='1')return {recent:h.events.latest()};
+      // One opaque handle per open profile, no record key in the workspace.
+      let selected=null;
+      const recent=h.events.latest(row=>{selected=row;});
+      if(!selected){h.preview=null;return {recent:null};}
+      const old=h.preview;
+      if(old?.id!==selected.id || old.revision!==selected.revision || old.at!==selected.at)
+        h.preview={...selected,token:'receipt_'+Lo.randomBytes(20).toString('hex')};
+      return {recent,token:h.preview.token};
+    })(c);
   });
+  api.post('/api/core/activity/open',run((c,h,b)=>{
+    c.header('Cache-Control','no-store');
+    const p=h.preview;
+    if(typeof b.token!=='string' || Object.keys(b).length!==1)throw Object.assign(Error('invalid_request'),{status:400});
+    if(!p || b.token!==p.token)throw Object.assign(Error('unavailable'),{status:409});
+    h.preview=null;
+    return h.events.focus(p);
+  }));
   api.get('/api/core/extensions/log',run((c,h)=>ywExtensionService(A,h).log(c.req.query('before'))));
   api.get('/api/core/extensions/inspect/:id',run((c,h)=>ywExtensionService(A,h).inspect(c.req.param('id'))));
   api.post('/api/core/extensions/enable',run((c,h,b)=>ywExtensionService(A,h).enable(b)));
@@ -49617,6 +49666,14 @@ function ywCoreApp(e) {
     return h.events.list({source:c.req.query('source')||null,before:before?Number(before):null});
   }));
   api.get('/api/core/events/:id',run((c,h)=>({log:h.events.history(Number(c.req.param('id')))})));
+  api.post('/api/core/events/:id/source',run((c,h,b)=>{
+    c.header('Cache-Control','no-store');
+    return ywCoreVisitTicket(A,h,Number(c.req.param('id')),b);
+  }));
+  api.post('/api/core/sources/visit',run((c,h,b)=>{
+    c.header('Cache-Control','no-store');
+    return ywCoreVisitTicket(A,h,null,b);
+  }));
   api.put('/api/core/permissions',run((c,h,b)=>h.events.configure(b)));
   api.post('/api/core/events/:id',run((c,h,b)=>{
     const r=h.events.dispatch(Number(c.req.param('id')),b.revision,b.command);

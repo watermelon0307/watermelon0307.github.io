@@ -759,7 +759,11 @@
     if (db.get('SELECT 1 FROM an_events WHERE id=?',id) || db.get('SELECT 1 FROM an_world WHERE day=?',day))return null;
     const key=previous?worldNext(previous):'square';
     const [level,topic,,body,left,right]=WORLD_SCENES[key];
-    const start=Math.ceil((now+WORLD_GRACE)/WORLD_GRACE)*WORLD_GRACE, end=start+2*H;
+    // Give at least thirty real minutes, then align with the observer's
+    // local :00 / :30, including UTC+05:45 and repeated hours in autumn.
+    const first=now+WORLD_GRACE, at=new Date(first);
+    const remainder=first-at.getTimezoneOffset()*60000;
+    const start=first+((WORLD_GRACE-remainder%WORLD_GRACE)%WORLD_GRACE), end=start+2*H;
     const title=worldTitle(key,start);
     const info={event:id,day,scene:key,level,topic,left_label:left,right_label:right,starts_at:start,ends_at:end,opened_at:now,ref:post,title,body};
     db.run("INSERT INTO an_events(id,title,body,src,ref,actors,spread,created_at,starts_at,ends_at,ver) VALUES(?,?,?,'city',?,'[]',1,?,?,?,1)",
@@ -1345,6 +1349,31 @@
     };
   }
 
+  // A receipt may be older than the current page of outings. Resolve a
+  // single committed visit with its original RSVP. Never consult peers,
+  // private schedules, models or the current list of recommended posts.
+  function visitSource(D,id,ref,world){
+    if(!id || typeof ref!=='string' || typeof world!=='boolean' ||
+        typeof D?.current!=='function' || typeof D.allowed!=='function' || !current(D))return null;
+    const split=ref.lastIndexOf(':'),ver=Number(ref.slice(split+1));
+    if(split<1 || !Number.isSafeInteger(ver) || ver<1 || String(ver)!==ref.slice(split+1))return null;
+    const db=D.db, now=D.now(), c=cfg(db),since=world?c.worldSince:c.participateSince;
+    if(!Number.isSafeInteger(now) || c.freq==='off' || !(since>0 && since<=now) ||
+        !(world?c.world && c.worldActors:c.participate))return null;
+    const event=ref.slice(0,split);
+    const row=db.get("SELECT a.id,a.active,a.ai,a.mine,e.starts_at,e.ends_at,e.spread,p.id AS post,p.basis,r.updated_at "+
+      (world?WORLD_HISTORY:EVENT_FROM+AGREED)+
+      " AND a.id=? AND e.id=? AND e.ver=? AND p.kind<>'story' AND NOT EXISTS(SELECT 1 FROM an_blocks b WHERE b.target=p.author)",
+      id,event,ver);
+    if(!row || !row.post || !allowed(D,row,world?'world':'event'))return null;
+    const v=db.get("SELECT arrived_at,until_at FROM an_visits WHERE account=? AND event=? AND ver=? AND source='rule'",id,event,ver);
+    const at=v?.arrived_at,end=v?.until_at,until=eventWindow(row,now).endsAt,basis=J(row.basis,null);
+    if(!basis || typeof basis!=='object' || Array.isArray(basis) || basis.crisis || !until ||
+        !Number.isSafeInteger(at) || !Number.isSafeInteger(end) || end<=at || end>Math.min(now,until) ||
+        !Number.isSafeInteger(row.updated_at) || row.updated_at<=0 ||
+        at<Math.max(since,row.updated_at,row.starts_at,now-30*DAY) || !current(D))return null;
+    return {post:row.post,at};
+  }
   function acceptedAt(D,id,visit) {
     const {at,until,ver}=visit,db=D.db,c=cfg(db),now=D.now(),city=String(visit.id).startsWith('ev_city_');
     if (!(city ? worldRoles(D,c) && hasTable(db,'an_world') : participating(D,c)) ||
@@ -3462,7 +3491,7 @@
     sync: sync, tick: tick, review: review, recast: recast, home: home, feed: feed, stories: stories, post: post, account: account, people: people, notes: notes, readNotes: readNotes,
     events: events, communities: communities, community: community, join: join, write: write,
     // 社團活動（K2）：開始時間、你的表態、改時間（版本）、改期通知、開始前提醒；遷移步驟 an:mig:events
-    eventWindow, checkIn, clubSlots, plansFor, roleAgenda, roleOutings, recordVisits, changedPermission, planInvitations:decideEvents,
+    eventWindow, checkIn, clubSlots, plansFor, roleAgenda, roleOutings, visitSource, recordVisits, changedPermission, planInvitations:decideEvents,
     advanceWorld, chooseWorld,
     event: eventOf, rsvp: rsvp, reschedule: reschedule, eventNotices: eventNotices, eventReminders: eventReminders, tellEvent: tellEvent, REMIND_LEAD: REMIND_LEAD, RSVP_AHEAD: RSVP_AHEAD,
     // 社團（K1）：你建立的社團（建立、編輯、邀請角色、封存／恢復）；遷移步驟 an:mig:clubs
