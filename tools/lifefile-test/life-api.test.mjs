@@ -83,6 +83,8 @@ function mkDb() {
       finally { depth--; }
     }
   };
+  db.setSetting = (k, v) => db.run('INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', k, J(v));
+  db.getSetting = (k, d) => { const r = db.get('SELECT value FROM settings WHERE key = ?', k); return r ? JSON.parse(r.value) : d; };
   return db;
 }
 /** 塞一列：沒給的 NOT NULL 欄位（沒有預設值）自動補 0 或 'x' */
@@ -379,7 +381,11 @@ try {
     eq(F.calls.map((c) => c[0] === 'wipe' ? ['wipe', c[1], c[2].forget] : ['sys', c[1]]), [['wipe', 'conv_c1', false], ['sys', '你和阿澈把關係重新來過了，TA 還記得你們說過的事。']], '聊天紀錄照舊清掉、系統訊息照舊');
 
     db = fresh(); F.calls.length = 0;
+    db.setSetting('life:outings:v1:c1',{on:true});
+    db.setSetting('life:outings:v1:c2',{on:true});
     const r2 = F.ywRelReset({ db, now: () => new Date(T0 + DAY) }, { id: 'c1', name: '阿澈' }, { keepMemory: false, clearLife: true });
+    eq(db.getSetting('life:outings:v1:c1').on,false,'清除自己的生活時同步撤回社交足跡授權');
+    eq(db.getSetting('life:outings:v1:c2').on,true,'其他角色授權不變');
     eq(r2, { ok: true, life: 'cleared' }, '勾了「也一起清掉」：回傳「清掉了」');
     eq(ids(db, 'inner_state', 'character_id'), ['c2'], '內心生活文件整份清掉（只有這位）');
     eq(ids(db, 'footprints'), ['fp_art_c2_g', 'fp_goal_c2_g', 'fp_life_c2_l1', 'fp_xc1', 'fp_xc2', 'fp_yc1', 'fp_yc2', 'fp_zc1', 'fp_zc2'], '只刪引擎寫的生活／作品／成長足跡；一起做過的事的足跡、別的角色都不動');
@@ -474,8 +480,6 @@ try {
   section('生命檔案：查看來源、這段不對（L2）');
   {
     const db = mkDb(), now = T0 + 40 * DAY, at = T0 + 10 * DAY;
-    db.setSetting = (k, v) => db.run('INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', k, J(v));
-    db.getSetting = (k, d) => { const r = db.get('SELECT value FROM settings WHERE key = ?', k); return r ? JSON.parse(r.value) : d; };
     let streamed = 0;
     const E = (o = {}) => ({ db, now: () => new Date(now), data: { tuning: TU }, llm: { get: () => ({ name: 'openai', stream: () => { streamed++; throw new Error('不能叫模型'); } }) }, longTerm: o.longTerm });
     const ch = { id: 'c1', name: '阿澈', kind: 'custom', data: {} };

@@ -48,6 +48,7 @@ await withAngel(async (page,base)=>{
   const shot=async label=>{
     assert(await f.locator('#ansheet .an-sh-b').evaluate(b=>b.scrollWidth<=b.clientWidth+1),'sheet overflow');
     if(!dir)return;
+    await f.locator('#antoast.on').waitFor({state:'hidden',timeout:6500});
     await mkdir(dir,{recursive:true});
     await page.screenshot({path:join(dir,'club-'+width+'-'+label+'.png'),animations:'disabled',scale:'css'});
   };
