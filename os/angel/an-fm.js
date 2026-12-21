@@ -198,13 +198,22 @@
     const box=AN.panel({title:'原創電台',key:'fm-album',body:AN.skel(3)});
     const section=album={box};
     try{
-      const module=await import('../air/album.mjs');
+      const [module,files]=await Promise.all([
+        import('../air/album.mjs'),
+        AN.LIVE&&AN.W?.api?import('../air/program-file.mjs'):null
+      ]);
       if(album!==section||!box.isConnected||!profile())return;
       box.innerHTML='<div data-no-press data-records></div>';
       const opt=AN.LIVE?{personal:true,storage:{
         read:()=>AN.api('/api/an/fm/album'),
         save:value=>AN.api('/api/an/fm/album',value)
       }}:{};
+      if(files)opt.library={
+        list:cursor=>files.listPrograms(AN.W,cursor),
+        read:row=>files.readProgram(AN.W,row),
+        prepare:files.musicCopy,
+        save:({name,copy})=>files.saveCopy(AN.W,copy,name)
+      };
       section.player=module.mountAlbum(box.firstElementChild,{...opt,radio,current:()=>album===section&&profile()});
     }catch(e){
       if(album===section)box.innerHTML=AN.fail(e);

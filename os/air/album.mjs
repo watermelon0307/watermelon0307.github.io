@@ -1,4 +1,5 @@
-import {trackNames,ScorePlayer,lengthMs} from './music.mjs';
+import {mountAlbumList} from './album-list.mjs';
+import {trackNames,ScorePlayer,lengthMs,albumPoint} from './music.mjs';
 import {makeWav,gain} from './wav.mjs';
 export {makeWav};
 
@@ -106,13 +107,16 @@ function cover(personal,radio){
     <div class="af-level">${glyph('volume')}<input data-vol type="range" min="0" max="100" value="48" aria-label="音量"><output data-percent>48%</output></div>
     <small data-remain></small>
     ${radio?'<button type="button" data-ride>隨行收聽　·　切換應用繼續聽</button>':''}
+    ${radio?'<small data-handoff></small>':''}
     <p class="af-alert" role="alert" data-issue></p><p class="af-alert" data-store-issue></p>
   </section>
   <section class="af-list" aria-label="曲目清單">
     <div class="af-tools">
       <button type="button" data-record="all" aria-pressed="true">全部曲目</button>
       <button type="button" data-record="filter" aria-pressed="false">我的收藏</button>
+      <button type="button" data-record="custom" aria-pressed="false" hidden>自選</button>
     </div>
+    <details class="af-arrange"></details>
     <p data-empty hidden>在上方按愛心收藏曲目。點「全部曲目」可回到完整歌單。</p>
     <ol>${order.map((key,i)=>`<li data-track="${key}">
       <button type="button" data-record="choose" data-id="${key}" aria-label="播放${trackNames[key]}">
@@ -127,7 +131,7 @@ function cover(personal,radio){
     <div data-ready role="status"></div>
   </footer>`;
 }
-export function mountAlbum(root,{storage=publicStorage(),current=()=>true,personal=false,radio}={}){
+export function mountAlbum(root,{storage=publicStorage(),current=()=>true,personal=false,radio,library,shared}={}){
   const $=q=>root.querySelector(q), btn=x=>$('[data-record="'+x+'"]');
   root.classList.add('af-records');
   root.innerHTML=cover(personal,radio);
@@ -136,12 +140,29 @@ export function mountAlbum(root,{storage=publicStorage(),current=()=>true,person
   const events=new AbortController(), watch=(el,name,cb)=>el.addEventListener(name,cb,{signal:events.signal});
   const player=new ScorePlayer(finish,gain);
   let track=order[0],ms=0,playing=false,starting=false,ended=false,pressed=false;
+  let handoff=false;
   let seq=0,request=0,tick=0,deadline=0,alarm=0,slept=false;
-  let filtered=false,bag=[],history=[],rendering=false,blobUrl='',closing=false;
+  let filtered=false,custom=false,selection=[],bag=[],history=[],rendering=false,blobUrl='',closing=false;
   let likes=[],revision=0,canStore=false,tail=Promise.resolve(),lastSaved='',fresh=true;
   const present=()=>!closing&&root.isConnected&&current();
   const live=()=>present()&&!document.hidden;
-  const queue=()=>filtered?order.filter(t=>likes.includes(t)):order;
+  const queue=()=>custom?selection:filtered?order.filter(t=>likes.includes(t)):order;
+  const editor=mountAlbumList($('.af-arrange'),{
+    on:watch,current:present,likes:()=>likes,library,shared:personal?null:shared,
+    apply(keys,autostart=false){
+      if(!live()||pressed)return false;
+      if(!keys.includes(track)&&(starting||playing))pause(true);
+      selection=keys;
+      collection('custom');
+      btn('custom').focus({preventScroll:true});
+      if(autostart){
+        mode.value='once';
+        start(keys[0],0);
+        btn('toggle').scrollIntoView({block:'center'});
+      }
+      return true;
+    }
+  });
   const position=()=>playing&&player.context?Math.round(Math.max(0,Math.min(lengthMs-1,
     (player.context.currentTime-player.origin)*1000))):ms;
   const clock=value=>{
@@ -156,11 +177,18 @@ export function mountAlbum(root,{storage=publicStorage(),current=()=>true,person
     elTitle.textContent=trackNames[track];
     $('[data-subtitle]').textContent=notes[track];
     $('[data-status]').textContent=(starting?'正在準備':playing?'播放中':slept?'定時已到':ended?'已播完':ms?'已暫停':'準備播放')+
-      '　/　'+num(order.indexOf(track)+1);
+      '　/　'+(queue().includes(track)?num(queue().indexOf(track)+1):'清單外');
     const toggle=btn('toggle');
     toggle.innerHTML=glyph(playing?'pause':'play');
     toggle.setAttribute('aria-label',playing?'暫停':ended?'重新播放':'播放');
-    const noSelection=filtered&&likes.length===0;
+    const list=queue();
+    const noSelection=!list.length;
+    if(radio){
+      $('[data-ride]').disabled=noSelection||handoff;
+      $('[data-handoff]').textContent=noSelection?'先收藏曲目或選擇其他歌單。':
+        (custom?'自選歌單':filtered?'我的收藏':'全部曲目')+' · '+list.length+' 首。隨行時'+
+        (!ended&&list.includes(track)?'從目前位置':'從第一首')+'依序播到結尾。';
+    }
     toggle.disabled=starting||(!playing&&noSelection);
     btn('previous').disabled=btn('next').disabled=noSelection;
     btn('like').setAttribute('aria-pressed',String(likes.includes(track)));
@@ -168,11 +196,15 @@ export function mountAlbum(root,{storage=publicStorage(),current=()=>true,person
     btn('like').disabled=remember.disabled=!canStore;
     btn('filter').textContent='我的收藏 · '+likes.length;
     btn('filter').setAttribute('aria-pressed',String(filtered));
-    btn('all').setAttribute('aria-pressed',String(!filtered));
+    btn('custom').hidden=!selection.length;
+    btn('custom').textContent='自選 · '+selection.length;
+    btn('custom').setAttribute('aria-pressed',String(custom));
+    btn('all').setAttribute('aria-pressed',String(!filtered&&!custom));
     $('[data-empty]').hidden=!filtered||likes.length>0;
     for(const row of root.querySelectorAll('[data-track]')){
       const k=row.dataset.track,liked=likes.includes(k);
-      row.hidden=filtered&&!liked;
+      row.hidden=!list.includes(k);
+      row.querySelector('.af-count').textContent=num(list.indexOf(k)+1);
       row.classList.toggle('active',track===k);
       row.classList.toggle('sounding',playing&&track===k);
       row.classList.toggle('liked',liked);
@@ -289,9 +321,15 @@ export function mountAlbum(root,{storage=publicStorage(),current=()=>true,person
     if(ended||!list.includes(track))start(list[0],0);
     else start(track,ms);
   }
-  function collection(on){
-    filtered=on;
-    bag=[];history=[];draw();
+  function collection(which){
+    if(which==='custom'&&!selection.length)return;
+    filtered=which==='filter';custom=which==='custom';
+    bag=[];history=[];
+    const list=$('.af-list ol');
+    // Keep keyboard focus order and the visible order in sync.
+    for(const k of new Set([...(custom?selection:[]),...order]))
+      list.append($('[data-track="'+k+'"]'));
+    draw();
   }
   function revoke(){
     if(blobUrl)URL.revokeObjectURL(blobUrl);
@@ -333,24 +371,25 @@ export function mountAlbum(root,{storage=publicStorage(),current=()=>true,person
       bag=[];history=[];
       draw();save(true);
     }
-    if(k==='all'||k==='filter')collection(k==='filter');
+    if(k==='all'||k==='filter'||k==='custom')collection(k);
     if(k==='render')render();
   });
   if(radio)watch($('[data-ride]'),'click',async e=>{
     const button=e.currentTarget;
     if(!live()||button.disabled)return;
     issue.textContent='';
-    button.disabled=true;
+    button.disabled=handoff=true;
     try{
       await radio.openRadio('fair',()=>{
         if(!live()||pressed)return null;
         if(timer.value)throw Error('原定時仍有效。請先取消定時，再於隨行收聽內設定。');
-        const point=order.indexOf(track)*lengthMs+position();
+        const point=albumPoint(queue(),track,position(),ended);
+        if(!point)throw Error('目前歌單沒有曲目。');
         pause(true);
-        return {ms:ended?0:point,volume:Number(vol.value)/100};
+        return {...point,volume:Number(vol.value)/100};
       });
     }catch(error){if(present())issue.textContent='隨行收聽無法開啟。'+error.message;}
-    finally{button.disabled=false;}
+    finally{handoff=false;if(present())draw();}
   });
   watch(remember,'change',()=>save(true));
   watch(vol,'input',()=>{
@@ -387,7 +426,7 @@ export function mountAlbum(root,{storage=publicStorage(),current=()=>true,person
   return {
     ready,suspend,
     async destroy(){
-      if(!closing){suspend();closing=true;events.abort();revoke();}
+      if(!closing){suspend();closing=true;events.abort();editor.destroy();revoke();}
       await tail;
     }
   };

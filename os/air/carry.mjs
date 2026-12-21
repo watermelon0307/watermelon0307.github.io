@@ -2,14 +2,17 @@
 // external player, or room is needed after the handoff.
 import {storyById,storyList,adjacentStory} from './letters.mjs';
 import {readEpisode} from './offline-story.mjs';
-import {trackNames,lengthMs,ScorePlayer} from './music.mjs';
+import {trackNames,lengthMs,ScorePlayer,albumTracks} from './music.mjs';
 import {gain} from './wav.mjs';
 
-const album={
-  title:'晴雨之間',
-  total:lengthMs*Object.keys(trackNames).length,
-  chapters:Object.values(trackNames).map((name,i)=>({name,from:i*lengthMs}))
-};
+const originalOrder=Object.keys(trackNames);
+function album(tracks){
+  return {
+    title:'晴雨之間',
+    total:lengthMs*tracks.length,
+    chapters:tracks.map((id,i)=>({name:trackNames[id],from:i*lengthMs,origin:originalOrder.indexOf(id)*lengthMs}))
+  };
+}
 
 const format=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
 const time=(n,total)=>Number.isFinite(n)?Math.round(Math.max(0,Math.min(total-1,n))):0;
@@ -59,10 +62,12 @@ const template=`
     <footer><span role="status"></span><button type="button" data-stop>結束收聽</button></footer>
   </section>`;
 
-export function createRadio({id,ms,rate,volume},{valid,finish,change}){
+export function createRadio({id,ms,rate,volume,tracks:ids},{valid,finish,change}){
   let story=storyById(id),through=id;
   if(!story&&id!=='fair')throw Error('找不到這一集。');
-  let {title,total,chapters}=story||album;
+  const tracks=story?null:albumTracks(ids===undefined?originalOrder:ids);
+  if(!story&&!tracks)throw Error('歌單無法使用，請重新選曲。');
+  let {title,total,chapters}=story||album(tracks);
   const speed=story&&[.85,1.15,1.3].includes(rate)?rate:1;
   const sheet=document.createElement('dialog');
   if(typeof sheet.showModal!=='function')throw Error('此瀏覽器無法使用隨行收聽，可以在電台直接播放。');
@@ -88,7 +93,7 @@ export function createRadio({id,ms,rate,volume},{valid,finish,change}){
       queue.hidden=!rest.length;
       $('[data-traffic]').hidden=!rest.length;
     }
-    end.options[0].textContent=through===id?'整集播完':'播完選定集數';
+    end.options[0].textContent=story?(through===id?'整集播完':'播完選定集數'):'播完歌單';
   }
   program();
   const lifetime=new AbortController();
@@ -97,7 +102,6 @@ export function createRadio({id,ms,rate,volume},{valid,finish,change}){
   let drag=false,deadline=0,limit=total,alarm,job=0,watchdog,tick;
   const audio=story?document.createElement('audio'):null;
   const player=story?null:new ScorePlayer(nextTrack,gain);
-  const tracks=Object.keys(trackNames);
   if(audio){
     audio.dataset.station=id;
     audio.hidden=true;
@@ -136,11 +140,11 @@ export function createRadio({id,ms,rate,volume},{valid,finish,change}){
     if(clock.textContent!==format(point))clock.textContent=format(point);
     if(part.value!==String(c.from))part.value=String(c.from);
     const words=story?story.cues.find(q=>q.from<=point&&q.to>point)?.text:'';
-    const lyric=words||(story?story.voices+'　·　'+speed+' ×':'原創選集　·　依序播放至結尾');
+    const lyric=words||(story?story.voices+'　·　'+speed+' ×':'共 '+tracks.length+' 首　·　依序播放一次');
     if(line.textContent!==lyric)line.textContent=lyric;
     const caption=retry?'重試':wanted?'暫停':started?'繼續':'播放';
     if(toggle.textContent!==caption)toggle.textContent=caption;
-    change({song:{songId:'fm:'+id+':'+chapter(at).from,name:chapter(at).name,artist:title,album:title,cover:''},
+    change({song:{songId:'fm:'+id+':'+(chapter(at).origin??chapter(at).from),name:chapter(at).name,artist:title,album:title,cover:''},
       radio:id,at:at/1000,duration:total/1000,playing,open:sheet.open,ready:true});
   }
   function note(text){

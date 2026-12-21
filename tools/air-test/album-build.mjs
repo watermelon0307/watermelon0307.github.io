@@ -10,7 +10,14 @@ const local=s=>s.replace(/^import [^\n]+\n/gm,'');
 // This player only needs single-track rendering. Omit the episode mixer and preview.
 const wav=local(await read('os/air/wav.mjs')).split('// All 48 s cues')[0];
 assert(wav.includes('async function renderTrack(')&&!wav.includes('function renderWav('));
-const album=wav+'\n'+local(await read('os/air/album.mjs')).replace('export {makeWav};','');
+// Only the validated packet codec is needed offline. No file-service
+// endpoint, virtual filesystem, or user identity is embedded in the page.
+const codec=local(await read('os/air/program-file.mjs')).split('export function filename(')[0]
+  .replaceAll('export ','').replace(",base='/api/core/files'",'');
+assert(codec.includes('function validPacket(')&&codec.includes('const serialize=')&&!codec.includes('/api/'));
+const selection=local(await read('os/air/album-list.mjs'));
+const album=wav+'\nconst {validPacket,serialize}=(()=>{\n'+codec+'\nreturn {validPacket,serialize};})();\n'+
+  selection+'\n'+local(await read('os/air/album.mjs')).replace('export {makeWav};','');
 assert(!/^import /m.test(album+music));
 assert(!/<\/script/i.test(album+music)&&!/<\/style/i.test(css));
 const html=`<!doctype html>
@@ -20,7 +27,7 @@ const html=`<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#143d44">
-  <meta name="description" content="餘溫 ANGEL FM《晴雨之間》九首原創曲。瀏覽器直接播放，支援離線、收藏、定時停止及 WAV 匯出。">
+  <meta name="description" content="餘溫 ANGEL FM《晴雨之間》九首原創曲。瀏覽器直接播放，支援離線、自排歌單、收藏、定時停止及 WAV 匯出。">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
   <title>晴雨之間 · ANGEL FM 原創電台</title>
@@ -42,7 +49,7 @@ ${css}  </style>
 <script type="module">
 ${music}
 ${album}
-mountAlbum(document.getElementById('station'));
+mountAlbum(document.getElementById('station'),{shared:location.hash});
 </script>
 </body>
 </html>

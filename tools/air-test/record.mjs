@@ -1,6 +1,8 @@
 // Rebuild with node tools/air-test/record.mjs --write (Chromium + FFmpeg).
 // The recording is never preloaded. It is a native audio fallback on phones
 // that open HTML attachments as text or restrict Web Audio and downloads.
+import {constants} from 'node:fs';
+import {fromCode,listCode} from '../../os/air/album-list.mjs';
 import {createRequire} from 'node:module';
 import {readFile,writeFile,mkdtemp,rm,stat,copyFile} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
@@ -14,14 +16,20 @@ import {trackNames,lengthMs} from '../../os/air/music.mjs';
 // separate attachment. Do not transcode the already compressed album.
 const example=process.argv.includes('--example')?
   JSON.parse(await readFile(new URL('../../docs/angel-fm-example.fm.json',import.meta.url),'utf8')):null;
-const title=example?example.title:'晴雨之間';
-const target=example?process.env.FM_EXAMPLE_FILE:fileURLToPath(new URL('../../docs/angel-fm.mp3',import.meta.url));
+// A short listening code carries no source file title, profile or text.
+// Always render a separate copy, never replace the album or an earlier mix.
+const mixed=process.argv.includes('--mix');
+const selected=mixed?fromCode(process.argv[process.argv.indexOf('--mix')+1]):null;
+if(mixed)assert(selected&&!example,'Use --mix FM1-91 with one to nine distinct digits.');
+const title=mixed?'晴雨之間 · '+listCode(selected):example?example.title:'晴雨之間';
+const target=mixed?process.env.FM_MIX_FILE:example?process.env.FM_EXAMPLE_FILE:fileURLToPath(new URL('../../docs/angel-fm.mp3',import.meta.url));
+if(mixed)assert(target?.endsWith('.mp3')&&!/(?:^|[\\/])angel-fm\.mp3$/.test(target),'Set FM_MIX_FILE to a separate MP3 path.');
 if(example){
   assert(target?.endsWith('.mp3')&&!target.endsWith('/angel-fm.mp3'));
   assert.equal(title,'潮線郵局');
   assert.equal(example.parts.length,4);
 }
-const tracks=example?example.parts.map(p=>p.score):Object.keys(trackNames),rate=44100;
+const tracks=selected||(example?example.parts.map(p=>p.score):Object.keys(trackNames)),rate=44100;
 assert.equal(new Set(tracks).size,tracks.length);
 assert(tracks.every(k=>Object.hasOwn(trackNames,k)));
 const seconds=lengthMs/1000,size=rate*seconds*4;
@@ -43,7 +51,7 @@ async function render(){
       const url=new URL(route.request().url());
       if(url.origin!=='http://127.0.0.1:19021')return route.abort();
       if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8">'});
-      if(!['/album.mjs','/music.mjs','/wav.mjs'].includes(url.pathname))return route.abort();
+      if(!['/music.mjs','/wav.mjs'].includes(url.pathname))return route.abort();
       const body=await readFile(new URL('../../os/air'+url.pathname,import.meta.url));
       return route.fulfill({contentType:'application/javascript',body});
     });
@@ -57,7 +65,7 @@ async function render(){
     for(const track of tracks){
       // Stream the actual WAV samples to the encoder in bounded chunks.
       await page.evaluate(async key=>{
-        const album=await import('./album.mjs');
+        const album=await import('./wav.mjs');
         const file=await album.makeWav(key);
         const pcm=new Uint8Array(await file.arrayBuffer(),44);
         for(let i=0;i<pcm.length;i+=49152){
@@ -128,7 +136,7 @@ try{
   if(process.argv.includes('--write')){
     const output=await render();
     await verify(output);
-    await copyFile(output,target);
+    await copyFile(output,target,mixed?constants.COPYFILE_EXCL:0);
   }else await verify(target);
 }finally{
   await rm(directory,{recursive:true,force:true});

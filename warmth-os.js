@@ -3667,7 +3667,7 @@
       const options = point();
       if (!options) return;
       const session = { radio: id, together: "", remote: null, owner };
-      session.remote = createRadio({ id, ms: options.ms, rate: options.rate, volume: options.volume }, {
+      session.remote = createRadio({ id, ms: options.ms, rate: options.rate, volume: options.volume, tracks: id === "fair" ? options.tracks : undefined }, {
         valid: () => carry === session && radioOwner(owner),
         finish(text) {
           if (carry !== session) return;
