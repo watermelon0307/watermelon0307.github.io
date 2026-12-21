@@ -1,10 +1,12 @@
 // Requires a throwaway loopback Auth/PostgREST/Realtime stack. Setting
 // LOCAL_GENERATION=1 adds the real local Edge and CPU model to the test.
 import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
 import {join} from 'node:path';
 import {mkdir} from 'node:fs/promises';
 import {openPeer,account,sleep,running} from './isolated.mjs';
 import {until} from '../casebook-test/web.mjs';
+import {verifyPair,pairPhoto} from './paired-view.mjs';
 import {withLocalEdge} from '../casebook-test/loopback.mjs';
 
 const base=process.env.LOCAL_SUPABASE_URL;
@@ -37,6 +39,12 @@ async function run(lab){
     const {version}=await u.rpc('guest_review',{...args,p_op:'read'});
     await u.rpc('guest_review',{...args,p_op:'share',p_persona:persona,p_expected:version,p_every:true});
   }
+  // Only in the parallel integration scenario, seed a real public question
+  // addressed to A. A different sender owns it, so this browser must
+  // neither claim that turn nor carry its content into B's model request.
+  const parallel=!!lab&&process.env.LINK_PARALLEL==='1';
+  const side=parallel?await a.rpc('direct_guest',{p_room:room,p_owner:a.me.id,p_key:key,
+    p_body:'仙人掌開花了，園藝社怎麼照顧？',p_client_id:randomUUID(),p_epoch:epoch}):null;
   const p=await openPeer(writer,width,{exactViewport:true});
   const calls=[],wire=[];
   p.on('request',r=>{
@@ -106,14 +114,16 @@ async function run(lab){
   assert.equal(await q('.lk-msg.me').count(),1);
   assert(wire.length>=1&&wire.length<=2);
   assert(wire.every(x=>x.p_owner===b.me.id&&x.p_key===key&&x.p_client_id===wire[0].p_client_id&&x.p_epoch===epoch));
-  const [m]=await read();
+  const messages=await read();
+  if(side)assert.equal(messages[0].id,side.id);
+  const m=messages[Number(parallel)];
   assert.equal(m.body,'這週社團想一起做什麼？');
   assert.deepEqual(m.meta.to_guest,{name,key,owner:b.me.id});
   assert.equal(await text.inputValue(),'');
   await shot('posted');
   if(lab){
     await until(async()=>(await read()).some(x=>x.kind==='bot'),68000);
-    const [,answer,...more]=await read();
+    const [,answer,...more]=(await read()).slice(Number(parallel));
     assert.equal(more.length,0);
     assert.equal(answer.meta.answered,m.id);
     assert.equal(answer.sender,b.me.id);
@@ -121,14 +131,19 @@ async function run(lab){
     assert.doesNotMatch(answer.body,/仙人掌|盆栽|園藝社/);
     await q('.lk-msg.bot .lk-quote').filter({hasText:'回覆這次點名'}).waitFor();
     await shot('answer');
+    await pairPhoto(p,frame,'away');
+    await verifyPair(frame,m,answer);
+    if(side)assert.equal(await q('.lk-msg[data-id="'+side.id+'"] button.lk-directed').count(),0);
     const context=JSON.stringify(lab.requests);
     assert(context.includes('手作社社員'));
+    assert.equal(context.includes('略過其他角色的點名問答'),parallel);
+    if(parallel)assert(!context.includes('園藝社'));
     for (const secret of [key,epoch,room,a.me.id,b.me.id,writer.me.id,'仙人掌'])assert(!context.includes(secret));
     await sleep(2200);
     assert.equal(calls.length,1);
     assert.equal(lab.requests.length,1);
     assert.equal(calls[0].owner,b.me.id);
-    assert.equal((await read()).length,2);
+    assert.equal((await read()).length,2+Number(parallel));
     // Only the isolated fixture can read these test meters. No token
     // leaves this process or appears in the screenshot.
     const local=process.env.LOCAL_SERVICE;

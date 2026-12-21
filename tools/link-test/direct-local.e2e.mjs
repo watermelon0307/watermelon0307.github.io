@@ -3,6 +3,7 @@
 // The only inference target is the local disposable test adapter.
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {verifyPair,pairPhoto} from './paired-view.mjs';
 import {withLocalEdge} from '../casebook-test/loopback.mjs';
 import {openPeer,running,account,sleep} from './isolated.mjs';
 import {until} from '../casebook-test/web.mjs';
@@ -21,10 +22,11 @@ await withLocalEdge(async lab=>{
   for(const u of [a,b])await u.rpc('guest_set',{p_room:room,p_name:name,p_key:key});
   const {epoch}=await a.rpc('ai',{p_room:room});
   for(const u of [a,b])await u.rpc('ai',{p_room:room,p_consent:true,p_expected:epoch});
-  const calls=[],away=[];
+  const calls=[],away=[],peers=new Map();
   try{
     for(const u of [a,b]){
-      const p=await openPeer(u,390);
+      const p=await openPeer(u,Number(process.env.DIRECT_WIDTH||390),{exactViewport:true});
+      peers.set(u,p);
       p.on('request',r=>{
         if (r.method()!=='POST')return;
         if (r.url().endsWith('/link/away'))away.push(u);
@@ -47,7 +49,81 @@ await withLocalEdge(async lab=>{
         [room,cfg,epoch],{timeout:18000});
     }
     const read=async id=>(await b.rpc('messages',{p_room:room,p_after:id})).messages.filter(m=>m.kind==='bot');
-    for(const [i,[target,body,address,topic,wrong]] of [
+    if(process.env.LINK_PARALLEL==='1'){
+      // Delay delivery of the first real model response at the browser
+      // boundary. Keep both the model and the database deadlines intact.
+      // No fabricated answers, RPC results or authentication.
+      let resume,firstWaiting=false;
+      const held=new Promise(resolve=>{resume=resolve;});
+      const start=Date.now();
+      await peers.get(a).route(base+'/functions/v1/llm/v1/chat/completions',async route=>{
+        if(route.request().method()!=='POST')return route.continue();
+        const actual=await route.fetch({timeout:73000,maxRedirects:0});
+        assert.equal(actual.status(),200);
+        console.log('A generated',Date.now()-start,'ms');
+        firstWaiting=true;
+        await held;
+        await route.fulfill({response:actual});
+      });
+      const checked=[];
+      for(const u of [a,b])peers.get(u).on('response',r=>{
+        if(r.request().method()==='POST'&&r.url().endsWith('/rpc/warmth_link_send_checked')){
+          console.log('Checked',u===a?'A':'B',r.status(),Date.now()-start,'ms');
+          checked.push(u===a?'A':'B');
+        }
+      });
+      const ask=(u,p_body)=>b.rpc('direct_guest',{p_room:room,p_owner:u.me.id,p_key:key,p_body,p_epoch:epoch,p_client_id:randomUUID()});
+      try{
+        const first=await ask(a,'阿澄，美術組的紙船摺好了。你平常怎麼叫我？');
+        await until(()=>firstWaiting,76000);
+        assert.equal(lab.requests.length,1);
+        assert.equal((await read(first.id)).length,0);
+        const second=await ask(b,'阿澄，編織組的圍巾織好了。你平時怎麼叫我？');
+        await until(async()=>(await read(first.id)).length>0,76000);
+        assert.equal(lab.requests.length,2);
+        const other=await read(first.id);
+        assert.equal(other.length,1);
+        assert.equal(other[0].sender,b.me.id);
+        assert.equal(other[0].meta.answered,second.id);
+        assert.match(other[0].body,/文姐/);
+        resume();
+        await until(async()=>(await read(first.id)).length>=2,16000);
+        await sleep(1400);
+        const posts=await read(first.id);
+        assert.equal(posts.length,2);
+        assert.equal(posts[1].sender,a.me.id);
+        assert.equal(posts[1].meta.answered,first.id);
+        assert.match(posts[1].body,/阿文/);
+        for(const [i,topic,wrong] of [[0,'美術組','編織組'],[1,'編織組','美術組']]){
+          const prompt=JSON.stringify(lab.requests[i].messages);
+          assert.ok(prompt.includes(topic));
+          for(const omit of ['PRIVATE_',wrong,room,epoch,a.me.id,b.me.id,key])assert(!prompt.includes(omit),omit===wrong?'wrong conversation':'private field');
+        }
+        assert.ok(JSON.stringify(lab.requests[1].messages).includes('略過其他角色的點名問答'));
+        assert.deepEqual(checked,['B','A']);
+        assert.deepEqual(calls.map(u=>u===a?'A':'B'),['A','B']);
+        console.log('✓ B finished before A, 2 real checked posts preserved, correct owner/peer',posts.map(x=>x.body),Date.now()-start,'ms');
+        // Open the same conversation after delivery. Loading it cannot
+        // start a new generation or copy messages from another room.
+        const p=peers.get(b);
+        await p.evaluate(()=>WarmthOS.nav('Link.html',{}));
+        const chat=p.frameLocator('iframe[src*="Link.html"]').last();
+        await chat.locator('#lk-home .lk-row.room[data-id="'+room+'"]').tap();
+        await chat.locator('button[data-a=scope]').filter({hasText:'AI 已授權'}).waitFor();
+        await chat.locator('.lk-msg.bot').nth(1).waitFor();
+        await pairPhoto(p,chat,'twins');
+        await verifyPair(chat,first,posts[1],'tap');
+        await verifyPair(chat,second,posts[0],'key');
+        await b.rpc('recall',{p_id:first.id});
+        await chat.locator('.lk-msg[data-id="'+first.id+'"]').waitFor({state:'detached'});
+        await until(async()=>await chat.locator('button.lk-directed').count()===1,8000);
+        assert.equal(await chat.locator('button.lk-directed[data-id="'+posts[1].id+'"]').count(),0);
+        assert.equal(await chat.locator('button.lk-directed[data-id="'+posts[0].id+'"]').count(),1);
+        assert.equal(await chat.locator('.lk-msg[data-id="'+posts[1].id+'"] .lk-quote').innerText(),'回覆這次點名');
+        assert(!(await chat.locator('#lkroot').innerText()).includes('紙船摺好了'));
+        console.log('✓ Recalling one question removes only that local pair');
+      }finally{resume();}
+    }else for(const [i,[target,body,address,topic,wrong]] of [
       [a,'阿澄，這裡有兩個小文。你平常怎麼叫我？','阿文','美術組','編織組'],
       [b,'阿澄，今天的線我帶來啦。你平時怎麼叫我？','文姐','編織組','美術組']
     ].entries()){

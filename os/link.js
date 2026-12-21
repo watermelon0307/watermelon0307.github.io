@@ -614,18 +614,40 @@
     main.classList.toggle('hasbg', !!u);
   }
   function sepNode(t, withDay) { var d = dayLabel(t); return el('div.lk-sep', null, el('span', { text: (withDay && d !== '今天' ? d + ' ' : '') + hm(t) })); }
+  // Derive the two directions from server receipts in this rendered room.
+  // No text preview, local history copy or lookup by nickname. A late or
+  // older page can complete a pair, and a recall removes it on next paint.
+  function directedPairs(room, messages) {
+    const questions = new Map(), pairs = new Map();
+    for (const m of messages) {
+      if (m.room !== room || m.recalled || m.pending || !Number.isSafeInteger(m.id) || m.id <= 0) continue;
+      if (m.kind === 'text' && m.meta?.to_guest) {
+        questions.set(m.id, m);
+        continue;
+      }
+      if (m.kind !== 'bot' || !Number.isSafeInteger(m.meta?.answered)) continue;
+      const q = questions.get(m.meta.answered), seat = q?.meta.to_guest;
+      if (!q || q.id >= m.id || !seat.owner || !seat.key || !seat.name ||
+          seat.owner !== m.sender || seat.key !== m.meta.key || seat.name !== m.meta.name) continue;
+      pairs.set(q.id, m);
+      pairs.set(m.id, q);
+      questions.delete(q.id);
+    }
+    return pairs;
+  }
   function paintList(toBottom) {
     var C = S.chat, box = C && C.dom && C.dom.list; if (!box || !box.isConnected) return;
     var stick = toBottom || C.atBottom, prevH = box.scrollHeight, prevTop = box.scrollTop, frag = document.createDocumentFragment(), lastAt = 0, lastDay = '', readId = 0, n = 0;
     if (C.loading) frag.appendChild(el('p.lk-loading', { role: 'status', text: '讀取訊息…' }));
     if (C.older) frag.appendChild(el('div.lk-older', { role: 'status', text: '載入更早的訊息…' }));
     if (C.info && C.info.kind === 'direct') for (var k = C.msgs.length - 1; k >= 0; k--) { var x = C.msgs[k]; if (isMine(x) && !x.recalled && x.kind !== 'system') { readId = x.id; break; } }
+    const pairs = directedPairs(C.id, C.msgs);
     C.msgs.concat(C.pend).forEach(function (m) {
       if (m.recalled) return;
       var t = +new Date(m.at) || Date.now(), dk = dayKey(t);
       if (dk !== lastDay || t - lastAt > 6e5) frag.appendChild(sepNode(t, dk !== lastDay));
       lastDay = dk; lastAt = t; n++;
-      frag.appendChild(msgNode(m, m.id && m.id === readId ? (m.id<=C.seen?'已讀':m.id<=C.delivered?'已送達':'已傳送') : ''));
+      frag.appendChild(msgNode(m, m.id && m.id === readId ? (m.id<=C.seen?'已讀':m.id<=C.delivered?'已送達':'已傳送') : '', pairs.get(m.id)));
     });
     if (!C.loading && !n) frag.appendChild(el('div.lk-empty.small', null, [el('h2', { text: '還沒有訊息' }), el('p', { text: '說聲嗨吧。' })]));
     clear(box); box.appendChild(frag);
@@ -693,10 +715,10 @@
   }
 
   // 一則訊息的畫面（同一則沒變就用上次做好的，不重建圖片）
-  function msgNode(m, read) {
-    var C = S.chat, key = m.id ? 'm' + m.id : 'p' + m.cid, ver = [m.state || '', read || '', C.nameVer, m.err || '', C.voiceOpen[key] ? 1 : 0, m.meta && m.meta.packet ? (pkDone(m.meta.packet) ? 1 : 0) : ''].join('|');
+  function msgNode(m, read, pair) {
+    var C = S.chat, key = m.id ? 'm' + m.id : 'p' + m.cid, ver = [m.state || '', read || '', pair?.id || '', C.nameVer, m.err || '', C.voiceOpen[key] ? 1 : 0, m.meta && m.meta.packet ? (pkDone(m.meta.packet) ? 1 : 0) : ''].join('|');
     var c = C.nodes[key]; if (c && c.ver === ver) return c.node;
-    var node = buildMsg(m, read, key); C.nodes[key] = { ver: ver, node: node }; return node;
+    var node = buildMsg(m, read, key, pair); C.nodes[key] = { ver: ver, node: node }; return node;
   }
   function stickerChar(id) {
     var m = /^u([0-9a-f]{2,6}(?:-[0-9a-f]{2,6}){0,7})$/i.exec(String(id || '')); if (!m) return '';
@@ -731,7 +753,7 @@
       })
     ));
   }
-  function buildMsg(m, read, key) {
+  function buildMsg(m, read, key, pair) {
     var C = S.chat, meta = m.meta || {};
     if (m.kind === 'system') return el('div.lk-sys' + (meta.packet ? '.pk' : ''), { 'data-id': m.id }, el('span', { text: m.body || '' }));
     var mine = m.pending || isMine(m), bot = m.kind === 'bot', group = C.info && C.info.kind === 'group', g = bot ? seatFor(C,m.sender,meta.key) : null;
@@ -776,10 +798,17 @@
       const id=m.reply || meta.reply, orig=C.msgs.find(x=>x.id===id && !x.recalled);
       kids.unshift(el('button.lk-quote',{'data-a':'jump','data-id':id,text:orig?'引用 · '+summary(orig):'查看原訊息'}));
     }
-    if (!m.recalled && k==='text' && meta.to_guest)
-      kids.unshift(el('small.lk-directed',{text:'點名 '+directName(meta.to_guest)}));
-    if (!m.recalled && bot && Number.isSafeInteger(meta.answered))
-      kids.unshift(el('button.lk-quote',{'data-a':'jump','data-id':meta.answered,text:'回覆這次點名'}));
+    if (!m.recalled && k==='text' && meta.to_guest) {
+      const label = '點名 ' + directName(meta.to_guest);
+      kids.unshift(pair
+        ? el('button.lk-directed.lk-quote',{'data-a':'jump','data-id':pair.id,text:label+' · 看回覆'})
+        : el('small.lk-directed',{text:label}));
+    }
+    if (!m.recalled && bot && Number.isSafeInteger(meta.answered)) {
+      const who = pair && (pair.sender === S.me.id ? '你' : memName(pair.sender));
+      kids.unshift(el('button.lk-quote',{'data-a':'jump','data-id':meta.answered,
+        text:'回覆這次點名' + (who ? ' · ' + who : '')}));
+    }
     if (bub) kids.push(bub);
     if (m.reactions?.length) kids.push(el('div.lk-reactions',null,m.reactions.map(v=>{
       const b=el('button',{'aria-pressed':String(v.mine),text:v.emoji+' '+v.n});
@@ -1857,8 +1886,8 @@
   function jumpTo(id) {
     while (top().v !== 'chat' && S.nav.length > 1) S.nav.pop();
     render();
-    var C = S.chat, n = C && C.dom && C.dom.list.querySelector('[data-id="' + id + '"]');
-    if (n) { C.atBottom = false; n.scrollIntoView({ block: 'center' }); n.classList.add('hi'); setTimeout(function () { n.classList.remove('hi'); }, 1800); }
+    var C = S.chat, n = C && C.dom && C.dom.list.querySelector('.lk-msg[data-id="' + id + '"],.lk-sys[data-id="' + id + '"]');
+    if (n) { C.atBottom = false; n.tabIndex = -1; n.focus({preventScroll:true}); n.scrollIntoView({ block: 'center' }); n.classList.add('hi'); setTimeout(function () { n.classList.remove('hi'); }, 1800); }
   }
 
   function action(title, fn, value) {
