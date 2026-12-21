@@ -1,6 +1,6 @@
 # 社交足跡的資料與驗收
 
-對應 U06、U08、U09、U13 與 M01。可從[手機操作圖](../warmth-outings.html)、[角色日程](../warmth-v2.0-living-soul.md)、[社團](club.md)及[角色手機](phone.md)交叉驗收。
+對應 U06、U08、U09、U13 與 M01。可從[手機操作圖](../warmth-outings.html)、[角色日程](../warmth-v2.0-living-soul.md)、[每週作息](weekly.md)、[社團](club.md)及[角色手機](phone.md)交叉驗收。
 
 ## 資料流與界線
 
