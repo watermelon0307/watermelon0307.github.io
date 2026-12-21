@@ -5,6 +5,7 @@
    經歷翻頁：同一個網址帶 before＝上一頁的 next、kinds＝種類、limit＝60（只取 experiences）；「達成的目標」帶 kinds=growth&limit=20。
    出處（每一塊都標）：人生故事＝作者設定；src ai／unknown（改版前的）＝AI 生成（模擬，用詞跟 yw-angel.js 的 genLabel 一樣）；template＝AI 沒有寫成，只有紀錄（後端不給內文）；
      record 與興趣、目標、關係＝依資料整理。
+   社交足跡（GET …/life/social）另行同意，按下開啟、關閉才會 PUT。查看原文前會再次驗證權限。
    會寫資料的只有使用者按下去的：這不像 TA（POST …/self/:version/veto）、打開情緒引擎（PUT data.emotion）、
      存成我的版本（先問一次，確定了才 PUT data.timeline；背景故事不改，之後在角色設定存檔時 os/create.js 才會照它的規則接一段在背景故事後面）。
    請 AI 依背景整理成時間軸：按了才呼叫 POST /api/ai/design，只能重新排背景故事裡已經寫的事；結果標「AI 生成」（草稿，還沒存）；按「存成我的版本」先問一次，確定了才只存 data.timeline（背景故事一個字都不改），不按就不存。
@@ -240,7 +241,9 @@
       '<div class="lf-cv-m"><span class="lf-av" aria-hidden="true"><span>' + esc(initial(d.name)) + '</span></span>' +
       '<div class="lf-cv-n"><h2>' + esc(d.name) + '</h2><span>' + esc(KIND_LABEL[d.kind] || '角色') + '</span></div></div>' +
       (facts.length ? '<div class="lf-cv-fw">' + tag('author') + '<dl class="lf-cv-f">' + facts.map((f) => '<div><dt>' + f[0] + '</dt><dd>' + esc(f[1]) + '</dd></div>').join('') + '</dl></div>' : '') +
-      '<p class="lf-cv-s">' + esc(statusLine()) + '</p><div id="lf-soul">' + soulHtml(d.soul) + '</div>';
+      '<p class="lf-cv-s">' + esc(statusLine()) + '</p><div id="lf-soul">' + soulHtml(d.soul) + '</div>'+
+      (d.kind==='custom' || d.kind==='official' ? '<button type="button" class="lf-out-entry" data-a="out-open" aria-haspopup="dialog">'+
+        svg('globe')+'<b>社交足跡</b><span>活動與相遇</span>'+svg('right')+'</button>' : '');
   }
 
   /* ───────── 共用的小零件 ───────── */
@@ -1006,8 +1009,167 @@
       return '<li><button type="button" role="option" aria-selected="' + on + '" data-a="pick" data-id="' + esc(c.id) + '"><span class="lf-pav">' + esc(initial(c.name)) + (u ? '<img alt="" loading="lazy" src="' + esc(u) + '" onerror="this.remove()">' : '') + '</span><b>' + esc(c.name) + '</b>' + (on ? svg('check') : '') + '</button></li>';
     }).join('') + '</ul>' : '<p class="lf-muted lf-pad">找不到符合的角色。</p>';
   }
-  // 同一個抽屜三種用法：who＝換一位角色、src＝這一筆的來源、hidden＝拿掉的經歷
+  // 社交足跡只存於前景的抽屜。每次顯示都重新查核來源，沒有離線名單或備用文字。
+  let social=null;
+  function socialClear() {
+    const s=social;
+    social=null;
+    if(!s)return;
+    clearTimeout(s.timer);
+    s.ctrl?.abort();
+    s.data=null;
+    $('lf-sheet-b').replaceChildren();
+  }
+  function socialLeave() {
+    if(sheetMode==='social')closeSheet();
+  }
+  function socialLive(s) {
+    return s===social && valid() && sheetOn && sheetMode==='social' &&
+      !parked && !covered && !document.hidden && s.id===S.id && S.d?.id===s.id;
+  }
+  function socialBody(html) {
+    $('lf-sheet-b').innerHTML='<div class="lf-out">'+html+'</div>';
+  }
+  function socialButton(action,label,primary=false) {
+    return '<button type="button" class="'+(primary?'wk-btn lf-act':'lf-link')+'" data-a="out-'+action+'">'+esc(label)+'</button>';
+  }
+  function socialPeer(p) {
+    return '<bdi>'+esc(p.name)+'</bdi>'+(p.ordinal?' <small>同名 '+p.ordinal+'</small>':'');
+  }
+  function socialList(s) {
+    const p=s.data,all=p.items;
+    const choices={all:'全部',met:'相遇',again:'再遇'};
+    const count=k=>all.filter(r=>k==='all' || k==='met' && r.peer || k==='again' && r.peer?.meeting>1).length;
+    const match=(r)=>s.filter==='all' || (s.filter==='met'?r.peer:r.peer?.meeting>1);
+    const row=(r,i)=>{
+      if(!match(r))return '';
+      return '<li><div class="lf-out-row"><time datetime="'+iso(r.at)+'">'+esc(ymd(r.at)+' · '+hm(r.at))+'</time>'+
+        '<span>'+(r.source==='club'?'社團':'世界')+'</span></div>'+
+        '<button type="button" data-a="out-source" data-i="'+i+'"><bdi>'+esc(r.title)+'</bdi><span>看原文 '+svg('right')+'</span></button>'+
+        (r.peer?'<p class="lf-out-peer">和 '+socialPeer(r.peer)+' 相遇'+
+          (r.peer.meeting>1?' · 期間第 '+r.peer.meeting+' 次':'')+'</p>':'')+'</li>';
+    };
+    return '<div class="lf-out-filter" role="group" aria-label="篩選足跡">'+Object.keys(choices).map(k=>
+      '<button type="button" data-a="out-filter" data-filter="'+k+'" aria-pressed="'+(s.filter===k)+'">'+choices[k]+' '+count(k)+'</button>').join('')+'</div>'+
+      '<div aria-live="polite">'+(count(s.filter)?'<ol>'+all.map(row).join('')+'</ol>':
+        '<p class="lf-muted">'+(s.filter==='again'?'這段期間還沒有和同一位角色再次相遇。':
+          s.filter==='met'?'這段期間沒有雙方都開放的相遇。':'還沒有符合條件的出席。只有報名或尚未完成的活動不會列入。')+'</p>')+'</div>';
+  }
+  function socialPaint(s) {
+    if(!socialLive(s))return;
+    const p=s.data,name='<bdi>'+esc(p.name)+'</bdi>';
+    const who='<div class="lf-out-head"><strong>'+name+'</strong><span>'+(p.enabled?'已開啟':'已關閉')+'</span></div>';
+    const where=p.sources.map(k=>k==='world'?'世界事件':'社團活動').join('、');
+    const noData='<p class="lf-note">暫時沒有開放的來源。請到 ANGEL.NET 設定，查看「允許角色參與社團活動」或「允許角色參與世界事件」。角色的自主生活和分享權限也需開啟。</p>'+
+      '<div class="lf-acts">'+socialButton('angel','開啟 ANGEL.NET')+socialButton('retry','重新檢查')+'</div>';
+    const remove='<details class="lf-out-rights"><summary>顯示範圍與關閉</summary>'+
+      '<p class="lf-muted">只在生命檔案整理模擬出席。雙方都開啟且有相遇紀錄，才顯示名字和這段期間內的次數。同名編號只用於本次檢視。</p>'+
+      '<p class="lf-foot">關閉後，雙方的相遇都會隱藏。原活動紀錄保留，再開啟從當下算起。</p>'+
+      socialButton('off','關閉這位角色的足跡')+'</details>';
+    if(!where){socialBody(who+(p.enabled?remove:'')+noData);return;}
+    if(!p.enabled){
+      socialBody(who+'<p class="lf-note">查看'+name+'出席過的'+where+'。只收錄在本機模擬、目前仍公開的活動。</p>'+
+        '<p class="lf-note">兩位角色都開啟後，才會在相遇紀錄中看到彼此的名字。這裡不會替你發文、讀取私訊或呼叫模型。</p>'+
+        (p.first?'':'<p class="lf-note">先前關閉的紀錄會保持隱藏。</p>')+
+        '<div class="lf-acts">'+socialButton('start','從現在開啟',true)+(p.first?socialButton('history','開啟並顯示近 30 天'):'')+'</div>');
+      return;
+    }
+    const since=p.since<=p.now-30*864e5?'近 30 天':ymd(p.since)+' '+hm(p.since)+' 起';
+    socialBody(who+'<p class="lf-out-range">'+esc(since)+' · '+where+' · 本機模擬</p>'+remove+socialList(s));
+  }
+  function socialFailure(s,message) {
+    s.data=null;
+    socialBody('<p class="lf-note" role="alert">'+esc(message)+'</p>'+socialButton('retry','重新讀取'));
+    $('lf-sheet-b').querySelector('[data-a="out-retry"]')?.focus({preventScroll:true});
+  }
+  function socialGo(post) {
+    try {
+      if(!W.live || !valid() || !W.go)throw Error();
+      if(post){
+        const owner=W.draftOwner();
+        if(typeof owner!=='string')throw Error();
+        sessionStorage.setItem('an:open',JSON.stringify({post,owner,t:Date.now()}));
+      }
+      closeSheet();
+      W.go('Angel.html');
+    } catch {
+      try { if(post)sessionStorage.removeItem('an:open'); } catch {}
+      if(social && socialLive(social))socialFailure(social,'無法開啟 ANGEL.NET，請稍後再試。');
+      else toast('無法開啟 ANGEL.NET，請稍後再試。');
+    }
+  }
+  async function socialLoad(action='read',index) {
+    const s=social;
+    if(!s || !socialLive(s))return;
+    const data=s.data, source=action==='source', write=['start','history','off'].includes(action);
+    if((source || write) && (!data?.token || s.writing))return;
+    if(source && (!Number.isSafeInteger(index) || !data.items[index]))return;
+    clearTimeout(s.timer);
+    s.ctrl?.abort();
+    const ctrl=s.ctrl=new AbortController(), current=()=>socialLive(s) && !ctrl.signal.aborted && s.ctrl===ctrl;
+    s.writing=write;
+    s.data=null;
+    const body=$('lf-sheet-b'), focus=body.contains(document.activeElement), path=lifeUrl(s.id)+'/social';
+    const details=action==='refresh' && body.querySelector('details')?.open;
+    body.scrollTop=0;
+    socialBody('<p class="lf-wait" role="status"><i></i>'+(write?'正在儲存設定…':source?'正在核對原文…':'正在核對出席紀錄…')+'</p>');
+    try {
+      if(source){
+        const r=await api(path+'/source',{signal:ctrl.signal,body:{token:data.token,index}});
+        if(!current())return;
+        if(typeof r?.post!=='string' || !r.post)throw Error();
+        socialGo(r.post);
+        return;
+      }
+      if(write){
+        const r=await api(path,{method:'PUT',signal:ctrl.signal,body:{on:action!=='off',history:action==='history',token:data.token}});
+        if(!current())return;
+        if(!r?.ok)throw Error();
+        s.writing=false;
+      }
+      const r=await api(path,{signal:ctrl.signal});
+      if(!current())return;
+      if(!Array.isArray(r?.sources) || !Array.isArray(r?.items) || typeof r.enabled!=='boolean' || r.name!==S.d.name)
+        throw Error();
+      s.data=r;
+      if(action!=='refresh' || !s.filter || !r.enabled || !r.sources.length)s.filter='all';
+      socialPaint(s);
+      const rights=body.querySelector('details');
+      if(details && rights)rights.open=true;
+      if(focus)$('lf-sheet-x').focus({preventScroll:true});
+      // Recheck before the 5-minute confirmation expires or an old row leaves
+      // the rolling 30-day window. The drawer holds no timers while closed.
+      const expires=(r.items.at(-1)?.at ?? r.now)+30*864e5-r.now+1;
+      s.timer=setTimeout(()=>{ if(current())socialLoad('refresh'); },Math.max(1000,Math.min(240000,expires)));
+    } catch(e) {
+      if(!current())return;
+      socialFailure(s,e?.status===409?'角色、權限或來源已變更，請重新核對。':source?'找不到原文，請重新核對。':
+        write?'無法確認設定是否已儲存，請重新讀取。':'讀不到社交足跡，請重試或重新開啟生命檔案。');
+    } finally { if(current())s.writing=false; }
+  }
+  function socialAction(a,b) {
+    if(a==='out-open'){
+      if(sheetOn || !S.d || !S.id || parked || covered || document.hidden)return;
+      social={id:S.id};
+      $('lf-find-box').hidden=true;
+      sheetShow('social','社交足跡');
+      socialLoad();
+    } else if(social && socialLive(social) && b.isConnected){
+      if(a==='out-retry')socialLoad();
+      else if(a==='out-angel')socialGo();
+      else if(a==='out-filter' && social.data && ['all','met','again'].includes(b.dataset.filter)){
+        social.filter=b.dataset.filter;
+        const open=$('lf-sheet-b').querySelector('details')?.open;
+        socialPaint(social);
+        if(open)$('lf-sheet-b').querySelector('details').open=true;
+        $('lf-sheet-b').querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+      } else if(a==='out-source')socialLoad('source',Number(b.dataset.i));
+      else if(['out-start','out-history','out-off'].includes(a))socialLoad(a.slice(4));
+    }
+  }
+  // 同一個抽屜四種用法：who＝換一位角色、src＝這一筆的來源、hidden＝拿掉的經歷、social＝社交足跡
   function sheetShow(mode, title) {
+    if(sheetMode==='social' && mode!=='social')socialClear();
     sheetMode = mode;
     $('lf-sheet-t').textContent = title;
     $('lf-sheet-b').scrollTop = 0;
@@ -1028,6 +1190,7 @@
   }
   function closeSheet() {
     if (!sheetOn) return false;
+    socialClear();
     sheetOn = false; sheetMode = ''; S.src = null; S.hid = null;
     $('lf-sheet').classList.remove('on'); $('lf-scrim').classList.remove('on');
     $('lf-scroll').inert = false; document.querySelector('.lf-top').inert = false;
@@ -1063,7 +1226,8 @@
     const b = e.target.closest('[data-a]');
     if (!b || b.disabled || !valid()) return;
     const a = b.dataset.a;
-    if (a === 'expand') { S.open[b.dataset.k] = !S.open[b.dataset.k]; const p = $('lf-p-' + b.dataset.k); if (p) p.classList.toggle('clamp', !S.open[b.dataset.k]); b.setAttribute('aria-expanded', String(!!S.open[b.dataset.k])); b.textContent = S.open[b.dataset.k] ? '收起' : '展開全文'; }
+    if (a?.startsWith('out-')) socialAction(a,b);
+    else if (a === 'expand') { S.open[b.dataset.k] = !S.open[b.dataset.k]; const p = $('lf-p-' + b.dataset.k); if (p) p.classList.toggle('clamp', !S.open[b.dataset.k]); b.setAttribute('aria-expanded', String(!!S.open[b.dataset.k])); b.textContent = S.open[b.dataset.k] ? '收起' : '展開全文'; }
     else if (a === 'self-all') { S.open.selfAll = !S.open.selfAll; renderPanel(true); }
     else if (a === 'veto') veto(b);
     else if (a === 'kind') setKind(b.dataset.k || '');
@@ -1154,15 +1318,19 @@
     if (S.stale && S.id) { S.stale = false; load(S.id, true); }
     else if (S.d && S.tab === 'dreams') renderPanel(true);   // 從夢境回來：世界線可能多了一條或換了一條
   }
-  document.addEventListener('wos:hidden', () => { parked = true; });
-  document.addEventListener('wos:covered', () => { covered = true; });
+  document.addEventListener('wos:hidden', () => { parked = true; socialLeave(); });
+  document.addEventListener('wos:covered', () => { covered = true; socialLeave(); });
   document.addEventListener('wos:shown', () => { parked = false; resume(); });
   document.addEventListener('wos:uncovered', () => { covered = false; resume(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); });
-  window.addEventListener('wos:discard', () => { retired = true; if (job) job.abort(); if (draftJob) draftJob.abort(); if (io) io.disconnect(); });
-  window.addEventListener('pagehide', (e) => { if (!e.persisted) { retired = true; if (job) job.abort(); if (draftJob) draftJob.abort(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); else socialLeave(); });
+  window.addEventListener('wos:discard', () => { socialLeave(); retired = true; if (job) job.abort(); if (draftJob) draftJob.abort(); if (io) io.disconnect(); });
+  window.addEventListener('pagehide', (e) => { socialLeave(); if (!e.persisted) { retired = true; if (job) job.abort(); if (draftJob) draftJob.abort(); } });
   if (W && W.on) W.on((ev) => {
     if (!ev || !S.id) return;
+    if(social && !social.writing && (ev.type==='autonomy' || ev.type==='refresh' &&
+        /^(?:an:|all$|characters|relationship:|social|feed|life:(outings|share|calendar)|privacy|pause|proactive)/.test(ev.scope||''))) {
+      if(socialLive(social))socialLoad('refresh');else socialLeave();
+    }
     if (ev.type === 'autonomy' || (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'characters' || ev.scope === 'relationship:' + S.id))) {
       S.stale = true; updateSoul(true);
     } else if (ev.type === 'refresh' && (ev.scope === 'state:' + S.id || ev.scope === 'soul:' + S.id)) updateSoul(false);

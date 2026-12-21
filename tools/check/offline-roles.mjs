@@ -14,7 +14,7 @@ const files=[
   'yw-angel.js','yw-angel-room.js','os/proactive.js?v=20261217b','os/preferences.js',
   'yw-events.js','os/Universe.html','os/universe.js','os/universe.css',
   'yw-living-soul.js','yw-taphone.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js',
-  'os/LifeFile.html','os/lifefile.css?v=20261218hit1','os/lifefile.js?v=20261217soul','os/skin/LifeFile.css',
+  'os/LifeFile.html','os/lifefile.css?v=20261221outings','os/lifefile.js?v=20261221outings','os/skin/LifeFile.css',
   'os/TaPhone.html','os/ta-phone.css','os/ta-phone.js','os/skin/TaPhone.css',
   'os/Clock.dc.html','os/skin/Clock.css','os/clock3d.js','os/slash.js','os/demo-chars.js',
   'os/Dream.html','os/dream.css?v=20261217b','os/dream-store.js?v=20261217d','os/dream.js?v=20261220tide',

@@ -25358,6 +25358,8 @@ function ywRelReset(e, ch, o) {
   e.db.tx(() => {
     for (const t of ["relationship", "char_state", "plans", "unresolved"]) e.db.run(`DELETE FROM ${t} WHERE character_id = ?`, id);
     if (clearLife) {
+      // 同時清掉生命檔案的同意，之後重新啟用也不能補回重設前的相遇。
+      e.db.setSetting("life:outings:v1:"+id,{v:1,on:false,version:Ze("ov_")});
       e.db.run("DELETE FROM inner_state WHERE character_id = ?", id);
       e.db.run("DELETE FROM footprints WHERE character_id = ? AND ((kind = 'life' AND id LIKE 'fp!_life!_%' ESCAPE '!') OR (kind = 'artifact' AND id LIKE 'fp!_art!_%' ESCAPE '!') OR (kind = 'growth' AND id LIKE 'fp!_goal!_%' ESCAPE '!'))", id);
     } else {
@@ -30978,6 +30980,95 @@ function ywSoulView(e, ch, stored) {
   const mood = showMood ? mc(e, ch.id)?.state : null;
   return soul.snapshot({ status, life:raw.life, mood, showMood, now:e.now().getTime(), dims:ywDimsN(ch.data.dims),
     base:ywEmoBaseOf(ch.data,tu.emotion) || { v:tu.emotion.valence.baseline }, names:tu.inner.life.actions });
+}
+// 生命檔案只在本人開啟抽屜時讀取。授權隨這份角色存檔，確認碼只存於本次連線。
+// 這個設定永遠不授予角色手機、發文、模型或現實工具權限。
+const ywOutingOffers=new WeakMap();
+function ywOutingGrant(db,ch) {
+  const key="life:outings:v1:"+ch.id, raw=db.get("SELECT value FROM settings WHERE key=?",key)?.value;
+  const g=raw && st(raw,null), born=ch.createdAt;
+  const enabled=!!(g?.v===1 && g.on===true && g.born===born && Number.isSafeInteger(born) &&
+    Number.isSafeInteger(g.since) && g.since>=born && g.since>0 && typeof g.version==="string" && g.version);
+  return {key,raw,enabled,since:enabled?g.since:0};
+}
+function ywOutingIdentity(e,id) {
+  const ch=zA(e.db,id);
+  if(!ch || !Ib(ch) || ch.data.sandbox || !Number.isSafeInteger(ch.createdAt))return null;
+  const rel=ywRelOf(e,ch);
+  if(!rel.proactive || !rel.group || rel.hidden || rel.muted || rel.unfollow)return null;
+  const {since}=ywOutingGrant(e.db,ch);
+  // 一般的經歷若已經被本人標為「這段不對」，同一生活步驟不能由相遇檢視繞過。
+  const hidden=new Set();
+  if(since>0){
+    const ids=ywLifeHidden(e,id).map(x=>x.id);
+    if(ids.length)for(const row of e.db.all("SELECT created_at FROM footprints WHERE character_id=? AND kind='life' "+
+      "AND id IN (SELECT value FROM json_each(?))",id,JSON.stringify(ids)))hidden.add(Number(row.created_at));
+  }
+  return {name:ch.name,since,hidden};
+}
+function ywOutingChanged(e) {
+  try { if(ywBurstCurrent(e))e.bus?.publish({type:"refresh",scope:"life:outings"}); }
+  catch { /* 設定已提交 */ }
+}
+async function ywOutingRoute(e,c,operation="read") {
+  const write=operation==="write", source=operation==="source", refs=new WeakMap();
+  const db=e.db,owner=ywSessionOwner(),D=ywEventBridge(e),file=ywFileEpoch;
+  const active=()=>owner && !gF && !ywRestoreTransaction && db===e.db && file===ywFileEpoch && D.current();
+  const stale=()=>c.json({error:"角色或授權已變動，請重新開啟社交足跡。"},409);
+  const id=c.req.param("id"), change=write || source ? await c.req.json().catch(()=>null) : null;
+  if(!active() || c.req.raw.signal?.aborted)return stale();
+  if(source && (!change || typeof change.token!=="string" || !Number.isSafeInteger(change.index) ||
+      change.index<0 || Object.keys(change).some(k=>k!=="index" && k!=="token")))
+    return c.json({error:"請從社交足跡選擇一場活動。"},400);
+  if(write && (!change || typeof change.on!=="boolean" || typeof change.token!=="string" ||
+      typeof change.history!=="boolean" || !change.on && change.history ||
+      Object.keys(change).some(k=>!["on","token","history"].includes(k))))
+    return c.json({error:"請重新選擇足跡範圍。"},400);
+  const ch=zA(db,id);
+  if(!ch)return c.json({error:"找不到這位角色。"},404);
+  const g=ywOutingGrant(db,ch), now=D.now(), wall=Date.now();
+  if(!Number.isSafeInteger(now) || now<=0)return stale();
+  const bridge={...D,outing:who=>ywOutingIdentity(e,who)};
+  const engine=globalThis.YWAngel;
+  if(!engine?.roleOutings && !(write && !change.on))return c.json({error:"請更新餘溫後再開啟社交足跡。"},503);
+  let offers=ywOutingOffers.get(db);
+  if(!offers)ywOutingOffers.set(db,offers=new Map());
+  for(const [key,ticket] of offers)if(ticket.until<=wall || ticket.start>now || ticket.start+3e5<=now)offers.delete(key);
+  const stamp=JSON.stringify([owner,file,Go(e),id,ch.createdAt,ch.name,ch.kind,g.raw]);
+  const period=sources=>{
+    const cfg=engine.cfg(db);
+    return JSON.stringify(sources.map(k=>[k,k==="world"?cfg.worldSince:cfg.participateSince]));
+  };
+  if(write) {
+    const ticket=offers.get(change.token);
+    if(!ticket || ticket.stamp!==stamp || change.on===g.enabled || change.history && g.raw!==undefined)return stale();
+    offers.delete(change.token);
+    if(change.on) {
+      const view=engine.roleOutings(bridge,id);
+      if(!view.sources.length || ticket.sources!==period(view.sources) || now<ch.createdAt)return stale();
+    }
+    if(!active())return stale();
+    const since=change.history?Math.max(ch.createdAt,now-30*kiA):now;
+    db.tx(()=>db.setSetting(g.key,{v:1,on:change.on,born:ch.createdAt,version:Ze("ov_"),since:change.on?since:0}));
+    ywOutingChanged(e);
+    return c.json({ok:true});
+  }
+  const {items,sources}=engine.roleOutings(bridge,id,refs);
+  if(!active())return stale();
+  c.header("Cache-Control","no-store");
+  if(source){
+    const ticket=offers.get(change.token),proof=ticket?.refs?.[change.index];
+    if(!g.enabled || !proof || ticket.stamp!==stamp || !items.some(item=>refs.get(item)===proof))return stale();
+    return c.json({post:JSON.parse(proof)[0]});
+  }
+  let token=null;
+  if(g.enabled || sources.length){
+    while(offers.size>=64)offers.delete(offers.keys().next().value);
+    token=Ze("out_");
+    offers.set(token,{stamp,sources:period(sources),refs:items.map(item=>refs.get(item)),until:wall+3e5,start:now});
+  }
+  return c.json({name:ch.name,enabled:g.enabled,first:g.raw===undefined,sources,items,token,now,
+    since:g.enabled?Math.max(g.since,now-30*kiA):null});
 }
 function ywLifeView(e, ch, q = {}) {
   const now = e.now().getTime(), d = ch.data ?? {}, tu = e.data.tuning.inner, id = ch.id, raw = _m(Hm(e, id)), started = !!raw && typeof raw == "object" && !Array.isArray(raw);
@@ -53476,7 +53567,10 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const E = zA(A.db, c.req.param("id"));
     if (E && c.req.query("view") === "soul") return c.json({ id:E.id, soul:ywSoulView(A,E) });
     return E ? c.json(ywLifeView(A, E, { before: c.req.query("before"), kinds: c.req.query("kinds"), limit: c.req.query("limit") })) : c.json({ error: "not found" }, 404);
-  }), i.get("/api/characters/:id/life/source", (c) => {
+  }), i.get("/api/characters/:id/life/social", c => ywOutingRoute(A,c)),
+    i.put("/api/characters/:id/life/social", c => ywOutingRoute(A,c,"write")),
+    i.post("/api/characters/:id/life/social/source", c => ywOutingRoute(A,c,"source")),
+    i.get("/api/characters/:id/life/source", (c) => {
     // 生命檔案「查看來源」（只讀）：見 ywLifeSource
     const E = zA(A.db, c.req.param("id")), r = E ? ywLifeSource(A, E, c.req.query("fp")) : null;
     return r ? c.json(r) : c.json({ error: E ? "找不到這筆經歷，可能已經不在了" : "not found" }, 404);
@@ -53489,6 +53583,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     if (!E) return c.json({ error: "not found" }, 404);
     try {
       const r = ywLifeHide(A, E.id, b.fp, b.note);
+      if(r.ok && !r.already)ywOutingChanged(A);
       return r.status ? c.json({ error: r.error }, r.status) : c.json(r);
     } catch (d) {
       if (d instanceof ZE) return c.json({ error: d.message }, 400);
@@ -53496,7 +53591,10 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     }
   }), i.post("/api/characters/:id/life/unhide", async (c) => {
     const E = zA(A.db, c.req.param("id")), b = await c.req.json().catch(() => null) ?? {};
-    return E ? c.json(ywLifeUnhide(A, E.id, String(b.fp ?? ""))) : c.json({ error: "not found" }, 404);
+    if(!E)return c.json({error:"not found"},404);
+    const r=ywLifeUnhide(A,E.id,String(b.fp ?? ""));
+    if(r.ok && !r.already)ywOutingChanged(A);
+    return c.json(r);
   }), i.post("/api/characters/:id/self/:version/veto", async (c) => {
     const E = c.req.param("id");
     if (!zA(A.db, E)) return c.json({ error: "not found" }, 404);

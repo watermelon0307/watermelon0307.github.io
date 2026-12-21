@@ -1172,11 +1172,14 @@
     if(!a)return items;
     function read(world,since,base){
       if(!(since>0 && since<=now) || !allowed(D,a,world?'world':'event'))return;
-      const rows=db.all('SELECT e.title,e.starts_at,e.ends_at,e.spread,p.basis,r.updated_at,'+
+      // A quiet-hours edit can move the authorization boundary between
+      // acceptance and attendance. Only a committed visit may cross it.
+      const rows=db.all('SELECT * FROM (SELECT e.title,e.starts_at,e.ends_at,e.spread,p.basis,r.updated_at,e.id,'+
         "(SELECT v.arrived_at FROM an_visits v WHERE v.account=a.id AND v.event=e.id AND v.ver=e.ver AND v.source='rule' "+
         "AND v.arrived_at>=MAX(?,r.updated_at,e.starts_at) AND v.until_at>v.arrived_at AND v.until_at<=?) AS arrived"+
-        base+" AND a.id=? AND e.starts_at>=? AND e.starts_at<? AND r.updated_at BETWEEN ? AND ? ORDER BY e.starts_at,e.id LIMIT 128",
-        since,now,id,from-MAX_EVENT,to,since,now);
+        base+" AND a.id=? AND e.starts_at>=? AND e.starts_at<? AND r.updated_at BETWEEN 1 AND ?) "+
+        "WHERE updated_at>=? OR arrived IS NOT NULL ORDER BY starts_at,id LIMIT 128",
+        since,now,id,from-MAX_EVENT,to,now,since);
       for(const r of rows){
         const win=eventWindow(r,now), done=r.arrived!=null, at=Number(done?r.arrived:r.starts_at);
         if(!win.endsAt || !(at>=from && at<to && at<win.endsAt) || !done && now>=win.endsAt || J(r.basis,{})?.crisis)continue;
@@ -1187,6 +1190,102 @@
     if(c.participate) read(false,c.participateSince,EVENT_FROM+AGREED);
     if(c.world && c.worldActors && hasTable(db,'an_world')) read(true,c.worldSince,WORLD_HISTORY);
     return items.sort((a,b)=>a.at-b.at);
+  }
+  // 生命檔案的社交足跡只投影已結束的模擬出席。報名、同一場露面和關係分數均不能證明相遇。
+  // 對方也要能從自己那一邊通過相同的授權、表態、入社與出席查核。查不到對方時只顯示本人的活動。
+  function roleOutings(D,id,refs) {
+    const empty=()=>({sources:[],items:[]});
+    if(!id || typeof D?.current!=='function' || !current(D) || typeof D.allowed!=='function' ||
+        typeof D.outing!=='function')return empty();
+    const db=D.db,c=cfg(db),now=D.now(),from=now-30*DAY;
+    if(!Number.isSafeInteger(now) || c.freq==='off' || !(c.participate || c.worldActors))return empty();
+    // A GET against an old archive must neither migrate nor invent permission.
+    const tables=new Set(db.all("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'an!_%' ESCAPE '!'").map(r=>r.name));
+    if(!['an_visits','an_rsvp','an_events','an_accounts','an_posts','an_blocks'].every(t=>tables.has(t)))return empty();
+    const save=new Map(),sources=[],rows=[];
+    function grant(who) {
+      if(save.has(who))return save.get(who);
+      const a=db.get("SELECT id,mine,active,ai FROM an_accounts WHERE id=? AND mine=1 AND ai=1 AND active=1 "+
+        "AND kind IN ('char','official') AND NOT EXISTS(SELECT 1 FROM an_blocks WHERE target=?)",who,who);
+      const g=a && D.outing(who);
+      const info=g && typeof g.name==='string' && g.name.trim() ? {a,g,checks:new Map()} : null;
+      save.set(who,info);
+      return info;
+    }
+    function permits(x,kind) {
+      if(!x)return false;
+      if(!x.checks.has(kind))x.checks.set(kind,allowed(D,x.a,kind));
+      return x.checks.get(kind);
+    }
+    function valid(x,at,end) {
+      return Number.isSafeInteger(x?.g?.since) && x.g.since>0 && x.g.since<=at &&
+        Number.isSafeInteger(at) && Number.isSafeInteger(end) && at>=from && end<=now && end>at &&
+        !x.g.hidden?.has(at);
+    }
+    const self=grant(id);
+    if(!self)return empty();
+    function read(source,since,base) {
+      const kind=source==='world'?'world':'event';
+      if(!(since>0 && since<=now) || !permits(self,kind))return;
+      sources.push(source);
+      if(!(self.g.since>0 && self.g.since<=now))return;
+      // The event cap is three per rolling day across both sources. Bound reads
+      // even for malformed imports and resolve only the two parties per visit.
+      const list=db.all("WITH mine AS (SELECT event,ver,account,peer,arrived_at,until_at FROM an_visits "+
+        "WHERE account=? AND source='rule' AND arrived_at>=? AND until_at>arrived_at AND until_at<=? "+
+        "ORDER BY arrived_at DESC,event LIMIT 96), "+
+        "ok AS (SELECT a.id AS who,e.id AS ev,e.ver,e.title,e.starts_at,e.ends_at,e.spread,p.id AS post_id,p.basis,r.updated_at"+base+
+        " AND NOT EXISTS(SELECT 1 FROM an_blocks b WHERE b.target=p.author) AND p.kind<>'story' "+
+        "AND e.id IN (SELECT event FROM mine) AND (a.id=? OR a.id IN (SELECT peer FROM mine)) "+
+        "AND r.updated_at BETWEEN 1 AND ?) "+
+        "SELECT x.*,v.arrived_at,v.until_at,y.who AS other,y.updated_at AS accepted,z.arrived_at AS other_at,z.until_at AS other_end "+
+        "FROM mine v JOIN ok x ON x.ev=v.event AND x.ver=v.ver AND x.who=v.account "+
+        "LEFT JOIN an_visits z ON z.event=v.event AND z.ver=v.ver AND z.account=v.peer AND z.peer=v.account "+
+        "AND z.account<>v.account AND z.source='rule' AND z.arrived_at<v.until_at AND z.until_at>v.arrived_at "+
+        "LEFT JOIN ok y ON y.ev=z.event AND y.ver=z.ver AND y.who=z.account",
+        id,Math.max(from,since,self.g.since),now,id,now);
+      for(const r of list) {
+        const at=r.arrived_at,until=r.until_at,end=eventWindow(r,now).endsAt;
+        const title=typeof r.title==='string'?r.title.trim().slice(0,80):'';
+        const basis=J(r.basis,null);
+        if(!title || !end || !valid(self,at,until) || !Number.isSafeInteger(r.updated_at) ||
+            at<Math.max(r.starts_at,r.updated_at) || until>end || !basis || typeof basis!=='object' ||
+            Array.isArray(basis) || basis.crisis)continue;
+        const item={at,title,source},other=r.other && grant(r.other);
+        const bothFrom=Math.min(at,r.other_at);
+        if(other && valid(other,r.other_at,r.other_end) && r.other_end<=end && Number.isSafeInteger(r.accepted) &&
+            r.other_at>=Math.max(r.starts_at,r.accepted) && bothFrom>=Math.max(self.g.since,other.g.since,since) &&
+            permits(other,kind))item.peer=r.other;
+        // Only the in-memory confirmation can map a tapped row to its original post.
+        refs?.set(item,JSON.stringify([r.post_id,r.ev,r.ver,at,title]));
+        rows.push(item);
+      }
+    }
+    if(c.participate && ['an_members','an_communities','an_comments'].every(t=>tables.has(t)))
+      read('club',c.participateSince,EVENT_FROM+AGREED);
+    if(c.worldActors && tables.has('an_world'))read('world',c.worldSince,WORLD_HISTORY);
+    if(!current(D) || now>D.now())return empty();
+    // Only visible people affect local name badges and encounter counts.
+    // Neither character IDs nor stable cross-view pseudonyms leave the database.
+    rows.sort((a,b)=>a.at-b.at);
+    const totals=new Map(),names=new Map(),counts=new Map(),peers=new Map();
+    for(const {peer} of rows)if(peer && !names.has(peer)){
+      const name=save.get(peer).g.name.trim().slice(0,80);
+      names.set(peer,name);
+      totals.set(name,(totals.get(name)||0)+1);
+    }
+    for(const r of rows)if(r.peer) {
+      const name=names.get(r.peer);
+      if(!peers.has(r.peer)) {
+        const n=(counts.get(name)||0)+1;
+        counts.set(name,n);
+        peers.set(r.peer,{name,ordinal:totals.get(name)>1 || name===self.g.name?n:0,meeting:0});
+      }
+      const p=peers.get(r.peer);
+      ++p.meeting;
+      r.peer={...p};
+    }
+    return {sources,items:rows.reverse()};
   }
   function plansFor(D,id,from,to) {
     const db=D.db, c=cfg(db), now=D.now(), club=participating(D,c), city=worldRoles(D,c);
@@ -3346,7 +3445,7 @@
     sync: sync, tick: tick, review: review, recast: recast, home: home, feed: feed, stories: stories, post: post, account: account, people: people, notes: notes, readNotes: readNotes,
     events: events, communities: communities, community: community, join: join, write: write,
     // 社團活動（K2）：開始時間、你的表態、改時間（版本）、改期通知、開始前提醒；遷移步驟 an:mig:events
-    eventWindow, checkIn, clubSlots, plansFor, roleAgenda, recordVisits, changedPermission, planInvitations:decideEvents,
+    eventWindow, checkIn, clubSlots, plansFor, roleAgenda, roleOutings, recordVisits, changedPermission, planInvitations:decideEvents,
     advanceWorld, chooseWorld,
     event: eventOf, rsvp: rsvp, reschedule: reschedule, eventNotices: eventNotices, eventReminders: eventReminders, tellEvent: tellEvent, REMIND_LEAD: REMIND_LEAD, RSVP_AHEAD: RSVP_AHEAD,
     // 社團（K1）：你建立的社團（建立、編輯、邀請角色、封存／恢復）；遷移步驟 an:mig:clubs
