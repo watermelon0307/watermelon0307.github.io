@@ -18,6 +18,7 @@ const linkPage=new URL('https://offline.invalid/os/Link.html');
 const directFiles=direct?['os/Link.html',...[...(await readFile(resolve(root,'os/Link.html'),'utf8')).matchAll(/(?:src|href)="([^"]+)"/g)]
   .map(m=>new URL(m[1],linkPage).pathname.slice(1))]:[];
 const roomFiles=[...new Set([...roomScripts,...directFiles])];
+const trialFiles=direct?['os/link-practice.mjs','os/link-practice-panel.mjs','os/shared/private-model.mjs']:[];
 // Use the public entry point. No credentials, contact data or message
 // bodies may be needed to render the offline gate on either release.
 async function visitLink() {
@@ -133,6 +134,7 @@ async function boot(expected) {
   const ids=await page.evaluate(()=>[document.querySelector('meta[name="yw-build"]').content,window.offlineBundle]);
   assert.deepEqual(ids,[expected,expected],'文件與主程式必須來自同一版');
   if(offline && roomScripts.length){
+    const files=expected===build?[...roomFiles,...trialFiles]:roomFiles;
     const verified=await page.evaluate(async({expected,files})=>{
       const cache=await caches.open('yw-shell-'+expected);
       const result={};
@@ -143,14 +145,20 @@ async function boot(expected) {
         result[file]=[...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('');
       }
       return result;
-    },{expected,files:roomFiles});
-    for(const file of roomFiles){
+    },{expected,files});
+    for(const file of files){
       const content=await readFile(resolve(expected===old?previous:root,file));
       assert.equal(verified[file],createHash('sha256').update(content).digest('hex'),expected+' '+file);
     }
     if(expected===build)assert.equal(await page.evaluate(()=>typeof window.YWOfficial?.prepareLink),'function');
     (report.roomDigests??={})[expected===old?'previous':'current']=verified;
-    if(direct)await visitLink();
+    if(direct){
+      await visitLink();
+      if(expected===build)assert.equal(await page.evaluate(async()=>{
+        const trial=await import('/os/link-practice.mjs'),panel=await import('/os/link-practice-panel.mjs');
+        return typeof trial.open==='function'&&typeof panel.open==='function';
+      }),true);
+    }
   }
   if(offline && process.env.OFFLINE_PICKER==='1'){
     const files=['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-save.js','yw-files.js','os/shared/markup.mjs'];
@@ -1145,7 +1153,7 @@ try {
     pass('已選取的聊天擴充逐一中斷，清除半成品後仍能斷網開舊版聊天室');
   }
   if(roomScripts.length){
-    for(const file of [...roomScripts,...(direct?['os/link.js','os/link.css','os/Link.html']:[])]){
+    for(const file of [...roomScripts,...(direct?['os/link.js','os/link.css','os/Link.html',...trialFiles]:[])]){
       drop=file;
       assert.equal(await update(),'redundant',file+' missing must not switch the installed app');
       assert.deepEqual((await shell(old)).missing,[]);
@@ -1153,7 +1161,7 @@ try {
     }
     await checkChat(old);
     await page.goto(base+'/check.html');
-    pass('角色、模型與群聊更新分別中斷，核對 '+roomFiles.length+' 份離線資源仍屬於同一版');
+    pass('角色、模型與群聊更新分別中斷，舊版 '+roomFiles.length+' 份資源保持不變，另測 '+trialFiles.length+' 份新版試句檔案');
   }
   if(process.env.OFFLINE_PICKER==='1'){
     for(const file of ['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-notes.mjs','os/notes/book.mjs',...(checkNotes?noteTools:[])]){
