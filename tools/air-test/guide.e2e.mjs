@@ -125,6 +125,12 @@ try{
   assert.match(await carry.innerText(),/隨行收聽[\s\S]+收合[\s\S]+靈動島[\s\S]+本段結束[\s\S]+「播到」[\s\S]+重新計時[\s\S]+重試[\s\S]+本機合成[\s\S]+換帳號/);
   assert(await carry.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await carry.locator('summary').tap();
+  const exportMix=q('#mixdown');
+  await exportMix.locator('summary').tap();
+  assert.match(await exportMix.innerText(),/套用歌單[\s\S]+淡出淡入 4 秒[\s\S]+1:32[\s\S]+4\.4 MB[\s\S]+WAV[\s\S]+第 46 秒[\s\S]+SRT/);
+  assert(await exportMix.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
+  assert.equal(await exportMix.locator('a').getAttribute('href'),'angel-fm.html#mix=FM1-91');
+  await exportMix.locator('summary').tap();
   const mix=q('#mix');
   await mix.locator('summary').tap();
   assert.match(await mix.innerText(),/自排歌單[\s\S]+套用並播放[\s\S]+FM1-91[\s\S]+貼上歌單[\s\S]+餘溫檔案/);
@@ -234,7 +240,7 @@ try{
   assert(await group.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await group.locator('summary').tap();
   assert.equal(requests.length,0);
-  for(const name of ['relay','partners','shelf','carry','find','podcast','questions','repeat','mix']){
+  for(const name of ['relay','partners','shelf','carry','find','podcast','questions','repeat','mix','mixdown']){
     await page.goto(guide+'#'+name);
     await q('#'+name+'[open]').waitFor();
     assert(await q('#'+name+' summary').evaluate(el=>{
@@ -347,6 +353,15 @@ try{
     await q('#title').filter({hasText:'潮線郵局'}).waitFor();
     await q('#index').filter({hasText:'第 1 段'}).waitFor();
     assert.equal(await q('#chapters button').count(),4);
+    await page.goto(guide);
+    await q('#mixdown summary').tap();
+    await q('#mixdown a').tap();
+    await q('[data-review] [data-accept]').tap();
+    await q('[data-use]').tap();
+    await q('.af-mixdown summary').tap();
+    await q('[data-mix-fade]').selectOption('4');
+    assert.match(await q('[data-mix-size]').innerText(),/1:32/);
+    assert.deepEqual(await q('[data-track]:visible').evaluateAll(rows=>rows.map(r=>r.dataset.track)),['signal','rain']);
     await page.goto(guide);
     await q('a[href="angel-fm.html"]:not([download])').tap();
     await q('[data-record=toggle]').waitFor();
