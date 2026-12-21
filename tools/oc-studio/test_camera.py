@@ -29,6 +29,7 @@ class DesktopTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 camera.video_path(path)
         self.assertGreater(len(camera.model_bytes()), 1_000_000)
+        self.assertGreater(len(camera.model_bytes(True)), 1_000_000)
         result = SimpleNamespace(face_landmarks=[])
         self.assertEqual(
             camera.packet(result, 1280, 720), {"type": "face", "tracked": False}
@@ -69,6 +70,26 @@ class DesktopTests(unittest.IsolatedAsyncioTestCase):
         landmarks[468] = landmarks[473]
         self.assertFalse(camera.packet(result, 960, 540)["tracked"])
 
+    def test_desktop_hand_schema(self):
+        label = SimpleNamespace(category_name="Left", score=0.96)
+        hand = [SimpleNamespace(x=0.25, y=0.35, z=0.02) for _ in range(21)]
+        world = [SimpleNamespace(x=0.01, y=-0.06, z=-0.01) for _ in range(21)]
+        r = SimpleNamespace(
+            handedness=[[label]], hand_landmarks=[hand], hand_world_landmarks=[world]
+        )
+        raw = camera.hand_packet(r)
+        self.assertEqual(set(raw[0]), {"label", "confidence", "points", "world"})
+        self.assertEqual(raw[0]["points"], [[0.25, 0.35]] * 21)
+        self.assertEqual(raw[0]["world"], [[0.01, -0.06, -0.01]] * 21)
+        hand[13].x = float("nan")
+        self.assertEqual(camera.hand_packet(r), [])
+        hand[13].x = 0.31
+        label.score = 0.45
+        self.assertEqual(camera.hand_packet(r), [])
+        label.score = 0.9
+        world.pop()
+        self.assertEqual(camera.hand_packet(r), [])
+
     async def test_permission_one_input_and_disconnect(self):
         events = []
         released = threading.Event()
@@ -91,7 +112,7 @@ class DesktopTests(unittest.IsolatedAsyncioTestCase):
             )
         )
 
-        async def join(role, secret):
+        async def join(role, secret, hands=False):
             ws = await self.enterAsyncContext(
                 connect(
                     "ws://127.0.0.1:" + str(server.sockets[0].getsockname()[1]),
@@ -101,16 +122,27 @@ class DesktopTests(unittest.IsolatedAsyncioTestCase):
             )
             await ws.send(
                 json.dumps(
-                    {"role": role, "token": secret, "type": "hello", "version": 1}
+                    {
+                        "role": role,
+                        "token": secret,
+                        "type": "hello",
+                        "version": 1,
+                        "hands": hands,
+                    }
                 )
             )
-            self.assertEqual(json.loads(await ws.recv())["type"], "ready")
+            reply = json.loads(await ws.recv())
+            self.assertEqual(reply.get("hands", False), hands)
+            self.assertEqual(reply["type"], "ready")
             return ws
 
         with self.assertRaises(ConnectionClosedError):
             await join("input", "incorrect")
         with self.assertRaises(ConnectionClosedError):
             await join("source", "session")
+        with self.assertRaises(ConnectionClosedError) as refused:
+            await join("input", "session", True)
+        self.assertEqual(refused.exception.rcvd.code, 4404)
         await join("viewer", "session")
         self.assertFalse(events)
         active = await join("input", "session")
@@ -122,14 +154,45 @@ class DesktopTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await asyncio.to_thread(released.wait, 2))
         self.assertEqual(events, ["start"])
 
+        # A local --hands source must never start for a face-only client.
+        relay.desktop_hands = True
+        for _ in range(100):
+            if "input" not in relay.writers:
+                break
+            await asyncio.sleep(0.005)
+        with self.assertRaises(ConnectionClosedError) as refused:
+            await join("input", "session")
+        self.assertEqual(refused.exception.rcvd.code, 4406)
+        self.assertEqual(events, ["start"])
+        released.clear()
+        both = await join("input", "session", True)
+        await asyncio.wait_for(both.recv(), 2)
+        await both.close()
+        self.assertTrue(await asyncio.to_thread(released.wait, 2))
+        self.assertEqual(events, ["start", "start"])
+
 
 def check_video(name):
     """Manually run a private file diagnostic. No camera or network."""
     import statistics
 
     info = []
+    source_times = []
+    hands = os.environ.get("OC_TEST_HANDS") == "1"
+    pairs = 0
 
     def receive(d):
+        nonlocal pairs
+        if hands:
+            if len(d["hands"]) == 2:
+                pairs += 1
+            for hand in d["hands"]:
+                assert len(hand["points"]) == len(hand["world"]) == 21
+        elif "hands" in d:
+            raise AssertionError("Unexpected hand input")
+        if source_times and d["elapsedMs"] <= source_times[-1]:
+            raise AssertionError("Out-of-order camera timestamp")
+        source_times.append(d["elapsedMs"])
         if d.get("tracked") is False:
             return
         if d.get("pointCount") != 478 or len(d.get("scores", {})) != 52:
@@ -142,18 +205,24 @@ def check_video(name):
             "scores",
             "pointCount",
             "inferenceMs",
+            "elapsedMs",
+            "hands",
             "position",
         }:
             raise AssertionError("Unexpected personal data")
         info.append(d["inferenceMs"])
 
     camera.stream(
-        SimpleNamespace(video=camera.video_path(name), fps=60),
+        SimpleNamespace(video=camera.video_path(name), fps=60, hands=hands),
         threading.Event(),
         receive,
     )
     if len(info) < 3:
         raise AssertionError("Use a local video with a clearly visible face")
+    if hands:
+        if pairs < 3:
+            raise AssertionError("Use a local video with two clearly visible hands")
+        print(f"Both hands visible on {pairs}/{len(source_times)} frames")
     print(
         f"{len(info)} detected. Native RGB conversion and detection median {statistics.median(info):.2f} ms"
     )

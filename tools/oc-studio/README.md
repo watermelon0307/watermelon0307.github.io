@@ -4,8 +4,8 @@
 
 ## 匯入 VRM 與面捕
 
-* [直接選檔](https://watermelon0307.github.io/oc-studio/?v=6.1#vrm)可匯入自己的角色。[開啟面捕 PRO](https://watermelon0307.github.io/oc-studio/?v=6.1#face-pro)或[以星芋 VRM 1.0 試用](https://watermelon0307.github.io/oc-studio/?v=6.1#face-pro-vrm)。有手掌及手指骨骼的模型請選「臉＋手」。[全身動捕](https://watermelon0307.github.io/oc-studio/?v=6.1#precision-demo)可載入具備全身骨架的 GLB 範例。
-* iPhone 與 iPad 請先在「檔案」把 .vrm 下載到裝置。不要用圖片上傳區。角色和動作選檔器不指定 MIME 或副檔名篩選，選取後會檢查實際內容。即使系統將檔案識別為一般二進位檔仍可使用。
+* [直接選檔](https://watermelon0307.github.io/oc-studio/?v=6.2#vrm)可匯入自己的角色。[開啟面捕 PRO](https://watermelon0307.github.io/oc-studio/?v=6.2#face-pro)或[以星芋 VRM 1.0 試用](https://watermelon0307.github.io/oc-studio/?v=6.2#face-pro-vrm)。有手掌及手指骨骼的模型請選「臉＋手」。[全身動捕](https://watermelon0307.github.io/oc-studio/?v=6.2#precision-demo)可載入具備全身骨架的 GLB 範例。
+* iPhone 與 iPad 請先在「檔案」把 .vrm 下載到裝置。從「角色編輯」點「改用單檔選取」。如果仍是灰色，請在「檔案」長按模型，選「壓縮」，再選取只有一個 VRM 的 ZIP。角色和動作選檔器不指定 MIME 或副檔名篩選，選取後會檢查實際內容。即使系統將檔案識別為一般二進位檔仍可使用。
 * 詳見[動捕與模型綁定手冊](FACE-STUDIO.md)、[外部連線協定](BRIDGE.md)及[橋接工具下載頁](https://watermelon0307.github.io/oc-studio/bridge.html)。動捕功能獨立運作，不需要供應商金鑰或工作室存取碼。
 
 ## 正式站 Tripo 連線
@@ -84,7 +84,7 @@ python -m uvicorn server:app --host 127.0.0.1 --port 8130 --workers 1
 
 ## 桌機面捕與離線檢測
 
-電腦安裝 `requirements-camera.txt` 後可執行 `python oc_camera.py --camera 0`。這個獨立選項含本機橋接。只有在工作室選「接收外部面捕」並通過連線碼驗證時才會開啟指定來源。詳細用法、權限及量測界限見 [BRIDGE.md](BRIDGE.md)。
+電腦安裝 `requirements-camera.txt` 後可執行 `python oc_camera.py --camera 0`。這個獨立選項含本機橋接。只追臉用「接收外部面捕」。要同時辨識兩手，加上 `--hands`，再選「接收桌機臉＋手」。只有模式與連線碼都符合才會開啟指定來源。雙手模式透過回環位址傳遞關節點，不傳原始影像、聲音或臉部點位。詳細用法、權限及量測界限見 [BRIDGE.md](BRIDGE.md)。
 
 要在不開啟鏡頭的狀態下驗證原生辨識，請準備有權使用、可見正臉的本機影片。程式只輸出統計，無網路傳輸。
 
@@ -92,6 +92,7 @@ python -m uvicorn server:app --host 127.0.0.1 --port 8130 --workers 1
 python -m pip install -r requirements-camera.txt
 python -m unittest -v test_camera
 OC_TEST_VIDEO=reference.mp4 python test_camera.py
+OC_TEST_HANDS=1 OC_TEST_VIDEO=face-and-two-hands.mp4 python test_camera.py
 python build_bridge.py --check
 ```
 

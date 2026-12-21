@@ -108,7 +108,12 @@ export class FaceStudio {
     }
     $('reportSpeed').onclick = () => {
       const report = this.monitor.history.report(performance.now())
-      const info = { ...report, preview: this.model.previewMode(), triangles: this.model.triangles }
+      const info = {
+        ...report,
+        preview: this.model.previewMode(),
+        triangles: this.model.triangles,
+        tracks: this.monitoredTracks || [],
+      }
       download(
         new Blob([JSON.stringify(info, null, 2)], { type: 'application/json' }),
         'face-studio-performance.json',
@@ -118,14 +123,16 @@ export class FaceStudio {
     $('gotoTracks').onclick = $('openTimeline').onclick = () => this.api.editor()
     $('saveTake').onclick = () => $('save').click()
     $('exportTake').onclick = () => $('export').click()
-    $('connectInput').onclick = () => {
+    const connect = (both) => {
       if (this.tracking) {
         if (this.external) $('stopCapture').click()
         return
       }
-      if (this.faceAvailable) this.startFace(true)
+      if (this.faceAvailable) this.startFace(true, both)
       else toast('模型沒有已對應的面部骨骼或表情')
     }
+    $('connectInput').onclick = () => connect(false)
+    $('connectHands').onclick = () => connect(true)
     $('allowBroadcast').onchange = (e) => {
       if (!e.target.checked) this.output.close()
       this.controls()
@@ -181,7 +188,7 @@ export class FaceStudio {
     for (const id of ['stability', 'captureGain', 'fingerGain', 'captureMirror'])
       $(id).addEventListener('change', save)
   }
-  startFace(remote = false) {
+  startFace(remote = false, both = false) {
     if (this.tracking || !this.enabled || !this.model) return
     if (remote) {
       try {
@@ -191,7 +198,7 @@ export class FaceStudio {
       }
       this.changeSource('external')
     } else if (this.store.device === 'external') this.changeSource(this.source)
-    this.api.startFace(remote)
+    this.api.startFace(remote, both)
   }
   async devices(explicit = false) {
     if (!navigator.mediaDevices?.enumerateDevices) return
@@ -383,8 +390,15 @@ export class FaceStudio {
     $('boneTarget').disabled = this.tracking || !this.model.joints.length
     $('insertGesture').disabled = $('armPose').disabled = this.tracking || !this.arms?.arms
     $('wsAddress').disabled = $('wsToken').disabled = this.tracking || this.output.active
-    $('connectInput').disabled = this.tracking && !this.external
-    $('connectInput').textContent = this.external ? '斷開追蹤來源' : '接收外部面捕'
+    const paired = this.external && this.tracks.includes('hands')
+    $('connectInput').disabled = this.tracking && (!this.external || paired)
+    $('connectInput').textContent = this.external && !paired ? '斷開追蹤來源' : '接收外部面捕'
+    const available = this.arms?.count && this.faceAvailable
+    $('connectHands').disabled = !available || (this.tracking && !paired)
+    $('connectHands').textContent = paired ? '斷開桌機臉＋手' : '接收桌機臉＋手'
+    $('desktopHint').textContent = available
+      ? '需在同一台電腦以 --hands 啟動 OC Camera。每手 21 個關節點只傳到此工作台，不傳影像或聲音。'
+      : '桌機臉＋手需要能驅動臉部及手腕或手指的角色。在「模型」檢查可用骨骼。'
     $('connectOutput').disabled = !$('allowBroadcast').checked
     $('connectOutput').textContent = this.output.active ? '停止輸出' : '連線並輸出'
     $('showCamera').hidden = !this.tracking || this.external
@@ -395,15 +409,20 @@ export class FaceStudio {
     this.tracking = true
     if (this.enabled && this.simulating) this.actor.simulate(false)
     this.external = !!remote
+    this.monitoredTracks = [...this.tracks]
     this.engine?.reset()
     this.last = null
     this.computeText = ''
     this.monitor.history.clear()
     this.controls()
     if (remote) {
-      return new SocketTrackingProvider(this.connection, callbacks, (t) => {
-        $('intakeState').textContent = t
-      })
+      return new SocketTrackingProvider(
+        { ...this.connection, hands: callbacks.mode === 'both' },
+        callbacks,
+        (t) => {
+          $('intakeState').textContent = t
+        },
+      )
     }
     const high = this.enabled
     if (high) callbacks.precision.compute = $('proCompute').value

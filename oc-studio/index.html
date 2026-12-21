@@ -15,9 +15,9 @@
     <link rel="stylesheet" href="responsive.css" />
     <link rel="stylesheet" href="capture.css?v=3.1" />
     <link rel="stylesheet" href="precision.css?v=1" />
-    <link rel="stylesheet" href="face-pro.css?v=1" />
+    <link rel="stylesheet" href="face-pro.css?v=2" />
     <link rel="modulepreload" href="gateway.js" />
-    <script type="module" src="studio.min.js?v=6.1"></script>
+    <script type="module" src="studio.min.js?v=6.2"></script>
   </head>
   <body>
     <header>
@@ -152,6 +152,10 @@
                 <i data-i="file-box"></i><b>匯入 GLB / VRM</b>
                 <small>也支援 glTF、FBX 與貼圖 · 共 300 MB</small>
               </button>
+              <button class="wide" id="singleImport">
+                <i data-i="file-up"></i>改用單檔選取 <small>VRM / ZIP</small>
+              </button>
+              <p id="vrmHelp">若 .vrm 呈灰色，請在「檔案」下載後長按模型，選「壓縮」，再匯入產生的 ZIP。</p>
               <button class="wide" id="browseModels"><i data-i="layers"></i>從我的資產開啟</button>
               <button class="wide" id="editCapture" aria-controls="capturePanel">
                 <i data-i="scan-face"></i>臉部與手部動捕
@@ -160,10 +164,6 @@
                 <i data-i="audio-lines"></i>高精度面捕 · Face Studio Pro
               </button>
               <div id="vrmExample">
-                <p>
-                  iPhone 或 iPad 請先把 .vrm 下載到「檔案」。若模型仍呈灰色，可以
-                  <button class="textAction" id="singleImport">改用單檔選取</button>。
-                </p>
                 <div class="row">
                   <button class="textAction" id="testVRM"><i data-i="box"></i>試開星芋 VRM</button>
                   <a href="./art/star-taro.vrm" download="Star-Taro.vrm">下載範例 ↗</a>

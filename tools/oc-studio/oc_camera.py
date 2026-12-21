@@ -1,4 +1,4 @@
-"""An opt-in desktop Face Landmarker source for OC Studio.
+"""An opt-in desktop Face and Hand Landmarker source for OC Studio.
 
 Run this instead of oc_bridge.py for a local face source. Only this program can
 start a camera, and only after both the CLI --camera flag and an authenticated
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import hashlib
 import json
 import math
@@ -16,29 +17,36 @@ import os
 import secrets
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import oc_bridge as bridge
 
 ROOT = Path(__file__).resolve().parent
 MODEL_SHA = "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"
+HAND_SHA = "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
 
 
-def model_bytes():
+def model_bytes(hands=False):
+    name, digest = (
+        ("hand_landmarker.task", HAND_SHA)
+        if hands
+        else ("face_landmarker.task", MODEL_SHA)
+    )
     for f in (
-        ROOT / "face_landmarker.task",
-        ROOT.parent.parent / "oc-studio/vendor/face/face_landmarker.task",
+        ROOT / name,
+        ROOT.parent.parent / "oc-studio/vendor/face" / name,
     ):
         if f.is_file():
             data = f.read_bytes()
-            if hashlib.sha256(data).hexdigest() != MODEL_SHA:
-                raise ValueError("面捕模型驗證失敗，請重新取得工作室橋接工具。")
+            if hashlib.sha256(data).hexdigest() != digest:
+                raise ValueError(f"{name} 驗證失敗，請重新取得工作室橋接工具。")
             return data
-    raise ValueError("找不到 face_landmarker.task。請解壓完整的工具包。")
+    raise ValueError(f"找不到 {name}。請解壓完整的工具包。")
 
 
 def packet(result, width, height):
-    """The only transformation from detector data to the wire protocol."""
+    """Translate a face result without exposing the face mesh or camera image."""
     lost = {"type": "face", "tracked": False}
     if not (
         result.face_landmarks
@@ -83,6 +91,34 @@ def packet(result, width, height):
     return data
 
 
+def hand_packet(result):
+    """Bounded input to the same hand solver the WebGL client uses for cameras."""
+    hands = []
+    for categories, points, world in zip(
+        result.handedness, result.hand_landmarks, result.hand_world_landmarks
+    ):
+        if len(hands) >= 2:
+            break
+        if not categories or len(points) != 21 or len(world) != 21:
+            continue
+        hand = categories[0]
+        if hand.category_name not in ("Left", "Right") or not 0.5 <= hand.score <= 1:
+            continue
+        image = [[round(p.x, 6), round(p.y, 6)] for p in points]
+        xyz = [[round(p.x, 6), round(p.y, 6), round(p.z, 6)] for p in world]
+        if not all(abs(v) <= 2 for row in image + xyz for v in row):
+            continue
+        hands.append(
+            {
+                "label": hand.category_name,
+                "confidence": round(hand.score, 6),
+                "points": image,
+                "world": xyz,
+            }
+        )
+    return hands
+
+
 def video_path(path):
     if path.startswith(("//", "\\\\")) or "://" in path or ":" in path[2:]:
         raise ValueError("請選擇本機影片檔")
@@ -118,7 +154,24 @@ def stream(config, cancelled, emit):
     )
     frames = found = 0
     started = None
-    with vision.FaceLandmarker.create_from_options(options) as detector:
+    with contextlib.ExitStack() as stack:
+        detector = stack.enter_context(
+            vision.FaceLandmarker.create_from_options(options)
+        )
+        palms = None
+        if getattr(config, "hands", False) and not cancelled.is_set():
+            hand_options = vision.HandLandmarkerOptions(
+                base_options=mp.tasks.BaseOptions(model_asset_buffer=model_bytes(True)),
+                running_mode=vision.RunningMode.VIDEO,
+                num_hands=2,
+                min_hand_detection_confidence=0.55,
+                min_hand_presence_confidence=0.55,
+                min_tracking_confidence=0.5,
+            )
+            palms = stack.enter_context(
+                vision.HandLandmarker.create_from_options(hand_options)
+            )
+            pool = stack.enter_context(ThreadPoolExecutor(max_workers=1))
         if cancelled.is_set():
             return
         if config.video is not None:
@@ -175,12 +228,23 @@ def stream(config, cancelled, emit):
                 last_ms = tick
                 rgb = cv.cvtColor(frame, cv.COLOR_BGR2RGB)
                 image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+                # Both detectors see the same read-only frame and timestamp.
+                # No pending work is carried over into the next frame.
+                if palms is not None:
+                    pending = pool.submit(palms.detect_for_video, image, tick)
                 result = detector.detect_for_video(image, tick)
+                fingers = pending.result() if palms is not None else None
                 dt = (time.monotonic() - now) * 1000
                 data = packet(result, image.width, image.height)
+                if fingers is not None:
+                    data["hands"] = hand_packet(fingers)
                 frames += 1
                 found += int("scores" in data)
-                data.update(provider="oc-desktop", inferenceMs=round(dt, 2))
+                data.update(
+                    provider="oc-desktop",
+                    inferenceMs=round(dt, 2),
+                    elapsedMs=round((now - started) * 1000, 3),
+                )
                 emit(data)
         finally:
             device.release()
@@ -193,18 +257,20 @@ def stream(config, cancelled, emit):
 
 class DesktopRelay(bridge.StudioRelay):
     prompt = "等候工作室接收面捕。連線時讀取指定影像，斷線即停止。按 Ctrl+C 結束。"
+    exclusive_input = True
 
     def __init__(self, token, config, capture=stream):
         super().__init__(token)
         self.config = config
         self.capture = capture
+        self.desktop_hands = bool(getattr(config, "hands", False))
+        if self.desktop_hands:
+            self.prompt = "請選「接收桌機臉＋手」。只傳到本機的工作台，包含雙手關節點。斷線即停止。"
         self.writers.add("source")
 
     async def listen(self, ws, role):
         if role != "input":
             return await super().listen(ws, role)
-        # Only one authenticated local studio may consume this camera.
-        self.writers.add(role)
         loop = asyncio.get_running_loop()
         cancelled = threading.Event()
         q = asyncio.Queue(maxsize=1)
@@ -230,7 +296,10 @@ class DesktopRelay(bridge.StudioRelay):
             # a take, without repeating or extending the last measured pose.
             if not cancelled.is_set() and self.config.video:
                 await asyncio.sleep(0.08)
-                put({"type": "face", "tracked": False})
+                end = {"type": "face", "tracked": False, "provider": "oc-desktop"}
+                if self.desktop_hands:
+                    end["hands"] = []
+                put(end)
                 await asyncio.sleep(2.5)
 
         closed = asyncio.create_task(ws.wait_closed())
@@ -254,7 +323,6 @@ class DesktopRelay(bridge.StudioRelay):
             sender.cancel()
             closed.cancel()
             await asyncio.gather(worker, sender, closed, return_exceptions=True)
-            self.writers.discard(role)
 
 
 def main():
@@ -270,6 +338,11 @@ def main():
         help="相機編號，預設鏡頭通常是 0",
     )
     group.add_argument("--video", help="改用有權使用的本機影片，完全不開啟攝影機")
+    p.add_argument(
+        "--hands",
+        action="store_true",
+        help="同步辨識雙手，將每手 21 點傳到同一部電腦上已授權的工作台",
+    )
     p.add_argument("--port", type=int, default=39541)
     p.add_argument("--fps", type=int, choices=[24, 30, 60], default=60)
     p.add_argument("--width", type=int, choices=[640, 960, 1280, 1920], default=1280)
@@ -281,6 +354,8 @@ def main():
         if args.video is not None:
             args.video = video_path(args.video)
         model_bytes()
+        if args.hands:
+            model_bytes(True)
         relay = DesktopRelay(secrets.token_urlsafe(20), args)
         asyncio.run(bridge.run(args, relay))
     except KeyboardInterrupt:

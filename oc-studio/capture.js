@@ -43,6 +43,7 @@ let mode = 'face',
   recorder,
   timer,
   takeStart,
+  lastSourceMs,
   missingSince
 function selection() {
   const parts = []
@@ -64,6 +65,8 @@ function assigned() {
 }
 function hint(state) {
   if (lab?.external) {
+    if (mode === 'both' && state === 'seeking') return '正在等候桌機臉部與雙手訊號。網頁不會另開鏡頭。'
+    if (mode === 'both' && state === 'live') return '桌機臉部與手勢已同步。可校準或錄製角色動作。'
     if (state === 'seeking') return '等候外部面捕資料。本機攝影機未啟動。'
     if (state === 'live') return '已連動外部訊號，可校準或錄製角色動作。'
   }
@@ -246,6 +249,7 @@ function stop(keep = false, note) {
   if (!session) return
   session.stop()
   session = filter = metrics = lastSignal = recorder = null
+  lastSourceMs = undefined
   lab.stopped()
   recordUI()
   layer?.end(keep)
@@ -339,8 +343,12 @@ function receive(data, now, measurement) {
   }
   layer?.update(signal)
   lastSignal = signal
-  if (recorder && any) {
-    recorder.sample(now)
+  // The other lane can still be visible while no new pose has arrived.
+  // Never count a timeout, an empty result, or a held pose as a measurement.
+  const measured = (signal.faceVisible && data.face) || (hands && data.hands?.length) || (body && data.pose)
+  if (measured) lastSourceMs = measurement?.sourceMs
+  if (recorder && measured) {
+    recorder.sample(now, lastSourceMs)
     if (recorder.duration >= 0.25 && $('recordMotion').disabled) status('live')
   }
   if (now - lastUI >= 62) {
@@ -428,7 +436,7 @@ function recordMotion() {
     : []
   recorder = model.startTake(ids, links)
   takeStart = performance.now()
-  recorder.sample(takeStart)
+  recorder.sample(takeStart, lastSourceMs)
   recordUI()
   status('live')
   timer = setInterval(() => {
@@ -705,11 +713,12 @@ export function setupCapture(api) {
       }
     },
     preview: previewFrame,
-    startFace(remote) {
+    startFace(remote, both) {
       if (session || !model) return
       $('captureHead').checked = true
-      preference = 'face'
+      preference = both ? 'both' : 'face'
       match()
+      if (preference !== mode) return toast('目前設定檔沒有對應的骨骼或表情。請檢查模型綁定。')
       start(remote)
     },
     editor: () => {

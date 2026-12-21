@@ -1037,7 +1037,8 @@ html.onAir main.faceLab {
   }
 }
 
-#editor.loaded #vrmExample {
+#editor.loaded #vrmExample,
+#editor.loaded #vrmHelp {
   display: none;
 }
 #directModel {
@@ -1048,17 +1049,23 @@ html.onAir main.faceLab {
   width: 100%;
 }
 #singleImport {
-  display: inline;
-  padding: 0;
-  font: inherit;
+  display: flex;
+  min-height: 43px;
   color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  gap: 7px;
+  flex-wrap: wrap;
 }
-#vrmExample p {
+#singleImport small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+#vrmHelp {
   color: var(--muted);
   font-size: 13px;
-  line-height: 1.65;
+  line-height: 1.58;
+  margin: 8px 0 13px;
 }
 #vrmExample a {
   font-size: 13px;

@@ -297,14 +297,23 @@ document.addEventListener('reference-change', () => {
 })
 export async function loadModel(item) {
   if (loading) return
+  // Keep the single-file picker on retry, except for formats with sidecars.
+  const retrySingle = item.files?.length === 1 && !/\.(gltf|fbx)$/i.test(item.files[0].name)
   const capture = !$('capturePanel').hidden
   closeCapture()
   loading = true
   dialog.close()
   busy('正在讀取模型…')
   try {
-    const { openModel, convertFBX } = await import('./renderer.min.js?v=6.1')
-    if (item.files) item = await selectModel(item.files, convertFBX)
+    const { openModel, convertFBX } = await import('./renderer.min.js?v=6.2')
+    if (item.files)
+      item = await selectModel(item.files, convertFBX, async (archive) => {
+        busy('正在檢查 ZIP 內的 VRM…')
+        const helper = await import('./vrm-zip.min.js?v=1').catch(() => {
+          throw Error('無法載入 ZIP 工具。請檢查連線或先解壓，再選取 .vrm。')
+        })
+        return helper.unpackVRM(archive)
+      })
     if (!item.blob || item.blob.size > maxBytes) throw Error('請使用 300 MB 以內的模型')
     const obj = await openModel(item.blob, axis, (t) => setTime?.(t))
     obj.converted = item.converted
@@ -351,7 +360,7 @@ export async function loadModel(item) {
     )
     $('retryModel').onclick = () => {
       dialog.close()
-      $('modelFile').click()
+      $(retrySingle ? 'singleModelFile' : 'modelFile').click()
     }
   } finally {
     loading = false

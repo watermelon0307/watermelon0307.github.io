@@ -1,4 +1,4 @@
-"""Package OC Bridge, integration sources and the verified local face detector."""
+"""Package OC Bridge, integration sources and the verified local detectors."""
 
 import hashlib
 import io
@@ -33,16 +33,15 @@ def package():
             info.external_attr = 0o100644 << 16
             z.writestr(info, (ROOT / file).read_text(encoding="utf-8").encode("utf-8"))
         studio = OUT.parent
-        detector = (studio / "vendor/face/face_landmarker.task").read_bytes()
-        if (
-            hashlib.sha256(detector).hexdigest()
-            != "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"
-        ):
-            raise ValueError("Unexpected MediaPipe model")
-        for name, content in (
-            ("face_landmarker.task", detector),
-            ("LICENSE.mediapipe", (studio / "LICENSE.mediapipe").read_bytes()),
-        ):
+        files = {"LICENSE.mediapipe": (studio / "LICENSE.mediapipe").read_bytes()}
+        for name, digest in {
+            "face_landmarker.task": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+            "hand_landmarker.task": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+        }.items():
+            files[name] = (studio / "vendor/face" / name).read_bytes()
+            if hashlib.sha256(files[name]).hexdigest() != digest:
+                raise ValueError("Unexpected MediaPipe model: " + name)
+        for name, content in files.items():
             info = ZipInfo("OC-Bridge/" + name)
             info.create_system = 3
             info.external_attr = 0o100644 << 16

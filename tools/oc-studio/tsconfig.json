@@ -12,5 +12,5 @@
     "noUncheckedIndexedAccess": false,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["../../oc-studio/pro/**/*.ts", "pro/**/*.ts"]
+  "include": ["../../oc-studio/pro/**/*.ts", "pro/**/*.ts", "vrm-zip.ts"]
 }

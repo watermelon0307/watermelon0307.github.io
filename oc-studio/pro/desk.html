@@ -336,6 +336,10 @@
     <h3>追蹤輸入 <small id="intakeState">未連線</small></h3>
     <button class="wide" id="connectInput">接收外部面捕</button>
     <p>網頁只接收動作。若在電腦啟動桌機面捕並指定鏡頭，連線後該程式會開啟鏡頭，斷線即停止。</p>
+    <button class="wide" id="connectHands" aria-describedby="desktopHint">接收桌機臉＋手</button>
+    <p id="desktopHint">
+      需在同一台電腦以 --hands 啟動 OC Camera。每手 21 個關節點只傳到此工作台，不傳影像或聲音。
+    </p>
     <h3>角色輸出 <small id="outState">未連線</small></h3>
     <label class="row">允許送出角色動作<input type="checkbox" id="allowBroadcast" /></label>
     <button class="wide" id="connectOutput" disabled>連線並輸出</button>
@@ -345,7 +349,7 @@
     <details>
       <summary>協定與橋接方式</summary>
       <p>本機啟動 OC Bridge 後，貼上終端顯示的連線碼。遠端需使用 WSS。連線碼只在記憶體中使用。</p>
-      <a href="./bridge.html?v=2" target="_blank" rel="noopener">設定文件與資料格式 ↗</a>
+      <a href="./bridge.html?v=3" target="_blank" rel="noopener">設定文件與資料格式 ↗</a>
     </details>
   </section>
 </div>

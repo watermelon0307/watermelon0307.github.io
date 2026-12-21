@@ -13,7 +13,7 @@ import { ProfileStore, parseProfile } from '../../oc-studio/pro/profiles.ts'
 import { ParameterMapper, cleanRule, defaultRule, response } from '../../oc-studio/pro/parameter-mapper.ts'
 import { scanRoles, activeRoles } from '../../oc-studio/pro/rig.ts'
 import { parseCues, atTime, mouthValues } from '../../oc-studio/pro/lip-sync.ts'
-import { wsAddress, readFrame } from '../../oc-studio/pro/providers.ts'
+import { wsAddress, readFrame, desktopSample, StudioSocket } from '../../oc-studio/pro/providers.ts'
 import { PerformanceHistory, PerformanceMonitor } from '../../oc-studio/pro/performance.ts'
 import { sidecar, selectModel, localName } from '../../oc-studio/pro/model-files.ts'
 import { matchModel, native } from '../../oc-studio/face-rig.js'
@@ -486,7 +486,66 @@ test('Recording keeps 30/60 Hz measurements, drops duplicates and rejects late o
   ;[0, 32, 67, 100, 131, 167, 199].forEach((t) => jitter.sample(t))
   assert.equal(jitter.count, 7)
 })
-test('The optional desktop detector reports inference separately, without sending any points or images', () => {
+test('Desktop takes use measured frame intervals when the UI delivers messages in bursts', () => {
+  const take = startTake([joint('head')], [], [0], [])
+  take.sample(340, 8020)
+  take.sample(441, 8050)
+  take.sample(441.3, 8090)
+  take.sample(442, 8120)
+  take.sample(445, 8090)
+  take.sample(490, 1e10)
+  const saved = take.finish()
+  assert.equal(saved.times.length, 5)
+  assert.deepEqual(
+    Array.from(saved.times, (s) => Math.round(s * 1000)),
+    [0, 30, 70, 100, 150],
+  )
+  assert.equal(JSON.stringify(saved).includes('8020'), false)
+})
+test('Paired hand tracking requires a loopback connection and an explicit request, and drops invalid geometry', () => {
+  const hand = {
+    label: 'Left',
+    confidence: 0.92,
+    points: Array.from({ length: 21 }, () => [0.3, 0.4]),
+    world: Array.from({ length: 21 }, () => [0.02, -0.01, 0.1]),
+  }
+  const frame = {
+    type: 'face',
+    provider: 'oc-desktop',
+    inferenceMs: 37,
+    elapsedMs: 800,
+    hands: [
+      { ...hand, extra: 'ignore' },
+      { ...hand, label: 'Right' },
+    ],
+    tracked: false,
+  }
+  const both = desktopSample(frame, true)
+  assert.equal(both.hands.length, 2)
+  assert.equal(both.hands[0].extra, undefined)
+  assert.equal(both.sourceMs, 800)
+  assert.equal(both.detector, 37)
+  assert.equal(readFrame(frame), null)
+  assert.equal(desktopSample(frame, false).hands, undefined)
+  assert.equal(desktopSample({ ...frame, provider: 'osc' }, true), undefined)
+  assert.equal(desktopSample({ ...frame, hands: [] }, true).hands.length, 0)
+  assert.equal(desktopSample({ ...frame, hands: [hand, hand, hand] }, true), undefined)
+  for (const invalid of [
+    { label: 'both' },
+    { confidence: NaN },
+    { confidence: 0.2 },
+    { world: hand.world.slice(0, 20) },
+    { points: Array(21).fill([null, 0]) },
+    { world: Array(21).fill([1, 2, 3]) },
+  ])
+    assert.equal(desktopSample({ ...frame, hands: [{ ...hand, ...invalid }] }, true), undefined)
+  const client = new StudioSocket(() => {})
+  assert.throws(
+    () => client.connect({ url: 'wss://example.invalid', token: 'test', hands: true }, 'input'),
+    /本機/,
+  )
+})
+test('The default desktop detector reports inference separately, without sending any points or images', () => {
   const frame = {
     type: 'face',
     provider: 'oc-desktop',
