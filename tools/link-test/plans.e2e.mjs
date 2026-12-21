@@ -1,0 +1,342 @@
+// Real, disposable authenticated users on a loopback-only PostgreSQL,
+// GoTrue, PostgREST and Realtime stack. No tester signs into production.
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { mkdir } from 'node:fs/promises'
+import { openPeer, running, account } from './isolated.mjs'
+import { until } from '../casebook-test/web.mjs'
+
+const base = process.env.LOCAL_SUPABASE_URL
+assert.match(base || '', /^http:\/\/127\.0\.0\.1:\d+$/)
+const width = Number(process.env.DIRECT_WIDTH || 390)
+const mode = process.env.PRACTICE_MODE || 'ui'
+const host = await account('海音')
+const [alice, bob] = await Promise.all([account('小文'), account('小夏')])
+for (const friend of [alice, bob]) {
+  await host.rpc('request', { p_code: friend.me.code })
+  const r = await friend.rpc('requests')
+  await friend.rpc('respond', { p_id: r.incoming[0].id, p_accept: true })
+}
+const { room } = await host.rpc('group_create', { p_name: '放學手作社', p_ids: [alice.me.id, bob.me.id] })
+const args = { p_room: room }
+const rpc = (u, a = 'list', input = {}) => u.rpc('plans', { ...args, p_action: a, p_input: input })
+const history = async () => (await host.rpc('messages', args)).messages.map((m) => m.id)
+const before = await history(),
+  title = '一起做手工書'
+const shots = process.env.PRACTICE_SHOTS
+const platform = process.env.TABLE_WEBKIT === '1' ? 'w' : 'c'
+const actions = []
+async function launch(user, info = false, size = width) {
+  const page = await openPeer(user, size, { exactViewport: true })
+  const frame = page.frameLocator('iframe[src*="Link.html"]').last(),
+    q = (s) => frame.locator(s)
+  const area = q('#lksheet.on .lk-sh-b')
+  const op = (id) => area.locator('[data-plan="' + id + '"]'),
+    choice = (i) => area.locator('[data-choice="' + i + '"]')
+  const tap = (id) => op(id).tap()
+  const stage = async (name) => {
+    try {
+      await q('#lksheet.on [data-plans="' + name + '"]').waitFor({ timeout: 13000 })
+    } catch (e) {
+      console.log(
+        'looking for',
+        name,
+        'in',
+        await q('#lksheet')
+          .innerText()
+          .catch(() => null),
+      )
+      throw e
+    }
+  }
+  async function shot(label, node = area) {
+    await node.evaluate(async (el) => {
+      await el.ownerDocument.fonts.ready
+      await Promise.allSettled(
+        el.ownerDocument
+          .getAnimations()
+          .filter((a) => a.playState === 'running' && a.effect?.getComputedTiming()?.endTime < 1400)
+          .map((a) => a.finished),
+      )
+    })
+    const rect = await node.boundingBox()
+    assert.ok(
+      rect && rect.x >= -1 && rect.y >= -1 && rect.x + rect.width <= size + 1 && rect.y + rect.height <= 845,
+      label + ' ' + JSON.stringify(rect),
+    )
+    const bad = await node.evaluate((el) =>
+      [el, ...el.querySelectorAll('p,strong,button,small,label,b,select')]
+        .filter((c) => c.clientWidth > 0 && c.scrollWidth > c.clientWidth + 1)
+        .map((c) => [c.className || c.id || c.tagName, c.scrollWidth, c.clientWidth]),
+    )
+    assert.deepEqual(bad, [], label + ' ' + JSON.stringify(bad))
+    if (!shots) return
+    await mkdir(shots, { recursive: true })
+    await page.screenshot({
+      path: join(shots, 'plans-' + platform + size + '-' + mode + '-' + label + '.png'),
+      animations: 'disabled',
+      scale: 'css',
+    })
+  }
+  page.on('request', (r) => {
+    if (r.method() !== 'POST') return
+    const url = new URL(r.url())
+    if (url.pathname.endsWith('/warmth_link_plans')) actions.push([user, r.postDataJSON()])
+    if (
+      url.pathname.endsWith('/warmth_link_send') ||
+      url.pathname.endsWith('/warmth_link_bot') ||
+      url.pathname.endsWith('/llm/chat/completions')
+    )
+      actions.push([user, { p_action: 'unexpected' }])
+  })
+  await page.evaluate(() => WarmthOS.nav('Link.html', {}))
+  await q('#lk-home .lk-row.room[data-id="' + room + '"]').tap()
+  await q('[data-a=info]').waitFor()
+  const enter = async () => {
+    if (!info) await q('button[data-p=plus]').tap()
+    await q('[data-a=group-plans]').tap()
+  }
+  if (info) {
+    await q('button[data-p=plus][data-plans-pending="1"]').waitFor()
+    await q('[data-a=info]').tap()
+    assert.match(await q('[data-a=group-plans]').innerText(), /1 場待回覆/)
+  } else {
+    await q('button[data-p=plus]').tap()
+    await q('[data-a=group-plans]').waitFor()
+    await shot('entry', q('[data-a=group-plans]'))
+  }
+  await q('[data-a=group-plans]').tap()
+  await stage('list')
+  return {
+    page,
+    q,
+    area,
+    op,
+    choice,
+    tap,
+    stage,
+    shot,
+    enter,
+    view: async (id) => {
+      await tap('view-' + id)
+      await stage('detail')
+    },
+  }
+}
+async function create(owner) {
+  const { tap, q, area, stage, shot } = owner
+  await tap('new')
+  await stage('compose')
+  await q('#lk-plan-title').fill(title)
+  await q('#lk-plan-length').selectOption('90')
+  await tap('more')
+  const dates = area.locator('input[type=datetime-local]')
+  assert.equal(await dates.count(), 3)
+  const original = await dates.nth(2).inputValue()
+  await dates.nth(2).fill(await dates.first().inputValue())
+  await tap('preview')
+  await area.getByText(/重複的時間/).waitFor()
+  assert.equal((await rpc(host)).items.length, 0)
+  await dates.nth(2).fill(original)
+  await tap('preview')
+  await stage('review')
+  await tap('back')
+  await stage('compose')
+  await shot('compose')
+  await tap('preview')
+  await stage('review')
+  assert.equal((await rpc(host)).items.length, 0)
+  await shot('review')
+  await tap('submit')
+  await stage('detail')
+  const item = (await rpc(host)).items[0]
+  assert.equal(item.title, title)
+  assert.equal(item.minutes, 90)
+  assert.equal(item.audience, 3)
+  assert.equal(item.responses, 0)
+  assert.equal(item.choices, null)
+  return item.id
+}
+async function run() {
+  const owner = await launch(host)
+  const id = await create(owner)
+  const one = async (u = host) => (await rpc(u)).items.find((p) => p.id === id)
+  console.log('✓ real group, duplicate time rejected, reviewed 3 slots before posting')
+  await owner.choice(1).check()
+  await owner.choice(2).check()
+  await owner.tap('preview')
+  await owner.stage('review')
+  assert.equal((await one()).responses, 0)
+  await owner.tap('submit')
+  await owner.stage('detail')
+  assert.deepEqual((await one()).choices, [1, 2])
+  await owner.shot('saved')
+  const peer = await launch(alice, true)
+  await peer.shot('list')
+  await peer.view(id)
+  await peer.choice(2).check()
+  await peer.choice(3).check()
+  await peer.shot('vote')
+  await peer.tap('preview')
+  await peer.stage('review')
+  await peer.shot('reply')
+  const oldPulses = host.pulses
+  await peer.tap('submit')
+  await peer.stage('detail')
+  const updated = await one(alice)
+  assert.deepEqual(updated.choices, [2, 3])
+  assert.deepEqual(updated.counts, [1, 2, 1])
+  assert.equal(await peer.op('pick-2').count(), 0)
+  assert.equal(await peer.op('cancel').count(), 0)
+  await owner.area.getByText(/已回覆 2 \/ 3/).waitFor({ timeout: 12500 })
+  assert.ok(host.pulses > oldPulses)
+  console.log('✓ two browsers, realtime wakeup, aggregate only, no organizer actions for a member')
+  await owner.tap('pick-2')
+  await owner.stage('review')
+  await rpc(bob, 'vote', { id, vote: 0, choices: [] })
+  await owner.stage('detail')
+  await owner.area.getByText(/重新核對/).waitFor()
+  assert.equal((await one()).chosen, null)
+  assert.equal((await one()).responses, 3)
+  await peer.choice(0).check()
+  assert.equal(await peer.choice(2).isChecked(), false)
+  await peer.tap('preview')
+  await peer.tap('submit')
+  await peer.stage('detail')
+  assert.deepEqual((await one(alice)).choices, [])
+  // Do not confuse a pre-edit 2/3 tally for the new 2/3. The revision
+  // changes even if users later return to an identical set of selections.
+  await owner.op('pick-2').filter({ hasText: '1 人' }).waitFor({ timeout: 12000 })
+  await peer.tap('withdraw')
+  await peer.tap('submit')
+  await peer.stage('detail')
+  assert.equal((await one(alice)).choices, null)
+  await peer.choice(2).check()
+  await peer.tap('preview')
+  await peer.tap('submit')
+  await peer.stage('detail')
+  await owner.area.getByText(/2 人可以.*最多人/).waitFor()
+  console.log('✓ declined vs unanswered, edit and withdraw, stale confirmation invalidated by competing vote')
+  await owner.tap('pick-2')
+  await owner.stage('review')
+  await owner.shot('confirm')
+  await owner.tap('submit')
+  await owner.stage('detail')
+  assert.equal((await one()).chosen, 2)
+  await peer.area.locator('.lk-plan-confirmed').waitFor()
+  await peer.shot('final')
+  await peer.tap('back')
+  await peer.stage('list')
+  await peer.shot('calendar')
+  await peer.q('[data-a=sheet-close]').tap()
+  await peer.enter()
+  await peer.stage('list')
+  await peer.view(id)
+  assert.equal(await peer.choice(1).count(), 0)
+  await owner.tap('cancel')
+  await owner.stage('review')
+  await owner.tap('submit')
+  await owner.stage('list')
+  await peer.stage('list')
+  assert.equal(await one(alice), undefined)
+  assert.deepEqual(await history(), before)
+  assert.deepEqual(
+    actions.filter(([, v]) => v.p_action === 'unexpected'),
+    [],
+  )
+  assert.equal(actions.filter(([, v]) => v.p_action === 'create').length, 1)
+  assert.equal(host.errors + alice.errors, 0)
+  console.log(
+    '✓ confirmed, persisted on reopen and cancelled from both views without chat or model generation',
+  )
+}
+async function interrupt() {
+  const owner = await launch(host)
+  const row = async () => (await rpc(host)).items[0]
+  let lost = 0,
+    stale = 0
+  const { page, q, area, stage, choice, tap } = owner
+  await page.route(base + '/rest/v1/rpc/warmth_link_plans', async (route) => {
+    const req = route.request()
+    if (req.method() !== 'POST') return route.continue()
+    const { p_action: action, p_input: input } = req.postDataJSON()
+    if (action === 'vote' && !lost++) {
+      const r = await route.fetch()
+      assert.equal(r.ok(), true)
+      assert.equal((await r.json()).changed, true)
+      await r.dispose()
+      return route.abort('failed')
+    }
+    if (action === 'confirm' && !stale++) {
+      await rpc(bob, 'vote', { id: input.id, vote: 0, choices: [2] })
+    }
+    return route.continue()
+  })
+  const id = await create(owner)
+  await choice(1).check()
+  await tap('preview')
+  await tap('submit')
+  await stage('error')
+  assert.match(await area.innerText(), /無法確認是否已儲存/)
+  assert.deepEqual((await row()).choices, [1])
+  await tap('retry')
+  await stage('list')
+  await owner.view(id)
+  assert.equal(await choice(1).isChecked(), true)
+  assert.equal(lost, 1)
+  console.log('✓ dropped the response after commit, recovered from a read without replaying the ballot')
+  await tap('pick-1')
+  await tap('submit')
+  await stage('detail')
+  assert.equal(stale, 1)
+  await area.getByText(/結果已改變/).waitFor()
+  assert.equal((await row()).chosen, null)
+  assert.deepEqual((await row()).counts, [1, 1, 0])
+  await choice(3).check()
+  await tap('preview')
+  await rpc(host, 'vote', { id, vote: 1, choices: [2] })
+  await stage('detail')
+  await area.getByText(/其他裝置/).waitFor()
+  assert.equal(await choice(2).isChecked(), true)
+  assert.equal(await choice(3).isChecked(), false)
+  assert.equal(await owner.op('submit').count(), 0)
+  assert.equal(lost, 1)
+  console.log('✓ stale read at commit and changed ballot on another device each require a fresh review')
+  await choice(3).check()
+  await tap('preview')
+  await page.keyboard.press('Escape')
+  await stage('detail')
+  await page.keyboard.press('Escape')
+  await stage('list')
+  await q('[data-a=sheet-close]').tap()
+  await q('#lksheet').waitFor({ state: 'hidden' })
+  assert.doesNotMatch(await q('#lksheet').innerText(), /手工書/)
+  await owner.enter()
+  await stage('list')
+  await owner.view(id)
+  await rpc(host, 'withdraw', { id, vote: 2 })
+  await area.getByText(/其他裝置/).waitFor()
+  await q('[data-a=sheet-close]').tap()
+  await q('button[data-p=plus][data-plans-pending="1"]').waitFor({ timeout: 9000 })
+  await q('button[data-p=plus]').tap()
+  await q('[data-a=group-plans][data-plans-pending="1"]').waitFor()
+  await q('[data-a=group-plans]').tap()
+  await stage('list')
+  await owner.view(id)
+  assert.equal(await choice(3).isChecked(), false)
+  await tap('cancel')
+  await tap('submit')
+  await stage('list')
+  await q('[data-a=sheet-close]').tap()
+  await q('button[data-p=plus][data-plans-pending]').waitFor({ state: 'detached', timeout: 9000 })
+  assert.equal((await rpc(host)).items.length, 0)
+  assert.deepEqual(await history(), before)
+  assert.equal(host.errors, 0)
+  console.log('✓ keyboard back, teardown, pending badge after withdrawal, cleared after cancellation')
+}
+try {
+  if (mode === 'interrupt') await interrupt()
+  else await run()
+} finally {
+  await Promise.all(running.map((b) => b.close()))
+}

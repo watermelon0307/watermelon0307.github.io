@@ -41,6 +41,7 @@
   }
   function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); return n; }
   var IC = {
+    schedule:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2zM8 3v4m8-4v4M3 10h18M9 15l2 2 4-4',
     phone:'M5 3h4l1 5-3 2q2 5 7 7l2-3 5 1v4q-1 3-5 2Q4 18 3 7q0-3 2-4z',
     camera:'M3 6h12v12H3zM15 10l6-4v12l-6-4z',
     grid:'M8 3v18M16 3v18M3 8h18M3 16h18',draw:'M4 20l1-5L17 3l4 4L9 19zM14 6l4 4',
@@ -503,7 +504,7 @@
   function stopChat() {
     var C = S.chat; if (!C) return;
     if (C.watcher) C.watcher.stop();
-    clearTimeout(C.resetTyping); clearInterval(C.statusTimer); stopSpeak();
+    clearTimeout(C.planTimer); clearTimeout(C.resetTyping); clearInterval(C.statusTimer); stopSpeak();
     S.chat = null;
   }
   function openRoom(id) {
@@ -522,7 +523,7 @@
       if (r[0].kind === 'direct') C.msgs.forEach(function (m) { if (m.kind === 'system' && m.meta && m.meta.packet) pkDone(m.meta.packet, true); });
       var last = C.msgs.length ? C.msgs[C.msgs.length - 1].id : 0;
       scope(C).catch(()=>{});
-      status(C); C.statusTimer=setInterval(()=>status(C),30000);
+      status(C); planCounts(C); C.statusTimer=setInterval(()=>{status(C); planCounts(C);},30000);
       if (top().v === 'chat' && C.dom?.list.isConnected) {
         // The message and room requests can finish after the user starts
         // typing or opens "+". Keep the live input, focus and panel intact.
@@ -530,7 +531,7 @@
         if (C.panel === 'plus') setPanel('plus', true);
       }
       markRead();
-      C.watcher = L.watchRoom(id, { after: Math.max(last, 0), rev: r[0].rev, first: 1500, onMessages: function (list) { onIncoming(list, true); }, onTyping:()=>status(C), onRev:()=>syncChanges(C).catch(fail), cleared:r[1].cleared, onClear:upto=>{
+      C.watcher = L.watchRoom(id, { after: Math.max(last, 0), rev: r[0].rev, first: 1500, onMessages: function (list) { onIncoming(list, true); }, onTyping:()=>status(C), onPlans:()=>planCounts(C,true), onRev:()=>syncChanges(C).catch(fail), cleared:r[1].cleared, onClear:upto=>{
         if (S.chat!==C) return;
         C.msgs=C.msgs.filter(m=>m.id>upto); C.nodes={}; C.more=false;
         closeViewer();closeSheet();paintReply(C);paintList();scope(C).catch(()=>{});
@@ -580,7 +581,7 @@
     add(main, [head, el('div.lk-chatwrap', null, [bg, list, pill]), reply, direct, comp, panel]);
     C.dom = { direct, reply, head: head, list: list, pill: pill, inp: inp, comp: comp, panel: panel, bg: bg };
     C.nodes = {}; C.panel = '';
-    paintHead(); paintBg(); bubble(C); paintReply(C); paintList(true); grow();
+    paintHead(); paintBg(); bubble(C); paintReply(C); paintList(true); grow(); paintPlanCounts(C);
     list.addEventListener('scroll', onScroll, { passive: true });
     inp.addEventListener('input', function () { draft(C,inp.value); grow(); status(C, C.draft ? 'typing' : 'stop'); if (C.watcher) C.watcher.poke(); });
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches) { e.preventDefault(); sendText(); } });
@@ -942,6 +943,7 @@
         return;
       }
       const tools=[['photo','圖片','pick-img'],['mic','錄音','record'],['files','檔案','files'],['spark','邀請 AI','guest-new']];
+      if (C.info?.kind==='group') tools.push(['schedule','揪團約時間','group-plans']);
       if (C.info?.kind==='group' && W?.go) tools.push(['music','群組電台','group-fm'],['grid','渡星群島','group-isles'],['pin','新霓市同行','group-coast']);
       if (C.info?.peer?.friend && W?.go) tools.push(['grid','遊戲中心','play-hub','play-hub'],['draw','雙人創作室','studio-hub','studio-hub']);
       if ((C.info?.peer?.friend || (C.info?.kind==='group' && C.info.me?.owner)) && W?.go)
@@ -952,6 +954,7 @@
       add(box, el('div.lk-grid', null, tools.map(function (x) {
         return el('button.lk-tool', { 'data-a': x[2] || 'create-activity', 'data-type': x[3]||x[0] }, [el('span', { 'aria-hidden': 'true' }, svg(x[0])), el('b', { text: x[1] })]);
       })));
+      paintPlanCounts(C);
     } else if (p === 'stk') {
       var tab = C.stkTab || 'emo';
       add(box, el('div.wk-seg.lk-stkseg', { role: 'tablist', 'aria-label': '表情', 'data-wk-capsule': 'lk-stk' }, [el('button', { role: 'tab', 'data-a': 'stktab', 'data-t': 'emo', 'aria-selected': tab === 'emo' ? 'true' : 'false', text: '小表情' }), el('button', { role: 'tab', 'data-a': 'stktab', 'data-t': 'big', 'aria-selected': tab === 'big' ? 'true' : 'false', text: '表情包' })]));
@@ -1264,6 +1267,78 @@
       if(C.scope) C.scope.shared=false;
       if(shOpen?.tok===token){closeSheet();toast('已清除代答用的群內補充，保留本機設定');}
     }catch(e){if(shOpen?.tok===token&&!e?.quiet)fail(e);}
+  }
+  // Only a small count belongs on the unopened "+" menu. Fetch a board
+  // (including names and times) only when a member actually opens the sheet.
+  function paintPlanCounts(C) {
+    if(C!==S.chat||C.info?.kind!=='group')return;
+    const count=C.planCounts?.pending||0, total=C.planCounts?.total||0;
+    const label=count ? count+' 場待回覆' : total ? total+' 場揪團' : '時段投票';
+    const plus=C.dom?.comp?.querySelector('[data-p=plus]');
+    if(plus){
+      plus.setAttribute('aria-label',count?'更多功能，揪團有 '+label:'更多功能');
+      if(count)plus.dataset.plansPending=String(count);
+      else delete plus.dataset.plansPending;
+    }
+    const entry=main.querySelector('[data-a=group-plans]');
+    if(!entry)return;
+    const value=entry.querySelector('.lk-val');
+    if(value)value.textContent=label;
+    if(entry.classList.contains('lk-tool')){
+      entry.setAttribute('aria-label','揪團約時間，'+label);
+      if(count)entry.dataset.plansPending=String(count);
+      else delete entry.dataset.plansPending;
+    }
+  }
+  function planCounts(C,signal=false) {
+    if(C!==S.chat||C.info?.kind!=='group'||C.plansUnavailable||C.planTimer||L.hidden())return;
+    const elapsed=Date.now()-(C.planRead||0);
+    if(!signal && elapsed>=0 && elapsed<55000)return;
+    C.planTimer=setTimeout(async()=>{
+      C.planTimer=null;
+      if(C!==S.chat||L.hidden()||shOpen?.plans)return;
+      if(C.planReading){C.planAgain=true;return;}
+      C.planRead=Date.now();
+      C.planReading=true;
+      try {
+        const data=await L.rpc('plans',{p_room:C.id,p_action:'counts',p_input:{}});
+        if(C!==S.chat)return;
+        C.planCounts=data?.room===C.id&&Number.isInteger(data.total)&&Number.isInteger(data.pending)&&
+          data.pending>=0&&data.pending<=data.total&&data.total<=24?data:null;
+      } catch(e){
+        C.planCounts=null;
+        if(e?.code==='MISSING')C.plansUnavailable=true;
+      } finally {
+        C.planReading=false;
+        if(C===S.chat){
+          paintPlanCounts(C);
+          if(C.planAgain){C.planAgain=false;planCounts(C,true);}
+        }
+      }
+    },signal?Math.max(150,2000-Math.max(0,elapsed)):350);
+  }
+  async function openPlans() {
+    const C=S.chat, user=uid(), login=L.session()?.id;
+    if (!login || !C || C.info?.kind!=='group' || C.info.me?.id!==user) return toast('請重新開啟真人群組');
+    let panel;
+    setPanel('');
+    openSheet('揪團約時間',[el('p.lk-p',{text:'正在讀取群組時段⋯',role:'status'})],{cls:'lk-plans',onClose:()=>{panel?.stop();planCounts(C,true);}});
+    const token=shTok;
+    const close=()=>{if(shOpen?.tok===token)closeSheet();};
+    const valid=()=>shOpen?.tok===token && S.chat===C && uid()===user && C.info?.kind==='group' &&
+      C.info.me?.id===user && login===L.session()?.id && W?.isCurrentProfile?.()!==false && !L.hidden();
+    try {
+      const mod=await import(new URL('link-plans-panel.mjs',document.baseURI).href);
+      if (!valid()) return close();
+      panel=mod.open({W,L,sheet,el,room:C.id,name:C.info.name||'這個群組',valid,close});
+      if(shOpen?.tok===token) shOpen.plans=panel;
+      else panel.stop();
+    } catch {
+      if(shOpen?.tok===token) {
+        close();
+        toast('揪團元件載入失敗，請連線後再開啟');
+      }
+    }
   }
   function guestProfile(C, g, cfg) {
     const G=guests(), user=uid(), login=L.session()?.id;
@@ -1630,6 +1705,7 @@
         t.rm ? el('p.lk-fine.center', { text: '點要移出的成員。' }) : null
       ]),
       el('div.lk-list', null, [
+        kv('揪團約時間',C.planCounts?.pending ? C.planCounts.pending+' 場待回覆' : C.planCounts?.total ? C.planCounts.total+' 場揪團' : '時段投票','group-plans'),
         own ? kv('群聊名稱', i.name, 'g-name') : kv('群聊名稱', i.name),
         own ? el('button.lk-row.kv', { 'data-a': 'g-avatar' }, [el('span.lk-tx', null, el('b', { text: '群頭像' })), groupAv(i, 32), svg('chev')]) : null,
         kv('群公告', i.notice ? chars(i.notice).slice(0, 14).join('') + (chars(i.notice).length > 14 ? '…' : '') : '沒有', own ? 'g-notice' : 'notice'),
@@ -2000,6 +2076,7 @@
       setPanel('');
       W.go('Isles.html',b);
     },
+    'group-plans':openPlans,
     'group-fm': b=>{
       const C=S.chat;
       if (!C||C.info?.kind!=='group'||!W?.go) return;
@@ -2136,12 +2213,12 @@
     });
   }).catch(()=>toast('訊息選單載入失敗，請重新整理'));
   root.addEventListener('keydown',e=>{
-    if (e.key==='Escape' && (closeViewer() || shOpen?.practice?.back() || closeSheet())) e.preventDefault();
+    if (e.key==='Escape' && (closeViewer() || shOpen?.practice?.back() || shOpen?.plans?.back() || closeSheet())) e.preventDefault();
   });
 
   // 外殼的返回（手勢、返回鍵）先問這裡：有面板先收面板，再一層一層退
   function closeTop() {
-    if (closeViewer() || shOpen?.practice?.back()) return true;
+    if (closeViewer() || shOpen?.practice?.back() || shOpen?.plans?.back()) return true;
     if (closeSheet()) return true;
     var C = S.chat; if (C && C.panel && top().v === 'chat') { setPanel(''); return true; }
     return back();

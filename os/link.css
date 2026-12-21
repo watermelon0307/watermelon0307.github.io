@@ -369,3 +369,29 @@ html.wk-lite #lkroot .lk-main.in { animation: none; }
 #lkroot .lk-reactions button[aria-pressed=true] {color:var(--acc);border-color:currentColor}
 #lkroot .lk-reactions.picker {justify-content:center}
 #lkroot .lk-reactions.picker button {font-size:21px;min-width:42px;min-height:44px}
+/* Same bottom sheet for group polls and review. Native date controls must
+   fit on small screens even when their locale includes AM/PM. */
+#lkroot .lk-plans .lk-sh-b { overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
+#lkroot .lk-plans h3 { font:600 18px/1.55 var(--serif); margin:12px 0 0; color:var(--ink) }
+#lkroot .lk-plans .lk-plan-lead h3 { margin:0 }
+#lkroot .lk-plans .wk-input { display:block; box-sizing:border-box; font-size:16px; min-width:0; width:100%; max-width:100%; padding-inline:10px; min-height:46px }
+#lkroot .lk-plans .lk-lab { font-size:13px; margin-top:10px }
+#lkroot .lk-plans .lk-fine { font-size:13px; color:var(--ink2); margin-top:7px }
+#lkroot .lk-plans .lk-acts { margin-top:12px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+#lkroot .lk-plans .lk-acts.one { grid-template-columns:minmax(0,1fr) }
+#lkroot .lk-plans .lk-acts > button { min-height:46px; height:auto; padding:9px 6px; line-height:1.5; white-space:normal }
+#lkroot .lk-plans button:disabled { opacity:.55 }
+#lkroot .lk-plans .lk-link { padding:0 5px }
+.lk-plan-empty { font-size:15px; line-height:1.7; padding:22px 0 12px; color:var(--ink2) }
+.lk-plan-note:not(:empty) { padding:10px 12px; margin:0 0 10px; font-size:14px; line-height:1.6; background:var(--surface2); border-radius:13px; color:var(--ink) }
+.lk-plan-note.problem { color:var(--bad) }
+.lk-plan-line { display:flex; align-items:center; justify-content:space-between; gap:4px }
+#lkroot .lk-plan-card, .lk-plan-choice { display:grid; width:100%; gap:5px; text-align:start; padding:12px; margin-top:10px; border-radius:16px; font-size:14px; line-height:1.5; background:var(--surface2); color:var(--ink); box-shadow:inset 0 0 0 1px var(--line) }
+#lkroot .lk-plan-card strong { font-size:17px; line-height:1.45 }
+#lkroot .lk-plan-meta,.lk-plan-choice small { font-size:13px; color:var(--ink2); display:block }
+.lk-plan-choice { cursor:pointer; grid-template-columns:23px minmax(0,1fr); align-items:center; gap:10px }
+.lk-plan-choice input { appearance:auto; width:20px; height:20px; margin:0; accent-color:var(--acc) }
+.lk-plan-choice:has(:checked) { box-shadow:inset 0 0 0 1.5px var(--acc) }
+.lk-plan-confirmed { display:block; font-size:16px; color:var(--acc); margin-top:10px; line-height:1.6 }
+#lkroot [data-plans-pending] { position:relative }
+#lkroot [data-plans-pending]::after { content:attr(data-plans-pending); position:absolute; inset:0 0 auto auto; min-width:18px; height:18px; padding:0 4px; border-radius:12px; color:var(--solid); background:var(--acc); font:600 11px/18px var(--sans); pointer-events:none }
