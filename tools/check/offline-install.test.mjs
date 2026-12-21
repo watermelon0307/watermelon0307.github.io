@@ -152,7 +152,7 @@ const retained={
 };
 const outage={
   'picker-markup-outage':'os/shared/markup.mjs','picker-sheet-outage':'yw-cloud-choice.mjs','picker-merge-outage':'yw-cloud-merge.mjs','picker-notes-outage':'yw-cloud-notes.mjs','notebook-outage':'os/notes/book.mjs',
-  'story-outage':'os/stage/picture.mjs','stage-outage':'os/stage/app.mjs','wardrobe-outage':'os/wardrobe.js','stage-core-outage':'yw-stage.js',
+  'story-outage':'os/stage/picture.mjs','stage-outage':'os/stage/app.mjs','wardrobe-outage':'os/wardrobe.js?v=20261221looks','stage-core-outage':'yw-stage.js',
   'viewer-outage':'os/avatar-stage.js?v=20261221role',
   'art-outage':'theme-studio/boards.mjs','skin-outage':'theme-studio/persistence.mjs',
   'css-outage':'theme-studio/studio.css','editor-outage':'theme-studio/art-editor.mjs',
@@ -470,7 +470,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     }
     for(const entry of [stage,avatar,theater]) {
       const group=APP_REOPEN.find(b=>b[0]===entry);
-      for (const path of [viewer,stage,avatar,theater,documents,'os/wardrobe.js','os/stage/app.mjs','os/stage/views.mjs',
+      for (const path of [viewer,stage,avatar,theater,documents,'os/wardrobe.js?v=20261221looks','os/stage/app.mjs','os/stage/views.mjs',
         'os/stage/stage.css','os/stage/strings.mjs','os/stage/media.mjs','os/stage/cast.mjs','os/stage/backdrop.mjs',
         'os/album-store.js','os/stage/story.mjs','os/stage/story.css','os/stage/ambience.mjs','os/stage/picture.mjs',
         'os/stage/direction.mjs','os/stage/routes.mjs','os/stage/sample.mjs','os/stage/figures.mjs'])
