@@ -25,7 +25,10 @@ const messages = {
   error: ['已關閉', ''],
 }
 const modeButtons = [...$('motionModes').children]
-let labMode = ['#face-pro', '#face-pro-demo', '#face-pro-vrm'].includes(location.hash),
+// Avatar links contain an opaque local key only. Neither the character name
+// nor the model is transmitted when opening this page.
+const fromLibrary = /^#face-pro\/(vrm_[a-z0-9]{1,72})$/.exec(location.hash)?.[1]
+let labMode = !!fromLibrary || ['#face-pro', '#face-pro-demo', '#face-pro-vrm'].includes(location.hash),
   lab,
   previewLayer,
   bones = {}
@@ -102,7 +105,14 @@ let editor,
   meters,
   lastUI = 0
 function status(state, note) {
-  $('recordMotion').disabled = !recorder && state !== 'live'
+  // A valid take needs two independently measured frames. Keep the stop
+  // control available immediately, even on a very slow camera or GPU.
+  const waiting = !!recorder && recorder.duration < 0.25
+  $('recordMotion').disabled = recorder ? waiting : state !== 'live'
+  if (recorder && $('stopCapture').textContent !== (waiting ? '取消' : '完成')) {
+    $('stopCapture').innerHTML = icon('square') + (waiting ? '取消' : '完成')
+    $('recordMotion').title = waiting ? '等待可儲存的動作影格' : '完成這段動作，停止追蹤並回放'
+  }
   $('freezeFace').disabled = !!recorder || state !== 'live'
   if (recorder && state === 'live') {
     // Keep frequent frame counts outside the live announcements.
@@ -190,7 +200,7 @@ function recordUI() {
   $('captureMessage').setAttribute('aria-live', on ? 'off' : 'polite')
   button.setAttribute('aria-pressed', String(on))
   button.title = on ? '完成這段動作，停止追蹤並回放' : '只錄角色動作，最長 30 秒，不存影像'
-  button.innerHTML = icon(on ? 'square' : 'circle-dot') + '<span>' + (on ? '完成' : '錄動作') + '</span>'
+  button.innerHTML = icon(on ? 'square' : 'circle-dot') + '<span>' + (on ? '錄製' : '錄動作') + '</span>'
   $('stopCapture').innerHTML = icon('square') + (on ? '完成' : '停止')
   $('freezeFace').hidden = on || !session
   $('calibrate').hidden = on || !session || !tracks.includes('face')
@@ -329,7 +339,10 @@ function receive(data, now, measurement) {
   }
   layer?.update(signal)
   lastSignal = signal
-  if (recorder && any) recorder.sample(now)
+  if (recorder && any) {
+    recorder.sample(now)
+    if (recorder.duration >= 0.25 && $('recordMotion').disabled) status('live')
+  }
   if (now - lastUI >= 62) {
     if (tracks.includes('face')) paint(signal)
     if (tracks.includes('hands')) paintHands(signal.hands, handRig, true)
@@ -422,7 +435,9 @@ function recordMotion() {
     if (!recorder) return
     const elapsed = (performance.now() - takeStart) / 1000
     if (panel.dataset.state === 'live') status('live')
-    $('recordMotion').querySelector('span').textContent = '完成 ' + Math.floor(elapsed) + 's'
+    const label = (recorder.duration < 0.25 ? '錄製 ' : '完成 ') + Math.floor(elapsed) + 's'
+    const text = $('recordMotion').querySelector('span')
+    if (text.textContent !== label) text.textContent = label
     // A missing detection and a slow inference are different conditions.
     if (elapsed >= 30 || (missingSince && performance.now() - missingSince > 1600)) finishTake()
   }, 200)
@@ -731,6 +746,10 @@ export function setupCapture(api) {
   $('closeCapture').onclick = exit
   $('startCapture').onclick = () => start()
   $('stopCapture').onclick = () => {
+    if (recorder && recorder.duration < 0.25) {
+      stop(false, '已取消錄製並關閉追蹤，沒有儲存片段。')
+      return
+    }
     if (recorder) return finishTake()
     stop()
     $('startCapture').focus({ preventScroll: true })
@@ -829,6 +848,16 @@ export function setupCapture(api) {
   })
   window.addEventListener('pagehide', hide)
   // Shared links can open a clean studio, never the camera itself.
+  if (fromLibrary) {
+    try {
+      history.replaceState(null, '', '#face-pro')
+    } catch {
+      /* Restricted WebView. */
+    }
+    openCapture()
+    editor.openAvatar(fromLibrary)
+    return
+  }
   if (
     [
       '#capture',

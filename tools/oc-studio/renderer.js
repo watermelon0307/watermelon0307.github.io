@@ -508,20 +508,19 @@ export async function openModel(blob, onAxis, onTime) {
       mark()
     }
     if (physics.tick(dt, !!action && !action.paused)) mark()
-    if (
-      vrm &&
-      (dirty ||
-        vrm.springBoneManager?.joints.size ||
+    if (vrm) {
+      const animated =
         vrm.lookAt?.target ||
         vrm.materials?.some(
           (m) =>
             m.uniforms?.uvAnimationScrollXSpeedFactor?.value ||
             m.uniforms?.uvAnimationScrollYSpeedFactor?.value ||
             m.uniforms?.uvAnimationRotationSpeedFactor?.value,
-        ))
-    ) {
-      physics.updateVRM(dt)
-      mark()
+        )
+      if (dirty || animated || vrm.springBoneManager?.joints.size) {
+        physics.updateVRM(dt)
+        if (physics.springsMoved() || animated) mark()
+      }
     }
     if (dirty) paint()
   }

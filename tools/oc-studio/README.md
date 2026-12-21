@@ -1,10 +1,10 @@
 # 餘溫 OC Studio 3D
 
-工作室入口為 `/oc-studio/`，也能從《餘溫》的「形象」頁右上角立方體開啟。介面使用繁體中文。正式站由 Supabase 代接 Tripo，亦可自行部署 FastAPI 後端。
+工作室入口為 `/oc-studio/`，也能從《餘溫》的「形象」頁右上角「OC 3D」開啟。「我的 VRM」下方點選「面捕 PRO」可直接開啟同一個瀏覽器與身分已保存的模型。介面使用繁體中文。正式站由 Supabase 代接 Tripo，亦可自行部署 FastAPI 後端。
 
 ## 匯入 VRM 與面捕
 
-* [直接選檔](https://watermelon0307.github.io/oc-studio/?v=6#vrm)可匯入自己的角色。[開啟面捕 PRO](https://watermelon0307.github.io/oc-studio/?v=6#face-pro)或[以星芋 VRM 1.0 試用](https://watermelon0307.github.io/oc-studio/?v=6#face-pro-vrm)。有手掌及手指骨骼的模型請選「臉＋手」。[全身動捕](https://watermelon0307.github.io/oc-studio/?v=6#precision-demo)可載入具備全身骨架的 GLB 範例。
+* [直接選檔](https://watermelon0307.github.io/oc-studio/?v=6.1#vrm)可匯入自己的角色。[開啟面捕 PRO](https://watermelon0307.github.io/oc-studio/?v=6.1#face-pro)或[以星芋 VRM 1.0 試用](https://watermelon0307.github.io/oc-studio/?v=6.1#face-pro-vrm)。有手掌及手指骨骼的模型請選「臉＋手」。[全身動捕](https://watermelon0307.github.io/oc-studio/?v=6.1#precision-demo)可載入具備全身骨架的 GLB 範例。
 * iPhone 與 iPad 請先在「檔案」把 .vrm 下載到裝置。不要用圖片上傳區。角色和動作選檔器不指定 MIME 或副檔名篩選，選取後會檢查實際內容。即使系統將檔案識別為一般二進位檔仍可使用。
 * 詳見[動捕與模型綁定手冊](FACE-STUDIO.md)、[外部連線協定](BRIDGE.md)及[橋接工具下載頁](https://watermelon0307.github.io/oc-studio/bridge.html)。動捕功能獨立運作，不需要供應商金鑰或工作室存取碼。
 
@@ -76,11 +76,24 @@ python -m uvicorn server:app --host 127.0.0.1 --port 8130 --workers 1
 
 ### 隱私和執行環境
 
-影像在瀏覽器處理，不會傳到工作室後端或生成服務。不收音、不錄影、不辨識身分。攝影機畫面與分析點位不寫入本機版本。面捕 PRO 會在此瀏覽器另存個人校準參數，開啟外部輸出後才會送出角色動作。切換分頁、離開動捕、開啟對話框或拍照時會釋放鏡頭。PNG 只使用模型畫面和所選場景圖層。若相機遭拒，請在系統和瀏覽器確認網站權限後再按一次「開啟攝影機」。
+網頁模式的影像在瀏覽器處理，桌機面捕則在獨立的本機程式辨識。影像不會傳到工作室後端或生成服務。不收音、不錄影、不辨識身分。攝影機畫面與分析點位不寫入本機版本。面捕 PRO 會在此瀏覽器另存個人校準參數，開啟外部輸出後才會送出角色動作。切換分頁、離開動捕、開啟對話框或拍照時會釋放鏡頭。PNG 只使用模型畫面和所選場景圖層。若相機遭拒，請在系統和瀏覽器確認網站權限後再按一次「開啟攝影機」。
 
 使用 MediaPipe [Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) 和 [Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) 的 VIDEO 模式。授權後才從同網站載入相應模型和一組 WASM，首次僅臉部約 15 MB，僅雙手約 19 MB，臉加手約 23 MB。雙手模式不執行臉部分析。支援時使用 Worker，無法使用離屏 WebGL 時以較低頻率在主執行緒處理。標準模式的兩個模型共用畫面。高精度模式每種偵測器獨立處理一幀，支援 [Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker)，依設定另載入 Full 或 Heavy。
 
 部署需保留 `oc-studio/vendor/face/`、`face-engine.min.js`、`face-worker.js` 和原始授權。自架伺服器須能用 `application/wasm` 傳送 WASM。變更版本前請核對套件隱私條款、模型、授權及瀏覽器實際網路請求。
+
+## 桌機面捕與離線檢測
+
+電腦安裝 `requirements-camera.txt` 後可執行 `python oc_camera.py --camera 0`。這個獨立選項含本機橋接。只有在工作室選「接收外部面捕」並通過連線碼驗證時才會開啟指定來源。詳細用法、權限及量測界限見 [BRIDGE.md](BRIDGE.md)。
+
+要在不開啟鏡頭的狀態下驗證原生辨識，請準備有權使用、可見正臉的本機影片。程式只輸出統計，無網路傳輸。
+
+```sh
+python -m pip install -r requirements-camera.txt
+python -m unittest -v test_camera
+OC_TEST_VIDEO=reference.mp4 python test_camera.py
+python build_bridge.py --check
+```
 
 ## 自架 FastAPI 生成服務
 

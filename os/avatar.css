@@ -20,12 +20,15 @@
 #avroot [hidden] { display: none !important; }
 #avroot a { color: var(--acc); }
 
-.av-top { position: absolute; z-index: 6; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center;
+.av-top { position: absolute; z-index: 6; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px; display: grid; grid-template-columns: 72px minmax(0, 1fr) 72px; align-items: center;
   background: linear-gradient(180deg, #161B2C 55%, rgba(22, 27, 44, 0)); }
 .av-ic { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; background: var(--card2); }
+#avroot a:is(.av-studio, .av-face-link, .av-empty a) { color: var(--ink); color: color-mix(in srgb, var(--acc) 55%, var(--ink)); }
+.av-studio { display: flex; justify-content: center; gap: 4px; width: 72px; border-radius: 14px; font-weight: 650; font-size: 12px; white-space: nowrap; text-decoration: none; }
+.av-face-link { display: inline-flex; align-items: center; min-height: 30px; font-size: 12px; font-weight: 600; text-underline-offset: 3px; }
 .av-tt { text-align: center; min-width: 0; }
 .av-tt b { display: block; font: 600 18px/1.3 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.av-tt small { display: block; font-size: 11px; color: var(--dim); letter-spacing: .06em; }
+.av-tt small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--dim); letter-spacing: .06em; }
 
 .av-view { position: absolute; inset: 60px 0 0; overflow-y: auto; padding: 8px 18px 120px; scrollbar-width: none; overscroll-behavior: contain; }
 .av-view::-webkit-scrollbar { display: none; }

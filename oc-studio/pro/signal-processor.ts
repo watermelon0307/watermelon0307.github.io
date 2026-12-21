@@ -141,7 +141,13 @@ export class SignalProcessor {
         const blink = key.startsWith('eyeBlink')
         const floor =
           rest[from] ??
-          (data?.source && data.source !== 'camera' ? 0 : blink ? 0.2 : key === 'jawOpen' ? 0.038 : 0.021)
+          (data?.source && data.source !== 'camera' && data.source !== 'desktop'
+            ? 0
+            : blink
+              ? 0.2
+              : key === 'jawOpen'
+                ? 0.038
+                : 0.021)
         const x = calibration.relative(from, raw[from] || 0, floor, Math.max(0.17, 1 - floor))
         v[key] = limit(x * gain * (blink && !calibration.rest.ranges[from] ? 1.23 : 1))
       }

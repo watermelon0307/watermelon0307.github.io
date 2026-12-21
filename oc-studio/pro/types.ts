@@ -7,10 +7,12 @@ export type FaceObservation = {
   landmarks?: Float32Array
   frame?: [number, number]
   light?: number
+  pointCount?: number
+  inferenceMs?: number
   quality?: number
   angles?: Vec3
   position?: Vec3
-  source?: 'camera' | 'arkit' | 'osc' | 'vmc' | 'socket'
+  source?: 'camera' | 'desktop' | 'arkit' | 'osc' | 'vmc' | 'socket'
 }
 export type Measurement = {
   kind: string

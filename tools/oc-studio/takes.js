@@ -8,11 +8,17 @@ export function startTake(joints, shapes, ids, links) {
   const rotations = [...new Set(ids)].filter((i) => joints[i]).map((i) => ({ i, values: [] }))
   const positions = rotations.map(({ i }) => ({ i, values: [], changed: false }))
   const weights = links.flatMap((name, i) => (name && shapes[i] ? [{ i, values: [] }] : []))
-  let first
+  let first,
+    previousSlot = -1
   function sample(time) {
+    if (!Number.isFinite(time)) return
     first ??= time
     const elapsed = Math.min(limitSeconds, (time - first) / 1000)
-    if (times.length && elapsed - times.at(-1) < 1 / 30) return
+    // One measured pose per 1/60 s slot. A rolling minimum gap used to
+    // discard alternating 30 Hz frames when timestamps jittered slightly.
+    const slot = Math.floor(elapsed * 60 + 1e-7)
+    if (slot <= previousSlot || (times.length && Math.fround(elapsed) <= Math.fround(times.at(-1)))) return
+    previousSlot = slot
     times.push(elapsed)
     for (const { i, values } of rotations) {
       const q = joints[i].node.quaternion

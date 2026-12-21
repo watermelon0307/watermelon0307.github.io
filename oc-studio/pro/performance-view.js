@@ -115,6 +115,12 @@ export function performanceView(runtime) {
       ]
       if (ms)
         parts.push('面部處理中位數 ' + Math.round(ms.median) + ' ms', 'P95 ' + Math.round(ms.p95) + ' ms')
+      const nativeTime = channels.find((c) => c.kind === 'external')?.inferenceMs
+      if (nativeTime)
+        parts.push(
+          '外部辨識中位數 ' + Math.round(nativeTime.median) + ' ms',
+          'P95 ' + Math.round(nativeTime.p95) + ' ms',
+        )
       set('performanceSummary', parts.join(' · '))
     }
     if (now - history > 290) {
@@ -139,7 +145,9 @@ export function performanceView(runtime) {
             : !seen
               ? '等待清晰的臉部訊號'
               : r.external
-                ? '外部輸入 · 本機鏡頭關閉'
+                ? r.computeText === 'desktop'
+                  ? '桌機辨識 · 影像留在來源端'
+                  : '外部輸入 · 網頁鏡頭關閉'
                 : r.engine.quality < 0.55
                   ? '臉部較小，請靠近攝影機。'
                   : '面部訊號已連動' +
@@ -158,9 +166,13 @@ export function performanceView(runtime) {
     last = now
     const face = data.face
     r.light = face?.light
-    if (measurement?.compute) r.computeText = measurement.compute
+    if (r.external && face) r.computeText = face.source
+    else if (measurement?.compute) r.computeText = measurement.compute
     draw(face)
-    set('landmarkCount', face?.landmarks ? String(face.landmarks.length / 3) : '—')
+    set(
+      'landmarkCount',
+      face?.landmarks ? String(face.landmarks.length / 3) : face?.pointCount ? String(face.pointCount) : '—',
+    )
     set('blendCount', face ? String(Object.keys(face.scores).length) : '—')
   }
   function clear() {
