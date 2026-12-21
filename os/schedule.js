@@ -287,9 +287,11 @@
     }
     renderReply();
     rb.querySelector('span').textContent = working() ? '停止安排' : day === 'today' ? '重新安排今天' : d.tomorrow ? '重新安排明天' : '先幫 TA 排明天';
-    const label=weekLabel(day);
-    if (label && !working()) rb.querySelector('span').textContent=(day==='today'||d.tomorrow?'重排':'安排')+(day==='today'?'今天':'明天')+' · '+label;
+    const label=weekLabel(day), single=!!d.once?.[day];
+    if (label && !working()) rb.querySelector('span').textContent=(day==='today'||d.tomorrow?'重排':'安排')+(day==='today'?'今天':'明天')+' · '+(single?'單日':'')+label;
     $('sd-foot').textContent = d.locked ? '' :
+      d.sources?.[day]==='once'?'這份行程依當時指定的單日作息在本機安排。修改或取消作息後，要重新安排才會替換這一天。':
+      single?'這天有單日作息，會優先依'+label+'在本機安排。已排好的行程要另外重排才會改變。':
       d.sources?.[day]==='weekly'?'這份行程依當時指定的每週作息在本機安排。修改作息後，要重新安排才會替換這一天。':
       label?'這一天指定為'+label+'。下次安排會使用每週作息，不會呼叫模型。':
       d.sources?.[day]==='fallback' ? '這次無法取得 AI 行程，暫時按角色的職業與作息安排。可以稍後再重排。' : d.ai && d.sources?.[day]==='local'
@@ -378,8 +380,8 @@
     const label=weekLabel(which);
     const dateLabel=which==='today'?'今天':'明天';
     const existing=!!(data[which]?.length||data.unreadable?.[which]);
-    if(label || data.sources?.[which]==='weekly'){
-      const info=label?'將按每週作息的「'+label+'」在本機安排，不會使用模型。':
+    if(label || ['weekly','once'].includes(data.sources?.[which])){
+      const info=label?'將按'+(data.once?.[which]?'單日':'每週')+'作息的「'+label+'」在本機安排，不會使用模型。':
         '這天已恢復原作息。重新安排將使用'+(data.ai?'目前的模型，可能產生用量。':'職業與固定作息。');
       return openSheet('regen',(existing?'重新安排':'安排')+dateLabel+'？',
         '<p class="sd-p">'+esc(name)+' '+dateLabel+esc(info)+(existing?'這天已存的整份行程會被替換。':'')+'</p>'+
@@ -407,7 +409,7 @@
       if(!current())return;
       weekly=mod.open({
         root:$('sd-sheet-b'),heading:$('sd-sheet-t'),id:actor,name:displayName(charById(actor)),routine:data.routine,
-        valid:current,api,context:data.weekContext,
+        valid:current,api,context:data.weekContext,focusDate:day==='tomorrow'?data.tomorrowDate:data.date,
         done:()=>{if(current())closeSheet();},
         changed:()=>{if(current())pending=true;},
         denied:()=>{
@@ -427,7 +429,7 @@
     return weekly?.back() || closeSheet();
   }
   function weekLabel(which) {
-    return {rest:'休息日',study:'上課日',work:'工作日'}[data?.weekly?.[which]] || '';
+    return {rest:'休息日',study:'上課日',work:'工作日'}[data?.once?.[which] || data?.weekly?.[which]] || '';
   }
 
   /* ───────── 固定作息 ───────── */
@@ -464,7 +466,7 @@
     ).join('');
     openSheet('routine','固定作息',
       '<p class="sd-p">開啟後，'+esc(name)+' 會從下次排行程起，依照這五個時間安排一天。關閉時會依職業和性格自動安排。</p>'+
-      (data.weekly?.count ? '<p class="sd-p">已指定每週作息的日子，會優先使用每週作息。</p>' : '')+
+      (data.weekContext ? '<p class="sd-p">有單日或每週作息時，會先用單日作息，再用每週作息。</p>' : '')+
       '<div class="sd-row"><div><b>固定作息</b><span>'+(on?'已開啟':'自動安排')+'</span></div><button type="button" class="wk-switch" id="sd-rt-on" role="switch" aria-checked="'+on+'" aria-label="固定作息"'+(can?'':' disabled')+'></button></div>'+
       '<div class="sd-rts" id="sd-rts"'+(on?'':' hidden')+'>'+rows+'</div>'+
       '<p id="sd-form-error" class="sd-p" role="status">'+esc(feedback)+'</p>'+
@@ -495,7 +497,7 @@
       data.routine=rt;
       render();
       openSheet('afterRt','作息存好了','<p class="sd-p">從下一次排行程開始照'+(rt?'新的作息':'職業自動安排')+'。'+
-        (data.weekly?.count?'已指定每週作息的日子會優先使用每週作息。':'')+'要現在就讓 '+esc(data.name || 'TA')+' 重新安排今天嗎？</p>'+
+        (data.weekContext?'單日與每週作息仍會優先使用。':'')+'要現在就讓 '+esc(data.name || 'TA')+' 重新安排今天嗎？</p>'+
         '<div class="sd-btns"><button type="button" class="wk-btn-ghost" data-k="close">先不用</button><button type="button" class="wk-btn" data-k="regen" data-day="today">重新安排今天</button></div>');
     } catch (e) {
       if (!finish(t)) return;

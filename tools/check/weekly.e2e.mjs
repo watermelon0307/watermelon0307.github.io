@@ -275,11 +275,126 @@ async function verify() {
     '✓ Actor-local weekdays, validation, locked roles, scoped preview, conflict, stored days, calendar, reload, date change and no model calls',
   )
 }
+const oneChange = async (date, rule) => {
+  const { revision } = await read()
+  const patch = { date, rule, revision }
+  return { ...patch, confirm: (await preview(patch)).confirm }
+}
+async function oneDay() {
+  const start = await read(),
+    old = await raw(),
+    sat = '2027-01-09',
+    sun = '2027-01-10'
+  assert.equal(start.last, '2028-01-09')
+  assert.deepEqual(start.once, {})
+  await save(await control([6, 0], study))
+  const week = await read()
+  const day = await req(path + '?peek=1')
+  const patch = { revision: week.revision, date: sat, rule: rest }
+  for (const bad of [
+    { date: '2027-01-08' },
+    { date: '2028-01-10' },
+    { date: '2027-01-9' },
+    { date: '2027-02-29' },
+    { date: '2027-01-09T00:00:00Z' },
+    { date: '__proto__' },
+    { date: 6 },
+    { date: [sat] },
+    { date: '' },
+    { date: null },
+    { date: sat, days: [6] },
+    { date: sat, rule: { ...rest, source: 'ai' } },
+    { date: sat, override: true },
+  ]) {
+    await preview({ ...patch, ...bad }, 400)
+  }
+  const shot = await preview(patch)
+  assert.equal(shot.stored, true)
+  assert.deepEqual(shot.changed, [sat])
+  assert.deepEqual(await read(), week)
+  assert.deepEqual(await raw(), old)
+  const write = { ...patch, confirm: shot.confirm }
+  await save({ ...write, date: sun }, 409)
+  await save({ ...write, rule: work }, 409)
+  await req(route('weekly_other') + '/week', 'PUT', write, 409)
+  await req(route('weekly_locked') + '/week/preview', 'POST', patch, 403)
+  const first = await save(write)
+  await save(write, 409)
+  assert.deepEqual(first.slots, week.slots)
+  assert.deepEqual(first.once, { [sat]: rest })
+  assert.equal(await raw(), old)
+  const latest = await req(path + '?peek=1')
+  assert.equal(latest.once.today, 'rest')
+  assert.equal(latest.weekly.today, 'study')
+  await reserve('today', day.revisions.today, 409)
+  const landed = await reserve('today', latest.revisions.today)
+  assert.deepEqual(landed.today, shot.rows)
+  assert.equal(landed.sources.today, 'once')
+  const kept = await raw()
+  const cal = await req('/api/life/calendar?from=2027-01-08&to=2027-01-12&char=' + id)
+  const records = cal.items.filter((x) => x.src === 'schedule')
+  assert.equal(records.length, shot.rows.length)
+  assert(records.every((x) => x.gen === 'data' && x.ref.once === true && x.ref.weekly === undefined))
+  const url = '/api/characters/' + id + '/phone/calendar?month=2027-01'
+  assert.equal((await req(url)).locked, true)
+  await p.evaluate(
+    (id) =>
+      YWVecMemApp.db.setSetting('privacy:' + id + ':phone', {
+        askedAt: weekTest.now,
+        until: weekTest.now + 3600000,
+      }),
+    id,
+  )
+  const mobile = await req(url)
+  assert.equal(mobile.days[sat].sched, 'once')
+  assert.equal(mobile.days[sat].rows.length, shot.rows.length)
+  assert.equal(mobile.days[sun], undefined)
+  await req('/api/characters/' + id + '/privacy/revoke', 'POST', { target: 'phone' })
+  await save(await oneChange(start.last, work))
+  await save(await oneChange(sun, work))
+  const changeWeek = await control([6], study)
+  await save(changeWeek, 409)
+  const swapped = await save(await control([6], work))
+  assert.equal(swapped.once[sat].kind, 'rest')
+  assert.equal(await raw(), kept)
+  await reopen()
+  assert.deepEqual((await read()).once, swapped.once)
+  const remove = await oneChange(sat, null)
+  assert.equal((await save(remove)).once[sat], undefined)
+  assert.equal(await raw(), kept)
+  const base = await req(path + '?peek=1')
+  assert.equal(base.sources.today, 'once')
+  assert.equal(base.once.today, null)
+  assert.equal(base.weekly.today, 'work')
+  const replaced = await reserve('today', base.revisions.today)
+  assert.equal(replaced.sources.today, 'weekly')
+  assert.equal(replaced.today.find((x) => x.time === work.work).busy, true)
+  const after = await reserve('tomorrow', replaced.revisions.tomorrow)
+  assert.equal(after.sources.tomorrow, 'once')
+  assert.deepEqual(after.today, replaced.today)
+  assert.equal((await req(route('weekly_other') + '/week')).once[sun], undefined)
+  const stale = await oneChange(sat, study)
+  await p.evaluate(() => (weekTest.now += 86400000))
+  await save(stale, 409)
+  assert.equal((await read()).date, sun)
+  assert.equal((await req(path)).sources.today, 'once')
+  assert.equal(await p.evaluate(() => weekTest.calls), 0)
+  assert.equal((await req('/api/characters/' + id, 'DELETE')).ok, true)
+  assert.equal(
+    await p.evaluate(
+      () => YWVecMemApp.db.all("SELECT key FROM settings WHERE key LIKE 'life:once:v1:%'").length,
+    ),
+    0,
+  )
+  console.log(
+    '✓ Dated settings override a recurring weekday independently. Scope, privacy, persistence, clock and deletion verified.',
+  )
+}
 async function race() {
   // Hold the existing generator at its provider boundary. Edit this week while
   // it is waiting, then let it complete successfully with a valid old result.
   const old = await raw(),
-    patch = await control([6], study)
+    patch = mode === 'onceRace' ? await oneChange('2027-01-09', study) : await control([6], study)
   const start = await req(path + '?peek=1')
   await p.evaluate(() => (weekTest.delay = true))
   const task = reserve('today', start.revisions.today, 409).then(
@@ -320,7 +435,7 @@ async function race() {
   }
   assert.deepEqual((await read()).slots, fresh.slots)
   const newDay = await reserve('today', (await req(path)).revisions.today)
-  assert.equal(newDay.sources.today, 'weekly')
+  assert.equal(newDay.sources.today, mode === 'onceRace' ? 'once' : 'weekly')
   assert.equal(await p.evaluate(() => weekTest.calls), 1)
   assert.equal((await req('/api/characters/' + id, 'DELETE')).ok, true)
   assert.equal(await raw(), undefined)
@@ -419,6 +534,7 @@ async function interact() {
     await click('close')
     await q('#sd-sheet').waitFor({ state: 'hidden' })
   }
+  if (mode.startsWith('date')) await save(await control([6, 1], study))
   await p.evaluate((id) => {
     sessionStorage.setItem('warmth.schedule.char', id)
     WarmthOS.nav('Schedule.html', {})
@@ -433,6 +549,226 @@ async function interact() {
   assert.equal(await q('#sd-chars [data-id=weekly_other]').getAttribute('aria-label'), '夏晴（2）')
   assert.match(await body.textContent(), /Asia\/Taipei/)
   await shot('week')
+  if (mode === 'annual') {
+    const keys = await p.evaluate(
+      ({ id, rest }) => {
+        const { db } = YWVecMemApp
+        const prefix = 'life:once:v1:' + JSON.stringify(id) + ':'
+        const twin = 'life:once:v1:' + JSON.stringify(id + ':similar') + ':'
+        const dates = []
+        const born = db.get('SELECT created_at FROM characters WHERE id=?', id).created_at
+        db.tx(() => {
+          const row = (n) => ({ v: 1, born, rev: 'v' + n, rule: rest })
+          for (let n = 0; n < 366; n++) {
+            const date = new Date(Date.UTC(2027, 0, 9 + n)).toISOString().slice(0, 10)
+            dates.push(date)
+            db.setSetting(prefix + date, row(n))
+          }
+          db.setSetting(twin + dates[0], row(500))
+          db.setSetting(prefix + '2027-01-08', row(600))
+        })
+        return { prefix, twin, dates }
+      },
+      { id, rest },
+    )
+    await click('close')
+    await q('#sd-sheet').waitFor({ state: 'hidden' })
+    await open()
+    await has(/366 天/)
+    await click('once')
+    await seen('dates')
+    const count = () => body.locator('[data-week-action^=date-]').count()
+    assert.equal(await count(), 17)
+    await click('later')
+    assert.equal(await count(), 27)
+    await shot('expanded')
+    await click('date-' + keys.dates[21])
+    await edit('wake', '08:37')
+    await click('preview')
+    await seen('review')
+    await click('save')
+    await seen('dates')
+    await exit()
+    const now = await read()
+    assert.equal(Object.keys(now.once).length, 366)
+    for (const date of keys.dates)
+      assert.equal(now.once[date].wake, date === keys.dates[21] ? '08:37' : rest.wake)
+    assert.equal(now.once['2027-01-08'], undefined)
+    const snapshot = await oneChange(keys.dates[42], work)
+    const value = await p.evaluate((key) => {
+      const { db } = YWVecMemApp
+      const row = { v: 2, secret: 'DO_NOT_SHOW' }
+      db.setSetting(key, row)
+      return db.getSetting(key, null)
+    }, keys.prefix + keys.dates[42])
+    await save(snapshot, 409)
+    await req(api, 'GET', undefined, 409)
+    assert.deepEqual(
+      await p.evaluate((key) => YWVecMemApp.db.getSetting(key, null), keys.prefix + keys.dates[42]),
+      value,
+    )
+    assert.equal((await req('/api/characters/' + id, 'DELETE')).ok, true)
+    const left = await p.evaluate(() =>
+      YWVecMemApp.db.all("SELECT key FROM settings WHERE key LIKE 'life:once:v1:%'"),
+    )
+    assert.deepEqual(left, [{ key: keys.twin + keys.dates[0] }])
+    assert.equal(await p.evaluate(() => weekTest.calls), 0)
+    console.log('✓ 366 dates, incremental rendering, indexed edit, corrupt record and exact cleanup')
+    return
+  }
+  if (mode === 'date' || mode === 'dateConflict' || mode === 'dateLost') {
+    const sat = '2027-01-09',
+      mon = '2027-01-11'
+    const pickDate = async (date) => {
+      await edit('date', date)
+      await click('choose')
+      await seen('edit')
+    }
+    await click('once')
+    await seen('dates')
+    await has(/Asia\/Taipei.*365 天/)
+    if (mode === 'date') {
+      await edit('date', '2027-02-28')
+      await edit('date', mon)
+      await shot('pick')
+      await click('choose')
+      await seen('edit')
+      await has(/這天原本.*上課日/)
+      assert.equal(await body.locator('input[type=checkbox]').count(), 0)
+      await body.getByRole('radio', { name: '休息日' }).check()
+      await edit('wake', '09:20')
+      await edit('lunch', '12:50')
+      await edit('sleep', '23:10')
+      await shot('rest')
+      await click('preview')
+      await seen('review')
+      await has(/2027-01-11.*休息日.*09:20.*其餘週一.*上課日/)
+      await shot('confirm')
+      await click('save')
+      await seen('dates')
+      await has(/已儲存.*2027-01-11/)
+      assert.deepEqual((await read()).once[mon], rest)
+      assert.equal(await raw(), old)
+      await shot('kept')
+      await click('weekly')
+      await pick(1)
+      await edit('work', '09:00')
+      await click('preview')
+      await seen('review')
+      await has(/優先使用單日作息.*2027-01-11/)
+      await shot('skip')
+      await click('save')
+      await seen('week')
+      assert.equal((await read()).slots[1].work, '09:00')
+      assert.deepEqual((await read()).once[mon], rest)
+      await click('once')
+      await click('date-' + mon)
+      await body.getByRole('radio', { name: '恢復原安排' }).check()
+      await click('preview')
+      await seen('review')
+      await has(/恢復原安排.*09:00.*上課.*其餘週一/)
+      await shot('clear')
+      await click('save')
+      await seen('dates')
+      assert.deepEqual((await read()).once, {})
+      await click('date-' + sat)
+      await body.getByRole('radio', { name: '休息日' }).check()
+      await click('preview')
+      await seen('review')
+      await has(/2027-01-09 已有行程/)
+      await click('save')
+      await seen('dates')
+      await exit()
+      await q('#sd-regen').filter({ hasText: '單日休息日' }).waitFor()
+      assert.equal(await raw(), old)
+      await q('#sd-regen').click()
+      await q('[data-k=regen]').waitFor()
+      await has(/按單日作息.*休息日.*替換/)
+      await q('[data-k=regen]').click()
+      await q('#sd-line').filter({ hasText: '自由活動' }).waitFor()
+      assert.match(await q('#sd-foot').textContent(), /單日作息/)
+      await q('#sd-day [data-day=tomorrow]').click()
+      await open()
+      await click('once')
+      assert.equal(await body.locator('input[name=date]').inputValue(), '2027-01-10')
+      await edit('date', '2028-01-10')
+      await click('choose')
+      await has(/2027-01-09 到 2028-01-09/)
+      await pickDate('2028-01-09')
+      await body.getByRole('radio', { name: '工作日' }).check()
+      await click('preview')
+      await click('save')
+      await seen('dates')
+      assert.equal((await read()).once['2028-01-09'].kind, 'work')
+      assert.equal(await button('date-2028-01-09').count(), 1)
+      await exit()
+      await reopen()
+      const stored = await read()
+      assert.equal(stored.once[sat].kind, 'rest')
+      assert.equal(stored.once['2028-01-09'].kind, 'work')
+      assert.equal(stored.slots[1].work, '09:00')
+      assert.equal((await req(path)).sources.today, 'once')
+      assert.equal(await p.evaluate(() => weekTest.calls), 0)
+      console.log(
+        '✓ Chose a date, updated its weekday, reverted only one exception, replaced a day, verified date range and persistence',
+      )
+      return
+    }
+    await pickDate(mon)
+    await body.getByRole('radio', { name: '休息日' }).check()
+    await edit('wake', '09:35')
+    await click('preview')
+    await seen('review')
+    if (mode === 'dateConflict') {
+      await save(await oneChange(mon, work))
+      await click('save')
+      await seen('conflict')
+      await has(/2027-01-11.*工作日.*09:35/)
+      await shot('changed')
+      await click('revise')
+      await seen('edit')
+      await click('preview')
+      await seen('review')
+      await click('save')
+      await seen('dates')
+      assert.equal((await read()).once[mon].wake, '09:35')
+      await click('date-' + sat)
+      await edit('wake', '06:55')
+      await click('preview')
+      await seen('review')
+      await p.evaluate(() => (weekTest.now += 864e5))
+      await click('save')
+      await seen('dates')
+      await has(/角色當地日期已變更/)
+      assert.equal((await read()).once[sat], undefined)
+      assert.equal((await read()).once[mon].wake, '09:35')
+    } else {
+      await p.evaluate((target) => {
+        const original = window.fetch.bind(window)
+        weekTest.attempts = 0
+        window.fetch = async (url, opts) => {
+          if (url === target && opts?.method === 'PUT') {
+            weekTest.attempts++
+            const resp = await original(url, opts)
+            weekTest.code = resp.status
+            throw Error('cut after save')
+          }
+          return original(url, opts)
+        }
+      }, api)
+      await click('save')
+      await seen('unknown')
+      await click('check')
+      await seen('week')
+      await has(/沒有再次送出/)
+      assert.equal(await p.evaluate(() => weekTest.attempts), 1)
+      assert.equal(await p.evaluate(() => weekTest.code), 200)
+      assert.equal((await read()).once[mon].wake, '09:35')
+    }
+    assert.equal(await raw(), old)
+    console.log('✓ Single-day conflicts and post-commit readback stayed scoped')
+    return
+  }
   if (mode === 'edit') {
     await pick()
     assert(await body.getByRole('radio', { name: '休息日' }).isChecked())
@@ -645,7 +981,8 @@ try {
   await p.goto(base + '/index.html?from=intro', { waitUntil: 'domcontentloaded' })
   await init(true)
   if (mode === 'api') await verify()
-  else if (mode === 'race' || mode === 'account') await race()
+  else if (mode === 'once') await oneDay()
+  else if (mode === 'race' || mode === 'account' || mode === 'onceRace') await race()
   else await interact()
   assert.deepEqual(errors, [])
 } finally {

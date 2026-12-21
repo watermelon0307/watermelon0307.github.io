@@ -17,6 +17,12 @@ const full = (rule) =>
         .map((k) => rule[k])
         .join(' / ')
     : '沿用原作息'
+function sharedDay(rule) {
+  if (!rule) return '沿用固定作息或自動安排'
+  const anchor =
+    rule.kind === 'rest' ? rule.wake + ' 起床' : rule.work + (rule.kind === 'study' ? ' 上課' : ' 開始工作')
+  return kinds[rule.kind] + '，' + anchor
+}
 const labelDays = (days) =>
   week
     .filter((n) => days.includes(n))
@@ -44,10 +50,31 @@ function group(title) {
   set.append(node('legend', '', title))
   return set
 }
-function matches(slots, change) {
+const dayOf = (date) => new Date(date + 'T00:00:00Z').getUTCDay()
+const dateLabel = (date) => date + '（' + dow(dayOf(date)) + '）'
+function describeOne(view, date) {
+  const single = view.once[date]
+  return single ? '單日 · ' + full(single) : full(view.slots[dayOf(date)])
+}
+function matches(view, change) {
+  if (change.date) return JSON.stringify(view.once[change.date] ?? null) === JSON.stringify(change.rule)
+  const slots = view.slots
   return change.days.every((day) => JSON.stringify(slots[day]) === JSON.stringify(change.rule))
 }
-export function open({ root, heading, id, name, routine, api, valid, done, changed, denied, context }) {
+export function open({
+  root,
+  heading,
+  id,
+  name,
+  routine,
+  api,
+  valid,
+  done,
+  changed,
+  denied,
+  context,
+  focusDate,
+}) {
   let state = null,
     draft = null,
     task = null,
@@ -106,16 +133,110 @@ export function open({ root, heading, id, name, routine, api, valid, done, chang
       '每週作息',
       info && warn(info),
       note(name + ' · ' + (state.timezone || '裝置時區') + ' · ' + state.date),
+      button(
+        'once',
+        '只改這一天' + (Object.keys(state.once).length ? ' · ' + Object.keys(state.once).length + ' 天' : ''),
+        () => dates(),
+        'wk-btn-ghost',
+      ),
       note('選一天設定，也能一次套用到其他星期。標示「今天已排」或「明天已排」的日子會保留原行程。'),
       list,
       note('指定的星期依你填的時間在本機安排。其他日子沿用固定作息或自動安排。'),
       button('close', '回到行程', done, 'sd-link'),
     )
   }
-  function start(day) {
-    const old = state.slots[day]
+  function dates(info, highlight) {
+    const preferred = highlight || draft?.date || focusDate
+    const chosen = preferred >= state.date && preferred <= state.last ? preferred : state.date
+    draft = null
+    dirty = false
+    const caption = node('label', 'sd-rt')
+    const field = node('input', 'wk-input')
+    field.type = 'date'
+    field.name = 'date'
+    field.required = true
+    field.min = state.date
+    field.max = state.last
+    field.value = chosen
+    caption.append(node('span', '', '日期'), field)
+    const status = warn(info || '')
+    const hint = note('')
+    const validDate = () => {
+      const date = field.value
+      return (
+        date >= state.date &&
+        date <= state.last &&
+        /^\d{4}-\d\d-\d\d$/.test(date) &&
+        Number.isInteger(dayOf(date)) &&
+        new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) === date
+      )
+    }
+    const describe = (date) =>
+      state.once[date] ? '單日 · ' + compact(state.once[date]) : compact(state.slots[dayOf(date)])
+    const update = () => {
+      hint.textContent = validDate()
+        ? dateLabel(field.value) + '　' + describe(field.value)
+        : '請選擇範圍內的日期。'
+    }
+    field.addEventListener('input', update)
+    field.addEventListener('change', update)
+    update()
+    const begin = () => {
+      if (!validDate()) {
+        status.textContent = '請選擇 ' + state.date + ' 到 ' + state.last + ' 的日期。'
+        return field.focus()
+      }
+      start(dayOf(field.value), field.value)
+    }
+    const nearby = node('div', 'sd-week-list')
+    const entry = (date, label) => {
+      const item = button('date-' + date, '', () => start(dayOf(date), date), 'sd-week-day')
+      item.append(node('b', '', label + ' ' + dow(dayOf(date))), node('span', '', describe(date)))
+      return item
+    }
+    const shown = new Set()
+    for (let offset = 0; offset < 7; offset++) {
+      const date = new Date(state.date + 'T00:00:00Z')
+      date.setUTCDate(date.getUTCDate() + offset)
+      const key = date.toISOString().slice(0, 10)
+      shown.add(key)
+      nearby.append(entry(key, offset === 0 ? '今天' : offset === 1 ? '明天' : key.slice(5)))
+    }
+    const later = Object.keys(state.once)
+      .filter((day) => !shown.has(day))
+      .sort()
+    const list = node('div', 'sd-week-list')
+    const more = button('later', '顯示更多日期', () => append(), 'sd-link')
+    function append() {
+      for (const date of later.splice(0, 10)) list.append(entry(date, date))
+      more.hidden = !later.length
+    }
+    append()
+    show(
+      'dates',
+      '只改這一天',
+      note(name + ' · ' + (state.timezone || '裝置時區')),
+      note('可選今天到 365 天後。只改指定日期，其他日子照舊。'),
+      caption,
+      hint,
+      status,
+      row(
+        button('weekly', '回到一週', () => overview()),
+        button('choose', '編輯這一天', begin, 'wk-btn'),
+      ),
+      node('h3', 'sd-week-summary', '未來七天'),
+      nearby,
+      list.childElementCount && node('h3', 'sd-week-summary', '之後的單日作息'),
+      list,
+      more,
+      button('close', '回到行程', done, 'sd-link'),
+    )
+  }
+  function start(day, date) {
+    const old = (date && state.once[date]) || state.slots[day]
     draft = {
       day,
+      date,
       days: new Set([day]),
       kind: old?.kind || (day === 0 || day === 6 ? 'rest' : 'work'),
       times: { ...initial, ...routine, ...old },
@@ -151,7 +272,9 @@ export function open({ root, heading, id, name, routine, api, valid, done, chang
       }
       form.hidden = !form.childElementCount
       help.textContent = form.hidden
-        ? '清除此星期的指定安排，之後會沿用固定作息或自動安排。'
+        ? draft.date
+          ? '取消這一天的單日作息，之後依原本的安排。'
+          : '清除此星期的指定安排，之後會沿用固定作息或自動安排。'
         : '請依照角色當地時間，由早到晚填寫。睡覺填 00:00 代表當天結束。'
     }
     const help = note('')
@@ -168,7 +291,7 @@ export function open({ root, heading, id, name, routine, api, valid, done, chang
         dirty = true
         fill()
       })
-      opt.append(radio, node('span', '', label))
+      opt.append(radio, node('span', '', draft.date && kind === 'follow' ? '恢復原安排' : label))
       modes.append(opt)
     }
     choice.append(modes)
@@ -191,8 +314,8 @@ export function open({ root, heading, id, name, routine, api, valid, done, chang
           return
         }
         const changes = changesFromDraft()
-        if (matches(state.slots, changes)) {
-          status.textContent = '選取的星期已是這份作息，沒有修改。'
+        if (matches(state, changes)) {
+          status.textContent = draft.date ? '這天的單日設定沒有變動。' : '選取的星期已是這份作息，沒有修改。'
           return
         }
         request('preview', changes)
@@ -201,9 +324,9 @@ export function open({ root, heading, id, name, routine, api, valid, done, chang
     )
     function count() {
       check.disabled = !days.size
-      check.textContent = days.size ? '核對 ' + days.size + ' 天' : '請選星期'
+      check.textContent = draft.date ? '核對這一天' : days.size ? '核對 ' + days.size + ' 天' : '請選星期'
     }
-    for (const n of week) {
+    for (const n of draft.date ? [] : week) {
       const opt = node('label')
       const input = node('input')
       input.type = 'checkbox'
@@ -221,14 +344,15 @@ export function open({ root, heading, id, name, routine, api, valid, done, chang
     pick.append(targets)
     show(
       'edit',
-      dow(draft.day) + '的作息',
+      draft.date ? dateLabel(draft.date) : dow(draft.day) + '的作息',
+      draft.date && note('這天原本 · ' + describeOne(state, draft.date)),
       choice,
       form,
       help,
-      pick,
+      !draft.date && pick,
       status,
       row(
-        button('cancel', '返回一週', () => discard(false)),
+        button('cancel', draft.date ? '返回日期' : '返回一週', () => discard(false)),
         check,
       ),
     )
@@ -237,23 +361,28 @@ export function open({ root, heading, id, name, routine, api, valid, done, chang
     const { kind, days, times } = draft
     const rule =
       kind === 'follow' ? null : { kind, ...Object.fromEntries(fields(kind).map((k) => [k, times[k]])) }
-    return { days: week.filter((n) => days.has(n)), rule, revision: state.revision }
+    return {
+      ...(draft.date ? { date: draft.date } : { days: week.filter((n) => days.has(n)) }),
+      rule,
+      revision: state.revision,
+    }
   }
   function discard(close) {
-    if (!dirty) return close ? done() : overview()
+    const leave = () => (close ? done() : draft.date ? dates() : overview())
+    if (!dirty) return leave()
     show(
       'discard',
       '捨棄這次修改？',
-      note('還沒儲存的時間和星期會清除。'),
+      note('還沒儲存的修改會清除。'),
       row(
         button('resume', '繼續編輯', () => edit()),
-        button('discard', '捨棄修改', () => (close ? done() : overview()), 'wk-btn'),
+        button('discard', '捨棄修改', leave, 'wk-btn'),
       ),
     )
   }
   function review(view, change) {
     if (view.revision !== state.revision || !view.confirm) throw Error('請重新讀取作息。')
-    if (!view.changed.length) return edit('選取的星期和原本相同，沒有修改。')
+    if (!view.changed.length) return edit('和原本相同，沒有修改。')
     const lines = node('ol', 'sd-week-rows')
     for (const r of view.rows) {
       const line = node('li')
@@ -261,19 +390,55 @@ export function open({ root, heading, id, name, routine, api, valid, done, chang
       if (r.busy) line.append(node('small', '', '忙碌'))
       lines.append(line)
     }
-    const locked = state.saved.filter(
-      (x) => x.stored && change.days.includes(new Date(x.date + 'T00:00:00Z').getUTCDay()),
-    )
+    const single = !!change.date
+    const locked = single
+      ? view.stored
+        ? [{ date: change.date }]
+        : []
+      : state.saved.filter((x) => x.stored && change.days.includes(dayOf(x.date)))
     const info = locked.length
       ? locked.map((x) => x.date).join('、') + ' 已有行程，這次會保留。要替換可稍後回到行程，另按重新安排。'
       : '只影響之後排定的日子。已經排好的行程不會變動。'
+    const skipped = single
+      ? []
+      : Object.keys(state.once)
+          .filter((d) => view.changed.includes(dayOf(d)))
+          .sort()
+    const prior = single
+      ? [
+          note('原本 · ' + describeOne(state, change.date)),
+          note('其餘' + dow(dayOf(change.date)) + ' · ' + sharedDay(state.slots[dayOf(change.date)])),
+        ]
+      : [
+          note('將取代'),
+          ...week
+            .filter((d) => view.changed.includes(d))
+            .map((d) => note(dow(d) + '　' + full(state.slots[d]))),
+        ]
     show(
       'review',
-      '確認每週作息',
-      node('b', 'sd-week-summary', labelDays(view.changed) + ' → ' + kinds[change.rule?.kind || 'follow']),
-      change.rule ? lines : note('移除這些日子的指定作息，不會更動原本的固定時間。'),
-      note('將取代'),
-      ...week.filter((d) => view.changed.includes(d)).map((d) => note(dow(d) + '　' + full(state.slots[d]))),
+      single ? '確認單日作息' : '確認每週作息',
+      node(
+        'b',
+        'sd-week-summary',
+        (single ? dateLabel(change.date) : labelDays(view.changed)) +
+          ' → ' +
+          (single && !change.rule ? '恢復原安排' : kinds[change.rule?.kind || 'follow']),
+      ),
+      view.rows.length
+        ? lines
+        : note(
+            single
+              ? '取消單日作息，恢復原本的固定作息或自動安排。'
+              : '移除這些日子的指定作息，不會更動原本的固定時間。',
+          ),
+      ...prior,
+      skipped.length &&
+        note(
+          '以下日期優先使用單日作息，這次不會變動。' +
+            skipped.slice(0, 3).join('、') +
+            (skipped.length > 3 ? ' 等 ' + skipped.length + ' 天。' : ''),
+        ),
       note(info),
       note('儲存不會呼叫模型、發送訊息或改動你的行事曆。'),
       row(
@@ -283,12 +448,18 @@ export function open({ root, heading, id, name, routine, api, valid, done, chang
     )
   }
   function conflict(current, change, verify) {
-    if (verify && matches(current.slots, change)) {
+    if (change.date && (change.date < current.date || change.date > current.last)) {
+      state = current
+      return dates('角色當地日期已變更，無法再修改那一天。請重新選擇。')
+    }
+    if (verify && matches(current, change)) {
       state = current
       changed()
       return overview('目前已是這份作息，沒有再次送出。')
     }
-    const lines = change.days.map((day) => note(dow(day) + '　' + full(current.slots[day])))
+    const lines = change.date
+      ? [note(dateLabel(change.date) + '　' + describeOne(current, change.date))]
+      : change.days.map((day) => note(dow(day) + '　' + full(current.slots[day])))
     show(
       'conflict',
       '先看最新作息',
@@ -298,7 +469,13 @@ export function open({ root, heading, id, name, routine, api, valid, done, chang
       note('目前的作息 · ' + current.date),
       ...lines,
       note('本頁修改'),
-      node('b', 'sd-week-summary', labelDays(change.days) + ' → ' + full(change.rule)),
+      node(
+        'b',
+        'sd-week-summary',
+        (change.date ? dateLabel(change.date) : labelDays(change.days)) +
+          ' → ' +
+          (change.date && !change.rule ? '恢復原安排' : full(change.rule)),
+      ),
       row(
         button('latest', '只看最新版', () => {
           state = current
@@ -344,11 +521,17 @@ export function open({ root, heading, id, name, routine, api, valid, done, chang
       if (result?.id !== id || !result.revision || result.slots?.length !== 7)
         throw Error('作息資料不符，請重新開啟。')
       if (!context || context !== result.context) return denied()
+      if (!result.once || !result.last) throw Error('請先重新開啟行程。')
       if (preview) return review(result, change)
       if (action === 'compare' || action === 'verify') return conflict(result, change, action === 'verify')
-      if (saving && !matches(result.slots, change)) return interrupted(change)
+      if (saving && !matches(result, change)) return interrupted(change)
       state = result
       if (saving) changed()
+      if (saving && change.date)
+        return dates(
+          (change.rule ? '已儲存 ' : '已取消 ') + dateLabel(change.date) + ' 的單日作息。已排行程保留。',
+          change.date,
+        )
       overview(saving ? '已儲存 ' + labelDays(change.days) + ' 的設定。原行程保留。' : '')
     } catch (e) {
       if (!pending()) return
@@ -378,6 +561,7 @@ export function open({ root, heading, id, name, routine, api, valid, done, chang
     if (!live()) return false
     if (phase === 'review' || phase === 'discard') edit()
     else if (phase === 'edit') discard(false)
+    else if (phase === 'dates') overview()
     else done()
     return true
   }

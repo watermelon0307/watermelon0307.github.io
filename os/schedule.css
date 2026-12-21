@@ -145,6 +145,10 @@
 .sd-week-list { display:grid; margin:10px 0 12px }
 #sd button.sd-week-day { width:100%; background:none; text-align:left; padding:10px 0; border:0; border-bottom:1px solid var(--wk-line,rgba(120,140,160,.22)) }
 .sd-week-day b { flex:none }
+#sd .sd-rt input[type=date] { width:min(185px,75%); text-align:start; padding-inline:10px }
+#sd [data-week-stage=dates] h3 { margin:20px 0 4px; font-size:15px }
+#sd [data-week-action=once] { width:100%; min-height:44px; margin:12px 0 }
+#sd [data-week-stage] [hidden] { display:none }
 .sd-week-day :is(small,span),.sd-week-rows small { font-size:13px; color:var(--wk-ink-2) }
 .sd-week-day small,.sd-week-rows small { flex:none; margin-inline-start:auto }
 .sd-week-field { border:0; margin:10px 0 0; padding:0; min-width:0 }
