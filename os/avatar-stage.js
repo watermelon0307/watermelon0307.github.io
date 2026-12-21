@@ -51,7 +51,7 @@
     emo: 'neutral', emoTo: 0, emoUntil: 0, emoW: 0, prevEmo: 'neutral', prevW: 0,
     lvl: 0, lvlAt: 0, talkUntil: 0, talkStart: 0, mouth: 0, vowel: 'aa', vowelAt: 0, syl: 0, sylAt: 0,
     blink: 0, nextBlink: 0, blinkAt: 0, dbl: false,
-    bgURL: '', urls: []
+    bgURL: '', bgVersion: 0, urls: [], access: null
   };
 
   function setMsg(t, spin) { msgEl.innerHTML = ''; if (!t) { msgEl.classList.remove('on'); return; } if (spin) msgEl.appendChild(document.createElement('i')); msgEl.appendChild(document.createTextNode(t)); msgEl.classList.add('on'); }
@@ -133,17 +133,21 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) { cancelAnimationFrame(S.raf); S.raf = 0; } else loop(); });
 
   // ───────── 背景 ─────────
-  function applyBg() {
-    var b = (S.cfg && S.cfg.bg) || 'none';
+  function clearBg() {
+    S.bgVersion++;
     if (S.bgURL) { URL.revokeObjectURL(S.bgURL); S.bgURL = ''; }
     bgEl.style.backgroundImage = ''; bgEl.style.background = '';
+  }
+  function applyBg() {
+    clearBg();
+    var b = (S.cfg && S.cfg.bg) || 'none';
     if (b === 'image' && S.charId && A) {
-      var g = S.gen;
+      var g = S.gen, version = S.bgVersion;
       A.bgImage(S.charId).then(function (blob) {
-        if (g !== S.gen || !blob) return;
+        if (!blob || version !== S.bgVersion || !active(g)) return;
         S.bgURL = URL.createObjectURL(blob);
         bgEl.style.background = 'center / cover no-repeat url("' + S.bgURL + '")';
-      });
+      }).catch(function () { /* a missing picture leaves the background blank */ });
       return;
     }
     if (BGS[b]) bgEl.style.background = BGS[b];
@@ -158,7 +162,7 @@
     var cx = 0, cy = 0; p.forEach(function (q) { cx += q.x; cy += q.y; }); cx /= p.length; cy /= p.length;
     g0 = { cx: cx, cy: cy, d: p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0, x: c.x || 0, y: c.y || 0, s: c.scale || 1 };
   }
-  function moved() { clearTimeout(moveT); moveT = setTimeout(function () { if (typeof api.onmove === 'function') try { api.onmove({ x: S.cfg.x, y: S.cfg.y, scale: S.cfg.scale }); } catch (e) { /* 略過 */ } }, 220); }
+  function moved() { var g = S.gen; clearTimeout(moveT); moveT = setTimeout(function () { if (active(g) && typeof api.onmove === 'function') try { api.onmove({ x: S.cfg.x, y: S.cfg.y, scale: S.cfg.scale }); } catch (e) { /* 略過 */ } }, 220); }
   // 點一下（沒拖）＝摸她；固定位置（cfg.lock）時拖曳改成讓她的視線跟著手指；滑鼠移過去她也會看過來
   var tapD = null, hoverT = 0;
   stageEl.addEventListener('pointerdown', function (e) {
@@ -230,7 +234,7 @@
   }
   function mountLive2D(dat, gen) {
     return l2dRuntime().then(function () {
-      if (gen !== S.gen) return null;
+      if (!active(gen)) return null;
       var P = window.PIXI, urls = {};
       dat.files.forEach(function (f) { var u = URL.createObjectURL(new Blob([f.b], { type: f.t })); urls[f.p] = u; S.urls.push(u); });
       var st = JSON.parse(JSON.stringify(dat.settings)), FR = st.FileReferences, U = function (p) { return urls[p] || p; };
@@ -248,7 +252,7 @@
       canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); lost = true; if (gen === S.gen && S.state !== 'idle') report('error', { message: '顯示記憶體被系統收走了（可能同時開了太多畫面）。關掉再打開一次就好。' }); });
 
       return P.live2d.Live2DModel.from(st, { autoUpdate: false, autoHitTest: false, autoFocus: false, motionPreload: 'IDLE' }).then(function (model) {
-        if (gen !== S.gen) { try { model.destroy(); app.destroy(true); } catch (e) { /* 略過 */ } return null; }
+        if (!active(gen)) { try { model.destroy(); app.destroy(true); } catch (e) { /* 略過 */ } return null; }
         try { model.internalModel.renderer.useHighPrecisionMask(true); } catch (e) { /* 舊版沒有 */ }
         model.anchor.set(0.5, 0.5);
         app.stage.addChild(model);
@@ -462,7 +466,7 @@
   var VRM_EMO = { happy: [['happy', 1]], angry: [['angry', 1]], sad: [['sad', 1]], surprised: [['surprised', 1]], relaxed: [['relaxed', 1]], shy: [['happy', 0.45], ['relaxed', 0.3]], think: [['relaxed', 0.15]] };
   function mountVRM(dat, gen) {
     return vrmRuntime().then(function (T) {
-      if (gen !== S.gen) return null;
+      if (!active(gen)) return null;
       var z = size(), canvas = document.createElement('canvas');
       stageEl.appendChild(canvas);
       var renderer = new T.WebGLRenderer({ canvas: canvas, alpha: true, antialias: z.dpr < 2, powerPreference: MOBILE ? 'low-power' : 'default', preserveDrawingBuffer: false });
@@ -484,7 +488,7 @@
       return loader.parseAsync(dat.buf, '').then(function (gltf) {
         var vrm = gltf.userData.vrm;
         if (!vrm) throw new Error('檔案裡讀不到 VRM 設定');
-        if (gen !== S.gen) { T.VRMUtils.deepDispose(gltf.scene); renderer.dispose(); return null; }
+        if (!active(gen)) { T.VRMUtils.deepDispose(gltf.scene); renderer.dispose(); return null; }
         try { T.VRMUtils.removeUnnecessaryVertices(gltf.scene); } catch (e) { /* 舊模型可能不行，沒關係 */ }
         try { (T.VRMUtils.combineSkeletons || T.VRMUtils.removeUnnecessaryJoints)(gltf.scene); } catch (e) { /* 同上 */ }
         T.VRMUtils.rotateVRM0(vrm);
@@ -576,7 +580,19 @@
   }
 
   // ───────── 對外 ─────────
+  // Verify ownership at asynchronous boundaries, never in the render loop.
+  function unavailable() {
+    api.destroy();
+    report('error', { message: '角色已變更，請重新選擇形象。' });
+    return false;
+  }
+  function active(gen) {
+    if (gen !== S.gen) return false;
+    return !S.charId || S.access?.current() || unavailable();
+  }
   function teardown() {
+    clearTimeout(moveT); clearTimeout(hoverT);
+    g0 = null; tapD = null; ptr = {};
     cancelAnimationFrame(S.raf); S.raf = 0;
     if (S.r) { try { S.r.destroy(); } catch (e) { /* 略過 */ } S.r = null; }
     S.urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) { /* 略過 */ } }); S.urls = [];
@@ -598,18 +614,21 @@
     S.id = id || ''; S.cfg = Object.assign({ framing: 'half', x: 0, y: 0, scale: 1, bg: 'none', map: {} }, cfg || {});
     S.inset = opts.inset || S.inset; S.charId = opts.charId || ''; S.edit = !!opts.edit;
     S.emo = 'neutral'; S.emoW = 0; S.prevW = 0; S.emoUntil = 0; S.mouth = 0; S.talkUntil = 0;
+    clearBg();
+    S.access = S.charId && A ? A.ticket(S.charId, cfg) : null;
+    if (S.charId && !S.access) return Promise.resolve(unavailable());
     applyBg();
     if (!A) { report('error', { message: '缺少形象資料模組' }); return Promise.resolve(false); }
     if (!webgl()) { report('error', { message: '這台裝置畫不出 3D／Live2D（WebGL 開不起來）。' }); return Promise.resolve(false); }
     report('loading', { message: '正在叫醒形象…' });
     return Promise.all([A.get(id), A.data(id)]).then(function (r) {
-      if (gen !== S.gen) return false;
+      if (!active(gen)) return false;
       var meta = r[0], dat = r[1];
       if (!meta || !dat) throw A.AvatarError('gone', '這個形象已經被刪掉了。到「形象」重新選一個。');
       S.kind = meta.kind;
       report('loading', { message: meta.kind === 'vrm' ? '正在載入 VRM…' : '正在載入 Live2D…' });
       return (meta.kind === 'vrm' ? mountVRM(dat, gen) : mountLive2D(dat, gen)).then(function (r2) {
-        if (gen !== S.gen || !r2) { if (r2) r2.destroy(); return false; }
+        if (!active(gen) || !r2) { if (r2) r2.destroy(); return false; }
         S.r = r2; S.t0 = performance.now(); S.nextBlink = 0;
         // A stage cue may have a specific first expression. Consumers of the
         // ready event must see it immediately, including during an offline restore.
@@ -634,7 +653,8 @@
   var api = window.YWAvatarStage = {
     open: open,
     config: function (patch) {
-      if (!S.cfg) return;
+      if (!S.cfg || !active(S.gen)) return;
+      if (patch?.roleStamp && !A.ticket(S.charId,patch)) return unavailable();
       var bgChanged = patch && ('bg' in patch || patch.bgRev);
       Object.assign(S.cfg, patch || {});
       if (patch && patch.inset) S.inset = patch.inset;
@@ -662,7 +682,7 @@
     quiet: function () { S.talkUntil = 0; S.lvlAt = 0; },
     pause: function (on) { S.paused = !!on; if (on) { cancelAnimationFrame(S.raf); S.raf = 0; } else loop(); },
     snapshot: function (px) {
-      if (!S.r) return '';
+      if (!S.r || !active(S.gen)) return '';
       try {
         var src = S.r.snapshot(), w = src.width, h = src.height, side = px || 192;
         // 取人在畫面的中間偏上那一塊，做成正方形
@@ -683,10 +703,22 @@
     motion: function (g, i) { return S.r && S.r.motion ? S.r.motion(g, i) : false; },          // 播一個動作（組名、第幾個；不給＝隨機）
     flashPart: function (id) { if (S.r && S.r.flashPart) S.r.flashPart(id); },
     tap: function (x, y) { touch(x, y); },
-    destroy: function () { S.gen++; teardown(); if (S.bgURL) { URL.revokeObjectURL(S.bgURL); S.bgURL = ''; } S.state = 'idle'; },
+    destroy: function () {
+      S.gen++; teardown(); clearBg(); setMsg('');
+      S.access = S.cfg = null;
+      S.charId = S.id = S.kind = '';
+      S.state = 'idle';
+    },
     onstate: null, onmove: null, ontap: null
   };
-  window.addEventListener('pagehide', function () { api.destroy(); });
+  function removed(event) {
+    if (S.charId && S.charId === event.detail?.id) unavailable();
+  }
+  try { window.top.addEventListener('yw-char-gone', removed); } catch {}
+  window.addEventListener('pagehide', function (event) {
+    api.destroy();
+    if (!event.persisted) try { window.top.removeEventListener('yw-char-gone', removed); } catch {}
+  });
   // 單獨打開這一頁（不在通話畫面、形象頁的 iframe 裡）時說明這是什麼，不要留一片空白
   try { if (window.top === window) setMsg('這裡是形象舞台：你導入的 Live2D／VRM 形象會在視訊通話和形象頁裡出現。'); } catch (e) { /* 跨網域讀不到 top：一定是在 iframe 裡 */ }
 })();

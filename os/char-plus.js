@@ -45,6 +45,7 @@
     // 形象：這位角色現在用哪個（綁定在 localStorage「warmth.avatar.bind」，os/avatar-store.js 寫）
     function avatarSub(ch) {
       var b = null; try { b = ch ? (JSON.parse(localStorage.getItem('warmth.avatar.bind') || '{}') || {})[ch.id] : null; } catch (e) { b = null; }
+      if (b) try { if (!window.top.YWRoleIdentity?.owns(ch.id,b)) b=null; } catch (_) { b=null; }
       return b && b.model ? '視訊通話用我導入的' + (b.kind === 'vrm' ? ' VRM' : ' Live2D') + '・可以換、調位置和背景' : '視訊通話時的樣子：內建，或自己導入 Live2D／VRM';
     }
 

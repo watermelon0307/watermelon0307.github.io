@@ -152,17 +152,21 @@
   function cast(data,assignments,guest,strict) {
     const result=[],ids=new Set(),players=new Set();
     for (const p of array(assignments,0,max.roles)) {
-      record(p,['role','cid','name','created','look']);
+      const has=!!p && Object.hasOwn(p,'actorKey');
+      record(p,['role','cid','name','created','look',...(has?['actorKey']:[])]);
+      if (has)check(typeof p.actorKey==='string' && /^[0-9a-f]{64}$/.test(p.actorKey),'bad_cast');
       check(data.roles.some(r=>r.id===p.role)&&!ids.has(p.role),'bad_cast');
       check(string(p.cid,160)&&string(p.name,240)&&Number.isSafeInteger(p.created)&&!players.has(p.cid),'bad_cast');
       check(p.look==='' || typeof p.look==='string'&&/^[a-f0-9]{32}$/.test(p.look),'bad_cast');
       ids.add(p.role);players.add(p.cid);
       const g=guest(p.cid);
-      if(!g || g.name!==p.name || g.createdAt!==p.created) {
+      if(!g || g.name!==p.name || g.createdAt!==p.created ||
+          (has ? p.actorKey!==g.actorKey : g.requiresKey)) {
         check(!strict,'role_permission',409);
         continue;
       }
-      result.push({role:p.role,cid:p.cid,name:p.name,created:p.created,look:p.look});
+      result.push({role:p.role,cid:p.cid,name:p.name,created:p.created,look:p.look,
+        ...(g.actorKey?{actorKey:g.actorKey}:{})});
     }
     return result.sort((a,b)=>a.role<b.role?-1:1);
   }

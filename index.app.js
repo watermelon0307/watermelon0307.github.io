@@ -35730,15 +35730,16 @@ function ywDreamRoleStamp(id,born,raw) {
   const profile=ywDayRevision(JSON.stringify([globalThis.YWIdn?.account||"",globalThis.YWIdn?.scope||"",id]));
   return {v:1,born,revision,profile};
 }
-// Resolve only the roles which have grants. Do not pass the profile,
-// persona or media through the SQLite bridge to draw the overview.
-function ywDreamReviewRoles(db,ids) {
+// Resolve only the requested roles. Never pass persona or media through
+// the SQLite bridge. Asset ownership does not need to parse character data.
+function ywRoleReviewRows(db,ids,details=true) {
+  const extra=details ? `,c.name,
+      CASE WHEN json_valid(c.data) THEN json_type(c.data)='object' AND
+        json_type(c.data,'$.memoryPrefs.longTerm') IS NOT 'false' ELSE 0 END AS allowed` : "";
   const roles=new Map();
   for (let start=0;start<ids.length;start+=128) {
     const keys=ids.slice(start,start+128).map(id=>[id,ywDreamRoleKey(id)]);
-    const found=db.all(`SELECT c.id,c.created_at,c.name,s.key,s.value,
-      CASE WHEN json_valid(c.data) THEN json_type(c.data)='object' AND
-        json_type(c.data,'$.memoryPrefs.longTerm') IS NOT 'false' ELSE 0 END AS allowed
+    const found=db.all(`SELECT c.id,c.created_at,s.key,s.value${extra}
       FROM json_each(?) roles
       CROSS JOIN characters c ON c.id=json_extract(roles.value,'$[0]')
       LEFT JOIN settings s ON s.key=json_extract(roles.value,'$[1]')`,JSON.stringify(keys));
@@ -35748,6 +35749,32 @@ function ywDreamReviewRoles(db,ids) {
     }
   }
   return roles;
+}
+// A single owner check for per-role assets, memories and virtual worlds.
+// Older records use their own creation date only while the id has no
+// deletion history. The stored stamp stays stable across reloads.
+function ywRoleIdentity(e) {
+  function get(id) {
+    try { return ywDreamScope(e,id); } catch { return null; }
+  }
+  function matches(scope,record) {
+    if (!scope || !record) return false;
+    const saved=record.roleStamp;
+    if (saved===undefined) return !scope.revision && Number.isSafeInteger(record.at) && record.at>=scope.born;
+    return !!(saved && saved.v===1 && saved.profile===scope.profile &&
+      saved.born===scope.born && saved.revision===scope.revision);
+  }
+  function lease(id) {
+    const scope=get(id), db=e.db,epoch=ywFileEpoch;
+    if (!scope)return null;
+    return {scope,current:()=>db===e.db && epoch===ywFileEpoch && matches(get(id),{roleStamp:scope})};
+  }
+  function owned(entries) {
+    if (gF || ywRestoreTransaction || !ywBurstCurrent(e)) return [];
+    const rows=ywRoleReviewRows(e.db,entries.map(([id])=>id),false);
+    return entries.filter(([id,record])=>matches(rows.get(id)?.scope,record));
+  }
+  return Object.freeze({get,lease,matches,owned,owns:(id,record)=>matches(get(id),record)});
 }
 function ywForgetRoleSettings(db,id) {
   const keys=[
@@ -50192,9 +50219,17 @@ function ywStageAvailable(e,ch) {
   const rel=ywRelOf(e,ch);
   return rel.group && !rel.paused && !rel.hidden;
 }
-function ywStageRole(e,cid) {
+function ywStageIdentity(scope) {
+  return {actorKey:ywDayRevision(JSON.stringify(["stage.actor.v1",scope])),requiresKey:!!scope.revision};
+}
+function ywStageRole(e,cid,expected) {
   const ch=zA(e.db,cid);
-  return ywStageAvailable(e,ch)?ch:null;
+  if (!ywStageAvailable(e,ch))return null;
+  const scope=ywDreamScope(e,cid);
+  if (!scope)return null;
+  const stamp=ywStageIdentity(scope);
+  if (expected && (Object.hasOwn(expected,"actorKey") ? expected.actorKey!==stamp.actorKey : stamp.requiresKey))return null;
+  return {...ch,...stamp};
 }
 function ywDirector(e,h) {
   if (!h.current() || !globalThis.YWStage)throw new Error('unavailable');
@@ -50383,13 +50418,22 @@ function ywCoreApp(e) {
   api.post('/api/core/voyage/remove',cityJournal('remove'));
   api.get('/api/core/widgets',run((c,h)=>ywWidgetService(A,h).read(c.req.query('desk'),c.req.query('preview')==='1')));
   api.post('/api/core/widgets',run((c,h,b)=>ywWidgetService(A,h).write(b)));
-  api.get('/api/core/stage/actors',run(()=>En(A.db)
-    .filter(ch=>ywStageAvailable(A,ch))
-    .map(ch=>({id:ch.id,name:ch.name,createdAt:ch.createdAt,voice:ywRelOf(A,ch).voice}))));
-  api.get('/api/core/stage/actors/:cid',run(c=>{
-    const ch=ywStageRole(A,c.req.param('cid'));
-    if (!ch)throw Object.assign(new Error('role_permission'),{status:409});
+  api.get('/api/core/stage/actors',run(c=>{
+    c.header('Cache-Control','private, no-store');
+    const list=En(A.db).filter(ch=>ywStageAvailable(A,ch));
+    const rows=ywRoleReviewRows(A.db,list.map(ch=>ch.id),false);
+    return list.filter(ch=>rows.has(ch.id)).map(ch=>({
+      id:ch.id,name:ch.name,createdAt:ch.createdAt,voice:ywRelOf(A,ch).voice,
+      ...ywStageIdentity(rows.get(ch.id).scope)
+    }));
+  }));
+  function stageActor(c,expected) {
+    c.header('Cache-Control','private, no-store');
+    const ch=ywStageRole(A,c.req.param('cid'),expected);
+    if (!ch || (expected && (expected.name!==ch.name || expected.created!==ch.createdAt)))
+      throw Object.assign(new Error('role_permission'),{status:409});
     const output={id:ch.id,name:ch.name,createdAt:ch.createdAt,voice:ywRelOf(A,ch).voice};
+    if (expected)Object.assign(output,{actorKey:ch.actorKey,requiresKey:ch.requiresKey});
     if (c.req.query('style')==='1') {
       const d=ch.data;
       const line=[d.personality,d.persona,d.desc].find(s=>typeof s==='string'&&s.trim())||'';
@@ -50400,7 +50444,9 @@ function ywCoreApp(e) {
     return {...output,icon:typeof src==='string'&&src.length<3000000&&
       (/^data:image\/(?:jpeg|jpg|png|webp|gif);base64,/i.test(src) ||
         /^\/?assets\/[a-zA-Z0-9_./-]+\.(?:webp|jpe?g|png|gif)$/i.test(src)&&!src.includes('..')) ? src:''};
-  }));
+  }
+  api.get('/api/core/stage/actors/:cid',run(c=>stageActor(c)));
+  api.post('/api/core/stage/actors/:cid/review',run((c,h,b)=>stageActor(c,b||{})));
   // The selection dialog can only enumerate live manuscripts. The shared
   // draft is created independently via an explicit, authenticated invitation.
   api.get('/api/core/studio/sources',run((c,h)=>ywVirtualFiles(A,h).listing({writing:true,q:c.req.query('q')||'',
@@ -52594,13 +52640,13 @@ async function ywDreamSharing(A,c,op) {
   const hash=(...v)=>ywDayRevision(JSON.stringify(v));
   try {
     const overview=op==='list',store=ywDreamDB(A), state=store.grantSnapshot(overview),groups=[],now=Date.now();
-    const roles=overview ? ywDreamReviewRoles(A.db,Object.keys(state.mem)) : null;
+    const roles=overview ? ywRoleReviewRows(A.db,Object.keys(state.mem)) : null;
     let until=now+120000;
     for (const [cid,records] of Object.entries(state.mem)) {
       if (!Array.isArray(records) || !records.length)continue;
       const keys=overview ? null : [hash(owner,epoch,cid,true),hash(owner,epoch,cid,false)];
       if (!overview&&!keys.includes(q.group))continue;
-      const character=(roles || ywDreamReviewRoles(A.db,[cid])).get(cid);
+      const character=(roles || ywRoleReviewRows(A.db,[cid])).get(cid);
       const scope=character?.scope || null,allowed=character?.allowed;
       const active=[],past=[],ambiguous=records.length>3||new Set(records.map(m=>m?.id)).size!==records.length;
       let n=0;
@@ -54702,10 +54748,23 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const E = await c.req.json().catch(() => null) ?? {}, ywCid = ywDesignCid(E.characterId), ywRole = ywCid ? ywRoutingRole(A.db, ywCid) : null, ywLl = (() => { try { return A.llm.get(ywRole ? { characterId: ywCid } : {}); } catch { return null; } })(), ywRt = ywLl ? ywDesignRoute(A, ywCid, ywLl, ywRole) : null, ywIm = E.image && typeof E.image.data === "string" && /^image\/(png|jpeg|webp|gif)$/.test(String(E.image.mime)) && E.image.data.length < 3e6 && ywLl?.vision !== false ? { type: "image", mime: String(E.image.mime), data: E.image.data } : null, ywMs = Number(E.timeoutMs) > 0 ? Math.min(3e5, Math.max(1e4, Number(E.timeoutMs))) : 0, ywAc = ywMs ? new AbortController() : null, ywTm = ywAc ? (c.req.raw?.signal?.addEventListener?.("abort", () => ywAc.abort(), { once: true }), setTimeout(() => ywAc.abort(), ywMs)) : 0, ywLate = (ywP) => c.json({ error: `等了 ${Math.round(ywMs / 1e3)} 秒，模型還沒寫完。`, why: "timeout", ...ywP && String(ywP).trim() ? { partial: String(ywP) } : {}, route: ywRt }, 504);
     // 私人戰役等需先向使用者確認服務及計費的應用。如果預覽後切換了模型，
     // 在送出內容前停止。舊版設計、夢境及劇場不帶這個欄位。
-    if (E.stageActor !== void 0 && (!E.expectedRoute || !ywCid || !E.expectedRoleName ||
-        ywStageRole(A,ywCid)?.createdAt !== E.stageActor?.created || !Number.isSafeInteger(E.stageActor?.created))) {
+    // A local cast can change while the provider is generating. Check both
+    // sides of the await, including provider errors and partial replies.
+    const stageDb=A.db,stageEpoch=ywFileEpoch;
+    function stageCurrent() {
+      if (E.stageActor === void 0) return true;
+      if (!E.expectedRoute || !ywCid || !E.expectedRoleName || !Number.isSafeInteger(E.stageActor?.created) ||
+          stageDb!==A.db || stageEpoch!==ywFileEpoch) return false;
+      try {
+        const actor=ywStageRole(A,ywCid,E.stageActor);
+        return actor?.createdAt===E.stageActor.created && actor.name===E.expectedRoleName;
+      } catch { return false; }
+    }
+    const stageChanged=()=>c.json({error:'角色已變動，請重新選角。',why:'role_permission'},409);
+    if (E.stageActor !== void 0) c.header('Cache-Control','private, no-store');
+    if (!stageCurrent()) {
       if (ywTm) clearTimeout(ywTm);
-      return c.json({error:'角色已變動，請重新選角。',why:'role_permission'},409);
+      return stageChanged();
     }
     if (E.expectedRoute !== void 0 && (!ywRt || !["own", "official"].includes(ywRt.mode) || ywCid && (ywRt.char !== "ok" || ywBlkOn(A,ywRole) || ywRole?.data?.sandbox ||
         E.expectedRoleName !== void 0 && E.expectedRoleName !== ywRole?.name) ||
@@ -54725,10 +54784,12 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       const r10 = await (ywLl || A.llm.get(ywRole ? { characterId: ywCid } : {})).stream({ purpose: "task", ...ywLn ? { ywK: "chat", ywLen: ywLn } : {}, ...ywScore ? { ywDistinct: true } : {}, fast: E.fast === true, priority: E.priority !== "low", signal: ywAc?.signal, maxTokens: Math.min(E.long === true ? 6e3 : 2e3, Math.max(200, Number(E.maxTokens) || 900)), system: ywScore ? String(E.system ?? "").slice(0, 8e3) : ywKinSys(A, String(E.system ?? "").slice(0, 8e3), String(E.prompt ?? "")), messages: [{ role: "user", content: ywIm ? [ywIm, { type: "text", text: String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }] : String(E.prompt ?? "").slice(0, E.long === true ? 3e4 : 4e3) }], mock: { kind: "persona", topic: String(E.prompt ?? "").slice(0, 60) } }, void 0, { onFinish: (f) => {
         ywFin = f;
       } }), ywTx = String(r10 ?? "");
+      if (!stageCurrent()) return stageChanged();
       if (ywAc?.signal.aborted && !ywFin?.reason) return ywLate(ywTx);
       if (!ywTx.trim()) return ywAc?.signal.aborted ? ywLate() : c.json({ error: "模型沒有輸出任何內容。請再試一次；一直這樣的話請換一個模型。", why: "empty", route: ywRt }, 502);
       return c.json({ text: ywTx, ...ywFin?.truncated ? { truncated: true } : {}, ...E.image && !ywIm ? { noImage: true } : {}, route: ywRt });
     } catch (d) {
+      if (!stageCurrent()) return stageChanged();
       const ywNet = d instanceof TypeError && /fetch|network|load failed/i.test(String(d.message || ""));
       return ywAc?.signal.aborted ? ywLate() : c.json({ error: ywNet ? "連不上模型供應商。請檢查網路；一直這樣的話，到「AI 設定」確認服務網址。" : String(d && d.message || "").slice(0, 200) || "生成失敗", why: d && d.ywWhy || (d instanceof AJ ? "refusal" : d instanceof TypeError ? "net" : d && d.status ? "http" : ""), status: d && d.status || 0, route: ywRt }, 502);
     } finally {
@@ -64150,7 +64211,8 @@ function BKA() {
     id => !!ywMomentAuthor(e.ctx,id));
   globalThis.YWVecMemApp = e.ctx, globalThis.YWVecMem?.attach?.(e.ctx);
   globalThis.YWDreamDB = ywDreamDB(e.ctx);   // 夢境的存檔（os/dream-store.js 讀寫這個身分的 dl_lines、dl_msgs；見 ywDreamStore）   // 向量記憶（os/vecmem.js）：新訊息自動建索引、讀記憶表與 AI 設定
-  globalThis.YWDreamDB.roleScope = id=>ywDreamScope(e.ctx,id);
+  globalThis.YWRoleIdentity = ywRoleIdentity(e.ctx);
+  globalThis.YWDreamDB.roleScope = globalThis.YWRoleIdentity.get;
   globalThis.YWDreamDB.retryKey = ()=> {
     if (!ywBurstCurrent(e.ctx)||gF||ywRestoreTransaction)return null;
     const store=ywDreamDB(e.ctx);

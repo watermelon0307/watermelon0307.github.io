@@ -45,6 +45,52 @@
   }
   var pend = null, pendT = 0;   // 拉桿拉動中的設定：先套到預覽，停一下才存（不要每一格都寫 localStorage）
   var visible = true, studio = null;
+  // Keep one selection through file-picker, decode and foreground
+  // transitions. A replacement character can reuse the original id.
+  var selection=null, roster=0, choosing=null;
+  function select(id) {
+    selection=id ? A.ticket(id) : null;
+    S.cid=selection?id:'';
+    return !!selection;
+  }
+  function selected(access) {
+    return !!access && access===selection && access.current() && W?.isCurrentProfile?.()!==false;
+  }
+  function write(fn) {
+    try {
+      const result=fn();
+      if(result)return result;
+    } catch { /* the previous saved binding stays in effect */ }
+    toast(window.WarmthI18n?.t('looks.lookStorage') || '設定沒有儲存');
+    return null;
+  }
+  function retire(id) {
+    if (!id)return;
+    roster++;
+    S.chars=S.chars.filter(c=>c.id!==id);
+    if (id===S.cid) {
+      clearTimeout(pendT); pend=null;
+      select(''); S.fixed=false; S.builtin=null; S.info=null;
+      closet?.close(); closeStudio(true); closeSheet();
+      render();
+      toast('角色已變更，已收起原本的形象。');
+    } else if (!S.cid) render();
+  }
+  function removed(event) { retire(event.detail?.id); }
+  try { window.top.addEventListener('yw-char-gone',removed); } catch {}
+  window.addEventListener('pagehide',function(event){
+    if (!event.persisted) try {window.top.removeEventListener('yw-char-gone',removed);}catch{}
+  });
+  function beginPicker(el) {
+    choosing={el,access:selection};
+    el.click();
+  }
+  function picked(el) {
+    const saved=choosing?.el===el ? choosing.access : selection;
+    choosing=null;
+    return saved;
+  }
+
   // Capacitor passes target=_blank to the OS. An external browser can't
   // resolve capacitor://localhost or see this profile's IndexedDB.
   function inApp() {
@@ -130,13 +176,13 @@
     var originalBack = W.handleBack;
     W.handleBack = function () { return closeStudio(false) || originalBack.apply(this, arguments); };
   }
-  function pendingFor(b) { return b && pend && pend.owner === S.cid && pend.model === b.model && pend.since === b.at; }
+  function pendingFor(b) { return b && pend && selected(pend.access) && pend.owner === S.cid && pend.model === b.model && pend.since === b.at; }
   function curBind() { var b = S.cid ? A.binding(S.cid) : null; return pendingFor(b) ? Object.assign(b, pend.patch) : b; }
   function live(p) {
     var b = S.cid && A.binding(S.cid);
-    if (!b) return;
+    if (!b || !selected(selection)) return;
     if (S.stage) S.stage.config(p);
-    if (!pendingFor(b)) pend = { owner:S.cid, model:b.model, since:b.at, patch:{} };
+    if (!pendingFor(b)) pend = { owner:S.cid, access:selection, model:b.model, since:b.at, patch:{} };
     Object.assign(pend.patch, p);
     clearTimeout(pendT); pendT = setTimeout(flush, 260);
   }
@@ -146,7 +192,7 @@
     var x = pend, same = pendingFor(A.binding(x.owner));
     pend = null;
     if (!same || W?.isCurrentProfile?.() === false) return false;
-    var saved = A.update(x.owner, x.patch);
+    var saved = write(()=>A.update(x.owner, x.patch));
     if (saved && Object.keys(x.patch).every(k=>JSON.stringify(saved[k])===JSON.stringify(x.patch[k]))) return true;
     toast(window.WarmthI18n?.t('looks.lookStorage') || '設定沒有儲存');
     return false;
@@ -156,7 +202,9 @@
   // ---------- 資料 ----------
   function loadChars() {
     if (!W || !W.api) { S.loaded = true; S.err = '要從餘溫主畫面打開才讀得到角色'; render(); return; }
+    var seq=++roster;
     W.api('/api/characters').then(function (l) {
+      if (seq!==roster || W.isCurrentProfile?.()===false)return;
       S.chars = (Array.isArray(l) ? l : []).filter(function (c) { return c && c.id && c.kind !== 'npc'; });
       S.loaded = true;
       // 已經在某位角色的畫面：只補名字，不要整頁重畫（預覽正在載入）
@@ -171,7 +219,7 @@
     S.builtin = null;
     if (!W || !W.api) return;
     W.api('/api/characters/' + encodeURIComponent(id)).then(function (d) {
-      if (S.cid !== id) return;
+      if (S.cid !== id || !selected(selection)) return;
       var st = d && d.data && d.data.stage;
       S.builtin = { live2d: !!(st && st.type === 'live2d' && st.model) || id === 'official_songzhiyuan', poster: st && st.poster ? new URL('../' + st.poster, location.href).href : '' };
       if (S.tab === 'builtin') renderBody();
@@ -179,7 +227,7 @@
   }
 
   var closet = window.YWWardrobe && window.YWWardrobe.init({
-    cid: function () { return S.cid; }, actor: function () { return chOf(S.cid); },
+    cid: function () { return selected(selection) ? S.cid : ''; }, actor: function () { return chOf(S.cid); },
     pause: function (on) { if (S.stage) S.stage.pause(on || !visible); },
     apply: function () {
       var look = A.binding(S.cid);
@@ -206,8 +254,9 @@
     else if (S.err && !S.chars.length) h += '<p class="av-note">' + esc(S.err) + '</p>';
     else if (!S.chars.length) h += '<div class="av-empty">還沒有角色。先在聊天建立一位角色再來。</div>';
     else {
+      const assigned = A.bindings();
       h += '<div class="av-list">' + S.chars.map(function (c) {
-        var b = A.binding(c.id), sub = b ? (b.kind === 'vrm' ? 'VRM：' : 'Live2D：') + (modelName(b.model) || '我的模型') : '內建';
+        var b = Object.hasOwn(assigned,c.id) && assigned[c.id], sub = b ? (b.kind === 'vrm' ? 'VRM：' : 'Live2D：') + (modelName(b.model) || '我的模型') : '內建';
         return '<button type="button" class="av-card" data-t="pick" data-id="' + esc(c.id) + '">' + face(c) + '<div><b>' + esc(c.name) + '</b><p>' + esc(sub) + '</p></div><svg class="av-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="' + IC.chev + '"/></svg></button>';
       }).join('') + '</div>';
     }
@@ -223,6 +272,7 @@
       '<p class="av-note">Live2D 用的 Cubism Core 是 Live2D 公司的程式，依<a href="https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_cn.html" target="_blank" rel="noopener">授權條款</a>使用。</p></section>';
   }
   function renderBody() {
+    if (S.cid && !selected(selection))return retire(S.cid);
     var body = document.getElementById('avbody'); if (!body) return;
     var b = curBind(), tab = S.tab;
     var h = '<section class="av-sec"><div class="av-seg" role="tablist" aria-label="形象來源">' +
@@ -233,10 +283,19 @@
         (bi ? (bi.live2d ? '這位角色有內建的 Live2D 形象，通話時就用它' : '這位角色沒有內建形象，通話時用頭像') : '通話時用角色原本的樣子') + '</small></div><span class="av-use">' + (!b ? '用中' : '改回內建') + '</span></button></section>';
     } else {
       var mods = S.models.filter(function (m) { return m.kind === tab; });
+      const othersByModel = new Map();
+      if (mods.length) {
+        const names = new Map(S.chars.map(c=>[c.id,c.name]));
+        for (const [cid,look] of Object.entries(A.bindings())) {
+          if (cid===S.cid || !names.get(cid)) continue;
+          if (!othersByModel.has(look.model)) othersByModel.set(look.model,[]);
+          othersByModel.get(look.model).push(names.get(cid));
+        }
+      }
       h += '<section class="av-sec"><div class="av-h"><b>' + (tab === 'vrm' ? '我的 VRM' : '我的 Live2D') + '</b><span>點「用這個」綁給這位角色</span></div>';
       if (!mods.length) h += '<div class="av-empty">' + (tab === 'vrm' ? '還沒有 VRM。可直接匯入 .vrm 檔，或<a href="../oc-studio/?v=6.3.0#face-pro-vrm" target="_blank" rel="noopener">用星芋試試面捕 PRO ↗</a>。' : '還沒有 Live2D 模型。匯入 zip 或整個模型資料夾。') + '</div>';
       else h += '<div class="av-mods">' + mods.map(function (m) {
-        var on = b && b.model === m.id, others = A.boundTo(m.id).filter(function (k) { return k !== S.cid; }).map(function (k) { var c = chOf(k); return c ? c.name : ''; }).filter(Boolean);
+        var on = b && b.model === m.id, others = othersByModel.get(m.id) || [];
         var sub = A.mb(m.size) + '・' + ago(m.at) + (m.kind === 'live2d' && m.info ? '・表情 ' + (m.info.expressions || []).length + ' 個' : '') + (others.length ? '・也給了 ' + others.join('、') : '');
         var capture = m.kind === 'vrm' ? '<a class="av-face-link" target="_blank" rel="noopener" href="../oc-studio/?v=6.3.0#face-pro/' + encodeURIComponent(m.id) + '" aria-label="在面捕 PRO 開啟 ' + esc(m.name) + '">面捕 PRO ↗</a>' : '';
         return '<div class="av-mod' + (on ? ' on' : '') + '"><span class="av-thumb">' + (m.thumb ? '<img src="' + esc(m.thumb) + '" alt="">' : (m.kind === 'vrm' ? 'VRM' : 'L2D')) + '</span><div><b>' + esc(m.name) + '</b><small>' + esc(sub) + '</small>' + capture + '</div>' +
@@ -503,8 +562,8 @@
       toast(r.area === 'head' ? '摸摸頭' : r.area === 'body' ? '戳了 TA 一下' : '點了「' + r.area + '」', 1100);
     };
     st.onmove = function (p) {
-      if (st!==S.stage || owner!==S.cid || key!==A.binding(owner)?.model || W?.isCurrentProfile?.()===false) return;
-      var nb = A.update(owner, p); if (!nb) return;
+      if (!selected(selection) || st!==S.stage || owner!==S.cid || key!==A.binding(owner)?.model || W?.isCurrentProfile?.()===false) return;
+      var nb = write(()=>A.update(owner, p)); if (!nb) return;
       ['scale', 'x', 'y'].forEach(function (k) { var i = document.getElementById('avr-' + k), o = document.getElementById('avo-' + k); if (i) i.value = nb[k]; if (o) o.textContent = fmt(k, nb[k]); });
     };
     st.open(b.model, b, { charId: S.cid, edit: true, inset: { top: 0.04, bottom: 0.14 } });
@@ -528,14 +587,22 @@
   }
   function doImport(kind, files) {
     if (!files || !files.length || S.busy) return;
+    var access=picked(kind==='vrm'?fVrm:choosing?.el===fDir?fDir:fZip);
     var first = files[0], label = kind === 'vrm' ? 'VRM' : 'Live2D';
     busy(true, '正在匯入 ' + label + '…', (first.name || '') + (files.length > 1 ? ' 等 ' + files.length + ' 個檔' : ''), 0.03);
     var onProgress = function (p) { busy(true, STEP[p.step] || '處理中…', first.name || '', p.step === 'save' ? 0.85 : p.step === 'check' ? 0.6 : Math.max(0.05, p.p * 0.55)); };
     var job = kind === 'vrm' ? importVrmOrZip(first, onProgress) : A.importLive2D(files.length === 1 ? first : files, { onProgress: onProgress });
     job.then(function (meta) {
       busy(false);
-      if (S.cid) A.bind(S.cid, meta);
+      if (W?.isCurrentProfile?.()===false)return;
+      var bound=selected(access) && write(()=>A.bind(S.cid, meta));
       return loadModels().then(function () {
+        if (W?.isCurrentProfile?.()===false)return;
+        if (!bound || !selected(access)) {
+          if (!S.cid)render();
+          toast('已匯入模型庫，沒有變更角色形象。');
+          return;
+        }
         S.tab = kind; renderBody();
         var c = chOf(S.cid);
         toast('匯入好了' + (c ? '，已經換給 ' + c.name : ''));
@@ -552,20 +619,26 @@
   fVrm.addEventListener('change', function () { var f = Array.prototype.slice.call(fVrm.files || []); fVrm.value = ''; doImport('vrm', f); });
   fBg.addEventListener('change', function () {
     var f = fBg.files && fBg.files[0]; fBg.value = ''; if (!f || !S.cid) return;
+    var access=picked(fBg);
+    if(!selected(access))return toast('請重新選擇角色。');
     busy(true, '正在換背景…', '', 0.5);
     A.setBgImage(S.cid, f).then(function () {
-      busy(false); A.update(S.cid, { bg: 'image' }); renderBody();
+      busy(false);
+      if (!selected(access) || !write(()=>A.update(S.cid,{bg:'image'})))return;
+      renderBody();
       if (S.stage) S.stage.config({ bg: 'image', bgRev: Date.now() });
     }, function (e) { busy(false); toast(e && e.message || '背景沒有換成功'); });
   });
 
   // ---------- 表單 ----------
   function sheet(html) {
+    clearTimeout(tT); toastEl.classList.remove('on');
     sheetWrap.innerHTML = '<div class="av-scrim" data-t="close"></div><div class="av-sheet" role="dialog" aria-modal="true">' + html + '</div>';
     sheetWrap.hidden = false;
     var f = sheetWrap.querySelector('input, .av-btn'); if (f) setTimeout(function () { try { f.focus(); } catch (e) { /* 略過 */ } }, 60);
   }
-  function closeSheet() { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; }
+  let deletion = null;
+  function closeSheet() { deletion = null; sheetWrap.hidden = true; sheetWrap.innerHTML = ''; }
   function moreSheet(id) {
     var m = S.models.filter(function (x) { return x.id === id; })[0]; if (!m) return;
     var users = A.boundTo(id).map(function (k) { var c = chOf(k); return c ? c.name : ''; }).filter(Boolean);
@@ -577,16 +650,18 @@
   }
   function delSheet(id) {
     var m = S.models.filter(function (x) { return x.id === id; })[0]; if (!m) return;
-    var users = A.boundTo(id).map(function (k) { var c = chOf(k); return c ? c.name : ''; }).filter(Boolean);
+    if (!flush())return;
+    try {deletion={...A.removalPlan(id),name:m.name};}
+    catch {deletion=null;toast('讀不到形象設定，已取消刪除。');return;}
+    var users = deletion.roles.map(k=>chOf(k)?.name||'未載入的角色');
     sheet('<h2>刪掉「' + esc(m.name) + '」？</h2><p>會從這台裝置移除，空出 ' + A.mb(m.size) + '。' + (users.length ? esc(users.join('、')) + ' 會改回內建的樣子。' : '') + '刪掉之後要重新匯入才能再用。</p>' +
       '<button type="button" class="av-btn" data-t="delYes" data-id="' + esc(id) + '" style="background:var(--bad);color:#2a0a0a">刪掉</button><button type="button" class="av-ghost" data-t="close">先不要</button>');
   }
 
   // ---------- 動作 ----------
   function patch(p) {
-    if (!S.cid) return;
-    flush();
-    var nb = A.update(S.cid, p);
+    if (!S.cid || !selected(selection) || !flush()) return;
+    var nb = write(()=>A.update(S.cid, p));
     if (S.stage && nb) S.stage.config(p);
     return nb;
   }
@@ -594,22 +669,25 @@
     var el = e.target.closest('[data-t]'); if (!el || !root.contains(el)) return;
     var t = el.dataset.t, k = el.dataset.k, id = el.dataset.id;
     if (S.busy && t !== 'back') return;
-    if (['back','pick','use','useBuiltin','delYes','addZip','addVrm','addDir'].includes(t)) flush();
+    if (S.cid && !selected(selection))return retire(S.cid);
+    if (['back','pick','use','useBuiltin','delYes','addZip','addVrm','addDir'].includes(t) && !flush() && t==='delYes') {
+      closeSheet(); return;
+    }
     switch (t) {
       case 'back':
         if (!sheetWrap.hidden) { closeSheet(); return; }
-        if (S.cid && !S.fixed) { S.cid = ''; render(); return; }
+        if (S.cid && !S.fixed) { select(''); render(); return; }
         if (W) W.back(); else history.back();
         break;
       case 'close': closeSheet(); break;
-      case 'pick': S.cid = id; var bb = A.binding(id); S.tab = bb ? bb.kind : 'builtin'; loadBuiltin(id); render(); break;
+      case 'pick': if (!select(id))return retire(id); var bb = A.binding(id); S.tab = bb ? bb.kind : 'builtin'; loadBuiltin(id); render(); break;
       case 'tab': S.tab = k; renderBody(); break;
-      case 'useBuiltin': if (curBind()) { A.unbind(S.cid); toast('改回內建了'); } renderBody(); break;
+      case 'useBuiltin': if (curBind() && write(()=>{A.unbind(S.cid);return !A.binding(S.cid);})) toast('改回內建了'); renderBody(); break;
       case 'use': {
         var m = S.models.filter(function (x) { return x.id === id; })[0]; if (!m) return;
         var was = curBind();
         if (was && was.model === id) return;
-        A.bind(S.cid, m); S.pvFor = '';
+        if (!write(()=>A.bind(S.cid, m))) return; S.pvFor = '';
         var c = chOf(S.cid); toast((c ? c.name : 'TA') + ' 的形象換成「' + m.name + '」');
         renderBody();
         break;
@@ -619,16 +697,28 @@
       case 'del': delSheet(id); break;
       case 'delYes':
         busy(true, '正在刪除…', '', 0.5);
-        A.remove(id).then(loadModels).then(function () { busy(false); closeSheet(); S.pvFor = ''; renderBody(); toast('刪掉了'); }, function (er) { busy(false); toast(er && er.message || '沒有刪成功'); });
+        if (!deletion || deletion.id!==id) {busy(false);closeSheet();return;}
+        A.remove(id,deletion).then(loadModels).then(function () {
+          busy(false); closeSheet(); S.pvFor = ''; renderBody(); toast('刪掉了');
+        }, function (er) {
+          busy(false); closeSheet(); toast(er && er.message || '沒有刪成功');
+          loadModels().then(function(){if (S.cid && selected(selection))renderBody();});
+        });
         break;
-      case 'addZip': fZip.click(); break;
-      case 'addDir': fDir.click(); break;
-      case 'addVrm': fVrm.click(); break;
+      case 'addZip': beginPicker(fZip); break;
+      case 'addDir': beginPicker(fDir); break;
+      case 'addVrm': beginPicker(fVrm); break;
       case 'framing': patch({ framing: k }); Array.prototype.forEach.call(root.querySelectorAll('[data-t=framing]'), function (x) { x.setAttribute('aria-pressed', String(x.dataset.k === k)); }); break;
       case 'resetPos': { var nb = patch({ x: 0, y: 0, scale: 1 }); if (nb) ['scale', 'x', 'y'].forEach(function (q) { var i = document.getElementById('avr-' + q), o = document.getElementById('avo-' + q); if (i) i.value = nb[q]; if (o) o.textContent = fmt(q, nb[q]); }); break; }
       case 'bg': patch({ bg: k }); renderBody(); break;
-      case 'bgImg': fBg.click(); break;
-      case 'bgClear': A.clearBgImage(S.cid).then(function () { patch({ bg: 'none' }); renderBody(); }); break;
+      case 'bgImg': beginPicker(fBg); break;
+      case 'bgClear': {
+        const access=selection;
+        A.clearBgImage(S.cid).then(function () {
+          if (selected(access)) { patch({ bg:'none' }); renderBody(); }
+        },()=>toast('沒有更新背景，請重新選擇。'));
+        break;
+      }
       case 'emo': S.emo = k; markEmo(); if (S.stage) S.stage.emotion(k, { hold: 0 }); break;
       case 'pvtab': S.pvTab = k; renderBar(); break;
       case 'exp': case 'expTry': {
@@ -737,6 +827,7 @@
   if (W?.onVisibility) W.onVisibility(function (on) {
     visible=on;
     if (!on) { flush(); if (closet) closet.close(); studio?.suspend?.(); }
+    else if (S.cid && !selected(selection))return retire(S.cid);
     else studio?.resume?.();
     if (S.stage) S.stage.pause(!on || !!studio);
   });
@@ -745,13 +836,13 @@
     if (closet) closet.close();
     clearTimeout(pendT); pend = null;
     teardownPreview(); closeSheet();
-    S.cid = ''; S.chars = []; S.models = [];
+    roster++; select(''); S.chars = []; S.models = [];
     view.replaceChildren(); setHead('形象', '');
   });
   // ---------- 開始 ----------
   var want = '';
   try { want = sessionStorage.getItem('warmth.avatar.char') || ''; sessionStorage.removeItem('warmth.avatar.char'); } catch (e) { want = ''; }
   if (!want) { try { want = new URLSearchParams(location.search).get('char') || ''; } catch (e) { want = ''; } }
-  if (want) { S.cid = want; S.fixed = true; var b0 = A.binding(want); S.tab = b0 ? b0.kind : 'builtin'; loadBuiltin(want); }
+  if (want && select(want)) { S.fixed = true; var b0 = A.binding(want); S.tab = b0 ? b0.kind : 'builtin'; loadBuiltin(want); }
   loadModels().then(function () { render(); loadChars(); });
 })();
