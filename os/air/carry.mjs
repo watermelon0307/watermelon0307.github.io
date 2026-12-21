@@ -1,6 +1,7 @@
 // Runs in the WARMTH OS window. No reference to an app, user file, token,
 // external player, or room is needed after the handoff.
 import {storyById} from './letters.mjs';
+import {readEpisode} from './offline-story.mjs';
 import {trackNames,lengthMs,ScorePlayer} from './music.mjs';
 import {gain} from './wav.mjs';
 
@@ -89,6 +90,11 @@ export function createRadio({id,ms,rate,volume},{valid,finish,change}){
   }
   let origin=0,index=0,serial=0,pending=null;
   const current=()=>!done&&valid();
+  let savedSource='';
+  let pendingSource=audio?readEpisode(id).then(result=>{
+    if(current())savedSource=result.url||'';
+    pendingSource=null;
+  }):null;
   const chapter=n=>chapters.reduce((best,c)=>c.from<=n?c:best,chapters[0]);
   const clear=()=>{clearTimeout(alarm);deadline=0;limit=total;end.value='';};
   const setEnd=()=>{
@@ -140,6 +146,7 @@ export function createRadio({id,ms,rate,volume},{valid,finish,change}){
   function stop(){
     if(done)return;
     done=true;
+    savedSource='';
     lifetime.abort();
     clear();clearTimeout(watchdog);clearInterval(tick);
     player?.release();
@@ -246,7 +253,10 @@ export function createRadio({id,ms,rate,volume},{valid,finish,change}){
         if(!current()||document.hidden){pause();return;}
         startTrack();
       }else{
-        if(!audio.hasAttribute('src'))audio.src=new URL('./'+story.src,import.meta.url).href;
+        if(pendingSource)await pendingSource;
+        if(done||job!==n||!wanted)return;
+        if(!current()||document.hidden){pause();return;}
+        if(!audio.hasAttribute('src'))audio.src=savedSource||new URL('./'+story.src,import.meta.url).href;
         audio.playbackRate=speed;
         pending=at;
         audio.muted=true;

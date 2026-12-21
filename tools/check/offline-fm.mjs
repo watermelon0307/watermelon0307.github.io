@@ -3,10 +3,11 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {letters} from '../../os/air/letters.mjs';
 
-const files=['os/Angel.html','os/angel/an-core.js?v=20261221weather','os/angel/an-fm.js?v=20261221weather',
-  'os/angel/an-library.js?v=20261220lineup','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs','os/angel/partners.mjs', 'os/angel/relay.mjs', 'os/angel/relay-engine.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/shelf.mjs', 'os/angel/recording.mjs', 'os/air/voiceover.mjs', 'os/air/compressed.mjs', 'os/air/wav.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261221weather',
-  'os/angel/an-club.js?v=20261220tap','os/air/album.mjs','os/air/album.css','os/air/carry.mjs','os/air/story.css','os/air/letters.mjs','os/air/story.mjs',
+const files=['os/Angel.html','os/angel/an-core.js?v=20261221offline','os/angel/an-fm.js?v=20261221offline',
+  'os/angel/an-library.js?v=20261220lineup','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs','os/angel/partners.mjs', 'os/angel/relay.mjs', 'os/angel/relay-engine.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/shelf.mjs', 'os/angel/recording.mjs', 'os/air/voiceover.mjs', 'os/air/compressed.mjs', 'os/air/wav.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261221offline',
+  'os/angel/an-club.js?v=20261220tap','os/air/album.mjs','os/air/album.css','os/air/carry.mjs','os/air/story.css','os/air/letters.mjs','os/air/story.mjs','os/air/offline-story.mjs',
   'os/air/music.mjs','yw-angel-room.js'];
 
 async function visit(page){
@@ -22,6 +23,22 @@ async function visit(page){
 }
 export async function prepare(page,old){
   const f=await visit(page);
+  // Reproduce an already verified, opted-in PUBLIC recording surviving an
+  // update. Only the audio is seeded. The download action is exercised in
+  // tools/air-test/offline-story.e2e.mjs against both original MP3 files.
+  const recording=await readFile('os/air/'+letters.src);
+  assert.equal(createHash('sha256').update(recording).digest('hex'),letters.sha);
+  await page.evaluate(({bytes,src})=>new Promise((resolve,reject)=>{
+    const req=indexedDB.open('warmth-fm-public-1',1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('episodes');
+    req.onerror=()=>reject(req.error);
+    req.onsuccess=()=>{
+      const db=req.result,tx=db.transaction('episodes','readwrite');
+      tx.objectStore('episodes').put(Uint8Array.from(atob(bytes),c=>c.charCodeAt(0)),src);
+      tx.oncomplete=()=>{db.close();resolve();};
+      tx.onabort=()=>reject(tx.error);
+    };
+  }),{bytes:recording.toString('base64'),src:letters.src});
   await f.locator('body').evaluate(async()=>{
     // Legacy played_at is present before there is a private library.
     const db=parent.YWVecMemApp.db;
@@ -150,13 +167,21 @@ export async function verify(page,build,boot){
   await star.waitFor();
   assert.equal(await f.locator('[data-cue]').count(),12);
   assert.equal(await f.locator('.af-story audio').getAttribute('src'),null);
+  await f.locator('[data-offline=remove]').waitFor();
+  await f.locator('[data-cue="2"]').click();
+  await page.waitForFunction(start=>{
+    const a=document.querySelector('iframe[src*="Angel.html"]')?.contentDocument?.querySelector('.af-story audio');
+    return a?.currentSrc.startsWith('data:audio/mpeg;base64,')&&!a.paused&&!a.muted&&a.currentTime>start+.08;
+  },letters.cues[2].from/1000);
+  await f.locator('[data-story=mini]').click();
   if((await star.getAttribute('aria-pressed'))!=='true')await star.click();
   await f.locator('[data-mark="2"][aria-pressed=true]').waitFor();
-  // Episode two is still readable and markable offline. No media fetch
-  // should be issued for either episode until the user starts playback.
+  // Episode two was never downloaded. The offline text and markers should
+  // still be available, with no implicit download or phantom playback.
   await f.locator('[data-edition]').click();
   const closing=f.locator('[data-episode="tide2"] [data-mark="29"]:enabled');
   await closing.waitFor();
+  await f.locator('[data-offline=save]').waitFor();
   assert.equal(await f.locator('[data-cue]').count(),30);
   assert.equal(await f.locator('.af-story audio').getAttribute('src'),null);
   if((await closing.getAttribute('aria-pressed'))!=='true')await closing.click();

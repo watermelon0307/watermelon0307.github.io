@@ -94,6 +94,7 @@
   let album=null;
   const radio=W.host?.music?.openRadio?{
     openRadio:(id,point)=>W.host.music.openRadio(id,()=>pageShown()&&profile()?point():null),
+    prepareRadio:()=>W.host.music.prepareRadio?.(),
     stopRadio:()=>W.host.music.stopRadio()
   }:null;
   const profile=()=>!W.isCurrentProfile||W.isCurrentProfile();
@@ -137,10 +138,12 @@
     const box=AN.panel({title:'有聲短篇',key:'fm-narrated',body:AN.skel(3)});
     const section=album={box};
     try{
-      const {mountSeries}=await import('../air/story.mjs');
+      const [{mountSeries},{offlinePanel}]=await Promise.all([
+        import('../air/story.mjs'),import('../air/offline-story.mjs')
+      ]);
       if(album!==section||!box.isConnected||!profile())return;
       section.player=mountSeries(box,{
-        id,personal:true,radio,current:()=>album===section&&profile(),
+        id,personal:true,radio,offline:offlinePanel,current:()=>album===section&&profile(),
         store:AN.LIVE?edition=>{
           const path='/api/an/fm/story/'+encodeURIComponent(edition);
           return {read:()=>AN.api(path),save:value=>AN.api(path,value)};

@@ -105,6 +105,12 @@ html.wk-night .af-story {--f-sheet:#132f35;--f-sea:#b9e5da;--f-ink:#fff8ec;--f-s
 @media(max-width:359px){.af-story[data-episode=tide2] .af-postmark{top:-8px}}
 .af-story .af-score{padding:4px 10px 0;font-size:.8em}
 
+.af-story .af-store{margin:0 0 15px;padding-block:0 13px;border-bottom:1px solid var(--f-rule)}
+.af-story .af-storeButtons{display:flex;flex-wrap:wrap;gap:7px}
+.af-story .af-storeButtons button{font-size:.88em}
+.af-story .af-store [data-offline=save]{color:var(--f-ink);background:var(--f-wash)}
+.af-story .af-store small{margin-top:6px}
+
 :root{color-scheme:light dark;background:#eeeade;color:#213f42;font:16px/1.6 system-ui,sans-serif}
 body{max-width:700px;padding:0 14px calc(2rem + env(safe-area-inset-bottom));margin:auto}
 header,nav{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
@@ -496,7 +502,7 @@ function stamp(id){
       <path d="M78 45h31v16H78zM78 45l15.5 10L109 45M85 37h17M93 19v10m-10-6 5 8m15-8-5 8"/>
     </g></svg>`;
 }
-export function mountStory(target,{id='tide1',url,current=()=>true,storage,embedded=false,personal=false,radio,onSwitch,rate='1'}={}){
+export function mountStory(target,{id='tide1',url,current=()=>true,storage,embedded=false,personal=false,radio,offline,onSwitch,rate='1'}={}){
   const story=storyById(id);
   if(!story)throw Error('找不到這一集。');
   const {chapters,cues,total,lead}=story;
@@ -531,6 +537,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
         <button type="button" data-edition>開啟${other.no>story.no?'下一集':'上一集'}　${other.title}</button>
         ${other.no>story.no?'<label data-offer><input type="checkbox" data-chain>播完自動接下一集（約 3.8 MB）</label>':''}
       </div>`:''}
+      <div class="af-store" data-offline-panel hidden></div>
       <div data-tools>
         <div class="af-marks">
           <button type="button" data-story="pin" disabled>記住這裡</button>
@@ -559,6 +566,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
   let closed=false,wanted=false,dragging=false,loaded=false,failed=false,started=false;
   let at=0,stampID=0,request=0,watchdog,metadataCheck,pending=null,fileURL='',media=url;
   let state=null,filter=false,blocked=true,writing=false;
+  let copy='',checking=null,bank;
   const live=()=>!closed&&root.isConnected&&current();
   const visible=()=>live()&&!document.hidden;
   const clamp=ms=>Math.round(Math.max(0,Math.min(total,ms)));
@@ -570,14 +578,19 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
   q('[data-download]').download=story.title+'・有聲版.mp3';
   q('[data-local]').hidden=embedded;
   function sourceNote(){
-    if(radio)q('[data-ride]').hidden=!!fileURL;
+    if(radio){
+      q('[data-ride]').hidden=!!fileURL;
+      q('[data-ride]').textContent=copy?'隨行收聽　·　已儲存':'隨行收聽　·　3.8 MB';
+    }
     if(chain){
       if(fileURL)chain.checked=false;
       q('[data-offer]').hidden=!!fileURL;
     }
-    note.textContent=embedded?'已內含音檔':fileURL?'使用本機音檔':'播放時載入音檔';
+    if(!wanted&&!failed)note.textContent=embedded?'已內含音檔':fileURL?'使用本機音檔':
+      copy?'已備妥離線音檔':'播放時載入音檔';
     q('[data-source]').textContent=embedded?'此檔內含原創音樂、音效、AI 語音與完整字幕，可離線播放。':
       fileURL?'正在使用你選的本機 MP3，關閉後會解除。原檔不會改動。':
+      copy?'已備妥這集的離線音檔。仍可另存 MP3 或選用已下載的原版。':
       '網路收聽約 3.8 MB。下載後也能在這裡選取本集原版 MP3，僅在本機核對和播放，不會上傳。';
   }
   sourceNote();
@@ -614,6 +627,15 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     q('[data-text]').append(group);
   }
   target.replaceChildren(root);
+  if(offline&&!embedded){
+    bank=offline(q('[data-offline-panel]'),{id,current:live,apply:value=>{
+      if(copy===value)return;
+      copy=value;
+      if(copy)radio?.prepareRadio?.();
+      sourceNote();
+    }});
+    checking=bank.ready.finally(()=>{checking=null;});
+  }
   function markers(){
     const saved=state?.marks||[],pos=state?.point;
     if(!saved.length)filter=false;
@@ -709,7 +731,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     loaded=false;
     pending=null;
     stop('播放中斷');
-    warn(embedded||fileURL?'這個瀏覽器無法播放音檔。可下載 MP3 或繼續閱讀。':
+    warn(embedded||fileURL||media!==url?'這個瀏覽器無法播放音檔。可下載 MP3 或繼續閱讀。':
       '音檔載入失敗。請檢查連線再試，或在下方選取已下載的本集 MP3。');
   }
   function wait(){
@@ -752,6 +774,22 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
   function play(ms=at>=total?0:at){
     if(!visible())return;
     radio?.stopRadio();
+    // Resolve the device copy before starting a network request, even
+    // for automatic episode transitions. A pause invalidates this intent.
+    if(checking&&!fileURL){
+      const epoch=++stampID;
+      at=clamp(ms);
+      wanted=true;failed=false;started=true;
+      warn();display();
+      note.textContent='正在檢查離線音檔…';
+      checking.then(()=>{if(stampID===epoch&&wanted&&visible())play(ms);});
+      return;
+    }
+    // Keep the current media clock running if a copy is saved or removed
+    // while listening. Switch sources on the next play or explicit seek.
+    const selected=fileURL||copy||url;
+    if(loaded&&selected!==media)release();
+    media=selected;
     const id=++stampID;
     warn();
     started=true;failed=false;wanted=true;
@@ -788,6 +826,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     display();
   }
   function suspend(){
+    bank?.suspend();
     if(chain)chain.checked=false;
     dragging=false;
     if(wanted||!player.paused)stop('已暫停');
@@ -798,13 +837,15 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     player.removeAttribute('src');
     player.load();
     fileURL='';
-    media=url;
+    media=copy||url;
   }
   function destroy(){
     if(closed)return;
     closed=true;
     ++request;
     watch.abort();
+    bank?.destroy();
+    copy='';
     release();
   }
   function step(delta){
@@ -939,7 +980,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
 
 // Only one episode owns an audio element. Destroy first so a late play()
 // result, file reader or marker write cannot update the next episode.
-export function mountSeries(target,{id='tide1',current=()=>true,radio,personal=false,store,onEpisode,source}={}){
+export function mountSeries(target,{id='tide1',current=()=>true,radio,offline,personal=false,store,onEpisode,source}={}){
   let player=null,active=null,closed=false;
   function open(id,autoplay=false,rate='1'){
     const selected=storyById(id);
@@ -949,7 +990,7 @@ export function mountSeries(target,{id='tide1',current=()=>true,radio,personal=f
     player?.destroy();
     const mine=()=>!closed&&active===session&&current();
     player=mountStory(target,{
-      id,personal,radio,url:source?.(selected),storage:store?.(id),rate,current:mine,
+      id,personal,radio,offline,url:source?.(selected),storage:store?.(id),rate,current:mine,
       onSwitch(next,play,speed){
         if(!mine()||document.hidden||!target.isConnected||next!==otherStory(id)?.id)return;
         open(next,play,speed);

@@ -94,3 +94,9 @@ html.wk-night .af-story {--f-sheet:#132f35;--f-sea:#b9e5da;--f-ink:#fff8ec;--f-s
 .af-story[data-episode=tide2] [data-cue] b[data-role="郵差"]{color:var(--f-sea)}
 @media(max-width:359px){.af-story[data-episode=tide2] .af-postmark{top:-8px}}
 .af-story .af-score{padding:4px 10px 0;font-size:.8em}
+
+.af-story .af-store{margin:0 0 15px;padding-block:0 13px;border-bottom:1px solid var(--f-rule)}
+.af-story .af-storeButtons{display:flex;flex-wrap:wrap;gap:7px}
+.af-story .af-storeButtons button{font-size:.88em}
+.af-story .af-store [data-offline=save]{color:var(--f-ink);background:var(--f-wash)}
+.af-story .af-store small{margin-top:6px}

@@ -3973,6 +3973,9 @@
       get state() { return { ...state, open, together: shareTo ? shareTo.name : (carry ? carry.together : "") }; },
       // 「一起聽」頁面離開時交棒、回來時拿回去（只收網易雲的 https 播放地址）
       openRadio, stopRadio,
+      // A saved story can switch players after losing connectivity. Load
+      // this module in the OS realm without opening a player or audio.
+      prepareRadio() { return import("./os/air/carry.mjs").then(() => true, () => false); },
       carry: carryStart, carryUpdate, takeBack: carryTake, stopCarry: carryStop, unlock: carryUnlock,
       get carrying() { return !!carry; },
       get caps() { return caps.slice(); },
