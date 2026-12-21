@@ -55,6 +55,18 @@ try{
     assert(await direct.evaluate(el=>el.ownerDocument.documentElement.scrollWidth<=innerWidth+1));
     await direct.locator('a[href="#p6"]').tap();
     await page.waitForURL('**/warmth-group.html#p6');
+    await direct.locator('a[href="#pairs"]').tap();
+    await page.waitForURL('**/warmth-group.html#pairs');
+    const pairs=page.locator('#pairs');
+    for(const label of ['看回覆','回覆這次點名','原問題','阿文','文姐'])
+      assert((await pairs.innerText()).includes(label),label);
+    assert(await pairs.locator('img').evaluate(async node=>{
+      await node.decode();
+      return node.naturalWidth===390&&node.naturalHeight===844&&node.alt.trim()&&node.clientWidth>=230&&
+        node.ownerDocument.documentElement.scrollWidth<=innerWidth+1;
+    }));
+    await pairs.locator('a[href="#p3"]').tap();
+    await page.waitForURL('**/warmth-group.html#p3');
     assert.deepEqual(missing,[]);
     await ctx.close();
     console.log(width+'px 操作圖可讀，已核對 6 步、點名與所有截圖');

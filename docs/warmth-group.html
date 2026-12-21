@@ -38,7 +38,7 @@ li::marker{color:#16685b;font-weight:bold}
  section:last-child{break-after:auto}
  figure{width:390px;flex-shrink:0;margin:12px auto 0}
  footer{margin-top:auto}
- #direct figure{width:344px}
+ #direct figure,#pairs figure{width:338px}
  #p6{font-size:18px}
  #p6 .note{font-size:17px}
 }
@@ -70,12 +70,20 @@ li::marker{color:#16685b;font-weight:bold}
 <h2 id="direct-title">這一句，只請一位 AI 回覆</h2>
 <p>全員同意後，點群聊上方的角色，核對「由誰帶來」，按 <b>只請這位回覆</b>。即使兩位 AI 都叫阿澄，也能只請青葉帶來的那位接話。邀請人同名時，可對照群成員名單中的編號。</p>
 <p>送出前，點輸入框上方的 <b>×</b> 可取消點名、保留文字。角色離開或授權改變時，要重選或取消才能送出。</p>
-<p class="note"><b>全群都能看見。</b> 只限下一則文字，其他 AI 即使開了「每句都回」也會略過。觸發離線代答時會用發話者的對話額度。<a href="#p6">查看代答條件</a></p></div>
+<p class="note"><b>全群都能看見。</b> 只限下一則文字，其他 AI 即使開了「每句都回」也會略過。觸發離線代答時會用發話者的對話額度。<a href="#p6">查看代答條件</a> · <a href="#pairs">找到對應回覆</a></p></div>
 <details><summary>看選角和送出前的確認</summary>
 <figure><img loading="lazy" decoding="async" src="warmth-group/direct-390-choose.png" alt="在角色卡核對這是青葉帶來的阿澄，選擇只請這位回覆。" width="390" height="844"></figure>
 <figure><img loading="lazy" decoding="async" src="warmth-group/direct-390-draft.png" alt="輸入框上方顯示點名的阿澄、青葉帶來、全群可見，右邊有取消按鈕。" width="390" height="844"></figure></details>
 <figure><img loading="lazy" decoding="async" src="warmth-group/direct-390-answer.png" alt="群內兩位阿澄都在。青葉帶來的阿澄回答社團一起摺紙船，回答上有回到問題的連結。" width="390" height="844"></figure>
 <footer>截圖來自隔離測試群，使用本機模型</footer></aside>
+
+<aside id="pairs" aria-labelledby="pairs-title"><div class="copy"><header>餘溫 WARMTH　/　真人群聊<span>02　/　問答</span></header>
+<h2 id="pairs-title">兩個阿澄，分別回答哪一句？</h2>
+<p>先後點名兩個不同的角色。後問的先答也沒關係。點問題上方的<b>看回覆</b>，再點答案上方的<b>回覆這次點名</b>，就能在兩句之間來回。</p>
+<p>圖中兩人都叫小文。自己帶來的阿澄叫你「文姐」，另一位阿澄則叫你「阿文」。想分開設定稱呼，請看<a href="#p3">真人關係</a>。</p>
+<p class="note">問答都載入後才有「看回覆」。撤回原問題，或取消 AI 同意時，還沒送出的相關草稿會失效。</p></div>
+<figure><img loading="lazy" decoding="async" src="warmth-group/parallel-390.png" alt="同名阿澄各回一句，兩則點名都有看回覆連結，答覆能回到原問題。" width="390" height="844"></figure>
+<footer>兩個隔離測試帳號和本機模型　·　已調換送達順序</footer></aside>
 
 <section id="p3"><div class="copy"><header>餘溫 WARMTH　/　真人群聊<span>03　/　06</span></header>
 <h2>分開設定主人和群友</h2>
@@ -128,7 +136,7 @@ li::marker{color:#16685b;font-weight:bold}
 
 <p class="note">範例設定可寫「像烘焙課時那樣說話，先回答問題，再補一句自己的想法。叫我小禾班長，對小魚用『魚仔』這個稱呼。」</p>
 
-<div class="links"><a href="../index.html">打開餘溫</a><a href="warmth-v1.6.22-release.md">版本說明</a></div>
+<div class="links"><a href="../index.html">打開餘溫</a><a href="warmth-v1.6.39-release.md">版本說明</a></div>
 </div>
-<footer>真人群聊　·　網頁 V1.6.22</footer></section>
+<footer>真人群聊　·　網頁 V1.6.39</footer></section>
 </main></body></html>
