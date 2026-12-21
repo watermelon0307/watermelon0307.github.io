@@ -68,7 +68,7 @@ function candidate(n) {
   return { data, blocks, view: { kind: 'note', title, text } }
 }
 const fold = (s) => s.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase()
-async function plan(host, raw, cloud, rev) {
+async function plan(host, raw, cloud, rev, currentCloud) {
   const { hash, valid } = host
   let start = performance.now()
   // Bound both the work per turn and the number of pending digests.
@@ -85,7 +85,7 @@ async function plan(host, raw, cloud, rev) {
     }
   }
   const local = notebook(raw, valid, true),
-    remote = notebook(cloud, valid)
+    remote = notebook(cloud, valid, currentCloud !== undefined)
   const protectedIds = new Set(),
     titles = new Set(),
     byId = new Map(),
@@ -96,6 +96,14 @@ async function plan(host, raw, cloud, rev) {
     groups = new Map()
   const hidden = [...(local.purgedIds || []), ...(remote.purgedIds || [])]
   for (const n of [...local.notes, ...remote.notes]) if (!visible(n)) hidden.push(n.id)
+  // Historical recovery is a three-way privacy check. Only the selection
+  // can supply visible text. The current cloud book contributes exclusions,
+  // never titles or candidates (including copies of the original).
+  if (currentCloud !== undefined) {
+    const head = notebook(currentCloud, valid, true)
+    for (const id of head.purgedIds || []) hidden.push(id)
+    for (const n of head.notes) if (!visible(n)) hidden.push(n.id)
+  }
   const ids = new Set([...hidden, ...sourceIDs, ...local.notes.map((n) => n.id)])
   await batches([...ids], async (batch) => {
     const tokens = await Promise.all(batch.map((id) => family(hash, id)))
@@ -199,14 +207,14 @@ async function plan(host, raw, cloud, rev) {
   return { records, same, skipped }
 }
 
-export async function compareNotes(host, cloud, rev) {
+export async function compareNotes(host, cloud, rev, currentCloud) {
   check(Number.isSafeInteger(rev) && rev > 0)
   check(host.current(), stale)
   // Compare immutable storage strings exactly while this dialog is alive.
   // No extra digest pass for each preflight or write.
   let initial = host.read()
-  const { records, same, skipped } = await plan(host, initial, cloud, rev)
-  cloud = null
+  const { records, same, skipped } = await plan(host, initial, cloud, rev, currentCloud)
+  cloud = currentCloud = null
   const entries = [...records.values()].map(({ view: r }) => ({
     ...r,
     remote: { ...r.remote },
@@ -257,4 +265,44 @@ export async function compareNotes(host, cloud, rev) {
     records.clear()
   }
   return { entries, same, skipped, current, apply, release }
+}
+
+// A history row is immutable and may disappear during retention cleanup.
+// Pin its server-issued id as well as revision and time. Revisions can be
+// reused after an entire cloud save is deleted and then recreated.
+export function historyMatches(row, selected) {
+  return (
+    !!row &&
+    !!selected &&
+    Number.isSafeInteger(selected.id) &&
+    selected.id > 0 &&
+    selected.id === row.id &&
+    Number.isSafeInteger(selected.rev) &&
+    selected.rev > 0 &&
+    selected.rev === row.rev &&
+    Number.isSafeInteger(selected.size) &&
+    selected.size > 0 &&
+    selected.size === row.size &&
+    selected.device_name === row.device_name &&
+    typeof selected.created_at === 'string' &&
+    Number.isFinite(Date.parse(selected.created_at)) &&
+    row.created_at === selected.created_at
+  )
+}
+export function verifyHistoryRow(full, selected, identity) {
+  check(
+    historyMatches(full, selected) &&
+      !!identity &&
+      full.scope === identity &&
+      full.updated_at === selected.created_at,
+    'SAVE_HISTORY_CHANGED',
+  )
+}
+export function verifyHistoryList(list, selected) {
+  check(
+    Array.isArray(list) &&
+      list.filter((item) => item?.id === selected?.id).length === 1 &&
+      list.some((item) => historyMatches(item, selected)),
+    'SAVE_HISTORY_CHANGED',
+  )
 }

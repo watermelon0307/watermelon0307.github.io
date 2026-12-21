@@ -328,3 +328,89 @@ test('only one eligible local namesake can be shown beside a remote record', asy
   assert.equal(locked.entries[0].local, undefined)
   assert.equal(locked.entries[0].title, shared)
 })
+
+test('history filters newer protected originals and related copies without introducing current titles', async () => {
+  const phone = device(book([note('here', { title: '私下補筆', lock: true }), note('old')]))
+  const selected = book(
+    ['here', 'old', 'locker', 'arch', 'gone', 'journal', 'shared', 'purged', 'peer', 'copy', 'ok'].map((i) =>
+      note(i, { title: '舊版 ' + i }),
+    ),
+  )
+  selected.notes.find((n) => n.id === 'entryold').arch = true
+  const origin = hash(JSON.stringify(['memo', 'entrypeer'])).slice(0, 28)
+  const head = book(
+    [
+      note('head', { title: 'HEAD ONLY' }),
+      note('locker', { lock: true }),
+      note('arch', { arch: true }),
+      note('gone', { del: 100 }),
+      note('journal', { smart: 'diary' }),
+      note('shared', { share: { friend: 'visible' } }),
+      note('branch', { id: 'ncb' + origin + '_' + '3'.repeat(32), lock: true }),
+      note('copy', { title: 'NEWEST_COPY', blocks: [{ id: 'a', t: 'p', v: 'newest text' }] }),
+    ],
+    { purgedIds: ['entrypurged'] },
+  )
+  const preview = await compareNotes(phone.host, JSON.stringify(selected), 8, JSON.stringify(head))
+  assert.deepEqual(
+    preview.entries.map((x) => x.title),
+    ['舊版 copy', '舊版 ok'],
+  )
+  assert.equal(preview.skipped, 9)
+  assert.doesNotMatch(JSON.stringify(preview.entries), /HEAD ONLY|NEWEST|newest|locker|purged|peer|舊版 old/)
+  const added = preview.apply([preview.entries[0].stamp])
+  assert.equal(added.notes, 1)
+  assert.equal(phone.state.count, 1)
+  assert.equal(phone.read().notes.length, 3)
+  assert.equal(phone.read().notes.find((n) => n.id === added.firstId).title, '舊版 copy')
+  assert.equal(phone.read().notes.find((n) => n.id === 'entryhere').lock, true)
+  // Two distinct snapshots of identical text have the same copy identity.
+  const retry = await compareNotes(phone.host, JSON.stringify(selected), 12, JSON.stringify(head))
+  assert.deepEqual(
+    retry.entries.map((x) => x.title),
+    ['舊版 ok'],
+  )
+  assert.equal(retry.same, 1)
+})
+test('malformed current or historical notes, ambiguous duplicate keys and identity changes fail closed', async () => {
+  const phone = device()
+  const good = JSON.stringify(book([note(1)]))
+  for (const bad of [
+    '{}',
+    '',
+    good.replace('"lock":false', '"lock":true,"lock":false'),
+    JSON.stringify(book([note(3), note(3)])),
+  ]) {
+    await assert.rejects(compareNotes(phone.host, good, 1, bad), /SAVE_NOTE_FORMAT/)
+    await assert.rejects(compareNotes(phone.host, bad, 1, good), /SAVE_NOTE_FORMAT/)
+  }
+  const plan = await compareNotes(phone.host, good, 2, JSON.stringify(book([])))
+  phone.state.auth = false
+  assert.throws(() => plan.apply([plan.entries[0].stamp]), /SAVE_STALE/)
+  assert.equal(phone.state.count, 0)
+})
+test('history rows stay pinned across deletion, retention, identity changes and revision reuse', async () => {
+  const { verifyHistoryRow, verifyHistoryList } = await import('../../yw-cloud-notes.mjs')
+  const row = { id: 4, rev: 1, size: 3136, created_at: '2026-12-15T04:05:00+00:00', device_name: '平板' }
+  const full = { ...row, scope: 'origin', updated_at: row.created_at }
+  assert.equal(verifyHistoryRow(full, row, 'origin'), undefined)
+  assert.equal(verifyHistoryList([{ ...row, id: 9 }, row], row), undefined)
+  for (const change of [
+    { id: 5 },
+    { size: 1 },
+    { created_at: '2026-12-16T04:05:00+00:00' },
+    { device_name: 'a' },
+    { rev: 2 },
+  ]) {
+    assert.throws(() => verifyHistoryRow({ ...full, ...change }, row, 'origin'), /SAVE_HISTORY_CHANGED/)
+    assert.throws(() => verifyHistoryList([{ ...row, ...change }], row), /SAVE_HISTORY_CHANGED/)
+  }
+  assert.throws(() => verifyHistoryRow(full, row, 'other'), /SAVE_HISTORY_CHANGED/)
+  assert.throws(
+    () => verifyHistoryRow({ ...full, updated_at: '2026-12-16T04:05:00+00:00' }, row, 'origin'),
+    /SAVE_HISTORY_CHANGED/,
+  )
+  for (const rows of [[row, row], {}, [], null, [{ ...row, id: 3 }]]) {
+    assert.throws(() => verifyHistoryList(rows, row), /SAVE_HISTORY_CHANGED/)
+  }
+})
