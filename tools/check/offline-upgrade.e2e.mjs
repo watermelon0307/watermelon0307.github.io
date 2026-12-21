@@ -833,7 +833,7 @@ try {
     await page.goto(base+'/check.html');
     pass(drop+' 更新中斷時，斷網仍可重開舊電台並讀取原節目');
   }
-  if(air)for(drop of ['os/air/session.mjs','os/air/views.mjs','os/air/program.mjs','os/air/script.mjs','os/air/poll.mjs','os/air/audition.mjs']){
+  if(air)for(drop of ['os/air/session.mjs','os/air/views.mjs','os/air/program.mjs','os/air/script.mjs','os/air/poll.mjs','os/air/audition.mjs','os/air/replay.mjs']){
     const state=await update();
     assert.equal(state,'redundant','缺少群組電台元件時應保留舊版');
     assert.deepEqual(await shell(old),report.original);

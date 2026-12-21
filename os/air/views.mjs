@@ -1,6 +1,7 @@
 import {h} from '../shared/markup.mjs';
 import {t,lang} from './strings.mjs';
 import {scores,baseTracks,trackNames} from './music.mjs';
+import {filters,pageSize,stampMs} from './replay.mjs';
 import {guestWriter,canInvite,seats,mayWrite} from './session.mjs';
 
 const paths={
@@ -384,16 +385,62 @@ export function reporting(e){
     <small>${t('送出後會交給管理員，附上這則內容作為查核依據。')}</small>
     ${submit(t('送出檢舉'))}</form>`;
 }
-export function replay(r){
-  const e=r.entries[r.index];
-  return h`<div class="passage" id="currentLine" aria-live="polite">${messageCard(e)}
-    <small>${stamp(e.at)} · ${r.index+1} / ${r.entries.length}</small></div>
-    <div class="row">
-      ${r.index>0&&button('previous',t('上一段'))}
-      ${button('rolling',r.rolling?t('暫停'):r.index===r.entries.length-1?t('從頭播放'):t('播放'),'primary')}
-      ${r.index<r.entries.length-1&&button('advance',t('下一段'))}
-      ${button('replaySound',r.sound?t('關閉配樂'):t('開啟配樂'))}
-    </div><small>${t('依照發言順序回看，略去空白時間。配樂需自行開啟。')}</small>`;
+const replayLabels=()=>({
+  all:t('全部紀錄'),stage:t('主持與配樂'),music:t('只聽配樂'),hosts:t('主持稿'),roles:t('角色串場'),
+  questions:t('提問'),requests:t('點歌'),chat:t('留言'),mine:t('我的發言')
+});
+export function replay(r,level){
+  const d=r.deck,labels=replayLabels();
+  return h`<div class="review">
+    <div id="remix" class="row">${d.modes.map(mode=>h`<button type="button" data-act="replayMode"
+      data-id="${mode}" aria-pressed="${String(mode===d.mode)}">${labels[mode]}</button>`)}</div>
+    <section id="currentLine" class="passage" aria-live="polite" aria-atomic="true" tabindex="-1"></section>
+    <label class="replayBar"><span>${t('回看進度')}<span id="replayTime"></span></span>
+      <input id="replaySeek" type="range" min="0" max="${d.duration}" step="1" value="0">
+    </label>
+    <div id="replayButtons" class="row"></div>
+    <div id="replayOptions" class="row">
+      <label id="readRate">${t('讀稿速度')}<select id="replayRate">${[1,1.5,2].map(x=>option(x,x+'×',x===d.speed))}</select></label>
+      <button type="button" data-act="replaySound" aria-pressed="false" ${!d.modes.includes('music')&&'hidden'}>${t('開啟配樂')}</button>
+      <label class="row level" hidden>${t('配樂音量')}<input id="replayLevel" type="range" min="0" max="100" value="${Math.round(level*100)}"></label>
+    </div>
+    <small id="replayHint"></small>
+    <button type="button" class="lookup" data-act="replayLookup" aria-controls="replayIndex" aria-expanded="false">${t('找段落')}</button>
+  </div>
+  <section id="replayIndex" hidden>
+    <label>${t('搜尋稿件、暱稱或曲名')}<input type="search" id="replayQuery" maxlength="100"
+      spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></label>
+    <div class="row"><select id="replayFilter" aria-label="${t('依內容篩選')}">
+      ${filters.filter(k=>k!=='stage'&&(k!=='music'||d.modes.includes(k))).map(k=>option(k,k==='music'?t('已播曲目'):labels[k]))}
+    </select><small id="replayFound" role="status"></small></div>
+    <div id="replayResults"></div>
+  </section>`;
+}
+export function replayLine(d){
+  const e=d.entry;
+  return h`${messageCard(e)}<small>${stamp(e.at)} · ${d.current+1} / ${d.list.length}</small>`;
+}
+export function replayButtons(d,sound){
+  return h`${d.current>0&&button('previous',t('上一段'))}
+    ${button('rolling',d.rolling?t('暫停'):d.mode==='music'&&!sound?t('開啟配樂並播放'):d.done?t('從頭播放'):t('播放'),'primary')}
+    ${d.current<d.list.length-1&&button('advance',t('下一段'))}`;
+}
+export function replayResults(d,hits,page){
+  const start=page*pageSize;
+  return h`${hits.slice(start,start+pageSize).map(i=>{
+    const e=d.entries[i],title=e.track?song(e.track):'';
+    const summary=[title,e.text].filter(Boolean).join(' · ');
+    const snippet=summary.length>96?Array.from(summary).slice(0,96).join('')+'…':summary;
+    return h`<button type="button" class="replayHit" data-act="replayJump" data-id="${i}">
+      <small>${stamp(e.at,false)}　·　${type(e)}　·　${by(e)}</small>
+      ${snippet&&h`<span>${snippet}</span>`}</button>`;
+  })}
+  ${!hits.length&&h`<p>${t('找不到符合的段落。')}</p>`}
+  ${hits.length>pageSize&&h`<div class="row">
+    ${page>0&&button('replayPage',t('上一頁'),'',page-1)}
+    <span>${page+1} / ${Math.ceil(hits.length/pageSize)}</span>
+    ${start+pageSize<hits.length&&button('replayPage',t('下一頁'),'',page+1)}
+  </div>`}`;
 }
 
 // File names and unselected parts stay entirely in this host's dialog.

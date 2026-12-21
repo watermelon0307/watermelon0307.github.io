@@ -1,6 +1,7 @@
 import {h,set} from '../shared/markup.mjs';
 import {AirSession,fault,mayWrite,seatFor,canInvite} from './session.mjs';
-import {ScorePlayer,lengthMs,deckAt} from './music.mjs';
+import {ReplayDeck,pageSize,stampMs} from './replay.mjs';
+import {ScorePlayer,deckAt} from './music.mjs';
 import {lang,t} from './strings.mjs';
 import * as v from './views.mjs';
 import * as poll from './poll.mjs';
@@ -376,7 +377,8 @@ async function readySource(type,show) {
     if(!active(d))return;
     if (type==='replay') {
       if (!a.entries.length)throw fault('CHANGED');
-      const r=dialog('replay',t('節目回看'),'',{reviewed:true,index:0,rolling:false,sound:false,entries:a.entries});
+      const deck=new ReplayDeck(a.entries);
+      const r=dialog('replay',t('節目回看'),v.replay({deck},music.level),{reviewed:true,deck,sound:false});
       replay(r);
     } else {
       const doc=m.archive(a,{track:v.song,date:v.stamp(show.started)});
@@ -387,42 +389,113 @@ async function readySource(type,show) {
     }
   }catch(e){if(active(d))close();throw e;}
 }
-function replay(r,reset=true){
+function replay(r){
   if(!active(r))return;
   clearTimeout(r.timer);
-  const e=r.entries[r.index];
-  if (reset||!r.rolling)music.stop();
-  set($('#body'),v.replay(r));
-  if(!r.rolling)return;
-  if (e.kind==='play'&&r.sound) {
-    r.origin??=s.time();
-    music.sync({...e,cue:new Date(r.origin).toISOString()},s.time());
-  } else if (e.kind==='stop')music.stop();
-  const next=r.entries[r.index+1];
-  const goal=Math.min(10000,Math.max(2400,1600+115*(e.text?.length||0)));
-  const elapsed=next?Date.parse(next.at)-Date.parse(e.at):goal;
-  const ms=e.kind==='play'&&r.sound?Math.min(e.lengthMs??lengthMs,Math.max(goal,elapsed)):goal;
-  r.timer=setTimeout(()=>{
-    if(!active(r))return;
-    if (next)r.index++;
-    else r.rolling=false;
-    r.origin=null;
-    replay(r,false);
-  },ms);
+  const d=r.deck;
+  d.tick(performance.now());
+  const key=[d.index,d.mode,d.speed,d.rolling,d.done,r.sound].join('|');
+  if(key!==r.last){
+    r.last=key;
+    const focus=$('#replayButtons').contains(document.activeElement)?document.activeElement.dataset.act:null;
+    for(const b of $('#remix').children)b.setAttribute('aria-pressed',String(b.dataset.id===d.mode));
+    const sound=$('[data-act="replaySound"]');
+    sound.setAttribute('aria-pressed',String(r.sound));
+    sound.textContent=r.sound?t('關閉配樂'):t('開啟配樂');
+    $('#replayOptions .level').hidden=!r.sound;
+    $('#readRate').hidden=d.mode==='music';
+    $('#replayHint').textContent=d.mode==='music'?t('只播當時聽得到的部分。切換或拖動後按播放。'):
+      t('略過空白時間。調整讀稿速度不會改變配樂速度。');
+    patch($('#currentLine'),v.replayLine(d));
+    if(r.line!==d.index)$('#currentLine').scrollTop=0;
+    r.line=d.index;
+    patch($('#replayButtons'),v.replayButtons(d,r.sound));
+    if(focus)($('#replayButtons [data-act="'+focus+'"]')||$('[data-act="rolling"]')).focus({preventScroll:true});
+  }
+  const range=$('#replaySeek'),elapsed=stampMs(d.at)+' / '+stampMs(d.duration);
+  if(Number(range.max)!==d.duration)range.max=String(d.duration);
+  if(Number(range.value)!==Math.floor(d.at))range.value=String(Math.floor(d.at));
+  if($('#replayTime').textContent!==elapsed){
+    $('#replayTime').textContent=elapsed;
+    range.setAttribute('aria-valuetext',elapsed);
+  }
+  const cue=r.sound&&d.cue();
+  if(cue)music.sync(cue,d.at);
+  else if(music.now!=null)music.stop();
+  if(d.rolling)r.timer=setTimeout(()=>replay(r),Math.min(240,Math.max(10,d.list[d.current].end-d.at)));
 }
-async function replayControl(key,r){
-  if(!active(r)||r.type!=='replay')return;
-  if(key==='replaySound'){
-    if (r.sound){music.release();r.sound=false;}
-    else {
-      if (!await music.enable()||!active(r))return;
-      r.sound=true;
+function lookup(r,page=0){
+  if(!active(r))return;
+  if(!page||!r.hits)r.hits=r.deck.find($('#replayFilter').value,$('#replayQuery').value);
+  $('#replayFound').textContent=r.hits.length+' / '+r.deck.entries.length;
+  set($('#replayResults'),v.replayResults(r.deck,r.hits,page));
+}
+function browse(r,open){
+  r.deck.pause(performance.now());
+  replay(r);
+  $('#replayIndex').hidden=!open;
+  const button=$('[data-act="replayLookup"]');
+  button.setAttribute('aria-expanded',String(open));
+  button.textContent=open?t('收起搜尋'):t('找段落');
+  if(open){
+    lookup(r);
+    $('#replayQuery').focus();
+    button.scrollIntoView({block:'start'});
+  }else{
+    $('#currentLine').focus({preventScroll:true});
+    sheet.scrollTop=0;
+  }
+}
+async function replayControl(key,id,r){
+  if(!active(r)||r.type!=='replay'||r.enabling)return;
+  const d=r.deck;
+  status();
+  if(key==='replayLookup')return browse(r,$('#replayIndex').hidden);
+  if(key==='replayPage'){
+    const page=Number(id);
+    if(Number.isInteger(page)&&page>=0&&page*pageSize<r.hits?.length){
+      lookup(r,page);
+      $('#replayResults button').focus({preventScroll:true});
+      $('#replayIndex').scrollIntoView({block:'start'});
     }
-  } else if (key==='rolling'){
-    r.rolling=!r.rolling;
-    if (r.rolling&&r.index===r.entries.length-1)r.index=0;
-  } else r.index=Math.max(0,Math.min(r.entries.length-1,r.index+(key==='advance'?1:-1)));
-  r.origin=null;
+    return;
+  }
+  if(key==='replayJump'){
+    if(r.hits?.includes(Number(id))&&d.jump(Number(id)))browse(r,false);
+    return;
+  }
+  if(key==='replayMode'){
+    if(!d.modes.includes(id)||id===d.mode)return;
+    d.select(id);
+  }else if(key==='replaySound'){
+    if(r.sound){
+      if(d.mode==='music')d.pause(performance.now());
+      music.release();r.sound=false;
+    }
+    else{
+      r.enabling=true;
+      status(t('準備中…'));
+      try{
+        if(!await music.enable()||!active(r))return;
+        r.sound=true;
+        status();
+      }catch{
+        if(!active(r))return;
+        music.release();throw fault('AUDIO');
+      }finally{r.enabling=false;}
+    }
+  }else if(key==='rolling'){
+    if(d.rolling)d.pause(performance.now());
+    else{
+      if(d.mode==='music'&&!r.sound){
+        await replayControl('replaySound','',r);
+        if(!active(r)||!r.sound)return;
+      }
+      if(!$('#replayIndex').hidden)browse(r,false);
+      d.play(performance.now());
+    }
+  }else if(key==='previous'||key==='advance')d.skip(key==='advance'?1:-1,performance.now());
+  else return;
   replay(r);
 }
 
@@ -620,7 +693,6 @@ async function action(key,id,d){
     if(key==='stop'||key==='advanceSong')return apply(key==='stop'?'stop':'advance',{});
   }
   if(key==='play')return s.change('play',{track:id},d.show);
-  if(['rolling','previous','advance','replaySound'].includes(key))return replayControl(key,d);
   if(key==='tune') {
     if(music.on)music.release();
     else try {if(!await music.enable())return;}catch{throw fault('AUDIO');}
@@ -774,6 +846,10 @@ root.addEventListener('click',e=>{
   if (!el||el.disabled)return;
   const {act,id}=el.dataset;
   if(act==='sample')return sample(el,modal);
+  if(modal?.type==='replay'&&act!=='close'){
+    if(!task&&sheet.contains(el))replayControl(act,id,modal).catch(error);
+    return;
+  }
   preview.end();
   if(act==='close')return close();
   if(act==='leave')return voice?.leave();
@@ -782,13 +858,44 @@ root.addEventListener('click',e=>{
   run(()=>action(act,id,modal));
 });
 root.addEventListener('input',e=>{
-  if(e.target.id==='level')music.volume(Number(e.target.value));
+  if(e.target.id==='level'||e.target.id==='replayLevel')music.volume(Number(e.target.value));
+  const r=modal;
+  if(r?.type==='replay'&&active(r)){
+    if(e.target.id==='replayQuery')lookup(r);
+    if(e.target.id==='replaySeek'){
+      r.deck.seek(Number(e.target.value));
+      replay(r);
+    }
+  }
   if(e.target.name==='title'&&modal?.type==='keepPlaylist')status();
   if(e.target.name==='line'&&modal?.type==='publish'&&modal.cue){
     $('#introCheck').textContent=v.proofread(modal.cue,modal.draft.actor,e.target.value);
   }
 });
+root.addEventListener('keydown',e=>{
+  if(e.target.id!=='replaySeek'||e.altKey||e.metaKey||e.ctrlKey)return;
+  const r=modal;
+  if(r?.type!=='replay'||!active(r))return;
+  const step={ArrowRight:1,ArrowLeft:-1,ArrowUp:1,ArrowDown:-1,PageUp:10,PageDown:-10}[e.key];
+  if(typeof step==='number'){
+    e.preventDefault();
+    r.deck.seek(r.deck.at+1000*step);
+    replay(r);
+  }
+});
 root.addEventListener('change',e=>{
+  const r=modal;
+  if(r?.type==='replay'&&active(r)){
+    if(e.target.id==='replayFilter')lookup(r);
+    if(e.target.id==='replayRate'){
+      const d=r.deck,playing=d.rolling,now=performance.now();
+      d.pause(now);
+      const factor=d.entry.kind==='play'?1:d.speed/Number(e.target.value);
+      d.select(d.mode,Number(e.target.value),d.index,d.offset*factor);
+      if(playing)d.play(now);
+      replay(r);
+    }
+  }
   const purpose=e.target.form?.dataset.form;
   if(purpose==='request'&&e.target.name==='track'){preview.end();paintSamples();}
   if(purpose==='playlist'&&modal?.type==='pickPlaylist'){

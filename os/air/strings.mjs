@@ -1,5 +1,22 @@
 // Traditional Chinese is the canonical key. Translations are loaded with air only.
 const rows=`
+已播曲目|已播曲目|放送した曲|방송한 곡|Tracks played
+全部紀錄|全部记录|すべての記録|전체 기록|All entries
+主持與配樂|主持与配乐|司会と音楽|진행과 음악|Hosts and music
+只聽配樂|只听配乐|音楽のみ|음악만 듣기|Music only
+我的發言|我的发言|自分の発言|내 글|My contributions
+開啟配樂並播放|开启配乐并播放|音楽をオンにして再生|음악을 켜고 재생|Turn on music and play
+回看進度|回看进度|再生位置|재생 위치|Replay position
+讀稿速度|读稿速度|字幕の速さ|자막 속도|Caption speed
+找段落|找段落|場面を探す|구간 찾기|Find a moment
+搜尋稿件、暱稱或曲名|搜索稿件、昵称或曲名|本文、ニックネーム、曲名を検索|대본, 별명, 곡명 검색|Search text, names or tracks
+依內容篩選|按内容筛选|内容で絞り込む|내용으로 필터링|Filter by content
+找不到符合的段落。|找不到符合的段落。|一致する場面はありません。|일치하는 구간이 없어요.|No matching moments.
+上一頁|上一页|前のページ|이전 페이지|Previous page
+下一頁|下一页|次のページ|다음 페이지|Next page
+收起搜尋|收起搜索|検索を閉じる|검색 닫기|Close search
+只播當時聽得到的部分。切換或拖動後按播放。|只播当时听得到的部分。切换或拖动后按播放。|放送された部分だけを再生します。切り替えや移動の後に再生を押してください。|실제로 방송된 부분만 들려요. 전환하거나 이동한 뒤 재생을 눌러 주세요.|Only aired portions are included. Press play after switching or seeking.
+略過空白時間。調整讀稿速度不會改變配樂速度。|略过空白时间。调整读稿速度不会改变配乐速度。|空白を飛ばします。字幕の速さを変えても音楽の速さは変わりません。|공백을 건너뛰어요. 자막 속도는 음악 속도에 영향을 주지 않아요.|Idle gaps are skipped. Caption speed does not change the music.
 選擇 .fm.json，可播一段字幕與配樂，或只排入多首配樂。|选择 .fm.json，可播一段字幕与配乐，或只排入多首配乐。|.fm.jsonから字幕付きの1パートを放送するか、音楽だけをまとめて追加します。|.fm.json에서 자막과 음악 한 부분을 방송하거나 여러 곡만 대기 목록에 넣으세요.|Choose a .fm.json to air one part with its caption and music, or queue just the music from several parts.
 批次排歌|批次排歌|まとめて選曲|한 번에 선곡|Queue from a file
 從這份節目選配樂|从这份节目选配乐|この番組から曲を選ぶ|이 프로그램에서 곡 선택|Choose music from this show

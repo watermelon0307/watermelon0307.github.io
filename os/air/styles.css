@@ -186,3 +186,25 @@
 #air .sample[data-state]{color:var(--contrast);background:var(--accent);border-color:transparent}
 #air .introReview{white-space:normal;display:grid;gap:7px}
 #air .introReview p{white-space:pre-wrap;margin:0}
+
+/* Review controls stay reachable with long scripts and small viewports. */
+#air .review,#air #replayIndex,#air #replayResults{display:grid;gap:11px}
+#air #remix{gap:4px}
+#air #remix button{flex:1 1 auto;padding:7px;font-size:13px}
+#air #remix button[aria-pressed=true]{color:var(--contrast);background:var(--accent)}
+#air #currentLine{white-space:normal;max-height:max(128px,28dvh);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#air #currentLine p{margin-block:5px}
+#air .replayBar{gap:0}
+#air .replayBar>span{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-variant-numeric:tabular-nums}
+#air .replayBar input{min-height:38px}
+#air #replayButtons button{flex:1;padding:9px 6px}
+#air #replayButtons .primary{flex:1.4}
+#air #readRate{display:flex;align-items:center;gap:6px}
+#air #readRate select{width:auto;padding:8px 6px}
+#air #replayOptions .level{flex-basis:100%}
+#air #replayOptions button{margin-inline-start:auto}
+#air button.lookup{color:var(--blue);background:var(--soft)}
+#air #replayFilter{flex:1}
+#air #replayResults button.replayHit{display:grid;text-align:start;justify-content:stretch;gap:2px}
+#air .replayHit span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#air #replayResults .row{justify-content:space-between}
