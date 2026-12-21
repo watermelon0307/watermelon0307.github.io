@@ -173,6 +173,7 @@ try{
   const dial=q('#dial');
   await dial.locator('summary').tap();
   assert.match(await dial.innerText(),/分享頻道[\s\S]+裝置時鐘[\s\S]+跟上現在[\s\S]+3\.8 MB/);
+  assert.match(await dial.innerText(),/隨行收聽[\s\S]+音量[\s\S]+分鐘倒數[\s\S]+重聽仍計時/);
   assert(await dial.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await dial.locator('summary').tap();
   const letters=q('#letters');

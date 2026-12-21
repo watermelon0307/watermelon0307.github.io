@@ -1729,7 +1729,7 @@ module.exports = async function (t) {
     t.ok(angelAssets.length>=10&&angelAssets.every(p=>worker.includes(JSON.stringify(p))),'Angel.html 的每個版本化腳本和樣式都使用與離線快取相同的網址');
     t.ok(angelAssets.includes('os/angel/an-fm.js?v=20261221dial')&&worker.includes('"os/air/album-list.mjs"')&&worker.includes('"os/angel/special.mjs"')&&worker.includes('"os/angel/ensemble.mjs"')&&worker.includes('"os/angel/partners.mjs"')&&worker.includes('"os/angel/relay.mjs"')&&worker.includes('"os/angel/relay-engine.mjs"')&&worker.includes('"os/angel/playlist.mjs"')&&worker.includes('"os/air/story.mjs"')&&worker.includes('"os/air/offline-story.mjs"')&&worker.includes('"os/air/original.mjs"')&&!worker.includes('"os/air/weather.mp3"')&&worker.includes('"os/air/letters.mjs"')&&!worker.includes('"os/air/letters.mp3"'),'特輯更新同時提供播放器與獨立編輯器');
     t.ok(worker.includes('"os/angel/recording.mjs"')&&worker.includes('"os/air/voiceover.mjs"')&&worker.includes('"os/air/compressed.mjs"')&&worker.includes('"os/air/album.mjs"'),'電台匯出與共用配樂編碼可離線開啟');
-    t.ok(['dial.css','dial.mjs','dial-plan.mjs','dial-engine.mjs'].every(name=>worker.includes(JSON.stringify('os/air/'+name))),'時刻電台的排播、播放和樣式一起更新');
+    t.ok(['dial.css','dial.mjs','dial-plan.mjs','dial-engine.mjs','dial-point.mjs','dial-carry.mjs'].every(name=>worker.includes(JSON.stringify('os/air/'+name))),'時刻電台的排播、播放和樣式一起更新');
     t.ok(angelAssets.includes('os/angel/an-library.js?v=20261220lineup')&&worker.includes('"os/angel/lineup.mjs"')&&worker.includes('"os/angel/shelf.mjs"'),'原創連播與收聽清單可一併快取');
   }
 
