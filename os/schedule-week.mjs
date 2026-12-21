@@ -74,6 +74,7 @@ export function open({
   denied,
   context,
   focusDate,
+  foreground = () => !document.hidden,
 }) {
   let state = null,
     draft = null,
@@ -85,6 +86,7 @@ export function open({
   const live = () => alive && valid()
   function stop() {
     alive = false
+    releaseCheck()
     task?.abort()
     state = draft = task = null
     delete root.dataset.weekStage
@@ -380,7 +382,159 @@ export function open({
       ),
     )
   }
-  function review(view, change) {
+  // The review itself has no ANGEL.NET data. Only an explicit tap on
+  // this screen may load the time ranges and they never enter draft.
+  let comparing = null,
+    expiry = null
+  function releaseCheck() {
+    clearTimeout(expiry)
+    expiry = null
+    if (comparing?.ctrl && task === comparing.ctrl) {
+      task.abort()
+      task = null
+    }
+    comparing = null
+  }
+  function hideActivities(message = '活動或權限可能有變，已收起時段。可重新比對。') {
+    if (!comparing) return
+    const { view, change } = comparing
+    releaseCheck()
+    if (live()) review(view, change, message)
+  }
+  function activityError(message, canRetry = true) {
+    if (!comparing) return
+    const { view, change } = comparing
+    show(
+      'activityError',
+      '暫時無法比對',
+      warn(message),
+      note('你的作息草稿還在。可以回到核對頁繼續修改。'),
+      row(
+        button('to-review', '回到核對', () => hideActivities('')),
+        canRetry
+          ? button('retry-activities', '重試', () => compareActivities(view, change), 'wk-btn')
+          : button(
+              'modify',
+              '返回修改',
+              () => {
+                releaseCheck()
+                edit()
+              },
+              'wk-btn',
+            ),
+      ),
+    )
+  }
+  function renderActivities(result, view, change) {
+    const list = node('ol', 'sd-week-events')
+    const labels = {
+      new: '新增衝突',
+      busy: '仍有重疊',
+      cleared: '已避開',
+      free: '時段可用',
+      kept: '原安排保留',
+      unknown: '無法判定',
+    }
+    const order = ['new', 'busy', 'unknown', 'cleared', 'free', 'kept']
+    const ranked = result.items.slice().sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status))
+    const total = ranked.filter((row) => row.status === 'new').length
+    const busy = ranked.filter((row) => row.status === 'busy').length
+    const unknown = ranked.some((row) => row.status === 'unknown')
+    const sources = result.sources.map((s) => (s === 'world' ? '世界' : '社團')).join('與')
+    const range = result.first === result.last ? dateLabel(result.first) : result.first + ' 至 ' + result.last
+    const summary = ranked.length
+      ? '共 ' + ranked.length + ' 場 · 新增衝突 ' + total + ' 場 · 仍有重疊 ' + busy + ' 場'
+      : '這段期間的修改日期內，沒有可比對的活動。'
+    for (const event of ranked) {
+      const line = node('li', '')
+      line.dataset.impact = event.status
+      const stamp =
+        event.day +
+        '　' +
+        event.time +
+        ' – ' +
+        (event.day !== event.until ? event.until + ' ' : '') +
+        event.endTime
+      const kept = event.kept.map((k) => (k === 'stored' ? '已有行程' : '另有單日作息'))
+      let detail = event.source === 'world' ? '世界活動' : '社團活動'
+      if (event.overlap)
+        detail +=
+          ' · ' + (event.overlapDay !== event.day ? event.overlapDay + ' ' : '') + event.overlap + ' 起重疊'
+      if (kept.length) detail += ' · ' + kept.join('、')
+      if (event.clockChange) detail += ' · 跨時鐘調整'
+      line.append(node('b', '', labels[event.status]), node('time', '', stamp), node('small', '', detail))
+      list.append(line)
+    }
+    show(
+      'activities',
+      '已答應的活動',
+      node('b', 'sd-week-summary', name + ' · ' + (state.timezone || '本機時區')),
+      note(range + ' · ' + sources + '活動'),
+      warn(summary),
+      ranked.length && list,
+      unknown && note('部分行程無法讀取，請先核對原有行程。'),
+      note('只推算這次修改的時段。已排行程會保留。儲存只改作息，不改出席回覆。'),
+      row(
+        button('modify', '返回修改', () => {
+          releaseCheck()
+          edit()
+        }),
+        button(
+          'save-checked',
+          '儲存作息',
+          () => {
+            const payload = { ...change, confirm: view.confirm, checked: result.checked }
+            releaseCheck()
+            request('save', payload)
+          },
+          'wk-btn',
+        ),
+      ),
+      button('to-review', '回到核對', () => hideActivities(''), 'sd-link'),
+    )
+    expiry = setTimeout(() => hideActivities('這份比對已過期，請重新比對。'), 120000)
+  }
+  async function compareActivities(view, change) {
+    if (!live() || task || !foreground()) return
+    releaseCheck()
+    const ctrl = (task = new AbortController())
+    const target = (comparing = { view, change, ctrl })
+    const timer = setTimeout(() => ctrl.abort(), 15000)
+    const current = () => live() && comparing === target && task === ctrl
+    show(
+      'checking',
+      '比對活動時間',
+      warn('正在比對已答應的活動…'),
+      button('cancel-check', '取消比對', () => hideActivities(''), 'sd-link'),
+    )
+    try {
+      const result = await api(path + '/activities', {
+        method: 'POST',
+        signal: ctrl.signal,
+        body: { ...change, confirm: view.confirm },
+      })
+      if (!current()) return
+      if (!foreground() || ctrl.signal.aborted) return hideActivities('已停止比對，請重試。')
+      if (!result?.checked || !Array.isArray(result.items) || !result.sources?.length)
+        throw Error('Invalid activity review')
+      renderActivities(result, view, change)
+    } catch (e) {
+      if (!current()) return
+      if ([403, 404].includes(e.status)) return denied()
+      if (e.status === 409) {
+        releaseCheck()
+        return request('compare', change)
+      }
+      if (e.status === 422)
+        return activityError('需要開放 TA 的手機、角色生活與活動參與權限。臨時借閱不包含比對。', false)
+      if (e.status === 413) return activityError('活動太多，這次無法完整比對。可改選單日再試。', false)
+      return activityError('活動資料未能載入，這次沒有儲存。')
+    } finally {
+      clearTimeout(timer)
+      if (task === ctrl) task = null
+    }
+  }
+  function review(view, change, message = '') {
     if (view.revision !== state.revision || !view.confirm) throw Error('請重新讀取作息。')
     if (!view.changed.length) return edit('和原本相同，沒有修改。')
     const lines = node('ol', 'sd-week-rows')
@@ -418,6 +572,7 @@ export function open({
     show(
       'review',
       single ? '確認單日作息' : '確認每週作息',
+      message && warn(message),
       node(
         'b',
         'sd-week-summary',
@@ -441,6 +596,13 @@ export function open({
         ),
       note(info),
       note('儲存不會呼叫模型、發送訊息或改動你的行事曆。'),
+      button(
+        'activities',
+        '比對已答應的活動',
+        () => compareActivities(view, change),
+        'sd-link sd-week-check',
+      ),
+      note((single ? '只看這一天' : '只看未來四週') + ' · 需開放 TA 的手機。只讀時段，不改出席回覆。'),
       row(
         button('back', '返回修改', () => edit()),
         button('save', '確認儲存', () => request('save', { ...change, confirm: view.confirm }), 'wk-btn'),
@@ -455,7 +617,8 @@ export function open({
     if (verify && matches(current, change)) {
       state = current
       changed()
-      return overview('目前已是這份作息，沒有再次送出。')
+      const message = '目前已是這份作息，沒有再次送出。'
+      return change.date ? dates(message, change.date) : overview(message)
     }
     const lines = change.date
       ? [note(dateLabel(change.date) + '　' + describeOne(current, change.date))]
@@ -541,6 +704,8 @@ export function open({
         task = null
         return request('compare', change)
       }
+      if (saving && change.checked && [412, 413, 422].includes(e.status))
+        return edit('活動或授權有變動，這次沒有儲存。請重新核對。')
       if (action === 'verify' || (saving && e.status !== 400)) return interrupted(change)
       if (e.status === 400 && draft) return edit('請依序填寫起床到入睡的時間，不能重複。')
       show(
@@ -559,12 +724,13 @@ export function open({
   }
   function back() {
     if (!live()) return false
-    if (phase === 'review' || phase === 'discard') edit()
+    if (comparing) hideActivities('')
+    else if (phase === 'review' || phase === 'discard') edit()
     else if (phase === 'edit') discard(false)
     else if (phase === 'dates') overview()
     else done()
     return true
   }
   request('read')
-  return { stop, back }
+  return { stop, back, hideActivities }
 }

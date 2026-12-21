@@ -397,6 +397,12 @@ async function weeklyOffline() {
   await frame.getByRole('radio',{name:'休息日'}).check();
   await frame.locator('input[name=wake]').fill(when);
   await btn('preview').click();
+  await btn('activities').click();
+  const unavailable=frame.locator('[data-week-stage="activityError"]');
+  await unavailable.waitFor();
+  assert.match(await unavailable.textContent(),/臨時借閱/);
+  assert.deepEqual(await read(),slot);
+  await btn('to-review').click();
   await btn('save').click();
   await btn('day-6').waitFor();
   const saved=await read();

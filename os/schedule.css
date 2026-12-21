@@ -170,3 +170,16 @@
   #sd .sd-week-options.days { grid-template-columns:repeat(3,minmax(0,1fr)) }
   #sd .sd-acts { padding-inline:12px }
 }
+
+/* Within a schedule review, only the optional time check has event rows. */
+#sd [data-week-stage] .sd-week-check { margin:10px 0 4px; width:100%; min-height:44px; background:var(--wk-surface-2); border-radius:12px }
+#sd .sd-week-events { list-style:none; margin:6px 0 12px; padding:0 }
+#sd .sd-week-events li { display:grid; grid-template-columns:auto 1fr; align-items:baseline; gap:4px 10px; padding:12px 0; border-bottom:1px solid var(--wk-line,rgba(120,140,160,.22)); font:500 14px/1.45 var(--wk-sans) }
+#sd .sd-week-events b { font-weight:600 }
+#sd .sd-week-events [data-impact="new"] b { color:var(--wk-accent,currentColor) }
+#sd .sd-week-events time { text-align:end; font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+#sd .sd-week-events small { grid-column:1/-1; font-size:13px; color:var(--wk-ink-2) }
+@media(max-width:355px) {
+  #sd .sd-week-events li { grid-template-columns:1fr }
+  #sd .sd-week-events time { text-align:start }
+}

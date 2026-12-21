@@ -409,7 +409,7 @@
       if(!current())return;
       weekly=mod.open({
         root:$('sd-sheet-b'),heading:$('sd-sheet-t'),id:actor,name:displayName(charById(actor)),routine:data.routine,
-        valid:current,api,context:data.weekContext,focusDate:day==='tomorrow'?data.tomorrowDate:data.date,
+        valid:current,api,foreground,context:data.weekContext,focusDate:day==='tomorrow'?data.tomorrowDate:data.date,
         done:()=>{if(current())closeSheet();},
         changed:()=>{if(current())pending=true;},
         denied:()=>{
@@ -676,6 +676,7 @@
     },60025-Date.now()%60000);
   }
   function suspend() {
+    weekly?.hideActivities('離開畫面後已收起活動時段，可重新比對。');
     clearTimeout(minute); clearTimeout(refresh);
     if (frame) cancelAnimationFrame(frame);
     frame=0; range='';
@@ -705,7 +706,13 @@
   window.addEventListener('wos:discard',()=>{ retired=true; stop(); });
   window.addEventListener('pagehide',e=>{ if (e.persisted) suspend(); else { retired=true; stop(); } });
   window.addEventListener('pageshow',e=>{ if (e.persisted) resume(); });
+  W?.listenHost?.('yw:phone-permission',event=>{
+    if (!event.detail || event.detail===id) weekly?.hideActivities();
+  });
   W?.on?.(event=>{
+    if (weekly && ((event?.type==='schedule' && event.characterId===id) ||
+        (event?.type==='refresh' && /^(?:an:|characters|social|feed|life:|privacy|pause|proactive|relationship:)/.test(event.scope||''))))
+      weekly.hideActivities();
     const relevant=(event?.type==='schedule' && event.characterId===id) ||
       (event?.type==='refresh' && (event.scope==='all' || event.scope==='relationship:'+id));
     if (sheet==='week' && relevant && event?.type==='refresh') {
