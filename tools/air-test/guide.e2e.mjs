@@ -104,6 +104,11 @@ try{
   assert.match(await crew.innerText(),/我願意再搭檔[\s\S]+加入固定班底[\s\S]+重新邀請[\s\S]+退出班底[\s\S]+結束共同主持/);
   assert(await crew.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await crew.locator('summary').tap();
+  const shifts=q('#shifts');
+  await shifts.locator('summary').tap();
+  assert.match(await shifts.innerText(),/班底排班[\s\S]+詢問時間[\s\S]+三人[\s\S]+排班待回覆[\s\S]+答應排班[\s\S]+撤回排班[\s\S]+重新邀請/);
+  assert(await shifts.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
+  await shifts.locator('summary').tap();
   const cues=q('#bookmarks');
   await cues.locator('summary').tap();
   assert.match(await cues.innerText(),/私人書籤[\s\S]+記住這裡[\s\S]+12 個[\s\S]+另一台裝置[\s\S]+重新讀取[\s\S]+清空本場書籤/);
