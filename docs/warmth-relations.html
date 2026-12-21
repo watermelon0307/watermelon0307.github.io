@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#283849">
+<meta name="description" content="從代答卡勾選稱呼帶回，保留本機口吻，核對即將移除的內容與處理兩台同時編輯。">
+<title>餘溫｜核對離線代答設定 · 真人群組角色</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#e4eaf3;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#283849;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#28576a}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e9edf7;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#entry">代答卡</a><a href="#diff">差異</a><a href="#choose">勾選</a><a href="#local">儲存</a><a href="#confirm">同步</a><a href="#conflict">衝突</a>
+</div></nav>
+<main>
+<section id="entry">
+<header><span>餘溫　真人群聊</span><span>01 / 06</span></header>
+<h1>先看代答用哪個稱呼</h1>
+<p>在<b>聯機好友 → 真人群組</b>點你帶來的 AI。開啟<b>群內人設與關係</b>，往下按<b>核對離線代答設定</b>。</p>
+<figure><img src="warmth-relations/entry.png" width="390" height="844" alt="「核對離線代答設定」在試句和儲存之間，下方可單獨清除代答用的群內補充。"></figure>
+<p class="note">這台裝置要連結同一位角色。須開啟離線代答並取得全群同意。只核對你為本群分享的內容。</p>
+<footer><span>核對離線代答設定 · 手機操作圖</span><a href="#diff">看差異</a></footer>
+</section>
+<section id="diff">
+<header><span>餘溫　真人群聊</span><span>02 / 06</span></header>
+<h2>兩個小文，誰是文姐？</h2>
+<p>上方是<b>代答使用中</b>，下方是<b>本頁草稿</b>。同名時看編號、邀請人和誰帶來的 AI。你和另一位小文的稱呼分開保存。</p>
+<figure><img src="warmth-relations/diff.png" width="390" height="844" alt="群內說話習慣和小文（成員2）有差異。代答稱她文姐，本機稱她小文，下方可展開兩處相同的設定。"></figure>
+<p class="note">回覆速度只存在這台裝置。核對不會發訊息、呼叫模型或同步私聊。往下按「選擇帶回本頁的內容」。</p>
+<footer><span>核對離線代答設定 · 手機操作圖</span><a href="#choose">選一個稱呼</a></footer>
+</section>
+<section id="choose">
+<header><span>餘溫　真人群聊</span><span>03 / 06</span></header>
+<h2>只帶回「文姐」</h2>
+<p>只勾<b>小文（成員2）</b>，按<b>帶入 1 項</b>。上方說話習慣沒打勾，這台裝置會保留原來的口吻。</p>
+<figure><img src="warmth-relations/choose.png" width="390" height="844" alt="已打勾的欄位顯示代答的「手作社學姊，叫對方文姐」和本頁的「同社同學，叫對方小文」。"></figure>
+<p class="note">只會帶入有內容的欄位。代答留白的地方不會清空本頁。按「返回比較」可以重選。</p>
+<footer><span>核對離線代答設定 · 手機操作圖</span><a href="#local">本機儲存</a></footer>
+</section>
+<section id="local">
+<header><span>餘溫　真人群聊</span><span>04 / 06</span></header>
+<h2>先試一句，再存到本機</h2>
+<p>現在稱呼已帶回草稿。可用<b>先試一句</b>看看角色會怎麼說，滿意後按<b>儲存</b>，就會在這台裝置生效。</p>
+<figure><img src="warmth-relations/local.png" width="390" height="844" alt="成員小文的稱呼已填上文姐。下方有先試一句、核對離線代答設定和儲存。"></figure>
+<p class="note">試句要經過模型，可能有用量，不會發進群裡。儲存只改本機。若要把這份內容交給代答，請再開啟核對。</p>
+<footer><span>核對離線代答設定 · 手機操作圖</span><a href="#confirm">同步到代答</a></footer>
+</section>
+<section id="confirm">
+<header><span>餘溫　真人群聊</span><span>05 / 06</span></header>
+<h2>要移除的稱呼也看得到</h2>
+<p>在比較頁按<b>核對要同步的內容</b>，逐項看一次。這裡從草稿刪掉了阿澄的稱呼，紅字會提醒要移除的項目。</p>
+<figure><img src="warmth-relations/confirm.png" width="390" height="844" alt="確認頁列出要同步的口吻和兩個人的稱呼，並在下方提示將移除另一位小文帶來的 AI 的關係。"></figure>
+<p class="note">按「確認同步」才會把整份補充交給官方代答模型並儲存本機。要全部撤下可單獨確認清除，仍保留人設和代答開關。</p>
+<footer><span>核對離線代答設定 · 手機操作圖</span><a href="#conflict">遇到更新</a></footer>
+</section>
+<section id="conflict">
+<header><span>餘溫　真人群聊</span><span>06 / 06</span></header>
+<h2>另一台先改了怎麼辦？</h2>
+<p>看到<b>另一頁已更新代答卡</b>，代表舊稿沒有覆蓋對方。對照最新內容後，可以勾選帶回或返回編輯。</p>
+<figure><img src="warmth-relations/conflict.png" width="390" height="844" alt="比較頁頂部提醒本次未寫入，重新列出代答使用中和本頁草稿。"></figure>
+<p class="note">送出後斷線，按「查詢結果」核對，系統不會再送一次。原稿只留在本頁，關閉前記得先儲存本機。</p>
+<footer><span>核對離線代答設定 · 手機操作圖</span><a href="warmth-correction.html">看稱呼更正</a></footer>
+</section>
+</main>
+</body>
+</html>
