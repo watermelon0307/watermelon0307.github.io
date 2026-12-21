@@ -20,6 +20,18 @@ function fixture(t,n=2,initial={world:true,worldActors:true}){
   const save=(who,v)=>db.tx(()=>A.recordVisits(D,who,[v]));
   return {D,db,env,T,set,step,list,top,count,vote,pick,save,decisions:()=>decisions};
 }
+test('the schedule preview never includes world secrets and drops closed or withdrawn activities',t=>{
+  const {D,env,T,step,top,set}=fixture(t);
+  step();const e=top();
+  const read=()=>A.roleCommitments({...D,canCompare:()=>true},'r0',T,T+8*H,T-1);
+  assert.deepEqual(read()?.items,[{start:e.startsAt,end:e.endsAt,source:'world'}]);
+  assert.ok(read().sources.includes('world'));
+  env.owner=false;assert.equal(read(),null);env.owner=true;
+  set({worldActors:false});
+  assert.equal(read()?.items.length||0,0);
+  set({worldActors:true});env.now=e.world.closeAt;step();
+  assert.equal(read()?.items.length||0,0);
+});
 test('角色行事曆只留下已同意且實際發生的城市活動',t=>{
   const {D,env,T,step,top,pick,save,set}=fixture(t);
   step();const e=top();

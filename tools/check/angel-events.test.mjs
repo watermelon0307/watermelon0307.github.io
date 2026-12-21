@@ -80,6 +80,57 @@ test('duplicate submission checks duration, reschedule keeps duration, stale che
   assert.equal(A.event(D,id).phase,'finished');
   assert.ok(A.checkIn(D,id,{ver:2}).duplicate);
 });
+test('a full review never claims to be clear when the query exceeds its bounded window',t=>{
+  const {D,db,T,create}=fixture(t);
+  const event=create().event;
+  const copy=(table,row)=>db.run('INSERT INTO '+table+' ('+Object.keys(row).join(',')+') VALUES ('+Object.keys(row).map(()=>'?').join(',')+')',...Object.values(row));
+  const e=db.get("SELECT * FROM an_events WHERE id=?",event);
+  const p=db.get("SELECT * FROM an_posts WHERE id=?",e.ref);
+  const r=db.get("SELECT * FROM an_rsvp WHERE event=? AND account='r0'",event);
+  const add=n=>{
+    const id='event_'+n,ref='post_'+n;
+    copy('an_events',{...e,id,ref});
+    copy('an_posts',{...p,id:ref,event:id});
+    copy('an_rsvp',{...r,event:id});
+  };
+  const check=()=>A.roleCommitments({...D,canCompare:()=>true},'r0',T,T+3*H,T);
+  db.tx(()=>{for(let i=1;i<128;i++)add(i);});
+  assert.equal(check().items.length,128);
+  add(128);
+  assert.deepEqual(check(),{overflow:true});
+  db.run("UPDATE an_posts SET deleted=1 WHERE id='post_7'");
+  assert.equal(check().items.length,128);
+});
+test('opt-in schedule review only reads upcoming anonymous windows with live consent, membership, version and birth',t=>{
+  const {D,db,env,T,cfg,create,club}=fixture(t);
+  const id=create().event;
+  const before=db.get('SELECT total_changes() n').n;
+  const check=(changes={},born=T-1)=>A.roleCommitments({...D,canCompare:n=>n==='r0',...changes},'r0',T,T+3*H,born);
+  const good={sources:['club'],items:[{start:T+H,end:T+H+90*M,source:'club'}]};
+  assert.deepEqual(check(),good);
+  for(const deny of [{current:()=>false},{allowed:()=>false},{canCompare:()=>false},{canCompare:undefined}])
+    assert.equal(check(deny),null);
+  assert.deepEqual(check({},T+1),{sources:['club'],items:[]});
+  assert.equal(A.roleCommitments(D,'r0',T,T+3*H,T),null);
+  assert.equal(A.roleCommitments({...D,canCompare:()=>true},'r0',T,T+41*day,T),null);
+  assert.equal(before,db.get('SELECT total_changes() n').n);
+  env.now=T+H+M;assert.deepEqual(check().items,[]);env.now=T;
+  db.run('UPDATE an_events SET ver=ver+1 WHERE id=?',id);
+  assert.deepEqual(check().items,[]);
+  db.run('UPDATE an_events SET ver=ver-1,spread=2 WHERE id=?',id);
+  assert.deepEqual(check().items,[]);
+  db.run('UPDATE an_events SET spread=0 WHERE id=?',id);
+  assert.deepEqual(check(),good);
+  db.run("UPDATE an_members SET created_at=? WHERE community=? AND account='r0'",T+1,club.id);
+  assert.deepEqual(check().items,[]);
+  db.run("UPDATE an_members SET created_at=? WHERE community=? AND account='r0'",T,club.id);
+  assert.deepEqual(check(),good);
+  cfg({participate:false});
+  assert.equal(check(),null);
+  env.now+=M;
+  cfg({participate:true});
+  assert.deepEqual(check().items,[]);
+});
 test('private role agenda distinguishes accepted from visited, filters activity and rechecks membership',t=>{
   const {D,db,env,T,cfg,create,pick,commit,club}=fixture(t);
   const id=create().event;

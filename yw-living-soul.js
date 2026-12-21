@@ -318,7 +318,55 @@
     rows[0].weekKind=kind;
     return rows;
   }
-  const week=Object.freeze({kinds:weekKinds,day:weekDay,addDays,rule:weekRule,slots:weekSlots,rows:weekRows});
+  // Compare exactly the minutes touched by this edit. Input windows are
+  // half-open instants. Wall time is projected by the host so a DST fold is
+  // visited twice and an hour skipped by the clock is never manufactured.
+  function weekEffects(items, project, forDay) {
+    const result=[], days=new Map(), minute=60000;
+    const parts=stamp=>new Date(stamp).toISOString().slice(0,16).split('T');
+    const load=day=>{
+      if (!days.has(day)) days.set(day,forDay(day));
+      return days.get(day);
+    };
+    for (const {source,start,end} of items) {
+      if (!['club','world'].includes(source) || !Number.isSafeInteger(start) ||
+          !Number.isSafeInteger(end) || end<=start || end-start>180*minute) throw Error('Invalid window');
+      const lo=Math.floor(start/minute)*minute, hi=Math.ceil(end/minute)*minute;
+      const first=project(lo), stop=project(Math.floor(end/minute)*minute);
+      // Most windows need only two timezone conversions. On offset changes
+      // project each real minute rather than assuming the local clock is linear.
+      const linear=stop-first===Math.floor(end/minute)*minute-lo;
+      const kept=new Set();
+      let changed=false, unknown=false, was=false, added=null, busy=null;
+      let date, previousDay, details;
+      for(let t=lo;t<hi;t+=minute) {
+        const stamp=linear?first+(t-lo):project(t), day=Math.floor(stamp/86400000);
+        if(day!==previousDay){
+          previousDay=day;
+          date=parts(stamp)[0];
+          details=load(date);
+        }
+        if(!details)continue;
+        if(details.kept){kept.add(details.kept);continue;}
+        changed=true;
+        const m=(stamp-day*86400000)/minute;
+        if(!details.before || !details.after || !Number.isInteger(m)){unknown=true;continue;}
+        if(!details.before[m])was=true;
+        if(!details.after[m]){
+          if(busy===null)busy=stamp;
+          if(details.before[m] && added===null)added=stamp;
+        }
+      }
+      if(!changed && !kept.size)continue;
+      const status=!changed?'kept':unknown?'unknown':added!==null?'new':busy!==null?'busy':was?'cleared':'free';
+      const [day,time]=parts(first), [until,endTime]=parts(stop);
+      const row={source,day,time,until,endTime,status,kept:[...kept],clockChange:!linear};
+      if(status==='new' || status==='busy') [row.overlapDay,row.overlap]=parts(added??busy);
+      result.push(row);
+    }
+    return result;
+  }
+  const week=Object.freeze({kinds:weekKinds,day:weekDay,addDays,rule:weekRule,slots:weekSlots,rows:weekRows,effects:weekEffects});
   const api = Object.freeze({ week, rhythm, decide, trail, snapshot, samplesOf, days, recordDays });
   if (typeof module === 'object' && module.exports) module.exports=api;
   else host.YWLivingSoul=api;

@@ -1200,6 +1200,42 @@
     if(c.world && c.worldActors && hasTable(db,'an_world')) read(true,c.worldSince,WORLD_HISTORY);
     return items.sort((a,b)=>a.at-b.at);
   }
+  // An explicit check in the schedule editor needs only time windows.
+  // Never return the title, post, other participants, reason or an event id.
+  // Existing membership/version rules and consent dates also apply here.
+  function roleCommitments(D,id,from,to,born) {
+    if (!id || typeof D?.current!=='function' || !current(D) ||
+        typeof D.allowed!=='function' || D.canCompare?.(id)!==true ||
+        !Number.isSafeInteger(from) || !Number.isSafeInteger(to) || !(to>from) ||
+        !Number.isSafeInteger(born) || to-from>40*DAY) return null;
+    const db=D.db, now=D.now(), c=cfg(db), items=[], sources=[];
+    if (c.freq==='off' || !hasTable(db,'an_rsvp') || !hasTable(db,'an_accounts'))return null;
+    const a=db.get("SELECT id,mine,active,ai FROM an_accounts WHERE id=? AND mine=1 AND ai=1 AND active=1 "+
+      "AND NOT EXISTS(SELECT 1 FROM an_blocks WHERE target=?)",id,id);
+    if(!a)return null;
+    function read(source,since,base) {
+      if(!(since>0 && since<=now) || !allowed(D,a,source==='world'?'world':'event'))return;
+      sources.push(source);
+      // One sentinel row distinguishes an oversized result from no conflict.
+      // Ongoing or past events are outside this upcoming-only view.
+      const rows=db.all('SELECT e.starts_at,e.ends_at,e.spread,p.basis'+base+
+        " AND a.id=? AND e.starts_at>=? AND e.starts_at<? AND r.updated_at BETWEEN ? AND ? "+
+        "AND length(trim(e.title))>0 ORDER BY e.starts_at,e.id LIMIT 129",
+        id,Math.max(now,from),to,Math.max(since,born,1),now);
+      if (rows.length>128)return false;
+      for (const row of rows) {
+        const win=eventWindow(row,now);
+        if (win.endsAt && !J(row.basis,{})?.crisis)
+          items.push({start:row.starts_at,end:win.endsAt,source});
+      }
+      return items.length<=128;
+    }
+    if ((c.participate && read('club',c.participateSince,EVENT_FROM+AGREED)===false) ||
+        (c.world && c.worldActors && hasTable(db,'an_world') && read('world',c.worldSince,WORLD_FROM)===false))
+      return {overflow:true};
+    if (!sources.length || !current(D) || D.canCompare(id)!==true)return null;
+    return {sources,items:items.sort((a,b)=>a.start-b.start||a.end-b.end)};
+  }
   // 生命檔案的社交足跡只投影已結束的模擬出席。報名、同一場露面和關係分數均不能證明相遇。
   // 對方也要能從自己那一邊通過相同的授權、表態、入社與出席查核。查不到對方時只顯示本人的活動。
   function roleOutings(D,id,refs,meetings) {
@@ -3491,7 +3527,7 @@
     sync: sync, tick: tick, review: review, recast: recast, home: home, feed: feed, stories: stories, post: post, account: account, people: people, notes: notes, readNotes: readNotes,
     events: events, communities: communities, community: community, join: join, write: write,
     // 社團活動（K2）：開始時間、你的表態、改時間（版本）、改期通知、開始前提醒；遷移步驟 an:mig:events
-    eventWindow, checkIn, clubSlots, plansFor, roleAgenda, roleOutings, visitSource, recordVisits, changedPermission, planInvitations:decideEvents,
+    eventWindow, checkIn, clubSlots, plansFor, roleAgenda, roleCommitments, roleOutings, visitSource, recordVisits, changedPermission, planInvitations:decideEvents,
     advanceWorld, chooseWorld,
     event: eventOf, rsvp: rsvp, reschedule: reschedule, eventNotices: eventNotices, eventReminders: eventReminders, tellEvent: tellEvent, REMIND_LEAD: REMIND_LEAD, RSVP_AHEAD: RSVP_AHEAD,
     // 社團（K1）：你建立的社團（建立、編輯、邀請角色、封存／恢復）；遷移步驟 an:mig:clubs

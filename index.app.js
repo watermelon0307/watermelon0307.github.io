@@ -29488,6 +29488,26 @@ function ywEventDecision(e,id,{start,end,interested}) {
   if (!ywEventFree(calendar.at(check),tu.life) || energy<45) return "maybe";
   return interested || social>=50 || (social==null && energy>=65) ? "yes" : "maybe";
 }
+// A minute is available only if the same routine permits an ANGEL.NET
+// invitation. The editor and club suggestions share meal/sleep/busy rules.
+// null means "cannot tell", never "free all day".
+function ywClubGrid(list,routine,tuning,stored) {
+  if (!Array.isArray(list) || !list.length || list.length>144 ||
+      !list.every(x=>x && typeof x.activity==="string" && x.activity.trim() &&
+        typeof x.time==="string" && /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(x.time))) return null;
+  const grid=new Uint8Array(1440), rows=p7(list), sleep=lJ(rows,routine);
+  function value(item) {
+    return ywEventFree({presence:gJ(item.activity)?"busy":"free",item},tuning) ? (stored?2:1) : 0;
+  }
+  // fg() wraps to the last item before the first item of the day.
+  grid.fill(value(rows.at(-1)),0,Bg(rows[0].time));
+  for (let i=0;i<rows.length;i++)
+    grid.fill(value(rows[i]),Bg(rows[i].time),i+1<rows.length?Bg(rows[i+1].time):1440);
+  const start=Bg(sleep.start),end=Bg(sleep.end);
+  if(start>end){grid.fill(0,start);grid.fill(0,0,end);}
+  else if(start<end)grid.fill(0,start,end);
+  return grid;
+}
 // Calendar adapter for ANGEL.NET's optional, on-demand time suggestions.
 // Three states per half-hour: unavailable, routine only, saved schedule.
 // No plans, titles, coordinates, mood or calendar entries leave the adapter.
@@ -29520,28 +29540,16 @@ function ywClubHours(e,id,from,count,zones,before) {
   function dayOf(wall) {
     const day=wall.toISOString().slice(0,10);
     if (days.has(day))return days.get(day);
-    const grid=new Uint8Array(1440);
-    days.set(day,grid);
     const local=new Date(wall.getUTCFullYear(),wall.getUTCMonth(),wall.getUTCDate(),12);
-    if(Ye(local)!==day)return grid;
-    const raw=ywDayRaw(e.db,id,day), stored=raw!=null;
-    // bwA also supplies the deterministic routine used during ordinary
-    // event decisions. Never call the model or create a day for a preview.
-    const list=stored ? st(raw,null) : bwA(e,ch,local);
-    if (!Array.isArray(list) || !list.length || list.length>144 ||
-        !list.every(x=>x && typeof x.activity==="string" && x.activity.trim() &&
-          typeof x.time==="string" && /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(x.time))) return grid;
-    const rows=p7(list), sleep=lJ(rows,ch.data.routine);
-    function value(item) {
-      return ywEventFree({presence:gJ(item.activity)?"busy":"free",item},tuning) ? (stored?2:1) : 0;
+    let grid=null;
+    if (Ye(local)===day) {
+      const raw=ywDayRaw(e.db,id,day), stored=raw!=null;
+      // Never call a model or create a day for a preview.
+      const list=stored ? st(raw,null) : bwA(e,ch,local);
+      grid=ywClubGrid(list,ch.data.routine,tuning,stored);
     }
-    // fg() wraps to the last item before the first item of the day.
-    grid.fill(value(rows.at(-1)),0,Bg(rows[0].time));
-    for (let i=0;i<rows.length;i++)
-      grid.fill(value(rows[i]),Bg(rows[i].time),i+1<rows.length?Bg(rows[i+1].time):1440);
-    const start=Bg(sleep.start),end=Bg(sleep.end);
-    if(start>end){grid.fill(0,start);grid.fill(0,0,end);}
-    else if(start<end)grid.fill(0,start,end);
+    if (!grid) grid=new Uint8Array(1440);
+    days.set(day,grid);
     return grid;
   }
   const cells=new Uint8Array(count);
@@ -37009,6 +37017,45 @@ function ywWeekView(e,ch,stamp) {
   return {id:ch.id,date,timezone:ch.data.timezone||null,context,revision,slots,once,last,
     saved:saved.map(({date,stored})=>({date,stored}))};
 }
+// On-demand summary for the *selected* edit. A phone loan permits
+// viewing that phone but never exporting its agenda into another app.
+// Do not open the phone, generate a day, RSVP, or call external tools.
+function ywWeekActivities(e,ch,view,days,date,rule,confirm) {
+  const unavailable=()=>ywDayError(422,"目前沒有比對權限。仍可只核對作息。");
+  const phone=ac(e,ch.id,"phone"), rel=ywRelOf(e,ch);
+  if (phone.enabled || phone.locked || ch.data.privacyLock?.phone!==false ||
+      !rel.group || rel.hidden || rel.muted || ywSoulPermission(e,ch)!=="running") throw unavailable();
+  const week=globalThis.YWLivingSoul?.week, angel=globalThis.YWAngel;
+  if (!week?.effects || !angel?.roleCommitments)
+    throw ywDayError(503,"活動比對尚未載入。");
+  const first=date||view.date, last=date||week.addDays(first,27), dayMs=864e5;
+  // The previous day covers an overnight event and the full offset
+  // range. Exact filtering happens on the role's own local date.
+  const start=Date.parse(first+"T00:00:00Z")-dayMs, end=Date.parse(last+"T00:00:00Z")+2*dayMs;
+  const D=ywEventBridge(e);
+  D.canCompare=id=>id===ch.id && !ac(e,id,"phone").enabled && D.current();
+  const windows=angel.roleCommitments(D,ch.id,start,end,ch.createdAt);
+  if (!windows) throw unavailable();
+  if (windows.overflow) throw ywDayError(413,"活動太多，無法完整比對。請縮小到一天。");
+  const fmt=new Map(), wall=t=>Fs(new Date(t),ch.data.timezone,fmt,true).getTime();
+  const forDay=day=>{
+    if (day<first || day>last) return null;
+    const n=week.day(day);
+    if (!date && !days.includes(n))return null;
+    if (ywDayRaw(e.db,ch.id,day)!=null) return {kept:"stored"};
+    if (!date && view.once[day]) return {kept:"once"};
+    const grid=slot=>{
+      const rows=slot ? week.rows(slot) : IJ((ch.data.occupation??"")+ch.data.persona,
+        Number(day.replace(/-/g,""))%97,ch.data.routine);
+      return ywClubGrid(rows,ch.data.routine,e.data.tuning.inner.life,false);
+    };
+    return {before:grid(view.once[day]||view.slots[n]),after:grid(rule||(date?view.slots[n]:null))};
+  };
+  const items=week.effects(windows.items,wall,forDay);
+  if (!D.canCompare(ch.id)) throw unavailable();
+  const result={first,last,sources:windows.sources,items};
+  return {...result,checked:ywDayRevision(JSON.stringify([confirm,result]))};
+}
 async function ywWeekRoute(c,e,lock,op) {
   const id=c.req.param("id"), signal=c.req.raw.signal;
   const owner=ywSessionOwner(), epoch=Go(e);
@@ -37030,10 +37077,10 @@ async function ywWeekRoute(c,e,lock,op) {
       const ch=guard();
       const view=ywWeekView(e,ch,Fs(e.now(),ch.data.timezone));
       if (op==="read") return view;
-      const write=op==="save", single=body && Object.hasOwn(body,"date");
+      const write=op==="save", checking=op==="activities", single=body && Object.hasOwn(body,"date");
       const days=body?.days, date=body?.date;
       if (!body || typeof body.revision!=="string" || Object.keys(body).some(k=>
-            ![single?"date":"days","rule","revision"].includes(k) && !(write&&k==="confirm")))
+            ![single?"date":"days","rule","revision"].includes(k) && !((write||checking)&&k==="confirm") && !(write&&k==="checked")))
         throw ywDayError(400,"請選擇要修改的星期或日期。");
       if (single) {
         if (engine.day(date)<0) throw ywDayError(400,"請選擇有效的日期。");
@@ -37056,6 +37103,16 @@ async function ywWeekRoute(c,e,lock,op) {
       }
       const raw=single ? ywDayRaw(e.db,id,date) : null;
       const confirm=ywDayRevision(JSON.stringify([view.revision,single?date:days,rule,ywDayRevision(raw)]));
+      if (checking || (write && Object.hasOwn(body,"checked"))) {
+        if (!changed.length || body.confirm!==confirm)
+          throw ywDayError(409,"作息已變動，請重新核對。");
+        if (write && (typeof body.checked!=="string" || !body.checked))
+          throw ywDayError(400,"請重新比對活動。");
+        const comparison=ywWeekActivities(e,ch,view,changed,date,rule,confirm);
+        if (checking)return comparison;
+        if (comparison.checked!==body.checked)
+          throw ywDayError(412,"活動已變動，這次沒有儲存。請重新比對。");
+      }
       if (!write) {
         const effective=single && !rule ? slots[engine.day(date)] : rule;
         const rows=effective ? ywDayPublic(engine.rows(effective)) : [];
@@ -52727,6 +52784,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.get("/api/characters/:id/schedule", c=>ywScheduleResponse(c,A,r,false)),
     i.get("/api/characters/:id/schedule/week", c=>ywWeekRoute(c,A,r,"read")),
     i.post("/api/characters/:id/schedule/week/preview", c=>ywWeekRoute(c,A,r,"preview")),
+    i.post("/api/characters/:id/schedule/week/activities", c=>ywWeekRoute(c,A,r,"activities")),
     i.put("/api/characters/:id/schedule/week", c=>ywWeekRoute(c,A,r,"save")),
     i.post("/api/characters/:id/schedule/regen", c=>ywScheduleResponse(c,A,r,true)), i.get("/api/characters/:id/note", async (c) => c.json(await SSA(A, c.req.param("id")))), i.post("/api/characters/:id/poke", async (c) => c.json(await bSA(A, c.req.param("id")))), i.post("/api/characters/:id/proactive-now", async (c) => (await br(A, c.req.param("id"), "你突然很想找對方聊天，自己找一個符合你生活的話題"), ur(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/characters/:id/call-me", async (c) => {
     const E = r(c.req.param("id"), "call");

@@ -154,6 +154,7 @@ vm.runInContext(
     'OmA',
     'k$',
     'ywEventFree',
+    'ywClubGrid',
     'ywClubHours',
     'ywDayRaw',
     'ywWeekKey',
@@ -242,4 +243,88 @@ test('Single dates use the actor calendar and do not leak into future weeks or p
   set({ ...rest, place: 'unknown' })
   assert.equal(env.ywWeekAt(e, ch, '2027-01-11').invalid, true)
   once.clear()
+})
+
+const all = () => new Uint8Array(1440).fill(1)
+const mask = (start, stop) => all().fill(0, start, stop)
+const instant = (s) => Date.parse('2027-01-11T' + s + 'Z')
+const windowAt = (a, b) => [{ start: instant(a), end: instant(b), source: 'club' }]
+const effects = (a, b, before, after) =>
+  week.effects(
+    windowAt(a, b),
+    (t) => t,
+    () => ({ before, after }),
+  )
+test('Check every minute with half-open endpoints, including partial minutes, scoped days, stored rows, and protected one-offs', () => {
+  const noon = mask(720, 780),
+    old = mask(705, 720)
+  assert.deepEqual(effects('11:30', '12:30', old, noon), [
+    {
+      source: 'club',
+      day: '2027-01-11',
+      time: '11:30',
+      until: '2027-01-11',
+      endTime: '12:30',
+      status: 'new',
+      overlapDay: '2027-01-11',
+      overlap: '12:00',
+      kept: [],
+      clockChange: false,
+    },
+  ])
+  assert.equal(effects('11:30', '12:00', old, noon)[0].status, 'cleared')
+  assert.equal(effects('11:30:08', '12:00:08', old, noon)[0].status, 'new')
+  assert.equal(effects('12:01', '12:31', noon, noon)[0].status, 'busy')
+  assert.equal(effects('13:00', '13:30', noon, noon)[0].status, 'free')
+  assert.equal(effects('13:00', '13:30', null, noon)[0].status, 'unknown')
+  assert.deepEqual(
+    week.effects(
+      windowAt('12:00', '13:00'),
+      (t) => t,
+      () => null,
+    ),
+    [],
+  )
+  for (const reason of ['stored', 'once']) {
+    const [r] = week.effects(
+      windowAt('12:00', '13:00'),
+      (t) => t,
+      () => ({ kept: reason }),
+    )
+    assert.equal(r.status, 'kept')
+    assert.deepEqual(r.kept, [reason])
+  }
+  let count = 0
+  const [overnight] = week.effects(
+    [{ start: instant('23:50'), end: instant('23:50') + 36e5, source: 'world' }],
+    (t) => t,
+    (date) => {
+      count++
+      return date === '2027-01-12' ? { before: all(), after: mask(20, 45) } : null
+    },
+  )
+  assert.equal(count, 2)
+  assert.equal(overnight.status, 'new')
+  assert.equal(overnight.overlapDay, '2027-01-12')
+  assert.equal(overnight.overlap, '00:20')
+  assert.equal(overnight.endTime, '00:50')
+  assert.throws(() => effects('00:00', '03:01', all(), all()), /Invalid window/)
+})
+
+test('Time-zone offsets, skipped and repeated hours use actual elapsed minutes', () => {
+  const zone = new Map(),
+    local = (t) => env.Fs(new Date(t), 'America/New_York', zone, true).getTime()
+  const run = (t, after) =>
+    week.effects([{ source: 'world', start: t, end: t + 36e5 }], local, () => ({ before: all(), after }))[0]
+  const spring = run(Date.parse('2027-03-14T06:30:00Z'), mask(120, 180))
+  assert.equal(spring.time, '01:30')
+  assert.equal(spring.endTime, '03:30')
+  assert.equal(spring.clockChange, true)
+  assert.equal(spring.status, 'free')
+  const fall = run(Date.parse('2027-11-07T05:30:00Z'), mask(60, 75))
+  assert.equal(fall.time, '01:30')
+  assert.equal(fall.endTime, '01:30')
+  assert.equal(fall.clockChange, true)
+  assert.equal(fall.overlap, '01:00')
+  assert.equal(fall.status, 'new')
 })
