@@ -100,6 +100,130 @@ function labelTime(row) {
   )
 }
 
+function check(parent, name, value, change) {
+  const line = make(parent, 'label', 'ic-check')
+  const input = make(line, 'input')
+  input.type = 'checkbox'
+  input.checked = value
+  input.onchange = () => change(input)
+  const text = make(line, 'span', 'ic-copy')
+  make(text, 'span', 'ic-name', name)
+  return { input, text }
+}
+function describe(parent, row) {
+  make(parent, 'span', 'ic-time', row.kind + ' · ' + labelTime(row))
+}
+
+// Settings, Workspace and the local Flow review all start with no selection.
+export function calendarPicker(area, rows, chosen, count, message) {
+  const size = 12
+  let page = 0,
+    savedPage = 0,
+    review = false
+  const search = make(area, 'input', 'ic-search')
+  search.type = 'search'
+  search.autocomplete = 'off'
+  search.setAttribute('aria-label', '篩選要匯出的行程')
+  search.placeholder = '搜尋標題或類別'
+  search.maxLength = 120
+  const choices = make(area, 'div', 'ic-select')
+  choices.hidden = rows.length <= 1
+  const add = button(choices, '選這頁', () => {
+    const fresh = visible.filter((row) => !chosen.has(row.key))
+    if (chosen.size + fresh.length > 50) {
+      message('這頁會超過 50 件。請改成逐件選擇，或先下載已選的行程。', true)
+      return
+    }
+    for (const row of fresh) chosen.add(row.key)
+    paint()
+    count()
+  })
+  const inspect = button(choices, '只看已選', () => {
+    if (!review) savedPage = page
+    review = !review
+    page = review ? 0 : savedPage
+    paint()
+    count()
+  })
+  const clear = button(choices, '清除勾選', () => {
+    chosen.clear()
+    if (review) page = savedPage
+    review = false
+    paint()
+    count()
+  })
+  const actions = make(area, 'div', 'ic-nav')
+  const previous = button(actions, '上一頁', () => {
+    page--
+    paint()
+  })
+  const pageNo = make(actions, 'span')
+  pageNo.setAttribute('aria-live', 'polite')
+  const next = button(actions, '下一頁', () => {
+    page++
+    paint()
+  })
+  const list = make(area, 'div', 'ic-list')
+  list.setAttribute('role', 'group')
+  let visible = []
+  function updateControls() {
+    inspect.textContent = review ? '回到清單' : '只看已選'
+    inspect.setAttribute('aria-pressed', String(review))
+    inspect.disabled = !chosen.size
+    clear.disabled = !chosen.size
+    add.hidden = review || rows.length <= 3
+    add.disabled = chosen.size >= 50 || visible.every((row) => chosen.has(row.key))
+  }
+  function paint() {
+    const q = search.value.trim().toLowerCase()
+    const shown = review
+      ? rows.filter((r) => chosen.has(r.key))
+      : q
+        ? rows.filter((r) => (r.title + ' ' + r.kind).toLowerCase().includes(q))
+        : rows
+    const n = Math.ceil(shown.length / size)
+    page = Math.max(0, Math.min(page, n - 1))
+    visible = shown.slice(page * size, (page + 1) * size)
+    search.hidden = review || rows.length <= size
+    actions.hidden = n <= 1
+    previous.disabled = !page
+    next.disabled = page + 1 >= n
+    pageNo.textContent = page + 1 + ' / ' + n
+    list.setAttribute('aria-label', review ? '所有已選項目' : '可匯出項目')
+    list.replaceChildren()
+    for (const [i, row] of visible.entries()) {
+      const { text } = check(list, row.title, chosen.has(row.key), (box) => {
+        if (box.checked && chosen.size >= 50) {
+          box.checked = false
+          message('每個檔案最多 50 件。可先下載這批，再選其他項目。', true)
+          return
+        }
+        if (box.checked) chosen.add(row.key)
+        else chosen.delete(row.key)
+        if (review) {
+          if (!chosen.size) {
+            review = false
+            page = savedPage
+          }
+          paint()
+          const inputs = list.querySelectorAll('input')
+          ;(inputs[Math.min(i, inputs.length - 1)] || search).focus()
+        } else updateControls()
+        count()
+      })
+      describe(text, row)
+    }
+    if (!shown.length) make(list, 'p', 'ic-none', '沒有符合的項目。')
+    list.scrollTop = 0
+    updateControls()
+  }
+  search.oninput = () => {
+    page = 0
+    paint()
+  }
+  paint()
+}
+
 export function openCalendarSheet(W, scope, container) {
   if (!W?.live || !W.isCurrentProfile() || document.querySelector('dialog.yw-ical')) return
   const owner = W.draftOwner(),
@@ -166,19 +290,6 @@ export function openCalendarSheet(W, scope, container) {
     if (!single) message('已選 ' + chosen.size + ' / 50 件。只匯出勾選項目的標題和時間。')
     else message('只建立一次性檔案，之後修改不會自動同步。')
   }
-  function check(parent, name, value, change) {
-    const line = make(parent, 'label', 'ic-check')
-    const input = make(line, 'input')
-    input.type = 'checkbox'
-    input.checked = value
-    input.onchange = () => change(input)
-    const text = make(line, 'span', 'ic-copy')
-    make(text, 'span', 'ic-name', name)
-    return { input, text }
-  }
-  function describe(parent, row) {
-    make(parent, 'span', 'ic-time', row.kind + ' · ' + labelTime(row))
-  }
   function render(hasNote) {
     area.replaceChildren()
     if (single) {
@@ -194,112 +305,7 @@ export function openCalendarSheet(W, scope, container) {
       return
     }
     make(area, 'p', '', '請選要帶走的項目。跨日活動只列一次。未標示長度的定時項目以 30 分鐘計。')
-    const size = 12
-    let page = 0,
-      savedPage = 0,
-      review = false
-    const search = make(area, 'input', 'ic-search')
-    search.type = 'search'
-    search.autocomplete = 'off'
-    search.setAttribute('aria-label', '篩選要匯出的行程')
-    search.placeholder = '搜尋標題或類別'
-    search.maxLength = 120
-    const choices = make(area, 'div', 'ic-select')
-    choices.hidden = rows.length <= 1
-    const add = button(choices, '選這頁', () => {
-      const fresh = visible.filter((row) => !chosen.has(row.key))
-      if (chosen.size + fresh.length > 50) {
-        message('這頁會超過 50 件。請改成逐件選擇，或先下載已選的行程。', true)
-        return
-      }
-      for (const row of fresh) chosen.add(row.key)
-      paint()
-      count()
-    })
-    const inspect = button(choices, '只看已選', () => {
-      if (!review) savedPage = page
-      review = !review
-      page = review ? 0 : savedPage
-      paint()
-      count()
-    })
-    const clear = button(choices, '清除勾選', () => {
-      chosen.clear()
-      if (review) page = savedPage
-      review = false
-      paint()
-      count()
-    })
-    const actions = make(area, 'div', 'ic-nav')
-    const previous = button(actions, '上一頁', () => {
-      page--
-      paint()
-    })
-    const pageNo = make(actions, 'span')
-    pageNo.setAttribute('aria-live', 'polite')
-    const next = button(actions, '下一頁', () => {
-      page++
-      paint()
-    })
-    const list = make(area, 'div', 'ic-list')
-    list.setAttribute('role', 'group')
-    let visible = []
-    function updateControls() {
-      inspect.textContent = review ? '回到清單' : '只看已選'
-      inspect.setAttribute('aria-pressed', String(review))
-      inspect.disabled = !chosen.size
-      clear.disabled = !chosen.size
-      add.hidden = review || rows.length <= 3
-      add.disabled = chosen.size >= 50 || visible.every((row) => chosen.has(row.key))
-    }
-    function paint() {
-      const q = search.value.trim().toLowerCase()
-      const shown = review
-        ? rows.filter((r) => chosen.has(r.key))
-        : q
-          ? rows.filter((r) => (r.title + ' ' + r.kind).toLowerCase().includes(q))
-          : rows
-      const n = Math.ceil(shown.length / size)
-      page = Math.max(0, Math.min(page, n - 1))
-      visible = shown.slice(page * size, (page + 1) * size)
-      search.hidden = review || rows.length <= size
-      actions.hidden = n <= 1
-      previous.disabled = !page
-      next.disabled = page + 1 >= n
-      pageNo.textContent = page + 1 + ' / ' + n
-      list.setAttribute('aria-label', review ? '所有已選項目' : '可匯出項目')
-      list.replaceChildren()
-      for (const [i, row] of visible.entries()) {
-        const { text } = check(list, row.title, chosen.has(row.key), (box) => {
-          if (box.checked && chosen.size >= 50) {
-            box.checked = false
-            message('每個檔案最多 50 件。可先下載這批，再選其他項目。', true)
-            return
-          }
-          if (box.checked) chosen.add(row.key)
-          else chosen.delete(row.key)
-          if (review) {
-            if (!chosen.size) {
-              review = false
-              page = savedPage
-            }
-            paint()
-            const inputs = list.querySelectorAll('input')
-            ;(inputs[Math.min(i, inputs.length - 1)] || search).focus()
-          } else updateControls()
-          count()
-        })
-        describe(text, row)
-      }
-      if (!shown.length) make(list, 'p', 'ic-none', '沒有符合的項目。')
-      list.scrollTop = 0
-      updateControls()
-    }
-    search.oninput = () => {
-      page = 0
-      paint()
-    }
-    paint()
+    calendarPicker(area, rows, chosen, count, message)
     make(area, 'p', '', '不含備註、鬧鐘或角色私人日程。匯出後不會自動同步。')
   }
   async function load() {
