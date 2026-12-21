@@ -53,7 +53,10 @@ export function quickFields(type, c) {
         hint('產生供手動匯入的 .ics 文件，不會邀請他人。')
       )
     case 'calendar':
-      return hint('經確認後讀取此帳號的餘溫日曆，輸出 iCalendar 文字。')
+      return (
+        numeric('days', '包含今天的天數', c.days ?? 7, 1, 7) +
+        hint('只有本人可用。每次在確認視窗勾選 1 至 50 筆行程。標題和時間會進入工作流與本機執行紀錄。')
+      )
     case 'time':
       return variable('zone', 'IANA 時區', c.zone)
     case 'formatTime':

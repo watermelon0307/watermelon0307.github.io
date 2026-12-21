@@ -40,7 +40,9 @@ function reviewFacts(r, node) {
     '這一步已處理或不在等待確認',
   )
   check(!expired(r), '已超出本次執行時間上限')
-  return JSON.stringify([r.id, r.flow, r.version, node, s.reason, s.config, s.input])
+  const facts = [r.id, r.flow, r.version, node, s.reason, s.config, s.input]
+  if (s.selection) facts.push(s.selection)
+  return JSON.stringify(facts)
 }
 async function reviewDigest(token, facts, opened, until) {
   check(typeof token === 'string' && /^p[a-f0-9]{32}$/.test(token), staleReview)
@@ -361,7 +363,7 @@ export class Runtime {
       until,
     })
   }
-  async control(key, action, node, ticket) {
+  async control(key, action, node, ticket, choice) {
     // Recheck both inside the atomic change. No stale tab can overwrite a
     // cancellation, consume a replacement request or approve new inputs.
     let facts, proof
@@ -396,7 +398,13 @@ export class Runtime {
           reviewFacts(r, node) === facts && validWindow(s.review) && s.review.digest === proof,
           staleReview,
         )
-        s.grant = { opened: s.review.opened, until: s.review.until }
+        let selection
+        if (s.selection || choice !== undefined) {
+          check(typeof this.host.bindSelection === 'function', '此工作區無法確認選取內容')
+          selection = this.host.bindSelection(key, node, ticket, choice)
+          check(selection?.kind && (!s.selection || selection.kind === s.selection), staleReview)
+        }
+        s.grant = { opened: s.review.opened, until: s.review.until, ...(selection ? { selection } : {}) }
         s.status = 'Approved'
         delete s.review
         r.status = 'Queued'
@@ -407,6 +415,9 @@ export class Runtime {
         node,
         at: now(),
         ...(action === 'approve' ? { reviewedAt: s.grant.opened } : {}),
+        ...(action === 'approve' && s.grant.selection?.kind === 'calendar'
+          ? { selectedEvents: s.grant.selection.keys.length }
+          : {}),
       })
       r.updated = now()
       delete r.nextWake
@@ -603,11 +614,13 @@ export class Runtime {
         if (
           s?.status === 'Approved' &&
           (!validWindow(s.grant) ||
+            (info.selection && s.grant.selection?.kind !== info.selection) ||
             JSON.stringify(s.config) !== JSON.stringify(c) ||
             JSON.stringify(s.input) !== JSON.stringify(env.input))
         ) {
           steps[id] = {
             status: 'WaitingApproval',
+            ...(info.selection ? { selection: info.selection } : {}),
             input: env.input,
             config: c,
             reason:
@@ -622,6 +635,7 @@ export class Runtime {
         if (prompt && s?.status !== 'Approved' && !s?.wakeAt) {
           steps[id] = {
             status: 'WaitingApproval',
+            ...(info.selection ? { selection: info.selection } : {}),
             input: env.input,
             config: c,
             reason: info.confirm || c.message || '單步確認',
@@ -787,7 +801,7 @@ export class Runtime {
                     ? env.input
                     : external.has(n.type)
                       ? await Promise.race([
-                          this.host.invoke(n, c, env, graph, signal, approved),
+                          this.host.invoke(n, c, env, graph, signal, approved, grant),
                           new Promise((_, no) =>
                             signal.addEventListener('abort', () => no(Error('已逾時或取消')), { once: true }),
                           ),
@@ -844,6 +858,32 @@ export class Runtime {
           }
           await this.db.change('runs', key, (x) => {
             if (!x || x.erased) return x
+            // A different window can pause, cancel or resume while a local
+            // calendar read is in flight. Recheck in the same transaction
+            // as the write. Discard the late data and ask anew on resume.
+            if (n.type === 'calendar' && grant?.selection?.kind === 'calendar') {
+              const live = x.steps[id]
+              if (
+                live?.status !== 'Running' ||
+                live.start !== state.start ||
+                live.attempts !== state.attempts
+              )
+                return x
+              if (
+                x.status !== 'Running' ||
+                x.history.length !== r.history.length ||
+                expired(x) ||
+                !validWindow(grant)
+              ) {
+                x.steps[id] = {
+                  status: terminal.includes(x.status) && x.status !== 'Failed' ? 'Skipped' : 'Pending',
+                  attempts: state.attempts,
+                }
+                x.updated = now()
+                if (!terminal.includes(x.status) && expired(x)) return expire(x)
+                return x
+              }
+            }
             x.steps[id] = state
             x.updated = now()
             if (size(x) > 2097152)

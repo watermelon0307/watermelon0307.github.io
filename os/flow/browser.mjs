@@ -1,3 +1,4 @@
+import { calendarAccess } from './calendar-access.mjs'
 import { modelTask } from './structured.mjs'
 import { subscribeToApps } from './events.mjs'
 import { personal, scopePolicy, readTheme, agenda, vocabulary, studyProgress } from './personal.mjs'
@@ -37,6 +38,13 @@ export async function api(path, signal, body) {
     throw Object.assign(Error(data?.error || '請在 WARMTH OS 登入並開啟這個功能'), { receipt: data?.receipt })
   return data
 }
+const calendar = calendarAccess({
+  allowed: () => currentOwner() && !!topWindow.WarmthOS && !M.stopped() && M.gate('read').ok,
+  route: () => M.routingState(),
+  api,
+})
+export const previewCalendar = calendar.preview
+
 function archiveGate() {
   check(currentOwner() && topWindow.WarmthOS, '請在 WARMTH OS 的原帳號使用戰役助理')
   check(!M.stopped() && M.gate('read').ok, '請先在萬物互聯允許本機唯讀存取')
@@ -70,7 +78,10 @@ function policy(n, g, c) {
     check(M.gate('read').ok, '未開放讀取資料')
     if (g.character) check(M.chatOn(g.character), '所選角色未啟用工具')
     if (c) check(JSON.stringify(c) === JSON.stringify(n.config), '個人資料選項不能動態改變')
-    return { confirm: scopePolicy(n.type, cfg, g) }
+    return {
+      confirm: scopePolicy(n.type, cfg, g),
+      ...(n.type === 'calendar' ? { selection: 'calendar' } : {}),
+    }
   }
   if (n.type === 'table') {
     archiveGate()
@@ -149,9 +160,9 @@ function policy(n, g, c) {
   if (n.type === 'subflow') throw Error('請先將子工作流展開到畫布')
   return { confirm: '請確認本次資料存取與輸入內容' }
 }
-async function invoke(n, c, env, g, signal, approved) {
+async function invoke(n, c, env, g, signal, approved, grant) {
   const before = M.routingState()
-  const result = await execute(n, c, env, g, signal, approved)
+  const result = await execute(n, c, env, g, signal, approved, grant)
   signal.throwIfAborted()
   const after = M.routingState()
   check(
@@ -161,7 +172,7 @@ async function invoke(n, c, env, g, signal, approved) {
   policy(n, g, c)
   return result
 }
-async function execute(n, c, env, g, signal, approved) {
+async function execute(n, c, env, g, signal, approved, grant) {
   switch (n.type) {
     case 'mcp': {
       check(approved === true, '此工具尚未確認')
@@ -256,12 +267,9 @@ async function execute(n, c, env, g, signal, approved) {
       return readTheme()
     case 'academy':
       return studyProgress(c.language)
-    case 'calendar': {
-      const r = await topWindow.fetch('/api/calendar.ics', { signal })
-      const text = await r.text()
-      check(r.ok && text.includes('BEGIN:VCALENDAR'), '日曆無法讀取')
-      return text
-    }
+    case 'calendar':
+      policy(n, g, c)
+      return calendar.read(c, signal, approved, grant)
     case 'table':
       check(approved === true, '戰役助理需要逐次確認')
       return previewBrief(c, env.trigger.message, signal)
@@ -344,6 +352,7 @@ function notify(kind, name) {
 }
 export const runtime = new Runtime(db, {
   nativeEvents: true,
+  bindSelection: calendar.bind,
   localArchives: true,
   policy,
   invoke,
