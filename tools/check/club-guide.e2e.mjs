@@ -13,8 +13,9 @@ const reading=process.env.READING_GUIDE==='1';
 const noteTasks=process.env.NOTE_TASK_GUIDE==='1';
 const practice=process.env.PRACTICE_GUIDE==='1';
 const plans=process.env.PLANS_GUIDE==='1';
-const slug=plans?'warmth-plans':practice?'warmth-practice':noteTasks?'warmth-notetasks':reading?'warmth-reading':memo?'warmth-memo':agenda?'warmth-agenda':calendar?'warmth-calendar':tasks?'warmth-tasks':events?'warmth-events':dialogue?'warmth-dialogue':outings?'warmth-outings':'warmth-club';
-const edition=plans?'v1635':practice?'v1634':noteTasks?'v1633':reading?'v1632':memo?'v1631':agenda?'v1630':calendar?'v1629':tasks?'v1628':events?'v1627':dialogue || outings?'v1626':'v1624';
+const joinPlans=process.env.JOIN_GUIDE==='1';
+const slug=joinPlans?'warmth-join':plans?'warmth-plans':practice?'warmth-practice':noteTasks?'warmth-notetasks':reading?'warmth-reading':memo?'warmth-memo':agenda?'warmth-agenda':calendar?'warmth-calendar':tasks?'warmth-tasks':events?'warmth-events':dialogue?'warmth-dialogue':outings?'warmth-outings':'warmth-club';
+const edition=joinPlans?'v1636':plans?'v1635':practice?'v1634':noteTasks?'v1633':reading?'v1632':memo?'v1631':agenda?'v1630':calendar?'v1629':tasks?'v1628':events?'v1627':dialogue || outings?'v1626':'v1624';
 const {browser,page,base,srv}=await localBrowser({width:390,height:844},[],{mobileTouch:true});
 try{
   const errors=[];
@@ -40,11 +41,11 @@ try{
     console.log('✓',width,'six steps and complete images');
   }
   assert.deepEqual(errors,[]);
-  const dest=plans?process.env.PLANS_GUIDE_DIR:practice?process.env.PRACTICE_GUIDE_DIR:noteTasks?process.env.NOTE_TASK_GUIDE_DIR:reading?process.env.READING_GUIDE_DIR:memo?process.env.MEMO_GUIDE_DIR:agenda?process.env.AGENDA_GUIDE_DIR:calendar?process.env.CALENDAR_GUIDE_DIR:tasks?process.env.TASKS_GUIDE_DIR:events?process.env.EVENTS_GUIDE_DIR:dialogue?process.env.DIALOGUE_GUIDE_DIR:outings?process.env.OUTINGS_GUIDE_DIR:process.env.CLUB_GUIDE_DIR;
+  const dest=joinPlans?process.env.JOIN_GUIDE_DIR:plans?process.env.PLANS_GUIDE_DIR:practice?process.env.PRACTICE_GUIDE_DIR:noteTasks?process.env.NOTE_TASK_GUIDE_DIR:reading?process.env.READING_GUIDE_DIR:memo?process.env.MEMO_GUIDE_DIR:agenda?process.env.AGENDA_GUIDE_DIR:calendar?process.env.CALENDAR_GUIDE_DIR:tasks?process.env.TASKS_GUIDE_DIR:events?process.env.EVENTS_GUIDE_DIR:dialogue?process.env.DIALOGUE_GUIDE_DIR:outings?process.env.OUTINGS_GUIDE_DIR:process.env.CLUB_GUIDE_DIR;
   if(dest && process.env.CHECK_WEBKIT!=='1'){
     const root=new URL('../../docs/',import.meta.url);
     let html=await readFile(new URL(slug+'.html',root),'utf8');
-    const images=[...html.matchAll(/src="(warmth-(?:club|outings|dialogue|events|tasks|calendar|agenda|memo|reading|notetasks|practice|plans)\/[a-z]+\.png)"/g)];
+    const images=[...html.matchAll(/src="(warmth-(?:club|outings|dialogue|events|tasks|calendar|agenda|memo|reading|notetasks|practice|plans|join)\/[a-z]+\.png)"/g)];
     assert.equal(images.length,6);
     for(const [,file] of images){
       assert(file.startsWith(slug+'/'));

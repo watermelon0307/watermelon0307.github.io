@@ -1,6 +1,6 @@
 # 真人群組揪團約時間
 
-[手機操作圖](../warmth-plans.html) · [網頁版說明](../warmth-v1.6.35-release.md) · [同群角色與代答](group-dialogue.md)
+[手機操作圖](../warmth-plans.html) · [網頁版說明](../warmth-v1.6.35-release.md) · [同群角色與代答](group-dialogue.md) · [比對自己的空檔](join.md)
 
 ## 從哪裡使用
 
