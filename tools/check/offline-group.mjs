@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 
 const last='舊群裡的觀星筆記',draft='尚未送出的行程',room='offline_group';
 const html=await readFile(new URL('../../os/Group.html',import.meta.url),'utf8');
-const files=new Set(['os/Group.html','os/group-turns.mjs','os/skin/Group.css','os/skin/kit.css','os/skin/aero.css','os/skin/motion.js',...[...html.matchAll(/(?:href|src)="([^"]+\.(?:js|css))"/g)]
+const files=new Set(['os/Group.html','os/finder/group.mjs','os/finder/catalog.mjs','os/finder/panel.mjs','os/group-turns.mjs','os/skin/Group.css','os/skin/kit.css','os/skin/aero.css','os/skin/motion.js',...[...html.matchAll(/(?:href|src)="([^"]+\.(?:js|css))"/g)]
   .map(m=>new URL(m[1],'https://offline.invalid/os/Group.html').pathname.slice(1))]);
 
 const oldText='只有本機可讀的語氣回饋';
@@ -86,7 +86,7 @@ export async function verify(page,build,boot){
     for(const k of await caches.keys()){
       const c=await caches.open(k);
       for(const r of await c.keys()){
-        if(/\/api\/(conversations|core\/groups|characters|generation)/.test(new URL(r.url).pathname))
+        if(/\/api\/(conversations|core\/(groups|find)|characters|generation)/.test(new URL(r.url).pathname))
           throw Error('Unexpected private data in Cache Storage');
       }
     }
@@ -103,6 +103,23 @@ export async function verify(page,build,boot){
     assert.equal(createHash('sha256').update(src).digest('hex'),v,k);
   }
   const f=await rollback(page);
+  // First import of the finder occurs after the server is disconnected.
+  await f.locator('.g-roombar [data-g=search]').click();
+  await f.locator('.g-history [data-in=sq]').fill('觀星筆記');
+  await f.locator('.g-history [data-sx=go]').click();
+  await f.locator('.g-history .g-hit').filter({hasText:last}).click({timeout:10000});
+  await f.locator('.g-msg.flash').filter({hasText:last}).waitFor({timeout:7000});
+  assert.equal(await f.locator('#gdraft').inputValue(),draft);
+  await page.evaluate(()=>WarmthOS.home());
+  await page.waitForFunction(()=>!WarmthOS.depth&&!document.querySelector('.wos-moving'));
+  const home=page.frameLocator('.wos-win.top[data-page="Home"] iframe').first();
+  await home.locator('.hl-btn[aria-label*="App"]').click();
+  await home.locator('[data-find=groups]').click();
+  await home.locator('.hl-pane.on input').fill('觀星筆記');
+  await home.locator('.hl-hit').filter({hasText:last}).click({timeout:9000});
+  await f.locator('.g-msg.flash').filter({hasText:last}).waitFor({timeout:9000});
+  assert.equal(await f.locator('#gdraft').inputValue(),draft);
+  console.log('✓ 斷網後首次使用群聊與主畫面搜尋，原文定位和草稿皆保留');
   await f.locator('[data-g=list]').first().click();
   await f.locator('[data-g=new]').first().click();
   for(const id of ['offline_char','offline_guide'])await f.locator('[data-g=c-pick][data-id='+id+']').first().click();

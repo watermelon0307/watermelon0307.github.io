@@ -1012,7 +1012,7 @@ try {
     await page.goto(base+'/check.html');
     pass(drop+' 更新中斷時，仍可離線核對上一版劇本');
   }
-  if(groups)for(drop of ['os/memory-eyes.js','os/chat-menu.js','os/group.js','os/group-info.js','os/group.css','os/skin/Group.css']){
+  if(groups)for(drop of ['os/memory-eyes.js','os/chat-menu.js','os/group.js','os/group-info.js','os/finder/group.mjs','os/group.css','os/skin/Group.css']){
     const state=await update();
     assert.equal(state,'redundant','缺少角色群元件時應保留舊版');
     assert.deepEqual(await shell(old),report.original);
