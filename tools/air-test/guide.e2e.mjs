@@ -122,7 +122,7 @@ try{
   await section.locator('summary').tap();
   const carry=q('#carry');
   await carry.locator('summary').tap();
-  assert.match(await carry.innerText(),/隨行收聽[\s\S]+收合[\s\S]+靈動島[\s\S]+本段結束[\s\S]+本機合成[\s\S]+換帳號/);
+  assert.match(await carry.innerText(),/隨行收聽[\s\S]+收合[\s\S]+靈動島[\s\S]+本段結束[\s\S]+「播到」[\s\S]+重新計時[\s\S]+重試[\s\S]+本機合成[\s\S]+換帳號/);
   assert(await carry.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await carry.locator('summary').tap();
   const relay=q('#relay');
@@ -137,7 +137,7 @@ try{
   await partners.locator('summary').tap();
   const offline=q('#offline');
   await offline.locator('summary').tap();
-  assert.match(await offline.innerText(),/儲存這集[\s\S]+取消[\s\S]+離線連播[\s\S]+隨行收聽[\s\S]+確認移除[\s\S]+所有帳號/);
+  assert.match(await offline.innerText(),/儲存這集[\s\S]+取消[\s\S]+離線連播[\s\S]+隨行收聽[\s\S]+每一集[\s\S]+確認移除[\s\S]+所有帳號/);
   assert(await offline.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await offline.locator('summary').tap();
   const crew=q('#crew');
