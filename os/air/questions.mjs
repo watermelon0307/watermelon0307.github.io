@@ -1,5 +1,6 @@
 // The question box holds one authorized page in memory. Drafts are never
 // copied to the ordinary composer, playlists, replay exports or a model.
+// A role reply uses the host’s separate notes and carries a visible byline.
 import {h} from '../shared/markup.mjs';
 import {fault} from './session.mjs';
 import {t} from './strings.mjs';
@@ -102,7 +103,8 @@ export function list(show,data){
     <div class="line"><b><bdi>#${q.seq}</bdi>　${q.name}</b><small>${stamp(q.at)}</small></div>
     <p>${q.text}</p>
     ${a?h`<div class="passage" data-reply="${a.seq}"><small>${t('已回答')} · ${a.name} · ${stamp(a.at)}</small><p>${a.text}</p></div>`:
-      host(show)?button('qAnswer',t('回答這一題'),'primary',q.seq):h`<small>${t('待回答')}</small>`}
+      host(show)?h`<div class="row">${button('qAnswer',t('回答這一題'),'primary',q.seq)}
+        ${button('qRole',t('角色回信'),'',q.seq)}</div>`:h`<small>${t('待回答')}</small>`}
     ${show.phase==='ended'&&h`<div class="row">
       ${button('qJump',t('跳到提問'),'lookup',q.seq)}
       ${a&&button('qJump',t('跳到答覆'),'lookup',a.seq)}</div>`}
@@ -115,6 +117,37 @@ export function replayPoint(show,d,id){
   const pair=d.page?.items.find(p=>p.question.seq===id||p.answer?.seq===id);
   check(pair,'POSITION');
   return {id,kind:id===pair.question.seq?'question':'note',row:pair.question.seq,policy:d.query};
+}
+// Re-read the exact question at both boundaries of generation and before
+// publication. A view can remain open while a different device withdraws it.
+// Checking the reply and inserting the pair is atomic inside air_answer.
+export async function verifySource(s,show,pair){
+  check(host(show)&&pair?.question?.kind==='question'&&!pair.answer);
+  const policy={focus:pair.question.seq};
+  const fresh=read(show,policy,await s.call('questions',request(show,policy))).items[0];
+  const prior=pair.question;
+  check(fresh&&!fresh.answer&&fresh.question.seq===prior.seq&&fresh.question.author===prior.author&&
+    fresh.question.at===prior.at&&fresh.question.text===prior.text,'LINK_AIR_ENTRY');
+}
+export function signature(actor){
+  const name=actor?.name;
+  check(typeof name==='string'&&name.trim()&&name.length<=32&&
+    !/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069〔〕]/.test(name),'role_permission');
+  return '〔AI · '+name.trim()+'〕';
+}
+export function signed(show,pair,actor,raw){
+  const line=prepare(show,pair,raw).p_text;
+  const prefix=signature(actor);
+  return prepare(show,pair,prefix+' '+line);
+}
+export function letter(pair,draft,line=draft.text){
+  const by=signature(draft.actor);
+  return h`<div class="passage">${messageCard(pair.question)}</div>
+    <form data-form="qLetter">
+      <strong>${by}</strong>${area('line',t('公開答覆'),640-by.length-1,line)}
+      <small>${t('回信會附上 AI 署名，由主持人發布。請確認沒有私人資料，也已獲得分享授權。')}</small>
+      <div class="row">${button('qReturn',t('返回'))}${submit(t('核對答覆'))}</div>
+    </form>`;
 }
 export function form(pair,draft=''){
   return h`<div class="passage">${messageCard(pair.question)}</div>

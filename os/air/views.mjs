@@ -435,12 +435,13 @@ export function actorSelect(actors,cue) {
     ${!cue&&select('method',[option('draft',t('請角色撰寫主持稿')),option('station',t('選取本機電台的一段稿件'))],t('來源'))}
     ${submit(t('下一步'))}</form>`:h`<p>${t('目前沒有能參與的角色。請確認角色的群聊與暫停設定。')}</p>`;
 }
-export function preview(actor,info,cue){
+export function preview(actor,info,cue,letter=false){
   const r=info.route;
   return h`<form data-form="brief"><strong>${actor.name}</strong>
     <small>${r.mode==='official'?t('餘溫官方'):t('自訂模型')} · ${r.provider} · ${r.model}</small>
     ${cue&&cueLabel(cue)}
-    ${cue?area('theme',t('補充主題（選填）'),240,'',false):area('theme',t('這一段的主題'),240)}
+    ${letter?h`<p>${t('請用自己的話寫回信重點。原題和聽眾姓名不會自動送進模型。請勿貼入原文或私人資料。')}</p>
+      ${area('theme',t('回信重點'),240)}`:cue?area('theme',t('補充主題（選填）'),240,'',false):area('theme',t('這一段的主題'),240)}
     ${area('style',t('說話習慣（選填）'),360,'',false)}
     ${info.excerpt&&button('excerpt',t('帶入角色設定摘要'))}
     <p>${t('生成前可核對電台提供的文字。請勿輸入聽眾或其他人的私人資料。')}</p>
@@ -456,12 +457,21 @@ function checkIntro(content){
     ${style&&h`<p><small>${t('說話習慣（選填）')}</small>${style}</p>`}
   </section>`;
 }
+function checkReply(content){
+  const {presenter,style,notes}=JSON.parse(content.prompt);
+  return h`<section class="passage introReview" data-brief>
+    <strong>${presenter}</strong>
+    <p><small>${t('回信重點')}</small>${notes}</p>
+    ${style&&h`<p><small>${t('說話習慣（選填）')}</small>${style}</p>`}
+  </section>`;
+}
 export function draftPrompt(data) {
   return h`<p>${t('這次只生成一段，不會自動發布。模型服務可能計費，輸出上限 300 tokens。')}</p>
     <b>${data.preview.route.provider} · ${data.preview.route.model}</b>
     ${data.preview.route.mode==='official'&&h`<small>${t('官方服務還會附上模型名稱、共用規則與調配台的語氣偏好。模型完成後即使用額度，取消發布也一樣。')}</small>`}
     ${data.cue&&checkIntro(data.content)}
-    <details ${!data.cue&&'open'}><summary>${t('電台提供的內容')}</summary>
+    ${data.letter&&checkReply(data.content)}
+    <details ${!data.cue&&!data.letter&&'open'}><summary>${t('電台提供的內容')}</summary>
       <pre>${data.content.system}
 
 ${data.content.prompt}</pre></details>

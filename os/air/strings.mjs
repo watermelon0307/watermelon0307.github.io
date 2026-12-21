@@ -1,6 +1,10 @@
 // Traditional Chinese is the canonical key. Translations are loaded with air only.
 const rows=`
 提問箱|提问箱|質問箱|질문함|Question box
+角色回信|角色回信|キャラクターの返事|캐릭터 답장|Character reply
+回信重點|回信要点|返事の要点|답장의 요점|Reply notes
+請用自己的話寫回信重點。原題和聽眾姓名不會自動送進模型。請勿貼入原文或私人資料。|请用自己的话写回信要点。原题和听众姓名不会自动送进模型。请勿贴入原文或私人资料。|返事の要点を自分の言葉で書いてください。質問やリスナーの名前は自動送信されません。原文や個人情報を貼り付けないでください。|답장할 내용을 직접 요약하세요. 원래 질문과 청취자 이름은 모델에 자동으로 전달되지 않아요. 원문이나 개인 정보는 붙여 넣지 마세요.|Write the main points in your own words. The question and listener’s name are never sent automatically. Do not paste their words or personal details.
+回信會附上 AI 署名，由主持人發布。請確認沒有私人資料，也已獲得分享授權。|回信会附上 AI 署名，由主持人发布。请确认没有私人资料，也已获得分享授权。|司会者が AI の署名付きで返事を公開します。個人情報が含まれず、共有の許可を得ていることを確認してください。|진행자가 AI 이름을 표시해 답장을 게시합니다. 개인 정보가 없고 공유 권한이 있는지 확인하세요.|The host publishes the reply with an AI byline. Check that it contains no personal information and you have permission to share it.
 跳到提問|跳到提问|質問へ移動|질문으로 이동|Go to question
 跳到答覆|跳到答复|回答へ移動|답변으로 이동|Go to answer
 回到提問箱|回到提问箱|質問箱に戻る|질문함으로 돌아가기|Back to questions

@@ -607,38 +607,58 @@ async function handleScript(key,id,d){
   throw fault('CHANGED');
 }
 
-async function cast(show,track) {
+// Retain only the authorized pair within the modal chain. The model
+// projection takes primitive fields supplied by the host, never this object.
+const replyState=d=>d?.letter?{inbox:true,letter:true,policy:d.policy,pair:d.pair,writer:true}:{};
+function writeBack(d,draft,line){
+  checkQuestion(d);
+  dialog('qLetter',t('角色回信'),box.letter(d.pair,draft,line),{...replyState(d),m:d.m,draft});
+}
+async function cast(show,track,reply={}) {
   require(mayWrite(s.show,show,s.time()),'LINK_AIR_DESK');
-  const d=dialog('progress',t('角色主持'),t('準備中…'),{writer:true});
+  const d=dialog('progress',t('角色主持'),t('準備中…'),{writer:true,...reply});
   try {
     const m=await import('./program.mjs');
     if (!active(d)) return;
     const actors=await m.castList(W,d.controller.signal);
     const cue=track?Object.freeze({track,...m.songCard(track)}):null;
-    if(active(d))dialog('actor',cue?t('角色串場'):t('角色主持'),v.actorSelect(actors,cue),{actors,m,cue});
+    if(active(d)){
+      if(d.letter)checkQuestion(d);
+      const form=v.actorSelect(actors,cue);
+      dialog('actor',d.letter?t('角色回信'):cue?t('角色串場'):t('角色主持'),
+        d.letter?h`<div class="passage">${v.messageCard(d.pair.question)}</div>${form}`:form,{actors,m,cue,...replyState(d)});
+    }
   }catch(e){if(active(d))close();throw e;}
 }
 async function selectActor(form,d) {
   const actor=d.actors[Number(form.actor)],m=d.m;
   require(actor);
+  if(d.letter){checkQuestion(d);box.signature(actor);}
   if (!d.cue&&form.method==='station'){
     const stations=await m.stations(W,actor,d.controller.signal);
-    if(active(d))dialog('station',actor.name,v.stations(stations),{stations,actor,m});
+    if(active(d))dialog('station',actor.name,v.stations(stations),{stations,actor,m,...replyState(d)});
   }else{
     const preview=await m.proposal(W,actor,d.controller.signal);
-    if(active(d))dialog('brief',t('主持稿'),v.preview(actor,preview,d.cue),{preview,actor,m,cue:d.cue});
+    if(active(d))dialog('brief',d.letter?t('角色回信'):t('主持稿'),v.preview(actor,preview,d.cue,d.letter),
+      {preview,actor,m,cue:d.cue,...replyState(d)});
   }
 }
 function examine(d,draft){
+  if(d.letter&&active(d))return writeBack(d,draft);
   if (active(d)) dialog('publish',t('發布前確認'),v.finalDraft(draft,d.cue),{draft,m:d.m,cue:d.cue});
 }
 async function perform(d) {
   const {show,actor,m,preview,content}=d;
+  if(d.letter)checkQuestion(d);
   $('#feedback').hidden=false;
   $('#feedback').textContent=t('正在寫主持稿，可關閉取消。');
   try{
-    const draft=await m.write({W,s,show,actor,preview,content,signal:d.controller.signal,current:()=>active(d)});
+    const draft=await m.write({W,s,show,actor,preview,content,signal:d.controller.signal,current:()=>active(d),
+      verifySource:d.letter?fresh=>box.verifySource(s,fresh,d.pair):null});
     examine(d,draft);
+  } catch(e){
+    if(d.letter&&active(d)&&e.code?.startsWith('LINK_')){resetQuestions(d,e);s.plan(0);return;}
+    throw e;
   } finally {if(active(d))$('#feedback').hidden=true;}
 }
 
@@ -646,6 +666,9 @@ async function perform(d) {
 // visible pair and a viewer-scoped cursor for this page.
 function resetQuestions(d,reason){
   if(!active(d))return;
+  // A role edit cannot return as an unsigned host draft. Abort in-flight
+  // generation and drop the actor, source and text together.
+  if(d.letter){close();status(v.message(reason||fault('LINK_AIR_STALE')),true);return;}
   if(d.pair){
     const text=$('#body [name=reply]')?.value??d.text??'';
     d.retry={seq:d.pair.question.seq,text};
@@ -710,12 +733,29 @@ async function questionAction(key,id,d){
   checkQuestion(d);
   if(key==='qPage'&&d.page)return loadQuestions(box.move(d.page,id));
   if(key==='qJump'&&d.page)return readySource('replay',s.show,box.replayPoint(s.show,d,Number(id)),d);
+  if(key==='qRole'&&d.page){
+    const pair=d.page.items.find(item=>item.question.seq===Number(id));
+    require(s.show.host&&s.show.me===s.show.owner&&!s.show.muted&&s.show.phase==='live'&&
+      pair&&!pair.answer,'LINK_AIR_ENTRY');
+    return cast(s.show,null,{inbox:true,letter:true,pair,policy:d.policy});
+  }
   if(key==='qAnswer'&&d.page)return answerForm(d.page.items.find(item=>item.question.seq===Number(id)),d.policy);
   if(key==='qReturn'&&d.pair)return loadQuestions(d.policy);
-  if(key==='qEdit'&&d.type==='qReview')return answerForm(d.pair,d.policy,d.text);
+  if(key==='qEdit'&&d.type==='qReview'){
+    if(d.letter)return writeBack(d,d.draft,d.line);
+    return answerForm(d.pair,d.policy,d.text);
+  }
   if(key==='qSend'&&d.type==='qReview'){
     const args=box.prepare(s.show,d.pair,d.text);
     try{
+      if(d.letter){
+        require(box.signed(s.show,d.pair,d.draft.actor,d.line).p_text===args.p_text,'CHANGED');
+        await d.m.review(W,d.draft,d.controller.signal);
+        checkQuestion(d);
+        await box.verifySource(s,s.show,d.pair);
+        checkQuestion(d);
+        castRetry={m:d.m,draft:d.draft,show:{id:d.show.id,scope:d.show.scope}};
+      }
       await s.send('answer',args);
       if(local()&&s.show?.id===args.p_show)status(t('已回答'));
     }catch(e){
@@ -723,7 +763,7 @@ async function questionAction(key,id,d){
         resetQuestions(d,e);s.plan(0);return;
       }
       throw e;
-    }
+    }finally{if(d.letter&&!s.pending)castRetry=null;}
   }
 }
 
@@ -747,11 +787,14 @@ async function action(key,id,d){
       s.check();
       require(prior===s.pending&&m.presenting(s.show)&&p_scope===s.show.scope,'CHANGED');
     }
-    if ((s.pending?.args.p_act??s.pending?.args.p_op)==='cast'){
-      require(castRetry&&castRetry.show.id===s.target&&s.show?.phase==='live'&&
-        castRetry.show.scope===s.show.scope,'CHANGED');
-      await castRetry.m.review(W,castRetry.draft,new AbortController().signal);
+    if ((s.pending?.args.p_act??s.pending?.args.p_op)==='cast'||(s.pending?.name==='answer'&&castRetry)){
+      const prior=s.pending,source=castRetry;
+      const valid=()=>source&&source===castRetry&&prior===s.pending&&source.show.id===s.target&&
+        s.show?.phase==='live'&&source.show.scope===s.show.scope;
+      require(valid(),'CHANGED');
+      await source.m.review(W,source.draft,new AbortController().signal);
       s.check();
+      require(valid(),'CHANGED');
     }
     return s.retrySend();
   }
@@ -782,7 +825,7 @@ async function action(key,id,d){
   }
   const a=s.show;
   require(a,'LINK_AIR_STALE');
-  if(['questions','qPage','qReload','qJump','qAnswer','qReturn','qEdit','qSend'].includes(key))return questionAction(key,id,d);
+  if(['questions','qPage','qReload','qJump','qAnswer','qRole','qReturn','qEdit','qSend'].includes(key))return questionAction(key,id,d);
   if(key==='shifts'){
     const pairs=shiftPairs(a,s.time());
     require(a.phase==='planned'&&pairs.length,'LINK_AIR_SHIFT');
@@ -916,7 +959,7 @@ async function action(key,id,d){
     const station=d.stations[Number(id)];
     require(station);
     const items=await d.m.parts(W,d.actor,station.id,d.controller.signal);
-    if (active(d))dialog('parts',station.title,v.snippets(items),{items,m:d.m});
+    if (active(d))dialog('parts',station.title,v.snippets(items),{items,m:d.m,...replyState(d)});
     return;
   }
   if(key==='excerptChoice')return examine(d,d.items[Number(id)]);
@@ -926,6 +969,13 @@ async function action(key,id,d){
 async function send(type,f,d) {
   if (d)require(active(d),'LINK_AIR_STALE');
   switch(type) {
+    case 'qLetter':{
+      checkQuestion(d);
+      require(d.type==='qLetter'&&d.letter,'LINK_AIR_STALE');
+      const args=box.signed(s.show,d.pair,d.draft.actor,f.line);
+      return dialog('qReview',t('核對答覆'),box.review(s.show,d.pair,args.p_text),
+        {...replyState(d),m:d.m,draft:d.draft,line:f.line,text:args.p_text});
+    }
     case 'qReply':{
       checkQuestion(d);
       require(d.type==='qReply','LINK_AIR_STALE');
@@ -999,10 +1049,12 @@ async function send(type,f,d) {
     }
     case 'actor':return selectActor(f,d);
     case 'brief':{
-      const content=d.cue?d.m.introCopy(d.actor,d.cue.track,f.theme,f.style,lang()):
+      if(d.letter)checkQuestion(d);
+      const content=d.letter?d.m.replyCopy(d.actor,f.theme,f.style,lang()):
+        d.cue?d.m.introCopy(d.actor,d.cue.track,f.theme,f.style,lang()):
         d.m.hostCopy(d.actor,text(f.theme),f.style,lang());
-      const data={m:d.m,actor:d.actor,preview:d.preview,content,cue:d.cue};
-      return dialog('prompt',t('生成前確認'),v.draftPrompt(data),data);
+      const data={m:d.m,actor:d.actor,preview:d.preview,content,cue:d.cue,letter:d.letter};
+      return dialog('prompt',t('生成前確認'),v.draftPrompt(data),{...data,...replyState(d)});
     }
     case 'publish':{
       require(mayWrite(s.show,d.show,s.time()),'LINK_AIR_DESK');
