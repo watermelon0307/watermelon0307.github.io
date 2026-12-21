@@ -49,3 +49,41 @@ OFFLINE_ROLES=1 OFFLINE_GROUP=1 node tools/check/offline-upgrade.e2e.mjs
 - 離線測試涵蓋九項資源逐一中斷、保留舊版本與鬧鐘、恢復更新、上鎖手機以及離線停用來往。沒有在正式站建立角色或替使用者發訊息。
 
 [這一版的操作說明](../warmth-v1.5.67-release.md) · [手機驗收簿](checklist.html#U09)
+
+## 從相遇選擇話題
+
+[操作圖](../warmth-dialogue.html) · [生命檔案的出席依據](outings.md) · [本版說明](../warmth-v1.6.26-release.md)
+
+使用原本的角色手機資料庫、角色關係、模型服務、費用規則和通訊上限。社交足跡、手機固定開放、聊天紀錄、角色私聊總開關及雙方來往許可分別檢查。活動清單只提供選擇依據，不能代替任何一項授權。
+
+| 生命檔案的本機操作 | 檢查及結果 |
+| --- | --- |
+| `POST /life/social/preview` | 重查兩邊的出席、來源、足跡世代、手機與來往許可。已有對話只回傳狀態。符合生成條件才提供固定主題、期間內相遇次數、重試狀態和確認碼 |
+| `POST /life/social/permission` | 查核目前所選的一對，顯示關係來源與啟用狀態。只發出變更該對許可的確認碼，不打開手機或呼叫模型 |
+| `POST /life/social/toggle` | 消耗本次來往設定確認碼，以相同的手機授權流程儲存並通知兩邊更新。禁止用對話確認碼代替 |
+| `POST /life/social/generate` | 核對選中的場次、雙人關係、角色設定、模型及額度。確認碼只用一次。已變更的設定、過期或其他角色的確認不能開始生成 |
+| `POST /life/social/transcript` | 只回覆這一場仍有權閱讀的時間及每句 `self`、`text`。不提供活動內文、場次識別、他人行程或歷史名單 |
+
+所有路由的前綴是 `/api/characters/:id`，僅收 `{token,index}`。選取時使用社交足跡的五分鐘清單，兩種寫入分別需要九十秒內的確認，也不能超出原清單期限。改權限、重開或切換存檔後重新選擇。兩人只有相遇為依據時，兩邊都需要以同一份最新活動證明來往。已有關係或確認好友仍須有這場實際出席與雙方足跡許可。
+
+只從活動補充固定的場合、主題分類及期間次數，未識別的自訂標籤只給一般類別。模型仍會收到原本的角色設定和有效交談次數。沒有傳送社團名稱、該篇原文、標題、位置、時間、完整出席記錄或其他人的名單。角色人設若自行寫入相同內容仍可能送到模型。模型生成文字可能出錯，不能當成活動的逐字紀錄。
+
+### 儲存與升級
+
+1. 不新增資料表。`ai_chats.lines` 只有首行含內部的版本 2 標記。原手機許可之外，要求這一對的場次及兩份足跡授權版本仍可核對。一般來往沿用版本 1。舊版只認識版本 1 的讀取器不會顯示版本 2。資料庫裡的紀錄及備份可能仍包含私人資料，請妥善保管。
+2. `yw:phone-turns:v1` 為手動話題另外記下所選場次。保留當天名額，重試只能由原手機為原場次明確確認，不允許一般手機重試替代。請求取消或角色撤權時停止接收，寫入前再核對一次。每位角色每天一段與三次重試分開計算，已送出的請求仍可能計費。
+3. 這一版保留舊活動資料。調整主動聯絡時，只重設尚無該角色、該版本出席紀錄的報名起點。已提交的模擬出席不再因更新設定而失去原先的表態時間。舊版曾經改寫、現在已無法證實的時間不會猜測或回填。
+4. 連同 `index.app.js`、`yw-angel.js`、`yw-taphone.js`、角色手機、生命檔案及離線套件一起更新。遇到中斷可沿用原快取，恢復連線後重新整理。若需回退，先停用角色私聊，保留存檔。
+
+### 整合驗收
+
+```sh
+node --test tools/check/angel-events.test.mjs tools/check/angel-outings.test.mjs tools/check/phone-links.test.mjs
+node tools/check/angel-dialogue.e2e.mjs
+node tools/check/angel-dialogue-rights.e2e.mjs
+node tools/check/angel-dialogue-guard.e2e.mjs
+OFFLINE_ROLES=1 OFFLINE_OUTINGS=1 OFFLINE_DIALOGUE=1 node tools/check/offline-upgrade.e2e.mjs
+DIALOGUE_GUIDE=1 node tools/check/club-guide.e2e.mjs
+```
+
+設定 `KNOWLEDGE_MODEL_FILE` 和本機推理環境後，第一個端對端案例會將虛構角色經實際模型路由送到本機 GGUF。測試比較兩支手機的逐句方向、清單與模型欄位、取消、舊確認碼、重試、封鎖與撤回。未指定模型時使用隔離的測試供應器。未在正式站建立角色或代任何人傳訊息。

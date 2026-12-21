@@ -4,9 +4,9 @@ import {localBrowser} from './browser-fixture.mjs';
 import assert from 'node:assert/strict';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
-const outings=process.env.OUTINGS_GUIDE==='1';
-const slug=outings?'warmth-outings':'warmth-club';
-const edition=outings?'v1625':'v1624';
+const outings=process.env.OUTINGS_GUIDE==='1', dialogue=process.env.DIALOGUE_GUIDE==='1';
+const slug=dialogue?'warmth-dialogue':outings?'warmth-outings':'warmth-club';
+const edition=dialogue || outings?'v1626':'v1624';
 const {browser,page,base,srv}=await localBrowser({width:390,height:844},[],{mobileTouch:true});
 try{
   const errors=[];
@@ -32,11 +32,11 @@ try{
     console.log('✓',width,'six steps and complete images');
   }
   assert.deepEqual(errors,[]);
-  const dest=outings?process.env.OUTINGS_GUIDE_DIR:process.env.CLUB_GUIDE_DIR;
+  const dest=dialogue?process.env.DIALOGUE_GUIDE_DIR:outings?process.env.OUTINGS_GUIDE_DIR:process.env.CLUB_GUIDE_DIR;
   if(dest && process.env.CHECK_WEBKIT!=='1'){
     const root=new URL('../../docs/',import.meta.url);
     let html=await readFile(new URL(slug+'.html',root),'utf8');
-    const images=[...html.matchAll(/src="(warmth-(?:club|outings)\/[a-z]+\.png)"/g)];
+    const images=[...html.matchAll(/src="(warmth-(?:club|outings|dialogue)\/[a-z]+\.png)"/g)];
     assert.equal(images.length,6);
     for(const [,file] of images){
       assert(file.startsWith(slug+'/'));
