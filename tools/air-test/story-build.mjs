@@ -114,6 +114,7 @@ function render({id,title,lead},data,extras=''){
     .replace('/*EXPORTER*/',()=>extras);
 }
 const shell=render(tokens,'EPISODE_AUDIO');
+assert.equal(shell.split('"EPISODE_AUDIO"').length,2);
 for(const k of [...Object.values(tokens),'EPISODE_AUDIO']){
   assert.equal(shell.split(k).length,2,'portable slot '+k);
   assert(!catalog.some(e=>[e.title,e.lead,e.id].some(s=>s.includes(k))));
@@ -127,6 +128,12 @@ assert(!/<\/script/i.test(extras));
 function page(episode,inline){
   const data=inline?'data:audio/mpeg;base64,'+media.get(episode.id).toString('base64'):'';
   return render(episode,data,inline?'':extras);
+}
+if(process.env.SEASON_PORTABLE){
+  const dst=resolve(process.env.SEASON_PORTABLE);
+  assert(dst.endsWith('.html'));
+  const audio=catalog.map(e=>'data:audio/mpeg;base64,'+media.get(e.id).toString('base64'));
+  await writeFile(dst,render(letters,audio),{flag:'wx'});
 }
 for(const [episode,out] of [[letters,process.env.STORY_PORTABLE],[weather,process.env.WEATHER_PORTABLE],[platform,process.env.PLATFORM_PORTABLE]]){
   await check('docs/'+episode.slug+'.html',page(episode,false));

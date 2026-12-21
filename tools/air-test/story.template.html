@@ -32,7 +32,19 @@ footer{font-size:14px;opacity:.83;margin:.9rem .5rem}
 /*APP*/
 /*EXPORTER*/
 const first=/*ID*/,audioData=/*SOURCE*/,target=document.querySelector('main');
-if(audioData){
+if(Array.isArray(audioData)){
+  // This array exists only in the verified three-episode document.
+  // The player receives data URLs and no public download panel or network URL.
+  const episodes=storyList();
+  if(audioData.length!==episodes.length||!audioData.every(src=>typeof src==='string'&&src.startsWith('data:audio/mpeg;base64,'))){
+    target.textContent='合輯不完整，請重新製作離線檔。';
+  }else{
+    const files=new Map(episodes.map(({id},i)=>[id,audioData[i]]));
+    mountSeries(target,{id:first,embedded:true,store:browserMarks,
+      source:episode=>files.get(episode.id),
+      onEpisode:episode=>{document.title=episode.title+' · 潮線郵局離線合輯';}});
+  }
+}else if(audioData){
   mountStory(target,{id:first,url:audioData,storage:browserMarks(first),embedded:true});
 }else{
   const listener=mountSeries(target,{

@@ -61,9 +61,10 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
   const story=storyById(id);
   if(!story)throw Error('找不到這一集。');
   const {chapters,cues,total,lead}=story;
-  const adjacent=n=>onSwitch&&!embedded?adjacentStory(id,n):null;
+  const adjacent=n=>onSwitch?adjacentStory(id,n):null;
   const before=adjacent(-1),after=adjacent(1);
   const extra=after&&adjacentStory(after.id,1);
+  if(embedded&&!url?.startsWith('data:audio/mpeg;base64,'))throw Error('離線版缺少音檔。');
   url??=new URL('./'+story.src,import.meta.url).href;
   const root=document.createElement('article');
   root.className='af-story';
@@ -94,8 +95,8 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
       ${before||after?`<div class="af-series">
         ${before?`<button type="button" data-edition="${before.id}">開啟上一集　${before.title}</button>`:''}
         ${after?`<button type="button" data-edition="${after.id}">開啟下一集　${after.title}</button>
-          <label data-offer><input type="checkbox" data-chain autocomplete="off">播完自動接下一集（約 3.8 MB）</label>`:''}
-        ${extra?`<label data-run hidden><input type="checkbox" data-through autocomplete="off">第三集也接著播（再約 3.8 MB）</label>`:''}
+          <label data-offer><input type="checkbox" data-chain autocomplete="off">播完自動接下一集${embedded?'（已內含）':'（約 3.8 MB）'}</label>`:''}
+        ${extra?`<label data-run hidden><input type="checkbox" data-through autocomplete="off">第三集也接著播${embedded?'（已內含）':'（再約 3.8 MB）'}</label>`:''}
       </div>`:''}
       <div class="af-store" data-offline-panel hidden></div>
       <div data-tools>
@@ -208,11 +209,11 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     checking=bank.ready.finally(()=>{checking=null;});
   }
   const finder=mountCueIndex(q('.af-find'),{
-    id,on,visible,multiple:!!onLocate&&!embedded,position:sample,
+    id,on,visible,multiple:!!onLocate,position:sample,
     locate(episode,index){
       if(!visible())return;
       if(episode===id)locate(index,true);
-      else if(!embedded)onLocate?.(episode,index,speed.value);
+      else onLocate?.(episode,index,speed.value);
     }
   });
   function locate(index,focus=false){
@@ -587,7 +588,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
 
 // Only one episode owns an audio element. Destroy first so a late play()
 // result, file reader or marker write cannot update the next episode.
-export function mountSeries(target,{id='tide1',current=()=>true,radio,offline,personal=false,store,onEpisode,source,fragment=''}={}){
+export function mountSeries(target,{id='tide1',current=()=>true,radio,offline,personal=false,store,onEpisode,source,fragment='',embedded=false}={}){
   let player=null,active=null,closed=false,showing=id;
   function open(id,autoplay=false,rate='1',continueNext=false){
     const selected=storyById(id);
@@ -598,7 +599,7 @@ export function mountSeries(target,{id='tide1',current=()=>true,radio,offline,pe
     player?.destroy();
     const mine=()=>!closed&&active===session&&current();
     player=mountStory(target,{
-      id,personal,radio,offline,url:source?.(selected),storage:store?.(id),rate,current:mine,
+      id,personal,embedded,radio,offline,url:source?.(selected),storage:store?.(id),rate,current:mine,
       continueNext,
       onLocate(next,index,speed){
         if(!mine()||document.hidden||!target.isConnected)return;
