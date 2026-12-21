@@ -2,86 +2,14 @@
 // Keep the original book intact, including its own lock and revision data.
 const encoder = new TextEncoder()
 const bytes = (text) => encoder.encode(text).byteLength
-const limit = 12 * 1024 * 1024
-const types = new Set(['p', 'h1', 'h2', 'h3', 'todo', 'bul', 'num', 'quote'])
-const plain = (v) =>
-  typeof v === 'string' && !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\p{Cs}]/u.test(v)
-const sourceId = /^[A-Za-z0-9_-]{1,96}$/
+import { limit, types, plain, sourceId, check, notebook, visible } from './os/notes/book.mjs'
 const copyKey = /^ncb([a-f0-9]{28})_[a-f0-9]{32}$/
-const incomplete = 'SAVE_NOTE_FORMAT'
 const stale = 'SAVE_STALE'
-
-function check(ok, code = incomplete) {
-  if (!ok) throw Object.assign(Error(code), { code })
-}
-// Accept pretty-printed books without matching across a string boundary.
-// Normally Notes stores the canonical form, so no scan is needed.
-function lossless(value, raw) {
-  let encoded
-  try {
-    encoded = JSON.stringify(value)
-  } catch {
-    return false
-  }
-  if (encoded === raw) return true
-  let j = 0,
-    quoted = false
-  for (let i = 0; i < raw.length; i++) {
-    const c = raw[i]
-    if (!quoted && /\s/.test(c)) continue
-    if (c !== encoded[j++]) return false
-    if (c === '"') quoted = !quoted
-    else if (quoted && c === '\\' && raw[++i] !== encoded[j++]) return false
-  }
-  return j === encoded.length
-}
-function notebook(raw, valid, preserve = false) {
-  if (raw === null)
-    return {
-      v: 2,
-      folders: [],
-      tags: [],
-      notes: [],
-      tpls: [],
-      sort: {},
-      view: 'grid',
-      pass: '',
-      budget: 6000,
-      sampleV: 1,
-    }
-  check(typeof raw === 'string')
-  check(raw.length <= limit, 'SAVE_MERGE_LIMIT')
-  let obj
-  try {
-    obj = JSON.parse(raw)
-  } catch {
-    check(false)
-  }
-  check(obj && obj.v === 2 && Array.isArray(obj.notes))
-  check(obj.notes.length <= 2000, 'SAVE_MERGE_LIMIT')
-  check(valid(obj))
-  // Never rewrite other notes if decoding changed values (for example a
-  // duplicate key, a rounded integer or a non-finite number).
-  if (preserve) check(lossless(obj, raw))
-  return obj
-}
 // Never make an older cloud copy a way around a local lock or deletion.
 // A generated note identifier contains only two opaque digest prefixes.
 // They tie future copies to their source across full-device restores.
 async function family(hash, id) {
   return copyKey.exec(id)?.[1] || (await hash(JSON.stringify(['memo', id]))).slice(0, 28)
-}
-function visible(n) {
-  return (
-    n.lock === false &&
-    n.del === 0 &&
-    n.arch === false &&
-    n.smart !== 'diary' &&
-    !n.private &&
-    !n.hidden &&
-    (!n.share || (typeof n.share === 'object' && !Object.keys(n.share).length)) &&
-    [n.cmts, n.sugs].every((a) => a == null || (Array.isArray(a) && !a.length))
-  )
 }
 function candidate(n) {
   if (
