@@ -125,6 +125,13 @@ try{
   assert.match(await carry.innerText(),/隨行收聽[\s\S]+收合[\s\S]+靈動島[\s\S]+本段結束[\s\S]+「播到」[\s\S]+重新計時[\s\S]+重試[\s\S]+本機合成[\s\S]+換帳號/);
   assert(await carry.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await carry.locator('summary').tap();
+  const mix=q('#mix');
+  await mix.locator('summary').tap();
+  assert.match(await mix.innerText(),/自排歌單[\s\S]+套用並播放[\s\S]+FM1-91[\s\S]+貼上歌單[\s\S]+餘溫檔案/);
+  assert(await mix.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
+  assert.deepEqual(await mix.locator('a').evaluateAll(xs=>xs.map(a=>a.getAttribute('href'))),
+    ['angel-fm.html#mix=FM1-91','angel-fm.html#mix=FM1-528']);
+  await mix.locator('summary').tap();
   const practice=q('#repeat');
   await practice.locator('summary').tap();
   assert.match(await practice.innerText(),/選段重聽[\s\S]+按「播放選段」[\s\S]+不錄音[\s\S]+逐句重聽星號標記[\s\S]+自動連播/);
@@ -227,7 +234,7 @@ try{
   assert(await group.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await group.locator('summary').tap();
   assert.equal(requests.length,0);
-  for(const name of ['relay','partners','shelf','carry','find','podcast','questions','repeat']){
+  for(const name of ['relay','partners','shelf','carry','find','podcast','questions','repeat','mix']){
     await page.goto(guide+'#'+name);
     await q('#'+name+'[open]').waitFor();
     assert(await q('#'+name+' summary').evaluate(el=>{
