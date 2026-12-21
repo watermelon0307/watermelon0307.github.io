@@ -104,6 +104,15 @@ await withAngel(async page=>{
       });
       if(process.env.FM_SHOTS)await page.screenshot({path:join(process.env.FM_SHOTS,'island-'+width+'.png'),scale:'css'});
       const oldButton=await island.locator('.isl-v:not(.out) [data-a=m-toggle]').elementHandle();
+      // A desktop style update must not collapse the open FM control
+      // between pointer positioning and the actual touch.
+      await page.evaluate(async()=>{
+        const html=document.documentElement;
+        html.classList.add('fm-test-layout-change');
+        await new Promise(done=>requestAnimationFrame(done));
+        html.classList.remove('fm-test-layout-change');
+      });
+      assert(await oldButton.evaluate(el=>el.isConnected&&!el.closest('.out')),'An unrelated desktop class closed the FM controls.');
       await island.locator('.isl-v:not(.out) [data-a=m-toggle]').tap();
       await island.locator('.isl-v:not(.out) [data-a=m-toggle][aria-label="播放"]').waitFor();
       assert(await oldButton.evaluate(el=>el.isConnected&&!el.closest('.out')));

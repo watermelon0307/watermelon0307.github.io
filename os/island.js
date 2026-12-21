@@ -1062,8 +1062,12 @@
     new MutationObserver(() => {
       const lg = html.classList.contains("wos-legacy");
       if (wasLegacy && !lg && [...acts.values()].some((a) => a.kind === "call")) poll();
+      // Desktop transitions and theme updates can change the document
+      // class list while a finger is moving to an FM control. Keep the
+      // same target until an actual mode change or a user dismissal.
+      const radio = expandedId === "music" && acts.get("music")?.st?.radio;
+      if (!lg && (!radio || wasLegacy || !canShow())) collapse();
       wasLegacy = lg;
-      if (!lg) collapse();
       render();
     }).observe(html, { attributes: true, attributeFilter: ["class"] });
     matchMedia("(prefers-reduced-motion: reduce)").addEventListener?.("change", place);
