@@ -86,6 +86,11 @@ try{
   assert.match(await partners.innerText(),/常用搭檔[\s\S]+2 到 4[\s\S]+記住這組[\s\S]+12 組[\s\S]+選用這組[\s\S]+短評額度[\s\S]+不會播放[\s\S]+移除/);
   assert(await partners.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await partners.locator('summary').tap();
+  const recording=q('#review');
+  await recording.locator('summary').tap();
+  assert.match(await recording.innerText(),/節目回看[\s\S]+主持與配樂[\s\S]+只聽配樂[\s\S]+找段落[\s\S]+已播曲目[\s\S]+撤回/);
+  assert(await recording.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
+  await recording.locator('summary').tap();
   const shelf=q('#shelf');
   await shelf.locator('summary').tap();
   assert.match(await shelf.innerText(),/接著聽[\s\S]+書籤[\s\S]+稍後播放[\s\S]+開啟第 2 段[\s\S]+從第 2 段播放[\s\S]+重新整理[\s\S]+封鎖/);
