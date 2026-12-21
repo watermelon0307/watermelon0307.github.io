@@ -1358,6 +1358,40 @@
     }
   });
   // 同一分頁內的快捷入口只放一份要求。舊網頁的 localStorage 交接仍可讀取。
+  // Search hand-offs are receipts in this live tab. Do not copy queries,
+  // names, result text or record ids into a URL, history or web storage.
+  const findKey=Symbol.for('warmth.os.find.v1');
+  const validVisit=v=>typeof v==='string'&&/^[0-9a-f]{40}$/.test(v);
+  const findIntent=Object.freeze({
+    send({page,token}={}){
+      const owner=draftOwner();
+      if(!host || PAGE!=='Home' || !owner || !validVisit(token) ||
+          !['Files','LifeFile','Main'].includes(page))return false;
+      try{
+        TOP[findKey]=JSON.stringify({owner,page,token,at:Date.now()});
+        return true;
+      }catch{return false;}
+    },
+    take(){
+      if(!host || !['Files','LifeFile','Main'].includes(PAGE))return null;
+      try {
+        const raw=TOP[findKey];
+        if(typeof raw!=='string')return null;
+        const {owner,page,token,at}=JSON.parse(raw),age=Date.now()-at;
+        if(page!==PAGE)return null;
+        delete TOP[findKey];
+        return owner && owner===draftOwner() && validVisit(token) &&
+          Number.isSafeInteger(age)&&age>=0&&age<30000 ? token : null;
+      }catch{return null;}
+    },
+    async resolve(token){
+      const owner=draftOwner();
+      if(!host||!owner||!validVisit(token))throw Error('find_changed');
+      const found=await api('/api/core/find',{body:{op:'take',token,page:PAGE}});
+      if(owner!==draftOwner()||!found?.id||detached)throw Error('find_changed');
+      return found;
+    }
+  });
   const conversationKey = 'warmth.openConv';
   const conversationIntent = Object.freeze({
     key:conversationKey,
@@ -1736,6 +1770,7 @@
     draftOwner: draftOwner,
     conversationIntent: conversationIntent,
     receiptIntent: receiptIntent,
+    findIntent: findIntent,
     draftChecksum: draftChecksum,
     localDrafts: localDrafts,
     dormantDrafts: dormantDrafts,

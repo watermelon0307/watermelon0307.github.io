@@ -161,7 +161,7 @@
     themes.addEventListener('click', function () { W.go(atlas.href, themes); });
     root.appendChild(themes);
     var btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'hl-btn'; btn.setAttribute('aria-label', '搜尋 App（App 資料庫）');
+    btn.type = 'button'; btn.className = 'hl-btn'; btn.setAttribute('aria-label', '搜尋 App、角色、檔案與訊息（App 資料庫）');
     btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
     btn.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>';
     root.appendChild(btn);
@@ -191,7 +191,7 @@
     setInterval(sync, 300);
 
     var pane = document.createElement('div');
-    pane.className = 'hl-pane'; pane.setAttribute('role', 'dialog'); pane.setAttribute('aria-label', 'App 資料庫'); pane.hidden = true;
+    pane.className = 'hl-pane'; pane.setAttribute('role', 'dialog'); pane.setAttribute('aria-modal','true'); pane.setAttribute('aria-label', '搜尋與 App 資料庫'); pane.hidden = true;
     root.appendChild(pane);
 
     function tile(id) {
@@ -202,7 +202,7 @@
     var off = {};
     function build() {
       off = inst.offHome ? inst.offHome() : {};
-      var used = {}, html = '<div class="hl-top"><label class="hl-q"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" placeholder="搜尋 App" enterkeyhint="search" autocomplete="off"></label><button type="button" class="hl-close">完成</button></div><div class="hl-scroll">';
+      var used = {}, html = '<div class="hl-top"><label class="hl-q"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" aria-label="搜尋 App" spellcheck="false" autocorrect="off" autocapitalize="none" maxlength="96" placeholder="搜尋 App" enterkeyhint="search" autocomplete="off"></label><button type="button" class="hl-close">完成</button></div><div class="hl-scroll">';
       GROUPS.forEach(function (g) {
         var t = g[2].map(function (id) { used[id] = 1; return tile(id); }).join('');
         if (t) html += '<section class="hl-g" data-g="' + g[0] + '"><h4>' + g[1] + '</h4><div class="hl-grid">' + t + '</div></section>';
@@ -214,15 +214,26 @@
       pane.querySelector('input').addEventListener('input', filter);
     }
     function filter() {
-      var q = pane.querySelector('input').value.trim().toLowerCase(), any = false;
+      var fold = window.top.WarmthSearch?.fold || function (s) { return s.normalize('NFKC').toLowerCase(); };
+      var q = fold(pane.querySelector('input').value.trim()), any = false;
       Array.prototype.forEach.call(pane.querySelectorAll('.hl-g'), function (g) {
         var n = 0;
-        Array.prototype.forEach.call(g.querySelectorAll('.hl-app'), function (b) { var on = !q || b.getAttribute('data-n').toLowerCase().indexOf(q) >= 0; b.hidden = !on; if (on) n++; });
+        Array.prototype.forEach.call(g.querySelectorAll('.hl-app'), function (b) { var on = !q || fold(b.getAttribute('data-n')).indexOf(q) >= 0; b.hidden = !on; if (on) n++; });
         g.hidden = !n; if (n) any = true;
       });
       pane.querySelector('.hl-none').classList.toggle('on', !any);
     }
-    var hideTimer, returnFocus = false;
+    var hideTimer, returnFocus = false, finder;
+    function visit(page, button, keyboard) {
+      returnFocus = keyboard;
+      try { W.go(page, button); }
+      finally { close(); }
+    }
+    W.onOwnerChange(function () { close(); });
+    W.onVisibility(function (show) { if (!show) close(); });
+    W.on(function (event) {
+      if (finder && ['refresh','message','message_update','messages_removed'].includes(event.type)) finder.refresh();
+    });
     function open(e) {
       if (pane.classList.contains('on')) return;
       clearTimeout(hideTimer);
@@ -231,21 +242,40 @@
       pane.inert = false; pane.hidden = false;
       void pane.offsetWidth;
       pane.classList.add('on');
+      document.dispatchEvent(new Event('wos:library'));
       btn.setAttribute('aria-expanded', 'true');
       // 鍵盤開啟時可直接搜尋。觸控開啟時不主動叫出螢幕鍵盤。
-      if (e.detail === 0) pane.querySelector('input').focus({ preventScroll: true });
+      var input = pane.querySelector('input');
+      if (e.detail === 0) input.focus({ preventScroll: true });
+      if (W.live) import('./finder/panel.mjs').then(function (mod) {
+        if (input.isConnected && pane.classList.contains('on')) finder = mod.mount({W,pane,esc,visit});
+      }).catch(function () {
+        if (input.isConnected && pane.classList.contains('on')) W.toast('暫時只能搜尋 App，請稍後重試');
+      });
     }
     function close(focus) {
       if (!pane.classList.contains('on')) return;
       pane.classList.remove('on');
+      if (finder) { finder.dispose(); finder = null; }
+      pane.querySelector('input').value = '';
       pane.inert = true;
       btn.setAttribute('aria-expanded', 'false');
       if (focus && !btn.hidden) btn.focus({ preventScroll: true });
       hideTimer = setTimeout(function () { pane.hidden = true; }, 320);
     }
     btn.addEventListener('click', open);
-    pane.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape' || e.isComposing) return;
+    document.addEventListener('keydown', function (e) {
+      if (!pane.classList.contains('on') || e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Tab') {
+        var views = Array.from(pane.querySelectorAll('input,button:not([disabled])')).filter(function (el) { return el.getClientRects().length; });
+        if (!views.length) return;
+        var first = views[0], last = views[views.length - 1];
+        if (!pane.contains(document.activeElement) || document.activeElement === (e.shiftKey ? first : last)) {
+          e.preventDefault(); (e.shiftKey ? last : first).focus();
+        }
+        return;
+      }
+      if (e.key !== 'Escape') return;
       e.preventDefault(); e.stopPropagation();
       close(true);
     });
@@ -298,6 +328,36 @@
       '.hl-app b{max-width:78px;font-size:11.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '.hl-app[hidden],.hl-g[hidden]{display:none}',
       '.hl-none{display:none;margin:40px 0;text-align:center;font-size:13px;color:var(--wk-ink-2)}.hl-none.on{display:block}',
+      `.hl-pane[data-find-mode]:not([data-find-mode=apps]){background:var(--wk-bg1)}
+.hl-pane.on .hl-q input:focus-visible{outline:none!important}
+.hl-filters{display:flex;gap:2px;margin-top:12px;flex:none;overflow-x:auto;scrollbar-width:none}
+.hl-pane .hl-filters button,.hl-results button,.hl-clear{border:0;background:none;font:500 13px/1.4 var(--wk-sans);color:var(--wk-acc);min-height:44px;min-width:44px;cursor:pointer;border-radius:14px;padding:0 8px}
+.hl-pane .hl-filters button{color:var(--wk-ink-2);flex:1 0 auto;white-space:nowrap;padding:0 4px}
+.hl-pane .hl-filters button[aria-pressed=true]{color:var(--wk-ink);background:var(--wk-surface);box-shadow:inset 0 0 0 1px var(--wk-line);font-weight:650}
+.hl-pane .hl-filters button:focus-visible,.hl-pane .hl-results button:focus-visible,.hl-clear:focus-visible,.hl-q:focus-within{outline:2px solid var(--wk-acc);outline-offset:-2px}
+.hl-pane[data-find-mode]:not([data-find-mode=apps]) .hl-none,.hl-pane[data-find-mode]:not([data-find-mode=apps]):not([data-find-mode=all]) .hl-g,.hl-clear[hidden]{display:none}
+.hl-clear{padding:0;margin:0 -12px 0 -6px;font-size:22px;color:var(--wk-ink-2)}
+.hl-live{position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;white-space:nowrap}
+.hl-notice{display:flex;align-items:center;flex-direction:column;text-align:center;gap:10px;padding:22px 12px;font:400 14px/1.65 var(--wk-sans);color:var(--wk-ink-2)}
+.hl-block{margin:12px 0;padding:0 6px 6px;border-radius:22px;background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow)}
+.hl-row,.hl-first,.hl-pages{display:flex;align-items:center;justify-content:space-between;min-width:0;gap:8px}
+.hl-row{min-height:44px;padding:0 4px 0 10px}
+.hl-row h4{margin:0;font:600 15px/1.35 var(--wk-serif)}
+.hl-results .hl-hit{color:var(--wk-ink);text-align:start;display:flex;flex-direction:column;gap:5px;width:100%;padding:10px}
+.hl-results .hl-hit + .hl-hit{border-top:1px solid var(--wk-line);border-radius:0}
+.hl-results button:active{background:var(--wk-surface-2)}
+.hl-first{width:100%;align-items:baseline}
+.hl-name,.hl-path,.hl-time{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.hl-name{font:600 15px/1.5 var(--wk-sans);display:flex;min-width:0}
+.hl-name bdi{overflow:hidden;text-overflow:ellipsis}
+.hl-name small{flex:none;margin-inline-start:4px}
+.hl-time{flex:none;max-width:45%;font-variant-numeric:tabular-nums}
+.hl-path,.hl-time,.hl-ordinal{color:var(--wk-ink-2);font:400 12px/1.5 var(--wk-sans)}
+.hl-text{font:400 14px/1.5 var(--wk-sans);overflow-wrap:anywhere;max-width:100%}
+.hl-text .hl-by{color:var(--wk-ink-2)}
+.hl-results mark{color:inherit;background:color-mix(in srgb,var(--wk-acc) 22%,transparent);border-radius:3px;font-weight:600}
+.hl-pages{padding:4px}
+.hl-pages .hl-next{margin-inline-start:auto}`,
       '@media (prefers-reduced-motion:reduce){.hl-pane{transition:none}}'
     ].join('\n');
     document.head.appendChild(s);

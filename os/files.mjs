@@ -113,6 +113,25 @@ function render() {
   </div>
   <div class="line">${state.cursor>0&&button('prev',t('prev'))}${d.next!=null&&button('next',t('next'))}</div>`);
 }
+// Preserve an existing draft. Recheck the actual row before opening it,
+// including when a cached file window is reactivated.
+async function visitResult(request) {
+  try {
+    const hit=await W.findIntent.resolve(request);
+    if (!active())return;
+    if(hit.kind==='folder')return await navigate(hit.id);
+    await navigate(hit.parent);
+    if(!active())return;
+    const epoch=state.epoch,data=await W.api(api+'/'+hit.id);
+    if(!check(epoch))return;
+    if(data.rev!==hit.rev||data.parent!==hit.parent||data.kind!==hit.kind)throw Error('changed');
+    doc(data);
+  } catch {
+    if(!active())return;
+    if(!state.data)await navigate();
+    say(I.t('find.expired'),true);
+  }
+}
 async function load(reset=false) {
   if (!active())return;
   const epoch=++state.epoch;
@@ -371,6 +390,11 @@ else {
   W.onVisibility(on=>{
     state.live=on;
     if (state.closed||!on)return;
+    const request=W.findIntent?.take();
+    if(request){
+      if (state.busy||dialog.open)return W.toast(I.t('find.editing'));
+      return run(()=>visitResult(request));
+    }
     if (!dialog.open) run(()=>load());
   });
 }

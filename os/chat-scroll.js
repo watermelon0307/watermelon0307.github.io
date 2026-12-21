@@ -747,6 +747,9 @@
     // 其他功能要捲到某一則（搜尋結果跳到那則訊息）時先叫 release()，免得被拉回最新
     W.chatScroll = {...S,
       force() { latest(); S.force(); },
+      // A cold search can see the thread data before componentDidUpdate
+      // commits that conversation's scrolling and reading position.
+      readyFor:key=>snap.view==='chat' && snap.who===key,
       capture:reading.capture,
       release
     };

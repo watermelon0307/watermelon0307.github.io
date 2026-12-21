@@ -1393,9 +1393,34 @@
     const last = lsGet(LAST);
     return takeTarget() || q || (last ? { id: last, tab: '', last: true } : null);
   }
+  let takingResult=false;
+  // A shortcut never replaces an open planner or unfinished biography.
+  function visitResult() {
+    if (takingResult) return true;
+    const request=W?.findIntent?.take();
+    if (!request) return false;
+    const expired=()=>window.WarmthI18n?.t('find.expired')||'結果已變動，請重新搜尋。';
+    const inUse=()=>sheetOn||draftJob||S.draft||social;
+    if (inUse()) {
+      toast(window.WarmthI18n?.t('find.editing')||'請先完成或關閉原本的編輯。');
+      return true;
+    }
+    takingResult=true;
+    const before=seq;
+    W.findIntent.resolve(request).then(found=>{
+      if (!valid() || before!==seq || inUse())return;
+      loadList();
+      return load(found.id,false,'story');
+    }).catch(()=>{
+      if(!valid()||before!==seq)return;
+      if(S.d)toast(expired());else renderError(expired());
+    }).finally(()=>{takingResult=false;});
+    return true;
+  }
   async function start() {
     if (!valid()) return;
     renderLoading();
+    if (visitResult())return;
     let t = target();
     if (!t || t.last) {
       const list = await loadList();
@@ -1410,7 +1435,7 @@
     load(t.id, false, t.tab);
   }
   function resume() {
-    if (retired || parked || covered || document.hidden) return;
+    if (retired || parked || covered || document.hidden || visitResult()) return;
     const t = takeTarget();
     if (t && t.id !== S.id) { closeSheet(); if (draftJob) { draftJob.abort(); draftJob = null; } S.draft = null; load(t.id, false, t.tab); return; }
     if (t && TAB_HTML[t.tab] && S.d) { closeSheet(); setTab(t.tab); }
