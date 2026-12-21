@@ -156,14 +156,52 @@ await withDevices(async (open) => {
   assert.deepEqual(await notebook(b), phone)
   assert.equal(writes(b), 0)
   console.log('✓ Verified one settings chunk, both previews, local privacy and cancellation before copying.')
-  await compare(b)
+
+  // An unrelated edit can auto-sync during review, before the phone reopens the sheet.
+  // Exercise that interleaving deliberately so timing on a slow device cannot decide the test.
+  const firstRev = (await b.status()).cloud.rev
+  const currentRev = (await a.status()).cloud.rev
+  assert(
+    await a.page.evaluate(async () =>
+      (await fetch('/api/todos', {
+        method: 'POST',
+        body: JSON.stringify({ title: '取回開會資料' }),
+        headers: { 'Content-Type': 'application/json' },
+      })).ok,
+    ),
+  )
+  await a.page.waitForFunction(
+    (rev) => YWCloud.status().cloud?.rev > rev && YWCloud.status().state === 'idle',
+    currentRev,
+    { timeout: 36000 },
+  )
+  const autoRev = (await a.status()).cloud.rev
+  assert(autoRev > firstRev)
+  assert.deepEqual(await notebook(a), desk)
+  assert.equal((await b.status()).cloud.rev, firstRev)
+  await b.click('compare-notes')
+  await view.locator('[role=alert]').waitFor()
+  assert.match(await view.innerText(), /存檔已變更/)
+  assert.equal(writes(b), 0)
+  assert.deepEqual(await notebook(b), phone)
+  const beforeRetry = fetches(b)
+  await action(b, 'retry')
+  await ready(b)
+  assert.equal(fetches(b) - beforeRetry, 1)
+  assert.equal((await b.status()).cloud.rev, autoRev)
+  assert.equal(await view.locator('input:checked').count(), 0)
+  assert.equal(writes(b), 0)
+  console.log('✓ Desktop auto-sync invalidated the first comparison. Refresh required an explicit retry.')
   await select(b, title)
   await action(b, 'review')
   desk.notes[1].blocks[0].v = '河堤的花開了。'
   await use(a, desk)
   assert.equal(await sync(a), 'idle')
   const rev = (await a.status()).cloud.rev
-  assert(rev > 1)
+  assert(rev > autoRev)
+  // Keep the source revision fixed while the phone tests its own conflicting edit and reload.
+  const desktopWrites = writes(a)
+  await a.page.close()
   await action(b, 'add')
   await view.locator('[role=alert]').waitFor()
   assert.match(await view.innerText(), /存檔已變更/)
@@ -259,9 +297,10 @@ await withDevices(async (open) => {
   assert.deepEqual(await notebook(b), edited)
   assert.equal(writes(b), 0)
   assert(await b.page.evaluate(() => !!localStorage.getItem('warmth.cloud.review')))
-  assert.equal((await a.status()).cloud.rev, rev)
+  assert.equal(writes(a), desktopWrites)
   await b.page.waitForFunction(() => YWCloud.status().state === 'wait')
   await compare(b)
+  assert.equal((await b.status()).cloud.rev, rev)
   assert.doesNotMatch(await view.innerText(), /讀書會的海報|河岸散步/)
   await action(b, 'back')
   await b.click('later')
