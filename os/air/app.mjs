@@ -1,5 +1,6 @@
 import {h,set} from '../shared/markup.mjs';
 import {AirSession,fault,mayWrite,seatFor,canInvite} from './session.mjs';
+import {openBookmarks} from './bookmarks.mjs';
 import {ReplayDeck,pageSize,stampMs} from './replay.mjs';
 import {ScorePlayer,deckAt} from './music.mjs';
 import {lang,t} from './strings.mjs';
@@ -378,7 +379,7 @@ async function readySource(type,show) {
     if (type==='replay') {
       if (!a.entries.length)throw fault('CHANGED');
       const deck=new ReplayDeck(a.entries);
-      const r=dialog('replay',t('節目回看'),v.replay({deck},music.level),{reviewed:true,deck,sound:false});
+      const r=dialog('replay',t('節目回看'),v.replay({deck,show},music.level),{reviewed:true,deck,sound:false});
       replay(r);
     } else {
       const doc=m.archive(a,{track:v.song,date:v.stamp(show.started)});
@@ -450,6 +451,29 @@ async function replayControl(key,id,r){
   if(!active(r)||r.type!=='replay'||r.enabling)return;
   const d=r.deck;
   status();
+  if(r.marks)return r.marks.act(key,id);
+  if(key==='replayMarks'&&r.show.bookmarks===1){
+    browse(r,false);
+    const region=$('#replayMarks');
+    $('.review').hidden=true;region.hidden=false;
+    const box=openBookmarks({
+      session:s,show:r.show,deck:d,region,
+      active:()=>active(r)&&r.marks===box,
+      finish(){
+        r.marks=null;
+        region.hidden=true;region.replaceChildren();
+        $('.review').hidden=false;
+        browse(r,false);
+      },
+      expired(e){
+        close();
+        error(e.code==='LINK_AIR_ACCESS'?e:fault('POSITION'));
+        s.plan(0);
+      }
+    });
+    r.marks=box;
+    return box.start();
+  }
   if(key==='replayLookup')return browse(r,$('#replayIndex').hidden);
   if(key==='replayPage'){
     const page=Number(id);
@@ -914,6 +938,7 @@ sheet.addEventListener('cancel',e=>{e.preventDefault();close();});
 document.addEventListener('warmth:lang',()=>{close();render();});
 W.hasBack=()=>true;
 W.handleBack=()=>{
+  if (modal?.marks){modal.marks.act('markBack');return true;}
   if (modal){close();return true;}
   if (!s.alive) return false;
   if (!s.target&&!s.pending&&!task)return false;

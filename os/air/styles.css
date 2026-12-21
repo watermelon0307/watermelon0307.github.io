@@ -208,3 +208,12 @@
 #air #replayResults button.replayHit{display:grid;text-align:start;justify-content:stretch;gap:2px}
 #air .replayHit span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #air #replayResults .row{justify-content:space-between}
+
+#air .reviewLinks button{flex:1}
+#air #replayMarks{display:grid;gap:12px}
+#air #replayMarks .passage,#air #replayMarks button.markJump{white-space:normal;display:grid;justify-content:stretch;text-align:start;gap:7px}
+#air #replayMarks .savedSpot{display:flex;align-items:center;gap:6px}
+#air #replayMarks .savedSpot .flat{flex:none;padding:6px;color:var(--hot)}
+#air #replayMarks .markJump{flex:1;background:var(--soft)}
+#air #replayMarks .savedNote{color:var(--blue);font-weight:600}
+#air #replayMarks [role=alert]{color:var(--hot)}

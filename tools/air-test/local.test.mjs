@@ -163,7 +163,7 @@ test('original scores fit the clock and all supported languages resolve every la
   assert.ok(rows.length>=200);
   assert.equal(new Set(rows.map(r=>r[0])).size,rows.length);
   const keys=new Set(rows.map(r=>r[0]));
-  for(const k of (script('app')+'\n'+script('views')+'\n'+script('poll')+'\n'+script('replay')).matchAll(/\bt\('([^']+)'\)/g))assert.ok(keys.has(k[1]),k[1]);
+  for(const k of (script('app')+'\n'+script('views')+'\n'+script('poll')+'\n'+script('replay')+'\n'+script('bookmarks')).matchAll(/\bt\('([^']+)'\)/g))assert.ok(keys.has(k[1]),k[1]);
   for(const [i,lang] of ['zh-Hant','zh-Hans','ja','ko','en'].entries()){
     globalThis.WarmthI18n={lang:()=>lang};
     for(const row of rows){assert.ok(row[i]?.trim());assert.equal(t(row[0]),row[i]);}

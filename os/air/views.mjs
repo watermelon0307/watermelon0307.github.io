@@ -405,8 +405,12 @@ export function replay(r,level){
       <label class="row level" hidden>${t('配樂音量')}<input id="replayLevel" type="range" min="0" max="100" value="${Math.round(level*100)}"></label>
     </div>
     <small id="replayHint"></small>
-    <button type="button" class="lookup" data-act="replayLookup" aria-controls="replayIndex" aria-expanded="false">${t('找段落')}</button>
+    <div class="row reviewLinks">
+      <button type="button" class="lookup" data-act="replayLookup" aria-controls="replayIndex" aria-expanded="false">${t('找段落')}</button>
+      ${r.show?.bookmarks===1&&button('replayMarks',t('私人書籤'),'lookup','','pin')}
+    </div>
   </div>
+  <section id="replayMarks" hidden></section>
   <section id="replayIndex" hidden>
     <label>${t('搜尋稿件、暱稱或曲名')}<input type="search" id="replayQuery" maxlength="100"
       spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></label>

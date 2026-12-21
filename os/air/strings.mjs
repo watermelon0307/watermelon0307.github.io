@@ -1,5 +1,27 @@
 // Traditional Chinese is the canonical key. Translations are loaded with air only.
 const rows=`
+點書籤可跳到原來的位置，按播放才會繼續。|点书签可跳到原来的位置，按播放才会继续。|しおりで移動し、再生を押すと続きが始まります。|북마크를 누르면 그 위치로 이동해요. 재생을 눌러 계속하세요.|Tap a bookmark to jump. Press play to continue.
+私人書籤|私人书签|自分のしおり|비공개 북마크|Private bookmarks
+回到節目|回到节目|番組に戻る|방송으로 돌아가기|Back to replay
+移除這場全部私人書籤？包含目前隱藏的書籤。|移除这场全部私人书签？包含目前隐藏的书签。|この番組のしおりを、非表示のものを含めてすべて削除しますか？|숨겨진 항목을 포함해 이 방송의 모든 북마크를 지울까요?|Remove every bookmark for this show, including hidden ones?
+移除這個私人書籤？|移除这个私人书签？|このしおりを削除しますか？|이 북마크를 지울까요?|Remove this private bookmark?
+只在你的帳號同步段落與配樂位置。每場最多十二個，不會通知群友。|只在你的帐号同步段落与配乐位置。每场最多十二个，不会通知群友。|場面と曲の位置は自分のアカウント内でのみ同期されます。番組ごとに12件まで。グループに通知されません。|내 계정에만 구간과 음악 위치를 동기화해요. 방송당 최대 12개이며 그룹에 알리지 않아요.|Only your account syncs these entries and music positions. Up to 12 per show. Group members get no notification.
+已記住這裡|已记住这里|ここにしおりがあります|여기에 저장했어요|Already bookmarked here
+本場書籤已滿，請先移除一個。|本场书签已满，请先移除一个。|この番組のしおりがいっぱいです。先に1件削除してください。|이 방송의 북마크가 가득 찼어요. 먼저 하나를 지워 주세요.|Remove a bookmark before saving another one for this show.
+更新書籤到這裡|更新书签到这里|しおりをここに移す|이 위치로 변경|Move bookmark here
+記住這裡|记住这里|ここにしおりを挟む|여기 저장|Bookmark here
+停在文字或已播曲目時可以新增書籤。|停在文字或已播曲目时可以新增书签。|本文または放送された曲のところで、しおりを追加できます。|글이나 방송된 곡에서 북마크를 추가할 수 있어요.|Pause on a post or an aired track to save a bookmark.
+這場的書籤|这场的书签|この番組のしおり|이 방송의 북마크|This show
+重新讀取|重新读取|再読み込み|다시 불러오기|Reload
+部分段落目前無法查看，隱藏的書籤仍占名額。|部分段落目前无法查看，隐藏的书签仍占名额。|非表示のしおりは上限に含まれます。対応する場面は現在表示できません。|현재 볼 수 없는 구간의 북마크도 한도에 포함돼요.|Some entries are unavailable. Hidden bookmarks still count.
+移除|移除|削除|삭제|Remove
+清空本場書籤|清空本场书签|この番組のしおりをすべて削除|이 방송의 북마크 모두 지우기|Clear bookmarks for this show
+還沒有書籤。|还没有书签。|しおりはまだありません。|아직 북마크가 없어요.|No bookmarks yet.
+正在同步書籤…|正在同步书签…|しおりを同期中…|북마크 동기화 중…|Syncing bookmarks…
+正在讀取書籤…|正在读取书签…|しおりを読み込み中…|북마크 불러오는 중…|Loading bookmarks…
+書籤已同步。|书签已同步。|しおりを同期しました。|북마크를 동기화했어요.|Bookmarks synced.
+另一台裝置已更改書籤，請重新讀取後再決定。|另一台设备已更改书签，请重新读取后再决定。|別の端末でしおりが変更されました。再読み込みして確認してください。|다른 기기에서 북마크가 바뀌었어요. 다시 불러온 뒤 확인해 주세요.|Bookmarks changed on another device. Reload to review them first.
+還不能確認這次變更。重試會沿用原操作編號，也可以重新讀取。|还不能确认这次变更。重试会沿用原操作编号，也可以重新读取。|更新結果を確認できません。同じ操作番号で再試行するか、再読み込みしてください。|변경 결과를 확인하지 못했어요. 같은 요청 번호로 다시 시도하거나 다시 불러오세요.|This change is unconfirmed. Retry with the same request ID or reload.
 已播曲目|已播曲目|放送した曲|방송한 곡|Tracks played
 全部紀錄|全部记录|すべての記録|전체 기록|All entries
 主持與配樂|主持与配乐|司会と音楽|진행과 음악|Hosts and music
