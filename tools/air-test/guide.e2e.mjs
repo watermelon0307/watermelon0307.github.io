@@ -111,6 +111,7 @@ try{
   assert.equal(await q('a[href$=".wav"][download]').count(),4);
   const portable=q('#portable');
   assert.match(await portable.innerText(),/免登入[\s\S]+製作本集離線版[\s\S]+下載單檔 HTML[\s\S]+MP3/);
+  assert.match(await portable.innerText(),/製作三集離線版[\s\S]+15\.4 MB[\s\S]+跨集搜尋和連播[\s\S]+暫停[\s\S]+重新整理/);
   assert(await portable.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   const section=q('#section');
   await section.locator('summary').tap();
