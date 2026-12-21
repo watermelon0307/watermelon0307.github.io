@@ -182,7 +182,7 @@ const TABLE_BUNDLE = [
 const TRPG_BUNDLE = ["os/TrpgClub.html", "os/trpg.css", "os/trpg.js", "os/trpg-modules.js",
   "os/trpg-rules.js", "os/trpg-gm.js", "os/trpg-scenes.js"];
 // Only migrate the weekly editor for people who opened TA's schedule.
-const SCHEDULE_BUNDLE = ["os/Schedule.html", "os/schedule.css?v=20261221week", "os/schedule.js?v=20261221week", "os/schedule-week.mjs", "os/skin/Schedule.css"];
+const SCHEDULE_BUNDLE = ["os/Schedule.html", "os/schedule.css?v=20261221date", "os/schedule.js?v=20261221date", "os/schedule-week.mjs", "os/skin/Schedule.css"];
 const LIFE_BUNDLE = ["os/LifeFile.html", "os/lifefile.css?v=20261221topic", "os/lifefile.js?v=20261221topic", "os/skin/LifeFile.css"];
 const TA_PHONE_BUNDLE = ["os/TaPhone.html", "os/ta-phone.css", "os/ta-phone.js", "os/skin/TaPhone.css"];
 const DREAM_BUNDLE = ["os/Dream.html", "os/dream.css?v=20261217b", "os/dream-store.js?v=20261217d", "os/dream.js?v=20261220tide", "os/skin/Dream.css"];
@@ -477,7 +477,7 @@ const STARTUP_COPIES = [
   ["os/badge.js",7236,"a4de7078e15a8a14d75f86e1288b7e417f407ea0768b4faa816275bbfa53b05c"],
   ["os/bond.js",39551,"4ca740c7772d038d60052155763bfe7e0466a94bf9cb039576c047c771b1e6e7"],
   ["os/char-alts.js",33221,"d0ee07d70b8cf8889fa4654892cb2ad71bf3841ca48fbb88d56d1af25888ab85"],
-  ["os/char-gone.js",8449,"016c7cd563d1da74d40e5b7fb7b1519df773238b9dcbcd6961d05a4dc5a8ee50"],
+  ["os/char-gone.js",10589,"e241e3c17f28eeac560f9e26fcdeedd528fc2905b85f3dc971db88021f3ce7ce"],
   ["os/chat-vfx.js",11957,"73703900b391ccf3e9dc27e3bae5f7098c391fbd730cb8e66c5e8fd71487ed15"],
   ["os/chat-visit.css",10857,"ad9fa8ab7f3d0b19b7a03a4419adcadb8f51e5c9887ec80ab1d732e6e18669c0"],
   ["os/chat-visit.js",10588,"45ee16580d182ab94cfdbfb08df94cf1fbf04a0fb54b9ffc04aa659ff9818bd9"],

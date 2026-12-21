@@ -402,11 +402,27 @@ async function weeklyOffline() {
   const saved=await read();
   assert.equal(saved.kind,'rest');
   assert.equal(saved.wake,when);
+  const snapshot=async()=>page.evaluate(async()=>{
+    const r=await fetch('/api/characters/offline_week/schedule/week');
+    return r.json();
+  });
+  const initial=await snapshot();
+  const tomorrow=initial.saved[1].date;
+  const single={kind:'rest',wake:initial.once[tomorrow]?.wake==='08:12'?'08:15':'08:12',lunch:'12:48',sleep:'23:18'};
+  await btn('once').click();
+  await btn('date-'+tomorrow).click();
+  await frame.getByRole('radio',{name:'休息日'}).check();
+  for(const key of ['wake','lunch','sleep'])await frame.locator('input[name='+key+']').fill(single[key]);
+  await btn('preview').click();
+  await btn('save').click();
+  await btn('weekly').waitFor();
+  assert.deepEqual((await snapshot()).once[tomorrow],single);
   await page.evaluate(()=>__yuwenLocal.flush());
   await boot(build);
+  assert.deepEqual((await snapshot()).once[tomorrow],single);
   assert.deepEqual(await read(),saved);
   assert.equal(await page.evaluate(()=>navigator.onLine),false);
-  pass('換版後立即斷網，角色每週作息可預覽和指定週六，再開網頁設定仍在');
+  pass('換版後立即斷網，指定每週六和明天的單日作息，再開網頁兩份設定都在');
 }
 async function checkChat(expected) {
   offline=true;
