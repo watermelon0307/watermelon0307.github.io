@@ -37,3 +37,15 @@ U08 的自主生活日程與 U06、U09、U13 共用角色、存檔和日程。�
 - `WEEK_MODE=api node tools/check/weekly.e2e.mjs` 使用暫存帳號和本機 SQLite。另以 `edit`、`conflict`、`recovery`、`access`、`recreate`、`race`、`account` 驗證批次儲存與復原、權限、角色替換及舊結果隔離。延遲模型測試僅在測試邊界控制回傳時間。
 - 加測 `once`、`onceRace`、`date`、`dateConflict`、`dateLost`、`annual`，涵蓋單日權限、每週與單日並存、過期模型回傳、確認後跨日、遺失回應、全 366 天逐日隔離與不同角色共存。另用 `node tools/check/role-settings.e2e.mjs` 驗證舊帳號、失敗回滾、短編號、貼文、共用背景圖與本機設定。
 - `OFFLINE_WEEK=1` 搭配 `tools/check/offline-upgrade.e2e.mjs` 驗證新版安裝、中斷續用和離線重新開啟。每週編輯器與行程頁同組更新，不預載未使用的頁面。`WEEKLY_GUIDE=1` 或 `ONEDAY_GUIDE=1` 搭配 `tools/check/club-guide.e2e.mjs` 驗證手機指南。
+
+## 活動比對
+
+[手機操作圖](../warmth-activity-check.html) · [操作範例](../warmth-v1.6.44-release.md) · [社團找共同空檔](club.md)
+
+1. `POST /api/characters/:id/schedule/week/activities` 只接受原本預覽的修改內容與 `confirm`。角色行程、本機身分、帳號、存檔、角色建立時間與日期均沿用每週作息的檢查。一般讀取與預覽不查活動。
+2. 檢查 `ac` 的手機開放狀態、角色生活、社交關係及活動參與開關。僅臨時借閱不可比對。透過 `YWAngel.roleCommitments` 讀取仍符合社團成員或世界事件授權的未開始活動，僅取有效版本的同意紀錄。按角色和來源核對授權起點，不接受被撤回、停用、封鎖或舊身分的表態。
+3. 每週取當地今天起 28 天，單日限目標日期。查詢前後預留時差與跨日範圍，再依角色時區縮回選定的日期。候選活動超過 128 場時回 413，拒絕用截斷清單推論結果。已存行程與不受影響的單日設定註記為保留。
+4. 編輯器與社團共用 `ywClubGrid` 和 `ywEventFree` 的忙碌、吃飯、工作與睡覺判斷。按照活動的真實經過時間逐分比對，結束時刻不計。時區調整跨過重複或不存在的小時時，按真實分鐘轉換。未存日只用本機規則推算。沒有可用的時段資料時顯示無法判定。
+5. 回應含比對範圍、活動來源種類、時段、重疊狀態和 `checked`。不回傳活動編號、標題、內文、成員、私人行程或其他角色的表態。按 **儲存作息** 後，原本的 `PUT /week` 帶上 `checked`，同一交易內重讀並核對結果。作息過期回 409，活動比對結果改變回 412，缺少額外權限回 422。查詢沒有賦予寫入或代理工具權限。
+6. 查詢、隱藏時段和取消比對都不寫活動、回覆、動態、訊息或日程。不新增資料表或背景任務，不遷移存檔。返回核對頁可明確選擇只存作息。頁面隱藏、使用者取消、手機或社團授權變動會清空比對結果，遲到的回應不得恢復畫面。
+7. 執行 `node --test tools/check/{weekly,angel-events,angel-world,angel-slots}.test.mjs`。使用 `IMPACT_MODE=read node tools/check/week-activities.e2e.mjs` 驗證本機 API。另測 `normal`、`restricted`、`cancel`、`revoke`、`lost`、`stale` 和 `offline`。手機圖解使用 `IMPACT_GUIDE=1 node tools/check/club-guide.e2e.mjs`。離線更新測試另核對角色未授權時仍可存作息。

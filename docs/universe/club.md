@@ -2,6 +2,8 @@
 
 對應 U05、U06、U08、U09、U13 與 M10。[手機操作圖](../warmth-club.html) · [發起和改期](../warmth-v1.6.23-release.md) · [活動後的社交足跡](outings.md) · [再約一場](../warmth-v1.6.24-release.md)
 
+調整角色作息時，可以[比對已答應的活動](weekly.md#活動比對)。[六頁手機操作圖](../warmth-activity-check.html)
+
 ## 依賴與資料
 
 - 使用既有本機帳號、SQLite、ANGEL.NET 成員、活動、表態、世界事件與行事曆。社團預覽共用角色生活引擎的日程與作息判斷。報名、實際到場、曾經相遇和本人報到仍各有條件。

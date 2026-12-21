@@ -7,6 +7,7 @@ import {join} from 'node:path';
 // Newest first to preserve the old flag precedence when more than one
 // guide is enabled. Each guide has one name, switch and output edition.
 const guides=[
+  ['IMPACT','activity-check','v1644'],
   ['ONEDAY','oneday','v1643'],
   ['WEEKLY','weekly','v1642'],
   ['RELATIONS','relations','v1641'],
@@ -58,7 +59,7 @@ try{
   if(dest && process.env.CHECK_WEBKIT!=='1'){
     const root=new URL('../../docs/',import.meta.url);
     let html=await readFile(new URL(slug+'.html',root),'utf8');
-    const images=[...html.matchAll(/src="(warmth-[a-z]+\/[a-z]+\.png)"/g)];
+    const images=[...html.matchAll(/src="(warmth-[a-z]+(?:-[a-z]+)*\/[a-z]+\.png)"/g)];
     assert.equal(images.length,6);
     for(const [,file] of images){
       assert(file.startsWith(slug+'/'));
