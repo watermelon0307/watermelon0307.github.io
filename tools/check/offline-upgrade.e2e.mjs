@@ -12,6 +12,7 @@ const previous=process.env.OFFLINE_BASE||root;
 const current=await readFile(resolve(root,'sw.js'),'utf8');
 const build=current.match(/const VERSION = "([^"]+)"/)[1];
 const old='previous-offline-fixture';
+const weekApp=process.env.OFFLINE_WEEK==='1';
 const direct=process.env.OFFLINE_DIRECT==='1';
 const roomScripts=direct||process.env.OFFLINE_LINK==='1'?['os/link-guests.js','yw-official.js','yw-cores.js']:[];
 const linkPage=new URL('https://offline.invalid/os/Link.html');
@@ -371,6 +372,42 @@ async function verifyNotes(){
   await openOfflineChat();
   pass('換版後立即斷網，以聊天新增備忘錄、修改舊筆記。再離線重開，兩則都保留');
 }
+async function openWeekly() {
+  await page.evaluate(()=>{
+    sessionStorage.setItem('warmth.schedule.char','offline_week');
+    WarmthOS.nav('Schedule.html',{});
+  });
+  const frame=page.frameLocator('.wos-win.top.ready iframe[src*="Schedule.html"]').last();
+  await frame.locator('#sd-regen').waitFor({timeout:18000}).catch(async e=>{
+    console.log('schedule',await frame.locator('#sd-now').textContent({timeout:1000}).catch(()=>''));throw e;
+  });
+  return frame;
+}
+async function weeklyOffline() {
+  const frame=await openWeekly();
+  await frame.locator('#sd-week').click();
+  const btn=key=>frame.locator('[data-week-action="'+key+'"]');
+  await btn('day-6').click();
+  const read=async()=>page.evaluate(async()=>{
+    const r=await fetch('/api/characters/offline_week/schedule/week');
+    return (await r.json()).slots[6];
+  });
+  const slot=await read();
+  const when=slot?.wake==='08:20'?'08:10':'08:20';
+  await frame.getByRole('radio',{name:'休息日'}).check();
+  await frame.locator('input[name=wake]').fill(when);
+  await btn('preview').click();
+  await btn('save').click();
+  await btn('day-6').waitFor();
+  const saved=await read();
+  assert.equal(saved.kind,'rest');
+  assert.equal(saved.wake,when);
+  await page.evaluate(()=>__yuwenLocal.flush());
+  await boot(build);
+  assert.deepEqual(await read(),saved);
+  assert.equal(await page.evaluate(()=>navigator.onLine),false);
+  pass('換版後立即斷網，角色每週作息可預覽和指定週六，再開網頁設定仍在');
+}
 async function checkChat(expected) {
   offline=true;
   await context.setOffline(true);
@@ -494,6 +531,7 @@ async function checkChat(expected) {
         pass('斷網時改期、另存衝突草稿與撤銷待辦回應，冷啟動後沒有恢復已刪除的內容');
       }
     }
+    if (weekApp && expected===build) await weeklyOffline();
     if (roleApps && expected===build) {
       report.roleApps=await roleApps.visit(page,build);
       if(process.env.OFFLINE_OUTINGS==='1'){
@@ -867,6 +905,17 @@ try {
   if (fm) await fm.prepare(page,old);
   if (air) await air.prepare(page,old);
   if (workspace) report.workspaceBefore=await workspace.prepare(page,old);
+  if (weekApp) {
+    await page.evaluate(async()=>{
+      const {db}=YWVecMemApp,at=Date.now()-60000;
+      db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",
+        'offline_week','初夏',JSON.stringify({proactiveOff:true,growth:{enabled:false}}),at,at);
+      await __yuwenLocal.flush();
+    });
+    await openWeekly();
+    await page.waitForFunction(async()=>(await caches.match('/os/Schedule.html'))?.ok,{},{timeout:15000});
+    await boot(old);
+  }
   if (roleApps) report.roleBefore=await roleApps.visit(page);
   if (checkNotes) await prepareNotes();
   if (applications) await applications.prepareApps(page,old);
@@ -1160,6 +1209,17 @@ try {
     await checkChat(old);
     await page.goto(base+'/check.html');
     pass('已選取的聊天擴充逐一中斷，清除半成品後仍能斷網開舊版聊天室');
+  }
+  if(weekApp){
+    for(const file of ['os/Schedule.html','os/schedule.js','os/schedule.css','os/schedule-week.mjs']){
+      drop=file;
+      assert.equal(await update(),'redundant',file+' missing must keep the previous app');
+      assert.deepEqual((await shell(old)).missing,[]);
+      assert.equal((await shell(build)).files,0);
+    }
+    await checkChat(old);
+    await page.goto(base+'/check.html');
+    pass('逐一中斷日程程式與每週作息的下載，舊版仍保留原訊息');
   }
   if(roomScripts.length){
     for(const file of [...roomScripts,...(direct?['os/link.js','os/link.css','os/Link.html',...trialFiles]:[])]){

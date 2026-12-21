@@ -87,7 +87,7 @@ const shortcutFiles=[shortcuts,'os/shortcuts-page.js','os/shortcuts.css','os/ski
 const weather='os/weather-bottle/wb-core.js';
 const bottle=['os/weather-bottle/wb.js',weather,'os/weather-bottle/wb-shapes.js','os/weather-bottle/wb-2d.js'];
 const dedicated=[workspace,'os/workspace.js','os/workspace.css','os/skin/Workspace.css'];
-const life='os/LifeFile.html',phone='os/TaPhone.html',clock='os/Clock.dc.html',dream='os/Dream.html';
+const routine='os/Schedule.html',life='os/LifeFile.html',phone='os/TaPhone.html',clock='os/Clock.dc.html',dream='os/Dream.html';
 const chatFiles=[
   ['os/chat-tidy.js','os/chat-tidy.css'],
   ['os/chat-more.js','os/chat-more.css'],
@@ -138,11 +138,11 @@ const retained={
   'table-outage':[trpg],'shared-outage':[table],'documents-outage':[workspace],'files-core-outage':[],
   workspace:[workspace],'workspace-shell':[workspace],'workspace-outage':[workspace],
   'workspace-style-outage':[workspace],'workspace-mood-outage':[workspace],'workspace-album-outage':[workspace],
-  dream:[dream],'dream-outage':[dream],'dream-shell-outage':[],life:[life],phone:[phone],clock:[clock],'life-outage':[life],'phone-outage':[phone],'clock-outage':[clock],
+  dream:[dream],'dream-outage':[dream],'dream-shell-outage':[],life:[life],routine:[routine],'week-outage':[routine],'routine-outage':[routine],phone:[phone],clock:[clock],'life-outage':[life],'phone-outage':[phone],'clock-outage':[clock],
   connect:[connect],identity:[identity],'connect-outage':[connect],'identity-outage':[identity],
   notes:[notes],'notes-shell':[notes],'notes-outage':[notes],'notes-client-outage':[notes],'notes-review-outage':[notes],
   'notes-dialog-outage':[notes],'notes-task-outage':[notes],'notes-pick-outage':[notes],'notes-model-outage':[notes],
-  album:[album],settings:[settings],world:[world],combined:[notes,world,album,settings,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel],
+  album:[album],settings:[settings],world:[world],combined:[notes,world,album,settings,connect,identity,life,routine,phone,clock,dream,workspace,shortcuts,music,angel],
   abandoned:[notes,album],
   'album-outage':[album,world],'world-outage':[world,settings],'settings-outage':[settings,notes],
   'privacy-outage':[], 'device-outage':[notes], 'collector-outage':[],
@@ -193,6 +193,7 @@ const outage={
   'workspace-mood-outage':'os/mood-store.js','workspace-album-outage':'os/album-store.js',
   'tidy-outage':'os/chat-tidy.js','voice-outage':'os/chat-voice.css','topic-outage':'os/topics-data.js',
   'dream-outage':'os/dream.js?v=20261220tide','dream-shell-outage':'os/dream-store.js',
+  'week-outage':'os/schedule-week.mjs','routine-outage':'os/schedule.js?v=20261221week',
   'life-outage':'os/lifefile.js?v=20261221topic','phone-outage':'os/ta-phone.js','clock-outage':'os/clock3d.js',
   'agent-outage':'os/phone-agent.js','ring-outage':'yw-ring.js','taphone-outage':'yw-taphone.js','soul-outage':'yw-living-soul.js',
   'connect-outage':'os/connect.js?v=20261216-mobile1','identity-outage':'os/identity.js?v=20261208a',
@@ -205,7 +206,7 @@ const outage={
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js','subscription-outage':'yowen-supabase.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js','ocr-outage':'os/ocr.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['museum','groups','link','school','course','casebook','casebook-all','knowledge','knowledge-files','isles','isles-3d','isles-score','isles-all','sdk','sdk-lab','sdk-run','quill','quill-workshop','festival','festival-troupe','voyage','coast','company','cottage','play','play-together','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['museum','groups','link','school','course','casebook','casebook-all','knowledge','knowledge-files','isles','isles-3d','isles-score','isles-all','sdk','sdk-lab','sdk-run','quill','quill-workshop','festival','festival-troupe','voyage','coast','company','cottage','play','play-together','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','routine','phone','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -404,7 +405,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     for(const file of ['os/notes/assistant.mjs','os/notes/panel.mjs','os/shared/private-model.mjs','os/notes/dialog.mjs','os/notes/task-panel.mjs','os/notes/tasks.mjs']){
       assert.ok(usedNotes.includes(file)&&listed.has(scope+file)&&!WARM_LIST.includes(scope+file),file);
     }
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[museum,groups,linkApp,academy,...lessons,casebook,knowledge,isles,isles3d,islesMusic,...sdkEntries,notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,cottage,street,company,table,trpg,documents,stage,theater,avatar,viewer,art,skin,designer,widgets,flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[museum,groups,linkApp,academy,...lessons,casebook,knowledge,isles,isles3d,islesMusic,...sdkEntries,notes,world,album,connect,identity,life,routine,phone,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,cottage,street,company,table,trpg,documents,stage,theater,avatar,viewer,art,skin,designer,widgets,flow,runner].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===academy)).sort(),[...courseFiles].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
@@ -519,7 +520,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
         assert.equal(WARM_LIST.includes(scope+path),shared,'only existing playback and shared mood code may warm '+path);
       }
     }
-    for(const entry of [phone,clock,dream])assert.ok(!WARM_LIST.includes(scope+entry),'no background preload for '+entry);
+    for(const entry of [phone,routine,clock,dream])assert.ok(!WARM_LIST.includes(scope+entry),'no background preload for '+entry);
     assert.ok(REOPEN.includes(scope+'os/home-library.js'));
     for (const asset of ['chat-hud.js','chat-hud-ui.js','chat-hud.css','chat-tools.js','chat-tools-ui.js','chat-tools.css'])
       assert.ok(REOPEN.includes(scope+'os/'+asset),asset);
@@ -570,7 +571,7 @@ for(const [kind,make] of [
 }
 // The navigation cache key drops the role query. Keep the app, but do
 // not re-use the query-specific entity or send the role in any request.
-for(const [entry,area] of [[phone,'pages'],[life,'shell'],[workspace,'pages']]){
+for(const [entry,area] of [[phone,'pages'],[routine,'pages'],[life,'shell'],[workspace,'pages']]){
   const t=fixture('ok');
   const cache=t.stores.get(area==='pages'?ordinary:t.previous);
   cache.set(scope+entry,resource(entry+'?c=offline_char','old entity'));
