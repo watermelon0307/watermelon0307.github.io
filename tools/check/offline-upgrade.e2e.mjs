@@ -18,7 +18,7 @@ const linkPage=new URL('https://offline.invalid/os/Link.html');
 const directFiles=direct?['os/Link.html',...[...(await readFile(resolve(root,'os/Link.html'),'utf8')).matchAll(/(?:src|href)="([^"]+)"/g)]
   .map(m=>new URL(m[1],linkPage).pathname.slice(1))]:[];
 const roomFiles=[...new Set([...roomScripts,...directFiles])];
-const trialFiles=direct?['os/link-practice.mjs','os/link-practice-panel.mjs','os/shared/private-model.mjs']:[];
+const trialFiles=direct?['os/link-plans.mjs','os/link-plans-panel.mjs','os/link-practice.mjs','os/link-practice-panel.mjs','os/shared/private-model.mjs']:[];
 // Use the public entry point. No credentials, contact data or message
 // bodies may be needed to render the offline gate on either release.
 async function visitLink() {
@@ -156,7 +156,8 @@ async function boot(expected) {
       await visitLink();
       if(expected===build)assert.equal(await page.evaluate(async()=>{
         const trial=await import('/os/link-practice.mjs'),panel=await import('/os/link-practice-panel.mjs');
-        return typeof trial.open==='function'&&typeof panel.open==='function';
+        const plans=await import('/os/link-plans.mjs'),poll=await import('/os/link-plans-panel.mjs');
+        return typeof trial.open==='function'&&typeof panel.open==='function'&&typeof plans.board==='function'&&typeof poll.open==='function';
       }),true);
     }
   }
@@ -1161,7 +1162,7 @@ try {
     }
     await checkChat(old);
     await page.goto(base+'/check.html');
-    pass('角色、模型與群聊更新分別中斷，舊版 '+roomFiles.length+' 份資源保持不變，另測 '+trialFiles.length+' 份新版試句檔案');
+    pass('角色、模型與群聊更新分別中斷，舊版 '+roomFiles.length+' 份資源保持不變，另測 '+trialFiles.length+' 份試句和揪團檔案');
   }
   if(process.env.OFFLINE_PICKER==='1'){
     for(const file of ['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-notes.mjs','os/notes/book.mjs',...(checkNotes?noteTools:[])]){
