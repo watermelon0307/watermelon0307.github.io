@@ -2923,10 +2923,12 @@ class FIA {
   saveFailed = false;
   messageRevision = 0;
   listRevision = 0;
+  findRevision = 0;
   roleRevision = 0;
   sqlChanged = true;
   dirty(sql, deviceOnly=false) {
     if (!deviceOnly) this.sqlChanged=true;
+    if (!sql || /\b(characters|conversations|messages|turns|os_documents|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.findRevision;
     if (!sql || /\b(characters|conversations|messages|turns|rollback)\b/i.test(sql)) ++this.listRevision;
     if (!sql || /\b(messages|turns|rollback)\b/i.test(sql)) {
       ++this.messageRevision;
@@ -50325,6 +50327,34 @@ function ywCoreApp(e) {
       return c.json({error:status===503?'unavailable':err.message},status);
     }
   };
+  // Home search is local to the current file lease. The module runs on
+  // demand. Its asynchronous message scan checks for aborts between batches.
+  api.post('/api/core/find',async c=>{
+    c.header('Cache-Control','private, no-store');
+    const h=ywCoreHandle(A),signal=c.req.raw.signal;
+    if(!h)return c.json({error:'unavailable'},503);
+    try {
+      const body=await c.req.json().catch(()=>null);
+      if(!body||typeof body!=='object'||Array.isArray(body))
+        return c.json({error:'invalid_request'},400);
+      if(!h.find){
+        const {openFinder}=await import('./os/finder/catalog.mjs');
+        if(!h.current()||signal?.aborted)return c.json({error:'profile_changed'},409);
+        h.find??=openFinder({
+          db:A.db,current:h.current,now:()=>A.now().getTime(),clock:()=>performance.now(),
+          titles:id=>globalThis.YWFiles.findTitles({db:A.db,current:h.current},id),stamp:id=>ywDreamScope(A,id),
+          fold:ywSearchFold,hash:ywDayRevision,token:()=>Lo.randomBytes(20).toString('hex'),
+          yield:()=>new Promise(resolve=>setTimeout(resolve,0))
+        });
+      }
+      const value=await h.find(body,signal);
+      if(!h.current()||signal?.aborted)return c.json({error:'profile_changed'},409);
+      return c.json(value);
+    }catch(err){
+      const status=[400,409].includes(err?.status)?err.status:503;
+      return c.json({error:status===503?'unavailable':err.message},status);
+    }
+  });
   api.get('/api/core/activity',c=>{
     if(!ywBurstCurrent(A) || !A.db.getSetting('core.permissions.v1',null))return c.json({recent:null});
     c.header('Cache-Control','no-store');
@@ -63735,7 +63765,7 @@ function ywLocalReads(app) {
     return "";
   }
   return function read(path, init, method) {
-    if (method !== "GET" && method !== "HEAD") pending.clear();
+    if (method !== "GET" && method !== "HEAD" && path!=="/api/core/find") pending.clear();
     const metrics=window.WarmthFluid;
     const group=method === "GET" && path.length<=512 && scope(path);
     const share=group && !init?.signal && !init?.body &&
@@ -63779,7 +63809,7 @@ function lKA(e, A) {
       const c=request(B,C,E);
       // Bulk manual insertions use the existing 200ms dirty timer. Normal sends
       // still request an immediate snapshot, with at most one background write in flight.
-      if (E !== "GET" && E !== "HEAD" && !/^\/api\/conversations\/[^/]+\/insert(?:\?|$)/.test(B)) c.then(ywAutoSave, ywAutoSave);
+      if (E !== "GET" && E !== "HEAD" && B!=="/api/core/find" && !/^\/api\/conversations\/[^/]+\/insert(?:\?|$)/.test(B)) c.then(ywAutoSave, ywAutoSave);
       return c;
     }
     if (B.startsWith("/uploads/")) {
