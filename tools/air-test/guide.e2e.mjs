@@ -10,7 +10,7 @@ const {chromium,webkit}=createRequire(import.meta.url)('playwright');
 const wk=process.env.CHECK_WEBKIT==='1';
 const width=Number(process.env.AIR_WIDTH||320);
 const files={};
-for(const p of ['angel-fm-guide.html','angel-fm.mp3','angel-fm.html','angel-fm-player.html','angel-fm-example.fm.json','angel-fm-example.srt','angel-fm-story.srt','angel-fm-story.html','angel-fm-weather.srt','angel-fm-weather.html','angel-fm-platform.html','angel-fm-platform.srt'])
+for(const p of ['angel-fm-guide.html','angel-fm-tide.png','angel-fm-tide.xml','angel-fm-tide.opml','angel-fm.mp3','angel-fm.html','angel-fm-player.html','angel-fm-example.fm.json','angel-fm-example.srt','angel-fm-story.srt','angel-fm-story.html','angel-fm-weather.srt','angel-fm-weather.html','angel-fm-platform.html','angel-fm-platform.srt'])
   files['/docs/'+p]=await readFile(new URL('../../docs/'+p,import.meta.url));
 const takes=[1,2,3,4].map(n=>'angel-fm-takes/letter-'+n+'.wav');
 for(const p of takes)files['/docs/'+p]=await readFile(new URL('../../docs/'+p,import.meta.url));
@@ -26,6 +26,8 @@ const server=createServer((req,res)=>{
     if(req.url!=='/favicon.ico')bad.push(req.url);
     return res.writeHead(404).end();
   }
+  if(req.url.endsWith('.png'))return res.writeHead(200,{'Content-Type':'image/png','Content-Length':data.length}).end(data);
+  if(/\.(?:opml|xml)$/.test(req.url))return res.writeHead(200,{'Content-Type':'application/xml','Content-Length':data.length}).end(data);
   if(req.url.endsWith('.wav')){
     requests.push('take');
     return res.writeHead(200,{'Content-Type':'audio/wav','Content-Length':data.length}).end(data);
@@ -60,6 +62,8 @@ try{
   const q=s=>page.locator(s);
   const guide=base+'/docs/angel-fm-guide.html';
   await page.goto(guide);
+  const subscription=q('#podcast');
+  await subscription.locator('summary').tap();
   const finder=q('#find');
   await finder.locator('summary').tap();
   const layout=await page.evaluate(()=>{
@@ -71,6 +75,32 @@ try{
   assert.equal(layout.preload,'none');assert.equal(layout.autoplay,false);
   assert.equal(layout.paused,true);assert.equal(layout.size,0);assert.equal(layout.small,0);
   assert.equal(requests.length,0);
+  const feedURL='https://watermelon0307.github.io/docs/angel-fm-tide.xml';
+  assert.equal(await q('link[rel=alternate]').getAttribute('href'),feedURL);
+  const field=subscription.locator('textarea[readonly]');
+  assert.equal(await field.inputValue(),feedURL);
+  assert(await field.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1));
+  assert.equal(await subscription.locator('a[href="angel-fm-tide.xml"]').count(),1);
+  await subscription.locator('img').scrollIntoViewIfNeeded();
+  await subscription.locator('img').evaluate(img=>img.decode());
+  assert.equal(await subscription.locator('img').evaluate(img=>img.naturalWidth),1600);
+  await page.evaluate(()=>{
+    window.copies=[];
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{
+      if(window.refuseCopy)throw Error('denied');
+      window.copies.push(text);
+    }}});
+  });
+  await subscription.locator('button').tap();
+  await subscription.locator('[role=status]').getByText(/已複製公開網址/).waitFor();
+  assert.deepEqual(await page.evaluate(()=>copies),[feedURL]);
+  await page.evaluate(()=>{window.refuseCopy=true;});
+  await subscription.locator('button').tap();
+  await subscription.locator('[role=status]').getByText(/長按網址/).waitFor();
+  assert.deepEqual(await field.evaluate(e=>[e.selectionStart,e.selectionEnd]),[0,feedURL.length]);
+  assert.deepEqual(await page.evaluate(()=>copies),[feedURL]);
+  assert(await subscription.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  await subscription.locator('summary').tap();
   assert.equal(await q('#voice').textContent(),'試做自己的有聲版');
   assert.match(await finder.innerText(),/郵差 海[\s\S]+複製連結[\s\S]+私人書籤/);
   const cueLinks=await finder.locator('a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')));
@@ -183,7 +213,7 @@ try{
   assert(await group.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await group.locator('summary').tap();
   assert.equal(requests.length,0);
-  for(const name of ['relay','partners','shelf','carry','find']){
+  for(const name of ['relay','partners','shelf','carry','find','podcast']){
     await page.goto(guide+'#'+name);
     await q('#'+name+'[open]').waitFor();
     assert(await q('#'+name+' summary').evaluate(el=>{
@@ -245,6 +275,12 @@ try{
     assert.equal(await q('.af-story [data-cue]').count(),12);
     assert.equal(requests.length,count);
     await page.goto(guide);
+    await subscription.locator('summary').tap();
+    for(const ext of ['opml','png']){
+      const waiting=page.waitForEvent('download');
+      await subscription.locator('a[download][href$=".'+ext+'"]').tap();
+      assert((await readFile(await (await waiting).path())).equals(files['/docs/angel-fm-tide.'+ext]));
+    }
     const beforeCue=requests.length;
     await q('#find summary').tap();
     await q('#find a[href$="#cue=20"]').tap();
