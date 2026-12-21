@@ -482,6 +482,7 @@
     const g = geom();
     Object.assign(root.style, { left: g.x + "px", top: g.y + "px", width: g.w + "px", height: g.h + "px", borderRadius: g.r + "px" });
     Object.assign(stage.style, { width: "390px", height: (g.h / g.s) + "px", transform: "scale(" + g.s + ")" });
+    if(g.s>0)stage.style.setProperty('--break-touch',Math.ceil(44/g.s)+'px');
   }
   function themeSync() {
     if (!root) return;
@@ -935,6 +936,7 @@
     el.setAttribute("aria-label", "餘溫休息中");
     el.innerHTML = `
       <div class="ywp-lbg" aria-hidden="true"></div>
+      <div class="ywp-break-main">
       <div class="ywp-ltop"><span class="ywp-lic">${IC.lock}</span>餘溫休息中</div>
       <div class="ywp-break-clock">
         <b data-l="left" role="timer" aria-label="剩餘時間"></b>
@@ -949,6 +951,7 @@
           <p>只傳送所選原因、角色名稱及簡介給這個角色的模型。可能消耗 AI 額度。</p>
         </form>
         <button type="button" class="ywp-b p" data-k="ask">申請解鎖</button>
+      </div>
       </div>
       <div class="ywp-break-exit">
         <button type="button" class="ywp-b ghost" data-k="exit">立即退出</button>
@@ -1579,7 +1582,10 @@
 /* 鎖屏：像一封收進信封前的短信，底色跟著目前的主題 */
 .ywp-lock{position:absolute;inset:0;display:flex;flex-direction:column;align-items:stretch;padding:calc(env(safe-area-inset-top,0px) + 58px) 28px calc(env(safe-area-inset-bottom,0px) + 22px);
   background:var(--bg2);opacity:0;transition:opacity .4s ease,visibility .4s;overflow-y:auto;overscroll-behavior:contain}
-.ywp-lock.ywp-break{padding:calc(env(safe-area-inset-top,0px) + 56px) 24px 0;scrollbar-width:thin;scroll-padding-bottom:122px;isolation:isolate}
+.ywp-lock.ywp-break{padding:calc(env(safe-area-inset-top,0px) + 56px) 24px 0;isolation:isolate}
+/* A sticky footer can obscure the focused submit button in mobile WebKit.
+   Give the form its own scrollport and keep both exit choices reachable. */
+.ywp-break.ywp-lock>.ywp-break-main{flex:1 1 auto;min-height:90px;overflow-y:auto;overscroll-behavior:contain;scroll-padding:8px;scrollbar-width:thin}
 .ywp-break .ywp-lbg{background:radial-gradient(90% 54% at 50% 0%,var(--panel),transparent),linear-gradient(var(--bg),var(--bg2))}
 .ywp-break-clock{margin:clamp(18px,6vh,58px) 18px 32px;text-align:center;color:var(--sub);letter-spacing:.08em;font-size:13px}
 .ywp-break-clock>b{display:block;font:400 clamp(54px,10vh,86px)/1.12 var(--serif);font-variant-numeric:tabular-nums;letter-spacing:.02em;color:var(--ink);margin-bottom:10px}
@@ -1591,9 +1597,9 @@
 .ywp-break-card p{margin:14px 0 18px;line-height:1.75}
 .ywp-break-card form{font-size:13px;color:var(--sub)}
 .ywp-break-card select{display:block;box-sizing:border-box;margin:6px 0;width:100%;font-size:16px;padding:11px 12px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px}
-.ywp-break .ywp-b{width:100%;min-height:46px}
+.ywp-break .ywp-b{width:100%;min-height:max(46px,var(--break-touch,46px))}
 .ywp-break .ywp-b:disabled{opacity:.72}
-.ywp-break.ywp-lock>.ywp-break-exit{position:sticky;bottom:0;margin-top:auto;padding:18px 0 calc(10px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg2) 16px)}
+.ywp-break.ywp-lock>.ywp-break-exit{flex:none;padding:18px 0 calc(10px + env(safe-area-inset-bottom,0px))}
 .ywp-break-exit button:last-child{font-size:12px;box-shadow:none;color:var(--sub)}
 @media(max-height:630px){.ywp-lock.ywp-break{padding-top:calc(36px + env(safe-area-inset-top,0px))}.ywp-break-clock{margin:12px auto}.ywp-break-clock .ywp-lbar{margin-top:8px}.ywp-break-card{padding:14px 18px}}
 
