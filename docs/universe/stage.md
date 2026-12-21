@@ -4,6 +4,21 @@
 
 [手機操作圖解](../warmth-wardrobe.html) · [造型與選角更新](../warmth-v1.6.46-release.md)
 
+[編輯與修復圖解](../warmth-look-edit.html) · [更新範圍和注意事項](../warmth-v1.6.47-release.md)
+
+## 更新同一套造型
+
+在「形象 → 角色造型 → 管理」改名、替換立繪，或把調好的同類型模型設定存回原來的造型。先核對預覽和目前可見的劇本，再確認。劇本下次載入會用新外觀，不需要重選演員。還原會交換本版和上一版，名稱與演出進度保留。每套只保留一個舊版本。清除上一版無法復原。
+
+模型遺失時，可先勾「只加入模型庫，保留通話形象」再匯入。在造型預覽或「預覽上一版」分別重新連結同類型模型。換了模型，原有部件和表情可能無法重現。上下兩版都只保存模型參照和外觀設定。立繪則各自保存一份經重新編碼的 PNG。
+
+### 本機介面、升級與衝突
+
+- `GET /api/characters?view=avatar` 回傳可供選擇的角色摘要，單人覆核帶 `who`，不傳回完整人設、封鎖理由或對話內容。角色和檔案的驗證仍由目前身分的本機 API 處理。
+- `POST /api/core/stage/looks/usage` 收到角色編號、造型編號和角色身分標記，核對目前角色與選角。只傳回可見劇本總數、至多三個名稱與核對用版本。垃圾桶內的劇本和目錄底下的文件一併排除。角色無法演出時，回傳 `available: false`，不披露名稱或數量。切換角色或引用清單有變動時，重新開啟再確認。
+- 舊造型初次更新才遷移素材。在同一筆 IndexedDB 交易內讀取架上版本、核對模型、保留舊版、寫入新版和索引。交易中斷會回滾。劇本存於 SQLite，變更造型不改寫劇本。介面會在送出前再次比對引用範圍，兩個資料庫沒有共用交易鎖。其他視窗在最後核對後仍可能變更檔案，重新開啟可查看最新引用。
+- 登出、更換身分、移除角色會收起編輯畫面。只有叫出系統選圖器時才暫存被遮住的表單，回來後核對角色和造型版本。這不會授予裝置相簿或相機的背景權限。
+
 ## 演員與造型的歸屬
 
 每次選角會核對身分、角色編號、建立時間和刪除紀錄。重新建立同名角色不會接手原演員的造型、通話背景、聲音或試寫內容。分鏡劇場會保留原本的舞台名、台詞、進度和其他演員。若演員欄顯示「不指定演員」，請依需要重新選角。匯出時只分享劇本內容，不帶私人選角或模型檔。
@@ -61,6 +76,7 @@
 
 ## 可重現驗收
 
+- 在 `tools/check/` 分別執行 `node wardrobe-versions.e2e.mjs`、`node wardrobe-usage.e2e.mjs`、`node wardrobe-editor.e2e.mjs`、`node wardrobe-photo-edit.e2e.mjs` 和 `node wardrobe-picker.e2e.mjs`，核對預覽、版本交換、修復、劇本引用、滿額編輯與手機選檔事件順序。`LOOK_EDIT_GUIDE=1 node club-guide.e2e.mjs` 核對六頁手機圖解。
 - 在 Node 22.13 以上執行 `node tools/check/stage.test.mjs` 測試分支、內容限制、重送、復原和撤銷。
 - 安裝專案的 Playwright 測試環境後，執行 `node tools/check/stage.e2e.mjs`、`node tools/check/wardrobe.e2e.mjs` 和 `node tools/check/stage-guard.e2e.mjs`。可設 `CHECK_WEBKIT=1` 用 WebKit 觸控模式。模型測試會截取本地測試供應商的輸入，沒有向付費服務請求生成。
 - 執行 `node tools/check/stage-role.e2e.mjs`、`node tools/check/stage-reader.e2e.mjs` 和 `node tools/check/stage-dispatch.e2e.mjs`，檢查同名重建、取消權限、朗讀停止和延遲回覆。
