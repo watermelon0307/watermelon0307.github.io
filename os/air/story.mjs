@@ -127,7 +127,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
   if([...speed.options].some(o=>o.value===rate))speed.value=rate;
   const chain=q('[data-chain]'),through=q('[data-through]');
   let closed=false,wanted=false,dragging=false,loaded=false,failed=false,started=false;
-  let at=0,stampID=0,request=0,watchdog,metadataCheck,pending=null,fileURL='',media=url;
+  let at=0,stampID=0,request=0,watchdog,clockCheck,metadataCheck,pending=null,fileURL='',media=url;
   let state=null,filter=false,blocked=true,writing=false;
   let copy='',checking=null,bank,located=-1;
   const live=()=>!closed&&root.isConnected&&current();
@@ -335,8 +335,8 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     if(!keepPractice)practice.cancel();
     if(label==='已暫停')sample();
     ++stampID;
-    clearTimeout(metadataCheck);
-    clearTimeout(watchdog);
+    clearTimeout(metadataCheck);metadataCheck=0;
+    endWait();
     wanted=false;
     player.pause();
     if(label)note.textContent=label;
@@ -351,19 +351,37 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     warn(embedded||fileURL||media!==url?'這個瀏覽器無法播放音檔。可下載 MP3 或繼續閱讀。':
       '音檔載入失敗。請檢查連線再試，或在下方選取已下載的本集 MP3。');
   }
+  function endWait(){
+    clearTimeout(watchdog);watchdog=0;
+    clearTimeout(clockCheck);clockCheck=0;
+  }
   function wait(){
     if(!wanted)return;
     note.textContent='載入中…';
-    clearTimeout(watchdog);
+    if(watchdog)return;
     watchdog=setTimeout(()=>{if(wanted)broken();},20000);
+    // A late waiting event may not be followed by playing or timeupdate.
+    // Only an advancing media clock may restore the label. Never ask the
+    // network for another MP3 or restart a paused or hidden recording.
+    function inspectClock(){
+      if(!wanted||!watchdog)return;
+      if(!visible()){suspend();return;}
+      if(pending===null&&!dragging&&!player.paused&&!player.seeking&&
+         !player.muted&&player.readyState>=2&&player.currentTime*1000>at+1){
+        followClock();
+      }
+      if(wanted&&watchdog)clockCheck=setTimeout(inspectClock,250);
+    }
+    clockCheck=setTimeout(inspectClock,250);
   }
   function apply(){
     if(pending===null||player.readyState<1||!loaded)return;
     // WebKit may emit loadedmetadata while the MP3 duration is still
     // zero or estimated from the first frame. Seeking against that value
     // can jump to the wrong sentence. Keep only the most recent target.
-    clearTimeout(metadataCheck);
-    if(!Number.isFinite(player.duration)||Math.abs(player.duration-total/1000)>.55){
+    clearTimeout(metadataCheck);metadataCheck=0;
+    const duration=player.duration;
+    if(!Number.isFinite(duration)||Math.abs(duration-total/1000)>.55){
       if(wanted){
         player.muted=true;
         metadataCheck=setTimeout(apply,80);
@@ -374,9 +392,12 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     pending=null;
     try{
       player.currentTime=pos/1000;
+      // Applying a non-default rate before the decoder has indexed the
+      // MP3 can start another seek while its duration is still provisional.
+      if(player.playbackRate!==Number(speed.value))player.playbackRate=Number(speed.value);
       player.muted=false;
       if(wanted&&!player.seeking&&!player.paused&&player.readyState>=3){
-        clearTimeout(watchdog);
+        endWait();
         note.textContent='播放中';
       }
     }catch{broken();}
@@ -419,10 +440,9 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
       loaded=true;
       player.src=media;
     }
-    player.playbackRate=Number(speed.value);
     move(ms);
     if(!wanted)return;
-    wait();
+    endWait();wait();
     try{
       const task=player.play();
       task?.then(()=>{
@@ -443,7 +463,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     if(!visible()){stop('已暫停');return;}
     apply();
     if(!wanted||pending!==null||player.seeking)return;
-    clearTimeout(watchdog);
+    endWait();
     note.textContent='播放中';
     display();
   }
@@ -481,7 +501,9 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     else move(next);
   }
   on(player,'loadedmetadata',apply);
-  on(player,'durationchange',apply);
+  // Repeated duration notifications can arrive faster than video frames.
+  // While the index is incomplete leave the bounded recheck in charge.
+  on(player,'durationchange',()=>{if(!metadataCheck)apply();});
   on(player,'playing',playing);
   on(player,'waiting',wait);
   on(player,'seeked',()=>{if(wanted&&!player.paused)playing();});
@@ -496,7 +518,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     if(wanted&&player.paused&&!player.ended&&!player.error)stop('已暫停');
   });
   on(player,'error',()=>{if(loaded&&player.error)broken();});
-  on(player,'timeupdate',()=>{
+  function followClock(){
     if(!wanted||player.seeking||pending!==null||!loaded||dragging)return;
     if(!visible()){suspend();return;}
     const next=clamp(player.currentTime*1000);
@@ -504,13 +526,14 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     // Some WebKit seeks emit a late waiting event without another playing
     // event. The media clock actually advancing is evidence of recovery.
     if(next>at&&player.readyState>=2&&!player.paused&&!player.muted&&note.textContent==='載入中…'){
-      clearTimeout(watchdog);
+      endWait();
       note.textContent='播放中';
     }
     at=next;
     display();
     practice.check();
-  });
+  }
+  on(player,'timeupdate',followClock);
   on(document,'visibilitychange',()=>{if(document.hidden)suspend();});
   on(window,'pagehide',e=>{if(e.persisted)suspend();else destroy();});
   on(slider,'input',()=>{practice.end();dragging=true;display();});
@@ -523,7 +546,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
   });
   on(slider,'pointercancel',()=>{dragging=false;display();});
   on(slider,'blur',()=>{if(dragging){dragging=false;display();}});
-  on(speed,'change',()=>{player.playbackRate=Number(speed.value);practice.check();});
+  on(speed,'change',()=>{if(pending===null&&loaded)player.playbackRate=Number(speed.value);practice.check();});
   if(chain)on(chain,'change',()=>practice.end());
   on(q('input[type=file]'),'change',async e=>{
     const f=e.target.files[0];
