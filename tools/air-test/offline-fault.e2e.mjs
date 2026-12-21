@@ -50,8 +50,8 @@ try{
     // The client must not attach the current session to a download.
     document.cookie='test=private; SameSite=Strict';
     window.lib=await import('/os/air/offline-story.mjs');
-    window.openPanel=(sel='main')=>lib.offlinePanel(document.querySelector(sel),{
-      id:'tide1',current:()=>true,apply:url=>{document.querySelector(sel).dataset.ready=String(!!url);}
+    window.openPanel=(sel='main',prepare)=>lib.offlinePanel(document.querySelector(sel),{
+      id:'tide1',prepare,current:()=>true,apply:url=>{document.querySelector(sel).dataset.ready=String(!!url);}
     });
     window.owner=openPanel();
     await owner.ready;
@@ -60,7 +60,7 @@ try{
   assert.equal(count,0);
   assert.deepEqual(await page.evaluate(async()=>{
     const checks=[];
-    for(const id of ['tide3','https://example.invalid/file.mp3','../weather.mp3',null]){
+    for(const id of ['tide4','https://example.invalid/file.mp3','../weather.mp3',null]){
       for(const op of [lib.saveEpisode,lib.removeEpisode]){
         try{await op(id);checks.push('bad');}catch(e){checks.push(e.message);}
       }
@@ -128,10 +128,29 @@ try{
   await control('remove').tap();await status(/所有帳號/);
   await page.evaluate(()=>owner.suspend());
   await status(/已儲存本集/);
+  // A rejected or slow OS player import must not hide, remove, or hold
+  // the local MP3 hostage. Its completion cannot undo a later removal.
+  await page.evaluate(async()=>{
+    owner.destroy();
+    window.owner=openPanel('main',()=>Promise.reject(Error('carry')));
+    await owner.ready;
+  });
+  await status(/隨行收聽尚未備妥/);
+  assert.equal(await state(),'saved');
+  await page.evaluate(async()=>{
+    owner.destroy();
+    window.owner=openPanel('main',()=>new Promise(ok=>{window.resume=ok;}));
+    await owner.ready;
+  });
+  await status(/正在準備隨行收聽/);
+  await control('remove').tap();await control('keep').tap();
+  await status(/正在準備隨行收聽/);
   await control('remove').tap();await control('confirm').tap();await status(/已移除/);
+  await page.evaluate(()=>resume(true));
   assert.equal(await state(),'missing');
+  assert.match(await s('[data-offline-status]').innerText(),/已移除/);
   await page.evaluate(()=>owner.destroy());
   assert.equal(redirects,0);
   assert.deepEqual(errors,[]);
-  console.log('Offline recording faults: no session, cancel, hide, invalid recording, 206/503, short, oversized, same-size corruption, quota, notification, repair, remove');
+  console.log('Offline recording faults: no session, cancel, hide, invalid recording, 206/503, short, oversized, same-size corruption, quota, notification, repair, interrupted OS load, remove');
 }finally{await signal();await browser.close();srv.close();}

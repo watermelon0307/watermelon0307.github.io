@@ -8,7 +8,7 @@ import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
 import {localBrowser} from '../check/browser-fixture.mjs';
 import {width,viewport,storyServer,inspect,waitPosition} from './story-fixture.mjs';
-import {letters,weather} from '../../os/air/letters.mjs';
+import {letters,weather,platform} from '../../os/air/letters.mjs';
 
 const dir=await mkdtemp(join(tmpdir(),'fm-portable-'));
 const service=storyServer(),raw=service.serve;
@@ -33,12 +33,12 @@ const errors=[],hits=[];
 const q=s=>page.locator(s),action=k=>q('[data-pack="'+k+'"]');
 const note=re=>q('[data-pack-info]').filter({hasText:re}).waitFor();
 page.on('pageerror',e=>errors.push(e.message));
-const references=[process.env.STORY_PORTABLE,process.env.WEATHER_PORTABLE];
+const references=[process.env.STORY_PORTABLE,process.env.WEATHER_PORTABLE,process.env.PLATFORM_PORTABLE];
 try{
   if(!references.every(Boolean)){
-    references[0]=join(dir,'tide1.html');references[1]=join(dir,'tide2.html');
+    references[0]=join(dir,'tide1.html');references[1]=join(dir,'tide2.html');references[2]=join(dir,'tide3.html');
     execFileSync(process.execPath,['tools/air-test/story-build.mjs'],{
-      env:{...process.env,STORY_PORTABLE:references[0],WEATHER_PORTABLE:references[1]}});
+      env:{...process.env,STORY_PORTABLE:references[0],WEATHER_PORTABLE:references[1],PLATFORM_PORTABLE:references[2]}});
   }
   await page.goto(base+'/docs/angel-fm-story.html?name=PRIVATE_TEST#me');
   await action('prepare').waitFor();
@@ -63,8 +63,8 @@ try{
   await action('prepare').tap();await note(/無法取得/);
   assert.equal(await action('save').getAttribute('href'),null);
   service.fail=false;
-  for(const [i,episode] of [letters,weather].entries()){
-    if(i){await q('[data-edition]').tap();await q('[data-episode=tide2]').waitFor();}
+  for(const [i,episode] of [letters,weather,platform].entries()){
+    if(i){await q('[data-edition="'+episode.id+'"]').tap();await q('[data-episode="'+episode.id+'"]').waitFor();}
     assert.equal(await action('save').getAttribute('href'),null);
     await action('prepare').tap();
     await action('save').waitFor();
@@ -114,9 +114,9 @@ try{
   }
   assert.deepEqual(hits,[]);
   assert.deepEqual(errors,[]);
-  assert.deepEqual(service.requests,['all','all','all']);
-  assert.deepEqual(service.editions,['tide1','tide1','tide2']);
-  console.log('Public portable editions',width,'cancel, damaged, retry, two real downloads identical to CLI, offline playback with no personal state.',process.env.CHECK_WEBKIT==='1'?'file':'isolated document');
+  assert.deepEqual(service.requests,['all','all','all','all']);
+  assert.deepEqual(service.editions,['tide1','tide1','tide2','tide3']);
+  console.log('Public portable editions',width,'cancel, damaged, retry, three real downloads identical to CLI, offline playback with no personal state.',process.env.CHECK_WEBKIT==='1'?'file':'isolated document');
 }catch(e){
   console.error('Public offline',errors,service.editions,await q('[data-pack-info]').textContent({timeout:900}).catch(()=>'-'));
   throw e;

@@ -25,7 +25,8 @@ export async function prepare(page,old){
   const f=await visit(page);
   // Reproduce an already verified, opted-in PUBLIC recording surviving an
   // update. Only the audio is seeded. The download action is exercised in
-  // tools/air-test/offline-story.e2e.mjs against both original MP3 files.
+  // tools/air-test/offline-story.e2e.mjs and platform-account.e2e.mjs
+  // against the three original MP3 files.
   const recording=await readFile('os/air/'+letters.src);
   assert.equal(createHash('sha256').update(recording).digest('hex'),letters.sha);
   await page.evaluate(({bytes,src})=>new Promise((resolve,reject)=>{
@@ -176,7 +177,7 @@ export async function verify(page,build,boot){
   await f.locator('[data-story=mini]').click();
   if((await star.getAttribute('aria-pressed'))!=='true')await star.click();
   await f.locator('[data-mark="2"][aria-pressed=true]').waitFor();
-  // Episode two was never downloaded. The offline text and markers should
+  // The other episodes were never downloaded. Text and markers should
   // still be available, with no implicit download or phantom playback.
   await f.locator('[data-edition]').click();
   const closing=f.locator('[data-episode="tide2"] [data-mark="29"]:enabled');
@@ -186,6 +187,14 @@ export async function verify(page,build,boot){
   assert.equal(await f.locator('.af-story audio').getAttribute('src'),null);
   if((await closing.getAttribute('aria-pressed'))!=='true')await closing.click();
   await f.locator('[data-mark="29"][aria-pressed=true]').waitFor();
+  await f.locator('[data-edition=tide3]').click();
+  const last=f.locator('[data-episode="tide3"] [data-mark="41"]:enabled');
+  await last.waitFor();
+  await f.locator('[data-offline=save]').waitFor();
+  assert.equal(await f.locator('[data-cue]').count(),42);
+  assert.equal(await f.locator('.af-story audio').getAttribute('src'),null);
+  if((await last.getAttribute('aria-pressed'))!=='true')await last.click();
+  await f.locator('[data-mark="41"][aria-pressed=true]').waitFor();
   await f.locator('#ansheet .an-sh-h [data-a=close]').click();
   await star.waitFor({state:'detached'});
   await f.locator('#anmain [data-a=fm-album]').click();
@@ -206,6 +215,8 @@ export async function verify(page,build,boot){
     {v:1,rev:1,point:null,marks:[2]});
   assert.deepEqual(await reopened.locator('body').evaluate(()=>AN.api('/api/an/fm/story/tide2')),
     {v:1,rev:1,point:null,marks:[29]});
+  assert.deepEqual(await reopened.locator('body').evaluate(()=>AN.api('/api/an/fm/story/tide3')),
+    {v:1,rev:1,point:null,marks:[41]});
   await reopened.locator('#anmain [data-a=fm-album]').click();
   await reopened.locator('[data-record=like][aria-pressed=true]').waitFor();
   assert.equal(await reopened.locator('[data-remember]').isChecked(),false);

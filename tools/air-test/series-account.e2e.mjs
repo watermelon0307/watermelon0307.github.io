@@ -20,7 +20,7 @@ await withAngel(async (page,base)=>{
   const first={...empty,point:120731,marks:[0,4,11]};
   assert.deepEqual(await state('tide1'),empty);
   assert.deepEqual(await state('tide2'),empty);
-  for(const id of ['tide3','constructor','__proto__','%20tide2','tide1.json']){
+  for(const id of ['tide4','constructor','__proto__','%20tide2','tide1.json']){
     assert.equal((await send(id)).code,404);
     assert.equal((await send(id,first)).code,404);
   }
@@ -65,7 +65,7 @@ await withAngel(async (page,base)=>{
     assert.deepEqual([...new Set(service.editions)],['tide2']);
     const stale=await send('tide2',{...empty,marks:[1]});
     assert.equal(stale.code,409);
-    await f('[data-edition]').tap();await active('tide1');
+    await f('[data-edition=tide1]').tap();await active('tide1');
     await f('[data-mark="4"][aria-pressed=true]').waitFor();
     await f('[data-speed]').selectOption('1.15');
     await f('[data-chain]').check();

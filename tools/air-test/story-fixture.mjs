@@ -6,12 +6,13 @@ export const width=Number(process.env.AIR_WIDTH||390);
 export const viewport={width,height:width>500?1080:844};
 export const path=fileURLToPath(new URL('../../os/air/letters.mp3',import.meta.url));
 export const second=fileURLToPath(new URL('../../os/air/weather.mp3',import.meta.url));
-const recordings=await Promise.all([readFile(path),readFile(second)]);
+export const third=fileURLToPath(new URL('../../os/air/platform.mp3',import.meta.url));
+const recordings=await Promise.all([readFile(path),readFile(second),readFile(third)]);
 export function storyServer(){
   const service={
     mobileTouch:true,fail:false,requests:[],editions:[],blocked:[],
     async serve(req,res,name){
-      const index=['os/air/letters.mp3','os/air/weather.mp3'].indexOf(name.split('?')[0]);
+      const index=['os/air/letters.mp3','os/air/weather.mp3','os/air/platform.mp3'].indexOf(name.split('?')[0]);
       if(index<0)return;
       const audio=recordings[index];
       service.editions.push('tide'+(index+1));

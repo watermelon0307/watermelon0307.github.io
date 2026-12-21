@@ -28,6 +28,7 @@ test('changing chapters does not tell a conversation about a private listening s
   play('潮池倒影','tide1');
   play('第三章','tide1');
   play('多寫一行','tide2');
+  play('書籤就是車票','tide3');
   play('B');
   assert.deepEqual(requests,[]);
   play('C');

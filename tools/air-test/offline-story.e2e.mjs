@@ -21,7 +21,7 @@ await withAngel(async(page,base)=>{
     await f('#anmain [data-a=fm-narrated]').tap();
     await active('tide1');
   };
-  const swap=async id=>{await f('[data-edition]').tap();await active(id);};
+  const swap=async id=>{await f('[data-edition="'+id+'"]').tap();await active(id);};
   const cached=()=>page.evaluate(bucket=>new Promise((resolve,reject)=>{
     const req=indexedDB.open(bucket,1);
     req.onerror=()=>reject(req.error);

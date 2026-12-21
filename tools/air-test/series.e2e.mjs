@@ -27,7 +27,8 @@ try{
   assert.equal(await q('audio').getAttribute('src'),null);
   assert.equal(await q('button[data-cue]').count(),30);
   assert.deepEqual(await q('[data-role]').allTextContents(),weather.cues.map(c=>c.role));
-  assert.equal(await q('[data-chain]').count(),0);
+  assert(!await q('[data-chain]').isChecked());
+  assert.equal(await q('[data-edition=tide3]').count(),1);
   assert.equal(await q('[data-subtitles]').getAttribute('href'),'angel-fm-weather.srt');
   assert((await q('[data-download]').getAttribute('href')).endsWith('/os/air/weather.mp3'));
   assert.deepEqual(await state(),{});
@@ -54,7 +55,7 @@ try{
   assert.deepEqual([...new Set(service.editions)],['tide2']);
   await tap('filter');assert.equal(await q('[data-cue]:visible').count(),1);
   await tap('filter');
-  await q('[data-edition]').tap();
+  await q('[data-edition=tide1]').tap();
   await active('tide1');await mark(0,false);
   assert(page.url().endsWith('/angel-fm-story.html'));
   assert.equal(await q('[data-subtitles]').getAttribute('href'),'angel-fm-story.srt');
@@ -104,7 +105,7 @@ try{
   const calls=service.requests.length;
   await q('[data-cue="29"]').tap();await waitPosition(page,176.6);
   assert.equal(service.requests.length,calls);
-  await q('[data-edition]').tap();await active('tide1');await mark(3);
+  await q('[data-edition=tide1]').tap();await active('tide1');await mark(3);
   await local.setInputFiles(path);
   await q('[data-source]').getByText(/正在使用你選的本機/).waitFor();
   assert(!await q('[data-chain]').isVisible());
