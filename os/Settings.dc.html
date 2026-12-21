@@ -247,6 +247,9 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
               </sc-for>
               <sc-if value="{{wk.hasMsg}}" hint-placeholder-val="{{false}}"><div data-life="week-msg" class="note" style="padding: 10px 8px; text-align: center; font-size: 13px; line-height: 20px">{{wk.msg}}</div></sc-if>
               <sc-if value="{{wk.retry}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{wk.reload}}" class="gbtn" style="align-self: center; height: 44px; padding: 0 20px; border-radius: 22px; font-size: 14px; font-weight: 600">再讀一次</button></sc-if>
+              <sc-if value="{{wk.canExport}}" hint-placeholder-val="{{false}}">
+                <button data-life="calendar-file" class="gbtn" sc-camel-on-click="{{wk.export}}" style="align-self: start; min-height: 54px; padding: 0 15px; border-radius: 14px; font-size: 14px">選擇本週行程匯出</button>
+              </sc-if>
               <sc-if value="{{wk.hasNote}}" hint-placeholder-val="{{false}}"><div data-life="week-note" class="note" style="padding: 0 4px">{{wk.note}}</div></sc-if>
             </div>
           </div>
@@ -1220,6 +1223,8 @@ class Component extends DCLogic {
     }
     return {
       title, sub, back: s.wkOff !== 0,
+      canExport:live && c.st==='ok' && c.items.length>0,
+      export:e=>window.YWTodoCore.exportCalendar(this.lifeApi(),{from:this.ymd(wkv.days[0]),to:this.ymd(wkv.days[6])},e.currentTarget),
       toNow: () => this.weekGo(0), prev: () => this.weekGo(s.wkOff - 1), next: () => this.weekGo(s.wkOff + 1), reload: () => this.calLoad(),
       modes: [['mine', '你的安排'], ['all', '加上 TA 的一天']].map((m) => Object.assign({ k: m[0], n: m[1], pick: () => this.weekMode(m[0]) }, this.chip(s.wkMode === m[0]))),
       days: WD.map((w, i) => {

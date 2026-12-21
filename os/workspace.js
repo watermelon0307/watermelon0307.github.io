@@ -233,7 +233,7 @@
     const open = t.list.slice(0,Math.min(TODO_SHOW,t.open)).filter(x=>x.doneAt==null), doneN=t.done;
     const add = '<form class="ws-add" data-f="todo"><label class="ws-vh" for="ws-td-in">新增一件待辦</label><input id="ws-td-in" class="wk-input" maxlength="120" placeholder="新增一件待辦" autocomplete="off" enterkeyhint="done"' + (S.addBusy ? ' disabled' : '') + '><button type="submit" class="ws-add-b" aria-label="加進待辦"' + (S.addBusy ? ' disabled' : '') + '>' + svg('plus') + '</button></form>';
     let html = add;
-    if (!open.length) html += empty(doneN ? '待辦都做完了' : '還沒有待辦', t.list.length ? '做完的 ' + doneN + ' 件在「全部待辦」裡。' : '在上面寫一件，或在聊天裡請 TA 幫你記；TA 記的會寫「TA（名字）幫你加的」。');
+    if (!open.length) html += empty(doneN ? '待辦都做完了' : '還沒有待辦', doneN ? '做完的 ' + doneN + ' 件在「全部待辦」裡。' : '在上面寫一件，或在聊天裡請 TA 幫你記；TA 記的會寫「TA（名字）幫你加的」。');
     else {
       html += '<ul class="ws-tds">' + open.slice(0, TODO_SHOW).map((x) => todoRow(x, true)).join('') + '</ul>';
       if (t.open > TODO_SHOW) html += '<p class="ws-more">還有 ' + (t.open - TODO_SHOW) + ' 件，' + go('Settings.dc.html#todo', '到全部待辦看') + '</p>';
@@ -366,7 +366,8 @@
     if (!items.length) list = '<p class="ws-muted ws-pad">' + (S.weekDay === 0 ? '今天' : (sel.d.getMonth() + 1) + '/' + sel.d.getDate()) + '沒有排定的安排。</p>';
     else list = '<ul class="ws-evs">' + items.slice(0, 12).map((it) => '<li class="ws-ev" data-src="' + esc(it.src) + '"><span class="ws-ev-t wk-num">' + esc(it.allDay ? '整天' : it.time || '') + '</span><div class="ws-ev-m"><span' + (it.done ? ' class="done"' : '') + '>' + esc(it.title) + '</span>' + (evSub(it) ? '<small>' + esc(evSub(it)) + '</small>' : '') + '</div>' + tag(it.label || '依資料整理', it.gen) + (TC.canEditEvent(it) ? '<button type="button" class="wk-btn-ghost ws-act" data-a="agenda-edit" data-id="' + esc(it.id) + '" aria-label="編輯' + esc(it.title) + '">編輯</button>' : TC.eventLink(it) ? '<button type="button" class="wk-btn-ghost ws-act" data-a="event" data-id="' + esc(it.id) + '" aria-label="開啟' + esc(it.title) + '">查看</button>' : '') + '</li>').join('') + '</ul>' + (items.length > 12 ? '<p class="ws-more">這天還有 ' + (items.length - 12) + ' 筆，' + go('Settings.dc.html#todo', '到完整的一週看') + '</p>' : '');
     const more = w.d.total > w.d.items.length ? '<p class="ws-more">這 7 天一共 ' + w.d.total + ' 筆，只載入了前 ' + w.d.items.length + ' 筆。</p>' : '';
-    set('week', strip + list + more);
+    const exportWeek=w.d.items.length?'<button type="button" class="ws-link ws-calendar-file" data-a="calendar-file">匯出這 7 天的行程</button>':'';
+    set('week', strip + list + more + exportWeek);
   }
   async function loadWeek() {
     if (!live()) { renderWeek(); return; }
@@ -794,6 +795,19 @@
 
   /* ───────── 事件 ───────── */
   const root = $('ws');
+  // WebKit can move this two-column scroller by the height of the header
+  // while focusing a fully visible button. Keep it still between pointer
+  // down and the browser's focus event. Never suppress keyboard scrolling.
+  root.addEventListener('mousedown', e => {
+    const target = e.target.closest('.ws-grid button:enabled');
+    if (!target || e.button !== 0 || !matchMedia('(min-width: 640px)').matches) return;
+    const scroller = $('ws-scroll'), y = scroller.scrollTop;
+    const rect = target.getBoundingClientRect(), view = scroller.getBoundingClientRect();
+    if (rect.top < view.top || rect.bottom > view.bottom) return;
+    const restore = () => { if (scroller.scrollTop !== y) scroller.scrollTop = y; };
+    target.addEventListener('focus', restore, { once: true });
+    requestAnimationFrame(() => target.removeEventListener('focus', restore));
+  });
   root.addEventListener('click', (e) => {
     const g = e.target.closest('[data-go]');
     if (g) { e.preventDefault(); closeSheet(); goTo(g.dataset.go); return; }
@@ -806,6 +820,10 @@
     else if (a === 'today') { S.today = null; hero(); loadToday(); }
     else if (a === 'todos') { S.todos = null; renderTodos(); loadTodos(); }
     else if (a === 'week') { S.week = null; renderWeek(); loadWeek(); }
+    else if(a==='calendar-file' && valid()){
+      const start=today();
+      TC.exportCalendar(W,{from:ymdOf(start),to:ymdOf(addDays(start,6))},b);
+    }
     else if (a === 'agenda-edit' && valid())
       TC.editEvent(W,S.week?.d?.items.find(it=>it.id===id),()=>{ if(valid()){loadTodos();loadWeek();} },b);
     else if (a === 'event' && valid()) TC.openEvent(W, S.week?.d?.items.find(it => it.id === id));

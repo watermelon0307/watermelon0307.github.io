@@ -415,6 +415,11 @@ async function checkChat(expected) {
         const {verifyTasks}=await import('./todo-workspace.mjs');
         await prepareAngel(page);
         await verifyTasks(page,{offline:true});
+        if(process.env.OFFLINE_CALENDAR==='1'){
+          const {verifyCalendarFile}=await import('./calendar-file.mjs');
+          await verifyCalendarFile(page,{offline:true});
+          pass('斷網時核對行程與待辦，匯出選取項目及備註，舊選取不可重用');
+        }
         await boot(build);
         const tasks=await page.evaluate(async()=>{
           const response=await fetch('/api/todos');
@@ -1020,7 +1025,9 @@ try {
   }
   if(workspace){
     if(todoEditor){
-      for(const file of ['yw-todo.js','os/todo-core.js','os/todo-editor.css']){
+      const files=['yw-todo.js','os/todo-core.js','os/todo-editor.css'];
+      if(process.env.OFFLINE_CALENDAR==='1')files.push('os/agenda-sheet.mjs','os/agenda-export.mjs','os/flow/calendar-file.mjs');
+      for(const file of files){
         drop=file;
         assert.equal(await update(),'redundant',file);
         assert.deepEqual(await shell(old),report.original);

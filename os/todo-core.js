@@ -83,6 +83,25 @@
       throw Error('這個當地時間不存在或超出範圍，請重新選擇。');
     return ms;
   }
+  const loadingSheets = new WeakSet();
+  async function exportCalendar(W,scope,button,editor){
+    if(!W?.live || !W.isCurrentProfile() || loadingSheets.has(W))return;
+    const owner=W.draftOwner(),oldLabel=button.textContent;
+    const current=()=>W.isCurrentProfile() && owner===W.draftOwner() && button.isConnected && (!editor || editor.open);
+    loadingSheets.add(W);
+    button.setAttribute('aria-busy','true');
+    button.textContent='準備中…';
+    try{
+      const {openCalendarSheet}=await import('./agenda-sheet.mjs');
+      if(current())openCalendarSheet(W,scope,editor);
+    }catch{
+      if(current())W.toast('無法載入匯出功能，請確認已更新餘溫後再試。');
+    }finally{
+      loadingSheets.delete(W);
+      button.removeAttribute('aria-busy');
+      button.textContent=oldLabel;
+    }
+  }
   function edit(W,task,refresh){
     if(!W?.live || !task?.revision || W.isCurrentProfile?.()===false || document.querySelector('.yw-td-editor'))return;
     const owner=W.draftOwner(),dialog=W.ui.dialog('編輯待辦','yw-td-editor');
@@ -128,6 +147,15 @@
       due.value=localMinute(date).slice(0,10)+'T'+(due.value.slice(11,16)||'09:00');
     });
     button(controls,'清除時間',()=>{due.value='';clearWarning();});
+    const download=button(controls,'匯出 .ics',()=>{
+      if(!current())return finish();
+      if(busy || invalid || original.doneAt!=null || !original.dueAt)return;
+      if(title.value!==original.title || note.value!==(original.note||'') || !due.validity.valid || due.value!==localMinute(original.dueAt)){
+        status.textContent='請先儲存變更，再開啟這件待辦匯出。';
+        return;
+      }
+      exportCalendar(W,{task:original.id,revision:original.revision},download,dialog);
+    },'td-export');
     const info=node(form,'p',null,'td-info');
     const status=node(form,'p',null,'td-status');
     status.setAttribute('role','status');
@@ -144,6 +172,7 @@
       title.value=row.title;
       note.value=row.note||'';
       due.value=localMinute(row.dueAt);
+      download.hidden=row.doneAt!=null || !row.dueAt;
       info.textContent=(row.doneAt!=null?'已完成。':'')+'有時間的待辦會顯示在餘溫行事曆。';
       recover.hidden=true;
       invalid=false;
@@ -154,6 +183,7 @@
       form.setAttribute('aria-busy',String(on));
       for(const el of form.elements)el.disabled=on;
       submit.disabled=on||invalid;
+      download.disabled=on||invalid;
       if(message!==undefined)status.textContent=message;
     }
     function finish(){
@@ -360,5 +390,5 @@
     } catch (e) { if (W.toast) W.toast('無法開啟這個連結，請從 ANGEL.NET 查看活動'); return; }
     W.go('Angel.html');
   }
-  window.YWTodoCore = { edit, canEditEvent, editEvent, query, dueTime, localMinute, agenda: agenda, eventText: eventText, eventLink: eventLink, openEvent: openEvent, list: list, add: add, setDone: setDone, remove: remove, names: names, byText: byText, byOf: byOf, whenText: whenText, late: late };
+  window.YWTodoCore = { edit, exportCalendar, canEditEvent, editEvent, query, dueTime, localMinute, agenda: agenda, eventText: eventText, eventLink: eventLink, openEvent: openEvent, list: list, add: add, setDone: setDone, remove: remove, names: names, byText: byText, byOf: byOf, whenText: whenText, late: late };
 })();

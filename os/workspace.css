@@ -140,6 +140,15 @@
 .ws-day[aria-pressed="true"] b { color: var(--wk-sel-ink); }
 .ws-evs li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--wk-line); }
 .ws-evs li:first-child { border-top: 0; }
+/* Keep the event title readable beside the new edit button, even when a
+   desktop split view leaves the seven-day agenda only one narrow column. */
+.ws-evs:has(.ws-ev[data-src]) { container-type:inline-size; }
+@container (max-width: 392px) {
+  .ws-evs .ws-ev:has(> button) { display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:5px 8px; }
+  .ws-evs .ws-ev:has(> button) > .ws-tag { grid-column:2;grid-row:2;justify-self:start; }
+  .ws-evs .ws-ev > button { grid-row:1 / span 2;grid-column:3;align-self:center; }
+  #ws .ws-evs .ws-act { flex:none;padding:0 10px;min-width:44px; }
+}
 .ws-ev-t { flex: none; width: 44px; padding-top: 1px; font: 600 12.5px/1.5 var(--wk-sans); color: var(--wk-sel-ink); }
 .ws-ev-m { flex: 1; min-width: 0; display: grid; }
 .ws-ev-m > span { font: 400 14.5px/1.5 var(--wk-sans); overflow-wrap: anywhere; }

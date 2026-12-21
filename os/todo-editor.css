@@ -34,3 +34,30 @@ dialog.yw-td-editor {
 .yw-td-editor .td-status { color: var(--wk-bad, #a83332); }
 .yw-td-editor .td-status:empty { display: none; }
 .yw-td-editor [aria-busy=true] .td-status { color: inherit; }
+/* Manual .ics export is a separate user action, including on native. */
+dialog.yw-ical { width:min(455px,calc(100vw - 24px)); }
+.yw-ical .ic-area,.yw-ical .ic-options,.yw-ical .ic-copy{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.yw-ical .ic-area:empty,.yw-ical .ic-status:empty{display:none}
+.yw-ical .ic-copy{gap:3px}
+.yw-ical .ic-status.is-bad{color:var(--wk-bad,#a83332)}
+.yw-ical .ic-nav,.yw-ical .ic-check{display:flex;align-items:center;gap:10px;min-height:44px}
+.yw-ical .ic-nav{justify-content:space-between}
+.yw-ical .ic-card,.yw-ical .ic-list{border:1px solid var(--wk-line,#dbe1e9);border-radius:14px;overflow:hidden}
+.yw-ical .ic-card,.yw-ical .ic-none{padding:13px}
+.yw-ical .ic-list{max-height:clamp(145px,32dvh,320px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.yw-ical .ic-list .ic-check{padding:10px;cursor:pointer;box-sizing:border-box}
+.yw-ical .ic-check:has(input:checked){background:var(--wk-acc-soft,#edf4ff);border-radius:10px}
+.yw-ical .ic-options .ic-check{padding:1px 10px}
+.yw-ical .ic-list .ic-check+.ic-check{border-top:1px solid var(--wk-line,#e0e6ed)}
+.yw-ical .ic-check input[type=checkbox]{display:block;flex:0 0 21px;min-height:21px;width:21px;height:21px;padding:0;margin:0;appearance:auto;accent-color:var(--wk-acc,#426589)}
+.yw-ical .ic-name,.yw-ical .ic-time{display:block;overflow-wrap:anywhere;color:var(--wk-ink,#27313d);line-height:1.5;text-align:start}
+.yw-ical .ic-name{font-size:15px}
+.yw-ical .ic-time,.yw-ical .ic-zone{font-size:13px;color:var(--wk-ink-2,#5d6b7b)}
+.yw-ical .td-actions button{flex:1 0 auto}
+.yw-ical .td-actions{align-items:center;justify-content:flex-end}
+.yw-ical .ic-status{min-height:20px}
+.yw-ical .td-actions button:disabled,.yw-ical .ic-nav button:disabled{cursor:default}
+.yw-td-editor button.td-export{color:var(--wk-sel-ink,var(--wk-ink));background:var(--wk-acc-soft,#edf4ff)}
+.yw-ical .ic-select { display:flex;flex-wrap:wrap;gap:6px; }
+.yw-ical .ic-select button { flex:1 0 auto;padding-inline:8px; }
+.yw-ical .ic-select button[aria-pressed=true] { color:var(--wk-sel-ink,var(--wk-ink));background:var(--wk-acc-soft,#edf4ff); }
