@@ -165,12 +165,30 @@ export async function renderWithTakes(item,layers,{compact=true,signal,progress=
   return file;
 }
 
+// A rehearsal starts at zero on its own timeline. It reuses the exact
+// take, delay, score bed and ducking curve from the full episode and
+// never receives any other chapter's audio or text.
+export function takeSection(item,i,layer){
+  const c=item?.chapters?.[i];
+  if(!Number.isSafeInteger(i)||i<0||!c||c.i!==i||!layer?.take)throw takeError('duration');
+  const total=c.to-c.from,part={...c,i:0,from:0,to:total};
+  if(!Number.isSafeInteger(total)||total<=0||total>73600)throw takeError('duration');
+  return {
+    index:i,entry:layer.delay,
+    label:'第 '+(i+1)+' 段試聽　·　旁白在 '+Number((layer.delay/1000).toFixed(1))+' 秒進場',
+    cue:Math.max(0,layer.delay-1000),
+    item:{chapters:[part],total},
+    takes:new Map([[0,{...layer}]])
+  };
+}
+
 // Shared by the owned-episode export and the standalone reader. The file
 // picker is independent of this view's text controls; it is cleared as soon
 // as a file is chosen, even on error. Unsaved local audio never leaves here.
-export function voiceDesk(node,item,{alive=()=>true,changed=()=>{}}={}){
+export function voiceDesk(node,item,{alive=()=>true,changed=()=>{},selected=()=>{}}={}){
   let seq=0,busy=false,locked=false,closed=false,release=null;
   const layers=new Map();
+  let complete=false;
   const sec=ms=>Number((ms/1000).toFixed(3))+' 秒';
   node.innerHTML=`<details class="af-takes">
     <summary>加入自己的旁白</summary>
@@ -187,11 +205,12 @@ export function voiceDesk(node,item,{alive=()=>true,changed=()=>{}}={}){
         <option value="0">靜音</option><option value="20">20%</option><option value="35">35%</option>
         <option value="60">60%</option><option value="100">維持原音量</option>
       </select></label>
+      <div class="af-take-buttons"><button type="button" data-record="trial" data-take-build>準備本段試聽</button></div>
     </div>
     <p role="status" data-take-note></p>
     <button type="button" data-abort-import hidden>取消讀取</button>
     <p role="alert" data-take-error></p>
-    <p>旁白只加入本次 WAV 匯出，與字幕共用原時間軸。不會上傳或寫進節目稿。更換節目或關閉匯出頁面後需重新選取。</p>
+    <p>旁白只用於本次試聽和 WAV 匯出，與字幕共用原時間軸。不會上傳或寫進節目稿。更換節目或關閉匯出頁面後需重新選取。</p>
     </details>`;
   const q=key=>node.querySelector('[data-'+key+']');
   const parts=q('segment'),upload=q('take'),delay=q('delay'),under=q('under');
@@ -203,6 +222,7 @@ export function voiceDesk(node,item,{alive=()=>true,changed=()=>{}}={}){
     q('script').textContent=part.text||'本段沒有字幕。';
     q('span').textContent='本段 '+sec(duration)+(layer?'　·　'+(layer.take.kind||'WAV')+' 旁白 '+sec(layer.take.ms):'');
     q('controls').hidden=q('remove').hidden=!layer;
+    q('take-build').hidden=complete||!layer;
     q('pick').textContent=layer?'更換音檔':'選取音檔';
     if(layer){
       delay.max=Math.floor((duration-layer.take.ms)/100)*100;
@@ -216,7 +236,7 @@ export function voiceDesk(node,item,{alive=()=>true,changed=()=>{}}={}){
       const n=Number(option.value),c=item.chapters[n];
       option.textContent=(n+1)+' · '+(trackNames[c.score]||'純字幕')+(layers.has(n)?'　已配音':'');
     }
-    q('take-note').textContent=busy?'正在檢查音檔…':layers.size?'已替 '+layers.size+' / '+item.chapters.length+' 段加入旁白。準備 WAV 後才會合成。':'尚未加入旁白。';
+    q('take-note').textContent=busy?'正在檢查音檔…':layers.size?'已替 '+layers.size+' / '+item.chapters.length+' 段加入旁白。'+(complete?'已準備整集。':'可先試聽這一段，確認後再準備整集 WAV。'):'尚未加入旁白。';
     for(const el of node.querySelectorAll('button,input,select'))el.disabled=busy||locked;
     q('abort-import').disabled=q('abort-import').hidden=!busy;
     if(layer&&Number(delay.max)===0)delay.disabled=true;
@@ -235,7 +255,7 @@ export function voiceDesk(node,item,{alive=()=>true,changed=()=>{}}={}){
   for(const part of item.chapters){
     const opt=document.createElement('option');opt.value=part.i;parts.add(opt);
   }
-  parts.onchange=()=>{q('take-error').textContent='';show();};
+  parts.onchange=()=>{q('take-error').textContent='';selected();show();};
   q('pick').onclick=()=>{if(current()&&!busy&&!locked)upload.click();};
   q('abort-import').onclick=()=>release?.('cancelled');
   upload.onchange=async()=>{
@@ -288,6 +308,13 @@ export function voiceDesk(node,item,{alive=()=>true,changed=()=>{}}={}){
     get size(){return layers.size;},
     silentMs(){return item.chapters.reduce((n,c)=>c.score?n:n+c.to-c.from-(layers.get(c.i)?.take.ms||0),0);},
     get busy(){return busy;},
+    section(){
+      if(busy||locked||complete||!current())throw takeError('closed');
+      const selected=takeSection(item,index(),layers.get(index()));
+      q('take-error').textContent='';
+      return selected;
+    },
+    complete(value){complete=!!value;if(!closed)show();},
     snapshot(){
       if(busy||!current())throw takeError('closed');
       return new Map(layers);

@@ -142,8 +142,10 @@ export function mountReader(example){
     desk?.destroy();
     desk=voiceDesk(el('voiceDesk'),show,{
       alive:()=>show===data,
+      selected:()=>{if(section)discard();},
       changed:()=>discard()
     });
+    el('voiceDesk').querySelector('[data-take-build]').onclick=()=>prepare(true);
     discard();
     el('level').disabled=!sounding;
     put('status',sounding?'按播放開始。配樂搭配字幕，沒有語音。':'按播放開始。這一期只有字幕。');
@@ -216,13 +218,14 @@ export function mountReader(example){
     setTimeout(()=>URL.revokeObjectURL(link.href),45000);
     notify('已送出下載請求。若沒有檔案，請改用瀏覽器開啟。');
   }
-  let build=null,audioFile=null,desk=null,preview=null;
+  let build=null,audioFile=null,desk=null,preview=null,section=null;
   const compact=()=>el('quality').value==='mobile';
   function discard(message=''){
     build?.abort();build=null;
     preview?.destroy();preview=null;
     el('mix').hidden=true;
-    audioFile=null;
+    audioFile=null;section=null;
+    desk?.complete(false);
     el('download').hidden=el('abort').hidden=true;
     const supported=!sounding||!!(globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext);
     el('quality').disabled=el('voiceDesk').hidden=!supported;
@@ -244,40 +247,60 @@ export function mountReader(example){
     if(build)discard('已取消。');
   };
   el('hear').onclick=()=>{
-    if(!audioFile||build||desk.busy||document.hidden)return;
+    if(!preview||build||desk.busy||document.hidden)return;
     if(busy||playing)pause('試聽匯出音檔時，原節目會暫停。');
     preview?.toggle();
   };
-  el('prepare').onclick=async()=>{
+  el('prepare').onclick=()=>prepare(false);
+  el('entry').onclick=()=>{if(preview&&section)preview.cue();};
+  async function prepare(partial){
     if(build||desk.busy||(!sounding&&!desk.size)||document.hidden)return;
     notify('');
-    const source=show,job=build=new AbortController();
+    const original=show;
+    discard();
+    const job=build=new AbortController();
     el('prepare').hidden=el('quality').disabled=true;
     el('abort').hidden=false;
     try{
-      const takes=desk.snapshot();
+      section=partial?desk.section():null;
+      const source=section?.item||original;
+      const takes=section?.takes||desk.snapshot();
       desk.lock(true);
       const file=await renderWithTakes(source,takes,{compact:compact(),signal:job.signal,progress(i,n,score,mixing){
-        put('wavStatus','準備第 '+i+' / '+n+' 段 · '+(mixing?'合成旁白':score?trackNames[score]:'字幕留白'));
+        if(job!==build)return;
+        put('wavStatus',(section?'準備第 '+(section.index+1)+' 段試聽':'準備第 '+i+' / '+n+' 段')+
+          ' · '+(mixing?'合成旁白':score?trackNames[score]:'字幕留白'));
       }});
-      if(job!==build||source!==show)return;
+      if(job!==build||original!==show)return;
       if(document.hidden){discard();return;}
       const q=selector=>el('mix').querySelector(selector);
       q('[data-seek]').max=String(source.total);
-      preview=listen(q,source,file,compact(),
-        ()=>audioFile===file&&show===source&&!document.hidden&&el('recording').open,
-        ()=>put('wavStatus','試聽中斷。可再試一次，或直接下載 WAV。'));
-      build=null;audioFile=file;
+      q('[data-seek]').setAttribute('aria-label',partial?'本段試聽位置':'準備好的 WAV 播放位置');
+      const trial=section;
+      const rendered=listen(q,source,file,compact(),
+        ()=>preview===rendered&&show===original&&!document.hidden&&el('recording').open,
+        ()=>put('wavStatus','試聽中斷。請再試一次。'),{cue:trial?.cue});
+      preview=rendered;
+      build=null;audioFile=partial?null:file;
+      el('entry').hidden=q('[data-trial-label]').hidden=!partial;
+      q('[data-trial-label]').textContent=trial?.label||'';
       el('mix').hidden=false;
+      desk.complete(!partial);
       desk.lock(false);
       el('abort').hidden=true;
-      el('quality').disabled=el('download').hidden=false;
-      put('wavStatus','已準備好。'+(takes.size?'含 '+takes.size+' 段旁白。':'')+'請按「下載 WAV」儲存到裝置。');
-      if(el('recording').open)el('hear').focus({preventScroll:true});
+      el('quality').disabled=false;
+      el('prepare').hidden=!partial;
+      el('download').hidden=partial;
+      put('wavStatus',partial?'只有這一段。確認後請按「準備含旁白的 WAV」製作整集。':
+        '已準備好。'+(takes.size?'含 '+takes.size+' 段旁白。':'')+'請按「下載 WAV」儲存到裝置。');
+      if(el('recording').open){
+        el('hear').focus({preventScroll:true});
+        if(partial)el('mix').scrollIntoView({block:'nearest'});
+      }
     }catch{
       if(build===job)discard('無法製作音檔。請重試，或改選手機版。');
     }
-  };
+  }
   el('download').onclick=()=>{
     if(!audioFile||build||desk.busy||document.hidden)return;
     save(audioFile,filename(doc.title).slice(0,-8)+'.wav','audio/wav');

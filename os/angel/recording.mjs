@@ -50,7 +50,8 @@ export async function openRecording({AN,box,id,sid,current,visible}){
     ((supported()||!item.songs)?'<div data-desk></div><label>音檔品質<select data-format>'+
       option('mobile','手機版 · 24 kHz 單聲道',true)+option('stereo','立體聲 · 44.1 kHz',false)+
       '</select></label><div class="fm-e-tools" data-setup>'+button('render','準備 WAV 音檔','is-main')+'</div>'+
-      '<div data-output hidden><div class="fm-e-tools">'+button('preview','試聽音檔')+
+      '<div data-output hidden><p data-trial-label hidden></p><div class="fm-e-tools">'+
+      '<button type="button" data-record="entry" hidden>回到進場前</button>'+button('preview','試聽音檔')+
       '<span data-clock></span></div><input type="range" data-seek min="0" max="'+item.total+'" step="10" value="0" aria-label="音檔位置">'+
       '<p data-subtitle dir="auto"></p>'+
       '<div class="fm-e-tools">'+button('wav','下載 WAV','is-main')+'</div></div>':
@@ -62,8 +63,8 @@ export async function openRecording({AN,box,id,sid,current,visible}){
   const root=box.firstElementChild,q=sel=>root.querySelector(sel),select=q('[data-format]');
   const status=q('[data-status]'),issue=q('[data-issue]'),cancel=q('[data-cancel]');
   const events=new AbortController(),urls=new Set();
-  let busy=null,file=null,retired=false,player=null;
-  const desk=select?voiceDesk(q('[data-desk]'),item,{alive,changed(){
+  let busy=null,file=null,retired=false,player=null,trial=null;
+  const desk=select?voiceDesk(q('[data-desk]'),item,{alive,selected(){if(trial)clear();},changed(){
     clear();
     issue.textContent='';
     lock(false);
@@ -74,7 +75,8 @@ export async function openRecording({AN,box,id,sid,current,visible}){
       q('[data-output]').hidden=true;
       q('[data-setup]').hidden=false;
     }
-    file=null;status.textContent='';
+    trial=null;file=null;status.textContent='';
+    desk?.complete(false);
   }
   function lock(on){
     root.setAttribute('aria-busy',String(on));
@@ -112,12 +114,31 @@ export async function openRecording({AN,box,id,sid,current,visible}){
   window.addEventListener('pagehide',stop,{signal:events.signal});
   select?.addEventListener('change',()=>{stop();issue.textContent='';});
   const valid=controller=>busy===controller&&alive()&&visible()&&!controller.signal.aborted;
-  async function confirm(controller){
+  async function verify(isCurrent){
     let fresh;
     try{fresh=await read();}
-    catch(e){if([403,404,409].includes(e?.status))retired=true;throw e;}
-    if(!valid(controller))throw stopped();
+    catch(e){
+      if(isCurrent()&&[403,404,409].includes(e?.status))retired=true;
+      throw e;
+    }
+    if(!isCurrent())throw stopped();
     if(!unchanged(source,fresh)){retired=true;throw Error('stale');}
+  }
+  const confirm=controller=>verify(()=>valid(controller));
+  function rejectSource(){
+    clear();
+    if(retired){
+      desk?.destroy();
+      // A changed or removed source may not leave a copyable transcript.
+      for(const el of root.querySelectorAll('details,small,.fm-e-head'))el.remove();
+      lock(false);
+    }
+    issue.textContent=retired?'這一集已變更或無法存取。請關閉後重新核對。':
+      '本次無法完成。請檢查可用空間和瀏覽器支援，或稍後再試。';
+  }
+  async function authorize(isCurrent){
+    try{await verify(isCurrent);return isCurrent();}
+    catch{if(isCurrent()||retired&&alive())rejectSource();return false;}
   }
   function save(blob,ext){
     const href=URL.createObjectURL(blob);
@@ -133,7 +154,14 @@ export async function openRecording({AN,box,id,sid,current,visible}){
     if(!action||retired||!alive()||!visible())return;
     if(action==='cancel'){stop();return;}
     if(action==='preview'&&!busy){AN.W?.host?.music?.stopRadio?.();player?.toggle();return;}
+    if(action==='entry'){if(!busy&&trial)player?.cue();return;}
     if(busy||desk?.busy)return;
+    const partial=action==='trial';
+    if(partial&&(!desk||file||!desk.size))return;
+    let part;
+    try{part=partial?desk.section():null;}
+    catch{issue.textContent='請先選擇有旁白的段落。';return;}
+    player?.pause();
     const job=busy=new AbortController();
     lock(true);issue.textContent='';status.textContent='正在核對節目…';
     try{
@@ -142,32 +170,38 @@ export async function openRecording({AN,box,id,sid,current,visible}){
         save(new Blob([item.srt],{type:'application/x-subrip;charset=utf-8'}),'.srt');
       }else if(action==='wav'&&file){
         save(file,'.wav');
-      }else if(action==='render'&&select&&(item.songs||desk.size)){
+      }else if((action==='render'||partial)&&select&&(item.songs||desk.size)){
         clear();
         const compact=select.value==='mobile';
-        const result=await renderWithTakes(item,desk.snapshot(),{compact,signal:job.signal,progress(i,n,key,mixing){
+        const timeline=part?.item||item;
+        const result=await renderWithTakes(timeline,part?.takes||desk.snapshot(),{compact,signal:job.signal,progress(i,n,key,mixing){
           if(!valid(job))throw stopped();
-          status.textContent='準備第 '+i+' / '+n+' 段 · '+(mixing?'合成旁白':key?trackNames[key]:'字幕留白');
+          status.textContent=(part?'準備第 '+(part.index+1)+' 段試聽':'準備第 '+i+' / '+n+' 段')+
+            ' · '+(mixing?'合成旁白':key?trackNames[key]:'字幕留白');
         }});
         if(!valid(job))return;
         await confirm(job);
-        file=result;
-        player=listen(q,item,file,compact,()=>alive()&&visible()&&!retired,()=>{
-          issue.textContent='此瀏覽器無法試聽。可以下載 WAV 後用裝置的播放器開啟。';
-        });
-        q('[data-setup]').hidden=true;q('[data-output]').hidden=false;
-        status.textContent='已準備 '+(file.size/1000000).toFixed(1)+' MB'+(desk.size?'，含 '+desk.size+' 段旁白':'')+'，可以試聽或下載。';
+        if(!valid(job))return;
+        trial=part;
+        // A rehearsal has no path to save(): only the full file is kept.
+        file=partial?null:result;
+        desk.complete(!partial);
+        q('[data-seek]').max=String(timeline.total);
+        q('[data-seek]').setAttribute('aria-label',partial?'本段試聽位置':'音檔位置');
+        q('[data-record=entry]').hidden=q('[data-trial-label]').hidden=!partial;
+        q('[data-trial-label]').textContent=part?.label||'';
+        q('[data-record=wav]').hidden=partial;
+        player=listen(q,timeline,result,compact,()=>alive()&&visible()&&!retired,()=>{
+          issue.textContent='此瀏覽器無法試聽。可以下載整集 WAV 後用裝置的播放器開啟。';
+        },{cue:part?.cue,authorize});
+        q('[data-setup]').hidden=!partial;q('[data-output]').hidden=false;
+        status.textContent=partial?'只有這一段。確認後請按「準備含旁白的 WAV」製作整集。':
+          '已準備 '+(file.size/1000000).toFixed(1)+' MB'+(desk.size?'，含 '+desk.size+' 段旁白':'')+'，可以試聽或下載。';
+        if(partial)q('[data-output]').scrollIntoView({block:'nearest'});
       }
     }catch(e){
       if(!valid(job))return;
-      clear();
-      if(retired){
-        desk?.destroy();
-        // A changed or removed source may not leave a copyable transcript.
-        for(const el of root.querySelectorAll('details,small,.fm-e-head'))el.remove();
-      }
-      issue.textContent=retired?'這一集已變更或無法存取。請關閉後重新核對。':
-        '本次無法完成。請檢查可用空間和瀏覽器支援，或稍後再試。';
+      rejectSource();
     }finally{
       if(busy===job){busy=null;lock(false);}
     }

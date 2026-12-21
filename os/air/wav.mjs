@@ -94,13 +94,14 @@ export async function renderWav(item,{compact=true,signal,progress=()=>{},captio
 
 // Preview the exact PCM file. Read at most two seconds per block instead
 // of handing a long Blob to a native media element or decoding it all at once.
-export function listen(q,item,file,compact,visible,failed){
+export function listen(q,item,file,compact,visible,failed,{cue,authorize}={}){
   const time=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
   const {rate,channels,stride}=wavFormat(compact);
   const frames=(file.size-44)/stride;
   const seek=q('[data-seek]'),clock=q('[data-clock]'),caption=q('[data-subtitle]');
   const toggle=q('[data-record=preview]');
-  let at=0,job=null,restart=false,dead=false;
+  const entry=Number.isSafeInteger(cue)&&cue>0&&cue<item.total?Math.round(cue*rate/1000):0;
+  let at=entry,job=null,restart=false,dead=false;
   function paint(){
     const ms=Math.floor(1000*at/rate);
     const stamp=time(ms)+' / '+time(item.total);
@@ -109,7 +110,8 @@ export function listen(q,item,file,compact,visible,failed){
     const part=item.chapters.find(c=>ms>=c.from&&ms<c.to);
     const line=part?.text||trackNames[part?.score]||'';
     if(caption.textContent!==line)caption.textContent=line;
-    const label=job?'暫停試聽':at===frames?'再聽一次':at?'繼續試聽':'試聽音檔';
+    const label=job?'暫停試聽':at===frames?'再聽一次':
+      cue!=null&&at===entry?'試聽本段':at?'繼續試聽':'試聽音檔';
     if(toggle.textContent!==label)toggle.textContent=label;
   }
   function stop(){
@@ -164,7 +166,7 @@ export function listen(q,item,file,compact,visible,failed){
   }
   async function play(){
     if(job||dead||!visible())return;
-    if(at===frames)at=0;
+    if(at===frames)at=entry;
     let j;
     try{
       const ctx=new (globalThis.AudioContext||globalThis.webkitAudioContext)();
@@ -173,7 +175,12 @@ export function listen(q,item,file,compact,visible,failed){
       paint();
       await ctx.resume();
       if(job!==j)return;
-      if(ctx.state!=='running'){reject(j);return;}
+      if(authorize){
+        const allowed=await authorize(()=>job===j&&visible()&&!dead);
+        if(job!==j)return;
+        if(!allowed){stop();return;}
+      }
+      if(ctx.state!=='running'||!visible()){reject(j);return;}
       j.tick=setInterval(()=>tick(j),125);
       tick(j);
     }catch{if(j)reject(j);else failed();}
@@ -190,6 +197,7 @@ export function listen(q,item,file,compact,visible,failed){
   };
   paint();
   return {
+    cue(){restart=false;if(job)stop();at=entry;paint();},
     toggle(){restart=false;if(job)stop();else play();},
     pause(){restart=false;if(job)stop();},
     destroy(){dead=true;stop();seek.oninput=seek.onchange=null;caption.textContent='';}

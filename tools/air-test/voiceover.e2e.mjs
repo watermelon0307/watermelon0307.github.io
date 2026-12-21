@@ -83,8 +83,42 @@ async function project(page,box,owner,textOnly){
   assert(!(await box.textContent()).includes('私密檔名'));
   await pick.scrollIntoViewIfNeeded();await inspect(page,box,stage+'-mix');
   assert.equal(await build.innerText(),'準備含旁白的 WAV');
+  const trial=ctrl('take-build'),entry=btn('entry','entry');
+  await trial.tap();
+  await entry.waitFor({timeout:24000});
+  assert.equal(await hear.innerText(),'試聽本段');
+  assert.equal(await ctrl('take-error').textContent(),'');
+  assert.match(await ctrl('trial-label').textContent(),/第 1 段試聽.*1.2 秒/);
+  assert(await wav.isHidden());
+  assert(await build.isVisible());
+  assert.equal(await ctrl('seek').getAttribute('max'),textOnly?'3500':'48000');
+  assert.equal(await ctrl('seek').inputValue(),'200');
+  await hear.tap();
+  await box.evaluate(root=>new Promise((resolve,reject)=>{
+    const seek=root.querySelector('[data-seek]');
+    const stop=setTimeout(()=>{clearInterval(t);reject(Error('part paused'));},10500);
+    const t=setInterval(()=>{
+      if(+seek.value>1300){clearInterval(t);clearTimeout(stop);resolve();}
+    },60);
+  }));
+  await entry.tap();
+  assert.equal(await ctrl('seek').inputValue(),'200');
+  assert(await wav.isHidden());
+  await inspect(page,box,stage+'-section');
+  if(!textOnly){
+    await ctrl('segment').selectOption('1');
+    await entry.waitFor({state:'hidden'});
+    await trial.tap();await entry.waitFor();
+    assert.match(await ctrl('trial-label').textContent(),/第 2 段試聽/);
+    assert.equal(await ctrl('seek').getAttribute('max'),'3500');
+    assert.equal(await ctrl('subtitle').textContent(),'一封信');
+    await ctrl('segment').selectOption('0');
+    assert(await hear.isHidden());
+  }
   await build.tap();
-  await wav.waitFor({timeout:22500});
+  await wav.waitFor({timeout:25000});
+  assert(await entry.isHidden());
+  assert(await trial.isHidden());
   await hear.tap();
   await hear.filter({hasText:'暫停試聽'}).waitFor();
   await box.evaluate(root=>new Promise((resolve,reject)=>{
@@ -210,8 +244,10 @@ async function owned(){
         assert.match(await box.locator('[data-take-note]').textContent(),/尚未/);
         assert(await box.locator('[data-record=render]').isHidden());
       }else{
+        await box.locator('[data-take-build]').tap();
+        await box.locator('[data-record=entry]').waitFor();
         await page.evaluate(id=>YWVecMemApp.db.run("UPDATE an_shows SET title='新版' WHERE id=?",id),id);
-        await box.locator('[data-record=render]').tap();
+        await box.locator('[data-record=preview]').tap();
         await box.locator('[data-issue]').filter({hasText:'變更'}).waitFor();
         assert.equal(await box.locator('[data-take]').count(),0);
         assert(await box.locator('[data-record=wav]').isHidden());

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {readTake,renderWithTakes} from '../../os/air/voiceover.mjs';
+import {readTake,renderWithTakes,takeSection} from '../../os/air/voiceover.mjs';
 import {programme} from '../../os/air/program-file.mjs';
 import {wavFormat} from '../../os/air/wav.mjs';
 
@@ -116,4 +116,32 @@ test('The four optional narrated takes match the original transcript and fit the
       assert(peak>3000&&peak<31000);
     }
   }
+});
+
+test('Chapter rehearsal starts at the voice cue and has exactly the same samples as the final file',async()=>{
+  const clip=await readTake(voice(44100,2,670),3500);
+  const layers=track(clip,2200);
+  layers.set(0,{take:await readTake(voice(16000,1,950,510),3500),delay:500,under:60});
+  const saved=JSON.stringify(timeline);
+  const second=takeSection(timeline,1,layers.get(1));
+  assert.equal(second.entry,2200);assert.equal(second.cue,1200);
+  assert.equal(second.index,1);assert.equal(second.item.total,3500);
+  assert.equal(second.item.chapters.length,1);
+  assert.equal(second.item.chapters[0].text,timeline.chapters[1].text);
+  assert.equal(second.item.chapters[0].from,0);
+  assert.deepEqual([...second.takes.keys()],[0]);
+  assert.equal(takeSection(timeline,0,layers.get(0)).cue,0);
+  for(const compact of [true,false]){
+    const all=await renderWithTakes(timeline,layers,{compact});
+    const excerpt=await renderWithTakes(second.item,second.takes,{compact});
+    const start=44+wavFormat(compact).bytes(3500);
+    assert.equal(excerpt.size,start);
+    assert.deepEqual(await all.slice(start).arrayBuffer(),await excerpt.slice(44).arrayBuffer());
+  }
+  assert.equal(JSON.stringify(timeline),saved);
+  for(const key of [-1,'0',2,NaN])assert.throws(()=>takeSection(timeline,key,layers.get(1)));
+  assert.throws(()=>takeSection(timeline,1));
+  const job=new AbortController();
+  job.abort();
+  await assert.rejects(renderWithTakes(second.item,second.takes,{signal:job.signal}),{name:'AbortError'});
 });
