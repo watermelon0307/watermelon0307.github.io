@@ -27,6 +27,7 @@ test('changing chapters does not tell a conversation about a private listening s
   play('A');
   play('潮池倒影','tide1');
   play('第三章','tide1');
+  play('多寫一行','tide2');
   play('B');
   assert.deepEqual(requests,[]);
   play('C');
@@ -41,6 +42,7 @@ test('FM does not enter a previous shared music log, other songs still do',()=>{
   assert.equal(data.has('warmth.listen.sess'),false);
   play('A');
   play('B','fair');
+  play('遲到的風','tide2');
   const shared=JSON.parse(data.get('warmth.listen.sess'));
   assert.deepEqual(shared.songs,['A']);
   assert.equal(requests.length,1);

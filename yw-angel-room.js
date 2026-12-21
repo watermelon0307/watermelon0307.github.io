@@ -1368,15 +1368,18 @@
     db.setSetting(key,result);
     return result;
   }
-  // Narrated edition 1 has twelve fixed cue points. Marking a cue or
-  // saving the playhead is always explicit; never write what was played.
-  function fmNarratedMarks(D,p) {
+  // The allow-list matches the immutable media manifests. Reuse the
+  // original tide1 key and never create a key from an arbitrary path.
+  const NARRATED_CUES=Object.freeze({tide1:12,tide2:30});
+  function fmNarratedMarks(D,p,id='tide1') {
+    if(typeof id!=='string'||!Object.hasOwn(NARRATED_CUES,id))return err('找不到這一集。',404);
+    const count=NARRATED_CUES[id];
     if(D.current&&!D.current())return err('請用目前身分重開有聲短篇。',409);
-    const db=fmDb(D.db),key='an:fm.story.tide1';
+    const db=fmDb(D.db),key='an:fm.story.'+id;
     const valid=x=>x&&x.v===1&&Object.keys(x).length===4&&Number.isSafeInteger(x.rev)&&x.rev>=0&&
       (x.point===null||Number.isSafeInteger(x.point)&&x.point>=0&&x.point<192000)&&
-      Array.isArray(x.marks)&&x.marks.length<=12&&x.marks.every((a,i)=>Number.isSafeInteger(a)&&
-        a>=0&&a<12&&(!i||x.marks[i-1]<a));
+      Array.isArray(x.marks)&&x.marks.length<=count&&x.marks.every((a,i)=>Number.isSafeInteger(a)&&
+        a>=0&&a<count&&(!i||x.marks[i-1]<a));
     const before=db.getSetting(key,{v:1,rev:0,point:null,marks:[]});
     if(!valid(before))return err('無法辨識這份收聽位置，原資料已保留。',409);
     const view=(x,rev)=>({v:1,rev,point:x.point,marks:x.marks.slice()});

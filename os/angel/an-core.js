@@ -73,7 +73,7 @@
       const unchangedTick=path==='/api/an/tick' && !(result?.made || result?.stories || result?.likes || result?.ai || result?.news);
       // Saving a local playback point or looking up a passage does not
       // change a post. Keep the reader's position when returning to the feed.
-      const personalFM=path==='/api/an/fm/album'||path==='/api/an/fm/shelf'||/^\/api\/an\/rooms\/[^/]+\/band\/partners$/.test(path)||/^\/api\/an\/rooms\/[^/]+\/fm\/(library|search|studio|special|relay|lineup)$/.test(path);
+      const personalFM=path.startsWith('/api/an/fm/story/')||path==='/api/an/fm/album'||path==='/api/an/fm/shelf'||/^\/api\/an\/rooms\/[^/]+\/band\/partners$/.test(path)||/^\/api\/an\/rooms\/[^/]+\/fm\/(library|search|studio|special|relay|lineup)$/.test(path);
       if (opt.method && opt.method!=='GET' && !path.endsWith('/react') && !unchangedTick && !personalFM) AN.invalidateTabs?.();
       return result;
     }).catch(function (e) {

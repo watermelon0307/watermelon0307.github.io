@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 
-const files=['os/Angel.html','os/angel/an-core.js?v=20261221relay','os/angel/an-fm.js?v=20261221relay',
-  'os/angel/an-library.js?v=20261220lineup','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs','os/angel/partners.mjs', 'os/angel/relay.mjs', 'os/angel/relay-engine.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/shelf.mjs', 'os/angel/recording.mjs', 'os/air/voiceover.mjs', 'os/air/compressed.mjs', 'os/air/wav.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261221relay',
+const files=['os/Angel.html','os/angel/an-core.js?v=20261221weather','os/angel/an-fm.js?v=20261221weather',
+  'os/angel/an-library.js?v=20261220lineup','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs','os/angel/partners.mjs', 'os/angel/relay.mjs', 'os/angel/relay-engine.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/shelf.mjs', 'os/angel/recording.mjs', 'os/air/voiceover.mjs', 'os/air/compressed.mjs', 'os/air/wav.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261221weather',
   'os/angel/an-club.js?v=20261220tap','os/air/album.mjs','os/air/album.css','os/air/carry.mjs','os/air/story.css','os/air/letters.mjs','os/air/story.mjs',
   'os/air/music.mjs','yw-angel-room.js'];
 
@@ -152,6 +152,15 @@ export async function verify(page,build,boot){
   assert.equal(await f.locator('.af-story audio').getAttribute('src'),null);
   if((await star.getAttribute('aria-pressed'))!=='true')await star.click();
   await f.locator('[data-mark="2"][aria-pressed=true]').waitFor();
+  // Episode two is still readable and markable offline. No media fetch
+  // should be issued for either episode until the user starts playback.
+  await f.locator('[data-edition]').click();
+  const closing=f.locator('[data-episode="tide2"] [data-mark="29"]:enabled');
+  await closing.waitFor();
+  assert.equal(await f.locator('[data-cue]').count(),30);
+  assert.equal(await f.locator('.af-story audio').getAttribute('src'),null);
+  if((await closing.getAttribute('aria-pressed'))!=='true')await closing.click();
+  await f.locator('[data-mark="29"][aria-pressed=true]').waitFor();
   await f.locator('#ansheet .an-sh-h [data-a=close]').click();
   await star.waitFor({state:'detached'});
   await f.locator('#anmain [data-a=fm-album]').click();
@@ -170,6 +179,8 @@ export async function verify(page,build,boot){
   await offlinePartners(reopened,partners);
   assert.deepEqual(await reopened.locator('body').evaluate(()=>AN.api('/api/an/fm/story/tide1')),
     {v:1,rev:1,point:null,marks:[2]});
+  assert.deepEqual(await reopened.locator('body').evaluate(()=>AN.api('/api/an/fm/story/tide2')),
+    {v:1,rev:1,point:null,marks:[29]});
   await reopened.locator('#anmain [data-a=fm-album]').click();
   await reopened.locator('[data-record=like][aria-pressed=true]').waitFor();
   assert.equal(await reopened.locator('[data-remember]').isChecked(),false);

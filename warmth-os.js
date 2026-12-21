@@ -3657,7 +3657,7 @@
     }
     async function openRadio(id, point) {
       const seq = ++radioRequest, owner = desktopOwner();
-      if ((id !== "tide1" && id !== "fair") || !radioOwner(owner) || document.hidden) throw Error("請在目前帳號重新開啟電台。");
+      if ((id !== "tide1" && id !== "tide2" && id !== "fair") || !radioOwner(owner) || document.hidden) throw Error("請在目前帳號重新開啟電台。");
       const canStart = () => !shareTo && !frame2 && (!carry || carry.radio) && (!open || carry?.radio);
       const busy = "請先關閉其他音樂播放器或結束一起聽。";
       if (!canStart()) throw Error(busy);

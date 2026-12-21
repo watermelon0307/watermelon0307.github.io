@@ -49616,10 +49616,10 @@ function ywAnRoomApp(e) {
   }));
   t.get("/api/an/rooms/:id/fm", wrap((c, R, D) => out(c, R.fmStatus(fm(D), c.req.param("id"), { before: q(c, "before"), beforeId: q(c, "beforeId"), deleted: q(c, "deleted"), limit: Number(q(c, "limit")) || 0 }))));
   // Personal FM library. Same local identity and SQLite transaction as the shows.
-  t.get("/api/an/fm/story/tide1", wrap((c,R,D) => out(c, R.fmNarratedMarks(D))));
-  t.post("/api/an/fm/story/tide1", wrap(async (c,R,D) => {
-    const value=await body(c);
-    return out(c,D.db.tx(()=>R.fmNarratedMarks(D,value)));
+  t.get("/api/an/fm/story/:edition", wrap((c,R,D) => out(c, R.fmNarratedMarks(D,undefined,c.req.param("edition")))));
+  t.post("/api/an/fm/story/:edition", wrap(async (c,R,D) => {
+    const value=await body(c), edition=c.req.param("edition");
+    return out(c,D.db.tx(()=>R.fmNarratedMarks(D,value??null,edition)));
   }));
   t.post("/api/an/fm/shelf", wrap(async (c,R,D) => out(c, R.fmShelf(D, await body(c)))));
   t.get("/api/an/fm/album", wrap((c,R,D) => out(c, R.fmAlbum(D))));

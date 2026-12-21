@@ -1,6 +1,6 @@
 // Runs in the WARMTH OS window. No reference to an app, user file, token,
 // external player, or room is needed after the handoff.
-import {letters} from './letters.mjs';
+import {storyById} from './letters.mjs';
 import {trackNames,lengthMs,ScorePlayer} from './music.mjs';
 import {gain} from './wav.mjs';
 
@@ -57,9 +57,9 @@ const template=`
   </section>`;
 
 export function createRadio({id,ms,rate,volume},{valid,finish,change}){
-  const story=id==='tide1';
+  const story=storyById(id);
   if(!story&&id!=='fair')throw Error('找不到這一集。');
-  const {title,total,chapters}=story?letters:album;
+  const {title,total,chapters}=story||album;
   const speed=story&&[.85,1.15,1.3].includes(rate)?rate:1;
   const sheet=document.createElement('dialog');
   if(typeof sheet.showModal!=='function')throw Error('此瀏覽器無法使用隨行收聽，可以在電台直接播放。');
@@ -81,7 +81,7 @@ export function createRadio({id,ms,rate,volume},{valid,finish,change}){
   const player=story?null:new ScorePlayer(nextTrack,gain);
   const tracks=Object.keys(trackNames);
   if(audio){
-    audio.dataset.station='tide1';
+    audio.dataset.station=id;
     audio.hidden=true;
     audio.preload='none';
     audio.setAttribute('playsinline','');
@@ -107,8 +107,8 @@ export function createRadio({id,ms,rate,volume},{valid,finish,change}){
     slider.setAttribute('aria-valuetext',format(point));
     if(clock.textContent!==format(point))clock.textContent=format(point);
     if(part.value!==String(c.from))part.value=String(c.from);
-    const words=story?letters.cues.find(q=>q.from<=point&&q.to>point)?.text:'';
-    const lyric=words||(story?'中文 AI 旁白　·　'+speed+' ×':'原創選集　·　依序播放至結尾');
+    const words=story?story.cues.find(q=>q.from<=point&&q.to>point)?.text:'';
+    const lyric=words||(story?story.voices+'　·　'+speed+' ×':'原創選集　·　依序播放至結尾');
     if(line.textContent!==lyric)line.textContent=lyric;
     const caption=retry?'重試':wanted?'暫停':started?'繼續':'播放';
     if(toggle.textContent!==caption)toggle.textContent=caption;
@@ -246,7 +246,7 @@ export function createRadio({id,ms,rate,volume},{valid,finish,change}){
         if(!current()||document.hidden){pause();return;}
         startTrack();
       }else{
-        if(!audio.hasAttribute('src'))audio.src=new URL('./letters.mp3',import.meta.url).href;
+        if(!audio.hasAttribute('src'))audio.src=new URL('./'+story.src,import.meta.url).href;
         audio.playbackRate=speed;
         pending=at;
         audio.muted=true;
