@@ -35,6 +35,13 @@
     if(!Number.isSafeInteger(n)||n<=0||n>=Date.UTC(10000,0,1))invalid();
     return n;
   }
+  // Keep the established private prefix. Other builds that know private
+  // note-derived tasks will still exclude an appointment from role sharing
+  // and automatic subscriptions. No room id or member id in the task key.
+  function meetingMinutes(id){
+    const m=typeof id==='string'&&/^td_note_meet_(15|30|45|60|90|120|150|180)_(?:[a-f0-9]{48}|merge_[a-f0-9]{40}|copy_[a-f0-9]{32})$/.exec(id);
+    return m?Number(m[1]):null;
+  }
   function open({db,current,now,createId,item,hash,changed}){
     const active=()=>{if(!current())fail(409,'使用中的身分已變更，請重新開啟待辦。');};
     const snapshot=(t,rev=0)=>({...t,revision:hash(JSON.stringify(
@@ -120,12 +127,14 @@
       if(r.changed)try{changed(r.task,r.dated);}catch{ /* the row is durable */ }
       return r;
     }
-    function add(data,{eventKey,operationId,noteCopy=false}={}){
+    function add(data,{eventKey,operationId,noteCopy=false,meetingMinutes:minutes}={}){
+      if(minutes!==undefined && (!noteCopy || ![15,30,45,60,90,120,150,180].includes(minutes)))conflict();
       if(typeof noteCopy!=='boolean' || (noteCopy && (!operationId||eventKey!==undefined||data.createdBy!==undefined)))conflict();
       const {dueAt,createdBy='user'}=data;
       if(eventKey!==undefined && (operationId!==undefined || typeof eventKey!=='string' || !/^[a-z0-9_-]{1,72}$/i.test(eventKey)))fail(400,'活動代碼不正確。');
       if(operationId!==undefined && (typeof operationId!=='string'|| !/^[a-f0-9]{32}$/.test(operationId)))fail(400,'請重新加入待辦。');
-      const id=eventKey?'td_event_'+eventKey:operationId?(noteCopy?'td_note_copy_':'td_add_')+operationId:createId();
+      const prefix=minutes?'td_note_meet_'+minutes+'_copy_':noteCopy?'td_note_copy_':'td_add_';
+      const id=eventKey?'td_event_'+eventKey:operationId?prefix+operationId:createId();
       const text=title(data.title),note=clean(data.note??'',500),due=date(dueAt);
       return write(()=>{
         const old=select(id)?.task;
@@ -173,12 +182,17 @@
     }
     // All-or-nothing creation. A fresh review may explicitly bring back a
     // removed source. Its previous revision must never become current again.
-    function addFromNote(rows,check){
+    function addFromNote(rows,check){return addPrivate(rows,check,false);}
+    function addMeeting(row,check){return addPrivate([row],check,true);}
+    function addPrivate(rows,check,meeting){
       active();
       if(!Array.isArray(rows)||rows.length<1||rows.length>20||
         new Set(rows.map(r=>r?.id)).size!==rows.length||typeof check!=='function')conflict();
       const prepared=rows.map(r=>{
-        if(!r || typeof r.id!=='string'||!/^td_note_[a-f0-9]{48}$/.test(r.id))conflict();
+        if(!r || typeof r.id!=='string')conflict();
+        if(meeting){
+          if(!meetingMinutes(r.id)||!/_\d+_[a-f0-9]{48}$/.test(r.id)||!Number.isSafeInteger(r.dueAt))conflict();
+        }else if(!/^td_note_[a-f0-9]{48}$/.test(r.id))conflict();
         return {id:r.id,title:title(r.title),dueAt:date(r.dueAt)};
       });
       const first=db.tx(()=>{
@@ -248,9 +262,9 @@
       return {ok:true,...(!r.changed?{duplicate:true}:{})};
     }
     function read(id){active();return select(id)?.task??null;}
-    return Object.freeze({list,query,add,update,remove,read,noteStates,addFromNote});
+    return Object.freeze({list,query,add,update,remove,read,noteStates,addFromNote,addMeeting});
   }
-  const api=Object.freeze({open});
+  const api=Object.freeze({open,meetingMinutes});
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.YWTaskList=api;
 })(globalThis);

@@ -358,3 +358,19 @@ test('selected cloud task conflicts keep the restricted note prefix on the new I
   assert.match(row.id,/^td_note_merge_/);
   assert.equal(a.db.get('SELECT note FROM todos WHERE id=?',source).note,'本機留下');
 });
+
+test('A conflict copy of a private appointment keeps duration and never overwrites the local task',t=>{
+  for(const suffix of ['f'.repeat(48),'merge_'+'a'.repeat(40),'copy_'+'2'.repeat(32)]){
+    const a=fixture(t),b=fixture(t),source='td_note_meet_90_'+suffix,due=Date.UTC(2027,0,31,20);
+    a.task(source,'手作社','本機備註',due);
+    b.task(source,'手作社','另一台裝置的備註',due);
+    const m=check(a,b);
+    assert.equal(m.entries.length,1);
+    assert.ok(m.entries[0].conflict);
+    m.apply(stamps(m));
+    const row=a.db.get('SELECT id,due_at FROM todos WHERE note=?','另一台裝置的備註');
+    assert.match(row.id,/^td_note_meet_90_merge_[a-f0-9]{40}$/);
+    assert.equal(row.due_at,due);
+    assert.equal(a.db.get('SELECT note FROM todos WHERE id=?',source).note,'本機備註');
+  }
+});

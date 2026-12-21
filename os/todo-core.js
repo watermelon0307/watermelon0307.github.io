@@ -50,7 +50,8 @@
   function add(W, o) {
     var title = String((o && o.title) || '').trim();
     if (!title) return Promise.reject(new Error('待辦沒有內容'));
-    const due=o.due??undefined,note=o.note,noteCopy=o.noteCopy===true,key=JSON.stringify([W.draftOwner?.(),title,note,due,noteCopy]);
+    const due=o.due??undefined,note=o.note,noteCopy=o.noteCopy===true,minutes=noteCopy?o.meetingMinutes:null,
+      key=JSON.stringify([W.draftOwner?.(),title,note,due,noteCopy,minutes]);
     let op=saving.get(W);
     if(!op || op.key!==key){
       const bytes=crypto.getRandomValues(new Uint8Array(16));
@@ -58,7 +59,7 @@
       saving.set(W,op);
     }
     if(op.pending)return op.pending;
-    op.pending=W.api('/api/todos',{method:'POST',body:{title,note,due,operationId:op.id,...(noteCopy?{noteCopy:true}:{})}}).then(row=>{
+    op.pending=W.api('/api/todos',{method:'POST',body:{title,note,due,operationId:op.id,...(noteCopy?{noteCopy:true}:{}),...(minutes?{meetingMinutes:minutes}:{})}}).then(row=>{
       if(!row?.id || !row?.revision)throw Error('尚未收到完整的待辦資料。');
       if(saving.get(W)===op)saving.delete(W);
       return row;
@@ -174,7 +175,7 @@
       note.value=row.note||'';
       due.value=localMinute(row.dueAt);
       download.hidden=row.doneAt!=null || !row.dueAt;
-      info.textContent=(row.doneAt!=null?'已完成。':'')+(fromNote?'從筆記加入。修改不會更動原稿，也不會分享給角色或行事曆訂閱。':'有時間的待辦會顯示在餘溫行事曆。');
+      info.textContent=(row.doneAt!=null?'已完成。':'')+(row.meetingMinutes?'揪團行程，長度 '+row.meetingMinutes+' 分鐘。修改只影響個人副本，不會分享給角色或行事曆訂閱。':fromNote?'從筆記加入。修改不會更動原稿，也不會分享給角色或行事曆訂閱。':'有時間的待辦會顯示在餘溫行事曆。');
       recover.hidden=true;
       invalid=false;
       status.textContent='';
@@ -240,7 +241,7 @@
       lock(true,'正在儲存…');
       let saved;
       try{
-        saved=copy?await add(W,{...fields,noteCopy:fromNote}):await W.api('/api/todos/'+enc(original.id),{
+        saved=copy?await add(W,{...fields,noteCopy:fromNote,meetingMinutes:original.meetingMinutes}):await W.api('/api/todos/'+enc(original.id),{
           method:'PUT',body:{...fields,revision:original.revision}
         });
         if(!saved?.revision || !saved.id || !copy && saved.id!==original.id)throw Error();

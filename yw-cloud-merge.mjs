@@ -171,7 +171,11 @@ function plan(local,other,rev,hash,tree) {
     });
   }
   function entry(src,match,chain=[]) {
-    const issued=(src.kind==='text'?'merge_':src.id.startsWith('td_note_')?'td_note_merge_':'td_merge_')+src.stamp.slice(0,40);
+    // A second copy gets a new identity but keeps the event duration and
+    // the private prefix used by role tools and auto-subscription feeds.
+    const meeting=src.kind==='task' && /^td_note_meet_(15|30|45|60|90|120|150|180)_/.exec(src.id);
+    const prefix=meeting?meeting[0]+'merge_':src.id.startsWith('td_note_')?'td_note_merge_':'td_merge_';
+    const issued=(src.kind==='text'?'merge_':prefix)+src.stamp.slice(0,40);
     const id=local.taken.has(src.id)||copied.has(src.id)?issued:src.id;
     if(local.taken.has(id)||copied.has(id)){skipped++;return;}
     copied.add(id);

@@ -61,7 +61,8 @@ function savedTask(env, id, revision) {
   if (revision != null && task.revision !== revision) stale()
   if (!Number.isSafeInteger(task.dueAt)) fail(422, '請先替待辦設定到期時間並儲存。')
   if (task.doneAt != null) fail(422, '這件待辦已完成，未匯出行程。')
-  return { id: 'todo:' + task.id, src: 'todo', at: task.dueAt, title: task.title, note: task.note }
+  const end = task.meetingMinutes ? task.dueAt + task.meetingMinutes * 60000 : null
+  return { id: 'todo:' + task.id, src: 'todo', at: task.dueAt, end, title: task.title, note: task.note }
 }
 
 function collect(env, scope, source) {
