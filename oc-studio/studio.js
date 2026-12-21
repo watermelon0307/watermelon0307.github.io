@@ -60,3 +60,4 @@ function switchTab(edit) {
 }
 $('createTab').onclick = () => switchTab(false)
 $('editTab').onclick = () => switchTab(true)
+if (location.hash === '#vrm') switchTab(true)
