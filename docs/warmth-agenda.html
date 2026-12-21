@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2b4566">
+<meta name="description" content="在 WARMTH Agent 發布行程備份，逐次確認本機行程並下載 .ics。">
+<title>餘溫｜工作流的行程備份</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#e7ecf4;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#2b4566;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#325c78}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e5edf9;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#start">任務</a><a href="#template">模板</a><a href="#run">執行</a><a href="#approval">範圍</a><a href="#choices">挑選</a><a href="#receipt">儲存</a>
+</div></nav>
+<main>
+<section id="start">
+<header><span>餘溫　工作流</span><span>01 / 06</span></header>
+<h1>先打開本機任務中心</h1>
+<p>在餘溫的<b>設定 → 這台裝置與資料 → WARMTH Agent</b>，選「這台裝置」下的「行程備份」。</p>
+<figure><img src="warmth-agenda/start.png" width="390" height="844" alt="本機任務中心上方有行程備份按鈕。"></figure>
+<p class="note">請從餘溫裡開啟。若讀取未開放，先在「萬物互聯 → 工具權限」核對是否允許讀取。</p>
+<footer><span>行程備份 · 手機操作圖</span><a href="#template">選模板</a></footer>
+</section>
+<section id="template">
+<header><span>餘溫　工作流</span><span>02 / 06</span></header>
+<h2>建立自己的備份工作流</h2>
+<p>按<b>使用模板</b>。第一次在編輯器按「發布」保存版本，再按「執行」。發布版本只供這個工作區使用。</p>
+<figure><img src="warmth-agenda/template.png" width="390" height="844" alt="手動觸發、日曆文件、文字文件與輸出卡片四個節點。"></figure>
+<p class="note">預設包含今天起 7 天。可在「日曆文件」改為 1 至 7 天，改好後再發布新版。</p>
+<footer><span>行程備份 · 手機操作圖</span><a href="#run">開始執行</a></footer>
+</section>
+<section id="run">
+<header><span>餘溫　工作流</span><span>03 / 06</span></header>
+<h2>看看這次會執行什麼</h2>
+<p>核對名稱、版本和節點數。原版模板不用填觸發訊息，按<b>開始執行</b>，再選「檢查並確認」。</p>
+<figure><img src="warmth-agenda/run.png" width="390" height="844" alt="行程備份 v1 執行視窗，模型估算 0 虹幣。"></figure>
+<p class="note">原版模板在裝置上運行，不呼叫模型。自己加入模型或外部工具時，要另外核對目的地與費用。</p>
+<footer><span>行程備份 · 手機操作圖</span><a href="#approval">核對範圍</a></footer>
+</section>
+<section id="approval">
+<header><span>餘溫　工作流</span><span>04 / 06</span></header>
+<h2>先核對日期再讀取</h2>
+<p>看到<b>確認操作 · 日曆文件</b>，核對日期後按「讀取行程並挑選」。這時工作流還拿不到行程。</p>
+<figure><img src="warmth-agenda/approval.png" width="390" height="844" alt="讀取行程按鈕和核准期限。尚未勾選時不能核准。"></figure>
+<p class="note">確認最長 5 分鐘。關閉、切到背景、重新檢查或暫停後，請再核對一次。</p>
+<footer><span>行程備份 · 手機操作圖</span><a href="#choices">挑選行程</a></footer>
+</section>
+<section id="choices">
+<header><span>餘溫　工作流</span><span>05 / 06</span></header>
+<h2>只允許勾選的項目</h2>
+<p>勾選 1 至 50 件，按<b>只看已選</b>核對後，選「只允許這一次」。若有改期，請重試並重選。</p>
+<figure><img src="warmth-agenda/choices.png" width="390" height="844" alt="兩件待辦只勾選了帶畫紙到社團教室。"></figure>
+<p class="note">所選標題和時間會存進本機執行紀錄。沒有備註、鬧鐘或角色私人日程。不想繼續可拒絕並取消。</p>
+<footer><span>行程備份 · 手機操作圖</span><a href="#receipt">儲存檔案</a></footer>
+</section>
+<section id="receipt">
+<header><span>餘溫　工作流</span><span>06 / 06</span></header>
+<h2>從完成紀錄取回檔案</h2>
+<p>到<b>任務中心 → 紀錄與用量</b>，按「儲存行程備份」。打開 warmth.ics，再選要匯入的行事曆。</p>
+<figure><img src="warmth-agenda/receipt.png" width="390" height="844" alt="紀錄頁頂部可按儲存行程備份，操作歷程只列出核准件數。"></figure>
+<p class="note">用完可在頁底清除這次執行紀錄。原本的待辦、行事曆及已下載檔案會保留。JSON 只供核對紀錄。</p>
+<footer><span>行程備份 · 手機操作圖</span><a href="warmth-calendar.html">直接匯出行程</a></footer>
+</section>
+</main>
+</body>
+</html>
