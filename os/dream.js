@@ -256,7 +256,7 @@
   function routeWhy(cid, name) {
     var r = cid && S.route[cid]; if (!r) return null;
     var nm = name || '這位角色', used = r.mode === 'demo' ? '示範模式' : (r.provider || '預設的 AI') + (r.model ? '・' + r.model : '');
-    if (r.char === 'gone') return { title: '找不到這位角色', text: '角色列表裡已經沒有' + nm + '（可能刪掉了），所以這場夢改用你預設的 AI（' + used + '）。' };
+    if (r.char === 'gone') return { title: '找不到這位角色', text: '角色列表裡已經沒有' + nm + '，原本的夢只供回看。' };
     var f = r.fallback; if (!f) return null;
     var want = f.provider ? f.provider + (f.model ? '・' + f.model : '') : f.model || '綁定的模型';
     var t = {
@@ -692,7 +692,8 @@
       '<div class="dr-lh-tx"><div class="dr-lh-who">' + avatar(c) + '<span><b>' + esc(c.name) + '</b><small>' + (L.count ? L.count + ' 條世界線' + (cur ? '・上次在「' + esc(cur.name) + '」' : '') : '還沒有一起做過夢') + '</small></span></div>' +
       '<p>每一條世界線各自存自己的對話、經歷、你們的關係和醒來的小記：換到另一條，這一條原封不動；都跟你們主線的聊天分開。</p>' +
       (live ? '<button type="button" class="dr-btn" data-t="newfor" data-id="' + esc(cid) + '">' + svg(IC.plus) + '開一條新的世界線</button>'
-        : '<p class="dr-lh-gone">角色列表裡已經沒有' + esc(c.name) + '（可能刪掉了）：舊的世界線還在，可以接著演，但沒辦法再開新的。</p>') + '</div></section>';
+        : '<p class="dr-lh-gone">角色列表裡已經沒有' + esc(c.name) + '。原本的世界線只供回看，請回到夢境清單開啟。</p>') + '</div></section>';
+    if (!live) return h;
     if (!L.count) h += '<p class="dr-note">' + esc(c.name) + '還沒有世界線' + (L.archived ? '（有 ' + L.archived + ' 條封存了）' : '') + '。選一個世界，就是你們的第一條。</p>';
     else h += '<div class="dr-h"><b>世界線</b><span>點一條換過去</span></div><div class="dr-list">' +
       L.lines.map(function (l) { var d = byId[l.id]; return d ? card(d, false, { cur: !!cur && cur.id === l.id && L.count > 1, depth: l.depth, own: true }) : ''; }).join('') + '</div>';
