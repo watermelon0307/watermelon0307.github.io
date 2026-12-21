@@ -72,3 +72,17 @@ test('a shared participant serializes work, even if the provider fails',async()=
   assert.equal(await other,42);
   assert.equal(await peers.run(db,'b','a',async()=>89),89);
 });
+
+test('a shared outing needs both a current phone link and the exact visible occurrence',()=>{
+  const key=peers.key(a,b),grant='pl_abcdef',view={a:a.id,b:b.id,key,grant,source:'meeting',born:12};
+  const lines=peers.parse(packed,a,b,rule);
+  const row=link=>({a:a.id,b:b.id,created_at:22,lines:JSON.stringify([{...lines[0],link},...lines.slice(1)])});
+  const mark={v:2,key,grant,scene:'current'}, ok=v=>v==='current';
+  for(const permit of [undefined,null,()=>false,()=>1,()=>({})])assert.equal(peers.transcript(row(mark),view,permit),null);
+  for(const bad of [{v:1},{v:3},{key:'x'},{grant:'direct'},{scene:'new'},{scene:null},{scene:true}])
+    assert.equal(peers.transcript(row({...mark,...bad}),view,ok),null);
+  const direct=peers.transcript(row(mark),view,ok);
+  assert.deepEqual(Object.keys(direct[0]).sort(),['self','text']);
+  assert.deepEqual(direct.map(l=>l.text),Object.values(packed));
+  assert.deepEqual(peers.transcript(row(mark),{...view,a:b.id,b:a.id},ok).map(l=>l.self),[false,true,false,true]);
+});

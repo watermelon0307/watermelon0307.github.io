@@ -6,10 +6,11 @@ import {join} from 'node:path';
 const H=3600000,dir=process.env.OUTING_SHOTS;
 const one='lf_book_1',two='lf_book_2';
 export async function verifyOutings(page,base,reboot){
-  const {now,first,second}=await page.evaluate(async({one,two,H})=>{
+  const dialogue=process.env.OFFLINE_DIALOGUE==='1';
+  const {now,first,second}=await page.evaluate(async({one,two,H,dialogue})=>{
     const db=YWVecMemApp.db;
     for(const [id,name] of [[one,'晴子'],[two,'小禾']]){
-      angelAdd(id,{likes:['閱讀']});
+      angelAdd(id,{likes:['閱讀'],...(dialogue?{privacyLock:{phone:false}}:{})});
       db.run('UPDATE characters SET name=? WHERE id=?',name,id);
       await api('characters/'+id+'/state');
     }
@@ -22,7 +23,7 @@ export async function verifyOutings(page,base,reboot){
     const second=await invite('湖邊的散文課','在湖邊讀一段散文。',H*2);
     sim.now+=H*3;
     return {now:sim.now,first:first.event,second:second.event};
-  },{one,two,H});
+  },{one,two,H,dialogue});
   await page.waitForFunction(({now,one,two})=>YWVecMemApp.db.get("SELECT COUNT(*) n FROM inner_state WHERE character_id IN (?,?) AND updated_at=?",one,two,now).n===2,{now,one,two},{timeout:45000});
   const visits=()=>page.evaluate(({first,second})=>YWVecMemApp.db.all("SELECT account,peer FROM an_visits WHERE event IN (?,?) ORDER BY arrived_at,account",first,second),{first,second});
   const records=await visits();
@@ -113,6 +114,26 @@ export async function verifyOutings(page,base,reboot){
   await page.evaluate(()=>WarmthOS.home());
   await page.waitForFunction(()=>!WarmthOS.depth && !document.querySelector('.wos-moving,.wos-slash'));
   assert.equal(await page.evaluate(()=>sim.calls),0);
+  if(dialogue){
+    // The application still runs without network. Inject an isolated, local
+    // model only for a single explicit call, then destroy that browser state.
+    const generated=await page.evaluate(async one=>{
+      const path='characters/'+one;
+      await api('proactive',{aiChats:true},'PUT');
+      const links=await api(path+'/phone/links');
+      await api(path+'/phone/links',{token:links.links[0].token,on:true},'PUT');
+      const read=await api(path+'/life/social'),index=0;
+      let calls=0;
+      sim.model={name:'local-test',model:'offline',async stream(){
+        ++calls;
+        return JSON.stringify({A1:'新書的書籤是藍色的。',B1:'偏深還是淺？',A2:'像淺色的海水。',B2:'那跟封面很配。'});
+      }};
+      const preview=await api(path+'/life/social/preview',{token:read.token,index});
+      const r=await api(path+'/life/social/generate',{token:preview.token,index});
+      return {calls,state:r.state};
+    },one);
+    assert.deepEqual(generated,{calls:1,state:'saved'});
+  }
   await page.evaluate(()=>__yuwenLocal.flush());
   if(reboot)await reboot();
   else await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
@@ -132,6 +153,16 @@ export async function verifyOutings(page,base,reboot){
   await open();
   await out('open').click();
   await sheet.getByText(/期間第 2 次/).waitFor({timeout:6500});
+  if(dialogue){
+    await out('topic').first().click();
+    await out('read').waitFor({timeout:6000});
+    assert.equal(await out('generate').count(),0);
+    await out('read').click();
+    await sheet.getByText('新書的書籤是藍色的。',{exact:true}).waitFor();
+    assert.equal(await f.locator('.lf-out-lines li').count(),4);
+    await out('back').click();
+    await out('source').first().waitFor();
+  }
   const saved=await get(two);
   assert(saved.enabled && !saved.first);
   const before=await get(one);
@@ -142,6 +173,11 @@ export async function verifyOutings(page,base,reboot){
   await f.locator('.lf-out-peer').first().waitFor({state:'detached',timeout:5000});
   await out('source').first().waitFor({timeout:6000});
   assert(!/小禾/.test(await sheet.textContent()),'revocation must drop the name while still open');
+  if(dialogue){
+    assert.deepEqual(await page.evaluate(async ids=>Promise.all(ids.map(async id=>
+      (await api('characters/'+id+'/phone/chatlog')).chats.length)),[one,two]),[0,0]);
+    console.log('PASS cold read of one saved meeting without network, model or stale approval. Both phones honor revocation.');
+  }
   const later=await get(two);
   assert(!later.enabled && !later.first);
   assert.equal((await send(two,{token:later.token,on:true,history:true})).status,409);

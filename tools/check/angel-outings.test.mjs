@@ -195,3 +195,31 @@ test('安靜時段在報名後調整，兩個檢視只收調整後確實到場�
   assert.deepEqual(read().items,[]);
   assert.deepEqual(calendar(),[]);
 });
+
+test('調整主動設定不會改寫已出席的表態，尚未到場者仍只從此刻開始',t=>{
+  const {D,db,T,read,next,grants}=scene(t);
+  const {id}=next('留住已出席的相遇');
+  const time=role=>db.get("SELECT updated_at FROM an_rsvp WHERE event=? AND account=?",id,role).updated_at;
+  const snapshot=read();
+  assert.equal(snapshot.items[0].peer.meeting,1);
+  for(const [who,g] of grants)g.version='ov_sample_'+who;
+  A.changedPermission(db,D.now());
+  assert.equal(time('r0'),T);
+  assert.equal(time('r1'),T);
+  assert.equal(time('r2'),D.now());
+  assert.deepEqual(read(),snapshot);
+  const evidence=who=>{
+    const map=new WeakMap();
+    const row=A.roleOutings(D,who,null,map).items[0];
+    assert.doesNotMatch(JSON.stringify(row),/ov_sample|r[01]|內文/);
+    return map.get(row);
+  };
+  const left=evidence('r0'),right=evidence('r1');
+  assert.equal(left.key,right.key);
+  assert.equal(left.topic,'閱讀與寫作');
+  assert.doesNotMatch(left.key,/留住已出席|內文/);
+  for(const [who,other] of [['r0','r1'],['r1','r0']])
+    assert.equal(left.proof,A.phonePeers(D,who,true).find(r=>r.id===other).proof);
+  grants.get('r0').version='ov_renewed';
+  assert.notEqual(left.key,evidence('r1').key);
+});
