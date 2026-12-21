@@ -45,29 +45,29 @@ window.WarmthLinkMedia = function ({L,S,el,add,action,openSheet,closeSheet,fail,
     const kind=String(meta?.mime||'').split('/')[0];
     return ({audio:'語音訊息',video:'影片',image:'圖片'})[kind]||'附件';
   }
-  async function asset(id) {
-    const {mime,data,name}=await L.rpc('asset',{p_id:id});
+  async function asset(id,signal) {
+    const {mime,data,name}=await L.rpc('asset',{p_id:id},signal);
     if (!Object.hasOwn(accepts,mime)) throw new Error('無法讀取附件');
     const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
     const ext=accepts[mime], playable=/^(audio|video|image)\//.test(mime);
     const url=URL.createObjectURL(new Blob([bytes],{type:playable?mime:'application/octet-stream'}));
     return {url,mime,name:label({mime,name}).replace(/\.[^.]*$/,'')+'.'+ext,playable};
   }
-  async function view(button) {
+  async function view(button,{lookup,signal}={}) {
     const C=S.chat;
     if (button.disabled) return;
     button.disabled=true;
     try {
-      const a=await asset(Number(button.dataset.id));
+      const a=await asset(Number(button.dataset.id),signal);
       const release=()=>URL.revokeObjectURL(a.url);
-      if (S.chat!==C || !button.isConnected) { release();return; }
+      if (S.chat!==C || !button.isConnected || signal?.aborted) { release();return; }
       const body=el('div.lk-media');
       if (a.playable) {
         const tag=a.mime.startsWith('image/')?'img':a.mime.split('/')[0];
         add(body,el(tag,{src:a.url,controls:true,playsinline:true,alt:a.name}));
       } else add(body,el('p.lk-p',{text:'只下載你信任的檔案，請先確認來源。'}));
       add(body,el('a.wk-btn',{href:a.url,download:a.name,text:'下載附件'}));
-      openSheet(a.name,body,{onClose:release});
+      openSheet(a.name,body,{onClose:release,lookup});
     } finally {button.disabled=false;}
   }
   function record() {

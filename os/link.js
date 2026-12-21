@@ -168,7 +168,7 @@
     var tok = ++shTok, last = shOpen ? shOpen.last : document.activeElement;
     clear(sheet); sheet.className = 'lk-sheet' + (opt.cls ? ' ' + opt.cls : '');
     add(sheet, [el('div.lk-grab', { 'aria-hidden': 'true' }), el('header.lk-sh-h', null, [el('h2', { id: 'lksh-t', text: title }), iconBtn('x', 'sheet-close', '關閉')]), el('div.lk-sh-b', null, kids)]);
-    sheet.hidden = false; scrim.hidden = false; shOpen = { tok: tok, last: last, onClose: opt.onClose };
+    sheet.hidden = false; scrim.hidden = false; shOpen = { tok: tok, last: last, onClose: opt.onClose, lookup: opt.lookup };
     requestAnimationFrame(function () { if (tok !== shTok) return; sheet.classList.add('on'); scrim.classList.add('on'); var f = opt.focus && sheet.querySelector(opt.focus); try { (f || sheet.querySelector('h2')).focus({ preventScroll: true }); } catch (e) { /* 略過 */ } });
     sheet.querySelector('h2').setAttribute('tabindex', '-1');
     return sheet;
@@ -176,6 +176,7 @@
   function closeSheet() {
     if (!shOpen) return false;
     var o = shOpen, tok = ++shTok; shOpen = null;
+    if (o.lookup) clear(sheet);
     sheet.classList.remove('on'); scrim.classList.remove('on');
     setTimeout(function () { if (tok !== shTok) return; sheet.hidden = true; scrim.hidden = true; clear(sheet); }, 240);
     try { if (o.last && o.last.isConnected) o.last.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
@@ -256,6 +257,7 @@
     render(); return true;
   }
   function render(fwd) {
+    stopLookup();
     var t = top();
     clear(main); main.className = 'lk-main v-' + t.v + (fwd ? ' in' : '');
     ({ home: vHome, chat: vChat, info: vInfo, reqs: vReqs, search: vSearch })[t.v](t);
@@ -502,6 +504,7 @@
 
   // ---------- 聊天室 ----------
   function stopChat() {
+    stopLookup();
     var C = S.chat; if (!C) return;
     if (C.watcher) C.watcher.stop();
     clearTimeout(C.planTimer); clearTimeout(C.resetTyping); clearInterval(C.statusTimer); stopSpeak();
@@ -533,6 +536,7 @@
       markRead();
       C.watcher = L.watchRoom(id, { after: Math.max(last, 0), rev: r[0].rev, first: 1500, onMessages: function (list) { onIncoming(list, true); }, onTyping:()=>status(C), onPlans:()=>planCounts(C,true), onRev:()=>syncChanges(C).catch(fail), cleared:r[1].cleared, onClear:upto=>{
         if (S.chat!==C) return;
+        lookupSession?.invalidate();
         C.msgs=C.msgs.filter(m=>m.id>upto); C.nodes={}; C.more=false;
         closeViewer();closeSheet();paintReply(C);paintList();scope(C).catch(()=>{});
       }, onSeen: function (s,d) { if (S.chat !== C) return; C.seen = s || 0; C.delivered=d||0; paintList(); }, onGone: function (e) { if (S.chat !== C) return; toast((e && e.message) || '你已經不在這個聊天裡'); leaveToHome(); } });
@@ -559,6 +563,7 @@
     shOpen?.correction?.check();
     shOpen?.book?.check();
     shOpen?.roleReview?.check();
+    lookupSession?.refreshPeople();
   }
   function refreshInfo() {
     var C = S.chat; if (!C) return Promise.resolve();
@@ -688,6 +693,7 @@
     list.forEach(function (m) {
       if (have[m.id]) return;
       if (m.kind === 'system' && m.meta) {
+        if (m.meta.recall) lookupSession?.invalidate();
         if (m.meta.recall && have[m.meta.recall]) Object.assign(have[m.meta.recall],{recalled:true,body:'',meta:{}});
         if (m.meta.packet && C.info && C.info.kind === 'direct') pkDone(m.meta.packet, true);   // 私聊的紅包、轉帳只有一份：有人領了就是結束了
       }
@@ -1853,50 +1859,123 @@
     confirmSheet('移出群聊', '把「' + name + '」移出這個群？TA 帶來的角色也會一起離開。', '移出', true, function () { return L.remove(S.chat.id, id).then(function () { toast('已移出'); return refreshInfo(); }); });
   }
 
-  // Metadata-only server search. A click on a hit rechecks visibility.
+  // Keep only this view's authorized snippets in memory. Never retain the
+  // search text in navigation, saved drafts, message storage or the RPC.
+  let lookupSession=null;
+  function stopLookup() {
+    const old=lookupSession;
+    lookupSession=null;
+    old?.dispose();
+  }
   function vSearch(t) {
-    const C=S.chat;
-    if (!C) return back();
-    const query=el('input.wk-input',{id:'lk-q',type:'search',maxlength:80,placeholder:'關鍵字或檔名','aria-label':'查找聊天記錄',autocomplete:'off'});
+    const C=S.chat, user=uid(), login=L.session()?.id;
+    if (!C?.info || !login || C.info.me?.id!==user) return back();
+    const query=el('input.wk-input',{id:'lk-q',type:'search',maxlength:80,placeholder:'關鍵字、檔名或 AI 名稱',
+      'aria-label':'查找聊天記錄',autocomplete:'off',spellcheck:'false',autocorrect:'off',enterkeyhint:'search'});
     const date=el('input.wk-input',{type:'date','aria-label':'日期'});
     const type=el('select.wk-input',{'aria-label':'訊息類型'},[
       el('option',{value:'all',text:'全部訊息'}),el('option',{value:'images',text:'圖片與 GIF'}),el('option',{value:'files',text:'附件'})
     ]);
-    query.value=t.q||'';date.value=t.date||'';type.value=t.filter||'all';
-    const out=el('div',{'aria-live':'polite',id:'lk-sr'});
+    const member=C.info.kind==='group'?el('select.wk-input.lk-lookup-person',{'aria-label':'成員及其 AI 角色',hidden:true}):null;
+    const people=()=>C.info.members.map(m=>({id:m.id,name:m.id===user?'你':memName(m.id)}));
+    const out=el('div',{id:'lk-sr'},el('p.lk-loading',{role:'status',text:'正在開啟搜尋…'}));
     add(main,[topbar('查找聊天記錄'),el('div.lk-body',null,[
       el('div.lk-searchbar',null,[el('span',{'aria-hidden':'true'},svg('search')),query]),
-      el('div.lk-inrow',null,[date,type]),out
+      el('div.lk-inrow',null,[date,type]),member,
+      el('p.lk-fine',{text:'只查這個聊天室。需連線核對權限，關鍵字留在這台裝置。'}),out
     ])]);
-    let serial=0,timer;
-    async function page(before) {
-      const run=++serial;
-      t.q=query.value.trim(); t.date=date.value; t.filter=type.value;
-      if (!before) clear(out);
-      const start=t.date && new Date(t.date+'T00:00:00');
-      const end=start && new Date(start.getFullYear(),start.getMonth(),start.getDate()+1);
-      const wait=el('p.lk-loading',{text:'查找中…'});
-      add(out,wait);
-      try {
-        const rows=await L.rpc('history',{p_room:C.id,p_query:t.q,p_filter:t.filter,p_before:before,
-          p_since:start||null,p_until:end||null});
-        if (run!==serial || C!==S.chat || !out.isConnected) return;
-        if (!rows.length) add(out,el('p.lk-none',{text:before?'已到最早一則':'查無符合的訊息'}));
-        else add(out,el('div.lk-list',null,rows.map(m=>{
-          const btn=el('button.lk-row',{'data-a':'jump','data-id':m.id},el('span.lk-tx',null,[
-            el('b',null,[m.author,el('time.wk-num',{text:ago(m.at)})]),
-            el('small',{text:(m.body||m.filename||summary(m)).slice(0,100)})
-          ]));
-          return btn;
-        })));
-        if (rows.length===100) add(out,action('更早的訊息',b=>{b.remove();return page(rows.at(-1).id);}));
-      } catch(e) { if (run===serial) fail(e); }
-      finally {wait.remove();}
+    let lookup, stopVisibility, visible=true;
+    const attached=()=>top()===t && out.isConnected && S.chat===C && uid()===user &&
+      login===L.session()?.id && C.info?.me?.id===user && W?.isCurrentProfile?.()!==false;
+    const current=()=>attached() && visible && !L.hidden();
+    function author(m) {
+      const sender=m.sender || C.msgs.find(x=>x.id===m.id)?.sender;
+      if (m.kind==='system') return '系統';
+      if (!sender) return m.author || '訊息';
+      const by=sender===user?'你':memName(sender);
+      return m.kind==='bot'?(m.author || 'AI 角色')+' · 由 '+by+' 帶來':by;
     }
-    for(const field of [query,date,type]) field.oninput=()=>{
-      ++serial;clearTimeout(timer);timer=setTimeout(()=>{if(out.isConnected) page();},280);
+    function show(m) {
+      if (!current()) return;
+      const recent=C.msgs.find(x=>x.id===m.id);
+      if (recent) {
+        if (recent.recalled || Date.parse(recent.edited)>Date.parse(m.edited||m.at)) return lookup.invalidate();
+        Object.assign(recent,m);
+        return jumpTo(m.id);
+      }
+      const name=author({...m,author:'AI · '+(m.meta?.name||'角色')});
+      // Keep this a scoped reader. Do not insert detached messages into
+      // the chat, or attach reply/menu handlers that depend on its window.
+      const key='lookup-'+m.id, cancel=new AbortController();
+      const kids=[el('p.lk-p.pre',{text:name+' · '+dayLabel(m.at)+' '+hm(m.at)})];
+      const active=()=>current() && shOpen?.lookup===out && !cancel.signal.aborted;
+      if (m.kind==='asset') {
+        kids.push(el('p.lk-p.pre',{text:media.label(m.meta)}));
+        const file=el('button.wk-btn-ghost',{'data-id':m.id,text:'載入附件'});
+        file.onclick=async()=>{
+          if (!active()) return;
+          try {
+            await media.view(file,{lookup:out,signal:cancel.signal});
+          } catch(e) {
+            if (!active()) return;
+            if (e?.code==='LINK_FORBIDDEN'||e?.code==='LINK_GONE') lookup.invalidate();
+            else fail(e);
+          }
+        };
+        kids.push(file);
+      } else if (m.kind==='image'||m.kind==='sticker') {
+        kids.push(buildMsg({...m,reply:null,reactions:[]},false,key));
+      } else if (m.kind==='voice') {
+        kids.push(el('p.lk-p.pre',{text:m.body}));
+        if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+          const listen=el('button.wk-btn-ghost',{text:'朗讀文字'});
+          listen.onclick=()=>{if(active())speak(key,m.body);};
+          kids.push(listen);
+        }
+      } else {
+        kids.push(el('p.lk-p.pre',null,formatted(m.body || summary(m))));
+      }
+      openSheet('原訊息',kids,{lookup:out,onClose(){
+        cancel.abort();
+        if (speaking===key) stopSpeak();
+        closeViewer();
+      }});
+    }
+    function close() {
+      if (shOpen?.lookup===out) closeSheet();
+    }
+    function pause() {
+      query.value=date.value='';
+      type.value='all';
+      if(member)member.value='';
+      lookup?.pause();
+    }
+    function visibility() { if (L.hidden()) pause(); }
+    const events=['visibilitychange','wos:hidden','wos:covered'];
+    if (W?.onVisibility) stopVisibility=W.onVisibility(show=>{visible=show;if(!show)pause();});
+    else for (const name of events) document.addEventListener(name,visibility);
+    window.addEventListener('pagehide',pause);
+    lookupSession={
+      invalidate:()=>lookup?.invalidate(),
+      refreshPeople:()=>lookup?.refreshPeople(),
+      dispose(){
+        window.removeEventListener('pagehide',pause);
+        for (const name of events) document.removeEventListener(name,visibility);
+        stopVisibility?.();
+        close();
+        lookup?.dispose();
+      }
     };
-    page();
+    import(new URL('finder/link-panel.mjs',document.baseURI).href).then(({mountLookup})=>{
+      if (!attached()) return;
+      lookup=mountLookup({el,room:C.id,member,people,query,date,type,output:out,
+        rpc:L.rpc,current,summary,author,ago,show,close});
+    }).catch(()=>{
+      if (!attached()) return;
+      const retry=el('button.wk-btn-ghost',{text:'重試'});
+      retry.onclick=()=>{if(current())render();};
+      out.replaceChildren(el('p.lk-fine',{role:'alert',text:'搜尋工具載入失敗，請確認網路連線。'}),retry);
+    });
   }
   function exportSheet() {
     const C=S.chat;
@@ -2064,6 +2143,7 @@
   }
   async function syncChanges(C) {
     if (C!==S.chat) return;
+    lookupSession?.invalidate();
     await refreshInfo();
     if (C!==S.chat) return;
     scope(C).catch(()=>{});
@@ -2317,7 +2397,7 @@
     member: function (b) { memberSheet(b.getAttribute('data-id')); },
     info: function () { if (S.chat && S.chat.info) go({ v: 'info' }); },
     // 聊天資訊
-    search: function () { go({ v: 'search', q: '' }); },
+    search: function () { go({ v: 'search' }); },
     jump: function (b) { reference(Number(b.dataset.id)).catch(fail); },
     remark: function () { var C = S.chat, p = C.info.peer; editSheet('備註', p.remark, { max: 24, ph: '只有你看得到', hint: '備註只有你自己看得到。' }, function (v) { return L.remark(p.id, v).then(function () { toast('備註改好了'); loadFriends(); if (S.listW) S.listW.now(); return refreshInfo(); }); }); },
     'group-with': function () { newGroup([S.chat.info.peer.id]); },

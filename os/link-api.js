@@ -73,6 +73,7 @@
           var pg = String((j && j.code) || '');
           // Only an explicit PostgREST "function missing" permits using
           // the older send API. Never retry a network or permission failure.
+          if (name === 'history_page' && r.status === 404 && pg === 'PGRST202') throw err('LOOKUP_MISSING','此版本尚未支援群內發言者標示');
           if (name === 'send_turn' && r.status === 404 && pg === 'PGRST202') throw err('TURN_MISSING', '尚未提供回合確認');
           if (r.status === 404 || pg === 'PGRST202' || pg === '42883' || /could not find the function|does not exist/i.test(raw)) throw err('MISSING', '聯機功能還沒開通');
           if (r.status === 401 || r.status === 403 || pg === 'PGRST301' || /jwt/i.test(raw)) throw err('AUTH', '登入過期了，請重新登入');
