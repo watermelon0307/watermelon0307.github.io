@@ -149,19 +149,19 @@
     } else {
       var mods = S.models.filter(function (m) { return m.kind === tab; });
       h += '<section class="av-sec"><div class="av-h"><b>' + (tab === 'vrm' ? '我的 VRM' : '我的 Live2D') + '</b><span>點「用這個」綁給這位角色</span></div>';
-      if (!mods.length) h += '<div class="av-empty">' + (tab === 'vrm' ? '還沒有 VRM。可直接匯入 .vrm 檔，或<a href="../oc-studio/?v=6.1#face-pro-vrm" target="_blank" rel="noopener">用星芋試試面捕 PRO ↗</a>。' : '還沒有 Live2D 模型。匯入 zip 或整個模型資料夾。') + '</div>';
+      if (!mods.length) h += '<div class="av-empty">' + (tab === 'vrm' ? '還沒有 VRM。可直接匯入 .vrm 檔，或<a href="../oc-studio/?v=6.2#face-pro-vrm" target="_blank" rel="noopener">用星芋試試面捕 PRO ↗</a>。' : '還沒有 Live2D 模型。匯入 zip 或整個模型資料夾。') + '</div>';
       else h += '<div class="av-mods">' + mods.map(function (m) {
         var on = b && b.model === m.id, others = A.boundTo(m.id).filter(function (k) { return k !== S.cid; }).map(function (k) { var c = chOf(k); return c ? c.name : ''; }).filter(Boolean);
         var sub = A.mb(m.size) + '・' + ago(m.at) + (m.kind === 'live2d' && m.info ? '・表情 ' + (m.info.expressions || []).length + ' 個' : '') + (others.length ? '・也給了 ' + others.join('、') : '');
-        var capture = m.kind === 'vrm' ? '<a class="av-face-link" target="_blank" rel="noopener" href="../oc-studio/?v=6.1#face-pro/' + encodeURIComponent(m.id) + '" aria-label="在面捕 PRO 開啟 ' + esc(m.name) + '">面捕 PRO ↗</a>' : '';
+        var capture = m.kind === 'vrm' ? '<a class="av-face-link" target="_blank" rel="noopener" href="../oc-studio/?v=6.2#face-pro/' + encodeURIComponent(m.id) + '" aria-label="在面捕 PRO 開啟 ' + esc(m.name) + '">面捕 PRO ↗</a>' : '';
         return '<div class="av-mod' + (on ? ' on' : '') + '"><span class="av-thumb">' + (m.thumb ? '<img src="' + esc(m.thumb) + '" alt="">' : (m.kind === 'vrm' ? 'VRM' : 'L2D')) + '</span><div><b>' + esc(m.name) + '</b><small>' + esc(sub) + '</small>' + capture + '</div>' +
           '<button type="button" class="av-use" data-t="use" data-id="' + esc(m.id) + '">' + (on ? '用中' : '用這個') + '</button>' +
           '<button type="button" class="av-more" data-t="more" data-id="' + esc(m.id) + '" aria-label="' + esc(m.name) + '的更多動作">' + svg(IC.more) + '</button></div>';
       }).join('') + '</div>';
       h += tab === 'vrm'
-        ? '<div class="av-btns one"><button type="button" class="av-btn" data-t="addVrm">' + svg(IC.up) + '匯入 VRM（.vrm）</button></div>'
+        ? '<div class="av-btns one"><button type="button" class="av-btn" data-t="addVrm">' + svg(IC.up) + '匯入 VRM（.vrm / .zip）</button></div>'
         : '<div class="av-btns"><button type="button" class="av-btn" data-t="addZip">' + svg(IC.up) + '選 zip 檔</button><button type="button" class="av-ghost" data-t="addDir">' + svg(IC.folder) + '選資料夾</button></div>';
-      h += '<p class="av-note">檔案上限 ' + A.mb(A.LIMIT.file) + '。' + (tab === 'vrm' ? 'VRM 會用到它設定好的表情（開心、生氣、難過、放鬆、驚訝）和嘴型（a i u e o）。' : '手機選不了資料夾的話，先在電腦把模型資料夾壓成 zip。') + '</p></section>';
+      h += '<p class="av-note">檔案上限 ' + A.mb(A.LIMIT.file) + '。' + (tab === 'vrm' ? '若 .vrm 呈灰色，請在「檔案」長按模型，選「壓縮」，再匯入只有一個 VRM 的 ZIP。表情和嘴型依模型設定。' : '手機選不了資料夾的話，先在電腦把模型資料夾壓成 zip。') + '</p></section>';
     }
     if (closet) h += '<section class="av-sec" id="avlooks"></section>';
     if (b && tab === b.kind) h += adjustSec(b);
@@ -427,12 +427,24 @@
 
   // ---------- 匯入 ----------
   var STEP = { unzip: '正在解壓縮…', read: '正在讀檔…', check: '正在檢查格式…', save: '正在存到這台裝置…', done: '好了' };
+  async function importVrmOrZip(file, onProgress) {
+    // File providers can supply a generic extension or an inaccurate MIME type.
+    if ((await file.slice(0, 2).text()) === 'PK') {
+      onProgress({ step: 'unzip', p: 0.1 });
+      var reader = await import('../oc-studio/vrm-zip.min.js?v=1').catch(function () {
+        throw new Error('無法載入 ZIP 工具。請檢查連線或先解壓，再選取 .vrm。');
+      });
+      file = await reader.unpackVRM(file);
+    }
+    if (W?.isCurrentProfile?.() === false) throw new Error('目前身分已變更，請重新匯入。');
+    return A.importVRM(file, { onProgress: onProgress });
+  }
   function doImport(kind, files) {
     if (!files || !files.length || S.busy) return;
     var first = files[0], label = kind === 'vrm' ? 'VRM' : 'Live2D';
     busy(true, '正在匯入 ' + label + '…', (first.name || '') + (files.length > 1 ? ' 等 ' + files.length + ' 個檔' : ''), 0.03);
     var onProgress = function (p) { busy(true, STEP[p.step] || '處理中…', first.name || '', p.step === 'save' ? 0.85 : p.step === 'check' ? 0.6 : Math.max(0.05, p.p * 0.55)); };
-    var job = kind === 'vrm' ? A.importVRM(first, { onProgress: onProgress }) : A.importLive2D(files.length === 1 ? first : files, { onProgress: onProgress });
+    var job = kind === 'vrm' ? importVrmOrZip(first, onProgress) : A.importLive2D(files.length === 1 ? first : files, { onProgress: onProgress });
     job.then(function (meta) {
       busy(false);
       if (S.cid) A.bind(S.cid, meta);

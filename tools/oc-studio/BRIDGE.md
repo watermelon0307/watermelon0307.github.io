@@ -1,16 +1,24 @@
 # OC Bridge · Face Studio Pro 外部動作連線
 
-只用電腦、iPhone 或 Android 的瀏覽器進行本機面捕時，直接開啟 [Face Studio Pro](https://watermelon0307.github.io/oc-studio/?v=6.1#face-pro-vrm)。本工具用來連接原生 ARKit、Unity、OSC 或 VMC。一般轉送程式 `oc_bridge.py` 不會存檔、開啟鏡頭或連接生成服務。選用的 `oc_camera.py` 可透過明確指令指定鏡頭或本機影片。
+只用電腦、iPhone 或 Android 的瀏覽器進行本機面捕時，直接開啟 [Face Studio Pro](https://watermelon0307.github.io/oc-studio/?v=6.2#face-pro-vrm)。本工具用來連接原生 ARKit、Unity、OSC 或 VMC。一般轉送程式 `oc_bridge.py` 不會存檔、開啟鏡頭或連接生成服務。選用的 `oc_camera.py` 可透過明確指令指定鏡頭或本機影片。
 
 ## 可選的桌機 MediaPipe 面捕
 
-當瀏覽器的渲染和辨識需要爭用硬體時，可將臉部辨識移到原生程序。這項模式僅支援臉部。需要雙手或姿勢時，請回到工作台的「開啟攝影機」。不需要 Tripo API 或雲端帳戶。
+當瀏覽器的渲染和辨識需要爭用硬體時，可將臉部、雙手辨識移到原生程序。要追蹤全身，請在瀏覽器選「全身 → 開啟攝影機」。不需要 Tripo API 或雲端帳戶。
 
 1. 解壓工具包，在含有 `oc_camera.py` 的資料夾開啟終端機。建議使用 64 位元 Python 3.12。首次使用先依平台安裝依賴。
 2. 選擇下方一組指令。最後一行指定相機編號 0。可換成其他可用編號。若選擇本機影片，請改用 `--video "影片.mp4"`。兩個輸入互斥，沒有指定輸入將不會執行。請只處理獲得授權的影像。
-3. 此模式已提供本機橋接。**無須再啟動 oc_bridge.py**。請在同機開啟「面捕 PRO → 連線」，輸入終端機列出的端點與本次連線碼，按「接收外部面捕」。僅在驗證通過後讀取相機或影片，同一時間只接受一個面捕接收端。授權碼只在這次程序有效。
+3. 此模式已提供本機橋接。**無須再啟動 oc_bridge.py**。請在同機開啟「面捕 PRO → 連線」，輸入終端機列出的端點和本次連線碼。依下表選擇對應的按鈕。僅在驗證通過後讀取相機或影片，同一時間只接受一個面捕接收端。授權碼只在這次程序有效。
 4. 正視畫面並校準。要在相同相機切換使用者或其他外部裝置，可在「校準」另建設定檔。工作室不會再呼叫瀏覽器鏡頭。停止接收或關閉分頁時，來源會釋放鏡頭。使用完畢請按 Ctrl+C 結束程序，使連線碼失效。
 5. 這個程序只在 127.0.0.1 接收連線。可加上 `--vmc-out 39540` 以配合工作台的角色輸出。相機可用 `--width 960 --fps 30` 減少耗用。預設向相機請求 1280 像素寬、每秒 60 幀，裝置可能提供不同的規格。影片模式依片源時間播放，追不上時跳過舊幀。免安裝的瀏覽器版仍可直接使用。
+
+| 想捕捉的動作 | 啟動指令的最後一段 | 工作台「連線」裡的按鈕 |
+| --- | --- | --- |
+| 臉部 | `oc_camera.py --camera 0` | 接收外部面捕 |
+| 臉部與雙手 | `oc_camera.py --camera 0 --hands` | 接收桌機臉＋手 |
+| 本機影片內的臉和手 | `oc_camera.py --video "演出.mp4" --hands` | 接收桌機臉＋手 |
+
+「接收桌機臉＋手」需有能控制臉部與手腕或指節的模型。若模式不符，這個版本的工具會在開啟影像之前拒絕連線。左右手以角色本身為準，可在工作台調整鏡像。兩個辨識器並行處理同一畫面，等兩者皆完成再送出這一幀。畫面不足以量到手時傳回空陣列，若只找到手也能繼續控制手指。辨識兩手的負載高於單獨面捕。
 
 Windows PowerShell
 
@@ -30,9 +38,13 @@ python3 -m venv .venv
 
 MediaPipe 和 OpenCV 需要相容的原生執行環境。Linux 最小安裝若缺少 libGLESv2.so.2、libGL、音訊或圖形相依庫，請先安裝發行版提供的對應套件。此程序不使用麥克風。系統詢問鏡頭或本機網路權限時，請確認來源。來源不明的 WebSocket 端點不可使用。網站若禁止連至回環位址，可在同機用 localhost 執行工作室。
 
-`face` 訊息只傳送角度、位置、表情係數、幾何品質、特徵點數與單幀轉色及辨識時間。無相機畫面、原始特徵點、聲音或檔案路徑。工作台「效能分析」中外部來源的頻率代表收到訊號的速度。「外部辨識」計時不含相機曝光、影片解碼、WebSocket、渲染或螢幕延遲。不同電腦的時鐘未同步，這個模式不估算端到端延遲。
+#### 本機動作資料與計時
 
-工具包附原版 [Google MediaPipe Face Landmarker float16 v1](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task)。載入前會核對檔案 SHA-256。授權說明見 LICENSE.mediapipe。[模型文件](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker)。
+程式不傳送相機影像、臉部點位、聲音或檔案路徑。預設 `face` 訊息含頭部角度與位置、表情係數、幾何品質、特徵點數、相對取樣時間與單幀辨識耗時。只有程式明確指定 `--hands`，且同機工作台在 `input` 的 `hello` 指定 `hands: true`，才會附上雙手關節資料。雙方確認後的 `ready` 也有 `hands: true`。每隻手包含 21 組影像平面座標與 21 組三維座標，以及左右標記和該標記的信心分數。這些資料只在回環連線即時送往已驗證的接收端。角色輸出與動作檔只讀取套用到模型後的骨骼與表情，不含原始關節點。
+
+「效能分析」的外部來源頻率代表收到資料的速度。在雙手模式，同一幀的臉和手計為一組。「外部辨識」含轉色與兩個辨識器完成的時間，不含相機曝光、影片解碼、WebSocket、渲染或螢幕延遲。來源端使用相對毫秒時間，錄製採用相鄰畫面的實際間距，降低網頁一次處理多個訊息造成的動作失真。跨程序不估算端到端延遲。
+
+工具包附原版 [Face Landmarker float16 v1](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task) 與 [Hand Landmarker float16 v1](https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task)。載入前逐一核對 SHA-256。授權說明見 LICENSE.mediapipe。相關文件見 Google MediaPipe [臉部](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker)與[手部](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker)指南。
 
 ## 只啟動橋接
 

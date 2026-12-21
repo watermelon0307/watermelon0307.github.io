@@ -5,6 +5,7 @@ Three.js 0.187.0, MIT. See LICENSE.three.
 meshoptimizer decoder, MIT. See LICENSE.meshoptimizer.
 Draco glTF decoder, Apache License 2.0. See draco/LICENSE.
 Lucide static icons 1.94.0, ISC and MIT. See LICENSE.lucide.
+zip.js 2.28.0 (local single-VRM archives), BSD-3-Clause. See LICENSE.zipjs.
 
 MediaPipe Tasks Vision 0.10.35, The MediaPipe Authors, Apache License 2.0.
 See LICENSE.mediapipe and https://github.com/google-ai-edge/mediapipe/tree/v0.10.35.

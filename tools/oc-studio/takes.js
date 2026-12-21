@@ -9,11 +9,21 @@ export function startTake(joints, shapes, ids, links) {
   const positions = rotations.map(({ i }) => ({ i, values: [], changed: false }))
   const weights = links.flatMap((name, i) => (name && shapes[i] ? [{ i, values: [] }] : []))
   let first,
+    firstSource,
     previousSlot = -1
-  function sample(time) {
+  function sample(time, sourceMs) {
     if (!Number.isFinite(time)) return
-    first ??= time
-    const elapsed = Math.min(limitSeconds, (time - first) / 1000)
+    if (first === undefined) {
+      first = time
+      firstSource = sourceMs
+    }
+    // Busy renderers may deliver several local camera messages in a burst.
+    // Use the relative exposure intervals, bounded by the recording clock.
+    // Fall back to receive time for cameras without a local monotonic clock.
+    const observed = time - first
+    const delta = sourceMs - firstSource
+    const useSource = Number.isFinite(delta) && Math.abs(delta - observed) < 1000
+    const elapsed = Math.min(limitSeconds, (useSource ? delta : observed) / 1000)
     // One measured pose per 1/60 s slot. A rolling minimum gap used to
     // discard alternating 30 Hz frames when timestamps jittered slightly.
     const slot = Math.floor(elapsed * 60 + 1e-7)

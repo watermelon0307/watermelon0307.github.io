@@ -107,7 +107,14 @@ export function performanceView(runtime) {
     if (now - reported > 900 && $('performanceSummary').offsetWidth) {
       reported = now
       const { channels, renderFps, windowMs, faceDispatchToRenderMs: ms } = r.monitor.history.report(now)
-      const labels = { main: '整體', face: '面部', pose: '身體', hands: '雙手', external: '外部面捕' }
+      const paired = r.external && r.tracks.includes('hands')
+      const labels = {
+        main: '整體',
+        face: '面部',
+        pose: '身體',
+        hands: '雙手',
+        external: paired ? '桌機臉＋手' : '外部面捕',
+      }
       const parts = [
         '最近 ' + (windowMs / 1000).toFixed(1) + ' 秒',
         '渲染 ' + fps(renderFps),
@@ -146,7 +153,9 @@ export function performanceView(runtime) {
               ? '等待清晰的臉部訊號'
               : r.external
                 ? r.computeText === 'desktop'
-                  ? '桌機辨識 · 影像留在來源端'
+                  ? r.tracks.includes('hands')
+                    ? '桌機臉＋手 · 本機辨識'
+                    : '桌機辨識 · 影像留在來源端'
                   : '外部輸入 · 網頁鏡頭關閉'
                 : r.engine.quality < 0.55
                   ? '臉部較小，請靠近攝影機。'

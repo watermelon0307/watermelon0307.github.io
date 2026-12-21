@@ -81,6 +81,17 @@ if (!process.argv.includes('--icons')) {
     target: 'es2020',
     outfile: dir + 'renderer.min.js',
   })
+  // Loaded only for explicit ZIP selections in the studio or avatar library.
+  await build({
+    entryPoints: ['vrm-zip.ts'],
+    bundle: true,
+    minify: true,
+    charset: 'utf8',
+    format: 'esm',
+    target: 'es2020',
+    outfile: dir + 'vrm-zip.min.js',
+  })
+  copyFileSync('node_modules/@zip.js/zip.js/LICENSE', dir + 'LICENSE.zipjs')
   // Ship one UI entry point. Keep the public gateway independently configurable
   // and the heavier Three.js bundle off the initial illustration path.
   await build({
@@ -91,7 +102,7 @@ if (!process.argv.includes('--icons')) {
     loader: { '.html': 'text' },
     format: 'esm',
     target: 'es2020',
-    external: ['./renderer.min.js*', './gateway.js', './face-engine.min.js*'],
+    external: ['./renderer.min.js*', './vrm-zip.min.js*', './gateway.js', './face-engine.min.js*'],
     outfile: dir + 'studio.min.js',
   })
 }

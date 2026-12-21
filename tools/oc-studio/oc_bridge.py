@@ -279,6 +279,11 @@ def to_osc(p, vmc):
 
 
 class StudioRelay:
+    # The regular OSC / VMC relay does not accept hand-landmark streams.
+    # Only the local desktop reader can opt in to this capability.
+    desktop_hands = False
+    exclusive_input = False
+
     def __init__(self, token):
         self.token = token
         self.outputs = []
@@ -341,8 +346,26 @@ class StudioRelay:
                 await ws.close(1013, "Source already in use")
                 return
             if role in ("input", "viewer"):
-                await ws.send('{"type":"ready","version":1}')
-                await self.listen(ws, role)
+                handshake = {"type": "ready", "version": 1}
+                exclusive = role == "input" and self.exclusive_input
+                if role == "input":
+                    # Agree on the exact mode before opening a camera or file.
+                    if hello.get("hands", False) is not self.desktop_hands:
+                        if self.desktop_hands:
+                            await ws.close(4406, "Choose desktop face and hands")
+                        else:
+                            await ws.close(4404, "Hands are not enabled")
+                        return
+                    if self.desktop_hands:
+                        handshake["hands"] = True
+                if exclusive:
+                    self.writers.add(role)
+                try:
+                    await ws.send(json.dumps(handshake, separators=(",", ":")))
+                    await self.listen(ws, role)
+                finally:
+                    if exclusive:
+                        self.writers.discard(role)
                 return
             self.writers.add(role)
             try:

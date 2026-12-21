@@ -139,7 +139,11 @@ async function packGltf(file: File, files: File[]) {
   )
 }
 
-export async function selectModel(files: File[], convert: (file: File, files: File[]) => Promise<Blob>) {
+export async function selectModel(
+  files: File[],
+  convert: (file: File, files: File[]) => Promise<Blob>,
+  unpack?: (archive: File) => Promise<File>,
+) {
   if (files.length > 512 || files.reduce((sum, f) => sum + f.size, 0) > maxBytes)
     throw Error('請選取合計 300 MB 以內的模型與貼圖')
   const models = files.length === 1 ? files : files.filter((f) => /\.(gltf|glb|vrm|fbx)$/i.test(f.name))
@@ -153,6 +157,10 @@ export async function selectModel(files: File[], convert: (file: File, files: Fi
   if (header.startsWith('{')) return { name, blob: await packGltf(file, other), converted: 'glTF' }
   if (header.startsWith('Kaydara FBX Binary  ') || /FBX(HeaderExtension|Version|\s+\d)/i.test(header))
     return { name, blob: await convert(file, other), converted: 'FBX' }
-  if (header.startsWith('PK')) throw Error('請先解壓縮，再選取模型與貼圖')
+  if (header.startsWith('PK')) {
+    if (files.length !== 1 || !unpack) throw Error('請直接選取一個含有單一 VRM 的 ZIP，或先解壓縮。')
+    const vrm = await unpack(file)
+    return { name: vrm.name.replace(/\.vrm$/i, '') || '我的角色', blob: vrm }
+  }
   throw Error('無法辨識模型內容，請選擇已下載的 .vrm、.glb、.gltf 或 .fbx 檔案')
 }

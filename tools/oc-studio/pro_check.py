@@ -7,6 +7,7 @@ import math
 import os
 import struct
 import wave
+import zipfile
 from pathlib import Path
 
 
@@ -52,11 +53,35 @@ def exercise(browser, url, folder):
             p.screenshot(path=folder / (name + ".png"))
 
     try:
+        model = Path(__file__).resolve().parents[2] / "oc-studio/art/star-taro.vrm"
+        with zipfile.ZipFile(folder / "many.zip", "w") as archive:
+            archive.writestr("a.vrm", bytes(40))
+            archive.writestr("b.vrm", bytes(40))
+        with zipfile.ZipFile(folder / "角色.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.write(model, "模型/我的角色.VRM")
+            archive.writestr("__MACOSX/._我的角色.VRM", bytes(40))
+
+        p.goto(url + "#vrm", wait_until="networkidle")
+        for button, name in (("#singleImport", "many.zip"), ("#retryModel", "角色.zip")):
+            with p.expect_file_chooser() as event:
+                p.click(button)
+            chooser = event.value
+            assert not chooser.is_multiple()
+            assert chooser.element.get_attribute("accept") is None
+            chooser.set_files(folder / name)
+            if name == "many.zip":
+                p.wait_for_selector("#retryModel")
+                assert "多個 VRM" in p.inner_text("dialog[open]")
+        p.wait_for_function("document.getElementById('tag').textContent==='VRM'")
+        assert p.locator("#joint option").count() == 49
+        assert p.evaluate("cameraCalls") == 0
+        print("Single VRM ZIP, ambiguous ZIP rejection and unfiltered retry OK", flush=True)
+
         p.goto(url + "#face-pro", wait_until="networkidle")
+        p.reload(wait_until="networkidle")
         assert p.locator("#modelFile").get_attribute("accept") is None
         with p.expect_file_chooser() as event:
             p.click("#chooseLocal")
-        model = Path(__file__).resolve().parents[2] / "oc-studio/art/star-taro.vrm"
         chooser = event.value
         assert chooser.is_multiple()
         chooser.set_files(

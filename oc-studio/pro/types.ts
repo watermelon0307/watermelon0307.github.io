@@ -16,6 +16,8 @@ export type FaceObservation = {
 }
 export type Measurement = {
   kind: string
+  /** Monotonic elapsed milliseconds since a local camera began sampling. */
+  sourceMs?: number
   delay: number
   width: number
   height: number

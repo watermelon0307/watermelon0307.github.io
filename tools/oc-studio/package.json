@@ -13,6 +13,7 @@
     "@mediapipe/tasks-vision": "0.10.35",
     "@pixiv/three-vrm": "3.6.1",
     "@pixiv/three-vrm-animation": "3.6.1",
+    "@zip.js/zip.js": "2.28.0",
     "esbuild": "0.28.2",
     "lucide-static": "1.94.0",
     "three": "0.187.0"
