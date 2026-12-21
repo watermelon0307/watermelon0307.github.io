@@ -60,6 +60,8 @@ try{
   const q=s=>page.locator(s);
   const guide=base+'/docs/angel-fm-guide.html';
   await page.goto(guide);
+  const finder=q('#find');
+  await finder.locator('summary').tap();
   const layout=await page.evaluate(()=>{
     const a=document.querySelector('audio');
     return {autoplay:a.autoplay,paused:a.paused,playable:a.canPlayType('audio/mpeg'),preload:a.preload,
@@ -70,6 +72,10 @@ try{
   assert.equal(layout.paused,true);assert.equal(layout.size,0);assert.equal(layout.small,0);
   assert.equal(requests.length,0);
   assert.equal(await q('#voice').textContent(),'試做自己的有聲版');
+  assert.match(await finder.innerText(),/郵差 海[\s\S]+複製連結[\s\S]+私人書籤/);
+  const cueLinks=await finder.locator('a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')));
+  assert.deepEqual(cueLinks,['angel-fm-story.html#cue=3','angel-fm-weather.html#cue=14','angel-fm-platform.html#cue=20']);
+  await finder.locator('summary').tap();
   assert.match(await q('#platform').innerText(),/開往下一頁[\s\S]+郵差[\s\S]+三人廣播劇[\s\S]+1:36[\s\S]+42 段/);
   assert.match(await q('#weather').innerText(),/三點，山頂有海[\s\S]+郵差[\s\S]+雙人廣播劇[\s\S]+記住這裡/);
   assert.equal(await q('a[href$=".wav"][download]').count(),4);
@@ -177,7 +183,7 @@ try{
   assert(await group.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await group.locator('summary').tap();
   assert.equal(requests.length,0);
-  for(const name of ['relay','partners','shelf','carry']){
+  for(const name of ['relay','partners','shelf','carry','find']){
     await page.goto(guide+'#'+name);
     await q('#'+name+'[open]').waitFor();
     assert(await q('#'+name+' summary').evaluate(el=>{
@@ -238,6 +244,13 @@ try{
     await q('.af-story [data-cue="0"]').waitFor();
     assert.equal(await q('.af-story [data-cue]').count(),12);
     assert.equal(requests.length,count);
+    await page.goto(guide);
+    const beforeCue=requests.length;
+    await q('#find summary').tap();
+    await q('#find a[href$="#cue=20"]').tap();
+    await q('[data-episode=tide3] [data-cue="19"][aria-current=true]').waitFor();
+    assert.equal(await q('[data-story=play]').textContent(),'從這句聽');
+    assert.equal(requests.length,beforeCue);
     await page.goto(guide);
     for(const path of ['/os/air/platform.mp3','/docs/angel-fm-platform.srt']){
       const waiting=page.waitForEvent('download');
