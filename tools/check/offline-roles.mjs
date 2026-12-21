@@ -5,12 +5,12 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 
 const files=[
-  "os/Angel.html", "os/ncm-client.js", "os/angel/angel.css?v=20261221podcast",
+  "os/Angel.html", "os/ncm-client.js", "os/angel/angel.css?v=20261221slots",
   "os/air/dial.css", "os/air/dial.mjs", "os/air/dial-plan.mjs", "os/air/dial-engine.mjs", "os/air/dial-point.mjs", "os/air/dial-carry.mjs",
   "os/air/album.css", "os/air/album.mjs","os/air/album-list.mjs","os/air/mixdown.mjs", "os/air/story.css", "os/air/letters.mjs", "os/air/cue-index.mjs", "os/air/repeat.mjs", "os/air/story.mjs", "os/air/music.mjs",
-  "os/angel/an-core.js?v=20261221segment", "os/angel/an-feed.js?v=20261217vis", "os/angel/an-people.js?v=20261217contacts1",
-  "os/angel/an-club.js?v=20261220tap", "os/angel/an-room.js?v=20261217af", "os/angel/an-library.js?v=20261220lineup", "os/angel/studio.mjs", "os/angel/special.mjs", "os/angel/ensemble.mjs", "os/angel/playlist.mjs", "os/angel/lineup.mjs", "os/angel/shelf.mjs", "os/angel/recording.mjs", "os/air/voiceover.mjs", "os/air/compressed.mjs", "os/air/wav.mjs", "os/air/program-file.mjs", "os/shared/uuid.mjs", "os/angel/an-fm.js?v=20261221dial",
-  "os/angel/an-space.js?v=20261217vis", "os/angel/an-settings.js?v=20261217world1", "os/angel/an-main.js?v=20261218air",
+  "os/angel/an-core.js?v=20261221slots", "os/angel/an-feed.js?v=20261217vis", "os/angel/an-people.js?v=20261217contacts1",
+  "os/angel/an-club.js?v=20261221slots", "os/angel/an-room.js?v=20261217af", "os/angel/an-library.js?v=20261220lineup", "os/angel/studio.mjs", "os/angel/special.mjs", "os/angel/ensemble.mjs", "os/angel/playlist.mjs", "os/angel/lineup.mjs", "os/angel/shelf.mjs", "os/angel/recording.mjs", "os/air/voiceover.mjs", "os/air/compressed.mjs", "os/air/wav.mjs", "os/air/program-file.mjs", "os/shared/uuid.mjs", "os/angel/an-fm.js?v=20261221dial",
+  "os/angel/an-space.js?v=20261217vis", "os/angel/an-settings.js?v=20261221slots", "os/angel/an-main.js?v=20261218air",
   'yw-angel.js','yw-angel-room.js','os/proactive.js?v=20261217b','os/preferences.js',
   'yw-events.js','os/Universe.html','os/universe.js','os/universe.css',
   'yw-living-soul.js','yw-taphone.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js',
@@ -121,6 +121,12 @@ export async function visit(page,build=null){
   const social=await enter(page,'Angel.html');
   await social.waitForFunction(()=>window.AN?.S?.cfg && typeof window.AN.openSettings==='function');
   if (build) {
+    const comparison=await page.evaluate(async()=>{
+      const r=await fetch('/api/an/community/offline/slots',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({durationMin:60})});
+      return [typeof YWAngel.clubSlots,r.status,(await r.json()).error];
+    });
+    assert.deepEqual(comparison.slice(0,2),['function',403]);
+    assert.match(comparison[2],/社團活動/);
     await social.evaluate(()=>AN.openSettings());
     const visits=social.locator('button[data-k="participate"]');
     assert.equal(await visits.getAttribute('aria-checked'),'false');

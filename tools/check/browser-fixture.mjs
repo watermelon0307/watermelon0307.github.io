@@ -11,7 +11,7 @@ const types={
   '.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg',
   '.json':'application/json','.wasm':'application/wasm','.woff2':'font/woff2','.mp3':'audio/mpeg'
 };
-export async function localBrowser(viewport={width:390,height:844},args=[],{serve,serviceWorkers='block',mobileTouch=false}={}) {
+export async function localBrowser(viewport={width:390,height:844},args=[],{serve,serviceWorkers='block',mobileTouch=false,timezoneId}={}) {
   const srv=createServer(async(req,res)=>{
     try {
       const path=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));
@@ -28,7 +28,7 @@ export async function localBrowser(viewport={width:390,height:844},args=[],{serv
     const base='http://127.0.0.1:'+srv.address().port;
     const touchKit=process.env.CHECK_WEBKIT==='1';
     browser=touchKit?await webkit.launch():await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args});
-    const context=await browser.newContext({viewport,locale:'zh-TW',serviceWorkers,
+    const context=await browser.newContext({viewport,locale:'zh-TW',serviceWorkers,timezoneId,
       ...(mobileTouch||touchKit?{hasTouch:true,isMobile:true,deviceScaleFactor:2}:{})});
     await context.route('**/*',route=>new URL(route.request().url()).origin===base ? route.continue() : route.abort());
     const page=await context.newPage();

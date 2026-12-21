@@ -1105,6 +1105,7 @@ try {
   if (roleApps) {
     report.roleInterrupted={};
     for (const file of ['os/lifefile.js','os/ta-phone.js','os/clock3d.js','os/phone-agent.js','os/dream.js','os/angel/an-settings.js',
+        'os/angel/an-club.js','os/angel/an-core.js','os/angel/angel.css',
         'os/proactive.js','yw-taphone.js','yw-angel.js']) {
       drop=file;
       const state=await update();
