@@ -46,6 +46,9 @@ await withAngel(async page=>{
     if(n!==137)await next('done').click();
     await pick(n).waitFor();
     assert(await rows.count()<=40);
+    assert.equal(await nav('done').locator('[aria-live=polite]').innerText(),(1+(137-n)/20)+' / 4 頁');
+    assert.equal(await nav('open').locator('[aria-live=polite]').innerText(),'3 / 4 頁');
+    assert.match(await f.locator('[data-act=done-toggle]').innerText(),/收起做完的 74 件/);
     assert(await pick(41).isVisible());
   }
   assert(await next('done').isDisabled());
