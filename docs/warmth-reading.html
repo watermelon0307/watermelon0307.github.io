@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#394261">
+<meta name="description" content="只送出自己挑選的文字，核對模型與角色語氣後預覽建議，另存時保留原稿。">
+<title>餘溫｜請角色看一段筆記</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#e4eaf3;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#394261;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#344468}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e9edf7;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#editor">開啟</a><a href="#menu">方式</a><a href="#select">選段</a><a href="#review">確認</a><a href="#answer">預覽</a><a href="#saved">另存</a>
+</div></nav>
+<main>
+<section id="editor">
+<header><span>餘溫　備忘錄</span><span>01 / 06</span></header>
+<h1>只想請角色看其中兩段</h1>
+<p>打開<b>備忘錄</b>，選一則自己寫的一般筆記。點上方筆形圖示旁邊的<b>星光</b>。</p>
+<figure><img src="warmth-reading/editor.png" width="390" height="844" alt="書店開幕準備筆記，上方靠中間有一大一小兩顆星。"></figure>
+<p class="note">上鎖、私人日記、共用、含批註或建議、封存和範例筆記無法從這裡送給模型。</p>
+<footer><span>選段請教 · 手機操作圖</span><a href="#menu">選擇整理方式</a></footer>
+</section>
+<section id="menu">
+<header><span>餘溫　備忘錄</span><span>02 / 06</span></header>
+<h2>本機整理，或選段請教</h2>
+<p>按<b>選段請 AI 或角色幫忙</b>。想離線整理，可直接按下方的「摘要重點」或「校正標點」。</p>
+<figure><img src="warmth-reading/menu.png" width="390" height="844" alt="WARMTH AI 選單上方是選段請教，下方是本機整理和關鍵字選項。"></figure>
+<p class="note">本機整理使用文字規則。只有一般文字可以整篇取代，遇到照片或連結可選插入下方或另存。</p>
+<footer><span>選段請教 · 手機操作圖</span><a href="#select">勾選文字</a></footer>
+</section>
+<section id="select">
+<header><span>餘溫　備忘錄</span><span>03 / 06</span></header>
+<h2>挑選文字和讀者</h2>
+<p>預設由 AI 編輯閱讀。也能在<b>請誰來讀</b>選自己的角色。上下捲動、搜尋或翻頁，勾選最多 4 個片段。</p>
+<figure><img src="warmth-reading/select.png" width="390" height="844" alt="選擇角色白霜和讀後建議，勾選第二和第三個片段。"></figure>
+<p class="note">長段落會分成多個片段。還能選潤飾、重點或下一步。只顯示可私聊的角色，靜音和隱藏的角色也會略過。</p>
+<footer><span>選段請教 · 手機操作圖</span><a href="#review">確認要送出什麼</a></footer>
+</section>
+<section id="review">
+<header><span>餘溫　備忘錄</span><span>04 / 06</span></header>
+<h2>看過接收方再決定</h2>
+<p>按<b>核對內容</b>，確認模型、片段和角色設定。有同名角色時，請核對稱呼與語氣。確定後按<b>只送出這一次</b>。</p>
+<figure><img src="warmth-reading/review.png" width="390" height="844" alt="測試使用的模型、角色白霜的三項設定，以及兩段原文。"></figure>
+<p class="note">確認 2 分鐘內有效。圖片是本機測試範例，實際使用你設定的模型，可能消耗額度或產生費用。請勿傳送敏感資料。</p>
+<footer><span>選段請教 · 手機操作圖</span><a href="#answer">查看回覆</a></footer>
+</section>
+<section id="answer">
+<header><span>餘溫　備忘錄</span><span>05 / 06</span></header>
+<h2>先預覽，再決定要不要留下</h2>
+<p>這是模型的回覆，請自行核對。要保留時，5 分鐘內按<b>另存新筆記</b>。關閉或切換到背景會放棄預覽。</p>
+<figure><img src="warmth-reading/answer.png" width="390" height="844" alt="白霜以薄荷和明信片為題給出建議，下方可選不要儲存或另存。"></figure>
+<p class="note">等待時可以停止。已發出的請求仍可能計費。失敗不會自動重送，也不會用範例回答補上。</p>
+<footer><span>選段請教 · 手機操作圖</span><a href="#saved">打開建議</a></footer>
+</section>
+<section id="saved">
+<header><span>餘溫　備忘錄</span><span>06 / 06</span></header>
+<h2>原筆記還在</h2>
+<p>另存成功會打開<b>一則新的普通筆記</b>。回到全部備忘錄，就能對照原稿和建議。</p>
+<figure><img src="warmth-reading/saved.png" width="390" height="844" alt="獨立的白霜讀後建議筆記，底部通知確認原筆記保留。"></figure>
+<p class="note">新筆記沒有上鎖，會依目前設定參與雲端備份。原稿、角色或帳號若已變更，請重新選段核對。</p>
+<footer><span>選段請教 · 手機操作圖</span><a href="../index.html">回到餘溫</a></footer>
+</section>
+</main>
+</body>
+</html>
