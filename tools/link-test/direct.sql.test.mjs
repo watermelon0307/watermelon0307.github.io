@@ -1,12 +1,21 @@
 // Disposable local identities and PostgreSQL only. No model calls.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {launch,uuid} from '../table-test/db.mjs';
+import {randomUUID as uuid} from 'node:crypto';
+import {withRoomDatabase} from './rooms-postgres.mjs';
 
 const migration=readFileSync(new URL('../../supabase/migrations/20270223_warmth_link_direct.sql',import.meta.url),'utf8');
-await launch(async({login,query,friend,pg,connect})=>{
-  const host=await login('H'),other=await login('H'),a=await login('A'),b=await login('B'),outside=await login('C');
-  for (const u of [a,b]) await friend(host,u);
+await withRoomDatabase(null,async({db:pg,connect,person,session})=>{
+  const query=async(sql,args)=>(await pg.query(sql,args)).rows;
+  async function login(name){
+    const u=await person('旅人 '+name);
+    return {...u,pid:u.id};
+  }
+  const host=await login('H'),other={...host,...await session(host)},a=await login('A'),b=await login('B'),outside=await login('C');
+  for (const u of [a,b]) {
+    await host.call('request',u.code);
+    await u.call('respond',(await u.call('requests')).incoming[0].id,true);
+  }
   const {room}=await host.call('group_create','同名試驗',[a.pid,b.pid]);
   const key='same-key';
   const invite=u=>u.call('guest_set',room,'小澄',null,key);
@@ -31,7 +40,7 @@ await launch(async({login,query,friend,pg,connect})=>{
     const [rights]=await query("select has_function_privilege($1,$2,'execute') as can",[role,sig]);
     assert.equal(rights.can,role==='authenticated');
   }
-  await assert.rejects(host.c.query("select warmth_link_private.addressed('{}',null)"),/permission denied/);
+  await assert.rejects(other.c.query("select warmth_link_private.addressed('{}',null)"),/permission denied/);
   const svc=await connect();
   await svc.query('set role service_role');
   const cloud=async(name,...args)=>(await svc.query('select public.warmth_link__away_'+name+'('+
