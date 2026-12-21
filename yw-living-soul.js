@@ -259,6 +259,13 @@
     const day=new Date(date+'T00:00:00Z');
     return Number.isFinite(day.getTime()) && day.toISOString().slice(0,10)===date ? day.getUTCDay() : -1;
   }
+  function addDays(date,n) {
+    if (weekDay(date)<0 || !Number.isInteger(n) || Math.abs(n)>366) return null;
+    const d=new Date(date+'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate()+n);
+    const result=d.toISOString().slice(0,10);
+    return weekDay(result)<0 ? null : result;
+  }
   function weekRule(input) {
     if (!input || typeof input!=='object' || Array.isArray(input) ||
         typeof input.kind!=='string' || !Object.hasOwn(weekKinds,input.kind)) return;
@@ -288,7 +295,7 @@
   }
   // These are the user's explicit anchors. No inferred place, emotion,
   // hidden thought or implied attendance. Free time stays free to simulate.
-  function weekRows(value) {
+  function weekRows(value,source) {
     const rule=weekRule(value);
     if (!rule) return [];
     const {kind,wake,work,lunch,off,sleep}=rule, study=kind==='study', rest=kind==='rest';
@@ -307,11 +314,11 @@
     if (!rest) add(off,study?'放學、自由活動':'收工、自由活動');
     add(sleep,'睡覺');
     rows.sort((a,b)=>minutes(a.time)-minutes(b.time));
-    rows[0].source='weekly';
+    rows[0].source=source==='once'?'once':'weekly';
     rows[0].weekKind=kind;
     return rows;
   }
-  const week=Object.freeze({kinds:weekKinds,day:weekDay,rule:weekRule,slots:weekSlots,rows:weekRows});
+  const week=Object.freeze({kinds:weekKinds,day:weekDay,addDays,rule:weekRule,slots:weekSlots,rows:weekRows});
   const api = Object.freeze({ week, rhythm, decide, trail, snapshot, samplesOf, days, recordDays });
   if (typeof module === 'object' && module.exports) module.exports=api;
   else host.YWLivingSoul=api;

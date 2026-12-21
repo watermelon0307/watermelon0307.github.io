@@ -307,6 +307,7 @@
   }
 
   function scheduleSource(type) {
+    if (type==='once') return srcLine('data','依指定日期的單日作息安排');
     return type==='weekly' ? srcLine('data','依這一天的每週作息安排') : srcLine('ai', '依 TA 的作息和個性排的');
   }
 
@@ -361,6 +362,7 @@
     }
     if (app === 'photos') return albumBody();
     if (app === 'track') {
+      if (X.src?.track === 'once') return empty('今天使用單日作息，沒有設定地點與移動路線。');
       if (X.src?.track === 'weekly') return empty('今天照每週作息安排，沒有設定地點與移動路線。');
       if (X.src && X.src.track === 'template') return noAI('今天的軌跡', 'schedule', P.why && P.why.schedule);
       var tr = X.track;
@@ -745,7 +747,7 @@
   function calSched(d, s) {
     var h = '<h3 class="tp-sech">' + esc(name()) + ' 這天的行程</h3>';
     if (CAL.closed && CAL.closed.schedule) return h + '<p class="tp-cnote tp-cpriv"><b>TA 沒有公開</b>' + esc(CAL.closed.schedule) + '</p>';
-    if (s && ['ai','weekly'].includes(s.sched) && s.rows && s.rows.length) return h + scheduleSource(s.sched) + '<ol class="tp-tl tp-csch">' + s.rows.map(function (x) {
+    if (s && ['ai','weekly','once'].includes(s.sched) && s.rows && s.rows.length) return h + scheduleSource(s.sched) + '<ol class="tp-tl tp-csch">' + s.rows.map(function (x) {
       return '<li><span class="t">' + esc(x.time) + '</span><div><b>' + esc(x.activity) + (x.place ? '<em>＠' + esc(x.place) + '</em>' : '') + '</b></div></li>';
     }).join('') + '</ol>';
     if (s && s.sched === 'template') return h + (d === CAL.today ? noAI('今天的行程', 'schedule', P && P.why && P.why.schedule) : '<p class="tp-cnote">這天留下的是沒接上 AI 時的範本行程，不是 TA 排的，所以不顯示。</p>');

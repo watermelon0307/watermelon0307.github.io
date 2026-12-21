@@ -105,10 +105,12 @@ const ch = {
   kind: 'custom',
   data: { timezone: 'Asia/Taipei', routine: { ...study, wake: '04:00', sleep: '20:00' } },
 }
-const saved = new Map()
+const saved = new Map(),
+  once = new Map()
 const db = {
   get(sql, date) {
-    if (sql.includes('settings')) return { value: JSON.stringify(row) }
+    if (sql.includes('settings'))
+      return { value: date.startsWith('life:once:') ? once.get(date) : JSON.stringify(row) }
     if (sql.includes('created_at')) return { created_at: 1 }
     if (saved.has(date)) return { data: saved.get(date) }
   },
@@ -156,6 +158,10 @@ vm.runInContext(
     'ywDayRaw',
     'ywWeekKey',
     'ywWeekRead',
+    'ywOncePrefix',
+    'ywOnceParse',
+    'ywOnceRead',
+    'ywWeekAt',
     'ywWeekPlan',
   ]
     .map(fn)
@@ -189,4 +195,51 @@ test('Life, emotion and club availability read the same day. Future previews nev
   )
   assert.deepEqual(cells('2027-01-09T21:30+08:00', 3), [2, 0, 0])
   saved.clear()
+})
+test('Single dates use the actor calendar and do not leak into future weeks or pinned days', () => {
+  for (const [from, n, expected] of [
+    ['2027-12-31', 1, '2028-01-01'],
+    ['2028-02-28', 1, '2028-02-29'],
+    ['2028-02-29', 1, '2028-03-01'],
+    ['2028-03-01', -1, '2028-02-29'],
+    ['2027-03-14', 1, '2027-03-15'],
+    ['2027-11-07', 1, '2027-11-08'],
+    ['2027-02-29', 0, null],
+    ['2027-01-01', 1.1, null],
+    ['2027-01-01', 1e15, null],
+  ])
+    assert.equal(week.addDays(from, n), expected)
+  const a = env.ywOncePrefix('one'),
+    b = env.ywOncePrefix('one:2027-01-11')
+  assert.notEqual(a, b)
+  assert(!b.startsWith(a))
+  const key = a + '2027-01-11'
+  const set = (rule, extra = {}) =>
+    once.set(key, JSON.stringify({ v: 1, born: 1, rev: 'v2', rule, ...extra }))
+  const monday = new Date(2027, 0, 11, 8, 15)
+  const cells = (time) => Array.from(env.ywClubHours(e, ch.id, Date.parse(time), 2, new Map()).cells)
+  set(rest)
+  const rows = env.bwA(e, ch, monday)
+  assert.equal(Phone.scheduleSrc(rows, []), 'once')
+  assert.equal(env.ES(rows, monday, ch.data.routine), 'asleep')
+  assert.deepEqual(cells('2027-01-11T10:30+08:00'), [1, 1])
+  assert.deepEqual(cells('2027-01-18T10:30+08:00'), [0, 0])
+  assert.equal(env.ywWeekPlan(e, ch, '2027-01-18')[0].weekKind, 'study')
+  assert.deepEqual(week.slots(days)[1], study)
+  saved.set('2027-01-11', JSON.stringify(week.rows(study)))
+  assert.deepEqual(cells('2027-01-11T10:30+08:00'), [0, 0])
+  saved.clear()
+  set(null)
+  assert.equal(env.ywWeekPlan(e, ch, '2027-01-11')[0].weekKind, 'study')
+  set(rest, { born: 15 })
+  assert.equal(env.ywWeekAt(e, ch, '2027-01-11').invalid, true)
+  assert.deepEqual(cells('2027-01-11T10:30+08:00'), [0, 0])
+  const missing = env.UJ(e, ch, e.data.tuning.inner).at(Date.parse('2027-01-11T10:30+08:00'))
+  assert.equal(missing.unknownSchedule, true)
+  assert.equal(env.ywEventFree(missing, e.data.tuning.inner.life), false)
+  set(rest, { v: 2 })
+  assert.equal(env.ywWeekAt(e, ch, '2027-01-11').invalid, true)
+  set({ ...rest, place: 'unknown' })
+  assert.equal(env.ywWeekAt(e, ch, '2027-01-11').invalid, true)
+  once.clear()
 })

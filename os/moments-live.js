@@ -339,7 +339,9 @@
       if (key && loaded) {
         delete keyOf[id]; delete idOf[key]; delete real[key]; delete custom[key]; delete base[key];
         inst.NPCS = inst.NPCS.filter(function (k) { return k !== key; });
-        prune();
+        // A stale view may still have this key after a pin/order change.
+        // The shell checked the current owner before removing the role.
+        if (event.detail.ownsSlot !== false) prune();
       }
       later(true);
     }

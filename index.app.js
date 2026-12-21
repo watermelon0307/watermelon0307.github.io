@@ -25783,7 +25783,7 @@ function WhA(e, A, t) {
 }
 function lJ(e, A) {
   // The dated snapshot takes precedence over later changes to the week.
-  if (e?.[0]?.source==="weekly") {
+  if (e?.[0]?.source==="weekly" || e?.[0]?.source==="once") {
     const wake=e.find(row=>row.activity==="起床、早餐")?.time, sleep=e.find(row=>row.activity==="睡覺")?.time;
     if (wake && sleep) return {start:sleep,end:wake};
   }
@@ -29471,7 +29471,7 @@ function k$(e, A) {
   return null;
 }
 function ywEventFree(moment, tuning) {
-  if (moment.presence!=="free" || moment.item?.busy) return false;
+  if (moment.presence!=="free" || moment.item?.busy || moment.unknownSchedule) return false;
   const fixed=k$(moment.item?.activity,tuning);
   return !["sleep","work","eat"].includes(fixed);
 }
@@ -30353,8 +30353,8 @@ function UJ(e, A, t, doc) {
     const { local: a, items: r } = n(s), g = fg(r, a);
     let I = ES(r, a, A.data.routine);
     if (I === "free" && g?.busy === true && !k$(g.activity, t.life)) I = "busy";
-    const school = r[0]?.source==="weekly" && r[0].weekKind==="study" && g?.busy===true;
-    return { presence: I, item: g, rhythm, school };
+    const school = (r[0]?.source==="weekly" || r[0]?.source==="once") && r[0].weekKind==="study" && g?.busy===true;
+    return { presence: I, item: g, rhythm, school, unknownSchedule:!r.length };
   }, activityAt: (s) => {
     const { local: a, items: r } = n(s);
     return fg(r, a)?.activity ?? null;
@@ -35633,7 +35633,10 @@ function lMA(e, A, t, i) {
 function IMA(e, A) {
   e.db.run("DELETE FROM lore WHERE character_id = ?", A);
   const t = `:${A}`;
-  e.db.run("DELETE FROM settings WHERE substr(key, 1, 11) = 'lore_state:' AND substr(key, -length(?)) = ?", t, t);
+  // Imported ids may end with another role's full id. Preserve entries
+  // belonging to a longer, still present id even if the suffix matches.
+  e.db.run("DELETE FROM settings WHERE substr(key,1,11)='lore_state:' AND substr(key,-length(?))=? "+
+    "AND NOT EXISTS(SELECT 1 FROM characters c WHERE length(c.id)>length(?) AND substr(settings.key,-length(c.id)-1)=':'||c.id)",t,t,A);
 }
 function MtA(e, A) {
   const t = e.split(/\n+/).map((n) => n.trim()).filter((n) => n && !/^[-—–_*]+$/.test(n));
@@ -35698,19 +35701,42 @@ function sc(e, A, t, batchReview=false) {
   if (!batchReview && (s || t.data && ["rel","blocked","blockedMe","proactiveOff","proactiveCallOff","proactiveDailyCap","activeness","autoOff","quietOff","emotion","sandbox","privacyLock","timezone","routine","occupation","persona","background","likes","district"].some(k=>Object.hasOwn(t.data,k)))) ywReviewContacts(e,A);
   return s && hg(t.kind) && h7(e, A), (t.data?.activeness !== void 0 || t.data?.personality || s && hg(i.kind)) && ur(e, A), zA(e.db, A);
 }
+// Settings mix per-character values with account preferences, conversation
+// cursors and extension keys. Never infer ownership from a substring of a key.
+function ywForgetRoleSettings(db,id) {
+  const keys=[
+    "life:hidden:", "life:outings:v1:", "pstate:", "inner:chat-interest:", "firstmeet:",
+    "mind:ep:", "mind:stale:", "mind:sources:", "mind:bond:", "mem:cool:",
+    "taphone:retry:", "peek_anomaly_week:", "phone_clue:", "snoop:", "diarylock:",
+    "letters:log:", "letters:failed:", "letters:rolled:", "letters:together:",
+    "moments_done:", "visitLast:", "alive_notice_", "alive_regret_", "pet:adoptclock:",
+    "room:", "home:", "redpacket_pending:", "date:", "gift_last:",
+    "care_hist:", "later_day:", "intents_recent:", "jump_day:", "away_hist:", "away_card:", "recap_day:"
+  ].map(prefix=>prefix+id);
+  keys.push(ywWeekKey(id));
+  if (id!=="player") keys.push("house:"+id);
+  for (const target of ["phone","diary"]) keys.push("privacy:"+id+":"+target,"privacy_mem:"+id+":"+target);
+  db.run("DELETE FROM settings WHERE key IN (SELECT value FROM json_each(?))",JSON.stringify(keys));
+  const once=ywOncePrefix(id);
+  db.run("DELETE FROM settings WHERE key>=? AND key<=?",once+"0000-01-01",once+"9999-12-31");
+  // Only one date or call identifier follows the role, even for a role id
+  // that itself contains colons. No wildcard is interpolated from the id.
+  for (const prefix of ["diary_must:"+id+":","call-private:"+id+":"])
+    db.run("DELETE FROM settings WHERE substr(key,1,length(?))=? AND instr(substr(key,length(?)+1),':')=0",
+      prefix,prefix,prefix);
+}
 function CMA(e, A) {
   e.db.tx(() => {
     const t = e.db.all("SELECT id, members FROM conversations");
     for (const i of t) {
       const n = JSON.parse(i.members);
-      n.includes(A) && (n.length === 1 ? (e.db.run("DELETE FROM quotes WHERE conversation_id = ?", i.id), e.db.run("DELETE FROM messages WHERE conversation_id = ?", i.id), e.db.run("DELETE FROM settings WHERE key = ?", "chat:manual:" + i.id), e.db.run("DELETE FROM conversations WHERE id = ?", i.id)) : e.db.run("UPDATE conversations SET members = ? WHERE id = ?", JSON.stringify(n.filter((s) => s !== A)), i.id));
+      n.includes(A) && (n.length === 1 ? (e.db.run("DELETE FROM quotes WHERE conversation_id = ?", i.id), e.db.run("DELETE FROM messages WHERE conversation_id = ?", i.id), e.db.run("DELETE FROM settings WHERE key IN (?, ?)", "chat:manual:" + i.id, "extract:" + i.id), e.db.run("DELETE FROM conversations WHERE id = ?", i.id)) : e.db.run("UPDATE conversations SET members = ? WHERE id = ?", JSON.stringify(n.filter((s) => s !== A)), i.id));
     }
     for (const i of ["memories", "unresolved", "rules", "plans", "char_state", "relationship", "inner_state"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
     for (const i of ["stickers_ai", "ai_photos", "letters", "letter_dispatch", "footprints", "character_fact_archive", "character_facts", "character_fact_suggestions"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
     ywTpForget(e,A);
-    e.db.run("DELETE FROM settings WHERE key = ?", ywWeekKey(A));
-    e.db.run("DELETE FROM settings WHERE key = ?", "life:hidden:" + A);   // 生命檔案「這段不對」拿掉的清單（足跡已經一起刪了）
-    e.db.run("DELETE FROM quotes WHERE author = ?", A), e.db.run("DELETE FROM daily WHERE ref = ?", A), e.db.run("DELETE FROM ai_chats WHERE a = ? OR b = ?", A, A), e.db.run("DELETE FROM relations WHERE a = ? OR b = ?", A, A), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND character_id = ?", A), e.db.run("DELETE FROM characters WHERE id = ?", A), e.db.run("DELETE FROM pets WHERE owner = ?", A), IMA(e, A), e.db.run("DELETE FROM settings WHERE instr(key, ?) > 0", A),
+    ywForgetRoleSettings(e.db,A);
+    e.db.run("DELETE FROM quotes WHERE author = ?", A), e.db.run("DELETE FROM daily WHERE ref = ?", A), e.db.run("DELETE FROM ai_chats WHERE a = ? OR b = ?", A, A), e.db.run("DELETE FROM relations WHERE a = ? OR b = ?", A, A), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND character_id = ?", A), e.db.run("DELETE FROM characters WHERE id = ?", A), e.db.run("DELETE FROM pets WHERE owner = ?", A), IMA(e, A),
       // 刪角色連朋友圈一起清：TA 發的動態（底下的留言一起）、TA 在別人動態底下的留言
       e.db.run("DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author_type = 'character' AND author_id = ?)", A), e.db.run("DELETE FROM posts WHERE author_type = 'character' AND author_id = ?", A), e.db.run("DELETE FROM comments WHERE author_type = 'character' AND author_id = ?", A),
       e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND type IN ('char_post','char_comment','letter_delivery') AND character_id = ?", A);
@@ -36918,11 +36944,49 @@ function ywWeekRead(e,ch) {
     return {invalid:true};
   return {slots,rev:saved.rev};
 }
+// Keep each single-day override separate from recurring settings. A cleared
+// rule retains only its revision, so an in-flight write cannot reuse its old
+// version after a rapid create-and-clear. No history is pruned on a read.
+function ywOncePrefix(id) { return "life:once:v1:"+JSON.stringify(id)+":"; }
+function ywOnceParse(ch,raw) {
+  if (raw==null) return null;
+  const data=st(raw,null);
+  const rule=data?.rule===null ? null : globalThis.YWLivingSoul.week.rule(data?.rule);
+  if (data?.v!==1 || data.born!==ch.createdAt || !data.rev || typeof data.rev!=="string" || rule===undefined)
+    return {invalid:true};
+  return {rule,rev:data.rev};
+}
+function ywOnceRead(e,ch,date) {
+  const raw=e.db.get("SELECT value FROM settings WHERE key = ?",ywOncePrefix(ch.id)+date)?.value;
+  return ywOnceParse(ch,raw);
+}
+function ywOnceRange(e,ch,date) {
+  const engine=globalThis.YWLivingSoul.week, prefix=ywOncePrefix(ch.id);
+  const last=engine.addDays(date,365), once={}, versions=[];
+  const rows=e.db.all("SELECT key,value FROM settings WHERE key>=? AND key<=? ORDER BY key LIMIT 367",prefix+date,prefix+last);
+  for(const {key,value} of rows){
+    const day=key.slice(prefix.length), entry=ywOnceParse(ch,value);
+    if (!entry || entry.invalid || engine.day(day)<0 || rows.length>366)
+      throw ywDayError(409,"單日作息無法讀取，原資料已保留。請先檢查存檔。");
+    if (entry.rule) once[day]=entry.rule;
+    versions.push([day,entry.rev]);
+  }
+  return {once,last,versions};
+}
+function ywWeekAt(e,ch,date,base) {
+  const engine=globalThis.YWLivingSoul?.week;
+  if (!engine || !ch || !["custom","memorial"].includes(ch.kind)) return null;
+  const week=base===undefined ? ywWeekRead(e,ch) : base, once=ywOnceRead(e,ch,date);
+  if (week?.invalid || once?.invalid) return {invalid:true};
+  const slot=once?.rule ?? week?.slots?.[engine.day(date)];
+  const rev=once ? JSON.stringify([week?.rev,once.rev]) : week?.rev;
+  return {slot,source:once?.rule?"once":"weekly",rev};
+}
 function ywWeekPlan(e,ch,date) {
-  const slots=ywWeekRead(e,ch)?.slots;
-  if (!slots) return null;
-  const engine=globalThis.YWLivingSoul.week, slot=slots[engine.day(date)];
-  return slot ? engine.rows(slot) : null;
+  const plan=ywWeekAt(e,ch,date);
+  // A malformed schedule is not evidence of a free slot for invitations.
+  if (plan?.invalid) return [];
+  return plan?.slot ? globalThis.YWLivingSoul.week.rows(plan.slot,plan.source) : null;
 }
 // Keep a draft tied to its original character and time zone, including
 // when a restored save reuses an id between review and re-read.
@@ -36940,8 +37004,9 @@ function ywWeekView(e,ch,stamp) {
     return {date:day,stored:raw!=null,version:ywDayRevision(raw)};
   });
   const context=ywWeekContext(e,ch);
-  const revision=ywDayRevision(JSON.stringify([context,ch.data.routine,week?.rev,saved]));
-  return {id:ch.id,date,timezone:ch.data.timezone||null,context,revision,slots,
+  const {once,last,versions}=ywOnceRange(e,ch,date);
+  const revision=ywDayRevision(JSON.stringify([context,ch.data.routine,week?.rev,saved,versions]));
+  return {id:ch.id,date,timezone:ch.data.timezone||null,context,revision,slots,once,last,
     saved:saved.map(({date,stored})=>({date,stored}))};
 }
 async function ywWeekRoute(c,e,lock,op) {
@@ -36965,28 +37030,45 @@ async function ywWeekRoute(c,e,lock,op) {
       const ch=guard();
       const view=ywWeekView(e,ch,Fs(e.now(),ch.data.timezone));
       if (op==="read") return view;
-      const days=body?.days, write=op==="save";
-      if (!Array.isArray(days) || !days.length || days.length>7 ||
-          days.some(d=>!Number.isInteger(d)||d<0||d>6) || new Set(days).size!==days.length ||
-          typeof body.revision!=="string" || Object.keys(body).some(k=>
-            !["days","rule","revision"].includes(k) && !(write&&k==="confirm")))
+      const write=op==="save", single=body && Object.hasOwn(body,"date");
+      const days=body?.days, date=body?.date;
+      if (!body || typeof body.revision!=="string" || Object.keys(body).some(k=>
+            ![single?"date":"days","rule","revision"].includes(k) && !(write&&k==="confirm")))
+        throw ywDayError(400,"請選擇要修改的星期或日期。");
+      if (single) {
+        if (engine.day(date)<0) throw ywDayError(400,"請選擇有效的日期。");
+      } else if (!Array.isArray(days) || !days.length || days.length>7 ||
+          days.some(d=>!Number.isInteger(d)||d<0||d>6) || new Set(days).size!==days.length)
         throw ywDayError(400,"請選擇要修改的星期。");
       const rule=body.rule===null ? null : engine.rule(body.rule);
       if (rule===undefined) throw ywDayError(400,"請依序填寫同一天的時間。睡覺填 00:00 代表當天結束。");
       if (body.revision!==view.revision) throw ywDayError(409,"日期、作息或已排的行程有變，請重新核對。");
+      if (single && (date<view.date || date>view.last))
+        throw ywDayError(400,"請從角色當地的今天到未來 365 天內選擇一天。");
       const slots=view.slots.slice(), changed=[];
-      for (const day of days.slice().sort()) {
-        if (JSON.stringify(rule)!==JSON.stringify(slots[day])) changed.push(day);
-        slots[day]=rule;
+      if (single) {
+        if (JSON.stringify(rule)!==JSON.stringify(view.once[date]??null)) changed.push(date);
+      } else {
+        for (const day of days.slice().sort()) {
+          if (JSON.stringify(rule)!==JSON.stringify(slots[day])) changed.push(day);
+          slots[day]=rule;
+        }
       }
-      const confirm=ywDayRevision(JSON.stringify([view.revision,days,rule]));
-      if (!write) return {...view,changed,rule,confirm,rows:rule ? ywDayPublic(engine.rows(rule)) : []};
+      const raw=single ? ywDayRaw(e.db,id,date) : null;
+      const confirm=ywDayRevision(JSON.stringify([view.revision,single?date:days,rule,ywDayRevision(raw)]));
+      if (!write) {
+        const effective=single && !rule ? slots[engine.day(date)] : rule;
+        const rows=effective ? ywDayPublic(engine.rows(effective)) : [];
+        return {...view,changed,rule,confirm,rows,...(single?{stored:raw!=null}:{})};
+      }
       if (!changed.length || body.confirm!==confirm)
         throw ywDayError(409,"沒有可以直接儲存的修改，請重新核對。");
       guard();
-      e.db.setSetting(ywWeekKey(id),{v:1,born:ch.createdAt,rev:Ze("week_"),slots});
+      if (single) e.db.setSetting(ywOncePrefix(id)+date,{v:1,born:ch.createdAt,rev:Ze("once_"),rule});
+      else e.db.setSetting(ywWeekKey(id),{v:1,born:ch.createdAt,rev:Ze("week_"),slots});
       const fresh=ywWeekView(e,ch,Fs(e.now(),ch.data.timezone));
-      if (fresh.date!==view.date || JSON.stringify(fresh.slots)!==JSON.stringify(slots))
+      if (fresh.date!==view.date || JSON.stringify(fresh.slots)!==JSON.stringify(slots) ||
+          (single && JSON.stringify(fresh.once[date]??null)!==JSON.stringify(rule)))
         throw ywDayError(409,"日期或作息已變更，請重新核對。");
       return fresh;
     };
@@ -37043,8 +37125,8 @@ async function Wo(e,id,day,options={}) {
   if (!regen && raw!=null && options.expected==null) return ywDayRows(raw);
   const ch=zA(e.db,id);
   if (!ch) return [];
-  const week=ywWeekRead(e,ch);
-  if (week?.invalid && (regen || raw==null)) throw ywDayError(409,"每週作息無法讀取，原資料已保留。");
+  const week=ywWeekAt(e,ch,date);
+  if (week?.invalid && (regen || raw==null)) throw ywDayError(409,"作息無法讀取，原資料已保留。");
   if (options.expected!=null && options.expected!==ywDayRevision(raw,week))
     throw ywDayError(409,"這天的行程或作息已在別處修改，請重新讀取");
   if (!regen && raw!=null) return ywDayRows(raw);
@@ -37060,8 +37142,7 @@ async function Wo(e,id,day,options={}) {
     job={ctrl,readers:0,lock,raw,epoch,owner,week:week?.rev,strict:!!regen,done:false,queue:{live:!!options.live}};
     jobs.set(key,job);
     const generate=async()=>{
-      const slot=week?.slots?.[globalThis.YWLivingSoul.week.day(date)];
-      const rows=slot ? globalThis.YWLivingSoul.week.rows(slot) : await QNA(e,id,day,date,job);
+      const rows=week?.slot ? globalThis.YWLivingSoul.week.rows(week.slot,week.source) : await QNA(e,id,day,date,job);
       ywDayGuard(ctrl.signal);
       if (owner!==ywSessionOwner() || epoch!==Go(e) || !ywBurstCurrent(e))
         throw ywDayError(409,"帳號或存檔已變動，已保留原行程。");
@@ -37073,7 +37154,7 @@ async function Wo(e,id,day,options={}) {
         const current=zA(e.db,id);
         if (!current) throw ywDayError(404,"找不到這位角色");
         if (job.lock?.(id,"schedule")) throw ywDayError(403,"現在無法查看這位角色的行程");
-        const currentWeek=ywWeekRead(e,current);
+        const currentWeek=ywWeekAt(e,current,date);
         if (currentWeek?.invalid || currentWeek?.rev!==job.week ||
             ywDayCharacter(current)!==ywDayCharacter(ch) || ywDayRaw(e.db,id,date)!==raw)
           throw ywDayError(409,"角色或行程已更新，請重新讀取");
@@ -37168,6 +37249,8 @@ async function ywSchedView(e,id,lock,regen,signal,request={}) {
   const today=ywDayPublic(currentRows), tomorrow=ywDayPublic(futureRows);
   const canEditWeek=!locked && globalThis.YWLivingSoul?.week && ["custom","memorial"].includes(ch.kind);
   const week=canEditWeek ? ywWeekRead(e,ch) : null;
+  const currentPlan=canEditWeek ? ywWeekAt(e,ch,Ye(now),week) : null;
+  const nextPlan=canEditWeek ? ywWeekAt(e,ch,Ye(tmr),week) : null;
   const pad=n=>String(n).padStart(2,"0");
   return {
     id:ch.id,name:ch.name,avatar:ch.avatar ?? null,kind:ch.kind,timezone:ch.data.timezone || null,
@@ -37175,7 +37258,9 @@ async function ywSchedView(e,id,lock,regen,signal,request={}) {
     routine:locked ? null : ch.data.routine || null, ai:e.llm.get({characterId:id}).name!=="mock",
     date:Ye(now),tomorrowDate:Ye(tmr),clock:pad(now.getHours())+":"+pad(now.getMinutes()),
     weekday:now.getDay(), locked, today,tomorrow:tomorrow.length ? tomorrow : null,now:fg(today,now)?.time ?? null,
-    revisions:{today:ywDayRevision(raw,week),tomorrow:ywDayRevision(future,week)},
+    revisions:{today:ywDayRevision(raw,currentPlan),tomorrow:ywDayRevision(future,nextPlan)},
+    ...(canEditWeek?{once:{today:currentPlan?.source==="once"?currentPlan.slot.kind:null,
+      tomorrow:nextPlan?.source==="once"?nextPlan.slot.kind:null}}:{}),
     ...(canEditWeek ? {weekContext:ywWeekContext(e,ch)} : {}),
     ...(week?.slots ? {weekly:{today:week.slots[now.getDay()]?.kind??null,tomorrow:week.slots[tmr.getDay()]?.kind??null,count:week.slots.filter(Boolean).length}} : {}),
     sources:{today:currentRows[0]?.source,tomorrow:futureRows[0]?.source},
@@ -38641,13 +38726,13 @@ async function zkA(e, A, guard) {
   const rows = g.track ? await Wo(e, A, i, {signal:guard.signal}) : [];
   guard.check();
   if (g.track) ts = ywTpSchedSrc(e, t, rows, i);
-  if (g.track && ts !== "template" && ts !== "weekly") {   // 軌跡是照今天的行程畫的：行程是範本就不畫
+  if (g.track && ts === "ai") {   // 只有帶地點的 AI 行程能畫出軌跡
     const c = e.data.tuning.peek.track, E = QkA(MiA(rows, i, c), I.anomaly), d = BkA(E, c);
     C = { nodes: d.nodes.map((f) => ({ place: f.place, x: f.x, y: f.y })), path: d.path, stops: E.map((f) => ({ place: f.place, from: f.from, to: f.to, minutes: f.minutes, activity: f.activity })) };
   }
   const B = wi(e, t), chats = g.chats ? qkA(e, t, I) : null;
   // src：每一塊是 AI 寫的（'ai'）還是這次沒接上 AI（'template'，內容已經清空，畫面說明原因並給「重試」「去設定 AI」）
-  const src = { chats: !g.chats ? null : chats.length || ai && I.src.npc !== "template" ? "ai" : "template", photos: g.photos ? I.src.photos : null, wallet: g.wallet ? I.src.ledger : null, track: !g.track ? null : ts === "weekly" ? "weekly" : ts === "template" ? "template" : "ai" };
+  const src = { chats: !g.chats ? null : chats.length || ai && I.src.npc !== "template" ? "ai" : "template", photos: g.photos ? I.src.photos : null, wallet: g.wallet ? I.src.ledger : null, track: !g.track ? null : ts === "weekly" || ts === "once" ? ts : ts === "template" ? "template" : "ai" };
   return { date: n, chats, pairRetry:!!g.chats && !!ywTpPick(e,A,true), photos: g.photos ? I.src.photos === "ai" ? I.photos.map((c, E) => ({ id: `${n}:${E}`, kindLabel: JkA(c.kind, B), caption: c.caption, gradient: c.gradient })) : [] : null, track: C, wallet: g.wallet ? PkA(e, A, I) : null, mutual: s, ai, retry: a.retry, src, why: I.why || "" };
 }
 // 行程是 AI 排的還是範本：rows[0].source（2026-12-15 起）或用同一個種子重算範本（IJ）比對；'none'＝還沒有行程
@@ -38655,7 +38740,7 @@ function ywTpSchedSrc(e, ch, rows, day) {
   if (!Array.isArray(rows) || !rows.length) return "none";
   // Only old unmarked rows need reconstruction. Skip parsing the role's
   // occupation/persona for every day of a marked month.
-  if (["weekly","local","fallback","ai"].includes(rows[0]?.source)) return globalThis.YWTaPhone.scheduleSrc(rows,null);
+  if (["weekly","once","local","fallback","ai"].includes(rows[0]?.source)) return globalThis.YWTaPhone.scheduleSrc(rows,null);
   const date = Ye(day);
   let tpl = null;
   try {
@@ -38678,7 +38763,7 @@ async function ywTpRetry(e, ch, block, date, guard) {
     if (block==="pair") return !!ywTpPick(e,id,true);
     if (block === "schedule") {
       const source=ywTpSchedSrc(e,ch,BNA(e,id,now),now);
-      return !["ai","weekly"].includes(source) && !ywWeekPlan(e,ch,today);
+      return !["ai","weekly","once"].includes(source) && !ywWeekPlan(e,ch,today);
     }
     const o = e.db.get("SELECT data FROM daily WHERE date = ? AND kind = 'diary' AND ref = ?", date, id);
     return !o || TP.diarySrc(st(o.data, null)) !== "ai";
@@ -40245,13 +40330,13 @@ function ywLifeCalendar(e, q = {}) {
         const rows = ywDayRows(r.data), day = ywLifeCalYmd(r.date);
         if (!rows.length || !day) continue;
         const source=ywTpSchedSrc(e,ch,rows,day);
-        if (source!=="ai" && source!=="weekly") {
+        if (source!=="ai" && source!=="weekly" && source!=="once") {
           if (r.date >= from && r.date <= to) notes.push({ src: "schedule", char: ch.id, charName: ch.name, date: r.date, why: "template", text: "這天的行程是沒接上 AI 時的範本，不列出" });
           continue;
         }
         const list = ywDayPublic(rows).map((x) => ({ ...x, at: ywLifeCalWall(r.date, x.time, tz) })).filter((x) => x.at != null).sort((x, y) => x.at - y.at);
-        list.forEach((x, i) => put({ id: `schedule:${ch.id}:${r.date}:${i}`, src: "schedule", gen: source==="weekly"?"data":"ai", title: String(x.activity).slice(0, 80), note: x.place,
-          at: x.at, end: list[i + 1]?.at ?? null, who: ch.id, char: ch.id, ref: { schedule: ch.id, date: r.date, ...(source==="weekly"?{weekly:true}:{}) },
+        list.forEach((x, i) => put({ id: `schedule:${ch.id}:${r.date}:${i}`, src: "schedule", gen: source==="ai"?"ai":"data", title: String(x.activity).slice(0, 80), note: x.place,
+          at: x.at, end: list[i + 1]?.at ?? null, who: ch.id, char: ch.id, ref: { schedule: ch.id, date: r.date, ...(source==="ai"?{}:{[source]:true}) },
           local: tz ? { date: r.date, time: x.time, tz } : null }));
       }
     }
@@ -52608,11 +52693,15 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const r = await ywVerify(A, d, E.text);
     return r.wait ? c.json(r, 429) : c.json(r);
   }), i.delete("/api/characters/:id", (c) => {
-    const id = c.req.param("id"), nm = A.db.get("SELECT name FROM characters WHERE id = ?", id)?.name ?? "";
+    if (!ywBurstCurrent(A)) return c.json({error:"帳號或存檔已變動，請重新開啟角色設定。"},409);
+    const id = c.req.param("id"), role = A.db.get("SELECT name FROM characters WHERE id = ?", id);
+    if (!role) return c.json({ok:true});
+    const nm=role.name ?? "";
+    const ownsSlot=globalThis.YWCharGone?.ownsSlot?.(A.db,id);
     CMA(A, id), globalThis.YWVecMem?.clear?.(id);
     // 論壇裡用 TA 名字發的貼文、留言，和各畫面存在這台裝置的 TA 的資料（os/char-gone.js）
     // dup：還有另一位同名的角色（論壇只認名字，就不刪）
-    try { globalThis.YWCharGone?.(id, String(nm), { dup: !!(nm && A.db.get("SELECT id FROM characters WHERE name = ?", nm)) }); } catch (E) { console.warn("[char-gone]", E); }
+    try { globalThis.YWCharGone?.(id, String(nm), { ownsSlot, dup: !!(nm && A.db.get("SELECT id FROM characters WHERE name = ?", nm)) }); } catch (E) { console.warn("[char-gone]", E); }
     return A.bus.publish({ type: "refresh", scope: "all" }), c.json({ ok: true });
   }), i.get("/api/characters/:id/home", async (c) => {
     const E = c.req.param("id"), d = zA(A.db, E);

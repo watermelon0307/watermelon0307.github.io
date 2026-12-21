@@ -125,7 +125,7 @@
   function scheduleSrc(rows, tpl) {
     if (!Array.isArray(rows) || !rows.length) return 'none';
     var f = rows[0] && rows[0].source;
-    if (f === 'weekly') return 'weekly';
+    if (f === 'weekly' || f === 'once') return f;
     if (f === 'fallback' || f === 'local') return 'template';
     if (f === 'ai') return 'ai';
     return sameList(rows, tpl, ['time', 'activity']) ? 'template' : 'ai';
@@ -323,7 +323,7 @@
   //   src／gen：'data'＝照真的紀錄整理（依資料整理）、'ai'＝AI 寫的（日記）、'author'＝角色設定裡寫的（作者設定：TA 的生日、紀念日）；
   //   label 是畫面上的字；from＝共用的行事曆的來源（todo／plan／reminder／date／birthday／anniversary），手機自己整理的沒有
   //   state：'planned' 還沒到／'done' 做過了（約會去過、提醒送出、計畫打卡、待辦做完）／'failed' 提醒沒有送出
-  // days：{ 'YYYY-MM-DD'（TA 那邊的日期）: { sched:'ai'|'weekly'|'template', rows } }：已存的日程或指定的每週作息。舊範本只標記來源。
+  // days：{ 'YYYY-MM-DD'（TA 那邊的日期）: { sched:'ai'|'weekly'|'once'|'template', rows } }：已存的日程或指定的每週作息。舊範本只標記來源。
   // closed：{ schedule: 原因 }｜{}：共用的行事曆說還看不到 TA 的行程（養成門檻），畫面寫「TA 沒有公開」
   // 不收經期之類的健康紀錄。
   var MILES = [7, 30, 100, 200, 365, 500, 1000];   // 跟 os/bond.js 的紀念日一樣
@@ -478,7 +478,8 @@
         // 行程照 TA 那邊的日期和時間（TA 在別的時區時共用的行事曆放在 local）
         var lc = it.local && typeof it.local === 'object' && ymdOk(it.local.date) ? it.local : null, d = lc ? lc.date : str(it.date);
         if (!inM(d)) return;
-        var source = it.gen==='data' && it.ref?.weekly===true ? 'weekly' : 'ai';
+        var source = it.gen!=='data' ? 'ai' : it.ref?.once===true ? 'once' : it.ref?.weekly===true ? 'weekly' : null;
+        if (!source) return;
         var x = days[d] || (days[d] = { sched: source, rows: [] });
         if (x.sched === source) x.rows.push({ time: lc ? str(lc.time) : str(it.time), activity: norm(it.title), place: norm(it.note) });
         return;
