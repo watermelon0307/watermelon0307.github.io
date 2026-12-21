@@ -16,10 +16,10 @@ const files=[
   'os/bridge.js','os/Workspace.html','os/workspace.js','os/workspace.css','os/skin/Workspace.css',
   'os/mood-store.js','os/todo-core.js','os/album-store.js',
   'yw-living-soul.js','yw-taphone.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js',
-  'os/LifeFile.html','os/lifefile.css?v=20261221topic','os/lifefile.js?v=20261221topic','os/skin/LifeFile.css',
+  'os/LifeFile.html','os/lifefile.css?v=20261221topic','os/lifefile.js?v=20261221scope','os/skin/LifeFile.css',
   'os/TaPhone.html','os/ta-phone.css','os/ta-phone.js','os/skin/TaPhone.css',
   'os/Clock.dc.html','os/skin/Clock.css','os/clock3d.js','os/slash.js','os/demo-chars.js',
-  'os/Dream.html','os/dream.css?v=20261217b','os/dream-store.js?v=20261217d','os/dream.js?v=20261220tide',
+  'os/Dream.html','os/dream.css?v=20261217b','os/dream-store.js?v=20261221scope','os/dream.js?v=20261221scope',
   'os/rating.js','os/skin/Dream.css','os/dream-store.js'
 ];
 const label='借書提醒';
@@ -117,8 +117,10 @@ export async function visit(page,build=null){
   const dream=await enter(page,'Dream.html');
   await dream.waitForFunction(()=>!!window.YWDream?.load && !!document.querySelector('#drview [data-t="new"]'));
   if (build) {
-    assert.ok(await dream.evaluate(()=>!!window.YWDream?.exportData));
-    assert.ok(await page.evaluate(()=>!!window.YWDream?.exportData));
+    assert.ok(await dream.evaluate(()=>!!window.YWDream?.exportData && typeof YWDream.linked==='function'));
+    assert.ok(await page.evaluate(()=>!!window.YWDream?.exportData &&
+      typeof YWDreamDB.shareSlice==='function' && typeof YWDreamDB.roleScope==='function' &&
+      typeof YWDream.linked==='function' && !YWDream.note({id:'missing_dream_role',createdAt:1})));
   }
   const social=await enter(page,'Angel.html');
   await social.waitForFunction(()=>window.AN?.S?.cfg && typeof window.AN.openSettings==='function');
