@@ -907,6 +907,15 @@
 
   window.WarmthGuests = {
     roomPeers, roomContext, localProfile, profileChanged,
+    // A practice line is not an incoming turn. Check the invitation without
+    // touching the message queue, the typing indicator or away delivery.
+    practiceSeat(room,member,character,key,epoch) {
+      const R=rooms[room],cfg=R&&cfgOf(R);
+      if(!cfg || !member || member!==me?.id || R.mine?.owner!==member ||
+          R.checking || !permitted(R.scope) || R.scope.epoch!==epoch ||
+          cfg.charId!==character || cfg.key!==key)return null;
+      return {name:R.mine.name,profile:profileKey(cfg)};
+    },
     timing(room, member, guestKey) {
       const R=rooms[room];
       return R && active(R) && member===me?.id && !R.checking && permitted(R.scope) &&

@@ -49499,14 +49499,17 @@ function ywVirtualFiles(e,h) {
 }
 // The same owner lease, model route and usage accounting for private tasks.
 // The cloud board stays behind one consent-checked projection. No tool grant.
-function ywPrivateModelHost(e,h,tag){
+function ywPrivateModelHost(e,h,tag,forRoom=false){
   const hash=text=>Lo.createHash('sha256').update(text).digest('hex');
-  function route(){
+  function route(source){
     // Use the same metered selector and membership policy, with a fixed
     // all-ages boundary for everyone. A match on a family member's name
     // must never append a private relationship to a reviewed request.
-    const client=ywCnWrap(e.llm.ywGet0(),e), r=ywDesignRoute(e,'',client,null);
-    if(!r || !['own','official'].includes(r.mode))return null;
+    const id=forRoom?source?.characterId:'', ch=id?zA(e.db,id):null;
+    if(forRoom && (!ch || ch.kind==='npc' || ch.data?.sandbox || !ywRelOf(e,ch).group))return null;
+    const client=forRoom?e.llm.forRoom(id):ywCnWrap(e.llm.ywGet0(),e);
+    const r=ywDesignRoute(e,id,client,ch);
+    if(!r || !['own','official'].includes(r.mode) || (forRoom&&r.bound&&!r.honoured))return null;
     const pid=client.ywSrc?.providerId;
     const config=pid&&e.llm.configs().find(o=>o.id===pid);
     if(!config)return null;
@@ -49525,6 +49528,89 @@ function ywPrivateModelHost(e,h,tag){
       system,messages:[{role:'user',content:prompt}]
     })
   };
+}
+// Read only the roster and consent. Rehearsals never claim a turn, send
+// presence, publish to the room or write a local or server character card.
+function ywLinkPractice(e,h,engine){
+  const auth=()=>globalThis.YowenID?.session?.()?.id;
+  const login=auth();
+  if(login&&h.linkPractice?.login===login)return h.linkPractice.client;
+  const current=()=>!!login && auth()===login && h.current() &&
+    globalThis.YowenID?.mode==="supabase" && !document.hidden;
+  const base=ywPrivateModelHost(e,h,'link-practice',true);
+  function denied(code='consent_changed'){
+    throw Object.assign(Error(code),{status:409});
+  }
+  const role=id=>{
+    const c=zA(e.db,id);
+    if(!c || c.kind==="npc" || c.data?.sandbox || !ywRelOf(e,c).group)return null;
+    return {name:String(c.name).slice(0,24),kind:c.kind,createdAt:c.createdAt,
+      persona:String(c.data?.persona||"").slice(0,1200),tone:ywGuestTone(c.data),
+      model:c.data?.model,minor:ywMinorOn(e)};
+  };
+  async function read(room,signal){
+    const cfg=globalThis.YOWEN_AUTH_CONFIG, token=await globalThis.YowenID?.accessToken();
+    if(!cfg?.supabaseUrl || !token || !current() || signal?.aborted)denied('profile_changed');
+    const once=async method=>{
+      const response=await fetch(cfg.supabaseUrl.replace(/\/+$/,"")+"/rest/v1/rpc/warmth_link_"+method,{
+        method:'POST',signal,cache:'no-store',
+        headers:{'Content-Type':'application/json',apikey:cfg.supabasePublishableKey||cfg.supabaseAnonKey,Authorization:'Bearer '+token},
+        body:JSON.stringify({p_room:room})
+      });
+      if(!response.ok)denied(response.status>=500?'unavailable':'consent_changed');
+      return response.json();
+    };
+    const [info,scope]=await Promise.all([once('room'),once('ai')]);
+    if(!current()||signal?.aborted)denied('profile_changed');
+    return {info,scope};
+  }
+  function phrase({role:d,cast,style,line,book}){
+    const self=d.name, recipient=cast.at(-1), msg={id:1,text:line,bot:recipient.bot,me:recipient.me,who:recipient.name};
+    const scene=ywGuestScene([msg],{guests:[]},{cast,authors:{1:cast.length-1},replies:{},style},self);
+    const crisis=ywCrisisKind(line);
+    const {sys,pr,address}=ywLinkTurn({
+      self,mine:scene.mine,others:scene.others,nickname:scene.nickname(msg),away:false,minor:d.minor,run:0,
+      persona:d.persona,book,
+      voices:[d.tone&&"你的說話傾向："+d.tone,scene.style&&"本群語氣："+JSON.stringify(scene.style),scene.roles([msg],msg)].filter(Boolean).join("\n"),
+      focus:scene.focus(msg),target:scene.speaker(msg),message:scene.quote(msg,300),history:[],
+      crisis:crisis?ywCrisisNote(crisis):""
+    });
+    return {input:{system:sys,prompt:pr},nickname:address.nickname||"",
+      clean:out=>ywLinkText(rf(out),self,scene.people,recipient.me,crisis?null:[{text:line,ours:false}],{...address,otherNames:scene.otherNames})};
+  }
+  const actor=engine.open({
+    ...base,current,role,phrase,read,
+    peers:info=>globalThis.WarmthGuests?.roomPeers?.(info)||[],
+    seat:d=>globalThis.WarmthGuests?.practiceSeat?.(d.roomId,d.ownerId,d.characterId,d.guestKey,d.epoch),
+    generate:({system,prompt},r,signal)=>r.client.stream({purpose:'chat',ywK:'link',
+      signal,maxTokens:220,fast:true,system,messages:[{role:'user',content:prompt}]})
+  });
+  const client={async request(b,source){
+    if(!current()||source?.aborted)denied('profile_changed');
+    const ctrl=new AbortController(),close=()=>ctrl.abort();
+    const changed=ev=>{if(ev.detail===b?.draft?.characterId)close();};
+    const visibility=()=>{if(document.hidden)close();};
+    ywReaderStops.add(ctrl);
+    document.addEventListener('yw:guest-changed',changed);
+    document.addEventListener('yowen:logout',close);
+    document.addEventListener('visibilitychange',visibility);
+    source?.addEventListener('abort',close,{once:true});
+    try{
+      const output=await actor.request(b,ctrl.signal);
+      if(!current()||ctrl.signal.aborted)denied('profile_changed');
+      return output;
+    }finally{
+      ywReaderStops.delete(ctrl);
+      document.removeEventListener('yw:guest-changed',changed);
+      document.removeEventListener('yowen:logout',close);
+      document.removeEventListener('visibilitychange',visibility);
+      source?.removeEventListener('abort',close);
+    }
+  }};
+  // Authentication may finish after Core loads. Do not pin a signed-out
+  // rehearsal client to a later login or keep tickets from another account.
+  if(login)h.linkPractice={login,client};
+  return client;
 }
 function ywNoteSource(h){
   return {
@@ -49753,13 +49839,13 @@ function ywCoreApp(e) {
     const h=ywCoreHandle(A),signal=c.req.raw?.signal;
     if(!h)return c.json({error:'unavailable'},503);
     try {
-      const knowledge=feature==='knowledge',academy=feature==='academy',notes=feature==='notes',toDo=feature==='note-tasks';
+      const knowledge=feature==='knowledge',academy=feature==='academy',notes=feature==='notes',toDo=feature==='note-tasks',practice=feature==='link-practice';
       if(notes||toDo)await import('./os/notes-merge.js');
-      const engine=toDo?await import('./os/notes/tasks.mjs'):notes?await import('./os/notes/assistant.mjs'):academy?await import('./os/academy/core.mjs'):knowledge?await import('./os/knowledge/core.mjs'):await import('./os/casebook/guide.mjs');
+      const engine=practice?await import('./os/link-practice.mjs'):toDo?await import('./os/notes/tasks.mjs'):notes?await import('./os/notes/assistant.mjs'):academy?await import('./os/academy/core.mjs'):knowledge?await import('./os/knowledge/core.mjs'):await import('./os/casebook/guide.mjs');
       const request=await c.req.json().catch(()=>null);
       if(!h.current())return c.json({error:'profile_changed'},409);
       if(signal?.aborted)return c.json({error:'stopped'},409);
-      const client=toDo?ywNoteTasks(A,h,engine):notes?ywNoteAssistant(A,h,engine):academy?ywExamService(A,h,engine):knowledge?ywKnowledge(A,h,engine):ywCasebook(A,h,engine);
+      const client=practice?ywLinkPractice(A,h,engine):toDo?ywNoteTasks(A,h,engine):notes?ywNoteAssistant(A,h,engine):academy?ywExamService(A,h,engine):knowledge?ywKnowledge(A,h,engine):ywCasebook(A,h,engine);
       const output=await client.request(request,signal);
       if(!h.current())return c.json({error:'profile_changed'},409);
       return c.json(output);
@@ -49772,6 +49858,7 @@ function ywCoreApp(e) {
   api.post('/api/core/knowledge',reviewedTask('knowledge'));
   api.post('/api/core/note-assist',reviewedTask('notes'));
   api.post('/api/core/note-tasks',reviewedTask('note-tasks'));
+  api.post('/api/link/practice',reviewedTask('link-practice'));
   api.post('/api/core/casebook',reviewedTask('casebook'));
   // A local trip belongs to this profile. The optional group session only
   // receives the confirmed, fixed-slot scenery and the chosen avatar number.

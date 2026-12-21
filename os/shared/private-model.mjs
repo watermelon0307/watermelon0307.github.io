@@ -11,26 +11,28 @@ const exact=b=>b&&b.op==='ask'&&b.confirm===true&&typeof b.ticket==='string'&&ty
 export function privateModel(host,{scope,pick,preview,answer}){
   const permissions=new Map(),uses=[];
   let active=null;
-  function check(signal,key){
+  function check(signal,key,source){
     allow(host.current()===true,'profile_changed');
     allow(!signal?.aborted,'stopped');
-    const route=host.route();
+    const route=host.route(source);
     allow(valid(route)&&(!key||key===route.key),key?'model_changed':'model_off');
     return route;
   }
-  function reviewed(source,signal){
-    return withData(pick(source,signal),item=>{
+  // An unsaved draft can be presented again at confirmation. Only its
+  // fingerprint belongs in the ticket, never the free text itself.
+  function reviewed(source,signal,draft){
+    return withData(pick(source,signal,draft),item=>{
       const policy=host.policy?.();
       if(!policy)return item;
       return {...item,input:{...item.input,system:item.input.system+'\n'+policy}};
     });
   }
   const fingerprint=(ticket,key,input)=>host.hash(JSON.stringify([scope,ticket,key,input]));
-  function review(args,signal){
-    const {key}=check(signal);
+  function review(args,signal,draft){
     const source=structuredClone(args);
-    return withData(reviewed(source,signal),item=>{
-      const route=check(signal,key);
+    const {key}=check(signal,null,source);
+    return withData(reviewed(source,signal,draft),item=>{
+      const route=check(signal,key,source);
       const at=host.clock();
       for(const [id,t] of permissions)if(t.until<=at||t.at>at)permissions.delete(id);
       while(permissions.size>=8)permissions.delete(permissions.keys().next().value);
@@ -39,14 +41,14 @@ export function privateModel(host,{scope,pick,preview,answer}){
       return {...preview(item),ticket,proof,until,provider:route.provider,model:route.model,mode:route.mode};
     });
   }
-  async function ask(command,signal){
+  async function ask(command,signal,draft){
     allow(exact(command),'approval_required');
     const {ticket,proof}=command,t=permissions.get(ticket);
     permissions.delete(ticket);
     const live=()=>t&&t.at<=host.clock()&&host.clock()<t.until;
     allow(live()&&t.proof===proof,'approval_ended');
     allow(!active,'model_busy');
-    check(signal,t.key);
+    check(signal,t.key,t.source);
     const job=active=new AbortController();
     let timedOut=false;
     const stop=()=>job.abort();
@@ -58,12 +60,12 @@ export function privateModel(host,{scope,pick,preview,answer}){
       job.signal.addEventListener('abort',onAbort,{once:true});
     });
     const verify=item=>{
-      const route=check(job.signal,t.key);
+      const route=check(job.signal,t.key,t.source);
       allow(fingerprint(ticket,t.key,item.input)===proof,'approval_ended');
       return route;
     };
     const run=async()=>{
-      const first=reviewed(t.source,job.signal);
+      const first=reviewed(t.source,job.signal,draft);
       const item=first?.then?await first:first;
       const route=verify(item);
       // The deadline covers re-authorizing with the server, not just the
@@ -73,14 +75,16 @@ export function privateModel(host,{scope,pick,preview,answer}){
       while(uses.length&&uses[0]+600000<=at)uses.shift();
       allow(uses.length<12,'model_limit');uses.push(at);
       let result;
+      const started=performance.now();
       try{result=await host.generate(item.input,route,job.signal);}
       catch{throw error('model_failed');}
-      check(job.signal,t.key);
-      const again=await reviewed(t.source,job.signal);
+      const modelMs=Math.max(0,Math.round(performance.now()-started));
+      check(job.signal,t.key,t.source);
+      const again=await reviewed(t.source,job.signal,draft);
       verify(again);
       const text=typeof result==='string'?result.trim():'';
       allow(text&&text.length<=8000,'model_empty');
-      return answer(again,text);
+      return answer(again,text,modelMs);
     };
     try{return await Promise.race([stopped,run()]);}
     catch(e){

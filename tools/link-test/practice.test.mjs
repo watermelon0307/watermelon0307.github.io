@@ -1,0 +1,266 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createHash, randomUUID } from 'node:crypto'
+import { open } from '../../os/link-practice.mjs'
+
+const own = {
+  me: true,
+  id: 'OWNER_ID',
+  key: 'member:OWNER_ID:SINCE_A',
+  name: '小文',
+  label: '小文',
+  remark: 'PRIVATE_REMARK',
+}
+const peer = {
+  me: false,
+  id: 'PEER_ID',
+  key: 'member:PEER_ID:SINCE_B',
+  name: '小文',
+  label: '小文（成員2）',
+  avatar: 'PRIVATE_PHOTO',
+}
+const other = {
+  me: false,
+  bot: true,
+  id: 'GUEST_TWO',
+  owner: 'PEER_ID',
+  key: 'guest:member:PEER_ID:SINCE_B:GUEST_TWO',
+  name: '星',
+  label: '星',
+  by: '小文（成員2）',
+}
+const guest = { owner: own.id, key: 'GUEST_ONE', name: '小岑', mine: true }
+const invite = { owner: peer.id, key: other.id, name: other.name }
+function setup() {
+  const h = {
+    at: Date.UTC(2026, 5, 2),
+    slot: { name: guest.name, profile: 'PRIVATE_OTHER_TIE' },
+    who: { name: guest.name, persona: '做手工紙。', tone: '惜字如金', createdAt: 1 },
+    r: { mode: 'own', key: 'a'.repeat(64), provider: 'Studio', model: 'warm' },
+    info: {
+      kind: 'group',
+      id: 'ROOM_ID',
+      me: own,
+      members: [own, peer, other, { name: 'PRIVATE_REST' }],
+      guests: [guest, invite],
+    },
+    scope: {
+      scope: 'no lines',
+      lines: [{ text: 'PRIVATE_HISTORY' }],
+      consent: true,
+      enabled: true,
+      epoch: 'EPOCH',
+      book: 'BOOK_TEXT',
+      guests: [guest, invite],
+    },
+    sends: [],
+    checks: 0,
+    active: true,
+    current: () => h.active,
+    clock: () => h.at,
+    uuid: randomUUID,
+    hash: (s) => createHash('sha256').update(s).digest('hex'),
+    seat: (d) => (d.guestKey === guest.key && d.characterId === 'local_c' ? h.slot : null),
+    role: (k) => (k === 'local_c' ? h.who : null),
+    peers: (r) => r.members,
+    read: async (id, signal) => {
+      assert.equal(signal?.aborted ?? false, false)
+      h.checks++
+      assert.equal(id, h.info.id)
+      return { info: h.info, scope: h.scope }
+    },
+    policy: () => 'all ages',
+    route: (s) => (s.characterId === 'local_c' ? h.r : null),
+    phrase: ({ cast, style, role, book, line }) => ({
+      input: { system: JSON.stringify({ cast, style, bio: role.persona, book }), prompt: line },
+      nickname: '小文',
+      clean: (s) => (s === 'no' ? null : s),
+    }),
+    generate: async (input) => {
+      h.sends.push(input)
+      return h.action ? h.action() : '試叫一次'
+    },
+  }
+  const draft = {
+    roomId: h.info.id,
+    ownerId: own.id,
+    epoch: h.scope.epoch,
+    characterId: 'local_c',
+    guestKey: guest.key,
+    guestName: guest.name,
+    ownerKey: own.key,
+    ownerLabel: own.label,
+    targetKey: peer.key,
+    targetLabel: peer.label,
+    message: '你平常叫我什麼？',
+    style: '短句',
+    mine: '叫我文姐',
+    tie: '叫阿文',
+    includeBook: false,
+  }
+  const gate = open(h)
+  const review = (d = draft) => gate.request({ op: 'review', draft: d })
+  const submit = (p, d = draft, signal) =>
+    gate.request({ op: 'ask', ticket: p.ticket, proof: p.proof, draft: d, confirm: true }, signal)
+  return { h, draft, gate, review, submit }
+}
+
+test('The sample only uses two confirmed seats and the typed question. There is no real transcript, ID or other relationship.', async () => {
+  const { h, review, submit } = setup()
+  const x = await review()
+  assert.equal(x.target, peer.label)
+  assert.equal(x.who, 'member')
+  assert.equal(x.mine, '叫我文姐')
+  assert.equal(x.book, '')
+  assert.equal(h.sends.length, 0)
+  const result = await submit(x)
+  assert.equal(result.line, '試叫一次')
+  assert(Number.isInteger(result.modelMs) && result.modelMs >= 0)
+  assert.equal(h.checks, 3)
+  assert.equal(h.sends.length, 1)
+  const txt = JSON.stringify([x, h.sends])
+  assert.doesNotMatch(txt, /PRIVATE|ROOM_ID|SINCE|PEER_ID|OWNER_ID|GUEST_|BOOK_TEXT|local_c/)
+  assert.match(txt, /叫阿文/)
+  await assert.rejects(submit(x), /approval_ended/)
+})
+test('Inviter, host and invited AI keep separate names. The book is optional.', async () => {
+  for (const [p, kind] of [
+    [own, 'me'],
+    [{ ...peer, host: true }, 'host'],
+    [other, 'bot'],
+  ]) {
+    const { h, draft, review, submit } = setup()
+    h.info.members = [own, p].filter((p, i) => !i || p !== own)
+    Object.assign(draft, {
+      targetKey: p.key,
+      targetLabel: p.label,
+      tie: p.me ? '' : '叫新同學',
+      includeBook: true,
+    })
+    const x = await review()
+    assert.equal(x.who, kind)
+    assert.equal(x.book, 'BOOK_TEXT')
+    assert.equal(x.tie, p.me ? draft.mine : draft.tie)
+    await submit(x)
+    assert.equal(JSON.parse(h.sends[0].system.split('\n')[0]).cast.length, p.me ? 1 : 2)
+  }
+})
+test('A change in the room, member, consent, role, style, model or scenario invalidates the review', async () => {
+  for (const change of [
+    (h) => (h.active = false),
+    (h) => (h.info.kind = 'direct'),
+    (h) => (h.info.me = peer),
+    (h) => (h.info.members = [own, { ...peer, key: 'rejoined' }]),
+    (h) => (h.scope.consent = false),
+    (h) => (h.scope.enabled = false),
+    (h) => (h.scope.epoch = 'rejoined'),
+    (h) => (h.scope.guests = []),
+    (h) => (h.info.guests = [{ ...guest, name: 'another' }]),
+    (h) => (h.info.members = [own, { ...peer, label: 'another' }]),
+    (h) => h.who.createdAt++,
+    (h) => (h.who.persona = 'new'),
+    (h) => (h.slot.profile = 'other'),
+    (h) => (h.r.key = 'b'.repeat(64)),
+    (h) => (h.at += 120000),
+    (h) => h.at--,
+    (_, d) => (d.message += '!'),
+    (_, d) => (d.includeBook = true),
+    (_, d) => (d.tie = 'edit'),
+    (_, d) => (d.mine = 'edit'),
+    (_, d) => (d.style = 'edit'),
+    (_, d) => (d.targetKey = other.key),
+  ]) {
+    const { h, draft, review, submit } = setup()
+    const x = await review()
+    change(h, draft)
+    await assert.rejects(submit(x), /changed|approval_ended/, String(change))
+    assert.equal(h.sends.length, 0)
+  }
+})
+test('A changed book only matters when included. Do not expose late or filtered lines or retry implicitly.', async () => {
+  for (const [result, change, code] of [
+    ['later', (h) => (h.scope.enabled = false), /consent_changed/],
+    ['later', (h) => (h.scope.book = 'new'), /approval_ended/],
+    ['later', (h) => (h.slot = null), /role_changed/],
+    ['later', (h) => (h.active = false), /profile_changed/],
+    ['later', (h) => (h.r = null), /model_changed/],
+    ['no', () => {}, /filtered/],
+    ['', () => {}, /model_empty/],
+  ]) {
+    const { h, draft, review, submit } = setup()
+    draft.includeBook = true
+    const a = await review()
+    h.action = () => {
+      change(h)
+      return result
+    }
+    await assert.rejects(submit(a), code)
+    assert.equal(h.sends.length, 1)
+    await assert.rejects(submit(a), /approval_ended/)
+  }
+  const { h, review, submit } = setup()
+  const a = await review()
+  h.scope.book = 'new'
+  await submit(a)
+  assert.doesNotMatch(h.sends[0].system, /BOOK_TEXT|new/)
+})
+test('Unreviewed fields, delayed approval, expiry and double taps cannot start a second call.', async () => {
+  const { h, draft, gate, review, submit } = setup()
+  for (const bad of [
+    { turn: 1 },
+    { messages: [] },
+    { mine: 'a'.repeat(81) },
+    { message: ' ' },
+    { message: 'a'.repeat(241) },
+    { style: 'x\u0000x' },
+    { style: 'a'.repeat(181) },
+    { message: '\ud800' },
+    { tie: { text: 'friend' } },
+    { includeBook: 'y' },
+  ]) {
+    assert.throws(() => review({ ...draft, ...bad }), /bad_input/)
+  }
+  const p = await review()
+  await gate.request({ op: 'discard', ticket: p.ticket })
+  await assert.rejects(submit(p), /approval_ended/)
+  const t = await review()
+  await assert.rejects(
+    gate.request({ op: 'ask', draft, ticket: t.ticket, proof: t.proof, confirm: false }),
+    /approval_required/,
+  )
+  assert.equal(h.sends.length, 0)
+  const ctrl = new AbortController()
+  let started
+  const ready = new Promise((r) => (started = r))
+  let reply
+  h.action = () =>
+    new Promise((resolve) => {
+      reply = resolve
+      started()
+    })
+  const first = submit(t, draft, ctrl.signal)
+  await ready
+  await assert.rejects(submit(t), /approval_ended/)
+  const next = await review()
+  await assert.rejects(submit(next), /model_busy/)
+  ctrl.abort()
+  reply('late')
+  await assert.rejects(first, /stopped/)
+  assert.equal(h.sends.length, 1)
+})
+test('Provider errors do not resend. All targets share the same rolling trial budget.', async () => {
+  const { h, draft, review, submit } = setup()
+  h.action = () => {
+    throw Error('PRIVATE_PROVIDER')
+  }
+  for (let i = 0; i < 12; i++) {
+    const d = i % 2 ? draft : { ...draft, targetKey: own.key, targetLabel: own.label, tie: '' }
+    await assert.rejects(submit(await review(d), d), /model_failed/)
+  }
+  await assert.rejects(submit(await review()), /model_limit/)
+  assert.equal(h.sends.length, 12)
+  h.at += 600000
+  h.action = null
+  await submit(await review())
+  assert.equal(h.sends.length, 13)
+})
