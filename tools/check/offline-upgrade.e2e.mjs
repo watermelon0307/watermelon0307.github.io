@@ -12,7 +12,23 @@ const previous=process.env.OFFLINE_BASE||root;
 const current=await readFile(resolve(root,'sw.js'),'utf8');
 const build=current.match(/const VERSION = "([^"]+)"/)[1];
 const old='previous-offline-fixture';
-const roomScripts=process.env.OFFLINE_LINK==='1'?['os/link-guests.js','yw-official.js','yw-cores.js']:[];
+const direct=process.env.OFFLINE_DIRECT==='1';
+const roomScripts=direct||process.env.OFFLINE_LINK==='1'?['os/link-guests.js','yw-official.js','yw-cores.js']:[];
+const linkPage=new URL('https://offline.invalid/os/Link.html');
+const directFiles=direct?['os/Link.html',...[...(await readFile(resolve(root,'os/Link.html'),'utf8')).matchAll(/(?:src|href)="([^"]+)"/g)]
+  .map(m=>new URL(m[1],linkPage).pathname.slice(1))]:[];
+const roomFiles=[...new Set([...roomScripts,...directFiles])];
+// Use the public entry point. No credentials, contact data or message
+// bodies may be needed to render the offline gate on either release.
+async function visitLink() {
+  const peer=await context.newPage();
+  try {
+    await peer.goto(base+'/os/Link.html');
+    await peer.locator('.lk-gate [data-a=retry]').waitFor({timeout:12000});
+    assert.equal(await peer.evaluate(()=>typeof window.WarmthLink?.rpc),'function');
+    assert.equal(await peer.locator('.lk-msg').count(),0);
+  } finally {await peer.close();}
+}
 const report={checks:[],errors:[],requests:{},realPrevious:previous!==root};
 const chatApps=['1','topics'].includes(process.env.OFFLINE_CHAT)?await import('./offline-chat.mjs'):null;
 const startup=process.env.OFFLINE_STARTUP?await import('./offline-startup.mjs'):null;
@@ -127,13 +143,14 @@ async function boot(expected) {
         result[file]=[...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('');
       }
       return result;
-    },{expected,files:roomScripts});
-    for(const file of roomScripts){
+    },{expected,files:roomFiles});
+    for(const file of roomFiles){
       const content=await readFile(resolve(expected===old?previous:root,file));
       assert.equal(verified[file],createHash('sha256').update(content).digest('hex'),expected+' '+file);
     }
     if(expected===build)assert.equal(await page.evaluate(()=>typeof window.YWOfficial?.prepareLink),'function');
     (report.roomDigests??={})[expected===old?'previous':'current']=verified;
+    if(direct)await visitLink();
   }
   if(offline && process.env.OFFLINE_PICKER==='1'){
     const files=['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-save.js','yw-files.js','os/shared/markup.mjs'];
@@ -716,7 +733,8 @@ try {
       await import('/yw-cloud-merge.mjs');
     });
   }
-  await warmCache(old,[...complete,...(chatApps?.ensure||[]),...(startupFiles?.regular||[])]);
+  if(direct)await visitLink();
+  await warmCache(old,[...complete,...directFiles,...(chatApps?.ensure||[]),...(startupFiles?.regular||[])]);
   if(startup)report.startupBefore=await startup.prepare(page,openOfflineChat,old,startupFiles);
   if (chatApps) report.chatBefore=await chatApps.prepare(page,old);
   if (audio) report.audioBefore=await audio.prepare(page,old);
@@ -1025,7 +1043,7 @@ try {
     pass('已選取的聊天擴充逐一中斷，清除半成品後仍能斷網開舊版聊天室');
   }
   if(roomScripts.length){
-    for(const file of roomScripts){
+    for(const file of [...roomScripts,...(direct?['os/link.js','os/link.css','os/Link.html']:[])]){
       drop=file;
       assert.equal(await update(),'redundant',file+' missing must not switch the installed app');
       assert.deepEqual((await shell(old)).missing,[]);
@@ -1033,7 +1051,7 @@ try {
     }
     await checkChat(old);
     await page.goto(base+'/check.html');
-    pass('角色、模型與群聊腳本分別中斷，核對三份離線資源仍屬於同一版');
+    pass('角色、模型與群聊更新分別中斷，核對 '+roomFiles.length+' 份離線資源仍屬於同一版');
   }
   if(process.env.OFFLINE_PICKER==='1'){
     for(const file of ['yw-cloud-choice.mjs','yw-cloud-merge.mjs']){
