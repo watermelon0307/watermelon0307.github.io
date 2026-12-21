@@ -609,6 +609,7 @@ export const platform={
   ]
 };
 const series=[letters,weather,platform];
+export const storyList=()=>series.slice();
 export const storyById=id=>series.find(s=>s.id===id)??null;
 export function adjacentStory(id,offset){
   const i=series.findIndex(s=>s.id===id);

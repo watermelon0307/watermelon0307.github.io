@@ -1,4 +1,5 @@
 import {storyById,adjacentStory} from './letters.mjs';
+import {mountCueIndex,parseCue} from './cue-index.mjs';
 
 // No playback history. The caller supplies one profile's revision-checked
 // marker store, or a separate browser store for the standalone edition.
@@ -56,7 +57,7 @@ function stamp(id){
       <path d="M78 45h31v16H78zM78 45l15.5 10L109 45M85 37h17M93 19v10m-10-6 5 8m15-8-5 8"/>
     </g></svg>`;
 }
-export function mountStory(target,{id='tide1',url,current=()=>true,storage,embedded=false,personal=false,radio,offline,onSwitch,rate='1',continueNext=false}={}){
+export function mountStory(target,{id='tide1',url,current=()=>true,storage,embedded=false,personal=false,radio,offline,onSwitch,onLocate,rate='1',continueNext=false}={}){
   const story=storyById(id);
   if(!story)throw Error('找不到這一集。');
   const {chapters,cues,total,lead}=story;
@@ -89,6 +90,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
       <p data-problem role="alert" hidden></p>
     </div>
     <div class="af-body">
+      <details class="af-find"></details>
       ${before||after?`<div class="af-series">
         ${before?`<button type="button" data-edition="${before.id}">開啟上一集　${before.title}</button>`:''}
         ${after?`<button type="button" data-edition="${after.id}">開啟下一集　${after.title}</button>
@@ -124,7 +126,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
   let closed=false,wanted=false,dragging=false,loaded=false,failed=false,started=false;
   let at=0,stampID=0,request=0,watchdog,metadataCheck,pending=null,fileURL='',media=url;
   let state=null,filter=false,blocked=true,writing=false;
-  let copy='',checking=null,bank;
+  let copy='',checking=null,bank,located=-1;
   const live=()=>!closed&&root.isConnected&&current();
   const visible=()=>live()&&!document.hidden;
   const clamp=ms=>Math.round(Math.max(0,Math.min(total,ms)));
@@ -156,7 +158,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
       chainOptions();
       q('[data-offer]').hidden=!!fileURL;
     }
-    if(!wanted&&!failed)note.textContent=embedded?'已內含音檔':fileURL?'使用本機音檔':
+    if(!wanted&&!failed&&located<0)note.textContent=embedded?'已內含音檔':fileURL?'使用本機音檔':
       copy?'已備妥離線音檔':'播放時載入音檔';
     q('[data-source]').textContent=embedded?'此檔內含原創音樂、音效、AI 語音與完整字幕，可離線播放。':
       fileURL?'正在使用你選的本機 MP3，關閉後會解除。原檔不會改動。':
@@ -204,6 +206,30 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
       sourceNote();
     }});
     checking=bank.ready.finally(()=>{checking=null;});
+  }
+  const finder=mountCueIndex(q('.af-find'),{
+    id,on,visible,multiple:!!onLocate&&!embedded,position:sample,
+    locate(episode,index){
+      if(!visible())return;
+      if(episode===id)locate(index,true);
+      else if(!embedded)onLocate?.(episode,index,speed.value);
+    }
+  });
+  function locate(index,focus=false){
+    if(!live()||!Number.isInteger(index)||!cues[index])return false;
+    suspend();
+    if(filter){filter=false;markers();}
+    failed=false;
+    warn();
+    located=index;
+    move(cues[index].from);
+    note.textContent='第 '+(index+1)+' 句　·　已定位';
+    if(focus){
+      button('play').focus({preventScroll:true});
+      if(personal)target.scrollTop=0;
+      else root.scrollIntoView({block:'start'});
+    }
+    return true;
   }
   function markers(){
     const saved=state?.marks||[],pos=state?.point;
@@ -254,7 +280,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     const n=chapters.reduce((last,x,i)=>position>=x.from?i:last,0);
     const i=cues.findIndex(c=>position>=c.from&&position<c.to);
     const time=clock(position);
-    const draw=[time,i,n,position===0,position>=total,wanted,failed,started,blocked,writing].join(':');
+    const draw=[time,i,n,located,position===0,position>=total,wanted,failed,started,blocked,writing].join(':');
     if(lastDraw===draw)return;
     lastDraw=draw;
     q('[data-clock]').textContent=time;
@@ -267,7 +293,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     button('pin').disabled=blocked||writing||at>=total;
     button('prev').disabled=at===0;
     button('next').disabled=at>=total;
-    button('play').textContent=wanted?'暫停':failed?'重試播放':at>=total?'再聽一次':at?'繼續聽':'播放';
+    button('play').textContent=wanted?'暫停':failed?'重試播放':located>=0?'從這句聽':at>=total?'再聽一次':at?'繼續聽':'播放';
     button('play').setAttribute('aria-pressed',String(wanted));
     button('mini').hidden=!started;
     button('mini').textContent=button('play').textContent;
@@ -335,6 +361,10 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
   }
   function move(ms){
     at=clamp(ms);
+    if(located>=0&&at!==cues[located].from){
+      located=-1;
+      if(!wanted)sourceNote();
+    }
     pending=at;
     if(at===total)stop('已播完');
     if(loaded)apply();
@@ -342,6 +372,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
   }
   function play(ms=at>=total?0:at){
     if(!visible())return;
+    located=-1;
     radio?.stopRadio();
     // Resolve the device copy before starting a network request, even
     // for automatic episode transitions. A pause invalidates this intent.
@@ -395,6 +426,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     display();
   }
   function suspend(){
+    finder.close();
     bank?.suspend();
     if(chain)chain.checked=false;
     chainOptions();
@@ -413,6 +445,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     if(closed)return;
     closed=true;
     ++request;
+    finder.close();
     watch.abort();
     bank?.destroy();
     copy='';
@@ -549,23 +582,30 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
   display();
   markers();
   access();
-  return {suspend,destroy,play};
+  return {suspend,destroy,play,locate};
 }
 
 // Only one episode owns an audio element. Destroy first so a late play()
 // result, file reader or marker write cannot update the next episode.
-export function mountSeries(target,{id='tide1',current=()=>true,radio,offline,personal=false,store,onEpisode,source}={}){
-  let player=null,active=null,closed=false;
+export function mountSeries(target,{id='tide1',current=()=>true,radio,offline,personal=false,store,onEpisode,source,fragment=''}={}){
+  let player=null,active=null,closed=false,showing=id;
   function open(id,autoplay=false,rate='1',continueNext=false){
     const selected=storyById(id);
     if(closed||!current()||!selected)return;
     const switching=!!player;
+    showing=id;
     const session=active={};
     player?.destroy();
     const mine=()=>!closed&&active===session&&current();
     player=mountStory(target,{
       id,personal,radio,offline,url:source?.(selected),storage:store?.(id),rate,current:mine,
       continueNext,
+      onLocate(next,index,speed){
+        if(!mine()||document.hidden||!target.isConnected)return;
+        if(!Number.isInteger(index)||!storyById(next)?.cues[index])return;
+        open(next,false,speed);
+        player?.locate(index,true);
+      },
       onSwitch(next,play,speed,follow){
         if(!mine()||document.hidden||!target.isConnected)return;
         if(next!==adjacentStory(id,1)?.id&&(play||next!==adjacentStory(id,-1)?.id))return;
@@ -582,7 +622,13 @@ export function mountSeries(target,{id='tide1',current=()=>true,radio,offline,pe
     if(autoplay&&mine())player.play(0);
   }
   open(id);
+  function fromLink(hash,focus=false){
+    const index=parseCue(showing,hash);
+    return index!==null&&!!player?.locate(index,focus);
+  }
+  fromLink(fragment);
   return {
+    fromLink,
     suspend(){player?.suspend();},
     destroy(){
       closed=true;active=null;

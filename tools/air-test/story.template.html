@@ -34,8 +34,8 @@ const first=/*ID*/,audioData=/*SOURCE*/,target=document.querySelector('main');
 if(audioData){
   mountStory(target,{id:first,url:audioData,storage:browserMarks(first),embedded:true});
 }else{
-  mountSeries(target,{
-    id:first,/*PUBLIC_PANEL*/store:browserMarks,source:episode=>'../os/air/'+episode.src,
+  const listener=mountSeries(target,{
+    id:first,fragment:location.hash,/*PUBLIC_PANEL*/store:browserMarks,source:episode=>'../os/air/'+episode.src,
     onEpisode(episode){
       const subtitles=document.querySelector('[data-subtitles]');
       subtitles.href=episode.slug+'.srt';
@@ -48,11 +48,14 @@ if(audioData){
         const name=episode.slug+'.html';
         if(!url.pathname.endsWith('/'+name)&&/^https?:$/.test(url.protocol)){
           url.pathname=url.pathname.replace(/[^/]*$/,name);
+          url.hash='';
+          url.search='';
           history.replaceState(null,'',url);
         }
       }catch{}
     }
   });
+  window.addEventListener('hashchange',()=>listener.fromLink(location.hash,true));
 }
 </script>
 </body>
