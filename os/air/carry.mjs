@@ -1,6 +1,6 @@
 // Runs in the WARMTH OS window. No reference to an app, user file, token,
 // external player, or room is needed after the handoff.
-import {storyById} from './letters.mjs';
+import {storyById,storyList,adjacentStory} from './letters.mjs';
 import {readEpisode} from './offline-story.mjs';
 import {trackNames,lengthMs,ScorePlayer} from './music.mjs';
 import {gain} from './wav.mjs';
@@ -51,16 +51,18 @@ const template=`
       <button type="button" data-toggle>播放</button>
       <button type="button" data-jump="10000" aria-label="往後十秒">+10 秒</button>
     </nav>
+    <label data-queue hidden>播到<select data-through aria-label="選擇連播終點"></select></label>
     <label>自動停止<select data-end><option value="">整集播完</option><option value="chapter">本段結束</option>
       <option value="60">1 分鐘後</option><option value="180">3 分鐘後</option><option value="300">5 分鐘後</option></select></label>
+    <p data-traffic hidden>每集約 3.8 MB，先用已儲存的原版。接著播放時才會載入下一集。</p>
     <p>切換餘溫應用仍可聽。切到其他分頁會暫停，回來請按播放。這段進度只在本次收聽有效。</p>
     <footer><span role="status"></span><button type="button" data-stop>結束收聽</button></footer>
   </section>`;
 
 export function createRadio({id,ms,rate,volume},{valid,finish,change}){
-  const story=storyById(id);
+  let story=storyById(id),through=id;
   if(!story&&id!=='fair')throw Error('找不到這一集。');
-  const {title,total,chapters}=story||album;
+  let {title,total,chapters}=story||album;
   const speed=story&&[.85,1.15,1.3].includes(rate)?rate:1;
   const sheet=document.createElement('dialog');
   if(typeof sheet.showModal!=='function')throw Error('此瀏覽器無法使用隨行收聽，可以在電台直接播放。');
@@ -70,10 +72,25 @@ export function createRadio({id,ms,rate,volume},{valid,finish,change}){
   const $=key=>sheet.querySelector(key);
   const part=$('[data-part]'),end=$('[data-end]'),clock=$('[data-now]'),status=$('[role=status]'),
     slider=$('input'),toggle=$('[data-toggle]'),line=$('[data-line]'),mini=$('[data-hide]');
-  $('h2').textContent=title;
-  $('[data-total]').textContent=format(total);
-  slider.max=String(total-1);
-  for(const [i,c] of chapters.entries())part.add(options((i+1)+'　'+c.name,c.from));
+  const queue=$('[data-queue]'),destination=$('[data-through]');
+  function program(){
+    $('h2').textContent=title;
+    $('[data-total]').textContent=format(total);
+    slider.max=String(total-1);
+    part.replaceChildren();
+    for(const [i,c] of chapters.entries())part.add(options((i+1)+'　'+c.name,c.from));
+    destination.replaceChildren();
+    if(story){
+      const all=storyList(),rest=all.slice(all.indexOf(story)+1);
+      destination.add(options('本集',id));
+      for(const s of rest)destination.add(options(s.no+'　'+s.title,s.id));
+      destination.value=through;
+      queue.hidden=!rest.length;
+      $('[data-traffic]').hidden=!rest.length;
+    }
+    end.options[0].textContent=through===id?'整集播完':'播完選定集數';
+  }
+  program();
   const lifetime=new AbortController();
   const on=(node,type,listener)=>node.addEventListener(type,listener,{signal:lifetime.signal});
   let at=time(ms,total),done=false,wanted=false,retry=false,started=false,playing=false;
@@ -90,11 +107,16 @@ export function createRadio({id,ms,rate,volume},{valid,finish,change}){
   }
   let origin=0,index=0,serial=0,pending=null;
   const current=()=>!done&&valid();
-  let savedSource='';
-  let pendingSource=audio?readEpisode(id).then(result=>{
-    if(current())savedSource=result.url||'';
-    pendingSource=null;
-  }):null;
+  let savedSource='',pendingSource;
+  function source(key){
+    savedSource='';
+    pendingSource=readEpisode(key).then(result=>{
+      if(id!==key||done)return;
+      if(current())savedSource=result.url||'';
+      pendingSource=null;
+    });
+  }
+  if(audio)source(id);
   const chapter=n=>chapters.reduce((best,c)=>c.from<=n?c:best,chapters[0]);
   const clear=()=>{clearTimeout(alarm);deadline=0;limit=total;end.value='';};
   const setEnd=()=>{
@@ -190,6 +212,29 @@ export function createRadio({id,ms,rate,volume},{valid,finish,change}){
     startTrack();
     refresh();
   }
+  // Advance once, on the current media element only. The timer belongs
+  // to the listening session, not to an episode. Never start a new fetch
+  // for a hidden window, an expired owner, or a chapter-limited session.
+  function ended(){
+    if(!wanted||done||!audio?.ended)return;
+    if(!current()){finish();return;}
+    if(deadline&&Date.now()>=deadline){finish('定時已到，已結束收聽');return;}
+    const next=through!==id&&end.value!=='chapter'&&adjacentStory(id,1);
+    if(!next){finish('節目已播完');return;}
+    ++job;
+    clearTimeout(watchdog);clearInterval(tick);
+    drag=wanted=started=playing=retry=false;
+    pending=null;
+    audio.removeAttribute('src');audio.load();
+    story=next;id=story.id;
+    ({title,total,chapters}=story);
+    at=0;limit=total;
+    audio.dataset.station=id;
+    program();source(id);
+    note('下一集　'+title);
+    draw();
+    if(!document.hidden)play();
+  }
   function place(){
     if(!wanted||!audio||pending===null||audio.readyState<1)return;
     // WebKit can report a first-frame duration of 0 before the real index.
@@ -221,7 +266,12 @@ export function createRadio({id,ms,rate,volume},{valid,finish,change}){
     }
     const pos=position();
     if(pos==null)return;
-    if(pos>=limit){finish('已結束收聽');return;}
+    if(pos>=limit){
+      // A padded MP3 can pass the last caption before the native ended
+      // event. Wait for it so there is never an overlap or a double skip.
+      if(!audio||end.value==='chapter'){finish('已結束收聽');return;}
+      at=total-1;draw();return;
+    }
     if(!playing||pos>at){
       clearTimeout(watchdog);
       started=playing=true;
@@ -276,7 +326,7 @@ export function createRadio({id,ms,rate,volume},{valid,finish,change}){
     for(const name of ['loadedmetadata','durationchange','playing','seeked','timeupdate','canplay'])on(audio,name,refresh);
     on(audio,'waiting',loading);
     on(audio,'pause',()=>{if(wanted&&audio.paused&&!audio.ended&&!audio.error)pause();});
-    on(audio,'ended',()=>{if(audio.ended&&!done)finish('節目已播完');});
+    on(audio,'ended',ended);
     on(audio,'error',()=>{if(audio.error&&audio.hasAttribute('src'))fail('無法播放原版 MP3，請檢查連線後重試。');});
   }
   on(document,'visibilitychange',()=>{if(document.hidden&&wanted)pause();});
@@ -286,6 +336,12 @@ export function createRadio({id,ms,rate,volume},{valid,finish,change}){
   on($('[data-stop]'),'click',()=>finish());
   on(part,'change',()=>seek(Number(part.value)));
   on(end,'change',setEnd);
+  on(destination,'change',()=>{
+    const all=storyList(),target=storyById(destination.value);
+    if(!story||!target||all.indexOf(target)<all.indexOf(story))return;
+    through=target.id;
+    end.options[0].textContent=through===id?'整集播完':'播完選定集數';
+  });
   for(const b of sheet.querySelectorAll('[data-jump]'))on(b,'click',()=>seek(at+Number(b.dataset.jump)));
   on(slider,'input',()=>{drag=true;draw();});
   on(slider,'change',()=>{drag=false;seek(Number(slider.value));});
