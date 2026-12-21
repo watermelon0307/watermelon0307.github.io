@@ -76,6 +76,7 @@ function visible(n) {
     n.lock === false &&
     n.del === 0 &&
     n.arch === false &&
+    n.smart !== 'diary' &&
     !n.private &&
     !n.hidden &&
     (!n.share || (typeof n.share === 'object' && !Object.keys(n.share).length)) &&

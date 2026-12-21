@@ -59,7 +59,7 @@ const noteWords={
   visit: ["前往備忘錄","前往备忘录","メモを開く","메모 열기","Open Notes"],
   title: ["挑選雲端備忘錄","挑选云端备忘录","クラウドのメモを選ぶ","클라우드 메모 선택","Choose cloud notes"],
   note: ["備忘錄","备忘录","メモ","메모","Notes"],
-  scope: ["只取一般文字與清單。略過上鎖、刪除、封存、共用、含附件及範例筆記。","只取普通文字与清单。跳过上锁、删除、归档、共享、含附件及示例笔记。","本文とリストが対象です。ロック中・削除済み・保管中・共有中・添付付きのメモとサンプルを除きます。","텍스트와 목록만 가져옵니다. 잠금, 삭제, 보관, 공유, 첨부 파일이 있는 메모와 예시는 제외합니다.","Text and lists only. Locked, deleted, archived, shared, sample and attachment notes are excluded."],
+  scope: ["只取一般文字與清單。略過私人日記、上鎖、刪除、封存、共用、含附件及範例筆記。","只取普通文字与清单。跳过私人日记、上锁、删除、归档、共享、含附件及示例笔记。","本文とリストが対象です。非公開の日記、ロック中・削除済み・保管中・共有中・添付付きのメモとサンプルを除きます。","텍스트와 목록만 가져옵니다. 비공개 일기, 잠금, 삭제, 보관, 공유, 첨부 파일이 있는 메모와 예시는 제외합니다.","Text and lists only. Excludes private journals, locked, deleted, archived, shared and sample notes, and notes with attachments."],
   where: ["另存到「備忘錄 → 全部備忘錄」。保留段落和勾選狀態。副本未上鎖，不帶入提醒、分享、樣式或版本紀錄。","另存到「备忘录 → 全部备忘录」。保留段落和勾选状态。副本未上锁，不带入提醒、分享、样式或版本记录。","メモに新規追加します。段落とチェック状態は維持されます。コピーにはロック、通知、共有、書式、変更履歴は含まれません。","메모에 새 사본을 추가합니다. 문단과 체크 상태는 유지합니다. 사본은 잠기지 않으며 알림, 공유, 서식과 변경 기록을 가져오지 않습니다.","Adds new, unlocked copies to Notes. Paragraphs and checks are preserved. Reminders, sharing, styling and version history stay behind."],
   find: ["搜尋標題","搜索标题","タイトルを検索","제목 검색","Search titles"],
   clear: ["清除搜尋","清除搜索","検索をクリア","검색 지우기","Clear search"],

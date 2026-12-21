@@ -53,6 +53,7 @@ test('only complete ordinary text notes are offered, neither side can reveal a l
     { arch: undefined },
     { del: null },
     { sample: 'tag' },
+    { smart: 'diary' },
     { id: 'n8' },
     { share: { reader: 'edit' } },
     { sugs: [{}] },
@@ -98,7 +99,7 @@ test('only approved text, type and checkbox state transfer. Fields, attachments,
   const types = ['p', 'h1', 'h2', 'h3', 'bul', 'num', 'quote', 'todo', 'todo']
   const source = note(7, {
     pin: true,
-    smart: 'diary',
+    smart: 'idea',
     order: 999,
     remind: 1,
     folder: 'remote',

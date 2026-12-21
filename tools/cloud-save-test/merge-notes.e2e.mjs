@@ -51,6 +51,8 @@ const desk = book([
   note('walk', '河岸散步', '路過橋邊的舊車站。'),
   note('empty', '春末的雨', '把傘放在書架旁。'),
   note('hidden', '不可列出私人標題', '私人內容', { lock: true }),
+  note('journal', '不可列出雲端日記', '私人的文字', { smart: 'diary' }),
+  note('journalPeer', '不可列出本機日記', '舊版的文字'),
   note('gone', '不可列出刪除標題', '垃圾桶', { del: 1 }),
   note('old', '不可列出封存標題', '封存', { arch: true }),
   note('image', '不可列出含圖標題', '略過整份', {
@@ -70,6 +72,7 @@ const desk = book([
 const phone = book([
   note('sameid', title, '我在手機寫的另一版。'),
   note('scratch', '明天的安排', '只留在這台手機。'),
+  note('journalPeer', '不可列出本機日記', '改成日記', { smart: 'diary' }),
   note('secretPeer', '本機鎖定的筆記', '手機私密內容', { lock: true }),
   note('oldCopy', '本機已經刪除', '已放入垃圾桶', { del: 1750000000000 }),
   note('copy', '帶筆記本', '墨水已經補好。'),
