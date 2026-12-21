@@ -85,6 +85,10 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
 .td-pages{justify-content:space-between;text-align:center}
 .td-results{padding:0 12px 10px}
 .td-pages button:disabled{opacity:.5}
+/* 日期選取已有膠囊提示。按住也要維持觸控範圍，窄手機換成兩排。 */
+@media(max-width:379px){
+  [data-wk-capsule="st-days"]{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+}
 /* 這一頁在窄螢幕按 390px 畫布縮小。實際按鈕仍保留約 44px。 */
 @media(max-width:389px){
   .td-search .gbtn,.td-search input,.td-pages button,[data-todo] .tdn,[data-todo] .hit,.ev button[data-life=open-event]{min-height:54px;min-width:54px}
@@ -234,7 +238,7 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
             <div data-wk-capsule="st-calsrc" class="wk-cap-soft" role="group" aria-label="要看哪些安排" style="position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px">
               <sc-for list="{{wk.modes}}" as="r" hint-placeholder-count="2"><button sc-camel-on-click="{{r.pick}}" aria-pressed="{{r.on}}" data-mode="{{r.k}}" style="height: 44px; border-radius: 22px; font-size: 13.5px; font-weight: 500; background: {{r.bg}}; color: {{r.ink}}; box-shadow: inset 0 0 0 1px {{r.ring}}">{{r.n}}</button></sc-for>
             </div>
-            <div data-wk-capsule="st-days" class="wk-cap-soft" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-top: 10px">
+            <div data-wk-capsule="st-days" data-no-press="true" class="wk-cap-soft" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-top: 10px">
               <sc-for list="{{wk.days}}" as="d" hint-placeholder-count="7">
                 <button sc-camel-on-click="{{d.pick}}" aria-pressed="{{d.on}}" aria-label="{{d.aria}}" data-day="{{d.ymd}}" style="height: 64px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: {{d.bg}}; box-shadow: {{d.ring}}; color: {{d.ink}}">
                   <span style="font-size: 11px; opacity: .75">{{d.w}}</span><b style="font-size: 16px; font-variant-numeric: tabular-nums">{{d.n}}</b><span style="width: 5px; height: 5px; border-radius: 3px; background: var(--wk-acc); opacity: {{d.dot}}"></span>

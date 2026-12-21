@@ -23,6 +23,29 @@ await withAngel(async page=>{
   const prev=kind=>nav(kind).getByText('上一頁',{exact:true});
   const result=text=>f.locator('.td-results').filter({hasText:text}).waitFor();
   const calendar=f.locator('[data-life=events] .ev[data-src=todo]').filter({hasText:'歸還詩集'});
+  const days=f.locator('[data-wk-capsule="st-days"] [data-day]');
+  const day=f.locator('[data-day][aria-pressed="true"]');
+  await day.scrollIntoViewIfNeeded();
+  const hit=await day.boundingBox();
+  await page.mouse.move(hit.x+hit.width/2,hit.y+hit.height/2);
+  await page.mouse.down();
+  // Sample the full press, not just the settled layout after release.
+  const sizes=await days.evaluateAll(async nodes=>{
+    const samples=[],start=performance.now();
+    do {
+      samples.push(...nodes.map(el=>{
+        const b=el.getBoundingClientRect();
+        return [b.width,b.height,b.left,b.right,innerWidth];
+      }));
+      await new Promise(requestAnimationFrame);
+    }while(performance.now()-start<160);
+    return {days:nodes.length,min:Math.min(...samples.map(([w,h])=>Math.min(w,h))),
+      inside:samples.every(([, ,left,right,vw])=>left>=-1&&right<=vw+1)};
+  });
+  await page.mouse.up();
+  assert.equal(sizes.days,7);
+  assert(sizes.inside&&sizes.min>=44,JSON.stringify(sizes));
+  console.log('✓ All seven day controls keep a full target during press',width,sizes.min);
   await calendar.locator('[data-life=open-event]').click();
   const panel=f.locator('.yw-td-editor');
   assert.equal(await panel.getByLabel('備註').inputValue(),'Shelf%_A');
