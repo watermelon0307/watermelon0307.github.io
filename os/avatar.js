@@ -47,8 +47,9 @@
   var visible = true, studio = null;
   // Keep one selection through file-picker, decode and foreground
   // transitions. A replacement character can reuse the original id.
-  var selection=null, roster=0, choosing=null;
+  var selection=null, roster=0, choosing=null, libraryOnly=false;
   function select(id) {
+    libraryOnly=false;
     selection=id ? A.ticket(id) : null;
     S.cid=selection?id:'';
     return !!selection;
@@ -81,12 +82,15 @@
   window.addEventListener('pagehide',function(event){
     if (!event.persisted) try {window.top.removeEventListener('yw-char-gone',removed);}catch{}
   });
+  function intent(el) {
+    return {el,access:selection,libraryOnly,before:JSON.stringify(A.binding(S.cid))};
+  }
   function beginPicker(el) {
-    choosing={el,access:selection};
+    choosing=intent(el);
     el.click();
   }
   function picked(el) {
-    const saved=choosing?.el===el ? choosing.access : selection;
+    const saved=choosing?.el===el ? choosing : intent(el);
     choosing=null;
     return saved;
   }
@@ -203,7 +207,7 @@
   function loadChars() {
     if (!W || !W.api) { S.loaded = true; S.err = '要從餘溫主畫面打開才讀得到角色'; render(); return; }
     var seq=++roster;
-    W.api('/api/characters').then(function (l) {
+    W.api('/api/characters?view=avatar').then(function (l) {
       if (seq!==roster || W.isCurrentProfile?.()===false)return;
       S.chars = (Array.isArray(l) ? l : []).filter(function (c) { return c && c.id && c.kind !== 'npc'; });
       S.loaded = true;
@@ -218,10 +222,10 @@
   function loadBuiltin(id) {
     S.builtin = null;
     if (!W || !W.api) return;
-    W.api('/api/characters/' + encodeURIComponent(id)).then(function (d) {
+    W.api('/api/characters?view=avatar&who=' + encodeURIComponent(id)).then(function (d) {
       if (S.cid !== id || !selected(selection)) return;
-      var st = d && d.data && d.data.stage;
-      S.builtin = { live2d: !!(st && st.type === 'live2d' && st.model) || id === 'official_songzhiyuan', poster: st && st.poster ? new URL('../' + st.poster, location.href).href : '' };
+      var st = d && d.builtin;
+      S.builtin = { live2d: !!st?.live2d || id === 'official_songzhiyuan', poster: st && st.poster ? new URL('../' + st.poster, location.href).href : '' };
       if (S.tab === 'builtin') renderBody();
     }, function () { /* 讀不到就不說 */ });
   }
@@ -302,6 +306,7 @@
           '<button type="button" class="av-use" data-t="use" data-id="' + esc(m.id) + '">' + (on ? '用中' : '用這個') + '</button>' +
           '<button type="button" class="av-more" data-t="more" data-id="' + esc(m.id) + '" aria-label="' + esc(m.name) + '的更多動作">' + svg(IC.more) + '</button></div>';
       }).join('') + '</div>';
+      h += '<label class="av-library-only"><input id="av-library-only" type="checkbox"'+(libraryOnly?' checked':'')+'>'+esc(window.WarmthI18n.t('looks.libraryOnly'))+'</label>';
       h += tab === 'vrm'
         ? '<div class="av-btns one"><button type="button" class="av-btn" data-t="addVrm">' + svg(IC.up) + '匯入 VRM（.vrm / .zip）</button></div>'
         : '<div class="av-btns"><button type="button" class="av-btn" data-t="addZip">' + svg(IC.up) + '選 zip 檔</button><button type="button" class="av-ghost" data-t="addDir">' + svg(IC.folder) + '選資料夾</button></div>';
@@ -585,9 +590,9 @@
     if (W?.isCurrentProfile?.() === false) throw new Error('目前身分已變更，請重新匯入。');
     return A.importVRM(file, { onProgress: onProgress });
   }
-  function doImport(kind, files) {
+  function doImport(kind, files, input) {
+    const {access,libraryOnly:keep,before}=picked(input);
     if (!files || !files.length || S.busy) return;
-    var access=picked(kind==='vrm'?fVrm:choosing?.el===fDir?fDir:fZip);
     var first = files[0], label = kind === 'vrm' ? 'VRM' : 'Live2D';
     busy(true, '正在匯入 ' + label + '…', (first.name || '') + (files.length > 1 ? ' 等 ' + files.length + ' 個檔' : ''), 0.03);
     var onProgress = function (p) { busy(true, STEP[p.step] || '處理中…', first.name || '', p.step === 'save' ? 0.85 : p.step === 'check' ? 0.6 : Math.max(0.05, p.p * 0.55)); };
@@ -595,17 +600,21 @@
     job.then(function (meta) {
       busy(false);
       if (W?.isCurrentProfile?.()===false)return;
-      var bound=selected(access) && write(()=>A.bind(S.cid, meta));
+      // A long file selection or decode can overlap a change in another
+      // window. Never silently replace a call look chosen in the meantime.
+      var bound=!keep && selected(access) && before===JSON.stringify(A.binding(S.cid)) && write(()=>A.bind(S.cid, meta));
       return loadModels().then(function () {
         if (W?.isCurrentProfile?.()===false)return;
         if (!bound || !selected(access)) {
           if (!S.cid)render();
-          toast('已匯入模型庫，沒有變更角色形象。');
-          return;
+          if (!selected(access))return;
+          renderBody();
+          toast(window.WarmthI18n.t('looks.imported'));
+        } else {
+          S.tab = kind; renderBody();
+          var c = chOf(S.cid);
+          toast('匯入好了' + (c ? '，已經換給 ' + c.name : ''));
         }
-        S.tab = kind; renderBody();
-        var c = chOf(S.cid);
-        toast('匯入好了' + (c ? '，已經換給 ' + c.name : ''));
         if (meta.warn && meta.warn.length) sheet('<h2>匯入好了，有幾件事提醒你</h2><ul>' + meta.warn.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul><button type="button" class="av-btn" data-t="close">知道了</button>');
       });
     }, function (e) {
@@ -614,12 +623,12 @@
       sheet('<h2>' + label + ' 沒有匯入成功</h2><p>' + esc(e && e.human ? e.message : '讀檔的時候出了問題：' + String(e && e.message || e).slice(0, 120)) + '</p><button type="button" class="av-btn" data-t="close">好</button>');
     });
   }
-  fZip.addEventListener('change', function () { var f = Array.prototype.slice.call(fZip.files || []); fZip.value = ''; doImport('live2d', f); });
-  fDir.addEventListener('change', function () { var f = Array.prototype.slice.call(fDir.files || []); fDir.value = ''; doImport('live2d', f); });
-  fVrm.addEventListener('change', function () { var f = Array.prototype.slice.call(fVrm.files || []); fVrm.value = ''; doImport('vrm', f); });
+  fZip.addEventListener('change', function () { var f = Array.prototype.slice.call(fZip.files || []); fZip.value = ''; doImport('live2d', f, fZip); });
+  fDir.addEventListener('change', function () { var f = Array.prototype.slice.call(fDir.files || []); fDir.value = ''; doImport('live2d', f, fDir); });
+  fVrm.addEventListener('change', function () { var f = Array.prototype.slice.call(fVrm.files || []); fVrm.value = ''; doImport('vrm', f, fVrm); });
   fBg.addEventListener('change', function () {
     var f = fBg.files && fBg.files[0]; fBg.value = ''; if (!f || !S.cid) return;
-    var access=picked(fBg);
+    var access=picked(fBg).access;
     if(!selected(access))return toast('請重新選擇角色。');
     busy(true, '正在換背景…', '', 0.5);
     A.setBgImage(S.cid, f).then(function () {
@@ -802,6 +811,7 @@
   });
   root.addEventListener('change', function (e) {
     var el = e.target; if (!el) return;
+    if (el.id==='av-library-only') {libraryOnly=el.checked; return;}
     if (el.dataset.t === 'baseExp') { patch({ baseExp: el.value }); return; }
     if (el.dataset.t === 'touch') { var tb = curBind(), tc = Object.assign({}, tb.touch || {}); if (el.value) tc[el.dataset.k] = el.value; else delete tc[el.dataset.k]; patch({ touch: tc }); toast('在預覽上點 TA 試試看', 1600); return; }
     if (el.dataset.t === 'prm') { flush(); var y = view.scrollTop; renderL2D(); view.scrollTop = y; return; }
@@ -826,10 +836,11 @@
 
   if (W?.onVisibility) W.onVisibility(function (on) {
     visible=on;
-    if (!on) { flush(); if (closet) closet.close(); studio?.suspend?.(); }
+    if (!on) { flush();studio?.suspend?.(); }
     else if (S.cid && !selected(selection))return retire(S.cid);
     else studio?.resume?.();
-    if (S.stage) S.stage.pause(!on || !!studio);
+    closet?.visibility(on);
+    if (S.stage) S.stage.pause(!on || !!studio || !!root.querySelector('.av-closet[open] .av-costume'));
   });
   if (W?.onOwnerChange) W.onOwnerChange(function () {
     closeStudio(true);

@@ -695,22 +695,60 @@
     }
     return {key,read,itemKey};
   }
-  async function shelfData(cid,access,id) {
+  // A look has a stable id referenced by stage projects. Its optional last
+  // version is kept beside the current payload. Neither includes model bytes
+  // or the call background. Never permit a key that is not on this shelf.
+  const priorKey=(key,id)=>[...key,id,'previous'];
+  const validLook=id=>typeof id==='string' && /^[0-9a-f]{32}$/.test(id);
+  function cleanName(raw,items,except) {
+    const name=String(raw||'').normalize('NFC').trim();
+    const normalized=value=>value.normalize('NFKC').toLowerCase();
+    ok(name && name.length<=36 && !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(name) &&
+      !items.some(it=>it.id!==except && normalized(it.name)===normalized(name)),'lookName');
+    return name;
+  }
+  function configuration(b) {
+    ok(b && validId(b.model) && ['live2d','vrm'].includes(b.kind),'lookMissing');
+    const cfg={};
+    for (const k of ['model','kind','framing','x','y','scale','map','baseExp','follow','hide','label','lock',
+                      'params','parts','tone','touch']) if (Object.hasOwn(b,k)) cfg[k]=b[k];
+    ok(JSON.stringify(cfg).length<=128*1024,'lookFull');
+    return cfg;
+  }
+  function payload(record,kind) {
+    ok(record,'lookMissing');
+    if (kind!=='portrait') {
+      ok(record.cfg?.kind===kind,'lookMissing');
+      return {cfg:configuration(record.cfg)};
+    }
+    const buf=record.portrait;
+    ok(buf instanceof ArrayBuffer && buf.byteLength<=3*MB && buf.byteLength>24 &&
+       new DataView(buf).getUint32(0)===0x89504e47,'lookImage');
+    return {portrait:buf};
+  }
+  // Protect the last good version if the decoded portrait did not change.
+  function samePortrait(a,b) {
+    if (a.byteLength!==b.byteLength)return false;
+    const x=new Uint8Array(a),y=new Uint8Array(b);
+    for(let i=0;i<x.length;i++)if (x[i]!==y[i])return false;
+    return true;
+  }
+  async function shelfData(cid,access,id,options={}) {
     const index=shelf(cid,access);
-    let slot,entry;
+    let slot,entry,item;
     await run('data','readonly',store=>{
       index.read(store,row=>{
         slot=row;
-        if (!id)return;
-        const item=row.items?.find(x=>x.id===id);
-        if (item) {
-          const get=store.get(index.itemKey(item));
+        if (!id || options.rev!==undefined && options.rev!==row.rev)return;
+        item=row.items?.find(x=>x.id===id);
+        if (item && (!options.previous || item.previousAt)) {
+          const get=store.get(options.previous?priorKey(index.key,id):index.itemKey(item));
           get.onsuccess=()=>{entry=get.result;};
         }
       });
     });
-    ok(access.current() && slot);
-    return id ? entry : slot;
+    ok(access.current() && slot && (options.rev===undefined || slot.rev===options.rev));
+    return id ? {entry,item} : slot;
   }
   async function looks(cid) {
     const access=ticket(cid);
@@ -718,16 +756,39 @@
     const slot=await shelfData(cid,access);
     return {rev:slot.rev,items:slot.items};
   }
-  async function look(cid,id) {
+  function sameModel(meta,candidate,kind) {
+    return meta && candidate && meta.id===candidate.id && meta.kind===kind &&
+      meta.at===candidate.at && meta.name===candidate.name;
+  }
+  async function look(cid,id,options={}) {
     const access=ticket(cid);
-    ok(access && typeof id==='string' && /^[0-9a-f]{32}$/.test(id));
-    const entry=await shelfData(cid,access,id);
-    ok(access.current() && entry,'lookMissing');
-    if (entry.portrait) return {portrait:new Blob([entry.portrait],{type:'image/png'})};
-    const meta=await get(entry.cfg.model);
-    ok(access.current() && meta && meta.kind===entry.cfg.kind,'lookMissing');
-    // The viewer may open after the role (or the whole save) has changed.
-    return {cfg:access.scope ? {...entry.cfg,roleStamp:access.scope} : entry.cfg};
+    ok(access && validLook(id));
+    const {entry,item}=await shelfData(cid,access,id,options);
+    ok(entry && item,'lookMissing');
+    const {portrait,cfg}=payload(entry,item.kind);
+    if (portrait) return {portrait:new Blob([portrait],{type:'image/png'})};
+    let meta=await get(cfg.model);
+    ok(access.current());
+    if (options.relink) {
+      ok(!meta && validId(options.relink.id));
+      meta=await get(options.relink.id);
+      ok(access.current() && sameModel(meta,options.relink,cfg.kind));
+      cfg.model=meta.id;
+    }
+    ok(meta && meta.kind===cfg.kind,'lookMissing');
+    if (access.scope)cfg.roleStamp=access.scope;
+    return {cfg};
+  }
+  // A model edit previews exactly what will be written, not a live view
+  // of subsequent changes made in another window.
+  async function proposedLook(cid,kind,expected) {
+    const access=ticket(cid),b=binding(cid);
+    ok(access && b?.kind===kind && JSON.stringify(b)===expected);
+    const cfg=configuration(b),meta=await get(cfg.model);
+    ok(meta?.kind===kind,'lookMissing');
+    ok(access.current() && JSON.stringify(binding(cid))===expected);
+    if (access.scope)cfg.roleStamp=access.scope;
+    return {cfg};
   }
   async function changeLook(cid,rev,op,params,active=()=>true) {
     const access=ticket(cid);
@@ -746,56 +807,133 @@
         if (!active() || !access.current())return reject(AvatarError('lookChanged','角色已變更，請重新選擇。'));
         ping(); resolve({rev:result.rev,items:result.items});
       };
+      const fetch=(store,key,then)=>{
+        const read=store.get(key);
+        read.onsuccess=guard(()=>then(read.result));
+      };
+      const models=tx.objectStore('meta');
+      const validate=(next,save)=>{
+        if (!next.cfg)return save();
+        fetch(models,next.cfg.model,meta=>{
+          ok(meta?.kind===next.cfg.kind,'lookMissing');
+          save();
+        });
+      };
+      const capture=(kind,save)=>{
+        const b=binding(cid);
+        ok(b && b.kind===kind && JSON.stringify(b)===params.expected);
+        const value={cfg:configuration(b)};
+        validate(value,()=>{
+          ok(JSON.stringify(binding(cid))===params.expected);
+          save(value);
+        });
+      };
       index.read(store,guard(row=>{
-        ok(row.rev===rev);
+        ok(Number.isSafeInteger(row.rev) && row.rev===rev && row.rev<Number.MAX_SAFE_INTEGER);
         const items=row.items;
         const commit=()=>{ row.rev++; store.put(row); result=row; };
-        if (op==='remove') {
-          const ix=items.findIndex(item=>item.id===params.id);
-          ok(ix>=0);
-          const [removed]=items.splice(ix,1);
-          store.delete(index.itemKey(removed));
-          commit(); return;
-        }
-        ok(op==='portrait'||op==='capture');
-        ok(items.length<24,'lookFull');
-        const name=String(params.name||'').normalize('NFC').trim();
-        const normalized=value=>value.normalize('NFKC').toLowerCase();
-        ok(name && name.length<=36 && !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(name) &&
-          !items.some(it=>normalized(it.name)===normalized(name)),'lookName');
-        const id=lookId();
-        function saveItem(kind,value) {
-          store.add({id:[...key,id],...value});
-          items.unshift({name,id,kind,at:Date.now()});
-          commit();
-        }
-        if (op==='portrait') {
-          const buf=params.portrait;
-          ok(buf instanceof ArrayBuffer && buf.byteLength<=3*MB && buf.byteLength>24 &&
-             new DataView(buf).getUint32(0)===0x89504e47,'lookImage');
-          saveItem('portrait',{portrait:buf});
+        if (op==='portrait' || op==='capture') {
+          ok(items.length<24,'lookFull');
+          const name=cleanName(params.name,items),id=lookId();
+          const save=value=>{
+            store.add({id:[...key,id],...value});
+            items.unshift({name,id,kind:value.cfg?.kind||'portrait',at:Date.now()});
+            commit();
+          };
+          if (op==='portrait')save(payload(params,'portrait'));
+          else capture(binding(cid)?.kind,save);
           return;
         }
-        const b=binding(cid);
-        ok(b && JSON.stringify(b)===params.expected && typeof b.model==='string');
-        const getModel=tx.objectStore('meta').get(b.model);
-        getModel.onsuccess=guard(()=>{
-          ok(getModel.result && getModel.result.kind===b.kind,'lookMissing');
-          ok(JSON.stringify(binding(cid))===params.expected);
-          // The current call background is deliberately kept out of a look.
-          const cfg={};
-          for (const k of ['model','kind','framing','x','y','scale','map','baseExp','follow','hide','label','lock',
-                            'params','parts','tone','touch']) if (k in b) cfg[k]=b[k];
-          ok(JSON.stringify(cfg).length<=128*1024,'lookFull');
-          saveItem(b.kind,{cfg});
+        ok(validLook(params.id));
+        const ix=items.findIndex(it=>it.id===params.id);
+        ok(ix>=0);
+        const item=items[ix],currentKey=index.itemKey(item);
+        const previous=priorKey(key,item.id);
+        if (op==='remove') {
+          items.splice(ix,1);
+          store.delete(currentKey);
+          store.delete(previous);
+          commit();
+          return;
+        }
+        if (op==='rename') {
+          const name=cleanName(params.name,items,item.id);
+          ok(name!==item.name,'lookUnchanged');
+          item.name=name;
+          commit();
+          return;
+        }
+        if (op==='forget') {
+          ok(item.previousAt);
+          store.delete(previous);
+          delete item.previousAt;
+          commit();
+          return;
+        }
+        const write=next=>{
+          if (item.legacy) {
+            // The original id survives migration. Older payloads need not
+            // be duplicated once the model and previous version are saved.
+            store.delete(currentKey);
+            delete item.legacy;
+          }
+          store.put({id:[...key,item.id],...next});
+          commit();
+        };
+        if (op==='relink') {
+          const target=params.model;
+          ok(validId(target?.id) && item.kind!=='portrait' && (!params.previous || item.previousAt));
+          fetch(store,params.previous?previous:currentKey,stored=>{
+            const next=payload(stored,item.kind);
+            fetch(models,next.cfg.model,old=>{
+              ok(!old);
+              fetch(models,target.id,meta=>{
+                ok(sameModel(meta,target,item.kind));
+                next.cfg.model=meta.id;
+                if (params.previous) {
+                  store.put({id:previous,...next});
+                  commit();
+                } else write(next);
+              });
+            });
+          });
+          return;
+        }
+        ok(op==='update' || op==='restore');
+        fetch(store,currentKey,stored=>{
+          const before=payload(stored,item.kind);
+          // Keep one reversible version per look, not a growing copy of
+          // each portrait. Swapping and updating the index are one commit.
+          const swap=next=>{
+            const at=item.changedAt||item.at;
+            store.put({id:previous,...before});
+            item.changedAt=op==='restore'?item.previousAt:Date.now();
+            item.previousAt=at;
+            write(next);
+          };
+          if (op==='restore') {
+            ok(item.previousAt);
+            fetch(store,previous,old=>{
+              const value=payload(old,item.kind);
+              validate(value,()=>swap(value));
+            });
+          } else if (item.kind==='portrait') {
+            const next=payload(params,'portrait');
+            ok(!samePortrait(before.portrait,next.portrait),'lookUnchanged');
+            swap(next);
+          } else capture(item.kind,next=>{
+            ok(JSON.stringify(next.cfg)!==JSON.stringify(before.cfg),'lookUnchanged');
+            swap(next);
+          });
         });
       }));
     });
   }
-  async function wearLook(cid,id,expected,active=()=>true) {
+  async function wearLook(cid,id,expected,active=()=>true,rev) {
     const access=ticket(cid);
     ok(access && active());
-    const {cfg}=await look(cid,id);
+    const {cfg}=await look(cid,id,{rev});
+    if (rev!==undefined)ok((await looks(cid)).rev===rev);
     const prior=binding(cid);
     ok(active() && access.current() && cfg && JSON.stringify(prior)===expected);
     const all=rawBindings(),bg=prior?.bg||'none';
@@ -806,7 +944,7 @@
   }
 
   root.YWAvatars = {
-    ticket, looks, look, changeLook, wearLook, removalPlan,
+    ticket, looks, look, proposedLook, changeLook, wearLook, removalPlan,
     LIMIT: LIMIT, EMO_KEYS: EMO_KEYS, AvatarError: AvatarError, mb: mb,
     list: list, get: get, data: data, remove: remove, rename: function (id, name) { return patchMeta(id, { name: String(name || '').slice(0, 40) }); },
     setThumb: function (id, thumb) { return patchMeta(id, { thumb: thumb }); },
