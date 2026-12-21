@@ -134,6 +134,13 @@ html.wos-wide #lkroot .lk-sheet { left: max(0px, (100% - 560px) / 2); right: max
 .lk-sh-b::-webkit-scrollbar { display: none; }
 /* Keep the rehearsal inside the open role editor, including landscape phones. */
 #lkroot .lk-practice { overflow-wrap: anywhere; }
+#lkroot .lk-topics .lk-topic-field { display:grid; grid-template-columns:minmax(0,1fr); gap:7px; margin:12px 0; font-size:14px; }
+#lkroot .lk-topics .wk-input { min-width:0; width:100%; }
+#lkroot .lk-topics .lk-topic { border-top:1px solid var(--line2); margin-top:14px; padding-top:2px; }
+#lkroot .lk-topics .lk-before { margin:12px 0; }
+#lkroot .lk-topics .lk-before summary { cursor:pointer; font-size:14px; padding:10px 0; }
+#lkroot .lk-topics .lk-sample p { user-select:text; -webkit-user-select:text; white-space:pre-wrap; }
+#lkroot .lk-topics button[data-book=remove] { color:var(--bad); min-height:44px; padding:6px 12px; }
 #lkroot .lk-practice .lk-acts > button { min-height: 46px; padding: 8px 6px; height: auto; line-height: 1.4; white-space: normal; }
 #lkroot .lk-practice .lk-acts > button:disabled { opacity: .55; }
 #lkroot .lk-practice .wk-input { font-size: 16px; text-overflow: ellipsis; }

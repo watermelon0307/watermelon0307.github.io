@@ -557,6 +557,7 @@
     var cfg = guestStore()[C.id]; C.guestCfg = C.guestMine && cfg && cfg.key === C.guestMine.key ? cfg : null;
     shOpen?.practice?.check();
     shOpen?.correction?.check();
+    shOpen?.book?.check();
   }
   function refreshInfo() {
     var C = S.chat; if (!C) return Promise.resolve();
@@ -1948,13 +1949,46 @@
     ]);
   }
 
-  async function scope(C,show=false,patch={}) {
-    const data=await L.rpc('ai',{p_room:C.id,...patch});
-    if (C!==S.chat) return;
+  async function groupBook(C,data,editing) {
+    const login=L.loginGuard(), user=uid();
+    let panel;
+    openSheet(editing?'編輯群世界書':'試讀群世界書',el('p.lk-fine',{text:'載入中…'}),{cls:'tall',onClose:()=>panel?.stop()});
+    const token=shTok;
+    const close=()=>{if(shOpen?.tok===token)closeSheet();};
+    const valid=()=>shOpen?.tok===token && login() && uid()===user && W?.isCurrentProfile?.()!==false &&
+      C===S.chat && C.info?.kind==='group' && C.info.me?.id===user && (!editing||C.info.me.owner);
+    try{
+      const mod=await import(new URL('link-book-panel.mjs',document.baseURI).href);
+      if(!valid())return close();
+      panel=mod.open({
+        sheet,initial:data,editing,valid,close,
+        read:signal=>L.rpc('ai',{p_room:C.id},signal),
+        save:(p_expected,book,signal)=>{
+          if(!editing||!valid())throw new Error('permission');
+          return L.rpc('book_save',{p_room:C.id,p_expected,p_book:book.base,p_topics:book.topics},signal);
+        },
+        accept:updated=>{if(valid())applyScope(C,updated);}
+      });
+      if(shOpen?.tok===token){
+        shOpen.book=panel;
+        panel.check(C.scope?.epoch);
+      }else panel.stop();
+    }catch{
+      if(shOpen?.tok===token){close();toast('無法開啟群世界書，請重新讀取聊天室。');}
+    }
+  }
+  function applyScope(C,data) {
     C.scope=data;
     shOpen?.practice?.check();
     shOpen?.correction?.check();
+    shOpen?.book?.check(data.epoch);
     paintHead();
+  }
+
+  async function scope(C,show=false,patch={}) {
+    const data=await L.rpc('ai',{p_room:C.id,...patch});
+    if (C!==S.chat) return;
+    applyScope(C,data);
     if (!show) return;
     const guests=data.guests || [];
     openSheet('AI 授權與世界書',[
@@ -1963,7 +1997,10 @@
       guests.length ? el('div.lk-list',null,toggle('同意以上範圍',data.consent,v=>scope(C,false,{p_consent:v,p_expected:data.epoch}),data.enabled?'全員已同意':'等待全員同意')) : null,
       C.info.kind==='group' ? section('本群世界書',[
         el('p.lk-p.pre',{text:data.book||'尚未設定'}),
-        C.info.me.owner ? action('編輯世界書',()=>editSheet('群世界書',data.book,{multi:true,max:1500,hint:'全群可見。儲存後須重新授權 AI。'},p_book=>scope(C,false,{p_book}))) : null
+        data.book_parts ? el('p.lk-fine',{text:'全群都能看完整內容。新版角色會按本句和直接引用挑選話題，舊版可能送出整本。'}) : null,
+        data.book_schema===1 && data.book ? action('試讀一句',()=>groupBook(C,data,false),'只在本機') : null,
+        C.info.me.owner ? (data.book_schema===1 ? action('編輯世界書',()=>groupBook(C,data,true),'共同背景與話題') :
+          el('p.lk-fine',{text:'目前伺服器尚未提供版本核對，群世界書暫時只能查看。'})) : null
       ]) : null
     ]);
   }
@@ -2174,7 +2211,7 @@
     report:b=>report(b.dataset.id),
     'block-request':b=>blockUser(b.dataset.id,'這位申請者'),
     back: function () { if (!closeTop()) { if (W && W.back) W.back(); else history.back(); } },
-    'sheet-close': function () { closeSheet(); },
+    'sheet-close': function () { if(!shOpen?.book?.back())closeSheet(); },
     'sheet-fn': function (b) { var f = sheetFns[b.getAttribute('data-f')]; if (f) f(b); },
     'viewer-close': function () { closeViewer(); },
     noop: function () {},
@@ -2268,7 +2305,7 @@
     if (b.getAttribute('aria-disabled') === 'true') return;
     var f = ACT[b.getAttribute('data-a')]; if (f) f(b, e);
   });
-  scrim.addEventListener('click', function () { closeSheet(); });
+  scrim.addEventListener('click', function () { if(!shOpen?.book?.back())closeSheet(); });
   viewer.addEventListener('click', function (e) { if (e.target === viewer || e.target.tagName === 'IMG') closeViewer(); });
 
   // 長按（或右鍵、鍵盤 Enter）自己或別人的訊息：複製、撤回
@@ -2282,12 +2319,12 @@
     });
   }).catch(()=>toast('訊息選單載入失敗，請重新整理'));
   root.addEventListener('keydown',e=>{
-    if (e.key==='Escape' && (closeViewer() || shOpen?.practice?.back() || shOpen?.correction?.back() || shOpen?.plans?.back() || closeSheet())) e.preventDefault();
+    if (e.key==='Escape' && (closeViewer() || shOpen?.book?.back() || shOpen?.practice?.back() || shOpen?.correction?.back() || shOpen?.plans?.back() || closeSheet())) e.preventDefault();
   });
 
   // 外殼的返回（手勢、返回鍵）先問這裡：有面板先收面板，再一層一層退
   function closeTop() {
-    if (closeViewer() || shOpen?.practice?.back() || shOpen?.correction?.back() || shOpen?.plans?.back()) return true;
+    if (closeViewer() || shOpen?.book?.back() || shOpen?.practice?.back() || shOpen?.correction?.back() || shOpen?.plans?.back()) return true;
     if (closeSheet()) return true;
     var C = S.chat; if (C && C.panel && top().v === 'chat') { setPanel(''); return true; }
     return back();
