@@ -7,7 +7,7 @@ import {letters} from '../../os/air/letters.mjs';
 
 const files=['os/Angel.html','os/angel/an-core.js?v=20261221segment','os/angel/an-fm.js?v=20261221segment',
   'os/angel/an-library.js?v=20261220lineup','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs','os/angel/partners.mjs', 'os/angel/relay.mjs', 'os/angel/relay-engine.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/shelf.mjs', 'os/angel/recording.mjs', 'os/air/voiceover.mjs', 'os/air/compressed.mjs', 'os/air/wav.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261221segment',
-  'os/angel/an-club.js?v=20261220tap','os/air/album.mjs','os/air/album.css','os/air/carry.mjs','os/air/story.css','os/air/letters.mjs','os/air/story.mjs','os/air/offline-story.mjs','os/air/original.mjs',
+  'os/angel/an-club.js?v=20261220tap','os/air/album.mjs','os/air/album.css','os/air/carry.mjs','os/air/story.css','os/air/letters.mjs','os/air/cue-index.mjs', 'os/air/story.mjs','os/air/offline-story.mjs','os/air/original.mjs',
   'os/air/music.mjs','yw-angel-room.js'];
 
 async function visit(page){
@@ -195,6 +195,17 @@ export async function verify(page,build,boot){
   assert.equal(await f.locator('.af-story audio').getAttribute('src'),null);
   if((await last.getAttribute('aria-pressed'))!=='true')await last.click();
   await f.locator('[data-mark="41"][aria-pressed=true]').waitFor();
+  // Search only local public captions even when this audio is absent.
+  await f.locator('.af-find summary').click();
+  await f.locator('.af-find [type=search]').fill('郵差 剪成');
+  await f.locator('[data-locate="tide3-36"]').click();
+  await f.locator('[data-cue="36"][aria-current=true]').waitFor();
+  assert.equal(await f.locator('.af-story audio').getAttribute('src'),null);
+  await f.locator('.af-find summary').click();
+  await f.locator('.af-find [type=search]').fill('臺呼');
+  await f.locator('[data-locate="tide2-13"]').click();
+  await f.locator('[data-episode="tide2"] [data-cue="13"][aria-current=true]').waitFor();
+  assert.equal(await f.locator('.af-story audio').getAttribute('src'),null);
   await f.locator('#ansheet .an-sh-h [data-a=close]').click();
   await star.waitFor({state:'detached'});
   await f.locator('#anmain [data-a=fm-album]').click();
