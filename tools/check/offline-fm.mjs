@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {letters} from '../../os/air/letters.mjs';
 
 const files=['os/Angel.html','os/angel/an-core.js?v=20261221slots','os/angel/an-fm.js?v=20261221dial',
-  'os/angel/an-library.js?v=20261220lineup','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs','os/angel/partners.mjs', 'os/angel/relay.mjs', 'os/angel/relay-engine.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/shelf.mjs', 'os/angel/recording.mjs', 'os/air/voiceover.mjs', 'os/air/compressed.mjs', 'os/air/wav.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261221slots',
+  'os/angel/an-library.js?v=20261220lineup','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs','os/angel/partners.mjs', 'os/angel/relay.mjs', 'os/angel/relay-engine.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/shelf.mjs', 'os/angel/recording.mjs', 'os/air/voiceover.mjs', 'os/air/compressed.mjs', 'os/air/wav.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261221return',
   'os/angel/an-club.js?v=20261221return','os/air/dial.css','os/air/dial.mjs','os/air/dial-plan.mjs','os/air/dial-engine.mjs','os/air/dial-point.mjs','os/air/dial-carry.mjs','os/air/album.mjs','os/air/album-list.mjs','os/air/mixdown.mjs','os/air/album.css','os/air/carry.mjs','os/air/story.css','os/air/letters.mjs','os/air/cue-index.mjs','os/air/repeat.mjs', 'os/air/story.mjs','os/air/offline-story.mjs','os/air/original.mjs',
   'os/air/music.mjs','yw-angel-room.js'];
 
