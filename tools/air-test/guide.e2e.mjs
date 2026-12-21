@@ -71,6 +71,9 @@ try{
   assert.equal(await q('#voice').textContent(),'試做自己的有聲版');
   assert.match(await q('#weather').innerText(),/三點，山頂有海[\s\S]+郵差[\s\S]+雙人廣播劇[\s\S]+記住這裡/);
   assert.equal(await q('a[href$=".wav"][download]').count(),4);
+  const portable=q('#portable');
+  assert.match(await portable.innerText(),/免登入[\s\S]+製作本集離線版[\s\S]+下載單檔 HTML[\s\S]+MP3/);
+  assert(await portable.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   const carry=q('#carry');
   await carry.locator('summary').tap();
   assert.match(await carry.innerText(),/隨行收聽[\s\S]+收合[\s\S]+靈動島[\s\S]+本段結束[\s\S]+本機合成[\s\S]+換帳號/);
