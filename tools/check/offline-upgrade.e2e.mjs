@@ -412,6 +412,14 @@ async function checkChat(expected) {
     }
     if (roleApps && expected===build) {
       report.roleApps=await roleApps.visit(page,build);
+      if(process.env.OFFLINE_OUTINGS==='1'){
+        const {prepareAngel}=await import('./angel-fixture.mjs');
+        const {verifyOutings}=await import('./angel-outings.mjs');
+        await prepareAngel(page);
+        await verifyOutings(page,base,()=>boot(build));
+        assert(await page.evaluate(()=>!navigator.onLine));
+        pass('斷網時從角色生命檔案回看原文，重開後仍能撤回社交足跡授權');
+      }
       if(process.env.OFFLINE_REUNION==='1'){
         const {prepareAngel}=await import('./angel-fixture.mjs');
         const {verifyReunion}=await import('./angel-reunion.mjs');
