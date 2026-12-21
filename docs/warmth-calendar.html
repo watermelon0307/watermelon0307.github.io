@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2b4566">
+<meta name="description" content="在手機選一週的行程或一件待辦，核對時區、備註與提醒，下載 .ics 副本。">
+<title>餘溫｜匯出行事曆與待辦</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#e7ecf4;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#2b4566;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#325c78}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e5edf9;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#week">開始</a><a href="#select">選行程</a><a href="#download">下載</a><a href="#task">單筆</a><a href="#single">時間</a><a href="#options">選項</a>
+</div></nav>
+<main>
+<section id="week">
+<header><span>餘溫　行事曆</span><span>01 / 06</span></header>
+<h1>選這週要帶走的行程</h1>
+<p>打開<b>工作空間 → 接下來 7 天</b>。匯出這 7 天，或點某件待辦右側的「編輯」只帶走那一件。</p>
+<figure><img src="warmth-calendar/week.png" width="390" height="844" alt="工作空間列出兩件待辦和一場社團活動，最下方有匯出按鈕。"></figure>
+<p class="note">也可到「設定 → 待辦與行事曆」，切到想看的那一週，再按「選擇本週行程匯出」。</p>
+<footer><span>匯出 · 手機操作圖</span><a href="#select">選行程</a></footer>
+</section>
+<section id="select">
+<header><span>餘溫　行事曆</span><span>02 / 06</span></header>
+<h2>只勾要匯出的項目</h2>
+<p>先看日期與時區。預設全部留白，可<b>跨頁勾選</b>。有多筆時，用「只看已選」核對這一批。</p>
+<figure><img src="warmth-calendar/select.png" width="390" height="844" alt="勾選讀書會待辦與窗邊讀詩夜，沒有選還書前的整理工作。"></figure>
+<p class="note">一檔最多 50 件，只含標題與時間。未標長度的定時項目排 30 分鐘。確定出席的社團活動才會出現，跨日只列一次。</p>
+<footer><span>匯出 · 手機操作圖</span><a href="#download">下載</a></footer>
+</section>
+<section id="download">
+<header><span>餘溫　行事曆</span><span>03 / 06</span></header>
+<h2>打開檔案，選擇匯入位置</h2>
+<p>按<b>下載 .ics</b>，到下載資料夾打開檔案。在支援分享的裝置也可用系統選單，選擇接收的 App。</p>
+<figure><img src="warmth-calendar/download.png" width="390" height="844" alt="餘溫已把檔案交給瀏覽器下載。"></figure>
+<p class="note">這是一次性的副本。匯入後請在行事曆核對，不會自動跟著改期。若匯出前行程已變動，請重新讀取、重新選擇。</p>
+<footer><span>匯出 · 手機操作圖</span><a href="#task">單筆待辦</a></footer>
+</section>
+<section id="task">
+<header><span>餘溫　行事曆</span><span>04 / 06</span></header>
+<h2>只匯出一件待辦</h2>
+<p>要附備註或鬧鐘時，先<b>編輯待辦</b>。確認時間，儲存變更後再開啟，點「匯出 .ics」。</p>
+<figure><img src="warmth-calendar/task.png" width="390" height="844" alt="已排在晚上七點十五分的待辦，編輯視窗有匯出 .ics 按鈕。"></figure>
+<p class="note">未完成並設好時間的待辦才有匯出鍵。只寫下標題時，先選擇到期時間。已完成的紀錄仍可在餘溫查閱。</p>
+<footer><span>匯出 · 手機操作圖</span><a href="#single">核對時間</a></footer>
+</section>
+<section id="single">
+<header><span>餘溫　行事曆</span><span>05 / 06</span></header>
+<h2>確認開始與結束時間</h2>
+<p>看清楚<b>當地時間</b>和時區。單筆會從到期時間起保留 30 分鐘，預設不附備註、不加提醒。</p>
+<figure><img src="warmth-calendar/single.png" width="390" height="844" alt="單筆預覽顯示讀書會待辦從十九點十五分到十九點四十五分，兩個選項都關閉。"></figure>
+<p class="note">這份檔案適合只想保留時間的情況。標題仍會帶出，若含私人資訊，請選擇只有自己看得到的行事曆。</p>
+<footer><span>匯出 · 手機操作圖</span><a href="#options">選備註與提醒</a></footer>
+</section>
+<section id="options">
+<header><span>餘溫　行事曆</span><span>06 / 06</span></header>
+<h2>備註和提醒分開決定</h2>
+<p>有寫備註時才會出現<b>附上備註</b>。也能只選「提前 30 分鐘提醒」。選好再下載。</p>
+<figure><img src="warmth-calendar/options.png" width="390" height="844" alt="備註與提醒分別打勾，顯示檔案不會自動同步。"></figure>
+<p class="note">匯入後的提醒由接收的 App 處理，請核對該 App 的設定。下載不會替你邀人，也不會把行程發到社團。</p>
+<footer><span>匯出 · 手機操作圖</span><a href="../index.html">回到餘溫</a></footer>
+</section>
+</main>
+</body>
+</html>
