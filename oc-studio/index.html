@@ -13,9 +13,11 @@
     <link rel="stylesheet" href="studio.css?v=2" />
     <link rel="stylesheet" href="viewport.css" />
     <link rel="stylesheet" href="responsive.css" />
-    <link rel="stylesheet" href="capture.css?v=2" />
+    <link rel="stylesheet" href="capture.css?v=3" />
+    <link rel="stylesheet" href="precision.css?v=1" />
+    <link rel="stylesheet" href="face-pro.css?v=1" />
     <link rel="modulepreload" href="gateway.js" />
-    <script type="module" src="studio.min.js?v=5.1"></script>
+    <script type="module" src="studio.min.js?v=6"></script>
   </head>
   <body>
     <header>
@@ -30,6 +32,14 @@
         <button id="assets" aria-haspopup="dialog"><i data-i="layers"></i><span>我的資產</span></button>
       </nav>
       <div class="utilities">
+        <button
+          id="labLaunch"
+          title="FACE STUDIO PRO · 高精度面捕"
+          aria-label="高精度面捕工作台"
+          aria-pressed="false"
+        >
+          <i data-i="scan-face"></i><span>面捕</span><b>PRO</b>
+        </button>
         <button id="wallet" title="虹幣錢包">
           <img class="gem" src="gem.svg" alt="" /><span>虹幣錢包</span>
         </button>
@@ -56,6 +66,9 @@
               </div>
               <div id="uploads"></div>
               <div id="analysis" hidden></div>
+              <button class="textAction" id="directModel">
+                <i data-i="file-box"></i>匯入現有的 VRM 或 GLB<i data-i="arrow-up-right"></i>
+              </button>
             </section>
             <section>
               <h2>
@@ -137,12 +150,25 @@
               <h2><i data-i="box"></i>角色模型</h2>
               <button class="wide" id="import">
                 <i data-i="file-box"></i><b>匯入 GLB / VRM</b>
-                <small>點選檔案或拖曳至此 · 上限 150 MB</small>
+                <small>也支援 glTF、FBX 與貼圖 · 共 300 MB</small>
               </button>
               <button class="wide" id="browseModels"><i data-i="layers"></i>從我的資產開啟</button>
               <button class="wide" id="editCapture" aria-controls="capturePanel">
                 <i data-i="scan-face"></i>臉部與手部動捕
               </button>
+              <button class="wide" id="editPro">
+                <i data-i="audio-lines"></i>高精度面捕 · Face Studio Pro
+              </button>
+              <div id="vrmExample">
+                <p>
+                  iPhone 或 iPad 請先把 .vrm 下載到「檔案」。若模型仍呈灰色，可以
+                  <button class="textAction" id="singleImport">改用單檔選取</button>。
+                </p>
+                <div class="row">
+                  <button class="textAction" id="testVRM"><i data-i="box"></i>試開星芋 VRM</button>
+                  <a href="./art/star-taro.vrm" download="Star-Taro.vrm">下載範例 ↗</a>
+                </div>
+              </div>
               <div id="metadata" hidden></div>
               <div id="modelTools" hidden>
                 <div class="tabs" id="shading">
@@ -177,8 +203,11 @@
       </aside>
       <aside id="capturePanel" aria-labelledby="captureTitle" hidden>
         <h2 id="captureTitle">
-          <i data-i="scan-face"></i>即時動捕
+          <i data-i="scan-face"></i><span id="captureHeading"><span>即時</span>動捕</span>
           <span id="captureState" role="status">未開啟</span>
+          <button id="precisionToggle" aria-pressed="false" title="切換高精度動捕，可追蹤身體及錄製角色動作">
+            <i data-i="scan-line"></i>高精度
+          </button>
           <button
             id="captureSwitch"
             class="end textAction"
@@ -194,6 +223,7 @@
           <button data-mode="face"><i data-i="scan-face"></i>臉部</button>
           <button data-mode="hands"><i data-i="hand"></i>雙手</button>
           <button data-mode="both"><i data-i="person-standing"></i>臉＋手</button>
+          <button data-mode="body" hidden><i data-i="person-standing"></i><span>全身</span></button>
         </div>
         <div class="scroll" id="captureOptions">
           <section id="chooseModel">
@@ -201,15 +231,23 @@
             <button id="demoModel">
               <span id="demoThumb" aria-hidden="true"></span>
               <span
-                ><small>臉部與雙手範例</small><b>星芋</b
+                ><small id="demoFeature">臉部與雙手範例</small><b id="demoName">星芋</b
                 ><span>載入範例角色 <i data-i="arrow-up-right"></i></span
               ></span>
+            </button>
+            <button class="wide" id="proExample">
+              <i data-i="scan-face"></i>試用高精度面捕<i data-i="arrow-up-right"></i>
+            </button>
+            <button class="wide" id="precisionExample">
+              <i data-i="person-standing"></i>試用高精度全身動捕<i data-i="arrow-up-right"></i>
             </button>
             <div class="captureButtons">
               <button class="wide" id="captureImport"><i data-i="file-box"></i>匯入模型</button>
               <button class="wide" id="captureLibrary"><i data-i="layers"></i>我的資產</button>
             </div>
-            <p>支援 VRM 和 GLB。面捕需要表情或頭部骨骼，手勢需要手腕或手指骨骼。</p>
+            <p>
+              支援 VRM 0.x / 1.0、GLB、glTF、FBX。動捕依角色已有的骨骼和表情連動。開啟高精度後可錄下角色動作。
+            </p>
           </section>
           <section id="captureMonitor" hidden>
             <div id="captureReadings">
@@ -246,6 +284,13 @@
                   </g>
                 </svg>
                 <div id="handHint" aria-hidden="true"><i data-i="hand"></i><i data-i="hand"></i></div>
+                <canvas id="faceOverlay" hidden aria-label="本機臉部特徵點"></canvas>
+                <svg id="bodyOverlay" viewBox="0 0 640 480" aria-hidden="true">
+                  <path />
+                  <path />
+                  <path />
+                  <path />
+                </svg>
                 <svg id="handOverlay" viewBox="0 0 640 480" aria-hidden="true">
                   <g id="bonesRight">
                     <path />
@@ -261,6 +306,10 @@
                 </button>
               </div>
               <div id="readouts">
+                <div id="bodyReadings" aria-label="身體追蹤" hidden>
+                  <span id="torsoState">軀幹</span><span id="armState">手臂</span
+                  ><span id="legState">下身</span>
+                </div>
                 <div id="signalMeters" aria-label="即時表情數值"></div>
                 <div
                   id="handMeters"
@@ -280,9 +329,13 @@
               </div>
             </div>
             <div id="captureSupport"></div>
+            <div id="precisionReadout" hidden>
+              <b id="sourceSize"></b><span id="trackingFPS"></span><span id="latency"></span>
+            </div>
           </section>
           <section id="captureTuning" hidden>
             <h2><i data-i="sliders-horizontal"></i>追蹤設定</h2>
+            <div id="steadyRange" hidden></div>
             <div id="captureRanges"></div>
             <div id="handRanges"></div>
             <div class="trackingSwitches">
@@ -294,6 +347,38 @@
                 >手臂跟隨<input type="checkbox" checked id="captureArms"
               /></label>
             </div>
+            <div id="bodySettings" hidden>
+              <div class="trackingSwitches">
+                <label class="row" id="torsoTracking"
+                  >軀幹跟隨<input type="checkbox" id="captureTorso" checked
+                /></label>
+                <label class="row" id="legTracking"
+                  >下身跟隨<input type="checkbox" id="captureLegs" checked
+                /></label>
+              </div>
+              <label class="poseSelector"
+                >姿勢模型
+                <select id="poseModel">
+                  <option value="full">均衡 · Full</option>
+                  <option value="heavy">精細 · Heavy</option>
+                </select>
+              </label>
+            </div>
+            <details id="precisionHelp" hidden>
+              <summary>高精度設定與訊號</summary>
+              <p id="pipelineStats"></p>
+              <p>
+                優先請求 1080p、60
+                fps，實際依裝置而定。監看列顯示影像尺寸、最慢一路的追蹤幀率與處理時間。提高穩定度可減少抖動，降低則能更快反應。
+              </p>
+              <p>
+                全身模式請讓肩、肘、腕和腿部入鏡。精細模型較吃效能。單鏡頭會估算深度，遮住的關節會漸漸回到原姿勢。
+              </p>
+              <p>
+                「錄動作」只保留角色骨骼和表情，最長 30 秒。完成後可在時間軸回放、儲存版本。GLB
+                角色可連同動作匯出編輯版。直接離開動捕會捨棄未完成的片段。
+              </p>
+            </details>
             <details id="faceMapping">
               <summary>自訂表情對應</summary>
               <label for="faceTarget">模型表情</label>
@@ -311,7 +396,18 @@
               <select id="handBone"></select>
               <button class="wide" id="clearHands"><i data-i="undo-2"></i>還原手部對應</button>
               <p>
-                方向以角色自身為準。只有手腕可轉動手掌，有指骨才能彎曲手指。手臂跟隨會用手腕位置估算手肘。儲存新版本即可保留對應。
+                方向以角色自身為準。有手腕可轉動手掌，有指骨才能彎曲手指。全身或上身模式會追蹤肩肘，其他模式依手腕位置估算手肘。儲存新版本即可保留對應。
+              </p>
+            </details>
+            <details id="bodyMapping" hidden>
+              <summary>自訂身體骨骼</summary>
+              <label for="bodySlot">動作關節</label
+              ><select id="bodySlot"></select>
+              <label for="bodyBone">模型骨骼</label
+              ><select id="bodyBone"></select>
+              <button class="wide" id="clearBody"><i data-i="undo-2"></i>還原身體對應</button>
+              <p>
+                依角色自身的左右指定。手臂請在「自訂手部骨骼」設定。四肢需要相連的上下關節。手部與頭部對應優先。
               </p>
             </details>
           </section>
@@ -342,13 +438,24 @@
           <button
             class="end"
             id="faceCapture"
-            title="即時動捕 · 臉部與雙手"
+            title="即時動捕 · 臉部、雙手與全身"
             aria-expanded="false"
             aria-controls="capturePanel"
           >
             <i data-i="scan-face"></i><span>動捕</span>
           </button>
+          <button id="dockSwitch" title="切換專業控制台" aria-controls="proDock" aria-expanded="false" hidden>
+            <i data-i="sliders-horizontal"></i><span>控制台</span>
+          </button>
           <button id="snapshot" title="拍攝與下載圖片 (P)"><i data-i="camera"></i><span>拍攝</span></button>
+          <button
+            id="recordMotion"
+            aria-pressed="false"
+            title="錄下角色動作，最多 30 秒，不存攝影機影像"
+            hidden
+          >
+            <i data-i="circle-dot"></i><span>錄動作</span>
+          </button>
           <button class="icon" id="expand" title="專注模式 (F)"><i data-i="maximize"></i></button>
           <button id="rightToggle" title="收合或展開場景設定" aria-controls="inspector">
             <i data-i="panel-right"></i><span>場景設定</span>
@@ -374,7 +481,26 @@
         </div>
         <canvas id="axis" width="144" height="144" aria-label="方向軸"></canvas>
         <div id="busy" role="status" hidden></div>
+        <button id="exitBroadcast" title="離開輸出 (Esc)" hidden><i data-i="minimize"></i>退出輸出</button>
       </div>
+      <section id="scope" aria-label="即時追蹤與效能" hidden>
+        <div class="scopeSelect">
+          <label for="scopeKey"><i data-i="activity"></i>訊號波形</label
+          ><select id="scopeKey"></select>
+        </div>
+        <div class="scopeChart">
+          <div><span id="scopeIn">輸入 —</span><span id="scopeOut">輸出 —</span><small>5 s</small></div>
+          <canvas id="scopeTrace" aria-label="最近五秒的輸入和輸出曲線"></canvas>
+        </div>
+        <div class="scopeStats">
+          <span title="最近的角色畫面渲染頻率">渲染 <b id="renderRate">—</b></span>
+          <span title="面部追蹤結果接收頻率">面捕 <b id="faceRate">—</b></span>
+          <span title="影格送出到提交角色畫面的平均時間，未含鏡頭曝光及顯示器"
+            >處理 <b id="faceDelay">—</b></span
+          >
+        </div>
+      </section>
+      <aside id="proDock" aria-label="Face Studio Pro 專業面捕控制台" hidden></aside>
       <aside class="right" id="inspector" aria-label="場景設定">
         <div class="sheetHead">
           <div class="tabs" id="sceneTabs" role="group" aria-label="場景工具">
@@ -449,7 +575,8 @@
     <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden />
     <!-- iOS Files can grey out VRM models when an extension filter is present.
          Check the selected file's contents inside the local model loader. -->
-    <input type="file" id="modelFile" hidden />
+    <input type="file" id="modelFile" multiple hidden />
+    <input type="file" id="singleModelFile" hidden />
     <dialog aria-labelledby="dialogTitle">
       <div class="modalTitle">
         <h2 id="dialogTitle"></h2>

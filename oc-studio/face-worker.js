@@ -9,17 +9,18 @@ function canvas() {
 onmessage = async ({ data }) => {
   if (data.mode) {
     try {
-      const { openDetector } = await import('./face-engine.min.js?v=2')
-      detector = await openDetector(data.mode, canvas)
-      postMessage({ ready: true })
+      const { openDetector } = await import('./face-engine.min.js?v=3')
+      detector = await openDetector(data.mode, canvas, data.options)
+      postMessage({ ready: true, compute: detector.compute })
     } catch {
       postMessage({ error: 'init' })
     }
     return
   }
   try {
-    const result = detector.detect(data.bitmap, data.time)
-    postMessage({ result })
+    const start = performance.now()
+    const result = detector.detect(data.bitmap, data.time, data.hints)
+    postMessage({ result, time: data.time, detector: performance.now() - start })
   } catch {
     postMessage({ error: 'frame' })
   } finally {

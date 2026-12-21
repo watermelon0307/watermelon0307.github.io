@@ -1,3 +1,5 @@
+import { stabilizer } from './steady.js'
+
 // Only map named joints. A mesh, a helper bone and a fingertip marker aren't
 // interchangeable with a finger joint just because they're next to one.
 export const sides = ['right', 'left']
@@ -188,8 +190,12 @@ function decode(hand, side, mirror) {
 export function handFilter() {
   let records = {},
     mirrored
-  return (detections, now, mirror = true) => {
-    if (mirror !== mirrored) records = {}
+  const steady = stabilizer()
+  return (detections, now, mirror = true, stability) => {
+    if (mirror !== mirrored) {
+      records = {}
+      steady.clear()
+    }
     mirrored = mirror
     const next = {}
     for (const raw of [...detections].sort((a, b) => b.confidence - a.confidence)) {
@@ -208,7 +214,12 @@ export function handFilter() {
       const decoded = decode(raw, side, mirror)
       if (!decoded) continue
       const old = records[side]
-      if (old && now - old.seen < 280) {
+      if (stability != null) {
+        decoded.bends = decoded.bends.map((b, i) => steady.vector(side + i, b, now, stability, 0.78))
+        decoded.wrist = steady.vector(side + 'wrist', decoded.wrist, now, stability, 5)
+        decoded.up = unit(steady.vector(side + 'up', decoded.up, now, stability, 1.35))
+        decoded.across = unit(steady.vector(side + 'across', decoded.across, now, stability, 1.35))
+      } else if (old && now - old.seen < 280) {
         const k = 1 - Math.exp(-Math.max(1, now - old.seen) / 52)
         decoded.bends = decoded.bends.map((b, i) => mix(old.bends[i], b, k))
         decoded.wrist = mix(old.wrist, decoded.wrist, k)

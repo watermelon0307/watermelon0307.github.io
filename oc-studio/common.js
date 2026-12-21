@@ -1,5 +1,5 @@
 export const $ = (id) => document.getElementById(id)
-export const icon = (id) => `<svg aria-hidden="true"><use href="icons.svg?v=4#${id}"/></svg>`
+export const icon = (id) => `<svg aria-hidden="true"><use href="icons.svg?v=5#${id}"/></svg>`
 export const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,

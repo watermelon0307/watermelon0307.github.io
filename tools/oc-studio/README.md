@@ -2,6 +2,12 @@
 
 工作室入口為 `/oc-studio/`，也能從《餘溫》的「形象」頁右上角立方體開啟。介面使用繁體中文。正式站由 Supabase 代接 Tripo，亦可自行部署 FastAPI 後端。
 
+## 匯入 VRM 與面捕
+
+* [直接選檔](https://watermelon0307.github.io/oc-studio/?v=6#vrm)可匯入自己的角色。[開啟面捕 PRO](https://watermelon0307.github.io/oc-studio/?v=6#face-pro)或[以星芋 VRM 1.0 試用](https://watermelon0307.github.io/oc-studio/?v=6#face-pro-vrm)。有手掌及手指骨骼的模型請選「臉＋手」。[全身動捕](https://watermelon0307.github.io/oc-studio/?v=6#precision-demo)可載入具備全身骨架的 GLB 範例。
+* iPhone 與 iPad 請先在「檔案」把 .vrm 下載到裝置。不要用圖片上傳區。角色和動作選檔器不指定 MIME 或副檔名篩選，選取後會檢查實際內容。即使系統將檔案識別為一般二進位檔仍可使用。
+* 詳見[動捕與模型綁定手冊](FACE-STUDIO.md)、[外部連線協定](BRIDGE.md)及[橋接工具下載頁](https://watermelon0307.github.io/oc-studio/bridge.html)。動捕功能獨立運作，不需要供應商金鑰或工作室存取碼。
+
 ## 正式站 Tripo 連線
 
 [線上工作室](https://watermelon0307.github.io/oc-studio/) 由 GitHub Pages 提供。在正式網域，生成請求會送至本專案的 Supabase Edge Function `oc-studio`。此函式只接 Tripo API v3，其他引擎可用下方的 FastAPI 版本。未取得工作室授權時，匯入、預覽、本機版本和匯出仍可使用。
@@ -39,10 +45,10 @@ python -m uvicorn server:app --host 127.0.0.1 --port 8130 --workers 1
 
 1. 選擇單張立繪、三視圖或四視角。點「使用範例」可載入「夜羽」。預設的正、側、背面是三張獨立立繪，不能自由旋轉。
 2. 點擊、拖曳或貼上 PNG、JPEG 或 WebP，單張最多 12 MiB、2,400 萬像素，寬高至少 32 像素。上傳欄位順序為正、左、背、右。送出前圖片留在瀏覽器。可查看尺寸與主色，對純色背景做邊界相連去背，或還原原圖。這項分析不辨識臉部語意。
-3. 在「角色編輯」匯入自帶貼圖的 GLB 2.0 或 VRM，最大 150 MiB。拖曳自由旋轉、平移、縮放，右側特寫可以上下移動，滾輪可調整特寫距離。頭部取景依骨骼或模型高度估算。
+3. 在「角色編輯」匯入 GLB、VRM 0.x / 1.0、glTF 2.0 或 FBX。若有獨立的 .bin 或貼圖請一起選取。選取檔案合計最多 300 MiB，本機轉換結果也受此限制。拖曳自由旋轉、平移、縮放，右側特寫可以上下移動，滾輪可調整特寫距離。頭部取景依骨骼或模型高度估算。
 4. 編輯已有網格的顯示、色彩、不透明度，以及材質支援的粗糙度和金屬度。檔案有提供才會出現形態鍵、骨骼與動畫時間軸。VRM 可讀取內附表情與彈簧骨骼。動畫可能覆寫手動骨骼姿勢。
 5. 「儲存新版本」把原始檔和編輯參數存入本機 IndexedDB。「我的資產」可開啟舊版本再次編輯，或刪除個別版本。未儲存的變更會在重載頁面或換模型時遺失。清除網站資料會移除本機版本，重要資產請另存原檔及編輯版。
-6. GLB 可匯出原始檔、編輯後 GLB、內嵌資料的 GLTF 或當前姿勢的 OBJ 幾何。編輯版以 Three.js 重建，第三方擴充和特殊材質可能無法保留。VRM 提供原檔與 OBJ。三渲二預覽、線框、描邊、場景燈光不會烘焙進模型。按「拍攝」可下載含場景或透明背景的 PNG。
+6. GLB 可匯出原始檔、編輯後 GLB、內嵌資料的 GLTF 或當前姿勢的 OBJ 幾何。編輯版以 Three.js 重建，第三方擴充和特殊材質可能無法保留。VRM 提供原檔與 OBJ，新增動作在時間軸另存為 VRMA。三渲二預覽、線框、描邊、場景燈光不會烘焙進模型。按「拍攝」可下載含場景或透明背景的 PNG。
 7. 同一網站、瀏覽器與餘溫身分下，可開啟「我的 VRM」，或將外部 VRM 原檔加入餘溫形象庫。到餘溫「形象」頁選擇角色並綁定。不同網域的 IndexedDB 無法共用。
 
 ### 取景和場景
@@ -52,7 +58,7 @@ python -m uvicorn server:app --host 127.0.0.1 --port 8130 --workers 1
 * 手機底部可展開創作或編輯工具。點「場景設定」切換面部特寫、光照及背景，操作中仍可在上方調整視角。平板直向可透過畫面上方的「場景設定」切換側欄。
 * 照片會定格拍攝時的姿勢。選「包含場景」會保留當時啟用的背景、網格、陰影及展示台。選「透明背景」只保留角色圖層，未去背的立繪仍會保留原有底圖。照片不含工具列。場景及相機設定只在目前工作階段有效。
 
-## 臉部與手部動捕
+## 標準臉部與手部動捕
 
 可[用星芋試臉部和雙手](https://watermelon0307.github.io/oc-studio/#hands-demo)、[只試面捕](https://watermelon0307.github.io/oc-studio/#capture-demo)，或[載入自己的角色](https://watermelon0307.github.io/oc-studio/#hands)。開啟連結只載入工作區。動捕不需登入、虹幣或 Tripo。
 
@@ -63,16 +69,16 @@ python -m uvicorn server:app --host 127.0.0.1 --port 8130 --workers 1
 
 ### 角色支援程度
 
-* 有手腕可轉動手掌，有指骨才能彎曲對應手指。「手臂跟隨」需要連接的上臂、前臂和手腕，會根據手腕位置和骨長估算抬手與手肘彎曲。關閉後仍會驅動手腕和指骨。單鏡頭無法精確還原手臂深度，沒有追蹤全身或直接量測手肘。
+* 有手腕可轉動手掌，有指骨才能彎曲對應手指。「手臂跟隨」需要連接的上臂、前臂和手腕，會根據手腕位置和骨長估算抬手與手肘彎曲。關閉後仍會驅動手腕和指骨。單鏡頭無法精確還原深度。標準模式不直接量測手肘，若要同步上身或下肢，請在「高精度」選「全身」。
 * 支援 VRM 人形骨架和多種常見的 GLB 骨骼名稱。若模型骨骼名稱不同，停止後展開「自訂手部骨骼」，按角色自身的左右，選擇關節和對應骨骼。一根骨骼只可分配給一個關節。可選擇「不連動」或回復自動對應。
 * 臉部支援 VRM 表情預設、未被預設綁定的形態鍵、ARKit 名稱和常見的眨眼、笑容與母音別名。名稱對不上時，停止後展開「自訂表情對應」，選擇表情和連動動作。手部和臉部的自訂對應都會隨新版本儲存。
 * 只有頭部骨骼時可以轉頭。立繪、靜態網格或缺少相應骨骼與形態鍵的生成模型無法直接做出相應動作。動捕不會建立缺少的骨架或形態鍵。效果受模型骨架軸向、綁定姿勢、蒙皮、表情覆寫規則和遮擋影響。
 
 ### 隱私和執行環境
 
-影像在瀏覽器處理，不會傳到工作室後端或生成服務。不收音、不錄影、不辨識身分。攝影機畫面、分析點位和校準基準不寫入本機版本。切換分頁、離開動捕、開啟對話框或拍照時會釋放鏡頭。PNG 只使用模型畫面和所選場景圖層。若相機遭拒，請在系統和瀏覽器確認網站權限後再按一次「開啟攝影機」。
+影像在瀏覽器處理，不會傳到工作室後端或生成服務。不收音、不錄影、不辨識身分。攝影機畫面與分析點位不寫入本機版本。面捕 PRO 會在此瀏覽器另存個人校準參數，開啟外部輸出後才會送出角色動作。切換分頁、離開動捕、開啟對話框或拍照時會釋放鏡頭。PNG 只使用模型畫面和所選場景圖層。若相機遭拒，請在系統和瀏覽器確認網站權限後再按一次「開啟攝影機」。
 
-使用 MediaPipe [Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) 和 [Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) 的 VIDEO 模式。授權後才從同網站載入相應模型和一組 WASM，首次僅臉部約 15 MB，僅雙手約 19 MB，臉加手約 23 MB。雙手模式不執行臉部分析。支援時使用 Worker，無法使用離屏 WebGL 時以較低頻率在主執行緒處理。同一時間只分析一格，兩個模型可共用同一個畫面。
+使用 MediaPipe [Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) 和 [Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) 的 VIDEO 模式。授權後才從同網站載入相應模型和一組 WASM，首次僅臉部約 15 MB，僅雙手約 19 MB，臉加手約 23 MB。雙手模式不執行臉部分析。支援時使用 Worker，無法使用離屏 WebGL 時以較低頻率在主執行緒處理。標準模式的兩個模型共用畫面。高精度模式每種偵測器獨立處理一幀，支援 [Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker)，依設定另載入 Full 或 Heavy。
 
 部署需保留 `oc-studio/vendor/face/`、`face-engine.min.js`、`face-worker.js` 和原始授權。自架伺服器須能用 `application/wasm` 傳送 WASM。變更版本前請核對套件隱私條款、模型、授權及瀏覽器實際網路請求。
 
@@ -133,12 +139,18 @@ cd tools/oc-studio
 python -m unittest -v
 npm ci
 npm run build
-node --test face-rig.test.mjs hand-rig.test.mjs
+npm run typecheck
+node --test *.test.mjs
+python build_bridge.py --check
 python -m pip install playwright
 python -m playwright install chromium
 python browser_check.py
 python browser_check.py --face
 python browser_check.py --hands
+python browser_check.py --pro
+python -m pip install -r requirements-bridge.txt
+python -m unittest -v test_bridge
+python browser_check.py --bridge
 ```
 
 動捕測試會啟動隔離的本機測試站，用畫布媒體串流檢查權限拒絕、取消、未入鏡、停止、模型按需載入和自訂對應。要測試真實辨識、校準、雙手獨立進出畫面、鏡像、VRM 和 GLB 定格結果，可在測試環境取用 MediaPipe 測試圖。測試不會啟用實體攝影機，測試圖不需加入專案。
@@ -154,7 +166,7 @@ OC_TEST_HANDS="$fixtures" python browser_check.py --hands
 rm -r "$fixtures"
 ```
 
-辨識程式的來源為 `face-engine.js`。手部訊號、配對及姿勢分別由 `oc-studio/hand-rig.js` 和 `tools/oc-studio/hand-pose.js` 處理。建置時會驗證已附的兩個模型檔並複製固定版本的執行檔。星芋是具備表情、雙臂、手腕和十指的原創範例模型，可另執行 `node companion.mjs` 重建 `oc-studio/art/star.glb`。
+辨識程式的來源為 `face-engine.js`。手部訊號、配對及姿勢分別由 `oc-studio/hand-rig.js` 和 `tools/oc-studio/hand-pose.js` 處理。建置時會驗證已附的四個追蹤模型檔並複製固定版本的執行檔。星芋是具備表情、雙臂、手腕和十指的原創範例模型，可另執行 `node companion.mjs` 重建 `oc-studio/art/star.glb`。另有 `node companion.mjs --motion` 和 `node companion.mjs --vrm` 重建巡演版 GLB 與 VRM。修改橋接工具或相關文件後請執行 `python build_bridge.py` 更新下載包。
 
 後端協議測試使用測試專用的 HTTP 傳輸，瀏覽器測試使用測試專用 GLB 與 VRM。它們不會發起付費生成。正式程式沒有示假成功的服務。前端開發原始碼在 oc-studio/，Three.js 來源在本目錄 renderer.js。修改介面模組、渲染器或圖示後，在本目錄執行 `npm run build` 並一併更新 `studio.min.js`、`renderer.min.js` 與 `icons.svg`。介面與 Three.js 分開打包，開啟模型時才載入渲染器。`gateway.js` 保持獨立，僅放公開端點。第三方授權見 oc-studio/licenses.txt。
 

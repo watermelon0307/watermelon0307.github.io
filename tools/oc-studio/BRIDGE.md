@@ -1,0 +1,103 @@
+# OC Bridge · Face Studio Pro 外部動作連線
+
+只用電腦、iPhone 或 Android 的瀏覽器進行本機面捕時，直接開啟 [Face Studio Pro](https://watermelon0307.github.io/oc-studio/?v=6#face-pro-vrm)。本工具用來連接原生 ARKit、Unity、OSC 或 VMC。程式不會存檔、開啟鏡頭或連接生成服務。
+
+## 從桌機開始
+
+需要 Python 3.11 以上版本。解壓縮後在含有 `oc_bridge.py` 的資料夾開啟終端機。原始碼在 `tools/oc-studio`。
+
+macOS 或 Linux
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-bridge.txt
+.venv/bin/python oc_bridge.py --vmc-out 39540
+```
+
+Windows PowerShell
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-bridge.txt
+.\.venv\Scripts\python.exe oc_bridge.py --vmc-out 39540
+```
+
+1. 保持終端機開啟。在同一部電腦的 Face Studio Pro 匯入角色，選「控制台 → 連線」。填入終端機上顯示的端點及本次連線碼。預設端點是 `ws://127.0.0.1:39541`。
+2. **將角色送至 VMC 接收器**。設定接收器監聽本機 UDP 39540。勾選「允許送出角色動作」後按「連線並輸出」。現在可開啟本機鏡頭，或播放角色動作。只輸出工作室已套用的骨骼與表情權重。輸出不包含原始影像、音訊、參考圖、模型本體或特徵點。
+3. **從其他裝置接收表情**。先啟動下文的 ARKit 傳送端或 OSC 來源，按「接收外部面捕」。本機鏡頭維持關閉。接收與輸出可獨立開關。
+4. 使用完畢請停止面捕、取消輸出並按 Ctrl+C 結束橋接。每次啟動重新產生連線碼。同一次執行的傳送和接收端共用這組碼。請勿貼到聊天室、網址、截圖、錄影或版本庫。
+
+網頁預設允許本站及 localhost 來源。瀏覽器若要求本機網路權限，請先確認程式與網址是自己的。若 HTTPS 網站的本機 WebSocket 被瀏覽器封鎖，可在同機用 localhost 啟動工作室，或使用受信任的 WSS。自架站可設定 `--origin https://studio.example.org`，只填受信任的來源。原生客戶端通常不帶 Origin，也必須通過連線碼驗證。不要把橋接埠轉發到公網。
+
+## iPhone ARKit
+
+這是可自行編譯的 SwiftUI 傳送端原始碼。需要支援 ARFaceTrackingConfiguration 的 iPhone、iOS 16 或以上、Mac、Xcode 和有效的開發簽章。使用手機瀏覽器時採用本機 MediaPipe，無法直接存取原生 ARKit 表情。
+
+1. 讓電腦和手機連上同一個受信任的區域網路。準備手機和電腦皆信任的 TLS 憑證，憑證的主機名稱或 IP 位址必須與網址一致。私鑰只留在橋接主機。在以下指令換成主機實際的內網 IPv4 位址與憑證路徑。
+   ```sh
+   .venv/bin/python oc_bridge.py --host 192.168.1.20 --cert fullchain.pem --key privkey.pem
+   ```
+   若憑證簽給主機名稱，請在手機和瀏覽器使用該名稱的 WSS 網址。非本機僅限私人 IPv4 網段且要求 TLS。無論 WebSocket 綁定哪個網址，OSC 仍只在橋接主機的回環介面收發。
+2. 進入 `integrations` 目錄，用 [XcodeGen](https://github.com/yonaskolb/XcodeGen) 執行 `xcodegen generate` 後開啟 `OCFace.xcodeproj`。在 Signing & Capabilities 選擇自己的 Team 並改為可用的 Bundle Identifier。也可在 Xcode 建立 iPhone SwiftUI 應用程式，加入 `FaceSource.swift`，以 `FaceSourceView()` 為入口並依 `project.yml` 設定相機、本機網路用途說明及直向顯示。只保留一個 @main。
+3. 在實機 Build and Run。輸入 WSS 網址和連線碼，確認裝置後按「連線並開啟前置相機」。握持直向並保持自然表情，第一幀有效臉部位置為位移原點。傳送端在本機取得 ARFaceAnchor，送出係數、相對位置和角度。追蹤中斷或進入背景會停止相機。
+4. 在電腦工作台的「連線」使用相同的 WSS 端點和本次連線碼，按「接收外部面捕」。進入「校準」取得個人基準。舌頭要有裝置輸入 `tongueOut` 及模型目標才有反應。瀏覽器端的鏡像開關會變換左右。先關掉鏡像做單側動作，再依直播需要調整。
+5. 原生專案需要實機測試權限、角度、方向、簽章、TLS 和效能。網頁端偵測不依賴此專案。
+
+## Unity 接收
+
+將 `integrations/OCAvatarReceiver.cs` 放到 Unity 2022.3 或更新的桌面專案。把元件加到同款角色的根物件，讓角色以綁定姿勢初始化。指定 Humanoid Animator，在執行期間透過自己的本機介面呼叫 `Connect(code)`，並在工作室開啟「角色輸出」。用 `Disconnect()` 中止。連線碼不能寫入場景或程式碼。Unity WebGL 不支援這個 .NET WebSocket 客戶端。
+
+元件在 LateUpdate 套用每幀相對於初始姿勢的本地旋轉和位移，將 Three.js 右手座標轉換為 Unity 座標，並用 BlendShape 名稱比對 0 至 100 的權重。可用 `aliases` 將 VRM 表情名稱映到特定形態鍵，`strength` 調整整體強度，`positionScale` 修正模型尺寸。若另一個動畫、IK、VRM 元件也會寫入同一關節，需調整執行順序。接收範例不會自動重綁任意骨架或重建 VRM 的材質表情，請在目標 Unity 專案核對綁定姿勢和軸向。中斷或超過 0.55 秒沒有資料會還原初始狀態。
+
+## OSC 和 VMC
+
+可同時開啟各通道，也可省略不用的旗標。避免用相同埠號把輸出接回輸入。OSC 為本機 UDP，無連線碼，請只在可信任的電腦使用。
+
+```sh
+.venv/bin/python oc_bridge.py --osc-in 39539 --vmc-out 39540 --osc-out 39542
+```
+
+| 方向 | 路徑 | 參數 |
+| --- | --- | --- |
+| 輸入 | `/oc/face/<名稱>` 或 `/avatar/parameters/<名稱>` | 一個浮點權重，例如 `eyeBlinkLeft` |
+| 輸入 | `/oc/angles` | 俯仰、偏航、側傾，單位為度 |
+| 輸入 | `/oc/position` | 右手座標 X、Y、Z，單位為公分 |
+| 輸入 | `/oc/tracked` | 送整數 0 表示失去追蹤 |
+| 輸出 | `/oc/bone` | 名稱、局部 XYZ、四元數 XYZW |
+| 輸出 | `/oc/expression` | 名稱、0 至 1 的權重 |
+| 輸出 | `/oc/apply` | 本幀結束 |
+
+VMC 輸入支援 `/VMC/Ext/Blend/Val`、`/VMC/Ext/Blend/Apply` 和 `/VMC/Ext/Bone/Pos` 的 Head。輸入使用 Unity 座標，頭部位置以公尺為單位。只接收頭部與表情資料。建議來源每幀傳送完整表情，放鬆時也傳零值。OSC 每批最多等候 12 毫秒。VMC 輸出包含 OK、T、Bone/Pos、Blend/Val 及 Blend/Apply。每個 UDP bundle 上限 1200 位元組，可跨多包傳送一幀。不同軟體支援的 VMC 子集和表情名稱可能不同。
+
+## WebSocket v1
+
+連線後六秒內傳送一個 UTF-8 JSON 物件。程式回傳 `{"type":"ready","version":1}` 後才交換資料。請把範例中的 TOKEN 換成當次的連線碼。
+
+```json
+{"type":"hello","version":1,"role":"source","token":"TOKEN"}
+```
+
+| role | 用途 |
+| --- | --- |
+| source | 手機或其他裝置傳送追蹤資料，每次限一個來源 |
+| input | 瀏覽器接收追蹤資料 |
+| output | 瀏覽器傳送套用後的角色姿勢，每次限一個輸出來源 |
+| viewer | Unity 或其他用戶端接收角色姿勢 |
+
+輸入範例中的角度依序為 X、Y、Z，旋轉順序 ZYX，位置使用相機座標公分，quality 為 0 至 1。支援 `face`、`arkit`、`osc` 和 `vmc`。係數接受 MediaPipe / ARKit lowerCamelCase。也接受 `blendShapes` 欄位和少量通用 VRM 表情別名。遮擋時請傳送 `{"type":"face","tracked":false}`。
+
+```json
+{"type":"arkit","angles":[0,0,0],"position":[0,0,0],"scores":{"eyeBlinkLeft":0,"mouthSmileRight":0},"quality":1}
+```
+
+輸出範例使用角色局部座標及 XYZW 四元數。delta 和 offset 是相對於綁定姿勢的變換。橋接程式的 time 是單調時鐘毫秒值，勿用它和其他裝置的絕對時間比較。中止時傳送 `{"type":"stopped","version":1}`。
+
+```json
+{"type":"avatar","version":1,"time":0,"bones":[{"name":"head","position":[0,0,0],"rotation":[0,0,0,1],"delta":[0,0,0,1],"offset":[0,0,0]}],"expressions":[{"name":"blinkLeft","weight":0}]}
+```
+
+工作室限制輸出頻率與佇列長度，避免積壓。每幀最多 300 個骨骼和 440 個表情，以工作室輸出選取的子集為準。WebSocket 橋接限制單訊息 256 KiB。瀏覽器會略過超大的訊息。連線結束後若角色仍然靜止，請檢查接收軟體、模型綁定、連線碼和防火牆。
+
+## 測試
+
+在橋接目錄執行 `.venv/bin/python -m unittest -v test_bridge`。完整專案另有 `python browser_check.py --bridge`，涵蓋接收、輸出、十步校準、取消採樣、重連和錄製動作。測試使用固定協定資料，不會開啟實體鏡頭。測試結果無法證明原生 iPhone、Unity 或第三方直播軟體的相容性。

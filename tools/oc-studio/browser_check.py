@@ -251,11 +251,34 @@ if __name__ == "__main__":
                 except OSError:
                     time.sleep(0.1)
             with sync_playwright() as playwright:
+                args = ["--enable-unsafe-swiftshader"]
+                windowed = os.environ.get("OC_TEST_X11") == "1"
+                if windowed:
+                    args.extend(
+                        ["--use-gl=angle", "--use-angle=gl", "--ignore-gpu-blocklist"]
+                    )
+                if "--benchmark" in sys.argv:
+                    from pro_benchmark import camera_options
+
+                    args.extend(camera_options())
                 browser = playwright.chromium.launch(
                     executable_path=shutil.which("chromium"),
-                    args=["--enable-unsafe-swiftshader"],
+                    headless=not windowed,
+                    args=args,
                 )
-                if "--hands" in sys.argv:
+                if "--benchmark" in sys.argv:
+                    from pro_benchmark import exercise as run_benchmark
+
+                    run_benchmark(browser, url + "/oc-studio/", folder)
+                elif "--bridge" in sys.argv:
+                    from bridge_check import exercise as exercise_bridge
+
+                    exercise_bridge(browser, url + "/oc-studio/", folder)
+                elif "--pro" in sys.argv:
+                    from pro_check import exercise as exercise_pro
+
+                    exercise_pro(browser, url + "/oc-studio/", folder)
+                elif "--hands" in sys.argv:
                     from hand_check import exercise as exercise_hands
 
                     exercise_hands(browser, url, folder)

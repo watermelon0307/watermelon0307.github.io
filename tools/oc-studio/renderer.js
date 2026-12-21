@@ -6,8 +6,39 @@ import { OBJExporter } from 'three/addons/exporters/OBJExporter.js'
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
-import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm'
-import { bindHands } from './hand-pose.js'
+export { convertFBX } from './pro/fbx.ts'
+import { VRMLoaderPlugin, VRMUtils, VRMMetaLoaderPlugin } from '@pixiv/three-vrm'
+import { bindHands, restPose } from './hand-pose.js'
+import { bindBody } from './body-pose.js'
+import { RenderQuality } from './pro/quality.ts'
+import { AvatarController } from './pro/avatar.ts'
+import { PhysicsController } from './pro/physics.ts'
+import { configureExpressions } from './pro/vrm-expressions.ts'
+import { gestureTake } from './pro/gestures.ts'
+import { startTake, motionClip } from './takes.js'
+import { writeVRMA, readVRMA, retargetVRMA } from './pro/vrma.ts'
+
+// Skip 4x multisampling only on known CPU rasterizers. Do not retain or
+// report a hardware identifier. Use the normal quality if the check fails.
+let software
+function cpuRasterizer() {
+  if (software != null) return software
+  let gl
+  try {
+    gl = document.createElement('canvas').getContext('webgl2')
+    const ext = gl?.getExtension('WEBGL_debug_renderer_info')
+    software =
+      !!ext &&
+      /llvmpipe|swiftshader|softpipe|software rasterizer|microsoft basic render/i.test(
+        gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),
+      )
+  } catch {
+    software = false
+  } finally {
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  }
+  return software
+}
 
 // A small studio panorama gives metallic PBR surfaces something to reflect.
 function studioLight() {
@@ -38,7 +69,8 @@ function glbDocument(data) {
   )
     throw Error('無法辨識 GLB 2.0 格式')
   const length = header.getUint32(12, true)
-  if (length > 20 * 1024 * 1024 || length > data.byteLength - 20) throw Error('GLB 索引過大或不完整')
+  if (header.getUint32(16, true) !== 0x4e4f534a) throw Error('缺少 GLB 模型索引')
+  if (length > 24 * 1024 * 1024 || length > data.byteLength - 20) throw Error('GLB 索引過大或不完整')
   const doc = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 20, length)))
   if ([...(doc.buffers || []), ...(doc.images || [])].some((o) => o.uri && !o.uri.startsWith('data:')))
     throw Error('請使用已嵌入所有貼圖與網格的模型')
@@ -102,6 +134,10 @@ function objExport(root) {
 export async function openModel(blob, onAxis, onTime) {
   const data = await blob.arrayBuffer()
   const doc = glbDocument(data)
+  if (doc.extensions?.VRMC_vrm_animation)
+    throw Error('這是 VRMA 動作檔。請先匯入 VRM 角色，再從「動作」匯入 VRMA。')
+  const id = globalThis.crypto?.subtle ? new Uint8Array(await crypto.subtle.digest('SHA-256', data)) : null
+  const modelKey = id ? Array.from(id, (n) => n.toString(16).padStart(2, '0')).join('') : null
   const manager = new T.LoadingManager()
   manager.setURLModifier((url) => {
     if (/^blob:|^data:/.test(url)) return url
@@ -111,8 +147,21 @@ export async function openModel(blob, onAxis, onTime) {
   loader.setMeshoptDecoder(MeshoptDecoder)
   const draco = new DRACOLoader().setDecoderPath(new URL('./draco/', import.meta.url).href)
   loader.setDRACOLoader(draco)
-  if (doc.extensions?.VRM || doc.extensions?.VRMC_vrm)
-    loader.register((parser) => new VRMLoaderPlugin(parser))
+  const vrmTag = doc.extensions?.VRMC_vrm ? 'VRMC_vrm' : doc.extensions?.VRM ? 'VRM' : ''
+  if (vrmTag) {
+    loader.register((parser) => {
+      // Several existing exporters include VRM data but omit extensionsUsed.
+      // Normalize only the in-memory parse. The original file stays intact.
+      const used = (parser.json.extensionsUsed ??= [])
+      if (!used.includes(vrmTag)) used.push(vrmTag)
+      return new VRMLoaderPlugin(parser, {
+        metaPlugin: new VRMMetaLoaderPlugin(parser, {
+          acceptLicenseUrls: ['https://vrm.dev/licenses/1.0/', 'https://vrm.dev/licenses/1.0'],
+          needThumbnailImage: false,
+        }),
+      })
+    })
+  }
   let gltf
   try {
     gltf = await loader.parseAsync(data, '')
@@ -121,6 +170,7 @@ export async function openModel(blob, onAxis, onTime) {
   }
   const root = gltf.scene,
     vrm = gltf.userData.vrm
+  if (vrmTag && !vrm) throw Error('VRM 資料不完整，請檢查版本、授權與必要的人形骨骼')
   if (vrm) VRMUtils.rotateVRM0(vrm)
   const scene = new T.Scene(),
     frame = new T.Group()
@@ -176,6 +226,7 @@ export async function openModel(blob, onAxis, onTime) {
       }
       shapes.push({
         name,
+        expression,
         available: expression.binds.some((b) => !b.primitives || (b.primitives.length && b.weight !== 0)),
         get: () => vrm.expressionManager.getValue(name),
         set: (n) => vrm.expressionManager.setValue(name, n),
@@ -187,6 +238,8 @@ export async function openModel(blob, onAxis, onTime) {
       if (bound.get(node)?.has(index)) continue
       shapes.push({
         name,
+        node,
+        index,
         get: () => node.morphTargetInfluences[index],
         set: (n) => (node.morphTargetInfluences[index] = n),
       })
@@ -197,6 +250,8 @@ export async function openModel(blob, onAxis, onTime) {
     : bones.map((node, i) => ({ node, name: node.name || '骨骼 ' + (i + 1) }))
   for (const j of joints) {
     j.base = j.node.quaternion.clone()
+    j.home = j.node.position.clone()
+    j.savedPosition = j.home.clone()
     j.angles = [0, 0, 0]
   }
   function pose(i, angles) {
@@ -207,14 +262,24 @@ export async function openModel(blob, onAxis, onTime) {
       .multiply(new T.Quaternion().setFromEuler(new T.Euler(...angles.map(T.MathUtils.degToRad))))
     mark()
   }
+  const quality = new RenderQuality(meshes)
+  const physics = new PhysicsController(joints, vrm, configureExpressions(vrm?.expressionManager, shapes))
+  let onRender
   // Overlay camera input after the animation mixer and before VRM evaluates its
   // expressions. Keep the editor pose untouched until an explicit freeze.
   let faceLayer
-  const prepareHands = bindHands(joints, vrm ? [] : meshes, root)
-  function beginCapture(links, headIndex, handLayout, arms) {
-    const hands = prepareHands(handLayout, arms)
+  const rest = restPose(joints, vrm ? [] : meshes, root)
+  const prepareHands = bindHands(joints, [], root, rest)
+  function beginCapture(links, headIndex, handLayout, arms, bodyLayout, channels, pro) {
+    physics.beforeFrame()
+    const body = bindBody(joints, rest, bodyLayout, channels)
+    const hands = prepareHands(handLayout, arms && !body)
+    const avatar = pro
+      ? new AvatarController(joints, shapes, links, pro.bones, pro.options, vrm, !!body)
+      : null
     const headJoint = joints[headIndex]
     const original = headJoint?.node.quaternion.clone()
+    const headWorld = headJoint?.node.getWorldQuaternion(new T.Quaternion())
     const turn = new T.Quaternion(),
       euler = new T.Euler()
     const targets = links.flatMap((key, i) =>
@@ -229,13 +294,20 @@ export async function openModel(blob, onAxis, onTime) {
     }
     function apply(final = false) {
       if (!frame) return
-      if (frame.faceActive && (!final || frame.faceVisible)) {
+      body?.apply(frame, final)
+      if (avatar) avatar.apply(frame, final)
+      else if (frame.faceActive && (!final || frame.faceVisible)) {
         droveFace = true
         for (const { shape, key } of targets) shape.set(frame.values[key])
         if (headJoint) {
           const [x, y, z] = frame.angles.map(T.MathUtils.degToRad)
           turn.setFromEuler(euler.set(x, y, z, 'ZYX'))
-          headJoint.node.quaternion.copy(original).multiply(turn)
+          if (body && headJoint.node.parent) {
+            // The face detector measures head orientation in camera space.
+            // Compensate for any parent movement already applied to the torso.
+            const parent = headJoint.node.parent.getWorldQuaternion(new T.Quaternion())
+            headJoint.node.quaternion.copy(parent.invert()).multiply(turn).multiply(headWorld).normalize()
+          } else headJoint.node.quaternion.copy(original).multiply(turn)
         }
       } else if (droveFace) {
         resetFace()
@@ -245,6 +317,7 @@ export async function openModel(blob, onAxis, onTime) {
     faceLayer = apply
     return {
       update(next) {
+        physics.beforeFrame()
         frame = next
         apply()
         mark()
@@ -252,29 +325,54 @@ export async function openModel(blob, onAxis, onTime) {
       end(keep) {
         if (faceLayer !== apply) return
         faceLayer = null
+        physics.beforeFrame()
         if (keep && frame) {
           animate(-1, false)
           apply(true)
-          const retained = hands?.retained() ?? []
+          const retained = [
+            ...(body?.retained() ?? []),
+            ...(hands?.retained() ?? []),
+            ...(avatar?.retained ?? []),
+          ]
           if (headJoint && droveFace) retained.push(headIndex)
           for (const index of retained) {
             const joint = joints[index]
             const q = joint.base.clone().invert().multiply(joint.node.quaternion)
             const angles = euler.setFromQuaternion(q, 'XYZ').toArray().slice(0, 3).map(T.MathUtils.radToDeg)
             pose(index, angles)
+            joint.savedPosition.copy(joint.node.position)
           }
         } else {
-          resetFace()
+          if (avatar) avatar.restore()
+          else resetFace()
+          body?.restore()
           hands?.restore()
           if (action) mixer.update(0)
         }
-        vrm?.update(0)
+        physics.updateVRM(0)
         mark()
       },
     }
   }
   const animations = gltf.animations,
     mixer = new T.AnimationMixer(root)
+  const embedded = animations.length,
+    takes = []
+  function appendTake(take) {
+    if (!take) return -1
+    const name = take.name || '動捕 ' + (takes.length + 1) + ' · ' + take.times.at(-1).toFixed(1) + ' 秒'
+    const recorded = motionClip(take, joints, shapes, name)
+    if (!recorded) return -1
+    takes.push({ ...take, name })
+    return animations.push(recorded) - 1
+  }
+  function deleteTake(i) {
+    if (i < embedded || i >= animations.length) return
+    animate(-1, false)
+    mixer.uncacheClip(animations[i])
+    animations.splice(i, 1)
+    takes.splice(i - embedded, 1)
+  }
   const camera = new T.PerspectiveCamera(30, 1, 0.01, 200)
   const detail = camera.clone()
   const ambient = new T.HemisphereLight(0xffffff, 0xbab5d6, 1.7)
@@ -284,7 +382,11 @@ export async function openModel(blob, onAxis, onTime) {
   scene.add(ambient, key, rim)
   let renderer
   try {
-    renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' })
+    renderer = new T.WebGLRenderer({
+      alpha: true,
+      antialias: !cpuRasterizer(),
+      powerPreference: 'high-performance',
+    })
   } catch {
     throw Error('此瀏覽器無法啟用 WebGL 2，請開啟硬體加速後重試')
   }
@@ -329,8 +431,13 @@ export async function openModel(blob, onAxis, onTime) {
     if (outline) effect.render(scene, cam)
     else renderer.render(scene, cam)
   }
-  function paint() {
+  let dynamicScale = 1,
+    lastDetail = 0,
+    resizePending = false
+  let exporting = false
+  function paint(full = false) {
     dirty = false
+    quality.usePreview(!full && !exporting && quality.slow && !!(onRender || faceLayer))
     const canvas = renderer.domElement
     const delta = camera.position.clone().sub(controls.target).normalize()
     const target = facePoint()
@@ -341,7 +448,14 @@ export async function openModel(blob, onAxis, onTime) {
     detail.lookAt(target)
     const sw = Math.min(canvas.width, secondary.width),
       sh = Math.min(canvas.height, secondary.height)
-    if (sw && sh) {
+    const now = performance.now()
+    if (
+      quality.detail &&
+      sw &&
+      sh &&
+      ((!onRender && !faceLayer) || now - lastDetail >= (quality.slow ? (software ? 405 : 270) : 32))
+    ) {
+      lastDetail = now
       detail.aspect = sw / sh
       detail.updateProjectionMatrix()
       renderer.setViewport(0, 0, sw, sh)
@@ -351,6 +465,7 @@ export async function openModel(blob, onAxis, onTime) {
     }
     renderer.setViewport(0, 0, canvas.width, canvas.height)
     draw(camera)
+    onRender?.(performance.now())
     const foot = vec(0, -size.y * 0.5, 0).project(camera)
     onAxis(
       controls.getAzimuthalAngle(),
@@ -362,18 +477,50 @@ export async function openModel(blob, onAxis, onTime) {
   function loop(time) {
     if (!active) return
     raf = requestAnimationFrame(loop)
-    if (document.hidden || time - prev < 16) return
-    const dt = Math.min((time - prev) * 0.001, 0.06)
+    if (document.hidden || time - prev < (onRender ? 6 : 15)) return
+    // Limit the pixel cost only while simultaneous inference and rendering
+    // cannot keep up. Restore full quality for editing and still photos.
+    const frameMs = time - prev
+    const realtime = !!(faceLayer || onRender)
+    quality.sample(frameMs, realtime)
+    const shortSide = Math.min(viewport.clientWidth, viewport.clientHeight)
+    const budget = software ? 0.55 : 0.64
+    const targetScale =
+      realtime && quality.slow
+        ? Math.min(
+            1,
+            Math.max(budget, (software ? 316 : 360) / Math.max(1, shortSide)),
+            1.1 / devicePixelRatio,
+          )
+        : 1
+    if (dynamicScale !== targetScale || resizePending) {
+      dynamicScale = targetScale
+      resizeCanvases()
+    }
+    const dt = Math.min(frameMs * 0.001, 0.06)
     prev = time
+    physics.beforeFrame()
     controls.update()
     if (action && !action.paused) {
-      mixer.update(dt)
+      mixer.update(Math.min(frameMs * 0.001, 0.5))
       faceLayer?.()
       onTime(action.time)
       mark()
     }
-    if (vrm) {
-      vrm.update(dt)
+    if (physics.tick(dt, !!action && !action.paused)) mark()
+    if (
+      vrm &&
+      (dirty ||
+        vrm.springBoneManager?.joints.size ||
+        vrm.lookAt?.target ||
+        vrm.materials?.some(
+          (m) =>
+            m.uniforms?.uvAnimationScrollXSpeedFactor?.value ||
+            m.uniforms?.uvAnimationScrollYSpeedFactor?.value ||
+            m.uniforms?.uvAnimationRotationSpeedFactor?.value,
+        ))
+    ) {
+      physics.updateVRM(dt)
       mark()
     }
     if (dirty) paint()
@@ -389,9 +536,11 @@ export async function openModel(blob, onAxis, onTime) {
     mark()
   }
   function resizeCanvases() {
+    resizePending = false
+    lastDetail = -Infinity
     const w = viewport.clientWidth,
       h = viewport.clientHeight,
-      dpr = Math.min(devicePixelRatio, 2, 2400 / Math.max(w, h))
+      dpr = dynamicScale * Math.min(devicePixelRatio, 2, 2400 / Math.max(w, h))
     if (!w || !h) return
     renderer.setSize(Math.round(w * dpr), Math.round(h * dpr), false)
     const previous = fittedDistance()
@@ -427,9 +576,11 @@ export async function openModel(blob, onAxis, onTime) {
   }
   function state() {
     return {
+      takes: takes.slice(),
       mode,
       outline,
       pose: joints.map((j) => j.angles),
+      positions: joints.map((j) => j.savedPosition.toArray()),
       parts: parts.map((p) => ({ ...materialInfo(p.material), visible: p.node.visible })),
       shapes: shapes.map((s) => s.get()),
       clip,
@@ -437,9 +588,21 @@ export async function openModel(blob, onAxis, onTime) {
     }
   }
   function restore(s) {
+    animate(-1, false)
+    while (animations.length > embedded) deleteTake(animations.length - 1)
+    for (const take of s.takes || []) appendTake(take)
     s.pose?.forEach((angles, i) => pose(i, angles))
-    animate(s.clip, false)
-    if (action) mixer.setTime(s.time)
+    joints.forEach((j, i) => {
+      j.savedPosition.copy(j.home)
+      if (s.positions?.[i]?.length === 3 && s.positions[i].every(Number.isFinite))
+        j.savedPosition.fromArray(s.positions[i])
+      j.node.position.copy(j.savedPosition)
+    })
+    animate(s.clip < animations.length ? s.clip : -1, false)
+    if (action) {
+      action.time = s.time || 0
+      mixer.update(0)
+    }
     s.parts.forEach((val, i) => {
       const p = parts[i]
       applyMaterial(p.material, val)
@@ -451,6 +614,43 @@ export async function openModel(blob, onAxis, onTime) {
   }
   return {
     kind: vrm ? 'VRM' : 'GLB',
+    modelKey,
+    vrmVersion: vrm?.meta?.metaVersion,
+    physics: physics.info,
+    quality(level = 'auto', detail = true) {
+      quality.quality = level
+      quality.detail = detail
+      if (!onRender && !faceLayer) quality.usePreview(false)
+      mark()
+    },
+    previewMode: () => (quality.slow ? '省電畫質' : '完整畫質'),
+    dynamics: (map, settings) => {
+      physics.configure(map, settings)
+      mark()
+    },
+    monitor: (fn) => {
+      onRender = fn
+      mark()
+    },
+    renderCanvas: renderer.domElement,
+    streamPose: () => {
+      const bones = joints.slice(0, 300).map(({ node, name, base, home }) => ({
+        name: name.slice(0, 90),
+        rotation: node.quaternion.toArray(),
+        position: node.position.toArray(),
+        delta: base.clone().invert().multiply(node.quaternion).toArray(),
+        offset: node.position.clone().sub(home).toArray(),
+      }))
+      const expressions = shapes
+        .flatMap((s, i) =>
+          s.available === false ? [] : [{ name: s.name.slice(0, 90), index: i, weight: s.get() || 0 }],
+        )
+        .slice(0, 440)
+      return { bones, expressions }
+    },
+    playing: () => !!action && !action.paused,
+    selectedClip: () => clip,
+    refresh: mark,
     parts,
     shapes,
     shapeCount: shapes.filter((s) => s.available !== false).length,
@@ -458,6 +658,45 @@ export async function openModel(blob, onAxis, onTime) {
     joints,
     pose,
     beginCapture,
+    startTake(ids, links) {
+      if (action) {
+        // Bake the animation beneath the live layer, including preset
+        // arm gestures. Do not allocate tracks for unrelated bones.
+        const paths = new Set(
+          animations[clip].tracks.map((t) => T.PropertyBinding.parseTrackName(t.name).nodeName),
+        )
+        const has = (node) => node && (paths.has(node.uuid) || paths.has(node.name))
+        ids = ids.slice()
+        links = links.slice()
+        joints.forEach(({ node }, i) => {
+          if (has(node)) ids.push(i)
+        })
+        shapes.forEach(({ expression, node }, i) => {
+          if (has(node) || has(expression)) links[i] = 'clip'
+        })
+      }
+      return startTake(joints, shapes, ids, links)
+    },
+    motionFile(index = clip) {
+      if (!vrm || index < embedded || !takes[index - embedded]) throw Error('請先選擇一段 VRM 動作')
+      return writeVRMA(takes[index - embedded], joints, shapes, vrm.meta.metaVersion)
+    },
+    async importMotion(file) {
+      if (!vrm) throw Error('請先載入 VRM 角色')
+      if (!file || file.size > 32 * 1024 ** 2) throw Error('請選擇 32 MB 以內的 VRMA')
+      const bytes = await file.arrayBuffer()
+      const source = await readVRMA(bytes, glbDocument(bytes))
+      const title = file.name.replace(/\.vrma$/i, '').slice(0, 52)
+      const { take, unbound } = retargetVRMA(source, vrm, joints, shapes, 'VRMA · ' + title)
+      if (!active) throw Error('角色已更換，請在目前模型重新匯入')
+      const index = appendTake(take)
+      if (index < 0) throw Error('目前模型沒有可套用的動作')
+      return { index, unbound }
+    },
+    addGesture: (arms, kind) => appendTake(gestureTake(rest, arms, kind)),
+    appendTake,
+    deleteTake,
+    embedded,
     bones: bones.length,
     triangles,
     state,
@@ -490,7 +729,11 @@ export async function openModel(blob, onAxis, onTime) {
         faceHeight = T.MathUtils.clamp(faceHeight * Math.exp(e.deltaY * 0.001), 0.12, 1.5)
         mark()
       }
-      resize = new ResizeObserver(resizeCanvases)
+      // Changing a WebGL drawing buffer clears the previous image. Resize
+      // just before the next paint to avoid a blank frame on mobile WebKit.
+      resize = new ResizeObserver(() => {
+        resizePending = true
+      })
       resize.observe(surface)
       resize.observe(face)
       resizeCanvases()
@@ -567,16 +810,30 @@ export async function openModel(blob, onAxis, onTime) {
       }
     },
     capture(c) {
-      const src = renderer.domElement
-      c.width = src.width
-      c.height = src.height
-      vrm?.update(0)
-      paint()
-      c.getContext('2d').drawImage(src, 0, 0)
+      const low = dynamicScale
+      try {
+        if (low !== 1 || resizePending) {
+          dynamicScale = 1
+          resizeCanvases()
+        }
+        const src = renderer.domElement
+        c.width = src.width
+        c.height = src.height
+        physics.updateVRM(0)
+        paint(true)
+        c.getContext('2d').drawImage(src, 0, 0)
+      } finally {
+        if (low !== 1) {
+          dynamicScale = low
+          resizePending = true
+        }
+      }
     },
     async export(fmt) {
       if (!parts.some((p) => p.node.visible)) throw Error('請至少顯示一個網格')
       const old = mode
+      exporting = true
+      quality.usePreview(false)
       try {
         shade(0)
         scene.updateMatrixWorld(true)
@@ -599,11 +856,13 @@ export async function openModel(blob, onAxis, onTime) {
           type: binary ? 'model/gltf-binary' : 'model/gltf+json',
         })
       } finally {
+        exporting = false
         shade(old)
       }
     },
     dispose() {
       active = false
+      onRender = null
       faceLayer = null
       cancelAnimationFrame(raf)
       resize?.disconnect()

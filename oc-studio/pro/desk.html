@@ -1,0 +1,361 @@
+<div id="proHead">
+  <span id="dockGrip"><i data-i="grip-vertical"></i><strong>FACE STUDIO</strong><b>PRO</b></span>
+  <select id="screenChoice" aria-label="專業工具"></select>
+  <button class="icon end" id="undock" title="浮動控制台，拖曳標題移動">
+    <i data-i="panels-right-bottom"></i>
+  </button>
+  <button class="icon" id="closeDesk" title="收合控制台"><i data-i="x"></i></button>
+</div>
+<div id="proTools" role="group" aria-label="面捕工具">
+  <button data-tool="camera"><i data-i="video"></i>鏡頭</button>
+  <button data-tool="model"><i data-i="box"></i>模型</button>
+  <button data-tool="calibration"><i data-i="scan-face"></i>校準</button>
+  <button data-tool="map"><i data-i="sliders-horizontal"></i>映射</button>
+  <button data-tool="expressions"><i data-i="smile"></i>表情</button>
+  <button data-tool="physics"><i data-i="waves"></i>物理</button>
+  <button data-tool="motion"><i data-i="person-standing"></i>動作</button>
+  <button data-tool="scene"><i data-i="mountain"></i>場景</button>
+  <button data-tool="output"><i data-i="monitor"></i>輸出</button>
+  <button data-tool="connect"><i data-i="plug-zap"></i>連線</button>
+</div>
+<div class="scroll" id="proScroll">
+  <section id="proEmpty" hidden>
+    <h2><i data-i="box"></i>載入一個 3D 角色</h2>
+    <p>匯入 VRM 0.x / 1.0、GLB、glTF 或 FBX，掃描可用的表情與骨骼。你也可以先用星芋試試。</p>
+    <button class="primary" id="startExample">載入星芋 · 巡演</button>
+    <button class="wide" id="testVRMPro">開啟 VRM 1.0 範例</button>
+    <button class="wide" id="chooseLocal">從裝置匯入</button>
+  </section>
+  <section data-screen="camera">
+    <h2>
+      <i data-i="video"></i>影像來源<button
+        class="icon end"
+        id="refreshCameras"
+        title="重新取得本機攝影機清單"
+      >
+        <i data-i="refresh-cw"></i>
+      </button>
+    </h2>
+    <label for="cameraDevice">使用裝置</label>
+    <select id="cameraDevice" class="beforeLive">
+      <option value="default">前置或預設攝影機</option>
+      <option value="environment">後置攝影機</option>
+    </select>
+    <div class="duo">
+      <label
+        >目標畫質<select class="beforeLive" id="proSize">
+          <option value="1080">1080p</option>
+          <option value="720">720p</option>
+          <option value="480">480p</option>
+        </select></label
+      >
+      <label
+        >辨識運算<select class="beforeLive" id="proCompute">
+          <option value="CPU">CPU · 相容</option>
+          <option value="GPU">GPU · 加速</option>
+        </select></label
+      >
+    </div>
+    <p id="cameraNote">
+      目標 60 fps，實際依硬體而定。GPU 無法啟動時會改用 CPU。攝影機僅在你按下開啟後啟動，影像在裝置內處理。
+    </p>
+    <label for="proRender">預覽畫質</label>
+    <select id="proRender">
+      <option value="auto">自動 · 依流暢度調整</option>
+      <option value="full">完整畫質</option>
+      <option value="fast">省電畫質</option>
+    </select>
+    <label class="row">同步面部特寫<input id="showDetail" type="checkbox" checked /></label>
+    <label class="row">顯示臉部特徵點<input id="drawPoints" type="checkbox" checked /></label>
+    <div class="recap" id="signalStats" aria-label="即時追蹤品質">
+      <span>特徵點<b id="landmarkCount">—</b></span>
+      <span>輸入係數<b id="blendCount">—</b></span>
+      <span>入鏡品質<b id="qualityScore">—</b></span>
+      <span>臉部亮度<b id="lightScore">—</b></span>
+    </div>
+    <p id="proStatus">尚未收到追蹤資料</p>
+    <button class="primary" data-go="calibration"><i data-i="scan-face"></i>個人校準</button>
+    <button class="wide" data-go="map">打開參數映射<i data-i="arrow-up-right"></i></button>
+    <details>
+      <summary>效能分析</summary>
+      <p>
+        統計最近 30 秒的渲染、各路辨識頻率和處理耗時。延遲從送出影格算到提交角色畫面，未含曝光和顯示器。P95
+        表示約 95% 的樣本低於這個值。
+      </p>
+      <p id="performanceSummary">尚未分析。</p>
+      <div class="duo">
+        <button class="wide" id="measureAgain">重新計時</button
+        ><button class="wide" id="reportSpeed">匯出統計 JSON</button>
+      </div>
+    </details>
+    <details>
+      <summary>手動測試 · DEMO</summary>
+      <p>拖動滑桿檢查模型反應。此處不使用攝影機，也不計入追蹤數據。</p>
+      <button id="simulate" class="wide beforeLive" aria-pressed="false">啟用手動預覽</button>
+      <div id="simulation" hidden></div>
+      <button id="resetSimulation" class="wide" hidden><i data-i="rotate-ccw"></i>重設參數</button>
+    </details>
+    <div id="mobileScope"></div>
+  </section>
+  <section data-screen="model" hidden>
+    <h2><i data-i="box"></i>角色模型</h2>
+    <div class="modelCard">
+      <span id="modelSummary"></span><strong id="modelTitle"></strong><small id="modelCaps"></small>
+    </div>
+    <div class="duo">
+      <button class="wide" id="changeModel"><i data-i="file-up"></i>匯入</button
+      ><button class="wide" id="modelHistory"><i data-i="layers"></i>資產庫</button>
+    </div>
+    <button class="wide" id="openTimeline"><i data-i="sliders-horizontal"></i>前往角色編輯</button>
+    <h3>相容性檢查 <small id="modelVersion"></small></h3>
+    <div id="bindingReport"></div>
+    <p>共用形態鍵會同時帶動兩側。模型沒有對應骨骼或形態鍵時，請在建模軟體中補上。</p>
+    <button class="wide" data-go="map">調整對應</button>
+    <details>
+      <summary>掃描結果</summary>
+      <p id="availableShapes"></p>
+      <p id="availableJoints"></p>
+    </details>
+  </section>
+  <section data-screen="calibration" hidden>
+    <h2><i data-i="circle-user-round"></i>個人設定檔</h2>
+    <div class="formLine">
+      <select class="beforeLive" id="profileList" aria-label="個人設定檔"></select>
+      <button class="icon beforeLive" id="addProfile" title="新增使用者"><i data-i="plus"></i></button>
+      <button class="icon beforeLive" id="dropProfile" title="移除目前設定檔">
+        <i data-i="trash-2"></i>
+      </button>
+    </div>
+    <div class="formLine">
+      <input type="text" id="profileName" maxlength="32" aria-label="設定檔名稱" /><button
+        class="wide"
+        id="saveProfile"
+      >
+        儲存
+      </button>
+    </div>
+    <p id="profileNote" role="status"></p>
+    <div class="duo">
+      <button class="wide" id="saveProfileFile"><i data-i="download"></i>匯出</button
+      ><button class="wide beforeLive" id="openProfile"><i data-i="file-up"></i>匯入</button>
+    </div>
+    <input type="file" id="profileFile" hidden />
+    <div class="wizard" id="wizard">
+      <div class="row">
+        <b id="stepNumber"></b><button class="textAction end" id="resetWizard">重新開始</button>
+      </div>
+      <div id="wizardTrack" aria-hidden="true"></div>
+      <h3 id="stepTitle"></h3>
+      <p id="stepHelp"></p>
+      <p id="stepState" role="status"></p>
+      <progress id="calProgress" hidden max="1"></progress>
+      <button class="primary" id="calStart"></button>
+      <div class="duo">
+        <button id="calPrev" class="wide">上一步</button><button id="calSkip" class="wide">略過此步</button>
+      </div>
+    </div>
+    <p>可略過不適用的步驟。採樣僅計算有效幅度與基準，完成後儲存在目前瀏覽器。請為新裝置重新校準。</p>
+  </section>
+  <section data-screen="map" hidden>
+    <h2>
+      <i data-i="sliders-horizontal"></i>參數映射<button
+        class="icon end"
+        id="defaultRule"
+        title="還原這個通道"
+      >
+        <i data-i="rotate-ccw"></i>
+      </button>
+    </h2>
+    <label for="tuneKey">輸入動作</label
+    ><select id="tuneKey"></select>
+    <p id="tuneInfo"></p>
+    <div class="curveCard">
+      <div class="row"><span id="inputNow">輸入 —</span><span id="outputNow" class="end">輸出 —</span></div>
+      <svg
+        id="responsePlot"
+        viewBox="0 0 244 100"
+        preserveAspectRatio="none"
+        role="img"
+        aria-label="響應曲線與即時輸入點"
+      >
+        <path d="M2 3H242M2 50H242M2 97H242M62 3V97M122 3V97M182 3V97M2 97L242 3" />
+        <path id="responsePath" />
+        <circle id="livePoint" r="4" cx="2" cy="97" />
+      </svg>
+    </div>
+    <div class="duo numeric">
+      <label>輸入最小<input id="ruleLow" type="number" /></label
+      ><label>輸入最大<input id="ruleHigh" type="number" /></label>
+      <label>輸出最小<input id="ruleFrom" type="number" /></label
+      ><label>輸出最大<input id="ruleTo" type="number" /></label>
+    </div>
+    <label class="row">反轉方向<input type="checkbox" id="invertSignal" /></label>
+    <div id="ruleSliders"></div>
+    <h3>表情與骨骼綁定</h3>
+    <label for="mappingShape">模型輸出</label
+    ><select id="mappingShape" class="beforeLive"></select>
+    <label for="mappingInput">連動輸入</label
+    ><select id="mappingInput" class="beforeLive"></select>
+    <label for="boneRole">骨骼用途</label
+    ><select id="boneRole"></select>
+    <select aria-label="模型骨骼" id="boneTarget" class="beforeLive"></select>
+    <button class="wide beforeLive" id="resetBinds">還原此設定檔的自動綁定</button>
+    <p>調整數值會即時套用到這個動作的所有對應。更換模型骨骼或表情來源前，請先停止追蹤。</p>
+  </section>
+  <section data-screen="expressions" hidden>
+    <h2><i data-i="smile"></i>表情混合</h2>
+    <label for="triggerShape">特殊表情</label
+    ><select id="triggerShape"></select>
+    <div id="exprAmount"></div>
+    <div class="duo">
+      <label>數字熱鍵<select id="hotkey"></select></label>
+      <label
+        >操作方式<select id="holdType">
+          <option value="toggle">切換</option>
+          <option value="hold">按住</option>
+        </select></label
+      >
+    </div>
+    <div class="duo">
+      <button class="wide" id="testShape" aria-pressed="false">套用表情</button
+      ><button class="wide" id="addHotkey">綁定熱鍵</button>
+    </div>
+    <div id="quickShapes"></div>
+    <button class="wide" id="releaseShapes">清除表情覆蓋</button>
+    <div id="mixerRanges"></div>
+    <h3>語音嘴型</h3>
+    <p id="noLips" hidden>此模型還沒綁定語音口型或下顎。請在「映射」指定可用的目標。</p>
+    <select id="voicePriority" aria-label="嘴型優先權">
+      <option value="face">面捕優先</option>
+      <option value="voice">語音優先</option>
+      <option value="mix">混合 · 62% 語音</option>
+    </select>
+    <div id="lipRange"></div>
+    <div class="vowels" id="vowelKeys" role="group" aria-label="試用母音"></div>
+    <input type="file" id="voiceFile" hidden />
+    <input type="file" id="cueFile" hidden />
+    <div class="duo">
+      <button class="wide" id="pickVoice"><i data-i="audio-lines"></i>匯入語音</button>
+      <button class="wide" id="pickCues" disabled>時間軸 JSON</button>
+    </div>
+    <audio id="voiceAudio" preload="metadata"></audio>
+    <p id="voiceName">可載入 AI 或一般語音檔。沒有對齊時間軸時，以音量和頻帶估計口型。</p>
+    <div id="voiceTimeline" hidden>
+      <input type="range" id="voiceTime" min="0" max="1" step=".01" value="0" aria-label="語音進度" />
+      <div class="duo">
+        <button class="wide" id="voicePlay">播放語音</button
+        ><button id="voiceClear" class="wide">移除</button>
+      </div>
+    </div>
+    <details>
+      <summary>口型時間軸格式</summary>
+      <p>時間單位為秒，母音為 A、I、U、E、O，音檔和標記僅在本次工作階段使用。</p>
+      <code>[{"start":0.2,"end":0.4,"vowel":"A","weight":0.85}]</code>
+    </details>
+  </section>
+  <section data-screen="physics" hidden>
+    <h2><i data-i="waves"></i>自然連動</h2>
+    <div id="movementRanges"></div>
+    <label class="row">二次物理<input type="checkbox" id="secondaryPhysics" checked /></label>
+    <p id="physicsInfo"></p>
+    <div id="springRange"></div>
+    <p>
+      VRM 使用原檔的 Spring
+      Bone。一般骨架僅為辨識到的髮束、裙襬和飾品關節加入慣性。無骨骼的網格不會自動建立布料模擬。
+    </p>
+  </section>
+  <section data-screen="motion" hidden>
+    <h2><i data-i="person-standing"></i>動作與錄製</h2>
+    <label for="armPose">手臂預設動作</label>
+    <div class="formLine">
+      <select id="armPose">
+        <option value="relax">放鬆待機</option>
+        <option value="wave">單手招呼</option>
+        <option value="both">雙手問候</option>
+      </select>
+      <button class="wide" id="insertGesture"><i data-i="plus"></i>加入</button>
+    </div>
+    <p id="gestureHint"></p>
+    <label for="labClip">播放片段</label
+    ><select id="labClip"></select>
+    <div class="duo">
+      <button class="wide" id="labPlay">播放</button><button class="wide" id="labStop">回到靜止</button>
+    </div>
+    <p>臉部面捕可與模型動畫同時使用。正在追蹤的關節會優先使用你的動作。</p>
+    <button class="primary" id="takeButton" disabled>錄下角色動作</button>
+    <p>
+      收到訊號後，可錄製最長 30 秒的表情和姿勢。按「完成」結束追蹤並回放。直接離開會捨棄本次未完成的錄製。
+    </p>
+    <button class="wide" id="gotoTracks">前往時間軸與編輯</button>
+    <button class="wide" id="saveTake"><i data-i="save"></i>儲存角色版本</button>
+    <button class="wide" id="exportTake"><i data-i="download"></i>匯出模型</button>
+    <div id="proMotionFiles" hidden></div>
+    <p id="takeNote"></p>
+  </section>
+  <div data-screen="scene" id="labScene" hidden></div>
+  <section data-screen="output" hidden>
+    <h2><i data-i="monitor"></i>直播輸出</h2>
+    <label for="stageOutput">畫面背景</label>
+    <select id="stageOutput">
+      <option value="scene">目前場景</option>
+      <option value="alpha">透明 · 需支援 Alpha</option>
+      <option value="green">綠幕 · #00ff00</option>
+      <option value="blue">藍幕 · #0000ff</option>
+    </select>
+    <button class="primary" id="broadcast"><i data-i="maximize"></i>只顯示角色畫面</button>
+    <p>使用 OBS 的視窗擷取。若來源不支援透明度，請選綠幕或藍幕並套用色度鍵。按 Esc 或輕點右上方離開。</p>
+    <button class="wide" id="transparentShot"><i data-i="camera"></i>下載透明背景 PNG</button>
+    <p>即時擷取角色圖層，不包含鏡頭、操作面板與場景。工作室不會自動開台或分享你的畫面。</p>
+    <button class="wide" data-go="connect">WebSocket / VMC 輸出</button>
+  </section>
+  <section data-screen="connect" hidden>
+    <h2><i data-i="plug-zap"></i>外部連線</h2>
+    <p>
+      本機攝影機支援桌機、iPhone 及 Android 瀏覽器。TrueDepth 需相容手機與 ARKit 傳送端。OSC / VMC
+      需啟動本機橋接程式。
+    </p>
+    <label for="wsAddress">WebSocket 端點</label>
+    <input
+      class="beforeLive"
+      type="url"
+      id="wsAddress"
+      value="ws://127.0.0.1:39541"
+      inputmode="url"
+      autocomplete="off"
+    />
+    <label for="wsToken">本次連線碼</label>
+    <input
+      class="beforeLive"
+      type="password"
+      id="wsToken"
+      maxlength="160"
+      autocomplete="off"
+      placeholder="由你的橋接程式提供"
+    />
+    <h3>追蹤輸入 <small id="intakeState">未連線</small></h3>
+    <button class="wide" id="connectInput">接收外部面捕</button>
+    <p>連線後使用遠端表情與頭部資料，本機鏡頭保持關閉。中斷後回到原始姿勢。</p>
+    <h3>角色輸出 <small id="outState">未連線</small></h3>
+    <label class="row">允許送出角色動作<input type="checkbox" id="allowBroadcast" /></label>
+    <button class="wide" id="connectOutput" disabled>連線並輸出</button>
+    <p>
+      僅將角色骨骼與表情權重送到指定端點，不傳送原始特徵點、影像或音訊。請只連線至你信任的服務。離開工作台會斷線。
+    </p>
+    <details>
+      <summary>協定與橋接方式</summary>
+      <p>本機啟動 OC Bridge 後，貼上終端顯示的連線碼。遠端需使用 WSS。連線碼只在記憶體中使用。</p>
+      <a href="./bridge.html" target="_blank" rel="noopener">設定文件與資料格式 ↗</a>
+    </details>
+  </section>
+</div>
+<div
+  id="dockSizer"
+  aria-label="拖曳或用左右鍵調整控制台寬度"
+  role="separator"
+  aria-orientation="vertical"
+  aria-valuemin="308"
+  aria-valuemax="394"
+  aria-valuenow="318"
+  aria-controls="proDock"
+  tabindex="0"
+></div>

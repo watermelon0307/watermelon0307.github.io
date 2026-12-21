@@ -13,6 +13,8 @@ import {
   busy,
   tab,
 } from './common.js'
+import { selectModel, maxBytes } from './pro/model-files.ts'
+import { motionTools } from './pro/motion-tools.js'
 import { current, attach, axis, reference } from './viewport.js'
 import { setupCapture, closeCapture, openCapture } from './capture.js'
 
@@ -179,16 +181,34 @@ function controls(obj) {
   $('joint').onchange = joint
   joint()
   const animation = $('animation')
-  animation.hidden = !obj.animations.length
+  animation.hidden = !obj.animations.length && obj.kind !== 'VRM'
   playing = false
   animation.innerHTML = `<h2>${icon('activity')}動作與時間軸</h2><select id="clip" aria-label="動作"><option value="-1">靜止</option>${obj.animations.map((a, i) => `<option value="${i}">${esc(a.name || '動畫 ' + (i + 1))}</option>`).join('')}</select><div id="timeline"></div>`
+  $('clip').hidden = !obj.animations.length
+  const actions = document.createElement('div')
+  animation.append(actions)
+  const motionUpdate = motionTools(
+    actions,
+    obj,
+    'edit',
+    () => {
+      controls(obj)
+      $('animation').scrollIntoView({ block: 'start' })
+    },
+    () => current() === obj,
+  )
   function timeline(i, time = 0) {
+    motionUpdate()
     const root = $('timeline')
     root.replaceChildren()
     playing = false
     setTime = null
     if (i < 0) return
     root.innerHTML = '<button class="wide" id="play">' + icon('play') + '播放</button>'
+    if (obj.playing()) {
+      playing = true
+      $('play').innerHTML = icon('pause') + '暫停'
+    }
     $('play').onclick = () => {
       playing = !playing
       obj.play(playing)
@@ -205,6 +225,24 @@ function controls(obj) {
       (v) => obj.seek(v),
       0.01,
     )
+    if (i >= obj.embedded) {
+      const remove = document.createElement('button')
+      remove.className = 'wide'
+      remove.id = 'removeTake'
+      remove.textContent = '移除這段動作'
+      remove.onclick = () => {
+        modal(
+          '移除動作片段',
+          '<p>會從目前的編輯版本中移除這段動作，已儲存的其他版本不受影響。</p><button id="confirmRemoveTake" class="primary wide">移除片段</button>',
+        )
+        $('confirmRemoveTake').onclick = () => {
+          dialog.close()
+          obj.deleteTake(i)
+          controls(obj)
+        }
+      }
+      root.append(remove)
+    }
   }
   $('clip').value = s.clip
   $('clip').onchange = () => {
@@ -238,6 +276,7 @@ function controls(obj) {
     obj.restore(initial)
     obj.faceMap = { ...source.faceMap }
     obj.handMap = { ...source.handMap }
+    obj.bodyMap = { ...source.bodyMap }
     controls(obj)
     toast('已還原載入時的狀態')
   }
@@ -252,6 +291,7 @@ document.addEventListener('reference-change', () => {
       state: current().state(),
       faceMap: current().faceMap,
       handMap: current().handMap,
+      bodyMap: current().bodyMap,
     }
   source = null
 })
@@ -263,11 +303,16 @@ export async function loadModel(item) {
   dialog.close()
   busy('正在讀取模型…')
   try {
-    if (!item.blob || item.blob.size > 150 * 1024 ** 2) throw Error('請使用 150 MB 以內的模型')
-    const { openModel } = await import('./renderer.min.js?v=5')
+    const { openModel, convertFBX } = await import('./renderer.min.js?v=6')
+    if (item.files) item = await selectModel(item.files, convertFBX)
+    if (!item.blob || item.blob.size > maxBytes) throw Error('請使用 300 MB 以內的模型')
     const obj = await openModel(item.blob, axis, (t) => setTime?.(t))
+    obj.converted = item.converted
+    obj.sourceName = item.name
+    obj.sourceSize = item.blob.size
     obj.faceMap = { ...item.faceMap }
     obj.handMap = { ...item.handMap }
+    obj.bodyMap = { ...item.bodyMap }
     if (item.state) obj.restore(item.state)
     attach(obj, item.name)
     if (item.draft) $('tag').textContent = '幾何草稿'
@@ -278,10 +323,36 @@ export async function loadModel(item) {
     tab(true)
     scroll.scrollTop = 0
     markSection()
+    if (item.converted)
+      $('metadata').insertAdjacentHTML(
+        'beforeend',
+        '<small>' +
+          esc(item.converted) +
+          ' 已在本機轉為 ' +
+          obj.kind +
+          '。部分材質或內嵌效果可能不同。</small>',
+      )
     if (item.draft) $('metadata').insertAdjacentHTML('beforeend', '<small>實驗性幾何，未精修</small>')
     if (innerWidth <= 760) document.querySelector('main').classList.remove('showLeft')
   } catch (e) {
-    toast('載入失敗 · ' + e.message)
+    const reason =
+      e?.name === 'NotReadableError'
+        ? '檔案尚未下載完成，請先儲存到裝置，再重新選取'
+        : /licenseUrl|license URL/i.test(e?.message)
+          ? '無法確認這個 VRM 的使用授權。請確認由原作者匯出的授權資訊。'
+          : /Out of memory|Array buffer allocation|memory access|Allocation failed/i.test(e?.message)
+            ? '裝置記憶體不足，請關閉其他分頁或降低貼圖尺寸再試。'
+            : (e?.message || '格式不支援').slice(0, 230)
+    modal(
+      '無法匯入角色',
+      '<p role="alert">' +
+        esc(reason) +
+        '</p><p>請在「檔案」先下載模型。支援 VRM 0.x、1.0、GLB、glTF 2.0 與 FBX。若有獨立 .bin 或貼圖，請和模型一起選取。相同名稱的貼圖請先打包為 GLB。</p><button class="primary" id="retryModel">重新選檔</button>',
+    )
+    $('retryModel').onclick = () => {
+      dialog.close()
+      $('modelFile').click()
+    }
   } finally {
     loading = false
     busy()
@@ -290,13 +361,13 @@ export async function loadModel(item) {
 }
 setupCapture({ current, loadModel, refresh: controls, loading: () => loading })
 $('import').onclick = () => $('modelFile').click()
+$('directModel').onclick = $('singleImport').onclick = () => $('singleModelFile').click()
 $('browseModels').onclick = () => $('assets').click()
-function importFile(file) {
-  if (!file) return
-  // iOS and Android file providers may use a generic MIME type or no suffix.
-  // The loader checks the binary header, JSON and embedded resources locally.
-  if (file.size < 20) return toast('檔案不完整，請選擇已下載的 VRM 或 GLB')
-  loadModel({ name: file.name.replace(/\.(glb|vrm)$/i, '') || '我的角色', blob: file })
+function importFiles(list) {
+  if (!list?.length) return
+  // No MIME or extension filter on the picker. Validate the selected
+  // files locally, including iCloud downloads returned as generic bytes.
+  loadModel({ files: Array.from(list) })
 }
 $('import').ondragover = (event) => {
   event.preventDefault()
@@ -306,10 +377,10 @@ $('import').ondragleave = () => $('import').classList.remove('over')
 $('import').ondrop = (event) => {
   event.preventDefault()
   $('import').classList.remove('over')
-  importFile(event.dataTransfer.files[0])
+  importFiles(event.dataTransfer.files)
 }
-$('modelFile').onchange = (e) => {
-  importFile(e.target.files[0])
+$('singleModelFile').onchange = $('modelFile').onchange = (e) => {
+  importFiles(e.target.files)
   e.target.value = ''
 }
 $('save').onclick = () => {
@@ -335,11 +406,13 @@ $('save').onclick = () => {
       thumb.getContext('2d').drawImage(c, 0, 0, 120, thumb.height)
       const version = {
         name,
+        converted: obj.converted,
         created: Date.now(),
         thumb: thumb.toDataURL('image/webp'),
         state: obj.state(),
         faceMap: obj.faceMap,
         handMap: obj.handMap,
+        bodyMap: obj.bodyMap,
         kind: source.draft ? '幾何草稿' : obj.kind,
         draft: source.draft,
         job: source.job,
@@ -366,7 +439,7 @@ $('export').onclick = () => {
   const formats = obj.kind === 'VRM' ? ['OBJ'] : ['GLB', 'GLTF', 'OBJ']
   modal(
     '匯出模型',
-    `<p>原檔保留所有原始資料。編輯版使用目前可見部件，場景燈光、描邊與預覽著色不寫入模型。OBJ 僅輸出目前姿勢的幾何。</p><select id="output" aria-label="匯出格式"><option value="original">${obj.kind} 原始檔</option>${formats.map((f) => '<option>' + f + '</option>').join('')}</select><button class="primary" id="download">下載模型</button>`,
+    `<p>${obj.converted ? '原始選檔不會改變，工作室保存本機轉換後的模型。' : '原檔保留所有原始資料。'}編輯版使用目前可見部件，場景燈光、描邊與預覽著色不寫入模型。OBJ 僅輸出目前姿勢的幾何。</p><select id="output" aria-label="匯出格式"><option value="original">${obj.kind} ${obj.converted ? '本機轉檔' : '原始檔'}</option>${formats.map((f) => '<option>' + f + '</option>').join('')}</select><button class="primary" id="download">下載模型</button>`,
   )
   if (formats.includes($('format').value)) $('output').value = $('format').value
   $('download').onclick = async (e) => {

@@ -50,7 +50,7 @@ function bindRotations(meshes, root) {
   return rotations
 }
 
-export function bindHands(joints, meshes = [], root) {
+export function restPose(joints, meshes = [], root) {
   // Snapshot model-space axes before applying a saved pose or animation.
   // Finger axes differ across VRM, Mixamo and DCC exports.
   const local = bindRotations(meshes, root)
@@ -62,12 +62,15 @@ export function bindHands(joints, meshes = [], root) {
     world.set(node, m)
     return m
   }
-  const rest = joints.map(({ node }) => {
+  return joints.map(({ node }) => {
     const p = v(),
       q = quat()
     matrix(node).decompose(p, q, v())
     return { p, q: q.normalize(), local: local.get(node) || node.quaternion.clone() }
   })
+}
+
+export function bindHands(joints, meshes = [], root, rest = restPose(joints, meshes, root)) {
   return (layout, arms) => {
     if (!layout) return
     const plans = indices

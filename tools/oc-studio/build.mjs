@@ -3,10 +3,11 @@ import { readFileSync, writeFileSync, copyFileSync, mkdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 const dir = '../../oc-studio/'
 const lucide = 'node_modules/lucide-static/'
+const extra = readFileSync(dir + 'pro/desk.html', 'utf8')
 const icons = new Set(
-  [...readFileSync(dir + 'index.html', 'utf8').matchAll(/data-i="([\w-]+)"/g)].map((m) => m[1]),
+  [...(readFileSync(dir + 'index.html', 'utf8') + extra).matchAll(/data-i="([\w-]+)"/g)].map((m) => m[1]),
 )
-for (const id of 'check x moon image-up trash-2 play pause download history file-up minimize eye-off'.split(
+for (const id of 'check x moon image-up trash-2 play pause download history file-up minimize eye-off dock check-circle-2 triangle-alert chevron-right arrow-up-right'.split(
   ' ',
 ))
   icons.add(id)
@@ -38,6 +39,18 @@ if (!process.argv.includes('--icons')) {
       .digest('hex') !== 'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1'
   )
     throw Error('Unexpected MediaPipe hand_landmarker.task file')
+  for (const [model, hash] of Object.entries({
+    full: '5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1',
+    heavy: '64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b',
+  })) {
+    const file = 'pose_landmarker_' + model + '.task'
+    if (
+      createHash('sha256')
+        .update(readFileSync(face + file))
+        .digest('hex') !== hash
+    )
+      throw Error('Unexpected MediaPipe ' + file + ' file')
+  }
   for (const variant of ['', '_nosimd']) {
     const stem = 'vision_wasm' + variant + '_internal'
     const src = 'node_modules/@mediapipe/tasks-vision/wasm/' + stem
@@ -75,6 +88,7 @@ if (!process.argv.includes('--icons')) {
     bundle: true,
     minify: true,
     charset: 'utf8',
+    loader: { '.html': 'text' },
     format: 'esm',
     target: 'es2020',
     external: ['./renderer.min.js*', './gateway.js', './face-engine.min.js*'],

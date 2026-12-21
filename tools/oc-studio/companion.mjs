@@ -1,6 +1,7 @@
 // Star Taro (星芋). Original, fully local and editable GLB for trying face capture.
 // Run from tools/oc-studio with node companion.mjs. Requires no reference art.
 import * as T from 'three'
+import { mouth, lips, features } from './stage-expression.mjs'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { writeFileSync } from 'node:fs'
 
@@ -13,6 +14,8 @@ globalThis.FileReader = class {
 const { sin, cos, PI, sqrt, abs, pow, max, min } = Math,
   tau = 2 * PI
 const { lerp, clamp } = T.MathUtils
+const forVRM = process.argv.includes('--vrm')
+const touring = forVRM || process.argv.includes('--motion')
 const vec = (xyz) => new T.Vector3(...xyz)
 const color = (c) => new T.Color(c)
 const mix = (a, b, f) => color(a).lerp(color(b), clamp(f, 0, 1))
@@ -54,6 +57,7 @@ function group(name, follow, keys = [], type = 'velvet') {
     pos: [],
     rgb: [],
     tri: [],
+    patches: [],
     skin: [],
     morph: keys.map(() => []),
   }
@@ -62,6 +66,7 @@ function group(name, follow, keys = [], type = 'velvet') {
 const parts = []
 function grid(cols, rows, sample) {
   const start = part.pos.length / 3
+  if (touring) part.patches.push([start, cols, rows])
   for (let j = 0; j <= rows; j++) {
     for (let i = 0; i <= cols; i++) {
       const u = i / cols,
@@ -237,23 +242,38 @@ for (const d of [-1, 1]) {
 for (const s of [-1, 1]) {
   const side = s > 0 ? 'Left' : 'Right'
   const blink = 'eyeBlink' + side
+  const look = (d) => 'eyeLook' + d + side
+  const left = look(s > 0 ? 'Out' : 'In'),
+    right = look(s > 0 ? 'In' : 'Out')
   const cx = 0.527 * s,
     cy = 2.37
-  group((s > 0 ? '左' : '右') + '眼 · 星河', true, [blink], 'ink')
+  group(
+    (s > 0 ? '左' : '右') + '眼 · 星河',
+    true,
+    touring ? [blink, left, right, look('Up'), look('Down'), 'eyeSquint' + side, 'eyeWide' + side] : [blink],
+    'ink',
+  )
   const eyelid = (x, y, z, k, lash = false) => {
     const y1 = cy - 0.018 - 0.068 * ((x - cx) / 0.308) ** 2
     if (k === blink) {
       y = y1 + (lash ? y : 0) * 0.97
       z += lash ? 0 : -0.008
     }
+    if (k === 'eyeWide' + side) y = cy + 1.104 * (y - cy)
+    if (k === 'eyeSquint' + side) y = cy + 0.67 * (y - cy) - 0.017
     return face(x, y, z)
   }
   function disk(dx, dy, rx, ry, offset, tint, n = 42, m = 6, star = false) {
     grid(n, m, (u, v, key) => {
       const a = tau * u
       const r = v * (star && Math.round(n * u) % 2 ? 0.41 : 1)
-      const x = cx + dx + rx * r * sin(a)
-      const y = cy + dy + ry * r * cos(a)
+      const x =
+        cx + dx + rx * r * sin(a) + (offset >= 0.03 ? (key === left ? 0.036 : key === right ? -0.036 : 0) : 0)
+      const y =
+        cy +
+        dy +
+        ry * r * cos(a) +
+        (offset >= 0.03 ? (key === look('Up') ? 0.026 : key === look('Down') ? -0.022 : 0) : 0)
       const c = typeof tint === 'function' ? tint(r * cos(a), r) : tint
       return [eyelid(x, y, offset, key), c]
     })
@@ -294,23 +314,42 @@ for (const s of [-1, 1]) {
     })
   }
 }
-group('眉毛', true, ['browUp', 'browDown'], 'ink')
+group(
+  '眉毛',
+  true,
+  touring
+    ? ['browInnerUp', 'browOuterUpLeft', 'browOuterUpRight', 'browDownLeft', 'browDownRight']
+    : ['browUp', 'browDown'],
+  'ink',
+)
 for (const s of [-1, 1]) {
   grid(30, 4, (u, v, k) => {
     const x = s * (0.365 + 0.311 * u)
+    const half = s > 0 ? 'Left' : 'Right'
     const y =
       2.819 +
       sin(PI * u) * 0.041 +
       (v - 0.5) * 0.046 * pow(sin(PI * u), 0.4) +
-      (k === 'browUp' ? 0.083 : k === 'browDown' ? -0.098 * (1 - u) : 0)
+      (k === 'browUp'
+        ? 0.083
+        : k === 'browDown'
+          ? -0.098 * (1 - u)
+          : k === 'browInnerUp'
+            ? 0.079 * (1 - 0.78 * u)
+            : k === 'browOuterUp' + half
+              ? 0.083 * (0.32 + 0.68 * u)
+              : k === 'browDown' + half
+                ? -0.092 * (1 - 0.74 * u)
+                : 0)
     return [face(x, y, 0.019), '#665182']
   })
 }
 group('鼻尖', true, [], 'ink')
 egg(face(0, 2.235, 0.022), [0.057, 0.038, 0.036], ink, 0, 16, 10)
 egg(face(-0.017, 2.246, 0.054), [0.015, 0.009, 0.006], '#ffdfdf', 0, 12, 6)
-group('嘴型', true, ['jawOpen', 'mouthSmile', 'mouthFrown', 'mouthPucker'], 'ink')
+group('嘴型', true, touring ? lips : ['jawOpen', 'mouthSmile', 'mouthFrown', 'mouthPucker'], 'ink')
 function lip(t, v, k) {
+  if (touring) return mouth(t, v, k)
   const smile = k === 'mouthSmile' ? 1 : 0,
     round = k === 'mouthPucker' ? 1 : 0,
     open = k === 'jawOpen' ? 1 : 0,
@@ -329,6 +368,8 @@ for (const [layer, c, xrange, start] of [
     const t = (u * 2 - 1) * xrange
     const w = layer === 2 ? start + 0.29 * (t / xrange) ** 2 : start
     const [x, y] = lip(t, lerp(w, layer ? 0.916 : 1, v), k)
+    if (layer === 2 && k === 'tongueOut')
+      return [face(x, y - 0.028 * v * Math.cos(Math.PI * t * 0.5), 0.068), c]
     return [face(x, y, 0.018 + 0.006 * layer), c]
   })
 }
@@ -357,7 +398,7 @@ sweep(
 )
 group('雲朵手腳', false)
 egg([0, 0.815, -0.05], [0.72, 0.743, 0.605], (u, v) => mix(shadow, fur, v + 0.27), 0, 42, 24)
-for (const s of [-1, 1]) {
+for (const s of touring ? [] : [-1, 1]) {
   egg([0.393 * s, 0.242, 0.215], [0.291, 0.253, 0.35], (u, v) => mix('#9a88cc', fur, v + 0.26), 0.12 * s)
   for (const i of [-1, 0, 1])
     egg(
@@ -424,9 +465,14 @@ const pink = '#ffaccb'
 for (const d of [-1, 1]) {
   const prefix = d === 1 ? 'left' : 'right'
   const label = d === 1 ? '左' : '右'
-  const shoulder = vec([d * 0.69, 1.115, 0.22]),
-    elbow = vec([d * 1.106, 0.695, 0.38]),
-    wrist = vec([d * 1.303, 0.965, 0.86])
+  const shoulder = vec([d * 0.69, touring ? 1.425 : 1.115, 0.22]),
+    elbow = vec([d * 1.106, touring ? 0.827 : 0.695, 0.38]),
+    wrist = vec([d * 1.303, touring ? 1.23 : 0.965, 0.86])
+  if (forVRM) {
+    shoulder.z = 0
+    elbow.copy(shoulder).add(vec([d * 0.723, 0, 0]))
+    wrist.copy(elbow).add(vec([d * 0.657, 0, 0]))
+  }
   const upper = bone(prefix + 'UpperArm', 0, shoulder)
   const lower = bone(prefix + 'LowerArm', upper, elbow)
   const hand = bone(prefix + 'Hand', lower, wrist)
@@ -470,8 +516,11 @@ for (const d of [-1, 1]) {
     const x = [-0.151, -0.05, 0.049, 0.144][j]
     const len = [0.237, 0.257, 0.23, 0.179][j]
     const y = [0.256, 0.272, 0.266, 0.24][j]
-    const paths =
-      i === 0
+    const paths = forVRM
+      ? [0, 0.44, 0.76, 1].map((t) =>
+          i === 0 ? local(-0.106 - t * 0.196, 0.073 + t * 0.196, 0) : local(x, y + t * len, 0),
+        )
+      : i === 0
         ? [
             local(-0.126, 0.079, 0.046),
             local(-0.207, 0.123, 0.072),
@@ -548,6 +597,13 @@ gem(0, 1.212, 0.969, 0.109, 0.129, 0, cream)
 gem(0, 0.927, 0.823, 0.058, 0.1, 0, gold)
 for (let i = 0; i < 3; i++) egg([0, 1.019 - i * 0.054, 0.803], [0.016, 0.016, 0.016], gold, 0, 12, 8)
 
+if (touring) {
+  features(parts)
+  const { addBody } = await import('./motion-companion.mjs')
+  addBody({ root, rig, parts, group, bone, plush, egg, grid, sweep, gem, vec, mix, forVRM })
+}
+const vrm = forVRM ? await import('./vrm-companion.mjs') : null
+vrm?.prepareVRM(root, rig, parts)
 root.updateMatrixWorld(true)
 const skeleton = new T.Skeleton(rig)
 for (const data of parts) {
@@ -579,8 +635,16 @@ for (const data of parts) {
     joints = new Uint16Array(n * 4),
     weights = new Float32Array(n * 4)
   for (let i = 0; i < n; i++) {
-    joints[4 * i] = data.skin[i]
-    weights[4 * i] = 1
+    const skin = data.skin[i]
+    if (Array.isArray(skin)) {
+      joints[4 * i] = skin[0]
+      joints[4 * i + 1] = skin[1]
+      weights[4 * i] = 1 - skin[2]
+      weights[4 * i + 1] = skin[2]
+    } else {
+      joints[4 * i] = skin
+      weights[4 * i] = 1
+    }
   }
   g.setAttribute('skinIndex', new T.Uint16BufferAttribute(joints, 4))
   g.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
@@ -601,12 +665,16 @@ for (const data of parts) {
           roughness: data.type === 'gold' ? 0.31 : 0.71,
         })
   const mesh = new T.SkinnedMesh(g, m)
+  if (touring) mesh.userData.ocTourPatches = data.patches
   mesh.name = data.name
   root.add(mesh)
   mesh.bind(skeleton)
 }
 const output = await new GLTFExporter().parseAsync(root, { binary: true, trs: true })
-writeFileSync(process.argv[2] || '../../oc-studio/art/star.glb', new Uint8Array(output))
+const file = forVRM ? 'star-taro.vrm' : touring ? 'star-motion.glb' : 'star.glb'
+const destination =
+  process.argv.slice(2).find((arg) => !arg.startsWith('--')) || '../../oc-studio/art/' + file
+writeFileSync(destination, forVRM ? vrm.packVRM(output, parts) : new Uint8Array(output))
 console.log(
   'Star Taro',
   output.byteLength,

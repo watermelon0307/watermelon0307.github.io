@@ -1,0 +1,31 @@
+name: OCFace
+options:
+  deploymentTarget:
+    iOS: '16.0'
+settings:
+  SWIFT_VERSION: '5.0'
+targets:
+  OCFace:
+    type: application
+    platform: iOS
+    sources:
+      - FaceSource.swift
+      - OCFaceApp.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.ocstudio.FaceSource
+        PRODUCT_NAME: OCFace
+        TARGETED_DEVICE_FAMILY: '1'
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: OC Face
+        CFBundleShortVersionString: '1.0'
+        CFBundleVersion: '1'
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSCameraUsageDescription: 使用前置相機量測你的臉部動作。只有表情和姿態數值會傳給選定的工作室。
+        NSLocalNetworkUsageDescription: 連線到你指定的 OC Bridge，傳送角色動作控制資料。

@@ -265,27 +265,27 @@ main.faceMode #capturePanel {
 #captureRanges {
   margin-bottom: 7px;
 }
-:is(#faceMapping, #handMapping) {
+:is(#faceMapping, #handMapping, #bodyMapping, #precisionHelp) {
   margin-top: 12px;
   border-top: 1px solid var(--border);
 }
-:is(#faceMapping, #handMapping) summary {
+:is(#faceMapping, #handMapping, #bodyMapping, #precisionHelp) summary {
   padding: 14px 0 8px;
   cursor: pointer;
   color: var(--accent);
   font-size: 13px;
 }
-:is(#faceMapping, #handMapping) label {
+:is(#faceMapping, #handMapping, #bodyMapping, #precisionHelp) label {
   color: var(--muted);
   font-size: 12px;
   display: block;
   margin: 6px 0;
 }
-:is(#faceMapping, #handMapping) button {
+:is(#faceMapping, #handMapping, #bodyMapping, #precisionHelp) button {
   margin-top: 12px;
   font-size: 13px;
 }
-:is(#faceMapping, #handMapping) select {
+:is(#faceMapping, #handMapping, #bodyMapping, #precisionHelp) select {
   text-overflow: ellipsis;
 }
 #captureActions {
