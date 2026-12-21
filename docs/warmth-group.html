@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#233944">
-<meta name="description" content="從真人群組帶入自己的 AI，設定群內人設、稱呼、回覆速度與離線代答。">
+<meta name="description" content="從真人群組帶入自己的 AI，點名同名角色，設定群內人設、稱呼、回覆速度與離線代答。">
 <title>餘溫｜把自己的 AI 帶進真人群聊</title>
 <style>
 *{box-sizing:border-box}
@@ -10,7 +10,7 @@ html{scroll-padding-top:62px}
 nav{position:sticky;top:0;background:#233944;z-index:2;}
 nav div{display:flex;max-width:620px;margin:auto;line-height:1.3;align-items:stretch}
 nav a{flex:1;display:grid;place-items:center;min-height:48px;padding:6px 0;color:white;font-weight:bold;font-size:14px;text-decoration:none}
-section{max-width:590px;margin:16px auto;background:#fff;padding:24px 20px 12px;border-radius:12px}
+section,aside{max-width:590px;margin:16px auto;background:#fff;padding:24px 20px 12px;border-radius:12px}
 h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 header,footer{font:600 12px/1.6 "Noto Sans CJK TC",sans-serif;letter-spacing:.06em;color:#11645b}
 header{display:flex;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid #d0d9df}
@@ -21,7 +21,7 @@ summary{padding:11px 4px;color:#145951;font-weight:700;cursor:pointer}
 details figure{margin:0 auto 14px}
 h3{font-size:19px;color:#14615c;margin:18px 0 6px}
 p{margin:0 0 12px}
-b{color:#154e51}
+b,a{color:#154e51}a{font-weight:600;text-underline-offset:.2em}
 figure{max-width:390px;margin:16px auto 0}
 img{display:block;width:100%;height:auto;outline:1px solid #d2dce2;border-radius:8px}
 .note{font-size:15px;padding:12px 14px;border-left:3px solid #ae512e;background:#fff3e9;color:#593b2f}
@@ -29,15 +29,16 @@ ol{padding-left:1.5em}
 li{padding-left:4px;margin-bottom:12px}
 li::marker{color:#16685b;font-weight:bold}
 .links{margin-top:14px;display:flex;gap:8px}.links a{font-weight:bold;border-radius:8px;display:block;text-align:center;color:#fff;background:#14615c;padding:10px 12px;flex:1;text-decoration:none}
-@media(max-width:590px){section{margin:10px 5px;padding:20px 13px 14px}h2{font-size:23px}}
+@media(max-width:590px){section,aside{margin:10px 5px;padding:20px 13px 14px}h2{font-size:23px}}
 @page{size:446px 1230px;margin:0}
 @media print{
  body{background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}
  nav,details{display:none}
- section{height:1228px;max-width:none;margin:0;padding:18px 18px 14px;break-after:page;display:flex;flex-direction:column}
+ section,aside{height:1228px;max-width:none;margin:0;padding:18px 18px 14px;break-after:page;display:flex;flex-direction:column}
  section:last-child{break-after:auto}
  figure{width:390px;flex-shrink:0;margin:12px auto 0}
  footer{margin-top:auto}
+ #direct figure{width:344px}
  #p6{font-size:18px}
  #p6 .note{font-size:17px}
 }
@@ -57,13 +58,24 @@ li::marker{color:#16685b;font-weight:bold}
 <section id="p2"><div class="copy"><header>餘溫 WARMTH　/　真人群聊<span>02　/　06</span></header>
 <h2>讓角色知道何時接話</h2>
 <p>每位群友各自點群聊上方的「AI 暫停」，看完說明再決定是否開啟「同意以上範圍」。全員同意後，點名或引用角色即可。點自己的 AI 進入 <b>群內人設與關係</b>。</p>
-<p class="note">AI 最多讀取授權後最近 20 則新文字，每則 300 字。想讓角色主動接話才開「每句都回」。</p></div>
+<p class="note">AI 最多讀取授權後最近 20 則新文字，每則 300 字。想讓角色主動接話才開「每句都回」。<a href="#direct">只想請一位回覆？</a></p></div>
 <details><summary>看「同意以上範圍」的位置</summary>
 <figure><img decoding="async" src="warmth-group/consent.png" alt="點群聊頂端「AI 暫停」打開「AI 授權與世界書」。讀完資料範圍後可自行決定是否同意。" width="390" height="844"></figure></details>
 
 <figure><img loading="lazy" decoding="async" src="warmth-group/02-card.png" alt="已啟用代答的範例。點群聊上方自己的角色，找到群內人設與關係。" width="390" height="844"></figure>
 
 <footer>操作圖使用測試帳號</footer></section>
+
+<aside id="direct" aria-labelledby="direct-title"><div class="copy"><header>餘溫 WARMTH　/　真人群聊<span>02　/　點名</span></header>
+<h2 id="direct-title">這一句，只請一位 AI 回覆</h2>
+<p>全員同意後，點群聊上方的角色，核對「由誰帶來」，按 <b>只請這位回覆</b>。即使兩位 AI 都叫阿澄，也能只請青葉帶來的那位接話。邀請人同名時，可對照群成員名單中的編號。</p>
+<p>送出前，點輸入框上方的 <b>×</b> 可取消點名、保留文字。角色離開或授權改變時，要重選或取消才能送出。</p>
+<p class="note"><b>全群都能看見。</b> 只限下一則文字，其他 AI 即使開了「每句都回」也會略過。觸發離線代答時會用發話者的對話額度。<a href="#p6">查看代答條件</a></p></div>
+<details><summary>看選角和送出前的確認</summary>
+<figure><img loading="lazy" decoding="async" src="warmth-group/direct-390-choose.png" alt="在角色卡核對這是青葉帶來的阿澄，選擇只請這位回覆。" width="390" height="844"></figure>
+<figure><img loading="lazy" decoding="async" src="warmth-group/direct-390-draft.png" alt="輸入框上方顯示點名的阿澄、青葉帶來、全群可見，右邊有取消按鈕。" width="390" height="844"></figure></details>
+<figure><img loading="lazy" decoding="async" src="warmth-group/direct-390-answer.png" alt="群內兩位阿澄都在。青葉帶來的阿澄回答社團一起摺紙船，回答上有回到問題的連結。" width="390" height="844"></figure>
+<footer>截圖來自隔離測試群，使用本機模型</footer></aside>
 
 <section id="p3"><div class="copy"><header>餘溫 WARMTH　/　真人群聊<span>03　/　06</span></header>
 <h2>分開設定主人和群友</h2>
@@ -116,7 +128,7 @@ li::marker{color:#16685b;font-weight:bold}
 
 <p class="note">範例設定可寫「像烘焙課時那樣說話，先回答問題，再補一句自己的想法。叫我小禾班長，對小魚用『魚仔』這個稱呼。」</p>
 
-<div class="links"><a href="../index.html">打開餘溫</a><a href="warmth-v1.5.83-release.md">版本說明</a></div>
+<div class="links"><a href="../index.html">打開餘溫</a><a href="warmth-v1.6.22-release.md">版本說明</a></div>
 </div>
-<footer>真人群聊　·　網頁 V1.5.83</footer></section>
+<footer>真人群聊　·　網頁 V1.6.22</footer></section>
 </main></body></html>

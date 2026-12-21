@@ -38,8 +38,25 @@ try{
     await page.locator('#p6 details[open] img[src$="06-preview.png"]').waitFor();
     const explanation=await page.locator('#p6').innerText();
     for(const phrase of ['確認啟用代答','確認帶入並啟用代答','核對並更新代答卡','等伺服器確認','斷線時代答可能仍在運作'])assert(explanation.includes(phrase),phrase);
+    await page.locator('#p2 a[href="#direct"]').tap();
+    await page.waitForURL('**/warmth-group.html#direct');
+    const direct=page.locator('#direct');
+    for(const phrase of ['只請這位回覆','全群都能看見','發話者的對話額度','取消點名','重選'])
+      assert((await direct.innerText()).includes(phrase),phrase);
+    await direct.locator('summary').tap();
+    assert.equal(await direct.locator('img').count(),3);
+    for(const img of await direct.locator('img').all()){
+      await img.scrollIntoViewIfNeeded();
+      assert(await img.evaluate(async node=>{
+        await node.decode();
+        return node.naturalWidth===390&&node.naturalHeight===844&&node.alt.trim()&&node.clientWidth>=230;
+      }));
+    }
+    assert(await direct.evaluate(el=>el.ownerDocument.documentElement.scrollWidth<=innerWidth+1));
+    await direct.locator('a[href="#p6"]').tap();
+    await page.waitForURL('**/warmth-group.html#p6');
     assert.deepEqual(missing,[]);
     await ctx.close();
-    console.log(width+'px 操作圖可讀，已核對 6 步與所有截圖');
+    console.log(width+'px 操作圖可讀，已核對 6 步、點名與所有截圖');
   }
 }finally{await browser.close();}
