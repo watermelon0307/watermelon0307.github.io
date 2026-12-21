@@ -19,7 +19,7 @@ const linkPage=new URL('https://offline.invalid/os/Link.html');
 const directFiles=direct?['os/Link.html',...[...(await readFile(resolve(root,'os/Link.html'),'utf8')).matchAll(/(?:src|href)="([^"]+)"/g)]
   .map(m=>new URL(m[1],linkPage).pathname.slice(1))]:[];
 const roomFiles=[...new Set([...roomScripts,...directFiles])];
-const trialFiles=direct?['os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-profile-review.mjs','os/link-agenda.mjs','os/link-agenda-panel.mjs','os/link-plans.mjs','os/link-plans-panel.mjs','os/link-practice.mjs','os/link-practice-panel.mjs','os/shared/private-model.mjs']:[];
+const trialFiles=direct?['os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-profile-review.mjs','os/finder/link.mjs','os/finder/link-panel.mjs','os/link-agenda.mjs','os/link-agenda-panel.mjs','os/link-plans.mjs','os/link-plans-panel.mjs','os/link-practice.mjs','os/link-practice-panel.mjs','os/shared/private-model.mjs']:[];
 // Use the public entry point. No credentials, contact data or message
 // bodies may be needed to render the offline gate on either release.
 async function visitLink() {
@@ -166,6 +166,8 @@ async function boot(expected) {
         if(!sample.text.includes('海藍')||sample.text.includes('遠洋')||sample.matches.length!==1)return false;
         const correction=await import('/os/link-correction.mjs'),fix=await import('/os/link-correction-panel.mjs');
         const plans=await import('/os/link-plans.mjs'),poll=await import('/os/link-plans-panel.mjs');
+        const history=await import('/os/finder/link.mjs'),lookup=await import('/os/finder/link-panel.mjs');
+        if(typeof history.searchPage!=='function'||typeof lookup.mountLookup!=='function')return false;
         return typeof trial.open==='function'&&typeof panel.open==='function'&&typeof plans.board==='function'&&typeof poll.open==='function'&&typeof meeting.open==='function'&&typeof correction.open==='function'&&typeof fix.open==='function'&&typeof book.selectBook==='function'&&typeof topics.open==='function'&&typeof profile.open==='function';
       }),true);
     }
