@@ -46,7 +46,13 @@
   }
   function LS() {
     var a = ADB();
-    if (a) { try { if (a.where() === 'db') return a.storage; } catch (e) { /* 資料庫讀不到：照舊 localStorage（where() 會記原因） */ } }
+    // The old browser copy may still contain a revoked permission.
+    // Use it only after the host positively identifies it as authoritative.
+    if (a) {
+      var mode=a.where();
+      if (mode==='db') return a.storage;
+      if (mode!=='ls') throw Error('無法核對夢境存檔');
+    }
     return root.localStorage;
   }
   function okDream(d) { return !!(d && d.id && d.cid && d.world && Array.isArray(d.msgs)); }
@@ -514,7 +520,7 @@
     use.forEach(function(m){m.turns=Math.min(3,(Number(m.turns)||0)+1);});
     return save(db).ok;
   }
-  function prompt(character) {
+  function prompt(character,immediate) {
     var pick=selection(character);
     if (!pick) return null;
     var use=pick.use,key=pick.key;
@@ -527,6 +533,8 @@
     t += fresh
       ? '\n可以在聊天自然的時候提一下（例如「我好像夢到你了…」），照你的個性說，提一次就好，不要硬塞進每一句；對方問起再多說一點，但不要把夢裡的身分或事情當成現實。'
       : '\n平常不用主動提；對方聊到夢、或問起時，可以說你好像夢過，記得的只有片段。';
+    // Synchronous consumers have no gap between verification and use.
+    if (immediate) return countUse(pick) ? {text:t} : null;
     var counted=false;
     return {text:t,
       until:Math.min.apply(null,use.map(function(m){return m.at+DAYS*86400000;})),
@@ -541,16 +549,16 @@
       }};
   }
   function note(character) {
-    var grant=prompt(character);
-    return grant && grant.current(true) ? grant.text : '';
+    var grant=prompt(character,true);
+    return grant ? grant.text : '';
   }
 
   // ---------- 存在哪：資料庫或 localStorage（index.app.js 的 ywDreamStore） ----------
-  function where() { var a = ADB(); if (!a) return 'ls'; try { return a.where(); } catch (e) { return 'ls'; } }
+  function where() { var a = ADB(); if (!a) return 'ls'; try { return a.where(); } catch (e) { return 'unknown'; } }
   function info() {
     var a = ADB();
     if (!a) return { where: 'ls', err: '', moved: null, stay: false, db: null, local: null, none: true };
-    try { return a.info(); } catch (e) { return { where: 'ls', err: '讀不到資料庫：' + String(e && e.message || e).slice(0, 80), moved: null, stay: false, db: null, local: null }; }
+    try { return a.info(); } catch (e) { return { where: 'unknown', err: '讀不到資料庫：' + String(e && e.message || e).slice(0, 80), moved: null, stay: false, db: null, local: null }; }
   }
   function call(name, arg) {
     var a = ADB();

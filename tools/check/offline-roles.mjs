@@ -120,6 +120,7 @@ export async function visit(page,build=null){
     assert.ok(await dream.evaluate(()=>!!window.YWDream?.exportData && typeof YWDream.linked==='function'));
     assert.ok(await page.evaluate(()=>!!window.YWDream?.exportData &&
       typeof YWDreamDB.shareSlice==='function' && typeof YWDreamDB.roleScope==='function' &&
+      typeof YWDreamDB.grantSnapshot==='function' && typeof YWDream.prompt==='function' &&
       typeof YWDream.linked==='function' && !YWDream.note({id:'missing_dream_role',createdAt:1})));
     await dream.locator('#drview [data-t=sharing]').click();
     await dream.locator('#drsheet #drSharing').waitFor();

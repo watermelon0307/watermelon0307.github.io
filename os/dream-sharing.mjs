@@ -33,7 +33,8 @@ export function openSharing(ctx) {
     controller,
     writing = false,
     receipt = false
-  const closeButton = '<button type="button" class="dr-ghost" style="min-height:56px" data-s="x">關閉</button>'
+  const closeButton =
+    '<button type="button" class="dr-ghost" style="min-height:56px" data-s="x">關閉</button>'
   const row = (action, label, hint = '', type = '') =>
     '<button type="button" class="dr-row ' +
     type +
@@ -48,7 +49,11 @@ export function openSharing(ctx) {
   const screen = (title, body, onclick = () => {}, ttl = 120000) => {
     if (!valid()) return
     sheet(
-      '<h2 data-dream-sharing style="overflow-wrap:anywhere" tabindex="-1" id="drSharing">' + esc(title) + '</h2>' + body + closeButton,
+      '<h2 data-dream-sharing style="overflow-wrap:anywhere" tabindex="-1" id="drSharing">' +
+        esc(title) +
+        '</h2>' +
+        body +
+        closeButton,
       onclick,
     )
     const h = document.getElementById('drSharing')
@@ -65,6 +70,8 @@ export function openSharing(ctx) {
     )
   }
   function stop() {
+    filter = ''
+    page = 0
     ++sequence
     clearTimeout(timeout)
     controller?.abort()
@@ -120,8 +127,10 @@ export function openSharing(ctx) {
       })
     }
   }
+  let filter = '',
+    page = 0
   function list() {
-    run('', undefined, ({ groups }) => {
+    run('', undefined, ({ groups, until }) => {
       const names = new Map()
       for (const g of groups) names.set(g.name, (names.get(g.name) || 0) + 1)
       const counts = new Map()
@@ -130,35 +139,110 @@ export function openSharing(ctx) {
         counts.set(g.name, n)
         return g.name + (names.get(g.name) > 1 ? '（' + n + '）' : '')
       })
+      const groupRow = (i) => {
+        const g = groups[i]
+        return row(
+          'group-' + i,
+          labels[i],
+          g.count +
+            ' 筆紀錄 · ' +
+            (g.verified ? '目前可讀取 ' + g.active + ' 筆' : '原文保留，主線無法讀取'),
+        )
+      }
+      const pageSize = 8
+      const paged = groups.length > pageSize
+      const intro = '<p>主線每次最多讀取兩則已授權的夢境片段。查看清單不會增加提示次數。</p>'
+      const search =
+        '<input type="search" class="dr-inp" style="min-height:56px" aria-label="搜尋角色名稱" ' +
+        'autocomplete="off" spellcheck="false" autocorrect="off" maxlength="90" placeholder="搜尋角色名稱" id="drGrantSearch">' +
+        '<p class="dr-sub" tabindex="-1" role="status" id="drGrantCount"></p><div id="drGrantRows"></div>'
       const body = groups.length
-        ? '<p>主線每次最多讀取兩則已授權的夢境片段。查看清單不會增加提示次數。</p>' +
-          groups
-            .map((g, i) =>
-              row(
-                'group-' + i,
-                labels[i],
-                g.count +
-                  ' 筆紀錄 · ' +
-                  (g.verified ? '目前可讀取 ' + g.active + ' 筆' : '原文保留，主線無法讀取'),
-              ),
-            )
-            .join('')
+        ? intro + (paged ? search : labels.map((_, i) => groupRow(i)).join(''))
         : '<p role="status">目前沒有分享紀錄。醒來時可以在小記中選擇分享，預設關閉。</p>'
-      screen('夢境分享管理', body, (act) => {
-        const match = /^group-(\d+)$/.exec(act)
-        if (match) review(groups[+match[1]].group, labels[+match[1]])
-      })
+      // Draw one page at a time. Keep the search in this sheet only.
+      const fold = (s) => s.trim().normalize('NFKC').toLocaleLowerCase()
+      const namesForSearch = paged ? labels.map(fold) : []
+      const draw = (focus = false) => {
+        if (!paged || !valid()) return
+        const count = document.getElementById('drGrantCount'),
+          rows = document.getElementById('drGrantRows')
+        if (!count || !rows) return
+        const needle = fold(filter)
+        const hit = []
+        namesForSearch.forEach((s, i) => {
+          if (s.includes(needle)) hit.push(i)
+        })
+        const pages = Math.max(1, Math.ceil(hit.length / pageSize))
+        page = Math.min(Math.max(0, page), pages - 1)
+        const start = page * pageSize,
+          end = Math.min(start + pageSize, hit.length)
+        count.textContent = hit.length
+          ? '第 ' + (start + 1) + '–' + end + ' 組，共 ' + hit.length + ' 組'
+          : '找不到符合的角色'
+        const nav = (key, text) =>
+          '<button type="button" style="min-height:56px" class="dr-link" data-s="' +
+          key +
+          '">' +
+          text +
+          '</button>'
+        rows.innerHTML =
+          hit.slice(start, end).map(groupRow).join('') +
+          (pages > 1
+            ? '<div class="dr-pair">' +
+              (page ? nav('prev', '上一頁') : '') +
+              (page < pages - 1 ? nav('next', '下一頁') : '') +
+              '</div>'
+            : '')
+        if (focus) {
+          count.focus({ preventScroll: true })
+          count.scrollIntoView({ block: 'start' })
+        }
+      }
+      screen(
+        '夢境分享管理',
+        body,
+        (act) => {
+          if (paged && (act === 'prev' || act === 'next')) {
+            page += act === 'next' ? 1 : -1
+            draw(true)
+            return
+          }
+          const match = /^group-(\d+)$/.exec(act)
+          if (match && groups[+match[1]]) review(groups[+match[1]].group, labels[+match[1]])
+        },
+        until - Date.now(),
+      )
+      if (!paged) {
+        filter = ''
+        page = 0
+        return
+      }
+      const input = document.getElementById('drGrantSearch')
+      if (!input) return
+      input.value = filter
+      input.oninput = () => {
+        page = 0
+        filter = input.value
+        draw()
+      }
+      draw()
     })
   }
   function review(group, label) {
-    run('/review', { group }, (data) => {
-      const { items, revision, now } = data
+    run('/review', { group, origin: ctx.origin }, (data) => {
+      const { items, revision, here, until } = data
       if (!items?.length) {
         list()
         return
       }
-      const nextExpiry = Math.min(...items.filter((x) => x.expiresAt > now).map((x) => x.expiresAt - now))
-      const itemName = (x, i) => (x.name ? '「' + x.name + '」' : '無法核對的紀錄 ' + (i + 1))
+      const remaining = () => until - Date.now()
+      const itemName = (x, i) => {
+        if (!x.name) return '無法核對的紀錄 ' + (i + 1)
+        const same = items.filter((y) => x.name === y.name)
+        const n = same.length > 1 ? '（' + (same.indexOf(x) + 1) + '）' : ''
+        const mark = x.token === here ? ' · 正在看的夢' : ''
+        return '「' + x.name + '」' + n + mark
+      }
       const info = (x) =>
         [
           status[x.status],
@@ -197,7 +281,7 @@ export function openSharing(ctx) {
             ' · ' +
             esc(summary) +
             '</p>' +
-            '<p>不會刪除夢境、醒來的小記或過去的對話。這個操作也不會影響其他角色。</p>' +
+            '<p>保留原夢、小記和過去的對話。已送到模型的片段無法收回。其他角色不受影響。</p>' +
             (entry && entry.sharedAt ? '<p>分享於 ' + stamp(entry.sharedAt) + '</p>' : '') +
             (entry?.status === 'active' && items.some((x) => x.status === 'waiting')
               ? '<p>撤回這一筆後，候補片段會遞補。</p>'
@@ -225,10 +309,10 @@ export function openSharing(ctx) {
                 )
               })
             },
-            nextExpiry,
+            remaining(),
           )
         },
-        nextExpiry,
+        remaining(),
       )
     })
   }

@@ -729,6 +729,7 @@
   function storeBox() {
     var st = D.info ? D.info() : null;
     if (!st || st.none) return '';
+    if (st.where === 'unknown') return '<div class="dr-info dr-store" role="alert"><h3>暫時讀不到夢境存檔</h3><p>目前已暫停分享。請稍後再開啟夢境，核對原本的存檔。</p></div>';
     if (st.where === 'db') {
       var lo = st.local, mv = st.moved || {};
       if (!lo || lo.read === false) return '';
@@ -1030,10 +1031,11 @@
     return '<button type="button" class="dr-row" '+attr+'="sharing">'+svg(IC.mark)+
       '<span><b>夢境分享管理</b><small>查看主線可以讀取的片段與期限，或停止分享</small></span></button>';
   }
-  function manageSharing(){
+  function manageSharing(line){
     if (!ownerOK() || busy || document.hidden)return;
     closeSheet();
     var ctx={owner:ownerOK,alive:function(){return sharingReview===ctx;},request:api,
+      origin:line?{id:line.id,at:line.at}:undefined,
       close:closeSheet,sheet:sheet,escape:esc,toast:toast,refresh:function(){if(ownerOK()&&ready)render(false);}};
     sharingReview=ctx;
     sheet('<h2 data-dream-sharing>夢境分享管理</h2><p role="status">正在開啟…</p><button type="button" class="dr-ghost" style="min-height:56px" data-s="x">關閉</button>',function(){});
@@ -1370,7 +1372,7 @@
       if (a === 'voyage') {
         closeSheet();
         if (!ownerOK() || !voyageHost()?.transfer(window,{line:d.id,cid:d.cid,created:d.at})) toast('請從餘溫主畫面重新開啟旅途手帳');
-      } else if (a === 'sharing') manageSharing();
+      } else if (a === 'sharing') manageSharing(d);
       else if (a === 'lines') { closeSheet(); linesSheet(); }
       else if (a === 'memo') memoSheet();
       else if (a === 'wb') wbSheet();

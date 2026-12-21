@@ -135,6 +135,7 @@ await withAngel(
           'all rows rolled back',
         )
       }
+      const residue = mode === 'db' ? YWDreamDB.storage.getItem('warmth.dream.v1') : null
       const receipt = await drop(renewed, renewed.items[0].token)
       check(
         receipt.removed === 1 && receipt.remaining === 2 && raw('recent').woke.keep === false,
@@ -144,6 +145,41 @@ await withAngel(
         D.note(role(cid)).includes('PRIVATE_old') && !D.note(role(cid)).includes('PRIVATE_recent'),
         'next eligible grant resumes',
       )
+      if (mode === 'db') {
+        // Pre-migration residue is not an alternative permission store.
+        const archiveKey = 'warmth.dream.v1'
+        const saved = localStorage.getItem(archiveKey)
+        const shadow = JSON.parse(YWDreamDB.storage.getItem(archiveKey))
+        const copy = shadow.dreams.find((x) => x.id === 'recent')
+        const grantDoc = JSON.parse(residue)
+        const old = grantDoc.dreams.find((x) => x.id === 'recent')
+        check(!copy.woke.keep && old.woke.keep, 'independent old grant')
+        const all = db.all
+        localStorage.setItem(archiveKey, residue)
+        await Promise.resolve()
+        try {
+          db.all = function (query, ...args) {
+            if (/\bsqlite_master\b/i.test(query)) throw Error('catalog delayed')
+            return all.call(this, query, ...args)
+          }
+          const request = await fetch(base)
+          const inPrompt = D.prompt(role(cid))?.text?.includes('PRIVATE_recent') === true
+          const visible = D.load().dreams.some((d) => d.id === 'recent' && d.woke?.keep)
+          check(
+            request.status === 503 && !inPrompt && !visible,
+            'authorization lookup failed ' + [request.status, inPrompt, visible],
+          )
+        } finally {
+          db.all = all
+          if (saved == null) localStorage.removeItem(archiveKey)
+          else localStorage.setItem(archiveKey, saved)
+          await Promise.resolve()
+        }
+        check(
+          !D.remembered(cid, 'recent') && raw('middle').woke.keep,
+          'recovered from transient read failure',
+        )
+      }
       check(D.archive('middle').moved === 1, 'archive')
       const archived = await detail(one.group)
       check(archived.items[0].status === 'archived' && archived.active === 1, 'inactive archive')

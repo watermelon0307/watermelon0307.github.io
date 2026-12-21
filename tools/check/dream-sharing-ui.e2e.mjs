@@ -21,6 +21,7 @@ await withAngel(
       d.load()
       if (mode === 'legacy' && !d.rollback().ok) throw Error('legacy')
       const names = ['海邊車站', '清晨的花市', '紙飛機俱樂部']
+      if (mode === 'twins') names.fill(names[2])
       const raw = (id) => d.load().dreams.find((x) => x.id === id)
       for (let i = 0; i < names.length; i++) {
         const at = Date.now() - (4 - i) * 86400000
@@ -132,38 +133,93 @@ await withAngel(
     await p.waitForFunction(() => !document.querySelector('.wos-moving,.wos-slash'))
     if (mode === 'retry' || mode === 'quota') {
       await ui.locator('[data-t=open][data-id=day_1]').click()
-      const keep=ui.locator('#drview [data-t=keep][data-had="1"]')
+      const keep = ui.locator('#drview [data-t=keep][data-had="1"]')
       await keep.waitFor()
-      await p.evaluate(()=>YWVecMemApp.db.run(
-        "CREATE TRIGGER delay_save BEFORE INSERT ON settings WHEN NEW.key='dl:meta' BEGIN SELECT RAISE(ABORT,'quota'); END"))
+      await p.evaluate(() =>
+        YWVecMemApp.db.run(
+          "CREATE TRIGGER delay_save BEFORE INSERT ON settings WHEN NEW.key='dl:meta' BEGIN SELECT RAISE(ABORT,'quota'); END",
+        ),
+      )
       await keep.click()
       await action('retry').waitFor()
-      await p.evaluate(()=>YWVecMemApp.db.run('DROP TRIGGER delay_save'))
-      assert.equal((await state()).grants,3)
-      if(mode==='retry'){
-        await p.evaluate(async()=>{
-          const [{group}]=(await api('dream/sharing')).groups
-          const {items,revision}=await api('dream/sharing/review',{group})
-          await api('dream/sharing/revoke',{group,revision,target:items[2].token,confirm:true})
-          const fresh=YWDream.load()
-          fresh.dreams.find(d=>d.id==='day_2').msgs.push({id:'extra',t:'保留另一個視窗後來寫的話',r:'u',at:Date.now()})
-          if(!YWDream.save(fresh).ok)throw Error('newer snapshot')
+      await p.evaluate(() => YWVecMemApp.db.run('DROP TRIGGER delay_save'))
+      assert.equal((await state()).grants, 3)
+      if (mode === 'retry') {
+        await p.evaluate(async () => {
+          const [{ group }] = (await api('dream/sharing')).groups
+          const { items, revision } = await api('dream/sharing/review', { group })
+          await api('dream/sharing/revoke', { group, revision, target: items[2].token, confirm: true })
+          const fresh = YWDream.load()
+          fresh.dreams
+            .find((d) => d.id === 'day_2')
+            .msgs.push({ id: 'extra', t: '保留另一個視窗後來寫的話', r: 'u', at: Date.now() })
+          if (!YWDream.save(fresh).ok) throw Error('newer snapshot')
         })
       }
       await action('retry').click()
-      const after=await p.evaluate(()=>({
-        old:YWDream.remembered(grantProbe.cid,'day_0'),
-        middle:YWDream.remembered(grantProbe.cid,'day_1'),
-        n:grantProbe.raw('day_2').msgs.length,
-        calls:sim.calls,
+      const after = await p.evaluate(() => ({
+        old: YWDream.remembered(grantProbe.cid, 'day_0'),
+        middle: YWDream.remembered(grantProbe.cid, 'day_1'),
+        n: grantProbe.raw('day_2').msgs.length,
+        calls: sim.calls,
       }))
-      assert.deepEqual(after,mode==='retry'?{old:false,middle:true,n:2,calls:0}:{old:true,middle:false,n:1,calls:0})
-      if(mode==='retry'){
+      assert.deepEqual(
+        after,
+        mode === 'retry'
+          ? { old: false, middle: true, n: 2, calls: 0 }
+          : { old: true, middle: false, n: 1, calls: 0 },
+      )
+      if (mode === 'retry') {
         await card.getByText('存檔已有新變動').waitFor()
-        assert.equal(await action('retry').count(),0)
+        assert.equal(await action('retry').count(), 0)
         await action('export').waitFor()
       }
-      console.log(mode,'preserved current authorisations and story')
+      console.log(mode, 'preserved current authorisations and story')
+      return
+    }
+    if (mode === 'twins' || mode === 'expires') {
+      await ui.locator('[data-t=open][data-id=day_2]').click()
+      await ui.locator('#drside[data-t=menu]').click()
+      await action('sharing').click()
+      await see(/目前可讀取 2 筆/, 'overview')
+      await action('group-0').click()
+      await see(/正在看的夢/, 'twins')
+      if (mode === 'expires') {
+        // A confirmation opened near expiry cannot restart a two-minute timer.
+        await card.evaluate((d) => {
+          const win = d.ownerDocument.defaultView,
+            clock = win.Date.now
+          win.Date.now = () => clock() + 130000
+        })
+        await action('one-0').click()
+        await card.waitFor({ state: 'hidden', timeout: 1800 })
+        assert.equal((await state()).sent, 0)
+        console.log('confirmation kept the review deadline')
+        return
+      }
+      const selected = await action('one-0').innerText()
+      assert.match(selected, /紙飛機俱樂部」（1） · 正在看的夢/)
+      assert.match(await action('one-1').innerText(), /紙飛機俱樂部」（2）/)
+      assert.doesNotMatch(await action('one-1').innerText(), /正在看的夢/)
+      await action('one-1').click()
+      await see(/停止分享這一筆/, 'other')
+      assert.doesNotMatch(await card.innerText(), /正在看的夢/)
+      await action('cancel').click()
+      await action('one-0').click()
+      await see(/停止分享這一筆/, 'this-one')
+      assert.match(await card.innerText(), /正在看的夢/)
+      await action('stop-sharing').click()
+      await see(/已撤回 1 筆/, 'singled')
+      assert.deepEqual(
+        await p.evaluate(() => [0, 1, 2].map((i) => YWDream.remembered(grantProbe.cid, 'day_' + i))),
+        [true, true, false],
+      )
+      assert.equal((await state()).sent, 1)
+      await action('list').click()
+      await action('group-0').click()
+      await see(/全部停止分享/, 'remaining')
+      assert.doesNotMatch(await card.innerText(), /正在看的夢/)
+      console.log('same title, only the resumed story revoked')
       return
     }
     await picture('entry')
