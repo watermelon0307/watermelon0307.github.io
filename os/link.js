@@ -556,6 +556,7 @@
     C.guestMine = (info.guests || []).find(g=>g.mine) || null;
     var cfg = guestStore()[C.id]; C.guestCfg = C.guestMine && cfg && cfg.key === C.guestMine.key ? cfg : null;
     shOpen?.practice?.check();
+    shOpen?.correction?.check();
   }
   function refreshInfo() {
     var C = S.chat; if (!C) return Promise.resolve();
@@ -1340,7 +1341,42 @@
       }
     }
   }
-  function guestProfile(C, g, cfg) {
+  // Check the invitation, not just the sender or the name on the bubble.
+  function canCorrect(C,m){
+    const g=C.guestMine;
+    return m.kind==='bot' && m.body && !m.recalled && Number.isSafeInteger(m.id) && m.id>0 &&
+      C.info.kind==='group' && g?.mine && g.owner===uid() && m.sender===g.owner &&
+      m.meta?.key===g.key && m.meta?.name===g.name && C.guestCfg?.key===g.key && !!C.guestCfg.charId;
+  }
+  async function correctReply(C,m,isMessage){
+    if(!isMessage()||!canCorrect(C,m))return;
+    const epoch=C.scope?.epoch, login=L.loginGuard(), G=guests(), user=uid();
+    if(!epoch||!C.scope.enabled||!C.scope.consent)return toast('請確認全員已同意，再從新的角色回覆開啟');
+    if(!G?.roomPeers||!G.practiceSeat||!login())return toast('請從餘溫的聯機好友重新開啟');
+    const cfg=C.guestCfg, g=C.guestMine, peers=JSON.stringify(G.roomPeers(C.info));
+    const source={room:C.id,epoch,id:m.id,owner:user,key:g.key,character:cfg.charId};
+    const valid=()=>shOpen?.tok===token&&login()&&isMessage()&&canCorrect(C,m)&&uid()===user&&
+      C.guestCfg.charId===cfg.charId&&C.scope?.epoch===epoch&&C.scope.enabled&&C.scope.consent&&
+      W?.isCurrentProfile?.()!==false&&!L.hidden()&&peers===JSON.stringify(G.roomPeers(C.info));
+    const close=()=>{if(shOpen?.tok===token)closeSheet();};
+    const stale=()=>{if(shOpen?.tok===token){close();toast('成員、角色或授權已變更，請重新開啟。');}};
+    let panel;
+    openSheet('更正稱呼與口吻',el('p.lk-p',{role:'status',text:'正在載入⋯'}),{cls:'tall',onClose:()=>panel?.stop()});
+    const token=shTok;
+    try{
+      const mod=await import(new URL('link-correction-panel.mjs',document.baseURI).href);
+      if(!valid())return stale();
+      panel=mod.open({
+        W,sheet,source,valid,close,stale,line:m.body,peers:G.roomPeers(C.info),name:g.name,
+        practice:preferred=>{
+          if(!valid())return stale();
+          guestProfile(C,g,cfg,preferred);
+        }
+      });
+      if(shOpen?.tok===token)shOpen.correction=panel;else panel.stop();
+    }catch{if(shOpen?.tok===token){close();toast('載入更正工具失敗，請連線後再開啟。');}}
+  }
+  function guestProfile(C, g, cfg, preferred) {
     const G=guests(), user=uid(), login=L.session()?.id;
     if (!G?.roomPeers || !G.localProfile || !login || g.owner!==user) return toast('請重新開啟聊天室');
     const peers=G.roomPeers(C.info), owner=peers.find(p=>p.me&&p.id===user);
@@ -1362,6 +1398,7 @@
     const remember=()=>{if(peer) ties[peer.key]=other.value.trim();};
     const load=()=>{peer=others[Number(select.value)];other.value=peer?ties[peer.key]:'';};
     select.addEventListener('change',()=>{remember();load();});
+    if(preferred&&others.some(p=>p.key===preferred))select.value=String(others.findIndex(p=>p.key===preferred));
     load();
     const valid=()=>shOpen?.tok===token && user===uid() && login===L.session()?.id && S.chat===C &&
       C.guestMine?.key===g.key && C.guestMine.owner===user && C.guestCfg?.charId===cfg.charId;
@@ -1436,7 +1473,7 @@
         const panel=await import(new URL('link-practice-panel.mjs',document.baseURI).href);
         if(!fresh()){if(valid())toast('成員或授權已改變，請重新開啟角色卡。');return;}
         trial=panel.open({
-          W,sheet,valid:fresh,field:tryLine,owner,characterId:cfg.charId,peers:[owner,...others],
+          W,sheet,valid:fresh,field:tryLine,owner,preferred,characterId:cfg.charId,peers:[owner,...others],
           payload:(target,message,includeBook)=>({
             roomId:C.id,ownerId:user,epoch,guestKey:g.key,guestName:g.name,characterId:cfg.charId,
             ownerKey:owner.key,targetKey:target.key,ownerLabel:owner.label,targetLabel:target.label,
@@ -1475,6 +1512,7 @@
       for(const [k,fn] of handlers)if(sheetFns[k]===fn)delete sheetFns[k];
     }});
     const token=shTok;
+    if(preferred)queueMicrotask(()=>{if(valid())sheetFns.practice();});
   }
   function manageAway(C,g,cfg,kids){
     const {valid,owner}=cardAccess(C,g.key);
@@ -1886,6 +1924,7 @@
     if (C!==S.chat) return;
     C.scope=data;
     shOpen?.practice?.check();
+    shOpen?.correction?.check();
     paintHead();
     if (!show) return;
     const guests=data.guests || [];
@@ -1944,6 +1983,7 @@
   }
   function messageExtras(C,m,items,valid,resolveTarget) {
     const push=(label,fn)=>items.push({label,valid,resolveTarget,run:()=>Promise.resolve().then(fn).catch(fail)});
+    if(canCorrect(C,m)) push('更正稱呼與口吻',()=>correctReply(C,m,valid));
     if (!isMine(m) && m.sender!==S.me.id) push('檢舉',()=>report(m.sender,m.id));
     if (!['text','voice','asset','image','sticker','bot'].includes(m.kind)) return;
     push('引用',()=>{
@@ -2213,12 +2253,12 @@
     });
   }).catch(()=>toast('訊息選單載入失敗，請重新整理'));
   root.addEventListener('keydown',e=>{
-    if (e.key==='Escape' && (closeViewer() || shOpen?.practice?.back() || shOpen?.plans?.back() || closeSheet())) e.preventDefault();
+    if (e.key==='Escape' && (closeViewer() || shOpen?.practice?.back() || shOpen?.correction?.back() || shOpen?.plans?.back() || closeSheet())) e.preventDefault();
   });
 
   // 外殼的返回（手勢、返回鍵）先問這裡：有面板先收面板，再一層一層退
   function closeTop() {
-    if (closeViewer() || shOpen?.practice?.back() || shOpen?.plans?.back()) return true;
+    if (closeViewer() || shOpen?.practice?.back() || shOpen?.correction?.back() || shOpen?.plans?.back()) return true;
     if (closeSheet()) return true;
     var C = S.chat; if (C && C.panel && top().v === 'chat') { setPanel(''); return true; }
     return back();

@@ -19,6 +19,7 @@ function actions(...buttons) {
   row.append(...buttons)
   return row
 }
+export { el, note, speakingAs, value, actions }
 function button(action, title, run, cls = 'wk-btn-ghost') {
   const b = el('button', cls, title)
   b.type = 'button'
@@ -44,7 +45,7 @@ const problems = {
 const lost = /^(consent_changed|profile_changed|role_changed|room_changed)$/
 const afterSend = '已送出的請求可能計費，不會自動重試。'
 
-export function open({ W, sheet, field, valid, owner, peers, characterId, payload, close, stale }) {
+export function open({ W, sheet, field, valid, owner, peers, characterId, payload, close, stale, preferred }) {
   const editor = sheet.querySelector('.lk-sh-b'),
     heading = sheet.querySelector('#lksh-t')
   const oldTitle = heading.textContent,
@@ -110,7 +111,7 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
   for (const [index, p] of peers.entries()) {
     const opt = el('option', '', speakingAs(p))
     opt.value = String(index)
-    opt.selected = p.key === owner.key
+    opt.selected = p.key === (preferred || owner.key)
     whom.append(opt)
   }
   const line = el('textarea', 'wk-input lk-area')

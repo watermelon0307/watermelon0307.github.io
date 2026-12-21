@@ -74,7 +74,7 @@ const play='os/Play.html',sharedLive='os/shared/live.mjs';
 const playFiles=[play,'os/play/app.mjs','os/play/session.mjs','os/play/views.mjs','os/play/art.mjs',
   'os/play/game.mjs','os/play/strings.mjs','os/play/styles.css','os/play/valley.svg','os/shared/markup.mjs','os/shared/uuid.mjs',sharedLive];
 const museumFiles=["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"],museum=museumFiles[0];
-const linkApp='os/Link.html',linkClient=[linkApp,'os/link.css','os/link.js','os/link-call.js','os/link-media.js','os/link-together.js','os/link-practice-panel.mjs','os/link-practice.mjs','os/link-plans-panel.mjs','os/link-plans.mjs','os/link-agenda-panel.mjs','os/link-agenda.mjs','vendor/qrcode-generator/qrcode.js','os/shared/private-model.mjs'];
+const linkApp='os/Link.html',linkClient=[linkApp,'os/link.css','os/link.js','os/link-call.js','os/link-media.js','os/link-together.js','os/link-practice-panel.mjs','os/link-practice.mjs','os/link-plans-panel.mjs','os/link-plans.mjs','os/link-agenda-panel.mjs','os/link-agenda.mjs','os/link-correction.mjs','os/link-correction-panel.mjs','vendor/qrcode-generator/qrcode.js','os/shared/private-model.mjs'];
 const groups='os/Group.html', groupFiles=[groups,'os/group.css','os/group.js','os/group-info.js','os/skin/Group.css'];
 const air='os/Air.html', sharedAudio='os/shared/voice.mjs';
 const radioFiles=[air,'os/air/app.mjs','os/air/styles.css','os/air/dusk.svg','os/air/music.mjs','os/air/program.mjs',
@@ -130,6 +130,7 @@ const retained={
   link:[linkApp],'link-script':[linkApp],'link-style':[linkApp],'link-page':[linkApp],
   'link-practice':[linkApp],'link-panel':[linkApp],'link-shared':[linkApp],
   'link-plans':[linkApp],'link-plans-panel':[linkApp],'link-agenda':[linkApp],'link-agenda-panel':[linkApp],
+  'link-correction':[linkApp],'link-correction-panel':[linkApp],
   groups:[groups],'groups-script':[groups],'groups-style':[groups],'groups-info':[groups],'groups-skin':[groups],'groups-vn':[groups],
   air:[air],'air-with-table':[air,table,stage],'air-outage':[air],'air-voice-outage':[trpg],'air-cast-outage':[air],
   table:[table],trpg:[trpg],documents:[documents],both:[trpg,table,workspace,documents],
@@ -175,6 +176,7 @@ const outage={
   'link-practice':'os/link-practice.mjs','link-panel':'os/link-practice-panel.mjs','link-shared':'os/shared/private-model.mjs',
   'link-plans':'os/link-plans.mjs','link-plans-panel':'os/link-plans-panel.mjs',
   'link-agenda':'os/link-agenda.mjs','link-agenda-panel':'os/link-agenda-panel.mjs',
+  'link-correction':'os/link-correction.mjs','link-correction-panel':'os/link-correction-panel.mjs',
   'groups-script':'os/group.js','groups-style':'os/group.css','groups-info':'os/group-info.js','groups-skin':'os/skin/Group.css','groups-vn':'os/vn.js',
   'air-outage':'os/air/music.mjs','air-voice-outage':sharedAudio,'air-cast-outage':'os/stage/cast.mjs',
   'table-outage':'os/table/workshop.mjs','shared-outage':'os/shared/markup.mjs',
