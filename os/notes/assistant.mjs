@@ -1,6 +1,6 @@
 // No caller-supplied excerpt, prompt, or character sheet goes to a model.
 // Only the current note's eligible plain-text paragraphs can supply text.
-import { notebook, visible, limit, plain, types, sourceId } from './book.mjs'
+import { selected, guard, stop, record, validID, exact, tKey, limit, plain, types } from './book.mjs'
 import { privateModel } from '../shared/private-model.mjs'
 
 const maxPieces = 4
@@ -10,17 +10,6 @@ const modes = new Map([
   ['outline', ['整理重點', '用三到五點整理原文。保留數字與限制，若資訊少則減少項目。']],
   ['steps', ['列出下一步', '針對這段內容列出一到四個可行的小步驟。不要假設任何動作已完成，也不要增加日期。']],
 ])
-const stop = (code = 'bad_input', status = 400) => {
-  throw Object.assign(new Error(code), { status })
-}
-const guard = (ok, code, status = 409) => {
-  if (!ok) stop(code, status)
-}
-const record = (b) => b && typeof b === 'object' && !Array.isArray(b)
-const validID = (s) => typeof s === 'string' && sourceId.test(s)
-const exact = (b, keys) =>
-  record(b) && Object.keys(b).length === keys.length && keys.every((k) => Object.hasOwn(b, k))
-const tKey = (s) => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s)
 const split = (value, each) => {
   for (let i = 0; i < value.length;) {
     let end = Math.min(value.length, i + 340)
@@ -59,24 +48,7 @@ export function open(host) {
     const now = host.clock()
     for (const [id, r] of receipts) if (now < r.at || now >= r.until) receipts.delete(id)
   }
-  function openNote(id, expected, full = false) {
-    guard(validID(id), 'bad_input', 400)
-    let book, raw
-    try {
-      raw = host.memos()
-      book = notebook(raw, host.valid, full)
-    } catch {
-      stop('notes_unavailable', 409)
-    }
-    const n = book.notes.find((n) => n.id === id)
-    guard(n && visible(n) && n.sample == null && !/^n(?:[1-9]|1[01])$/.test(id), 'source_changed')
-    guard(n.blocks.length <= 2048, 'too_large')
-    const encoded = JSON.stringify(n)
-    guard(encoded.length <= 512 * 1024, 'too_large')
-    const version = host.hash(encoded)
-    if (expected !== undefined) guard(version === expected, 'source_changed')
-    return { raw, book, n, version }
-  }
+  const openNote = (...args) => selected(host, ...args)
   function role(id, key) {
     if (!id) {
       guard(id === '' && key === '', 'bad_input', 400)

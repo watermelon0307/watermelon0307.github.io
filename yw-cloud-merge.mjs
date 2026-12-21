@@ -171,7 +171,7 @@ function plan(local,other,rev,hash,tree) {
     });
   }
   function entry(src,match,chain=[]) {
-    const issued=(src.kind==='text'?'merge_':'td_merge_')+src.stamp.slice(0,40);
+    const issued=(src.kind==='text'?'merge_':src.id.startsWith('td_note_')?'td_note_merge_':'td_merge_')+src.stamp.slice(0,40);
     const id=local.taken.has(src.id)||copied.has(src.id)?issued:src.id;
     if(local.taken.has(id)||copied.has(id)){skipped++;return;}
     copied.add(id);

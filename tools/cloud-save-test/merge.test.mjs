@@ -345,3 +345,16 @@ test('a different selection from the same version after a purge uses a fresh fol
   assert.deepEqual(second.apply(stamps(second.tree),true),{files:1,tasks:0,folders:1});
   assert.equal(check(a,b).tree,null);
 });
+
+test('selected cloud task conflicts keep the restricted note prefix on the new ID',t=>{
+  const a=fixture(t),b=fixture(t),source='td_note_'+'f'.repeat(48);
+  a.task(source,'書店','本機留下');
+  b.task(source,'書店','另一份內容');
+  const m=check(a,b);
+  assert.equal(m.entries.length,1);
+  assert.ok(m.entries[0].conflict);
+  m.apply(stamps(m));
+  const row=a.db.get('SELECT id FROM todos WHERE note=?','另一份內容');
+  assert.match(row.id,/^td_note_merge_/);
+  assert.equal(a.db.get('SELECT note FROM todos WHERE id=?',source).note,'本機留下');
+});

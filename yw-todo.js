@@ -120,11 +120,12 @@
       if(r.changed)try{changed(r.task,r.dated);}catch{ /* the row is durable */ }
       return r;
     }
-    function add(data,{eventKey,operationId}={}){
+    function add(data,{eventKey,operationId,noteCopy=false}={}){
+      if(typeof noteCopy!=='boolean' || (noteCopy && (!operationId||eventKey!==undefined||data.createdBy!==undefined)))conflict();
       const {dueAt,createdBy='user'}=data;
       if(eventKey!==undefined && (operationId!==undefined || typeof eventKey!=='string' || !/^[a-z0-9_-]{1,72}$/i.test(eventKey)))fail(400,'活動代碼不正確。');
       if(operationId!==undefined && (typeof operationId!=='string'|| !/^[a-f0-9]{32}$/.test(operationId)))fail(400,'請重新加入待辦。');
-      const id=eventKey?'td_event_'+eventKey:operationId?'td_add_'+operationId:createId();
+      const id=eventKey?'td_event_'+eventKey:operationId?(noteCopy?'td_note_copy_':'td_add_')+operationId:createId();
       const text=title(data.title),note=clean(data.note??'',500),due=date(dueAt);
       return write(()=>{
         const old=select(id)?.task;
@@ -142,6 +143,67 @@
           id,text,note,due,createdBy,at);
         return {task:select(id).task,changed:true,dated:due!==null};
       }).task;
+    }
+    // Select in bounded chunks, including revision-only removals. Only
+    // metadata and comparison flags are returned to the Notes adapter.
+    function noteStates(rows){
+      active();
+      const states=new Map();
+      const tracked=!!db.get(exists);
+      for(let i=0;i<rows.length;i+=192){
+        const ids=rows.slice(i,i+192).map(r=>r.id);
+        const where=' WHERE id IN ('+ids.map(()=>'?').join(',')+')';
+        if(tracked)for(const v of db.all('SELECT id,rev,removed_at FROM yw_todo_revisions'+where,...ids)){
+          states.set(v.id,{status:'removed',rev:v.rev,removed:v.removed_at});
+        }
+        for(const t of db.all('SELECT id,title,due_at,done_at,created_by FROM todos'+where,...ids)){
+          states.set(t.id,{row:t});
+        }
+      }
+      return rows.map(({id,title,dueAt})=>{
+        const v=states.get(id);
+        if(!v)return {state:'ready'};
+        if(v.row){
+          const t=v.row;
+          return {state:t.done_at!=null?'done':t.title===title&&t.due_at===dueAt&&t.created_by==='user'?'linked':'edited'};
+        }
+        if(!Number.isSafeInteger(v.rev)||v.rev<0||!Number.isSafeInteger(v.removed)||v.removed<0)conflict();
+        return {state:'removed',rev:v.rev,removed:v.removed};
+      });
+    }
+    // All-or-nothing creation. A fresh review may explicitly bring back a
+    // removed source. Its previous revision must never become current again.
+    function addFromNote(rows,check){
+      active();
+      if(!Array.isArray(rows)||rows.length<1||rows.length>20||
+        new Set(rows.map(r=>r?.id)).size!==rows.length||typeof check!=='function')conflict();
+      const prepared=rows.map(r=>{
+        if(!r || typeof r.id!=='string'||!/^td_note_[a-f0-9]{48}$/.test(r.id))conflict();
+        return {id:r.id,title:title(r.title),dueAt:date(r.dueAt)};
+      });
+      const first=db.tx(()=>{
+        const prior=noteStates(prepared);
+        const at=now();
+        for(let i=0;i<prepared.length;i++){
+          const {state,rev,removed}=prior[i],expected=rows[i].prior;
+          if(!expected||expected.state!==state||!['ready','removed'].includes(state))conflict();
+          const r=prepared[i];
+          if(state==='removed'){
+            if(rev!==expected.rev||removed!==expected.removed||rev>=Number.MAX_SAFE_INTEGER-1)conflict();
+            db.run('UPDATE yw_todo_revisions SET rev=rev+1,completed=0,removed_at=NULL WHERE id=?',r.id);
+          }
+          db.run("INSERT INTO todos(id,title,note,due_at,created_by,created_at) VALUES(?,?,'',?,'user',?)",
+            r.id,r.title,r.dueAt,at);
+        }
+        active();
+        if(check()!==true)conflict();
+        return select(prepared[0].id).task;
+      });
+      const scheduled=prepared.filter(r=>r.dueAt!=null).length;
+      // One refresh for the board and one for the dated view regardless of
+      // the batch size. User-authored rows never start character replies.
+      try{changed(first,scheduled>0);}catch{ /* row already committed */ }
+      return {created:prepared.length,scheduled};
     }
     function update(id,patch){
       if(!patch||typeof patch!=='object'||Array.isArray(patch)||
@@ -175,7 +237,7 @@
         if(!record)return {changed:false};
         if(revision!==undefined && record.task.revision!==revision)conflict();
         db.run('DELETE FROM todos WHERE id=?',id);
-        if(id.startsWith('td_add_')){
+        if(id.startsWith('td_add_')||id.startsWith('td_note_')){
           const at=now();
           db.run(schema);
           db.run('INSERT OR REPLACE INTO yw_todo_revisions(id,rev,completed,removed_at) VALUES(?,?,0,?)',id,record.rev+1,at);
@@ -186,7 +248,7 @@
       return {ok:true,...(!r.changed?{duplicate:true}:{})};
     }
     function read(id){active();return select(id)?.task??null;}
-    return Object.freeze({list,query,add,update,remove,read});
+    return Object.freeze({list,query,add,update,remove,read,noteStates,addFromNote});
   }
   const api=Object.freeze({open});
   if(typeof module==='object'&&module.exports)module.exports=api;

@@ -38059,7 +38059,7 @@ function ywTpCalendar(A, id, q) {
   const from = TP.addDays(mo.first, -1), to = TP.addDays(mo.last, 1), share = TP.shareOf(A.db.getSetting(ywLifeShareKey, null));
   const life = ywLifeCalendar(A, { from, to, char: id, all: true });
   if (life.error) return [{ error: life.error }, life.status];
-  const mine = ywLifeCalendar(A, { from, to, src: share.todos ? "todo,birthday" : "birthday", all: true });
+  const mine = ywLifeCalendar(A, { from, to, omitNoteTasks: true, src: share.todos ? "todo,birthday" : "birthday", all: true });
   if (mine.error) return [{ error: mine.error }, mine.status];
   const own = mine.items.filter((it) => it.who === "user" && !it.char && (it.src === "birthday" || (share.todos && it.src === "todo" && it.ref?.by === "user")));
   const conv = _1(A, id), tq = String(q("together") || ""), dl = ac(A, id, "diary"), dOpen = cnA(A, id), memo = ch.kind === "memorial";
@@ -39813,12 +39813,13 @@ function ywTodoRoute(e,fn){
   };
 }
 function ywAddTodo(store,data){
-  if(Object.keys(data).some(k=>!["operationId","title","note","due","eventKey"].includes(k)))
+  if(Object.keys(data).some(k=>!["operationId","title","note","due","eventKey","noteCopy"].includes(k)) ||
+     (data.noteCopy!==undefined && (data.noteCopy!==true||!data.operationId||data.eventKey!==undefined)))
     throw Object.assign(Error("請檢查待辦欄位。"),{status:400});
   if(data.eventKey!==undefined && (typeof data.eventKey!=="string" || !/^[0-9a-f]{32}$/.test(data.eventKey) ||
      typeof data.title!=="string" || data.title.trim().length>120 || !data.due || !Number.isFinite(new Date(data.due).getTime()) ||
      data.note!==undefined || data.operationId!==undefined))throw Object.assign(Error("invalid_event"),{status:400});
-  return store.add({title:data.title,note:data.note,dueAt:data.due},{eventKey:data.eventKey,operationId:data.operationId});
+  return store.add({title:data.title,note:data.note,dueAt:data.due},{eventKey:data.eventKey,operationId:data.operationId,noteCopy:data.noteCopy});
 }
 function Cq(e) {
   let A = e.db.getSetting("calendar_token", null);
@@ -40059,7 +40060,7 @@ function ywLifeCalendar(e, q = {}) {
     "SELECT * FROM todos WHERE due_at >= ? AND due_at < ?" + (open ? " AND done_at IS NULL" : "") +
     (charId ? " AND created_by = ?" : ""), t0, t1, ...(charId ? [charId] : []))) {
     const td = im(row);
-    if (!td.dueAt) continue;
+    if (!td.dueAt || (q.omitNoteTasks && td.id.startsWith('td_note_'))) continue;
     const by = td.createdBy && td.createdBy !== "user" ? td.createdBy : null;
     put({ id: `todo:${td.id}`, src: "todo", gen: "data", title: td.title, note: td.note, at: td.dueAt, who: "user", char: by, editable: true,
       done: td.doneAt != null, state: td.doneAt != null ? "done" : "", ref: { todo: td.id, by: by || "user" } });
@@ -40176,13 +40177,13 @@ function ywLifeCalRoute(e, c) {
   const q = c.req.query(), r = ywLifeCalendar(e, { from: q.from, to: q.to, char: q.char, src: q.src, open: q.open === "1" || q.open === "true", carry: q.carry === "1", limit: q.limit, after: q.after });
   return r.error ? c.json({ error: r.error }, r.status) : c.json(r);
 }
-// 訂閱的行事曆：ywLifeCalendar 那一段（ywLifeCalIcsQuery）原樣寫成 iCalendar。UID 沿用舊的寫法（待辦 id、提醒的 job id、計畫 id-時間），
+// 訂閱的行事曆：ywLifeCalendar 那一段（ywLifeCalIcsQuery）省略筆記轉入的個人待辦，寫成 iCalendar。UID 沿用舊的寫法（待辦 id、提醒的 job id、計畫 id-時間），
 // 已經訂閱的手機不會整批重建。待辦提前 30 分鐘、提醒和計畫準時跳通知；整天的寫成 VALUE=DATE。回 null＝讀不到（路由回 503）
 function ywLifeCalIcs(e) {
   const now = e.now(), a = new Date(now), b = new Date(now);
   a.setDate(a.getDate() - ywLifeCalIcsQuery.back);
   b.setDate(b.getDate() + ywLifeCalIcsQuery.ahead);
-  const r = ywLifeCalendar(e, { from: Ye(a), to: Ye(b), src: ywLifeCalIcsQuery.src, open: ywLifeCalIcsQuery.open, all: true });
+  const r = ywLifeCalendar(e, { from: Ye(a), to: Ye(b), omitNoteTasks: true, src: ywLifeCalIcsQuery.src, open: ywLifeCalIcsQuery.open, all: true });
   if (r.error) return null;
   const day = (ms) => Ye(new Date(ms)).replace(/-/g, "");
   const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Yuwen//Companion//ZH", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${Xw("餘溫")}`,
@@ -40277,7 +40278,7 @@ function ywShareHints(e, A, mood = ywMoodToday) {
 // 這位 TA 看得到的待辦：你自己記的＋這位 TA 幫你記的（關掉分享時只剩後者）。別的角色幫你記的永遠不給。
 function ywTodosFor(e, ch, share = ywLifeShare(e).todos) {
   const id = ch && ch.id ? String(ch.id) : "";
-  return ub(e, false).filter((t) => t.createdBy === id || (share && t.createdBy === "user"));
+  return ub(e, false).filter((t) => !t.id.startsWith("td_note_") && (t.createdBy === id || (share && t.createdBy === "user")));
 }
 // Prefer a unique exact title. Never complete the first of several matches
 // or search outside the same role-visible set used by this tool.
@@ -49525,6 +49526,22 @@ function ywPrivateModelHost(e,h,tag){
     })
   };
 }
+function ywNoteSource(h){
+  return {
+    current:()=>h.current()&&!globalThis.document?.hidden&&globalThis.YWIdn?.isCurrent?.()!==false,
+    writable:()=>globalThis.ywLock?.writable?.()!==false,
+    memos:()=>globalThis.localStorage.getItem('warmth.notes'),
+    valid:book=>globalThis.WarmthNoteMerge?.valid(book)
+  };
+}
+function ywNoteTasks(e,h,engine){
+  if(!h.noteTasks)h.noteTasks=engine.open({
+    ...ywNoteSource(h),clock:Date.now,tasks:ywTodoStore(e),
+    hash:s=>Lo.createHash('sha256').update(s).digest('hex'),
+    uuid:()=>Array.from(globalThis.crypto.getRandomValues(new Uint8Array(20)),b=>b.toString(16).padStart(2,'0')).join('')
+  });
+  return h.noteTasks;
+}
 // This tool is foreground-only. It receives neither chat history nor a
 // character's bound model, background, memory or tool credentials.
 function ywNoteAssistant(e,h,engine){
@@ -49544,13 +49561,9 @@ function ywNoteAssistant(e,h,engine){
     return {id:ch.id,name,key,style};
   };
   h.noteAssistant=engine.open({
-    ...base,
-    current:()=>h.current()&&!globalThis.document?.hidden&&globalThis.YWIdn?.isCurrent?.()!==false,
-    writable:()=>globalThis.ywLock?.writable?.()!==false,
+    ...base,...ywNoteSource(h),
     readers:()=>En(e.db).map(reader).filter(Boolean).map(({id,name,key})=>({id,name,key})),
     reader:id=>reader(zA(e.db,id)),
-    memos:()=>globalThis.localStorage.getItem('warmth.notes'),
-    valid:book=>globalThis.WarmthNoteMerge?.valid(book),
     save:raw=>globalThis.localStorage.setItem('warmth.notes',raw)
   });
   return h.noteAssistant;
@@ -49740,13 +49753,13 @@ function ywCoreApp(e) {
     const h=ywCoreHandle(A),signal=c.req.raw?.signal;
     if(!h)return c.json({error:'unavailable'},503);
     try {
-      const knowledge=feature==='knowledge',academy=feature==='academy',notes=feature==='notes';
-      if(notes)await import('./os/notes-merge.js');
-      const engine=notes?await import('./os/notes/assistant.mjs'):academy?await import('./os/academy/core.mjs'):knowledge?await import('./os/knowledge/core.mjs'):await import('./os/casebook/guide.mjs');
+      const knowledge=feature==='knowledge',academy=feature==='academy',notes=feature==='notes',toDo=feature==='note-tasks';
+      if(notes||toDo)await import('./os/notes-merge.js');
+      const engine=toDo?await import('./os/notes/tasks.mjs'):notes?await import('./os/notes/assistant.mjs'):academy?await import('./os/academy/core.mjs'):knowledge?await import('./os/knowledge/core.mjs'):await import('./os/casebook/guide.mjs');
       const request=await c.req.json().catch(()=>null);
       if(!h.current())return c.json({error:'profile_changed'},409);
       if(signal?.aborted)return c.json({error:'stopped'},409);
-      const client=notes?ywNoteAssistant(A,h,engine):academy?ywExamService(A,h,engine):knowledge?ywKnowledge(A,h,engine):ywCasebook(A,h,engine);
+      const client=toDo?ywNoteTasks(A,h,engine):notes?ywNoteAssistant(A,h,engine):academy?ywExamService(A,h,engine):knowledge?ywKnowledge(A,h,engine):ywCasebook(A,h,engine);
       const output=await client.request(request,signal);
       if(!h.current())return c.json({error:'profile_changed'},409);
       return c.json(output);
@@ -49758,6 +49771,7 @@ function ywCoreApp(e) {
   api.post('/api/core/academy',reviewedTask('academy'));
   api.post('/api/core/knowledge',reviewedTask('knowledge'));
   api.post('/api/core/note-assist',reviewedTask('notes'));
+  api.post('/api/core/note-tasks',reviewedTask('note-tasks'));
   api.post('/api/core/casebook',reviewedTask('casebook'));
   // A local trip belongs to this profile. The optional group session only
   // receives the confirmed, fixed-slot scenery and the chosen avatar number.

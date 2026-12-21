@@ -74,3 +74,36 @@ function visible(n) {
 }
 
 export { limit, types, plain, sourceId, check, notebook, visible }
+
+// Only a currently eligible note can be used by a foreground action.
+const stop = (code = 'bad_input', status = 400) => {
+  throw Object.assign(new Error(code), { status })
+}
+const guard = (ok, code, status = 409) => {
+  if (!ok) stop(code, status)
+}
+const record = (b) => b && typeof b === 'object' && !Array.isArray(b)
+const validID = (s) => typeof s === 'string' && sourceId.test(s)
+const exact = (b, keys) =>
+  record(b) && Object.keys(b).length === keys.length && keys.every((k) => Object.hasOwn(b, k))
+const tKey = (s) => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s)
+function selected(host, id, expected, full = false) {
+  guard(validID(id), 'bad_input', 400)
+  let book, raw
+  try {
+    raw = host.memos()
+    book = notebook(raw, host.valid, full)
+  } catch {
+    stop('notes_unavailable', 409)
+  }
+  const n = book.notes.find((n) => n.id === id)
+  guard(n && visible(n) && n.sample == null && !/^n(?:[1-9]|1[01])$/.test(id), 'source_changed')
+  guard(n.blocks.length <= 2048, 'too_large')
+  const encoded = JSON.stringify(n)
+  guard(encoded.length <= 512 * 1024, 'too_large')
+  const version = host.hash(encoded)
+  if (expected !== undefined) guard(version === expected, 'source_changed')
+  return { raw, book, n, version }
+}
+
+export { guard, stop, record, validID, exact, tKey, selected }
