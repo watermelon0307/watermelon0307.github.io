@@ -447,6 +447,13 @@
       const user = account();
       if (bound !== user) bind(user);
     },
+    // A local review belongs to this login, even on sign-in with the same ID.
+    loginGuard(){
+      const user=account();
+      if(!bound&&user)bind(user);
+      const revision=generation;
+      return ()=>!!user&&revision===generation&&user===bound&&user===account();
+    },
     ready: ready,
     me: function () { return bound === account() ? ME : null; },
     session: session, protectedMode, protect, voiceRoute,

@@ -12,6 +12,7 @@ import {
   phase,
   stillValid,
 } from './link-plans.mjs'
+import { appointmentPanel } from './link-agenda-panel.mjs'
 
 const labels = { open: '投票中', closed: '待敲定', confirmed: '已敲定', past: '時段已過', ended: '已結束' }
 const sendLabel = {
@@ -88,7 +89,26 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
   }
   const acts = (...buttons) => el('div.lk-acts' + (buttons.length === 1 ? '.one' : ''), null, buttons)
   const lead = (title, subtitle) => el('div.lk-plan-lead', null, [el('h3', { text: title }), text(subtitle)])
+  const agenda = appointmentPanel({
+    W,
+    room,
+    el,
+    button,
+    acts,
+    lead,
+    text,
+    plan,
+    now,
+    live,
+    draw,
+    wake,
+    choose(slots) {
+      selection = slots
+      draw('已在這台裝置勾選 ' + slots.length + ' 個時段，尚未送出。')
+    },
+  })
   const goList = () => {
+    agenda.stop()
     focusId = form = selection = review = null
     draw()
   }
@@ -100,7 +120,7 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
   }
   function back() {
     if (stopped || failure) return false
-    if (writing || checking) return true
+    if (writing || checking || agenda.back()) return true
     if (review) {
       review = null
       draw()
@@ -263,6 +283,7 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
         stats(p) + ' · ' + (p.choices === null ? '你還沒投票' : '你的選擇為「' + own(p) + '」') + '。' + line,
       ),
     ]
+    if (stage === 'open' || stage === 'confirmed' || stage === 'closed') fields.push(agenda.buttons(p))
     const inputs = []
     const reply = button(
       'preview',
@@ -419,6 +440,10 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
       title = '確認' + sendLabel[review.action]
       view = 'review'
       children = verify()
+    } else if (agenda.active() && plan()) {
+      view = 'agenda'
+      title = agenda.title()
+      children = agenda.view()
     } else if (form) {
       title = '發起揪團'
       view = 'compose'
@@ -457,6 +482,7 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
       return draw(success[action])
     }
     const current = plan()
+    agenda.compatible(current)
     if (checking) {
       const message = checking
       checking = null
@@ -469,6 +495,11 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
       return draw('活動已結束、取消或無法參加。')
     }
     if (current && before.vote !== current.vote) {
+      if (agenda.active() && current.chosen) {
+        selection = current.choices?.slice() ?? null
+        return
+      }
+      agenda.stop()
       review = null
       selection = current.choices?.slice() ?? null
       return draw('你在其他裝置改過回覆，請重新核對。')
@@ -491,6 +522,7 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
       draw(manual ? '已更新清單。' : '', !!previous && !manual)
   }
   function reject(error, action) {
+    agenda.stop()
     const code = String(error?.code || '')
     if ((code === 'LINK_STALE' || code === 'LINK_GONE') && action !== 'list') {
       // Someone changed a vote or the room between preview and commit.
@@ -616,6 +648,7 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
   function stop() {
     if (stopped) return
     stopped = true
+    agenda.stop()
     clearTimeout(wakeTimer)
     clearInterval(loop)
     abort()

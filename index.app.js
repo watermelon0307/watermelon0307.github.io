@@ -39684,7 +39684,8 @@ function ViA(e, A, t = /* @__PURE__ */ new Date()) {
 `;
 }
 function im(e) {
-  return { id: String(e.id), title: String(e.title), note: String(e.note ?? ""), dueAt: e.due_at == null ? null : Number(e.due_at), doneAt: e.done_at == null ? null : Number(e.done_at), createdBy: String(e.created_by), createdAt: Number(e.created_at) };
+  const duration=globalThis.YWTaskList?.meetingMinutes?.(e.id);
+  return { ...(duration?{meetingMinutes:duration}:{}), id: String(e.id), title: String(e.title), note: String(e.note ?? ""), dueAt: e.due_at == null ? null : Number(e.due_at), doneAt: e.done_at == null ? null : Number(e.done_at), createdBy: String(e.created_by), createdAt: Number(e.created_at) };
 }
 function ub(e, A = true) {
   return e.db.all(`SELECT * FROM todos ${A ? "" : "WHERE done_at IS NULL"} ORDER BY done_at IS NOT NULL, COALESCE(due_at, 9e15), created_at`).map(im);
@@ -39813,13 +39814,14 @@ function ywTodoRoute(e,fn){
   };
 }
 function ywAddTodo(store,data){
-  if(Object.keys(data).some(k=>!["operationId","title","note","due","eventKey","noteCopy"].includes(k)) ||
+  if(Object.keys(data).some(k=>!["operationId","title","note","due","eventKey","noteCopy","meetingMinutes"].includes(k)) ||
+     (data.meetingMinutes!==undefined && (data.noteCopy!==true || ![15,30,45,60,90,120,150,180].includes(data.meetingMinutes))) ||
      (data.noteCopy!==undefined && (data.noteCopy!==true||!data.operationId||data.eventKey!==undefined)))
     throw Object.assign(Error("請檢查待辦欄位。"),{status:400});
   if(data.eventKey!==undefined && (typeof data.eventKey!=="string" || !/^[0-9a-f]{32}$/.test(data.eventKey) ||
      typeof data.title!=="string" || data.title.trim().length>120 || !data.due || !Number.isFinite(new Date(data.due).getTime()) ||
      data.note!==undefined || data.operationId!==undefined))throw Object.assign(Error("invalid_event"),{status:400});
-  return store.add({title:data.title,note:data.note,dueAt:data.due},{eventKey:data.eventKey,operationId:data.operationId,noteCopy:data.noteCopy});
+  return store.add({title:data.title,note:data.note,dueAt:data.due},{eventKey:data.eventKey,operationId:data.operationId,noteCopy:data.noteCopy,meetingMinutes:data.meetingMinutes});
 }
 function Cq(e) {
   let A = e.db.getSetting("calendar_token", null);
@@ -40062,7 +40064,7 @@ function ywLifeCalendar(e, q = {}) {
     const td = im(row);
     if (!td.dueAt || (q.omitNoteTasks && td.id.startsWith('td_note_'))) continue;
     const by = td.createdBy && td.createdBy !== "user" ? td.createdBy : null;
-    put({ id: `todo:${td.id}`, src: "todo", gen: "data", title: td.title, note: td.note, at: td.dueAt, who: "user", char: by, editable: true,
+    put({ id: `todo:${td.id}`, src: "todo", gen: "data", title: td.title, note: td.note, at: td.dueAt, end:td.meetingMinutes?td.dueAt+td.meetingMinutes*60000:null, who: "user", char: by, editable: true,
       done: td.doneAt != null, state: td.doneAt != null ? "done" : "", ref: { todo: td.id, by: by || "user" } });
   }
   // 你的計畫（/api/life/plans）：照重複規則展開（TA 的手機同一套 planDays；建立前的日子不算）。
@@ -49531,6 +49533,25 @@ function ywPrivateModelHost(e,h,tag,forRoom=false){
 }
 // Read only the roster and consent. Rehearsals never claim a turn, send
 // presence, publish to the room or write a local or server character card.
+// Group activity data are re-read with the signed-in user's own room
+// access. Never include the local calendar in a Link RPC.
+function ywLinkAgenda(e,h,engine){
+  const link=globalThis.WarmthLink;
+  if(h.linkAgenda?.current())return h.linkAgenda.client;
+  const owns=link?.loginGuard?.();
+  const current=()=>!!owns?.()&&h.current()&&!globalThis.document?.hidden&&
+    globalThis.YowenID?.mode==='supabase'&&globalThis.YWIdn?.isCurrent?.()!==false;
+  if(!current())throw Object.assign(Error('profile_changed'),{status:409});
+  const client=engine.open({
+    current,writable:()=>globalThis.ywLock?.writable?.()!==false,
+    read:(room,signal)=>link.rpc('plans',{p_room:room,p_action:'list',p_input:{}},signal),
+    tasks:ywTodoStore(e),calendar:q=>ywLifeCalendar(e,q),clock:Date.now,
+    hash:s=>Lo.createHash('sha256').update(s).digest('hex'),
+    uuid:()=>globalThis.crypto.randomUUID()
+  });
+  h.linkAgenda={current,client};
+  return client;
+}
 function ywLinkPractice(e,h,engine){
   const auth=()=>globalThis.YowenID?.session?.()?.id;
   const login=auth();
@@ -49839,13 +49860,13 @@ function ywCoreApp(e) {
     const h=ywCoreHandle(A),signal=c.req.raw?.signal;
     if(!h)return c.json({error:'unavailable'},503);
     try {
-      const knowledge=feature==='knowledge',academy=feature==='academy',notes=feature==='notes',toDo=feature==='note-tasks',practice=feature==='link-practice';
+      const knowledge=feature==='knowledge',academy=feature==='academy',notes=feature==='notes',toDo=feature==='note-tasks',practice=feature==='link-practice',agenda=feature==='link-agenda';
       if(notes||toDo)await import('./os/notes-merge.js');
-      const engine=practice?await import('./os/link-practice.mjs'):toDo?await import('./os/notes/tasks.mjs'):notes?await import('./os/notes/assistant.mjs'):academy?await import('./os/academy/core.mjs'):knowledge?await import('./os/knowledge/core.mjs'):await import('./os/casebook/guide.mjs');
+      const engine=agenda?await import('./os/link-agenda.mjs'):practice?await import('./os/link-practice.mjs'):toDo?await import('./os/notes/tasks.mjs'):notes?await import('./os/notes/assistant.mjs'):academy?await import('./os/academy/core.mjs'):knowledge?await import('./os/knowledge/core.mjs'):await import('./os/casebook/guide.mjs');
       const request=await c.req.json().catch(()=>null);
       if(!h.current())return c.json({error:'profile_changed'},409);
       if(signal?.aborted)return c.json({error:'stopped'},409);
-      const client=practice?ywLinkPractice(A,h,engine):toDo?ywNoteTasks(A,h,engine):notes?ywNoteAssistant(A,h,engine):academy?ywExamService(A,h,engine):knowledge?ywKnowledge(A,h,engine):ywCasebook(A,h,engine);
+      const client=agenda?ywLinkAgenda(A,h,engine):practice?ywLinkPractice(A,h,engine):toDo?ywNoteTasks(A,h,engine):notes?ywNoteAssistant(A,h,engine):academy?ywExamService(A,h,engine):knowledge?ywKnowledge(A,h,engine):ywCasebook(A,h,engine);
       const output=await client.request(request,signal);
       if(!h.current())return c.json({error:'profile_changed'},409);
       return c.json(output);
@@ -49859,6 +49880,7 @@ function ywCoreApp(e) {
   api.post('/api/core/note-assist',reviewedTask('notes'));
   api.post('/api/core/note-tasks',reviewedTask('note-tasks'));
   api.post('/api/link/practice',reviewedTask('link-practice'));
+  api.post('/api/link/agenda',reviewedTask('link-agenda'));
   api.post('/api/core/casebook',reviewedTask('casebook'));
   // A local trip belongs to this profile. The optional group session only
   // receives the confirmed, fixed-slot scenery and the chosen avatar number.

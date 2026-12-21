@@ -334,8 +334,193 @@ async function interrupt() {
   assert.equal(host.errors, 0)
   console.log('✓ keyboard back, teardown, pending badge after withdrawal, cleared after cancellation')
 }
+async function calendar() {
+  const owner = await launch(host)
+  const { tap, stage, area, op, choice, q, page, shot } = owner
+  const id = await create(owner)
+  const item = async () => (await rpc(host)).items.find((p) => p.id === id)
+  const { starts } = await item()
+  const check = async () => q('#lkroot').evaluate(async () => WOS.api('/api/todos'))
+  const tasks = async () => (await check()).todos.filter((t) => t.id.startsWith('td_note_meet_'))
+  // A point within the second slot and one exactly at the end of the
+  // third. Neither title nor any deadline may be sent back to the room.
+  await q('#lkroot').evaluate(async (_, starts) => {
+    for (const due of [starts[1] + 4500000, starts[2] + 5400000])
+      await WOS.api('/api/todos', { method: 'POST', body: { title: '私人行程_PRIVATE_', due } })
+  }, starts)
+  const hidden = actions.length
+  assert.equal((await tasks()).length, 0)
+  await shot('compare')
+  await tap('calendar')
+  await stage('agenda')
+  try {
+    await area.locator('[data-conflict="2"]').waitFor({ timeout: 8400 })
+  } catch (error) {
+    console.log('compare', await area.innerText())
+    throw error
+  }
+  assert.match(await area.locator('[data-conflict="1"]').innerText(), /未見時間重疊/)
+  assert.match(await area.locator('[data-conflict="2"]').innerText(), /1 件時間重疊/)
+  assert.match(await area.locator('[data-conflict="3"]').innerText(), /未見時間重疊/)
+  assert.doesNotMatch(await area.innerText(), /PRIVATE/)
+  assert(
+    actions
+      .slice(hidden)
+      .every(
+        ([, v]) =>
+          v.p_room === room &&
+          ['list', 'counts'].includes(v.p_action) &&
+          Object.keys(v.p_input || {}).length === 0 &&
+          !JSON.stringify(v).includes('PRIVATE'),
+      ),
+  )
+  await shot('overlap')
+  await tap('free')
+  await stage('detail')
+  assert.equal(await choice(1).isChecked(), true)
+  assert.equal(await choice(2).isChecked(), false)
+  assert.equal(await choice(3).isChecked(), true)
+  assert.equal((await item()).choices, null)
+  await shot('filled')
+  await tap('preview')
+  await tap('submit')
+  await stage('detail')
+  assert.deepEqual((await item()).choices, [1, 3])
+  await tap('pick-3')
+  await tap('submit')
+  await stage('detail')
+  assert.equal((await item()).chosen, 3)
+  console.log('✓ only local totals, unsent free slots, preserved the exact 90-minute boundary')
+  await shot('decided')
+  await tap('add-event')
+  await stage('agenda')
+  await op('save-event').waitFor({ timeout: 7000 })
+  await shot('add')
+  assert.equal((await tasks()).length, 0)
+  await tap('back')
+  await stage('detail')
+  assert.equal((await tasks()).length, 0)
+  await tap('add-event')
+  await tap('save-event')
+  await area.getByText(/已加入個人待辦/).waitFor()
+  await shot('savedcopy')
+  const [saved] = await tasks()
+  assert.equal(saved.dueAt, starts[2])
+  assert.equal(saved.meetingMinutes, 90)
+  assert.equal(saved.createdBy, 'user')
+  assert.equal(saved.title, title)
+  assert.equal(saved.note, '')
+  await tap('back')
+  await tap('add-event')
+  await area.getByText(/已經加入個人/).waitFor()
+  assert.equal(await op('save-event').count(), 0)
+  assert.equal((await tasks()).length, 1)
+  await tap('back')
+  await tap('calendar')
+  const only = area.locator('[data-conflict="3"]')
+  await only.waitFor()
+  assert.match(await only.innerText(), /未見時間重疊/)
+  await tap('back')
+  const proof = await q('#lkroot').evaluate(async (_, task) => {
+    const path = '/api/life/calendar'
+    const { items } = await WOS.api(path + '?src=todo')
+    const scope = { task: task.id, revision: task.revision }
+    const preview = await WOS.api(path + '/export', { method: 'POST', body: { action: 'preview', ...scope } })
+    const file = await WOS.api(path + '/export', {
+      method: 'POST',
+      body: { action: 'file', ...scope, keys: [preview.items[0].key] },
+    })
+    const subscription = await window.top
+      .fetch((await WOS.api('/api/todos')).calendarUrl)
+      .then((r) => r.text())
+    return {
+      entry: items.find((r) => r.id === 'todo:' + task.id),
+      preview: preview.items[0],
+      text: file.text,
+      subscription,
+    }
+  }, saved)
+  assert.equal(proof.entry.end, starts[2] + 5400000)
+  assert.equal(proof.preview.end, proof.entry.end)
+  assert.equal(proof.preview.start, starts[2])
+  assert.match(proof.text, /一起做手工書/)
+  assert.match(proof.text, /CLASS:PRIVATE\r\n/)
+  assert.doesNotMatch(proof.text, /PRIVATE_|私人行程|td_note_|放學手作社|海音|小文/)
+  const ical = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace('.000', '')
+  assert.ok(proof.text.includes('DTEND:' + ical(proof.entry.end)))
+  assert.match(proof.subscription, /BEGIN:VCALENDAR/)
+  assert.doesNotMatch(proof.subscription, /一起做手工書|td_note_/)
+  console.log(
+    '✓ saved once, re-opened and compared without self-conflict, true duration in manual download, no subscription',
+  )
+  await tap('cancel')
+  await tap('submit')
+  await stage('list')
+  assert.deepEqual((await tasks())[0], saved)
+  assert.equal((await rpc(alice)).items.length, 0)
+  assert.ok(!JSON.stringify(actions.map((a) => a[1])).includes('PRIVATE'))
+  assert.deepEqual(await history(), before)
+  assert.equal(host.errors, 0)
+  await page.reload()
+  await page.waitForFunction(() => window.WarmthOS && window.__yuwenLocal && window.YowenID?.session()?.id)
+  await page.evaluate(() => WarmthOS.nav('Link.html', {}))
+  await q('#lk-home .lk-row.room').first().waitFor()
+  assert.deepEqual((await tasks())[0], saved)
+  assert.equal(host.errors, 0)
+  console.log('✓ personal copy survived group cancellation and a full browser reload')
+}
+async function lostAccess(block) {
+  // Another signed-in device changes availability during local approval.
+  const owner = await launch(host)
+  const id = await create(owner)
+  await owner.choice(2).check()
+  await owner.tap('preview')
+  await owner.tap('submit')
+  await owner.stage('detail')
+  await owner.tap('pick-2')
+  await owner.tap('submit')
+  await owner.stage('detail')
+  const p = (await rpc(host)).items.find((p) => p.id === id)
+  assert.equal(p.chosen, 2)
+  const { page, area, q, tap, op, view } = await launch(alice)
+  await view(id)
+  await tap('add-event')
+  await op('save-event').waitFor()
+  let intercepted = false
+  await page.route(base + '/rest/v1/rpc/warmth_link_plans', async (route) => {
+    const req = route.request()
+    if (!intercepted && req.method() === 'POST' && req.postDataJSON().p_action === 'list') {
+      intercepted = true
+      if (block) await host.rpc('block', { p_user: alice.me.id })
+      else await rpc(host, 'cancel', { id, version: p.version })
+    }
+    await route.continue()
+  })
+  await tap('save-event')
+  await op('save-event').waitFor({ state: 'detached' })
+  await area
+    .getByText(/已結束、取消或|無法查看|沒有進行中|還沒有揪團/)
+    .first()
+    .waitFor({ timeout: 8500 })
+    .catch(async (error) => {
+      console.log('state', await area.innerText())
+      throw error
+    })
+  assert(intercepted)
+  assert.equal((await rpc(alice)).items.length, 0)
+  assert.equal((await rpc(host)).items.length, block ? 1 : 0)
+  assert.equal(await op('save-event').count(), 0)
+  assert.doesNotMatch(await area.innerText(), /已加入個人待辦/)
+  const tasks = await q('#lkroot').evaluate(async () => (await WOS.api('/api/todos')).todos)
+  assert.equal(tasks.filter((t) => t.id.startsWith('td_note_meet_')).length, 0)
+  assert.deepEqual(await history(), before)
+  assert.equal(host.errors + alice.errors, 0)
+  console.log('✓ no copy after host ' + (block ? 'blocked access' : 'cancelled') + ' during final read')
+}
 try {
-  if (mode === 'interrupt') await interrupt()
+  if (mode === 'cancelled' || mode === 'removed') await lostAccess(mode === 'removed')
+  else if (mode === 'calendar') await calendar()
+  else if (mode === 'interrupt') await interrupt()
   else await run()
 } finally {
   await Promise.all(running.map((b) => b.close()))
