@@ -26,7 +26,9 @@ def exercise(browser, url, folder):
     page.goto(url)
     page.wait_for_selector("#angles button")
     assert page.inner_text("#total") == "12,800"
-    page.wait_for_function("!document.getElementById('service').textContent.includes('檢查服務中')")
+    page.wait_for_function(
+        "!document.getElementById('service').textContent.includes('檢查服務中')"
+    )
     assert "未設定" in page.inner_text("#service")
     assert page.locator("#angles img").count() == 3
     page.click("#angles button:nth-child(3)")
@@ -253,7 +255,11 @@ if __name__ == "__main__":
                     executable_path=shutil.which("chromium"),
                     args=["--enable-unsafe-swiftshader"],
                 )
-                if "--face" in sys.argv:
+                if "--hands" in sys.argv:
+                    from hand_check import exercise as exercise_hands
+
+                    exercise_hands(browser, url, folder)
+                elif "--face" in sys.argv:
                     from face_check import exercise as exercise_face
 
                     exercise_face(browser, url, folder)

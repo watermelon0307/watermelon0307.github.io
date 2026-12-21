@@ -8,15 +8,19 @@ Lucide static icons 1.94.0, ISC and MIT. See LICENSE.lucide.
 
 MediaPipe Tasks Vision 0.10.35, The MediaPipe Authors, Apache License 2.0.
 See LICENSE.mediapipe and https://github.com/google-ai-edge/mediapipe/tree/v0.10.35.
-The face detector entry point bundles the web library. The SIMD and non-SIMD
+The face and hand detector entry point bundles the web library. The SIMD and non-SIMD
 WebAssembly binaries in vendor/face/ are unmodified files from @mediapipe/tasks-vision.
 The JavaScript loaders have trailing whitespace removed and a source notice added.
 Google MediaPipe Face Landmarker, float16, version 1, unmodified model bundle.
 https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker
 https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+Google MediaPipe Hand Landmarker, float16, version 1, unmodified model bundle.
+https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker
+https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
 
-The original 星芋 (Star Taro) model in art/star.glb was built for OC Studio using
-tools/oc-studio/companion.mjs. Its thumbnail was rendered from the same model.
+The original 星芋 (Star Taro) model in art/star.glb, including its articulated
+hands, was built for OC Studio using tools/oc-studio/companion.mjs.
+Its thumbnail was rendered from the same model.
 
 The three original character views in art/ were generated specifically for this studio with OpenAI image generation. They are illustrative references. They are not model exports.
 The moon, dusk and snow scene backgrounds in art/ were also created for OC Studio with OpenAI image generation.

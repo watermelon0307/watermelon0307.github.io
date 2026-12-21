@@ -1,5 +1,4 @@
-/* Face mode keeps the model in the live viewport. It replaces the workbench
-   instead of covering the model with a camera permission dialog. */
+/* Camera controls share the workbench space to keep the live model visible. */
 #faceCapture {
   padding: 0 11px;
   width: auto;
@@ -105,7 +104,7 @@ main.faceMode #capturePanel {
 #demoThumb {
   width: 43%;
   height: clamp(106px, 16dvh, 152px);
-  background: url('art/star.webp') center/cover;
+  background: url('art/star.webp?v=2') center/cover;
 }
 #demoModel > span {
   display: grid;
@@ -266,27 +265,27 @@ main.faceMode #capturePanel {
 #captureRanges {
   margin-bottom: 7px;
 }
-#faceMapping {
+:is(#faceMapping, #handMapping) {
   margin-top: 12px;
   border-top: 1px solid var(--border);
 }
-#faceMapping summary {
+:is(#faceMapping, #handMapping) summary {
   padding: 14px 0 8px;
   cursor: pointer;
   color: var(--accent);
   font-size: 13px;
 }
-#faceMapping label {
+:is(#faceMapping, #handMapping) label {
   color: var(--muted);
   font-size: 12px;
   display: block;
   margin: 6px 0;
 }
-#faceMapping button {
+:is(#faceMapping, #handMapping) button {
   margin-top: 12px;
   font-size: 13px;
 }
-#faceMapping select {
+:is(#faceMapping, #handMapping) select {
   text-overflow: ellipsis;
 }
 #captureActions {
@@ -395,7 +394,7 @@ main.faceMode #capturePanel {
     height: 55%;
   }
   #captureTitle {
-    padding-block: 3px;
+    padding-block: 4px;
   }
   #capturePanel .captureButtons button {
     height: 36px;
@@ -564,6 +563,390 @@ main.faceMode #capturePanel {
 }
 @container port (max-height:173px) {
   .tools {
+    display: none;
+  }
+}
+/* Real-time hand readout. Keep raw camera video private until the eye is toggled. */
+#motionModes {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.15fr;
+  gap: 2px;
+  background: var(--field);
+  border: 1px solid var(--border);
+  padding: 3px;
+  margin: var(--gap) var(--pad) 0;
+  border-radius: 10px;
+}
+#motionModes button {
+  height: 34px;
+  font-size: 13px;
+  color: var(--muted);
+  gap: 5px;
+}
+#motionModes button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--active);
+  font-weight: 600;
+  opacity: 1;
+}
+#motionModes svg {
+  width: 16px;
+  height: 16px;
+}
+#capturePanel.running #motionModes button {
+  cursor: default;
+}
+#capturePanel[data-mode='hands'] #signalMeters,
+#capturePanel[data-mode='hands'] #expressionIcon,
+#capturePanel[data-mode='face'] :is(#handMeters, #handOverlay, #handHint),
+#cameraMonitor.showVideo #handHint {
+  display: none;
+}
+#capturePanel[data-mode='both'] #expressionIcon {
+  height: 72%;
+}
+#capturePanel.running .noSignal {
+  opacity: 0.22;
+}
+#handHint {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+  color: #c4adf5;
+  position: absolute;
+  inset: 0 5%;
+}
+#handHint svg {
+  width: 21%;
+  height: auto;
+  stroke-width: 0.85;
+  transform: scaleX(-1) rotate(10deg);
+  opacity: 0.75;
+  color: #8cdecb;
+}
+#handHint svg + svg {
+  transform: rotate(10deg);
+  color: #d0baff;
+}
+[data-mode='hands'] #handHint {
+  inset-inline: 18%;
+}
+[data-mode='hands'] #handHint svg {
+  width: 42%;
+}
+#handOverlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px #08041ec2);
+}
+#bonesRight {
+  color: #82eed7;
+}
+#bonesLeft {
+  color: #dbbdff;
+}
+#handOverlay path {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.55px;
+}
+#handOverlay path + path {
+  stroke-width: 3.9px;
+}
+#readouts {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+#handMeters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  color: var(--soft);
+  font-size: 12px;
+}
+#handMeters > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr;
+  gap: 6px;
+}
+#handMeters b {
+  color: var(--muted);
+  font-weight: 500;
+  text-align: right;
+}
+#handMeters > div > div {
+  grid-column: span 2;
+  display: grid;
+  gap: 3px;
+  grid-template-columns: repeat(5, 1fr);
+}
+#handRight {
+  --hand: #86e1cf;
+}
+.light #handRight {
+  --hand: #147766;
+}
+#handLeft {
+  --hand: var(--accent);
+}
+#handMeters .tracked b {
+  color: var(--hand);
+}
+#handMeters i {
+  display: block;
+  background: var(--track);
+  border-radius: 3px;
+  height: 6px;
+}
+#handMeters .tracked i {
+  background: color-mix(in srgb, var(--hand) var(--open, 0%), var(--track));
+}
+#showCamera {
+  z-index: 1;
+}
+#capturePanel #captureSupport {
+  line-height: 1.45;
+}
+#capturePanel #captureReadings {
+  gap: 13px;
+}
+#capturePanel #captureTuning h2 {
+  margin-bottom: 8px;
+}
+#handRanges {
+  margin-bottom: 6px;
+}
+#capturePanel details + details {
+  margin-top: 6px;
+}
+@media (min-width: 761px) and (min-height: 611px) {
+  #capturePanel[data-mode='both'] #cameraMonitor {
+    height: clamp(120px, 17dvh, 174px);
+  }
+  #capturePanel[data-mode='both'] #captureMonitor,
+  #capturePanel[data-mode='both'] #captureTuning {
+    padding-block: 14px;
+  }
+  #capturePanel[data-mode='both'] #captureSupport {
+    margin-top: 11px;
+  }
+}
+@media (max-width: 760px), (max-height: 610px) {
+  #motionModes {
+    margin-top: 8px;
+  }
+  #motionModes button {
+    height: 30px;
+  }
+  #capturePanel #captureReadings {
+    gap: 11px;
+  }
+  #handMeters {
+    gap: 10px;
+  }
+  #readouts {
+    gap: 9px;
+  }
+  #handMeters > div {
+    gap: 4px;
+  }
+  #handMeters i {
+    height: 4px;
+  }
+  #capturePanel[data-mode='both'] #cameraMonitor {
+    height: 109px;
+  }
+  #capturePanel #captureSupport {
+    margin-top: 7px;
+  }
+  #signalMeters {
+    gap: 9px;
+  }
+  [data-mode='hands'] #handMeters {
+    grid-template-columns: 1fr;
+  }
+  #handOverlay path {
+    stroke-width: 1.2px;
+  }
+  #handOverlay path + path {
+    stroke-width: 2.6px;
+  }
+  #capturePanel.tuning #motionModes {
+    display: none;
+  }
+}
+@media (max-width: 355px), (min-width: 600px) and (max-height: 610px) {
+  #handMeters {
+    font-size: 11px;
+    gap: 6px;
+  }
+  #signalMeters > div {
+    font-size: 11px;
+  }
+  #handMeters > div {
+    gap: 3px;
+  }
+  #readouts {
+    gap: 7px;
+  }
+  #signalMeters {
+    gap: 7px;
+  }
+  #capturePanel[data-mode='both'] #cameraMonitor {
+    height: 96px;
+  }
+  #motionModes button {
+    font-size: 12px;
+    gap: 3px;
+  }
+  #motionModes svg {
+    height: 14px;
+    width: 14px;
+  }
+}
+@media (max-height: 720px) and (max-width: 760px), (max-height: 480px) {
+  #capturePanel.running #motionModes {
+    display: none;
+  }
+  #capturePanel[data-mode='both'] #captureMessage {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  #capturePanel[data-mode='both'] #captureSupport {
+    margin-top: 4px;
+    font-size: 11px;
+  }
+  #capturePanel #captureMonitor {
+    padding-block: 7px;
+  }
+  #capturePanel.running #captureSupport {
+    display: none;
+  }
+}
+@media (max-width: 599px) and (max-height: 620px) {
+  #motionModes button {
+    height: 26px;
+  }
+  #motionModes {
+    padding: 2px;
+    margin-top: 5px;
+  }
+  #capturePanel:not(.running) #captureSupport {
+    margin-top: 3px;
+  }
+  #capturePanel #captureReadings {
+    gap: 8px;
+  }
+}
+@media (min-width: 515px) and (max-width: 599px) and (max-height: 500px) {
+  #motionModes svg {
+    display: none;
+  }
+  #handMeters {
+    gap: 10px;
+  }
+  #handMeters > div {
+    gap: 1px;
+    font-size: 10px;
+  }
+  #capturePanel #captureReadings {
+    gap: 5px;
+  }
+  #capturePanel #captureSupport {
+    font-size: 10px;
+  }
+}
+
+#motionModes {
+  flex: none;
+}
+#captureTitle {
+  white-space: nowrap;
+}
+.trackingSwitches {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding-top: 6px;
+}
+#capturePanel .trackingSwitches .row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--soft);
+  font-size: 12px;
+  padding: 4px 0;
+  cursor: pointer;
+}
+.trackingSwitches .row + .row {
+  border-left: 1px solid var(--border);
+}
+@media (min-width: 515px) and (max-height: 610px) {
+  #captureTitle {
+    font-size: 13px;
+    letter-spacing: 0;
+    gap: 6px;
+  }
+  #captureTitle > svg {
+    display: none;
+  }
+  #captureState {
+    font-size: 11px;
+    gap: 4px;
+  }
+  #capturePanel #captureSwitch {
+    font-size: 12px;
+    gap: 3px;
+  }
+  #capturePanel:not(.tuning) #captureOptions {
+    height: auto;
+  }
+  #capturePanel #captureMessage {
+    font-size: 11px;
+  }
+}
+@media (max-height: 620px) and (max-width: 514px), (max-height: 410px) {
+  #capturePanel #captureSupport {
+    display: none;
+  }
+  #capturePanel #captureReadings {
+    gap: 7px;
+  }
+  #capturePanel:not(.tuning) #captureMonitor {
+    padding-block: 5px;
+  }
+  #capturePanel[data-mode='both'] #cameraMonitor {
+    height: 88px;
+  }
+  #capturePanel #captureMessage {
+    line-height: 1.25;
+  }
+  #motionModes button {
+    height: 26px;
+  }
+  #motionModes {
+    padding: 2px;
+    margin-top: 5px;
+  }
+}
+/* In short landscape windows the bottom navigation is still available.
+   Use the branding row for tracking so all signals fit above the controls. */
+@media (min-width: 515px) and (max-width: 760px) and (max-height: 355px) {
+  body:has(main.faceMode) {
+    --head: env(safe-area-inset-top, 0px);
+  }
+  body:has(main.faceMode) > header {
+    border: 0;
+  }
+  body:has(main.faceMode) > header > :not(nav) {
     display: none;
   }
 }

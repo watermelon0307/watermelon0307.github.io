@@ -73,6 +73,15 @@ if (process.argv[3]) {
     bone(side + 'UpperArm', 'chest', [sign * 0.2, 0, 0])
     bone(side + 'LowerArm', side + 'UpperArm', [sign * 0.3, 0, 0])
     bone(side + 'Hand', side + 'LowerArm', [sign * 0.3, 0, 0])
+    for (const [index, digit] of ['Thumb', 'Index', 'Middle', 'Ring', 'Little'].entries()) {
+      const stages = index ? ['Proximal', 'Intermediate', 'Distal'] : ['Metacarpal', 'Proximal', 'Distal']
+      let parent = side + 'Hand'
+      for (const [k, stage] of stages.entries()) {
+        const name = side + digit + stage
+        bone(name, parent, k ? [sign * 0.028, 0, 0] : [sign * 0.078, 0, (2.5 - index) * 0.022])
+        parent = name
+      }
+    }
   }
   json.extensionsUsed = [...(json.extensionsUsed || []), 'VRMC_vrm']
   // One independent mesh target and an empty preset exercise both VRM cases.
