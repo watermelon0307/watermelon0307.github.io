@@ -2,7 +2,7 @@ import {h} from '../shared/markup.mjs';
 import {t,lang} from './strings.mjs';
 import {scores,baseTracks,trackNames} from './music.mjs';
 import {filters,pageSize,stampMs} from './replay.mjs';
-import {guestWriter,canInvite,seats,mayWrite} from './session.mjs';
+import {guestWriter,canInvite,seats,mayWrite,crewPairs,regulars} from './session.mjs';
 
 const paths={
  back:'M14 5 7 12l7 7',reload:'M20 11a8 8 0 1 0-2 6M20 4v7h-7',close:'M6 6l12 12M6 18 18 6',
@@ -44,6 +44,8 @@ export const message=e=>({
   LINK_AIR_BUSY:t('群裡已經有節目在直播。'),LINK_AIR_EMPTY:t('需要至少一位其他群友。'),
   POLL_SIZE:t('從九首原創曲選二至四首。'),POLL_SAME:t('已選這首。想改票請選別首。'),
   LINK_AIR_FULL:t('待播已滿，請先移除或播放一首。'),
+  LINK_AIR_CREW:t('班底或主持席有更新，請重新核對。'),
+  LINK_AIR_CREW_FULL:t('這個群組已有十二位固定搭檔，請先整理名單。'),
   LINK_AIR_HOST:t('僅限主持人'),LINK_AIR_LIMIT:t('已達使用上限，請稍後再試。'),
   LINK_AIR_PHASE:t('節目狀態有變動，請重新確認。'),LINK_AIR_HAND:t('舉手已取消或逾時，請重新申請。'),
   LINK_AIR_INPUT:t('請核對操作內容、格式與長度。'),LINK_AIR_ENTRY:t('找不到可操作的內容。'),
@@ -96,6 +98,7 @@ export function lobby(s) {
     <div class="line"><h2>${t('我的節目單')}</h2>
     ${!!rooms.length&&h`<select id="room" aria-label="${t('篩選群組')}">${option('',t('所有群組'))}
       ${rooms.map(r=>option(r.id,r.name,r.id===s.room))}</select>`}</div>
+    ${!!regulars(s).length&&h`<div class="row crewLink">${button('crewList',t('我的固定班底')+' · '+regulars(s).length,'','','pin')}</div>`}
     ${shows.length?['live','planned','ended','cancelled'].map(phase=>{
       const items=shows.filter(r=>r.phase===phase);
       if (phase==='planned')items.sort((a,b)=>Date.parse(a.due)-Date.parse(b.due));
@@ -131,13 +134,43 @@ export const deskDecision=(s,op,name)=>h`<p><strong>${s.title}</strong> · ${s.n
   <p>${s.presenter}　×　${name}</p>
   ${op==='close'?h`<p>${t('停止後無法繼續發主持稿。這場不會再邀請同一人，已送出的內容仍會保留。')}</p>`:
     h`${(op==='panel'||s.duet.v===2)&&panelInfo()}${scope()}`}`;
-const candidates=s=>s.roster?.filter(p=>!p.host&&!p.muted&&!s.duet.tried?.includes(p.id))||[];
+export const crewLabel=plan=>plan.request.p_op==='ask'?t('我願意再搭檔'):
+  plan.request.p_op==='keep'?t('加入固定班底'):
+  plan.agreed?(plan.host?t('移出班底'):t('退出班底')):(plan.host?t('婉拒加入'):t('收回意願'));
+const crewNote=()=>h`<small>${t('每場仍要重新邀請和接受。名單只供雙方查看，不會自動發訊息，也不會增加權限。')}</small>`;
+export const crewDecision=plan=>h`<p><strong>${plan.group}</strong>　·　${plan.name}
+  <small>${t('成員識別碼')} · ${(plan.host?plan.request.p_peer:plan.owner).slice(-6)}</small></p>
+  ${plan.programme&&h`<p>${plan.programme}</p>`}
+  <p>${plan.request.p_op==='ask'?t('把再次搭檔的意願交給群主。對方在這次主持席結束前確認，下次邀請就會優先列出你。'):
+    plan.request.p_op==='keep'?t('雙方都能在節目單管理這筆紀錄。之後開台，這位搭檔會排在邀請名單前面。'):
+    plan.agreed?t('雙方的固定名單都會移除這筆紀錄。本場已接受的主持席不變。若要停止發稿，請另外結束共同主持。'):
+    t('這場不再提出同一份意願。當前文字主持席不變。')}</p>
+  ${crewNote()}`;
+export const crewList=s=>h`${crewNote()}${regulars(s).map(p=>h`<div class="member">
+  <strong>${p.name}</strong><small>${p.group} · ${(p.host?p.id:p.owner).slice(-6)}</small>
+  ${button('crewDrop',p.host?t('移出班底'):t('退出班底'),'danger',p.key)}
+  </div>`)}`;
+function crewDesk(s,seat){
+  if(!seat.active||!seat.ticket||!s.crew||s.crew.v!==1)return '';
+  const p=crewPairs(s).find(c=>c.id===seat.id);
+  if(!p)return seat.mine&&s.crew.eligible?h`<div class="row">${button('crewAsk',t('我願意再搭檔'),'',seat.ticket)}</div>`:'';
+  return h`<div class="crewPrompts"><small>${p.agreed?t('固定班底'):s.host?t('這位搭檔願意下次再合作。'):t('等待群主確認意願')}</small>
+    <div class="row">
+      ${!p.agreed&&s.host&&button('crewKeep',t('加入固定班底'),'primary',p.key)}
+      ${button('crewDrop',p.agreed?(s.host?t('移出班底'):t('退出班底')):(s.host?t('婉拒加入'):t('收回意願')),'flat',p.key)}
+    </div></div>`;
+}
+function candidates(s){
+  const first=new Set(crewPairs(s).filter(p=>p.agreed).map(p=>p.id));
+  return (s.roster||[]).filter(p=>!p.host&&!p.muted&&!s.duet.tried?.includes(p.id))
+    .map(p=>({...p,regular:first.has(p.id)})).sort((a,b)=>Number(b.regular)-Number(a.regular));
+}
 export const deskChoice=(s,multi=false)=>h`${scope()}
   ${multi&&panelInfo()}
   <p>${multi?t('請選雙方都開放訊息與邀請的同群好友。每場最多邀請八人，每人一次。等待回覆時也會保留一席。'):
     t('請選雙方都開放訊息與邀請的同群好友。每場最多邀請八人，每人一次，同時一位。')}</p>
   ${candidates(s).map(p=>h`<div class="member">
-    <b>${p.name}</b><small>${t('成員識別碼')} · ${p.id.slice(-6)}</small>
+    ${p.regular&&h`<small class="crewBadge">${t('固定班底')}</small>`}<b>${p.name}</b><small>${t('成員識別碼')} · ${p.id.slice(-6)}</small>
     <div class="row">${button('desk-offer',multi?t('邀請多人主持'):t('邀請共同主持'),'',p.id)}</div>
   </div>`)}`;
 function desk(s){
@@ -158,6 +191,7 @@ function desk(s){
       ${seat.mine&&!seat.active&&button('desk-accept',t('接受邀請'),'primary',seat.id)}
       ${button('desk-close',t(cancelText(s,seat)),'danger',seat.id)}
     </div>`}
+    ${crewDesk(s,seat)}
   </div>`)}
   ${possible&&(canInvite(s)||canInvite(s,true))&&h`<div class="row">
     ${canInvite(s)&&button('desk',t('邀請共同主持'))}

@@ -1,5 +1,5 @@
 import {h,set} from '../shared/markup.mjs';
-import {AirSession,fault,mayWrite,seatFor,canInvite} from './session.mjs';
+import {AirSession,fault,mayWrite,seatFor,canInvite,crewIntent,crewCurrent,regulars} from './session.mjs';
 import {openBookmarks} from './bookmarks.mjs';
 import {ReplayDeck,pageSize,stampMs} from './replay.mjs';
 import {ScorePlayer,deckAt} from './music.mjs';
@@ -24,6 +24,7 @@ const local=()=>s.enabled&&s.alive&&W.isCurrentProfile();
 const active=d=>local()&&modal===d&&(!d.show||d.show.id===s.show?.id&&d.show.scope===s.show?.scope)&&
   (!d.writer||mayWrite(s.show,d.show,s.time()))&&
   (!d.poll||poll.matches(s.show,d.show))&&
+  (!d.crewPlan||crewCurrent(s,d.crewPlan))&&
   (!d.ticket||d.ticket===seatFor(s.show,d.peer)?.ticket&&
     d.accepted===seatFor(s.show,d.peer)?.active);
 const all=()=>[...s.earlier||[],...s.show?.feed||[]];
@@ -270,6 +271,11 @@ function render(why='fresh') {
     fillLog(initial,why==='earlier');
     if (initial)paper.scrollTop=0;
   } else if (s.lobby) {
+    if(modal?.crewPlan&&!active(modal))close();
+    if(modal?.type==='crewList'){
+      if(regulars(s).length)patch($('#body'),v.crewList(s));
+      else close();
+    }
     const keep=paper.scrollTop;
     patch(paper,v.lobby(s));
     paper.scrollTop=keep;
@@ -644,6 +650,19 @@ async function action(key,id,d){
   if(key==='next')return s.open(null,s.room,s.lobby.shows.at(-1).number);
   if(key==='create')return dialog('create',t('預告新節目'),v.createForm(s));
   if(key==='show')return s.open(id,s.room);
+  if(key==='crewList'){
+    require(regulars(s).length,'LINK_AIR_CREW');
+    return dialog('crewList',t('我的固定班底'),v.crewList(s));
+  }
+  if(['crewAsk','crewKeep','crewDrop'].includes(key)){
+    const op={crewAsk:'ask',crewKeep:'keep',crewDrop:'drop'}[key];
+    const plan=crewIntent(s,op,id);
+    require(plan,'LINK_AIR_CREW');
+    const label=v.crewLabel(plan);
+    const prompt=yes(label,v.crewDecision(plan),()=>s.crew(plan),label);
+    if(prompt)prompt.crewPlan=plan;
+    return;
+  }
   const a=s.show;
   require(a,'LINK_AIR_STALE');
   if(key==='older')return s.older();

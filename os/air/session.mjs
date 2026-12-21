@@ -36,6 +36,50 @@ export function mayWrite(show,original=show,now){
     seatFor(show,show.me).ticket===seatFor(original,original.me).ticket;
 }
 
+// A crew entry is a private shortcut for a future invitation. Only the
+// currently accepted, unexpired duet ticket above ever authorizes writing.
+export const crewPairs=show=>show?.phase==='live'&&show.crew?.v===1&&Array.isArray(show.crew.pairs)?
+  show.crew.pairs.filter(p=>p&&p.owner===show.owner&&(p.owner===show.me||p.id===show.me)&&
+    p.key&&p.source&&p.name):[];
+export function regulars(s){
+  const me=s.me?.id;
+  if(!me||s.show||s.target||!Array.isArray(s.lobby?.rooms))return [];
+  return s.lobby.rooms.flatMap(room=>{
+    if((s.room&&s.room!==room.id)||!Array.isArray(room.crew))return [];
+    return room.crew.filter(p=>p?.agreed&&p.key&&p.name&&p.source&&
+      (room.host?me===p.owner:me===p.id)).map(p=>({...p,room:room.id,group:room.name,host:room.host}));
+  });
+}
+export function crewIntent(s,op,key){
+  const show=s.show,me=s.me?.id;
+  if(!key||!me||!['ask','keep','drop'].includes(op))return;
+  if(show&&(show.phase!=='live'||show.me!==me||show.id!==s.target||show.crew?.v!==1))return;
+  const fields=(source,partner,name,room,group,host,agreed)=>({
+    request:{p_me:me,p_show:source,p_op:op,p_peer:partner,p_key:key},
+    host,agreed,name,room,group,owner:host?me:show?.owner,
+    programme:show?.title,current:show?.id
+  });
+  if(op==='ask'){
+    const own=seatFor(show,me);
+    if(show?.crew?.eligible&&own?.ticket===key&&guestWriter(show,s.time())){
+      return fields(show.id,me,show.presenter,show.room,show.name,false,false);
+    }
+    return;
+  }
+  const p=(show?crewPairs(show):regulars(s)).find(v=>v.key===key);
+  if(!p)return;
+  if(!p.agreed){
+    const seat=seatFor(show,p.id);
+    if(!show||!seat?.active||!seat.ticket||show.id!==p.source||Date.parse(seat.until)<=s.time())return;
+  }
+  if(op==='keep'&&(!show?.host||p.agreed))return;
+  return {...fields(p.source,p.id,p.name,show?.room??p.room,show?.name??p.group,show?.host??p.host,p.agreed),owner:p.owner};
+}
+export function crewCurrent(s,previous){
+  const args=previous?.request;
+  return !!args&&JSON.stringify(crewIntent(s,args.p_op,args.p_key))===JSON.stringify(previous);
+}
+
 // A pulse is a reason to re-read, never program data. The server's cursor
 // describes a particular viewer's projection, including blocks and rejoins.
 export class AirSession {
@@ -291,6 +335,11 @@ export class AirSession {
     return this.send('script',{p_show:live.id,p_me:live.me,p_scope:live.scope,p_edition:source.edition,
       p_index:index,p_text:text,p_track:track});
   }
+  async crew(plan){
+    this.check();
+    if(!crewCurrent(this,plan))throw fault('LINK_AIR_CREW');
+    return this.send('crew',plan.request);
+  }
   async change(act,body={},source=this.show){
     if (!source||source.id!==this.show?.id||source.scope!==this.show.scope) throw fault('LINK_AIR_STALE');
     if((act==='note'||act==='cast')&&!source.host)return this.desk(act,source.me,source,body);
@@ -339,7 +388,7 @@ export class AirSession {
       // Do not treat a failed projection read as a failed write.
       const prior=this.reading;
       if (prior) await prior.catch(()=>{});
-      if (this.enabled&&this.target===args.p_show) await this.refresh().catch(()=>{});
+      if (this.enabled&&(name==='crew'||this.target===args.p_show)) await this.refresh().catch(()=>{});
     }
     return receipt;
   }

@@ -1,5 +1,22 @@
 // Traditional Chinese is the canonical key. Translations are loaded with air only.
 const rows=`
+班底或主持席有更新，請重新核對。|班底或主持席有更新，请重新核对。|メンバーか司会席が更新されました。再確認してください。|고정 멤버 또는 진행자 자리가 바뀌었어요. 다시 확인해 주세요.|The crew or host seat has changed. Please check again.
+這個群組已有十二位固定搭檔，請先整理名單。|这个群组已有十二位固定搭档，请先整理名单。|このグループのレギュラーは上限の12人です。先にリストを整理してください。|이미 고정 멤버가 12명이에요. 먼저 명단을 정리하세요.|This group has 12 regulars. Review the list before adding another.
+我的固定班底|我的固定班底|自分のレギュラー|내 고정 멤버|My radio crew
+固定班底|固定班底|レギュラー|고정 멤버|Regular
+我願意再搭檔|我愿意再搭档|次回も共演を希望|다음에도 함께할래요|Offer to co-host again
+加入固定班底|加入固定班底|レギュラーに追加|고정 멤버로 추가|Add to regulars
+移出班底|移出班底|レギュラーから外す|고정 명단에서 삭제|Remove from regulars
+退出班底|退出班底|レギュラーを辞める|고정 멤버에서 나가기|Leave crew
+婉拒加入|婉拒加入|追加を見送る|요청 거절|Decline request
+收回意願|收回意愿|希望を取り下げる|요청 취소|Withdraw request
+每場仍要重新邀請和接受。名單只供雙方查看，不會自動發訊息，也不會增加權限。|每场仍要重新邀请和接受。名单只供双方查看，不会自动发消息，也不会增加权限。|毎回招待と承諾が必要です。リストの各項目は当事者だけに表示されます。自動送信や権限の追加はありません。|매 방송마다 초대와 수락이 필요해요. 해당하는 두 사람만 볼 수 있고 메시지 자동 전송이나 추가 권한은 없어요.|Each show requires a new invitation and acceptance. Only the two of you see this entry. No automatic messages or extra privileges.
+把再次搭檔的意願交給群主。對方在這次主持席結束前確認，下次邀請就會優先列出你。|把再次搭档的意愿交给群主。对方在这次主持席结束前确认，下次邀请就会优先列出你。|次回も共演したいとオーナーに伝えます。今回の司会席が有効な間に承認されると、次回から招待候補の上位に表示されます。|그룹장에게 다음에도 함께하고 싶다고 알려요. 이번 진행자 자리가 끝나기 전에 승인하면 다음 초대 목록 상단에 표시돼요.|Let the group owner know you want to co-host again. If they agree before this seat expires, you’ll appear first in future invitation lists.
+雙方都能在節目單管理這筆紀錄。之後開台，這位搭檔會排在邀請名單前面。|双方都能在节目单管理这笔记录。之后开台，这位搭档会排在邀请名单前面。|双方が番組表から管理できます。次回から招待候補の上位に表示されます。|두 사람 모두 편성표에서 관리할 수 있어요. 다음부터 이 멤버가 초대 목록 상단에 표시돼요.|You can both manage this entry in the schedule. This person will appear near the top of future invitation lists.
+雙方的固定名單都會移除這筆紀錄。本場已接受的主持席不變。若要停止發稿，請另外結束共同主持。|双方的固定名单都会移除这笔记录。本场已接受的主持席不变。若要停止发稿，请另外结束共同主持。|双方のリストから削除します。承諾済みの司会席は変わりません。投稿を止めるには共同司会を別途終了してください。|양쪽 명단에서 삭제해요. 이미 수락한 자리는 유지돼요. 게시를 중단하려면 공동 진행도 따로 종료하세요.|Remove this entry from both lists. An accepted seat stays active. End co-hosting separately to stop posting.
+這場不再提出同一份意願。當前文字主持席不變。|这场不再提出同一份意愿。当前文字主持席不变。|この番組では再申請できません。今のテキスト司会席は変わりません。|이번 방송에서는 다시 신청할 수 없어요. 현재 글 진행자 자리는 유지돼요.|You can’t request this again during this show. The current text seat stays active.
+這位搭檔願意下次再合作。|这位搭档愿意下次再合作。|次回も共演を希望しています。|다음에도 함께하고 싶어 해요.|This co-host would like to work together again.
+等待群主確認意願|等待群主确认意愿|オーナーの確認待ち|그룹장 확인 대기 중|Waiting for the group owner
 點書籤可跳到原來的位置，按播放才會繼續。|点书签可跳到原来的位置，按播放才会继续。|しおりで移動し、再生を押すと続きが始まります。|북마크를 누르면 그 위치로 이동해요. 재생을 눌러 계속하세요.|Tap a bookmark to jump. Press play to continue.
 私人書籤|私人书签|自分のしおり|비공개 북마크|Private bookmarks
 回到節目|回到节目|番組に戻る|방송으로 돌아가기|Back to replay

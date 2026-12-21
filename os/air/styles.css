@@ -217,3 +217,7 @@
 #air #replayMarks .markJump{flex:1;background:var(--soft)}
 #air #replayMarks .savedNote{color:var(--blue);font-weight:600}
 #air #replayMarks [role=alert]{color:var(--hot)}
+
+#air .crewPrompts{margin-top:10px;border-top:1px solid var(--edge);padding-top:9px}
+#air .crewLink{margin-block:10px 16px}
+#air .member .crewBadge{display:inline-block;margin-inline-end:8px;padding-inline:9px;border-radius:9px;color:var(--blue);background:var(--soft);font-weight:650}
