@@ -241,6 +241,16 @@
       if (!row || row.kind!=='text' || row.removed!=null || !path(row.parent)) return null;
       return db.get("SELECT id,title,rev,body FROM os_documents WHERE id=? AND length(CAST(body AS BLOB))<=?",id,limit)||null;
     }
+    function stageTitles(ids) {
+      clock();
+      require(ids instanceof Set && ids.size<=items);
+      const rows=db.all("SELECT id,kind,parent,removed FROM os_documents WHERE kind='folder' LIMIT "+items);
+      const dirs=new Map(rows.map(row=>[row.id,row]));
+      const matches=db.all(`SELECT id,title,rev,parent FROM os_documents WHERE kind='stage'
+        AND removed IS NULL AND id IN (SELECT value FROM json_each(?)) ORDER BY title_key,id`,
+        JSON.stringify(Array.from(ids)));
+      return matches.filter(row=>path(row.parent,id=>dirs.get(id))).map(({id,title,rev})=>({id,title,rev}));
+    }
     function recentTitles(kind) {
       clock();
       require(['table','stage','text'].includes(kind));
@@ -288,7 +298,7 @@
         return {items};
       });
     }
-    return Object.freeze({visible,listing,read,write,checkCapacity,commitScript,commitKnowledge,source,catalog,recentTitles,tableCatalog,tableArchive});
+    return Object.freeze({visible,listing,stageTitles,read,write,checkCapacity,commitScript,commitKnowledge,source,catalog,recentTitles,tableCatalog,tableArchive});
   }
   root.YWFiles=Object.freeze({open});
 })(typeof globalThis!=='undefined'?globalThis:this);

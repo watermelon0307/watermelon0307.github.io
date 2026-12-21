@@ -149,6 +149,10 @@
   function ready(data) {
     try {script(data,true);return null;} catch(e){return e.message;}
   }
+  function sameActor(p,g) {
+    return !!g && g.name===p.name && g.createdAt===p.created &&
+      (Object.hasOwn(p,'actorKey') ? g.actorKey===p.actorKey : !g.requiresKey);
+  }
   function cast(data,assignments,guest,strict) {
     const result=[],ids=new Set(),players=new Set();
     for (const p of array(assignments,0,max.roles)) {
@@ -160,8 +164,7 @@
       check(p.look==='' || typeof p.look==='string'&&/^[a-f0-9]{32}$/.test(p.look),'bad_cast');
       ids.add(p.role);players.add(p.cid);
       const g=guest(p.cid);
-      if(!g || g.name!==p.name || g.createdAt!==p.created ||
-          (has ? p.actorKey!==g.actorKey : g.requiresKey)) {
+      if(!sameActor(p,g)) {
         check(!strict,'role_permission',409);
         continue;
       }
@@ -410,6 +413,25 @@
       }
       return result;
     }
+    // The virtual file service also hides every descendant of a trashed
+    // folder. Never inspect or export scenes to count their costume uses.
+    function lookUsage(cid,look) {
+      live();
+      check(typeof cid==='string' && cid && cid.length<=160 &&
+        typeof look==='string' && /^[0-9a-f]{32}$/.test(look),'bad_cast');
+      const actor=guest(cid);
+      if (!actor)return null;
+      const ids=new Set();
+      for (const row of db.all('SELECT doc,castings FROM os_stage WHERE instr(castings,?)>0',look)) {
+        let assignments;
+        try { assignments=JSON.parse(row.castings); }
+        catch { throw Error('cast_unavailable'); }
+        if (array(assignments,0,max.roles).some(p=>p?.cid===cid && p.look===look && sameActor(p,actor)))
+          ids.add(row.doc);
+      }
+      live();
+      return ids.size ? files.stageTitles(ids) : [];
+    }
     function festival(id,withCues=false){
       live();
       const row=files.read(id);
@@ -420,7 +442,7 @@
       check(!staging.detached,'book_changed',409);
       return {id,title:row.title,rev:row.rev,script:production(body,staging.visual)};
     }
-    return Object.freeze({read,save,step,festival});
+    return Object.freeze({read,save,step,festival,lookUsage});
   }
   root.YWStage=Object.freeze({format,sets,feelings,max,script,ready,next,open,projection,production,splitProduction,
     edition,maxEdition,visualKeys,figures,visual,directions,portable,unpack,slotCount});

@@ -50418,6 +50418,21 @@ function ywCoreApp(e) {
   api.post('/api/core/voyage/remove',cityJournal('remove'));
   api.get('/api/core/widgets',run((c,h)=>ywWidgetService(A,h).read(c.req.query('desk'),c.req.query('preview')==='1')));
   api.post('/api/core/widgets',run((c,h,b)=>ywWidgetService(A,h).write(b)));
+  // Private, read-only impact review for a local wardrobe edit. The
+  // caller gets neither file ids nor cast, script, media or voice data.
+  api.post('/api/core/stage/looks/usage',run((c,h,b)=>{
+    c.header('Cache-Control','private, no-store');
+    if (typeof b.cid!=='string' || !b.cid || b.cid.length>160 ||
+        typeof b.look!=='string' || !/^[0-9a-f]{32}$/.test(b.look))
+      throw Object.assign(new Error('invalid_request'),{status:400});
+    const scope=ywDreamScope(A,b.cid);
+    if (!scope || !ywRoleIdentity(A).matches(scope,{roleStamp:b.roleStamp}))
+      throw Object.assign(new Error('role_permission'),{status:409});
+    const edits=ywDirector(A,h).lookUsage(b.cid,b.look);
+    if (!edits)return {available:false};
+    return {available:true,total:edits.length,titles:edits.slice(0,3).map(x=>x.title),
+      revision:ywDayRevision(JSON.stringify([scope,b.look,edits]))};
+  }));
   api.get('/api/core/stage/actors',run(c=>{
     c.header('Cache-Control','private, no-store');
     const list=En(A.db).filter(ch=>ywStageAvailable(A,ch));
@@ -52729,6 +52744,27 @@ function zUA(e) {
     return c.json({ ...f, speechStyle: DE(f.speechStyle, A.data.tuning.speech.default) });
   }), i.get("/api/characters", (c) => {
     const view=c.req.query("view");
+    if (view==="avatar") {
+      // The editor needs a picker once and a single identity check for each
+      // preview. Keep private character fields out of the iframe, including
+      // the reason for a block and the rest of the built-in stage config.
+      c.header("Cache-Control","no-store");
+      if (globalThis.YWIdn?.isCurrent?.()===false) return c.json({error:"已切換帳號"},409);
+      const summary=ch=>{
+        const rel=ywRelOf(A,ch);
+        return {id:ch.id,name:ch.name,kind:ch.kind,createdAt:ch.createdAt,
+          canDress:!ch.data.sandbox && !rel.blocked && !rel.blockedMe};
+      };
+      const who=c.req.query("who");
+      if (who!==undefined) {
+        if (!who || who.length>512) return c.json({error:"缺少有效的角色編號"},400);
+        const ch=zA(A.db,who);
+        if (!ch || ch.kind==='npc')return c.json(null);
+        const st=ch.data.stage;
+        return c.json({...summary(ch),builtin:{live2d:!!(st?.type==='live2d'&&st.model),poster:st?.poster||''}});
+      }
+      return c.json(En(A.db).map(ch=>({...summary(ch),avatar:ch.avatar})));
+    }
     if (view==="library") {
       if (globalThis.YWIdn?.isCurrent?.()===false) return c.json({error:"已切換帳號"},409);
       // 只核對已新增的社群角色。沿用收件匣順序，不回傳人設、訊息及關係。
