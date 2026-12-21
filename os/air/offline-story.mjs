@@ -60,12 +60,17 @@ function record(key,action='get',data){
     };
   });
 }
+// Return a verified structured clone. Native Web Audio can decode these
+// bytes directly, without allocating a second copy as a base64 data URL.
+export async function readAudio(id){
+  const {key,story}=recording(id);
+  const cached=await record(key);
+  return cached===undefined?null:intact(cached,story);
+}
 export async function readEpisode(id){
   try{
-    const {key,story}=recording(id);
-    const cached=await record(key);
-    if(cached===undefined)return {state:'missing'};
-    const data=await intact(cached,story);
+    const data=await readAudio(id);
+    if(!data)return {state:'missing'};
     return {state:'saved',url:await playable(data)};
   }catch(e){return {state:e?.message==='damaged'?'damaged':'unavailable'};}
 }
