@@ -489,7 +489,16 @@ export function wavFormat(compact=false){
 // Browser audio rendering cannot be aborted once the engine has started.
 // Bound work to one active OfflineAudioContext, even across quick retries.
 let rendering=Promise.resolve();
-export function makeWav(track,options){
+export async function makeWav(track,options){
+  const compact=!!options?.compact;
+  const pcm=await makePcm(track,options);
+  check(options?.signal);
+  return new Blob([wavFormat(compact).header(lengthMs),pcm],{type:'audio/wav'});
+}
+
+// The mixdown needs the boundary samples before writing its single WAV
+// header. Serialize all renders through the same queue on this page.
+export function makePcm(track,options){
   const job=rendering.then(()=>renderTrack(track,options));
   rendering=job.then(()=>{},()=>{});
   return job;
@@ -499,7 +508,7 @@ async function renderTrack(track,{compact=false,signal}={}){
   const Offline=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;
   if(!Offline)throw Error('offline audio');
   check(signal);
-  const {rate,channels,stride,header}=wavFormat(compact),length=rate*(lengthMs/1000);
+  const {rate,channels,stride}=wavFormat(compact),length=rate*(lengthMs/1000);
   const ctx=new Offline(channels,length,rate);
   for(let n=0;n<16;n++)for(const event of bar(track,n))
     scheduleNote(ctx,ctx.destination,event,event.at,Math.min(lengthMs/1000,event.at+event.hold));
@@ -510,7 +519,7 @@ async function renderTrack(track,{compact=false,signal}={}){
     const samples=decoded.getChannelData(n);
     for(let i=0;i<length;i++)out.setInt16(stride*i+2*n,Math.round(32767*Math.max(-1,Math.min(1,samples[i]*gain))),true);
   }
-  return new Blob([header(lengthMs),wav],{type:'audio/wav'});
+  return wav;
 }
 
 // All 48 s cues use the same encoder as the album download. Concatenate

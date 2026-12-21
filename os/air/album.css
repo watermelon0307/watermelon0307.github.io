@@ -98,3 +98,20 @@ html.wk-night .af-records { --af-text:#ecf8ed; --af-dim:#afccc6; --af-line:#3454
 .af-records .af-arrange [data-code-panel] { display:grid; gap:5px; }
 .af-records .af-arrange [data-code] { font-variant-numeric:tabular-nums; letter-spacing:.12em; }
 .af-records .af-arrange [data-link] { overflow-wrap:anywhere; word-break:break-all; font-size:14px; }
+.af-records .af-mixdown { margin-top:18px; border-top:1px solid var(--af-line); }
+.af-records .af-mixdown summary { cursor:pointer; padding-block:14px; min-height:48px; color:var(--af-brand); font-weight:650; }
+.af-records .af-mixdown :is(section,[data-mix-output]) { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+.af-records .af-mixdown section { background:var(--af-back); padding:13px; border-radius:15px; }
+.af-records .af-mixdown p { line-height:1.65; }
+.af-records .af-mixdown :is([data-mix-status],[data-mix-error]):empty { display:none; }
+.af-records .af-mixdown :is([data-mix-title],[data-mix-status]) { font-size:15px; font-weight:600; color:var(--af-brand); }
+.af-records .af-mixdown [data-mix-error] { color:var(--af-love); }
+.af-records .af-mixdown label { justify-content:space-between; flex-wrap:wrap; font-size:14px; }
+.af-records .af-mixdown select { max-width:100%; height:44px; padding-inline:6px; appearance:auto; background:var(--af-paper); border-radius:10px; }
+.af-records .af-mixdown [data-mix-seek] { appearance:auto; margin:0; width:100%; height:44px; min-width:0; accent-color:var(--af-brand); }
+.af-records .af-mixdown :is(button,a) { display:flex; align-items:center; justify-content:center; margin:0; min-height:44px;
+  padding:7px 9px; font-weight:600; color:var(--af-brand); font-size:14px; border-radius:12px; background:var(--af-paper); }
+.af-records .af-mixdown :is([data-mix-start],[data-mix-audio]) { background:var(--af-brand); color:var(--af-white); }
+.af-records .af-mixdown [data-mix-jumps] { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr)); gap:6px; }
+.af-records .af-mixdown :is(time,strong,button) { font-variant-numeric:tabular-nums; }
+.af-records .af-mixdown time { color:var(--af-dim); font-size:14px; }

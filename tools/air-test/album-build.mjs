@@ -7,15 +7,18 @@ const read=name=>readFile(new URL(name,root),'utf8');
 const music=await read('os/air/music.mjs');
 const css=await read('os/air/album.css');
 const local=s=>s.replace(/^import [^\n]+\n/gm,'');
-// This player only needs single-track rendering. Omit the episode mixer and preview.
-const wav=local(await read('os/air/wav.mjs')).split('// All 48 s cues')[0];
+// Keep the single-track encoder and bounded PCM preview. Episode scripts
+// use a separate writer and are not included in the standalone album.
+const source=local(await read('os/air/wav.mjs'));
+assert(source.includes('// Preview the exact PCM file.'));
+const wav=source.split('// All 48 s cues')[0]+source.slice(source.indexOf('// Preview the exact PCM file.'));
 assert(wav.includes('async function renderTrack(')&&!wav.includes('function renderWav('));
 // Only the validated packet codec is needed offline. No file-service
 // endpoint, virtual filesystem, or user identity is embedded in the page.
 const codec=local(await read('os/air/program-file.mjs')).split('export function filename(')[0]
   .replaceAll('export ','').replace(",base='/api/core/files'",'');
 assert(codec.includes('function validPacket(')&&codec.includes('const serialize=')&&!codec.includes('/api/'));
-const selection=local(await read('os/air/album-list.mjs'));
+const selection=local(await read('os/air/album-list.mjs'))+'\n'+local(await read('os/air/mixdown.mjs'));
 const album=wav+'\nconst {validPacket,serialize}=(()=>{\n'+codec+'\nreturn {validPacket,serialize};})();\n'+
   selection+'\n'+local(await read('os/air/album.mjs')).replace('export {makeWav};','');
 assert(!/^import /m.test(album+music));

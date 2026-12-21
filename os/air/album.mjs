@@ -1,3 +1,4 @@
+import {mountMixdown} from './mixdown.mjs';
 import {mountAlbumList} from './album-list.mjs';
 import {trackNames,ScorePlayer,lengthMs,albumPoint} from './music.mjs';
 import {makeWav,gain} from './wav.mjs';
@@ -129,6 +130,7 @@ function cover(personal,radio){
     <p>${personal?'收藏和進度保存在目前的餘溫身分。':'收藏和進度只保存在這個瀏覽器，與餘溫帳號分開。'}關閉記錄會清除上次的位置。${radio?'除非選擇「隨行收聽」，切換畫面會暫停。':'切換畫面會暫停。'}</p>
     <button type="button" data-record="render">${glyph('export')}製作目前曲目的 WAV</button>
     <div data-ready role="status"></div>
+    <details class="af-mixdown"></details>
   </footer>`;
 }
 export function mountAlbum(root,{storage=publicStorage(),current=()=>true,personal=false,radio,library,shared}={}){
@@ -147,6 +149,13 @@ export function mountAlbum(root,{storage=publicStorage(),current=()=>true,person
   const present=()=>!closing&&root.isConnected&&current();
   const live=()=>present()&&!document.hidden;
   const queue=()=>custom?selection:filtered?order.filter(t=>likes.includes(t)):order;
+  const mix=mountMixdown($('.af-mixdown'),{
+    on:watch,visible:live,
+    focusAudio(){
+      radio?.stopRadio();
+      if(playing||starting)pause(true);
+    }
+  });
   const editor=mountAlbumList($('.af-arrange'),{
     on:watch,current:present,likes:()=>likes,library,shared:personal?null:shared,
     apply(keys,autostart=false){
@@ -182,6 +191,7 @@ export function mountAlbum(root,{storage=publicStorage(),current=()=>true,person
     toggle.innerHTML=glyph(playing?'pause':'play');
     toggle.setAttribute('aria-label',playing?'暫停':ended?'重新播放':'播放');
     const list=queue();
+    mix.update(list);
     const noSelection=!list.length;
     if(radio){
       $('[data-ride]').disabled=noSelection||handoff;
@@ -256,7 +266,7 @@ export function mountAlbum(root,{storage=publicStorage(),current=()=>true,person
     if(!closing){draw();save();}
   }
   function sleep(){
-    slept=true;clearAlarm();pause(true);
+    mix.pause();slept=true;clearAlarm();pause(true);
   }
   function step(direction){
     const list=queue();
@@ -286,6 +296,7 @@ export function mountAlbum(root,{storage=publicStorage(),current=()=>true,person
   }
   async function start(next,offset){
     if(!live()||!order.includes(next))return;
+    mix.pause();
     radio?.stopRadio();
     const token=++request;
     clearInterval(tick);
@@ -385,7 +396,7 @@ export function mountAlbum(root,{storage=publicStorage(),current=()=>true,person
         if(timer.value)throw Error('原定時仍有效。請先取消定時，再於隨行收聽內設定。');
         const point=albumPoint(queue(),track,position(),ended);
         if(!point)throw Error('目前歌單沒有曲目。');
-        pause(true);
+        mix.pause();pause(true);
         return {...point,volume:Number(vol.value)/100};
       });
     }catch(error){if(present())issue.textContent='隨行收聽無法開啟。'+error.message;}
@@ -419,14 +430,14 @@ export function mountAlbum(root,{storage=publicStorage(),current=()=>true,person
     }
     timing();
   });
-  const suspend=()=>{if(!closing){pause(true);clearAlarm();}};
+  const suspend=()=>{if(!closing){mix.suspend();pause(true);clearAlarm();}};
   watch(document,'visibilitychange',()=>{if(document.hidden)suspend();});
   watch(window,'pagehide',suspend);
   draw();
   return {
     ready,suspend,
     async destroy(){
-      if(!closing){suspend();closing=true;events.abort();editor.destroy();revoke();}
+      if(!closing){suspend();closing=true;events.abort();editor.destroy();mix.destroy();revoke();}
       await tail;
     }
   };
