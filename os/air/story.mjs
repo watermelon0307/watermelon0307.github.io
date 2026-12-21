@@ -1,16 +1,18 @@
-import {letters} from './letters.mjs';
+import {storyById,otherStory} from './letters.mjs';
 
 // No playback history. The caller supplies one profile's revision-checked
 // marker store, or a separate browser store for the standalone edition.
 const fresh=()=>({v:1,rev:0,point:null,marks:[]});
-export function validMarks(x){
-  return !!(x&&x.v===1&&Object.keys(x).length===4&&Number.isSafeInteger(x.rev)&&x.rev>=0&&
-    (x.point===null||Number.isSafeInteger(x.point)&&x.point>=0&&x.point<letters.total)&&
-    Array.isArray(x.marks)&&x.marks.length<=letters.cues.length&&x.marks.every((item,i)=>
-      Number.isInteger(item)&&item>=0&&item<letters.cues.length&&(!i||item>x.marks[i-1])));
+export function validMarks(x,id='tide1'){
+  const story=storyById(id);
+  return !!(story&&x&&x.v===1&&Object.keys(x).length===4&&Number.isSafeInteger(x.rev)&&x.rev>=0&&
+    (x.point===null||Number.isSafeInteger(x.point)&&x.point>=0&&x.point<story.total)&&
+    Array.isArray(x.marks)&&x.marks.length<=story.cues.length&&x.marks.every((item,i)=>
+      Number.isInteger(item)&&item>=0&&item<story.cues.length&&(!i||item>x.marks[i-1])));
 }
-export function browserMarks(){
-  const key='warmth:fm:public:'+letters.id;
+export function browserMarks(id='tide1'){
+  if(!storyById(id))throw Error('找不到這一集。');
+  const key='warmth:fm:public:'+id;
   function read(){
     const s=localStorage.getItem(key);
     return s===null?fresh():JSON.parse(s);
@@ -18,7 +20,7 @@ export function browserMarks(){
   async function save(record){
     const write=()=>{
       const data=read();
-      if(!validMarks(data)||!validMarks(record)||record.rev!==data.rev||data.rev===Number.MAX_SAFE_INTEGER)throw Error('changed');
+      if(!validMarks(data,id)||!validMarks(record,id)||record.rev!==data.rev||data.rev===Number.MAX_SAFE_INTEGER)throw Error('changed');
       const next={...record,rev:record.rev+1};
       localStorage.setItem(key,JSON.stringify(next));
       return next;
@@ -34,7 +36,13 @@ function element(name,text){
   return node;
 }
 const numbered=n=>String(n+1).padStart(2,'0');
-function stamp(){
+function stamp(id){
+  if(id==='tide2')return `<svg class="af-postmark" aria-hidden="true" viewBox="0 0 132 80">
+    <g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round">
+      <circle cx="93" cy="40" r="34"/><circle cx="93" cy="40" r="29"/>
+      <path d="M2 31q13 -9 25 -2t27 0M12 39h36m-3 -4q8 -5 8 1t-6 3M4 46q17 -6 28 0t24 0"/>
+      <path d="M68 54l14 -19 8 10 11 -13 17 22M74 57h37M85 26l22 -5 -8 10 -7 -5 -3 5 -1 -4zM92 26l15 -5"/>
+    </g></svg>`;
   return `<svg class="af-postmark" aria-hidden="true" viewBox="0 0 132 80">
     <g fill="none" stroke="currentColor" stroke-width="1.5">
       <circle cx="93" cy="40" r="34"/><circle cx="93" cy="40" r="29"/>
@@ -42,19 +50,24 @@ function stamp(){
       <path d="M78 45h31v16H78zM78 45l15.5 10L109 45M85 37h17M93 19v10m-10-6 5 8m15-8-5 8"/>
     </g></svg>`;
 }
-export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).href,current=()=>true,storage,embedded=false,personal=false,radio}){
-  const {chapters,cues,total}=letters;
+export function mountStory(target,{id='tide1',url,current=()=>true,storage,embedded=false,personal=false,radio,onSwitch,rate='1'}={}){
+  const story=storyById(id);
+  if(!story)throw Error('找不到這一集。');
+  const {chapters,cues,total,lead}=story;
+  const other=onSwitch&&!embedded?otherStory(id):null;
+  url??=new URL('./'+story.src,import.meta.url).href;
   const root=document.createElement('article');
   root.className='af-story';
   root.dataset.noPress='';
+  root.dataset.episode=id;
   root.innerHTML=`
     <div class="af-front">
-      <div class="af-letter"><span>有聲短篇　/　01</span><h1></h1>${stamp()}</div>
-      <p>中文 AI 旁白　·　四首原創配樂　·　3:12</p>
+      <div class="af-letter"><span>有聲短篇　/　${story.no}</span><h1></h1>${stamp(id)}</div>
+      <p>${story.voices}　·　四首原創配樂　·　${clock(total)}</p>
       <audio playsinline preload="none" aria-hidden="true"></audio>
-      <div class="af-caption"><b data-station></b><p data-words>一枚寄給大海的車票，會收到什麼回信？</p></div>
+      <div class="af-caption"><b data-station></b><p data-words></p></div>
       <div class="af-scale"><time data-clock>0:00</time>
-        <input type="range" min="0" max="${total}" step="10" value="0" aria-label="收聽位置" aria-valuetext="0:00"><time>3:12</time></div>
+        <input type="range" min="0" max="${total}" step="10" value="0" aria-label="收聽位置" aria-valuetext="0:00"><time>${clock(total)}</time></div>
       <div class="af-transport">
         <button type="button" data-story="prev" aria-label="往前十秒">−10 秒</button>
         <button type="button" data-story="play" class="af-listen">播放</button>
@@ -68,6 +81,10 @@ export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).
       <p data-problem role="alert" hidden></p>
     </div>
     <div class="af-body">
+      ${other?`<div class="af-series">
+        <button type="button" data-edition>開啟${other.no>story.no?'下一集':'上一集'}　${other.title}</button>
+        ${other.no>story.no?'<label data-offer><input type="checkbox" data-chain>播完自動接下一集（約 3.8 MB）</label>':''}
+      </div>`:''}
       <div data-tools>
         <div class="af-marks">
           <button type="button" data-story="pin" disabled>記住這裡</button>
@@ -78,10 +95,10 @@ export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).
         <small data-save role="status">正在讀取標記…</small>
       </div>
       <div class="af-heading"><h2>逐句收聽</h2><button type="button" data-story="mini" hidden>暫停</button><button type="button" data-story="filter" aria-pressed="false" hidden>只看標記</button></div>
-      <p class="af-hint">按曲名從該章開始，按句子從旁白聽起。</p>
+      <p class="af-hint">點章名從該章開始，或直接點一句收聽。</p>
       <div data-text></div>
       <div class="af-actions">
-        <a download="潮線郵局・有聲版.mp3" data-download>下載 MP3</a>
+        <a data-download>下載 MP3</a>
         <label data-local>選用已下載的 MP3<input type="file" accept="audio/mpeg,.mp3"></label>
       </div>
       <small data-source></small>
@@ -90,7 +107,9 @@ export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).
   const button=key=>q('[data-story="'+key+'"]');
   const player=q('audio'),slider=q('input[type=range]'),speed=q('select'),note=q('[data-phase]');
   const save=q('[data-save]'),problem=q('[data-problem]'),lineNodes=[],chapterNodes=[];
-  const title=q('h1');title.textContent=letters.title;
+  const title=q('h1');title.textContent=story.title;
+  if([...speed.options].some(o=>o.value===rate))speed.value=rate;
+  const chain=q('[data-chain]');
   let closed=false,wanted=false,dragging=false,loaded=false,failed=false,started=false;
   let at=0,stampID=0,request=0,watchdog,metadataCheck,pending=null,fileURL='',media=url;
   let state=null,filter=false,blocked=true,writing=false;
@@ -102,11 +121,16 @@ export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).
   const help=personal?'只儲存手動選的位置和標記。開啟雲端備份時可能一併備份。':'只把手動選的位置和標記留在這個瀏覽器，和餘溫帳號分開。';
   q('[data-tools]').hidden=!storage;
   q('[data-download]').href=url;
+  q('[data-download]').download=story.title+'・有聲版.mp3';
   q('[data-local]').hidden=embedded;
   function sourceNote(){
     if(radio)q('[data-ride]').hidden=!!fileURL;
+    if(chain){
+      if(fileURL)chain.checked=false;
+      q('[data-offer]').hidden=!!fileURL;
+    }
     note.textContent=embedded?'已內含音檔':fileURL?'使用本機音檔':'播放時載入音檔';
-    q('[data-source]').textContent=embedded?'此檔內含原創音樂、音效、AI 旁白與完整字幕，可離線播放。':
+    q('[data-source]').textContent=embedded?'此檔內含原創音樂、音效、AI 語音與完整字幕，可離線播放。':
       fileURL?'正在使用你選的本機 MP3，關閉後會解除。原檔不會改動。':
       '網路收聽約 3.8 MB。下載後也能在這裡選取本集原版 MP3，僅在本機核對和播放，不會上傳。';
   }
@@ -118,10 +142,20 @@ export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).
     start.className='af-part';start.dataset.part=n;
     start.append(element('span',numbered(n)),element('strong',chapter.name),element('time',clock(chapter.from)));
     group.append(start);
+    if(story.music[n]&&story.music[n]!==chapter.name){
+      const track=element('small','配樂　'+story.music[n]);
+      track.className='af-score';
+      group.append(track);
+    }
     chapterNodes.push(start);
     for(const [i,cue] of cues.entries()){
       if(cue.from<chapter.from||cue.from>=(chapters[n+1]?.from??total))continue;
       const row=element('div',''),jump=element('button',cue.text),mark=element('button','☆');
+      if(cue.role){
+        const name=element('b',cue.role);
+        name.dataset.role=cue.role;
+        jump.replaceChildren(name,document.createTextNode(cue.text.slice(cue.role.length+1)));
+      }
       row.className='af-sentence';
       jump.type=mark.type='button';jump.dataset.cue=i;
       mark.dataset.mark=i;mark.disabled=true;mark.hidden=!storage;
@@ -162,7 +196,7 @@ export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).
     try{
       const result=await(next?storage.save(next):storage.read());
       if(!live())return;
-      if(!validMarks(result))throw Error('invalid');
+      if(!validMarks(result,id))throw Error('invalid');
       state=result;
       blocked=false;
       save.textContent=(next?'已儲存。':'')+help;
@@ -190,7 +224,7 @@ export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).
     slider.setAttribute('aria-valuetext',time);
     q('[data-station]').textContent=numbered(n)+'　'+chapters[n].name;
     q('[data-words]').textContent=position>=total?'本集播畢。':i>=0?cues[i].text:
-      position||started?'♪　'+chapters[n].name:'一枚寄給大海的車票，會收到什麼回信？';
+      position||started?'♪　'+chapters[n].name:lead;
     for(const [j,el] of chapterNodes.entries())if(j===n)el.setAttribute('aria-current','true');else el.removeAttribute('aria-current');
     for(const [j,{jump}] of lineNodes.entries())if(j===i)jump.setAttribute('aria-current','true');else jump.removeAttribute('aria-current');
     button('pin').disabled=blocked||writing||at>=total;
@@ -308,6 +342,7 @@ export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).
     display();
   }
   function suspend(){
+    if(chain)chain.checked=false;
     dragging=false;
     if(wanted||!player.paused)stop('已暫停');
   }
@@ -339,8 +374,10 @@ export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).
   on(player,'seeked',()=>{if(wanted&&!player.paused)playing();});
   on(player,'ended',()=>{
     if(!loaded||!player.ended||pending!==null)return;
+    const advance=chain?.checked&&wanted&&!fileURL&&visible()&&!dragging;
     at=total;pending=null;
     stop('已播完');
+    if(advance)onSwitch(other.id,true,speed.value);
   });
   on(player,'pause',()=>{
     if(wanted&&player.paused&&!player.ended&&!player.error)stop('已暫停');
@@ -381,10 +418,10 @@ export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).
     warn();
     note.textContent='核對音檔中…';
     try{
-      if(f.size!==letters.bytes)throw Error('file');
+      if(f.size!==story.bytes)throw Error('file');
       const bytes=await f.arrayBuffer();
       const hash=await crypto.subtle.digest('SHA-256',bytes);
-      if(Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')!==letters.sha)throw Error('file');
+      if(Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')!==story.sha)throw Error('file');
       if(!visible()||seq!==request)return;
       // Hold one verified copy in memory. WebKit can reject a blob URL
       // during a change of media source, especially when disconnected.
@@ -412,7 +449,7 @@ export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).
     button.disabled=true;
     warn();
     try{
-      await radio.openRadio('tide1',()=>{
+      await radio.openRadio(id,()=>{
         if(!visible()||fileURL||dragging)return null;
         suspend();
         return {ms:at>=total?0:at,rate:Number(speed.value)};
@@ -423,6 +460,7 @@ export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).
   on(root,'click',e=>{
     const b=e.target.closest('button');
     if(!b||!visible()||b.disabled)return;
+    if(other&&b.hasAttribute('data-edition')){onSwitch(other.id,false,speed.value);return;}
     const {cue,part,story,mark}=b.dataset;
     if(cue!=null){play(cues[Number(cue)].from);return;}
     if(part!=null){play(chapters[Number(part)].from);return;}
@@ -445,10 +483,47 @@ export function mountStory(target,{url=new URL('./letters.mp3',import.meta.url).
     }
   });
   if(!personal)on(window,'storage',e=>{
-    if(e.key===null||e.key==='warmth:fm:public:'+letters.id)access();
+    if(e.key===null||e.key==='warmth:fm:public:'+id)access();
   });
   display();
   markers();
   access();
-  return {suspend,destroy};
+  return {suspend,destroy,play};
+}
+
+// Only one episode owns an audio element. Destroy first so a late play()
+// result, file reader or marker write cannot update the next episode.
+export function mountSeries(target,{id='tide1',current=()=>true,radio,personal=false,store,onEpisode,source}={}){
+  let player=null,active=null,closed=false;
+  function open(id,autoplay=false,rate='1'){
+    const selected=storyById(id);
+    if(closed||!current()||!selected)return;
+    const switching=!!player;
+    const session=active={};
+    player?.destroy();
+    const mine=()=>!closed&&active===session&&current();
+    player=mountStory(target,{
+      id,personal,radio,url:source?.(selected),storage:store?.(id),rate,current:mine,
+      onSwitch(next,play,speed){
+        if(!mine()||document.hidden||!target.isConnected||next!==otherStory(id)?.id)return;
+        open(next,play,speed);
+      }
+    });
+    if(switching){
+      const title=target.querySelector('.af-story h1');
+      if(title){title.tabIndex=-1;title.focus({preventScroll:true});}
+      if(personal)target.scrollTop=0;
+      else target.scrollIntoView({block:'start'});
+    }
+    onEpisode?.(selected);
+    if(autoplay&&mine())player.play(0);
+  }
+  open(id);
+  return {
+    suspend(){player?.suspend();},
+    destroy(){
+      closed=true;active=null;
+      player?.destroy();player=null;
+    }
+  };
 }

@@ -4,12 +4,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
-import {letters} from '../../os/air/letters.mjs';
+import {letters,weather,storyById,otherStory} from '../../os/air/letters.mjs';
 import {validMarks} from '../../os/air/story.mjs';
-const path=fileURLToPath(new URL('../../os/air/letters.mp3',import.meta.url));
-test('Narrated edition has gapless audio, original score timings and four chapter tags',()=>{
+for(const recording of [letters,weather])test(recording.title+' has gapless audio, original score timings and four chapter tags',()=>{
+  const path=fileURLToPath(new URL('../../os/air/'+recording.src,import.meta.url));
   const meta=JSON.parse(execFileSync('ffprobe',['-v','error','-show_chapters','-show_format','-show_streams','-of','json',path]));
-  assert.equal(meta.format.tags.title,letters.title);
+  assert.equal(meta.format.tags.title,recording.title);
   assert.equal(meta.format.tags.artist,'ANGEL FM');
   assert.equal(meta.streams.length,1);
   const stream=meta.streams[0];
@@ -18,7 +18,7 @@ test('Narrated edition has gapless audio, original score timings and four chapte
   assert.equal(Number(stream.sample_rate),44100);
   assert.equal(stream.channels,2);
   assert.equal(meta.chapters.length,4);
-  assert.deepEqual(meta.chapters.map(c=>({from:Math.round(c.start_time*1000),name:c.tags.title})),letters.chapters);
+  assert.deepEqual(meta.chapters.map(c=>({from:Math.round(c.start_time*1000),name:c.tags.title})),recording.chapters);
   const pcm=execFileSync('ffmpeg',['-v','error','-xerror','-i',path,'-f','s16le','pipe:1'],{maxBuffer:40*1024*1024});
   assert.equal(pcm.length,192*4*44100);
   let peak=0;
@@ -43,4 +43,22 @@ test('Only an explicit playhead and ordered unique sentence marks can be restore
   for(const record of [{v:2},{rev:-1},{point:''},{point:192000},{point:.3},{point:-1},{track:1},
     {marks:null},{marks:[1,1]},{marks:[11,0]},{marks:[12]},{marks:[-1]},{marks:['1']},{id:'foreign'}])
     assert(!validMarks({...base,...record}));
+});
+test('Each edition has bounded, independent cue numbers and one explicit continuation',()=>{
+  const first={v:1,rev:2,marks:[0,1,11],point:167042};
+  const second={...first,marks:[0,10,11,28,29]};
+  assert(validMarks(first,'tide1'));assert(!validMarks(second,'tide1'));assert(validMarks(second,'tide2'));
+  for(const bad of ['tide3','__proto__','constructor','tide2/external.mp3',null]) {
+    assert.equal(storyById(bad),null);
+    assert.equal(otherStory(bad),null);
+    assert(!validMarks(first,bad));
+  }
+  assert(!validMarks({...first,marks:[0,30]},'tide2'));
+  assert.equal(otherStory('tide2'),letters);assert.equal(otherStory('tide1'),weather);
+  assert.equal(weather.cues.length,30);
+  for(const {from,to,role,text} of weather.cues){
+    assert(['郵差','氣象員'].includes(role));
+    assert(text.startsWith(role+'｜'));
+    assert(from>=0&&to-from>805&&to<192000);
+  }
 });

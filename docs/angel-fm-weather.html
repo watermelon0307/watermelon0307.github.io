@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="海邊的郵差，撿到一份還沒寫的天氣預報。 餘溫原創有聲短篇，搭配四首原創配樂和逐句字幕。">
+<title>三點，山頂有海 · ANGEL FM 有聲短篇</title>
+<style>
+/* The page and the ANGEL.NET sheet share these sizes and colours. */
+.af-story {
+  --f-sheet:#fffcf3;--f-sea:#155558;--f-ink:#153e44;--f-sub:#4a6567;
+  --f-wash:#e5efe8;--f-stamp:#a3472a;--f-rule:#d6e1db;
+  max-width:680px;margin:auto;background:var(--f-sheet);color:var(--f-ink);
+  border-radius:19px;box-shadow:0 8px 38px #192e300d;overflow-wrap:anywhere;
+  font:400 16px/1.57 var(--wk-sans,system-ui,"PingFang TC",sans-serif);
+  isolation:isolate;letter-spacing:normal;text-align:left;
+}
+@media(prefers-color-scheme:dark){
+  html:not(.wk) .af-story {--f-sheet:#132f35;--f-sea:#b9e5da;--f-ink:#fff8ec;--f-sub:#bdcfcc;--f-wash:#26484a;--f-stamp:#ffa984;--f-rule:#315052}
+}
+html.wk-night .af-story {--f-sheet:#132f35;--f-sea:#b9e5da;--f-ink:#fff8ec;--f-sub:#bdcfcc;--f-wash:#26484a;--f-stamp:#ffa984;--f-rule:#315052}
+.af-story * {box-sizing:border-box;min-width:0}
+.af-story [hidden],.af-story audio {display:none!important}
+.af-story :is(button,a,select,.af-actions label){
+  appearance:none;min-height:44px;min-width:44px;font:inherit;font-size:.91em;font-weight:570;
+  background:none;border:1px solid var(--f-rule);border-radius:12px;color:var(--f-sea);
+  padding:8px 11px;margin:0;cursor:pointer;text-decoration:none;touch-action:manipulation;
+  display:inline-flex;gap:7px;align-items:center;justify-content:center;text-align:center;
+}
+.af-story :is(button,a,select):disabled {cursor:default;opacity:.56}
+.af-story :focus-visible,.af-story label[data-local]:focus-within {outline:3px solid var(--f-stamp);outline-offset:1px}
+.af-story button:enabled:active {opacity:.74}
+.af-story :is(p,h1,h2){padding:0;margin:0;color:inherit}
+.af-story p{font-size:inherit}
+.af-story small,.af-story .af-hint {display:block;font-size:.83em;color:var(--f-sub);line-height:1.6}
+.af-story .af-front,.af-story .af-body {padding:clamp(16px,4vw,30px)}
+.af-story .af-front {padding-bottom:14px;color:#fff9e5;color-scheme:dark;
+  border-radius:19px 19px 0 0;position:relative;background:linear-gradient(150deg,#17555d,#19454d 53%,#11393f)}
+.af-story .af-letter {position:relative}
+.af-story .af-letter span {letter-spacing:.14em;font-size:.85em;color:#dcebdc}
+.af-story .af-postmark {height:86px;width:min(34%,145px);position:absolute;right:0;top:-5px;color:#ffd5a3;transform:rotate(-10deg);opacity:.83}
+.af-story .af-letter h1 {font:650 clamp(30px,6vw,41px)/1.6 "Songti TC","Noto Serif TC",serif;letter-spacing:.085em}
+.af-story .af-front>p {color:#c7e2d9;font-size:.84em;margin:.12em 0}
+.af-story .af-caption {min-height:7.5em;margin:1em 0 0;padding:1em 0 5px;border-top:1px solid #c6d8ce4d}
+.af-story .af-caption b {display:block;color:#f8d2a4;letter-spacing:.06em;font-size:.82em}
+.af-story .af-caption p {font:500 clamp(17px,3.5vw,22px)/1.62 "Songti TC","Noto Serif TC",serif;margin-top:.3em;text-wrap:pretty}
+.af-story .af-scale,.af-story .af-transport,.af-story .af-heading,.af-story .af-setting,
+.af-story .af-setting label,.af-story .af-marks,.af-story .af-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.af-story .af-scale {font-variant-numeric:tabular-nums;flex-wrap:nowrap;gap:12px;font-size:.88em}
+.af-story .af-scale input {min-height:44px;flex:1;margin:0;padding:0;accent-color:#ffdaa6;cursor:pointer}
+.af-story .af-front :is(button,select) {border-color:#b7d9d962;color:#fff9e5}
+.af-story .af-front button {font-weight:600;flex:1;min-height:48px}
+.af-story .af-transport {flex-wrap:nowrap}
+.af-story button.af-listen {flex:1.8;color:#153e44;background:#f6d1a2;border-color:#f6d1a2;font-size:1em}
+.af-story .af-setting {justify-content:space-between;margin-top:12px;font-size:.83em;color:#d3e5e2}
+.af-story .af-setting select {background:#153d45;font-size:1em}
+.af-story .af-front [data-problem]{margin-top:8px;color:#ffddb4}
+.af-story .af-marks {margin-bottom:9px}
+.af-story .af-heading {margin-top:22px;justify-content:space-between}
+.af-story h2 {font-size:1.13em;line-height:1.5}
+.af-story .af-heading + .af-hint {margin:3px 0 14px}
+.af-story section {padding:7px 0;border-top:1px solid var(--f-rule);margin:0;background:none}
+.af-story .af-part {width:100%;padding:5px 9px;justify-content:start;font-size:1em;border:0}
+.af-story .af-part span {font-size:.8em;font-variant-numeric:tabular-nums;color:var(--f-stamp);padding-right:4px}
+.af-story time {font-size:.95em;margin-left:auto;font-variant-numeric:tabular-nums}
+.af-story [aria-current="true"] {background:var(--f-wash);font-weight:620;color:var(--f-ink)}
+.af-story .af-sentence {display:flex;align-items:center;margin:4px 0;gap:2px}
+.af-story button[data-cue] {flex:1;justify-content:flex-start;border-color:transparent;text-align:left;font-weight:400;color:var(--f-ink);padding:8px 10px}
+.af-story button[data-cue][aria-current="true"] {border-inline-start:3px solid var(--f-stamp);padding-inline-start:8px;font-weight:600}
+.af-story button[data-mark] {font-size:20px;width:44px;height:44px;padding:2px;border-color:transparent;color:var(--f-sub)}
+.af-story [data-mark][aria-pressed="true"] {color:var(--f-stamp);background:var(--f-wash)}
+.af-story .af-actions {padding:14px 0 9px;border-top:1px solid var(--f-rule)}
+.af-story label[data-local]{position:relative;overflow:hidden}
+.af-story label[data-local] input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+@media(max-width:385px){
+  .af-story .af-front,.af-story .af-body {padding:13px}
+  .af-story .af-caption {min-height:8.72em}
+  .af-story .af-transport button {padding:5px;white-space:nowrap;font-size:.87em}
+  .af-story .af-transport button.af-listen {flex:1.35}
+  .af-story .af-postmark{top:-10px}
+}
+@media(min-width:600px){.af-story .af-caption{min-height:8.2em}}
+@media(forced-colors:active){.af-story [aria-current=true]{outline:2px solid Highlight}}
+.af-story .af-heading{position:sticky;z-index:1;top:0;background:var(--f-sheet);padding:6px 0 8px;gap:5px}
+.af-story .af-heading h2{margin-right:auto}
+.af-story .af-heading button{padding:6px 9px}
+.af-story button[data-story=mini]{background:var(--f-sea);color:var(--f-sheet)}
+.af-story .af-sentence,.af-story .af-part{scroll-margin-top:104px}
+@media(max-width:419px){.af-story .af-heading:has(button[data-story=mini]:not([hidden])) h2{font-size:.93em}}
+
+.af-story .af-series{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--f-rule);padding-bottom:12px;margin-bottom:15px}
+.af-story .af-series button{font-size:.88em;min-height:44px;line-height:1.5;color:var(--f-sea)}
+.af-story .af-series label{cursor:pointer;display:flex;align-items:center;gap:7px;min-height:44px;color:var(--f-sub);font-size:.83em}
+.af-story .af-series input{margin:0;flex:none;width:19px;height:19px;appearance:auto;accent-color:var(--f-sea)}
+.af-story[data-episode=tide2] .af-front{background:linear-gradient(140deg,#374579,#24395a 59%,#143941)}
+.af-story[data-episode=tide2] .af-letter{container-type:inline-size}
+.af-story[data-episode=tide2] h1{font-size:24px;font-size:clamp(19px,9.4cqi,39px);letter-spacing:.035em;line-height:1.75}
+.af-story[data-episode=tide2] .af-postmark{width:28%;height:72px;top:-4px;right:0}
+.af-story[data-episode=tide2] [data-words]{line-height:1.56}
+.af-story[data-episode=tide2] [data-cue]{display:block}
+.af-story[data-episode=tide2] [data-cue] b{display:block;font-size:.77em;letter-spacing:.065em;font-weight:650;color:var(--f-stamp)}
+.af-story[data-episode=tide2] [data-cue] b[data-role="郵差"]{color:var(--f-sea)}
+@media(max-width:359px){.af-story[data-episode=tide2] .af-postmark{top:-8px}}
+.af-story .af-score{padding:4px 10px 0;font-size:.8em}
+
+:root{color-scheme:light dark;background:#eeeade;color:#213f42;font:16px/1.6 system-ui,sans-serif}
+body{max-width:700px;padding:0 14px calc(2rem + env(safe-area-inset-bottom));margin:auto}
+header,nav{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+header{padding:.8rem 4px .55rem;letter-spacing:.04em}
+header b{font:650 15px/2 system-ui;letter-spacing:.11em}
+a{color:inherit;display:inline-flex;min-height:44px;align-items:center;text-underline-offset:.23em}
+nav{margin:10px 0;padding:0 .5rem}
+nav [hidden]{display:none}
+footer{font-size:14px;opacity:.83;margin:.9rem .5rem}
+@media(prefers-color-scheme:dark){:root{background:#0d222c;color:#e4f1eb}}
+@media(max-width:359px){body{padding-inline:8px}}
+</style>
+</head>
+<body>
+<header><b>餘溫　ANGEL FM</b><a href="angel-fm-guide.html">收聽指南</a></header>
+<main><noscript>請開啟 JavaScript 以使用逐句播放器。</noscript></main>
+<nav aria-label="繼續收聽"><a data-original href="angel-fm-player.html">配樂與字幕版</a><a data-subtitles>下載同步字幕</a></nav>
+<footer>故事、配樂與音效由餘溫製作。中文語音採用 Kokoro 1.1-zh 合成。曲目及音效都沒有使用現場錄音。</footer>
+<script type="module">
+// Generated by node tools/air-test/story-build.mjs --write
+export const letters={
+  "v": 1,
+  "id": "tide1",
+  "no": "01",
+  "src": "letters.mp3",
+  "slug": "angel-fm-story",
+  "title": "潮線郵局",
+  "lead": "一枚寄給大海的車票，會收到什麼回信？",
+  "voices": "中文 AI 旁白",
+  "sha": "b730cae4f20f96005cfc48c45e6b83bab437806a08ecc81c6c2d1a4d929d3d41",
+  "total": 192000,
+  "bytes": 3841536,
+  "chapters": [
+    {
+      "from": 0,
+      "name": "雨巷散步"
+    },
+    {
+      "from": 48000,
+      "name": "第一班晨車"
+    },
+    {
+      "from": 96000,
+      "name": "潮池倒影"
+    },
+    {
+      "from": 144000,
+      "name": "海岸訊號"
+    }
+  ],
+  "music": [
+    "雨巷散步",
+    "第一班晨車",
+    "潮池倒影",
+    "海岸訊號"
+  ],
+  "cues": [
+    {
+      "from": 2920,
+      "to": 7378,
+      "text": "雨停之前，老街的信箱響了一聲。"
+    },
+    {
+      "from": 13220,
+      "to": 16984,
+      "text": "裡頭躺著一枚濕漉漉的車票。"
+    },
+    {
+      "from": 27530,
+      "to": 31781,
+      "text": "背面只寫了四個字，「寄給大海」。"
+    },
+    {
+      "from": 51280,
+      "to": 56590,
+      "text": "清晨六點，郵差帶著車票上了第一班車。"
+    },
+    {
+      "from": 65480,
+      "to": 70546,
+      "text": "列車長看了一眼，把票剪成一尾小魚。"
+    },
+    {
+      "from": 78780,
+      "to": 83468,
+      "text": "車門打開的時候，小魚朝站外游去。"
+    },
+    {
+      "from": 99880,
+      "to": 104968,
+      "text": "退潮的沙灘上，幾百枚貝殼排成一行。"
+    },
+    {
+      "from": 111480,
+      "to": 114914,
+      "text": "郵差把小魚交給最末一枚，"
+    },
+    {
+      "from": 115960,
+      "to": 122145,
+      "text": "聽見整條海岸，從遠到近，依次說了聲「收到」。"
+    },
+    {
+      "from": 148380,
+      "to": 152012,
+      "text": "傍晚，老街的信箱又響了。"
+    },
+    {
+      "from": 160010,
+      "to": 165436,
+      "text": "這一次，郵差打開小門，裡面是一片藍。"
+    },
+    {
+      "from": 174190,
+      "to": 181351,
+      "text": "從那天起，只要有人想聽海，就會去那裡寄一封空白的信。"
+    }
+  ]
+};
+export const weather={
+  "v": 1,
+  "id": "tide2",
+  "no": "02",
+  "src": "weather.mp3",
+  "slug": "angel-fm-weather",
+  "title": "三點，山頂有海",
+  "lead": "海邊的郵差，撿到一份還沒寫的天氣預報。",
+  "voices": "中文 AI 雙人配音",
+  "sha": "dac7be1e8bbecdb7cbbb1c3b3b02105768426ea35e4bf7f69caac2c60ca06d8e",
+  "total": 192000,
+  "bytes": 3841553,
+  "chapters": [
+    {
+      "from": 0,
+      "name": "遲到的風"
+    },
+    {
+      "from": 48000,
+      "name": "會唱歌的線"
+    },
+    {
+      "from": 96000,
+      "name": "茶杯裡的浪"
+    },
+    {
+      "from": 144000,
+      "name": "多寫一行"
+    }
+  ],
+  "music": [
+    "紙飛機",
+    "風箏越過山",
+    "近地軌道",
+    "植物睡前"
+  ],
+  "cues": [
+    {
+      "from": 3415,
+      "to": 8780,
+      "text": "氣象員｜這裡是山頂氣象站。今天的風，遲到了。",
+      "role": "氣象員"
+    },
+    {
+      "from": 9265,
+      "to": 14352,
+      "text": "郵差｜山頂，聽得到嗎？我是海邊的郵差。",
+      "role": "郵差"
+    },
+    {
+      "from": 14535,
+      "to": 17751,
+      "text": "郵差｜我撿到了你們的天氣預報。",
+      "role": "郵差"
+    },
+    {
+      "from": 18135,
+      "to": 22660,
+      "text": "氣象員｜怎麼可能？我連稿子都還沒寫呢。",
+      "role": "氣象員"
+    },
+    {
+      "from": 22715,
+      "to": 28164,
+      "text": "郵差｜寫在一架紙飛機上，右下角還有一圈茶漬。",
+      "role": "郵差"
+    },
+    {
+      "from": 28785,
+      "to": 32449,
+      "text": "郵差｜「下午三點，山頂有海。」",
+      "role": "郵差"
+    },
+    {
+      "from": 33335,
+      "to": 37581,
+      "text": "氣象員｜還有四分鐘。你那邊有風嗎？",
+      "role": "氣象員"
+    },
+    {
+      "from": 38705,
+      "to": 43150,
+      "text": "郵差｜一點都沒有。連我晾的襪子都沒動。",
+      "role": "郵差"
+    },
+    {
+      "from": 50305,
+      "to": 55338,
+      "text": "氣象員｜郵差，你把紙飛機夾在風箏上，試試看。",
+      "role": "氣象員"
+    },
+    {
+      "from": 55935,
+      "to": 59522,
+      "text": "郵差｜沒風，風箏怎麼飛啊？",
+      "role": "郵差"
+    },
+    {
+      "from": 59585,
+      "to": 64574,
+      "text": "氣象員｜沿著海灘跑起來，我幫你打拍子！",
+      "role": "氣象員"
+    },
+    {
+      "from": 69285,
+      "to": 73773,
+      "text": "郵差｜飛起來了！等一下，這是什麼聲音？",
+      "role": "郵差"
+    },
+    {
+      "from": 75995,
+      "to": 79634,
+      "text": "郵差｜是風箏線！它在唱歌。",
+      "role": "郵差"
+    },
+    {
+      "from": 80005,
+      "to": 86473,
+      "text": "氣象員｜兩聲短的，一聲長的。是我們氣象站的台呼。",
+      "role": "氣象員"
+    },
+    {
+      "from": 88355,
+      "to": 93515,
+      "text": "郵差｜奇怪，海浪的聲音，怎麼越來越小了？",
+      "role": "郵差"
+    },
+    {
+      "from": 98865,
+      "to": 102802,
+      "text": "氣象員｜郵差，你把什麼送上來了？",
+      "role": "氣象員"
+    },
+    {
+      "from": 103635,
+      "to": 106610,
+      "text": "氣象員｜我的杯子裡，起浪了。",
+      "role": "氣象員"
+    },
+    {
+      "from": 107505,
+      "to": 109449,
+      "text": "郵差｜是鹹的嗎？",
+      "role": "郵差"
+    },
+    {
+      "from": 111445,
+      "to": 115339,
+      "text": "氣象員｜不鹹。還是昨天的紅茶。",
+      "role": "氣象員"
+    },
+    {
+      "from": 116695,
+      "to": 121395,
+      "text": "郵差｜先別看杯子了。三點整，看看窗外。",
+      "role": "郵差"
+    },
+    {
+      "from": 125755,
+      "to": 130203,
+      "text": "氣象員｜整座山谷都是雲。一層，一層，往岸上拍。",
+      "role": "氣象員"
+    },
+    {
+      "from": 132435,
+      "to": 136317,
+      "text": "氣象員｜郵差，山頂真的有海。",
+      "role": "氣象員"
+    },
+    {
+      "from": 137035,
+      "to": 140000,
+      "text": "郵差｜我這邊倒是下起雨了。",
+      "role": "郵差"
+    },
+    {
+      "from": 145955,
+      "to": 150870,
+      "text": "氣象員｜我知道那架紙飛機，是誰摺的了。",
+      "role": "氣象員"
+    },
+    {
+      "from": 150925,
+      "to": 152503,
+      "text": "郵差｜誰啊？",
+      "role": "郵差"
+    },
+    {
+      "from": 152935,
+      "to": 160278,
+      "text": "氣象員｜是我自己！桌上這張紙，右下角也有一圈茶漬，還沒乾。",
+      "role": "氣象員"
+    },
+    {
+      "from": 160365,
+      "to": 165516,
+      "text": "郵差｜那就寫吧。下午三點，山頂有海。",
+      "role": "郵差"
+    },
+    {
+      "from": 168045,
+      "to": 172910,
+      "text": "氣象員｜底下還有地方。可以多寫一行嗎？",
+      "role": "氣象員"
+    },
+    {
+      "from": 173345,
+      "to": 175109,
+      "text": "郵差｜寫什麼？",
+      "role": "郵差"
+    },
+    {
+      "from": 176635,
+      "to": 180834,
+      "text": "氣象員｜海邊的郵差，記得收襪子。",
+      "role": "氣象員"
+    }
+  ]
+};
+export const storyById=id=>id==='tide1'?letters:id==='tide2'?weather:null;
+export const otherStory=id=>id==='tide1'?weather:id==='tide2'?letters:null;
+
+// No playback history. The caller supplies one profile's revision-checked
+// marker store, or a separate browser store for the standalone edition.
+const fresh=()=>({v:1,rev:0,point:null,marks:[]});
+export function validMarks(x,id='tide1'){
+  const story=storyById(id);
+  return !!(story&&x&&x.v===1&&Object.keys(x).length===4&&Number.isSafeInteger(x.rev)&&x.rev>=0&&
+    (x.point===null||Number.isSafeInteger(x.point)&&x.point>=0&&x.point<story.total)&&
+    Array.isArray(x.marks)&&x.marks.length<=story.cues.length&&x.marks.every((item,i)=>
+      Number.isInteger(item)&&item>=0&&item<story.cues.length&&(!i||item>x.marks[i-1])));
+}
+export function browserMarks(id='tide1'){
+  if(!storyById(id))throw Error('找不到這一集。');
+  const key='warmth:fm:public:'+id;
+  function read(){
+    const s=localStorage.getItem(key);
+    return s===null?fresh():JSON.parse(s);
+  }
+  async function save(record){
+    const write=()=>{
+      const data=read();
+      if(!validMarks(data,id)||!validMarks(record,id)||record.rev!==data.rev||data.rev===Number.MAX_SAFE_INTEGER)throw Error('changed');
+      const next={...record,rev:record.rev+1};
+      localStorage.setItem(key,JSON.stringify(next));
+      return next;
+    };
+    return navigator.locks?.request?navigator.locks.request(key,write):write();
+  }
+  return {read,save};
+}
+const clock=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
+function element(name,text){
+  const node=document.createElement(name);
+  node.textContent=text;
+  return node;
+}
+const numbered=n=>String(n+1).padStart(2,'0');
+function stamp(id){
+  if(id==='tide2')return `<svg class="af-postmark" aria-hidden="true" viewBox="0 0 132 80">
+    <g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round">
+      <circle cx="93" cy="40" r="34"/><circle cx="93" cy="40" r="29"/>
+      <path d="M2 31q13 -9 25 -2t27 0M12 39h36m-3 -4q8 -5 8 1t-6 3M4 46q17 -6 28 0t24 0"/>
+      <path d="M68 54l14 -19 8 10 11 -13 17 22M74 57h37M85 26l22 -5 -8 10 -7 -5 -3 5 -1 -4zM92 26l15 -5"/>
+    </g></svg>`;
+  return `<svg class="af-postmark" aria-hidden="true" viewBox="0 0 132 80">
+    <g fill="none" stroke="currentColor" stroke-width="1.5">
+      <circle cx="93" cy="40" r="34"/><circle cx="93" cy="40" r="29"/>
+      <path d="M3 28q12 6 25 0t25 0t22 0M3 34q12 6 25 0t25 0t22 0M3 40q12 6 25 0t25 0t22 0"/>
+      <path d="M78 45h31v16H78zM78 45l15.5 10L109 45M85 37h17M93 19v10m-10-6 5 8m15-8-5 8"/>
+    </g></svg>`;
+}
+export function mountStory(target,{id='tide1',url,current=()=>true,storage,embedded=false,personal=false,radio,onSwitch,rate='1'}={}){
+  const story=storyById(id);
+  if(!story)throw Error('找不到這一集。');
+  const {chapters,cues,total,lead}=story;
+  const other=onSwitch&&!embedded?otherStory(id):null;
+  url??=new URL('./'+story.src,import.meta.url).href;
+  const root=document.createElement('article');
+  root.className='af-story';
+  root.dataset.noPress='';
+  root.dataset.episode=id;
+  root.innerHTML=`
+    <div class="af-front">
+      <div class="af-letter"><span>有聲短篇　/　${story.no}</span><h1></h1>${stamp(id)}</div>
+      <p>${story.voices}　·　四首原創配樂　·　${clock(total)}</p>
+      <audio playsinline preload="none" aria-hidden="true"></audio>
+      <div class="af-caption"><b data-station></b><p data-words></p></div>
+      <div class="af-scale"><time data-clock>0:00</time>
+        <input type="range" min="0" max="${total}" step="10" value="0" aria-label="收聽位置" aria-valuetext="0:00"><time>${clock(total)}</time></div>
+      <div class="af-transport">
+        <button type="button" data-story="prev" aria-label="往前十秒">−10 秒</button>
+        <button type="button" data-story="play" class="af-listen">播放</button>
+        <button type="button" data-story="next" aria-label="往後十秒">+10 秒</button>
+      </div>
+      <div class="af-setting"><label>播放速度<select data-speed>
+        <option value=".85">0.85 ×</option><option selected value="1">1 ×</option>
+        <option value="1.15">1.15 ×</option><option value="1.3">1.3 ×</option>
+      </select></label><span role="status" data-phase></span></div>
+      ${radio?'<button type="button" data-ride>隨行收聽　·　3.8 MB</button>':''}
+      <p data-problem role="alert" hidden></p>
+    </div>
+    <div class="af-body">
+      ${other?`<div class="af-series">
+        <button type="button" data-edition>開啟${other.no>story.no?'下一集':'上一集'}　${other.title}</button>
+        ${other.no>story.no?'<label data-offer><input type="checkbox" data-chain>播完自動接下一集（約 3.8 MB）</label>':''}
+      </div>`:''}
+      <div data-tools>
+        <div class="af-marks">
+          <button type="button" data-story="pin" disabled>記住這裡</button>
+          <button type="button" data-story="recall" hidden></button>
+          <button type="button" data-story="forget" hidden>清除位置</button>
+          <button type="button" data-story="reload" hidden>重新讀取</button>
+        </div>
+        <small data-save role="status">正在讀取標記…</small>
+      </div>
+      <div class="af-heading"><h2>逐句收聽</h2><button type="button" data-story="mini" hidden>暫停</button><button type="button" data-story="filter" aria-pressed="false" hidden>只看標記</button></div>
+      <p class="af-hint">點章名從該章開始，或直接點一句收聽。</p>
+      <div data-text></div>
+      <div class="af-actions">
+        <a data-download>下載 MP3</a>
+        <label data-local>選用已下載的 MP3<input type="file" accept="audio/mpeg,.mp3"></label>
+      </div>
+      <small data-source></small>
+    </div>`;
+  const q=selector=>root.querySelector(selector);
+  const button=key=>q('[data-story="'+key+'"]');
+  const player=q('audio'),slider=q('input[type=range]'),speed=q('select'),note=q('[data-phase]');
+  const save=q('[data-save]'),problem=q('[data-problem]'),lineNodes=[],chapterNodes=[];
+  const title=q('h1');title.textContent=story.title;
+  if([...speed.options].some(o=>o.value===rate))speed.value=rate;
+  const chain=q('[data-chain]');
+  let closed=false,wanted=false,dragging=false,loaded=false,failed=false,started=false;
+  let at=0,stampID=0,request=0,watchdog,metadataCheck,pending=null,fileURL='',media=url;
+  let state=null,filter=false,blocked=true,writing=false;
+  const live=()=>!closed&&root.isConnected&&current();
+  const visible=()=>live()&&!document.hidden;
+  const clamp=ms=>Math.round(Math.max(0,Math.min(total,ms)));
+  const watch=new AbortController();
+  const on=(el,name,fn)=>el.addEventListener(name,fn,{signal:watch.signal});
+  const help=personal?'只儲存手動選的位置和標記。開啟雲端備份時可能一併備份。':'只把手動選的位置和標記留在這個瀏覽器，和餘溫帳號分開。';
+  q('[data-tools]').hidden=!storage;
+  q('[data-download]').href=url;
+  q('[data-download]').download=story.title+'・有聲版.mp3';
+  q('[data-local]').hidden=embedded;
+  function sourceNote(){
+    if(radio)q('[data-ride]').hidden=!!fileURL;
+    if(chain){
+      if(fileURL)chain.checked=false;
+      q('[data-offer]').hidden=!!fileURL;
+    }
+    note.textContent=embedded?'已內含音檔':fileURL?'使用本機音檔':'播放時載入音檔';
+    q('[data-source]').textContent=embedded?'此檔內含原創音樂、音效、AI 語音與完整字幕，可離線播放。':
+      fileURL?'正在使用你選的本機 MP3，關閉後會解除。原檔不會改動。':
+      '網路收聽約 3.8 MB。下載後也能在這裡選取本集原版 MP3，僅在本機核對和播放，不會上傳。';
+  }
+  sourceNote();
+  for(const [n,chapter] of chapters.entries()){
+    const group=element('section','');
+    const start=element('button','');
+    start.type='button';
+    start.className='af-part';start.dataset.part=n;
+    start.append(element('span',numbered(n)),element('strong',chapter.name),element('time',clock(chapter.from)));
+    group.append(start);
+    if(story.music[n]&&story.music[n]!==chapter.name){
+      const track=element('small','配樂　'+story.music[n]);
+      track.className='af-score';
+      group.append(track);
+    }
+    chapterNodes.push(start);
+    for(const [i,cue] of cues.entries()){
+      if(cue.from<chapter.from||cue.from>=(chapters[n+1]?.from??total))continue;
+      const row=element('div',''),jump=element('button',cue.text),mark=element('button','☆');
+      if(cue.role){
+        const name=element('b',cue.role);
+        name.dataset.role=cue.role;
+        jump.replaceChildren(name,document.createTextNode(cue.text.slice(cue.role.length+1)));
+      }
+      row.className='af-sentence';
+      jump.type=mark.type='button';jump.dataset.cue=i;
+      mark.dataset.mark=i;mark.disabled=true;mark.hidden=!storage;
+      mark.setAttribute('aria-label','標記第 '+(i+1)+' 句');
+      mark.setAttribute('aria-pressed','false');
+      row.append(jump,mark);
+      lineNodes.push({row,jump,mark});
+      group.append(row);
+    }
+    q('[data-text]').append(group);
+  }
+  target.replaceChildren(root);
+  function markers(){
+    const saved=state?.marks||[],pos=state?.point;
+    if(!saved.length)filter=false;
+    button('filter').hidden=!saved.length;
+    button('filter').textContent=filter?'看全部':'只看標記（'+saved.length+'）';
+    button('filter').setAttribute('aria-pressed',String(filter));
+    for(const [i,{row,mark}] of lineNodes.entries()){
+      const marked=saved.includes(i);
+      row.hidden=filter&&!marked;
+      mark.disabled=blocked||writing;
+      mark.textContent=marked?'★':'☆';
+      mark.setAttribute('aria-pressed',String(marked));
+    }
+    for(const b of chapterNodes)b.parentNode.hidden=!b.parentNode.querySelector('.af-sentence:not([hidden])');
+    for(const k of ['recall','forget','pin'])button(k).disabled=blocked||writing;
+    button('pin').disabled||=at>=total;
+    button('recall').hidden=button('forget').hidden=pos==null;
+    if(pos!=null)button('recall').textContent='從 '+clock(pos)+' 聽';
+  }
+  async function access(next){
+    if(!storage||writing||!live())return;
+    writing=true;
+    markers();
+    button('reload').hidden=true;
+    save.textContent=next?'儲存中…':'正在讀取標記…';
+    try{
+      const result=await(next?storage.save(next):storage.read());
+      if(!live())return;
+      if(!validMarks(result,id))throw Error('invalid');
+      state=result;
+      blocked=false;
+      save.textContent=(next?'已儲存。':'')+help;
+    }catch{
+      if(!live())return;
+      blocked=true;
+      button('reload').hidden=false;
+      save.textContent=next?'無法確認儲存結果。請重新讀取，再決定是否重試。':'無法讀取標記，仍可收聽。';
+    }finally{
+      writing=false;
+      if(live())markers();
+    }
+  }
+  let lastDraw='';
+  function display(){
+    if(!dragging)slider.value=at;
+    const position=dragging?Number(slider.value):at;
+    const n=chapters.reduce((last,x,i)=>position>=x.from?i:last,0);
+    const i=cues.findIndex(c=>position>=c.from&&position<c.to);
+    const time=clock(position);
+    const draw=[time,i,n,position===0,position>=total,wanted,failed,started,blocked,writing].join(':');
+    if(lastDraw===draw)return;
+    lastDraw=draw;
+    q('[data-clock]').textContent=time;
+    slider.setAttribute('aria-valuetext',time);
+    q('[data-station]').textContent=numbered(n)+'　'+chapters[n].name;
+    q('[data-words]').textContent=position>=total?'本集播畢。':i>=0?cues[i].text:
+      position||started?'♪　'+chapters[n].name:lead;
+    for(const [j,el] of chapterNodes.entries())if(j===n)el.setAttribute('aria-current','true');else el.removeAttribute('aria-current');
+    for(const [j,{jump}] of lineNodes.entries())if(j===i)jump.setAttribute('aria-current','true');else jump.removeAttribute('aria-current');
+    button('pin').disabled=blocked||writing||at>=total;
+    button('prev').disabled=at===0;
+    button('next').disabled=at>=total;
+    button('play').textContent=wanted?'暫停':failed?'重試播放':at>=total?'再聽一次':at?'繼續聽':'播放';
+    button('play').setAttribute('aria-pressed',String(wanted));
+    button('mini').hidden=!started;
+    button('mini').textContent=button('play').textContent;
+    button('mini').setAttribute('aria-pressed',String(wanted));
+  }
+  function warn(text=''){
+    problem.textContent=text;
+    problem.hidden=!text;
+  }
+  // timeupdate may trail the audio clock by 250 ms or more. Sample the
+  // actual playhead for a user action, except during an outstanding seek.
+  function sample(){
+    if(wanted&&!dragging&&pending===null&&loaded&&!player.seeking&&player.readyState>=2&&Number.isFinite(player.currentTime))
+      at=clamp(player.currentTime*1000);
+    return at;
+  }
+  function stop(label){
+    if(label==='已暫停')sample();
+    ++stampID;
+    clearTimeout(metadataCheck);
+    clearTimeout(watchdog);
+    wanted=false;
+    player.pause();
+    if(label)note.textContent=label;
+    display();
+  }
+  function broken(){
+    if(closed)return;
+    failed=true;
+    loaded=false;
+    pending=null;
+    stop('播放中斷');
+    warn(embedded||fileURL?'這個瀏覽器無法播放音檔。可下載 MP3 或繼續閱讀。':
+      '音檔載入失敗。請檢查連線再試，或在下方選取已下載的本集 MP3。');
+  }
+  function wait(){
+    if(!wanted)return;
+    note.textContent='載入中…';
+    clearTimeout(watchdog);
+    watchdog=setTimeout(()=>{if(wanted)broken();},20000);
+  }
+  function apply(){
+    if(pending===null||player.readyState<1||!loaded)return;
+    // WebKit may emit loadedmetadata while the MP3 duration is still
+    // zero or estimated from the first frame. Seeking against that value
+    // can jump to the wrong sentence. Keep only the most recent target.
+    clearTimeout(metadataCheck);
+    if(!Number.isFinite(player.duration)||Math.abs(player.duration-total/1000)>.55){
+      if(wanted){
+        player.muted=true;
+        metadataCheck=setTimeout(apply,80);
+      }
+      return;
+    }
+    const pos=pending;
+    pending=null;
+    try{
+      player.currentTime=pos/1000;
+      player.muted=false;
+      if(wanted&&!player.seeking&&!player.paused&&player.readyState>=3){
+        clearTimeout(watchdog);
+        note.textContent='播放中';
+      }
+    }catch{broken();}
+  }
+  function move(ms){
+    at=clamp(ms);
+    pending=at;
+    if(at===total)stop('已播完');
+    if(loaded)apply();
+    display();
+  }
+  function play(ms=at>=total?0:at){
+    if(!visible())return;
+    radio?.stopRadio();
+    const id=++stampID;
+    warn();
+    started=true;failed=false;wanted=true;
+    if(!loaded){
+      loaded=true;
+      player.src=media;
+    }
+    player.playbackRate=Number(speed.value);
+    move(ms);
+    if(!wanted)return;
+    wait();
+    try{
+      const task=player.play();
+      task?.then(()=>{
+        if(id!==stampID||closed){if(!wanted)player.pause();return;}
+        if(!visible())stop('已暫停');
+        else if(!player.paused&&!player.seeking)playing();
+      },e=>{
+        if(id!==stampID||closed)return;
+        if(e?.name==='NotAllowedError'){
+          stop('等待點選');
+          warn('瀏覽器暫停了聲音。請按播放再試。');
+        }else broken();
+      });
+    }catch{broken();}
+  }
+  function playing(){
+    if(!wanted){player.pause();return;}
+    if(!visible()){stop('已暫停');return;}
+    apply();
+    if(!wanted||pending!==null||player.seeking)return;
+    clearTimeout(watchdog);
+    note.textContent='播放中';
+    display();
+  }
+  function suspend(){
+    if(chain)chain.checked=false;
+    dragging=false;
+    if(wanted||!player.paused)stop('已暫停');
+  }
+  function release(){
+    stop();
+    loaded=false;
+    player.removeAttribute('src');
+    player.load();
+    fileURL='';
+    media=url;
+  }
+  function destroy(){
+    if(closed)return;
+    closed=true;
+    ++request;
+    watch.abort();
+    release();
+  }
+  function step(delta){
+    if(!visible())return;
+    const next=clamp(sample()+delta);
+    if(wanted&&next<total)play(next);
+    else move(next);
+  }
+  on(player,'loadedmetadata',apply);
+  on(player,'durationchange',apply);
+  on(player,'playing',playing);
+  on(player,'waiting',wait);
+  on(player,'seeked',()=>{if(wanted&&!player.paused)playing();});
+  on(player,'ended',()=>{
+    if(!loaded||!player.ended||pending!==null)return;
+    const advance=chain?.checked&&wanted&&!fileURL&&visible()&&!dragging;
+    at=total;pending=null;
+    stop('已播完');
+    if(advance)onSwitch(other.id,true,speed.value);
+  });
+  on(player,'pause',()=>{
+    if(wanted&&player.paused&&!player.ended&&!player.error)stop('已暫停');
+  });
+  on(player,'error',()=>{if(loaded&&player.error)broken();});
+  on(player,'timeupdate',()=>{
+    if(!wanted||player.seeking||pending!==null||!loaded||dragging)return;
+    if(!visible()){suspend();return;}
+    const next=clamp(player.currentTime*1000);
+    if(!Number.isFinite(next))return;
+    // Some WebKit seeks emit a late waiting event without another playing
+    // event. The media clock actually advancing is evidence of recovery.
+    if(next>at&&player.readyState>=2&&!player.paused&&!player.muted&&note.textContent==='載入中…'){
+      clearTimeout(watchdog);
+      note.textContent='播放中';
+    }
+    at=next;
+    display();
+  });
+  on(document,'visibilitychange',()=>{if(document.hidden)suspend();});
+  on(window,'pagehide',e=>{if(e.persisted)suspend();else destroy();});
+  on(slider,'input',()=>{dragging=true;display();});
+  on(slider,'change',()=>{
+    const n=clamp(Number(slider.value));
+    dragging=false;
+    if(wanted&&n<total)play(n);
+    else move(n);
+  });
+  on(slider,'pointercancel',()=>{dragging=false;display();});
+  on(slider,'blur',()=>{if(dragging){dragging=false;display();}});
+  on(speed,'change',()=>{player.playbackRate=Number(speed.value);});
+  on(q('input[type=file]'),'change',async e=>{
+    const f=e.target.files[0];
+    e.target.value='';
+    if(!f||!visible())return;
+    const seq=++request;
+    suspend();
+    warn();
+    note.textContent='核對音檔中…';
+    try{
+      if(f.size!==story.bytes)throw Error('file');
+      const bytes=await f.arrayBuffer();
+      const hash=await crypto.subtle.digest('SHA-256',bytes);
+      if(Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')!==story.sha)throw Error('file');
+      if(!visible()||seq!==request)return;
+      // Hold one verified copy in memory. WebKit can reject a blob URL
+      // during a change of media source, especially when disconnected.
+      const next=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=reader.onabort=()=>reject(Error('read'));
+        reader.readAsDataURL(new Blob([bytes],{type:'audio/mpeg'}));
+      });
+      if(!visible()||seq!==request)return;
+      release();
+      fileURL=media=next;
+      failed=false;
+      display();
+      sourceNote();
+    }catch(err){
+      if(!live()||seq!==request)return;
+      sourceNote();
+      warn(err?.message==='file'?'檔案和目前的有聲版不符。若使用早期試聽檔，可改用下方的「下載 MP3」。':'無法在本機核對音檔。可直接用手機播放器開啟 MP3。');
+    }
+  });
+  if(radio)on(q('[data-ride]'),'click',async e=>{
+    const button=e.currentTarget;
+    if(!visible()||fileURL||button.disabled)return;
+    button.disabled=true;
+    warn();
+    try{
+      await radio.openRadio(id,()=>{
+        if(!visible()||fileURL||dragging)return null;
+        suspend();
+        return {ms:at>=total?0:at,rate:Number(speed.value)};
+      });
+    }catch(error){if(live())warn('隨行收聽無法開啟。'+error.message);}
+    finally{button.disabled=false;}
+  });
+  on(root,'click',e=>{
+    const b=e.target.closest('button');
+    if(!b||!visible()||b.disabled)return;
+    if(other&&b.hasAttribute('data-edition')){onSwitch(other.id,false,speed.value);return;}
+    const {cue,part,story,mark}=b.dataset;
+    if(cue!=null){play(cues[Number(cue)].from);return;}
+    if(part!=null){play(chapters[Number(part)].from);return;}
+    if(story==='play'||story==='mini'){if(wanted)stop('已暫停');else play();return;}
+    if(story==='prev'||story==='next'){step(story==='prev'?-10000:10000);return;}
+    if(story==='reload'){access();return;}
+    if(story==='filter'){filter=!filter;markers();return;}
+    if(!state||blocked||writing)return;
+    if(story==='recall'&&state.point!=null){play(state.point);return;}
+    if(story==='pin'||story==='forget'){
+      const point=story==='pin'?sample():null;
+      if(point!==null&&point>=total){display();return;}
+      access({...state,point});
+      return;
+    }
+    if(mark!=null){
+      const i=Number(mark);
+      const marks=state.marks.includes(i)?state.marks.filter(k=>k!==i):[...state.marks,i].sort((a,b)=>a-b);
+      access({...state,marks});
+    }
+  });
+  if(!personal)on(window,'storage',e=>{
+    if(e.key===null||e.key==='warmth:fm:public:'+id)access();
+  });
+  display();
+  markers();
+  access();
+  return {suspend,destroy,play};
+}
+
+// Only one episode owns an audio element. Destroy first so a late play()
+// result, file reader or marker write cannot update the next episode.
+export function mountSeries(target,{id='tide1',current=()=>true,radio,personal=false,store,onEpisode,source}={}){
+  let player=null,active=null,closed=false;
+  function open(id,autoplay=false,rate='1'){
+    const selected=storyById(id);
+    if(closed||!current()||!selected)return;
+    const switching=!!player;
+    const session=active={};
+    player?.destroy();
+    const mine=()=>!closed&&active===session&&current();
+    player=mountStory(target,{
+      id,personal,radio,url:source?.(selected),storage:store?.(id),rate,current:mine,
+      onSwitch(next,play,speed){
+        if(!mine()||document.hidden||!target.isConnected||next!==otherStory(id)?.id)return;
+        open(next,play,speed);
+      }
+    });
+    if(switching){
+      const title=target.querySelector('.af-story h1');
+      if(title){title.tabIndex=-1;title.focus({preventScroll:true});}
+      if(personal)target.scrollTop=0;
+      else target.scrollIntoView({block:'start'});
+    }
+    onEpisode?.(selected);
+    if(autoplay&&mine())player.play(0);
+  }
+  open(id);
+  return {
+    suspend(){player?.suspend();},
+    destroy(){
+      closed=true;active=null;
+      player?.destroy();player=null;
+    }
+  };
+}
+
+const first="tide2",audioData="",target=document.querySelector('main');
+if(audioData){
+  mountStory(target,{id:first,url:audioData,storage:browserMarks(first),embedded:true});
+}else{
+  mountSeries(target,{
+    id:first,store:browserMarks,source:episode=>'../os/air/'+episode.src,
+    onEpisode(episode){
+      const subtitles=document.querySelector('[data-subtitles]');
+      subtitles.href=episode.slug+'.srt';
+      subtitles.download=episode.title+'・有聲版.srt';
+      document.querySelector('[data-original]').hidden=episode.id!=='tide1';
+      document.title=episode.title+' · ANGEL FM 有聲短篇';
+      document.querySelector('meta[name="description"]').content=episode.lead;
+      try{
+        const url=new URL(location.href);
+        const name=episode.slug+'.html';
+        if(!url.pathname.endsWith('/'+name)&&/^https?:$/.test(url.protocol)){
+          url.pathname=url.pathname.replace(/[^/]*$/,name);
+          history.replaceState(null,'',url);
+        }
+      }catch{}
+    }
+  });
+}
+</script>
+</body>
+</html>

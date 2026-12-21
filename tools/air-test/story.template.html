@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="一枚寄給大海的車票，會收到什麼回信？收聽餘溫原創有聲短篇《潮線郵局》，配合四首原創配樂和逐句字幕。">
-<title>潮線郵局 · ANGEL FM 有聲短篇</title>
+<meta name="description" content="STORY_LEAD 餘溫原創有聲短篇，搭配四首原創配樂和逐句字幕。">
+<title><!--TITLE--> · ANGEL FM 有聲短篇</title>
 <style>
 /*CSS*/
 :root{color-scheme:light dark;background:#eeeade;color:#213f42;font:16px/1.6 system-ui,sans-serif}
@@ -16,6 +16,7 @@ header{padding:.8rem 4px .55rem;letter-spacing:.04em}
 header b{font:650 15px/2 system-ui;letter-spacing:.11em}
 a{color:inherit;display:inline-flex;min-height:44px;align-items:center;text-underline-offset:.23em}
 nav{margin:10px 0;padding:0 .5rem}
+nav [hidden]{display:none}
 footer{font-size:14px;opacity:.83;margin:.9rem .5rem}
 @media(prefers-color-scheme:dark){:root{background:#0d222c;color:#e4f1eb}}
 @media(max-width:359px){body{padding-inline:8px}}
@@ -25,11 +26,33 @@ footer{font-size:14px;opacity:.83;margin:.9rem .5rem}
 <header><b>餘溫　ANGEL FM</b><!--LINKS--></header>
 <main><noscript>請開啟 JavaScript 以使用逐句播放器。</noscript></main>
 <!--END-->
-<footer>故事、配樂與音效由餘溫製作。中文旁白採用 Kokoro 1.1-zh 合成。曲目及音效都沒有使用現場錄音。</footer>
+<footer>故事、配樂與音效由餘溫製作。中文語音採用 Kokoro 1.1-zh 合成。曲目及音效都沒有使用現場錄音。</footer>
 <script type="module">
 /*APP*/
-const url=/*SOURCE*/;
-mountStory(document.querySelector('main'),{url,storage:browserMarks(),embedded:url.startsWith('data:')});
+const first=/*ID*/,audioData=/*SOURCE*/,target=document.querySelector('main');
+if(audioData){
+  mountStory(target,{id:first,url:audioData,storage:browserMarks(first),embedded:true});
+}else{
+  mountSeries(target,{
+    id:first,store:browserMarks,source:episode=>'../os/air/'+episode.src,
+    onEpisode(episode){
+      const subtitles=document.querySelector('[data-subtitles]');
+      subtitles.href=episode.slug+'.srt';
+      subtitles.download=episode.title+'・有聲版.srt';
+      document.querySelector('[data-original]').hidden=episode.id!=='tide1';
+      document.title=episode.title+' · ANGEL FM 有聲短篇';
+      document.querySelector('meta[name="description"]').content=episode.lead;
+      try{
+        const url=new URL(location.href);
+        const name=episode.slug+'.html';
+        if(!url.pathname.endsWith('/'+name)&&/^https?:$/.test(url.protocol)){
+          url.pathname=url.pathname.replace(/[^/]*$/,name);
+          history.replaceState(null,'',url);
+        }
+      }catch{}
+    }
+  });
+}
 </script>
 </body>
 </html>

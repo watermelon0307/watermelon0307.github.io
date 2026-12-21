@@ -5,12 +5,16 @@ import assert from 'node:assert/strict';
 export const width=Number(process.env.AIR_WIDTH||390);
 export const viewport={width,height:width>500?1080:844};
 export const path=fileURLToPath(new URL('../../os/air/letters.mp3',import.meta.url));
-const audio=await readFile(path);
+export const second=fileURLToPath(new URL('../../os/air/weather.mp3',import.meta.url));
+const recordings=await Promise.all([readFile(path),readFile(second)]);
 export function storyServer(){
   const service={
-    mobileTouch:true,fail:false,requests:[],blocked:[],
+    mobileTouch:true,fail:false,requests:[],editions:[],blocked:[],
     async serve(req,res,name){
-      if(!name.startsWith('os/air/letters.mp3'))return;
+      const index=['os/air/letters.mp3','os/air/weather.mp3'].indexOf(name.split('?')[0]);
+      if(index<0)return;
+      const audio=recordings[index];
+      service.editions.push('tide'+(index+1));
       service.requests.push(req.headers.range||'all');
       if(service.fail){res.writeHead(503).end();return true;}
       const m=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||'');
