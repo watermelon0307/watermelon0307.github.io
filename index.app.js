@@ -39657,7 +39657,8 @@ function HvA(e, A) {
        WHERE p.character_id = ? ORDER BY p.created_at DESC LIMIT 200`, A).map((t) => ({ id: t.id, url: t.url, caption: t.caption, createdAt: t.created_at, messageId: t.conv ? t.message_id : null, conversationId: t.conv, messageAt: t.at, date: Ye(new Date(t.created_at)) }));
 }
 function Xw(e) {
-  return e.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  return String(e).replace(/\r\n?|\u2028|\u2029/g,"\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\p{Cs}]/gu," ")
+    .replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
 }
 function Sv(e) {
   return e.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -39676,7 +39677,7 @@ function ViA(e, A, t = /* @__PURE__ */ new Date()) {
   const i = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Yuwen//Companion//ZH", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${Xw(A)}`];
   for (const n of e) {
     const s = n.end ?? new Date(n.start.getTime() + 18e5);
-    i.push("BEGIN:VEVENT", `UID:${n.uid}@yuwen`, `DTSTAMP:${Sv(t)}`, `DTSTART:${Sv(n.start)}`, `DTEND:${Sv(s)}`, `SUMMARY:${Xw(n.title)}`), n.description && i.push(`DESCRIPTION:${Xw(n.description)}`), n.alarmMin !== void 0 && i.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${Xw(n.title)}`, `TRIGGER:-PT${Math.max(0, Math.round(n.alarmMin))}M`, "END:VALARM"), i.push("END:VEVENT");
+    i.push("BEGIN:VEVENT", `UID:${Xw(n.uid)}@yuwen`, `DTSTAMP:${Sv(t)}`, `DTSTART:${Sv(n.start)}`, `DTEND:${Sv(s)}`, `SUMMARY:${Xw(n.title)}`), n.description && i.push(`DESCRIPTION:${Xw(n.description)}`), n.alarmMin !== void 0 && i.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${Xw(n.title)}`, `TRIGGER:-PT${Math.max(0, Math.round(n.alarmMin))}M`, "END:VALARM"), i.push("END:VEVENT");
   }
   return i.push("END:VCALENDAR"), i.map(_vA).join(`\r
 `) + `\r
@@ -39824,11 +39825,31 @@ function Cq(e) {
   // 瀏覽器裡的 Buffer 不認得 base64url（以前 GET /api/todos、/api/calendar.ics 在 App 裡都是 500）：自己換成同樣的字元
   return A || (A = Lo.randomBytes(18).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), e.db.setSetting("calendar_token", A)), A;
 }
-function KvA(e, A) {
-  const t = e.db.get("SELECT * FROM todos WHERE id = ?", A);
-  if (!t) return null;
-  const i = im(t), n = new Date(i.dueAt ?? e.now().getTime() + 36e5);
-  return ViA([{ uid: i.id, title: i.title, start: n, description: i.note, alarmMin: 30 }], "餘溫", e.now());
+// An export is a local snapshot. Never make a subscription token, ask
+// for device access, or pass task content through a download URL.
+function ywCalendarSelection(e, legacy = false) {
+  return async c => {
+    c.header("Cache-Control","private, no-store");
+    try {
+      const owner=ywSessionOwner(), db=e.db, epoch=Go(e), file=ywFileEpoch, tasks=ywTodoStore(e);
+      const raw=legacy?"":await c.req.text();
+      if(raw.length>8192)return c.json({error:"一次請選 1 到 50 個行程。"},400);
+      const {calendarExport,legacyTaskFile}=await import("./os/agenda-export.mjs");
+      if(!owner || owner!==ywSessionOwner() || db!==e.db || epoch!==Go(e) || file!==ywFileEpoch ||
+          gF || ywRestoreTransaction || !ywBurstCurrent(e))
+        return c.json({error:"使用中的身分已變更，請重新開啟行事曆。"},409);
+      const env={owner,epoch:[epoch,file],date:ywLifeCalYmd,ymd:Ye,now:()=>e.now(),
+        calendar:q=>ywLifeCalendar(e,q),task:tasks.read,
+        hash:s=>Lo.createHash("sha256").update(s).digest("hex")};
+      if(!legacy)return c.json(calendarExport(env,st(raw,null)));
+      return c.body(legacyTaskFile(env,c.req.param("id")).text,200,{
+        "content-type":"text/calendar; charset=utf-8","content-disposition":"attachment; filename=yuwen-todo.ics"
+      });
+    }catch(err){
+      if([400,404,409,422].includes(err?.status))return c.json({error:err.message},err.status);
+      return c.json({error:"目前無法匯出行事曆，請稍後重試。"},503);
+    }
+  };
 }
 // 訂閱的行事曆（GET /api/calendar.ics?k=）：2026-12-17 起就是 GET /api/life/calendar 的一段（ywLifeCalIcs），兩邊永遠一致
 function ZvA(e) {
@@ -40169,7 +40190,7 @@ function ywLifeCalIcs(e) {
   if (r.next) L.push(`X-YUWEN-TRUNCATED:${r.items.length}/${r.total}`);   // 超過 ywLifeCalMaxItems 筆：照實寫只放了前面幾筆
   for (const it of r.items) {
     const uid = it.src === "todo" ? it.ref.todo : it.src === "reminder" ? it.ref.job : it.src === "plan" ? `${it.ref.plan}-${it.at}` : it.id;
-    L.push("BEGIN:VEVENT", `UID:${uid}@yuwen`, `DTSTAMP:${Sv(now)}`);
+    L.push("BEGIN:VEVENT", `UID:${Xw(uid)}@yuwen`, `DTSTAMP:${Sv(now)}`);
     if (it.allDay) L.push(`DTSTART;VALUE=DATE:${day(it.at)}`, `DTEND;VALUE=DATE:${day(it.end ?? it.at + 864e5)}`);
     else L.push(`DTSTART:${Sv(new Date(it.at))}`, `DTEND:${Sv(new Date(it.end ?? it.at + 18e5))}`);
     L.push(`SUMMARY:${Xw(it.title)}`);
@@ -51794,8 +51815,9 @@ function zUA(e) {
     const d = Buffer.from(Lo.createHash("sha256").update(`yuwen|${E ?? ""}`).digest("hex"));
     return Lo.timingSafeEqual(d, Buffer.from(a)) ? (fGA(c, "yw_auth", a, { httpOnly: true, sameSite: "Lax", path: "/", maxAge: 3600 * 24 * 180, secure: c.req.url.startsWith("https") }), c.json({ ok: true })) : c.json({ error: "密碼不對" }, 401);
   }), i.get("/api/health", (c) => c.json({ ok: true, llm: A.llm.get().name })), i.get("/api/calendar.ics", (c) => {
+    c.header("Cache-Control","private, no-store");
     const E = c.req.query("k") ?? "", d = Cq(A);
-    if (E.length !== d.length || !Lo.timingSafeEqual(Buffer.from(E), Buffer.from(d))) return c.body("forbidden", 403);
+    if (Buffer.byteLength(E) !== Buffer.byteLength(d) || !Lo.timingSafeEqual(Buffer.from(E), Buffer.from(d))) return c.body("forbidden", 403);
     const ics = ywLifeCalIcs(A);   // 就是 GET /api/life/calendar 的那一段（ywLifeCalIcsQuery）
     return ics == null ? c.body("calendar unavailable", 503) : c.body(ics, 200, { "content-type": "text/calendar; charset=utf-8" });
   }), i.get("/api/home/badges", c=>c.json(ywHomeBadges(A.db))),
@@ -53428,10 +53450,9 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   i.delete("/api/todos/:id",ywTodoRoute(A,(store,body,id)=>{
     if(Object.keys(body).some(k=>k!=="revision"))throw Object.assign(Error("請核對待辦版本。"),{status:400});
     return store.remove(id,body.revision);
-  })), i.get("/api/todos/:id/ics", (c) => {
-    const E = KvA(A, c.req.param("id"));
-    return E ? c.body(E, 200, { "content-type": "text/calendar; charset=utf-8", "content-disposition": "attachment; filename=yuwen-todo.ics" }) : c.body(null, 404);
-  }), i.get("/api/footprints", (c) => {
+  })), i.get("/api/todos/:id/ics", ywCalendarSelection(A,true)),
+  i.post("/api/life/calendar/export", ywCalendarSelection(A)),
+  i.get("/api/footprints", (c) => {
     const E = c.req.query("before");
     return c.json(Y7(A, c.req.query("characterId") || null, E ? Number(E) : null, 60));
   }), i.get("/api/characters/:id/diary", async (c) => {
