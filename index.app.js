@@ -49525,6 +49525,36 @@ function ywPrivateModelHost(e,h,tag){
     })
   };
 }
+// This tool is foreground-only. It receives neither chat history nor a
+// character's bound model, background, memory or tool credentials.
+function ywNoteAssistant(e,h,engine){
+  if(h.noteAssistant)return h.noteAssistant;
+  const base=ywPrivateModelHost(e,h,'note-assist');
+  const text=(s,n)=>typeof s==='string'?Array.from(s.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/gu,' ').trim()).slice(0,n).join(''):'';
+  const reader=ch=>{
+    if(!ch || !/^[A-Za-z0-9_-]{1,96}$/.test(ch.id) || hg(ch.kind) || ch.data.sandbox || ywBlkOn(e,ch))return null;
+    const rel=ywRelOf(e,ch);
+    if(!rel.dm || rel.hidden || rel.muted)return null;
+    const name=text(ch.name,40);
+    if(!name)return null;
+    const sheet=ywPMSheet(ch);
+    const style={姓名:name,自稱:text(sheet?.selfRef,16),稱呼:text(ch.data.speech?.callUser,30),
+      說話方式:text(ywGuestTone(ch.data),150),語氣:text(sheet?.speech,160),關係:ywKinOn(ch)?'家人':''};
+    const key=base.hash(JSON.stringify([ch.id,ch.createdAt,style]));
+    return {id:ch.id,name,key,style};
+  };
+  h.noteAssistant=engine.open({
+    ...base,
+    current:()=>h.current()&&!globalThis.document?.hidden&&globalThis.YWIdn?.isCurrent?.()!==false,
+    writable:()=>globalThis.ywLock?.writable?.()!==false,
+    readers:()=>En(e.db).map(reader).filter(Boolean).map(({id,name,key})=>({id,name,key})),
+    reader:id=>reader(zA(e.db,id)),
+    memos:()=>globalThis.localStorage.getItem('warmth.notes'),
+    valid:book=>globalThis.WarmthNoteMerge?.valid(book),
+    save:raw=>globalThis.localStorage.setItem('warmth.notes',raw)
+  });
+  return h.noteAssistant;
+}
 function ywKnowledge(e,h,engine) {
   if(!h.knowledge)h.knowledge=engine.open({
     ...ywPrivateModelHost(e,h,'knowledge'),
@@ -49710,11 +49740,13 @@ function ywCoreApp(e) {
     const h=ywCoreHandle(A),signal=c.req.raw?.signal;
     if(!h)return c.json({error:'unavailable'},503);
     try {
-      const knowledge=feature==='knowledge',academy=feature==='academy';
-      const engine=academy?await import('./os/academy/core.mjs'):knowledge?await import('./os/knowledge/core.mjs'):await import('./os/casebook/guide.mjs');
+      const knowledge=feature==='knowledge',academy=feature==='academy',notes=feature==='notes';
+      if(notes)await import('./os/notes-merge.js');
+      const engine=notes?await import('./os/notes/assistant.mjs'):academy?await import('./os/academy/core.mjs'):knowledge?await import('./os/knowledge/core.mjs'):await import('./os/casebook/guide.mjs');
       const request=await c.req.json().catch(()=>null);
       if(!h.current())return c.json({error:'profile_changed'},409);
-      const client=academy?ywExamService(A,h,engine):knowledge?ywKnowledge(A,h,engine):ywCasebook(A,h,engine);
+      if(signal?.aborted)return c.json({error:'stopped'},409);
+      const client=notes?ywNoteAssistant(A,h,engine):academy?ywExamService(A,h,engine):knowledge?ywKnowledge(A,h,engine):ywCasebook(A,h,engine);
       const output=await client.request(request,signal);
       if(!h.current())return c.json({error:'profile_changed'},409);
       return c.json(output);
@@ -49725,6 +49757,7 @@ function ywCoreApp(e) {
   };
   api.post('/api/core/academy',reviewedTask('academy'));
   api.post('/api/core/knowledge',reviewedTask('knowledge'));
+  api.post('/api/core/note-assist',reviewedTask('notes'));
   api.post('/api/core/casebook',reviewedTask('casebook'));
   // A local trip belongs to this profile. The optional group session only
   // receives the confirmed, fixed-slot scenery and the chosen avatar number.

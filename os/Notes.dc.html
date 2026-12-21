@@ -22,7 +22,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Iansui&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800;900&amp;family=Noto+Serif+TC:wght@500;700;900&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
-body{margin:0}
+/* On narrow screens native focus must scroll the inner list, never the scaled canvas. */
+body{margin:0;overflow:clip}
 a{color:inherit;text-decoration:none}a:hover{color:inherit}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .25s,background .3s,color .3s,box-shadow .3s}
 button:disabled{opacity:.4;cursor:default}
@@ -569,15 +570,16 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
 
       <sc-if value="{{sh.is_ai}}" hint-placeholder-val="{{false}}"><div>
         <sc-if value="{{sh.ai.menu}}" hint-placeholder-val="{{true}}"><div>
-          <div style="display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 20px; background: linear-gradient(120deg, rgba(143,194,255,.18), rgba(201,184,255,.16)); box-shadow: inset 0 0 0 1px var(--wk-line-2)"><span style="display: flex; flex: none; color: #C9B8FF; animation: nspark 2.4s ease-in-out infinite"><svg aria-hidden="true" width="24" height="24" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8zM18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"></path></svg></span><span style="flex: 1; font-size: 12.5px; line-height: 19px; color: var(--wk-ink-2)">整理好的內容會先預覽。你可以選擇取代原文、插入下方、建立新筆記或取消，不會直接改到原本的筆記。</span></div>
+          <sc-if value="{{sh.ai.canAsk}}" hint-placeholder-val="{{true}}"><button class="note-ask" type="button" sc-camel-on-click="{{sh.ai.ask}}" data-no-press="true" aria-label="選段請 AI 或角色幫忙">
+            <span>選段請 AI 或角色幫忙</span><span aria-hidden="true">›</span>
+          </button></sc-if>
+          <p class="note-ask-hint">{{sh.ai.explain}}</p>
+          <div class="kick" style="margin: 18px 0 6px">本機整理</div>
+          <p class="note-ask-hint">依文字規則整理，離線也能用。先預覽，再決定是否套用。</p>
           <sc-if value="{{sh.ai.sel}}" hint-placeholder-val="{{false}}"><div style="margin-top: 10px; padding: 8px 12px; border-radius: 12px; font-size: 12px; font-weight: 700; background: rgba(255,227,138,.12); color: #FFE38A">{{sh.ai.selT}}</div></sc-if>
           <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px"><sc-for list="{{sh.ai.acts}}" as="a" hint-placeholder-count="8"><button sc-camel-on-click="{{a.go}}" class="gc" style="height: 50px; padding: 0 14px; border-radius: 16px; display: flex; align-items: center; gap: 9px; text-align: left; font-size: 14px; font-weight: 800"><i style="width: 8px; height: 8px; flex: none; border-radius: 4px; background: linear-gradient(135deg, #8FC2FF, #C9B8FF); box-shadow: 0 0 10px rgba(159,182,255,.8)"></i>{{a.n}}</button></sc-for></div>
-          <div class="kick" style="margin: 18px 0 10px">自訂指令</div>
-          <div style="display: flex; gap: 8px"><input value="{{sh.ai.custom}}" sc-camel-on-input="{{sh.ai.onCustom}}" placeholder="例如：幫我改成條列重點" aria-label="自訂指令" style="flex: 1; min-width: 0; height: 46px; box-sizing: border-box; padding: 0 16px; border: 0; outline: 0; border-radius: 23px; background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line); font-size: 14.5px"><button sc-camel-on-click="{{sh.ai.runCustom}}" disabled="{{sh.ai.noCustom}}" class="pbtn" style="height: 46px; padding: 0 18px; flex: none; border-radius: 23px; font-size: 14px; font-weight: 800">執行</button></div>
-        </div></sc-if>
-        <sc-if value="{{sh.ai.busy}}" hint-placeholder-val="{{false}}"><div style="padding: 6px 0">
-          <div style="display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 800; color: var(--wk-ink-2)"><span style="display: flex; color: #C9B8FF; animation: nspark .9s ease-in-out infinite"><svg aria-hidden="true" width="22" height="22" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"></path></svg></span>WARMTH AI 整理中…</div>
-          <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 20px; padding: 16px; border-radius: 18px; background: var(--wk-surface-2)"><i class="shim" style="display: block; width: 56%; height: 14px; border-radius: 7px"></i><i class="shim" style="display: block; width: 92%; height: 10px; border-radius: 5px"></i><i class="shim" style="display: block; width: 84%; height: 10px; border-radius: 5px"></i><i class="shim" style="display: block; width: 70%; height: 10px; border-radius: 5px"></i><i class="shim" style="display: block; width: 46%; height: 14px; margin-top: 6px; border-radius: 7px"></i><i class="shim" style="display: block; width: 88%; height: 10px; border-radius: 5px"></i></div>
+          <div class="kick" style="margin: 18px 0 10px">輸入關鍵字選擇本機整理方式</div>
+          <div style="display: flex; gap: 8px"><input value="{{sh.ai.custom}}" sc-camel-on-input="{{sh.ai.onCustom}}" placeholder="試試「重點」「待辦」或「計畫」" aria-label="輸入關鍵字選擇本機整理方式" style="flex: 1; min-width: 0; height: 46px; box-sizing: border-box; padding: 0 16px; border: 0; outline: 0; border-radius: 23px; background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line); font-size: 14.5px"><button sc-camel-on-click="{{sh.ai.runCustom}}" disabled="{{sh.ai.noCustom}}" class="pbtn" style="height: 46px; padding: 0 18px; flex: none; border-radius: 23px; font-size: 14px; font-weight: 800">執行</button></div>
         </div></sc-if>
         <sc-if value="{{sh.ai.prev}}" hint-placeholder-val="{{false}}"><div class="in">
           <div style="display: flex; align-items: center; gap: 8px"><button sc-camel-on-click="{{sh.ai.back}}" aria-label="回到 AI 選單" class="gbtn" style="width: 32px; height: 32px; flex: none; border-radius: 16px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M15 6l-6 6 6 6"></path></svg></button><b style="flex: 1; min-width: 0; font-size: 15px">{{sh.ai.name}}</b><span class="tag" style="height: 22px; background: rgba(255,227,138,.16); color: #FFE38A">預覽中</span></div>
@@ -590,8 +592,9 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
               <span style="flex: 1; min-width: 0; font-size: 14px; line-height: 21px; font-weight: {{b.fw}}; white-space: pre-wrap">{{b.v}}</span>
             </div></sc-for></div></sc-if>
           </div>
-          <sc-if value="{{sh.ai.notCls}}" hint-placeholder-val="{{true}}"><div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px">
-            <button sc-camel-on-click="{{sh.ai.replace}}" class="gbtn" style="height: 62px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12.5px; font-weight: 800"><svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 7h12l-3-3M20 17H8l3 3"></path></svg>取代原文</button>
+          <sc-if value="{{sh.ai.replaceOff}}" hint-placeholder-val="{{false}}"><p class="note-ask-hint">這次整理無法完整取代原文。可插入下方或另存，保留現有內容。</p></sc-if>
+          <sc-if value="{{sh.ai.notCls}}" hint-placeholder-val="{{true}}"><div style="display: grid; grid-template-columns: {{sh.ai.columns}}; gap: 8px; margin-top: 14px">
+            <sc-if value="{{sh.ai.replaceOn}}" hint-placeholder-val="{{true}}"><button sc-camel-on-click="{{sh.ai.replace}}" class="gbtn" style="height: 62px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12.5px; font-weight: 800"><svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 7h12l-3-3M20 17H8l3 3"></path></svg>取代原文</button></sc-if>
             <button sc-camel-on-click="{{sh.ai.below}}" class="gbtn" style="height: 62px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12.5px; font-weight: 800"><svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M5 5h14M12 9v10M7 14l5 5 5-5"></path></svg>插入下方</button>
             <button sc-camel-on-click="{{sh.ai.mk}}" class="pbtn" style="height: 62px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12.5px; font-weight: 700"><svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M7 3.5h7l4 4V20.5H7zM12 10v7M8.5 13.5h7"></path></svg>建立新筆記</button>
           </div></sc-if>
@@ -754,7 +757,7 @@ class Component extends DCLogic {
   TAPE = [['stripe', '粉條紋', 'repeating-linear-gradient(90deg, rgba(255,159,186,.72) 0 7px, rgba(255,230,238,.72) 7px 14px)'], ['dots', '點點', 'radial-gradient(circle, rgba(255,255,255,.85) 0 2px, rgba(0,0,0,0) 2.5px) 0 0/10px 10px, rgba(143,194,255,.72)'], ['grid', '格紋', 'repeating-linear-gradient(0deg, rgba(255,255,255,.4) 0 1px, rgba(0,0,0,0) 1px 6px), repeating-linear-gradient(90deg, rgba(255,255,255,.4) 0 1px, rgba(0,0,0,0) 1px 6px), rgba(127,227,189,.7)'], ['honey', '蜂蜜', 'linear-gradient(90deg, rgba(255,201,138,.78), rgba(255,227,138,.78))'], ['night', '夜空', 'radial-gradient(circle, rgba(255,255,255,.9) 0 1px, rgba(0,0,0,0) 1.5px) 0 0/9px 9px, linear-gradient(90deg, rgba(60,70,150,.78), rgba(140,90,200,.78))'], ['lav', '薰衣草', 'repeating-linear-gradient(135deg, rgba(201,184,255,.75) 0 6px, rgba(240,232,255,.75) 6px 12px)'], ['kraft', '牛皮', 'repeating-linear-gradient(90deg, rgba(200,160,110,.82) 0 3px, rgba(214,178,128,.82) 3px 6px)'], ['clear', '透明', 'linear-gradient(90deg, rgba(255,255,255,.4), rgba(255,255,255,.25))']];
   TAPE2 = [['lace', '蕾絲', 'radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 0 1.7px, rgba(255,255,255,.96) 2.1px) 0 0/7px 7px'], ['gingham', '粉格子', 'repeating-linear-gradient(0deg, rgba(255,140,170,.38) 0 6px, rgba(255,255,255,0) 6px 12px), repeating-linear-gradient(90deg, rgba(255,140,170,.38) 0 6px, rgba(255,255,255,0) 6px 12px), rgba(255,236,242,.82)'], ['floral', '碎花', 'radial-gradient(circle at 25% 35%, #FFFFFF 0 2px, rgba(0,0,0,0) 2.5px) 0 0/14px 14px, radial-gradient(circle at 75% 70%, #FFE38A 0 1.6px, rgba(0,0,0,0) 2px) 0 0/14px 14px, rgba(127,200,170,.8)'], ['gold', '金箔', 'linear-gradient(100deg, rgba(255,240,190,.92), rgba(214,170,80,.92) 30%, rgba(255,236,170,.92) 52%, rgba(190,140,50,.92) 78%, rgba(255,240,190,.92))'], ['paper', '英文報', 'repeating-linear-gradient(0deg, rgba(60,50,40,.3) 0 1px, rgba(0,0,0,0) 1px 4px), rgba(240,232,214,.88)']];
   STAMP = [['date', '日期章', '#B3263E'], ['post', '郵戳', '#2F4F8F'], ['done', '今日完成', '#E25A6A'], ['imp', '重要', '#E25A6A'], ['read', '已讀', '#3E6FC8'], ['warm', '餘溫', '#B8661F'], ['good', 'GOOD DAY', '#2E8C6A'], ['love', 'LOVE', '#C8456A'], ['diary', '日記', '#6A4FB8'], ['five', '★ 5', '#C9792E']];
-  AIACT = [['sum', '摘要重點'], ['polish', '潤色文字'], ['todo', '轉為待辦'], ['trans', '翻譯內容'], ['plan', '生成計畫'], ['classify', '智慧分類'], ['mind', '建立心智圖'], ['study', '整理學習筆記']];
+  AIACT = [['sum', '摘要重點'], ['polish', '校正標點'], ['todo', '轉為待辦'], ['trans', '繁簡字形轉換'], ['plan', '排成計畫'], ['classify', '關鍵字分類'], ['mind', '建立心智圖'], ['study', '整理學習筆記']];
   SORTS = [['mod', '修改時間'], ['made', '建立時間'], ['name', '名稱'], ['manual', '手動排序']];
   TPLS = [
     ['blank', '空白頁面', 'BLANK', 'feat', '', ''], ['daily', '每日手帳', 'DAILY JOURNAL', 'feat', 'diary', 'cream'], ['week', '週間計畫', 'MON — SUN', 'feat', 'todo', 'grid'], ['wish', '願望清單', 'MY LITTLE WISHES', 'feat', 'idea', 'dot'],
@@ -981,7 +984,7 @@ class Component extends DCLogic {
     } catch { return { ...empty, issue: 'format' }; }
   }
   componentDidMount() {
-    this._onHide = () => { this._photos?.jobs.clear(); this.flushNotes(); if (!this._leaving) this.relock(); };
+    this._onHide = () => { this.stopAsk(); this._photos?.jobs.clear(); this.flushNotes(); if (!this._leaving) this.relock(); };
     this._onNotes = e => {
       const prefix = 'warmth.notes.img.';
       if (e.key?.startsWith(prefix) && this._photos?.urls.delete(e.key.slice(prefix.length))) {
@@ -1008,6 +1011,7 @@ class Component extends DCLogic {
   }
   componentWillUnmount() {
     this._leaving = true;
+    this.stopAsk();
     this._photos = null;
     this.flushNotes();
     window.removeEventListener('storage', this._onNotes);
@@ -1045,6 +1049,7 @@ class Component extends DCLogic {
   }
   relock() {
     const s = this.state;
+    if (s.ai || s.aiSel || s.sheet === 'ai') this.setState({ sheet: '', ai: null, aiSel: null });
     if (!s.unlocked && !s.lock) return;
     // 除了上鎖，也卸下可能保留私密標題、內容和搜尋結果的舊畫面。
     this._lsc = this._edc = this._shk = this._order = null;
@@ -1081,6 +1086,7 @@ class Component extends DCLogic {
     return this.syncNotes();
   }
   saveProblem(issue) {
+    this.stopAsk();
     if (this._dirty && !this._leaving) window.addEventListener('beforeunload', this._warn);
     if (!this._leaving && issue !== this.state.noteIssue) {
       if (['changed', 'format', 'read'].includes(issue)) this.relock();
@@ -1100,6 +1106,7 @@ class Component extends DCLogic {
       if (s.fol === 'private') Object.assign(patch, { fol: 'all', scr: 'lib', listPage: 0 });
     }
     if (close || nid !== s.nid || JSON.stringify(current) !== JSON.stringify(this.note())) {
+      this.stopAsk();
       this._photos = null;
       this._hist = null; this._hsig = ''; this._hLast = 0;
       clearInterval(this._recI); clearInterval(this._plI);
@@ -1352,6 +1359,7 @@ class Component extends DCLogic {
   // ================= editor =================
   TEXTT = { p: 1, h1: 1, h2: 1, h3: 1, todo: 1, bul: 1, num: 1, quote: 1 };
   openNote(id, opt) {
+    this.stopAsk();
     const n = this.note(id); if (!n) return;
     if (n.del || this._leaving || !this.sameOwner()) return;
     if (n.lock && !this.state.unlocked) { this.setState({ lock: { ph: this.state.db.pass ? 'enter' : 'set', inp: '', tmp: '', then: id, err: '' }, sheet: 'lock' }); return; }
@@ -1362,6 +1370,7 @@ class Component extends DCLogic {
     if (Object.keys(n.share || {}).some((k) => n.share[k])) this.later(() => this.presenceIn(id), 500);
   }
   closeNote() {
+    this.stopAsk();
     const n = this.note();
     if (n) this.verSave(n.id, '自動保存');
     if (n && !n.title.trim() && n.blocks.every((b) => !b.v && !(b.items && b.items.length) && !(b.strokes && b.strokes.length) && b.t !== 'img' && b.t !== 'table') && !n.decos.length) this.setDb((db) => { db.notes = db.notes.filter((x) => x.id !== n.id); });
@@ -1834,20 +1843,62 @@ class Component extends DCLogic {
   }
   aiCustom(e) { const v = (e && e.target ? e.target.value : '').slice(0, 60); this.setState((st) => ({ ai: Object.assign({}, st.ai, { custom: v }) })); }
   aiRoute(t) { const R = [['摘要|重點|總結', 'sum'], ['待辦|任務|清單', 'todo'], ['翻譯|簡體|繁體', 'trans'], ['計畫|安排|行程', 'plan'], ['分類|標籤|整理到', 'classify'], ['心智圖|架構|結構', 'mind'], ['學習|複習|考試', 'study']]; const m = R.find((r) => new RegExp(r[0]).test(t)); return m ? m[1] : 'polish'; }
-  aiRun(act) {
-    const s = this.state; if (!s.ai) return;
-    const a = act === 'custom' ? this.aiRoute(s.ai.custom || '') : act;
-    const pending = { ...s.ai, ph: 'busy', act: a, nid: s.nid };
-    this.setState({ ai: pending });
-    this.later(() => {
-      const now = this.state, n = this.note();
-      if (now.ai !== pending || now.sheet !== 'ai' || now.nid !== pending.nid) return;
-      if (!n || n.del || (n.lock && !now.unlocked) || this._leaving || this._visible === false || !this.sameOwner()) {
-        this.setState({ sheet: '', ai: null, aiSel: null });
+  canAsk(n) {
+    if (!window.WOS?.live) return '請在餘溫裡開啟備忘錄才能使用選段功能。';
+    if (this.state.noteIssue) return '請先處理儲存問題。';
+    if (!n || n.arch || n.del || n.lock || n.private || n.hidden || n.smart === 'diary') return '這則筆記只開放本機整理。';
+    if (n.sample != null || /^n(?:[1-9]|1[01])$/.test(n.id)) return '範例筆記只開放本機整理。';
+    if (Object.keys(n.share || {}).length || n.cmts?.length || n.sugs?.length) return '有分享、批註或建議的筆記只開放本機整理。';
+    return '';
+  }
+  stopAsk() {
+    this._askLoad = null;
+    this._askClose?.();
+    this._askClose = null;
+  }
+  async askReader() {
+    const n = this.note();
+    if (this.state.sheet !== 'ai' || this.state.ai?.ph !== 'menu' || this.canAsk(n) || this._askLoad || !this.flushNotes()) return;
+    const id = n.id, ticket = {};
+    const current = () => this._askLoad === ticket && !this._leaving && this._visible !== false && !document.hidden &&
+      this.sameOwner() && this.state.nid === id && this.state.scr === 'edit' && !this.canAsk(this.note());
+    this._askLoad = ticket;
+    this.setState({ sheet: '', ai: null, aiSel: null });
+    if (!current()) { this.stopAsk(); return; }
+    try {
+      const panel = await import(new URL('notes/panel.mjs', document.baseURI).href);
+      if (!current() || this.state.sheet || this._dirty) {
+        if (this._askLoad === ticket) this.stopAsk();
         return;
       }
-      this.setState({ ai: { ...pending, ph: 'preview', out: this.aiMake(a) } });
-    }, 820);
+      this._askClose = panel.open({
+        id, current,
+        closed: () => {
+          if (this._askLoad === ticket) this._askLoad = this._askClose = null;
+        },
+        saved: newId => {
+          if (!this.sameOwner() || this._leaving || this._visible === false) return;
+          if (this.syncNotes() && this.note(newId)) {
+            this.openNote(newId);
+            this.toastMsg('已另存建議，原筆記沒變。');
+          } else this.toastMsg('已另存。請重新打開備忘錄查看。');
+        }
+      });
+    } catch {
+      if (current()) this.toastMsg('無法載入選段工具，請重試。');
+      if (this._askLoad === ticket) this.stopAsk();
+    }
+  }
+  aiRun(act) {
+    const s = this.state, n = this.note();
+    if (!s.ai || s.ai.ph !== 'menu' || s.sheet !== 'ai' || s.noteIssue || !n || n.del || (n.lock && !s.unlocked) ||
+        this._leaving || this._visible === false || !this.sameOwner()) return;
+    const a = act === 'custom' ? this.aiRoute(s.ai.custom || '') : act;
+    if (a === 'classify' && (n.lock || n.smart === 'diary' || n.private || n.hidden)) {
+      this.toastMsg('私密內容不會用來建立分類與共用標籤。');
+      return;
+    }
+    this.setState({ ai: { ...s.ai, ph: 'preview', act: a, nid: s.nid, source: n, out: this.aiMake(a) } });
   }
   aiMake(a) {
     const n = this.note(), sel = this.state.aiSel, B = (t, v, o) => this.B(t, v, o);
@@ -1863,7 +1914,7 @@ class Component extends DCLogic {
     }
     if (a === 'polish') {
       const blocks = sel ? [B('p', this.polishText(sel.text))] : n.blocks.filter((b) => this.TEXTT[b.t] && (b.v || '').trim()).map((b) => B(b.t, this.polishText(b.v), b.t === 'todo' ? { d: b.d } : { st: b.st }));
-      return { act: a, name: NM, blocks: blocks.length ? blocks : [B('p', '沒有需要潤色的文字。')], text: blocks.map((b) => b.v).join('\n') };
+      return { act: a, name: NM, blocks: blocks.length ? blocks : [B('p', '沒有需要校正的文字。')], text: blocks.map((b) => b.v).join('\n') };
     }
     if (a === 'todo') {
       const items = [];
@@ -1876,7 +1927,7 @@ class Component extends DCLogic {
       const all = body.map((x) => x.v).join(''), tCount = all.split('').filter((c) => M[c]).length, sCount = all.split('').filter((c) => inv[c]).length, toS = tCount >= sCount;
       const conv = (t) => String(t || '').split('').map((c) => (toS ? M[c] || c : inv[c] || c)).join('');
       const blocks = sel ? [B('p', conv(sel.text))] : n.blocks.filter((b) => this.TEXTT[b.t] && (b.v || '').trim()).map((b) => B(b.t, conv(b.v), b.t === 'todo' ? { d: b.d } : {}));
-      return { act: a, name: toS ? '翻成簡體' : '翻成繁體', blocks: blocks.length ? blocks : [B('p', '沒有可以翻譯的文字。')], text: blocks.map((b) => b.v).join('\n'), note: '示範只支援繁體 ↔ 簡體轉換' };
+      return { act: a, name: toS ? '轉為簡體字' : '轉為繁體字', blocks: blocks.length ? blocks : [B('p', '沒有可以轉換的文字。')], text: blocks.map((b) => b.v).join('\n'), note: '依本機字表轉換部分字形，請核對用字。' };
     }
     if (a === 'plan') {
       const items = body.filter((x) => (x.k === 'todo' && !x.d) || x.k === 'bul' || x.k === 'num' || x.k === 'p').map((x) => this.sentences(x.v)[0]).filter(Boolean).slice(0, 10);
@@ -1916,9 +1967,14 @@ class Component extends DCLogic {
     }
     return { act: 'polish', name: '整理', blocks: [B('p', '沒有可以處理的內容。')], text: '' };
   }
+  canReplace(n, sel, out) {
+    if (!n || !out || out.cls) return false;
+    if (sel) return !!out.text && n.blocks.some(b => b.id === sel.bid && this.TEXTT[b.t] && typeof b.v === 'string' && b.v.slice(sel.s, sel.e) === sel.text);
+    return !n.cmts?.length && !n.sugs?.length && n.blocks.every(b => this.TEXTT[b.t] && !b.src && !b.ref && !b.url && !b.href);
+  }
   aiApply(mode) {
     const s = this.state, A = s.ai, n = this.note();
-    if (!A?.out || !n || A.nid !== n.id || s.sheet !== 'ai' || n.del || (n.lock && !s.unlocked) ||
+    if (!A?.out || !n || A.nid !== n.id || A.source !== n || s.noteIssue || s.sheet !== 'ai' || n.del || (n.lock && !s.unlocked) ||
         this._leaving || this._visible === false || !this.sameOwner()) {
       this.setState({ sheet: '', ai: null, aiSel: null }); return;
     }
@@ -1932,14 +1988,15 @@ class Component extends DCLogic {
       this.setState({ sheet: '', ai: null }); this.toastMsg('分類和標籤套用好了'); return;
     }
     const fresh = () => out.blocks.map((b) => Object.assign(JSON.parse(JSON.stringify(b)), { id: this.bid() }));
-    if (mode === 'new') { const id = this.uid('n'), now = Date.now(); this.setDb((db) => { db.notes = [{ id, title: (n.title || '筆記') + ' · ' + out.name, folder: n.folder, smart: n.smart, pin: false, arch: false, lock: !!n.lock, del: 0, tags: n.tags.slice(), at: now, made: now, order: -now, paper: n.paper, remind: 0, blocks: fresh(), decos: [], share: {}, cmts: [], sugs: [] }].concat(db.notes); }); this.setState({ sheet: '', ai: null, aiSel: null, nid: id, focus: null }); this.toastMsg(n.lock ? '已建立私密筆記' : '已建立新筆記'); return; }
+    if (mode === 'new') { const id = this.uid('n'), now = Date.now(); this.setDb((db) => { db.notes = [{ id, title: (n.title || '筆記') + ' · ' + out.name, folder: n.folder, smart: n.smart, pin: false, arch: false, lock: !!(n.lock || n.private || n.hidden), del: 0, tags: n.tags.slice(), at: now, made: now, order: -now, paper: n.paper, remind: 0, blocks: fresh(), decos: [], share: {}, cmts: [], sugs: [] }].concat(db.notes); }); this.setState({ sheet: '', ai: null, aiSel: null, nid: id, focus: null }); this.toastMsg(n.lock ? '已建立私密筆記' : '已建立新筆記'); return; }
     if (mode === 'below') {
       const after = sel ? sel.bid : (s.focus || n.blocks[n.blocks.length - 1].id);
       this.insertAfter(after, fresh());
       this.setState({ sheet: '', ai: null }); this.toastMsg('已插入下方', { k: 'blocks', id: n.id, blocks: keep }); return;
     }
     if (mode === 'replace') {
-      if (sel && out.text) this.updBlock(n.id, sel.bid, (b) => ({ v: (b.v || '').slice(0, sel.s) + out.blocks.map((x) => x.v).join(' ') + (b.v || '').slice(sel.e) }));
+      if (!this.canReplace(n, sel, out)) return;
+      if (sel) this.updBlock(n.id, sel.bid, (b) => ({ v: (b.v || '').slice(0, sel.s) + out.blocks.map((x) => x.v).join(' ') + (b.v || '').slice(sel.e) }));
       else this.updNote(n.id, (x) => { x.blocks = fresh(); });
       this.setState({ sheet: '', ai: null }); this.toastMsg('已取代原文', { k: 'blocks', id: n.id, blocks: keep });
     }
@@ -2289,7 +2346,7 @@ class Component extends DCLogic {
     const s = this.state, k = s.sheet || this._shk || 'more', db = s.db, n = this.note();
     if (s.sheet) this._shk = s.sheet;
     const H = { theme: 640, ver: 560, txt: 560, tpl: 640, folder: 600, blk: 520, style: 470, sort: 330, tags: 440, tagsLib: 380, move: 460, remind: 470, share: 560, cmts: 600, ai: 600, lock: 600, more: 520, place: 520, noteLink: 560 }[k] || 500;
-    const o = { on: !!s.sheet, y: s.sheet ? 0 : H + 60, vis: s.sheet ? 'visible' : 'hidden', h: H, close: () => this.setState({ sheet: '', ai: null, lock: null }), scrim: s.sheet ? 1 : 0, pe: s.sheet ? 'auto' : 'none', t: { theme: '官方主題', ver: '版本紀錄', txt: '文字方塊', tpl: '模板商店', folder: s.fdraft && s.fdraft.id ? '編輯資料夾' : '新資料夾', blk: '區塊', style: '文字樣式', sort: '排序方式', tags: '標籤', tagsLib: '新增標籤', move: '移到資料夾', remind: '日程提醒', share: '和角色共享', cmts: '批註', ai: 'WARMTH AI', lock: '私密筆記', more: '更多', place: '新霓市地點', noteLink: '連到筆記' }[k] || '' };
+    const o = { on: !!s.sheet, y: s.sheet ? 0 : H + 60, vis: s.sheet ? 'visible' : 'hidden', h: H, close: () => this.setState({ sheet: '', ai: null, aiSel: null, lock: null }), scrim: s.sheet ? 1 : 0, pe: s.sheet ? 'auto' : 'none', t: { theme: '官方主題', ver: '版本紀錄', txt: '文字方塊', tpl: '模板商店', folder: s.fdraft && s.fdraft.id ? '編輯資料夾' : '新資料夾', blk: '區塊', style: '文字樣式', sort: '排序方式', tags: '標籤', tagsLib: '新增標籤', move: '移到資料夾', remind: '日程提醒', share: '和角色共享', cmts: '批註', ai: 'WARMTH AI', lock: '私密筆記', more: '更多', place: '新霓市地點', noteLink: '連到筆記' }[k] || '' };
     if (!this._shk) return o;
     o.loaded = true;
     ['tpl', 'folder', 'blk', 'style', 'sort', 'tags', 'tagsLib', 'move', 'remind', 'share', 'cmts', 'ai', 'lock', 'more', 'place', 'noteLink', 'theme', 'ver', 'txt'].forEach((x) => { o['is_' + x] = k === x; });
@@ -2372,7 +2429,10 @@ class Component extends DCLogic {
       const d = eg.map((e) => { const A = pts[e[0]], Bq = pts[e[1]], mx = Math.round((A.x + Bq.x) / 2); return 'M' + A.x + ' ' + A.y + ' C' + mx + ' ' + A.y + ' ' + mx + ' ' + Bq.y + ' ' + Bq.x + ' ' + Bq.y; }).join(' ');
       mind = { on: true, nodes: pts, path: d || 'M0 0' };
     }
-    o.ai = { menu: A.ph === 'menu', busy: A.ph === 'busy', prev: A.ph === 'preview', acts: this.AIACT.map((x) => ({ n: x[1], go: () => this.aiRun(x[0]) })), custom: A.custom || '', onCustom: (e) => this.aiCustom(e), runCustom: () => this.aiRun('custom'), canCustom: !!(A.custom || '').trim(), noCustom: !(A.custom || '').trim(), sel: !!s.aiSel, selT: s.aiSel ? '只處理選取的文字：「' + (s.aiSel.text.length > 14 ? s.aiSel.text.slice(0, 13) + '…' : s.aiSel.text) + '」' : '',
+    const limit = this.canAsk(n);
+    const replace = this.canReplace(n, s.aiSel, out);
+    const acts = n && (n.lock || n.smart === 'diary' || n.private || n.hidden) ? this.AIACT.filter(x => x[0] !== 'classify') : this.AIACT;
+    o.ai = { replaceOn: replace, replaceOff: !replace && !!out && !out.cls, columns: replace ? 'repeat(3, minmax(0, 1fr))' : 'repeat(2, minmax(0, 1fr))', menu: A.ph === 'menu', canAsk: !limit, ask: () => this.askReader(), explain: limit || '勾選文字並確認模型後才會送出，可能使用額度。', prev: A.ph === 'preview', acts: acts.map((x) => ({ n: x[1], go: () => this.aiRun(x[0]) })), custom: A.custom || '', onCustom: (e) => this.aiCustom(e), runCustom: () => this.aiRun('custom'), canCustom: !!(A.custom || '').trim(), noCustom: !(A.custom || '').trim(), sel: !!s.aiSel, selT: s.aiSel ? '只處理選取的文字：「' + (s.aiSel.text.length > 14 ? s.aiSel.text.slice(0, 13) + '…' : s.aiSel.text) + '」' : '',
       name: out ? out.name : '', note: out && out.note ? out.note : '', hasNote: !!(out && out.note), isCls: !!(out && out.cls), notCls: !(out && out.cls),
       blocks: out ? out.blocks.map((b) => ({ v: b.v || '', isH: /^h/.test(b.t), isTodo: b.t === 'todo', isBul: b.t === 'bul', isP: !/^h/.test(b.t) && b.t !== 'todo' && b.t !== 'bul', ck: b.d ? 1 : 0, fw: /^h/.test(b.t) ? 800 : 500 })) : [], mind, isMind: mind.on, noMind: !mind.on,
       replace: () => this.aiApply('replace'), below: () => this.aiApply('below'), mk: () => this.aiApply('new'), cancel: () => this.aiApply('cancel'), cls: () => this.aiApply('classify'), back: () => this.setState({ ai: Object.assign({}, A, { ph: 'menu', out: null }) }) };

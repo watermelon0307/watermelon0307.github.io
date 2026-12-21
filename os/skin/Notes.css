@@ -58,3 +58,70 @@ html.wk .sc-host[data-sc-name="Notes"] input[style*="font-size: 12.5px"][style*=
 html.wk .sc-host[data-sc-name="Notes"] .cell { font-size: 16px; line-height: 20px; }
 /* 內文：中英文之間留一點空（只給筆記的文字與卡片摘要，不是全頁）。行高由筆記自己算（字級 × 1.6），這裡不改，免得和它估的列數對不上 */
 html.wk .sc-host[data-sc-name="Notes"] :is(.ta, .clamp3) { text-autospace: normal; }
+
+/* 選段工具直接使用視窗尺寸，文字預覽不跟著 390px 畫布縮小。 */
+#nroot .note-ask {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  border:0; border-radius:14px; width:100%; min-height:max(56px,calc(46px / var(--wos-s,1)));
+  padding:10px 16px; color:var(--wk-bg1,#fff); background:var(--wk-ink,#1b2840); font-size:16px; font-weight:700;
+}
+#nroot .note-ask span+span {font:normal 24px/1 system-ui}
+#nroot .note-ask-hint {margin:8px 3px 4px; font-size:14px; line-height:1.55; color:var(--wk-ink-2)}
+.nr-dialog {
+  box-sizing:border-box; max-width:calc(100vw - 20px); width:490px; inset:26px 0 0; max-height:calc(100% - 66px);
+  max-height:calc(100dvh - 66px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  border:none; margin:auto; border-radius:22px; padding:0; background:var(--wk-bg,#f6f7fa);
+  color:var(--wk-ink,#151921); font:15px/1.54 var(--wk-sans,system-ui); overflow:auto;
+  box-shadow:0 12px 52px #111b3245; overflow-wrap:anywhere; overscroll-behavior:contain;
+  --nr-tone:var(--wk-surface-solid,#fff);
+}
+.nr-dialog::backdrop {background:rgba(12,21,36,.45)}
+.nr-dialog[open] {display:flex;flex-direction:column}
+.nr-dialog * {box-sizing:border-box}
+.nr-dialog :where(h2,h3,p,dl,dd) {margin:0}
+.nr-dialog .nr-top,.nr-dialog .nr-foot {flex:none;padding:11px 18px}
+.nr-dialog .nr-top,.nr-dialog .nr-actions,.nr-dialog .nr-pager {display:flex;align-items:center;justify-content:space-between;gap:9px}
+.nr-dialog .nr-top {border-bottom:1px solid var(--wk-line,#bbc5d44a);padding-block:9px}
+.nr-dialog .nr-top h2 {font-size:19px;font-weight:720;outline:none}
+.nr-dialog .nr-body {padding:17px 18px;overflow:auto;min-height:64px;overscroll-behavior:contain}
+.nr-dialog .nr-body>*+* {margin-top:14px}
+.nr-dialog select,.nr-dialog button,.nr-dialog .nr-search {
+  border:0; color:inherit; font:inherit; min-height:45px; border-radius:12px; padding:9px 12px;
+  background:var(--nr-tone);max-width:100%;min-width:0;box-shadow:inset 0 0 0 1px var(--wk-line,#bbc5d44a);
+}
+.nr-dialog select,.nr-dialog .nr-search {font-size:16px;width:100%;appearance:auto}
+.nr-dialog button {font-weight:650;cursor:pointer}
+.nr-dialog button:disabled {opacity:.45;cursor:default}
+.nr-dialog button:not(:disabled):active {opacity:.72}
+.nr-dialog :is(input,button,select):focus-visible {outline:2px solid var(--wk-ink);outline-offset:2px}
+.nr-dialog .nr-foot {border-top:1px solid var(--wk-line,#bbc5d44a);padding-top:9px}
+.nr-dialog .nr-actions button {flex:1;line-height:1.4;padding-inline:6px}
+.nr-dialog .nr-primary {color:var(--wk-bg1,#fff);background:var(--wk-ink,#1b2840);flex-grow:1.36}
+.nr-dialog small,.nr-dialog .nr-status,.nr-dialog .nr-help,.nr-dialog .nr-field span,.nr-dialog dt {color:var(--wk-ink-2,#454f5e)}
+.nr-dialog small,.nr-dialog .nr-field span {display:block;font-size:13px;font-weight:560;margin-bottom:5px}
+.nr-dialog .nr-pager {font-size:14px}
+.nr-dialog .nr-status {font-size:14px;text-align:center}
+.nr-dialog .nr-status:not(:empty) {padding:1px 0 9px}
+.nr-dialog .nr-error {font-weight:bold;color:var(--wk-ink)}
+.nr-dialog .nr-help {font-size:14px}
+.nr-dialog .nr-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.nr-dialog .nr-pager:empty,.nr-dialog .nr-actions:empty {display:none}
+.nr-dialog .nr-card,.nr-dialog .nr-voice,.nr-dialog .nr-piece,.nr-dialog .nr-answer {
+  display:block; border-radius:15px; padding:13px 14px; background:var(--nr-tone)
+}
+.nr-dialog .nr-piece {display:flex; gap:12px;align-items:flex-start;cursor:pointer}
+.nr-dialog .nr-piece + .nr-piece {margin-top:8px}
+.nr-dialog .nr-piece:has(:checked) {box-shadow:inset 0 0 0 1.5px currentColor}
+.nr-dialog .nr-piece input {width:21px;height:21px;flex:none;margin:0;accent-color:var(--wk-ink,#1b2840)}
+.nr-dialog .nr-raw {white-space:pre-wrap;unicode-bidi:plaintext;user-select:text;-webkit-user-select:text}
+.nr-dialog .nr-answer {line-height:1.8}
+.nr-dialog h3 {font-size:16px}
+.nr-dialog .nr-voice {display:grid;grid-template-columns:auto 1fr;gap:8px 13px}
+@media (max-width:360px) {
+ .nr-dialog .nr-body,.nr-dialog .nr-top,.nr-dialog .nr-foot {padding-inline:13px}
+ .nr-dialog .nr-pair {grid-template-columns:1fr}
+}
+@media (max-height:420px) {
+ .nr-dialog .nr-top,.nr-dialog .nr-foot {padding-block:5px}
+ .nr-dialog .nr-body {padding-block:9px}
+}
