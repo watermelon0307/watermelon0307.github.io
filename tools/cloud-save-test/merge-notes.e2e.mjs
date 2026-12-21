@@ -229,6 +229,12 @@ await withDevices(async (open) => {
   assert.equal(writes(b), 0)
   await action(b, 'visit')
   const editor = b.page.frameLocator('iframe[src*="Notes.dc.html"]').last()
+  // The OS can mount a template frame before its bindings and handlers are ready.
+  await b.page.waitForFunction((title) => {
+    const note = [...document.querySelectorAll('iframe[src*="Notes.dc.html"]')].at(-1)?.contentDocument
+    return note?.getElementById('ntitle')?.value === title &&
+      note.querySelector('textarea.ta')?.value === '與美術組分工'
+  }, poster.title)
   assert.equal(await editor.locator('#ntitle').inputValue(), poster.title)
   assert.equal(await editor.locator('textarea.ta').first().inputValue(), '與美術組分工')
   await b.shot('memo')
