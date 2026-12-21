@@ -136,7 +136,8 @@ const retained={
   'workspace-style-outage':[workspace],'workspace-mood-outage':[workspace],'workspace-album-outage':[workspace],
   dream:[dream],'dream-outage':[dream],'dream-shell-outage':[],life:[life],phone:[phone],clock:[clock],'life-outage':[life],'phone-outage':[phone],'clock-outage':[clock],
   connect:[connect],identity:[identity],'connect-outage':[connect],'identity-outage':[identity],
-  notes:[notes],'notes-shell':[notes],'notes-outage':[notes],'notes-client-outage':[notes],'notes-review-outage':[notes],'notes-model-outage':[notes],
+  notes:[notes],'notes-shell':[notes],'notes-outage':[notes],'notes-client-outage':[notes],'notes-review-outage':[notes],
+  'notes-dialog-outage':[notes],'notes-task-outage':[notes],'notes-pick-outage':[notes],'notes-model-outage':[notes],
   album:[album],settings:[settings],world:[world],combined:[notes,world,album,settings,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel],
   abandoned:[notes,album],
   'album-outage':[album,world],'world-outage':[world,settings],'settings-outage':[settings,notes],
@@ -187,6 +188,7 @@ const outage={
   'agent-outage':'os/phone-agent.js','ring-outage':'yw-ring.js','taphone-outage':'yw-taphone.js','soul-outage':'yw-living-soul.js',
   'connect-outage':'os/connect.js?v=20261216-mobile1','identity-outage':'os/identity.js?v=20261208a',
   'notes-outage':'os/notes-merge.js','notes-client-outage':'os/notes/panel.mjs',
+  'notes-dialog-outage':'os/notes/dialog.mjs','notes-task-outage':'os/notes/tasks.mjs','notes-pick-outage':'os/notes/task-panel.mjs',
   'notes-review-outage':'os/notes/assistant.mjs','notes-model-outage':'os/shared/private-model.mjs','album-outage':'os/album-store.js',
   'world-outage':'os/context-menu.js','settings-outage':'os/skin/Settings.css',
   'privacy-outage':'os/proactive.js?v=20261217b','device-outage':'os/device-page.js',
@@ -390,7 +392,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
       assert.ok(WARM_LIST.includes(scope+path)&&REOPEN.includes(scope+path),'cloud picker requires '+path);
     }
     const usedNotes=APP_REOPEN.find(b=>b[0]===notes);
-    for(const file of ['os/notes/assistant.mjs','os/notes/panel.mjs','os/shared/private-model.mjs']){
+    for(const file of ['os/notes/assistant.mjs','os/notes/panel.mjs','os/shared/private-model.mjs','os/notes/dialog.mjs','os/notes/task-panel.mjs','os/notes/tasks.mjs']){
       assert.ok(usedNotes.includes(file)&&listed.has(scope+file)&&!WARM_LIST.includes(scope+file),file);
     }
     assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[museum,groups,linkApp,academy,...lessons,casebook,knowledge,isles,isles3d,islesMusic,...sdkEntries,notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,cottage,street,company,table,trpg,documents,stage,theater,avatar,viewer,art,skin,designer,widgets,flow,runner].sort());

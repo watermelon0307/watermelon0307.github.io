@@ -262,7 +262,7 @@ const todoEditor=process.env.OFFLINE_TODOS==='1';
 const workspace=todoEditor||process.env.OFFLINE_WORKSPACE==='1'?await import('./offline-workspace.mjs'):null;
 const roleApps=process.env.OFFLINE_ROLES==='1'?await import('./offline-roles.mjs'):null;
 const applications=process.env.OFFLINE_APPS==='1'?await import('./offline-apps.mjs'):null;
-const noteTools=['os/notes/panel.mjs','os/notes/assistant.mjs','os/shared/private-model.mjs'];
+const noteTools=['os/notes/panel.mjs','os/notes/assistant.mjs','os/shared/private-model.mjs','os/notes/dialog.mjs','os/notes/task-panel.mjs','os/notes/tasks.mjs'];
 const imports=['os/Notes.dc.html','os/notes-merge.js','os/skin/Notes.css','os/demo-chars.js','os/notes/book.mjs',...noteTools];
 const openNotes=async()=>{
   await page.evaluate(()=>WarmthOS.nav('Notes.dc.html'));
@@ -329,6 +329,25 @@ async function verifyNotes(){
   assert.equal(await reopened.evaluate(()=>WOS.instance().state.ai.ph),'preview');
   pass('斷網後先讀取已升級的筆記選段，取消後立即預覽本機摘要');
   if(process.env.OFFLINE_NOTES_SHOT)await page.screenshot({path:process.env.OFFLINE_NOTES_SHOT,animations:'disabled'});
+  await edit('取消，不套用').click();
+  await edit('更多').click();
+  await edit('從筆記加入待辦').click();
+  await picker.getByRole('checkbox',{name:/請攜帶鉛筆/}).check();
+  await edit('核對待辦').click();
+  await edit('加入 1 件').click();
+  await edit('查看待辦').waitFor();
+  await edit('返回筆記').click();
+  await page.evaluate(()=>window.__yuwenLocal.flush());
+  await boot(build);
+  const checkTasks=await openNotes();
+  const saved=await checkTasks.evaluate(async()=>{
+    const {todos}=await WOS.api('/api/todos');
+    const copy=await WOS.api('/api/core/note-tasks',{method:'POST',body:{op:'read',id:'nOld'}});
+    return {count:todos.filter(r=>r.title==='請攜帶鉛筆'&&r.id.startsWith('td_note_')).length,
+      offline:!navigator.onLine,copy:copy.items.map(r=>r.state),source:WOS.instance().state.db.notes.find(n=>n.id==='nOld').blocks[0].v};
+  });
+  assert.deepEqual(saved,{count:1,offline:true,copy:['linked'],source:'請攜帶鉛筆'});
+  pass('離線挑選筆記短句加入待辦。重新啟動後保留一份、辨識已加入，原文沒變');
   assert.equal(loaded,0);
   await page.evaluate(()=>WarmthOS.home());
   await page.waitForFunction(()=>WarmthOS.depth===0 && !document.querySelector('.wos-moving'));
