@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {excerpt,openFinder} from '../../os/finder/catalog.mjs'
+import {displayed,excerpt,openFinder} from '../../os/finder/catalog.mjs'
 
 const fold=s=>s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶヽヾ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96))
 
@@ -20,6 +20,19 @@ test('composed letters, mixed widths and later matches stay inside a short well-
   const long='海'.repeat(96)
   const hit=excerpt('沙'.repeat(32000)+long+'林'.repeat(550),long,fold)
   assert.equal(hit,'…'+long+'…')
+})
+
+test('voice and action marker content stays out of snippets, original text and quote cards',()=>{
+  assert.equal(displayed(' \n 窗外  \t\n海風 [[手機 代辦]] [[記帳 私有]]\n陽光 [[工具 {"物品":[1,2]}]] '),'窗外\n海風\n陽光')
+  for(const kind of ['查崗','手机','工具','代購','美团','記帳']){
+    assert.equal(displayed('早安[['+kind+' 未完成'),'早安')
+    assert.equal(displayed('[['+kind+' 行動]]晚安'),'晚安')
+  }
+  assert.equal(displayed('甲'+' '.repeat(62000)+'\n乙'),'甲\n乙')
+  assert.equal(displayed('甲'+' '.repeat(62000)+'乙').length,62002)
+  assert.equal(displayed('晚安 [[工具 {"參數":[["x"]],"秘密":"不公開"}]]'),'晚安')
+  assert.equal(displayed('早安[[手機 私人]][[查崗 x]]'), '早安')
+  assert.equal(displayed('[[散步]]'),'[[散步]]')
 })
 
 function setup(){

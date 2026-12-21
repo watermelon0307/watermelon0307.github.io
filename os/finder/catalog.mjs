@@ -52,8 +52,10 @@ export function excerpt(text,needle,fold){
 // metadata or private settings through the page API.
 function actors(db,now,one){
   const rows=db.all(`SELECT id,name,created_at,kind,
+      CASE WHEN json_valid(data) THEN json_type(data,'$.blocked') NOT IN ('null','false') END AS blocked,
+      CASE WHEN json_valid(data) THEN json_type(data,'$.blockedMe') NOT IN ('null','false') END AS blocked_by,
       CASE WHEN json_type(CASE WHEN json_valid(data) THEN data END)='object' THEN
-        json_extract(data,'$.sandbox','$.blocked.at','$.blockedMe.at','$.blockedMe.until',
+        json_extract(data,'$.sandbox','$.blockedMe.until',
           '$.rel.hidden','$.rel.unfriend','$.rel.pause','$.rel.restrict.dm')
       END AS flags
     FROM characters WHERE kind<>'npc' ${one?'AND id=?':''}
@@ -62,8 +64,8 @@ function actors(db,now,one){
   for(const row of rows){
     const flags=parse(row.flags)
     if(!Array.isArray(flags)||!validId(row.id)||!safe(row.name)||!plain(row.name)||!at(row.created_at))continue
-    const [sandbox,blocked,by,until,hidden,lost,pause,dm]=flags
-    if(sandbox||blocked||by&&!(until>0&&until<=now)||hidden||lost||
+    const [sandbox,until,hidden,lost,pause,dm]=flags
+    if(sandbox||row.blocked||row.blocked_by&&!(until>0&&until<=now)||hidden||lost||
        pause&&(pause.autoResume===false||!(pause.until>0&&pause.until<=now)))continue
     result.set(row.id,{id:row.id,name:row.name,created:row.created_at,kind:row.kind,dm:dm!==false&&dm!==0})
   }
@@ -106,17 +108,24 @@ function rooms(db,people){
   return found
 }
 
+// Voice bubbles prefer a supplied transcript to the transport placeholder.
+// Guard JSON decoding independently since SQLite can reorder predicates.
+const body=`CASE WHEN m.kind='voice' THEN CASE WHEN json_valid(m.meta) THEN
+  CASE WHEN json_type(m.meta,'$.transcript')='text'
+    THEN coalesce(nullif(json_extract(m.meta,'$.transcript'),''),m.content)
+    WHEN coalesce(json_type(m.meta,'$.transcript'),'null')='null' THEN m.content END END
+  ELSE m.content END`
 const columns=(scan=false)=>`m.rowid AS pos,m.id,m.conversation_id AS room,m.sender,m.created_at AS sent,
   CASE WHEN m.kind IN ('text','voice') AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR
       (t.conversation_id=m.conversation_id AND m.variant=t.active_variant))
-      AND length(CAST(m.content AS BLOB))<=65536
+      AND length(CAST(${body} AS BLOB))<=65536
     THEN CASE WHEN json_type(CASE WHEN json_valid(m.meta) THEN m.meta END)='object' THEN
       CASE WHEN NOT COALESCE(json_extract(m.meta,'$.recalled'),0)
       AND NOT COALESCE(json_extract(m.meta,'$.hidden'),0)
       AND NOT COALESCE(json_extract(m.meta,'$.rejected'),0)
       AND NOT COALESCE(json_extract(m.meta,'$.noMem'),0)
       AND NOT COALESCE(json_extract(m.meta,'$.private'),0)
-      THEN m.content END END
+      THEN ${body} END END
     END AS body
   FROM messages m ${scan?'NOT INDEXED':''} LEFT JOIN turns t ON t.id=m.turn_id`
 
@@ -130,16 +139,38 @@ const boundary=`SELECT min(rowid) AS first,count(*) AS n FROM
 const scanSQL=`SELECT ${columns(true)}
   WHERE m.rowid>=? AND m.rowid<? AND m.deleted_at IS NULL AND m.kind IN ('text','voice')
   AND m.conversation_id IN (SELECT value FROM json_each(?))
-  AND length(CAST(m.content AS BLOB))<=65536 AND instr(yw_fold(m.content),?)>0
+  AND length(CAST(${body} AS BLOB))<=65536 AND instr(yw_fold(${body}),?)>0
   ORDER BY m.rowid DESC`
+
+// Keep hidden action payloads out of excerpts, full-card reads and quotes.
+// Treat a truncated action at the end as private as well.
+export function displayed(source){
+  const control=/\[\[\s*(?:手機|手机|記帳|记账|查崗|查岗|代購|代购|美團|美团|工具)/gu
+  let text='',start=0,match
+  while((match=control.exec(source))){
+    text+=source.slice(start,match.index)
+    const end=source.indexOf(']]',control.lastIndex)
+    // Nested command payloads may include a second closing pair. Do not
+    // turn the tail of an ambiguous JSON value into visible room text.
+    if(end<0||source.slice(control.lastIndex,end).includes('[[')){
+      start=source.length
+      break
+    }
+    start=control.lastIndex=end+2
+  }
+  if(start&&source.slice(start).includes(']]'))start=source.length
+  text=(text+source.slice(start)).replace(/[ \t]+/g,(run,i,s)=>s[i+run.length]==='\n'?'':run).trim()
+  const fx=globalThis.YWVfx
+  return fx?.has(text)?fx.display(text):text
+}
 
 function textRow(row,channels){
   const room=channels.get(row?.room)
   if(!room||!validId(row.id)||!at(row.sent)||row.sent<=room.seal||
-     row.sender!=='user'&&row.sender!==room.actor.id||!row.body||
+     row.sender!=='user'&&row.sender!==room.actor.id||typeof row.body!=='string'||
      /<\/?(?:think|thinking|reasoning|tool_call|tool_result)\b/i.test(row.body))return
-  const text=plain(row.body)
-  if(text)return {room,text}
+  const visible=displayed(row.body),text=plain(visible)
+  if(text)return {room,text,visible}
 }
 
 export function openFinder(host){
@@ -190,7 +221,7 @@ export function openFinder(host){
       const active=textRow(row,rooms(db,actors(db,host.now())))
       if(active){
         match={row,...active}
-        payload=original?{id,conversationId:row.room,sender:row.sender,text:row.body,createdAt:row.sent}:{id:row.room,mid:id}
+        payload=original?{id,conversationId:row.room,sender:row.sender,text:active.visible,createdAt:row.sent}:{id:row.room,mid:id}
       }
     }
     if(!match||proof(group,match)!==fingerprint)throw denied()

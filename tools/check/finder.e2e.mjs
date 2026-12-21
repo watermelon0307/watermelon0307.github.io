@@ -25,7 +25,8 @@ await withAngel(async page=>{
      ['main',{}],['alias',{}],['quiet',{}],['blocked',{blocked:{at:at-1000}}],
      ['hidden',{rel:{hidden:true}}],['lost',{rel:{unfriend:true}}],['masked',{sandbox:true}],
      ['paused',{rel:{pause:{until:at+60000}}}],['without',{rel:{restrict:{dm:false}}}],
-     ['sealed',{}],['blockedMe',{blockedMe:{at:at-1000}}]
+     ['sealed',{}],['blockedMe',{blockedMe:{at:at-1000}}],
+     ['legacyBlock',{blocked:true}],['legacyBy',{blockedMe:{reason:'舊資料'}}]
    ]
    for(const [id,data] of names){
       angelAdd(id,{...data,persona:'PRIVATE_PERSONA',proactiveOff:true})
@@ -46,7 +47,10 @@ await withAngel(async page=>{
    write('think','main_room','<think>海風_PRIVATE_CHAIN</think>等一下')
    db.run("INSERT INTO turns(id,conversation_id,active_variant,variant_count,created_at) VALUES('take1','main_room',1,2,?)",at)
    write('other','main_room','海風與分支',{author:'main',turn:'take1',variant:1})
-   write('voice','branch','我們說的海風',{author:'main',kind:'voice'})
+   write('voice','branch','上傳的語音',{author:'main',kind:'voice',
+     meta:{transcript:'我們說的海風 [[工具 只有原始資料才有]]'}})
+   write('phone','main_room','沒事 [[手機 檢查=私人標記]]',{author:'main'})
+   write('malformed','main_room','早安 [[記帳 私人標記',{author:'main'})
    write('verylong','main_room','⛵️'.repeat(200)+'秘密'.repeat(50)+'海風'+'.'.repeat(400),{meta:{inner:'PRIVATE_META'}})
    const file=async(kind,title,parent='')=>api('core/files',{op:'create',kind,title,id:crypto.randomUUID(),parent,text:kind==='text'?'PRIVATE_FILE 海風':''})
    const folder=await file('folder','遠行')
@@ -77,6 +81,13 @@ await withAngel(async page=>{
    results.wrongPage=(await status({op:'take',...use,page:'Files'}))===409
    const m=await take(use)
    results.target=use.page==='Main'&&m.mid==='voice'&&m.id==='branch'
+   results.transcript=w.items[1].text==='我們說的海風'&&
+     !(await search('messages','上傳的語音')).items.length&&
+     !(await search('messages','只有原始資料')).items.length&&
+     !(await search('messages','私人標記')).items.length
+   const original=await send({op:'source',token:m.review,full:true})
+   results.speech=original.text==='我們說的海風'&&original.id==='voice'&&
+     await status({op:'source',token:m.review,full:true})===409
    results.script=(await search('messages','かたかな')).items.length===1
    const changed=await open(w.items[0].ticket)
    db.run("UPDATE messages SET content='已編輯' WHERE id='verylong'")
