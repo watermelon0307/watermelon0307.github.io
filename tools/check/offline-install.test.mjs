@@ -345,6 +345,9 @@ function fixture(mode,crypto,source=src){
       }
       if(entries.has(voyage))entries.add(dream);
       if(entries.has(workspace)||entries.has(documents)){entries.add(workspace);entries.add(documents);}
+      // A previously used social app also needs its workspace receipt.
+      // This alone must not install the optional Files app.
+      if(entries.has(angel))entries.add(workspace);
       for(const bundle of required.APP_REOPEN){
         const wanted=apps.includes(bundle[0]);
         assert.equal(stores.get(current).has(scope+bundle[0]),entries.has(bundle[0]),bundle[0]);
@@ -475,6 +478,9 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
       assert.ok(!REOPEN.includes(scope+path));
     }
     assert.ok(bundle.includes('os/album-store.js') && bundle.includes('os/mood-store.js'));
+    const angelReceipt=APP_REOPEN.find(b=>b[0]===angel);
+    for(const path of [...dedicated,'os/album-store.js','os/mood-store.js'])
+      assert.ok(angelReceipt.includes(path),'offline social receipt needs '+path);
     assert.ok(REOPEN.includes(scope+'os/todo-core.js'));
     const controls=[settings,'os/Percept.html','os/Proactive.html','os/Device.html',
       'yw-events.js','os/Universe.html','os/universe.js','os/universe.css'];
@@ -492,7 +498,10 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     }
     for(const rel of ALBUM_BUNDLE)assert.ok(!WARM_LIST.includes(scope+rel),'album stays on demand');
     for(const bundle of APP_REOPEN.filter(b=>[angel,connect,identity].includes(b[0]))){
-      for(const path of bundle)assert.equal(WARM_LIST.includes(scope+path),path==='yw-voice-out.js','only shared playback may warm '+path);
+      for(const path of bundle){
+        const shared=path==='yw-voice-out.js'||(bundle[0]===angel && path==='os/mood-store.js');
+        assert.equal(WARM_LIST.includes(scope+path),shared,'only existing playback and shared mood code may warm '+path);
+      }
     }
     for(const entry of [phone,clock,dream])assert.ok(!WARM_LIST.includes(scope+entry),'no background preload for '+entry);
     assert.ok(REOPEN.includes(scope+'os/home-library.js'));

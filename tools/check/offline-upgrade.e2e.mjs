@@ -420,6 +420,14 @@ async function checkChat(expected) {
         assert(await page.evaluate(()=>!navigator.onLine));
         pass('斷網時從角色生命檔案回看原文，重開後仍能撤回社交足跡授權');
       }
+      if(process.env.OFFLINE_VISITS==='1'){
+        const {prepareAngel}=await import('./angel-fixture.mjs');
+        const {verifyVisitLinks}=await import('./core-visit.mjs');
+        await prepareAngel(page);
+        await verifyVisitLinks(page);
+        assert(await page.evaluate(()=>!navigator.onLine));
+        pass('斷網重開後，從事件簿找到兩場同名活動各自的原文。保留待開草稿，沒有自動報到');
+      }
       if(process.env.OFFLINE_REUNION==='1'){
         const {prepareAngel}=await import('./angel-fixture.mjs');
         const {verifyReunion}=await import('./angel-reunion.mjs');
@@ -1122,7 +1130,8 @@ try {
     report.roleInterrupted={};
     for (const file of ['os/lifefile.js','os/ta-phone.js','os/clock3d.js','os/phone-agent.js','os/dream.js','os/angel/an-settings.js',
         'os/angel/an-club.js','os/angel/an-core.js','os/angel/angel.css',
-        'os/proactive.js','yw-taphone.js','yw-angel.js']) {
+        'os/proactive.js','yw-taphone.js','yw-angel.js',
+        ...(process.env.OFFLINE_VISITS==='1'?['os/angel/an-feed.js','os/angel/an-main.js','os/workspace.js','os/universe.js']:[])]) {
       drop=file;
       const state=await update();
       report.roleInterrupted[file]={state,previous:await shell(old)};
@@ -1141,7 +1150,7 @@ try {
       assert.deepEqual(apps,[true,true,true,true]);
       report.previousAlarm=await page.evaluate(()=>window.YWPhoneAgent?.clock?.list()?.length);
       assert.equal(report.previousAlarm,1);
-      pass('九項角色、鬧鐘與社群資源分別中斷後，舊版和原鬧鐘記錄均保留');
+      pass(Object.keys(report.roleInterrupted).length+' 項角色、鬧鐘與社群資源分別中斷後，舊版和原鬧鐘記錄均保留');
     } finally {
       offline=false;
       await context.setOffline(false);

@@ -223,3 +223,54 @@ test('調整主動設定不會改寫已出席的表態，尚未到場者仍只�
   grants.get('r0').version='ov_renewed';
   assert.notEqual(left.key,evidence('r1').key);
 });
+
+test('只有本人已完成的那一版活動可從事件簿回到原文，不會夾帶他人資料',t=>{
+  const {D,env,db,grants,next}=scene(t);
+  const {id,at}=next('週末分享');
+  grants.clear(); // Logging an event does not require or enable profile outings.
+  const source=()=>A.visitSource(D,'r0',id+':1',false), post=db.get('SELECT ref FROM an_events WHERE id=?',id).ref;
+  assert.deepEqual(source(),{at,post});
+  assert.equal(A.visitSource(D,'r2',id+':1',false),null);
+  for(const ref of [id,id+':2',id+':01',id+':1e0',id+':1.0',undefined,null])
+    assert.equal(A.visitSource(D,'r0',ref,false),null);
+  assert.equal(A.visitSource(D,'r0',id+':1',true),null);
+  for(const change of [
+    "UPDATE an_events SET spread=2",
+    "UPDATE an_posts SET vis='private'",
+    "UPDATE an_posts SET basis='invalid'",
+    "UPDATE an_rsvp SET state='no' WHERE account='r0'",
+    "UPDATE an_visits SET until_at=arrived_at+99999999",
+    "UPDATE an_communities SET archived_at=1000",
+    "DELETE FROM an_members WHERE account='me'",
+    "DELETE FROM an_members WHERE account='r0'"
+  ]){
+    db.run('SAVEPOINT change');
+    db.run(change);
+    assert.equal(source(),null,change);
+    db.run('ROLLBACK TO change');
+    db.run('RELEASE change');
+  }
+  assert.equal(A.visitSource({...D,current:()=>false},'r0',id+':1',false),null);
+  assert.equal(A.visitSource({...D,allowed:()=>false},'r0',id+':1',false),null);
+  assert.deepEqual(source(),{at,post});
+  env.now+=30*DAY;
+  assert.equal(source(),null);
+});
+test('世界新聞也需要本人出席，關閉來源後舊的事件簿連結不再適用',t=>{
+  const {D,env,T,set,attend,db}=scene(t,2);
+  set({world:true,worldActors:true});
+  db.tx(()=>A.advanceWorld(D));
+  const {id}=A.events(D).find(x=>x.src==='city');
+  const source=()=>A.visitSource(D,'r0',id+':1',true);
+  assert.equal(source(),null);
+  env.now=T+H;
+  assert.equal(attend('r0',id,T+H/2),1);
+  const post=db.get('SELECT ref FROM an_events WHERE id=?',id).ref;
+  assert.deepEqual(source(),{post,at:T+H/2});
+  assert.equal(A.visitSource(D,'r0',id+':1',false),null);
+  set({worldActors:false});
+  assert.equal(source(),null);
+  env.now+=H;
+  set({worldActors:true});
+  assert.equal(source(),null);
+});
