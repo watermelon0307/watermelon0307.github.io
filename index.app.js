@@ -63873,6 +63873,11 @@ function BKA() {
   globalThis.YWVecMemApp = e.ctx, globalThis.YWVecMem?.attach?.(e.ctx);
   globalThis.YWDreamDB = ywDreamDB(e.ctx);   // 夢境的存檔（os/dream-store.js 讀寫這個身分的 dl_lines、dl_msgs；見 ywDreamStore）   // 向量記憶（os/vecmem.js）：新訊息自動建索引、讀記憶表與 AI 設定
   globalThis.YWDreamDB.roleScope = id=>ywDreamScope(e.ctx,id);
+  globalThis.YWDreamDB.retryKey = ()=> {
+    if (!ywBurstCurrent(e.ctx)||gF||ywRestoreTransaction)return null;
+    const store=ywDreamDB(e.ctx);
+    return ywDayRevision(JSON.stringify([ywSessionOwner(),ywFileEpoch,store.peek(),e.ctx.db.getSetting("dl:rev",0)]));
+  };
   globalThis.YWDreamDB.revokeMemory = id=>{
     if (ywBurstCurrent(e.ctx)) ywMemoryChanged(e.ctx,id);
   };

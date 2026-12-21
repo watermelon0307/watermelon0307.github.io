@@ -1718,13 +1718,23 @@
       : r.quota ? ['這台裝置的存檔空間滿了', '剛剛的變更沒有存起來，但什麼都沒刪。先「匯出 JSON」把所有的夢存成檔案（剛剛沒存到的內容也在裡面），再刪掉不需要的夢或其他 App 的大檔案，空間夠了就能「再存一次」。']
       : ['這次沒有存起來', '瀏覽器不讓夢境寫進這台裝置（可能是無痕模式或關掉了網站資料）。先「匯出 JSON」把內容存成檔案。'];
     var pend = r.db || null;
+    var retry=pend && r.error!=='newer' && r.error!=='read' && D.prepareRetry?.(pend);
     sheet('<h2>' + why[0] + '</h2><p>' + why[1] + '</p>' +
       '<button type="button" class="dr-row" data-s="export">' + svg(IC.down) + '<span><b>匯出 JSON</b><small>' + (pend ? '包括剛剛沒存到的內容' : '把所有的夢存成一個檔案') + '</small></span></button>' +
-      (pend && r.error !== 'newer' ? '<button type="button" class="dr-row" data-s="retry">' + svg(IC.redo) + '<span><b>再存一次</b><small>空出空間之後按這裡</small></span></button>' : '') +
+      (retry ? '<button type="button" class="dr-row" data-s="retry">' + svg(IC.redo) + '<span><b>再存一次</b><small>空出空間之後按這裡</small></span></button>' : '') +
       '<button type="button" class="dr-ghost" data-s="x">關閉</button>', function (a) {
       if (a === 'export') { exportFile(pend); return; }
-      if (a === 'retry') {
-        var r2 = D.save(pend);
+      if (a === 'retry' && retry && ownerOK()) {
+        var r2 = retry();
+        if (r2.error==='stale') {
+          render(false);
+          sheet('<h2>存檔已有新變動</h2><p>已保留較新的故事與分享設定。這次未儲存的內容可以另外匯出，不會覆寫現在的存檔。</p>'+
+            '<button type="button" class="dr-row" data-s="export">匯出未儲存副本</button>'+
+            '<button type="button" class="dr-ghost" data-s="x">關閉</button>',function(action){
+              if (action==='export' && ownerOK()) exportFile(pend);
+            });
+          return;
+        }
         if (r2.ok) { closeSheet(); if (r2.over && !S.snooze[r2.over]) S.over = r2; render(false); toast('存好了'); }
         else toast(r2.quota ? '空間還是不夠' : '還是沒有存起來', 2600);
       }

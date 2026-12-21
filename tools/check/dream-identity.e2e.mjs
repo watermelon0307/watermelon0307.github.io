@@ -256,6 +256,44 @@ await withAngel(
     assert.equal(results.calls, 0)
     await p.evaluate(() => WarmthOS.nav('Dream.html', {}))
     const frame = p.frameLocator('iframe[src*="Dream.html"]').last()
+    // The old retry sheet held a complete snapshot and could inadvertently
+    // bring back a permission revoked elsewhere after a failed save.
+    await frame.locator('#drview [data-t=open][data-id=piece_new]').click()
+    const revoke = frame.locator('#drview [data-t=keep][data-had="1"]')
+    await revoke.waitFor()
+    await p.evaluate(() =>
+      YWVecMemApp.db.run(
+        "CREATE TRIGGER draft_fault BEFORE INSERT ON settings WHEN NEW.key='dl:meta' BEGIN SELECT RAISE(ABORT,'quota'); END",
+      ),
+    )
+    await revoke.click()
+    await frame.locator('#drsheet button[data-s=retry]').waitFor()
+    await p.evaluate(() => {
+      YWVecMemApp.db.run('DROP TRIGGER draft_fault')
+      const peer = YWDream.load().dreams.find((d) => d.id === 'piece_else')
+      if (!YWDream.setKeep(peer, false).ok) throw Error('peer grant')
+      const updated = YWDream.load()
+      updated.dreams
+        .find((d) => d.id === 'piece_new')
+        .msgs.push({ id: 'more', r: 'u', at: Date.now(), t: '保留新內容' })
+      if (!YWDream.save(updated).ok) throw Error('concurrent story')
+    })
+    await frame.locator('#drsheet button[data-s=retry]').click()
+    assert.deepEqual(
+      await p.evaluate(() => ({
+        removed: !YWDream.remembered('short_shadows', 'piece_else'),
+        original: YWDream.remembered('short_shadow', 'piece_new'),
+        last: YWDream.load()
+          .dreams.find((d) => d.id === 'piece_new')
+          .msgs.at(-1).t,
+      })),
+      { removed: true, original: true, last: '保留新內容' },
+    )
+    await frame.getByText('存檔已有新變動').waitFor()
+    await frame.locator('#drsheet button[data-s=export]').waitFor()
+    assert.equal(await frame.locator('#drsheet button[data-s=retry]').count(), 0)
+    await frame.locator('#drsheet button[data-s=x]').click()
+    await frame.locator('button[data-t=back]').click()
     await frame.locator('#drview [data-t=open][data-id=piece_weekend]').click()
     const view = frame.locator('#drview')
     await view.getByText(/無法核對原角色/).waitFor()

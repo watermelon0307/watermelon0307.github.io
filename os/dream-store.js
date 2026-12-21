@@ -96,6 +96,34 @@
     try { LS().setItem(KEY, JSON.stringify(db)); } catch (e) { var r = fail(e, db); r.over = o.over; r.count = o.count; r.long = o.long; return r; }
     return { ok: true, over: o.over, count: o.count, long: o.long, quota: false, error: '', db: db };
   }
+  // A failed save is an exportable draft, never permission to overwrite a
+  // newer grant, a different role or a more recent story on manual retry.
+  function prepareRetry(pending) {
+    try {
+      if (!pending) return null;
+      var host=ADB(), store=LS(), owners=Array.from(new Set(pending.dreams.map(function(d){return d.cid;})));
+      function epoch() {
+        var key=host?.retryKey?.();
+        if (key===null || (host?.roleScope && !key)) return null;
+        return JSON.stringify([key,owners.map(scope)]);
+      }
+      var token=epoch(), main=store.getItem(KEY), archive=store.getItem(AKEY);
+      if (!token) return null;
+      return function () {
+        var stale={ok:false,error:'stale'};
+        try {
+          if (host!==ADB() || store!==LS() || token!==epoch() || main!==store.getItem(KEY) ||
+              archive!==store.getItem(AKEY)) return stale;
+          var before=parse(main).v?.mem||{}, after=pending.mem||{};
+          var result=save(pending);
+          if (result.ok) new Set(Object.keys(before).concat(Object.keys(after))).forEach(function(cid){
+            if (JSON.stringify(before[cid])!==JSON.stringify(after[cid]))changed(cid);
+          });
+          return result;
+        } catch (e) { return stale; }
+      };
+    } catch (e) { return null; }
+  }
   function status(db) { return overOf(db ? clean(db) : load()); }
   function newId(p) { return (p || 'dr_') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function clip(s, n) { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n) + '…' : s; }
@@ -493,7 +521,7 @@
   // 搬家前那一份的原文（給「先存成檔案」）：{ main, archive }，讀不到＝null
   function localRaw() { try { var L = root.localStorage; return { main: L.getItem(KEY), archive: L.getItem(AKEY) }; } catch (e) { return null; } }
 
-  root.YWDream = { v: 1, KEY: KEY, AKEY: AKEY, BKEY: BKEY, MAXD: MAXD, MAXM: MAXM, load: load, save: save, status: status, health: function () { return health; }, newId: newId, clip: clip,
+  root.YWDream = { v: 1, KEY: KEY, AKEY: AKEY, BKEY: BKEY, MAXD: MAXD, MAXM: MAXM, load: load, save: save, prepareRetry: prepareRetry, status: status, health: function () { return health; }, newId: newId, clip: clip,
     loadArchive: loadArchive, archive: archive, oldest: oldest, restore: restore, dropArchived: dropArchived, exportData: exportData,
     linked: linked, attach: attach, stageShare: stageShare, setKeep: setKeep, changed: changed,
     fit: fit, ask: ask, remember: remember, forget: forget, remembered: remembered, note: note,

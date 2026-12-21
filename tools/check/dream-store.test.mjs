@@ -43,6 +43,34 @@ function makeLS() {
 function storeIn(ls, clock = Date) { const window = { localStorage: ls }; vm.runInNewContext(STORE, { window, Date: clock, JSON, Math, Promise, Error }); return window.YWDream; }
 const dream = (i, extra) => Object.assign({ id: 'd' + i, cid: 'c1', cname: '沈硯', at: 1000 + i, upd: 1000 + i, len: 'daily', world: { name: '夢 ' + i, desc: '', me: '', ta: '', open: '開場', style: 'warm' }, msgs: [{ id: 'm' + i, r: 'u', t: '第 ' + i + ' 個夢', at: 1 }] }, extra || {});
 
+{
+  const ls = makeLS(), D = storeIn(ls);
+  const start = D.load();
+  start.dreams.push(dream(1), dream(2));
+  start.mem.c1 = [{id:'d2',at:Date.now(),gist:'已分享'}];
+  ok(D.save(start).ok, '瀏覽器舊存檔有兩則故事與一筆授權');
+  const pending = D.load();
+  pending.dreams[0].msgs.push({id:'draft',r:'u',t:'斷線前的草稿',at:2});
+  ls.failKey = key => key === D.KEY;
+  const failure = D.save(pending);
+  const retry = D.prepareRetry(failure.db);
+  ok(failure.quota && typeof retry === 'function','空間不足時可安全重試');
+  ls.failKey = null;
+  const newer = D.load();
+  newer.mem = {};
+  newer.dreams[0].msgs.push({id:'current',r:'u',t:'另一頁的句子',at:3});
+  D.save(newer);
+  const before = ls.getItem(D.KEY), writes = ls.writes;
+  ok(retry().error === 'stale' && ls.getItem(D.KEY) === before && ls.writes === writes,
+    '舊視窗不能覆蓋新句子或重開已撤回的授權');
+  const again = D.prepareRetry(D.load());
+  ls.setItem(D.AKEY,JSON.stringify({v:1,dreams:[dream(3)]}));
+  ok(again().error==='stale','封存資料有變動也拒絕覆寫');
+  const stopped = D.prepareRetry(D.load());
+  ls.throwGet = true;
+  ok(stopped().error==='stale' && !D.prepareRetry(newer),'無法核對時保留原檔');
+}
+
 // ---------- 1. 第 41 個夢、第 401 句：不刪 ----------
 {
   const ls = makeLS(), D = storeIn(ls);

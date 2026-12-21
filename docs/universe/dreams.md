@@ -34,3 +34,7 @@
 | 存取介面與歷史資料庫 | `node tools/check/dream-store.test.mjs` 及 `node tools/check/dream-db.test.mjs` |
 | 續寫、分支、經歷、世界書 | `node tools/check/dream.e2e.mjs` |
 | 角色資源更新中斷與離線重開 | `OFFLINE_ROLES=1 node tools/check/offline-upgrade.e2e.mjs` |
+
+## 儲存中斷的驗收
+
+用測試存檔讓一筆寫入失敗。先在另一個視窗撤回一筆授權、補寫一句話，再回舊視窗按 **再存一次**。應顯示 **存檔已有新變動**，可另行匯出未儲存副本。撤回仍生效，新句子仍存在。若期間資料完全相同，恢復儲存空間後應能正常重試。驗收涵蓋資料庫、瀏覽器存檔以及較晚才完成的授權變動。
