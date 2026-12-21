@@ -74,6 +74,11 @@ try{
   const portable=q('#portable');
   assert.match(await portable.innerText(),/免登入[\s\S]+製作本集離線版[\s\S]+下載單檔 HTML[\s\S]+MP3/);
   assert(await portable.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  const section=q('#section');
+  await section.locator('summary').tap();
+  assert.match(await section.innerText(),/準備本段試聽[\s\S]+回到進場前[\s\S]+製作整集/);
+  assert(await section.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
+  await section.locator('summary').tap();
   const carry=q('#carry');
   await carry.locator('summary').tap();
   assert.match(await carry.innerText(),/隨行收聽[\s\S]+收合[\s\S]+靈動島[\s\S]+本段結束[\s\S]+本機合成[\s\S]+換帳號/);
