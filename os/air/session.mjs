@@ -110,6 +110,26 @@ export function shiftCurrent(s,previous){
   return !!args&&JSON.stringify(shiftIntent(s,args.p_op,args.p_key))===JSON.stringify(previous);
 }
 
+export const agendaFilters=['all','host','asked','ready'];
+// Only hold opaque page positions across navigation. Re-open and recheck
+// the full show with air_state before any reply or calendar operation.
+export function readAgenda(result,me,filter){
+  if(result.v!==1||result.me!==me||result.filter!==filter||!agendaFilters.includes(filter)||
+    !Array.isArray(result.items)||result.items.length>12||typeof result.more!=='boolean'||
+    result.more&&result.items.length!==12)throw fault('NET');
+  const seen=new Set();
+  const items=result.items.map(row=>{
+    const {id,title,name,due,number,role,presenter,overlap}=row||{};
+    if(![id,title,name,due,number,presenter].every(v=>typeof v==='string'&&v)||
+       !Number.isFinite(Date.parse(due))||!/^[1-9][0-9]{0,18}$/.test(number)||
+       !['asked','ready','host'].includes(role)||filter!=='all'&&role!==filter||
+       typeof overlap!=='boolean'||seen.has(id))throw fault('NET');
+    seen.add(id);
+    return {id,title,name,due,number,role,presenter,overlap};
+  });
+  return {items,more:result.more};
+}
+
 // A pulse is a reason to re-read, never program data. The server's cursor
 // describes a particular viewer's projection, including blocks and rejoins.
 export class AirSession {
@@ -133,6 +153,7 @@ export class AirSession {
     ++this.epoch;
     this.show=null;
     this.lobby=null;
+    this.appointments=null;
     this.reading=null;
     this.again=false;
     this.error=null;
@@ -151,7 +172,7 @@ export class AirSession {
     if (!this.alive) return;
     this.pause();
     this.alive=false;
-    this.me=this.pending=this.target=null;
+    this.me=this.pending=this.target=this.agenda=null;
     this.notify('closed');
   }
   pause(){
@@ -199,13 +220,30 @@ export class AirSession {
       throw error;
     }
   }
-  async open(id=null,room=null,before=null) {
+  schedule(filter,move='start'){
+    if(!agendaFilters.includes(filter)||this.target)throw fault('LINK_AIR_STALE');
+    let stack=[];
+    if(move==='start'){
+      if(this.lobby?.agenda!==1&&!this.agenda)throw fault('LINK_AIR_STALE');
+    }else{
+      if(!this.appointments||this.agenda?.filter!==filter)throw fault('LINK_AIR_STALE');
+      stack=this.agenda.stack.slice();
+      if(move==='next'&&this.appointments.more){
+        const {due,number}=this.appointments.items.at(-1);
+        stack.push({due,number});
+      }else if(move==='prev'&&stack.length)stack.pop();
+      else throw fault('LINK_AIR_STALE');
+    }
+    return this.open(null,this.room,this.before,{filter,stack});
+  }
+  async open(id=null,room=null,before=null,agenda=null) {
     this.check();
     if (this.pending || this.busy) throw fault('PENDING');
     this.reset();
     this.target=id;
     this.room=room;
     this.before=before;
+    this.agenda=agenda;
     this.notify('loading');
     return this.refresh();
   }
@@ -229,7 +267,10 @@ export class AirSession {
         this.watch();
       }
       const at=performance.now();
+      const after=this.agenda?.stack.at(-1);
       const result=this.target?await this.call('state',{p_show:this.target,p_known:this.show?.cursor||null}):
+        this.agenda?await this.call('agenda',{p_me:this.me.id,p_filter:this.agenda.filter,
+          p_due:after?.due??null,p_number:after?.number??null}):
         await this.call('list',{p_room:this.room||null,p_before:this.before||null});
       this.check(epoch);
       this.anchor=serverAnchor(Date.parse(result.now),at);
@@ -237,7 +278,9 @@ export class AirSession {
       this.retry=0;
       const prior=this.error;
       this.error=null;
-      if (!this.target) {
+      if (this.agenda&&!this.target) {
+        this.appointments=readAgenda(result,this.me.id,this.agenda.filter);
+      } else if (!this.target) {
         if (!Array.isArray(result.shows)||!Array.isArray(result.rooms)) throw fault('NET');
         this.lobby=result;
       } else {
@@ -260,7 +303,7 @@ export class AirSession {
         this.error=e;
         ++this.retry;
         if (denied(e)||this.target) this.show=this.earlier=null;
-        this.lobby=null;
+        this.lobby=this.appointments=null;
         if (denied(e)) this.pending=null;
         this.notify('fault',e);
       }

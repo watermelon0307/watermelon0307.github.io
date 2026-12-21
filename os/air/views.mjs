@@ -2,7 +2,7 @@ import {h} from '../shared/markup.mjs';
 import {t,lang} from './strings.mjs';
 import {scores,baseTracks,trackNames} from './music.mjs';
 import {filters,pageSize,stampMs} from './replay.mjs';
-import {guestWriter,canInvite,seats,mayWrite,crewPairs,regulars,shiftPairs,booked} from './session.mjs';
+import {guestWriter,canInvite,seats,mayWrite,crewPairs,regulars,shiftPairs,booked,agendaFilters} from './session.mjs';
 
 const paths={
  back:'M14 5 7 12l7 7',reload:'M20 11a8 8 0 1 0-2 6M20 4v7h-7',close:'M6 6l12 12M6 18 18 6',
@@ -71,7 +71,7 @@ export const message=e=>({
   ai_empty:t('沒有取得完整的演出，未發送。'),position_changed:t('來源已變動，請重新選取。')
 })[e?.code||e?.message]||t('沒有完成操作，請重新整理後再試。');
 export const bar=s=>h`<div class="wrap row">
-  ${tool('back',s.target?t('返回節目單'):t('返回'),'back')}
+  ${tool('back',s.agenda&&s.target?t('返回我的排班'):s.target||s.agenda?t('返回節目單'):t('返回'),'back')}
   <div class="wordmark">${icon('dial')}<b>ANGEL <i>FM</i></b><span>${t('群組電台')}</span></div>
   ${s.alive&&s.enabled&&s.me&&tool('refresh',t('重新整理'),'reload')}
   </div>`;
@@ -105,7 +105,10 @@ export function lobby(s) {
     <div class="line"><h2>${t('我的節目單')}</h2>
     ${!!rooms.length&&h`<select id="room" aria-label="${t('篩選群組')}">${option('',t('所有群組'))}
       ${rooms.map(r=>option(r.id,r.name,r.id===s.room))}</select>`}</div>
-    ${!!regulars(s).length&&h`<div class="row crewLink">${button('crewList',t('我的固定班底')+' · '+regulars(s).length,'','','pin')}</div>`}
+    ${(s.lobby.agenda===1||!!regulars(s).length)&&h`<div class="row crewLink">
+      ${s.lobby.agenda===1&&button('agenda',t('我的排班'))}
+      ${!!regulars(s).length&&button('crewList',t('我的固定班底')+' · '+regulars(s).length,'','','pin')}
+    </div>`}
     ${shows.length?['live','planned','ended','cancelled'].map(phase=>{
       const items=shows.filter(r=>r.phase===phase);
       if (phase==='planned')items.sort((a,b)=>Date.parse(a.due)-Date.parse(b.due));
@@ -115,6 +118,42 @@ export function lobby(s) {
     <div class="explain"><p>${t('只有建立節目時就在群裡、仍保有原成員資格的群友能查看。文字和點歌會保留供回看，電台不錄音。')}</p>
       <p>${t('離開畫面會停止收聽和語音。節目由主持人手動開播，每場最多三小時。')}</p>
       <div class="row">${host&&button('link',t('聯機好友'),'flat')}${button('angel','ANGEL.NET','flat')}${button('festival',t('公開展演'),'flat')}</div></div>
+  </div>`;
+}
+export function agenda(s){
+  const {items,more}=s.appointments,{filter,stack}=s.agenda;
+  const roles={all:t('所有排班'),ready:t('已答應排班'),asked:t('排班待回覆'),host:t('我主持')};
+  const days=new Map();
+  const now=s.time();
+  for(const p of items){
+    const day=new Date(p.due).toLocaleDateString(lang(),{month:'short',day:'numeric',weekday:'short'});
+    if(!days.has(day))days.set(day,[]);
+    days.get(day).push(p);
+  }
+  return h`<div class="wrap agenda">
+    <div class="line"><h2>${t('我的排班')}</h2>
+      <select id="agendaFilter" aria-label="${t('篩選排班')}">
+        ${agendaFilters.map(k=>option(k,roles[k],k===filter))}
+      </select>
+    </div>
+    <small>${t('這裡列出各群尚未開播的排班，按裝置時間排列。打開節目可回覆或自行加入行事曆。')}</small>
+    ${[...days].map(([day,rows])=>h`<section>
+      <h3>${day}</h3>
+      <div class="panel slate">${rows.map(p=>h`<button type="button" class="slot" data-act="agendaShow" data-id="${p.id}">
+        <span class="label"><time datetime="${p.due}">${stamp(p.due,false)}</time>
+          ${now>=Date.parse(p.due)&&h`<small>${t('待開播')}</small>`}</span>
+        <span class="grow">
+          <strong>${p.title}</strong><small>${p.name} · ${p.presenter}</small>
+          <small class="shiftHint">${roles[p.role]}</small>
+          ${p.overlap&&h`<small class="clash">${t('同一分鐘另有已排定的節目')}</small>`}
+        </span>${icon('next')}</button>`)}</div>
+    </section>`)}
+    ${!items.length&&h`<p class="panel empty" role="status">${t('目前沒有符合的排班。')}</p>`}
+    <div class="line">
+      ${!!stack.length&&button('agendaMove',t('上一頁'),'','prev')}
+      ${button('back',t('返回節目單'),'flat')}
+      ${more&&button('agendaMove',t('下一頁'),'','next')}
+    </div>
   </div>`;
 }
 export function createForm(s) {

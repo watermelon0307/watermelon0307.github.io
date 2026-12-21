@@ -1,5 +1,13 @@
 // Traditional Chinese is the canonical key. Translations are loaded with air only.
 const rows=`
+我的排班|我的排班|自分の出演予定|내 방송 일정|My schedule
+返回我的排班|返回我的排班|自分の出演予定に戻る|내 방송 일정으로 돌아가기|Back to my schedule
+所有排班|所有排班|すべての予定|모든 일정|All shifts
+篩選排班|筛选排班|予定の絞り込み|일정 필터|Filter shifts
+這裡列出各群尚未開播的排班，按裝置時間排列。打開節目可回覆或自行加入行事曆。|这里列出各群尚未开播的排班，按设备时间排列。打开节目可回复或自行加入日历。|グループを横断し、放送前の予定を端末の時刻順で表示します。番組を開くと返答やカレンダーへの追加ができます。|모든 그룹의 방송 전 일정을 기기 시간순으로 보여 줘요. 방송을 열어 답하거나 캘린더에 추가하세요.|Upcoming shifts across all groups, in your device’s time zone. Open a show to reply or add it to your calendar.
+待開播|待开播|開始待ち|방송 시작 대기 중|Waiting to start
+同一分鐘另有已排定的節目|同一分钟另有已排定的节目|同じ時刻に別の出演予定があります|같은 시각에 확정된 다른 방송이 있어요|Another confirmed show starts in the same minute
+目前沒有符合的排班。|目前没有符合的排班。|該当する予定はありません。|해당하는 일정이 없어요.|No matching shifts.
 班底排班|班底排班|レギュラーの予定|고정 멤버 일정|Crew availability
 查看排班|查看排班|出演予定の確認|일정 확인|Review availability
 詢問時間|询问时间|予定を聞く|일정 묻기|Ask about availability

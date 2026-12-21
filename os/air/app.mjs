@@ -276,6 +276,10 @@ function render(why='fresh') {
     renderVoice();
     fillLog(initial,why==='earlier');
     if (initial)paper.scrollTop=0;
+  } else if (s.appointments) {
+    const keep=paper.scrollTop;
+    patch(paper,v.agenda(s));
+    paper.scrollTop=keep;
   } else if (s.lobby) {
     if(modal?.crewPlan&&!active(modal))close();
     if(modal?.type==='crewList'){
@@ -342,7 +346,8 @@ function roomLink() {
 function back(){
   if (modal){close();return;}
   if (s.pending)return askForget();
-  if (s.target&&s.enabled)return s.open(null,s.room);
+  if (s.target&&s.enabled)return s.open(null,s.room,s.agenda?s.before:null,s.agenda);
+  if (s.agenda&&s.enabled)return s.open(null,s.room,s.before);
   W.back();
 }
 function askForget() {
@@ -655,6 +660,12 @@ async function action(key,id,d){
   if(key==='first')return s.open(null,s.room);
   if(key==='next')return s.open(null,s.room,s.lobby.shows.at(-1).number);
   if(key==='create')return dialog('create',t('預告新節目'),v.createForm(s));
+  if(key==='agenda')return s.schedule('all');
+  if(key==='agendaMove')return s.schedule(s.agenda?.filter,id);
+  if(key==='agendaShow'){
+    require(s.agenda&&s.appointments?.items.some(p=>p.id===id),'LINK_AIR_STALE');
+    return s.open(id,s.room,s.before,s.agenda);
+  }
   if(key==='show')return s.open(id,s.room);
   if(key==='crewList'){
     require(regulars(s).length,'LINK_AIR_CREW');
@@ -970,6 +981,7 @@ root.addEventListener('change',e=>{
     const n=e.target.form.querySelectorAll('input:checked').length;
     $('#body .pickCount').textContent=poll.count(n);
   }
+  if(e.target.id==='agendaFilter')run(()=>s.schedule(e.target.value));
   if(e.target.id==='room')run(()=>s.open(null,e.target.value||null));
 });
 sheet.addEventListener('cancel',e=>{e.preventDefault();close();});
@@ -979,7 +991,7 @@ W.handleBack=()=>{
   if (modal?.marks){modal.marks.act('markBack');return true;}
   if (modal){close();return true;}
   if (!s.alive) return false;
-  if (!s.target&&!s.pending&&!task)return false;
+  if (!s.target&&!s.agenda&&!s.pending&&!task)return false;
   run(back);
   return true;
 };

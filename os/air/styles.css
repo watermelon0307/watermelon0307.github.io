@@ -220,5 +220,12 @@
 #air #replayMarks [role=alert]{color:var(--hot)}
 
 #air .crewPrompts{margin-top:10px;border-top:1px solid var(--edge);padding-top:9px}
+#air .agenda{padding-block:16px}
+#air .agenda .line{margin-block:10px}
+#air .agenda h3{font-size:15px;margin:22px 0 6px}
+#air .agenda select{width:auto;max-width:100%}
+#air .agenda .slot .label{flex:none;width:clamp(57px,15vw,90px)}
+#air .agenda time{font-size:17px;font-variant-numeric:tabular-nums}
+#air .agenda .clash{color:var(--hot);font-weight:650}
 #air .crewLink{margin-block:10px 16px}
 #air .member .crewBadge{display:inline-block;margin-inline-end:8px;padding-inline:9px;border-radius:9px;color:var(--blue);background:var(--soft);font-weight:650}
