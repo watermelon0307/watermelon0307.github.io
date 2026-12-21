@@ -75,14 +75,35 @@ const style=await read('os/air/story.css');
 const js=manifest+(await read('os/air/story.mjs')).replace(/^import [^\n]+\n/gm,'');
 assert(!/<\/script/i.test(js)&&!/<\/style/i.test(style));
 const template=await read('tools/air-test/story.template.html');
-function page(episode,inline){
-  const {id,title,lead}=episode;
-  const data=inline?'data:audio/mpeg;base64,'+media.get(id).toString('base64'):'';
+const original=(await read('os/air/original.mjs')).replace(/^export /gm,'');
+const exporter=await read('tools/air-test/story-portable.mjs');
+const tokens={id:'EPISODE_ID',title:'EPISODE_TITLE',lead:'EPISODE_LEAD'};
+function render({id,title,lead},data,extras=''){
+  const offline=!!data;
+  assert(!/[<&>]/.test(title+lead));
   return template.replace('/*CSS*/',()=>style).replace('/*APP*/',()=>js)
+    .replace('MEDIA_POLICY',()=>offline?"media-src data:;":"media-src 'self' data: blob:; connect-src 'self';")
+    .replace('/*PUBLIC_PANEL*/',()=>offline?'':'offline:portablePanel,')
     .replace('/*ID*/',()=>JSON.stringify(id)).replace('/*SOURCE*/',()=>JSON.stringify(data))
     .replace('<!--TITLE-->',()=>title).replace('STORY_LEAD',()=>lead)
-    .replace('<!--LINKS-->',()=>inline?'':'<a href="angel-fm-guide.html">收聽指南</a>')
-    .replace('<!--END-->',()=>inline?'':'<nav aria-label="繼續收聽"><a data-original href="angel-fm-player.html">配樂與字幕版</a><a data-subtitles>下載同步字幕</a></nav>');
+    .replace('<!--LINKS-->',()=>offline?'':'<a href="angel-fm-guide.html">收聽指南</a>')
+    .replace('<!--END-->',()=>offline?'':'<nav aria-label="繼續收聽"><a data-original href="angel-fm-player.html">配樂與字幕版</a><a data-subtitles>下載同步字幕</a></nav>')
+    .replace('/*EXPORTER*/',()=>extras);
+}
+const shell=render(tokens,'EPISODE_AUDIO');
+for(const k of [...Object.values(tokens),'EPISODE_AUDIO']){
+  assert.equal(shell.split(k).length,2,'portable slot '+k);
+  assert(!catalog.some(e=>[e.title,e.lead,e.id].some(s=>s.includes(k))));
+}
+// Escape every '<' in the string literal so the parser cannot encounter
+// the embedded document's closing script tag. Its source is build-time
+// HTML, independent of what is currently displayed in the public player.
+const htmlLiteral=JSON.stringify(shell).replaceAll('<','\\u003c');
+const extras=original+exporter.replace('null/*OFFLINE_TEMPLATE*/',()=>htmlLiteral);
+assert(!/<\/script/i.test(extras));
+function page(episode,inline){
+  const data=inline?'data:audio/mpeg;base64,'+media.get(episode.id).toString('base64'):'';
+  return render(episode,data,inline?'':extras);
 }
 for(const [episode,out] of [[letters,process.env.STORY_PORTABLE],[weather,process.env.WEATHER_PORTABLE]]){
   await check('docs/'+episode.slug+'.html',page(episode,false));

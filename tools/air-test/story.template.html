@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; MEDIA_POLICY base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="STORY_LEAD 餘溫原創有聲短篇，搭配四首原創配樂和逐句字幕。">
 <title><!--TITLE--> · ANGEL FM 有聲短篇</title>
@@ -29,12 +29,13 @@ footer{font-size:14px;opacity:.83;margin:.9rem .5rem}
 <footer>故事、配樂與音效由餘溫製作。中文語音採用 Kokoro 1.1-zh 合成。曲目及音效都沒有使用現場錄音。</footer>
 <script type="module">
 /*APP*/
+/*EXPORTER*/
 const first=/*ID*/,audioData=/*SOURCE*/,target=document.querySelector('main');
 if(audioData){
   mountStory(target,{id:first,url:audioData,storage:browserMarks(first),embedded:true});
 }else{
   mountSeries(target,{
-    id:first,store:browserMarks,source:episode=>'../os/air/'+episode.src,
+    id:first,/*PUBLIC_PANEL*/store:browserMarks,source:episode=>'../os/air/'+episode.src,
     onEpisode(episode){
       const subtitles=document.querySelector('[data-subtitles]');
       subtitles.href=episode.slug+'.srt';
