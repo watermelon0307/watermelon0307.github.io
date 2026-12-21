@@ -1,10 +1,10 @@
 import { Vector3, Quaternion, Matrix4, MathUtils } from 'three'
+import { bindFingerLimits } from './pro/finger-limits.ts'
 
 const v = (...a) => new Vector3(...a)
 const quat = () => new Quaternion()
 const clamp = MathUtils.clamp
 const indices = ['right', 'left']
-const rad = Math.PI / 180
 const difference = (a, b) => a.clone().sub(b)
 const axisAngle = (axis, angle) => quat().setFromAxisAngle(axis, angle)
 const orientation = (across, forward) => {
@@ -71,7 +71,7 @@ export function restPose(joints, meshes = [], root) {
 }
 
 export function bindHands(joints, meshes = [], root, rest = restPose(joints, meshes, root)) {
-  return (layout, arms) => {
+  return (layout, arms, settings = {}) => {
     if (!layout) return
     const plans = indices
       .filter((s) => layout[s])
@@ -97,6 +97,7 @@ export function bindHands(joints, meshes = [], root, rest = restPose(joints, mes
         const normal = v(0, 0, -sign).applyQuaternion(palmFrame)
         const spreadAxis = forward.clone().cross(across).normalize()
         const wristOffset = hand && palmFrame.clone().invert().multiply(hand.q)
+        const limitFingers = bindFingerLimits(fingers, rest, across, forward)
         const original = new Map()
         function track(i) {
           if (joints[i]) original.set(i, joints[i].node.quaternion.clone())
@@ -150,11 +151,11 @@ export function bindHands(joints, meshes = [], root, rest = restPose(joints, mes
           const rotation = quat().setFromUnitVectors(restVector.normalize(), target.normalize())
           orient(i, rotation.multiply(rest[i].q))
         }
-        function reachWrist([x, y]) {
+        function reachWrist([x, y], depth = 0) {
           const length = len1 + len2
           const dx = clamp((sign * (x - 0.5) * 2 - 0.28) * 1.13 + 0.14 * wide, -0.65, 0.92)
           const dy = clamp((0.66 - y) * 1.76 + 0.02 * wide, -0.86, 0.81)
-          const delta = v(sign * dx, dy, 0.51 + 0.18 * wide)
+          const delta = v(sign * dx, dy, 0.51 + 0.18 * wide + clamp(depth, -0.23, 0.26) * (1 - 0.3 * wide))
           const distance = clamp(
             delta.length() * length,
             Math.abs(len1 - len2) + 0.01 * length,
@@ -181,14 +182,15 @@ export function bindHands(joints, meshes = [], root, rest = restPose(joints, mes
             return
           }
           driven = true
-          if (reach) reachWrist(data.wrist)
+          if (reach) reachWrist(data.wrist, data.depth)
           if (wristOffset) {
             const target = orientation(v(...data.across), v(...data.up))
             if (target) orient(wrist, target.multiply(wristOffset))
           }
+          const pose = limitFingers(data.bends, gain, settings.contact !== false)
           for (const { index, f, k, flex, spread, restSpread } of bends) {
             const bone = joints[index],
-              angles = data.bends[f]
+              angles = pose[f]
             const q = bone.node.quaternion.copy(rest[index].local)
             if (f === 0) {
               // The thumb opposes the fingers. Its metacarpal lifts towards the
@@ -201,8 +203,8 @@ export function bindHands(joints, meshes = [], root, rest = restPose(joints, mes
                 q.multiply(axisAngle(axis, clamp(angles[k] * gain, 0, 1.35)))
               }
             } else {
-              if (!k) q.multiply(axisAngle(spread, clamp((angles[3] - restSpread) * gain, -0.53, 0.53)))
-              q.multiply(axisAngle(flex, clamp(angles[k] * gain, 0, [88, 106, 76][k] * rad)))
+              if (!k) q.multiply(axisAngle(spread, clamp(angles[3] - restSpread, -0.53, 0.53)))
+              q.multiply(axisAngle(flex, angles[k]))
             }
           }
           if (data.weight < 1)

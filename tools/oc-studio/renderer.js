@@ -9,6 +9,10 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 export { convertFBX } from './pro/fbx.ts'
 import { VRMLoaderPlugin, VRMUtils, VRMMetaLoaderPlugin } from '@pixiv/three-vrm'
 import { bindHands, restPose } from './hand-pose.js'
+import { SecondaryContacts } from './pro/secondary-contact.ts'
+import { ContactRig } from './pro/contact.ts'
+import { scanRoles } from '../../oc-studio/pro/rig.ts'
+import { matchBody } from '../../oc-studio/body-rig.js'
 import { bindBody } from './body-pose.js'
 import { collectParts } from './pro/mesh-parts.ts'
 import { RenderQuality } from './pro/quality.ts'
@@ -219,17 +223,35 @@ export async function openModel(blob, onAxis, onTime) {
     mark()
   }
   const quality = new RenderQuality(meshes)
-  const physics = new PhysicsController(joints, vrm, configureExpressions(vrm?.expressionManager, shapes))
   let onRender
   // Overlay camera input after the animation mixer and before VRM evaluates its
   // expressions. Keep the editor pose untouched until an explicit freeze.
   let faceLayer
   const rest = restPose(joints, vrm ? [] : meshes, root)
+  const contacts = new ContactRig(joints, rest, meshes, vrm)
+  const physics = new PhysicsController(
+    joints,
+    vrm,
+    configureExpressions(vrm?.expressionManager, shapes),
+    new SecondaryContacts(joints, rest, contacts.samples, vrm),
+  )
   const prepareHands = bindHands(joints, [], root, rest)
   function beginCapture(links, headIndex, handLayout, arms, bodyLayout, channels, pro) {
     physics.beforeFrame()
     const body = bindBody(joints, rest, bodyLayout, channels)
-    const hands = prepareHands(handLayout, arms && !body)
+    const hands = prepareHands(handLayout, arms && !body, pro?.options)
+    let guard
+    if (arms && handLayout?.arms) {
+      const roles = scanRoles(joints, pro?.bones).mapped
+      const skeleton = bodyLayout ?? matchBody(joints, handLayout, roles.head)
+      guard = contacts.bind(
+        handLayout,
+        { ...skeleton.links, ...roles, chest: roles.chest ?? skeleton.chest },
+        pro?.options,
+        arms,
+        !!body,
+      )
+    }
     const avatar = pro
       ? new AvatarController(joints, shapes, links, pro.bones, pro.options, vrm, !!body)
       : null
@@ -269,6 +291,7 @@ export async function openModel(blob, onAxis, onTime) {
         resetFace()
       }
       hands?.apply(frame, final)
+      guard?.apply(frame, final)
     }
     faceLayer = apply
     return {
@@ -305,6 +328,7 @@ export async function openModel(blob, onAxis, onTime) {
           hands?.restore()
           if (action) mixer.update(0)
         }
+        contacts.clear()
         physics.updateVRM(0)
         mark()
       },
@@ -571,6 +595,7 @@ export async function openModel(blob, onAxis, onTime) {
     modelKey,
     vrmVersion: vrm?.meta?.metaVersion,
     physics: physics.info,
+    contact: contacts.state,
     quality(level = 'auto', detail = true) {
       quality.quality = level
       quality.detail = detail

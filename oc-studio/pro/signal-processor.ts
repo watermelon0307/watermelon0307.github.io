@@ -1,3 +1,4 @@
+import { measureDetails, fuseDetails } from './face-detail.ts'
 import { stabilizer } from '../steady.js'
 import { native, orientation } from '../face-rig.js'
 import {
@@ -32,7 +33,7 @@ const strategies = new Map(channels.map((k) => [k, lanes.find((l) => l.test.test
 export function validFace(data: FaceObservation | null | undefined): data is FaceObservation {
   if (!data || !data.scores || (data.quality !== undefined && (!safe(data.quality) || data.quality < 0.28)))
     return false
-  if (data.frame && (data.frame[0] <= 0 || data.frame[1] <= 0)) return false
+  if (data.frame && (data.frame.length !== 2 || !data.frame.every((n) => safe(n) && n > 0))) return false
   if (data.landmarks && (data.landmarks.length !== 478 * 3 || !data.landmarks.every(Number.isFinite)))
     return false
   for (const v of [data.rotation, data.angles, data.position, data.matrix])
@@ -77,6 +78,7 @@ export class SignalProcessor {
     }
     let pos = data.position
     if (pts) {
+      measureDetails(pts, h / w, raw)
       const eyes: Vec3[] = []
       for (const side of directions) {
         const left = side === 'Left'
@@ -117,6 +119,7 @@ export class SignalProcessor {
     gain: number,
     stability: number,
     calibration: CalibrationManager,
+    detail = 0.7,
   ) {
     if (this.mirrored !== mirror) {
       this.reset()
@@ -151,6 +154,7 @@ export class SignalProcessor {
         const x = calibration.relative(from, raw[from] || 0, floor, Math.max(0.17, 1 - floor))
         v[key] = limit(x * gain * (blink && !calibration.rest.ranges[from] ? 1.23 : 1))
       }
+      if (data?.landmarks) fuseDetails(v, raw, rest, mirror, data.quality ?? 1, detail, gain)
       // Eye pose is independent per side. Project each iris on the eye's
       // own axes so a head roll doesn't become a change of gaze.
       for (const side of directions) {

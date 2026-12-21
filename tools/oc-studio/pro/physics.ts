@@ -1,6 +1,7 @@
 import { Matrix3, Object3D, Quaternion, Vector3 } from 'three'
 import type { VRM, VRMHumanBoneName } from '@pixiv/three-vrm'
 import type { Options, RigMap } from '../../../oc-studio/pro/types.ts'
+import { accessory, type SecondaryContacts } from './secondary-contact.ts'
 type Joint = { node: Object3D; name: string }
 type Driver = { node: Object3D; last: Quaternion; speed: Vector3; tilt: Vector3 }
 type Layer = { node: Object3D; original: Quaternion; after: Quaternion }
@@ -14,6 +15,7 @@ const entry = ({ node }: Joint): Driver => ({
   tilt: new Vector3(),
 })
 export class PhysicsController {
+  private guard?: SecondaryContacts
   private boundWeights?: () => void
   private vrm?: VRM
   private joints: Joint[]
@@ -27,14 +29,14 @@ export class PhysicsController {
   private displacement = new Vector3()
   private axes = new Matrix3()
   private positions: { node: Object3D; raw: Object3D; home: Vector3; rest: Vector3 }[] = []
-  constructor(joints: Joint[], vrm?: VRM, boundWeights?: () => void) {
+  constructor(joints: Joint[], vrm?: VRM, boundWeights?: () => void, guard?: SecondaryContacts) {
+    this.guard = guard
     this.boundWeights = boundWeights
     this.vrm = vrm
     this.joints = joints
     if (!vrm) {
       this.drivers = joints
-        .filter((j) => /hair|ponytail|skirt|earring|ribbon|sleeve|cape|髮|髪|耳環|裙|衣襬|緞帶/i.test(j.name))
-        .filter((j) => j.node.parent && !/root|base|end|末端/i.test(j.name))
+        .filter((j) => accessory(j.node))
         .slice(0, 160)
         .map(entry)
     } else {
@@ -50,7 +52,11 @@ export class PhysicsController {
     }
   }
   get info() {
-    return { springs: this.vrm?.springBoneManager?.joints.size || 0, secondary: this.drivers.length }
+    return {
+      springs: this.vrm?.springBoneManager?.joints.size || 0,
+      secondary: this.drivers.length,
+      guarded: this.guard?.count || 0,
+    }
   }
   configure(mapped: RigMap, settings?: Options) {
     this.beforeFrame()
@@ -95,6 +101,7 @@ export class PhysicsController {
       }
     }
     if (opt.springs && opt.inertia > 0) {
+      if (this.drivers.length) this.guard?.update(opt.contact, opt.clearance)
       for (const d of this.drivers) {
         const rotation = d.node.parent!.getWorldQuaternion(q())
         const delta = d.last.clone().invert().multiply(rotation)
@@ -108,7 +115,11 @@ export class PhysicsController {
           d.tilt.addScaledVector(d.speed, h).clampLength(0, 0.19)
         }
         const n = d.tilt.length()
-        if (n > 1e-5) this.add(d.node, q().setFromAxisAngle(d.tilt.clone().normalize(), n))
+        if (n > 1e-5 || (opt.contact && this.guard?.count)) {
+          const turn = n > 1e-5 ? q().setFromAxisAngle(d.tilt.clone().normalize(), n) : q()
+          this.guard?.constrain(d.node, turn)
+          if (Math.abs(turn.w) < 1 - 1e-11) this.add(d.node, turn)
+        }
       }
     }
     return !!(
@@ -157,7 +168,13 @@ export class PhysicsController {
     this.enabled = active
     if (active && dt > 0) {
       const n = Math.max(1, Math.ceil(dt * 60))
-      for (let i = 0; i < n; i++) model.springBoneManager?.update(dt / n)
+      const simulate = () => {
+        for (let i = 0; i < n; i++) model.springBoneManager?.update(dt / n)
+      }
+      if (this.guard?.count && this.options?.contact) {
+        this.guard.update(true, this.options.clearance)
+        this.guard.simulate(simulate)
+      } else simulate()
     }
     for (const material of model.materials ?? []) (material as { update?: (dt: number) => void }).update?.(dt)
   }

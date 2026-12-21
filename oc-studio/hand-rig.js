@@ -1,4 +1,4 @@
-import { stabilizer } from './steady.js'
+import { stabilizer, median } from './steady.js'
 
 // Only map named joints. A mesh, a helper bone and a fingertip marker aren't
 // interchangeable with a finger joint just because they're next to one.
@@ -116,7 +116,40 @@ const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v))
 const angle = (a, b) => Math.acos(clamp(dot(unit(a), unit(b)), -1, 1))
 const mix = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k)
 
-function fingers(p, up, across, palm) {
+// A smooth knee close to zero preserves a small intentional curl. In a
+// straight finger, a few degrees of sideways drift are not flexion.
+function flexion(angle, noise, high, detail) {
+  const a = clamp(angle, 0, high)
+  const floor = noise * (1.7 - 1.4 * detail)
+  if (a <= floor) return 0
+  const t = clamp((a - floor) / (floor * 2.8))
+  return a * t * t * (3 - 2 * t)
+}
+// A front-facing straight finger can have a large, isolated depth error
+// at the last joint. Check the projected polyline *and* metric reach before
+// attenuating that excess. Side views and small deliberate bends stay 3D.
+function straighten(bends, points, aspect, j, reach, palm) {
+  if (!aspect || reach < 0.87 || Math.abs(palm[2]) < 0.3) return
+  const path = points.slice(j, j + 4).map(([x, y]) => [x, y / aspect, 0])
+  const a = sub(path[1], path[0]),
+    b = sub(path[2], path[1]),
+    c = sub(path[3], path[2])
+  const length = len(a) + len(b) + len(c)
+  if (length < 0.011 || Math.min(len(a), len(b), len(c)) < length * 0.11) return
+  const line = len(sub(path[3], path[0])) / length
+  const confidence =
+    clamp((line - 0.974) / 0.023) * clamp((reach - 0.87) / 0.082) * clamp((Math.abs(palm[2]) - 0.3) / 0.48)
+  if (!confidence) return
+  const turns = [0, angle(a, b), angle(b, c)]
+  for (let i = 0; i < 3; i++) {
+    const floor = 0.098 + 0.28 * turns[i]
+    const difference = Math.max(0, bends[i] - floor)
+    const correction = i === 0 ? 0.34 : 0.91
+    bends[i] -= correction * confidence * difference
+  }
+}
+
+function fingers(p, up, across, palm, detail, points, aspect) {
   const width = len(sub(p[5], p[17]))
   const bends = [],
     extension = []
@@ -136,20 +169,29 @@ function fingers(p, up, across, palm) {
       const opposition = clamp((1.12 - dot(sub(p[4], p[0]), across) / width) / 1.13)
       bends.push([
         opposition * 1.05,
-        clamp(middle - 0.14, 0, 1.05),
-        clamp(tip - 0.1, 0, 1.3),
+        flexion(middle, 0.049, 1.05, detail),
+        flexion(tip, 0.053, 1.3, detail),
         clamp(bend, -0.22, 0.85),
       ])
       extension.push(stretch * (1 - opposition))
     } else {
       const open = clamp(stretch * (1 - clamp((bend - 0.45) / 1.2)))
-      const base = clamp(bend - 0.08 - 0.2 * open, 0, 1.47)
+      // Work in this finger's own bend plane. Unsigned acos alone turns
+      // lateral movement and hyperextension into an unintended fist.
+      const s = clamp(spread, -0.48, 0.48) * open
+      const axis = up.map((value, i) => value * Math.cos(s) + across[i] * Math.sin(s))
+      const hinge = (u, v) =>
+        Math.atan2(
+          dot(u, axis) * dot(v, palm) - dot(u, palm) * dot(v, axis),
+          dot(u, axis) * dot(v, axis) + dot(u, palm) * dot(v, palm),
+        )
       bends.push([
-        base,
-        clamp(middle - 0.19 * open, 0, 1.82),
-        clamp(tip - 0.26 * open, 0, 1.28),
-        clamp(spread, -0.48, 0.48) * open,
+        flexion(bend, 0.034, 1.47, detail),
+        flexion(hinge(a, b), 0.031, 1.82, detail),
+        flexion(hinge(b, c), 0.04, 1.28, detail),
+        s,
       ])
+      straighten(bends[f], points, aspect, j, reach, palm)
       extension.push(open)
     }
   }
@@ -166,11 +208,40 @@ function fingers(p, up, across, palm) {
   return { bends, gesture, extension }
 }
 
-function decode(hand, side, mirror) {
-  if (!hand?.world || hand.world.length !== 21 || hand.points?.length !== 21) return
+// Compare image scale with the metric projections of multiple rigid palm
+// spans. Using projected lengths on both sides avoids interpreting a tilted
+// palm as a hand moving away. No camera intrinsics or absolute depth assumed.
+function palmScale(world, points, aspect) {
+  if (!(aspect > 0 && aspect < 6)) return
+  let xy = 0,
+    xx = 0
+  for (const [i, j] of [
+    [0, 5],
+    [0, 9],
+    [0, 13],
+    [0, 17],
+    [5, 17],
+  ]) {
+    const metric = Math.hypot(world[i][0] - world[j][0], world[i][1] - world[j][1])
+    if (metric < 0.028) continue
+    const image = Math.hypot(points[i][0] - points[j][0], (points[i][1] - points[j][1]) / aspect)
+    xy += metric * image
+    xx += metric * metric
+  }
+  const ratio = xy / xx
+  if (xx > 0.003 && ratio > 0.18 && ratio < 9) return ratio
+}
+function decode(hand, side, mirror, detail, aspect) {
   if (
-    !hand.world.every((v) => v.length === 3 && v.every(Number.isFinite)) ||
-    !hand.points.every((v) => v.length === 2 && v.every(Number.isFinite))
+    !Array.isArray(hand?.world) ||
+    hand.world.length !== 21 ||
+    !Array.isArray(hand.points) ||
+    hand.points.length !== 21
+  )
+    return
+  if (
+    !hand.world.every((v) => v?.length === 3 && v.every((n) => Number.isFinite(n) && Math.abs(n) < 1)) ||
+    !hand.points.every((v) => v?.length === 2 && v.every((n) => Number.isFinite(n) && Math.abs(n) < 2))
   )
     return
   const world = hand.world.map(([x, y, z]) => [mirror ? -x : x, -y, -z])
@@ -180,9 +251,22 @@ function decode(hand, side, mirror) {
   )
   const span = sub(world[5], world[17])
   const across = unit(sub(span, scaled(up, dot(up, span))))
-  if (len(span) < 1e-4 || len(cross(up, across)) < 0.8) return
+  const width = len(span)
+  if (width < 0.008 || width > 0.21 || len(cross(up, across)) < 0.8) return
+  for (let i = 1; i < 21; i++) {
+    const j = (i - 1) % 4 === 0 ? 0 : i - 1
+    const distance = len(sub(world[i], world[j]))
+    if (distance < 0.0005 || distance > 0.26) return
+  }
   const palm = scaled(cross(across, up), side === 'left' ? -1 : 1)
-  return { points, up, across, wrist: points[0], ...fingers(world, up, across, palm) }
+  return {
+    points,
+    up,
+    across,
+    wrist: points[0],
+    scale: palmScale(world, points, aspect),
+    ...fingers(world, up, across, palm, detail, points, aspect),
+  }
 }
 
 // Retain anatomical handedness across crossed wrists. Only use proximity to
@@ -191,17 +275,25 @@ export function handFilter() {
   let records = {},
     mirrored
   const steady = stabilizer()
-  return (detections, now, mirror = true, stability) => {
+  const openSamples = new Map()
+  return (detections, now, mirror = true, stability, options = {}) => {
     if (mirror !== mirrored) {
       records = {}
       steady.clear()
+      openSamples.clear()
     }
     mirrored = mirror
     const next = {}
-    for (const raw of [...detections].sort((a, b) => b.confidence - a.confidence)) {
-      if (!['Right', 'Left'].includes(raw.label) || !Number.isFinite(raw.confidence)) continue
+    for (const raw of [...detections].sort((a, b) => (b?.confidence || 0) - (a?.confidence || 0))) {
+      if (
+        !['Right', 'Left'].includes(raw?.label) ||
+        !Number.isFinite(raw.confidence) ||
+        raw.confidence < 0.5 ||
+        raw.confidence > 1
+      )
+        continue
       let side = (raw.label === 'Left') !== mirror ? 'left' : 'right'
-      if (raw.confidence < 0.76 && raw.points?.[0]) {
+      if ((raw.confidence < 0.76 || next[side]) && Array.isArray(raw.points?.[0])) {
         const d = sides.map((key) => {
           const old = records[key]
           if (!old || now - old.seen > 320 || next[key]) return Infinity
@@ -211,11 +303,47 @@ export function handFilter() {
         if (Math.min(...d) < 0.17 && Math.abs(d[0] - d[1]) > 0.06) side = d[0] < d[1] ? 'right' : 'left'
       }
       if (next[side]) continue
-      const decoded = decode(raw, side, mirror)
+      const decoded = decode(raw, side, mirror, options.fingerDetail ?? 0.7, options.aspect)
       if (!decoded) continue
       const old = records[side]
+      // A user may capture their own neutral open hand. Keep only a short
+      // window of joint angles, never points, images or inferred dimensions.
+      // The profile key follows the physical hand across mirror changes.
+      const physical = mirror ? (side === 'right' ? 'left' : 'right') : side
+      decoded.physical = physical
+      if (decoded.gesture === '張手') {
+        const samples = old?.visible && now - old.seen < 3500 ? (openSamples.get(side) ?? []) : []
+        samples.push(decoded.bends.slice(1).flatMap((f) => f.slice(0, 3)))
+        if (samples.length > 12) samples.shift()
+        openSamples.set(side, samples)
+        decoded.calibrationCount = Math.min(6, samples.length)
+        if (samples.length >= 6)
+          decoded.neutral = samples[0].map((_, i) => clamp(median(samples.map((frame) => frame[i])), 0, 0.55))
+      } else openSamples.delete(side)
+      const reference = options.fingers?.[physical]
+      if (reference?.length === 12)
+        for (let f = 1; f <= 4; f++)
+          for (let k = 0; k < 3; k++) {
+            const baseline = reference[(f - 1) * 3 + k]
+            const value = decoded.bends[f][k]
+            // Fade out neutral correction in a fist to preserve full flexion.
+            decoded.bends[f][k] = Math.max(0, value - baseline * clamp((1.16 - value) / 0.59))
+          }
       if (stability != null) {
-        decoded.bends = decoded.bends.map((b, i) => steady.vector(side + i, b, now, stability, 0.78))
+        // One Euro velocity belongs to the joint that moved. A fast
+        // knuckle should not drop the smoothing on a stationary fingertip.
+        decoded.bends = decoded.bends.map((b, i) =>
+          b.map(
+            (angle, k) =>
+              steady.vector(
+                side + i + '/' + k,
+                [angle],
+                now,
+                clamp(stability * [0.9, 0.94, 1.03, 1.06][k]),
+                [1.08, 1, 0.9, 0.72][k],
+              )[0],
+          ),
+        )
         decoded.wrist = steady.vector(side + 'wrist', decoded.wrist, now, stability, 5)
         decoded.up = unit(steady.vector(side + 'up', decoded.up, now, stability, 1.35))
         decoded.across = unit(steady.vector(side + 'across', decoded.across, now, stability, 1.35))
@@ -226,6 +354,21 @@ export function handFilter() {
         decoded.up = unit(mix(old.up, decoded.up, k))
         decoded.across = unit(mix(old.across, decoded.across, k))
       }
+      const axis = sub(decoded.across, scaled(decoded.up, dot(decoded.across, decoded.up)))
+      if (len(axis) < 0.2 || len(decoded.up) < 0.8) continue
+      decoded.across = unit(axis)
+      let depth = 0
+      if (decoded.scale && stability != null) {
+        // Face-relative when both streams are available. For hands only use
+        // a small change from the first stable view, with a bounded range.
+        decoded.reference = old?.reference ?? decoded.scale
+        const ratio = options.faceScale
+          ? decoded.scale / options.faceScale
+          : decoded.scale / decoded.reference
+        const target = options.faceScale ? 0.62 * (1 - 1 / ratio) - 0.16 : 0.48 * (1 - 1 / ratio)
+        depth = clamp(target, -0.23, 0.26)
+      } else if (old?.reference) decoded.reference = old.reference
+      decoded.depth = steady.vector(side + 'depth', [depth], now, clamp((stability ?? 0) * 1.15), 1.8)[0]
       next[side] = { ...decoded, seen: now, visible: true, weight: 1 }
     }
     for (const side of sides) {

@@ -176,7 +176,7 @@ export function cameraSession(
     status('loading')
     timeout(90000, '辨識程式載入逾時，請確認網路後重試。')
     try {
-      const { openDetector } = await import('./face-engine.min.js?v=3')
+      const { openDetector } = await import('./face-engine.min.js?v=4')
       if (!running) return
       const engine = await openDetector(precision ? 'multi' : mode, undefined, precision)
       if (!running) return engine.close()
@@ -196,7 +196,7 @@ export function cameraSession(
       // The default profile still uses only one worker.
       lanes = (precision?.tracks || [mode]).map((name) => ({ name, time: -Infinity }))
       for (const lane of lanes) {
-        const active = new Worker(new URL('./face-worker.js?v=3', import.meta.url))
+        const active = new Worker(new URL('./face-worker.js?v=4', import.meta.url))
         lane.worker = active
         active.onmessage = ({ data }) => {
           if (!running || !lanes.includes(lane)) return

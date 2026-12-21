@@ -332,6 +332,7 @@ export class FaceStudio {
         if (time - lastUI > 95) {
           lastUI = time
           this.stats.refresh(time)
+          if (!$('contactGuard').closest('section').hidden && this.initialized) this.actor.contactInfo()
           this.updateRecord()
         }
       }

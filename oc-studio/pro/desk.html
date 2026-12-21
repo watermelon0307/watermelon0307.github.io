@@ -75,6 +75,7 @@
     </div>
     <p id="proStatus">尚未收到追蹤資料</p>
     <button class="primary" data-go="calibration"><i data-i="scan-face"></i>個人校準</button>
+    <button class="wide" data-go="physics"><i data-i="waves"></i>防穿模與捕捉精度</button>
     <button class="wide" data-go="map">打開參數映射<i data-i="arrow-up-right"></i></button>
     <details>
       <summary>效能分析</summary>
@@ -254,6 +255,20 @@
     </details>
   </section>
   <section data-screen="physics" hidden>
+    <h2><i data-i="hand"></i>防穿模</h2>
+    <label class="row">自動避讓<input id="contactGuard" type="checkbox" checked /></label>
+    <div id="contactRanges"></div>
+    <p id="contactInfo"></p>
+    <h2><i data-i="scan-face"></i>捕捉精度</h2>
+    <div id="detailRanges"></div>
+    <p id="detailInfo"></p>
+    <div id="handZero">
+      <div class="duo">
+        <button class="wide" id="zeroFingers" disabled>張手校準</button>
+        <button class="wide" id="resetFingers" disabled>清除手指校準</button>
+      </div>
+      <p id="fingerNote"></p>
+    </div>
     <h2><i data-i="waves"></i>自然連動</h2>
     <div id="movementRanges"></div>
     <label class="row">二次物理<input type="checkbox" id="secondaryPhysics" checked /></label>

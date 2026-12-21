@@ -4,8 +4,9 @@
 
 ## 匯入 VRM 與面捕
 
+* 6.3.0 在「面捕 PRO → 物理」提供防穿模、微表情細緻度、手指細緻度和張手校準。選「臉＋手」或「全身」並開啟手臂跟隨，可依角色骨架與蒙皮估算安全間距。手部和頭部避讓會錄進對應骨骼的動作，原始 VRM 檔案不變。詳見[防穿模與張手校準](FACE-STUDIO.md#防穿模與張手校準)。
 * 6.2.2 修正帶 MToon 描邊的 VRM 被誤判為「未找到支援的網格與材質」或缺少部件的問題。請直接重選原檔。工作室會辨識 VRM 版本，把同一個網格的表面與描邊視為一個部件，保留舊版已儲存的部件順序。
-* [直接選檔](https://watermelon0307.github.io/oc-studio/?v=6.2.2#vrm)可匯入自己的角色。[開啟面捕 PRO](https://watermelon0307.github.io/oc-studio/?v=6.2.2#face-pro)或[以星芋 VRM 1.0 試用](https://watermelon0307.github.io/oc-studio/?v=6.2.2#face-pro-vrm)。有手掌及手指骨骼的模型請選「臉＋手」。[全身動捕](https://watermelon0307.github.io/oc-studio/?v=6.2.2#precision-demo)可載入具備全身骨架的 GLB 範例。
+* [直接選檔](https://watermelon0307.github.io/oc-studio/?v=6.3.0#vrm)可匯入自己的角色。[開啟面捕 PRO](https://watermelon0307.github.io/oc-studio/?v=6.3.0#face-pro)或[以星芋 VRM 1.0 試用](https://watermelon0307.github.io/oc-studio/?v=6.3.0#face-pro-vrm)。有手掌及手指骨骼的模型請選「臉＋手」。[全身動捕](https://watermelon0307.github.io/oc-studio/?v=6.3.0#precision-demo)可載入具備全身骨架的 GLB 範例。
 * iPhone 與 iPad 請先在「檔案」把 .vrm 下載到裝置。從「角色編輯」點「改用單檔選取」。如果仍是灰色，請在「檔案」長按模型，選「壓縮」，再選取只有一個 VRM 的 ZIP。角色和動作選檔器不指定 MIME 或副檔名篩選，選取後會檢查實際內容。即使系統將檔案識別為一般二進位檔仍可使用。
 * 詳見[動捕與模型綁定手冊](FACE-STUDIO.md)、[外部連線協定](BRIDGE.md)及[橋接工具下載頁](https://watermelon0307.github.io/oc-studio/bridge.html)。動捕功能獨立運作，不需要供應商金鑰或工作室存取碼。
 

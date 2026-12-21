@@ -1,3 +1,4 @@
+import { detailKeys } from './face-detail.ts'
 import { controls } from '../face-rig.js'
 import { roleNames } from './rig.ts'
 import { cleanRule } from './parameter-mapper.ts'
@@ -10,7 +11,14 @@ export const tuningKeys = [
   'gazeRightX',
   'gazeRightY',
 ]
-const configured = new Set([...tuningKeys, 'irisLeftX', 'irisLeftY', 'irisRightX', 'irisRightY'])
+const configured = new Set([
+  ...detailKeys,
+  ...tuningKeys,
+  'irisLeftX',
+  'irisLeftY',
+  'irisRightX',
+  'irisRightY',
+])
 const isRecord = (o: unknown): o is Record<string, unknown> =>
   !!o && typeof o === 'object' && !Array.isArray(o)
 const validName = (n: unknown) => typeof n === 'string' && n.trim() && n.trim().length <= 32
@@ -19,6 +27,9 @@ export const limits: Record<string, number> = {
   stability: 1,
   gain: 1.8,
   handGain: 1.5,
+  clearance: 1,
+  detail: 1,
+  fingerDetail: 1,
   translate: 1,
   neck: 0.66,
   gaze: 1.6,
@@ -48,11 +59,18 @@ export function parseProfile(
       const n = s[k]
       if (safe(n)) Object.assign(p.settings, { [k]: limit(n, minimum[k] || 0, max) })
     }
+    if (typeof s.contact === 'boolean') p.settings.contact = s.contact
     if (typeof s.mirror === 'boolean') p.settings.mirror = s.mirror
     if (typeof s.springs === 'boolean') p.settings.springs = s.springs
     if (['face', 'voice', 'mix'].includes(String(s.priority)))
       p.settings.priority = s.priority as Options['priority']
   }
+  if (isRecord(data.fingers))
+    for (const side of ['left', 'right'] as const) {
+      const value = data.fingers[side]
+      if (Array.isArray(value) && value.length === 12 && value.every((n) => safe(n) && n >= 0 && n <= 0.55))
+        p.fingers[side] = value.slice()
+    }
   const r = data.rest
   if (isRecord(r))
     for (const id of ['neutral', 'ranges'] as const) {

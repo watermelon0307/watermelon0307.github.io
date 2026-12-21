@@ -1,6 +1,6 @@
 import { FaceLandmarker, FilesetResolver, HandLandmarker, PoseLandmarker } from '@mediapipe/tasks-vision'
 import { faceMetadata } from './pro/camera-face.ts'
-import { regions, detailInput, restoreCrops } from './precision-crop.js'
+import { regions, detailInput, restoreCrops, handRegions } from './precision-crop.js'
 
 // The standard modes share a video frame. Precision pipelines can run as
 // independent single-task workers, or as one graph on the main thread.
@@ -99,6 +99,7 @@ export async function openDetector(mode, makeCanvas, options = {}) {
       world: world.map(({ x, y, z }) => [x, y, z]),
     }
   }
+  const focus = handRegions()
   let misses = 0
   return {
     close,
@@ -116,10 +117,11 @@ export async function openDetector(mode, makeCanvas, options = {}) {
       if (hands) {
         // Recheck the full frame if a hand leaves a crop. Do not create
         // fingers from the pose model's coarse wrist or fingertip estimates.
-        const boxes = roi?.hands
+        const boxes = roi?.hands?.length ? roi.hands : options.precise ? focus.boxes(w, h, time) : undefined
         const image = boxes?.length && misses < 3 ? detail.crop(frame, boxes, 384) : frame
         const found = palms(image, time)
         data.hands = image === frame ? found : restoreCrops(found, boxes, w, h)
+        if (options.precise) focus.remember(data.hands, w, h, time)
         misses = image !== frame && data.hands.length < boxes.length ? misses + 1 : 0
       } else if (!options.precise) data.hands = []
       return data

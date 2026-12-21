@@ -9,7 +9,7 @@ function canvas() {
 onmessage = async ({ data }) => {
   if (data.mode) {
     try {
-      const { openDetector } = await import('./face-engine.min.js?v=3')
+      const { openDetector } = await import('./face-engine.min.js?v=4')
       detector = await openDetector(data.mode, canvas, data.options)
       postMessage({ ready: true, compute: detector.compute })
     } catch {

@@ -125,6 +125,98 @@ export function createPerformanceControls(r) {
       if (!ok) input.closest('label').title = '模型沒有對應骨骼或表情'
     }
   }
+  function readyHands() {
+    return Object.values(r.last?.hands ?? {}).filter(
+      (hand) => hand.visible && hand.neutral?.length === 12 && performance.now() - hand.seen < 3500,
+    )
+  }
+  $('zeroFingers').onclick = () => {
+    const ready = readyHands()
+    if (!ready.length) return toast('請將張開的手掌穩定朝向鏡頭。')
+    for (const hand of ready) r.profile.fingers[hand.physical] = hand.neutral.slice()
+    r.save()
+    contactInfo()
+    toast(ready.length === 2 ? '已校準雙手。' : '已校準一隻手，可接著校準另一隻。')
+  }
+  $('resetFingers').onclick = () => {
+    r.profile.fingers = {}
+    r.save()
+    contactInfo()
+    toast('已清除目前設定檔的手指校準。')
+  }
+  function contactInfo() {
+    if (!r.enabled || !r.model || !r.profile) return
+    const arms = r.arms?.arms
+    const fingers = !!(r.arms?.left?.count || r.arms?.right?.count)
+    const state = r.model.contact
+    const extras = r.model.physics?.guarded || 0
+    const neck = r.bones?.head != null && r.bones?.neck != null
+    const supported = arms || fingers || extras || neck
+    const secondary = extras && r.settings.springs && (r.model.physics.springs || r.settings.inertia > 0)
+    const guard = $('contactGuard')
+    guard.checked = !!(r.settings.contact && supported)
+    guard.disabled = !supported
+    $('opt-clearance').disabled = !guard.checked || !(arms || secondary)
+    const notes = []
+    if (!supported) notes.push('模型缺少連接的頭頸、手臂、手指或衣髮骨骼。')
+    else if (!guard.checked) notes.push('已關閉額外避讓，保留原有的物理設定。')
+    else {
+      if (arms) {
+        if (!$('captureArms').checked) notes.push('請開啟手臂跟隨。')
+        else if (!state?.arms) notes.push('在雙手、臉＋手或全身模式中，手臂會依角色尺寸避讓。')
+        else if (state.corrected) notes.push('正在避讓 · ' + state.corrected + ' 側手臂')
+        else if (state.volumes)
+          notes.push('已啟用 · ' + state.arms + ' 側手臂，' + state.volumes + ' 個身體區域')
+        else notes.push('已開啟手部避讓，未找到頭部或軀幹骨骼。')
+      } else if (fingers) notes.push('已限制握拳和併指角度。')
+      else if (neck) notes.push('已限制頭頸位移。')
+      if (secondary) notes.push('保護 ' + extras + ' 個衣髮與飾品關節。')
+      else if (extras) notes.push('開啟二次物理和衣髮慣性後可啟用衣髮避讓。')
+    }
+    const note = notes.join(' ')
+    if ($('contactInfo').textContent !== note) $('contactInfo').textContent = note
+    const reference = !!r.engine?.calibration?.rest.neutral.lidGapLeft
+    const face = r.rig.links.some(Boolean)
+    $('opt-detail').disabled = r.external || !face
+    const detail =
+      (!face
+        ? '此模型未綁定微表情。'
+        : r.external
+          ? '外部訊號沿用裝置提供的表情係數。'
+          : reference
+            ? '已套用中性表情校準。'
+            : '先校準中性表情，能更準確分辨挑眉、眨眼和嘴角變化。') +
+      (fingers ? ' 手指細緻度越高，越能保留小幅彎曲。若有抖動可稍微調低。' : '')
+    if ($('detailInfo').textContent !== detail) $('detailInfo').textContent = detail
+    $('handZero').hidden = !fingers
+    if (fingers) {
+      const stored = Object.keys(r.profile.fingers).length
+      const ready = readyHands().length
+      $('zeroFingers').disabled = !ready
+      $('resetFingers').disabled = !stored
+      const progress = Object.entries(r.last?.hands ?? {})
+        .filter(([, hand]) => hand.visible && hand.calibrationCount)
+        .map(([side, hand]) => (side === 'left' ? '左手' : '右手') + ' ' + hand.calibrationCount + '/6')
+        .join(' · ')
+      const text =
+        (stored === 2 ? '已校準雙手。' : stored ? '已校準單手。' : '') +
+        (ready === 2
+          ? stored === 2
+            ? '可重新校準。'
+            : '雙手可校準。'
+          : ready
+            ? stored
+              ? '可再校準另一隻手。'
+              : '可先校準單手。'
+            : progress
+              ? '請維持張手。'
+              : stored
+                ? '張開手掌可重新校準。'
+                : '追蹤時掌心朝向鏡頭，五指自然張開並停留片刻。') +
+        progress
+      if ($('fingerNote').textContent !== text) $('fingerNote').textContent = text
+    }
+  }
   function movement() {
     $('gestureHint').textContent = r.arms?.arms
       ? '開始追蹤前可加入四秒的循環動作。播放時可同時面捕。'
@@ -133,6 +225,12 @@ export function createPerformanceControls(r) {
     const info = r.model.physics
     const has = (k) => map[k] != null
     const links = r.rig.links
+    controls('contactRanges', [['clearance', '安全間距']])
+    controls('detailRanges', [
+      ['detail', '微表情細緻度', !r.external && links.some(Boolean)],
+      ['fingerDetail', '手指細緻度', !!(r.arms?.left?.count || r.arms?.right?.count)],
+    ])
+    contactInfo()
     controls('movementRanges', [
       ['translate', '頭部相對位移', has('head')],
       ['neck', '頸部分擔角度', has('neck') && has('head')],
@@ -155,6 +253,12 @@ export function createPerformanceControls(r) {
       ['smileEyes', '笑眼連動', links.some((k) => /blink|eyeSquint/i.test(k))],
       ['lidFollow', '眼皮跟隨', links.some((k) => /blink/i.test(k))],
     ])
+  }
+  $('contactGuard').onchange = (e) => {
+    r.profile.settings.contact = e.target.checked
+    r.save()
+    contactInfo()
+    r.preview()
   }
   $('secondaryPhysics').onchange = (e) => {
     r.profile.settings.springs = e.target.checked
@@ -451,6 +555,7 @@ export function createPerformanceControls(r) {
       lipsReady()
     },
     tick,
+    contactInfo,
     voice,
     changes,
     close,

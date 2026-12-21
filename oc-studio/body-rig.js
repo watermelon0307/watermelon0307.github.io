@@ -109,11 +109,34 @@ const flipped = [
 ]
 const finite = (p, n) => Array.isArray(p) && p.length >= n && p.slice(0, n).every(Number.isFinite)
 
+// Pose estimates arm depth. When a recent 21-point hand observation also
+// sees the same wrist, use its more detailed image location to refine the
+// elbow-to-wrist direction. Keep the depth and reject crossed or stale matches.
+function refineWrist(d, elbow, wrist, hand, now, aspect) {
+  if (!hand?.visible || now - hand.seen > 125 || now < hand.seen || !(aspect > 0.1 && aspect < 6)) return d
+  const dx = wrist[0] - elbow[0],
+    dy = (elbow[1] - wrist[1]) / aspect
+  const span = Math.hypot(dx, dy)
+  const projected = Math.hypot(d[0], d[1])
+  if (span < 0.027 || projected < 0.024) return d
+  const anchor = hand.points[0]
+  const x = anchor[0] - wrist[0],
+    y = (wrist[1] - anchor[1]) / aspect
+  const residual = Math.hypot(x, y) / span
+  if (!(residual < 0.34)) return d
+  const gain = 0.76 * (1 - (residual / 0.34) ** 2) * (1 - (now - hand.seen) / 145)
+  // A bounded in-plane turn leaves the original forearm pitch intact.
+  const turn = Math.atan2(dx * y - dy * x, span * span + dx * x + dy * y) * gain
+  const a = Math.cos(turn),
+    b = Math.sin(turn)
+  return [a * d[0] - b * d[1], b * d[0] + a * d[1], d[2]]
+}
+
 export function bodyFilter() {
   const filter = stabilizer()
   let mirrored,
     previous = {}
-  return function sample(pose, now, mirror, stability) {
+  return function sample(pose, now, mirror, stability, hands = {}, aspect) {
     if (mirrored !== mirror) {
       mirrored = mirror
       previous = {}
@@ -153,7 +176,11 @@ export function bodyFilter() {
         if (!has(i + s, j + s)) continue
         const d = subtract(world[j + s], world[i + s])
         const len = length(d)
-        if (len > 0.065 && len < 0.87) track(side + key, unit(d))
+        if (len > 0.065 && len < 0.87) {
+          const direction =
+            key === 'LowerArm' ? refineWrist(d, image[i + s], image[j + s], hands[side], now, aspect) : d
+          track(side + key, unit(direction), key === 'LowerArm' ? 0.98 : key === 'Foot' ? 0.62 : 0.78)
+        }
       }
     }
     // Pose x runs from the character's right to its left. Ignore collapsed

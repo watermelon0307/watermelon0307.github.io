@@ -4,9 +4,9 @@
 
 | 想做的事 | 從這裡開始 |
 | --- | --- |
-| 匯入自己的 VRM | [角色編輯](https://watermelon0307.github.io/oc-studio/?v=6.2.2#vrm) → 改用單檔選取 → 面捕 PRO |
-| 試臉部、眼睛、眉毛、下顎和嘴型 | [直接開啟星芋 VRM](https://watermelon0307.github.io/oc-studio/?v=6.2.2#face-pro-vrm) → 開啟攝影機 → 個人校準 |
-| 試全身和手指並下載含動作的 GLB | [星芋巡演版](https://watermelon0307.github.io/oc-studio/?v=6.2.2#precision-demo) → 全身 → 開啟攝影機 → 錄動作 → 完成 |
+| 匯入自己的 VRM | [角色編輯](https://watermelon0307.github.io/oc-studio/?v=6.3.0#vrm) → 改用單檔選取 → 面捕 PRO |
+| 試臉部、眼睛、眉毛、下顎和嘴型 | [直接開啟星芋 VRM](https://watermelon0307.github.io/oc-studio/?v=6.3.0#face-pro-vrm) → 開啟攝影機 → 個人校準 |
+| 試全身和手指並下載含動作的 GLB | [星芋巡演版](https://watermelon0307.github.io/oc-studio/?v=6.3.0#precision-demo) → 全身 → 開啟攝影機 → 錄動作 → 完成 |
 
 進入《餘溫》後，也可以從「聊天室 → 角色資料卡 → 形象」右上角的「OC 3D」開啟工作室。已儲存的角色可點「我的 VRM」模型名稱下方的「面捕 PRO」直接載入，無須重新選檔。這個連結只適用於同一個瀏覽器和目前身分。從網址進入只會載入工作室或範例。請在自己的裝置上決定是否開啟相機。
 
@@ -26,7 +26,7 @@
 
 部分下載的 VRM 使用 MToon，同一個網格有表面和描邊兩套材質。舊版工作室會略過這些網格。如果角色全部使用這種材質，舊版就會顯示上述訊息。
 
-1. 關閉舊工作室分頁，用 Safari 或 Chrome 重新開啟[角色編輯](https://watermelon0307.github.io/oc-studio/?v=6.2.2#vrm)。點「改用單檔選取」，重選原始 VRM 或只含一個 VRM 的 ZIP。無需關閉描邊或重新匯出。
+1. 關閉舊工作室分頁，用 Safari 或 Chrome 重新開啟[角色編輯](https://watermelon0307.github.io/oc-studio/?v=6.3.0#vrm)。點「改用單檔選取」，重選原始 VRM 或只含一個 VRM 的 ZIP。無需關閉描邊或重新匯出。
 2. 版本會自動辨識。「模型」的面數下方會顯示 VRM 0.x 或 1.0。若檔案有 MToon 描邊，會列出相應部件數。編輯與隱藏部件時描邊會跟著變化。
 3. 若仍無法開啟，請記下錯誤視窗的第一行。模型檔和截圖中的檔名可保留在自己的裝置上。
 
@@ -52,6 +52,25 @@
 * 原生自訂形態與 VRM 預設共用同一網格槽時，優先採用更細的自訂通道。保留預設供手動指定與熱鍵。覆蓋規則由 three-vrm 處理，未註冊的眼球、下顎或裸形態鍵另外套用 overrideBlink、overrideLookAt 及 overrideMouth。每側眼球有專用視線形態時避免重複套用骨骼。
 * 手掌使用 leftHand / rightHand。手指依「拇、食、中、無名、小指」對應，每指三節，左右指角色自身的左右。前臂與上臂必須有能追溯的父子關係，才可啟用手臂跟隨和預設動作。全身模式的 hips、spine、chest、UpperLeg、LowerLeg 和 Foot 等可在「設定」檢查與指定。
 * 一般骨架的髮束、裙襬和配飾依現有骨骼名稱與父關節旋轉作阻尼慣性。VRM 依模型本身的 Spring Bone 運作。無綁定或周邊碰撞規格不完整的模型仍可能穿模。
+
+## 防穿模與張手校準
+
+在「面捕 PRO」選「雙手」、「臉＋手」或「全身」，再打開「物理」。手機或平板若看不到右側面板，先點「控制台」。也可以在「鏡頭」按「防穿模與捕捉精度」。
+
+1. **檢查骨骼**　開啟「手臂跟隨」。模型需有相連的上臂、前臂和手腕。手臂沒跟著移動時，先核對左右手的關節對應。只有手指的模型仍可彎指。
+2. **設定間距**　「自動避讓」預設開啟。先用預設 25%，從側面看手掌靠近臉頰和胸口的距離。厚袖、蓬鬆髮型可以逐漸提高，手太早停住就調低。百分比控制額外留白，不代表真實距離。點選開關可比較效果。
+3. **校準手指**　開啟攝影機，掌心朝向鏡頭，五指自然伸直。每隻手收到 6 格有效張手訊號後按「張手校準」。可左右分次做，也能兩手一起做。鏡像切換時會對應實際的手。重新調整可再次取樣，或「清除手指校準」。這個動作不會刪掉臉部校準。
+4. **校準臉部**　先到「校準」採樣中性表情，再個別眨眼、挑眉、微笑和輕輕開口。鏡頭的表情係數會結合眼瞼、眉毛、嘴角和唇縫變化。微表情或小幅彎指不明顯可各自調高細緻度，靜止時抖動則調低。外部裝置只傳係數時會沿用該裝置的訊號。
+5. **檢查連續動作**　左右手輪流貼近臉頰，再做交叉、握拳和比 V。胸前動作容易遮住手腕，讓手肘和手指完整入鏡會更穩定。「全身」模式會用近期同側手腕的影像位置微調前臂方向。若特徵點遺失，會暫時保留再淡出。
+
+| 區域 | 修正方式 | 範圍 |
+| --- | --- | --- |
+| 手掌與身體 | 載入時抽樣蒙皮，依頭部、臉頰、胸腔及骨盆估算動態碰撞範圍，缺少蒙皮參考時以骨架比例估算 | 只改變追蹤中的關節旋轉。保留手腕朝向、手指動作和原骨長 |
+| 指尖 | 分別計算每節彎曲，依相鄰指根距離限制內交，握拳時限制穿入掌心的角度 | 需要指骨。刻意勾指或交叉指尖時可暫時關閉避讓 |
+| 頭頸 | 依頭頸骨長限制下沉和過度伸展 | 需要頭部及頸部骨骼並開啟頭部跟隨 |
+| 衣髮與飾品 | 依頭、胸、髖及四肢移動限制可辨識的擺動端點，保留 VRM 原有碰撞群組 | 需開啟二次物理。只對缺少碰撞器的相容 Spring Bone 補上避讓，一般骨架需有可動關節和慣性 |
+
+單鏡頭的前後距離是投影估計，快速遮擋、特殊骨架、寬袖、厚髮束或原本就重疊的衣物仍可能穿模。這套功能不會重建衣服網格、改寫權重或對每個三角形做布料模擬。若靜止時已穿模，需在建模工具中調整衣服版型、權重或碰撞器。錄製會保留實際驅動的骨骼，二次物理仍由播放端運算。設定檔只增加校準後的關節角度和面部相對量，不保存校準影像。
 
 ## 追蹤、校準與映射
 
@@ -88,10 +107,11 @@ Face Landmarker 在一張臉上輸出 478 個三維點、52 個分類係數（�
 | --- | --- |
 | oc-studio/face-input.js、face-worker.js、tools/oc-studio/face-engine.js | 攝影機生命週期、工作執行緒、MediaPipe 模型和回退 |
 | oc-studio/pro/providers.ts、engine.ts | TrackingProvider、WebSocket、FaceTrackingEngine 與輸出管理 |
-| oc-studio/pro/signal-processor.ts、oc-studio/steady.js | SignalProcessor、自適應 One Euro Filter、位置與注視估計、失去追蹤時的短暫保持和回正 |
+| oc-studio/pro/signal-processor.ts、face-detail.ts、oc-studio/steady.js | SignalProcessor、自適應 One Euro Filter、位置與注視估計、失去追蹤時的短暫保持和回正 |
 | oc-studio/pro/calibration.ts、profiles.ts | CalibrationManager、採樣範圍和本機個人設定 |
 | oc-studio/pro/parameter-mapper.ts、mapping.js | ParameterMapper、數值響應、骨骼和形態對應 |
 | oc-studio/pro/expressions.ts、lip-sync.ts | ExpressionMixer、LipSyncEngine、表情衝突和語音優先權 |
+| tools/oc-studio/pro/contact.ts、contact-shapes.ts、finger-limits.ts、secondary-contact.ts | 碰撞範圍、手臂避讓、手指限制與衣髮接觸 |
 | tools/oc-studio/pro/avatar.ts、physics.ts、vrm-expressions.ts | AvatarController、Quaternion Slerp、PhysicsController、VRM 覆寫與重複綁定 |
 | tools/oc-studio/body-pose.js、hand-pose.js、precision-crop.js | 四肢與關節旋轉、雙手、局部裁切 |
 | tools/oc-studio/takes.js、pro/gestures.ts、pro/vrma.ts | 姿勢記錄、手臂預設、VRM Animation 1.0 |
@@ -110,6 +130,8 @@ Face Landmarker 在一張臉上輸出 478 個三維點、52 個分類係數（�
 ```sh
 npm run typecheck
 node --test *.test.mjs
+# 延伸測試會轉動星芋的頭部，讓雙手在 6,804 組姿勢下逐頂點檢查
+OC_TEST_SKIN=1 node --test contact.test.mjs
 python browser_check.py --pro
 python -m pip install -r requirements-bridge.txt
 python -m unittest -v test_bridge

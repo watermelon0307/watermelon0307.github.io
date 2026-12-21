@@ -64,6 +64,7 @@ export class FaceTrackingEngine {
       settings.gain,
       settings.stability,
       this.calibration,
+      this.profile.settings.detail,
     )
     this.filtered = r.filtered
     this.raw = r.raw

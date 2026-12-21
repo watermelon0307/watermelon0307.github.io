@@ -65,6 +65,7 @@ export class AvatarController {
   private time = -1
   private hasApplied = false
   private axes = new Matrix3()
+  private neckSpan = 0
   ids: number[] = []
   constructor(
     joints: Joint[],
@@ -86,6 +87,12 @@ export class AvatarController {
       if (i == null || !joints[i]) continue
       this.ids.push(i)
       this.bones[key] = snapshot(joints[i].node)
+    }
+    const { neck, head } = this.bones
+    if (head && neck) {
+      this.neckSpan = head.node
+        .getWorldPosition(new Vector3())
+        .distanceTo(neck.node.getWorldPosition(new Vector3()))
     }
     shapes.forEach((shape, i) => {
       if (shape.available !== false) this.old.set(i, shape.get() || 0)
@@ -165,6 +172,16 @@ export class AvatarController {
       const shift = new Vector3(...(frame.position || [0, 0, 0])).multiplyScalar(
         this.options.translate * 0.0115,
       )
+      // Monocular Z and Y can drift as the face approaches the camera.
+      // Preserve fine translation, but avoid collapsing a short neck into
+      // the collar or pulling the head away from the supporting skeleton.
+      if (this.options.contact && this.neckSpan > 1e-5) {
+        const range = this.neckSpan
+        const cap = range * (shift.y < 0 ? 0.2 : 0.28)
+        if (Math.abs(shift.y) > cap * 0.5)
+          shift.y = Math.sign(shift.y) * cap * (1 - 0.5 * Math.exp(1 - (2 * Math.abs(shift.y)) / cap))
+        shift.clampLength(0, 0.54 * range)
+      }
       this.move(head, shift.clampLength(0, 0.13))
     }
     for (const side of directions) {

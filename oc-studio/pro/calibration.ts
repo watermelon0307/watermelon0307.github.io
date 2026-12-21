@@ -1,3 +1,4 @@
+import { neutralDetails } from './face-detail.ts'
 import { median } from '../steady.js'
 import { native } from '../face-rig.js'
 import { bounds, emptyPose, limit, vectors, type RestPose, type Values } from './types.ts'
@@ -32,6 +33,7 @@ function neutral(frames: Values[]) {
     const v = frames.map((f) => f[k]).filter(Number.isFinite)
     if (v.length) values[k] = median(v)
   }
+  neutralDetails(frames, values)
   return values
 }
 

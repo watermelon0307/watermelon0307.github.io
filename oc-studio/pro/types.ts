@@ -72,6 +72,10 @@ export type Options = {
   stability: number
   gain: number
   handGain: number
+  contact: boolean
+  clearance: number
+  detail: number
+  fingerDetail: number
   translate: number
   neck: number
   gaze: number
@@ -91,6 +95,7 @@ export type Profile = {
   device: string
   model: string
   rest: RestPose
+  fingers: Partial<Record<'left' | 'right', number[]>>
   rules: Record<string, ChannelRule>
   bones: RigMap
   mappings: Record<number, string>
@@ -112,6 +117,10 @@ export const defaultOptions = (): Options => ({
   stability: 0.64,
   gain: 1,
   handGain: 1,
+  contact: true,
+  clearance: 0.25,
+  detail: 0.7,
+  fingerDetail: 0.7,
   translate: 0.42,
   neck: 0.27,
   gaze: 1,
@@ -135,6 +144,7 @@ export function newProfile(model: string, device: string, label: string): Profil
     bones: {},
     rules: {},
     rest: emptyPose(),
+    fingers: {},
     mappings: {},
     hotkeys: [],
   }

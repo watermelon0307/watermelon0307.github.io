@@ -318,6 +318,9 @@ function receive(data, now, measurement) {
     handGain: +$('fingerGain').value / 100,
     stability: +$('stability').value / 100,
     delay: measurement?.delay,
+    aspect: measurement?.width / measurement?.height,
+    fingerDetail: precise ? lab.settings?.fingerDetail : undefined,
+    fingers: labMode ? lab.profile?.fingers : undefined,
   })
   signal = lab.process(data, now, measurement, signal)
   const { hands, body, any } = visibility(signal, handRig, channels)
