@@ -132,6 +132,21 @@ html.wos-wide #lkroot .lk-sheet { left: max(0px, (100% - 560px) / 2); right: max
 .lk-sh-h h2 { font: 700 19px/1.35 var(--serif); letter-spacing: .03em; outline: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lk-sh-b { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 8px 20px calc(env(safe-area-inset-bottom, 0px) + 36px); scrollbar-width: none; overscroll-behavior: contain; }
 .lk-sh-b::-webkit-scrollbar { display: none; }
+/* Keep the rehearsal inside the open role editor, including landscape phones. */
+#lkroot .lk-practice { overflow-wrap: anywhere; }
+#lkroot .lk-practice .lk-acts > button { min-height: 46px; padding: 8px 6px; height: auto; line-height: 1.4; white-space: normal; }
+#lkroot .lk-practice .lk-acts > button:disabled { opacity: .55; }
+#lkroot .lk-practice .wk-input { font-size: 16px; text-overflow: ellipsis; }
+#lkroot .lk-practice .lk-book { display: flex; gap: 10px; min-height: 48px; align-items: center; font-size: 14px; }
+#lkroot .lk-practice .lk-book input { appearance: auto; width: 20px; height: 20px; margin-left: 3px; accent-color: var(--acc); }
+#lkroot .lk-practice .lk-length { text-align: right; margin: 4px 3px 0; font-variant-numeric: tabular-nums; }
+#lkroot .lk-practice .lk-fine { font-size: 13px; color: var(--ink2); }
+#lkroot .lk-practice .lk-problem { color: var(--bad); line-height: 1.55; margin-bottom: 12px; }
+#lkroot .lk-sample { margin: 12px 0; padding: 12px 14px; background: var(--surface2); border-radius: 16px; }
+#lkroot .lk-sample.spoken { background: var(--acc-soft); }
+#lkroot .lk-sample b { display: block; font-size: 13px; line-height: 1.45; color: var(--ink2); }
+#lkroot .lk-sample p { margin-top: 4px; line-height: 1.65; white-space: pre-wrap; unicode-bidi: plaintext; font-size: 15px; user-select: text; -webkit-user-select: text; }
+
 .lk-p { font-size: 14px; line-height: 1.7; color: var(--ink2); margin-bottom: 14px; }
 .lk-p.pre { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
 .lk-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }

@@ -554,6 +554,7 @@
     }
     C.guestMine = (info.guests || []).find(g=>g.mine) || null;
     var cfg = guestStore()[C.id]; C.guestCfg = C.guestMine && cfg && cfg.key === C.guestMine.key ? cfg : null;
+    shOpen?.practice?.check();
   }
   function refreshInfo() {
     var C = S.chat; if (!C) return Promise.resolve();
@@ -1293,7 +1294,7 @@
       if(!valid()) return;
       try{
         const result=await run(b,api('/api/characters/'+encodeURIComponent(cfg.charId)+'?view=group'));
-        if(!valid()||result?.id!==cfg.charId) return;
+        if(!valid()||trial||loading||result?.id!==cfg.charId) return;
         const s=result.data?.speech||{}, prev=[mine.value,style.value];
         if(!mine.value.trim()) mine.value=[result.data?.relation,s.callUser?'稱呼我「'+s.callUser+'」':''].filter(Boolean).join('，').slice(0,80);
         if(!style.value.trim()) style.value=[s.notes,s.catchphrases?.length?'偶爾說「'+s.catchphrases.join('」、「')+'」':''].filter(Boolean).join('。').slice(0,180);
@@ -1338,8 +1339,44 @@
       closeSheet();toast(shareButton?'已儲存並同步到離線代答':C.scope?.shared?'已儲存在這台裝置，離線代答仍用上次同步的內容':'已儲存，下次回話時生效');
     }
     const label=text=>el('b',{text});
+    const group=C.info?.kind==='group';
+    const access=()=>!!epoch && C.scope?.epoch===epoch && C.scope.enabled===true && C.scope.consent===true;
+    const tryLine=el('button.wk-btn-ghost',{type:'button','data-a':'sheet-fn','data-f':'practice',text:'先試一句'});
+    let loading=false,trial=null;
+    const fresh=()=>{
+      if(!group || !valid() || !access() || W?.isCurrentProfile?.()===false || document.hidden)return false;
+      const latest=guestStore()[C.id];
+      return latest?.key===g.key && latest.charId===cfg.charId &&
+        C.guestMine.name===g.name && JSON.stringify(G.localProfile(user,C.id,latest)||{})===JSON.stringify(original) &&
+        JSON.stringify(G.roomPeers(C.info))===JSON.stringify(peers);
+    };
+    sheetFns.practice=async()=>{
+      if(sending||loading||trial)return;
+      if(!fresh())return toast('請確認全員同意，並重新開啟角色卡。');
+      remember();
+      loading=true;
+      tryLine.disabled=true;
+      tryLine.textContent='正在載入⋯';
+      try{
+        const panel=await import(new URL('link-practice-panel.mjs',document.baseURI).href);
+        if(!fresh()){if(valid())toast('成員或授權已改變，請重新開啟角色卡。');return;}
+        trial=panel.open({
+          W,sheet,valid:fresh,field:tryLine,owner,characterId:cfg.charId,peers:[owner,...others],
+          payload:(target,message,includeBook)=>({
+            roomId:C.id,ownerId:user,epoch,guestKey:g.key,guestName:g.name,characterId:cfg.charId,
+            ownerKey:owner.key,targetKey:target.key,ownerLabel:owner.label,targetLabel:target.label,
+            message,style:style.value.trim(),mine:mine.value.trim(),tie:target.me?'':ties[target.key]||'',includeBook
+          }),
+          close:()=>{trial=null;if(shOpen?.tok===token)shOpen.practice=null;},
+          stale:()=>{if(shOpen?.tok===token){closeSheet();toast('成員或設定已變更，請重新開啟角色卡。');}}
+        });
+        if(shOpen?.tok===token)shOpen.practice=trial;
+      }catch{if(valid())toast('載入試句工具失敗，請重新開啟。');}
+      finally{loading=false;tryLine.disabled=false;tryLine.textContent='先試一句';}
+    };
     const elapsed=G.timing?.(C.id,user,g.key);
     const duration=ms=>ms<1000?ms+' 毫秒':(ms/1000).toFixed(2)+' 秒';
+    const handlers=['fillRole','practice','saveRole','shareRole','clearRole'].map(k=>[k,sheetFns[k]]);
     openSheet('群內人設與關係',[
       el('p.lk-p',{text:g.name+' 會記得是你帶 TA 進來的。只填可以在群裡提到的內容。留白時，對其他人會保持初識的分寸。'}),
       label('回覆速度'),rate,
@@ -1350,6 +1387,7 @@
       label('群內說話習慣'),style,label('與你（'+owner.label+'，邀請人）的關係和稱呼'),mine,
       el('button.lk-link',{'data-a':'sheet-fn','data-f':'fillRole',text:'從角色設定帶入空白欄位，先預覽'}),
       ...(others.length?[label('與其他成員或角色的關係和稱呼'),select,other]:[]),
+      ...(group?[el('div.lk-acts.one',null,tryLine),el('p.lk-fine',{text:'使用目前填寫的關係與說話習慣。須全員同意，試句不會發到群裡。'})]:[]),
       el('p.lk-fine',{text:'「儲存」只更新這台裝置。全員同意後，你的模型會根據設定在群裡回話。'}),
       ...(cfg.away===true&&typeof C.scope?.shared==='boolean'?[
         el('p.lk-fine',{text:(C.scope.shared?'代答已留有上次同步的補充。':'代答尚未收到群內補充。')+'選擇同步會把本頁的說話習慣與關係存到本群的代答卡，供官方模型使用。更換人設、關閉代答或群內授權重設後會清除。'}),
@@ -1357,7 +1395,10 @@
       ]:[]),
       ...(C.scope?.shared?[el('button.lk-link',{'data-a':'sheet-fn','data-f':'clearRole',text:'清除代答用的群內補充'})]:[]),
       el('div.lk-acts',null,[el('button.wk-btn-ghost',{'data-a':'sheet-close',text:'取消'}),el('button.wk-btn',{'data-a':'sheet-fn','data-f':'saveRole',text:'儲存'})])
-    ],{cls:'tall'});
+    ],{cls:'tall',onClose:()=>{
+      trial?.stop();
+      for(const [k,fn] of handlers)if(sheetFns[k]===fn)delete sheetFns[k];
+    }});
     const token=shTok;
   }
   function manageAway(C,g,cfg,kids){
@@ -1768,6 +1809,7 @@
     const data=await L.rpc('ai',{p_room:C.id,...patch});
     if (C!==S.chat) return;
     C.scope=data;
+    shOpen?.practice?.check();
     paintHead();
     if (!show) return;
     const guests=data.guests || [];
@@ -2094,12 +2136,12 @@
     });
   }).catch(()=>toast('訊息選單載入失敗，請重新整理'));
   root.addEventListener('keydown',e=>{
-    if (e.key==='Escape' && (closeViewer() || closeSheet())) e.preventDefault();
+    if (e.key==='Escape' && (closeViewer() || shOpen?.practice?.back() || closeSheet())) e.preventDefault();
   });
 
   // 外殼的返回（手勢、返回鍵）先問這裡：有面板先收面板，再一層一層退
   function closeTop() {
-    if (closeViewer()) return true;
+    if (closeViewer() || shOpen?.practice?.back()) return true;
     if (closeSheet()) return true;
     var C = S.chat; if (C && C.panel && top().v === 'chat') { setPanel(''); return true; }
     return back();
