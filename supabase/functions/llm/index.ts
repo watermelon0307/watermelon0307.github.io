@@ -153,7 +153,7 @@ type LinkAddress = { nickname: string; target: string; asked: boolean; otherName
 type LinkWindow<T> = {
   target: T; ahead?: T; anchors: (T | undefined)[]; crisis: boolean;
   quote: (x: T) => T | undefined; same: (x: T) => boolean; ours: (x: T) => boolean;
-  speech: (x: T) => string;
+  speech: (x: T) => string; parallel?: (x: T) => boolean;
 };
 
 // BEGIN shared room dialogue
@@ -178,7 +178,23 @@ function ywLinkNickname(tie: string) {
 // identities reconstructed from names or authored text.
 function ywLinkHistory<T>(lines: T[], opts: LinkWindow<T>) {
   const { target, ahead, quote, speech } = opts;
-  const rows = lines.filter(x => opts.crisis || (x !== target && x !== ahead));
+  // In an explicitly addressed turn, don't train the next line on a
+  // different character's concurrent Q&A. Keep ordinary conversation,
+  // our own replies and immediate references. Never filter a crisis.
+  let span = lines;
+  if (opts.parallel && !opts.crisis) {
+    const keep = new Set<T>();
+    for (const x of lines) if (!opts.parallel(x) || opts.ours(x)) keep.add(x);
+    for (const x of [target, ahead, ...opts.anchors]) if (x !== undefined) keep.add(x);
+    for (const x of [...keep]) {
+      const ref = quote(x);
+      if (ref !== undefined) keep.add(ref);
+    }
+    span = lines.filter(x => keep.has(x));
+  }
+  const omitted = new Set(span.length === lines.length ? [] : lines.filter(x => !span.includes(x)));
+  const history: string[] = omitted.size ? ["【略過其他角色的點名問答】"] : [];
+  const rows = span.filter(x => opts.crisis || (x !== target && x !== ahead));
   const text = new Map(rows.map(x => [x, speech(x)] as const));
   const size = (x: T) => Array.from(text.get(x) || "").length + 1;
   const total = rows.reduce((n, x) => n + size(x), 0);
@@ -189,7 +205,7 @@ function ywLinkHistory<T>(lines: T[], opts: LinkWindow<T>) {
   const focused = quoted !== undefined && text.has(quoted);
   const budget = focused ? 520 : 880;
   if (opts.crisis || total <= budget) {
-    return { history: rows.map(x => text.get(x)!), used: new Set(lines) };
+    return { history: history.concat(rows.map(x => text.get(x)!)), used: new Set(span), omitted };
   }
   const chosen = new Set<T>();
   let remaining = budget;
@@ -224,7 +240,6 @@ function ywLinkHistory<T>(lines: T[], opts: LinkWindow<T>) {
     const ref = quote(x);
     if (ref !== undefined && lines.includes(ref)) used.add(ref);
   }
-  const history: string[] = [];
   let gap = false;
   for (const x of rows) {
     if (!chosen.has(x)) { gap = true; continue; }
@@ -232,7 +247,7 @@ function ywLinkHistory<T>(lines: T[], opts: LinkWindow<T>) {
     gap = false;
     history.push(text.get(x)!);
   }
-  return { history, used };
+  return { history, used, omitted };
 }
 
 function ywLinkTurn(t: LinkTurn) {
@@ -406,7 +421,7 @@ function ywLinkText(raw: unknown, self: string, people: Set<string>, owner: bool
 }
 // END shared room dialogue
 
-const VERSION = 20;   // 20：真人群聊聚焦本輪關係和引用，防止誤認邀請人。19：群聊長回合保留引述和點名，服務端代答共用選句。18：SDK 1 以新舊裝置共同簽署移交單一應用。17：用戶核准的編排可逐一嘗試不同服務，避免同一路線重跑。16：SDK 1 發行簽章、送審與下載。15：本機和代答共用群聊回話與發言檢查。14：代答核對群內關係、發言對象和引用，縮短多角色輪候。13：聯機代答保留點名對象、過濾多人台詞，寫完直接核對發送。12：聯機群裡主人不在時，帶來的角色由官方模型代說（POST /link/away，要 20270113_warmth_link_away.sql）。11：三種智能核心（拾光／雙星／失序，warmth-afterglow／binary／chaos）。10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
+const VERSION = 21;   // 21：點名時分開其他角色的問答。20：真人群聊聚焦本輪關係和引用，防止誤認邀請人。19：群聊長回合保留引述和點名，服務端代答共用選句。18：SDK 1 以新舊裝置共同簽署移交單一應用。17：用戶核准的編排可逐一嘗試不同服務，避免同一路線重跑。16：SDK 1 發行簽章、送審與下載。15：本機和代答共用群聊回話與發言檢查。14：代答核對群內關係、發言對象和引用，縮短多角色輪候。13：聯機代答保留點名對象、過濾多人台詞，寫完直接核對發送。12：聯機群裡主人不在時，帶來的角色由官方模型代說（POST /link/away，要 20270113_warmth_link_away.sql）。11：三種智能核心（拾光／雙星／失序，warmth-afterglow／binary／chaos）。10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
 
 // ---------- 等級與額度 ----------
 // 每天的額度（次），台北時間 0 點重置；基礎聊天另外有每月上限（每天 × 30，見 quota.ts）。
@@ -3497,9 +3512,10 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     };
     const { history, used } = ywLinkHistory(lines, {
       target: last, ahead, anchors: [trig], crisis: !!crisis, quote,
+      parallel: trig.to_me === true || last.to_me === true ? x => x.to_me === false : undefined,
       same: x => !!seat(x) && seat(x) === seat(last) && !!x.bot === !!last.bot,
       ours: x => !!x.self,
-      speech: x => (x.bot || x.owner || x.host || seat(x) ? actor(x) : label(x))+(x.to_me===false?"（另一段問答）":x.to_me?"（點名你）":"")+reference(x)+"："+line(x.text).slice(0,300)
+      speech: x => (x.bot || x.owner || x.host || seat(x) ? actor(x) : label(x))+(x.to_me===false&&!x.self?"（另一段問答）":x.to_me?"（點名你）":"")+reference(x)+"："+line(x.text).slice(0,300)
     });
     const roles = new Set<string>();
     for (const x of lines) {

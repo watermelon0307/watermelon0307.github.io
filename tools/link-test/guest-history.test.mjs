@@ -10,7 +10,7 @@ const select=(lines,options={})=>{
     target, anchors:[], crisis:false, quote:x=>lines.find(q=>q.id===x.reply&&q.id<x.id),
     same:x=>x.user===target.user, ours:x=>x.me===true, speech:x=>x.body,...options
   });
-  return {text:Array.from(chosen.history), used:new Set(chosen.used)};
+  return {text:Array.from(chosen.history), used:new Set(chosen.used), omitted:new Set(chosen.omitted)};
 };
 const page=(i,n=294,user=i)=>Object.freeze({id:i,user,body:'第'+i+'篇'+('海'.repeat(n))+'🏝'});
 const list=Object.freeze(Array.from({length:20},(_,i)=>page(i)));
@@ -66,6 +66,42 @@ assert(noOld.text.every(t=>t===gap||limited.some(x=>x.body===t)));
   assert.deepEqual(select(medium).text,medium.slice(0,-1).map(x=>x.body));
   const revoked=select([...rows.slice(0,-1),{...rows[19],reply:-1}]);
   assert.deepEqual(original.text,revoked.text);
+}
+
+// Explicit selection only. Keep other guests' turns out of the compact
+// context unless they are our own words, anchors or direct references.
+{
+  const label='【略過其他角色的點名問答】';
+  const lines=Array.from({length:20},(_,i)=>({
+    ...page(i,25,i%4),to_me:i===19?true:[0,4].includes(i)?undefined:false,me:i===6
+  }));
+  const opts={parallel:x=>x.to_me===false};
+  const raw=select(lines),focused=select(lines,opts);
+  const asText=indices=>[label,...indices.map(i=>lines[i].body)];
+  assert.deepEqual(raw.text,lines.slice(0,-1).map(x=>x.body));
+  assert.deepEqual(focused.text,asText([0,4,6]));
+  assert.deepEqual([...focused.used].map(x=>x.id),[0,4,6,19]);
+  assert.equal(focused.omitted.size,16);
+  const short=select([lines[1],lines[19]],opts);
+  assert.deepEqual(short.text,[label]);
+  assert.deepEqual(select([lines[0],lines[19]],opts).text,[lines[0].body]);
+  const urgent=select(lines,{...opts,crisis:true});
+  assert.deepEqual(urgent.text,lines.map(x=>x.body));
+  assert.equal(urgent.used.size,lines.length);
+  assert.equal(urgent.omitted.size,0);
+  const pins=select(lines,{...opts,anchors:[lines[2],undefined],ahead:lines[12]});
+  assert.deepEqual(pins.text,asText([0,2,4,6]));
+  assert.ok(pins.used.has(lines[12]));
+  const quoted=lines.map((x,i)=>({...x,reply:i===19?1:i===6?3:i===1?0:undefined}));
+  assert.deepEqual(select(quoted,opts).text,asText([0,1,3,4,6]));
+  const large=lines.map((x,i)=>({...x,body:page(i,290).body,reply:i===19?1:undefined}));
+  const result=select(large,opts);
+  assert(result.text.includes(large[1].body));
+  assert(result.text.includes(large[6].body));
+  for(const i of [2,3,5,7,18])assert(!result.used.has(large[i]));
+  const chars=chosen=>Array.from(chosen.text.join('\n')).length;
+  assert(chars(focused)*4<chars(raw));
+  console.log('✓ 20-line parallel fixture, formatted history:',chars(raw),'→',chars(focused),'code points. Quotes and urgent turns retained.');
 }
 
 // Rotate the target and first reply around a full window; every emitted

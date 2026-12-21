@@ -1505,7 +1505,7 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     const status = await call("GET", "/");
     assert.equal(status.status, 200);
     const health: any = await status.json();
-    assert.ok(health.ok && health.v >= 20, "公開版本可識別已更新的群聊代答");
+    assert.ok(health.ok && health.v >= 21, "公開版本可識別已更新的群聊代答");
   }
   {
     const { call, calls } = setup();
@@ -1730,6 +1730,38 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     assert.equal(prompt.includes('活動記錄 0 '),urgent);
     assert.equal(prompt.includes('【略去部分訊息】'),!urgent);
     if(!urgent)assert.ok(Array.from(prompt).length<2100, String(prompt.length));
+  }
+  for (const mode of ['side','cited','urgent','ordinary']) {
+    const lines=[
+      {who:'阿澈',seat:1,self:true,bot:true,id:36,to_me:false,text:'我之前畫了張草稿。'},
+      {who:'大林',seat:6,bot:false,id:37,text:'桌上有一壺茶。'},
+      {who:'小文',seat:2,bot:false,id:38,to_me:false,text:'盆栽怎麼了？',tie:'植物社學長'},
+      {who:'小雪',seat:3,bot:true,by:'小何',id:39,to_me:false,text:'仙人掌開花了。',tie:'一起種花的同學'},
+      {who:'小文',seat:4,bot:false,id:41,text:mode==='urgent'?'阿澈，我最近不想活了':'阿澈，想畫什麼？',
+        tie:'天文社新同學',reply:mode==='cited'?39:undefined,to_me:mode==='ordinary'?undefined:true}
+    ];
+    let prompt='';
+    const {call,calls}=setup({rpc:{
+      warmth_link__away_claim:()=>claimed({lines,seen:41,owner_tie:'帶你入社的同桌'}),
+      warmth_consume2:()=>({ok:true,src:'day',used:2,month:2,pack:0}),
+      warmth_link__away_post:a=>({msg:{id:42,kind:'bot',body:a.p_body}})
+    },upstream:r=>{
+      prompt=r.messages.map((m:any)=>m.content).join('\n');
+      return Response.json({choices:[{message:{role:'assistant',content:mode==='urgent'?'你現在安全嗎？':'想畫星空。'}}]});
+    }});
+    const response=await call('POST','/link/away',away);
+    assert.equal(response.status,200);
+    const posted=calls.filter(x=>x.fn==='warmth_link__away_post');
+    assert.equal(posted.length,1);
+    assert.equal(posted[0].args.p_seen,41);
+    assert.equal(calls.filter(x=>x.fn==='warmth_consume2').length,1);
+    assert.match(prompt,/桌上有一壺茶。/);
+    assert.match(prompt,/小文（成員4）.*天文社新同學/);
+    assert.match(prompt,/我之前畫了張草稿。/);
+    assert.doesNotMatch(prompt,/（另一段問答）：我之前畫了張草稿/);
+    for(const term of ['仙人掌','一起種花的同學'])assert.equal(prompt.includes(term),mode!=='side',mode);
+    for(const term of ['盆栽','植物社學長'])assert.equal(prompt.includes(term),mode==='urgent'||mode==='ordinary',mode);
+    assert.equal(prompt.includes('略過其他角色的點名問答'),mode==='side'||mode==='cited',mode);
   }
   console.log("聯機群代說通過，保留輪序、辨別角色與邀請人、完成即核對送出，冒名不送並退回額度");
 }

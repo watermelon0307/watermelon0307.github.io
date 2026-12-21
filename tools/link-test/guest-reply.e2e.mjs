@@ -134,6 +134,7 @@ try {
     llm.get=()=>({name:'group-test',stream:async r=>{request=r;return reply;}});
     try{
       for(const [name,lines,target,output,source] of [
+        ['mixed',[owner,{...host,to_me:true},{...guest,to_me:false},{...other,to_me:false}],14,'可以借。'],
         ['long',[{...owner,text:'想借的書，'+('叫什麼來著'.repeat(17))+'，綠色的海。'},...pages,end],47,'你說的是綠色的海。'],
         ['newInvite',[host],14,'可以借。'],
         ['host',[owner,host,other],14,'【讀者】這本我先幫你留到 20:30。\n小魚：我也去。'],
@@ -180,6 +181,7 @@ try {
           host:sys.includes('「小夏（成員2）（群主）」')&&sys.includes('管理這個群的真人')&&sys.includes('寫作社搭檔'),
           ties:['小夏班長','寫作社搭檔','同事','隔壁花店老闆'].map(v=>sys.split(v).length-1),
           guest:(sys.includes('「小雪」是AI，由「小魚」帶來')||sys.includes('「小雪（AI 角色）」，由「小魚」帶來的 AI'))&&sys.includes('同事'),
+          separate:text.includes('略過其他角色的點名問答')&&!text.includes('改叫我店長')&&!text.includes('你覺得呢？'),
           compact:text.includes('【略去部分訊息】')&&text.includes('綠色的海。')&&text.includes('舊話題 16 '),
           promptLength:Array.from(text).length,omitted:(sys+text).includes('隔壁花店老闆'),
           referred:text.includes('引用小夏（帶你來的人）「有沒有新書？」'),
@@ -189,7 +191,11 @@ try {
     }finally{WarmthGuests.roomContext=earlier;window.fetch=previous;}
     return result;
   });
-  for(const [name,r] of Object.entries(roles))assert.ok(r.fast&&r.owner&&r.guest===(name!=='newInvite')&&r.tone&&!r.leaked,name+JSON.stringify(r));
+  for(const [name,r] of Object.entries(roles))assert.ok(r.fast&&r.owner&&r.guest===(!['mixed','newInvite'].includes(name))&&r.tone&&!r.leaked,name+JSON.stringify(r));
+  assert.deepEqual(roles.mixed.ties,[1,1,0,0],'an omitted conversation does not bring its ties into this prompt');
+  assert.ok(roles.mixed.separate&&roles.mixed.host&&roles.mixed.referred);
+  assert.equal(roles.mixed.seen,16,'the database still checks the full input window');
+  assert.equal(roles.mixed.reply,'可以借。');
   assert.deepEqual(roles.host.ties,[1,1,1,1],'the focused relationship is sent once');
   assert.deepEqual(roles.self.ties,[1,0,1,1],'only verified speakers, owner and guest');
   assert.deepEqual(roles.bot.ties,[1,0,1,0],'AI/AI relationship sent once');

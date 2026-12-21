@@ -43934,9 +43934,12 @@ function ywGuestScene(lines,scope,ctx,self) {
   }
   // A different name or guest key cannot import an old tie. The output
   // filter still checks every member, including those outside the excerpt.
-  const roles=(used,target)=>{
+  const roles=(used,target,omitted)=>{
     const addressee=verified.get(target?.id);
     const relevant=new Set(roster);
+    // Still recognize other characters by name. A relationship that
+    // belongs only to an omitted exchange stays on this device.
+    for(const x of omitted||[])if(!x.me)relevant.delete(verified.get(x.id));
     for(const x of used)if(verified.has(x.id))relevant.add(verified.get(x.id));
     return [...cast].filter(p=>relevant.has(p)&&p!==addressee&&(!p.me||p.tie||p.host)).map(p=>{
       const who=p.bot?"AI，由「"+p.by+"」帶來":[p.me?"你的邀請人":"其他真人",p.host?"群主":""].filter(Boolean).join("、");
@@ -43949,7 +43952,7 @@ function ywGuestScene(lines,scope,ctx,self) {
     const previous=cited(x);
     return previous?"（引用"+actors.get(previous.id)+"「"+quote(previous,60)+"」）":"";
   };
-  const speech=x=>actors.get(x.id)+(x.to_me===false?"（另一段問答）":x.to_me?"（點名你）":"")+reference(x)+"："+quote(x,300);
+  const speech=x=>actors.get(x.id)+(x.to_me===false&&!(x.me&&x.bot)?"（另一段問答）":x.to_me?"（點名你）":"")+reference(x)+"："+quote(x,300);
   const focus=x=>{
     const p=verified.get(x.id);
     const role=x.me?"邀請人"+(p?.host?"、群主":""):x.bot?(p?.by?"由「"+p.by+"」帶來的 AI":"另一位 AI"):
@@ -43988,7 +43991,23 @@ function ywLinkNickname(tie) {
 // identities reconstructed from names or authored text.
 function ywLinkHistory   (lines, opts) {
   const { target, ahead, quote, speech } = opts;
-  const rows = lines.filter(x => opts.crisis || (x !== target && x !== ahead));
+  // In an explicitly addressed turn, don't train the next line on a
+  // different character's concurrent Q&A. Keep ordinary conversation,
+  // our own replies and immediate references. Never filter a crisis.
+  let span = lines;
+  if (opts.parallel && !opts.crisis) {
+    const keep = new Set   ();
+    for (const x of lines) if (!opts.parallel(x) || opts.ours(x)) keep.add(x);
+    for (const x of [target, ahead, ...opts.anchors]) if (x !== undefined) keep.add(x);
+    for (const x of [...keep]) {
+      const ref = quote(x);
+      if (ref !== undefined) keep.add(ref);
+    }
+    span = lines.filter(x => keep.has(x));
+  }
+  const omitted = new Set(span.length === lines.length ? [] : lines.filter(x => !span.includes(x)));
+  const history = omitted.size ? ["【略過其他角色的點名問答】"] : [];
+  const rows = span.filter(x => opts.crisis || (x !== target && x !== ahead));
   const text = new Map(rows.map(x => [x, speech(x)]));
   const size = (x) => Array.from(text.get(x) || "").length + 1;
   const total = rows.reduce((n, x) => n + size(x), 0);
@@ -43999,7 +44018,7 @@ function ywLinkHistory   (lines, opts) {
   const focused = quoted !== undefined && text.has(quoted);
   const budget = focused ? 520 : 880;
   if (opts.crisis || total <= budget) {
-    return { history: rows.map(x => text.get(x) ), used: new Set(lines) };
+    return { history: history.concat(rows.map(x => text.get(x) )), used: new Set(span), omitted };
   }
   const chosen = new Set   ();
   let remaining = budget;
@@ -44034,7 +44053,6 @@ function ywLinkHistory   (lines, opts) {
     const ref = quote(x);
     if (ref !== undefined && lines.includes(ref)) used.add(ref);
   }
-  const history = [];
   let gap = false;
   for (const x of rows) {
     if (!chosen.has(x)) { gap = true; continue; }
@@ -44042,7 +44060,7 @@ function ywLinkHistory   (lines, opts) {
     gap = false;
     history.push(text.get(x) );
   }
-  return { history, used };
+  return { history, used, omitted };
 }
 
 function ywLinkTurn(t) {
@@ -44295,14 +44313,15 @@ async function ywGuestReply(A,c,E,d,L) {
     const {mine,people,roles,others,speaker,speech,quote,style,focus,reference,cited,same,nickname,otherNames}=ywGuestScene(lines,scope,context,self);
     const ahead = lines.filter(x => x.id > last.id && x.bot && !x.me && x.to_me!==false).at(-1);
     const ck = ywCrisisKind(humans.slice(-3).map(x => x.text).join("\n")), tone=ywGuestTone(d.data);
-    const {history,used}=ywLinkHistory(lines,{
+    const {history,used,omitted}=ywLinkHistory(lines,{
       target:last,ahead,anchors:[initial,trig,asked],crisis:!!ck,quote:cited,speech,
+      parallel:initial.to_me===true||target.to_me===true||last.to_me===true?x=>x.to_me===false:undefined,
       same:x=>same(x,last),ours:x=>x.me&&x.bot
     });
     const {sys,pr,address}=ywLinkTurn({
       self, mine, others, nickname:nickname(last), away:false, minor:ywMinorOn(A), run,
       persona:String(d.data?.persona||"").slice(0,1200),book:String(scope.book||"").slice(0,1500),
-      voices:[tone&&"你的說話傾向："+tone, style&&"本群語氣："+JSON.stringify(style), roles(used,last)].filter(Boolean).join("\n"),
+      voices:[tone&&"你的說話傾向："+tone, style&&"本群語氣："+JSON.stringify(style), roles(used,last,omitted)].filter(Boolean).join("\n"),
       focus:focus(last), target:speaker(last), message:quote(last,300), quote:reference(last),
       history,
       after:ahead ? `${speaker(ahead)}已經先接了「${quote(ahead,300)}」，補充你的觀點。` : "",
