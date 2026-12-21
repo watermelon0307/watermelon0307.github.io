@@ -18,7 +18,7 @@ const linkPage=new URL('https://offline.invalid/os/Link.html');
 const directFiles=direct?['os/Link.html',...[...(await readFile(resolve(root,'os/Link.html'),'utf8')).matchAll(/(?:src|href)="([^"]+)"/g)]
   .map(m=>new URL(m[1],linkPage).pathname.slice(1))]:[];
 const roomFiles=[...new Set([...roomScripts,...directFiles])];
-const trialFiles=direct?['os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-agenda.mjs','os/link-agenda-panel.mjs','os/link-plans.mjs','os/link-plans-panel.mjs','os/link-practice.mjs','os/link-practice-panel.mjs','os/shared/private-model.mjs']:[];
+const trialFiles=direct?['os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-profile-review.mjs','os/link-agenda.mjs','os/link-agenda-panel.mjs','os/link-plans.mjs','os/link-plans-panel.mjs','os/link-practice.mjs','os/link-practice-panel.mjs','os/shared/private-model.mjs']:[];
 // Use the public entry point. No credentials, contact data or message
 // bodies may be needed to render the offline gate on either release.
 async function visitLink() {
@@ -157,6 +157,7 @@ async function boot(expected) {
       if(expected===build)assert.equal(await page.evaluate(async()=>{
         const trial=await import('/os/link-practice.mjs'),panel=await import('/os/link-practice-panel.mjs');
         const meeting=await import('/os/link-agenda.mjs');
+        const profile=await import('/os/link-profile-review.mjs');
         const book=await import('/os/link-book.mjs'),topics=await import('/os/link-book-panel.mjs');
         const base='週六',cards=[{keys:['畫展','海報'],body:'海藍'},{keys:['社刊'],body:'遠洋'}];
         const scope={book:book.formatBook(base,cards),book_parts:{base,topics:cards}};
@@ -164,7 +165,7 @@ async function boot(expected) {
         if(!sample.text.includes('海藍')||sample.text.includes('遠洋')||sample.matches.length!==1)return false;
         const correction=await import('/os/link-correction.mjs'),fix=await import('/os/link-correction-panel.mjs');
         const plans=await import('/os/link-plans.mjs'),poll=await import('/os/link-plans-panel.mjs');
-        return typeof trial.open==='function'&&typeof panel.open==='function'&&typeof plans.board==='function'&&typeof poll.open==='function'&&typeof meeting.open==='function'&&typeof correction.open==='function'&&typeof fix.open==='function'&&typeof book.selectBook==='function'&&typeof topics.open==='function';
+        return typeof trial.open==='function'&&typeof panel.open==='function'&&typeof plans.board==='function'&&typeof poll.open==='function'&&typeof meeting.open==='function'&&typeof correction.open==='function'&&typeof fix.open==='function'&&typeof book.selectBook==='function'&&typeof topics.open==='function'&&typeof profile.open==='function';
       }),true);
     }
   }
@@ -1169,7 +1170,7 @@ try {
     }
     await checkChat(old);
     await page.goto(base+'/check.html');
-    pass('角色、模型與群聊更新分別中斷，舊版 '+roomFiles.length+' 份資源保持不變，另測 '+trialFiles.length+' 份試句、群世界書、更正和揪團檔案');
+    pass('角色、模型與群聊更新分別中斷，舊版 '+roomFiles.length+' 份資源保持不變，另測 '+trialFiles.length+' 份試句、群世界書、代答核對、更正和揪團檔案');
   }
   if(process.env.OFFLINE_PICKER==='1'){
     for(const file of ['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-notes.mjs','os/notes/book.mjs',...(checkNotes?noteTools:[])]){

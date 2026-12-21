@@ -264,7 +264,7 @@ const MEMORY_BUNDLE = ["os/Memory.html","os/memory.css","os/memory-tidy.css","os
 const GROUP_BUNDLE = ["os/Group.html","os/group.css","os/group.js","os/group-info.js","os/skin/Group.css"];
 // Only the public friend client travels with a downloaded entry point.
 // The server still authenticates the room, consent and every text post.
-const LINK_BUNDLE = ["os/Link.html","os/link.css","os/link.js","os/link-call.js","os/link-media.js","os/link-together.js","os/link-practice-panel.mjs","os/link-practice.mjs","os/link-plans-panel.mjs","os/link-plans.mjs","os/link-agenda-panel.mjs","os/link-agenda.mjs","os/link-correction.mjs","os/link-correction-panel.mjs","os/link-book.mjs","os/link-book-panel.mjs","vendor/qrcode-generator/qrcode.js"];
+const LINK_BUNDLE = ["os/Link.html","os/link.css","os/link.js","os/link-call.js","os/link-media.js","os/link-together.js","os/link-practice-panel.mjs","os/link-practice.mjs","os/link-plans-panel.mjs","os/link-plans.mjs","os/link-agenda-panel.mjs","os/link-agenda.mjs","os/link-correction.mjs","os/link-correction-panel.mjs","os/link-book.mjs","os/link-book-panel.mjs","os/link-profile-review.mjs","vendor/qrcode-generator/qrcode.js"];
 const APP_REOPEN = [
   [...LINK_BUNDLE, SHARED_REVIEW],
   [...MEMORY_BUNDLE, "os/state-engine.js","os/context-menu.js","os/favorites.js"],
