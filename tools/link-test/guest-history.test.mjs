@@ -52,6 +52,22 @@ const noOld=select(limited,{anchors:[sameName[5],{...limited[0]}]});
 assert(!noOld.used.has(sameName[5]));
 assert(noOld.text.every(t=>t===gap||limited.some(x=>x.body===t)));
 
+// A long explicit quotation is a focused turn. Preserve the exact
+// message, active speaker, last self reply, latest line and gap markers.
+{
+  const rows=Array.from({length:20},(_,i)=>({...page(i,110,i===4?19:i),me:i===9}));
+  const original=select(rows);
+  const focused=select([...rows.slice(0,-1),{...rows[19],reply:0}]);
+  for (const k of [0,4,9,18]) assert(focused.text.includes(rows[k].body));
+  assert(focused.text.includes(gap));
+  assert(focused.text.join('').length<original.text.join('').length);
+  const medium=rows.slice(0,7);
+  medium[6].reply=0;
+  assert.deepEqual(select(medium).text,medium.slice(0,-1).map(x=>x.body));
+  const revoked=select([...rows.slice(0,-1),{...rows[19],reply:-1}]);
+  assert.deepEqual(original.text,revoked.text);
+}
+
 // Rotate the target and first reply around a full window; every emitted
 // speaker/utterance pair stays intact and in order, even with emoji.
 let count=0;

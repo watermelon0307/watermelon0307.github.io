@@ -174,8 +174,9 @@ try {
           target:/回應(.+?)剛剛說的/.exec(text)?.[1],ahead:text.includes('小雪（AI 角色）已經先接了'),
           focus:sys.split('這次的對象是').at(-1),
           owner:sys.includes('「小夏」是你的邀請人')&&sys.includes('小夏班長'),
-          host:sys.includes('「小夏（成員2）」是其他真人、群主')&&sys.includes('寫作社搭檔'),
-          guest:sys.includes('「小雪」是AI，由「小魚」帶來')&&sys.includes('同事'),
+          host:sys.includes('「小夏（成員2）（群主）」')&&sys.includes('管理這個群的真人')&&sys.includes('寫作社搭檔'),
+          ties:['小夏班長','寫作社搭檔','同事','隔壁花店老闆'].map(v=>sys.split(v).length-1),
+          guest:(sys.includes('「小雪」是AI，由「小魚」帶來')||sys.includes('「小雪（AI 角色）」，由「小魚」帶來的 AI'))&&sys.includes('同事'),
           compact:text.includes('【略去部分訊息】')&&text.includes('綠色的海。')&&text.includes('舊話題 16 '),
           promptLength:Array.from(text).length,omitted:(sys+text).includes('隔壁花店老闆'),
           referred:text.includes('引用小夏（帶你來的人）「有沒有新書？」'),
@@ -186,6 +187,9 @@ try {
     return result;
   });
   for(const [name,r] of Object.entries(roles))assert.ok(r.fast&&r.owner&&r.guest===(name!=='newInvite')&&r.tone&&!r.leaked,name+JSON.stringify(r));
+  assert.deepEqual(roles.host.ties,[1,1,1,1],'the focused relationship is sent once');
+  assert.deepEqual(roles.self.ties,[1,0,1,1],'only verified speakers, owner and guest');
+  assert.deepEqual(roles.bot.ties,[1,0,1,0],'AI/AI relationship sent once');
   assert.equal(roles.long.target,'小夏（成員2）（群主）');
   assert.ok(roles.long.compact&&!roles.long.omitted&&roles.long.promptLength<1200);
   assert.equal(roles.long.seen,47);
