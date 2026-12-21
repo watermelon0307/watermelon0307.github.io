@@ -155,7 +155,7 @@
   function hsl(h, s, l) { return 'hsl(' + h + ' ' + s + '% ' + l + '%)'; }
   /** 設計稿內建的三位角色，用名字對到 App 裡的角色 */
   var SLOT = { '沈硯': 'yan', '江逾白': 'bai', '顧聞舟': 'zhou' };
-  function slotKey(ch) { return SLOT[ch.name] || ('c' + String(ch.id).replace(/[^\w]/g, '').slice(-12)); }
+  function slotKey(ch) { return Object.hasOwn(SLOT,ch.name) ? SLOT[ch.name] : ('c' + String(ch.id).replace(/[^\w]/g, '').slice(-12)); }
   /** 設計稿的角色名單（WHO 之類）換成 App 裡真的角色之後：Object.keys 只列真的；找不到的代號回一個「已刪除」的樣子，畫面不會因為某個舊欄位還指著示範角色而出錯 */
   function demoSafe(base, ghost) {
     if (typeof Proxy !== 'function') return base;
@@ -2792,7 +2792,21 @@
   W.adapt('Main', function (inst) {
     if (!LIVE) return;
     var TPL = ['yan', 'bai', 'zhou'];
-    var convOf = {}, charOf = {}, keyOfConv = {};
+    var convOf = Object.create(null), charOf = Object.create(null), keyOfConv = Object.create(null);
+    // Two imported characters can share a template name or the last twelve
+    // characters of an id. Keep each direct room's slot stable for the lifetime
+    // of this chat frame, even across reorders, renames and temporary hiding.
+    // No draft, tool or navigation references use these view keys as room ids.
+    const slots = new Map(), taken = new Set();
+    function directSlot(ch,id) {
+      const pair = JSON.stringify([ch.id,id]);
+      if (slots.has(pair)) return slots.get(pair);
+      const base = slotKey(ch);
+      const key = taken.has(base) ? 'role_'+slots.size : base;
+      slots.set(pair,key);
+      taken.add(key);
+      return key;
+    }
     const seenSid = new Set(), cached = new Map();
     function seen(id) {
       if (!id) return;
@@ -2914,21 +2928,23 @@
     }
 
     function stateWith(keys) {
-      var s = inst.state, add = function (obj, k, v) { var o = Object.assign({}, obj); if (o[k] === undefined) o[k] = v; return o; };
-      var patch = { npc: s.npc, threads: s.threads, unread: s.unread, aff: s.aff, alog: s.alog, listens: s.listens, today: s.today };
+      // Copy each state table once per refresh, not once per conversation.
+      const s = inst.state;
+      const patch = { npc: {...s.npc}, unread: {...s.unread}, aff: {...s.aff}, alog: {...s.alog},
+        listens: {...s.listens}, today: {...s.today} };
       keys.forEach(function (k) {
-        patch.npc = add(patch.npc, k, { av: 0, hist: [0], nick: 0, sig: 0 });
-        patch.aff = add(patch.aff, k, 0);
-        patch.alog = add(patch.alog, k, []);
-        patch.listens = add(patch.listens, k, 0);
-        patch.today = add(patch.today, k, 0);
+        patch.npc[k] ??= { av: 0, hist: [0], nick: 0, sig: 0 };
+        patch.aff[k] ??= 0;
+        patch.alog[k] ??= [];
+        patch.listens[k] ??= 0;
+        patch.today[k] ??= 0;
         // 好感度：設計稿給「沈硯／江逾白／顧聞舟」的假分數（376…）和假紀錄不能拿來用——換成這台裝置真的記下的（沒有就是 0）
         var rec = getAff(charOf[k]?.id);
         if (rec || !affSeeded[k]) {
-          patch.aff = Object.assign({}, patch.aff); patch.aff[k] = rec ? rec.p : 0;
-          patch.alog = Object.assign({}, patch.alog); patch.alog[k] = rec && Array.isArray(rec.log) ? rec.log : (affSeeded[k] ? patch.alog[k] : []);
+          patch.aff[k] = rec ? rec.p : 0;
+          patch.alog[k] = rec && Array.isArray(rec.log) ? rec.log : (affSeeded[k] ? patch.alog[k] : []);
         }
-        if (!affSeeded[k]) { patch.listens = Object.assign({}, patch.listens); patch.listens[k] = 0; }
+        if (!affSeeded[k]) patch.listens[k] = 0;
         affSeeded[k] = true;
       });
       return patch;
@@ -3277,7 +3293,8 @@
         var previous = {};
         Object.keys(convOf).forEach(function (k) { previous[k] = convOf[k].id; });
         var chars = Array.isArray(r[0]) ? r[0] : [], convs = Array.isArray(r[1]) ? r[1] : [];
-        var byId = {}; chars.forEach(function (c) { byId[c.id] = c; });
+        var byId = Object.create(null); chars.forEach(function (c) { byId[c.id] = c; });
+        const seen = new Set(), liveKeys = new Set();
         // AI groups use the dedicated Group room. Do not assign them a one-to-one character slot.
         inst.__inboxGroups = groupRows(convs);
         var keys = [], unread = {}, i = 0;
@@ -3288,8 +3305,13 @@
           var rl = (ch.data && ch.data.rel) || {};
           if (rl.hidden || rl.unfriend) return;   // 隱藏角色、刪除好友：不在聊天列表裡（設定 → 黑名單管理 可以找回）
           var branch = c.settings && c.settings.branchOf;
-          var key = branch ? 'branch_'+c.id : slotKey(ch);
-          if (convOf[key] && convOf[key].id !== c.id) return;
+          if (!branch) {
+            if (seen.has(ch.id)) return;
+            seen.add(ch.id);
+          }
+          var key = branch ? 'branch_'+c.id : directSlot(ch,c.id);
+          if (liveKeys.has(key)) return;
+          liveKeys.add(key);
           ensureSlot(key, ch, i++);
           if (branch) inst.CH[key].name = ch.name + ' · ' + c.title;
           // 響鈴卡片上用 TA 真正的頭像（網址或內嵌圖片；/uploads 的要經過後端，先不放）
@@ -3300,14 +3322,14 @@
           unread[key] = rl.mute ? 0 : Number(c.unread) || 0;   // 訊息免打擾：照常收訊息，不算未讀數
         });
         // 刪掉的角色（或沒有一對一聊天了）：從清單拿掉，不然重新載入後還會留在消息列表
-        Object.keys(convOf).forEach(function (k) { if (keys.indexOf(k) < 0) { if (convOf[k]) delete keyOfConv[convOf[k].id]; delete convOf[k]; delete charOf[k]; } });
+        Object.keys(convOf).forEach(function (k) { if (!liveKeys.has(k)) { if (keyOfConv[convOf[k].id]===k) delete keyOfConv[convOf[k].id]; delete convOf[k]; delete charOf[k]; } });
         for (const id of affStatus.keys()) if (!keyOfConv[id]) { affStatus.delete(id); checkedAff.delete(id); }
         for (const id of waiting.keys()) if (!keyOfConv[id]) waiting.delete(id);
         for (const [gen,id] of generating) if (!keyOfConv[id]) generating.delete(gen);
         for (const [sid,stream] of streams) if (!keyOfConv[stream.id]) streams.delete(sid);
         var patch = stateWith(keys);
         patch.typing = inst.__isTyping(inst.state.who) ? inst.state.who : null;
-        patch.unread = Object.assign({}, patch.unread, unread);
+        Object.assign(patch.unread, unread);
         // 只清除原型和換過對話的槽位，重新整理期間保留畫面和未送出的內容。
         const th = {}, wanted = new Set();
         const active = inst.state.view === 'chat' && keys.includes(inst.state.who) ? inst.state.who : null;

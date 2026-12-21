@@ -8,18 +8,23 @@ await withAngel(async page=>{
     const db=YWVecMemApp.db,at=sim.now
     for(const id of ['one','two']){
       angelAdd(id,{proactiveOff:true})
-      db.run("UPDATE characters SET name='澄澄' WHERE id=?",id)
+      db.run("UPDATE characters SET name='沈硯' WHERE id=?",id)
     }
     const room=(id,who,text,branch=false)=>{
       const settings=branch?{branchOf:'original'}:{}
       db.run(`INSERT INTO conversations(id,type,title,members,settings,created_at,last_message_at)
-        VALUES(?,'direct',?,?,?,?,?)`,id,branch?'舊城支線':'澄澄',JSON.stringify([who]),JSON.stringify(settings),at,at)
+        VALUES(?,'direct',?,?,?,?,?)`,id,branch?'舊城支線':'沈硯',JSON.stringify([who]),JSON.stringify(settings),at,at)
       db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,created_at) VALUES(?,?,?,'text',?,?)",
         'm_'+id,id,who,text,at)
     }
     room('original','one','南向月台')
     room('branch','one','小城書店',true)
     room('separate','two','春日特快車')
+    for(const [id,name] of [['x123456789012','初音'],['y123456789012','千夏'],['map-keys','constructor']]){
+      angelAdd(id,{proactiveOff:true})
+      db.run("UPDATE characters SET name=? WHERE id=?",name,id)
+      room('extra_'+id,id,'在山上的'+name)
+    }
     window.findHits=0
     const old=fetch
     window.fetch=function(url,opts){
@@ -56,11 +61,28 @@ await withAngel(async page=>{
   await see('小城書店','branch')
   await chat.locator('#draft').fill('支線裡的約定')
   await see('春日特快車','separate')
+  const keys=async()=>chat.locator('body').evaluate(()=>{
+    const inst=WOS.instance(), live=inst.__live
+    const seen=Object.entries(live.keyOfConv).map(([id,k])=>[id,k,live.charOf[k].name])
+    return seen.sort(([a],[b])=>a.localeCompare(b))
+  })
+  const before=await keys()
+  assert.equal(before.length,6)
+  assert.equal(new Set(before.map(r=>r[1])).size,6)
+  assert.deepEqual(before.filter(([id])=>id.startsWith('extra_')).map(r=>r[2]),['constructor','初音','千夏'])
+  await page.evaluate(()=>{
+    const db=YWVecMemApp.db
+    db.run("UPDATE conversations SET pinned=1 WHERE id='separate'")
+    db.run("UPDATE characters SET name='沈硯' WHERE id='y123456789012'")
+  })
+  await chat.locator('body').evaluate(()=>WOS.instance().__live.reload())
+  assert.deepEqual((await keys()).map(r=>r.slice(0,2)),before.map(r=>r.slice(0,2)))
+  assert.deepEqual(await inspect(),['separate','',''])
   await see('南向月台','original','我還沒寫完')
   await see('小城書店','branch','支線裡的約定')
   await chat.locator('body').evaluate(()=>{
     const inst=WOS.instance()
-    inst.setState({replyTo:{text:'小城書店',who:'澄澄',sid:'m_branch',sender:'npc',full:'小城書店'}})
+    inst.setState({replyTo:{text:'小城書店',who:'沈硯',sid:'m_branch',sender:'npc',full:'小城書店'}})
   })
   await choose('春日特快車')
   await chat.locator('#draft').waitFor()
