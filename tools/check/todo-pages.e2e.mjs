@@ -96,13 +96,21 @@ await withAngel(async page=>{
   await search.click();
   await result('0 件待辦、0 件已完成');
   assert.equal(await rows.count(),0);
-  await f.waitForFunction(()=>[...document.querySelectorAll('.td-search button')].every(el=>el.getBoundingClientRect().height>=44));
-  const fit=await f.evaluate(()=>{
+  const fit=await f.evaluate(async()=>{
     const box=document.querySelector('[data-life=todos]');
-    return box.scrollWidth<=box.clientWidth+1&&box.getBoundingClientRect().right<=innerWidth+1 &&
-      [...box.querySelectorAll('.td-search button')].every(el=>el.getBoundingClientRect().height>=44 && el.getBoundingClientRect().width>=44);
+    const buttons=[...box.querySelectorAll('.td-search button')];
+    const samples=[],start=performance.now();
+    do{
+      samples.push(...buttons.map(el=>{
+        const b=el.getBoundingClientRect();
+        return Math.min(b.width,b.height);
+      }));
+      await new Promise(requestAnimationFrame);
+    }while(performance.now()-start<200);
+    return {count:buttons.length,min:Math.min(...samples),overflow:box.scrollWidth-box.clientWidth,
+      outside:box.getBoundingClientRect().right-innerWidth};
   });
-  assert(fit);
+  assert(fit.count===2&&fit.min>=44&&fit.overflow<=1&&fit.outside<=1,JSON.stringify(fit));
   await clear.click();
   await pick(1).waitFor();
   assert.equal(await input.inputValue(),'');
