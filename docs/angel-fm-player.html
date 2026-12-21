@@ -205,6 +205,28 @@ export const trackNames=Object.freeze({
   garden:'植物睡前',orbit:'近地軌道',paper:'紙飛機',signal:'海岸訊號'
 });
 
+// Take a copy of a user-picked sequence. Only score IDs can cross the
+// window boundary. Do not accept names, captions, media URLs or file IDs.
+export function albumTracks(ids){
+  const names=Object.keys(trackNames);
+  if(!Array.isArray(ids)||!ids.length||ids.length>names.length)return null;
+  const copy=[];
+  for(let i=0;i<ids.length;i++){
+    const k=ids[i];
+    if(!Object.hasOwn(ids,i)||!names.includes(k)||copy.includes(k))return null;
+    copy.push(k);
+  }
+  return copy;
+}
+export function albumPoint(ids,track,offset,ended=false){
+  const tracks=albumTracks(ids);
+  if(!tracks)return null;
+  const index=tracks.indexOf(track);
+  const ms=ended||index<0?0:index*lengthMs+
+    (Number.isFinite(offset)?Math.round(Math.max(0,Math.min(lengthMs-1,offset))):0);
+  return {tracks,ms};
+}
+
 // Only the current slot and the next eight songs are actionable. The
 // clock is anchored to a fresh server response by AirSession.
 export function deckAt(s,now){
