@@ -153,7 +153,7 @@ const retained={
 const outage={
   'picker-markup-outage':'os/shared/markup.mjs','picker-sheet-outage':'yw-cloud-choice.mjs','picker-merge-outage':'yw-cloud-merge.mjs','picker-notes-outage':'yw-cloud-notes.mjs','notebook-outage':'os/notes/book.mjs',
   'story-outage':'os/stage/picture.mjs','stage-outage':'os/stage/app.mjs','wardrobe-outage':'os/wardrobe.js','stage-core-outage':'yw-stage.js',
-  'viewer-outage':'os/avatar-stage.js?v=20261218a',
+  'viewer-outage':'os/avatar-stage.js?v=20261221role',
   'art-outage':'theme-studio/boards.mjs','skin-outage':'theme-studio/persistence.mjs',
   'css-outage':'theme-studio/studio.css','editor-outage':'theme-studio/art-editor.mjs',
   'flow-outage':'os/flow/tasks.mjs','runner-outage':'os/flow/runtime.mjs',

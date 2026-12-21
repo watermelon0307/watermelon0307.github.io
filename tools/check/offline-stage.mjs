@@ -7,8 +7,8 @@ import {robot} from './stage-model.mjs';
 
 const viewer='vendor/three-vrm/three-vrm.bundle.min.js';
 const files=['os/Avatar.html','os/Theater.html','os/Stage.html','os/avatar-stage.html',
-  'os/avatar.js?v=20261218a','os/avatar.css?v=20261218a','os/avatar-store.js?v=20261218a',
-  'os/avatar-stage.js?v=20261218a','os/l2d-emotion.js','os/wardrobe.js',
+  'os/avatar.js?v=20261221role','os/avatar.css?v=20261218a','os/avatar-store.js?v=20261221role',
+  'os/avatar-stage.js?v=20261221role','os/l2d-emotion.js','os/wardrobe.js',
   'os/theater.js?v=20261218b','os/theater.css?v=20261207a','yw-stage.js','yw-files.js','os/Files.html',
   'os/shared/markup.mjs','os/shared/uuid.mjs','os/album-store.js',
   ...['app.mjs','views.mjs','backdrop.mjs','media.mjs','cast.mjs','strings.mjs','stage.css',

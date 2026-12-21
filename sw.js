@@ -165,9 +165,9 @@ const STAGE_BUNDLE=["os/Stage.html","os/stage/app.mjs","os/stage/cast.mjs","os/s
   "os/stage/cues.mjs","os/stage/cues.css","os/stage/story.mjs","os/stage/story.css","os/stage/ambience.mjs","os/stage/picture.mjs",
   "os/stage/direction.mjs","os/stage/routes.mjs","os/stage/sample.mjs","os/stage/figures.mjs"];
 const THEATER_BUNDLE=["os/Theater.html","os/theater.css?v=20261207a","os/theater.js?v=20261218b","os/skin/Theater.css"];
-const OUTFIT_BUNDLE=["os/Avatar.html","os/avatar.css?v=20261218a","os/avatar.js?v=20261218a",
+const OUTFIT_BUNDLE=["os/Avatar.html","os/avatar.css?v=20261218a","os/avatar.js?v=20261221role",
   "os/skin/Avatar.css","os/wardrobe.js"];
-const VIEWER_BUNDLE=["os/avatar-stage.html","os/avatar-store.js?v=20261218a","os/avatar-stage.js?v=20261218a","os/l2d-emotion.js"];
+const VIEWER_BUNDLE=["os/avatar-stage.html","os/avatar-store.js?v=20261221role","os/avatar-stage.js?v=20261221role","os/l2d-emotion.js"];
 const STUDIO_PATH=[...STAGE_BUNDLE,...THEATER_BUNDLE,...OUTFIT_BUNDLE,...VIEWER_BUNDLE];
 const STAGE_PATH=[...FILES_BUNDLE,...WORKSPACE_BUNDLE,"os/mood-store.js","os/album-store.js","os/rating.js"];
 const RENDER_2D=["vendor/live2d/live2dcubismcore.min.js","vendor/live2d/pixi.min.js","vendor/live2d/cubism4.min.js"];
