@@ -1,18 +1,6 @@
 // Foreground-only selection. Never place an excerpt in a URL, a draft store,
 // search history or HTML markup. The host rereads the approved source.
-function node(parent, tag, cls, text) {
-  const el = document.createElement(tag)
-  if (cls) el.className = cls
-  if (text != null) el.textContent = text
-  parent.append(el)
-  return el
-}
-function button(parent, label, click, primary = false) {
-  const el = node(parent, 'button', primary ? 'nr-primary' : '', label)
-  el.type = 'button'
-  el.onclick = click
-  return el
-}
+import { node, button, dropdown, frame, picker } from './dialog.mjs'
 const messages = {
   profile_changed: '身分或儲存權限已變更，請關閉後重新開啟。',
   source_changed: '原筆記或權限已變更。請先回到備忘錄核對。',
@@ -32,16 +20,6 @@ const messages = {
   unconfirmed: '無法確認是否已寫入。為了避免重複，請關閉後查看備忘錄。',
 }
 const pageSize = 6
-function dropdown(parent, text, rows, value, update) {
-  const label = node(parent, 'label', 'nr-field')
-  node(label, 'span', '', text)
-  const select = node(label, 'select')
-  select.setAttribute('aria-label', text)
-  for (const [id, name] of rows) node(select, 'option', '', name).value = id
-  select.value = value
-  select.onchange = () => update(select.value)
-  return select
-}
 function choices(parent, data, state, update) {
   const fields = node(parent, 'div', 'nr-pair')
   dropdown(
@@ -70,116 +48,36 @@ function choices(parent, data, state, update) {
       state.reader = v
     },
   )
-  const filter = node(parent, 'input', 'nr-search')
-  filter.type = 'search'
-  filter.autocomplete = 'off'
-  filter.spellcheck = false
-  filter.placeholder = '在這則筆記找文字'
-  filter.setAttribute('aria-label', filter.placeholder)
-  filter.value = state.q
-  filter.maxLength = 80
-  const head = node(parent, 'div', 'nr-pager')
-  const list = node(parent, 'div', 'nr-list')
-  list.setAttribute('role', 'group')
-  list.setAttribute('aria-label', '可選片段')
-  function render(focus) {
-    const q = state.q.normalize('NFKC').toLowerCase().trim()
-    const rows = q ? data.items.filter((b) => b.text.normalize('NFKC').toLowerCase().includes(q)) : data.items
-    const pages = Math.ceil(rows.length / pageSize)
-    state.page = Math.max(0, Math.min(pages - 1, state.page))
-    const start = state.page * pageSize
-    head.replaceChildren()
-    list.replaceChildren()
-    if (pages > 1) {
-      const prev = button(head, '上一頁', () => {
-        state.page--
-        render('prev')
-      })
-      const label = node(head, 'span', '', `${state.page + 1} / ${pages} 頁`)
-      label.setAttribute('aria-live', 'polite')
-      const next = button(head, '下一頁', () => {
-        state.page++
-        render('next')
-      })
-      prev.disabled = !state.page
-      next.disabled = state.page + 1 === pages
-      if (focus) {
-        if (focus === 'prev' ? !prev.disabled : next.disabled) prev.focus()
-        else next.focus()
-        head.scrollIntoView({ block: 'nearest' })
-      }
-    }
-    if (!rows.length) node(list, 'p', 'nr-help', '沒有符合的文字。')
-    const boxes = []
-    const limit = () => {
-      for (const b of boxes) b.disabled = !b.checked && state.chosen.size >= 4
-      update()
-    }
-    for (const b of rows.slice(start, start + pageSize)) {
-      const label = node(list, 'label', 'nr-piece')
-      const input = node(label, 'input')
-      input.type = 'checkbox'
-      input.checked = state.chosen.has(b.index)
-      input.value = String(b.index)
-      const desc = node(label, 'span')
-      node(desc, 'small', '', `片段 ${b.index + 1} · 第 ${b.paragraph} 段`)
+  return picker(parent, state, {
+    name: '可選片段',
+    pageSize,
+    max: 4,
+    update,
+    rows: (q) =>
+      q ? data.items.filter((b) => b.text.normalize('NFKC').toLowerCase().includes(q)) : data.items,
+    describe(desc, b) {
+      node(desc, 'small', '', '片段 ' + (b.index + 1) + ' · 第 ' + b.paragraph + ' 段')
       node(desc, 'span', 'nr-raw', b.text)
-      boxes.push(input)
-      input.onchange = () => {
-        if (input.checked && state.chosen.size < 4) state.chosen.add(b.index)
-        else {
-          state.chosen.delete(b.index)
-          input.checked = false
-        }
-        limit()
-      }
-    }
-    limit()
-  }
-  filter.oninput = () => {
-    state.page = 0
-    state.q = filter.value
-    render()
-  }
-  render()
-  return render
+    },
+  })
 }
 
-export function open({ id, current: sourceCurrent, closed: onClose, saved }) {
-  const W = window.WOS
-  if (!W?.live || !sourceCurrent() || document.querySelector('dialog.nr-dialog')) throw Error('unavailable')
-  const owner = W.draftOwner()
-  const dialog = W.ui.dialog('選段請教', 'nr-dialog')
-  dialog.dataset.noPress = 'true'
-  const header = node(dialog, 'div', 'nr-top')
-  const heading = node(header, 'h2', '', '選段請教')
-  heading.tabIndex = -1
-  const dismiss = button(header, '關閉', close)
-  const body = node(dialog, 'section', 'nr-body')
-  const footer = node(dialog, 'div', 'nr-foot')
-  const status = node(footer, 'p', 'nr-status')
-  status.setAttribute('role', 'status')
-  const actions = node(footer, 'div', 'nr-actions')
-  const ctl = new AbortController()
+export function open({ id, current, closed, saved }) {
   const state = { chosen: new Set(), reader: '', mode: 'review', q: '', page: 0 }
-  let closed = false,
-    busy = false,
-    data,
-    preview,
-    answer,
-    expiry,
-    offOwner,
-    offVisibility
-  const ownerCurrent = () => W.isCurrentProfile() && W.draftOwner() === owner
-  function active() {
-    if (closed) return false
-    if (document.hidden || !ownerCurrent() || !sourceCurrent()) {
-      close()
-      return false
-    }
-    return true
-  }
-  const api = (body, signal = ctl.signal) => W.api('/api/core/note-assist', { method: 'POST', body, signal })
+  let data, preview, answer, expiry
+  const ui = frame({
+    title: '選段請教',
+    path: '/api/core/note-assist',
+    current,
+    closed,
+    stopping: () => !!preview,
+    release() {
+      forget()
+      state.chosen.clear()
+      data = null
+    },
+  })
+  const { api, body, actions, active, message, reset, setBusy, ownerCurrent, close } = ui
   function forget() {
     clearTimeout(expiry)
     if ((preview || answer) && ownerCurrent()) {
@@ -187,45 +85,7 @@ export function open({ id, current: sourceCurrent, closed: onClose, saved }) {
     }
     answer = preview = null
   }
-  function close() {
-    if (closed) return
-    closed = true
-    ctl.abort()
-    offOwner?.()
-    offVisibility?.()
-    window.removeEventListener('pagehide', close)
-    document.removeEventListener('visibilitychange', visibility)
-    forget()
-    state.chosen.clear()
-    data = null
-    if (dialog.open) dialog.close()
-    dialog.replaceChildren()
-    dialog.remove()
-    onClose()
-  }
-  function visibility() {
-    if (document.hidden) close()
-  }
-  function message(text, bad = false) {
-    status.textContent = text
-    status.classList.toggle('nr-error', !!bad)
-  }
-  function reset(step, title) {
-    dialog.dataset.step = step
-    heading.textContent = title
-    body.replaceChildren()
-    actions.replaceChildren()
-    body.scrollTop = dialog.scrollTop = 0
-    message('')
-    heading.focus({ preventScroll: true })
-  }
-  function setBusy(value, phrase) {
-    busy = value
-    dialog.setAttribute('aria-busy', String(value))
-    body.inert = actions.inert = value
-    dismiss.textContent = value && preview ? '停止等待' : '關閉'
-    if (phrase) message(phrase)
-  }
+
   function expired() {
     forget()
     reset('expired', '確認已過期')
@@ -236,7 +96,7 @@ export function open({ id, current: sourceCurrent, closed: onClose, saved }) {
     clearTimeout(expiry)
     expiry = setTimeout(
       () => {
-        if (!busy && active()) expired()
+        if (!ui.busy && active()) expired()
       },
       Math.max(0, until - Date.now()),
     )
@@ -263,7 +123,7 @@ export function open({ id, current: sourceCurrent, closed: onClose, saved }) {
     else button(actions, '返回備忘錄', close, true)
   }
   async function load() {
-    if (busy || !active()) return
+    if (ui.busy || !active()) return
     forget()
     data = null
     state.page = 0
@@ -282,7 +142,7 @@ export function open({ id, current: sourceCurrent, closed: onClose, saved }) {
     }
   }
   function select() {
-    if (!active() || busy) return
+    if (!active() || ui.busy) return
     forget()
     reset('choose', '選段請教')
     if (!data.items.length) {
@@ -303,7 +163,7 @@ export function open({ id, current: sourceCurrent, closed: onClose, saved }) {
     })
   }
   async function review() {
-    if (!active() || busy || !state.chosen.size) return
+    if (!active() || ui.busy || !state.chosen.size) return
     const chosen = [...state.chosen].sort((a, b) => a - b)
     const reader = state.reader,
       voice = data.readers.find((r) => r.id === reader)?.key || ''
@@ -356,7 +216,7 @@ export function open({ id, current: sourceCurrent, closed: onClose, saved }) {
     }
   }
   async function ask() {
-    if (!active() || busy || !preview) return
+    if (!active() || ui.busy || !preview) return
     if (preview.until <= Date.now()) return expired()
     const { ticket, proof } = preview
     clearTimeout(expiry)
@@ -380,7 +240,7 @@ export function open({ id, current: sourceCurrent, closed: onClose, saved }) {
     }
   }
   async function save() {
-    if (!active() || busy || !answer) return
+    if (!active() || ui.busy || !answer) return
     if (answer.until <= Date.now()) return expired()
     clearTimeout(expiry)
     setBusy(true, '正在另存新筆記⋯')
@@ -394,27 +254,6 @@ export function open({ id, current: sourceCurrent, closed: onClose, saved }) {
       fail(e)
     }
   }
-  dialog.addEventListener('cancel', (e) => {
-    e.preventDefault()
-    close()
-  })
-  dialog.addEventListener('close', close, { once: true })
-  window.addEventListener('pagehide', close, { once: true })
-  document.addEventListener('visibilitychange', visibility)
-  offOwner = W.onOwnerChange(close)
-  if (!active()) {
-    offOwner?.()
-    return close
-  }
-  document.body.append(dialog)
-  dialog.showModal()
-  offVisibility = W.onVisibility((visible) => {
-    if (!visible) close()
-  })
-  if (!active()) {
-    offVisibility?.()
-    return close
-  }
-  load()
-  return close
+
+  return ui.mount(load)
 }

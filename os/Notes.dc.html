@@ -636,7 +636,10 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
         <button sc-camel-on-click="{{sh.tx.save}}" class="pbtn" style="width: 100%; height: 48px; margin-top: 14px; border-radius: 24px; font-size: 15px; font-weight: 800">放到手帳上</button>
       </div></sc-if>
       <sc-if value="{{sh.is_more}}" hint-placeholder-val="{{false}}"><div>
-        <div class="kick" style="margin: 2px 0 10px">筆記類型</div>
+        <sc-if value="{{sh.mo.offerTasks}}" hint-placeholder-val="{{false}}"><button type="button" class="note-ask" sc-camel-on-click="{{sh.mo.pickTasks}}" aria-label="從筆記加入待辦" data-no-press="true">
+          <span>從筆記加入待辦</span><span aria-hidden="true">›</span>
+        </button></sc-if>
+        <div class="kick" style="margin: 14px 0 10px">筆記類型</div>
         <div class="ns" style="display: flex; gap: 6px; overflow-x: auto"><sc-for list="{{sh.mo.smart}}" as="o" hint-placeholder-count="5"><button sc-camel-on-click="{{o.go}}" aria-pressed="{{o.on}}" class="chip" style="background: {{o.bg}}; color: {{o.c}}; box-shadow: inset 0 0 0 1px {{o.ring}}">{{o.n}}</button></sc-for></div>
         <div style="margin-top: 8px; font-size: 11.5px; color: var(--wk-ink-2)">設為日記會自動停止分享，日記只屬於你。</div>
         <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px">
@@ -1856,9 +1859,10 @@ class Component extends DCLogic {
     this._askClose?.();
     this._askClose = null;
   }
-  async askReader() {
+  async askReader(toTasks = false) {
     const n = this.note();
-    if (this.state.sheet !== 'ai' || this.state.ai?.ph !== 'menu' || this.canAsk(n) || this._askLoad || !this.flushNotes()) return;
+    const allowed = toTasks ? this.state.sheet === 'more' : this.state.sheet === 'ai' && this.state.ai?.ph === 'menu';
+    if (!allowed || this.canAsk(n) || this._askLoad || !this.flushNotes()) return;
     const id = n.id, ticket = {};
     const current = () => this._askLoad === ticket && !this._leaving && this._visible !== false && !document.hidden &&
       this.sameOwner() && this.state.nid === id && this.state.scr === 'edit' && !this.canAsk(this.note());
@@ -1866,7 +1870,7 @@ class Component extends DCLogic {
     this.setState({ sheet: '', ai: null, aiSel: null });
     if (!current()) { this.stopAsk(); return; }
     try {
-      const panel = await import(new URL('notes/panel.mjs', document.baseURI).href);
+      const panel = await import(new URL(toTasks ? 'notes/task-panel.mjs' : 'notes/panel.mjs', document.baseURI).href);
       if (!current() || this.state.sheet || this._dirty) {
         if (this._askLoad === ticket) this.stopAsk();
         return;
@@ -1885,7 +1889,7 @@ class Component extends DCLogic {
         }
       });
     } catch {
-      if (current()) this.toastMsg('無法載入選段工具，請重試。');
+      if (current()) this.toastMsg(toTasks ? '無法載入待辦工具，請重試。' : '無法載入選段工具，請重試。');
       if (this._askLoad === ticket) this.stopAsk();
     }
   }
@@ -2439,7 +2443,10 @@ class Component extends DCLogic {
     const L = s.lock || { ph: 'enter', inp: '', err: '' };
     o.lk = { t: { set: '設定 4 位數密碼', confirm: '再輸入一次', enter: '輸入密碼' }[L.ph] || '輸入密碼', d: L.ph === 'enter' ? '私密筆記需要密碼才能打開' : '密碼只鎖定畫面，備份可能包含原文', err: L.err || '', hasErr: !!L.err, dots: [0, 1, 2, 3].map((i) => ({ on: i < (L.inp || '').length ? 1 : 0, bg: i < (L.inp || '').length ? '#C9B8FF' : 'rgba(255,255,255,.12)' })), keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map((k2) => ({ n: k2 === 'del' ? '' : k2, isDel: k2 === 'del', isBlank: k2 === '', isNum: k2 !== '' && k2 !== 'del', go: () => k2 && this.lockKey(k2), lbl: k2 === 'del' ? '刪除一位' : k2 })), shake: L.shake ? (L.shake % 2 ? 'nshakeA .4s' : 'nshakeB .4s') : 'none' };
     o.mo4 = { theme: () => this.setState({ sheet: 'theme' }), ver: () => this.setState({ sheet: 'ver' }), cover: () => this.setState({ sheet: '', deco: true, decoTab: 'cover', dsel: null }), sfxT: db.sfx === false ? '音效：關' : '音效：開', sfx: () => this.sfxTog() };
-    o.mo = n ? { pinT: n.pin ? '取消置頂' : '置頂', pin: () => { this.togPin(n.id); this.setState({ sheet: '' }); }, archT: n.arch ? '移出封存' : '封存', arch: () => { this.togArch(n.id); this.setState({ sheet: '' }); }, lockT: n.lock ? '移出私密筆記' : '移到私密筆記', lock: () => this.lockNote(), move: () => this.setState({ sheet: 'move' }), tags: () => this.setState({ sheet: 'tags', tdraft: '' }), remind: () => this.remindSheet(), share: () => this.setState({ sheet: 'share' }), tpl: () => this.saveTpl(), del: () => this.delNote(n.id), smart: this.chips([['', '一般'], ['todo', '待辦'], ['diary', '日記'], ['idea', '靈感'], ['ledger', '帳本']], n.smart || '', (x) => this.updNote(n.id, (y) => { y.smart = x; if (x === 'diary') y.share = {}; }), '#FFC98A') } : { pinT: '', pin: () => {}, archT: '', arch: () => {}, lockT: '', lock: () => {}, move: () => {}, tags: () => {}, remind: () => {}, share: () => {}, tpl: () => {}, del: () => {}, smart: [] };
+    o.mo = n ? {
+      offerTasks: s.sheet === 'more' && !limit && n.blocks.some(b => b?.t === 'todo' || (['p','bul','num'].includes(b?.t) && b.v?.trim?.())),
+      pickTasks: () => this.askReader(true),
+      pinT: n.pin ? '取消置頂' : '置頂', pin: () => { this.togPin(n.id); this.setState({ sheet: '' }); }, archT: n.arch ? '移出封存' : '封存', arch: () => { this.togArch(n.id); this.setState({ sheet: '' }); }, lockT: n.lock ? '移出私密筆記' : '移到私密筆記', lock: () => this.lockNote(), move: () => this.setState({ sheet: 'move' }), tags: () => this.setState({ sheet: 'tags', tdraft: '' }), remind: () => this.remindSheet(), share: () => this.setState({ sheet: 'share' }), tpl: () => this.saveTpl(), del: () => this.delNote(n.id), smart: this.chips([['', '一般'], ['todo', '待辦'], ['diary', '日記'], ['idea', '靈感'], ['ledger', '帳本']], n.smart || '', (x) => this.updNote(n.id, (y) => { y.smart = x; if (x === 'diary') y.share = {}; }), '#FFC98A') } : { pinT: '', pin: () => {}, archT: '', arch: () => {}, lockT: '', lock: () => {}, move: () => {}, tags: () => {}, remind: () => {}, share: () => {}, tpl: () => {}, del: () => {}, smart: [] };
     o.pl = this.PLACES.map((p, i) => ({ n: p[2], d: p[1], c: p[3], go: () => this.pickLink(i) }));
     const lq = (s.linkQ || '').trim();
     o.nl = { q: s.linkQ || '', onQ: (e) => this.setState({ linkQ: (e && e.target ? e.target.value : '').slice(0, 20) }), list: db.notes.filter((x) => !x.del && !x.lock && x.id !== (n && n.id) && (!lq || (x.title || '').indexOf(lq) >= 0)).slice(0, 14).map((x) => ({ n: x.title || '未命名', d: this.fmtAgo(x.at), go: () => this.pickLink(x.id) })) }; o.nl.none = !o.nl.list.length;

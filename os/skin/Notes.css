@@ -110,7 +110,13 @@ html.wk .sc-host[data-sc-name="Notes"] :is(.ta, .clamp3) { text-autospace: norma
   display:block; border-radius:15px; padding:13px 14px; background:var(--nr-tone)
 }
 .nr-dialog .nr-piece {display:flex; gap:12px;align-items:flex-start;cursor:pointer}
-.nr-dialog .nr-piece + .nr-piece {margin-top:8px}
+.nr-dialog .nr-piece + .nr-piece,.nr-dialog .nr-review-row + .nr-review-row {margin-top:8px}
+.nr-dialog .nr-piece>span,.nr-dialog .nr-inactive {min-width:0}
+.nr-dialog .nr-field {display:block}
+.nr-dialog .nr-inactive {display:block;cursor:default;background:transparent;border:1px solid var(--wk-line,#bbc5d44a)}
+.nr-dialog .nr-inactive small {font-weight:700}
+.nr-dialog .nr-count {font-size:14px;color:var(--wk-ink-2,#454f5e)}
+.nr-dialog .nr-card .nr-help {margin-top:6px}
 .nr-dialog .nr-piece:has(:checked) {box-shadow:inset 0 0 0 1.5px currentColor}
 .nr-dialog .nr-piece input {width:21px;height:21px;flex:none;margin:0;accent-color:var(--wk-ink,#1b2840)}
 .nr-dialog .nr-raw {white-space:pre-wrap;unicode-bidi:plaintext;user-select:text;-webkit-user-select:text}
