@@ -416,9 +416,9 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
           assert.ok(REOPEN.includes(p)||files.has(p.slice(scope.length)),file+' needs '+m[1]);
         }
       }
-      for (const file of ['runtime.mjs','table-brief.mjs','store.mjs','browser.mjs','events.mjs'])
+      for (const file of ['runtime.mjs','calendar-access.mjs','table-brief.mjs','store.mjs','browser.mjs','events.mjs'])
         assert.ok(files.has('os/flow/'+file));
-      for (const file of ['bootstrap.mjs','studio.mjs','tasks.mjs','cloud-metrics.mjs','team-panel.mjs','brief-panel.mjs','validate-worker.mjs'])
+      for (const file of ['bootstrap.mjs','studio.mjs','calendar-panel.mjs','tasks.mjs','cloud-metrics.mjs','team-panel.mjs','brief-panel.mjs','validate-worker.mjs'])
         assert.equal(files.has('os/flow/'+file),entry===flow);
     }
     assert.ok(REOPEN.includes(scope+'yw-widgets.js'));

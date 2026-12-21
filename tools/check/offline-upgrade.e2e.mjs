@@ -238,7 +238,8 @@ async function sendWhileOffline(chat){
 const checkNotes=process.env.OFFLINE_NOTES==='1';
 const audio=process.env.OFFLINE_AUDIO==='1'?await import('./offline-audio.mjs'):null;
 const deviceApps=['1','bottle'].includes(process.env.OFFLINE_DEVICE)?await import('./offline-device.mjs'):null;
-const agent=process.env.OFFLINE_AGENT==='1'?await import('./offline-agent.mjs'):null;
+const flowCalendar=process.env.OFFLINE_FLOW_CALENDAR==='1';
+const agent=flowCalendar||process.env.OFFLINE_AGENT==='1'?await import('./offline-agent.mjs'):null;
 const widgets=process.env.OFFLINE_WIDGETS==='1'?await import('./offline-widgets.mjs'):null;
 const artworks=process.env.OFFLINE_ARTWORKS==='1'?await import('./offline-artworks.mjs'):null;
 const stage=process.env.OFFLINE_STAGE==='1'?await import('./offline-stage.mjs'):null;
@@ -342,6 +343,16 @@ async function checkChat(expected) {
     if (agent && expected===build) {
       report.agent=await agent.verify(page,build,()=>boot(build));
       pass('Flow 舊草稿與未核准任務離線保留，重開不沿用檢視票據，逐次確認才產生一次結果');
+      if(flowCalendar){
+        const {prepareAngel}=await import('./angel-fixture.mjs');
+        const {flowCalendar:backup,reopenCalendar}=await import('./flow-calendar.mjs');
+        await prepareAngel(page);
+        const result=await backup(page,{offline:true});
+        await boot(build);
+        await reopenCalendar(page,result);
+        await boot(build);
+        pass('換版斷網後只讀取核准的行程，冷啟動可下載相同備份。清除工作流紀錄保留原始待辦。');
+      }
     }
     if (widgets && expected===build) {
       report.widgets=await widgets.verify(page,build,report.originalWidgets,()=>boot(build));
@@ -1004,7 +1015,8 @@ try {
     await page.goto(base+'/check.html');
     pass('模組書庫更新中斷時保留上一版，離線重開仍可讀取舊稿');
   }
-  if(agent)for(drop of ['os/flow/tasks.mjs','os/flow/cloud-metrics.mjs']){
+  if(agent)for(drop of ['os/flow/tasks.mjs','os/flow/cloud-metrics.mjs',
+    ...flowCalendar?['os/flow/calendar-access.mjs','os/flow/calendar-panel.mjs']:[]]){
     const state=await update();
     report.agentInterrupted={state,previous:await shell(old)};
     assert.equal(state,'redundant','必須保留有完整執行器與編輯器的上一版');
