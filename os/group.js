@@ -55,7 +55,7 @@
 
   // ---------- 資料 ----------
   function loadAll() {
-    return Promise.all([api('/api/characters?view=group'), api('/api/conversations'), api('/api/providers').catch(function () { return null; })]).then(function (r) {
+    return Promise.all([api('/api/characters?view=group'), api('/api/conversations'), api('/api/providers').catch(function () { return null; }),labelsReady]).then(function (r) {
       if(S.view==='retired'||!W.isCurrentProfile())return;
       const profiles = (Array.isArray(r[0]) ? r[0] : []).filter(c=>c&&c.id);
       S.byId = Object.fromEntries(profiles.map(c=>[c.id,c]));
@@ -89,7 +89,7 @@
       if (!before) {
         S.msgs = visible;
         api(path + '/read', {body:{}}).catch(() => {});
-        return;
+        return true;
       }
       const box = $('#gmsgs'), anchor = box?.querySelector('.g-msg');
       const y = anchor?.getBoundingClientRect().top;
@@ -100,6 +100,7 @@
       repaintMsgs();
       const current = anchor && findRow(anchor.dataset.mid);
       if (current) box.scrollTop += current.getBoundingClientRect().top - y;
+      return true;
     }).catch(() => {
       if (valid()) toast('讀取群聊紀錄失敗，請重試');
     }).finally(() => { if (seq === loadSeq) fetchingOlder = false; });
@@ -136,10 +137,21 @@
   // ---------- 小元件 ----------
   function nameOf(id, g) { g = g || S.conv; if (id === 'user') return (st(g).myNick) || '你'; var c = S.byId[id]; var nk = st(g).nicknames || {}; return nk[id] || (c ? c.name : '角色'); }
   let mentionRoster;
-  import('./group-turns.mjs').then(({roster})=>{mentionRoster=roster;}).catch(()=>{});
+  // Start in parallel with the room data. Do not paint a cold thread with
+  // two identical names while WebKit is still importing the label logic.
+  const labelsReady=import('./group-turns.mjs').then(({roster})=>{mentionRoster=roster;}).catch(()=>{});
+  const labelCache=new WeakMap();
   function memberLabels(g){
+    if(!mentionRoster||!g)return;
+    const cached=labelCache.get(g);
+    if(cached?.source===S.byId && cached.settings===st(g) && cached.ids===g.members)return cached.labels;
     const members=g.members.map(id=>S.byId[id]).filter(Boolean);
-    return mentionRoster?.(members,st(g).nicknames,st(g).myNick||'你');
+    const labels=mentionRoster(members,st(g).nicknames,st(g).myNick||'你');
+    labelCache.set(g,{source:S.byId,settings:st(g),ids:g.members,labels});
+    return labels;
+  }
+  function senderLabel(id){
+    return S.conv?.members.includes(id) && S.byId[id] ? memberLabels(S.conv)?.mentionLabel(id)||nameOf(id) : nameOf(id);
   }
   function realName(id) { var c = S.byId[id]; return c ? c.name : id === 'user' ? '你' : '角色'; }
   function av(c, size, cls) {
@@ -437,8 +449,8 @@
     var foot = (reacts.length || meta.edited) ? '<span class="g-mfoot">' + esc(reacts.join(' ')) + (meta.edited ? (reacts.length ? ' · ' : '') + '已編輯' : '') + '</span>' : '';
     if (mine) return head + '<div class="g-msg me' + (same ? ' cont' : '') + '" data-mid="' + esc(m.id) + '"><div class="g-col"><div class="g-bub" tabindex="0" aria-haspopup="menu" data-mid="' + esc(m.id) + '">' + q + body + '</div>' + foot + '</div></div>';
     var col = NAMEC[Math.max(0, g.members.indexOf(m.sender)) % NAMEC.length], title = (s.titles || {})[m.sender], role = (s.roles || {})[m.sender] === 'admin';
-    return head + '<div class="g-msg' + (same ? ' cont' : '') + '" style="--nc:' + col + '" data-mid="' + esc(m.id) + '">' + (same ? '<span class="g-avsp"></span>' : '<button type="button" class="g-avbtn" data-g="who" data-id="' + esc(m.sender) + '" aria-label="' + esc(nameOf(m.sender)) + ' 的資料">' + av(c, 36) + '</button>') +
-      '<div class="g-col">' + (same ? '' : '<span class="g-nameline"><b class="g-name">' + esc(nameOf(m.sender)) + '</b>' + (role ? '<i class="g-role">管理員</i>' : '') + (title ? '<i class="g-title-b">' + esc(title) + '</i>' : '') + '</span>') + '<div class="g-bub" tabindex="0" aria-haspopup="menu" data-mid="' + esc(m.id) + '">' + q + body + '</div>' + foot + '</div></div>';
+    return head + '<div class="g-msg' + (same ? ' cont' : '') + '" style="--nc:' + col + '" data-mid="' + esc(m.id) + '">' + (same ? '<span class="g-avsp"></span>' : '<button type="button" class="g-avbtn" data-g="who" data-id="' + esc(m.sender) + '" aria-label="' + esc(senderLabel(m.sender)) + ' 的資料">' + av(c, 36) + '</button>') +
+      '<div class="g-col">' + (same ? '' : '<span class="g-nameline"><b class="g-name">' + esc(senderLabel(m.sender)) + '</b>' + (role ? '<i class="g-role">管理員</i>' : '') + (title ? '<i class="g-title-b">' + esc(title) + '</i>' : '') + '</span>') + '<div class="g-bub" tabindex="0" aria-haspopup="menu" data-mid="' + esc(m.id) + '">' + q + body + '</div>' + foot + '</div></div>';
   }
   // ---------- 群紅包（WARMTH PAY）：從你的錢包發，群裡的角色陸續領；沒人領的 24 小時後退回 ----------
   var GPMODE = { random: '拼手氣', equal: '平均', target: '指定成員' };
@@ -684,7 +696,7 @@
     updateStop();
   }
   function refreshStrip() { if (S.view !== 'room') return; var d = $('#gdraft'); S.draft = d ? d.value : S.draft; render(); }
-  function openGroup(id) {
+  function openGroup(id, source) {
     var g = S.groups.filter(function (x) { return x.id === id; })[0];
     if (!g) return;
     olderCursor = null;
@@ -695,7 +707,14 @@
     }).catch(()=>{});
     S.conv = g; S.msgs = []; S.typing = {}; S.draft = drafts.get(id); S.reply = null; S.view = 'room'; render();
     if (S.draft) autosize($('#gdraft'));
-    loadMsgs().then(function () { if (active(id) && S.view === 'room') { repaintMsgs(); scrollEnd(); scheduledActivity(); } });
+    return loadMsgs().then(function (ok) {
+      if (!ok || !active(id) || S.view!=='room') return false;
+      repaintMsgs();
+      // Looking up a message must not launch an activity or generate a reply.
+      if (source!=='find') { scrollEnd(); scheduledActivity(); }
+      else STK?.release();
+      return true;
+    });
   }
   const retries = new Map();
   function send(textOverride) {
@@ -814,7 +833,7 @@
     registerMenu('.g-bub[data-mid], .xe-card[data-mid]', node=>messageActions(node.dataset.mid));
   }).catch(()=>toast('訊息選單載入失敗，請重新整理'));
 
-  var sheetOn = null;
+  var sheetOn = null, dismissLookup = null;
   function sheet(html, label, onAct, cls) {
     closeSheet(true);
     var sh = $('#gsheet');
@@ -825,6 +844,12 @@
     return sh;
   }
   function closeSheet(now) {
+    if (dismissLookup) {
+      const clear=dismissLookup;
+      dismissLookup=null;
+      clear();
+      now=true;
+    }
     var sh = $('#gsheet'); if (sh.hidden) return;
     sheetOn = null; sh.classList.remove('in');
     if (now) { sh.hidden = true; sh.innerHTML = ''; return; }
@@ -966,30 +991,117 @@
     go(def);
   }
   // 搜尋（這個群）
+  const findText=k=>WarmthI18n.t('find.'+k);
+  let visible=false, findSeq=0, pending=null;
   function openSearch(q0) {
-    var g = S.conv;
-    sheet(sheetHead('搜尋聊天紀錄', g ? '「' + (g.title || '群組') + '」' : '') + '<div class="g-sbody"><label class="g-search in">' + ico(I.search) + '<input type="search" data-in="sq" value="' + esc(q0 || '') + '" placeholder="關鍵字" enterkeyhint="search" data-first></label><label class="g-fld"><span>或選日期</span><input type="date" data-in="sd"></label><button type="button" class="g-btn p g-wide" data-sx="go">搜尋</button><div class="g-results"></div></div>', '搜尋', function (k, b) {
-      if (k === 'go') doSearch();
-      else if (k === 'hit') { closeSheet(); var id = b.getAttribute('data-id'), el = findRow(id); if (el) { if (STK) STK.release(); el.scrollIntoView({ block: 'center', behavior: REDUCE ? 'auto' : 'smooth' }); el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 1600); } else toast('這則在比較早的紀錄裡'); }
+    if (!S.conv || !['room','info'].includes(S.view)) return;
+    const room=S.conv.id, owner=W.draftOwner(), title=findText('history');
+    const sh=sheet(sheetHead(title,S.conv.title||'')+
+      '<div class="g-sbody g-history">'+
+      '<label class="g-search in">'+ico(I.search)+'<input type="search" maxlength="96" data-in="sq" placeholder="'+esc(findText('search'))+'" aria-label="'+esc(title)+'" enterkeyhint="search" autocomplete="off" data-first></label>'+
+      '<label class="g-fld"><span>'+esc(findText('day'))+'</span><input type="date" min="1970-01-01" max="9999-12-31" data-in="sd"></label>'+
+      '<button type="button" class="g-btn p g-wide" data-sx="go" disabled>'+esc(findText('search'))+'</button>'+
+      '<div class="g-results" aria-live="polite"><p class="g-hint">'+esc(findText('loading'))+'</p></div></div>',title,()=>{});
+    const host=$('.g-history',sh);
+    let stop;
+    const current=()=>host.isConnected && active(room) && visible && W.draftOwner()===owner && W.isCurrentProfile();
+    dismissLookup=()=>{stop?.();};
+    $('.g-history [data-in=sq]',sh).value=String(q0||'').slice(0,96);
+    import('./finder/group.mjs').then(({mountHistory})=>{
+      if(!current())return;
+      stop=mountHistory({host,room,request:api,active:current,select:found=>{
+        if(!current())return;
+        closeSheet(true);
+        if (S.view==='info'){S.view='room';render();}
+        locate(found,++findSeq);
+      }});
+    }).catch(()=>{
+      if(!current())return;
+      $('.g-results',host).textContent=findText('failed');
+      const button=$('[data-sx=go]',host);
+      button.disabled=false;
+      button.textContent=findText('retry');
+      button.onclick=()=>openSearch($('[data-in=sq]',host).value);
     });
-    var inp = $('[data-in="sq"]'); if (inp) WarmthSearch.bind(inp, doSearch);
-    if (q0) doSearch();
   }
-  function doSearch() {
-    var g = S.conv, q = (($('[data-in="sq"]') || {}).value || '').trim(), d = ($('[data-in="sd"]') || {}).value, box = $('.g-results');
-    if (!g || !box) return;
-    if (!q && !d) { box.innerHTML = '<p class="g-hint">輸入關鍵字或選日期</p>'; return; }
-    box.innerHTML = '<p class="g-hint">搜尋中…</p>';
-    var p = d ? api('/api/conversations/' + encodeURIComponent(g.id) + '/messages?limit=100&before=' + (new Date(d + 'T00:00:00').getTime() + 864e5)).then(function (rows) { var s0 = new Date(d + 'T00:00:00').getTime(); return (rows || []).filter(function (m) { return m.createdAt >= s0 && (m.kind === 'text' || m.kind === 'voice') && (!q || WarmthSearch.fold(m.content).includes(WarmthSearch.fold(q))); }).map(function (m) { return { id: m.id, sender: m.sender, text: m.content, createdAt: m.createdAt }; }); })
-      : api('/api/conversations/' + encodeURIComponent(g.id) + '/search?q=' + encodeURIComponent(q));
-    p.then(function (r) {
-      var arr = (Array.isArray(r) ? r : []).slice(0, 60);
-      if (!arr.length) { box.innerHTML = '<p class="g-hint">沒有找到' + (q ? '「' + esc(q) + '」' : '') + '</p>'; return; }
-      box.innerHTML = '<p class="g-hint">' + WarmthI18n.searchCount(arr.length) + '</p>' + arr.map(function (m) {
-        var t = WarmthSearch.mark(m.text || m.content, q, esc);
-        return '<button type="button" class="g-hit" data-sx="hit" data-id="' + esc(m.id) + '"><span><b>' + esc(m.sender === 'user' ? '你' : nameOf(m.sender)) + '</b><em>' + esc(dayLabel(m.createdAt) + ' ' + hm(m.createdAt)) + '</em></span><p>' + t + '</p></button>';
-      }).join('');
-    }, function (e) { box.innerHTML = '<p class="g-hint">搜尋失敗：' + esc(e.message) + '</p>'; });
+  function showOriginal(record,here){
+    const title=findText('older');
+    const by=record.sender==='user'?findText('you'):senderLabel(record.sender);
+    const sh=sheet(sheetHead(title,by+' · '+WarmthI18n.chatDate(record.createdAt,'detail'))+
+      '<div class="g-sbody g-original"><p></p></div>',title,()=>{});
+    const node=$('.g-original p',sh);
+    node.textContent=record.text;
+    let timer;
+    const check=async()=>{
+      if(!node.isConnected)return;
+      try {
+        const r=here()&&await api('/api/core/find',{body:{op:'check',tokens:[record.review]}});
+        if(!node.isConnected)return;
+        if(here()&&r?.current){timer=setTimeout(check,1500);return;}
+      }catch{/* Hide the original whenever a fresh permission check fails. */}
+      if(node.isConnected){closeSheet(true);toast(findText('expired'));}
+    };
+    timer=setTimeout(check,1500);
+    dismissLookup=()=>{clearTimeout(timer);node.textContent='';};
+  }
+  async function locate({id,mid,review},seq){
+    const owner=W.draftOwner();
+    const here=()=>visible && seq===findSeq && active(id) && S.view==='room' &&
+      owner===W.draftOwner() && W.isCurrentProfile();
+    const idle=()=>here() && $('#gsheet').hidden;
+    const source=full=>api('/api/core/find',{body:{op:'source',token:review,full}});
+    try{
+      if(!idle())return;
+      let row=findRow(mid);
+      for(let page=0;!row && olderCursor && page<2;page++){
+        if(!await loadMsgs(true))break;
+        if(!idle())return;
+        row=findRow(mid);
+      }
+      if(!idle())return;
+      if(row){
+        const verified=await source(false);
+        if(!idle())return;
+        if(verified.mid!==mid||verified.id!==id)throw Error('find_changed');
+        row=findRow(mid);
+        if(row && !msgById(mid)?.meta?.recalled){
+          STK?.release();
+          row.scrollIntoView({block:'center',behavior:'instant'});
+          row.classList.add('flash');
+          setTimeout(()=>row.classList.remove('flash'),2000);
+          return;
+        }
+      }
+      const record=await source(true);
+      if(!idle())return;
+      if(record.conversationId!==id||record.id!==mid)throw Error('find_changed');
+      showOriginal(record,here);
+    }catch{if(idle())toast(findText('expired'));}
+  }
+  // Inbox navigation uses the normal scheduled-activity path. A search
+  // receipt opens a read-only visit and never starts a role's activity.
+  async function visitResult(token,initial=false){
+    const owner=W.draftOwner(),seq=++findSeq,from=S.view,prior=S.conv?.id;
+    const current=()=>visible && seq===findSeq && W.isCurrentProfile() && W.draftOwner()===owner;
+    function available(){
+      if(!current() || S.view!==from || S.conv?.id!==prior)return false;
+      if(!['room','list'].includes(from)||S.reply||!$('#gsheet').hidden){
+        toast(findText('editing'));
+        return false;
+      }
+      return true;
+    }
+    if(!available())return;
+    try{
+      if(!initial)await loadAll();
+      if(!available())return;
+      const found=await W.findIntent.resolve(token);
+      if(!available())return;
+      if(!S.groups.some(room=>room.id===found.id))throw Error('find_changed');
+      if(!await openGroup(found.id,'find')||!current()||!active(found.id))return;
+      if(found.mid)await locate(found,seq);
+      else scrollEnd();
+    }catch{if(current())toast(findText('expired'));}
   }
 
   // ---------- 工具列：接龍、群活動、劇情 ----------
@@ -1175,7 +1287,22 @@
       S.typing[ev.sender] = !!ev.on; if (S.view === 'room') repaintMsgs(true);
     } else if (ev.type === 'messages_removed') loadMsgs().then(function () { if (S.view === 'room') repaintMsgs(); });
   });
+  W.onVisibility(show=>{
+    visible=show;
+    if(!show){
+      ++findSeq;
+      pending=null;
+      if(dismissLookup)closeSheet(true);
+      return;
+    }
+    if(S.loading||S.view==='retired')return;
+    const token=pending||W.findIntent?.take();
+    pending=null;
+    if(token)visitResult(token);
+  });
   W.onOwnerChange(()=>{
+    ++findSeq;
+    pending=null;
     cd=null;
     retries.clear();
     S.conv=null;S.chars=[];S.groups=[];S.byId={};S.directs=[];S.msgs=[];S.reply=null;S.draft='';
@@ -1188,7 +1315,13 @@
     if(S.view==='retired')return;
     var want = null; try { want = sessionStorage.getItem('warmth.group.open'); sessionStorage.removeItem('warmth.group.open'); } catch (e) { want = null; }
     var pre = null; try { pre = sessionStorage.getItem('warmth.group.new'); sessionStorage.removeItem('warmth.group.new'); } catch (e) { pre = null; }
-    if(new URLSearchParams(location.search).get('new')==='1'){cd=newDraft();S.view='create';render();}
+    const token=W.findIntent?.take();
+    if(token){
+      render();
+      if(visible)visitResult(token,true);
+      else pending=token;
+    }
+    else if(new URLSearchParams(location.search).get('new')==='1'){cd=newDraft();S.view='create';render();}
     else if (want && S.groups.some(function (g) { return g.id === want; })) openGroup(want);
     else if (pre && S.byId[pre]?.available) { cd = newDraft(); cd.members = [pre]; S.view = 'create'; render(); }
     else render();

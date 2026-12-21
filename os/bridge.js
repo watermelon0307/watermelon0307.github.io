@@ -1366,14 +1366,14 @@
     send({page,token}={}){
       const owner=draftOwner();
       if(!host || PAGE!=='Home' || !owner || !validVisit(token) ||
-          !['Files','LifeFile','Main'].includes(page))return false;
+          !['Files','LifeFile','Main','Group'].includes(page))return false;
       try{
         TOP[findKey]=JSON.stringify({owner,page,token,at:Date.now()});
         return true;
       }catch{return false;}
     },
     take(){
-      if(!host || !['Files','LifeFile','Main'].includes(PAGE))return null;
+      if(!host || !['Files','LifeFile','Main','Group'].includes(PAGE))return null;
       try {
         const raw=TOP[findKey];
         if(typeof raw!=='string')return null;

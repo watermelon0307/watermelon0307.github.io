@@ -4,7 +4,7 @@ import '../i18n.js'
 
 const i18n=window.WarmthI18n
 const t=k=>i18n.t('find.'+k)
-const scopes=['roles','files','messages']
+const scopes=['roles','files','messages','groups']
 const queryText=s=>s.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu,' ').replace(/\s+/gu,' ').trim()
 function el(tag,name,text){
   const node=document.createElement(tag)
@@ -23,7 +23,8 @@ function action(name,label,fn){
 // should keep the result list available, not send the user to a blank frame.
 async function offlineReady(page){
   if(navigator.onLine!==false||page==='Main')return true
-  const docs=page==='LifeFile'?['LifeFile.html','lifefile.js?v=20261221find']:['Files.html','files.mjs']
+  const docs=page==='Group'?['Group.html','group.js','group-info.js','group.css','finder/group.mjs']:
+    page==='LifeFile'?['LifeFile.html','lifefile.js?v=20261221find']:['Files.html','files.mjs']
   try{
     if(window.top.document.querySelector('.wos-win.ready[data-page="'+page+'"] iframe'))return true
     const id=window.top.document.querySelector('meta[name=yw-build]')?.content
@@ -137,7 +138,7 @@ export function mount({W,pane,esc,visit}){
   }
   function row(item,q){
     const b=action('hl-hit',null,e=>open(item,b,e.detail===0))
-    const message=item.kind==='message'
+    const message=item.kind==='message'||item.kind==='group'
     const name=el('span','hl-name'),first=el('span','hl-first')
     name.append(mark(item.title,message?'':q))
     if(item.ordinal)name.append(el('small','hl-ordinal',' #'+i18n.number(item.ordinal)))
@@ -147,9 +148,12 @@ export function mount({W,pane,esc,visit}){
     if(message){
       const preview=el('span','hl-text')
       if(item.me)preview.append(el('span','hl-by',t('you')+' · '))
+      else if(item.author)preview.append(el('bdi','hl-by',item.author+' · '))
       preview.append(mark(item.text,q))
       b.append(preview)
       if(item.branch)b.append(el('bdi','hl-path',item.branch))
+    }else if(item.kind==='room'){
+      b.append(el('bdi','hl-path',t('members').replace('{n}',i18n.number(item.members))))
     }else{
       b.append(el('bdi','hl-path',item.kind==='role'?t('profile'):
         i18n.t('files.'+item.kind)+' · '+(item.parent||t('root'))))
@@ -227,7 +231,7 @@ export function mount({W,pane,esc,visit}){
     clear.hidden=!input.value
     if(scope==='apps')return
     if(!q||composing){
-      if(!q)notice(({roles:'people',files:'titles',messages:'privacy'})[scope]||'hint')
+      if(!q)notice(({roles:'people',files:'titles',messages:'privacy',groups:'groupHint'})[scope]||'hint')
       return
     }
     results.setAttribute('aria-busy','true')

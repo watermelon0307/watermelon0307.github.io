@@ -61,7 +61,7 @@ await withAngel(async page=>{
   assert.equal(await page.evaluate(()=>YWVecMemApp.db.raw.findRevision),revision)
   await choose('messages')
   await home.locator('.hl-text mark').waitFor()
-  assert.equal(await page.evaluate(()=>probe.calls.filter(v=>v==='search').length),3)
+  assert.equal(await page.evaluate(()=>probe.calls.filter(v=>v==='search').length),4)
   await hold('search')
   await input.fill('傳來')
   await held()
@@ -100,7 +100,7 @@ await withAngel(async page=>{
         pane.scrollWidth-pane.clientWidth,Math.min(...choices.map(b=>b.clientWidth)),
         Math.round(pane.getBoundingClientRect().right)-innerWidth]
     })
-    assert.equal(sizes[0],5)
+    assert.equal(sizes[0],6)
     assert.ok(sizes[1]<=1&&sizes[3]<=1,lang+' '+JSON.stringify(sizes))
     assert.ok(sizes[2]>=44)
     await close()
