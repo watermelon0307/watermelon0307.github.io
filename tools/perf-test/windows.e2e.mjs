@@ -404,11 +404,17 @@ try {
   await page.route(base+'/intro/**',route=>route.fulfill({contentType:'text/html',body:'offline gate'}))
   // The inline gate immediately replaces the old navigation. Chromium may
   // abort that navigation before Playwright observes its first commit.
-  // Subscribe before the reload and verify the committed destination itself.
+  // waitForURL can reject on the first abort. Observe the committed main
+  // frame instead, still requiring the actual target and its loaded body.
   await Promise.all([
-    page.waitForURL(url=>url.origin===base&&url.pathname==='/intro/'&&url.searchParams.get('next')==='/'),
+    page.waitForEvent('framenavigated',{predicate:frame=>{
+      if(frame!==page.mainFrame())return false
+      const url=new URL(frame.url())
+      return url.origin===base&&url.pathname==='/intro/'&&url.searchParams.get('next')==='/'
+    }}),
     page.evaluate(()=>{ setTimeout(()=>location.reload(),0) })
   ])
+  await page.waitForLoadState('load')
   assert.equal(await page.locator('body').innerText(),'offline gate')
   console.log('✓ unsigned reload redirects to intro')
   assert.deepEqual(errors,[])

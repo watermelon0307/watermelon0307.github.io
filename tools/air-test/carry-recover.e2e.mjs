@@ -4,10 +4,17 @@ import {withAngel} from '../check/angel-fixture.mjs';
 import {width,viewport,storyServer} from './story-fixture.mjs';
 
 const media=storyServer();
-let mode='retry',arrive,release,held;
+let mode='retry',arrive,release,held,returnError;
+const minimized=new Promise(resolve=>{returnError=resolve;});
 const server={mobileTouch:true,async serve(req,res,name){
   if(name==='os/air/weather.mp3'){
-    if(mode==='retry'){res.writeHead(503).end();return true;}
+    if(mode==='retry'){
+      // Wait for the real hide action before sending the error, otherwise
+      // a busy browser can close the error sheet after it has reopened.
+      await minimized;
+      if(!res.destroyed)res.writeHead(503).end();
+      return true;
+    }
     if(mode==='wait'){
       arrive();
       await held;
@@ -47,6 +54,8 @@ await withAngel(async page=>{
   try{
     await show();await playing('tide1');
     await tap('hide');
+    await sheet.waitFor({state:'hidden'});
+    returnError();
     await controls('toggle').filter({hasText:'重試'}).waitFor({timeout:18000});
     assert.equal(await sheet.locator('h2').innerText(),'三點，山頂有海');
     assert.equal(await controls('through').inputValue(),'tide3');
@@ -81,5 +90,5 @@ await withAngel(async page=>{
     console.log('OS radio',await page.evaluate(()=>[WarmthOS.music.state.radio,
       document.querySelector('#wos-fm [role=status]')?.textContent]),mode,[...new Set(media.editions)]);
     throw e;
-  }finally{release?.();}
+  }finally{returnError();release?.();}
 },viewport,null,server);
