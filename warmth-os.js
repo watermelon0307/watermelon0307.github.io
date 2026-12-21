@@ -18,7 +18,7 @@
   // 動態廣場及仍由舊 App 提供的系統畫面（來電、AI 與語音、外部服務、清除資料）；其他路由一律回到 WARMTH OS
   const LEGACY_OK = /^#\/(studio|call\/[^/?#]+|me\/(mcp|diagnostics)(\/[^?#]*)?|feed(?:\/(?:explore|clubs|notes|me|settings|saved|messages(?:\/[^/?#]+)?|u\/[^/?#]+))?)(\?[^#]*)?$/;
   // 已經搬進 WARMTH OS 的舊頁面：舊 App 或舊連結要去那裡時，改開新的畫面
-  const MOVED = [[/^#\/me\/ai(\/|\?|$)/, "AI"], [/^#\/group\/new(?:\?|$)/,"Group"]];
+  const MOVED = [[/^#\/me\/ai(\/|\?|$)/, "AI"], [/^#\/group\/new(?:\?|$)/,"Group"], [/^#\/life\/todos(?:\?|$)/,"Settings#todo"]];
   const movedUrl = page => urlOf(page)+(page==="Group"?"?new=1":"");
   const movedPage = (h) => { for (const [re, p] of MOVED) if (re.test(h || "")) return p; return ""; };
   const CALL_RE = /^#\/call\/[^/?#]+/;

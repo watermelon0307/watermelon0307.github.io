@@ -255,7 +255,8 @@ const isles=process.env.OFFLINE_ISLES==='1'?await import('./offline-isles.mjs'):
 const voyage=process.env.OFFLINE_VOYAGE==='1'?await import('./offline-voyage.mjs'):null;
 const play=process.env.OFFLINE_PLAY==='1'?await import('./offline-play.mjs'):null;
 const table=process.env.OFFLINE_TABLE==='1'?await import('./offline-table.mjs'):null;
-const workspace=process.env.OFFLINE_WORKSPACE==='1'?await import('./offline-workspace.mjs'):null;
+const todoEditor=process.env.OFFLINE_TODOS==='1';
+const workspace=todoEditor||process.env.OFFLINE_WORKSPACE==='1'?await import('./offline-workspace.mjs'):null;
 const roleApps=process.env.OFFLINE_ROLES==='1'?await import('./offline-roles.mjs'):null;
 const applications=process.env.OFFLINE_APPS==='1'?await import('./offline-apps.mjs'):null;
 const imports=['os/Notes.dc.html','os/notes-merge.js','os/skin/Notes.css','os/demo-chars.js'];
@@ -409,6 +410,21 @@ async function checkChat(expected) {
     if (workspace && expected===build) {
       report.workspace=await workspace.verify(page,build,()=>boot(build));
       pass('工作空間離線更新後重開，釘選待辦和隨手記可讀寫、停用分享仍生效');
+      if(todoEditor){
+        const {prepareAngel}=await import('./angel-fixture.mjs');
+        const {verifyTasks}=await import('./todo-workspace.mjs');
+        await prepareAngel(page);
+        await verifyTasks(page,{offline:true});
+        await boot(build);
+        const tasks=await page.evaluate(async()=>{
+          const response=await fetch('/api/todos');
+          const list=(await response.json()).todos;
+          return [list.some(t=>t.title==='留一份備用書單'&&t.revision&&!t.doneAt),
+            list.some(t=>t.title==='挑三本詩集帶去讀書會'),navigator.onLine];
+        });
+        assert.deepEqual(tasks,[true,false,false]);
+        pass('斷網時改期、另存衝突草稿與撤銷待辦回應，冷啟動後沒有恢復已刪除的內容');
+      }
     }
     if (roleApps && expected===build) {
       report.roleApps=await roleApps.visit(page,build);
@@ -1003,6 +1019,14 @@ try {
     pass(drop+' 更新中斷時，離線重開舊版仍保留草稿與待核准狀態');
   }
   if(workspace){
+    if(todoEditor){
+      for(const file of ['yw-todo.js','os/todo-core.js','os/todo-editor.css']){
+        drop=file;
+        assert.equal(await update(),'redundant',file);
+        assert.deepEqual(await shell(old),report.original);
+        assert.equal((await shell(build)).files,0);
+      }
+    }
     drop='os/workspace.js';
     const state=await update();
     report.workspaceInterrupted={state,previous:await shell(old)};

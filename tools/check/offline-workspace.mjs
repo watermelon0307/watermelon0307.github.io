@@ -74,6 +74,7 @@ export async function rollback(page){
   return current;
 }
 export async function verify(page,build,restart){
+  const expectedFiles=[...files,'yw-todo.js','os/todo-editor.css','os/Settings.dc.html','os/settings-hub.js'];
   const hashes=await page.evaluate(async({build,files})=>{
     const cache=await caches.open('yw-shell-'+build);
     const values={};
@@ -84,8 +85,8 @@ export async function verify(page,build,restart){
       values[path]=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
     }
     return values;
-  },{build,files});
-  for(const path of files)assert.equal(hashes[path],createHash('sha256').update(await readFile(new URL('../../'+path,import.meta.url))).digest('hex'),path);
+  },{build,files:expectedFiles});
+  for(const path of expectedFiles)assert.equal(hashes[path],createHash('sha256').update(await readFile(new URL('../../'+path,import.meta.url))).digest('hex'),path);
   const frame=await enter(page);
   const before=await state(frame);
   assert.deepEqual(before,start);

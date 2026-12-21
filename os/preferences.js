@@ -27,7 +27,13 @@
       if (!changed) return true;
       const raw = JSON.stringify(data);
       localStorage.setItem(key,raw);
-      return localStorage.getItem(key) === raw;
+      const stored = localStorage.getItem(key) === raw;
+      // A settings page in another window raises 'storage'. An in-shell
+      // privacy change must remove local previews in this window too.
+      if (stored && patch.preview === 'name') {
+        try { root.dispatchEvent(new Event('yw:notify-privacy')); } catch {}
+      }
+      return stored;
     } catch (_) { return false; }
   }
   // 延用既有鍵，避免舊版與不同入口同時保存兩份偏好。

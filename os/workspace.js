@@ -179,7 +179,7 @@
     }
     const sum = [];
     if (S.week && S.week.d) { const n = S.week.d.items.filter((i) => i.date === ymdOf(today())).length; sum.push(n ? '今天 ' + n + ' 個安排' : '今天沒有排定的安排'); }
-    if (S.todos && S.todos.list) { const n = S.todos.list.filter((x) => x.doneAt == null).length; sum.push(n ? n + ' 件待辦還沒做' : S.todos.list.length ? '待辦都做完了' : '還沒有待辦'); }
+    if (S.todos && S.todos.list) { const n = S.todos.open; sum.push(n ? n + ' 件待辦還沒做' : S.todos.done ? '待辦都做完了' : '還沒有待辦'); }
     $('ws-hero').innerHTML = '<p class="wk-kicker">' + ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][d.getDay()] + ' · ' + p2(d.getMonth() + 1) + '.' + p2(d.getDate()) + '</p>' +
       '<h2 class="ws-date">' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日<span>週' + WD[d.getDay()] + '</span></h2>' +
       (sum.length ? '<p class="ws-sum">' + esc(sum.join(' · ')) + '</p>' : '') + stats;
@@ -220,7 +220,7 @@
     const meta = [due ? '<span' + (late ? ' class="late"' : '') + '>' + esc(due + (late ? ' · 過期了' : '')) + '</span>' : '', by ? '<span class="by">' + esc(by) + '</span>' : ''].filter(Boolean).join('');
     return '<li class="ws-td' + (done ? ' done' : '') + '" data-id="' + esc(t.id) + '">' +
       '<button type="button" class="ws-ck" role="checkbox" aria-checked="' + done + '" data-a="todo-tog" data-id="' + esc(t.id) + '"' + (busy ? ' disabled' : '') + ' aria-label="' + esc((done ? '改回還沒做：' : '做完了：') + t.title) + '"><i>' + svg('check') + '</i></button>' +
-      '<div class="ws-td-m"><span class="ws-td-t">' + esc(t.title) + '</span>' + (meta ? '<span class="ws-td-s">' + meta + '</span>' : '') + '</div>' +
+      '<button type="button" class="ws-td-m" data-a="todo-edit" aria-label="' + esc('編輯 ' + t.title) + '" data-id="' + esc(t.id) + '"' + (busy ? ' disabled' : '') + '><span class="ws-td-t">' + esc(t.title) + '</span>' + (meta ? '<span class="ws-td-s">' + meta + '</span>' : '') + '</button>' +
       (pinBtn ? '<button type="button" class="ws-pinb" data-a="pin-todo" data-id="' + esc(t.id) + '" aria-pressed="' + isPinned('todo', t.id) + '" aria-label="' + esc((isPinned('todo', t.id) ? '取消釘選：' : '釘選：') + t.title) + '">' + svg('pin') + '</button>' : '') + '</li>';
   }
   function renderTodos() {
@@ -230,13 +230,13 @@
     const t = S.todos;
     if (!t) { set('todos', wait()); return; }
     if (t.err) { set('todos', errBox('待辦', { message: t.err }, 'todos')); return; }
-    const open = t.list.filter((x) => x.doneAt == null), doneN = t.list.length - open.length;
+    const open = t.list.slice(0,Math.min(TODO_SHOW,t.open)).filter(x=>x.doneAt==null), doneN=t.done;
     const add = '<form class="ws-add" data-f="todo"><label class="ws-vh" for="ws-td-in">新增一件待辦</label><input id="ws-td-in" class="wk-input" maxlength="120" placeholder="新增一件待辦" autocomplete="off" enterkeyhint="done"' + (S.addBusy ? ' disabled' : '') + '><button type="submit" class="ws-add-b" aria-label="加進待辦"' + (S.addBusy ? ' disabled' : '') + '>' + svg('plus') + '</button></form>';
     let html = add;
-    if (!open.length) html += empty(t.list.length ? '待辦都做完了' : '還沒有待辦', t.list.length ? '做完的 ' + doneN + ' 件在「全部待辦」裡。' : '在上面寫一件，或在聊天裡請 TA 幫你記；TA 記的會寫「TA（名字）幫你加的」。');
+    if (!open.length) html += empty(doneN ? '待辦都做完了' : '還沒有待辦', t.list.length ? '做完的 ' + doneN + ' 件在「全部待辦」裡。' : '在上面寫一件，或在聊天裡請 TA 幫你記；TA 記的會寫「TA（名字）幫你加的」。');
     else {
       html += '<ul class="ws-tds">' + open.slice(0, TODO_SHOW).map((x) => todoRow(x, true)).join('') + '</ul>';
-      if (open.length > TODO_SHOW) html += '<p class="ws-more">還有 ' + (open.length - TODO_SHOW) + ' 件，' + go('Settings.dc.html#todo', '到全部待辦看') + '</p>';
+      if (t.open > TODO_SHOW) html += '<p class="ws-more">還有 ' + (t.open - TODO_SHOW) + ' 件，' + go('Settings.dc.html#todo', '到全部待辦看') + '</p>';
     }
     set('todos', html);
     const input = $('ws-td-in');
@@ -246,27 +246,30 @@
     if (!live()) { renderTodos(); renderPins(); return; }
     const ok = guard('todos');
     try {
-      const list = await TC.list(W); if (!ok()) return;
+      const pins=S.doc.pins.filter(p=>p.type==='todo' && typeof p.ref==='string' && p.ref && p.ref.length<=160).slice(0,PIN_MAX).map(p=>p.ref);
+      const result=await TC.query(W,{view:'workspace',pins}); if(!ok())return;
+      const list=result.todos;
       S.names = await TC.names(W, list, S.names); if (!ok()) return;
-      S.todos = { list };
+      S.todos = { list,open:result.open,done:result.done };
     } catch (e) { if (!ok()) return; S.todos = { err: msg(e) }; }
     renderTodos(); renderPins(); hero();
   }
   async function todoTog(id) {
+    if(!valid())return;
     const t = S.todos && S.todos.list && S.todos.list.find((x) => x.id === id);
     if (!t || S.todoBusy[id]) return;
     const done = t.doneAt == null;
     S.todoBusy[id] = true; t.doneAt = done ? Date.now() : null; renderTodos(); renderPins();
-    try { await TC.setDone(W, id, done); } catch (e) { toast('沒有改成功：' + msg(e)); }
+    try { await TC.setDone(W, id, done, t.revision); } catch (e) { if(valid())toast('沒有改成功，請核對清單。' + msg(e)); }
     delete S.todoBusy[id];
     loadTodos(); loadWeek();
   }
   async function todoAdd(input) {
     const title = String(input.value || '').trim();
-    if (!title || S.addBusy) return;
+    if (!title || S.addBusy || !valid()) return;
     S.addBusy = true; renderTodos();
     try { await TC.add(W, { title }); if (!valid()) return; S.addBusy = false; S.todoInput = ''; toast('加進待辦了'); await loadTodos(); loadWeek(); const el = $('ws-td-in'); if (el) el.focus({ preventScroll: true }); }
-    catch (e) { S.addBusy = false; S.todoInput = title; renderTodos(); toast('沒有加進去：' + msg(e)); }
+    catch (e) { if(!valid())return; S.addBusy = false; S.todoInput = title; renderTodos(); toast('尚未確認，請核對清單或重試。' + msg(e)); }
   }
 
   /* ───────── 釘選 ───────── */
@@ -361,7 +364,7 @@
     const items = w.d.items.filter((x) => x.date === sel.k);
     let list;
     if (!items.length) list = '<p class="ws-muted ws-pad">' + (S.weekDay === 0 ? '今天' : (sel.d.getMonth() + 1) + '/' + sel.d.getDate()) + '沒有排定的安排。</p>';
-    else list = '<ul class="ws-evs">' + items.slice(0, 12).map((it) => '<li class="ws-ev" data-src="' + esc(it.src) + '"><span class="ws-ev-t wk-num">' + esc(it.allDay ? '整天' : it.time || '') + '</span><div class="ws-ev-m"><span' + (it.done ? ' class="done"' : '') + '>' + esc(it.title) + '</span>' + (evSub(it) ? '<small>' + esc(evSub(it)) + '</small>' : '') + '</div>' + tag(it.label || '依資料整理', it.gen) + (TC.eventLink(it) ? '<button type="button" class="wk-btn-ghost ws-act" data-a="event" data-id="' + esc(it.id) + '" aria-label="開啟' + esc(it.title) + '">查看</button>' : '') + '</li>').join('') + '</ul>' + (items.length > 12 ? '<p class="ws-more">這天還有 ' + (items.length - 12) + ' 筆，' + go('Settings.dc.html#todo', '到完整的一週看') + '</p>' : '');
+    else list = '<ul class="ws-evs">' + items.slice(0, 12).map((it) => '<li class="ws-ev" data-src="' + esc(it.src) + '"><span class="ws-ev-t wk-num">' + esc(it.allDay ? '整天' : it.time || '') + '</span><div class="ws-ev-m"><span' + (it.done ? ' class="done"' : '') + '>' + esc(it.title) + '</span>' + (evSub(it) ? '<small>' + esc(evSub(it)) + '</small>' : '') + '</div>' + tag(it.label || '依資料整理', it.gen) + (TC.canEditEvent(it) ? '<button type="button" class="wk-btn-ghost ws-act" data-a="agenda-edit" data-id="' + esc(it.id) + '" aria-label="編輯' + esc(it.title) + '">編輯</button>' : TC.eventLink(it) ? '<button type="button" class="wk-btn-ghost ws-act" data-a="event" data-id="' + esc(it.id) + '" aria-label="開啟' + esc(it.title) + '">查看</button>' : '') + '</li>').join('') + '</ul>' + (items.length > 12 ? '<p class="ws-more">這天還有 ' + (items.length - 12) + ' 筆，' + go('Settings.dc.html#todo', '到完整的一週看') + '</p>' : '');
     const more = w.d.total > w.d.items.length ? '<p class="ws-more">這 7 天一共 ' + w.d.total + ' 筆，只載入了前 ' + w.d.items.length + ' 筆。</p>' : '';
     set('week', strip + list + more);
   }
@@ -577,7 +580,7 @@
     S.doc = doc;
     if (layout) { renderAll(); loadAll(); return; }
     renderPins();
-    if (pins) renderTodos();
+    if (pins) { renderTodos(); if(live())loadTodos(); }
     if (!draft && scratchBase !== doc.scratch) renderScratch();
     if (sheetMode === 'notes') sheetNotes();
   }
@@ -803,11 +806,15 @@
     else if (a === 'today') { S.today = null; hero(); loadToday(); }
     else if (a === 'todos') { S.todos = null; renderTodos(); loadTodos(); }
     else if (a === 'week') { S.week = null; renderWeek(); loadWeek(); }
+    else if (a === 'agenda-edit' && valid())
+      TC.editEvent(W,S.week?.d?.items.find(it=>it.id===id),()=>{ if(valid()){loadTodos();loadWeek();} },b);
     else if (a === 'event' && valid()) TC.openEvent(W, S.week?.d?.items.find(it => it.id === id));
     else if (a === 'remind') { S.remind = null; renderRemind(); loadRemind(); }
     else if (a === 'journal') { S.journal = null; renderJournal(); loadJournal(); }
     else if (a === 'share' && b.dataset.k) shareTog(b.dataset.k);
     else if (a === 'share') { S.share = null; renderShare(); loadShare(); }
+    else if (a === 'todo-edit' && valid() && !S.todoBusy[id])
+      TC.edit(W,S.todos?.list?.find(t=>t.id===id),()=>{ if(valid()){loadTodos();loadWeek();} });
     else if (a === 'todo-tog') todoTog(id);
     else if (a === 'pin-todo') { togglePin('todo', id); const f = document.querySelector('[data-a="pin-todo"][data-id="' + CSS.escape(id) + '"]'); if (f) f.focus({ preventScroll: true }); }
     else if (a === 'pin-note') { togglePin('note', id); const f = document.querySelector('[data-a="pin-note"][data-id="' + CSS.escape(id) + '"]'); if (f) f.focus({ preventScroll: true }); }

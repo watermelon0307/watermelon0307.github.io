@@ -1,0 +1,36 @@
+/* Same task sheet in Settings and Workspace. No changes to the app shells. */
+dialog.yw-td-editor {
+  box-sizing: border-box; position: fixed; inset: 0; margin: auto;
+  width: min(420px, calc(100vw - 24px)); max-width: none;
+  max-height: calc(100vh - 36px); max-height: calc(100dvh - 36px);
+  overflow: auto; overscroll-behavior: contain; padding: 0; border-radius: 22px;
+  color: var(--wk-ink, #27313d); background: var(--wk-surface-solid, white);
+  border: 1px solid var(--wk-line, #e4e7eb); box-shadow: var(--wk-float-shadow);
+  font: 400 14px/1.5 var(--wk-sans, system-ui);
+}
+.yw-td-editor::backdrop { background: rgba(25,34,50,.37); }
+.yw-td-editor [hidden] { display: none !important; }
+.yw-td-editor form { margin: 0; padding: clamp(15px, 5vw, 23px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.yw-td-editor h2 { margin: 0; color: inherit; font: 600 19px/1.35 var(--wk-sans,system-ui); }
+.yw-td-editor label { display: block; min-width: 0; color: var(--wk-ink-2, #5d6b7b); font-weight: 500; }
+.yw-td-editor :is(input,textarea) {
+  display: block; box-sizing: border-box; margin: 5px 0 0; width: 100%; min-width: 0; max-width: 100%;
+  min-height: 44px; padding: 9px 11px; resize: vertical; text-align: start;
+  font: 400 16px/1.4 var(--wk-sans,system-ui); border-radius: 12px;
+  border: 1px solid var(--wk-line-2, #cdd6de); color: var(--wk-ink, #27313d);
+  background: var(--wk-surface-solid-2, #f1f4f8);
+}
+.yw-td-editor :is(.td-controls,.td-actions) { display: flex; flex-wrap: wrap; gap: 8px; }
+.yw-td-editor button {
+  border: none; border-radius: 12px; cursor: pointer; box-sizing: border-box;
+  margin: 0; padding: 8px 12px; min-height: 44px; color: inherit;
+  font: 500 14px/1.4 var(--wk-sans,system-ui); background: var(--wk-surface-2,#eef3f8);
+}
+.yw-td-editor .td-actions button { flex: 1; }
+.yw-td-editor button.td-primary { color: var(--wk-btn-ink,white); background: var(--wk-btn,#476887); }
+.yw-td-editor :disabled { opacity: .58; cursor: default; }
+.yw-td-editor :focus-visible { outline: 2px solid var(--wk-acc,#476887); outline-offset: 2px; }
+.yw-td-editor p { margin: 0; font-size: 13px; color: var(--wk-ink-2, #5d6b7b); overflow-wrap: anywhere; }
+.yw-td-editor .td-status { color: var(--wk-bad, #a83332); }
+.yw-td-editor .td-status:empty { display: none; }
+.yw-td-editor [aria-busy=true] .td-status { color: inherit; }
