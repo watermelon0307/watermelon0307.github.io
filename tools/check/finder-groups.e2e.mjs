@@ -79,7 +79,7 @@ await withAngel(async page=>{
     const options={room:here,day}
     let page=await search('',options),ids=new Set(),cursor=page.more
     const firstPage=page.items.map(i=>i.text)
-    results.day=firstPage[0]===voice.text&&firstPage[1]==='月光近了'&&page.items[1].me&&
+    results.day=firstPage[1]===voice.text&&firstPage[0]==='月光近了'&&page.items[0].me&&
         (await search('明信片',options)).items.length===1
     results.otherCursor=await status(query('朝',{...options,after:cursor}))&&
       await status(query('',{...options,room:'other_room',after:cursor}))
@@ -93,6 +93,40 @@ await withAngel(async page=>{
       }
     }
     results.longDay=ids.size===130&&ids.has('晨間風景')&&ids.has('留言 0')&&!ids.has('清晨')&&!ids.has('昨天的明信片')
+    // Bring in earlier messages after newer rows have already arrived.
+    // These share a millisecond. Neither their ties nor unrelated chats
+    // should require a full-store scan to find one day's oldest entries.
+    for(const cid of [here,'other_room']){
+      const n=cid===here?421:12500
+      db.run(`WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<?)
+        INSERT INTO messages(id,conversation_id,sender,kind,content,created_at)
+        SELECT ?||n,?,'user','text','信件批次 '||n,? FROM seq`,n,'mail_'+cid,cid,at+10)
+    }
+    const reads=[],plans=[]
+    const originalAll=db.all
+    db.all=function(sql,...args){
+      if(sql.includes('m.rowid AS pos')&&sql.includes('FROM messages m')){
+        if(!plans.length)plans.push(...originalAll.call(this,'EXPLAIN QUERY PLAN '+sql,...args).map(r=>r.detail))
+        reads.push(1)
+      }
+      return originalAll.call(this,sql,...args)
+    }
+    try{
+      results.noMatch=!(await search('不存在的片段',options)).items.length
+    }finally{db.all=originalAll}
+    results.indexed=reads.length===3&&plans.some(line=>line.includes('idx_messages_conv'))&&
+      !plans.some(line=>line.includes('TEMP B-TREE'))
+    if(!results.indexed)throw Error(JSON.stringify([plans,reads.length]))
+    const letters=[]
+    let after
+    for(let n=0;n<40;n++){
+      const p=await search('信件批次',{...options,after})
+      letters.push(...p.items.map(m=>Number(m.text.slice(5))))
+      after=p.more
+      if(!after)break
+    }
+    results.millisecond=letters.length===421&&letters.every((k,i)=>k===421-i)
+    results.chronology=(await search('',options)).items[0].text==='月光近了'
     for(let i=0;i<16;i++)room('title'+i,'新月 '+i)
     add('note',here,'給新月')
     const p1=await search('新月'),p2=await search('新月',{after:p1.more})

@@ -1044,13 +1044,18 @@
     timer=setTimeout(check,1500);
     dismissLookup=()=>{clearTimeout(timer);node.textContent='';};
   }
-  async function locate({id,mid,review},seq){
+  async function verifyLookup(token){
+    if(!(await api('/api/core/find',{body:{op:'check',tokens:[token]}}))?.current)throw Error('find_changed');
+  }
+  async function locate({id,mid,review,ready},seq){
     const owner=W.draftOwner();
     const here=()=>visible && seq===findSeq && active(id) && S.view==='room' &&
       owner===W.draftOwner() && W.isCurrentProfile();
     const idle=()=>here() && $('#gsheet').hidden;
     const source=full=>api('/api/core/find',{body:{op:'source',token:review,full}});
     try{
+      if(!idle())return;
+      if(ready)await verifyLookup(ready);
       if(!idle())return;
       let row=findRow(mid);
       for(let page=0;!row && olderCursor && page<2;page++){
@@ -1075,7 +1080,8 @@
       const record=await source(true);
       if(!idle())return;
       if(record.conversationId!==id||record.id!==mid)throw Error('find_changed');
-      showOriginal(record,here);
+      await verifyLookup(record.review);
+      if(idle())showOriginal(record,here);
     }catch{if(idle())toast(findText('expired'));}
   }
   // Inbox navigation uses the normal scheduled-activity path. A search
@@ -1098,8 +1104,12 @@
       const found=await W.findIntent.resolve(token);
       if(!available())return;
       if(!S.groups.some(room=>room.id===found.id))throw Error('find_changed');
+      // A late visit must not navigate to a now hidden room, including a
+      // room-title hit (which has no message to revalidate afterwards).
+      await verifyLookup(found.ready);
+      if(!available())return;
       if(!await openGroup(found.id,'find')||!current()||!active(found.id))return;
-      if(found.mid)await locate(found,seq);
+      if(found.mid)await locate({id:found.id,mid:found.mid,review:found.review},seq);
       else scrollEnd();
     }catch{if(current())toast(findText('expired'));}
   }

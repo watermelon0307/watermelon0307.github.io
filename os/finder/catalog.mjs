@@ -174,10 +174,11 @@ const body=`CASE WHEN m.kind='voice' THEN CASE WHEN json_valid(m.meta) THEN
     THEN coalesce(nullif(json_extract(m.meta,'$.transcript'),''),m.content)
     WHEN coalesce(json_type(m.meta,'$.transcript'),'null')='null' THEN m.content END END
   ELSE m.content END`
-const columns=(scan=false)=>`m.rowid AS pos,m.id,m.conversation_id AS room,m.sender,m.created_at AS sent,
+const columns=(scan=false,term=false)=>`m.rowid AS pos,m.id,m.conversation_id AS room,m.sender,m.created_at AS sent,
   CASE WHEN m.kind IN ('text','voice') AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR
       (t.conversation_id=m.conversation_id AND m.variant=t.active_variant))
       AND length(CAST(${body} AS BLOB))<=65536
+      ${term?'AND instr(yw_fold('+body+'),?)>0':''}
     THEN CASE WHEN json_type(CASE WHEN json_valid(m.meta) THEN m.meta END)='object' THEN
       CASE WHEN NOT COALESCE(json_extract(m.meta,'$.recalled'),0)
       AND NOT COALESCE(json_extract(m.meta,'$.hidden'),0)
@@ -195,12 +196,49 @@ const boundary=`SELECT min(rowid) AS first,count(*) AS n FROM
   (SELECT rowid FROM messages WHERE rowid<? ORDER BY rowid DESC LIMIT ?)`
 // Force the rowid range. The per-room index otherwise sorts a whole
 // conversation for each batch and becomes quadratic on long histories.
-const scanSQL=(range,term)=>`SELECT ${columns(true)}
+const scanSQL=`SELECT ${columns(true)}
   WHERE m.rowid>=? AND m.rowid<? AND m.deleted_at IS NULL AND m.kind IN ('text','voice')
   AND m.conversation_id IN (SELECT value FROM json_each(?))
-  ${range?'AND m.created_at>=? AND m.created_at<?':''}
-  AND length(CAST(${body} AS BLOB))<=65536 ${term?'AND instr(yw_fold('+body+'),?)>0':''}
+  AND length(CAST(${body} AS BLOB))<=65536 AND instr(yw_fold(${body}),?)>0
   ORDER BY m.rowid DESC`
+
+// The in-room view follows the room's chronology. A bounded SELECT on
+// (conversation_id, created_at, rowid) skips other rooms and other dates.
+// Put the text match inside CASE so LIMIT bounds the number scanned even
+// on a miss. Non-hits cross the SQLite bridge with a null body only.
+function timeline(db,id,range,term,start){
+  const [from,until]=range||[0,Number.MAX_SAFE_INTEGER]
+  const sql=`SELECT ${columns(false,term)}
+    WHERE m.conversation_id=? AND m.created_at>=? AND (m.created_at,m.rowid)<(?,?)
+      AND typeof(m.created_at)='integer'
+    ORDER BY m.created_at DESC,m.rowid DESC LIMIT ?`
+  const size=term?BATCH:LIMIT+1
+  const params=term?[term,id,from]:[id,from]
+  let cursor=start?.before||[until,Number.MIN_SAFE_INTEGER]
+  return ()=>{
+    const rows=db.all(sql,...params,...cursor,size)
+    const last=rows.at(-1)
+    if(last){
+      if(!at(last.sent)||!Number.isSafeInteger(last.pos)||last.sent>cursor[0]||
+          last.sent===cursor[0]&&last.pos>=cursor[1])throw denied()
+      cursor=[last.sent,last.pos]
+    }
+    return {rows,more:rows.length===size}
+  }
+}
+
+function acrossRooms(db,channels,term,start){
+  let cursor=typeof start==='number'&&start?start:Number.MAX_SAFE_INTEGER
+  const allowed=JSON.stringify([...channels.keys()])
+  return ()=>{
+    const {n,first}=db.get(boundary,cursor,BATCH)
+    if(!n)return {rows:[]}
+    if(!Number.isSafeInteger(first)||first>=cursor)throw denied()
+    const rows=db.all(scanSQL,first,cursor,allowed,term)
+    cursor=first
+    return {rows,more:n===BATCH}
+  }
+}
 
 // Keep hidden action payloads out of excerpts, full-card reads and quotes.
 // Treat a truncated action at the end as private as well.
@@ -355,22 +393,22 @@ export function openFinder(host){
             title:room.title,at:room.born,ordinal:room.ordinal,members:room.members.size}})
         }
       }
-      const allowed=JSON.stringify([...channels.keys()])
       const part=needle.split(' ').sort((a,b)=>b.length-a.length)[0]
-      const sql=scanSQL(range,part),params=[allowed,...(range||[]),...(part?[part]:[])]
-      let cursor=typeof start==='number'&&start?start:Number.MAX_SAFE_INTEGER,beat=now(),chunks=0
+      const read=only?timeline(db,only,range,part,start):acrossRooms(db,channels,part,start)
+      let beat=now(),chunks=0
       // Separate keyset reads bound CPU and allocation even for a query
       // with no results. Keep only the current batch and one page of hits.
       while(channels.size&&next===null){
-        const {n,first}=db.get(boundary,cursor,BATCH)
-        if(!n)break
-        const batch=db.all(sql,first,cursor,...params)
-        for(const row of batch){
+        const {rows,more}=read()
+        for(const row of rows){
           const active=textRow(row,channels)
           if(!active)continue
           const clip=needle?excerpt(active.text,needle,fold):leading(active.text)
           if(!clip)continue
-          if(matches.length===LIMIT){next=row.pos+1;break}
+          if(matches.length===LIMIT){
+            next=only?{before:[row.sent,row.pos+1]}:row.pos+1
+            break
+          }
           const {room}=active
           const actor=room.members?.get(row.sender)
           const view=multi?
@@ -378,10 +416,7 @@ export function openFinder(host){
             {title:plain(room.actor.name),kind:'message',branch:room.branch,ordinal:room.actor.ordinal}
           matches.push({id:row.id,item:{row,...active},view:{...view,me:row.sender==='user',text:clip,at:row.sent}})
         }
-        if(next!==null||n<BATCH)break
-        const last=first
-        if(!Number.isSafeInteger(last)||last>=cursor)throw denied()
-        cursor=last
+        if(next!==null||!more)break
         if(now()-beat>=5||++chunks>=8){
           await host.yield()
           checkCurrent()
@@ -425,6 +460,7 @@ export function openFinder(host){
         if(body.page!==target[ref.group])throw denied()
         tickets.delete(body.token)
         const intent=resolve(ref)
+        if(ref.group==='groups')intent.ready=keep({type:'check',rev:revision()},30000)
         if(intent.mid){
           intent.review=keep({type:'source',group:ref.group,id:ref.id,fingerprint:ref.fingerprint},30000)
         }
