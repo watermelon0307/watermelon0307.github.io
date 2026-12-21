@@ -150,6 +150,11 @@ try{
   assert.match(await shifts.innerText(),/班底排班[\s\S]+詢問時間[\s\S]+三人[\s\S]+排班待回覆[\s\S]+答應排班[\s\S]+撤回排班[\s\S]+重新邀請/);
   assert(await shifts.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await shifts.locator('summary').tap();
+  const inbox=q('#questions');
+  await inbox.locator('summary').tap();
+  assert.match(await inbox.innerText(),/提問箱[\s\S]+我的提問[\s\S]+跳到答覆[\s\S]+回到提問箱[\s\S]+確認公開答覆[\s\S]+撤回提問[\s\S]+主持稿仍在/);
+  assert(await inbox.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
+  await inbox.locator('summary').tap();
   const agenda=q('#agenda');
   await agenda.locator('summary').tap();
   assert.match(await agenda.innerText(),/我的排班[\s\S]+已答應排班[\s\S]+同一分鐘[\s\S]+待開播[\s\S]+加入行事曆[\s\S]+副本/);
@@ -216,7 +221,7 @@ try{
   assert(await group.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await group.locator('summary').tap();
   assert.equal(requests.length,0);
-  for(const name of ['relay','partners','shelf','carry','find','podcast']){
+  for(const name of ['relay','partners','shelf','carry','find','podcast','questions']){
     await page.goto(guide+'#'+name);
     await q('#'+name+'[open]').waitFor();
     assert(await q('#'+name+' summary').evaluate(el=>{
