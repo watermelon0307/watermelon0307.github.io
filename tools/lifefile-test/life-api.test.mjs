@@ -12,6 +12,7 @@
    - 遷移與匯出：舊資料庫補上 footprints.src、匯出含足跡 */
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import * as crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
 const ROOT = new URL('../../', import.meta.url);
@@ -572,7 +573,27 @@ try {
     ok(!/\.run\(|\.tx\(|setSetting\(|\.stream\(|\.complete\(|\bLY\(|\bjn\(/.test(life), '查看來源、拿掉的清單：程式裡沒有寫資料庫或叫模型');
     ok(['i.get("/api/characters/:id/life/source"', 'i.get("/api/characters/:id/life/hidden"', 'i.post("/api/characters/:id/life/hide"', 'i.post("/api/characters/:id/life/unhide"'].every((x) => src.includes(x)), '四條路由都在');
     ok(/ywHid = new Set\(ywLifeHidden\(e, A\)\.map\(\(g\) => g\.id\)\)[\s\S]{0,260}!ywHid\.has\(g\.id\)/.test(src.slice(src.indexOf('\nasync function vxA('), src.indexOf('\n}', src.indexOf('\nasync function vxA(') + 1))), '回來時的話題（vxA 從最近的足跡挑）跳過拿掉的');
-    ok(/DELETE FROM settings WHERE key = \?", "life:hidden:" \+ A/.test(fn('CMA')), '刪掉角色時連拿掉的清單一起刪');
+    // Run the production deletion transaction. Exact ownership matters
+    // when imported ids contain ':' or a complete sibling id.
+    const remove=vm.runInNewContext([
+      line('function ywWeekKey('),line('function ywOncePrefix('),line('const ywTpLinkPrefix='),
+      ...['st','Ze','ywDayRevision','ywDreamRoleKey','ywTpForget','IMA','ywForgetRoleSettings','CMA'].map(name=>fn(name)),
+      'CMA'
+    ].join('\n'),{Lo:crypto,ywMemoryChanged(){},ywTpChanged(){},ywGuestChanged(){}});
+    const own='life:hidden:c1', keep=['life:hidden:c1:other','life:hidden:other:c1','custom:life:hidden:c1'];
+    const local=mkDb();
+    for(const id of ['c1','c1:other','other:c1'])seed(local,'characters',{id});
+    for(const key of [own,...keep])local.setSetting(key,[{id:'fp_sea',at:1}]);
+    local.raw.exec("CREATE TRIGGER cut_life BEFORE DELETE ON characters BEGIN SELECT RAISE(ABORT,'test rollback'); END");
+    let aborted=false;
+    try { remove({db:local},'c1'); } catch(err) { aborted=/test rollback/.test(err.message); }
+    ok(aborted && local.getSetting(own)?.[0]?.id==='fp_sea','刪除中斷時保留原先的隱藏清單');
+    local.raw.exec('DROP TRIGGER cut_life');
+    remove({db:local},'c1');
+    ok(!local.get('SELECT id FROM characters WHERE id=?','c1') && !local.get('SELECT key FROM settings WHERE key=?',own),
+      '刪掉角色時連拿掉的清單一起刪');
+    ok(keep.every(k=>local.getSetting(k)?.[0]?.id==='fp_sea'),'保留同前綴與同後綴角色的隱藏清單及自訂設定');
+    local.raw.close();
   }
 } catch (e) {
   fail++; failed.push('測試中斷：' + (e && e.message));
