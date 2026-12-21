@@ -32,7 +32,10 @@ await withAngel(async page=>{
       'm_'+rid+n,rid,author,text,at+n*12000)
     line('walk',0,'sea','從舊車站走過去，大概十幾分鐘。')
     line('bay',0,'blue','有一次，我們在沙灘上放了一整個下午的風箏。')
-    for(let i=1;i<=374;i++)line('bay',i,i%3?'sky':'blue','出發前的準備清單 '+i)
+    const notes=['從車站步行到沙灘要多久？','不趕時間的話，大概半小時。','要不走有樹蔭的那條路？',
+      '好，路口有家麵包店。','我想帶一份鹽可頌。','我會多帶一瓶水。','相機充好電了嗎？','剛充好，明天來拍海鳥。']
+    for(let i=1;i<=374;i++)line('bay',i,i%3?'sky':'blue',
+      i>=367?notes[i-367]:i===225?'星期三去潮間帶，慢慢走就好。':'出發前的準備清單 '+i)
     line('bay',375,'sky','記得上次北風把帽子吹進海裡嗎？')
     line('bay',376,'user','這次我會記得帶有綁帶的。')
     line('bay',377,'blue','好，明天一起去看海。')
@@ -94,11 +97,13 @@ await withAngel(async page=>{
     await rows.first().filter({hasText:'365'}).waitFor()
     await g('.g-history .g-back').click()
     await rows.first().filter({hasText:'看海'}).waitFor()
-    await box.fill('準備清單 225')
+    await box.fill('潮間帶')
     assert.equal(await rows.count(),0)
     await box.press('Enter')
+    await rows.first().filter({hasText:'潮間帶'}).waitFor()
+    await shot('group-keyword')
     await rows.first().click()
-    await flash('準備清單 225')
+    await flash('潮間帶')
     assert.equal(await g('#gdraft').inputValue(),'海邊的午餐還沒決定')
     await choose('風箏','沙灘')
     await g('.g-original p').filter({hasText:'風箏'}).waitFor()
