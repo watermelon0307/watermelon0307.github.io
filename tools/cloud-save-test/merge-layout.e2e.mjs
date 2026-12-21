@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {createAccount,withDevices} from './live-devices.mjs';
-const notes=process.env.MERGE_NOTES_LAYOUT==='1';
+const history=process.argv[2]==='history';
+const notes=history||process.env.MERGE_NOTES_LAYOUT==='1';
 const account=await createAccount();
 const name='長い原稿と線条稿'.repeat(10);
 const title='光と影の物語'.repeat(14);
@@ -36,7 +37,13 @@ async function fits(dialog,context) {
 await withDevices(async open=>{
   const source=await open(account.first,{name:'製作室'});
   await put(source,cloud);
-  assert.equal(await enable(source),'idle');
+  assert.ok(['idle','pending'].includes(await enable(source)));
+  await source.page.waitForFunction(()=>YWCloud.status().state==='idle'&&YWCloud.status().cloud?.rev>=1,null,{timeout:36000});
+  if(history){
+    await put(source,'Newest, for access checks only');
+    await source.page.evaluate(()=>YWCloud.syncNow());
+    await source.page.waitForFunction(()=>YWCloud.status().state==='idle'&&YWCloud.status().cloud?.rev>=2,null,{timeout:36000});
+  }
   await source.page.evaluate(()=>YWCloud.disable());
   for(const phone of [true,false]) {
     const d=await open(await account.signIn(),{phone,width:phone?320:1240,name});
@@ -46,7 +53,22 @@ await withDevices(async open=>{
     assert.equal(await enable(d),'wait');
     for(const lang of languages){
       await p.evaluate(v=>localStorage.setItem('warmth.lang',v),lang);
-      await d.click(notes?'compare-notes':'compare');
+      if(history){
+        await d.click('hist');
+        const card=p.locator('#ywcl .hv').last();
+        await card.locator('[data-a=hist-notes]').waitFor();
+        for(const [width,height] of dimensions){
+          await p.setViewportSize({width,height});
+          const ok=await card.evaluate(el=>{
+            const box=el.getBoundingClientRect();
+            return box.left>=0&&box.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1 &&
+              [...el.querySelectorAll('button')].every(b=>b.scrollWidth<=b.clientWidth+1&&b.offsetHeight>=44);
+          });
+          assert.equal(ok,true,[phone,lang,width,'history list'].join(' '));
+          checked++;
+        }
+        await card.locator('[data-a=hist-notes]').click();
+      }else await d.click(notes?'compare-notes':'compare');
       await dialog.locator('article').waitFor();
       assert.equal(await dialog.getAttribute('lang'),lang);
       await dialog.locator('summary').click();
@@ -79,6 +101,11 @@ await withDevices(async open=>{
       }
       await p.keyboard.press('Escape');
       await dialog.waitFor({state:'detached'});
+      if(history){
+        await p.locator('#ywcl.in [data-a=hist-notes]').last().waitFor();
+        assert.equal(await p.evaluate(()=>document.activeElement?.dataset.a),'hist-notes');
+        await d.click('back');
+      }
     }
     assert.equal(d.requests.filter(r=>r.path.includes('warmth_save_commit')).length,0);
     await d.page.evaluate(()=>YWCloud.disable());

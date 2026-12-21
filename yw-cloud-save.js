@@ -111,6 +111,14 @@
     e_undo: ['無法保存還原前的副本。請檢查裝置可用空間後重試。', '无法保存还原前的副本。请检查设备可用空间后重试。', '復元前のコピーを保存できません。空き容量を確認してください。', '복원 전 사본을 저장할 수 없습니다. 저장 공간을 확인해 주세요.', 'Could not save a recovery copy. Check device storage and try again.'],
     e_gen: ['請稍後再試', '请稍后再试', 'しばらくしてからお試しください', '잠시 후 다시 시도해 주세요', 'Please try again later'],
     b_hist: ['找回以前的存檔', '找回以前的存档', '以前のセーブを取り戻す', '이전 저장본 되찾기', 'Recover an earlier save'],
+    ch_absent: ['雲端目前只剩舊版本','云端目前只剩旧版本','クラウドには以前の版のみあります','클라우드에는 이전 버전만 남았습니다','Only earlier saves remain'],
+    b_create: ['用這台建立新存檔','用这台创建新存档','この端末から新規保存','이 기기로 새 저장본 만들기','Create from this device'],
+    b_stop: ['關閉自動同步','关闭自动同步','自動同期をオフ','자동 동기화 끄기','Turn off automatic sync'],
+    n_absent: ['個人副本留在這台。若想繼續同步，可以另行建立雲端存檔。','个人副本保留在本机。要继续同步，可以另建云端存档。','コピーは端末に残ります。同期する場合は新しいセーブを作成できます。','사본은 이 기기에 남습니다. 동기화하려면 새 저장본을 만들 수 있습니다.','Your copies stay on this device. To resume sync, you can create a new cloud save.'],
+    cf_create: ['要將這台目前的角色、聊天、記憶和設定一起存到雲端，並恢復自動同步嗎？如果另一台先建立了存檔，會請你重新選擇。','要把这台当前的角色、聊天、记忆和设置一起存到云端，并恢复自动同步吗？如果另一台先创建了存档，会请你重新选择。','端末のキャラクター、チャット、記憶と設定をクラウドに保存して、自動同期を再開しますか？別の端末が先に保存した場合はもう一度確認します。','이 기기의 캐릭터, 대화, 기억과 설정을 클라우드에 저장하고 자동 동기화를 다시 시작할까요? 다른 기기에서 먼저 저장하면 다시 확인합니다.','Save the characters, chats, memories and settings on this device to the cloud and resume automatic sync? If another device saves first, you will be asked to review it.'],
+    h_choose: ['要保留現在的資料，請選「挑選備忘錄」。整份還原會替換這台裝置的資料。','要保留当前资料，请选“挑选备忘录”。整份恢复会替换这台设备上的资料。','今の内容を残すには「メモを選ぶ」を使います。全体の復元はこの端末の内容を置き換えます。','현재 내용을 유지하려면 메모 선택을 사용하세요. 전체 복원은 이 기기의 데이터를 교체합니다.','Choose notes to keep your work on this device. Restoring a full save replaces local data.'],
+    h_notes: ['挑選備忘錄','挑选备忘录','メモを選ぶ','메모 선택','Choose notes'],
+    h_all: ['整份還原','整份恢复','全体を復元','전체 복원','Restore full save'],
     h_lead: ['雲端會保留以前的存檔版本。挑一份換回這台；有角色的版本會標出來。', '云端会保留以前的存档版本。挑一份换回这台；有角色的版本会标出来。', 'クラウドには以前のセーブが残っています。この端末に戻したいものを選んでください。キャラがいる版は目立たせています。', '클라우드에 이전 저장본이 보관되어 있습니다. 이 기기로 되돌릴 것을 고르세요. 캐릭터가 있는 버전은 강조됩니다.', 'The cloud keeps earlier versions of your save. Pick one to bring back to this device; versions with characters are highlighted.'],
     h_load: ['正在讀取以前的存檔…', '正在读取以前的存档…', '以前のセーブを読み込み中…', '이전 저장본을 불러오는 중…', 'Loading earlier saves…'],
     h_none: ['還沒有以前的版本。之後每次雲端存檔被換掉或刪掉，都會先留一份在這裡。', '还没有以前的版本。之后每次云端存档被换掉或删掉，都会先留一份在这里。', '以前の版はまだありません。今後クラウドのセーブが置き換えられたり削除されたりするたびに、ここに残ります。', '아직 이전 버전이 없습니다. 앞으로 클라우드 저장본이 교체되거나 삭제될 때마다 여기에 남습니다.', 'No earlier versions yet. From now on, each time the cloud save is replaced or deleted, a copy is kept here.'],
@@ -947,8 +955,7 @@
     if (!isOn()) { set('off'); if (reason === 'boot') return offer(meta); return; }
     const r = rec(), cloudRev = meta ? Number(meta.rev) : 0;
     if (heldForReview()) {
-      if (!meta) { lsDel(K_ON); set('off'); toast(t('tp_stop')); return; }
-      return choose('conflict',meta,await snapshot(),reason);
+      return choose(meta?'conflict':'missing',meta,await snapshot(),reason);
     }
     if (!r) {
       if (!meta) return push(0, null, opt);
@@ -1269,7 +1276,8 @@
     '#ywcl .b.pri{background:var(--wk-btn,#AFC6DD);color:var(--wk-btn-ink,#1F3650);box-shadow:var(--wk-btn-shadow,none);border-radius:var(--wk-btn-r,16px)}' +
     '#ywcl .b.dan{color:var(--wk-bad,#C2564B)}#ywcl .b.txt{background:none;min-height:42px;color:var(--wk-ink-2,#5A6878);font-weight:500}' +
     '#ywcl .b:focus-visible,#ywcl .sw:focus-visible,#ywclt button:focus-visible{outline:2px solid var(--wk-acc,#557DA6);outline-offset:2px}' +
-    '#ywcl .hv{display:block;width:100%;margin-top:8px;padding:11px 16px;border:0;border-radius:16px;text-align:left;font:inherit;color:inherit;background:var(--wk-surface-2,rgba(30,42,56,.05));cursor:pointer;-webkit-tap-highlight-color:transparent}#ywcl .hv:active{transform:scale(.98)}' +
+    '#ywcl .hv-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#ywcl .hv-actions .b{flex:1 1 104px;min-width:0;min-height:44px;padding:6px 9px;font-family:inherit;font-weight:600;font-size:14px}' +
+    '#ywcl .hv{display:block;box-sizing:border-box;overflow-wrap:anywhere;width:100%;margin-top:8px;padding:11px 16px;border:0;border-radius:16px;text-align:left;font:inherit;color:inherit;background:var(--wk-surface-2,rgba(30,42,56,.05));-webkit-tap-highlight-color:transparent}#ywcl .hv:active{transform:scale(.98)}' +
     '#ywcl .hv b{display:block;font-size:14.5px;font-weight:600;font-variant-numeric:tabular-nums}#ywcl .hv small{display:block;margin-top:2px;font-size:12.5px;color:var(--wk-ink-2,#5A6878);font-variant-numeric:tabular-nums}' +
     '#ywcl .hv.g{box-shadow:inset 0 0 0 2px var(--wk-acc-fill,#7FA3C9)}#ywcl .hv em{float:right;font-style:normal;font-size:12px;font-weight:600;color:var(--wk-acc,#557DA6)}#ywcl .hv:focus-visible{outline:2px solid var(--wk-acc,#557DA6);outline-offset:2px}' +
     '#ywcl .nt{margin-top:14px;font-size:12.5px;line-height:1.6;color:var(--wk-ink-3,#7C8896)}' +
@@ -1292,7 +1300,7 @@
     document.body.appendChild(root); document.body.appendChild(ov); document.body.appendChild(tst);
     root.addEventListener('click', onClick);
     tst.addEventListener('click', onClick);
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && V && V.mode !== 'choose') close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !e.defaultPrevented && !comparison && V && V.mode !== 'choose') close(); });
   }
   function overlay(on, pct) {
     if (!on) { if (ov) ov.classList.remove('on'); return; }
@@ -1316,6 +1324,11 @@
     const btn = function (a, n, cls, dis) { return '<button type="button" class="b ' + (cls || '') + '" data-a="' + a + '"' + (dis ? ' disabled' : '') + '>' + esc(n) + '</button>'; };
     if (V.mode === 'confirm') {
       h += '<h2>' + esc(V.title) + '</h2><p>' + esc(V.body) + '</p>' + (V.safe ? '<p>' + esc(t('ch_safe')) + '</p>' : '') + '<div class="bs">' + btn('yes', V.yes || t('b_ok'), V.danger ? 'dan' : 'pri') + btn('back', t('b_cancel'), 'txt') + '</div>';
+    } else if (V.mode === 'choose' && V.kind==='missing') {
+      h += '<h2>'+esc(t('ch_absent'))+'</h2><p>'+esc(t('n_absent'))+'</p>'+
+        (V.recheck?'<p role="alert" data-review-changed>'+esc(t('recheck'))+'</p>':'')+
+        '<div class="bs">'+btn('create-local',t('b_create'),'pri')+btn('hist',t('b_hist'))+
+        (isOn()?btn('toggle',t('b_stop')):'')+btn('later',t('b_later'),'txt')+'</div>';
     } else if (V.mode === 'choose') {
       h += '<h2>' + esc(t(V.kind === 'conflict' ? 'ch_conf' : 'ch_first')) + '</h2>' +
         '<div class="cd"><b>' + esc(t('c_info')) + '</b><span>' + cloudLine(V.cloud) + '</span></div>' +
@@ -1324,13 +1337,18 @@
         (V.kind !== 'conflict' && V.local && V.local.fresh ? '<p>' + esc(t('ch_fresh')) + '</p>' : '') +
         (heldForReview() ? '<p>' + esc(t('added')) + '</p>' : '') +
         '<div class="bs">' + (canCompare() ? btn('compare', t('compare'), 'pri', !!comparison) + btn('compare-notes', t('compareNotes'), '', !!comparison) : '') +
-        btn('use-cloud', t('b_cloud'), canCompare() ? '' : 'pri') + btn('use-local', t('b_local')) + (localEmpty(V.local) ? btn('hist', t('b_hist')) : '') + btn('later', t('b_later'), 'txt') + '</div><div class="nt">' + esc(t('ch_safe')) + '</div>';
+        btn('use-cloud', t('b_cloud'), canCompare() ? '' : 'pri') + btn('use-local', t('b_local')) + btn('hist', t('b_hist')) + btn('later', t('b_later'), 'txt') + '</div><div class="nt">' + esc(t('ch_safe')) + '</div>';
     } else if (V.mode === 'hist') {
-      h += '<h2>' + esc(t('b_hist')) + '</h2><p>' + esc(V.err || (V.items ? (V.items.length ? t('h_lead') : t('h_none')) : t('h_load'))) + '</p>';
+      const notes=canUseHistory();
+      h += '<h2>' + esc(t('b_hist')) + '</h2><p>' + esc(V.err || (V.items ? (V.items.length ? t(notes?'h_choose':'h_lead') : t('h_none')) : t('h_load'))) + '</p>';
       (V.items || []).forEach(function (x, i) {
         const good = (Number(x.summary && x.summary.chars) || 0) > 0;
-        h += '<button type="button" class="hv' + (good ? ' g' : '') + '" data-a="hist-pick" data-i="' + i + '">' + (good ? '<em>' + esc(t('h_good')) + '</em>' : '') +
-          '<b>' + esc(fmtTime(x.created_at)) + '</b><small>' + esc(x.device_name || t('unknown')) + ' · ' + esc(t('counts', { c: (x.summary && x.summary.chars) || 0, v: (x.summary && x.summary.convs) || 0 })) + ' · ' + fmtSize(x.size) + '</small></button>';
+        const label = fmtTime(x.created_at) + ' · r' + x.rev;
+        const pick=(id,word,css)=>'<button type="button" class="b '+css+'" data-a="'+id+'" data-i="'+i+'" aria-label="'+esc(t(word)+' · '+label)+'"'+(comparison?' disabled':'')+'>'+esc(t(word))+'</button>';
+        h += '<div class="hv'+(good?' g':'')+'">'+(good?'<em>'+esc(t('h_good'))+'</em>':'')+
+          '<b>'+esc(label)+'</b><small><bdi>'+esc(x.device_name || t('unknown'))+'</bdi> · '+
+          esc(t('counts', {c:x.summary?.chars||0,v:x.summary?.convs||0}))+' · '+fmtSize(x.size)+'</small>'+
+          '<div class="hv-actions">'+(notes?pick('hist-notes','h_notes','pri'):'')+pick('hist-pick','h_all','')+'</div></div>';
       });
       h += '<div class="bs">' + btn(V.prev ? 'back' : 'close', t(V.prev ? 'b_cancel' : 'b_close'), 'txt') + '</div>';
     } else if (V.mode === 'enable') {
@@ -1353,9 +1371,16 @@
   function confirmStep(o) {
     if (!isOn() && o.sync) o.body += ' ' + t('n_enable') + ' ' + t('n_priv');
     o.mode = 'confirm'; o.prev = V; V = o; paint(); }
-  function canCompare() {
+  function comparisonReady() {
     return !!(W.HTMLDialogElement?.prototype?.showModal && local()?.mergeAccess && S.uid &&
-      W.YWIdn?.account === S.uid && W.YWIdn?.isCurrent?.() && V?.mode === 'choose' &&
+      W.YWIdn?.account === S.uid && W.YWIdn?.isCurrent?.());
+  }
+  function canUseHistory() {
+    return !!(V?.mode==='hist' && V.uid===S.uid && V.epoch===sessionEpoch &&
+      V.identity===scope() && comparisonReady());
+  }
+  function canCompare() {
+    return !!(comparisonReady() && V?.mode === 'choose' &&
       V.cloud?.scope === scope() && V.cloud.revision_guard === 1 && V.cloud.updated_at);
   }
   function stopComparison() {
@@ -1366,44 +1391,62 @@
     old.release?.();
     old.sheet?.dispose();
   }
-  async function compareCloud(notes=false) {
-    if (comparison || !canCompare())return;
+  async function compareCloud(notes=false,earlier=null) {
+    const available=()=>earlier ? notes && canUseHistory() && V.items?.includes(earlier) : canCompare();
+    if (comparison || !available())return;
     const prior=V, L=local(), access=L.mergeAccess();
     if (!access?.current()) { toast(t('e_stale')); return; }
     const ticket=comparison={};
     const epoch=sessionEpoch,uid=S.uid,identity=scope();
     paint();
-    let meta=prior.cloud,preview=null,receipt=null,waiting=false,committed=false;
+    let archiveHead=null,meta=prior.cloud,preview=null,receipt=null,waiting=false,committed=false;
     function clearPreview(){preview?.release?.();preview=null;}
     function back() {
       if (ticket!==comparison)return;
       stopComparison();
       if (V===prior) {
-        if (S.pending?.mode==='choose')V=S.pending;
+        if ((!earlier||(committed&&isOn())) && S.pending?.mode==='choose')V=S.pending;
         paint();
-        root.querySelector(notes?'[data-a=compare-notes]':'[data-a=compare]')?.focus({preventScroll:true});
+        const trigger=earlier && V===prior?'[data-a=hist-notes][data-i="'+V.items.indexOf(earlier)+'"]':
+          notes?'[data-a=compare-notes]':'[data-a=compare]';
+        root.querySelector(trigger)?.focus({preventScroll:true});
       }
     }
     function check() {
       assertSession(epoch);
       if (S.uid!==uid || scope()!==identity || !access.current() ||
-          L!==local() || !canCompare())throw mkErr('SAVE_AUTH');
+          L!==local() || !available())throw mkErr('SAVE_AUTH');
       if (comparison!==ticket || V!==prior)throw mkErr('SAVE_SKIP');
       assertReceipt(receipt);
     }
-    // This path reads only the settings object. A note-only restore is
-    // never a reason to fetch the chat database, assets or storage keys.
-    async function compareBook(bytes,rev) {
-      const [lib]=await Promise.all([import('./yw-cloud-notes.mjs'),import('./os/notes-merge.js')]);
+    // Download only the settings chunk for a notebook, never attachments
+    // or the SQLite/chat database. Keep the second book only as a privacy
+    // filter for the selected history version.
+    async function readPart(full) {
+      if(!Array.isArray(full.manifest?.files))throw mkErr('SAVE_CORRUPT');
+      const {m}=await inspectManifest(full);
       check();
-      const name='warmth.notes';
+      const f=notes?m.ls:m.files.find(f=>f.p===access.key);
+      if(!m.ls || !m.sig || !f || !f.n || (!notes && !f.p.startsWith('sqlite:')))throw mkErr('SAVE_OLD');
+      if(f.n>(notes?24:64)*1024*1024)throw mkErr('SAVE_MERGE_LIMIT');
+      if(f.z&&!CAN_GZ)throw mkErr('SAVE_OLD');
+      let bytes=await stGet(uid+'/'+identity+'/b/'+f.h+(f.z?'.gz':''));
+      check();
+      if(f.z)bytes=await unpackFile(bytes,f.n,check);
+      if(bytes.byteLength!==f.n || await sha(bytes)!==f.h)throw mkErr('SAVE_CORRUPT');
+      check();
+      if(!notes)return bytes;
       let data;
       try {data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}
       catch {throw mkErr('SAVE_CORRUPT');}
       if(!data || typeof data!=='object' || Array.isArray(data) || !Object.values(data).every(v=>typeof v==='string'))
         throw mkErr('SAVE_CORRUPT');
-      const book=Object.hasOwn(data,name)?data[name]:null;
-      data=null;bytes=null;
+      return Object.hasOwn(data,'warmth.notes') ? data['warmth.notes'] : null;
+    }
+    async function compareBook(book,rev,currentCloud) {
+      const [lib]=await Promise.all([import('./yw-cloud-notes.mjs'),import('./os/notes-merge.js')]);
+      check();
+      const name='warmth.notes';
       const key=physicalKey(name);
       const read=()=>readSetting(key);
       const host={hash:value=>sha(enc(value)),now:()=>Date.now(),valid:W.WarmthNoteMerge?.valid,
@@ -1419,7 +1462,7 @@
         }
       };
       if(!host.valid)throw mkErr('SAVE_OLD');
-      return lib.compareNotes(host,book,rev);
+      return lib.compareNotes(host,book,rev,currentCloud);
     }
     // Keep the new pending choice and review hold. Opening a copy never
     // accepts either whole save. Pass an opaque identifier, scoped to this tab.
@@ -1461,45 +1504,76 @@
       clearPreview();
       receipt=lsGet(K_REC);
       check();
-      if (refresh) {
+      if (refresh || earlier) {
         const newer=await latest(identity);
         check();
-        if (!newer || newer.revision_guard!==1) throw mkErr('SAVE_GONE');
+        if (!earlier && !newer)throw mkErr('SAVE_GONE');
+        if (newer && newer.revision_guard!==1)throw mkErr(earlier?'SAVE_CURRENT_REQUIRED':'SAVE_GONE');
         meta=newer;
-        await choose('conflict',meta,await snapshot(),'manual');
-        check();
+        if(!earlier) {
+          await choose('conflict',meta,await snapshot(),'manual');
+          check();
+        }
       }
-      const full=await rpc('warmth_save_get',{p_scope:identity});
-      check();
-      if (!sameVersion(full,meta))throw mkErr('SAVE_STALE');
-      checkVersion(full);
-      if (!Array.isArray(full.manifest?.files))throw mkErr('SAVE_CORRUPT');
-      const {m}=await inspectManifest(full);
-      check();
-      const f=notes?m.ls:m.files.find(f=>f.p===access.key);
-      if (!m.ls || !m.sig || !f || !f.n || (!notes && !f.p.startsWith('sqlite:')))throw mkErr('SAVE_OLD');
-      if (f.n>(notes?24:64)*1024*1024)throw mkErr('SAVE_MERGE_LIMIT');
-      if (f.z&&!CAN_GZ)throw mkErr('SAVE_OLD');
-      let bytes=await stGet(uid+'/'+identity+'/b/'+f.h+(f.z?'.gz':''));
-      check();
-      if(f.z)bytes=await unpackFile(bytes,f.n,check);
-      if(bytes.byteLength!==f.n || await sha(bytes)!==f.h)throw mkErr('SAVE_CORRUPT');
-      check();
-      const plan=notes?await compareBook(bytes,full.rev):await access.open(bytes,full.rev);
-      bytes=null;
+      let source,full;
+      archiveHead=null;
+      if(meta){
+        full=await rpc('warmth_save_get',{p_scope:identity});
+        check();
+        if(!sameVersion(full,meta))throw mkErr('SAVE_STALE');
+        checkVersion(full);
+      }
+      if(earlier){
+        const {verifyHistoryList,verifyHistoryRow}=await import('./yw-cloud-notes.mjs');
+        check();
+        async function readArchive(row){
+          const record=await rpc('warmth_save_history_get',{p_id:row.id});
+          check();
+          verifyHistoryRow(record,row,identity);
+          return record;
+        }
+        source=await readArchive(earlier);
+        // A deleted head can leave historical saves. The server returns
+        // them newest first. Use the last retained settings as the privacy
+        // boundary and pin the absence of a current head for every approval.
+        if(!meta){
+          const rows=await rpc('warmth_save_history_list',{p_scope:identity});
+          check();
+          verifyHistoryList(rows,earlier);
+          archiveHead=rows[0];
+          verifyHistoryList(rows,archiveHead);
+          full=archiveHead.id===earlier.id ? source : await readArchive(archiveHead);
+        }
+      }else source=full;
+      const part=await readPart(source);
+      const plan=notes?await compareBook(part,source.rev,
+        earlier?(source===full ? part : await readPart(full)):undefined):
+        await access.open(part,source.rev);
       try {
         await verifyHead();
         if(notes && !plan.current())throw mkErr('SAVE_STALE');
       } catch (error) { plan.release?.(); throw error; }
       preview=plan;
       ticket.sheet.show({entries:plan.entries,same:plan.same,skipped:plan.skipped,tree:plan.tree,
-        name:meta.device_name||t('unknown'),version:meta.rev,at:fmtTime(meta.updated_at)});
+        name:source.device_name||t('unknown'),version:source.rev,at:fmtTime(source.updated_at)});
     }
     async function verifyHead() {
       check();
+      if(earlier){
+        const {verifyHistoryList,historyMatches}=await import('./yw-cloud-notes.mjs');
+        check();
+        const list=await rpc('warmth_save_history_list',{p_scope:identity});
+        check();
+        verifyHistoryList(list,earlier);
+        if(archiveHead && !historyMatches(list[0],archiveHead))throw mkErr('SAVE_STALE');
+      }
       const live=await latest(identity);
       check();
-      if (!sameVersion(live,meta) || live.revision_guard!==1)throw mkErr('SAVE_STALE');
+      if (archiveHead) {
+        if (live || meta)throw mkErr('SAVE_STALE');
+        return;
+      }
+      if(!sameVersion(live,meta) || live.revision_guard!==1)throw mkErr('SAVE_STALE');
     }
     async function add(selected,tree) {
       check();
@@ -1522,7 +1596,7 @@
       // Never report durable success or offer a blind replay in that state.
       const snap=await snapshot();
       check();
-      await choose('conflict',meta,snap,'manual');
+      await choose(archiveHead?'missing':'conflict',meta,snap,'manual');
       check();
       copiedId=result.firstId;
       ticket.sheet.done(result);
@@ -1556,7 +1630,7 @@
     try {
       const {openChoice}=await import('./yw-cloud-choice.mjs');
       if(ticket!==comparison)return;
-      ticket.sheet=openChoice({lang:lang(),back,notes,
+      ticket.sheet=openChoice({lang:lang(),back,notes,earlier:!!earlier,syncOn:isOn(),
         visit:notes&&typeof W.WarmthOS?.nav==='function'?visit:null,
         retry:()=>action(()=>download(true)),
         apply:(selected,tree)=>action(()=>add(selected,tree),true)});
@@ -1586,11 +1660,18 @@
     if (a === 'compare-notes') return compareCloud(true);
     if (a === 'resolve') { if (S.pending) show(S.pending); return; }
     if (a === 'later') return decideLater();
+    if (a==='create-local' && V?.kind==='missing' && heldForReview()) {
+      return confirmStep({title:t('b_create'),body:t('cf_create'),yes:t('b_create'),sync:true,run:confirmVersion('new')});
+    }
     if (a === 'use-cloud' || a === 'pull') return confirmStep({ title: t('b_cloud'), body: t('cf_pull'), safe: true, yes: t('b_cloud'), sync: true, run: confirmVersion('cloud') });
     if (a === 'use-local') { const v = V; return confirmStep({ title: t('b_local'), body: t('cf_local') + (v && localEmpty(v.local) && cloudHas(v.cloud) ? ' ' + t('cf_empty') : ''), yes: t('b_local'), sync: true, run: confirmVersion('local') }); }
     if (a === 'hist') return histView(true);
-    if (a === 'hist-pick') {
-      const x = V && V.items && V.items[Number(el.getAttribute('data-i'))]; if (!x) return;
+    if (a === 'hist-notes' || a === 'hist-pick') {
+      if (V?.mode!=='hist' || V.uid!==S.uid || V.epoch!==sessionEpoch || V.identity!==scope())return;
+      const index=Number(el.getAttribute('data-i'));
+      const x=V.items?.[index];
+      if(!x || !Number.isSafeInteger(index) || !Number.isSafeInteger(x.id) || x.id<1)return;
+      if(a==='hist-notes')return compareCloud(true,x);
       return confirmStep({ title: t('b_hist'), body: t('cf_hist', { t: fmtTime(x.created_at) }), safe: true, yes: t('b_hist'), sync: true, run: confirmVersion('history', x.id) });
     }
     if (a === 'del') {
@@ -1631,6 +1712,15 @@
         assertReceipt(expected.receipt);
         const matches = expected.sig ? expected.sig === snap.sig :
           expected.settings === settingsSignature(snap.lsObj);
+        if (action==='new') {
+          if(!heldForReview())throw mkErr('SAVE_STALE');
+          const live=await latest(snap.identity);
+          assertOwner(snap);
+          if(live || snap.generation!==expected.generation || !matches || edits!==snap.generation ||
+             settingsSignature(lsExport())!==settingsSignature(snap.lsObj))
+            return choose(live?'conflict':'missing',live,await snapshot(),'manual',true);
+          return push(0,snap);
+        }
         if (snap.generation !== expected.generation || !matches) {
           if (hid) return histView(true);
           return choose('conflict',meta,snap,'manual',true);
@@ -1644,7 +1734,8 @@
     const epoch = sessionEpoch;
     return summary().then(function (sum) {
       assertSession(epoch);
-      const {manifest, ...metadata} = cloud;
+      const {manifest, ...info} = cloud || {};
+      const metadata=cloud?info:null;
       S.cloud = metadata;
       const v = { mode: 'choose', kind, recheck, cloud: metadata, local: sum, basis: localVersion(snap) };
       S.pending = v; set(isOn() ? 'wait' : 'off');
@@ -1653,7 +1744,7 @@
       if (S.snooze) return;
       if (reason === 'boot') return show(v);
       S.snooze = true;                                           // 用到一半才發現：先用一條提示，不突然擋住畫面
-      toast(t(kind === 'conflict' ? 'ch_conf' : 'ch_first'), { a: 't-res', n: t('b_ok'), pri: true, stay: true });
+      toast(t(kind==='missing'?'ch_absent':kind === 'conflict' ? 'ch_conf' : 'ch_first'), { a: 't-res', n: t('b_ok'), pri: true, stay: true });
     });
   }
   // 還沒開啟：雲端已經有這個帳號的存檔 → 直接問要不要拿回來；沒有 → 問一次要不要開啟
@@ -1681,14 +1772,19 @@
   // 找回以前的存檔：列出伺服器保留的舊版本（back＝從雲端存檔面板點進來，可以按「取消」回去）
   async function histView(back) {
     const epoch = sessionEpoch;
-    const v = { mode: 'hist', prev: back && V ? V : null };
+    const v = { mode: 'hist', prev: back && V ? V : null, identity:scope(), epoch };
     if (V) { V = v; paint(); } else show(v);
     const done = function (o) { Object.assign(v, o); if (V === v) paint(); };
     if (!SB) return done({ err: t('na_body') });
     const uid = uidOf(await token());
     if (epoch !== sessionEpoch || !uid || (S.uid && S.uid !== uid)) return done({ err: t('h_login') });
     S.uid = uid;
-    try { const a = await rpc('warmth_save_history_list', { p_scope: scope() }); done({ items: Array.isArray(a) ? a : [] }); }
+    try {
+      const a=await rpc('warmth_save_history_list',{p_scope:v.identity});
+      if(epoch!==sessionEpoch || S.uid!==uid || v.identity!==scope())return done({err:t('h_login')});
+      if(!Array.isArray(a) || a.some(x=>!x||!Number.isSafeInteger(x.id)||x.id<1 ||!Number.isSafeInteger(x.rev)||x.rev<1))return done({err:t('e_bad')});
+      done({items:a,uid});
+    }
     catch (e) { done({ err: e && e.code === 'SAVE_UNAVAILABLE' ? t('h_old') : e && e.code === 'SAVE_NET' ? t('e_net') : e && e.code === 'SAVE_AUTH' ? t('h_login') : t('e_gen') }); }
   }
   // 最近一份有角色的舊版本（沒登入、伺服器還沒更新、沒有 → null）：給「這台沒有角色」的提示用
