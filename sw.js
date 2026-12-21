@@ -187,7 +187,7 @@ const CLOCK_BUNDLE = ["os/Clock.dc.html", "os/clock3d.js", "os/slash.js", "os/sk
 // 用過 ANGEL.NET 才保留整套程式，斷網可管理分享權限。無影音串流、使用者貼文或 API 快取。
 const ANGEL_BUNDLE = [
   "os/Angel.html", "os/ncm-client.js", "os/angel/angel.css?v=20261221podcast",
-  "os/air/dial.css", "os/air/dial.mjs", "os/air/dial-plan.mjs", "os/air/dial-engine.mjs",
+  "os/air/dial.css", "os/air/dial.mjs", "os/air/dial-plan.mjs", "os/air/dial-engine.mjs", "os/air/dial-point.mjs", "os/air/dial-carry.mjs",
   "os/air/carry.mjs", "os/air/album.css", "os/air/album.mjs","os/air/album-list.mjs","os/air/mixdown.mjs", "os/air/story.css", "os/air/letters.mjs", "os/air/cue-index.mjs", "os/air/repeat.mjs", "os/air/story.mjs","os/air/offline-story.mjs","os/air/original.mjs",
   "os/angel/an-core.js?v=20261221segment", "os/angel/an-feed.js?v=20261217vis", "os/angel/an-people.js?v=20261217contacts1",
   "os/angel/an-club.js?v=20261220tap", "os/angel/an-room.js?v=20261217af", "os/angel/an-library.js?v=20261220lineup", "os/angel/studio.mjs", "os/angel/special.mjs", "os/angel/ensemble.mjs","os/angel/partners.mjs", "os/angel/relay.mjs", "os/angel/relay-engine.mjs", "os/angel/playlist.mjs", "os/angel/lineup.mjs", "os/angel/shelf.mjs", "os/angel/recording.mjs", "os/air/voiceover.mjs", "os/air/compressed.mjs", "os/air/wav.mjs", "os/air/program-file.mjs", "os/angel/an-fm.js?v=20261221dial",

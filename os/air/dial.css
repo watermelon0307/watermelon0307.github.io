@@ -75,7 +75,16 @@
 .af-dial label { display:flex; gap:12px; align-items:center; justify-content:space-between; font-weight:550; font-size:14px; }
 .af-dial input[type=range] { flex:1 1 30%; margin:0; background:transparent; border:0; max-width:100%; padding:0; }
 .af-dial output { font-size:13px; font-variant-numeric:tabular-nums; text-align:right; min-width:39px; }
-.af-dial .fd-settings select { font-size:16px; border-radius:12px; max-width:62%; }
+.af-dial .fd-settings select {
+  font-size:16px; border-radius:12px; max-width:62%;
+  -webkit-appearance:none; appearance:none; color:var(--fd-ink); background-color:var(--fd-card);
+  padding:8px 32px 8px 12px; line-height:1.3;
+  background-image:linear-gradient(45deg,transparent 49%,currentColor 51%),linear-gradient(135deg,currentColor 49%,transparent 51%);
+  background-size:6px 6px; background-repeat:no-repeat; background-position:calc(100% - 17px) center,calc(100% - 11px) center;
+}
+@media(forced-colors:active){
+  .af-dial .fd-settings select { appearance:auto; background-image:none; padding-right:4px; }
+}
 .af-dial .fd-settings small { display:block; margin-top:8px; font-variant-numeric:tabular-nums; text-align:right; }
 .af-dial :is(.fd-list,.fd-link) { margin-top:12px; }
 .af-dial .fd-list ol { margin:10px 0; list-style:none; }
@@ -95,3 +104,30 @@
   .af-dial[data-station=tide] { --fd-accent:#bacff6; --fd-soft:#293d56; --fd-card:#192e43; --fd-line:#40546b; }
   .af-dial :is(.fd-selector button[aria-pressed=true],.fd-selector button[aria-pressed=true] span,[data-dial-toggle]) { color:#112b37; }
 }
+
+.af-dial [data-dial-ride] { width:100%; margin:0 0 9px; color:var(--fd-accent); padding-inline:8px; }
+.af-dial [data-dial-receipt] { display:block; margin:0 0 10px; }
+#wos-fm.fd-window {
+  width:min(94vw,450px); max-width:none; margin:auto; padding:0 12px 12px; height:fit-content;
+  max-height:min(93vh,780px); max-height:min(93dvh,780px); overflow:auto; overscroll-behavior:contain;
+  background:var(--wk-surface-solid,#fbfcf4); color:var(--wk-ink,#193a40);
+  border:0; border-radius:22px; box-shadow:0 16px 50px #10283335;
+  font:400 15px/1.5 var(--wk-sans,system-ui,sans-serif);
+}
+#wos-fm.fd-window::backdrop { background:#0e282d78; }
+#wos-fm.fd-window>header {
+  position:sticky; z-index:2; top:0; padding:9px 0; background:inherit;
+  display:flex; gap:6px; align-items:center; justify-content:space-between; flex-wrap:wrap;
+}
+#wos-fm.fd-window>header b { font-size:14px; margin-right:auto; }
+#wos-fm.fd-window>header button {
+  color:inherit; background:var(--wk-surface-2,#e8efed); border:0; min-height:44px; border-radius:12px;
+  font:inherit; padding:5px 12px; touch-action:manipulation; cursor:pointer;
+}
+#wos-fm.fd-window>header button:focus-visible { outline:3px solid currentColor; }
+#wos-fm.fd-window>p { margin:0 2px 9px; font-size:13px; }
+#wos-fm.fd-window .fd-face { display:none; }
+#wos-fm.fd-window .fd-top { margin-bottom:10px; }
+#wos-fm.fd-window .fd-screen { padding-top:14px; }
+#wos-fm.fd-window .fd-screen h2 { font-size:22px; }
+#wos-fm.fd-window .fd-selector button { padding-inline:10px; }

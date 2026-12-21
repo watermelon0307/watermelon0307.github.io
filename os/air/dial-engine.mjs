@@ -30,6 +30,7 @@ export class Receiver {
   timer(minutes){
     if(![0,8,24,48].includes(minutes))return;
     this.minutes=minutes;
+    this.cap=null;
     if(this.run){
       this.arm();
       if(this.status!=='starting')this.tick();
@@ -37,14 +38,42 @@ export class Receiver {
   }
   arm(){
     const time=this.position();
-    const span=this.minutes?this.minutes*60000:dialAt(this.band,time).end-time;
-    this.run.cut=performance.now()+span;
-    this.run.wall=Date.now()+span;
-    this.run.last=this.minutes?null:dialAt(this.band,time).end;
+    if(!this.minutes){
+      const end=dialAt(this.band,time).end;
+      this.run.cut=performance.now()+end-time;
+      this.run.wall=Date.now()+end-time;
+      this.run.last=end;
+      return;
+    }
+    // A sleep timer belongs to this listening session. Rewinding,
+    // pausing, a late decoder or a change of window cannot extend it.
+    this.cap??=this.deadline(this.minutes*60000);
+    Object.assign(this.run,this.cap,{last:null});
+  }
+  deadline(span){
+    return {cut:performance.now()+span,wall:Date.now()+span};
   }
   left(){
-    if(!this.run)return 0;
-    return Math.max(0,Math.ceil(Math.min(this.run.cut-performance.now(),this.run.wall-Date.now())));
+    const cap=this.run||this.cap;
+    if(!cap)return 0;
+    return Math.max(0,Math.ceil(Math.min(cap.cut-performance.now(),cap.wall-Date.now())));
+  }
+  point(){
+    const delayed=this.held!=null||this.run?.anchor!=null;
+    return {band:this.band,ms:delayed?this.position():null,minutes:this.minutes,
+      volume:Math.round(this.score.level*100),until:this.cap?Date.now()+this.left():null};
+  }
+  accept({ms,minutes,volume,until}){
+    this.volume(volume);
+    this.minutes=minutes;
+    this.cap=until==null?null:this.deadline(until-Date.now());
+    this.held=ms;
+    if(ms!=null)this.status='paused';
+  }
+  expired(){
+    if(!this.cap||this.left())return false;
+    this.trim('finished',false);
+    return true;
   }
   position(){
     if(this.run?.anchor!=null){
@@ -53,6 +82,7 @@ export class Receiver {
     return this.held??Date.now();
   }
   display(){
+    if(!this.run)this.expired();
     const at=this.position();
     this.paint({band:this.band,active:!!this.run,status:this.status,
       delayed:this.held!=null||this.run?.anchor!=null,at,item:dialAt(this.band,at),
@@ -70,10 +100,11 @@ export class Receiver {
     this.out=null;
     this.decoded=null;
   }
-  trim(status,keep){
+  trim(status,keep,restart=false){
     const at=keep?this.position():null;
     clearTimeout(this.pulse);
     clearTimeout(this.unlock);
+    if(!keep&&!restart)this.cap=null;
     this.run=null;this.held=at;
     this.clearRecording();
     this.score.release();
@@ -100,7 +131,8 @@ export class Receiver {
   }
   async play(from=null){
     if(!this.visible())return;
-    this.trim('starting',false);
+    if(this.expired()){this.display();return;}
+    this.trim('starting',false,true);
     const run=this.run={anchor:from,since:null};
     this.arm();
     this.display();

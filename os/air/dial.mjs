@@ -44,6 +44,8 @@ function controls(){
       <button type="button" data-dial-end hidden>停止</button>
     </div>
     <div data-dial-status role="status"></div>
+    <button type="button" data-dial-ride hidden>隨行收聽　·　切換應用繼續聽</button>
+    <small data-dial-receipt role="status" hidden></small>
     <div class="fd-settings">
       <label>音量 <input type="range" min="0" max="100" value="62" data-dial-volume><output>62%</output></label>
       <label>定時停止 <select data-dial-timer>
@@ -67,7 +69,7 @@ function controls(){
     <small data-dial-result role="status"></small>
   </details>`;
 }
-export function mountDial(root,{hash='',read,radio,current=()=>true,base,route=false}={}){
+export function mountDial(root,{hash='',read,radio,current=()=>true,base,route=false,point,report}={}){
   const events=new AbortController();
   const on=(el,type,fn)=>el.addEventListener(type,fn,{signal:events.signal});
   const visible=()=>!events.signal.aborted&&root.isConnected&&!document.hidden&&current();
@@ -103,6 +105,7 @@ export function mountDial(root,{hash='',read,radio,current=()=>true,base,route=f
       for(const k of tabs)k.setAttribute('aria-pressed',String(k.dataset.band===band));
       slots.link.value=dialURL(band);
       slots.result.textContent='';
+      slots.receipt.hidden=true;
       slots.info.textContent=band==='sun'?'9 首原創曲輪播，裝置即時演奏，免下載錄音。':
         '每 8 分鐘一集中文 AI 配音故事，穿插原創曲。'+
         (read?'優先讀取已儲存的單集。':'')+'開始收聽後按需載入，每集約 3.8 MB，共三集。';
@@ -126,13 +129,19 @@ export function mountDial(root,{hash='',read,radio,current=()=>true,base,route=f
     say(slots.toggle,active?(loading?'取消載入':'暫停'):delayed?'繼續收聽':'從現在收聽');
     slots.now.hidden=!delayed;
     slots.end.hidden=!active&&!delayed;
-    slots.remaining.hidden=!active;
-    say(slots.remaining,active?'距離停止還有 '+elapsed(Math.ceil(remaining/1000)):'');
+    slots.remaining.hidden=!remaining;
+    say(slots.remaining,remaining?'距離停止還有 '+elapsed(Math.ceil(remaining/1000)):'');
     say(slots.status,loading?(waiting==null?'正在讀取錄音…':waiting===100?'正在核對及解碼…':'載入錄音 '+waiting+'%'):
       playing?(delayed?'正在重聽':'正在收聽')+' · '+item.title:labels[status]);
     schedule(band,now);
+    report?.({band,at,item,status,active});
   }
-  const d=new Receiver({band:dialHash(hash),paint,read,visible,root:base});
+  const d=new Receiver({band:point?.band??dialHash(hash),paint,read,visible,root:base});
+  if(point){
+    d.accept(point);
+    slots.volume.value=String(point.volume);
+    slots.timer.value=String(point.minutes);
+  }
   const level=()=>{
     const percent=Number(slots.volume.value);
     d.volume(percent);
@@ -141,9 +150,31 @@ export function mountDial(root,{hash='',read,radio,current=()=>true,base,route=f
   level();d.display();
   const act=(btn,fn)=>on(btn,'click',()=>{if(visible())fn();});
   const play=from=>{
+    slots.receipt.hidden=true;
     radio?.stopRadio();
     return d.play(from);
   };
+  if(radio?.openRadio){
+    slots.ride.hidden=false;
+    act(slots.ride,async()=>{
+      if(slots.ride.disabled)return;
+      const band=d.band;
+      slots.ride.disabled=true;
+      slots.receipt.hidden=false;
+      slots.receipt.textContent='正在開啟隨行收聽…';
+      try{
+        await radio.openRadio('dial',()=>{
+          if(!visible()||d.band!==band||d.expired())return null;
+          const spot=d.point();
+          d.pause();
+          return spot;
+        });
+        if(visible()&&d.band===band)slots.receipt.hidden=true;
+      }catch(e){
+        if(visible()&&d.band===band)slots.receipt.textContent='隨行收聽無法開啟。'+e.message;
+      }finally{slots.ride.disabled=false;}
+    });
+  }
   for(const tab of tabs)act(tab,()=>{
     const band=tab.dataset.band;
     if(d.band===band)return;
@@ -153,7 +184,8 @@ export function mountDial(root,{hash='',read,radio,current=()=>true,base,route=f
     }
   });
   if(route)on(window,'hashchange',()=>d.change(dialHash(location.hash)));
-  act(slots.toggle,()=>d.run?d.pause():play(d.held??null));
+  const toggle=()=>{if(visible())return d.run?d.pause():play(d.held??null);};
+  act(slots.toggle,toggle);
   act(slots.start,()=>play(dialAt(d.band,d.position()).start));
   act(slots.prev,()=>play(dialAt(d.band,dialAt(d.band,d.position()).start-1).start));
   act(slots.now,()=>play(null));
@@ -175,5 +207,5 @@ export function mountDial(root,{hash='',read,radio,current=()=>true,base,route=f
   const suspend=()=>{if(!events.signal.aborted)d.pause();};
   on(document,'visibilitychange',()=>{if(document.hidden)suspend();else if(visible())d.display();});
   on(window,'pagehide',suspend);
-  return {suspend,destroy(){events.abort();clearInterval(idle);d.destroy();}};
+  return {suspend,toggle,refresh:()=>d.display(),destroy(){events.abort();clearInterval(idle);d.destroy();}};
 }

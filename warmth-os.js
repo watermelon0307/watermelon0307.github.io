@@ -3657,17 +3657,23 @@
     }
     async function openRadio(id, point) {
       const seq = ++radioRequest, owner = desktopOwner();
-      if ((id !== "tide1" && id !== "tide2" && id !== "tide3" && id !== "fair") || !radioOwner(owner) || document.hidden) throw Error("請在目前帳號重新開啟電台。");
+      if ((id !== "tide1" && id !== "tide2" && id !== "tide3" && id !== "fair" && id !== "dial") || !radioOwner(owner) || document.hidden) throw Error("請在目前帳號重新開啟電台。");
       const canStart = () => !shareTo && !frame2 && (!carry || carry.radio) && (!open || carry?.radio);
       const busy = "請先關閉其他音樂播放器或結束一起聽。";
       if (!canStart()) throw Error(busy);
-      const { createRadio } = await import("./os/air/carry.mjs");
+      const { createRadio } = id === "dial"
+        ? await import("./os/air/dial-carry.mjs").then(module => module.loadDial())
+        : await import("./os/air/carry.mjs");
       if (seq !== radioRequest || !radioOwner(owner) || document.hidden) return;
       if (!canStart()) throw Error(busy);
       const options = point();
       if (!options) return;
+      const info = id === "dial"
+        ? { band: options.band, ms: options.ms, volume: options.volume, minutes: options.minutes, until: options.until }
+        : { id, ms: options.ms, rate: options.rate, volume: options.volume, tracks: id === "fair" ? options.tracks : undefined };
+      if (seq !== radioRequest || !radioOwner(owner) || document.hidden || !canStart()) return;
       const session = { radio: id, together: "", remote: null, owner };
-      session.remote = createRadio({ id, ms: options.ms, rate: options.rate, volume: options.volume, tracks: id === "fair" ? options.tracks : undefined }, {
+      session.remote = createRadio(info, {
         valid: () => carry === session && radioOwner(owner),
         finish(text) {
           if (carry !== session) return;
