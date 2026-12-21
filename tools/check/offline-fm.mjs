@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 
-const files=['os/Angel.html','os/angel/an-core.js?v=20261220partners','os/angel/an-fm.js?v=20261220partners',
-  'os/angel/an-library.js?v=20261220lineup','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs','os/angel/partners.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/shelf.mjs', 'os/angel/recording.mjs', 'os/air/voiceover.mjs', 'os/air/compressed.mjs', 'os/air/wav.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261220partners',
+const files=['os/Angel.html','os/angel/an-core.js?v=20261221relay','os/angel/an-fm.js?v=20261221relay',
+  'os/angel/an-library.js?v=20261220lineup','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs','os/angel/partners.mjs', 'os/angel/relay.mjs', 'os/angel/relay-engine.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/shelf.mjs', 'os/angel/recording.mjs', 'os/air/voiceover.mjs', 'os/air/compressed.mjs', 'os/air/wav.mjs','os/air/program-file.mjs','os/shared/uuid.mjs','os/angel/angel.css?v=20261221relay',
   'os/angel/an-club.js?v=20261220tap','os/air/album.mjs','os/air/album.css','os/air/carry.mjs','os/air/story.css','os/air/letters.mjs','os/air/story.mjs',
   'os/air/music.mjs','yw-angel-room.js'];
 
@@ -76,6 +76,12 @@ async function offlinePartners(frame,key){
           }
         });
         await AN.api('/api/an/tick',{sync:true,syncOnly:true});
+        // Exercise a real cold import of the relay engine without enabling
+        // the model. Downloading a module is not enough to prove it works.
+        const radio=await AN.api('/api/an/rooms',{kind:'radio',title:'午後收音機',host:cast[0]});
+        const ready=await AN.api('/api/an/rooms/'+radio.id+'/fm/relay');
+        if(!ready?.why||ready?.host!==cast[0]||ready?.day?.used!==0||!ready?.members?.some(m=>m.id===cast[1]))
+          throw Error('Unexpected offline relay permission or roster');
       }
       const status=await AN.api(path);
       const base={v:1,op:'save',rev:0,cast};

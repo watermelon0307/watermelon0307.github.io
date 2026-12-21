@@ -868,3 +868,8 @@ button.an-lv-m:active { background: var(--s2); }
 .an-partners .an-btns{display:flex;gap:8px;flex-wrap:wrap}
 .an-partners .an-btns button{min-width:100px;flex:1}
 .an-partners [data-team=confirm]{color:var(--bad)}
+.fm-relay summary {min-height:44px;padding:10px 0;cursor:pointer}
+.fm-relay [data-request] p {white-space:pre-wrap; font-size:14px}
+.fm-relay [data-review] p {margin-block:8px}
+.fm-relay h3 {font-size:16px;margin:16px 0 6px}
+.fm-relay [data-review] {margin-block:12px}
