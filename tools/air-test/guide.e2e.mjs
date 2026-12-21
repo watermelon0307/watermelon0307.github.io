@@ -86,6 +86,11 @@ try{
   assert.match(await partners.innerText(),/常用搭檔[\s\S]+2 到 4[\s\S]+記住這組[\s\S]+12 組[\s\S]+選用這組[\s\S]+短評額度[\s\S]+不會播放[\s\S]+移除/);
   assert(await partners.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await partners.locator('summary').tap();
+  const offline=q('#offline');
+  await offline.locator('summary').tap();
+  assert.match(await offline.innerText(),/儲存這集[\s\S]+取消[\s\S]+離線連播[\s\S]+隨行收聽[\s\S]+確認移除[\s\S]+所有帳號/);
+  assert(await offline.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
+  await offline.locator('summary').tap();
   const crew=q('#crew');
   await crew.locator('summary').tap();
   assert.match(await crew.innerText(),/我願意再搭檔[\s\S]+加入固定班底[\s\S]+重新邀請[\s\S]+退出班底[\s\S]+結束共同主持/);
