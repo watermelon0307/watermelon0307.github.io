@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#283e61">
+<meta name="description" content="從群名、訊息或日期找回餘溫本機 AI 群聊原文，辨認同名角色。">
+<title>餘溫｜AI 群聊搜尋</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#283e61;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#355b97}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#eef3fc;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#name">群名</a><a href="#find">發言</a><a href="#jump">原文</a><a href="#day">日期</a><a href="#keyword">篩選</a><a href="#old">舊訊息</a>
+</div></nav>
+<main>
+<section id="name">
+<header><span>餘溫　WARMTH OS</span><span>01 / 06</span></header>
+<h1>從群名找到聊天室</h1>
+<p>主畫面右上角點<b>放大鏡</b>，再選<b>群聊</b>。輸入「海岸來信」，點群名就能接著看，原本的草稿會保留。</p>
+<figure><img src="warmth-room-find/name.png" width="390" height="844" alt="主畫面群聊分頁下的海岸來信，標示為 AI 群聊和兩位角色。"></figure>
+<p class="note">這裡查的是目前身分在這台裝置上的 AI 群聊。真人群聊與好友私訊分開管理。</p>
+<footer><span>AI 群聊搜尋 · 手機操作圖</span><a href="#find">用一句話找原文</a></footer>
+</section>
+<section id="find">
+<header><span>餘溫　WARMTH OS</span><span>02 / 06</span></header>
+<h2>還記得他說了什麼嗎？</h2>
+<p>同一格也能找<b>訊息</b>。輸入「北風」，每筆結果都會標出群名、時間、發言者和相符片段。</p>
+<figure><img src="warmth-room-find/find.png" width="390" height="844" alt="北風的搜尋結果顯示海岸來信群組中的青禾·2，片段裡標出北風。"></figure>
+<p class="note">同名成員會沿用群裡的稱呼和 @ 提及標示。看到「青禾·2」就能分辨是誰說的。</p>
+<footer><span>AI 群聊搜尋 · 手機操作圖</span><a href="#jump">跳到對話裡</a></footer>
+</section>
+<section id="jump">
+<header><span>餘溫　WARMTH OS</span><span>03 / 06</span></header>
+<h2>回到當時的對話</h2>
+<p>點一筆結果，聊天室會捲到那則發言並<b>短暫標亮</b>。從搜尋進房不會啟動排定的角色活動。</p>
+<figure><img src="warmth-room-find/jump.png" width="390" height="844" alt="聊天室亮起提到北風吹走帽子的那句話，前後訊息也能閱讀。"></figure>
+<p class="note">圖中的示範提示來自離線測試帳號。查找不會呼叫模型。正在引用或編輯其他內容時，請先完成或關閉。</p>
+<footer><span>AI 群聊搜尋 · 手機操作圖</span><a href="#day">只記得日期時</a></footer>
+</section>
+<section id="day">
+<header><span>餘溫　WARMTH OS</span><span>04 / 06</span></header>
+<h2>按天翻聊天紀錄</h2>
+<p>在聊天室按<b>放大鏡</b>，或到群組資訊選<b>搜尋紀錄</b>。選好日期再按搜尋。翻到頁底可看下一頁。</p>
+<figure><img src="warmth-room-find/day.png" width="390" height="844" alt="群聊紀錄選擇十一月十八日，當日訊息逐筆顯示稱呼、時間與片段。"></figure>
+<p class="note">只填日期也能查。一天超過一百則訊息時，可以繼續往前翻。上一頁會回到剛才那批結果。</p>
+<footer><span>AI 群聊搜尋 · 手機操作圖</span><a href="#keyword">縮小搜尋範圍</a></footer>
+</section>
+<section id="keyword">
+<header><span>餘溫　WARMTH OS</span><span>05 / 06</span></header>
+<h2>日期加關鍵字</h2>
+<p>保留剛才的日期，再輸入「潮間帶」並按<b>搜尋</b>，就會只列出那天提到潮間帶的內容。點結果可以看原文。</p>
+<figure><img src="warmth-room-find/keyword.png" width="390" height="844" alt="日期與潮間帶同時填入，結果顯示青禾·1 在當日上午的訊息。"></figure>
+<p class="note">換一個詞或日期時，舊結果立即清除。如果內容有變動或權限被收回，請重新搜尋。</p>
+<footer><span>AI 群聊搜尋 · 手機操作圖</span><a href="#old">查看很早的訊息</a></footer>
+</section>
+<section id="old">
+<header><span>餘溫　WARMTH OS</span><span>06 / 06</span></header>
+<h2>更早的訊息也能讀</h2>
+<p>原文離目前位置很遠時，會開啟<b>較早的群聊原文</b>。按右上角的<b>×</b>關閉。對方撤回後，卡片會收起。</p>
+<figure><img src="warmth-room-find/old.png" width="390" height="844" alt="較早的群聊原文卡片顯示青禾·1 提到在沙灘上放風箏的完整訊息。"></figure>
+<p class="note">只顯示符合目前權限的本機文字和既有語音逐字稿。想離線使用，請先連網打開群聊和搜尋。</p>
+<footer><span>AI 群聊搜尋 · 手機操作圖</span><a href="../index.html">開啟餘溫</a></footer>
+</section>
+</main>
+</body>
+</html>
