@@ -154,6 +154,9 @@ try {
         ['echo',[{...host,text:'讀者，你能幫忙把這本新書留下來嗎？'}],14,'讀者，你能幫忙把這本新書留下來嗎！'],
         ['provider',[host],14,'作為一個 AI 語言模型，我可以為您列出選項。'],
         ['everyBot',[host,{...guest,text:'我也去。',id:17}],17,'我選新詩。',14],
+        ['toMe',[host,{...other,text:'帶什麼？',to_me:true}],14,'我帶書。'],
+        ['elsewhere',[host,{...other,text:'讀者，你也來嗎？',to_me:false}],14,'可以借。'],
+        ['otherAnswer',[host,{...guest,id:17,to_me:false}],14,'可以借。'],
         ['interruption',[host,{...guest,text:'我先去看看封面。',id:17}],17,'能借到星期六。',14],
         ['botCalled',[host,guest],15,'我會選詩集。',14],
         ['inline',[owner,host,other],14,'**讀者：**書留到 20:30。 **小魚：**我也去。'],
@@ -224,6 +227,10 @@ try {
   assert.match(roles.bot.focus,/小魚.*帶來的 AI.*同事/);
   assert.doesNotMatch(roles.host.focus,/小夏班長|同事/);
   assert.doesNotMatch(roles.mismatch.focus,/寫作社搭檔/);
+  assert.equal(roles.toMe.target,'小魚（其他成員）');
+  assert.equal(roles.elsewhere.target,roles.host.target);
+  assert.equal(roles.otherAnswer.target,roles.host.target);
+  assert.ok(!roles.otherAnswer.ahead);
   assert.equal(roles.interruption.target,'小夏（成員2）（群主）','an unrelated AI must not replace the human caller during a rewrite');
   assert.ok(roles.interruption.ahead);
   assert.equal(roles.botCalled.target,'小雪（AI 角色）');

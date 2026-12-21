@@ -1505,7 +1505,7 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     const status = await call("GET", "/");
     assert.equal(status.status, 200);
     const health: any = await status.json();
-    assert.ok(health.ok && health.v >= 19, "公開版本可識別已更新的群聊代答");
+    assert.ok(health.ok && health.v >= 20, "公開版本可識別已更新的群聊代答");
   }
   {
     const { call, calls } = setup();
@@ -1653,7 +1653,16 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     assert.deepEqual(await (await call("POST","/link/away",away)).json(),{skip:true});
     assert.deepEqual(calls.map(x=>x.fn),["warmth_link__away_claim","warmth_link__away_release"]);
   }
+  {
+    const {call,calls}=setup({rpc:{
+      warmth_link__away_claim:()=>claimed({lines:[{who:'小文',bot:false,id:41,to_me:false,text:'阿澈，我找另一位。'}]}),
+      warmth_link__away_release:()=>null
+    }});
+    assert.deepEqual(await (await call('POST','/link/away',away)).json(),{skip:true});
+    assert.deepEqual(calls.map(x=>x.fn),['warmth_link__away_claim','warmth_link__away_release']);
+  }
   for (const [key,target] of [['host','小夏（成員2）（群主）'],['next','小夏（成員2）（群主）'],
+      ['selected','阿原（其他成員）'],['elsewhere','小夏（成員2）（群主）'],
       ['guest','小雪（AI 角色）'],['quote','阿原（其他成員）'],['owner','小夏（帶你來的人）']]){
     const trigger={who:'小夏',host:true,seat:2,bot:false,text:'阿澈，你帶星圖嗎？',id:41,tie:'天文社學長'};
     const guest={who:'小雪',by:'阿原',seat:3,bot:true,text:'我有帶望遠鏡。',id:42,tie:'攝影搭檔'};
@@ -1662,6 +1671,8 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
       {who:'小夏',bot:false,owner:true,seat:1,text:'我先回家畫圖。',id:39},
       key==='guest'?{...guest,id:41,text:'阿澈，星圖呢？'}:trigger,
       ...(key==='guest'?[]:[guest]),
+      key==='selected'?{who:'阿原',seat:3,bot:false,id:43,text:'帶什麼？',to_me:true}:
+      key==='elsewhere'?{who:'阿原',seat:3,bot:false,id:43,text:'阿澈，找另一位。',reply:38,to_me:false}:
       key==='next'?{...trigger,id:43,text:'還有望遠鏡。'}:key==='owner'?
         {who:'小夏',bot:false,owner:true,seat:1,text:'阿澈，天黑了嗎？',id:43}:
         {who:'阿原',seat:3,bot:false,text:'我是主人。',id:43,reply:key==='quote'?38:undefined}
@@ -1686,6 +1697,8 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     assert.ok(sys.includes('這次的對象是「'+target+'」'));
     if(key==='quote')assert.match(turn,/引用阿澈（你自己）「等天黑。」/);
     if(key==='next')assert.match(turn,/剛剛說的「還有望遠鏡。」/);
+    if(key==='selected')assert.match(turn,/剛剛說的「帶什麼？」/);
+    if(key==='elsewhere')assert.match(turn,/剛剛說的「阿澈，你帶星圖嗎？」/);
     assert.equal(result.msg.body,key==='owner'?'主人，星圖在我這裡。':'星圖在我這裡。');
   }
   for (const urgent of [false,true]) {

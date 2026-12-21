@@ -179,6 +179,10 @@
       delete authors[x.id]; delete replies[x.id]; delete addressed[x.id];
       if (i >= 0) authors[x.id] = i;
       if (Number.isSafeInteger(x.reply) && x.reply < x.id) replies[x.id] = x.reply;
+      if (typeof x.to_me === 'boolean') {
+        if (x.to_me && !(x.me && x.bot)) addressed[x.id] = true;
+        continue;
+      }
       if (!(x.me && x.bot) && (String(x.text || '').toLowerCase().includes(R.mine.name.toLowerCase()) ||
           (x.reply && lines.some(q => q.id === x.reply && q.me && q.bot)))) addressed[x.id] = true;
     }
@@ -198,10 +202,23 @@
   /** 這一句會讓我帶來的角色接話嗎（叫到名字、引用 TA 說的話，或開了「每句都回」） */
   function calls(R, m, cfg) {
     if (!cfg || m.recalled || (m.kind !== 'text' && m.kind !== 'bot') || own(R, m)) return false;   // 系統訊息、圖片、表情不觸發
-    return !!cfg.every || directCall(R, m);
+    const selected = destination(m, R.mine);
+    return selected == null ? !!cfg.every || directCall(R, m) : selected;
+  }
+  // null means a regular message. Explicit invitations override an
+  // every-message preference, quotes and names in the body. A directed
+  // answer closes that turn, including when an older tab is still active.
+  function destination(m, g) {
+    if (m.meta?.answered != null) return false;
+    if (m.meta?.to_guest == null) return null;
+    const to = m.meta.to_guest;
+    return !!g && m.kind === 'text' && !!to.owner && !!to.key &&
+      to.owner === g.owner && to.key === g.key && to.name === g.name;
   }
   function directCall(R, m) {
     if (!R.mine || own(R, m)) return false;
+    const selected = destination(m, R.mine);
+    if (selected != null) return selected;
     if (R.mine.name && String(m.body || '').toLowerCase().includes(R.mine.name.toLowerCase())) return true;
     return !!m.reply && R.msgs.some(x => x.id === m.reply && !x.recalled && own(R, x));
   }
@@ -231,6 +248,7 @@
   }
   /** 我帶來的排第幾，和排在我前面、被叫到名字的角色代號（TA 們會先說，要等） */
   function order(R, m) {
+    if (destination(m, R.mine)) return { rank: 0, before: [] };
     var o = lineup(R.info && R.info.guests, m), gs = o.list, i = 0;
     // 引用某個角色時，讓 TA 排在其他未點名的角色之前。
     var quote = m.reply && R.msgs.find(function (x) { return x.id === m.reply && !x.recalled && x.kind === 'bot'; });
@@ -402,7 +420,7 @@
     const cfg = cfgOf(R), invitation = R.msgs.find(m=>m.id===R.origin && !m.recalled && m.kind==='text');
     for (let i=R.msgs.length-1;i>=0 && R.msgs[i].id>seen;i--) {
       const m=R.msgs[i];
-      if (!m.recalled && (m.kind==='bot' ? !own(R,m) :
+      if (!m.recalled && destination(m,R.mine)!==false && (m.kind==='bot' ? !own(R,m) :
         calls(R,m,cfg) || m.kind==='text' && !!m.sender && m.sender===invitation?.sender)) return m;
     }
   }
@@ -643,7 +661,7 @@
   }
   /** 我剛說的話（或我帶來的角色剛說的話）叫到了別人帶來的角色：主人不在的，請官方模型代 TA 接（扣我的額度） */
   function awayCheck(room, m, hint) {
-    if (!m || !m.id || m.recalled || (m.kind !== 'text' && m.kind !== 'bot')) return;
+    if (!m || !m.id || m.recalled || m.meta?.answered != null || (m.kind !== 'text' && m.kind !== 'bot')) return;
     var s = L.session(), a = (s && s.id) || '';
     if (!a || window.YowenID?.mode !== 'supabase') return;
     var state = away;
@@ -661,6 +679,11 @@
           if (c.mine || c.owner === my) return;
           var g = gs.filter(function (x) { return x.owner === c.owner && x.key === c.key; })[0];
           if (!g || (m.kind === 'bot' && author(m) === seat(g))) return;
+          const selected = destination(m, g);
+          if (selected != null) {
+            if (selected) awayAsk(state, room, g, m, BOT_START, 0);
+            return;
+          }
           var named = t.indexOf(String(g.name).toLowerCase()) >= 0, quoted = !!(hint && hint.replyKey === g.key &&
             (hint.replyOwner ? hint.replyOwner === g.owner : gs.filter(x=>x.key===g.key).length===1));
           if (!named && !quoted && !(c.every && direct)) return;

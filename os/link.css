@@ -1,6 +1,12 @@
 /* 聯機好友（os/Link.html）— 霧 Mist 的樣子：霧白／夜藍的底、宋體標題、細線分隔的清單、一個主色。
    顏色全部走 os/skin/kit.css 的 --wk-* 變數（霧、夜、深夜、灰、粉、薄荷都跟著換）；kit 沒載到時用後面的深色備用值。
    聊天泡泡：自己＝主要按鈕色（--wk-btn），別人＝實色表面＋細邊，角色＝淡主色。紅包、轉帳是紙卡＋一條沙金細線（不是大紅）。 */
+/* The shell scales this canvas on compact phones. The inner message list,
+   sheet and textarea scroll independently. Focusing a control must not pan
+   the whole page into the unscaled portion of the canvas. */
+@supports (overflow: clip) {
+  html.wk, html.wk body, html.wk #lkroot { overflow: clip; }
+}
 #lkroot {
   --bg: var(--wk-bg, linear-gradient(180deg, #131B2B 0%, #090E19 100%)); --solid: var(--wk-surface-solid, #131B2B); --solid2: var(--wk-surface-solid-2, #1A2436); --surface: var(--wk-surface, rgba(255, 255, 255, .05)); --surface2: var(--wk-surface-2, rgba(174, 200, 245, .08));
   --ink: var(--wk-ink, #E8EDF6); --ink2: var(--wk-ink-2, #9AAAC3); --ink3: var(--wk-ink-3, #7F8EA8); --line: var(--wk-line, rgba(200, 216, 236, .1)); --line2: var(--wk-line-2, rgba(200, 216, 236, .17));
@@ -169,6 +175,14 @@ html.wos-wide #lkroot .lk-sheet { left: max(0px, (100% - 560px) / 2); right: max
 /* 聊天室 */
 .lk-guests { flex: none; display: flex; gap: 8px; padding: 0 12px 8px; overflow-x: auto; scrollbar-width: none; }
 .lk-guests::-webkit-scrollbar { display: none; }
+#lkroot .lk-direct { flex: none; display:flex; align-items:center; gap:10px; margin:0 12px 5px; min-height:48px; padding:6px 12px; border-radius:13px; text-align:start; background:var(--acc-soft); color:var(--ink); }
+#lkroot .lk-direct[hidden] { display:none; }
+#lkroot .lk-direct span { flex:1; min-width:0; }
+#lkroot .lk-direct :is(strong,small) { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#lkroot .lk-direct strong { font-size:13px; font-weight:600; }
+#lkroot .lk-direct small, #lkroot .lk-directed { font-size:12px; line-height:1.45; color:var(--ink2); overflow-wrap:anywhere; }
+#lkroot .lk-direct b { font-size:20px; font-weight:400; }
+#lkroot .lk-direct.invalid { outline:1px dashed currentColor; }
 .lk-guest { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; max-width: 260px; padding: 4px 14px 4px 8px; border-radius: 22px; background: var(--acc-soft); }
 .lk-guest > span:last-child { min-width: 0; display: block; }
 .lk-guest b { display: block; font-size: 13px; font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -293,6 +307,7 @@ html.wos-wide #lkroot .lk-sheet { left: max(0px, (100% - 560px) / 2); right: max
 #lkroot .lk-viewer .lk-ib { position: absolute; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 8px); color: #fff; background: rgba(255, 255, 255, .16); box-shadow: none; }
 .lk-toast { position: absolute; z-index: 40; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); max-width: calc(100% - 40px); width: max-content; padding: 10px 18px; border-radius: 18px; transform: translate(-50%, 8px); opacity: 0; pointer-events: none;
   font-size: 13.5px; line-height: 1.5; text-align: center; color: var(--solid); background: var(--ink); box-shadow: var(--float); transition: opacity .2s var(--ease), transform .2s var(--ease); }
+#lkroot:has(.lk-direct:not([hidden])) .lk-toast { bottom:calc(env(safe-area-inset-bottom, 0px) + 148px); }
 .lk-toast.on { opacity: 1; transform: translate(-50%, 0); }
 
 @media (hover: hover) {

@@ -38,8 +38,8 @@ async function account(nick,{allowSecondSession=false}={}) {
   }
   return {session,rpc,me,signInAgain};
 }
-async function openPeer(a,width,{opaqueFrame=false,offlineShell=false}={}) {
-  const isSafari=process.env.TABLE_WEBKIT==='1'&&width===390;
+async function openPeer(a,width,{opaqueFrame=false,offlineShell=false,exactViewport=false}={}) {
+  const isSafari=process.env.TABLE_WEBKIT==='1'&&(width===390||exactViewport);
   if(offlineShell)assert(opaqueFrame&&!isSafari,'Use a loopback-only Chromium for service worker scenarios');
   const browser=isSafari ? await webkit.launch({}) : await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--allow-loopback-in-peer-connection','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--proxy-server=http://127.0.0.1:2','--proxy-bypass-list=127.0.0.1','--disable-background-networking']});
   console.log(isSafari?'WebKit':'Chromium',browser.version(),width);

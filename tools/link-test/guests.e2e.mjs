@@ -240,7 +240,7 @@ async function run() {
   for (const f of [resolve(HERE, 'stub-auth.sql'), resolve(ROOT, 'supabase/migrations/20270104_warmth_link.sql'), resolve(ROOT, 'supabase/migrations/20270109_warmth_friends.sql'),
     ...(checked ? [resolve(ROOT,'supabase/migrations/20270113_warmth_link_away.sql')] : []),
     ...(turns ? [resolve(ROOT, 'supabase/migrations/20270114_warmth_link_turn.sql')] : []),
-    ...(checked ? ['20270115_warmth_link_away_guard','20270116_warmth_link_circle','20270119_warmth_link_begin','20270214_warmth_link_review'].map(n=>resolve(ROOT,'supabase/migrations/'+n+'.sql')) : [])]) {
+    ...(checked ? ['20270115_warmth_link_away_guard','20270116_warmth_link_circle','20270119_warmth_link_begin','20270214_warmth_link_review','20270223_warmth_link_direct'].map(n=>resolve(ROOT,'supabase/migrations/'+n+'.sql')) : [])]) {
     const r = psql(['-d', DB, '-f', f]); if (r.status !== 0) throw new Error('套用 ' + f + ' 失敗：' + r.stderr);
   }
   su(Object.values(UID).map((u) => "insert into auth.users(id, email) values ('" + u + "', '" + u.slice(-2) + "@guests.example');").join(' '));

@@ -510,7 +510,11 @@
     stopChat(); closeSheet();
     while (S.nav.length > 1) S.nav.pop();
     var C = S.chat = { id: id, info: null, msgs: [], pend: [], more: false, loading: true, atBottom: true, fresh: 0, seen: 0, readUp: 0, watcher: null, panel: '', nodes: {}, nameVer: 0, dom: null, draft: '', voiceOpen: {} };
-    try { C.draft=sessionStorage.getItem(draftKey(C)) || ''; } catch {}
+    try {
+      C.draft=sessionStorage.getItem(draftKey(C)) || '';
+      if (C.draft) C.toGuest=JSON.parse(sessionStorage.getItem(draftKey(C)+'.seat')||'null');
+      else sessionStorage.removeItem(draftKey(C)+'.seat');
+    } catch { /* A tab may have storage disabled. */ }
     S.nav.push({ v: 'chat', id: id }); render(true);
     Promise.all([L.room(id), L.messages(id, { limit: 40 })]).then(function (r) {
       if (S.chat !== C) return;
@@ -536,7 +540,19 @@
   function setInfo(info) {
     var C = S.chat; if (!C) return;
     C.info = info; C.nameVer++; C.mem = {}; (info.members || []).forEach(function (m) { C.mem[m.id] = m; });
-    C.guestMine = null; C.guests = {}; (info.guests || []).forEach(function (g) { C.guests[g.key] = g; if (g.mine) C.guestMine = g; });
+    // The member grid, speaker labels and guest cards must agree even
+    // if two invitees AND their characters have identical names. Use
+    // roomPeers on a display-only copy. Never send local remarks to AI.
+    C.displayNames = null;
+    if(info.kind==='group' && TOPW?.WarmthGuests?.roomPeers){
+      const members=(info.members||[]).map(m=>{
+        const name=memName(m.id);
+        return {...m,nickname:!m.me&&name==='你'?'你（群友）':name};
+      });
+      const names=TOPW.WarmthGuests.roomPeers({members});
+      C.displayNames=new Map(names.map(p=>[p.id,p.label]));
+    }
+    C.guestMine = (info.guests || []).find(g=>g.mine) || null;
     var cfg = guestStore()[C.id]; C.guestCfg = C.guestMine && cfg && cfg.key === C.guestMine.key ? cfg : null;
   }
   function refreshInfo() {
@@ -544,7 +560,7 @@
     return L.room(C.id).then(function (info) { if (S.chat !== C) return; setInfo(info); if (C.watcher) { /* rev 由輪詢自己記 */ } var v = top().v; if (v === 'chat') { paintHead(); paintList(); } else if (v === 'info') render(); }, function (e) { if (e && e.code === 'LINK_FORBIDDEN' && S.chat === C) { toast(e.message); leaveToHome(); } });
   }
   function chatTitle() { var C = S.chat, i = C.info; if (!i) return '聊天'; return i.kind === 'direct' ? ((i.peer && (i.peer.remark || i.peer.nickname)) || '聯機好友') : (i.name || '聯機群聊'); }
-  function memName(id) { var C = S.chat, m = C && C.mem && C.mem[id]; if (!m) return '已離開的成員'; return m.me ? (m.nick || m.nickname) : (m.remark || m.nick || m.nickname); }
+  function memName(id) { var C = S.chat, m = C && C.mem && C.mem[id]; if (!m) return '已離開的成員'; return C.displayNames?.get(id) || (m.me ? (m.nick || m.nickname) : (m.remark || m.nick || m.nickname)); }
   function isMine(m) { return m.sender === S.me.id && m.kind !== 'bot'; }
 
   function vChat() {
@@ -557,10 +573,11 @@
       el('button.lk-cb', { 'data-a': 'panel', 'data-p': 'stk', 'aria-label': '表情', 'aria-expanded': 'false' }, svg('smile')),
       el('button.lk-send', { 'data-a': 'send', 'aria-label': '送出', 'aria-disabled': 'true' }, svg('send'))
     ]);
+    const direct=el('button.lk-direct',{'data-a':'cancel-direct',hidden:true});
     const reply=el('button.lk-notice',{'data-a':'cancel-reply','aria-label':'取消引用'});
     var panel = el('div.lk-panel', { id: 'lk-panel', hidden: true });
-    add(main, [head, el('div.lk-chatwrap', null, [bg, list, pill]), reply, comp, panel]);
-    C.dom = { reply, head: head, list: list, pill: pill, inp: inp, comp: comp, panel: panel, bg: bg };
+    add(main, [head, el('div.lk-chatwrap', null, [bg, list, pill]), reply, direct, comp, panel]);
+    C.dom = { direct, reply, head: head, list: list, pill: pill, inp: inp, comp: comp, panel: panel, bg: bg };
     C.nodes = {}; C.panel = '';
     paintHead(); paintBg(); bubble(C); paintReply(C); paintList(true); grow();
     list.addEventListener('scroll', onScroll, { passive: true });
@@ -575,6 +592,7 @@
   }
   function paintHead() {
     var C = S.chat; if (!C || !C.dom || !C.dom.head.isConnected) return;
+    paintDirect(C);
     var i = C.info, h = clear(C.dom.head);
     const kind = i?.guests?.length ? '真人與 AI · 混合群聊' : i?.kind === 'group' ? '真人群聊 · '+i.members.length+' 人' : i?.peer?.friend===false?'真人 · 非好友':'真人好友';
     add(h, topbar(chatTitle(), iconBtn('more', 'info', '聊天資訊'), [kind, C.presence, guestTyping(C)].filter(Boolean).join(' · ')));
@@ -582,7 +600,7 @@
     if (i && i.guests && i.guests.length) {
       add(h, el('button.lk-notice',{'data-a':'scope',text:C.scope?.enabled?'AI 已授權 · 最近 20 則新文字 · 管理':'AI 暫停 · 查看存取範圍與授權'}));
       add(h, el('div.lk-guests', { role: 'group', 'aria-label': '被帶進來的角色' }, i.guests.map(function (g) {
-        return el('button.lk-guest' + (g.mine ? '.mine' : ''), { 'data-a': 'guest', 'data-k': g.key }, [av(g.name, g.avatar, 28), el('span', null, [el('b', { text: 'AI · '+g.name }), el('small', { text: g.mine ? (C.guestCfg ? (C.guestCfg.every ? '你帶來的 · 每句都回' : '你帶來的 · 叫名字才回') : '你帶來的 · 這台裝置沒有 TA') : '由 ' + memName(g.owner) + ' 帶來' })])]);
+        return el('button.lk-guest' + (g.mine ? '.mine' : ''), { 'data-a': 'guest', 'data-k': g.key, 'data-owner': g.owner }, [av(g.name, g.avatar, 28), el('span', null, [el('b', { text: 'AI · '+g.name }), el('small', { text: g.mine ? (C.guestCfg ? (C.guestCfg.every ? '你帶來的 · 每句都回' : '你帶來的 · 叫名字才回') : '你帶來的 · 這台裝置沒有 TA') : '由 ' + memName(g.owner) + ' 帶來' })])]);
       })));
     }
     if (i && i.kind === 'group' && i.notice) add(h, el('button.lk-notice', { 'data-a': 'notice' }, [el('b', { text: '群公告' }), el('span', { text: i.notice })]));
@@ -646,7 +664,17 @@
         if (m.meta.recall && have[m.meta.recall]) Object.assign(have[m.meta.recall],{recalled:true,body:'',meta:{}});
         if (m.meta.packet && C.info && C.info.kind === 'direct') pkDone(m.meta.packet, true);   // 私聊的紅包、轉帳只有一份：有人領了就是結束了
       }
-      if (m.cid && m.sender===S.me.id) C.pend = C.pend.filter(function (p) { return p.cid !== m.cid; });
+      if (m.cid && m.sender===S.me.id) {
+        // Realtime may confirm the insert even if the outbound HTTP reply
+        // disappears. Only this tab's still-pending, exact receipt can
+        // wake a role. Loading old messages on another device never does.
+        const pending=C.pend.find(p=>p.cid===m.cid);
+        if(pending?.destination && directReceipt(pending,m) && !pending.notified) {
+          pending.notified=true;
+          guestNudge(C,m);
+        }
+        C.pend = C.pend.filter(function (p) { return p.cid !== m.cid; });
+      }
       C.msgs.push(m); have[m.id] = m; added.push(m);
       if (!isMine(m) && m.kind !== 'system') other++;
     });
@@ -703,7 +731,7 @@
   function buildMsg(m, read, key) {
     var C = S.chat, meta = m.meta || {};
     if (m.kind === 'system') return el('div.lk-sys' + (meta.packet ? '.pk' : ''), { 'data-id': m.id }, el('span', { text: m.body || '' }));
-    var mine = m.pending || isMine(m), bot = m.kind === 'bot', group = C.info && C.info.kind === 'group', g = bot ? C.guests[meta.key] : null;
+    var mine = m.pending || isMine(m), bot = m.kind === 'bot', group = C.info && C.info.kind === 'group', g = bot ? seatFor(C,m.sender,meta.key) : null;
     var name = bot ? (meta.name || '角色') : memName(m.sender), who = null, bub, kids = [];
     if (bot) who = el('div.lk-who', null, [el('b', { text: name }), el('span', { text: 'AI 角色 · 由 ' + (m.sender === S.me.id ? '你' : memName(m.sender)) + ' 帶來' })]);
     else if (group && !mine) who = el('div.lk-who', null, el('b', { text: name }));
@@ -743,8 +771,12 @@
     } else bub = el('div.lk-bub.dim', { text: '[這個版本看不懂的訊息]' });
     if (m.reply || m.pending && meta.reply) {
       const id=m.reply || meta.reply, orig=C.msgs.find(x=>x.id===id && !x.recalled);
-      kids.unshift(el('button.lk-quote',{'data-a':'jump','data-id':id,text:'↳ '+(orig?summary(orig):'查看原訊息')}));
+      kids.unshift(el('button.lk-quote',{'data-a':'jump','data-id':id,text:orig?'引用 · '+summary(orig):'查看原訊息'}));
     }
+    if (!m.recalled && k==='text' && meta.to_guest)
+      kids.unshift(el('small.lk-directed',{text:'點名 '+directName(meta.to_guest)}));
+    if (!m.recalled && bot && Number.isSafeInteger(meta.answered))
+      kids.unshift(el('button.lk-quote',{'data-a':'jump','data-id':meta.answered,text:'回覆這次點名'}));
     if (bub) kids.push(bub);
     if (m.reactions?.length) kids.push(el('div.lk-reactions',null,m.reactions.map(v=>{
       const b=el('button',{'aria-pressed':String(v.mine),text:v.emoji+' '+v.n});
@@ -766,10 +798,83 @@
   }
 
   // ---------- 送出 ----------
+  // One explicitly selected seat for the next public text. Persist only in
+  // this tab's room draft. Stale grants block sending until the user
+  // reselects or removes the destination, never silently broadcast as plain.
+  function seatFor(C,owner,key) {
+    return C.info?.guests?.find(g=>g.owner===owner && g.key===key);
+  }
+  function directReady(C,to) {
+    const active=seatFor(C,to.owner,to.key);
+    return C.info?.kind==='group' && C.scope?.enabled === true && C.scope.consent === true &&
+      !!to.epoch && C.scope.epoch===to.epoch && !!to.key && active?.name===to.name &&
+      !C.mem?.[to.owner]?.blocked && C.scope.guests?.some(g=>g.owner===to.owner && g.key===to.key && g.name===to.name);
+  }
+  function directName(to) {
+    return to.name+' · '+(to.owner===uid()?'你':memName(to.owner))+'帶來';
+  }
+  function selectDirect(C,to) {
+    C.toGuest=to;
+    try {
+      if(to) sessionStorage.setItem(draftKey(C)+'.seat',JSON.stringify(to));
+      else sessionStorage.removeItem(draftKey(C)+'.seat');
+    } catch { /* The in-memory selection is still checked at send time. */ }
+    paintDirect(C);
+  }
+  function paintDirect(C) {
+    const chip=C.dom?.direct,to=C.toGuest;
+    if(!chip) return;
+    chip.hidden=!to;
+    clear(chip);
+    if(!to)return;
+    const ok=directReady(C,to),loading=!C.info||!C.scope;
+    const title=loading?'正在確認點名':ok?'只請這位回覆':'請重新選擇角色';
+    chip.classList.toggle('invalid',!ok&&!loading);
+    chip.setAttribute('aria-label','取消點名 · '+directName(to));
+    add(chip,[el('span',null,[el('strong',{text:title+' · '+to.name}),
+      el('small',{text:(to.owner===uid()?'你':memName(to.owner))+'帶來 · 全群可見'})]),
+      el('b',{'aria-hidden':'true',text:'×'})]);
+  }
+  function directOption(C,g,kids) {
+    if (C.info.kind!=='group' || !g.key || C.mem[g.owner]?.blocked) return;
+    const to={owner:g.owner,key:g.key,name:g.name,epoch:C.scope?.epoch};
+    if (!directReady(C,to)) {
+      kids.push(el('button.lk-link',{'data-a':'sheet-fn','data-f':'guestScope',text:'點名前請確認 AI 授權'}));
+      sheetFns.guestScope=()=>{if(S.chat===C)scope(C,true).catch(fail);};
+      return;
+    }
+    kids.push(el('button.wk-btn',{'data-a':'sheet-fn','data-f':'directGuest',text:'只請這位回覆'}),
+      el('p.lk-fine',{text:'下一則文字全群可見，其他 AI 不接話。'+
+        (g.mine?'由你開啟的裝置回覆。':'若邀請人啟用離線代答，代答會使用你的對話額度。')}));
+    sheetFns.directGuest=()=>{
+      if (S.chat!==C || !C.dom?.inp.isConnected || !directReady(C,to)) return toast('角色或群組授權已變更，請重新選擇');
+      selectDirect(C,to);
+      closeSheet();setPanel('');C.dom.inp.focus();
+    };
+  }
+  function directReceipt(p,m) {
+    const to=p.destination,sent=m?.meta?.to_guest;
+    return !!m?.id && !m.recalled && m.kind==='text' && m.room===p.room && m.sender===p.sender && m.cid===p.cid &&
+      m.body===p.body && sent?.owner===to.owner && sent?.key===to.key && sent?.name===to.name;
+  }
+  async function sendDirect(p) {
+    const to=p.destination;
+    const m=await L.rpc('direct_guest',{p_room:p.room,p_owner:to.owner,p_key:to.key,p_epoch:to.epoch,
+      p_body:p.body,p_client_id:p.cid,p_reply:p.meta?.reply||null});
+    if(!directReceipt(p,m))
+      throw Object.assign(new Error('未收到完整點名回執，請確認後重試'),{code:'LINK_RECEIPT'});
+    return m;
+  }
   function sendText() {
     var C = S.chat; if (!C || !C.dom) return; var v = C.dom.inp.value.trim(); if (!v) return;
+    const to=C.toGuest;
+    if (to&&!directReady(C,to)) {
+      paintDirect(C);scope(C).catch(()=>{});
+      return toast('點名尚未確認，請檢查授權或重新選擇角色');
+    }
+    if (to) selectDirect(C,null);
     C.dom.inp.value = ''; draft(C,''); grow();
-    status(C,'stop'); queue('text', v, {});
+    status(C,'stop'); queue('text', v, to?{to_guest:{owner:to.owner,key:to.key,name:to.name}}:{},{destination:to});
   }
   function queue(kind, body, meta, o) {
     var C = S.chat; if (!C) return null;
@@ -777,18 +882,19 @@
       meta={...meta,reply:C.reply}; C.reply=null;paintReply(C);
     }
     var p = { cid: L.clientId(), kind: kind, body: body, meta: meta || {}, at: new Date().toISOString(), sender: S.me.id, pending: true, state: 'sending', paid: (o && o.paid) || 0, room: C.id };
+    if(kind==='text' && o?.destination) p.destination=o.destination;
     C.pend.push(p); C.atBottom = true; paintList(true); deliver(p);
     return p;
   }
   function deliver(p) {
     var C = S.chat; if (!C || C.id !== p.room) return;
     p.state = 'sending'; p.err = ''; paintList();
-    L.send(p.room, p.kind, p.body, p.meta, p.cid).then(function (m) {
-      if (S.chat !== C) { guestNudge(C, m); return; }        // 送出前就離開了這個聊天室：角色照樣接話
+    (p.destination?sendDirect(p):L.send(p.room, p.kind, p.body, p.meta, p.cid)).then(function (m) {
+      if (S.chat !== C) { if(!p.notified)guestNudge(C, m); return; }        // 送出前就離開了這個聊天室：角色照樣接話
       C.pend = C.pend.filter(function (x) { return x !== p; });
       onIncoming([m], false); C.atBottom = true; paintList(true); markRead();
       if (C.watcher) C.watcher.now();
-      guestNudge(C, m);
+      if(!p.notified)guestNudge(C, m);
     }, function (e) {
       if (S.chat !== C) { if (p.paid && /^LINK_/.test(e.code || '')) payTx('in', p.paid, '聯機紅包沒送出，退回'); return; }
       if (e.code==='NET' && !p.paid && (p.tries||0)<2 && C.pend.includes(p)) {
@@ -801,6 +907,9 @@
         C.pend = C.pend.filter(function (x) { return x !== p; }); paintList();
         payTx('in', p.paid, (p.kind === 'transfer' ? '聯機轉帳' : '聯機紅包') + '沒送出，退回').then(function () { toast((e.message || '沒送出去') + '，錢已經退回錢包'); }, function () { toast(e.message || '沒送出去'); });
         return;
+      }
+      if(p.destination && e.code==='MISSING') {
+        p.state='failed';p.err='伺服器尚未提供指定點名，沒有改用一般訊息';paintList();return;
       }
       p.state = 'failed'; p.err = final ? (e.message || '沒送出去') : '沒送出去（網路）'; p.final = final; paintList();
     });
@@ -1379,21 +1488,27 @@
     draw();
     queueMicrotask(read);
   }
-  function guestSheet(key) {
-    var C = S.chat; if (!C || !C.info) return; var g = C.guests[key]; if (!g) return;
+  function guestSheet(key,owner) {
+    var C = S.chat; if (!C || !C.info) return; var g = seatFor(C,owner,key); if (!g) return;
     var isOwner = C.info.me && C.info.me.owner, kids = [el('div.lk-who-card', null, [av(g.name, g.avatar, 56), el('span.lk-tx', null, [el('b', { text: g.name }), el('small', { text: g.mine ? '你帶來的角色' : '由 ' + memName(g.owner) + ' 帶來的角色' })])])];
+    directOption(C,g,kids);
     if (g.mine) {
       var cfg=C.guestCfg;
       manageAway(C,g,cfg,kids);
     } else {
       // 別人帶來的角色：主人開了「我不在時也能聊」的話，主人不在時由官方模型代說，費用扣叫 TA 的人（不透露主人現在在不在）
-      var plain = memName(g.owner) + ' 開著 WARMTH 時，叫「' + g.name + '」的名字 TA 才會回；對方沒開 App，TA 就不會說話。', tip = el('p.lk-fine', { text: plain });
+      var plain = memName(g.owner) + ' 開著餘溫時，角色可以從對方的裝置接話。', tip = el('p.lk-fine', { text: '正在確認代答設定…' });
       kids.push(tip);
       L.rpc('guest_cards', { p_room: C.id }).then(function (cs) {
         var c = (Array.isArray(cs) ? cs : []).filter(function (x) { return x && x.owner === g.owner && x.key === g.key; })[0];
+        if(S.chat!==C)return;
+        if(C.info.kind==='group'){
+          tip.textContent = plain + (c ? '已開啟離線代答。邀請人不在時，官方模型會用群內角色設定回覆。' : '未開啟離線代答。');
+          return;
+        }
         tip.textContent = !c ? plain : '叫「' + g.name + '」的名字（或引用 TA 說的話）TA 就會回' + (c.every && C.info.kind === 'direct' ? '；這裡是一對一聊天，你說的每句 TA 都會回' : '') + '。' +
           memName(g.owner) + ' 開著 WARMTH 時由對方的裝置回；對方不在時，由餘溫官方模型照 TA 的角色設定代 TA 說話，費用扣你自己的對話額度（只有你說的話、或你帶來的角色說的話叫到 TA 才算你的）。內容一律全年齡。';
-      }, function () { /* 舊版伺服器：照原本的說明 */ });
+      }, function () { tip.textContent = plain + '暫時無法確認離線代答設定。'; });
     }
     if(g.mine&&!cfg&&C.scope?.shared){
       sheetFns.clearRole=b=>removeSharedRole(b,C,g);
@@ -1465,7 +1580,7 @@
     add(body, [
       el('section.lk-members', { 'aria-label': '群成員' }, [
         el('div.lk-mgrid', null, ms.map(function (m) {
-          var nm = m.me ? (m.nick || m.nickname) : (m.remark || m.nick || m.nickname);
+          var nm = memName(m.id);
           return el('button.lk-mem', { 'data-a': t.rm && !m.me ? 'kick' : 'member', 'data-id': m.id, 'aria-label': (t.rm && !m.me ? '移出 ' : '') + nm + (m.owner ? '，群主' : '') }, [av(nm, m.avatar, 48), m.owner ? el('i.lk-crown', { 'aria-hidden': 'true' }, svg('crown')) : null, t.rm && !m.me ? el('i.lk-kick', { 'aria-hidden': 'true' }, svg('minus')) : null, el('span', { text: m.me ? nm + '（我）' : nm })]);
         }).concat([
           el('button.lk-mem.act', { 'data-a': 'invite' }, [el('span.lk-av.grp', { style: '--d:48px', 'aria-hidden': 'true' }, svg('plus')), el('span', { text: '邀請' })]),
@@ -1489,7 +1604,7 @@
   function patchRoom(patch, msg) { var C = S.chat; return L.updateRoom(C.id, patch).then(function () { if (msg) toast(msg); if (S.listW) S.listW.now(); return refreshInfo(); }); }
   function memberSheet(id) {
     var C = S.chat, m = C && C.mem[id]; if (!m) { toast('這位成員已經不在群裡'); return; }
-    var nm = m.me ? (m.nick || m.nickname) : (m.remark || m.nick || m.nickname), kids = [el('div.lk-who-card', null, [av(nm, m.avatar, 56), el('span.lk-tx', null, [el('b', { text: nm }), el('small', { text: (m.owner ? '群主 · ' : '') + '暱稱：' + m.nickname + (m.friend ? ' · 聯機好友' : '') })])])];
+    var nm = memName(m.id), kids = [el('div.lk-who-card', null, [av(nm, m.avatar, 56), el('span.lk-tx', null, [el('b', { text: nm }), el('small', { text: (m.owner ? '群主 · ' : '') + '暱稱：' + m.nickname + (m.friend ? ' · 聯機好友' : '') })])])];
     if (m.me) kids.push(el('p.lk-fine', { text: '這是你自己。' }));
     else {
       var rows = [kv('檢舉',null,'report',{'data-id':m.id})];
@@ -1861,6 +1976,7 @@
     record:media.record,
     asset:b=>media.view(b).catch(fail),
     privacy:()=>privacy().catch(fail),
+    'cancel-direct':()=>{ const C=S.chat; if(C){selectDirect(C,null);C.dom.inp.focus();} },
     'cancel-reply':()=>{ S.chat.reply=null;paintReply(S.chat); },
     saved:()=>saved().catch(fail),
     export:exportSheet,
@@ -1919,8 +2035,8 @@
     'voice-new': function () { voiceSheet(); },
     'packet-new': function () { packetSheet('redpacket'); },
     'transfer-new': function () { packetSheet('transfer'); },
-    'guest-new': function () { var C = S.chat; if (C && C.guestMine) guestSheet(C.guestMine.key); else guestNew(); },
-    guest: function (b) { guestSheet(b.getAttribute('data-k')); },
+    'guest-new': function () { var C = S.chat; if (C && C.guestMine) guestSheet(C.guestMine.key,C.guestMine.owner); else guestNew(); },
+    guest: function (b) { guestSheet(b.getAttribute('data-k'),b.getAttribute('data-owner')); },
     notice: function () { var i = S.chat && S.chat.info; if (i) openSheet('群公告', el('p.lk-p.pre', { text: i.notice || '還沒有群公告。' })); },
     tobottom: function () { var C = S.chat; C.fresh = 0; C.atBottom = true; paintList(true); markRead(); },
     voice: function (b) { var C = S.chat, row = b.closest('.lk-msg'), key = row.getAttribute('data-key'), id = Number(row.getAttribute('data-id')), m = id ? C.msgs.filter(function (x) { return x.id === id; })[0] : pendBy(row.getAttribute('data-cid')); if (!m) return; var was = C.voiceOpen[key]; C.voiceOpen[key] = !was; if (!was) speak(key, m.body); else stopSpeak(); paintList(); },
