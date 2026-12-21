@@ -1,4 +1,5 @@
 import {storyById,adjacentStory} from './letters.mjs';
+import {mountRepeat} from './repeat.mjs';
 import {mountCueIndex,parseCue} from './cue-index.mjs';
 
 // No playback history. The caller supplies one profile's revision-checked
@@ -92,6 +93,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     </div>
     <div class="af-body">
       <details class="af-find"></details>
+      <details class="af-repeat"></details>
       ${before||after?`<div class="af-series">
         ${before?`<button type="button" data-edition="${before.id}">開啟上一集　${before.title}</button>`:''}
         ${after?`<button type="button" data-edition="${after.id}">開啟下一集　${after.title}</button>
@@ -208,6 +210,23 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     }});
     checking=bank.ready.finally(()=>{checking=null;});
   }
+  const practice=mountRepeat(q('.af-repeat'),{
+    cues,on,visible,format:clock,position:sample,
+    reading(){
+      if(!wanted||!loaded||pending!==null||dragging||player.seeking||
+         player.paused||player.muted||player.readyState<2||!Number.isFinite(player.currentTime))return null;
+      return {ms:player.currentTime*1000,speed:player.playbackRate};
+    },
+    begin(ms){
+      if(chain){chain.checked=false;chainOptions();}
+      play(ms);
+    },
+    hold(label,until){
+      if(until==null)sample();
+      stop(label,true);
+      if(until!=null)move(until);
+    }
+  });
   const finder=mountCueIndex(q('.af-find'),{
     id,on,visible,multiple:!!onLocate,position:sample,
     locate(episode,index){
@@ -234,6 +253,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
   }
   function markers(){
     const saved=state?.marks||[],pos=state?.point;
+    practice.update(blocked?[]:saved);
     if(!saved.length)filter=false;
     button('filter').hidden=!saved.length;
     button('filter').textContent=filter?'看全部':'只看標記（'+saved.length+'）';
@@ -311,7 +331,8 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
       at=clamp(player.currentTime*1000);
     return at;
   }
-  function stop(label){
+  function stop(label,keepPractice=false){
+    if(!keepPractice)practice.cancel();
     if(label==='已暫停')sample();
     ++stampID;
     clearTimeout(metadataCheck);
@@ -389,7 +410,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     // Keep the current media clock running if a copy is saved or removed
     // while listening. Switch sources on the next play or explicit seek.
     const selected=fileURL||copy||url;
-    if(loaded&&selected!==media)release();
+    if(loaded&&selected!==media)release(true);
     media=selected;
     const id=++stampID;
     warn();
@@ -427,6 +448,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     display();
   }
   function suspend(){
+    practice.end();
     finder.close();
     bank?.suspend();
     if(chain)chain.checked=false;
@@ -434,8 +456,8 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     dragging=false;
     if(wanted||!player.paused)stop('已暫停');
   }
-  function release(){
-    stop();
+  function release(keepPractice=false){
+    stop(undefined,keepPractice);
     loaded=false;
     player.removeAttribute('src');
     player.load();
@@ -465,7 +487,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
   on(player,'seeked',()=>{if(wanted&&!player.paused)playing();});
   on(player,'ended',()=>{
     if(!loaded||!player.ended||pending!==null)return;
-    const advance=chain?.checked&&wanted&&!fileURL&&visible()&&!dragging;
+    const advance=!practice.active&&chain?.checked&&wanted&&!fileURL&&visible()&&!dragging;
     at=total;pending=null;
     stop('已播完');
     if(advance)onSwitch(after.id,true,speed.value,!!through?.checked);
@@ -487,19 +509,22 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     }
     at=next;
     display();
+    practice.check();
   });
   on(document,'visibilitychange',()=>{if(document.hidden)suspend();});
   on(window,'pagehide',e=>{if(e.persisted)suspend();else destroy();});
-  on(slider,'input',()=>{dragging=true;display();});
+  on(slider,'input',()=>{practice.end();dragging=true;display();});
   on(slider,'change',()=>{
     const n=clamp(Number(slider.value));
+    practice.end();
     dragging=false;
     if(wanted&&n<total)play(n);
     else move(n);
   });
   on(slider,'pointercancel',()=>{dragging=false;display();});
   on(slider,'blur',()=>{if(dragging){dragging=false;display();}});
-  on(speed,'change',()=>{player.playbackRate=Number(speed.value);});
+  on(speed,'change',()=>{player.playbackRate=Number(speed.value);practice.check();});
+  if(chain)on(chain,'change',()=>practice.end());
   on(q('input[type=file]'),'change',async e=>{
     const f=e.target.files[0];
     e.target.value='';
@@ -557,6 +582,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
       return;
     }
     const {cue,part,story,mark}=b.dataset;
+    if(cue!=null||part!=null||['play','mini','recall','prev','next'].includes(story))practice.cancel();
     if(cue!=null){play(cues[Number(cue)].from);return;}
     if(part!=null){play(chapters[Number(part)].from);return;}
     if(story==='play'||story==='mini'){if(wanted)stop('已暫停');else play();return;}

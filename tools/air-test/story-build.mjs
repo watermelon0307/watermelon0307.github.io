@@ -89,7 +89,7 @@ async function check(name,data){
 }
 await check('os/air/letters.mjs',manifest);
 const style=await read('os/air/story.css');
-const js=manifest+((await read('os/air/cue-index.mjs'))+(await read('os/air/story.mjs'))).replace(/^import [^\n]+\n/gm,'');
+const js=manifest+((await read('os/air/cue-index.mjs'))+(await read('os/air/repeat.mjs'))+(await read('os/air/story.mjs'))).replace(/^import [^\n]+\n/gm,'');
 assert(!/<\/script/i.test(js)&&!/<\/style/i.test(style));
 const template=await read('tools/air-test/story.template.html');
 const original=(await read('os/air/original.mjs')).replace(/^export /gm,'');

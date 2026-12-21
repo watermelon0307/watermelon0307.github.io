@@ -129,6 +129,14 @@
     album=null;
     old.player?.destroy();
   }
+  // A paused reader still shows the previous owner's private markers.
+  // Dispose it on owner change even if no audio event or repaint follows.
+  W.onOwnerChange?.(()=>{
+    const old=album;
+    if(!old)return;
+    closeAlbum();
+    old.box.replaceChildren();
+  });
   AN.on('fm-shelf',async button=>{
     if(!profile()||!pageShown())return;
     const root=button.nextElementSibling;

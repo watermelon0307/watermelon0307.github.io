@@ -141,3 +141,24 @@ html.wk-night .af-story {--f-sheet:#132f35;--f-sea:#b9e5da;--f-ink:#fff8ec;--f-s
   .af-story .af-result{grid-template-columns:minmax(0,1fr)}
   .af-story [data-cue-link]{max-width:100%;justify-self:start;padding:8px 12px}
 }
+
+.af-story .af-repeat {display:block;margin:0 0 12px;border-bottom:1px solid var(--f-rule);padding-bottom:5px}
+.af-story .af-repeat summary {display:flex;align-items:center;flex-wrap:wrap;gap:8px;cursor:pointer;
+  min-height:45px;font-size:.96em;font-weight:620;color:var(--f-sea);list-style:none}
+.af-story .af-repeat summary::-webkit-details-marker{display:none}
+.af-story .af-repeat summary:after{content:"＋";font-size:1.22em;font-weight:400}
+.af-story .af-repeat[open] summary:after{content:"−"}
+.af-story .af-repeat summary small{margin-inline-start:auto;font-size:.82em;font-weight:500}
+.af-story .af-drill{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);padding:8px 0 12px}
+.af-story .af-drill [data-lines]{background:var(--f-wash);padding:12px 14px;border-radius:14px;color:var(--f-ink);
+  font-size:.92em;max-height:10em;overflow:auto;overscroll-behavior:contain;line-height:1.7}
+.af-story .af-drill [data-lines] p+p{margin-top:.48em}
+.af-story .af-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.af-story .af-pair label{display:flex;align-items:center;gap:6px;font-size:.9em;color:var(--f-sub)}
+.af-story .af-pair select{padding:5px;width:100%;font-size:16px;min-width:55px;flex:1;text-align-last:center}
+.af-story button[data-run-repeat]{background:var(--f-sea);color:var(--f-sheet);border-color:var(--f-sea)}
+.af-story .af-repeat [role=status]{font-size:.92em;text-align:center;color:var(--f-sea)}
+.af-story .af-repeat [role=status]:empty{display:none}
+@media(max-width:359px){.af-story .af-pair label{flex-flow:column;align-items:stretch}}
+.af-story .af-drill [data-lines] [aria-current=true]{border-inline-start:3px solid var(--f-sea);padding-inline-start:9px;font-weight:650}
+.af-story button[data-picks][aria-pressed=true]{border-color:currentColor;background:var(--f-wash)}
