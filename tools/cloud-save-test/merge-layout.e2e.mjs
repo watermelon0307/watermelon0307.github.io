@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {createAccount,withDevices} from './live-devices.mjs';
+const notes=process.env.MERGE_NOTES_LAYOUT==='1';
 const account=await createAccount();
 const name='長い原稿と線条稿'.repeat(10);
 const title='光と影の物語'.repeat(14);
 const cloud='<script>line</script>\n'+('A'.repeat(127)+'\n').repeat(40);
 const id=randomUUID();
-const put=(d,text)=>d.page.evaluate(async data=>{
+const put=(d,text)=>notes?d.page.evaluate(({id,title,text})=>{
+  const note={id,title,del:0,lock:false,arch:false,blocks:[{id:'from',t:'p',v:text}]};
+  localStorage.setItem('warmth.notes',JSON.stringify({v:2,notes:[note],tags:[],tpls:[],folders:[]}));
+},{id,title,text}):d.page.evaluate(async data=>{
   const out=await fetch('/api/core/files',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
   if(!out.ok)throw Error('FILE');
 },{op:'create',kind:'text',id,title,text});
@@ -19,7 +23,7 @@ async function fits(dialog,context) {
     const rect=d.getBoundingClientRect();
     const foot=d.querySelector('footer').getBoundingClientRect();
     const problems=[];
-    for(const el of d.querySelectorAll('article, .panels,.copy, summary, button, header, footer')){
+    for(const el of d.querySelectorAll('article, .panels,.copy, summary, button, header, footer, .note-query')){
       if(el.scrollWidth>el.clientWidth+1)problems.push(el.tagName+' '+el.className);
     }
     if(rect.left<0||rect.right>innerWidth+1||rect.top<0||rect.bottom>innerHeight+1)problems.push('dialog');
@@ -42,11 +46,11 @@ await withDevices(async open=>{
     assert.equal(await enable(d),'wait');
     for(const lang of languages){
       await p.evaluate(v=>localStorage.setItem('warmth.lang',v),lang);
-      await d.click('compare');
+      await d.click(notes?'compare-notes':'compare');
       await dialog.locator('article').waitFor();
       assert.equal(await dialog.getAttribute('lang'),lang);
       await dialog.locator('summary').click();
-      await dialog.locator('input').check();
+      await dialog.locator('input[type=checkbox]').check();
       await dialog.locator('.copy').first().waitFor();
       assert.equal(await dialog.locator('.copy').first().textContent(),cloud);
       assert.equal(await dialog.locator('script,img').count(),0);
@@ -61,6 +65,17 @@ await withDevices(async open=>{
       for(const [width,height] of dimensions.slice().reverse()){
         await p.setViewportSize({width,height});
         await fits(dialog,phone+' '+lang+' '+width+' review');
+      }
+      if(notes){
+        await dialog.locator('[data-do=revise]').click();
+        const search=dialog.getByRole('searchbox');
+        await search.fill('test with no results');
+        await search.press('Enter');
+        await dialog.locator('[data-do=reset]').waitFor();
+        assert.equal(await dialog.locator('article').count(),0);
+        await fits(dialog,phone+' '+lang+' no results');
+        await dialog.locator('[data-do=reset]').click();
+        assert.equal(await dialog.locator('input:checked').count(),1);
       }
       await p.keyboard.press('Escape');
       await dialog.waitFor({state:'detached'});

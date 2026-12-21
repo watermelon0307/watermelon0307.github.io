@@ -154,6 +154,7 @@ async function boot(expected) {
   }
   if(offline && process.env.OFFLINE_PICKER==='1'){
     const files=['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-save.js','yw-files.js','os/shared/markup.mjs'];
+    if(expected===build)files.push('yw-cloud-notes.mjs');
     const found=await page.evaluate(async({files,expected})=>{
       const cache=await caches.open('yw-shell-'+expected);
       const hashes={};
@@ -166,6 +167,7 @@ async function boot(expected) {
       if(files.some(f=>!hashes[f]))return hashes;
       const {openChoice}=await import('/yw-cloud-choice.mjs');
       const {compare}=await import('/yw-cloud-merge.mjs');
+      if(files.includes('yw-cloud-notes.mjs') && typeof (await import('/yw-cloud-notes.mjs')).compareNotes!=='function')return {};
       if(typeof openChoice!=='function'||typeof compare!=='function'||typeof window.YWFiles?.open!=='function')return {};
       return hashes;
     },{expected,files});
@@ -1121,7 +1123,7 @@ try {
     pass('角色、模型與群聊更新分別中斷，核對 '+roomFiles.length+' 份離線資源仍屬於同一版');
   }
   if(process.env.OFFLINE_PICKER==='1'){
-    for(const file of ['yw-cloud-choice.mjs','yw-cloud-merge.mjs']){
+    for(const file of ['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-notes.mjs']){
       drop=file;
       assert.equal(await update(),'redundant',file+' 缺檔不可啟用半套更新');
       assert.equal((await shell(build)).files,0);
