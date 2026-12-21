@@ -1,9 +1,11 @@
 // Local, owner-scoped queries from the Home app library. The only state that
 // outlives a query is a bounded set of short-lived opaque result references.
 // No independent text index, request on page load or conversation reads.
+import {roster as groupRoster} from '../group-turns.mjs'
+
 const LIMIT=12, BATCH=192, TTL=120000, MAX_TICKETS=300
-const GROUPS=['roles','files','messages']
-const target={roles:'LifeFile',files:'Files',messages:'Main'}
+const GROUPS=['roles','files','messages','groups']
+const target={roles:'LifeFile',files:'Files',messages:'Main',groups:'Group'}
 const validId=id=>typeof id==='string' && id.length>0 && id.length<=256
 const safe=value=>typeof value==='string' && value.length<=160 && value.trim().length>0
 const at=n=>Number.isSafeInteger(n)&&n>=0
@@ -35,6 +37,11 @@ function sourceIndex(text,position,fold){
   if(first>0&&/[\uDC00-\uDFFF]/.test(text[first]))first--
   return first
 }
+function leading(text){
+  if(text.length<=96)return text
+  const part=[...text.slice(0,196)].slice(0,96).join('')
+  return part.length===text.length?text:part+'…'
+}
 export function excerpt(text,needle,fold){
   const offset=fold(text).indexOf(needle)
   if(offset<0||!needle)return null
@@ -56,7 +63,7 @@ function actors(db,now,one){
       CASE WHEN json_valid(data) THEN json_type(data,'$.blockedMe') NOT IN ('null','false') END AS blocked_by,
       CASE WHEN json_type(CASE WHEN json_valid(data) THEN data END)='object' THEN
         json_extract(data,'$.sandbox','$.blockedMe.until',
-          '$.rel.hidden','$.rel.unfriend','$.rel.pause','$.rel.restrict.dm')
+          '$.rel.hidden','$.rel.unfriend','$.rel.pause','$.rel.restrict.dm','$.rel.restrict.group')
       END AS flags
     FROM characters WHERE kind<>'npc' ${one?'AND id=?':''}
     ORDER BY pinned DESC,kind='official',created_at,id`,...(one?[one]:[]))
@@ -64,25 +71,29 @@ function actors(db,now,one){
   for(const row of rows){
     const flags=parse(row.flags)
     if(!Array.isArray(flags)||!validId(row.id)||!safe(row.name)||!plain(row.name)||!at(row.created_at))continue
-    const [sandbox,until,hidden,lost,pause,dm]=flags
+    const [sandbox,until,hidden,lost,pause,dm,group]=flags
     if(sandbox||row.blocked||row.blocked_by&&!(until>0&&until<=now)||hidden||lost||
        pause&&(pause.autoResume===false||!(pause.until>0&&pause.until<=now)))continue
-    result.set(row.id,{id:row.id,name:row.name,created:row.created_at,kind:row.kind,dm:dm!==false&&dm!==0})
+    result.set(row.id,{id:row.id,name:row.name,created:row.created_at,kind:row.kind,dm:dm!==false&&dm!==0,group:group!==false&&group!==0})
   }
+  numberDuplicates(result.values(),actor=>plain(actor.name))
+  return result
+}
+function numberDuplicates(entries,title){
+  const records=[...entries]
   const counts=new Map()
-  for(const actor of result.values()){
-    const name=plain(actor.name)
+  for(const actor of records){
+    const name=title(actor)
     counts.set(name,(counts.get(name)||0)+1)
   }
   const seen=new Map()
-  for(const actor of result.values()){
-    const name=plain(actor.name)
+  for(const actor of records){
+    const name=title(actor)
     if(counts.get(name)>1){
       actor.ordinal=(seen.get(name)||0)+1
       seen.set(name,actor.ordinal)
     }
   }
-  return result
 }
 function rooms(db,people){
   const found=new Map(),main=new Set()
@@ -106,6 +117,54 @@ function rooms(db,people){
       branch:branch&&safe(row.title)?plain(row.title):''})
   }
   return found
+}
+
+// Local AI group rooms live in the same SQLite store as direct messages.
+// An omitted or unavailable member can still be mentioned in anyone's text.
+// Withhold the whole room instead of leaking its label, roster or excerpts.
+function groupRooms(db,people,only){
+  const result=new Map()
+  for(const row of db.all(`SELECT id,members,created_at,title,
+      CASE WHEN json_type(CASE WHEN json_valid(settings) THEN settings END)='object' THEN
+        json_extract(settings,'$.quiet','$.sealAt','$.hidden','$.locked','$.archived','$.deleted','$.nicknames','$.myNick')
+      END AS flags
+      FROM conversations WHERE type='group' ORDER BY pinned DESC,last_message_at DESC,rowid`)){
+    const ids=parse(row.members),flags=parse(row.flags)
+    if(!validId(row.id)||!at(row.created_at)||!Array.isArray(ids)||ids.length<2||ids.length>12||
+       new Set(ids).size!==ids.length||!Array.isArray(flags)||typeof row.title!=='string'||
+       !plain(row.title)||row.title.length>256)continue
+    const [quiet,seal,hidden,locked,archived,deleted,aliases,myNick]=flags
+    if(quiet||hidden||locked||archived||deleted||seal!=null&&!at(seal))continue
+    const members=new Map(ids.map(id=>[id,people.get(id)]))
+    if(ids.some(id=>id==='user'||id==='system'||!members.get(id)?.group))continue
+    const names=Object.create(null)
+    for(const id of ids)if(typeof aliases?.[id]==='string')names[id]=aliases[id]
+    result.set(row.id,{id:row.id,born:row.created_at,seal:seal??0,members,title:plain(row.title),
+      names,user:typeof myNick==='string'&&myNick||'你'})
+  }
+  numberDuplicates(result.values(),room=>room.title)
+  if(!only)return result
+  const chosen=result.get(only)
+  if(!chosen)throw denied()
+  return new Map([[only,chosen]])
+}
+
+// Use the same group aliases, collision handling and member order as @mentions.
+// Do not disclose other members' aliases in the message card.
+function senderName(room,id){
+  room.labels??=groupRoster([...room.members.values()],room.names,room.user)
+  return plain(room.labels.mentionLabel(id))
+}
+
+// Interpret the selected day on this device. The next midnight need not be
+// exactly 24 hours later (daylight saving and historic time zone changes).
+export function localRange(day){
+  check(typeof day==='string'&&/^\d{4}-\d\d-\d\d$/.test(day))
+  const [year,month,date]=day.split('-').map(Number)
+  const start=new Date(year,month-1,date),end=new Date(year,month-1,date+1)
+  check(year>=1970&&start.getFullYear()===year&&start.getMonth()===month-1&&
+    start.getDate()===date&&end>start)
+  return [+start,+end]
 }
 
 // Voice bubbles prefer a supplied transcript to the transport placeholder.
@@ -136,10 +195,11 @@ const boundary=`SELECT min(rowid) AS first,count(*) AS n FROM
   (SELECT rowid FROM messages WHERE rowid<? ORDER BY rowid DESC LIMIT ?)`
 // Force the rowid range. The per-room index otherwise sorts a whole
 // conversation for each batch and becomes quadratic on long histories.
-const scanSQL=`SELECT ${columns(true)}
+const scanSQL=(range,term)=>`SELECT ${columns(true)}
   WHERE m.rowid>=? AND m.rowid<? AND m.deleted_at IS NULL AND m.kind IN ('text','voice')
   AND m.conversation_id IN (SELECT value FROM json_each(?))
-  AND length(CAST(${body} AS BLOB))<=65536 AND instr(yw_fold(${body}),?)>0
+  ${range?'AND m.created_at>=? AND m.created_at<?':''}
+  AND length(CAST(${body} AS BLOB))<=65536 ${term?'AND instr(yw_fold('+body+'),?)>0':''}
   ORDER BY m.rowid DESC`
 
 // Keep hidden action payloads out of excerpts, full-card reads and quotes.
@@ -167,7 +227,7 @@ export function displayed(source){
 function textRow(row,channels){
   const room=channels.get(row?.room)
   if(!room||!validId(row.id)||!at(row.sent)||row.sent<=room.seal||
-     row.sender!=='user'&&row.sender!==room.actor.id||typeof row.body!=='string'||
+     row.sender!=='user'&&!(room.members?room.members.has(row.sender):row.sender===room.actor.id)||typeof row.body!=='string'||
      /<\/?(?:think|thinking|reasoning|tool_call|tool_result)\b/i.test(row.body))return
   const visible=displayed(row.body),text=plain(visible)
   if(text)return {room,text,visible}
@@ -201,10 +261,20 @@ export function openFinder(host){
     if(!scope||scope.born!==actor.created)throw denied()
     return [actor.id,actor.name,actor.kind,scope]
   }
+  // Cache a roster only on this particular read. Each open, take and
+  // original-text request gets a new projection and fresh identity stamps.
+  function roster(room) {
+    return room.fingerprint??=hash(key('room',room.id,[room.title,room.born,room.seal,room.user,room.names,
+      Array.from(room.members.values(),identity)]))
+  }
   function proof(group,entry) {
     if(group==='roles')return hash(key(group,entry.id,identity(entry)))
     if(group==='files')return hash(key(group,entry.id,[entry.kind,entry.rev,entry.title,entry.parent,entry.dir]))
     const {row,room}=entry
+    if(group==='groups'){
+      if(!row)return roster(room)
+      return hash(key(group,row.id,[roster(room),row.pos,row.sent,row.sender,row.body]))
+    }
     return hash(key(group,row.id,[row.pos,row.sent,row.sender,room.id,room.born,room.branch,identity(room.actor),row.body]))
   }
   function resolve(entry,original=false){
@@ -217,22 +287,34 @@ export function openFinder(host){
       match=host.titles(id)[0]
       if(match)payload={id,kind:match.kind,parent:match.parent,rev:match.rev}
     }else{
-      row=db.get('SELECT '+columns()+' WHERE m.id=?',id)
-      const active=textRow(row,rooms(db,actors(db,host.now())))
-      if(active){
-        match={row,...active}
-        payload=original?{id,conversationId:row.room,sender:row.sender,text:active.visible,createdAt:row.sent}:{id:row.room,mid:id}
+      const people=actors(db,host.now())
+      const channels=group==='groups'?groupRooms(db,people):rooms(db,people)
+      if(group==='groups'&&entry.roomOnly){
+        const room=channels.get(id)
+        if(room)match={room}
+        payload={id}
+      }else{
+        row=db.get('SELECT '+columns()+' WHERE m.id=?',id)
+        const active=textRow(row,channels)
+        if(active){
+          match={row,...active}
+          payload=original?{id,conversationId:row.room,sender:row.sender,text:active.visible,createdAt:row.sent}:{id:row.room,mid:id}
+        }
       }
     }
     if(!match||proof(group,match)!==fingerprint)throw denied()
     return payload
   }
   async function search(request,signal){
-    const {group,q,after}=request
+    const {group,q,after,room:only,day}=request
+    const multi=group==='groups'
     check(GROUPS.includes(group)&&typeof q==='string'&&q.length<=96)
+    check(only==null||multi&&validId(only))
+    check(day==null||!!only)
+    const range=day==null?null:localRange(day)
     const needle=fold(plain(q))
-    check(needle.length>0&&needle.length<=120)
-    const fingerprint=hash(key('query',group,needle))
+    check((range||needle.length>0)&&needle.length<=120)
+    const fingerprint=hash(key('query',group,[needle,only,range]))
     let start=0,history=null
     if(after!=null){
       const ref=take(after,'next')
@@ -247,7 +329,7 @@ export function openFinder(host){
     }
     const matches=[]
     let next=null
-    if(group!=='messages'){
+    if(!multi&&group!=='messages'){
       const entries=group==='roles'?[...actors(db,host.now()).values()]:host.titles()
       for(let i=start;i<entries.length;i++){
         const item=entries[i],title=plain(item.name??item.title)
@@ -259,27 +341,42 @@ export function openFinder(host){
         matches.push({item,id:item.id,view})
       }
     }else{
-      const channels=rooms(db,actors(db,host.now()))
+      const people=actors(db,host.now())
+      const channels=multi?groupRooms(db,people,only):rooms(db,people)
+      // Room names precede message results. A continuation is either an
+      // offset in this short list or a keyset boundary in the message log.
+      if(multi&&!only&&(!start||start.titles)){
+        const groups=[...channels.values()]
+        for(let i=start?.titles||0;i<groups.length;i++){
+          const room=groups[i]
+          if(!fold(room.title).includes(needle))continue
+          if(matches.length===LIMIT){next={titles:i};break}
+          matches.push({id:room.id,item:{room},roomOnly:true,view:{kind:'room',
+            title:room.title,at:room.born,ordinal:room.ordinal,members:room.members.size}})
+        }
+      }
       const allowed=JSON.stringify([...channels.keys()])
       const part=needle.split(' ').sort((a,b)=>b.length-a.length)[0]
-      let cursor=start||Number.MAX_SAFE_INTEGER,beat=now(),chunks=0
+      const sql=scanSQL(range,part),params=[allowed,...(range||[]),...(part?[part]:[])]
+      let cursor=typeof start==='number'&&start?start:Number.MAX_SAFE_INTEGER,beat=now(),chunks=0
       // Separate keyset reads bound CPU and allocation even for a query
       // with no results. Keep only the current batch and one page of hits.
-      while(channels.size){
+      while(channels.size&&next===null){
         const {n,first}=db.get(boundary,cursor,BATCH)
         if(!n)break
-        const batch=db.all(scanSQL,first,cursor,allowed,part)
+        const batch=db.all(sql,first,cursor,...params)
         for(const row of batch){
           const active=textRow(row,channels)
           if(!active)continue
-          const clip=excerpt(active.text,needle,fold)
+          const clip=needle?excerpt(active.text,needle,fold):leading(active.text)
           if(!clip)continue
           if(matches.length===LIMIT){next=row.pos+1;break}
           const {room}=active
-          matches.push({id:row.id,item:{row,...active},view:{
-            title:plain(room.actor.name),kind:'message',branch:room.branch,ordinal:room.actor.ordinal,
-            me:row.sender==='user',text:clip,at:row.sent
-          }})
+          const actor=room.members?.get(row.sender)
+          const view=multi?
+            {title:room.title,kind:'group',ordinal:room.ordinal,author:actor?senderName(room,actor.id):undefined}:
+            {title:plain(room.actor.name),kind:'message',branch:room.branch,ordinal:room.actor.ordinal}
+          matches.push({id:row.id,item:{row,...active},view:{...view,me:row.sender==='user',text:clip,at:row.sent}})
         }
         if(next!==null||n<BATCH)break
         const last=first
@@ -295,8 +392,8 @@ export function openFinder(host){
     }
     checkCurrent()
     const batch=token()
-    const items=matches.map(({id,item,view})=>({...view,
-      ticket:keep({type:'row',group,id,batch,fingerprint:proof(group,item)})}))
+    const items=matches.map(({id,item,view,roomOnly})=>({...view,
+      ticket:keep({type:'row',group,id,roomOnly,batch,fingerprint:proof(group,item)})}))
     // Previous pages remember a boundary, never the query or any text.
     const page=(start,history)=>keep({type:'next',batch,rev,fingerprint,start,history})
     const more=next===null?null:page(next,{start,history})
@@ -314,21 +411,21 @@ export function openFinder(host){
         return {released:true}
       }
       case 'check':{
-        check(Array.isArray(body.tokens)&&body.tokens.length>=1&&body.tokens.length<=3)
+        check(Array.isArray(body.tokens)&&body.tokens.length>=1&&body.tokens.length<=4)
         return {current:body.tokens.every(k=>take(k,'check').rev===revision())}
       }
       case 'open':{
         const ref=take(body.ticket,'row')
         resolve(ref)
         const page=target[ref.group]
-        return {page,token:keep({type:'visit',id:ref.id,group:ref.group,fingerprint:ref.fingerprint},30000)}
+        return {page,token:keep({type:'visit',id:ref.id,group:ref.group,roomOnly:ref.roomOnly,fingerprint:ref.fingerprint},30000)}
       }
       case 'take':{
         const ref=take(body.token,'visit')
         if(body.page!==target[ref.group])throw denied()
         tickets.delete(body.token)
         const intent=resolve(ref)
-        if(ref.group==='messages'){
+        if(intent.mid){
           intent.review=keep({type:'source',group:ref.group,id:ref.id,fingerprint:ref.fingerprint},30000)
         }
         return intent
