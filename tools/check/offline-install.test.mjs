@@ -100,7 +100,7 @@ const chatFiles=[
 ];
 const topics=['os/topics-data.js','os/chat-topics.js','yw-hans.js'];
 const retained={
-  'picker-markup-outage':[],'picker-sheet-outage':[],'picker-merge-outage':[],'picker-notes-outage':[],
+  'picker-markup-outage':[],'picker-sheet-outage':[],'picker-merge-outage':[],'picker-notes-outage':[],'notebook-outage':[],
   designer:[designer],art:[art],skin:[skin],'all-art':[art,skin,designer],
   'art-outage':[art],'skin-outage':[skin],'css-outage':[designer],'editor-outage':[designer],
   music:[music],'music-outage':[music],'music-style-outage':[music],
@@ -136,7 +136,7 @@ const retained={
   'workspace-style-outage':[workspace],'workspace-mood-outage':[workspace],'workspace-album-outage':[workspace],
   dream:[dream],'dream-outage':[dream],'dream-shell-outage':[],life:[life],phone:[phone],clock:[clock],'life-outage':[life],'phone-outage':[phone],'clock-outage':[clock],
   connect:[connect],identity:[identity],'connect-outage':[connect],'identity-outage':[identity],
-  notes:[notes],'notes-shell':[notes],'notes-outage':[notes],
+  notes:[notes],'notes-shell':[notes],'notes-outage':[notes],'notes-client-outage':[notes],'notes-review-outage':[notes],'notes-model-outage':[notes],
   album:[album],settings:[settings],world:[world],combined:[notes,world,album,settings,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel],
   abandoned:[notes,album],
   'album-outage':[album,world],'world-outage':[world,settings],'settings-outage':[settings,notes],
@@ -146,7 +146,7 @@ const retained={
   'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
 };
 const outage={
-  'picker-markup-outage':'os/shared/markup.mjs','picker-sheet-outage':'yw-cloud-choice.mjs','picker-merge-outage':'yw-cloud-merge.mjs','picker-notes-outage':'yw-cloud-notes.mjs',
+  'picker-markup-outage':'os/shared/markup.mjs','picker-sheet-outage':'yw-cloud-choice.mjs','picker-merge-outage':'yw-cloud-merge.mjs','picker-notes-outage':'yw-cloud-notes.mjs','notebook-outage':'os/notes/book.mjs',
   'story-outage':'os/stage/picture.mjs','stage-outage':'os/stage/app.mjs','wardrobe-outage':'os/wardrobe.js','stage-core-outage':'yw-stage.js',
   'viewer-outage':'os/avatar-stage.js?v=20261218a',
   'art-outage':'theme-studio/boards.mjs','skin-outage':'theme-studio/persistence.mjs',
@@ -186,7 +186,8 @@ const outage={
   'life-outage':'os/lifefile.js?v=20261221topic','phone-outage':'os/ta-phone.js','clock-outage':'os/clock3d.js',
   'agent-outage':'os/phone-agent.js','ring-outage':'yw-ring.js','taphone-outage':'yw-taphone.js','soul-outage':'yw-living-soul.js',
   'connect-outage':'os/connect.js?v=20261216-mobile1','identity-outage':'os/identity.js?v=20261208a',
-  'notes-outage':'os/notes-merge.js','album-outage':'os/album-store.js',
+  'notes-outage':'os/notes-merge.js','notes-client-outage':'os/notes/panel.mjs',
+  'notes-review-outage':'os/notes/assistant.mjs','notes-model-outage':'os/shared/private-model.mjs','album-outage':'os/album-store.js',
   'world-outage':'os/context-menu.js','settings-outage':'os/skin/Settings.css',
   'privacy-outage':'os/proactive.js?v=20261217b','device-outage':'os/device-page.js',
   'collector-outage':'yw-percept-collect.js',
@@ -385,8 +386,12 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     // The shared escaping helper is also a direct dependency of the cloud
     // selection dialog. No other optional view or renderer should warm.
     const pickerHelper='os/shared/markup.mjs';
-    for(const path of [pickerHelper,'yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-notes.mjs','yw-cloud-save.js','yw-files.js']){
+    for(const path of [pickerHelper,'yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-notes.mjs','os/notes/book.mjs','yw-cloud-save.js','yw-files.js']){
       assert.ok(WARM_LIST.includes(scope+path)&&REOPEN.includes(scope+path),'cloud picker requires '+path);
+    }
+    const usedNotes=APP_REOPEN.find(b=>b[0]===notes);
+    for(const file of ['os/notes/assistant.mjs','os/notes/panel.mjs','os/shared/private-model.mjs']){
+      assert.ok(usedNotes.includes(file)&&listed.has(scope+file)&&!WARM_LIST.includes(scope+file),file);
     }
     assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[museum,groups,linkApp,academy,...lessons,casebook,knowledge,isles,isles3d,islesMusic,...sdkEntries,notes,world,album,connect,identity,life,phone,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,cottage,street,company,table,trpg,documents,stage,theater,avatar,viewer,art,skin,designer,widgets,flow,runner].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===academy)).sort(),[...courseFiles].sort());

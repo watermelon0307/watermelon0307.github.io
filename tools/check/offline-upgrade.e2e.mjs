@@ -154,7 +154,7 @@ async function boot(expected) {
   }
   if(offline && process.env.OFFLINE_PICKER==='1'){
     const files=['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-save.js','yw-files.js','os/shared/markup.mjs'];
-    if(expected===build)files.push('yw-cloud-notes.mjs');
+    if(expected===build)files.push('yw-cloud-notes.mjs','os/notes/book.mjs');
     const found=await page.evaluate(async({files,expected})=>{
       const cache=await caches.open('yw-shell-'+expected);
       const hashes={};
@@ -262,7 +262,8 @@ const todoEditor=process.env.OFFLINE_TODOS==='1';
 const workspace=todoEditor||process.env.OFFLINE_WORKSPACE==='1'?await import('./offline-workspace.mjs'):null;
 const roleApps=process.env.OFFLINE_ROLES==='1'?await import('./offline-roles.mjs'):null;
 const applications=process.env.OFFLINE_APPS==='1'?await import('./offline-apps.mjs'):null;
-const imports=['os/Notes.dc.html','os/notes-merge.js','os/skin/Notes.css','os/demo-chars.js'];
+const noteTools=['os/notes/panel.mjs','os/notes/assistant.mjs','os/shared/private-model.mjs'];
+const imports=['os/Notes.dc.html','os/notes-merge.js','os/skin/Notes.css','os/demo-chars.js','os/notes/book.mjs',...noteTools];
 const openNotes=async()=>{
   await page.evaluate(()=>WarmthOS.nav('Notes.dc.html'));
   const root=page.locator('.wos-win.top.ready[data-page="Notes"] iframe');
@@ -314,6 +315,19 @@ async function verifyNotes(){
       offline:!navigator.onLine,merge:!!window.WarmthNoteMerge};
   });
   assert.deepEqual(report.notes,{total:2,previous:'請攜帶鉛筆',additions:1,offline:true,merge:true});
+  await reopened.locator('button[aria-label="借書清單已確認"]').click();
+  const edit=name=>reopened.getByRole('button',{name,exact:true});
+  await edit('WARMTH AI 整理').click();
+  await edit('選段請 AI 或角色幫忙').click();
+  const picker=reopened.locator('.nr-dialog[data-step="choose"]');
+  await picker.waitFor();
+  assert.match(await picker.innerText(),/請攜帶鉛筆/);
+  await picker.getByRole('button',{name:'關閉',exact:true}).click();
+  await edit('WARMTH AI 整理').click();
+  await edit('摘要重點').click();
+  await edit('建立新筆記').waitFor();
+  assert.equal(await reopened.evaluate(()=>WOS.instance().state.ai.ph),'preview');
+  pass('斷網後先讀取已升級的筆記選段，取消後立即預覽本機摘要');
   if(process.env.OFFLINE_NOTES_SHOT)await page.screenshot({path:process.env.OFFLINE_NOTES_SHOT,animations:'disabled'});
   assert.equal(loaded,0);
   await page.evaluate(()=>WarmthOS.home());
@@ -1123,7 +1137,7 @@ try {
     pass('角色、模型與群聊更新分別中斷，核對 '+roomFiles.length+' 份離線資源仍屬於同一版');
   }
   if(process.env.OFFLINE_PICKER==='1'){
-    for(const file of ['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-notes.mjs']){
+    for(const file of ['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-notes.mjs','os/notes/book.mjs',...(checkNotes?noteTools:[])]){
       drop=file;
       assert.equal(await update(),'redundant',file+' 缺檔不可啟用半套更新');
       assert.equal((await shell(build)).files,0);
