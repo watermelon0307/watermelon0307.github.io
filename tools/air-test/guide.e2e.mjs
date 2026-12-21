@@ -10,12 +10,13 @@ const {chromium,webkit}=createRequire(import.meta.url)('playwright');
 const wk=process.env.CHECK_WEBKIT==='1';
 const width=Number(process.env.AIR_WIDTH||320);
 const files={};
-for(const p of ['angel-fm-guide.html','angel-fm.mp3','angel-fm.html','angel-fm-player.html','angel-fm-example.fm.json','angel-fm-example.srt','angel-fm-story.srt','angel-fm-story.html'])
+for(const p of ['angel-fm-guide.html','angel-fm.mp3','angel-fm.html','angel-fm-player.html','angel-fm-example.fm.json','angel-fm-example.srt','angel-fm-story.srt','angel-fm-story.html','angel-fm-weather.srt','angel-fm-weather.html'])
   files['/docs/'+p]=await readFile(new URL('../../docs/'+p,import.meta.url));
 const takes=[1,2,3,4].map(n=>'angel-fm-takes/letter-'+n+'.wav');
 for(const p of takes)files['/docs/'+p]=await readFile(new URL('../../docs/'+p,import.meta.url));
 const audio=files['/docs/angel-fm.mp3'];
 const narrated=files['/os/air/letters.mp3']=await readFile(new URL('../../os/air/letters.mp3',import.meta.url));
+const dual=files['/os/air/weather.mp3']=await readFile(new URL('../../os/air/weather.mp3',import.meta.url));
 const bad=[],requests=[];
 let fail=false;
 const server=createServer((req,res)=>{
@@ -28,7 +29,7 @@ const server=createServer((req,res)=>{
     requests.push('take');
     return res.writeHead(200,{'Content-Type':'audio/wav','Content-Length':data.length}).end(data);
   }
-  if(data===narrated){
+  if(data===narrated||data===dual){
     requests.push('story');
     return res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':data.length}).end(data);
   }
@@ -68,6 +69,7 @@ try{
   assert.equal(layout.paused,true);assert.equal(layout.size,0);assert.equal(layout.small,0);
   assert.equal(requests.length,0);
   assert.equal(await q('#voice').textContent(),'試做自己的有聲版');
+  assert.match(await q('#weather').innerText(),/三點，山頂有海[\s\S]+郵差[\s\S]+雙人廣播劇[\s\S]+記住這裡/);
   assert.equal(await q('a[href$=".wav"][download]').count(),4);
   const carry=q('#carry');
   await carry.locator('summary').tap();
@@ -197,6 +199,17 @@ try{
     assert.equal(await q('.af-story [data-cue]').count(),12);
     assert.equal(requests.length,count);
     await page.goto(guide);
+    for(const path of ['/os/air/weather.mp3','/docs/angel-fm-weather.srt']){
+      const waiting=page.waitForEvent('download');
+      await q('a[download][href$="'+path.split('/').at(-1)+'"]').tap();
+      assert((await readFile(await (await waiting).path())).equals(files[path]));
+    }
+    const beforeSecond=requests.length;
+    await q('a[href="angel-fm-weather.html"]').tap();
+    await q('.af-story [data-cue="29"]').waitFor();
+    assert.equal(await q('.af-story [data-role]').count(),30);
+    assert.equal(requests.length,beforeSecond);
+    await page.goto(guide);
     // Start a new visit for the four optional audio files. Browsers may
     // limit rapid consecutive downloads in a single document.
     for(const p of takes){
@@ -219,7 +232,7 @@ try{
     fail=false;
     await chapter(3);
     assert.deepEqual(bad,[]);
-    console.log('Native MP3 decoded. All nine chapters, eleven downloads, no autoplay or storage, 503 and retry passed.',width,browser.version());
+    console.log('Native MP3 decoded. All nine chapters, both story downloads and four takes, no autoplay or storage, 503 and retry passed.',width,browser.version());
   }catch(e){
     console.log('Audio diagnostics',await page.evaluate(()=>{
       const a=document.querySelector('audio');
