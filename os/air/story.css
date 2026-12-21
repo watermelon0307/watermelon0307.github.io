@@ -85,14 +85,19 @@ html.wk-night .af-story {--f-sheet:#132f35;--f-sea:#b9e5da;--f-ink:#fff8ec;--f-s
 .af-story .af-series label{cursor:pointer;display:flex;align-items:center;gap:7px;min-height:44px;color:var(--f-sub);font-size:.83em}
 .af-story .af-series input{margin:0;flex:none;width:19px;height:19px;appearance:auto;accent-color:var(--f-sea)}
 .af-story[data-episode=tide2] .af-front{background:linear-gradient(140deg,#374579,#24395a 59%,#143941)}
-.af-story[data-episode=tide2] .af-letter{container-type:inline-size}
-.af-story[data-episode=tide2] h1{font-size:24px;font-size:clamp(19px,9.4cqi,39px);letter-spacing:.035em;line-height:1.75}
-.af-story[data-episode=tide2] .af-postmark{width:28%;height:72px;top:-4px;right:0}
-.af-story[data-episode=tide2] [data-words]{line-height:1.56}
-.af-story[data-episode=tide2] [data-cue]{display:block}
-.af-story[data-episode=tide2] [data-cue] b{display:block;font-size:.77em;letter-spacing:.065em;font-weight:650;color:var(--f-stamp)}
-.af-story[data-episode=tide2] [data-cue] b[data-role="郵差"]{color:var(--f-sea)}
-@media(max-width:359px){.af-story[data-episode=tide2] .af-postmark{top:-8px}}
+.af-story[data-episode=tide3] .af-front{background:linear-gradient(135deg,#543446,#332f49 52%,#16343f)}
+.af-story:is([data-episode=tide2],[data-episode=tide3]) .af-letter{container-type:inline-size}
+.af-story:is([data-episode=tide2],[data-episode=tide3]) h1{font-size:24px;font-size:clamp(19px,9.4cqi,39px);letter-spacing:.035em;line-height:1.75}
+.af-story:is([data-episode=tide2],[data-episode=tide3]) .af-postmark{width:28%;height:72px;top:-4px;right:0}
+.af-story:is([data-episode=tide2],[data-episode=tide3]) [data-words]{line-height:1.56}
+.af-story:is([data-episode=tide2],[data-episode=tide3]) [data-cue]{display:block}
+.af-story:is([data-episode=tide2],[data-episode=tide3]) [data-cue] b{display:block;font-size:.77em;letter-spacing:.065em;font-weight:650;color:var(--f-stamp)}
+.af-story:is([data-episode=tide2],[data-episode=tide3]) [data-cue] b[data-role="郵差"]{color:var(--f-sea)}
+@media(max-width:359px){.af-story:is([data-episode=tide2],[data-episode=tide3]) .af-postmark{top:-8px}}
+.af-story[data-episode=tide3] [data-cue] b[data-role="音效"]{color:var(--f-sub)}
+.af-story[data-episode=tide3] [data-cue]:has([data-role="音效"]){font-size:.92em}
+.af-story .af-series [data-offer],.af-story .af-series [data-run]{flex-basis:100%;line-height:1.5}
+.af-story .af-series [data-run]{padding-inline-start:16px}
 .af-story .af-score{padding:4px 10px 0;font-size:.8em}
 
 .af-story .af-store{margin:0 0 15px;padding-block:0 13px;border-bottom:1px solid var(--f-rule)}

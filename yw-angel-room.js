@@ -1370,7 +1370,7 @@
   }
   // The allow-list matches the immutable media manifests. Reuse the
   // original tide1 key and never create a key from an arbitrary path.
-  const NARRATED_CUES=Object.freeze({tide1:12,tide2:30});
+  const NARRATED_CUES=Object.freeze({tide1:12,tide2:30,tide3:42});
   function fmNarratedMarks(D,p,id='tide1') {
     if(typeof id!=='string'||!Object.hasOwn(NARRATED_CUES,id))return err('找不到這一集。',404);
     const count=NARRATED_CUES[id];

@@ -1,4 +1,4 @@
-import {storyById,otherStory} from './letters.mjs';
+import {storyById,adjacentStory} from './letters.mjs';
 
 // No playback history. The caller supplies one profile's revision-checked
 // marker store, or a separate browser store for the standalone edition.
@@ -37,6 +37,12 @@ function element(name,text){
 }
 const numbered=n=>String(n+1).padStart(2,'0');
 function stamp(id){
+  if(id==='tide3')return `<svg class="af-postmark" aria-hidden="true" viewBox="0 0 132 80">
+    <g fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+      <circle cx="93" cy="40" r="34"/><circle cx="93" cy="40" r="29"/>
+      <path d="M5 32h47M12 39h32M2 46h49M16 53h19M77 56l7-8h18l7 8M81 53h24m-12-6V31m0 1q-8-5-18-3v17q11-1 18 3 7-4 18-3V29q-10-2-18 3Z"/>
+      <path d="M79 34h9m-9 4h6m13-4h8m-8 4h6M87 22h12m-6-4v7"/>
+    </g></svg>`;
   if(id==='tide2')return `<svg class="af-postmark" aria-hidden="true" viewBox="0 0 132 80">
     <g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round">
       <circle cx="93" cy="40" r="34"/><circle cx="93" cy="40" r="29"/>
@@ -50,11 +56,13 @@ function stamp(id){
       <path d="M78 45h31v16H78zM78 45l15.5 10L109 45M85 37h17M93 19v10m-10-6 5 8m15-8-5 8"/>
     </g></svg>`;
 }
-export function mountStory(target,{id='tide1',url,current=()=>true,storage,embedded=false,personal=false,radio,offline,onSwitch,rate='1'}={}){
+export function mountStory(target,{id='tide1',url,current=()=>true,storage,embedded=false,personal=false,radio,offline,onSwitch,rate='1',continueNext=false}={}){
   const story=storyById(id);
   if(!story)throw Error('找不到這一集。');
   const {chapters,cues,total,lead}=story;
-  const other=onSwitch&&!embedded?otherStory(id):null;
+  const adjacent=n=>onSwitch&&!embedded?adjacentStory(id,n):null;
+  const before=adjacent(-1),after=adjacent(1);
+  const extra=after&&adjacentStory(after.id,1);
   url??=new URL('./'+story.src,import.meta.url).href;
   const root=document.createElement('article');
   root.className='af-story';
@@ -81,9 +89,11 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
       <p data-problem role="alert" hidden></p>
     </div>
     <div class="af-body">
-      ${other?`<div class="af-series">
-        <button type="button" data-edition>開啟${other.no>story.no?'下一集':'上一集'}　${other.title}</button>
-        ${other.no>story.no?'<label data-offer><input type="checkbox" data-chain>播完自動接下一集（約 3.8 MB）</label>':''}
+      ${before||after?`<div class="af-series">
+        ${before?`<button type="button" data-edition="${before.id}">開啟上一集　${before.title}</button>`:''}
+        ${after?`<button type="button" data-edition="${after.id}">開啟下一集　${after.title}</button>
+          <label data-offer><input type="checkbox" data-chain autocomplete="off">播完自動接下一集（約 3.8 MB）</label>`:''}
+        ${extra?`<label data-run hidden><input type="checkbox" data-through autocomplete="off">第三集也接著播（再約 3.8 MB）</label>`:''}
       </div>`:''}
       <div class="af-store" data-offline-panel hidden></div>
       <div data-tools>
@@ -110,7 +120,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
   const save=q('[data-save]'),problem=q('[data-problem]'),lineNodes=[],chapterNodes=[];
   const title=q('h1');title.textContent=story.title;
   if([...speed.options].some(o=>o.value===rate))speed.value=rate;
-  const chain=q('[data-chain]');
+  const chain=q('[data-chain]'),through=q('[data-through]');
   let closed=false,wanted=false,dragging=false,loaded=false,failed=false,started=false;
   let at=0,stampID=0,request=0,watchdog,metadataCheck,pending=null,fileURL='',media=url;
   let state=null,filter=false,blocked=true,writing=false;
@@ -120,6 +130,17 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
   const clamp=ms=>Math.round(Math.max(0,Math.min(total,ms)));
   const watch=new AbortController();
   const on=(el,name,fn)=>el.addEventListener(name,fn,{signal:watch.signal});
+  function chainOptions(){
+    if(!through)return;
+    if(!chain.checked||fileURL)through.checked=false;
+    q('[data-run]').hidden=!chain.checked||!!fileURL;
+  }
+  if(chain){
+    chain.checked=continueNext;
+    if(through)through.checked=false;
+    on(chain,'change',chainOptions);
+    chainOptions();
+  }
   const help=personal?'只儲存手動選的位置和標記。開啟雲端備份時可能一併備份。':'只把手動選的位置和標記留在這個瀏覽器，和餘溫帳號分開。';
   q('[data-tools]').hidden=!storage;
   q('[data-download]').href=url;
@@ -132,6 +153,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     }
     if(chain){
       if(fileURL)chain.checked=false;
+      chainOptions();
       q('[data-offer]').hidden=!!fileURL;
     }
     if(!wanted&&!failed)note.textContent=embedded?'已內含音檔':fileURL?'使用本機音檔':
@@ -176,10 +198,9 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
   }
   target.replaceChildren(root);
   if(offline&&!embedded){
-    bank=offline(q('[data-offline-panel]'),{id,current:live,apply:value=>{
+    bank=offline(q('[data-offline-panel]'),{id,current:live,prepare:radio?.prepareRadio,apply:value=>{
       if(copy===value)return;
       copy=value;
-      if(copy)radio?.prepareRadio?.();
       sourceNote();
     }});
     checking=bank.ready.finally(()=>{checking=null;});
@@ -376,6 +397,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
   function suspend(){
     bank?.suspend();
     if(chain)chain.checked=false;
+    chainOptions();
     dragging=false;
     if(wanted||!player.paused)stop('已暫停');
   }
@@ -412,7 +434,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
     const advance=chain?.checked&&wanted&&!fileURL&&visible()&&!dragging;
     at=total;pending=null;
     stop('已播完');
-    if(advance)onSwitch(other.id,true,speed.value);
+    if(advance)onSwitch(after.id,true,speed.value,!!through?.checked);
   });
   on(player,'pause',()=>{
     if(wanted&&player.paused&&!player.ended&&!player.error)stop('已暫停');
@@ -495,7 +517,11 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
   on(root,'click',e=>{
     const b=e.target.closest('button');
     if(!b||!visible()||b.disabled)return;
-    if(other&&b.hasAttribute('data-edition')){onSwitch(other.id,false,speed.value);return;}
+    if(b.hasAttribute('data-edition')){
+      const target=b.dataset.edition;
+      if(target&&(target===before?.id||target===after?.id))onSwitch(target,false,speed.value,false);
+      return;
+    }
     const {cue,part,story,mark}=b.dataset;
     if(cue!=null){play(cues[Number(cue)].from);return;}
     if(part!=null){play(chapters[Number(part)].from);return;}
@@ -530,7 +556,7 @@ export function mountStory(target,{id='tide1',url,current=()=>true,storage,embed
 // result, file reader or marker write cannot update the next episode.
 export function mountSeries(target,{id='tide1',current=()=>true,radio,offline,personal=false,store,onEpisode,source}={}){
   let player=null,active=null,closed=false;
-  function open(id,autoplay=false,rate='1'){
+  function open(id,autoplay=false,rate='1',continueNext=false){
     const selected=storyById(id);
     if(closed||!current()||!selected)return;
     const switching=!!player;
@@ -539,9 +565,11 @@ export function mountSeries(target,{id='tide1',current=()=>true,radio,offline,pe
     const mine=()=>!closed&&active===session&&current();
     player=mountStory(target,{
       id,personal,radio,offline,url:source?.(selected),storage:store?.(id),rate,current:mine,
-      onSwitch(next,play,speed){
-        if(!mine()||document.hidden||!target.isConnected||next!==otherStory(id)?.id)return;
-        open(next,play,speed);
+      continueNext,
+      onSwitch(next,play,speed,follow){
+        if(!mine()||document.hidden||!target.isConnected)return;
+        if(next!==adjacentStory(id,1)?.id&&(play||next!==adjacentStory(id,-1)?.id))return;
+        open(next,play,speed,!!(play&&follow));
       }
     });
     if(switching){

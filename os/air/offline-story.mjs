@@ -6,7 +6,7 @@ import {checked,intact,playable,originalBytes} from './original.mjs';
 const bucket='warmth-fm-public-1';
 function recording(id){
   const story=storyById(id);
-  if(!story||!['letters.mp3','weather.mp3'].includes(story.src))throw Error('episode');
+  if(!story||!['letters.mp3','weather.mp3','platform.mp3'].includes(story.src))throw Error('episode');
   const url=new URL(story.src,import.meta.url);
   if(!/^https?:$/.test(url.protocol)||url.origin!==location.origin)throw Error('unavailable');
   return {story,url:url.href,key:story.src};
@@ -94,7 +94,7 @@ export async function removeEpisode(id){
 
 // Saving and deletion each require their own local gesture. Switching
 // episodes, hiding the app or closing the player cancels an in-flight fetch.
-export function offlinePanel(target,{id,current,apply}){
+export function offlinePanel(target,{id,current,apply,prepare}){
   let closed=false,busy=false,task,timeout,version=0,phase='loading',channel;
   const alive=()=>!closed&&current();
   target.hidden=false;
@@ -109,6 +109,7 @@ export function offlinePanel(target,{id,current,apply}){
   const button=key=>target.querySelector('[data-offline="'+key+'"]');
   const status=target.querySelector('[data-offline-status]');
   const note=value=>{status.textContent=value;};
+  let preparing,savedHint='';
   function show(state,hint=''){
     phase=state;
     button('save').hidden=!['missing','damaged'].includes(state);
@@ -120,7 +121,7 @@ export function offlinePanel(target,{id,current,apply}){
       loading:'正在檢查離線音檔…',
       missing:'把公開音檔留在這個瀏覽器，其他帳號也能聽。出門前請確認餘溫可離線開啟。',
       unavailable:'這個環境無法儲存離線音檔。仍可下載 MP3 到手機。',
-      saved:'已儲存本集，可離線播放。只存公開音檔，不含帳號或播放紀錄。清理瀏覽器資料或空間不足時可能移除。',
+      saved:savedHint||'已儲存本集，可離線播放。只存公開音檔，不含帳號或播放紀錄。清理瀏覽器資料或空間不足時可能移除。',
       damaged:'離線檔案與本集不符，已停用這份副本。請重新下載。',
       asking:'移除這集的離線音檔？所有帳號都受影響，書籤和下載到手機的檔案會保留。',
       saving:'準備下載…',committing:'已核對音檔，正在儲存…',removing:'正在移除…'
@@ -130,8 +131,24 @@ export function offlinePanel(target,{id,current,apply}){
   function ready(result,hint){
     if(!alive())return;
     previous=result.state;
-    show(result.state,hint);
+    clearTimeout(preparing);
+    // A cold main window has its own import graph. If listeners disconnect
+    // on the first ready message, the desktop player must already be ready.
+    // Never block the primary decoder or the remove button on that import.
+    const warm=result.state==='saved'&&typeof prepare==='function';
+    savedHint=warm?'本集音檔已存，正在準備隨行收聽…':'';
     apply(result.url||'');
+    show(result.state,hint);
+    if(!warm)return;
+    const n=version;
+    const finish=ok=>{
+      if(!alive()||n!==version)return;
+      clearTimeout(preparing);
+      savedHint=ok?'':'本集可在這裡離線播放。隨行收聽尚未備妥，請連網後重新開啟餘溫。';
+      if(phase==='saved')show('saved');
+    };
+    preparing=setTimeout(()=>finish(false),6000);
+    Promise.resolve().then(prepare).then(ok=>finish(!!ok),()=>finish(false));
   }
   async function sync(){
     const n=++version;
@@ -206,7 +223,7 @@ export function offlinePanel(target,{id,current,apply}){
     ready:sync(),suspend:cancel,
     destroy(){
       closed=true;++version;
-      clearTimeout(timeout);task?.abort();channel?.close();
+      clearTimeout(preparing);clearTimeout(timeout);task?.abort();channel?.close();
       target.removeEventListener('click',click);
     }
   };
