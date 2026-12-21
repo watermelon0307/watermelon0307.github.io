@@ -1,0 +1,192 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import vm from 'node:vm'
+import { readFileSync } from 'node:fs'
+import Soul from '../../yw-living-soul.js'
+import Phone from '../../yw-taphone.js'
+
+const { week } = Soul
+const rest = { kind: 'rest', wake: '09:00', lunch: '12:00', sleep: '23:45' }
+const study = { kind: 'study', wake: '06:40', work: '08:00', lunch: '12:00', off: '16:00', sleep: '22:00' }
+const work = { ...study, kind: 'work' }
+const days = [rest, study, work, null, null, null, { ...rest, sleep: '00:00' }]
+
+test('Weekday indexes use a civil date, not an instant in the device timezone', () => {
+  for (const [date, n] of [
+    ['2027-01-10', 0],
+    ['2026-12-31', 4],
+    ['2027-01-01', 5],
+    ['2028-02-29', 2],
+    ['2026-02-29', -1],
+    ['2027-11-31', -1],
+    ['2026-01-01T12:00Z', -1],
+    ['2027-7-3', -1],
+  ])
+    assert.equal(week.day(date), n, date)
+  const slots = week.slots(days)
+  assert.deepEqual(slots, days)
+  slots[0].wake = '10:01'
+  assert.equal(days[0].wake, '09:00')
+  for (const bad of [undefined, {}, [...days, null], days.slice(1), Array(7), [false, ...days.slice(1)]])
+    assert.equal(week.slots(bad), undefined)
+})
+test('Each explicit day has one wake and sleep, exact work or school hours and no invented location or private attributes', () => {
+  for (const rule of [
+    work,
+    study,
+    rest,
+    { ...rest, sleep: '00:00' },
+    { ...study, lunch: '15:59' },
+    { ...work, wake: '00:00' },
+  ]) {
+    assert.deepEqual(week.rule(rule), rule)
+    const rows = week.rows(rule)
+    assert.equal(Phone.scheduleSrc(rows, rows), 'weekly')
+    assert.deepEqual(
+      rows.map((x) => x.time),
+      [...new Set(rows.map((x) => x.time))].sort(),
+    )
+    for (const x of rows) {
+      assert(Object.keys(x).every((k) => ['time', 'busy', 'activity', 'weekKind', 'source'].includes(k)))
+      assert(!x.inner && !x.place && !x.mood)
+    }
+    assert.equal(rows.find((r) => r.activity === '睡覺').time, rule.sleep)
+    assert.equal(rows.find((r) => r.activity.includes('起床')).time, rule.wake)
+    assert.equal(rows.find((r) => r.time === rule.lunch).busy, false)
+    if (rule.kind === 'rest') {
+      assert(rows.every((x) => !x.busy))
+      assert.doesNotMatch(JSON.stringify(rows), /工作|上班|上課/)
+    } else {
+      assert.equal(rows.find((x) => x.time === rule.work).busy, true)
+      assert.equal(rows.find((x) => x.time === rule.off).busy, false)
+      assert.match(rows.find((x) => x.time === rule.work).activity, rule.kind === 'study' ? /上課/ : /工作/)
+    }
+  }
+})
+test('Malformed overrides and accidental extra fields cannot hide in the schedule', () => {
+  for (const bad of [
+    null,
+    [],
+    {},
+    'work',
+    { ...study, kind: '__proto__' },
+    { ...study, kind: 42 },
+    { ...rest, kind: 'study' },
+    { ...study, kind: 'rest' },
+    { ...study, extra: 'private' },
+    { ...rest, wake: '6:40' },
+    { ...rest, wake: '00:00', sleep: '00:00' },
+    { ...study, work: '23:55' },
+    { ...rest, sleep: '00:01' },
+    { ...study, off: study.lunch },
+    { ...study, lunch: study.work },
+    { ...study, work: study.wake },
+    { ...study, off: '16:01:00' },
+    { ...rest, lunch: '24:00' },
+    { ...rest, wake: null },
+  ]) {
+    assert.equal(week.rule(bad), undefined)
+    assert.deepEqual(week.rows(bad), [])
+  }
+})
+
+// Exercise the shipped adapters. Supply only the DB boundary, consent,
+// and the existing action-name dictionary; decisions run in app code.
+const src = readFileSync(new URL('../../index.app.js', import.meta.url), 'utf8')
+function fn(n) {
+  const i = src.indexOf('\nfunction ' + n + '(')
+  assert(i >= 0, n)
+  return src.slice(i, src.indexOf('\n}', i + 1) + 2)
+}
+const row = { v: 1, rev: 'v1', born: 1, slots: days }
+const ch = {
+  id: 'one',
+  createdAt: 1,
+  kind: 'custom',
+  data: { timezone: 'Asia/Taipei', routine: { ...study, wake: '04:00', sleep: '20:00' } },
+}
+const saved = new Map()
+const db = {
+  get(sql, date) {
+    if (sql.includes('settings')) return { value: JSON.stringify(row) }
+    if (sql.includes('created_at')) return { created_at: 1 }
+    if (saved.has(date)) return { data: saved.get(date) }
+  },
+}
+const e = {
+  db,
+  data: {
+    tuning: {
+      inner: { life: { actions: { sleep: { words: ['睡覺'] }, eat: { words: ['早餐', '午餐'] } } } },
+    },
+  },
+}
+const env = vm.createContext({
+  YWLivingSoul: Soul,
+  st: JSON.parse,
+  pi: () => false,
+  SwA: () => 1,
+  ywDimsN: () => ({}),
+  ywMomentAuthor: () => ch,
+  ywRelOf: () => ({ group: true }),
+  ywSoulPermission: () => 'running',
+  ywAutoOff: () => false,
+  IJ: () => {
+    throw Error('unexpected default template')
+  },
+  uS: (v) => v,
+})
+vm.runInContext(
+  [
+    'UJ',
+    'Fs',
+    'Ye',
+    'Bg',
+    'p7',
+    'WhA',
+    'lJ',
+    'fg',
+    'gJ',
+    'ES',
+    'bwA',
+    'OmA',
+    'k$',
+    'ywEventFree',
+    'ywClubHours',
+    'ywDayRaw',
+    'ywWeekKey',
+    'ywWeekRead',
+    'ywWeekPlan',
+  ]
+    .map(fn)
+    .join('\n'),
+  env,
+)
+
+test('Life, emotion and club availability read the same day. Future previews never write. A saved Saturday wins over an edited week.', () => {
+  const sunday = new Date(2027, 0, 10, 8, 15),
+    monday = new Date(2027, 0, 11, 8, 15)
+  const free = env.OmA(e, ch, sunday),
+    school = env.bwA(e, ch, monday)
+  assert.equal(env.ES(free, sunday, ch.data.routine), 'asleep')
+  assert.equal(env.ES(school, monday, ch.data.routine), 'busy')
+  assert.deepEqual(env.bwA(e, ch, sunday), free)
+  const life = env.UJ(e, ch, e.data.tuning.inner)
+  assert.equal(life.at(Date.parse('2027-01-11T08:15+08:00')).school, true)
+  assert.equal(life.at(Date.parse('2027-01-11T12:15+08:00')).school, false)
+  assert.equal(life.at(Date.parse('2027-01-11T13:15+08:00')).school, true)
+  assert.equal(life.at(Date.parse('2027-01-11T16:00+08:00')).school, false)
+  assert.equal(life.at(Date.parse('2027-01-12T08:15+08:00')).school, false)
+  const cells = (time, n) => Array.from(env.ywClubHours(e, ch.id, Date.parse(time), n, new Map()).cells)
+  assert.deepEqual(cells('2027-01-10T09:30+08:00', 6), [0, 1, 1, 1, 1, 0])
+  assert.deepEqual(cells('2027-01-11T11:30+08:00', 4), [0, 0, 0, 0])
+  assert.deepEqual(cells('2027-01-09T23:30+08:00', 3), [1, 0, 0])
+  assert.equal(saved.size, 0)
+  saved.set('2027-01-09', JSON.stringify(week.rows(study)))
+  assert.equal(
+    env.ES(env.bwA(e, ch, new Date(2027, 0, 9, 11)), new Date(2027, 0, 9, 11), ch.data.routine),
+    'busy',
+  )
+  assert.deepEqual(cells('2027-01-09T21:30+08:00', 3), [2, 0, 0])
+  saved.clear()
+})

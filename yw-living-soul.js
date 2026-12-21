@@ -251,7 +251,68 @@
     out.curve=series.map(s=>({at:s.at,mood:pct(s.v)}));
     return out;
   }
-  const api = Object.freeze({ rhythm, decide, trail, snapshot, samplesOf, days, recordDays });
+  // A day is a civil date on the character's clock. Sunday is zero,
+  // matching Date#getDay. Never convert a date through the viewer's timezone.
+  const weekKinds = Object.freeze({study:'上課日', work:'工作日', rest:'休息日'});
+  function weekDay(date) {
+    if (typeof date!=='string' || !/^\d{4}-\d\d-\d\d$/.test(date)) return -1;
+    const day=new Date(date+'T00:00:00Z');
+    return Number.isFinite(day.getTime()) && day.toISOString().slice(0,10)===date ? day.getUTCDay() : -1;
+  }
+  function weekRule(input) {
+    if (!input || typeof input!=='object' || Array.isArray(input) ||
+        typeof input.kind!=='string' || !Object.hasOwn(weekKinds,input.kind)) return;
+    const fields=input.kind==='rest' ? ['wake','lunch','sleep'] : ['wake','work','lunch','off','sleep'];
+    if (Object.keys(input).length!==fields.length+1 || !Object.hasOwn(input,'kind')) return;
+    const rule={kind:input.kind};
+    let last=-1;
+    for (const field of fields) {
+      const text=input[field];
+      if (!Object.hasOwn(input,field) || typeof text!=='string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(text)) return;
+      const t=field==='sleep' && text==='00:00' ? 1440 : Number(text.slice(0,2))*60+Number(text.slice(3));
+      if (t<=last || (field==='sleep' && text===rule.wake)) return;
+      last=t;
+      rule[field]=text;
+    }
+    return rule;
+  }
+  function weekSlots(input) {
+    if (!Array.isArray(input) || input.length!==7) return;
+    const plan=[];
+    for (const value of input) {
+      const rule=value===null ? null : weekRule(value);
+      if (rule===undefined) return;
+      plan.push(rule);
+    }
+    return plan;
+  }
+  // These are the user's explicit anchors. No inferred place, emotion,
+  // hidden thought or implied attendance. Free time stays free to simulate.
+  function weekRows(value) {
+    const rule=weekRule(value);
+    if (!rule) return [];
+    const {kind,wake,work,lunch,off,sleep}=rule, study=kind==='study', rest=kind==='rest';
+    const rows=[];
+    const minutes=s=>Number(s.slice(0,2))*60+Number(s.slice(3));
+    const stamp=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+    const add=(time,activity,busy=false)=>rows.push({time,activity,busy});
+    add(wake,'起床、早餐');
+    if (rest) {
+      if (minutes(lunch)-minutes(wake)>=90) add(stamp(minutes(wake)+60),'自由活動');
+    } else add(work,study?'上課':'開始工作',true);
+    add(lunch,'午休、吃午餐');
+    const after=(rest ? minutes(sleep)||1440 : minutes(off))-minutes(lunch);
+    if (after>1) add(stamp(minutes(lunch)+Math.min(60,Math.floor(after/2))),
+      rest?'自由活動':study?'下午上課':'下午工作',!rest);
+    if (!rest) add(off,study?'放學、自由活動':'收工、自由活動');
+    add(sleep,'睡覺');
+    rows.sort((a,b)=>minutes(a.time)-minutes(b.time));
+    rows[0].source='weekly';
+    rows[0].weekKind=kind;
+    return rows;
+  }
+  const week=Object.freeze({kinds:weekKinds,day:weekDay,rule:weekRule,slots:weekSlots,rows:weekRows});
+  const api = Object.freeze({ week, rhythm, decide, trail, snapshot, samplesOf, days, recordDays });
   if (typeof module === 'object' && module.exports) module.exports=api;
   else host.YWLivingSoul=api;
 })(globalThis);

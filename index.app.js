@@ -25782,6 +25782,11 @@ function WhA(e, A, t) {
   return i === n ? false : i < n ? e >= i && e < n : e >= i || e < n;
 }
 function lJ(e, A) {
+  // The dated snapshot takes precedence over later changes to the week.
+  if (e?.[0]?.source==="weekly") {
+    const wake=e.find(row=>row.activity==="起床、早餐")?.time, sleep=e.find(row=>row.activity==="睡覺")?.time;
+    if (wake && sleep) return {start:sleep,end:wake};
+  }
   const t = uS(A);
   if (t) return { start: t.sleep, end: t.wake };
   const i = p7(e ?? []);
@@ -27163,8 +27168,7 @@ function mJ(e, A) {
   }
 }
 function OmA(e, A, t) {
-  const i = Ye(t), n = e.db.get("SELECT data FROM daily WHERE date = ? AND kind = 'schedule' AND ref = ?", i, A.id), s = n ? st(n.data, []) : [];
-  return Array.isArray(s) && s.length ? s : IJ(`${A.data.occupation ?? ""}${A.data.persona}`, Number(i.replace(/-/g, "")) % 97);
+  return bwA(e,A,t);
 }
 function HmA(e, A, t) {
   const i = e.db.get("SELECT id FROM conversations WHERE type = 'direct' AND members = ?", JSON.stringify([A]));
@@ -29571,7 +29575,7 @@ function ywSoulPlans(e,start,end) {
 }
 function l0A(e, A, t, i) {
   if (A.moment.presence === "asleep") return { action: zF, reason: "schedule" };
-  if (A.moment.presence === "busy") return { action: a0A, reason: "schedule" };
+  if (A.moment.presence === "busy") return { action: A.moment.school && t.actions.study ? "study" : a0A, reason: "schedule" };
   if (e.hold && A.now < e.hold.until && t.actions[e.hold.action]) return { action: e.hold.action, reason: "instruction" };
   if (e.energy < t.sleepBelow) return { action: zF, reason: "energy" };
   if (e.fatigue > t.restAboveFatigue) return { action: XF, reason: "fatigue" };
@@ -30307,7 +30311,7 @@ function GJ(e, A) {
 }
 function bwA(e, A, t) {
   const i = Ye(t), n = e.db.get("SELECT data FROM daily WHERE date = ? AND kind = 'schedule' AND ref = ?", i, A.id), s = n ? st(n.data, []) : [];
-  return Array.isArray(s) && s.length ? s : IJ(`${A.data.occupation ?? ""}${A.data.persona}`, Number(i.replace(/-/g, "")) % 97, A.data.routine);
+  return Array.isArray(s) && s.length ? s : ywWeekPlan(e,A,i) ?? IJ(`${A.data.occupation ?? ""}${A.data.persona}`, Number(i.replace(/-/g, "")) % 97, A.data.routine);
 }
 const $$ = { energyRecoverMul: (e, A) => 1 };
 function SwA(e, A) {
@@ -30348,7 +30352,9 @@ function UJ(e, A, t, doc) {
   return { captureDay:!!(doc && globalThis.YWLivingSoul?.recordDays), observed, timeZone: A.data.timezone ?? null, recoverMul: SwA(e, A.id), dims: ywDimsN(A.data.dims), at: (s) => {
     const { local: a, items: r } = n(s), g = fg(r, a);
     let I = ES(r, a, A.data.routine);
-    return I === "free" && g?.busy === true && !k$(g.activity, t.life) && (I = "busy"), { presence: I, item: g, rhythm };
+    if (I === "free" && g?.busy === true && !k$(g.activity, t.life)) I = "busy";
+    const school = r[0]?.source==="weekly" && r[0].weekKind==="study" && g?.busy===true;
+    return { presence: I, item: g, rhythm, school };
   }, activityAt: (s) => {
     const { local: a, items: r } = n(s);
     return fg(r, a)?.activity ?? null;
@@ -35702,6 +35708,7 @@ function CMA(e, A) {
     for (const i of ["memories", "unresolved", "rules", "plans", "char_state", "relationship", "inner_state"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
     for (const i of ["stickers_ai", "ai_photos", "letters", "letter_dispatch", "footprints", "character_fact_archive", "character_facts", "character_fact_suggestions"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
     ywTpForget(e,A);
+    e.db.run("DELETE FROM settings WHERE key = ?", ywWeekKey(A));
     e.db.run("DELETE FROM settings WHERE key = ?", "life:hidden:" + A);   // 生命檔案「這段不對」拿掉的清單（足跡已經一起刪了）
     e.db.run("DELETE FROM quotes WHERE author = ?", A), e.db.run("DELETE FROM daily WHERE ref = ?", A), e.db.run("DELETE FROM ai_chats WHERE a = ? OR b = ?", A, A), e.db.run("DELETE FROM relations WHERE a = ? OR b = ?", A, A), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND character_id = ?", A), e.db.run("DELETE FROM characters WHERE id = ?", A), e.db.run("DELETE FROM pets WHERE owner = ?", A), IMA(e, A), e.db.run("DELETE FROM settings WHERE instr(key, ?) > 0", A),
       // 刪角色連朋友圈一起清：TA 發的動態（底下的留言一起）、TA 在別人動態底下的留言
@@ -36898,6 +36905,101 @@ function uNA(e, A) {
 // 一個資料庫、角色與當地日期只共用一個進行中的生成。舊行程在
 // 新版本通過驗證前可繼續讀取，最後一位讀者取消才中止模型。
 const VZ = new WeakMap();
+// Weekly overrides belong to one character in this save. Keep the original
+// five-time routine and any day that has already been written intact.
+function ywWeekKey(id) { return "life:week:v1:"+id; }
+function ywWeekRead(e,ch) {
+  const engine=globalThis.YWLivingSoul?.week;
+  if (!engine || !ch || !["custom","memorial"].includes(ch.kind)) return null;
+  const raw=e.db.get("SELECT value FROM settings WHERE key = ?",ywWeekKey(ch.id))?.value;
+  if (raw==null) return null;
+  const saved=st(raw,null), slots=engine.slots(saved?.slots);
+  if (!slots || saved?.v!==1 || saved.born!==ch.createdAt || typeof saved.rev!=="string" || !saved.rev)
+    return {invalid:true};
+  return {slots,rev:saved.rev};
+}
+function ywWeekPlan(e,ch,date) {
+  const slots=ywWeekRead(e,ch)?.slots;
+  if (!slots) return null;
+  const engine=globalThis.YWLivingSoul.week, slot=slots[engine.day(date)];
+  return slot ? engine.rows(slot) : null;
+}
+// Keep a draft tied to its original character and time zone, including
+// when a restored save reuses an id between review and re-read.
+function ywWeekContext(e,ch) {
+  return ywDayRevision(JSON.stringify([ywSessionOwner(),Go(e),ch.id,ch.createdAt,ch.kind,ch.name,ch.data.timezone]));
+}
+function ywWeekView(e,ch,stamp) {
+  const week=ywWeekRead(e,ch);
+  if (week?.invalid) throw ywDayError(409,"這份每週作息無法讀取，原資料已保留。請先檢查存檔。");
+  const slots=week?.slots || Array(7).fill(null);
+  const date=Ye(stamp), tomorrow=new Date(stamp);
+  tomorrow.setDate(tomorrow.getDate()+1);
+  const saved=[date,Ye(tomorrow)].map(day=>{
+    const raw=ywDayRaw(e.db,ch.id,day);
+    return {date:day,stored:raw!=null,version:ywDayRevision(raw)};
+  });
+  const context=ywWeekContext(e,ch);
+  const revision=ywDayRevision(JSON.stringify([context,ch.data.routine,week?.rev,saved]));
+  return {id:ch.id,date,timezone:ch.data.timezone||null,context,revision,slots,
+    saved:saved.map(({date,stored})=>({date,stored}))};
+}
+async function ywWeekRoute(c,e,lock,op) {
+  const id=c.req.param("id"), signal=c.req.raw.signal;
+  const owner=ywSessionOwner(), epoch=Go(e);
+  try {
+    const body=op==="read" ? null : await c.req.json().catch(()=>null);
+    const guard=()=>{
+      ywDayGuard(signal);
+      if (owner!==ywSessionOwner() || epoch!==Go(e) || !ywBurstCurrent(e))
+        throw ywDayError(409,"帳號或存檔已變動，請重新開啟作息。");
+      const ch=zA(e.db,id);
+      if (!ch) throw ywDayError(404,"找不到這位角色");
+      if (!["custom","memorial"].includes(ch.kind) || lock(id,"schedule"))
+        throw ywDayError(403,"現在不能為這位角色設定每週作息。");
+      return ch;
+    };
+    const engine=globalThis.YWLivingSoul?.week;
+    if(!engine) throw ywDayError(503,"每週作息尚未載入，請重新整理網頁。");
+    const run=()=>{
+      const ch=guard();
+      const view=ywWeekView(e,ch,Fs(e.now(),ch.data.timezone));
+      if (op==="read") return view;
+      const days=body?.days, write=op==="save";
+      if (!Array.isArray(days) || !days.length || days.length>7 ||
+          days.some(d=>!Number.isInteger(d)||d<0||d>6) || new Set(days).size!==days.length ||
+          typeof body.revision!=="string" || Object.keys(body).some(k=>
+            !["days","rule","revision"].includes(k) && !(write&&k==="confirm")))
+        throw ywDayError(400,"請選擇要修改的星期。");
+      const rule=body.rule===null ? null : engine.rule(body.rule);
+      if (rule===undefined) throw ywDayError(400,"請依序填寫同一天的時間。睡覺填 00:00 代表當天結束。");
+      if (body.revision!==view.revision) throw ywDayError(409,"日期、作息或已排的行程有變，請重新核對。");
+      const slots=view.slots.slice(), changed=[];
+      for (const day of days.slice().sort()) {
+        if (JSON.stringify(rule)!==JSON.stringify(slots[day])) changed.push(day);
+        slots[day]=rule;
+      }
+      const confirm=ywDayRevision(JSON.stringify([view.revision,days,rule]));
+      if (!write) return {...view,changed,rule,confirm,rows:rule ? ywDayPublic(engine.rows(rule)) : []};
+      if (!changed.length || body.confirm!==confirm)
+        throw ywDayError(409,"沒有可以直接儲存的修改，請重新核對。");
+      guard();
+      e.db.setSetting(ywWeekKey(id),{v:1,born:ch.createdAt,rev:Ze("week_"),slots});
+      const fresh=ywWeekView(e,ch,Fs(e.now(),ch.data.timezone));
+      if (fresh.date!==view.date || JSON.stringify(fresh.slots)!==JSON.stringify(slots))
+        throw ywDayError(409,"日期或作息已變更，請重新核對。");
+      return fresh;
+    };
+    if (op!=="save") return c.json(run());
+    let result;
+    e.db.tx(()=>{result=run();});
+    try { e.bus.publish({type:"schedule",characterId:id}); } catch {}
+    return c.json(result);
+  } catch(error) {
+    if (signal.aborted) return c.json({error:"已停止核對"},499);
+    return c.json({error:error?.scheduleStatus ? error.message : "暫時無法讀寫每週作息，請稍後重試。"},error?.scheduleStatus || 503);
+  }
+}
 function ywDayRaw(db,id,date) {
   return db.get("SELECT data FROM daily WHERE date = ? AND kind = 'schedule' AND ref = ?",date,id)?.data ?? null;
 }
@@ -36912,7 +37014,8 @@ function ywDayPublic(list) {
   }));
 }
 function ywDayError(status,message) { return Object.assign(new Error(message),{scheduleStatus:status}); }
-function ywDayRevision(raw) {
+function ywDayRevision(raw,week) {
+  if (week?.rev) raw=JSON.stringify([week.rev,raw]);
   return raw==null ? "none" : Lo.createHash("sha256").update(raw).digest("hex");
 }
 function ywDayCharacter(ch) {
@@ -36937,23 +37040,31 @@ function ywWaitDay(task, signal) {
 async function Wo(e,id,day,options={}) {
   const date=Ye(day), raw=ywDayRaw(e.db,id,date), {signal,regen,lock}=options;
   ywDayGuard(signal);
-  if (options.expected!=null && options.expected!==ywDayRevision(raw))
-    throw ywDayError(409,"這天的行程已在別處修改，請重新讀取");
+  if (!regen && raw!=null && options.expected==null) return ywDayRows(raw);
+  const ch=zA(e.db,id);
+  if (!ch) return [];
+  const week=ywWeekRead(e,ch);
+  if (week?.invalid && (regen || raw==null)) throw ywDayError(409,"每週作息無法讀取，原資料已保留。");
+  if (options.expected!=null && options.expected!==ywDayRevision(raw,week))
+    throw ywDayError(409,"這天的行程或作息已在別處修改，請重新讀取");
   if (!regen && raw!=null) return ywDayRows(raw);
+  const owner=ywSessionOwner(), epoch=Go(e);
+  if (!ywBurstCurrent(e)) throw ywDayError(409,"帳號或存檔已變動，請重新開啟行程。");
   let jobs=VZ.get(e.db);
   if (!jobs) VZ.set(e.db,jobs=new Map());
   const key=JSON.stringify([id,date]);
   let job=jobs.get(key);
   if (!job || job.ctrl.signal.aborted) {
-    const ch=zA(e.db,id);
-    if (!ch) return [];
     const ctrl=new AbortController();
     const deadline=setTimeout(()=>ctrl.abort(ywDayError(504,"安排行程逾時，請稍後重試")),60000);
-    job={ctrl,readers:0,lock,raw,strict:!!regen,done:false,queue:{live:!!options.live}};
+    job={ctrl,readers:0,lock,raw,epoch,owner,week:week?.rev,strict:!!regen,done:false,queue:{live:!!options.live}};
     jobs.set(key,job);
     const generate=async()=>{
-      const rows=await QNA(e,id,day,date,job);
+      const slot=week?.slots?.[globalThis.YWLivingSoul.week.day(date)];
+      const rows=slot ? globalThis.YWLivingSoul.week.rows(slot) : await QNA(e,id,day,date,job);
       ywDayGuard(ctrl.signal);
+      if (owner!==ywSessionOwner() || epoch!==Go(e) || !ywBurstCurrent(e))
+        throw ywDayError(409,"帳號或存檔已變動，已保留原行程。");
       if (job.memory && !job.memory.current()) throw ywDayError(409,"記憶已變動，請重新安排");
       if (!rows.length) throw ywDayError(502,"沒有收到完整的行程，請稍後重試");
       // No transaction is held over a network await. Check the actual row
@@ -36962,7 +37073,9 @@ async function Wo(e,id,day,options={}) {
         const current=zA(e.db,id);
         if (!current) throw ywDayError(404,"找不到這位角色");
         if (job.lock?.(id,"schedule")) throw ywDayError(403,"現在無法查看這位角色的行程");
-        if (ywDayCharacter(current)!==ywDayCharacter(ch) || ywDayRaw(e.db,id,date)!==raw)
+        const currentWeek=ywWeekRead(e,current);
+        if (currentWeek?.invalid || currentWeek?.rev!==job.week ||
+            ywDayCharacter(current)!==ywDayCharacter(ch) || ywDayRaw(e.db,id,date)!==raw)
           throw ywDayError(409,"角色或行程已更新，請重新讀取");
         e.db.run("INSERT INTO daily(date,kind,ref,data) VALUES(?,'schedule',?,?) ON CONFLICT(date,kind,ref) DO UPDATE SET data=excluded.data",
           date,id,JSON.stringify(rows));
@@ -36977,7 +37090,7 @@ async function Wo(e,id,day,options={}) {
       if (jobs.get(key)===job) jobs.delete(key);
     });
   } else {
-    if (job.raw!==raw) throw ywDayError(409,"這天的行程已更新，請重新讀取");
+    if (job.epoch!==epoch || job.owner!==owner || job.raw!==raw || job.week!==week?.rev) throw ywDayError(409,"這天的行程或作息已更新，請重新讀取");
     if (lock) job.lock=lock;
     if (regen) job.strict=true;
     if (options.live && !job.queue.live) {
@@ -37051,7 +37164,10 @@ async function ywSchedView(e,id,lock,regen,signal,request={}) {
   tmr.setDate(now.getDate()+1);
   const raw=locked ? null : ywDayRaw(e.db,id,Ye(now));
   const future=locked ? null : ywDayRaw(e.db,id,Ye(tmr));
-  const today=ywDayPublic(ywDayRows(raw)), tomorrow=ywDayPublic(ywDayRows(future));
+  const currentRows=ywDayRows(raw), futureRows=ywDayRows(future);
+  const today=ywDayPublic(currentRows), tomorrow=ywDayPublic(futureRows);
+  const canEditWeek=!locked && globalThis.YWLivingSoul?.week && ["custom","memorial"].includes(ch.kind);
+  const week=canEditWeek ? ywWeekRead(e,ch) : null;
   const pad=n=>String(n).padStart(2,"0");
   return {
     id:ch.id,name:ch.name,avatar:ch.avatar ?? null,kind:ch.kind,timezone:ch.data.timezone || null,
@@ -37059,8 +37175,11 @@ async function ywSchedView(e,id,lock,regen,signal,request={}) {
     routine:locked ? null : ch.data.routine || null, ai:e.llm.get({characterId:id}).name!=="mock",
     date:Ye(now),tomorrowDate:Ye(tmr),clock:pad(now.getHours())+":"+pad(now.getMinutes()),
     weekday:now.getDay(), locked, today,tomorrow:tomorrow.length ? tomorrow : null,now:fg(today,now)?.time ?? null,
-    revisions:{today:ywDayRevision(raw),tomorrow:ywDayRevision(future)},
-    sources:{today:ywDayRows(raw)[0]?.source,tomorrow:ywDayRows(future)[0]?.source},
+    revisions:{today:ywDayRevision(raw,week),tomorrow:ywDayRevision(future,week)},
+    ...(canEditWeek ? {weekContext:ywWeekContext(e,ch)} : {}),
+    ...(week?.slots ? {weekly:{today:week.slots[now.getDay()]?.kind??null,tomorrow:week.slots[tmr.getDay()]?.kind??null,count:week.slots.filter(Boolean).length}} : {}),
+    sources:{today:currentRows[0]?.source,tomorrow:futureRows[0]?.source},
+    resting:currentRows.length ? ES(currentRows,now,ch.data.routine)==="asleep" : null,
     unreadable:{today:raw!=null&&!today.length,tomorrow:future!=null&&!tomorrow.length},
     sim:locked ? null : ywNowSim(e,ch)   // L3：生活模擬的「此刻」（只讀，見 ywNowSim）；主畫面近況寫「行程：…・此刻：…（模擬）」
   };
@@ -38522,18 +38641,21 @@ async function zkA(e, A, guard) {
   const rows = g.track ? await Wo(e, A, i, {signal:guard.signal}) : [];
   guard.check();
   if (g.track) ts = ywTpSchedSrc(e, t, rows, i);
-  if (g.track && ts !== "template") {   // 軌跡是照今天的行程畫的：行程是範本就不畫
+  if (g.track && ts !== "template" && ts !== "weekly") {   // 軌跡是照今天的行程畫的：行程是範本就不畫
     const c = e.data.tuning.peek.track, E = QkA(MiA(rows, i, c), I.anomaly), d = BkA(E, c);
     C = { nodes: d.nodes.map((f) => ({ place: f.place, x: f.x, y: f.y })), path: d.path, stops: E.map((f) => ({ place: f.place, from: f.from, to: f.to, minutes: f.minutes, activity: f.activity })) };
   }
   const B = wi(e, t), chats = g.chats ? qkA(e, t, I) : null;
   // src：每一塊是 AI 寫的（'ai'）還是這次沒接上 AI（'template'，內容已經清空，畫面說明原因並給「重試」「去設定 AI」）
-  const src = { chats: !g.chats ? null : chats.length || ai && I.src.npc !== "template" ? "ai" : "template", photos: g.photos ? I.src.photos : null, wallet: g.wallet ? I.src.ledger : null, track: !g.track ? null : ts === "template" ? "template" : "ai" };
+  const src = { chats: !g.chats ? null : chats.length || ai && I.src.npc !== "template" ? "ai" : "template", photos: g.photos ? I.src.photos : null, wallet: g.wallet ? I.src.ledger : null, track: !g.track ? null : ts === "weekly" ? "weekly" : ts === "template" ? "template" : "ai" };
   return { date: n, chats, pairRetry:!!g.chats && !!ywTpPick(e,A,true), photos: g.photos ? I.src.photos === "ai" ? I.photos.map((c, E) => ({ id: `${n}:${E}`, kindLabel: JkA(c.kind, B), caption: c.caption, gradient: c.gradient })) : [] : null, track: C, wallet: g.wallet ? PkA(e, A, I) : null, mutual: s, ai, retry: a.retry, src, why: I.why || "" };
 }
 // 行程是 AI 排的還是範本：rows[0].source（2026-12-15 起）或用同一個種子重算範本（IJ）比對；'none'＝還沒有行程
 function ywTpSchedSrc(e, ch, rows, day) {
   if (!Array.isArray(rows) || !rows.length) return "none";
+  // Only old unmarked rows need reconstruction. Skip parsing the role's
+  // occupation/persona for every day of a marked month.
+  if (["weekly","local","fallback","ai"].includes(rows[0]?.source)) return globalThis.YWTaPhone.scheduleSrc(rows,null);
   const date = Ye(day);
   let tpl = null;
   try {
@@ -38554,7 +38676,10 @@ async function ywTpRetry(e, ch, block, date, guard) {
       return !ywTpAllAi(x);
     }
     if (block==="pair") return !!ywTpPick(e,id,true);
-    if (block === "schedule") return ywTpSchedSrc(e, ch, BNA(e, id, now), now) !== "ai";
+    if (block === "schedule") {
+      const source=ywTpSchedSrc(e,ch,BNA(e,id,now),now);
+      return !["ai","weekly"].includes(source) && !ywWeekPlan(e,ch,today);
+    }
     const o = e.db.get("SELECT data FROM daily WHERE date = ? AND kind = 'diary' AND ref = ?", date, id);
     return !o || TP.diarySrc(st(o.data, null)) !== "ai";
   };
@@ -40119,13 +40244,14 @@ function ywLifeCalendar(e, q = {}) {
       for (const r of e.db.all("SELECT date, data FROM daily WHERE kind = 'schedule' AND ref = ? AND date >= ? AND date <= ? ORDER BY date", ch.id, Ye(a), Ye(b))) {
         const rows = ywDayRows(r.data), day = ywLifeCalYmd(r.date);
         if (!rows.length || !day) continue;
-        if (ywTpSchedSrc(e, ch, rows, day) !== "ai") {
+        const source=ywTpSchedSrc(e,ch,rows,day);
+        if (source!=="ai" && source!=="weekly") {
           if (r.date >= from && r.date <= to) notes.push({ src: "schedule", char: ch.id, charName: ch.name, date: r.date, why: "template", text: "這天的行程是沒接上 AI 時的範本，不列出" });
           continue;
         }
         const list = ywDayPublic(rows).map((x) => ({ ...x, at: ywLifeCalWall(r.date, x.time, tz) })).filter((x) => x.at != null).sort((x, y) => x.at - y.at);
-        list.forEach((x, i) => put({ id: `schedule:${ch.id}:${r.date}:${i}`, src: "schedule", gen: "ai", title: String(x.activity).slice(0, 80), note: x.place,
-          at: x.at, end: list[i + 1]?.at ?? null, who: ch.id, char: ch.id, ref: { schedule: ch.id, date: r.date },
+        list.forEach((x, i) => put({ id: `schedule:${ch.id}:${r.date}:${i}`, src: "schedule", gen: source==="weekly"?"data":"ai", title: String(x.activity).slice(0, 80), note: x.place,
+          at: x.at, end: list[i + 1]?.at ?? null, who: ch.id, char: ch.id, ref: { schedule: ch.id, date: r.date, ...(source==="weekly"?{weekly:true}:{}) },
           local: tz ? { date: r.date, time: x.time, tz } : null }));
       }
     }
@@ -52510,6 +52636,9 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const L=character.kind==="official" ? Ox(A).chapters.filter(x=>x.cast.includes(E)) : [];
     return c.json({character, schedule:m ? [] : p, scheduleLocked:m, current:m ? null : fg(p,f), relations:dc(A.db,E), conversationId:y.id, memoryCount:S, nextProactive:b, proactive:HC(A,E), story:L});
   }), i.get("/api/characters/:id/schedule", c=>ywScheduleResponse(c,A,r,false)),
+    i.get("/api/characters/:id/schedule/week", c=>ywWeekRoute(c,A,r,"read")),
+    i.post("/api/characters/:id/schedule/week/preview", c=>ywWeekRoute(c,A,r,"preview")),
+    i.put("/api/characters/:id/schedule/week", c=>ywWeekRoute(c,A,r,"save")),
     i.post("/api/characters/:id/schedule/regen", c=>ywScheduleResponse(c,A,r,true)), i.get("/api/characters/:id/note", async (c) => c.json(await SSA(A, c.req.param("id")))), i.post("/api/characters/:id/poke", async (c) => c.json(await bSA(A, c.req.param("id")))), i.post("/api/characters/:id/proactive-now", async (c) => (await br(A, c.req.param("id"), "你突然很想找對方聊天，自己找一個符合你生活的話題"), ur(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/characters/:id/call-me", async (c) => {
     const E = r(c.req.param("id"), "call");
     if (E) return c.json({ error: E }, 403);

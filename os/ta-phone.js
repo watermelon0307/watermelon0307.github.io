@@ -306,13 +306,17 @@
       '<p class="left">' + (left <= 0 ? '今天已經重試 ' + max + ' 次了，明天會重新生成。' : '今天還可以重試 ' + left + ' 次') + '</p></div>';
   }
 
+  function scheduleSource(type) {
+    return type==='weekly' ? srcLine('data','依這一天的每週作息安排') : srcLine('ai', '依 TA 的作息和個性排的');
+  }
+
   function appBody() {
     var day = P.day || { memos: [], searches: [], playlist: [] }, dayAi = !(P.src && P.src.day !== 'ai'), dayWhy = P.why && P.why.day;
     if (app === 'schedule') {
       if (P.src && P.src.schedule === 'template') return noAI('今天的行程', 'schedule', P.why && P.why.schedule);
       var s = P.schedule || [];
       if (!s.length) return empty('今天沒有排行程。');
-      return srcLine('ai', '依 TA 的作息和個性排的') + '<ol class="tp-tl">' + s.map(function (x) {
+      return scheduleSource(P.src?.schedule) + '<ol class="tp-tl">' + s.map(function (x) {
         return '<li class="' + (x.now ? 'now' : '') + '"><span class="t">' + esc(x.time) + '</span><div><b>' + esc(x.activity) + (x.place ? '<em>＠' + esc(x.place) + '</em>' : '') + (x.now ? '<i class="tag">現在</i>' : '') + (x.busy ? '<i class="tag busy">在忙</i>' : '') + '</b>' +
           (x.mood ? '<small>心情：' + esc(x.mood) + '</small>' : '') + (x.inner ? '<small class="inner">「' + esc(x.inner) + '」</small>' : '') + '</div></li>';
       }).join('') + '</ol>';
@@ -357,6 +361,7 @@
     }
     if (app === 'photos') return albumBody();
     if (app === 'track') {
+      if (X.src?.track === 'weekly') return empty('今天照每週作息安排，沒有設定地點與移動路線。');
       if (X.src && X.src.track === 'template') return noAI('今天的軌跡', 'schedule', P.why && P.why.schedule);
       var tr = X.track;
       if (!tr) return empty('現在還看不到。');
@@ -740,7 +745,7 @@
   function calSched(d, s) {
     var h = '<h3 class="tp-sech">' + esc(name()) + ' 這天的行程</h3>';
     if (CAL.closed && CAL.closed.schedule) return h + '<p class="tp-cnote tp-cpriv"><b>TA 沒有公開</b>' + esc(CAL.closed.schedule) + '</p>';
-    if (s && s.sched === 'ai' && s.rows && s.rows.length) return h + srcLine('ai', '依 TA 的作息和個性排的') + '<ol class="tp-tl tp-csch">' + s.rows.map(function (x) {
+    if (s && ['ai','weekly'].includes(s.sched) && s.rows && s.rows.length) return h + scheduleSource(s.sched) + '<ol class="tp-tl tp-csch">' + s.rows.map(function (x) {
       return '<li><span class="t">' + esc(x.time) + '</span><div><b>' + esc(x.activity) + (x.place ? '<em>＠' + esc(x.place) + '</em>' : '') + '</b></div></li>';
     }).join('') + '</ol>';
     if (s && s.sched === 'template') return h + (d === CAL.today ? noAI('今天的行程', 'schedule', P && P.why && P.why.schedule) : '<p class="tp-cnote">這天留下的是沒接上 AI 時的範本行程，不是 TA 排的，所以不顯示。</p>');

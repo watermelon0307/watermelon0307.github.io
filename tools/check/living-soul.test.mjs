@@ -70,6 +70,7 @@ test('sleep, busy, assigned tasks, low energy and explicit schedules take priori
   const hold={action:'create',until:now+1};
   assert.equal(pick({hold},inputs,{presence:'asleep'}).action,'sleep');
   assert.equal(pick({hold},inputs,{presence:'busy'}).action,'work');
+  assert.deepEqual(json(pick({hold},inputs,{presence:'busy',school:true})),{action:'study',reason:'schedule'});
   assert.equal(pick({hold},inputs).action,'create');
   assert.equal(pick({energy:2},inputs).action,'sleep');
   assert.equal(pick({fatigue:.8},inputs).action,'rest');
