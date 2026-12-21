@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 const outings=process.env.OUTINGS_GUIDE==='1', dialogue=process.env.DIALOGUE_GUIDE==='1';
-const slug=dialogue?'warmth-dialogue':outings?'warmth-outings':'warmth-club';
-const edition=dialogue || outings?'v1626':'v1624';
+const events=process.env.EVENTS_GUIDE==='1';
+const slug=events?'warmth-events':dialogue?'warmth-dialogue':outings?'warmth-outings':'warmth-club';
+const edition=events?'v1627':dialogue || outings?'v1626':'v1624';
 const {browser,page,base,srv}=await localBrowser({width:390,height:844},[],{mobileTouch:true});
 try{
   const errors=[];
@@ -32,11 +33,11 @@ try{
     console.log('✓',width,'six steps and complete images');
   }
   assert.deepEqual(errors,[]);
-  const dest=dialogue?process.env.DIALOGUE_GUIDE_DIR:outings?process.env.OUTINGS_GUIDE_DIR:process.env.CLUB_GUIDE_DIR;
+  const dest=events?process.env.EVENTS_GUIDE_DIR:dialogue?process.env.DIALOGUE_GUIDE_DIR:outings?process.env.OUTINGS_GUIDE_DIR:process.env.CLUB_GUIDE_DIR;
   if(dest && process.env.CHECK_WEBKIT!=='1'){
     const root=new URL('../../docs/',import.meta.url);
     let html=await readFile(new URL(slug+'.html',root),'utf8');
-    const images=[...html.matchAll(/src="(warmth-(?:club|outings|dialogue)\/[a-z]+\.png)"/g)];
+    const images=[...html.matchAll(/src="(warmth-(?:club|outings|dialogue|events)\/[a-z]+\.png)"/g)];
     assert.equal(images.length,6);
     for(const [,file] of images){
       assert(file.startsWith(slug+'/'));
