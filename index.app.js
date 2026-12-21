@@ -52283,6 +52283,82 @@ function ywDreamStore(A, opt = {}) {
   function exportRows() {
     return tables() ? { dl_lines: db.all("SELECT * FROM dl_lines ORDER BY arc IS NOT NULL, ord"), dl_msgs: db.all("SELECT * FROM dl_msgs ORDER BY line_id, seq") } : {};
   }
+  // Metadata for a deliberate permission review. Do not migrate, mark
+  // a story as read, advance a prompt counter or load dl_msgs.
+  function grantSnapshot() {
+    const sql=!!moved(), rev=sql?db.getSetting('dl:rev',0):null;
+    const main=()=>sql?db.get("SELECT value FROM settings WHERE key='dl:meta'")?.value??null:
+      ls().getItem(ywDlKey);
+    const before=main(), backup=sql?null:ls().getItem(ywDlAKey);
+    function parse(raw) {
+      if (raw==null) return {v:1,dreams:[]};
+      const doc=JSON.parse(raw);
+      if (!doc || doc.v!==1 || (!sql && !Array.isArray(doc.dreams))) throw Error('version');
+      return doc;
+    }
+    const meta=parse(before), archive=parse(backup), mem=meta.mem??{};
+    if (typeof mem!=='object'||Array.isArray(mem)) throw Error('format');
+    const rows=new Map();
+    if (!sql) for (const doc of [meta,archive]) for (const d of doc.dreams) {
+      if (!ywDlOk(d)) continue;
+      rows.set(d.id,rows.has(d.id)?null:{d,archived:doc===archive});
+    }
+    const duplicates=new Set(Array.isArray(meta.dlKeep)?meta.dlKeep.map(d=>d?.id):[]);
+    const source=(cid,id)=>{
+      if (typeof id!=='string'||duplicates.has(id)) return null;
+      if (sql && !rows.has(id)) {
+        const row=db.get('SELECT data,arc,cid FROM dl_lines WHERE id=?',id);
+        let d;
+        try { d=row && JSON.parse(row.data); } catch {}
+        rows.set(id,d && d.id===id && d.cid===row.cid ? {d,archived:row.arc!=null,raw:row.data} : null);
+      }
+      const row=rows.get(id);
+      return row?.d.cid===cid ? row : null;
+    };
+    // The request handler has already checked every selected grant and its
+    // source. Only those exact wake flags are eligible to change.
+    function remove(cid,picks) {
+      const selected=new Set(picks.map(p=>p.slot));
+      const list=mem[cid];
+      if (!Object.hasOwn(mem,cid)||!Array.isArray(list)||!selected.size ||
+          !picks.every(p=>list[p.slot]===p.record)) throw Error('stale');
+      const keep=list.filter((_,i)=>!selected.has(i));
+      if (keep.length) mem[cid]=keep;
+      else delete mem[cid];
+      const clear=new Set();
+      for (const {record,verified} of picks) {
+        if (!verified || keep.some(m=>m?.id===record.id)) continue;
+        const row=source(cid,record.id);
+        if (!row?.d.woke?.keep) continue;
+        row.d.woke.keep=false;
+        clear.add(row);
+      }
+      const check=()=>{
+        if (!writable() || sql!==!!moved() || main()!==before ||
+            (sql?db.getSetting('dl:rev',0)!==rev:ls().getItem(ywDlAKey)!==backup))throw Error('stale');
+      };
+      if (sql) {
+        db.tx(()=>{
+          check();
+          for (const row of clear) {
+            const old=db.get("SELECT data,arc FROM dl_lines WHERE id=? AND cid=?",row.d.id,cid);
+            if (!old||old.data!==row.raw||(old.arc!=null)!==row.archived)throw Error('stale');
+            db.run('UPDATE dl_lines SET data=? WHERE id=? AND cid=?',JSON.stringify(row.d),row.d.id,cid);
+          }
+          db.setSetting('dl:meta',meta);
+          db.setSetting('dl:rev',(Number(rev)||0)+1);
+        });
+        cache=null;
+      } else {
+        check();
+        // Only membership in mem grants access. Commit that authorised
+        // removal in a single write, even when a matching line is archived.
+        // A restored story with an old display flag cannot re-enable it.
+        ls().setItem(ywDlKey,JSON.stringify(meta));
+      }
+    }
+    return {mem,source,remove};
+  }
   // Read at most three granted line headers. A normal chat must not load
   // the transcripts of every live and archived dream on each turn.
   function shareSlice(cid) {
@@ -52362,13 +52438,81 @@ function ywDreamStore(A, opt = {}) {
     cache=null;
     return true;
   }
-  return { v: 1, KEY: ywDlKey, AKEY: ywDlAKey, addTrip, binding, shareSlice, storage, where, peek, ensure, move: () => ensure(true), info, dropLocal, rollback, importData, exportRows };
+  return { v: 1, KEY: ywDlKey, AKEY: ywDlAKey, addTrip, binding, shareSlice, grantSnapshot, storage, where, peek, ensure, move: () => ensure(true), info, dropLocal, rollback, importData, exportRows };
 }
 const ywDreamStores = new WeakMap();
 function ywDreamDB(A) {
   let s = ywDreamStores.get(A);
   if (!s) ywDreamStores.set(A, s = ywDreamStore(A));
   return s;
+}
+
+// This local route can only list and withdraw existing grants. A new
+// grant is always made on the wake-up card with the source in view.
+async function ywDreamSharing(A,c,op) {
+  c.header("Cache-Control","private, no-store");
+  const owner=ywSessionOwner(),epoch=ywFileEpoch;
+  const current=()=>!!owner && !gF && !ywRestoreTransaction && ywBurstCurrent(A) &&
+    epoch===ywFileEpoch && owner===ywSessionOwner();
+  const stale=()=>c.json({error:"分享狀態已變動，請重新查看後再決定。"},409);
+  const bad=()=>c.json({error:"請選擇要查看或停止分享的紀錄。"},400);
+  if (!current()) return stale();
+  const reader=globalThis.YWDream;
+  if (typeof reader?.grantStatus!=="function") return c.json({error:"請重新開啟餘溫以載入分享設定。"},503);
+  const q=op==='list'?{}:await c.req.json().catch(()=>null);
+  if (!current()) return stale();
+  const valid=v=>typeof v==='string' && /^[a-f0-9]{64}$/.test(v);
+  if (!q || Array.isArray(q) || (op!=='list'&&!valid(q.group)))return bad();
+  if (op==='revoke') {
+    if(q.confirm!==true)return c.json({error:"請先確認停止分享的範圍。"},422);
+    if(!valid(q.revision)||!(q.target==='all'||valid(q.target)))return bad();
+  }
+  const hash=(...v)=>ywDayRevision(JSON.stringify(v));
+  try {
+    const store=ywDreamDB(A), state=store.grantSnapshot(), groups=[],now=Date.now();
+    for (const [cid,records] of Object.entries(state.mem)) {
+      if (!Array.isArray(records) || !records.length)continue;
+      const keys=[hash(owner,epoch,cid,true),hash(owner,epoch,cid,false)];
+      if (op!=='list'&&!keys.includes(q.group))continue;
+      const scope=ywDreamScope(A,cid);
+      const character=scope && A.db.get('SELECT name,data FROM characters WHERE id=?',cid);
+      const prefs=character && st(character.data,null);
+      const allowed=!!prefs && prefs.memoryPrefs?.longTerm!==false;
+      const active=[],past=[],ambiguous=records.length>3||new Set(records.map(m=>m?.id)).size!==records.length;
+      let n=0;
+      records.forEach((record,slot)=>{
+        const src=!ambiguous&&state.source(cid,record?.id);
+        let status=reader.grantStatus(cid,record,scope,src,now);
+        const verified=status!=='unmatched';
+        if (status==='ready') status=!allowed?'paused':++n<=2?'active':'waiting';
+        const token=hash(keys[verified?0:1],slot,record);
+        const expiresAt=verified?record.at+reader.shareDays*86400000:null;
+        const summary={token,status,expiresAt,sharedAt:verified?record.at:null,
+          name:verified?record.name||"平行世界":"",
+          resumed:!!(verified&&!src.d.woke)};
+        (verified?active:past).push({record,slot,verified,summary});
+      });
+      for(const [i,rows] of [active,past].entries()) {
+        if (!rows.length || (op!=='list'&&keys[i]!==q.group)) continue;
+        const summary={group:keys[i],name:i?"原角色無法核對":String(character?.name||'原角色').slice(0,80),
+          verified:!i,count:rows.length,active:rows.filter(x=>x.summary.status==='active').length};
+        if(op==='list'){groups.push(summary);continue;}
+        const items=rows.map(x=>x.summary),revision=hash(summary,items,scope);
+        if(op==='review')return c.json({...summary,items,revision,now});
+        if(revision!==q.revision || !current())return stale();
+        const picks=q.target==='all'?rows:rows.filter(x=>x.summary.token===q.target);
+        if(!picks.length)return stale();
+        state.remove(cid,picks);
+        try { ywMemoryChanged(A,cid); } catch {}
+        try { A.bus.publish({type:"refresh",scope:"dream:lines"}); } catch {}
+        return c.json({removed:picks.length,remaining:rows.length-picks.length});
+      }
+    }
+    return op==='list'?c.json({groups}):stale();
+  } catch (err) {
+    if (err?.message==='stale') return stale();
+    return c.json({error:op==='revoke'?"沒有完成撤回，請重新查看分享狀態。":"讀不到分享設定，請稍後重試。"},503);
+  }
 }
 
 function zUA(e) {
@@ -54885,6 +55029,9 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     }
   }),
   // 夢境的存檔（dl_lines、dl_msgs，見 ywDreamStore）：狀態、再試一次搬、匯入、回滾。夢境畫面直接用外殼的 YWDreamDB，這幾條給測試和手動維護用。
+  i.get("/api/dream/sharing",c=>ywDreamSharing(A,c,'list')),
+  i.post("/api/dream/sharing/review",c=>ywDreamSharing(A,c,'review')),
+  i.post("/api/dream/sharing/revoke",c=>ywDreamSharing(A,c,'revoke')),
   i.get("/api/dream/store", c => c.json(ywDreamDB(A).info())),
   i.post("/api/dream/move", c => { const S = ywDreamDB(A), w = S.move(); return c.json({ ok: w === "db", ...S.info() }, w === "db" ? 200 : 409); }),
   i.post("/api/dream/import", async c => {
@@ -63878,6 +64025,7 @@ function BKA() {
     const store=ywDreamDB(e.ctx);
     return ywDayRevision(JSON.stringify([ywSessionOwner(),ywFileEpoch,store.peek(),e.ctx.db.getSetting("dl:rev",0)]));
   };
+  globalThis.YWDreamDB.promptAllowed = id=>ywMemoryReady(e.ctx,id)&&ywMP(e.ctx,id).longTerm;
   globalThis.YWDreamDB.revokeMemory = id=>{
     if (ywBurstCurrent(e.ctx)) ywMemoryChanged(e.ctx,id);
   };

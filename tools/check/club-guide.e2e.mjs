@@ -7,6 +7,7 @@ import {join} from 'node:path';
 // Newest first to preserve the old flag precedence when more than one
 // guide is enabled. Each guide has one name, switch and output edition.
 const guides=[
+  ['DREAM_SHARING','dream-sharing','v1645'],
   ['IMPACT','activity-check','v1644'],
   ['ONEDAY','oneday','v1643'],
   ['WEEKLY','weekly','v1642'],

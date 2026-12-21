@@ -19,7 +19,7 @@ const files=[
   'os/LifeFile.html','os/lifefile.css?v=20261221topic','os/lifefile.js?v=20261221scope','os/skin/LifeFile.css',
   'os/TaPhone.html','os/ta-phone.css','os/ta-phone.js','os/skin/TaPhone.css',
   'os/Clock.dc.html','os/skin/Clock.css','os/clock3d.js','os/slash.js','os/demo-chars.js',
-  'os/Dream.html','os/dream.css?v=20261217b','os/dream-store.js?v=20261221scope','os/dream.js?v=20261221scope',
+  'os/Dream.html','os/dream.css?v=20261217b','os/dream-store.js?v=20261221grant','os/dream.js?v=20261221grant','os/dream-sharing.mjs',
   'os/rating.js','os/skin/Dream.css','os/dream-store.js'
 ];
 const label='借書提醒';
@@ -121,6 +121,10 @@ export async function visit(page,build=null){
     assert.ok(await page.evaluate(()=>!!window.YWDream?.exportData &&
       typeof YWDreamDB.shareSlice==='function' && typeof YWDreamDB.roleScope==='function' &&
       typeof YWDream.linked==='function' && !YWDream.note({id:'missing_dream_role',createdAt:1})));
+    await dream.locator('#drview [data-t=sharing]').click();
+    await dream.locator('#drsheet #drSharing').waitFor();
+    await dream.locator('#drsheet').getByText(/目前沒有分享紀錄/).waitFor();
+    await dream.locator('#drsheet button[data-s=x]').click();
   }
   const social=await enter(page,'Angel.html');
   await social.waitForFunction(()=>window.AN?.S?.cfg && typeof window.AN.openSettings==='function');

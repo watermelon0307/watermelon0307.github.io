@@ -1305,7 +1305,7 @@ try {
   }
   if (roleApps) {
     report.roleInterrupted={};
-    for (const file of ['os/lifefile.js','os/ta-phone.js','os/clock3d.js','os/phone-agent.js','os/dream.js','os/dream-store.js','os/angel/an-settings.js',
+    for (const file of ['os/lifefile.js','os/ta-phone.js','os/clock3d.js','os/phone-agent.js','os/dream.js','os/dream-store.js','os/dream-sharing.mjs','os/angel/an-settings.js',
         'os/angel/an-club.js','os/angel/an-core.js','os/angel/angel.css',
         'os/proactive.js','yw-taphone.js','yw-angel.js',
         ...(process.env.OFFLINE_VISITS==='1'?['os/angel/an-feed.js','os/angel/an-main.js','os/workspace.js','os/universe.js']:[])]) {

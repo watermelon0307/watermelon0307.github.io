@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#33395a">
+<meta name="description" content="在夢境確認角色可讀取的片段與期限，撤回單筆或整組分享。">
+<title>餘溫｜夢境分享管理 · 主線記憶</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#e6e9f5;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#33395a;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#405683}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#edf0ff;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#entry">入口</a><a href="#overview">角色</a><a href="#items">期限</a><a href="#confirm">確認</a><a href="#done">結果</a><a href="#retry">中斷</a>
+</div></nav>
+<main>
+<section id="entry">
+<header><span>餘溫　夢境</span><span>01 / 06</span></header>
+<h1>夢醒了，誰還能讀到片段</h1>
+<p>進入<b>夢境 → 夢境分享管理</b>。故事還在進行中，也可以從右上角的選單進入。圖中的小雨有三場夢。</p>
+<figure><img src="warmth-dream-sharing/entry.png" width="390" height="844" alt="夢境首頁顯示分享管理入口，下方是紙飛機俱樂部、清晨的花市與海邊車站。"></figure>
+<p class="note">這裡管理的是主線聊天可用的片段。查看設定不會呼叫模型，也不會動到小記或故事原文。</p>
+<footer><span>夢境分享管理 · 手機操作圖</span><a href="#overview">選擇角色</a></footer>
+</section>
+<section id="overview">
+<header><span>餘溫　夢境</span><span>02 / 06</span></header>
+<h2>先看哪些角色有分享紀錄</h2>
+<p>按<b>小雨</b>查看詳情。同名角色分開列出。小雨有三筆分享，目前主線可以讀取其中兩筆。</p>
+<figure><img src="warmth-dream-sharing/overview.png" width="390" height="844" alt="分享清單顯示小雨有三筆紀錄，目前可讀取兩筆。"></figure>
+<p class="note">原角色或小記無法核對時，紀錄會分開列出。可清除授權，不會把舊故事移給新角色。</p>
+<footer><span>夢境分享管理 · 手機操作圖</span><a href="#items">看期限</a></footer>
+</section>
+<section id="items">
+<header><span>餘溫　夢境</span><span>03 / 06</span></header>
+<h2>兩筆可讀，一筆候補</h2>
+<p>每次分享有效 <b>14 天</b>。主線最多讀取兩筆。想撤回一筆，按<b>紙飛機俱樂部</b>。想撤回這一組，按<b>全部停止分享</b>。</p>
+<figure><img src="warmth-dream-sharing/items.png" width="390" height="844" alt="紙飛機俱樂部顯示已回到夢裡。清晨的花市同樣可供主線讀取，海邊車站在候補。"></figure>
+<p class="note">封存世界線、關閉長期記憶都會暫停使用。拿回故事或重新開啟記憶後，有效期內的授權可能恢復。</p>
+<footer><span>夢境分享管理 · 手機操作圖</span><a href="#confirm">核對範圍</a></footer>
+</section>
+<section id="confirm">
+<header><span>餘溫　夢境</span><span>04 / 06</span></header>
+<h2>只撤回紙飛機俱樂部</h2>
+<p>先看角色、世界線和分享日期。這次只撤回一筆，按<b>確認停止分享</b>。若想再想想，按<b>取消</b>即可。</p>
+<figure><img src="warmth-dream-sharing/confirm.png" width="390" height="844" alt="停止單筆分享的確認頁會提示有候補片段可以遞補，並列出確認與取消按鈕。"></figure>
+<p class="note">海邊車站會遞補。若暫時不希望小雨讀取任何夢境片段，可以取消再選「全部停止分享」。</p>
+<footer><span>夢境分享管理 · 手機操作圖</span><a href="#done">看結果</a></footer>
+</section>
+<section id="done">
+<header><span>餘溫　夢境</span><span>05 / 06</span></header>
+<h2>原文仍在，授權已撤回</h2>
+<p>看到<b>已撤回 1 筆</b>後，按<b>查看最新清單</b>。其餘兩筆仍在。日後想重新分享，在該場夢醒來的小記下方另外開啟。</p>
+<figure><img src="warmth-dream-sharing/done.png" width="390" height="844" alt="完成畫面顯示已撤回一筆，原本的夢境與小記都保留。"></figure>
+<p class="note">撤回只影響之後的讀取，已經送出的聊天記錄不會消失。清單不會展示小記或聊天全文。</p>
+<footer><span>夢境分享管理 · 手機操作圖</span><a href="#retry">遇到中斷</a></footer>
+</section>
+<section id="retry">
+<header><span>餘溫　夢境</span><span>06 / 06</span></header>
+<h2>沒收到結果，先查清單</h2>
+<p>如果看到<b>尚未確認撤回結果</b>，按<b>重新讀取清單</b>核對。這一步只查目前狀態，不會再送出撤回請求。</p>
+<figure><img src="warmth-dream-sharing/retry.png" width="390" height="844" alt="中斷後的確認頁提示本次操作可能已經儲存，可以重新讀取清單。"></figure>
+<p class="note">如果另一個視窗改過授權，請從最新清單重新選擇。切換視窗或停留兩分鐘後，管理頁會收起。</p>
+<footer><span>夢境分享管理 · 手機操作圖</span><a href="#entry">回到入口</a></footer>
+</section>
+</main>
+</body>
+</html>

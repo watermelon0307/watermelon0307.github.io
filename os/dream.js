@@ -653,6 +653,7 @@
     var intro = '<div class="dr-hero' + (all.length ? ' sm' : '') + '"><div class="dr-hero-bg" style="background-image:url(&quot;' + wallUrl('abyss') + '&quot;)"></div><div class="dr-hero-tx"><b>今晚想夢見什麼？</b><p>選一位角色和一個平行世界：校園、現代、古風、如果當初沒相遇……你們一句一句把它演出來。夢跟主線的聊天分開存，醒來時可以留一段小記。</p>' +
       '<button type="button" class="dr-btn" data-t="new">' + svg(IC.moon) + '做一個新的夢</button></div></div>';
     var arch = D.loadArchive().dreams.length, hl = D.health();
+    if (!hl) intro += sharingLink('data-t');
     if (!all.length && hl) return intro + '<div class="dr-info dr-over"><h3>' + svg(IC.info) + (hl === 'read' ? '讀不到這台裝置的夢境存檔' : hl === 'newer' ? '這份夢境存檔是新版 App 寫的' : '這台裝置的夢境存檔讀不懂') + '</h3><p>' +
       (hl === 'read' ? '瀏覽器擋住了網站資料（例如無痕模式或關掉了網站資料），所以這裡看起來是空的；你的夢沒有被刪。這時做的新夢存不起來。'
         : hl === 'newer' ? '請更新餘溫（重新整理或重新打開 App）再看；為了不蓋掉它，這個版本不會寫進去。'
@@ -1000,7 +1001,7 @@
     var chip = w.demo ? '<span class="dr-tag demo">示範</span>' : '<span class="dr-tag ai">AI 生成</span>', foot = '';
     if (!past) {
       if (w.demo) foot = '<p class="ta">示範模式寫的小記不會讓' + esc(c.name) + '記得：接上 AI 之後再醒來一次就可以。</p>';
-      else { var kept = D.remembered(d.cid, d.id); foot = '<button type="button" class="dr-inl" data-t="keep" data-id="'+esc(d.id)+'" data-wake="'+esc(String(w.at))+'" data-had="'+(kept?'1':'0')+'">' + (kept ? '✓ ' + esc(c.name) + '會隱約記得這個夢（點一下取消）' : '讓' + esc(c.name) + '在聊天裡隱約記得這個夢') + '</button>'; }
+      else { var kept = D.remembered(d.cid, d.id); foot = '<button type="button" class="dr-inl" data-t="keep" data-id="'+esc(d.id)+'" data-wake="'+esc(String(w.at))+'" data-had="'+(kept?'1':'0')+'">' + (kept ? '✓ 已授權這筆夢境片段（點一下取消）' : '讓' + esc(c.name) + '在聊天裡隱約記得這個夢') + '</button>'; }
     }
     return '<div class="dr-wake' + (past ? ' past' : '') + '"><span class="dr-glyph">' + svg(IC.sun) + '</span><b>' + esc(w.title || '醒來後的小記') + '</b>' +
       '<small>' + chip + (past ? '上次醒來・' + fmt(w.at) : fmt(w.at) + ' 醒來') + '</small>' + para(w.text) +
@@ -1018,11 +1019,39 @@
 
   // ---------- 抽屜 ----------
   function sheet(html, onClick) {
+    if(sharingReview && html.indexOf('data-dream-sharing')<0)closeSheet();
     sheetWrap.innerHTML = '<div class="dr-scrim" data-s="x"></div><div class="dr-sheet" role="dialog" aria-modal="true"><div class="dr-grab"></div>' + html + '</div>';
     sheetWrap.hidden = false;
-    sheetWrap.onclick = function (e) { var b = e.target.closest('[data-s]'); if (!b) return; var a = b.getAttribute('data-s'); if (a === 'append-trip' && !e.isTrusted) return; if (a === 'x') { closeSheet(); return; } onClick(a, b); };
+    sheetWrap.onclick = function (e) { var b = e.target.closest('[data-s]'); if (!b) return; var a = b.getAttribute('data-s'); if ((a === 'append-trip' || a === 'stop-sharing') && !e.isTrusted) return; if (a === 'x') { closeSheet(); return; } onClick(a, b); };
   }
-  function closeSheet() { sheetWrap.innerHTML = ''; sheetWrap.hidden = true; sheetWrap.onclick = null; }
+  var sharingReview=null;
+  function sharingLink(attr) {
+    if (!window.top || window.top===window || !D.grantStatus) return '';
+    return '<button type="button" class="dr-row" '+attr+'="sharing">'+svg(IC.mark)+
+      '<span><b>夢境分享管理</b><small>查看主線可以讀取的片段與期限，或停止分享</small></span></button>';
+  }
+  function manageSharing(){
+    if (!ownerOK() || busy || document.hidden)return;
+    closeSheet();
+    var ctx={owner:ownerOK,alive:function(){return sharingReview===ctx;},request:api,
+      close:closeSheet,sheet:sheet,escape:esc,toast:toast,refresh:function(){if(ownerOK()&&ready)render(false);}};
+    sharingReview=ctx;
+    sheet('<h2 data-dream-sharing>夢境分享管理</h2><p role="status">正在開啟…</p><button type="button" class="dr-ghost" style="min-height:56px" data-s="x">關閉</button>',function(){});
+    import('./dream-sharing.mjs').then(function(m){
+      if(!ctx.alive())return;
+      if(!ownerOK()||document.hidden){closeSheet();return;}
+      m.openSharing(ctx);
+    }).catch(function(){
+      if(!ctx.alive())return;
+      closeSheet();toast('暫時無法開啟分享管理，請重新開啟夢境後再試。',4200);
+    });
+  }
+  function closeSheet() {
+    var ctx=sharingReview;
+    sharingReview=null;
+    if(ctx && ctx.dispose)ctx.dispose();
+    sheetWrap.innerHTML = ''; sheetWrap.hidden = true; sheetWrap.onclick = null;
+  }
 
   // ---------- 動作 ----------
   var busy = false;
@@ -1326,6 +1355,7 @@
       (!d.woke ? '<button type="button" class="dr-row" data-s="wake">' + svg(IC.sun) + '<span><b>醒來</b><small>結束這場夢，寫一段醒來後的小記</small></span></button>' : '') +
       '<button type="button" class="dr-row" data-s="theater">' + svg(IC.book) + '<span><b>轉成小劇場番外</b><small>把這場夢帶去小劇場，寫成一篇可以讀的番外</small></span></button>' +
       '<button type="button" class="dr-row" data-s="memo">' + svg(IC.mark) + '<span><b>這條線記得的事</b><small>經歷、你們在這條線的關係、TA 用哪個人格：只在這條線，不進主線的記憶</small></span></button>' +
+      sharingLink('data-s') +
       '<button type="button" class="dr-row" data-s="wb">' + svg(IC.book) + '<span><b>世界書（這條線）</b><small>' + ((S.wbi[d.id] || {}).bound ? '綁了 ' + S.wbi[d.id].bound + ' 條；' : '') + '只帶綁了這條線的設定，主線聊天和別條線不會帶</small></span></button>' +
       (voyageHost() ? '<button type="button" class="dr-row" data-s="voyage">' + svg(IC.branch) + '<span><b>旅途手帳</b><small>走訪其他世界 · 收藏印章與布置小屋</small></span></button>' : '') +
       '<button type="button" class="dr-row" data-s="lines">' + svg(IC.branch) + '<span><b>換一條世界線</b><small>' + esc(c.name) + '一共有 ' + D.lines(d.cid, { v: 1, dreams: all, mem: {} }).count + ' 條；換過去這一條原封不動</small></span></button>' +
@@ -1340,7 +1370,8 @@
       if (a === 'voyage') {
         closeSheet();
         if (!ownerOK() || !voyageHost()?.transfer(window,{line:d.id,cid:d.cid,created:d.at})) toast('請從餘溫主畫面重新開啟旅途手帳');
-      } else if (a === 'lines') { closeSheet(); linesSheet(); }
+      } else if (a === 'sharing') manageSharing();
+      else if (a === 'lines') { closeSheet(); linesSheet(); }
       else if (a === 'memo') memoSheet();
       else if (a === 'wb') wbSheet();
       else if (a === 'wake') wake();
@@ -1391,7 +1422,7 @@
     function body() {
       return '<h2>從夢裡醒來</h2><p>結束「' + esc(d.world.name) + '」：會寫一段醒來後的小記，之後還可以「回到夢裡」接著演（小記會留著）。</p>' +
         (demo ? '<div class="dr-info"><h3>' + svg(IC.info) + '示範模式</h3><p>小記是內建的示範文字，標「示範」，不會讓' + esc(c.name) + '在聊天裡記得。</p></div>'
-          : '<button type="button" class="dr-row" data-s="keep" aria-pressed="' + keep + '"><span class="dr-check">' + (keep ? '✓' : '') + '</span><span><b>讓' + esc(c.name) + '隱約記得這個夢</b><small>之後在聊天裡，TA 可能會說「我好像夢到你了…」——只記得片段，不會當成真的發生過；隨時可以取消</small></span></button>' +
+          : '<button type="button" class="dr-row" data-s="keep" aria-pressed="' + keep + '"><span class="dr-check">' + (keep ? '✓' : '') + '</span><span><b>讓' + esc(c.name) + '隱約記得這個夢</b><small>14 天內可在主線使用這次的夢境片段。長期記憶關閉時暫停提供，可在夢境分享管理撤回。</small></span></button>' +
             costBox(lenOf('daily'), '寫小記算一句「' + lenOf('daily').n + '」的回覆。', c)) +
         '<button type="button" class="dr-btn" data-s="ok">' + svg(IC.sun) + '醒來</button><button type="button" class="dr-ghost" data-s="x">再睡一下</button>';
     }
@@ -1409,7 +1440,7 @@
         });
         if (x) D.changed(x.cid);
         render(true); toBottom();
-        if (x) toast(n.demo ? '醒了（示範小記）' : k ? '醒了。' + c.name + '會隱約記得這個夢' : '醒了，小記存好了', 3000);
+        if (x) toast(n.demo ? '醒了（示範小記）' : k ? '醒了，已授權這次的夢境片段。' : '醒了，小記存好了', 3000);
       }, function (e) { toast(errMsg(e), 4200); }).then(function () { setBusy(false); });
     };
     sheet(body(), onClick);
@@ -1441,7 +1472,7 @@
     var d = dreamOf(S.cur); if (!d || !d.woke || busy) return;
     var c = charFor(d), kept = D.remembered(d.cid, d.id);
     sheet('<h2>回到「' + esc(d.world.name || '平行世界') + '」？</h2><p>醒來後的小記「' + esc(d.woke.title || '醒來後的小記') + '」會留在夢裡（變成一段「上次醒來」的紀錄），不會刪掉。' +
-      (kept ? esc(c.name) + '照樣會隱約記得這個夢。' : '') + '回去之後可以接著演，想再醒來時會再寫一份新的小記。</p>' +
+      (kept ? '這次的授權仍會保留，可以到夢境分享管理撤回。' : '') + '回去之後可以接著演，想再醒來時會再寫一份新的小記。</p>' +
       '<button type="button" class="dr-btn" data-s="ok">' + svg(IC.moon) + '回到夢裡</button><button type="button" class="dr-ghost" data-s="x">取消</button>', function (a) {
       if (a !== 'ok') return;
       closeSheet();
@@ -1466,7 +1497,7 @@
     var enable=!had, output=D.setKeep(d,enable);
     if (output.error==='stale') { toast('角色或夢境已變動，請重新開啟。'); render(false); return; }
     if (!saved(output)) return;
-    toast(enable ? c.name+'會隱約記得這個夢' : '已停止在主線提供這個夢的片段');
+    toast(enable ? '已授權夢境片段，可在夢境分享管理查看期限' : '已停止在主線提供這個夢的片段');
     render(false);
   }
 
@@ -1818,6 +1849,7 @@
     else if (a === 'wb') wbSheet();
     else if (a === 'switch') { if (D.lines((dreamOf(S.cur) || {}).cid).count > 1) linesSheet(); else newFor((dreamOf(S.cur) || {}).cid); }
     else if (a === 'menu') menu();
+    else if (a === 'sharing') manageSharing();
     else if (a === 'new') { S.f = blankForm(); S.f.len = defLen(); go('new'); }
     else if (a === 'all') { S.showAll = true; render(); }
     else if (a === 'pick') pickChar(b.getAttribute('data-id'));
@@ -1960,9 +1992,14 @@
   function closeTripPreview(){
     if(document.getElementById('drTrip'))closeSheet();
   }
-  if(W.onVisibility)W.onVisibility(function(show){if(!show)closeTripPreview();});
+  function hideSharing(){if(sharingReview)closeSheet();}
+  if(W.onVisibility)W.onVisibility(function(show){if(!show){closeTripPreview();hideSharing();}});
+  document.addEventListener('wos:hidden',hideSharing);
+  document.addEventListener('wos:covered',hideSharing);
+  if(window.addEventListener)window.addEventListener('pagehide',hideSharing);
   if(W.listenHost) W.listenHost('yw-char-gone',function(e){
     if (!ownerOK() || !ready) return;
+    if(sharingReview)closeSheet();
     var id=e.detail?.id, d=S.cur && dreamOf(S.cur);
     S.chars=S.chars.filter(function(c){return c.id!==id;});
     if (d && d.cid===id) {
@@ -1972,9 +2009,12 @@
     } else if (S.view==='list' || S.view==='lines') render(false);
   });
   if(W.on)W.on(function(ev){
-    if(ev.type==='refresh'&&['all','characters','core:privacy','dream:lines'].indexOf(ev.scope)!==-1)closeTripPreview();
+    var updated=ev.type==='refresh'&&['all','characters','core:privacy','dream:lines'].indexOf(ev.scope)!==-1;
+    if(updated)closeTripPreview();
+    if(sharingReview && (updated||ev.type==='memory_change'))sharingReview.changed?.();
   });
   if (W.onOwnerChange) W.onOwnerChange(function () {
+    if(sharingReview)closeSheet();
     retired = true; ready = false;
     if (live) {
       live.stop = true;

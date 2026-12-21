@@ -411,13 +411,24 @@
     // Only the matching live line can supply the grant. Resuming the same
     // story moves the approved wake-up note to wakes, without copying it.
     var matches=db.dreams.filter(function (d) { return d.id===m.id; });
-    var d=matches.length===1 && matches[0];
+    return sourceMatches(cid,m,owner,matches.length===1 && matches[0]);
+  }
+  function sourceMatches(cid,m,owner,d) {
     if (!d || d.cid!==cid || !sameRole(d.roleStamp,owner,d.at) || !d.world ||
         clip(d.world.name,20)!==m.name || clip(d.world.me,40)!==m.me || clip(d.world.ta,40)!==m.ta ||
         (m.lineAt!==undefined && d.at!==m.lineAt)) return false;
     var note=d.woke || (Array.isArray(d.wakes) && d.wakes[d.wakes.length-1]);
     return !!(note && !note.demo && (!d.woke || note.keep===true) &&
       (m.wakeAt===undefined || note.at===m.wakeAt) && clip(note.ta||note.text,160)===m.gist);
+  }
+  // Shared validation for the permission sheet and chat. No prompt
+  // counter or seen time is changed while reviewing permissions.
+  function grantStatus(cid,m,owner,row,now) {
+    if (!owner || !m || !m.id || !Number.isSafeInteger(m.at) || m.gist===DEMO_GIST ||
+        !sameRole(m.roleStamp,owner,m.at) || !sourceMatches(cid,m,owner,row?.d)) return 'unmatched';
+    if (m.at>now) return 'clock';
+    if (now-m.at>=DAYS*86400000) return 'expired';
+    return row.archived ? 'archived' : 'ready';
   }
   // Stage the source's keep flag and the exact fragment together. Callers
   // commit this copy once, so a failed write never changes just one side.
@@ -428,7 +439,7 @@
       var owner=scope(cid);
       if (!sameRole(d.roleStamp,owner,d.at) || !d.woke || d.woke.demo || !d.world) return false;
       var entry={id:d.id,at:Date.now(),name:clip(d.world.name,20),me:clip(d.world.me,40),ta:clip(d.world.ta,40),
-        gist:clip(d.woke.ta||d.woke.text,160),turns:0,lineAt:d.at,wakeAt:d.woke.at};
+        gist:clip(d.woke.ta||d.woke.text,160),turns:0,grant:newId('dg_'),lineAt:d.at,wakeAt:d.woke.at};
       if (!entry.gist || entry.gist===DEMO_GIST) return false;
       if (owner) entry.roleStamp=d.roleStamp=owner;
       list.unshift(entry);
@@ -482,6 +493,7 @@
     var id = character && (character.id || character);
     if (!id || typeof id !== 'string') return '';
     var owner=scope(id);
+    if (owner && ADB()?.promptAllowed?.(id)===false) return '';
     if (owner===null || (typeof character==='object' && (!owner || character.createdAt!==owner.born))) return '';
     var db=shares(id), now=Date.now();
     if (!db) return '';
@@ -523,7 +535,7 @@
 
   root.YWDream = { v: 1, KEY: KEY, AKEY: AKEY, BKEY: BKEY, MAXD: MAXD, MAXM: MAXM, load: load, save: save, prepareRetry: prepareRetry, status: status, health: function () { return health; }, newId: newId, clip: clip,
     loadArchive: loadArchive, archive: archive, oldest: oldest, restore: restore, dropArchived: dropArchived, exportData: exportData,
-    linked: linked, attach: attach, stageShare: stageShare, setKeep: setKeep, changed: changed,
+    linked: linked, attach: attach, grantStatus: grantStatus, shareDays:DAYS, stageShare: stageShare, setKeep: setKeep, changed: changed,
     fit: fit, ask: ask, remember: remember, forget: forget, remembered: remembered, note: note,
     KINDS: KINDS, lines: lines, cast: cast, mark: mark,
     SAGA_MAX: SAGA_MAX, REL_MAX: REL_MAX, MEMO_HIST: MEMO_HIST, memoOf: memoOf, setMemo: setMemo, undoMemo: undoMemo, setPersona: setPersona,
