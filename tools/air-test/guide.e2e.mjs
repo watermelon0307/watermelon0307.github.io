@@ -125,6 +125,12 @@ try{
   assert.match(await carry.innerText(),/隨行收聽[\s\S]+收合[\s\S]+靈動島[\s\S]+本段結束[\s\S]+「播到」[\s\S]+重新計時[\s\S]+重試[\s\S]+本機合成[\s\S]+換帳號/);
   assert(await carry.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await carry.locator('summary').tap();
+  const practice=q('#repeat');
+  await practice.locator('summary').tap();
+  assert.match(await practice.innerText(),/選段重聽[\s\S]+按「播放選段」[\s\S]+不錄音[\s\S]+逐句重聽星號標記[\s\S]+自動連播/);
+  assert(await practice.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
+  assert.equal(await practice.locator('a').getAttribute('href'),'angel-fm-platform.html#cue=37');
+  await practice.locator('summary').tap();
   const relay=q('#relay');
   await relay.locator('summary').tap();
   assert.match(await relay.innerText(),/角色接力特輯[\s\S]+2 到 4[\s\S]+從常用搭檔選人[\s\S]+上一句[\s\S]+1 次[\s\S]+15 分鐘[\s\S]+修改第 1 棒字幕[\s\S]+不扣電台次數[\s\S]+確認儲存這一集[\s\S]+不朗讀/);
@@ -221,7 +227,7 @@ try{
   assert(await group.evaluate(el=>el.open&&el.scrollWidth<=el.clientWidth+1));
   await group.locator('summary').tap();
   assert.equal(requests.length,0);
-  for(const name of ['relay','partners','shelf','carry','find','podcast','questions']){
+  for(const name of ['relay','partners','shelf','carry','find','podcast','questions','repeat']){
     await page.goto(guide+'#'+name);
     await q('#'+name+'[open]').waitFor();
     assert(await q('#'+name+' summary').evaluate(el=>{
