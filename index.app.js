@@ -25750,13 +25750,19 @@ function oi(e, A = xF) {
   return OhA(e.data.tuning.speech, HhA(e), A);
 }
 const y3 = { start: "23:30", end: "07:30" }, m7 = 30, D3 = 60, _hA = 1380, b3 = 300;
-function Fs(e, A, formats=null) {
-  if (!A) return e;
+function Fs(e, A, formats=null, wallOnly=false) {
+  // A wall clock is a calendar coordinate, not another instant. Use
+  // UTC fields for that coordinate so a DST gap on the organiser's
+  // device cannot silently shift a different role's hour.
+  if (!A) return wallOnly ? new Date(Date.UTC(e.getFullYear(),e.getMonth(),e.getDate(),e.getHours(),e.getMinutes(),e.getSeconds())) : e;
   try {
     const known=formats?.get(A);
     const format=known || new Intl.DateTimeFormat("en-US", { timeZone: A, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" });
     if(formats&&!known)formats.set(A,format);
-    const t = format.formatToParts(e), i = (s) => Number(t.find((a) => a.type === s)?.value), n = new Date(i("year"), i("month") - 1, i("day"), i("hour"), i("minute"), i("second"));
+    const t = format.formatToParts(e), i = (s) => Number(t.find((a) => a.type === s)?.value);
+    const fields=[i("year"),i("month")-1,i("day"),i("hour"),i("minute"),i("second")];
+    if (wallOnly) return new Date(Date.UTC(...fields));
+    const n = new Date(...fields);
     return Number.isNaN(n.getTime()) ? e : n;
   } catch (err) {
     if(formats)throw err; // Availability cannot substitute the device timezone.
@@ -29479,7 +29485,7 @@ function ywEventDecision(e,id,{start,end,interested}) {
 // Calendar adapter for ANGEL.NET's optional, on-demand time suggestions.
 // Three states per half-hour: unavailable, routine only, saved schedule.
 // No plans, titles, coordinates, mood or calendar entries leave the adapter.
-function ywClubHours(e,id,from,count,zones) {
+function ywClubHours(e,id,from,count,zones,before) {
   const ch=ywMomentAuthor(e,id);
   // The daily schedule has its own relationship gate. Never request
   // a phone unlock or accept a borrowed phone as permission to compare.
@@ -29487,29 +29493,31 @@ function ywClubHours(e,id,from,count,zones) {
   if (!ch || relation.hidden || relation.muted || !relation.group || ch.data.activeness===0 ||
       ch.data.proactiveDailyCap===0 || ywSoulPermission(e,ch)!=="running" ||
       ywAutoOff(ch,"share") || (pi(ch) && !QS("schedule",bg(e,ch,true,false).stage,true)) ||
-      !Number.isSafeInteger(from) || !Number.isInteger(count) || count<1 || count>48) return null;
+      !Number.isSafeInteger(from) || !Number.isInteger(count) || count<1 || count>50) return null;
   const days=new Map(), zone=ch.data.timezone, tuning=e.data.tuning.inner.life;
   const born=e.db.get("SELECT created_at FROM characters WHERE id=?",id)?.created_at;
-  if (!Number.isSafeInteger(born))return null;
+  if (!Number.isSafeInteger(born) || (before!==undefined && born>before))return null;
   // One conversion table per timezone per request. A later preview or
   // write always re-reads schedules and constructs its own table.
   let windows=zones.get(zone);
   if (!windows) {
     try {
-      const formats=new Map(),wall=at=>Fs(new Date(at),zone,formats);
+      const formats=new Map(),wall=at=>Fs(new Date(at),zone,formats,true);
       windows=Array.from({length:count},(_,i)=>{
-        const at=from+i*18e5,local=wall(at),low=local.getHours()*60+local.getMinutes();
-        if(low+30>1440 || wall(at+29*60000)-local!==29*60000)return null;
-        return {local,low};
+        const at=from+i*18e5,local=wall(at),end=wall(at+29*60000);
+        if(end-local!==29*60000)return null;
+        return {local,end,low:local.getUTCHours()*60+local.getUTCMinutes()};
       });
       zones.set(zone,windows);
     } catch {return null;}
   }
-  function dayOf(local) {
-    const day=Ye(local);
+  function dayOf(wall) {
+    const day=wall.toISOString().slice(0,10);
     if (days.has(day))return days.get(day);
     const grid=new Uint8Array(1440);
     days.set(day,grid);
+    const local=new Date(wall.getUTCFullYear(),wall.getUTCMonth(),wall.getUTCDate(),12);
+    if(Ye(local)!==day)return grid;
     const raw=ywDayRaw(e.db,id,day), stored=raw!=null;
     // bwA also supplies the deterministic routine used during ordinary
     // event decisions. Never call the model or create a day for a preview.
@@ -29533,10 +29541,10 @@ function ywClubHours(e,id,from,count,zones) {
   const cells=new Uint8Array(count);
   for(let i=0;i<count;i++){
     if(!windows[i])continue;
-    const {local,low}=windows[i];
-    const day=dayOf(local);
+    const {local,end,low}=windows[i];
+    const day=dayOf(local),next=low+30>1440 ? dayOf(end) : null;
     let value=2;
-    for(let m=low;m<low+30 && value;m++)value=Math.min(value,day[m]);
+    for(let m=low;m<low+30 && value;m++)value=Math.min(value,m<1440 ? day[m] : next[m-1440]);
     cells[i]=value;
   }
   return {born,cells};
@@ -29546,7 +29554,7 @@ function ywEventBridge(e) {
   return { db:e.db,now:()=>e.now().getTime(),id:p=>Ze(p),
     current:()=>epoch===Go(e) && owner===ywSessionOwner() && ywBurstCurrent(e),
     canGenerate:()=>!ywPaused(e),allowed:(a,kind)=>ywAnPermit(e,a,kind),
-    clubHours:(id,from,count,zones)=>ywClubHours(e,id,from,count,zones),
+    clubHours:(id,from,count,zones,before)=>ywClubHours(e,id,from,count,zones,before),
     decideEvent:(id,request)=>ywEventDecision(e,id,request) };
 }
 function ywSoulPlans(e,start,end) {

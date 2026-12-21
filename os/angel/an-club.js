@@ -338,7 +338,12 @@
     if (AN.LIVE && attendance.canCheckIn)
       h+='<button type="button" class="an-btn sm an-cl-b" data-ev="checkin">本人報到</button>';
     h += '<ul class="an-ev-ps" aria-label="成員的表態">' + e.rsvps.map(r=>rsvpRow(r,arrivals)).join('') + '</ul>';
-    h += '<div class="an-btns an-ev-acts">' + (e.post ? '<button type="button" class="an-btn ghost sm an-cl-b" data-a="open" data-id="' + esc(e.post) + '">' + svg(IC.news) + '活動貼文和留言</button>' : '') +
+    for(const [link,caption] of [[e.previous,'上一場'],[e.following,'下一場']])if(link?.post)
+      h+='<button type="button" class="an-series" data-a="open" data-id="'+esc(link.post)+'" data-series>'+
+        '<span>'+caption+' · '+esc(dueText(link.startsAt))+' · 看貼文</span><b>'+esc(link.title)+'</b></button>';
+    const repeat=AN.LIVE && c.canEvent && e.mine && e.member && e.post && e.phase==='finished' && !e.following &&
+      [...arrivals].filter(id=>id!=='me').length>=2;
+    h += '<div class="an-btns an-ev-acts">' + (repeat?'<button type="button" class="an-btn sm an-cl-b" data-ev="again">'+svg(CAL)+'再約一場</button>':'') + (e.post ? '<button type="button" class="an-btn ghost sm an-cl-b" data-a="open" data-id="' + esc(e.post) + '">' + svg(IC.news) + '活動貼文和留言</button>' : '') +
       (mineCan ? '<button type="button" class="an-btn ghost sm an-cl-b" data-ev="time">' + svg(CLOCK) + '改時間</button><button type="button" class="an-btn danger sm an-cl-b" data-ev="cancel">取消活動</button>' : '') + '</div>';
     return h + '</article>';
   }
@@ -360,6 +365,7 @@
         if (op === 'new') { openEventEditor(c, null, reload); return; }
         if (!e) return;
         if (op === 'time') { openEventEditor(c, e, reload); return; }
+        if (op === 'again') { openEventEditor(c,null,reload,e);return; }
         if (op === 'checkin') {
           if (b.disabled) return;
           b.disabled=true;
@@ -391,10 +397,40 @@
   // Only one editor is active. Revoke its temporary suggestions on hide,
   // owner change, panel close or settings change. Typed fields stay intact.
   function forgetSlots() {slotDraft?.invalidate();}
-  function wireSlots(box,c,e,atIn,paint,showErr,isSending) {
+  function wireSlots(box,c,e,atIn,paint,showErr,isSending,prior) {
     const find=box.querySelector('[data-find-slots]'), list=box.querySelector('[data-slot-list]');
     const info=box.querySelector('[data-slot-info]'),length=box.querySelector('#an-ev-length');
     const summary=box.querySelector('[data-slot-summary]'),accept=box.querySelector('[data-slot-accept]');
+    const day=box.querySelector('[data-slot-day]'), now=new Date();
+    for(let i=1;i<=7;i++){
+      const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i,12);
+      const date=localVal(+d).slice(0,10);
+      const option=document.createElement('option');
+      option.textContent=(i===1?'明天 · ':'')+(d.getMonth()+1)+'/'+d.getDate()+'（週'+WD.charAt(d.getDay())+'）';
+      option.value=date;day.append(option);
+    }
+    const period=()=>day.options[day.selectedIndex].text;
+    const normal=box.querySelector('[data-slot-normal]');
+    let again=prior?{id:prior.id,ver:prior.ver}:null;
+    if(again) {
+      const same=new Date(prior.startsAt);
+      same.setDate(same.getDate()+7);
+      const next=localVal(+same).slice(0,10);
+      if([...day.options].some(o=>o.value===next))day.value=next;
+      atIn.readOnly=true;
+      atIn.closest('.an-field').hidden=true;
+      normal.addEventListener('click',()=>{
+        if(isSending())return;
+        again=null;atIn.readOnly=false;atIn.closest('.an-field').hidden=false;
+        const title=box.parentNode?.querySelector('.an-sh-h h2');
+        if(title)title.textContent='發起活動';
+        normal.closest('[data-returning]').hidden=true;
+        box.querySelector('[data-slot-audience]').hidden=false;
+        review=false;clear();showErr('');
+        info.textContent='已改成一般活動。可手動輸入時間或比對所有已授權成員的作息。';
+        atIn.focus();
+      });
+    }
     const duration=()=>e?e.durationMin:Number(length.value);
     let choice,typed,request,expiration,review=false;
     const clear=(preserve=false,message='')=>{
@@ -411,7 +447,7 @@
     };
     function invalidate(message='畫面或行程已更新，請重新找時間或手動輸入。'){
       if(choice && typed)review=true;
-      clear(false,message);
+      clear(false,again?'請重新查詢上次到場角色的空檔，或改發一般活動。':message);
     }
     accept.addEventListener('click',()=>{review=false;showErr('');paint();});
     const active=()=>box.isConnected && !document.hidden && !retired && eventVisible && AN.sheetEl.classList.contains('on');
@@ -423,24 +459,24 @@
       if(!active() || request || isSending())return;
       if(choice && typed)review=true;
       clear();showErr('');
-      const signal=(request=new AbortController()).signal,span=duration();
+      const signal=(request=new AbortController()).signal,span=duration(),when=day.value;
       slotDraft={box,invalidate};
       find.disabled=true;find.setAttribute('aria-busy','true');
-      info.textContent='正在比對社團成員的作息…';paint();
+      info.textContent=again?'正在比對上次到場角色的作息…':'正在比對社團成員的作息…';paint();
       try {
         const data=await AN.api('/api/an/community/'+encodeURIComponent(c.id)+'/slots',
-          {durationMin:span,...(e?{event:e.id,ver:e.ver}:{})},'POST',signal);
+          {durationMin:span,...(when?{day:when}:{}),...(again?{again}:{}),...(e?{event:e.id,ver:e.ver}:{})},'POST',signal);
         if(signal.aborted)return;
-        if(!active() || duration()!==span){clear();return;}
-        if(!Array.isArray(data?.slots) || data.durationMin!==span || !Number.isFinite(data.ttlMs))throw Error('請重新開啟社團。');
-        if(!data.slots.length){clear(false,'接下來 24 小時內找不到合適的時段，可以縮短活動或手動選時間。');return;}
+        if(!active() || duration()!==span || day.value!==when){clear();return;}
+        if(!Array.isArray(data?.slots) || !!again!==(data.returning===true) || (data.day??'')!==when || data.durationMin!==span || !Number.isFinite(data.ttlMs))throw Error('請重新開啟社團。');
+        if(!data.slots.length){clear(false,period()+' 找不到合適的時段，可以換一天、縮短活動或'+(again?'改發一般活動。':'手動選時間。'));return;}
         for(const s of data.slots){
           if(!s.ticket || !Number.isSafeInteger(s.startsAt) || !Number.isInteger(s.available) || s.available<2 ||
               parseLocal(localVal(s.startsAt))!==s.startsAt)throw Error('時段格式已變更，請重新查詢。');
           const button=document.createElement('button'),title=document.createElement('b'),note=document.createElement('span');
           button.type='button';button.className='an-slot';button.setAttribute('aria-pressed','false');
           title.textContent=label(s.startsAt,s.startsAt+span*60000);
-          note.textContent=s.available+' 位角色有空 · '+(s.estimated?'含作息估算':'依已排行程');
+          note.textContent=(again?'上次到場的 ':'')+s.available+' 位角色有空 · '+(s.estimated?'含作息估算':'依已排行程');
           button.append(title,note);
           button.addEventListener('click',()=>{
             if(!active() || signal.aborted || !button.isConnected || isSending())return;
@@ -450,13 +486,13 @@
             choice=reset?null:s;
             atIn.value=reset?typed:localVal(s.startsAt);
             for(const b of list.children)b.setAttribute('aria-pressed',String(b===button&&!reset));
-            info.textContent=reset?'已還原你輸入的時間。':'已填入開始時間。再點一次可取消，送出時會重新比對。';
+            info.textContent=reset?(again?'已取消選取。':'已還原你輸入的時間。'):(again?'已選定。':'已填入開始時間。')+'再點一次可取消，送出時會重新比對。';
             showErr('');paint();
           });
           list.append(button);
         }
         find.textContent='重新查詢';
-        info.textContent='接下來 24 小時 · 選一個時段填入，僅供參考。出席以活動頁為準。';
+        info.textContent=period()+' · 選一個時段填入，僅供參考。出席以活動頁為準。';
         expiration=setTimeout(()=>invalidate('建議已過期，請重新查詢。'),Math.min(data.ttlMs,300000));
       } catch(err){
         if(!signal.aborted)clear(false,AN.why(err));
@@ -466,35 +502,41 @@
     }
     for(const event of ['input','change']){
       atIn.addEventListener(event,()=>{if(!choice || atIn.value!==localVal(choice.startsAt)){review=false;clear(true);}});
-      length?.addEventListener(event,()=>{if(choice&&typed)review=true;clear();});
+      for(const target of [length,day])target?.addEventListener(event,()=>{if(choice&&typed)review=true;clear();});
     }
     find.addEventListener('click',search);
     return {
-      option:()=>choice?{slot:choice.ticket}:{},
-      busy:()=>!!request||review,
+      option:()=>choice?{slot:choice.ticket,...(again?{again}:{})}:{},
+      busy:()=>!!request||review||!!(again&&!choice),
+      returning:()=>!!again,
       invalidate,
       paint(){
         const at=parseLocal(atIn.value),span=duration();
-        const caption=at&&span?(review?'原先時間 · ':'')+label(at,at+span*60000):'';
+        const caption=at&&span?(again?'下一場 · ':review?'原先時間 · ':'')+label(at,at+span*60000):'';
         if(summary.textContent!==caption)summary.textContent=caption;
         accept.hidden=!review;
         accept.disabled=isSending();
         find.disabled=!!request||isSending();
-        for(const el of [atIn,length,...list.children])if(el)el.disabled=isSending();
+        for(const el of [atIn,length,day,normal,...list.children])if(el)el.disabled=isSending();
       }
     };
   }
   // 發起（e 是 null）或改時間（e 是那個活動）
-  function openEventEditor(c, e, done) {
-    var box = AN.panel({ title: e ? '改時間' : '發起活動', key: e ? 'club-ev-time' : 'club-ev-new', body: '' }), op = opId(), sending = false;
+  function openEventEditor(c, e, done, prior) {
+    var box = AN.panel({ title: e ? '改時間' : prior?'再約一場':'發起活動', key: e ? 'club-ev-time' : 'club-ev-new', body: '' }), op = opId(), sending = false;
     var min = localVal(Date.now() + 6e4);
-    box.innerHTML = (e ? '<p class="an-bio">「' + esc(e.title) + '」現在是 ' + esc(e.when) + '。</p>' :
+    box.innerHTML = (prior?'<div data-returning><p class="an-ev-sum">上一場 · '+esc(prior.title)+'</p>'+
+      '<p class="an-hint">最多比對上次到場、目前仍授權的 12 位角色。新活動公開給所有人，會連到上一場。每位成員都要重新表態。</p>'+
+      '<button type="button" data-slot-normal class="an-btn ghost sm an-cl-b">改發一般活動</button></div>':'')+
+      (e ? '<p class="an-bio">「' + esc(e.title) + '」現在是 ' + esc(e.when) + '。</p>' :
       '<div class="an-field"><label for="an-ev-n">活動名稱</label><input id="an-ev-n" maxlength="40" autocomplete="off" data-focus placeholder="例如：週六晚上去河堤散步"><span class="an-count" data-nc aria-live="polite"></span></div>') +
       '<div class="an-field"><label for="an-ev-at">開始時間</label><input id="an-ev-at" type="datetime-local" class="an-ev-at" min="' + min + '"' + (e ? ' data-focus value="' + esc(localVal(e.startsAt)) + '"' : '') + '></div>' +
       (e ? '' : '<div class="an-field"><label for="an-ev-length">活動長度</label><select id="an-ev-length" class="an-ev-at">'+
-        [30,60,90,120,180].map(n=>'<option value="'+n+'"'+(n===60?' selected':'')+'>'+n+' 分鐘</option>').join('')+'</select></div>')+
-      '<div class="an-ev-slots"><button class="an-btn ghost" type="button" data-find-slots>找共同空檔</button>'+
-      '<small class="an-hint">比對最多 12 位已授權的自有角色。只顯示人數，未排的日子用作息估算，不會自動報名。</small>'+
+        [30,60,90,120,180].map(n=>'<option value="'+n+'"'+(n===(prior?.durationMin||60)?' selected':'')+'>'+n+' 分鐘</option>').join('')+'</select></div>')+
+      '<div class="an-ev-slots"><div class="an-field"><label for="an-slot-day">比對哪一天</label>'+
+      '<select id="an-slot-day" data-slot-day class="an-ev-at"><option value="">接下來 24 小時</option></select></div>'+
+      '<button class="an-btn ghost" type="button" data-find-slots>找共同空檔</button>'+
+      '<small class="an-hint" data-slot-audience'+(prior?' hidden':'')+'>比對最多 12 位已授權的自有角色。只顯示人數，未排的日子用作息估算，不會自動報名。</small>'+
       '<p class="an-hint" data-slot-info role="status"></p><div data-slot-list></div></div>'+
       (e ? '' : '<div class="an-field"><label for="an-ev-d">說明（選填）</label><textarea id="an-ev-d" class="an-cl-about" maxlength="200" rows="3" placeholder="地點、要帶什麼、想找誰一起"></textarea><span class="an-count" data-dc aria-live="polite"></span></div>') +
       '<p class="an-hint">' + (e ? '改了之後，每位成員只會收到最新時間的一則通知；改期前的表態會標成「改期前」，成員會照新的時間重新回覆（AI 生成）。'
@@ -511,10 +553,11 @@
       save.disabled = sending || slots.busy() || (nIn && !nIn.value.trim()) || !atIn.value;
       // WebKit can lose a tap if the previous input's blur/change
       // replaces the button's text node between pointerdown and click.
-      const label = sending ? '送出中…' : e ? '儲存新的時間' : '發起活動';
+      const label = sending ? '送出中…' : e ? '儲存新的時間' : slots.returning()?'公開發起下一場':'發起活動';
       if (save.textContent !== label) save.textContent = label;
     }
-    const slots=wireSlots(box,c,e,atIn,paint,showErr,()=>sending);
+    if(prior)nIn.value=prior.title;
+    const slots=wireSlots(box,c,e,atIn,paint,showErr,()=>sending,prior);
     [nIn, atIn, dIn].forEach(function (el) { if (el) { el.addEventListener('input', function () { showErr(''); paint(); }); el.addEventListener('change', paint); } });
     save.addEventListener('click', function () {
       if (save.disabled) return;

@@ -638,8 +638,10 @@ button.an-lv-m:active { background: var(--s2); }
 .an-slot-summary { margin: 10px auto; font-size: 14px; line-height: 1.6; font-weight: 600; color: var(--ink); }
 .an-slot-summary:empty,.an-ev-slots [data-slot-info]:empty,.an-ev-slots [data-slot-list]:empty { display: none; }
 .an-ev-slots [data-slot-list] { display: grid; gap: 7px; }
-.an-slot { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px 13px; text-align: left; border-radius: var(--rs); box-shadow: inset 0 0 0 1px var(--line2); color: var(--ink); font-size: 14px; line-height: 1.5; }
-.an-slot span { font-size: 12.5px; color: var(--ink2); }
+.an-series { width: 100%; overflow-wrap: anywhere; }
+.an-series > * { max-width: 100%; }
+.an-slot,.an-series { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px 13px; text-align: left; border-radius: var(--rs); box-shadow: inset 0 0 0 1px var(--line2); color: var(--ink); font-size: 14px; line-height: 1.5; }
+.an-slot span,.an-series span { font-size: 12.5px; color: var(--ink2); }
 .an-slot[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--acc); }
 .an-slot[aria-pressed="true"] b::before { content: "✓ "; color: var(--acc); }
 /* ===== 電台（F1，an-fm.js）：沿用直播間的舞台、說明列、上限按鈕，只補電台自己的播放器、節目單、歌單 ===== */
