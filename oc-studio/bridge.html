@@ -182,26 +182,69 @@
       <a class="brand" href="./"
         ><img src="logo.svg" alt="" width="27" height="27" />OC STUDIO <small>3D</small></a
       >
-      <a href="./?v=6#face-pro">回面捕工作台 ↗</a>
+      <a href="./?v=6.1#face-pro">回面捕工作台 ↗</a>
     </header>
     <main>
       <section>
         <p class="eyebrow">FACE STUDIO PRO</p>
         <h1>連接你的動捕與直播工具</h1>
         <p>
-          如果要用手機或電腦鏡頭直接驅動 VRM，請<a href="./?v=6#face-pro-vrm">開啟星芋面捕範例</a
+          如果要用手機或電腦鏡頭直接驅動 VRM，請<a href="./?v=6.1#face-pro-vrm">開啟星芋面捕範例</a
           >，按「開啟攝影機」即可。瀏覽器在裝置內辨識臉部、雙手及姿勢。
         </p>
         <p>
           需要把動作送到 Unity、VMC 或 OSC 軟體，或接收原生 ARKit 面捕時，請在電腦執行 OC Bridge。下載包包含
-          Python 橋接工具、iPhone 和 Unity 整合原始碼、測試與操作手冊。
+          Python 橋接與桌機面捕工具、臉部辨識模型、iPhone 及 Unity 原始碼、測試與操作手冊。
         </p>
         <nav aria-label="下載與設定">
-          <a class="primary" download="OC-Studio-Bridge.zip" href="oc-bridge.zip">下載 OC Bridge 原始碼</a>
+          <a class="primary" download="OC-Studio-Bridge.zip" href="oc-bridge.zip?v=2"
+            >下載 OC Bridge 工具包</a
+          >
+          <a href="#desktop">桌機面捕</a>
           <a href="#local">本機設定</a>
           <a href="#phone">iPhone</a>
           <a href="#protocol">通訊協定</a>
         </nav>
+      </section>
+      <section id="desktop">
+        <h2>用電腦分開處理面捕與渲染</h2>
+        <p>
+          如果瀏覽器同時渲染模型和辨識表情時速度太慢，可讓電腦上的 MediaPipe 辨識臉部。
+          影像留在辨識程序。這個選項只追蹤臉部，雙手和全身請用工作室的「開啟攝影機」。
+        </p>
+        <ol>
+          <li>
+            下載並解壓<a href="oc-bridge.zip?v=2" download="OC-Studio-Bridge.zip">工具包</a>，電腦建議安裝 64
+            位元 Python 3.12。在含 <code>oc_camera.py</code> 的資料夾打開終端機。
+          </li>
+          <li>
+            依你的作業系統執行下方指令。<code>--camera 0</code>
+            指定第一部鏡頭。下次使用只要執行最後一行。此模式已包含橋接，不用另開 <code>oc_bridge.py</code>。
+          </li>
+          <li>
+            在同一部電腦開啟<a href="./?v=6.1#face-pro-vrm">面捕工作台</a
+            >，選「連線」，填入終端機上的端點與本次連線碼，按「接收外部面捕」。這時桌機程式才會讀取影像。系統詢問時，確認站點與本機裝置再授權。
+          </li>
+          <li>
+            保持臉部入鏡，按「校準」。在「鏡頭」展開效能分析可查看訊號頻率與來源端辨識時間。按「停止」關閉來源。用完後在終端機按
+            Ctrl+C 結束程式。
+          </li>
+        </ol>
+        <h3>Windows PowerShell</h3>
+        <pre>
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-camera.txt
+.\.venv\Scripts\python.exe oc_camera.py --camera 0</pre>
+        <h3>macOS 與 Linux</h3>
+        <pre>
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-camera.txt
+.venv/bin/python oc_camera.py --camera 0</pre>
+        <p class="note">
+          要避免啟用攝影機，可改把最後的 <code>--camera 0</code> 換成
+          <code>--video "本機影片.mp4"</code
+          >，使用你有權處理的影片。只送出表情係數、頭部姿態、訊號品質與效能讀數。完整特徵點、影像與音訊均不會送到工作台。
+        </p>
       </section>
       <section id="local">
         <h2>01　啟動本機橋接</h2>
@@ -241,7 +284,7 @@ python3 -m venv .venv
           </li>
           <li>
             <strong>接收外部面捕</strong
-            >時，先啟動傳送端，再按「接收外部面捕」。看到訊號後進入「校準」。本機鏡頭會保持關閉。輸入與輸出可以分開使用。
+            >時，先啟動傳送端，再按「接收外部面捕」。看到訊號後進入「校準」。瀏覽器不會另開鏡頭。輸入與輸出可以分開使用。
           </li>
           <li>
             結束時按「停止」、取消輸出，並關閉橋接程式。工作室不會記住連線碼。只有開啟輸出才會傳送已套用的角色骨骼和表情權重。
@@ -312,7 +355,7 @@ python3 -m venv .venv
     <footer>
       <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/oc-studio/BRIDGE.md"
         >開發文件 ↗</a
-      ><a href="./?v=6#face-pro">回到 Face Studio Pro</a>
+      ><a href="./?v=6.1#face-pro">回到 Face Studio Pro</a>
     </footer>
   </body>
 </html>

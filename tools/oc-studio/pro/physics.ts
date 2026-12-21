@@ -23,6 +23,7 @@ export class PhysicsController {
   private added: Layer[] = []
   private phase = 0
   private enabled = true
+  private readonly springs: { node: Object3D; last: Quaternion }[] = []
   private displacement = new Vector3()
   private axes = new Matrix3()
   private positions: { node: Object3D; raw: Object3D; home: Vector3; rest: Vector3 }[] = []
@@ -37,6 +38,8 @@ export class PhysicsController {
         .slice(0, 160)
         .map(entry)
     } else {
+      for (const j of vrm.springBoneManager?.joints ?? [])
+        this.springs.push({ node: j.bone, last: j.bone.quaternion.clone() })
       // three-vrm transfers translations on hips only. Also propagate
       // normalized head and jaw offsets to the original skinned joints.
       for (const { node, name } of joints) {
@@ -113,6 +116,18 @@ export class PhysicsController {
       (opt.shoulders && (leftShoulder != null || rightShoulder != null)) ||
       (opt.springs && this.drivers.length)
     )
+  }
+  // The simulation keeps stepping while the character settles. Repainting
+  // the scene is only necessary when the user could see a new spring pose.
+  springsMoved() {
+    let changed = false
+    for (const { node, last } of this.springs) {
+      if (1 - Math.abs(last.dot(node.quaternion)) > 1e-9) {
+        last.copy(node.quaternion)
+        changed = true
+      }
+    }
+    return changed
   }
   updateVRM(dt: number) {
     const model = this.vrm

@@ -1,7 +1,7 @@
 import { $, icon, esc, modal, number, toast, busy, dialog, download } from './common.js'
 import { config, unsupported, tiers } from './config.js'
 import { pictures, modeName, uploadPng } from './reference.js'
-import { loadModel, localAssets, deleteLocal, example } from './editor.js'
+import { loadModel, openAvatar, localAssets, deleteLocal, example } from './editor.js'
 import { gateway } from './gateway.js'
 
 const labels = { tripo: 'Tripo AI', meshy: 'Meshy', hunyuan: 'Hunyuan3D' }
@@ -419,18 +419,9 @@ async function assets() {
  ${avatars.length ? `<b class="groupTitle">${icon('box')}餘溫 · 我的 VRM <small>${avatars.length}</small></b>` : ''}${avatars.map((v, i) => `<div class="entry"><div>${esc(v.name)}<small>VRM · ${number(Math.round(v.size / 1024))} KB</small></div><button data-avatar="${i}">開啟</button></div>`).join('')}
  <b class="groupTitle">${icon('sparkles')}生成模型 <small>${completed.length}</small></b>${completed.map((j, i) => `<div class="entry"><div>${esc(j.config.name)}<small>${labels[j.config.provider]} · ${j.config.tier}</small></div><button data-job="${i}">開啟</button></div>`).join('') || '<p>尚無已完成的模型。</p>'}`,
   )
-  document.querySelectorAll('[data-avatar]').forEach(
-    (b) =>
-      (b.onclick = async () => {
-        const v = avatars[b.dataset.avatar]
-        try {
-          const asset = await window.YWAvatars.data(v.id)
-          await loadModel({ name: v.name, blob: new Blob([asset.buf]), avatar: v.id })
-        } catch {
-          toast('無法開啟 VRM')
-        }
-      }),
-  )
+  document
+    .querySelectorAll('[data-avatar]')
+    .forEach((b) => (b.onclick = () => openAvatar(avatars[b.dataset.avatar].id)))
   $('example').onclick = example
   $('addModel').onclick = () => {
     dialog.close()

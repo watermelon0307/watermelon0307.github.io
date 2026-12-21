@@ -453,6 +453,62 @@ test('Baked clips contain only evaluated avatar channels, preserve continuity an
   close(expr.weight, 0.3)
   close(j.node.position.y, 0.05)
 })
+test('Spring motion still wakes an idle viewport, identical rotations do not trigger repeated paints', () => {
+  const node = new Bone()
+  const vrm = { springBoneManager: { joints: new Set([{ bone: node }]) } }
+  const p = new PhysicsController([], vrm)
+  assert.equal(p.springsMoved(), false)
+  node.rotation.z = 0.1
+  assert.equal(p.springsMoved(), true)
+  assert.equal(p.springsMoved(), false)
+  const q = node.quaternion
+  q.set(-q.x, -q.y, -q.z, -q.w)
+  assert.equal(p.springsMoved(), false)
+  node.rotateY(-0.2)
+  assert.equal(p.springsMoved(), true)
+})
+test('Recording keeps 30/60 Hz measurements, drops duplicates and rejects late or invalid time', () => {
+  const j = joint('head')
+  for (const hz of [30, 60, 120]) {
+    const take = startTake([j], [], [0], [])
+    for (let k = 0; k <= 31 * hz; k++) {
+      const ms = (k * 1000) / hz + 300
+      take.sample(ms)
+      take.sample(ms - 1)
+      take.sample(NaN)
+    }
+    const data = take.finish()
+    assert.equal(data.times.length, Math.min(60, hz) * 30 + 1)
+    assert.equal(data.times.at(-1), 30)
+    assert.ok(data.times.every((t, i) => i === 0 || (Number.isFinite(t) && t > data.times[i - 1])))
+  }
+  const jitter = startTake([j], [], [0], [])
+  ;[0, 32, 67, 100, 131, 167, 199].forEach((t) => jitter.sample(t))
+  assert.equal(jitter.count, 7)
+})
+test('The optional desktop detector reports inference separately, without sending any points or images', () => {
+  const frame = {
+    type: 'face',
+    provider: 'oc-desktop',
+    pointCount: 478,
+    landmarks: [1, 2],
+    image: 'skip',
+    inferenceMs: 16.9,
+    scores: { _neutral: 0.07, mouthPucker: 0.46, eyeBlinkRight: 0.7, eyeBlinkLeft: 0.03 },
+  }
+  const live = readFrame(frame)
+  assert.equal(live.source, 'desktop')
+  assert.equal(live.inferenceMs, 16.9)
+  assert.equal(live.pointCount, 478)
+  assert.equal(live.scores.eyeBlinkLeft, 0.03)
+  assert.equal(live.scores.eyeBlinkRight, 0.7)
+  assert.equal(live.scores._neutral, 0.07)
+  assert.ok(!live.landmarks && !live.image)
+  assert.equal(readFrame({ ...frame, pointCount: 459, inferenceMs: -1 }).pointCount, undefined)
+  assert.equal(readFrame({ ...frame, inferenceMs: Infinity }).inferenceMs, undefined)
+  assert.equal(readFrame({ ...frame, type: 'arkit' }).source, 'arkit')
+  assert.equal(readFrame({ ...frame, type: 'arkit' }).inferenceMs, undefined)
+})
 test('Pose tracking uses connected joints, visible points and a bounded hold for occlusion', () => {
   const hips = joint('Hips')
   const thigh = joint('mixamorig:LeftUpLeg', hips, 0.1, 0)

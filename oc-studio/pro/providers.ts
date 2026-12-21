@@ -39,6 +39,7 @@ export function readFrame(packet: unknown): FaceObservation | null | undefined {
   const p = packet as Record<string, unknown>
   if (!['face', 'arkit', 'osc', 'vmc'].includes(String(p.type))) return
   if (p.tracked === false) return null
+  const desktop = p.type === 'face' && p.provider === 'oc-desktop'
   const coeff = p.scores ?? p.blendShapes
   const angles = triple(p.angles),
     position = triple(p.position)
@@ -46,14 +47,18 @@ export function readFrame(packet: unknown): FaceObservation | null | undefined {
   if (coeff && typeof coeff === 'object' && !Array.isArray(coeff)) {
     for (const [key, n] of Object.entries(coeff)) {
       if (!safe(n)) continue
-      if (native.includes(key)) scores[key] = limit(n)
+      if (native.includes(key) || (desktop && key === '_neutral')) scores[key] = limit(n)
       else if (Object.hasOwn(aliases, key)) for (const alias of aliases[key]) scores[alias] = limit(n)
     }
   }
   if (!Object.keys(scores).length && !angles && !position) return
   const quality = p.quality === undefined ? 1 : safe(p.quality) ? limit(p.quality) : 0
   return {
-    source: p.type === 'face' ? 'socket' : (p.type as 'arkit' | 'vmc' | 'osc'),
+    ...(desktop && p.pointCount === 478 ? { pointCount: 478 } : {}),
+    ...(desktop && safe(p.inferenceMs) && p.inferenceMs > 0 && p.inferenceMs <= 30000
+      ? { inferenceMs: p.inferenceMs }
+      : {}),
+    source: desktop ? 'desktop' : p.type === 'face' ? 'socket' : (p.type as 'arkit' | 'vmc' | 'osc'),
     scores,
     angles,
     position,
@@ -132,7 +137,18 @@ export class StudioSocket {
       message?.(packet)
     }
     socket.onerror = () => fail('連線失敗，請檢查網址、連線碼或瀏覽器的本機網路權限。')
-    socket.onclose = (e) => fail(e.code === 1008 ? '驗證失敗，請核對連線碼。' : '橋接連線已中斷。')
+    socket.onclose = (e) => {
+      const reason: Record<number, string> = {
+        1008: '驗證失敗，請核對連線碼。',
+        1011: '無法讀取桌機影像來源，請檢查依賴、檔案或鏡頭權限。',
+        1013: '來源正在使用中，請先結束另一個連線。',
+      }
+      fail(
+        e.code === 1000 && e.reason === 'End of video'
+          ? '本機影片已播放完畢。'
+          : reason[e.code] || '橋接連線已中斷。',
+      )
+    }
   }
   get connected() {
     return this.ready
@@ -177,7 +193,7 @@ export class SocketTrackingProvider implements TrackingProvider {
   start() {
     try {
       const cb = this.callbacks
-      cb.status('loading', '正在連線到指定的追蹤來源，本機攝影機未開啟。')
+      cb.status('loading', '正在連線到指定的追蹤來源，網頁不會另外開啟攝影機。')
       let last = -Infinity,
         reported = 0
       this.ws.connect(
@@ -187,7 +203,14 @@ export class SocketTrackingProvider implements TrackingProvider {
           const data = readFrame(packet)
           if (data === undefined) return
           last = performance.now()
-          cb.result({ face: data }, last, { kind: 'external', delay: 0, start: last, width: 0, height: 0 })
+          cb.result({ face: data }, last, {
+            kind: 'external',
+            delay: 0,
+            start: last,
+            width: 0,
+            height: 0,
+            detector: data?.inferenceMs,
+          })
         },
         cb.failure,
       )

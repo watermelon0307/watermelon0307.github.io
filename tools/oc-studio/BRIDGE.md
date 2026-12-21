@@ -1,8 +1,40 @@
 # OC Bridge · Face Studio Pro 外部動作連線
 
-只用電腦、iPhone 或 Android 的瀏覽器進行本機面捕時，直接開啟 [Face Studio Pro](https://watermelon0307.github.io/oc-studio/?v=6#face-pro-vrm)。本工具用來連接原生 ARKit、Unity、OSC 或 VMC。程式不會存檔、開啟鏡頭或連接生成服務。
+只用電腦、iPhone 或 Android 的瀏覽器進行本機面捕時，直接開啟 [Face Studio Pro](https://watermelon0307.github.io/oc-studio/?v=6.1#face-pro-vrm)。本工具用來連接原生 ARKit、Unity、OSC 或 VMC。一般轉送程式 `oc_bridge.py` 不會存檔、開啟鏡頭或連接生成服務。選用的 `oc_camera.py` 可透過明確指令指定鏡頭或本機影片。
 
-## 從桌機開始
+## 可選的桌機 MediaPipe 面捕
+
+當瀏覽器的渲染和辨識需要爭用硬體時，可將臉部辨識移到原生程序。這項模式僅支援臉部。需要雙手或姿勢時，請回到工作台的「開啟攝影機」。不需要 Tripo API 或雲端帳戶。
+
+1. 解壓工具包，在含有 `oc_camera.py` 的資料夾開啟終端機。建議使用 64 位元 Python 3.12。首次使用先依平台安裝依賴。
+2. 選擇下方一組指令。最後一行指定相機編號 0。可換成其他可用編號。若選擇本機影片，請改用 `--video "影片.mp4"`。兩個輸入互斥，沒有指定輸入將不會執行。請只處理獲得授權的影像。
+3. 此模式已提供本機橋接。**無須再啟動 oc_bridge.py**。請在同機開啟「面捕 PRO → 連線」，輸入終端機列出的端點與本次連線碼，按「接收外部面捕」。僅在驗證通過後讀取相機或影片，同一時間只接受一個面捕接收端。授權碼只在這次程序有效。
+4. 正視畫面並校準。要在相同相機切換使用者或其他外部裝置，可在「校準」另建設定檔。工作室不會再呼叫瀏覽器鏡頭。停止接收或關閉分頁時，來源會釋放鏡頭。使用完畢請按 Ctrl+C 結束程序，使連線碼失效。
+5. 這個程序只在 127.0.0.1 接收連線。可加上 `--vmc-out 39540` 以配合工作台的角色輸出。相機可用 `--width 960 --fps 30` 減少耗用。預設向相機請求 1280 像素寬、每秒 60 幀，裝置可能提供不同的規格。影片模式依片源時間播放，追不上時跳過舊幀。免安裝的瀏覽器版仍可直接使用。
+
+Windows PowerShell
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-camera.txt
+.\.venv\Scripts\python.exe oc_camera.py --camera 0
+```
+
+macOS 或 Linux
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-camera.txt
+.venv/bin/python oc_camera.py --camera 0
+```
+
+MediaPipe 和 OpenCV 需要相容的原生執行環境。Linux 最小安裝若缺少 libGLESv2.so.2、libGL、音訊或圖形相依庫，請先安裝發行版提供的對應套件。此程序不使用麥克風。系統詢問鏡頭或本機網路權限時，請確認來源。來源不明的 WebSocket 端點不可使用。網站若禁止連至回環位址，可在同機用 localhost 執行工作室。
+
+`face` 訊息只傳送角度、位置、表情係數、幾何品質、特徵點數與單幀轉色及辨識時間。無相機畫面、原始特徵點、聲音或檔案路徑。工作台「效能分析」中外部來源的頻率代表收到訊號的速度。「外部辨識」計時不含相機曝光、影片解碼、WebSocket、渲染或螢幕延遲。不同電腦的時鐘未同步，這個模式不估算端到端延遲。
+
+工具包附原版 [Google MediaPipe Face Landmarker float16 v1](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task)。載入前會核對檔案 SHA-256。授權說明見 LICENSE.mediapipe。[模型文件](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker)。
+
+## 只啟動橋接
 
 需要 Python 3.11 以上版本。解壓縮後在含有 `oc_bridge.py` 的資料夾開啟終端機。原始碼在 `tools/oc-studio`。
 
@@ -24,7 +56,7 @@ py -3.12 -m venv .venv
 
 1. 保持終端機開啟。在同一部電腦的 Face Studio Pro 匯入角色，選「控制台 → 連線」。填入終端機上顯示的端點及本次連線碼。預設端點是 `ws://127.0.0.1:39541`。
 2. **將角色送至 VMC 接收器**。設定接收器監聽本機 UDP 39540。勾選「允許送出角色動作」後按「連線並輸出」。現在可開啟本機鏡頭，或播放角色動作。只輸出工作室已套用的骨骼與表情權重。輸出不包含原始影像、音訊、參考圖、模型本體或特徵點。
-3. **從其他裝置接收表情**。先啟動下文的 ARKit 傳送端或 OSC 來源，按「接收外部面捕」。本機鏡頭維持關閉。接收與輸出可獨立開關。
+3. **從其他裝置接收表情**。先啟動下文的 ARKit 傳送端或 OSC 來源，按「接收外部面捕」。網頁不會另開相機。接收與輸出可獨立開關。
 4. 使用完畢請停止面捕、取消輸出並按 Ctrl+C 結束橋接。每次啟動重新產生連線碼。同一次執行的傳送和接收端共用這組碼。請勿貼到聊天室、網址、截圖、錄影或版本庫。
 
 網頁預設允許本站及 localhost 來源。瀏覽器若要求本機網路權限，請先確認程式與網址是自己的。若 HTTPS 網站的本機 WebSocket 被瀏覽器封鎖，可在同機用 localhost 啟動工作室，或使用受信任的 WSS。自架站可設定 `--origin https://studio.example.org`，只填受信任的來源。原生客戶端通常不帶 Origin，也必須通過連線碼驗證。不要把橋接埠轉發到公網。

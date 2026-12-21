@@ -385,7 +385,7 @@ def check_bind(addr, cert, key):
         )
 
 
-async def run(args):
+async def run(args, service=None):
     check_bind(args.host, args.cert, args.key)
     if args.osc_in and args.osc_in in (args.osc_out, args.vmc_out):
         raise ValueError("OSC 輸入與輸出不可使用相同連接埠")
@@ -395,7 +395,8 @@ async def run(args):
             raise ValueError("請同時提供憑證與私鑰")
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.load_cert_chain(args.cert, args.key)
-    service = StudioRelay(secrets.token_urlsafe(20))
+    if service is None:
+        service = StudioRelay(secrets.token_urlsafe(20))
     loop = asyncio.get_running_loop()
     async with contextlib.AsyncExitStack() as stack:
         if args.osc_in:
@@ -430,7 +431,10 @@ async def run(args):
             flush=True,
         )
         print("本次連線碼", service.token, flush=True)
-        print("只轉送追蹤與角色動作資料，按 Ctrl+C 結束。", flush=True)
+        print(
+            getattr(service, "prompt", "只轉送追蹤與角色動作資料，按 Ctrl+C 結束。"),
+            flush=True,
+        )
         await asyncio.Future()
 
 

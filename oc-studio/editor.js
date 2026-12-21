@@ -303,7 +303,7 @@ export async function loadModel(item) {
   dialog.close()
   busy('正在讀取模型…')
   try {
-    const { openModel, convertFBX } = await import('./renderer.min.js?v=6')
+    const { openModel, convertFBX } = await import('./renderer.min.js?v=6.1')
     if (item.files) item = await selectModel(item.files, convertFBX)
     if (!item.blob || item.blob.size > maxBytes) throw Error('請使用 300 MB 以內的模型')
     const obj = await openModel(item.blob, axis, (t) => setTime?.(t))
@@ -359,7 +359,21 @@ export async function loadModel(item) {
     if (capture) openCapture()
   }
 }
-setupCapture({ current, loadModel, refresh: controls, loading: () => loading })
+export async function openAvatar(id) {
+  const storage = window.YWAvatars
+  const previous = current()
+  try {
+    const meta = (await storage.list('vrm')).find((v) => v.id === id)
+    if (!meta) throw Error()
+    const asset = await storage.data(meta.id)
+    if (!asset?.buf?.byteLength) throw Error()
+    if (previous === current() && !loading)
+      await loadModel({ name: meta.name, blob: new Blob([asset.buf]), avatar: meta.id })
+  } catch {
+    toast('此瀏覽器或目前身分找不到這個 VRM。請從「我的資產」選取，或重新匯入。')
+  }
+}
+setupCapture({ current, loadModel, openAvatar, refresh: controls, loading: () => loading })
 $('import').onclick = () => $('modelFile').click()
 $('directModel').onclick = $('singleImport').onclick = () => $('singleModelFile').click()
 $('browseModels').onclick = () => $('assets').click()

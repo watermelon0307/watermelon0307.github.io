@@ -311,8 +311,9 @@
   <section data-screen="connect" hidden>
     <h2><i data-i="plug-zap"></i>外部連線</h2>
     <p>
-      本機攝影機支援桌機、iPhone 及 Android 瀏覽器。TrueDepth 需相容手機與 ARKit 傳送端。OSC / VMC
-      需啟動本機橋接程式。
+      可直接使用瀏覽器相機。若桌機辨識速度太慢，可安裝本機面捕工具。TrueDepth 需要相容的 iPhone 與 ARKit
+      傳送端。
+      <a href="./bridge.html?v=2#desktop" target="_blank" rel="noopener">桌機面捕與橋接設定 ↗</a>
     </p>
     <label for="wsAddress">WebSocket 端點</label>
     <input
@@ -334,7 +335,7 @@
     />
     <h3>追蹤輸入 <small id="intakeState">未連線</small></h3>
     <button class="wide" id="connectInput">接收外部面捕</button>
-    <p>連線後使用遠端表情與頭部資料，本機鏡頭保持關閉。中斷後回到原始姿勢。</p>
+    <p>網頁只接收動作。若在電腦啟動桌機面捕並指定鏡頭，連線後該程式會開啟鏡頭，斷線即停止。</p>
     <h3>角色輸出 <small id="outState">未連線</small></h3>
     <label class="row">允許送出角色動作<input type="checkbox" id="allowBroadcast" /></label>
     <button class="wide" id="connectOutput" disabled>連線並輸出</button>
@@ -344,7 +345,7 @@
     <details>
       <summary>協定與橋接方式</summary>
       <p>本機啟動 OC Bridge 後，貼上終端顯示的連線碼。遠端需使用 WSS。連線碼只在記憶體中使用。</p>
-      <a href="./bridge.html" target="_blank" rel="noopener">設定文件與資料格式 ↗</a>
+      <a href="./bridge.html?v=2" target="_blank" rel="noopener">設定文件與資料格式 ↗</a>
     </details>
   </section>
 </div>

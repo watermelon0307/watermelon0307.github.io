@@ -913,6 +913,21 @@ main.faceMode #capturePanel {
     font-size: 11px;
   }
 }
+@media (min-height: 621px) and (max-height: 665px) and (max-width: 514px) {
+  #capturePanel[data-mode='both'] #cameraMonitor,
+  #capturePanel[data-mode='body'] #cameraMonitor {
+    height: 92px;
+  }
+  #capturePanel:not(.tuning) #captureMonitor {
+    padding-block: 4px;
+  }
+  #capturePanel #readouts {
+    gap: 6px;
+  }
+  #capturePanel #signalMeters {
+    gap: 6px;
+  }
+}
 @media (max-height: 620px) and (max-width: 514px), (max-height: 410px) {
   #capturePanel #captureSupport {
     display: none;
