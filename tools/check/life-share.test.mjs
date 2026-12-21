@@ -41,8 +41,8 @@ const ctx = {};
 vm.createContext(ctx);
 const store = {};
 ctx.localStorage = { getItem: (k) => (k in store ? store[k] : null) };
-vm.runInContext([fn('im'), fn('ub'), fn('st'), fn('Ye'), line('const ywLifeShareKey'), fn('ywLifeShare'), fn('ywLifeSharePut'), fn('ywPlanOn'), fn('ywMoodToday'), fn('ywShareHints'), fn('ywTodosFor'), line('const ywTodoCap'), fn('ywListTodos'),
-  'this.T = { ub, ywLifeShare, ywLifeSharePut, ywShareHints, ywMoodToday, ywTodosFor, ywListTodos, ywTodoCap };'].join('\n'), ctx);
+vm.runInContext([fn('im'), fn('ub'), fn('st'), fn('Ye'), line('const ywLifeShareKey'), fn('ywLifeShare'), fn('ywLifeSharePut'), fn('ywPlanOn'), fn('ywMoodToday'), fn('ywShareHints'), fn('ywTodosFor'), fn('ywTaskMatch'), line('const ywTodoCap'), fn('ywListTodos'),
+  'this.T = { ub, ywTaskMatch, ywLifeShare, ywLifeSharePut, ywShareHints, ywMoodToday, ywTodosFor, ywListTodos, ywTodoCap };'].join('\n'), ctx);
 const T = ctx.T;
 const NOW = new Date(2026, 11, 17, 21, 0).getTime();   // 這台裝置（Asia/Shanghai）2026/12/17 週四 21:00
 const add = (e, id, title, by, due = null, done = null, at = NOW - 1000) => e.db.run('INSERT INTO todos(id, title, note, due_at, done_at, created_by, created_at) VALUES(?,?,?,?,?,?,?)', id, title, '', due, done, by, at);
@@ -83,6 +83,36 @@ console.log('\nlist_todos：開著');
   ok(T.ywTodosFor(e, A).map((t) => t.id).join() === 't2,t1', 'complete_todo 找得到的＝這兩件（照到期排）', T.ywTodosFor(e, A).map((t) => t.id));
   const e2 = mk(NOW);
   ok(T.ywListTodos(e2, A).content === '目前沒有待辦', '沒有待辦：照實說');
+}
+
+{
+  const e=mk(NOW);
+  add(e,'t1','交插畫作業','user');
+  add(e,'t2','交插畫','ch_a');
+  add(e,'t3','交插畫','ch_b');
+  const match=s=>T.ywTaskMatch(e,A,s);
+  ok(match('插畫').ambiguous && !match('插畫').task, '部分標題符合多件時不勾第一件');
+  ok(match(' 交插畫 ').task?.id==='t2', '只有一件完全符合，不受別的角色同名待辦影響');
+  ok(!match('不用交插畫').task && !match('').task && !match(null).task, '反向包含、空白與錯誤型別不當成標題');
+  add(e,'t4','交插畫','user');
+  ok(match('交插畫').ambiguous, '同名待辦留給使用者選擇');
+  T.ywLifeSharePut(e,{todos:false});
+  ok(match('交插畫').task?.id==='t2' && !match('作業').task, '關掉分享後只找得到自己代記的事');
+}
+{
+  const e=mk(NOW);
+  const change=patch=>T.ywLifeSharePut(e,patch);
+  for(const record of [null,{todos:true},{todos:true,todoReplies:true},{todos:true,replyRev:-1,todoReplies:true},{todos:false,todoReplies:true,replyRev:9}]){
+    e.db.setSetting('yw:lifeShare',record);
+    ok(T.ywLifeShare(e).todoReplies===false,'舊版、錯誤設定或關閉分享都不會允許完成回應');
+  }
+  const opened=change({todos:true});
+  const granted=change({todoReplies:true,replyRev:opened.replyRev});
+  ok(granted.todoReplies && granted.replyRev===opened.replyRev+1,'獨立開啟完成回應');
+  ok(change({mood:true}).todoReplies,'保留已確認的設定');
+  ok(!change({todos:false}).todoReplies && !change({todos:true}).todoReplies,'重開分享不自動允許回應');
+  ok(change({todoReplies:true,replyRev:granted.replyRev}).status===409,'舊畫面不能恢復已撤銷的權限');
+  ok(change({todoReplies:true,ifUnset:true,replyRev:T.ywLifeShare(e).replyRev}).status===400,'舊版偏好搬移不會開啟完成回應');
 }
 
 console.log('\nlist_todos：上限');
