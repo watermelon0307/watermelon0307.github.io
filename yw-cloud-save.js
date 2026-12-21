@@ -50,6 +50,7 @@
   const LANGS = ['zh-Hant', 'zh-Hans', 'ja', 'ko', 'en'];
   const T = {
     recheck: ['剛才的核對後，資料或設定已變更。請重新確認版本，本次沒有取代任何存檔。', '刚才核对后，数据或设置已更改。请重新确认版本，本次没有替换任何存档。', '確認後にデータまたは設定が変わりました。もう一度確認してください。セーブは置き換えていません。', '확인한 뒤 데이터나 설정이 바뀌었습니다. 버전을 다시 확인하세요. 저장본을 바꾸지 않았습니다.', 'Data or settings changed after review. Check the versions again. No save was replaced.'],
+    compareNotes: ['比較備忘錄','比较备忘录','メモを比較','메모 비교','Compare notes'],
     compare: ['比較文字檔與待辦', '比较文本文件和待办', '文書とタスクを比較', '문서 및 할 일 비교', 'Compare text files and tasks'],
     added: ['整份同步已暫停。請先核對兩邊的其他內容，需要時可選「先不要」。', '整份同步已暂停。请先核对两边的其他内容，需要时可选「先不要」。', '同期を一時停止しました。両方の他の内容を確認してから続けてください。', '동기화가 일시 중지되었습니다. 양쪽의 다른 내용도 확인한 후 진행하세요.', 'Sync is on hold. Check the rest of both saves before continuing. You can decide later.'],
     title: ['雲端存檔', '云端存档', 'クラウドセーブ', '클라우드 저장', 'Cloud save'],
@@ -85,7 +86,7 @@
     b_local: ['保留這台的，蓋掉雲端', '保留这台的，盖掉云端', 'この端末を残してクラウドを上書き', '이 기기를 유지하고 클라우드 덮어쓰기', 'Keep this device, overwrite cloud'],
     ch_first: ['這個帳號在雲端有存檔', '这个账号在云端有存档', 'このアカウントのセーブが見つかりました', '이 계정의 클라우드 저장본이 있습니다', 'This account has a cloud save'],
     ch_conf: ['兩邊都有新的內容', '两边都有新的内容', '両方に新しい内容があります', '양쪽 모두 새로운 내용이 있습니다', 'Both sides have new changes'],
-    ch_fresh: ['這台看起來還沒開始用，建議用雲端的存檔。', '这台看起来还没开始用，建议用云端的存档。', 'この端末はまだ使い始めていないようです。クラウドのセーブをおすすめします。', '이 기기는 아직 사용 전인 것 같습니다. 클라우드 저장본을 권장합니다.', 'This device looks new. Using the cloud save is recommended.'],
+    ch_fresh: ['上方數量只計算角色和對話。這台可能還有筆記、待辦或檔案，請先比對。', '上方数量只统计角色和对话。这台可能还有笔记、待办或文件，请先比较。', '件数はキャラと会話のみです。この端末のメモ、タスク、ファイルも確認してください。', '표시된 수는 캐릭터와 대화만 포함합니다. 이 기기의 메모, 할 일, 파일도 먼저 확인하세요.', 'Counts only include characters and chats. Check for notes, tasks and files on this device before choosing.'],
     ch_safe: ['被換掉的那一份會先留在這台，可以復原。', '被换掉的那一份会先留在这台，可以恢复。', '置き換えられるデータはこの端末に一時保存され、元に戻せます。', '교체되는 데이터는 이 기기에 임시 보관되어 되돌릴 수 있습니다.', 'The replaced copy is kept on this device so you can undo.'],
     cf_pull: ['這台現在的資料會換成雲端的那一份。', '这台现在的数据会换成云端的那一份。', 'この端末のデータがクラウドのセーブに置き換わります。', '이 기기의 데이터가 클라우드 저장본으로 교체됩니다.', 'Data on this device will be replaced by the cloud save.'],
     cf_local: ['雲端的存檔會被這台的資料蓋掉。', '云端的存档会被这台的数据盖掉。', 'クラウドのセーブがこの端末のデータで上書きされます。', '클라우드 저장본이 이 기기의 데이터로 덮어써집니다.', 'The cloud save will be overwritten by this device.'],
@@ -1322,7 +1323,7 @@
         (V.recheck ? '<p role="alert" data-review-changed>' + esc(t('recheck')) + '</p>' : '') +
         (V.kind !== 'conflict' && V.local && V.local.fresh ? '<p>' + esc(t('ch_fresh')) + '</p>' : '') +
         (heldForReview() ? '<p>' + esc(t('added')) + '</p>' : '') +
-        '<div class="bs">' + (canCompare() ? btn('compare', t('compare'), 'pri', !!comparison) : '') +
+        '<div class="bs">' + (canCompare() ? btn('compare', t('compare'), 'pri', !!comparison) + btn('compare-notes', t('compareNotes'), '', !!comparison) : '') +
         btn('use-cloud', t('b_cloud'), canCompare() ? '' : 'pri') + btn('use-local', t('b_local')) + (localEmpty(V.local) ? btn('hist', t('b_hist')) : '') + btn('later', t('b_later'), 'txt') + '</div><div class="nt">' + esc(t('ch_safe')) + '</div>';
     } else if (V.mode === 'hist') {
       h += '<h2>' + esc(t('b_hist')) + '</h2><p>' + esc(V.err || (V.items ? (V.items.length ? t('h_lead') : t('h_none')) : t('h_load'))) + '</p>';
@@ -1362,9 +1363,10 @@
     if (!old) return;
     comparison=null;
     old.transfer?.abort();
+    old.release?.();
     old.sheet?.dispose();
   }
-  async function compareCloud() {
+  async function compareCloud(notes=false) {
     if (comparison || !canCompare())return;
     const prior=V, L=local(), access=L.mergeAccess();
     if (!access?.current()) { toast(t('e_stale')); return; }
@@ -1372,13 +1374,14 @@
     const epoch=sessionEpoch,uid=S.uid,identity=scope();
     paint();
     let meta=prior.cloud,preview=null,receipt=null,waiting=false,committed=false;
+    function clearPreview(){preview?.release?.();preview=null;}
     function back() {
       if (ticket!==comparison)return;
       stopComparison();
       if (V===prior) {
         if (S.pending?.mode==='choose')V=S.pending;
         paint();
-        root.querySelector('[data-a=compare]')?.focus({preventScroll:true});
+        root.querySelector(notes?'[data-a=compare-notes]':'[data-a=compare]')?.focus({preventScroll:true});
       }
     }
     function check() {
@@ -1388,8 +1391,74 @@
       if (comparison!==ticket || V!==prior)throw mkErr('SAVE_SKIP');
       assertReceipt(receipt);
     }
+    // This path reads only the settings object. A note-only restore is
+    // never a reason to fetch the chat database, assets or storage keys.
+    async function compareBook(bytes,rev) {
+      const [lib]=await Promise.all([import('./yw-cloud-notes.mjs'),import('./os/notes-merge.js')]);
+      check();
+      const name='warmth.notes';
+      let data;
+      try {data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}
+      catch {throw mkErr('SAVE_CORRUPT');}
+      if(!data || typeof data!=='object' || Array.isArray(data) || !Object.values(data).every(v=>typeof v==='string'))
+        throw mkErr('SAVE_CORRUPT');
+      const book=Object.hasOwn(data,name)?data[name]:null;
+      data=null;bytes=null;
+      const key=physicalKey(name);
+      const read=()=>readSetting(key);
+      const host={hash:value=>sha(enc(value)),now:()=>Date.now(),valid:W.WarmthNoteMerge?.valid,
+        current(){check();return !document.hidden && physicalKey(name)===key;},
+        read,
+        write(value){
+          check();
+          if(document.hidden || !heldForReview() || physicalKey(name)!==key)throw mkErr('SAVE_STALE');
+          if(!lsSet(key,value))throw mkErr('SAVE_LOCAL');
+          // A later readback or refresh failure must retain the review hold.
+          committed=true;
+          if(read()!==value)throw mkErr('SAVE_LOCAL');
+        }
+      };
+      if(!host.valid)throw mkErr('SAVE_OLD');
+      return lib.compareNotes(host,book,rev);
+    }
+    // Keep the new pending choice and review hold. Opening a copy never
+    // accepts either whole save. Pass an opaque identifier, scoped to this tab.
+    let copiedId;
+    function visit() {
+      if (!notes || !committed || !copiedId || comparison!==ticket)return;
+      try {
+        check();
+        if (document.hidden || !heldForReview() || S.pending?.mode!=='choose')throw mkErr('SAVE_STALE');
+      } catch { back(); return; }
+      try { W.sessionStorage.setItem('warmth.notes.open',JSON.stringify({id:copiedId,at:Date.now()})); }
+      catch { /* Notes also supports browsing the list directly. */ }
+      back();
+      decideLater();
+      W.WarmthOS.nav('Notes.dc.html');
+    }
+    if(notes){
+      const hidden=()=>{if(document.hidden && !committed)back();};
+      const changed=event=>{
+        if(!preview || committed || comparison!==ticket || !ticket.sheet)return;
+        if(event.key==null || event.key==='warmth.notes' || event.key.endsWith(':warmth.notes')){
+          if(!preview.current()){
+            clearPreview();
+            ticket.sheet.fail('SAVE_STALE');
+          }
+        }
+      };
+      W.addEventListener('storage',changed);
+      document.addEventListener('visibilitychange',hidden);
+      W.addEventListener('pagehide',back);
+      ticket.release=()=>{
+        clearPreview();
+        W.removeEventListener('storage',changed);
+        document.removeEventListener('visibilitychange',hidden);
+        W.removeEventListener('pagehide',back);
+      };
+    }
     async function download(refresh) {
-      preview=null;
+      clearPreview();
       receipt=lsGet(K_REC);
       check();
       if (refresh) {
@@ -1407,17 +1476,21 @@
       if (!Array.isArray(full.manifest?.files))throw mkErr('SAVE_CORRUPT');
       const {m}=await inspectManifest(full);
       check();
-      const f=m.files.find(f=>f.p===access.key);
-      if (!m.ls || !m.sig || !f || !f.n || !f.p.startsWith('sqlite:'))throw mkErr('SAVE_OLD');
-      if (f.n>64*1024*1024)throw mkErr('SAVE_MERGE_LIMIT');
+      const f=notes?m.ls:m.files.find(f=>f.p===access.key);
+      if (!m.ls || !m.sig || !f || !f.n || (!notes && !f.p.startsWith('sqlite:')))throw mkErr('SAVE_OLD');
+      if (f.n>(notes?24:64)*1024*1024)throw mkErr('SAVE_MERGE_LIMIT');
       if (f.z&&!CAN_GZ)throw mkErr('SAVE_OLD');
       let bytes=await stGet(uid+'/'+identity+'/b/'+f.h+(f.z?'.gz':''));
       check();
       if(f.z)bytes=await unpackFile(bytes,f.n,check);
       if(bytes.byteLength!==f.n || await sha(bytes)!==f.h)throw mkErr('SAVE_CORRUPT');
       check();
-      const plan=await access.open(bytes,full.rev);
-      await verifyHead();
+      const plan=notes?await compareBook(bytes,full.rev):await access.open(bytes,full.rev);
+      bytes=null;
+      try {
+        await verifyHead();
+        if(notes && !plan.current())throw mkErr('SAVE_STALE');
+      } catch (error) { plan.release?.(); throw error; }
       preview=plan;
       ticket.sheet.show({entries:plan.entries,same:plan.same,skipped:plan.skipped,tree:plan.tree,
         name:meta.device_name||t('unknown'),version:meta.rev,at:fmtTime(meta.updated_at)});
@@ -1433,6 +1506,7 @@
       if (!preview || committed)throw mkErr('SAVE_STALE');
       await L.flush();
       await verifyHead();
+      if(notes && !preview?.current())throw mkErr('SAVE_STALE');
       const held=heldForReview();
       if (!held && (!lsSet(K_REVIEW,reviewOwner()) || !heldForReview()))throw mkErr('SAVE_LOCAL');
       let result;
@@ -1440,16 +1514,17 @@
         result=preview.apply(selected,tree);
         committed=true;
       } catch(error) {
-        if(!held)lsDel(K_REVIEW);
+        if(!committed && !held)lsDel(K_REVIEW);
         throw error;
       }
-      preview=null;
+      clearPreview();
       // A browser storage failure can occur after SQLite committed in RAM.
       // Never report durable success or offer a blind replay in that state.
       const snap=await snapshot();
       check();
       await choose('conflict',meta,snap,'manual');
       check();
+      copiedId=result.firstId;
       ticket.sheet.done(result);
     }
     function action(run,writing=false) {
@@ -1465,7 +1540,7 @@
         catch(error) {
           if (comparison!==ticket)return;
           if (error?.code==='SAVE_AUTH')throw error;
-          preview=null;
+          clearPreview();
           ticket.sheet.fail(committed?'unconfirmed':error?.code||error?.message);
         } finally {
           ticket.transfer=null;
@@ -1481,13 +1556,20 @@
     try {
       const {openChoice}=await import('./yw-cloud-choice.mjs');
       if(ticket!==comparison)return;
-      ticket.sheet=openChoice({lang:lang(),back,
+      ticket.sheet=openChoice({lang:lang(),back,notes,
+        visit:notes&&typeof W.WarmthOS?.nav==='function'?visit:null,
         retry:()=>action(()=>download(true)),
         apply:(selected,tree)=>action(()=>add(selected,tree),true)});
       action(()=>download(false));
     } catch {
       if (ticket===comparison) { back(); toast(t('e_gen')); }
     }
+  }
+  function decideLater() {
+    lsSet(K_ASK, S.uid);
+    S.snooze = true;
+    if (V && V.mode === 'choose') { S.pending = V; set(isOn() ? 'wait' : 'off'); }
+    close();
   }
   function onClick(e) {
     const el = e.target.closest ? e.target.closest('[data-a]') : null; if (!el) return;
@@ -1501,8 +1583,9 @@
     if (a === 'enable') { close(); enable(); return; }
     if (a === 'sync') { run('manual', { force: true }); return; }
     if (a === 'compare') return compareCloud();
+    if (a === 'compare-notes') return compareCloud(true);
     if (a === 'resolve') { if (S.pending) show(S.pending); return; }
-    if (a === 'later') { lsSet(K_ASK, S.uid); S.snooze = true; if (V && V.mode === 'choose') { S.pending = V; set(isOn() ? 'wait' : 'off'); } close(); return; }
+    if (a === 'later') return decideLater();
     if (a === 'use-cloud' || a === 'pull') return confirmStep({ title: t('b_cloud'), body: t('cf_pull'), safe: true, yes: t('b_cloud'), sync: true, run: confirmVersion('cloud') });
     if (a === 'use-local') { const v = V; return confirmStep({ title: t('b_local'), body: t('cf_local') + (v && localEmpty(v.local) && cloudHas(v.cloud) ? ' ' + t('cf_empty') : ''), yes: t('b_local'), sync: true, run: confirmVersion('local') }); }
     if (a === 'hist') return histView(true);

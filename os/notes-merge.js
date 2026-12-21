@@ -11,6 +11,8 @@
     if (['tpls', 'privateTpls', 'folders', 'tags'].some(k => book[k] != null && !Array.isArray(book[k]))) return null;
     if (book.vers != null && (typeof book.vers !== 'object' || Array.isArray(book.vers) ||
         Object.values(book.vers).some(v => !Array.isArray(v)))) return null;
+    if (book.purgedIds != null && (!Array.isArray(book.purgedIds) || book.purgedIds.length > 2048 ||
+        book.purgedIds.some(id => typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,96}$/.test(id)))) return null;
     const index = new Map();
     for (const n of book.notes) {
       if (!n || typeof n.id !== 'string' || !n.id || !Array.isArray(n.blocks) || index.has(n.id) ||
@@ -115,6 +117,14 @@
     if (!removed.length) return { db: book };
     const ids = new Set(removed.map(n => n.id));
     const db = { ...book, notes: book.notes.filter(n => !ids.has(n.id)) };
+    // A previous cloud version may still have a plain copy after expiry.
+    // Keep only the most recent identifiers, never text, timestamps or photos.
+    // This field is staged with the same write as the purge.
+    const recent = new Set(Array.isArray(book.purgedIds) ? book.purgedIds : []);
+    for (const id of ids) {
+      if (/^[A-Za-z0-9_-]{1,96}$/.test(id)) { recent.delete(id); recent.add(id); }
+    }
+    db.purgedIds = [...recent].slice(-2048);
     const versions = [], undo = [], keys = new Set();
     if (book.vers) db.vers = { ...book.vers };
     for (const id of ids) {

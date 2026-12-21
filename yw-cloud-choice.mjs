@@ -55,6 +55,17 @@ const words={
   broken: ["無法驗證雲端資料，請檢查版本。這次沒有加入內容。","无法验证云端数据，请检查版本。这次没有添加内容。","クラウドの検証に失敗しました。版を確認してください。何も追加していません。","클라우드 검증에 실패했습니다. 버전을 확인하세요. 추가된 항목은 없습니다.","Cloud data could not be verified. Check the save version. Nothing was added."],
   error: ["比對未完成。請檢查連線與登入狀態後再試。","比较未完成。请检查连接和登录状态后再试。","比較できませんでした。通信とログイン状態を確認してください。","비교하지 못했습니다. 연결과 로그인 상태를 확인하세요.","Comparison failed. Check your connection and sign-in, then try again."]
 };
+const noteWords={
+  visit: ["前往備忘錄","前往备忘录","メモを開く","메모 열기","Open Notes"],
+  title: ["挑選雲端備忘錄","挑选云端备忘录","クラウドのメモを選ぶ","클라우드 메모 선택","Choose cloud notes"],
+  note: ["備忘錄","备忘录","メモ","메모","Notes"],
+  scope: ["只取一般文字與清單。略過上鎖、刪除、封存、共用、含附件及範例筆記。","只取普通文字与清单。跳过上锁、删除、归档、共享、含附件及示例笔记。","本文とリストが対象です。ロック中・削除済み・保管中・共有中・添付付きのメモとサンプルを除きます。","텍스트와 목록만 가져옵니다. 잠금, 삭제, 보관, 공유, 첨부 파일이 있는 메모와 예시는 제외합니다.","Text and lists only. Locked, deleted, archived, shared, sample and attachment notes are excluded."],
+  where: ["另存到「備忘錄 → 全部備忘錄」。保留段落和勾選狀態。副本未上鎖，不帶入提醒、分享、樣式或版本紀錄。","另存到「备忘录 → 全部备忘录」。保留段落和勾选状态。副本未上锁，不带入提醒、分享、样式或版本记录。","メモに新規追加します。段落とチェック状態は維持されます。コピーにはロック、通知、共有、書式、変更履歴は含まれません。","메모에 새 사본을 추가합니다. 문단과 체크 상태는 유지합니다. 사본은 잠기지 않으며 알림, 공유, 서식과 변경 기록을 가져오지 않습니다.","Adds new, unlocked copies to Notes. Paragraphs and checks are preserved. Reminders, sharing, styling and version history stay behind."],
+  find: ["搜尋標題","搜索标题","タイトルを検索","제목 검색","Search titles"],
+  clear: ["清除搜尋","清除搜索","検索をクリア","검색 지우기","Clear search"],
+  noResults: ["找不到符合的標題，已勾選的筆記仍會保留。","找不到匹配的标题，已勾选的笔记仍会保留。","該当するタイトルがありません。選択したメモは保持されています。","일치하는 제목이 없습니다. 선택한 메모는 유지됩니다.","No matching titles. Your selections are still checked."],
+  memoFormat: ["這份備忘錄無法安全比對。請先在原裝置開啟備忘錄，核對格式與版本。","这份备忘录无法安全比较。请先在原设备打开备忘录，核对格式与版本。","メモを比較できません。元の端末でメモを開き、形式とバージョンを確認してください。","메모를 비교할 수 없습니다. 원래 기기에서 메모를 열어 형식과 버전을 확인하세요.","This notebook cannot be compared safely. Open Notes on the original device and check its format and version."],
+};
 const css=`
 #ywcm {
   --base:#faf8f5;--ink:#202d38;--muted:#5e666e;--accent:#22675c;--shade:#e2eeeb;--paper:#fff;
@@ -112,6 +123,8 @@ const css=`
 #ywcm footer{position:sticky;bottom:-1px;z-index:1;padding:10px 22px 14px;background:var(--base);border-top:1px solid var(--border)}
 #ywcm .warning{color:var(--warn);font-weight:600}
 #ywcm .row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+#ywcm .note-query{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:8px}
+#ywcm .note-query input{flex:1 1 155px;min-height:44px;max-width:100%;border:1px solid var(--border);padding:8px 10px;border-radius:13px;background:var(--paper);color:var(--ink);font:inherit;font-size:16px}
 #ywcm .filters{justify-content:flex-start;padding:6px 0}
 #ywcm .filters button{font-size:13px;padding:7px 11px}
 #ywcm footer small{margin-bottom:7px}
@@ -128,9 +141,10 @@ const css=`
   --paper:#1d2b34;--border:rgba(180,209,211,.27);--warn:#ffb099;color-scheme:dark}
 }`;
 
-export function openChoice({lang,back,retry,apply}) {
+export function openChoice({lang,back,retry,apply,notes=false,visit}) {
   const locale=['zh-Hant','zh-Hans','ja','ko','en'].indexOf(lang);
-  const t=k=>words[k][locale]||words[k][0];
+  const labels=notes?{...words,...noteWords}:words;
+  const t=k=>labels[k][locale]||labels[k][0];
   const date=d=>new Date(d).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'});
   const format=new TextEncoder();
   const dialog=document.createElement('dialog');
@@ -144,10 +158,12 @@ export function openChoice({lang,back,retry,apply}) {
   dialog.append(style,content);
   const selected=new Set();
   let model=null,filter='all',page=0,writing=false,confirm=false,alive=true;
-  let entries=[],tree=false,folder='',subset=[],folders=[];
+  let entries=[],tree=false,folder='',subset=[],folders=[],query='';
+  const normalized=s=>s.normalize('NFKC').toLowerCase().trim();
   const data=()=>tree?model.tree:model;
   const sizes=new WeakMap();
   const rowSize=r=>{
+    if(notes && Number.isSafeInteger(r.bytes))return r.bytes;
     if(!sizes.has(r))sizes.set(r,format.encode(r.remote.text).length);
     return sizes.get(r);
   };
@@ -231,7 +247,8 @@ export function openChoice({lang,back,retry,apply}) {
   function showList() {
     const records=data().entries;
     subset=folder?records.filter(r=>r.branch.some(d=>d.id===folder)):records;
-    const filters=['all','diff','text',...(tree?['folder']:[]),...(folder?[]:['task'])];
+    if(notes&&query)subset=records.filter(r=>normalized(r.remote.title).includes(normalized(query)));
+    const filters=notes?['all','diff']:['all','diff','text',...(tree?['folder']:[]),...(folder?[]:['task'])];
     const accept=(r,k)=>k==='all'||r.kind===k||(k==='diff'&&r.conflict);
     const bar=filters.map(k=>h`<button class="${filter===k?'selected':''}" aria-pressed="${filter===k?'true':'false'}"
       data-filter="${k}">${t(k)} ${subset.filter(r=>accept(r,k)).length}</button>`);
@@ -247,8 +264,13 @@ export function openChoice({lang,back,retry,apply}) {
         h`${!tree&&h`<p>${t('hint')}</p>`}<small>${t(tree?'scopeTree':'scope')}</small>
           ${modes()}
           <aside>${t('same')} ${data().same} · ${t('skipped')} ${data().skipped}</aside>
-          ${!!records.length&&h`<div class="row filters">${bar}${tree&&pages>1&&h`<button data-do="page"></button>`}</div>`}`}
-      ${shown.length?entries.map(article):h`<p role="status">${t('empty')}</p>`}
+          ${notes&&!!records.length&&h`<form class="note-query" autocomplete="off">
+            <input type="search" maxlength="160" aria-label="${t('find')}" placeholder="${t('find')}"
+              autocomplete="off" autocapitalize="off" spellcheck="false" value="${query}">
+            <button type="submit">${t('find')}</button>${!!query&&h`<button type="button" data-do="reset">${t('clear')}</button>`}
+          </form>`}
+          ${!!records.length&&h`<div class="row filters">${bar}${(tree&&pages>1||notes&&entries.length>0)&&h`<button data-do="page"></button>`}</div>`}`}
+      ${shown.length?entries.map(article):h`<p role="status">${t(query?'noResults':'empty')}</p>`}
       ${!confirm&&pages>1&&nav}
       <aside>${confirm?t('next'):t(tree?'whereTree':'where')}</aside>`,
       confirm?h`<div class="row"><button data-do="revise">${t('back')}</button>
@@ -273,7 +295,7 @@ export function openChoice({lang,back,retry,apply}) {
     count();
   }
   function syncChecks() {
-    for(const box of content.querySelectorAll('input'))box.checked=selected.has(entries[Number(box.value)].stamp);
+    for(const box of content.querySelectorAll('input[type=checkbox]'))box.checked=selected.has(entries[Number(box.value)].stamp);
   }
   function clear() {
     model=null;
@@ -281,11 +303,20 @@ export function openChoice({lang,back,retry,apply}) {
     entries=[];
     page=0;
     tree=false;
+    query='';
     folder='';
     subset=folders=[];
     filter='all';
     confirm=false;
   }
+  content.addEventListener('submit',e=>{
+    e.preventDefault();
+    if(!notes || writing || confirm || !model || !e.target.matches('.note-query'))return;
+    query=e.target.querySelector('input').value.trim().slice(0,160);
+    filter='all';page=0;
+    showList();
+    content.querySelector('input[type=search]')?.focus({preventScroll:true});
+  });
   content.addEventListener('change',e=>{
     if(writing||confirm||!model)return;
     if(e.target.matches('select[data-folder]')&&tree){
@@ -295,7 +326,7 @@ export function openChoice({lang,back,retry,apply}) {
       content.querySelector('select[data-folder]').focus();
       return;
     }
-    if(!e.target.matches('input'))return;
+    if(!e.target.matches('input[type=checkbox]'))return;
     const r=entries[Number(e.target.value)];
     if(!r||e.target.checked===selected.has(r.stamp))return;
     if(e.target.checked)selected.add(r.stamp);
@@ -307,6 +338,7 @@ export function openChoice({lang,back,retry,apply}) {
     if(!key||key.disabled||writing||!alive)return;
     const {do:act,filter:k}=key.dataset;
     if(act==='back')return back();
+    if(act==='visit'&&notes&&visit)return visit();
     if(act==='retry')return retry();
     if(!model)return;
     if((act==='tree'||act==='flat')&&model.tree&&!confirm){
@@ -314,7 +346,8 @@ export function openChoice({lang,back,retry,apply}) {
       selected.clear();folder='';page=0;filter='all';
       tree=act==='tree';
       if(tree&&!folders.length)folders=listFolders(model.tree.entries);
-    }else if((act==='batch'&&folder||act==='page')&&tree&&!confirm){
+    }else if(act==='reset'&&notes&&!confirm){query='';filter='all';page=0;}
+    else if((act==='batch'&&folder&&tree||act==='page'&&(tree||notes))&&!confirm){
       const rows=act==='batch'?subset:entries;
       const clear=allChecked(rows);
       for(const r of rows)if(clear)selected.delete(r.stamp);else selected.add(r.stamp);
@@ -326,10 +359,10 @@ export function openChoice({lang,back,retry,apply}) {
     else if(act==='more')page++;
     else if(act==='review'&&selected.size&&!cap())confirm=true;
     else if(act==='revise')confirm=false;
-    else if(act==='add'&&confirm&&selected.size&&!cap())return apply([...selected],tree);
+    else if(act==='add'&&confirm&&selected.size&&!cap())return apply(notes?entries.map(r=>r.stamp):[...selected],tree);
     else return;
     showList();
-    if(tree&&!confirm&&(k||act==='more'||act==='prev')){
+    if((tree||notes)&&!confirm&&(k||act==='more'||act==='prev')){
       const first=content.querySelector('article input');
       if(first){
         first.focus({preventScroll:true});
@@ -348,14 +381,15 @@ export function openChoice({lang,back,retry,apply}) {
       clear();
       frame('title',h`<p role="status">${t(write?'writing':'loading')}</p><div class="loading"></div>`,write?'':exit());
     },
-    done({files,tasks,folders:created}) {
+    done({files,tasks,folders:created,notes:count}) {
       clear();writing=false;
-      frame('done',h`<p class="count" role="status">${created&&h`${t('directory')} ${created} · `}${t('text')} ${files} · ${t('task')} ${tasks}</p>
-        <p>${t('next')}</p>`,h`<div class="row"><button class="action" data-do="back">${t('dismiss')}</button></div>`);
+      frame('done',h`<p class="count" role="status">${created&&h`${t('directory')} ${created} · `}${notes?h`${t('note')} ${count}`:h`${t('text')} ${files} · ${t('task')} ${tasks}`}</p>
+        <p>${t('next')}</p>`,h`<div class="row"><button class="${notes&&visit?'':'action'}" data-do="back">${t('dismiss')}</button>
+          ${notes&&visit&&h`<button class="action" data-do="visit">${t('visit')}</button>`}</div>`);
     },
     fail(code) {
       clear();writing=false;
-      const msg=({SAVE_STALE:'stale',SAVE_CONFLICT:'stale',SAVE_MERGE_LIMIT:'limit',SAVE_OLD:'broken',
+      const msg=({SAVE_NOTE_FORMAT:'memoFormat',SAVE_STALE:'stale',SAVE_CONFLICT:'stale',SAVE_MERGE_LIMIT:'limit',SAVE_OLD:'broken',
         SAVE_GONE:'stale',SAVE_CORRUPT:'broken',SAVE_MISSING:'broken',SAVE_LOCAL:'space',out_of_space:'space',
         unconfirmed:'unconfirmed'})[code]||'error';
       frame('title',h`<p class="warning" role="alert">${t(msg)}</p>`,h`<div class="row">${exit()}
