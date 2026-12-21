@@ -32,6 +32,12 @@ if (!process.argv.includes('--icons')) {
     '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff'
   )
     throw Error('Unexpected MediaPipe face_landmarker.task file')
+  if (
+    createHash('sha256')
+      .update(readFileSync(face + 'hand_landmarker.task'))
+      .digest('hex') !== 'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1'
+  )
+    throw Error('Unexpected MediaPipe hand_landmarker.task file')
   for (const variant of ['', '_nosimd']) {
     const stem = 'vision_wasm' + variant + '_internal'
     const src = 'node_modules/@mediapipe/tasks-vision/wasm/' + stem

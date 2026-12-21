@@ -13,9 +13,9 @@
     <link rel="stylesheet" href="studio.css?v=2" />
     <link rel="stylesheet" href="viewport.css" />
     <link rel="stylesheet" href="responsive.css" />
-    <link rel="stylesheet" href="capture.css?v=1" />
+    <link rel="stylesheet" href="capture.css?v=2" />
     <link rel="modulepreload" href="gateway.js" />
-    <script type="module" src="studio.min.js?v=4"></script>
+    <script type="module" src="studio.min.js?v=5"></script>
   </head>
   <body>
     <header>
@@ -141,7 +141,7 @@
               </button>
               <button class="wide" id="browseModels"><i data-i="layers"></i>從我的資產開啟</button>
               <button class="wide" id="editCapture" aria-controls="capturePanel">
-                <i data-i="scan-face"></i>即時面捕
+                <i data-i="scan-face"></i>臉部與手部動捕
               </button>
               <div id="metadata" hidden></div>
               <div id="modelTools" hidden>
@@ -177,7 +177,7 @@
       </aside>
       <aside id="capturePanel" aria-labelledby="captureTitle" hidden>
         <h2 id="captureTitle">
-          <i data-i="scan-face"></i>即時面捕
+          <i data-i="scan-face"></i>即時動捕
           <span id="captureState" role="status">未開啟</span>
           <button
             id="captureSwitch"
@@ -188,22 +188,28 @@
           >
             <i data-i="sliders-horizontal"></i><span>設定</span>
           </button>
-          <button class="end icon" id="closeCapture" title="關閉面捕及攝影機"><i data-i="x"></i></button>
+          <button class="end icon" id="closeCapture" title="關閉動捕及攝影機"><i data-i="x"></i></button>
         </h2>
+        <div id="motionModes" role="group" aria-label="動捕模式" hidden>
+          <button data-mode="face"><i data-i="scan-face"></i>臉部</button>
+          <button data-mode="hands"><i data-i="hand"></i>雙手</button>
+          <button data-mode="both"><i data-i="person-standing"></i>臉＋手</button>
+        </div>
         <div class="scroll" id="captureOptions">
           <section id="chooseModel">
             <p id="captureGuide"></p>
             <button id="demoModel">
               <span id="demoThumb" aria-hidden="true"></span>
               <span
-                ><small>3D 面捕範例</small><b>星芋</b><span>載入範例角色 <i data-i="arrow-up-right"></i></span
+                ><small>臉部與雙手範例</small><b>星芋</b
+                ><span>載入範例角色 <i data-i="arrow-up-right"></i></span
               ></span>
             </button>
             <div class="captureButtons">
               <button class="wide" id="captureImport"><i data-i="file-box"></i>匯入模型</button>
               <button class="wide" id="captureLibrary"><i data-i="layers"></i>我的資產</button>
             </div>
-            <p>支援有表情的 VRM 或含臉部形態鍵的 GLB。只有頭部骨骼的模型可跟隨轉頭。</p>
+            <p>支援 VRM 和 GLB。面捕需要表情或頭部骨骼，手勢需要手腕或手指骨骼。</p>
           </section>
           <section id="captureMonitor" hidden>
             <div id="captureReadings">
@@ -239,21 +245,55 @@
                     <path d="M64 50L61 59L65 60" />
                   </g>
                 </svg>
+                <div id="handHint" aria-hidden="true"><i data-i="hand"></i><i data-i="hand"></i></div>
+                <svg id="handOverlay" viewBox="0 0 640 480" aria-hidden="true">
+                  <g id="bonesRight">
+                    <path />
+                    <path />
+                  </g>
+                  <g id="bonesLeft">
+                    <path />
+                    <path />
+                  </g>
+                </svg>
                 <button class="icon" id="showCamera" title="顯示本機鏡頭預覽" aria-pressed="false" hidden>
                   <i data-i="eye"></i>
                 </button>
               </div>
-              <div id="signalMeters" aria-label="即時表情數值"></div>
+              <div id="readouts">
+                <div id="signalMeters" aria-label="即時表情數值"></div>
+                <div
+                  id="handMeters"
+                  role="group"
+                  aria-label="角色手勢與五指伸展程度"
+                  title="由左至右顯示拇指、食指、中指、無名指和小指的伸展程度"
+                >
+                  <div id="handRight">
+                    <span>右手</span><b>等待</b>
+                    <div aria-hidden="true"></div>
+                  </div>
+                  <div id="handLeft">
+                    <span>左手</span><b>等待</b>
+                    <div aria-hidden="true"></div>
+                  </div>
+                </div>
+              </div>
             </div>
             <div id="captureSupport"></div>
           </section>
           <section id="captureTuning" hidden>
             <h2><i data-i="sliders-horizontal"></i>追蹤設定</h2>
             <div id="captureRanges"></div>
-            <label class="row">鏡像動作<input type="checkbox" checked id="captureMirror" /></label>
-            <label class="row" id="headTracking"
-              >頭部跟隨<input type="checkbox" checked id="captureHead"
-            /></label>
+            <div id="handRanges"></div>
+            <div class="trackingSwitches">
+              <label class="row">鏡像動作<input type="checkbox" checked id="captureMirror" /></label>
+              <label class="row" id="headTracking"
+                >頭部跟隨<input type="checkbox" checked id="captureHead"
+              /></label>
+              <label class="row" id="armTracking"
+                >手臂跟隨<input type="checkbox" checked id="captureArms"
+              /></label>
+            </div>
             <details id="faceMapping">
               <summary>自訂表情對應</summary>
               <label for="faceTarget">模型表情</label>
@@ -262,6 +302,17 @@
               <select id="faceSource"></select>
               <button class="wide" id="clearMapping"><i data-i="undo-2"></i>還原自動對應</button>
               <p>先選模型表情，再指定要連動的動作。可在角色編輯儲存新版本以保留對應。</p>
+            </details>
+            <details id="handMapping">
+              <summary>自訂手部骨骼</summary>
+              <label for="handSlot">動作關節</label>
+              <select id="handSlot"></select>
+              <label for="handBone">模型骨骼</label>
+              <select id="handBone"></select>
+              <button class="wide" id="clearHands"><i data-i="undo-2"></i>還原手部對應</button>
+              <p>
+                方向以角色自身為準。只有手腕可轉動手掌，有指骨才能彎曲手指。手臂跟隨會用手腕位置估算手肘。儲存新版本即可保留對應。
+              </p>
             </details>
           </section>
         </div>
@@ -291,11 +342,11 @@
           <button
             class="end"
             id="faceCapture"
-            title="即時面捕"
+            title="即時動捕 · 臉部與雙手"
             aria-expanded="false"
             aria-controls="capturePanel"
           >
-            <i data-i="scan-face"></i><span>面捕</span>
+            <i data-i="scan-face"></i><span>動捕</span>
           </button>
           <button id="snapshot" title="拍攝與下載圖片 (P)"><i data-i="camera"></i><span>拍攝</span></button>
           <button class="icon" id="expand" title="專注模式 (F)"><i data-i="maximize"></i></button>

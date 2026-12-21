@@ -7,6 +7,7 @@ import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm'
+import { bindHands } from './hand-pose.js'
 
 // A small studio panorama gives metallic PBR surfaces something to reflect.
 function studioLight() {
@@ -209,7 +210,9 @@ export async function openModel(blob, onAxis, onTime) {
   // Overlay camera input after the animation mixer and before VRM evaluates its
   // expressions. Keep the editor pose untouched until an explicit freeze.
   let faceLayer
-  function beginFace(links, headIndex) {
+  const prepareHands = bindHands(joints, vrm ? [] : meshes, root)
+  function beginCapture(links, headIndex, handLayout, arms) {
+    const hands = prepareHands(handLayout, arms)
     const headJoint = joints[headIndex]
     const original = headJoint?.node.quaternion.clone()
     const turn = new T.Quaternion(),
@@ -217,15 +220,27 @@ export async function openModel(blob, onAxis, onTime) {
     const targets = links.flatMap((key, i) =>
       key ? [{ shape: shapes[i], key, before: shapes[i].get() }] : [],
     )
-    let frame
-    function apply() {
+    let frame,
+      droveFace = false
+    function resetFace() {
+      for (const { shape, before } of targets) shape.set(before)
+      if (headJoint) headJoint.node.quaternion.copy(original)
+      droveFace = false
+    }
+    function apply(final = false) {
       if (!frame) return
-      for (const { shape, key } of targets) shape.set(frame.values[key])
-      if (headJoint) {
-        const [x, y, z] = frame.angles.map(T.MathUtils.degToRad)
-        turn.setFromEuler(euler.set(x, y, z, 'ZYX'))
-        headJoint.node.quaternion.copy(original).multiply(turn)
+      if (frame.faceActive && (!final || frame.faceVisible)) {
+        droveFace = true
+        for (const { shape, key } of targets) shape.set(frame.values[key])
+        if (headJoint) {
+          const [x, y, z] = frame.angles.map(T.MathUtils.degToRad)
+          turn.setFromEuler(euler.set(x, y, z, 'ZYX'))
+          headJoint.node.quaternion.copy(original).multiply(turn)
+        }
+      } else if (droveFace) {
+        resetFace()
       }
+      hands?.apply(frame, final)
     }
     faceLayer = apply
     return {
@@ -239,15 +254,18 @@ export async function openModel(blob, onAxis, onTime) {
         faceLayer = null
         if (keep && frame) {
           animate(-1, false)
-          apply()
-          if (headJoint) {
-            const q = headJoint.base.clone().invert().multiply(headJoint.node.quaternion)
+          apply(true)
+          const retained = hands?.retained() ?? []
+          if (headJoint && droveFace) retained.push(headIndex)
+          for (const index of retained) {
+            const joint = joints[index]
+            const q = joint.base.clone().invert().multiply(joint.node.quaternion)
             const angles = euler.setFromQuaternion(q, 'XYZ').toArray().slice(0, 3).map(T.MathUtils.radToDeg)
-            pose(headIndex, angles)
+            pose(index, angles)
           }
         } else {
-          for (const { shape, before } of targets) shape.set(before)
-          if (headJoint) headJoint.node.quaternion.copy(original)
+          resetFace()
+          hands?.restore()
           if (action) mixer.update(0)
         }
         vrm?.update(0)
@@ -439,7 +457,7 @@ export async function openModel(blob, onAxis, onTime) {
     animations,
     joints,
     pose,
-    beginFace,
+    beginCapture,
     bones: bones.length,
     triangles,
     state,

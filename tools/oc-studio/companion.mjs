@@ -26,7 +26,15 @@ head.position.y = 2.34
 base.add(head)
 root.add(base)
 root.updateMatrixWorld()
-const skeleton = new T.Skeleton([base, head])
+const rig = [base, head]
+function bone(name, parent, point) {
+  const joint = new T.Bone()
+  joint.name = name
+  joint.position.copy(point).sub(rig[parent].getWorldPosition(new T.Vector3()))
+  rig[parent].add(joint)
+  rig.push(joint)
+  return rig.length - 1
+}
 const fur = '#eee9ff',
   shadow = '#a098dc',
   ink = '#302348',
@@ -38,7 +46,17 @@ const gold = '#ffcb76',
   lilac = '#a595ff'
 let part
 function group(name, follow, keys = [], type = 'velvet') {
-  part = { name, follow, type, keys, pos: [], rgb: [], tri: [], morph: keys.map(() => []) }
+  part = {
+    name,
+    joint: Number(follow),
+    type,
+    keys,
+    pos: [],
+    rgb: [],
+    tri: [],
+    skin: [],
+    morph: keys.map(() => []),
+  }
   parts.push(part)
 }
 const parts = []
@@ -50,6 +68,7 @@ function grid(cols, rows, sample) {
         v = j / rows
       const [point, tint] = sample(u, v, '')
       part.pos.push(...point)
+      part.skin.push(part.joint)
       part.rgb.push(...color(tint).toArray())
       part.keys.forEach((key, k) => part.morph[k].push(...sample(u, v, key)[0]))
       if (i && j) {
@@ -377,19 +396,125 @@ for (let i = 0; i < 8; i++) {
   const size = i % 2 ? 0.031 : 0.045
   gem(x + 0.021 * sin(a), y, z + 0.036 * cos(a), size, size * 1.6, a, gold)
 }
-group('前爪', false)
+// Plush sleeves and articulated mitts. Rounded phalanges overlap at their
+// pivots so each digit can close all the way without opening a seam.
+function plush(from, to, r, end, tint, n = 14, steps = 10) {
+  const axis = to.clone().sub(from).normalize()
+  const x = axis
+    .clone()
+    .cross(vec([0, 0, 1]))
+    .normalize()
+  const z = x.clone().cross(axis).normalize()
+  grid(n, steps, (u, t) => {
+    const center = from.clone().lerp(to, t)
+    const radius = lerp(r, end, t)
+    const phi = clamp((t - 0.28) / 0.44, 0, 1)
+    const b = ((t < 0.28 ? t / 0.28 - 1 : t > 0.72 ? (t - 0.72) / 0.28 : 0) * PI) / 2
+    center
+      .copy(from)
+      .lerp(to, phi)
+      .addScaledVector(axis, sin(b) * radius * 0.94)
+    center
+      .addScaledVector(x, radius * cos(b) * sin(u * tau))
+      .addScaledVector(z, radius * cos(b) * cos(u * tau))
+    return [center.toArray(), tint(t, u)]
+  })
+}
+const pink = '#ffaccb'
 for (const d of [-1, 1]) {
-  egg([d * 0.677, 1.05, 0.306], [0.254, 0.343, 0.296], indigo, d * 0.47)
-  egg([d * 0.605, 0.914, 0.537], [0.203, 0.236, 0.218], (u, v) => mix('#b1a0d4', fur, v + 0.23), d * 0.3)
-  for (const i of [-1, 0, 1])
+  const prefix = d === 1 ? 'left' : 'right'
+  const label = d === 1 ? '左' : '右'
+  const shoulder = vec([d * 0.69, 1.115, 0.22]),
+    elbow = vec([d * 1.106, 0.695, 0.38]),
+    wrist = vec([d * 1.303, 0.965, 0.86])
+  const upper = bone(prefix + 'UpperArm', 0, shoulder)
+  const lower = bone(prefix + 'LowerArm', upper, elbow)
+  const hand = bone(prefix + 'Hand', lower, wrist)
+  group(label + '袖 · 星塵', upper)
+  plush(
+    shoulder,
+    elbow,
+    0.238,
+    0.186,
+    (t, u) => mix(indigo, '#927fea', 0.16 + 0.38 * t + 0.06 * cos(8 * tau * u)),
+    32,
+    18,
+  )
+  part.joint = lower
+  plush(
+    elbow,
+    wrist,
+    0.18,
+    0.135,
+    (t, u) => mix('#544198', '#947fee', 0.26 + 0.43 * t + 0.1 * cos(6 * tau * u)),
+    30,
+    16,
+  )
+  const edge = (a) => elbow.clone().lerp(wrist, a)
+  plush(edge(0.68), edge(0.75), 0.171, 0.164, (t) => mix(gold, cream, 0.65 * t), 28, 12)
+  plush(edge(0.76), edge(0.91), 0.167, 0.162, (t) => mix('#8874da', '#d6cafe', t), 28, 12)
+  group(label + '手 · 棉花糖', hand)
+  const local = (x, y, z) => wrist.clone().add(vec([x * d, y, z]))
+  egg(
+    local(0, 0.14, 0).toArray(),
+    [0.211, 0.199, 0.13],
+    (u, t) => mix('#afa1db', fur, clamp(t + 0.19, 0, 1)),
+    0,
+    32,
+    18,
+  )
+  const fingers = ['Thumb', 'Index', 'Middle', 'Ring', 'Little']
+  const pads = []
+  for (let i = 0; i < 5; i++) {
+    const j = i - 1
+    const x = [-0.151, -0.05, 0.049, 0.144][j]
+    const len = [0.237, 0.257, 0.23, 0.179][j]
+    const y = [0.256, 0.272, 0.266, 0.24][j]
+    const paths =
+      i === 0
+        ? [
+            local(-0.126, 0.079, 0.046),
+            local(-0.207, 0.123, 0.072),
+            local(-0.267, 0.185, 0.086),
+            local(-0.304, 0.245, 0.102),
+          ]
+        : [0, 0.44, 0.76, 1].map((t) => local(x + t * x * 0.23, y + t * len, 0.018 + t * 0.015))
+    const suffix = i === 0 ? ['Metacarpal', 'Proximal', 'Distal'] : ['Proximal', 'Intermediate', 'Distal']
+    let parent = hand
+    const width = [0.067, 0.06, 0.061, 0.058, 0.054][i]
+    for (let k = 0; k < 3; k++) {
+      parent = bone(prefix + fingers[i] + suffix[k], parent, paths[k])
+      part.joint = parent
+      plush(
+        paths[k],
+        paths[k + 1],
+        width * (1 - k * 0.06),
+        width * (0.94 - k * 0.055),
+        (t, u) => mix('#c7b8ea', fur, 0.72 + 0.21 * t - 0.08 * cos(tau * u)),
+        14,
+        10,
+      )
+    }
+    pads.push([parent, paths[3], width])
+  }
+  group(label + '手 · 櫻花肉球', hand)
+  egg(local(0, 0.139, 0.116).toArray(), [0.115, 0.086, 0.023], pink, 0, 24, 12)
+  for (const sign of [-1, 1])
+    egg(local(0.053 * sign, 0.182, 0.111).toArray(), [0.059, 0.065, 0.022], pink, 0, 16, 10)
+  for (const [joint, tip, radius] of pads) {
+    part.joint = joint
     egg(
-      [d * 0.604 + i * 0.088, 0.814 + 0.016 * i * i, 0.675 - 0.022 * i * i],
-      [0.075, 0.094, 0.078],
-      fur,
-      0.15 * d,
+      tip
+        .clone()
+        .add(vec([0, -0.008, radius * 0.8]))
+        .toArray(),
+      [radius * 0.61, radius * 0.73, radius * 0.22],
+      pink,
+      0,
       14,
-      9,
+      8,
     )
+  }
 }
 group('絨緞領結', false)
 egg([0, 1.359, -0.02], [0.848, 0.219, 0.761], (u, v) => mix('#5a3c9c', '#ba94fa', v), 0, 47, 18)
@@ -423,6 +548,8 @@ gem(0, 1.212, 0.969, 0.109, 0.129, 0, cream)
 gem(0, 0.927, 0.823, 0.058, 0.1, 0, gold)
 for (let i = 0; i < 3; i++) egg([0, 1.019 - i * 0.054, 0.803], [0.016, 0.016, 0.016], gold, 0, 12, 8)
 
+root.updateMatrixWorld(true)
+const skeleton = new T.Skeleton(rig)
 for (const data of parts) {
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(data.pos, 3))
@@ -452,7 +579,7 @@ for (const data of parts) {
     joints = new Uint16Array(n * 4),
     weights = new Float32Array(n * 4)
   for (let i = 0; i < n; i++) {
-    joints[4 * i] = data.follow ? 1 : 0
+    joints[4 * i] = data.skin[i]
     weights[4 * i] = 1
   }
   g.setAttribute('skinIndex', new T.Uint16BufferAttribute(joints, 4))

@@ -237,6 +237,7 @@ function controls(obj) {
   $('restore').onclick = () => {
     obj.restore(initial)
     obj.faceMap = { ...source.faceMap }
+    obj.handMap = { ...source.handMap }
     controls(obj)
     toast('已還原載入時的狀態')
   }
@@ -245,7 +246,13 @@ document.addEventListener('reference-change', () => {
   modelSummary(null)
   for (const id of ['modelTools', 'editActions', 'parts', 'morphs', 'animation', 'skeleton'])
     $(id).hidden = true
-  if (current() && source) workspace = { ...source, state: current().state(), faceMap: current().faceMap }
+  if (current() && source)
+    workspace = {
+      ...source,
+      state: current().state(),
+      faceMap: current().faceMap,
+      handMap: current().handMap,
+    }
   source = null
 })
 export async function loadModel(item) {
@@ -257,9 +264,10 @@ export async function loadModel(item) {
   busy('正在讀取模型…')
   try {
     if (!item.blob || item.blob.size > 150 * 1024 ** 2) throw Error('請使用 150 MB 以內的模型')
-    const { openModel } = await import('./renderer.min.js?v=4')
+    const { openModel } = await import('./renderer.min.js?v=5')
     const obj = await openModel(item.blob, axis, (t) => setTime?.(t))
     obj.faceMap = { ...item.faceMap }
+    obj.handMap = { ...item.handMap }
     if (item.state) obj.restore(item.state)
     attach(obj, item.name)
     if (item.draft) $('tag').textContent = '幾何草稿'
@@ -329,6 +337,7 @@ $('save').onclick = () => {
         thumb: thumb.toDataURL('image/webp'),
         state: obj.state(),
         faceMap: obj.faceMap,
+        handMap: obj.handMap,
         kind: source.draft ? '幾何草稿' : obj.kind,
         draft: source.draft,
         job: source.job,

@@ -1,5 +1,5 @@
 // One explicit camera session. At most one frame is in inference, even on a slow phone.
-export function cameraSession(video, { status, result, failure }) {
+export function cameraSession(video, { mode, status, result, failure }) {
   let stream,
     worker,
     detector,
@@ -50,7 +50,7 @@ export function cameraSession(video, { status, result, failure }) {
     try {
       result(data, performance.now())
     } catch {
-      fail('無法套用表情，請檢查模型的表情與骨骼設定。')
+      fail('無法套用動作，請檢查模型的表情與骨骼設定。')
     }
   }
   async function sendFrame(active, time) {
@@ -76,7 +76,7 @@ export function cameraSession(video, { status, result, failure }) {
       video.readyState < 2 ||
       !video.videoWidth ||
       video.currentTime === lastMediaTime ||
-      time - lastTime < (mainThread ? 62 : 32)
+      time - lastTime < (mainThread ? 62 : mode === 'both' ? 42 : 32)
     )
       return
     lastMediaTime = video.currentTime
@@ -109,9 +109,9 @@ export function cameraSession(video, { status, result, failure }) {
     busy = false
     timeout(60000, '辨識程式載入逾時，請確認網路後重試。')
     try {
-      const { openDetector } = await import('./face-engine.min.js?v=1')
+      const { openDetector } = await import('./face-engine.min.js?v=2')
       if (!running) return
-      const engine = await openDetector()
+      const engine = await openDetector(mode)
       if (!running) return engine.close()
       detector = engine
       ready()
@@ -124,7 +124,7 @@ export function cameraSession(video, { status, result, failure }) {
     timeout(60000, '辨識程式載入逾時，請確認網路後重試。')
     if (!window.Worker || !window.createImageBitmap || !window.OffscreenCanvas) return fallback()
     try {
-      const active = new Worker(new URL('./face-worker.js?v=1', import.meta.url))
+      const active = new Worker(new URL('./face-worker.js?v=2', import.meta.url))
       worker = active
       active.onmessage = ({ data }) => {
         if (!running || worker !== active) return
@@ -137,6 +137,7 @@ export function cameraSession(video, { status, result, failure }) {
         fallback()
       }
       active.onmessageerror = fallback
+      active.postMessage({ mode })
     } catch {
       fallback()
     }
