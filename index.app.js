@@ -25750,12 +25750,16 @@ function oi(e, A = xF) {
   return OhA(e.data.tuning.speech, HhA(e), A);
 }
 const y3 = { start: "23:30", end: "07:30" }, m7 = 30, D3 = 60, _hA = 1380, b3 = 300;
-function Fs(e, A) {
+function Fs(e, A, formats=null) {
   if (!A) return e;
   try {
-    const t = new Intl.DateTimeFormat("en-US", { timeZone: A, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" }).formatToParts(e), i = (s) => Number(t.find((a) => a.type === s)?.value), n = new Date(i("year"), i("month") - 1, i("day"), i("hour"), i("minute"), i("second"));
+    const known=formats?.get(A);
+    const format=known || new Intl.DateTimeFormat("en-US", { timeZone: A, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" });
+    if(formats&&!known)formats.set(A,format);
+    const t = format.formatToParts(e), i = (s) => Number(t.find((a) => a.type === s)?.value), n = new Date(i("year"), i("month") - 1, i("day"), i("hour"), i("minute"), i("second"));
     return Number.isNaN(n.getTime()) ? e : n;
-  } catch {
+  } catch (err) {
+    if(formats)throw err; // Availability cannot substitute the device timezone.
     return e;
   }
 }
@@ -29472,11 +29476,77 @@ function ywEventDecision(e,id,{start,end,interested}) {
   if (!ywEventFree(calendar.at(check),tu.life) || energy<45) return "maybe";
   return interested || social>=50 || (social==null && energy>=65) ? "yes" : "maybe";
 }
+// Calendar adapter for ANGEL.NET's optional, on-demand time suggestions.
+// Three states per half-hour: unavailable, routine only, saved schedule.
+// No plans, titles, coordinates, mood or calendar entries leave the adapter.
+function ywClubHours(e,id,from,count,zones) {
+  const ch=ywMomentAuthor(e,id);
+  // The daily schedule has its own relationship gate. Never request
+  // a phone unlock or accept a borrowed phone as permission to compare.
+  const relation=ywRelOf(e,ch);
+  if (!ch || relation.hidden || relation.muted || !relation.group || ch.data.activeness===0 ||
+      ch.data.proactiveDailyCap===0 || ywSoulPermission(e,ch)!=="running" ||
+      ywAutoOff(ch,"share") || (pi(ch) && !QS("schedule",bg(e,ch,true,false).stage,true)) ||
+      !Number.isSafeInteger(from) || !Number.isInteger(count) || count<1 || count>48) return null;
+  const days=new Map(), zone=ch.data.timezone, tuning=e.data.tuning.inner.life;
+  const born=e.db.get("SELECT created_at FROM characters WHERE id=?",id)?.created_at;
+  if (!Number.isSafeInteger(born))return null;
+  // One conversion table per timezone per request. A later preview or
+  // write always re-reads schedules and constructs its own table.
+  let windows=zones.get(zone);
+  if (!windows) {
+    try {
+      const formats=new Map(),wall=at=>Fs(new Date(at),zone,formats);
+      windows=Array.from({length:count},(_,i)=>{
+        const at=from+i*18e5,local=wall(at),low=local.getHours()*60+local.getMinutes();
+        if(low+30>1440 || wall(at+29*60000)-local!==29*60000)return null;
+        return {local,low};
+      });
+      zones.set(zone,windows);
+    } catch {return null;}
+  }
+  function dayOf(local) {
+    const day=Ye(local);
+    if (days.has(day))return days.get(day);
+    const grid=new Uint8Array(1440);
+    days.set(day,grid);
+    const raw=ywDayRaw(e.db,id,day), stored=raw!=null;
+    // bwA also supplies the deterministic routine used during ordinary
+    // event decisions. Never call the model or create a day for a preview.
+    const list=stored ? st(raw,null) : bwA(e,ch,local);
+    if (!Array.isArray(list) || !list.length || list.length>144 ||
+        !list.every(x=>x && typeof x.activity==="string" && x.activity.trim() &&
+          typeof x.time==="string" && /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(x.time))) return grid;
+    const rows=p7(list), sleep=lJ(rows,ch.data.routine);
+    function value(item) {
+      return ywEventFree({presence:gJ(item.activity)?"busy":"free",item},tuning) ? (stored?2:1) : 0;
+    }
+    // fg() wraps to the last item before the first item of the day.
+    grid.fill(value(rows.at(-1)),0,Bg(rows[0].time));
+    for (let i=0;i<rows.length;i++)
+      grid.fill(value(rows[i]),Bg(rows[i].time),i+1<rows.length?Bg(rows[i+1].time):1440);
+    const start=Bg(sleep.start),end=Bg(sleep.end);
+    if(start>end){grid.fill(0,start);grid.fill(0,0,end);}
+    else if(start<end)grid.fill(0,start,end);
+    return grid;
+  }
+  const cells=new Uint8Array(count);
+  for(let i=0;i<count;i++){
+    if(!windows[i])continue;
+    const {local,low}=windows[i];
+    const day=dayOf(local);
+    let value=2;
+    for(let m=low;m<low+30 && value;m++)value=Math.min(value,day[m]);
+    cells[i]=value;
+  }
+  return {born,cells};
+}
 function ywEventBridge(e) {
   const owner=ywSessionOwner(), epoch=Go(e);
   return { db:e.db,now:()=>e.now().getTime(),id:p=>Ze(p),
     current:()=>epoch===Go(e) && owner===ywSessionOwner() && ywBurstCurrent(e),
     canGenerate:()=>!ywPaused(e),allowed:(a,kind)=>ywAnPermit(e,a,kind),
+    clubHours:(id,from,count,zones)=>ywClubHours(e,id,from,count,zones),
     decideEvent:(id,request)=>ywEventDecision(e,id,request) };
 }
 function ywSoulPlans(e,start,end) {
@@ -49454,6 +49524,10 @@ function ywAnApp(e) {
   // 社團活動（K2，yw-angel.js 的 event／reschedule／rsvp）：讀一個活動（表態、改期版本）、改時間（帶你看到的 ver：落後的 409、同一個時間重送回 duplicate）、
   // 你的表態（yes／maybe／no）。發起活動走 POST /api/an/post（event＋community＋startsAt）。錯誤附 field 和現在的 ver，寫入都包在交易裡。
   const evOut = (c, r) => r == null ? c.json({ error: "找不到這個活動，可能已經取消了" }, 404) : r.error ? c.json({ error: r.error, field: r.field || "", ver: r.ver ?? null }, r.status || 400) : c.json(r);
+  t.post("/api/an/community/:id/slots", wrap(async (c, N, D) => {
+    const input=await c.req.json().catch(()=>null);
+    return out(c,N.clubSlots(D,c.req.param("id"),input));
+  }));
   t.get("/api/an/event/:id", wrap((c, N, D) => evOut(c, N.event(D, c.req.param("id")))));
   t.post("/api/an/event/:id/time", wrap(async (c, N, D) => {
     const b = await body(c);

@@ -941,6 +941,133 @@
     "WHERE e.src='city' AND e.ver=1 AND e.spread<>2 AND r.updated_at>=w.opened_at "+
     "AND NOT EXISTS(SELECT 1 FROM an_blocks b WHERE b.target=a.id) ";
   const WORLD_FROM=WORLD_HISTORY+" AND w.resolved_at IS NULL ";
+  // A private suggestion never creates a post, RSVP, job or invitation.
+  // Persist only the chosen start and duration through write/reschedule.
+  // The short-lived ticket is local to the current database and session.
+  const slotTickets=new WeakMap(), SLOT=30*60000, SLOT_TTL=5*60000;
+  function slotError(error='共同空檔已變更，請重新找時間或改用手動輸入。',status=409) {
+    return {error,status,field:'slot'};
+  }
+  function clubWindow(D,id,p,chosen) {
+    const db=D.db, now=D.now(), c=cfg(db);
+    if(!Number.isSafeInteger(now) || now<=0 || now>864e13-2*DAY ||
+       typeof D.clubHours!=='function' || !participating(D,c))
+      return slotError('請先在 ANGEL.NET 設定允許角色參與社團活動，並確認沒有暫停或進入安靜時段。',403);
+    if(typeof id!=='string' || !id || id.length>128 || !p || typeof p!=='object' || Array.isArray(p) ||
+       !DURATIONS.includes(p.durationMin))return slotError('請確認社團與活動長度。',400);
+    const mine=db.get("SELECT m.created_at AS joined,c.created_at AS opened FROM an_members m "+
+      "JOIN an_communities c ON c.id=m.community AND c.archived_at IS NULL WHERE m.community=? AND m.account='me'",id);
+    if(!mine)return slotError('請先確認社團仍開放且你仍在社團內。',403);
+    const duration=p.durationMin, size=duration/30;
+    let exclude='',oldStart=0;
+    if (p.event!==undefined || p.ver!==undefined) {
+      if(typeof p.event!=='string' || !p.event || p.event.length>128 || !Number.isSafeInteger(p.ver))
+        return slotError('請重新打開要改期的活動。',400);
+      const old=db.get("SELECT e.* FROM an_events e JOIN an_posts p ON e.ref=p.id AND p.event=e.id AND p.community=e.community "+
+        "AND p.author='me' AND p.vis='public' AND p.deleted=0 WHERE e.id=? AND e.community=? AND e.src='user'",p.event,id);
+      const view=old && eventWindow(old,now);
+      if(!old || p.ver!==old.ver || view.phase!=='upcoming' || view.durationMin!==duration)
+        return slotError('活動狀態或時間已變更，請重新打開活動。');
+      exclude=p.event;
+      oldStart=old.starts_at;
+    }
+    const lead=new Date(now+10*60000);
+    const first=chosen ?? (lead.getTime()-(lead.getMinutes()%30)*60000-lead.getSeconds()*1000-lead.getMilliseconds()+SLOT);
+    const count=chosen===undefined?Math.floor((now+DAY-first)/SLOT):size;
+    if(!Number.isSafeInteger(first) || first<=now || first+count*SLOT>now+DAY || count<size || count>48)return slotError();
+    const end=first+count*SLOT;
+    // Only active self-owned members can supply a calendar. No client
+    // supplied actor IDs, borrowed phones or unconfirmed friendships.
+    const roster=db.all("SELECT a.id,a.ai,a.active,a.mine,m.created_at AS joined FROM an_members m "+
+      "JOIN an_accounts a ON m.account=a.id AND a.kind IN ('char','official') AND a.active=1 AND a.ai=1 AND a.mine=1 "+
+      "WHERE m.community=? AND NOT EXISTS(SELECT 1 FROM an_blocks b WHERE b.target=a.id) ORDER BY m.created_at,a.id LIMIT 64",id);
+    const actors=[],zones=new Map();
+    for(const a of roster){
+      if(actors.length===12)break;
+      if(!allowed(D,a,'event'))continue;
+      const data=D.clubHours(a.id,first,count,zones);
+      if(!data || !Number.isSafeInteger(data.born) || data.cells?.length!==count)continue;
+      const cells=Array.from(data.cells,n=>n===2?2:n===1?1:0);
+      actors.push({id:a.id,joined:a.joined,born:data.born,cells,source:a});
+    }
+    if(actors.length<2)return slotError('至少要有兩位允許社團活動、行程可用的自有角色，仍可手動輸入時間。',403);
+    const free=new Uint8Array(count).fill(1);
+    for(let i=0;i<count;i++) {
+      const at=first+i*SLOT, d=new Date(at);
+      // datetime-local cannot represent a repeated clock time uniquely.
+      if (+new Date(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours(),d.getMinutes())!==at) free[i]=0;
+      if(c.quiet?.on)for(let n=0;n<30;n++)if(quietNow(c,at+n*60000)){free[i]=0;break;}
+    }
+    const limits="AND e.id<>? AND e.starts_at>? AND e.starts_at<? ";
+    const args=[exclude,first-MAX_EVENT,end];
+    const overlap=(grid,r)=>{
+      const finish=eventWindow(r,now).endsAt;
+      if(finish>first)grid.fill(0,Math.max(0,Math.floor((r.starts_at-first)/SLOT)),Math.ceil((finish-first)/SLOT));
+    };
+    // Avoid the organiser's existing events in other active clubs too.
+    const booked=db.all("SELECT e.starts_at,e.ends_at FROM an_events e JOIN an_posts p ON p.id=e.ref AND p.event=e.id "+
+      "AND p.author='me' AND p.deleted=0 AND p.vis='public' JOIN an_communities c ON c.id=e.community AND c.archived_at IS NULL "+
+      "JOIN an_members u ON u.community=c.id AND u.account='me' WHERE e.src='user' AND e.spread<>2 "+limits+"LIMIT 257",...args);
+    if(booked.length>256)return slotError('這段時間的活動太多，請先核對行事曆。');
+    for(const row of booked)overlap(free,row);
+    if(worldRoles(D,c) && hasTable(db,'an_world')) {
+      const byId=new Map(actors.filter(a=>allowed(D,a.source,'world')).map(a=>[a.id,a]));
+      const marks=Array(byId.size).fill('?').join(',');
+      const rows=byId.size?db.all('SELECT a.id,e.starts_at,e.ends_at'+WORLD_FROM+limits+'AND r.updated_at BETWEEN ? AND ? AND a.id IN ('+marks+') LIMIT 257',
+        ...args,c.worldSince,now,...byId.keys()):[];
+      if(rows.length>256)return slotError('這段時間的活動太多，請先核對行事曆。');
+      for(const r of rows)overlap(byId.get(r.id).cells,r);
+    }
+    const result=[];
+    for(let i=0;i+size<=count;i++) {
+      const start=first+i*SLOT;
+      if(start===oldStart || free.subarray(i,i+size).includes(0))continue;
+      const match=[];
+      let estimated=false;
+      for(const a of actors) {
+        const range=a.cells.slice(i,i+size);
+        if(range.includes(0))continue;
+        if(range.includes(1))estimated=true;
+        match.push([a.id,a.born,a.joined]);
+      }
+      if(match.length<2)continue;
+      const signature=JSON.stringify([id,mine.opened,mine.joined,c.participateSince,exclude,p.ver,duration,start,match,estimated]);
+      result.push({startsAt:start,available:match.length,estimated,signature});
+    }
+    if(!current(D))return slotError();
+    return {now,result};
+  }
+  function clubSlots(D,id,p) {
+    const scan=clubWindow(D,id,p);
+    if(scan.error)return scan;
+    const {now,result}=scan, db=D.db;
+    // Most available members first, then saved schedules, then earlier dates.
+    result.sort((a,b)=>b.available-a.available || Number(a.estimated)-Number(b.estimated) || a.startsAt-b.startsAt);
+    const slots=[],tickets=slotTickets.get(db)||new Map(),wall=Date.now();
+    const stale=t=>now<t.at || now-t.at>=SLOT_TTL || wall<t.wall || wall-t.wall>=SLOT_TTL;
+    for(const [key,t] of tickets)if(stale(t))tickets.delete(key);
+    for(const {startsAt,available,estimated,signature} of result) {
+      if(slots.some(s=>Math.abs(s.startsAt-startsAt)<p.durationMin*60000))continue;
+      const ticket=D.id('slot_');
+      tickets.set(ticket,{at:now,wall,signature,current:D.current});
+      slots.push({startsAt,available,estimated,ticket});
+      if(slots.length===3)break;
+    }
+    while(tickets.size>48)tickets.delete(tickets.keys().next().value);
+    slotTickets.set(db,tickets);
+    return {slots,durationMin:p.durationMin,ttlMs:SLOT_TTL};
+  }
+  // Run in the same SQLite transaction as the ordinary post or reschedule.
+  // A repeated successful request may still retrieve its original receipt.
+  function checkSlot(D,id,p,start,token) {
+    if(token===undefined)return null;
+    const now=D.now(),wall=Date.now();
+    const proof=typeof token==='string' && slotTickets.get(D.db)?.get(token);
+    if(!proof || !Number.isSafeInteger(start) || now<proof.at || now-proof.at>=SLOT_TTL ||
+       wall<proof.wall || wall-proof.wall>=SLOT_TTL || !current(proof))return slotError();
+    const scan=clubWindow(D,id,p,start);
+    return scan.result?.[0]?.signature===proof.signature ? null : slotError();
+  }
   // Shared by the private character calendar and authorized read views.
   // The reply itself, other members and invitation IDs never leave here.
   // Arrivals become history only after the simulated step is committed.
@@ -1157,6 +1284,8 @@
     if (e.starts_at!=null && e.starts_at<=now) return {error:'這場活動已開始，不能改期',status:409};
     if (e.community && !isMember(db,e.community,ME))return {error:'你已離開這個社團',status:403};
     const duration=eventWindow(e,now).durationMin||60;
+    const conflict=checkSlot(D,e.community,{event:id,ver:cur,durationMin:duration},s.at,p.slot);
+    if(conflict)return conflict;
     db.run('UPDATE an_events SET starts_at = ?, ends_at = ?, ver = ? WHERE id = ?', s.at,s.at+duration*60000,cur + 1, id);
     putRsvp(db, id, ME, { told: cur + 1 }, now);   // 改的人是你：你自己不用再收一次通知
     review(db);
@@ -2089,6 +2218,8 @@
     if (community && !db.get("SELECT 1 FROM an_members WHERE community=? AND account='me'",community))
       return {error:'你已不在這個社群，請重新選擇發布位置。',status:403};
     if (body.event) {
+      const conflict=checkSlot(D,community,{durationMin:duration},starts,body.slot);
+      if(conflict)return conflict;
       var title = clip(body.title || text, 40);
       ev = D.id('ev_');
       db.run("INSERT INTO an_events(id, title, body, src, ref, actors, spread, created_at, community, starts_at, ends_at, ver) VALUES(?,?,?,'user',?,?,0,?,?,?,?,1)", ev, title, clip(text, EVT.body), id, JSON.stringify([ME]), now, community, starts, starts==null ? null : starts+duration*60000);
@@ -3096,7 +3227,7 @@
     sync: sync, tick: tick, review: review, recast: recast, home: home, feed: feed, stories: stories, post: post, account: account, people: people, notes: notes, readNotes: readNotes,
     events: events, communities: communities, community: community, join: join, write: write,
     // 社團活動（K2）：開始時間、你的表態、改時間（版本）、改期通知、開始前提醒；遷移步驟 an:mig:events
-    eventWindow, checkIn, plansFor, roleAgenda, recordVisits, changedPermission, planInvitations:decideEvents,
+    eventWindow, checkIn, clubSlots, plansFor, roleAgenda, recordVisits, changedPermission, planInvitations:decideEvents,
     advanceWorld, chooseWorld,
     event: eventOf, rsvp: rsvp, reschedule: reschedule, eventNotices: eventNotices, eventReminders: eventReminders, tellEvent: tellEvent, REMIND_LEAD: REMIND_LEAD, RSVP_AHEAD: RSVP_AHEAD,
     // 社團（K1）：你建立的社團（建立、編輯、邀請角色、封存／恢復）；遷移步驟 an:mig:clubs

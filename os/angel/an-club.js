@@ -261,9 +261,10 @@
   }
   // 只在活動分頁顯示時排下一個開始或結束時間。抽屜換層、縮小或關閉時撤掉計時器。
   const eventPanels=new WeakMap();
-  let eventTimer, eventVersion=0, eventVisible=true, retired=false;
+  let eventTimer, eventVersion=0, eventVisible=true, retired=false, slotDraft;
   function refreshEvents() {
     clearTimeout(eventTimer);
+    if(slotDraft && (!slotDraft.box.isConnected || !AN.sheetEl.classList.contains('on') || retired || !eventVisible || document.hidden))forgetSlots();
     if (retired || !eventVisible || document.hidden) return;
     const now=Date.now();
     let next=Infinity;
@@ -284,15 +285,16 @@
     if (Number.isFinite(next)) eventTimer=setTimeout(refreshEvents,Math.max(10,Math.min(2147483000,next-now+50)));
   }
   if (AN.W?.on)AN.W.on(ev=>{
+    if(ev?.type==='refresh' && /^(?:all|an:events|an:contacts|an:cfg|privacy|relationship|schedule|characters?)(?:$|:)/.test(ev.scope))forgetSlots();
     if (ev?.type==='refresh' && (ev.scope==='an:events'||ev.scope==='all')) { ++eventVersion;refreshEvents(); }
   });
   if (AN.W?.onVisibility)AN.W.onVisibility(v=>{eventVisible=!!v;refreshEvents();});
-  if (AN.W?.onOwnerChange)AN.W.onOwnerChange(()=>{retired=true;clearTimeout(eventTimer);});
+  if (AN.W?.onOwnerChange)AN.W.onOwnerChange(()=>{retired=true;forgetSlots();clearTimeout(eventTimer);});
   document.addEventListener('visibilitychange',refreshEvents);
-  window.addEventListener('pagehide',()=>clearTimeout(eventTimer));
+  window.addEventListener('pagehide',()=>{forgetSlots();clearTimeout(eventTimer);});
   window.addEventListener('pageshow',refreshEvents);
   const eventObserver=new MutationObserver(refreshEvents);
-  for (const pane of [AN.sheetEl,AN.aside])if(pane)eventObserver.observe(pane,{childList:true,attributes:true,attributeFilter:['hidden']});
+  for (const pane of [AN.sheetEl,AN.aside])if(pane)eventObserver.observe(pane,{childList:true,attributes:true,attributeFilter:['hidden','class']});
   document.addEventListener('click',e=>{if(e.target.closest?.('[data-tab]'))queueMicrotask(refreshEvents);});
   function watchEvents(box,c,reload,version) {
     const at=Math.min(...(c.events||[]).map(e=>e.phase==='upcoming'?e.startsAt:e.phase==='running'?e.endsAt:Infinity));
@@ -386,6 +388,102 @@
       });
     });
   }
+  // Only one editor is active. Revoke its temporary suggestions on hide,
+  // owner change, panel close or settings change. Typed fields stay intact.
+  function forgetSlots() {slotDraft?.invalidate();}
+  function wireSlots(box,c,e,atIn,paint,showErr,isSending) {
+    const find=box.querySelector('[data-find-slots]'), list=box.querySelector('[data-slot-list]');
+    const info=box.querySelector('[data-slot-info]'),length=box.querySelector('#an-ev-length');
+    const summary=box.querySelector('[data-slot-summary]'),accept=box.querySelector('[data-slot-accept]');
+    const duration=()=>e?e.durationMin:Number(length.value);
+    let choice,typed,request,expiration,review=false;
+    const clear=(preserve=false,message='')=>{
+      if(slotDraft?.box===box)slotDraft=null;
+      clearTimeout(expiration);
+      request?.abort();request=null;
+      if(choice&&!preserve)atIn.value=typed;
+      choice=null;
+      info.textContent=message;
+      list.replaceChildren();
+      find.textContent='找共同空檔';
+      find.removeAttribute('aria-busy');
+      paint();
+    };
+    function invalidate(message='畫面或行程已更新，請重新找時間或手動輸入。'){
+      if(choice && typed)review=true;
+      clear(false,message);
+    }
+    accept.addEventListener('click',()=>{review=false;showErr('');paint();});
+    const active=()=>box.isConnected && !document.hidden && !retired && eventVisible && AN.sheetEl.classList.contains('on');
+    function label(t,end) {
+      const a=new Date(t),b=new Date(end),date=d=>(d.getMonth()+1)+'/'+d.getDate(),hh=d=>p2(d.getHours())+':'+p2(d.getMinutes());
+      return date(a)+'（'+WD[a.getDay()]+'）'+hh(a)+' – '+(date(a)!==date(b)?date(b)+' ':'')+hh(b);
+    }
+    async function search(){
+      if(!active() || request || isSending())return;
+      if(choice && typed)review=true;
+      clear();showErr('');
+      const signal=(request=new AbortController()).signal,span=duration();
+      slotDraft={box,invalidate};
+      find.disabled=true;find.setAttribute('aria-busy','true');
+      info.textContent='正在比對社團成員的作息…';paint();
+      try {
+        const data=await AN.api('/api/an/community/'+encodeURIComponent(c.id)+'/slots',
+          {durationMin:span,...(e?{event:e.id,ver:e.ver}:{})},'POST',signal);
+        if(signal.aborted)return;
+        if(!active() || duration()!==span){clear();return;}
+        if(!Array.isArray(data?.slots) || data.durationMin!==span || !Number.isFinite(data.ttlMs))throw Error('請重新開啟社團。');
+        if(!data.slots.length){clear(false,'接下來 24 小時內找不到合適的時段，可以縮短活動或手動選時間。');return;}
+        for(const s of data.slots){
+          if(!s.ticket || !Number.isSafeInteger(s.startsAt) || !Number.isInteger(s.available) || s.available<2 ||
+              parseLocal(localVal(s.startsAt))!==s.startsAt)throw Error('時段格式已變更，請重新查詢。');
+          const button=document.createElement('button'),title=document.createElement('b'),note=document.createElement('span');
+          button.type='button';button.className='an-slot';button.setAttribute('aria-pressed','false');
+          title.textContent=label(s.startsAt,s.startsAt+span*60000);
+          note.textContent=s.available+' 位角色有空 · '+(s.estimated?'含作息估算':'依已排行程');
+          button.append(title,note);
+          button.addEventListener('click',()=>{
+            if(!active() || signal.aborted || !button.isConnected || isSending())return;
+            const reset=choice===s;
+            if(!choice)typed=atIn.value;
+            review=false;
+            choice=reset?null:s;
+            atIn.value=reset?typed:localVal(s.startsAt);
+            for(const b of list.children)b.setAttribute('aria-pressed',String(b===button&&!reset));
+            info.textContent=reset?'已還原你輸入的時間。':'已填入開始時間。再點一次可取消，送出時會重新比對。';
+            showErr('');paint();
+          });
+          list.append(button);
+        }
+        find.textContent='重新查詢';
+        info.textContent='接下來 24 小時 · 選一個時段填入，僅供參考。出席以活動頁為準。';
+        expiration=setTimeout(()=>invalidate('建議已過期，請重新查詢。'),Math.min(data.ttlMs,300000));
+      } catch(err){
+        if(!signal.aborted)clear(false,AN.why(err));
+      } finally {
+        if(request?.signal===signal){request=null;find.removeAttribute('aria-busy');paint();}
+      }
+    }
+    for(const event of ['input','change']){
+      atIn.addEventListener(event,()=>{if(!choice || atIn.value!==localVal(choice.startsAt)){review=false;clear(true);}});
+      length?.addEventListener(event,()=>{if(choice&&typed)review=true;clear();});
+    }
+    find.addEventListener('click',search);
+    return {
+      option:()=>choice?{slot:choice.ticket}:{},
+      busy:()=>!!request||review,
+      invalidate,
+      paint(){
+        const at=parseLocal(atIn.value),span=duration();
+        const caption=at&&span?(review?'原先時間 · ':'')+label(at,at+span*60000):'';
+        if(summary.textContent!==caption)summary.textContent=caption;
+        accept.hidden=!review;
+        accept.disabled=isSending();
+        find.disabled=!!request||isSending();
+        for(const el of [atIn,length,...list.children])if(el)el.disabled=isSending();
+      }
+    };
+  }
   // 發起（e 是 null）或改時間（e 是那個活動）
   function openEventEditor(c, e, done) {
     var box = AN.panel({ title: e ? '改時間' : '發起活動', key: e ? 'club-ev-time' : 'club-ev-new', body: '' }), op = opId(), sending = false;
@@ -395,21 +493,28 @@
       '<div class="an-field"><label for="an-ev-at">開始時間</label><input id="an-ev-at" type="datetime-local" class="an-ev-at" min="' + min + '"' + (e ? ' data-focus value="' + esc(localVal(e.startsAt)) + '"' : '') + '></div>' +
       (e ? '' : '<div class="an-field"><label for="an-ev-length">活動長度</label><select id="an-ev-length" class="an-ev-at">'+
         [30,60,90,120,180].map(n=>'<option value="'+n+'"'+(n===60?' selected':'')+'>'+n+' 分鐘</option>').join('')+'</select></div>')+
+      '<div class="an-ev-slots"><button class="an-btn ghost" type="button" data-find-slots>找共同空檔</button>'+
+      '<small class="an-hint">比對最多 12 位已授權的自有角色。只顯示人數，未排的日子用作息估算，不會自動報名。</small>'+
+      '<p class="an-hint" data-slot-info role="status"></p><div data-slot-list></div></div>'+
       (e ? '' : '<div class="an-field"><label for="an-ev-d">說明（選填）</label><textarea id="an-ev-d" class="an-cl-about" maxlength="200" rows="3" placeholder="地點、要帶什麼、想找誰一起"></textarea><span class="an-count" data-dc aria-live="polite"></span></div>') +
       '<p class="an-hint">' + (e ? '改了之後，每位成員只會收到最新時間的一則通知；改期前的表態會標成「改期前」，成員會照新的時間重新回覆（AI 生成）。'
         : '活動貼文會發在「' + esc(c.name) + '」的討論裡，城市新聞也會報導（活動一律公開）。開啟模型回覆時，模型可能讀取名稱、時間和說明。規則模擬不產生留言。') + '</p>' +
+      '<p class="an-slot-summary" data-slot-summary aria-live="polite"></p>'+
+      '<button class="an-btn ghost" type="button" hidden data-slot-accept>確認沿用原先時間</button>'+
       '<p class="an-sp-err" data-err role="alert" hidden></p><div class="an-btns"><button type="button" class="an-btn wide an-cl-b" data-save>' + (e ? '儲存新的時間' : '發起活動') + '</button></div>';
     var nIn = box.querySelector('#an-ev-n'), atIn = box.querySelector('#an-ev-at'), dIn = box.querySelector('#an-ev-d'), save = box.querySelector('[data-save]'), err = box.querySelector('[data-err]');
     function showErr(m, el) { err.textContent = m || ''; err.hidden = !m; if (el) try { el.focus(); } catch (x) { /* 略過 */ } }
     function paint() {
       if (nIn) box.querySelector('[data-nc]').textContent = chars(nIn.value.trim()) + ' / 40';
       if (dIn) box.querySelector('[data-dc]').textContent = chars(dIn.value) + ' / 200';
-      save.disabled = sending || (nIn && !nIn.value.trim()) || !atIn.value;
+      slots.paint();
+      save.disabled = sending || slots.busy() || (nIn && !nIn.value.trim()) || !atIn.value;
       // WebKit can lose a tap if the previous input's blur/change
       // replaces the button's text node between pointerdown and click.
       const label = sending ? '送出中…' : e ? '儲存新的時間' : '發起活動';
       if (save.textContent !== label) save.textContent = label;
     }
+    const slots=wireSlots(box,c,e,atIn,paint,showErr,()=>sending);
     [nIn, atIn, dIn].forEach(function (el) { if (el) { el.addEventListener('input', function () { showErr(''); paint(); }); el.addEventListener('change', paint); } });
     save.addEventListener('click', function () {
       if (save.disabled) return;
@@ -418,8 +523,8 @@
       if (at <= Date.now()) { showErr('開始時間要在現在之後', atIn); return; }
       if (e && at === e.startsAt) { showErr('時間沒有變', atIn); return; }
       sending = true; paint();
-      var req = e ? AN.api('/api/an/event/' + encodeURIComponent(e.id) + '/time', { startsAt: at, ver: e.ver })
-        : AN.api('/api/an/post', { event: true, community: c.id, title: nIn.value.trim(), text: (dIn.value.trim() || nIn.value.trim()), startsAt: at, durationMin:Number(box.querySelector('#an-ev-length').value), vis: 'public', operationId: op });
+      var req = e ? AN.api('/api/an/event/' + encodeURIComponent(e.id) + '/time', { startsAt: at, ver: e.ver, ...slots.option() })
+        : AN.api('/api/an/post', { event: true, community: c.id, title: nIn.value.trim(), text: (dIn.value.trim() || nIn.value.trim()), startsAt: at, durationMin:Number(box.querySelector('#an-ev-length').value), vis: 'public', operationId: op, ...slots.option() });
       req.then(function (r) {
         sending = false;
         if (box.isConnected) AN.closeSheet();
@@ -430,6 +535,7 @@
         sending = false;
         if (!box.isConnected) return;
         paint();
+        if (er?.status===409 && slots.option().slot)slots.invalidate();
         showErr('沒有' + (e ? '改成' : '發起') + '：' + AN.why(er), er && er.data && er.data.field === 'startsAt' ? atIn : null);
         if (er && er.status === 409 && done) done();   // 別處先改過：背後的社團頁先換成最新的
       });
