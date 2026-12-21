@@ -223,8 +223,10 @@ test('editing the same draft in two tabs offers a copy instead of overwriting', 
   await click('save')
   await page.waitForFunction(() => document.querySelector('#saved').textContent === '已儲存')
   await other.fill('#name', '第二份編輯')
-  await other.locator('[data-action=save]').click()
-  await other.locator('[data-action=saveCopy]').click()
+  // The editor auto-saves after 480ms. On a busy device it may have
+  // opened the conflict dialog before a second click reaches the toolbar.
+  // Wait for the actual stale revision response and verify both copies.
+  await other.locator('#modal[open] [data-action=saveCopy]').click()
   await other.waitForFunction(() => document.querySelector('#name').value.includes('副本'))
   await click('projects')
   await page.locator('#dialogbody', { hasText: '第二份編輯 副本' }).waitFor()
