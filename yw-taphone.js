@@ -646,14 +646,20 @@
     }
     return out;
   }
-  function peerTranscript(row,link) {
+  function peerTranscript(row,link,permit) {
     if(!link?.grant || !row || row.a===row.b || ![row.a,row.b].every(k=>k===link.a || k===link.b))return null;
     let lines;
     try {lines=JSON.parse(row.lines);} catch {return null;}
     if(!Array.isArray(lines) || !lines.length || lines.length>80 || aiChatSrc(lines)!=='ai')return null;
     const mark=lines[0]?.link;
-    if(mark!==undefined ? mark?.v!==1 || mark.key!==link.key || mark.grant!==link.grant :
-        (link.grant!=='direct' || link.source==='meeting' || row.created_at<link.born))return null;
+    if(mark!==undefined) {
+      if(mark?.key!==link.key || mark.grant!==link.grant)return null;
+      // An outing is a second, revocable grant. Older phone readers with
+      // no live occurrence check cannot open this record.
+      if(mark.v===2){
+        if(typeof mark.scene!=='string' || !mark.scene || typeof permit!=='function' || permit(mark.scene)!==true)return null;
+      }else if(mark.v!==1 || Object.hasOwn(mark,'scene'))return null;
+    }else if(link.grant!=='direct' || link.source==='meeting' || row.created_at<link.born)return null;
     if(!lines.every(l=>l && [row.a,row.b].includes(l.speaker) && typeof l.text==='string' &&
         l.text.trim() && l.text.length<=1000))return null;
     return lines.map(l=>({self:l.speaker===link.a,text:l.text}));

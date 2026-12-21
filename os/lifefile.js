@@ -1017,7 +1017,7 @@
     if(!s)return;
     clearTimeout(s.timer);
     s.ctrl?.abort();
-    s.data=null;
+    s.data=s.approval=null;
     $('lf-sheet-b').replaceChildren();
   }
   function socialLeave() {
@@ -1046,8 +1046,9 @@
       return '<li><div class="lf-out-row"><time datetime="'+iso(r.at)+'">'+esc(ymd(r.at)+' · '+hm(r.at))+'</time>'+
         '<span>'+(r.source==='club'?'社團':'世界')+'</span></div>'+
         '<button type="button" data-a="out-source" data-i="'+i+'"><bdi>'+esc(r.title)+'</bdi><span>看原文 '+svg('right')+'</span></button>'+
-        (r.peer?'<p class="lf-out-peer">和 '+socialPeer(r.peer)+' 相遇'+
-          (r.peer.meeting>1?' · 期間第 '+r.peer.meeting+' 次':'')+'</p>':'')+'</li>';
+        (r.peer?'<div class="lf-out-pair"><p class="lf-out-peer">和 '+socialPeer(r.peer)+' 相遇'+
+          (r.peer.meeting>1?' · 期間第 '+r.peer.meeting+' 次':'')+'</p>'+
+          '<button type="button" class="lf-link" data-a="out-topic" data-i="'+i+'" aria-label="聊聊這場 · '+esc(r.title)+'">聊聊這場</button></div>':'')+'</li>';
     };
     return '<div class="lf-out-filter" role="group" aria-label="篩選足跡">'+Object.keys(choices).map(k=>
       '<button type="button" data-a="out-filter" data-filter="'+k+'" aria-pressed="'+(s.filter===k)+'">'+choices[k]+' '+count(k)+'</button>').join('')+'</div>'+
@@ -1064,18 +1065,20 @@
       '<div class="lf-acts">'+socialButton('angel','開啟 ANGEL.NET')+socialButton('retry','重新檢查')+'</div>';
     const remove='<details class="lf-out-rights"><summary>顯示範圍與關閉</summary>'+
       '<p class="lf-muted">只在生命檔案整理模擬出席。雙方都開啟且有相遇紀錄，才顯示名字和這段期間內的次數。同名編號只用於本次檢視。</p>'+
-      '<p class="lf-foot">關閉後，雙方的相遇都會隱藏。原活動紀錄保留，再開啟從當下算起。</p>'+
+      '<p class="lf-foot">關閉後，雙方的相遇與用這些足跡生成的對話都會隱藏。原活動紀錄保留，再開啟從當下算起。</p>'+
       socialButton('off','關閉這位角色的足跡')+'</details>';
     if(!where){socialBody(who+(p.enabled?remove:'')+noData);return;}
     if(!p.enabled){
       socialBody(who+'<p class="lf-note">查看'+name+'出席過的'+where+'。只收錄在本機模擬、目前仍公開的活動。</p>'+
-        '<p class="lf-note">兩位角色都開啟後，才會在相遇紀錄中看到彼此的名字。這裡不會替你發文、讀取私訊或呼叫模型。</p>'+
+        '<p class="lf-note">兩位角色都開啟後，才會在相遇紀錄中看到彼此的名字。開啟足跡不會發文、讀取私訊或呼叫模型。要用相遇生成對話，需另外確認。</p>'+
         (p.first?'':'<p class="lf-note">先前關閉的紀錄會保持隱藏。</p>')+
         '<div class="lf-acts">'+socialButton('start','從現在開啟',true)+(p.first?socialButton('history','開啟並顯示近 30 天'):'')+'</div>');
       return;
     }
     const since=p.since<=p.now-30*864e5?'近 30 天':ymd(p.since)+' '+hm(p.since)+' 起';
-    socialBody(who+'<p class="lf-out-range">'+esc(since)+' · '+where+' · 本機模擬</p>'+remove+socialList(s));
+    const notice=s.notice?'<p class="lf-note lf-out-info" role="status">'+esc(s.notice)+'</p>':'';
+    s.notice='';
+    socialBody(who+'<p class="lf-out-range">'+esc(since)+' · '+where+' · 本機模擬</p>'+notice+remove+socialList(s));
   }
   function socialFailure(s,message) {
     s.data=null;
@@ -1108,7 +1111,7 @@
     s.ctrl?.abort();
     const ctrl=s.ctrl=new AbortController(), current=()=>socialLive(s) && !ctrl.signal.aborted && s.ctrl===ctrl;
     s.writing=write;
-    s.data=null;
+    s.approval=s.data=null;
     const body=$('lf-sheet-b'), focus=body.contains(document.activeElement), path=lifeUrl(s.id)+'/social';
     const details=action==='refresh' && body.querySelector('details')?.open;
     body.scrollTop=0;
@@ -1132,6 +1135,7 @@
       if(!Array.isArray(r?.sources) || !Array.isArray(r?.items) || typeof r.enabled!=='boolean' || r.name!==S.d.name)
         throw Error();
       s.data=r;
+      s.openedAt=Date.now();
       if(action!=='refresh' || !s.filter || !r.enabled || !r.sources.length)s.filter='all';
       socialPaint(s);
       const rights=body.querySelector('details');
@@ -1147,6 +1151,91 @@
         write?'無法確認設定是否已儲存，請重新讀取。':'讀不到社交足跡，請重試或重新開啟生命檔案。');
     } finally { if(current())s.writing=false; }
   }
+  const socialHints={
+    off:'角色私聊目前關閉。可到「誰可以主動找你」查看「角色之間會私下聊天」。這是所有角色的總開關，開啟後查看角色手機可能使用 AI 額度。',
+    phones:'雙方都要固定開放角色手機和聊天紀錄，並允許私聊。臨時借閱不適用。',
+    latest:'目前的來往許可只適用於最近一次相遇。請從這兩位角色最近的共同活動開啟。',
+    allow:'這兩位角色目前未允許來往。可以先查看這一對的設定。查看或調整來往都不會生成對話。',
+    quiet:'現在是安靜時段，稍後再來。',
+    paused:'目前無法生成。請確認雙方都開啟自主活動、主動聯絡與分享，且每日上限大於零。',
+    model:'尚未接上可用的模型。請到「AI 設定」確認服務。',
+    limit:'今天的名額已用完、間隔太短，或仍有生成在處理。中斷後請等兩分鐘，再從原本的角色和活動重試。',
+    exhausted:'今天的手機重試次數已用完。',
+    past:'這場已有對話，已超過三天的查看期限，不會再次生成。'
+  };
+  async function socialTopic(index,op='preview') {
+    const s=social;
+    if(!s || !socialLive(s) || !s.data || s.writing)return;
+    const item=s.data.items[index], toggle=op==='toggle', write=op==='generate' || toggle;
+    const ticket=write?s.approval:s.data;
+    if(!item?.peer || !ticket?.token || write && (ticket.index!==index || ticket.action!==op))return;
+    s.approval=null;
+    clearTimeout(s.timer);
+    s.ctrl?.abort();
+    const ctrl=s.ctrl=new AbortController(),current=()=>socialLive(s) && !ctrl.signal.aborted && s.ctrl===ctrl;
+    const path=lifeUrl(s.id)+'/social/',body=$('lf-sheet-b');
+    const back=socialButton('back','回到足跡'), manage=socialButton('permission','來往設定');
+    const self='<bdi>'+esc(s.data.name)+'</bdi>',other=socialPeer(item.peer);
+    const names=self+' 和 '+other;
+    const head='<div class="lf-out-head"><strong>'+names+'</strong><span>角色私聊</span></div>'+
+      '<p class="lf-out-range">'+esc(ymd(item.at))+' · <bdi>'+esc(item.title)+'</bdi></p>';
+    const show=(html,focus='back')=>{
+      socialBody(html);
+      body.scrollTop=0;
+      body.querySelector('[data-a="out-'+focus+'"]')?.focus({preventScroll:true});
+    };
+    s.writing=write;
+    show('<p class="lf-wait" role="status"><i></i>'+(toggle?'正在儲存來往設定…':write?'正在生成對話…':'正在核對兩支手機…')+'</p>'+
+      (toggle?'':write?'<p class="lf-note">停止後不再接收這次結果。已送出的請求仍可能計費。</p>'+socialButton('back','停止並返回'):back));
+    try{
+      const view=await api(path+op,{body:{token:ticket.token,index},signal:ctrl.signal});
+      if(!current())return;
+      let expires=60000;
+      if(view.state==='blocked' && Object.hasOwn(socialHints,view.reason)){
+        const link=['off','paused','quiet'].includes(view.reason)?socialButton('policy','主動聯絡設定'):
+          op==='preview' && ['allow','past','limit','model','exhausted'].includes(view.reason)?manage:'';
+        show(head+'<p class="lf-note lf-out-info" role="status">'+esc(socialHints[view.reason])+'</p><div class="lf-acts">'+link+back+'</div>');
+      }else if(op==='permission' && view.state==='permission' && typeof view.token==='string' && Number.isSafeInteger(view.until)){
+        const source=view.source==='meeting'?'這次相遇':view.source==='friend'?'雙方已確認為好友':'已有角色關係';
+        s.approval={token:view.token,index,action:'toggle'};
+        expires=view.until-Date.now()-200;
+        show(head+'<p class="lf-note lf-out-info"><b>'+(view.enabled?'已允許來往':'尚未允許來往')+'</b> · '+source+
+          '<br>與「TA 的手機 → 聯絡人與紀錄 → 角色來往」共用同一份設定。</p>'+
+          (view.enabled?'<p class="lf-note">停止後，兩人的舊對話會隱藏，也不再生成新對話。重新允許不會重開舊紀錄。</p>':
+          '<p class="lf-note">允許後，打開角色手機可能使用 AI 額度，提供雙方的名字、人設、語氣、興趣、關係和近期交談次數給模型。'+
+          (view.source==='meeting'?'換成新相遇後需要再次確認。':'這份許可會用在這兩人的日常來往。')+'</p>'+
+          '<p class="lf-note">這一步只改設定。要讓兩人聊這場活動，還要另外確認生成。</p>')+
+          '<div class="lf-acts">'+socialButton('toggle',view.enabled?'確認停止來往':'確認允許來往',true)+back+'</div>');
+      }else if(toggle && view.state==='changed'){
+        s.writing=false;
+        s.notice=view.enabled?'已允許來往。若想生成對話，請再點「聊聊這場」。':'這兩位角色已停止來往，舊對話已隱藏。';
+        return socialLoad('refresh');
+      }else if(op==='preview' && view.state==='ready' && typeof view.token==='string' &&
+          view.count===item.peer.meeting && typeof view.topic==='string' && Number.isSafeInteger(view.until)){
+        s.approval={token:view.token,index,action:'generate'};
+        expires=view.until-Date.now()-200;
+        show(head+'<p class="lf-note lf-out-info"><b>'+esc(view.topic)+'</b> · 期間第 '+view.count+
+          ' 次相遇<br>只從足跡提供活動類別、主題和次數。標題、原文和行程不會送出。</p>'+
+          '<p class="lf-note">使用'+self+'目前的 AI 服務。另會提供兩人的名字、人設、語氣、興趣、彼此關係與近期交談次數。請先確認設定裡沒有私人資料。</p>'+
+          '<p class="lf-note">對話寫入你的餘溫存檔，兩支角色手機可查看三天。每位角色每天限一段，不會發到真人群組。</p>'+
+          '<p class="lf-note"><b>'+(view.retry?'重試會使用一次手機重試次數，並可能再次計費。':'本次生成可能消耗 AI 額度。')+'</b></p>'+
+          '<div class="lf-acts">'+socialButton('generate',view.retry?'確認重試':'確認生成',true)+manage+back+'</div>');
+      }else if(view.state==='saved'){
+        show(head+'<p class="lf-note lf-out-info" role="status">已存到兩位角色的手機，三天內可以重看。查看不消耗 AI 額度。</p>'+
+          '<div class="lf-acts">'+socialButton('read','查看對話',true)+manage+back+'</div>','read');
+      }else if(op==='transcript' && view.state==='read' && Array.isArray(view.lines) && view.lines.length && Number.isSafeInteger(view.at)){
+        const list=view.lines.map(l=>'<li class="'+(l.self?'lf-out-self':'lf-out-other')+'"><b>'+(l.self?self:other)+
+          '</b><p dir="auto">'+esc(l.text)+'</p></li>').join('');
+        expires=Math.min(expires,view.at+3*864e5-(s.data.now+(Date.now()-s.openedAt)));
+        show(head+'<p class="lf-foot">AI 模擬 · '+esc(ymd(view.at)+' '+hm(view.at))+'</p><ol class="lf-out-lines">'+list+'</ol>'+back);
+      }else throw Error();
+      s.timer=setTimeout(()=>{if(current())socialLoad('refresh');},Math.max(0,expires));
+    }catch(err){
+      if(!current())return;
+      socialFailure(s,err?.status===409?'授權或相遇紀錄已更新，請重新選擇。':
+        toggle?'無法確認來往設定是否已儲存，請重新讀取。':write?'無法確認已儲存。請重新讀取，核對有沒有對話後再決定是否重試。':'暫時無法查看，請重新核對。');
+    }finally{if(current())s.writing=false;}
+  }
   function socialAction(a,b) {
     if(a==='out-open'){
       if(sheetOn || !S.d || !S.id || parked || covered || document.hidden)return;
@@ -1156,6 +1245,13 @@
       socialLoad();
     } else if(social && socialLive(social) && b.isConnected){
       if(a==='out-retry')socialLoad();
+      else if(a==='out-back')socialLoad('refresh');
+      else if(a==='out-topic')socialTopic(social.selected=Number(b.dataset.i));
+      else if(a==='out-permission')socialTopic(social.selected,'permission');
+      else if(a==='out-toggle')socialTopic(social.selected,'toggle');
+      else if(a==='out-policy'){socialLeave();S.stale=true;W.go('Proactive.html');}
+      else if(a==='out-generate')socialTopic(social.selected,'generate');
+      else if(a==='out-read')socialTopic(social.selected,'transcript');
       else if(a==='out-angel')socialGo();
       else if(a==='out-filter' && social.data && ['all','met','again'].includes(b.dataset.filter)){
         social.filter=b.dataset.filter;
@@ -1325,6 +1421,9 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); else socialLeave(); });
   window.addEventListener('wos:discard', () => { socialLeave(); retired = true; if (job) job.abort(); if (draftJob) draftJob.abort(); if (io) io.disconnect(); });
   window.addEventListener('pagehide', (e) => { socialLeave(); if (!e.persisted) { retired = true; if (job) job.abort(); if (draftJob) draftJob.abort(); } });
+  if (W?.listenHost) W.listenHost('yw:phone-permission',()=>{
+    if(social && socialLive(social))socialLoad('refresh');
+  });
   if (W && W.on) W.on((ev) => {
     if (!ev || !S.id) return;
     if(social && !social.writing && (ev.type==='autonomy' || ev.type==='refresh' &&

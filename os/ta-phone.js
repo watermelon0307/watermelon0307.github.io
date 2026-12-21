@@ -1315,7 +1315,7 @@
   if (W && W.on) W.on(function (event) {
     if (event?.type !== 'refresh' || !ownerCurrent()) return;
     if (app==='calendar' && /^(?:an:|all$|characters|social|feed|life:calendar|life:share|privacy|pause|proactive)/.test(event.scope||'')) refreshCalendar();
-    if (['an:contacts','an:events','an:world','all','characters','social','feed','privacy','pause','proactive'].includes(event.scope)) {
+    if (['an:contacts','an:events','an:world','life:outings','all','characters','social','feed','privacy','pause','proactive'].includes(event.scope)) {
       syncChatlog();
       if (app === 'directory' && watching) openDirectory(directory && directory.mode);
     }

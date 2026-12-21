@@ -933,7 +933,12 @@
     const c=db.getSetting(K.cfg,null);
     if((!c?.participate && !c?.worldActors) || !hasTable(db,'an_rsvp'))return;
     const where=id ? ' AND account=?' : '', filter=club ? ' AND community=?' : '';
-    qr(db,"UPDATE an_rsvp SET updated_at=? WHERE account<>'me' AND state='yes' AND updated_at<?"+where+
+    // A committed visit is not pending. Re-dating its RSVP when the owner
+    // adjusts proactive settings would make the visit precede its own consent.
+    const pending=hasTable(db,'an_visits') ?
+      " AND NOT EXISTS(SELECT 1 FROM an_visits v WHERE v.event=an_rsvp.event AND v.ver=an_rsvp.ver "+
+      "AND v.account=an_rsvp.account AND v.source='rule')" : '';
+    qr(db,"UPDATE an_rsvp SET updated_at=? WHERE account<>'me' AND state='yes' AND updated_at<?"+where+pending+
       " AND event IN (SELECT id FROM an_events WHERE starts_at>? AND spread<>2"+filter+")",
       [at,at,...(id?[id]:[]),at-MAX_EVENT,...(club?[club]:[])]);
   }
@@ -1193,7 +1198,7 @@
   }
   // 生命檔案的社交足跡只投影已結束的模擬出席。報名、同一場露面和關係分數均不能證明相遇。
   // 對方也要能從自己那一邊通過相同的授權、表態、入社與出席查核。查不到對方時只顯示本人的活動。
-  function roleOutings(D,id,refs) {
+  function roleOutings(D,id,refs,meetings) {
     const empty=()=>({sources:[],items:[]});
     if(!id || typeof D?.current!=='function' || !current(D) || typeof D.allowed!=='function' ||
         typeof D.outing!=='function')return empty();
@@ -1234,7 +1239,8 @@
       const list=db.all("WITH mine AS (SELECT event,ver,account,peer,arrived_at,until_at FROM an_visits "+
         "WHERE account=? AND source='rule' AND arrived_at>=? AND until_at>arrived_at AND until_at<=? "+
         "ORDER BY arrived_at DESC,event LIMIT 96), "+
-        "ok AS (SELECT a.id AS who,e.id AS ev,e.ver,e.title,e.starts_at,e.ends_at,e.spread,p.id AS post_id,p.basis,r.updated_at"+base+
+        "ok AS (SELECT a.id AS who,e.id AS ev,e.ver,e.title,e.starts_at,e.ends_at,e.spread,p.id AS post_id,p.basis,"+
+        (source==='club'?'c':'w')+".topic AS topic,r.updated_at"+base+
         " AND NOT EXISTS(SELECT 1 FROM an_blocks b WHERE b.target=p.author) AND p.kind<>'story' "+
         "AND e.id IN (SELECT event FROM mine) AND (a.id=? OR a.id IN (SELECT peer FROM mine)) "+
         "AND r.updated_at BETWEEN 1 AND ?) "+
@@ -1256,6 +1262,17 @@
         if(other && valid(other,r.other_at,r.other_end) && r.other_end<=end && Number.isSafeInteger(r.accepted) &&
             r.other_at>=Math.max(r.starts_at,r.accepted) && bothFrom>=Math.max(self.g.since,other.g.since,since) &&
             permits(other,kind))item.peer=r.other;
+        // Only internal phone checks get the symmetric pair evidence. A subject
+        // is always a fixed taxonomy label. Never send event or community text.
+        if(item.peer && meetings && self.g.version && other.g.version){
+          const ordered=[[id,at,until,self.g.version],[r.other,r.other_at,r.other_end,other.g.version]];
+          if(id>r.other)ordered.reverse();
+          const tag=interestOf(r.topic);
+          const topic=isTopic(tag)?topicName(tag):(source==='club'?'社團交流':'城市文化');
+          const proof=String(Math.max(at,r.other_at)).padStart(16,'0')+JSON.stringify([r.ev,r.ver,bothFrom]);
+          meetings.set(item,{peer:r.other,proof,topic,source,
+            key:JSON.stringify([source,since,r.ev,r.ver,r.post_id,topic,ordered])});
+        }
         // Only the in-memory confirmation can map a tapped row to its original post.
         refs?.set(item,JSON.stringify([r.post_id,r.ev,r.ver,at,title]));
         rows.push(item);
