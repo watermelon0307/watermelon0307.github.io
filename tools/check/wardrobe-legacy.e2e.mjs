@@ -86,9 +86,28 @@ await withAngel(
           (await A.look(id, same.id)).portrait?.size === photo.byteLength &&
           fresh.items.length === 2 &&
           !!(await A.look(id, fresh.items[0].id))
-        const kept = await A.changeLook(id, 6, 'remove', { id: same.id })
+        const renamed = await A.changeLook(id, 6, 'rename', { id: same.id, name: '星帆' })
+        checks.retainKey =
+          renamed.items.some((x) => x.id === same.id && x.name === '星帆') &&
+          !!(await A.data([...legacy, same.id]))
+        const c = document.createElement('canvas')
+        c.width = 1
+        c.height = 2
+        const image = await new Promise((ok) => c.toBlob(ok, 'image/png'))
+        const tiny = await image.arrayBuffer()
+        const migrated = await A.changeLook(id, 7, 'update', { id: same.id, portrait: tiny })
+        const size = async (previous) => (await A.look(id, same.id, { previous })).portrait.size
+        checks.migrated =
+          migrated.items.some((x) => x.id === same.id && x.previousAt === same.at && !x.legacy) &&
+          !(await A.data([...legacy, same.id])) &&
+          (await size(true)) === photo.byteLength &&
+          (await size(false)) === tiny.byteLength
+        await A.changeLook(id, 8, 'restore', { id: same.id })
+        checks.swap = (await size(false)) === photo.byteLength && (await size(true)) === tiny.byteLength
+        const kept = await A.changeLook(id, 9, 'remove', { id: same.id })
         checks.removed =
-          kept.rev === 7 &&
+          kept.rev === 10 &&
+          (await refused(() => A.look(id, same.id, { previous: true }))) &&
           kept.items.length === 1 &&
           (await refused(() => A.look(id, same.id))) &&
           !(await A.data([...legacy, same.id]))
