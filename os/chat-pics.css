@@ -21,6 +21,8 @@
 .pk-ft { position: relative; z-index: 0; display: flex; align-items: center; gap: 0; height: 40px; }
 .pk-ft::before { content: ""; position: absolute; z-index: -1; inset: 4px 0; border-radius: 999px; background: var(--c-sheet, #1A2240); box-shadow: inset 0 0 0 1px var(--c-line-2, rgba(190, 215, 255, .22)); }
 .pk-b, .pk-t { height: 40px; min-width: 40px; padding: 0; border: 0; background: none; color: var(--c-ink, #EAF1FF); font: 600 13px/1 -apple-system, "PingFang TC", "Noto Sans TC", system-ui, sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; display: inline-grid; place-items: center; border-radius: 20px; }
+/* 底色在偽元素上即時切換，文字和箭頭同幀換色，保留按壓回饋。 */
+.pk-ft .pk-b, .pk-ft .pk-t { transition-property: transform, opacity; }
 .pk-b svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .pk-n { min-width: 34px; text-align: center; font: 600 12px/1 -apple-system, "PingFang TC", sans-serif; font-variant-numeric: tabular-nums; color: var(--c-ink, #EAF1FF); }
 .pk-t { position: relative; padding: 0 14px; color: var(--c-ink, #EAF1FF); }
