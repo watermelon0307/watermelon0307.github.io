@@ -478,7 +478,7 @@ async function checkChat(expected) {
     }
     if (finder && expected===build) {
       report.finder=await finder.verify(page,build,()=>boot(build));
-      pass('離線升級後能從搜尋回到生命檔案、虛擬文件和私聊原文，重開後不留查詢');
+      pass('離線升級後能從搜尋開啟生命檔案、虛擬文件和私聊原文，改過的待辦重開仍在，不留查詢');
     }
     if (stage && expected===build) {
       report.stage=await stage.verify(page,build,report.originalActor,()=>boot(build));
@@ -923,7 +923,6 @@ try {
   if (agent) report.originalAgent=await agent.prepare(page,old);
   if (widgets) report.originalWidgets=await widgets.prepare(page,old);
   if (artworks) report.originalTheme=await artworks.prepare(page,old);
-  if (finder) await finder.prepare(page);
   if (stage) report.originalActor=await stage.prepare(page,old);
   if (casebook) await casebook.prepare(page,old);
   if (knowledge) await knowledge.prepare(page,old);
@@ -941,6 +940,8 @@ try {
   if (fm) await fm.prepare(page,old);
   if (air) await air.prepare(page,old);
   if (workspace) report.workspaceBefore=await workspace.prepare(page,old);
+  // Finder explicitly visits Workspace. Keep its cold-cache assertion first.
+  if (finder) await finder.prepare(page);
   if (weekApp) {
     await page.evaluate(async()=>{
       const {db}=YWVecMemApp,at=Date.now()-60000;
@@ -980,6 +981,16 @@ try {
   await checkChat(old);
   pass('更新期間主程式 503，保留可離線開啟的舊版');
   await page.goto(base+'/check.html');
+  if(finder){
+    for(drop of ['os/finder/panel.mjs','os/finder/catalog.mjs','os/workspace.js','os/todo-core.js']){
+      assert.equal(await update(),'redundant',drop+' 缺檔不可切換新版');
+      assert.equal((await shell(build)).files,0);
+      assert.deepEqual((await shell(old)).missing,[]);
+    }
+    await checkChat(old);
+    await page.goto(base+'/check.html');
+    pass('搜尋、工作空間及待辦模組更新中斷均保留可啟動的舊版');
+  }
   if(academy){
     drop='os/academy/core.mjs';
     assert.equal(await update(),'redundant','學院升級不完整，應保留舊版');
