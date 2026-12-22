@@ -44828,20 +44828,68 @@ async function ywGuestReply(A,c,E,d,L) {
     const legacy=()=>readRoom("ai",{p_context:true});
     let claimed=E.guestKey!==undefined;
     if(claimed && (typeof E.guestKey!=="string" || !E.guestKey || E.guestKey.length>80))return skip();
-    let res=await (claimed ? readRoom("begin_turn",{p_key:E.guestKey,p_epoch:E.epoch,
-      p_origin:E.origin??E.messageId,p_trigger:E.messageId}) : legacy());
+    const reserve=()=>readRoom("begin_turn",{p_key:E.guestKey,p_epoch:E.epoch,
+      p_origin:E.origin??E.messageId,p_trigger:E.messageId});
+    let res=await (claimed ? reserve() : legacy());
     if(claimed && res.status===404 && (await res.json().catch(()=>null))?.code==="PGRST202"){
       if(!current())return skip();
       claimed=false;
       res=await legacy();
     }
     if (!res.ok) return c.json({ error: "請確認所有成員同意 AI 讀取本聊天室" }, 403);
-    const scope = await res.json();
-    if (!current() || scope?.consent !== true || scope.enabled !== true ||
-      claimed && (scope.claimed!==true || !/^[0-9a-f]{64}$/.test(scope.stamp||""))) return skip();
+    const validScope=s=>s?.consent===true && s.enabled===true && s.epoch===E.epoch &&
+      (!claimed || s.claimed===true && typeof s.stamp==='string' && /^[0-9a-f]{64}$/.test(s.stamp));
+    let scope=await res.json();
+    if(!current() || !validScope(scope))return skip();
+
+    // Load the local selector before checking for a follow-up. A cold
+    // module load can outlast the interval between two messages. Defer
+    // picking any topic until we know which authorised line to answer.
+    const bookFailure=()=>!current() || signal.aborted ? skip()
+      : c.json({ text:null, error:"讀不到這份群世界書，請重新載入並核對內容。" },409);
+    let selectBook;
+    if(scope.book_parts){
+      try { ({selectBook}=await import('./os/link-book.mjs')); }
+      catch { return bookFailure(); }
+      if(!current())return skip();
+    }
+
+    // A follow-up can arrive over Realtime while the first authorised
+    // snapshot is travelling back. Re-read the *same* invitation once,
+    // before inference. Do not send local message text or a member ID.
+    const origin=E.origin??E.messageId;
+    let refreshedDirect=false;
+    if(claimed && origin===E.messageId && Number.isSafeInteger(origin) && origin>0 && Array.isArray(scope.lines)){
+      const initial=scope.lines.find(x=>x.id===origin);
+      const seen=scope.lines.at(-1)?.id;
+      if(initial && !initial.bot && initial.member && initial.to_me!==false &&
+         Number.isSafeInteger(seen) && seen>=origin && !scope.lines.some(x=>x.id>=origin && x.bot && x.me)){
+        const hint=(id,member)=>globalThis.WarmthGuests?.pendingTurnUpdate?.(
+          E.roomId,d.id,E.guestKey,E.epoch,origin,seen,initial.member,id,member);
+        const update=hint(),extra=update?.id;
+        if(Number.isSafeInteger(extra) && extra>seen && typeof update.addition==='boolean'){
+          const invited=update.invited===true;
+          const refreshed=await reserve();
+          if(!current() || !refreshed.ok)return skip();
+          const next=await refreshed.json();
+          if(!current() || !validScope(next) || next.stamp===scope.stamp || !Array.isArray(next.lines))return skip();
+          const first=next.lines.find(x=>x.id===origin), follow=next.lines.find(x=>x.id===extra);
+          const confirmed=hint(extra,follow?.member),through=next.lines.at(-1)?.id;
+          if(!first || !follow?.member || first.bot || follow.bot || first.member!==initial.member ||
+             confirmed?.id!==extra || confirmed.addition!==update.addition || (confirmed.invited===true)!==invited ||
+             (follow.member===initial.member)!==update.addition || first.me!==initial.me ||
+             (update.addition ? follow.me!==initial.me : !invited && initial.to_me!==true) ||
+             first.to_me!==initial.to_me || (invited ? follow.to_me!==true : follow.to_me!=null) ||
+             follow.reply && follow.reply!==origin ||
+             !Number.isSafeInteger(through) || through<extra || !!scope.book_parts!==!!next.book_parts)return skip();
+          refreshedDirect=initial.to_me===true;
+          scope=next;
+        }
+      }
+    }
     // 觸發這次回話的那一句：真人的文字，或別人帶來的角色說的話（自己帶來的角色說的不接）
     const lines = Array.isArray(scope.lines) ? scope.lines : [], trig = lines.find(x => x.id === E.messageId);
-    const origin = E.origin ?? E.messageId, initial = lines.find(x => x.id === origin);
+    const initial = lines.find(x => x.id === origin);
     // A rewrite still belongs to the original invitation. It may have
     // been recalled, or another device may have answered before this read.
     if (scope.epoch !== E.epoch || !trig || !Number.isSafeInteger(origin) || origin < 1 || origin > trig.id ||
@@ -44867,7 +44915,8 @@ async function ywGuestReply(A,c,E,d,L) {
     const ck = ywCrisisKind(humans.slice(-3).map(x => x.text).join("\n")), tone=ywGuestTone(d.data);
     const {history,used,omitted}=ywLinkHistory(lines,{
       target:last,ahead,anchors:[initial,trig,asked],crisis:!!ck,quote:cited,speech,
-      parallel:initial.to_me===true||target.to_me===true||last.to_me===true?x=>x.to_me===false:undefined,
+      parallel:initial.to_me===true||target.to_me===true||last.to_me===true?
+        x=>x.to_me===false || refreshedDirect && !x.bot && x.id>last.id : undefined,
       same:x=>same(x,last),ours:x=>x.me&&x.bot
     });
     // Only validated, public room data can contribute. An optional topic
@@ -44875,12 +44924,9 @@ async function ywGuestReply(A,c,E,d,L) {
     let groupBook;
     try {
       groupBook = scope.book_parts
-        ? (await import('./os/link-book.mjs')).selectBook(scope,last.text,cited(last)?.text).text
+        ? selectBook(scope,last.text,cited(last)?.text).text
         : Array.from(String(scope.book||"")).slice(0,1500).join("");
-    } catch {
-      if (!current() || signal.aborted) return skip();
-      return c.json({ text:null, error:"讀不到這份群世界書，請重新載入並核對內容。" },409);
-    }
+    } catch { return bookFailure(); }
     if (!current() || signal.aborted) return skip();
     const {sys,pr,address}=ywLinkTurn({
       self, mine, others, nickname:nickname(last), away:false, minor:ywMinorOn(A), run,
@@ -44904,7 +44950,9 @@ async function ywGuestReply(A,c,E,d,L) {
     out = ywLinkText(rf(out),self,people,!!last.me,ck ? null : lines.map(x=>({text:x.text,ours:!!x.bot&&!!x.me})),{...address,otherNames});
     // seen：模型這次看過的最後一則；頁面把這之前的都算回過了，不會為同一批話再回第二次
     const stamp=typeof scope.stamp==="string"&&/^[0-9a-f]{64}$/.test(scope.stamp)?scope.stamp:undefined;
-    return c.json({ epoch: scope.epoch, stamp, modelMs, filtered: !out, seen: lines.length ? lines[lines.length - 1].id : 0, text: out || null, ...ck ? { crisis: ck } : {} });
+    const directId=claimed && asked?.to_me===true && !asked.bot && asked.member &&
+      Number.isSafeInteger(asked.id) && asked.id>trig.id ? asked.id : undefined;
+    return c.json({ epoch: scope.epoch, stamp, modelMs, directId, filtered: !out, seen: lines.length ? lines[lines.length - 1].id : 0, text: out || null, ...ck ? { crisis: ck } : {} });
   } catch(err) {
     if (!current()) return skip();
     throw err;
