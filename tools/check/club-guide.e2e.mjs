@@ -7,6 +7,7 @@ import {join} from 'node:path';
 // Newest first to preserve the old flag precedence when more than one
 // guide is enabled. Each guide has one name, switch and output edition.
 const guides=[
+  ['CALENDAR_IMPORT','calendar-import','v1656'],
   ['CALENDAR_FIND','calendar-find','v1654'],
   ['KITCHEN','kitchen','v1653'],
   ['TASK_FIND','task-find','v1652'],
