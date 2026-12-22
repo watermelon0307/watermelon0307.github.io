@@ -108,6 +108,48 @@ try{
     }));
     await shot('hop-'+w);
   }
+  // Chromium can emulate nonzero CSS env() values. Test the real app inside
+  // its window, so a second Back button drawn by the shell also blocks a tap.
+  if(process.env.CHECK_WEBKIT!=='1'){
+    const session=await page.context().newCDPSession(page);
+    const homeAgain=()=>page.waitForFunction(()=>!WarmthOS.depth&&!document.querySelector('.wos-moving'));
+    await page.evaluate(()=>WarmthOS.home());await homeAgain();
+    for(const [id,controls] of [
+      ['Play',['.headrow [data-act=back]']],
+      ['Tycoon',['#tabMono','#btnSound']],
+      ['Werewolf',['.ww-top [data-a=exit]','.ww-top [data-a=sound]']],
+      ['EternalNight',['.en-top [data-a=exit]','.en-top [data-a=settings]']],
+      ['Connect',['.cn-top [data-a=back]']]
+    ]){
+      await page.evaluate(id=>WarmthOS.nav(id+'.html'+(id==='Tycoon'?'#board':''),{}),id);
+      const frame='.wos-win.top.ready[data-page="'+id+'"] iframe';
+      await page.locator(frame).waitFor();
+      const app=page.frameLocator(frame);
+      for(const [width,height,top,side,bottom] of [[874,402,0,62,21],[402,874,62,0,34]]){
+        await session.send('Emulation.setSafeAreaInsetsOverride',{insets:{top,right:side,bottom,left:side}});
+        await page.setViewportSize({width,height});
+        await page.waitForFunction(([selector,w,h])=>{
+          const child=document.querySelector(selector)?.contentWindow;
+          return child && innerWidth===w && innerHeight===h &&
+            (child.innerWidth>child.innerHeight)===(w>h);
+        },[frame,width,height]);
+        for(const selector of controls){
+          const button=app.locator(selector);
+          await button.tap({trial:true});
+          const b=await button.boundingBox();
+          assert.ok(b && b.x>=side-1 && b.y>=top-1 && b.x+b.width<=width-side+1 && b.y+b.height<=height-bottom+1,
+            id+' '+selector+' outside the usable area at '+width+'×'+height+' '+JSON.stringify(b));
+          if(id==='Tycoon'||id==='Connect') assert.ok(b.width>=44&&b.height>=44);
+        }
+      }
+      if(id==='Connect') {
+        assert.equal(await page.locator('.wos-win.top .wos-crumb:visible').count(),0);
+        await app.locator(controls[0]).tap();
+      }else await page.evaluate(()=>WarmthOS.home());
+      await homeAgain();
+    }
+    console.log('✓ 狀態列與橫向鏡頭不遮住工具列，萬物互聯只有一個返回鍵');
+  }
   assert.deepEqual(errors,[]);
   console.log('✓ 外殼橫向列表遵守安裝狀態，能搜尋及返回原桌面，遊戲跨手機與平板旋轉不變形');
 }finally{await browser.close();srv.close()}

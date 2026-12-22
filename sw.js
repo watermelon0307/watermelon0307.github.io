@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-23-testflight-mobile7";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-23-testflight-mobile8";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -54,7 +54,7 @@ const WEATHER_CORE = "os/weather-bottle/wb-core.js";
 const WEATHER_CODE = ["os/weather-bottle/wb.js", WEATHER_CORE, "os/weather-bottle/wb-shapes.js", "os/weather-bottle/wb-2d.js"];
 // 這兩頁使用帶版本參數的實際網址。只在舊版已快取該入口時保留完整相依檔。
 const CONNECT_BUNDLE = [
-  "os/Connect.html", "os/connect.css?v=20261222-mobile2", "os/mcp.js?v=20261222-mobile2",
+  "os/Connect.html", "os/connect.css?v=20261223-safe1", "os/mcp.js?v=20261222-mobile2",
   "os/mcp-cards.js?v=20261215-flow3", "os/didi.js?v=20261216-mobile1",
   "os/connect-mobile.js?v=20261222-mobile2", "os/connect.js?v=20261223-mobile3"
 ];
@@ -86,8 +86,8 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"dabd836efd167578e78d6773157751512ac5139981a9708b20bde0bae4715197"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",124375,"4fc3370f8347644efb94c69770285a55e8208c1e292110250af6bce4855267a3"],
-  ["os/bridge.css",26668,"bdc532179dae69c60f5ec63c352fc906e8575b5d5da127316de118eab7a9b0a5"],
+  ["os/bridge.js",124578,"737b04078816cfa8653269616f9b2771c13ccd382e642e2bae24295bdd7c52ae"],
+  ["os/bridge.css",27364,"3ab940ef0928301523327e9c9f50e0f6331b2492aa2a91cad3ce2361d2cef01d"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
   ["os/skin/motion.js",12374,"3f18656a0829ebfebc5454f5c504b5f3ad063cf8325cc3115bbd11c93fdd56e4"],
@@ -293,7 +293,7 @@ const MOBILE_BUNDLES = [
     "os/panic-fx.js", "os/card-hand.js?v=20261222-mobile3", "os/catpanic.js?v=20261222-mobile3"
   ],
   [
-    "os/Werewolf.html", "os/werewolf.css?v=20261222-rotate2", "os/werewolf-engine.js",
+    "os/Werewolf.html", "os/werewolf.css?v=20261223-safe1", "os/werewolf-engine.js",
     "os/werewolf-ai.js", "os/werewolf-sfx.js", "os/werewolf-cards.js",
     "os/werewolf.js?v=20261222-rotate2"
   ],
@@ -550,7 +550,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-23-testflight-mobile7";
+const STARTUP_VERSION = "2026-12-23-testflight-mobile8";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15629,"3e9223fd0e0328a22b0f133461a1833ae3e3fd6030b222a2e04b5b4bc09d8225"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],

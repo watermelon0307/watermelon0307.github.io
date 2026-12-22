@@ -27,7 +27,8 @@ button:focus-visible,output:focus-visible,input:focus-visible{outline:2px solid 
 [hidden]{display:none!important}
 svg{width:20px;height:20px;flex:none}
 .app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);position:relative}
-.top{position:relative;z-index:10;display:flex;align-items:center;gap:12px;padding:10px max(16px,env(safe-area-inset-left,0px)) 10px max(16px,env(safe-area-inset-right,0px))}
+.top{position:relative;z-index:10;display:flex;align-items:center;gap:12px;padding:max(4px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 4px max(16px,env(safe-area-inset-left,0px))}
+#app>.top :is(.modes button,.ib){min-height:44px;min-width:44px}
 .brand{display:flex;align-items:center;gap:10px;margin-right:auto;white-space:nowrap}
 .brand b{font-size:17px;letter-spacing:.02em}
 .logo{position:relative;width:26px;height:22px}

@@ -1091,6 +1091,8 @@
     // 錢包有固定返回鍵。明細暫時擋住它時，外殼不應再疊一顆「回到聊天」。
     if (PAGE === 'Link') return true; // The RPC can finish after the shell checks for a back button.
     if (PAGE === 'Store' && r.querySelector('.st-top [data-s="back"]')) return true;
+    // 萬物互聯橫放時，原有的返回鍵會隨工具列移到側欄右方。勿多補一顆遮住側欄。
+    if (PAGE === 'Connect' && r.querySelector('.cn-top [data-a="back"]')) return true;
     var rr = r.getBoundingClientRect(), s = FLEX ? 1 : rr.width / DESIGN_W || 1;
     var els = r.querySelectorAll('a[href], button, [role="button"]');
     for (var i = 0; i < els.length; i++) {

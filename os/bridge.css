@@ -60,6 +60,20 @@ html.wos-flex :is(#cc, #cp, #en, #dp, #hop).wos-fit {
     --wos-h: 100dvh;
   }
 }
+/* 萬物互聯與圓桌的側欄獨立於標題列，橫放時要讓兩邊的操作一起避開鏡頭。 */
+html.wos-flex :is(#cnroot, #en, #play).wos-fit {
+  left: env(safe-area-inset-left, 0px);
+  width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) !important;
+}
+html.wos-flex :is(#cnroot, #en).wos-fit {
+  top: env(safe-area-inset-top, 0px);
+  height: calc(var(--wos-h, 100%) - env(safe-area-inset-top, 0px) - var(--wos-foot, 0px)) !important;
+}
+/* 圓桌最下方也有座位。工具列和牌桌一同留出底部空間，避免重複內距。 */
+html.wos-flex #en.wos-fit {
+  --wos-foot: env(safe-area-inset-bottom, 0px);
+  --safe-t: 0px; --safe-b: 0px;
+}
 
 /* ---------- 每個 App 共用的細節（2026-12 統一風格）：字邊更銳利、不出現捲軸、輸入框與按鈕用同一種字 ---------- */
 .wos-fit { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
