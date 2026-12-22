@@ -1058,7 +1058,9 @@ html.official.handing #welcome { visibility: hidden !important; }
   // ---- 先把 WARMTH OS 抓進快取：開場播著、輸入信箱的時候順便載，銜接時等比較少
   var warmed = false;
   function warm() {
-    if (warmed || !window.fetch) return; warmed = true;
+    // 原生版已把桌面與開場資源放在裝置上。避免登入時再讀一輪，並和回跳搶用 WebView。
+    if (warmed || !window.fetch || native || window.Capacitor?.isNativePlatform?.()) return;
+    warmed = true;
     var list = ['', 'warmth-os.js', 'warmth-os.css', 'os/island.js', 'os/island.css', 'os/pet.js'];
     if (dream) list.push('os/Abyss.html', 'os/abyss-bridge.js');
     list.forEach(function (p, i) { setTimeout(function () { try { fetch(NEXT + p, { credentials: 'same-origin' }).catch(function () {}); } catch (e) {} }, 400 * i); });

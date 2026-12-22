@@ -96,7 +96,10 @@ export async function verifyAvailability(page,reopen,{mode='ordinary',dir,width=
       }
     })
   }
-  await check.check()
+  await check.scrollIntoViewIfNeeded()
+  const size=await check.evaluate(input=>[input.offsetWidth,input.offsetHeight])
+  assert(Math.min(...size)>=44,'Calendar touch target: '+size.join(' × '))
+  await check.check({position:{x:4,y:4}})
   await snap('option',check)
   await lookup()
   assert.match(await list.first().innerText(),/16:00.*17:30/)

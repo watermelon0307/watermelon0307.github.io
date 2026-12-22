@@ -55,7 +55,7 @@ async function open(platform,external,{shell=false,account=false}={}) {
   const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,locale:'zh-TW',
     reducedMotion:'reduce',serviceWorkers:'block'});
   const p=await ctx.newPage();
-  const trace={otp:[],token:[],redirect:null,link:null,allowLink:false};
+  const trace={otp:[],verified:[],token:[],prefetch:[],redirect:null,link:null,allowLink:false};
   p.on('pageerror',e=>errors.push(e.message));
   p.setDefaultTimeout(11000);
   await p.addInitScript(({base,platform})=>{
@@ -74,11 +74,23 @@ async function open(platform,external,{shell=false,account=false}={}) {
   await ctx.route('**/*',async r=>{
     const req=r.request(),u=new URL(req.url());
     if(u.origin!==base)return r.abort();
+    if(req.resourceType()==='fetch' && p.url().startsWith(base+'/intro/') &&
+        ['/','/warmth-os.css','/warmth-os.js','/os/Abyss.html'].includes(u.pathname)){
+      trace.prefetch.push(u.pathname);
+    }
+    // Capacitor resolves the root after the intro to the packaged desktop.
+    if(u.pathname==='/')return r.continue({url:base+'/index.html'});
+    if(u.pathname==='/functions/v1/llm/gifts')return r.fulfill({json:{list:[]}});
     if(u.pathname==='/auth/v1/settings'){
       assert.equal(req.headers().authorization,undefined);
       return r.fulfill({json:{external}});
     }
     if(u.pathname==='/auth/v1/otp'){trace.otp.push(req.postDataJSON().email);return r.fulfill({json:{}});}
+    if(u.pathname==='/auth/v1/verify'){
+      const {type,email,token}=req.postDataJSON();
+      trace.verified.push([type,email,token]);
+      return r.fulfill({json:session});
+    }
     if(u.pathname==='/auth/v1/user/identities/authorize'){
       trace.link={url:u,authenticated:req.headers().authorization==='Bearer '+session.access_token};
       if(!trace.allowLink)return r.fulfill({status:422,headers:{'x-supabase-api-version':'2024-01-01'},
@@ -138,6 +150,39 @@ async function open(platform,external,{shell=false,account=false}={}) {
   const agree=async()=>{await p.locator('#agreeRow .box').click(); assert.ok(await p.locator('#agree').isChecked());};
   return {ctx,p,trace,social,agree};
 }
+// A successful token exchange alone doesn't prove the local database was
+// unlocked under the right account or that the next launch will find it.
+async function checkSession({p,trace}){
+  async function home(){
+    // Let the desktop's first account request finish before restarting
+    // the WebView. Also verify that it used this session's access token.
+    const [inbox]=await Promise.all([
+      p.waitForResponse(base+'/functions/v1/llm/gifts',{timeout:45000}),
+      p.waitForURL(u=>u.origin===base && ['/', '/index.html'].includes(u.pathname),
+        {waitUntil:'load',timeout:30000})
+    ]);
+    assert.ok(inbox.request().headers().authorization==='Bearer '+session.access_token);
+    assert.deepEqual(await inbox.json(),{list:[]});
+    await p.waitForFunction(()=>window.WarmthOS?.homeReady && window.YowenID?.status().signedIn &&
+      window.__yuwenLocal?.ok,null,{timeout:60000});
+    const ids=await p.evaluate(()=>[window.YWIdn?.account,YowenID.session()?.id,
+      JSON.parse(localStorage.getItem('yowen_supabase_auth_v1'))?.user?.id,
+      JSON.parse(localStorage.getItem('yowen_session'))?.id]);
+    assert.deepEqual(ids,Array(4).fill(user.id));
+  }
+  await home();
+  assert.deepEqual(trace.prefetch,[],'native login should not prefetch the desktop from the bundle');
+  const paths=[];
+  const navigation=r=>{
+    if(r.isNavigationRequest() && r.frame()===p.mainFrame())paths.push(new URL(r.url()).pathname);
+  };
+  p.on('request',navigation);
+  try{
+    await p.goto(base+launch,{waitUntil:'commit'});
+    await home();
+    assert.deepEqual(paths,[launch,'/index.html']);
+  }finally{p.off('request',navigation)}
+}
 async function capture(p,name){
   if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+name+'.png',scale:'css'});
 }
@@ -194,8 +239,11 @@ async function run(){
   await p.locator('#sendCode').click();
   await p.locator('#pane-code.on').waitFor();
   assert.deepEqual(fallback.trace.otp,[user.email]);
+  await p.locator('#otpInput').fill('123456');
+  await checkSession(fallback);
+  assert.deepEqual(fallback.trace.verified,[['email',user.email,'123456']]);
   await fallback.ctx.close();
-  console.log('✓ Gmail completion + consent + email code when iOS providers are unavailable');
+  console.log('✓ Gmail completion, consent, verification code, account storage and signed-in relaunch');
   const a=await open('ios',{email:true,google:true,apple:true});
   await a.social.click();
   assert.match(await a.p.locator('#socialError').textContent(),/同意/);
@@ -224,8 +272,9 @@ async function run(){
   await a.p.waitForFunction(()=>mock.events.size===0 && mock.closed===2);
   assert.deepEqual(a.trace.token,[['ios-test',true]]);
   assert.equal(await a.p.evaluate(()=>WARMTH_INTRO.provider.storedSession()?.user?.id),user.id);
+  await checkSession(a);
   await a.ctx.close();
-  console.log('✓ iOS PKCE, callbacks, cancellation, duplicate event and listener cleanup');
+  console.log('✓ iOS Google PKCE, cancellation, duplicate callback, listener cleanup and signed-in relaunch');
   const apple=await open('ios',{email:true,apple:true,google:false},{shell:true});
   await apple.agree();
   const signInWithApple=apple.p.locator('[data-provider=apple]');
@@ -247,8 +296,9 @@ async function run(){
   await apple.p.evaluate(url=>mock.events.get('appUrlOpen')({url:url+'?code=apple-test'}),deepLink);
   await apple.p.waitForFunction(()=>!mock.events.size&&mock.closed===2);
   assert.deepEqual(apple.trace.token,[['apple-test',true]]);
+  await checkSession(apple);
   await apple.ctx.close();
-  console.log('✓ iOS Apple sign-in, denial, private error redaction and retry');
+  console.log('✓ iOS Apple sign-in, denial, private error redaction, retry and signed-in relaunch');
   const link=await open('ios',{email:true,google:true,apple:true},{account:true});
   const google=link.settings.locator('[data-a=google]');
   await google.tap();
