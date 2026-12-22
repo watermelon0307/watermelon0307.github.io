@@ -91,7 +91,7 @@ const routine='os/Schedule.html',life='os/LifeFile.html',phone='os/TaPhone.html'
 const chatFiles=[
   ['os/chat-tidy.js','os/chat-tidy.css'],
   ['os/chat-more.js','os/chat-more.css'],
-  ['os/chat-files.js','os/chat-files.css'],
+  ['os/chat-files.js','os/chat-files.css','os/chat-docs.js'],
   ['os/chat-forms.js','os/chat-forms.css'],
   ['os/chat-real.js','os/mood-store.js','os/state-engine.js'],
   ['os/chat-call.js','os/chat-call.css'],
@@ -462,7 +462,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===air)),radioFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===museum)),[...museumFiles,'os/state-engine.js','os/context-menu.js','os/favorites.js']);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===linkApp)),linkClient);
-    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===groups)),[...groupFiles,'os/favorites.js','os/ja-reading.js','os/vn.js','os/chat-files.js','os/chat-files.css']);
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===groups)),[...groupFiles,'os/favorites.js','os/ja-reading.js','os/vn.js','os/chat-files.js','os/chat-files.css','os/chat-docs.js']);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===art)),artFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===skin)),skinFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===designer)),[...new Set([...designerFiles,...skinFiles,...artFiles])]);
