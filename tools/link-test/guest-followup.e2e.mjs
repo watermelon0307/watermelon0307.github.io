@@ -10,10 +10,12 @@ import {withLocalEdge} from '../casebook-test/loopback.mjs'
 const base=process.env.LOCAL_SUPABASE_URL
 assert.match(base||'',/^http:\/\/127\.0\.0\.1:\d+$/)
 const live=process.env.LOCAL_GENERATION==='1',mode=process.env.PRACTICE_MODE||'peer'
-const late=mode==='late',book=mode==='book'
-assert.ok(!live||!late,'The mid-generation barrier is only part of the counting test')
+const late=['late','prefill','buffered','noOutput','drain','lateOwner','lateMore','lateAbort','lateRecall','lateRevoke','lateFail','lateGone'].includes(mode),book=mode==='book'
+const streamChunks=process.env.LOCAL_STREAM==='1'
+const stopDuring=['noOutput','lateRecall','lateRevoke','lateFail','lateGone'].includes(mode)
+assert.ok(!live||!late||mode==='late','Controlled drain tests use a counting adapter')
 const name='阿澄',key='followup-seat',charId='test_sail'
-assert(['peer','owner','several','recall','revoke','elsewhere','twin','late','initialGone','solo','book','again','overlap','concurrent'].includes(mode))
+assert(late||['peer','owner','several','recall','revoke','elsewhere','twin','late','initialGone','solo','book','again','overlap','concurrent'].includes(mode))
 
 async function run(lab){
   const a=await account('小文'),b=await account('小文'),c=await account('小文')
@@ -37,6 +39,23 @@ async function run(lab){
   for(const u of [a,b,c])await u.rpc('ai',{...args,p_consent:true,p_expected:epoch})
   const p=await openPeer(a,Number(process.env.DIRECT_WIDTH||390),{exactViewport:true})
   const posts=[],claims=[],errors=[]
+  const infer=lab?.infer,spans=[]
+  if(live&&late)lab.infer=async(body,signal,onChunk)=>{
+    const stats={start:Date.now(),first:null,stop:null,ms:null}
+    spans.push(stats)
+    const abort=()=>{stats.stop=Date.now()-stats.start}
+    signal.addEventListener('abort',abort,{once:true})
+    if(signal.aborted)abort()
+    const piece=onChunk&&((data)=>{
+      stats.first??=Date.now()-stats.start
+      onChunk(data)
+    })
+    try{return await infer(body,signal,piece)}
+    finally{
+      stats.ms=Date.now()-stats.start
+      signal.removeEventListener('abort',abort)
+    }
+  }
   let release,go,second=false,waiting=false
   const interrupted=['recall','revoke','initialGone'].includes(mode)
   const again=new Promise(r=>go=r)
@@ -46,10 +65,10 @@ async function run(lab){
     p.on('request',r=>{
       if(r.method()==='POST' && r.url().endsWith('/rpc/warmth_link_send_checked'))posts.push(r.postDataJSON())
     })
-    const user=mode==='owner'?a:b
+    const user=['owner','lateOwner'].includes(mode)?a:b
     const secondAsk=['again','overlap','concurrent'].includes(mode)
     const tie=secondAsk?'文仔':user===a?'文姐':'阿文'
-    await p.evaluate(async ({room,key,name,charId,id,second,live,tie,late})=>{
+    await p.evaluate(async ({room,key,name,charId,id,second,live,tie,late,mode})=>{
       const e=YWVecMemApp,{db}=e,now=Date.now()
       db.setSetting('yw:initMode','none')
       db.setSetting('angel:sim',false)
@@ -61,13 +80,24 @@ async function run(lab){
       if(!WarmthGuests.localProfile(id,room,cfg,{wpm:0,style:'用繁體中文。',ties}))throw Error('no local profile')
       localStorage.setItem('warmth.link.guest.'+id,JSON.stringify({[room]:cfg}))
       window.generations=[]
-      if(!live)e.llm.get=()=>({name:'local-inference-counter',stream:async r=>{
+      if(!live)e.llm.get=()=>({name:'local-inference-counter',stream:async (r,onText)=>{
         generations.push([r.system,...r.messages.map(x=>x.content)].join('\n'))
-        if(late&&generations.length===1)await new Promise(resolve=>{window.finishFirst=resolve})
+        if(late&&generations.length===1){
+          window.firstAborted=false
+          r.signal.addEventListener('abort',()=>{window.firstAborted=true},{once:true})
+          window.startOutput=()=>onText?.('準')
+          onText?.(' ')
+          if(!['prefill','buffered','noOutput'].includes(mode))startOutput()
+          await new Promise(resolve=>{window.finishFirst=resolve})
+          if(mode==='lateAbort')throw new DOMException('Stopped','AbortError')
+          if(mode==='lateFail')throw Error('provider refused')
+          if(mode==='noOutput')throw Error('upstream_timeout')
+          if(mode==='drain')return '絕對不能送出的舊稿。'
+        }
         return /怎麼叫我/.test(generations.at(-1))?tie:'我喜歡用藍紙摺船。'
       }})
       await WarmthGuests.sync()
-    },{room,key,name,charId,id:a.me.id,second:b.me.id,live,tie,late})
+    },{room,key,name,charId,id:a.me.id,second:b.me.id,live,tie,late,mode})
     await p.waitForFunction(([r,c,e,k])=>WarmthGuests.roomContext(r,c,e,[])?.key===k,[room,charId,epoch,key])
     if(book)await p.route(/\/os\/link-book\.mjs(?:\?.*)?$/,async route=>{
       waiting=true
@@ -143,13 +173,52 @@ async function run(lab){
       return
     }
     if(late){
-      await p.waitForFunction(()=>!!window.finishFirst)
+      if(live){
+        await until(async()=>await count()===1,30000)
+        await p.waitForTimeout(1500)
+      }else await p.waitForFunction(()=>!!window.finishFirst)
       assert.equal(await count(),1)
       last=await say(user,'藍色紙，還有你平常怎麼叫我？')
       await arrived(last)
-      await p.evaluate(()=>finishFirst())
+      if(!live){
+        if(['prefill','buffered','noOutput'].includes(mode)){
+          assert.equal(await p.evaluate(()=>firstAborted),false)
+          assert.equal(claims.length,2)
+          if(mode==='prefill')await p.evaluate(()=>startOutput())
+        }
+        if(mode!=='buffered'&&mode!=='noOutput')await p.waitForFunction(()=>firstAborted,null,{timeout:4000})
+        if(mode==='lateMore'){
+          last=await say(user,'摺紙船也要寫名字，你平常怎麼叫我？')
+          await arrived(last)
+        }
+        if(mode==='lateRevoke')await c.rpc('ai',{...args,p_consent:false,p_expected:epoch})
+        if(['lateRecall','lateGone'].includes(mode)){
+          await user.rpc('recall',{p_id:mode==='lateGone'?first.id:last.id})
+        }
+        if(stopDuring&&!['lateFail','noOutput'].includes(mode))await p.waitForFunction(([room,charId,epoch,id,mode])=>{
+          const current=WarmthGuests.roomContext(room,charId,epoch,[])
+          return mode==='lateRevoke'?!current:!!current&&current.authors[id]===undefined
+        },[room,charId,epoch,mode==='lateGone'?first.id:last.id,mode],{timeout:15000})
+        assert.equal(await count(),1,'still draining the old stream')
+        assert.equal(claims.length,2)
+        assert.equal(posts.length,0)
+        await p.evaluate(()=>finishFirst())
+        if(stopDuring){
+          await p.waitForFunction(room=>!WarmthGuests.typing(room),room)
+          assert.equal(await count(),1)
+          assert.equal(posts.length,0)
+          assert.equal((await read()).length,0)
+          assert.equal(errors.length,0)
+          assert.equal(a.errors,0)
+          console.log('✓',mode,'during stream cancellation. No new generation or post')
+          return
+        }
+      }
     }
-    await until(async()=>posts.length>0||errors.length>0,live?93000:18000)
+    // A buffered local provider needs two full reads. Give the test
+    // room for both 60 s provider windows, without changing any deadlines
+    // in the running app or the edge service.
+    await until(async()=>posts.length>0||errors.length>0,live?(late?141000:93000):18000)
     if(errors.length)throw errors[0]
     await until(async()=>(await read()).length>0)
     const rows=await read(),elapsed=Date.now()-start
@@ -158,6 +227,17 @@ async function run(lab){
     console.log('Turn',mode,live?'local model':'counting adapter',{reads:claims.length,models:prompts.length,writes:posts.length,elapsed})
     assert.equal(prompts.length,late?2:1)
     assert.equal(claims.length,late?3:fresh&&mode!=='concurrent'?2:1)
+    if(live&&late){
+      const [old,current]=spans
+      if(streamChunks){
+        assert(old.first!=null&&current.first!=null,'both providers started output')
+        assert(current.start>=old.start+old.first,'do not overlap prompt evaluation')
+        assert(old.stop!==null||lab.answers.length===2)
+      }else{
+        assert.equal(lab.answers.length,2,'a buffered model produced both complete answers')
+        assert(current.start>=old.start+old.ms,'the first request finished before the next one')
+      }
+    }
     assert.equal(posts.length,1)
     assert.equal(rows.length,1)
     assert.equal(rows[0].sender,a.me.id)
@@ -196,10 +276,14 @@ async function run(lab){
     assert.equal(a.errors,0)
     console.log('✓ Consented message IDs, correct speaker, invitation and checked copy')
   }finally{
+    if(live&&late){
+      lab.infer=infer
+      console.log('Local request timings in ms',JSON.stringify(spans.map(s=>({...s,start:s.start-spans[0].start}))))
+    }
     go()
     release()
     for(const browser of running)await browser.close()
   }
 }
-if(live)await withLocalEdge(run)
+if(live)await withLocalEdge(run,{cancellable:late,streamChunks})
 else await run()

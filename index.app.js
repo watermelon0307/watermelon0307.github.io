@@ -44938,7 +44938,7 @@ async function ywGuestReply(A,c,E,d,L) {
       p_origin:E.origin??E.messageId,p_trigger:E.messageId});
     let res=await (claimed ? reserve() : legacy());
     if(claimed && res.status===404 && (await res.json().catch(()=>null))?.code==="PGRST202"){
-      if(!current())return skip();
+      if(!current() || E.replaceAfter!==undefined)return skip();
       claimed=false;
       res=await legacy();
     }
@@ -45000,12 +45000,23 @@ async function ywGuestReply(A,c,E,d,L) {
     // been recalled, or another device may have answered before this read.
     if (scope.epoch !== E.epoch || !trig || !Number.isSafeInteger(origin) || origin < 1 || origin > trig.id ||
         !initial || initial.to_me===false || trig.to_me===false || lines.some(x => x.id >= origin && x.bot && x.me)) return skip();
+    // An interrupted draft never grants permission to use a supplement.
+    // Re-read the transcript under the same room, seat and epoch. Require
+    // the entire new span to belong to the person who actually asked.
+    if(E.replaceAfter!==undefined && (!claimed || !Number.isSafeInteger(E.replaceAfter) ||
+       E.replaceAfter<origin || E.replaceAfter>=trig.id || !initial.member || initial.bot ||
+       initial.to_me!==true || !lines.some(x=>x.id===E.replaceAfter) ||
+       lines.some((x,i)=>!Number.isSafeInteger(x.id) || i && x.id<=lines[i-1].id ||
+         x.id>E.replaceAfter && (x.member!==initial.member || !!x.me!==!!initial.me ||
+           x.bot || x.reply || x.to_me!=null))))return skip();
     // 角色之間互相接話有上限：最後一句真人的話之後已經連著 4 句是角色說的，就等真人（外殼 os/link-guests.js 的 BOT_RUN 也是 4）
     let run = 0; for (let i = lines.length - 1; i >= 0 && lines[i].bot; i--) run++;
     if (run >= 4) return skip();
     const self = String(d.name).slice(0, 24);
     const context=globalThis.WarmthGuests?.roomContext?.(E.roomId,d.id,scope.epoch,lines,scope.guests);
     if (E.guestKey !== undefined && (!context || context.key !== E.guestKey)) return skip();
+    if(E.replaceAfter!==undefined && (!Number.isSafeInteger(context?.authors?.[origin]) ||
+       context.authors[origin]!==context.authors[trig.id]))return skip();
     // 每句都回只決定要不要開口。多人插話時，點名或引用的優先權
     // 高於旁人的閒聊。已確認是同一個人的補充，才沿用同一份關係。
     // Recipient hints come only from the current consent-scoped RPC.
@@ -45044,15 +45055,45 @@ async function ywGuestReply(A,c,E,d,L) {
       crisis:ck ? ywCrisisNote(ck) : ""
     });
     let out = "";
+    const seen=lines.at(-1)?.id;
+    const draft=claimed && E.messageId===origin && Number.isSafeInteger(E.draft) &&
+      initial.to_me===true && !initial.bot && initial.member && asked===initial &&
+      last.member===initial.member && !ahead && !ck && !signal.aborted &&
+      globalThis.WarmthGuests?.watchDraft?.(E.roomId,d.id,E.guestKey,E.epoch,origin,seen,initial.member,E.draft);
+    // Abort inference alone. Account, character, route and logout changes
+    // still invalidate the whole request, even while the stream unwinds.
+    const inference=draft?new AbortController():ctrl;
+    const stop=()=>inference.abort();
+    if(draft){
+      signal.addEventListener("abort",stop,{once:true});
+      draft.signal.addEventListener("abort",stop,{once:true});
+    }
+    // A provider may still be processing the prompt after its client
+    // disconnects. Hold the replacement until text actually starts.
+    // Nothing from this private draft is streamed into the room.
+    let writing=false;
+    const onPiece=draft?piece=>{
+      if(!writing && !inference.signal.aborted && typeof piece==='string' && piece.trim()){
+        writing=true;
+        draft.started();
+      }
+    }:undefined;
     const startedModel=performance.now();
     try {
-      out = String(await L.stream({ signal, purpose: "chat", ywK: "link", maxTokens: 220, fast: true, system: sys, messages: [{ role: "user", content: pr }], mock: { kind: "chat" } }, void 0, { onFinish: () => {} }) ?? "");
+      out = String(await L.stream({ signal:inference.signal, purpose: "chat", ywK: "link", maxTokens: 220, fast: true, system: sys, messages: [{ role: "user", content: pr }], mock: { kind: "chat" } }, onPiece, { onFinish: () => {} }) ?? "");
     } catch (x) {
       if (!current()) return skip();
-      return c.json({ text: null, error: String(x && x.message || "").slice(0, 120) });
+      if(!draft?.signal?.aborted || x?.name!=="AbortError")
+        return c.json({ text: null, error: String(x && x.message || "").slice(0, 120) });
+    } finally {
+      if(draft){
+        signal.removeEventListener("abort",stop);
+        draft.signal.removeEventListener("abort",stop);
+      }
     }
     const modelMs=Math.max(0,Math.round(performance.now()-startedModel));
     if (!current()) return skip();
+    if(draft?.signal?.aborted)return c.json({epoch:scope.epoch,seen,modelMs,interrupted:true});
     out = ywLinkText(rf(out),self,people,!!last.me,ck ? null : lines.map(x=>({text:x.text,ours:!!x.bot&&!!x.me})),{...address,otherNames});
     // seen：模型這次看過的最後一則；頁面把這之前的都算回過了，不會為同一批話再回第二次
     const stamp=typeof scope.stamp==="string"&&/^[0-9a-f]{64}$/.test(scope.stamp)?scope.stamp:undefined;

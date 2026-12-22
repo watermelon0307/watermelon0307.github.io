@@ -718,6 +718,7 @@ async function checkChat(expected) {
         }));
       },{build,files:guestScripts});
       assert.deepEqual(cached,expectedGuests);
+      if(roomScripts.length)assert.equal(await page.evaluate(()=>typeof window.WarmthGuests.watchDraft),'function');
       report.guestScripts=Object.fromEntries(guestScripts.map((path,i)=>[path,cached[i]]));
       pass('離線啟動已載入即時訂閱、聯機與群聊角色程式，三個快取檔案內容均符合新版');
       assert.equal(await page.evaluate(()=>!!(window.WarmthChatHUD?.status && window.WarmthExtras?.prefs &&
