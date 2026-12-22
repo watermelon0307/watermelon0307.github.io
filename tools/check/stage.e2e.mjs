@@ -56,16 +56,36 @@ await withAngel(async page=>{
     const cast=(await read(id)).cast;
     const roleA=cast.find(p=>p.cid==='speaker-a').role,roleB=cast.find(p=>p.cid==='speaker-b').role;
     await select('role',roleA);await select('feeling','think');
-    await fill('text','出發嗎？');await tap('add-cue');await select('role',roleB,1);
+    await fill('text','出發嗎？');await tap('add-cue');
+    await win.waitForFunction(()=>document.activeElement?.matches('[data-cue="1"] textarea'));
+    await select('role',roleB,1);
     await fill('text','看看操縱桿。',1);
     await picture('edit');
     await tap('ai');
     await f.locator('#error').filter({hasText:/模型/}).waitFor();
     assert.equal(await find('generate').count(),0);
     await tap('cancel');
-    await tap('add-scene');await fill('title','終點');await select('set','sky');await fill('text','我們還會再見。');
+    // A rapid tap or keyboard user may move to the dialogue before the
+    // first animation frame after inserting a scene. The editor must not
+    // move focus back to the title, including across a backdrop repaint.
+    const focusCue=redraw=>win.evaluate(async redraw=>{
+      const field=k=>document.querySelector('[data-key="'+k+'"]');
+      document.querySelector('[data-op=add-scene]').click();
+      await Promise.resolve();
+      if(redraw){
+        const back=field('set');
+        back.value='coast';
+        back.dispatchEvent(new Event('change',{bubbles:true}));
+        await Promise.resolve();
+      }
+      const line=field('text');
+      line.focus();
+      if(document.activeElement!==line)return 'target not focusable';
+      return new Promise(resolve=>requestAnimationFrame(()=>resolve(document.activeElement?.dataset.key)));
+    },redraw);
+    assert.equal(await focusCue(false),'text');await fill('title','終點');await select('set','sky');await fill('text','我們還會再見。');
     await select('exit','end');
-    await tap('add-scene');await fill('title','港口');await select('set','coast');await fill('text','<img src=x onerror=alert(1)>');
+    assert.equal(await focusCue(true),'text');await fill('title','港口');await select('set','coast');await fill('text','<img src=x onerror=alert(1)>');
     const ids=await field('scene').locator('option').evaluateAll(opts=>opts.map(x=>x.value));
     await select('scene',ids[0]);
     await select('exit','choose');await fill('caption','留在車站');await select('to',ids[1]);
@@ -73,6 +93,9 @@ await withAngel(async page=>{
     await tap('run');await tap('save');await status.filter({hasText:'已儲存'}).waitFor();
     const row=await read(id);
     assert.equal(row.rev,2);assert.equal(row.issue,null);
+    assert.deepEqual(row.script.scenes.map(sc=>[sc.title,sc.lines[0].text]),[
+      ['月台','出發嗎？'],['終點','我們還會再見。'],['港口','<img src=x onerror=alert(1)>']
+    ]);
     await picture('run');
     const download=page.waitForEvent('download');
     await tap('export');

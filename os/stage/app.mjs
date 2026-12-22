@@ -135,9 +135,11 @@ function paint({top=false,focus=''}={}) {
   book.rendered();
   desk.scrollTop=top?0:y;
   if(s.busy)controls(true);
-  if (focus)requestAnimationFrame(()=>{
-    const el=$(focus);
-    if (!live()||!el)return;
+  // Only the original field may receive the deferred focus. A quick
+  // tap on a different input or a redraw must win over our suggestion.
+  const el=focus&&desk.querySelector(focus);
+  if (el)requestAnimationFrame(()=>{
+    if (!live()||s.busy||dialog.open||!desk.contains(el)||document.activeElement!==document.body)return;
     el.scrollIntoView({block:'nearest'});
     el.focus({preventScroll:true});
   });
