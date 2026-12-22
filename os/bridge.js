@@ -361,8 +361,9 @@
   // 點擊當下順便解鎖外殼的接手播放器（iPhone：沒在點擊當下播過的 <audio> 之後不能自己開始播；手指點的是這一頁，外殼收不到）
   (function () {
     var done = false;
-    function un() {
-      if (done) return;
+    function un(event) {
+      // 程式點擊無法授予音訊播放權。等頁內真的收到第一個手勢再通知外殼。
+      if (done || !event.isTrusted) return;
       try { var M = window.parent && window.parent !== window && window.parent.WarmthOS && window.parent.WarmthOS.music; if (M && M.unlock) M.unlock(); else done = true; } catch (e) { done = true; }
     }
     ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, un, true); });

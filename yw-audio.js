@@ -107,7 +107,9 @@
   }
   const IOS_DEV=/iP(hone|ad|od)/.test(navigator.platform)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   window.YWAudioUnlock=unlock;
-  ["pointerdown","pointerup","touchend","click","keydown"].forEach(t=>document.addEventListener(t,unlock,{capture:true,passive:true}));
+  ["pointerdown","pointerup","touchend","click","keydown"].forEach(t=>document.addEventListener(t,ev=>{
+    if(ev.isTrusted)unlock(ev);
+  },{capture:true,passive:true}));
   function hookMedia(media){ media.addEventListener("play",()=>{graphFor(media);actx?.resume().catch(()=>{});});
     if(media!==audio){media.addEventListener("play",()=>duck(true));media.addEventListener("ended",()=>duck(false));media.addEventListener("pause",()=>duck(false));}
   }

@@ -3584,7 +3584,9 @@
         if (p && p.then) p.then(() => done(true), () => done(false)); else done(true);
       } catch { carryTry = false; }
     }
-    ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => document.addEventListener(ev, carryUnlock, true));
+    ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => document.addEventListener(ev, (event) => {
+      if (event.isTrusted) carryUnlock();
+    }, true));
     // 遙控模式（info.remote）：頁面留在背景自己放（換歌、一起聽的房間照常），外殼只顯示正在播放、轉送播放／暫停與停止
     const songOf = (so) => ({ songId: so.songId || null, name: String(so.name || ""), artist: String(so.artist || ""), album: String(so.album || ""), cover: /^https?:\/\//.test(String(so.cover || "")) ? String(so.cover) : "" });
     function carryRemote(info) {
