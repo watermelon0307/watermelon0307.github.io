@@ -90,8 +90,9 @@ export async function shoot(id,only) {
       if (p?.id) store.patch(id,x=>{if (x.stops[i]) x.stops[i].photo={id:p.id,ai:true};});
     }
   } catch (e) {
-    const m=String(e?.data?.error||e?.message||'');
-    try {store.patch(id,x=>{x.photoErr=/[一-鿿]/.test(m)?m.slice(0,140):'這張沒有拍成，等一下再試。';});} catch {}
+    const m=String(e?.data?.error||e?.message||''),why=/[一-鿿]/.test(m)?m.slice(0,140):'這張沒有拍成，等一下再試。';
+    if (only!=null) toast(why);   // 自己按的那一張，說明在頁面下方可能看不到
+    try {store.patch(id,x=>{x.photoErr=why;});} catch {}
   } finally {S.shot.delete(id);tell(id);}
 }
 
