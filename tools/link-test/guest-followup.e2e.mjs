@@ -12,7 +12,8 @@ assert.match(base||'',/^http:\/\/127\.0\.0\.1:\d+$/)
 const live=process.env.LOCAL_GENERATION==='1',mode=process.env.PRACTICE_MODE||'peer'
 const late=['late','prefill','buffered','noOutput','drain','lateOwner','lateMore','lateAbort','lateRecall','lateRevoke','lateFail','lateGone'].includes(mode),book=mode==='book'
 const streamChunks=process.env.LOCAL_STREAM==='1'
-const naming=['name','nameOwner','nameMore','nameTopic','nameNone'].includes(mode)
+const split=['nameSplit','nameReverse'].includes(mode)
+const naming=split||['name','nameOwner','nameMore','nameTopic','nameNone'].includes(mode)
 const stopDuring=['noOutput','lateRecall','lateRevoke','lateFail','lateGone'].includes(mode)
 assert.ok(!live||!late||mode==='late','Controlled drain tests use a counting adapter')
 const name='阿澄',key='followup-seat',charId='test_sail'
@@ -96,6 +97,7 @@ async function run(lab){
           if(mode==='noOutput')throw Error('upstream_timeout')
           if(mode==='drain')return '絕對不能送出的舊稿。'
         }
+        if(['nameTopic','nameSplit','nameReverse'].includes(mode))return tie+'，南門集合。'
         return /怎麼叫我/.test(generations.at(-1))?tie:'我喜歡用藍紙摺船。'
       }})
       await WarmthGuests.sync()
@@ -139,8 +141,8 @@ async function run(lab){
       // authorized, but irrelevant to a standalone form-of-address query.
       for(let i=1;i<=6;i++)await say(i%2?c:a,'社團輪值第'+i+'組，聯展集合地點在南門，請把週末的器材清單帶去簽到處。')
     }
-    const direct=naming&&mode!=='nameMore'
-    first=await directed(a,direct?(mode==='nameTopic'?'阿澄，輪值在哪？你平常怎麼叫我？':'阿澄，你平常怎麼叫我？'):'阿澄，週六手作社要摺紙船。')
+    const direct=naming&&!split&&mode!=='nameMore'
+    first=await directed(a,split?(mode==='nameSplit'?'阿澄，輪值在哪？':'阿澄，你平常怎麼叫我？'):direct?(mode==='nameTopic'?'阿澄，輪值在哪？你平常怎麼叫我？':'阿澄，你平常怎麼叫我？'):'阿澄，週六手作社要摺紙船。')
     await until(()=>waiting||errors.length>0)
     if(errors.length)throw errors[0]
     let last=first,invitation=first
@@ -150,7 +152,7 @@ async function run(lab){
       last=mode==='overlap'?await say(c,'補充一下，你平常怎麼叫我？'):invitation
       await arrived(last)
     }else if(mode!=='solo'&&!direct){
-      last=mode==='elsewhere'?await directed(c,'給另一組的問題。'):await say(mode==='twin'?c:user,'補充一下，你平常怎麼叫我？')
+      last=mode==='elsewhere'?await directed(c,'給另一組的問題。'):await say(mode==='twin'?c:user,mode==='nameReverse'?'補充一下，輪值在哪？':'補充一下，你平常怎麼叫我？')
       await arrived(last)
     }
     assert.equal(claims.length,mode==='concurrent'?0:1)
@@ -279,6 +281,22 @@ async function run(lab){
         assert.ok(!prompt.includes(user===a?'阿文':'文姐'))
         assert(prompt.includes(tie))
         assert(rows[0].body.includes(tie))
+      }
+      if(split){
+        assert.match(prompt,/連續問的兩句/)
+        for(const phrase of ['輪值在哪？','你平常怎麼叫我？'])assert.equal(prompt.split(phrase).length,2)
+      }
+      if(split||mode==='nameTopic'){
+        assert.match(prompt,/直接回答另一個問題/)
+        assert.equal(prompt.split('聯展集合地點').length,2)
+        for(let i=1;i<=6;i++)assert.ok(prompt.includes('輪值第'+i+'組'))
+        assert.doesNotMatch(prompt,/只答這個稱呼/)
+        // Fixed synthetic dialogue only. Include the model's output in a
+        // failing assertion so the exact repetition can be reproduced.
+        assert.equal(rows[0].body.split(tie).length,2,'verified form of address once '+
+          JSON.stringify([live?lab.answers.at(-1):null,rows[0].body]).slice(0,300))
+        assert.match(rows[0].body,/南[門门]/u)
+        assert.doesNotMatch(rows[0].body,/文姐|文仔/u)
       }
       if(mode==='nameNone')assert(!prompt.includes('阿文'))
       if(mode==='nameMore')assert(prompt.includes('週六手作社'))
