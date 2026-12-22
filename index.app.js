@@ -40137,19 +40137,22 @@ function ub(e, A = true) {
 }
 // The task list keeps the legacy todos rows intact. The same service owns
 // writes from the classic view, the OS and authorized in-chat tools.
-function ywTodoStore(e){
+function ywTodoStore(e,receipt){
   const {db}=e, epoch=Go(e), file=ywFileEpoch, owner=ywSessionOwner();
   const current=()=>db===e.db&&epoch===Go(e)&&file===ywFileEpoch&&owner===ywSessionOwner()&&
     !gF&&!ywRestoreTransaction&&ywBurstCurrent(e);
   const service=globalThis.YWTaskList;
   if(!service || !current())throw Object.assign(Error("請重新開啟目前身分的待辦。"),{status:409});
+  if(receipt)receipt.current=current;
   return service.open({db,current,now:()=>e.now().getTime(),createId:()=>Ze("td_"),item:im,
     hash:text=>Lo.createHash("sha256").update(text).digest("hex"),
     changed:(task,dated)=>{
       if(!current())return;
       ywCancelTodoResponses(e,task.id);
       if(dated)ywCalendarChanged(e);
-      e.bus.publish({type:"refresh",scope:"todos"});
+      const refresh=()=>e.bus.publish({type:"refresh",scope:"todos"});
+      if(receipt)receipt.refresh=refresh;
+      else refresh();
     }});
 }
 function PiA(e, A, eventKey) {
@@ -40179,9 +40182,9 @@ function ywTodoSpeaker(ch) {
     語言:lang?.name||"繁體中文",附中文字幕:!!lang?.subs
   });
 }
-async function ywTodoResponse(e,store,task){
+async function ywTodoResponse(e,store,task,replyRev){
   const id=task.createdBy,share=ywLifeShare(e);
-  if(id==="user" || !share.todoReplies)return;
+  if(id==="user" || !share.todoReplies || share.replyRev!==replyRev)return;
   const actor=ywContactRole(e,id);
   if(!actor || !Number.isSafeInteger(actor.createdAt) || actor.createdAt>task.createdAt ||
      ywSoulPermission(e,actor)!=="running" || ywBlkOn(e,actor) || actor.data.activeness===0)return;
@@ -40241,17 +40244,31 @@ async function ywTodoResponse(e,store,task){
     }
   }finally{ticket.close();}
 }
-function ywTodoRoute(e,fn){
+function ywTodoRoute(e,fn,write=false){
   return async c=>{
     try{
-      const store=ywTodoStore(e);
+      const receipt=write?{}:null;
+      const store=ywTodoStore(e,receipt);
       const read=c.req.method==="GET";
       const raw=read?"":await c.req.text();
       if(raw.length>12000)throw Object.assign(Error("待辦內容太長。"),{status:400});
       const data=!raw && (read||c.req.method==="DELETE")?{}:st(raw,null);
       if(!data || typeof data!=="object" || Array.isArray(data))return c.json({error:"待辦資料格式不正確。"},400);
       c.header("Cache-Control","no-store");
-      return c.json(fn(store,data,c.req.param("id")));
+      const result=fn(store,data,c.req.param("id"),receipt);
+      if(write){
+        // A SQL.js transaction alone cannot survive a reload. Even an
+        // idempotent retry must wait for an earlier failed save to finish.
+        let failed=false;
+        try{await e.db.raw?.flush?.();}catch{failed=true;}
+        if(!receipt.current())return c.json({error:"身分已變更，請重新開啟待辦。"},409);
+        // Other views must reflect the current SQLite row even if a device
+        // is full. The existing storage warning offers backup and retry.
+        try{receipt.refresh?.();}catch{ /* a closed view cannot undo the edit */ }
+        if(failed)return c.json({error:"待辦尚未存到裝置。請保持頁面開啟，檢查儲存空間後重試。"},507);
+        if(receipt.first)void ywTodoResponse(e,store,receipt.first,receipt.replyRev).catch(()=>{ /* no automatic retry */ });
+      }
+      return c.json(result);
     }catch(err){
       if([400,404,409].includes(err?.status))return c.json({error:err.message},err.status);
       return c.json({error:"待辦暫時無法處理，請重新整理後核對。"},503);
@@ -54794,18 +54811,21 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     ARA(A,c.req.param("id"));
     return c.json($w(A));
   })), i.post("/api/mcp/:id/test", async (c) => c.json(await eRA(A,c.req.param("id"),c.req.raw.signal))), i.get("/api/todos",ywTodoRoute(A,store=>({todos:store.list(),calendarUrl:`/api/calendar.ics?k=${Cq(A)}`}))),
-  i.post("/api/todos",ywTodoRoute(A,ywAddTodo)),
+  i.post("/api/todos",ywTodoRoute(A,ywAddTodo,true)),
   i.post("/api/todos/query",ywTodoRoute(A,(store,body)=>store.query(body))),
-  i.put("/api/todos/:id",ywTodoRoute(A,(store,body,id)=>{
+  i.put("/api/todos/:id",ywTodoRoute(A,(store,body,id,receipt)=>{
     const r=store.update(id,body);
-    if(r.first && body.revision && body.done===true && Object.keys(body).length===2)
-      void ywTodoResponse(A,store,r.task).catch(()=>{ /* No background retry or duplicate completion. */ });
+    if(r.first && body.revision && body.done===true && Object.keys(body).length===2 && r.task.createdBy!=="user"){
+      // A new opt-in during a slow save applies only to future completions.
+      const share=ywLifeShare(A);
+      if(share.todoReplies){receipt.first=r.task;receipt.replyRev=share.replyRev;}
+    }
     return r.task;
-  })),
+  },true)),
   i.delete("/api/todos/:id",ywTodoRoute(A,(store,body,id)=>{
     if(Object.keys(body).some(k=>k!=="revision"))throw Object.assign(Error("請核對待辦版本。"),{status:400});
     return store.remove(id,body.revision);
-  })), i.get("/api/todos/:id/ics", ywCalendarSelection(A,true)),
+  },true)), i.get("/api/todos/:id/ics", ywCalendarSelection(A,true)),
   i.post("/api/life/calendar/export", ywCalendarSelection(A)),
   i.get("/api/footprints", (c) => {
     const E = c.req.query("before");
