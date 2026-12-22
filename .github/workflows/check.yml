@@ -72,6 +72,7 @@ jobs:
           node tools/check/notes-diary.test.mjs
           node tools/chat-files-test/doc-read.test.mjs
           node tools/travel-test/travel.test.mjs
+          node tools/music-test/unit.mjs
       - name: 一起刷抖音：從 MCP 工具結果挑影片、給 TA 的清單、卡片
         run: node tools/douyin-test/douyin.test.mjs
       - name: 聊天錯誤提示、同步與記憶隱私
