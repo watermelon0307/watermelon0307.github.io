@@ -163,6 +163,38 @@ function namePrompts(word){
   return {full,clipped}
 }
 
+// --bursts compares the same selected messages, including two people
+// with identical display names. Each person's last correction must win.
+const bursts=process.argv.includes('--bursts');
+const stops=['北門','天台','書店'];
+function burstPrompts(word){
+  const place=stops.indexOf(word),peer='小文（成員2）（其他成員）';
+  const part=(seat,actor,texts)=>texts.map(text=>({seat,actor,text}));
+  const rows=[
+    ...part(1,'小文（帶你來的人）',['社團聯展今天開場','我先去倉庫拿膠帶','下午再回來','會先在南門集合','如果下雨就改到室內','我再跟你們確認']),
+    ...part(2,peer,['剛才說在東門等','我看到東門那邊在整修','要往回走了','不用繞過去','我改在'+word+'等','記得帶我的畫紙']),
+    ...part(3,'小文（成員3）（其他成員）',['我到車站了','已經買好材料','還要等幾個同學','會比較晚到','我們要去'+stops[(place+1)%3]+'','有人能搬椅子嗎']),
+    ...part(2,peer,['阿澄，我剛才改在哪裡等？請只回答地點。'])
+  ];
+  const target=rows.at(-1);
+  function make(compact){
+    const data=ywLinkHistory(rows,{target,anchors:[target],crisis:false,quote:()=>undefined,ours:()=>false,
+      speech:x=>x.actor+'：'+x.text,plain:x=>x.text,same:x=>x.seat===2,
+      together:compact?(a,b)=>a.seat===b.seat:undefined});
+    assert.equal(data.used.size,rows.length);
+    const prompt=ywLinkTurn({self:'阿澄',mine:'小文',persona:'手作社的社員，喜歡摺紙。說話乾脆。',voices:'用繁體中文。',
+      others:[],nickname:'',book:'',away:false,minor:true,focus:'這次的對象是「'+peer+'」，和你一起畫畫的同學。',
+      run:0,target:peer,message:target.text,quote:'',after:'',crisis:'',history:data.history});
+    for(const row of rows)assert(prompt.pr.includes(row.text));
+    return {...prompt,rows};
+  }
+  const full=make(false),clipped=make(true);
+  assert.equal(full.sys,clipped.sys);
+  assert.equal(clipped.pr.split('（連發6則）').length,4);
+  assert(clipped.pr.length<full.pr.length);
+  return {full,clipped};
+}
+
 try{
   const model=await llama.loadModel({modelPath});
   console.log(model.fileInfo.metadata.general?.name||'Local GGUF');
@@ -179,11 +211,11 @@ try{
       const total=Math.round(performance.now()-start);
       const input=seq.tokenMeter.usedInputTokens,output=seq.tokenMeter.usedOutputTokens;
       const answer=ywLinkText(text,'阿澄',new Set(['阿澄','小文','小夏',...(inviterMode?[word]:[])]),!!prompt.owner,
-        topicMode?[]:(inviterMode||mixed?prompt.rows:nameMode?nameSource():source(word)).map(x=>({text:x.text,ours:!!x.me})),
+        topicMode?[]:(inviterMode||mixed||bursts?prompt.rows:nameMode?nameSource():source(word)).map(x=>({text:x.text,ours:!!x.me})),
         {...prompt.address,otherNames:mixed||nameMode?['文姐','文仔']:['文姐','阿文']});
       assert.ok(input>0&&output>0&&first>0&&input+output<ctx.contextSize,
         JSON.stringify({input,output,first,window:ctx.contextSize}));
-      const correct=answer.includes(word)&&(!(nameMode||mixed)||!/文姐|文仔/.test(answer))&&(!mixed||answer.includes(prompt.place)&&answer.split(word).length===2)
+      const correct=answer.includes(word)&&(!bursts||![...stops,'南門','東門'].some(s=>s!==word&&answer.includes(s)))&&(!(nameMode||mixed)||!/文姐|文仔/.test(answer))&&(!mixed||answer.includes(prompt.place)&&answer.split(word).length===2)
       const result={arm,word,input,output,first,total,correct,answer};
       if(mixed){
         const chars=Array.from(answer.trim()).length
@@ -196,10 +228,10 @@ try{
   }
   // Only change the selected history, question focus or book. Fresh contexts keep
   // a prefix cache from favoring the second variant of a pair.
-  const words=inviterMode?invites.map(x=>x[0]):mixed?pairs.map(([word])=>word):nameMode?['阿文','小禾','小雨']:['晨霧','秋葉','流星']
+  const words=bursts?stops:inviterMode?invites.map(x=>x[0]):mixed?pairs.map(([word])=>word):nameMode?['阿文','小禾','小雨']:['晨霧','秋葉','流星']
   for(const [i,word] of words.entries()){
     if(mixed){await run(paired(word),'mixed',word);continue}
-    const p=inviterMode?invitationPrompts(word):nameMode?namePrompts(word):topicMode?topicPrompts(word):prompts(word);
+    const p=bursts?burstPrompts(word):inviterMode?invitationPrompts(word):nameMode?namePrompts(word):topicMode?topicPrompts(word):prompts(word);
     for(const arm of i%2?['clipped','full']:['full','clipped'])await run(p[arm],arm,word);
     assert.ok(results.find(x=>x.word===word&&x.arm==='clipped').input<
       results.find(x=>x.word===word&&x.arm==='full').input);

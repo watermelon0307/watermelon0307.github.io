@@ -46143,6 +46143,46 @@ function ywLinkNoticeLines   (rows, text, opts, paired = false) {
   return output;
 }
 
+// Keep the selected text and its order. Only an authenticated run of
+// consecutive, plain human messages can share a single speaker label.
+// Colliding display names, skipped rows and quote boundaries never join.
+function ywLinkBursts   (lines, rows, output, opts) {
+  if (!opts.together || !opts.plain || opts.crisis || opts.ahead !== undefined ||
+      rows.length<3 || lines.length>20 || lines.length!==new Set(lines).size) return output;
+  const position = new Map(lines.map((row,i)=>[row,i]));
+  const parts = rows.map((row,i)=>{
+    if (row===opts.target || opts.anchors.includes(row) || opts.ours(row) || opts.quote(row)!==undefined) return;
+    const raw=opts.plain (row);
+    if (typeof raw!=="string" || !raw.trim() || raw.length>300 ||
+        /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}「」『』“”【】：:"]/u.test(raw) ||
+        !output[i].endsWith("："+raw)) return;
+    const tag=output[i].slice(0,-raw.length-1);
+    if (!tag || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}「」『』“”【】：:"]/u.test(tag)) return;
+    return {tag,raw};
+  });
+  const result =[];
+  for(let i=0;i<rows.length;){
+    const first=parts[i];
+    let end=i+1;
+    if(first){
+      const start=position.get(rows[i]) ;
+      while(end<rows.length && position.get(rows[end])===start+end-i &&
+            parts[end]?.tag===first.tag && opts.together(rows[i],rows[end])) end++;
+      if(end-i>=3){
+        const joined=first.tag+"（連發"+(end-i)+"則）"+parts.slice(i,end).map(p=>"「"+p .raw+"」").join("");
+        if(joined.length+6<output.slice(i,end).join("\n").length){
+          result.push(joined);
+          i=end;
+          continue;
+        }
+      }
+    }
+    result.push(...output.slice(i,end));
+    i=end;
+  }
+  return result;
+}
+
 // Compact only the formatted model history. Authority, trigger selection,
 // crisis detection, output checks and the database stamp use the full
 // transcript. Rows are the actual objects in one authorized window, never
@@ -46194,7 +46234,7 @@ function ywLinkHistory   (lines, opts) {
   const focused = quoted !== undefined && text.has(quoted);
   const budget = focused ? 520 : 880;
   if (opts.crisis || total <= budget) {
-    return { history: history.concat(ywLinkNoticeLines(rows,text,opts,!!previousQuestion)), used: new Set(span), omitted, previousQuestion };
+    return { history: history.concat(ywLinkBursts(lines,rows,ywLinkNoticeLines(rows,text,opts,!!previousQuestion),opts)), used: new Set(span), omitted, previousQuestion };
   }
   const chosen = new Set   ();
   let remaining = budget;
@@ -46231,12 +46271,19 @@ function ywLinkHistory   (lines, opts) {
     if (ref !== undefined && lines.includes(ref)) used.add(ref);
   }
   let gap = false;
+  const chunk =[];
+  const flush=()=>{
+    if(!chunk.length)return;
+    history.push(...ywLinkBursts(lines,chunk,chunk.map(x=>text.get(x) ),opts));
+    chunk.length=0;
+  };
   for (const x of rows) {
-    if (!chosen.has(x)) { gap = true; continue; }
+    if (!chosen.has(x)) { flush(); gap = true; continue; }
     if (gap) history.push("【略去部分訊息】");
     gap = false;
-    history.push(text.get(x) );
+    chunk.push(x);
   }
+  flush();
   return { history, used, omitted, previousQuestion };
 }
 
@@ -46656,6 +46703,8 @@ async function ywGuestReply(A,c,E,d,L) {
       parallel:initial.to_me===true||target.to_me===true||last.to_me===true?
         x=>x.to_me===false || refreshedDirect && !x.bot && x.id>last.id : undefined,
       plain:x=>!x.bot&&!x.reply&&!context?.replies?.[x.id]&&x.to_me==null&&x.member?x.text:undefined,
+      together:claimed&&context?.group?(a,b)=>!!a.member&&a.member===b.member&&
+        !a.bot&&!b.bot&&a.me===b.me&&same(a,b):undefined,
       same:x=>same(x,last),ours:x=>x.me&&x.bot
     });
     // Only validated, public room data can contribute. An optional topic
@@ -46693,13 +46742,15 @@ async function ywGuestReply(A,c,E,d,L) {
     // A provider may still be processing the prompt after its client
     // disconnects. Hold the replacement until text actually starts.
     // Nothing from this private draft is streamed into the room.
-    let writing=false;
-    const onPiece=draft?piece=>{
-      if(!writing && !inference.signal.aborted && typeof piece==='string' && piece.trim()){
-        writing=true;
-        draft.started();
+    // Measure only the first non-empty callback of this attempt. A
+    // provider with no chunks has no first-output measurement.
+    let firstOutputMs;
+    const onPiece=piece=>{
+      if(firstOutputMs===undefined && !inference.signal.aborted && typeof piece==='string' && piece.trim()){
+        firstOutputMs=Math.max(0,Math.round(performance.now()-startedModel));
+        if(draft)draft.started();
       }
-    }:undefined;
+    };
     const startedModel=performance.now();
     try {
       out = String(await L.stream({ signal:inference.signal, purpose: "chat", ywK: "link", maxTokens: 220, fast: true, system: sys, messages: [{ role: "user", content: pr }], mock: { kind: "chat" } }, onPiece, { onFinish: () => {} }) ?? "");
@@ -46721,7 +46772,7 @@ async function ywGuestReply(A,c,E,d,L) {
     const stamp=typeof scope.stamp==="string"&&/^[0-9a-f]{64}$/.test(scope.stamp)?scope.stamp:undefined;
     const directId=claimed && asked?.to_me===true && !asked.bot && asked.member &&
       Number.isSafeInteger(asked.id) && asked.id>trig.id ? asked.id : undefined;
-    return c.json({ epoch: scope.epoch, stamp, modelMs, directId, filtered: !out, seen: lines.length ? lines[lines.length - 1].id : 0, text: out || null, ...ck ? { crisis: ck } : {} });
+    return c.json({ epoch: scope.epoch, stamp, modelMs, firstOutputMs, directId, filtered: !out, seen: lines.length ? lines[lines.length - 1].id : 0, text: out || null, ...ck ? { crisis: ck } : {} });
   } catch(err) {
     if (!current()) return skip();
     throw err;
