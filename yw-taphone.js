@@ -445,10 +445,21 @@
     var id = str(o.id), from = mo.first, to = mo.last, name = norm(o.name) || 'TA', items = [], days = {}, dated = {};
     var t0 = new Date(mo.y, mo.m - 1, 1).getTime() - 2 * DAY, t1 = new Date(mo.y, mo.m, 1).getTime() + 2 * DAY;   // 多抓兩天，時區不同也不會漏
     var inM = function (d) { return d >= from && d <= to; };
+    // An explicit second clock projects only the rows that were already
+    // available to this phone. Date-only memories stay on their civil day.
+    var paired = typeof o.clock === 'function';
+    function stamp(at) {
+      return paired && Number.isSafeInteger(at) && Number.isFinite(new Date(at).getTime()) ?
+        o.clock(at) : localOf(o, at);
+    }
+    function appendClock(row, value) {
+      if (paired && value && value.clock && row.time) row.clock = value.clock;
+      return row;
+    }
     var put = function (it) {
       if (!inM(it.date)) return;
       var g = it.src || 'data';
-      items.push({ date: it.date, time: it.time || '', kind: it.kind, title: it.title, sub: it.sub || '', src: g, gen: g, label: LABELS[g], ref: it.ref || null, state: it.state || '', call: !!it.call });
+      items.push(appendClock({ date: it.date, time: it.time || '', kind: it.kind, title: it.title, sub: it.sub || '', src: g, gen: g, label: LABELS[g], ref: it.ref || null, state: it.state || '', call: !!it.call }, it));
     };
     // 每年的這一天落在這個月（since：第一次的那天，之前的年份不列）
     var yearly = function (md, since, fn) {
@@ -462,17 +473,22 @@
     if (o.convId) {
       qa(db, "SELECT id, created_at AS at, content, meta FROM messages WHERE conversation_id = ? AND kind = 'system' AND deleted_at IS NULL " +
         "AND created_at >= ? AND created_at < ? AND json_valid(meta) AND json_extract(meta, '$.date.phase') = 'start' ORDER BY created_at, id", [o.convId, t0, t1]).forEach(function (r) {
-        var m = parse(r.meta) || {}, dt = m.date && typeof m.date === 'object' ? m.date : {}, l = localOf(o, +r.at), said = /「([^」]{1,40})」/.exec(str(r.content));
+        var m = parse(r.meta) || {}, dt = m.date && typeof m.date === 'object' ? m.date : {}, l = stamp(+r.at), said = /「([^」]{1,40})」/.exec(str(r.content));
         var place = scene(dt.sceneId) || (said ? norm(said[1]) : '');
         if (!inM(l.date)) return;
         dated[l.date] = 1;
-        put({ date: l.date, time: l.time, kind: 'date', title: dateWord + (place ? '：' + place : ''), sub: '你們去過了', ref: { conv: o.convId, msg: r.id }, state: 'done' });
+        put({ date: l.date, time: l.time, clock:l.clock, kind: 'date', title: dateWord + (place ? '：' + place : ''), sub: '你們去過了', ref: { conv: o.convId, msg: r.id }, state: 'done' });
       });
     }
     // 共用的行事曆（char=TA）：約好的約會、TA 答應的提醒、待辦、你的計畫、生日、紀念日、行程
     var life = o.life && typeof o.life === 'object' ? o.life : null, closed = {};
-    (life && Array.isArray(life.items) ? life.items : []).forEach(function (it) { if (it && it.src === 'date' && inM(it.date)) dated[it.date] = 1; });
-    (life && Array.isArray(life.items) ? life.items : []).forEach(function (it) {
+    var shared = life && Array.isArray(life.items) ? life.items : [];
+    if (paired) shared = shared.map(function (it) {
+      if (!it || it.allDay || !it.time || !Number.isSafeInteger(it.at)) return it;
+      return Object.assign({}, it, stamp(it.at));
+    });
+    shared.forEach(function (it) { if (it && it.src === 'date' && inM(it.date)) dated[it.date] = 1; });
+    shared.forEach(function (it) {
       if (!it || typeof it !== 'object') return;
       if (it.src === 'schedule') {
         // 行程照 TA 那邊的日期和時間（TA 在別的時區時共用的行事曆放在 local）
@@ -481,14 +497,18 @@
         var source = it.gen!=='data' ? 'ai' : it.ref?.once===true ? 'once' : it.ref?.weekly===true ? 'weekly' : null;
         if (!source) return;
         var x = days[d] || (days[d] = { sched: source, rows: [] });
-        if (x.sched === source) x.rows.push({ time: lc ? str(lc.time) : str(it.time), activity: norm(it.title), place: norm(it.note) });
+        if (x.sched === source) x.rows.push(appendClock({ time: lc ? str(lc.time) : str(it.time), activity: norm(it.title), place: norm(it.note) }, it));
         return;
       }
       var row = inM(it.date) ? lifeRow(it, { name: name, convId: o.convId }, dated) : null;
-      if (row) items.push(row);
+      if (row) items.push(appendClock(row, it));
     });
     (life && Array.isArray(life.notes) ? life.notes : []).forEach(function (n) {
       if (!n || n.src !== 'schedule') return;
+      if (n.why === 'clock' && inM(n.date)) {
+        var day = days[n.date] || (days[n.date] = { sched:'clock', rows:[] });
+        day.clockGap = true;
+      }
       if (n.why === 'template' && inM(n.date) && !days[n.date]) days[n.date] = { sched: 'template', rows: [] };
       else if (n.why === 'gate') closed.schedule = norm(n.text) || '還沒到能看 TA 行程的關係';
     });
@@ -516,8 +536,8 @@
       var cv = db.get("SELECT settings FROM conversations WHERE id = ?", o.convId), set = cv ? parse(cv.settings) || {} : {};
       (Array.isArray(set.listenHist) ? set.listenHist : []).forEach(function (h) {
         if (!h || !(+h.at) || !Array.isArray(h.songs)) return;
-        var songs = h.songs.map(norm).filter(Boolean), min = Math.max(0, Math.round(+h.minutes || 0)), l = localOf(o, +h.at);
-        if (songs.length) put({ date: l.date, time: l.time, kind: 'listen', title: min ? '一起聽了 ' + min + ' 分鐘' : '一起聽了歌', sub: songs.slice(0, 4).join('、'), ref: { conv: o.convId } });
+        var songs = h.songs.map(norm).filter(Boolean), min = Math.max(0, Math.round(+h.minutes || 0)), l = stamp(+h.at);
+        if (songs.length) put({ date: l.date, time: l.time, clock:l.clock, kind: 'listen', title: min ? '一起聽了 ' + min + ' 分鐘' : '一起聽了歌', sub: songs.slice(0, 4).join('、'), ref: { conv: o.convId } });
       });
     }
     // 日記：沒鎖、也解鎖了才列；只列 AI 寫的（範本日記不算 TA 寫的）
@@ -534,8 +554,8 @@
       if (Array.isArray(social)) social.forEach(function (v) {
         if (!v || !Number.isSafeInteger(v.at) || !has(['world','club'],v.source) ||
             !has(['attended','accepted'],v.state) || !norm(v.title)) return;
-        var stamp=localOf({local:o.socialLocal},v.at);
-        put({date:stamp.date,time:stamp.time,kind:'social',title:norm(v.title),
+        var socialTime=typeof o.socialClock === 'function' ? o.socialClock(v.at) : localOf({local:o.socialLocal},v.at);
+        put({date:socialTime.date,time:socialTime.time,clock:socialTime.clock,kind:'social',title:norm(v.title),
           sub:(v.source==='world'?'城市活動':'社團活動')+' · '+(v.state==='attended'?'已出席':'已答應')+' · 角色當地時間',
           state:v.state});
       });
@@ -549,7 +569,14 @@
       seen[k] = 1;
       return true;
     }).sort(function (x, y) {
-      return x.date < y.date ? -1 : x.date > y.date ? 1 : x.time < y.time ? -1 : x.time > y.time ? 1 : KORD[x.kind] - KORD[y.kind];
+      if (x.date !== y.date) return x.date < y.date ? -1 : 1;
+      // During the repeated hour, sort by the instant instead of the
+      // displayed clock reading. Date-only rows still come first.
+      if (x.clock && y.clock) {
+        var utcMinute = function (it) { return +it.time.slice(0,2) * 60 + +it.time.slice(3) - it.clock.there; };
+        return utcMinute(x) - utcMinute(y) || KORD[x.kind] - KORD[y.kind];
+      }
+      return x.time < y.time ? -1 : x.time > y.time ? 1 : KORD[x.kind] - KORD[y.kind];
     });
     return { month: mo.key, first: from, last: to, items: items, days: days, closed: closed };
   }
