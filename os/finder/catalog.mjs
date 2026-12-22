@@ -282,19 +282,24 @@ function validTask(item){
     Number.isSafeInteger(item.pos)&&taskDate(item.created)&&
     (item.due===null||taskDate(item.due))&&(item.done===null||taskDate(item.done))
 }
-async function scanTasks(host,request,start,needle,matches,checkCurrent){
-  const {db,fold}=host
+function titleMatcher(host,needle){
+  const {fold}=host
   // Compare both the stored title and the text shown by the simplified
   // interface. Never convert an identifier, an editor value or a receipt.
   const convert=/\p{Script=Han}/u.test(needle)&&host.displayHans
   const alternative=convert&&fold(convert(needle))
-  const titleMatches=title=>{
+  return title=>{
     const key=fold(title)
     if(key.includes(needle))return true
     if(!alternative)return false
     const shown=fold(convert(key))
     return shown.includes(needle)||shown.includes(alternative)
   }
+}
+
+async function scanTasks(host,request,start,needle,matches,checkCurrent){
+  const {db}=host
+  const titleMatches=titleMatcher(host,needle)
   // Walk by rowid within each completion state, including imported lists.
   // No OFFSET or sort of the archive and no retained copy of the text.
   let done=start?.done??request.status==='done',before=start?.before
@@ -331,7 +336,8 @@ async function scanTasks(host,request,start,needle,matches,checkCurrent){
 export function openFinder(host){
   const {db,fold,hash,stamp,token}=host
   const tickets=new Map()
-  const revision=group=>group==='tasks'?db.raw.taskFindRevision:db.raw.findRevision
+  const revision=group=>group==='agenda'?host.agendaRevision():
+    group==='tasks'?db.raw.taskFindRevision:db.raw.findRevision
   const now=()=>host.clock()
   const purge=()=>{
     const t=now()
@@ -404,6 +410,85 @@ export function openFinder(host){
     }
     if(!match||proof(group,match)!==fingerprint)throw denied()
     return payload
+  }
+  // Search just the dated entries already visible in the owner's week.
+  // Never ask for character schedules, notes or an ICS subscription. Filter
+  // before paging so a busy day cannot hide later days from title search.
+  const sources=['todo','plan','reminder','date','birthday','anniversary','event']
+  function calendar(from,to,source){
+    const src=source==='all'?sources:[source]
+    const result=host.calendar({from,to,src})
+    if(result.status===400)throw denied('invalid_request',400)
+    if(!Array.isArray(result.items)||result.total!==result.items.length)throw denied('unavailable',503)
+    return result.items
+  }
+  const caption=it=>plain(String(it.title??''))
+  const proofOfItem=it=>hash(key('agenda',it.id,[it.src,it.gen,it.title,it.at,it.end,it.date,it.time,
+    it.done,it.editable,it.event,it.ref]))
+  function agendaView(it){
+    const src=it.src,ref=it.ref,event=it.event
+    const action=src==='todo'&&it.editable&&ref?.todo&&it.id==='todo:'+ref.todo?'edit':
+      src==='event'&&(ref?.post||ref?.community&&(ref?.book||ref?.event)||event?.origin==='world'&&ref?.event)?'event':null
+    const title=caption(it)
+    return {src,gen:it.gen,date:it.date,time:it.time,title:title.length>512?title.slice(0,511)+'…':title,
+      done:!!it.done,continued:!!event?.continued,action}
+  }
+  async function agenda({from,to,source,q,after},signal){
+    check(typeof q==='string'&&q.length<=96&&(source==='all'||sources.includes(source)))
+    for(const d of [from,to])check(typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d))
+    check(from<=to&&Date.parse(to)-Date.parse(from)<=30*864e5)
+    const group='agenda',rev=revision(group),needle=fold(plain(q))
+    const fingerprint=hash(key(group,source,[from,to,needle]))
+    let start=0
+    if(after!=null){
+      const ref=take(after,'agenda-page')
+      if(ref.rev!==rev||ref.fingerprint!==fingerprint)throw denied()
+      start=ref.start
+    }
+    const current=()=>{
+      cancel(signal)
+      if(revision(group)!==rev)throw denied()
+    }
+    const matches=titleMatcher(host,needle)
+    const list=calendar(from,to,source)
+    const visible=[]
+    let total=0,beat=host.clock()
+    for(let i=0;i<list.length;i++){
+      if(i&&i%BATCH===0&&host.clock()-beat>=5){
+        await host.yield()
+        current()
+        beat=host.clock()
+      }
+      const it=list[i]
+      if(!sources.includes(it.src)||source!=='all'&&it.src!==source||it.date<from||it.date>to)continue
+      if(needle&&!matches(caption(it)))continue
+      if(total>=start&&visible.length<LIMIT)visible.push(it)
+      total++
+    }
+    current()
+    if(start&&!visible.length)throw denied()
+    const batch=token()
+    const items=visible.map(it=>{
+      const view=agendaView(it)
+      if(view.action)view.ticket=keep({type:'agenda-view',rev,batch,from,to,src:it.src,
+        id:it.id,proof:proofOfItem(it)})
+      return view
+    })
+    const cursor=start=>keep({type:'agenda-page',rev,batch,start,fingerprint})
+    return {items,total,start,batch,review:keep({type:'check',batch,rev,group}),
+      back:start?cursor(start-LIMIT):null,more:start+LIMIT<total?cursor(start+LIMIT):null}
+  }
+  function agendaOpen(ticket){
+    const ref=take(ticket,'agenda-view')
+    const valid=()=>ref.rev===revision('agenda')
+    if(!valid())throw denied()
+    const found=calendar(ref.from,ref.to,ref.src).filter(it=>it.src===ref.src&&it.id===ref.id)
+    if(found.length!==1||proofOfItem(found[0])!==ref.proof||!valid())throw denied()
+    const it=found[0]
+    if(!agendaView(it).action)throw denied()
+    // Only disclose the navigation fields required by TodoCore after a
+    // fresh permission check, never the event body or private reminder.
+    return {id:it.id,src:it.src,editable:!!it.editable,ref:it.ref,event:{origin:it.event?.origin}}
   }
   async function search(request,signal){
     const {group,q,after,room:only,day}=request
@@ -504,6 +589,8 @@ export function openFinder(host){
     cancel(signal)
     purge()
     switch(body?.op){
+      case 'agenda':return agenda(body,signal)
+      case 'agenda-open':return agendaOpen(body.ticket)
       case 'search':return search(body,signal)
       case 'release':{
         check(typeof body.batch==='string'&&body.batch.length<100)

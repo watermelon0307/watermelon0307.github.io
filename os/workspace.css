@@ -84,6 +84,10 @@
 .ws-sub:first-child { margin-top: 0; }
 .ws-more { padding-top: 6px; font: 400 13px/1.6 var(--wk-sans); color: var(--wk-ink-2); }
 .ws-more .ws-link { min-height: 44px; }
+.ws-calendar-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; margin-top:6px }
+.ws-calendar-actions .ws-link,.ws-more .ws-calendar-link {
+  min-height:max(44px,calc(44px / var(--wos-s,1))); white-space:normal; overflow-wrap:anywhere; text-align:start
+}
 .ws-empty { display: grid; gap: 4px; justify-items: start; padding: 4px 0; }
 .ws-empty b { font: 650 15.5px/1.45 var(--wk-serif, serif); }
 .ws-empty p { font: 400 13px/1.7 var(--wk-sans); color: var(--wk-ink-2); }

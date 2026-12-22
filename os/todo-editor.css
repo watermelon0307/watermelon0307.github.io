@@ -61,3 +61,39 @@ dialog.yw-ical { width:min(455px,calc(100vw - 24px)); }
 .yw-ical .ic-select { display:flex;flex-wrap:wrap;gap:6px; }
 .yw-ical .ic-select button { flex:1 0 auto;padding-inline:8px; }
 .yw-ical .ic-select button[aria-pressed=true] { color:var(--wk-sel-ink,var(--wk-ink));background:var(--wk-acc-soft,#edf4ff); }
+
+/* Shared, lazy-loaded owner calendar in Settings and Workspace. */
+dialog.yw-agenda { width:min(530px,calc(100vw - 20px)); --ag-tap:max(44px,calc(44px / var(--wos-s,1))) }
+.yw-agenda form { gap:11px; padding:clamp(13px,4vw,21px) }
+.yw-agenda :is(button,input,select) { min-height:var(--ag-tap); min-width:0; max-width:100%; white-space:normal }
+.yw-agenda button { min-width:var(--ag-tap); padding:7px 11px; overflow-wrap:anywhere }
+.yw-agenda .ag-row,.yw-agenda .ag-options { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:7px }
+.yw-agenda .ag-options button { flex:1 0 auto }
+.yw-agenda .ag-row :is(h2,h3) { margin:0; min-width:0; overflow-wrap:anywhere; color:inherit }
+.yw-agenda .ag-dates,.yw-agenda .ag-filter { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; align-items:end }
+.yw-agenda .ag-filter { grid-template-columns:minmax(0,1fr) fit-content(48%) }
+.yw-agenda .ag-field { font:500 13px/1.4 var(--wk-sans,system-ui); white-space:normal }
+.yw-agenda input[type=date] { padding:7px 6px; appearance:none; font-variant-numeric:tabular-nums }
+.yw-agenda select {
+  display:block; width:100%; margin:5px 0 0; box-sizing:border-box; border-radius:12px; padding:8px;
+  border:1px solid var(--wk-line-2,#cdd6de); font:400 16px/1.4 var(--wk-sans,system-ui);
+  color:var(--wk-ink,#27313d); background:var(--wk-surface-solid-2,#f1f4f8);
+}
+.yw-agenda .ag-status { scroll-margin-block:10px; font-variant-numeric:tabular-nums }
+.yw-agenda .ag-bad { color:var(--wk-bad,#a83332) }
+.yw-agenda .ag-list { display:grid; gap:14px; grid-template-columns:minmax(0,1fr) }
+.yw-agenda .ag-list:empty { display:none }
+.yw-agenda .ag-day { border-radius:14px; border:1px solid var(--wk-line,#dbe1e9); overflow:hidden }
+.yw-agenda .ag-day header { background:var(--wk-surface-2,#eef3f8); padding:6px 10px; font-variant-numeric:tabular-nums }
+.yw-agenda .ag-day :is(h3,button) { font-weight:600; font-size:14px }
+.yw-agenda .ag-day header button { background:var(--wk-surface-solid,#fff); text-align:start }
+.yw-agenda .ag-entry { padding:11px; display:flex; gap:9px; align-items:center; border-top:1px solid var(--wk-line,#dbe1e9) }
+.yw-agenda .ag-info { flex:1 1 auto; min-width:0 }
+.yw-agenda .ag-info bdi { display:block; font-size:15px; font-weight:500; line-height:1.45; overflow-wrap:anywhere }
+.yw-agenda .ag-entry button { flex:none; max-width:42% }
+@media(max-width:410px) {
+  .yw-agenda .ag-dates { grid-template-columns:minmax(0,1fr); gap:7px }
+  .yw-agenda .ag-dates .ag-field { display:grid; grid-template-columns:minmax(0,1fr) minmax(154px,62%); gap:6px; align-items:center }
+  .yw-agenda .ag-dates input { margin:0 }
+}
+@media(max-width:295px) { .yw-agenda .ag-dates .ag-field { display:block } }

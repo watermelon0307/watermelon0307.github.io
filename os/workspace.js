@@ -178,7 +178,7 @@
         '</div>';
     }
     const sum = [];
-    if (S.week && S.week.d) { const n = S.week.d.items.filter((i) => i.date === ymdOf(today())).length; sum.push(n ? '今天 ' + n + ' 個安排' : '今天沒有排定的安排'); }
+    if (S.week && S.week.d) { const n = dayCount(S.week.d,ymdOf(today())); sum.push(n ? '今天 ' + n + ' 個安排' : '今天沒有排定的安排'); }
     if (S.todos && S.todos.list) { const n = S.todos.open; sum.push(n ? n + ' 件待辦還沒做' : S.todos.done ? '待辦都做完了' : '還沒有待辦'); }
     $('ws-hero').innerHTML = '<p class="wk-kicker">' + ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][d.getDay()] + ' · ' + p2(d.getMonth() + 1) + '.' + p2(d.getDate()) + '</p>' +
       '<h2 class="ws-date">' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日<span>週' + WD[d.getDay()] + '</span></h2>' +
@@ -350,6 +350,10 @@
     guard('week'); S.week = null;
     renderWeek(); hero();
   });
+  function dayCount(week,key) {
+    const n=week.dayCounts?.[key];
+    return Number.isSafeInteger(n)?n:week.items.filter(it=>it.date===key).length;
+  }
   function renderWeek() {
     if (!body('week')) return;
     right('week', go('Settings.dc.html#todo', '完整的一週'));
@@ -358,25 +362,28 @@
     if (!w) { set('week', wait()); return; }
     if (w.err) { set('week', errBox('接下來 7 天', { message: w.err }, 'week')); return; }
     const t0 = today(), days = [];
-    for (let i = 0; i < 7; i++) { const d = addDays(t0, i), k = ymdOf(d); days.push({ d, k, n: w.d.items.filter((x) => x.date === k).length }); }
+    for (let i = 0; i < 7; i++) { const d = addDays(t0, i), k = ymdOf(d); days.push({ d, k, n: dayCount(w.d,k) }); }
     const sel = days[Math.min(6, Math.max(0, S.weekDay))];
     const strip = '<div class="ws-days" role="group" aria-label="選一天">' + days.map((x, i) => '<button type="button" class="ws-day" data-a="day" data-i="' + i + '" aria-pressed="' + (x === sel) + '" aria-label="' + esc((x.d.getMonth() + 1) + ' 月 ' + x.d.getDate() + ' 日 週' + WD[x.d.getDay()] + '，' + (x.n ? x.n + ' 個安排' : '沒有安排')) + '"><span>' + (i === 0 ? '今' : WD[x.d.getDay()]) + '</span><b class="wk-num">' + x.d.getDate() + '</b><i' + (x.n ? '' : ' class="none"') + '></i></button>').join('') + '</div>';
     const items = w.d.items.filter((x) => x.date === sel.k);
     let list;
     if (!items.length) list = '<p class="ws-muted ws-pad">' + (S.weekDay === 0 ? '今天' : (sel.d.getMonth() + 1) + '/' + sel.d.getDate()) + '沒有排定的安排。</p>';
-    else list = '<ul class="ws-evs">' + items.slice(0, 12).map((it) => '<li class="ws-ev" data-src="' + esc(it.src) + '"><span class="ws-ev-t wk-num">' + esc(it.allDay ? '整天' : it.time || '') + '</span><div class="ws-ev-m"><span' + (it.done ? ' class="done"' : '') + '>' + esc(it.title) + '</span>' + (evSub(it) ? '<small>' + esc(evSub(it)) + '</small>' : '') + '</div>' + tag(it.label || '依資料整理', it.gen) + (TC.canEditEvent(it) ? '<button type="button" class="wk-btn-ghost ws-act" data-a="agenda-edit" data-id="' + esc(it.id) + '" aria-label="編輯' + esc(it.title) + '">編輯</button>' : TC.eventLink(it) ? '<button type="button" class="wk-btn-ghost ws-act" data-a="event" data-id="' + esc(it.id) + '" aria-label="開啟' + esc(it.title) + '">查看</button>' : '') + '</li>').join('') + '</ul>' + (items.length > 12 ? '<p class="ws-more">這天還有 ' + (items.length - 12) + ' 筆，' + go('Settings.dc.html#todo', '到完整的一週看') + '</p>' : '');
-    const more = w.d.total > w.d.items.length ? '<p class="ws-more">這 7 天一共 ' + w.d.total + ' 筆，只載入了前 ' + w.d.items.length + ' 筆。</p>' : '';
+    else list = '<ul class="ws-evs">' + items.slice(0, 12).map((it) => '<li class="ws-ev" data-src="' + esc(it.src) + '"><span class="ws-ev-t wk-num">' + esc(it.allDay ? '整天' : it.time || '') + '</span><div class="ws-ev-m"><span' + (it.done ? ' class="done"' : '') + '>' + esc(it.title) + '</span>' + (evSub(it) ? '<small>' + esc(evSub(it)) + '</small>' : '') + '</div>' + tag(it.label || '依資料整理', it.gen) + (TC.canEditEvent(it) ? '<button type="button" class="wk-btn-ghost ws-act" data-a="agenda-edit" data-id="' + esc(it.id) + '" aria-label="編輯' + esc(it.title) + '">編輯</button>' : TC.eventLink(it) ? '<button type="button" class="wk-btn-ghost ws-act" data-a="event" data-id="' + esc(it.id) + '" aria-label="開啟' + esc(it.title) + '">查看</button>' : '') + '</li>').join('') + '</ul>';
+    const link=(key,day,label)=>'<button type="button" class="ws-link ws-calendar-link" data-a="'+key+'" data-day="'+day+'">'+esc(label)+'</button>';
+    if(sel.n>12)list+='<p class="ws-more">'+link('calendar-search',sel.k,window.WarmthI18n.t('agenda.showDay').replace('{n}',sel.n))+'</p>';
+    const more = !w.d.dayCounts && w.d.total > w.d.items.length ? '<p class="ws-more">這 7 天一共 ' + w.d.total + ' 筆，只載入了前 ' + w.d.items.length + ' 筆。</p>' : '';
     const exportWeek=w.d.items.length?'<button type="button" class="ws-link ws-calendar-file" data-a="calendar-file">匯出這 7 天的行程</button>':'';
-    set('week', strip + list + more + exportWeek);
+    const browse=link('calendar-search','',window.WarmthI18n.t('agenda.title'));
+    set('week', strip + list + more + '<div class="ws-calendar-actions">'+browse+exportWeek+'</div>');
   }
   async function loadWeek() {
     if (!live()) { renderWeek(); return; }
     agenda.begin();
     const ok = guard('week'), t0 = today();
     try {
-      const d = await api('/api/life/calendar?from=' + ymdOf(t0) + '&to=' + ymdOf(addDays(t0, 6)) + '&src=' + WEEK_SRC + '&limit=300&carry=1');
+      const d = await api('/api/life/calendar?from=' + ymdOf(t0) + '&to=' + ymdOf(addDays(t0, 6)) + '&src=' + WEEK_SRC + '&limit=300&carry=1&summary=week');
       if (!ok()) return;
-      S.week = { d: { items: Array.isArray(d && d.items) ? d.items : [], total: Number(d && d.total) || 0 } };
+      S.week = { d: { items: Array.isArray(d && d.items) ? d.items : [], total: Number(d && d.total) || 0, dayCounts:d?.dayCounts } };
       agenda.update(S.week.d.items, d?.now);
     } catch (e) { if (!ok()) return; S.week = { err: msg(e) }; }
     renderWeek(); hero();
@@ -823,6 +830,11 @@
     else if (a === 'today') { S.today = null; hero(); loadToday(); }
     else if (a === 'todos') { S.todos = null; renderTodos(); loadTodos(); }
     else if (a === 'week') { S.week = null; renderWeek(); loadWeek(); }
+    else if(a==='calendar-search' && valid()){
+      const start=today(),day=b.dataset.day;
+      TC.browseCalendar(W,{from:day||ymdOf(start),to:day||ymdOf(addDays(start,6))},b,
+        ()=>{if(valid()){loadTodos();loadWeek();}});
+    }
     else if(a==='calendar-file' && valid()){
       const start=today();
       TC.exportCalendar(W,{from:ymdOf(start),to:ymdOf(addDays(start,6))},b);
@@ -1005,7 +1017,7 @@
   window.addEventListener('storage',ev=>{
     if(!ev.key || ev.key.includes('warmth.mem.meta.')){clearReceipt();loadReceipt();}
   });
-  document.addEventListener('warmth:lang',loadReceipt);
+  document.addEventListener('warmth:lang',()=>{loadReceipt();if(valid())renderWeek();});
   function retirePage() {
     if (retired) return;
     retired = true;

@@ -85,6 +85,27 @@
     return ms;
   }
   const loadingSheets = new WeakSet();
+  async function browseCalendar(W,scope,button,refresh){
+    if(!W?.live||!W.isCurrentProfile()||loadingSheets.has(W)||document.querySelector('.yw-td-editor'))return;
+    const owner=W.draftOwner(),label=button.textContent;
+    let visible=true;
+    const off=W.onVisibility(show=>{if(!show)visible=false;});
+    const current=()=>visible&&W.isCurrentProfile()&&owner===W.draftOwner()&&button.isConnected;
+    loadingSheets.add(W);
+    button.setAttribute('aria-busy','true');
+    button.textContent=window.WarmthI18n.t('agenda.loading');
+    try{
+      const {openAgenda}=await import('./agenda-browser.mjs');
+      if(current())openAgenda(W,scope,refresh);
+    }catch{
+      if(current())W.toast(window.WarmthI18n.t('agenda.retry'));
+    }finally{
+      off();
+      loadingSheets.delete(W);
+      button.removeAttribute('aria-busy');
+      button.textContent=label;
+    }
+  }
   async function exportCalendar(W,scope,button,editor){
     if(!W?.live || !W.isCurrentProfile() || loadingSheets.has(W))return;
     const owner=W.draftOwner(),oldLabel=button.textContent;
@@ -392,5 +413,5 @@
     } catch (e) { if (W.toast) W.toast('無法開啟這個連結，請從 ANGEL.NET 查看活動'); return; }
     W.go('Angel.html');
   }
-  window.YWTodoCore = { edit, exportCalendar, canEditEvent, editEvent, query, dueTime, localMinute, agenda: agenda, eventText: eventText, eventLink: eventLink, openEvent: openEvent, list: list, add: add, setDone: setDone, remove: remove, names: names, byText: byText, byOf: byOf, whenText: whenText, late: late };
+  window.YWTodoCore = { edit, browseCalendar, exportCalendar, canEditEvent, editEvent, query, dueTime, localMinute, agenda: agenda, eventText: eventText, eventLink: eventLink, openEvent: openEvent, list: list, add: add, setDone: setDone, remove: remove, names: names, byText: byText, byOf: byOf, whenText: whenText, late: late };
 })();
