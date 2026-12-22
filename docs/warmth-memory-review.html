@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#243c4d">
+<meta name="description" content="從事件簿核對目前的記憶，跳到記憶館修改，再確認新版本。">
+<title>餘溫｜從事件簿核對記憶</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#243c4d;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#385992}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#edf1f9;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#events">入口</a><a href="#review">原文</a><a href="#edit">編輯</a><a href="#change">儲存</a><a href="#record">紀錄</a><a href="#result">結果</a>
+</div></nav>
+<main>
+<section id="events">
+<header><span>餘溫　WARMTH OS</span><span>01 / 06</span></header>
+<h1>從事件簿找回更正</h1>
+<p>從「設定 → 裝置」開啟「事件簿與權限」。打開「記憶更正」，下次修改記憶後，在這裡選「核對這筆記憶」。</p>
+<figure><img src="warmth-memory-review/events.png" width="390" height="844" alt="記憶更正開關已啟用，最近 30 天的記憶更正卡片有核對按鈕。"></figure>
+<p class="note">只從開啟後開始記錄。兩名角色同名時，可依時間選一筆，先查看再決定。</p>
+<footer><span>從事件簿核對記憶 · 手機操作圖</span><a href="#review">核對原文</a></footer>
+</section>
+<section id="review">
+<header><span>餘溫　WARMTH OS</span><span>02 / 06</span></header>
+<h2>先確認選對了</h2>
+<p>這一筆寫的是「週日下午三點」。看過就按「關閉」。要改成四點，按「編輯這筆」。</p>
+<figure><img src="warmth-memory-review/review.png" width="390" height="844" alt="目前的記憶顯示讀書會在週日下午三點舉行，下面有關閉和編輯這筆。"></figure>
+<p class="note">這裡只顯示目前版本，最長兩分鐘。離開畫面就收起來。原文不會複製進事件簿。</p>
+<footer><span>從事件簿核對記憶 · 手機操作圖</span><a href="#edit">進入記憶館</a></footer>
+</section>
+<section id="edit">
+<header><span>餘溫　WARMTH OS</span><span>03 / 06</span></header>
+<h2>接著在記憶館修改</h2>
+<p>記憶館會再核對角色和記憶版本。確認文字相符後，點「內容」就能修改。</p>
+<figure><img src="warmth-memory-review/edit.png" width="390" height="844" alt="青木的記憶館開啟修改記憶，原文為讀書會改到週日下午三點。"></figure>
+<p class="note">已經在編輯別的內容時，會保留原稿。先處理原稿，再回到事件簿開啟這一筆。</p>
+<footer><span>從事件簿核對記憶 · 手機操作圖</span><a href="#change">確認變更</a></footer>
+</section>
+<section id="change">
+<header><span>餘溫　WARMTH OS</span><span>04 / 06</span></header>
+<h2>改好再按儲存</h2>
+<p>把「三點」改成「四點」。檢查日期、地點和其他欄位，確認無誤再按「儲存更正」。</p>
+<figure><img src="warmth-memory-review/change.png" width="390" height="844" alt="內容已改成讀書會在週日下午四點舉行，底部有取消和儲存更正。"></figure>
+<p class="note">更正文字會建立新版本。中途改變主意可以按「取消」，開啟編輯器不會自動改寫原文。</p>
+<footer><span>從事件簿核對記憶 · 手機操作圖</span><a href="#record">看處理紀錄</a></footer>
+</section>
+<section id="record">
+<header><span>餘溫　WARMTH OS</span><span>05 / 06</span></header>
+<h2>確認新版本已記錄</h2>
+<p>回到事件簿，選最新一筆更正。按「處理紀錄」可以查看何時排程、何時送達。</p>
+<figure><img src="warmth-memory-review/record.png" width="390" height="844" alt="新更正的卡片展開處理紀錄，列出已排程的時間，沒有記憶文字。"></figure>
+<p class="note">畫面上的「待處理」是事件簿的送達進度。只要已儲存，就能核對新版本。</p>
+<footer><span>從事件簿核對記憶 · 手機操作圖</span><a href="#result">再次核對</a></footer>
+</section>
+<section id="result">
+<header><span>餘溫　WARMTH OS</span><span>06 / 06</span></header>
+<h2>確認讀書會改到四點</h2>
+<p>再按一次「核對這筆記憶」。確認最新文字已經是四點，按「關閉」收起。</p>
+<figure><img src="warmth-memory-review/result.png" width="390" height="844" alt="目前的記憶已顯示讀書會改到週日下午四點，在圖書館二樓。"></figure>
+<p class="note">鎖定、收回或過期的內容無法在這裡查看。若還沒下載記憶館，請連線後再編輯。</p>
+<footer><span>從事件簿核對記憶 · 手機操作圖</span><a href="#events">回到第一步</a></footer>
+</section>
+</main>
+</body>
+</html>
