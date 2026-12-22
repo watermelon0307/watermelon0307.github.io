@@ -233,7 +233,7 @@
       }
       if (k === 'remind') {
         var at = +cd.at || 0;
-        return { xCardCls: 'xp-remind', xCardIc: IC.alarm, xCardArt: '', xCardT: (cd.kind === 'call' ? '會打電話叫你' : '會提醒你') + (at ? ' · ' + hm(at) : ''), xCardS: cd.note || cd.content || '', xCardF: at && new Date(at).toDateString() !== new Date().toDateString() ? (new Date(at).getMonth() + 1) + '/' + new Date(at).getDate() : '提醒', xCardAria: '提醒：' + (cd.note || '') };
+        return { xCardCls: 'xp-remind', xCardIc: IC.alarm, xCardArt: '', xCardT: (cd.kind === 'call' ? cd.video ? '會打視訊給你' : '會打電話叫你' : '會提醒你') + (at ? ' · ' + hm(at) : ''), xCardS: cd.note || cd.content || '', xCardF: at && new Date(at).toDateString() !== new Date().toDateString() ? (new Date(at).getMonth() + 1) + '/' + new Date(at).getDate() : '提醒', xCardAria: '提醒：' + (cd.note || '') };
       }
       return { xCardCls: '', xCardIc: IC.music, xCardArt: '', xCardT: cd.content || '', xCardS: '', xCardF: '', xCardAria: cd.content || '' };
     }
@@ -439,7 +439,7 @@
         else flash('一起刷抖音要在餘溫裡打開');
       }
       else if (cd.kind === 'location') flash(nameOf(who) + ' 在「' + (cd.place || '') + '」' + (cd.note ? '：' + cd.note : ''));
-      else if (cd.kind === 'remind') flash((cd.kind === 'call' ? '到時候會打電話給你' : '到時候會提醒你') + (cd.note ? '：' + cd.note : ''));
+      else if (cd.kind === 'remind') flash((cd.kind === 'call' ? '到時候會打' + (cd.video ? '視訊' : '電話') + '給你' : '到時候會提醒你') + (cd.note ? '：' + cd.note : ''));
     }
 
     // ---------- 美團外賣清單（TA 配的；你自己到美團挑店、填地址、付款）----------
@@ -485,6 +485,7 @@
     }
 
     // ---------- 大圖 ----------
+    inst.__xpViewer = viewer;   // 通話留影（chat-call.js）也用這一個
     function viewer(o) {
       var bg = o.src ? '' : (o.grad && o.grad.length ? 'linear-gradient(160deg, ' + o.grad.join(', ') + ')' : 'linear-gradient(160deg, #3B4466, #1B2140)');
       var el = overlay('xp-view' + (o.stk ? ' xp-stk' : ''), '<div class="xp-view-bd" aria-hidden="true"></div><div class="xp-view-in"' + (o.src ? ' aria-label="兩指或雙擊放大，往下滑關閉"' : '') + '>' +

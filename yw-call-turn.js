@@ -112,7 +112,7 @@
   function hasSpeech(text) { return !!display(text).replace(STAGE, '').replace(/[\s\p{P}\p{S}]/gu, ''); }
 
   // 控制標記過濾（Earshot server/tags.js）。回覆是一小段一小段來的，標記可能被切成兩半（"[[hang" + "up]]"）：可疑的尾巴先扣住。
-  //   [[hangup]]  說完這句就掛電話      [[stay]]  不要因為安靜而掛      [[sing]]  說完這句就唱一首歌（餘溫加的）
+  //   [[hangup]]  說完這句就掛電話      [[stay]]  不要因為安靜而掛      [[sing]]  說完這句就唱一首歌（餘溫加的）      [[snap]]  視訊時幫對方拍一張（對方答應過才會有）
   function filter(o) {
     var held = '', flags = {}, zh = !!(o && o.zh);
     var del = function (s) { return zh ? keepZh(s, function (t) { return t.replace(CTRL, ''); }) : s.replace(CTRL, ''); };
@@ -121,6 +121,7 @@
       if (/\[\[\s*hangup\s*\]\]/i.test(s)) flags.hangup = true;
       if (/\[\[\s*stay\s*\]\]/i.test(s)) flags.stay = true;
       if (/\[\[\s*sing\b[^\]]*\]\]/i.test(s)) flags.sing = true;
+      if (/\[\[\s*snap\s*\]\]/i.test(s)) flags.snap = true;
       return del(s);
     };
     return {
@@ -131,12 +132,12 @@
         return take(s);
       },
       flush: function () { var s = take(held); held = ''; return s.replace(/\[\[[^\]]*$/, '').replace(/\[$/, ''); },
-      flags: function () { return { hangup: !!flags.hangup, stay: !!flags.stay, sing: !!flags.sing }; }
+      flags: function () { return { hangup: !!flags.hangup, stay: !!flags.stay, sing: !!flags.sing, snap: !!flags.snap }; }
     };
   }
   function strip(text, o) {
     var f = filter(o), out = f.push(text) + f.flush(), fl = f.flags();
-    return { text: out.trim(), hangup: fl.hangup, stay: fl.stay, sing: fl.sing };
+    return { text: out.trim(), hangup: fl.hangup, stay: fl.stay, sing: fl.sing, snap: fl.snap };
   }
 
   // ───────── 安靜的時候（Earshot web/lib/idle.mjs）─────────

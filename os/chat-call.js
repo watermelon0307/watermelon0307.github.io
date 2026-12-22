@@ -1,4 +1,5 @@
 /* 聊天室：通話卡片與通話記錄（WARMTH OS · 私聊）
+   - 視訊時拍的照片放在說那句話的下面：點開看大圖、可以刪（通話紀錄、相簿一起刪）。
    - 聊天裡的通話訊息（後端存 kind:'call'：「通話 mm:ss」「未接來電」「對方已拒接」）以前只是一行灰字，
      現在畫成一張卡片：語音通話 04:05 · 查看記錄。點開看這通電話兩邊說了什麼，可以複製、再打一次。
    - 通話記錄：這一位的每一通電話（撥出、來電、未接、拒接），點一通看內容；入口在「＋」面板和通話內容的下面。
@@ -12,9 +13,11 @@
 
   var IC = {
     phone: 'M6.6 3.5h3l1.5 4-2 1.3a11 11 0 0 0 6.1 6.1l1.3-2 4 1.5v3a2 2 0 0 1-2.2 2A16 16 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z',
+    video: 'M3.5 7.5h11v9h-11zM14.5 10.5l6-3v9l-6-3z',
     out: 'M7 17 17 7M9 7h8v8',
     inc: 'M17 7 7 17M15 17H7V9',
     miss: 'M6 6l12 12M18 6 6 18',
+    bin: 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13',
     log: 'M12 21a9 9 0 1 0-8.5-12M3.5 4.5V9H8M12 7.5V12l3 2'
   };
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -34,7 +37,7 @@
   }
   // 這則通話訊息是哪一種：done（講過的）、missed（沒接到）、declined（按了拒接）
   function kindOf(c) { return c.missed ? 'missed' : c.declined ? 'declined' : 'done'; }
-  function titleOf(c) { var k = kindOf(c); return k === 'missed' ? '未接來電' : k === 'declined' ? '已拒接' : '語音通話'; }
+  function titleOf(c) { var k = kindOf(c); return k === 'missed' ? (c.video ? '未接視訊' : '未接來電') : k === 'declined' ? '已拒接' : c.video ? '視訊通話' : '語音通話'; }
 
   W.adapt('Main', function (inst) {
     if (!inst || typeof inst.renderVals !== 'function' || inst.__kc) return;
@@ -71,7 +74,7 @@
           Object.assign(vm, {
             isSys: false, kcOn: true, xid: String(m.id),
             kcCls: (c.out ? 'kc-me' : 'kc-ta') + (k === 'done' ? '' : ' kc-miss'),
-            kcIc: IC.phone, kcTitle: titleOf(c), kcMeta: k === 'done' ? mmss(c.dur) : '', kcMetaOn: k === 'done',
+            kcIc: c.video ? IC.video : IC.phone, kcTitle: titleOf(c), kcMeta: k === 'done' ? mmss(c.dur) : '', kcMetaOn: k === 'done',
             kcSub: k === 'done' ? '查看記錄' : '回撥',
             kcAria: titleOf(c) + (k === 'done' ? '，' + mmss(c.dur) + (n ? '，' + n + ' 句' : '') + '。點一下看這通電話說了什麼' : '。點一下回撥')
           });
@@ -98,9 +101,28 @@
       var nm = esc(nameOf(who));
       return lines.map(function (l) {
         var s = split(l && l.text), me = l && l.who === 'user';
-        if (!s.text && !s.sub) return '';
-        return '<div class="kc-l ' + (me ? 'kc-lme' : 'kc-lta') + '"><span>' + (me ? '你' : nm) + '</span><p>' + esc(s.text || s.sub) + '</p>' + (s.text && s.sub ? '<small>' + esc(s.sub) + '</small>' : '') + '</div>';
+        var pics = shotsOf(l);
+        if (!s.text && !s.sub && !pics.length) return '';
+        return '<div class="kc-l ' + (me ? 'kc-lme' : 'kc-lta') + '"><span>' + (me ? '你' : nm) + '</span><p>' + esc(s.text || s.sub) + '</p>' + (s.text && s.sub ? '<small>' + esc(s.sub) + '</small>' : '') +
+          pics.map(function (p) {
+            var cap = p.by === 'char' ? nm + '幫你拍的' : p.seen ? '你給 ' + nm + ' 看的' : '只留給你自己';
+            return '<figure class="kc-shot"><button type="button" data-xm="pic" data-v="' + esc(p.url) + '" aria-label="看大圖：' + cap + '"><img alt="" src="' + esc(p.url) + '"></button><figcaption>' + cap + '</figcaption>' +
+              '<button type="button" class="kc-sdel" data-xm="shotdel" data-v="' + esc(p.url) + '" aria-label="刪掉這張照片">' + ico(IC.bin) + '<span>刪掉</span></button></figure>';
+          }).join('') + '</div>';
       }).join('');
+    }
+    // 視訊時拍的照片（yw-call-extras.js）：[{ url, by: 'user'｜'char', seen（TA 真的看過） }]
+    function shotsOf(l) { return l && Array.isArray(l.shots) ? l.shots.filter(function (p) { return p && /^\/uploads\/[\w.-]+$/.test(String(p.url || '')); }) : []; }
+    function dropShot(rec, lines, b, redraw) {
+      var url = b.getAttribute('data-v');
+      if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.classList.add('sure'); b.querySelector('span').textContent = '再按一次'; flash('再按一次就刪掉：通話紀錄和相簿裡的這張都會刪'); return; }
+      b.disabled = true;
+      W.api('/api/calls/' + encodeURIComponent(rec.id) + '/shot/delete', { body: { url: url } }).then(function () {
+        lines.forEach(function (l) { if (Array.isArray(l.shots)) { l.shots = l.shots.filter(function (p) { return p.url !== url; }); if (!l.shots.length) delete l.shots; } });
+        for (var i = lines.length - 1; i >= 0; i--) if (!lines[i].shots && /^（(拍了一張照片|幫你拍了一張)）$/.test(String(lines[i].text || ''))) lines.splice(i, 1);
+        redraw(); flash('照片刪掉了');
+        try { window.top.YWCallExtra.forget(url).catch(function () { flash('紀錄裡刪掉了；相簿那張沒有刪成功，到相簿再刪一次'); }); } catch (e) { /* 略過 */ }
+      }, function () { b.disabled = false; flash('沒有刪掉，等一下再試'); });
     }
     function plain(who, lines) {
       var nm = nameOf(who);
@@ -123,12 +145,14 @@
           '<button type="button" class="xm-btn p" data-xm="again">' + (k === 'done' ? '再打一次' : '回撥') + '</button></div>' +
           (fromLog ? '' : '<button type="button" class="kc-more" data-xm="all">' + ico(IC.log) + '全部通話記錄</button>');
       }
-      var el = x.openSheet(paint(), titleOf(rec), function (key) {
-        if (key === 'again') { x.closeSheet(); setTimeout(function () { callNow(who, false); }, 260); }
+      var el = x.openSheet(paint(), titleOf(rec), function (key, b) {
+        if (key === 'again') { x.closeSheet(); setTimeout(function () { callNow(who, !!rec.video); }, 260); }
+        else if (key === 'pic') { if (inst.__xpViewer) inst.__xpViewer({ src: b.getAttribute('data-v'), cap: '' }); }
+        else if (key === 'shotdel') dropShot(rec, lines || [], b, redraw);
         else if (key === 'copy') x.copyText(plain(who, lines || []), '這通電話的文字複製好了');
         else if (key === 'all') { x.closeSheet(); setTimeout(function () { openLog(who); }, 260); }
       });
-      function redraw() { var card = el && el.querySelector('.xm-card'); if (card && el.isConnected) { card.innerHTML = paint(); var lg = card.querySelector('.kc-log'); if (lg) lg.scrollTop = 0; } }
+      function redraw() { var card = el && el.querySelector('.xm-card'); if (card && el.isConnected) { var was = card.querySelector('.kc-log'), y = was ? was.scrollTop : 0; card.innerHTML = paint(); var lg = card.querySelector('.kc-log'); if (lg) lg.scrollTop = y; } }
       if (loading) W.api('/api/calls/' + encodeURIComponent(rec.id)).then(function (c) {
         lines = c && Array.isArray(c.transcript) ? c.transcript : [];
         if (c && c.startedAt && c.endedAt && !rec.dur) rec.dur = Math.max(1, Math.round((c.endedAt - c.startedAt) / 1000));
@@ -140,9 +164,9 @@
     function rowKind(c) {
       if (c.status === 'active') return { t: '通話中', ic: IC.phone, cls: 'on' };
       if (c.status === 'ringing') return { t: '響鈴中', ic: IC.phone, cls: 'on' };
-      if (c.status === 'missed') return { t: '未接來電', ic: IC.miss, cls: 'miss' };
+      if (c.status === 'missed') return { t: c.video ? '未接視訊' : '未接來電', ic: IC.miss, cls: 'miss' };
       if (c.status === 'declined') return { t: '已拒接', ic: IC.miss, cls: 'miss' };
-      return c.kind === 'user' ? { t: '你打給 TA', ic: IC.out, cls: 'out' } : { t: 'TA 打給你', ic: IC.inc, cls: 'inc' };
+      return c.kind === 'user' ? { t: c.video ? '你打視訊給 TA' : '你打給 TA', ic: IC.out, cls: 'out' } : { t: c.video ? 'TA 打視訊給你' : 'TA 打給你', ic: IC.inc, cls: 'inc' };
     }
     function openLog(who) {
       var x = X(), ch = chOf(who);
@@ -155,7 +179,7 @@
           (bad ? '<p class="xm-note">通話記錄沒有拿到，等一下再打開看看。</p>'
             : !L ? '<p class="xm-note kc-wait">正在拿通話記錄…</p>'
             : n ? '<div class="kc-list" role="list">' + L.map(function (c) {
-              var k = rowKind(c), sub = [when(c.startedAt || c.createdAt), c.durationSec ? mmss(c.durationSec) : '', c.lines && c.status === 'ended' ? c.lines + ' 句' : ''].filter(Boolean).join(' · ');
+              var k = rowKind(c), sub = [when(c.startedAt || c.createdAt), c.durationSec ? mmss(c.durationSec) : '', c.lines && c.status === 'ended' ? c.lines + ' 句' : '', c.shots ? c.shots + ' 張照片' : ''].filter(Boolean).join(' · ');
               var live = c.status === 'active' || c.status === 'ringing';
               return '<div class="kc-row kc-r-' + k.cls + '" role="listitem"><button type="button" class="kc-open" data-xm="open" data-v="' + esc(c.id) + '" aria-label="' + esc(k.t + '，' + sub + (live ? '。點一下回到通話' : '。點一下看內容')) + '"><i aria-hidden="true">' + ico(k.ic) + '</i><span><b>' + k.t + '</b><small>' + esc(sub) + '</small>' +
                 (c.last && c.last.text && !live ? '<em>' + esc((c.last.who === 'user' ? '你：' : '') + split(c.last.text).text) + '</em>' : '') + '</span></button>' +
@@ -170,7 +194,7 @@
         else if (key === 'open' && c) {
           if (c.status === 'active' || c.status === 'ringing') { x.closeSheet(); W.openApp('#/call/' + encodeURIComponent(c.id)); return; }
           x.closeSheet();
-          setTimeout(function () { openRecord(who, { id: c.id, dur: c.durationSec || 0, lines: null, missed: c.status === 'missed', declined: c.status === 'declined', out: c.kind === 'user', ts: c.startedAt || c.createdAt }, true); }, 260);
+          setTimeout(function () { openRecord(who, { id: c.id, dur: c.durationSec || 0, lines: null, missed: c.status === 'missed', declined: c.status === 'declined', video: !!c.video, out: c.kind === 'user', ts: c.startedAt || c.createdAt }, true); }, 260);
         } else if (key === 'del' && c) {
           if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.classList.add('sure'); b.setAttribute('aria-label', '再按一次，從記錄拿掉這一通'); flash('再按一次就從記錄拿掉（聊天裡的通話卡片還在）'); return; }
           W.api('/api/calls/' + encodeURIComponent(c.id), { method: 'DELETE' }).then(function () { L = L.filter(function (o) { return o.id !== c.id; }); redraw(); flash('從通話記錄拿掉了'); }, function () { flash('沒有拿掉，等一下再試'); });
@@ -188,7 +212,7 @@
       e.preventDefault(); e.stopPropagation();
       var who = inst.state.who, m = byId(who, b.getAttribute('data-kcall'));
       if (!m || !m.call) return;
-      openRecord(who, { id: m.call.id, dur: m.call.dur, lines: m.call.lines, missed: m.call.missed, declined: m.call.declined, out: m.call.out, ts: m.ts || m.at || 0 }, false);
+      openRecord(who, { id: m.call.id, dur: m.call.dur, lines: m.call.lines, missed: m.call.missed, declined: m.call.declined, video: m.call.video, out: m.call.out, ts: m.ts || m.at || 0 }, false);
     });
     try { inst.setState({}); } catch (e) { /* 略過 */ }
   });

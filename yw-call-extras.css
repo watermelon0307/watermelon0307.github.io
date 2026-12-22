@@ -1,0 +1,90 @@
+/* 視訊時的畫面（yw-call-extras.js）：彈幕、讓 TA 看見我、相機鍵、留影。只在開著鏡頭時出現。 */
+
+/* ---------- 讓 TA 看見我：貼在自己的畫面下面，跟它一樣寬 ---------- */
+.call>.yx-see{position:absolute;z-index:6;top:calc(var(--safe-t) + 16px + clamp(97px,calc((50vw - 78px)*1.346),140px) + 6px);left:calc(env(safe-area-inset-left,0px) + 16px);
+  width:clamp(72px,calc(50vw - 78px),104px);min-height:40px;padding:0 4px;display:flex;align-items:center;justify-content:center;gap:5px;border:0;border-radius:20px;
+  font-family:inherit;font-size:12.5px;font-weight:600;line-height:1.2;letter-spacing:.01em;color:#fff;background:rgba(18,14,13,.62);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .2s ease,color .2s ease,transform .14s ease}
+.call>.yx-see svg{flex:none}
+.call>.yx-see span{white-space:nowrap}
+.call>.yx-see[data-s="on"]{color:#1b1512;background:rgba(255,255,255,.94)}
+.call>.yx-see:active{transform:scale(.96)}
+.call>.yx-see:focus-visible{outline:2px solid #fff;outline-offset:3px}
+/* 自己的畫面外框也說同一件事：看得到＝實線亮著，看不到＝虛線 */
+.call[data-yx-see="on"]>.self-view{border-color:#fff}
+.call:is([data-yx-see="off"],[data-yx-see="blind"])>.self-view{border-style:dashed;border-color:rgba(255,255,255,.55)}
+
+/* ---------- 掛斷那一排：左邊相機鍵，掛斷鍵留在正中間 ---------- */
+.call .ctrls>.row3:has(>.yx-cam){display:grid;grid-template-columns:1fr auto 1fr;align-items:start}
+.call .ctrls>.row3:has(>.yx-cam)>.cbtn:first-child{grid-column:2;grid-row:1}
+.call .yx-cam{grid-column:1;grid-row:1;justify-self:center}
+.call .yx-cam em{font-style:normal}
+.call .yx-cam.none{visibility:hidden}
+.call .yx-cam:disabled .c{opacity:.55}
+.call .yx-cam .c{transition:transform .14s ease}
+.call .yx-cam:active .c{transform:scale(.92)}
+
+/* ---------- 剛拍的照片：隨下一句送出 ---------- */
+.call .ctrls{position:relative}
+.yx-tray{position:absolute;left:20px;right:20px;bottom:100%;margin-bottom:14px;z-index:4;display:flex;align-items:flex-end;gap:12px;pointer-events:none}
+.yx-pics{display:flex;gap:6px;min-width:0;overflow-x:auto;scrollbar-width:none;pointer-events:auto;padding:6px 6px 0 0;margin-top:-6px}
+.yx-pic{position:relative;flex:none;width:54px;height:72px}
+.yx-pic img{width:100%;height:100%;object-fit:cover;border-radius:12px;display:block;box-shadow:0 0 0 1.5px rgba(255,255,255,.8)}
+.yx-pic.new img{animation:yxPop .36s cubic-bezier(.2,.8,.2,1)}
+/* 看得到的 ✕ 小小的，點得到的範圍 40px */
+.yx-pic button{position:absolute;top:-10px;right:-10px;width:40px;height:40px;display:grid;place-items:center;padding:0;border:0;background:none;color:#fff;cursor:pointer}
+.yx-pic button::before{content:"";position:absolute;width:22px;height:22px;border-radius:50%;background:rgba(18,14,13,.86)}
+.yx-pic button svg{position:relative}
+.yx-pic button:focus-visible{outline:2px solid #fff;outline-offset:-6px;border-radius:50%}
+.yx-tray p{margin:0 0 4px;font-size:12.5px;line-height:1.5;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.7);text-wrap:pretty}
+.call>.yx-flash{position:absolute;z-index:5;border-radius:16px;background:#fff;pointer-events:none;animation:yxFlash .4s ease-out forwards}
+@keyframes yxFlash{0%{opacity:.95}100%{opacity:0}}
+@keyframes yxPop{0%{transform:scale(1.35);opacity:0}100%{transform:none;opacity:1}}
+
+/* ---------- TA 幫你拍的那一張 ---------- */
+.call>.yx-snap{position:absolute;z-index:9;left:50%;width:min(330px,calc(100% - 32px));box-sizing:border-box;display:flex;align-items:center;gap:14px;padding:12px;border-radius:20px;
+  background:#fffaf5;color:#2a211d;box-shadow:0 14px 40px rgba(0,0,0,.35);opacity:0;transform:translate(-50%,-14px);transition:opacity .3s ease,transform .4s cubic-bezier(.2,.8,.2,1)}
+.call>.yx-snap.in{opacity:1;transform:translate(-50%,0)}
+.yx-snap img{flex:none;width:76px;height:100px;object-fit:cover;border-radius:10px;background:#e9dfd6}
+.yx-snap div{flex:1;min-width:0}
+.yx-snap b{display:block;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.yx-snap p{margin:2px 0 8px;font-size:12.5px;line-height:1.5;color:#6d5d54}
+.yx-snap span{display:flex;gap:8px}
+.yx-snap button{flex:1;min-height:40px;border:0;border-radius:20px;font-family:inherit;font-size:14px;font-weight:600;line-height:1;color:#2a211d;background:#efe5dc;cursor:pointer}
+.yx-snap button[data-k="ok"]{color:#fff;background:#4a3a33}
+.yx-snap button:disabled{opacity:.5}
+.yx-snap button:focus-visible{outline:2px solid #4a3a33;outline-offset:2px}
+
+/* ---------- 一行小提示 ---------- */
+.call>.yx-tip{position:absolute;z-index:10;left:50%;width:max-content;max-width:min(320px,calc(100% - 40px));box-sizing:border-box;padding:10px 16px;border-radius:18px;font-size:13.5px;line-height:1.55;text-align:center;text-wrap:pretty;
+  color:#fff;background:rgba(18,14,13,.94);opacity:0;transform:translate(-50%,-8px);transition:opacity .24s ease,transform .3s ease;pointer-events:none}
+.call>.yx-tip.in{opacity:1;transform:translate(-50%,0)}
+
+/* 開著鏡頭時上面讓出一點位置給彈幕（Live2D、自己導入的形象有自己的排法，不動） */
+.call.yx-video:not(.ycl) .top{margin-top:calc(var(--safe-t) + 26px)}
+.call.yx-video:not(.ycl) .top h2{margin-top:12px}
+.call.yx-video:not(.ycl) .ywa-callviz{margin-top:8px}
+
+/* ---------- 彈幕 ---------- */
+/* 字幕還在（讀螢幕的人要聽），只是看不見；等 TA 開口的三個點改畫在彈幕最下面 */
+.call.yx-danmu .subs{position:absolute!important;width:1px;height:1px;min-height:0;margin:0;padding:0;overflow:hidden;clip-path:inset(50%)}
+.call>.yx-dm{position:absolute;z-index:3;left:calc(env(safe-area-inset-left,0px) + 16px);right:calc(env(safe-area-inset-right,0px) + 16px);overflow:hidden;pointer-events:none;transition:opacity .4s ease}
+.call.yc-song-on>.yx-dm{opacity:0}
+.yx-b{position:absolute;bottom:0;max-width:min(78%,420px);box-sizing:border-box;padding:8px 15px 9px;border-radius:20px;font-size:16px;line-height:1.55;overflow-wrap:anywhere;text-wrap:pretty;will-change:transform,opacity;opacity:0}
+.yx-b.ta{left:0;border-bottom-left-radius:7px;color:#fff;background:rgba(24,18,16,.6)}
+.yx-b.me{right:0;border-bottom-right-radius:7px;color:#251c18;background:rgba(255,246,238,.86);font-size:14.5px}
+.yx-b small{display:block;font-size:12.5px;line-height:1.5;opacity:.78}
+.yx-b i{display:inline-block;margin:0 7px 0 -3px;padding:0 7px;border-radius:9px;font-style:normal;font-size:11px;font-weight:600;line-height:18px;vertical-align:2px;background:rgba(255,255,255,.2)}
+.call.yx-danmu.yc-think>.yx-dm::after{content:"";position:absolute;left:24px;bottom:8px;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:-11px 0 0 #fff,11px 0 0 #fff;opacity:.5;animation:ycDots 1.3s ease-in-out infinite}
+
+@media (max-width:359px){.call>.yx-see{gap:3px;font-size:11.5px;padding:0 2px}}
+@media (min-width:700px){
+  .call>.yx-dm{left:50%;right:auto;width:min(620px,calc(100% - 32px));transform:translateX(-50%)}
+  .yx-b{font-size:17px}
+  .yx-b.me{font-size:15.5px}
+  .yx-tray{left:50%;right:auto;width:min(560px,calc(100% - 40px));transform:translateX(-50%)}
+}
+@media (prefers-reduced-motion:reduce){
+  .yx-flash,.yx-pic.new img,.call.yx-danmu.yc-think>.yx-dm::after{animation:none}
+  .yx-flash{display:none}
+  .yx-snap,.yx-tip,.call>.yx-see,.call .yx-cam .c{transition-duration:.01s}
+}

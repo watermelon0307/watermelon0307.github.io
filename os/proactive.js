@@ -1,7 +1,7 @@
 /* 誰可以主動找你（os/Proactive.html，設定 → 陪伴與聊天；角色設定裡的「主動找你」也連到這裡）
  * 後端：GET／PUT /api/proactive（index.app.js 的 ywInitView、ywInitOf、ywInitJobOff）
  *   總開關 mode：all 都可以（預設，跟以前一樣）｜chatted 只有我主動聊過的角色（推薦）｜none 全部都不要
- *   每位角色：allow（＝!data.proactiveOff，跟角色設定、聊天設定是同一個開關）、cap 每天最多幾則（null＝預設）、callOff 不主動打電話
+ *   每位角色：allow（＝!data.proactiveOff，跟角色設定、聊天設定是同一個開關）、cap 每天最多幾則（null＝預設）、callOff 不主動打電話、videoOff 打來不用視訊
  *   aiChats：角色之間私下聊天（跟「設定 → 陪伴」那一列同步：使用者資料 aiChats＋localStorage warmth.settings.priv）
  * 省多少：用每位角色的每天次數上限估（主動訊息）＋每位大約 2 次（動態、留言、生活紀錄），寫「大約」。
  * 角色名、頭像網址一律當純文字／屬性值跳脫（esc）。
@@ -326,7 +326,9 @@
       sw(c.allow, 'data-b="one" data-id="' + esc(c.id) + '"', '允許 ' + c.name + ' 主動找你') + '</div>';
     h += frequency(c,st.ok);
     if (c.allow && !c.rel) h += '<div class="pv-rd"><label class="pv-cap"><span>每天最多</span>' + capSel(c) + '</label>' +
-      '<label class="pv-ck"><input type="checkbox" data-b="call" data-id="' + esc(c.id) + '"' + (c.callOff ? '' : ' checked') + '><span>允許來電</span></label></div>';
+      '<label class="pv-ck"><input type="checkbox" data-b="call" data-id="' + esc(c.id) + '"' + (c.callOff ? '' : ' checked') + '><span>允許來電</span></label>' +
+      // 視訊跟來電同一套次數與勿擾：來電關掉就沒有視訊
+      (c.callOff ? '' : '<label class="pv-ck"><input type="checkbox" data-b="video" data-id="' + esc(c.id) + '"' + (c.videoOff ? '' : ' checked') + '><span>也可以打視訊</span></label>') + '</div>';
     // 角色設定裡關掉的「TA 自己會做的事」、免打擾（跟建角頁、角色設定同一組欄位）
     const own = (c.autoOff || []).filter((k) => OWN[k]).map((k) => OWN[k]);
     if (c.quietOff) own.push('你睡覺的時間也可能找你');
@@ -510,6 +512,7 @@
     if (!c || S.busy) return;
     if (k === 'cap') put({ chars: [{ id: id, cap: el.value === '' ? null : +el.value }] }, c.name + '：每天最多 ' + (el.value === '' ? S.v.capDefault + ' 次（預設）' : el.value + ' 次'));
     else if (k === 'call') put({ chars: [{ id: id, callOff: !el.checked }] }, c.name + (el.checked ? ' 也會打電話給你' : ' 不會主動打電話了'));
+    else if (k === 'video') put({ chars: [{ id: id, videoOff: !el.checked }] }, c.name + (el.checked ? ' 打來時，有時候會是視訊' : ' 打來都用語音，不打視訊'));
   });
   document.querySelector('[data-b="back"]').addEventListener('click', function () { W.back(); });
   document.querySelector('[data-b="jump"]').addEventListener('click',()=>{

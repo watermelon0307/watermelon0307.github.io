@@ -125,7 +125,7 @@
       if (closed) return;
       if (!canDial()) return onPark();
       try {
-        const r=await W.api('/api/calls',{body:{characterId:o.ch.id},signal:dialScope?.signal});
+        const r=await W.api('/api/calls',{body:{characterId:o.ch.id,...(o.video?{video:true}:{})},signal:dialScope?.signal});
         call=r?.call || r;
         if (!call?.id) throw new Error('對方沒有接通');
         if (closed) return endQuiet(call.id,o.ch.id);
@@ -256,7 +256,7 @@
       }
       case 'call': case 'system':
         // 通話（chat-call.js 畫成卡片，點開看這通電話說了什麼、再打一次）：後端存的是「通話 mm:ss」「未接來電」「對方已拒接」
-        if (m.kind === 'call') { out = base({ from: 'sys', xk: 'call', text: text, call: { id: String(meta.callId || ''), dur: Math.max(0, Math.round(+meta.durationSec || 0)), lines: Array.isArray(meta.transcript) ? meta.transcript : null, missed: !!meta.missed, declined: !!meta.declined, out: from === 'me' } }); break; }
+        if (m.kind === 'call') { out = base({ from: 'sys', xk: 'call', text: text, call: { id: String(meta.callId || ''), dur: Math.max(0, Math.round(+meta.durationSec || 0)), lines: Array.isArray(meta.transcript) ? meta.transcript : null, missed: !!meta.missed, declined: !!meta.declined, video: !!meta.video, out: from === 'me' } }); break; }
         // 封檔線（chat-tidy.js 畫成一條線）：這條線以上的對話不再送給 TA
         if (m.kind === 'system' && meta.seal) { out = base({ from: 'sys', xk: 'seal', text: text || '以上的對話已封檔', seal: { n: +meta.n || 0, by: +meta.by || 0 } }); break; }
         out = base({ from: 'sys', text: text });
@@ -475,7 +475,7 @@
         if (!ch) return origDial.call(inst, k, num, video);
         if (inst.state.call) return;
         dialRing = ringOut({
-          ch: ch,
+          ch: ch, video: video === true,
           show: function () { inst.setState({ contact: null, outN: (inst.state.outN || 0) + 1, secs: 0, mute: false, spk: !!video, vid: !!video, qm: false, pipD: null, call: { k: k, num: num, dir: 'out', phase: 'ring' } }); },
           hide: function () { dialRing = null; inst.setState({ call: null, vid: false, qm: false }); },
           fail: function (m) { W.toast(m); },
@@ -3480,7 +3480,7 @@
       if (!ch) { W.toast('這位角色還不能通話'); return; }
       if (inst.state.call) return;
       mainRing = ringOut({
-        ch: ch,
+        ch: ch, video: video === true,
         show: function () { inst.setState({ call: { who: who, dir: 'out', phase: 'ring' }, secs: 0, mute: false, spk: !!video, vid: !!video, pipD: null, mini: false, prof: false, sheet: '' }); },
         hide: function () { mainRing = null; inst.setState({ call: null }); },
         fail: function (m) { W.toast(/就能/.test(m) ? m + '（不想等的話：點 TA 的頭像，關掉「養成模式」）' : m); inst.setState({ vid: false }); },

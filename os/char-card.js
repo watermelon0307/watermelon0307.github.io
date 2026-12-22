@@ -120,7 +120,7 @@
     ['distilled', '從聊天紀錄節錄的原話（匯入時整理的）'], ['memoryPrefs', '記憶設定'], ['model', '模型與 API 設定'], ['llm', '模型與 API 設定'],
     ['provider', '模型與 API 設定'], ['voiceSamples', '錄音樣本'], ['anniversaries', '你們的紀念日'], ['diary', '日記'], ['cohabit', '同居設定'],
     ['privacyLock', '隱私鎖'], ['stage', '關係進度'], ['wallet', '錢包'], ['frame', '頭像框'], ['cover', '封面'], ['pronunciation', '你教 TA 的念法'],
-    ['proactiveOff', '主動訊息的設定'], ['proactiveDailyCap', '主動訊息的設定'], ['proactiveCallOff', '主動訊息的設定'], ['busyReplies', '忙碌時的回覆'],
+    ['proactiveOff', '主動訊息的設定'], ['proactiveDailyCap', '主動訊息的設定'], ['proactiveCallOff', '主動訊息的設定'], ['proactiveVideoOff', '主動訊息的設定'], ['busyReplies', '忙碌時的回覆'],
     ['timezone', '時區'], ['nativeLang', '母語設定'], ['deepThinking', '深度思考設定'], ['toolsOff', '工具設定']
   ];
   var ALWAYS_OFF = ['聊天紀錄', '記憶與 TA 記得的關於你的事', '你們的關係進度與親密度', '錢包、紅包與物品', '手機、日記、相簿的內容', 'API 金鑰、模型與連線設定'];

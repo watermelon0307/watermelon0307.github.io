@@ -809,6 +809,8 @@
     var orig = clone(Object.assign({ provider: 'browser', rate: 1, pitch: 1 }, voiceOf(c)));
     ed = { c: c, orig: orig, v: clone(orig), li: 0, lines: [], adv: false, saving: false };
     ed.lines = linesFor(c, ed.v);
+    // OpenAI 的語音模型會不會照指示演（換成 tts-1 就不會）：問一次後端，情緒那一段才寫得準
+    if (state.oaIns == null) { state.oaIns = true; W.api('/api/voices/caps').then(function (r) { if (r && r.ok && r.openaiInstruct === false) { state.oaIns = false; if (ed && ed.v.provider === 'openai' && cur() === 'c:' + ed.c.id) renderSub(false); } }, function () { /* 問不到就照預設 */ }); }
     return true;
   }
   function tidy(v) { var o = {}; Object.keys(v).sort().forEach(function (k) { if (v[k] !== '' && v[k] != null) o[k] = v[k]; }); return o; }
@@ -851,10 +853,34 @@
           : '<button type="button" class="vrow plain" data-act="ja-pick"><span class="t"><b>說日文時換一個聲音</b><small class="wrap">句子裡有假名時，改用另一個聲音唸</small></span><span class="val act">加入</span>' + I.chev + '</button>') +
         '</div>';
     }
+    h += moodGroup();
     h += singGroup();
     var b = state.builtin && state.builtin[c.id];
     if (c.kind === 'official' && b && !b.same) h += '<div class="vcenter"><button type="button" class="vtext" data-act="reset">恢復內建聲音</button></div>';
     return { html: h, foot: '<button type="button" class="btn p" data-act="save" disabled>儲存</button>' };
+  }
+
+  // ---------- 情緒語氣（外殼 yw-vfx.js 的 18 種）：這個聲音聽得懂哪些、哪些只能用接近的，照實寫；點一個就用那種情緒唸 ----------
+  function VF() { try { return TOP.YWVfx && TOP.YWVfx.moodNote ? TOP.YWVfx : null; } catch (e) { return null; } }
+  /** 現在這份設定實際會用的標籤：中文沒選模型時後端走 eleven_v3 */
+  function moodStyle(v) {
+    var T0 = null; try { T0 = TOP.YWTurn; } catch (e) { T0 = null; }
+    if (!T0 || !T0.tagStyle) return '';
+    return T0.tagStyle(v.provider === 'elevenlabs' && (!v.model || /^(zh-HK|yue)/i.test(v.language || '')) && !/^(ja|ko|en)/i.test(v.language || '') ? Object.assign({}, v, { model: 'eleven_v3' }) : v);
+  }
+  function moodGroup() {
+    var F = VF(), v = ed.v; if (!F) return '';
+    var real = fallbackWhy(v) ? { provider: 'browser' } : v, n = F.moodNote(real, moodStyle(real), state.oaIns === false ? 'tts-1' : undefined), near = {};
+    n.near.forEach(function (x) { near[x[0]] = 1; });
+    return sec('情緒語氣') + '<div class="gc"><div class="vblock"><p class="hint" style="margin:0 0 10px">' + esc(ed.c.name) + '傳語音、講電話時，語氣會跟著這一句的情緒走。' + esc(n.text) + '點一個聽聽看' + (real.provider === 'browser' || !real.provider ? '。' : '，會用一點額度。') + '</p>' +
+      '<div class="vchips vmoods">' + F.MOODS.map(function (m) { return '<button type="button" class="vchip' + (near[m[0]] ? ' near' : '') + '" data-mood="' + esc(m[0]) + '" data-play="mood:' + esc(m[0]) + '" data-act="mood" aria-label="用「' + esc(m[0]) + '」唸這一句' + (near[m[0]] ? '（這個聲音只能用接近的）' : '') + '" title="' + esc(m[1]) + '">' + esc(m[0]) + '</button>'; }).join('') + '</div>' +
+      (n.near.length && n.full.length ? '<p class="hint" style="margin:10px 0 0">虛線框的是用接近的代替。</p>' : '') + '</div></div>';
+  }
+  function moodHear(name) {
+    var F = VF(); if (!F || !ed) return;
+    var line = ed.lines[ed.li] || sampleFor(ed.v.language), v = ed.v;
+    if ((v.provider || 'browser') === 'browser' || fallbackWhy(v)) { hear('mood:' + name, ed.c, F.moodVoice(name, Object.assign({}, v, { provider: 'browser' }), 'shape').voice, line); return; }
+    hear('mood:' + name, ed.c, v, '〔' + name + '〕' + line);
   }
 
   // ---------- 角色的唱歌（外殼 yw-sing.js 的 YWSing.settings／saveSettings；存在這台裝置，改了就生效） ----------
@@ -998,6 +1024,10 @@
       swRow('wait', '話沒說完時等我', '你停一下，TA 會等你說完', lsGet('yw_call_wait') !== 'off') +
       swRow('hum', '回答慢時先應一聲', '想比較久時先輕輕嗯一聲；雲端聲音的角色才有', lsGet('yw_call_hum') !== 'off') +
       swRow('l2d', '會動的形象', '有會動形象的角色（像大肥魚），通話時換成她的半身：說話時嘴巴跟著動、表情跟著話、摸得到', lsGet('yw_call_l2d') !== 'off') +
+      '</div>' + subHTML() + sec('視訊的時候') + '<div class="gc">' +
+      swRow('see', '讓 TA 看見我', '鏡頭開著時，每次輪到 TA 說話會看一格你的畫面。關掉就不會傳任何畫面出去；通話畫面上也能隨時切換', lsGet('yw_call_see') !== 'off') +
+      swRow('snap', '允許 TA 抓拍', 'TA 覺得這一刻值得留下時會自己拍一張，一通最多三張。照片在通話記錄和相簿，隨時能刪', lsGet('yw_call_snap') === 'on') +
+      swRow('danmu', '說的話往上飄', '視訊時，TA 說的話像彈幕一樣一句一句往上飄。關掉就固定在下面', lsGet('yw_call_danmu') !== 'off') +
       '</div>' + sec('安靜的時候') + '<div class="gc">' +
       swRow('idle', 'TA 會自己找話說', '偶爾說一兩句，夜裡更少；會用到一點 AI 額度。你說「等一下」TA 就安靜等', idle) +
       '<div class="vblock' + (idle ? '' : ' off') + '" id="paceBlock"><div class="lab"><span>找話說的頻率</span></div>' + seg('pace', [['', '少一點'], ['more', '多一點']], lsGet('yw_call_idle_pace') === 'more' ? 'more' : '') + '</div>' +
@@ -1005,6 +1035,16 @@
       '</div>' + sec('掛斷之後') + '<div class="gc">' +
       swRow('mem', '記住你說過的話', '把這通電話裡你說的重點記進 TA 的記憶', lsGet('yw_call_memory') !== 'off') +
       '</div>';
+  }
+
+  /** 外語角色的字幕：有角色說外語才出現 */
+  function subHTML() {
+    var N = null, who = []; try { N = TOP.ywNL; } catch (e) { N = null; }
+    if (N && N.code) who = state.chars.filter(function (c) { try { var n = N.of(c); return !!(n && n.subs); } catch (e) { return false; } });
+    if (!who.length) return '';
+    var cur = lsGet('yw_call_sub');
+    return sec('外語角色的字幕') + '<div class="gc"><div class="vblock"><div class="lab"><span>通話時顯示</span></div>' + seg('sub', [['', '原文＋中文'], ['zh', '只有中文'], ['orig', '只有原文']], cur === 'zh' || cur === 'orig' ? cur : '') +
+      '<p class="hint">用在' + esc(who.slice(0, 3).map(function (c) { return c.name; }).join('、')) + (who.length > 3 ? '等 ' + who.length + ' 位' : '') + '。TA 說什麼語言，在角色設定的「說話語言」改。</p></div></div>';
   }
 
   // 即時語音引擎（MOSS-Live，../yw-moss-live.js）：預設關；選了之後顯示後台狀態與 MOSS 的聲音
@@ -1312,6 +1352,7 @@
     if (a === 'up') { if (sheetOpen()) { closeSheetEl(); return; } up(); return; }
     if (a === 'sheet-close') { closeSheetEl(); return; }
     if (a === 'create') { W.go('Create.html', t); return; }
+    if (a === 'mood') { moodHear(t.getAttribute('data-mood')); return; }
     if (a === 'all') { state.showAll = true; renderHub(); return; }
     if (a === 'npc') { state.showNpc = !state.showNpc; t.setAttribute('aria-expanded', String(state.showNpc)); var f = t.nextElementSibling; if (f) f.classList.toggle('open', state.showNpc); return; }
     if (a === 'char') { var c0 = charAt(Number(t.getAttribute('data-i'))); if (c0) push('c:' + c0.id); return; }
@@ -1474,6 +1515,7 @@
         singApplied();
         return;
       }
+      if (name === 'sub') { lsSet('yw_call_sub', val); return; }
       if (name === 'pace') { lsSet('yw_call_idle_pace', val === 'more' ? 'more' : ''); return; }
       if (name === 'mode') {
         var y = Y();
@@ -1503,6 +1545,9 @@
       if (k === 'barge') lsSet('yw_call_barge', on ? '' : 'off');
       if (k === 'wait') lsSet('yw_call_wait', on ? '' : 'off');
       if (k === 'hum') lsSet('yw_call_hum', on ? '' : 'off');
+      if (k === 'see') lsSet('yw_call_see', on ? '' : 'off');
+      if (k === 'snap') lsSet('yw_call_snap', on ? 'on' : '');
+      if (k === 'danmu') lsSet('yw_call_danmu', on ? '' : 'off');
       if (k === 'l2d') lsSet('yw_call_l2d', on ? '' : 'off');
       if (k === 'idle') { lsSet('yw_call_idle', on ? '' : 'off'); var pb = $('#paceBlock'); if (pb) pb.classList.toggle('off', !on); }
       if (k === 'mem') lsSet('yw_call_memory', on ? '' : 'off');

@@ -492,6 +492,7 @@
   };
   /** 原文那一行：接在 React 管的字幕後面，用順序排到中文上面。沒有字就整行拿掉 */
   function origLine(t) {
+    S.orig = t || "";
     const box = $(".subs", callView || document); if (!box) return;
     let el = $(".yc-orig", box);
     if (!t) { if (el) el.remove(); return; }
@@ -735,6 +736,7 @@
     if (flags.wait && may) return onWait(text);                  // 模型覺得話還沒說完：繼續聽
     sp.end(); fillSubs();
     if (flags.stay) S.stay = true;
+    if (flags.snap) talk("snap");                                // TA 想幫你拍一張（視訊、而且你答應過）：yw-call-extras.js
     if (flags.hangup && !idleMin) S.hangAfter = "bye";
     if (flags.sing && !idleMin && !G.on && !S.hangAfter) songPrep(text, Y && Y.wants ? Y.wants(text) : null);   // 模型自己決定要唱（對方的說法這裡沒認出來）
     if ((!finished || flags.error) && !S.lineAll) return failLine();
@@ -964,7 +966,7 @@
       try { a.pause(); a.removeAttribute("src"); a.load(); } catch { /* 略過 */ }
     }
     if (silent) { URL.revokeObjectURL(silent); silent = ""; }
-    S.said = []; S.lineAll = ""; S.x = null; S.id = ""; S.voice = null; S.phase = "idle"; S.cardSing = false;
+    S.said = []; S.lineAll = ""; S.orig = ""; S.x = null; S.id = ""; S.voice = null; S.phase = "idle"; S.cardSing = false;
     document.dispatchEvent(new Event("yw:call-end"));
   }
 
@@ -1479,6 +1481,7 @@
       }
       if (measure) syncVisibility();
       paint(); ensureLoop();
+      if (S.orig && !$(".yc-orig", callView)) origLine(S.orig);      // 接起來的第一句：字幕那一格比話晚一步才畫出來
       document.dispatchEvent(new Event("yw:call-view"));
     });
   }
