@@ -156,7 +156,7 @@
       if (!/^wxt_/.test(L.pk || '') || typeof inst.lookSet !== 'function' || typeof inst.lookDefault !== 'function') return;
       var d0 = inst.lookDefault();
       inst.setState({ theme: d0.theme, ctPv: null });
-      inst.lookSet(function (o) { var d = inst.lookDefault(); d.fs = o.fs || d.fs; d.deco = o.deco || d.deco; d.meShow = o.meShow !== false; return d; });
+      inst.lookSet(function (o) { var d = inst.lookDefault(); d.fs = o.fs || d.fs; d.deco = o.deco || d.deco; d.meShow = o.meShow !== false; if (inst.keepOnes) inst.keepOnes(o, d); return d; });
     }
     // 聊天室跟著主題：明確選了（force）就套；跟著開場主題時，只在外觀還是預設、或主題換了才套（自己微調過的保留）
     function syncChatTheme(force) {

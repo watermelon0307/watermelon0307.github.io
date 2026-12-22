@@ -1,0 +1,67 @@
+/* 專屬氣泡（os/chat-look.js）：只換氣泡本身，排版、頭像、頂欄都照原本的。
+   選擇器疊到兩個 id 的權重，二十四種排版、角色固定主題、大正通信帖的 !important 都蓋得過；
+   ob-g＝給所有聊天的那一套，遇到大正通信帖就讓給它。
+   ob-m／ob-t＝我／對方的顏色；ob-r＝形狀；ob-p＝內距；ob-x-*＝尾巴。 */
+html body .cr-room.ob-t:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-their:not(.ts-narr) :is(.xp-bub, .xp-card, .ysg, .xp-vtx, .cr-tybub, .xp-voice:not(.vk-on)),
+html body .cr-room.ob-t:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-typing .cr-tybub {
+  background: var(--ob-tb) !important; color: var(--ob-ti) !important; border: var(--ob-tl) !important; border-image: none !important; box-shadow: var(--ob-ts) !important;
+  outline: 0 !important; clip-path: none !important; text-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html body .cr-room.ob-m:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-mine :is(.xp-bub, .xp-card, .ysg, .xp-vtx, .xp-voice:not(.vk-on)) {
+  background: var(--ob-mb) !important; color: var(--ob-mi) !important; border: var(--ob-ml) !important; border-image: none !important; box-shadow: var(--ob-ms) !important;
+  outline: 0 !important; clip-path: none !important; text-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html body .cr-room.ob-t:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-their:not(.ts-narr) :is(.xp-bub, .xp-vtx) :is(.xs-orig, .xs-sub, .cr-im, .cr-t),
+html body .cr-room.ob-m:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-mine :is(.xp-bub, .xp-vtx) :is(.xs-orig, .xs-sub, .cr-im, .cr-t) { color: inherit !important; }
+
+/* 形狀：同一個人連續傳的幾則收成一組（跟原本的規則一樣） */
+html body .cr-room.ob-r:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-their:not(.ts-narr) :is(.xp-bub, .xp-card, .ysg, .xp-voice:not(.vk-on)) { border-radius: var(--ob-c) var(--ob-r) var(--ob-r) var(--ob-c) !important; }
+html body .cr-room.ob-r:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-their.g-first:not(.ts-narr) :is(.xp-bub, .xp-card, .ysg, .xp-voice:not(.vk-on)) { border-top-left-radius: var(--ob-r) !important; }
+html body .cr-room.ob-r:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-their.g-last:not(.ts-narr) :is(.xp-bub, .xp-card, .ysg, .xp-voice:not(.vk-on)) { border-bottom-left-radius: var(--ob-e) !important; }
+html body .cr-room.ob-r:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-mine :is(.xp-bub, .xp-card, .ysg, .xp-voice:not(.vk-on)) { border-radius: var(--ob-r) var(--ob-c) var(--ob-c) var(--ob-r) !important; }
+html body .cr-room.ob-r:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-mine.g-first :is(.xp-bub, .xp-card, .ysg, .xp-voice:not(.vk-on)) { border-top-right-radius: var(--ob-r) !important; }
+html body .cr-room.ob-r:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-mine.g-last :is(.xp-bub, .xp-card, .ysg, .xp-voice:not(.vk-on)) { border-bottom-right-radius: var(--ob-e) !important; }
+html body .cr-room.ob-r:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-typing .cr-tybub { border-radius: var(--ob-r) !important; }
+html body .cr-room.ob-leaf:not(#ob1):not(#ob2) .cr-list .cr-their.cr-their:not(.ts-narr) :is(.xp-bub, .xp-card, .xp-voice:not(.vk-on)) { border-radius: var(--ob-c) var(--ob-r) var(--ob-r) var(--ob-r) !important; }
+html body .cr-room.ob-leaf:not(#ob1):not(#ob2) .cr-list .cr-mine.cr-mine :is(.xp-bub, .xp-card, .xp-voice:not(.vk-on)) { border-radius: var(--ob-r) var(--ob-c) var(--ob-r) var(--ob-r) !important; }
+html body .cr-room.ob-p:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) .xp-bub { padding: var(--ob-pv) var(--ob-ph) !important; }
+
+/* 原本排版的角飾、膠帶、尖角先收起來；大正通信帖的署名留著，字色跟著氣泡 */
+html body .cr-room.ob-r:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) .xp-bub::after,
+html body .cr-room.ob-r:not(.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row .xp-bub::before,
+html body .cr-room.ob-r:not(#ob1):not(#ob2) .cr-list .cr-tail { content: none !important; display: none !important; }
+html body .cr-room.ob-t.ts-on:not(.ob-g):not(#ob1):not(#ob2) .cr-list .cr-their.g-first:not(.ts-narr) .xp-bub::before { color: inherit !important; border-color: currentColor !important; opacity: .8; }
+
+/* 尾巴：只有每組的最後一則（小尖角在第一則） */
+html body .cr-room.ob-x-dot:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row.g-last:not(.ts-narr) .xp-bub::after { content: "" !important; display: block !important; position: absolute; box-sizing: border-box; inset: auto !important; bottom: 1px !important; width: 9px !important; height: 9px !important; margin: 0; border: 0; border-radius: 50% !important; transform: none; opacity: 1; box-shadow: none; pointer-events: none; }
+html body .cr-room.ob-x-sharp:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row.g-last:not(.ts-narr) .xp-bub::after { content: "" !important; display: block !important; position: absolute; box-sizing: border-box; inset: auto !important; bottom: 0 !important; width: 10px !important; height: 13px !important; margin: 0; border: 0; border-radius: 0 !important; transform: none; opacity: 1; box-shadow: none; pointer-events: none; }
+html body .cr-room.ob-x-beak:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row.g-first:not(.ts-narr) .xp-bub::after { content: "" !important; display: block !important; position: absolute; box-sizing: border-box; inset: auto !important; top: 12px !important; width: 7px !important; height: 11px !important; margin: 0; border: 0; border-radius: 0 !important; transform: none; opacity: 1; box-shadow: none; pointer-events: none; }
+html body .cr-room.ob-on:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-their .xp-bub::after { background: var(--ob-tt) !important; }
+html body .cr-room.ob-on:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-mine .xp-bub::after { background: var(--ob-mt) !important; }
+html body .cr-room.ob-x-dot:not(#ob1):not(#ob2) .cr-list .cr-their.g-last .xp-bub::after { left: -11px !important; }
+html body .cr-room.ob-x-dot:not(#ob1):not(#ob2) .cr-list .cr-mine.g-last .xp-bub::after { right: -11px !important; }
+html body .cr-room.ob-x-sharp:not(#ob1):not(#ob2) .cr-list .cr-their.g-last .xp-bub::after { left: -7px !important; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+html body .cr-room.ob-x-sharp:not(#ob1):not(#ob2) .cr-list .cr-mine.g-last .xp-bub::after { right: -7px !important; clip-path: polygon(0 0, 100% 100%, 0 100%); }
+html body .cr-room.ob-x-beak:not(#ob1):not(#ob2) .cr-list .cr-their.g-first .xp-bub::after { left: -6px !important; clip-path: polygon(100% 0, 100% 100%, 0 50%); }
+html body .cr-room.ob-x-beak:not(#ob1):not(#ob2) .cr-list .cr-mine.g-first .xp-bub::after { right: -6px !important; clip-path: polygon(0 0, 0 100%, 100% 50%); }
+
+/* 角色固定主題＋自己替 TA 選的背景：主題只留氣泡、頂欄與字，底用自己的那張 */
+html body .cr-room.ct-active.ct-wall:not(#ob1) { background: none !important; }
+html body .cr-room.ct-active.ct-wall:not(#ob1) > [aria-hidden=true] { visibility: visible; }
+html body .cr-room.ct-active.ct-wall:not(#ob1) .cr-meta { color: #28303c !important; text-shadow: 0 0 5px rgba(255, 255, 255, .9); }
+html body .cr-room.ct-active.ct-wall.ct-wd:not(#ob1) .cr-meta { color: #eef2fa !important; text-shadow: 0 0 5px rgba(0, 0, 0, .8); }
+
+/* 快速美化裡這一批新的零件 */
+.lk-own { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 6px 6px 6px 14px; min-height: 44px; border-radius: 16px; background: var(--c-fill, rgba(255,255,255,.05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190,215,255,.12)); font-size: 12.5px; line-height: 18px; font-weight: 600; color: var(--c-ink-2, #AEBCDC); }
+.lk-own > span { flex: 1; min-width: 0; }
+.lk-own > button { flex: none; min-height: 40px; padding: 0 14px; border-radius: 12px; font-size: 12.5px; font-weight: 800; color: var(--c-ink, #EAF1FF); background: var(--c-fill-2, rgba(255,255,255,.1)); }
+.lk-go { width: 100%; margin-top: 12px; padding: 11px 14px; min-height: 60px; border-radius: 18px; background: var(--c-fill, rgba(255,255,255,.05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190,215,255,.12)); display: flex; align-items: center; gap: 12px; text-align: left; color: var(--c-ink, #EAF1FF); }
+.lk-go > i { flex: none; position: relative; width: 38px; height: 38px; border-radius: 12px; background: var(--c-fill-2, rgba(255,255,255,.1)); }
+.lk-go > i::before, .lk-go > i::after { content: ""; position: absolute; height: 9px; border-radius: 5px; }
+.lk-go > i::before { left: 7px; top: 9px; width: 18px; background: var(--c-ink-3, #8C9BC2); opacity: .6; }
+.lk-go > i::after { right: 7px; bottom: 9px; width: 21px; background: var(--c-acc, #6FB4FF); }
+.lk-go > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lk-go b { font-size: 14px; line-height: 20px; }
+.lk-go small { font-size: 12px; line-height: 17px; color: var(--c-ink-3, #8C9BC2); }
+.lk-go > svg { flex: none; opacity: .55; }
+.lk-go + .lkh { margin-top: 18px; }

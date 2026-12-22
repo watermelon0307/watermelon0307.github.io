@@ -434,7 +434,7 @@
     }
 
     // ---------- 角色代號：內建三位是 yan／bai／zhou，其他人是 c＋編號（跟 adapters.js 的 slotKey 同一種） ----------
-    isWho(w) { return /^(yan|bai|zhou|c\w{1,12})$/.test(w); }
+    isWho(w) { return /^(yan|bai|zhou|xuan|qiao|c\w{1,12})$/.test(w); }
 
     // ---------- 匯入的字體只有介面工作室知道（存在 IndexedDB），它會把 imported 換成自己的清單 ----------
     imported() { return []; }
@@ -513,6 +513,34 @@
         pad: B.pad, tail: tail || 'none', thTail: bc.thTail, miTail: bc.miTail
       };
     }
+
+    // 聊天室用的成品：同一份設定，淺色背景（l）、深色背景（d）、照片背景（p）、減少透明或省電（o）各算一次，
+    // 聊天室（chat-look.js）照當下的畫面挑一份。字和底不夠清楚的先調好，notes 是調了什麼。
+    chatBub(raw) {
+      const b = this.cleanBubble(raw).b, notes = [], pick = (B, dark) => {
+        const g = dark ? '#141A2E' : '#F1F3F7', fx = this.fixBubble(B, [g]), n = fx.b;
+        if (!dark) fx.notes.forEach((x) => { if (notes.indexOf(x) < 0) notes.push(x); });
+        // 半透明的底到了深色背景會變暗，字跟著換成亮的（原本的字色在那裡讀不到，不是使用者選錯，不用提醒）
+        if (dark && B.fill === 'glass') { n.thInk = this.inkFor(n.thInk, this.seen(n, 'theirs', [g]), 9); n.miInk = this.inkFor(n.miInk, this.seen(n, 'mine', [g]), 7); }
+        const base = { dark, b0: g, tx: dark ? '#EEF1FF' : '#1E1D2A' };
+        if (n.fill === 'line') { n.thInk = this.inkFor(n.thInk || base.tx, [g], 7); n.mi = this.inkFor(n.mi, [g], 4.5); }
+        const s = this.bubbleSkin(n, base);
+        if (n.fill === 'glass') { const hi = 'inset 0 1px 0 rgba(255,255,255,' + (dark ? 0.3 : 0.7) + '), inset 0 0 0 1px rgba(255,255,255,' + (dark ? 0.16 : 0.42) + ')'; s.thSh = this.joinSh(hi, s.thSh); s.miSh = this.joinSh(hi, s.miSh); }
+        s.bBf = 'none';   // 氣泡會跟著捲動，不用 backdrop-filter（iPhone 會卡）；玻璃感靠半透明的底和亮邊
+        return s;
+      };
+      const l = pick(b, false);
+      if (b.fill !== 'glass' && b.fill !== 'line') return { b, s: { l }, notes };   // 不透明的在哪種背景都一樣
+      const d = pick(b, true), o = Object.assign({}, b, { fill: 'solid' });
+      const flat = this.fixBubble(o, null).b, so = this.bubbleSkin(flat, { dark: false, b0: '#F1F3F7', tx: '#1E1D2A' });
+      so.bBf = 'none';
+      // 照片背景明暗不一定：玻璃改成比較實的底，描邊補一層底，字才讀得到
+      const p = Object.assign({}, so);
+      if (b.fill === 'glass') { p.thBg = this.rgba(flat.th, 0.86); p.miBg = this.rgba(flat.mi, 0.86); p.thTail = p.thBg; p.miTail = p.miBg; }
+      ['th', 'mi'].forEach((k) => { p[k + 'Ink'] = this.inkFor(flat[k + 'Ink'], b.fill === 'glass' ? ['#000000', '#FFFFFF'].map((g) => this.mix(g, flat[k], 0.86)) : [flat[k]], 4.5); });
+      return { b, s: { l, d, p, o: so }, notes };
+    }
+    joinSh(a, b) { return b && b !== 'none' ? a + ', ' + b : a; }
 
     // ---------- 主題 → 整支手機 ----------
     fontHref(f) { return f && f.g ? 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(f.g).replace(/%20/g, '+') + '&display=swap' : ''; }
@@ -596,11 +624,15 @@
     // 最後動手的為準：在工作室套用後，聊天室裡「給所有人」的氣泡讓給新主題；某一位的只在工作室真的改了那一位時才讓
     yieldChat(tok, prev) {
       const L = this.json(LOOK, null);
-      if (!L || typeof L !== 'object' || !L.bub || typeof L.bub !== 'object') return;
-      const j = (v) => JSON.stringify(v === undefined ? null : v), pb = (prev && prev.binds) || {}, nb = tok.binds || {};
-      delete L.bub.all;
-      Object.keys(L.bub).forEach((w) => { if (j((pb[w] || {}).bubble) !== j((nb[w] || {}).bubble)) delete L.bub[w]; });
-      if (!Object.keys(L.bub).length) delete L.bub;
+      if (!L || typeof L !== 'object') return;
+      const j = (v) => JSON.stringify(v === undefined ? null : v), pb = (prev && prev.binds) || {}, nb = tok.binds || {}, was = j(L);
+      if (L.bub && typeof L.bub === 'object') {
+        delete L.bub.all;
+        Object.keys(L.bub).forEach((w) => { if (j((pb[w] || {}).bubble) !== j((nb[w] || {}).bubble)) delete L.bub[w]; });
+        if (!Object.keys(L.bub).length) delete L.bub;
+      }
+      if (L.wall && typeof L.wall === 'object') Object.keys(L.wall).forEach((w) => { if (L.wall[w] && L.wall[w].own && j((pb[w] || {}).chat) !== j((nb[w] || {}).chat)) delete L.wall[w].own; });
+      if (j(L) === was) return;
       this.set(LOOK, JSON.stringify(L)); this.poke(LOOK);
     }
     // 給 Studio 的實例：資料表共用同一份，純計算的函式照原本的名字放上去
