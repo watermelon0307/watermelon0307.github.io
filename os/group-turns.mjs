@@ -239,7 +239,7 @@ export function firstSettings(input,id,people,kind,created,now){
 // message and recounting unread rows on every model chunk is unnecessary.
 export function dialogueKey(title,members,cfg) {
   return JSON.stringify([title,members,cfg.sealAt,cfg.myNick,cfg.type,cfg.speakMode,
-    cfg.nicknames,cfg.titles,cfg.roles,cfg.muted,cfg.intro,cfg.tags,cfg.world,cfg.rules,
+    cfg.nicknames,cfg.titles,cfg.roles,cfg.muted,cfg.quietMembers,cfg.intro,cfg.tags,cfg.world,cfg.rules,
     cfg.announcement,cfg.announcements,cfg.chapterId,cfg.joinedAt,cfg.roomTies,cfg.sharedMemory!==false,
     cfg.sharedMemory!==false?cfg.groupMemory:undefined]);
 }
@@ -282,13 +282,15 @@ export function recastSettings(group,members,added,after,clock,notice){
     if(s[key])s[key]=Object.fromEntries(Object.entries(s[key]).filter(([k])=>retained(k)));
   }
   if(Array.isArray(s.muted))s.muted=s.muted.filter(retained);
+  if(Array.isArray(s.quietMembers))s.quietMembers=s.quietMembers.filter(retained);
+  const speaks=(cfg,id)=>!cfg?.muted?.includes?.(id)&&!cfg?.quietMembers?.includes?.(id);
   if(Array.isArray(s.roomTies))s.roomTies=s.roomTies.filter(x=>x&&retained(x.from)&&(x.to==='user'||retained(x.to)));
   if(added.length)s.joinedAt={...s.joinedAt,...Object.fromEntries(added.map(id=>[id,{after,clock}]))};
   // Keep the next speaker's place when somebody leaves ahead of them.
-  const active=group.members.filter(id=>!group.settings?.muted?.includes?.(id));
+  const active=group.members.filter(id=>speaks(group.settings,id));
   const k=Math.max(0,Number(s.turnIdx)||0)%Math.max(1,active.length);
   const next=[...active.slice(k),...active.slice(0,k)].find(retained);
-  s.turnIdx=Math.max(0,members.filter(id=>!s.muted?.includes?.(id)).indexOf(next));
+  s.turnIdx=Math.max(0,members.filter(id=>speaks(s,id)).indexOf(next));
   const prior=Array.isArray(s.groupMemory)?s.groupMemory:[];
   if(s.sharedMemory!==false&&notice&&prior.length<200)
     s.groupMemory=[...prior,{id:'gm'+after.toString(36),kind:'history',text:notice,at:clock,src:'system'}];

@@ -28,7 +28,7 @@
     var mem = c.members.slice(0, 7);
     h += sec('群聊成員', (c.members.length + 1) + ' 位');
     h += '<div class="g-icard"><div class="g-imembers"><button type="button" class="g-im me" data-g="i-me">' + G.av({ name: s.myNick || '我' }, 46) + '<b>' + esc(s.myNick || '我') + '</b><i class="g-role own">群主</i></button>' +
-      mem.map(function (id) { var ch = S.byId[id], ro = (s.roles || {})[id] === 'admin', mu = (s.muted || []).indexOf(id) >= 0; return '<button type="button" class="g-im" data-g="who" data-id="' + esc(id) + '">' + G.av(ch, 46) + '<b>' + esc(G.nameOf(id)) + '</b>' + (ro ? '<i class="g-role">管理員</i>' : mu ? '<i class="g-role mu">禁言</i>' : '') + '</button>'; }).join('') +
+      mem.map(function (id) { var ch = S.byId[id], ro = (s.roles || {})[id] === 'admin', mu = G.voiceOf(s, id) !== 'on'; return '<button type="button" class="g-im" data-g="who" data-id="' + esc(id) + '">' + G.av(ch, 46) + '<b>' + esc(G.nameOf(id)) + '</b>' + (mu ? '<i class="g-role mu">' + VOICE[G.voiceOf(s, id)][0] + '</i>' : ro ? '<i class="g-role">管理員</i>' : '') + '</button>'; }).join('') +
       '<button type="button" class="g-im add" data-g="i-add" aria-label="邀請成員"><span class="g-addc">' + ico(I.plus) + '</span><b>邀請</b></button></div>' +
       (c.members.length > 7 ? '<button type="button" class="g-imore" data-g="i-members">查看全部 ' + (c.members.length + 1) + ' 位成員' + ico(I.chev) + '</button>' : '<button type="button" class="g-imore" data-g="i-members">管理成員、群暱稱與頭銜' + ico(I.chev) + '</button>') + '</div>';
     h += sec('群組資料');
@@ -319,12 +319,15 @@
     }).catch(function () { if(g()?.id===c.id)G.toast('整理失敗，請稍後重試'); })
       .finally(function () { distilling.delete(c.id); });
   }
+  // 成員能不能說話：正常／被 @ 才說（settings.quietMembers）／禁言（settings.muted）
+  var VOICE = { on: ['正常', '照群的發言模式，想說就說'], call: ['被 @ 才說', '平常安靜聽著，被 @ 到才開口'], mute: ['禁言', '暫時不能說話，被 @ 也不會回'] };
+  G.voiceOf = function (s, id) { return (s.muted || []).indexOf(id) >= 0 ? 'mute' : (s.quietMembers || []).indexOf(id) >= 0 ? 'call' : 'on'; };
   // 成員
   function members() {
     var c = g(), s = st(c);
     G.sheet(G.sheetHead('群聊成員', (c.members.length + 1) + ' 位 · 點一下設定群暱稱、頭銜、管理員') + '<div class="g-sbody"><div class="g-mlist">' +
       '<button type="button" class="g-mrow" data-sx="me">' + G.av({ name: s.myNick || '我' }, 42) + '<span class="t"><b>' + esc(s.myNick || '我') + '</b><small>群主 · 你</small></span><i class="g-role own">群主</i></button>' +
-      c.members.map(function (id) { var ch = S.byId[id], ro = (s.roles || {})[id] === 'admin', mu = (s.muted || []).indexOf(id) >= 0, tt = (s.titles || {})[id]; return '<button type="button" class="g-mrow" data-sx="m" data-id="' + esc(id) + '">' + G.av(ch, 42) + '<span class="t"><b>' + esc(G.nameOf(id)) + '</b><small>' + esc((ch ? ch.name : '') + (tt ? ' · 頭銜「' + tt + '」' : '')) + '</small></span>' + (ro ? '<i class="g-role">管理員</i>' : '') + (mu ? '<i class="g-role mu">禁言</i>' : '') + '</button>'; }).join('') +
+      c.members.map(function (id) { var ch = S.byId[id], ro = (s.roles || {})[id] === 'admin', mu = G.voiceOf(s, id) !== 'on', tt = (s.titles || {})[id]; return '<button type="button" class="g-mrow" data-sx="m" data-id="' + esc(id) + '">' + G.av(ch, 42) + '<span class="t"><b>' + esc(G.nameOf(id)) + '</b><small>' + esc((ch ? ch.name : '') + (tt ? ' · 頭銜「' + tt + '」' : '')) + '</small></span>' + (ro ? '<i class="g-role">管理員</i>' : '') + (mu ? '<i class="g-role mu">' + VOICE[G.voiceOf(s, id)][0] + '</i>' : '') + '</button>'; }).join('') +
       '</div><button type="button" class="g-btn p g-wide" data-sx="add">' + ico(I.plus) + ' 邀請更多角色</button></div>', '成員', function (k, b) {
       if (k === 'm') G.memberSheet(b.getAttribute('data-id'));
       if (k === 'me') myNick();
@@ -333,24 +336,27 @@
   }
   G.memberSheet = function (id) {
     var c = g(), s = st(c), ch = S.byId[id]; if (!ch) return;
-    var ro = (s.roles || {})[id] === 'admin', mu = (s.muted || []).indexOf(id) >= 0;
+    var ro = (s.roles || {})[id] === 'admin', vo = G.voiceOf(s, id);
     G.sheet('<div class="g-mhero">' + G.av(ch, 72) + '<b>' + esc(ch.name) + '</b><small>' + esc((ch.data && (ch.data.occupation || '')) || 'AI 角色') + '</small></div>' + G.sheetHead('成員設定') +
       '<div class="g-sbody"><label class="g-fld"><span>群暱稱<em>在這個群裡的名字</em></span><input class="g-inp" type="text" data-in="nk" maxlength="12" value="' + esc((s.nicknames || {})[id] || '') + '" placeholder="' + esc(ch.name) + '"></label>' +
       '<label class="g-fld"><span>頭銜<em>顯示在名字旁邊</em></span><input class="g-inp" type="text" data-in="tt" maxlength="8" value="' + esc((s.titles || {})[id] || '') + '" placeholder="例如：氣氛組、隊長"></label>' +
       '<button type="button" class="g-irow sw" data-sx="admin" role="switch" aria-checked="' + ro + '"><span class="t"><b>設為管理員</b><small>TA 會知道自己是管理員，說話時會照顧群裡秩序</small></span><i class="g-swi"></i></button>' +
-      '<button type="button" class="g-irow sw" data-sx="mute" role="switch" aria-checked="' + mu + '"><span class="t"><b>禁言</b><small>暫時不讓 TA 在群裡發言</small></span><i class="g-swi"></i></button>' +
+      '<div class="g-fld"><span>發言</span><div class="g-seg3" role="group" aria-label="發言">' + Object.keys(VOICE).map(function (k) { return '<button type="button" data-sx="voice" data-v="' + k + '" aria-pressed="' + (k === vo) + '">' + VOICE[k][0] + '</button>'; }).join('') + '</div><p class="g-note" data-voice>' + VOICE[vo][1] + '</p></div>' +
       '<div class="g-row2"><button type="button" class="g-btn bad" data-sx="kick">移出群組</button><button type="button" class="g-btn p" data-sx="save">儲存</button></div></div>', '成員設定', function (k, b) {
       var s2 = st(g());
-      if (k === 'admin' || k === 'mute') { b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true')); return; }
+      if (k === 'voice') { b.parentNode.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); $('[data-voice]').textContent = VOICE[b.getAttribute('data-v')][1]; return; }
+      if (k === 'admin') { b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true')); return; }
       if (k === 'save') {
-        var nks = Object.assign({}, s2.nicknames || {}), tts = Object.assign({}, s2.titles || {}), roles = Object.assign({}, s2.roles || {}), muted = (s2.muted || []).filter(function (x) { return x !== id; });
+        var nks = Object.assign({}, s2.nicknames || {}), tts = Object.assign({}, s2.titles || {}), roles = Object.assign({}, s2.roles || {}), rest = function (x) { return x !== id; }, muted = (s2.muted || []).filter(rest), calm = (s2.quietMembers || []).filter(rest);
         var nk = (($('[data-in="nk"]') || {}).value || '').trim(), tt = (($('[data-in="tt"]') || {}).value || '').trim();
         if (nk) nks[id] = nk; else delete nks[id];
         if (tt) tts[id] = tt; else delete tts[id];
         if (document.querySelector('[data-sx="admin"]').getAttribute('aria-checked') === 'true') roles[id] = 'admin'; else delete roles[id];
-        if (document.querySelector('[data-sx="mute"]').getAttribute('aria-checked') === 'true') muted.push(id);
+        var pick = document.querySelector('[data-sx="voice"][aria-pressed="true"]').getAttribute('data-v');
+        if (pick === 'mute') muted.push(id);
+        if (pick === 'call') calm.push(id);
         G.closeSheet();
-        save({ nicknames: nks, titles: tts, roles: roles, muted: muted }, '已更新 ' + ch.name).then(function () { if (S.view === 'room') G.repaintMsgs(); });
+        save({ nicknames: nks, titles: tts, roles: roles, muted: muted, quietMembers: calm }, '已更新 ' + ch.name).then(function () { if (S.view === 'room') G.repaintMsgs(); });
       }
       if (k === 'kick') {
         if (g().members.length <= 2) { G.toast('群組至少要 2 位角色'); return; }

@@ -384,7 +384,7 @@ async function run() {
   LLM.memo = JSON.stringify({ memories: [{ content: '測試今天很累，我叫對方先去喝水。', kind: 'event', importance: 4 }, { content: '測試晚餐吃了咖哩。', kind: 'fact', importance: 2 }] });
   await menu(mf, open1); await act(mf, '選到這裡'); await sleep(400);
   const bar7 = await mf.evaluate(() => [...document.querySelectorAll('.xo-bacts button')].map((b) => ({ t: b.innerText.trim(), over: b.scrollWidth > b.clientWidth + 1, dis: b.disabled })));
-  ok(bar7.length === 7 && bar7.some((b) => b.t === '生成記憶' && !b.dis) && !bar7.some((b) => b.over), '多選列多了「生成記憶」，七顆一排放得下', bar7);
+  ok(bar7.length === 8 && bar7.some((b) => b.t === '生成記憶' && !b.dis) && !bar7.some((b) => b.over), '多選列有「生成記憶」，八顆分兩排放得下', bar7);
   await shot(p, 'multi-bar');
   await mf.click('.xo-bar [data-xo="mem"]');
   await mf.waitForSelector('.xm-sheet.in .xz-memo textarea', { timeout: 15000 }); await sleep(300);

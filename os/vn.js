@@ -143,7 +143,7 @@
     Object.keys(loc).forEach(function (k) { if (!ART[k]) ART[k] = loc[k]; });
     return W.api('/api/conversations').then(function (list) {
       (Array.isArray(list) ? list : []).forEach(function (c) {
-        if (c && c.type === 'direct' && c.members && c.members.length === 1) { var id = c.members[0]; ART_CONV[id] = c.id; if (c.settings && c.settings.vnArt) ART[id] = c.settings.vnArt; }
+        if (c && c.type === 'direct' && c.members && c.members.length === 1 && !(c.settings && c.settings.branchOf)) { var id = c.members[0]; ART_CONV[id] = c.id; if (c.settings && c.settings.vnArt) ART[id] = c.settings.vnArt; }
       });
     }).catch(function () {});
   }

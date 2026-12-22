@@ -1521,7 +1521,7 @@
       (rs[1] || []).forEach(function (c) { if (c && c.id) chs[c.id] = c; });
       var box = $('#sc-who', s.el); if (!box) return;
       if (charId) conv.sort(function (a, b) { return (b.members[0] === charId) - (a.members[0] === charId); });
-      box.innerHTML = conv.length ? conv.map(function (c) { var ch = chs[c.members[0]] || {}; return '<button class="pill' + (c.members[0] === charId ? ' on' : '') + '" data-c="' + esc(c.id) + '" data-n="' + esc(c.title || ch.name || '角色') + '" data-ch="' + esc(c.members[0]) + '">' + esc(c.title || ch.name || '角色') + '</button>'; }).join('') : '<span class="muted" style="font-size:13px">還沒有可以聊天的角色</span>';
+      box.innerHTML = conv.length ? conv.map(function (c) { var ch = chs[c.members[0]] || {}, nm = c.settings && c.settings.branchOf ? (ch.name || '角色') + ' · ' + c.title : c.title || ch.name || '角色'; return '<button class="pill' + (c.members[0] === charId ? ' on' : '') + '" data-c="' + esc(c.id) + '" data-n="' + esc(nm) + '" data-ch="' + esc(c.members[0]) + '">' + esc(nm) + '</button>'; }).join('') : '<span class="muted" style="font-size:13px">還沒有可以聊天的角色</span>';
     }, function (e) { var box = $('#sc-who', s.el); if (box) box.innerHTML = '<span style="color:#FFC98A;font-size:13px">' + esc(e && e.message ? e.message : '讀不到聊天') + '</span>'; });
     s.el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-c]'); if (!b || b.disabled) return;

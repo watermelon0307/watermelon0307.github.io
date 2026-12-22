@@ -374,7 +374,7 @@
         var l = X.thread(multi.who);
         return l.filter(function (m) { return multi.sel.indexOf(String(m.id)) >= 0; });
       }
-      var BAR = [['q', '引用', 'quote'], ['fwd', '逐則轉發', 'fwd'], ['merge', '合併轉發', 'merge'], ['fav', '收藏', 'fav'], ['mem', '生成記憶', 'mem'], ['shot', '截圖', 'shot'], ['del', '刪除', 'del']];   // 生成記憶（12/13）：chat-tidy.js 的 inst.__xzMemorize
+      var BAR = [['q', '引用', 'quote'], ['fwd', '逐則轉發', 'fwd'], ['merge', '合併轉發', 'merge'], ['fav', '收藏', 'fav'], ['mem', '生成記憶', 'mem'], ['room', '移到頻道', 'cont'], ['shot', '截圖', 'shot'], ['del', '刪除', 'del']];   // 生成記憶（12/13）：chat-tidy.js 的 inst.__xzMemorize
       function showBar(shotFirst) {
         bar = document.createElement('div'); bar.className = 'xo-bar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', '多選操作');
         var IC = Object.assign({ merge: 'M5 5h10v4H5zM5 11h10v4H5zM17 9l3 3-3 3M13 12h7M5 17h10v2H5z' }, X.IC);
@@ -391,7 +391,7 @@
         bar.querySelectorAll('[data-xo]').forEach(function (b) {
           var k = b.getAttribute('data-xo');
           if (k === 'x') return;
-          b.disabled = !n || (k === 'q' && (withSid < 1 || withSid > 5)) || ((k === 'del' || k === 'mem') && !withSid) || (k === 'mem' && typeof inst.__xzMemorize !== 'function');
+          b.disabled = !n || (k === 'q' && (withSid < 1 || withSid > 5)) || ((k === 'del' || k === 'mem' || k === 'room') && !withSid) || (k === 'mem' && typeof inst.__xzMemorize !== 'function') || (k === 'room' && !inst.__xch);
         });
         var qb = bar.querySelector('[data-xo="q"] span'); if (qb) qb.textContent = withSid > 5 ? '最多 5 則' : '引用';
       }
@@ -429,6 +429,10 @@
           return;
         }
         if (k === 'mem') { var mm = ms.filter(function (m) { return m.sid && /^m_/.test(String(m.sid)); }); endMulti(); inst.__xzMemorize(who, mm); return; }
+        if (k === 'room') {   // 移到頻道（chat-channels.js）：只搬已經存好的，還沒送出去的留在原地
+          var rm = ms.filter(function (m) { return m.sid && /^m_/.test(String(m.sid)); }).map(function (m) { return String(m.sid); });
+          endMulti(); inst.__xch.move(who, rm.filter(function (id, i) { return rm.indexOf(id) === i; })); return;
+        }
         if (k === 'shot') { var sel = ms.slice(); endMulti(); shot(sel, who); return; }
         if (k === 'del') {
           var ids = ms.filter(function (m) { return m.sid && /^m_/.test(String(m.sid)); }).map(function (m) { return m.sid; });
@@ -449,7 +453,7 @@
         api('/api/conversations').then(function (convs) {
           var L = inst.__live, cur = X.convOf(inst.state.who), list = (Array.isArray(convs) ? convs : []).filter(function (c) { return (c.type === 'direct' || c.type === 'group') && (!cur || c.id !== cur.id); })
             .sort(function (a, b) { return (a.type === 'group') - (b.type === 'group'); });
-          var nm = function (c) { if (c.type === 'group') return c.title || '群組'; var k = null; if (L && L.convOf) Object.keys(L.convOf).forEach(function (x) { if (L.convOf[x] && L.convOf[x].id === c.id) k = x; }); var cc = k ? X.chOf(k) : null; return (cc && cc.name) || c.title || '聊天'; };
+          var nm = function (c) { if (c.type === 'group') return c.title || '群組'; var k = null; if (L && L.convOf) Object.keys(L.convOf).forEach(function (x) { if (L.convOf[x] && L.convOf[x].id === c.id) k = x; }); var cc = k ? X.chOf(k) : null; var bn = c.settings && c.settings.branchOf ? ' · ' + c.title : ''; return ((cc && cc.name) || c.title || '聊天') + (cc ? bn : ''); };
           X.openSheet('<div class="xm-peek"><b>' + esc(title) + '</b><p>轉發給誰？</p></div><div class="xm-results">' + (list.length ? list.map(function (c) { return '<button type="button" class="xm-hit" data-xm="to" data-id="' + esc(c.id) + '"><span><b>' + esc(nm(c)) + '</b><em>' + (c.type === 'group' ? '群組' : '私聊') + '</em></span></button>'; }).join('') : '<p class="xm-wait">沒有其他聊天可以轉發</p>') + '</div>', '轉發', function (k, b) {
             if (k !== 'to') return; X.closeSheet(); then(b.getAttribute('data-id'), (b.querySelector('b') || {}).textContent || '');
           });

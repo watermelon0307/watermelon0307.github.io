@@ -1,0 +1,30 @@
+// 群成員的發言三段：正常／被 @ 才說（quietMembers）／禁言（muted），在四種發言模式下由誰回話
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {roster} from '../../os/group-turns.mjs';
+const source=readFileSync(new URL('../../index.app.js',import.meta.url),'utf8');
+const at=source.indexOf('function ywPick(e, A, actors'), body=source.slice(at,source.indexOf('\nconst ywGroupQueues',at));
+const saved=[];
+const pick=new Function('ONA','ywConvSet',body+'\nreturn ywPick;')(list=>list,(e,id,patch)=>saved.push(patch));
+const personality={humor:50,candor:50,clingy:50};
+const actors=['雪','青','墨'].map((name,i)=>({id:'c'+i,name,data:{personality}}));
+const cast=roster(actors.map(({id,name})=>({id,name})),{},'晴');
+const e={data:{tuning:{group:{maxResponders:3,maxLines:5}}},rand:()=>0.5,db:{get:()=>null}};
+const who=(settings,text,mode='chain',options={})=>pick(e,{id:'g',settings},actors,text,cast,mode,options).map(x=>x.id);
+
+assert.deepEqual(who({},'早安'),['c0','c1','c2']);
+assert.deepEqual(who({quietMembers:['c1']},'早安'),['c0','c2'],'被 @ 才說的平常不接話');
+assert.deepEqual(who({quietMembers:['c1']},'@青 早安'),['c1'],'被 @ 就說');
+assert.deepEqual(who({quietMembers:['c1']},'@所有人 早安'),['c0','c1','c2']);
+assert.deepEqual(who({muted:['c1']},'@青 早安'),[],'禁言被 @ 也不說');
+assert.deepEqual(who({muted:['c1']},'@所有人 早安'),['c0','c2']);
+assert.deepEqual(who({quietMembers:['c0','c1','c2']},'早安'),[],'大家都安靜就沒有人接話');
+assert.deepEqual(who({speakMode:'mention',quietMembers:['c1']},'@青'),['c1']);
+saved.length=0;
+assert.deepEqual(who({speakMode:'turns',turnIdx:1,quietMembers:['c1']},'早安'),['c2'],'輪流時跳過安靜的成員');
+assert.deepEqual(saved,[{turnIdx:2}]);
+saved.length=0;
+assert.deepEqual(who({speakMode:'turns',turnIdx:1,quietMembers:['c1']},'@青 你說'),['c1']);
+assert.deepEqual(saved,[],'點名不佔用輪流的順序');
+assert.deepEqual(who({quietMembers:'壞資料',muted:null},'早安'),['c0','c1','c2'],'壞掉的設定不影響舊群組');
+console.log('✓ 群成員發言三段：正常、被 @ 才說、禁言');

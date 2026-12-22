@@ -420,7 +420,7 @@
         var list = r[0], convs = Array.isArray(r[1]) ? r[1] : [];
         if (!list) return;
         var at = {}, cid = {};
-        convs.forEach(function (c) { if (c && c.type === 'direct' && c.members && c.members.length === 1) { var id = c.members[0]; if (!(at[id] >= (c.lastMessageAt || 0))) { at[id] = c.lastMessageAt || 0; cid[id] = c.id; } } });
+        convs.forEach(function (c) { if (c && c.type === 'direct' && c.members && c.members.length === 1 && !(c.settings && c.settings.branchOf)) { var id = c.members[0]; if (!(at[id] >= (c.lastMessageAt || 0))) { at[id] = c.lastMessageAt || 0; cid[id] = c.id; } } });
         var sorted = list.slice().sort(function (a, b) { return (at[b.id] || 0) - (at[a.id] || 0); });
         Object.keys(base).forEach(function (k) { delete base[k]; });
         sorted.forEach(function (ch) {

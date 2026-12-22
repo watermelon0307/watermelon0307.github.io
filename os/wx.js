@@ -73,7 +73,7 @@
         var c = L.convOf[k], ch = L.charOf[k] || {}, th = (s.threads && s.threads[k]) || [], last = null;
         for (var i = th.length - 1; i >= 0; i--) if (th[i].from !== 'sys') { last = th[i]; break; }
         var sig = inst.CH && inst.CH[k] && inst.CH[k].sigs ? inst.CH[k].sigs[0] : '';
-        return { isGroup: c.type === 'group', key: k, id: c.id, name: ch.name || (inst.CH && inst.CH[k] && inst.CH[k].name) || 'TA', avatar: ch.avatar, sig: sig, last: last, ts: last ? last.ts : (Number(c.lastMessageAt) || 0), unread: (s.unread && s.unread[k]) || 0, typing: s.typing === k, count: th.length, threads: th, pinned: !!c.pinned };
+        return { isGroup: c.type === 'group', key: k, id: c.id, name: ch.name ? ch.name + (c.settings && c.settings.branchOf ? ' · ' + c.title : '') : (inst.CH && inst.CH[k] && inst.CH[k].name) || 'TA', avatar: ch.avatar, sig: sig, last: last, ts: last ? last.ts : (Number(c.lastMessageAt) || 0), unread: (s.unread && s.unread[k]) || 0, typing: s.typing === k, count: th.length, threads: th, pinned: !!c.pinned };
       }).sort(function (a, b) { return b.ts - a.ts; });
       return window.WXM ? window.WXM.arrange(list, !!all) : list;
     }

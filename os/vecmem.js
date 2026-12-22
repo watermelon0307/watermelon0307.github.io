@@ -688,6 +688,16 @@
           (queue[cid] = queue[cid] || {})[k] = rec(cid, 'msg', { id: String(m.id), conv: String(m.conversationId), sender: m.sender, at: Number(m.createdAt) || now() }, t);
           clearTimeout(qT); qT = setTimeout(flush, 1500);
         });
+      } else if (ev.type === 'messages_moved' && Array.isArray(ev.ids)) {
+        // 搬到別的話題頻道：索引跟著換到新的對話（舊的那一份在 messages_removed 時已經清掉）；標成不納入記憶的不再收
+        convOwners(ev.to).forEach(function (cid) {
+          if (!allowed(cid)) return;
+          qa('SELECT m.id, m.sender, m.kind, m.content, m.meta, m.created_at FROM messages m LEFT JOIN turns t ON t.id = m.turn_id WHERE m.id IN (SELECT value FROM json_each(?)) AND m.conversation_id = ? AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR m.variant = t.active_variant)', JSON.stringify(ev.ids), ev.to).forEach(function (x) {
+            var tx0 = (x.sender === 'user' || x.sender === cid) && msgText(x);
+            if (tx0) (queue[cid] = queue[cid] || {})[key(cid, 'msg', x.id)] = rec(cid, 'msg', { id: String(x.id), conv: String(ev.to), sender: x.sender, at: Number(x.created_at) || now() }, tx0);
+          });
+          clearTimeout(qT); qT = setTimeout(flush, 1500);
+        });
       } else if (ev.type === 'messages_removed') {
         if (!Array.isArray(ev.ids) || !ev.ids.length) return;
         convOwners(ev.conversationId).forEach(function (c2) {
