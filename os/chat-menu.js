@@ -103,6 +103,7 @@
           if (m.memId) bits.push('已記住');
           if (m.noMem) bits.push('不納入記憶');
           if (m.failed && m.from === 'me') bits.push('沒送出 · 長按重送');
+          if (vm.pkMeta) bits.push(vm.pkMeta);   // 一疊照片、從相簿附上的紀錄（chat-pics.js）
           vm.xMetaOn = bits.length > 0;
           vm.xMeta = bits.join(' · ');
           vm.xMetaCls = (m.from === 'me' ? 'xm-me' : 'xm-npc') + (m.failed || m.rejected ? ' xm-bad' : '');
@@ -341,7 +342,7 @@
       if (sid) acts.push(act('del', '刪除訊息', IC.del, 'bad'));
       var mineReact = m.reacts && m.reacts.user;
       var pk = !mine && nlOf(ch) ? ' lang="' + NLTAG[nlOf(ch).code] + '"' : '';
-      var html = '<div class="xm-peek"><b>' + esc(name) + '</b><p' + pk + '>' + esc(String(txt || (m.pic ? '［照片］' : m.type === 'stk' ? '［表情］' : '［訊息］')).slice(0, 160)) + '</p>' + (m.sub && !mine ? '<p class="xm-sub" lang="zh-Hant-TW">' + esc(String(m.sub).slice(0, 160)) + '</p>' : '') + '</div>' +
+      var html = '<div class="xm-peek"><b>' + esc(name) + '</b><p' + pk + '>' + esc(String(txt || (m.pic ? m.vid ? '［影片］' : '［照片］' : m.type === 'stk' ? '［表情］' : '［訊息］')).slice(0, 160)) + '</p>' + (m.sub && !mine ? '<p class="xm-sub" lang="zh-Hant-TW">' + esc(String(m.sub).slice(0, 160)) + '</p>' : '') + '</div>' +
         (sid ? '<div class="xm-reacts" role="group" aria-label="表情回應">' + REACTS.map(function (r, i) { return '<button type="button" data-xm="react" data-r="' + r + '" aria-pressed="' + (mineReact === r) + '"' + (i === 0 ? ' data-first' : '') + '>' + r + '</button>'; }).join('') + '</div>' : '') +
         '<div class="xm-variants" hidden></div>' +
         '<div class="xm-acts">' + head.concat(acts).join('') + '</div>' +

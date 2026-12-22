@@ -405,6 +405,7 @@
       var m = msgOf(b.getAttribute('data-xmid')), who = inst.state.who;
       if (!m) return;
       if (b.classList.contains('xp-pic')) {
+        if (inst.__pics && inst.__pics.tap(m, who)) return;   // 一疊裡的、影片：可以左右看、可以播放
         var u = m.pic ? mediaURL(m.pic) : '';
         if (u) viewer({ src: u, cap: m.text || m.picCap || '', mine: m.from === 'me' });
         else if (m.picCap) viewer({ src: '', grad: m.picGrad, cap: m.picCap });
@@ -530,9 +531,9 @@
       });
       return T.__wsLoad;
     }
-    function prepPic(file, purpose) {
+    function prepPic(file, purpose, more) {
       return seeLib().then(function (S) {
-        if (S) return S.prep(file, { purpose: purpose });
+        if (S) return S.prep(file, Object.assign({ purpose: purpose }, more));
         return shrink(file, purpose === 'doc' ? 2400 : 1600, purpose === 'doc' ? 0.9 : 0.85).then(function (b) { return { ok: true, blob: b }; }, function (e) { return { ok: false, text: e && e.message || '這張圖讀不出來' }; });
       });
     }
@@ -570,109 +571,15 @@
         return r.text().then(function (t) { var d = null; try { d = JSON.parse(t); } catch (e) { d = null; } if (!r.ok || !d || !d.url) throw new Error((d && d.error) || '上傳沒有成功'); return d.url; });
       });
     }
-    var OCR_ASK = '請把這張圖片裡的文字完整讀出來（照原本的段落和換行，看不清楚的地方標「？」），讀完再告訴我你的想法。';
+    // 傳照片的面板、一次好幾張、影片、疊成一疊都在 chat-pics.js；這裡只留共用的工具
+    inst.__xpKit = { overlay: overlay, closeOv: closeOv, esc: esc, svgI: svgI, cssURL: cssURL, flash: flash, nameOf: nameOf, chOf: chOf, convOf: convOf, mediaURL: mediaURL,
+      refresh: refresh, seeLib: seeLib, prepPic: prepPic, sees: sees, upload: upload, stopVoice: function () { stopVoice(); }, REDUCE: REDUCE };
     window.ywDraftImage?.('draft', function (image) {
       picSheet(inst.state.who, 'look', '', image);
-    }, flash);
+    }, flash, function (files) { picSheet(inst.state.who, 'look', '', files); });
     function picSheet(who, mode, src, image) {
-      var nm = nameOf(who), file = null, blobURL = '', seq = 0;
-      var el = overlay('xp-sheet xp-pick', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document">' +
-        '<div class="xp-grab" aria-hidden="true"></div><h3>傳照片給 ' + esc(nm) + '</h3>' +
-        '<div class="xp-pv" data-x="album"><div class="xp-pv-empty">' + svgI('M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8', 30) + '<b>選一張照片</b><small>從相簿選，或用相機拍</small></div></div>' +
-        '<div class="xp-modes" role="radiogroup" aria-label="要 TA 做什麼">' +
-          '<button type="button" role="radio" data-x="mode" data-v="look">' + svgI('M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 17) + '讓 TA 看看</button>' +
-          '<button type="button" role="radio" data-x="mode" data-v="ocr">' + svgI('M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 9.5h8M8 12.5h8M8 15.5h5', 17) + '讀出圖片文字</button></div>' +
-        '<label class="xp-field"><span class="sr">想說的話</span><input id="xp-cap" maxlength="300" autocomplete="off" placeholder="想說的話（可以不填）"></label>' +
-        '<div class="xp-row"><button type="button" class="xp-b2" data-x="album">' + svgI('M4.5 5.5h15v13h-15zM19.5 15l-4.5-4.5-7.5 8', 18) + '相簿</button><button type="button" class="xp-b2" data-x="camera">' + svgI('M4 8h3l1.6-2.5h6.8L17 8h3v11H4zM12 16.6a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8z', 18) + '拍照</button><button type="button" class="xp-go" data-x="send" disabled>傳送</button></div>' +
-        '<p class="xp-note" data-note></p>' +
-        '<input type="file" accept="image/*" data-in="album" hidden><input type="file" accept="image/*" capture="environment" data-in="camera" hidden></div>', '傳照片');
-      var note = el.querySelector('[data-note]'), sendB = el.querySelector('[data-x="send"]'), pv = el.querySelector('.xp-pv'), cap = el.querySelector('#xp-cap');
-      function setMode(v) {
-        mode = v;
-        Array.prototype.forEach.call(el.querySelectorAll('[data-x="mode"]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-v') === v)); });
-        note.textContent = v === 'ocr' ? nm + ' 會把圖裡的字一字一句打出來（截圖、菜單、筆記、文件都可以），再說說看法。' : nm + ' 會看這張照片，用自己的方式回你。';
-        // TA 的模型看不到圖：老實說只會收到什麼（讀字設定允許自動讀時，還有圖上的字）
-        if (v === 'look') sees(who).then(function (ok) {
-          if (ok || mode !== 'look' || el.__closing) return;
-          var O = window.WarmthOCR, ocr = !!O && O.ready && O.ready('novision');
-          note.textContent = nm + ' 的模型看不到圖，只會收到你寫的話' + (ocr ? '和圖上的字' : '') + '。';
-        });
-        cap.placeholder = v === 'ocr' ? '想問的事（可以不填，例如：幫我翻成中文）' : '想說的話（可以不填）';
-      }
-      setMode(mode === 'ocr' ? 'ocr' : 'look');
-      function pick(kind) { var inp = el.querySelector('[data-in="' + kind + '"]'); if (inp) { inp.value = ''; inp.click(); } }
-      // 選好就先轉好（長邊 2400 的 JPEG、拿掉 EXIF）：HEIC 在這台解不開時，當場講真話，不要等按了傳送才失敗
-      Array.prototype.forEach.call(el.querySelectorAll('input[type=file]'), function (inp) {
-        inp.addEventListener('change', function () {
-          if (inp.files[0]) prepare(inp.files[0]);
-        });
-      });
-      function prepare(f) {
-          var my = ++seq;
-          file = null; sendB.disabled = true; note.hidden = false;
-          if (blobURL) { URL.revokeObjectURL(blobURL); blobURL = ''; }
-          pv.classList.remove('xp-has', 'xp-bad');
-          pv.innerHTML = '<div class="xp-pv-empty" role="status"><span class="xp-pv-spin" aria-hidden="true"></span><small>準備照片…</small></div>';
-          prepPic(f, 'doc').then(function (r) {
-            if (my !== seq || el.__closing) return;
-            if (!r || !r.ok) {
-              pv.classList.add('xp-bad'); note.hidden = true;
-              pv.innerHTML = '<div class="xp-pv-empty" role="alert">' + svgI('M12 8v5M12 16.5v.01M4.5 19.5h15L12 5z', 26) + '<b>這張傳不了</b><small>' + esc((r && r.text) || '這張圖讀不出來') + '</small><small class="xp-pv-again">點這裡換一張</small></div>';
-              return;
-            }
-            file = r.blob;
-            blobURL = URL.createObjectURL(r.blob);
-            pv.innerHTML = '<img alt="要傳的照片" src="' + esc(blobURL) + '"><button type="button" class="xp-pv-x" data-x="clear" aria-label="換一張">' + svgI('M6 6l12 12M18 6L6 18', 16) + '</button>';
-            pv.classList.add('xp-has'); sendB.disabled = false;
-          });
-      }
-      if (image) prepare(image);
-      el.__esc = function () { closeOv(el, function () { if (blobURL && !el.__sent) URL.revokeObjectURL(blobURL); }); };
-      el.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-x]'); if (!b) return;
-        var x = b.getAttribute('data-x');
-        if (x === 'close') el.__esc();
-        else if (x === 'mode') setMode(b.getAttribute('data-v'));
-        else if (x === 'album' || x === 'camera') { if (x === 'album' && file && b.classList.contains('xp-pv')) return; pick(x); }
-        else if (x === 'clear') { file = null; seq++; note.hidden = false; pv.classList.remove('xp-has', 'xp-bad'); pv.innerHTML = '<div class="xp-pv-empty">' + svgI('M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8', 30) + '<b>選一張照片</b><small>從相簿選，或用相機拍</small></div>'; sendB.disabled = true; }
-        else if (x === 'send' && file && !el.__sent) {
-          if (inst.state.who !== who) { el.__esc(); flash('聊天已切換，照片未送出'); return; }
-          el.__sent = true; sendPic(who, file, blobURL, cap.value.trim(), mode); closeOv(el); }
-      });
-      if (src === 'camera') pick('camera');
-    }
-    // file 是選好時已經轉好的 JPEG（長邊 2400）。讓 TA 看看：再縮成 1600；讀出圖片文字：照原樣送 2400
-    function sendPic(who, file, blobURL, caption, mode) {
-      var conv = convOf(who);
-      if (!conv) { flash('這段聊天還沒有接上'); return; }
-      var text = mode === 'ocr' ? (caption ? caption + '\n' : '') + OCR_ASK : caption;
-      var add = inst.push(who, [{ from: 'me', pic: blobURL, text: caption || (mode === 'ocr' ? '（請 TA 讀出圖片文字）' : ''), upl: true }]);
-      var local = add && add[0];
-      var O = window.WarmthOCR, kind = mode === 'ocr' ? 'doc' : 'photo';
-      var blobP = mode === 'ocr' ? Promise.resolve(file) : prepPic(file, 'chat').then(function (r) { return r && r.ok ? r.blob : file; });
-      Promise.all([blobP, sees(who)]).then(function (r0) {
-        var blob = r0[0], seeOK = r0[1];
-        // 讀圖上的字（OCR）什麼時候做、要不要等（讀字的「什麼時候讀」在設定 → AI 與語音 → 圖片文字辨識）：
-        //  - 讀出圖片文字：一定讀；最多等 45 秒（沒有後端或金鑰時用瀏覽器內建的離線辨識）
-        //  - TA 看得懂圖：不等讀字，照片直接送出；設定是「每張都讀」就在背景讀，讀好再補進這則訊息（PUT …/ocr）
-        //  - TA 看不懂圖：設定允許（需要時、每張）就最多等 9 秒，這時讀到的字是 TA「看」這張照片的唯一辦法
-        var want = !!O && (mode === 'ocr' || O.ready(seeOK ? 'photo' : 'novision'));
-        if (want && mode === 'ocr' && !(O.engineReady ? O.engineReady() : O.ready()) && !(O.localWarm && O.localWarm())) flash('第一次讀字要下載辨識資料，請稍等一下');
-        var job = want ? O.read(blob, { kind: kind, noLocal: mode !== 'ocr' }).then(function (x) { return x && x.text || ''; }, function () { return ''; }) : Promise.resolve('');   // 自動讀字不偷偷下載離線辨識資料
-        var wait = mode === 'ocr' ? 45000 : want && !seeOK ? 9000 : 0;
-        var oc = wait ? Promise.race([job, new Promise(function (res) { setTimeout(function () { res(null); }, wait); })]) : Promise.resolve(null);
-        return Promise.all([upload(blob), oc]).then(function (r) {
-          var body = { image: r[0], text: text }, later = want && r[1] == null;
-          if (r[1]) body.ocr = r[1];
-          return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: body }).then(function (msg) {
-            // 字晚到：補進這則訊息，之後的對話與記憶整理都拿得到
-            if (later && msg && msg.id) job.then(function (t) { if (t) W.api('/api/messages/' + encodeURIComponent(msg.id) + '/ocr', { method: 'PUT', body: { ocr: t } }).catch(function () { /* 補不進去就算了 */ }); });
-            return msg;
-          });
-        });
-      }).catch(function (e) {
-        if (local) inst.msgUpd(who, local.id, { sidLock: true, upl: false }, [{ from: 'sys', text: '照片沒有送出：' + (e && e.message ? e.message : '連線失敗') }]);
-      });
+      if (inst.__pics) inst.__pics.open(who, mode, src, image);
+      else flash('傳照片的畫面還在載入，等一下再按一次');
     }
 
     // ============================================================

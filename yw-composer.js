@@ -37,7 +37,8 @@
 })();
 
 // 只接收聊天文字框上的檔案，純文字貼上和拖曳沿用瀏覽器行為。
-window.ywDraftImage = function (id, preview, warn) {
+// many：聊天可以一次收好幾張照片、影片（chat-pics.js）；沒給就維持一次一張
+window.ywDraftImage = function (id, preview, warn, many) {
   function receive(e) {
     if (e.target.id !== id || e.defaultPrevented) return;
     const data = e.clipboardData || e.dataTransfer;
@@ -45,6 +46,10 @@ window.ywDraftImage = function (id, preview, warn) {
     e.preventDefault();
     if (e.type === 'dragover') return;
     const file = data.files[0];
+    if (many && data.files.length && Array.from(data.files).every(f => /^(image\/(jpeg|png|gif|webp|avif|heic|heif)|video\/)/i.test(f.type)) && (data.files.length > 1 || /^video\//i.test(file.type))) {
+      many(Array.from(data.files));
+      return;
+    }
     if (data.files.length !== 1 || !file || !/^image\/(jpeg|png|gif|webp|avif|heic|heif)$/i.test(file.type)) {
       warn('請一次貼上或拖入一張照片');
       return;
