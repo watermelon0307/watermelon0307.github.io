@@ -389,6 +389,11 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
 
 <sc-if value="{{pn.bubble}}" hint-placeholder-val="{{false}}"><div class="in">
   <div style="font-size: 12px; font-weight: 700; color: var(--wk-ink-3); margin: 4px 2px 8px">套用到</div><div class="ns" style="display: flex; gap: 8px; overflow-x: auto; padding: 2px 0"><sc-for list="{{bindChips}}" as="b" hint-placeholder-count="4"><button sc-camel-on-click="{{b.go}}" aria-pressed="{{b.on}}" style="flex: none; height: 38px; padding: 0 12px 0 5px; border-radius: 19px; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; background: {{b.bg}}; color: {{b.c}}; box-shadow: inset 0 0 0 1px {{b.ring}}"><span style="width: 28px; height: 28px; border-radius: 14px; background: {{b.av}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-family: 'Noto Serif TC', serif">{{b.i}}</span>{{b.n}}<sc-if value="{{b.own}}" hint-placeholder-val="{{false}}"><span style="width: 6px; height: 6px; border-radius: 3px; background: #FFC98A; box-shadow: 0 0 6px #FFC98A"></span></sc-if></button></sc-for></div>
+  <button class="gc" sc-camel-on-click="{{lab.go}}" style="width: 100%; min-height: 64px; margin-top: 14px; padding: 12px 14px; border-radius: 16px; display: flex; align-items: center; gap: 12px; text-align: left">
+    <span aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 13px; display: flex; align-items: center; justify-content: center; background: var(--wk-acc-soft); color: var(--wk-acc)"><svg width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h11a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3h-5l-4 3.5V15H5a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zM20.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"></path></svg></span>
+    <span style="flex: 1; min-width: 0"><b style="display: block; font-size: 14px">{{lab.t}}</b><span style="display: block; margin-top: 2px; font-size: 12px; line-height: 17px; color: var(--wk-ink-2)">說一句想要的樣子，像「粉色液態玻璃」</span></span>
+    <svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: var(--wk-ink-3)"><path d="M9 5l7 7-7 7"></path></svg>
+  </button>
   <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">氣泡設計</b></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-3); margin: -4px 2px 12px">上面的預覽會即時更新</div>
   <div style="display: flex; flex-wrap: wrap; gap: 7px"><sc-for list="{{sideChips}}" as="c" hint-placeholder-count="3"><button sc-camel-on-click="{{c.go}}" aria-pressed="{{c.on}}" style="height: 34px; padding: 0 13px; border-radius: 17px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; background: {{c.bg}}; color: {{c.c}}; box-shadow: inset 0 0 0 1px {{c.ring}}"><sc-if value="{{c.dot}}" hint-placeholder-val="{{false}}"><i style="width: 12px; height: 12px; border-radius: 6px; background: {{c.dotC}}; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3)"></i></sc-if>{{c.n}}</button></sc-for></div>
   <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; margin-top: 12px">
@@ -1413,6 +1418,8 @@ class Component extends DCLogic {
     const f = this.FRAMES.find((x) => x.id === id) || this.FRAMES[0];
     return { ring: f.ring, pad: f.pad, glow: f.glow, parts: f.parts.map((p) => Object.assign({ z: 1, r: '0', bg: 'rgba(0,0,0,0)', bd: '0 solid rgba(0,0,0,0)', sh: 'none', tf: 'none', clip: 'none', c: '#FFFFFF', fs: 8, txt: '' }, p)) };
   }
+  // 可以指定的聊天室：有專屬設定的排最前面，其他照最近聊天（os/demo-chars.js 排好了）
+  bindOrder(t) { const ks = Object.keys(this.CHARS), own = (k) => !!(t.binds || {})[k]; return ks.filter(own).concat(ks.filter((k) => !own(k))); }
   editChat(k, v) {
     const w = this.state.bindWho;
     this.edit((t) => {
@@ -1431,6 +1438,24 @@ class Component extends DCLogic {
       else { t.binds[w] = t.binds[w] || {}; t.binds[w].bubble = next; }
     }, co);
     if (this.state.slide !== 0) this.goSlide(0);
+  }
+  // 氣泡實驗室：用到才載（os/bubble-lab.js）。做好的先放進設計，按「套用」才會換到聊天室
+  labOpen() {
+    const W = window.WOS, w = this.state.bindWho, name = w === 'all' ? '' : this.CHARS[w].n;
+    const go = () => {
+      const T = this.T(), cfg = this.ecfg(), R = this.resolveB(cfg.bubble, this.chatBase(cfg, T));
+      window.YWBubbleLab.open({ scope: false, name, base: Object.assign({}, cfg.bubble, R), dark: !!this.chatBase(cfg, T).dark, okText: '放進設計', okMsg: (name ? '已放進和' + name + '的聊天室' : '已放進設計') + '，按右上角「套用」就會換上',
+        apply: (rec) => { this.editBubble(rec.b); return true; } });
+    };
+    if (window.YWBubbleLab) return go();
+    if (!W || !W.loadScript) return;
+    this.setState({ labWait: true });
+    W.loadScript('bubble-lab.js').then(() => {
+      this.setState({ labWait: false });
+      if (window.YWBubbleLab) return go();
+      document.querySelectorAll('script[data-wos-src="bubble-lab.js"]').forEach((x) => x.remove());
+      this.toastMsg('沒載入成功，檢查網路再試一次');
+    });
   }
   editBubbleColor(side, c) {
     const T = this.T(); const E = this.ecfg();
@@ -1574,6 +1599,9 @@ class Component extends DCLogic {
     if (!o.tokens || typeof o.tokens !== 'object' || Array.isArray(o.tokens)) { add('err', '找不到 tokens'); return done(); }
     const r = this.sanitize(o.tokens);
     r.notes.forEach((n) => add(n.lv, n.t));
+    // 別的裝置匯出的「專屬設定」可能是這裡沒有的角色：只留這裡有的，其他的說清楚拿掉了
+    const gone = Object.keys(o.tokens.binds && typeof o.tokens.binds === 'object' ? o.tokens.binds : {}).filter((k) => !this.CHARS[k]);
+    if (gone.length) { gone.forEach((k) => { delete r.tok.binds[k]; }); add('warn', '有 ' + gone.length + ' 份專屬設定是給這裡沒有的角色，已略過；其他的照樣套用'); }
     if (!diag.some((d) => d.lv === 'err')) add('ok', '可以套用：' + this.tplOf(r.tok.tpl).n + (r.fixed ? '，已修正 ' + r.fixed + ' 個欄位' : ''));
     return done(r.tok);
   }
@@ -1782,7 +1810,7 @@ class Component extends DCLogic {
     const icShape = this.chips([['squircle', '圓角方'], ['circle', '圓形'], ['square', '方形'], ['drop', '水滴']], t.icon.shape, (v) => this.edit((x) => { x.icon.shape = v; }));
 
     // ----- quick: chat -----
-    const bindChips = [['all', '所有聊天室', '全', 'linear-gradient(140deg, #8FB8FF, #C7A8FF)']].concat(Object.keys(this.CHARS).slice(0, 3).map((k) => [k, this.CHARS[k].n, this.CHARS[k].i, this.CHARS[k].av])).map((b) => {
+    const bindChips = [['all', '所有聊天室', '全', 'linear-gradient(140deg, #8FB8FF, #C7A8FF)']].concat(this.bindOrder(t).map((k) => [k, this.CHARS[k].n, this.CHARS[k].i, this.CHARS[k].av])).map((b) => {
       const on = s.bindWho === b[0];
       return { go: () => { this.setState({ bindWho: b[0] }); this.goSlide(0); }, on: String(on), n: b[1], i: b[2], av: b[3], bg: on ? this.CHIPON : 'var(--wk-surface-2)', c: on ? 'var(--wk-acc)' : 'var(--wk-ink-2)', ring: 'rgba(0,0,0,0)', own: b[0] !== 'all' && !!t.binds[b[0]] };
     });
@@ -1925,22 +1953,22 @@ class Component extends DCLogic {
     // ----- creator: schemes -----
     const schemes = s.schemes.map((x) => ({
       n: x.n, at: this.tplOf(x.tok.tpl).n + ' · ' + x.at, dots: [x.tok.bg, x.tok.surface, x.tok.accent, x.tok.text].map((c) => ({ c })),
-      apply: () => { this.edit((tt) => { Object.keys(tt).forEach((k) => delete tt[k]); Object.assign(tt, this.clone(x.tok)); }, null, { noFork: true }); this.toastMsg('換上「' + x.n + '」'); },
+      apply: () => { this.edit((tt) => { const own = tt.binds; Object.keys(tt).forEach((k) => delete tt[k]); Object.assign(tt, this.sanitize(x.tok).tok); tt.binds = own || {}; }, null, { noFork: true }); this.toastMsg('換上「' + x.n + '」'); },
       del: () => { const list = this.state.schemes.filter((y) => y.id !== x.id); this.setState({ schemes: list }); this.saveSchemes(list); this.toastMsg('已刪除「' + x.n + '」'); }
     }));
     const modeName = { auto: '跟著主題的明暗', dark: '深色', light: '淺色' }[t.mode];
     const matName = { paper: '紙感', glass: '玻璃', liquid: '液態玻璃', satin: '緞面', tech: '科技邊框', parchment: '羊皮紙' }[t.mat];
-    const owners = ['yan', 'bai', 'zhou'].filter((k) => t.binds[k]);
+    const owners = Object.keys(this.CHARS).filter((k) => t.binds[k]);
     const trace = [
       { k: '全域主題', n: tp.n + (dirty ? '（我的草稿）' : ''), v: matName + ' · ' + this.fontOf(t.font).n + (t.chatFont ? '（聊天：' + this.fontOf(t.chatFont).n + '）' : '') + ' · 桌布「' + (t.wp === 'photo' ? '相簿照片' : t.wp === 'upload' ? '我匯入的' : this.wallOf(t.wp).n) + '」', dot: '#8FB8FF' },
       { k: '外觀預設', n: modeName, v: '圓角 ' + Math.round(t.radius * 100) + '% · 字級 ' + Math.round(t.fscale * 100) + '% · 按鈕' + { pill: '膠囊', round: '圓角', square: '方角' }[t.btn], dot: '#C7A8FF' },
       { k: '局部覆寫', n: owners.length ? owners.length + ' 個聊天室有專屬設定' : '沒有專屬設定', v: owners.length ? owners.map((k) => this.CHARS[k].n).join('、') + ' 的聊天室會蓋過上面的設定' : '所有聊天室都跟著上面的設定', dot: owners.length ? '#FFC98A' : '#5C6890' }
     ].map((r, i, arr) => ({ k: r.k, n: r.n, v: r.v, dot: r.dot, kc: r.dot, halo: this.rgba(r.dot, 0.2), line: i === arr.length - 1 ? 'rgba(0,0,0,0)' : 'rgba(200,215,255,.18)' }));
     const bName = (B) => B.preset === 'follow' ? '氣泡跟著風格' : B.preset === 'custom' ? '自訂氣泡' : B.preset === 'saved' ? '我的氣泡' : (this.BUBBLES.find((x) => x.id === B.preset) || { n: '自訂' }).n + '氣泡';
-    const chatBinds = ['yan', 'bai', 'zhou'].map((k) => {
+    const chatBinds = this.bindOrder(t).map((k) => {
       const c = this.cfg(k), own = !!t.binds[k];
       const stn = (this.CHATSTYLES.find((x) => x.id === c.chat.style) || this.CHATSTYLES[0]).n;
-      return { n: this.CHARS[k].n, i: this.CHARS[k].i, av: this.CHARS[k].av, tag: own ? '專屬' : '跟著全域', tagBg: own ? 'rgba(255,201,138,.18)' : 'rgba(255,255,255,.07)', tagC: own ? '#FFD9A8' : '#AEBCDC', v: stn + ' · ' + bName(c.bubble) + ' · ' + this.FRAMES.find((f) => f.id === c.chat.frame).n, edit: () => { this.setState({ mode: 'quick', qtab: 'chat', bindWho: k }); this.goSlide(0); this.panelTop(); } };
+      return { n: this.CHARS[k].n, i: this.CHARS[k].i, av: this.CHARS[k].av, tag: own ? '專屬' : '跟著全域', tagBg: own ? 'var(--wk-acc-soft)' : 'var(--wk-surface-2)', tagC: own ? 'var(--wk-acc)' : 'var(--wk-ink-2)', v: stn + ' · ' + bName(c.bubble) + ' · ' + this.FRAMES.find((f) => f.id === c.chat.frame).n, edit: () => { this.setState({ mode: 'quick', qtab: 'chat', bindWho: k }); this.goSlide(0); this.panelTop(); } };
     });
 
     // ----- sheets -----
@@ -1959,7 +1987,7 @@ class Component extends DCLogic {
       check: () => { const r = this.validate(this.state.imp.text); this.setState({ imp: Object.assign({ text: this.state.imp.text }, r) }); },
       sample: () => this.setState({ imp: { text: JSON.stringify(this.exportObj(), null, 2), diag: [], ok: false, clean: null } }),
       diag: s.imp.diag.map((d) => ({ t: d.t, c: DG[d.lv][0], bg: DG[d.lv][1], icon: DG[d.lv][2] })),
-      apply: () => { const c = this.state.imp.clean; if (!this.state.imp.ok || !c) return; this.edit((tt) => { Object.keys(tt).forEach((k) => delete tt[k]); Object.assign(tt, this.clone(c)); }, null, { noFork: true }); this.setState({ sheet: null }); this.toastMsg('已套用匯入的主題'); },
+      apply: () => { const c = this.state.imp.clean; if (!this.state.imp.ok || !c) return; this.edit((tt) => { const own = tt.binds; Object.keys(tt).forEach((k) => delete tt[k]); Object.assign(tt, this.clone(c)); tt.binds = Object.assign({}, own, tt.binds); }, null, { noFork: true }); this.setState({ sheet: null }); this.toastMsg('已套用匯入的主題'); },
       applyOp: s.imp.ok ? 1 : 0.45, pe: s.imp.ok ? 'auto' : 'none'
     };
     const A = this.AS_TYPES[s.asType];
@@ -2038,7 +2066,7 @@ class Component extends DCLogic {
         this.toastMsg('音樂 App 換成「' + S2.n + '」了');
       },
       assets, store, openAsset: () => this.openSheet('asset', { up: null, asLic: false }),
-      schemes, noSchemes: !s.schemes.length, openSave: () => this.openSheet('save', { svName: '我的方案 ' + (s.schemes.length + 1) }), trace, chatBinds,
+      schemes, noSchemes: !s.schemes.length, openSave: () => this.openSheet('save', { svName: '我的方案 ' + (s.schemes.length + 1) }), trace, chatBinds, lab: { t: s.labWait ? '打開中…' : '氣泡實驗室', go: () => this.labOpen() },
       openExport: () => this.openSheet('export', { copied: false }), openImport: () => this.openSheet('import'),
       toMarket: () => { try { this.ls().setItem('warmth.market.handoff', JSON.stringify({ at: Date.now(), kind: 'theme', title: this.tplOf(this.state.tok.tpl).n, content: this.exportObj() })); } catch (e) {} try { window.WOS.go('Market.html#upload'); } catch (e) { location.href = 'Market.html#upload'; } },   // 應用市場：交給上傳面板（os/market.js 讀 warmth.market.handoff）
       ex, imp, as, asTypes, asLic, sv

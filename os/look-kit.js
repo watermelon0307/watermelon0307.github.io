@@ -461,7 +461,8 @@
     inkFor(ink, bgs, min) {
       const worst = (c) => Math.min.apply(null, bgs.map((b) => this.contrast(c, b)));
       if (this.hx(ink) && worst(ink) >= min) return ink;
-      const H = this.toHsl(this.hx(ink) ? ink : '#1E1D2A');
+      let H = this.toHsl(this.hx(ink) ? ink : '#1E1D2A');
+      if (H.s < 12 && bgs[0] && this.hx(bgs[0])) { const B = this.toHsl(bgs[0]); if (B.s > 12) H = { h: B.h, s: 34, l: H.l }; }   // 黑白灰的字換深淺時帶一點底色的色相，不會變成一塊死灰
       const dark = worst('#0B0B10') >= worst('#FFFFFF');
       for (let i = 1; i <= 12; i++) {
         const l = dark ? H.l * (1 - i / 12) : H.l + (100 - H.l) * (i / 12), c = this.hsl(H.h, Math.min(H.s, 70), Math.max(3, Math.min(100, l)));
