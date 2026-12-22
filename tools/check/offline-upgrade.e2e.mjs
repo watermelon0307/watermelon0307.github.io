@@ -100,7 +100,7 @@ async function serve(req,res,path,type){
   }
   return true;
 }
-const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWorkers:'allow',serve});
+const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWorkers:'allow',serve,timezoneId:process.env.OFFLINE_PHONE_CLOCKS==='1'?'UTC':undefined});
 report.browser=browser.version();
 const errors=report.errors;
 const missing=new Set(),loadFailures=[];
@@ -320,6 +320,7 @@ const table=process.env.OFFLINE_TABLE==='1'?await import('./offline-table.mjs'):
 const calendarImport=process.env.OFFLINE_ICS==='1'?await import('./calendar-import-browser.mjs'):null;
 const todoEditor=!!calendarImport||process.env.OFFLINE_TODOS==='1';
 const workspace=todoEditor||process.env.OFFLINE_WORKSPACE==='1'?await import('./offline-workspace.mjs'):null;
+const phoneClocks=process.env.OFFLINE_PHONE_CLOCKS==='1'?await import('./phone-clock-offline.mjs'):null;
 const roleApps=process.env.OFFLINE_ROLES==='1'?await import('./offline-roles.mjs'):null;
 const applications=process.env.OFFLINE_APPS==='1'?await import('./offline-apps.mjs'):null;
 const noteTools=['os/notes/panel.mjs','os/notes/assistant.mjs','os/shared/private-model.mjs','os/notes/dialog.mjs','os/notes/task-panel.mjs','os/notes/tasks.mjs'];
@@ -684,6 +685,10 @@ async function checkChat(expected) {
       await verifyAvailability(page,()=>boot(build),{mode:'access'});
       assert(await page.evaluate(()=>!navigator.onLine));
       pass('社團共同空檔離線比對與取消授權，發起及改期後立即重開仍只有第二版');
+    }
+    if(phoneClocks) {
+      await phoneClocks.verify(page,expected===build);
+      if(expected===build)pass('離線更新後保留原行程與上鎖狀態，角色時差含 45 分鐘、前一天及再次開啟時關閉對照');
     }
     if (roleApps && expected===build) {
       report.roleApps=await roleApps.visit(page,build);
@@ -1104,6 +1109,7 @@ try {
     assert.equal(await page.evaluate(async()=>!!await caches.match('/os/Link.html')),false);
     await boot(old);
   }
+  if(phoneClocks)await phoneClocks.prepare(page);
   if (roleApps) report.roleBefore=await roleApps.visit(page);
   if (checkNotes) await prepareNotes();
   if (applications) await applications.prepareApps(page,old);
@@ -1155,6 +1161,16 @@ try {
     }finally{ offline=false;await context.setOffline(false); }
   }
   await page.goto(base+'/check.html');
+  if(phoneClocks){
+    for(drop of ['yw-taphone.js','os/ta-phone.js','os/ta-phone.css']){
+      assert.equal(await update(),'redundant','missing '+drop);
+      assert.equal((await shell(build)).files,0);
+      assert.deepEqual((await shell(old)).missing,[]);
+    }
+    await checkChat(old);
+    await page.goto(base+'/check.html');
+    pass('角色行事曆及手機資源分別中斷，舊版可讀原有行程');
+  }
   if(process.env.OFFLINE_FREE_TIME==='1'){
     for(drop of ['os/agenda-availability.mjs','os/angel/an-club.js']){
       assert.equal(await update(),'redundant','missing '+drop);
@@ -1442,7 +1458,8 @@ try {
   }
   if(dayProfile){
     for(const file of ['yw-events.js','yw-living-soul.js','os/Universe.html','os/universe.js',
-        'os/soul-day.js','os/soul-day.css','os/LifeFile.html','os/lifefile.js','os/i18n.js']){
+        'os/soul-day.js','os/soul-day.css','os/LifeFile.html','os/lifefile.js','os/i18n.js',
+        ...(process.env.OFFLINE_READINGS==='1'?['os/lifefile.css']:[])]){
       drop=file;
       assert.equal(await update(),'redundant',file+' missing must keep the previous app');
       assert.equal((await shell(build)).files,0);
@@ -1450,7 +1467,7 @@ try {
     }
     await checkChat(old);
     await page.goto(base+'/check.html');
-    pass('回顧、生命檔案及事件簿九項更新各自中斷，舊版仍可離線讀取既有聊天');
+    pass('回顧、生命檔案及事件簿的資源各自中斷，舊版仍可離線讀取既有聊天');
   }
   if(memoryReview && !process.env.OFFLINE_MEMORY_COLD){
     for(const file of ['yw-events.js','os/Universe.html','os/universe.js','os/universe.css','os/bridge.js',

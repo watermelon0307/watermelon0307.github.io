@@ -131,7 +131,7 @@
     view.textContent = '帳號已變更，請重新打開角色手機。';
   }
   function nextExpiry() {
-    var when = Infinity;
+    var when = CAL && Number.isFinite(CAL.diaryUntil) ? CAL.diaryUntil : Infinity;
     [P && P.privacy, D && D.list && D.list.privacy].forEach(function (state) {
       if (state && state.enabled && !state.locked && Number.isFinite(state.until)) when = Math.min(when, state.until);
     });
@@ -227,7 +227,12 @@
       (P && !P.privacy.locked ? '<button type="button" class="tp-homebar" data-a="home" aria-label="回到桌面"><i></i></button>' : '<div class="tp-homebar" aria-hidden="true"><i></i></div>') +
       '</div></div>' + below();
     var sc = $('#tpbody'), top = sc && sc.getAttribute('data-k') === key() ? sc.scrollTop : 0;
+    // The calendar can paint again as each half of a week arrives.
+    // Keep keyboard focus on the active switch, never a different control.
+    var keepClock = app === 'calendar' && document.activeElement === $('#tpbody [data-a=czone]');
     view.innerHTML = html;
+    var nextClock = keepClock && $('#tpbody [data-a=czone]');
+    if (nextClock) nextClock.focus({preventScroll:true});
     var nb = $('#tpbody');
     if (nb) { nb.setAttribute('data-k', key()); if (top) nb.scrollTop = top; }
     if (app === 'photos' || app === 'feed') lazyUp(nb);
@@ -643,7 +648,7 @@
     if (app !== 'calendar' || !CAL) return;
     // New object invalidates every in-flight month request. Preserve the
     // selected date and view, never another profile's results.
-    CAL = { view:CAL.view, sel:CAL.sel, mon:CAL.mon, today:CAL.today,
+    CAL = { view:CAL.view, sel:CAL.sel, mon:CAL.mon, today:CAL.today, compare:!!CAL.compare,
       m:{}, busy:{}, err:{}, conv:null, diary:null, gate:null, share:null, closed:{}, more:false };
     paint();
     if (watching && ownerCurrent()) calNeed();
@@ -661,15 +666,24 @@
       if (c.m[k] || c.busy[k] || !calOk(k)) return;
       c.busy[k] = 1; c.err[k] = '';
       var tg = together();
-      receive(api(cpath('/phone/calendar?month=' + k + (tg ? '&together=' + tg : ''))), function (r) {
+      receive(api(cpath('/phone/calendar?month=' + k + (c.compare ? '&clock=role' : '') + (tg ? '&together=' + tg : ''))), function (r) {
         if (CAL !== c) return;
         delete c.busy[k];
         if (r && r.locked) { CAL = null; app = ''; sub = null; reloadPhone(); return; }
         if (r && r.gate) { c.gate = r.gate; paint(); return; }
+        if (c.compare && (!r || r.clock !== 'role')) {
+          c.err[k] = '還不能核對兩地時間，請重新讀取或先關閉對照。';
+          paint();
+          return;
+        }
         seen(r); r = r || {};
         c.m[k] = { items: Array.isArray(r.items) ? r.items : [], days: r.days || {} };
         if (/^\d{4}-\d{2}-\d{2}$/.test(String(r.today))) c.today = r.today;
         c.conv = r.conversationId || c.conv; c.diary = r.diary || c.diary;
+        // A week can span two requests. The first expiring grant wins
+        // even if the other month has already stopped returning markers.
+        if (r.diary && r.diary.shown && Number.isSafeInteger(r.diary.until))
+          c.diaryUntil = Math.min(c.diaryUntil || Infinity, r.diary.until);
         c.share = r.share || c.share; c.closed = r.closed || {}; c.more = c.more || !!r.truncated;
         paint();
       }, function (e) { if (CAL !== c) return; delete c.busy[k]; c.err[k] = (e && e.message) || '讀不到行事曆'; paint(); });
@@ -686,7 +700,11 @@
       var on = t[0] === CAL.view;
       return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '" data-a="cview" data-v="' + t[0] + '">' + t[1] + '</button>';
     }).join('') + '</div><button type="button" class="tp-ctoday" data-a="ctoday">今天</button></div>' + calNav();
-    return h + (CAL.view === 'week' ? calWeek() : calMonth()) + calAgenda() + calFoot();
+    var clocks = '<button type="button" class="tp-clocks" role="switch" aria-label="兩地時間" aria-checked="' +
+      !!CAL.compare + '" data-a="czone"><b>兩地時間</b><span>' +
+      (CAL.compare ? '按 TA 當地日期排列' : '對照 TA 和你的裝置') +
+      '</span><i aria-hidden="true"></i></button>';
+    return h + clocks + (CAL.view === 'week' ? calWeek() : calMonth()) + calAgenda() + calFoot();
   }
   function calNav() {
     var wk = CAL.view === 'week', t;
@@ -734,6 +752,16 @@
     Object.keys(CAL.m).forEach(function (k) { CAL.m[k].items.forEach(function (it) { if (it.date > d && (!best || it.date < best.date)) best = it; }); });
     return best;
   }
+  function calClock(it) {
+    var v = it.clock;
+    if (!CAL.compare || !v || !it.time || !Number.isInteger(v.here) || !Number.isInteger(v.there)) return '';
+    function offset(minutes) {
+      var n = Math.abs(minutes);
+      return 'UTC' + (minutes < 0 ? '−' : '+') + Math.floor(n / 60) + (n % 60 ? ':' + p2(n % 60) : '');
+    }
+    var here = esc(String(v.date).replace(/-/g, '/')) + ' ' + esc(v.time);
+    return '<small class="tp-twin">TA ' + offset(v.there) + ' · 你 ' + offset(v.here) + '<br>你的裝置 ' + here + '</small>';
+  }
   function calRow(it) {
     var k = kcls(it.kind), conv = it.ref && it.ref.conv, tap = '', st = '';
     if (it.kind === 'remind' && it.state === 'failed') st = '<i class="tag no">沒有送出</i>';
@@ -741,14 +769,18 @@
     if ((it.kind === 'date' || it.kind === 'remind' || it.kind === 'listen') && conv) tap = 'data-a="tochat" data-c="' + esc(conv) + '"';
     else if (it.kind === 'diary' && it.ref && it.ref.date) tap = 'data-a="cdiary" data-d="' + esc(it.ref.date) + '"';
     var inner = '<span class="t">' + esc(it.time || '整天') + '</span><span class="w"><b>' + esc(it.title) + '</b>' + (it.sub ? '<small>' + esc(it.sub) + '</small>' : '') +
-      '<span class="cs">' + chip(it.gen || it.src) + st + (tap ? '<i class="to">' + (it.kind === 'diary' ? '翻開日記' : '回到聊天') + '</i>' : '') + '</span></span>';
+      calClock(it) + '<span class="cs">' + chip(it.gen || it.src) + st + (tap ? '<i class="to">' + (it.kind === 'diary' ? '翻開日記' : '回到聊天') + '</i>' : '') + '</span></span>';
     return '<li class="k-' + k + '">' + (tap ? '<button type="button" ' + tap + '>' + inner + svg('back', 'go') + '</button>' : '<div class="row">' + inner + '</div>') + '</li>';
   }
   function calSched(d, s) {
     var h = '<h3 class="tp-sech">' + esc(name()) + ' 這天的行程</h3>';
     if (CAL.closed && CAL.closed.schedule) return h + '<p class="tp-cnote tp-cpriv"><b>TA 沒有公開</b>' + esc(CAL.closed.schedule) + '</p>';
+    if (s && s.clockGap) {
+      h += '<p class="tp-cnote">這天有無法換算的當地時刻，已略過該時段。原行程仍保留。</p>';
+      if (!s.rows.length) return h;
+    }
     if (s && ['ai','weekly','once'].includes(s.sched) && s.rows && s.rows.length) return h + scheduleSource(s.sched) + '<ol class="tp-tl tp-csch">' + s.rows.map(function (x) {
-      return '<li><span class="t">' + esc(x.time) + '</span><div><b>' + esc(x.activity) + (x.place ? '<em>＠' + esc(x.place) + '</em>' : '') + '</b></div></li>';
+      return '<li><span class="t">' + esc(x.time) + '</span><div><b>' + esc(x.activity) + (x.place ? '<em>＠' + esc(x.place) + '</em>' : '') + '</b>' + calClock(x) + '</div></li>';
     }).join('') + '</ol>';
     if (s && s.sched === 'template') return h + (d === CAL.today ? noAI('今天的行程', 'schedule', P && P.why && P.why.schedule) : '<p class="tp-cnote">這天留下的是沒接上 AI 時的範本行程，不是 TA 排的，所以不顯示。</p>');
     if (d > CAL.today) return h + '<p class="tp-cnote">TA 的行程到了那天才會排，不會先替還沒到的日子編好。</p>';
@@ -760,6 +792,7 @@
     if (sh && sh.todos === false) box = '<div class="tp-cshare" role="note"><p><b>你自己記的待辦不在這裡</b>你在設定裡關掉了「讓 TA 知道你的行程」，所以 TA 的行事曆只有 TA 幫你記的待辦。</p>' +
       '<button type="button" class="tp-pbtn" data-a="cshare">打開設定</button></div>';
     if (dy && !dy.shown) n.push(dy.why === 'privacy' ? '<b>TA 沒有公開日記</b>：' + esc(name()) + ' 的日記上鎖了，所以這裡不列 TA 寫日記的日子。' : '日記還沒解鎖' + (dy.hint ? '（' + esc(dy.hint) + '）' : '') + '；解鎖之後，這裡也會列出 TA 寫日記的日子。');
+    if (CAL.compare) n.push('有時間的項目按 TA 的日期和時間排列，下方對照裝置時間。生日、紀念日與全天事項保留原日期。只在本次開啟行事曆時對照。');
     if (CAL.more) n.push('這段時間的事太多，只列出前面的一部分。');
     n.push('這裡只整理真的紀錄：你們約好和去過的地方、TA 答應的提醒、待辦、你的計畫、生日和紀念日、一起聽的歌、TA 寫的日記。' +
       (sh && sh.todos !== false ? '你自己記的待辦也在，因為你開著「讓 TA 知道你的行程」。' : ''));
@@ -786,11 +819,15 @@
   }
   // TA 寫日記的那天：直接翻開那一頁日記（「返回」回到行事曆）；日記的規則照日記自己的（沒解鎖的那天要答一題）
   function calDiary(d) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+    if (!CAL || CAL.gate || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
     var a = (P.apps || []).filter(function (x) { return x.id === 'diary'; })[0];
     if (!a || a.state !== 'open') { toast((a && a.hint) || '日記現在還看不到'); return; }
     api(cpath('/phone/open'), { body: { app: 'diary' } }).catch(function () { /* 只是記一筆 */ });
-    app = 'diary'; sub = null; openDiary(); D.from = 'calendar'; openDay(d);
+    // Navigation back must not restore a cached permission snapshot.
+    // Keep just the view so pending month reads cannot refill it either.
+    var selection = { view:CAL.view, sel:CAL.sel, mon:CAL.mon, today:CAL.today, compare:!!CAL.compare };
+    CAL = null;
+    app = 'diary'; sub = null; openDiary(); D.calendar = selection; openDay(d);
     var b = $('#tpbody'); if (b) b.scrollTop = 0;
   }
 
@@ -1142,7 +1179,11 @@
   function home() { stopSong(); app = ''; sub = null; D = null; AL = null; MU = null; CAL = null; FD = null; directory = null; paint(); }
   function up() {
     // 從行事曆翻開的日記：「返回」回到行事曆（同一週、同一天）
-    if (app === 'diary' && D && D.from === 'calendar' && CAL) { D = null; app = 'calendar'; sub = null; paint(); return; }
+    if (app === 'diary' && D && D.calendar) {
+      CAL = D.calendar; D = null; app = 'calendar'; sub = null;
+      refreshCalendar();
+      return;
+    }
     if (app === 'diary' && D) { D.date = ''; D.res = null; }
     sub = null; paint();
   }
@@ -1253,6 +1294,9 @@
     else if (a === 'take') { if (AL) { AL.tk = null; sub = 'take'; paint(); var tb = $('#tpbody'); if (tb) tb.scrollTop = 0; } }
     else if (a === 'scene') { if (AL && AL.tk && !AL.tk.busy) { AL.tk.pick = b.getAttribute('data-v') || ''; AL.tk.want = ''; paint(); } }
     else if (a === 'tochat') toChat(b.getAttribute('data-c') || '');
+    else if (a === 'czone') {
+      if (CAL && !CAL.gate) { CAL.compare = !CAL.compare; refreshCalendar(); }
+    }
     else if (a === 'cview') { if (CAL) { var v = b.getAttribute('data-v') === 'month' ? 'month' : 'week'; if (v !== CAL.view) { CAL.view = v; CAL.mon = CAL.sel.slice(0, 7); calNeed(); paint(); } } }
     else if (a === 'cmove') calMove(Number(b.getAttribute('data-n')) || 0);
     else if (a === 'ctoday') { if (CAL) calPick(CAL.today); }
