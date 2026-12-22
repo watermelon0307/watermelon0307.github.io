@@ -544,7 +544,7 @@
           return;
         }
       }
-      draft = {value,base:draft ? draft.base : scratchBase};
+      draft = {value,base:draft ? draft.base : scratchBase,conflict:!!draft?.conflict};
       scratchT = setTimeout(() => scratchSave(true),600);
       return;
     }
@@ -552,14 +552,16 @@
     const {value:v,base} = draft;
     const r = mutate(d => {
       if (d.scratch === v || v === base) return {unchanged:true};
-      if (base === null) return {ok:false,text:'請先複製草稿，清空輸入框可讀取目前存檔。'};
+      // Keep the reason in this editor through blur, pagehide and another
+      // autosave. A recovered tab-only draft has no verified base.
+      if (base === null && !draft.conflict) return {ok:false,text:'請先複製草稿，清空輸入框可讀取目前存檔。'};
       if (d.scratch !== base) return {ok:false,conflict:true,text:'另一個視窗已更新隨手記。請先複製草稿，再清空欄位讀取存檔。'};
       d.scratch = v;
     });
     const n = $('ws-s-n');
     if (!r.ok) {
       if (valid()) {
-        if (r.conflict) draft.base = null;
+        if (r.conflict) { draft.base = null; draft.conflict = true; }
         draft.error = r.text + (holdDraft(v) ? ' · 草稿只留在本分頁' : ' · 未能暫存，請勿關閉');
         if (n) n.textContent = draft.error;
         updateNotice();
