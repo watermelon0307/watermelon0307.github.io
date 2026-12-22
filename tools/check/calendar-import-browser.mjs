@@ -198,6 +198,26 @@ export async function offlineImport(page) {
     await ics(repeat,'show').waitFor()
     await ics(repeat,'close').click()
   }
+  if(process.env.OFFLINE_MONTH==='1'){
+    const repeat=await start(w)
+    const file=calendar(
+      event('monthly','月末整理',':20280131T093000Z','RRULE:FREQ=MONTHLY;COUNT=2'),
+      event('yearly','相遇紀念日',':20240229T101000Z','RRULE:FREQ=YEARLY;COUNT=2'),
+      event('removed','已取消的讀書會',':20280128T080000Z','RRULE:FREQ=MONTHLY;BYDAY=-1FR\r\nEXDATE:20280225T080000Z,20280331T080000Z'))
+    await choose(page,repeat,input(file))
+    await ics(repeat,'range').click()
+    await repeat.locator('[name=fromDay]').fill('2028-01-31')
+    await repeat.locator('[name=throughDay]').fill('2028-03-31')
+    await ics(repeat,'expand').click()
+    await repeat.locator('[data-slot="3"][data-state="outside"]').waitFor()
+    assert.equal(await repeat.locator('[type=checkbox]').count(),3)
+    assert.equal(await repeat.locator('input:checked').count(),0)
+    for(const slot of [1,2])await repeat.locator('[data-slot="'+slot+'"] input').check()
+    await ics(repeat,'review').click()
+    await ics(repeat,'add').click()
+    await ics(repeat,'show').waitFor()
+    await ics(repeat,'close').click()
+  }
   await page.evaluate(()=>WarmthOS.home())
   assert.equal(await page.evaluate(()=>sim.calls),0)
 }
@@ -211,7 +231,8 @@ export async function restoredImport(page) {
         if(req.url.includes('/api/core/calendar-import')||req.url.includes('PRIVATE-EVENT-'))leaks.push(name)
       }
     }
-    return {series:list.filter(t=>t.title==='每週星圖'),saved:list.filter(t=>t.title==='森林觀察手冊'),other:list.some(t=>t.title==='沒有勾選的行程'),leaks,online:navigator.onLine}
+    return {month:list.filter(t=>['月末整理','相遇紀念日','已取消的讀書會'].includes(t.title)),
+      series:list.filter(t=>t.title==='每週星圖'),saved:list.filter(t=>t.title==='森林觀察手冊'),other:list.some(t=>t.title==='沒有勾選的行程'),leaks,online:navigator.onLine}
   })
   if(process.env.OFFLINE_SERIES==='1'){
     assert.equal(result.series.length,1)
@@ -219,6 +240,13 @@ export async function restoredImport(page) {
     assert.equal(result.series[0].dueAt,Date.UTC(2033,4,14,20,30))
     assert.equal(result.series[0].note,'')
     console.log('✓ Reopened offline. Exactly the selected week was saved after EXDATE')
+  }
+  if(process.env.OFFLINE_MONTH==='1'){
+    const expected=[['月末整理',Date.UTC(2028,2,31,9,30)],['相遇紀念日',Date.UTC(2028,1,29,10,10)]]
+    assert.deepEqual(result.month.map(t=>[t.title,t.dueAt]).sort(),expected.sort())
+    assert(result.month.every(t=>/^td_note_ics_/.test(t.id)&&t.note===''))
+    assert.doesNotMatch(JSON.stringify(result.month),/RRULE|PRIVATE-|EXDATE/)
+    console.log('✓ Offline update retained March 31 and the leap day without the cancelled sessions or raw calendar')
   }
   assert.equal(result.saved.length,1)
   assert.match(result.saved[0].id,/^td_note_ics_/)
