@@ -247,6 +247,16 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
               </sc-for>
             </div>
             <div data-life="events" aria-live="polite" style="margin-top: 12px; display: flex; flex-direction: column; gap: 8px">
+              <sc-if value="{{wk.canSearch}}" hint-placeholder-val="{{false}}">
+                <button data-life="calendar-search" class="gbtn" sc-camel-on-click="{{wk.search}}" style="align-self: start; min-height: 54px; padding: 0 15px; border-radius: 14px; font-size: 14px">{{wk.searchLabel}}</button>
+              </sc-if>
+              <sc-if value="{{wk.pages}}" hint-placeholder-val="{{false}}">
+                <div data-life="day-pages" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <button data-life="day-prev" class="gbtn" style="padding:0 10px;min-height:54px;min-width:54px;border-radius:14px" disabled="{{wk.dayFirst}}" sc-camel-on-click="{{wk.dayPrev}}">{{wk.dayPrevLabel}}</button>
+                  <span role="status" style="flex:1 0 95px;text-align:center;font-size:13px;line-height:20px">{{wk.pageLabel}}</span>
+                  <button data-life="day-next" class="gbtn" style="padding:0 10px;min-height:54px;min-width:54px;border-radius:14px" disabled="{{wk.dayLast}}" sc-camel-on-click="{{wk.dayNext}}">{{wk.dayNextLabel}}</button>
+                </div>
+              </sc-if>
               <sc-for list="{{wk.events}}" as="e" hint-placeholder-count="0">
                 <div class="ev" data-src="{{e.src}}" data-id="{{e.id}}"><span aria-hidden="true" style="flex: none; width: 4px; align-self: stretch; border-radius: 2px; background: {{e.c}}"></span><span style="flex: none; width: 42px; font-size: 12.5px; line-height: 20px; font-weight: 600; color: var(--sel-ink); font-variant-numeric: tabular-nums">{{e.t}}</span><span style="flex: 1; min-width: 0"><span class="evn" style="text-decoration: {{e.strike}}">{{e.n}}</span><span class="note" style="display: block">{{e.sub}}</span></span><span class="tag">{{e.label}}</span><sc-if value="{{e.link}}" hint-placeholder-val="{{false}}"><button type="button" class="gbtn" style="flex: none" data-life="open-event" aria-label="{{e.action}}" sc-camel-on-click="{{e.open}}">{{e.labelOpen}}</button></sc-if></div>
               </sc-for>
@@ -861,7 +871,7 @@ class Component extends DCLogic {
     try { const M = window.parent.WMCP || window.WMCP; if (M && M.servers) return M.servers().filter((x) => x.on && (x.tools || []).length).length; } catch (x) {}
     return 0;
   }
-  push(page) { if (page === 'todo') { this.setState({ delAsk: '', day: null }); this.lifeLoad(); } this.setState({ page, pdx: 0, pdrag: false, menu: false }); this.later(20, () => { const el = document.getElementById('stpage'); if (el) el.scrollTop = 0; }); if (page === 'diag' && !this.state.dg.done && !this.state.dg.run) this.later(500, () => this.runDiag()); }
+  push(page) { if (page === 'todo') { this.setState({ delAsk: '', day: null, dayPage:null }); this.lifeLoad(); } this.setState({ page, pdx: 0, pdrag: false, menu: false }); this.later(20, () => { const el = document.getElementById('stpage'); if (el) el.scrollTop = 0; }); if (page === 'diag' && !this.state.dg.done && !this.state.dg.run) this.later(500, () => this.runDiag()); }
   runDiag() {
     if (this.state.dg.run) return;
     clearInterval(this.dgI);
@@ -1214,7 +1224,10 @@ class Component extends DCLogic {
     const title = (d0.getFullYear() !== wkv.today.getFullYear() ? d0.getFullYear() + ' 年 ' : '') + (d0.getMonth() + 1) + ' 月 ' + d0.getDate() + ' 日 – ' + (d6.getMonth() !== d0.getMonth() ? (d6.getMonth() + 1) + ' 月 ' : '') + d6.getDate() + ' 日';
     const sub = s.wkOff === 0 ? '本週 · 點一天看安排' : (s.wkOff < 0 ? -s.wkOff + ' 週前' : s.wkOff + ' 週後') + ' · 點一天看安排';
     let msg = '';
+    const date=this.ymd(wkv.days[sel]), count=c.dayCounts?.[date]??evs.length;
+    const partial=c.st==='ok'&&count>evs.length;
     if (!live) msg = '要從餘溫主畫面打開，才讀得到你的行事曆。';
+    else if (partial) msg=this.tr('agenda.days','這天共 {n} 筆').replace('{n}',count);
     else if (c.st === 'err') msg = '讀不到這週的安排：' + c.err;
     else if (c.st !== 'ok' && !evs.length) msg = '正在讀這週的安排…';
     else if (c.st === 'ok' && !evs.length) msg = c.items.length ? '這天沒有安排。' : (s.wkMode === 'mine' ? '這週沒有安排。有到期日的待辦、你的計畫、TA 答應的提醒和約會、生日和紀念日，都會排在這裡。' : '這週沒有安排，TA 們這週也還沒有排好的行程。');
@@ -1226,17 +1239,35 @@ class Component extends DCLogic {
       tpl.forEach((n) => notes.push(n.charName + '：' + n.text));
       if (c.more) notes.push('這週還有 ' + c.more + ' 筆沒有載入');
     }
+    // Restrict rendering to one page of the selected day, including the
+    // optional character view. A reload may have shortened or removed it.
+    const size=20, scope=date+'|'+s.wkMode;
+    const requested=s.dayPage?.scope===scope?s.dayPage.start:0;
+    const last=Math.max(0,Math.floor((evs.length-1)/size)*size), start=Math.min(last,requested);
+    const slice=evs.slice(start,start+size);
+    const turn=start=>this.setState({dayPage:{scope,start:Math.min(last,Math.max(0,start))}});
+    const fmt=n=>window.WarmthI18n?.number?.(n)??String(n);
     return {
       title, sub, back: s.wkOff !== 0,
+      pages:evs.length>size, dayFirst:start===0, dayLast:start===last,
+      pageLabel:this.tr('agenda.count','第 {i}–{j} 筆，共 {n} 筆')
+        .replace('{i}',fmt(start+1)).replace('{j}',fmt(start+slice.length)).replace('{n}',fmt(evs.length)),
+      dayPrevLabel:this.tr('agenda.prev','上一頁'),dayNextLabel:this.tr('agenda.next','下一頁'),
+      dayPrev:()=>turn(start-size),dayNext:()=>turn(start+size),
+      canSearch:live && c.st==='ok',
+      searchLabel:partial&&s.wkMode==='mine'?this.tr('agenda.showDay','查看這天全部 {n} 筆').replace('{n}',count):this.tr('agenda.title','搜尋行事曆'),
+      search:e=>window.YWTodoCore.browseCalendar(this.lifeApi(),
+        partial&&s.wkMode==='mine'?{from:date,to:date}:{from:this.ymd(d0),to:this.ymd(d6)},e.currentTarget,
+        ()=>{if(!this.dead){this.todosLoad();this.calLoad();}}),
       canExport:live && c.st==='ok' && c.items.length>0,
       export:e=>window.YWTodoCore.exportCalendar(this.lifeApi(),{from:this.ymd(wkv.days[0]),to:this.ymd(wkv.days[6])},e.currentTarget),
       toNow: () => this.weekGo(0), prev: () => this.weekGo(s.wkOff - 1), next: () => this.weekGo(s.wkOff + 1), reload: () => this.calLoad(),
       modes: [['mine', '你的安排'], ['all', '加上 TA 的一天']].map((m) => Object.assign({ k: m[0], n: m[1], pick: () => this.weekMode(m[0]) }, this.chip(s.wkMode === m[0]))),
       days: WD.map((w, i) => {
-        const d = wkv.days[i], ymd = this.ymd(d), on = i === sel, isT = ymd === this.ymd(wkv.today), n = (byDay[ymd] || []).length;
-        return { w, n: d.getDate(), ymd, on: on ? 'true' : 'false', aria: (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 星期' + w + (isT ? '（今天）' : '') + (n ? '，' + n + ' 個安排' : '，沒有安排'), bg: on ? 'var(--wk-acc-soft)' : (isT ? 'var(--wk-surface-2)' : 'transparent'), ring: isT && !on ? 'inset 0 0 0 1px var(--wk-line-2)' : 'none', ink: on ? 'var(--sel-ink)' : 'var(--wk-ink-2)', dot: n ? 1 : 0, pick: () => this.setState({ day: i }) };
+        const d = wkv.days[i], ymd = this.ymd(d), on = i === sel, isT = ymd === this.ymd(wkv.today), n = c.dayCounts?.[ymd] ?? (byDay[ymd] || []).length;
+        return { w, n: d.getDate(), ymd, on: on ? 'true' : 'false', aria: (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 星期' + w + (isT ? '（今天）' : '') + (n ? '，' + n + ' 個安排' : '，沒有安排'), bg: on ? 'var(--wk-acc-soft)' : (isT ? 'var(--wk-surface-2)' : 'transparent'), ring: isT && !on ? 'inset 0 0 0 1px var(--wk-line-2)' : 'none', ink: on ? 'var(--sel-ink)' : 'var(--wk-ink-2)', dot: n ? 1 : 0, pick: () => this.setState({ day: i, dayPage:null }) };
       }),
-      events: evs.map((it) => ({ id: it.id, src: it.src, t: it.allDay ? '整天' : it.time, n: it.title, sub: this.evSub(it), link: !!window.YWTodoCore.eventLink(it)||window.YWTodoCore.canEditEvent(it), labelOpen:it.src==='todo'?'編輯':'查看', action:(it.src==='todo'?'編輯':'開啟')+it.title, open: e => this.openAgenda(it,e.currentTarget), label: it.label || '依資料整理', c: this.LIFE_C[it.src] || 'var(--wk-ink-3)', strike: it.done ? 'line-through' : 'none' })),
+      events: slice.map((it) => ({ id: it.id, src: it.src, t: it.allDay ? '整天' : it.time, n: it.title, sub: this.evSub(it), link: !!window.YWTodoCore.eventLink(it)||window.YWTodoCore.canEditEvent(it), labelOpen:it.src==='todo'?'編輯':'查看', action:(it.src==='todo'?'編輯':'開啟')+it.title, open: e => this.openAgenda(it,e.currentTarget), label: it.label || '依資料整理', c: this.LIFE_C[it.src] || 'var(--wk-ink-3)', strike: it.done ? 'line-through' : 'none' })),
       hasMsg: !!msg, msg, retry: live && c.st === 'err', hasNote: notes.length > 0, note: notes.join('。')
     };
   }
@@ -1353,16 +1384,16 @@ class Component extends DCLogic {
     const wk = this.weekOf(off), from = this.ymd(wk.days[0]), to = this.ymd(wk.days[6]), key = from + '|' + mode, v = ++this.lv.cal, c0 = this.state.cal;
     if (c0.key !== key || c0.st !== 'ok') this.setState({ cal: { st: 'loading', err: '', key, items: c0.key === key ? c0.items : [], notes: c0.key === key ? c0.notes : [], total: 0, more: 0 } });
     try {
-      let items = [], notes = [], total = 0, after = '', pages = 0, next = null, asOf = null;
+      let items = [], notes = [], total = 0, after = '', pages = 0, next = null, asOf = null, dayCounts = null;
       do {
-        const r = await W.api('/api/life/calendar?from=' + from + '&to=' + to + (this.LIFE_SRC[mode] ? '&src=' + this.LIFE_SRC[mode] : '') + '&limit=500&carry=1' + (after ? '&after=' + encodeURIComponent(after) : ''));
+        const r = await W.api('/api/life/calendar?from=' + from + '&to=' + to + (this.LIFE_SRC[mode] ? '&src=' + this.LIFE_SRC[mode] : '') + '&limit=500&carry=1&summary=counts' + (after ? '&after=' + encodeURIComponent(after) : ''));
         if (v !== this.lv.cal || this.dead) return;
         items = items.concat(Array.isArray(r && r.items) ? r.items : []);
-        if (!pages) { asOf = r && r.now; notes = Array.isArray(r && r.notes) ? r.notes : []; total = Number(r && r.total) || 0; }
+        if (!pages) { dayCounts=r?.dayCounts; asOf = r && r.now; notes = Array.isArray(r && r.notes) ? r.notes : []; total = Number(r && r.total) || 0; }
         next = r && r.next; after = next || ''; pages++;
       } while (next && pages < 4);
       if (this.agenda) this.agenda.update(items, asOf);
-      this.setState({ cal: { st: 'ok', err: '', key, items, notes, total, more: Math.max(0, total - items.length) } });
+      this.setState({ cal: { st: 'ok', err: '', key, items, notes, total, dayCounts, more: Math.max(0, total - items.length) } });
       if (off === 0 && mode === 'mine') this.setState({ sumN: total }); else this.sumLoad();
     } catch (e) { if (v === this.lv.cal && !this.dead) this.setState({ cal: { st: 'err', err: this.lifeErr(e), key, items: [], notes: [], total: 0, more: 0 } }); }
   }
@@ -1457,8 +1488,8 @@ class Component extends DCLogic {
     this.setState({ busy: b });
     this.todosLoad(); this.calLoad();
   }
-  weekGo(off) { this.setState({ wkOff: off, day: null }); this.calLoad(off, this.state.wkMode); }
-  weekMode(mode) { if (mode === this.state.wkMode) return; this.setState({ wkMode: mode }); this.calLoad(this.state.wkOff, mode); }
+  weekGo(off) { this.setState({ wkOff: off, day: null, dayPage:null }); this.calLoad(off, this.state.wkMode); }
+  weekMode(mode) { if (mode === this.state.wkMode) return; this.setState({ wkMode: mode, dayPage:null }); this.calLoad(this.state.wkOff, mode); }
   // 一筆安排下面那一行：誰的、出處說明；TA 在別的時區時寫 TA 那邊幾點
   openAgenda(it,trigger) {
     if(this.dead || !this.state.cal.items.includes(it))return;
