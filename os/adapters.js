@@ -45,7 +45,7 @@
 
   // TA 回覆最後的手機動作標記 [[手機 …]]：外殼的 phone-agent.js 負責執行，聊天畫面只顯示其餘的文字
   // 記帳標記 [[記帳 …]]（ledger-agent.js 跳確認卡）、[[查崗 …]]（snoop.js 跳卡片問你）、[[代購 …]]（shop-agent.js 跳確認卡）：聊天畫面都不顯示
-  var PHONE_MARK = /\[\[\s*(?:手機\s+|記帳\s+|查崗|代購|美團|美团)[^\]]*\]\]/g; PHONE_MARK = new RegExp(PHONE_MARK.source + '|\\[\\[\\s*工具\\s[\\s\\S]*?\\]\\]', 'g');   // 萬物互聯的工具標記（os/mcp-agent.js，參數是 JSON，可能有 ]）
+  var PHONE_MARK = /\[\[\s*(?:手機\s+|記帳\s+|音樂\s+|音乐\s+|查崗|代購|美團|美团)[^\]]*\]\]/g; PHONE_MARK = new RegExp(PHONE_MARK.source + '|\\[\\[\\s*工具\\s[\\s\\S]*?\\]\\]', 'g');   // 萬物互聯的工具標記（os/mcp-agent.js，參數是 JSON，可能有 ]）
   function noMark(t) { return String(t || '').replace(PHONE_MARK, '').replace(/[ \t]+\n/g, '\n').trim(); }
   // 語音的聲音效果〔輕笑〕、唱的段落〔唱〕…〔/唱〕（外殼的 yw-vfx.js）：泡泡和轉文字裡不顯示括號，唱的段落前後加 ♪
   function vfxShow(t) { var F = null; try { F = window.top.YWVfx || null; } catch (e) { F = null; } return F && F.has(t) ? F.display(t) : t; }
@@ -1662,6 +1662,21 @@
       window.addEventListener('wos:park', handOff);
       window.addEventListener('wos:unpark', function () { if (carried || remote) takeBack(); });
       window.addEventListener('pagehide', function () { handOff(); try { AU.pause(); } catch (e) { /* 略過 */ } });
+      // TA 點歌、切歌（os/music-ta.js，要使用者先打開開關）：這一頁開著或在背景放，就用這裡的播放器
+      try {
+        var TM = window.top.WarmthTaMusic, gone = false;
+        if (TM && TM.attach) {
+          var off = TM.attach({
+            alive: function () { return !gone; },
+            active: function () { return remote || (!carried && !document.documentElement.matches('.wos-parked')); },
+            now: function () { var st = inst.state, so = inst.song(st.cur); return so && so.ncm ? { id: so.ncm, t: so.t, a: (so.a || []).join(' / '), al: so.al || '', pic: so.pic || '', d: so.d || 0, playing: !!st.playing } : null; },
+            play: function (r) { var id = addSong(r), q = inst.state.queue.slice(), at = q.indexOf(inst.state.cur); if (q.indexOf(id) < 0) q.splice(at + 1, 0, id); if (!inst.state.cur) q = [id]; inst.play(id, q); setTimeout(pushRemote, 400); },
+            next: function () { inst.next(); setTimeout(pushRemote, 400); }, prev: function () { inst.prev(); setTimeout(pushRemote, 400); },
+            toggle: function (on) { inst.setState({ playing: !!on }); if (on && auFor) tryPlay(); else { try { AU.pause(); } catch (e) { /* 略過 */ } } setTimeout(pushRemote, 50); }
+          });
+          window.addEventListener('pagehide', function () { gone = true; off(); });
+        }
+      } catch (e) { /* 略過 */ }
       setTimeout(takeBack, 0);
     }
     css.textContent += '.wos-ncm .nsrc{display:flex;gap:4px;padding:3px;border-radius:14px;background:rgba(0,0,0,.22)}' +
