@@ -63,6 +63,23 @@ saved.notes.shift();
 assert.equal(JSON.stringify(saved),old);
 assert.equal(db.get('warmth.chat.recentCommands'),'["note"]');
 console.log('筆記格式、容量失敗、既有資料及最近使用檢查通過');
+const initialNote=db.get(key);
+const beforeMenu=text=>noteWindow.ywLocalDraftNote(text,()=>{});
+db.set('warmth.chat.commandAliases',JSON.stringify([['記下','note'],['查詢','search']]));
+for(const text of ['普通訊息','/查詢 讀書會','/search 讀書會','/notebook 新筆記','/model','/記']) {
+  assert.equal(beforeMenu(text),false);
+}
+for(const result of [note('/note'),beforeMenu('/note'),beforeMenu('/記下')])assert.equal(result,'keep');
+noteWindow.WOS={isCurrentProfile:()=>false};
+assert.equal(beforeMenu('/note 不應儲存'),'keep');
+assert.equal(note('/note 不應儲存'),'keep');
+assert.equal(db.get(key),initialNote);
+noteWindow.WOS.isCurrentProfile=()=>true;
+assert.equal(beforeMenu(' /記下 天文社\n星圖 '),true);
+assert.equal(beforeMenu('/NOTE 明天還書'),true);
+assert.deepEqual(JSON.parse(db.get(key)).notes.slice(0,2).map(n=>n.blocks[0].v),['明天還書','天文社\n星圖']);
+assert.equal(db.get('warmth.chat.recentCommands'),'["note"]');
+console.log('選單載入前僅處理備忘錄和對應別名，切換帳號後拒絕寫入');
 
 const rows=[], paths=[];
 const list={append:row=>rows.push(row.textContent),replaceChildren:()=>{rows.length=0;},get childElementCount(){return rows.length;}};

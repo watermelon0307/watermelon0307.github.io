@@ -1169,8 +1169,11 @@
     fr.addEventListener("load", () => {
       if (w.unloaded) return;
       try { fr.contentWindow.addEventListener("pointerdown", poke, { capture: true, passive: true }); } catch { /* 略過 */ }   // 平板背景場景等使用者停手才載（armDream）
-      w.covSent = false;   // 剛載好的頁面是「看得見」的狀態
-      if (w.cov) tellCover(w);
+      // A late subresource can finish after Home was revealed but before
+      // its queued uncover. Keep that delivery pending for the same document.
+      // When still hidden, replay cover for listeners installed during load.
+      if (w.cov) w.covSent = false;
+      tellCover(w);
       let p = "";
       try { p = pageOf(fr.contentWindow.location.href); } catch { p = ""; }
       if (p && p !== w.page) { w.page = p; w.url = urlOf(p); el.setAttribute("data-page", p); fr.title = nameOf(p); sizeWin(w); relabel(); }
@@ -2885,11 +2888,13 @@
 
   // ---------- 導覽 ----------
   function pushHistory() { try { history.pushState(Object.assign({}, history.state, { wos: wins.length - 1 }), "", location.href); } catch { /* 略過 */ } }
-  function syncHistory() {
+  function syncHistory(want = wins.length - 1) {
     let d = 0;
     try { d = history.state && typeof history.state.wos === "number" ? history.state.wos : 0; } catch { d = 0; }
-    const want = wins.length - 1;
-    if (d > want) { ignorePop++; history.go(want - d); }
+    if (d > want) {
+      ignorePop++;
+      try { history.go(want - d); } catch { ignorePop--; }
+    }
   }
   async function push(page, url, rect) {
     const start = performance.now();
@@ -2927,6 +2932,9 @@
     wake(target);
     const veil = !(opt.instant || reduced() || transOff()) && slashOn() && !cur.el.style.transform;
     if (!veil) setCover(target, false);
+    // Commit Back with the decision to close. The old document may still
+    // finish its animation while a new top-level navigation is loading.
+    if (!opt.noHistory) syncHistory(i);
     try {
       if (opt.instant || reduced() || transOff()) { resetWin(target); showWin(target); }
       else if (!cur.el.style.transform && (lightMotion() || (target.ready && autoTransition()))) await fadeWindow(cur, target);
@@ -2940,7 +2948,6 @@
       parkAfterTransition(cur);   // 動畫結束後的第一幀先畫主畫面，關掉的 App 晚一點再收起來
       resetWin(target); showWin(target);
       markTop(); relabel();
-      if (!opt.noHistory) syncHistory();
       end();
       if (i === 0 && booted) maybeCreate();
     }
@@ -3244,6 +3251,8 @@
     const t0 = w.el.style.transform, b0 = below.el.style.transform, s0 = below.shade.style.opacity || "0";
     try {
       if (go) {
+        // A cancelled or nested swipe never reaches this point.
+        syncHistory(wins.length - 2);
         setCover(below, false);
         await Promise.all([
           frames(w.el, [{ transform: t0 }, { transform: `translate3d(${width}px,0,0)` }], T, E, { transform: `translate3d(${width}px,0,0)` }),
@@ -3252,7 +3261,7 @@
         ]);
         const i = wins.indexOf(below);
         wins.splice(i + 1).forEach(park);
-        resetWin(below); showWin(below); markTop(); relabel(); syncHistory();
+        resetWin(below); showWin(below); markTop(); relabel();
       } else {
         await Promise.all([
           frames(w.el, [{ transform: t0 }, { transform: "translate3d(0,0,0)" }], T, E, { transform: "" }),
