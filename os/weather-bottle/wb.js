@@ -22,7 +22,10 @@
   if (window.WeatherBottle) return;
   var here = document.currentScript && document.currentScript.src ? document.currentScript.src : '', BASE = here.replace(/[^/]*$/, '');
   var C = null, SH = null, store = null, wx = null, W3 = null, w3p = null, w3bad = false, deps = null;
-  var all = [], raf = 0, parked = false, covered = false, away = false;
+  // The bridge can cover Home while this script is still downloading.
+  var rootClasses = document.documentElement.classList;
+  var all = [], raf = 0, parked = rootClasses.contains('wos-parked'),
+    covered = rootClasses.contains('wos-covered'), away = false;
 
   function loadScript(name, test) {
     if (test()) return Promise.resolve();
@@ -67,12 +70,44 @@
   function isDark() { var c = document.documentElement.classList; return c.contains('wk-night') || c.contains('dark'); }
 
   /* ───────── 全部瓶子共用一個 requestAnimationFrame ───────── */
-  var wakeTimer=0;
+  // The Home tile can hold a still frame without pausing the data clock
+  // or the interactive bottle. Read the initial flag even on a late load.
+  var wakeTimer=0, homeRest=document.documentElement.hasAttribute('data-wos-home-rest');
+  function homeTile(b) { return b.o.homeTile === true && !b.o.interactive; }
+  function still(b) { return homeTile(b) && (homeRest || b.reduced); }
+  // Keep an OS preference change live without waiting for a settings edit.
+  try {
+    var motionMedia = window.matchMedia('(prefers-reduced-motion: reduce)');
+    function motionChanged() {
+      for (const b of all) {
+        if (homeTile(b) && b.cfg.reduce === 'auto' && !b.dead) b.applyCfg();
+      }
+    }
+    if (motionMedia.addEventListener) motionMedia.addEventListener('change',motionChanged);
+    else motionMedia.addListener(motionChanged);
+  } catch { /* Older embedded browsers can lack media query listeners. */ }
+  document.addEventListener('wos:home-rest',function(){
+    homeRest=document.documentElement.hasAttribute('data-wos-home-rest');
+    if (homeRest) {
+      if (!all.some(b=>b.running && !still(b))) {
+        if (raf) cancelAnimationFrame(raf);
+        clearTimeout(wakeTimer);
+        raf=wakeTimer=0;
+      }
+      return;
+    }
+    for (const b of all) {
+      if (b.running && homeTile(b) && !still(b)) {
+        b.last=0;
+        kickLoop();
+      }
+    }
+  });
   function loop(now) {
     raf=0;
     let next=Infinity;
     for (const b of all) {
-      if (!b.running) continue;
+      if (!b.running || still(b)) continue;
       if (now-b.last>=b.gap-2) b.tick(now);
       next=Math.min(next,b.last+b.gap-now);
     }
@@ -127,14 +162,14 @@
     if (window.IntersectionObserver) { this.io = new IntersectionObserver(function (es) { self.inView = es[es.length - 1].isIntersecting; self.sync(); }, { threshold: 0.01 }); this.io.observe(el); }
     if (this.o.interactive) this.bind();
     this.minute = 0;
-    this.applyCfg(); this.resize(); this.sync(); this.refresh(false);
+    this.applyCfg(); this.resize(); this.sync();
   }
   Bottle.prototype = {
     emit: function (k, v) { (this.subs[k] || []).slice().forEach(function (fn) { try { fn(v); } catch (e) { /* 略過 */ } }); var cb = this.o['on' + k.charAt(0).toUpperCase() + k.slice(1)]; if (k === 'longpress') cb = this.o.onLongPress; if (typeof cb === 'function') { try { cb(v); } catch (e) { /* 略過 */ } } },
     /* 設定 → 這顆瓶子該長什麼樣 */
     applyCfg: function () {
       if (this.dead) return;
-      var cfg = store.cfg(), o = this.o;
+      var cfg = store.cfg(), o = this.o, wasStill = still(this);
       this.cfg = cfg;
       this.src = o.source || cfg.src;
       this.city = o.city ? C.cleanCity(o.city) : o.slot === 2 ? cfg.city2 : cfg.city;
@@ -145,6 +180,7 @@
       this.want = q === '2d' ? '2d' : q === 'high' || q === 'eco' ? q : low ? 'eco' : 'auto';
       if (this.want === 'high' && o.maxTier === 'eco') this.want = 'eco';
       this.pick(); this.compute();
+      if (wasStill && !still(this) && this.running) { this.last = 0; kickLoop(); }
     },
     /* 決定用 3D 還是 2D。3D 的程式要另外載，載好之前先用 2D 畫（馬上就有畫面） */
     pick: function () {
@@ -192,10 +228,10 @@
       var sig = (pv ? 'p:' + pv : (v.state ? v.state.id + ':' + v.state.k.toFixed(2) : 'none')) + '|' + Math.round(target.sunX * 40) + '|' + Math.round(target.wind * 10) + '|' + Math.round(target.moon * 4) + Math.round(target.stars * 4) + '|' + Math.round((target.top[0] + target.top[2]) * 30);
       if (sig !== this.sig) {
         this.sig = sig;
-        if (!this.cur) { this.cur = target; this.to = target; this.fade = 1; this.cover = target.cover * 0.8; }
+        if (!this.cur || still(this)) { this.from = null; this.cur = target; this.to = target; this.fade = 1; this.cover = target.cover * 0.8; }
         else { this.from = C.cloneLook(this.cur); this.from.moonPhase = this.cur.moonPhase; this.to = target; this.fade = 0; }
         this.nextBolt = 0; this.nextMet = 0;
-        if (!this.running) this.draw(0);
+        if (!this.running || still(this)) this.draw(0);
       }
       info = this.info();
       var key = [info.status, info.stateId, info.preview, info.temp, info.at, info.err, info.cityName, info.source].join('|');
@@ -233,7 +269,7 @@
       clearInterval(this.minute);
       this.minute = 0;
       if (run) {
-        this.last = 0; this.compute(); this.refresh(false); kickLoop();
+        this.last = 0; this.compute(); this.refresh(false); if (!still(this)) kickLoop();
         this.minute = setInterval(() => {
           if (this.running) { this.compute(); this.refresh(false); }
         },60000);
@@ -431,7 +467,7 @@
     ready: ready,
     /** 在 el 裡放一顆瓶子。回傳 Promise<handle> */
     mount: function (el, opts) {
-      return ready().then(function () { var b = new Bottle(el, opts || {}); all.push(b); b.sync(); if (b.running) kickLoop(); return handle(b); });
+      return ready().then(function () { var b = new Bottle(el, opts || {}); all.push(b); b.sync(); if (b.running && !still(b)) kickLoop(); return handle(b); });
     },
     /** 共用的天氣資料層與設定（App 用） */
     weather: function () { return wx; },
