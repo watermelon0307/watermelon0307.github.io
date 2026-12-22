@@ -361,8 +361,9 @@
   // 點擊當下順便解鎖外殼的接手播放器（iPhone：沒在點擊當下播過的 <audio> 之後不能自己開始播；手指點的是這一頁，外殼收不到）
   (function () {
     var done = false;
-    function un() {
-      if (done) return;
+    function un(event) {
+      // 程式點擊無法授予音訊播放權。等頁內真的收到第一個手勢再通知外殼。
+      if (done || !event.isTrusted) return;
       try { var M = window.parent && window.parent !== window && window.parent.WarmthOS && window.parent.WarmthOS.music; if (M && M.unlock) M.unlock(); else done = true; } catch (e) { done = true; }
     }
     ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, un, true); });
@@ -1357,6 +1358,48 @@
       }catch{return null;}
     }
   });
+  // No character id, search text or memory key in a URL or sessionStorage.
+  // Only the active Memory window can consume this one-shot tab handoff.
+  const memoryKey=Symbol.for('warmth.core.memory.v1');
+  const memoryIntent=Object.freeze({
+    async available(){
+      if(navigator.onLine!==false)return true;
+      try {
+        const build=TOP.document.querySelector('meta[name="yw-build"]')?.content;
+        if(!build || !navigator.serviceWorker?.controller)return false;
+        const ready=await Promise.all(['Memory.html','memory.js','memory.css'].map(async file=>{
+          const url=new URL(file,location.href).href;
+          for(const cacheName of ['yw-shell-'+build,'yw-pages-'+build]){
+            const response=await caches.match(url,{cacheName,ignoreVary:true});
+            if(response?.ok&&response.type==='basic')return true;
+          }
+          return false;
+        }));
+        return ready.every(Boolean);
+      }catch{return false;}
+    },
+    send(token,until){
+      const owner=draftOwner(), now=Date.now();
+      if(!host || PAGE!=='Universe' || !owner || typeof token!=='string' ||
+         !/^[0-9a-f]{40}$/.test(token) || !Number.isSafeInteger(until) || now>=until || until-now>30000)return false;
+      try {
+        TOP[memoryKey]=JSON.stringify({owner,token,at:now,until});
+        return true;
+      }catch{return false;}
+    },
+    take(){
+      if(!host || PAGE!=='Memory')return null;
+      try {
+        const raw=TOP[memoryKey];
+        if(typeof raw!=='string')return null;
+        delete TOP[memoryKey];
+        const {owner,token,at,until}=JSON.parse(raw), now=Date.now();
+        if(!owner || draftOwner()!==owner || !Number.isSafeInteger(at) || !Number.isSafeInteger(until) ||
+           now<at || now>=until || until-at>30000 || typeof token!=='string' || !/^[0-9a-f]{40}$/.test(token))return '';
+        return token;
+      }catch{return '';}
+    }
+  });
   // 同一分頁內的快捷入口只放一份要求。舊網頁的 localStorage 交接仍可讀取。
   // Search hand-offs are receipts in this live tab. Do not copy queries,
   // names, result text or record ids into a URL, history or web storage.
@@ -1770,6 +1813,7 @@
     draftOwner: draftOwner,
     conversationIntent: conversationIntent,
     receiptIntent: receiptIntent,
+    memoryIntent: memoryIntent,
     findIntent: findIntent,
     draftChecksum: draftChecksum,
     localDrafts: localDrafts,

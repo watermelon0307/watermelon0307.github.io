@@ -141,7 +141,10 @@
     try {
       const a = player();
       if (!unlocked && !cur && !F.playing && (a.paused || a.ended || !a.src)) {
-        a.muted = false; a.src = silentUrl();
+        a.muted = false;
+        const warmup = silentUrl();
+        // 同一次觸碰會帶來 pointerup、touchend 與 click，重試時沿用已載入的音訊。
+        if (a.src !== warmup) a.src = warmup;
         const p = a.play();
         if (p && p.then) p.then(() => { unlocked = true; }, (e) => { if (e && e.name !== "NotAllowedError") unlocked = true; });
       }
@@ -151,8 +154,11 @@
       if (ss && !warmed && !ss.speaking) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; ss.speak(u); warmed = true; }
     } catch { /* 略過 */ }
   }
-  // 真的算「使用者手勢」的事件（放開手指、點擊、按鍵）才解鎖得了；一直試到成功為止
-  ["pointerup", "touchend", "click", "keydown"].forEach((t) => document.addEventListener(t, () => { if (!unlocked || !warmed) unlock(); }, { capture: true, passive: true }));
+  // 開機會用 click() 略過舊開場與導覽，不能在這兩次程式點擊重設同一個播放器。
+  // WebKit 可能還在讀取前一段靜音。保留手指放開、點擊與按鍵的實際手勢。
+  ["pointerup", "touchend", "click", "keydown"].forEach((t) => document.addEventListener(t, (event) => {
+    if (event.isTrusted && (!unlocked || !warmed)) unlock();
+  }, { capture: true, passive: true }));
 
   function pauseUntil(ms, signal) {
     if (signal.aborted) return Promise.resolve();

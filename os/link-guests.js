@@ -406,6 +406,10 @@
       if (R.want && R.want <= R.done) R.want = 0;
       var P = R.pending = { job: job, target: target, text: String(r.text).slice(0, 2000), epoch: r.epoch, seen: seen, revised: revised, t: 0,
         stamp: L.sendChecked && typeof r.stamp === 'string' && Number(r.seen) === seen && /^[0-9a-f]{64}$/.test(r.stamp) ? r.stamp : null };
+      // The server may already have returned a newer explicit question
+      // than the one that opened this read. Keep the original guard,
+      // and point the checked answer at the question it actually used.
+      if (P.stamp && Number.isSafeInteger(r.directId) && r.directId>target && r.directId<=seen) P.target=r.directId;
       if (!revised && fresher(R, seen)) return revise(R, P);  // 寫的時候就有人先說了
       P.t = setTimeout(function () { ready(R, P); }, Math.max(typingMs(P.text, cfg) - (Date.now() - t0), R.at + (P.stamp ? 6000 : BOT_GAP) - Date.now(), 0));
     }, function (e) {
@@ -423,6 +427,33 @@
       if (!m.recalled && destination(m,R.mine)!==false && (m.kind==='bot' ? !own(R,m) :
         calls(R,m,cfg) || m.kind==='text' && !!m.sender && m.sender===invitation?.sender)) return m;
     }
+  }
+  // Only the message number and two flags cross into the local endpoint.
+  // No message content, display name or contact data.
+  function pendingTurnUpdate(room, character, key, epoch, origin, seen, member, required, verifiedMember) {
+    const R=rooms[room];
+    if(!R || !member || document.hidden || R.skip || R.checking || R.pending || R.posting ||
+       R.charId!==character || !R.mine || R.mine.key!==key || R.mine.owner!==me?.id ||
+       R.jobEpoch!==epoch || R.origin!==origin || R.jobTarget!==origin ||
+       !R.reader || R.reader.signal.aborted || !authorized(R,R.job))return null;
+    const invitation=R.msgs.find(m=>m.id===origin);
+    if(!invitation || invitation.kind!=='text' || invitation.sender!==member ||
+       invitation.recalled || !directCall(R,invitation))return null;
+
+    // Another explicit question for this exact seat takes priority.
+    // Ordinary comments by others can invalidate a direct question's
+    // stamp, but cannot change who asked it.
+    for(let i=R.msgs.length-1;i>=0 && R.msgs[i].id>seen;i--){
+      const m=R.msgs[i];
+      if(m.recalled || required && m.id!==required || destination(m,R.mine)===false)continue;
+      if(m.kind!=='text'){if(m.kind==='bot')return null;continue;}
+      if(!m.sender || !Number.isSafeInteger(m.id) || m.reply && m.reply!==origin ||
+         required && verifiedMember!==m.sender)return null;
+      const addition=m.sender===member, invited=destination(m,R.mine)===true;
+      if(!addition && !invited && (destination(invitation,R.mine)!==true || directCall(R,m)))return null;
+      return {id:m.id,addition,invited};
+    }
+    return null;
   }
   function fresher(R, seen) { return !!followUp(R,seen); }
   function revise(R, P) {
@@ -906,7 +937,7 @@
   });
 
   window.WarmthGuests = {
-    roomPeers, roomContext, localProfile, profileChanged,
+    roomPeers, roomContext, localProfile, profileChanged, pendingTurnUpdate,
     // A practice line is not an incoming turn. Check the invitation without
     // touching the message queue, the typing indicator or away delivery.
     practiceSeat(room,member,character,key,epoch) {

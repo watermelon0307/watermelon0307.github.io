@@ -1,0 +1,82 @@
+/* The same private day works in both the event log and the role profile. */
+#universe [data-cmd="dayReview"], #lf-soul button[data-a="soul-review"] {
+  color:var(--wk-acc,#315f93);
+  min-height:max(44px,calc(44px / var(--wos-s,1)));
+}
+#lf-soul button[data-a="soul-review"] {
+  margin:4px 0 10px; padding:7px 14px; border-radius:14px;
+  background:color-mix(in srgb,currentColor 9%,transparent); max-width:100%;
+  white-space:normal; overflow-wrap:anywhere;
+}
+dialog.soul-review {
+  --sd-ink:var(--wk-ink,#263341);
+  --sd-sub:var(--wk-ink-2,#536475);
+  --sd-paper:var(--wk-surface-solid,#fff);
+  --sd-blue:var(--wk-acc,#315f93);
+  --sd-line:var(--wk-line,#dfe6ed);
+  --sd-tint:color-mix(in srgb,var(--sd-blue) 8%,transparent);
+  box-sizing:border-box; background:var(--sd-paper); color:var(--sd-ink);
+  position:fixed; inset:0; width:min(438px,calc(100vw - 24px)); max-width:none;
+  max-height:calc(100vh - 44px);
+  max-height:calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  border:1px solid var(--sd-line); border-radius:23px; padding:0; margin:auto;
+  overflow:hidden; box-shadow:0 16px 72px rgba(26,44,65,.18);
+  font:14px/1.48 var(--wk-sans,system-ui,sans-serif);
+  font-variant-numeric:tabular-nums; overflow-wrap:anywhere; text-align:start;
+}
+dialog.soul-review[open] {display:flex;flex-direction:column}
+dialog.soul-review::backdrop {background:rgba(25,38,58,.42)}
+.soul-review * {box-sizing:border-box;min-width:0}
+.soul-review :is(h2,h3,p,ul,ol) {margin:0;padding:0}
+.soul-review header {display:flex;flex:none;align-items:center;justify-content:space-between;gap:12px;padding:11px 18px;border-bottom:1px solid var(--sd-line)}
+.soul-review h2 {font-size:18px;line-height:1.23;font-weight:700}
+.soul-review button {
+  font:inherit;font-weight:650;border:0;border-radius:14px;padding:8px 14px;
+  background:var(--sd-tint);color:var(--sd-blue);cursor:pointer;
+  min-width:max(44px,calc(44px / var(--wos-s,1)));
+  min-height:max(44px,calc(44px / var(--wos-s,1)));
+}
+.soul-review :focus-visible {outline:2px solid var(--sd-blue);outline-offset:-2px}
+.soul-review header button {flex:none;max-width:43%}
+.soul-review .sd-body {padding:18px;overflow:auto;overscroll-behavior:contain;min-height:0}
+.soul-review .sd-message {padding:14px 0 23px}
+.soul-review .sd-intro {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;gap:2px 12px;padding:15px;border-radius:17px;
+  background:linear-gradient(126deg,var(--sd-tint),color-mix(in srgb,var(--sd-blue) 3%,transparent));
+  border:1px solid var(--sd-line);
+}
+.soul-review .sd-intro>p {font-weight:600;color:var(--sd-blue)}
+.soul-review .sd-intro h3 {grid-column:1;font-size:19px;letter-spacing:.02em}
+.soul-review .sd-intro>small {grid-column:1}
+.soul-review .sd-intro>div {grid-row:1/4;grid-column:2;display:flex;flex-direction:column;align-items:flex-end;text-align:end}
+.soul-review .sd-intro>div strong {font-size:19px}
+.soul-review .sd-intro .sd-mean {color:var(--sd-sub);font-size:13px;grid-column:1/-1;border-top:1px solid var(--sd-line);padding-top:9px;margin-top:9px;font-weight:500}
+.soul-review .sd-switch {display:flex;align-items:stretch;gap:6px;margin:16px 0 8px}
+.soul-review .sd-switch h3 {font-size:16px}
+.soul-review .sd-switch button {flex:1;line-height:1.35;border:1px solid transparent;background:transparent;color:var(--sd-sub);padding:8px}
+.soul-review .sd-switch button[aria-pressed=true] {color:var(--sd-blue);border-color:var(--sd-line);background:var(--sd-tint)}
+.soul-review :is(ul,ol) {list-style:none}
+.soul-review :is(small,.sd-help,.sd-periods p) {display:block;color:var(--sd-sub);font-size:13px}
+.soul-review .sd-help {padding-top:13px;margin-top:7px;border-top:1px solid var(--sd-line)}
+.soul-review .sd-totals li {display:grid;grid-template-columns:1fr auto;gap:6px 14px;padding:10px 0}
+.soul-review .sd-totals li span:first-child {font-weight:600}
+.soul-review .sd-track {grid-column:1/-1;display:block;background:var(--sd-tint);height:6px;border-radius:12px;overflow:hidden}
+.soul-review .sd-track span {display:block;height:100%;min-width:2px;border-radius:inherit;background:var(--wk-acc-fill,#749bbb)}
+.soul-review .sd-periods li {display:grid;grid-template-columns:minmax(54px,max-content) 1fr;gap:14px}
+.soul-review .sd-periods li>span {padding:13px 0}
+.soul-review .sd-periods time {font-weight:650;color:var(--sd-blue)}
+.soul-review .sd-periods small {font-size:11px}
+.soul-review .sd-periods li>div {position:relative;padding:13px 0 13px 16px}
+.soul-review .sd-periods li>div::before {content:"";position:absolute;inset:0 auto 0 0;width:1px;background:var(--sd-line)}
+.soul-review .sd-periods li:first-child>div::before {top:23px}
+.soul-review .sd-periods li:last-child>div::before {bottom:auto;height:23px}
+.soul-review .sd-periods li:only-child>div::before {display:none}
+.soul-review .sd-periods li>div::after {content:"";position:absolute;left:-4px;top:19px;width:9px;height:9px;background:var(--wk-acc-fill,#749bbb);border-radius:50%}
+@media(max-width:360px){
+  .soul-review .sd-body {padding:13px}
+  .soul-review .sd-intro {display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:12px}
+  .soul-review .sd-intro>div {align-items:baseline;justify-content:space-between;flex-direction:row;flex-wrap:wrap;gap:4px 8px;margin-top:5px;text-align:start}
+  .soul-review .sd-intro .sd-mean {margin-top:6px;padding-top:7px}
+  .soul-review .sd-periods li {gap:10px}
+}

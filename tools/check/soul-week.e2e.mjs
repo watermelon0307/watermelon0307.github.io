@@ -70,6 +70,10 @@ await withAngel(async (page,base)=>{
   assert.ok(data.resumed.curve.every(p=>p.at>=data.since));
   assert.equal(data.resumed.days.flatMap(d=>d.activities).reduce((n,a)=>n+a.minutes,0),120);
   assert.doesNotMatch(JSON.stringify(data),/PRIVATE/);
+  // On WebKit the boot reconciliation may run before the first
+  // evaluate after navigation. Keep the same simulation date throughout
+  // re-entry so this assertion covers storage rather than catch-up.
+  await page.clock.setFixedTime(new Date(data.now));
   await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__yuwenLocal && window.weekStep && window.WarmthOS?.homeReady,null,{timeout:45000});
   assert.deepEqual(await page.evaluate(now=>{

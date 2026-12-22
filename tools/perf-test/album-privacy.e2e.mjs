@@ -86,7 +86,39 @@ try{
     assert.ok(await frame.evaluate(()=>WarmthAlbum.byId('deleted').del>0));
   }
   await pop();
-  await priv.click();
+  if(process.env.ALBUM_PRESS==='1'){
+    // A local refresh replaces the navigation controls between down
+    // and up on older builds. Exercise both cancellation and activation
+    // with real input. Never call the private page action directly.
+    await frame.locator('.pg[data-key="sys:trash"]').waitFor({state:'detached'});
+    const press=async(cancel,title)=>{
+      await priv.scrollIntoViewIfNeeded();
+      const box=await priv.boundingBox();
+      const original=await priv.elementHandle();
+      await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+      await page.mouse.down();
+      await frame.evaluate(async title=>{
+        const db=WarmthAlbum, albums=await db.albums();
+        albums.find(a=>a.cover==='locked').n=title;
+        await db.saveAlbums(albums);
+      },title);
+      // Span at least two of the coalesced 40 ms refresh windows.
+      await frame.waitForTimeout(150);
+      const stayed=await original.evaluate(button=>button.isConnected);
+      if(cancel)await page.mouse.move(2,2);
+      await page.mouse.up();
+      assert.ok(stayed,'the original button must survive a press');
+      await frame.waitForFunction(s=>AL.S.A.some(a=>a.n===s),title);
+      assert.equal(await unlocked(),false);
+      if(cancel){
+        assert.equal(await frame.locator('.pg[data-key="sys:private"]').count(),0);
+        assert.equal(await modal.count(),0);
+      }
+    };
+    await press(true,'色票甲');
+    await press(false,'色票');
+    console.log('A cancelled press stays put, the next press opens the locked album');
+  }else await priv.click();
   await pad(pin);
   const tile=frame.locator('.pg.on .th[data-id="locked"]');
   await tile.waitFor();
@@ -168,7 +200,11 @@ try{
         await WarmthAlbum.trash('another');
         await WarmthAlbum.destroy('another');
       });
+      // Soft deletion hides the thumbnail. The second committed change
+      // removes the row. Verify both notifications without assuming that
+      // a different tab has already consumed the latter when the first lands.
       await frame.locator('.th[data-id="another"]').first().waitFor({state:'detached'});
+      await frame.waitForFunction(()=>WarmthAlbum.byId('another')===null);
       assert.equal(await frame.evaluate(()=>WarmthAlbum.byId('another')),null);
       await tab.click();
       await priv.click();
