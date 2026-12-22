@@ -49,7 +49,7 @@ export async function prepare(page,old){
   await frame.fill('#ws-td-in',title);
   await frame.click('[data-f="todo"] .ws-add-b');
   await frame.waitForFunction(title=>[...document.querySelectorAll('[data-block="todos"] .ws-td-t')].some(e=>e.textContent===title),title);
-  await frame.click('[data-a="pin-todo"]');
+  await frame.locator('[data-block="todos"] .ws-td').filter({hasText:title}).locator('[data-a="pin-todo"]').click();
   await scratch(frame,first);
   const toggle=frame.locator('[data-a="share"][data-k="todos"]');
   if(await toggle.getAttribute('aria-checked')==='true')await toggle.click();
@@ -91,6 +91,11 @@ export async function verify(page,build,restart){
   const before=await state(frame);
   assert.deepEqual(before,start);
   await scratch(frame,second);
+  // Flow Calendar can create more open items before this check. Exercise
+  // both controls for the pinned item without also toggling its neighbours.
+  const otherItems=f=>f.evaluate(title=>window.top.YWVecMemApp.db.all(
+    'SELECT id,done_at FROM todos WHERE title<>? ORDER BY id',title),title);
+  const untouched=await otherItems(frame);
   // Leave the actual SQLite PUT and IndexedDB write intact. Hold the
   // request first so even the fastest browser sees an unresolved toggle.
   await frame.evaluate(() => {
@@ -106,21 +111,29 @@ export async function verify(page,build,restart){
     };
     held.restore=()=>{WOS.api=original;};
   });
-  await frame.click('[data-block="pins"] [data-a="todo-tog"]');
+  const pin=frame.locator('[data-block="pins"] .ws-td').filter({hasText:title}).locator('[data-a="todo-tog"]');
+  const selected=await pin.getAttribute('data-id');
+  assert(selected);
+  await pin.click();
   await frame.waitForFunction(()=>window.qaTask.puts>0);
-  const pending=await frame.evaluate(()=>{
-    const boxes=[...document.querySelectorAll('[data-a="todo-tog"]')];
+  const pending=await frame.evaluate(selected=>{
+    const controls=[...document.querySelectorAll('[data-a="todo-tog"]')];
+    const boxes=controls.filter(b=>b.dataset.id===selected);
+    const free=controls.filter(b=>b.dataset.id!==selected).every(b=>!b.disabled&&!b.hasAttribute('aria-busy'));
     for(const el of boxes)el.click();
-    return {puts:qaTask.puts,boxes:boxes.map(b=>[
+    return {puts:qaTask.puts,free,boxes:boxes.map(b=>[
       b.disabled,b.getAttribute('aria-checked'),b.getAttribute('aria-busy')
     ])};
-  });
-  assert.deepEqual(pending,{puts:1,boxes:Array(2).fill([true,'false','true'])});
+  },selected);
+  assert.deepEqual(pending,{puts:1,free:true,boxes:Array(2).fill([true,'false','true'])});
   await frame.evaluate(()=>{qaTask.restore();qaTask.release();});
-  await frame.waitForFunction(()=>document.querySelector('[data-block="pins"] [data-a="todo-tog"][aria-checked="true"]:not(:disabled)'));
+  await frame.waitForFunction(selected=>[...document.querySelectorAll('[data-block="pins"] [data-a="todo-tog"][aria-checked="true"]:not(:disabled)')]
+    .some(b=>b.dataset.id===selected),selected);
   // No explicit flush here. Success in the UI must survive a fresh session.
   await restart();
-  const after=await state(await enter(page));
+  const reopened=await enter(page);
+  const after=await state(reopened);
+  assert.deepEqual(await otherItems(reopened),untouched);
   assert.deepEqual(after,{...start,done:true,scratch:'updated'});
   await home(page);
   return {before,after,hashes};

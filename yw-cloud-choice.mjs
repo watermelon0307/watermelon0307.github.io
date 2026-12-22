@@ -98,6 +98,13 @@ const earlierMessages={
   empty:['沒有可取回的舊文。內容相同、已取回或無法核對權限的項目都不會列出。','没有可取回的旧文。内容相同、已取回或无法核对权限的项目都不会列出。','復元できる旧版がありません。同じ本文、復元済み、権限を確認できない項目は表示されません。','가져올 이전 내용이 없습니다. 내용이 같거나 이미 가져온 항목, 권한을 확인할 수 없는 항목은 제외됩니다.','No earlier text to copy. Identical, previously copied or unverifiable messages are omitted.'],
   add:['確認另存為文字檔','确认另存为文本文件','テキストとして保存','텍스트 파일로 저장','Save as text files']
 };
+const earlierMemories={
+  ...earlierMessages,
+  title:['我更正過的手寫記憶','我更正过的手写记忆','自分で書き直した記憶','직접 수정한 기억','Manual memories I corrected'],
+  hint:['按角色名或日期查找。展開對照當時的內容和現在的記憶。','按角色名或日期查找。展开对照当时的内容和现在的记忆。','キャラクター名や日付で検索し、開いて今の内容と比較できます。','캐릭터 이름이나 날짜로 검색하고 펼쳐서 두 내용을 비교하세요.','Find a character or date. Expand a result to compare the saved text with the current memory.'],
+  scope:['只列三份存檔都能核對的手寫記憶。略過鎖定、設有期限、刪除、合併、從聊天取得和隱藏的資料。','只列三份存档都能核对的手写记忆。略过锁定、设有期限、删除、合并、从聊天提取和隐藏的资料。','3つのセーブで確認できた手書きの記憶のみ。ロック、期限付き、削除済み、統合済み、会話由来、非表示の項目は除きます。','세 저장본 모두에서 확인된 직접 쓴 기억만 표시합니다. 잠금, 기한 설정, 삭제, 병합, 대화에서 추출한 기록 및 숨긴 정보는 제외합니다.','Only manual entries verified in all three saves are shown. Locked, timed, deleted, merged, chat-derived and hidden entries are excluded.'],
+  where:['舊內容另存為「虛擬檔案」根目錄的文字檔，可被搜尋及同步。角色記憶維持原狀。','旧内容另存为“虚拟文件”根目录下的文本文件，可被搜索和同步。角色记忆保持原样。','以前の内容は仮想ファイルのルートにテキストで保存され、検索と同期の対象になります。今の記憶は変わりません。','이전 내용은 가상 파일 최상위 폴더에 검색 및 동기화 가능한 텍스트로 저장합니다. 현재 기억은 그대로 유지됩니다.','Each copy becomes a searchable, syncable text file at the top level of Files. Current character memories stay unchanged.']
+};
 const css=`
 #ywcm {
   --base:#faf8f5;--ink:#202d38;--muted:#5e666e;--accent:#22675c;--shade:#e2eeeb;--paper:#fff;
@@ -174,10 +181,10 @@ const css=`
   --paper:#1d2b34;--border:rgba(180,209,211,.27);--warn:#ffb099;color-scheme:dark}
 }`;
 
-export function openChoice({lang,back,retry,apply,notes=false,messages=false,earlier=false,syncOn=true,visit}) {
+export function openChoice({lang,back,retry,apply,notes=false,messages=false,memories=false,earlier=false,syncOn=true,visit}) {
   const locale=['zh-Hant','zh-Hans','ja','ko','en'].indexOf(lang);
   const archive=earlier&&!notes,searchable=notes||archive;
-  const labels=notes?{...words,...noteWords,...(earlier?earlierWords:{})}:archive?{...words,...earlierItems,...(messages?earlierMessages:{})}:words;
+  const labels=notes?{...words,...noteWords,...(earlier?earlierWords:{})}:archive?{...words,...earlierItems,...(memories?earlierMemories:messages?earlierMessages:{})}:words;
   if(earlier&&!syncOn)labels.next=earlierWords.whenOff;
   const t=k=>labels[k][locale]||labels[k][0];
   const date=d=>new Date(d).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'});
@@ -287,7 +294,7 @@ export function openChoice({lang,back,retry,apply,notes=false,messages=false,ear
       subset=records.filter(r=>normalized(r.remote.title).includes(term)||
         archive&&r.local&&normalized(r.local.title).includes(term));
     }
-    const filters=messages?['all']:archive?['all','text','task']:notes?['all','diff']:['all','diff','text',...(tree?['folder']:[]),...(folder?[]:['task'])];
+    const filters=messages||memories?['all']:archive?['all','text','task']:notes?['all','diff']:['all','diff','text',...(tree?['folder']:[]),...(folder?[]:['task'])];
     const accept=(r,k)=>k==='all'||r.kind===k||(k==='diff'&&r.conflict);
     const bar=filters.map(k=>h`<button class="${filter===k?'selected':''}" aria-pressed="${filter===k?'true':'false'}"
       data-filter="${k}">${t(k)} ${subset.filter(r=>accept(r,k)).length}</button>`);
@@ -433,7 +440,7 @@ export function openChoice({lang,back,retry,apply,notes=false,messages=false,ear
     },
     done({files,tasks,folders:created,notes:count}) {
       clear();writing=false;
-      frame('done',h`<p class="count" role="status">${created&&h`${t('directory')} ${created} · `}${notes?h`${t('note')} ${count}`:messages?h`${t('text')} ${files}`:h`${t('text')} ${files} · ${t('task')} ${tasks}`}</p>
+      frame('done',h`<p class="count" role="status">${created&&h`${t('directory')} ${created} · `}${notes?h`${t('note')} ${count}`:messages||memories?h`${t('text')} ${files}`:h`${t('text')} ${files} · ${t('task')} ${tasks}`}</p>
         <p>${t('next')}</p>`,h`<div class="row"><button class="${notes&&visit?'':'action'}" data-do="back">${t('dismiss')}</button>
           ${notes&&visit&&h`<button class="action" data-do="visit">${t('visit')}</button>`}</div>`);
     },
