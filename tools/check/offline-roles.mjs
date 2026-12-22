@@ -5,17 +5,21 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 
 const files=[
-  "os/Angel.html", "os/ncm-client.js", "os/angel/angel.css?v=20261217bkf",
-  "os/angel/an-core.js?v=20261217contacts1", "os/angel/an-feed.js?v=20261217vis", "os/angel/an-people.js?v=20261217contacts1",
-  "os/angel/an-club.js?v=20261217agenda1", "os/angel/an-room.js?v=20261217af", "os/angel/an-fm.js?v=20261217sb2",
-  "os/angel/an-space.js?v=20261217vis", "os/angel/an-settings.js?v=20261217world1", "os/angel/an-main.js?v=20261218air",
-  'yw-angel.js','yw-angel-room.js',
+  "os/Angel.html", "os/ncm-client.js", "os/angel/angel.css?v=20261221return",
+  "os/air/dial.css", "os/air/dial.mjs", "os/air/dial-plan.mjs", "os/air/dial-engine.mjs", "os/air/dial-point.mjs", "os/air/dial-carry.mjs",
+  "os/air/album.css", "os/air/album.mjs","os/air/album-list.mjs","os/air/mixdown.mjs", "os/air/story.css", "os/air/letters.mjs", "os/air/cue-index.mjs", "os/air/repeat.mjs", "os/air/story.mjs", "os/air/music.mjs",
+  "os/angel/an-core.js?v=20261221slots", "os/angel/an-feed.js?v=20261221visit", "os/angel/an-people.js?v=20261217contacts1",
+  "os/angel/an-club.js?v=20261221return", "os/angel/an-room.js?v=20261217af", "os/angel/an-library.js?v=20261220lineup", "os/angel/studio.mjs", "os/angel/special.mjs", "os/angel/ensemble.mjs", "os/angel/playlist.mjs", "os/angel/lineup.mjs", "os/angel/shelf.mjs", "os/angel/recording.mjs", "os/air/voiceover.mjs", "os/air/compressed.mjs", "os/air/wav.mjs", "os/air/program-file.mjs", "os/shared/uuid.mjs", "os/angel/an-fm.js?v=20261221dial",
+  "os/angel/an-space.js?v=20261217vis", "os/angel/an-settings.js?v=20261221slots", "os/angel/an-main.js?v=20261221visit",
+  'yw-angel.js','yw-angel-room.js','os/proactive.js?v=20261217b','os/preferences.js',
   'yw-events.js','os/Universe.html','os/universe.js','os/universe.css',
+  'os/bridge.js','os/Workspace.html','os/workspace.js','os/workspace.css','os/skin/Workspace.css',
+  'os/mood-store.js','os/todo-core.js','os/album-store.js',
   'yw-living-soul.js','yw-taphone.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js',
-  'os/LifeFile.html','os/lifefile.css?v=20261218hit1','os/lifefile.js?v=20261217soul','os/skin/LifeFile.css',
+  'os/LifeFile.html','os/lifefile.css?v=20261221topic','os/lifefile.js?v=20261221find','os/skin/LifeFile.css',
   'os/TaPhone.html','os/ta-phone.css','os/ta-phone.js','os/skin/TaPhone.css',
   'os/Clock.dc.html','os/skin/Clock.css','os/clock3d.js','os/slash.js','os/demo-chars.js',
-  'os/Dream.html','os/dream.css?v=20261217b','os/dream-store.js?v=20261217d','os/dream.js?v=20261217e',
+  'os/Dream.html','os/dream.css?v=20261217b','os/dream-store.js?v=20261221grant','os/dream.js?v=20261221grant','os/dream-sharing.mjs',
   'os/rating.js','os/skin/Dream.css','os/dream-store.js'
 ];
 const label='借書提醒';
@@ -40,6 +44,17 @@ export async function visit(page,build=null){
   if (!build) {
     const saved=await page.evaluate(label=>YWPhoneAgent.clock.add({h:9,m:25,label,on:false}),label);
     assert.ok(saved.ok);
+    await page.evaluate(async()=>{
+      const {db}=YWVecMemApp, at=Date.now()-1000;
+      db.tx(()=>{
+        for(const [id,name] of [['offline_river','小溪'],['offline_path','山徑']]){
+          db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",id,name,
+            JSON.stringify({privacyLock:{phone:false},growth:{enabled:false},proactiveOff:true}),at,at);
+        }
+        db.run("INSERT INTO relations(a,b,description) VALUES('offline_river','offline_path','PRIVATE_PAIR')");
+      });
+      await __yuwenLocal.flush();
+    });
   }
   const alarms=await page.evaluate(()=>YWPhoneAgent.clock.list().map(x=>[x.label,x.h,x.m,x.on]));
   assert.deepEqual(alarms,[[label,9,25,false]]);
@@ -68,11 +83,25 @@ export async function visit(page,build=null){
   if(build) {
     assert.ok(await page.evaluate(()=>typeof YWAngel.phonePeers==='function'));
     const locked=await phone.evaluate(async()=>{
-      const values=await Promise.all(['contacts','activity'].map(t=>WOS.api('/api/characters/offline_char/phone/'+t)));
-      return values.every(x=>x.locked && !x.contacts && !x.items);
+      const values=await Promise.all(['contacts','activity','links','chatlog'].map(t=>WOS.api('/api/characters/offline_char/phone/'+t)));
+      return values.every(x=>x.locked && !x.contacts && !x.items && !x.chats && !x.links);
     });
     assert.ok(locked,'離線升級後預設仍須先申請查看聯絡人與 App 紀錄');
     assert.equal(await phone.locator('[data-a="directory"]').count(),0);
+    const other=await enter(page,'TaPhone.html?c=offline_river');
+    await other.waitForFunction(()=>document.querySelector('#tptitle')?.textContent==='小溪 的手機');
+    await other.locator('[data-a="directory"]').first().click();
+    await other.locator('[data-t="links"]').first().click();
+    await other.getByText('山徑',{exact:true}).first().waitFor();
+    assert.doesNotMatch(await other.locator('#tpview').textContent(),/PRIVATE_PAIR/);
+    const state=await other.evaluate(async()=>{
+      const q=()=>WOS.api('/api/characters/offline_river/phone/links');
+      const x=await q();
+      if(x.links[0].enabled)await WOS.api('/api/characters/offline_river/phone/links',{method:'PUT',body:{on:false,token:x.links[0].token}});
+      return {enabled:(await q()).links[0].enabled,on:(await q()).on};
+    });
+    assert.deepEqual(state,{enabled:false,on:false});
+    assert.equal(await page.evaluate(()=>YWVecMemApp.db.get("SELECT count(*) n FROM ai_chats").n),0);
   }
   if (build) {
     const hub=await enter(page,'Universe.html');
@@ -88,12 +117,25 @@ export async function visit(page,build=null){
   const dream=await enter(page,'Dream.html');
   await dream.waitForFunction(()=>!!window.YWDream?.load && !!document.querySelector('#drview [data-t="new"]'));
   if (build) {
-    assert.ok(await dream.evaluate(()=>!!window.YWDream?.exportData));
-    assert.ok(await page.evaluate(()=>!!window.YWDream?.exportData));
+    assert.ok(await dream.evaluate(()=>!!window.YWDream?.exportData && typeof YWDream.linked==='function'));
+    assert.ok(await page.evaluate(()=>!!window.YWDream?.exportData &&
+      typeof YWDreamDB.shareSlice==='function' && typeof YWDreamDB.roleScope==='function' &&
+      typeof YWDreamDB.grantSnapshot==='function' && typeof YWDream.prompt==='function' &&
+      typeof YWDream.linked==='function' && !YWDream.note({id:'missing_dream_role',createdAt:1})));
+    await dream.locator('#drview [data-t=sharing]').click();
+    await dream.locator('#drsheet #drSharing').waitFor();
+    await dream.locator('#drsheet').getByText(/目前沒有分享紀錄/).waitFor();
+    await dream.locator('#drsheet button[data-s=x]').click();
   }
   const social=await enter(page,'Angel.html');
   await social.waitForFunction(()=>window.AN?.S?.cfg && typeof window.AN.openSettings==='function');
   if (build) {
+    const comparison=await page.evaluate(async()=>{
+      const r=await fetch('/api/an/community/offline/slots',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({durationMin:60})});
+      return [typeof YWAngel.clubSlots,r.status,(await r.json()).error];
+    });
+    assert.deepEqual(comparison.slice(0,2),['function',403]);
+    assert.match(comparison[2],/社團活動/);
     await social.evaluate(()=>AN.openSettings());
     const visits=social.locator('button[data-k="participate"]');
     assert.equal(await visits.getAttribute('aria-checked'),'false');

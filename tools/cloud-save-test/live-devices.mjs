@@ -61,6 +61,10 @@ export async function withDevices(fn) {
       for(const k of ['warmth.intro.v2','warmth.intro.seen','warmth.guide.offer.v1','warmth.beta.welcome.v1','warmth.bottle.home1'])
         localStorage.setItem(k,'1');
       sessionStorage.setItem('warmth.intro.session','1');
+      // A first-run notice marks itself read and can legitimately create
+      // a new pending revision during the initial upload. Open it explicitly
+      // in flush-receipt rather than racing unrelated restore assertions.
+      sessionStorage.setItem('warmth.notice.shown','1');
       localStorage.setItem('warmth.create.auto','off');
       localStorage.setItem('warmth.ost','{"on":false}');
       localStorage.setItem('warmth.lang',lang);

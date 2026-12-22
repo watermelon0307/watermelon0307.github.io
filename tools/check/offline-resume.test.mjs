@@ -17,7 +17,7 @@ function resource(url,tag=current,headers={},body='asset') {
 }
 function fixture() {
   const stores=new Map([[previous,new Map([[app,resource(app,old)],[root,resource(root,old)]])]]);
-  const calls=[],listeners={},opts={tag:current,headers:{},fail:true,putFailure:false,usage:0};
+  const calls=[],listeners={},opts={tag:current,headers:{},fail:true,putFailure:false,usage:0,lookups:[]};
   const caches={
     async keys(){return [...stores.keys()];},
     async delete(name){return stores.delete(name);},
@@ -26,6 +26,7 @@ function fixture() {
       const data=stores.get(name);
       return {
         async match(url,options={}) {
+          if(name===state.SHELL&&opts.failOnce===url){ opts.failOnce=null;throw Error('read interrupted'); }
           if(name===state.RETRY_CACHE&&opts.badRead)throw Error('retry unreadable');
           if(options.ignoreSearch) {
             for(const [key,entry] of data)if(key.split('?')[0]===url.split('?')[0])return entry;
@@ -43,6 +44,7 @@ function fixture() {
       };
     },
     async match(url,options={}) {
+      opts.lookups.push([url,options.cacheName]);
       const keys=options.cacheName?[options.cacheName]:[...stores.keys()];
       for(const key of keys) if(stores.has(key)){
         const entry=await (await caches.open(key)).match(url,options);
@@ -68,8 +70,8 @@ function fixture() {
     if(match && match===opts.tag)return new Response(null,{status:304,headers:{ETag:match}});
     return resource(url,opts.tag,opts.headers);
   }
-  const state=vm.runInNewContext(src+'\n;({VERSION,SHELL,PAGES,RETRY_CACHE,RETRY_URL,REOPEN,asset,keep})',
-    {self,caches,fetch,URL,Response,AbortController,setTimeout,clearTimeout});
+  const state=vm.runInNewContext(src+'\n;({VERSION,SHELL,PAGES,RETRY_CACHE,RETRY_URL,REOPEN,asset,keep,page})',
+    {self,caches,fetch,URL,Response,Headers,AbortController,setTimeout,clearTimeout});
   async function dispatch(event) {
     const tasks=[];
     listeners[event]({waitUntil(p){tasks.push(p);}});
@@ -222,4 +224,49 @@ for (const [kind,headers,query] of [
   assert.equal((await t.get(url,'reload')).headers.get('ETag'),old);
   assert.equal(t.stores.get(t.state.SHELL).get(url).headers.get('ETag'),old);
   console.log('✓ explicit reload cannot replace a working script with an error page');
+}
+{
+  // A Cache object need not track a replacement named cache after an
+  // interruption. A second lookup may use only this worker's shell.
+  const t=fixture(), script=scope+'os/moments-feed.js'
+  t.opts.offline=true
+  const navigation=url=>t.state.page({waitUntil(){}},new Request(url),new URL(url))
+  const open=await navigation(root)
+  assert.equal(open.status,503)
+  t.stores.set(t.state.SHELL,new Map([
+    [root,resource(root,current,{},'same release')],
+    [script,resource(script,current,{},'public feed')],
+  ]))
+  const retry=await navigation(root+'?from=intro')
+  assert.equal(retry.status,200)
+  assert.equal(await retry.text(),'same release')
+  assert.equal(await (await t.get(script)).text(),'public feed')
+  assert.ok(t.opts.lookups.some(([key,name])=>key===root&&name===t.state.SHELL))
+  assert.ok(t.opts.lookups.every(([,name])=>name&&name!==previous))
+  console.log('✓ stale Cache object reopened by name, same release and local path only')
+}
+{
+  const t=fixture(), script=scope+'os/moments-feed.js'
+  t.opts.offline=true
+  t.stores.set(t.state.SHELL,new Map([[script,resource(script,current,{},'reloaded')]]))
+  t.opts.failOnce=script
+  assert.equal(await (await t.get(script)).text(),'reloaded')
+  assert.equal(t.opts.failOnce,null)
+  assert.equal(t.opts.lookups.filter(([url])=>url===script).length,1)
+  console.log('✓ transient read failure retried exactly once')
+}
+for(const variant of ['unrelated','redirect','private','markup','different','parameter','partial','secret']){
+  const t=fixture(), script=scope+'os/moments-feed.js'
+  t.opts.offline=true
+  await assert.rejects(t.get(script))
+  const file=variant==='different'?resource(scope+'other.js'):
+    variant==='private'?resource(script,current,{'Vary':'Cookie'}):
+    variant==='markup'?resource(script,current,{'Content-Type':'text/html'}):
+    variant==='secret'?resource(script,current,{'Cache-Control':'private'}):
+    variant==='partial'?resource(script,current,{'Content-Range':'bytes 0-5/10'}):resource(script)
+  if(variant==='redirect')Object.defineProperty(file,'redirected',{value:true})
+  t.stores.set(variant==='unrelated'?previous:t.state.SHELL,new Map([[script,file]]))
+  await assert.rejects(t.get(script+(variant==='parameter'?'?v=another':'')))
+  assert.ok(t.opts.lookups.every(([,name])=>name&&name!==previous))
+  console.log('✓ rejected recovery from',variant)
 }

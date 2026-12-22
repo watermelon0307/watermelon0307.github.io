@@ -603,3 +603,13 @@ button.plan:active{ transform:scale(.96); box-shadow:inset 0 0 0 1px rgba(174,20
 .al-gate-card button{min-height:46px;width:100%;justify-content:center}
 .al-gate button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
 .al.al-checking > :not(.al-gate){ visibility:hidden !important; pointer-events:none !important; }
+
+/* Version picker reuses the gallery's sheet, contrast and tap sizes. */
+.al-backups {display:grid;gap:8px;margin-block:10px;min-width:0}
+.al-backups .row {display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 14px;text-align:start;width:100%;min-width:0;border-radius:14px}
+.al-backups .row span {display:grid;gap:4px;min-width:0;flex:1}
+.al-backups b,.al-backups small {overflow-wrap:anywhere}
+.al-backups input[type=checkbox] {width:21px;height:21px;flex:0 0 21px}
+.sheet [data-history][hidden] {display:none!important}
+.al-backups button:focus-visible,.sheet [data-history]:focus-visible {outline:2px solid currentColor;outline-offset:1px}
+#al-cloud .acts {display:flex;flex-wrap:wrap;gap:7px}

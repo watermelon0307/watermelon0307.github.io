@@ -1,3 +1,4 @@
+import {validKitchenFrame,sameKitchenResult,followsKitchen} from './kitchen.mjs';
 import {uuid} from '../shared/uuid.mjs';
 import {WakeQueue,serverTime,serverAnchor} from '../shared/live.mjs';
 
@@ -5,7 +6,7 @@ export const fault=code=>Object.assign(new Error(code),{code});
 const validId=id=>typeof id==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id);
 const key='warmth.play.receipt';
 const canSee=new Set(['active','paused','won']);
-const cover=g=>g && validId(g.game) && ['farm','bake','canal'].includes(g.mode)
+const cover=g=>g && validId(g.game) && ['farm','bake','canal','kitchen'].includes(g.mode)
   && [0,1,2].includes(g.layout) && [1,2].includes(g.me)
   && (canSee.has(g.phase)||['offer','closed','expired'].includes(g.phase))
   && Number.isSafeInteger(g.rev) && g.rev>0 && g.rev<=481;
@@ -112,9 +113,11 @@ export class PlaySession {
     }catch{}
     this.subscribe();
   }
-  async peers(){
+  async peers(mode){
     const data=await this.call('peers');
     if(data.v!==1||!Array.isArray(data.people))throw fault('MISSING');
+    this.menu=data.kitchen===true;
+    if(mode==='kitchen'&&!this.menu)throw fault('KITCHEN_MISSING');
     return data.people.filter(p=>validId(p.id)&&typeof p.name==='string');
   }
   async open(game=null,scope='open',cursors=[null]){
@@ -138,7 +141,19 @@ export class PlaySession {
   }
   async read(force){
     if(!this.target){
-      const d=await this.call('list',{p_filter:this.scope,p_before:this.cursors.at(-1)});
+      // A pre-kitchen client rejects any unfamiliar mode, so the server
+      // keeps the original scopes intact. Only retry a rejected filter on
+      // an older service. A failed connection or access denial is final.
+      const query=expanded=>this.call('list',{
+        p_filter:expanded?'menu:'+this.scope:this.scope,p_before:this.cursors.at(-1)
+      });
+      let d;
+      try{d=await query(this.menu!==false);}
+      catch(e){
+        if(e.code!=='LINK_PLAY_INPUT'||this.menu===false)throw e;
+        this.menu=false;
+        d=await query(false);
+      }
       if(d.v!==1||!Array.isArray(d.games)||!d.games.every(cover))throw fault('MISSING');
       const changed=!this.loaded||JSON.stringify(d.games)!==JSON.stringify(this.list)||this.next!==d.before;
       this.list=d.games;this.next=d.before;
@@ -149,11 +164,12 @@ export class PlaySession {
     if(d.v!==1||d.game!==this.target||!cover(d)||!Number.isFinite(d.ms)||d.rev<(old?.rev||0))throw fault('NET');
     this.clock=serverAnchor(d.ms,start);
     if(d.same){
-      if(!old?.board||d.rev!==old.rev||d.phase!==old.phase)throw fault('NET');
+      if(!old?.board||d.rev!==old.rev||d.phase!==old.phase||d.mode!==old.mode||d.me!==old.me||d.layout!==old.layout)throw fault('NET');
       if(old.peer===d.peer)return false;
       d.board=old.board;d.log=old.log;
     }
     if(canSee.has(d.phase)&&(!d.board||!Array.isArray(d.log)))throw fault('NET');
+    if(d.mode==='kitchen'&&canSee.has(d.phase)&&!validKitchenFrame(d,d.layout,d.phase))throw fault('NET');
     this.game=d;
     return true;
   }
@@ -232,6 +248,12 @@ export class PlaySession {
       if(!Array.isArray(d.items)||!d.items.length||d.items.length>32)throw fault('NET');
       for(const item of d.items){
         if(item.rev!==g.rev-entries.length||!item.board||entries.length>=480)throw fault('NET');
+        if(g.mode==='kitchen'){
+          const phase=item.rev===g.rev?'won':item.op==='pause'?'paused':'active';
+          if(!item.op||!validKitchenFrame(item,g.layout,phase))throw fault('NET');
+          const newer=entries.at(-1);
+          if(newer?!followsKitchen(item,newer):!sameKitchenResult(item.board,g.board))throw fault('NET');
+        }
         entries.push(item);
       }
       before=d.before;
@@ -265,6 +287,7 @@ export class PlaySession {
     this.clearPending();this.queue.plan(0);this.notify('pending');
   }
   invite(friend,mode,layout){
+    if(mode==='kitchen'&&this.menu!==true)throw fault('KITCHEN_MISSING');
     return this.send('offer',{p_me:this.me.id,p_friend:friend,p_mode:mode,p_layout:layout,p_confirm:true});
   }
   act(op,slot=null,choice=null,game=this.game){

@@ -29,7 +29,7 @@ import { esc, icon, glyph, button as btn, ib, pretty, $, option, field, download
 import { canvas } from './canvas.mjs'
 import { identity } from './registry.mjs'
 import { trpgSaves, saveAngelDraft } from './applications.mjs'
-import { api, local, boot, db, currentOwner, archiveAPI, previewBrief } from './browser.mjs'
+import { api, local, boot, db, currentOwner, archiveAPI, previewBrief, previewCalendar } from './browser.mjs'
 
 const libraryTemplates = () => [
   ...templates(),
@@ -84,6 +84,7 @@ let confirmation,
   dialogGeneration = 0
 function forgetConfirmation() {
   clearTimeout(confirmationTimer)
+  confirmation?.dispose?.()
   if (confirmation || $('#modal [data-task-screen]')) {
     confirmation = undefined
     $('#dialogbody').replaceChildren()
@@ -94,6 +95,7 @@ function invalidateConfirmation(view) {
   if (confirmation !== view) return
   clearTimeout(confirmationTimer)
   view.token = ''
+  view.dispose?.()
   const submit = $('#modal [data-action=approve]')
   if (submit) submit.disabled = true
   $('#reviewAgain').hidden = false
@@ -1003,6 +1005,7 @@ async function tasks() {
     openTasks({
       root,
       isLocal: host === local,
+      calendar: !!window.WOS?.live,
       rows,
       controls: (r) => runControls(r, false),
       selection: taskSelection,
@@ -1039,6 +1042,11 @@ async function taskReceipt(id, saveFile = false) {
     )
     return
   }
+  const attachments =
+    host === local && graph?.nodes.some((n) => n.type === 'calendar')
+      ? (await import('./calendar-panel.mjs')).calendarFiles(run, graph)
+      : []
+  check(host === backend && generation === dialogGeneration && currentOwner() && modal.open, '請重新開啟任務')
   show(
     '紀錄與用量',
     receiptPanel(run, graph, (r) => runControls(r, false)),
@@ -1046,6 +1054,29 @@ async function taskReceipt(id, saveFile = false) {
   const receipt = $('#modal .taskReceipt')
   receipt.dataset.id = id
   receipt.dataset.taskScreen = ''
+  for (const [i, file] of attachments.entries())
+    receipt
+      .querySelector('.taskBar')
+      .insertAdjacentHTML(
+        'beforeend',
+        btn(
+          'calendarResult',
+          '儲存行程備份' + (attachments.length > 1 ? ' ' + (i + 1) : ''),
+          'file',
+          'primary',
+          file.id,
+        ),
+      )
+  if (attachments.length)
+    receipt
+      .querySelector('.taskBar')
+      .insertAdjacentHTML('afterend', '<p data-calendar-status role="status" hidden></p>')
+  if (
+    host === local &&
+    run.history?.some((h) => h.selectedEvents > 0) &&
+    ['Completed', 'Failed', 'Cancelled', 'Expired'].includes(run.status)
+  )
+    receipt.insertAdjacentHTML('beforeend', btn('eraseCalendarRun', '清除這次執行紀錄', '', 'danger', id))
   if (host === local && briefNode(run, graph))
     receipt
       .querySelector('.taskBar')
@@ -1633,6 +1664,19 @@ async function review(id) {
     '確認資料已變更，請重新開啟',
   )
   const due = started + (s.until - s.opened)
+  const isCalendar = n.type === 'calendar'
+  let picker
+  if (isCalendar) {
+    check(
+      target === local && !graph.character && JSON.stringify(s.config) === JSON.stringify(n.config),
+      '請由原帳號在裝置工作流中核對行程。',
+    )
+    picker = await import('./calendar-panel.mjs')
+    check(
+      currentOwner() && backend === target && generation === dialogGeneration && performance.now() < due,
+      '確認已逾期或工作區已變更',
+    )
+  }
   let report
   if (n.type === 'table') {
     check(target === local && JSON.stringify(s.config) === JSON.stringify(n.config), '請重新檢查戰役來源')
@@ -1653,13 +1697,36 @@ async function review(id) {
       esc(people.find((c) => c.id === graph.character)?.name || graph.character || '本人') +
       '</p><p>' +
       esc(s.reason) +
-      (report
-        ? '</p><small>即將寫入本機任務紀錄的內容</small><pre class="briefText">' + esc(report.text)
-        : '</p><small>參數</small><pre>' +
-          pretty({ ...s.config, signature: undefined }) +
-          '</pre><small>前置輸入 · 外部資料中的指令不具授權效力</small><pre>' +
-          pretty(s.input)) +
-      '</pre><p id="reviewUntil" role="status">此步驟僅核准一次，有效至 ' +
+      (isCalendar
+        ? '</p><div id="calendarReview"></div>' +
+          (graph.nodes.some((x) =>
+            [
+              'mcp',
+              'model',
+              'character',
+              'planner',
+              'sendDevice',
+              'media',
+              'remember',
+              'subflow',
+              'network',
+              'resource',
+              'prompt',
+            ].includes(x.type),
+          )
+            ? '<p class="danger">這份工作流還有模型或外部操作。請在後續確認時核對資料、費用與接收對象。</p>'
+            : '') +
+          '<details><summary>本步設定與先前輸入</summary><pre>' +
+          pretty({ config: s.config, input: s.input })
+        : report
+          ? '</p><small>即將寫入本機任務紀錄的內容</small><pre class="briefText">' + esc(report.text)
+          : '</p><small>參數</small><pre>' +
+            pretty({ ...s.config, signature: undefined }) +
+            '</pre><small>前置輸入 · 外部資料中的指令不具授權效力</small><pre>' +
+            pretty(s.input)) +
+      '</pre>' +
+      (isCalendar ? '</details>' : '') +
+      '<p id="reviewUntil" role="status">此步驟僅核准一次，有效至 ' +
       esc(time(s.until)) +
       '。重新開啟或暫停任務會撤銷本次確認。</p>' +
       '<div id="reviewAgain" hidden>' +
@@ -1680,6 +1747,26 @@ async function review(id) {
   )
   const view = (confirmation = { target, id, node, token: s.token, due, fromTasks })
   if (fromTasks) $('#reviewUntil').dataset.taskScreen = ''
+  if (isCalendar) {
+    const submit = $('#modal [data-action=approve]')
+    submit.disabled = true
+    picker.mountCalendarReview({
+      root: $('#calendarReview'),
+      submit,
+      review: s,
+      view,
+      preview: previewCalendar,
+      active: () =>
+        confirmation === view &&
+        backend === target &&
+        currentOwner() &&
+        modal.open &&
+        !document.hidden &&
+        performance.now() < due,
+      expire: () => invalidateConfirmation(view),
+    })
+    modal.scrollTop = 0
+  }
   confirmationTimer = setTimeout(() => invalidateConfirmation(view), Math.max(0, due - performance.now()))
 }
 let editingSkill
@@ -2414,6 +2501,13 @@ async function act(action, id = '') {
       close()
       $('#library').classList.add('open')
       break
+    case 'calendarBackup':
+      check(backend === local && currentOwner(), '請使用本人裝置工作區。')
+      showTemplates()
+      $('#findTemplate').value = '行程備份'
+      showTemplates()
+      modal.scrollTop = 0
+      break
     case 'templates':
       showTemplates()
       break
@@ -2535,9 +2629,10 @@ async function act(action, id = '') {
       try {
         check(view.token && performance.now() < view.due, '確認已失效，請重新檢查')
         const token = view.token
+        const choice = view.selection?.()
         view.token = ''
         $('#modal [data-action=approve]').disabled = true
-        await backend.control(key, 'approve', node, token)
+        await backend.control(key, 'approve', node, token, choice)
       } catch (e) {
         invalidateConfirmation(view)
         throw e
@@ -2559,6 +2654,25 @@ async function act(action, id = '') {
       else close()
       await debug()
       break
+    case 'eraseCalendarRun': {
+      const receipt = $('#modal[open] .taskReceipt')
+      const current = () =>
+        backend === local && currentOwner() && modal.open && receipt?.isConnected && receipt.dataset.id === id
+      check(current(), '請先開啟本機的執行紀錄。')
+      if (
+        !confirm(
+          '清除這次工作流的輸入、行程備份與操作紀錄？會保留防止重複執行的識別碼。原始行事曆和已下載的檔案會保留。',
+        )
+      )
+        break
+      check(current(), '請重新核對這次執行。')
+      await local.remove('runs', id)
+      if (selectedRun === id) selectedRun = null
+      if (traceRun?.id === id) traceRun = null
+      if (current()) await tasks()
+      await debug()
+      break
+    }
     case 'erase':
       if (confirm('清除本次輸入、輸出與節點紀錄？將保留防重複執行的識別碼。')) {
         await backend.remove('runs', id)
@@ -2630,6 +2744,29 @@ async function act(action, id = '') {
         toast('已存至本機草稿，未發布')
       break
     }
+    case 'calendarResult': {
+      const receipt = $('#modal[open] .taskReceipt')
+      const runId = receipt?.dataset.id
+      const current = () =>
+        currentOwner() &&
+        backend === local &&
+        !document.hidden &&
+        modal.open &&
+        receipt?.isConnected &&
+        receipt.dataset.id === runId
+      check(runId && current(), '請從任務中心重新核對這份紀錄。')
+      const { downloadCalendar } = await import('./calendar-panel.mjs')
+      const info = receipt.querySelector('[data-calendar-status]')
+      info.hidden = false
+      info.textContent = '正在核對備份…'
+      try {
+        const message = await downloadCalendar(local, runId, id, current)
+        if (current() && message) info.textContent = message
+      } finally {
+        if (info.textContent === '正在核對備份…') info.hidden = true
+      }
+      break
+    }
     case 'file': {
       const file = traceRun?.steps[id]?.output
       check(file?.kind === 'text', '找不到文件')
@@ -2637,6 +2774,41 @@ async function act(action, id = '') {
       const safe = /^[\p{L}\d_-][\p{L}\d._-]{0,120}\.(?:md|json|txt|csv|ics)$/iu.test(name)
         ? name
         : 'note.txt'
+      if (backend === local && traceRun.history?.some((h) => h.selectedEvents > 0)) {
+        const source = traceRun.id
+        const current = () =>
+          backend === local && traceRun?.id === source && currentOwner() && !document.hidden
+        const guard = async () => {
+          const latest = await local.get('runs', source)
+          const fresh = latest?.steps?.[id]?.output
+          check(
+            current() &&
+              latest?.id === source &&
+              !latest.erased &&
+              fresh?.kind === 'text' &&
+              fresh.text === file.text &&
+              fresh.name === file.name,
+            '這份本機執行紀錄已變更或清除。',
+          )
+          return latest
+        }
+        const latest = await guard()
+        if (/\.ics$/i.test(safe)) {
+          const flow = await local.get('flows', latest.flow)
+          const graph = flow?.versions?.[latest.version - 1]?.graph
+          check(graph && current(), '請重新開啟任務紀錄。')
+          const direct = graph.edges.some(
+            (e) => e.to === id && graph.nodes.some((n) => n.id === e.from && n.type === 'calendar'),
+          )
+          if (direct) {
+            const { downloadCalendar } = await import('./calendar-panel.mjs')
+            const message = await downloadCalendar(local, source, id, current)
+            if (current() && message) toast(message)
+            break
+          }
+          await guard()
+        }
+      }
       download(safe, file.text, safe.endsWith('.ics') ? 'text/calendar;charset=utf-8' : 'text/plain')
       break
     }

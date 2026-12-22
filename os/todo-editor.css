@@ -1,0 +1,150 @@
+/* Same task sheet in Settings and Workspace. No changes to the app shells. */
+dialog.yw-td-editor {
+  box-sizing: border-box; position: fixed; inset: 0; margin: auto;
+  width: min(420px, calc(100vw - 24px)); max-width: none;
+  max-height: calc(100vh - 36px); max-height: calc(100dvh - 36px);
+  overflow: auto; overscroll-behavior: contain; padding: 0; border-radius: 22px;
+  color: var(--wk-ink, #27313d); background: var(--wk-surface-solid, white);
+  border: 1px solid var(--wk-line, #e4e7eb); box-shadow: var(--wk-float-shadow);
+  font: 400 14px/1.5 var(--wk-sans, system-ui);
+}
+.yw-td-editor::backdrop { background: rgba(25,34,50,.37); }
+.yw-td-editor [hidden] { display: none !important; }
+.yw-td-editor form { margin: 0; padding: clamp(15px, 5vw, 23px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.yw-td-editor h2 { margin: 0; color: inherit; font: 600 19px/1.35 var(--wk-sans,system-ui); }
+.yw-td-editor label { display: block; min-width: 0; color: var(--wk-ink-2, #5d6b7b); font-weight: 500; }
+.yw-td-editor :is(input,textarea) {
+  display: block; box-sizing: border-box; margin: 5px 0 0; width: 100%; min-width: 0; max-width: 100%;
+  min-height: 44px; padding: 9px 11px; resize: vertical; text-align: start;
+  font: 400 16px/1.4 var(--wk-sans,system-ui); border-radius: 12px;
+  border: 1px solid var(--wk-line-2, #cdd6de); color: var(--wk-ink, #27313d);
+  background: var(--wk-surface-solid-2, #f1f4f8);
+}
+.yw-td-editor :is(.td-controls,.td-actions) { display: flex; flex-wrap: wrap; gap: 8px; }
+.yw-td-editor button {
+  border: none; border-radius: 12px; cursor: pointer; box-sizing: border-box;
+  margin: 0; padding: 8px 12px; min-height: 44px; color: inherit;
+  font: 500 14px/1.4 var(--wk-sans,system-ui); background: var(--wk-surface-2,#eef3f8);
+}
+.yw-td-editor .td-actions button { flex: 1; }
+.yw-td-editor button.td-primary { color: var(--wk-btn-ink,white); background: var(--wk-btn,#476887); }
+.yw-td-editor :disabled { opacity: .58; cursor: default; }
+.yw-td-editor :focus-visible { outline: 2px solid var(--wk-acc,#476887); outline-offset: 2px; }
+.yw-td-editor p { margin: 0; font-size: 13px; color: var(--wk-ink-2, #5d6b7b); overflow-wrap: anywhere; }
+.yw-td-editor .td-status { color: var(--wk-bad, #a83332); }
+.yw-td-editor .td-status:empty { display: none; }
+.yw-td-editor [aria-busy=true] .td-status { color: inherit; }
+/* Manual .ics export is a separate user action, including on native. */
+dialog.yw-ical { width:min(455px,calc(100vw - 24px)); }
+.yw-ical .ic-area,.yw-ical .ic-options,.yw-ical .ic-copy{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.yw-ical .ic-area:empty,.yw-ical .ic-status:empty{display:none}
+.yw-ical .ic-copy{gap:3px}
+.yw-ical .ic-status.is-bad{color:var(--wk-bad,#a83332)}
+.yw-ical .ic-nav,.yw-ical .ic-check{display:flex;align-items:center;gap:10px;min-height:44px}
+.yw-ical .ic-nav{justify-content:space-between}
+.yw-ical .ic-card,.yw-ical .ic-list{border:1px solid var(--wk-line,#dbe1e9);border-radius:14px;overflow:hidden}
+.yw-ical .ic-card,.yw-ical .ic-none{padding:13px}
+.yw-ical .ic-list{max-height:clamp(145px,32dvh,320px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.yw-ical .ic-list .ic-check{padding:10px;cursor:pointer;box-sizing:border-box}
+.yw-ical .ic-check:has(input:checked){background:var(--wk-acc-soft,#edf4ff);border-radius:10px}
+.yw-ical .ic-options .ic-check{padding:1px 10px}
+.yw-ical .ic-list .ic-check+.ic-check{border-top:1px solid var(--wk-line,#e0e6ed)}
+.yw-ical .ic-check input[type=checkbox]{display:block;flex:0 0 21px;min-height:21px;width:21px;height:21px;padding:0;margin:0;appearance:auto;accent-color:var(--wk-acc,#426589)}
+.yw-ical .ic-name,.yw-ical .ic-time{display:block;overflow-wrap:anywhere;color:var(--wk-ink,#27313d);line-height:1.5;text-align:start}
+.yw-ical .ic-name{font-size:15px}
+.yw-ical .ic-time,.yw-ical .ic-zone{font-size:13px;color:var(--wk-ink-2,#5d6b7b)}
+.yw-ical .td-actions button{flex:1 0 auto}
+.yw-ical .td-actions{align-items:center;justify-content:flex-end}
+.yw-ical .ic-status{min-height:20px}
+.yw-ical .td-actions button:disabled,.yw-ical .ic-nav button:disabled{cursor:default}
+.yw-td-editor button.td-export{color:var(--wk-sel-ink,var(--wk-ink));background:var(--wk-acc-soft,#edf4ff)}
+.yw-ical .ic-select { display:flex;flex-wrap:wrap;gap:6px; }
+.yw-ical .ic-select button { flex:1 0 auto;padding-inline:8px; }
+.yw-ical .ic-select button[aria-pressed=true] { color:var(--wk-sel-ink,var(--wk-ink));background:var(--wk-acc-soft,#edf4ff); }
+
+/* Shared, lazy-loaded owner calendar in Settings and Workspace. */
+dialog.yw-agenda { width:min(530px,calc(100vw - 20px)); --ag-tap:max(44px,calc(44px / var(--wos-s,1))) }
+.yw-agenda form { gap:11px; padding:clamp(13px,4vw,21px) }
+.yw-agenda :is(button,input,select) { min-height:var(--ag-tap); min-width:0; max-width:100%; white-space:normal }
+.yw-agenda button { min-width:var(--ag-tap); padding:7px 11px; overflow-wrap:anywhere }
+.yw-agenda .ag-row,.yw-agenda .ag-options { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:7px }
+.yw-agenda .ag-options button { flex:1 0 auto }
+.yw-agenda .ag-row :is(h2,h3) { margin:0; min-width:0; overflow-wrap:anywhere; color:inherit }
+.yw-agenda .ag-dates,.yw-agenda .ag-filter { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; align-items:end }
+.yw-agenda .ag-filter { grid-template-columns:minmax(0,1fr) fit-content(48%) }
+.yw-agenda .ag-field { font:500 13px/1.4 var(--wk-sans,system-ui); white-space:normal }
+.yw-agenda input[type=date] { padding:7px 6px; appearance:none; font-variant-numeric:tabular-nums }
+.yw-agenda select {
+  display:block; width:100%; margin:5px 0 0; box-sizing:border-box; border-radius:12px; padding:8px;
+  border:1px solid var(--wk-line-2,#cdd6de); font:400 16px/1.4 var(--wk-sans,system-ui);
+  color:var(--wk-ink,#27313d); background:var(--wk-surface-solid-2,#f1f4f8);
+}
+.yw-agenda .ag-status { scroll-margin-block:10px; font-variant-numeric:tabular-nums }
+.yw-agenda .ag-bad { color:var(--wk-bad,#a83332) }
+.yw-agenda .ag-list { display:grid; gap:14px; grid-template-columns:minmax(0,1fr) }
+.yw-agenda .ag-list:empty { display:none }
+.yw-agenda .ag-day { border-radius:14px; border:1px solid var(--wk-line,#dbe1e9); overflow:hidden }
+.yw-agenda .ag-day header { background:var(--wk-surface-2,#eef3f8); padding:6px 10px; font-variant-numeric:tabular-nums }
+.yw-agenda .ag-day :is(h3,button) { font-weight:600; font-size:14px }
+.yw-agenda .ag-day header button { background:var(--wk-surface-solid,#fff); text-align:start }
+.yw-agenda .ag-entry { padding:11px; display:flex; gap:9px; align-items:center; border-top:1px solid var(--wk-line,#dbe1e9) }
+.yw-agenda .ag-info { flex:1 1 auto; min-width:0 }
+.yw-agenda .ag-info bdi { display:block; font-size:15px; font-weight:500; line-height:1.45; overflow-wrap:anywhere }
+.yw-agenda .ag-entry button { flex:none; max-width:42% }
+@media(max-width:410px) {
+  .yw-agenda .ag-dates { grid-template-columns:minmax(0,1fr); gap:7px }
+  .yw-agenda .ag-dates .ag-field { display:grid; grid-template-columns:minmax(0,1fr) minmax(154px,62%); gap:6px; align-items:center }
+  .yw-agenda .ag-dates input { margin:0 }
+}
+@media(max-width:295px) { .yw-agenda .ag-dates .ag-field { display:block } }
+
+/* Reuse the calendar sheet and its scaled touch targets inside both hosts. */
+.yw-import .ci-body,.yw-import .ci-list {
+  display:grid; gap:12px; grid-template-columns:minmax(0,1fr); min-width:0;
+}
+.yw-import .ci-list { gap:7px }
+.yw-import .ci-day,.yw-import .ci-filter {
+  display:grid; gap:8px; align-items:end; grid-template-columns:minmax(0,1fr) fit-content(44%);
+}
+.yw-import .ci-filter { grid-template-columns:minmax(0,1fr) minmax(0,41%) }
+.yw-import .ci-filter :is(input,select) { margin:0 }
+.yw-import .ci-day input { appearance:none; font-variant-numeric:tabular-nums }
+.yw-import .ci-count { scroll-margin-block:8px; font-variant-numeric:tabular-nums }
+.yw-import .ci-card {
+  display:block; border:1px solid var(--wk-line,#dbe1e9); border-radius:14px;
+  background:var(--wk-surface-2,#f4f7fb); color:var(--wk-ink,#27313d);
+}
+.yw-import label.ci-card { cursor:pointer }
+.yw-import .ci-line { display:flex; align-items:center; gap:8px; padding:10px 12px }
+.yw-import label.ci-card .ci-line { padding-inline-start:4px }
+.yw-import label.ci-card:has(input:checked) {
+  border-color:var(--wk-acc,#476887); background:var(--wk-acc-soft,#edf4ff);
+}
+.yw-import .ci-line input[type=checkbox] {
+  flex:none; width:var(--ag-tap); height:var(--ag-tap); padding:0; margin:0;
+  appearance:none; background:none; border:none; display:grid; place-items:center; cursor:pointer;
+}
+.yw-import .ci-line input[type=checkbox]::before {
+  content:''; display:block; width:21px; height:21px; box-sizing:border-box; border-radius:6px;
+  border:1.5px solid var(--wk-ink-2,#5d6b7b); background:var(--wk-surface-solid,#fff); grid-area:1/1;
+}
+.yw-import .ci-line input[type=checkbox]:checked::before {
+  background:var(--wk-ink,#27313d); border-color:var(--wk-ink,#27313d);
+}
+.yw-import .ci-line input[type=checkbox]:checked::after {
+  content:''; display:block; width:5px; height:10px; grid-area:1/1;
+  border:solid var(--wk-surface-solid,#fff); border-width:0 2px 2px 0;
+  transform:translateY(-1px) rotate(45deg);
+}
+.yw-import .ci-line time,.yw-import .ci-line small {
+  display:block; width:100%; font:400 13px/1.5 var(--wk-sans,system-ui); overflow-wrap:anywhere;
+}
+.yw-import .ci-line time { font-variant-numeric:tabular-nums }
+.yw-import .ci-note:not(.ag-bad) { color:var(--wk-ink-2,#5d6b7b) }
+.yw-import .ci-body .ag-bad { color:var(--wk-bad,#a83332) }
+.yw-import .ci-actions {
+  position:sticky; bottom:0; padding:7px 0; z-index:1;
+  background:var(--wk-surface-solid,#fff);
+}
+@media(max-height:405px) { .yw-import .ci-actions { position:static } }
+@media(max-width:345px) { .yw-import .ci-day,.yw-import .ci-filter { grid-template-columns:minmax(0,1fr) } }

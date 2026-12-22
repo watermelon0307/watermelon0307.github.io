@@ -3,7 +3,7 @@
    - 兩個服務商（預設、角色服務）；沈硯綁定「角色服務・m-bound」、林見沒綁定、阿默綁定的服務後來刪掉了
    - 夢境：沈硯的夢每一句都落在角色服務、帶 characterId、計價標記跟聊天一樣；設定頁寫「用 TA 綁定的模型」；林見的夢落在預設服務
    - 綁定的服務刪掉了：設定頁和夢的開頭照實寫「綁定的模型沒用上」，請求落在預設服務
-   - 角色刪掉了：舊的夢還能繼續、寫「找不到這位角色」；小劇場舊的番外也能重新生成
+   - 角色刪掉了：舊的夢只供回看，保留原文，不送模型請求。小劇場的番外可重新生成
    - 小劇場：一位角色用 TA 綁定的模型；兩位一起寫用預設，畫面寫明
    - 每個畫面：沒有左右捲動、按鈕至少 44px、字至少 11px、新的字沒有「他／她」 */
 import { createServer } from 'node:http';
@@ -255,7 +255,7 @@ async function run(w, h) {
   await until(() => tf.evaluate(() => document.querySelector('#thbusy').hidden), '寫好了', 10000);
   const itemId = await tf.evaluate((cid) => JSON.parse(localStorage.getItem('warmth.theater.v1')).items.find((x) => x.cids.length === 1 && x.cids[0] === cid).id, gone.id);
 
-  // ---------- 阿默刪掉了：舊的夢和番外照樣能用（用預設，照實寫找不到） ----------
+  // ---------- 阿默刪掉了：番外用預設服務。原來的夢只供回看 ----------
   const del = await api(p, '/api/characters/' + gone.id, { method: 'DELETE' });
   ok(del.status === 200, '刪掉阿默', del.status);
   await p.evaluate(() => WarmthOS.nav('Theater.html', {}));
@@ -281,15 +281,22 @@ async function run(w, h) {
   await sleep(900);
   if (!(await fr.locator(`[data-t=open][data-id="${dreamId}"]`).count())) await tap(fr, '[data-t=back]');
   if (!(await fr.locator(`[data-t=open][data-id="${dreamId}"]`).count())) await tap(fr, '[data-t=side]');
-  await tap(fr, `[data-t=open][data-id="${dreamId}"]`);
-  await fr.locator('#drmsg').fill('你還在嗎？');
+  const line = `[data-t=open][data-id="${dreamId}"]`;
+  const prior = await fr.evaluate(id => {
+    const data = JSON.parse(YWDream.storage().getItem('warmth.dream.v1'));
+    return data.dreams.find(d => d.id === id).msgs.map(m => m.t);
+  }, dreamId);
+  ok(prior.some(t => t.includes('今天的風很輕')), '原夢確實保存了開場');
   n0 = (await calls(p)).length;
-  await tap(fr, '.dr-send');
-  await until(async () => (await calls(p)).length > n0, '刪掉的角色：夢繼續送出');
-  c = (await calls(p)).slice(-1)[0];
-  ok(c.pid === pv.p1, '刪掉的角色：夢裡用預設服務繼續', c);
-  await until(() => fr.evaluate(() => /找不到這位角色/.test((document.querySelector('.dr-open .dr-route') || {}).innerText || '')), '夢的開頭寫找不到這位角色', 8000);
-  await sleep(2800);
+  const sent = (await bodies(p)).length;
+  ok(/只供回看/.test(await text(fr, line)), '角色刪除後，夢境清單標明只供回看');
+  await tap(fr, line);
+  await fr.locator('.dr-open').filter({ hasText: '只供回看' }).waitFor();
+  const past = await fr.locator('#drview .dr-msg').allTextContents();
+  const compact = t => t.replace(/\s+/g, '');
+  ok(past.length === prior.length && prior.every((t, i) => compact(past[i]).includes(compact(t))), '回看保留全部原文和順序');
+  ok(!await fr.locator('#drmsg, .dr-send, .dr-open .dr-route').count(), '回看不提供續寫輸入框、送出或替代模型');
+  ok((await calls(p)).length === n0 && (await bodies(p)).length === sent, '回看沒有送出請求或啟動模型');
   await fr.evaluate(() => { document.getElementById('drview').scrollTop = 0; });
   await checkDream(fr, '夢裡（角色刪掉了）');
   await shot(p, tag + '-dream-char-gone');

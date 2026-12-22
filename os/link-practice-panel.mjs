@@ -1,0 +1,309 @@
+// Group rehearsal lives in the current editor only. Nothing is sent to a room.
+// All text, including model output, stays inert even in themes that support markup.
+const el = (tag, cls = '', text) => {
+  const node = document.createElement(tag)
+  if (cls) node.className = cls
+  if (text != null) node.textContent = text
+  return node
+}
+const note = (text) => el('p', 'lk-fine', text)
+const speakingAs = (p) =>
+  p.label + (p.me ? ' · 我（邀請人）' : p.bot ? ' · ' + p.by + ' 帶來的 AI' : p.host ? ' · 群主' : ' · 成員')
+function value(label, content, cls = '') {
+  const block = el('div', 'lk-sample ' + cls)
+  block.append(el('b', '', label), el('p', '', content || '未填寫'))
+  return block
+}
+function actions(...buttons) {
+  const row = el('div', 'lk-acts' + (buttons.length === 1 ? ' one' : ''))
+  row.append(...buttons)
+  return row
+}
+export { el, note, speakingAs, value, actions }
+function button(action, title, run, cls = 'wk-btn-ghost') {
+  const b = el('button', cls, title)
+  b.type = 'button'
+  b.dataset.trial = action
+  b.addEventListener('click', () => {
+    if (b.isConnected && !b.disabled) run()
+  })
+  return b
+}
+const problems = {
+  bad_input: '請檢查試句、稱呼和說話習慣，有些字元無法使用。',
+  model_off: '目前沒有可用的群聊模型。請到模型設定檢查服務，再確認角色指定的模型。',
+  model_changed: '模型設定已改變。請重新核對。',
+  model_busy: '上一次試句還在處理，請稍後再試。',
+  approval_ended: '核對內容已變更或已超過兩分鐘。請重新核對。',
+  model_limit: '十分鐘內最多試十二次，請稍後再試。',
+  model_timeout: '等候模型逾時，已停止試句。',
+  model_empty: '模型沒有傳回可用的文字。',
+  model_failed: '模型未能回覆，請檢查連線、額度與模型設定。',
+  filtered: '這次回覆不符合群聊規則，已隱藏。可以換一句或調整稱呼。',
+  stopped: '已停止試句。',
+}
+const lost = /^(consent_changed|profile_changed|role_changed|room_changed)$/
+const afterSend = '已送出的請求可能計費，不會自動重試。'
+
+export function open({ W, sheet, field, valid, owner, peers, characterId, payload, close, stale, preferred }) {
+  const editor = sheet.querySelector('.lk-sh-b'),
+    heading = sheet.querySelector('#lksh-t')
+  const oldTitle = heading.textContent,
+    scrollTop = editor.scrollTop
+  const panel = el('section', 'lk-sh-b lk-practice')
+  editor.hidden = true
+  sheet.append(panel)
+  let active = true,
+    task = null,
+    review = null,
+    timer,
+    expiry,
+    snapshot
+  const off = []
+  const send = (body, signal) => W.api('/api/link/practice', { method: 'POST', body, signal })
+  const revoke = (id) => {
+    if (id) send({ op: 'discard', ticket: id }).catch(() => {})
+  }
+  function reset() {
+    clearTimeout(timer)
+    clearTimeout(expiry)
+    task?.abort()
+    task = null
+    revoke(review?.ticket)
+    review = null
+    snapshot = null
+  }
+  function show(title, step, ...nodes) {
+    if (!active) return
+    panel.dataset.step = step
+    heading.textContent = title
+    panel.replaceChildren(...nodes)
+    panel.scrollTop = 0
+    heading.focus({ preventScroll: true })
+  }
+  function stop() {
+    if (!active) return
+    active = false
+    reset()
+    for (const detach of off.splice(0)) detach()
+    line.value = ''
+    panel.replaceChildren()
+    panel.remove()
+    editor.hidden = false
+    editor.scrollTop = scrollTop
+    heading.textContent = oldTitle
+  }
+  function back() {
+    if (!active) return false
+    stop()
+    close()
+    if (field.isConnected) field.focus({ preventScroll: true })
+    return true
+  }
+  function check() {
+    if (!active) return false
+    if (valid()) return true
+    stale()
+    return false
+  }
+  const whom = el('select', 'wk-input')
+  whom.setAttribute('aria-label', '誰說這句話')
+  for (const [index, p] of peers.entries()) {
+    const opt = el('option', '', speakingAs(p))
+    opt.value = String(index)
+    opt.selected = p.key === (preferred || owner.key)
+    whom.append(opt)
+  }
+  const line = el('textarea', 'wk-input lk-area')
+  line.setAttribute('aria-label', '試句')
+  line.placeholder = '例如，阿澄，你平常怎麼叫我？'
+  line.rows = 3
+  line.maxLength = 240
+  line.autocomplete = 'off'
+  line.spellcheck = false
+  const include = el('input')
+  include.type = 'checkbox'
+  const book = el('label', 'lk-book')
+  book.append(include, el('span', '', '帶入本群世界書'))
+  const count = el('p', 'lk-fine lk-length')
+  const prev = () => button('back', '回到人設', back)
+  const target = () => peers[Number(whom.value)]
+  const draft = () => payload(target(), line.value, include.checked)
+  const unchanged = () => snapshot && JSON.stringify(snapshot) === JSON.stringify(draft())
+  const again = button('review', '核對內容', () => start(false), 'wk-btn')
+  const validate = () => {
+    count.textContent = line.value.length + ' / 240'
+    again.disabled = !line.value.trim() || line.value.length > 240
+  }
+  line.addEventListener('input', validate)
+  function form(message = '') {
+    reset()
+    validate()
+    const warning = el('p', 'lk-problem', message)
+    warning.setAttribute('role', 'alert')
+    show(
+      '先試一句',
+      'draft',
+      ...(message ? [warning] : []),
+      el('p', 'lk-p', '用剛才填的設定，看看角色會怎麼回。只有你能看到結果，不會發到群裡或儲存設定。'),
+      el('b', 'lk-lab', '誰說這句話'),
+      whom,
+      el('b', 'lk-lab', '試句'),
+      line,
+      count,
+      book,
+      note('請自寫一句，避免填入私人資料。不讀群聊紀錄。核對時會確認成員與授權，確認送出後才會使用模型。'),
+      actions(prev(), again),
+    )
+  }
+  function confirm(r) {
+    const where = r.mode === 'own' ? '自訂服務' : '餘溫模型'
+    const rows = [
+      value(
+        '模型',
+        (r.provider && r.provider !== where ? where + ' · ' + r.provider : where) + ' / ' + r.model,
+      ),
+      value('試句 · ' + speakingAs(target()), r.line, 'spoken'),
+      value('角色 · ' + r.self, r.persona),
+      ...(r.tone ? [value('說話傾向', r.tone)] : []),
+      ...(r.style ? [value('群內說話習慣', r.style)] : []),
+      value('邀請人 · ' + r.owner + (r.ownerHost ? '（群主）' : ''), r.mine),
+      ...(r.who !== 'me' ? [value('這位發言者 · ' + r.target, r.tie || '初識')] : []),
+      ...(r.nickname ? [value('辨識到的稱呼', r.nickname)] : []),
+      ...(r.bookTotal !== undefined
+        ? [note('命中 ' + r.matchedTopics + ' 組話題，這句帶入 ' + Array.from(r.book).length + ' / ' + r.bookTotal + ' 字。')]
+        : []),
+      ...(r.book
+        ? [value('本群世界書', r.book)]
+        : [note(!include.checked ? '不帶入世界書。' : r.bookTotal ? '沒有共同背景或符合這句的話題。' : '本群沒有世界書內容。')]),
+    ]
+    const cost = r.mode === 'own' ? '依自訂服務的費率計費。' : '使用你的聊天額度，依帳號設定可能扣虹幣。'
+    show(
+      '核對試句',
+      'review',
+      el('p', 'lk-p', '以下內容會交給模型。只用這句話和列出的設定，不帶入私聊、其他群或群內歷史訊息。'),
+      ...rows,
+      note(cost + '請在兩分鐘內確認。一次只試一句，送出後即使停止也可能計費。'),
+      actions(
+        button('edit', '返回修改', () => form()),
+        button('ask', '確認試一句', () => start(true), 'wk-btn'),
+      ),
+    )
+    expiry = setTimeout(
+      () => {
+        if (review === r) form(problems.approval_ended)
+      },
+      Math.max(0, Math.min(120000, r.until - Date.now())),
+    )
+  }
+  function result(r, res) {
+    const time = res.modelMs < 1000 ? res.modelMs + ' 毫秒' : (res.modelMs / 1000).toFixed(2) + ' 秒'
+    const who = speakingAs(target())
+    const ref = r.nickname ? '你設定的稱呼為「' + r.nickname + '」。' : ''
+    show(
+      '試句結果',
+      'result',
+      note('AI 試句 · 僅自己可見 · 模型用時 ' + time),
+      value(who, r.line),
+      value(r.self, res.line, 'spoken'),
+      note(ref + '這次沒有發到群裡。正式回覆還會考慮對話情境，若要套用剛才填的人設，請返回儲存。'),
+      actions(
+        prev(),
+        button(
+          'another',
+          '換人或改句',
+          () => {
+            include.checked = false
+            form()
+          },
+          'wk-btn',
+        ),
+      ),
+    )
+  }
+  async function start(ask) {
+    if (!check() || task) return
+    if (ask && (!review || !unchanged() || Date.now() >= review.until)) return form(problems.approval_ended)
+    clearTimeout(expiry)
+    const r = review
+    if (!ask) snapshot = draft()
+    const body = ask
+      ? { op: 'ask', draft: snapshot, confirm: true, ticket: r.ticket, proof: r.proof }
+      : { op: 'review', draft: snapshot }
+    const ctrl = (task = new AbortController())
+    const status = el('p', 'lk-p', ask ? '正在等角色回覆⋯' : '正在確認群組成員和授權⋯')
+    status.setAttribute('role', 'status')
+    const cancel = () => form(ask ? '已停止試句。' + afterSend : '')
+    show(
+      '先試一句',
+      ask ? 'asking' : 'checking',
+      status,
+      note(ask ? afterSend : '這一步不使用模型。'),
+      actions(button('stop', ask ? '停止試句' : '取消核對', cancel)),
+    )
+    // A failed permission read must not leave the user stuck in a pending state.
+    timer = setTimeout(
+      () => {
+        if (ctrl === task) form(ask ? problems.model_timeout + afterSend : '核對逾時，請檢查網路後再試。')
+      },
+      ask ? 93000 : 18000,
+    )
+    let output
+    try {
+      output = await send(body, ctrl.signal)
+    } catch (error) {
+      if (task !== ctrl || !check()) return
+      if (lost.test(error?.message)) return stale()
+      const warning = problems[error?.message] || '目前無法連線，請重新整理群組後再試。'
+      form(warning + (ask ? ' ' + afterSend : ''))
+      return
+    }
+    if (task !== ctrl || !check()) {
+      if (!ask) revoke(output.ticket)
+      return
+    }
+    clearTimeout(timer)
+    task = null
+    if (!ask) review = output
+    if (!unchanged()) return form(problems.approval_ended + (ask ? ' ' + afterSend : ''))
+    if (ask) {
+      review = null
+      snapshot = null
+      result(r, output)
+    } else confirm(output)
+  }
+  function listen(where, event, run) {
+    where.addEventListener(event, run)
+    off.push(() => where.removeEventListener(event, run))
+  }
+  const hide = () => {
+    if (active) back()
+  }
+  form()
+  listen(window, 'pagehide', hide)
+  listen(window, 'storage', check)
+  listen(window.top.document, 'yw:guest-changed', (event) => {
+    if (active && event.detail === characterId) stale()
+  })
+  listen(document, 'visibilitychange', () => {
+    if (document.hidden) hide()
+  })
+  // WOS delivers current visibility synchronously. Defer registration
+  // until the caller has the handle, and pair every listener with cleanup.
+  queueMicrotask(() => {
+    if (!active) return
+    for (const subscribe of [
+      () => W.onOwnerChange(stale),
+      () =>
+        W.onVisibility((visible) => {
+          if (!visible) hide()
+        }),
+    ]) {
+      if (!active) break
+      const detach = subscribe()
+      if (active) off.push(detach)
+      else detach()
+    }
+  })
+  return { stop, back, check }
+}

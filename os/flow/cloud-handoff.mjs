@@ -1,3 +1,4 @@
+import { analyze } from './cloud-metrics.mjs'
 import { check, kinds } from './graph.mjs'
 import { validateCloud, executeCloud, deviceResult } from './cloud.mjs'
 import { esc, pretty, button as btn } from './ui.mjs'
@@ -55,6 +56,11 @@ export function auditReceipt(trace) {
     check(typeof key === 'string' && Object.hasOwn(names, key), fail)
     return key
   }
+  const instant = value => {
+    check(typeof value === 'string' && /^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:\d\d)$/.test(value) &&
+      Number.isFinite(Date.parse(value)), fail)
+    return new Date(value).toISOString()
+  }
   const fields = r => ({
     revision: count(r.revision), state: name(states, r.state),
     completed: count(r.completed), remaining: count(r.remaining),
@@ -66,7 +72,7 @@ export function auditReceipt(trace) {
     ...fields(trace),
     events: trace.events.map(e => {
       const item = { ...fields(e), event: name(label, e.event), source: name(source, e.source),
-        at: new Date(e.at).toISOString(), due: new Date(e.due).toISOString() }
+        at: instant(e.at), due: instant(e.due) }
       if (e.receipt != null) {
         check(typeof e.receipt === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(e.receipt), fail)
         item.receipt = e.receipt
@@ -76,15 +82,55 @@ export function auditReceipt(trace) {
   }
 }
 
+const timingLabels = {
+  scheduled: '到期至首次派送', delivery: '派送至雲端接收', processing: '接收至完成',
+  overall: '本次派送至完成', handoff: '裝置接手至完成', retryWait: '等候再次派送',
+}
+function elapsed(ms) {
+  if (ms < 1000) return ms + ' 毫秒'
+  if (ms < 60000) return +(ms / 1000).toFixed(2) + ' 秒'
+  if (ms < 3600000) return +(ms / 60000).toFixed(1) + ' 分鐘'
+  return +(ms / 3600000).toFixed(1) + ' 小時'
+}
+function timingNote(note) {
+  const parts = Object.entries(timingLabels).filter(([key]) => note[key] != null)
+    .map(([key, text]) => text + ' ' + elapsed(note[key]))
+  if (note.gap) parts.push('缺少連續紀錄，僅顯示能核對的區間')
+  if (note.resumed) parts.push('已手動恢復，不計入首次派送延遲')
+  return parts.length ? '<small>' + esc(parts.join(' · ')) + '</small>' : ''
+}
+function timingSummary(id, report) {
+  if (!report.actions) return ''
+  const c = report.counts
+  const samples = Object.entries(report.intervals).filter(([, s]) => s.count)
+    .map(([key, s]) => `<p><b>${esc(timingLabels[key])}</b> · ${s.count} 次<br>
+      ${s.count === 1 ? elapsed(s.maxMs) : '中位 ' + elapsed(s.medianMs) + ' · 最長 ' + elapsed(s.maxMs)}
+      ${s.p95Ms == null ? '' : ' · P95 ' + elapsed(s.p95Ms)}</p>`).join('')
+  return `<article class="card cloudTask" data-timing>
+    <b>最近 ${report.actions} 個動作</b>
+    <p>雲端派送 ${c.dispatched} 次 · 接收 ${c.claimed} 次 · 完成 ${c.cloudDone} 次<br>
+    等候重試 ${c.retry} 次 · 失敗 ${c.failed} 次<br>
+    裝置接手 ${c.taken} 次 · 完成 ${c.deviceDone} 次 · 逾時 ${c.expired} 次 · 收回 ${c.recalled} 次</p>
+    ${report.coverage === 'partial' ? '<p>只保留了部分過程，統計可能缺少先前動作。</p>' : ''}
+    <details><summary>查看耗時與下載統計</summary>
+      ${samples || '<p>還沒有能核對的時間區間。</p>'}
+      <p class="muted">依伺服器收據計算。首次派送延遲排除重試與手動恢復。滿 20 筆才顯示 P95，表示至少 95% 的紀錄在該時間內。統計檔只含次數、涵蓋範圍和耗時，不含接手編號與日期。</p>
+      <div class="actions">${btn('cloudTiming', '下載耗時統計', '', 'secondary', id)}</div>
+    </details></article>`
+}
+
 export function historyView(id, trace) {
-  const rows = trace.events.slice().reverse().map(r => `<li>
+  const { report, notes } = analyze(trace)
+  const rows = trace.events.map((r, index) => `<li>
     <b>${esc(label[r.event] || r.event)}</b> · ${esc(source[r.source] || r.source)}
     <small>第 ${esc(r.revision)} 版紀錄 · ${stamp(r.at)}</small>
-    ${esc(remaining(r))}${r.receipt ? '<small>接手編號 ' + esc(r.receipt) + '</small>' : ''}</li>`)
+    ${esc(remaining(r))}${timingNote(notes[index])}
+    ${r.receipt ? '<small>接手編號 ' + esc(r.receipt) + '</small>' : ''}</li>`).reverse()
   return `<p>流程 v${esc(trace.version)} · ${esc(states[trace.state])}<br>${esc(remaining(trace))}</p>
     <div class="actions">${back}${btn('cloudJournal', '重新整理', '', 'secondary', id)}
       ${btn('cloudExport', '匯出收據', '', 'secondary', id)}</div>
     <p class="muted">以此裝置時區顯示最近 96 個動作。收據使用 UTC，含接手編號，不含原始輸入與輸出。舊版工作從升級後的下一個動作開始記錄。</p>
+    ${timingSummary(id, report)}
     <ol class="cloudTrace">${rows.join('') || '<li>目前還沒有紀錄。</li>'}</ol>`
 }
 

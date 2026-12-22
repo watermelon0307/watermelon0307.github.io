@@ -41,8 +41,8 @@ const ctx = {};
 vm.createContext(ctx);
 const store = {};
 ctx.localStorage = { getItem: (k) => (k in store ? store[k] : null) };
-vm.runInContext([fn('im'), fn('ub'), fn('st'), fn('Ye'), line('const ywLifeShareKey'), fn('ywLifeShare'), fn('ywLifeSharePut'), fn('ywPlanOn'), fn('ywMoodToday'), fn('ywShareHints'), fn('ywTodosFor'), line('const ywTodoCap'), fn('ywListTodos'),
-  'this.T = { ub, ywLifeShare, ywLifeSharePut, ywShareHints, ywMoodToday, ywTodosFor, ywListTodos, ywTodoCap };'].join('\n'), ctx);
+vm.runInContext([fn('im'), fn('ub'), fn('st'), fn('Ye'), line('const ywLifeShareKey'), fn('ywLifeShare'), fn('ywLifeSharePut'), fn('ywPlanOn'), fn('ywMoodToday'), fn('ywShareHints'), fn('ywTodosFor'), fn('ywTaskMatch'), line('const ywTodoCap'), fn('ywListTodos'),
+  'this.T = { ub, ywTaskMatch, ywLifeShare, ywLifeSharePut, ywShareHints, ywMoodToday, ywTodosFor, ywListTodos, ywTodoCap };'].join('\n'), ctx);
 const T = ctx.T;
 const NOW = new Date(2026, 11, 17, 21, 0).getTime();   // 這台裝置（Asia/Shanghai）2026/12/17 週四 21:00
 const add = (e, id, title, by, due = null, done = null, at = NOW - 1000) => e.db.run('INSERT INTO todos(id, title, note, due_at, done_at, created_by, created_at) VALUES(?,?,?,?,?,?,?)', id, title, '', due, done, by, at);
@@ -73,16 +73,54 @@ console.log('\nlist_todos：開著');
   add(e, 't2', '練習口琴', 'ch_a', NOW - 36e5);
   add(e, 't3', '周未眠記的禮物', 'ch_b');
   add(e, 't4', '做完的那件', 'user', null, NOW - 5);
+  add(e, 'td_note_123', '備忘錄轉入', 'user', NOW+3000);
+  add(e, 'td_note_restore_'+'3'.repeat(40), '存檔早期版本', 'user', NOW+3000);
+  ok(!T.ywTaskMatch(e,A,'存檔早期版本').task,'角色不能完成個人取回的舊版副本');
+  add(e, 'td_note_merge_123', '跨裝置取回', 'user', NOW+3000);
+  add(e, 'td_note_copy_123', '衝突另存', 'user');
+  add(e, 'td_note_meet_60_'+'a'.repeat(48), '群組行程', 'user', NOW+3000);
+  add(e, 'td_note_meet_90_merge_'+'b'.repeat(40), '揪團副本', 'user', NOW+3000);
   const r = T.ywListTodos(e, A);
   ok(r.content.includes('寄回借來的書') && r.content.includes('練習口琴'), '你記的、這位 TA 記的都在', r.content);
   ok(!r.content.includes('周未眠記的禮物'), '別的角色記的不給', r.content);
   ok(!r.content.includes('做完的那件'), '做完的不給');
+  ok(!/存檔早期版本|備忘錄轉入|跨裝置取回|衝突另存|群組行程|揪團副本/.test(r.content),'角色待辦工具不會收到備忘錄、揪團轉入的內容或其副本');
   ok(r.content.includes('寄回借來的書（12/18（週五）00:00）'), '時間用這台裝置的日期時間（跨過午夜也對）', r.content);
   ok(/練習口琴（12\/17（週四）20:00，已過期）（你幫對方記的）/.test(r.content), '過期的標出來、這位 TA 自己記的標出來', r.content);
   ok(T.ywListTodos(e, B).content.includes('周未眠記的禮物') && !T.ywListTodos(e, B).content.includes('練習口琴'), '換一位 TA：各看各的');
   ok(T.ywTodosFor(e, A).map((t) => t.id).join() === 't2,t1', 'complete_todo 找得到的＝這兩件（照到期排）', T.ywTodosFor(e, A).map((t) => t.id));
   const e2 = mk(NOW);
   ok(T.ywListTodos(e2, A).content === '目前沒有待辦', '沒有待辦：照實說');
+}
+
+{
+  const e=mk(NOW);
+  add(e,'t1','交插畫作業','user');
+  add(e,'t2','交插畫','ch_a');
+  add(e,'t3','交插畫','ch_b');
+  const match=s=>T.ywTaskMatch(e,A,s);
+  ok(match('插畫').ambiguous && !match('插畫').task, '部分標題符合多件時不勾第一件');
+  ok(match(' 交插畫 ').task?.id==='t2', '只有一件完全符合，不受別的角色同名待辦影響');
+  ok(!match('不用交插畫').task && !match('').task && !match(null).task, '反向包含、空白與錯誤型別不當成標題');
+  add(e,'t4','交插畫','user');
+  ok(match('交插畫').ambiguous, '同名待辦留給使用者選擇');
+  T.ywLifeSharePut(e,{todos:false});
+  ok(match('交插畫').task?.id==='t2' && !match('作業').task, '關掉分享後只找得到自己代記的事');
+}
+{
+  const e=mk(NOW);
+  const change=patch=>T.ywLifeSharePut(e,patch);
+  for(const record of [null,{todos:true},{todos:true,todoReplies:true},{todos:true,replyRev:-1,todoReplies:true},{todos:false,todoReplies:true,replyRev:9}]){
+    e.db.setSetting('yw:lifeShare',record);
+    ok(T.ywLifeShare(e).todoReplies===false,'舊版、錯誤設定或關閉分享都不會允許完成回應');
+  }
+  const opened=change({todos:true});
+  const granted=change({todoReplies:true,replyRev:opened.replyRev});
+  ok(granted.todoReplies && granted.replyRev===opened.replyRev+1,'獨立開啟完成回應');
+  ok(change({mood:true}).todoReplies,'保留已確認的設定');
+  ok(!change({todos:false}).todoReplies && !change({todos:true}).todoReplies,'重開分享不自動允許回應');
+  ok(change({todoReplies:true,replyRev:granted.replyRev}).status===409,'舊畫面不能恢復已撤銷的權限');
+  ok(change({todoReplies:true,ifUnset:true,replyRev:T.ywLifeShare(e).replyRev}).status===400,'舊版偏好搬移不會開啟完成回應');
 }
 
 console.log('\nlist_todos：上限');

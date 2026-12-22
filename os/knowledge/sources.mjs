@@ -14,7 +14,7 @@ function notes(host){
   const entries=new Map(),unsafe=new Set();
   for(const n of db.notes){
     if(!record(n)||!memoID(n.id))continue;
-    if(entries.has(n.id)||n.lock||n.del||n.arch||!Array.isArray(n.blocks)){
+    if(entries.has(n.id)||n.lock||n.del||n.arch||n.smart==='diary'||n.private||n.hidden||!Array.isArray(n.blocks)){
       unsafe.add(n.id);continue;
     }
     entries.set(n.id,n);

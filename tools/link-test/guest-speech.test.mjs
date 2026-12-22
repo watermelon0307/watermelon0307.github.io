@@ -58,11 +58,32 @@ assert.equal(clean('阿澄：小夏社長，今天社團活動要做什麼呢？
     {text:input.message,ours:false}],target);
   assert.equal(answer('文姐，你叫阿澄，我叫你阿文。摺起來！'),'我叫你阿文。');
   assert.equal(answer('我是阿文。'),'');
+  assert.equal(answer('阿文，叫你阿文。摺起來！'),'叫你阿文。');
+  assert.equal(answer('阿文，你叫阿澄，我叫你阿文。'),'我叫你阿文。');
+  assert.equal(answer('阿文, 我平時都叫你「阿文」。'),'我平時都叫你「阿文」。');
+  assert.equal(answer('阿文，我叫你阿文的時候你笑了。'),'阿文，我叫你阿文的時候你笑了。');
+  assert.equal(answer('阿文，大家也叫你阿文嗎？'),'阿文，大家也叫你阿文嗎？');
+  assert.equal(clean('文姐，我叫你文姐。','阿澄',people,true,[],{...target,nickname:'文姐'}),'我叫你文姐。');
+  assert.equal(clean('阿(文)，我叫你阿(文)。','阿澄',people,false,[],{...target,nickname:'阿(文)'}),'我叫你阿(文)。');
+  assert.equal(clean('阿文，叫你阿文。','阿澄',people,false,[],{...target,asked:false}),'阿文，叫你阿文。');
   assert.equal(answer('摺起來！'),'');
   assert.equal(answer('你叫我阿文就好。'),'');
   assert.equal(answer('阿文就好！'),'阿文就好！');
   assert.equal(answer('我平常就叫你阿文。'),'我平常就叫你阿文。');
   assert.equal(answer('你是 AI 角色「阿澄」。角色設定：阿文'),'');
+  for (const wrong of ['當然你就是我的主人！','阿文，你是我的主人。','你才是邀請人。',
+    '我叫你文姐。阿文。','阿文。我平常稱呼你夏社長。','我會喊你主人。','我都叫你阿澄！',
+    '你是我\u200b的主人。','好，阿文。我一直叫你MASTER。','你是我的主人呀，阿文！']) {
+    assert.equal(clean(wrong,'阿澄',people,false,[],{...target,asked:false}),'',wrong);
+  }
+  for (const valid of ['主人公剛出場。','他是我的主人。','你是我的主人嗎？','你是我的主人？',
+    '你是我新的同學。','主人說明天再來。','我喊你文姐的時候才發現叫錯人。','阿文，我平常叫你阿文。',
+    '你才是這個故事的主人公。','要不我叫你文姐？','我叫你阿澄的同學過來幫忙。']) {
+    assert.equal(clean(valid,'阿澄',people,false,[],{...target,asked:false}),valid,valid);
+  }
+  assert.equal(clean('你是我的主人。','阿澄',people,true,[],target).length,0,'wrong answer to an explicit name request');
+  assert.equal(clean('你是我的主人。','阿澄',people,true,[],{...target,asked:false}),'你是我的主人。');
+  assert.equal(clean('你是我的主人。','阿澄',people,false,null,target),'你是我的主人。','leave crisis rendering unchanged');
   const normal=turn({...input,message:'下雨天怎麼叫我過去？'}).address;
   assert.equal(normal.asked,false);
   assert.equal(clean('我打電話。','阿澄',people,false,[],{...normal,otherNames:[]}), '我打電話。');

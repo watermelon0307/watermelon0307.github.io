@@ -61,3 +61,16 @@ await ctx.distill();
 assert.equal(calls.length,sent);
 assert.equal(writes.length,2);
 console.log('✓ 滿額保留原資料，不送出多餘的整理請求');
+
+ctx.G.groupTurns=()=>import('../../os/group-turns.mjs');
+room.members=['one','two','three'];
+room.settings={joinedAt:{three:{after:20,clock:25}},groupMemory:[
+  {text:'入群前的私人筆記',at:24},{text:'加入後的公開資訊',at:40}]};
+S.msgs=[{id:'early',kind:'text',sender:'user',content:'入群前的晚餐',createdAt:20},
+  {id:'later',kind:'text',sender:'user',content:'山頂的風',createdAt:21}];
+await Promise.all([ctx.distill(),ctx.distill()]);
+assert.equal(calls.length,sent+1);
+assert.match(calls.at(-1),/山頂的風/);
+assert.match(calls.at(-1),/加入後的公開資訊/);
+assert.doesNotMatch(calls.at(-1),/入群前/);
+console.log('✓ 整理群聊記憶遵守加入時間與單次請求限制');

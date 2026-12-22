@@ -188,3 +188,32 @@ test('budget applies across launches, bounded private history pages, no input in
   assert(first.rows.at(-1).seq>second.rows[0].seq);
   assert(!JSON.stringify(first).includes(key));
 });
+
+test('synced publisher changes never inherit device consent, even at the same package digest',async t=>{
+  const {default:S}=await import('../../yw-release.js');
+  const {svc,host,put,body,enable,launch,review}=fixture(t);
+  const issuer=await S.issuer('test account');
+  const a=await S.sign(demo,issuer,'original',await S.newKey());
+  const b=await S.sign(demo,issuer,'original',await S.newKey());
+  const list=JSON.parse(host.storage.getItem('warmth.myapps'));
+  enable(true);
+  const first=launch();
+  list.list[0].seal=a.seal;
+  put('warmth.myapps',list);
+  assert.throws(()=>svc.inspect(aid),/changed/);
+  put('warmth.myapp.'+aid,{...body,seal:a.seal});
+  const before=svc.inspect(aid);
+  assert.equal(before.enabled,false);
+  assert.throws(()=>review(first.key),/session_closed/);
+  assert.throws(()=>enable(true),/changed/);
+  svc.enable({aid,pin,generation:before.generation,source:before.source,enabled:true});
+  const second=launch();
+  list.list[0].seal=b.seal;
+  put('warmth.myapps',list);
+  put('warmth.myapp.'+aid,{...body,seal:b.seal});
+  assert.equal(svc.inspect(aid).enabled,false);
+  assert.throws(()=>review(second.key),/session_closed/);
+  assert.throws(()=>launch(),/disabled/);
+  delete list.list[0].seal;put('warmth.myapps',list);put('warmth.myapp.'+aid,body);
+  assert.equal(svc.inspect(aid).enabled,false);
+});

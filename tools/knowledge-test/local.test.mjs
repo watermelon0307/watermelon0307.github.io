@@ -115,8 +115,8 @@ test('linked text and unlocked memos stay references. Removal, lock, revision, a
   assert.doesNotMatch(f.files.read(p.id).body,/MEMO_|SOURCE_|NO_IMAGES|headline|hidden title/);
   assert.doesNotMatch(JSON.stringify(p.heads),/NO_IMAGES|NO_AUDIO|NO_URL/);
   assert.equal((await f.search(p,'indigo')).items.length,2);
-  for(const prop of ['del','lock','arch']){
-    memo[prop]=true;
+  for(const prop of ['del','lock','arch','smart','hidden','private']){
+    memo[prop]=prop==='smart'?'diary':true;
     assert.equal((await f.search(p,'indigo')).items.length,1);
     assert.deepEqual(f.view(p.id).heads[1],{id:b.id,state:'missing'});
     delete memo[prop];

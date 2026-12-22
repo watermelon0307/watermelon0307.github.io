@@ -27,8 +27,10 @@ try{
   const source=await readFile(new URL('sw.js',root),'utf8');
   const header=await readFile(new URL('index.html',root),'utf8');
   const build=source.match(/^const VERSION = "([^"]+)"/m)[1];
-  const files=[...rows(source,'PUBLIC_COPIES','public copies'),...rows(source,'STARTUP_COPIES','startup copies')];
-  for(const path of [script,'sw.js','index.html',...files.map(row=>row[0])]){
+  const files=[...rows(source,'PUBLIC_COPIES','public copies'),...rows(source,'STARTUP_COPIES','startup copies'),
+    ...rows(source,'SDK_PLAYER_COPIES','sdk player copies')];
+  const lessons=rows(source,'ACADEMY_COPIES','academy copies');
+  for(const path of [script,'sw.js','index.html','os/academy-index.js',...[...files,...lessons].map(row=>row[0])]){
     assert.match(path,/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/);
     assert.ok(!path.includes('..'));
     const dest=join(temp,path);
@@ -40,6 +42,16 @@ try{
   run(['--write']);
   assert.equal(await read(),source);
   console.log('✓ active file lists reproduce the worker, even from another working directory');
+
+  const lang=join(temp,lessons[0][0]);
+  const textbook=await readFile(lang);
+  const corrupt=Buffer.from(textbook);corrupt[0]^=1;
+  await writeFile(lang,corrupt);
+  run(['--write'],/Rebuild os\/academy-index/);
+  assert.equal(await read(),source);
+  await writeFile(lang,textbook);
+  run();
+  console.log('✓ a course with the wrong digest cannot be staged with an older catalog');
 
   run(['--refresh'],/usage:/);
   await writeFile(doc,header.replace('content="'+build+'"','content="other"'));

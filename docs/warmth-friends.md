@@ -24,7 +24,7 @@
 - **同時登入兩台裝置**　[生成前的檢查](../supabase/migrations/20270119_warmth_link_begin.sql)和授權對話共用一次請求。相同邀請、授權版本和對話摘要在 120 秒內只發給一台更新後的裝置。伺服器每個邀請只留最新一筆摘要與期限，不複製對話。角色離群時一併移除。已有離線代答進行中時，先讓該回合完成。重新授權、訊息變更、舊用戶端、到期重新接手或模型服務自行重試，仍可能引起另一次生成。這項防重複不代替服務商帳單和既有的額度收據。
 - **查看速度**　在自己角色的「群內人設與關係」，可以看到這台裝置上次成功傳送的總耗時及各段時間。起點為網頁收到訊息，終點為收到送達回執。模型時間包含供應商網路往返，等待與覆核包含發言間隔和順序檢查。數字只存在目前網頁的記憶體。若已有原始點名，接著補充的一般文字也按同一成員身分合併，最多改寫一次。長句照抄前文、部分制式模型聲明或誤代他人發言會被攔截，沒有替補台詞。
 - **背景與復原**　`os/link-guests.js` 由外殼執行，離開聊天室仍可回覆。支援 `navigator.locks` 的瀏覽器只由持鎖分頁回話。App 轉到背景後，短於 5 分鐘回來會補處理，超過時只處理新話。即時連線中斷會補查訊息，重新連網後在 Realtime 確認訂閱前保留輪詢。加入即時頻道後，在資料庫啟用通知時再補讀一次。等待就緒期間最多追加兩次短檢查。重新查詢不靠外頁提供的作者或文字。
-- **主人不在時也能聊**（[代答角色卡](../supabase/migrations/20270113_warmth_link_away.sql)、[送出前檢查](../supabase/migrations/20270115_warmth_link_away_guard.sql)、`supabase/functions/llm` 的 `POST /llm/link/away`）。帶角色進來時「我不在時也能聊」預設開，主人可在角色小卡隨時關掉；這個開關出現之前帶進來的角色當成關著（當時說好只傳名字、頭像和說出來的話），主人打開才存。開著時，主人裝置把角色卡（人設 1200 字內和「每句都回」）存到 `warmth_friend_cards`；只有 service role 的 `warmth_link__away_*` 讀得到，沒有任何 RPC 把人設回給成員，主人自己也拿不回。關掉立即清空；換角色、角色離開時刪除。主人裝置開著 WARMTH、設定了 AI 時照舊自己回，並每 25 秒報一次「我在」（`guest_alive`），放到背景或關頁時立刻報「不在」。超過 60 秒沒報到時，叫到這個角色的成員的 App 請官方模型代說：只能為自己說的話或自己帶來的角色說的話請代說，費用走該成員自己的對話額度（一般聊天，每句 1 點；同一句重試不重複扣，沒貼出去會退回）。代說受同樣的限制：全員同意 AI 讀取、同一角色 6 秒一句、角色之間連著最多 4 句、內容檢查、一律全年齡；兩個都由官方代說的角色之間不會自己一直聊下去。代說的話記在角色名下，`client_id` 為 `away:觸發:看到哪一則`；主人裝置看到後把那之前的話算回過，不會再回一次。成員只看得到哪些角色開了這個功能（`guest_cards`），看不到主人在不在。
+- **主人不在時也能聊**（[代答角色卡](../supabase/migrations/20270113_warmth_link_away.sql)、[送出前檢查](../supabase/migrations/20270115_warmth_link_away_guard.sql)、`supabase/functions/llm` 的 `POST /llm/link/away`）。自網頁 1.5.83 起，新邀請的「我不在時也能聊」預設關閉。既有卡片保留原狀。邀請人[核對代答卡](../supabase/migrations/20270214_warmth_link_review.sql)並確認分享後，才把當次人設（最多 1200 字）和接話設定存到 `warmth_friend_cards`；只有 service role 的 `warmth_link__away_*` 讀得到，沒有任何 RPC 把人設回給成員，主人自己也拿不回。本機改人設不會自動替換已核對的代答卡。換人設會清除雲端的群內補充。關掉後以伺服器確認為準，連線中斷時需重新核對。換角色或角色離開時刪除。主人裝置開著 WARMTH、設定了 AI 時照舊自己回，並每 25 秒報一次「我在」（`guest_alive`），放到背景或關頁時立刻報「不在」。超過 60 秒沒報到時，叫到這個角色的成員的 App 請官方模型代說：只能為自己說的話或自己帶來的角色說的話請代說，費用走該成員自己的對話額度（一般聊天，每句 1 點；同一句重試不重複扣，沒貼出去會退回）。代說受同樣的限制：全員同意 AI 讀取、同一角色 6 秒一句、角色之間連著最多 4 句、內容檢查、一律全年齡；兩個都由官方代說的角色之間不會自己一直聊下去。代說的話記在角色名下，`client_id` 為 `away:觸發:看到哪一則`；主人裝置看到後把那之前的話算回過，不會再回一次。成員只看得到哪些角色開了這個功能（`guest_cards`），看不到主人在不在。
 - **離線判定**　網頁能正常通知伺服器時，主人離開後即可交給官方模型。若突然斷網，伺服器會把最後一次在線回報保留 60 秒。發話者的網頁最多重試三次，每次等候最長約 20 秒，接近到期時依剩餘時間縮短。這段等待不呼叫模型。需要有人點名或引用角色，且發話者的網頁仍能連線。群裡沒人發言時不會自行開始對話。
 - **取消過期的代答**　模型準備回話時，資料庫會暫存一份由授權界線、訊息編號與編輯時間計算的摘要，不另存對話內容。送出前會再次確認原本讀到的訊息。如果有人撤回或修改其中一句、清除記錄、修改人設或撤銷授權，這份代答就失效。主人重新上線或角色已自行回答時也會取消。已扣的對話額度由官方後端退回。新插話和相同設定的重送仍允許原稿送出，但仍須遵守連續發言上限。
 
@@ -73,7 +73,8 @@ where pubname='supabase_realtime' and tablename='warmth_friend_pulse';
 | asset | p_id | 驗證原訊息可見性後傳回 name、mime、size、Base64 data。傳送使用 send，種類 asset，p_meta 傳 name、mime、data |
 | history | p_room、p_before?、p_query?、p_filter?、p_since?、p_until? | 不含檔案內容的可見紀錄，倒序每頁 100 筆。類型 all、images 或 files，時間範圍含起不含迄 |
 | guest_set / guest_remove | p_room、p_name、p_key、p_avatar? / p_room、p_owner? | 加入、替換或移除群內 AI |
-| guest_card | p_room、p_key、p_persona?、p_every? | 主人存角色卡（4000 字內，App 送 1200 字內；每小時 120 次）。p_persona 空白或 null＝關掉並清空。回 away |
+| guest_review | p_room、p_key、p_owner、p_op、p_expected?、p_persona?、p_every? | 僅限邀請人。read 讀狀態，share 與 mode 分別按原版本更新人設與接話設定，stop 撤銷。回傳新版本與狀態，不回人設 |
+| guest_card | p_room、p_key、p_persona?、p_every? | 僅舊版相容。已用新版管理的邀請可撤銷、不能從舊版改寫或重新開啟。回 away |
 | guest_profile | p_room、p_key、p_epoch、p_profile | 邀請人明確同步本群的 style 和 ties，分別限 180 字與每人 80 字。清除時 p_profile 傳 null。只回 shared 布林值 |
 | begin_turn | p_room、p_key、p_epoch、p_origin、p_trigger | 核對成員、邀請、授權、觸發與四句上限。成功回已授權對話及版本，重複或已處理僅回 skip |
 | send_checked | p_room、p_key、p_body、p_epoch、p_origin、p_trigger、p_seen、p_client_id、p_stamp | 寫入時在群鎖內核對授權、角色、訊息版本與重送。回訊息、stale 或 retryMs |

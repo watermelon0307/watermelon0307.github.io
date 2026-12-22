@@ -83,7 +83,10 @@ try {
   await page.evaluate(id=>WarmthAlbum.patch(id,p=>p.priv=true),id)
   await thumb.waitFor({state:'detached'})
   await archive.getByText('圖片暫時無法顯示').waitFor()
-  await page.evaluate(id=>WarmthAlbum.patch(id,p=>p.priv=false),id)
+  await page.evaluate(async id=>{
+    await WarmthAlbum.setLock('621847')
+    await WarmthAlbum.patch(id,p=>p.priv=false)
+  },id)
   await landscape(false)
   await page.evaluate(id=>WarmthAlbum.trash([id]),id)
   await thumb.waitFor({state:'detached'})

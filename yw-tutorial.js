@@ -493,15 +493,35 @@
       requestAnimationFrame(function () { if (pill) pill.classList.add('on'); });
     }
     // 第一次來到某個畫面的小提示（「使用指南與幫助」可以關）
+    var hintObserver=null, hintTimer=0;
     function hint(page, h) {
       hideHint();
+      // The first-run card belongs to the group list. It would otherwise
+      // cover the setup controls or the send button in a short viewport.
+      if(page==='Group'){
+        var view=null;
+        try {var win=frameWin();view=win&&win.document.getElementById('gview');} catch(e){}
+        if(!view||view.getAttribute('data-view')!=='list')return;
+        hintObserver=new MutationObserver(function(){
+          if(view.getAttribute('data-view')!=='list')hideHint();
+        });
+        hintObserver.observe(view,{attributes:true,attributeFilter:['data-view']});
+      }
       hintEl = el('div', 'ywt-hint', '<p>' + esc(h.text) + '</p><div>' + (h.ch && CH[h.ch] ? '<button type="button" data-h="go">看教學</button>' : '') + '<button type="button" data-h="x">知道了</button></div>');
       document.body.appendChild(hintEl);
       hintEl.addEventListener('click', function (e) { var b = e.target.closest('[data-h]'); if (!b) return; var k = b.getAttribute('data-h'); hideHint(); if (k === 'go') start(h.ch); });
       requestAnimationFrame(function () { if (hintEl) hintEl.classList.add('on'); });
-      setTimeout(hideHint, 9000);
+      hintTimer=setTimeout(hideHint, 9000);
     }
-    function hideHint() { if (hintEl) { var h = hintEl; hintEl = null; h.classList.remove('on'); setTimeout(function () { h.remove(); }, 300); } }
+    function hideHint() {
+      clearTimeout(hintTimer);
+      if(hintObserver){hintObserver.disconnect();hintObserver=null;}
+      if(hintEl){
+        var h=hintEl;hintEl=null;
+        h.classList.remove('on');h.inert=true;
+        setTimeout(function(){h.remove();},300);
+      }
+    }
     return { show: show, hide: hide, ok: ok, done: done, say: say, pill: pillShow, hint: hint };
   })();
 

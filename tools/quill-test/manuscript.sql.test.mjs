@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {desk,script,note,uuid,offer,state,act,history,propose,list} from './db.mjs';
 import '../../yw-stage.js';
 
-await desk(async({a,b,a2,c,pg,query,scalar})=>{
+await desk(async({a,b,pg,query,scalar,connect})=>{
   const {id}=await offer(a,b);
   const either=await Promise.allSettled([act(b,id,1,'join'),act(b,id,1,'join')]);
   assert.equal(either.filter(o=>o.status==='fulfilled').length,1);
@@ -60,6 +60,10 @@ await desk(async({a,b,a2,c,pg,query,scalar})=>{
   await assert.rejects(history(a,id),/ACCESS/);
   await assert.rejects(act(a,id,last.tick,'close'),/CHANGED/);
   await assert.rejects(propose(a,id,last.revision,'title','潮聲','再見'),/ACCESS/);
+  // A rejected statement can reach node-postgres before ReadyForQuery.
+  // Drain the transaction on this connection before requiring another
+  // session's nonblocking cleanup to observe an unlocked row.
+  await a.c.query('select 1');
   const {id:no}=await offer(a,b,note());
   assert.equal(await scalar('(select count(*)::int from warmth_studio_private.edits where project=$1)',id),0);
   await act(b,no,1,'decline');
@@ -67,6 +71,24 @@ await desk(async({a,b,a2,c,pg,query,scalar})=>{
   const {id:late}=await offer(a,b,note());
   await pg.query("update warmth_studio_private.projects set updated_at=now()-interval '26 hours',created_at=now()-interval '26 hours' where id=$1",[late]);
   await assert.rejects(act(b,late,1,'join'),/CHANGED/);
+  await b.c.query('select 1');
+  // Test both states deterministically: while another transaction owns
+  // this row the sweep skips it, but neither participant can read it.
+  const locker=await connect();
+  await locker.query('begin');
+  try{
+    await locker.query('select id from warmth_studio_private.projects where id=$1 for update',[late]);
+    await pg.query('select warmth_studio_private.sweep()');
+    assert.equal(await scalar('(select body is not null from warmth_studio_private.projects where id=$1)',late),true);
+    for(const user of [a,b]){
+      const locked=await state(user,late);
+      assert.equal(locked.phase,'expired');assert.equal(locked.body,undefined);
+      assert.equal(locked.title,'');
+    }
+  }finally{
+    await locker.query('rollback');
+  }
+  // A subsequent real invitation must reclaim it once unlocked.
   const {id:early}=await offer(a,b,note());
   await act(a,early,1,'close');
   assert.equal((await list(b,'archive')).items.length,4);

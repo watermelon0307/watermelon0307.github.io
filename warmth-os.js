@@ -18,7 +18,8 @@
   // 動態廣場及仍由舊 App 提供的系統畫面（來電、AI 與語音、外部服務、清除資料）；其他路由一律回到 WARMTH OS
   const LEGACY_OK = /^#\/(studio|call\/[^/?#]+|me\/(mcp|diagnostics)(\/[^?#]*)?|feed(?:\/(?:explore|clubs|notes|me|settings|saved|messages(?:\/[^/?#]+)?|u\/[^/?#]+))?)(\?[^#]*)?$/;
   // 已經搬進 WARMTH OS 的舊頁面：舊 App 或舊連結要去那裡時，改開新的畫面
-  const MOVED = [[/^#\/me\/ai(\/|\?|$)/, "AI"]];
+  const MOVED = [[/^#\/me\/ai(\/|\?|$)/, "AI"], [/^#\/group\/new(?:\?|$)/,"Group"], [/^#\/life\/todos(?:\?|$)/,"Settings#todo"]];
+  const movedUrl = page => urlOf(page)+(page==="Group"?"?new=1":"");
   const movedPage = (h) => { for (const [re, p] of MOVED) if (re.test(h || "")) return p; return ""; };
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
@@ -170,6 +171,20 @@
   // 以前只有外殼本身沒載到時才有「重新整理」（index.html 開頭），外殼載到了、但主程式或主畫面卡住時會一直停在遮罩
   const STUCK_MS = 15000;
   let stuckT = setTimeout(stuck, STUCK_MS);
+  function startupIssue(){
+    const el=document.getElementById("boot");
+    return el?.dataset.startupFailed==="yes"?el.querySelector(".boot-msg")?.textContent:"";
+  }
+  window.addEventListener("warmth:startup-failed",()=>{
+    const text=startupIssue();
+    if(!text)return;
+    clearTimeout(stuckT);
+    const current=document.getElementById("wos-stuck");
+    if(!current){stuck();return;}
+    current.querySelector(".t").textContent="餘溫未能啟動";
+    current.querySelector(".s").textContent=text;
+    current.querySelector(".e")?.remove();
+  });
   function stuck() {
     stuckT = 0;
     if (wins[0] && wins[0].ready) return;   // 主畫面好了（遮罩也會跟著拿掉）
@@ -179,7 +194,9 @@
     if (document.getElementById("wos-stuck") || document.getElementById("ywlock") || !document.body) return;   // ywlock：另一個分頁開著（yw-lock.js 自己會說明）
     let why = "還在準備畫面";
     try {
-      if (!booted) why = document.getElementById("root")?.children.length ? "餘溫的主程式還在啟動" : "餘溫的主程式還沒開始執行";
+      const stage=document.getElementById("boot")?.dataset.startupStage;
+      if (!booted) why = stage==="engine"?"正在啟動本機資料庫引擎":stage==="save"?"正在讀取本機存檔":
+        stage==="app"||window.YWVecMemApp||document.getElementById("root")?.children.length?"餘溫的主程式還在啟動":"餘溫的主程式還沒開始執行";
       else if (!(wins[0] && wins[0].ready)) why = "主畫面還在載入";
     } catch { /* 略過 */ }
     let err = "";
@@ -189,8 +206,10 @@
     box.setAttribute("role", "alert");
     const p1 = document.createElement("p"); p1.className = "t"; p1.textContent = "載入得比平常久";
     const p2 = document.createElement("p"); p2.className = "s"; p2.textContent = why + "（已經 " + Math.round((Date.now() - BOOT_T0) / 1000) + " 秒）。網路慢時會這樣；一直沒好的話，試試下面兩個按鈕。";
+    const issue=startupIssue();
+    if(issue){p1.textContent="餘溫未能啟動";p2.textContent=issue;}
     box.append(p1, p2);
-    if (err) { const p3 = document.createElement("p"); p3.className = "e"; p3.textContent = "最近的錯誤：" + err; box.appendChild(p3); }
+    if (err&&!issue) { const p3 = document.createElement("p"); p3.className = "e"; p3.textContent = "最近的錯誤：" + err; box.appendChild(p3); }
     const row = document.createElement("div"); row.className = "r";
     const b1 = document.createElement("button"); b1.type = "button"; b1.className = "go"; b1.textContent = "重新整理";
     b1.addEventListener("click", () => location.reload());
@@ -3345,7 +3364,7 @@
   /** 打開舊 App 的系統畫面（來電、AI 與語音…）；離開那個畫面就自動回到 WARMTH OS。其他路由不再開舊介面 */
   function openApp(route) {
     const mv = movedPage(route);
-    if (mv) { if (!visible) show(); nav(urlOf(mv), {}); return true; }
+    if (mv) { if (!visible) show(); nav(movedUrl(mv), {}); return true; }
     if (typeof route !== "string" || !LEGACY_OK.test(route)) { toast("這個功能已經搬進 WARMTH OS 了"); return false; }
     const prev = location.hash;
     backHash = LEGACY_OK.test(prev) ? "" : prev;
@@ -3380,7 +3399,7 @@
       return;
     }
     const mv = movedPage(location.hash);
-    if (mv) { leaveLegacy(); nav(urlOf(mv), {}); return; }
+    if (mv) { leaveLegacy(); nav(movedUrl(mv), {}); return; }
     if (location.hash === backHash || !LEGACY_OK.test(location.hash)) leaveLegacy();
   }
   window.addEventListener("hashchange", onRoute);
@@ -3540,10 +3559,10 @@
     const carryEl = () => {
       if (carryAu) return carryAu;
       carryAu = new Audio(); carryAu.preload = "auto";
-      const tick = () => { if (!carry) return; state = { ...state, at: carryAu.currentTime || 0, duration: isFinite(carryAu.duration) ? carryAu.duration : (carry.duration || 0), playing: !carryAu.paused && !carryAu.ended }; emit(); };
+      const tick = () => { if (!carry || carry.remote) return; state = { ...state, at: carryAu.currentTime || 0, duration: isFinite(carryAu.duration) ? carryAu.duration : (carry.duration || 0), playing: !carryAu.paused && !carryAu.ended }; emit(); };
       ["timeupdate", "play", "pause", "loadedmetadata"].forEach((e) => carryAu.addEventListener(e, tick));
-      carryAu.addEventListener("ended", () => { if (carry) { carry.ended = true; tick(); } });
-      carryAu.addEventListener("error", () => { if (carry && !carryAu.paused) return; if (carry) { state = { ...state, playing: false }; emit(); } });
+      carryAu.addEventListener("ended", () => { if (carry && !carry.remote) { carry.ended = true; tick(); } });
+      carryAu.addEventListener("error", () => { if (carry?.remote || carry && !carryAu.paused) return; if (carry) { state = { ...state, playing: false }; emit(); } });
       return carryAu;
     };
     // iPhone：外殼自己的 <audio> 要先在使用者點擊時播過一次，之後才能在沒有點擊的當下開始播（離開「一起聽」時交棒是在動畫結束後，不是點擊當下）。
@@ -3578,13 +3597,14 @@
       return true;
     }
     function carryUpdate(info) {
-      if (!carry || !carry.remote || !info) return;
+      if (!carry || carry.radio || !carry.remote || !info) return;
       if (info.song) state = { ...state, song: songOf(info.song) };
       if ("together" in info) carry.together = String(info.together || "").slice(0, 40);
       state = { ...state, at: Number(info.at) || 0, duration: Number(info.duration) || state.duration, playing: !!info.playing };
       emit();
     }
     function carryStart(info) {
+      if (carry?.radio && info && (typeof info.remote?.toggle === "function" || /^https?:\/\//.test(info.src))) stopRadio();
       if (info && info.remote && typeof info.remote.toggle === "function") return carryRemote(info);
       if (!info || typeof info.src !== "string" || !/^https?:\/\//.test(info.src)) return false;
       if (frame2) return false;   // 自己的雲端播放器正在用：不搶
@@ -3608,7 +3628,7 @@
       return true;
     }
     function carryTake() {
-      if (!carry) return null;
+      if (!carry || carry.radio) return null;
       if (carry.remote) { carry = null; caps = []; state = { song: null, at: 0, duration: 0, playing: false }; emit(); return { remote: true }; }
       const a = carryEl(), out = { src: carry.src, ncm: carry.ncm, at: a.currentTime || 0, playing: !a.paused && !a.ended, ended: !!carry.ended, together: carry.together, meta: carry.meta };
       carryStop();
@@ -3617,6 +3637,7 @@
     function carryStop() {
       if (!carry) return;
       const rm = carry.remote;
+      if (carry.radio) open = false;
       carry = null;
       if (rm) { try { rm.stop(); } catch { /* 略過 */ } caps = []; state = { song: null, at: 0, duration: 0, playing: false }; emit(); return; }
       try { carryAu.pause(); carryAu.removeAttribute("src"); carryAu.load(); } catch { /* 略過 */ }
@@ -3624,6 +3645,68 @@
       state = { song: null, at: 0, duration: 0, playing: false };
       emit();
     }
+
+
+    // A radio session lives exclusively in this window. It never enters
+    // the cloud player, the chat sharing flow, or another app's takeBack().
+    let radioRequest = 0;
+    const radioOwner = id => !!id && desktopOwner() === id && window.YWIdn?.isCurrent?.() !== false;
+    function stopRadio() {
+      ++radioRequest;
+      if (carry?.radio) carryStop();
+    }
+    async function openRadio(id, point) {
+      const seq = ++radioRequest, owner = desktopOwner();
+      if ((id !== "tide1" && id !== "tide2" && id !== "tide3" && id !== "fair" && id !== "dial") || !radioOwner(owner) || document.hidden) throw Error("請在目前帳號重新開啟電台。");
+      const canStart = () => !shareTo && !frame2 && (!carry || carry.radio) && (!open || carry?.radio);
+      const busy = "請先關閉其他音樂播放器或結束一起聽。";
+      if (!canStart()) throw Error(busy);
+      const { createRadio } = id === "dial"
+        ? await import("./os/air/dial-carry.mjs").then(module => module.loadDial())
+        : await import("./os/air/carry.mjs");
+      if (seq !== radioRequest || !radioOwner(owner) || document.hidden) return;
+      if (!canStart()) throw Error(busy);
+      const options = point();
+      if (!options) return;
+      const info = id === "dial"
+        ? { band: options.band, ms: options.ms, volume: options.volume, minutes: options.minutes, until: options.until }
+        : { id, ms: options.ms, rate: options.rate, volume: options.volume, tracks: id === "fair" ? options.tracks : undefined };
+      if (seq !== radioRequest || !radioOwner(owner) || document.hidden || !canStart()) return;
+      const session = { radio: id, together: "", remote: null, owner };
+      session.remote = createRadio(info, {
+        valid: () => carry === session && radioOwner(owner),
+        finish(text) {
+          if (carry !== session) return;
+          carryStop();
+          if (text) toast(text);
+        },
+        change(info) {
+          if (carry !== session) return;
+          const { open: visible, ready, ...next } = info;
+          if (next.playing && !state.playing) {
+            const a = window.__ywAudio?.audioEl;
+            if (a && !a.paused) a.pause();
+          }
+          caps = ready ? ["toggle"] : [];
+          open = visible;
+          state = next;
+          emit();
+        }
+      });
+      if (carry?.radio) carryStop();
+      build();
+      carry = session;
+      try { session.remote.start(); }
+      catch (error) { carryStop(); throw error; }
+    }
+    window.addEventListener("pagehide", stopRadio);
+    window.addEventListener("storage", e => {
+      if (e.key === null || e.key === "yowen_session" && carry?.radio && !radioOwner(carry.owner)) stopRadio();
+    });
+    document.addEventListener("yowen:logout", stopRadio);
+    document.addEventListener("yowen:authenticated", e => {
+      if (carry?.radio && (!radioOwner(carry.owner) || e.detail?.id && e.detail.id !== carry.owner)) stopRadio();
+    });
 
     function css() {
       if (document.getElementById("wosMusicCss")) return;
@@ -3731,6 +3814,10 @@
       return `<div class="wosm-bar"><b>網易雲 · 一起聽</b><button type="button" data-m="share" title="把正在聽的歌傳給 TA">♡ 傳給 TA</button><button type="button" data-m="min">⌄ 收合</button><button type="button" data-m="setup" aria-label="播放器設定">⚙</button></div>`;
     }
     function show(page) {
+      if (carry?.radio) {
+        if (page !== "setup") { carry.remote.open(); return; }
+        stopRadio();
+      }
       // 外殼正在接手播「一起聽」的歌：打開＝回到音樂頁（頁面會把歌拿回去接著播）
       if (carry && !frame2 && page !== "setup") { try { nav(carry.page); } catch { /* 略過 */ } return; }
       build();
@@ -3756,14 +3843,15 @@
         try { frame2.contentWindow.postMessage({ type: "music:ask" }, origin); } catch { /* 略過 */ }
       }
     }
-    function minimize() { if (!panel) return; open = false; panel.hidden = true; emit(); }
+    function minimize() { if (carry?.radio) { carry.remote.hide(); return; } if (!panel) return; open = false; panel.hidden = true; emit(); }
     function openCloud() {
       if (!window.YWNcm) { toast("雲端音樂還在載入，等一下再按一次"); return false; }
       if (panel && !frame2) { open = false; panel.hidden = true; renderPill(); }
+      stopRadio();
       window.YWNcm.open();
       return true;
     }
-    function quit() { if (frame2) { frame2.remove(); frame2 = null; } caps = []; state = { song: null, at: 0, duration: 0, playing: false }; minimize(); emit(); }
+    function quit() { stopRadio(); if (frame2) { frame2.remove(); frame2 = null; } caps = []; state = { song: null, at: 0, duration: 0, playing: false }; minimize(); emit(); }
     function control(cmd) {
       if (carry && !frame2) {
         if (cmd !== "toggle") return false;
@@ -3806,6 +3894,7 @@
       } catch { return []; }
     }
     async function share(to) {
+      if (carry?.radio) return false;
       const s = state.song;
       if (!s || !s.name) { toast("播放器還沒在放歌"); return false; }
       const target = to || shareTo;
@@ -3818,8 +3907,10 @@
     }
     let pickList = [];
     async function shareFlow() {
+      if (carry?.radio) return;
       if (!panel || panel.hidden) show();
       pickList = await pickCompanion();
+      if (carry?.radio) return;
       if (!pickList.length) { toast("還沒有可以一起聽的角色"); return; }
       panel.querySelector(".wosm-pick")?.remove();
       const box = document.createElement("div");
@@ -3887,6 +3978,10 @@
       get configured() { return !!readCfg(); },
       get state() { return { ...state, open, together: shareTo ? shareTo.name : (carry ? carry.together : "") }; },
       // 「一起聽」頁面離開時交棒、回來時拿回去（只收網易雲的 https 播放地址）
+      openRadio, stopRadio,
+      // A saved story can switch players after losing connectivity. Load
+      // this module in the OS realm without opening a player or audio.
+      prepareRadio() { return import("./os/air/carry.mjs").then(() => true, () => false); },
       carry: carryStart, carryUpdate, takeBack: carryTake, stopCarry: carryStop, unlock: carryUnlock,
       get carrying() { return !!carry; },
       get caps() { return caps.slice(); },
@@ -4394,13 +4489,47 @@
     const KEY = "warmth.reloadFor";
     const mine = new Date(document.lastModified).getTime();
     if (!Number.isFinite(mine) || !/^https?:$/.test(location.protocol)) return;
-    let hiddenAt = 0, bar = null, asking = false;
-    async function newest() {
+    let hiddenAt = 0, bar = null, pending = null, left = false, closed = false;
+    let touched = false, deferred = false, armed = false, scheduled = null;
+    const interaction = ["pointerdown", "keydown", "input", "touchstart", "compositionstart"];
+    function stopListening() {
+      for (const event of interaction) document.removeEventListener(event, markInteraction, true);
+    }
+    function markInteraction() {
+      touched = true;
+      stopListening();
+    }
+    for (const event of interaction)
+      document.addEventListener(event, markInteraction, { capture: true, passive: true });
+    function available() {
+      return !left && !closed && !document.hidden && navigator.onLine !== false;
+    }
+    // A new document can be loading for several seconds before pagehide.
+    // Never prompt or block departure. Only listen during an update check.
+    function watchDeparture() {
+      window.addEventListener("beforeunload", pause);
+    }
+    function stopDeparture() {
+      window.removeEventListener("beforeunload", pause);
+    }
+    function stopCheck() {
+      const request = pending;
+      pending = null;
+      request?.abort();
+    }
+    async function newest(signal) {
       try {
-        const r = await window.fetch(location.pathname, { method: "HEAD", cache: "no-store", credentials: "same-origin" });
+        const r = await window.fetch(location.pathname, { method: "HEAD", cache: "no-store", mode: "same-origin", redirect: "error", credentials: "same-origin", signal });
         const t = r.ok ? Date.parse(r.headers.get("last-modified") || "") : NaN;
         return Number.isFinite(t) ? t : 0;
       } catch { return 0; }
+    }
+    // The response can arrive well after opening another OS app or
+    // typing in a child frame. Only replace a freshly opened idle Home.
+    function untouchedHome() {
+      return !touched && !navigator.userActivation?.hasBeenActive && window.__yuwenLocal?.ok &&
+        window.WarmthOS?.homeReady && window.WarmthOS.visible && window.WarmthOS.depth === 0 &&
+        !document.querySelector('dialog[open],input:focus,textarea:focus,[contenteditable]:focus');
     }
     function showBar() {
       if (bar) return;
@@ -4412,28 +4541,84 @@
       bar.addEventListener("click", () => location.reload());
       document.body.appendChild(bar);
     }
-    async function check(atStart) {
-      if (asking || bar) return;
-      asking = true;
-      const t = await newest();
-      asking = false;
-      if (!t || t - mine < 60000) return;
+    async function check(atStart, canRetry = true) {
+      if (pending || bar || closed || left) return;
+      if (!armed || !available()) { deferred = true; stopDeparture(); return; }
+      watchDeparture();
+      clearTimeout(scheduled);
+      scheduled = null;
+      deferred = false;
+      const job = pending = new AbortController();
+      const timer = setTimeout(() => {
+        if (pending !== job) return;
+        stopCheck();
+        // A slow startup must never cause an automatic replacement later.
+        // Only retry an actual timeout, once, while still on this page.
+        if (canRetry && available()) scheduled = setTimeout(() => check(false, false), 1000);
+        else { stopDeparture(); stopListening(); }
+      }, 8000);
+      const t = await newest(job.signal);
+      clearTimeout(timer);
+      if (pending !== job) return;
+      pending = null;
+      stopDeparture();
+      stopListening();
+      if (!t || !available() || job.signal.aborted || t - mine < 60000) return;
       let done = "";
       try { done = sessionStorage.getItem(KEY) || ""; } catch { /* 略過 */ }
-      if (atStart && done !== String(t)) {
+      if (atStart && untouchedHome() && done !== String(t)) {
         try { sessionStorage.setItem(KEY, String(t)); } catch { showBar(); return; }
         location.reload();
         return;
       }
       showBar();
     }
+    function stopWaiting() {
+      window.removeEventListener("warmth:startup-ready", arm);
+      document.removeEventListener("wos:home-ready", arm);
+    }
+    // Home and the local store can finish in either order. Do not start
+    // the network deadline while the app is still opening or recovering.
+    function arm() {
+      if (armed || closed || !window.__yuwenLocal || !window.WarmthOS?.homeReady ||
+          document.getElementById("boot")) return;
+      armed = true;
+      stopWaiting();
+      if (deferred) check(false);
+      else {
+        watchDeparture();
+        scheduled = setTimeout(() => check(true), 1500);
+      }
+    }
+    function pause() {
+      stopDeparture();
+      if (!armed || pending || scheduled != null) deferred = true;
+      clearTimeout(scheduled);
+      scheduled = null;
+      markInteraction();
+      stopCheck();
+    }
+    function end() {
+      closed = true;
+      stopWaiting();
+      pause();
+      bar?.remove();
+    }
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) { hiddenAt = Date.now(); return; }
-      if (hiddenAt && Date.now() - hiddenAt > 600000) check(false);
+      if (document.hidden) { hiddenAt = Date.now(); pause(); return; }
+      if (deferred || (hiddenAt && Date.now() - hiddenAt > 600000)) check(false);
       hiddenAt = 0;
     });
-    window.addEventListener("pageshow", (e) => { if (e.persisted) check(false); });
-    setTimeout(() => check(true), 1500);
+    document.addEventListener("yw:owner-leaving", end);
+    document.addEventListener("yowen:logout", end);
+    window.addEventListener("warmth:startup-failed", end);
+    window.addEventListener("pagehide", () => { left = true; pause(); });
+    window.addEventListener("pageshow", (e) => { if (e.persisted) { left = false; check(false); } });
+    window.addEventListener("offline", pause);
+    window.addEventListener("online", () => { if (deferred) check(false); });
+    window.addEventListener("warmth:startup-ready", arm);
+    document.addEventListener("wos:home-ready", arm);
+    arm();
   })();
 
   // ---------- 沒網路也打得開：頁面載好、閒下來之後，請 service worker 把外殼（主畫面、聊天要的檔案）整批存一份 ----------

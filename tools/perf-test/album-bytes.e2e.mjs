@@ -88,6 +88,8 @@ await withAngel(async page=>{
       });
       ok(await digest(await db.fullBlob('imported'))===a,'packed read');
       const total=await db.usage();
+      await db.setLock('378456');
+      await db.trash(id);
       await db.destroy([id,copy.id]);
       ok(await db.usage()<total,'release');
       return {native,checks};

@@ -119,18 +119,26 @@ try {
       {label:'小雪',name:'小雪',bot:true,me:false,by:'小魚',tie:'同事'},
       {label:'小魚',name:'小魚',bot:false,me:false,tie:'隔壁花店老闆'},
       {label:'小江',name:'小江',bot:false,me:false,tie:'未參與本段的成員'}];
-    const ctx={cast,authors:{12:0,14:1,15:2,16:3},addressed:{14:true,15:true},
-      replies:{14:12,16:10},every:false,style:'挑書時有點挑剔'};
+    const pages=Array.from({length:17},(_,i)=>({
+      id:30+i,who:i===0?'小魚':'討論者',text:'舊話題 '+i+' '+('讀書會場次還在安排中。'.repeat(24)),bot:false,me:false}));
+    const end={...host,id:47,text:'讀者，我引用的那句在找什麼？'};
+    const ctx={cast,authors:{12:0,14:1,15:2,16:3,30:3,47:1},addressed:{14:true,15:true,47:true},
+      replies:{14:12,16:10,47:12},every:false,style:'挑書時有點挑剔'};
     const result={},previous=window.fetch;
     const earlier=WarmthGuests.roomContext;
-    let scope,reply,request;
+    let scope,reply,request,scopeBook;
     window.YowenID={...window.YowenID,mode:'supabase',session:()=>({id:'fixture'}),accessToken:async()=>'synthetic'};
     window.fetch=async(url,init)=>url===replyConfig.supabaseUrl+'/rest/v1/rpc/warmth_link_ai'?
-      Response.json({enabled:true,consent:true,epoch:'now',lines:scope,guests:[{name:'小雪',owner:'秘密識別碼'}]}):previous(url,init);
+      Response.json({enabled:true,consent:true,epoch:'now',lines:scope,...scopeBook,guests:[{name:'小雪',owner:'秘密識別碼'}]}):previous(url,init);
     WarmthGuests.roomContext=(room,actor,epoch)=>room==='bookclub'&&actor===id&&epoch==='now'?ctx:null;
     llm.get=()=>({name:'group-test',stream:async r=>{request=r;return reply;}});
     try{
       for(const [name,lines,target,output,source] of [
+        ['mixed',[owner,{...host,to_me:true},{...guest,to_me:false},{...other,to_me:false}],14,'可以借。'],
+        ['long',[{...owner,text:'想借的書，'+('叫什麼來著'.repeat(17))+'，綠色的海。'},...pages,end],47,'你說的是綠色的海。'],
+        ['newInvite',[host],14,'可以借。'],
+        ['bookBroken',[owner,host,other],14,'可以。'],
+        ['book',[{...owner,text:'海報'},host,other],14,'可以。'],
         ['host',[owner,host,other],14,'【讀者】這本我先幫你留到 20:30。\n小魚：我也去。'],
         ['self',[owner,other],12,'讀者：「明天到貨。」'],
         ['bot',[owner,guest],15,'[讀者] 這本裝訂比較牢。'],
@@ -149,6 +157,9 @@ try {
         ['echo',[{...host,text:'讀者，你能幫忙把這本新書留下來嗎？'}],14,'讀者，你能幫忙把這本新書留下來嗎！'],
         ['provider',[host],14,'作為一個 AI 語言模型，我可以為您列出選項。'],
         ['everyBot',[host,{...guest,text:'我也去。',id:17}],17,'我選新詩。',14],
+        ['toMe',[host,{...other,text:'帶什麼？',to_me:true}],14,'我帶書。'],
+        ['elsewhere',[host,{...other,text:'讀者，你也來嗎？',to_me:false}],14,'可以借。'],
+        ['otherAnswer',[host,{...guest,id:17,to_me:false}],14,'可以借。'],
         ['interruption',[host,{...guest,text:'我先去看看封面。',id:17}],17,'能借到星期六。',14],
         ['botCalled',[host,guest],15,'我會選詩集。',14],
         ['inline',[owner,host,other],14,'**讀者：**書留到 20:30。 **小魚：**我也去。'],
@@ -159,17 +170,31 @@ try {
         ['ordinary',[owner,host],14,'我的筆記：20:30 到。封面寫「夏天」'],
         ['mismatch',[{...host,who:'名字變更'}],14,'看封面我就知道了。']
       ]){
+        scopeBook=name==='book'?{book:'每週六集合。\n\n【話題｜雜誌、書】\n本期叫遠洋。\n\n【話題｜海報】\n主題是潮汐。\n\n【話題｜店長】\n只在花園見面。',
+          book_parts:{base:'每週六集合。',topics:[{keys:['雜誌','書'],body:'本期叫遠洋。'},
+            {keys:['海報'],body:'主題是潮汐。'},{keys:['店長'],body:'只在花園見面。'}]}}:{};
+        if(name==='bookBroken')scopeBook={book:'不同版本',book_parts:{base:'A',topics:[]}};
+        ctx.roster=name==='newInvite'?[-1]:[2];
         ctx.every=['latest','open','everyBot'].includes(name);scope=lines;reply=output;request=null;
         const res=await window.fetch('/api/link/reply',{method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({characterId:id,roomId:'bookclub',messageId:target,origin:source,epoch:'now',
             owner:'偽造主人',ctx:{style:'假人設'},book:'假的世界書',lines:[{id:10,text:'已撤回的引用'}]})});
         const payload=await res.json(),text=request?.messages[0].content||'',sys=request?.system||'';
+        if(name==='bookBroken'){
+          if(res.status!==409||request||payload.text!==null||!payload.error?.includes('世界書'))throw new Error('bad projection reached generation');
+          continue;
+        }
         result[name]={reply:payload.text,seen:payload.seen,fast:!!request?.fast,
+          selected:['每週六集合。','本期叫遠洋。','主題是潮汐。','只在花園見面。'].map(s=>(sys+text).includes(s)),
           target:/回應(.+?)剛剛說的/.exec(text)?.[1],ahead:text.includes('小雪（AI 角色）已經先接了'),
           focus:sys.split('這次的對象是').at(-1),
           owner:sys.includes('「小夏」是你的邀請人')&&sys.includes('小夏班長'),
-          host:sys.includes('「小夏（成員2）」是其他真人、群主')&&sys.includes('寫作社搭檔'),
-          guest:sys.includes('「小雪」是AI，由「小魚」帶來')&&sys.includes('同事'),
+          host:sys.includes('「小夏（成員2）（群主）」')&&sys.includes('管理這個群的真人')&&sys.includes('寫作社搭檔'),
+          ties:['小夏班長','寫作社搭檔','同事','隔壁花店老闆'].map(v=>sys.split(v).length-1),
+          guest:(sys.includes('「小雪」是AI，由「小魚」帶來')||sys.includes('「小雪（AI 角色）」，由「小魚」帶來的 AI'))&&sys.includes('同事'),
+          separate:text.includes('略過其他角色的點名問答')&&!text.includes('改叫我店長')&&!text.includes('你覺得呢？'),
+          compact:text.includes('【略去部分訊息】')&&text.includes('綠色的海。')&&text.includes('舊話題 16 '),
+          promptLength:Array.from(text).length,omitted:(sys+text).includes('隔壁花店老闆'),
           referred:text.includes('引用小夏（帶你來的人）「有沒有新書？」'),
           tone:sys.includes('偏正經')&&sys.includes('有主見就直說')&&sys.includes('挑書時有點挑剔'),
           leaked:/未參與本段的成員|秘密識別碼|私下關係|私下稱呼|私下口頭禪|偽造主人|假人設|假的世界書|已撤回的引用/.test(sys+text)};
@@ -177,7 +202,21 @@ try {
     }finally{WarmthGuests.roomContext=earlier;window.fetch=previous;}
     return result;
   });
-  for(const [name,r] of Object.entries(roles))assert.ok(r.fast&&r.owner&&r.guest&&r.tone&&!r.leaked,name+JSON.stringify(r));
+  for(const [name,r] of Object.entries(roles))assert.ok(r.fast&&r.owner&&r.guest===(!['mixed','newInvite'].includes(name))&&r.tone&&!r.leaked,name+JSON.stringify(r));
+  assert.deepEqual(roles.book.selected,[true,true,true,false],'only the actual target and direct quote select topics');
+  assert.equal(roles.book.reply,'可以。');
+  assert.deepEqual(roles.mixed.ties,[1,1,0,0],'an omitted conversation does not bring its ties into this prompt');
+  assert.ok(roles.mixed.separate&&roles.mixed.host&&roles.mixed.referred);
+  assert.equal(roles.mixed.seen,16,'the database still checks the full input window');
+  assert.equal(roles.mixed.reply,'可以借。');
+  assert.deepEqual(roles.host.ties,[1,1,1,1],'the focused relationship is sent once');
+  assert.deepEqual(roles.self.ties,[1,0,1,1],'only verified speakers, owner and guest');
+  assert.deepEqual(roles.bot.ties,[1,0,1,0],'AI/AI relationship sent once');
+  assert.equal(roles.long.target,'小夏（成員2）（群主）');
+  assert.ok(roles.long.compact&&!roles.long.omitted&&roles.long.promptLength<1200);
+  assert.equal(roles.long.seen,47);
+  assert.ok(roles.host.omitted,'included speaker has their own role');
+  assert.ok(!roles.newInvite.guest,'a different invitation with the same name cannot pick up a prior tie');
   assert.equal(roles.host.target,'小夏（成員2）（群主）');
   assert.ok(roles.host.host&&roles.host.referred);
   assert.equal(roles.host.reply,'這本我先幫你留到 20:30。');
@@ -207,6 +246,10 @@ try {
   assert.match(roles.bot.focus,/小魚.*帶來的 AI.*同事/);
   assert.doesNotMatch(roles.host.focus,/小夏班長|同事/);
   assert.doesNotMatch(roles.mismatch.focus,/寫作社搭檔/);
+  assert.equal(roles.toMe.target,'小魚（其他成員）');
+  assert.equal(roles.elsewhere.target,roles.host.target);
+  assert.equal(roles.otherAnswer.target,roles.host.target);
+  assert.ok(!roles.otherAnswer.ahead);
   assert.equal(roles.interruption.target,'小夏（成員2）（群主）','an unrelated AI must not replace the human caller during a rewrite');
   assert.ok(roles.interruption.ahead);
   assert.equal(roles.botCalled.target,'小雪（AI 角色）');

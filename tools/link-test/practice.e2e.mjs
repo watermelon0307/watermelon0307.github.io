@@ -1,0 +1,599 @@
+// Requires a throwaway local Auth/PostgREST/Realtime/Deno stack and a
+// local GGUF served by the loopback adapter. Never use a live account.
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { mkdir } from 'node:fs/promises'
+import { withLocalEdge } from '../casebook-test/loopback.mjs'
+import { openPeer, running, account } from './isolated.mjs'
+import { until } from '../casebook-test/web.mjs'
+
+const persona = '阿澄在手作社編紙船，收集彩色紙。口頭禪是「摺起來！」。討厭弄濕紙船。'
+const style = '常用摺紙來比喻，用繁體中文。'
+const labels = ['帶你入社的搭檔，叫「文姐」', '社團社長，叫「夏社長」', '新同學，叫「阿文」']
+const key = 'gtest23',
+  cfg = { key, charId: 'test_craft', name: '阿澄', every: false, away: false, reviewed: true }
+const base = process.env.LOCAL_SUPABASE_URL
+assert.match(base || '', /^http:\/\/127\.0\.0\.1:\d+$/)
+
+const width = Number(process.env.DIRECT_WIDTH || 390)
+const trialMode = process.env.PRACTICE_MODE || 'api'
+const world = '社團在紅磚教室一起做手工書。'
+async function run(lab) {
+  const host = await account('小夏')
+  let owner = await account('小文'),
+    peer = await account('小文')
+  for (const other of [owner, peer]) {
+    await host.rpc('request', { p_code: other.me.code })
+    const r = await other.rpc('requests')
+    await other.rpc('respond', { p_id: r.incoming[0].id, p_accept: true })
+  }
+  const room = (await host.rpc('group_create', { p_name: '放學手作社', p_ids: [owner.me.id, peer.me.id] }))
+    .room
+  const args = { p_room: room }
+  const personaTrial = ['character', 'reverse'].includes(trialMode)
+  if (personaTrial) {
+    const info = await host.rpc('room', args)
+    const twins = info.members.filter((m) => m.id !== host.me.id)
+    assert.equal(twins.length, 2)
+    if (twins[trialMode === 'character' ? 0 : 1].id !== owner.me.id) [owner, peer] = [peer, owner]
+  }
+  await owner.rpc('guest_set', { ...args, p_key: key, p_name: cfg.name })
+  const { epoch } = await host.rpc('ai', { ...args, p_book: world })
+  for (const u of [host, owner, peer]) await u.rpc('ai', { ...args, p_consent: true, p_expected: epoch })
+  assert.equal((await owner.rpc('ai', args)).enabled, true)
+  // Read only these disposable users' totals. The fixture grants SELECT
+  // to the isolated service process. No service key ever enters a page.
+  async function verifyMeter(caller, expected) {
+    assert.ok(process.env.LOCAL_SERVICE)
+    for (const who of [host, owner, peer]) {
+      const total = who === caller ? expected : 0
+      for (const [table, field] of [
+        ['warmth_usage', 'used'],
+        ['warmth_charges', 'cost'],
+      ]) {
+        const uid = who.session.user.id
+        const res = await fetch(
+          base +
+            '/rest/v1/' +
+            table +
+            '?select=' +
+            field +
+            '&cat=eq.chat&user_id=eq.' +
+            encodeURIComponent(uid),
+          {
+            redirect: 'error',
+            headers: {
+              apikey: process.env.LOCAL_ANON_KEY,
+              Authorization: 'Bearer ' + process.env.LOCAL_SERVICE,
+            },
+          },
+        )
+        assert.equal(res.status, 200, table)
+        const rows = await res.json()
+        assert.equal(
+          rows.reduce((sum, x) => sum + x[field], 0),
+          total,
+          table,
+        )
+        if (table === 'warmth_charges') assert.equal(rows.length, total)
+      }
+    }
+    console.log('✓', expected, 'unit(s) on the caller, matched receipts, zero on both other accounts')
+  }
+
+  const p = await openPeer(owner, width, { exactViewport: true })
+  const count = async () =>
+    (await peer.rpc('messages', args)).messages.filter((x) => x.kind === 'text' || x.kind === 'bot').length
+  const snapshot = () =>
+    p.evaluate(
+      (id) => localStorage.getItem('warmth.local.link.role.' + id[0] + '.' + id[1]),
+      [owner.me.id, room],
+    )
+  try {
+    const requests = [],
+      rpc = []
+    p.on('request', (r) => {
+      if (r.method() !== 'POST') return
+      if (r.url().endsWith('/v1/chat/completions')) {
+        const { warmth } = r.postDataJSON()
+        requests.push({
+          at: Date.now(),
+          purpose: warmth?.p,
+          kind: warmth?.k,
+          hasLength: !!warmth?.len,
+          pay: !!warmth?.pay,
+        })
+      }
+      const name = r.url().match(/\/rpc\/warmth_link_(\w+)$/)?.[1]
+      if (name) rpc.push(name === 'guest_review' ? name + ':' + r.postDataJSON().p_op : name)
+    })
+    const profile = await p.evaluate(
+      async ({ room, cfg, id, persona, style, labels }) => {
+        const { db } = YWVecMemApp,
+          now = Date.now()
+        db.setSetting('yw:initMode', 'none')
+        db.setSetting('angel:sim', false)
+        db.run(
+          "INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",
+          cfg.charId,
+          cfg.name,
+          JSON.stringify({
+            persona,
+            relation: 'PRIVATE_RELATION',
+            speech: { callUser: 'PRIVATE_NAME', notes: 'PRIVATE_STYLE', length: 'short' },
+            personality: { candor: 80 },
+            proactiveOff: true,
+          }),
+          now,
+          now,
+        )
+        db.run(
+          "INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",
+          'unrelated_private',
+          '小文',
+          JSON.stringify({ familyLock: true, persona: 'PRIVATE_FAMILY', proactiveOff: true }),
+          now,
+          now,
+        )
+        const people = WarmthGuests.roomPeers(await WarmthLink.room(room))
+        const stored = WarmthGuests.localProfile(id, room, cfg, {
+          wpm: 0,
+          style,
+          ties: Object.fromEntries(people.map((x) => [x.key, labels[x.me ? 0 : x.host ? 1 : 2]])),
+        })
+        localStorage.setItem('warmth.link.guest.' + id, JSON.stringify({ [room]: cfg }))
+        window.guestOutcomes = []
+        for (const k of ['sent', 'note'])
+          window.addEventListener('warmth:guest-' + k, () => guestOutcomes.push(k))
+        await WarmthGuests.sync()
+        return { stored, count: people.length, labels: new Set(people.map((x) => x.label)).size }
+      },
+      { room, cfg, id: owner.me.id, persona, style, labels },
+    )
+    assert.deepEqual(profile, { stored: true, count: 3, labels: 3 })
+    await p.waitForFunction(
+      ([r, c, e]) => WarmthGuests.roomContext(r, c.charId, e, [])?.key === c.key,
+      [room, cfg, epoch],
+      { timeout: 15000 },
+    )
+
+    // Select the same official destination a user can enable in Settings.
+    // The adapter and all inference traffic stay on loopback.
+    if (trialMode === 'first') {
+      await p.waitForFunction(() => localStorage.getItem('warmth.official.auto2') === 'done', null, {
+        timeout: 16000,
+      })
+      const ready = await p.evaluate(async () => {
+        const x = await (await fetch('/api/providers')).json()
+        return (
+          x.providers.length === 1 && x.defaultId === x.providers[0].id && x.providers[0].preset === 'warmth'
+        )
+      })
+      assert.equal(ready, true)
+      console.log('✓ Automatic setup registered the only available service as the default on a fresh profile')
+    } else assert.ok(await p.evaluate(() => YWOfficial.addProvider(true)))
+    const state = await snapshot()
+    const saved = async () => assert.equal(await snapshot(), state)
+    const trial = async (data) =>
+      p.evaluate(async (body) => {
+        const r = await fetch('/api/link/practice', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+        const detail = await r.json()
+        if (!r.ok) throw Error(detail.error)
+        return detail
+      }, data)
+    const roomInfo = await owner.rpc('room', args)
+    const roster = await p.evaluate((info) => WarmthGuests.roomPeers(info), roomInfo)
+    const mine = roster.find((x) => x.me),
+      other = roster.find((x) => x.id === peer.me.id)
+    assert.notEqual(mine.label, other.label)
+    if (personaTrial) assert.equal(other.label, trialMode === 'character' ? '小文（成員2）' : '小文')
+    const message = '阿澄，你平常怎麼叫我？'
+    const draft = {
+      characterId: cfg.charId,
+      roomId: room,
+      ownerId: owner.me.id,
+      guestKey: key,
+      guestName: cfg.name,
+      epoch,
+      ownerKey: mine.key,
+      targetKey: other.key,
+      ownerLabel: mine.label,
+      targetLabel: other.label,
+      message,
+      style,
+      mine: labels[0],
+      tie: labels[2],
+      includeBook: false,
+    }
+    const review = (draft) => trial({ op: 'review', draft })
+    const ask = (x, draft) => trial({ op: 'ask', ticket: x.ticket, proof: x.proof, confirm: true, draft })
+    const verify = async (i, nick, book = false) => {
+      assert.equal(lab.requests.length, i + 1)
+      const raw = JSON.stringify(lab.requests[i].messages)
+      for (const id of [room, owner.me.id, peer.me.id, host.me.id, epoch, key, labels[1]])
+        assert.ok(!raw.includes(id))
+      assert.equal(raw.includes(world), book)
+      assert.match(raw, /一律全年齡/)
+      assert.doesNotMatch(raw, /PRIVATE|【親情設定】|【風格偏好】|是使用者的家人/)
+      assert.ok(raw.includes(nick) && raw.includes(persona) && raw.includes(style))
+      assert.equal(requests.length, i + 1)
+      const { at, ...model } = requests[i]
+      assert.deepEqual(model, { purpose: 'chat', kind: 'link', hasLength: false, pay: false })
+      await saved()
+    }
+    if (trialMode === 'api' || trialMode === 'first') {
+      const preview = await review(draft)
+      assert.equal(preview.target, other.label)
+      assert.equal(preview.nickname, '阿文')
+      assert.equal(preview.mode, 'official')
+      assert.equal(preview.book, '')
+      assert.doesNotMatch(JSON.stringify(preview), /PRIVATE/)
+      assert.equal(requests.length, 0)
+      await assert.rejects(ask(preview, { ...draft, message: '變更了' }), /approval_ended/)
+      const x = await review(draft)
+      const reply = await ask(x, draft)
+      assert.match(reply.line, /阿文/)
+      await verify(0, '阿文')
+      assert.ok(lab.answers[0].includes(reply.line.replace(/[。！？]$/, '')))
+      console.log('✓ group peer', reply.line, reply.modelMs, 'ms')
+      await assert.rejects(ask(x, draft), /approval_ended/)
+      const d = { ...draft, includeBook: true, targetKey: mine.key, targetLabel: mine.label, tie: '' }
+      const mineView = await review(d)
+      assert.equal(mineView.book, world)
+      const ownLine = await ask(mineView, d)
+      await verify(1, '文姐', true)
+      assert.match(ownLine.line, /文姐/)
+      assert.ok(!JSON.stringify(lab.requests[1]).includes(labels[2]))
+      console.log('✓ inviter', ownLine.line, ownLine.modelMs, 'ms')
+      const canceled = await review(draft)
+      await host.rpc('ai', { ...args, p_consent: false, p_expected: epoch })
+      await assert.rejects(ask(canceled, draft), /(consent|role|profile)_changed/)
+      await verifyMeter(owner, 2)
+    } else {
+      assert(['ui', 'lite', 'interrupt', 'character', 'reverse', 'own', 'member'].includes(trialMode))
+      const frame = p.frameLocator('iframe[src*="Link.html"]').last()
+      const q = (s) => frame.locator(s),
+        panel = q('#lksheet.on .lk-practice')
+      const stage = async (name) => {
+        try {
+          await q('#lksheet.on .lk-practice[data-step="' + name + '"]').waitFor({
+            timeout: name === 'result' ? 96500 : 13000,
+          })
+        } catch (e) {
+          console.log(
+            'expected',
+            name,
+            'saw',
+            await panel
+              .first()
+              .getAttribute('data-step', { timeout: 700 })
+              .catch(() => null),
+          )
+          for (const selector of ['.lk-problem', '#lktoast', '#lksh-t'])
+            console.log(
+              selector,
+              (
+                await q(selector)
+                  .first()
+                  .textContent({ timeout: 650 })
+                  .catch(() => '')
+              )?.slice(0, 92),
+            )
+          throw e
+        }
+      }
+      const click = (key) => panel.locator('[data-trial="' + key + '"]').tap()
+      const line = panel.locator('textarea'),
+        target = panel.locator('select'),
+        box = panel.locator('input[type=checkbox]')
+      const shot = async (label, node = panel) => {
+        if (['example', 'peer', 'inviter'].includes(label))
+          await p.locator('.ywc.on').waitFor({ state: 'hidden', timeout: 5000 })
+        await node.evaluate(async (el) => {
+          await document.fonts.ready
+          const finite = el.ownerDocument.getAnimations().filter((a) => {
+            const end = a.effect?.getComputedTiming()?.endTime
+            return a.playState === 'running' && Number.isFinite(end) && end <= 1300
+          })
+          await Promise.allSettled(finite.map((a) => a.finished))
+        })
+        const pos = await node.boundingBox()
+        assert.ok(
+          pos && pos.x >= -1 && pos.y >= -1 && pos.x + pos.width <= width + 1 && pos.y + pos.height <= 845,
+          label + ' ' + JSON.stringify(pos),
+        )
+        const overflow = await node.evaluate((el) =>
+          [el, ...el.querySelectorAll('button,.lk-sample,p')]
+            .filter((c) => c.scrollWidth > c.clientWidth + 1)
+            .map((c) => [c.className || c.id || c.tagName, c.scrollWidth, c.clientWidth]),
+        )
+        assert.deepEqual(overflow, [], label + ' ' + JSON.stringify(overflow))
+        const dir = process.env.PRACTICE_SHOTS
+        if (!dir) return
+        await mkdir(dir, { recursive: true })
+        await p.screenshot({
+          path: join(
+            dir,
+            'practice-' +
+              (process.env.TABLE_WEBKIT === '1' ? 'w' : 'c') +
+              width +
+              '-' +
+              trialMode +
+              '-' +
+              label +
+              '.png',
+          ),
+          animations: 'disabled',
+          scale: 'css',
+        })
+      }
+      await p.evaluate(() => WarmthOS.nav('Link.html', {}))
+      await q('#lk-home .lk-row.room[data-id="' + room + '"]').tap()
+      await q('button[data-a=scope]').filter({ hasText: 'AI 已授權' }).waitFor()
+      await shot('room', q('#lkroot'))
+      const card = async () => {
+        await q('.lk-guest[data-owner="' + owner.me.id + '"]').tap()
+        await q('#lksheet.on [data-f=profile]').tap()
+      }
+      await card()
+      const trigger = q('#lksheet.on [data-f=practice]')
+      const voice = q('#lksheet.on textarea[aria-label="群內說話習慣"]')
+      const unsaved = style + '多用短句。'
+      await voice.fill(unsaved)
+      await voice.blur()
+      await q('#lksheet.on [aria-label="選擇群內對象"]').selectOption({ label: other.label + ' · 成員' })
+      assert.equal(await q('#lksheet.on [aria-label="與對方的關係和稱呼"]').inputValue(), labels[2])
+      await trigger.scrollIntoViewIfNeeded()
+      await shot('open', q('#lksheet.on .lk-sh-b'))
+      await trigger.tap()
+      await stage('draft')
+      assert.equal(await target.inputValue(), '0')
+      assert.equal(await panel.locator('[data-trial=review]').isDisabled(), true)
+      assert.equal(await box.isChecked(), false)
+      const selectOther = async () => {
+        const id = await target.evaluate(
+          (el, value) => [...el.options].find((o) => o.textContent === value + ' · 成員')?.value,
+          other.label,
+        )
+        assert.ok(id)
+        await target.selectOption(id)
+      }
+      await selectOther()
+      await line.fill(message)
+      await line.blur()
+      await shot('draft')
+      await click('review')
+      await stage('review')
+      const shown = await panel.innerText()
+      for (const disclosed of [
+        other.label,
+        mine.label,
+        persona,
+        unsaved,
+        labels[0],
+        labels[2],
+        '阿文',
+        message,
+        '模型',
+      ])
+        assert.ok(shown.includes(disclosed), disclosed)
+      assert.ok(!shown.includes(world))
+      assert.ok(!shown.includes(labels[1]))
+      assert.doesNotMatch(shown, /PRIVATE/)
+      assert.equal(requests.length, 0)
+      await shot('review')
+      await click('edit')
+      await stage('draft')
+      assert.equal(await line.inputValue(), message)
+      await click('back')
+      await trigger.waitFor()
+      assert.equal(await voice.inputValue(), unsaved)
+      await saved()
+      await trigger.tap()
+      await stage('draft')
+      assert.equal(await line.inputValue(), '')
+      await selectOther()
+      await line.fill(message)
+      await click('review')
+      await stage('review')
+      await panel.evaluate((el) => (el.scrollTop = el.scrollHeight))
+      await shot('consent')
+      assert.equal(requests.length, 0)
+      if (trialMode === 'ui') {
+        await click('ask')
+        await stage('asking')
+        await shot('sending')
+        await stage('result')
+        await verify(0, '阿文')
+        const reply = await panel.locator('.spoken p').textContent()
+        assert.match(reply, /阿文/)
+        assert.ok(JSON.stringify(lab.requests[0].messages).includes(unsaved))
+        assert.ok(lab.answers[0].includes(reply.replace(/[。！？]$/, '')))
+        await shot('peer')
+        await click('another')
+        await stage('draft')
+        assert.equal(await line.inputValue(), message)
+        assert.equal(await box.isChecked(), false)
+        await target.selectOption('0')
+        await box.check()
+        await click('review')
+        await stage('review')
+        assert.ok((await panel.innerText()).includes(world))
+        assert.ok(!(await panel.innerText()).includes(labels[2]))
+        await click('ask')
+        await stage('result')
+        await verify(1, '文姐', true)
+        assert.match(await panel.locator('.spoken p').textContent(), /文姐/)
+        await shot('inviter')
+        await click('back')
+        assert.equal(await voice.inputValue(), unsaved)
+        await verifyMeter(owner, 2)
+        console.log(
+          '✓ Unsaved edits on both private replies, group book opt-in, measured time, correct labels, no posting',
+        )
+      } else if (trialMode === 'interrupt') {
+        let release, reached
+        const wait = new Promise((resolve) => {
+          release = resolve
+        })
+        const ready = new Promise((resolve) => {
+          reached = resolve
+        })
+        lab.hold(() => {
+          reached()
+          return wait
+        })
+        try {
+          await click('ask')
+          await stage('asking')
+          await until(() => lab.answers.length === 1, 90000)
+          await ready
+          await click('stop')
+          await stage('draft')
+          assert.match(await panel.innerText(), /不會自動重試/)
+          assert.equal(await line.inputValue(), message)
+          await click('back')
+          await trigger.waitFor()
+          assert.equal(await voice.inputValue(), unsaved)
+        } finally {
+          release()
+        }
+        await trigger.tap()
+        await stage('draft')
+        await line.fill('這句只在核對時出現')
+        await click('review')
+        await stage('review')
+        assert.equal(await panel.locator('.spoken p').innerText(), '這句只在核對時出現')
+        await p.evaluate(() => WarmthOS.home())
+        await until(() =>
+          p.evaluate(
+            () =>
+              ![...document.querySelectorAll('iframe[src*="Link.html"]')].some((f) =>
+                f.contentDocument?.querySelector('.lk-practice'),
+              ),
+          ),
+        )
+        assert.equal(requests.length, 1)
+        assert.equal(lab.requests.length, 1)
+        console.log(
+          '✓ Stopped the pending delivery. No late result or automatic retry. Covering Link discarded the next approval.',
+        )
+      } else if (personaTrial) {
+        await click('edit')
+        await stage('draft')
+        await line.fill('手作課上最愛做什麼？如果碰上下雨天呢？')
+        await panel.evaluate(() => {
+          const call = WOS.api
+          WOS.api = async (path, params) => {
+            const result = await call(path, params)
+            if (path === '/api/link/practice' && params?.body?.op === 'ask') window.received = result.line
+            return result
+          }
+        })
+        await click('review')
+        await stage('review')
+        await click('ask')
+        await stage('result')
+        const reply = await panel.locator('.spoken p').textContent()
+        await verify(0, '阿文')
+        assert.ok(JSON.stringify(lab.requests[0].messages).includes(unsaved))
+        assert.match(reply, /紙|船|摺/)
+        assert.doesNotMatch(reply, /文姐|夏社長|PRIVATE|主人/)
+        const received = await panel.evaluate(() => window.received)
+        // The normal room filter trims line ends, including Markdown hard breaks.
+        // The UI itself must preserve every character returned by Core.
+        assert.equal(reply, received)
+        assert.equal(received, lab.answers[0].replace(/[ \t]+$/gm, ''))
+        await shot('example')
+        await verifyMeter(owner, 1)
+        console.log('✓ In-character question on a real model:', reply)
+      } else if (trialMode === 'member') {
+        // Free membership does not authorize a character-bound custom model.
+        assert.equal(await p.evaluate(async () => (await YWOfficial.quota(true)).limits.ownApi), false)
+        await p.evaluate(async (cfg) => {
+          const { db } = YWVecMemApp
+          const saved = await fetch('/api/providers', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              kind: 'openai',
+              name: 'Local Lab',
+              baseUrl: 'https://knowledge.inference.invalid/v1',
+              model: 'local-knowledge',
+              apiKey: 'local-only',
+            }),
+          })
+          const { id } = await saved.json()
+          if (!id) throw Error('local provider')
+          const d = JSON.parse(db.get('SELECT data FROM characters WHERE id=?', cfg.charId).data)
+          db.run(
+            'UPDATE characters SET data=? WHERE id=?',
+            JSON.stringify({ ...d, model: { providerId: id } }),
+            cfg.charId,
+          )
+        }, cfg)
+        await click('edit')
+        await stage('draft')
+        await click('review')
+        await panel.locator('[role=alert]').waitFor()
+        assert.match(await panel.innerText(), /目前沒有可用的群聊模型/)
+        assert.equal(requests.length, 0)
+        await verifyMeter(owner, 0)
+        console.log(
+          '✓ Ineligible bound provider was blocked without sending the draft to a fallback service.',
+        )
+      } else if (trialMode === 'own') {
+        // The disposable fixture creates a test account with an eligible plan.
+        assert.equal(await p.evaluate(async () => (await YWOfficial.quota(true)).limits.ownApi), true)
+        await lab.intercept(p)
+        await lab.connect(p)
+        await click('ask')
+        await stage('draft')
+        assert.match(await panel.innerText(), /模型設定已改變/)
+        assert.equal(requests.length, 0)
+        await click('review')
+        await stage('review')
+        assert.match(await panel.innerText(), /自訂服務.*Local Lab/)
+        await click('ask')
+        await panel.locator('[role=alert],.spoken').first().waitFor({ timeout: 97000 })
+        if (await panel.locator('[role=alert]').count())
+          throw Error((await panel.innerText()).slice(0, 96) + ' calls ' + lab.requests.length)
+        await stage('result')
+        assert.equal(lab.requests.length, 1)
+        assert.ok(JSON.stringify(lab.requests[0].messages).includes(unsaved))
+        assert.match(await panel.locator('.spoken p').textContent(), /阿文/)
+        await verifyMeter(owner, 0)
+        console.log(
+          '✓ Switching model destinations invalidated approval. Real custom provider, no official charge.',
+        )
+      } else {
+        await host.rpc('ai', { ...args, p_consent: false, p_expected: epoch })
+        await click('ask')
+        await panel.waitFor({ state: 'detached' })
+        assert.equal(requests.length, 0)
+        await verifyMeter(owner, 0)
+        console.log('✓ Cancelled review preserved the edit. Revoked consent prevented generation.')
+      }
+    }
+    assert.equal(await count(), 0)
+    await saved()
+    assert.equal(owner.errors, 0)
+    assert.deepEqual(
+      rpc.filter(
+        (k) =>
+          ['begin_turn', 'guest_profile', 'direct_guest', 'guest_card', 'send', 'bot'].includes(k) ||
+          (k.startsWith('guest_review:') && k !== 'guest_review:read'),
+      ),
+      [],
+    )
+    console.log('✓ isolated Auth, no message, profile change, reservation or away write')
+  } finally {
+    await Promise.all(running.map((b) => b.close()))
+  }
+}
+if (process.env.LOCAL_GENERATION === '1') await withLocalEdge(run)
+else await run(null)

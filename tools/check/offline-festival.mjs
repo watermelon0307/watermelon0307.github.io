@@ -3,11 +3,14 @@
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
+import {visuals,rehearse} from './offline-cues.mjs';
 import {script} from '../festival-test/story.mjs';
 
 const id=randomUUID();
-const files=['os/Festival.html',...['app.mjs','views.mjs','scene.mjs','copy.mjs','session.mjs','strings.mjs','styles.css'].map(n=>'os/festival/'+n)];
-const shared=['os/link-api.js','os/shared/live.mjs','os/shared/markup.mjs','os/shared/uuid.mjs','os/air/music.mjs',
+const files=['os/Festival.html',...['app.mjs','views.mjs','scene.mjs','copy.mjs','session.mjs','strings.mjs','styles.css',
+  'rill.mjs','rill-control.mjs','rill-views.mjs','rill-player.mjs','rill-score.mjs','shoal.mjs'].map(n=>'os/festival/'+n)];
+const shared=['yw-stage.js','os/stage/cues.mjs','os/stage/showcase.mjs','os/stage/cues.css','os/stage/ambience.mjs','os/stage/figures.mjs',
+  'os/link-api.js','os/shared/live.mjs','os/shared/markup.mjs','os/shared/uuid.mjs','os/air/music.mjs',
   'os/air/program.mjs','os/air/session.mjs','os/stage/cast.mjs','os/stage/media.mjs','os/stage/backdrop.mjs','os/stage/strings.mjs'];
 async function visit(page){
   await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
@@ -23,12 +26,12 @@ export async function prepare(page,old){
   const f=await visit(page),local=script();
   local.roles[0].part='PRIVATE_552';
   await f.locator('#main').evaluate((el,body)=>el.ownerDocument.defaultView.WOS.api('/api/core/stage',{body}),
-    {id,cast:[],script:local,rev:0,version:0,title:'離線演出的星光'});
+    {id,cast:[],script:local,visual:visuals(),rev:0,version:0,title:'離線演出的星光'});
   await page.evaluate(()=>__yuwenLocal.flush());
   await page.waitForFunction(async old=>!!await caches.match('/os/Festival.html',{cacheName:'yw-pages-'+old})||
     !!await caches.match('/os/Festival.html',{cacheName:'yw-shell-'+old}),old);
 }
-export async function rollback(page){
+export async function rollback(page,updated=false){
   const calls=[];
   const sent=r=>{if(r.url().includes('warmth_link_'))calls.push(r.method());};
   page.on('request',sent);
@@ -40,7 +43,20 @@ export async function rollback(page){
     const body=await f.locator('dialog[open] .book').innerText();
     assert.match(body,/站前的貓/);assert.doesNotMatch(body,/PRIVATE_552/);
     assert.equal(await f.locator('[data-act=vote],[data-act=show]').count(),0);
+    if(updated)await rehearse(f);
     await f.locator('dialog[open] [data-act=close]').first().click();
+    if(updated){
+      await f.locator('#top [data-act=back]').click();
+      await f.locator('[data-act=rill-sample]').click();
+      const tv=f.locator('#sheet .tide-tv');
+      await tv.locator('[data-slogan]').filter({hasText:'潮汐信箱'}).waitFor();
+      await tv.locator('[data-act=rill-audio]').click();
+      await tv.locator('[data-act=rill-audio][aria-pressed=true]').waitFor();
+      await f.locator('[data-act=rill-change][data-id="sky.2"]').click();
+      await tv.locator('[data-credit]').filter({hasText:'雨港'}).waitFor();
+      assert.equal(await f.locator('[data-act=rill-ai],[data-act=rill-cast]').count(),0);
+      await f.locator('dialog[open] [data-act=close]').first().click();
+    }
     assert.deepEqual(calls,[]);
   }finally{page.off('request',sent);}
 }
@@ -60,8 +76,8 @@ export async function verify(page,build,boot){
     const body=await readFile(new URL('../../'+path,import.meta.url));
     assert.equal(hash,createHash('sha256').update(body).digest('hex'),path);
   }
-  await rollback(page);
+  await rollback(page,true);
   await boot();
-  await rollback(page);
+  await rollback(page,true);
   return {checked:Object.keys(hashes).length};
 }

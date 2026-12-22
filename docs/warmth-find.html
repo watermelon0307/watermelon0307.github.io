@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#283e61">
+<meta name="description" content="從餘溫主畫面搜尋 App、角色、檔案和可見私聊，回到原文或重新查詢。">
+<title>餘溫｜主畫面搜尋</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#283e61;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#355b97}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#eef3fc;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#apps">入口</a><a href="#all">全部</a><a href="#roles">角色</a><a href="#files">檔案</a><a href="#messages">訊息</a><a href="#expired">重查</a>
+</div></nav>
+<main>
+<section id="apps">
+<header><span>餘溫　WARMTH OS</span><span>01 / 06</span></header>
+<h1>從主畫面開始找</h1>
+<p>點主畫面右上角的<b>放大鏡</b>。預設只搜尋 App。輸入「聊天」就能找入口，點<b>完成</b>收起面板。</p>
+<figure><img src="warmth-find/apps.png" width="390" height="844" alt="放大鏡展開搜尋面板，App 分頁下方列著聊天與社交和生活應用。"></figure>
+<p class="note">第一次開啟時，「App」已選取。要顯示私聊片段，請自行切到「訊息」或「全部」。</p>
+<footer><span>主畫面搜尋 · 手機操作圖</span><a href="#all">試試看「海」</a></footer>
+</section>
+<section id="all">
+<header><span>餘溫　WARMTH OS</span><span>02 / 06</span></header>
+<h2>記得一個字也能找</h2>
+<p>切到<b>全部</b>，輸入「海」。除了 App，還能看到目前身分的角色、檔名和私聊片段。相符的字會標出來。</p>
+<figure><img src="warmth-find/all.png" width="390" height="844" alt="全部搜尋同時列出澄海、海岸散步路線和關於海浪的私聊。"></figure>
+<p class="note">角色、檔案和訊息各先列三筆。有更多時，點「顯示更多」進入該分頁，保留原來的關鍵字。</p>
+<footer><span>主畫面搜尋 · 手機操作圖</span><a href="#roles">分清同名角色</a></footer>
+</section>
+<section id="roles">
+<header><span>餘溫　WARMTH OS</span><span>03 / 06</span></header>
+<h2>打開角色的生命檔案</h2>
+<p>切到<b>角色</b>，看名稱和建立時間。這裡有兩位「海音」，點其中一位，就能進入對應的生命檔案。</p>
+<figure><img src="warmth-find/roles.png" width="390" height="844" alt="角色搜尋結果中有澄海，以及編號一與二的兩位海音。"></figure>
+<p class="note">編號只用來分辨這次清單裡的同名角色。若對方被隱藏、封鎖或已移除好友，就不會列出。</p>
+<footer><span>主畫面搜尋 · 手機操作圖</span><a href="#files">找那本手帳</a></footer>
+</section>
+<section id="files">
+<header><span>餘溫　WARMTH OS</span><span>04 / 06</span></header>
+<h2>用檔名找到速寫</h2>
+<p>切到<b>檔案</b>，在名稱下方確認資料夾，再點「海邊的速寫」。點到資料夾則直接進入該層。</p>
+<figure><img src="warmth-find/files.png" width="390" height="844" alt="兩筆同樣有海的文件，下面標著檔案類型和各自的資料夾。"></figure>
+<p class="note">這裡搜尋名稱，不讀取內文。回收站內的資料夾及內容不會出現。有編輯視窗時，先處理原稿。</p>
+<footer><span>主畫面搜尋 · 手機操作圖</span><a href="#messages">回到聊天</a></footer>
+</section>
+<section id="messages">
+<header><span>餘溫　WARMTH OS</span><span>05 / 06</span></header>
+<h2>從片段回到對話</h2>
+<p>點<b>訊息</b>，對照角色、時間和前後文。「我」標出自己說的話。點一筆回到原訊息，較久的內容會開原文卡片。</p>
+<figure><img src="warmth-find/messages.png" width="390" height="844" alt="澄海的聊天中有三筆提到海的片段，中間一筆標為我。"></figure>
+<p class="note">先支援本機私聊文字與已有的語音逐字稿，略過靜默、封存、撤回或已隱藏的訊息。多人群聊搜尋開發中。</p>
+<footer><span>主畫面搜尋 · 手機操作圖</span><a href="#expired">資料有變化時</a></footer>
+</section>
+<section id="expired">
+<header><span>餘溫　WARMTH OS</span><span>06 / 06</span></header>
+<h2>結果變了，再查一次</h2>
+<p>若遇到修改、移入回收站或結果過期，點<b>重新搜尋</b>。點搜尋欄的<b>×</b>清空，或按<b>完成</b>離開。</p>
+<figure><img src="warmth-find/expired.png" width="390" height="844" alt="搜尋速寫時原檔案已移走，舊結果已收起，畫面提供重新搜尋。"></figure>
+<p class="note">關閉後不保留搜尋字詞或結果。中斷網路前，先開過「生命檔案」和「檔案」，讓這台裝置備妥相關頁面。</p>
+<footer><span>主畫面搜尋 · 手機操作圖</span><a href="../index.html">開啟餘溫</a></footer>
+</section>
+</main>
+</body>
+</html>

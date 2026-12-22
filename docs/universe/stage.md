@@ -2,6 +2,31 @@
 
 這是 WARMTH STUDIO 的劇本編輯器與分支播放器。入口在「小劇場 → 分鏡劇場」、「工作空間 → 檔案」和角色的「形象 → 角色造型」。
 
+[手機操作圖解](../warmth-wardrobe.html) · [造型與選角更新](../warmth-v1.6.46-release.md)
+
+[編輯與修復圖解](../warmth-look-edit.html) · [更新範圍和注意事項](../warmth-v1.6.47-release.md)
+
+## 更新同一套造型
+
+在「形象 → 角色造型 → 管理」改名、替換立繪，或把調好的同類型模型設定存回原來的造型。先核對預覽和目前可見的劇本，再確認。劇本下次載入會用新外觀，不需要重選演員。還原會交換本版和上一版，名稱與演出進度保留。每套只保留一個舊版本。清除上一版無法復原。
+
+模型遺失時，可先勾「只加入模型庫，保留通話形象」再匯入。在造型預覽或「預覽上一版」分別重新連結同類型模型。換了模型，原有部件和表情可能無法重現。上下兩版都只保存模型參照和外觀設定。立繪則各自保存一份經重新編碼的 PNG。
+
+### 本機介面、升級與衝突
+
+- `GET /api/characters?view=avatar` 回傳可供選擇的角色摘要，單人覆核帶 `who`，不傳回完整人設、封鎖理由或對話內容。角色和檔案的驗證仍由目前身分的本機 API 處理。
+- `POST /api/core/stage/looks/usage` 收到角色編號、造型編號和角色身分標記，核對目前角色與選角。只傳回可見劇本總數、至多三個名稱與核對用版本。垃圾桶內的劇本和目錄底下的文件一併排除。角色無法演出時，回傳 `available: false`，不披露名稱或數量。切換角色或引用清單有變動時，重新開啟再確認。
+- 舊造型初次更新才遷移素材。在同一筆 IndexedDB 交易內讀取架上版本、核對模型、保留舊版、寫入新版和索引。交易中斷會回滾。劇本存於 SQLite，變更造型不改寫劇本。介面會在送出前再次比對引用範圍，兩個資料庫沒有共用交易鎖。其他視窗在最後核對後仍可能變更檔案，重新開啟可查看最新引用。
+- 登出、更換身分、移除角色會收起編輯畫面。只有叫出系統選圖器時才暫存被遮住的表單，回來後核對角色和造型版本。這不會授予裝置相簿或相機的背景權限。
+
+## 演員與造型的歸屬
+
+每次選角會核對身分、角色編號、建立時間和刪除紀錄。重新建立同名角色不會接手原演員的造型、通話背景、聲音或試寫內容。分鏡劇場會保留原本的舞台名、台詞、進度和其他演員。若演員欄顯示「不指定演員」，請依需要重新選角。匯出時只分享劇本內容，不帶私人選角或模型檔。
+
+舊版尚未記下角色識別資料時，程式會檢查角色與檔案日期，以及目前能查到的刪除紀錄。讀取造型時核對清單，首次儲存時才遷移索引，不複製大型模型。若舊存檔沒有足夠紀錄，請自行確認原始演員。這些檢查無法推算未曾記錄的歷史。
+
+模型庫裡的檔案可以手動共用。刪模型前會列出受影響的角色，在確認時核對使用名單。設定無法安全寫入時會中止模型刪除。瀏覽器資料被手動清除、裝置故障或意外斷電仍可能造成資料遺失，請另存模型原檔。
+
 ## 寫一段有兩個結局的故事
 
 1. 按「新劇本」填入名稱。從「選角」加入兩個角色。各自填入舞台名、劇中身分、個性和關係。可以只寫舞台名，也可以從目前身分的角色庫選演員。同名演員旁會列出序號，選好的人會從其他選單移除。
@@ -42,16 +67,20 @@
 | 請求 | 驗證 |
 | --- | --- |
 | `GET /api/core/stage` | 以目前身分搜尋、分頁，只顯示可見劇本 |
-| `GET /api/core/stage/actors` | 回傳可參與的角色名稱、建立時間、編號、語音可用性 |
+| `GET /api/core/stage/actors` | 回傳可參與的角色名稱、建立時間、編號、語音可用性和本機選角識別碼 |
 | `GET /api/core/stage/actors/:cid` | 單一角色的本機頭像。試寫時以 `style=1` 取語氣摘錄，使用前由本人確認 |
+| `POST /api/core/stage/actors/:cid/review` | 核對名稱、建立時間和選角識別碼。角色已更換回傳 409，不提供頭像、聲音或語氣。舊選角缺少識別碼時需要額外核對刪除紀錄 |
 | `GET /api/core/stage/:id` | 取該版本的劇本、有效選角、可演出性和進度 |
 | `POST /api/core/stage` | 先驗證格式與選角，於同一筆交易內儲存正文和私有狀態。版本不符拒絕寫入 |
 | `POST /api/core/stage/:id/step` | 驗證檔案版本、進度版次、按鍵與分支。遺失回應時，重送同一步不會額外前進 |
 
 ## 可重現驗收
 
+- 在 `tools/check/` 分別執行 `node wardrobe-versions.e2e.mjs`、`node wardrobe-usage.e2e.mjs`、`node wardrobe-editor.e2e.mjs`、`node wardrobe-photo-edit.e2e.mjs` 和 `node wardrobe-picker.e2e.mjs`，核對預覽、版本交換、修復、劇本引用、滿額編輯與手機選檔事件順序。`LOOK_EDIT_GUIDE=1 node club-guide.e2e.mjs` 核對六頁手機圖解。
 - 在 Node 22.13 以上執行 `node tools/check/stage.test.mjs` 測試分支、內容限制、重送、復原和撤銷。
 - 安裝專案的 Playwright 測試環境後，執行 `node tools/check/stage.e2e.mjs`、`node tools/check/wardrobe.e2e.mjs` 和 `node tools/check/stage-guard.e2e.mjs`。可設 `CHECK_WEBKIT=1` 用 WebKit 觸控模式。模型測試會截取本地測試供應商的輸入，沒有向付費服務請求生成。
+- 執行 `node tools/check/stage-role.e2e.mjs`、`node tools/check/stage-reader.e2e.mjs` 和 `node tools/check/stage-dispatch.e2e.mjs`，檢查同名重建、取消權限、朗讀停止和延遲回覆。
+- 在 `tools/check/` 分別執行 `node wardrobe-role.e2e.mjs`、`node wardrobe-pending.e2e.mjs`、`node wardrobe-viewer.e2e.mjs`、`node wardrobe-legacy.e2e.mjs`、`node wardrobe-storage.e2e.mjs`、`node wardrobe-review.e2e.mjs` 和 `node wardrobe-scale.e2e.mjs`，驗證舊版造型、儲存故障、載入中刪除、確認前角色異動、未存草稿與 500 位角色的資料庫讀取次數。
 - `node tools/check/stage-load.e2e.mjs` 驗證長劇本的進度更新和事件隱私。數字為該測試裝置的本機 API 延遲，不含渲染或模型。
 - `node tools/table-test/portable.e2e.mjs` 使用三份隔離資料驗證明確選擇的存檔切換、檔案備份及還原。
 - `OFFLINE_STAGE=1 node tools/check/offline-upgrade.e2e.mjs` 驗證中斷升級和斷網重啟。可用 `OFFLINE_BASE` 指向前一版程式。

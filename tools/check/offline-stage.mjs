@@ -7,12 +7,12 @@ import {robot} from './stage-model.mjs';
 
 const viewer='vendor/three-vrm/three-vrm.bundle.min.js';
 const files=['os/Avatar.html','os/Theater.html','os/Stage.html','os/avatar-stage.html',
-  'os/avatar.js?v=20261218a','os/avatar.css?v=20261218a','os/avatar-store.js?v=20261218a',
-  'os/avatar-stage.js?v=20261218a','os/l2d-emotion.js','os/wardrobe.js',
+  'os/avatar.js?v=20261221looks','os/avatar.css?v=20261221looks','os/avatar-store.js?v=20261221looks',
+  'os/avatar-stage.js?v=20261221role','os/l2d-emotion.js','os/wardrobe.js?v=20261221looks',
   'os/theater.js?v=20261218b','os/theater.css?v=20261207a','yw-stage.js','yw-files.js','os/Files.html',
   'os/shared/markup.mjs','os/shared/uuid.mjs','os/album-store.js',
   ...['app.mjs','views.mjs','backdrop.mjs','media.mjs','cast.mjs','strings.mjs','stage.css',
-    'story.mjs','story.css','ambience.mjs','picture.mjs','direction.mjs','routes.mjs','sample.mjs','figures.mjs'].map(x=>'os/stage/'+x)];
+    'cues.mjs','cues.css','story.mjs','story.css','ambience.mjs','picture.mjs','direction.mjs','routes.mjs','sample.mjs','figures.mjs'].map(x=>'os/stage/'+x)];
 async function frame(page,name){
   const el=page.locator('.wos-win.top.ready[data-page="'+name+'"] iframe');
   return (await el.elementHandle({timeout:16000})).contentFrame();
@@ -32,8 +32,11 @@ export async function prepare(page,old){
   const data=await av.evaluate(async encoded=>{
     const file=new File([Uint8Array.from(atob(encoded),x=>x.charCodeAt(0))],'vega.vrm');
     const meta=await YWAvatars.importVRM(file);
-    YWAvatars.bind('offline_char',meta,{scale:1.1});
-    return {id:meta.id,gl:!!document.createElement('canvas').getContext('webgl2')};
+    const b=YWAvatars.bind('offline_char',meta,{scale:1.1});
+    // Create the wardrobe entry with the original build, before the
+    // interrupted upgrade. Keep its stable id through the new editor.
+    const shelf=await YWAvatars.changeLook('offline_char',0,'capture',{name:'星星',expected:JSON.stringify(b)});
+    return {look:shelf.items[0].id,id:meta.id,gl:!!document.createElement('canvas').getContext('webgl2')};
   },robot().toString('base64'));
   await av.locator('[data-t=pick][data-id=offline_char]').click();
   if(data.gl)await av.waitForFunction(()=>document.querySelector('#avpv iframe')?.contentWindow?.YWAvatarStage?.state.state==='ready',null,{timeout:24000});
@@ -64,10 +67,12 @@ export async function verify(page,build,data,restart){
   await av.locator('[data-t=pick][data-id=offline_char]').click();
   const details=await av.evaluate(async()=>{
     const a=YWAvatars,b=a.binding('offline_char');
-    const shelf=await a.changeLook('offline_char',0,'capture',{name:'星星',expected:JSON.stringify(b)});
-    return {model:b.model,scale:b.scale,look:shelf.items[0].id};
+    const shelf=await a.looks('offline_char');
+    const old=shelf.items[0],expected=JSON.stringify(a.update('offline_char',{scale:.83}));
+    const next=await a.changeLook('offline_char',shelf.rev,'update',{id:old.id,expected});
+    return {model:b.model,scale:b.scale,look:next.items[0].id,previous:!!next.items[0].previousAt};
   });
-  assert.equal(details.model,data.id);assert.equal(details.scale,1.1);
+  assert.deepEqual(details,{model:data.id,scale:1.1,look:data.look,previous:true});
   const enter=async()=>{
     const th=await app(page,'Theater');
     await th.locator('[data-t=stage]').click();
@@ -96,7 +101,11 @@ export async function verify(page,build,data,restart){
   const rendered=async fr=>{
     if (!data.gl)return;
     await fr.waitForFunction(()=>document.querySelector('#person iframe')?.contentWindow?.YWAvatarStage?.state.state==='ready',null,{timeout:25000});
-    assert.equal(await fr.evaluate(()=>document.querySelector('#person iframe').contentWindow.YWAvatarStage.state.emotion),'think');
+    const state=await fr.evaluate(()=>{
+      const {emotion,cfg,id}=document.querySelector('#person iframe').contentWindow.YWAvatarStage.state;
+      return {emotion,scale:cfg.scale,id};
+    });
+    assert.deepEqual(state,{emotion:'think',scale:.83,id:data.id});
   };
   await rendered(t);
   // Other offline applications also create scripts. Reopen the specific
@@ -114,6 +123,17 @@ export async function verify(page,build,data,restart){
   await again.locator('[data-op=resume]').click();
   await again.getByText('下一站，就是我們的目的地。',{exact:true}).waitFor();
   await rendered(again);
+  // A genuine offline reload must preserve both versions and their
+  // stage reference. Restoring does not rewrite the call or the script.
+  const roll=await again.evaluate(async look=>{
+    const a=YWAvatars,cid='offline_char';
+    const review=await WOS.api('/api/core/stage/looks/usage',{body:{cid,look,roleStamp:a.ticket(cid).scope}});
+    const shelf=await a.looks(cid);
+    await a.changeLook(cid,shelf.rev,'restore',{id:look});
+    return {titles:review.titles,old:(await a.look(cid,look)).cfg.scale,
+      previous:(await a.look(cid,look,{previous:true})).cfg.scale,call:a.binding(cid).scale};
+  },data.look);
+  assert.deepEqual(roll,{titles:['車站'],old:1.1,previous:.83,call:.83});
   await again.locator('[data-op=advance]').click();
   await again.getByText('演出結束',{exact:true}).waitFor();
   await again.locator('#nav [data-op=finish]').click();
@@ -151,5 +171,5 @@ export async function verify(page,build,data,restart){
   assert.equal(row.position.scene,0);assert.equal(row.position.line,2);
   assert.equal(row.visual.find(x=>x.id==='zero').figures.find(x=>x.role==='light').figure,'cat');
   await restart();
-  return {files:Object.keys(hashes).length,renderer:data.gl,offline:true,resumed:true,bookmark:true};
+  return {files:Object.keys(hashes).length,renderer:data.gl,offline:true,resumed:true,bookmark:true,lookRestored:true};
 }

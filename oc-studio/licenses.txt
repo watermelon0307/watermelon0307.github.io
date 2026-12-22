@@ -1,0 +1,37 @@
+OC Studio 3D uses the following software in its bundled viewer.
+
+Three.js 0.187.0, MIT. See LICENSE.three.
+@pixiv/three-vrm and @pixiv/three-vrm-animation 3.6.1, MIT. See LICENSE.three-vrm.
+meshoptimizer decoder, MIT. See LICENSE.meshoptimizer.
+Draco glTF decoder, Apache License 2.0. See draco/LICENSE.
+Lucide static icons 1.94.0, ISC and MIT. See LICENSE.lucide.
+zip.js 2.28.0 (local single-VRM archives), BSD-3-Clause. See LICENSE.zipjs.
+
+MediaPipe Tasks Vision 0.10.35, The MediaPipe Authors, Apache License 2.0.
+See LICENSE.mediapipe and https://github.com/google-ai-edge/mediapipe/tree/v0.10.35.
+The face and hand detector entry point bundles the web library. The SIMD and non-SIMD
+WebAssembly binaries in vendor/face/ are unmodified files from @mediapipe/tasks-vision.
+The JavaScript loaders have trailing whitespace removed and a source notice added.
+Google MediaPipe Face Landmarker, float16, version 1, unmodified model bundle.
+https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker
+https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+Google MediaPipe Hand Landmarker, float16, version 1, unmodified model bundle.
+https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker
+https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+Google MediaPipe Pose Landmarker Full and Heavy, float16, version 1, unmodified model bundles.
+https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker
+https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
+https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task
+
+The original 星芋 (Star Taro) model in art/star.glb, including its articulated
+hands, was built for OC Studio using tools/oc-studio/companion.mjs.
+Its thumbnail was rendered from the same model.
+
+The original 星芋 · 巡演 models in art/star-motion.glb and art/star-taro.vrm
+were created for OC Studio with companion.mjs, motion-companion.mjs,
+stage-expression.mjs and vrm-companion.mjs. The VRM example uses the VRM
+Public License 1.0. See its embedded usage settings, including personal
+non-commercial use. https://vrm.dev/licenses/1.0/
+
+The three original character views in art/ were generated specifically for this studio with OpenAI image generation. They are illustrative references. They are not model exports.
+The moon, dusk and snow scene backgrounds in art/ were also created for OC Studio with OpenAI image generation.

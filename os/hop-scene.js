@@ -461,11 +461,50 @@ class Pool {
   clear() { this.items.length = 0; this.mesh.count = 0; }
 }
 
+// Observe presentation intervals, not the capped simulation step. Pausing
+// or returning from a background tab must not count as a run of slow frames.
+export function qualityMonitor() {
+  let previous = null, elapsed = 0, count = 0, slow = 0, severe = 0, smooth = 0;
+  function reset() {
+    previous = null;
+    elapsed = count = slow = severe = smooth = 0;
+  }
+  function sample(now, active, level, reduced) {
+    if (!active) { reset(); return; }
+    const ms = previous === null ? 0 : now - previous;
+    previous = now;
+    if (ms <= 0) return;
+    if (ms > 1500) { reset(); return; }
+    // Software renderers may take several hundred ms per frame. Waiting
+    // for 120 simulated frames can cost the whole first round.
+    severe = ms >= 95 ? severe + 1 : 0;
+    if (severe >= 6 && !reduced) {
+      reset();
+      return 'scale-down';
+    }
+    if (reduced) {
+      smooth = ms <= 21 ? smooth + ms : 0;
+      if (smooth >= 4000) { reset(); return 'scale-up'; }
+      return;
+    }
+    elapsed += ms;
+    count++;
+    if (elapsed < 1000) return;
+    slow = elapsed / count > 22 ? slow + 1 : 0;
+    elapsed = count = 0;
+    if (slow >= 3 && level !== 'low') {
+      reset();
+      return level === 'high' ? 'mid' : 'low';
+    }
+  }
+  return { reset, sample };
+}
+
 // ───────── 場景 ─────────
 export async function create(canvas, opts = {}) {
   const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
   let quality = opts.quality && opts.quality !== 'auto' ? opts.quality : (mobile ? 'mid' : 'high');
-  const auto = !opts.quality || opts.quality === 'auto';
+  let auto = !opts.quality || opts.quality === 'auto', scaled = false;
   let reduce = !!opts.reduce;
   const renderer = new T.WebGLRenderer({ canvas, antialias: quality !== 'low', alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.keep });
   renderer.outputColorSpace = T.SRGBColorSpace;
@@ -544,7 +583,7 @@ export async function create(canvas, opts = {}) {
   let theme = THEME.sweet, themeId = 'sweet';
   const tracks = [];          // { tr, plats: Map(idx → vis) , decor: Map }
   const runners = new Set();
-  let W = 1, H = 1, dpr = 1, disposed = false;
+  let W = 1, H = 1, disposed = false;
   const amb = { pool: null, kind: '' };
   let tNow = 0;
 
@@ -598,14 +637,24 @@ export async function create(canvas, opts = {}) {
       const L = p.amp * 2 + 0.4, rail = new T.Mesh(new T.CapsuleGeometry(0.06, L, 4, 8), MAT.rail);
       rail.rotation.set(Math.PI / 2, 0, p.ax ? Math.PI / 2 : 0); rail.position.set(p.x, 0.03, p.z); scene.add(rail); vis.extra.rail = rail;
     }
-    if (quality === 'low') { const sh = new T.Mesh(new T.CircleGeometry(topRim(p) * 1.05, 24), MAT.shadow); sh.rotation.x = -Math.PI / 2; sh.position.set(0.25, 0.01, 0.15); g.add(sh); }
+    platformShadow(vis);
     g.position.set(p.x, 0, p.z);
     g.scale.setScalar(0.001); vis.born = -1;
     scene.add(g);
     return vis;
   }
+  function platformShadow(v) {
+    const low = quality === 'low';
+    if (low && !v.extra.shadow) {
+      const sh = new T.Mesh(new T.CircleGeometry(topRim(v.p) * 1.05, 24), MAT.shadow);
+      sh.rotation.x = -Math.PI / 2; sh.position.set(0.25, 0.01, 0.15);
+      v.extra.shadow = sh;
+      v.g.add(sh);
+    }
+    if (v.extra.shadow) v.extra.shadow.visible = low;
+  }
   function dropPlat(v) {
-    scene.remove(v.g); v.g.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material && m.material !== MAT.solid && m.material !== MAT.glow && m.material !== MAT.clear) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); } });
+    scene.remove(v.g); v.g.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material && m.material !== MAT.solid && m.material !== MAT.glow && m.material !== MAT.clear && m.material !== MAT.shadow) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); } });
     if (v.extra.rail) { scene.remove(v.extra.rail); v.extra.rail.geometry.dispose(); }
   }
   /** 只留 from～to 之間的平台（其他的拿掉），新出現的平台從天上掉下來 */
@@ -675,12 +724,10 @@ export async function create(canvas, opts = {}) {
         img.src = o.avatar;
       } catch (e) { /* 沒有頭像就留白 */ }
     }
-    let blob = null;
-    if (quality === 'low') { blob = new T.Mesh(new T.CircleGeometry(0.38, 20), MAT.shadow); blob.rotation.x = -Math.PI / 2; scene.add(blob); }
     root.scale.setScalar(o.scale || 1.38);
     scene.add(root);
     const R = {
-      o, root, spin, sq, face, ears: built.ears, extra: built.extra, blob, tr: o.track,
+      o, root, spin, sq, face, ears: built.ears, extra: built.extra, blob: null, tr: o.track,
       idx: 0, rel: { x: 0, z: 0 }, mode: 'stand', q: 0, qv: 0, charge: 0, yaw: Math.PI / 4, yawT: Math.PI / 4, seq: null, pos: new T.Vector3(), down: null, earV: 0, earA: 0, alpha: 1,
       ofs: { x: 0, z: 0 }, ofsV: { x: 0, z: 0 }, ofsA: null,   // 兩隻站在同一個平台上時，畫面上往旁邊讓一點（不影響規則）
       setOffset(x, z) { this.ofs = { x: x || 0, z: z || 0 }; },
@@ -688,11 +735,21 @@ export async function create(canvas, opts = {}) {
       setCharge(k) { this.charge = clamp(k, 0, 1); },
       play(res) { this.seq = plan(res); this.mode = 'seq'; this.charge = 0; this.qv -= 5.5; this.q = Math.min(this.q, 0.2); kick(this.tr, this.idx, 3.2); this.ofsA = { x: this.ofsV.x, z: this.ofsV.z }; this.ofs = { x: 0, z: 0 }; },
       respawn(idx, t) { this.stand(idx, { x: 0, z: 0 }); this.drop = { t0: t, h: 6 }; },
-      remove() { scene.remove(root); if (blob) scene.remove(blob); runners.delete(this); root.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material && m.material.map) m.material.map.dispose(); }); },
-      setVisible(v) { root.visible = v; if (blob) blob.visible = v; }
+      remove() { scene.remove(root); if (this.blob) { scene.remove(this.blob); this.blob.geometry.dispose(); } runners.delete(this); root.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material && m.material.map) m.material.map.dispose(); }); },
+      setVisible(v) { root.visible = v; if (this.blob) this.blob.visible = v && quality === 'low'; }
     };
     runners.add(R);
+    runnerShadow(R);
     return R;
+  }
+  function runnerShadow(R) {
+    const low = quality === 'low';
+    if (low && !R.blob) {
+      R.blob = new T.Mesh(new T.CircleGeometry(0.38, 20), MAT.shadow);
+      R.blob.rotation.x = -Math.PI / 2;
+      scene.add(R.blob);
+    }
+    if (R.blob) R.blob.visible = low && R.root.visible;
   }
   /** 把一個跳躍結果拆成照時間播放的片段 */
   function plan(res) {
@@ -889,9 +946,10 @@ export async function create(canvas, opts = {}) {
 
   // ───────── 每一幀 ─────────
   const camQ = new T.Quaternion();
-  let perf = { acc: 0, n: 0, slow: 0 };
+  const perf = qualityMonitor();
   function frame(t, dt) {
     if (disposed) return;
+    if (auto) watch(performance.now(), !document.hidden && dt > 0);
     dt = clamp(dt || 0.016, 0, 0.05); tNow = t;
     // 平台：姿態、出場、蓄力壓扁彈簧
     tracks.forEach((o) => o.plats.forEach((v) => {
@@ -917,7 +975,6 @@ export async function create(canvas, opts = {}) {
     camQ.copy(v0.cam.quaternion);
     Object.values(POOL).forEach((p) => p.update(dt, camQ));
     render();
-    if (auto) watch(dt);
   }
   function render() {
     if (nViews === 1) { renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H); renderer.render(scene, views[0].cam); return; }
@@ -928,24 +985,60 @@ export async function create(canvas, opts = {}) {
     }
     renderer.setScissorTest(false);
   }
-  // 自動畫質：連續 3 秒每幀超過 22ms 就降一級
-  function watch(dt) {
-    perf.acc += dt; perf.n++;
-    if (perf.acc >= 1) { const avg = perf.acc / perf.n; perf.slow = avg > 0.022 ? perf.slow + 1 : 0; perf.acc = 0; perf.n = 0; if (perf.slow >= 3 && quality !== 'low') { perf.slow = 0; setQuality(quality === 'high' ? 'mid' : 'low', true); } }
+  function watch(now, active) {
+    const next = perf.sample(now, active, quality, scaled);
+    if (!next) return;
+    if (next === 'scale-up') {
+      scaled = false;
+      resolution();
+    } else if (next === 'scale-down') {
+      scaled = true;
+      setQuality('low', true);
+    } else setQuality(next, true);
+  }
+  function resolution() {
+    // Keep CSS coordinates, pointer hit targets and both players' views
+    // at native size. Only reduce the WebGL drawing buffer on severe lag.
+    const minScale = Math.min(1, Math.max(0.65, 300 / Math.min(W, H)));
+    const cap = scaled ? minScale : quality === 'high' ? 2 : quality === 'mid' ? 1.5 : 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, cap);
+    const size = renderer.getSize(new T.Vector2());
+    if (renderer.getPixelRatio() !== dpr || size.x !== W || size.y !== H)
+      renderer.setDrawingBufferSize(W, H, dpr);
   }
   function setQuality(q, fromAuto) {
-    quality = q; dpr = Math.min(window.devicePixelRatio || 1, q === 'high' ? 2 : q === 'mid' ? 1.5 : 1);
-    renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
-    renderer.shadowMap.enabled = q !== 'low'; key.castShadow = q !== 'low';
-    if (q === 'mid') key.shadow.mapSize.set(1024, 1024);
+    if (!fromAuto) {
+      auto = q === 'auto';
+      if (auto) q = mobile ? 'mid' : 'high';
+      scaled = false;
+      perf.reset();
+    }
+    const changed = quality !== q;
+    quality = q;
+    resolution();
+    if (!changed) return;
+    const low = q === 'low';
+    scene.environment = low ? null : envTex;
+    renderer.shadowMap.enabled = !low;
+    key.castShadow = !low;
+    const shadowSize = q === 'high' ? 2048 : 1024;
+    key.shadow.mapSize.set(shadowSize, shadowSize);
     if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null; }
-    scene.traverse((m) => { if (m.material) m.material.needsUpdate = true; });
+    tracks.forEach(o => {
+      o.plats.forEach(platformShadow);
+      if (low) { o.decor.forEach(dropDecor); o.decor.clear(); }
+    });
+    runners.forEach(runnerShadow);
+    const dirty = new Set();
+    scene.traverse(m => { if (m.material) dirty.add(m.material); });
+    dirty.forEach(mat => { mat.needsUpdate = true; });
     if (api.onQuality) api.onQuality(q, !!fromAuto);
   }
   function resize() {
-    const r = canvas.getBoundingClientRect(); W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
-    dpr = Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : quality === 'mid' ? 1.5 : 1);
-    renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
+    const r = canvas.getBoundingClientRect();
+    W = Math.max(1, Math.round(r.width));
+    H = Math.max(1, Math.round(r.height));
+    resolution();
   }
   function setViews(n) {
     nViews = n === 2 ? 2 : 1;
@@ -956,7 +1049,7 @@ export async function create(canvas, opts = {}) {
     const v = views[vi || 0]; _v.set(x, y, z).project(v.cam);
     return { x: (v.rect[0] + (_v.x + 1) / 2 * v.rect[2]) * W, y: (v.rect[1] + (1 - _v.y) / 2 * v.rect[3]) * H };
   }
-  function setLook(l) { if (!LOOKS[l] || l === lookId) return; lookId = l; makeMats(l); tracks.forEach((o) => { o.plats.forEach((v) => dropPlat(v)); o.plats.clear(); }); runners.forEach((R) => { R.root.traverse((m) => { if (m.isMesh && m.material && m.material.isMeshPhysicalMaterial && m.material.vertexColors) m.material = m.material.transparent ? MAT.charClear : MAT.char; }); }); }
+  function setLook(l) { if (!LOOKS[l] || l === lookId) return; lookId = l; makeMats(l); tracks.forEach((o) => { o.plats.forEach((v) => dropPlat(v)); o.plats.clear(); }); runners.forEach((R) => { if (R.blob) R.blob.material = MAT.shadow; R.root.traverse((m) => { if (m.isMesh && m.material && m.material.isMeshPhysicalMaterial && m.material.vertexColors) m.material = m.material.transparent ? MAT.charClear : MAT.char; }); }); }
   function clearFx() { Object.values(POOL).forEach((p) => p.clear()); }
   function dispose() {
     disposed = true; clearTracks(); runners.forEach((R) => R.remove());

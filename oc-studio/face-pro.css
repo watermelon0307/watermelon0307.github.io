@@ -1,0 +1,1102 @@
+/* A camera is always opt-in. Empty instruments remain empty until there are readings. */
+:root {
+  --teal: #81ddcc;
+}
+:root.light {
+  --teal: #087968;
+}
+#labLaunch {
+  padding: 0 10px;
+  height: 35px;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  background: color-mix(in srgb, var(--active) 46%, transparent);
+}
+#labLaunch[aria-pressed='true'] {
+  background: var(--active);
+  border-color: var(--accent);
+}
+#labLaunch svg {
+  width: 16px;
+}
+#labLaunch b,
+#dockGrip b {
+  font-weight: 750;
+  font-size: 10px;
+  line-height: 17px;
+  border-radius: 4px;
+  letter-spacing: 0.6px;
+  color: var(--accent);
+}
+#editPro,
+#proExample {
+  margin: 10px 0 0;
+  color: var(--accent);
+}
+#proExample {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+#faceOverlay {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#cameraMonitor.mesh :is(#expressionIcon, #handHint) {
+  visibility: hidden;
+}
+#cameraMonitor.mesh #handHint {
+  opacity: 0.3;
+}
+#dockSwitch {
+  width: auto;
+  padding: 0 11px;
+  gap: 6px;
+  font-size: 13px;
+}
+#dockSwitch[aria-expanded='true'] {
+  color: var(--tint);
+}
+#dockSwitch svg {
+  height: 16px;
+  width: 16px;
+}
+main.faceLab #inspector,
+main.faceLab .viewportTop #rightToggle {
+  display: none;
+}
+main.faceLab:not(.focus) #detailPanel {
+  padding-block: 14px;
+}
+main.faceLab #detailPanel h2 {
+  font-size: 14px;
+  margin-bottom: 11px;
+}
+main.faceLab #detailPanel #face {
+  height: clamp(121px, 16dvh, 187px);
+}
+main.faceLab #capturePanel {
+  --pad: clamp(15px, 1.36vw, 23px);
+}
+main.faceLab #capturePanel #captureMonitor {
+  padding-block: 15px;
+}
+main.faceLab #captureSupport {
+  margin-top: 9px;
+}
+main.faceLab #capturePanel:not([data-mode='body']) #cameraMonitor {
+  height: clamp(122px, 16.6dvh, 181px);
+}
+main.faceLab #captureTitle {
+  padding-block: 12px;
+}
+main.faceLab #capturePanel .captureButtons button {
+  height: 40px;
+}
+main.faceLab #motionModes {
+  margin-top: 13px;
+}
+main.faceLab.focus #scope,
+main.faceLab.focus #proDock,
+main.faceLab.focus #dockSwitch,
+main.faceLab.focus #capturePanel {
+  display: none;
+}
+@media (min-width: 1101px) and (min-height: 611px) {
+  main.faceLab:not(.focus) {
+    --proW: clamp(318px, 25vw, 394px);
+    display: grid;
+    grid-template-columns: var(--left) minmax(0, 1fr) var(--proW);
+    grid-template-rows: minmax(0, 1fr) clamp(94px, 11dvh, 115px);
+  }
+  main.faceLab.proFolded:not(.focus),
+  main.faceLab.floatingDesk:not(.focus) {
+    grid-template-columns: var(--left) minmax(0, 1fr) 0;
+  }
+  main.faceLab:not(.focus) #capturePanel {
+    grid-area: 1/1/3/2;
+  }
+  main.faceLab:not(.focus) #viewport {
+    grid-area: 1/2/2/3;
+  }
+  main.faceLab:not(.focus):has(#scope[hidden]) #viewport {
+    grid-row-end: 3;
+  }
+  main.faceLab:not(.focus) #proDock {
+    grid-area: 1/3/3/4;
+  }
+  main.faceLab:not(.focus) #scope {
+    grid-area: 2/2/3/3;
+  }
+}
+#proDock {
+  --pad: clamp(16px, 1.38vw, 22px);
+  --lh: 36px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  color: var(--text);
+  border-left: 1px solid var(--border);
+  background: var(--panel);
+  container: desk/inline-size;
+}
+#proDock.floating {
+  position: fixed;
+  box-shadow: 0 11px 48px #08091b52;
+  min-width: 310px;
+  min-height: 290px;
+  max-width: min(590px, 64vw);
+  max-height: calc(100dvh - 24px);
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--panel) 95%, transparent);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border-radius: 14px;
+  overflow: hidden;
+  resize: both;
+  z-index: 10;
+}
+#dockSizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 5;
+}
+#dockSizer:hover,
+#dockSizer:focus-visible {
+  background: color-mix(in srgb, var(--accent) 48%, transparent);
+}
+.floating #dockSizer {
+  display: none;
+}
+#proHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 11px calc(var(--pad) - 5px) 11px var(--pad);
+  border-bottom: 1px solid var(--border);
+  gap: 4px;
+}
+#dockGrip {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  letter-spacing: 1.4px;
+  font-weight: 700;
+  min-width: 0;
+}
+#dockGrip svg {
+  color: var(--muted);
+  display: none;
+  width: 16px;
+  height: 16px;
+}
+#dockGrip b {
+  color: var(--accent);
+  background: var(--active);
+  padding: 1px 5px;
+  line-height: 16px;
+}
+#proHead button {
+  color: var(--soft);
+}
+#proHead button:hover {
+  color: var(--accent);
+}
+#proHead button svg {
+  width: 16px;
+  height: 16px;
+}
+.floating #dockGrip {
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+.floating #dockGrip svg {
+  display: block;
+}
+#proTools {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 9px calc(var(--pad) - 6px) 10px;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
+#proTools button {
+  height: 54px;
+  transition: border-color 0.16s;
+  min-width: 0;
+  gap: 5px;
+  font-size: 12px;
+  flex-direction: column;
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+#proTools button:hover,
+#proTools button:focus-visible {
+  color: var(--text);
+}
+#proTools button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--active);
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+#proTools svg {
+  width: 18px;
+  height: 18px;
+}
+#proScroll {
+  flex: 1;
+  min-height: 0;
+  scroll-padding-block: 15px;
+}
+#proScroll section {
+  border-bottom: 0;
+  padding-bottom: 24px;
+}
+#proScroll h2 {
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  margin: 0 0 12px;
+}
+#proScroll h2 > svg {
+  width: 17px;
+}
+#proScroll h2 .icon {
+  margin-right: 0;
+}
+#proScroll h3 {
+  font-size: 14px;
+  margin: 18px 0 10px;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+#proScroll h3 small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#proScroll p {
+  margin: 9px 0;
+  line-height: 1.63;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#proScroll code {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  display: block;
+  color: var(--soft);
+}
+#proScroll :is(.primary, .wide) {
+  height: 38px;
+  font-size: 13px;
+  margin-top: 9px;
+  font-weight: 550;
+  gap: 7px;
+  min-width: 0;
+}
+#proScroll :is(.primary, .wide) svg {
+  width: 16px;
+  height: 16px;
+}
+#proScroll button[aria-pressed='true'] {
+  background: var(--active);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+#proScroll .row {
+  min-height: 35px;
+  color: var(--soft);
+  font-size: 13px;
+  margin: 5px 0;
+}
+#proScroll .range {
+  margin-top: 10px;
+}
+#proScroll .range .row {
+  min-height: 21px;
+  margin: 2px 0;
+}
+#proScroll .range output {
+  font-size: 11.5px;
+}
+#proScroll label:not(.row, .range) {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-block: 11px 6px;
+  min-width: 0;
+}
+#proScroll input:is([type='number'], [type='text'], [type='url'], [type='password']) {
+  cursor: text;
+  border: 1px solid var(--border);
+  background: var(--field);
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  border-radius: 8px;
+  width: 100%;
+  height: var(--lh);
+  padding: 0 9px;
+  min-width: 0;
+}
+#proScroll input::placeholder {
+  color: var(--muted);
+}
+#proScroll select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+#proScroll label:not(.range) > :is(select, input[type='number']) {
+  margin-top: 5px;
+}
+#proScroll .duo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  min-width: 0;
+}
+#proScroll .duo.numeric {
+  gap: 0 9px;
+}
+#proScroll .duo.numeric label {
+  margin-block: 7px 0;
+}
+#proScroll .duo.numeric input {
+  font-variant-numeric: tabular-nums;
+}
+#proScroll .formLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+}
+#proScroll .formLine select,
+#proScroll .formLine input {
+  flex: 1;
+}
+#proScroll .formLine .wide {
+  width: auto;
+  margin-top: 0;
+  padding-inline: 13px;
+}
+#proScroll .formLine .icon {
+  flex: none;
+  background: var(--card);
+  height: var(--lh);
+  width: var(--lh);
+  border: 1px solid var(--border);
+}
+#proScroll .formLine svg {
+  width: 16px;
+}
+#proScroll details {
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+}
+#proScroll summary {
+  padding-top: 13px;
+  font-size: 13px;
+  color: var(--accent);
+  cursor: pointer;
+}
+#proScroll a {
+  color: var(--accent);
+  font-size: 13px;
+}
+#proScroll :is(.modelCard, .wizard, .curveCard) {
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 14px;
+  margin-top: 12px;
+}
+#proScroll .modelCard {
+  display: grid;
+  gap: 4px;
+  word-break: break-word;
+}
+.modelCard span,
+.modelCard small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.modelCard strong {
+  font-size: 17px;
+  font-weight: 590;
+  color: var(--text);
+}
+#bindingReport div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  min-height: 33px;
+  border-bottom: 1px solid var(--border);
+}
+#bindingReport span {
+  color: var(--soft);
+}
+#bindingReport b {
+  text-align: right;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--warn);
+  font-weight: 500;
+}
+#bindingReport b[data-bound='true'] {
+  color: var(--teal);
+}
+.recap {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  padding: 13px;
+  background: var(--field);
+  gap: 13px 17px;
+}
+.recap span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.recap b {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+  color: var(--text);
+}
+#proScroll #proStatus,
+#proScroll #stepState {
+  color: var(--teal);
+  font-size: 12px;
+}
+#wizard #stepNumber {
+  letter-spacing: 0.12em;
+  font:
+    600 12px/1.5 ui-monospace,
+    monospace;
+  color: var(--accent);
+}
+#wizardTrack {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
+}
+#wizardTrack i {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--track);
+}
+#wizardTrack .active {
+  background: var(--accent);
+}
+#wizardTrack .done {
+  background: var(--teal);
+}
+#calProgress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}
+#proScroll #stepTitle {
+  font-size: 16px;
+}
+#proScroll .curveCard {
+  padding: 8px 12px 12px;
+  margin-bottom: 5px;
+}
+#proScroll .curveCard .row {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin-top: 0;
+  min-height: 25px;
+}
+#inputNow,
+#scopeIn {
+  color: var(--teal);
+}
+#outputNow,
+#scopeOut {
+  color: var(--accent);
+}
+#responsePlot {
+  width: 100%;
+  height: 91px;
+  stroke: var(--border);
+  stroke-width: 1;
+}
+#responsePath {
+  stroke: var(--accent);
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+#livePoint {
+  stroke: var(--bar);
+  fill: var(--teal);
+  stroke-width: 1.2;
+}
+#boneTarget {
+  margin-top: 7px;
+}
+#quickShapes .shortcut {
+  flex: 1;
+  justify-content: flex-start;
+}
+#quickShapes .shortcut span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#quickShapes small {
+  margin-left: auto;
+}
+#quickShapes kbd {
+  color: var(--accent);
+  background: var(--field);
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+#vowelKeys {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-block: 10px 2px;
+}
+#vowelKeys button {
+  height: 33px;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+
+#scope {
+  container: wave/inline-size;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+  min-width: 0;
+  background: var(--bar);
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}
+.scopeSelect {
+  display: grid;
+  gap: 7px;
+  width: clamp(114px, 10vw, 144px);
+  min-width: 0;
+}
+.scopeSelect label {
+  color: var(--soft);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.scopeSelect label svg {
+  width: 16px;
+  color: var(--accent);
+}
+.scopeSelect select {
+  font-size: 12px;
+  min-width: 0;
+  height: 31px;
+  text-overflow: ellipsis;
+}
+.scopeChart {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  height: 100%;
+  font:
+    11px/17px ui-monospace,
+    monospace;
+}
+.scopeChart > div {
+  display: flex;
+  gap: 12px;
+  white-space: nowrap;
+}
+.scopeChart small {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+}
+#scopeTrace {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+.scopeStats {
+  font-size: 11px;
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  min-width: 104px;
+}
+.scopeStats span {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.scopeStats b {
+  font:
+    500 12px/17px ui-monospace,
+    monospace;
+  color: var(--soft);
+}
+@container wave (max-width:520px) {
+  .scopeSelect {
+    width: 103px;
+  }
+  .scopeChart small {
+    display: none;
+  }
+  .scopeChart > div {
+    gap: 6px;
+  }
+  .scopeStats {
+    min-width: 83px;
+  }
+  .scopeStats span {
+    gap: 4px;
+  }
+  .scopeStats b {
+    font-size: 10px;
+  }
+}
+@container wave (max-width:395px) {
+  .scopeSelect {
+    grid-column: 1;
+  }
+  .scopeChart {
+    grid-column: 1/3;
+    grid-row: 2;
+    height: 76px;
+  }
+  .scopeStats {
+    grid-column: 2;
+  }
+}
+@media (max-width: 1160px) and (min-width: 981px) {
+  #wallet span,
+  #labLaunch span {
+    display: none;
+  }
+  #wallet {
+    padding-inline: 9px;
+  }
+}
+@media (min-width: 761px) and (max-width: 980px) {
+  #labLaunch span,
+  #labLaunch svg {
+    display: none;
+  }
+  #labLaunch {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 760px) {
+  #labLaunch {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  #labLaunch span {
+    display: none;
+  }
+  #labLaunch svg {
+    width: 15px;
+  }
+  #labLaunch b {
+    font-size: 10px;
+  }
+}
+@media (max-width: 401px) {
+  .utilities {
+    gap: 3px;
+  }
+  .utilities .icon {
+    width: 32px;
+  }
+  #labLaunch {
+    height: 32px;
+    padding-inline: 5px;
+  }
+  .brand b {
+    display: none;
+  }
+}
+@media (max-width: 353px) {
+  #labLaunch svg {
+    display: none;
+  }
+  #wallet {
+    height: 32px;
+    width: 29px;
+  }
+  .utilities .icon {
+    width: 29px;
+  }
+  header {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 1100px), (max-height: 610px) {
+  main.faceLab #proDock {
+    flex: 1;
+    min-height: 0;
+    border: 0;
+    --pad: 15px;
+    --lh: 34px;
+  }
+  #proHead {
+    padding: 5px 12px;
+    gap: 7px;
+  }
+  #proHead strong {
+    font-size: 12px;
+    letter-spacing: 0.9px;
+  }
+  #proHead select {
+    width: 38%;
+    font-size: 13px;
+    height: 31px;
+  }
+  #proHead #undock,
+  #dockSizer {
+    display: none;
+  }
+  #proDock #proScroll section {
+    padding: 13px var(--pad) 20px;
+  }
+  main.faceLab #capturePanel.smallDesk > :is(#captureTitle, #motionModes, #captureOptions) {
+    display: none;
+  }
+  main.faceLab #capturePanel.smallDesk #captureActions {
+    padding-block: 7px;
+  }
+  main.faceLab #capturePanel.smallDesk #captureMessage {
+    font-size: 11px;
+    line-height: 1.35;
+    margin-bottom: 5px;
+  }
+  main.faceLab #capturePanel.smallDesk #proDock {
+    padding: 0;
+  }
+  #proScroll #scope {
+    background: var(--field);
+    padding: 10px;
+    gap: 9px;
+    margin-top: 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #mobileScope .scopeSelect {
+    width: 100%;
+  }
+  #mobileScope .scopeSelect select {
+    width: 100%;
+  }
+  #mobileScope .scopeStats {
+    min-width: 82px;
+  }
+  #mobileScope .scopeChart > div {
+    justify-content: space-between;
+  }
+  #mobileScope .scopeChart > div span {
+    font-size: 10px;
+  }
+  .scopeChart {
+    grid-column: 1/3;
+    grid-row: 2;
+    height: 76px;
+  }
+  .scopeStats {
+    grid-column: 2;
+  }
+  main.faceLab #captureTitle {
+    padding-block: 8px;
+  }
+  main.faceLab #capturePanel #captureMonitor {
+    padding-block: 9px;
+  }
+  main.faceLab #capturePanel {
+    --pad: 14px;
+  }
+}
+@media (max-width: 760px), (max-height: 610px) {
+  main.faceLab #capturePanel:not([data-mode='body']) #cameraMonitor {
+    height: 91px;
+  }
+  main.faceLab #captureTitle {
+    padding-block: 5px;
+  }
+  main.faceLab #motionModes {
+    margin-top: 7px;
+  }
+  main.faceLab #capturePanel:not(.tuning) #detailPanel {
+    display: none;
+  }
+  main.faceLab #capturePanel .captureButtons button {
+    height: 37px;
+  }
+  main.faceLab #capturePanel.smallDesk #captureActions:not(:has(#startCapture[hidden])) #captureMessage {
+    display: none;
+  }
+}
+@media (max-width: 760px) and (min-height: 501px), (max-width: 514px) {
+  main.faceLab #capturePanel.smallDesk:has(#proDock:not([hidden])) {
+    height: min(56%, 465px);
+    max-height: 56%;
+  }
+}
+@media (max-height: 610px) and (min-width: 515px) {
+  main.faceLab #capturePanel {
+    --pad: 10px;
+  }
+  main.faceLab #proHead strong {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+  main.faceLab #capturePanel .captureButtons button {
+    height: 33px;
+  }
+  #proHead {
+    padding-inline: 8px;
+  }
+  #dockGrip {
+    gap: 4px;
+  }
+}
+@container desk (max-width:292px) {
+  #dockGrip strong {
+    letter-spacing: 0;
+  }
+  #proHead {
+    gap: 3px;
+  }
+  #dockGrip b {
+    font-size: 9px;
+    padding-inline: 3px;
+  }
+  #proHead select {
+    padding-inline: 5px;
+    width: 35%;
+  }
+  #proScroll :is(.duo, .recap) {
+    column-gap: 5px;
+  }
+  #proScroll .recap {
+    padding: 9px;
+  }
+  #proScroll .duo button {
+    font-size: 12px;
+    gap: 3px;
+  }
+  #proScroll .duo button svg {
+    display: none;
+  }
+  #proScroll label:not(.row, .range) {
+    font-size: 11px;
+  }
+  #proScroll .formLine .wide {
+    padding-inline: 9px;
+  }
+  #proScroll select {
+    font-size: 12px;
+  }
+}
+@container port (max-width:584px) {
+  main.faceLab #tag {
+    display: none;
+  }
+  main.faceLab .viewportTop button:is(#snapshot, #faceCapture) {
+    width: 35px;
+    padding: 0;
+  }
+  main.faceLab .viewportTop :is(#snapshot, #faceCapture) span {
+    display: none;
+  }
+  main.faceLab .viewportTop #dockSwitch {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+}
+@container port (max-width:424px) {
+  main.faceLab #name {
+    max-width: 24cqw;
+  }
+  main.faceLab #title {
+    padding-inline: 7px;
+  }
+  main.faceLab.precisionLive #title {
+    display: none;
+  }
+  main.faceLab #dockSwitch span {
+    font-size: 12px;
+  }
+  main.faceLab .viewportTop {
+    gap: 5px;
+  }
+}
+@container port (max-width:334px) {
+  main.faceLab #title {
+    display: none;
+  }
+}
+@container port (max-width:275px) {
+  main.faceLab .viewportTop #dockSwitch {
+    width: 32px;
+    padding: 0;
+  }
+  main.faceLab .viewportTop #dockSwitch span {
+    display: none;
+  }
+}
+html.onAir,
+html.onAir body,
+html.onAir main.faceLab {
+  background: transparent;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.onAir body :is(header, footer, #toast),
+.onAir main.faceLab > :not(#viewport),
+.onAir #viewport > :not(#environment, #surface, #stage, #exitBroadcast),
+.onAir #viewport:after,
+.onAir:not([data-output='scene']) :is(#environment, #stage) {
+  display: none !important;
+}
+.onAir main #viewport {
+  position: fixed;
+  inset: 0;
+  background: transparent;
+}
+.onAir[data-output='green'] #viewport {
+  background: #00ff00;
+}
+.onAir[data-output='blue'] #viewport {
+  background: #0000ff;
+}
+#exitBroadcast {
+  z-index: 10;
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: 12px;
+  opacity: 0;
+  transition: opacity 0.2s;
+  padding: 10px 14px;
+  background: var(--glass);
+  color: white;
+  font-size: 13px;
+}
+#exitBroadcast:is(:hover, :focus-visible, :active) {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  #proDock *,
+  #exitBroadcast {
+    transition: none;
+  }
+}
+
+#editor.loaded #vrmExample,
+#editor.loaded #vrmHelp {
+  display: none;
+}
+#directModel {
+  font-size: 13px;
+  justify-content: center;
+  min-height: 34px;
+  margin: 7px 0 -7px;
+  width: 100%;
+}
+#singleImport {
+  display: flex;
+  min-height: 43px;
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  gap: 7px;
+  flex-wrap: wrap;
+}
+#singleImport small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+#vrmHelp {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.58;
+  margin: 8px 0 13px;
+}
+#vrmExample a {
+  font-size: 13px;
+  color: var(--accent);
+  text-underline-offset: 4px;
+  flex: none;
+}
+#vrmExample .row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#testVRM {
+  font-size: 13px;
+  min-height: 36px;
+  color: var(--accent);
+}
+
+.vrmaButtons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 11px;
+}
+.vrmaButtons + p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+#proDock .vrmaButtons button,
+#animation .vrmaButtons button {
+  margin: 0;
+  font-size: 13px;
+  padding-inline: 4px;
+}

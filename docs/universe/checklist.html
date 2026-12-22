@@ -231,59 +231,59 @@ body{width:auto;margin:0;max-width:none;font-size:10pt;line-height:1.48;print-co
 <div class="where"><span>餘溫帳號、聯機名片和分身</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/account-storage.e2e.mjs" target="_blank" rel="noreferrer" aria-label="統一帳號與身份驗證 · 查看參考檔">參考檔 ↗</a></div>
 <p>開兩個測試帳號，一邊登入或換身分。確認另一邊的聊天、素材和未送資料沒有跟著切換。</p></article>
 <article id="U02" class="check" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU02" data-id="U02"><label for="fU02"><span class="num">02</span>記憶引擎與記憶隔離</label><span class="status">更正與回溯</span></div>
-<div class="where"><span>角色設定、記憶與夢境</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/memory-correction.e2e.mjs" target="_blank" rel="noreferrer" aria-label="記憶引擎與記憶隔離 · 查看參考檔">參考檔 ↗</a></div>
-<p>為兩位角色各存同名事件，再更正其中一筆。切換世界線，確認舊內容、另一人的記憶及未授權的夢境不再出現。</p></article>
+<div class="line"><input type="checkbox" id="fU02" data-id="U02"><label for="fU02"><span class="num">02</span>記憶引擎與記憶隔離</label><span class="status">更正、回溯與夢境授權</span></div>
+<div class="where"><span>角色設定、記憶與夢境</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/dreams.md" target="_blank" rel="noreferrer" aria-label="記憶引擎與記憶隔離 · 查看參考檔">參考檔 ↗</a></div>
+<p>更正一位角色的記憶不影響同名角色。撤回夢境分享後，主線停用該片段，晚到回覆不再寫入。同編號角色重建後，舊夢只供回看，世界書不能沿用。</p></article>
 <article id="U03" class="check" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU03" data-id="U03"><label for="fU03"><span class="num">03</span>世界書與防 OOC</label><span class="status">群內身分與稱呼</span></div>
-<div class="where"><span>聯機好友、群內人設與關係</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/link-test/guest-reply.e2e.mjs" target="_blank" rel="noreferrer" aria-label="世界書與防 OOC · 查看參考檔">參考檔 ↗</a></div>
-<p>讓群主、邀請人和另一位同名成員各問一次。核對稱呼與群世界書，更換角色或撤回授權後不送舊稿。</p></article>
+<div class="line"><input type="checkbox" id="fU03" data-id="U03"><label for="fU03"><span class="num">03</span>世界書與防 OOC</label><span class="status">稱呼與回饋隔離</span></div>
+<div class="where"><span>角色群、真人群與世界書</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/group-start.md" target="_blank" rel="noreferrer" aria-label="世界書與防 OOC · 查看參考檔">參考檔 ↗</a></div>
+<p>同角跨群分開稱呼，開場不帶私聊回饋或舊筆記。群世界書按本句和引用選段，雙頁編輯不覆蓋。改設定後不送舊稿。</p></article>
 <article id="U04" class="check" tabindex="-1">
 <div class="line"><input type="checkbox" id="fU04" data-id="U04"><label for="fU04"><span class="num">04</span>模型路由及錯誤回退</label><span class="status">故障與重送</span></div>
 <div class="where"><span>模型設定、用量與收據</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/relay-test/chat-ledger.test.mjs" target="_blank" rel="noreferrer" aria-label="模型路由及錯誤回退 · 查看參考檔">參考檔 ↗</a></div>
 <p>模擬主模型失敗、串流中斷和回執遺失。驗證備援不重複提交，已送出的內容與額度紀錄一致。</p></article>
 <article id="U05" class="check" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU05" data-id="U05"><label for="fU05"><span class="num">05</span>統一事件總線</label><span class="status">本機事件與重試</span></div>
+<div class="line"><input type="checkbox" id="fU05" data-id="U05"><label for="fU05"><span class="num">05</span>統一事件總線</label><span class="status">本機事件、重試與活動原文</span></div>
 <div class="where"><span>設定、裝置、事件簿與權限</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/core-events.e2e.mjs" target="_blank" rel="noreferrer" aria-label="統一事件總線 · 查看參考檔">參考檔 ↗</a></div>
-<p>同一來源重送兩次，只留一筆。延後再取消，重試失敗項，撤銷授權後重播不能讀回內容或啟動工具。</p></article>
+<p>重送只留一筆，延後再取消，重試失敗項。從工作空間找回較早建立、剛送達的同名活動原文。撤權後不能重開或啟動工具。</p></article>
 <article id="U06" class="check" tabindex="-1">
 <div class="line"><input type="checkbox" id="fU06" data-id="U06"><label for="fU06"><span class="num">06</span>權限及隱私中心</label><span class="status">逐項授權與撤銷</span></div>
 <div class="where"><span>設定與角色手機的個別分享</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/phone-permission.e2e.mjs" target="_blank" rel="noreferrer" aria-label="權限及隱私中心 · 查看參考檔">參考檔 ↗</a></div>
 <p>只准分享行程，拒絕相簿與工具。另一個視窗撤銷後立刻停止讀取，重新登入也不能繼續舊請求。</p></article>
 <article id="U07" class="check" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU07" data-id="U07"><label for="fU07"><span class="num">07</span>資料備份與恢復</label><span class="status">匯入、中斷與還原</span></div>
-<div class="where"><span>設定、備份與雲端存檔</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/cloud-save-test/restore.e2e.mjs" target="_blank" rel="noreferrer" aria-label="資料備份與恢復 · 查看參考檔">參考檔 ↗</a></div>
-<p>先匯出，改一筆筆記，再試匯入舊版與截斷檔案。衝突先選擇，失敗後仍能回到原本的存檔。</p></article></div></section>
+<div class="line"><input type="checkbox" id="fU07" data-id="U07"><label for="fU07"><span class="num">07</span>資料備份與恢復</label><span class="status">逐項取回與中斷復原</span></div>
+<div class="where"><span>設定、雲端存檔和相簿版本</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/album.md" target="_blank" rel="noreferrer" aria-label="資料備份與恢復 · 查看參考檔">參考檔 ↗</a></div>
+<p>從舊版分別取回備忘錄、相片、文字檔和待辦。保留原件，檔案轉入回收站或舊版被清理時停止取回。</p></article></div></section>
 <section class="group sheet" id="g1" data-set="U">
 <header class="heading"><div><small>WARMTH　／　02　　驗收清單</small><h2>角色與社交</h2></div><output class="subtotal">0 / 7</output></header>
 <div class="checks"><article id="U08" class="check" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU08" data-id="U08"><label for="fU08"><span class="num">08</span>角色生命系統</label><span class="status">日程與暫停</span></div>
-<div class="where"><span>角色生命檔案、生活軌跡及日記</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/life-calendar.e2e.mjs" target="_blank" rel="noreferrer" aria-label="角色生命系統 · 查看參考檔">參考檔 ↗</a></div>
-<p>設定活動時段、頻率和預算，檢查進度、情緒、創作和社交。暫停後不補造日記，也不動用裝置工具。</p></article>
+<div class="line"><input type="checkbox" id="fU08" data-id="U08"><label for="fU08"><span class="num">08</span>角色生命系統</label><span class="status">生活、相遇與撤回</span></div>
+<div class="where"><span>角色生命檔案、每週與單日作息、生活軌跡及日記</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/outings.md" target="_blank" rel="noreferrer" aria-label="角色生命系統 · 查看參考檔">參考檔 ↗</a></div>
+<p>週末休息。只改一個週一，確認其他週一和已排行程保留。核對頻率、預算、情緒和日記。兩位角色開啟足跡後，在兩場活動相遇。撤回一位，另一位應隱藏名字。暫停後不補造日記或動用裝置工具。</p></article>
 <article id="U09" class="check" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU09" data-id="U09"><label for="fU09"><span class="num">09</span>角色個人手機</label><span class="status">行事曆與角色隔離</span></div>
-<div class="where"><span>角色手機、行事曆與分享範圍</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/phone-agenda.e2e.mjs" target="_blank" rel="noreferrer" aria-label="角色個人手機 · 查看參考檔">參考檔 ↗</a></div>
-<p>打開兩位角色的手機，僅開放其中一位的行程。核對報名與實際參與的差異，再收回權限。</p></article>
+<div class="line"><input type="checkbox" id="fU09" data-id="U09"><label for="fU09"><span class="num">09</span>角色個人手機</label><span class="status">相遇、來往與撤回</span></div>
+<div class="where"><span>角色手機、行事曆與角色來往</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/phone.md" target="_blank" rel="noreferrer" aria-label="角色個人手機 · 查看參考檔">參考檔 ↗</a></div>
+<p>只開放其中一位的行程。從實際相遇選話題，分開確認來往和生成。兩支手機重看同一段，撤回後雙方都隱藏。</p></article>
 <article id="U10" class="check" tabindex="-1">
 <div class="line"><input type="checkbox" id="fU10" data-id="U10"><label for="fU10"><span class="num">10</span>平行世界</label><span class="status">分線存檔與回存預覽</span></div>
 <div class="where"><span>夢境、旅途手帳與世界書</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/voyage.md" target="_blank" rel="noreferrer" aria-label="平行世界 · 查看參考檔">參考檔 ↗</a></div>
-<p>同名世界線分別旅行、集章。切線後才讓舊請求完成，確認只在指定世界線預覽和保留一則短記。</p></article>
+<p>在兩條同名世界線旅行。挑一則列島觀察到夢境預覽，另開分頁改動手帳後應拒絕確認。重開預覽，確認後只在指定世界線保留一則。</p></article>
 <article id="U11" class="check" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU11" data-id="U11"><label for="fU11"><span class="num">11</span>多角色劇場</label><span class="status">分支、造型、書籤與離線演出</span></div>
-<div class="where"><span>劇場、分鏡劇場、視覺小說</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/story.md" target="_blank" rel="noreferrer" aria-label="多角色劇場 · 查看參考檔">參考檔 ↗</a></div>
-<p>選角並儲存《零號月台》。在分支處加書籤，完成一個結局，離線重開後讀書籤走另一條路。匯出不應帶走相簿圖或選角。</p></article>
+<div class="line"><input type="checkbox" id="fU11" data-id="U11"><label for="fU11"><span class="num">11</span>多角色劇場</label><span class="status">選角核對、造型還原與離線演出</span></div>
+<div class="where"><span>劇場、分鏡劇場、視覺小說</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/stage.md" target="_blank" rel="noreferrer" aria-label="多角色劇場 · 查看參考檔">參考檔 ↗</a></div>
+<p>選角並儲存《零號月台》。在分支處加書籤，完成一個結局，離線重開後讀書籤走另一條路。匯出不應帶走相簿圖或選角。改名、換裝並還原，確認劇本和進度仍在。重建同名演員後不套用舊造型。</p></article>
 <article id="U12" class="check" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU12" data-id="U12"><label for="fU12"><span class="num">12</span>ANGEL.NET 好友與群聊</label><span class="status">群聊、代答與實測</span></div>
+<div class="line"><input type="checkbox" id="fU12" data-id="U12"><label for="fU12"><span class="num">12</span>ANGEL.NET 好友與群聊</label><span class="status">群聊、代答與揪團</span></div>
 <div class="where"><span>聯機好友、群聊、角色與朋友圈</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/group-dialogue.md" target="_blank" rel="noreferrer" aria-label="ANGEL.NET 好友與群聊 · 查看參考檔">參考檔 ↗</a></div>
-<p>三位真人同意後再發言。驗證群主、同名群友與邀請人稱呼、引用、私人資料隔離、兩台裝置代答與撤回同意。</p></article>
+<p>點名同名 AI，後問先答也能往返。按成員找發言，清空和退群後收起原文。測更正、試句、代答稱呼、雙頁核對與新人隔離。揪團查空檔、改票、手動加入，取消保留副本。</p></article>
 <article id="U13" class="check" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU13" data-id="U13"><label for="fU13"><span class="num">13</span>社團與活動</label><span class="status">活動、世界與日程</span></div>
-<div class="where"><span>ANGEL.NET 社團、世界事件、行事曆</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/angel-events.e2e.mjs" target="_blank" rel="noreferrer" aria-label="社團與活動 · 查看參考檔">參考檔 ↗</a></div>
-<p>建立讀書會，另開一項重疊活動。從報名、改期到結束，行事曆與實際出席要一致，取消後不再提醒。</p></article>
+<div class="line"><input type="checkbox" id="fU13" data-id="U13"><label for="fU13"><span class="num">13</span>社團與活動</label><span class="status">找時間、撞期、改期與再約</span></div>
+<div class="where"><span>ANGEL.NET 社團、世界事件、行事曆</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/club.md" target="_blank" rel="noreferrer" aria-label="社團與活動 · 查看參考檔">參考檔 ↗</a></div>
+<p>改作息前比對活動，撤權立刻收起。社團找共同空檔，改期核對行事曆。只依上次到場再約。送出前撤回應失效，重選後離線重開，兩場分開表態。取消後停止提醒。</p></article>
 <article id="U14" class="check dev" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU14" data-id="U14"><label for="fU14"><span class="num">14</span>直播與電台</label><span class="status">開發中 · 展演與電台可用，跨網路語音待驗收</span></div>
-<div class="where"><span>公開展演與聯機群聊的群組電台</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/festival.md" target="_blank" rel="noreferrer" aria-label="直播與電台 · 查看參考檔">參考檔 ↗</a></div>
-<p>兩個帳號核對預告、投票、改票和回放。只公開已演路線，撤回後不能觀看。群組內測試點歌、純收聽、僅用中繼與收回發言權。</p></article></div></section>
+<div class="line"><input type="checkbox" id="fU14" data-id="U14"><label for="fU14"><span class="num">14</span>直播與電台</label><span class="status">開發中 · 跨台搜尋、有聲短篇、合聽、連播、群組主持、選歌及歌單可用，跨網路語音待驗收</span></div>
+<div class="where"><span>時刻電台、提問箱與排班</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/air.md" target="_blank" rel="noreferrer" aria-label="直播與電台 · 查看參考檔">參考檔 ↗</a></div>
+<p>時刻台切到筆記續聽，重聽不延長倒數。匯出整集。分享歌單碼，核對隨行曲序、轉場和字幕。離線連播三集。訂閱 RSS，接續製作離線檔，搜尋並分享台詞，選段或按星號重聽。跨群查排班和撞期，開播須重邀。主持人可選角色回信，核對來源和署名才公開。回看可查已答與待答、加私人書籤。</p></article></div></section>
 <section class="group sheet" id="g2" data-set="U">
 <header class="heading"><div><small>WARMTH　／　03　　驗收清單</small><h2>跑團平台</h2></div><output class="subtotal">0 / 9</output></header>
 <div class="checks"><article id="U15" class="check" tabindex="-1">
@@ -307,9 +307,9 @@ body{width:auto;margin:0;max-width:none;font-size:10pt;line-height:1.48;print-co
 <div class="where"><span>好友戰役、主持人台的秘密區</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/table-test/authority.sql.test.mjs" target="_blank" rel="noreferrer" aria-label="防劇透權限隔離 · 查看參考檔">參考檔 ↗</a></div>
 <p>同時檢查主持、玩家與 AI 玩家可取回的欄位。未揭露的節點、線索、個別筆記不能出現在其他端。</p></article>
 <article id="U20" class="check" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU20" data-id="U20"><label for="fU20"><span class="num">20</span>線索板與 VTT</label><span class="status">地圖與可見範圍</span></div>
-<div class="where"><span>好友戰役、地圖與線索板</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/os/table/views.mjs" target="_blank" rel="noreferrer" aria-label="線索板與 VTT · 查看參考檔">參考檔 ↗</a></div>
-<p>移動棋子、釘上線索並揭露。另一位成員只能看見公開版本，失效座位、越界座標和過期回合均不得生效。</p></article>
+<div class="line"><input type="checkbox" id="fU20" data-id="U20"><label for="fU20"><span class="num">20</span>線索板與 VTT</label><span class="status">地形與可見範圍</span></div>
+<div class="where"><span>好友戰役、地圖與線索板</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/atlas.md" target="_blank" rel="noreferrer" aria-label="線索板與 VTT · 查看參考檔">參考檔 ↗</a></div>
+<p>同團實測障礙、坡地和迷霧。檢查玩家、AI 及紀錄點均看不到未探索物件，移動費用由伺服器判定。</p></article>
 <article id="U21" class="check dev" tabindex="-1">
 <div class="line"><input type="checkbox" id="fU21" data-id="U21"><label for="fU21"><span class="num">21</span>真人聯機與語音</label><span class="status">開發中 · 中繼已在本機驗證，正式服務待設定與實測</span></div>
 <div class="where"><span>好友戰役、加入語音</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/voice-route.md" target="_blank" rel="noreferrer" aria-label="真人聯機與語音 · 查看參考檔">參考檔 ↗</a></div>
@@ -317,17 +317,17 @@ body{width:auto;margin:0;max-width:none;font-size:10pt;line-height:1.48;print-co
 <article id="U22" class="check" tabindex="-1">
 <div class="line"><input type="checkbox" id="fU22" data-id="U22"><label for="fU22"><span class="num">22</span>長期戰役存檔</label><span class="status">雲端回合與筆記</span></div>
 <div class="where"><span>好友戰役、戰役紀錄與檔案</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/table-test/portable.e2e.mjs" target="_blank" rel="noreferrer" aria-label="長期戰役存檔 · 查看參考檔">參考檔 ↗</a></div>
-<p>保存戰役後從另一個已授權身分重入，確認進度、公開紀錄及各自筆記，重送與衝突不能覆蓋新版。</p></article>
+<p>重入戰役核對進度與各自筆記。選一個紀錄點收藏紀念圖，取消不寫入，確認後離團仍可看副本。</p></article>
 <article id="U23" class="check" tabindex="-1">
 <div class="line"><input type="checkbox" id="fU23" data-id="U23"><label for="fU23"><span class="num">23</span>主持人控制台</label><span class="status">主持授權與成員</span></div>
-<div class="where"><span>好友戰役、主持人台</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/table-test/cleanup.sql.test.mjs" target="_blank" rel="noreferrer" aria-label="主持人控制台 · 查看參考檔">參考檔 ↗</a></div>
-<p>由主持人推進節點、管理參與者、回合與線索，驗證一般玩家不能替主持人操作，離席者不再收到變動。</p></article></div></section>
+<div class="where"><span>好友戰役、主持人台</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/table-test/atlas.e2e.mjs" target="_blank" rel="noreferrer" aria-label="主持人控制台 · 查看參考檔">參考檔 ↗</a></div>
+<p>由主持人預覽並套用地形、管理成員和轉場。其他人不能代操作，舊草稿不能覆蓋新地圖。</p></article></div></section>
 <section class="group sheet" id="g3" data-set="U">
 <header class="heading"><div><small>WARMTH　／　04　　驗收清單</small><h2>數位生活</h2></div><output class="subtotal">0 / 6</output></header>
 <div class="checks"><article id="U24" class="check" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU24" data-id="U24"><label for="fU24"><span class="num">24</span>虛擬手機與桌面</label><span class="status">桌面與視窗快取</span></div>
-<div class="where"><span>WARMTH OS、手機與電腦</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/perf-test/windows.e2e.mjs" target="_blank" rel="noreferrer" aria-label="虛擬手機與桌面 · 查看參考檔">參考檔 ↗</a></div>
-<p>在手機選角色，在桌面分割兩個視窗。縮放、最小化、切換工作區後返回，確認焦點、草稿與視窗位置。</p></article>
+<div class="line"><input type="checkbox" id="fU24" data-id="U24"><label for="fU24"><span class="num">24</span>虛擬手機與桌面</label><span class="status">主畫面搜尋與視窗切換</span></div>
+<div class="where"><span>WARMTH OS、手機與電腦</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/finder.md" target="_blank" rel="noreferrer" aria-label="虛擬手機與桌面 · 查看參考檔">參考檔 ↗</a></div>
+<p>從主畫面找 App、角色、檔案、私聊和 AI 群聊。按狀態找待辦，按日期查行程。群聊回到原文保留草稿，不觸發群活動。驗證分割視窗。</p></article>
 <article id="U25" class="check" tabindex="-1">
 <div class="line"><input type="checkbox" id="fU25" data-id="U25"><label for="fU25"><span class="num">25</span>應用程式運行框架</label><span class="status">應用切換與釋放</span></div>
 <div class="where"><span>應用切換器與工作空間</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/perf-test/window-cache.e2e.mjs" target="_blank" rel="noreferrer" aria-label="應用程式運行框架 · 查看參考檔">參考檔 ↗</a></div>
@@ -337,13 +337,13 @@ body{width:auto;margin:0;max-width:none;font-size:10pt;line-height:1.48;print-co
 <div class="where"><span>設定、動態桌布工坊、Theme Studio</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/artworks.e2e.mjs" target="_blank" rel="noreferrer" aria-label="Theme Studio · 查看參考檔">參考檔 ↗</a></div>
 <p>建立三種尺寸，拖動圖層後新增影格。預覽、匯出再匯入、恢復桌布與減少動畫。壞套件不改動主題。</p></article>
 <article id="U27" class="check" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU27" data-id="U27"><label for="fU27"><span class="num">27</span>日記與紀念日</label><span class="status">行事曆與提醒</span></div>
-<div class="where"><span>日記、生活行事曆及工作空間</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/agenda.e2e.mjs" target="_blank" rel="noreferrer" aria-label="日記與紀念日 · 查看參考檔">參考檔 ↗</a></div>
-<p>記錄日記、跨日活動與紀念日，改期後再重開。核對時區、提醒去重、私人內容和角色行事曆的分享界線。</p></article>
+<div class="line"><input type="checkbox" id="fU27" data-id="U27"><label for="fU27"><span class="num">27</span>日記與紀念日</label><span class="status">筆記、待辦與行事曆</span></div>
+<div class="where"><span>日記、生活行事曆及工作空間</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/calendar.md" target="_blank" rel="noreferrer" aria-label="日記與紀念日 · 查看參考檔">參考檔 ↗</a></div>
+<p>核對日記、紀念日與時區。跨日搜尋改期，重選匯出。筆記和行程轉待辦，角色看不到，再匯入不重複。</p></article>
 <article id="U28" class="check" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU28" data-id="U28"><label for="fU28"><span class="num">28</span>虛擬檔案管理</label><span class="status">知識庫、版本及復原</span></div>
-<div class="where"><span>工作空間、檔案、知識庫</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/knowledge-test/sources.e2e.mjs" target="_blank" rel="noreferrer" aria-label="虛擬檔案管理 · 查看參考檔">參考檔 ↗</a></div>
-<p>引用文字檔和備忘錄，連線後搜尋。來源鎖定或回收時須隱藏原文。驗證還原、版本衝突另存及 AI 只收核准摘錄。</p></article>
+<div class="line"><input type="checkbox" id="fU28" data-id="U28"><label for="fU28"><span class="num">28</span>虛擬檔案管理</label><span class="status">知識庫、版本與選段請教</span></div>
+<div class="where"><span>工作空間、檔案、備忘錄與知識庫</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/reading.md" target="_blank" rel="noreferrer" aria-label="虛擬檔案管理 · 查看參考檔">參考檔 ↗</a></div>
+<p>驗證復原及版本衝突另存。鎖定或轉成私人日記後，引用應隱藏。指定角色只讀核准片段，取消不留回覆，另存保留原稿。</p></article>
 <article id="U29" class="check" tabindex="-1">
 <div class="line"><input type="checkbox" id="fU29" data-id="U29"><label for="fU29"><span class="num">29</span>小組件系統</label><span class="status">桌面排列及本機顯示授權</span></div>
 <div class="where"><span>工作空間、桌面小組件、顯示權限</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/check/widgets.e2e.mjs" target="_blank" rel="noreferrer" aria-label="小組件系統 · 查看參考檔">參考檔 ↗</a></div>
@@ -367,39 +367,39 @@ body{width:auto;margin:0;max-width:none;font-size:10pt;line-height:1.48;print-co
 <div class="where"><span>WARMTH Agent、任務中心</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/handoff.md" target="_blank" rel="noreferrer" aria-label="任務執行器 · 查看參考檔">參考檔 ↗</a></div>
 <p>暫停雲端任務，兩台裝置核對同一版。確認只有一台能接手，收回後舊結果失效，斷線先查收據。戰役助理只讀授權段落。</p></article>
 <article id="U34" class="check dev" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU34" data-id="U34"><label for="fU34"><span class="num">34</span>背景排程</label><span class="status">開發中 · 隔離環境連跑 12 小時，正式長測待驗收</span></div>
+<div class="line"><input type="checkbox" id="fU34" data-id="U34"><label for="fU34"><span class="num">34</span>背景排程</label><span class="status">開發中 · 正式排程啟動 720/720，端到端長測待驗收</span></div>
 <div class="where"><span>Flow Studio、定時和事件條件</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/handoff.md" target="_blank" rel="noreferrer" aria-label="背景排程 · 查看參考檔">參考檔 ↗</a></div>
-<p>核對版本、時區與事件條件，漏派只補一次。到期接手回到暫停，取消後不得再啟動。角色日程不能啟動現實工具。</p></article>
+<p>核對時區與觸發條件，漏派只補一次。展開收據比對派送、接收與完成。逾時接手回到暫停，取消後不得再啟動。角色日程不能啟動現實工具。</p></article>
 <article id="U35" class="check" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU35" data-id="U35"><label for="fU35"><span class="num">35</span>授權及審計紀錄</label><span class="status">一次性確認與用量收據</span></div>
-<div class="where"><span>任務中心、紀錄與用量</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/warmth-connect/test/runtime.test.mjs" target="_blank" rel="noreferrer" aria-label="授權及審計紀錄 · 查看參考檔">參考檔 ↗</a></div>
-<p>兩個視窗核對同一步。舊頁、過期、改參數與重送都應拒絕。匯出只保留步驟、時間、狀態及用量。</p></article></div></section>
+<div class="line"><input type="checkbox" id="fU35" data-id="U35"><label for="fU35"><span class="num">35</span>授權及審計紀錄</label><span class="status">一次性核准、行程與用量收據</span></div>
+<div class="where"><span>任務中心、紀錄與用量</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/agenda.md" target="_blank" rel="noreferrer" aria-label="授權及審計紀錄 · 查看參考檔">參考檔 ↗</a></div>
+<p>兩個視窗核對行程備份。舊頁、撤權、逾期、改期與重送都應拒絕。勾選一件後核對檔案和收據。清除紀錄應保留待辦。</p></article></div></section>
 <section class="group sheet" id="g5" data-set="U">
 <header class="heading"><div><small>WARMTH　／　06　　驗收清單</small><h2>娛樂與開放生態</h2></div><output class="subtotal">0 / 6</output></header>
 <div class="checks"><article id="U36" class="check" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU36" data-id="U36"><label for="fU36"><span class="num">36</span>聯機遊戲中心</label><span class="status">三款雙人遊戲及三宗合作謎案</span></div>
+<div class="line"><input type="checkbox" id="fU36" data-id="U36"><label for="fU36"><span class="num">36</span>聯機遊戲中心</label><span class="status">四款雙人遊戲及三宗合作謎案</span></div>
 <div class="where"><span>遊戲中心、霧港調查社、真人聊天</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/casebook-test/live.e2e.mjs" target="_blank" rel="noreferrer" aria-label="聯機遊戲中心 · 查看參考檔">參考檔 ↗</a></div>
-<p>好友合作種植、烘焙與引水，斷線後核對收據。群組另開調查，交換證物、訪談及秘密投票。封鎖後應無法讀取。</p></article>
+<p>好友合作種植、烘焙、引水與裝便當。兩人同時裝盒，斷線後核對收據。群組另開調查，交換證物、訪談及秘密投票。封鎖後應無法讀取。</p></article>
 <article id="U37" class="check dev" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU37" data-id="U37"><label for="fU37"><span class="num">37</span>大型虛擬世界</label><span class="status">開發中 · 八人群島可用，大型城市及 VR 實機待驗收</span></div>
-<div class="where"><span>旅途手帳、渡星群島、真人群聊</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/isles.md" target="_blank" rel="noreferrer" aria-label="大型虛擬世界 · 查看參考檔">參考檔 ↗</a></div>
-<p>布置後重開核對。群主開島，兩人分別加入並點燈。確認單人進度獨立、配樂需同意，離場後不再顯示位置。</p></article>
+<div class="line"><input type="checkbox" id="fU37" data-id="U37"><label for="fU37"><span class="num">37</span>大型虛擬世界</label><span class="status">開發中 · 八人同行、光窗與雙岸修復可用，大型多人城市與 VR 待驗收</span></div>
+<div class="where"><span>旅途手帳、真人群聊、新霓市與渡星群島</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/city.md" target="_blank" rel="noreferrer" aria-label="大型虛擬世界 · 查看參考檔">參考檔 ↗</a></div>
+<p>先在單人旅程記下一則觀察。兩人從群組同行搭船，各解一道題修復潮池。收回另一項訊號後確認不能交付。回到海岸再看單人手帳。</p></article>
 <article id="U38" class="check" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU38" data-id="U38"><label for="fU38"><span class="num">38</span>創作者工作室</label><span class="status">雙人編劇、核對及另存後編排</span></div>
-<div class="where"><span>雙人創作室、劇場與公開展演</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/quill-test/duet.e2e.mjs" target="_blank" rel="noreferrer" aria-label="創作者工作室 · 查看參考檔">參考檔 ↗</a></div>
-<p>邀請一位好友編劇，未接受前看不到內容。對同句提案，合併一次後另一筆要核對。各自另存，保留原稿。展演另行送審。</p></article>
+<div class="line"><input type="checkbox" id="fU38" data-id="U38"><label for="fU38"><span class="num">38</span>創作者工作室</label><span class="status">雙人分段共剪、四軌配音與試播</span></div>
+<div class="where"><span>雙人創作室、個人剪接台與公開展演</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/joint.md" target="_blank" rel="noreferrer" aria-label="創作者工作室 · 查看參考檔">參考檔 ↗</a></div>
+<p>試錄、剪接、多軌和同步各需雙方同意。並行修改兩段都保留，同段衝突先比對，輸入不外傳。交叉試播，另一人採用才換版，撤權停止。</p></article>
 <article id="U39" class="check" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU39" data-id="U39"><label for="fU39"><span class="num">39</span>素材與模組商城</label><span class="status">人工審核與免費模組</span></div>
+<div class="line"><input type="checkbox" id="fU39" data-id="U39"><label for="fU39"><span class="num">39</span>素材與模組商城</label><span class="status">免費模組與簽章應用均需審核</span></div>
 <div class="where"><span>應用市場、跑團模組商城</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/tools/table-test/editions.e2e.mjs" target="_blank" rel="noreferrer" aria-label="素材與模組商城 · 查看參考檔">參考檔 ↗</a></div>
 <p>投稿後用另一帳號查找，通過審核才能下載。核對授權與版本，再撤回作品。已安裝副本與戰役須保留。</p></article>
 <article id="U40" class="check" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU40" data-id="U40"><label for="fU40"><span class="num">40</span>SDK 與開發者平台</label><span class="status">SDK 1、隔離預覽及逐筆核准</span></div>
-<div class="where"><span>應用市場、開發者控制台</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/developer.md" target="_blank" rel="noreferrer" aria-label="SDK 與開發者平台 · 查看參考檔">參考檔 ↗</a></div>
-<p>預覽一行拾光，核對指紋後啟用。只允許文字檔，另存須本人核對，待辦應拒絕。切到背景清空授權。升級後重審。</p></article>
+<div class="line"><input type="checkbox" id="fU40" data-id="U40"><label for="fU40"><span class="num">40</span>SDK 與開發者平台</label><span class="status">隔離執行、簽章發行與雙機移交</span></div>
+<div class="where"><span>應用市場、開發者控制台</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/publisher.md" target="_blank" rel="noreferrer" aria-label="SDK 與開發者平台 · 查看參考檔">參考檔 ↗</a></div>
+<p>雙機申請、比對及啟用。用另一帳號驗證發行歷史，拒絕換鑰時保留舊版。同意更新後重新啟用，離線開啟。</p></article>
 <article id="U41" class="check dev" tabindex="-1">
-<div class="line"><input type="checkbox" id="fU41" data-id="U41"><label for="fU41"><span class="num">41</span>跨平台同步</label><span class="status">開發中 · 文字檔與待辦可合併，待實機驗收</span></div>
-<div class="where"><span>雲端存檔、比較文字檔與待辦</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/merge.md" target="_blank" rel="noreferrer" aria-label="跨平台同步 · 查看參考檔">參考檔 ↗</a></div>
-<p>兩台裝置離線改同一份檔案。重連後只加入一份副本和一筆待辦。重開後確認原檔仍在，未經確認不會上傳。</p></article></div></section></div>
+<div class="line"><input type="checkbox" id="fU41" data-id="U41"><label for="fU41"><span class="num">41</span>跨平台同步</label><span class="status">開發中 · 已驗雙瀏覽器，跨裝置實機待驗收</span></div>
+<div class="where"><span>雲端存檔、資料夾、待辦、備忘錄與相簿</span> <a href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/docs/universe/merge.md" target="_blank" rel="noreferrer" aria-label="跨平台同步 · 查看參考檔">參考檔 ↗</a></div>
+<p>核對同名檔與筆記副本。勾選取回待辦日期，角色與自動訂閱仍看不到。另一台先存新版時停止寫入。</p></article></div></section></div>
 <section class="sheet" id="legacy">
 <div class="heading"><div><small>2027　／　前版對照</small><h2>原來的 23 項</h2></div><output id="priorScore">0 / 23</output></div>
 <p class="intro">按右側編號可回到新版驗收項目。舊版一項有時對應新版多項，兩組勾選分開保存，避免誤判。上方篩選只作用於 41 項清單。</p>
@@ -471,30 +471,30 @@ body{width:auto;margin:0;max-width:none;font-size:10pt;line-height:1.48;print-co
 <small>MODULES　／　範圍對照</small><h2>30 個大型模組</h2>
 <p class="intro">每個模組都可以回到相關驗收項目。開發中代表該範圍仍有功能或使用情境待補。</p>
 <ol class="grid modules"><li class=""><div><b><span class="num">01</span>角色生命檔案</b><p>可試用生命時間軸、活動與心情記錄</p></div><span class="refs"><a class="ref" aria-label="查看第 8 項　角色生命系統" href="#U08">08</a></span></li>
-<li class=""><div><b><span class="num">02</span>角色個人手機</b><p>可逐項設定分享並查看行事曆</p></div><span class="refs"><a class="ref" aria-label="查看第 9 項　角色個人手機" href="#U09">09</a></span></li>
+<li class=""><div><b><span class="num">02</span>角色個人手機</b><p>可查看行事曆，逐項設定分享與角色來往</p></div><span class="refs"><a class="ref" aria-label="查看第 9 項　角色個人手機" href="#U09">09</a></span></li>
 <li class=""><div><b><span class="num">03</span>角色夢境</b><p>可進入夢境並選擇是否回存記憶</p></div><span class="refs"><a class="ref" aria-label="查看第 10 項　平行世界" href="#U10">10</a></span></li>
 <li class=""><div><b><span class="num">04</span>角色服裝工坊</b><p>可保存角色造型及匯入自有素材</p></div><span class="refs"><a class="ref" aria-label="查看第 8 項　角色生命系統" href="#U08">08</a>
 <a class="ref" aria-label="查看第 11 項　多角色劇場" href="#U11">11</a></span></li>
-<li class=""><div><b><span class="num">05</span>多角色劇場</b><p>可選角、試演、共同修改台詞及另送公開審核</p></div><span class="refs"><a class="ref" aria-label="查看第 11 項　多角色劇場" href="#U11">11</a></span></li>
+<li class=""><div><b><span class="num">05</span>多角色劇場</b><p>可選角、試演、合作修改台詞與分鏡，再另行送審</p></div><span class="refs"><a class="ref" aria-label="查看第 11 項　多角色劇場" href="#U11">11</a></span></li>
 <li class=""><div><b><span class="num">06</span>平行世界</b><p>可切換世界線，分開保存印章、短記與小屋</p></div><span class="refs"><a class="ref" aria-label="查看第 10 項　平行世界" href="#U10">10</a></span></li>
 <li class=""><div><b><span class="num">07</span>ANGEL Space</b><p>個人空間、主頁、貼文與展示</p></div><span class="refs"><a class="ref" aria-label="查看第 12 項　ANGEL.NET 好友與群聊" href="#U12">12</a></span></li>
-<li class="dev"><div><b><span class="num">08</span>ANGEL Live</b><p>開發中·群組直播和公開互動劇場可用，公開影音待驗收</p></div><span class="refs"><a class="ref" aria-label="查看第 14 項　直播與電台" href="#U14">14</a></span></li>
-<li class="dev"><div><b><span class="num">09</span>ANGEL FM</b><p>開發中·群組點歌、收聽與回看可用，正式中繼待驗收</p></div><span class="refs"><a class="ref" aria-label="查看第 14 項　直播與電台" href="#U14">14</a></span></li>
+<li class="dev"><div><b><span class="num">08</span>ANGEL Live</b><p>開發中·虛擬節目點播與回看可用，實拍直播待開發</p></div><span class="refs"><a class="ref" aria-label="查看第 14 項　直播與電台" href="#U14">14</a></span></li>
+<li class="dev"><div><b><span class="num">09</span>ANGEL FM</b><p>開發中·角色配樂特輯、自編選段播出、離線隨身聽與群組點歌可用，正式中繼待驗收</p></div><span class="refs"><a class="ref" aria-label="查看第 14 項　直播與電台" href="#U14">14</a></span></li>
 <li class=""><div><b><span class="num">10</span>ANGEL Club</b><p>可建立社團、邀請角色及舉辦活動</p></div><span class="refs"><a class="ref" aria-label="查看第 13 項　社團與活動" href="#U13">13</a></span></li>
-<li class=""><div><b><span class="num">11</span>ANGEL Studio</b><p>可和一位好友共同編劇或寫作，另存後另行送審</p></div><span class="refs"><a class="ref" aria-label="查看第 38 項　創作者工作室" href="#U38">38</a></span></li>
+<li class=""><div><b><span class="num">11</span>ANGEL Studio</b><p>可共同寫作、調整分鏡，逐句試音與標記，另存新稿</p></div><span class="refs"><a class="ref" aria-label="查看第 38 項　創作者工作室" href="#U38">38</a></span></li>
 <li class=""><div><b><span class="num">12</span>ANGEL Festival</b><p>公開展演、投票與回放，群島點燈後可參觀特展</p></div><span class="refs"><a class="ref" aria-label="查看第 13 項　社團與活動" href="#U13">13</a>
 <a class="ref" aria-label="查看第 14 項　直播與電台" href="#U14">14</a>
 <a class="ref" aria-label="查看第 37 項　大型虛擬世界" href="#U37">37</a>
 <a class="ref" aria-label="查看第 38 項　創作者工作室" href="#U38">38</a></span></li>
-<li class=""><div><b><span class="num">13</span>虛擬手機</b><p>可開啟手機應用並切換不同角色</p></div><span class="refs"><a class="ref" aria-label="查看第 24 項　虛擬手機與桌面" href="#U24">24</a></span></li>
+<li class=""><div><b><span class="num">13</span>虛擬手機</b><p>可從主畫面找 App、角色、檔名及本機私聊</p></div><span class="refs"><a class="ref" aria-label="查看第 24 項　虛擬手機與桌面" href="#U24">24</a></span></li>
 <li class=""><div><b><span class="num">14</span>虛擬電腦</b><p>可縮放、多視窗與分割畫面</p></div><span class="refs"><a class="ref" aria-label="查看第 24 項　虛擬手機與桌面" href="#U24">24</a>
 <a class="ref" aria-label="查看第 25 項　應用程式運行框架" href="#U25">25</a></span></li>
-<li class=""><div><b><span class="num">15</span>生活管理中心</b><p>可用行事曆、待辦與生活筆記</p></div><span class="refs"><a class="ref" aria-label="查看第 27 項　日記與紀念日" href="#U27">27</a></span></li>
+<li class=""><div><b><span class="num">15</span>生活管理中心</b><p>可改期待辦、搜尋舊紀錄、匯出已選行程與編寫生活筆記</p></div><span class="refs"><a class="ref" aria-label="查看第 27 項　日記與紀念日" href="#U27">27</a></span></li>
 <li class=""><div><b><span class="num">16</span>虛擬家園</b><p>可擺放家具、選動物、養花與預覽 3D 小屋</p></div><span class="refs"><a class="ref" aria-label="查看第 37 項　大型虛擬世界" href="#U37">37</a></span></li>
 <li class=""><div><b><span class="num">17</span>Theme Studio</b><p>可製作多尺寸動態桌布，匯出主題與影格</p></div><span class="refs"><a class="ref" aria-label="查看第 26 項　Theme Studio" href="#U26">26</a></span></li>
 <li class=""><div><b><span class="num">18</span>個人知識工作空間</b><p>可連結檔案與備忘錄、追蹤進度及選摘錄問 AI</p></div><span class="refs"><a class="ref" aria-label="查看第 28 項　虛擬檔案管理" href="#U28">28</a>
 <a class="ref" aria-label="查看第 29 項　小組件系統" href="#U29">29</a></span></li>
-<li class="dev"><div><b><span class="num">19</span>WARMTH TABLE</b><p>開發中·真人戰役和模組商城可用，語音中繼待驗收</p></div><span class="refs"><a class="ref" aria-label="查看第 15 項　多規則引擎" href="#U15">15</a>
+<li class="dev"><div><b><span class="num">19</span>WARMTH TABLE</b><p>開發中·戰術地圖、紀念圖與模組商城可用，語音中繼待驗收</p></div><span class="refs"><a class="ref" aria-label="查看第 15 項　多規則引擎" href="#U15">15</a>
 <a class="ref" aria-label="查看第 16 項　AI 主持人及 AI 玩家" href="#U16">16</a>
 <a class="ref" aria-label="查看第 17 項　角色卡與骰子" href="#U17">17</a>
 <a class="ref" aria-label="查看第 18 項　通用模組導入器" href="#U18">18</a>
@@ -503,8 +503,8 @@ body{width:auto;margin:0;max-width:none;font-size:10pt;line-height:1.48;print-co
 <a class="ref" aria-label="查看第 21 項　真人聯機與語音" href="#U21">21</a>
 <a class="ref" aria-label="查看第 22 項　長期戰役存檔" href="#U22">22</a>
 <a class="ref" aria-label="查看第 23 項　主持人控制台" href="#U23">23</a></span></li>
-<li class=""><div><b><span class="num">20</span>WARMTH PLAY</b><p>可雙人種植、分工烘焙、引水解謎及回放</p></div><span class="refs"><a class="ref" aria-label="查看第 36 項　聯機遊戲中心" href="#U36">36</a></span></li>
-<li class="dev"><div><b><span class="num">21</span>WARMTH WORLD</b><p>開發中·可集章、建島及八人同行，大型城市待驗收</p></div><span class="refs"><a class="ref" aria-label="查看第 37 項　大型虛擬世界" href="#U37">37</a></span></li>
+<li class=""><div><b><span class="num">20</span>WARMTH PLAY</b><p>可雙人種植、烘焙、引水、烹飪及回放</p></div><span class="refs"><a class="ref" aria-label="查看第 36 項　聯機遊戲中心" href="#U36">36</a></span></li>
+<li class="dev"><div><b><span class="num">21</span>WARMTH WORLD</b><p>開發中·海岸六區、三座列島可單人或同行，跨場次的共同城市待開發</p></div><span class="refs"><a class="ref" aria-label="查看第 37 項　大型虛擬世界" href="#U37">37</a></span></li>
 <li class="dev"><div><b><span class="num">22</span>WARMTH VR</b><p>開發中·私人地圖支援 WebXR，頭戴裝置待驗收</p></div><span class="refs"><a class="ref" aria-label="查看第 37 項　大型虛擬世界" href="#U37">37</a>
 <a class="ref" aria-label="查看第 40 項　SDK 與開發者平台" href="#U40">40</a></span></li>
 <li class=""><div><b><span class="num">23</span>Story Universe</b><p>可編排分支、插畫、天氣和環境聲，讀書籤走不同結局</p></div><span class="refs"><a class="ref" aria-label="查看第 11 項　多角色劇場" href="#U11">11</a>
@@ -520,11 +520,12 @@ body{width:auto;margin:0;max-width:none;font-size:10pt;line-height:1.48;print-co
 <li class=""><div><b><span class="num">26</span>Workflow Studio</b><p>可建立技能、流程版本、雲端排程與裝置接手</p></div><span class="refs"><a class="ref" aria-label="查看第 31 項　Skills 系統" href="#U31">31</a>
 <a class="ref" aria-label="查看第 32 項　工作流編輯器" href="#U32">32</a>
 <a class="ref" aria-label="查看第 34 項　背景排程" href="#U34">34</a></span></li>
-<li class=""><div><b><span class="num">27</span>WARMTH Academy</b><p>可進入學習與練習功能</p></div><span class="refs"><a class="ref" aria-label="查看第 25 項　應用程式運行框架" href="#U25">25</a>
-<a class="ref" aria-label="查看第 27 項　日記與紀念日" href="#U27">27</a></span></li>
-<li class="dev"><div><b><span class="num">28</span>WARMTH Creator</b><p>開發中·雙人編劇和投稿可用，影音素材協作待驗收</p></div><span class="refs"><a class="ref" aria-label="查看第 38 項　創作者工作室" href="#U38">38</a></span></li>
+<li class=""><div><b><span class="num">27</span>WARMTH Academy</b><p>可用 13 種語言模擬考，含國文。廣東話與部分等級開發中</p></div><span class="refs"><a class="ref" aria-label="查看第 25 項　應用程式運行框架" href="#U25">25</a>
+<a class="ref" aria-label="查看第 27 項　日記與紀念日" href="#U27">27</a>
+<a class="ref" aria-label="查看第 28 項　虛擬檔案管理" href="#U28">28</a></span></li>
+<li class="dev"><div><b><span class="num">28</span>WARMTH Creator</b><p>開發中·可雙人同步共剪、比對與試播，三人以上共剪和影片投稿待開發</p></div><span class="refs"><a class="ref" aria-label="查看第 38 項　創作者工作室" href="#U38">38</a></span></li>
 <li class=""><div><b><span class="num">29</span>WARMTH Marketplace</b><p>可送審、檢舉及安裝免費模組，支援多版本共存</p></div><span class="refs"><a class="ref" aria-label="查看第 39 項　素材與模組商城" href="#U39">39</a></span></li>
-<li class=""><div><b><span class="num">30</span>WARMTH Developer</b><p>可編輯、匯入及停用 SDK 應用，簽章上架開發中</p></div><span class="refs"><a class="ref" aria-label="查看第 40 項　SDK 與開發者平台" href="#U40">40</a>
+<li class=""><div><b><span class="num">30</span>WARMTH Developer</b><p>可簽署、送審與雙機移交發行權，遺失金鑰無法復原</p></div><span class="refs"><a class="ref" aria-label="查看第 40 項　SDK 與開發者平台" href="#U40">40</a>
 <a class="ref" aria-label="查看第 41 項　跨平台同步" href="#U41">41</a></span></li></ol>
 </section>
 <section class="sheet" id="core">

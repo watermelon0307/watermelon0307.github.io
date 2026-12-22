@@ -162,8 +162,13 @@ test('markup escapes story text including the local preflight; all labels have f
       globalThis.WarmthI18n={lang:()=>lang};
       for(const row of terms){assert(row[n]);assert.equal(t(row[0]),row[n]);}
     }
-    for(const file of ['views','app'])for(const [,key] of src(file).matchAll(/'([^'\\\n]*)'/g)){
-      if(/\p{Script=Han}/u.test(key))assert(dict.has(key),key);
+    for(const file of ['views','app','rill','rill-player','rill-control','rill-views','copy']){
+      // Only the fixed model instruction is not UI. Keep the entire
+      // caption, song, scene and request catalog under the locale check.
+      const ui=file==='rill'?src(file).replace(/^    system:'[^'\\\n]+',$/m,''):src(file);
+      for(const [,key] of ui.matchAll(/'([^'\\\n]*)'/g)){
+        if(/\p{Script=Han}/u.test(key))assert(dict.has(key),key);
+      }
     }
   }finally{delete globalThis.WarmthI18n;}
 });

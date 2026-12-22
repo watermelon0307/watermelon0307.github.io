@@ -1,4 +1,7 @@
+import {sign,receiver,board as mailbox,author} from './rill-views.mjs';
 import {h} from '../shared/markup.mjs';
+import {optIn,summary,listen} from '../stage/cues.mjs';
+import {proof,image} from '../stage/showcase.mjs';
 import {artwork} from './scene.mjs';
 import {t,lang} from './strings.mjs';
 
@@ -18,7 +21,9 @@ const markNames=['星星','花朵','掌聲','燈光'];
 const reasons={spam:'垃圾訊息',harass:'騷擾',privacy:'侵犯隱私',copyright:'侵犯著作權',minor:'不適合未成年人',other:'其他'};
 export const rights=w=>t(w.rights==='original'?'原創作品':'已取得授權');
 const errors={
-  LOGIN:'請先登入 WARMTH 雲端帳號。',AUTH:'帳號已切換，請重新開啟。',MISSING:'公開展演服務尚未開放。',
+  LINK_FESTIVAL_BUSY:'上一段還在演出，請稍候再播。',LINK_FESTIVAL_FULL:'已達播出上限。',
+  LINK_FESTIVAL_REQUEST:'點播有變動，請重新核對。',rill_model:'請先設定可用的 AI 模型。',
+  rill_empty:'AI 編排無效，沒有播出。',LOGIN:'請先登入 WARMTH 雲端帳號。',AUTH:'帳號已切換，請重新開啟。',MISSING:'公開展演服務尚未開放。',
   NET:'無法連上伺服器，請檢查網路後再試。',PENDING:'上一次操作尚未確認，請先處理。',
   STALE:'原稿或演出已變動，請重新核對。',FORM:'請檢查必填欄位。',LOCAL:'無法讀取完整劇本。請先在多角色劇場儲存並試演。',
   EVENT_EDITED:'這個待辦已有變動，請到行事曆確認。',FILE:'無法儲存，請確認檔名與剩餘空間。',
@@ -50,9 +55,10 @@ export function home(signed){
     </div>
   </section>
   <div class="grid">
+    ${sign()}
     <article class="card">
       <h2>${t('入場須知')}</h2>
-      <p>${t('連接時會使用真人好友名片，首次連接可能同步暱稱和頭像。舞台只顯示人數、票數和表情總數。')}</p>
+      <p>${t('連接時會使用真人好友名片，首次連接可能同步暱稱和頭像。舞台只顯示人數、票數、表情和點播總數。')}</p>
       <p>${t('演出供已登入的觀眾觀看和回看。沒有公開麥克風或自由留言，私人音樂房仍在群組電台。')}</p>
       <div class="row">${button('link','真人好友')}${button('air','群組電台')}</div>
     </article>
@@ -160,12 +166,13 @@ const replayNav=(index,count)=>h`<div class="row center">
   ${index>0&&button('frame','上一句',index-1)}<b>${index+1} / ${count}</b>
   ${index<count-1&&button('frame','下一句',index+1,'fill')}
 </div>`;
-export function show(x,at){
+export function show(x,at,playing=false){
   const live=x.phase==='live',host=x.work.mine,f=x.frames[at],may=live&&host&&x.enrolled;
   return h`${showHeading(x)}
     <div class="stage">
-      <div class="play">
-        <div class="screen">${artwork(f)}<h2><span>${f.pos} · ${f.title}</span></h2></div>
+      <div class="${f.direction?'play skin-'+f.direction.tone:'play'}">
+        ${receiver(f,live)}
+        <div class="screen">${f.direction?image(f):artwork(f)}<h2><span>${f.pos} · ${f.title}</span></h2></div>
         <div class="speech" aria-live="polite">
           <div class="spread"><strong>${f.speaker||t('旁白')}</strong>${chip(mood[f.feeling])}</div>
           <p id="words" class="copy" dir="auto">${f.text}</p>
@@ -177,11 +184,14 @@ export function show(x,at){
         ${may&&f.exit!=='choose'&&h`<div class="row">
           ${f.exit==='end'?button('end','結束演出','','fill'):button('cue',f.exit==='next'?'下一幕':'下一句','','fill')}
         </div>`}
+        ${author(x)}
         <div id="votes">${votes(x,f,live)}</div>
+        <div id="requests">${mailbox(x,f)}</div>
         <div class="row">
           ${button('history','台詞紀錄')}${button('voice','本機朗讀')}
           ${!live&&button('save','另存回放','','fill')}
         </div>
+        ${f.direction&&h`<div id="ambience">${listen(f.direction.sound,playing)}</div>`}
         <div id="sound"></div>
         ${may&&h`<div class="mix"><b>${t('切換現場配樂')}</b>
           <div class="row">${Object.entries(tracks).map(([k,v])=>button('music',v,k))}
@@ -215,6 +225,7 @@ function manuscript(doc){
     ${doc.scenes.map((s,i)=>h`<section>
       <small>${t(sets[s.set])}</small>
       <h3>${i+1}　${s.title}</h3>
+      ${doc.cues&&h`${summary(doc.cues[s.id],doc.roles)}${proof(i)}`}
       ${s.lines.map(l=>h`<p class="copy"><b>${roles.get(l.role)||t('旁白')}</b> · ${t(mood[l.feeling])}<br>${l.text}</p>`)}
       <strong>${t(exits[s.exit])}</strong>
       ${s.choices.map(o=>h`<p>${o.caption} → ${o.to.slice(1)}　${doc.scenes.find(x=>x.id===o.to)?.title}</p>`)}
@@ -226,6 +237,7 @@ const note=(key,name,required)=>h`<label>${t(key)}<textarea rows="3" name="${nam
 const check=key=>h`<label class="check"><input type="checkbox" name="confirm" required><span>${t(key)}</span></label>`;
 export function preview(data,signed,connected){
   return h`<p>${t('以下為公開內容，不含私人角色設定、造型和排演進度。請逐句檢查所有分支及舞台名。')}</p>
+    ${optIn(!!data.script.cues)}
     ${manuscript(data.script)}
     ${!signed?button('account','登入雲端帳號','','fill'):h`<form data-form="publish">
       ${field('公開劇名','title',30,Array.from(data.title).slice(0,30).join(''))}
@@ -235,7 +247,7 @@ export function preview(data,signed,connected){
         <option value="">${t('請選擇')}</option>
         <option value="original">${t('原創作品')}</option><option value="licensed">${t('已取得授權')}</option>
       </select></label>
-      ${!connected&&h`<p>${t('連接時會使用真人好友名片，首次連接可能同步暱稱和頭像。舞台只顯示人數、票數和表情總數。')}</p>`}
+      ${!connected&&h`<p>${t('連接時會使用真人好友名片，首次連接可能同步暱稱和頭像。舞台只顯示人數、票數、表情和點播總數。')}</p>`}
       ${check('已核對劇本與授權，同意提交人工審核。通過後將公開劇名、署名及簡介。演出內容可供已登入觀眾回看及另存。')}
       ${submitRow('提交審核')}
     </form>`}`;

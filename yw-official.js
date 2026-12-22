@@ -533,7 +533,7 @@
     return nativeFetch(BASE + '/plans', { headers: APIKEY ? { apikey: APIKEY } : {} }).then(function (r) { if (!r.ok) throw new Error('讀不到方案'); return r.json(); }).then(function (j) { state.plans = j; shareNeed(j && j.welcomeGift); return j; });
   }
 
-  // 每個人都用「餘溫模型」：登入後自動接上並設成預設（每台裝置只做一次；之後使用者自己改回別的就尊重）。
+  // 初次登入補上「餘溫模型」。只有第一個服務會成為預設，保留使用者選好的模型。
   // 還沒登入就每 20 秒看一次，登入了馬上接上；後端還沒架好就下次再試。
   var PROV = { kind: 'openai', preset: 'warmth', name: '餘溫模型', baseUrl: BASE + '/v1', apiKey: 'warmth-official', model: 'warmth-binary', vision: true };   // 新帳號預設「餘溫・雙星」（看得懂圖）；舊的 warmth-basic 照樣能用
   var AUTO_KEY = 'warmth.official.auto2', autoBusy = null;
@@ -550,7 +550,11 @@
     if (!guard()) return;
     autoBusy = status().then(function (s) {
       if (!s?.ready || !guard()) return;
-      return addProvider(true, guard, !!firstRoom).then(function (id) {
+      // Saving the first provider already assigns it as the default. The
+      // ordinary five-second setup must not undo a choice made while it
+      // was awaiting readiness or the provider list. An early room setup
+      // may set the default only inside the atomic empty-list check.
+      return addProvider(!!firstRoom, guard, !!firstRoom).then(function (id) {
         if (!id || !current()) return;
         try { localStorage.setItem(AUTO_KEY, 'done'); localStorage.setItem('warmth.official.auto', 'done'); } catch (e) { /* 略過 */ }
         emit('yw-official-added', null);
@@ -597,13 +601,17 @@
   var enforceBusy = false;
   function enforce() {
     if (!BASE || !window.WarmthOS || !window.WarmthOS.fetch || enforceBusy || !locked()) return;
+    const owner = storedAuth();
+    const current = () => ownsPage() && sameSession(owner, storedAuth()) && locked();
+    if (!current()) return;
     enforceBusy = true;
     status().then(function (s) {
-      if (!s || !s.ready) return null;
-      return window.WarmthOS.fetch('/api/providers').then(function (r) { return r.json(); }).then(function (j) {
+      if (!s || !s.ready || !current()) return null;
+      return providerRequest('/api/providers').then(function (j) {
+        if (!current()) return null;
         var list = (j && j.providers) || [], hit = list.filter(function (p) { return p.baseUrl === PROV.baseUrl; })[0];
         if (hit && j.defaultId === hit.id) return null;
-        return addProvider(true).then(function () { emit('yw-official-locked', null); });
+        return addProvider(true, current).then(function (id) { if (id && current()) emit('yw-official-locked', null); });
       });
     }).catch(function () { /* 下次再試 */ }).then(function () { enforceBusy = false; });
   }

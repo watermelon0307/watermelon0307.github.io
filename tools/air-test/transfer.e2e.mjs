@@ -1,0 +1,83 @@
+// Follow the phone guide using a clean local profile, two real local logins
+// and the virtual files UI. Only the approved text and track leave the host.
+import assert from 'node:assert/strict';
+import {account,openPeer,running} from '../link-test/isolated.mjs';
+import {open,friend,inspect} from './desk-web.mjs';
+
+try{
+  const host=await account('晞晴'),guest=await account('雲朵');
+  await friend(host,guest);
+  const {room}=await host.rpc('group_create',{p_name:'晚風放映室',p_ids:[guest.me.id]});
+  const p=await openPeer(host,390);
+  const requests=[],broadcasts=[];
+  const docTitle='給自己的節目標題',name='未出版的副本',privateText='第二段還要再改',caption='今天，雲比船先抵達了。';
+  p.on('request',r=>{
+    if(r.url().includes('/rest/v1/rpc/'))requests.push(r.postData()||'');
+    if(r.url().endsWith('/rpc/warmth_link_air_script'))broadcasts.push(r.postDataJSON());
+  });
+  await p.evaluate(()=>WarmthOS.nav('Angel.html',{}));
+  const angel=p.frameLocator('iframe[src*="Angel.html"]').last();
+  const a=s=>angel.locator(s).first();
+  const edit=op=>a('.fm-editor [data-edit="'+op+'"]').tap();
+  const part=(index,s)=>a('.fm-editor fieldset[data-row="'+index+'"] '+s);
+  await a('#annav [data-tab=live]').tap();
+  await a('#anmain [data-sub=fm]').tap();
+  await a('#anmain [data-a=fm-new]').tap();
+  await a('[data-acc=me]').tap();
+  await a('#an-fm-t').fill('個人音樂手帳');
+  await a('#ansheet [data-go]').tap();
+  const studio=await a('.an-fm').getAttribute('data-room');
+  await a('.an-fm [data-bar] [data-a=fm-studio]').tap();
+  await a('.fm-editor [data-title]').fill(docTitle);
+  await part(0,'textarea').fill(caption);
+  await part(0,'select').selectOption('rain');
+  await edit('add');
+  await part(1,'textarea').fill(privateText);
+  assert.equal(await a('[data-air-start]').isVisible(),false);
+  await edit('file');
+  await a('.fm-editor [data-filename]').fill(name);
+  await edit('write-file');
+  const enter=a('[data-air-start] [data-edit=open-air]');
+  await enter.waitFor();
+  assert(await enter.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.clientHeight>=40));
+  assert.equal(await p.locator('iframe[src*="Air.html"]').count(),0);
+  await enter.tap();
+  const frame=p.frameLocator('iframe[src*="Air.html"]').last();
+  const f=s=>frame.locator(s);
+  const ready=()=>f('#air[aria-busy=false]').waitFor();
+  const click=async(name,id)=>{
+    await ready();await f('[data-act="'+name+'"]'+(id==null?'':'[data-id="'+id+'"]')).first().tap();await ready();
+  };
+  await f('#room').waitFor();
+  await f('#room').selectOption(room);
+  await click('create');
+  const event='海風節目';
+  await f('dialog[open] [name=title]').fill(event);
+  await f('dialog[open] [type=submit]').tap();
+  await click('open');await click('yes');
+  await open(guest,320);
+  await guest.q('.slot').filter({hasText:event}).tap();
+  await guest.b('queue').waitFor();
+  await click('scripts');
+  await f('#body').filter({hasText:name+'.fm.json'}).waitFor();
+  await click('scriptRead',0);
+  await f('#body').filter({hasText:privateText}).waitFor();
+  await click('scriptPart',0);
+  await f('[data-script-preview]').filter({hasText:caption}).waitFor();
+  assert.equal(broadcasts.length,0);
+  assert(!requests.some(v=>v.includes(caption)));
+  assert(!(await guest.q('#air').innerText()).includes(caption));
+  await click('scriptSend');
+  await guest.q('.entry').filter({hasText:caption}).waitFor();
+  await guest.q('.mix strong').filter({hasText:'雨巷散步'}).waitFor();
+  await inspect(guest,'transfer-listener');
+  assert.equal(broadcasts.length,1);
+  assert.equal(broadcasts[0].p_text,caption);
+  assert.equal(broadcasts[0].p_track,'rain');
+  for(const privateField of [docTitle,name,privateText])assert(!requests.some(v=>v.includes(privateField)));
+  const preserved=await p.evaluate(async id=>(await fetch('/api/an/rooms/'+id+'/fm/studio')).json(),studio);
+  assert.equal(preserved.draft.title,docTitle);
+  assert.equal(preserved.draft.parts[1].text,privateText);
+  assert.equal(host.errors+guest.errors,0);
+  console.log('Studio → virtual file → lobby → approved segment → listener. Private draft remains local.');
+}finally{await Promise.all(running.map(b=>b.close()));}

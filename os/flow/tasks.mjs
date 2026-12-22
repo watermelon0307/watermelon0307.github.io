@@ -59,6 +59,12 @@ export function auditReport(run, graph) {
       action: action.action,
       step: index.get(action.node),
       reviewedAt: timestamp(action.reviewedAt),
+      ...(action.action === 'approve' &&
+      nodes[index.get(action.node) - 1]?.type === 'calendar' &&
+      number(action.selectedEvents) > 0 &&
+      action.selectedEvents <= 50
+        ? { selectedEvents: action.selectedEvents }
+        : {}),
       at: timestamp(action.at),
     })
   }
@@ -131,6 +137,7 @@ export function receiptPanel(run, graph, controls) {
         '<li><strong>' +
         actions[h.action] +
         (h.step ? ' · 步驟 ' + h.step : '') +
+        (h.selectedEvents ? ' · 已選 ' + h.selectedEvents + ' 件行程' : '') +
         '</strong> <time>' +
         date(h.at) +
         '</time>' +
@@ -175,7 +182,7 @@ export function receiptPanel(run, graph, controls) {
   )
 }
 
-export function openTasks({ root, isLocal, rows, controls, selection, agent, table }) {
+export function openTasks({ root, isLocal, rows, controls, selection, agent, table, calendar = false }) {
   const filters = Object.keys(groups)
   const clean = (text) => String(text || '').toLocaleLowerCase()
   if (!filters.includes(selection.group)) selection.group = 'inbox'
@@ -191,6 +198,7 @@ export function openTasks({ root, isLocal, rows, controls, selection, agent, tab
     (agent ? btn('agent', '建立代理', 'model', 'secondary') + btn('team', '多代理協作', 'merge') : '') +
     (table ? btn('tableAgent', '戰役助理', 'file') : '') +
     (isLocal ? btn('cloud', '雲端任務', 'network') : '') +
+    (isLocal && calendar ? btn('calendarBackup', '行程備份', 'file') : '') +
     btn('taskTab', '排程', 'time', '', 'schedules') +
     btn('taskTab', '技能', '', '', 'skills') +
     btn('taskTab', '預算', '', '', 'settings') +

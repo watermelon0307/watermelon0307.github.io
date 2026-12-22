@@ -5,9 +5,10 @@
 <script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TA 的一天</title>
+<link rel="modulepreload" href="schedule-week.mjs">
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="Schedule" data-fit="flex"></script>
-<link rel="stylesheet" href="schedule.css?v=20261217c">
+<link rel="stylesheet" href="schedule.css?v=20261221impact">
 </head>
 <body>
 <!-- TA 的一天（os/Schedule.html）：角色今天的行程時間軸。
@@ -44,6 +45,7 @@
     <div class="sd-empty" id="sd-empty" hidden></div>
 
     <div class="sd-acts" id="sd-acts">
+      <button type="button" class="wk-btn-ghost" id="sd-week" hidden>每週作息</button>
       <button type="button" class="wk-btn-ghost" id="sd-regen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></svg><span>重新安排今天</span></button>
     </div>
     <section class="sd-reply wk-card" id="sd-reply" hidden aria-label="忙碌時的回覆"></section>
@@ -56,6 +58,6 @@
     <div class="sd-sheet-b" id="sd-sheet-b"></div>
   </section>
 </div>
-<script src="schedule.js?v=20261217c"></script>
+<script src="schedule.js?v=20261221impact"></script>
 </body>
 </html>

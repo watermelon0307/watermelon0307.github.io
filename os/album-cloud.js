@@ -1,214 +1,430 @@
-/* 相簿 · 雲端相簿（window.WarmthAlbumCloud）
- *
- * 照片和相冊備份到 Supabase Storage 的私人 bucket「warmth-saves」（和雲端存檔同一個，見 yw-cloud-save.js）：
- *   <帳號 id>/<身分範圍>/album/o/<sha256>   原圖（內容定址，同一張只傳一次）
- *   <帳號 id>/<身分範圍>/album/e/<sha256>   編輯後的版本
- *   <帳號 id>/<身分範圍>/album/manifest.json  照片資料、相冊、刪除紀錄
- * Storage 的 policy 只讓本人讀寫自己的資料夾，也會檢查帳號的總容量（warmth_save__room；相簿加購空間見
- * supabase/migrations/20270103_warmth_album_space.sql）。沒有端對端加密。
- *
- * 合併規則：照片以 id 對齊，mt（修改時間）新的那份贏；一邊永久刪除（gone 紀錄）而另一邊在那之後沒改過，就兩邊都刪。
- * 相冊：比較新的那份清單為主，另一份才有的相冊（沒被刪掉的）補進去。
- * 私密照片預設不上傳（prefs.cloudPriv 才傳）。超過 100 MB 的檔案不傳（bucket 的單檔上限）。
- * 要登入 WARMTH 帳號；在主畫面（外殼）裡打開相簿才拿得到登入狀態。
- */
-(function () {
+/* WARMTH OS 相簿 • private Storage + compare-and-swap manifests.
+ * The client never sends private media without the album's explicit
+ * opt-in. The backup is account protected, not end-to-end encrypted.
+ * Every file is stored once per kind and verified before a local import.
+ * Loading this module alone grants no permissions or background tasks. */
+(function(){
   'use strict';
-  if (window.WarmthAlbumCloud) return;
-  var DB = window.WarmthAlbum;
-  var BUCKET = 'warmth-saves', MAX_FILE = 100 * 1048576;
-  var TOP = (function () { try { return window.top; } catch (e) { return window; } })();
-
-  function cfg() { var c = (TOP && TOP.YOWEN_AUTH_CONFIG) || window.YOWEN_AUTH_CONFIG || {}; return { url: String(c.supabaseUrl || '').replace(/\/+$/, ''), key: String(c.supabasePublishableKey || c.supabaseAnonKey || '') }; }
-  function token() { var Y = TOP && TOP.YowenID; if (!Y || typeof Y.accessToken !== 'function') return Promise.resolve(''); return Promise.resolve().then(function () { return Y.accessToken(); }).then(function (x) { return x || ''; }, function () { return ''; }); }
-  function uidOf(tok) { try { var p = String(tok).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); while (p.length % 4) p += '='; return String(JSON.parse(atob(p)).sub || ''); } catch (e) { return ''; } }
-  function scope() { var I = TOP && TOP.YWIdn; return (I && I.scope) || 'origin'; }
-  function err(code, msg) { var e = new Error(msg); e.code = code; return e; }
-
-  var ST = { state: 'off', msg: '', at: 0, p: 0, used: 0, max: 0 }, subs = [];
-  function set(o) { Object.assign(ST, o); subs.slice().forEach(function (f) { try { f(ST); } catch (e) { /* 略過 */ } }); }
-  function onChange(f) { subs.push(f); return function () { var i = subs.indexOf(f); if (i >= 0) subs.splice(i, 1); }; }
-
-  function http(method, path, body, headers) {
-    var c = cfg();
-    if (!c.url) return Promise.reject(err('NA', '雲端相簿還沒開通（這個版本沒有設定後端）'));
-    return token().then(function (tok) {
-      if (!tok) throw err('AUTH', '要先登入 WARMTH 帳號');
-      var h = Object.assign({ authorization: 'Bearer ' + tok }, headers || {}); if (c.key) h.apikey = c.key;
-      return fetch(c.url + path, { method: method, headers: h, body: body });
-    }).then(function (r) {
-      if (r.ok) return r;
-      return r.json().catch(function () { return {}; }).then(function (j) {
-        var m = String((j && (j.message || j.error)) || r.statusText || '');
-        if (/row-level security|violates/i.test(m)) throw err('FULL', '雲端空間滿了');
-        if (r.status === 404 || /not.?found/i.test(m)) throw err('MISSING', m);
-        if (r.status === 401 || r.status === 403) throw err('AUTH', '登入過期了，請重新登入');
-        throw err('HTTP', m || ('HTTP ' + r.status));
-      });
-    }, function (e) { if (e && e.code) throw e; throw err('NET', '連不上雲端'); });
+  if(window.WarmthAlbumCloud)return;
+  const DB=window.WarmthAlbum,local=DB.cloud;
+  const BUCKET='warmth-saves',MAX_FILE=100*1048576,MAX_LIST=32*1048576;
+  const TOP=(()=>{try{return window.top?.location.origin===location.origin?window.top:window;}catch{return window;}})();
+  const state={state:'off',msg:'',at:0,p:0,used:0,max:0};
+  const subs=new Set();
+  let running=null,controller=null,timer=0,prompt=null,subscribed=false;
+  function set(changes){
+    Object.assign(state,changes);
+    for(const fn of subs)try{fn({...state});}catch{}
   }
-  function base() { return token().then(function (tok) { var u = uidOf(tok); if (!u) throw err('AUTH', '要先登入 WARMTH 帳號'); return u + '/' + scope() + '/album/'; }); }
-  var enc = function (p) { return p.split('/').map(encodeURIComponent).join('/'); };
-  function stPut(path, blob, type) { return http('POST', '/storage/v1/object/' + BUCKET + '/' + enc(path), blob, { 'content-type': type || 'application/octet-stream', 'x-upsert': 'true' }); }
-  function stGet(path) { return http('GET', '/storage/v1/object/authenticated/' + BUCKET + '/' + enc(path)).then(function (r) { return r.blob(); }); }
-  function stList(prefix) {
-    var out = {};
-    function page(off) {
-      return http('POST', '/storage/v1/object/list/' + BUCKET, JSON.stringify({ prefix: prefix, limit: 1000, offset: off }), { 'content-type': 'application/json' }).then(function (r) { return r.json(); }).then(function (L) {
-        (Array.isArray(L) ? L : []).forEach(function (o) { if (o && o.name && o.id !== null) out[o.name] = (o.metadata && o.metadata.size) || 0; });
-        return Array.isArray(L) && L.length >= 1000 ? page(off + 1000) : out;
-      });
+  function err(code,message){return Object.assign(Error(message),{code});}
+  function requireValue(condition,code='CHANGED',message='登入、權限或資料有變動，請再次同步。'){
+    if(!condition)throw err(code,message);
+  }
+  const config=()=>{
+    const c=TOP.YOWEN_AUTH_CONFIG||window.YOWEN_AUTH_CONFIG||{};
+    return {url:String(c.supabaseUrl||'').replace(/\/+$/,''),
+      key:String(c.supabasePublishableKey||c.supabaseAnonKey||'')};
+  };
+  function scope(){return TOP.YWIdn?.scope||'origin';}
+  function user(token){
+    try{
+      const part=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+      const id=JSON.parse(atob(part.padEnd(Math.ceil(part.length/4)*4,'='))).sub;
+      return /^[a-f0-9-]{36}$/.test(id)?id:'';
+    }catch{return '';}
+  }
+  async function token(){return await TOP.YowenID?.accessToken?.()||'';}
+  const freshId=()=>crypto.randomUUID();
+  const enc=s=>s.split('/').map(encodeURIComponent).join('/');
+  async function sha(blob){
+    requireValue(crypto.subtle,'SECURE','需使用安全連線才能同步相簿');
+    const h=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+    return Array.from(new Uint8Array(h),x=>x.toString(16).padStart(2,'0')).join('');
+  }
+  async function identity(){
+    const cfg=config(),s=scope(),uid=user(await token());
+    requireValue(uid,'AUTH','請先登入 WARMTH 帳號');
+    requireValue(cfg.url&&cfg.key,'CONFIG','此環境尚未連接雲端備份');
+    const tag=uid+'/'+s;
+    const current=()=>scope()===s&&config().url===cfg.url&&
+      TOP.YWIdn?.isCurrent?.()!==false&&window.YWIdn?.isCurrent?.()!==false&&
+      (!TOP.YWIdn?.account||TOP.YWIdn.account===uid)&&(!window.YWIdn?.account||window.YWIdn.account===uid);
+    requireValue(current());
+    return {uid,cfg,scope:s,tag,current,root:tag+'/album/'};
+  }
+  class Transfer{
+    constructor(who,signal,permission=null){
+      this.who=who;
+      this.signal=signal;
+      this.permission=permission;
+      this.guard=p=>!signal.aborted&&who.current()&&(!permission||
+        (p?.cloud===true&&p.cloudOwner===who.tag&&p.cloudSession===permission.cloudSession&&
+         !!p.cloudPriv===!!permission.cloudPriv));
     }
-    return page(0);
+    async verify(){
+      requireValue(this.guard(this.permission?await DB.prefs():null));
+      requireValue(user(await token())===this.who.uid&&this.who.current()&&!this.signal.aborted);
+    }
+    async request(path,options={},check){
+      const {cfg,current,uid}=this.who,tok=await token();
+      requireValue(user(tok)===uid,'AUTH','相簿帳號已變更，請重新開啟');
+      if(check)await check();
+      requireValue(this.guard(this.permission?await DB.prefs():null)&&current());
+      const ac=new AbortController(),cancel=()=>ac.abort();
+      const timer=setTimeout(cancel,90000);
+      this.signal.addEventListener('abort',cancel,{once:true});
+      try{
+        requireValue(!this.signal.aborted);
+        const r=await fetch(cfg.url+path,{...options,cache:'no-store',credentials:'omit',redirect:'error',
+          signal:ac.signal,headers:{Authorization:'Bearer '+tok,apikey:cfg.key,...options.headers}});
+        if(!r.ok){
+          const j=await r.json().catch(()=>({}));
+          const message=String(j.message||j.error||'');
+          if(/ALBUM_STALE/.test(message))throw err('STALE','另一台裝置剛儲存。請重新同步，兩邊的變更都還在。');
+          if(/ALBUM_MISSING/.test(message))throw err('MISSING','雲端檔案不完整，未建立新版本。');
+          if(r.status===409||j.statusCode==='409'||/already exists|duplicate/i.test(message))throw err('EXISTS','檔案已存在');
+          if(r.status===401)throw err('AUTH','登入過期，請重新登入。');
+          if(r.status===413||/row-level security|quota|too large/i.test(message))
+            throw err('FULL','儲存空間不足或檔案未獲授權。原備份已保留。');
+          if(j.code==='PGRST202'||r.status===404&&path.includes('/rpc/'))
+            throw err('UPGRADE','雲端相簿版本服務尚未更新，原備份已保留。');
+          throw err('HTTP','讀取或儲存雲端相簿失敗（'+r.status+'），請重新同步。');
+        }
+        const data=options.blob?await r.blob():await r.json();
+        requireValue(!this.signal.aborted&&current());
+        return data;
+      }catch(e){
+        if(this.signal.aborted)throw err('CANCEL','同步已停止。重新同步會先核對雲端版本。');
+        if(e.name==='AbortError')throw err('TIMEOUT','連線逾時，請重新同步。');
+        if(typeof e.code==='string')throw e;
+        throw err('NETWORK','網路中斷或雲端資料不完整。請重新同步。');
+      }finally{
+        this.signal.removeEventListener('abort',cancel);clearTimeout(timer);
+      }
+    }
+    rpc(name,args,check){
+      return this.request('/rest/v1/rpc/warmth_'+name,{method:'POST',
+        headers:{'content-type':'application/json'},body:JSON.stringify(args)},check);
+    }
+    async versions(){
+      const result=await this.rpc('album_state',{p_scope:this.who.scope});
+      requireValue(result?.scope===this.who.scope&&result.head?.token&&Array.isArray(result.versions),
+        'FORMAT','無法確認雲端版本');
+      return result;
+    }
+    async get(path,limit=MAX_FILE){
+      requireValue(/^(?:manifest\.json|(?:v2\/)?[moe]\/[a-f0-9]{64})$/.test(path),'FORMAT','無法確認檔案所在的相簿');
+      const b=await this.request('/storage/v1/object/authenticated/'+BUCKET+'/'+enc(this.who.root+path),{blob:true});
+      requireValue(b?.size>0&&b.size<=limit,'SIZE','雲端檔案大小不符，已停止還原。');
+      requireValue(path==='manifest.json'||path.endsWith('/'+await sha(b)),'CORRUPT','檔案內容不符，未寫入這台裝置。');
+      return b;
+    }
+    async put(kind,b,check){
+      requireValue(b?.size>0&&b.size<=(kind==='m'?MAX_LIST:MAX_FILE),'SIZE','圖片或清單超過單檔限制，未覆寫原備份。');
+      const hash=await sha(b),path='v2/'+kind+'/'+hash;
+      try{
+        await this.request('/storage/v1/object/'+BUCKET+'/'+enc(this.who.root+path),{
+          method:'POST',body:b,headers:{'content-type':b.type||'application/octet-stream','x-upsert':'false'}},check);
+      }catch(e){
+        // A previous interrupted save or another device may have staged
+        // this content. Accept only a byte-for-byte verified existing file.
+        if(e.code!=='EXISTS')throw e;
+        await this.get(path);
+      }
+      return path;
+    }
+    async manifest(version,format){
+      if(!version.file){
+        requireValue(version.token==='empty');
+        return {data:format.parseManifest('{"v":2,"photos":[],"albums":[]}')};
+      }
+      requireValue(version.bytes>0&&version.bytes<=MAX_LIST,'SIZE','備份清單過大，已保留原備份。');
+      const bytes=await this.get(version.file,MAX_LIST);
+      requireValue(bytes.size===version.bytes,'STALE','清單已變更，請重新比對。');
+      return {data:format.parseManifest(await bytes.text()),bytes};
+    }
+    async stage(batch,p,format){
+      requireValue(!p.priv||this.permission.cloudPriv);
+      const o=await this.get(format.media(p,'o'));
+      const e=p.esha?await this.get(format.media(p,'e')):null;
+      await local.stage(batch,p.id,o,e,this.guard,p.priv);
+    }
   }
-  function stDel(paths) { return paths.length ? http('DELETE', '/storage/v1/object/' + BUCKET, JSON.stringify({ prefixes: paths }), { 'content-type': 'application/json' }) : Promise.resolve(); }
-  function rpc(name, args) { return http('POST', '/rest/v1/rpc/' + name, JSON.stringify(args || {}), { 'content-type': 'application/json' }).then(function (r) { return r.json(); }); }
 
-  function sha(blob) {
-    return blob.arrayBuffer().then(function (b) { return crypto.subtle.digest('SHA-256', b); }).then(function (h) { return Array.from(new Uint8Array(h)).map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); });
+  async function openTransfer(signal){
+    const who=await identity(),p=await DB.prefs();
+    requireValue(p.cloud,'OFF','這台裝置的雲端相簿已關閉');
+    requireValue(p.cloudOwner===who.tag&&p.cloudSession,'BIND',
+      '需確認此帳號的版本保護。原本的照片與雲端備份都還在。');
+    return new Transfer(who,signal,p);
   }
-
-  /** 容量：{ used, max, extra }（max＝帳號總上限，含加購的相簿空間；used＝整個帳號在雲端用掉的，含聊天存檔） */
-  function quota() {
-    return rpc('warmth_save_usage', {}).then(function (u) {
-      var q = { used: +(u && u.bytes) || 0, max: +(u && u.max_bytes) || 0, extra: +(u && u.extra_bytes) || 0, until: (u && u.extra_until) || null };
-      set({ used: q.used, max: q.max });
-      return q;
-    });
-  }
-
-  var running = null, again = false;
-  function sync(opt) {
-    opt = opt || {};
-    if (running) { again = true; return running; }
-    running = run(opt).then(function (r) { running = null; if (again) { again = false; setTimeout(function () { sync(); }, 1500); } return r; }, function (e) {
-      running = null; again = false;
-      set({ state: 'err', msg: e && e.message ? e.message : '同步失敗', code: e && e.code });
+  function launch(message,work){
+    if(running)throw err('BUSY','請先等目前的同步完成，或停止同步。');
+    controller=new AbortController();
+    const signal=controller.signal;
+    clearTimeout(timer);
+    set({state:'sync',p:1,msg:message,code:''});
+    running=Promise.resolve().then(()=>work(signal)).then(async result=>{
+      const prefs=await DB.prefs();
+      set({state:prefs.cloud?'idle':'off',p:100,at:prefs.cloudAt||0,code:'',msg:''});
+      if(prefs.cloud)quota().catch(()=>{});
+      return result;
+    }).catch(e=>{
+      set({state:'err',msg:e.message||'同步失敗',code:e.code||'',p:0});
       throw e;
-    });
+    }).finally(()=>{controller=null;running=null;});
     return running;
   }
-  function run() {
-    var B, prefs, remote, have, up = 0, down = 0, del = 0;
-    set({ state: 'sync', msg: '比對中…', p: 0 });
-    return Promise.all([base(), DB.prefs(), DB.all(), DB.albums(), DB.kv('gone'), DB.kv('goneA'), DB.kv('albumsAt')]).then(function (rs) {
-      B = rs[0]; prefs = rs[1];
-      var local = { photos: rs[2], albums: rs[3], gone: rs[4] || {}, goneA: rs[5] || {}, albumsAt: rs[6] || 0 };
-      return Promise.all([
-        stGet(B + 'manifest.json').then(function (b) { return b.text(); }).then(function (t) { return JSON.parse(t); }).catch(function (e) { if (e && e.code === 'MISSING') return null; if (e instanceof SyntaxError) return null; throw e; }),
-        stList(B + 'o/'), stList(B + 'e/')
-      ]).then(function (r2) {
-        remote = r2[0] || { v: 1, photos: [], albums: [], gone: {}, goneA: {}, albumsAt: 0 };
-        have = { o: r2[1], e: r2[2] };
-        return merge(local, remote);
-      });
-    }).then(function (plan) {
-      var total = plan.down.length + plan.up.length || 1, done = 0;
-      function tick(label) { done++; set({ state: 'sync', msg: label + ' ' + done + '/' + total, p: Math.round(done / total * 100) }); }
-      // 1. 拿回別台的（新的照片、或雲端比較新的版本）
-      return plan.down.reduce(function (pr, r) {
-        return pr.then(function () {
-          var lp = DB.byId(r.id);
-          var needO = !lp || lp.osha !== r.osha, needE = r.esha && (!lp || lp.esha !== r.esha);
-          return Promise.all([needO && r.osha ? stGet(B + 'o/' + r.osha) : DB.blob('o:' + r.id), needE ? stGet(B + 'e/' + r.esha) : (r.esha ? DB.blob('e:' + r.id) : null)]).then(function (bs) {
-            if (!bs[0]) return;
-            if (!lp || needO || needE || (!r.esha && lp.esha)) return DB.addRemote(r, bs[0], bs[1]).then(function () { down++; });
-            return DB.put(Object.assign(lp, r), true).then(function () { down++; });
-          }).catch(function () { /* 這張先跳過，下次再試 */ }).then(function () { tick('下載'); });
-        });
-      }, Promise.resolve()).then(function () {
-        // 2. 刪掉別台已經永久刪除的
-        return plan.kill.length ? DB.destroy(plan.kill, true).then(function () { del = plan.kill.length; }) : null;
-      }).then(function () {
-        // 3. 上傳這台新的、或比較新的
-        return plan.up.reduce(function (pr, p) {
-          return pr.then(function () {
-            if (p.priv && !prefs.cloudPriv) { tick('上傳'); return; }
-            return Promise.all([DB.blob('o:' + p.id), DB.blob('e:' + p.id)]).then(function (bs) {
-              var o = bs[0], e = bs[1];
-              if (!o || o.size > MAX_FILE || (e && e.size > MAX_FILE)) return;
-              return Promise.all([p.osha ? p.osha : sha(o), e ? sha(e) : null]).then(function (h) {
-                var ch = p.osha !== h[0] || (p.esha || null) !== (h[1] || null);
-                p.osha = h[0]; if (h[1]) p.esha = h[1]; else delete p.esha;
-                return (have.o[h[0]] ? Promise.resolve() : stPut(B + 'o/' + h[0], o, o.type)).then(function () {
-                  return e && !have.e[h[1]] ? stPut(B + 'e/' + h[1], e, e.type) : null;
-                }).then(function () { up++; if (ch) return DB.put(p, true); });
-              });
-            }).then(function () { tick('上傳'); });
-          });
-        }, Promise.resolve());
-      }).then(function () { return Promise.all([DB.all(), DB.albums(), DB.kv('gone'), DB.kv('goneA')]); }).then(function (rs) {
-        // 4. 相冊
-        var albums = plan.albums || rs[1];
-        var save = plan.albums ? DB.saveAlbums(plan.albums, true).then(function () { return DB.kv('albumsAt', plan.albumsAt); }) : Promise.resolve();
-        return save.then(function () {
-          var gone = Object.assign({}, remote.gone || {}, rs[2] || {}), goneA = Object.assign({}, remote.goneA || {}, rs[3] || {});
-          var cut = Date.now() - 400 * DB.DAY;                                  // 刪除紀錄留一年多就夠了
-          Object.keys(gone).forEach(function (k) { if (gone[k] < cut) delete gone[k]; });
-          var list = rs[0].filter(function (p) { return p.osha && (!p.priv || prefs.cloudPriv); }).map(function (p) { var m = JSON.parse(JSON.stringify(p)); return m; });
-          var man = { v: 1, at: Date.now(), photos: list, albums: albums, albumsAt: plan.albumsAt, gone: gone, goneA: goneA };
-          return stPut(B + 'manifest.json', new Blob([JSON.stringify(man)], { type: 'application/json' }), 'application/json').then(function () {
-            // 雲端沒有任何一張照片用到的檔案：刪掉（兩邊都已經是最新的清單）
-            var useO = {}, useE = {};
-            list.forEach(function (p) { useO[p.osha] = 1; if (p.esha) useE[p.esha] = 1; });
-            var junk = Object.keys(have.o).filter(function (h) { return !useO[h]; }).map(function (h) { return B + 'o/' + h; })
-              .concat(Object.keys(have.e).filter(function (h) { return !useE[h]; }).map(function (h) { return B + 'e/' + h; }));
-            return stDel(junk.slice(0, 500)).catch(function () { /* 下次再清 */ });
-          });
-        });
-      }).then(function () { return DB.setPrefs({ cloudAt: Date.now() }); }).then(function () {
-        set({ state: 'idle', msg: '', at: Date.now(), p: 100 });
-        quota().catch(function () { /* 略過 */ });
-        return { up: up, down: down, del: del };
-      });
+  function progress(label,index,total){
+    set({msg:label+' '+index+' / '+total,p:Math.min(94,8+Math.round(86*index/Math.max(1,total)))});
+  }
+  function approvalKey(client,before,head){
+    return JSON.stringify([client.who.tag,client.permission.cloudSession,!!client.permission.cloudPriv,
+      head.token,before.photos.map(local.stamp),before.albums,before.gone,before.goneA]);
+  }
+  function checkApproval(plan,client,before,head,approval,legacy){
+    const key=approvalKey(client,before,head);
+    if(approval){
+      requireValue(approval.key===key&&approval.until>Date.now(),'STALE','清單已更新或確認逾時，請再比對一次。');
+      return;
+    }
+    if(!plan.conflicts&&!plan.catalogConflicts&&!legacy)return;
+    const id=freshId();
+    prompt={id,key,until:Date.now()+300000};
+    const messages=[];
+    if(legacy)messages.push('會先保留舊版備份，之後舊網頁需要更新才能同步相簿。');
+    const copies=plan.conflicts-plan.restoreConflicts;
+    if(copies)messages.push(copies+' 張照片的版本不同。保留本機修改，雲端版本會另存副本。');
+    if(plan.restoreConflicts)messages.push(plan.restoreConflicts+' 張照片在別處已刪除，將把本機修改重新備份。');
+    if(plan.catalogConflicts)messages.push(plan.catalogConflicts+' 本相冊的設定不同。這次採用本機設定，舊版仍可查閱。');
+    const e=err('REVIEW',messages.join('\n'));
+    e.review=id;e.action=copies?'保留兩份並同步':'確認並同步';
+    throw e;
+  }
+  async function compare(client,format,approval,batch){
+    const {guard,permission,who}=client;
+    await local.clean();
+    const before=await local.snapshot(guard);
+    const {head}=await client.versions();
+    const remote=await client.manifest(head,format);
+    const legacy=head.file==='manifest.json';
+    const byId=new Map(before.photos.map(p=>[p.id,p]));
+    const cloud=new Map(remote.data.photos.map(p=>[p.id,p]));
+    const input={...before,photos:before.photos.map(p=>({...p}))};
+    requireValue(!before.base?.owner||before.base.owner===who.tag,'AUTH','請切換到這本相簿原本的帳號。');
+    // A commit reply may have been lost. Recognise identical uploaded
+    // bytes before suggesting any duplicate, even without a local receipt.
+    const linked=[];
+    for(const p of input.photos){
+      const r=cloud.get(p.id);
+      if(!r||p.priv&&!permission.cloudPriv||p.osha&&(!p.edited||p.esha)||p.mt!==r.mt)continue;
+      const files=await local.source(guard,byId.get(p.id));
+      if(await sha(files.o)!==r.osha||!!files.e!==!!r.esha||files.e&&await sha(files.e)!==r.esha)continue;
+      for(const k of ['osha','ov','esha','ev'])if(r[k])p[k]=r[k];
+      linked.push(p);
+    }
+    const plan=format.mergeAlbum(input,remote.data,{privateBackup:!!permission.cloudPriv,now:Date.now(),uid:freshId});
+    checkApproval(plan,client,before,head,approval,legacy);
+    const changed=new Set(plan.changes.map(x=>x.photo.id));
+    for(const p of linked)if(!changed.has(p.id))plan.changes.push({photo:p,staged:false});
+    const total=plan.changes.length+plan.uploads.length;
+    let count=0;
+    for(const item of plan.changes){
+      progress('核對照片',++count,total);
+      if(item.staged)await client.stage(batch,item.photo,format);
+    }
+    for(const p of plan.uploads){
+      const orig=byId.get(p.id);
+      progress('準備備份',++count,total);
+      const check=()=>local.source(guard,orig,false);
+      await check();
+      if(p.osha&&(!p.edited||p.esha))continue;
+      const parts=await local.source(guard,orig);
+      for(const kind of ['o','e']){
+        const b=parts[kind];
+        if(!b||p[kind+'sha'])continue;
+        const file=await client.put(kind,b,check);
+        p[kind+'sha']=file.split('/').at(-1);
+        p[kind+'v']=2;
+      }
+    }
+    const data=plan.finish(),refs=format.references(data);
+    const bytes=new Blob([JSON.stringify(data)],{type:'application/json'});
+    const check=async()=>{await local.validate(guard,before);await client.verify();};
+    const path='v2/m/'+await sha(bytes);
+    set({msg:'核對備份版本…',p:95});
+    let rev=head.rev;
+    if(head.file!==path){
+      const args={p_scope:who.scope,p_expected:head.token,p_file:path,p_refs:refs};
+      if(legacy){
+        args.p_legacy_file=await client.put('m',remote.bytes,check);
+        args.p_legacy_refs=format.references(remote.data);
+      }
+      await client.put('m',bytes,check);
+      const result=await client.rpc('album_commit',args,check);
+      requireValue(['saved','unchanged'].includes(result?.status)&&Number.isSafeInteger(result.rev));
+      rev=result.rev;
+    }else requireValue((await client.versions()).head.token===head.token,'STALE','另一台裝置已更新，請再次同步。');
+    set({msg:'更新這台裝置…',p:98});
+    await client.verify();
+    plan.at=Date.now();
+    plan.base.owner=who.tag;
+    plan.base.rev=rev;
+    await local.apply(guard,before,plan,batch);
+    return {rev,up:plan.uploads.length,down:plan.changes.filter(x=>x.staged).length,del:plan.del,
+      conflicts:plan.conflicts,catalogConflicts:plan.catalogConflicts};
+  }
+  async function withStage(signal,fn){
+    const client=await openTransfer(signal),batch=Date.now()+':'+freshId();
+    const format=await import('./album-sync.mjs');
+    try{return await fn(client,format,batch);}
+    finally{await local.discard(batch).catch(()=>{});}
+  }
+  async function sync(options={}){
+    const approval=options.review?prompt:null;
+    if(options.review)requireValue(approval?.id===options.review,'STALE','請重新比對後確認');
+    prompt=null;
+    return launch('比對中…',async signal=>{
+      const run=()=>withStage(signal,(client,format,batch)=>compare(client,format,approval,batch));
+      try{return await run();}
+      catch(e){
+        if(approval||e.code!=='STALE'||signal.aborted)throw e;
+        set({msg:'另一台裝置已更新，正在重新比對…',p:2});
+        return run();
+      }
     });
+  }
+  async function history(){
+    const c=await openTransfer(new AbortController().signal);
+    const {versions}=await c.versions();
+    return versions.map(({rev,at,token,bytes})=>({rev,at,token,bytes}));
+  }
+  // Restore selected photos as local copies only, never replace a row or
+  // restore a previously deleted item just by opening the history list.
+  // A photo may have been hidden after the selected backup was made.
+  // Combine the local state and every newer retained privacy label, even
+  // if the latest manifest no longer contains that photo. Do not fetch
+  // any image bytes to perform this check.
+  async function readHistory(c,token,format){
+    const before=await local.snapshot(c.guard);
+    const {head,versions}=await c.versions();
+    const row=versions.find(x=>x.token===token);
+    requireValue(row,'STALE','找不到這一版，請重開版本紀錄。');
+    const hidden=new Set(before.photos.filter(p=>p.priv).map(p=>p.id));
+    for(const version of versions){
+      if(version.rev<=row.rev)continue;
+      const {data}=await c.manifest(version,format);
+      for(const p of data.photos)if(p.priv)hidden.add(p.id);
+    }
+    const {data}=await c.manifest(row,format);
+    const photos=data.photos.map(p=>hidden.has(p.id)?{...p,priv:true}:p);
+    async function verify(){
+      requireValue((await c.versions()).head.token===head.token,'STALE','備份已變更，請重開版本紀錄。');
+      await c.verify();
+      await local.validate(c.guard,before);
+    }
+    await verify();
+    return {row,before,photos,verify};
+  }
+  async function listVersion(token){
+    const access=local.historyAccess();
+    const c=await openTransfer(new AbortController().signal);
+    const {photos}=await readHistory(c,token,await import('./album-sync.mjs'));
+    const allowed=c.permission.cloudPriv&&await access.check();
+    return photos.filter(p=>!p.priv||allowed).map(p=>({id:p.id,
+      name:String(p.name||'未命名照片'),bytes:p.size,at:p.at,deleted:!!p.del,private:!!p.priv}));
+  }
+  async function restore(token,ids){
+    requireValue(Array.isArray(ids)&&ids.length&&ids.length<=50,'COUNT','請選擇 1 至 50 張照片');
+    const access=local.historyAccess();
+    return launch('讀取歷史版本…',signal=>withStage(signal,async(c,format,batch)=>{
+      const {row,before,photos,verify}=await readHistory(c,token,format);
+      const wanted=new Set(ids),changes=[];
+      const selected=photos.filter(p=>wanted.has(p.id));
+      requireValue(selected.length===wanted.size);
+      const hasPrivate=selected.some(p=>p.priv);
+      const checkAccess=async()=>requireValue(!hasPrivate||c.permission.cloudPriv&&await access.check(),
+        'LOCKED','請先開啟私密備份並解鎖私密相冊。');
+      for(const p of selected){
+        await checkAccess();
+        const restored=format.copyOf(p,freshId(),Date.now(),'還原自版本 '+row.rev);
+        progress('還原副本',changes.length+1,wanted.size);
+        await c.stage(batch,restored,format);
+        changes.push({photo:restored,staged:true});
+      }
+      await verify();
+      await checkAccess();
+      await local.apply(c.guard,before,{changes,historyConsent:hasPrivate?access.valid:null},batch);
+      schedule();
+      return changes.length;
+    }));
   }
 
-  function merge(local, remote) {
-    var L = {}, R = {}, down = [], up = [], kill = [];
-    local.photos.forEach(function (p) { L[p.id] = p; });
-    (remote.photos || []).forEach(function (p) { if (p && p.id) R[p.id] = p; });
-    var rg = remote.gone || {}, lg = local.gone || {};
-    Object.keys(R).forEach(function (id) {
-      var r = R[id], l = L[id];
-      if (!l) { if (!lg[id]) down.push(r); return; }
-      if ((+r.mt || 0) > (+l.mt || 0)) down.push(r);
-    });
-    local.photos.forEach(function (l) {
-      if (rg[l.id] && (+l.mt || 0) <= rg[l.id]) { kill.push(l.id); return; }
-      var r = R[l.id];
-      if (!r || (+l.mt || 0) > (+r.mt || 0) || !l.osha) up.push(l);
-    });
-    // 相冊：比較新的清單為主
-    var la = local.albums || [], ra = remote.albums || [], newer, older, at;
-    if ((+remote.albumsAt || 0) > (+local.albumsAt || 0)) { newer = ra; older = la; at = +remote.albumsAt; } else { newer = la; older = ra; at = +local.albumsAt || Date.now(); }
-    var gA = Object.assign({}, remote.goneA || {}, local.goneA || {}), ids = {};
-    var out = newer.filter(function (a) { return !gA[a.id]; });
-    out.forEach(function (a) { ids[a.id] = 1; });
-    older.forEach(function (a) { if (!ids[a.id] && !gA[a.id]) out.push(a); });
-    var changed = JSON.stringify(out) !== JSON.stringify(la);
-    return { down: down, up: up, kill: kill, albums: changed ? out : null, albumsAt: at };
+  async function quota(){
+    const who=await identity(),c=new Transfer(who,new AbortController().signal);
+    const u=await c.rpc('save_usage',{});
+    requireValue(who.current());
+    const q={used:+u.bytes||0,max:+u.max_bytes||0,extra:+u.extra_bytes||0,until:u.extra_until||null};
+    set({used:q.used,max:q.max});
+    return q;
   }
-
-  // 自動同步：開了雲端相簿，打開相簿時同步一次；之後有改動，停 20 秒再同步
-  var tm = 0;
-  function auto() {
-    DB.prefs().then(function (p) {
-      if (!p.cloud) { set({ state: 'off' }); return; }
-      set({ state: 'idle', at: p.cloudAt || 0 });
-      sync().catch(function () { /* 狀態裡看得到 */ });
-      DB.on(function (what) {
-        if (what !== 'photos' && what !== 'albums') return;
-        DB.prefs().then(function (q) { if (!q.cloud) return; clearTimeout(tm); tm = setTimeout(function () { sync().catch(function () { /* 略過 */ }); }, 20000); });
-      });
+  function stop(){
+    prompt=null;
+    clearTimeout(timer);
+    controller?.abort();
+  }
+  async function enable(){
+    const who=await identity(),before=await DB.prefs();
+    requireValue(!before.cloudOwner||before.cloudOwner===who.tag,'AUTH','這本相簿屬於另一個雲端帳號。請先切回原本的帳號。');
+    requireValue(!running,'BUSY','目前正在同步。');
+    await DB.setPrefs({cloud:true,cloudOwner:who.tag,cloudSession:freshId(),
+      cloudPriv:!!(before.cloudOwner===who.tag&&before.cloudPriv)},p=>
+      who.current()&&p?.cloudOwner===before.cloudOwner&&p?.cloudSession===before.cloudSession);
+    listen();
+    return sync();
+  }
+  async function disable(){
+    stop();
+    await DB.setPrefs({cloud:false,cloudPriv:false,cloudSession:freshId()});
+    set({state:'off',code:'',msg:'',p:0});
+  }
+  async function privacy(on){
+    stop();
+    await DB.setPrefs({cloudPriv:!!on,cloudSession:freshId()},p=>p?.cloud&&p.cloudOwner);
+    if(on)schedule();
+  }
+  function schedule(){
+    clearTimeout(timer);
+    timer=setTimeout(async()=>{
+      try{
+        if(!(await DB.prefs()).cloud||prompt)return;
+        if(running){schedule();return;}
+        await sync();
+      }catch{/* errors surface in the cloud status */}
+    },20000);
+  }
+  function listen(){
+    if(subscribed)return;
+    subscribed=true;
+    DB.on(what=>{
+      if(what==='photos'||what==='albums')schedule();
+      if(what==='prefs'||what==='external')DB.prefs().then(p=>{
+        if(!p.cloud){stop();set({state:'off',p:0});}
+      }).catch(stop);
     });
+    window.addEventListener('pagehide',stop);
   }
-  function enable() {
-    return token().then(function (t) { if (!t) throw err('AUTH', '要先登入 WARMTH 帳號'); if (!cfg().url) throw err('NA', '雲端相簿還沒開通'); })
-      .then(function () { return DB.setPrefs({ cloud: true }); }).then(function () { return sync(); });
+  async function auto(){
+    listen();
+    try{
+      const p=await DB.prefs();
+      if(!p.cloud){set({state:'off'});return;}
+      set({state:'idle',at:p.cloudAt||0});
+      if(!running)await sync();
+    }catch(e){if(state.state!=='err')set({state:'err',msg:e.message||'無法讀取相簿備份設定'});}
   }
-  function disable() { return DB.setPrefs({ cloud: false }).then(function () { set({ state: 'off', msg: '' }); }); }
-  function signedIn() { return token().then(function (t) { return !!t; }); }
-
-  window.WarmthAlbumCloud = { status: function () { return ST; }, onChange: onChange, sync: sync, enable: enable, disable: disable, quota: quota, signedIn: signedIn, auto: auto };
+  async function signedIn(){try{return !!user(await token());}catch{return false;}}
+  function onChange(fn){subs.add(fn);return ()=>subs.delete(fn);}
+  window.WarmthAlbumCloud={status:()=>({...state}),sync,onChange,auto,enable,disable,
+    privacy,stop,quota,signedIn,history,listVersion,restore};
 })();

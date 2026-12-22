@@ -7,11 +7,11 @@
 <title>生命檔案</title>
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="LifeFile" data-fit="flex"></script>
-<link rel="stylesheet" href="lifefile.css?v=20261218hit1">
+<link rel="stylesheet" href="lifefile.css?v=20261221topic">
 </head>
 <body>
 <!-- 生命檔案（os/LifeFile.html）：一位角色的人生故事、成長、經歷、興趣與目標、夢境（TA 睡著時做的夢，跟經歷分開），整理成一份檔案。
-     資料只從 GET /api/characters/:id/life 讀（不叫模型、不跑每天的生活循環）；每一塊都標出處：作者設定／AI 生成（模擬）／依資料整理。
+     檔案從 GET /api/characters/:id/life 讀，社交足跡另由 …/life/social 查核與設定（不叫模型、不跑每天的生活循環）；每一塊都標出處：作者設定／AI 生成（模擬）／依資料整理。
      會寫資料的只有使用者按下去的動作：「這不像 TA」（POST …/self/:version/veto）、打開情緒引擎（PUT /api/characters/:id）、
      「存成我的版本」→「確定存」（AI 生成的時間軸草稿，只 PUT data.timeline，背景故事不改）。請 AI 整理時間軸也只在按了按鈕之後才呼叫 POST /api/ai/design。
      從聊天室的角色資料卡、角色搜尋的角色頁、記憶館「TA 眼中的自己」進來（sessionStorage「warmth.life.char」），也接受網址 ?c=角色編號（&tab=growth 先開「成長」）。 -->
@@ -27,7 +27,7 @@
     <div id="lf-notice" class="lf-notice" hidden><span id="lf-error" role="status"></span><button type="button" class="lf-link" id="lf-retry">重新讀取</button></div>
     <div id="lf-pin" aria-hidden="true"></div>
     <div class="lf-tabs" id="lf-tabbar" hidden>
-      <div class="wk-seg wk-cap-soft" id="lf-tabs" role="tablist" aria-label="生命檔案的分類" data-wk-capsule="lf-tab">
+      <div class="wk-seg wk-cap-soft" id="lf-tabs" role="tablist" data-no-press aria-label="生命檔案的分類" data-wk-capsule="lf-tab">
         <button type="button" role="tab" id="lf-t-story" data-tab="story" aria-controls="lf-panel" aria-selected="true">人生故事</button>
         <button type="button" role="tab" id="lf-t-growth" data-tab="growth" aria-controls="lf-panel" aria-selected="false" tabindex="-1">成長</button>
         <button type="button" role="tab" id="lf-t-exp" data-tab="exp" aria-controls="lf-panel" aria-selected="false" tabindex="-1">經歷</button>
@@ -46,6 +46,6 @@
   </section>
 </div>
 <script src="i18n.js"></script>
-<script src="lifefile.js?v=20261217soul"></script>
+<script src="lifefile.js?v=20261221find"></script>
 </body>
 </html>

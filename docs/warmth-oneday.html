@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#283849">
+<meta name="description" content="為角色調整一天的作息，核對其餘星期，取消例外後回到最新課表。">
+<title>餘溫｜單日作息 · TA 的一天</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#e4eaf3;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#283849;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#28576a}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e9edf7;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#week">選角色</a><a href="#pick">挑日期</a><a href="#rest">排休</a><a href="#confirm">核對</a><a href="#skip">改每週</a><a href="#clear">恢復</a>
+</div></nav>
+<main>
+<section id="week">
+<header><span>餘溫　角色日程</span><span>01 / 06</span></header>
+<h1>讓夏晴只放一天假</h1>
+<p>進入<b>TA 的一天</b>，點選角色，再按<b>每週作息 → 只改這一天</b>。夏晴平常週一上課，這次只想替她安排一天假。</p>
+<figure><img src="warmth-oneday/week.png" width="390" height="844" alt="夏晴（1）在台北，週一與週六上課。每週作息上方有只改這一天的按鈕。"></figure>
+<p class="note">同名角色請對照編號。只有行程可見的自建與紀念角色能編輯作息。</p>
+<footer><span>單日作息 · 手機操作圖</span><a href="#pick">挑選日期</a></footer>
+</section>
+<section id="pick">
+<header><span>餘溫　角色日程</span><span>02 / 06</span></header>
+<h2>選 1 月 11 日這個週一</h2>
+<p>可以點<b>未來七天</b>中的一列，或在日期欄選一天，再按<b>編輯這一天</b>。日期下方會列出星期和原作息。</p>
+<figure><img src="warmth-oneday/pick.png" width="390" height="844" alt="日期欄下方顯示 2027 年 1 月 11 日是週一，夏晴通常 06:30 起床。"></figure>
+<p class="note">日期跟著角色的時區走。從當地今天到 365 天後都可選。</p>
+<footer><span>單日作息 · 手機操作圖</span><a href="#rest">設定休息日</a></footer>
+</section>
+<section id="rest">
+<header><span>餘溫　角色日程</span><span>03 / 06</span></header>
+<h2>這天可以晚點起床</h2>
+<p>選<b>休息日</b>，把起床改成 09:20，午餐改成 12:50，睡覺改成 23:10。按<b>核對這一天</b>。</p>
+<figure><img src="warmth-oneday/rest.png" width="390" height="844" alt="夏晴的休息日只需要填起床、午餐與睡覺的時間。"></figure>
+<p class="note">也能臨時改成上課日或工作日。時間由早排到晚，睡覺填 00:00 代表當天結束。</p>
+<footer><span>單日作息 · 手機操作圖</span><a href="#confirm">查看這一天</a></footer>
+</section>
+<section id="confirm">
+<header><span>餘溫　角色日程</span><span>04 / 06</span></header>
+<h2>其他週一仍然上課</h2>
+<p>核對日期、活動和下方的<b>其餘週一</b>。這裡只有 1 月 11 日休息，其他週一仍在 08:00 上課。按<b>確認儲存</b>。</p>
+<figure><img src="warmth-oneday/confirm.png" width="390" height="844" alt="確認單日作息時列出兩段自由活動，並說明其餘週一的上課時間。"></figure>
+<p class="note">已經排好的行程會保留。想替換今天或明天的整天行程，請回到行程頁另外確認重排。</p>
+<footer><span>單日作息 · 手機操作圖</span><a href="#skip">調整每週作息</a></footer>
+</section>
+<section id="skip">
+<header><span>餘溫　角色日程</span><span>05 / 06</span></header>
+<h2>後來改了每週的課表</h2>
+<p>回到<b>每週作息</b>，把週一上課時間改成 09:00。核對時會列出保留單日作息的日期，包含 1 月 11 日。</p>
+<figure><img src="warmth-oneday/skip.png" width="390" height="844" alt="週一改成 09:00 上課。畫面下方提醒 1 月 11 日仍有單日作息。"></figure>
+<p class="note">沒收到結果就先按「查詢儲存結果」。如果兩個視窗先後修改，先看差異再決定。</p>
+<footer><span>單日作息 · 手機操作圖</span><a href="#clear">取消這天的假</a></footer>
+</section>
+<section id="clear">
+<header><span>餘溫　角色日程</span><span>06 / 06</span></header>
+<h2>取消放假，跟回新課表</h2>
+<p>從<b>只改這一天</b>再選 1 月 11 日，按<b>恢復原安排</b>並核對。確認儲存後，這天也跟著最新的課表在 09:00 上課。</p>
+<figure><img src="warmth-oneday/clear.png" width="390" height="844" alt="確認畫面列出恢復後的上課時段和原本的單日休息安排。"></figure>
+<p class="note">沒有設定每週作息時，會回到原有固定作息或自動安排。已排好的行程仍保留。</p>
+<footer><span>單日作息 · 手機操作圖</span><a href="#week">回到第一步</a></footer>
+</section>
+</main>
+</body>
+</html>

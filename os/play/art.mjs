@@ -7,6 +7,114 @@ const palette={
   w:'#fffbdb',f:'#ffdda6',a:'#8fc24e',g:'#3c9768',d:'#267166',m:'#a3e4c6',t:'#41b6c1',c:'#496782'
 };
 const atlas={
+  pan:[
+    '................',
+    '................',
+    '......kkkk......',
+    '......kttk......',
+    '....kkkddkkk....',
+    '...kmmmtmtttk...',
+    '..kwwwmmmttttk..',
+    '..kkkkkkkkkkkk..',
+    'kkkttttttttttkkk',
+    'ktkmmttttttccktk',
+    'kkkwmttttttcckkk',
+    '..kmtttttttcck..',
+    '..ktttttttccck..',
+    '...kcccccccck...',
+    '....kkkkkkkk....',
+    '................'
+  ],
+  lunch:[
+    '................',
+    '...kkkkkkkkkk...',
+    '..krrrrrrrrrrk..',
+    '.krkkkkkkkkkkrk.',
+    '.krkyyokwwfwkrk.',
+    '.krkffokwwwwkrk.',
+    '.krkkkkkwrrwkrk.',
+    '.krkagakwrrwkrk.',
+    '.krkdgakwwwwkrk.',
+    '.krkakhkwwfwkrk.',
+    '.krkkkkkkkkkkrk.',
+    '.kprrrrrrrrrhbk.',
+    '..khhhhhhhhhhbk.',
+    '...kkkkkkkkkkk..',
+    '................',
+    '................'
+  ],
+  egg:[
+    '................',
+    '................',
+    '......kkkkkkk...',
+    '.....kfffffoyk..',
+    '....kfwfffyook..',
+    '...kfwfffyyoyk..',
+    '..kfffffyyooohk.',
+    '.kkkkkkkyyooohk.',
+    '.kyffyykyooyhhk.',
+    '.kyooyykoyyhhk..',
+    '.kyyooykoohhk...',
+    '.kyyyyokohhk....',
+    '..koooohhhk.....',
+    '...kkkkkkk......',
+    '................',
+    '................'
+  ],
+  pepper:[
+    '........dk......',
+    '.......kagk.....',
+    '.......kgk......',
+    '....kkkkdkkkk...',
+    '...kppragarrrk..',
+    '..kpwprrprrprrk.',
+    '..kwpprrwrrprrk.',
+    '.kppprrwprrrrvk.',
+    '.kprrrrprrrvrvk.',
+    '.kprrvrrrvrvrvk.',
+    '.krrrvrrrvrvvk..',
+    '..krvvrrrvrvvk..',
+    '..krvvvrvkvvk...',
+    '...kkkkvk.kk....',
+    '.......k........',
+    '................'
+  ],
+  greens:[
+    '......kkkk......',
+    '...kkkaagakkk...',
+    '..kaagagagaaak..',
+    '.kagaaggggaagak.',
+    '.kaggdgaggggdgk.',
+    'kgdakaggaagdggdk',
+    'kgggggggagggdddk',
+    '.kdgddggggddgdk.',
+    '..kkddkddkkdkk..',
+    '...kagkagkggk...',
+    '....kagagggk....',
+    '.....kfaggk.....',
+    '.....kfaggk.....',
+    '.....kfaggk.....',
+    '......kkkk......',
+    '................'
+  ],
+  shiitake:[
+    '................',
+    '.....kkkkkk.....',
+    '...kkhhhhhhkk...',
+    '..khbfhffhbfhk..',
+    '.khhbhhffhbfbhk.',
+    '.khbbhffffhhbbk.',
+    'khbhffhffhffbbbk',
+    'khbbbbhffhbbhbbk',
+    'khbbbbhffhbbbbvk',
+    '.kbbbbbbbbbbbvk.',
+    '..kkkkkkkkkkkk..',
+    '.....kffwhk.....',
+    '.....kfwwhk.....',
+    '.....kffhhk.....',
+    '......kkkk......',
+    '................'
+  ],
   berry:[
     '..........d.....',
     '.....dd..agd....',
@@ -165,7 +273,7 @@ export function stamp(key){
 }
 export const seeds=['leaf','berry','carrot','wheat'];
 export const baking=['bun','berry','carrot','vanilla','cocoa'];
-export const crest=mode=>stamp(({farm:'berry',bake:'bun',canal:'bloom'})[mode]);
+export const crest=mode=>stamp(({farm:'berry',bake:'bun',canal:'bloom',kitchen:'lunch'})[mode]);
 const paths={
   arrow:'M4 12h16m-6-6 6 6-6 6',
   back:'M20 12H4m6-6-6 6 6 6',

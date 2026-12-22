@@ -1,6 +1,12 @@
 /* 聯機好友（os/Link.html）— 霧 Mist 的樣子：霧白／夜藍的底、宋體標題、細線分隔的清單、一個主色。
    顏色全部走 os/skin/kit.css 的 --wk-* 變數（霧、夜、深夜、灰、粉、薄荷都跟著換）；kit 沒載到時用後面的深色備用值。
    聊天泡泡：自己＝主要按鈕色（--wk-btn），別人＝實色表面＋細邊，角色＝淡主色。紅包、轉帳是紙卡＋一條沙金細線（不是大紅）。 */
+/* The shell scales this canvas on compact phones. The inner message list,
+   sheet and textarea scroll independently. Focusing a control must not pan
+   the whole page into the unscaled portion of the canvas. */
+@supports (overflow: clip) {
+  html.wk, html.wk body, html.wk #lkroot { overflow: clip; }
+}
 #lkroot {
   --bg: var(--wk-bg, linear-gradient(180deg, #131B2B 0%, #090E19 100%)); --solid: var(--wk-surface-solid, #131B2B); --solid2: var(--wk-surface-solid-2, #1A2436); --surface: var(--wk-surface, rgba(255, 255, 255, .05)); --surface2: var(--wk-surface-2, rgba(174, 200, 245, .08));
   --ink: var(--wk-ink, #E8EDF6); --ink2: var(--wk-ink-2, #9AAAC3); --ink3: var(--wk-ink-3, #7F8EA8); --line: var(--wk-line, rgba(200, 216, 236, .1)); --line2: var(--wk-line-2, rgba(200, 216, 236, .17));
@@ -126,6 +132,34 @@ html.wos-wide #lkroot .lk-sheet { left: max(0px, (100% - 560px) / 2); right: max
 .lk-sh-h h2 { font: 700 19px/1.35 var(--serif); letter-spacing: .03em; outline: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lk-sh-b { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 8px 20px calc(env(safe-area-inset-bottom, 0px) + 36px); scrollbar-width: none; overscroll-behavior: contain; }
 .lk-sh-b::-webkit-scrollbar { display: none; }
+/* Keep the rehearsal inside the open role editor, including landscape phones. */
+#lkroot .lk-practice { overflow-wrap: anywhere; }
+#lkroot .lk-profile-row { display:block; font-size:14px; padding:14px 0 4px; border-top:1px solid var(--line2); }
+#lkroot .lk-profile-pick { display:grid; grid-template-columns:24px minmax(0,1fr); gap:10px; align-items:start; cursor:pointer; }
+#lkroot .lk-profile-pick input { margin:15px 0 0; width:22px; height:22px; accent-color:var(--acc); }
+#lkroot .lk-profile-pick:has(input:checked) .lk-profile-row { color:var(--ink); background:var(--acc-soft); }
+#lkroot .lk-profile-same summary { padding:12px 0; cursor:pointer; }
+#lkroot .lk-profile-review .lk-sample p { white-space:pre-wrap; }
+#lkroot .lk-topics .lk-topic-field { display:grid; grid-template-columns:minmax(0,1fr); gap:7px; margin:12px 0; font-size:14px; }
+#lkroot .lk-topics .wk-input { min-width:0; width:100%; }
+#lkroot .lk-topics .lk-topic { border-top:1px solid var(--line2); margin-top:14px; padding-top:2px; }
+#lkroot .lk-topics .lk-before { margin:12px 0; }
+#lkroot .lk-topics .lk-before summary { cursor:pointer; font-size:14px; padding:10px 0; }
+#lkroot .lk-topics .lk-sample p { user-select:text; -webkit-user-select:text; white-space:pre-wrap; }
+#lkroot .lk-topics button[data-book=remove] { color:var(--bad); min-height:44px; padding:6px 12px; }
+#lkroot .lk-practice .lk-acts > button { min-height: 46px; padding: 8px 6px; height: auto; line-height: 1.4; white-space: normal; }
+#lkroot .lk-practice .lk-acts > button:disabled { opacity: .55; }
+#lkroot .lk-practice .wk-input { font-size: 16px; text-overflow: ellipsis; }
+#lkroot .lk-practice .lk-book { display: flex; gap: 10px; min-height: 48px; align-items: center; font-size: 14px; }
+#lkroot .lk-practice .lk-book input { appearance: auto; width: 20px; height: 20px; margin-left: 3px; accent-color: var(--acc); }
+#lkroot .lk-practice .lk-length { text-align: right; margin: 4px 3px 0; font-variant-numeric: tabular-nums; }
+#lkroot .lk-practice .lk-fine { font-size: 13px; color: var(--ink2); }
+#lkroot .lk-practice .lk-problem { color: var(--bad); line-height: 1.55; margin-bottom: 12px; }
+#lkroot .lk-sample { margin: 12px 0; padding: 12px 14px; background: var(--surface2); border-radius: 16px; }
+#lkroot .lk-sample.spoken { background: var(--acc-soft); }
+#lkroot .lk-sample b { display: block; font-size: 13px; line-height: 1.45; color: var(--ink2); }
+#lkroot .lk-sample p { margin-top: 4px; line-height: 1.65; white-space: pre-wrap; unicode-bidi: plaintext; font-size: 15px; user-select: text; -webkit-user-select: text; }
+
 .lk-p { font-size: 14px; line-height: 1.7; color: var(--ink2); margin-bottom: 14px; }
 .lk-p.pre { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
 .lk-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
@@ -169,6 +203,14 @@ html.wos-wide #lkroot .lk-sheet { left: max(0px, (100% - 560px) / 2); right: max
 /* 聊天室 */
 .lk-guests { flex: none; display: flex; gap: 8px; padding: 0 12px 8px; overflow-x: auto; scrollbar-width: none; }
 .lk-guests::-webkit-scrollbar { display: none; }
+#lkroot .lk-direct { flex: none; display:flex; align-items:center; gap:10px; margin:0 12px 5px; min-height:48px; padding:6px 12px; border-radius:13px; text-align:start; background:var(--acc-soft); color:var(--ink); }
+#lkroot .lk-direct[hidden] { display:none; }
+#lkroot .lk-direct span { flex:1; min-width:0; }
+#lkroot .lk-direct :is(strong,small) { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#lkroot .lk-direct strong { font-size:13px; font-weight:600; }
+#lkroot .lk-direct small, #lkroot .lk-directed { font-size:12px; line-height:1.45; color:var(--ink2); overflow-wrap:anywhere; }
+#lkroot .lk-direct b { font-size:20px; font-weight:400; }
+#lkroot .lk-direct.invalid { outline:1px dashed currentColor; }
 .lk-guest { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; max-width: 260px; padding: 4px 14px 4px 8px; border-radius: 22px; background: var(--acc-soft); }
 .lk-guest > span:last-child { min-width: 0; display: block; }
 .lk-guest b { display: block; font-size: 13px; font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -285,7 +327,15 @@ html.wos-wide #lkroot .lk-sheet { left: max(0px, (100% - 560px) / 2); right: max
 #lkroot .lk-searchbar .wk-input { padding-left: 42px; -webkit-appearance: none; appearance: none; }
 #lk-sr .lk-tx b { justify-content: space-between; }
 #lk-sr .lk-tx time { flex: none; font-size: 11.5px; font-weight: 400; color: var(--ink3); }
-#lk-sr .lk-tx small { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#lk-sr .lk-tx small { white-space: normal; overflow-wrap: anywhere; font-size: 13.5px; margin-top: 4px; }
+#lk-sr .lk-tx bdi { min-width: 0; overflow-wrap: anywhere; }
+#lk-sr mark { background: color-mix(in srgb, var(--accent, #c68441) 22%, transparent); color: var(--ink); font-weight: 650; border-radius: 3px; }
+#lk-sr .lk-fine { margin-bottom: 10px; color: var(--ink2); font-size: 13px; }
+#lk-sr .lk-lookup-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+#lkroot .v-search .lk-inrow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+#lkroot .v-search .lk-inrow .wk-input { width: 100%; min-width: 0; padding-inline: 8px; font-size: 14px; }
+#lkroot .v-search .lk-lookup-person { margin-top: 8px; font-size: 14px; text-overflow: ellipsis; }
+#lk-sr .lk-row:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 
 /* 看圖、提示 */
 .lk-viewer { position: absolute; z-index: 30; inset: 0; display: grid; place-items: center; background: rgba(6, 9, 14, .94); }
@@ -293,6 +343,7 @@ html.wos-wide #lkroot .lk-sheet { left: max(0px, (100% - 560px) / 2); right: max
 #lkroot .lk-viewer .lk-ib { position: absolute; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 8px); color: #fff; background: rgba(255, 255, 255, .16); box-shadow: none; }
 .lk-toast { position: absolute; z-index: 40; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); max-width: calc(100% - 40px); width: max-content; padding: 10px 18px; border-radius: 18px; transform: translate(-50%, 8px); opacity: 0; pointer-events: none;
   font-size: 13.5px; line-height: 1.5; text-align: center; color: var(--solid); background: var(--ink); box-shadow: var(--float); transition: opacity .2s var(--ease), transform .2s var(--ease); }
+#lkroot:has(.lk-direct:not([hidden])) .lk-toast { bottom:calc(env(safe-area-inset-bottom, 0px) + 148px); }
 .lk-toast.on { opacity: 1; transform: translate(-50%, 0); }
 
 @media (hover: hover) {
@@ -339,3 +390,29 @@ html.wk-lite #lkroot .lk-main.in { animation: none; }
 #lkroot .lk-reactions button[aria-pressed=true] {color:var(--acc);border-color:currentColor}
 #lkroot .lk-reactions.picker {justify-content:center}
 #lkroot .lk-reactions.picker button {font-size:21px;min-width:42px;min-height:44px}
+/* Same bottom sheet for group polls and review. Native date controls must
+   fit on small screens even when their locale includes AM/PM. */
+#lkroot .lk-plans .lk-sh-b { overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
+#lkroot .lk-plans h3 { font:600 18px/1.55 var(--serif); margin:12px 0 0; color:var(--ink) }
+#lkroot .lk-plans .lk-plan-lead h3 { margin:0 }
+#lkroot .lk-plans .wk-input { display:block; box-sizing:border-box; font-size:16px; min-width:0; width:100%; max-width:100%; padding-inline:10px; min-height:46px }
+#lkroot .lk-plans .lk-lab { font-size:13px; margin-top:10px }
+#lkroot .lk-plans .lk-fine { font-size:13px; color:var(--ink2); margin-top:7px }
+#lkroot .lk-plans .lk-acts { margin-top:12px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+#lkroot .lk-plans .lk-acts.one { grid-template-columns:minmax(0,1fr) }
+#lkroot .lk-plans .lk-acts > button { min-height:46px; height:auto; padding:9px 6px; line-height:1.5; white-space:normal }
+#lkroot .lk-plans button:disabled { opacity:.55 }
+#lkroot .lk-plans .lk-link { padding:0 5px }
+.lk-plan-empty { font-size:15px; line-height:1.7; padding:22px 0 12px; color:var(--ink2) }
+.lk-plan-note:not(:empty) { padding:10px 12px; margin:0 0 10px; font-size:14px; line-height:1.6; background:var(--surface2); border-radius:13px; color:var(--ink) }
+.lk-plan-note.problem { color:var(--bad) }
+.lk-plan-line { display:flex; align-items:center; justify-content:space-between; gap:4px }
+#lkroot .lk-plan-card, .lk-plan-choice { display:grid; width:100%; gap:5px; text-align:start; padding:12px; margin-top:10px; border-radius:16px; font-size:14px; line-height:1.5; background:var(--surface2); color:var(--ink); box-shadow:inset 0 0 0 1px var(--line) }
+#lkroot .lk-plan-card strong { font-size:17px; line-height:1.45 }
+#lkroot .lk-plan-meta,.lk-plan-choice small { font-size:13px; color:var(--ink2); display:block }
+.lk-plan-choice { cursor:pointer; grid-template-columns:23px minmax(0,1fr); align-items:center; gap:10px }
+.lk-plan-choice input { appearance:auto; width:20px; height:20px; margin:0; accent-color:var(--acc) }
+.lk-plan-choice:has(:checked) { box-shadow:inset 0 0 0 1.5px var(--acc) }
+.lk-plan-confirmed { display:block; font-size:16px; color:var(--acc); margin-top:10px; line-height:1.6 }
+#lkroot [data-plans-pending] { position:relative }
+#lkroot [data-plans-pending]::after { content:attr(data-plans-pending); position:absolute; inset:0 0 auto auto; min-width:18px; height:18px; padding:0 4px; border-radius:12px; color:var(--solid); background:var(--acc); font:600 11px/18px var(--sans); pointer-events:none }

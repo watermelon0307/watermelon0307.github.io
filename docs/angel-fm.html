@@ -1,0 +1,1547 @@
+<!doctype html>
+<!-- Generated with node tools/air-test/album-build.mjs --write -->
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#143d44">
+  <meta name="description" content="餘溫 ANGEL FM《晴雨之間》九首原創曲。瀏覽器直接播放，支援離線、自排歌單、收藏、定時停止及 WAV 匯出。">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+  <title>晴雨之間 · ANGEL FM 原創電台</title>
+  <style>
+  body{margin:0;background:#edf1e8;color:#1e4544;font-family:-apple-system,BlinkMacSystemFont,'PingFang TC',sans-serif;}
+  main{max-width:530px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 12px max(32px,env(safe-area-inset-bottom))}
+  .af-brandline{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 6px 14px;font-size:13px}
+  .af-brandline b{letter-spacing:.1em;font-size:13px}
+  .af-tail{text-align:center;font-size:13px}
+  @media(prefers-color-scheme:dark){body{background:#0c2026;color:#e9efec;}}
+/* Shared between the private station and the one-file public listening page. */
+.af-records {
+  --af-text: #143d44; --af-dim: #486569; --af-line: #d9e5e1; --af-paper: #fffef9;
+  --af-brand: #15605c; --af-back: #e8f2eb; --af-white:#fffef9; --af-love:#ac492e;
+  width: 100%; max-width: 660px; margin: 0 auto; color: var(--af-text); background: var(--af-paper);
+  overflow-wrap: anywhere; font: 400 15px/1.58 var(--wk-sans, -apple-system, BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif);
+  border-radius: 23px; box-shadow: 0 6px 36px #0c414213; isolation:isolate;
+}
+@media(prefers-color-scheme: dark) {
+  html:not(.wk) .af-records { --af-text:#ecf8ed; --af-dim:#afccc6; --af-line:#345458; --af-paper:#142d31;
+    --af-brand:#9ae1ce; --af-back:#254349; --af-white:#102a29; --af-love:#ffae92; color-scheme:dark; }
+}
+html.wk-night .af-records { --af-text:#ecf8ed; --af-dim:#afccc6; --af-line:#345458; --af-paper:#142d31;
+  --af-brand:#9ae1ce; --af-back:#254349; --af-white:#102a29; --af-love:#ffae92; color-scheme:dark; }
+.af-records *, .af-records *::after, .af-records *::before { box-sizing:border-box; }
+.af-records [hidden] { display:none!important; }
+.af-records :is(h2,p,ol,li) { padding:0; margin:0; }
+.af-records :is(button,select,input) { min-width:44px; min-height:44px; padding:0; margin:0; color:inherit; background:transparent;
+  border:0; font:inherit; cursor:pointer; touch-action:manipulation; accent-color:var(--af-brand); }
+.af-records button { display:inline-flex; align-items:center; justify-content:center; gap:7px; font-weight:600; }
+.af-records button:disabled { opacity:.55; cursor:wait; }
+.af-records :is(button,select,input,a):focus-visible { outline:3px solid var(--af-brand); outline-offset:2px; }
+.af-records svg:not(.af-scene) { width:21px; height:21px; stroke:currentColor; fill:none; stroke-linejoin:round; stroke-linecap:round; stroke-width:1.8; }
+.af-records time,.af-records output { font:500 13px/1.2 ui-monospace,monospace; font-variant-numeric:tabular-nums; color:var(--af-dim); }
+.af-records .af-art { position:relative; border-radius:22px 22px 0 0; overflow:hidden; aspect-ratio:760/326; background:#11343e; }
+.af-records .af-scene { width:100%; height:100%; display:block; }
+.af-records .af-caption { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; padding-left:7%;
+  color:#fffaec; text-shadow:0 1px 6px #0b393866; }
+.af-records .af-caption span { font:bold 12px/1.2 ui-monospace,monospace; letter-spacing:.1em; }
+.af-records .af-caption i { color:#ffce94; }
+.af-records .af-caption h2 { color:inherit; margin:.3em 0 .36em; font:600 clamp(24px,7.4vw,47px)/1.2 var(--wk-serif,"Songti TC","Noto Serif TC",serif); letter-spacing:.08em; }
+.af-records .af-caption small { font-size:12px; color:inherit; }
+.af-records :is(.af-deck,.af-foot,.af-list) { margin:0; padding:20px clamp(14px,5%,32px); }
+.af-records :is(.af-now,.af-main,.af-rail,.af-level,.af-tools,.af-modes) { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.af-records .af-kicker { letter-spacing:.12em; font-size:12px; font-weight:650; color:var(--af-brand); }
+.af-records .af-now strong { display:block; margin:4px 0; font-size:21px; line-height:1.35; color:var(--af-text); }
+.af-records .af-now p,.af-records .af-foot p,.af-records [data-empty] { font:inherit; color:var(--af-dim); font-size:13.5px; }
+.af-records .af-like[aria-pressed="true"],.af-records .af-heart { color:var(--af-love); }
+.af-records .af-like[aria-pressed="true"] svg,.af-records .af-heart svg { fill:currentColor; }
+.af-records .af-rail { margin-top:8px; }
+.af-records input[type=range] { flex:1; min-width:48px; width:100%; height:44px; padding:0; touch-action:pan-y; }
+.af-records .af-main { justify-content:center; gap:clamp(18px,6vw,38px); margin:3px 0 16px; }
+.af-records .af-main button { width:46px; height:46px; border-radius:50%; }
+.af-records .af-main button svg { width:24px; height:24px; stroke-width:2.1; }
+.af-records .af-main .af-play { width:62px; height:62px; background:var(--af-brand); color:var(--af-white); box-shadow:0 6px 18px #12444124; }
+.af-records .af-main .af-play svg { width:27px; height:27px; stroke-width:3; fill:currentColor; }
+.af-records .af-modes { flex-wrap:wrap; gap:7px; }
+.af-records .af-modes select { appearance:auto; flex:1 1 108px; background:var(--af-back); color:var(--af-text); padding:0 6px; text-align:center; font-size:14px; border-radius:14px; }
+.af-records .af-level { margin-top:3px; padding:0 4px; }
+.af-records .af-level svg { flex:none; }
+.af-records .af-level output { min-width:39px; text-align:right; }
+.af-records [data-remain]:not(:empty) { display:block; text-align:center; font-size:13px; color:var(--af-brand); }
+.af-records .af-alert:not(:empty) { margin-top:8px; padding:9px; font-size:14px; color:var(--af-love); }
+.af-records .af-list { border-top:1px solid var(--af-line); padding-block:8px; }
+.af-records .af-tools { justify-content:flex-start; gap:15px; margin-bottom:10px; flex-wrap:wrap; }
+.af-records .af-tools button { border-radius:0; min-height:48px; border-bottom:2px solid transparent; color:var(--af-dim); font-size:14px; }
+.af-records .af-tools button[aria-pressed=true] { color:var(--af-brand); border-bottom-color:currentColor; }
+.af-records .af-list ol { list-style:none; display:grid; gap:2px; }
+.af-records li button { padding:9px 11px; gap:11px; width:100%; text-align:left; min-height:52px; border-radius:14px; }
+.af-records li b { flex:1; font-weight:600; }
+.af-records li.active button { background:var(--af-back); color:var(--af-brand); }
+.af-records .af-count,.af-records .af-playing { width:22px; color:var(--af-dim); font:500 12px ui-monospace,monospace; text-align:center; }
+.af-records .af-playing,.af-records .sounding .af-count,.af-records li:not(.liked) .af-heart { display:none; }
+.af-records .sounding .af-playing,.af-records .af-heart { display:inline-flex; }
+.af-records .af-heart svg { width:15px; height:15px; }
+.af-records .af-foot { border-top:1px solid var(--af-line); padding-top:10px; }
+.af-records .af-foot label { display:flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; font-weight:600; }
+.af-records .af-foot input { appearance:auto; width:19px; min-height:19px; height:19px; min-width:19px; }
+.af-records .af-foot button { margin-top:16px; width:100%; padding:7px; border-radius:15px; font-size:14px; box-shadow:inset 0 0 0 1px var(--af-line); }
+.af-records [data-ready] { font-size:14px; text-align:center; color:var(--af-dim); }
+.af-records [data-ready] a { display:flex; justify-content:center; align-items:center; color:var(--af-brand); min-height:44px; text-decoration:underline; }
+@media(hover:hover) { .af-records li button:hover,.af-records .af-foot button:hover { background:var(--af-back); } }
+.af-records [data-handoff] { display:block; margin-top:6px; font-size:13px; color:var(--af-dim); }
+.af-records .af-arrange { background:var(--af-back); border-radius:15px; margin-bottom:10px; color:var(--af-text); }
+.af-records .af-arrange summary { color:var(--af-brand); padding:11px 13px; min-height:46px; cursor:pointer; font-weight:650; }
+.af-records .af-arrange section { display:grid; gap:10px; grid-template-columns:minmax(0,1fr); padding:0 10px 14px; }
+.af-records .af-arrange p { font-size:14px; line-height:1.6; }
+.af-records .af-arrange :is([data-list-error],[data-list-info]):empty { display:none; }
+.af-records .af-arrange [data-list-error] { color:var(--af-love); }
+.af-records .af-arrange strong { font-size:14px; font-variant-numeric:tabular-nums; }
+.af-records .af-arrange :is(.af-add,.af-actions,[data-library]) { display:flex; flex-wrap:wrap; gap:6px; }
+.af-records .af-arrange :is(button,input,select,[data-desktop-download]) { padding:6px 9px; min-height:44px; font-size:14px; border-radius:12px;
+  background:var(--af-paper); max-width:100%; color:var(--af-brand); overflow-wrap:anywhere; }
+.af-records .af-arrange :is(select,input) { flex:1 1 115px; appearance:auto; color:var(--af-text); }
+.af-records .af-arrange [data-name] { width:100%; margin-block:8px; cursor:text; }
+.af-records .af-arrange :is([data-use],[data-save],[data-accept]) { background:var(--af-brand); color:var(--af-white); }
+.af-records .af-arrange :is(button,select):disabled { opacity:.5; cursor:default; }
+.af-records .af-arrange [data-songs]>div { display:grid; grid-template-columns:minmax(0,1fr) 44px 44px 46px;
+  align-items:center; gap:4px; font-size:14px; padding-block:5px; border-bottom:1px solid var(--af-line); }
+.af-records .af-arrange [data-songs] button { padding:3px; font-size:18px; }
+.af-records .af-arrange [data-songs] [data-edit=remove] { font-size:14px; }
+.af-records .af-arrange :is(.af-actions,[data-library]) button { flex:1 1 auto; }
+.af-records .af-arrange [data-library] { max-height:250px; overflow:auto; }
+.af-records .af-arrange [data-library] button { width:100%; }
+.af-records .af-arrange [data-review] p { margin-bottom:7px; }
+.af-records .af-arrange [data-desktop-download] { display:flex; align-items:center; justify-content:center; text-decoration:underline; }
+.af-records .af-arrange :is([data-code-panel] input,textarea) { display:block; min-height:44px; margin:6px 0; padding:8px; width:100%; font:inherit; background:var(--af-paper); color:var(--af-text); border-radius:8px; border:1px solid var(--af-line); cursor:text; }
+.af-records .af-arrange [data-code-panel] { display:grid; gap:5px; }
+.af-records .af-arrange [data-code] { font-variant-numeric:tabular-nums; letter-spacing:.12em; }
+.af-records .af-arrange [data-link] { overflow-wrap:anywhere; word-break:break-all; font-size:14px; }
+.af-records .af-mixdown { margin-top:18px; border-top:1px solid var(--af-line); }
+.af-records .af-mixdown summary { cursor:pointer; padding-block:14px; min-height:48px; color:var(--af-brand); font-weight:650; }
+.af-records .af-mixdown :is(section,[data-mix-output]) { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+.af-records .af-mixdown section { background:var(--af-back); padding:13px; border-radius:15px; }
+.af-records .af-mixdown p { line-height:1.65; }
+.af-records .af-mixdown :is([data-mix-status],[data-mix-error]):empty { display:none; }
+.af-records .af-mixdown :is([data-mix-title],[data-mix-status]) { font-size:15px; font-weight:600; color:var(--af-brand); }
+.af-records .af-mixdown [data-mix-error] { color:var(--af-love); }
+.af-records .af-mixdown label { justify-content:space-between; flex-wrap:wrap; font-size:14px; }
+.af-records .af-mixdown select { max-width:100%; height:44px; padding-inline:6px; appearance:auto; background:var(--af-paper); border-radius:10px; }
+.af-records .af-mixdown [data-mix-seek] { appearance:auto; margin:0; width:100%; height:44px; min-width:0; accent-color:var(--af-brand); }
+.af-records .af-mixdown :is(button,a) { display:flex; align-items:center; justify-content:center; margin:0; min-height:44px;
+  padding:7px 9px; font-weight:600; color:var(--af-brand); font-size:14px; border-radius:12px; background:var(--af-paper); }
+.af-records .af-mixdown :is([data-mix-start],[data-mix-audio]) { background:var(--af-brand); color:var(--af-white); }
+.af-records .af-mixdown [data-mix-jumps] { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr)); gap:6px; }
+.af-records .af-mixdown :is(time,strong,button) { font-variant-numeric:tabular-nums; }
+.af-records .af-mixdown time { color:var(--af-dim); font-size:14px; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="af-brandline"><b>餘溫　WARMTH</b><span>原創電台　/　第一輯</span></div>
+  <div id="station"><h1>晴雨之間</h1><p>請用支援 JavaScript 和 Web Audio 的瀏覽器打開。按播放才會有聲音。</p></div>
+  <p class="af-tail">網頁內即時合成　·　免登入　·　可離線開啟</p>
+</main>
+<script type="module">
+// Nine original sixteen-bar sketches. Each audio event is synthesised
+// locally. No material, microphone stream or external player is downloaded.
+export const lengthMs=48000;
+export const baseTracks=['orbit','paper','signal'];
+export const trackNames=Object.freeze({
+  rain:'雨巷散步',sunrise:'第一班晨車',pool:'潮池倒影',kite:'風箏越過山',midnight:'午夜留聲機',
+  garden:'植物睡前',orbit:'近地軌道',paper:'紙飛機',signal:'海岸訊號'
+});
+
+// Take a copy of a user-picked sequence. Only score IDs can cross the
+// window boundary. Do not accept names, captions, media URLs or file IDs.
+export function albumTracks(ids){
+  const names=Object.keys(trackNames);
+  if(!Array.isArray(ids)||!ids.length||ids.length>names.length)return null;
+  const copy=[];
+  for(let i=0;i<ids.length;i++){
+    const k=ids[i];
+    if(!Object.hasOwn(ids,i)||!names.includes(k)||copy.includes(k))return null;
+    copy.push(k);
+  }
+  return copy;
+}
+export function albumPoint(ids,track,offset,ended=false){
+  const tracks=albumTracks(ids);
+  if(!tracks)return null;
+  const index=tracks.indexOf(track);
+  const ms=ended||index<0?0:index*lengthMs+
+    (Number.isFinite(offset)?Math.round(Math.max(0,Math.min(lengthMs-1,offset))):0);
+  return {tracks,ms};
+}
+
+// Only the current slot and the next eight songs are actionable. The
+// clock is anchored to a fresh server response by AirSession.
+export function deckAt(s,now){
+  const deck=s?.mix?.v===1?s.mix:null;
+  const end=Date.parse(s?.started)+10800000;
+  const idle={cue:null,index:-1,queue:[]};
+  if(s?.phase!=='live'||!Number.isFinite(now)||now>=end)return idle;
+  const run=deck?deck.run:s.music&&{...s.music,tracks:[s.music.track]};
+  const start=Date.parse(run?.cue);
+  if(run&&Number.isFinite(start)&&Array.isArray(run.tracks)){
+    const index=Math.max(0,Math.floor((now-start)/lengthMs));
+    const track=run.tracks[index];
+    if(Object.hasOwn(scores,track)){
+      const at=start+lengthMs*index;
+      return {index,cue:{seq:run.seq+'-'+index,track,cue:new Date(at).toISOString(),
+        lengthMs:Math.min(lengthMs,end-at)},queue:run.tracks.slice(index+1,index+9)};
+    }
+  }
+  return {...idle,queue:Array.isArray(deck?.queue)?deck.queue.slice(0,8):[]};
+}
+
+// Preserve authored IDs on the server. For replay only, interleave the
+// reached cue times with the actual text entries. Never synthesize posts.
+export function timeline(entries){
+  return entries.flatMap(e=>{
+    if(e.kind!=='play'||!e.played)return [e];
+    return e.played.tracks.flatMap((track,i)=>{
+      const duration=Math.min(lengthMs,e.played.ms-i*lengthMs);
+      if(duration<=0||!Object.hasOwn(scores,track))return [];
+      const cue=new Date(Date.parse(e.cue)+i*lengthMs).toISOString();
+      return [{...e,played:undefined,at:cue,cue,track,seq:e.seq+'-'+i,lengthMs:duration}];
+    });
+  }).sort((l,r)=>Date.parse(l.at)-Date.parse(r.at));
+}
+export const scores={
+  orbit:{root:47,changes:[0,5,9,7],steps:[0,2,4,1,3,4,2,1],line:[11,14,7,9,12,7,11,9,14,16,14,12,7,9,4,7],wave:'sine'},
+  paper:{root:44,changes:[0,9,5,7],steps:[0,4,1,2,4,1,3,2],line:[7,9,12,11,9,4,2,7,9,14,16,11,7,4,9,7],wave:'triangle'},
+  signal:{root:49,changes:[5,7,4,9],steps:[4,1,3,1,4,2,3,0],line:[12,16,14,9,11,14,12,7,4,7,11,12,9,7,4,9],wave:'sine'},
+  rain:{root:50,changes:[0,8,3,10,0,5,8,7],line:[19,15,14,12,19,22,20,15,26,24,22,27,24,20,19,12],
+    steps:[4,2,3,1,3,2,4,3],swing:.024,attack:.055,minor:true,wave:'sine'},
+  sunrise:{root:45,changes:[0,7,9,5,0,4,5,7],line:[12,16,21,19,23,19,16,14,24,23,21,24,19,16,14,12],
+    steps:[0,2,1,3,0,2,4,3],swing:.012,attack:.012,beat:true,wave:'triangle'},
+  pool:{root:46,changes:[0,5,10,3,8,5,7,0],line:[15,24,19,22,20,24,23,19,22,20,19,27,26,24,19,12],
+    steps:[0,1,3,4,2,1],swing:0,attack:.15,minor:true,wave:'sine'},
+  kite:{root:48,changes:[5,7,4,9,2,7,0,0],line:[21,19,16,21,17,14,16,19,21,23,24,21,26,23,19,24],
+    steps:[2,0,1,4,2,3,1,3],swing:.09,attack:.014,beat:true,wave:'sine'},
+  midnight:{root:43,changes:[0,5,10,3,8,2,7,0],line:[19,20,22,27,24,20,23,19,24,22,17,15,20,17,14,12],
+    steps:[0,1,2,3,1,0,3,2],swing:.125,attack:.035,minor:true,beat:true,wave:'triangle'},
+  garden:{root:49,changes:[0,4,5,0,9,4,2,7],line:[16,14,12,19,21,16,17,19,24,23,21,16,24,23,19,12],
+    steps:[2,1,3,2,4,3],swing:0,attack:.24,wave:'sine'}
+};
+const hz=midi=>440*2**((midi-69)/12);
+export function bar(key,n) {
+  const song=scores[key],root=song.changes[n%4];
+  if(song.changes.length>4)return arrangement(song,n);
+  const intervals=[0,7,12,([4,9].includes(root)?15:16),21];
+  const note=(beat,pitch,gain,hold,wave='sine')=>({at:n*3+beat*.75,hz:hz(song.root+pitch),gain,hold,wave});
+  const notes=[note(0,root-12,.11,2.65)];
+  song.steps.forEach((index,i)=>notes.push(note(i/2,root+intervals[index],i%2?.034:.058,.76,song.wave)));
+  notes.push(note(.25,song.line[n]+12,.065,1.88));
+  if (n%2===1) notes.push(note(2.5,song.line[(n+2)%16]+12,.045,1.1));
+  return notes;
+}
+
+// Eight-bar changes, a contrasting middle eight and a quiet cadence.
+// All notes stay on the 48-second grid even in compound and swung time.
+function arrangement(s,n){
+  const root=s.changes[n%8],m=s.line[n],end=n===15;
+  const soft=n<2||n>=14,events=[];
+  const third=(s.minor?[0,2,5]:[2,4,9]).includes(root)?3:4;
+  const chord=[0,7,12,12+third,19];
+  const put=(offset,pitch,gain,hold,wave='sine',pan=0,attack=.022)=>{
+    const at=3*n+offset;
+    events.push({at,hz:hz(s.root+pitch),gain:gain*(soft?.77:1),
+      hold:Math.min(48-at,hold),wave,pan,attack});
+  };
+  put(0,root-12,.115,s.beat?1.15:2.87);
+  put(1.5,root-5,.054,1.27);
+  s.steps.forEach((step,i)=>{
+    if(end&&i>3)return;
+    const offset=i*(3/s.steps.length)+(i%2?s.swing:0);
+    const p=(n>=8&&n<12&&i%3===0)?(step+2)%5:step;
+    put(offset,root+chord[p],i%2?.028:.049,s.beat?.47:1.12,s.wave,i%2?-.38:.38,s.attack);
+  });
+  put(0,m,.076,soft?2.42:1.6,'sine',.09,s.attack);
+  if(!end){
+    put(s.beat?1.5:1.93,s.line[(n+1)%16],.052,.97,'sine',-.16,s.attack);
+    if(n%4===2)put(2.55,s.line[n+1]+7,.025,.77,'sine',.34);
+  }
+  if(s.beat&&!soft){
+    for(const beat of [0,1.5])put(beat,-10,.073,.19,'sine',0,.005);
+    for(const beat of [.75,2.25])put(beat,28,.014,.085,'triangle',-.27,.006);
+  }else put(.1,root+third,.041,2.81,'sine',-.29,.18);
+  return events;
+}
+
+export function scheduleNote(ctx,out,event,from,end){
+  if(end-from<.005)return null;
+  const node=ctx.createOscillator(),env=ctx.createGain();
+  const pan=event.pan&&ctx.createStereoPanner?ctx.createStereoPanner():null;
+  node.type=event.wave;node.frequency.value=event.hz;
+  env.gain.setValueAtTime(.0001,from);
+  env.gain.exponentialRampToValueAtTime(event.gain,Math.min(end-.002,from+(event.attack||.026)));
+  env.gain.exponentialRampToValueAtTime(.0001,end);
+  node.connect(env);
+  if(pan){pan.pan.value=event.pan;env.connect(pan);pan.connect(out);}
+  else env.connect(out);
+  node.onended=()=>{node.disconnect();env.disconnect();pan?.disconnect();};
+  node.start(from);node.stop(end);
+  return node;
+}
+
+export class ScorePlayer {
+  constructor(changed,trim=1) {this.changed=changed;this.level=.56;this.order=0;this.trim=trim;}
+  available(){return !!(globalThis.AudioContext||globalThis.webkitAudioContext);}
+  async enable(){
+    if (!this.available()) throw Error('audio');
+    const order=++this.order;
+    this.context??=new (globalThis.AudioContext||globalThis.webkitAudioContext)();
+    const ctx=this.context;
+    if (ctx.state!=='running') await ctx.resume();
+    if (order!==this.order || ctx!==this.context) return false;
+    if (ctx.state!=='running') {this.release();throw Error('audio');}
+    this.on=true;
+    return true;
+  }
+  volume(percent){
+    this.level=Math.min(1,Math.max(0,percent/100))||0;
+    if (this.out)this.out.gain.setTargetAtTime(this.level*this.trim,this.context.currentTime,.02);
+  }
+  stop(){
+    clearTimeout(this.timer);
+    try {this.out?.disconnect();}catch{}
+    this.out=null;
+    for(const node of this.nodes||[]) {node.onended=null;try{node.stop();}catch{}}
+    this.nodes=null;
+    this.now=null;
+  }
+  release(){
+    this.order++;
+    this.stop();
+    this.on=false;
+    const ctx=this.context;
+    this.context=null;
+    if (ctx&&ctx.state!=='closed')ctx.close().catch(()=>{});
+  }
+  sync(cue,at){
+    const ctx=this.context;
+    if (!this.on||!ctx)return;
+    const delta=(at-Date.parse(cue?.cue))/1000;
+    const span=Math.min(lengthMs,cue?.lengthMs??lengthMs)/1000;
+    if (!cue || !Object.hasOwn(scores,cue.track) || !Number.isFinite(delta) || !Number.isFinite(span)||span<=0||delta>=span || delta< -12) {
+      this.stop();
+      return;
+    }
+    if (this.now===cue.seq && Math.abs((ctx.currentTime-this.origin)-delta)<.4) return;
+    this.stop();
+    this.nodes=new Set();
+    this.now=cue.seq;
+    this.origin=ctx.currentTime-delta;
+    this.out=ctx.createGain();
+    this.out.gain.value=this.level*this.trim;
+    this.out.connect(ctx.destination);
+    let index=Math.max(0,Math.floor(delta/3));
+    const ahead=()=>{
+      const cursor=ctx.currentTime-this.origin;
+      if (cursor>=span) {this.stop();this.changed();return;}
+      // Never enqueue a missed verse or a whole track on a slow device.
+      while (index<16 && index*3<=cursor+1.5) {
+        for(const event of bar(cue.track,index)) {
+          if(event.at+event.hold<=cursor||event.at>=span)continue;
+          const from=Math.max(ctx.currentTime,this.origin+event.at);
+          const end=Math.min(this.origin+span,this.origin+event.at+event.hold);
+          const node=scheduleNote(ctx,this.out,event,from,end);
+          if(!node)continue;
+          const done=node.onended;
+          node.onended=()=>{this.nodes?.delete(node);done();};
+          this.nodes.add(node);
+        }
+        index++;
+      }
+      this.timer=setTimeout(ahead,Math.min(530,Math.max(5,(span-cursor)*1000+2)));
+    };
+    ahead();
+  }
+}
+
+
+export const gain=2.5;
+const check=signal=>{if(signal?.aborted)throw new DOMException('cancelled','AbortError');};
+
+// The album and full-episode writer share one PCM encoder. Compute byte
+// offsets from the cumulative clock, including silent caption intervals.
+export function wavFormat(compact=false){
+  const rate=compact?24000:44100,channels=compact?1:2,stride=2*channels;
+  const bytes=ms=>Math.round(ms*rate/1000)*stride;
+  function header(ms){
+    const size=bytes(ms);
+    if(!Number.isSafeInteger(size)||size<=0||size>0xffffffff-36)throw Error('duration');
+    const out=new DataView(new ArrayBuffer(44));
+    const tag=(i,s)=>{for(let n=0;n<s.length;n++)out.setUint8(i+n,s.charCodeAt(n));};
+    const u32=(i,v)=>out.setUint32(i,v,true),u16=(i,v)=>out.setUint16(i,v,true);
+    tag(0,'RIFF');u32(4,36+size);tag(8,'WAVE');tag(12,'fmt ');u32(16,16);
+    u16(20,1);u16(22,channels);u32(24,rate);u32(28,rate*stride);u16(32,stride);u16(34,16);
+    tag(36,'data');u32(40,size);
+    return out.buffer;
+  }
+  return {rate,channels,stride,bytes,header};
+}
+
+// Render one selected title on demand. No audio blobs go into storage or sync.
+// Browser audio rendering cannot be aborted once the engine has started.
+// Bound work to one active OfflineAudioContext, even across quick retries.
+let rendering=Promise.resolve();
+export async function makeWav(track,options){
+  const compact=!!options?.compact;
+  const pcm=await makePcm(track,options);
+  check(options?.signal);
+  return new Blob([wavFormat(compact).header(lengthMs),pcm],{type:'audio/wav'});
+}
+
+// The mixdown needs the boundary samples before writing its single WAV
+// header. Serialize all renders through the same queue on this page.
+export function makePcm(track,options){
+  const job=rendering.then(()=>renderTrack(track,options));
+  rendering=job.then(()=>{},()=>{});
+  return job;
+}
+async function renderTrack(track,{compact=false,signal}={}){
+  if(!Object.hasOwn(trackNames,track))throw Error('track');
+  const Offline=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;
+  if(!Offline)throw Error('offline audio');
+  check(signal);
+  const {rate,channels,stride}=wavFormat(compact),length=rate*(lengthMs/1000);
+  const ctx=new Offline(channels,length,rate);
+  for(let n=0;n<16;n++)for(const event of bar(track,n))
+    scheduleNote(ctx,ctx.destination,event,event.at,Math.min(lengthMs/1000,event.at+event.hold));
+  const decoded=await ctx.startRendering();
+  check(signal);
+  const wav=new ArrayBuffer(length*stride), out=new DataView(wav);
+  for(let n=0;n<channels;n++){
+    const samples=decoded.getChannelData(n);
+    for(let i=0;i<length;i++)out.setInt16(stride*i+2*n,Math.round(32767*Math.max(-1,Math.min(1,samples[i]*gain))),true);
+  }
+  return wav;
+}
+
+// Preview the exact PCM file. Read at most two seconds per block instead
+// of handing a long Blob to a native media element or decoding it all at once.
+export function listen(q,item,file,compact,visible,failed,{cue,authorize}={}){
+  const time=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
+  const {rate,channels,stride}=wavFormat(compact);
+  const frames=(file.size-44)/stride;
+  const seek=q('[data-seek]'),clock=q('[data-clock]'),caption=q('[data-subtitle]');
+  const toggle=q('[data-record=preview]');
+  const entry=Number.isSafeInteger(cue)&&cue>0&&cue<item.total?Math.round(cue*rate/1000):0;
+  let at=entry,job=null,restart=false,dead=false;
+  function paint(){
+    const ms=Math.floor(1000*at/rate);
+    const stamp=time(ms)+' / '+time(item.total);
+    seek.value=String(ms);
+    if(clock.textContent!==stamp){clock.textContent=stamp;seek.setAttribute('aria-valuetext',stamp);}
+    const part=item.chapters.find(c=>ms>=c.from&&ms<c.to);
+    const line=part?.text||trackNames[part?.score]||'';
+    if(caption.textContent!==line)caption.textContent=line;
+    const label=job?'暫停試聽':at===frames?'再聽一次':
+      cue!=null&&at===entry?'試聽本段':at?'繼續試聽':'試聽音檔';
+    if(toggle.textContent!==label)toggle.textContent=label;
+  }
+  function stop(){
+    const prev=job;
+    job=null;
+    if(prev){
+      clearInterval(prev.tick);
+      clearTimeout(prev.startup);
+      prev.ctx.close().catch(()=>{});
+    }
+    paint();
+  }
+  function reject(j){
+    if(job!==j)return;
+    stop();
+    if(!dead&&visible())failed();
+  }
+  async function fill(j){
+    if(j.reading||j.cursor>=frames)return;
+    j.reading=true;
+    const ctx=j.ctx;
+    try{
+      while(job===j&&j.cursor<frames&&(j.origin===null||j.origin+j.cursor/rate<ctx.currentTime+1.1)){
+        const n=Math.min(2*rate,frames-j.cursor),start=44+stride*j.cursor;
+        const raw=await file.slice(start,start+n*stride).arrayBuffer();
+        if(job!==j)return;
+        if(!visible()||raw.byteLength!==n*stride)throw Error('read');
+        const pcm=new DataView(raw),chunk=ctx.createBuffer(channels,n,rate);
+        for(let ch=0;ch<channels;ch++){
+          const data=chunk.getChannelData(ch);
+          for(let i=0;i<n;i++)data[i]=pcm.getInt16(i*stride+ch*2,true)/32768;
+        }
+        const source=ctx.createBufferSource();
+        source.buffer=chunk;
+        source.connect(ctx.destination);
+        const earliest=ctx.currentTime+.035;
+        if(j.origin===null||j.origin+j.cursor/rate<earliest)
+          j.origin=earliest-j.cursor/rate;
+        source.start(j.origin+j.cursor/rate);
+        j.cursor+=n;
+        clearTimeout(j.startup);
+      }
+    }catch{reject(j);}
+    finally{j.reading=false;}
+  }
+  function tick(j){
+    if(job!==j)return;
+    if(!visible()||j.ctx.state!=='running'){reject(j);return;}
+    if(j.origin!==null)at=Math.min(j.cursor,Math.max(at,Math.floor((j.ctx.currentTime-j.origin)*rate)));
+    if(at>=frames){stop();return;}
+    paint();fill(j);
+  }
+  async function play(){
+    if(job||dead||!visible())return;
+    if(at===frames)at=entry;
+    let j;
+    try{
+      const ctx=new (globalThis.AudioContext||globalThis.webkitAudioContext)();
+      j=job={ctx,cursor:at,origin:null,reading:false};
+      j.startup=setTimeout(()=>reject(j),7000);
+      paint();
+      await ctx.resume();
+      if(job!==j)return;
+      if(authorize){
+        const allowed=await authorize(()=>job===j&&visible()&&!dead);
+        if(job!==j)return;
+        if(!allowed){stop();return;}
+      }
+      if(ctx.state!=='running'||!visible()){reject(j);return;}
+      j.tick=setInterval(()=>tick(j),125);
+      tick(j);
+    }catch{if(j)reject(j);else failed();}
+  }
+  seek.oninput=()=>{
+    const ms=Number(seek.value);
+    if(job){restart=true;stop();}
+    at=Math.max(0,Math.min(frames,Math.round(ms*rate/1000)));
+    paint();
+  };
+  seek.onchange=()=>{
+    if(restart&&at<frames)play();
+    restart=false;
+  };
+  paint();
+  return {
+    cue(){restart=false;if(job)stop();at=entry;paint();},
+    toggle(){restart=false;if(job)stop();else play();},
+    pause(){restart=false;if(job)stop();},
+    destroy(){dead=true;stop();seek.oninput=seek.onchange=null;caption.textContent='';}
+  };
+}
+
+const {validPacket,serialize}=(()=>{
+// Only plain title/caption text and local score IDs. Text may literally
+// contain a URL or markup. Never interpret it or pass it to a remote player.
+const type='warmth.fm.program',suffix='.fm.json';
+const defaults=Object.freeze({title:48,parts:12,text:320});
+const idPattern=/^[a-z0-9_-]{12,64}$/i;
+const size=s=>Array.from(s).length;
+const shape=(obj,names)=>obj && typeof obj==='object' && !Array.isArray(obj) &&
+  Object.keys(obj).length===names.length && names.every(k=>Object.hasOwn(obj,k));
+const valid=(s,max)=>typeof s==='string' && size(s)<=max && !/[\u0000-\u0008\u000B-\u001F\u007F\uD800-\uDFFF]/u.test(s);
+function validPacket(file,limits=defaults){
+  if(!shape(file,['type','version','title','parts'])||file.type!==type||file.version!==1||
+      !valid(file.title,limits.title)||/[\n\t]/.test(file.title)||
+      !Array.isArray(file.parts)||!file.parts.length||file.parts.length>limits.parts)return null;
+  if(!file.parts.every(p=>shape(p,['text','score'])&&valid(p.text,limits.text)&&
+      typeof p.score==='string'&&(!p.score||Object.hasOwn(trackNames,p.score))))return null;
+  return {title:file.title,parts:file.parts.map(p=>({text:p.text,score:p.score}))};
+}
+const packet=doc=>({type,version:1,title:doc.title,parts:doc.parts.map(({text,score})=>({text,score}))});
+const serialize=doc=>JSON.stringify(packet(doc),null,2);
+
+return {validPacket,serialize};})();
+// Private listening and the portable player use the same music-only packet.
+// There is no autoplay on import. Captions never enter the draft or export.
+
+const catalogue=Object.keys(trackNames);
+const listName='晴雨之間・自選歌單';
+// Keep the wire order independent of any future sorting of the catalogue.
+const codes=['rain','sunrise','pool','kite','midnight','garden','orbit','paper','signal'];
+export function listCode(ids){
+  const selected=albumTracks(ids);
+  if(!selected||!selected.every(k=>codes.includes(k)))fault('invalid_program');
+  return 'FM1-'+selected.map(k=>codes.indexOf(k)+1).join('');
+}
+export function fromCode(text){
+  if(typeof text!=='string'||!/^FM1-[1-9]{1,9}$/i.test(text.trim()))return null;
+  return albumTracks(Array.from(text.trim().slice(4),n=>codes[Number(n)-1]));
+}
+const same=(a,b)=>a.length===b.length&&a.every((k,i)=>k===b[i]);
+const fault=code=>{throw Error(code);};
+export function scoreSelection(doc){
+  const ids=doc.parts.map(p=>p.score).filter(Boolean);
+  if(!ids.length)fault('no_music');
+  const keys=albumTracks([...new Set(ids)]);
+  if(!keys)fault('invalid_program');
+  return {keys,repeated:ids.length-keys.length,textOnly:doc.parts.length-ids.length};
+}
+export function readSelection(bytes){
+  if(!(bytes instanceof Uint8Array)||bytes.length>65536)fault('invalid_program');
+  let doc;
+  try{doc=validPacket(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));}catch{}
+  if(!doc)fault('invalid_program');
+  return scoreSelection(doc);
+}
+export function listText(selection){
+  const keys=albumTracks(selection);
+  if(!keys)fault('invalid_program');
+  return serialize({title:listName,parts:keys.map(score=>({text:'',score}))});
+}
+
+const errors={
+  read_failed:'裝置無法讀取這份檔案。歌單已保留，可以改貼歌單碼或 .fm.json 文字。',
+  invalid_code:'請貼上 FM1- 開頭的歌單碼，每個數字只能用一次。',
+  invalid_program:'請選擇有效的 .fm.json 歌單或節目，檔案上限 64 KB。',
+  no_music:'這份節目只有文字，沒有原創配樂。',
+  file_changed:'檔案已有變動，請重新讀取。',
+  missing_file:'檔案已移除，請重新選擇。',
+  name_conflict:'已有同名檔案，請換一個名字。原檔已保留。',
+  out_of_space:'餘溫檔案空間不足。仍可下載歌單。',
+  PLAYLIST_NAME:'請用 1 至 48 字命名，不含斜線或換行。'
+};
+const summary=keys=>{
+  const seconds=keys.length*lengthMs/1000;
+  return keys.length+' 首　·　'+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+};
+
+export function mountAlbumList(panel,{on,current,likes,apply,library,shared}){
+  panel.innerHTML=`
+    <summary>自排歌單</summary>
+    <section>
+      <p>每首可選一次。排好後按「套用歌單」再播放。關閉電台前可另存歌單。</p>
+      <div class="af-add"><select data-song aria-label="選擇原創曲"></select>
+        <button type="button" data-add>加入</button></div>
+      <div class="af-actions">
+        <button type="button" data-favourites>加入收藏曲</button>
+        <button type="button" data-browse>讀取檔案</button>
+        <button type="button" data-paste>貼上歌單</button>
+        <input type="file" hidden data-file accept=".json,application/json">
+        ${library?'<button type="button" data-open-files>餘溫檔案</button>':''}
+      </div>
+      <div data-library hidden></div>
+      <div data-paste-panel hidden>
+        <label>歌單碼或 .fm.json 文字<textarea data-pasted maxlength="65537" placeholder="例如 FM1-91" rows="2" spellcheck="false" autocomplete="off"></textarea></label>
+        <div class="af-actions"><button type="button" data-decode>預覽選曲</button><button type="button" data-no-paste>取消</button></div>
+      </div>
+      <div data-review hidden>
+        <p data-reviewed></p><div class="af-actions">
+          <button type="button" data-listen hidden>套用並播放</button>
+          <button type="button" data-accept>加到末尾</button>
+          <button type="button" data-decline>取消</button>
+        </div>
+      </div>
+      <p data-list-info role="status"></p>
+      <p data-list-error role="alert"></p>
+      <strong data-duration></strong>
+      <div data-songs></div>
+      <div class="af-actions">
+        <button type="button" data-use>套用歌單</button>
+        <button type="button" data-export>歌單碼與下載</button>
+        ${library?'<button type="button" data-new-file>另存到餘溫</button>':''}
+      </div>
+      <div data-code-panel hidden>
+        <p>歌單碼與連結只含曲序。貼上前可先核對，收件者不會自動播放。</p>
+        <label>歌單碼<input type="text" data-code readonly></label>
+        <label>免登入收聽連結<textarea data-link readonly rows="3" spellcheck="false"></textarea></label>
+        <p>點一下選取，再用裝置的複製功能。</p>
+      </div>
+      <a data-desktop-download hidden></a>
+      ${library?`<div data-naming hidden>
+        <p>另存歌單名與曲序，不含字幕、收藏狀態或播放位置。開啟雲端備份時可能一併備份。</p>
+        <input data-name placeholder="歌單名稱" aria-label="餘溫歌單檔名" maxlength="48" type="text">
+        <div class="af-actions"><button type="button" data-save>新增檔案</button><button type="button" data-back>取消</button></div>
+      </div>`:''}
+    </section>`;
+  const node=k=>panel.querySelector('[data-'+k+']');
+  const file=node('file'),album=node('song'),rows=node('songs'),message=node('list-info'),warn=node('list-error');
+  const review=node('review'),libraryPane=node('library'),naming=node('naming'),download=node('desktop-download');
+  let draft=[],pending,writing,href,busy=false;
+  const live=()=>!busy&&current()&&panel.open;
+  function reset(){
+    if(href)URL.revokeObjectURL(href);
+    href='';download.hidden=true;download.removeAttribute('href');
+    if(naming)naming.hidden=true;
+    node('code-panel').hidden=true;node('code').value=node('link').value='';
+    message.textContent=warn.textContent='';
+  }
+  function paint(){
+    node('listen').hidden=!pending||!!pending.row||draft.length>0;
+    album.replaceChildren();
+    for(const k of catalogue)if(!draft.includes(k))album.add(new Option(trackNames[k],k));
+    album.disabled=node('add').disabled=draft.length===catalogue.length;
+    node('use').disabled=node('export').disabled=!draft.length;
+    if(library)node('new-file').disabled=!draft.length;
+    node('duration').textContent=draft.length?summary(draft):'尚未選曲';
+    rows.replaceChildren();
+    draft.forEach((id,i)=>{
+      const row=document.createElement('div'),label=document.createElement('span');
+      label.textContent=(i+1)+'　'+trackNames[id];
+      row.append(label);
+      for(const [key,text,title] of [['up','↑','上移'],['down','↓','下移'],['remove','移除','移除']]){
+        const b=document.createElement('button');
+        b.type='button';b.textContent=text;b.dataset.edit=key;b.dataset.key=id;
+        b.setAttribute('aria-label',title+trackNames[id]);
+        b.disabled=(key==='up'&&!i)||(key==='down'&&i===draft.length-1);
+        row.append(b);
+      }
+      rows.append(row);
+    });
+  }
+  function append(keys){
+    const added=keys.filter(k=>!draft.includes(k));
+    if(!added.length){message.textContent='這些曲目已在歌單裡。';return;}
+    reset();draft=draft.concat(added);paint();
+    message.textContent='已加入 '+added.length+' 首。';
+  }
+  function hideFiles(){
+    pending=null;review.hidden=true;node('reviewed').textContent='';
+    node('paste-panel').hidden=true;node('pasted').value='';node('listen').hidden=true;
+    libraryPane.replaceChildren();libraryPane.hidden=true;
+  }
+  function preview(value,row){
+    hideFiles();pending={...value,row};
+    const {keys,repeated,textOnly}=value;
+    node('reviewed').textContent='只取配樂　·　'+keys.map(k=>trackNames[k]).join('、')+
+      '。忽略所有字幕、'+repeated+' 首重複曲和 '+textOnly+' 段純文字。';
+    node('listen').hidden=!!row||draft.length>0;
+    review.hidden=false;
+  }
+  async function work(label,task){
+    if(!live())return;
+    warn.textContent='';message.textContent=label;
+    busy=true;
+    const section=panel.querySelector('section');
+    section.inert=true;section.setAttribute('aria-busy','true');
+    try{
+      await task();
+    }catch(e){
+      if(current()){
+        message.textContent='';
+        warn.textContent=Object.hasOwn(errors,e?.code)?errors[e.code]:Object.hasOwn(errors,e?.message)?
+          errors[e.message]:'無法完成，歌單已保留，可以再試一次。';
+      }
+    }finally{
+      busy=false;
+      section.inert=false;section.removeAttribute('aria-busy');
+    }
+  }
+  function browse(cursor=0){
+    return work('讀取餘溫歌單…',async()=>{
+      hideFiles();
+      const result=await library.list(cursor);
+      if(!current())return;
+      const action=(text,run)=>{
+        const b=document.createElement('button');
+        b.type='button';b.textContent=text;b.addEventListener('click',run);
+        libraryPane.append(b);
+      };
+      for(const row of result.items)action(row.title,()=>work('正在預覽…',async()=>{
+        const value=scoreSelection(await library.read(row));
+        if(!current())return;
+        message.textContent='';preview(value,row);
+      }));
+      if(cursor)action('回到第一頁',()=>browse());
+      if(result.next!=null)action('下一頁',()=>browse(result.next));
+      action('關閉檔案清單',()=>{if(live()){message.textContent='';hideFiles();}});
+      message.textContent=result.items.length?'選擇檔案可預覽曲目。':'本頁找不到可用的 .fm.json。';
+      libraryPane.hidden=false;
+    });
+  }
+  on(rows,'click',event=>{
+    const b=event.target.closest('[data-edit]');
+    if(!live()||!b||b.disabled)return;
+    const {edit,key}=b.dataset;
+    const at=draft.indexOf(key);
+    if(at<0)return;
+    reset();
+    const next=at+(edit==='up'?-1:1);
+    if(edit==='remove')draft.splice(at,1);
+    else if(next>=0&&next<draft.length)[draft[at],draft[next]]=[draft[next],draft[at]];
+    paint();
+    const again=rows.querySelector('[data-key="'+key+'"][data-edit="'+edit+'"]:enabled');
+    const nearby=rows.children[Math.min(at,rows.childElementCount-1)];
+    (again||nearby?.querySelector('[data-edit=remove]')||album).focus({preventScroll:true});
+    message.textContent=trackNames[key]+(edit==='remove'?'已移除':'移到第 '+(next+1)+' 首');
+  });
+  on(node('add'),'click',()=>{if(live()&&catalogue.includes(album.value))append([album.value]);});
+  on(node('favourites'),'click',()=>{
+    if(!live())return;
+    const keys=catalogue.filter(k=>likes().includes(k));
+    if(!keys.length){message.textContent='可先在播放器按愛心收藏曲目。';return;}
+    append(keys);
+  });
+  on(node('browse'),'click',()=>{if(live())file.click();});
+  on(file,'change',()=>{
+    const source=file.files[0];
+    file.value='';
+    if(!source)return;
+    work('檢查檔案…',async()=>{
+      hideFiles();
+      if(!/\.fm\.json$/i.test(source.name)||source.size>65536)fault('invalid_program');
+      let bytes;
+      try{bytes=await source.arrayBuffer();}catch{fault('read_failed');}
+      const value=readSelection(new Uint8Array(bytes));
+      if(!current())return;
+      preview(value);message.textContent='';
+    });
+  });
+  on(node('paste'),'click',()=>{
+    if(!live())return;
+    hideFiles();message.textContent=warn.textContent='';
+    node('paste-panel').hidden=false;node('pasted').focus();
+  });
+  on(node('no-paste'),'click',()=>{if(live()){hideFiles();warn.textContent='';}});
+  on(node('decode'),'click',()=>work('檢查歌單…',()=>{
+    const raw=node('pasted').value;
+    if(raw.trim().startsWith('{'))preview(readSelection(new TextEncoder().encode(raw)));
+    else{
+      const keys=fromCode(raw);
+      if(!keys)fault('invalid_code');
+      preview({keys,repeated:0,textOnly:0});
+    }
+    message.textContent='';
+  }));
+  for(const k of ['code','link'])on(node(k),'click',()=>node(k).select());
+  on(node('listen'),'click',()=>{
+    if(!live()||!pending||pending.row||draft.length)return;
+    const copy=pending.keys.slice();
+    if(!apply(copy,true))return;
+    draft=copy.slice();
+    hideFiles();reset();paint();
+    panel.open=false;
+  });
+  on(node('accept'),'click',()=>work('核對選曲…',async()=>{
+    if(!pending)return;
+    const {keys,repeated,textOnly,row}=pending;
+    if(row){
+      const latest=scoreSelection(await library.read(row));
+      if(!current())return;
+      if(!same(keys,latest.keys)||latest.textOnly!==textOnly||latest.repeated!==repeated)fault('file_changed');
+    }
+    if(!current())return;
+    hideFiles();append(keys);
+  }));
+  on(node('decline'),'click',()=>{
+    if(live()){hideFiles();message.textContent=warn.textContent='';}
+  });
+  on(node('use'),'click',()=>{
+    if(!live()||!draft.length)return;
+    if(!apply(draft.slice()))return;
+    hideFiles();panel.open=false;
+  });
+  on(node('export'),'click',()=>{
+    if(!live()||!draft.length)return;
+    reset();
+    const code=listCode(draft);
+    node('code').value=code;
+    node('link').value='https://watermelon0307.github.io/docs/angel-fm.html#mix='+code;
+    node('code-panel').hidden=false;
+    try{
+      const bytes=new Blob([listText(draft)],{type:'application/json'});
+      href=URL.createObjectURL(bytes);download.href=href;
+      download.textContent='下載 '+draft.length+' 首選曲　·　.fm.json';
+      download.download=listName+'.fm.json';
+      download.hidden=false;
+      message.textContent='檔案只含固定標題和曲序，沒有音檔或字幕。';
+    }catch{warn.textContent='這個瀏覽器無法下載檔案。可以複製歌單碼。';}
+    const url=node('link');
+    url.style.height='auto';
+    url.style.height=(url.scrollHeight+3)+'px';
+    node('code-panel').scrollIntoView({block:'nearest'});
+  });
+  if(library){
+    on(node('open-files'),'click',()=>browse());
+    on(node('new-file'),'click',()=>{
+      if(!live()||!draft.length)return;
+      reset();naming.hidden=false;node('name').focus();
+    });
+    on(node('back'),'click',()=>{if(live())reset();});
+    on(node('save'),'click',()=>work('正在新增檔案…',async()=>{
+      const copy=library.prepare(node('name').value,draft.slice());
+      // Keep the same operation ID if an acknowledgement is lost.
+      if(!writing||writing.name!==copy.name||writing.copy.text!==copy.copy.text)writing=copy;
+      const receipt=await library.save(writing);
+      if(!current())return;
+      if(!receipt?.id)fault('missing_receipt');
+      writing=null;naming.hidden=true;
+      message.textContent='已另存到餘溫檔案。';
+    }));
+  }
+  paint();
+  if(typeof shared==='string'&&shared.startsWith('#mix=')){
+    panel.open=true;
+    const keys=fromCode(shared.slice(5));
+    if(keys)preview({keys,repeated:0,textOnly:0});
+    else warn.textContent=errors.invalid_code;
+    panel.scrollIntoView({block:'start'});
+  }
+  return {
+    destroy(){
+      reset();hideFiles();writing=null;draft=[];
+      panel.replaceChildren();
+    }
+  };
+}
+
+// A local, finite render of the currently selected album tab. The input
+// is only a list of original score IDs, never private captions or media.
+
+export function mixPlan(ids,fade=0,compact=true){
+  const tracks=albumTracks(ids);
+  if(!tracks||![0,2,4].includes(fade)||typeof compact!=='boolean')throw Error('selection');
+  const cross=tracks.length===1?0:fade*1000;
+  const step=lengthMs-cross,total=tracks.length*step+cross;
+  // While two songs overlap the new title becomes active at the exact
+  // midpoint. The chapter list, subtitle cues and preview use this clock.
+  const time=i=>i===0?0:i*step+cross/2;
+  const chapters=tracks.map((score,i)=>({score,i,from:time(i),to:i+1===tracks.length?total:time(i+1)}));
+  return {tracks,cross,total,chapters,compact,bytes:44+wavFormat(compact).bytes(total)};
+}
+
+export function mixSrt({chapters}){
+  const time=ms=>new Date(ms).toISOString().slice(11,23).replace('.',',');
+  return chapters.map(({i,from,to,score})=>
+    (i+1)+'\r\n'+time(from)+' --> '+time(to)+'\r\n'+trackNames[score]+'\r\n\r\n').join('');
+}
+
+// Linear interpolation of the signals with raised-cosine weights. The
+// weights sum to one, so even two identical full-scale sources can't clip.
+// One weight per stereo frame preserves left/right alignment.
+export function blendPcm(first,second,channels){
+  if(!(first instanceof Uint8Array)||!(second instanceof Uint8Array)||first.byteLength!==second.byteLength||
+      ![1,2].includes(channels)||first.byteLength%(channels*2)||first.byteLength<channels*4)throw Error('pcm');
+  const view=a=>new DataView(a.buffer,a.byteOffset,a.byteLength);
+  const a=view(first),b=view(second);
+  const out=new DataView(new ArrayBuffer(a.byteLength));
+  const frames=a.byteLength/(channels*2);
+  for(let i=0;i<frames;i++){
+    const w=(1-Math.cos(Math.PI*i/(frames-1)))/2;
+    for(let c=0;c<channels;c++){
+      const offset=(i*channels+c)*2;
+      const x=a.getInt16(offset,true),y=b.getInt16(offset,true);
+      out.setInt16(offset,Math.round(x+(y-x)*w),true);
+    }
+  }
+  return out.buffer;
+}
+
+export async function renderMix(plan,{signal,progress=()=>{}}={}){
+  const {tracks,total,cross,compact,bytes:expected}=mixPlan(plan.tracks,plan.cross/1000,plan.compact);
+  const {bytes,header,channels}=wavFormat(compact);
+  const overlap=bytes(cross),size=bytes(lengthMs);
+  const output=[header(total)];
+  const check=()=>{if(signal?.aborted)throw new DOMException('cancelled','AbortError');};
+  let tail=null;
+  for(const [i,id] of tracks.entries()){
+    check();
+    progress(i+1,tracks.length,id);
+    const raw=new Uint8Array(await makePcm(id,{compact,signal}));
+    check();
+    if(raw.byteLength!==size)throw Error('incomplete');
+    if(tail)output.push(new Blob([blendPcm(tail,raw.subarray(0,overlap),channels)]));
+    const end=i===tracks.length-1?size:size-overlap;
+    output.push(new Blob([raw.subarray(i?overlap:0,end)]));
+    // Copy just the overlap. No full-length waveform or extra decoded
+    // recording is retained in memory between tracks.
+    tail=end<size?raw.slice(end):null;
+    await new Promise(done=>setTimeout(done,0));
+  }
+  check();
+  const file=new Blob(output,{type:'audio/wav'});
+  if(file.size!==expected)throw Error('incomplete');
+  return file;
+}
+
+export function mountMixdown(panel,{on,visible,focusAudio}){
+  panel.innerHTML=`<summary>整份歌單存成音檔</summary>
+    <section>
+      <p>依目前清單順序，每首完整曲目只取一次。若要匯出自排的曲序，請先按「套用歌單」。</p>
+      <p data-mix-order></p>
+      <label>音質<select data-mix-format>
+        <option value="phone">輕量　24 kHz 單聲道</option>
+        <option value="full">原音　44.1 kHz 立體聲</option>
+      </select></label>
+      <label>換曲<select data-mix-fade>
+        <option value="0">直接接續</option>
+        <option value="2">淡出淡入 2 秒</option>
+        <option value="4">淡出淡入 4 秒</option>
+      </select></label>
+      <strong data-mix-size></strong>
+      <p>只在這個畫面製作。換清單、收合面板或離開分頁會中止製作。</p>
+      <button type="button" data-mix-start>製作歌單 WAV</button>
+      <button type="button" data-mix-abort hidden>取消製作</button>
+      <p role="status" data-mix-status></p>
+      <p role="alert" data-mix-error></p>
+      <div data-mix-output hidden>
+        <p data-mix-title></p>
+        <time data-mix-clock></time>
+        <input type="range" min="0" value="0" step="1" data-mix-seek aria-label="歌單音檔試聽位置">
+        <div data-mix-jumps></div>
+        <button type="button" data-mix-preview>試聽音檔</button>
+        <a data-mix-audio>下載歌單 WAV</a>
+        <a data-mix-caption>下載曲名字幕 SRT</a>
+        <p>左右滑動調整試聽位置。點曲名可以從換曲前兩秒開始試聽。若手機只開啟播放器，可用系統的儲存功能。</p>
+        <button type="button" data-mix-drop>釋放暫存音檔</button>
+      </div>
+    </section>`;
+  const el=k=>panel.querySelector('[data-mix-'+k+']');
+  const format=el('format'),fade=el('fade'),status=el('status'),error=el('error'),jumps=el('jumps');
+  const start=el('start'),abort=el('abort'),seek=el('seek'),output=el('output');
+  const controls={'[data-seek]':seek,'[data-clock]':el('clock'),'[data-subtitle]':el('title'),
+    '[data-record=preview]':el('preview')};
+  let ids=[],job=null,trial=null,dead=false;
+  const live=()=>!dead&&visible()&&panel.open&&panel.isConnected;
+  const plan=()=>mixPlan(ids,Number(fade.value),format.value==='phone');
+  function inputs(){
+    const hasSongs=ids.length>0;
+    start.disabled=!hasSongs;
+    start.hidden=!!job||!!trial;
+    abort.hidden=!job;
+    output.hidden=!trial;
+    format.disabled=!!job||!hasSongs;
+    fade.disabled=!!job||ids.length<2;
+  }
+  function discard(note=''){
+    const old=job;
+    job=null;
+    old?.abort();
+    trial?.destroy();trial=null;
+    jumps.replaceChildren();
+    for(const id of ['audio','caption']){
+      const link=el(id);
+      const url=link.getAttribute('href');
+      if(url)URL.revokeObjectURL(url);
+      link.removeAttribute('href');
+      link.removeAttribute('download');
+    }
+    error.textContent='';
+    status.textContent=note;
+    inputs();
+  }
+  const clock=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
+  const size=n=>(n/1000000).toFixed(1)+' MB';
+  function describe(){
+    el('order').textContent=ids.length?ids.map(k=>trackNames[k]).join('　→　'):'這份清單還沒有歌。';
+    const item=ids.length?plan():null;
+    el('size').textContent=item?ids.length+' 首　·　'+clock(item.total)+'　·　約 '+size(item.bytes):'';
+    inputs();
+  }
+  function update(tracks){
+    if(dead||tracks.length===ids.length&&tracks.every((id,i)=>ids[i]===id))return;
+    const changed=!!(job||trial);
+    ids=albumTracks(tracks)||[];
+    discard(changed?'清單已改變，請重新製作。':'');
+    describe();
+  }
+  function attach(el,file,name){
+    el.href=URL.createObjectURL(file);el.download=name;
+  }
+  async function prepare(){
+    if(!live()||!ids.length||job||trial)return;
+    discard();
+    const item=plan(),control=job=new AbortController();
+    inputs();
+    try{
+      const file=await renderMix(item,{signal:control.signal,progress(i,n,id){
+        if(control===job)status.textContent='製作第 '+i+' / '+n+' 首　·　'+trackNames[id];
+      }});
+      if(job!==control)return;
+      if(!live()){discard('製作已中止。');return;}
+      seek.max=String(item.total);
+      const name='晴雨之間 · '+listCode(item.tracks)+(item.cross?' · '+item.cross/1000+' 秒轉場':'')+(item.compact?' · 輕量':' · 立體聲');
+      attach(el('audio'),file,name+'.wav');
+      el('audio').textContent='下載歌單 WAV　·　'+size(file.size);
+      attach(el('caption'),new Blob([mixSrt(item)],{type:'application/x-subrip;charset=utf-8'}),name+'.srt');
+      const preview=listen(selector=>controls[selector],item,file,item.compact,
+        ()=>trial===preview&&live(),()=>{error.textContent='此裝置暫時無法試聽，仍可下載音檔。';},
+        {authorize:current=>{
+          if(!current())return false;
+          focusAudio();
+          return current();
+        }});
+      trial=preview;
+      for(const part of item.chapters){
+        const button=document.createElement('button');
+        button.type='button';button.dataset.transition=part.score;
+        button.textContent=clock(part.from)+'　'+trackNames[part.score];
+        button.addEventListener('click',()=>{
+          if(trial!==preview||!live())return;
+          preview.pause();
+          error.textContent='';
+          seek.value=String(Math.max(0,part.from-item.cross/2-2000));
+          seek.dispatchEvent(new Event('input'));
+          preview.toggle();
+        });
+        jumps.append(button);
+      }
+      status.textContent='已完成。請在收合面板前下載。';
+      job=null;inputs();
+    }catch(e){
+      if(job!==control)return;
+      discard();
+      error.textContent='音檔未完成。可改用輕量音質、減少曲數或換支援 Web Audio 的瀏覽器。';
+    }
+  }
+  function suspend(){
+    trial?.pause();
+    if(job)discard('已停止製作，回到畫面後可再試一次。');
+  }
+  on(start,'click',prepare);
+  on(abort,'click',()=>{if(job)discard('已取消製作。');});
+  on(el('drop'),'click',()=>discard('已釋放暫存音檔。'));
+  on(el('preview'),'click',()=>{if(live()){error.textContent='';trial?.toggle();}});
+  on(panel,'toggle',()=>{if(!panel.open)discard();});
+  for(const field of [format,fade])on(field,'change',()=>{discard();describe();});
+  describe();
+  return {update,pause(){trial?.pause();},suspend,destroy(){dead=true;discard();}};
+}
+
+
+
+// One score player shared with the group desk. Standalone listening never
+// reaches the room, a language model, an external catalogue or a microphone.
+const order=Object.keys(trackNames);
+const notes={
+  rain:'輕雨落在石板路上', sunrise:'清晨月台，車門將開', pool:'退潮後，水面接住了光',
+  kite:'沿著風走上山坡', midnight:'老唱片與跳動的窗燈', garden:'夜色慢慢走進溫室',
+  orbit:'城市在雲層下方', paper:'一封信飛出窗外', signal:'遠方傳來的燈號'
+};
+const paths={
+  play:'M8 5v14l12-7Z', pause:'M7 5v14M17 5v14', previous:'M19 5v14L8 12Z M5 5v14',next:'M5 5v14l11-7Z M19 5v14',
+  heart:'M12 20S3 14.7 3 8.6a4.8 4.8 0 0 1 9-2.4 4.8 4.8 0 0 1 9 2.4C21 14.7 12 20 12 20Z',
+  wave:'M3 11v2m4-6v10m5-14v18m5-13v8m4-6v4',volume:'M4 10v4h4l5 4V6l-5 4H4m13-2q4 4 0 8',
+  export:'M5 15v5h14v-5M12 3v12M7 10l5 5 5-5'
+};
+const glyph=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
+const num=i=>String(i).padStart(2,'0');
+const mmss=sec=>Math.floor(sec/60)+':'+num(Math.floor(sec%60));
+
+function landscape(){
+  const lines=Array.from({length:27},(_,i)=>{
+    const y=204+5*i;
+    return '<path d="M-40 '+y+' Q150 '+(198+i*7)+' 352 '+(210+i*4)+' T810 '+(y-7)+'"/>';
+  }).join('');
+  const reflection=Array.from({length:18},(_,i)=>{
+    const left=516+i*2+(i%3)*7;
+    return '<path d="M'+left+' '+(211+i*5)+'h'+(94-i*4)+'"/>';
+  }).join('');
+  return `<svg class="af-scene" viewBox="0 0 760 326" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="afsky" x2=".87" y2=".46"><stop stop-color="#11343e"/><stop offset=".56" stop-color="#35777d"/><stop offset="1" stop-color="#b5cfc2"/></linearGradient>
+      <linearGradient id="afbay" x2="0" y2="1"><stop stop-color="#467e7b"/><stop offset="1" stop-color="#163c46"/></linearGradient>
+      <pattern id="afdrip" width="69" height="68" patternUnits="userSpaceOnUse">
+        <path d="M13 0l-4 13M65 24l-8 23M32 40l-4 13" stroke="#fffde6" stroke-opacity=".18" stroke-width="1.3"/>
+      </pattern>
+    </defs>
+    <path fill="url(#afsky)" d="M0 0h760v326H0z"/>
+    <path fill="url(#afdrip)" d="M0 0h760v204H0z"/>
+    <circle cx="562" cy="146" r="86" fill="#ffdaa0"/>
+    <circle cx="562" cy="146" r="96" fill="none" stroke="#ffd599" opacity=".55"/>
+    <path fill="#729991" d="M190 215q130-95 246-44t166-2Q707 101 800 149v70Z"/>
+    <path fill="#356064" d="M394 221q91-79 160-40t137-26q39-32 90-31v103Z"/>
+    <path fill="url(#afbay)" d="M0 201h760v125H0z"/>
+    <g fill="none" stroke="#bddcd0" stroke-width="1.4" opacity=".34">${lines}</g>
+    <g fill="none" stroke="#ffdc9a" stroke-width="2.4" opacity=".88">${reflection}</g>
+    <path fill="#0c3740" d="M761 166l-37-8-45 25-43 9-28 26h153z"/>
+    <path fill="#fff2d7" d="M658 124l-7 67h27l-7-67z"/>
+    <path fill="#dd7859" d="M656 148h17l1 13h-19zm-4-26h25v7h-25zm1-14 12-10 12 10Z"/>
+    <path fill="#fff3b7" stroke="#133941" stroke-width="3" d="M657 110h15v11h-15z"/>
+    <path fill="#173843" d="M661 175h6v15h-6zm1-40h4v7h-4z"/>
+    <path fill="#fff7c9" opacity=".46" d="M656 113 423 96v47l233-25Z"/>
+    <g stroke="#103b45" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M418 59q8-1 12 6 4-8 12-9m6 20q5-2 9 4 3-6 8-6m-83 14q5-1 8 4 4-6 9-6"/></g>
+    <path fill="#092f39" d="M-20 161q119-23 214 43t128 50q80-5 140 67l20 28H-20z"/>
+    <path stroke="#d5e5ce" stroke-width="1.6" fill="none" opacity=".52" d="M0 236q155-1 224 43t146 55M0 254q155-1 224 43t146 55M0 272q155-1 224 43t146 55"/>
+  </svg>`;
+}
+
+const empty=()=>({v:1,rev:0,likes:[],point:null});
+const valid=x=>!!x&&x.v===1&&Number.isSafeInteger(x.rev)&&x.rev>=0&&Array.isArray(x.likes)&&
+  x.likes.every(t=>order.includes(t))&&x.likes.length===new Set(x.likes).size&&
+  (x.point===null||x.point&&order.includes(x.point.track)&&Number.isInteger(x.point.ms)&&x.point.ms>=0&&x.point.ms<lengthMs);
+
+export function publicStorage(){
+  const key='warmth.angel.fm.preview.v1';
+  const read=()=>{
+    const s=localStorage.getItem(key);
+    if(s===null)return empty();
+    const data=JSON.parse(s);
+    if(!valid(data))throw Error('unknown');
+    return data;
+  };
+  return {read,save:x=>{
+    const put=()=>{
+      if(!valid(x)||x.rev!==read().rev)throw Error('changed');
+      const result={...x,rev:x.rev+1};
+      localStorage.setItem(key,JSON.stringify(result));
+      return result;
+    };
+    return navigator.locks?.request?navigator.locks.request(key,put):put();
+  }};
+}
+
+function cover(personal,radio){
+  return `<header class="af-art">${landscape()}
+    <div class="af-caption"><span>ANGEL <i>FM</i>　/　01</span><h2>晴雨之間</h2><small>原創選集　·　09 首　07:12</small></div>
+  </header>
+  <section class="af-deck" aria-label="播放控制">
+    <div class="af-now">
+      <div><div class="af-kicker" data-status role="status"></div>
+        <strong data-title></strong><p data-subtitle></p></div>
+      <button type="button" data-record="like" class="af-like" aria-label="收藏目前曲目" disabled>${glyph('heart')}</button>
+    </div>
+    <div class="af-rail"><time data-elapsed>0:00</time><input aria-label="播放位置" data-seek type="range" min="0" max="47999" step="1" value="0"><time>0:48</time></div>
+    <div class="af-main">
+      <button type="button" data-record="previous" aria-label="上一首">${glyph('previous')}</button>
+      <button type="button" data-record="toggle" class="af-play" aria-label="播放">${glyph('play')}</button>
+      <button type="button" data-record="next" aria-label="下一首">${glyph('next')}</button>
+    </div>
+    <div class="af-modes">
+      <select data-mode aria-label="播放順序"><option value="once">依序播放</option><option value="single">單曲循環</option><option value="loop">清單循環</option><option value="shuffle">隨機播放</option></select>
+      <select data-timer aria-label="定時停止"><option value="">定時停止</option><option value="song">播完這首</option><option value="5">5 分鐘後</option><option value="10">10 分鐘後</option><option value="20">20 分鐘後</option><option value="30">30 分鐘後</option></select>
+    </div>
+    <div class="af-level">${glyph('volume')}<input data-vol type="range" min="0" max="100" value="48" aria-label="音量"><output data-percent>48%</output></div>
+    <small data-remain></small>
+    ${radio?'<button type="button" data-ride>隨行收聽　·　切換應用繼續聽</button>':''}
+    ${radio?'<small data-handoff></small>':''}
+    <p class="af-alert" role="alert" data-issue></p><p class="af-alert" data-store-issue></p>
+  </section>
+  <section class="af-list" aria-label="曲目清單">
+    <div class="af-tools">
+      <button type="button" data-record="all" aria-pressed="true">全部曲目</button>
+      <button type="button" data-record="filter" aria-pressed="false">我的收藏</button>
+      <button type="button" data-record="custom" aria-pressed="false" hidden>自選</button>
+    </div>
+    <details class="af-arrange"></details>
+    <p data-empty hidden>在上方按愛心收藏曲目。點「全部曲目」可回到完整歌單。</p>
+    <ol>${order.map((key,i)=>`<li data-track="${key}">
+      <button type="button" data-record="choose" data-id="${key}" aria-label="播放${trackNames[key]}">
+        <span class="af-count">${num(i+1)}</span><span class="af-playing">${glyph('wave')}</span>
+        <b>${trackNames[key]}</b><span class="af-heart">${glyph('heart')}</span><time>0:48</time></button>
+    </li>`).join('')}</ol>
+  </section>
+  <footer class="af-foot">
+    <label><input type="checkbox" data-remember disabled>記住播放位置</label>
+    <p>${personal?'收藏和進度保存在目前的餘溫身分。':'收藏和進度只保存在這個瀏覽器，與餘溫帳號分開。'}關閉記錄會清除上次的位置。${radio?'除非選擇「隨行收聽」，切換畫面會暫停。':'切換畫面會暫停。'}</p>
+    <button type="button" data-record="render">${glyph('export')}製作目前曲目的 WAV</button>
+    <div data-ready role="status"></div>
+    <details class="af-mixdown"></details>
+  </footer>`;
+}
+export function mountAlbum(root,{storage=publicStorage(),current=()=>true,personal=false,radio,library,shared}={}){
+  const $=q=>root.querySelector(q), btn=x=>$('[data-record="'+x+'"]');
+  root.classList.add('af-records');
+  root.innerHTML=cover(personal,radio);
+  const elTitle=$('[data-title]'), seek=$('[data-seek]'), vol=$('[data-vol]'),mode=$('[data-mode]'),
+    timer=$('[data-timer]'),remember=$('[data-remember]'),issue=$('[data-issue]'),warning=$('[data-store-issue]');
+  const events=new AbortController(), watch=(el,name,cb)=>el.addEventListener(name,cb,{signal:events.signal});
+  const player=new ScorePlayer(finish,gain);
+  let track=order[0],ms=0,playing=false,starting=false,ended=false,pressed=false;
+  let handoff=false;
+  let seq=0,request=0,tick=0,deadline=0,alarm=0,slept=false;
+  let filtered=false,custom=false,selection=[],bag=[],history=[],rendering=false,blobUrl='',closing=false;
+  let likes=[],revision=0,canStore=false,tail=Promise.resolve(),lastSaved='',fresh=true;
+  const present=()=>!closing&&root.isConnected&&current();
+  const live=()=>present()&&!document.hidden;
+  const queue=()=>custom?selection:filtered?order.filter(t=>likes.includes(t)):order;
+  const mix=mountMixdown($('.af-mixdown'),{
+    on:watch,visible:live,
+    focusAudio(){
+      radio?.stopRadio();
+      if(playing||starting)pause(true);
+    }
+  });
+  const editor=mountAlbumList($('.af-arrange'),{
+    on:watch,current:present,likes:()=>likes,library,shared:personal?null:shared,
+    apply(keys,autostart=false){
+      if(!live()||pressed)return false;
+      if(!keys.includes(track)&&(starting||playing))pause(true);
+      selection=keys;
+      collection('custom');
+      btn('custom').focus({preventScroll:true});
+      if(autostart){
+        mode.value='once';
+        start(keys[0],0);
+        btn('toggle').scrollIntoView({block:'center'});
+      }
+      return true;
+    }
+  });
+  const position=()=>playing&&player.context?Math.round(Math.max(0,Math.min(lengthMs-1,
+    (player.context.currentTime-player.origin)*1000))):ms;
+  const clock=value=>{
+    seek.value=String(value);
+    const sec=mmss(value/1000);
+    $('[data-elapsed]').textContent=sec;
+    seek.setAttribute('aria-valuetext',sec+' / 0:48');
+    seek.style.setProperty('--progress',value*100/lengthMs+'%');
+  };
+  function draw(){
+    if(closing)return;
+    elTitle.textContent=trackNames[track];
+    $('[data-subtitle]').textContent=notes[track];
+    $('[data-status]').textContent=(starting?'正在準備':playing?'播放中':slept?'定時已到':ended?'已播完':ms?'已暫停':'準備播放')+
+      '　/　'+(queue().includes(track)?num(queue().indexOf(track)+1):'清單外');
+    const toggle=btn('toggle');
+    toggle.innerHTML=glyph(playing?'pause':'play');
+    toggle.setAttribute('aria-label',playing?'暫停':ended?'重新播放':'播放');
+    const list=queue();
+    mix.update(list);
+    const noSelection=!list.length;
+    if(radio){
+      $('[data-ride]').disabled=noSelection||handoff;
+      $('[data-handoff]').textContent=noSelection?'先收藏曲目或選擇其他歌單。':
+        (custom?'自選歌單':filtered?'我的收藏':'全部曲目')+' · '+list.length+' 首。隨行時'+
+        (!ended&&list.includes(track)?'從目前位置':'從第一首')+'依序播到結尾。';
+    }
+    toggle.disabled=starting||(!playing&&noSelection);
+    btn('previous').disabled=btn('next').disabled=noSelection;
+    btn('like').setAttribute('aria-pressed',String(likes.includes(track)));
+    btn('like').setAttribute('aria-label',likes.includes(track)?'取消收藏目前曲目':'收藏目前曲目');
+    btn('like').disabled=remember.disabled=!canStore;
+    btn('filter').textContent='我的收藏 · '+likes.length;
+    btn('filter').setAttribute('aria-pressed',String(filtered));
+    btn('custom').hidden=!selection.length;
+    btn('custom').textContent='自選 · '+selection.length;
+    btn('custom').setAttribute('aria-pressed',String(custom));
+    btn('all').setAttribute('aria-pressed',String(!filtered&&!custom));
+    $('[data-empty]').hidden=!filtered||likes.length>0;
+    for(const row of root.querySelectorAll('[data-track]')){
+      const k=row.dataset.track,liked=likes.includes(k);
+      row.hidden=!list.includes(k);
+      row.querySelector('.af-count').textContent=num(list.indexOf(k)+1);
+      row.classList.toggle('active',track===k);
+      row.classList.toggle('sounding',playing&&track===k);
+      row.classList.toggle('liked',liked);
+      const b=row.querySelector('button');
+      b.setAttribute('aria-current',String(track===k));
+      b.setAttribute('aria-label',(k===track&&playing?'暫停':'播放')+trackNames[k]+(liked?'，已收藏':''));
+    }
+    if(!pressed)clock(position());
+  }
+  function cannotStore(){
+    canStore=false;
+    warning.textContent='無法更新收藏或進度，可能已在別處更改。重新開啟可再讀取。仍可播放與下載。';
+    draw();
+  }
+  function save(force=false){
+    if(!canStore||!current()||(!remember.checked&&!force))return;
+    const point=remember.checked?{track,ms:position()}:null, snapshot={likes:likes.slice(),point};
+    const version=JSON.stringify(snapshot);
+    if(version===lastSaved)return;
+    lastSaved=version;
+    tail=tail.then(async()=>{
+      if(!canStore||!current())return;
+      const saved=await storage.save({v:1,rev:revision,...snapshot});
+      if(!valid(saved)||saved.rev!==revision+1)throw Error('stale');
+      revision=saved.rev;
+    }).catch(cannotStore);
+  }
+  const ready=Promise.resolve().then(()=>storage.read()).then(state=>{
+    if(!valid(state))throw Error('unknown state');
+    if(!present())return;
+    canStore=true;revision=state.rev;likes=state.likes.slice();remember.checked=!!state.point;
+    if(fresh&&state.point){track=state.point.track;ms=state.point.ms;}
+    lastSaved=JSON.stringify({likes,point:state.point});
+    draw();
+  }).catch(cannotStore);
+
+  function timing(){
+    const s=deadline?Math.max(0,Math.ceil((deadline-Date.now())/1000)):0;
+    $('[data-remain]').textContent=timer.value==='song'?'本首結束時停止':deadline?'距離停止　'+mmss(s):'';
+  }
+  function clearAlarm(){
+    clearTimeout(alarm);deadline=0;timer.value='';timing();
+  }
+  function pause(release=false){
+    ++request;
+    ms=position();starting=playing=pressed=false;
+    clearInterval(tick);
+    if(release)player.release();else player.stop();
+    if(!closing){draw();save();}
+  }
+  function sleep(){
+    mix.pause();slept=true;clearAlarm();pause(true);
+  }
+  function step(direction){
+    const list=queue();
+    if(!list.length)return;
+    if(mode.value!=='shuffle'){
+      const at=list.indexOf(track);
+      if(at<0)return direction>0?list[0]:list.at(-1);
+      return list[(at+direction+list.length)%list.length];
+    }
+    if(direction<0&&history.length)return history.pop();
+    if(!bag.length)bag=list.filter(k=>k!==track);
+    if(!bag.length)return track;
+    if(history.length>=30)history.shift();
+    if(list.includes(track))history.push(track);
+    return bag.splice(Math.floor(Math.random()*bag.length),1)[0];
+  }
+  function finish(){
+    if(!playing||closing)return;
+    clearInterval(tick);
+    playing=false;pressed=false;ms=0;
+    if(!live()){pause(true);return;}
+    if(timer.value==='song'||deadline&&Date.now()>=deadline){sleep();return;}
+    if(!queue().length||(mode.value==='once'&&track===queue().at(-1))){
+      ended=true;clearAlarm();pause(true);return;
+    }
+    start(mode.value==='single'&&queue().includes(track)?track:step(1),0);
+  }
+  async function start(next,offset){
+    if(!live()||!order.includes(next))return;
+    mix.pause();
+    radio?.stopRadio();
+    const token=++request;
+    clearInterval(tick);
+    issue.textContent='';fresh=false;pressed=playing=slept=ended=false;
+    track=next;ms=offset;starting=true;
+    player.stop();
+    draw();
+    try{
+      if(!await player.enable()||token!==request)return;
+      if(!live()){pause(true);return;}
+      starting=false;playing=true;
+      player.volume(Number(vol.value));
+      player.sync({track,seq:++seq,cue:new Date(0).toISOString(),lengthMs},ms);
+      draw();save();
+      let savedAt=performance.now();
+      tick=setInterval(()=>{
+        if(!live()){pause(true);return;}
+        if(deadline&&Date.now()>=deadline){sleep();return;}
+        if(player.context?.state!=='running'){pause(true);issue.textContent='音訊已暫停，請再按播放。';return;}
+        if(!pressed)clock(position());
+        if(deadline)timing();
+        if(performance.now()-savedAt>8000){save();savedAt=performance.now();}
+      },200);
+    }catch(e){
+      if(token!==request)return;
+      pause(true);
+      issue.textContent='瀏覽器無法啟動音訊。請在支援 Web Audio 的瀏覽器打開，再按播放。';
+    }
+  }
+  function toggle(){
+    if(playing||starting){pause();return;}
+    const list=queue();
+    if(ended||!list.includes(track))start(list[0],0);
+    else start(track,ms);
+  }
+  function collection(which){
+    if(which==='custom'&&!selection.length)return;
+    filtered=which==='filter';custom=which==='custom';
+    bag=[];history=[];
+    const list=$('.af-list ol');
+    // Keep keyboard focus order and the visible order in sync.
+    for(const k of new Set([...(custom?selection:[]),...order]))
+      list.append($('[data-track="'+k+'"]'));
+    draw();
+  }
+  function revoke(){
+    if(blobUrl)URL.revokeObjectURL(blobUrl);
+    blobUrl='';
+  }
+  async function render(){
+    if(rendering||!live())return;
+    const target=track,out=$('[data-ready]');
+    revoke();
+    btn('render').disabled=rendering=true;
+    out.textContent='正在合成《'+trackNames[target]+'》…';
+    try{
+      const file=await makeWav(target);
+      if(!present())return;
+      const a=document.createElement('a');
+      blobUrl=URL.createObjectURL(file);
+      a.href=blobUrl;
+      a.download='ANGEL FM - '+trackNames[target]+'.wav';
+      a.textContent='下載《'+trackNames[target]+'》 · WAV 8.5 MB';
+      out.replaceChildren(a);
+    }catch{
+      if(present())out.textContent='這個瀏覽器無法匯出音檔。可以繼續收聽，或改用其他瀏覽器。';
+    }finally{
+      btn('render').disabled=rendering=false;
+    }
+  }
+  watch(root,'click',e=>{
+    const b=e.target.closest('[data-record]');
+    if(!b||b.disabled||!live())return;
+    const {record:k,id}=b.dataset;
+    if(k==='toggle')toggle();
+    if(k==='choose'){
+      bag=[];history=[];
+      if(track===id&&!ended)toggle();else start(id,0);
+    }
+    if(k==='previous'||k==='next')start(step(k==='next'?1:-1),0);
+    if(k==='like'&&canStore){
+      likes=likes.includes(track)?likes.filter(x=>x!==track):likes.concat(track);
+      bag=[];history=[];
+      draw();save(true);
+    }
+    if(k==='all'||k==='filter'||k==='custom')collection(k);
+    if(k==='render')render();
+  });
+  if(radio)watch($('[data-ride]'),'click',async e=>{
+    const button=e.currentTarget;
+    if(!live()||button.disabled)return;
+    issue.textContent='';
+    button.disabled=handoff=true;
+    try{
+      await radio.openRadio('fair',()=>{
+        if(!live()||pressed)return null;
+        if(timer.value)throw Error('原定時仍有效。請先取消定時，再於隨行收聽內設定。');
+        const point=albumPoint(queue(),track,position(),ended);
+        if(!point)throw Error('目前歌單沒有曲目。');
+        mix.pause();pause(true);
+        return {...point,volume:Number(vol.value)/100};
+      });
+    }catch(error){if(present())issue.textContent='隨行收聽無法開啟。'+error.message;}
+    finally{handoff=false;if(present())draw();}
+  });
+  watch(remember,'change',()=>save(true));
+  watch(vol,'input',()=>{
+    player.volume(Number(vol.value));
+    $('[data-percent]').textContent=vol.value+'%';
+  });
+  watch(seek,'keydown',e=>{
+    const delta={ArrowRight:5000,ArrowUp:5000,ArrowLeft:-5000,ArrowDown:-5000}[e.key];
+    if(delta){
+      e.preventDefault();seek.value=String(Math.max(0,Math.min(lengthMs-1,Number(seek.value)+delta)));
+      seek.dispatchEvent(new Event('change'));
+    }
+  });
+  watch(seek,'input',()=>{pressed=true;clock(Number(seek.value));});
+  watch(seek,'pointercancel',()=>{pressed=false;clock(position());});
+  watch(seek,'change',()=>{
+    pressed=fresh=ended=false;ms=Number(seek.value);
+    if(playing||starting)start(track,ms);else{draw();save();}
+  });
+  watch(mode,'change',()=>{bag=[];history=[];});
+  watch(timer,'change',()=>{
+    clearTimeout(alarm);deadline=0;
+    const mins=Number(timer.value);
+    if(mins>0){
+      deadline=Date.now()+60000*mins;
+      alarm=setTimeout(sleep,60000*mins);
+    }
+    timing();
+  });
+  const suspend=()=>{if(!closing){mix.suspend();pause(true);clearAlarm();}};
+  watch(document,'visibilitychange',()=>{if(document.hidden)suspend();});
+  watch(window,'pagehide',suspend);
+  draw();
+  return {
+    ready,suspend,
+    async destroy(){
+      if(!closing){suspend();closing=true;events.abort();editor.destroy();mix.destroy();revoke();}
+      await tail;
+    }
+  };
+}
+
+mountAlbum(document.getElementById('station'),{shared:location.hash});
+</script>
+</body>
+</html>

@@ -81,7 +81,7 @@
   var AL = null;   // 相冊：{ items, next, busy, loaded, err, bad, canTake, take, conv, gate, tk }
   var MU = null;   // 音樂：{ r, err, tab }
   var CAL = null;  // 行事曆：{ m:{ 'YYYY-MM': 回應 }, busy, err, view:'week'|'month', sel, mon, today, conv, diary, gate }
-  var directory = null;
+  var directory = null, chatRevision = 0;
   var FD = null;   // 動態：{ tab:'moments'|'angel', d:{ moments, angel }, busy, err, bad }
   var RB = '';     // 正在「重試」的那一塊（block＋日期），同一塊不會同時送兩次
   var AIOK = null, RT = null;   // 現在有沒有接上 AI、今天還能重試幾次：每次讀到後端的回應就更新
@@ -109,7 +109,7 @@
       (!W.draftOwner || W.draftOwner() === phoneOwner)));
   }
   function discard() {
-    revision++;
+    revision++; chatRevision++;
     requests.abort();
     requests = new AbortController();
     clearTimeout(expires); clearTimeout(backT); clearInterval(tick); clearTimeout(toastT);
@@ -190,10 +190,13 @@
   function loadExtras() {
     if (xBusy) return;
     xBusy = true;
+    var before = chatRevision;
     receive(api(cpath('/phone/extras')), function (r) {
       xBusy = false;
       if (r && r.locked) { changed(); return; }
-      X = seen(r); paint();
+      X = seen(r);
+      if (before !== chatRevision || !watching) syncChatlog();
+      paint();
     }, function () { X = X || { failed: true }; xBusy = false; paint(); });
   }
 
@@ -303,13 +306,18 @@
       '<p class="left">' + (left <= 0 ? '今天已經重試 ' + max + ' 次了，明天會重新生成。' : '今天還可以重試 ' + left + ' 次') + '</p></div>';
   }
 
+  function scheduleSource(type) {
+    if (type==='once') return srcLine('data','依指定日期的單日作息安排');
+    return type==='weekly' ? srcLine('data','依這一天的每週作息安排') : srcLine('ai', '依 TA 的作息和個性排的');
+  }
+
   function appBody() {
     var day = P.day || { memos: [], searches: [], playlist: [] }, dayAi = !(P.src && P.src.day !== 'ai'), dayWhy = P.why && P.why.day;
     if (app === 'schedule') {
       if (P.src && P.src.schedule === 'template') return noAI('今天的行程', 'schedule', P.why && P.why.schedule);
       var s = P.schedule || [];
       if (!s.length) return empty('今天沒有排行程。');
-      return srcLine('ai', '依 TA 的作息和個性排的') + '<ol class="tp-tl">' + s.map(function (x) {
+      return scheduleSource(P.src?.schedule) + '<ol class="tp-tl">' + s.map(function (x) {
         return '<li class="' + (x.now ? 'now' : '') + '"><span class="t">' + esc(x.time) + '</span><div><b>' + esc(x.activity) + (x.place ? '<em>＠' + esc(x.place) + '</em>' : '') + (x.now ? '<i class="tag">現在</i>' : '') + (x.busy ? '<i class="tag busy">在忙</i>' : '') + '</b>' +
           (x.mood ? '<small>心情：' + esc(x.mood) + '</small>' : '') + (x.inner ? '<small class="inner">「' + esc(x.inner) + '」</small>' : '') + '</div></li>';
       }).join('') + '</ol>';
@@ -332,23 +340,30 @@
     if (X.failed) return '<div class="tp-pad"><p class="tp-sub">讀不到 ' + esc(name()) + ' 手機裡的這些資料。</p><button type="button" class="tp-pbtn pri" data-a="xreload">再讀一次</button></div>';
     if (app === 'chatlog') {
       var cs = X.chats;
+      if (X.checking) return empty('正在核對來往設定…');
+      if (X.chatError) return empty('無法確認對話權限。') + '<button type="button" class="tp-pbtn" data-a="chat-reload">再確認</button>';
       if (!cs) return empty('現在還看不到。');
-      if (X.src && X.src.chats === 'template') return noAI('今天和身邊的人的聊天', 'extra', X.why);
+      var peer = X.pairRetry ? '<div class="tp-link-info" role="status"><b>角色對話沒有完成</b><p>可以用目前的模型重試同一組角色，可能用到額度。每天與手機其他功能共用三次重試。</p>' +
+        '<button class="tp-pbtn" data-a="regen" data-b="pair" type="button"' + ((RB || RT && !RT.left) ? ' disabled' : '') + '>' +
+        (RB === 'pair' ? '重試中…' : RT && !RT.left ? '今日次數已用完' : '重試這段對話') + '</button></div>' : '';
+      if (!cs.length && X.src && X.src.chats === 'template') return peer + noAI('今天和身邊的人的聊天', 'extra', X.why);
       if (sub != null && cs[sub]) {
         var t = cs[sub];
         return '<div class="tp-thread"><p class="tp-with">' + esc(t.with) + (t.role ? '<i class="tag">' + esc(t.role) + '</i>' : '') + chip('ai') + '</p><ol>' + (t.lines || []).map(function (l) {
-          var me = l.who === 'ta' || l.who === name();
-          return '<li class="' + (me ? 'me' : 'them') + '"><span class="sr">' + esc(me ? name() : l.who) + '：</span>' + esc(l.text) + '</li>';
+          var me = l.self === true || l.self == null && l.who === 'ta';
+          return '<li class="' + (me ? 'me' : 'them') + '"><span class="sr">' + esc(me ? name() + '（這支手機）' : t.with + '（對方）') + '：</span>' + esc(l.text) + '</li>';
         }).join('') + '</ol><p class="tp-sub tp-pad">唯讀：這是 ' + esc(name()) + ' 自己的對話，你只能看。</p></div>';
       }
-      if (!cs.length) return empty('今天還沒和別人聊天。');
-      return srcLine('ai', '依 TA 身邊的人和今天的行程寫的對話') + '<ul class="tp-chats">' + cs.map(function (c, i) {
+      if (!cs.length) return peer + empty('目前沒有可查看的對話。');
+      return peer + srcLine('ai', '由虛構人物的設定生成。角色來往只顯示最近三天仍能查看的對話。') + '<ul class="tp-chats">' + cs.map(function (c, i) {
         var last = c.lines && c.lines.length ? c.lines[c.lines.length - 1] : null;
         return '<li><button type="button" data-a="sub" data-i="' + i + '"><span class="tp-av">' + esc(Array.from(c.with || '?')[0]) + '</span><span class="mid"><b>' + esc(c.with) + (c.kind === 'ai' ? '<i class="tag">你的角色</i>' : c.role ? '<i class="tag">' + esc(c.role) + '</i>' : '') + '</b><small>' + esc(last ? last.text : '') + '</small></span><time>' + (c.at ? hm(c.at) : '') + '</time></button></li>';
       }).join('') + '</ul>';
     }
     if (app === 'photos') return albumBody();
     if (app === 'track') {
+      if (X.src?.track === 'once') return empty('今天使用單日作息，沒有設定地點與移動路線。');
+      if (X.src?.track === 'weekly') return empty('今天照每週作息安排，沒有設定地點與移動路線。');
       if (X.src && X.src.track === 'template') return noAI('今天的軌跡', 'schedule', P.why && P.why.schedule);
       var tr = X.track;
       if (!tr) return empty('現在還看不到。');
@@ -732,7 +747,7 @@
   function calSched(d, s) {
     var h = '<h3 class="tp-sech">' + esc(name()) + ' 這天的行程</h3>';
     if (CAL.closed && CAL.closed.schedule) return h + '<p class="tp-cnote tp-cpriv"><b>TA 沒有公開</b>' + esc(CAL.closed.schedule) + '</p>';
-    if (s && s.sched === 'ai' && s.rows && s.rows.length) return h + srcLine('ai', '依 TA 的作息和個性排的') + '<ol class="tp-tl tp-csch">' + s.rows.map(function (x) {
+    if (s && ['ai','weekly','once'].includes(s.sched) && s.rows && s.rows.length) return h + scheduleSource(s.sched) + '<ol class="tp-tl tp-csch">' + s.rows.map(function (x) {
       return '<li><span class="t">' + esc(x.time) + '</span><div><b>' + esc(x.activity) + (x.place ? '<em>＠' + esc(x.place) + '</em>' : '') + '</b></div></li>';
     }).join('') + '</ol>';
     if (s && s.sched === 'template') return h + (d === CAL.today ? noAI('今天的行程', 'schedule', P && P.why && P.why.schedule) : '<p class="tp-cnote">這天留下的是沒接上 AI 時的範本行程，不是 TA 排的，所以不顯示。</p>');
@@ -950,12 +965,93 @@
     }, function (e) { if (D) D.busy = false; toast((e && e.message) || '沒有送出去'); paint(); });
   }
 
+  // New access checks never re-run the generative extras endpoint. Clear
+  // the visible transcript first. A refresh arriving later cannot restore it.
+  function syncChatlog() {
+    var seq = ++chatRevision, cached = X;
+    if (!cached || cached.failed) return;
+    var selected = app === 'chatlog' && sub != null && cached.chats && cached.chats[sub];
+    cached.chats = null; cached.pairRetry = false; cached.chatError = false;
+    cached.checking = true;
+    if (app !== 'chatlog') return;
+    sub = null;
+    paint();
+    if (!watching) return;
+    receive(api(cpath('/phone/chatlog')), function (data) {
+      if (seq !== chatRevision || cached !== X || !watching || app !== 'chatlog') return;
+      if (!data || data.locked) { changed(); return; }
+      cached.chats = data.chats; cached.pairRetry = data.pairRetry; cached.checking = false;
+      if (selected && cached.chats) {
+        var index = cached.chats.findIndex(function (chat) { return chat.id === selected.id; });
+        if (index !== -1) sub = index;
+      }
+      paint();
+    }, function () {
+      if (seq !== chatRevision || cached !== X || app !== 'chatlog') return;
+      cached.checking = false; cached.chatError = true; paint();
+    });
+  }
+  function linkBook(data) {
+    if (!data.available) return empty('角色之間的來往需要雙方分別開放手機及聊天紀錄。臨時借閱只供本人查看。');
+    var state = data.on ? '已開啟角色私聊' : '角色私聊目前關閉';
+    var html = '<div class="tp-links"><div class="tp-link-info"><b>' + state + '</b>' +
+      '<p>開啟後，打開手機時可能使用目前的 AI 服務。每位角色每天至多一段，雙方都要允許主動活動。重試另計。</p>' +
+      '<button class="tp-pbtn" type="button" data-a="link-policy">調整總開關</button></div>';
+    if (!data.links.length) return html + empty('沒有符合條件的角色。只有已設定關係、確認好友，或同場出席活動的角色會出現在這裡。') + '</div>';
+    var labels = { friend:'已確認的好友', relation:'已設定角色關係', meeting:'曾在活動中相遇' };
+    html += '<p class="tp-link-hint">相遇只適用這一次活動。更換或撤下活動時，這次允許會失效。下方列出近 30 天仍能查看的對話次數。</p>';
+    return html + data.links.map(function (item,i) {
+      var enabled = item.enabled, confirm = directory.confirm === item.token;
+      var action = enabled ? '停止來往' : '允許來往';
+      var detail = enabled ? '之後不再生成，過去的雙人對話會隱藏。重新允許也不會重開舊紀錄。' :
+        '雙方的人設、興趣、說話方式與關係會送到目前的模型。只用相遇作依據時，不傳活動名稱。現在不會生成。';
+      var status = !enabled ? '未允許' : !data.on || !item.active ? '暫停中' : '已允許';
+      var controls = '';
+      if (confirm) {
+        controls = '<section class="tp-confirm" role="group" aria-label="確認來往設定"><b>' + esc(name()) + ' 和 ' + esc(item.name) + '</b>' +
+          '<p>' + detail + '</p><div><button class="tp-pbtn" data-a="link-cancel" type="button"' + (directory.saving?' disabled':'') + '>取消</button>' +
+          '<button class="tp-pbtn pri" type="button" data-a="link-save" data-i="' + i + '"' + (directory.saving?' disabled':'') + '>' +
+          (directory.saving?'儲存中…':'確認' + action) + '</button></div></section>';
+      } else if (enabled || data.on && item.active) {
+        controls = '<button class="tp-pbtn" type="button" data-a="link-confirm" data-i="' + i + '"' +
+          (directory.saving?' disabled':'') + ' aria-label="' + esc(action + ' · ' + item.name) + '">' + action + '</button>';
+      }
+      return '<article class="tp-link"><div><b>' + esc(item.name) + '</b><span>' + status + '</span></div>' +
+        '<p>' + esc(labels[item.source]) + '</p>' + (item.last ? '<p>共 ' + item.count + ' 段 · 最近 ' + md(item.last) + ' ' + hm(item.last) + '</p>' : '') +
+        (!item.active ? '<p>請先核對雙方的主動聯繫與分享權限。</p>' : '') + controls + '</article>';
+    }).join('') + '</div>';
+  }
+  function linkAction(action,button) {
+    var request=directory;
+    if (!watching || app!=='directory' || request?.mode!=='links' || !request.result || request.saving) return;
+    if (action==='link-cancel') { request.confirm=''; paint(); return; }
+    var item=request.result.links[Number(button.getAttribute('data-i'))];
+    if (!item) return;
+    if (action==='link-confirm') {
+      request.confirm=item.token; paint();
+      var box=$('.tp-confirm');
+      if (box) { box.scrollIntoView({block:'nearest'}); box.querySelector('button')?.focus({preventScroll:true}); }
+      return;
+    }
+    if (request.confirm!==item.token) return;
+    request.saving=true;
+    paint();
+    receive(api(cpath('/phone/links'),{method:'PUT',body:{on:!item.enabled,token:item.token}}), function () {
+      if (request===directory && app==='directory') openDirectory('links');
+      if (app==='directory' && directory?.mode==='links') toast(item.enabled?'已停止這兩位角色的來往':'已儲存來往設定');
+    }, function (err) {
+      if (request!==directory || app!=='directory') return;
+      openDirectory('links');
+      toast(err?.status===409?'權限或關係已變更，請重新核對':'未收到儲存結果，請核對目前設定');
+    });
+  }
+
   // 聯絡人只提供稱呼和來處。切換分頁後不快取上一頁的記錄。
   function openDirectory(which) {
     if (!P || P.privacy.locked || expired()) return;
     stopSong();
     app = 'directory'; sub = null;
-    var request = directory = { mode: which === 'activity' ? 'activity' : 'contacts', result: null };
+    var request = directory = { mode: ['activity','links'].includes(which) ? which : 'contacts', result: null };
     paint();
     var screen = $('#tpbody'); if (screen) screen.scrollTop = 0;
     if (!watching) return;
@@ -972,7 +1068,7 @@
   }
   function directoryBody() {
     var mode = directory && directory.mode || 'contacts', data = directory && directory.result;
-    var h = '<div class="tp-tabs two" role="tablist" aria-label="手機紀錄">' + [['contacts','聯絡人'],['activity','App 紀錄']].map(function (tab) {
+    var h = '<div class="tp-tabs three" role="tablist" aria-label="手機紀錄">' + [['contacts','聯絡人'],['links','角色來往'],['activity','App 紀錄']].map(function (tab) {
       var on = mode === tab[0];
       return '<button type="button" role="tab" aria-selected="' + on + '" class="' + (on ? 'on' : '') +
         '" data-a="directory" data-t="' + tab[0] + '">' + tab[1] + '</button>';
@@ -981,6 +1077,7 @@
       '<div class="tp-pad"><button type="button" class="tp-pbtn" data-a="directory" data-t="' + mode + '">重試</button></div>';
     if (!data) return h + empty('讀取中…');
     if (data.gate) return h + empty(data.gate.hint || '現在還看不到。');
+    if (mode === 'links') return h + linkBook(data);
     if (mode === 'contacts') {
       var labels = { friend:'已確認的好友', relation:'角色關係', meeting:'曾在活動中相遇' };
       if (!data.contacts.length) return h + empty('目前沒有可顯示的聯絡人。');
@@ -1038,6 +1135,7 @@
     if (id === 'calendar') openCalendar();
     if (id === 'feed') openFeed('moments');
     if (/^(chatlog|photos|track|wallet)$/.test(id) && !X) loadExtras();
+    else if (id === 'chatlog') syncChatlog();
     paint();
     var b = $('#tpbody'); if (b) b.scrollTop = 0;
   }
@@ -1057,7 +1155,8 @@
     RB = block + (date || ''); paint();
     receive(api(cpath('/phone/retry'), { body: date ? { block: block, date: date } : { block: block } }), function (r) {
       seen(r); RB = '';
-      toast(r && r.already ? '這一塊已經是 AI 寫的了' : '重新生成好了');
+      toast(r && r.already ? block === 'pair' ? '目前沒有可重試的雙人對話' : '這一塊已經是 AI 寫的了' : '重新生成好了');
+      if (block === 'pair') syncChatlog();
       if (block === 'day' || block === 'schedule') reloadPhone();
       if (block === 'extra' || block === 'schedule') { X = null; xBusy = false; loadExtras(); }   // 軌跡是照行程畫的
       if (block === 'day' && app === 'music') openMusic(true);
@@ -1133,6 +1232,9 @@
     else if (a === 'home') home();
     else if (a === 'up') up();
     else if (a === 'directory') openDirectory(b.getAttribute('data-t'));
+    else if (a === 'chat-reload') syncChatlog();
+    else if (a === 'link-policy') goPage('Proactive.html','從設定進入「誰可以主動找你」');
+    else if (['link-confirm','link-cancel','link-save'].includes(a)) linkAction(a,b);
     else if (a === 'app') openApp(b.getAttribute('data-id'));
     else if (a === 'sub') { sub = Number(b.getAttribute('data-i')); paint(); var bd = $('#tpbody'); if (bd) bd.scrollTop = 0; }
     else if (a === 'ask') askTA(b.getAttribute('data-t') || 'phone');
@@ -1210,19 +1312,26 @@
 
   if (W && W.onOwnerChange) W.onOwnerChange(retire);
   if (W && W.listenHost) W.listenHost('yw:phone-permission', function (event) {
-    if (cid && event.detail === cid && ownerCurrent()) changed();
+    if (!cid || !ownerCurrent()) return;
+    if (event.detail === cid) changed();
+    else {
+      syncChatlog();
+      if (app === 'directory' && directory?.mode === 'links') openDirectory('links');
+    }
   });
   if (W && W.on) W.on(function (event) {
     if (event?.type !== 'refresh' || !ownerCurrent()) return;
     if (app==='calendar' && /^(?:an:|all$|characters|social|feed|life:calendar|life:share|privacy|pause|proactive)/.test(event.scope||'')) refreshCalendar();
-    if (app !== 'directory' || !watching) return;
-    if (['an:contacts','an:events','an:world','all','characters','social','feed'].includes(event.scope))
-      openDirectory(directory && directory.mode);
+    if (['an:contacts','an:events','an:world','life:outings','all','characters','social','feed','privacy','pause','proactive'].includes(event.scope)) {
+      syncChatlog();
+      if (app === 'directory' && watching) openDirectory(directory && directory.mode);
+    }
   });
   if (W && W.onVisibility) W.onVisibility(function (visible) {
     watching = visible;
     if (!visible) {
       stopSong();
+      syncChatlog();
       if (app === 'directory') { directory = {mode:directory && directory.mode}; paint(); }
       else if (app === 'calendar') refreshCalendar();
       return;
@@ -1230,6 +1339,7 @@
     if (expired()) return;
     if (pending) load();
     else if (app === 'directory') openDirectory(directory && directory.mode);
+    else if (app === 'chatlog') syncChatlog();
     else if (app === 'calendar') refreshCalendar();
   });
   window.addEventListener('pagehide', function () { discard(); pending = true; });

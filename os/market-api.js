@@ -32,7 +32,7 @@
   function signedIn() { return token().then(function (t) { return !!t; }); }
   function nick() { var a = account(); return String((a && (a.nick || a.login)) || '').replace(/@.*$/, '').trim().slice(0, 24); }
   function fail(code, msg) { var e = new Error(msg); e.code = code; return e; }
-  var CODE = { MARKET_AUTH: 'login', MARKET_RATE: 'rate', MARKET_TEXT: 'text', MARKET_UNSAFE: 'unsafe', MARKET_FIELD: 'field', MARKET_VALUE: 'field', MARKET_SHAPE: 'field', MARKET_SIZE: 'bad', MARKET_IMAGE: 'bad', MARKET_KIND: 'bad', MARKET_EMPTY: 'bad', MARKET_GONE: 'gone', MARKET_NONE: 'gone', MARKET_DUP: 'dup', MARKET_SELF: 'bad', not_ready: 'not_ready' };
+  var CODE = { MARKET_STALE:'stale', MARKET_SIGNER:'signer', MARKET_VERSION:'version', MARKET_SEAL:'seal', MARKET_AUTH: 'login', MARKET_RATE: 'rate', MARKET_TEXT: 'text', MARKET_UNSAFE: 'unsafe', MARKET_FIELD: 'field', MARKET_VALUE: 'field', MARKET_SHAPE: 'field', MARKET_SIZE: 'bad', MARKET_IMAGE: 'bad', MARKET_KIND: 'bad', MARKET_EMPTY: 'bad', MARKET_GONE: 'gone', MARKET_NONE: 'gone', MARKET_DUP: 'dup', MARKET_SELF: 'bad', not_ready: 'not_ready' };
 
   /** opt：{ method, body, auth: 'need'（一定要登入）| 'try'（有登入就帶） } */
   function owner() {
@@ -80,6 +80,7 @@
         if (r.status === 401) throw fail('login', '登入已過期，請到設定重新登入');
         if (code && CODE[code]) throw fail(CODE[code], msg || '後端回了錯誤');
         if (r.status === 403) throw fail('forbidden', msg || '這個帳號沒有使用權限');
+        if (r.status === 400 && !code && path.startsWith('/market/sdk/')) throw fail('not_ready','發行服務尚未開放');
         if (r.status === 404 && !code) throw fail('not_ready', '伺服器還沒有這項市場功能，請先更新後端');
         if (r.status === 503) throw fail('not_ready', msg || '應用市場暫時無法使用');
         if (r.status === 413) throw fail('bad', msg || '內容太大了');
@@ -142,12 +143,16 @@
 
   root.WarmthMarket = {
     v: 2, owner: owner, account: account, signedIn: signedIn, nick: nick, shrink: shrink,
+    sdk: function (name, body, signal) {
+      if (!['catalog','submit','fetch','withdraw','station','handoff'].includes(name)) throw fail('bad','無法識別這項操作');
+      return req('/market/sdk/' + name, { method:'POST', auth:'need', body:body, signal:signal });
+    },
     list: function (o) { o = o || {}; return req('/market/list' + qs({ kind: o.kind, sort: o.sort, q: o.q, mine: !!o.mine, offset: o.offset || 0, limit: o.limit || 20 }), { auth: o.mine ? 'need' : 'try', signal: o.signal }); },
     get: function (id, opt) { return req('/market/item' + qs({ id: id }), { auth:'try', signal:opt && opt.signal }); },
     download: function (id) { return req('/market/download', { method: 'POST', auth: 'try', body: { id: id, d: device() } }); },
     upload: function (o, opt) { return req(o.operationId || o.rights || o.previousId ? '/market/submit' : '/market/upload', { method: 'POST', auth: 'need', signal:opt && opt.signal, body: Object.assign({ author_name: nick() }, o) }); },
     like: function (id, on) { return req('/market/like', { method: 'POST', auth: 'need', body: { id: id, on: !!on } }); },
-    report: function (o) { return req('/market/report', { method: 'POST', auth: 'need', body: o }); },
+    report: function (o, signal) { return req('/market/report', { method: 'POST', auth: 'need', body: o, signal: signal }); },
     del: function (id) { return req('/market/delete', { method: 'POST', auth: 'need', body: { id: id } }); }
   };
 })(window);

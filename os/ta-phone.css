@@ -425,3 +425,18 @@
   color: var(--ink); background: rgba(20, 28, 54, .94); box-shadow: inset 0 0 0 1px var(--line), 0 14px 30px -14px rgba(0, 0, 0, .6); transform: translate(-50%, 12px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .25s; }
 .tp-toast.on { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { .tp-toast, .tp-sw, .tp-sw::after { transition: none; } }
+
+/* 角色來往沿用通訊錄的頁籤與確認按鈕。 */
+.tp-tabs.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tp-links { padding: 0 12px 18px; overflow-wrap: anywhere; }
+.tp-link-info, .tp-link { padding: 13px; margin-top: 10px; border-radius: 15px; background: #fff; color: #1F2433; box-shadow: inset 0 0 0 1px rgba(30,40,70,.08); }
+.tp-link-info { background: #F0F4FC; }
+.tp-link-info b, .tp-link b { font-size: 14px; }
+.tp-link-info p, .tp-link p, .tp-link-hint { margin: 6px 0 0; font-size: 12.5px; line-height: 1.6; color: #4A536A; }
+.tp-link-hint { margin: 12px 3px; }
+.tp-link > div:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.tp-link > div > span { font-size: 12px; color: #455780; white-space: nowrap; }
+.tp-link .tp-pbtn, .tp-link-info .tp-pbtn { min-height: 44px; margin-top: 10px; padding: 0 13px; font-size: 13px; }
+.tp-confirm { margin-top: 10px; padding-top: 10px; border-top: 1px solid #d8ddea; }
+.tp-confirm > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.tp-thread .tp-with { overflow-wrap: anywhere; }

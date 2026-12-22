@@ -175,6 +175,7 @@
     var id = li.getAttribute('data-id'), a = b.getAttribute('data-a'), app = A.get(id);
     if (!app) { drawList(); return; }
     if (a === 'open') openApp(id);
+    else if (app.sdk && app.seal && a==='exp')go('Developer.html#'+id);
     else if (app.sdk && ['edit','del','mk'].includes(a))go('Developer.html#'+id);
     else if (a === 'home') toggleHome(id);
     else if (a === 'mk') go('Market.html#upload=app:' + id);   // 應用市場的上傳面板會把這個 App 帶進去（os/market.js 的 fromHash）

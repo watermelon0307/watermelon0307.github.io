@@ -1,5 +1,6 @@
 import {h} from '../shared/markup.mjs';
 import {t,lang} from './strings.mjs';
+import {names,labels,skin,weather} from './cues.mjs';
 import {backdrop} from './backdrop.mjs';
 import {structure,connector} from './routes.mjs';
 
@@ -8,19 +9,11 @@ const n=i=>String(i+1).padStart(2,'0');
 const name=(s,i)=>n(i)+' · '+(s.title.trim()||t('未命名'));
 const button=(op,text,cls='',key='')=>h`<button type="button" class="${cls}" data-op="${op}" data-k="${key}">${t(text)}</button>`;
 const option=(v,x,label)=>v===x?h`<option value="${v}" selected>${label}</option>`:h`<option value="${v}">${label}</option>`;
-const names={
-  frame:['人物位置','中央','靠左','靠右','近景','遠景'],
-  light:['色調','原色','暖陽','青瓷','薄暮','黑白'],
-  air:['景物','晴朗','細雨','飄雪','落葉','流螢'],
-  tone:['對話框','霧面','信紙','夜墨'],
-  sound:['環境聲','無聲','海潮','雨聲','風鈴','林風']
-};
 export const config=(row,i)=>row.visual?.find(a=>a.id===row.script.scenes[i].id)||D.visual(row.script.scenes[i].id);
 export function change(row,i,patch) {
   const v={...config(row,i),...patch};
   row.visual=D.directions(row.script,[...(row.visual||[]).filter(x=>x.id!==v.id),v]);
 }
-const labels={station:'站務員',bell:'小銅鈴',cat:'月台貓',post:'郵差鳥'};
 function actorControls(state,v){
   const {roles}=state.row.script;
   if(!roles.length)return '';
@@ -41,13 +34,6 @@ function actorControls(state,v){
   </div>`;
 }
 const picture=()=>h`<div class="story-photo" aria-hidden="true"></div>`;
-const skin=v=>`shot-${v.frame} light-${v.light} air-${v.air} skin-${v.tone}`;
-function weather(v){
-  if(v.air==='clear')return '';
-  const count=v.air==='rain'?27:v.air==='glow'?12:18;
-  return h`<div class="weather" aria-hidden="true">${Array.from({length:count},(_,i)=>
-    h`<i style="left:${(i*37)%105-2}%;top:${(i*53)%100}%;--n:${i%5};animation-delay:-${i*.37+.1}s"></i>`)}</div>`;
-}
 function sceneView(s,v,key,actor){
   return h`<div class="image ${skin(v)}">
     <div class="landscape">${backdrop(s.set,key)}${picture()}</div>

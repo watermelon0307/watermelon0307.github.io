@@ -35,3 +35,5 @@
 5. 靜態內容斷網驗收使用 `OFFLINE_ISLES=1 node tools/check/offline-upgrade.e2e.mjs`。先連線開過地圖並等快取完成。若首次下載時缺少資源，回到有網路的環境重試。聯機、電台和新的群組狀態需連線。
 
 [旅途手帳與跨世界紀錄](voyage.md) · [本版操作說明](../warmth-v1.5.47-release.md) · [手機驗收單](checklist.html#U37)
+
+[新霓市海岸線](city.md)在旅途手帳中提供單人六區探索。群島的多人點燈、私人島嶼、群組位置和退出權限各自保留。

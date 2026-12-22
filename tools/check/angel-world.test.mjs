@@ -20,6 +20,18 @@ function fixture(t,n=2,initial={world:true,worldActors:true}){
   const save=(who,v)=>db.tx(()=>A.recordVisits(D,who,[v]));
   return {D,db,env,T,set,step,list,top,count,vote,pick,save,decisions:()=>decisions};
 }
+test('the schedule preview never includes world secrets and drops closed or withdrawn activities',t=>{
+  const {D,env,T,step,top,set}=fixture(t);
+  step();const e=top();
+  const read=()=>A.roleCommitments({...D,canCompare:()=>true},'r0',T,T+8*H,T-1);
+  assert.deepEqual(read()?.items,[{start:e.startsAt,end:e.endsAt,source:'world'}]);
+  assert.ok(read().sources.includes('world'));
+  env.owner=false;assert.equal(read(),null);env.owner=true;
+  set({worldActors:false});
+  assert.equal(read()?.items.length||0,0);
+  set({worldActors:true});env.now=e.world.closeAt;step();
+  assert.equal(read()?.items.length||0,0);
+});
 test('角色行事曆只留下已同意且實際發生的城市活動',t=>{
   const {D,env,T,step,top,pick,save,set}=fixture(t);
   step();const e=top();
@@ -305,21 +317,26 @@ test('舊存檔還沒建立出席資料時，查閱手機不新增資料表、�
 test('多筆相遇共用查詢，最近 12 筆日誌以外的已確認關係仍有效',t=>{
   const {D,db,env,T,step,top,save,pick,set}=fixture(t,40);
   step();env.now=T+H;
-  for (const who of ['r0','r1'])assert.equal(save(who,pick(who).visit),1);
   const id=top().id;
-  for(let n=0;n<20;n++)db.run("INSERT INTO an_log(id,actor,act,target,note,created_at) VALUES(?,'r0','event_visit',?,'',?)",
-    'log_'+n,id,env.now+n+1);
+  // The invitation window rotates by instant. 15:00 local time is a
+  // different window on a Taipei runner than it is on a UTC runner.
+  const invited=db.all("SELECT account FROM an_rsvp WHERE event=? AND gen='sys' AND state='yes' ORDER BY account",id);
+  assert.equal(invited.length,4);
+  const [{account:actor},{account:other}]=invited;
+  for(const who of [actor,other])assert.equal(save(who,pick(who).visit),1);
+  for(let n=0;n<20;n++)db.run("INSERT INTO an_log(id,actor,act,target,note,created_at) VALUES(?,?,'event_visit',?,'',?)",
+    'log_'+n,actor,id,env.now+n+1);
   const queries=[], get=db.get,all=db.all;
   for(const k of ['get','all'])db[k]=function(sql,...args){queries.push(sql);return (k==='get'?get:all).call(this,sql,...args);};
   try {
-    const a=A.account(D,'r0');
+    const a=A.account(D,actor);
     assert.equal(a.log.filter(r=>r.act==='event_visit').length,12);
-    assert.equal(a.ties[0].who.id,'r1');
+    assert.equal(a.ties[0].who.id,other);
     const visits=queries.filter(q=>/\b(?:FROM|JOIN) an_visits\b/i.test(q));
     assert.equal(visits.length,2,JSON.stringify(visits));
   } finally {db.get=get;db.all=all;}
   set({worldActors:false});
-  assert.deepEqual(A.account(D,'r0').ties,[]);
+  assert.deepEqual(A.account(D,actor).ties,[]);
 });
 test('一千個帳號依次抽取，每輪決策上限 4、每場最多 8，不載入私人作息',t=>{
   const {step,count,decisions,env}=fixture(t,1000);
@@ -362,4 +379,21 @@ test('建立、投票與結算失敗會回滾，清除遷移後不再重複建�
   assert.equal(A.exportAll(db).an_world.length,1);
   A.rollbackStep(db,'world');A.migrate(db);step();
   assert.equal(count('an_world'),0);assert.equal(count('an_events'),1);
+});
+
+test('新的城市活動對齊裝置的整點或半點，夏令轉換時仍有至少三十分鐘可準備',t=>{
+  for(const [month,day,hour,minute] of [[3,8,1,12],[11,1,0,56],[11,1,1,29],[10,4,1,58],[12,1,15,0],[12,1,23,55]]){
+    const {env,step,top}=fixture(t,2,{world:true,worldActors:false});
+    env.now=new Date(2026,month-1,day,hour,minute,minute?56:0,minute?987:0).getTime();
+    assert.equal(step().opened,1);
+    const {startsAt,endsAt}=top(), start=new Date(startsAt);
+    assert.equal(start.getMinutes()%30,0);
+    assert.equal(start.getSeconds(),0);
+    assert.equal(start.getMilliseconds(),0);
+    assert(startsAt-env.now>=30*M && startsAt-env.now<H);
+    assert.equal(endsAt-startsAt,2*H);
+    env.now+=27*M;
+    assert.equal(step().opened,0);
+    assert.equal(top().startsAt,startsAt);
+  }
 });

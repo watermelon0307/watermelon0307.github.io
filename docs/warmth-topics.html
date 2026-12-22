@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#283849">
+<meta name="description" content="群主新增話題、成員試讀與確認內容，兩頁同時編輯或儲存時斷線也能核對。">
+<title>餘溫｜群世界書與話題 · 真人群組角色</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#e4eaf3;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#283849;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#28576a}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e9edf7;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#form">加話題</a><a href="#match">試讀</a><a href="#review">核對</a><a href="#reader">成員</a><a href="#conflict">合併</a><a href="#unknown">斷線</a>
+</div></nav>
+<main>
+<section id="form">
+<header><span>餘溫　真人群聊</span><span>01 / 06</span></header>
+<h1>讓角色看對背景</h1>
+<p>在<b>聯機好友 → 真人群組</b>點上方的 AI 授權列。群主選<b>編輯世界書</b>，保留共同背景，往下按<b>新增話題</b>。</p>
+<figure><img src="warmth-topics/form.png" width="390" height="844" alt="水彩社的共同背景是週六下午集合。第一組關鍵詞填畫展、海報，背景寫今年的展名與主色。"></figure>
+<p class="note">全群都看得見整本。只填公開設定。最多 8 組，每組 1 至 6 個關鍵詞，以頓號隔開。全文含標題最多 1500 字。</p>
+<footer><span>群世界書與話題 · 手機操作圖</span><a href="#match">先試讀</a></footer>
+</section>
+<section id="match">
+<header><span>餘溫　真人群聊</span><span>02 / 06</span></header>
+<h2>問海報，帶入畫展</h2>
+<p>按<b>試讀一句</b>，輸入「海報的主色是什麼？」。下方列出符合的詞和實際帶入的內容。按<b>返回編輯</b>可以繼續改。</p>
+<figure><img src="warmth-topics/match.png" width="390" height="844" alt="試讀草稿帶入 36 字，包含集合時間、展名和主色，沒帶入另一組社刊的內容。"></figure>
+<p class="note">這裡只在本機比對，不會呼叫模型。正式回覆會用當前訊息前 300 字和直接引用前 60 字。舊版可能仍送出全文。</p>
+<footer><span>群世界書與話題 · 手機操作圖</span><a href="#review">看前後差異</a></footer>
+</section>
+<section id="review">
+<header><span>餘溫　真人群聊</span><span>03 / 06</span></header>
+<h2>全員確認後才繼續</h2>
+<p>按<b>核對儲存</b>對照目前內容和新稿。確認無誤再按<b>確認儲存</b>。若要清空，請移除每組話題並清空共同背景。</p>
+<figure><img src="warmth-topics/review.png" width="390" height="844" alt="儲存前核對原本的集合時間和新增的兩組話題，底部可返回修改或確認儲存。"></figure>
+<p class="note">改動一旦生效，角色未送出的回覆會失效。所有成員須重新同意 AI，之後的文字才能供角色讀取。</p>
+<footer><span>群世界書與話題 · 手機操作圖</span><a href="#reader">成員怎麼看</a></footer>
+</section>
+<section id="reader">
+<header><span>餘溫　真人群聊</span><span>04 / 06</span></header>
+<h2>沒改到的段落仍可看</h2>
+<p>成員在 AI 授權列可以先看完整公開設定，再按<b>試讀一句</b>。輸入「想看社刊」，會看到社刊「遠洋」的背景。</p>
+<figure><img src="warmth-topics/reader.png" width="390" height="844" alt="成員試讀社刊話題。共同背景和刊名會帶入，畫展那段不會。"></figure>
+<p class="note">試讀不讀群聊紀錄，不發訊息。要讓自己的角色真的試回一句，請使用角色卡裡的「先試一句」，確認後會使用模型。</p>
+<footer><span>群世界書與話題 · 手機操作圖</span><a href="#conflict">遇到其他版本</a></footer>
+</section>
+<section id="conflict">
+<header><span>餘溫　真人群聊</span><span>05 / 06</span></header>
+<h2>另一頁也改了世界書</h2>
+<p>兩頁各自新增話題時，先對照新版和本頁草稿。按<b>合併後檢查</b>，再核對、儲存。按<b>保留原稿</b>可返回原稿。</p>
+<figure><img src="warmth-topics/conflict.png" width="390" height="844" alt="另一頁把集合時間改到三點，新增社刊。這一頁新增畫展。合併預覽採用三點和兩組話題。"></figure>
+<p class="note">若兩頁都改同一段，按「從新版整理」後展開「查看本頁原稿」手動複製。草稿只留到關閉，不會自動覆蓋。</p>
+<footer><span>群世界書與話題 · 手機操作圖</span><a href="#unknown">儲存時斷線</a></footer>
+</section>
+<section id="unknown">
+<header><span>餘溫　真人群聊</span><span>06 / 06</span></header>
+<h2>儲存時斷線，先查結果</h2>
+<p>重新連線後按<b>查詢儲存結果</b>。如果雲端已是這份內容，不會重送。若沒有寫入，回到原稿再核對。</p>
+<figure><img src="warmth-topics/unknown.png" width="390" height="844" alt="連線中斷時保留本頁草稿。下方有返回草稿和查詢儲存結果兩個按鈕。"></figure>
+<p class="note">關閉頁面會失去本頁草稿。已送出的儲存請求仍可能完成。再次開啟群世界書，可以檢查雲端實際版本。</p>
+<footer><span>群世界書與話題 · 手機操作圖</span><a href="warmth-practice.html">看試句說明</a></footer>
+</section>
+</main>
+</body>
+</html>

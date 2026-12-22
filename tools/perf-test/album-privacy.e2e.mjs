@@ -48,7 +48,12 @@ try{
     await make('public1',false,'#26afa8');
     await make('deleted',true,'#9f937a');
     await make('public2',false,'#f2f4e3');
+    let blocked=false;
+    try{await db.trash(['public2','deleted']);}catch(e){blocked=e.code==='ALBUM_CHANGED';}
+    if(!blocked||(await db.all()).some(p=>p.del))throw Error('a locked batch must not remove any photo');
+    if(!await db.unlock(pin))throw Error('test PIN');
     await db.trash(['deleted','public2']);
+    db.lock();
     album.cover='locked';
     await db.saveAlbums([album]);
   },pin);
@@ -159,7 +164,10 @@ try{
       });
       assert.equal(await launch(),frame);
       await frame.locator('.th[data-id="another"]').first().waitFor();
-      await other.evaluate(()=>WarmthAlbum.destroy('another'));
+      await other.evaluate(async()=>{
+        await WarmthAlbum.trash('another');
+        await WarmthAlbum.destroy('another');
+      });
       await frame.locator('.th[data-id="another"]').first().waitFor({state:'detached'});
       assert.equal(await frame.evaluate(()=>WarmthAlbum.byId('another')),null);
       await tab.click();

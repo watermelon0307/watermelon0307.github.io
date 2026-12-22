@@ -1,5 +1,90 @@
 // Traditional Chinese is the canonical key. Translations are loaded with festival only.
 const rows=`
+上一段還在演出，請稍候再播。|上一段仍在演出，请稍后再播。|前の演出が終わるまでお待ちください。|앞 장면이 끝나면 다시 시도하세요.|Wait for the previous segment to finish.
+已達播出上限。|已达播出上限。|放送の上限に達しました。|방송 한도에 도달했어요.|Broadcast limit reached.
+點播有變動，請重新核對。|点播有变动，请重新核对。|リクエストが変わりました。もう一度ご確認ください。|신청이 바뀌었어요. 다시 확인하세요.|Requests changed. Review the selection again.
+請先設定可用的 AI 模型。|请先设置可用的 AI 模型。|利用できる AI モデルを設定してください。|사용할 AI 모델을 먼저 설정하세요.|Set up an available AI model first.
+AI 編排無效，沒有播出。|AI 编排无效，没有播出。|AI の演出案は無効です。放送していません。|AI 연출을 사용할 수 없어 방송하지 않았어요.|Invalid model choice. Nothing aired.
+連接時會使用真人好友名片，首次連接可能同步暱稱和頭像。舞台只顯示人數、票數、表情和點播總數。|连接时会使用真人好友名片，首次连接可能同步昵称和头像。舞台只显示人数、票数、表情和点播总数。|友達プロフィールを使用します。初回はニックネームと画像が同期される場合があります。舞台には人数、投票、リアクション、リクエストの合計だけを表示します。|친구 프로필로 연결해요. 처음에는 별명과 프로필 사진을 동기화할 수 있어요. 무대에는 관객 수와 투표, 반응, 신청의 합계만 표시돼요.|Connecting uses your Link profile and may sync your nickname and avatar on first use. The stage shows totals for viewers, votes, reactions and requests.
+潮汐信箱|潮汐信箱|潮の便り|파도 우편함|Tide Mail
+能不能飛高一點？|能不能飞高一点？|もっと高く飛んでくれる？|좀 더 높이 날아 줄래?|Can you fly higher?
+來一段轉圈吧！|来一段转圈吧！|くるっと回って！|한 바퀴 돌아 줘!|Do a spin!
+想聽一場小雨。|想听一场小雨。|小雨の音が聞きたいな。|보슬비 소리가 듣고 싶어.|Let’s hear a little rain.
+可以看看星星嗎？|可以看看星星吗？|星が見たいな。|별을 볼 수 있을까?|Can we see the stars?
+想去海底旅行。|想去海底旅行。|海の底へ行きたい。|바닷속을 여행하고 싶어.|Take us under the sea.
+可以來點安靜的嗎？|可以来点安静的吗？|静かな曲をお願い。|잔잔한 곡을 들려줄래?|Something quiet, please.
+能替大家打個拍子嗎？|能替大家打个拍子吗？|みんなでリズムを取ろう！|다 함께 박자를 맞춰 볼까?|Can you give us a beat?
+下一站是哪裡？|下一站是哪里？|次の駅はどこ？|다음 역은 어디야?|Where’s the next stop?
+這裡是潮汐信箱，我是漣漣。今晚的信，從哪片海來？|这里是潮汐信箱，我是涟涟。今晚的信，从哪片海来？|潮の便りのリルです。今夜の手紙はどの海から？|파도 우편함의 릴이에요. 오늘은 어느 바다에서 편지가 왔을까요?|Rill here with Tide Mail. Which sea sent tonight’s letter?
+聽，海風把第一個音符送到了。|听，海风把第一个音符送到了。|ほら、海風が最初の音符を運んできたよ。|들리나요? 바닷바람이 첫 음을 가져왔어요.|Listen. The sea breeze brought our first note.
+兩幕之間有一小片海。跟我游一圈吧。|两幕之间有一小片海。跟我游一圈吧。|幕と幕の間に小さな海があるよ。ひと泳ぎしよう。|장면 사이에 작은 바다가 있어요. 한 바퀴 헤엄쳐요.|There’s a little sea between acts. Swim a lap with me.
+先讓故事在這裡停靠，接著聽聽浪聲。|先让故事在这里停靠，接着听听浪声。|物語はここでひと休み。波の音を聞こう。|이야기는 잠시 정박하고 파도 소리를 들어요.|Let the story anchor here while we listen to the waves.
+岔路到了。把你想走的方向投給舞台吧。|岔路到了。把你想走的方向投给舞台吧。|道が分かれたよ。進みたい方に一票を。|갈림길이에요. 원하는 방향에 투표하세요.|A fork in the road! Vote for the way you’d like to go.
+這一頁翻過去，風也會換個方向。|这一页翻过去，风也会换个方向。|ページをめくれば、風向きも変わるよ。|이 페이지가 넘어가면 바람도 방향을 바꿔요.|Turn the page and the wind will change course.
+謝謝今晚來信的各位。末班潮水，要出發了。|谢谢今晚来信的各位。末班潮水，要出发了。|今夜のお便りありがとう。最終の潮が出発します。|오늘 편지 고마워요. 마지막 물결이 출발해요.|Thanks for tonight’s letters. The last tide is leaving.
+燈要暗了。我們把最後一個音符留在海上。|灯要暗了。我们把最后一个音符留在海上。|灯りが消えるよ。最後の音は海に残そう。|불이 어두워져요. 마지막 음은 바다에 남겨요.|The lights are fading. Let’s leave the last note at sea.
+抱緊你的帽子，我們往雲尖去！|抱紧你的帽子，我们往云尖去！|帽子を押さえて、雲のてっぺんへ！|모자 꽉 잡아요. 구름 꼭대기로 가요!|Hold on to your hats. Up to the clouds!
+向上，再向上。看見月亮的背面了嗎？|向上，再向上。看见月亮的背面了吗？|もっと、もっと高く。月の裏が見えた？|더 높이, 더 높이. 달 뒷면이 보여요?|Higher and higher. Can you see the far side of the moon?
+這一圈，從尾巴尖開始！|这一圈，从尾巴尖开始！|しっぽの先から、くるり！|꼬리 끝에서부터 한 바퀴!|This spin starts at the tip of my tail!
+一、二、三，跟著潮水轉一圈。|一、二、三，跟着潮水转一圈。|いち、に、さん。潮に乗ってひと回り。|하나, 둘, 셋. 물결 따라 한 바퀴.|One, two, three, turn with the tide.
+雨滴在小鼓上跳舞，聽見了嗎？|雨滴在小鼓上跳舞，听见了吗？|小さな太鼓で雨粒が踊る音、聞こえる？|빗방울이 작은 북 위에서 춤추는 소리 들려요?|Can you hear raindrops dancing on a drum?
+借一把雲做傘。雨點就是伴奏。|借一把云做伞。雨点就是伴奏。|雲を借りて傘にしよう。雨粒が伴奏だ。|구름을 빌려 우산으로 써요. 빗방울이 반주해요.|Borrow a cloud for an umbrella. The rain will play along.
+我把海水舀起來，裡面有一整個星座。|我把海水舀起来，里面有一整个星座。|すくった海水に、星座が丸ごと入ってた。|바닷물을 한 줌 떴더니 별자리가 통째로 들어 있어요.|I scooped up a whole constellation in a splash of seawater.
+數到第三顆星時，請抬頭。|数到第三颗星时，请抬头。|三つ目の星を数えたら、上を向いてね。|세 번째 별을 세면 고개를 들어요.|Look up when you count the third star.
+下潛！珊瑚把路燈都點亮了。|下潜！珊瑚把路灯都点亮了。|潜るよ！サンゴが街灯をつけてくれた。|잠수! 산호가 가로등을 다 켰어요.|Dive! The coral switched on the streetlights.
+深海的窗裡，藏了多少藍色的小房間？|深海的窗里，藏了多少蓝色的小房间？|深海の窓の向こうに、青い小部屋がいくつあるかな？|깊은 바다의 창 뒤엔 파란 방이 몇 개나 있을까요?|How many little blue rooms hide behind deep-sea windows?
+我們輕一點，讓浪花先說。|我们轻一点，让浪花先说。|そっと、波の声を先に聞こう。|조용히, 파도가 먼저 말하도록 해요.|Softly now. Let the waves speak first.
+把聲音放輕，聽聽水面的回音。|把声音放轻，听听水面的回音。|静かに、水面のこだまを聞こう。|소리를 낮추고 수면의 메아리를 들어요.|Hush and listen for echoes on the water.
+左邊一下，右邊一下，輪到大家了！|左边一下，右边一下，轮到大家了！|左に一つ、右に一つ。みんなの番だよ！|왼쪽 한 번, 오른쪽 한 번. 여러분 차례예요!|One beat left, one beat right. Your turn!
+尾巴當指揮棒。跟著這三拍出發。|尾巴当指挥棒。跟着这三拍出发。|しっぽが指揮棒。三拍で出発しよう。|꼬리가 지휘봉이에요. 세 박자에 출발해요.|My tail is the baton. Off we go on three.
+下一站還在霧裡，先跟著亮光走。|下一站还在雾里，先跟着亮光走。|次の駅はまだ霧の中。まずは灯りを追って。|다음 역은 아직 안개 속이에요. 우선 불빛을 따라가요.|The next stop is in the mist. Follow the light for now.
+我的地圖只畫到這裡，下一站交給故事。|我的地图只画到这里，下一站交给故事。|地図はここまで。次の駅は物語に任せよう。|제 지도는 여기까지예요. 다음 역은 이야기에 맡겨요.|My map ends here. The story gets to choose our next stop.
+乘風|乘风|上昇|상승|Rise
+翻身|翻身|宙返り|한 바퀴|Roll
+潛游|潜游|潜水|잠수|Dive
+搖擺|摇摆|スイング|흔들기|Swing
+星灣|星湾|星の湾|별빛 만|Star Bay
+晴潮|晴潮|夕凪|노을 물결|Sunset
+雨港|雨港|雨の港|비 내리는 항구|Rainy Port
+玻璃琴|玻璃琴|ガラスの音|유리 종|Glass Bells
+浪花鼓|浪花鼓|波の太鼓|파도 북|Wave Drums
+夜航曲|夜航曲|夜の航海|야간 항해|Night Sail
+彩排|彩排|リハーサル|리허설|Rehearsal
+動作|动作|動き|동작|Motion
+場景|场景|背景|배경|Scene
+樂句|乐句|メロディー|선율|Music
+安排漣漣的九秒演出。公開場次可以回應觀眾點播，也能先在這裡離線彩排。|安排涟涟的九秒演出。公开场次可以回应观众点播，也能先在这里离线彩排。|リルの9秒間の演出を作ります。公演でリクエストに応えたり、ここでオフライン練習もできます。|릴의 9초 공연을 연출해 보세요. 공개 공연에서 신청을 받거나 여기서 오프라인으로 연습할 수 있어요.|Direct a nine-second interlude with Rill. Rehearse offline here or take requests during a public show.
+試演一段|试演一段|試しに演出|미리 연출하기|Try a rehearsal
+漣漣|涟涟|リル|릴|Rill
+飛行的星光魟魚|飞行的星光魟鱼|空飛ぶ星のエイ|날아다니는 별빛 가오리|A starry ray in flight
+進度|进度|進み具合|진행률|Progress
+動態畫面|动态画面|アニメーション|애니메이션|Motion
+樂音|乐音|メロディー|멜로디|Music
+重播|重播|再生|다시 재생|Replay
+跟上現場|跟上现场|ライブに戻る|실시간으로|Go live
+每人可送一句點播，再點一次撤回。這句台詞結束後只保留總數，已播出的回應會留在回看裡。|每人可送一句点播，再点一次撤回。这句台词结束后只保留总数，已播出的回应会留在回看里。|リクエストは一人一つ。もう一度押すと取り消せます。台詞の終了後は合計のみ残り、放送済みの返事は再生できます。|한 사람당 하나씩 신청해요. 한 번 더 누르면 취소돼요. 대사가 끝나면 합계만 남고, 방송된 답변은 다시 볼 수 있어요.|One request per viewer. Tap again to withdraw. When the line ends, only totals remain. Broadcast replies stay in the replay.
+這句台詞沒有點播。|这句台词没有点播。|この台詞のリクエストはありません。|이 대사에는 신청이 없어요.|No requests for this line.
+潮汐信箱 · 導播|潮汐信箱 · 导播|潮の便りを演出|파도 우편함 연출|Direct Tide Mail
+請 AI 編排|请 AI 编排|AI に演出を頼む|AI 연출 요청|Ask AI to arrange
+主持台詞|主持台词|司会の台詞|진행자 대사|Host line
+回應點播|回应点播|リクエストへの返事|신청 답변|Reply to request
+每句最多四段，每場最多四十八段。換句會中斷現場，回看保留完整片段。|每句最多四段，每场最多四十八段。换句会中断现场，回看保留完整片段。|台詞ごとに4回、公演ごとに48回まで。台詞を進めると中断しますが、再生時には最後まで見られます。|대사당 4회, 공연당 48회까지예요. 다음 대사로 이동하면 현장 연출은 멈추고 다시 보기에는 전체가 남아요.|Up to 4 per line and 48 per show. Moving on interrupts a live segment. The full clip remains in the replay.
+核對播出內容|核对播出内容|放送内容を確認|방송 내용 검토|Review broadcast
+僅在本機試演，不連線、不存檔。|仅在本机试演，不联网、不存档。|この端末のみで練習します。接続も保存もしません。|이 기기에서만 연습해요. 연결하거나 저장하지 않아요.|Local rehearsal only. Nothing connects or saves.
+主持人標記 AI 協作|主持人标记 AI 协作|司会者による AI 協力表示|진행자가 AI 참여로 표시|Host marked as AI-assisted
+已登入的觀眾可以收看、點播及回看。發出後無法收回這一段，撤回作品會一併下架所有場次。|已登录的观众可以收看、点播及回看。发出后无法收回这一段，撤回作品会一并下架所有场次。|ログイン中の観客が視聴、リクエスト、再生できます。放送後にこの部分だけを取り消すことはできません。作品の撤回は全公演に適用されます。|로그인한 관객이 시청하고 신청하고 다시 볼 수 있어요. 이 부분만 취소할 수는 없어요. 작품을 철회하면 모든 공연이 내려가요.|Signed-in viewers can watch, request and replay. This segment cannot be recalled on its own. Withdrawing the work takes down all its shows.
+回到彩排|回到彩排|練習に戻る|리허설로 돌아가기|Back to rehearsal
+確認公開播出|确认公开播出|公開放送を確定|공개 방송 확인|Confirm public broadcast
+使用自己的模型服務，可能產生供應商費用。|使用自己的模型服务，可能产生供应商费用。|ご自身のモデルです。提供元から請求される場合があります。|개인 모델을 사용해요. 제공업체 요금이 발생할 수 있어요.|Your own model provider may charge you.
+使用餘溫官方模型，將按現有方案計費。|使用余温官方模型，将按现有方案计费。|WARMTH 公式モデルを契約プランに従って利用します。|WARMTH 공식 모델을 사용해요. 현재 요금제가 적용돼요.|Your current plan applies to the official WARMTH model.
+送出場景類別、心情、轉場類型、點播總數和內建選項。AI 選擇主持台詞與表演，先在本機試演。|发送场景类别、心情、转场类型、点播总数和内置选项。AI 选择主持台词与表演，先在本机试演。|背景の種類、感情、転換方法、リクエスト数と内蔵の選択肢を送ります。AI が選んだ台詞と演出を端末で確認します。|배경 종류, 감정, 전환 유형, 신청 합계와 내장 선택지를 보내요. AI가 고른 대사와 연출을 먼저 이 기기에서 확인해요.|Sends scene type, mood, transition, request totals and built-in options. Rehearse the AI-selected line and performance locally first.
+不傳劇本、觀眾身分或私聊。即使停止或沒有播出，模型已完成的編排仍可能計費。|不传剧本、观众身份或私聊。即使停止或没有播出，模型已完成的编排仍可能计费。|台本、観客の情報、個人チャットは送りません。中止した場合や公開しない場合も、生成が完了した演出には料金がかかることがあります。|대본, 관객 신원, 개인 채팅은 보내지 않아요. 중단하거나 방송하지 않아도 이미 생성한 연출에는 비용이 발생할 수 있어요.|The script, viewer identities and private chats stay out. A completed generation may still incur charges if you stop or never broadcast.
+確認並請 AI 編排一次|确认并请 AI 编排一次|確認して AI に一度だけ依頼|확인 후 AI에 한 번 요청|Confirm one AI request
+正在編排…|正在编排…|演出を作成中…|연출 중…|Arranging…
+停止並回到彩排|停止并回到彩排|中止して練習に戻る|중지 후 리허설로|Stop and return to rehearsal
+即將播出|即将播出|まもなく放送|곧 방송|Starting soon
+播畢|播毕|放送終了|방송 종료|Finished
+無法顯示動作，請改讀字幕。|无法显示动作，请改读字幕。|映像を表示できません。字幕をご覧ください。|화면을 재생할 수 없어요. 자막을 확인하세요.|Video unavailable. Read the captions instead.
 處理中…|处理中…|処理中…|처리 중…|Working…
 重試|重试|再試行|다시 시도|Retry
 返回|返回|戻る|뒤로|Back
@@ -133,7 +218,6 @@ const rows=`
 連接公開舞台|连接公开舞台|公開舞台に接続|공개 무대 연결|Enter theatre
 登入雲端帳號|登录云端账号|クラウドにログイン|클라우드 로그인|Sign in to cloud
 入場須知|入场须知|入場のご案内|입장 안내|Before you enter
-連接時會使用真人好友名片，首次連接可能同步暱稱和頭像。舞台只顯示人數、票數和表情總數。|连接时会使用真人好友名片，首次连接可能同步暱称和头像。舞台只显示人数、票数和表情总数。|友達のプロフィールを使います。初回はニックネームと画像が同期される場合があります。舞台には人数、票、リアクションの合計だけが表示されます。|친구 프로필로 연결합니다. 처음 연결할 때 별명과 프로필 사진이 동기화될 수 있습니다. 무대에는 관객 수와 투표 및 반응의 합계만 표시됩니다.|Connecting uses your Link profile and may sync your nickname and avatar on first use. Only audience, vote and reaction counts appear on stage.
 演出供已登入的觀眾觀看和回看。沒有公開麥克風或自由留言，私人音樂房仍在群組電台。|演出供已登录的观众观看和回看。没有公开麦克风或自由留言，私人音乐房仍在群组电台。|ログインした方が観劇とリプレイを楽しめます。公開マイクと自由投稿はありません。非公開の音楽ルームはグループラジオにあります。|로그인하면 공연과 다시 보기를 볼 수 있습니다. 공개 마이크와 자유 댓글은 없습니다. 비공개 음악방은 그룹 라디오에 있습니다.|Signed-in viewers can watch live and replay shows. Public mics and free text are off. Private music rooms are in Group Radio.
 真人好友|真人好友|友達|친구|Link friends
 把劇本搬上舞台|把剧本搬上舞台|台本を舞台へ|대본을 무대로|Stage your script

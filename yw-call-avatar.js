@@ -24,6 +24,9 @@
     let all = {};
     try { all = JSON.parse(lsGet(BIND_KEY) || "{}") || {}; } catch { all = {}; }
     const b = all[charId];
+    if (window.YWRoleIdentity) {
+      if (!window.YWRoleIdentity.owns(charId,b))return null;
+    } else if (window.YWVecMemApp || window.__yuwenLocal || b?.roleStamp) return null;
     return b && b.model && (b.kind === "live2d" || b.kind === "vrm") ? b : null;
   }
   /** 這位角色這通電話由自己導入的形象負責？（載入失敗過的那一通不算，讓內建接手） */
@@ -61,7 +64,10 @@
 
   // ---------- 掛上、拿掉 ----------
   function start(call, id, charId) {
-    const gen = ++S.gen, b = bindOf(charId);
+    const gen = ++S.gen, b = bindOf(charId), owner = window.YWRoleIdentity;
+    const lease = owner?.lease(charId);
+    if (!b || (owner && !lease)) return;
+    const sameRole = () => owner === window.YWRoleIdentity && (!owner || lease.current());
     S.paused = false; S.ready = false;
     Object.assign(S, { call, id, charId, host: null, frame: null, stage: null, speaking: false, talking: false, phase: "", lastLine: "", cfgSig: JSON.stringify(b) });
     const host = document.createElement("div"); host.className = "ycl-stage yca-stage"; host.setAttribute("aria-hidden", "true");
@@ -76,11 +82,12 @@
     chip("正在叫醒" + nameOf() + "…", false);
     f.addEventListener("load", () => {
       if (gen !== S.gen) return;
+      if (!sameRole()) { stop(); return; }
       const w = f.contentWindow, stage = w && w.YWAvatarStage;
       if (!stage) { fail("形象的畫面打不開"); return; }
       S.stage = stage;
       syncVisual();
-      const current = () => gen === S.gen && S.stage === stage && S.charId === charId;
+      const current = () => gen === S.gen && S.stage === stage && S.charId === charId && sameRole();
       const failed = () => { if (current()) fail("形象載入失敗"); };
       stage.onstate = d => {
         if (!current()) return;
@@ -164,7 +171,7 @@
   function stop() {
     S.gen++;
     clearTimeout(rz);
-    S.ready = false;
+    S.ready = false; S.cfgSig = "";
     if (S.stage) S.stage.onmove = S.stage.onstate = null;
     cancelAnimationFrame(S.raf); S.raf = 0; clearTimeout(S.idleT);
     const call = S.call, host = S.host, stage = S.stage, ch = S.chip;
@@ -258,7 +265,8 @@
       if (sig !== S.cfgSig) {
         const b = bindOf(charId), prev = S.cfgSig ? JSON.parse(S.cfgSig) : null;
         S.cfgSig = sig;
-        if (!prev || prev.model !== b.model) { stop(); start(call, id, charId); }
+        if (!b) { stop(); return; }
+        if (!prev || prev.model !== b.model || JSON.stringify(prev.roleStamp)!==JSON.stringify(b.roleStamp)) { stop(); start(call, id, charId); }
         else if (S.stage) { try { S.stage.config(Object.assign({}, b, { bgRev: Date.now() })); } catch { /* 略過 */ } if (JSON.stringify(prev.label || {}) !== JSON.stringify(b.label || {})) exTray(); }
       }
       return;
@@ -267,6 +275,11 @@
     start(call, id, charId);
   }
   let rz = 0;
+  addEventListener("yw-char-gone", event => {
+    if (!S.charId || event.detail?.id !== S.charId) return;
+    S.failed = S.id;
+    stop();
+  });
   document.addEventListener("yw:call-view", check);
   document.addEventListener("yw:call-end", () => {
     if (S.call) stop();

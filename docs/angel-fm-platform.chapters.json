@@ -1,0 +1,22 @@
+{
+  "version": "1.2.0",
+  "title": "開往下一頁",
+  "chapters": [
+    {
+      "startTime": 0,
+      "title": "零號月台"
+    },
+    {
+      "startTime": 48,
+      "title": "借三種聲音"
+    },
+    {
+      "startTime": 96,
+      "title": "留一個空拍"
+    },
+    {
+      "startTime": 144,
+      "title": "書籤就是車票"
+    }
+  ]
+}

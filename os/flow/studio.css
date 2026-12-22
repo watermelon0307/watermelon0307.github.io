@@ -1106,3 +1106,14 @@ button.favorite[aria-pressed='true'] {
 .cloudTrace { list-style:none; padding:0; margin:16px 0 }
 .cloudTrace li { border-inline-start:3px solid var(--accent, #357967); padding:6px 14px; margin-bottom:15px }
 .cloudTrace small { display:block; margin:3px 0; line-height:1.5 }
+
+/* The calendar review stays inside the existing approval dialog. */
+#calendarReview .flow-calendar { margin: 12px 0; min-width: 0; }
+#calendarReview [hidden] { display: none !important; }
+#calendarReview .ic-check { margin: 0; text-transform: none; letter-spacing: normal; }
+#calendarReview .ic-list { max-height: clamp(144px, 29dvh, 300px); }
+#calendarReview .ic-name { white-space: pre-wrap; }
+#calendarReview .ic-area { margin-block: 10px; }
+#calendarReview .ic-zone { font-variant-numeric: tabular-nums; }
+#calendarReview .ic-status { color: var(--ink); }
+#calendarReview .ic-status.is-bad { color: var(--danger, #9e3842); }

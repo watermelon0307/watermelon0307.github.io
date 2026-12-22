@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#123d43">
+<meta name="description" content="用 Podcast 訂閱原創廣播劇《潮線郵局》，聽《晴雨之間》九首配樂，或回餘溫找角色電台與群友一起點歌。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<link rel="alternate" type="application/rss+xml" title="潮線郵局 · ANGEL FM" href="https://watermelon0307.github.io/docs/angel-fm-tide.xml">
+<meta property="og:image" content="https://watermelon0307.github.io/docs/angel-fm-tide.png">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="1600">
+<meta property="og:image:alt" content="紙飛機越過海面的夕陽，下方有一列沿海列車">
+<title>收聽指南 · 餘溫 ANGEL FM</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light dark;--paper:#fbfaf4;--ink:#153a3c;--quiet:#436560;--line:#cddcd4;--accent:#155954;--mint:#e3efea}
+@media(prefers-color-scheme:dark){:root{--paper:#0c2025;--ink:#eff5ed;--quiet:#a6c1bc;--line:#355358;--accent:#ade1cf;--mint:#173b40}}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.75 -apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif}
+main{max-width:670px;margin:auto;padding:0 clamp(15px,4vw,30px) max(24px,env(safe-area-inset-bottom))}
+header,footer,.line,.chapters a{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{padding:max(12px,env(safe-area-inset-top)) 0 10px;letter-spacing:.08em;font-size:13px}
+a{color:var(--accent);text-underline-offset:4px;display:inline-flex;align-items:center;min-height:44px;overflow-wrap:anywhere}
+:focus-visible{outline:3px solid #ce6b33;outline-offset:3px}
+.feature{color:#fff9e7;background:linear-gradient(125deg,#0b2c34,#176266 76%,#447e78);padding:clamp(18px,4vw,30px);border-radius:22px;position:relative;isolation:isolate;overflow:hidden}
+.feature:before,.feature:after{content:"";position:absolute;z-index:-1}
+.feature:before{top:22px;right:-12px;width:154px;height:154px;border-radius:50%;background:repeating-radial-gradient(circle at center,transparent 0 10px,#dae9d236 11px 12px),radial-gradient(circle at center,#ffdd9d 0 33px,#ffdd9d11 34px)}
+.feature:after{right:-9%;top:88px;width:52%;height:100px;border-radius:65% 10% 0 0;background:linear-gradient(177deg,#267371 7%,#25605d 30%,transparent 65%);transform:rotate(6deg)}
+.play{position:absolute;top:67px;right:33px;display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#ffdda0;color:#13494c;border:0;box-shadow:0 3px 18px #193d3a44;cursor:pointer}
+.play[hidden],.play[aria-pressed=true] .go,.play[aria-pressed=false] .wait{display:none}
+.play svg{width:26px;height:26px;fill:currentColor}
+.feature p{font-size:13px;margin:0;letter-spacing:.1em}
+h1,h2{font-family:"Songti TC","Noto Serif CJK TC",serif;margin:0}
+h1{font-size:clamp(27px,7vw,42px);letter-spacing:.1em;line-height:1.28;margin:9px 0}
+.feature audio{width:100%;display:block;height:54px;margin:18px 0 7px}
+.feature a{color:inherit;font-size:15px}
+.feature small{font-size:13px}
+.links{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin:17px 0}
+.links a{justify-content:center;border:1px solid var(--line);text-decoration:none;border-radius:14px;padding:8px 12px;flex:1 1 180px;font-weight:600}
+.links a:first-child{background:var(--mint);border-color:transparent}
+h2{font-size:22px;line-height:1.5;letter-spacing:.05em;margin-top:25px}
+p{margin:8px 0 0;overflow-wrap:anywhere}
+.note,.chapters time,.chapters span,footer{color:var(--quiet);font-size:14px}
+.chapters{list-style:none;margin:12px 0 22px;padding:0}
+.chapters li{border-top:1px solid var(--line)}
+.chapters a{justify-content:start;text-decoration:none;gap:14px;padding:8px 10px;min-height:50px;font-size:16px;line-height:1.5}
+.chapters time{margin-left:auto}
+.chapters span,.chapters time{font:14px ui-monospace,monospace}
+.chapters a:hover,.chapters a[aria-current=true]{background:var(--mint)}
+.chapters a[aria-current=true] span{color:var(--accent);font-weight:bold}
+.chapters a[aria-current=true]:before{content:"▶";font-size:11px}
+section,footer{border-top:1px solid var(--line);margin-top:25px}
+details{padding:4px 0}
+summary{cursor:pointer;color:var(--accent);font-weight:600;min-height:44px;padding:9px 0}
+details p{margin:0 0 12px}
+footer{padding:13px 0}
+@media(max-width:359px){.feature:before{right:-23px;top:11px}.play{top:56px;right:22px}.feature:after{width:45%}.feature a{font-size:14px}}
+#podcast .cover{display:flex;align-items:center;gap:15px;margin:6px 0 15px}
+#podcast img{width:clamp(86px,28%,145px);height:auto;aspect-ratio:1;border-radius:12px}
+#podcast .cover b{display:block;font:650 1.4rem/1.6 "Songti TC","Noto Serif CJK TC",serif;letter-spacing:.08em}
+#podcast .cover small{color:var(--quiet);font:500 .9rem/1.6 system-ui}
+#podcast .source{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+#podcast textarea,#podcast button{min-height:46px;min-width:0;font:inherit;color:inherit;border:1px solid var(--line);border-radius:12px;padding:7px 11px}
+#podcast textarea{flex:1 1 312px;background:var(--paper);font:400 16px/1.4 system-ui;word-break:break-all;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(min-width:360px){#podcast textarea{height:4.2em}}
+#podcast button{flex:1 1 130px;cursor:pointer;background:var(--mint);font-weight:620}
+#podcast [role=status]{display:block;margin:7px 0 14px}
+</style>
+</head>
+<body>
+<main>
+<header><b>餘溫　ANGEL FM</b><a href="../?v=1621">開啟餘溫 ↗</a></header>
+<div class="feature">
+<p>原創選集　/　01</p>
+<h1>晴雨之間</h1>
+<p>09 首　·　07:12</p>
+<button type="button" hidden class="play" aria-label="播放選集" aria-pressed="false" aria-controls="music">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M6 3v18l15-9z"/><path class="wait" d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>
+</button>
+<audio id="music" controls playsinline preload="none" src="angel-fm.mp3" aria-label="晴雨之間九首連播"></audio>
+<div class="line"><a href="angel-fm.mp3" download="晴雨之間 - ANGEL FM.mp3">下載連播 MP3 ↓</a><small id="now">按播放開始收聽</small></div>
+</div>
+<nav class="links" aria-label="其他播放方式">
+<a href="angel-fm.html">進入原創電台</a>
+<a href="angel-fm.html" download="ANGEL FM 晴雨之間.html">儲存離線播放器 ↓</a>
+</nav>
+<p class="note">手機打不開下載的網頁時，可以直接聽 MP3。想收藏歌曲、單曲循環、定時停止或製作 WAV，請進入原創電台。</p>
+<nav class="links" aria-label="時刻電台">
+<a href="angel-fm-dial.html#station=sun">晴雨音樂台 · 依時鐘收聽</a>
+<a href="angel-fm-dial.html#station=tide">潮線故事台 · 每 8 分鐘一集</a>
+</nav>
+<details id="dial">
+<summary>時刻電台 · 和朋友聽同一段</summary>
+<p>在這頁選擇頻道，或到「ANGEL.NET → 直播 → 電台 → 時刻電台」。按「從現在收聽」才會出聲。展開「分享頻道」複製網址，朋友開啟後按收聽，就能跟上當時的節目。連結只帶頻道。</p>
+<p>音樂台九首輪播，每輪重新排曲。故事台每八分鐘播放一集《潮線郵局》，中間穿插六首原創曲，三集依序輪轉。時間表依裝置時鐘顯示。這是原創樂曲演奏和預錄 AI 配音，沒有現場主持或聽眾連線。</p>
+<p>「聽上一段」「本段重聽」和暫停後繼續都能回聽。「跟上現在」回到此刻排播。可選本段結束、8、24 或 48 分鐘停止。切台和離開畫面會停止發聲。</p>
+<p>在餘溫內按「隨行收聽」可保留頻道、音量與回聽位置。到小視窗按收聽，再按「收合」就能邊寫筆記邊聽。已開始的分鐘倒數會跨視窗接續，暫停和重聽仍計時。選擇新的定時、切台或停止後會清除原倒數。</p>
+<p>音樂台免下載錄音。故事台每集約 3.8 MB，播放時才按需讀取。餘溫內會先讀取已儲存的公開錄音，網頁版需連線。載入失敗可重試或改聽音樂台。</p>
+</details>
+<nav class="links" id="longplay" aria-label="廣播劇三集長播">
+<a href="angel-fm-tide.html">潮線郵局　·　三集連播　9:36</a>
+<a href="angel-fm-tide.mp3" download="潮線郵局・三集連播.mp3">下載三集 MP3 · 11.9 MB ↓</a>
+</nav>
+<details id="podcast">
+<summary>用 Podcast 訂閱《潮線郵局》</summary>
+<div class="cover"><img src="angel-fm-tide.png" width="1600" height="1600" loading="lazy" decoding="async" alt="紙飛機飛過沿海列車和夕陽">
+<div><b>潮線郵局</b><small>ANGEL FM　·　全三集<br>中文 AI 配音　·　9:36</small></div></div>
+<p>複製下方網址，在支援 RSS 的 Podcast 播放器選「透過網址加入節目」，貼上後自行確認訂閱。也可以下載 OPML，匯入支援這種格式的播放器。</p>
+<div class="source">
+<textarea readonly rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="公開 Podcast 訂閱網址">https://watermelon0307.github.io/docs/angel-fm-tide.xml</textarea>
+<button type="button" hidden>複製訂閱網址</button>
+</div>
+<small class="note" role="status">只提供三集公開廣播劇。外部播放器會依自己的設定連線、更新和下載。</small>
+<nav class="links" aria-label="訂閱檔案">
+<a href="angel-fm-tide.opml" download="潮線郵局.opml">下載 OPML ↓</a>
+<a href="angel-fm-tide.xml">查看 RSS</a>
+<a href="angel-fm-tide.png" download="潮線郵局.png">下載封面 ↓</a>
+</nav>
+<p class="note">訂閱網址不含帳號、私人節目或書籤。是否顯示章節與字幕取決於播放器。想逐句聽或製作離線版，可以直接開下方任一集。</p>
+</details>
+<details id="find">
+<summary>找一句台詞或音效，傳給朋友聽</summary>
+<p>在任一集有聲短篇打開「找台詞與音效」。輸入「郵差 海」找郵差說到海的句子，或選「音效」找日期章和水壺。可以限定集數與說話人，也能輸入簡體字。沒找到原句時，會繼續找章節和配樂。</p>
+<p>點結果會暫停並跳到那一句。按「從這句聽」才開始播放。想把這段給別人聽，點結果旁的「複製連結」或「複製目前這句的連結」。手機不允許直接複製時，可長按網址自行複製。</p>
+<nav class="links" aria-label="從指定台詞收聽">
+<a href="angel-fm-story.html#cue=3">01　寄給大海</a>
+<a href="angel-fm-weather.html#cue=14">02　氣象站的台呼</a>
+<a href="angel-fm-platform.html#cue=20">03　水壺的哨音</a>
+</nav>
+<p>連結只標明公開集數和第幾句，不包含你的身分、搜尋詞、檔名、語速和私人書籤。收件人免登入，按播放才會載入聲音。本集離線版只找該集，三集離線版可以跨集搜尋。複製的公開連結需連網開啟。</p>
+</details>
+<details id="repeat">
+<summary>重聽一句台詞，跟著角色練習</summary>
+<p>打開任一集，在「找台詞與音效」下面展開「選段重聽」。從某一句的連結進入時，第一次展開就會選到那一句。也可以按「選播放位置附近的一句」，或調整起訖句，先讀一遍選到的對話。</p>
+<p>選擇播放 1、2、3 或 5 次。想跟讀，可在兩次播放之間留 2 秒或 5 秒。按「播放選段」才載入音檔。跟讀時不開啟麥克風、不錄音，也不呼叫 AI。</p>
+<p>想練習不連續的句子，先在「逐句收聽」按星號，再選「逐句重聽星號標記」。會依本集原順序逐句播，每句都播放選定的次數。無法使用標記儲存時，還是能選起訖句。</p>
+<p>手動換位置、暫停、收起面板、切換分頁或換集會結束重聽。開始重聽也會取消原本的自動連播。完成後停在選段結尾。收聽次數和間隔只在這次閱讀有效。</p>
+<nav class="links" aria-label="開始選段">
+<a href="angel-fm-platform.html#cue=37">從《開往下一頁》第 37 句練習</a>
+</nav>
+</details>
+<section id="platform">
+<h2>03　開往下一頁</h2>
+<p>「想再聽一次，末班車進站的聲音。」郵差接到一張點歌單，可是車站六年前就改成了圖書館。館員借了他一枚日期章、一台推書車，還有一壺快燒開的水。</p>
+<nav class="links" aria-label="開往下一頁">
+<a href="angel-fm-platform.html">聽三人廣播劇與逐句字幕</a>
+<a href="../os/air/platform.mp3" download="開往下一頁・有聲版.mp3">下載三人 MP3 ↓</a>
+<a href="angel-fm-platform.srt" download="開往下一頁・有聲版.srt">下載三人字幕 ↓</a>
+</nav>
+<p class="note">3 分 12 秒，三個中文 AI 聲線演出。想聽他們怎麼把聲音拼成火車？試試 1:36 的「留一個空拍」。42 段字幕也標了音效，播放不需模型額度。</p>
+</section>
+<section id="weather">
+<h2>02　三點，山頂有海</h2>
+<p>海邊的郵差撿到一架紙飛機。上面寫著「下午三點，山頂有海」。他打給山頂氣象站，才知道預報稿還沒寫。</p>
+<nav class="links" aria-label="三點，山頂有海">
+<a href="angel-fm-weather.html">聽雙人廣播劇與逐句字幕</a>
+<a href="../os/air/weather.mp3" download="三點，山頂有海・有聲版.mp3">下載雙人 MP3 ↓</a>
+<a href="angel-fm-weather.srt" download="三點，山頂有海・有聲版.srt">下載雙人字幕 ↓</a>
+</nav>
+<p class="note">3 分 12 秒，氣象員和郵差由兩個中文 AI 聲線演出。點選一句可從那裡開始聽。每集的星號和「記住這裡」分開保存，切換集數時會保留語速。用「開啟上一集」或「開啟下一集」換集，不會立刻播放。</p>
+</section>
+<section>
+<h2>01　潮線郵局</h2>
+<p>把一枚車票寄給大海，誰會回信？全長 3 分 12 秒。選有聲版，聽中文 AI 旁白、雨滴、列車和海浪，點句子就能跳到那裡。也能只聽四首原創配樂、讀故事字幕。</p>
+<nav class="links" aria-label="有聲版">
+<a href="angel-fm-story.html">聽有聲版與逐句字幕</a>
+<a href="../os/air/letters.mp3" download="潮線郵局・有聲版.mp3">下載有聲 MP3 ↓</a>
+<a href="angel-fm-story.srt" download="潮線郵局・有聲版.srt">下載逐句字幕 ↓</a>
+</nav>
+<div class="note" id="portable">
+<p>免登入開啟有聲版，按「製作本集離線版」或「製作三集離線版」，完成後再按「下載單檔 HTML」。檔案包含聲音、字幕和播放器，本集約 5.2 MB，三集約 15.4 MB。請用瀏覽器開啟。若手機只能預覽，請直接下載 MP3。</p>
+<p>三集版從第一集開始，可離線跨集搜尋和連播。製作時需載入約 11.5 MB。完成第一集後可按「暫停」，或在斷線後從未完成的那集重新下載。想繼續製作請保留原頁面。按「取消」、清除暫存、換集、重新整理或關閉都會清除製作進度。</p>
+</div>
+<p class="note">在第一集或第二集勾選「播完自動接下一集」，只會再播一集。想從頭聽到尾，請在第一集加勾「第三集也接著播」。全三集 9 分 36 秒，約 11.5 MB。每集播完才會載入下一集。切換應用或隱藏分頁後，請重新勾選。手動選取本機檔案或使用隨行收聽時只播放目前這一集。</p>
+<p class="note">進入「ANGEL.NET → 直播 → 電台」也能收聽三集。按星號標記句子，或按「記住這裡」。餘溫內的標記跟著目前身分，這個網頁的標記留在瀏覽器。沒有按下儲存就不會記錄位置。</p>
+<nav class="links" aria-label="收聽及改編潮線郵局">
+<a href="angel-fm-player.html">配樂與字幕版</a>
+<a href="angel-fm-player.html" download="ANGEL FM 隨身聽.html">下載隨身聽 ↓</a>
+<a href="angel-fm-example.fm.json" download="潮線郵局.fm.json">下載節目稿 ↓</a>
+<a href="angel-fm-example.srt" download="潮線郵局.srt">下載字幕 SRT ↓</a>
+</nav>
+<h3 id="voice">試做自己的有聲版</h3>
+<p>下面是《潮線郵局》的中文 AI 旁白，每段都能單獨下載。到「配樂與字幕版 → 我的節目 → 製作整集 WAV 音檔」，展開「加入自己的旁白」。選段落、按「選取音檔」，加入相同編號的音檔。想先試做第一段也可以。</p>
+<nav class="links" aria-label="四段中文 AI 旁白">
+<a href="angel-fm-takes/letter-1.wav" download="01-雨巷散步.wav">01 雨巷散步 ↓</a>
+<a href="angel-fm-takes/letter-2.wav" download="02-第一班晨車.wav">02 第一班晨車 ↓</a>
+<a href="angel-fm-takes/letter-3.wav" download="03-潮池倒影.wav">03 潮池倒影 ↓</a>
+<a href="angel-fm-takes/letter-4.wav" download="04-海岸訊號.wav">04 海岸訊號 ↓</a>
+</nav>
+<p class="note">每份 WAV 約 1.2～1.8 MB，已含停頓。開始時間維持 0 秒就能配合逐句字幕。按「準備含旁白的 WAV」再試聽，滿意後下載。示範旁白保留人聲和停頓。想聽雨聲和海浪，請播放上方的有聲版。</p>
+<p class="note">隨身聽也能開啟你自己的節目稿。檔案只在本頁讀取，不會上傳。若手機無法選檔，展開「用文字匯入或複製節目稿」，貼上整份 JSON 即可。</p>
+</section>
+<h2>從哪一首開始？</h2>
+<ol class="chapters">
+<li><a href="angel-fm.mp3#t=0"><span>01</span><b>雨巷散步</b><time>0:00</time></a></li>
+<li><a href="angel-fm.mp3#t=48"><span>02</span><b>第一班晨車</b><time>0:48</time></a></li>
+<li><a href="angel-fm.mp3#t=96"><span>03</span><b>潮池倒影</b><time>1:36</time></a></li>
+<li><a href="angel-fm.mp3#t=144"><span>04</span><b>風箏越過山</b><time>2:24</time></a></li>
+<li><a href="angel-fm.mp3#t=192"><span>05</span><b>午夜留聲機</b><time>3:12</time></a></li>
+<li><a href="angel-fm.mp3#t=240"><span>06</span><b>植物睡前</b><time>4:00</time></a></li>
+<li><a href="angel-fm.mp3#t=288"><span>07</span><b>近地軌道</b><time>4:48</time></a></li>
+<li><a href="angel-fm.mp3#t=336"><span>08</span><b>紙飛機</b><time>5:36</time></a></li>
+<li><a href="angel-fm.mp3#t=384"><span>09</span><b>海岸訊號</b><time>6:24</time></a></li>
+</ol>
+<section>
+<h2>在餘溫裡收聽</h2>
+<p>從「ANGEL.NET → 直播 → 電台」進入。點《晴雨之間》就能聽九首原創曲，不必先開台，也不會使用模型額度。</p>
+<details id="mixdown">
+<summary>把歌單接成一條音檔</summary>
+<p>試試下方的兩首歌。先按「套用歌單」，再往下展開「整份歌單存成音檔」。也可以切換到「我的收藏」或「全部曲目」，按清單順序製作。</p>
+<nav class="links" aria-label="轉場示範歌單">
+<a href="angel-fm.html#mix=FM1-91">用海岸訊號和雨巷散步試做</a>
+</nav>
+<p>選「輕量」及「淡出淡入 4 秒」，確認畫面列出兩首、1:32 和約 4.4 MB。按「製作歌單 WAV」。完成後點第二首，從換曲前兩秒開始試聽。第 44 秒開始換曲，第 46 秒換曲名，第 48 秒只剩雨巷散步。</p>
+<p>也能選直接接續、2 秒轉場或立體聲。下載 WAV 和同名的曲名字幕 SRT 後，可用支援外掛字幕的播放器開啟。手機若只開啟播放器，可用系統的儲存功能。</p>
+<p>合成只用本機的原創配樂。完成前請留在畫面。換歌單、改選項或收合會清除暫存，下載好的檔案仍在。手機記憶體不足時，先用輕量音質或減少曲數。</p>
+</details>
+<details id="mix">
+<summary>自己排歌，帶去另一台手機聽</summary>
+<p>打開《晴雨之間》，展開「自排歌單」，逐首加入或按「加入收藏曲」。用上下箭頭排好順序，按「套用歌單」，再選第一首播放。切回「全部曲目」後，可以按「自選」回到剛排好的曲目。</p>
+<nav class="links" aria-label="試聽自選曲序">
+<a href="angel-fm.html#mix=FM1-91">海岸訊號 → 雨巷散步　1:36</a>
+<a href="angel-fm.html#mix=FM1-528">午夜留聲機 → 第一班晨車 → 紙飛機　2:24</a>
+</nav>
+<p>開啟連結只會預覽。按「套用並播放」才開始。想留給自己或朋友，按「歌單碼與下載」。歌單碼像 <b>FM1-91</b>，標示第九首接第一首。分享連結只含曲序，沒有帳號、收藏、字幕或播放位置。請自行決定是否傳給別人。</p>
+<p>關閉電台前，保留歌單碼或下載 .fm.json。之後用「貼上歌單」貼入歌單碼或完整檔案文字，也能按「讀取檔案」。若已有自排歌單，核對後按「加到末尾」，同一首只會保留第一次。每首 48 秒，九首共 7 分 12 秒。</p>
+<p>在餘溫裡，還能按「餘溫檔案」選一份現有節目，只取配樂。按「另存到餘溫」並命名後會新增私人歌單。遇到同名請改用新名字。若開啟雲端備份，歌單可能一併備份。</p>
+</details>
+<details id="offline">
+<summary>出門前，先把廣播劇存進手機</summary>
+<p>在餘溫電台打開《潮線郵局》、《三點，山頂有海》或《開往下一頁》，按「儲存這集」。等到顯示「已儲存本集」再斷網。若提示「隨行收聽尚未備妥」，可以留在本頁離線聽，出門前請連網重新開啟餘溫準備隨行播放器。每集約 3.8 MB，可以中途取消。三集都存好後，回第一集勾選「播完自動接下一集」和「第三集也接著播」，就能離線連播。</p>
+<p>想邊聽邊寫筆記，按「隨行收聽」，再按播放。預設播到本集結束。要離線連播，請先分別儲存想聽的每一集，再在隨行播放器選擇「播到」哪一集。出門前請確認餘溫更新完成，並在同一個瀏覽器試一次離線開啟。如果瀏覽器不支援離線儲存，請改用上方的 MP3 下載連結。</p>
+<p>只有三集公開音檔會存進共用空間。書籤、收聽位置和你選取的檔案都不會混進去。在共用裝置按「移除離線音檔 → 確認移除」會移除這個瀏覽器裡所有帳號共用的這一集。裝置空間不足、清除瀏覽資料或關閉私密視窗也可能移除副本。</p>
+</details>
+<details id="crew">
+<summary>和同一群人再主持一場</summary>
+<p>在群組電台接受「文字共同主持」後，想下次再合作，可以按「我願意再搭檔」。只有群主能看到這份意願。群主在這次主持席到期前按「加入固定班底」，雙方確認後才會記住。每個群組最多十二位固定搭檔。</p>
+<p>下次開台，群主按「邀請共同主持」或「邀請多人主持」，已確認的班底會排在前面。請核對暱稱和識別碼尾六碼。這一場仍須重新邀請、由本人接受。</p>
+<p>不在直播也能從「我的節目單 → 我的固定班底」查看。群主能「移出班底」，搭檔可「退出班底」。如果想讓本場也停止發稿，請另外按「結束共同主持」。</p>
+<p>一次主持席只能提出一次。沒有確認就不會加入，搭檔也能收回意願。名單只對雙方顯示。若關閉訊息或邀請、解除好友、封鎖、禁言、離群或換群主，受影響的紀錄會移除。</p>
+</details>
+
+<details id="shifts">
+<summary>先問固定搭檔，哪一場有空？</summary>
+<p>群主在「真人群聊 → ＋ → 群組電台」預告一場未來的節目。打開這一場，在「班底排班」核對暱稱和識別碼尾六碼，按「詢問時間」。同一場最多三人，等回覆也占一個名額。</p>
+<p>搭檔在節目單找到「排班待回覆」，進入「查看排班」。確認時間、群組和主持人後，可按「答應排班」或「婉拒排班」。答應後，開播前仍可「撤回排班」。群主可以收回詢問或取消排班。結束後這一場不再詢問。</p>
+<p>只有雙方看得到這筆回覆。沒有群聊訊息，也不會替你新增行事曆項目。到預告時間或提早開播，未回覆的詢問就會失效。開播後，已答應的搭檔會優先列在邀請名單。群主仍要重新邀請，搭檔也要接受才能共同主持。</p>
+</details>
+
+<details id="agenda">
+<summary>同時參加幾個群，怎麼看哪天有排班？</summary>
+<p>在「群組電台 → 我的節目單」按「我的排班」。即使從單一群組進來，也能依裝置時間看到各群尚未開播的場次。可選「我主持」「排班待回覆」或「已答應排班」，每頁 12 場。</p>
+<p>「同一分鐘另有已排定的節目」代表你在這一分鐘還有其他自己主持或答應的場次。只核對開播時間，不會讀取私人行事曆或猜測結束時間。回覆前可以打開兩場看看，系統不會自動替你拒絕。</p>
+<p>打開節目可回覆排班。返回時會回到剛才的頁面和篩選。預定時間已到但尚未開始的節目，會顯示「待開播」。開播、取消或自己失去參加資格後，就會從排班中移除。</p>
+<p>想留一份提醒，可在節目內按「加入行事曆」再確認。這份待辦留在你的餘溫工作空間，重複加入不會多一筆。排班取消後，這份副本仍會保留。</p>
+</details>
+
+<details id="questions">
+<summary>怎麼向主持人提問，或找回已回答的問題？</summary>
+<p>從「真人群聊 → ＋ → 群組電台」進入直播。在留言框選「提問」再送出。和一般留言一樣，原群友可以回看，請勿留下個人資料。</p>
+<p>在「現場留言」或散場後的「節目紀錄」按「提問箱」，可切換「所有提問」「待回答」「已回答」「我的提問」。每頁 12 題，最新的在上方。兩人同名時，請核對題號與原文。在單則提問的更多選單按「查看提問」，就能只看這題和答覆。</p>
+<p>散場後，按「跳到提問」或「跳到答覆」會停在那一段，方便看前後的發言。按播放才繼續。按「回到提問箱」可回到同一頁，會重新核對當前權限。</p>
+<p>只有這場的原主持人能在直播中按「回答這一題」。寫好後按「核對答覆」，確認題號、內容和要公開的文字，最後按「確認公開答覆」。只播出答覆，不會自動複製問題或呼叫 AI。若送出後斷線，請按「重試」查收同一筆答覆。</p>
+<p>撤回答覆會讓原本的提問回到「待回答」。撤回提問會解除配對，已公開的主持稿仍在。需要刪除答覆時，由原主持人在那則主持稿的更多選單撤回。若權限或內容有變化，請依提示重新整理。未送出的答覆不會跨裝置儲存。</p>
+</details>
+
+<details id="letters">
+<summary>請自己的角色回覆聽眾</summary>
+<p>開播後，原主持人在「提問箱 → 待回答」核對題號，按「角色回信」。選一位能參加群聊的角色，決定要用既有稿件或寫一段新稿。</p>
+<p><b>想直接選一句</b>　選「選取本機電台的一段稿件」，從這位角色的節目裡選一段。先讀過並修改，這條路徑不會呼叫模型。若原稿已移除，要重新選取。</p>
+<p><b>想寫一段新的</b>　選「請角色撰寫主持稿」，用自己的話填「回信重點」，也可帶入並修改角色設定摘要。不要貼上聽眾的原文、姓名或私人資料。「預覽模型輸入」會顯示服務、指令和素材。原題、群友名單和私聊不會自動帶入。</p>
+<p>按「確認生成一次」才會送給模型，可能計費。生成後仍能修改或關閉。按「核對答覆」可看到題號、AI 署名和公開文字。確認無誤後，按「確認公開答覆」，以主持人的名片播出。收聽者可在「我的提問」看到回信。</p>
+<p>提問撤回、角色變更或節目結束，請重新核對。已公開的答覆要另外撤回。若只遺失發布回執，按「重試」即可，無須重新生成。</p>
+</details>
+
+<details id="bookmarks">
+<summary>把群組電台的一句話或一首歌存成私人書籤</summary>
+<p>在「已結束的群組電台 → 節目回看」找一段文字或播過的歌。按「私人書籤 → 記住這裡」。每場最多 12 個，只有你自己的帳號能讀取。群友不會收到通知。</p>
+<p>用另一台裝置登入同一個餘溫帳號，回到同一場節目，打開「私人書籤」。點選一筆就會跳到原處，按播放才繼續。文字從段落開頭讀起，音樂能停在一首歌中的指定位置，即使同首歌播了兩次也能分開保存。</p>
+<p>要調整位置，移到同一次播放的另一秒，按「更新書籤到這裡」。若兩台裝置同時更改，較晚的操作會提示「重新讀取」。遇到斷線可以先重新讀取，或重試同一筆操作。</p>
+<p>原文撤回後，連結它的書籤也會移除。封鎖後看不到的段落暫時隱藏，仍占名額。按「移除」可單筆刪除，也能「清空本場書籤」，兩者都要確認。退出群組會移除你在這個群組裡的回看書籤。</p>
+</details>
+
+<details id="review">
+<summary>回看群組電台，直接找到一句話或一首歌</summary>
+<p>從「真人群聊 → ＋ → 群組電台」打開已結束的一場，按「節目回看」。預設停在開場。想跳過聽眾留言可以選「主持與配樂」，只想重聽歌就選「只聽配樂 → 開啟配樂並播放」。</p>
+<p>按「找段落」，輸入一句台詞、暱稱或曲名。也能篩選「角色串場」「提問」「點歌」或「已播曲目」。要找歌名時，記得有人點過的歌不一定播過。點一下結果，播放器會停在那一段，按「播放」再繼續。</p>
+<p>讀稿速度有 1、1.5 和 2 倍。配樂保持原速，只收錄當時播過的部分。拖動回看進度會暫停，在鍵盤上用方向鍵可移動一秒。時間軸省略空檔，與直播長度可能不同。</p>
+<p>回看需要連線。搜尋不會把關鍵字送到群組、伺服器或模型。看不到被撤回或封鎖的內容，收到權限或紀錄變更時會關閉回看。節目沒有語音錄音。</p>
+</details>
+
+<details id="carry">
+<summary>邊寫筆記邊聽？打開「隨行收聽」</summary>
+<p>時刻電台可在隨行視窗裡切台、「本段重聽」或「跟上現在」。切台後請重新按收聽，按「結束收聽」會釋放音訊。選台不會建立其他聯機房間。</p>
+<p>在餘溫裡開啟《潮線郵局》、《三點，山頂有海》、《開往下一頁》或《晴雨之間》。選一段，按「隨行收聽」。原播放器會先暫停，按「播放」從剛才的位置接著聽。按「收合」就能切到備忘錄或聊天。</p>
+<p>點上方的音樂圖示回到播放器，長按可以暫停或停止。關閉靈動島時，點浮在畫面上的曲名。想播完一段就停，在「自動停止」選「本段結束」。也可選 1、3、5 分鐘。</p>
+<p>從第一集或第二集開始時，在「播到」選擇最後想聽的那一集。不選就只播本集。按「收合」後仍可換集，從上方播放器可調整連播終點。換集會沿用語速，不會重新計時。「本段結束」會優先停止。</p>
+<p>換集時才載入下一集，已儲存的原版優先。如果中途連不上，按「重試」會接著開啟同一集。切到瀏覽器的其他分頁時會暫停。</p>
+<p>故事會用原版 MP3 和選好的語速。已儲存的集數可以離線聽，其他集數需要連線，每集約 3.8 MB。選集使用本機合成。隨行只播選定的全部曲目、收藏或自選歌單。當前曲目在清單內時會接續播放，否則從第一首開始。依序播到歌單結尾就停止，原本的循環、隨機和定時不會套用。選用本機檔案時，只能留在故事頁收聽。</p>
+<p>只有本次收聽有效。瀏覽器分頁隱藏時暫停，回來要手動按播放。換帳號、重載或按「結束收聽」就會關閉。不會把曲名送給角色，也不會改動書籤。</p>
+</details>
+<details id="relay">
+<summary>讓角色接話，做一集「角色接力特輯」</summary>
+<p>打開自己角色主持的電台，選「角色接力特輯」。填一個主題，例如「沿著河岸收集聲音」。安排 2 到 4 位自己的角色，每人配一首不同的原創曲。可按「從常用搭檔選人」，本站主持人固定開場。</p>
+<p>按「核對人選與第一棒」看資料和模型。每位只收到自己的簡介、語氣、興趣、主題和本段音樂線索。接棒時也會送出上一句字幕。展開「查看這一棒的提示與資料」能讀到實際內容。</p>
+<p>按「確認生成這一棒」才會用 1 次電台額度。每一棒都會等你確認，失敗或取消也可能計費。全程有 15 分鐘，每集最多額外重試兩次。中途想停可按「停止這次生成」。切到別的應用或關閉面板會放棄未完成的稿件。</p>
+<p>剛寫完的句子想換個說法？按「修改第 1 棒字幕」可以自己改，不扣電台次數。按「套用修改，回到核對」，下一位會看到新句子。交棒後不能再改前面的字幕，最後一棒則可在存檔前修改。</p>
+<p>看完整集，再按「確認儲存這一集」。回到節目單點播放，會聽到配樂，畫面顯示誰在說話。這個模式不朗讀、不自動發文，也不寫入角色記憶。若有人被封鎖、移除或更換，整集會隱藏。</p>
+</details>
+<details id="partners">
+<summary>常和同一組角色聽歌？存一組常用搭檔</summary>
+<p>開啟一個角色主持的電台，按「和角色一起聽」。依喜歡的順序勾選 2 到 4 位自己的角色，點「常用搭檔 → 記住這組」。每個身分最多保留 12 組。</p>
+<p>換另一台時，在「和角色一起聽 → 常用搭檔」按「選用這組」。回到選人畫面後可以再調整。只有人選和順序會帶過去。原創合聽的短評額度、記憶和曲目仍由你當場決定，選名單不會播放或呼叫模型。</p>
+<p>有人休息、被封鎖或靜音時，整組會暫時隱藏姓名。等角色方便時按「重新整理」。按「移除」再確認只會移除這組搭檔，角色和過往紀錄都保留。</p>
+</details>
+<details id="shelf">
+<summary>忘了在哪一台聽過？跨台搜尋與續聽</summary>
+<p>如果已經有電台，在電台首頁選「跨台搜尋與續聽」。按「接著聽」看還沒播完的節目。也能看不同電台的「書籤」與「稍後播放」，或選「跨台搜尋」，輸入記得的一句話、歌名、歌手、電台或主持人。</p>
+<p>用「節目類型」縮小範圍。按「開啟第 2 段」會先顯示那一段的內容。在電台裡按「從第 2 段播放」才會開始。如果開啟時內容已更動，回到清單按「重新整理」。</p>
+<p>停播電台的舊節目仍能查到。封鎖的主持人和最近刪除的節目不會顯示。暫停進度記錄的電台不列在「接著聽」，手動書籤會保留。要更改待播順序，請到該台的「我的收聽」。</p>
+</details>
+<details open>
+<summary>自己主持或改編《潮線郵局》</summary>
+<p>按「開電台 → 自己主持」，為電台取名後開台。也能打開你已建立、尚未停播的電台。選「自編節目」，每段填字幕或選一首配樂，最多 12 段。</p>
+<p>想改編時，按「匯入節目檔」選取上面的 .fm.json，或用「貼上或複製稿件」。先核對再確認取代，已有草稿可先匯出保留。</p>
+<p>按「預覽節目 → 從頭試播」，滿意後「確認加入節目單」。成品只在自己的電台播放，不會自動發到群組。自編不使用模型額度。角色主持的生成節目另計。</p>
+<p>草稿自動存在目前身分。另存到「虛擬檔案」會新增獨立副本，若開啟雲端備份也可能一併保存。下載稿件及字幕前，請先檢查有沒有私人內容。</p>
+</details>
+<details>
+<summary>和兩到四位角色一起聽原創曲</summary>
+<p>打開角色主持、還在開播的電台，按「和角色一起聽」，選自己的 2 至 4 位角色，再按「選原創曲一起聽」。不需要網易雲歌單。試聽 8 秒後，點選喜歡的曲子。每首 48 秒，依點選順序連播。</p>
+<p>預設只聽音樂。想看角色短評，先選次數上限，再按「核對一起聽」。確認每位角色的資料和模型後，按「確認並播放」。每次只送出正在發言的角色資料、當前曲目提示和同曲先前的 AI 短評。每場最多 6 次，失敗和取消也算一次。</p>
+<p>「一起聽的紀錄」預設不寫入角色聊天室。選「儲存曲名與聆聽時間」後，結束時只記聽滿 10 秒的歌，依設定寫入角色記憶。電台裡已送出的文字仍會保留。原創合聽是自己的角色音樂房，想邀真人好友請開群組電台。</p>
+</details>
+<details>
+<summary>把收藏和私人歌單帶進合聽</summary>
+<p>按「選原創曲一起聽」後，選「從收藏選歌」就能帶入餘溫內《晴雨之間》裡按過愛心的歌，依專輯排序。免登入播放器的收藏另外保存。也能按「從私人歌單或節目選歌」，打開餘溫虛擬檔案裡的 .fm.json。</p>
+<p>核對歌名和順序。純文字段落會略過，重複的歌只取第一次。已有選曲時，按「確認接在後面」可保留原順序並補上新歌，按「以這份取代本場選曲」則重新開始。原檔和收藏都會保留。</p>
+<p>在「調整順序」選一首歌，按「上移」「下移」或「移除」。按「另存私人歌單」，輸入新檔名再「確認另存」。只會存名稱和曲序，角色、短評、字幕和留言都不會寫入。開啟雲端備份時，歌單可能一起備份。</p>
+</details>
+<details>
+<summary>讓角色主持一集原創配樂特輯</summary>
+<p>到「ANGEL.NET → 直播 → 電台」，打開自己角色主持的電台。按「原創配樂特輯」，從「聲音散步」「靈感練習」「聲音明信片」選一種。主題可以留白。</p>
+<p>從九首原創曲裡選一至三首，每首可先試聽 8 秒。按「核對特輯內容」查看將用到的角色資料、曲目、主題和模型。想換一首或不想送出這些內容，按「回去調整」。</p>
+<p>只有「確認生成 1 集」才會為特輯呼叫一次模型。失敗或取消也可能計入用量。完成後請在個人節目單按播放。這一集有 AI 串場字幕與配樂，不會朗讀，也不會自動發到群組。</p>
+</details>
+<details>
+<summary>從角色節目的某一段接著聽</summary>
+<p>進入已有節目的電台，在「我的收聽」用歌名、歌手、節目名或主持稿搜尋，點想聽的段落，例如「從第 2 段聽」。播放時按「加入書籤」，之後就能從該段開頭重聽。</p>
+<p>一般角色節目與深夜故事請逐集選擇。新寫一集會使用模型額度，朗讀也可能另計。</p>
+</details>
+<details>
+<summary>讓自編節目和角色特輯接著播</summary>
+<p>在同一個電台的節目單按「稍後播放」。打開「我的收聽 → 稍後播放」，用「往前」「往後」調整順序。按「預覽原創連播」檢查本輪時間、曲目數和略過的集數，再按「開始連播」。</p>
+<p>每輪最多 12 集，超過可以先選「下一組」。只播放本機字幕和原創配樂。一般節目和故事仍會留在清單裡。連播不會生成新稿、使用朗讀或到外部搜歌。</p>
+<p>「上一集」「下一集」能整集跳轉，暫停後可繼續。播完一輪或按「停止連播」就結束，清單會保留。需要定時停止可先設定「睡眠定時」。離開電台或切到背景時會停止連播，回來請自行選擇是否重開。</p>
+</details>
+<details>
+<summary>把自編內容播給群友</summary>
+<p>在個人電台的「自編節目」選「另存到虛擬檔案 → 確認另存」。編輯中的草稿會保留，檔案是獨立副本。</p>
+<p>按「前往群組電台」，或從「真人群聊 → ＋ → 群組電台」進入。原主持人開播後，按「自編節目」，選節目檔和段落。核對群名、節目、字幕及配樂，移除私人資訊後才按「確認播出這段」。群友可以收聽與回看這一段。</p>
+<p>選了配樂會在兩秒後換曲，保留原來的待播清單。其餘段落不會自動播出。若核對時改過檔案或有人進出，請重新選段。</p>
+</details>
+<details>
+<summary>和群友一起點歌</summary>
+<p>在「真人群聊 → ＋ → 群組電台」進入群主開的節目。想一起聽時，自己按「開啟配樂」。點歌附言會給群友看。</p>
+<p>在點歌、選曲或待播清單裡，按「試聽 8 秒」。只有你聽得到，隨時能按「停止試聽」。原本有開配樂會接回現場，原本沒開就回到安靜。</p>
+<p>原主持人用「播放曲目 → 加入待播 → 開始連播」安排曲目。直播還需要連網，兩個獨立播放器都不會接上群組。</p>
+</details>
+<details id="section">
+<summary>先試聽一段旁白，再下載整集 WAV 和同步字幕</summary>
+<p>在自己的電台節目單，找到自編節目或原創配樂特輯，按「匯出本集」。核對檔名、段落與字幕。選「手機版」可節省空間，或選「立體聲」。按「準備 WAV 音檔」，完成後可試聽。按「下載 WAV」與「下載字幕 SRT」分別保存。</p>
+<p>免登入也能用。開啟上方的「配樂與字幕版」，在「我的節目 → 製作整集 WAV 音檔」選品質。可以用《潮線郵局》或自己的 .fm.json。製作中請保持頁面開啟。</p>
+<p>預設只匯出原創配樂，純字幕段落會留白。全篇只有文字也能加入旁白後匯出。按「加入自己的旁白」，每段選一份有權使用的音檔，長度不要超過段落。可用單音軌的 M4A（AAC-LC）、MP3 或 16 位元 PCM WAV。瀏覽器無法解碼時請改用 WAV。拖曳「開始時間」，選擇旁白期間的配樂音量。按「準備含旁白的 WAV」再試聽。</p>
+<p>調好進場時間和配樂音量，按「準備本段試聽 → 試聽本段」。從旁白前一秒開始，若不足一秒則從段首開始。按「回到進場前」重聽。修改設定後請重新準備。試聽不會下載檔案，按「準備含旁白的 WAV」才會製作整集。</p>
+<p>如果選錯檔案，按「取消讀取」，先前的旁白會保留。不會上傳音檔或把旁白寫進稿件。換節目或關閉匯出頁面後需重新選取。只有匯出的 WAV 會含旁白。若手機預覽無法下載，請用瀏覽器開啟。</p>
+</details>
+<details>
+<summary>投票選下一首歌</summary>
+<p>從「真人群聊 → ＋ → 群組電台」進入直播。原主持人按「聽眾選歌 → 發起選歌」，勾選二至四首原創曲，再按「開始投票」。</p>
+<p>聽眾按「查看選歌」，先按曲名旁的「試聽 8 秒」比較。試聽不會改動勾選或送出票。選一首並按「確認投票」。每人一票，收票前可改票或撤回。收票後只列各曲票數，小群組仍可能猜出個人選擇。</p>
+<p>原主持人按「管理選歌 → 收票並公布」，確認後點「查看結果」。可選一首最高票歌曲「加入待播」，同票時也只能選一首。歌曲會排在隊尾，不會插播。若尚未播放，請到「待播清單」按「開始連播」。</p>
+</details>
+<details>
+<summary>一次排入多首配樂，或另存私人歌單</summary>
+<p>原主持人進「群組電台 → 自編節目」，選一份虛擬檔案，按「從這份節目選配樂」。勾選後按「核對曲單」，確認群組、節目和順序。按「確認加入待播」才會把曲目排到隊尾。只加入原創配樂，檔名與字幕不傳到群組。</p>
+<p>想留起來下次聽，在「待播清單 → 另存私人歌單」核對目前和接下來的歌，取名後按「存入虛擬檔案」。這份 .fm.json 只包含你取的名稱和選曲。重名時請改名另存。</p>
+<p>再到自己的「自編節目 → 從虛擬檔案匯入」。先保存想保留的舊稿，再確認取代草稿。也可匯出節目檔，交給上方的隨身聽開啟。</p>
+</details>
+<details>
+<summary>讓角色介紹一首群組電台的歌</summary>
+<p>原主持人或已接受邀請的文字搭檔，在「待播清單」找到正在播放或排隊的歌，按「用這首寫串場」。也能從「查看結果」介紹已採用的歌。</p>
+<p>選一位自己的角色，試聽配樂。可補上主題、寫說話習慣或按「帶入角色設定摘要」。按「預覽模型輸入」核對角色、曲名、曲風、文字和模型。群友名單、留言和票數不會自動帶入。</p>
+<p>按「確認生成一次」才會使用模型，可能計費。讀過並修改文字後，按「發布到本場節目」才會讓群友看到。這段是 AI 文字主持，沒有旁白，不會操作全場播放。</p>
+</details>
+<details>
+<summary>管理聽過的紀錄</summary>
+<p>角色節目預設會記錄播放進度。到「我的收聽 → 紀錄設定」可暫停記錄，或確認清除這個電台的收聽歷史。書籤與稍後播放會保留。</p>
+<p>原創電台預設不記住位置，勾選後才會儲存。取消勾選即清掉上次的位置。餘溫內的收藏跟著目前身分，獨立播放器的收藏只存在瀏覽器。這個指南不記錄播放進度。</p>
+</details>
+</section>
+<footer><span>WARMTH　·　ANGEL.NET</span><a href="../?v=1621">回到餘溫 ↗</a></footer>
+</main>
+<script>
+(function(){
+  const subscription=document.getElementById('podcast');
+  const copy=subscription.querySelector('button');
+  const field=subscription.querySelector('textarea');
+  const result=subscription.querySelector('[role=status]');
+  copy.hidden=false;
+  copy.addEventListener('click',async()=>{
+    if(copy.disabled)return;
+    copy.disabled=true;
+    try{
+      await navigator.clipboard.writeText(field.defaultValue);
+      result.textContent='已複製公開網址。請到 Podcast 播放器貼上並確認訂閱。';
+    }catch{
+      result.textContent='手機無法自動複製。請長按網址，選擇「複製」。';
+      if(subscription.open&&!document.hidden){field.focus();field.select();}
+    }finally{copy.disabled=false;}
+  });
+  function showGuide(){
+    const section=document.getElementById(location.hash.slice(1));
+    if(section?.tagName!=='DETAILS')return;
+    section.open=true;
+    section.scrollIntoView({block:'start'});
+  }
+  showGuide();
+  window.addEventListener('hashchange',showGuide);
+  const audio=document.getElementById('music'),now=document.getElementById('now');
+  const rows=Array.from(document.querySelectorAll('.chapters a'));
+  const fallback=()=>{now.textContent='請試試下載 MP3 或進入原創電台';};
+  if(!audio.canPlayType('audio/mpeg')){fallback();return;}
+  const button=document.querySelector('.play');
+  button.hidden=false;
+  button.addEventListener('click',function(){
+    if(!audio.paused&&!audio.error){audio.pause();return;}
+    if(audio.error)audio.load();
+    const task=audio.play();
+    if(task)task.catch(fallback);
+  });
+  const begin=row=>Number(row.hash.slice(3));
+  let epoch=0,pending=null;
+  function sync(){
+    const active=!audio.paused&&!audio.error;
+    button.setAttribute('aria-pressed',String(active));
+    button.setAttribute('aria-label',active?'暫停選集':'播放選集');
+    if(audio.error){fallback();return;}
+    if(pending!==null)return;
+    let row=rows[0];
+    for(const a of rows)if(audio.currentTime>=begin(a))row=a;
+    for(const a of rows)a.setAttribute('aria-current',String(a===row&&!audio.ended));
+    now.textContent=audio.ended?'已播完':(audio.paused?'暫停 · ':'')+row.querySelector('b').textContent;
+  }
+  for(const t of ['timeupdate','play','pause','ended','error'])audio.addEventListener(t,sync);
+  function seek(){
+    if(pending===null)return;
+    audio.currentTime=pending;
+    pending=null;
+    sync();
+  }
+  audio.addEventListener('loadedmetadata',seek);
+  for(const row of rows)row.addEventListener('click',function(e){
+    if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.button!==0)return;
+    e.preventDefault();
+    const token=++epoch;
+    pending=begin(row);
+    now.textContent='載入 '+row.querySelector('b').textContent+'…';
+    if(audio.readyState>=1)seek();
+    else if(audio.error)audio.load();
+    const task=audio.play();
+    if(task)task.catch(()=>{if(token===epoch)fallback();});
+  });
+})();
+</script>
+</body>
+</html>

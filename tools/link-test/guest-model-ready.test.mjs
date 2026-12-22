@@ -4,13 +4,13 @@ import {readFileSync} from 'node:fs';
 
 const code=readFileSync(new URL('../../yw-official.js',import.meta.url),'utf8');
 function start(){
-  const store=new Map(),events=[],providers=[];
+  const store=new Map(),events=[],providers=[],timers=new Map(),automatic=[];
   let current='owner',health=0,reads=0,writes=0,release,reply,ready=true;
   const gate=new Promise(resolve=>{release=resolve;});
   const response=new Promise(resolve=>{reply=resolve;});
   const ctx=vm.createContext({
     URL,Request,Response,TextDecoder,TransformStream,AbortController,Headers,
-    setTimeout(){},clearTimeout(){},setInterval(){},addEventListener(){},
+    setTimeout(fn,ms){timers.set(ms,fn);},clearTimeout(){},setInterval(fn,ms){if(fn.name==='enforce')timers.set('enforce',fn);},addEventListener(){},
     CustomEvent:class{constructor(type){this.type=type;}},
     dispatchEvent:e=>events.push(e.type),
     document:{addEventListener(){}},navigator:{userAgent:'test'},location:new URL('https://room.test/'),
@@ -25,6 +25,10 @@ function start(){
       return Response.json({ok:true,ready:true});
     },
     WarmthOS:{async fetch(path,init){
+      if(path==='/api/providers/official/default'){
+        automatic.push('change');
+        return Response.json({defaultId:'official'});
+      }
       assert.equal(path,'/api/providers');
       if(!init){
         ++reads;
@@ -33,6 +37,11 @@ function start(){
       }
       const body=JSON.parse(init.body);
       assert.equal(init.method,'POST');
+      if(!body.onlyIfEmpty){
+        assert.equal(body.preset,'warmth');
+        automatic.push(body.makeDefault?'replace':'add');
+        return Response.json({id:'official',defaultId:body.makeDefault?'official':providers[0]?.id||'official'});
+      }
       assert.ok(body.onlyIfEmpty && body.makeDefault && body.preset==='warmth');
       ++writes;
       providers.push({...body,id:'room-default'});
@@ -41,8 +50,43 @@ function start(){
   });
   ctx.window=ctx;
   vm.runInContext(code,ctx,{timeout:1000});
-  return {prepare:ctx.YWOfficial.prepareLink,store,providers,events,release,reply,
+  return {prepare:ctx.YWOfficial.prepareLink,store,providers,events,release,reply,automatic,timers,official:ctx.YWOfficial,
     counts:()=>[health,reads,writes],login:id=>{current=id;},disable:()=>{ready=false;}};
+}
+// The normal delayed setup can race the first owner-selected model.
+// Cover both paths, adding a new official provider and finding one already saved.
+for(const exists of [true,false]){
+  const m=start();
+  m.store.set('warmth.membership.v1',JSON.stringify({userId:'owner',tier:'plus',ownApi:true,validUntil:Date.now()+60000}));
+  assert.equal(m.official.locked(),false);
+  const pending=m.timers.get(5000)();
+  m.release();
+  await new Promise(resolve=>setImmediate(resolve));
+  m.providers.push({id:'chosen',baseUrl:'https://chosen.test/'});
+  if(exists)m.providers.push({id:'official',baseUrl:m.official.v1});
+  m.reply();
+  await pending;
+  assert.deepEqual(m.automatic,exists?[]:['add'],'A default picked during setup must survive the timer');
+  assert.equal(m.store.get('warmth.official.auto2'),'done');
+}
+for(const change of ['none','renewed','logout','account','restore']){
+  const m=start();
+  const plan=ownApi=>m.store.set('warmth.membership.v1',JSON.stringify({userId:'owner',tier:ownApi?'plus':'free',ownApi,validUntil:Date.now()+60000}));
+  plan(false);
+  m.providers.push({id:'chosen',baseUrl:'https://chosen.test/'},{id:'official',baseUrl:m.official.v1});
+  assert.equal(m.official.locked(),true);
+  m.timers.get('enforce')();
+  m.release();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(m.counts()[1],1);
+  if(change==='renewed')plan(true);
+  if(change==='logout')m.login('');
+  if(change==='account')m.login('other');
+  if(change==='restore')m.disable();
+  m.reply();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(m.automatic,change==='none'?['change']:[],change);
+  assert.equal(m.events.includes('yw-official-locked'),change==='none');
 }
 {
   const m=start();

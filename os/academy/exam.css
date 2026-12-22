@@ -1,0 +1,69 @@
+/* Use the course's paper, accent and ink, including on compact displays. */
+#ac-exam {
+  padding: 0 16px 28px;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 14px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+#ac-exam :is(h2,h3,p,pre) { margin: 0; }
+#ac-exam h2 { font: 700 21px/1.48 var(--serif); }
+#ac-exam h3 { font-size: 16px; }
+#ac-exam :is(h2,h3):focus { outline: none; }
+#ac-exam :is(.ex-panel,.ex-cover) {
+  display: grid; gap: 14px;
+  grid-template-columns: minmax(0,1fr);
+  padding: 18px 16px; border-radius: 22px;
+  color: var(--ink); background: var(--card);
+  box-shadow: var(--sh); border: 1px solid var(--line);
+}
+#ac-exam .ex-cover {
+  background: linear-gradient(149deg,var(--acc-soft),var(--card) 70%);
+  border-color: var(--acc-mid);
+}
+#ac-exam .ex-cover small { font-weight: 700; letter-spacing: .09em; color: var(--acc-ink); }
+#ac-exam :is(small,.fine) { color: var(--sub); font-size: 13px; }
+#ac-exam :is(pre,.ex-reading) { padding: 14px; white-space: pre-wrap; font: inherit; border-radius: 14px; background: var(--paper); }
+#ac-exam .ex-reading { line-height: 1.85; }
+#ac-exam .ex-row { display:flex; align-items: center; justify-content: space-between; gap: 9px; flex-wrap: wrap; }
+#ac-exam :is(.ex-pair,.ex-map,.ex-answers) { display:grid; gap: 10px; }
+#ac-exam .ex-pair { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#ac-exam label { display: grid; gap: 6px; color: var(--sub); font-size:14px; min-width:0; }
+#ac-exam :is(input,select) {
+  min-width:0; width: 100%; min-height: 46px; background: var(--card); color: var(--ink);
+  border: 1px solid var(--acc-mid); font-size:16px; border-radius: 14px; padding: 8px 10px;
+}
+#ac-exam button {
+  min-width: 44px; min-height: 44px; padding: 8px 14px; border-radius: 14px;
+  font-weight: 600; font-size: 14px; background: var(--card); color: var(--acc-ink);
+  box-shadow: inset 0 0 0 1px var(--acc-mid);
+}
+#ac-exam button.dark { background: var(--acc-ink); color: white; box-shadow: none; }
+#ac-exam button.subtle { background: var(--acc-soft); }
+#ac-exam .ex-map { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 7px; }
+#ac-exam .ex-map button { padding: 5px 1px; }
+#ac-exam .ex-answers button {
+  display: flex; text-align: start; align-items: center; min-height: 52px;
+  gap: 12px; font-weight: 500; font-size: 16px; color: var(--ink);
+}
+#ac-exam .ex-answers b { font: 700 13px var(--mono); color: var(--acc-ink); }
+#ac-exam button[aria-pressed=true], #ac-exam .ex-map .filled { background: var(--acc-soft); font-weight: 700; }
+#ac-exam :is(.ex-map [aria-current=step],button[aria-pressed=true]) { box-shadow: inset 0 0 0 2px var(--acc-ink); }
+#ac-exam button.flag { color: #80540b; background: #fff2cd; }
+#ac-exam .ok { color: #216542; }
+#ac-exam :is(.bad,[role=alert]) { color: #a1322b; }
+#ac-exam [role=alert]:empty { display: none; }
+#ac-exam button.danger { background: #a1322b; color: white; }
+#ac-exam progress { width:100%; accent-color: var(--acc-ink); height:8px; }
+#ac-exam :is(#exam-time,.ex-score) { color: var(--acc-ink); font-variant-numeric: tabular-nums; font-weight:700; }
+#ac-exam .ex-wait {
+  position: sticky; bottom: 18px; margin: auto; padding: 8px 14px; font-size:14px;
+  z-index: 3; border-radius: 24px; color: var(--card); background: var(--ink); box-shadow: var(--sh);
+}
+#ac-exam > .ac-empty:has(+.ex-wait) { display: none; }
+#ac-exam[aria-busy=true] :is(button,input,select) { opacity: .65; pointer-events:none; }
+#ac-exam > .ex-row:has(#exam-time) {
+  position: sticky; top: 62px; z-index: 1; padding: 8px; border-radius: 12px; background: var(--paper);
+}
+#ac-exam :is(button,input,select) { scroll-margin-block: 126px 30px; }

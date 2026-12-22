@@ -287,9 +287,23 @@ const run=async()=>{
     // 勾完成
     const mineId=await page.evaluate(t=>YWVecMemApp.db.get('SELECT id FROM todos WHERE title=?',t).id,TITLE.mine);
     await fr.click('[data-todo="'+mineId+'"] [role="checkbox"]');
-    await fr.waitForFunction(()=>WOS.instance().state.todoList.some(t=>t.doneAt!=null) && !Object.keys(WOS.instance().state.busy).length);
+    // A collapsed completed section requests totals, not its rows.
+    // Wait for the committed count, then check the actual item after expanding.
+    await fr.waitForFunction(id=>{
+      const s=WOS.instance().state;
+      return s.todoMeta?.done===1 && !s.busy[id] && s.todoSt==='ok' &&
+        !document.querySelector('[data-todo="'+id+'"]') &&
+        document.querySelector('[data-act="done-toggle"]')?.getAttribute('aria-expanded')==='false';
+    },mineId);
     ok(await page.evaluate(id=>YWVecMemApp.db.get('SELECT done_at FROM todos WHERE id=?',id).done_at!=null,mineId),'勾選：資料庫記成做完了');
     ok(await fr.evaluate(()=>/做完的 1 件/.test(document.querySelector('[data-act="done-toggle"]')?.textContent||'')),'做完的收在「看做完的 1 件」');
+    await fr.click('[data-act="done-toggle"]');
+    const mineDone='[data-todo="'+mineId+'"] [role="checkbox"][aria-checked="true"]';
+    await fr.waitForSelector(mineDone);
+    ok(await fr.getAttribute(mineDone,'aria-label')===TITLE.mine,'展開完成清單，正確的待辦已勾選');
+    await fr.click('[data-act="done-toggle"]');
+    await fr.waitForSelector(mineDone,{state:'detached'});
+    await fr.waitForFunction(()=>WOS.instance().state.todoSt==='ok' && WOS.instance().state.sumN!=null);
     const sub=await fr.evaluate(()=>WOS.instance().renderVals().td.sub), openN=await page.evaluate(()=>YWVecMemApp.db.get('SELECT COUNT(*) n FROM todos WHERE done_at IS NULL').n);
     ok(sub.startsWith(openN+' 件待辦，本週 ') && /個安排$/.test(sub),'設定首頁那一列寫真的件數',{sub,openN});
     assert.deepEqual(errors,[],'沒有頁面錯誤');
@@ -313,7 +327,7 @@ const run=async()=>{
     });
     await fr.waitForFunction(()=>document.querySelectorAll('[data-todo]').length===2);
     await fr.click('[data-act="done-toggle"]');
-    await sleep(300);
+    await fr.waitForSelector('[data-todo="ip3"] [role="checkbox"][aria-checked="true"]');
     lay=await layout(fr);
     ok(lay.hScroll<=0 && lay.docScroll<=0 && !lay.small.length && !lay.pronoun,'iPad 有資料：沒有左右捲動、44px、沒有他／她',lay);
     await shot(ipad.page,'todos-820-filled');

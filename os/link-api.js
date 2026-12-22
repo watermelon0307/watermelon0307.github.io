@@ -52,7 +52,7 @@
   }
   function stale() { return err('AUTH', '帳號已變更，請重新開啟聊天'); }
   function signedOut() { return { state: 'signedOut', msg: stale().message }; }
-  function rpc(name, args) {
+  function rpc(name, args, signal) {
     const owner = account();
     if (bound && bound !== owner) return Promise.reject(stale());
     if (!bound && owner) bind(owner);
@@ -61,8 +61,9 @@
     if (!c.url) return Promise.reject(err('MISSING', '這個版本沒有接上雲端，聯機功能用不了'));
     return token().then(function (tok) {
       if (!tok || !current()) throw err('AUTH', '要先登入 WARMTH 雲端帳號');
+      if (signal?.aborted) throw err('NET', '已中止連線');
       var h = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }; if (c.key) h.apikey = c.key;
-      return fetch(c.url + '/rest/v1/rpc/warmth_link_' + name, { method: 'POST', headers: h, body: JSON.stringify(args || {}), signal: window.AbortSignal?.timeout?.(30000) }).then(function (r) {
+      return fetch(c.url + '/rest/v1/rpc/warmth_link_' + name, { method: 'POST', headers: h, body: JSON.stringify(args || {}), signal: signal || window.AbortSignal?.timeout?.(30000) }).then(function (r) {
         return r.text().then(function (s) {
           var j = null; try { j = s ? JSON.parse(s) : null; } catch (e) { j = null; }
           if (!current()) throw stale();
@@ -72,6 +73,7 @@
           var pg = String((j && j.code) || '');
           // Only an explicit PostgREST "function missing" permits using
           // the older send API. Never retry a network or permission failure.
+          if (name === 'history_page' && r.status === 404 && pg === 'PGRST202') throw err('LOOKUP_MISSING','此版本尚未支援群內發言者標示');
           if (name === 'send_turn' && r.status === 404 && pg === 'PGRST202') throw err('TURN_MISSING', '尚未提供回合確認');
           if (r.status === 404 || pg === 'PGRST202' || pg === '42883' || /could not find the function|does not exist/i.test(raw)) throw err('MISSING', '聯機功能還沒開通');
           if (r.status === 401 || r.status === 403 || pg === 'PGRST301' || /jwt/i.test(raw)) throw err('AUTH', '登入過期了，請重新登入');
@@ -307,7 +309,8 @@
         joinChecks = 0;
       }
       if (topic === 'typing') { if (!hidden()) opt.onTyping?.(); return; }
-      if (topic === 'activity' || topic === 'isles' || topic === 'play' || topic === 'casebook' || topic === 'studio' || topic === 'table' || topic === 'table_voice' || topic === 'air' || topic === 'air_voice') return;
+      if (topic === 'plans') { if (!hidden()) opt.onPlans?.(); return; }
+      if (topic === 'activity' || topic === 'isles' || topic === 'coast' || topic === 'play' || topic === 'casebook' || topic === 'studio' || topic === 'table' || topic === 'table_voice' || topic === 'air' || topic === 'air_voice') return;
       if (busy) again = true; else plan(40,true);
     });
     function plan(ms, earlier) {
@@ -373,7 +376,7 @@
   function watchList(cb, onError) {
     var stopped = false, timer = 0, busy = false, again = false;
     const off = listen(topic => {
-      if (['fallback','activity','typing','isles','play','casebook','studio','table','table_voice','air','air_voice'].includes(topic)) return;
+      if (['fallback','plans','activity','typing','isles','coast','play','casebook','studio','table','table_voice','air','air_voice'].includes(topic)) return;
       if (busy) { again=true; return; }
       clearTimeout(timer); timer=setTimeout(tick,100);
     });
@@ -444,6 +447,13 @@
     bindInbox() {
       const user = account();
       if (bound !== user) bind(user);
+    },
+    // A local review belongs to this login, even on sign-in with the same ID.
+    loginGuard(){
+      const user=account();
+      if(!bound&&user)bind(user);
+      const revision=generation;
+      return ()=>!!user&&revision===generation&&user===bound&&user===account();
     },
     ready: ready,
     me: function () { return bound === account() ? ME : null; },

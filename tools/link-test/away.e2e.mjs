@@ -239,9 +239,22 @@ async function openGuestNew(fr) {
   await act(fr, 'guest-new'); await sheetOpen(fr);
   await fr.waitForSelector('#lksheet .lk-list.pick [role="radio"]', { timeout: 6000 });
 }
-async function pickAndBring(fr, name) {
+async function approveCard(fr, id) {
+  await fr.waitForSelector('#lksheet [data-card-preview]',{timeout:8000});
+  if(process.env.WARMTH_REVIEW_SHOTS==='1'&&id==='a'){
+    await sheetOpen(fr);
+    await fr.page().screenshot({path:join(SHOTS,'06-preview.png'),scale:'css'});
+  }
+  const preview=await fr.textContent('#lksheet [data-card-preview]');
+  ok(preview===PERSONA[id]&&!card(UID[id])?.persona,'上傳前只在本機核對人設，伺服器沒有這張代答卡');
+  await sfn(fr,'cardAccept');
+  if(!await sheetGone(fr))throw Error('核對後未完成 · '+(await sheetText(fr)).slice(-120));
+}
+async function pickAndBring(fr, name, id) {
   await fr.evaluate((n) => { [...document.querySelectorAll('#lksheet .lk-list.pick [role="radio"]')].find((x) => x.innerText.indexOf(n) >= 0).click(); }, name);
-  await sfn(fr, 'ok'); await sheetGone(fr);
+  await sfn(fr, 'ok');
+  if(id)await approveCard(fr,id);
+  else if(!await sheetGone(fr))throw Error('邀請尚未完成');
 }
 /** 打開聊天室標題列上某個角色的小卡 */
 async function guestCard(fr, name) {
@@ -253,6 +266,7 @@ async function guestCard(fr, name) {
 async function setSwitch(fr, name, f, on) {
   await guestCard(fr, name);
   if ((await fr.getAttribute('#lksheet [data-f="' + f + '"]', 'aria-checked')) !== String(on)) await sfn(fr, f);
+  if(f==='away'&&on){await approveCard(fr,name==='阿澈'?'a':'b');return;}
   await sleep(200); await closeSheet(fr);
 }
 /** 假裝 App 放到背景（手機會暫停網頁）／回到前景 */
@@ -273,7 +287,8 @@ async function run() {
     resolve(ROOT, 'supabase/migrations/20270114_warmth_link_turn.sql'),
     resolve(ROOT, 'supabase/migrations/20270115_warmth_link_away_guard.sql'),
     resolve(ROOT, 'supabase/migrations/20270116_warmth_link_circle.sql'),
-    resolve(ROOT, 'supabase/migrations/20270119_warmth_link_begin.sql')]) {
+    resolve(ROOT, 'supabase/migrations/20270119_warmth_link_begin.sql'),
+    resolve(ROOT, 'supabase/migrations/20270214_warmth_link_review.sql')]) {
     const r = psql(['-d', DB, '-f', f]); if (r.status !== 0) throw new Error('套用 ' + f + ' 失敗：' + r.stderr);
   }
   su(Object.values(UID).map((u) => "insert into auth.users(id, email) values ('" + u + "', '" + u.slice(-2) + "@away.example');").join(' '));
@@ -294,16 +309,23 @@ async function run() {
   await openRoom(fa, G); await openRoom(fb, G); await openRoom(fc, G);
 
   await openGuestNew(fa);
-  ok((await fa.getAttribute('#lksheet [data-f="away"]', 'aria-checked')) === 'true', '帶角色進來：「我不在時也能聊」預設是開的');
+  if(process.env.WARMTH_REVIEW_SHOTS==='1'){
+    await fa.locator('#lksheet .lk-list.pick [role="radio"]').filter({hasText:'阿澈'}).first().click();
+    await A.p.screenshot({path:join(SHOTS,'01-invite.png'),scale:'css'});
+  }
+  ok((await fa.getAttribute('#lksheet [data-f="away"]', 'aria-checked')) === 'false', '新角色預設不啟用代答，不上傳人設');
+  await sfn(fa,'away');
   let st = await sheetText(fa);
-  ok(/我不在時也能聊/.test(st) && /只有伺服器讀得到/.test(st) && /餘溫官方模型/.test(st) && /費用算叫 TA 的那個人的/.test(st) && /關掉並連線清除成功後，伺服器才會移除角色卡/.test(st) && /帶 TA 進來並啟用代答/.test(st) && /代答時會送給官方模型處理/.test(st), '帶入時標明會上傳角色卡、官方模型代說、誰叫誰付、清除需要網路', st.slice(0, 400));
+  ok(/我不在時也能聊/.test(st) && /只有伺服器讀得到/.test(st) && /餘溫官方模型/.test(st) && /費用算叫 TA 的那個人的/.test(st) && /關掉並連線清除成功後，伺服器才會移除角色卡/.test(st) && /核對代答卡/.test(st) && /代答時會送給官方模型處理/.test(st), '帶入時標明會上傳角色卡、官方模型代說、誰叫誰付、清除需要網路', st.slice(0, 400));
   await A.p.screenshot({ path: join(SHOTS, '01-bring-guest-away-switch.png') });
   await sfn(fa, 'away');
   st = await sheetText(fa);
-  ok(!/帶 TA 進來並啟用代答/.test(st) && /「我不在時也能聊」關著/.test(st) && /只有 TA 的名字、頭像和說出來的話/.test(st), '關掉時說明跟著換：只傳名字、頭像和說出來的話，你不在時 TA 就安靜', st.slice(0, 400));
+  ok(!/核對代答卡/.test(st) && /「我不在時也能聊」關著/.test(st) && /只有 TA 的名字、頭像和說出來的話/.test(st), '關掉時說明跟著換：只傳名字、頭像和說出來的話，你不在時 TA 就安靜', st.slice(0, 400));
   await sfn(fa, 'away');
-  await pickAndBring(fa, '阿澈');
+  await pickAndBring(fa, '阿澈','a');
   await openGuestNew(fb); await pickAndBring(fb, '小雪');
+  ok(!card(UID.b)?.persona,'先以預設關閉帶小雪進群，不建立遠端人設');
+  await setSwitch(fb,'小雪','away',true);
   const scope0 = (await rpc(UID.a, 'ai', { p_room: G })).body;
   ok(scope0 && scope0.guests && scope0.guests.length === 2, '群裡有阿澈和小雪（都沒開「每句都回」，叫名字才回）', scope0 && scope0.guests);
   for (const k of ['a', 'b', 'c']) await rpc(UID[k], 'ai', { p_room: G, p_consent: true, p_expected: scope0.epoch });
@@ -321,6 +343,67 @@ async function run() {
   await C.p.screenshot({ path: join(SHOTS, '02-others-guest-card.png') });
   await closeSheet(fc);
 
+  if(process.env.WARMTH_CARD_REVIEW_ONLY==='1'){
+    const preview='#lksheet [data-card-preview]',state='#lksheet [data-card-state]';
+    const change=async persona=>{
+      const status=await A.p.evaluate(async({id,persona})=>(await fetch('/api/characters/'+id,{
+        method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:{persona}})
+      })).status,{id:ai1.id,persona});
+      ok(status===200,'本機真實編輯角色人設');
+      await A.p.evaluate(()=>window.WarmthGuests.sync());
+    };
+    let shot=false;
+    const review=async()=>{
+      await guestCard(fa,'阿澈');
+      await fa.waitForSelector('#lksheet [data-f="cardUpdate"]',{timeout:8000});
+      if(process.env.WARMTH_REVIEW_SHOTS==='1'&&!shot){
+        await A.p.screenshot({path:join(SHOTS,'02-card.png'),scale:'css'});
+        shot=true;
+      }
+      await sfn(fa,'cardUpdate');
+      await fa.waitForSelector(preview,{timeout:6000});
+    };
+    await review();
+    const first='第一版留在裝置，不能傳給群聊。';
+    await change(first);
+    await sfn(fa,'cardAccept');
+    ok(await until(async()=>/剛剛變更/.test(await sheetText(fa)),5000),'核對後人設變更，禁止送出舊預覽');
+    ok(await fa.isDisabled('#lksheet [data-f="cardAccept"]'),'需重新核對，不重試舊人設');
+    await closeSheet(fa);
+    await hide(A,true);await hide(A,false);
+    await review();
+    ok(await fa.textContent(preview)===first&&card(UID.a)?.persona===PERSONA.a,'本機更新、回前景與預覽均不覆寫已啟用的代答卡');
+    await closeSheet(fa);
+    const second='目前測試的公開人設，僅在確認後代答。';
+    await change(second);
+    await review();await sfn(fa,'cardAccept');await sheetGone(fa);
+    ok(await until(()=>card(UID.a)?.persona===second,6500),'只有核對並按確認後才替換雲端人設');
+    await change('這段一直保持私人。');
+    await setSwitch(fa,'阿澈','every',true);
+    ok(await until(()=>card(UID.a)?.every===true,8000)&&card(UID.a).persona===second,'改接話方式不會夾帶本機新人設');
+    await review();
+    const A2=await openUser('a','小禾');
+    const fa2=await openLink(A2);
+    await openRoom(fa2,G);
+    await guestCard(fa2,'阿澈');
+    await fa2.locator(state).filter({hasText:'伺服器已啟用代答'}).waitFor({timeout:7500});
+    ok(!await fa2.locator('#lksheet [data-f="cardUpdate"]').count()&&!await fa2.locator(preview).count(),
+      '另一台裝置沒有這個角色時也能確認雲端狀態，不會下載人設');
+    await sfn(fa2,'away');
+    await fa2.locator(state).filter({hasText:'伺服器已確認關閉代答'}).waitFor({timeout:7500});
+    ok(card(UID.a).persona==='','另一台裝置可關閉與清除');
+    await sfn(fa,'cardAccept');
+    ok(await until(async()=>await fa.isDisabled('#lksheet [data-f="cardAccept"]'),7500)&&card(UID.a).persona==='',
+      '跨裝置撤回後，原裝置不能用舊核對畫面復原卡片');
+    await closeSheet(fa);await guestCard(fa,'阿澈');
+    await fa.locator(state).filter({hasText:'伺服器已確認關閉代答'}).waitFor({timeout:7500});
+    ok(await fa.getAttribute('#lksheet [data-f="away"]','aria-checked')==='false','重新開啟後以伺服器目前授權為準');
+    const secrets=[first,second,'這段一直保持私人。',PERSONA.a,PERSONA.b];
+    ok(!RESP.some(entry=>secrets.some(s=>entry.body.includes(s))),'四個畫面都沒有向其他裝置披露人設');
+    const errors=[A,B,C,A2].flatMap(u=>u.errs);
+    ok(errors.length===0,'核對與跨裝置清除沒有頁面錯誤',errors.slice(0,4));
+    return;
+  }
   /* ============ 一、主人在：照舊由主人的裝置回，不代說、不扣點 ============ */
   console.log('\n主人開著 App：照舊由主人的裝置回');
   let base = lastId(), off0 = OFF.calls.length, t0 = Date.now();
@@ -417,7 +500,7 @@ async function run() {
   // 關掉的那幾秒伺服器剛好有狀況：這一頁和外殼馬上清都沒清成，外殼之後要再清一次
   const clears = [], failUntil = Date.now() + 5000;
   HOOK.before = async (U, name, args) => {
-    if (U !== A || name !== 'guest_card' || args.p_persona != null) return null;
+    if (U !== A || name !== 'guest_review' || args.p_op !== 'stop') return null;
     const bad = Date.now() < failUntil; clears.push({ t: Date.now(), bad });
     return bad ? { status: 503, body: { message: 'upstream unavailable' } } : null;
   };

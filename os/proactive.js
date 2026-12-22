@@ -429,7 +429,7 @@
     h += '<section class="pv-sec"><div class="pv-h"><b>不受影響</b></div><div class="pv-card pv-list">' + KEEP.map(function (x) { return '<div class="pv-li"><span class="pv-dot ok" aria-hidden="true"></span><span><b>' + esc(x) + '</b></span></div>'; }).join('') + '</div></section>';
     // 有自己開關的
     h += '<section class="pv-sec"><div class="pv-h"><b>另外有自己開關的</b></div><div class="pv-card">' +
-      '<div class="pv-row ok"><div class="pv-rh"><span class="pv-tx"><b>角色之間會私下聊天</b><small>打開 TA 的手機時會寫一段 TA 跟別的角色的聊天；關掉全部都不寫。跟「設定 → 陪伴」那一列是同一個</small></span>' + sw(v.aiChats, 'data-b="ai"', '角色之間會私下聊天') + '</div></div>' +
+      '<div class="pv-row ok"><div class="pv-rh"><span class="pv-tx"><b>角色之間會私下聊天</b><small>兩支手機都已開放、允許主動聯繫且彼此有關係，打開手機才可能生成。會把兩位角色的人設、興趣、語氣與關係傳給目前的 AI 服務並可能使用額度。每天每位最多一段，另計手動重試。可在角色手機的「角色來往」個別停用。</small></span>' + sw(v.aiChats, 'data-b="ai"', '角色之間會私下聊天') + '</div></div>' +
       '<button type="button" class="pv-link" data-b="go" data-v="Percept.html"><span class="pv-tx"><b>感知</b><small>你的生活有動靜時叫醒 TA（每一項預設關）；被禁止的角色不會被叫醒</small></span>' + svg('M9 6l6 6-6 6') + '</button>' +
       '<div class="pv-link nolink"><span class="pv-tx"><b>串門多常自己去</b><small>在每位角色的「角色設定 → 可以去找的朋友」；被禁止的角色那裡設什麼都不會自己去</small></span></div>' +
       '<button type="button" class="pv-link" data-b="go" data-v="World.html"><span class="pv-tx"><b>世界頻道</b><small>只在你打開世界頻道時才往前走；那一頁可以暫停或關掉 AI 寫句子</small></span>' + svg('M9 6l6 6-6 6') + '</button>' +
@@ -498,7 +498,7 @@
       if (!ids.length) { toast(on ? '已經全部允許了' : '已經全部禁止了'); return; }
       put({ chars: ids }, on ? '全部允許了' : '全部禁止了：TA 們不會主動找你');
     }
-    else if (k === 'ai') put({ aiChats: !S.v.aiChats }, S.v.aiChats ? '角色之間不再私下聊天了' : '角色之間又會私下聊天了');
+    else if (k === 'ai') put({ aiChats: !S.v.aiChats }, S.v.aiChats ? '角色之間不再私下聊天了' : '已開啟符合條件的角色私聊');
     else if (k === 'go') W.go(b.getAttribute('data-v'), b);
     else if (k === 'cset' && id) {
       try { sessionStorage.setItem('warmth.charset.open', JSON.stringify({ id: id, t: Date.now(), owner: W.draftOwner?.() })); } catch (e) { /* 略過 */ }

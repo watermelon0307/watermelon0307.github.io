@@ -8,7 +8,10 @@
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="Angel" data-fit="flex"></script>
 <script src="ncm-client.js"></script><!-- 共用的網易雲用戶端（window.YWNcmClient）：電台、音樂房之後用它找歌、拿播放地址；載入時不連網 -->
-<link rel="stylesheet" href="angel/angel.css?v=20261217bkf">
+<link rel="stylesheet" href="angel/angel.css?v=20261221return">
+<link rel="stylesheet" href="air/album.css">
+<link rel="stylesheet" href="air/dial.css">
+<link rel="stylesheet" href="air/story.css">
 </head>
 <body>
 <!-- ANGEL.NET 2：餘溫裡的角色社群。除了你，每個帳號都是 AI 角色（畫面上一律標「AI」）。
@@ -33,14 +36,15 @@
   <section class="an-sheet" id="ansheet" role="dialog" aria-modal="true" hidden></section>
   <div class="an-toast" id="antoast" role="status" aria-live="polite"></div>
 </div>
-<script src="angel/an-core.js?v=20261217contacts1"></script>
-<script src="angel/an-feed.js?v=20261217vis"></script>
+<script src="angel/an-core.js?v=20261221slots"></script>
+<script src="angel/an-feed.js?v=20261221visit"></script>
 <script src="angel/an-people.js?v=20261217contacts1"></script>
-<script src="angel/an-club.js?v=20261217agenda1"></script><!-- 社團（K1）：接手 an-people.js 的社群列表和社群頁；建立、編輯、邀請角色、封存；讀書會（K3） -->
+<script src="angel/an-club.js?v=20261221return"></script><!-- 社團（K1）：接手 an-people.js 的社群列表和社群頁；建立、編輯、邀請角色、封存；讀書會（K3） -->
 <script src="angel/an-room.js?v=20261217af"></script><!-- 直播（RL2）：「直播」分頁的直播子頁、直播間（舞台、在場、禁言、檢舉、結束直播、本場花費）；離開就停（AN.room.stopAll） -->
-<script src="angel/an-fm.js?v=20261217sb2"></script><!-- 電台（F1）：「直播」分頁的電台子頁、電台頁（播一集、播放器、節目單、網易雲歌單、最近刪除）；深夜故事（F2）：TA 寫的故事、念之前看費用、睡眠定時與背景音；離開就停（AN.fm.stopAll）。要排在 an-room.js 後面 音樂房（F3）：和 2～4 位你的角色一起聽。要排在 an-room.js 後面 -->
+<script src="angel/an-library.js?v=20261220lineup"></script>
+<script src="angel/an-fm.js?v=20261221dial"></script><!-- 電台（F1）：「直播」分頁的電台子頁、電台頁（播一集、播放器、節目單、網易雲歌單、最近刪除）；深夜故事（F2）：TA 寫的故事、念之前看費用、睡眠定時與背景音；離開就停（AN.fm.stopAll）。要排在 an-room.js 後面 音樂房（F3）：和 2～4 位你的角色一起聽。要排在 an-room.js 後面 -->
 <script src="angel/an-space.js?v=20261217vis"></script>
-<script src="angel/an-settings.js?v=20261217world1"></script>
-<script src="angel/an-main.js?v=20261218air"></script>
+<script src="angel/an-settings.js?v=20261221slots"></script>
+<script src="angel/an-main.js?v=20261221visit"></script>
 </body>
 </html>

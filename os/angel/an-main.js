@@ -323,6 +323,13 @@
     if (!o || typeof o !== 'object') return null;
     if (Object.prototype.hasOwnProperty.call(o, 'owner') && o.owner !== owner) return null;
     if (Object.prototype.hasOwnProperty.call(o, 't') && !(typeof o.t === 'number' && now - o.t >= -60000 && now - o.t <= 600000)) return null;
+    // An event log link is never accepted from a URL. It carries no source
+    // id and is consumed once by the owning local database.
+    if (Object.hasOwn(o,'visit')) {
+      if (!owner || o.owner!==owner || typeof o.t!=='number' || now<o.t || now-o.t>=60000 ||
+          typeof o.visit!=='string' || !/^visit_[a-z0-9]{36,64}$/.test(o.visit))return {kind:'visit',bad:true};
+      return {kind:'visit',id:o.visit};
+    }
     if (o.owner === owner && typeof o.t === 'number' && clean(o.world) && /^ev_city_\d{4}-\d{1,2}-\d{1,2}$/.test(o.world))
       return {kind:'world',id:o.world};
     for (var j = 0; j < LINK_Q.length; j++) if (Object.prototype.hasOwnProperty.call(o, LINK_Q[j][1])) {
@@ -359,10 +366,47 @@
     try { owner = typeof W.draftOwner === 'function' ? W.draftOwner() : ''; } catch (e) { owner = ''; }
     return raw ? linkFrom('', raw, owner, Date.now()) : null;
   }
+  const visitGone='<div class="an-state an-gone" data-gone="visit"><h3>暫時無法開啟活動原文</h3>'+
+    '<p>連結已失效、內容已撤下或權限已變更。請回事件簿重新選擇。</p></div>';
+  let resolvingVisit=null;
+  function skipVisit(){
+    const current=resolvingVisit;
+    resolvingVisit=null;
+    if(current)current.innerHTML=visitGone;
+  }
+  for(const name of ['wos:hidden','wos:covered','pagehide'])window.addEventListener(name,skipVisit,true);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)skipVisit();});
+  W?.on?.(ev=>{
+    if(resolvingVisit && ev?.type==='refresh' &&
+        /^(?:core:privacy|an:contacts|an:events|an:world|character|relationship|proactive|life:outings|privacy|pause|all$)/.test(ev.scope||''))skipVisit();
+  });
+  async function openVisit(l){
+    const box=AN.panel({title:'活動原文',aside:true,key:'visit',body:AN.skel(1)});
+    resolvingVisit=box;
+    try{
+      if(l.bad || !W?.live)throw Error();
+      const r=await W.api('/api/core/sources/visit',{body:{token:l.id}});
+      if(resolvingVisit!==box)return;
+      // A newer panel can park this one on the sheet stack. Finish its
+      // loading state without replacing the new sheet or reviving a link.
+      if(!box.isConnected){box.innerHTML=visitGone;return;}
+      if(!active() || W.isCurrentProfile?.()===false || !r?.post?.id || !Array.isArray(r.post.thread))throw Error();
+      if(AN.sheetEl.contains(box) ? !AN.sheetOpen() : AN.aside.hidden || AN.sheetOpen()){
+        box.innerHTML=visitGone;
+        return;
+      }
+      AN.closeSheet(true,true);
+      AN.closeAside();
+      AN.openPost(r.post.id,r.post);
+    }catch{
+      if(resolvingVisit===box)box.innerHTML=visitGone;
+    }finally{if(resolvingVisit===box)resolvingVisit=null;}
+  }
   function openLink(l) {
     if (!l) return;
     // 先收起疊著的抽屜、側欄：返回一次就回到分頁，不會退到之前看到一半的東西（發文草稿另外存著，不會丟）
     AN.closeSheet(true, true); AN.closeAside();
+    if (l.kind === 'visit') { openVisit(l); return; }
     if (l.kind === 'world') {
       S.worldLink=l.id;
       if (S.tab==='events') render('events',true); else setTab('events');
@@ -392,12 +436,18 @@
     return o.text;
   }
   function openPending() {
-    if (!booted) return;
-    var stored = takeOpen(), l = firstLink || stored, text = takeCompose();   // 網址上的優先；同時有 an:open 的也一併清掉，之後不會突然跳出來
+    // A reused frame can receive wos:shown while still covered. Consume
+    // only on the first visible turn, after the shell uncovers this frame.
+    if (!booted || !active()) return;
+    var stored = takeOpen(), l = firstLink || stored;
+    // A draft can arrive after the journal handed off a visit. Keep it
+    // available for the next opening instead of reading and discarding it.
+    var text = l?.kind === 'visit' ? '' : takeCompose();
     firstLink = null;
     openLink(l);
     if (!l && text) { AN.closeSheet(true, true); AN.closeAside(); AN.compose({ text: text }); }   // 同時有連結的，連結優先，帶來的文字就不開
   }
+  document.addEventListener('visibilitychange', openPending);
   document.addEventListener('wos:shown', openPending);
   document.addEventListener('wos:uncovered', openPending);   // ANGEL.NET 本來就開在下面一層，蓋在上面的畫面關掉時
 

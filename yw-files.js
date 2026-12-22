@@ -30,6 +30,40 @@
     `CREATE TABLE IF NOT EXISTS os_stage_story (
       doc TEXT PRIMARY KEY, base INTEGER NOT NULL, visual TEXT NOT NULL, slots TEXT NOT NULL, size INTEGER NOT NULL)`
   ];
+  // Compute visibility by walking ancestors, not by copying a privacy flag
+  // onto each descendant. A trashed parent immediately hides the subtree.
+  function ancestors(id,lookup) {
+    const dirs=[];
+    while(id) {
+      const row=lookup(id);
+      if (!row || row.kind!=='folder' || row.removed!=null || dirs.length>=depth) return null;
+      dirs.push(row);
+      id=row.parent;
+    }
+    return dirs.reverse();
+  }
+  // Searchable metadata only. Respect every ancestor, including moves
+  // to the trash, and never read document text, attachments or revisions.
+  function findTitles({db,current},id) {
+    require(current()===true,'profile_changed',409);
+    // A first Home search must not create the virtual file tables or
+    // invalidate concurrent character/message searches for this profile.
+    if(!db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='os_documents'"))return [];
+    require(id===undefined||valid(id));
+    const rows=db.all(`SELECT ${fields} FROM os_documents
+      WHERE removed IS NULL AND kind IN ('text','folder','knowledge','stage')
+      ORDER BY updated DESC,id LIMIT ${items}`);
+    const index=new Map(rows.map(r=>[r.id,r]));
+    const found=[];
+    for(const row of rows){
+      if(id!==undefined&&row.id!==id)continue;
+      const chain=ancestors(row.parent,key=>index.get(key));
+      if (!chain)continue;
+      found.push({id:row.id,kind:row.kind,rev:row.rev,title:row.title,updated:row.updated,
+        parent:row.parent,dir:chain.at(-1)?.title||''});
+    }
+    return found;
+  }
   function open(host) {
     const {db}=host;
     function clock() {
@@ -48,18 +82,7 @@
       clock();
       require(usage().bytes<=capacity,'out_of_space',409);
     }
-    // Compute visibility by walking ancestors, not by copying a privacy flag
-    // onto each descendant. A trashed parent immediately hides the subtree.
-    function path(id,lookup=one) {
-      const dirs=[];
-      while(id) {
-        const row=lookup(id);
-        if (!row || row.kind!=='folder' || row.removed!=null || dirs.length>=depth) return null;
-        dirs.push(row);
-        id=row.parent;
-      }
-      return dirs.reverse();
-    }
+    const path=(id,lookup=one)=>ancestors(id,lookup);
     function visible(id,topic) {
       clock();
       const row=valid(id)&&one(id);
@@ -241,6 +264,16 @@
       if (!row || row.kind!=='text' || row.removed!=null || !path(row.parent)) return null;
       return db.get("SELECT id,title,rev,body FROM os_documents WHERE id=? AND length(CAST(body AS BLOB))<=?",id,limit)||null;
     }
+    function stageTitles(ids) {
+      clock();
+      require(ids instanceof Set && ids.size<=items);
+      const rows=db.all("SELECT id,kind,parent,removed FROM os_documents WHERE kind='folder' LIMIT "+items);
+      const dirs=new Map(rows.map(row=>[row.id,row]));
+      const matches=db.all(`SELECT id,title,rev,parent FROM os_documents WHERE kind='stage'
+        AND removed IS NULL AND id IN (SELECT value FROM json_each(?)) ORDER BY title_key,id`,
+        JSON.stringify(Array.from(ids)));
+      return matches.filter(row=>path(row.parent,id=>dirs.get(id))).map(({id,title,rev})=>({id,title,rev}));
+    }
     function recentTitles(kind) {
       clock();
       require(['table','stage','text'].includes(kind));
@@ -288,7 +321,7 @@
         return {items};
       });
     }
-    return Object.freeze({visible,listing,read,write,checkCapacity,commitScript,commitKnowledge,source,catalog,recentTitles,tableCatalog,tableArchive});
+    return Object.freeze({visible,listing,stageTitles,read,write,checkCapacity,commitScript,commitKnowledge,source,catalog,recentTitles,tableCatalog,tableArchive});
   }
-  root.YWFiles=Object.freeze({open});
+  root.YWFiles=Object.freeze({open,findTitles});
 })(typeof globalThis!=='undefined'?globalThis:this);

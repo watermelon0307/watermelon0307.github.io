@@ -5,6 +5,7 @@ await withAngel(async page=>{
   const result=await page.evaluate(async()=>{
     const e=YWVecMemApp,{db}=e;
     const names=['left','right'];
+    await api('proactive',{aiChats:true},'PUT');
     const calls=[];
     const signal=[];
     let saw,finish;
@@ -23,7 +24,7 @@ await withAngel(async page=>{
       if(q.tag!=='phone')return '{}';
       saw();
       await waiting;
-      return JSON.stringify({lines:Array.from({length:20},(_,i)=>({speaker:names[i%2],text:i%2?'我會帶紙和筆。':'一起畫一張海報吧。'}))});
+      return JSON.stringify({lines:Array.from({length:e.data.tuning.peek.aichat.roundsMin*2},(_,i)=>({speaker:names[i%2],text:i%2?'我會帶紙和筆。':'一起畫一張海報吧。'}))});
     }};
     const read=id=>api('characters/'+id+'/phone/extras');
     const tasks=Promise.all([read('left'),read('right'),read('left'),read('right')]);
@@ -42,6 +43,10 @@ await withAngel(async page=>{
     // may appear simply because both settings happen to match again.
     await api('characters/right/block',{on:false});
     db.run('DELETE FROM ai_chats');
+    await read('left');
+    if(calls.length!==1)throw Error('lost history must not dispatch again');
+    sim.now+=864e5;
+    db.run("UPDATE daily SET date=date(date,'+1 day') WHERE ref IN ('left','right')");
     let entered,release,cancelSignal;
     const fired=new Promise(ok=>{entered=ok;});
     sim.model.stream=async q=>{

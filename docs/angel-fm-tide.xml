@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://podcastindex.org/namespace/1.0">
+  <channel>
+    <title>潮線郵局 · ANGEL FM</title>
+    <link>https://watermelon0307.github.io/docs/angel-fm-guide.html#podcast</link>
+    <atom:link href="https://watermelon0307.github.io/docs/angel-fm-tide.xml" rel="self" type="application/rss+xml"/>
+    <description>一張剪成小魚的車票，穿過海邊的郵局、山頂的氣象站和藏在圖書館裡的零號月台。每集三分多鐘，原創配樂和音效，中文 AI 合成配音。</description>
+    <language>zh-TW</language>
+    <lastBuildDate>Mon, 21 Dec 2026 02:57:58 GMT</lastBuildDate>
+    <itunes:author>ANGEL FM</itunes:author>
+    <itunes:type>serial</itunes:type>
+    <itunes:category text="Fiction"><itunes:category text="Drama"/></itunes:category>
+    <itunes:explicit>false</itunes:explicit>
+    <itunes:image href="https://watermelon0307.github.io/docs/angel-fm-tide.png"/>
+    <item>
+      <title>開往下一頁</title>
+      <link>https://watermelon0307.github.io/docs/angel-fm-platform.html</link>
+      <guid isPermaLink="true">https://watermelon0307.github.io/docs/angel-fm-platform.html</guid>
+      <pubDate>Mon, 21 Dec 2026 02:57:58 GMT</pubDate>
+      <description>零號月台的點歌單上，寫著一班六年前就停駛的火車。　中文 AI 三人配音。本集有 4 個章節，網頁提供逐句定位和離線收聽。</description>
+      <enclosure url="https://watermelon0307.github.io/os/air/platform.mp3" type="audio/mpeg" length="3841553"/>
+      <itunes:duration>192</itunes:duration>
+      <itunes:episode>3</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:explicit>false</itunes:explicit>
+      <podcast:transcript url="https://watermelon0307.github.io/docs/angel-fm-platform.vtt" type="text/vtt" language="zh-Hant" rel="captions"/>
+      <podcast:chapters url="https://watermelon0307.github.io/docs/angel-fm-platform.chapters.json" type="application/json+chapters"/>
+    </item>
+    <item>
+      <title>三點，山頂有海</title>
+      <link>https://watermelon0307.github.io/docs/angel-fm-weather.html</link>
+      <guid isPermaLink="true">https://watermelon0307.github.io/docs/angel-fm-weather.html</guid>
+      <pubDate>Mon, 21 Dec 2026 00:42:59 GMT</pubDate>
+      <description>海邊的郵差，撿到一份還沒寫的天氣預報。　中文 AI 雙人配音。本集有 4 個章節，網頁提供逐句定位和離線收聽。</description>
+      <enclosure url="https://watermelon0307.github.io/os/air/weather.mp3" type="audio/mpeg" length="3841553"/>
+      <itunes:duration>192</itunes:duration>
+      <itunes:episode>2</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:explicit>false</itunes:explicit>
+      <podcast:transcript url="https://watermelon0307.github.io/docs/angel-fm-weather.vtt" type="text/vtt" language="zh-Hant" rel="captions"/>
+      <podcast:chapters url="https://watermelon0307.github.io/docs/angel-fm-weather.chapters.json" type="application/json+chapters"/>
+    </item>
+    <item>
+      <title>潮線郵局</title>
+      <link>https://watermelon0307.github.io/docs/angel-fm-story.html</link>
+      <guid isPermaLink="true">https://watermelon0307.github.io/docs/angel-fm-story.html</guid>
+      <pubDate>Sun, 20 Dec 2026 22:06:55 GMT</pubDate>
+      <description>一枚寄給大海的車票，會收到什麼回信？　中文 AI 旁白。本集有 4 個章節，網頁提供逐句定位和離線收聽。</description>
+      <enclosure url="https://watermelon0307.github.io/os/air/letters.mp3" type="audio/mpeg" length="3841536"/>
+      <itunes:duration>192</itunes:duration>
+      <itunes:episode>1</itunes:episode>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:explicit>false</itunes:explicit>
+      <podcast:transcript url="https://watermelon0307.github.io/docs/angel-fm-story.vtt" type="text/vtt" language="zh-Hant" rel="captions"/>
+      <podcast:chapters url="https://watermelon0307.github.io/docs/angel-fm-story.chapters.json" type="application/json+chapters"/>
+    </item>
+  </channel>
+</rss>

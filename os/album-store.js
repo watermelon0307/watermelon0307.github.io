@@ -60,7 +60,7 @@
   function indexRows(rows) {
     cache = rows;
     positions.clear();
-    rows.forEach(function (p, i) { positions.set(p.id, i); });
+    rows.forEach(function (p, i) { positions.set(p.id, i); if(!seen.has(p))remember(p); });
   }
   function all() {
     if (cache && !stale) return Promise.resolve(cache);
@@ -88,6 +88,7 @@
     if (event.key === 'warmth.album.lockChanged') {
       var wasOpen = unlocked;
       delete kvc.lock;
+      cache?.filter(p=>p.priv).forEach(p=>forget(p.id));
       cancelUnlock();
       unlocked = false;
       emit(wasOpen ? 'external-lock' : 'external-pin');
@@ -111,7 +112,7 @@
     return p;
   }
   function emit(what) {
-    if (what === 'photos') {
+    if (what === 'photos'||what === 'albums'||what === 'prefs') {
       try { localStorage.setItem('warmth.album.changed', Date.now()+'-'+Math.random()); } catch {}
     }
     listeners.slice().forEach(function (f) { try { f(what); } catch (e) { /* 略過 */ } }); }
@@ -125,52 +126,152 @@
   }
   function byId(id) { return cache?.[position(id)] || null; }
 
-  /** keep＝從雲端拿回來的資料，不改修改時間（mt，雲端同步用來判斷哪一份比較新） */
-  function put(list, keep) {
-    if (!cache || stale) return all().then(function () { return put(list, keep); });
-    list = [].concat(list);
-    var now = Date.now();
-    if (!keep) list.forEach(function (p) { p.mt = now; });
-    return tx('photos', 'readwrite', function (t) { var s = t.objectStore('photos'); list.forEach(function (p) { s.put(p); }); }).then(function () {
-      list.forEach(function (p) {
-        var i = position(p.id);
-        if (i !== undefined) cache[i] = p;
-        else { positions.set(p.id, cache.length); cache.push(p); }
+
+  // A storage event is a refresh hint. It is not a lock: another tab
+  // may still be asleep when an edit is committed. Check the version
+  // that the user saw against IndexedDB inside the writing transaction.
+  const seen=new WeakMap();
+  function stamp(p) {
+    return p ? JSON.stringify([p.id,p.mt||0,!!p.priv,p.del||0,p.edited||0,p.osha||'',p.esha||'']) : '';
+  }
+  function remember(p) { seen.set(p,stamp(p));return p; }
+  function version(p) { return p&&seen.get(p)||stamp(p); }
+  function current() { return window.YWIdn?.isCurrent?.()!==false; }
+  function changed(msg='照片已變更或上鎖。請重新查看後再試。') {
+    return Object.assign(new Error(msg),{code:'ALBUM_CHANGED'});
+  }
+  function check(test,msg) { if(!test)throw changed(msg); }
+  function sameLock(a,b) {
+    return a?.h===b?.h&&a?.s===b?.s&&a?.bio?.id===b?.bio?.id;
+  }
+  function readable(p,record) {
+    return !!p&&current()&&(!p.priv||!!(unlocked&&record?.h&&sameLock(record,kvc.lock)));
+  }
+  function afterChange() {
+    stale=true;
+    reading=null;
+    emit('external');
+  }
+  function applyRows(rows) {
+    if(cache)for(const p of rows){
+      const i=position(p.id);
+      if(i===undefined){positions.set(p.id,cache.length);cache.push(remember(p));}
+      else {
+        const old=cache[i];
+        for(const k of Object.keys(old))if(!Object.hasOwn(p,k))delete old[k];
+        remember(Object.assign(old,p));
+      }
+      forget(p.id);
+    }
+    emit('photos');
+  }
+
+  // The callback runs synchronously while all stores are still active.
+  // No cache mutation or notification is allowed before oncomplete.
+  async function guarded(stores,mode,keys,work) {
+    let result,reason;
+    try{
+      await tx(stores,mode,t=>{
+        const kv=t.objectStore('kv'),meta=Object.create(null);
+        let remaining=keys.length;
+        function step(fn){
+          try{check(current(),'已切換身分。請重新開啟相簿。');fn();}
+          catch(e){if(!reason){reason=e;try{t.abort();}catch{}}}
+        }
+        function get(store,id,fn){
+          const group=t.objectStore(store);
+          const req=id===undefined?group.getAll():group.get(id);
+          req.onsuccess=()=>step(()=>fn(req.result));
+        }
+        for(const key of keys){
+          const req=kv.get(key);
+          req.onsuccess=()=>step(()=>{
+            meta[key]=req.result;
+            if(!--remaining)work(t,get,meta,value=>{result=value;});
+          });
+        }
       });
-      emit('photos');
-      return list;
-    });
+      return result;
+    }catch(e){
+      if(mode==='readwrite')afterChange();
+      throw reason||e;
+    }
   }
-  function patch(ids, fn) {
-    return all().then(function () {
-      var l = [].concat(ids).map(byId).filter(Boolean);
-      l.forEach(function (p) { fn(p); });
-      return put(l);
+  const unique=ids=>[...new Set([].concat(ids))];
+  const nextTime=old=>Math.max(Date.now(),Number(old?.mt||0)+1);
+
+  async function writeMeta(input,edit) {
+    const changes=new Map();
+    if(edit){
+      if(!cache)await all();
+      for(const id of unique(input)){
+        const ref=byId(id);
+        check(ref);
+        changes.set(id,{expected:version(ref)});
+      }
+    }else{
+      for(const p of [].concat(input)){
+        check(p&&typeof p.id==='string'&&!!p.id);
+        changes.set(p.id,{expected:version(p),value:structuredClone(p),ref:p});
+      }
+    }
+    if(!changes.size)return [];
+    if(!cache)await all();
+    const items=[...changes];
+    const rows=await guarded(['photos','kv'],'readwrite',['lock','gone'],(t,get,meta,done)=>{
+      const photos=t.objectStore('photos'),out=[];
+      items.forEach(([id,{expected,value}],i)=>get('photos',id,old=>{
+        if(old)check(readable(old,meta.lock)&&stamp(old)===expected);
+        else check(value&&!value.mt&&!meta.gone?.[id]);
+        const row=norm(value||old);
+        if(edit){
+          const result=edit(row);
+          check(!result?.then,'請完成編輯後再儲存');
+        }
+        check(row.id===id);
+        if(value&&old){
+          // A view is activity, not a metadata revision. Do not roll it
+          // back from a stale form. Clearing it goes through patch().
+          if(old.viewed)row.viewed=old.viewed;
+          else delete row.viewed;
+        }
+        row.mt=nextTime(old);
+        photos.put(row);
+        out[i]=row;
+        done(out);
+      }));
     });
+    for(const [i,[,{ref}]] of items.entries())if(ref){
+      // A legacy caller may reuse a detached object for the next edit.
+      if(Object.isExtensible(ref)){ref.mt=rows[i].mt;remember(ref);}
+    }
+    applyRows(rows);
+    return rows.map(p=>byId(p.id)||p);
   }
+  function put(list) { return writeMeta(list); }
+  function patch(ids,fn) { return writeMeta(ids,fn); }
 
   // 僅合併瀏覽時間。另一個畫面可能剛好上鎖、移除或更新了這一張，
   // 不得把檢視器尚未刷新的整份舊資料寫回去。
   async function markViewed(id) {
-    var now = Date.now(), saved = false;
-    await tx('photos', 'readwrite', function (t) {
-      var store = t.objectStore('photos'), request = store.get(id);
-      request.onsuccess = function () {
-        var p = request.result;
-        if (!p || p.del || (p.priv && !unlocked)) return;
-        p.viewed = now;
-        store.put(p);
-        saved = true;
-      };
+    const now=Date.now(),expected=version(byId(id));
+    const saved=await guarded(['photos','kv'],'readwrite',['lock'],(t,get,meta,done)=>{
+      get('photos',id,p=>{
+        if(!readable(p,meta.lock)||p.del||stamp(p)!==expected)return;
+        p.viewed=now;
+        t.objectStore('photos').put(p);
+        done(true);
+      });
     });
-    if (!saved) return false;
-    var row = byId(id);
-    if (row) row.viewed = now;
+    if(!saved)return false;
+    const row=byId(id);
+    if(row&&version(row)===expected)row.viewed=now;
     emit('viewed');
     return true;
   }
+
   // ---------- 圖檔 ----------
-  var urls = {};
+  var urls = Object.create(null);
   // Some WebKit sessions can commit structured data but reject even a small
   // Blob in IndexedDB. Fall back only after the *whole* transaction aborts.
   // Read both representations indefinitely, with no bulk conversion on open.
@@ -181,9 +282,73 @@
       typeof value.type!=='string')throw Error('照片資料不完整');
     return new Blob([value.bytes],{type:value.type});
   }
-  function blob(key){
-    return tx('blobs','readonly',t=>wrap(t.objectStore('blobs').get(key))).then(material);
+
+  // Even a cached object URL must be re-authorized. It must match the
+  // currently displayed revision before it is returned to a caller.
+  async function authorizedMedia(id,keys,which,expected=version(byId(id))) {
+    const key=which&&which+':'+id;
+    const data=await guarded(['photos','blobs','kv'],'readonly',['lock'],(_t,get,meta,done)=>{
+      get('photos',id,p=>{
+        if(!readable(p,meta.lock)||(expected&&expected!==stamp(p))||p.del&&(!which||!expected))return;
+        const rev=stamp(p);
+        if(key&&urls[key]?.rev===rev){done({p,value:urls[key].href,record:meta.lock});return;}
+        function read(i){
+          get('blobs',keys[i]+':'+id,item=>{
+            if(!item&&i<keys.length-1){read(i+1);return;}
+            done({p,value:material(item),record:meta.lock});
+          });
+        }
+        read(0);
+      });
+    });
+    if(!data||!readable(data.p,data.record)){
+      forget(id);
+      return which?'':null;
+    }
+    if(!which)return data.value;
+    if(!data.value)return '';
+    if(typeof data.value==='string')return urls[key]?.href===data.value?data.value:'';
+    const rev=stamp(data.p);
+    if(urls[key]?.rev!==rev){
+      if(urls[key])URL.revokeObjectURL(urls[key].href);
+      urls[key]={href:URL.createObjectURL(data.value),rev};
+    }
+    return urls[key].href;
   }
+  // Capture the exact rows when a user starts an action. Recheck after
+  // each conversion, confirmation or file picker, before releasing bytes.
+  function permission(ids) {
+    const expected=new Map(unique(ids).map(id=>[id,version(byId(id))]));
+    const session=verification;
+    async function verify(subset){
+      const list=subset===undefined?[...expected.keys()]:unique(subset);
+      check(list.length>0);
+      await guarded(['photos','kv'],'readonly',['lock'],(_t,get,meta)=>{
+        for(const id of list)get('photos',id,p=>{
+          check(readable(p,meta.lock)&&!p.del&&expected.get(id)===stamp(p));
+          if(p.priv)check(verification===session);
+        });
+      });
+      check(current()&&list.every(id=>expected.get(id)===version(byId(id))&&
+        (!byId(id)?.priv||unlocked&&verification===session)));
+    }
+    return verify;
+  }
+  function blob(key){
+    if(!/^[ote]:.+/.test(key))return Promise.resolve(null);
+    return authorizedMedia(key.slice(2),[key[0]]);
+  }
+  function url(id,which='t') {
+    return authorizedMedia(id,which==='t'?['t','e','o']:which==='f'?['e','o']:['o'],which);
+  }
+  function fullBlob(id) { return authorizedMedia(id,['e','o']); }
+  function forget(id) {
+    for(const w of ['t','f','o']){
+      const k=w+':'+id;
+      if(urls[k]){URL.revokeObjectURL(urls[k].href);delete urls[k];}
+    }
+  }
+
   async function encodeMedia(parts){
     const packed={};
     for(const [key,value] of Object.entries(parts)){
@@ -194,27 +359,34 @@
     }
     return packed;
   }
-  async function commitMedia(id,parts,change){
+  async function commitMedia(id,parts,change,opts={}){
     async function write(values){
-      let next=null,failed;
-      await tx(['photos','blobs'],'readwrite',t=>{
+      return guarded(['photos','blobs','kv'],'readwrite',['gone','lock','prefs'],(t,get,meta,done)=>{
         const photos=t.objectStore('photos'),blobs=t.objectStore('blobs');
-        const req=photos.get(id);
-        req.onsuccess=()=>{
-          if(window.YWIdn?.isCurrent?.()===false)return;
-          next=change(req.result);
-          if(!next)return;
-          try{
-            for(const [k,v] of Object.entries(values)){
-              if(v)blobs.put(v,k+':'+id);
-              else blobs.delete(k+':'+id);
-            }
-            photos.put(next);
-          }catch(e){failed=e;t.abort();}
-        };
-      }).catch(e=>{throw failed||e;});
-      if(!next)throw Error('照片狀態已變更，請重新整理');
-      return next;
+        const save=()=>get('photos',id,old=>{
+          if(opts.source?.access)check(opts.source.access(meta.lock));
+          if(!old)check(!meta.gone?.[id]);
+          if(opts.remote){
+            check(opts.remote.guard(meta.prefs)&&stamp(old)===opts.remote.expected);
+            check((!old?.priv||opts.remote.private)&&(!old?.priv||meta.prefs?.cloudPriv));
+          }else if(old)check(readable(old,meta.lock));
+          const next=change(old);
+          if(next&&old&&!opts.remote&&Object.hasOwn(parts,'e')){delete next.esha;delete next.ev;}
+          check(next&&next.id===id&&(!old?.priv||next.priv));
+          for(const [k,v] of Object.entries(values)){
+            if(v)blobs.put(v,k+':'+id);
+            else blobs.delete(k+':'+id);
+          }
+          photos.put(next);
+          done(next);
+        });
+        if(opts.source)get('photos',opts.source.id,p=>{
+          check(readable(p,meta.lock)&&!p.del&&stamp(p)===opts.source.expected);
+          if(opts.source.access)check(p.priv&&opts.source.access(meta.lock));
+          save();
+        });
+        else save();
+      });
     }
     let next;
     if(preferBuffer)next=await write(await encodeMedia(parts));
@@ -226,27 +398,9 @@
         preferBuffer=true;
       }
     }
-    forget(id);
-    if(cache){
-      const pos=position(id);
-      if(pos===undefined){positions.set(id,cache.length);cache.push(next);}
-      else Object.assign(cache[pos],next);
-    }
-    emit('photos');
-    return next;
+    applyRows([next]);
+    return byId(id)||next;
   }
-  /** 顯示用網址：t＝縮圖、f＝完整（編輯過的優先，否則原圖）、o＝原圖 */
-  function url(id, which) {
-    which = which || 't';
-    var k = which + ':' + id;
-    if (urls[k]) return Promise.resolve(urls[k]);
-    var get = which === 't' ? blob('t:' + id).then(function (b) { return b || blob('e:' + id).then(function (e) { return e || blob('o:' + id); }); })
-      : which === 'f' ? blob('e:' + id).then(function (b) { return b || blob('o:' + id); })
-        : blob('o:' + id);
-    return get.then(function (b) { if (!b) return ''; urls[k] = URL.createObjectURL(b); return urls[k]; });
-  }
-  function fullBlob(id) { return blob('e:' + id).then(function (b) { return b || blob('o:' + id); }); }
-  function forget(id) { ['t', 'f', 'o'].forEach(function (w) { var k = w + ':' + id; if (urls[k]) { try { URL.revokeObjectURL(urls[k]); } catch (e) { /* 略過 */ } delete urls[k]; } }); }
 
   function loadImg(b) {
     return new Promise(function (res, rej) {
@@ -292,7 +446,7 @@
 
   var VIDEO = /^video\//, OK = /^(image|video)\//;
   /** 存一張進來。b＝Blob／File；meta 可帶 at、kind、albums、chars、place、tags、note、ai、src、name */
-  function add(b, meta) {
+  function add(b, meta,source,allowed) {
     meta = meta || {};
     if (!b || !OK.test(b.type || 'image/')) return Promise.reject(new Error('只能放圖片或影片'));
     var isVid = VIDEO.test(b.type || '');
@@ -307,8 +461,26 @@
         fav: !!meta.fav, stars: meta.stars || 0, ai: !!meta.ai, src: meta.src || 'import', origin: meta.origin || '', priv: !!meta.priv
       });
       p.mt=now;
-      return commitMedia(p.id,{o:b,t:d.thumb},old=>old?null:p);
+      // A virtual scene can close while decoding a thumbnail. Recheck
+      // its grant inside the IDB transaction before storing either blob.
+      return commitMedia(p.id,{o:b,t:d.thumb},old=>{
+        if(allowed)check(allowed()===true);
+        return old?null:p;
+      },{source});
     });
+  }
+  // Explicitly copy only the visible media to the ordinary gallery.
+  // Leave the private source, previous backups and personal notes alone.
+  function prepareVisibleCopy(p){
+    check(p?.priv&&!p.del&&version(p)===version(byId(p.id)));
+    const id=p.id,access=historyAccess(),expected=version(p),verify=permission([id]);
+    return async()=>{
+      await verify();
+      const media=await fullBlob(id);
+      check(media);
+      await verify();
+      return add(media,{name:'一般相簿副本',src:'copy'},{id,expected,access:access.valid});
+    };
   }
   /** 編輯後存回：保留原圖，e: 換成新的；copy＝另存一張新的 */
   // 保留原圖與所有 ID 引用，避免選檔期間另一個分頁已更新照片。
@@ -327,23 +499,23 @@
     if(copy){
       const m=JSON.parse(JSON.stringify(p));
       delete m.id;m.src='edit';m.name=(p.name||'照片')+'（副本）';m.fav=false;
-      return add(b,m);
+      return add(b,m,{id,expected:version(p)});
     }
-    const mt=p.mt,d=await derive(b);
+    const expected=version(p),mt=p.mt,d=await derive(b);
     if(!d.thumb)throw Error('無法建立縮圖');
     return [await commitMedia(id,{e:b,t:d.thumb},old=>{
-      if(!old||old.del||old.priv&&!unlocked||old.mt!==mt)return null;
+      if(!old||old.del||old.priv&&!unlocked||stamp(old)!==expected)return null;
       return {...old,edited:(old.edited||0)+1,mt:Math.max(Date.now(),(mt||0)+1)};
     })];
   }
   async function revert(id){
     const p=byId(id);
     if(!p)return;
-    const mt=p.mt,o=await blob('o:'+id);
+    const expected=version(p),mt=p.mt,o=await blob('o:'+id);
     if(!o)throw Error('找不到原圖');
     const d=p.video?null:await derive(o);
     return [await commitMedia(id,{e:null,t:d&&d.thumb},old=>{
-      if(!old||old.del||old.priv&&!unlocked||old.mt!==mt)return null;
+      if(!old||old.del||old.priv&&!unlocked||stamp(old)!==expected)return null;
       return {...old,edited:0,mt:Math.max(Date.now(),(mt||0)+1)};
     })];
   }
@@ -351,53 +523,238 @@
   // ---------- 刪除：先進「最近刪除」，30 天後才真的刪 ----------
   function trash(ids) { var now = Date.now(); return patch(ids, function (p) { p.del = now; }); }
   function restore(ids) { return patch(ids, function (p) { delete p.del; }); }
-  function destroy(ids, fromCloud) {
-    ids = [].concat(ids);
-    if (!fromCloud && ids.length) kget('gone', {}).then(function (g) { g = g && typeof g === 'object' ? g : {}; var now = Date.now(); ids.forEach(function (id) { g[id] = now; }); kset('gone', g); });
-    return tx(['photos', 'blobs'], 'readwrite', function (t) {
-      var s = t.objectStore('photos'), b = t.objectStore('blobs');
-      ids.forEach(function (id) { s.delete(id); b.delete('o:' + id); b.delete('e:' + id); b.delete('t:' + id); });
-    }).then(function () {
-      if (cache) {
-        var gone = new Set(ids);
-        indexRows(cache.filter(function (p) { return !gone.has(p.id); }));
-      }
-      ids.forEach(forget);
-      emit('photos');
+
+  async function destroy(ids,remote=false) {
+    ids=unique(ids);
+    if(!ids.length)return;
+    if(!cache)await all();
+    const source=remote?.expected||new Map(ids.map(id=>[id,version(byId(id))]));
+    await guarded(['photos','blobs','kv'],'readwrite',['gone','lock','prefs'],(t,get,meta)=>{
+      const b=t.objectStore('blobs'),s=t.objectStore('photos'),kv=t.objectStore('kv');
+      const gone=meta.gone||{};
+      let todo=ids.length;
+      for(const id of ids)get('photos',id,p=>{
+        check(p&&stamp(p)===source.get(id));
+        check(!!remote?.expected||p.del,'只能永久刪除仍在最近刪除的照片');
+        if(remote?.purge)check(p.del&&Date.now()-p.del>KEEP_DEL);
+        else if(remote?.expected){
+          check(remote.guard?.(meta.prefs,p)&&(!p.priv||meta.prefs?.cloudPriv));
+        }else check(readable(p,meta.lock));
+        if(!remote?.expected)gone[id]=nextTime(p);
+        s.delete(id);
+        for(const key of ['o','e','t'])b.delete(key+':'+id);
+        if(!--todo)kv.put(gone,'gone');
+      });
     });
+    delete kvc.gone;
+    if(cache){
+      const gone=new Set(ids);
+      indexRows(cache.filter(p=>!gone.has(p.id)));
+    }
+    ids.forEach(forget);
+    emit('photos');
   }
   function purge() {
-    var old = (cache || []).filter(function (p) { return p.del && Date.now() - p.del > KEEP_DEL; }).map(function (p) { return p.id; });
-    if (old.length) destroy(old);
+    const ids=(cache||[]).filter(p=>p.del&&Date.now()-p.del>KEEP_DEL).map(p=>p.id);
+    if(ids.length)destroy(ids,{purge:true}).catch(()=>{ /* Retry next open, never discard an updated item. */ });
+  }
+
+  // Cloud writes use the same stores as the viewer. The manifest never
+  // reads live cache objects, PIN data, biometric IDs or viewer sessions.
+  const cloudKeys=['prefs','gone','goneA','albums','albumsAt','albumBase'];
+  const mediaKey=(batch,id)=>'stage:'+batch+':'+id;
+  function takeSnapshot(t,meta,done){
+    const req=t.objectStore('photos').getAll();
+    req.onsuccess=()=>done({
+      photos:req.result,albums:meta.albums||[],albumsAt:meta.albumsAt||0,
+      gone:meta.gone||{},goneA:meta.goneA||{},base:meta.albumBase||null
+    });
+  }
+  function cloudSnapshot(guard){
+    return guarded(['kv','photos'],'readonly',cloudKeys,(t,_get,meta,done)=>{
+      check(guard(meta.prefs));
+      takeSnapshot(t,meta,done);
+    });
+  }
+  function digestState(snapshot){
+    return JSON.stringify([snapshot.photos.map(stamp),snapshot.gone,snapshot.goneA,
+      snapshot.albums,snapshot.albumsAt,snapshot.base]);
+  }
+  async function cloudValidate(guard,before){
+    check(digestState(await cloudSnapshot(guard))===digestState(before));
+  }
+  // Checks are repeated after conversions and immediately before sending.
+  function cloudSource(guard,expected,read=true){
+    return guarded(['kv','photos',...(read?['blobs']:[])],'readonly',['prefs'],(_t,get,meta,done)=>{
+      get('photos',expected.id,p=>{
+        check(guard(meta.prefs)&&p&&stamp(p)===stamp(expected)&&(!p.priv||meta.prefs.cloudPriv));
+        if(!read){done(true);return;}
+        get('blobs','o:'+p.id,original=>{
+          const o=material(original);
+          check(o instanceof Blob&&o.size>0,'找不到原圖，未更新雲端');
+          if(!p.edited){done({o});return;}
+          get('blobs','e:'+p.id,edited=>{
+            const e=material(edited);
+            check(e instanceof Blob&&e.size>0,'找不到編輯過的圖片，未更新雲端');
+            done({o,e});
+          });
+        });
+      });
+    });
+  }
+  // Raw parts stay invisible until the entire local merge commits. Bytes
+  // work on WebKit versions which cannot persist Blob in IndexedDB.
+  async function stageCloud(batch,id,o,e,guard,priv){
+    check(o?.size>0);
+    const d=VIDEO.test(o.type||'')?null:await derive(e||o).catch(()=>null);
+    const parts=await encodeMedia({o,e:e||null,t:d?.thumb||null});
+    return guarded(['kv','blobs'],'readwrite',['prefs'],(t,_get,meta)=>{
+      check(guard(meta.prefs)&&(!priv||meta.prefs.cloudPriv));
+      t.objectStore('blobs').add(parts,mediaKey(batch,id));
+    });
+  }
+  async function discardStaged(batch){
+    await tx('blobs','readwrite',t=>{
+      const store=t.objectStore('blobs'),pre=mediaKey(batch,'');
+      store.delete(IDBKeyRange.bound(pre,pre+'\uffff'));
+    });
+  }
+  async function cleanStaged(){
+    const cutoff=Date.now()-86400000;
+    if(cutoff>1e12)await tx('blobs','readwrite',t=>{
+      t.objectStore('blobs').delete(IDBKeyRange.bound('stage:','stage:'+cutoff+':'));
+    });
+  }
+  // Viewing a private historical record needs the same unlocked session
+  // from selection to commit. Automatic backup uses separate consent.
+  function historyAccess(){
+    const session=verification,open=unlocked;
+    const valid=record=>open&&session===verification&&readable({priv:true},record);
+    return {valid,check:async()=>open&&valid(await readLock())};
+  }
+  async function applyCloud(guard,before,plan,batch){
+    let touched=false;
+    await guarded(['kv','photos','blobs'],'readwrite',[...cloudKeys,'lock'],(t,get,meta)=>{
+      check(guard(meta.prefs)&&(!plan.historyConsent||plan.historyConsent(meta.lock)));
+      const kv=t.objectStore('kv'),photos=t.objectStore('photos'),media=t.objectStore('blobs');
+      get('photos',undefined,rows=>{
+        const currentState={
+          photos:rows,albums:meta.albums||[],albumsAt:meta.albumsAt||0,
+          gone:meta.gone||{},goneA:meta.goneA||{},base:meta.albumBase||null
+        };
+        check(current()&&guard(meta.prefs)&&digestState(currentState)===digestState(before));
+        if(plan.historyConsent)check(plan.historyConsent(meta.lock));
+        const local=new Map(currentState.photos.map(p=>[p.id,p]));
+        for(const item of plan.changes){
+          const p=norm(item.photo),old=local.get(p.id);
+          check(!old?.priv||p.priv);
+          if(old?.viewed)p.viewed=old.viewed;
+          else delete p.viewed;
+          if(item.staged){
+            check(!p.priv||meta.prefs.cloudPriv);
+            const key=mediaKey(batch,p.id);
+            get('blobs',key,parts=>{
+              check(parts?.o&&!!parts.e===!!p.edited&&guard(meta.prefs));
+              if(plan.historyConsent)check(plan.historyConsent(meta.lock));
+              for(const name of ['o','e','t']){
+                const dest=name+':'+p.id;
+                if(parts[name])media.put(parts[name],dest);
+                else media.delete(dest);
+              }
+              media.delete(key);
+            });
+          }else check(old);
+          photos.put(p);
+          touched=true;
+        }
+        for(const k of ['albums','albumsAt','goneA','gone']){
+          if(plan[k]!==undefined&&JSON.stringify(plan[k])!==JSON.stringify(currentState[k])){
+            kv.put(plan[k],k);touched=true;
+          }
+        }
+        if(plan.base)kv.put(plan.base,'albumBase');
+        if(plan.at)kv.put({...meta.prefs,cloudAt:plan.at},'prefs');
+      });
+    });
+    if(touched){
+      for(const x of plan.changes)forget(x.photo.id);
+      try{localStorage.setItem('warmth.album.changed',Date.now()+'-'+Math.random());}catch{}
+      afterChange();
+      await all();
+    }
   }
 
   // ---------- kv：相冊、設定、密碼 ----------
-  var kvc = {};
-  function kget(k, d) {
-    if (k in kvc) return Promise.resolve(kvc[k] === undefined ? d : kvc[k]);
-    return tx('kv', 'readonly', function (t) { return wrap(t.objectStore('kv').get(k)); }).then(function (v) { kvc[k] = v; return v === undefined ? d : v; }, function () { return d; });
+  // Settings and albums can be changed by another window. Always get
+  // fresh data. A failed read must never be interpreted as an empty set.
+  const kvc={};
+  async function kget(key,d){
+    const data=await tx('kv','readonly',t=>wrap(t.objectStore('kv').get(key)));
+    return data===undefined?d:data;
   }
-  function kset(k, v) { kvc[k] = v; return tx('kv', 'readwrite', function (t) { t.objectStore('kv').put(v, k); }).then(function () { emit(k); return v; }); }
-
-  /** 相冊：{ id, n, parent, cover, style, at, kind:'user'|'char', char } */
-  function albums() { return kget('albums', []).then(function (l) { return Array.isArray(l) ? l : []; }); }
-  function saveAlbums(l, keep) {
-    return albums().then(function (old) {
-      var ids = l.map(function (a) { return a.id; }), gone = old.filter(function (a) { return ids.indexOf(a.id) < 0; });
-      if (!keep) kset('albumsAt', Date.now());
-      if (!keep && gone.length) kget('goneA', {}).then(function (g) { g = g && typeof g === 'object' ? g : {}; gone.forEach(function (a) { g[a.id] = Date.now(); }); kset('goneA', g); });
-      return kset('albums', l);
+  async function kset(k,v){
+    check(!['lock','gone','goneA','albumsAt','prefs','albums','albumBase'].includes(k));
+    await tx('kv','readwrite',t=>t.objectStore('kv').put(v,k));
+    emit(k);
+    return v;
+  }
+  const albumVersions=new WeakMap();
+  let lastAlbums;
+  const albumKey=list=>JSON.stringify(list||[]);
+  function rememberAlbums(list){
+    lastAlbums=albumKey(list);
+    albumVersions.set(list,lastAlbums);
+    return list;
+  }
+  async function albums(){
+    const rows=await kget('albums',[]);
+    check(Array.isArray(rows));
+    return rememberAlbums(rows);
+  }
+  async function saveAlbums(list,remote){
+    const seen=remote?.expected??albumVersions.get(list)??lastAlbums;
+    const copy=structuredClone(list);
+    await guarded(['kv'],'readwrite',['albums','albumsAt','goneA','prefs'],(t,_get,meta)=>{
+      check(seen===albumKey(meta.albums),'相冊清單已變更，請重新選擇');
+      const store=t.objectStore('kv'),gone=meta.goneA||{},old=meta.albums||[];
+      const ids=new Set(copy.map(a=>a.id));
+      const at=remote?.guard?remote.at:Math.max(Date.now(),Number(meta.albumsAt||0)+1);
+      if(remote?.guard)check(remote.guard(meta.prefs)&&remote.prevAt===(meta.albumsAt||0));
+      else for(const a of old)if(!ids.has(a.id))gone[a.id]=at;
+      store.put(gone,'goneA');
+      store.put(at,'albumsAt');
+      store.put(copy,'albums');
     });
+    rememberAlbums(copy);
+    if(lastAlbums===albumKey(list))albumVersions.set(list,lastAlbums);
+    emit('albums');
+    return list;
   }
-  function mkAlbum(n, extra) {
-    return albums().then(function (l) {
-      var a = Object.assign({ id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n: String(n || '新相冊').slice(0, 30), parent: '', cover: '', style: 'gallery', at: Date.now() }, extra || {});
-      l.push(a);
-      return saveAlbums(l).then(function () { return a; });
+  async function mkAlbum(n,extra){
+    const list=await albums();
+    const a=Object.assign({id:'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),
+      n:String(n||'新相冊').slice(0,30),parent:'',cover:'',style:'gallery',at:Date.now()},extra||{});
+    list.push(a);
+    await saveAlbums(list);
+    return a;
+  }
+  async function prefs(){
+    const p=await kget('prefs',{});
+    check(p&&typeof p==='object');
+    return p;
+  }
+  async function setPrefs(p,checkBefore){
+    const value=await guarded(['kv'],'readwrite',['prefs','lock'],(t,_get,meta,done)=>{
+      if(checkBefore)check(checkBefore(meta.prefs));
+      if(p.cloudPriv===true&&meta.prefs?.cloudPriv!==true)
+        check(readable({priv:true},meta.lock),'請先解鎖私密相冊，再開啟私密備份');
+      const next={...meta.prefs,...p};
+      t.objectStore('kv').put(next,'prefs');
+      done(next);
     });
+    emit('prefs');
+    return value;
   }
-  function prefs() { return kget('prefs', {}).then(function (o) { return o && typeof o === 'object' ? o : {}; }); }
-  function setPrefs(p) { return prefs().then(function (o) { return kset('prefs', Object.assign({}, o, p)); }); }
 
   // 私密相冊：PBKDF2 雜湊存 kv 的 lock；解鎖狀態只在這一頁的記憶體
   function hashPin(pin, salt) {
@@ -414,34 +771,48 @@
     return tx('kv', 'readonly', function (t) { return wrap(t.objectStore('kv').get('lock')); });
   }
   function hasLock() { return readLock().then(function (l) { return !!(l && l.h); }); }
+
+  async function changeLock(before,after,attempt){
+    await guarded(['kv'],'readwrite',['lock'],(t,_get,meta)=>{
+      check(verification===attempt&&sameLock(before,meta.lock),'密碼設定已變更，請重新解鎖');
+      if(before?.h)check(unlocked&&sameLock(before,kvc.lock),'請先輸入原密碼');
+      t.objectStore('kv').put(after,'lock');
+    });
+    kvc.lock=after;
+    try{localStorage.setItem('warmth.album.lockChanged',Date.now()+'-'+Math.random());}catch{}
+    return verification===attempt;
+  }
   async function setLock(pin) {
-    var attempt = ++verification, salt = Math.random().toString(36).slice(2);
-    if (await hasLock() && !unlocked) throw Error('請先輸入原密碼');
-    var h = await hashPin(pin, salt);
-    if (attempt !== verification) return false;
-    var record = { h: h, s: salt, at: Date.now() };
-    // 交易完成前不更新快取或解鎖，避免寫入失敗後畫面誤報成功。
-    await tx('kv', 'readwrite', function (t) { t.objectStore('kv').put(record, 'lock'); });
-    kvc.lock = record;
-    try { localStorage.setItem('warmth.album.lockChanged', Date.now()+'-'+Math.random()); } catch {}
-    if (attempt !== verification) return false;
-    unlocked = true;
+    const attempt=++verification,before=await readLock();
+    if(before?.h&&!unlocked)throw Error('請先輸入原密碼');
+    if(!window.crypto?.subtle)throw Error('此環境無法安全設定密碼');
+    const salt=b64u(rnd(16)),h=await hashPin(pin,salt);
+    if(attempt!==verification)return false;
+    const record={h,s:salt,at:Date.now()};
+    if(!await changeLock(before,record,attempt))return false;
+    unlocked=true;
     emit('lock');
     return record;
   }
-  async function unlock(pin) {
-    var attempt = ++verification, l = await readLock();
-    if (!l || !l.h || attempt !== verification) return false;
-    var h = await hashPin(pin, l.s);
-    if (attempt !== verification) return false;
-    unlocked = h === l.h;
+  async function finishUnlock(attempt,l,ok){
+    if(attempt!==verification)return false;
+    const fresh=await readLock();
+    if(attempt!==verification)return false;
+    unlocked=!!ok&&current()&&sameLock(l,fresh);
+    if(unlocked)kvc.lock=fresh;
     return unlocked;
   }
+  async function unlock(pin) {
+    const attempt=++verification,l=await readLock();
+    if(!l?.h||attempt!==verification)return false;
+    const h=await hashPin(pin,l.s);
+    return finishUnlock(attempt,l,h===l.h);
+  }
   function cancelUnlock() { verification++; }
-  function lock() { cancelUnlock(); unlocked = false; emit('lock'); }
+  function lock() { cancelUnlock(); unlocked=false;cache?.filter(p=>p.priv).forEach(p=>forget(p.id));emit('lock'); }
 
   /** 從雲端拿回來的一張：照原本的 id 與資料存進來（o＝原圖、e＝編輯後，可以沒有） */
-  function addRemote(meta, o, e) {
+  function addRemote(meta, o, e,remote) {
     var src = e || o, isVid = /^video\//.test(meta.type || (o && o.type) || '');
     var mk = isVid ? Promise.resolve(null) : derive(src).catch(function () { return null; });
     return all().then(function () { return mk; }).then(function (d) {
@@ -451,7 +822,7 @@
       if(o)parts.o=o;
       if(e&&!p.edited)p.edited=1;
       if(!e)p.edited=0;
-      return commitMedia(p.id,parts,old=>old&&(old.mt||0)>(p.mt||0)?null:p);
+      return commitMedia(p.id,parts,old=>old&&(old.mt||0)>=(p.mt||0)?null:p,{remote});
     });
   }
   function kv(k, v) { return v === undefined ? kget(k, null) : kset(k, v); }
@@ -470,7 +841,8 @@
   }
   function bioOn() { return kget('lock', null).then(function (l) { return !!(l && l.bio && l.bio.id); }); }
   function bioEnroll() {
-    return kget('lock', null).then(function (l) {
+    const attempt=++verification;
+    return readLock().then(function (l) {
       if (!l || !l.h) throw new Error('先設定密碼，再開啟生物辨識');
       return navigator.credentials.create({ publicKey: {
         rp: { name: '餘溫相簿' }, user: { id: rnd(16), name: 'warmth-album', displayName: '私密相冊' }, challenge: rnd(32),
@@ -478,23 +850,28 @@
         authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000, attestation: 'none'
       } }).then(function (c) {
         if (!c) throw new Error('沒有完成');
-        l.bio = { id: b64u(c.rawId), at: Date.now() };
-        return kset('lock', l);
+        return changeLock(l,{...l,bio:{ id:b64u(c.rawId),at:Date.now() }},attempt);
       });
     });
   }
-  function bioOff() { return kget('lock', null).then(function (l) { if (l) { delete l.bio; return kset('lock', l); } }); }
+  async function bioOff() {
+    const attempt=++verification,l=await readLock();
+    if(!l?.bio)return;
+    const next={...l};
+    delete next.bio;
+    return changeLock(l,next,attempt);
+  }
   function bioUnlock() {
-    var attempt = ++verification;
-    return kget('lock', null).then(function (l) {
+    var attempt = ++verification,before;
+    return readLock().then(function (l) {
+      before=l;
       if (attempt !== verification) return null;
       if (!l || !l.bio) throw new Error('還沒開啟生物辨識');
       return navigator.credentials.get({ publicKey: { challenge: rnd(32), allowCredentials: [{ type: 'public-key', id: unb64u(l.bio.id) }], userVerification: 'required', timeout: 60000 } });
     }).then(function (a) {
       if (attempt !== verification) return false;
       var ad = a && a.response && a.response.authenticatorData ? new Uint8Array(a.response.authenticatorData) : null;
-      unlocked = !!(ad && ad.length > 32 && (ad[32] & 0x05) === 0x05);     // UP＋UV 兩個旗標都要有
-      return unlocked;
+      return finishUnlock(attempt,before,!!(ad && ad.length > 32 && (ad[32] & 0x05) === 0x05));
     });
   }
 
@@ -522,7 +899,7 @@
         image.onsuccess = ()=>{ thumb = material(image.result) || null; };
       };
     });
-    return thumb;
+    return current()?thumb:null;
   }
 
   // Story Universe uses no unfiltered album list, cached URLs, filenames
@@ -555,7 +932,7 @@
         };
       };
     });
-    return {items,next};
+    return current()?{items,next}:{items:[],next:''};
   }
   async function stillSource(id,mt) {
     let result=null;
@@ -568,11 +945,12 @@
         get.onsuccess=()=>{const value=material(get.result);if(raster(value,12*1024*1024))result=value;};
       };
     });
-    return result;
+    return current()?result:null;
   }
 
   window.WarmthAlbum = {
-    stillPage: stillPage, stillSource: stillSource,
+    permission,prepareVisibleCopy, cloud:{historyAccess,snapshot:cloudSnapshot,validate:cloudValidate,source:cloudSource,stage:stageCloud,
+      discard:discardStaged,clean:cleanStaged,apply:applyCloud,stamp}, stillPage: stillPage, stillSource: stillSource,
     archiveThumb: archiveThumb, all: all, byId: byId, markViewed: markViewed, add: add, put: put, patch: patch, url: url, blob: blob, fullBlob: fullBlob, saveEdit: saveEdit, replaceImage: replaceImage, revert: revert,
     trash: trash, restore: restore, destroy: destroy, albums: albums, saveAlbums: saveAlbums, mkAlbum: mkAlbum, prefs: prefs, setPrefs: setPrefs,
     hasLock: hasLock, setLock: setLock, unlock: unlock, cancelUnlock: cancelUnlock, lock: lock, isUnlocked: function () { return unlocked; },

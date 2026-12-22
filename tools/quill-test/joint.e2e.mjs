@@ -1,0 +1,202 @@
+import assert from 'node:assert/strict';
+import {withJoint,hash,view,screen,watch,preview} from './joint-fixture.mjs';
+await withJoint(async({a,b,body,peers,id})=>{
+  await a.tap('source');await a.tap('select',0);
+  await a.tap('tab','title');await a.submit('title',{caption:'結束',to:'1.1'});
+  await a.tap('choose','0');await a.tap('split');await a.submit('split',{at:'1'});
+  await a.tap('undo');assert.equal(await a.get('[data-reel=choose]').count(),2);
+  await a.tap('redo');assert.equal(await a.get('[data-reel=choose]').count(),3);
+  await a.submit('clip',{caption:'月台第二幕',volume:'55',fade:'0.3'});
+  await a.tap('tab','music');await a.submit('music',{volume:'20'});
+  await screen(a,'music');await a.tap('proof');await screen(a,'proposal');
+  await preview(a,true,false);
+  assert.equal(a.posts.length,1);
+  await a.confirm('submit');await b.wait(5);await b.tap('review');
+  assert.equal(await b.get('[data-change=shot]').count(),3);
+  assert.equal(await b.get('[data-change=music]').count(),1);
+  const d=await view(b,id,5);
+  assert.equal(d.mine,false);assert.equal(d.plan,null);
+  assert.equal(d.proposal.clips[1].caption,'月台第二幕');
+  assert.equal(d.proposal.clips[1].media.hash,hash('video'));
+  assert.deepEqual(d.proposal.clips.map(c=>[c.from,c.to]),[[3,13],[13,28],[0,11]]);
+  assert.equal(d.proposal.music.media.hash,hash('audio'));assert.equal(d.proposal.music.volume,20);
+  await screen(b,'review');
+  assert.equal(await b.key('save').count(),0);
+  await preview(b,false,true);
+  assert.equal(b.posts.length,1);
+  console.log('PASS explicit local preview with matched personal assets or reselected files, rejected mismatch, no send');
+  await b.confirm('approve');await a.wait(6);
+  await b.confirm('save');await b.get('#joint [data-feedback]').filter({hasText:'個人專案'}).waitFor();
+  assert.equal((await view(a,id,6)).version,1);
+  console.log('PASS personal WebM + WAV, split, captions, volume, undo, compare and accept on second device');
+
+  await a.tap('edit');await b.tap('edit');
+  await b.submit('clip',{caption:'河畔的第一幕'});
+  await a.submit('clip',{caption:'另一條路'});
+  await b.get('[name=caption]').fill('還在打字');
+  await a.tap('proof');await a.confirm('submit');
+  await b.wait(7);await b.get('[data-next]').filter({hasText:'待審'}).waitFor();
+  assert.equal(await b.get('[name=caption]').inputValue(),'還在打字');
+  await b.submit('clip');await b.tap('return');
+  await b.tap('review');await b.confirm('reject');
+  await a.wait(8);await b.tap('resume');
+  assert.equal(await b.get('[name=caption]').inputValue(),'還在打字');
+  await b.tap('proof');await b.confirm('submit');await a.wait(9);
+  await a.tap('review');await a.tap('approve');
+  await b.tap('review');await b.confirm('withdraw');await a.wait(10);
+  await a.key('edit').waitFor();
+  assert.equal(await a.form('confirm').count(),0);
+  assert.equal((await view(a,id,10)).version,1);
+  console.log('PASS concurrent input and draft preserved, separate reject, stale approval dismissed after withdrawal');
+
+  await a.tap('edit');await a.submit('clip',{caption:'末班車'});
+  await a.tap('proof');await a.tap('submit');await a.get('[name=yes]').check();
+  let ack;
+  await a.p.route('**/rest/v1/rpc/warmth_link_studio_cut',async route=>{
+    const response=await route.fetch();
+    if(!response.ok())return route.fulfill({response});
+    ack=await response.json();await route.abort('failed');
+  },{times:1});
+  await a.form('confirm').locator('[type=submit]').tap();await a.act('lookup').waitFor();
+  assert.equal(ack.tick,11);
+  assert.equal(await a.act('retry').count(),0);
+  const cache=await a.get('#quill').evaluate(()=>JSON.parse(sessionStorage.getItem('warmth.quill.receipt')));
+  assert.deepEqual(Object.keys(cache).sort(),['at','me','nonce']);
+  await a.act('lookup').tap();await a.quiet();await a.wait(11);await a.enter();
+  await b.wait(11);await b.tap('review');await b.confirm('approve');
+  assert.equal(a.posts.filter(r=>r.p_op==='submit').length,3);
+  assert.equal((await view(b,id,12)).version,2);
+  await a.wait(12);
+  await b.tap('plan');await b.tap('watch');
+  await watch(b,'list').tap();
+  assert.equal(await watch(b,'use').count(),0);
+  await watch(b,'close').tap();
+  await b.tap('return');
+  await a.confirm('revoke');
+  await b.wait(13);await b.get('#joint').waitFor({state:'detached'});
+  assert.equal((await view(a,id,13)).token,null);
+  const untouched=await b.rpc('studio_state',{p_id:id});
+  assert.deepEqual(untouched.body,body);assert.equal(untouched.revision,1);
+  assert.equal(untouched.samples.mode,'off');
+  console.log('PASS missing reply, receipt-only recovery, no duplicate, revoke and original manuscript intact');
+
+  for(const u of [b,a]){
+    await u.act('home').tap();await u.act('reel').tap();
+    await u.key('open').waitFor();await u.ready();
+    assert.equal(await u.get('[data-reel=open]').count(),1);
+    await u.tap('open');
+    if(u===b){
+      assert.equal(await u.get('[data-reel=match]').count(),2);
+      await u.upload('match',hash('video'),'video');
+      await u.upload('match',hash('audio'),'audio');
+      assert.equal(await u.get('[data-reel=match]').count(),0);
+      await u.tap('choose',1);assert.equal(await u.get('[name=caption]').inputValue(),'月台第二幕');
+      await u.tap('tab','output');await u.tap('export','srt');
+      await u.get('[download$=".srt"]').waitFor();
+    }else{
+      assert.equal(await u.get('[data-reel=choose]').count(),1);
+      assert.equal(await u.get('[name=caption]').inputValue(),'三色窗');
+    }
+    assert.deepEqual(u.leaks,[]);assert.equal(u.errors,0);
+  }
+  console.log('PASS independent personal projects, verified media relink, subtitle export after revocation, no asset leakage');
+  for(const u of peers){
+    await u.tap('back');await u.tap('back');await u.act('desk').tap();await u.act('room',id).tap();
+    await u.wait(13);await u.enter();
+  }
+  await b.confirm('grant');await a.wait(14);await a.confirm('grant');
+  await b.wait(15);await b.tap('new');
+  await b.submit('title',{caption:'風起來了',to:'60'});
+  await b.tap('tab','settings');await b.submit('settings',{title:'風起來了',canvas:'tall',palette:'rose'});
+  await b.tap('proof');await b.confirm('submit');
+  await a.wait(16);await a.tap('review');await a.tap('watch');
+  await watch(a,'play').tap();
+  await a.get('[data-work]:visible').filter({hasText:'播放中'}).waitFor();
+  const oldCanvas=await a.get('#joint canvas').elementHandle();
+  await b.tap('review');await b.confirm('withdraw');
+  await a.wait(17);await a.key('new').waitFor();
+  assert.equal(await oldCanvas.evaluate(canvas=>canvas.isConnected),false);
+  assert.equal(await a.get('#joint canvas').count(),0);
+  assert.equal((await view(a,id,17)).proposal,null);
+  await b.tap('new');await b.submit('title',{caption:'未送出的另一份',to:'2'});
+  await b.tap('keep');await b.get('[name=yes]').check();await b.submit('confirm');
+  await b.key('resume').waitFor();await b.tap('resume');
+  await b.p.evaluate(()=>WarmthOS.nav('Files.html',{}));
+  await b.get('#joint').waitFor({state:'detached'});
+  await b.p.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
+  await b.p.evaluate(()=>WarmthOS.back());
+  await b.wait(17);await b.enter();
+  assert.equal(await b.key('resume').count(),0);
+  assert.equal((await view(b,id,17)).proposal,null);
+  await b.confirm('revoke');await a.wait(18);
+  await a.get('#joint').waitFor({state:'detached'});
+  for(const u of peers){assert.deepEqual(u.leaks,[]);assert.equal(u.errors,0);}
+  console.log('PASS card-only project, playback stopped by remote withdrawal, private copy, suspend clears unsent draft');
+
+  // A new grant starts from scratch. Converting a personal copy does not
+  // authorize submitting additional track metadata on either device.
+  await a.act('home').tap();await a.act('reel').tap();await a.key('open').waitFor();
+  await a.tap('open');await a.tap('tab','layers');
+  a.p.once('dialog',d=>d.accept());
+  await a.get('.sound-bank summary').tap();await a.tap('layer-reuse');
+  await a.submit('layer',{start:'0.2',from:'0.3',to:'1.5',volume:'32',fadeIn:'0.2',fadeOut:'0.1'});
+  await a.tap('back');await a.tap('back');await a.act('desk').tap();await a.act('room',id).tap();
+  await a.wait(18);await a.enter();await b.enter();
+  await a.confirm('grant');await b.wait(19);
+  assert.equal(await a.key('tracks').count(),0);
+  await b.confirm('grant');await a.wait(20);
+  await a.key('tracks').waitFor();
+  await a.tap('source');
+  assert.equal(await a.key('select').count(),0);
+  assert.match(await a.get('#joint').innerText(),/需雙方先開啟多軌/);
+  await a.tap('return');await a.tap('tracks');
+  assert.equal(await a.form('confirm').locator('[name=yes]').isChecked(),false);
+  await a.tap('return');
+  assert.equal(a.posts.filter(x=>x.p_op==='tracks').length,0);
+  await a.confirm('tracks');await b.wait(21);
+  await a.tap('source');assert.equal(await a.key('select').count(),0);await a.tap('return');
+  await b.confirm('tracks');await a.wait(22);
+  await a.get('[data-track-consent]').filter({hasText:'多軌共剪已開啟'}).waitFor();
+  await a.tap('source');await a.tap('select',0);await a.tap('tab','layers');
+  assert.equal(await a.key('pick').count(),0);
+  await a.get('.sound-bank summary').tap();await a.tap('layer-reuse');
+  await a.submit('layer',{track:'2',start:'0.6',from:'0.7',to:'1.8',volume:'24',fadeOut:'0.4'});
+  await a.tap('layer-split');await a.submit('layer-split',{at:'0.4'});
+  await a.tap('undo');assert.equal(await a.get('[data-reel=layer-select]').count(),2);
+  await a.tap('redo');assert.equal(await a.get('[data-reel=layer-select]').count(),3);
+  await a.tap('layer-copy');await a.tap('layer-delete');
+  await screen(a,'layers');await a.tap('proof');
+  assert.equal(await a.get('[data-change=layer]').count(),3);
+  await a.confirm('submit');await b.wait(23);
+  await b.tap('review');await screen(b,'mix-diff');
+  const change=b.get('[data-change=layer]').nth(2);
+  assert.match(await change.innerText(),/音軌 3 · 24%/);
+  assert.match(await change.innerText(),/淡出（秒） 0.4/);
+  const pending=await view(a,id,23);
+  assert.equal(pending.plan,null);
+  assert.deepEqual(pending.proposal.layers.map(v=>[v.track,v.start,v.from,v.to,v.volume,v.fadeIn,v.fadeOut]),
+    [[0,2,3,15,32,2,1],[2,6,7,11,24,0,0],[2,10,11,18,24,0,4]]);
+  for(const part of pending.proposal.layers)assert.equal(part.media.hash,hash('audio'));
+  await preview(b,true,false);await b.confirm('approve');await a.wait(24);
+  await b.tap('edit');await b.tap('tab','layers');await b.tap('layer-select',1);
+  await b.submit('layer',{volume:'39',fadeIn:'0.2'});
+  await b.tap('proof');assert.equal(await b.get('[data-change=layer]').count(),1);
+  await b.confirm('submit');await a.wait(25);
+  await a.tap('review');assert.equal(await a.get('[data-change=layer]').count(),1);
+  await a.confirm('approve');await b.wait(26);
+  const accepted=await view(b,id,26);
+  assert.equal(accepted.version,2);assert.equal(accepted.plan.layers[1].volume,39);
+  assert.equal(accepted.until,pending.until);assert.equal(accepted.proposal,null);
+  await b.confirm('save');await b.get('#joint [data-feedback]').filter({hasText:'個人專案'}).waitFor();
+  await a.confirm('revoke');await b.wait(27);await b.get('#joint').waitFor({state:'detached'});
+  assert.equal((await view(a,id,27)).token,null);
+  for(const u of peers){
+    await u.act('home').tap();await u.act('reel').tap();await u.key('open').waitFor();
+    await u.tap('open');await u.tap('tab','layers');
+    assert.equal(await u.get('[data-reel=layer-select]').count(),u===a?1:3);
+    assert.equal(await u.get('[data-reel=match]').count(),u===a?0:2);
+    assert.equal(u.posts.filter(o=>o.p_op==='tracks').length,1);
+    assert.deepEqual(u.leaks,[]);assert.equal(u.errors,0);
+  }
+  console.log('PASS two track grants, scoped source picker, undo, split, exact review diff, linked local preview, revision and private copies');
+});

@@ -1,0 +1,1573 @@
+<!doctype html>
+<!-- Generated with node tools/air-test/dial-build.mjs --write -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#143d44">
+<meta name="description" content="兩條按時間輪播的原創頻道。免登入，用裝置時鐘收聽晴雨音樂台或潮線故事台，支援回聽、字幕和定時停止。">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>時刻電台 · ANGEL FM · 餘溫</title>
+<style>
+body{margin:0;background:#e9efe7;color:#183f42;font-family:system-ui,-apple-system,"PingFang TC",sans-serif}
+main{max-width:530px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 12px max(26px,env(safe-area-inset-bottom))}
+main>header,main>nav{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin:0 4px 13px}
+main>header b{letter-spacing:.12em;font-size:13px}
+main>header h1{font-size:18px;margin:0;letter-spacing:.08em}
+main>nav{margin:16px 3px}
+main>nav a{display:flex;align-items:center;justify-content:center;min-height:46px;color:inherit;font-weight:550;font-size:14px;text-underline-offset:4px}
+@media(prefers-color-scheme:dark){body{background:#0d2028;color:#edf5f1}}
+/* ANGEL FM · 時刻電台 */
+.af-dial {
+  --fd-card:#fffcf6; --fd-ink:#163c42; --fd-muted:#4b6667; --fd-accent:#126163;
+  --fd-line:#d8e1da; --fd-soft:#e8f0e9; --fd-sun:#ffca91; --fd-sky:#22605e;
+  --fd-night:#112f39; --fd-stars:#f7fae9;
+  font: 400 15px/1.55 system-ui,-apple-system,"PingFang TC",sans-serif;
+  letter-spacing: .01em;
+  color: var(--fd-ink);
+  overflow-wrap:anywhere;
+  max-width: 530px;
+  margin: 0 auto;
+  text-align:left;
+  -webkit-tap-highlight-color:transparent;
+}
+.af-dial[data-station=tide] { --fd-sky:#405976; --fd-sun:#f8b6ac; --fd-night:#1c2c48; --fd-accent:#3e5479; }
+.af-dial [hidden] { display:none!important; }
+.af-dial *, .af-dial *::after, .af-dial *::before { box-sizing:border-box; min-width:0; }
+.af-dial :is(h2,h3,ol,p,small) { padding:0; margin:0; }
+.af-dial :is(button,summary,select,input,textarea) {
+  color:inherit; font:inherit; min-height:46px; box-shadow:none;
+  border-radius:14px; border:1px solid var(--fd-line); background:var(--fd-card);
+  touch-action:manipulation; accent-color:var(--fd-accent);
+}
+.af-dial :is(button,summary,select) { display:flex; align-items:center; justify-content:center; padding:8px 12px; font-weight:650; cursor:pointer; }
+.af-dial :is(button,summary,select,input,textarea):focus-visible { outline:3px solid var(--fd-accent); outline-offset:3px; }
+.af-dial button:active { filter:brightness(.94); }
+.af-dial .fd-selector { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 12px; }
+.af-dial .fd-selector button { flex-direction:column; align-items:start; gap:3px; text-align:left; border-radius:17px; padding:10px 13px 11px; }
+.af-dial .fd-selector button span { color:var(--fd-muted); font:600 11px/1.55 ui-monospace,monospace; letter-spacing:.08em; }
+.af-dial .fd-selector button[aria-pressed=true] { background:var(--fd-accent); color:white; border-color:transparent; }
+.af-dial .fd-selector button[aria-pressed=true] span { color:var(--fd-stars); }
+.af-dial .fd-screen {
+  color:var(--fd-stars); padding:20px 18px 17px;
+  border-radius:24px 24px 0 0;
+  background:radial-gradient(ellipse at 85% -30%,var(--fd-sky) 0%,transparent 79%),var(--fd-night);
+}
+.af-dial .fd-top, .af-dial h3 { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; }
+.af-dial .fd-top b, .af-dial .fd-top time { font:bold 14px/1.5 ui-monospace,"SFMono-Regular",monospace; letter-spacing:.14em; }
+.af-dial .fd-top i { font-style:normal; color:var(--fd-sun); }
+.af-dial time { font:normal 13px/1.3 ui-monospace,monospace; font-variant-numeric:tabular-nums; }
+.af-dial .fd-face {
+  height:50px; margin:16px 0 12px; position:relative;
+  border-block:1px solid #e7efe649;
+  background:
+    repeating-linear-gradient(90deg,#c3e7e2a0 0 1px,transparent 1px 10%) 0 50%/100% 65% no-repeat,
+    repeating-linear-gradient(90deg,#c1e0d586 0 1px,transparent 1px 2%) 0 50%/100% 22% no-repeat;
+}
+.af-dial .fd-face span {
+  position:absolute; left:26%; top:-1px; bottom:-1px; width:3px; border-radius:2px; background:var(--fd-sun);
+  box-shadow:0 0 13px 1px #ffc78657;
+}
+.af-dial[data-station=tide] .fd-face span { left:74%; }
+.af-dial .fd-face span::before { content:""; position:absolute; left:-4px; top:-1px; border-width:8px 5px; border-style:solid; border-color:var(--fd-sun) transparent transparent; }
+.af-dial .fd-status { font-size:13px; color:var(--fd-sun); display:flex; gap:8px; align-items:center; font-variant-numeric:tabular-nums; }
+.af-dial .fd-status i { border:1px solid currentColor; width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+.af-dial[data-state=playing] .fd-status i { background:currentColor; }
+.af-dial .fd-screen h2 { font:600 26px/1.46 ui-serif,"Songti TC",serif; letter-spacing:.045em; color:inherit; margin:3px 0; }
+.af-dial .fd-screen p { font-size:13px; line-height:1.6; color:inherit; }
+.af-dial .fd-progress { display:grid; grid-template-columns:max-content 1fr max-content; align-items:center; gap:10px; margin-top:16px; }
+.af-dial .fd-progress progress { width:100%; height:4px; overflow:hidden; border-radius:10px; border:0; appearance:none; background:#ffffff40; accent-color:var(--fd-sun); }
+.af-dial .fd-progress progress::-webkit-progress-bar { background:transparent; }
+.af-dial .fd-progress progress::-webkit-progress-value { background:var(--fd-sun); }
+.af-dial .fd-progress progress::-moz-progress-bar { background:var(--fd-sun); }
+.af-dial .fd-screen [data-dial-caption] { padding:13px 0 0; margin-top:13px; border-top:1px solid #ffffff35; font-size:16px; min-height:4em; }
+.af-dial :is(.fd-panel,.fd-list,.fd-link) { border:1px solid var(--fd-line); border-radius:20px; padding:16px; background:var(--fd-card); }
+.af-dial .fd-panel { border-top:0; border-radius:0 0 24px 24px; padding-bottom:8px; }
+.af-dial p,.af-dial small,.af-dial [data-dial-status] { font-size:13px; line-height:1.6; color:var(--fd-muted); }
+.af-dial [data-dial-status] { margin:4px 0 10px; color:var(--fd-accent); }
+.af-dial .fd-actions { display:grid; grid-template-columns: 1.2fr 1fr; gap:8px; margin-top:14px; }
+.af-dial .fd-actions button { padding-inline:7px; min-height:50px; }
+.af-dial [data-dial-toggle] { background:var(--fd-accent); color:white; border:0; }
+.af-dial .fd-second { display:flex; flex-wrap:wrap; justify-content:space-between; }
+.af-dial .fd-second button { font-size:14px; padding:6px 4px; border:0; background:transparent; color:var(--fd-accent); }
+.af-dial .fd-settings { border-top:1px solid var(--fd-line); padding:7px 0; }
+.af-dial label { display:flex; gap:12px; align-items:center; justify-content:space-between; font-weight:550; font-size:14px; }
+.af-dial input[type=range] { flex:1 1 30%; margin:0; background:transparent; border:0; max-width:100%; padding:0; }
+.af-dial output { font-size:13px; font-variant-numeric:tabular-nums; text-align:right; min-width:39px; }
+.af-dial .fd-settings select {
+  font-size:16px; border-radius:12px; max-width:62%;
+  -webkit-appearance:none; appearance:none; color:var(--fd-ink); background-color:var(--fd-card);
+  padding:8px 32px 8px 12px; line-height:1.3;
+  background-image:linear-gradient(45deg,transparent 49%,currentColor 51%),linear-gradient(135deg,currentColor 49%,transparent 51%);
+  background-size:6px 6px; background-repeat:no-repeat; background-position:calc(100% - 17px) center,calc(100% - 11px) center;
+}
+@media(forced-colors:active){
+  .af-dial .fd-settings select { appearance:auto; background-image:none; padding-right:4px; }
+}
+.af-dial .fd-settings small { display:block; margin-top:8px; font-variant-numeric:tabular-nums; text-align:right; }
+.af-dial :is(.fd-list,.fd-link) { margin-top:12px; }
+.af-dial .fd-list ol { margin:10px 0; list-style:none; }
+.af-dial .fd-list h3 { font-size:17px; }
+.af-dial .fd-list h3 span { font-weight:400; font-size:13px; color:var(--fd-muted); }
+.af-dial .fd-list li { display:grid; grid-template-columns:max-content 1fr max-content; align-items:center; padding:10px 4px; font-size:14px; gap:10px; min-height:44px; }
+.af-dial .fd-list li+li { border-top:1px solid var(--fd-line); }
+.af-dial .fd-list li[aria-current] { background:var(--fd-soft); color:var(--fd-accent); border-radius:9px; }
+.af-dial .fd-list li[aria-current]+li { border:0; }
+.af-dial .fd-list time { font-size:12px; }
+.af-dial .fd-link { padding-block:7px; }
+.af-dial .fd-link summary { display:list-item; text-align:start; padding:12px 3px; border:0; }
+.af-dial textarea { display:block; color:var(--fd-ink); font-size:16px; resize:vertical; margin:10px 0; padding:10px; width:100%; }
+.af-dial .fd-link small { display:block; margin:8px 0; }
+@media(prefers-color-scheme:dark){
+  .af-dial { --fd-card:#17333a; --fd-ink:#f5f4ed; --fd-muted:#c0d4d2; --fd-line:#3d595d; --fd-soft:#273f46; --fd-accent:#97d6c9; color-scheme:dark; }
+  .af-dial[data-station=tide] { --fd-accent:#bacff6; --fd-soft:#293d56; --fd-card:#192e43; --fd-line:#40546b; }
+  .af-dial :is(.fd-selector button[aria-pressed=true],.fd-selector button[aria-pressed=true] span,[data-dial-toggle]) { color:#112b37; }
+}
+
+.af-dial [data-dial-ride] { width:100%; margin:0 0 9px; color:var(--fd-accent); padding-inline:8px; }
+.af-dial [data-dial-receipt] { display:block; margin:0 0 10px; }
+#wos-fm.fd-window {
+  width:min(94vw,450px); max-width:none; margin:auto; padding:0 12px 12px; height:fit-content;
+  max-height:min(93vh,780px); max-height:min(93dvh,780px); overflow:auto; overscroll-behavior:contain;
+  background:var(--wk-surface-solid,#fbfcf4); color:var(--wk-ink,#193a40);
+  border:0; border-radius:22px; box-shadow:0 16px 50px #10283335;
+  font:400 15px/1.5 var(--wk-sans,system-ui,sans-serif);
+}
+#wos-fm.fd-window::backdrop { background:#0e282d78; }
+#wos-fm.fd-window>header {
+  position:sticky; z-index:2; top:0; padding:9px 0; background:inherit;
+  display:flex; gap:6px; align-items:center; justify-content:space-between; flex-wrap:wrap;
+}
+#wos-fm.fd-window>header b { font-size:14px; margin-right:auto; }
+#wos-fm.fd-window>header button {
+  color:inherit; background:var(--wk-surface-2,#e8efed); border:0; min-height:44px; border-radius:12px;
+  font:inherit; padding:5px 12px; touch-action:manipulation; cursor:pointer;
+}
+#wos-fm.fd-window>header button:focus-visible { outline:3px solid currentColor; }
+#wos-fm.fd-window>p { margin:0 2px 9px; font-size:13px; }
+#wos-fm.fd-window .fd-face { display:none; }
+#wos-fm.fd-window .fd-top { margin-bottom:10px; }
+#wos-fm.fd-window .fd-screen { padding-top:14px; }
+#wos-fm.fd-window .fd-screen h2 { font-size:22px; }
+#wos-fm.fd-window .fd-selector button { padding-inline:10px; }
+</style>
+</head>
+<body>
+<main>
+<header><b>餘溫　WARMTH</b><h1>時刻電台</h1></header>
+<div id="receiver"><p>請使用支援 JavaScript 和 Web Audio 的瀏覽器，或開啟下方的原創音樂和故事。</p></div>
+<nav aria-label="更多節目"><a href="angel-fm.html">自排歌單</a><a href="angel-fm-tide.html">三集連播</a><a href="angel-fm-guide.html#dial">收聽指南</a></nav>
+</main>
+<script type="module">
+// Nine original sixteen-bar sketches. Each audio event is synthesised
+// locally. No material, microphone stream or external player is downloaded.
+export const lengthMs=48000;
+export const baseTracks=['orbit','paper','signal'];
+export const trackNames=Object.freeze({
+  rain:'雨巷散步',sunrise:'第一班晨車',pool:'潮池倒影',kite:'風箏越過山',midnight:'午夜留聲機',
+  garden:'植物睡前',orbit:'近地軌道',paper:'紙飛機',signal:'海岸訊號'
+});
+
+// Take a copy of a user-picked sequence. Only score IDs can cross the
+// window boundary. Do not accept names, captions, media URLs or file IDs.
+export function albumTracks(ids){
+  const names=Object.keys(trackNames);
+  if(!Array.isArray(ids)||!ids.length||ids.length>names.length)return null;
+  const copy=[];
+  for(let i=0;i<ids.length;i++){
+    const k=ids[i];
+    if(!Object.hasOwn(ids,i)||!names.includes(k)||copy.includes(k))return null;
+    copy.push(k);
+  }
+  return copy;
+}
+export function albumPoint(ids,track,offset,ended=false){
+  const tracks=albumTracks(ids);
+  if(!tracks)return null;
+  const index=tracks.indexOf(track);
+  const ms=ended||index<0?0:index*lengthMs+
+    (Number.isFinite(offset)?Math.round(Math.max(0,Math.min(lengthMs-1,offset))):0);
+  return {tracks,ms};
+}
+
+// Only the current slot and the next eight songs are actionable. The
+// clock is anchored to a fresh server response by AirSession.
+export function deckAt(s,now){
+  const deck=s?.mix?.v===1?s.mix:null;
+  const end=Date.parse(s?.started)+10800000;
+  const idle={cue:null,index:-1,queue:[]};
+  if(s?.phase!=='live'||!Number.isFinite(now)||now>=end)return idle;
+  const run=deck?deck.run:s.music&&{...s.music,tracks:[s.music.track]};
+  const start=Date.parse(run?.cue);
+  if(run&&Number.isFinite(start)&&Array.isArray(run.tracks)){
+    const index=Math.max(0,Math.floor((now-start)/lengthMs));
+    const track=run.tracks[index];
+    if(Object.hasOwn(scores,track)){
+      const at=start+lengthMs*index;
+      return {index,cue:{seq:run.seq+'-'+index,track,cue:new Date(at).toISOString(),
+        lengthMs:Math.min(lengthMs,end-at)},queue:run.tracks.slice(index+1,index+9)};
+    }
+  }
+  return {...idle,queue:Array.isArray(deck?.queue)?deck.queue.slice(0,8):[]};
+}
+
+// Preserve authored IDs on the server. For replay only, interleave the
+// reached cue times with the actual text entries. Never synthesize posts.
+export function timeline(entries){
+  return entries.flatMap(e=>{
+    if(e.kind!=='play'||!e.played)return [e];
+    return e.played.tracks.flatMap((track,i)=>{
+      const duration=Math.min(lengthMs,e.played.ms-i*lengthMs);
+      if(duration<=0||!Object.hasOwn(scores,track))return [];
+      const cue=new Date(Date.parse(e.cue)+i*lengthMs).toISOString();
+      return [{...e,played:undefined,at:cue,cue,track,seq:e.seq+'-'+i,lengthMs:duration}];
+    });
+  }).sort((l,r)=>Date.parse(l.at)-Date.parse(r.at));
+}
+export const scores={
+  orbit:{root:47,changes:[0,5,9,7],steps:[0,2,4,1,3,4,2,1],line:[11,14,7,9,12,7,11,9,14,16,14,12,7,9,4,7],wave:'sine'},
+  paper:{root:44,changes:[0,9,5,7],steps:[0,4,1,2,4,1,3,2],line:[7,9,12,11,9,4,2,7,9,14,16,11,7,4,9,7],wave:'triangle'},
+  signal:{root:49,changes:[5,7,4,9],steps:[4,1,3,1,4,2,3,0],line:[12,16,14,9,11,14,12,7,4,7,11,12,9,7,4,9],wave:'sine'},
+  rain:{root:50,changes:[0,8,3,10,0,5,8,7],line:[19,15,14,12,19,22,20,15,26,24,22,27,24,20,19,12],
+    steps:[4,2,3,1,3,2,4,3],swing:.024,attack:.055,minor:true,wave:'sine'},
+  sunrise:{root:45,changes:[0,7,9,5,0,4,5,7],line:[12,16,21,19,23,19,16,14,24,23,21,24,19,16,14,12],
+    steps:[0,2,1,3,0,2,4,3],swing:.012,attack:.012,beat:true,wave:'triangle'},
+  pool:{root:46,changes:[0,5,10,3,8,5,7,0],line:[15,24,19,22,20,24,23,19,22,20,19,27,26,24,19,12],
+    steps:[0,1,3,4,2,1],swing:0,attack:.15,minor:true,wave:'sine'},
+  kite:{root:48,changes:[5,7,4,9,2,7,0,0],line:[21,19,16,21,17,14,16,19,21,23,24,21,26,23,19,24],
+    steps:[2,0,1,4,2,3,1,3],swing:.09,attack:.014,beat:true,wave:'sine'},
+  midnight:{root:43,changes:[0,5,10,3,8,2,7,0],line:[19,20,22,27,24,20,23,19,24,22,17,15,20,17,14,12],
+    steps:[0,1,2,3,1,0,3,2],swing:.125,attack:.035,minor:true,beat:true,wave:'triangle'},
+  garden:{root:49,changes:[0,4,5,0,9,4,2,7],line:[16,14,12,19,21,16,17,19,24,23,21,16,24,23,19,12],
+    steps:[2,1,3,2,4,3],swing:0,attack:.24,wave:'sine'}
+};
+const hz=midi=>440*2**((midi-69)/12);
+export function bar(key,n) {
+  const song=scores[key],root=song.changes[n%4];
+  if(song.changes.length>4)return arrangement(song,n);
+  const intervals=[0,7,12,([4,9].includes(root)?15:16),21];
+  const note=(beat,pitch,gain,hold,wave='sine')=>({at:n*3+beat*.75,hz:hz(song.root+pitch),gain,hold,wave});
+  const notes=[note(0,root-12,.11,2.65)];
+  song.steps.forEach((index,i)=>notes.push(note(i/2,root+intervals[index],i%2?.034:.058,.76,song.wave)));
+  notes.push(note(.25,song.line[n]+12,.065,1.88));
+  if (n%2===1) notes.push(note(2.5,song.line[(n+2)%16]+12,.045,1.1));
+  return notes;
+}
+
+// Eight-bar changes, a contrasting middle eight and a quiet cadence.
+// All notes stay on the 48-second grid even in compound and swung time.
+function arrangement(s,n){
+  const root=s.changes[n%8],m=s.line[n],end=n===15;
+  const soft=n<2||n>=14,events=[];
+  const third=(s.minor?[0,2,5]:[2,4,9]).includes(root)?3:4;
+  const chord=[0,7,12,12+third,19];
+  const put=(offset,pitch,gain,hold,wave='sine',pan=0,attack=.022)=>{
+    const at=3*n+offset;
+    events.push({at,hz:hz(s.root+pitch),gain:gain*(soft?.77:1),
+      hold:Math.min(48-at,hold),wave,pan,attack});
+  };
+  put(0,root-12,.115,s.beat?1.15:2.87);
+  put(1.5,root-5,.054,1.27);
+  s.steps.forEach((step,i)=>{
+    if(end&&i>3)return;
+    const offset=i*(3/s.steps.length)+(i%2?s.swing:0);
+    const p=(n>=8&&n<12&&i%3===0)?(step+2)%5:step;
+    put(offset,root+chord[p],i%2?.028:.049,s.beat?.47:1.12,s.wave,i%2?-.38:.38,s.attack);
+  });
+  put(0,m,.076,soft?2.42:1.6,'sine',.09,s.attack);
+  if(!end){
+    put(s.beat?1.5:1.93,s.line[(n+1)%16],.052,.97,'sine',-.16,s.attack);
+    if(n%4===2)put(2.55,s.line[n+1]+7,.025,.77,'sine',.34);
+  }
+  if(s.beat&&!soft){
+    for(const beat of [0,1.5])put(beat,-10,.073,.19,'sine',0,.005);
+    for(const beat of [.75,2.25])put(beat,28,.014,.085,'triangle',-.27,.006);
+  }else put(.1,root+third,.041,2.81,'sine',-.29,.18);
+  return events;
+}
+
+export function scheduleNote(ctx,out,event,from,end){
+  if(end-from<.005)return null;
+  const node=ctx.createOscillator(),env=ctx.createGain();
+  const pan=event.pan&&ctx.createStereoPanner?ctx.createStereoPanner():null;
+  node.type=event.wave;node.frequency.value=event.hz;
+  env.gain.setValueAtTime(.0001,from);
+  env.gain.exponentialRampToValueAtTime(event.gain,Math.min(end-.002,from+(event.attack||.026)));
+  env.gain.exponentialRampToValueAtTime(.0001,end);
+  node.connect(env);
+  if(pan){pan.pan.value=event.pan;env.connect(pan);pan.connect(out);}
+  else env.connect(out);
+  node.onended=()=>{node.disconnect();env.disconnect();pan?.disconnect();};
+  node.start(from);node.stop(end);
+  return node;
+}
+
+export class ScorePlayer {
+  constructor(changed,trim=1) {this.changed=changed;this.level=.56;this.order=0;this.trim=trim;}
+  available(){return !!(globalThis.AudioContext||globalThis.webkitAudioContext);}
+  async enable(){
+    if (!this.available()) throw Error('audio');
+    const order=++this.order;
+    this.context??=new (globalThis.AudioContext||globalThis.webkitAudioContext)();
+    const ctx=this.context;
+    if (ctx.state!=='running') await ctx.resume();
+    if (order!==this.order || ctx!==this.context) return false;
+    if (ctx.state!=='running') {this.release();throw Error('audio');}
+    this.on=true;
+    return true;
+  }
+  volume(percent){
+    this.level=Math.min(1,Math.max(0,percent/100))||0;
+    if (this.out)this.out.gain.setTargetAtTime(this.level*this.trim,this.context.currentTime,.02);
+  }
+  stop(){
+    clearTimeout(this.timer);
+    try {this.out?.disconnect();}catch{}
+    this.out=null;
+    for(const node of this.nodes||[]) {node.onended=null;try{node.stop();}catch{}}
+    this.nodes=null;
+    this.now=null;
+  }
+  release(){
+    this.order++;
+    this.stop();
+    this.on=false;
+    const ctx=this.context;
+    this.context=null;
+    if (ctx&&ctx.state!=='closed')ctx.close().catch(()=>{});
+  }
+  sync(cue,at){
+    const ctx=this.context;
+    if (!this.on||!ctx)return;
+    const delta=(at-Date.parse(cue?.cue))/1000;
+    const span=Math.min(lengthMs,cue?.lengthMs??lengthMs)/1000;
+    if (!cue || !Object.hasOwn(scores,cue.track) || !Number.isFinite(delta) || !Number.isFinite(span)||span<=0||delta>=span || delta< -12) {
+      this.stop();
+      return;
+    }
+    if (this.now===cue.seq && Math.abs((ctx.currentTime-this.origin)-delta)<.4) return;
+    this.stop();
+    this.nodes=new Set();
+    this.now=cue.seq;
+    this.origin=ctx.currentTime-delta;
+    this.out=ctx.createGain();
+    this.out.gain.value=this.level*this.trim;
+    this.out.connect(ctx.destination);
+    let index=Math.max(0,Math.floor(delta/3));
+    const ahead=()=>{
+      const cursor=ctx.currentTime-this.origin;
+      if (cursor>=span) {this.stop();this.changed();return;}
+      // Never enqueue a missed verse or a whole track on a slow device.
+      while (index<16 && index*3<=cursor+1.5) {
+        for(const event of bar(cue.track,index)) {
+          if(event.at+event.hold<=cursor||event.at>=span)continue;
+          const from=Math.max(ctx.currentTime,this.origin+event.at);
+          const end=Math.min(this.origin+span,this.origin+event.at+event.hold);
+          const node=scheduleNote(ctx,this.out,event,from,end);
+          if(!node)continue;
+          const done=node.onended;
+          node.onended=()=>{this.nodes?.delete(node);done();};
+          this.nodes.add(node);
+        }
+        index++;
+      }
+      this.timer=setTimeout(ahead,Math.min(530,Math.max(5,(span-cursor)*1000+2)));
+    };
+    ahead();
+  }
+}
+
+// Generated by node tools/air-test/story-build.mjs --write
+export const letters={
+  "v": 1,
+  "id": "tide1",
+  "no": "01",
+  "src": "letters.mp3",
+  "slug": "angel-fm-story",
+  "title": "潮線郵局",
+  "lead": "一枚寄給大海的車票，會收到什麼回信？",
+  "voices": "中文 AI 旁白",
+  "sha": "b730cae4f20f96005cfc48c45e6b83bab437806a08ecc81c6c2d1a4d929d3d41",
+  "total": 192000,
+  "bytes": 3841536,
+  "chapters": [
+    {
+      "from": 0,
+      "name": "雨巷散步"
+    },
+    {
+      "from": 48000,
+      "name": "第一班晨車"
+    },
+    {
+      "from": 96000,
+      "name": "潮池倒影"
+    },
+    {
+      "from": 144000,
+      "name": "海岸訊號"
+    }
+  ],
+  "music": [
+    "雨巷散步",
+    "第一班晨車",
+    "潮池倒影",
+    "海岸訊號"
+  ],
+  "cues": [
+    {
+      "from": 2920,
+      "to": 7378,
+      "text": "雨停之前，老街的信箱響了一聲。"
+    },
+    {
+      "from": 13220,
+      "to": 16984,
+      "text": "裡頭躺著一枚濕漉漉的車票。"
+    },
+    {
+      "from": 27530,
+      "to": 31781,
+      "text": "背面只寫了四個字，「寄給大海」。"
+    },
+    {
+      "from": 51280,
+      "to": 56590,
+      "text": "清晨六點，郵差帶著車票上了第一班車。"
+    },
+    {
+      "from": 65480,
+      "to": 70546,
+      "text": "列車長看了一眼，把票剪成一尾小魚。"
+    },
+    {
+      "from": 78780,
+      "to": 83468,
+      "text": "車門打開的時候，小魚朝站外游去。"
+    },
+    {
+      "from": 99880,
+      "to": 104968,
+      "text": "退潮的沙灘上，幾百枚貝殼排成一行。"
+    },
+    {
+      "from": 111480,
+      "to": 114914,
+      "text": "郵差把小魚交給最末一枚，"
+    },
+    {
+      "from": 115960,
+      "to": 122145,
+      "text": "聽見整條海岸，從遠到近，依次說了聲「收到」。"
+    },
+    {
+      "from": 148380,
+      "to": 152012,
+      "text": "傍晚，老街的信箱又響了。"
+    },
+    {
+      "from": 160010,
+      "to": 165436,
+      "text": "這一次，郵差打開小門，裡面是一片藍。"
+    },
+    {
+      "from": 174190,
+      "to": 181351,
+      "text": "從那天起，只要有人想聽海，就會去那裡寄一封空白的信。"
+    }
+  ]
+};
+export const weather={
+  "v": 1,
+  "id": "tide2",
+  "no": "02",
+  "src": "weather.mp3",
+  "slug": "angel-fm-weather",
+  "title": "三點，山頂有海",
+  "lead": "海邊的郵差，撿到一份還沒寫的天氣預報。",
+  "voices": "中文 AI 雙人配音",
+  "sha": "dac7be1e8bbecdb7cbbb1c3b3b02105768426ea35e4bf7f69caac2c60ca06d8e",
+  "total": 192000,
+  "bytes": 3841553,
+  "chapters": [
+    {
+      "from": 0,
+      "name": "遲到的風"
+    },
+    {
+      "from": 48000,
+      "name": "會唱歌的線"
+    },
+    {
+      "from": 96000,
+      "name": "茶杯裡的浪"
+    },
+    {
+      "from": 144000,
+      "name": "多寫一行"
+    }
+  ],
+  "music": [
+    "紙飛機",
+    "風箏越過山",
+    "近地軌道",
+    "植物睡前"
+  ],
+  "cues": [
+    {
+      "from": 3415,
+      "to": 8780,
+      "text": "氣象員｜這裡是山頂氣象站。今天的風，遲到了。",
+      "role": "氣象員"
+    },
+    {
+      "from": 9265,
+      "to": 14352,
+      "text": "郵差｜山頂，聽得到嗎？我是海邊的郵差。",
+      "role": "郵差"
+    },
+    {
+      "from": 14535,
+      "to": 17751,
+      "text": "郵差｜我撿到了你們的天氣預報。",
+      "role": "郵差"
+    },
+    {
+      "from": 18135,
+      "to": 22660,
+      "text": "氣象員｜怎麼可能？我連稿子都還沒寫呢。",
+      "role": "氣象員"
+    },
+    {
+      "from": 22715,
+      "to": 28164,
+      "text": "郵差｜寫在一架紙飛機上，右下角還有一圈茶漬。",
+      "role": "郵差"
+    },
+    {
+      "from": 28785,
+      "to": 32449,
+      "text": "郵差｜「下午三點，山頂有海。」",
+      "role": "郵差"
+    },
+    {
+      "from": 33335,
+      "to": 37581,
+      "text": "氣象員｜還有四分鐘。你那邊有風嗎？",
+      "role": "氣象員"
+    },
+    {
+      "from": 38705,
+      "to": 43150,
+      "text": "郵差｜一點都沒有。連我晾的襪子都沒動。",
+      "role": "郵差"
+    },
+    {
+      "from": 50305,
+      "to": 55338,
+      "text": "氣象員｜郵差，你把紙飛機夾在風箏上，試試看。",
+      "role": "氣象員"
+    },
+    {
+      "from": 55935,
+      "to": 59522,
+      "text": "郵差｜沒風，風箏怎麼飛啊？",
+      "role": "郵差"
+    },
+    {
+      "from": 59585,
+      "to": 64574,
+      "text": "氣象員｜沿著海灘跑起來，我幫你打拍子！",
+      "role": "氣象員"
+    },
+    {
+      "from": 69285,
+      "to": 73773,
+      "text": "郵差｜飛起來了！等一下，這是什麼聲音？",
+      "role": "郵差"
+    },
+    {
+      "from": 75995,
+      "to": 79634,
+      "text": "郵差｜是風箏線！它在唱歌。",
+      "role": "郵差"
+    },
+    {
+      "from": 80005,
+      "to": 86473,
+      "text": "氣象員｜兩聲短的，一聲長的。是我們氣象站的台呼。",
+      "role": "氣象員"
+    },
+    {
+      "from": 88355,
+      "to": 93515,
+      "text": "郵差｜奇怪，海浪的聲音，怎麼越來越小了？",
+      "role": "郵差"
+    },
+    {
+      "from": 98865,
+      "to": 102802,
+      "text": "氣象員｜郵差，你把什麼送上來了？",
+      "role": "氣象員"
+    },
+    {
+      "from": 103635,
+      "to": 106610,
+      "text": "氣象員｜我的杯子裡，起浪了。",
+      "role": "氣象員"
+    },
+    {
+      "from": 107505,
+      "to": 109449,
+      "text": "郵差｜是鹹的嗎？",
+      "role": "郵差"
+    },
+    {
+      "from": 111445,
+      "to": 115339,
+      "text": "氣象員｜不鹹。還是昨天的紅茶。",
+      "role": "氣象員"
+    },
+    {
+      "from": 116695,
+      "to": 121395,
+      "text": "郵差｜先別看杯子了。三點整，看看窗外。",
+      "role": "郵差"
+    },
+    {
+      "from": 125755,
+      "to": 130203,
+      "text": "氣象員｜整座山谷都是雲。一層，一層，往岸上拍。",
+      "role": "氣象員"
+    },
+    {
+      "from": 132435,
+      "to": 136317,
+      "text": "氣象員｜郵差，山頂真的有海。",
+      "role": "氣象員"
+    },
+    {
+      "from": 137035,
+      "to": 140000,
+      "text": "郵差｜我這邊倒是下起雨了。",
+      "role": "郵差"
+    },
+    {
+      "from": 145955,
+      "to": 150870,
+      "text": "氣象員｜我知道那架紙飛機，是誰摺的了。",
+      "role": "氣象員"
+    },
+    {
+      "from": 150925,
+      "to": 152503,
+      "text": "郵差｜誰啊？",
+      "role": "郵差"
+    },
+    {
+      "from": 152935,
+      "to": 160278,
+      "text": "氣象員｜是我自己！桌上這張紙，右下角也有一圈茶漬，還沒乾。",
+      "role": "氣象員"
+    },
+    {
+      "from": 160365,
+      "to": 165516,
+      "text": "郵差｜那就寫吧。下午三點，山頂有海。",
+      "role": "郵差"
+    },
+    {
+      "from": 168045,
+      "to": 172910,
+      "text": "氣象員｜底下還有地方。可以多寫一行嗎？",
+      "role": "氣象員"
+    },
+    {
+      "from": 173345,
+      "to": 175109,
+      "text": "郵差｜寫什麼？",
+      "role": "郵差"
+    },
+    {
+      "from": 176635,
+      "to": 180834,
+      "text": "氣象員｜海邊的郵差，記得收襪子。",
+      "role": "氣象員"
+    }
+  ]
+};
+export const platform={
+  "v": 1,
+  "id": "tide3",
+  "no": "03",
+  "src": "platform.mp3",
+  "slug": "angel-fm-platform",
+  "title": "開往下一頁",
+  "lead": "零號月台的點歌單上，寫著一班六年前就停駛的火車。",
+  "voices": "中文 AI 三人配音",
+  "sha": "8b58535499d6b545db251f44615e799192fcd8074dddc458b99d63915a2a3c0b",
+  "total": 192000,
+  "bytes": 3841553,
+  "chapters": [
+    {
+      "from": 0,
+      "name": "零號月台"
+    },
+    {
+      "from": 48000,
+      "name": "借三種聲音"
+    },
+    {
+      "from": 96000,
+      "name": "留一個空拍"
+    },
+    {
+      "from": 144000,
+      "name": "書籤就是車票"
+    }
+  ],
+  "music": [
+    "午夜留聲機",
+    "紙飛機",
+    "海岸訊號",
+    "第一班晨車"
+  ],
+  "cues": [
+    {
+      "from": 220,
+      "to": 2120,
+      "text": "音效｜兩短一長的電台台呼",
+      "role": "音效"
+    },
+    {
+      "from": 2265,
+      "to": 6598,
+      "text": "郵差｜各位晚安。今晚，郵差來代班。",
+      "role": "郵差"
+    },
+    {
+      "from": 7165,
+      "to": 12446,
+      "text": "郵差｜剛收到一張點歌單。寄件人，零號月台。",
+      "role": "郵差"
+    },
+    {
+      "from": 13985,
+      "to": 18188,
+      "text": "郵差｜「想再聽一次，末班車進站的聲音。」",
+      "role": "郵差"
+    },
+    {
+      "from": 18580,
+      "to": 20910,
+      "text": "音效｜電話鈴響了兩聲",
+      "role": "音效"
+    },
+    {
+      "from": 21385,
+      "to": 24550,
+      "text": "館員｜喂，這裡是海邊圖書館。",
+      "role": "館員"
+    },
+    {
+      "from": 25335,
+      "to": 29072,
+      "text": "郵差｜請問，零號月台還在嗎？",
+      "role": "郵差"
+    },
+    {
+      "from": 30035,
+      "to": 33397,
+      "text": "館員｜在啊，就在我的櫃檯底下。",
+      "role": "館員"
+    },
+    {
+      "from": 34085,
+      "to": 37933,
+      "text": "館員｜六年前，車站改成了圖書館。",
+      "role": "館員"
+    },
+    {
+      "from": 39155,
+      "to": 44704,
+      "text": "館員｜你等等。我好像知道，怎麼讓火車回來了。",
+      "role": "館員"
+    },
+    {
+      "from": 49525,
+      "to": 52200,
+      "text": "館員｜先借你一枚日期章。",
+      "role": "館員"
+    },
+    {
+      "from": 52490,
+      "to": 54960,
+      "text": "音效｜日期章蓋了三下",
+      "role": "音效"
+    },
+    {
+      "from": 55105,
+      "to": 59773,
+      "text": "郵差｜蓋得再快一點。對，就是這個拍子！",
+      "role": "郵差"
+    },
+    {
+      "from": 59980,
+      "to": 62240,
+      "text": "音效｜蓋章的節奏漸漸加快",
+      "role": "音效"
+    },
+    {
+      "from": 62345,
+      "to": 67646,
+      "text": "館員｜再借你一台推書車。左邊那個輪子，有點歪。",
+      "role": "館員"
+    },
+    {
+      "from": 67970,
+      "to": 71070,
+      "text": "音效｜推書車經過，輪子吱吱響",
+      "role": "音效"
+    },
+    {
+      "from": 71275,
+      "to": 73949,
+      "text": "郵差｜每轉一圈就會響一下。",
+      "role": "郵差"
+    },
+    {
+      "from": 75235,
+      "to": 78681,
+      "text": "郵差｜最後，還缺一聲汽笛。",
+      "role": "郵差"
+    },
+    {
+      "from": 80375,
+      "to": 84312,
+      "text": "館員｜茶水間的水，差不多該開了。",
+      "role": "館員"
+    },
+    {
+      "from": 85260,
+      "to": 89050,
+      "text": "音效｜水壺發出長長的哨音",
+      "role": "音效"
+    },
+    {
+      "from": 89165,
+      "to": 92413,
+      "text": "郵差｜三種聲音，都錄下來了。",
+      "role": "郵差"
+    },
+    {
+      "from": 97755,
+      "to": 103495,
+      "text": "郵差｜送給零號月台。請聽，午夜十二點的末班車。",
+      "role": "郵差"
+    },
+    {
+      "from": 103780,
+      "to": 106770,
+      "text": "音效｜三種聲音合成了火車聲",
+      "role": "音效"
+    },
+    {
+      "from": 106840,
+      "to": 111320,
+      "text": "音效｜火車從左到右，飛快駛過",
+      "role": "音效"
+    },
+    {
+      "from": 111555,
+      "to": 114927,
+      "text": "館員｜等一下，等一下！太快了！",
+      "role": "館員"
+    },
+    {
+      "from": 115685,
+      "to": 119482,
+      "text": "館員｜它直接開過去了，根本沒停。",
+      "role": "館員"
+    },
+    {
+      "from": 120505,
+      "to": 124307,
+      "text": "郵差｜那，進站前我把拍子放慢。",
+      "role": "郵差"
+    },
+    {
+      "from": 125965,
+      "to": 128974,
+      "text": "館員｜慢慢來。再慢一點。",
+      "role": "館員"
+    },
+    {
+      "from": 129580,
+      "to": 133300,
+      "text": "音效｜這一回，車輪聲慢了下來",
+      "role": "音效"
+    },
+    {
+      "from": 133735,
+      "to": 136406,
+      "text": "館員｜這裡，留一個空拍。",
+      "role": "館員"
+    },
+    {
+      "from": 137200,
+      "to": 138590,
+      "text": "音效｜車門滑開了",
+      "role": "音效"
+    },
+    {
+      "from": 138625,
+      "to": 141968,
+      "text": "郵差｜剛才，是誰開了門？",
+      "role": "郵差"
+    },
+    {
+      "from": 146055,
+      "to": 150492,
+      "text": "廣播｜各位旅客，歡迎回到零號月台。",
+      "role": "廣播"
+    },
+    {
+      "from": 151525,
+      "to": 154636,
+      "text": "廣播｜上車請出示您的書籤。",
+      "role": "廣播"
+    },
+    {
+      "from": 155430,
+      "to": 156640,
+      "text": "音效｜紙張翻動",
+      "role": "音效"
+    },
+    {
+      "from": 156715,
+      "to": 160655,
+      "text": "館員｜郵差，書架上的書全都打開了！",
+      "role": "館員"
+    },
+    {
+      "from": 161895,
+      "to": 166864,
+      "text": "郵差｜我口袋裡，只有一張剪成小魚的車票。",
+      "role": "郵差"
+    },
+    {
+      "from": 168375,
+      "to": 172295,
+      "text": "館員｜夾進書裡。這樣就有書籤啦。",
+      "role": "館員"
+    },
+    {
+      "from": 174185,
+      "to": 177836,
+      "text": "郵差｜對了，這班車開往哪裡？",
+      "role": "郵差"
+    },
+    {
+      "from": 179295,
+      "to": 182530,
+      "text": "廣播｜下一站，下一頁。",
+      "role": "廣播"
+    },
+    {
+      "from": 182530,
+      "to": 185250,
+      "text": "音效｜一頁書輕輕翻過去",
+      "role": "音效"
+    },
+    {
+      "from": 185545,
+      "to": 189911,
+      "text": "館員｜輕一點，隔壁那本書已經睡著了。",
+      "role": "館員"
+    }
+  ]
+};
+const series=[letters,weather,platform];
+export const storyList=()=>series.slice();
+export const storyById=id=>series.find(s=>s.id===id)??null;
+export function adjacentStory(id,offset){
+  const i=series.findIndex(s=>s.id===id);
+  return i>=0&&(offset===1||offset===-1)?series[i+offset]??null:null;
+}
+
+// Shared by the ANGEL.NET device library and public single-file builder.
+// Reject partial responses, redirects and non-original audio before use.
+export const checked=signal=>{if(signal?.aborted)throw new DOMException('Cancelled','AbortError');};
+export async function intact(buf,story,signal){
+  if(!(buf instanceof Uint8Array)||buf.byteLength!==story.bytes)throw Error('damaged');
+  const digest=await crypto.subtle.digest('SHA-256',buf);
+  checked(signal);
+  if(Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')!==story.sha)throw Error('damaged');
+  return buf;
+}
+async function verify(response,story,{signal,progress}={}){
+  checked(signal);
+  const size=response.headers.get('Content-Length');
+  if(response.status!==200||response.headers.has('Content-Range')||
+      (size!==null&&Number(size)!==story.bytes)||!response.body)throw Error('damaged');
+  const reader=response.body.getReader(),buf=new Uint8Array(story.bytes);
+  let count=0,finished=false;
+  try{
+    for(;;){
+      const {value,done}=await reader.read();
+      checked(signal);
+      if(done){finished=true;break;}
+      if(count+value.byteLength>story.bytes)throw Error('damaged');
+      buf.set(value,count);
+      count+=value.byteLength;
+      progress?.(count,story.bytes);
+    }
+  }finally{
+    if(!finished)reader.cancel().catch(()=>{});
+    reader.releaseLock();
+  }
+  if(count!==story.bytes)throw Error('damaged');
+  return intact(buf,story,signal);
+}
+export async function originalBytes(story,url,options={}){
+  const {signal}=options;
+  checked(signal);
+  const response=await fetch(url,{signal,cache:'no-store',mode:'same-origin',
+    credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+  if(!response.ok)throw Error('network');
+  return verify(response,story,options);
+}
+
+// Shared clock for the public radio and the ANGEL.NET sheet. No client ID,
+// local time zone, random state or audience signal enters the programme.
+
+const breaks=['rain','sunrise','pool','kite','midnight','garden','orbit','paper','signal'];
+const stories=storyList();
+export const dialBands=Object.freeze({sun:'晴雨音樂台',tide:'潮線故事台'});
+export const dialStep=480000;
+export const dialURL=band=>typeof band==='string'&&Object.hasOwn(dialBands,band)
+  ?'https://watermelon0307.github.io/docs/angel-fm-dial.html#station='+band:null;
+export const dialHash=value=>value==='#station=tide'?'tide':'sun';
+const mod=(a,n)=>((a%n)+n)%n;
+
+// Keep every piece once per set. Select different opening pieces and
+// shuffle the rest. The last piece cannot also open the following set.
+function setAt(n){
+  let seed=(Math.imul(n,48271)^0x6d2b79f5)>>>0;
+  const ids=breaks.slice();
+  const first=mod(n,ids.length);
+  [ids[0],ids[first]]=[ids[first],ids[0]];
+  for(let i=ids.length-1;i>1;i--){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const j=1+seed%i;
+    [ids[j],ids[i]]=[ids[i],ids[j]];
+  }
+  if(ids.at(-1)===breaks[mod(n+1,ids.length)]){
+    [ids[8],ids[7]]=[ids[7],ids[8]];
+  }
+  return ids;
+}
+function music(start,track){
+  return {start,end:start+lengthMs,track,title:trackNames[track]};
+}
+export function dialAt(band,ms){
+  if(!Number.isSafeInteger(ms)||Math.abs(ms)>8640000000000000-dialStep)throw RangeError('time');
+  if(band==='sun'){
+    const slot=Math.floor(ms/lengthMs),n=Math.floor(slot/breaks.length);
+    return music(slot*lengthMs,setAt(n)[slot-n*breaks.length]);
+  }
+  if(band!=='tide')throw RangeError('band');
+  const n=Math.floor(ms/dialStep),start=n*dialStep;
+  const story=stories[mod(n,stories.length)];
+  const after=start+story.total;
+  if(ms<after)return {start,end:after,story,title:story.title};
+  const i=Math.floor((ms-after)/lengthMs);
+  return music(after+i*lengthMs,setAt(n+17)[i]);
+}
+
+// Snap to the actual start of the current item, even when entered
+// midway through a story. No zero-length items at the day boundary.
+export function dialList(band,ms,count=6){
+  if(!Number.isInteger(count)||count<1||count>32)throw RangeError('count');
+  const result=[];
+  for(let i=0;i<count;i++){
+    const item=dialAt(band,ms);
+    result.push(item);ms=item.end;
+  }
+  return result;
+}
+export function dialCaption(item,ms){
+  if(!item.story||ms<item.start||ms>=item.end)return '';
+  const at=ms-item.start;
+  return item.story.cues.find(c=>at>=c.from&&at<c.to)?.text||'配樂 · '+
+    item.story.chapters.filter(c=>at>=c.from).at(-1).name;
+}
+
+
+function dispose(source,out){
+  try{source?.stop();}catch{}
+  source?.disconnect();
+  out?.disconnect();
+}
+
+// Keep a maximum of three compressed originals and one decoded recording.
+// Release the decoded audio as soon as the story ends. Device copies are
+// accessed on demand only in the app, never written from this player.
+export class Receiver {
+  constructor({band='sun',read,root=new URL('./',import.meta.url),paint,visible}){
+    this.band=band;
+    this.read=read;
+    this.root=root;
+    this.paint=paint;
+    this.visible=visible;
+    this.score=new ScorePlayer(()=>this.next(),2.5);
+    this.copies=new Map();
+    this.minutes=24;
+    this.status='idle';
+  }
+  volume(percent){
+    this.score.volume(percent);
+    if(this.out)this.out.gain.setTargetAtTime(this.score.level,this.score.context.currentTime,.02);
+  }
+  timer(minutes){
+    if(![0,8,24,48].includes(minutes))return;
+    this.minutes=minutes;
+    this.cap=null;
+    if(this.run){
+      this.arm();
+      if(this.status!=='starting')this.tick();
+    }else this.display();
+  }
+  arm(){
+    const time=this.position();
+    if(!this.minutes){
+      const end=dialAt(this.band,time).end;
+      this.run.cut=performance.now()+end-time;
+      this.run.wall=Date.now()+end-time;
+      this.run.last=end;
+      return;
+    }
+    // A sleep timer belongs to this listening session. Rewinding,
+    // pausing, a late decoder or a change of window cannot extend it.
+    this.cap??=this.deadline(this.minutes*60000);
+    Object.assign(this.run,this.cap,{last:null});
+  }
+  deadline(span){
+    return {cut:performance.now()+span,wall:Date.now()+span};
+  }
+  left(){
+    const cap=this.run||this.cap;
+    if(!cap)return 0;
+    return Math.max(0,Math.ceil(Math.min(cap.cut-performance.now(),cap.wall-Date.now())));
+  }
+  point(){
+    const delayed=this.held!=null||this.run?.anchor!=null;
+    return {band:this.band,ms:delayed?this.position():null,minutes:this.minutes,
+      volume:Math.round(this.score.level*100),until:this.cap?Date.now()+this.left():null};
+  }
+  accept({ms,minutes,volume,until}){
+    this.volume(volume);
+    this.minutes=minutes;
+    this.cap=until==null?null:this.deadline(until-Date.now());
+    this.held=ms;
+    if(ms!=null)this.status='paused';
+  }
+  expired(){
+    if(!this.cap||this.left())return false;
+    this.trim('finished',false);
+    return true;
+  }
+  position(){
+    if(this.run?.anchor!=null){
+      return this.run.anchor+(this.run.since==null?0:Math.floor(performance.now()-this.run.since));
+    }
+    return this.held??Date.now();
+  }
+  display(){
+    if(!this.run)this.expired();
+    const at=this.position();
+    this.paint({band:this.band,active:!!this.run,status:this.status,
+      delayed:this.held!=null||this.run?.anchor!=null,at,item:dialAt(this.band,at),
+      waiting:this.progress,remaining:this.left()});
+  }
+  clearRecording(){
+    if(this.pending){
+      clearTimeout(this.pending.timer);
+      this.pending.cancel.abort();
+      this.pending=null;
+    }
+    this.progress=null;
+    dispose(this.source,this.out);
+    this.source=null;
+    this.out=null;
+    this.decoded=null;
+  }
+  trim(status,keep,restart=false){
+    const at=keep?this.position():null;
+    clearTimeout(this.pulse);
+    clearTimeout(this.unlock);
+    if(!keep&&!restart)this.cap=null;
+    this.run=null;this.held=at;
+    this.clearRecording();
+    this.score.release();
+    this.status=status;
+  }
+  pause(status='paused'){
+    if(this.run)this.trim(status,true);
+    this.display();
+  }
+  stop(){
+    this.trim('idle',false);
+    this.display();
+  }
+  change(band){
+    if(typeof band!=='string'||!Object.hasOwn(dialBands,band)||this.band===band)return;
+    this.trim('idle',false);
+    this.band=band;
+    this.copies.clear();
+    this.display();
+  }
+  destroy(){
+    this.trim('idle',false);
+    this.copies.clear();
+  }
+  async play(from=null){
+    if(!this.visible())return;
+    if(this.expired()){this.display();return;}
+    this.trim('starting',false,true);
+    const run=this.run={anchor:from,since:null};
+    this.arm();
+    this.display();
+    this.unlock=setTimeout(()=>{if(run===this.run)this.pause('sound');},6000);
+    try{
+      if(!await this.score.enable()||this.run!==run)return;
+      clearTimeout(this.unlock);
+      if(!this.visible()){this.pause();return;}
+      this.tick();
+    }catch{
+      if(this.run===run)this.pause('sound');
+    }
+  }
+  next(){
+    if(!this.run)return;
+    clearTimeout(this.pulse);
+    this.pulse=setTimeout(()=>this.tick(),25);
+  }
+  async fetch(story,job){
+    const {signal}=job.cancel;
+    const id=story.id;
+    if(this.copies.has(id))return this.copies.get(id);
+    if(this.read){
+      let local;
+      try{local=await this.read(id);}catch{}
+      checked(signal);
+      if(local)return local;
+    }
+    const url=new URL(story.src,this.root);
+    if(url.origin!==location.origin||!/^https?:$/.test(url.protocol))throw Error('network');
+    const data=await originalBytes(story,url,{signal,progress:(n,total)=>{
+      if(job===this.pending)this.progress=Math.floor(100*n/total);
+    }});
+    checked(signal);
+    this.copies.set(id,data);
+    return data;
+  }
+  async load(item){
+    this.clearRecording();
+    const job=this.pending={start:item.start,cancel:new AbortController()};
+    job.timer=setTimeout(()=>{
+      if(this.pending===job)this.pause('timeout');
+    },35000);
+    try{
+      const data=await this.fetch(item.story,job);
+      if(this.pending!==job)return;
+      this.progress=100;
+      // decodeAudioData cannot be aborted. Do not let rapid taps leave a
+      // queue of full-size decodes for stations no longer being heard.
+      if(this.decoding)await this.decoding.catch(()=>{});
+      if(this.pending!==job)return;
+      const Decoder=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;
+      const decoder=Decoder?new Decoder(1,1,24000):this.score.context;
+      // The native decoder takes ownership of the input ArrayBuffer.
+      let buffer;
+      try{
+        this.decoding=decoder.decodeAudioData(data.slice().buffer);
+        buffer=await this.decoding;
+      }finally{this.decoding=null;}
+      if(this.pending!==job)return;
+      if(Math.abs(buffer.duration*1000-item.story.total)>150)
+        throw Error('damaged');
+      this.progress=null;
+      clearTimeout(job.timer);this.pending=null;
+      this.decoded={start:item.start,buffer};
+      this.tick();
+    }catch(e){
+      if(this.pending===job)this.pause(e.message==='damaged'?'damaged':'network');
+    }
+  }
+  voice(ctx,at,item){
+    const span=(item.end-at)/1000;
+    if(!this.source||Math.abs((ctx.currentTime-this.start)-(at-item.start)/1000)>.35){
+      dispose(this.source,this.out);
+      const source=this.source=ctx.createBufferSource();
+      this.out=ctx.createGain();
+      this.out.gain.value=this.score.level;
+      this.out.connect(ctx.destination);
+      source.buffer=this.decoded.buffer;
+      source.connect(this.out);
+      this.start=ctx.currentTime-(at-item.start)/1000;
+      if(span>.01)source.start(0,(at-item.start)/1000,span);
+    }
+  }
+  tick(){
+    const run=this.run;
+    if(!run)return;
+    clearTimeout(this.pulse);
+    const ctx=this.score.context;
+    if(!this.visible()){this.pause();return;}
+    const at=this.position(),left=this.left();
+    if(!left||run.last!=null&&at>=run.last){
+      this.trim('finished',false);
+      this.display();
+      return;
+    }
+    if(ctx?.state!=='running'){this.pause('sound');return;}
+    const item=dialAt(this.band,at);
+    try{
+      if(item.story&&this.decoded?.start!==item.start){
+        this.score.stop();
+        this.status='loading';
+        if(run.anchor!=null){run.since=null;run.anchor=at;}
+        if(this.pending?.start!==item.start)this.load(item);
+      }else{
+        if(run.anchor!=null&&run.since==null)run.since=performance.now();
+        this.status='playing';
+        if(item.story)this.voice(ctx,at,item);
+        else{
+          if(this.pending||this.decoded)this.clearRecording();
+          this.score.sync({seq:item.start,track:item.track,cue:new Date(item.start).toISOString()},at);
+        }
+      }
+    }catch{this.pause('sound');return;}
+    this.display();
+    this.pulse=setTimeout(()=>this.tick(),Math.max(10,Math.min(200,item.end-at,left)));
+  }
+}
+
+
+const pad=x=>String(x).padStart(2,'0');
+const elapsed=seconds=>Math.floor(seconds/60)+':'+pad(seconds%60);
+const local=ms=>{
+  const d=new Date(ms);
+  return [d.getHours(),d.getMinutes(),d.getSeconds()].map(pad).join(':');
+};
+const say=(element,value)=>{
+  if(element.textContent!==value)element.textContent=value;
+};
+const labels={
+  idle:'尚未收聽',starting:'正在開啟聲音…',paused:'已暫停，按繼續可從原處收聽。',
+  timeout:'等候錄音逾時，已暫停。請檢查連線或切換到音樂台。',
+  network:'錄音無法讀取，已暫停。請確認網路和 MP3 支援，或改聽音樂台。',
+  damaged:'這份錄音與原檔不符，沒有播放。請重新連線再試。',
+  finished:'定時收聽結束。',sound:'聲音已中斷。請確認瀏覽器可播放音訊，再按一次。'
+};
+function controls(){
+  return `<div class="fd-selector" role="group" aria-label="選擇頻道">
+    <button type="button" data-band="sun"><span>01　MUSIC</span>晴雨音樂台</button>
+    <button type="button" data-band="tide"><span>02　STORY</span>潮線故事台</button>
+  </div>
+  <section class="fd-screen" aria-label="時刻電台">
+    <div class="fd-top"><b>ANGEL <i>FM</i></b><time data-dial-clock aria-label="本機時間"></time></div>
+    <div class="fd-face" aria-hidden="true"><span></span></div>
+    <div class="fd-status"><i aria-hidden="true"></i><span data-dial-mode></span></div>
+    <h2 data-dial-title></h2>
+    <p data-dial-meta></p>
+    <div class="fd-progress"><time data-dial-elapsed></time>
+      <progress aria-label="本段進度" data-dial-progress></progress><time data-dial-length></time></div>
+    <p data-dial-caption hidden></p>
+  </section>
+  <div class="fd-panel">
+    <p data-dial-info></p>
+    <div class="fd-actions">
+      <button type="button" data-dial-toggle></button>
+      <button type="button" data-dial-start>本段重聽</button>
+    </div>
+    <div class="fd-second">
+      <button type="button" data-dial-prev>聽上一段</button>
+      <button type="button" data-dial-now hidden>跟上現在</button>
+      <button type="button" data-dial-end hidden>停止</button>
+    </div>
+    <div data-dial-status role="status"></div>
+    <button type="button" data-dial-ride hidden>隨行收聽　·　切換應用繼續聽</button>
+    <small data-dial-receipt role="status" hidden></small>
+    <div class="fd-settings">
+      <label>音量 <input type="range" min="0" max="100" value="62" data-dial-volume><output>62%</output></label>
+      <label>定時停止 <select data-dial-timer>
+        <option value="0">本段結束</option>
+        <option value="8">8 分鐘</option><option value="24" selected>24 分鐘</option>
+        <option value="48">48 分鐘</option>
+      </select></label>
+      <small data-dial-remaining hidden></small>
+    </div>
+  </div>
+  <section class="fd-list" aria-label="頻道時間表">
+    <h3>現在與接下來<span>本機時間</span></h3>
+    <ol data-dial-queue></ol>
+    <p>依裝置時鐘排播，非現場直播。手動重聽不改變節目表。離開畫面或切台會停下。</p>
+  </section>
+  <details class="fd-link">
+    <summary>分享頻道</summary>
+    <p>朋友開啟同一頻道、按下收聽，就能跟上當時的節目。裝置時間不同會有誤差。連結不含帳號、群組或播放紀錄。</p>
+    <textarea readonly rows="3" spellcheck="false" data-dial-link aria-label="頻道公開網址"></textarea>
+    <button type="button" data-dial-copy>複製頻道連結</button>
+    <small data-dial-result role="status"></small>
+  </details>`;
+}
+export function mountDial(root,{hash='',read,radio,current=()=>true,base,route=false,point,report}={}){
+  const events=new AbortController();
+  const on=(el,type,fn)=>el.addEventListener(type,fn,{signal:events.signal});
+  const visible=()=>!events.signal.aborted&&root.isConnected&&!document.hidden&&current();
+  root.classList.add('af-dial');
+  root.innerHTML=controls();
+  const slots={};
+  for(const el of root.querySelectorAll('*')){
+    for(const key of el.getAttributeNames())if(key.startsWith('data-dial-'))slots[key.slice(10)]=el;
+  }
+  const tabs=root.querySelectorAll('[data-band]');
+  let shown='',lastList,copy=0;
+  function schedule(band,now){
+    if(lastList?.band===band&&now>=lastList.start&&now<lastList.end)return;
+    const items=dialList(band,now,7);
+    lastList={band,...items[0]};
+    const rows=items.map((item,i)=>{
+      const node=document.createElement('li');
+      if(!i)node.setAttribute('aria-current','time');
+      const clock=document.createElement('time'),title=document.createElement('b'),tag=document.createElement('small');
+      clock.textContent=local(item.start);
+      title.textContent=item.title;
+      tag.textContent=i===0?'現在':item.story?'故事':'音樂';
+      node.append(clock,title,tag);
+      return node;
+    });
+    slots.queue.replaceChildren(...rows);
+  }
+  function paint({band,status,active,delayed,at,item,remaining,waiting}){
+    if(!root.isConnected||events.signal.aborted)return;
+    if(shown!==band){
+      shown=band;copy++;
+      root.dataset.station=band;
+      for(const k of tabs)k.setAttribute('aria-pressed',String(k.dataset.band===band));
+      slots.link.value=dialURL(band);
+      slots.result.textContent='';
+      slots.receipt.hidden=true;
+      slots.info.textContent=band==='sun'?'9 首原創曲輪播，裝置即時演奏，免下載錄音。':
+        '每 8 分鐘一集中文 AI 配音故事，穿插原創曲。'+
+        (read?'優先讀取已儲存的單集。':'')+'開始收聽後按需載入，每集約 3.8 MB，共三集。';
+    }
+    const now=Date.now();
+    const line=dialCaption(item,at);
+    const playing=status==='playing',loading=status==='loading';
+    if(root.dataset.state!==status)root.dataset.state=status;
+    say(slots.clock,local(now));
+    say(slots.mode,delayed?(active?'重聽　·　'+local(at):'停在　'+local(at)):
+      (playing?'跟著時鐘播':'此刻排播')+'　·　'+local(item.start)+' 開始');
+    say(slots.title,item.title);
+    say(slots.meta,item.story?'有聲短篇 '+item.story.no+'　·　'+item.story.voices:
+      '晴雨之間　／　原創配樂');
+    say(slots.elapsed,elapsed(Math.floor((at-item.start)/1000)));
+    say(slots.length,elapsed(Math.round((item.end-item.start)/1000)));
+    slots.progress.max=item.end-item.start;
+    slots.progress.value=at-item.start;
+    slots.caption.hidden=!line;
+    say(slots.caption,line);
+    say(slots.toggle,active?(loading?'取消載入':'暫停'):delayed?'繼續收聽':'從現在收聽');
+    slots.now.hidden=!delayed;
+    slots.end.hidden=!active&&!delayed;
+    slots.remaining.hidden=!remaining;
+    say(slots.remaining,remaining?'距離停止還有 '+elapsed(Math.ceil(remaining/1000)):'');
+    say(slots.status,loading?(waiting==null?'正在讀取錄音…':waiting===100?'正在核對及解碼…':'載入錄音 '+waiting+'%'):
+      playing?(delayed?'正在重聽':'正在收聽')+' · '+item.title:labels[status]);
+    schedule(band,now);
+    report?.({band,at,item,status,active});
+  }
+  const d=new Receiver({band:point?.band??dialHash(hash),paint,read,visible,root:base});
+  if(point){
+    d.accept(point);
+    slots.volume.value=String(point.volume);
+    slots.timer.value=String(point.minutes);
+  }
+  const level=()=>{
+    const percent=Number(slots.volume.value);
+    d.volume(percent);
+    root.querySelector('output').textContent=percent+'%';
+  };
+  level();d.display();
+  const act=(btn,fn)=>on(btn,'click',()=>{if(visible())fn();});
+  const play=from=>{
+    slots.receipt.hidden=true;
+    radio?.stopRadio();
+    return d.play(from);
+  };
+  if(radio?.openRadio){
+    slots.ride.hidden=false;
+    act(slots.ride,async()=>{
+      if(slots.ride.disabled)return;
+      const band=d.band;
+      slots.ride.disabled=true;
+      slots.receipt.hidden=false;
+      slots.receipt.textContent='正在開啟隨行收聽…';
+      try{
+        await radio.openRadio('dial',()=>{
+          if(!visible()||d.band!==band||d.expired())return null;
+          const spot=d.point();
+          d.pause();
+          return spot;
+        });
+        if(visible()&&d.band===band)slots.receipt.hidden=true;
+      }catch(e){
+        if(visible()&&d.band===band)slots.receipt.textContent='隨行收聽無法開啟。'+e.message;
+      }finally{slots.ride.disabled=false;}
+    });
+  }
+  for(const tab of tabs)act(tab,()=>{
+    const band=tab.dataset.band;
+    if(d.band===band)return;
+    d.change(band);
+    if(route){
+      try{history.replaceState(null,'','#station='+band);}catch{}
+    }
+  });
+  if(route)on(window,'hashchange',()=>d.change(dialHash(location.hash)));
+  const toggle=()=>{if(visible())return d.run?d.pause():play(d.held??null);};
+  act(slots.toggle,toggle);
+  act(slots.start,()=>play(dialAt(d.band,d.position()).start));
+  act(slots.prev,()=>play(dialAt(d.band,dialAt(d.band,d.position()).start-1).start));
+  act(slots.now,()=>play(null));
+  act(slots.end,()=>d.stop());
+  on(slots.volume,'input',level);
+  on(slots.timer,'change',()=>d.timer(Number(slots.timer.value)));
+  act(slots.copy,async()=>{
+    const version=++copy;
+    try{
+      await navigator.clipboard.writeText(dialURL(d.band));
+      if(copy===version&&visible())slots.result.textContent='已複製'+dialBands[d.band]+'的公開網址。';
+    }catch{
+      if(copy!==version||!visible()||!root.querySelector('.fd-link').open)return;
+      slots.result.textContent='請長按上方網址複製。';
+      slots.link.focus();slots.link.select();
+    }
+  });
+  const idle=setInterval(()=>{if(!d.run&&visible())d.display();},500);
+  const suspend=()=>{if(!events.signal.aborted)d.pause();};
+  on(document,'visibilitychange',()=>{if(document.hidden)suspend();else if(visible())d.display();});
+  on(window,'pagehide',suspend);
+  return {suspend,toggle,refresh:()=>d.display(),destroy(){events.abort();clearInterval(idle);d.destroy();}};
+}
+
+mountDial(document.getElementById('receiver'),{
+  base:new URL('../os/air/',location.href),hash:location.hash,route:true
+});
+</script>
+</body>
+</html>

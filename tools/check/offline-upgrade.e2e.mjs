@@ -12,7 +12,25 @@ const previous=process.env.OFFLINE_BASE||root;
 const current=await readFile(resolve(root,'sw.js'),'utf8');
 const build=current.match(/const VERSION = "([^"]+)"/)[1];
 const old='previous-offline-fixture';
-const roomScripts=process.env.OFFLINE_LINK==='1'?['os/link-guests.js','yw-official.js','yw-cores.js']:[];
+const weekApp=process.env.OFFLINE_WEEK==='1';
+const direct=process.env.OFFLINE_DIRECT==='1';
+const roomScripts=direct||process.env.OFFLINE_LINK==='1'?['os/link-guests.js','yw-official.js','yw-cores.js']:[];
+const linkPage=new URL('https://offline.invalid/os/Link.html');
+const directFiles=direct?['os/Link.html',...[...(await readFile(resolve(root,'os/Link.html'),'utf8')).matchAll(/(?:src|href)="([^"]+)"/g)]
+  .map(m=>new URL(m[1],linkPage).pathname.slice(1))]:[];
+const roomFiles=[...new Set([...roomScripts,...directFiles])];
+const trialFiles=direct?['os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-profile-review.mjs','os/finder/link.mjs','os/finder/link-panel.mjs','os/link-agenda.mjs','os/link-agenda-panel.mjs','os/link-plans.mjs','os/link-plans-panel.mjs','os/link-practice.mjs','os/link-practice-panel.mjs','os/shared/private-model.mjs']:[];
+// Use the public entry point. No credentials, contact data or message
+// bodies may be needed to render the offline gate on either release.
+async function visitLink() {
+  const peer=await context.newPage();
+  try {
+    await peer.goto(base+'/os/Link.html');
+    await peer.locator('.lk-gate [data-a=retry]').waitFor({timeout:12000});
+    assert.equal(await peer.evaluate(()=>typeof window.WarmthLink?.rpc),'function');
+    assert.equal(await peer.locator('.lk-msg').count(),0);
+  } finally {await peer.close();}
+}
 const report={checks:[],errors:[],requests:{},realPrevious:previous!==root};
 const chatApps=['1','topics'].includes(process.env.OFFLINE_CHAT)?await import('./offline-chat.mjs'):null;
 const startup=process.env.OFFLINE_STARTUP?await import('./offline-startup.mjs'):null;
@@ -22,6 +40,8 @@ const versions=new Map();
 let chatRequests=null, attempt=null;
 const complete=['index.html','index.app.js','yw-sqlite.wasm','warmth-os.js','os/Main.dc.html','os/Home.dc.html','os/bridge.js','os/adapters.js'];
 const message='週日去圖書館，記得帶書。';
+let brokenPlan;
+const recoverPlan=process.env.OFFLINE_PLAN_RECOVERY==='1';
 const draft='我會帶上讀書筆記。';
 const pass=label=>{report.checks.push(label);console.log('✓',label);};
 async function serve(req,res,path,type){
@@ -44,9 +64,18 @@ async function serve(req,res,path,type){
   // Chromium can check for a worker on navigation back from the offline app.
   // Only offer the candidate worker during the chosen interruption. Otherwise
   // one install could cross two failure cases and fetch both files successfully.
-  const version=(path==='sw.js' && drop && !attempt) ? old : release;
+  let version=(path==='sw.js' && drop && !attempt) ? old : release;
+  if(path==='sw.js'&&attempt){
+    if(attempt.defer){
+      // Test the same response as a coalesced old-version navigation.
+      version=old;attempt.defer=false;attempt.deferred=true;
+    }else if(version===build)attempt.offers++;
+  }
   const source=version===old?previous:root;
   let body=await readFile(resolve(source,path));
+  // The connection can disappear during the asynchronous disk read.
+  // A response from a pending GET cannot cross the simulated disconnect.
+  if(offline){req.socket.destroy();return true;}
   if (startup && version===old) body=startup.oldVersion(path,body);
   if (path==='sw.js' && version===old) body=Buffer.from(body.toString().replace(/const VERSION = "[^"]+"/,'const VERSION = "'+old+'"'));
   if (path==='index.html' && release===old) body=Buffer.from(body.toString().replace(/(<meta name="yw-build" content=")[^"]+/, '$1'+old));
@@ -96,6 +125,7 @@ async function boot(expected) {
   } catch(e) {
     report.boot=await page.evaluate(()=>({
       sqlite:window.__yuwenLocal?.ok||false,os:!!window.WarmthOS,home:!!window.WarmthOS?.homeReady,visible:!!window.WarmthOS?.visible,
+      startupStage:document.getElementById('boot')?.dataset.startupStage,failed:document.getElementById('boot')?.dataset.startupFailed==='yes',
       app:!!window.YWVecMemApp,bundle:window.offlineBundle,body:document.body.innerText.slice(0,100)
     }));
     console.log(report.boot);
@@ -107,6 +137,7 @@ async function boot(expected) {
   const ids=await page.evaluate(()=>[document.querySelector('meta[name="yw-build"]').content,window.offlineBundle]);
   assert.deepEqual(ids,[expected,expected],'文件與主程式必須來自同一版');
   if(offline && roomScripts.length){
+    const files=expected===build?[...roomFiles,...trialFiles]:roomFiles;
     const verified=await page.evaluate(async({expected,files})=>{
       const cache=await caches.open('yw-shell-'+expected);
       const result={};
@@ -117,13 +148,56 @@ async function boot(expected) {
         result[file]=[...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('');
       }
       return result;
-    },{expected,files:roomScripts});
-    for(const file of roomScripts){
+    },{expected,files});
+    for(const file of files){
       const content=await readFile(resolve(expected===old?previous:root,file));
       assert.equal(verified[file],createHash('sha256').update(content).digest('hex'),expected+' '+file);
     }
     if(expected===build)assert.equal(await page.evaluate(()=>typeof window.YWOfficial?.prepareLink),'function');
     (report.roomDigests??={})[expected===old?'previous':'current']=verified;
+    if(direct){
+      await visitLink();
+      if(expected===build)assert.equal(await page.evaluate(async()=>{
+        const trial=await import('/os/link-practice.mjs'),panel=await import('/os/link-practice-panel.mjs');
+        const meeting=await import('/os/link-agenda.mjs');
+        const profile=await import('/os/link-profile-review.mjs');
+        const book=await import('/os/link-book.mjs'),topics=await import('/os/link-book-panel.mjs');
+        const base='週六',cards=[{keys:['畫展','海報'],body:'海藍'},{keys:['社刊'],body:'遠洋'}];
+        const scope={book:book.formatBook(base,cards),book_parts:{base,topics:cards}};
+        const sample=book.selectBook(scope,'海報顏色？');
+        if(!sample.text.includes('海藍')||sample.text.includes('遠洋')||sample.matches.length!==1)return false;
+        const correction=await import('/os/link-correction.mjs'),fix=await import('/os/link-correction-panel.mjs');
+        const plans=await import('/os/link-plans.mjs'),poll=await import('/os/link-plans-panel.mjs');
+        const history=await import('/os/finder/link.mjs'),lookup=await import('/os/finder/link-panel.mjs');
+        if(typeof history.searchPage!=='function'||typeof lookup.mountLookup!=='function')return false;
+        return typeof trial.open==='function'&&typeof panel.open==='function'&&typeof plans.board==='function'&&typeof poll.open==='function'&&typeof meeting.open==='function'&&typeof correction.open==='function'&&typeof fix.open==='function'&&typeof book.selectBook==='function'&&typeof topics.open==='function'&&typeof profile.open==='function';
+      }),true);
+    }
+  }
+  if(offline && process.env.OFFLINE_PICKER==='1'){
+    const files=['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-save.js','yw-files.js','os/shared/markup.mjs'];
+    if(expected===build)files.push('yw-cloud-notes.mjs','os/notes/book.mjs');
+    const found=await page.evaluate(async({files,expected})=>{
+      const cache=await caches.open('yw-shell-'+expected);
+      const hashes={};
+      for(const file of files){
+        const hit=await cache.match('/'+file);
+        if(!hit?.ok)continue;
+        const digest=await crypto.subtle.digest('SHA-256',await hit.arrayBuffer());
+        hashes[file]=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+      }
+      if(files.some(f=>!hashes[f]))return hashes;
+      const {openChoice}=await import('/yw-cloud-choice.mjs');
+      const {compare}=await import('/yw-cloud-merge.mjs');
+      if(files.includes('yw-cloud-notes.mjs') && typeof (await import('/yw-cloud-notes.mjs')).compareNotes!=='function')return {};
+      if(typeof openChoice!=='function'||typeof compare!=='function'||typeof window.YWFiles?.open!=='function')return {};
+      return hashes;
+    },{expected,files});
+    for(const file of files){
+      const source=await readFile(resolve(expected===old?previous:root,file));
+      assert.equal(found[file],createHash('sha256').update(source).digest('hex'),expected+' '+file);
+    }
+    (report.pickerDigests??={})[expected===old?'previous':'current']=found;
   }
   if(offline && process.env.OFFLINE_CLOUD==='1'){
     const path='yw-cloud-save.js';
@@ -188,12 +262,18 @@ async function sendWhileOffline(chat){
 const checkNotes=process.env.OFFLINE_NOTES==='1';
 const audio=process.env.OFFLINE_AUDIO==='1'?await import('./offline-audio.mjs'):null;
 const deviceApps=['1','bottle'].includes(process.env.OFFLINE_DEVICE)?await import('./offline-device.mjs'):null;
-const agent=process.env.OFFLINE_AGENT==='1'?await import('./offline-agent.mjs'):null;
+const flowCalendar=process.env.OFFLINE_FLOW_CALENDAR==='1';
+const agent=flowCalendar||process.env.OFFLINE_AGENT==='1'?await import('./offline-agent.mjs'):null;
 const widgets=process.env.OFFLINE_WIDGETS==='1'?await import('./offline-widgets.mjs'):null;
 const artworks=process.env.OFFLINE_ARTWORKS==='1'?await import('./offline-artworks.mjs'):null;
+const finder=process.env.OFFLINE_FIND==='1'?await import('./offline-finder.mjs'):null;
 const stage=process.env.OFFLINE_STAGE==='1'?await import('./offline-stage.mjs'):null;
+const academy=process.env.OFFLINE_ACADEMY==='1'?await import('./offline-academy.mjs'):null;
 const developer=process.env.OFFLINE_SDK==='1'?await import('./offline-developer.mjs'):null;
 const quill=process.env.OFFLINE_QUILL==='1'?await import('./offline-quill.mjs'):null;
+const groups=process.env.OFFLINE_GROUP==='1'?await import('./offline-group.mjs'):null;
+const fm=process.env.OFFLINE_FM==='1'?await import('./offline-fm.mjs'):null;
+const air=process.env.OFFLINE_AIR==='1'?await import('./offline-air.mjs'):null;
 const festival=process.env.OFFLINE_FESTIVAL==='1'?await import('./offline-festival.mjs'):null;
 const casebook=process.env.OFFLINE_CASEBOOK==='1'?await import('./offline-casebook.mjs'):null;
 const knowledge=process.env.OFFLINE_KNOWLEDGE==='1'?await import('./offline-knowledge.mjs'):null;
@@ -201,10 +281,13 @@ const isles=process.env.OFFLINE_ISLES==='1'?await import('./offline-isles.mjs'):
 const voyage=process.env.OFFLINE_VOYAGE==='1'?await import('./offline-voyage.mjs'):null;
 const play=process.env.OFFLINE_PLAY==='1'?await import('./offline-play.mjs'):null;
 const table=process.env.OFFLINE_TABLE==='1'?await import('./offline-table.mjs'):null;
-const workspace=process.env.OFFLINE_WORKSPACE==='1'?await import('./offline-workspace.mjs'):null;
+const calendarImport=process.env.OFFLINE_ICS==='1'?await import('./calendar-import-browser.mjs'):null;
+const todoEditor=!!calendarImport||process.env.OFFLINE_TODOS==='1';
+const workspace=todoEditor||process.env.OFFLINE_WORKSPACE==='1'?await import('./offline-workspace.mjs'):null;
 const roleApps=process.env.OFFLINE_ROLES==='1'?await import('./offline-roles.mjs'):null;
 const applications=process.env.OFFLINE_APPS==='1'?await import('./offline-apps.mjs'):null;
-const imports=['os/Notes.dc.html','os/notes-merge.js','os/skin/Notes.css','os/demo-chars.js'];
+const noteTools=['os/notes/panel.mjs','os/notes/assistant.mjs','os/shared/private-model.mjs','os/notes/dialog.mjs','os/notes/task-panel.mjs','os/notes/tasks.mjs'];
+const imports=['os/Notes.dc.html','os/notes-merge.js','os/skin/Notes.css','os/demo-chars.js','os/notes/book.mjs',...noteTools];
 const openNotes=async()=>{
   await page.evaluate(()=>WarmthOS.nav('Notes.dc.html'));
   const root=page.locator('.wos-win.top.ready[data-page="Notes"] iframe');
@@ -256,12 +339,133 @@ async function verifyNotes(){
       offline:!navigator.onLine,merge:!!window.WarmthNoteMerge};
   });
   assert.deepEqual(report.notes,{total:2,previous:'請攜帶鉛筆',additions:1,offline:true,merge:true});
+  await reopened.locator('button[aria-label="借書清單已確認"]').click();
+  const edit=name=>reopened.getByRole('button',{name,exact:true});
+  await edit('WARMTH AI 整理').click();
+  await edit('選段請 AI 或角色幫忙').click();
+  const picker=reopened.locator('.nr-dialog[data-step="choose"]');
+  await picker.waitFor();
+  assert.match(await picker.innerText(),/請攜帶鉛筆/);
+  await picker.getByRole('button',{name:'關閉',exact:true}).click();
+  await edit('WARMTH AI 整理').click();
+  await edit('摘要重點').click();
+  await edit('建立新筆記').waitFor();
+  assert.equal(await reopened.evaluate(()=>WOS.instance().state.ai.ph),'preview');
+  pass('斷網後先讀取已升級的筆記選段，取消後立即預覽本機摘要');
   if(process.env.OFFLINE_NOTES_SHOT)await page.screenshot({path:process.env.OFFLINE_NOTES_SHOT,animations:'disabled'});
+  await edit('取消，不套用').click();
+  await edit('更多').click();
+  await edit('從筆記加入待辦').click();
+  await picker.getByRole('checkbox',{name:/請攜帶鉛筆/}).check();
+  await edit('核對待辦').click();
+  await edit('加入 1 件').click();
+  await edit('查看待辦').waitFor();
+  await edit('返回筆記').click();
+  await page.evaluate(()=>window.__yuwenLocal.flush());
+  await boot(build);
+  const checkTasks=await openNotes();
+  const saved=await checkTasks.evaluate(async()=>{
+    const {todos}=await WOS.api('/api/todos');
+    const copy=await WOS.api('/api/core/note-tasks',{method:'POST',body:{op:'read',id:'nOld'}});
+    return {count:todos.filter(r=>r.title==='請攜帶鉛筆'&&r.id.startsWith('td_note_')).length,
+      offline:!navigator.onLine,copy:copy.items.map(r=>r.state),source:WOS.instance().state.db.notes.find(n=>n.id==='nOld').blocks[0].v};
+  });
+  assert.deepEqual(saved,{count:1,offline:true,copy:['linked'],source:'請攜帶鉛筆'});
+  pass('離線挑選筆記短句加入待辦。重新啟動後保留一份、辨識已加入，原文沒變');
   assert.equal(loaded,0);
   await page.evaluate(()=>WarmthOS.home());
   await page.waitForFunction(()=>WarmthOS.depth===0 && !document.querySelector('.wos-moving'));
   await openOfflineChat();
   pass('換版後立即斷網，以聊天新增備忘錄、修改舊筆記。再離線重開，兩則都保留');
+}
+async function openWeekly() {
+  await page.evaluate(()=>{
+    sessionStorage.setItem('warmth.schedule.char','offline_week');
+    WarmthOS.nav('Schedule.html',{});
+  });
+  const frame=page.frameLocator('.wos-win.top.ready iframe[src*="Schedule.html"]').last();
+  await frame.locator('#sd-regen').waitFor({timeout:18000}).catch(async e=>{
+    console.log('schedule',await frame.locator('#sd-now').textContent({timeout:1000}).catch(()=>''));throw e;
+  });
+  return frame;
+}
+async function weeklyOffline() {
+  const frame=await openWeekly();
+  await frame.locator('#sd-week').click();
+  const btn=key=>frame.locator('[data-week-action="'+key+'"]');
+  await btn('day-6').click();
+  const read=async()=>page.evaluate(async()=>{
+    const r=await fetch('/api/characters/offline_week/schedule/week');
+    return (await r.json()).slots[6];
+  });
+  const slot=await read();
+  const when=slot?.wake==='08:20'?'08:10':'08:20';
+  await frame.getByRole('radio',{name:'休息日'}).check();
+  await frame.locator('input[name=wake]').fill(when);
+  await btn('preview').click();
+  await btn('activities').click();
+  const unavailable=frame.locator('[data-week-stage="activityError"]');
+  await unavailable.waitFor();
+  assert.match(await unavailable.textContent(),/臨時借閱/);
+  assert.deepEqual(await read(),slot);
+  await btn('to-review').click();
+  await btn('save').click();
+  await btn('day-6').waitFor();
+  const saved=await read();
+  assert.equal(saved.kind,'rest');
+  assert.equal(saved.wake,when);
+  const snapshot=async()=>page.evaluate(async()=>{
+    const r=await fetch('/api/characters/offline_week/schedule/week');
+    return r.json();
+  });
+  const initial=await snapshot();
+  const tomorrow=initial.saved[1].date;
+  const single={kind:'rest',wake:initial.once[tomorrow]?.wake==='08:12'?'08:15':'08:12',lunch:'12:48',sleep:'23:18'};
+  await btn('once').click();
+  await btn('date-'+tomorrow).click();
+  await frame.getByRole('radio',{name:'休息日'}).check();
+  for(const key of ['wake','lunch','sleep'])await frame.locator('input[name='+key+']').fill(single[key]);
+  await btn('preview').click();
+  await btn('save').click();
+  await btn('weekly').waitFor();
+  assert.deepEqual((await snapshot()).once[tomorrow],single);
+  await page.evaluate(()=>__yuwenLocal.flush());
+  await boot(build);
+  assert.deepEqual((await snapshot()).once[tomorrow],single);
+  assert.deepEqual(await read(),saved);
+  assert.equal(await page.evaluate(()=>navigator.onLine),false);
+  pass('換版後立即斷網，指定每週六和明天的單日作息，再開網頁兩份設定都在');
+}
+// Keep the real Service Worker, Cache Storage and offline network. Simulate
+// the missing export from a failed deferred script on just one navigation.
+async function verifyBootRecovery() {
+  const path=base+'/os/moments-feed.js'
+  const received=[]
+  const observe=res=>{
+    if(res.url()===path && res.request().resourceType()==='script')
+      received.push([res.status(),res.fromServiceWorker()])
+  }
+  await page.addInitScript(()=>{
+    if(window!==top || sessionStorage.getItem('boot-test-drop')!=='once')return
+    sessionStorage.removeItem('boot-test-drop')
+    window.bootTestLoads=0
+    document.addEventListener('load',event=>{
+      if(event.target.tagName==='SCRIPT' && event.target.src===location.origin+'/os/moments-feed.js' &&
+        ++window.bootTestLoads===1)delete window.WarmthMomentsFeed
+    },true)
+  })
+  await page.evaluate(()=>sessionStorage.setItem('boot-test-drop','once'))
+  page.on('response',observe)
+  try{
+    await boot(build)
+    const state=await page.evaluate(()=>[
+      navigator.onLine,window.bootTestLoads,!!window.YWMomentsFeed?.backgroundEnabled,
+      YWVecMemApp.db.get('SELECT content FROM messages WHERE id=?','offline_msg')?.content
+    ])
+    assert.deepEqual(state,[false,2,true,message])
+    assert.deepEqual(received,[[200,true],[200,true]])
+  }finally{page.off('response',observe)}
+  pass('冷啟動缺少朋友圈元件，使用同版快取重讀一次，原訊息保留且沒有網路傳輸')
 }
 async function checkChat(expected) {
   offline=true;
@@ -274,6 +478,17 @@ async function checkChat(expected) {
       return db.get('SELECT content FROM messages WHERE id=?','offline_msg')?.content;
     });
     assert.equal(restored,message);
+    if (recoverPlan && expected===build) {
+      const state=await page.evaluate(()=>{
+        const {db}=YWVecMemApp;
+        return {record:db.get("SELECT * FROM plans WHERE id='pl_offline_day'"),
+          jobs:db.all("SELECT run_at FROM jobs WHERE type='plan' AND status='pending' AND json_extract(payload,'$.planId')='pl_offline_day'"),
+          online:navigator.onLine};
+      });
+      assert.deepEqual(state,{record:brokenPlan,jobs:[],online:false});
+      pass('重複計畫的時間留空，舊版無法啟動，升級後離線打開並保留每個欄位，沒有建立提醒');
+    }
+    if(expected===build&&process.env.OFFLINE_BOOT_RETRY==='1')await verifyBootRecovery();
     if (audio && expected===build) {
       report.audio=await audio.verify(page,auditCache,report.audioBefore);
       assert.deepEqual(report.audio.imported,report.audioBefore.imported);
@@ -287,6 +502,16 @@ async function checkChat(expected) {
     if (agent && expected===build) {
       report.agent=await agent.verify(page,build,()=>boot(build));
       pass('Flow 舊草稿與未核准任務離線保留，重開不沿用檢視票據，逐次確認才產生一次結果');
+      if(flowCalendar){
+        const {prepareAngel}=await import('./angel-fixture.mjs');
+        const {flowCalendar:backup,reopenCalendar}=await import('./flow-calendar.mjs');
+        await prepareAngel(page);
+        const result=await backup(page,{offline:true});
+        await boot(build);
+        await reopenCalendar(page,result);
+        await boot(build);
+        pass('換版斷網後只讀取核准的行程，冷啟動可下載相同備份。清除工作流紀錄保留原始待辦。');
+      }
     }
     if (widgets && expected===build) {
       report.widgets=await widgets.verify(page,build,report.originalWidgets,()=>boot(build));
@@ -296,9 +521,17 @@ async function checkChat(expected) {
       report.artworks=await artworks.verify(page,build,report.originalTheme,()=>boot(build));
       pass('舊版主題草稿離線換版，新增桌布畫板並套用，重開後原配色及畫板完整');
     }
+    if (finder && expected===build) {
+      report.finder=await finder.verify(page,build,()=>boot(build));
+      pass('離線升級後能從搜尋開啟生命檔案、虛擬文件和私聊原文，改過的待辦重開仍在，不留查詢');
+    }
     if (stage && expected===build) {
       report.stage=await stage.verify(page,build,report.originalActor,()=>boot(build));
       pass('舊版形象與小劇場更新後斷網，造型可還原，劇本和分支進度可重開');
+    }
+    if(academy&&expected===build){
+      report.academy=await academy.verify(page,build,()=>boot(build));
+      pass('學院換版後離線讀取已用的題庫、續答舊練習，新的測驗能保存到下一次開機');
     }
     if(developer&&expected===build){
       report.developer=await developer.verify(page,build,()=>boot(build));
@@ -307,6 +540,18 @@ async function checkChat(expected) {
     if(quill&&expected===build){
       report.quill=await quill.verify(page,build,()=>boot(build));
       pass('雙人創作室更新後離線預覽，檢查本機原稿、提案安全性與快取內容');
+    }
+    if(groups&&expected===build){
+      report.groups=await groups.verify(page,build,()=>boot(build));
+      pass('角色群升級保留草稿與舊訊息，離線建群不會生成開場');
+    }
+    if(fm&&expected===build){
+      report.fm=await fm.verify(page,build,()=>boot(build));
+      pass('換版後離線聽原創電台、編輯草稿和儲存節目，重啟保留搭檔、收藏與舊節目，沒有自動記錄歌曲位置');
+    }
+    if(air&&expected===build){
+      report.air=await air.verify(page,build,()=>boot(build));
+      pass('群組電台更新後離線重開，未登入不能播出，快取不含節目資料');
     }
     if(festival&&expected===build){
       report.festival=await festival.verify(page,build,()=>boot(build));
@@ -326,7 +571,7 @@ async function checkChat(expected) {
     }
     if(voyage&&expected===build){
       report.voyage=await voyage.verify(page,build,()=>boot(build));
-      pass('旅途手帳更新後保留舊章，斷線編輯短記，冷啟動後可進入夢境核對');
+      pass('旅途手帳更新後保留舊章，斷線編輯短記、搭車，冷啟動後核對所在車站及夢境');
     }
     if (play && expected===build) {
       report.play=await play.verify(page,build,()=>boot(build));
@@ -339,9 +584,64 @@ async function checkChat(expected) {
     if (workspace && expected===build) {
       report.workspace=await workspace.verify(page,build,()=>boot(build));
       pass('工作空間離線更新後重開，釘選待辦和隨手記可讀寫、停用分享仍生效');
+      if(todoEditor){
+        const {prepareAngel}=await import('./angel-fixture.mjs');
+        const {verifyTasks}=await import('./todo-workspace.mjs');
+        await prepareAngel(page);
+        await verifyTasks(page,{offline:true});
+        if(process.env.OFFLINE_CALENDAR==='1'){
+          const {verifyCalendarFile}=await import('./calendar-file.mjs');
+          await verifyCalendarFile(page,{offline:true});
+          if(process.env.OFFLINE_AGENDA==='1'){
+            const {verifyCalendarSearch}=await import('./calendar-browse.mjs');
+            await verifyCalendarSearch(page,{offline:true});
+            pass('斷網時跨日搜尋，勾選匯出、改期後在設定頁核對新日期');
+          }
+          pass('斷網時核對行程與待辦，匯出選取項目及備註，舊選取不可重用');
+        }
+        if(calendarImport)await calendarImport.offlineImport(page);
+        await boot(build);
+        if(calendarImport){
+          await calendarImport.restoredImport(page);
+          pass('斷網匯入勾選行程，關閉並重開後只保留一份私人待辦');
+        }
+        const tasks=await page.evaluate(async()=>{
+          const response=await fetch('/api/todos');
+          const list=(await response.json()).todos;
+          return [list.some(t=>t.title==='留一份備用書單'&&t.revision&&!t.doneAt),
+            list.some(t=>t.title==='挑三本詩集帶去讀書會'),navigator.onLine];
+        });
+        assert.deepEqual(tasks,[true,false,false]);
+        pass('斷網時改期、另存衝突草稿與撤銷待辦回應，冷啟動後沒有恢復已刪除的內容');
+      }
     }
+    if (weekApp && expected===build) await weeklyOffline();
     if (roleApps && expected===build) {
       report.roleApps=await roleApps.visit(page,build);
+      if(process.env.OFFLINE_OUTINGS==='1'){
+        const {prepareAngel}=await import('./angel-fixture.mjs');
+        const {verifyOutings}=await import('./angel-outings.mjs');
+        await prepareAngel(page);
+        await verifyOutings(page,base,()=>boot(build));
+        assert(await page.evaluate(()=>!navigator.onLine));
+        pass('斷網時從角色生命檔案回看原文，重開後仍能撤回社交足跡授權');
+      }
+      if(process.env.OFFLINE_VISITS==='1'){
+        const {prepareAngel}=await import('./angel-fixture.mjs');
+        const {verifyVisitLinks}=await import('./core-visit.mjs');
+        await prepareAngel(page);
+        await verifyVisitLinks(page);
+        assert(await page.evaluate(()=>!navigator.onLine));
+        pass('斷網重開後，從事件簿找到兩場同名活動各自的原文。保留待開草稿，沒有自動報到');
+      }
+      if(process.env.OFFLINE_REUNION==='1'){
+        const {prepareAngel}=await import('./angel-fixture.mjs');
+        const {verifyReunion}=await import('./angel-reunion.mjs');
+        await prepareAngel(page);
+        await verifyReunion(page,base,()=>boot(build));
+        assert(await page.evaluate(()=>!navigator.onLine));
+        pass('斷網時按實際到場找下一場。撤回和送出均經本機確認，重開後保留兩場及關聯');
+      }
       pass('斷網重開角色生命檔案、角色手機、夢境、時鐘與 ANGEL.NET 分享設定，鬧鐘設定保持且程式檔案逐一符合新版');
     }
     if (expected===build) {
@@ -397,6 +697,12 @@ async function checkChat(expected) {
     if (process.env.OFFLINE_SHOT && expected===build) await page.screenshot({path:process.env.OFFLINE_SHOT,animations:'disabled'});
     if (process.env.OFFLINE_SEND==='1' && expected===build) await sendWhileOffline(chat);
     if (checkNotes && expected===build) await verifyNotes();
+    if (process.env.OFFLINE_ITEMS==='1' && expected===build) {
+      const {verify}=await import('./offline-history-items.mjs');
+      report.items=await verify(page,()=>boot(build));
+      pass('斷網核對本機測試存檔，文字檔與待辦副本重開仍在，原件及到期時間不變');
+      await openOfflineChat();
+    }
     if (applications) {
       const result=await applications.checkApps(page,expected,expected===build);
       (report.applications??=[]).push({expected,...result});
@@ -421,6 +727,14 @@ async function checkChat(expected) {
         report.audit={paths,before:await auditCache(paths)};
       }
       pass('啟動後離線超過 16 秒，頁面沒有請求背景預載');
+    }
+    // Count every payload until this point, including any accidental
+    // transfer between activation and the first offline navigation. The
+    // browser can start an online prefetch before setOffline(false) resolves.
+    if(expected===build){
+      report.offlineBytes=loaded;
+      assert.equal(loaded,0,'離線啟動不應依賴網路');
+      pass('恢復連線前核對離線階段的傳輸量為零');
     }
   } finally {
     offline=false;
@@ -527,9 +841,24 @@ async function checkPreloadAfterReconnection(){
 // before accepting an update which finished before we could subscribe.
 async function update() {
   assert.equal(attempt,null);
-  attempt={file:drop,hits:0};
+  const defer=process.env.OFFLINE_COALESCE==='1'&&drop==='index.app.js';
+  attempt={file:drop,hits:0,offers:0,defer,deferred:false};
   try {
-    const state=await observeUpdate();
+    let state=await observeUpdate();
+    // A navigation may already have requested the OLD worker. A merged
+    // update() then resolves without an install. Only re-issue a request if
+    // the server has not yet offered this build or hit the missing asset.
+    if(state==='unchanged'){
+      assert.equal(attempt.offers,0,'an offered update needs a worker state');
+      assert.equal(attempt.hits,0,'do not repeat a failed install');
+      assert.deepEqual((await shell(old)).missing,[]);
+      state=await observeUpdate();
+      assert.notEqual(state,'unchanged','worker still did not request a candidate');
+      if(defer){
+        assert(attempt.deferred&&attempt.offers&&attempt.hits);
+        pass('瀏覽器合併舊版檢查後，重新取得更新並驗證真實缺檔');
+      }
+    }else if(defer)assert.fail('expected a coalesced update in this fixture');
     if(attempt.file)assert.ok(attempt.hits>0,'expected HTTP 503 for '+attempt.file);
     return state;
   } finally { attempt=null; }
@@ -540,14 +869,14 @@ async function observeUpdate() {
     if(!registration)throw Error('Missing service worker registration');
     const workers=new Set(), container=navigator.serviceWorker;
     return new Promise((resolve,reject)=>{
-      let done=false;
+      let done=false,settle;
       const timer=setTimeout(()=>finish(null,Error('worker update took too long: '+
         [registration.installing?.state,registration.waiting?.state,registration.active?.state].join('/')+
         ' watched='+workers.size)),45000);
       function finish(state,error) {
         if(done)return;
         done=true;
-        clearTimeout(timer);
+        clearTimeout(timer);clearTimeout(settle);
         registration.removeEventListener('updatefound',observe);
         container.removeEventListener('controllerchange',inspect);
         for(const sw of workers)sw.removeEventListener('statechange',changed);
@@ -581,7 +910,17 @@ async function observeUpdate() {
       }
       registration.addEventListener('updatefound',observe);
       container.addEventListener('controllerchange',inspect);
-      if(!observe())registration.update().then(inspect,error=>finish(null,error));
+      const prior=registration.active;
+      if(!observe())registration.update().then(async()=>{
+        await inspect();
+        if(done||workers.size||!prior)return;
+        // Allow queued updatefound/statechange events to run first. This
+        // branch cannot satisfy an interrupted or successful install check.
+        settle=setTimeout(()=>{
+          if(!done&&!workers.size&&!observe()&&registration.active===prior&&prior.state==='activated')
+            finish('unchanged');
+        },250);
+      },error=>finish(null,error));
     });
   },{build,old});
 }
@@ -622,7 +961,16 @@ try {
     });
     await __yuwenLocal.flush();
   },message);
-  await warmCache(old,[...complete,...(chatApps?.ensure||[]),...(startupFiles?.regular||[])]);
+  if(process.env.OFFLINE_PICKER==='1'&&previous!==root){
+    // v1.5.72 only cached its shared renderer after a first online visit.
+    // Prime via real imports on older builds. Same-build runs use a cold cache.
+    await page.evaluate(async()=>{
+      await import('/yw-cloud-choice.mjs');
+      await import('/yw-cloud-merge.mjs');
+    });
+  }
+  if(direct)await visitLink();
+  await warmCache(old,[...complete,...directFiles,...(chatApps?.ensure||[]),...(startupFiles?.regular||[])]);
   if(startup)report.startupBefore=await startup.prepare(page,openOfflineChat,old,startupFiles);
   if (chatApps) report.chatBefore=await chatApps.prepare(page,old);
   if (audio) report.audioBefore=await audio.prepare(page,old);
@@ -639,10 +987,27 @@ try {
   if (table) report.originalModule=await table.prepare(page,old);
   if (isles) await isles.prepare(page,old);
   if (play) await play.prepare(page,old);
+  if (academy) await academy.prepare(page,old);
   if (developer) await developer.prepare(page,old);
   if (quill) await quill.prepare(page,old);
   if (festival) await festival.prepare(page,old);
+  if (groups) await groups.prepare(page,old);
+  if (fm) await fm.prepare(page,old);
+  if (air) await air.prepare(page,old);
   if (workspace) report.workspaceBefore=await workspace.prepare(page,old);
+  // Finder explicitly visits Workspace. Keep its cold-cache assertion first.
+  if (finder) await finder.prepare(page);
+  if (weekApp) {
+    await page.evaluate(async()=>{
+      const {db}=YWVecMemApp,at=Date.now()-60000;
+      db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",
+        'offline_week','初夏',JSON.stringify({proactiveOff:true,growth:{enabled:false}}),at,at);
+      await __yuwenLocal.flush();
+    });
+    await openWeekly();
+    await page.waitForFunction(async()=>(await caches.match('/os/Schedule.html'))?.ok,{},{timeout:15000});
+    await boot(old);
+  }
   if (roleApps) report.roleBefore=await roleApps.visit(page);
   if (checkNotes) await prepareNotes();
   if (applications) await applications.prepareApps(page,old);
@@ -670,9 +1035,54 @@ try {
   assert.equal((await shell(build)).files,0,'清除未完成的暫存版本');
   await checkChat(old);
   pass('更新期間主程式 503，保留可離線開啟的舊版');
+  if(recoverPlan){
+    // Only run with a known affected checkout. Reproduce the broken
+    // write with that version's API. Never alter the store out of band.
+    assert.notEqual(previous,root,'use OFFLINE_BASE with an affected prior build');
+    offline=true;
+    await context.setOffline(true);
+    try{
+      const oldWrite=await page.evaluate(async()=>{
+        const res=await fetch('/api/life/plans',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({id:'pl_offline_day',title:'整理讀書筆記',characterId:'offline_char',repeat:'daily',time:''})});
+        const row=YWVecMemApp.db.get("SELECT * FROM plans WHERE id='pl_offline_day'");
+        await __yuwenLocal.flush();
+        return {row,status:res.status};
+      });
+      assert.equal(oldWrite.status,500);
+      brokenPlan=oldWrite.row;
+      assert.equal(brokenPlan.time,'');
+      await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
+      await page.waitForFunction(()=>document.querySelector('#boot[data-startup-failed]'),null,{timeout:40000});
+      assert.deepEqual(await page.evaluate(()=>[window.offlineBundle,document.querySelector('#boot').dataset.startupStage]),[old,'app']);
+      pass('舊版實際寫入空白時間後在應用程式啟動階段中止');
+    }finally{ offline=false;await context.setOffline(false); }
+  }
   await page.goto(base+'/check.html');
-  if(developer){
-    drop='os/developer/player.mjs';
+  if(finder){
+    for(drop of ['os/finder/panel.mjs','os/finder/catalog.mjs','os/workspace.js','os/todo-core.js']){
+      assert.equal(await update(),'redundant',drop+' 缺檔不可切換新版');
+      assert.equal((await shell(build)).files,0);
+      assert.deepEqual((await shell(old)).missing,[]);
+    }
+    await checkChat(old);
+    await page.goto(base+'/check.html');
+    pass('搜尋、工作空間及待辦模組更新中斷均保留可啟動的舊版');
+  }
+  if(academy){
+    drop='os/academy/core.mjs';
+    assert.equal(await update(),'redundant','學院升級不完整，應保留舊版');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await academy.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass('學院升級中斷時，離線舊版仍能繼續練習');
+  }
+  if(developer)for(const dependency of ['os/developer/player.mjs','os/developer/handoff.mjs']){
+    drop=dependency;
     const state=await update();
     assert.equal(state,'redundant','SDK 缺少權限核對程式時應保留上一版');
     assert.deepEqual(await shell(old),report.original);
@@ -682,10 +1092,12 @@ try {
     try {await boot(old);await developer.rollback(page);}
     finally {offline=false;await context.setOffline(false);}
     await page.goto(base+'/check.html');
-    pass('SDK 更新中斷時，離線舊版仍可讀工坊檔案');
+    pass(dependency+' 更新中斷時，離線舊版仍可讀工坊檔案');
   }
-  if(quill){
-    drop='os/quill/document.mjs';
+  if(quill)for(drop of ['os/stage/showcase.mjs','os/quill/reel-model.mjs','os/quill/reel-store.mjs',
+    'os/quill/reel-mix.mjs','os/quill/reel-desk.mjs','os/quill/reel-views.mjs','os/quill/reel-play.mjs','os/quill/reel-movie.mjs',
+    'os/quill/reel-compact.mjs','os/quill/reel-webm.mjs','os/quill/reel-verify.mjs',
+    'os/quill/joint-live.mjs','os/quill/joint-model.mjs','os/quill/joint-views.mjs','os/quill/joint-player.mjs','os/quill/joint-desk.mjs']){
     const state=await update();
     assert.equal(state,'redundant','創作室缺少檔案檢查要保留上一版');
     assert.deepEqual(await shell(old),report.original);
@@ -695,10 +1107,45 @@ try {
     try {await boot(old);await quill.rollback(page);}
     finally {offline=false;await context.setOffline(false);}
     await page.goto(base+'/check.html');
-    pass('創作室更新中斷時，仍可離線核對上一版劇本');
+    pass(drop+' 更新中斷時，仍可離線核對上一版劇本');
   }
-  if(festival){
-    drop='os/festival/scene.mjs';
+  if(groups)for(drop of ['os/memory-eyes.js','os/chat-menu.js','os/group.js','os/group-info.js','os/finder/group.mjs','os/group.css','os/skin/Group.css']){
+    const state=await update();
+    assert.equal(state,'redundant','缺少角色群元件時應保留舊版');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);if(drop==='os/memory-eyes.js')await groups.notebook(page);await groups.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass(drop+' 更新中斷時，角色群保留原有訊息及草稿');
+  }
+  if(fm)for(drop of ['os/angel/an-library.js','os/air/carry.mjs','os/air/cue-index.mjs','os/air/repeat.mjs', 'os/air/story.mjs','os/air/offline-story.mjs','os/air/original.mjs','os/air/letters.mjs','os/air/album.mjs','os/air/album-list.mjs','os/air/mixdown.mjs','os/air/dial.css','os/air/dial.mjs','os/air/dial-plan.mjs','os/air/dial-engine.mjs','os/air/dial-point.mjs','os/air/dial-carry.mjs','os/angel/studio.mjs','os/angel/special.mjs', 'os/angel/ensemble.mjs','os/angel/partners.mjs', 'os/angel/relay.mjs', 'os/angel/relay-engine.mjs', 'os/angel/playlist.mjs','os/angel/lineup.mjs', 'os/angel/shelf.mjs', 'os/angel/recording.mjs', 'os/air/voiceover.mjs', 'os/air/compressed.mjs', 'os/air/wav.mjs','os/air/program-file.mjs']){
+    const state=await update();
+    assert.equal(state,'redundant','缺少原創電台或書籤元件時應保留舊版');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await fm.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass(drop+' 更新中斷時，斷網仍可重開舊電台並讀取原節目');
+  }
+  if(air)for(drop of ['os/air/session.mjs','os/air/views.mjs','os/air/program.mjs','os/air/script.mjs','os/air/poll.mjs','os/air/audition.mjs','os/air/replay.mjs','os/air/bookmarks.mjs', 'os/air/questions.mjs']){
+    const state=await update();
+    assert.equal(state,'redundant','缺少群組電台元件時應保留舊版');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await air.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass(drop+' 更新中斷時，離線啟動舊版不會送出請求');
+  }
+  if(festival)for(drop of ['os/stage/cues.css','os/festival/rill-control.mjs','os/festival/shoal.mjs','os/festival/rill-score.mjs']){
     const state=await update();
     assert.equal(state,'redundant','展演缺少場景要保留上一版');
     assert.deepEqual(await shell(old),report.original);
@@ -708,7 +1155,7 @@ try {
     try {await boot(old);await festival.rollback(page);}
     finally {offline=false;await context.setOffline(false);}
     await page.goto(base+'/check.html');
-    pass('展演程式更新中斷時，仍可離線核對上一版劇本');
+    pass(drop+' 更新中斷時，仍可離線核對上一版劇本');
   }
   if(casebook){
     drop='os/casebook/guide.mjs';
@@ -749,8 +1196,8 @@ try {
     await page.goto(base+'/check.html');
     pass('群島地圖更新中斷時，仍可離線開啟上一版單人地圖');
   }
-  if(voyage){
-    drop='os/voyage/views.mjs';
+  if(voyage)for(const path of voyage.partialFiles()){
+    drop=path;
     const state=await update();
     assert.equal(state,'redundant','旅途手帳內容不齊前保留前一版');
     assert.deepEqual(await shell(old),report.original);
@@ -760,10 +1207,9 @@ try {
     try {await boot(old);await voyage.rollback(page);}
     finally {offline=false;await context.setOffline(false);}
     await page.goto(base+'/check.html');
-    pass('更新中斷時，仍可離線開啟上一版手帳的印章');
+    pass(path+' 中斷時，仍可離線開啟上一版手帳的印章及既有旅程');
   }
-  if(play){
-    drop='os/play/game.mjs';
+  if(play)for(drop of ['os/play/game.mjs','os/play/kitchen.mjs','os/play/kitchen-view.mjs']){
     const state=await update();
     assert.equal(state,'redundant','不能啟用不完整的遊戲中心');
     assert.deepEqual(await shell(old),report.original);
@@ -794,8 +1240,8 @@ try {
     await page.goto(base+'/check.html');
     pass('模組書庫更新中斷時保留上一版，離線重開仍可讀取舊稿');
   }
-  if(agent){
-    drop='os/flow/tasks.mjs';
+  if(agent)for(drop of ['os/flow/tasks.mjs','os/flow/cloud-metrics.mjs',
+    ...flowCalendar?['os/flow/calendar-access.mjs','os/flow/calendar-panel.mjs']:[]]){
     const state=await update();
     report.agentInterrupted={state,previous:await shell(old)};
     assert.equal(state,'redundant','必須保留有完整執行器與編輯器的上一版');
@@ -812,9 +1258,21 @@ try {
       await context.setOffline(false);
     }
     await page.goto(base+'/check.html');
-    pass('任務列表更新中斷時，離線重開舊版仍保留草稿與待核准狀態');
+    pass(drop+' 更新中斷時，離線重開舊版仍保留草稿與待核准狀態');
   }
   if(workspace){
+    if(todoEditor){
+      const files=['yw-todo.js','os/todo-core.js','os/todo-editor.css'];
+      if(calendarImport)files.push('os/agenda-ics.mjs','os/agenda-import.mjs','os/agenda-import-panel.mjs');
+      if(process.env.OFFLINE_AGENDA==='1'||calendarImport)files.push('os/agenda-browser.mjs');
+      if(process.env.OFFLINE_CALENDAR==='1')files.push('os/agenda-sheet.mjs','os/agenda-export.mjs','os/flow/calendar-file.mjs');
+      for(const file of files){
+        drop=file;
+        assert.equal(await update(),'redundant',file);
+        assert.deepEqual(await shell(old),report.original);
+        assert.equal((await shell(build)).files,0);
+      }
+    }
     drop='os/workspace.js';
     const state=await update();
     report.workspaceInterrupted={state,previous:await shell(old)};
@@ -878,8 +1336,19 @@ try {
     await page.goto(base+'/check.html');
     pass('已選取的聊天擴充逐一中斷，清除半成品後仍能斷網開舊版聊天室');
   }
+  if(weekApp){
+    for(const file of ['os/Schedule.html','os/schedule.js','os/schedule.css','os/schedule-week.mjs']){
+      drop=file;
+      assert.equal(await update(),'redundant',file+' missing must keep the previous app');
+      assert.deepEqual((await shell(old)).missing,[]);
+      assert.equal((await shell(build)).files,0);
+    }
+    await checkChat(old);
+    await page.goto(base+'/check.html');
+    pass('逐一中斷日程程式與每週作息的下載，舊版仍保留原訊息');
+  }
   if(roomScripts.length){
-    for(const file of roomScripts){
+    for(const file of [...roomScripts,...(direct?['os/link.js','os/link.css','os/Link.html',...trialFiles]:[])]){
       drop=file;
       assert.equal(await update(),'redundant',file+' missing must not switch the installed app');
       assert.deepEqual((await shell(old)).missing,[]);
@@ -887,7 +1356,18 @@ try {
     }
     await checkChat(old);
     await page.goto(base+'/check.html');
-    pass('角色、模型與群聊腳本分別中斷，核對三份離線資源仍屬於同一版');
+    pass('角色、模型與群聊更新分別中斷，舊版 '+roomFiles.length+' 份資源保持不變，另測 '+trialFiles.length+' 份試句、群世界書、代答核對、更正和揪團檔案');
+  }
+  if(process.env.OFFLINE_PICKER==='1'){
+    for(const file of ['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-notes.mjs','os/notes/book.mjs',...(checkNotes?noteTools:[])]){
+      drop=file;
+      assert.equal(await update(),'redundant',file+' 缺檔不可啟用半套更新');
+      assert.equal((await shell(build)).files,0);
+      assert.deepEqual((await shell(old)).missing,[]);
+    }
+    await checkChat(old);
+    await page.goto(base+'/check.html');
+    pass('雲端存檔選取頁和合併程式分別中斷，舊版五個相關模組仍可離線載入');
   }
   if(process.env.OFFLINE_CLOUD==='1'){
     drop='yw-cloud-save.js';
@@ -926,34 +1406,54 @@ try {
       }
       pass('即時訂閱、聯機和群聊角色腳本依序中斷，各次安裝均保留舊版，沒有啟用未完成的下載');
     }
-    if (roleApps) {
-      report.roleInterrupted={};
-      for (const file of ['os/lifefile.js','os/ta-phone.js','os/clock3d.js','os/phone-agent.js','os/dream.js','os/angel/an-settings.js']) {
-        drop=file;
-        const state=await update();
-        report.roleInterrupted[file]={state,previous:await shell(old)};
-        assert.equal(state,'redundant',file);
-        assert.deepEqual(report.roleInterrupted[file].previous.missing,[]);
-        assert.equal((await shell(build)).files,0);
-      }
-      offline=true;
-      await context.setOffline(true);
-      try {
-        await boot(old);
-        const apps=await page.evaluate(async()=>{
-          const files=['os/TaPhone.html','os/LifeFile.html','os/Clock.dc.html','os/Dream.html'];
-          return Promise.all(files.map(async path=>(await caches.match('/'+path))?.ok || false));
-        });
-        assert.deepEqual(apps,[true,true,true,true]);
-        report.previousAlarm=await page.evaluate(()=>window.YWPhoneAgent?.clock?.list()?.length);
-        assert.equal(report.previousAlarm,1);
-        pass('六項角色、鬧鐘與社群資源分別中斷後，舊版和原鬧鐘記錄均保留');
-      } finally {
-        offline=false;
-        await context.setOffline(false);
-      }
-      await page.goto(base+'/check.html');
+  }
+  if (roleApps) {
+    report.roleInterrupted={};
+    for (const file of ['os/lifefile.js','os/ta-phone.js','os/clock3d.js','os/phone-agent.js','os/dream.js','os/dream-store.js','os/dream-sharing.mjs','os/angel/an-settings.js',
+        'os/angel/an-club.js','os/angel/an-core.js','os/angel/angel.css',
+        'os/proactive.js','yw-taphone.js','yw-angel.js',
+        ...(process.env.OFFLINE_VISITS==='1'?['os/angel/an-feed.js','os/angel/an-main.js','os/workspace.js','os/universe.js']:[])]) {
+      drop=file;
+      const state=await update();
+      report.roleInterrupted[file]={state,previous:await shell(old)};
+      assert.equal(state,'redundant',file);
+      assert.deepEqual(report.roleInterrupted[file].previous.missing,[]);
+      assert.equal((await shell(build)).files,0);
     }
+    offline=true;
+    await context.setOffline(true);
+    try {
+      await boot(old);
+      const apps=await page.evaluate(async()=>{
+        const files=['os/TaPhone.html','os/LifeFile.html','os/Clock.dc.html','os/Dream.html'];
+        return Promise.all(files.map(async path=>(await caches.match('/'+path))?.ok || false));
+      });
+      assert.deepEqual(apps,[true,true,true,true]);
+      report.previousAlarm=await page.evaluate(()=>window.YWPhoneAgent?.clock?.list()?.length);
+      assert.equal(report.previousAlarm,1);
+      pass(Object.keys(report.roleInterrupted).length+' 項角色、鬧鐘與社群資源分別中斷後，舊版和原鬧鐘記錄均保留');
+    } finally {
+      offline=false;
+      await context.setOffline(false);
+    }
+    await page.goto(base+'/check.html');
+  }
+  if(applications){
+    // The old gallery has never loaded the new merge module. Its entry in
+    // the cache must still make this dependency mandatory for the update.
+    report.albumInterrupted={};
+    for(const file of ['os/album-store.js','os/album-cloud.js','os/album-sync.mjs']){
+      drop=file;
+      const state=await update();
+      const previous=await shell(old);
+      report.albumInterrupted[file]={state,previous};
+      assert.equal(state,'redundant',file+' missing must keep the previous gallery');
+      assert.deepEqual(previous,report.original);
+      assert.equal((await shell(build)).files,0,'discard incomplete gallery installation');
+    }
+    await checkChat(old);
+    await page.goto(base+'/check.html');
+    pass('相簿儲存、備份或版本比對模組分別中斷，舊版仍能離線查詢且不顯示私密照片');
     drop='os/album-studio.js';
     const interrupted=await update();
     report.appInterrupted={state:interrupted,previous:await shell(old)};
@@ -984,6 +1484,9 @@ try {
     if(race==='installing')assert.equal(await page.evaluate(()=>!!window.earlyWorker),true);
   }
   const active=await update();
+  // Cut the app server off before reading any cache inventory or result.
+  // checkChat also puts the browser itself into offline mode.
+  offline=true;
   console.log('worker:',active);
   report.upgraded={state:active,cache:await shell(build)};
   log('upgrade');
@@ -998,7 +1501,7 @@ try {
   await checkChat(build);
   pass('更新成功即刻斷網，不等背景預載，文件與主程式同版，原訊息及本分頁草稿均保留');
   assert.deepEqual(errors,[]);
-  assert.equal(loaded,0,'離線啟動不應依賴網路');
+  assert.equal(report.offlineBytes,0);
   if(process.env.OFFLINE_WARM==='1')await checkPreloadAfterReconnection();
   assert.deepEqual(errors,[]);
 } finally {

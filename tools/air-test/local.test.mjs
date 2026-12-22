@@ -129,6 +129,7 @@ test('model draft denied on stale host seat, revoked actor or changed model',asy
     if(p.startsWith('/api/core/stage/actors/'))return profile;
     assert.equal(p,'/api/ai/design');calls++;
     assert.equal(body.maxTokens,300);
+    assert.equal(body.distinctRoutes,true);
     assert.doesNotMatch(JSON.stringify(body),/PRIVATE|hostName|listenerId/);
     return {route:result,text:'Hello'};
   }};
@@ -162,7 +163,7 @@ test('original scores fit the clock and all supported languages resolve every la
   assert.ok(rows.length>=200);
   assert.equal(new Set(rows.map(r=>r[0])).size,rows.length);
   const keys=new Set(rows.map(r=>r[0]));
-  for(const k of (script('app')+'\n'+script('views')).matchAll(/\bt\('([^']+)'\)/g))assert.ok(keys.has(k[1]),k[1]);
+  for(const k of (script('app')+'\n'+script('views')+'\n'+script('poll')+'\n'+script('replay')+'\n'+script('bookmarks')+'\n'+script('questions')).matchAll(/\bt\('([^']+)'\)/g))assert.ok(keys.has(k[1]),k[1]);
   for(const [i,lang] of ['zh-Hant','zh-Hans','ja','ko','en'].entries()){
     globalThis.WarmthI18n={lang:()=>lang};
     for(const row of rows){assert.ok(row[i]?.trim());assert.equal(t(row[0]),row[i]);}

@@ -557,15 +557,117 @@
   }
   var SPACE = [['space-20', '20 GB', '個人回憶', 6], ['space-100', '100 GB', '角色收藏家', 18], ['space-500', '500 GB', '收藏館', 45]];
   var CL = window.WarmthAlbumCloud;
+  async function syncAlbum(bind=false) {
+    if(!CL)return;
+    try{
+      const prefs=await DB.prefs();
+      if(!prefs.cloudOwner||!prefs.cloudSession)bind=true;
+      if(bind&&!await confirmBox('開啟相簿版本保護？',
+        '這個帳號會備份一般照片、備註和日記到私人雲端。相簿開啟時會自動同步。保留最近六版，舊網頁要更新才能同步。沒有端對端加密。',
+        '開啟備份'))return;
+      let result;
+      try{result=bind?await CL.enable():await CL.sync();}
+      catch(e){
+        if(e.code!=='REVIEW'||!e.review)throw e;
+        if(!await confirmBox('請確認合併方式',e.message,e.action||'確認並同步'))return;
+        result=await CL.sync({review:e.review});
+      }
+      const {up,down,rev,del}=result;
+      const counts=[up&&'備份 '+up+' 張',down&&'取回 '+down+' 張',del&&'移至最近刪除 '+del+' 張'].filter(Boolean);
+      toast('已同步至第 '+rev+' 版'+(counts.length?' · '+counts.join('，'):''));
+      spacePaint();
+    }catch(e){saveError(e);}
+    finally{S.PR=await DB.prefs();cloudPaint();}
+  }
+  function backupSheet(){
+    let closed=false,request=0;
+    const view=sheet('<h3>相簿版本</h3><p class="lead" role="status">正在核對雲端備份…</p>'+
+      '<div class="al-backups"></div><div class="btns"><button class="pill" data-history="close">關閉</button>'+
+      '<button class="pill pri" data-history="save" hidden disabled>另存副本</button></div>',
+      {focus:false,onClose:()=>{closed=true;off();removeEventListener('pagehide',view.close);}});
+    const off=DB.on(event=>{
+      if(['lock','external-lock','external-pin','prefs','external'].includes(event))view.close();
+    });
+    addEventListener('pagehide',view.close,{once:true});
+    const list=$('.al-backups',view.el),status=$('[role=status]',view.el),save=$('[data-history=save]',view.el);
+    const selected=new Set();
+    const back='<button class="pill" data-history="back">回到版本清單</button>';
+    let token='',rows=[],from=0;
+    function showPhotos(){
+      const batch=rows.slice(from,from+24);
+      list.innerHTML=back+batch.map((p,i)=>'<label class="row gl"><input type="checkbox" data-choice="'+(from+i)+'" '+
+        (selected.has(p.id)?'checked':'')+'><span><b>'+esc(p.name)+'</b><small>'+
+        (p.private?'私密 · ':'')+(p.deleted?'最近刪除 · ':'')+esc(p.at?ymd(p.at):'日期未知')+
+        (p.bytes?' · '+esc(size(p.bytes)):'')+'</small></span></label>').join('')+
+        (rows.length>24?'<div class="btns"><button class="pill" data-history="prev" '+(from?'':'disabled')+
+        '>上一頁</button><button class="pill" data-history="next" '+(from+24<rows.length?'':'disabled')+'>下一頁</button></div>':'');
+      status.textContent=rows.length?'選擇要還原的照片。原本的照片會保留，每次上限 50 張。':'沒有可還原的照片。檢視私密備份前，請先開啟私密備份並解鎖。';
+      save.hidden=false;
+      save.disabled=!selected.size;
+      save.textContent='另存副本（'+selected.size+'）';
+    }
+    async function load(next=''){
+      const n=++request;
+      token=next;rows=[];from=0;selected.clear();
+      list.replaceChildren();save.hidden=true;
+      status.textContent='正在讀取版本…';
+      try{
+        const result=await (token?CL.listVersion(token):CL.history());
+        if(closed||n!==request)return;
+        if(token){rows=result;showPhotos();return;}
+        status.textContent=result.length?'最近六版。還原為本機副本，之後會依目前設定同步。':'目前沒有版本，請先同步一次。';
+        list.innerHTML=result.map(v=>'<button class="row gl" data-version="'+esc(v.token)+'"><span><b>'+
+          (v.rev?'第 '+v.rev+' 版':'啟用前的備份')+'</b><small>'+esc(ymd(+new Date(v.at))+' '+hm(+new Date(v.at)))+
+          ' · 清單 '+esc(size(v.bytes))+'</small></span>'+ic('down')+'</button>').join('');
+      }catch(e){
+        if(closed||n!==request)return;
+        status.textContent=e.message||'版本讀取失敗';
+        list.innerHTML='<button class="pill" data-history="back">重新讀取版本</button>';
+      }
+    }
+    view.el.addEventListener('change',e=>{
+      const box=e.target.closest('[data-choice]');
+      if(!box)return;
+      const row=rows[+box.dataset.choice];
+      if(!row)return;
+      if(box.checked&&selected.size>=50){box.checked=false;toast('一次最多還原 50 張');return;}
+      if(box.checked)selected.add(row.id);else selected.delete(row.id);
+      save.disabled=selected.size===0;
+      save.textContent='另存副本（'+selected.size+'）';
+    });
+    view.el.addEventListener('click',async e=>{
+      const b=e.target.closest('button');
+      if(!b||closed)return;
+      if(b.dataset.version)return load(b.dataset.version);
+      const op=b.dataset.history;
+      if(op==='close')return view.close();
+      if(op==='back')return load();
+      if(op==='prev'||op==='next'){
+        from=op==='next'?from+24:Math.max(0,from-24);
+        showPhotos();view.el.scrollTop=0;return;
+      }
+      if(op!=='save'||!token||!selected.size)return;
+      const ids=[...selected];
+      const ok=await confirmBox('另存 '+ids.length+' 張照片？','會新增獨立副本，原本的照片與雲端版本都會保留。','另存副本');
+      if(!ok||closed)return;
+      view.close();
+      try{toast('已另存 '+await CL.restore(token,ids)+' 張照片');}catch(e){saveError(e);}
+    });
+    load();
+  }
   function cloudCard() {
     var st = CL ? CL.status() : { state: 'na' }, on = !!S.PR.cloud;
-    var line = !CL ? '這個版本沒有雲端功能' : !on ? '關閉中：照片只在這台裝置' : st.state === 'sync' ? (st.msg || '同步中…') : st.state === 'err' ? '同步失敗：' + (st.msg || '') : st.at ? '已同步 · ' + md(st.at) + ' ' + hm(st.at) : '已開啟';
+    var line = !CL ? '這個版本沒有雲端功能' : !on ? '關閉中：照片只在這台裝置' : st.state === 'sync' ? (st.msg || '同步中…') : st.code === 'REVIEW' ? '待確認，請按「現在同步」' : st.code === 'CANCEL' ? '已停止同步' : st.state === 'err' ? '同步未完成 · ' + (st.msg || '') : st.at ? '已同步 · ' + md(st.at) + ' ' + hm(st.at) : '已開啟';
     var meter = st.max ? '<div class="meter"><i style="width:' + Math.max(2, Math.min(100, st.used / st.max * 100)) + '%"></i></div><p class="muted num" style="font-size:12px;margin:8px 0 0">帳號雲端用量 ' + size(st.used) + ' / ' + size(st.max) + '（含聊天的雲端存檔）</p>' : '';
     return '<div style="display:flex;align-items:center;gap:12px"><span class="ico" style="--c1:#7FA8E0;--c2:#34507F">' + ic('cloud') + '</span><span style="flex:1;min-width:0"><b style="font-size:15px">雲端相簿</b><small class="muted" style="display:block;font-size:12px;margin-top:2px">' + esc(line) + '</small></span>' +
       '<button class="sw' + (on ? ' on' : '') + '" data-a="cloudToggle" role="switch" aria-checked="' + on + '" aria-label="雲端相簿"><i></i></button></div>' +
       (st.state === 'sync' ? '<div class="meter"><i style="width:' + (st.p || 3) + '%"></i></div>' : meter) +
-      '<p class="muted" style="font-size:12px;line-height:1.65;margin:10px 0 0">登入同一個 WARMTH 帳號的裝置會拿到同一本相簿：照片、編輯過的版本、相冊、收藏、留言、日記都會同步。只有你自己讀得到（沒有端對端加密）。</p>' +
-      (on ? '<div class="acts"><button class="pill" data-a="cloudSync">' + ic('cloud') + '現在同步</button><button class="pill' + (S.PR.cloudPriv ? ' on' : '') + '" data-a="cloudPriv">' + ic('lock') + (S.PR.cloudPriv ? '私密照片：也備份' : '私密照片：不備份') + '</button></div>' : '');
+      '<p class="muted" style="font-size:12px;line-height:1.65;margin:10px 0 0">登入同一個 WARMTH 帳號的裝置會拿到同一本相簿：照片、編輯過的版本、相冊、收藏、留言、日記都會同步。使用帳號權限保護，沒有端對端加密。保留最近六版。</p>' +
+      (st.state==='sync'?'<div class="acts"><button class="pill" data-a="cloudStop">停止同步</button></div>':on?
+        '<div class="acts"><button class="pill" data-a="cloudSync">'+ic('cloud')+'現在同步</button>'+
+        (S.PR.cloudOwner?'<button class="pill" data-a="cloudHistory">版本與還原</button>'+
+          '<button class="pill'+(S.PR.cloudPriv?' on':'')+'" data-a="cloudPriv">'+ic('lock')+
+          (S.PR.cloudPriv?'私密照片也備份':'私密照片不備份')+'</button>':'')+'</div>':'');
   }
   function cloudPaint() { var el = $('#al-cloud'); if (el) el.innerHTML = cloudCard(); }
   function spacePaint() {
@@ -656,7 +758,7 @@
       return ok;
     }, function (e) { if (pinReady(s) && !(e && e.name === 'NotAllowedError')) toast((e && e.message) || '生物辨識沒有成功，請輸入密碼'); return false; });
   }
-  function pinPad(mode) {
+  function pinPad(mode, afterSet) {
     if (!albumVisible || activePin) return;
     var attempt = ++pinEpoch;
     Promise.all([DB.hasLock(), DB.bioOn()]).then(function (rs) {
@@ -710,7 +812,7 @@
             checking = true;
             DB.setLock(c).then(function (record) {
               if (!pinReady(s) || !record) return;
-              s.close(); removeGate(); toast('私密相冊已設定密碼'); refresh(); setTimeout(bioAsk, 500);
+              s.close(); removeGate(); toast('私密相冊已設定密碼'); refresh(); if(afterSet)afterSet(); setTimeout(bioAsk, 500);
             }, failed);
             return;
           }
@@ -867,7 +969,7 @@
         var b = e.target.closest('[data-al]'); if (!b) return;
         var id = b.getAttribute('data-al');
         if (id !== '+') { s.close(id); return; }
-        s.close(); prompt('新相冊的名字', '', '例如：冬日散步').then(function (n) { if (n) DB.mkAlbum(n).then(function (a) { res(a.id); }); else res(null); });
+        s.close(); prompt('新相冊的名字', '', '例如：冬日散步').then(function (n) { if (n) DB.mkAlbum(n).then(function (a) { res(a.id); }).catch(saveError); else res(null); });
       });
     });
   }
@@ -1201,18 +1303,23 @@
     el.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') vGo(1); else if (e.key === 'ArrowLeft') vGo(-1); else if (e.key === 'Escape') closeViewer(); });
   }
   function cur() { return V && DB.byId(V.ids[V.i]); }
+  function saveError(e){
+    toast(e?.message||'沒有存入相簿，請重新整理後再試');
+  }
   function vAct(a, b) {
     var p = cur(); if (!p && a !== 'close') return;
     if (a === 'close') closeViewer();
-    else if (a === 'fav') { p.fav = !p.fav; DB.put(p); if (p.fav) { var h = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); h.setAttribute('viewBox', '0 0 24 24'); h.setAttribute('class', 'heart'); h.innerHTML = '<path d="' + I.heart + '"/>'; V.el.appendChild(h); setTimeout(function () { h.remove(); }, 900); vib(8); } vInfo(); }
-    else if (a === 'star') { var n = +b.getAttribute('data-n'); p.stars = p.stars === n ? 0 : n; DB.put(p); vInfo(); vib(4); }
+    else if (a === 'fav') { DB.put({...p,fav:!p.fav}).then(function(){
+      if (!V || cur()?.id!==p.id) return;
+      if (p.fav) { var h = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); h.setAttribute('viewBox', '0 0 24 24'); h.setAttribute('class', 'heart'); h.innerHTML = '<path d="' + I.heart + '"/>'; V.el.appendChild(h); setTimeout(function () { h.remove(); }, 900); vib(8); } vInfo(); }).catch(saveError); }
+    else if (a === 'star') { var n = +b.getAttribute('data-n'); DB.put({...p,stars:p.stars===n?0:n}).then(function(){if(V&&cur()?.id===p.id)vInfo();vib(4);}).catch(saveError); }
     else if (a === 'note') editDetails(p);
     else if (a === 'info') infoSheet(p);
     else if (a === 'share') shareSheet([p.id]);
     else if (a === 'edit') { if (window.AL && AL.edit) AL.edit(p.id); }
-    else if (a === 'del') { DB.trash([p.id]).then(function () { toast('已移到最近刪除', { n: '復原', go: function () { DB.restore([p.id]); } }); V.ids.splice(V.i, 1); if (!V.ids.length) { closeViewer(); return; } V.i = Math.min(V.i, V.ids.length - 1); vSlides(); vInfo(); }); }
-    else if (a === 'restore') DB.restore([p.id]).then(function () { toast('已還原'); V.ids.splice(V.i, 1); if (!V.ids.length) closeViewer(); else { V.i = Math.min(V.i, V.ids.length - 1); vSlides(); vInfo(); } });
-    else if (a === 'destroy') confirmBox('永久刪除這張照片？', '刪除後就找不回來了。', '永久刪除', true).then(function (ok) { if (!ok) return; DB.destroy([p.id]).then(function () { V.ids.splice(V.i, 1); if (!V.ids.length) closeViewer(); else { V.i = Math.min(V.i, V.ids.length - 1); vSlides(); vInfo(); } }); });
+    else if (a === 'del') { DB.trash([p.id]).then(function () { toast('已移到最近刪除', { n: '復原', go: function () { DB.restore([p.id]).catch(saveError); } }); V.ids.splice(V.i, 1); if (!V.ids.length) { closeViewer(); return; } V.i = Math.min(V.i, V.ids.length - 1); vSlides(); vInfo(); }).catch(saveError); }
+    else if (a === 'restore') DB.restore([p.id]).then(function () { toast('已還原'); V.ids.splice(V.i, 1); if (!V.ids.length) closeViewer(); else { V.i = Math.min(V.i, V.ids.length - 1); vSlides(); vInfo(); } }).catch(saveError);
+    else if (a === 'destroy') confirmBox('永久刪除這張照片？', '刪除後就找不回來了。', '永久刪除', true).then(function (ok) { if (!ok) return; DB.destroy([p.id]).then(function () { V.ids.splice(V.i, 1); if (!V.ids.length) closeViewer(); else { V.i = Math.min(V.i, V.ids.length - 1); vSlides(); vInfo(); } }).catch(saveError); });
     else if (a === 'fx') { V.fx = b.getAttribute('data-fx'); fxRun(V.fx); vInfo(); }
     else if (a === 'more') moreSheet(p);
   }
@@ -1224,20 +1331,50 @@
       mrow('m:wall', '設為主畫面桌布', '', 'wall', '#7FA8E0', '#34507F') +
       mrow('m:cover', '設為相冊封面', '', 'photo', '#CDB58A', '#7A6030') +
       mrow('m:mem', p.noMem ? '在回憶中出現' : '不在回憶中出現', p.noMem ? '目前被排除在自動回顧外' : '自動回顧不會再放這張', 'mem', '#8FD6C3', '#2F7A6A') +
-      mrow('m:priv', p.priv ? '移出私密相冊' : '移到私密相冊', '', 'lock', '#8A93AA', '#3A4256') +
+      mrow('m:priv', p.priv ? '移出私密相冊' : '移到私密相冊', p.priv&&S.PR.cloudOwner?'若雲端已標為私密，同步時會再次隱藏':'', 'lock', '#8A93AA', '#3A4256') +
+      (p.priv ? mrow('m:visibleCopy','另存一般副本','保留私密原件，不帶入備註或日記','photo','#CDB58A','#7A6030') : '') +
       (p.edited ? mrow('m:revert', '還原成原圖', '編輯過 ' + p.edited + ' 次，原圖一直保留著', 'recent', '#FF9AAE', '#8A3A4A') : '') +
       mrow('m:dl', '下載原圖', (p.name || '') + ' · ' + size(p.size || 0), 'down', '#6FB4FF', '#2D4F95') + '</div>');
     s.el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-a]'); if (!b) return;
       var a = b.getAttribute('data-a'); s.close();
       if (a === 'm:fx') { V.fxOpen = !V.fxOpen; vInfo(); }
-      else if (a === 'm:album') pickAlbum('加入相冊').then(function (id) { if (id) DB.patch([p.id], function (x) { if (x.albums.indexOf(id) < 0) x.albums.push(id); }).then(function () { toast('已加入「' + albumOf(id).n + '」'); }); });
+      else if (a === 'm:album') pickAlbum('加入相冊').then(function (id) { if (id) DB.patch([p.id], function (x) { if (x.albums.indexOf(id) < 0) x.albums.push(id); }).then(function () { toast('已加入「' + albumOf(id).n + '」'); }).catch(saveError); });
       else if (a === 'm:widget') { if (window.AL) AL.widget('polaroid', [p.id]); }
       else if (a === 'm:wall') setWallpaper(p);
-      else if (a === 'm:cover') pickAlbum('當哪本相冊的封面').then(function (id) { if (!id) return; var al = albumOf(id); al.cover = p.id; if (p.albums.indexOf(id) < 0) DB.patch([p.id], function (x) { x.albums.push(id); }); DB.saveAlbums(S.A).then(function () { toast('已設為「' + al.n + '」的封面'); }); });
-      else if (a === 'm:mem') { p.noMem = !p.noMem; DB.put(p).then(function () { toast(p.noMem ? '不會再出現在回憶裡' : '會出現在回憶裡'); }); }
-      else if (a === 'm:priv') { var go = function () { p.priv = !p.priv; DB.put(p).then(function () { toast(p.priv ? '已移到私密相冊' : '已移出私密相冊'); if (p.priv) { V.ids.splice(V.i, 1); if (!V.ids.length) closeViewer(); else { V.i = Math.min(V.i, V.ids.length - 1); vSlides(); vInfo(); } } }); }; DB.hasLock().then(function (h) { if (!h && !p.priv) { toast('先設定私密相冊的密碼'); pinPad('set'); } go(); }); }
-      else if (a === 'm:revert') confirmBox('還原成原圖？', '編輯後的版本會被拿掉。', '還原').then(function (ok) { if (ok) DB.revert(p.id).then(function () { if (V) vSlides(); toast('已還原成原圖'); }); });
+      else if (a === 'm:cover') pickAlbum('當哪本相冊的封面').then(function (id) { if (!id) return; var al = albumOf(id); al.cover = p.id; if (p.albums.indexOf(id) < 0) DB.patch([p.id], function (x) { x.albums.push(id); }).catch(saveError); DB.saveAlbums(S.A).then(function () { toast('已設為「' + al.n + '」的封面'); }).catch(saveError); });
+      else if (a === 'm:mem') { DB.put({...p,noMem:!p.noMem}).then(function () { toast(p.noMem ? '不會再出現在回憶裡' : '會出現在回憶裡'); }).catch(saveError); }
+      else if(a==='m:visibleCopy'){
+        (async()=>{
+          const copy=DB.prepareVisibleCopy(p);
+          if(!await confirmBox('另存到一般相簿？',
+            '只複製目前的圖檔或影片。檔案可能含拍攝資訊。副本無須密碼即可查看，開啟一般備份時也會同步到雲端。私密原件不變。','另存副本'))return;
+          await copy();
+          toast('已另存一般副本，原件仍保留在私密相冊');
+        })().catch(saveError);
+      }
+      else if(a==='m:priv'){
+        const verify=DB.permission([p.id]),wasPrivate=!!p.priv;
+        const move=async()=>{
+          try{
+            if(wasPrivate&&!await confirmBox('移出私密相冊？',
+              '照片及備註將無須密碼即可查看，開啟一般備份時會同步。若雲端仍標為私密，下一次同步會再次隱藏。','移出'))return;
+            await verify();
+            await DB.patch(p.id,row=>{row.priv=!wasPrivate;});
+            toast(wasPrivate?'已移出私密相冊':'已移到私密相冊');
+            if(!wasPrivate&&V&&cur()?.id===p.id){
+              V.ids.splice(V.i,1);
+              if(!V.ids.length)closeViewer();
+              else{V.i=Math.min(V.i,V.ids.length-1);vSlides();vInfo();}
+            }
+          }catch(e){saveError(e);}
+        };
+        DB.hasLock().then(has=>{
+          if(!has&&!wasPrivate){toast('先設定私密相冊的密碼');pinPad('set',move);}
+          else return move();
+        }).catch(saveError);
+      }
+      else if (a === 'm:revert') confirmBox('還原成原圖？', '編輯後的版本會被拿掉。', '還原').then(function (ok) { if (ok) DB.revert(p.id).then(function () { if (V) vSlides(); toast('已還原成原圖'); }).catch(saveError); });
       else if (a === 'm:dl') DB.blob('o:' + p.id).then(function (b2) { download(b2, p.name || ('warmth-' + ymd(p.at) + '.' + ((p.type || 'image/jpeg').split('/')[1] || 'jpg'))); });
     });
   }
@@ -1254,7 +1391,7 @@
       '<div class="h2" style="margin-top:18px"><b>照片留言</b><small class="num">' + p.comments.length + '</small></div><div class="cmts">' +
       (p.comments.length ? p.comments.map(function (c) { var ch = c.who && c.who !== 'me' ? (allChars().find(function (x) { return x.id === c.who; }) || { name: c.name || 'TA', id: c.who }) : null, co = ch ? charColors(ch) : { bg: '#3B4D7A', ink: '#fff' }; return '<div class="cmt" style="--cbg:' + co.bg + ';--cink:' + co.ink + '"><span class="av">' + esc(ch ? lastCh(ch.name) : '我') + '</span><p><small>' + esc(ch ? ch.name : '我') + ' · ' + md(c.at) + '</small>' + esc(c.text) + '</p></div>'; }).join('') : '<p class="muted" style="font-size:12.5px;margin:0">還沒有留言</p>') +
       '</div><div class="ai-in"><input class="inp" id="cm-in" maxlength="200" placeholder="留一句話…" enterkeyhint="send"><button class="pill pri" data-i="cm">留言</button></div>', { focus: false });
-    function addCm() { var v = $('#cm-in', s.el).value.trim(); if (!v) return; p.comments.push({ who: 'me', text: v, at: Date.now() }); DB.put(p).then(function () { s.close(); infoSheet(p); }); }
+    function addCm() { var v = $('#cm-in', s.el).value.trim(); if (!v) return; DB.put({...p,comments:p.comments.concat({who:'me',text:v,at:Date.now()})}).then(function () { s.close(); infoSheet(p); }).catch(saveError); }
     $('#cm-in', s.el).addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addCm(); } });
     s.el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-i]'); if (!b) return;
@@ -1269,7 +1406,7 @@
   function kv(k, v) { return '<div class="kv"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>'; }
   function diarySheet(p) {
     var s = sheet('<h3>照片日記</h3><p class="lead">' + md(p.at) + ' ' + hm(p.at) + '</p><label class="fld"><span class="sr">日記</span><textarea class="inp" rows="7" maxlength="2000" style="font-family:var(--hand);font-size:16px" placeholder="這張照片背後的故事…">' + esc(p.diary || '') + '</textarea></label><div class="btns"><button class="pill" data-x="0">取消</button><button class="pill pri" data-x="1">存起來</button></div>');
-    s.el.addEventListener('click', function (e) { var b = e.target.closest('[data-x]'); if (!b) return; if (b.getAttribute('data-x') === '1') { p.diary = $('textarea', s.el).value.trim(); DB.put(p).then(function () { toast('日記存好了'); if (V) vInfo(); }); } s.close(); });
+    s.el.addEventListener('click', function (e) { var b = e.target.closest('[data-x]'); if (!b) return; if (b.getAttribute('data-x') === '1') { DB.put({...p,diary:$('textarea',s.el).value.trim()}).then(function () { toast('日記存好了'); if (V) vInfo(); }).catch(saveError); } s.close(); });
   }
   function editDetails(p, ids) {
     ids = ids || [p.id];
@@ -1297,7 +1434,7 @@
         DB.patch(ids, function (q) {
           if (!multi) { q.note = note.value.trim(); q.place = place; q.tags = tags; if (at && at.value) { var t = new Date(at.value).getTime(); if (t) q.at = t; } q.kind = kinds.slice(); q.chars = chs; q.ai = ai; }
           else { if (place) q.place = place; tags.forEach(function (t) { if (q.tags.indexOf(t) < 0) q.tags.push(t); }); kinds.forEach(function (k2) { if (q.kind.indexOf(k2) < 0) q.kind.push(k2); }); chs.forEach(function (ch) { if (!q.chars.some(function (z) { return z.id === ch.id; })) q.chars.push(ch); }); if (ai) q.ai = true; }
-        }).then(function () { toast('存好了'); if (V) vInfo(); });
+        }).then(function () { toast('存好了'); if (V) vInfo(); }).catch(saveError);
       }
       s.close();
     });
@@ -1333,6 +1470,7 @@
   // 分享、聊天、桌布
   // ============================================================
   function shareSheet(ids) {
+    const verify=DB.permission(ids);
     var ps = ids.map(DB.byId).filter(Boolean), pv = ps.some(function (p) { return p.priv; });
     var s = sheet('<h3>分享 ' + (ps.length > 1 ? ps.length + ' 張' : '') + '</h3>' + (pv ? '<p class="lead" style="color:#FFC98A">裡面有私密照片，分享出去之前請再確認。</p>' : '') + '<div class="sys gl" style="margin-top:10px">' +
       mrow('sh:chat', '傳給 TA', '照片會出現在你們的聊天裡，TA 看得到照片時會回你', 'chat', '#62B6F0', '#2D5F95') +
@@ -1343,13 +1481,15 @@
       var b = e.target.closest('[data-a]'); if (!b) return;
       var a = b.getAttribute('data-a'); s.close();
       var go = function () {
-        if (a === 'sh:chat') sendToChat(ids);
+        verify().then(function(){
+        if (a === 'sh:chat') sendToChat(ids,null,verify);
         else if (a === 'sh:moments') toMoments(ids);
         else if (a === 'sh:sys') sysShare(ids);
         else if (a === 'sh:wall') setWallpaper(ps[0]);
         else if (a === 'sh:widget' && window.AL) AL.widget('polaroid', ids);
+        }).catch(saveError);
       };
-      if (pv && a !== 'sh:wall') confirmBox('分享私密照片？', '私密相冊裡的照片會離開這台裝置的保護。', '仍要分享').then(function (ok) { if (ok) go(); }); else go();
+      if (pv && a !== 'sh:wall' && a !== 'sh:widget') confirmBox('分享私密照片？', '私密相冊裡的照片會離開這台裝置的保護。', '仍要分享').then(function (ok) { if (ok) go(); }); else go();
     });
   }
   function shrinkData(b, max, q) {
@@ -1360,14 +1500,20 @@
       return { url: c.toDataURL('image/jpeg', q || .84), cv: c };
     });
   }
-  function upload(b) {
-    return shrinkData(b, 2000, .88).then(function (r) { return DB.canvasBlob(r.cv, 'image/jpeg', .88); }).then(function (jb) {
+  function upload(b,verify) {
+    return shrinkData(b, 2000, .88).then(function (r) { return DB.canvasBlob(r.cv, 'image/jpeg', .88); }).then(async function (jb) {
+      await verify();
       var FD = FormData; try { if (window.top && window.top.FormData) FD = window.top.FormData; } catch (e) { FD = FormData; }
       var fd = new FD(); fd.append('file', jb, 'album-' + Date.now() + '.jpg');
       return hostFetch('/api/upload', { method: 'POST', body: fd }).then(function (r) { return r.text().then(function (t) { var d = null; try { d = JSON.parse(t); } catch (e) { d = null; } if (!r.ok || !d || !d.url) throw new Error((d && d.error) || '照片沒有傳上去'); return d.url; }); });
     });
   }
-  function sendToChat(ids, charId) {
+  async function sendToChat(ids,charId,verify){
+    if(!verify){
+      verify=DB.permission(ids);
+      if(ids.some(id=>DB.byId(id)?.priv)&&!await confirmBox('傳送私密照片？','聊天內容可能備份到雲端或傳給目前的模型。','同意傳送'))return;
+    }
+    try{await verify();}catch(e){saveError(e);return;}
     if (!(W && W.live)) { toast('從 WARMTH 主畫面打開相簿才能傳給 TA'); return; }
     var s = sheet('<h3>傳給誰</h3><p class="lead">' + ids.length + ' 張照片會傳進聊天' + (ids.length > 1 ? '（一張一則）' : '') + '。</p><label class="fld"><span class="sr">想說的話</span><input class="inp" id="sc-say" maxlength="300" placeholder="想說的話（可以不填）" enterkeyhint="done"></label><div class="chips" id="sc-who" style="flex-wrap:wrap;margin-top:14px"><span class="muted" style="font-size:13px">讀取聊天…</span></div>', { focus: false });
     Promise.all([W.api('/api/conversations'), W.api('/api/characters').catch(function () { return []; })]).then(function (rs) {
@@ -1382,7 +1528,9 @@
       b.disabled = true; b.textContent = '傳送中…';
       var cid = b.getAttribute('data-c'), nm = b.getAttribute('data-n'), say = $('#sc-say', s.el).value.trim();
       ids.reduce(function (pr, id, i) {
-        return pr.then(function () { return DB.fullBlob(id); }).then(upload).then(function (u) {
+        return pr.then(async function () { await verify(id);return DB.fullBlob(id); })
+          .then(b=>upload(b,()=>verify(id))).then(async function(u){
+          await verify(id);
           return W.api('/api/conversations/' + encodeURIComponent(cid) + '/messages', { method: 'POST', body: { image: u, text: i === 0 ? say : '' } });
         });
       }, Promise.resolve()).then(function () {
@@ -1392,8 +1540,10 @@
     });
   }
   function toMoments(ids) {
+    const verify=DB.permission(ids);
     if (!(W && W.live)) { toast('從 WARMTH 主畫面打開相簿才能發動態'); return; }
-    Promise.all(ids.slice(0, 9).map(function (id) { return DB.fullBlob(id).then(function (b) { return shrinkData(b, 1000, .84); }).then(function (r) { return r.url; }); })).then(function (imgs) {
+    Promise.all(ids.slice(0, 9).map(function (id) { return DB.fullBlob(id).then(function (b) { return shrinkData(b, 1000, .84); }).then(function (r) { return r.url; }); })).then(async function (imgs) {
+      try{await verify();}catch(e){saveError(e);return;}
       try { sessionStorage.setItem('warmth.moments.compose', JSON.stringify({ imgs: imgs, t: Date.now() })); } catch (e) { toast('照片太大，放不進動態'); return; }
       W.go('Moments');
     }, function () { toast('照片讀不出來'); });
@@ -1406,25 +1556,31 @@
   }
   function fname(p, b) { var ext = ((b && b.type) || p.type || 'image/jpeg').split('/')[1].replace('jpeg', 'jpg').replace('quicktime', 'mov'); var base = String(p.name || '').replace(/\.[\w]+$/, '').replace(/[\\/:*?"<>|]/g, '').slice(0, 40); return (base || 'warmth-' + ymd(p.at)) + '-' + p.id.slice(-4) + '.' + ext; }
   function sysShare(ids) {
-    Promise.all(ids.map(function (id) { return DB.fullBlob(id).then(function (b) { var p = DB.byId(id); return b ? new File([b], fname(p, b), { type: b.type }) : null; }); })).then(function (fs) {
-      fs = fs.filter(Boolean);
-      if (navigator.canShare && navigator.share) { var ok = false; try { ok = navigator.canShare({ files: fs }); } catch (e) { ok = false; } if (ok) { navigator.share({ files: fs }).catch(function (e) { if (!e || e.name !== 'AbortError') fs.forEach(function (f) { download(f, f.name); }); }); return; } }
+    const verify=DB.permission(ids);
+    Promise.all(ids.map(function (id) { return DB.fullBlob(id).then(function (b) { var p = DB.byId(id); return b ? new File([b], fname(p, b), { type: b.type }) : null; }); })).then(async function(fs){
+      await verify();
+      if(fs.some(f=>!f))throw Error('有照片讀取失敗，未分享');
+      if (navigator.canShare && navigator.share) { var ok = false; try { ok = navigator.canShare({ files: fs }); } catch (e) { ok = false; } if (ok) { navigator.share({ files: fs }).catch(function (e) { if(!e||e.name!=='AbortError')toast('裝置分享未完成'); }); return; } }
       if (fs.length > 3) { exportZip(ids); return; }
-      fs.forEach(function (f) { download(f, f.name); }); toast('下載好了');
-    });
+      fs.forEach(function (f) { download(f, f.name); }); toast('已交給瀏覽器下載');
+    }).catch(saveError);
   }
   function fflate() {
     if (window.fflate) return Promise.resolve(window.fflate);
     return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = '../vendor/fflate/fflate.umd.js'; s.onload = function () { res(window.fflate); }; s.onerror = function () { rej(new Error('打包工具載入失敗')); }; document.head.appendChild(s); });
   }
-  function exportZip(ids, name) {
+  async function exportZip(ids,name,approved=false) {
+    const verify=DB.permission(ids);
+    if(!approved&&ids.some(id=>DB.byId(id)?.priv)&&!await confirmBox('匯出私密照片？','檔案和備註將不再受相簿密碼保護。','匯出',true))return;
+    try{await verify();}catch(e){saveError(e);return;}
     toast('打包中…');
     var files = {}, meta = [];
     fflate().then(function (ff) {
       return ids.reduce(function (pr, id) {
         return pr.then(function () {
-          var p = DB.byId(id); if (!p) return;
+          var p = DB.byId(id); if (!p) throw Error('照片已移除');
           return Promise.all([DB.blob('o:' + id), DB.blob('e:' + id)]).then(function (bs) {
+            if(!bs[0]||p.edited&&!bs[1])throw Error('相簿資料不完整，未匯出');
             var jobs = [];
             if (bs[0]) jobs.push(bs[0].arrayBuffer().then(function (ab) { files['photos/' + fname(p, bs[0])] = [new Uint8Array(ab), { level: 0 }]; }));
             if (bs[1]) jobs.push(bs[1].arrayBuffer().then(function (ab) { files['edited/' + fname(p, bs[1])] = [new Uint8Array(ab), { level: 0 }]; }));
@@ -1432,7 +1588,8 @@
             return Promise.all(jobs);
           });
         });
-      }, Promise.resolve()).then(function () {
+      }, Promise.resolve()).then(async function () {
+        await verify();
         files['album.json'] = ff.strToU8(JSON.stringify({ v: 1, at: Date.now(), albums: S.A, photos: meta }, null, 1));
         var z = ff.zipSync(files);
         download(new Blob([z], { type: 'application/zip' }), name || ('warmth-album-' + ymd(Date.now()) + '.zip'));
@@ -1440,10 +1597,14 @@
       });
     }).catch(function (e) { toast(e && e.message ? e.message : '匯出失敗'); });
   }
-  function setWallpaper(p) {
-    DB.fullBlob(p.id).then(function (b) { return shrinkData(b, 1600, .82); }).then(function (r) {
+  async function setWallpaper(p){
+    if(!p)return;
+    const verify=DB.permission([p.id]);
+    if(p.priv&&!await confirmBox('使用私密照片當桌布？','這會另存一份主畫面可以顯示的圖片。','同意使用'))return;
+    DB.fullBlob(p.id).then(function (b) { return shrinkData(b, 1600, .82); }).then(async function (r) {
+      try{await verify();}catch(e){saveError(e);return;}
       try { localStorage.setItem('warmth.wallpaper', JSON.stringify({ v: 2, id: 'upload', bg: 'url("' + r.url + '") center / cover no-repeat', blur: 0, dim: 0, orb: false })); } catch (e) { toast('圖片太大，存不下這張桌布'); return; }
-      if (p.kind.indexOf('wall') < 0) { p.kind.push('wall'); DB.put(p); }
+      if (p.kind.indexOf('wall') < 0) { DB.put({...p,kind:p.kind.concat('wall')}).catch(saveError); }
       toast('已設為主畫面桌布', W && W.home ? { n: '去看看', go: function () { W.home(); } } : null);
     }, function () { toast('這張照片讀不出來'); });
   }
@@ -1461,10 +1622,13 @@
       return { mime: 'image/jpeg', data: d.slice(d.indexOf(',') + 1) };
     }).catch(function () { return null; });
   }
-  function askChar(p, c) {
+  async function askChar(p, c) {
     if (!(W && W.live)) return Promise.reject(new Error('從 WARMTH 主畫面打開相簿才能請 TA 留言'));
+    const verify=DB.permission([p.id]);
     var sawImg = false;
-    return Promise.all([W.api('/api/characters/' + encodeURIComponent(c.id)).catch(function () { return { name: c.name }; }), imgB64(p)]).then(function (rs) {
+    if(p.priv&&!await confirmBox('請角色看私密照片？','會把圖片、備註與這張照片的日記送給目前的模型。','同意送出'))throw Error('已取消');
+    await verify();
+    return Promise.all([W.api('/api/characters/' + encodeURIComponent(c.id)).catch(function () { return { name: c.name }; }), imgB64(p)]).then(async function (rs) {
       var ch = rs[0] || {}, img = rs[1];
       var d = (ch && ch.data) || {}, prof = ['名字：' + (ch.name || c.name)];
       ['persona', 'personality', 'relation', 'occupation'].forEach(function (k) { if (d[k] && typeof d[k] === 'string') prof.push(k + '：' + d[k].slice(0, 200)); });
@@ -1474,12 +1638,14 @@
         '不要加引號、不要加名字前綴。\n' + prof.join('\n');
       var body = { system: sys, prompt: desc || '一張沒有備註的照片', maxTokens: 160 };
       if (img) body.image = img;
+      await verify();
       return W.api('/api/ai/design', { body: body }).then(function (r) { sawImg = !!img && !(r && r.noImage); return r; });
-    }).then(function (r) {
+    }).then(async function (r) {
       var t = String((r && r.text) || '').replace(/\[\[[^\]]*\]\]/g, '').trim().replace(/^["「『]+|["」』]+$/g, '').trim();
       if (!t) throw new Error('TA 沒有回話');
-      p.comments.push({ who: c.id, name: c.name, text: t.slice(0, 200), at: Date.now(), saw: sawImg });
-      return DB.put(p).then(function () { if (!sawImg) toast('目前的模型看不到圖片，TA 是照備註和標籤留言的'); });
+      await verify();
+      const entry={who:c.id,name:c.name,text:t.slice(0,200),at:Date.now(),saw:sawImg};
+      return DB.put({...p,comments:p.comments.concat(entry)}).then(function () { if (!sawImg) toast('目前的模型看不到圖片，TA 是照備註和標籤留言的'); });
     });
   }
 
@@ -1602,7 +1768,7 @@
       var un = photos().filter(function (p) { return !p.kind.length && !p.albums.length && !p.chars.length; });
       if (!un.length) return Promise.resolve({ t: '所有照片都已經有分類或相冊了。' });
       var guess = autoSort(un);
-      return Promise.resolve({ t: '有 ' + un.length + ' 張尚未分類。我照檔名、來源與拍攝時間猜了：\n' + guess.sum + '\n要套用嗎？（之後都能改）', acts: [act('套用分類', function () { DB.put(guess.apply()).then(function () { toast('整理好了'); }); }, { pri: true }), act('先看看這些照片', function (s) { s.close(); push('sys:unsorted'); })] });
+      return Promise.resolve({ t: '有 ' + un.length + ' 張尚未分類。我照檔名、來源與拍攝時間猜了：\n' + guess.sum + '\n要套用嗎？（之後都能改）', acts: [act('套用分類', function () { DB.put(guess.apply()).then(function () { toast('整理好了'); }).catch(saveError); }, { pri: true }), act('先看看這些照片', function (s) { s.close(); push('sys:unsorted'); })] });
     }
     // 設為桌面
     if (/桌面|小工具|組件/.test(t) && /設|放/.test(t)) {
@@ -1613,7 +1779,7 @@
     }
     if (/桌布|壁紙/.test(t) && /設/.test(t)) {
       var one = pickIds() || cur0; if (!one || !one.length) return Promise.resolve({ t: '先打開想設成桌布的照片，再跟我說一次。' });
-      return Promise.resolve({ t: '設成主畫面桌布了。', after: function () { setWallpaper(DB.byId(one[0])); } });
+      return Promise.resolve({ t: '準備把這張照片設為桌布。', after: function () { setWallpaper(DB.byId(one[0])); } });
     }
     // 風格
     var styleW = [['復古膠片', 'film'], ['膠片', 'film'], ['底片', 'film'], ['日系', 'jp'], ['復古', 'retro'], ['冷調', 'cool'], ['夢幻', 'dream'], ['黑白', 'mono']];
@@ -1627,7 +1793,7 @@
     if (/刪除|刪掉|清掉|丟掉/.test(t)) {
       var ids3 = pickIds() || (r.kind.length || r.char || r.range ? aiFilter(r).map(function (p) { return p.id; }) : null);
       if (!ids3 || !ids3.length) return Promise.resolve({ t: '沒有找到要刪的照片。' });
-      return Promise.resolve({ t: '找到 ' + ids3.length + ' 張（' + describe(r) + '）。要刪除嗎？會先放在最近刪除 30 天。', acts: [act('刪除 ' + ids3.length + ' 張', function () { DB.trash(ids3).then(function () { toast('已移到最近刪除', { n: '復原', go: function () { DB.restore(ids3); } }); }); }, { dng: true }), act('先看看', function (s) { s.close(); showList('AI 找到的照片', ids3); })] });
+      return Promise.resolve({ t: '找到 ' + ids3.length + ' 張（' + describe(r) + '）。要刪除嗎？會先放在最近刪除 30 天。', acts: [act('刪除 ' + ids3.length + ' 張', function () { DB.trash(ids3).then(function () { toast('已移到最近刪除', { n: '復原', go: function () { DB.restore(ids3).catch(saveError); } }); }).catch(saveError); }, { dng: true }), act('先看看', function (s) { s.close(); showList('AI 找到的照片', ids3); })] });
     }
     // 匯出
     if (/匯出|導出|備份|打包/.test(t)) {
@@ -1647,7 +1813,7 @@
       return Promise.resolve({ t: '找到 ' + ids5.length + ' 張（' + describe(r) + '）。做成「' + nm2 + '」' + (book ? '電子書' : '相冊') + '？', acts: [act('建立', function (s) {
         DB.mkAlbum(nm2, { style: travel ? 'vintage' : r.kind.indexOf('game') >= 0 ? 'holo' : 'gallery' }).then(function (a) {
           return DB.patch(ids5, function (p) { if (p.albums.indexOf(a.id) < 0) p.albums.push(a.id); if (travel && p.kind.indexOf('travel') < 0) p.kind.push('travel'); }).then(function () { return a; });
-        }).then(function (a) { s.close(); refresh(); if (book) AL.book({ album: a.id }); else push('album:' + a.id); });
+        }).then(function (a) { s.close(); refresh(); if (book) AL.book({ album: a.id }); else push('album:' + a.id); }).catch(saveError);
       }, { pri: true })] });
     }
     // 找照片
@@ -1659,7 +1825,7 @@
         if (kw) l = search(kw);
         if (!l.length) return Promise.resolve({ t: '沒有找到符合「' + describe(r) + '」的照片。' });
       }
-      return Promise.resolve({ t: '找到 ' + l.length + ' 張（' + describe(r) + '）。', acts: [act('打開', function (s) { s.close(); showList('AI 找到的照片', l.map(function (p) { return p.id; })); }, { pri: true }), act('做成相冊', function (s) { prompt('相冊名字', describe(r) + '相冊').then(function (n) { if (!n) return; DB.mkAlbum(n).then(function (a) { return DB.patch(l.map(function (p) { return p.id; }), function (p) { p.albums.push(a.id); }).then(function () { s.close(); refresh(); push('album:' + a.id); }); }); }); })] });
+      return Promise.resolve({ t: '找到 ' + l.length + ' 張（' + describe(r) + '）。', acts: [act('打開', function (s) { s.close(); showList('AI 找到的照片', l.map(function (p) { return p.id; })); }, { pri: true }), act('做成相冊', function (s) { prompt('相冊名字', describe(r) + '相冊').then(function (n) { if (!n) return; DB.mkAlbum(n).then(function (a) { return DB.patch(l.map(function (p) { return p.id; }), function (p) { p.albums.push(a.id); }).then(function () { s.close(); refresh(); push('album:' + a.id); }); }).catch(saveError); }); })] });
     }
     // 交給 AI 看懂（aiSmart 已經問過 AI 的就不再問）
     if (!noAI && W && W.live) {
@@ -1702,7 +1868,7 @@
     back: function () { pop(); },
     go: function (b) { var g = b.getAttribute('data-go'); if (g === 'sys:private' || g === 'smart:priv') { push('sys:private'); return; } push(g); },
     tab: function (b) { S.tab = b.getAttribute('data-t'); if (S.sel) endSel(); while (stack.length) { var pg = stack.pop(); pg.el.remove(); } renderTabs(); },
-    zoom: function (b) { S.zoom = b.getAttribute('data-z'); DB.setPrefs({ zoom: S.zoom }); renderTab('photos'); },
+    zoom: function (b) { S.zoom = b.getAttribute('data-z'); DB.setPrefs({ zoom: S.zoom }).catch(saveError); renderTab('photos'); },
     open: function (b) {
       var id = b.getAttribute('data-id'), ctx = b.getAttribute('data-ctx');
       if (S.sel) { var on = !S.sel.ids.has(id); if (on) S.sel.ids.add(id); else S.sel.ids.delete(id); $$('[data-id="' + id + '"]', S.sel.root).forEach(function (t) { t.classList.toggle('sel', on); }); selCount(); vib(4); return; }
@@ -1710,24 +1876,32 @@
     },
     import: function (b) { importPick({ album: b.getAttribute('data-album') || '', kind: b.getAttribute('data-kind') || '', char: b.getAttribute('data-char') || '', priv: !!b.getAttribute('data-priv') }); },
     impCam: impCamera, impChat: impChat, impClock: impClock,
-    cloudToggle: function () {
-      if (!CL) { toast('這個版本沒有雲端功能'); return; }
-      if (S.PR.cloud) { confirmBox('關閉雲端相簿？', '這台裝置之後不會再同步。已經在雲端的照片不會被刪，別台裝置也照樣看得到。', '關閉').then(function (y) { if (y) CL.disable().then(function () { S.PR.cloud = false; cloudPaint(); }); }); return; }
-      toast('開啟中…');
-      CL.enable().then(function (r) { S.PR.cloud = true; cloudPaint(); spacePaint(); toast('雲端相簿已開啟' + (r ? '：上傳 ' + r.up + ' 張、拿回 ' + r.down + ' 張' : '')); },
-        function (e) { DB.prefs().then(function (p) { S.PR = p; cloudPaint(); }); toast(e && e.code === 'FULL' ? '雲端空間滿了，可以在下面加購' : (e && e.message) || '開不起來'); });
+    cloudToggle: async function(){
+      try{
+        if(!S.PR.cloud)return await syncAlbum(true);
+        if(!await confirmBox('關閉雲端相簿？','停止這台裝置的同步與私密備份。雲端已儲存的版本和本機照片都會保留。','關閉同步'))return;
+        await CL.disable();S.PR=await DB.prefs();cloudPaint();
+      }catch(e){saveError(e);}
     },
-    cloudSync: function () { if (!CL) return; CL.sync().then(function (r) { toast('同步好了' + (r.up || r.down || r.del ? '：上傳 ' + r.up + '、拿回 ' + r.down + (r.del ? '、刪除 ' + r.del : '') : '')); }, function (e) { toast(e && e.code === 'FULL' ? '雲端空間滿了，可以加購' : (e && e.message) || '同步失敗'); }); },
-    cloudPriv: function () {
-      var on = !S.PR.cloudPriv;
-      (on ? confirmBox('私密照片也備份到雲端？', '雲端的檔案只有你的帳號讀得到，但不受相簿密碼保護（沒有端對端加密）。', '也備份') : Promise.resolve(true)).then(function (y) {
-        if (!y) return; DB.setPrefs({ cloudPriv: on }).then(function (p) { S.PR = p; cloudPaint(); if (on && CL) CL.sync().catch(function () { /* 略過 */ }); });
-      });
+    cloudHistory:backupSheet,
+    cloudStop:function(){CL.stop();},
+    cloudSync:function(){syncAlbum().catch(saveError);},
+    cloudPriv:async function(){
+      try{
+        const on=!S.PR.cloudPriv;
+        if(on&&(!DB.isUnlocked()||!await DB.hasLock())){
+          toast('先到相冊解鎖私密相冊，再開啟私密備份');return;
+        }
+        if(on&&!await confirmBox('私密照片也備份到雲端？',
+          '之後會自動備份私密圖片、備註和日記。雲端檔案受帳號權限保護，沒有端對端加密。關閉後會保留先前的備份。','同意備份'))return;
+        await CL.privacy(on);S.PR=await DB.prefs();cloudPaint();
+        if(on)await syncAlbum();else toast('已停止私密備份，先前的雲端版本仍保留');
+      }catch(e){saveError(e);}
     },
     buySpace: function (b) { buySpace(b.getAttribute('data-sku')); },
     bioToggle: function () {
       DB.bioOn().then(function (on) {
-        if (on) { confirmBox('關閉生物辨識？', '之後只能用密碼解鎖私密相冊。', '關閉').then(function (y) { if (y) DB.bioOff().then(function () { toast('已關閉'); bioRow(); }); }); return; }
+        if (on) { confirmBox('關閉生物辨識？', '之後只能用密碼解鎖私密相冊。', '關閉').then(function (y) { if (y) DB.bioOff().then(function () { toast('已關閉'); bioRow(); }).catch(saveError); }); return; }
         DB.bioEnroll().then(function () { toast('已開啟生物辨識'); bioRow(); }, function (e) { toast(e && e.name === 'NotAllowedError' ? '沒有完成設定' : (e && e.message) || '這台裝置不能用'); });
       });
     },
@@ -1739,32 +1913,32 @@
     endSel: endSel,
     batch: function () { S.tab = 'photos'; renderTabs(); setTimeout(startSel, 60); },
     sAll: function () { var r = S.sel.root; $$('.th[data-id]', r).forEach(function (t) { S.sel.ids.add(t.getAttribute('data-id')); t.classList.add('sel'); }); selCount(); },
-    sAdd: function () { var ids = selIds(); pickAlbum('加入相冊（複製，原本的相冊也保留）').then(function (id) { if (!id) return; DB.patch(ids, function (p) { if (p.albums.indexOf(id) < 0) p.albums.push(id); }).then(function () { toast(ids.length + ' 張加入「' + albumOf(id).n + '」'); endSel(); }); }); },
-    sMove: function () { var ids = selIds(), from = stack[stack.length - 1].key.split(':')[1]; pickAlbum('移到哪本相冊', from).then(function (id) { if (!id) return; DB.patch(ids, function (p) { p.albums = p.albums.filter(function (x) { return x !== from; }); if (p.albums.indexOf(id) < 0) p.albums.push(id); }).then(function () { toast(ids.length + ' 張移到「' + albumOf(id).n + '」'); endSel(); }); }); },
-    sFav: function () { var ids = selIds(), all = ids.every(function (id) { return DB.byId(id).fav; }); DB.patch(ids, function (p) { p.fav = !all; }).then(function () { toast(all ? '已取消收藏' : '已收藏 ' + ids.length + ' 張'); endSel(); }); },
+    sAdd: function () { var ids = selIds(); pickAlbum('加入相冊（複製，原本的相冊也保留）').then(function (id) { if (!id) return; DB.patch(ids, function (p) { if (p.albums.indexOf(id) < 0) p.albums.push(id); }).then(function () { toast(ids.length + ' 張加入「' + albumOf(id).n + '」'); endSel(); }).catch(saveError); }); },
+    sMove: function () { var ids = selIds(), from = stack[stack.length - 1].key.split(':')[1]; pickAlbum('移到哪本相冊', from).then(function (id) { if (!id) return; DB.patch(ids, function (p) { p.albums = p.albums.filter(function (x) { return x !== from; }); if (p.albums.indexOf(id) < 0) p.albums.push(id); }).then(function () { toast(ids.length + ' 張移到「' + albumOf(id).n + '」'); endSel(); }).catch(saveError); }); },
+    sFav: function () { var ids = selIds(), all = ids.every(function (id) { return DB.byId(id).fav; }); DB.patch(ids, function (p) { p.fav = !all; }).then(function () { toast(all ? '已取消收藏' : '已收藏 ' + ids.length + ' 張'); endSel(); }).catch(saveError); },
     sShare: function () { shareSheet(selIds()); },
-    sExport: function () { var ids = selIds(), pv = ids.some(function (id) { return DB.byId(id).priv; }); (pv ? confirmBox('匯出私密照片？', '匯出後的檔案不受密碼保護。', '匯出', true) : Promise.resolve(true)).then(function (ok) { if (ok) { ids.length > 3 ? exportZip(ids) : sysShare(ids); endSel(); } }); },
-    sDel: function () { var ids = selIds(); confirmBox('刪除 ' + ids.length + ' 張？', '會先放在「最近刪除」30 天，之後才真的刪掉。', '刪除', true).then(function (ok) { if (!ok) return; DB.trash(ids).then(function () { endSel(); toast('已移到最近刪除', { n: '復原', go: function () { DB.restore(ids); } }); }); }); },
-    sRestore: function () { var ids = selIds(); DB.restore(ids).then(function () { endSel(); toast('還原了 ' + ids.length + ' 張'); }); },
-    sDestroy: function () { var ids = selIds(); confirmBox('永久刪除 ' + ids.length + ' 張？', '刪除後就找不回來了。', '永久刪除', true).then(function (ok) { if (ok) DB.destroy(ids).then(function () { endSel(); toast('已永久刪除'); }); }); },
-    emptyTrash: function () { var ids = S.P.filter(function (p) { return p.del; }).map(function (p) { return p.id; }); confirmBox('清除最近刪除？', ids.length + ' 張照片會永久刪除，找不回來。', '全部清除', true).then(function (ok) { if (ok) DB.destroy(ids).then(function () { toast('清除了 ' + ids.length + ' 張'); }); }); },
-    restoreAll: function () { var ids = S.P.filter(function (p) { return p.del; }).map(function (p) { return p.id; }); DB.restore(ids).then(function () { toast('還原了 ' + ids.length + ' 張'); }); },
-    clearViewed: function () { DB.patch(S.P.filter(function (p) { return p.viewed; }).map(function (p) { return p.id; }), function (p) { delete p.viewed; }).then(function () { toast('瀏覽紀錄清除了'); }); },
-    dupClean: function () { var ids = []; dupGroups().forEach(function (g) { g.sort(function (a, b) { return (b.fav + b.stars + (b.edited ? 1 : 0)) - (a.fav + a.stars + (a.edited ? 1 : 0)) || a.added - b.added; }); g.slice(1).forEach(function (p) { ids.push(p.id); }); }); confirmBox('移除重複照片？', '每組留下收藏過、星等高或最早加入的那張，其他 ' + ids.length + ' 張移到最近刪除。', '移除', true).then(function (ok) { if (ok) DB.trash(ids).then(function () { toast('移到最近刪除了', { n: '復原', go: function () { DB.restore(ids); } }); }); }); },
+    sExport: function () { var ids = selIds(), pv = ids.some(function (id) { return DB.byId(id).priv; }); (pv ? confirmBox('匯出私密照片？', '匯出後的檔案不受密碼保護。', '匯出', true) : Promise.resolve(true)).then(function (ok) { if (ok) { ids.length > 3 ? exportZip(ids,undefined,pv) : sysShare(ids); endSel(); } }); },
+    sDel: function () { var ids = selIds(); confirmBox('刪除 ' + ids.length + ' 張？', '會先放在「最近刪除」30 天，之後才真的刪掉。', '刪除', true).then(function (ok) { if (!ok) return; DB.trash(ids).then(function () { endSel(); toast('已移到最近刪除', { n: '復原', go: function () { DB.restore(ids).catch(saveError); } }); }).catch(saveError); }); },
+    sRestore: function () { var ids = selIds(); DB.restore(ids).then(function () { endSel(); toast('還原了 ' + ids.length + ' 張'); }).catch(saveError); },
+    sDestroy: function () { var ids = selIds(); confirmBox('永久刪除 ' + ids.length + ' 張？', '刪除後就找不回來了。', '永久刪除', true).then(function (ok) { if (ok) DB.destroy(ids).then(function () { endSel(); toast('已永久刪除'); }).catch(saveError); }); },
+    emptyTrash: function () { var ids = S.P.filter(function (p) { return p.del; }).map(function (p) { return p.id; }); confirmBox('清除最近刪除？', ids.length + ' 張照片會永久刪除，找不回來。', '全部清除', true).then(function (ok) { if (ok) DB.destroy(ids).then(function () { toast('清除了 ' + ids.length + ' 張'); }).catch(saveError); }); },
+    restoreAll: function () { var ids = S.P.filter(function (p) { return p.del; }).map(function (p) { return p.id; }); DB.restore(ids).then(function () { toast('還原了 ' + ids.length + ' 張'); }).catch(saveError); },
+    clearViewed: function () { DB.patch(S.P.filter(function (p) { return p.viewed; }).map(function (p) { return p.id; }), function (p) { delete p.viewed; }).then(function () { toast('瀏覽紀錄清除了'); }).catch(saveError); },
+    dupClean: function () { var ids = []; dupGroups().forEach(function (g) { g.sort(function (a, b) { return (b.fav + b.stars + (b.edited ? 1 : 0)) - (a.fav + a.stars + (a.edited ? 1 : 0)) || a.added - b.added; }); g.slice(1).forEach(function (p) { ids.push(p.id); }); }); confirmBox('移除重複照片？', '每組留下收藏過、星等高或最早加入的那張，其他 ' + ids.length + ' 張移到最近刪除。', '移除', true).then(function (ok) { if (ok) DB.trash(ids).then(function () { toast('移到最近刪除了', { n: '復原', go: function () { DB.restore(ids).catch(saveError); } }); }).catch(saveError); }); },
     favStar: function (b) { S.favStar = +b.getAttribute('data-n'); renderPage(stack[stack.length - 1]); },
     csec: function (b) { var pg = stack[stack.length - 1]; pg.opts.sec = b.getAttribute('data-sec'); renderPage(pg); },
     unlock: function () { pinPad(); },
     relock: function () { showPublicAlbum(); toast('已上鎖'); },
     changePin: function () { pinPad('set'); },
-    newAlbum: function (b) { var parent = b.getAttribute('data-parent') || ''; prompt(parent ? '子相冊的名字' : '新相冊的名字', '', parent ? '例如：第一天' : '例如：冬日散步').then(function (n) { if (!n) return; DB.mkAlbum(n, { parent: parent }).then(function (a) { toast('建立了「' + a.n + '」'); push('album:' + a.id); }); }); },
-    addTo: function (b) { var id = b.getAttribute('data-id'), have0 = albumPhotos(id).map(function (p) { return p.id; }); pickPhotos('放進「' + albumOf(id).n + '」', { list: photos().filter(function (p) { return have0.indexOf(p.id) < 0; }), video: true }).then(function (ids) { if (ids) DB.patch(ids, function (p) { p.albums.push(id); }).then(function () { toast('放進 ' + ids.length + ' 張'); }); }); },
+    newAlbum: function (b) { var parent = b.getAttribute('data-parent') || ''; prompt(parent ? '子相冊的名字' : '新相冊的名字', '', parent ? '例如：第一天' : '例如：冬日散步').then(function (n) { if (!n) return; DB.mkAlbum(n, { parent: parent }).then(function (a) { toast('建立了「' + a.n + '」'); push('album:' + a.id); }).catch(saveError); }); },
+    addTo: function (b) { var id = b.getAttribute('data-id'), have0 = albumPhotos(id).map(function (p) { return p.id; }); pickPhotos('放進「' + albumOf(id).n + '」', { list: photos().filter(function (p) { return have0.indexOf(p.id) < 0; }), video: true }).then(function (ids) { if (ids) DB.patch(ids, function (p) { p.albums.push(id); }).then(function () { toast('放進 ' + ids.length + ' 張'); }).catch(saveError); }); },
     albMore: function (b) {
       var id = b.getAttribute('data-id'), a = albumOf(id);
       var s = sheet('<h3>' + esc(a.n) + '</h3><div class="sys gl" style="margin-top:10px">' + mrow('am:rename', '重新命名', '', 'edit', '#6FB4FF', '#3B5BB8') + mrow('am:cover', '更換封面', '', 'photo', '#CDB58A', '#7A6030') + mrow('am:style', '相冊主題', STN[a.style] ? STN[a.style][1] : '極簡藝廊', 'theme', '#B58CF5', '#5B3FA8') + mrow('am:sub', '新增子相冊', '', 'folder', '#8FD6C3', '#2F7A6A') + mrow('am:export', '匯出這本相冊', '', 'down', '#6FB4FF', '#2D4F95') + mrow('am:del', '刪除相冊', '照片不會被刪，只是不在這本裡', 'trash', '#FF9AAE', '#8A3A4A') + '</div>');
       s.el.addEventListener('click', function (e) {
         var r = e.target.closest('[data-a]'); if (!r) return; var k = r.getAttribute('data-a'); s.close();
-        if (k === 'am:rename') prompt('相冊名字', a.n).then(function (n) { if (n) { a.n = n.slice(0, 30); DB.saveAlbums(S.A); } });
-        else if (k === 'am:cover') pickPhotos('選一張當封面', { list: albumPhotos(id, true).length ? albumPhotos(id, true) : photos(), max: 1 }).then(function (ids) { if (ids) { a.cover = ids[0]; DB.saveAlbums(S.A).then(function () { toast('封面換好了'); }); } });
+        if (k === 'am:rename') prompt('相冊名字', a.n).then(function (n) { if (n) { a.n = n.slice(0, 30); DB.saveAlbums(S.A).catch(saveError); } });
+        else if (k === 'am:cover') pickPhotos('選一張當封面', { list: albumPhotos(id, true).length ? albumPhotos(id, true) : photos(), max: 1 }).then(function (ids) { if (ids) { a.cover = ids[0]; DB.saveAlbums(S.A).then(function () { toast('封面換好了'); }).catch(saveError); } });
         else if (k === 'am:style') styleSheet(id);
         else if (k === 'am:sub') ACT.newAlbum({ getAttribute: function (x) { return x === 'data-parent' ? id : null; } });
         else if (k === 'am:export') exportZip(albumPhotos(id, true).map(function (p) { return p.id; }), a.n + '.zip');
@@ -1772,15 +1946,15 @@
           if (!ok) return;
           S.A.forEach(function (x) { if (x.parent === id) x.parent = a.parent || ''; });
           S.A = S.A.filter(function (x) { return x.id !== id; });
-          DB.saveAlbums(S.A).then(function () { DB.patch(S.P.filter(function (p) { return p.albums.indexOf(id) >= 0; }).map(function (p) { return p.id; }), function (p) { p.albums = p.albums.filter(function (x) { return x !== id; }); }); pop(); toast('相冊刪除了'); });
+          DB.saveAlbums(S.A).then(function () { DB.patch(S.P.filter(function (p) { return p.albums.indexOf(id) >= 0; }).map(function (p) { return p.id; }), function (p) { p.albums = p.albums.filter(function (x) { return x !== id; }); }).catch(saveError); pop(); toast('相冊刪除了'); }).catch(saveError);
         });
       });
     },
     albStyle: function (b) { styleSheet(b.getAttribute('data-id')); },
     stylePick: function (b) {
       var st = b.getAttribute('data-st'), l = S.A.filter(function (a) { return a.kind !== 'char'; });
-      if (!l.length) { prompt('新相冊的名字', STN[st][1], '', '用「' + STN[st][1] + '」做一本新相冊').then(function (n) { if (n) DB.mkAlbum(n, { style: st }).then(function (a) { push('album:' + a.id); }); }); return; }
-      pickAlbum('把「' + STN[st][1] + '」套在哪本相冊').then(function (id) { if (!id) return; albumOf(id).style = st; DB.saveAlbums(S.A).then(function () { push('album:' + id); }); });
+      if (!l.length) { prompt('新相冊的名字', STN[st][1], '', '用「' + STN[st][1] + '」做一本新相冊').then(function (n) { if (n) DB.mkAlbum(n, { style: st }).then(function (a) { push('album:' + a.id); }).catch(saveError); }); return; }
+      pickAlbum('把「' + STN[st][1] + '」套在哪本相冊').then(function (id) { if (!id) return; albumOf(id).style = st; DB.saveAlbums(S.A).then(function () { push('album:' + id); }).catch(saveError); });
     },
     book: function (b) { var id = b.getAttribute('data-id'), ch = b.getAttribute('data-char'); if (ch) AL.book({ ids: charPhotos(ch).slice().reverse().map(function (p) { return p.id; }), title: (charOf(ch) || {}).name + '的相冊', style: 'polaroid', key: 'char:' + ch }); else AL.book({ album: id }); },
     bookPick: function () {
@@ -1797,12 +1971,12 @@
     dayEdit: function (b) {
       var d = b.getAttribute('data-d'), days = Object.assign({}, S.PR.days || {}), info = days[d] || {};
       var s = sheet('<h3>' + ymdZh(d + 'T12:00:00') + '</h3><label class="fld"><span>這一天的標題</span><input class="inp" id="dy-t" maxlength="24" value="' + esc(info.t || '') + '" placeholder="例如：冬日散步"></label><label class="fld"><span>日記</span><textarea class="inp" id="dy-d" rows="6" maxlength="2000" style="font-family:var(--hand);font-size:16px">' + esc(info.diary || '') + '</textarea></label><div class="btns"><button class="pill" data-x="0">取消</button><button class="pill pri" data-x="1">存起來</button></div>');
-      s.el.addEventListener('click', function (e) { var x = e.target.closest('[data-x]'); if (!x) return; if (x.getAttribute('data-x') === '1') { days[d] = { t: $('#dy-t', s.el).value.trim(), diary: $('#dy-d', s.el).value.trim() }; DB.setPrefs({ days: days }); } s.close(); });
+      s.el.addEventListener('click', function (e) { var x = e.target.closest('[data-x]'); if (!x) return; if (x.getAttribute('data-x') === '1') { days[d] = { t: $('#dy-t', s.el).value.trim(), diary: $('#dy-d', s.el).value.trim() }; DB.setPrefs({ days: days }).catch(saveError); } s.close(); });
     },
-    togAutoMem: function () { DB.setPrefs({ autoMem: S.PR.autoMem === false }); },
-    togHero: function () { DB.setPrefs({ hero: S.PR.hero === false }); },
+    togAutoMem: function () { DB.setPrefs({ autoMem: S.PR.autoMem === false }).catch(saveError); },
+    togHero: function () { DB.setPrefs({ hero: S.PR.hero === false }).catch(saveError); },
     exportAll: function () { var ids = S.P.filter(function (p) { return !p.del && (!p.priv || DB.isUnlocked()); }).map(function (p) { return p.id; }); if (!ids.length) { toast('還沒有照片'); return; } confirmBox('匯出全部照片？', ids.length + ' 張打包成一個 zip。' + (S.P.some(function (p) { return p.priv && !p.del; }) && !DB.isUnlocked() ? '私密相冊沒解鎖，不會一起匯出。' : ''), '匯出').then(function (ok) { if (ok) exportZip(ids); }); },
-    listAlbum: function (b) { var L = LISTS[b.getAttribute('data-k')]; prompt('相冊名字', L.t.replace(/^AI 找到的照片$/, '')).then(function (n) { if (!n) return; DB.mkAlbum(n).then(function (a) { return DB.patch(L.ids, function (p) { if (p.albums.indexOf(a.id) < 0) p.albums.push(a.id); }).then(function () { pop(); push('album:' + a.id); }); }); }); },
+    listAlbum: function (b) { var L = LISTS[b.getAttribute('data-k')]; prompt('相冊名字', L.t.replace(/^AI 找到的照片$/, '')).then(function (n) { if (!n) return; DB.mkAlbum(n).then(function (a) { return DB.patch(L.ids, function (p) { if (p.albums.indexOf(a.id) < 0) p.albums.push(a.id); }).then(function () { pop(); push('album:' + a.id); }); }).catch(saveError); }); },
     listBook: function (b) { var L = LISTS[b.getAttribute('data-k')]; AL.book({ ids: L.ids, title: L.t }); }
   };
   function styleSheet(id) {
@@ -1811,7 +1985,7 @@
       return '<button class="thm gl' + (a.style === st[0] ? ' iri' : '') + '" data-st="' + st[0] + '"' + (a.style === st[0] ? ' aria-pressed="true"' : '') + '><span class="pv">' + miniStyle(st[0], albumPhotos(id, true).reverse().concat(all)) + '<span class="no">' + pad(i + 1) + '</span></span><span class="tx"><b>' + st[1] + (a.style === st[0] ? ' ✓' : '') + '</b><small>' + st[2] + '</small></span></button>';
     }).join('') + '</div>', { focus: false });
     hydrate(s.el);
-    s.el.addEventListener('click', function (e) { var b = e.target.closest('[data-st]'); if (!b) return; a.style = b.getAttribute('data-st'); DB.saveAlbums(S.A).then(function () { s.close(); toast('換成「' + STN[a.style][1] + '」'); }); });
+    s.el.addEventListener('click', function (e) { var b = e.target.closest('[data-st]'); if (!b) return; a.style = b.getAttribute('data-st'); DB.saveAlbums(S.A).then(function () { s.close(); toast('換成「' + STN[a.style][1] + '」'); }).catch(saveError); });
   }
 
   // ============================================================
@@ -1866,8 +2040,9 @@
     // 跨畫面通知不帶私人資料。先暫停展示，從同一身分的 IndexedDB 核對最新權限。
     root.classList.add('al-checking');
     try {
-      var rows = await DB.all();
-      if (check !== changeId) return;
+      const [rows,albums,prefs]=await Promise.all([DB.all(),DB.albums(),DB.prefs()]);
+      if(check!==changeId)return;
+      S.A=albums;S.PR=prefs;
       var revoked = S.P.some(function (p) { return !p.priv && DB.byId(p.id)?.priv; });
       S.P = albumRows(rows);
       if (privacyGate) return;

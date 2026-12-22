@@ -13,6 +13,10 @@
 #ws [hidden] { display: none !important; }
 .ws-vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+.ws-task-opening{position:absolute;z-index:5;top:calc(56px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:18px;padding:2px 12px 2px 18px;max-width:calc(100% - 20px);border-radius:18px;
+  background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow)}
+.ws-task-opening button{min-width:48px;min-height:44px;text-align:center;color:var(--wk-acc)}
 #ws-receipt { display:flex; align-items:center; gap:10px; margin:0 18px 12px; width:calc(100% - 36px); min-height:44px; border-radius:14px; padding:9px 14px; font-size:13px; color:var(--wk-ink,#27313D); background:var(--wk-card,#fff); box-shadow:var(--wk-shadow,0 1px 6px #1018300a) }
 #ws-receipt b { flex:none; font-weight:600 }
 #ws-receipt span { overflow-wrap:anywhere }
@@ -80,6 +84,10 @@
 .ws-sub:first-child { margin-top: 0; }
 .ws-more { padding-top: 6px; font: 400 13px/1.6 var(--wk-sans); color: var(--wk-ink-2); }
 .ws-more .ws-link { min-height: 44px; }
+.ws-calendar-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; margin-top:6px }
+.ws-calendar-actions .ws-link,.ws-more .ws-calendar-link {
+  min-height:max(44px,calc(44px / var(--wos-s,1))); white-space:normal; overflow-wrap:anywhere; text-align:start
+}
 .ws-empty { display: grid; gap: 4px; justify-items: start; padding: 4px 0; }
 .ws-empty b { font: 650 15.5px/1.45 var(--wk-serif, serif); }
 .ws-empty p { font: 400 13px/1.7 var(--wk-sans); color: var(--wk-ink-2); }
@@ -105,7 +113,7 @@
 .ws-ck i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1.6px var(--wk-ink-3); color: transparent; transition: background-color var(--wk-t-fast, .16s); }
 #ws .ws-ck i svg { width: 14px; height: 14px; stroke-width: 2.4; }
 .ws-ck[aria-checked="true"] i { background: var(--wk-acc-fill); box-shadow: none; color: var(--wk-btn-ink, #fff); }
-.ws-td-m { flex: 1; min-width: 0; display: grid; padding: 10px 0; }
+.ws-td-m { flex: 1; min-width: 0; min-height: 44px; text-align: start; display: grid; align-content: center; padding: 10px 0; }
 .ws-td-t { font: 400 15px/1.45 var(--wk-sans); overflow-wrap: anywhere; }
 .ws-td.done .ws-td-t { color: var(--wk-ink-2); text-decoration: line-through; }
 .ws-td-s { display: flex; flex-wrap: wrap; gap: 2px 10px; font: 400 12.5px/1.5 var(--wk-sans); color: var(--wk-ink-2); }
@@ -140,6 +148,15 @@
 .ws-day[aria-pressed="true"] b { color: var(--wk-sel-ink); }
 .ws-evs li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--wk-line); }
 .ws-evs li:first-child { border-top: 0; }
+/* Keep the event title readable beside the new edit button, even when a
+   desktop split view leaves the seven-day agenda only one narrow column. */
+.ws-evs:has(.ws-ev[data-src]) { container-type:inline-size; }
+@container (max-width: 392px) {
+  .ws-evs .ws-ev:has(> button) { display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:5px 8px; }
+  .ws-evs .ws-ev:has(> button) > .ws-tag { grid-column:2;grid-row:2;justify-self:start; }
+  .ws-evs .ws-ev > button { grid-row:1 / span 2;grid-column:3;align-self:center; }
+  #ws .ws-evs .ws-act { flex:none;padding:0 10px;min-width:44px; }
+}
 .ws-ev-t { flex: none; width: 44px; padding-top: 1px; font: 600 12.5px/1.5 var(--wk-sans); color: var(--wk-sel-ink); }
 .ws-ev-m { flex: 1; min-width: 0; display: grid; }
 .ws-ev-m > span { font: 400 14.5px/1.5 var(--wk-sans); overflow-wrap: anywhere; }

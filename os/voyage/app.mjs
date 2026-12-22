@@ -9,7 +9,7 @@ const W=window.WOS,$=id=>document.getElementById(id),root=$('voyage'),main=$('ma
 const button=ui.button,owner=W.draftOwner(),from='/api/core/voyage';
 const V=W.live?window.top.YWVoyage:null;
 const s={visible:false,gone:false,busy:false,epoch:0,book:null,trip:null,who:'',tab:'map',land:'',filter:'',dialog:null,
-  house:null,timer:null,save:null,pending:null};
+  city:null,cityFlat:false,house:null,timer:null,save:null,pending:null};
 const current=()=>!s.gone&&W.isCurrentProfile()&&W.draftOwner()===owner;
 const scope=x=>({line:x.line,cid:x.cid,created:x.created,born:x.born});
 const same=(o,b)=>o&&b&&o.line===b.line&&o.cid===b.cid&&o.created===b.created&&o.born===b.born;
@@ -25,6 +25,8 @@ const response=e=>({
   already_collected:t('這條線已有此印章。'),
   watered:t('今天已經澆過水。'),
   blooming:t('星芽開花了'),
+  newer_coast:t('城市存檔無法辨識，請先備份並更新餘溫。'),
+  coast_assets:t('無法載入海岸線。請檢查連線或重新下載離線資源。'),
   newer_journal:t('手帳格式無法辨識。已停止寫入，請先備份並更新餘溫。'),
   invalid_journey:t('操作內容有誤，請重新核對。'),
   invalid_title:t('請輸入 1 到 24 字的世界線名稱。'),
@@ -47,6 +49,7 @@ function controls(){
   root.setAttribute('aria-busy',String(s.busy));
   $('loading').textContent=s.busy?t('處理中…'):'';
   $('loading').hidden=!s.busy||sheet.open;
+  s.city?.controls(s.busy);
   if(sheet.open&&$('progress'))$('progress').hidden=!s.busy;
   if($('note'))$('note').readOnly=s.busy;
 }
@@ -69,6 +72,108 @@ function show(title,body,actions,model={}){
   sheet.scrollTop=0;
   controls();
 }
+function closeCity(){
+  const view=s.city;
+  if(!view)return;
+  s.city=null;view.dispose();
+  $('coast').hidden=true;
+  delete root.dataset.city;
+}
+function returnToMap(code){
+  if(s.busy||!s.city||!current())return;
+  closeCity();
+  change();paint(false);
+  main.querySelector('[data-act="coast"]')?.focus({preventScroll:true});
+  if(code)openCard(code);
+}
+async function coastSave(op,payload){
+  let saved=null;
+  const city=s.city;
+  if(!city)return null;
+  await execute(async()=>{
+    const cmd={...scope(s.trip),revision:s.trip.revision,op,payload};
+    const hash=JSON.stringify(['coast',cmd]);
+    if(s.pending?.hash!==hash)s.pending={hash,key:uuid()};
+    if(op==='tide-embark')await islands();
+    if(!s.visible||city!==s.city)return;
+    const next=await api(from+'/coast',{...cmd,key:s.pending.key});
+    if(city!==s.city)return;
+    s.pending=null;s.trip=saved=next;
+    if(op==='tide-embark'||op==='tide-return'){
+      closeCity();
+      await enterCity(next);
+    }
+  });
+  return saved;
+}
+async function withCoast(fn){
+  let completed=false;
+  const epoch=s.epoch,scene=s.city,ref=s.trip;
+  const valid=()=>s.visible&&epoch===s.epoch&&scene&&s.city===scene&&s.trip===ref&&current();
+  if(!valid())return false;
+  await execute(async()=>{
+    await readLatest();
+    if(!valid())return;
+    await fn(valid);
+    completed=valid();
+  });
+  return completed;
+}
+function groupHint(){
+  try{
+    const key='warmth.coast.open',data=sessionStorage.getItem(key);
+    if(!data)return;
+    sessionStorage.removeItem(key);
+    const h=JSON.parse(data),age=Date.now()-h.at,auth=window.top.YowenID?.session()?.id;
+    if(auth&&auth===h.user&&age>=0&&age<90000&&typeof h.room==='string'&&/^[a-f0-9-]{36}$/i.test(h.room))return h.room;
+  }catch{}
+}
+async function enterCompany(hint){
+  if(s.city||s.tab!=='map'||s.land)return;
+  const epoch=s.epoch;
+  const {Company}=await import('../city/company.mjs').catch(()=>{throw Error('coast_assets');});
+  if(!s.visible||epoch!==s.epoch||!current())return;
+  const el=$('coast');
+  $('toast').hidden=true;root.dataset.city='open';el.hidden=false;
+  try{
+    const company=s.city=new Company(el,{current,toast,hint,flat:s.cityFlat,prefer:value=>{s.cityFlat=value;},
+      close(){
+        if(s.city!==company||!current())return;
+        closeCity();paint(false);
+        main.querySelector('[data-act="meet"]')?.focus({preventScroll:true});
+      }});
+    company.start();
+  }catch{
+    closeCity();el.hidden=true;delete root.dataset.city;
+    throw Error('coast_assets');
+  }
+}
+const islands=()=>import('../city/islands.mjs').catch(()=>{throw Error('coast_assets');});
+async function enterCity(resume=null){
+  if(!s.trip||s.city||s.tab!=='map'||s.land)return;
+  const epoch=s.epoch;
+  const {Coast}=await import('../city/app.mjs').catch(()=>{throw Error('coast_assets');});
+  if(!s.visible||epoch!==s.epoch||!current())return;
+  const next=resume||await api(from+'/coast',scope(s.trip));
+  const Scene=next.tide?.away?(await islands()).Islands:Coast;
+  if(!s.visible||epoch!==s.epoch||!current())return;
+  s.trip=next;
+  dismiss(true);$('toast').hidden=true;
+  const el=$('coast');
+  root.dataset.city='open';el.hidden=false;
+  try{
+    s.city=new Scene(el,next,{save:coastSave,close:returnToMap,check:withCoast,toast,
+      remember:code=>{
+        if(!V.transfer(window,s.trip,code))throw Error('expired_transfer');
+      },
+      flat:s.cityFlat,prefer:value=>{s.cityFlat=value;}});
+    await s.city.start();
+  }catch{
+    if(s.epoch!==epoch)return;
+    closeCity();el.hidden=true;delete root.dataset.city;
+    throw Error('coast_assets');
+  }
+}
 function clearHouse(){
   s.house?.retire();
   s.house=null;
@@ -85,6 +190,7 @@ function change(tab='map',land='',reset=false){
 }
 function paint(scroll=true){
   if(!s.visible||!current())return;
+  closeCity();
   root.hidden=false;
   const trip=s.trip,tab=s.tab;
   document.documentElement.lang=lang();
@@ -102,6 +208,7 @@ function paint(scroll=true){
   if(scroll)$('paper').scrollTop=0;
 }
 function unavailable(msg,allow=false){
+  closeCity();
   dismiss(true);
   clearHouse();
   s.book=s.trip=s.pending=s.save=null;s.tab='map';s.land=s.filter=s.who='';
@@ -139,6 +246,7 @@ async function execute(fn){
     if(['line_unavailable','newer_journal','profile_changed','dream_store'].includes(e.message)||!s.book){
       unavailable(response(e),true);
     }else if(e.message==='version_changed'){
+      if(s.city){closeCity();paint(false);}
       if(s.trip&&(s.dialog?.mode==='edit'||s.house?.dirty)){
         try{
           const next=await api(from+'/read',scope(s.trip));
@@ -154,7 +262,8 @@ async function execute(fn){
       show(t('版本已變更'),h`<p>${response(e)}</p>
         ${s.dialog?.mode==='edit'?h`<label>${t('可先複製尚未儲存的短記')}<textarea readonly>${$('note')?.value||''}</textarea></label>`:''}`,
         button('refresh',t('重新載入'),'','solid'));
-    }else toast(response(e),true);
+    }else if(s.city)s.city.error(e,response(e));
+    else toast(response(e),true);
   }finally{
     if(epoch===s.epoch){
       s.busy=false;controls();
@@ -252,6 +361,7 @@ function resumeDraft(next){
 }
 function back(){
   if(s.busy)return true;
+  if(s.city){s.city.back();return true;}
   if(sheet.open){dismiss();return true}
   if(!s.trip)return false;
   if(!canLeave())return true;
@@ -273,7 +383,7 @@ async function perform(act,id,el){
   if(act==='retired'&&!s.trip){
     const {items}=await api(from+'/retired');
     if(!items.length)return refresh();
-    show(t('已刪除的世界線'),h`<p>${t('只列出已刪除的夢。永久移除後，手帳、印章和小屋都無法復原。備份和另存的檔案不受影響。')}</p>
+    show(t('已刪除的世界線'),h`<p>${t('只列出已刪除的夢。永久移除後，手帳、印章、小屋和海岸線進度都無法復原。備份和另存的檔案不受影響。')}</p>
       ${items.map((item,i)=>h`<div class="hd"><div class="grow"><b>${item.line.slice(-5)}</b>
         <small>${new Date(item.updated).toLocaleString(lang())}</small></div>
         ${button('remove',t('永久移除'),String(i),'small')}</div>`)}`,
@@ -282,12 +392,14 @@ async function perform(act,id,el){
   }
   if(act==='remove'&&s.dialog?.mode==='retired'){
     const item=s.dialog.items[Number(id)];
-    if(!item||!confirm(t('確定永久移除這本手帳、印章與小屋？')+' · '+item.line.slice(-5)))return;
+    if(!item||!confirm(t('確定永久移除這本手帳、印章、小屋與海岸線進度？')+' · '+item.line.slice(-5)))return;
     await api(from+'/remove',{...item,confirm:true});
     dismiss(true);await refresh();
     toast(t('已移除手帳。'));
     return;
   }
+  if(act==='meet')return enterCompany();
+  if(act==='coast')return enterCity();
   if(act==='new'){
     show(t('新旅程'),ui.fresh(s.book,s.who),button('begin',t('建立世界線'),'','solid'),{key:uuid()});return;
   }
@@ -307,7 +419,7 @@ async function perform(act,id,el){
     show(t('關於旅行'),h`<p>${t('旅行是事先編寫的互動故事。只在你做選擇時前進，不會呼叫模型或扣除虹幣。')}</p>
       <p>${t('手帳跟著目前身分的完整存檔。每條線的印章和小屋都獨立，封存後可從夢境恢復。')}</p>
       <p>${t('從其他世界帶回的印章保留兩分鐘。選定世界線並確認後才收藏。')}</p>
-      <p>${t('多人世界與 VR 實機支援仍在開發中。')}</p>`,button('cancel',t('關閉')));return;
+      <p>${t('多人同行需要連線。大型常駐城市與 VR 實機支援仍在開發中。')}</p>`,button('cancel',t('關閉')));return;
   }
   if(act==='path'){change('map',id);paint();return;}
   if(act==='choose'){
@@ -383,13 +495,13 @@ function activate(on){
   s.visible=on;
   if(!on){
     s.epoch++;s.busy=false;controls();
-    root.hidden=true;
+    root.hidden=true;closeCity();
     if(sheet.open)sheet.close();
     s.house?.flat();
     return;
   }
   if(!current())return retire();
-  const handoff=V.pending('Voyage');
+  const handoff=V.pending('Voyage'),hint=groupHint();
   execute(async()=>{
     const draft=s.dialog?.mode==='edit'&&$('note')?.value!==s.dialog.original||s.house?.dirty;
     if(handoff&&!draft){
@@ -397,19 +509,23 @@ function activate(on){
       return;
     }
     await refresh(s.trip,true);
+    if(hint&&!draft&&!s.dialog&&!s.city){
+      change();
+      return enterCompany(hint);
+    }
     if(s.dialog&&sheet.firstChild&&!sheet.open)sheet.showModal();
   });
 }
 root.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');
-  if(!b||b.disabled||s.busy)return;
+  if(!b||b.disabled||s.busy||s.city)return;
   e.preventDefault();
   const {act,id}=b.dataset;
   if(act==='back'){if(!back())W.back();return;}
   execute(()=>perform(act,id,b));
 });
 root.addEventListener('change',e=>{
-  if(s.busy||s.gone)return;
+  if(s.busy||s.gone||s.city)return;
   const {id,value}=e.target;
   if(id==='filter'){s.who=value;paint(false);}
   else if(id==='region'){s.filter=value;paint(false);}
@@ -417,7 +533,10 @@ root.addEventListener('change',e=>{
 });
 sheet.addEventListener('cancel',e=>{e.preventDefault();if(!s.busy)dismiss();});
 document.addEventListener('warmth:lang',()=>{
-  if(!s.gone&&s.visible&&s.book&&!s.busy&&!sheet.open){s.house?.flat();paint(false);}
+  if(!s.gone&&s.visible&&s.book&&!s.busy&&!sheet.open){
+    if(s.city){document.documentElement.lang=lang();s.city.translate();return;}
+    s.house?.flat();paint(false);
+  }
 });
 W.handleBack=back;
 // This describes the persistent header button, not the depth of the trail.
@@ -430,6 +549,11 @@ if(!W.live||!V){
 }else{
   W.on(ev=>{
     if(s.gone||!s.visible||ev.type!=='refresh'||!['characters','all','core:privacy','journey:change','dream:lines'].includes(ev.scope))return;
+    if(s.city?.shared&&current()&&!s.trip){
+      // This outing has no private worldline or journal grant to refresh.
+      if(ev.scope==='core:privacy'||ev.scope==='all')s.city.refresh();
+      return;
+    }
     // Never drop a permission change while a save or file copy is awaiting
     // its response. Retire that in-flight view if the new grant is invalid.
     if(s.busy){

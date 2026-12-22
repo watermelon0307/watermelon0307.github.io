@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; MEDIA_POLICY base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="STORY_LEAD 餘溫原創有聲短篇，搭配四首原創配樂和逐句字幕。">
+<!--PODCAST-->
+<title><!--TITLE--> · ANGEL FM 有聲短篇</title>
+<style>
+/*CSS*/
+:root{color-scheme:light dark;background:#eeeade;color:#213f42;font:16px/1.6 system-ui,sans-serif}
+body{max-width:700px;padding:0 14px calc(2rem + env(safe-area-inset-bottom));margin:auto}
+header,nav{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+header{padding:.8rem 4px .55rem;letter-spacing:.04em}
+header b{font:650 15px/2 system-ui;letter-spacing:.11em}
+a{color:inherit;display:inline-flex;min-height:44px;align-items:center;text-underline-offset:.23em}
+nav{margin:10px 0;padding:0 .5rem}
+nav [hidden]{display:none}
+footer{font-size:14px;opacity:.83;margin:.9rem .5rem}
+@media(prefers-color-scheme:dark){:root{background:#0d222c;color:#e4f1eb}}
+@media(max-width:359px){body{padding-inline:8px}}
+</style>
+</head>
+<body>
+<header><b>餘溫　ANGEL FM</b><!--LINKS--></header>
+<main><noscript>請開啟 JavaScript 以使用逐句播放器。</noscript></main>
+<!--END-->
+<footer>故事、配樂與音效由餘溫製作。中文語音採用 Kokoro 1.1-zh 合成。曲目及音效都沒有使用現場錄音。</footer>
+<script type="module">
+/*APP*/
+/*EXPORTER*/
+const first=/*ID*/,audioData=/*SOURCE*/,target=document.querySelector('main');
+if(Array.isArray(audioData)){
+  // This array exists only in the verified three-episode document.
+  // The player receives data URLs and no public download panel or network URL.
+  const episodes=storyList();
+  if(audioData.length!==episodes.length||!audioData.every(src=>typeof src==='string'&&src.startsWith('data:audio/mpeg;base64,'))){
+    target.textContent='合輯不完整，請重新製作離線檔。';
+  }else{
+    const files=new Map(episodes.map(({id},i)=>[id,audioData[i]]));
+    mountSeries(target,{id:first,embedded:true,store:browserMarks,
+      source:episode=>files.get(episode.id),
+      onEpisode:episode=>{document.title=episode.title+' · 潮線郵局離線合輯';}});
+  }
+}else if(audioData){
+  mountStory(target,{id:first,url:audioData,storage:browserMarks(first),embedded:true});
+}else{
+  const listener=mountSeries(target,{
+    id:first,fragment:location.hash,/*PUBLIC_PANEL*/store:browserMarks,source:episode=>'../os/air/'+episode.src,
+    onEpisode(episode){
+      const subtitles=document.querySelector('[data-subtitles]');
+      subtitles.href=episode.slug+'.srt';
+      subtitles.download=episode.title+'・有聲版.srt';
+      document.querySelector('[data-original]').hidden=episode.id!=='tide1';
+      document.title=episode.title+' · ANGEL FM 有聲短篇';
+      document.querySelector('meta[name="description"]').content=episode.lead;
+      try{
+        const url=new URL(location.href);
+        const name=episode.slug+'.html';
+        if(!url.pathname.endsWith('/'+name)&&/^https?:$/.test(url.protocol)){
+          url.pathname=url.pathname.replace(/[^/]*$/,name);
+          url.hash='';
+          url.search='';
+          history.replaceState(null,'',url);
+        }
+      }catch{}
+    }
+  });
+  window.addEventListener('hashchange',()=>listener.fromLink(location.hash,true));
+}
+</script>
+</body>
+</html>

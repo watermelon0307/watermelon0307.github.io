@@ -28,6 +28,7 @@ try {
     const db=WarmthAlbum, t=performance.now();
     const rows=await db.all();
     const cold=performance.now()-t;
+    if(!await db.setLock('721405'))throw Error('PIN');
     const keys=Array.from({length:10000},(_,i)=>'id'+String(i*7919%n).padStart(5,'0'));
     const times=[];
     let hits=0;
@@ -53,14 +54,18 @@ try {
       const a=db.byId('id00000'), b=db.byId('id00001');
       await db.put([{...a,stars:2},{...b,stars:4},{...b,stars:1}]);
       if(db.byId(a.id).stars!==2 || db.byId(b.id).stars!==1)return 'replace';
+      await db.trash([a.id,'id00043','id00098']);
       await db.destroy([a.id,'id00043','id00098']);
       if(db.byId(a.id)!==null||db.byId('id00098')!==null)return 'delete';
       const rows=await db.all();
       if(!rows.every(row=>db.byId(row.id)===row))return 'reindex';
       rows.reverse();
       if(!rows.every(row=>db.byId(row.id)===row))return 'order';
-      await db.put(a);
-      if(db.byId(a.id)!==a)return 'insert';
+      let conflict=false;
+      try{await db.put(a);}catch(e){conflict=e.code==='ALBUM_CHANGED';}
+      if(!conflict||db.byId(a.id))return 'resurrected';
+      const [next]=await db.put({...a,id:'new_photo',del:null,mt:undefined});
+      if(!next.mt||db.byId(next.id)!==next)return 'insert';
       await db.trash(b.id);
       if(!db.byId(b.id).del)return 'trash';
       await db.restore(b.id);
@@ -106,6 +111,7 @@ try {
     assert.deepEqual(result,{same:true,n:n-2,ok:true});
     const status=await page.evaluate(async()=>{
       const db=WarmthAlbum, pin='620835';
+      if(!await db.unlock('721405'))return 'initial unlock';
       await db.setLock(pin);
       db.lock();
       const pending=db.unlock(pin);

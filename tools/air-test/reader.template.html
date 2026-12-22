@@ -1,0 +1,126 @@
+<!doctype html>
+<!-- Generated with node tools/air-test/reader-build.mjs --write -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#133e4b">
+<meta name="description" content="跟著第一班車，把一枚車票寄給大海。聽四首原創配樂、讀短篇《潮線郵局》，也能開啟餘溫電台的自編節目。">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>潮線郵局 · ANGEL FM 隨身聽</title>
+<style>
+/* STYLE */
+</style>
+</head>
+<body>
+<main>
+  <header><b>ANGEL FM</b><span>餘溫　/　隨身聽</span></header>
+  <article>
+    <div class="cover">
+      <div class="stamp" aria-hidden="true">
+        <svg viewBox="0 0 112 132" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="112" height="132" fill="#aedddb"/>
+          <circle cx="79" cy="40" r="24" fill="#ffecaf"/>
+          <path d="M0 85 Q27 77 59 83 T112 78V132H0Z" fill="#23809a"/>
+          <path d="M0 94 Q27 86 59 92 T112 87V132H0Z" fill="#095c74"/>
+          <path d="M0 96 Q30 82 66 102 Q82 111 112 103V132H0Z" fill="#143e4b"/>
+          <path d="M25 94L30 51H47L52 95Z" fill="#fff3d6"/>
+          <path d="M30 57L48 64L50 77L28 68ZM27 79L51 88L52 95L42 95L26 89Z" fill="#d05e3d"/>
+          <path d="M29 38H48V52H29Z" fill="#143e4b"/><path d="M32 40H45V47H32Z" fill="#ffda82"/>
+          <path d="M24 38L38 26L53 38ZM23 49H54V53H23ZM35 82Q39 78 42 82V95H35Z" fill="#143e4b"/>
+          <g stroke="#143e4b" stroke-width="1.8" stroke-linecap="round">
+            <path d="M69 43L76 46L81 40M83 58L89 54L96 56M38 26V18"/>
+          </g>
+          <path d="M75 88H91M76 92H84M58 89H66M61 96H75" stroke="#fff3d6" stroke-width="1.4"/>
+          <text font-family="serif" x="9" y="122" fill="#fff3d6" font-size="12" letter-spacing="1">ANGEL　FM</text>
+        </svg>
+      </div>
+      <div class="story"><small id="kind">海岸短篇　•　01</small>
+        <h1 id="title" dir="auto">潮線郵局</h1>
+        <div id="count">4 段配樂・03:12</div>
+      </div>
+    </div>
+    <section class="paper" aria-label="節目內容">
+      <div class="now"><span id="index"></span><b id="score"></b></div>
+      <div id="text" lang="zh-Hant" dir="auto" aria-live="polite"></div>
+      <div class="line">
+        <label for="seek">節目進度</label>
+        <output id="times" aria-live="off" for="seek"></output>
+      </div>
+      <input type="range" id="seek" min="0" max="192000" value="0" step="10">
+      <div class="transport">
+        <button id="previous" aria-label="上一段">上一段</button>
+        <button id="play">播放節目</button>
+        <button id="next" aria-label="下一段">下一段</button>
+      </div>
+      <div class="sound">
+        <label for="level">音量</label>
+        <input id="level" type="range" min="0" max="100" value="48">
+        <output for="level" id="loud" aria-live="off">48%</output>
+        <button id="reset">回到開頭</button>
+      </div>
+      <noscript>請用支援 JavaScript 和 Web Audio 的瀏覽器打開。</noscript>
+      <p class="hint" role="status" id="status">按播放開始。只有配樂和字幕，沒有語音。</p>
+    </section>
+  </article>
+  <section class="list">
+    <h2>選段</h2><div id="chapters"></div>
+  </section>
+  <section class="files">
+    <h2>我的節目</h2>
+    <p>在餘溫「自編節目」匯出完整的節目稿，選取 .fm.json 就能在這裡聽。選檔只在這一頁讀取，關閉後不會保留。</p>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+    <div class="options">
+      <button id="open">開啟節目稿</button>
+      <button id="example" hidden>回到潮線郵局</button>
+      <button id="save">下載節目稿</button>
+      <button id="captions">下載字幕 SRT</button>
+    </div>
+    <details id="recording" hidden>
+      <summary>製作整集 WAV 音檔</summary>
+      <p>預設只匯出配樂，純字幕段落留白。可為每段加入一份 M4A、MP3 或 WAV，時間會和字幕對齊。上方播放器仍播放原本的配樂和字幕。</p>
+      <div id="voiceDesk"></div>
+      <label for="quality">音檔品質</label>
+      <select id="quality">
+        <option value="mobile">手機版 · 24 kHz 單聲道</option>
+        <option value="stereo">立體聲 · 44.1 kHz</option>
+      </select>
+      <p id="wavInfo"></p>
+      <div class="options">
+        <button id="prepare">準備 WAV 音檔</button>
+        <button id="abort" hidden>取消準備</button>
+      </div>
+      <div id="mix" hidden>
+        <p data-trial-label hidden></p>
+        <div class="options">
+          <button id="entry" data-record="entry" hidden>回到進場前</button>
+          <button id="hear" data-record="preview">試聽音檔</button>
+          <span data-clock></span>
+        </div>
+        <input data-seek type="range" min="0" step="10" value="0" aria-label="準備好的 WAV 播放位置">
+        <p data-subtitle dir="auto"></p>
+        <div class="options"><button id="download" hidden>下載 WAV</button></div>
+      </div>
+      <p id="wavStatus" role="status"></p>
+    </details>
+    <details id="editor">
+      <summary>用文字匯入或複製節目稿</summary>
+      <p>不能選檔時，把整份 JSON 貼在這裡。按「顯示目前稿」可手動複製，內容只包含標題、字幕和曲目。</p>
+      <label for="pasted">稿件文字</label>
+      <textarea id="pasted" rows="6" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="貼上節目稿 JSON"></textarea>
+      <div class="options">
+        <button id="read">開啟貼上的稿</button>
+        <button id="show">顯示目前稿</button>
+      </div>
+      <textarea aria-label="目前稿件，供複製" readonly id="copy" rows="6" hidden></textarea>
+    </details>
+    <p id="notice" role="status"></p>
+  </section>
+  <footer>WARMTH　 /　可離線播放　 /　免登入</footer>
+</main>
+<script type="module">
+/* PLAYER */
+</script>
+</body>
+</html>

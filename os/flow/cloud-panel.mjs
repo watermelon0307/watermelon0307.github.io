@@ -1,3 +1,4 @@
+import { analyze } from './cloud-metrics.mjs'
 import { chain, check } from './graph.mjs'
 import { validateCloud } from './cloud.mjs'
 import { esc, pretty, download, field, button as btn, $, option } from './ui.mjs'
@@ -93,9 +94,10 @@ export async function cloudPanel(action, id, project, render, currentOwner) {
 async function open(action, id, project, show, request, active) {
   const last = project.versions.at(-1)
   const revision = versions.get(id)
-  if (action === 'cloudExport') {
-    check(report?.id === id && selectedAccount().user.id === report.owner, '請重新開啟收據')
-    download('warmth-flow-receipt.json', JSON.stringify(report.receipt, null, 2))
+  if (action === 'cloudExport' || action === 'cloudTiming') {
+    check(active() && report && report.id === id && selectedAccount().user.id === report.owner, '請重新開啟收據')
+    if (action === 'cloudTiming') download('warmth-flow-timing.json', JSON.stringify(analyze(report.receipt).report, null, 2))
+    else download('warmth-flow-receipt.json', JSON.stringify(report.receipt, null, 2))
     return
   }
   report = undefined

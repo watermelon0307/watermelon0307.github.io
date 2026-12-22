@@ -240,7 +240,7 @@ async function run() {
   for (const f of [resolve(HERE, 'stub-auth.sql'), resolve(ROOT, 'supabase/migrations/20270104_warmth_link.sql'), resolve(ROOT, 'supabase/migrations/20270109_warmth_friends.sql'),
     ...(checked ? [resolve(ROOT,'supabase/migrations/20270113_warmth_link_away.sql')] : []),
     ...(turns ? [resolve(ROOT, 'supabase/migrations/20270114_warmth_link_turn.sql')] : []),
-    ...(checked ? ['20270115_warmth_link_away_guard','20270116_warmth_link_circle','20270119_warmth_link_begin'].map(n=>resolve(ROOT,'supabase/migrations/'+n+'.sql')) : [])]) {
+    ...(checked ? ['20270115_warmth_link_away_guard','20270116_warmth_link_circle','20270119_warmth_link_begin','20270214_warmth_link_review','20270223_warmth_link_direct','20270228_warmth_link_profile'].map(n=>resolve(ROOT,'supabase/migrations/'+n+'.sql')) : [])]) {
     const r = psql(['-d', DB, '-f', f]); if (r.status !== 0) throw new Error('套用 ' + f + ' 失敗：' + r.stderr);
   }
   su(Object.values(UID).map((u) => "insert into auth.users(id, email) values ('" + u + "', '" + u.slice(-2) + "@guests.example');").join(' '));
@@ -276,9 +276,30 @@ async function run() {
   if(checked) {
     const shared=async u=>(await rpc(u,'ai',{p_room:G})).body.shared;
     ok(!await shared(UID.a),'儲存與預覽都不自動同步');
-    await profile(fa);await sfn(fa,'shareRole');await sheetGone(fa);
+    const cards=async()=>((await rpc(UID.c,'guest_cards',{p_room:G})).body||[]);
+    ok(!(await cards()).length,'兩個人帶角色進群都不會自動上傳人設');
+    await profile(fa);
+    ok(!(await fa.locator('#lksheet [data-f="shareRole"]').count()),'沒有代答卡時不會傳送群內補充');
+    await closeSheet(fa);
+    const review=async()=>{
+      await fa.click('#lk-chead .lk-guest.mine');await sheetOpen(fa);
+      await sfn(fa,'away');
+      await fa.waitForSelector('#lksheet [data-card-preview]',{timeout:6000});
+      ok(await fa.textContent('#lksheet [data-card-preview]')==='說話很溫和的咖啡店店員。','預覽只包含本機人設，不夾帶私下稱呼、記憶或群內補充');
+    };
+    await review();
+    await closeSheet(fa);
+    ok(!(await cards()).length,'取消核對後不會上傳代答卡');
+    await review();
+    await sfn(fa,'cardAccept');await sheetGone(fa);
+    ok(await until(async()=>(await cards()).length===1,5000),'只有明確啟用的角色會代答');
+    await profile(fa);await sfn(fa,'shareRole');
+    await fa.click('#lksheet [data-profile=review]');
+    ok(!await shared(UID.a),'核對補充期間不會上傳草稿');
+    await fa.click('#lksheet [data-profile=save]');await sheetGone(fa);
     ok(await shared(UID.a)&&!await shared(UID.b),'只同步本人的代答補充');
-    await profile(fa);await sfn(fa,'clearRole');await sheetGone(fa);
+    await profile(fa);await sfn(fa,'clearRole');
+    await fa.click('#lksheet [data-profile=remove]');await sheetGone(fa);
     ok(!await shared(UID.a),'可以單獨清除代答補充，保留本機設定');
   }
   /* ============ 一、兩個角色互相接話，連著 4 句就停 ============ */

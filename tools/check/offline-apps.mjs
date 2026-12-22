@@ -11,13 +11,13 @@ const files=[
   'os/mcp-cards.js?v=20261215-flow3','os/didi.js?v=20261216-mobile1',
   'os/connect-mobile.js?v=20261216-mobile1','os/connect.js?v=20261216-mobile1',
   'os/Identity.html','os/identity.css?v=20261207b','os/identity.js?v=20261208a',
-  'os/home-library.js','os/home-sticky.js','os/Settings.dc.html','os/skin/Settings.css','os/recovery.js',
+  'os/home-library.js','os/finder/panel.mjs','os/finder/catalog.mjs','os/home-sticky.js','os/Settings.dc.html','os/skin/Settings.css','os/recovery.js',
   'os/recovery.css','os/sing-settings.js','os/settings-hub.js','os/fluid-panel.js','os/fluid-panel.css',
   'os/Device.html','os/device-page.js','os/Percept.html','os/Proactive.html','os/proactive.js?v=20261217b',
   'yw-percept.js','yw-percept-collect.js','yw-device.js','yw-device-iphone.js','yw-device-web.js',
   'yw-device-android.js','yw-device-ios.js','os/island.js','os/call-pill.js',
   'os/WorldBook.html','os/world-studio.css','os/vecmem.js','os/context-menu.js','os/world-studio.js','os/world-engine.js',
-  'os/Album.html','os/album.js','os/album-store.js','os/album-cloud.js','os/album-tools.js','os/album-studio.js',
+  'os/Album.html','os/album.js','os/album-store.js','os/album-cloud.js','os/album-sync.mjs','os/album-tools.js','os/album-studio.js',
   'os/album.css','os/favorites.js'
 ];
 async function home(page) {
@@ -148,6 +148,29 @@ export async function checkApps(page,activeKey,verifyCode){
   await album.locator('#al-q').fill('公開範例');
   await album.locator('.pg.on .th[data-id="sample"]').first().waitFor();
   assert.equal(await album.locator('.pg.on .th[data-id="hidden"]').count(),0);
+  if(verifyCode){
+    const proof=await album.evaluate(async()=>{
+      const db=WarmthAlbum;
+      async function pixel(id){
+        const data=await db.fullBlob(id);
+        if(!data)return null;
+        const image=await createImageBitmap(data);
+        const target=document.createElement('canvas').getContext('2d');
+        target.drawImage(image,0,0);
+        image.close();
+        return [...target.getImageData(0,0,1,1).data];
+      }
+      const visible=await pixel('sample'),before=await pixel('hidden');
+      let opened,privatePixel;
+      try{
+        opened=await db.unlock('5738');
+        privatePixel=await pixel('hidden');
+      }finally{db.lock();}
+      return {visible,before,opened,privatePixel,after:await pixel('hidden'),locked:!db.isUnlocked()};
+    });
+    assert.deepEqual(proof,{visible:[96,126,166,255],before:null,opened:true,
+      privatePixel:[128,32,68,255],after:null,locked:true});
+  }
   await home(page);
   if(verifyCode){
     const wanted=await Promise.all(files.map(async path=>createHash('sha256')

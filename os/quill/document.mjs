@@ -1,5 +1,6 @@
 // This file is the complete boundary between a private local file and an
 // ANGEL Studio draft. No character references, private notes or paths.
+import {groups,models} from '../stage/cues.mjs';
 import {fault} from './session.mjs';
 import {t} from './strings.mjs';
 
@@ -15,10 +16,10 @@ function validText(body){
 function project(kind,body){
   if(kind==='text')return validText(body);
   if(kind!=='stage')throw fault('LINK_STUDIO_DOCUMENT');
-  const a=globalThis.YWStage.script(body,true);
-  const copy=globalThis.YWStage.projection(a);
-  if(!same(copy,a))throw fault('LINK_STUDIO_DOCUMENT');
-  return copy;
+  try{
+    const {script,visual}=globalThis.YWStage.splitProduction(body);
+    return body.cues?globalThis.YWStage.production(script,visual):script;
+  }catch{throw fault('LINK_STUDIO_DOCUMENT');}
 }
 export function source(row){
   const {id,kind,title,rev}=row;
@@ -27,8 +28,9 @@ export function source(row){
     {format:'warmth.text/1',lines:row.body.replace(/\r\n?/g,'\n').split('\n')}:row.script;
   return {id,kind,title,rev,body:project(kind,input)};
 }
-export async function read(W,id){
-  const data=source(await W.api(sourceBase+'/'+encodeURIComponent(id)));
+export async function read(W,id,include=false){
+  const data=source(await W.api(sourceBase+'/'+encodeURIComponent(id)+(include?'?cues=1':'')));
+  if(!!data.body.cues!==include)throw fault('file_changed');
   if(data.id!==id)throw fault('missing_file');
   return data;
 }
@@ -38,7 +40,7 @@ export async function recheck(W,s,original,friend){
   s.guard(n);
   const found=peers.find(x=>x.id===friend.id);
   if(!found||found.name!==friend.name||found.remark!==friend.remark)throw fault('FRIEND');
-  const current=await read(W,original.id);
+  const current=await read(W,original.id,!!original.body.cues);
   s.guard(n);
   if(!same(current,original))throw fault('file_changed');
 }
@@ -53,7 +55,7 @@ export async function save(W,s,doc,id,title){
   await s.verify(doc);
   s.guard(n);
   const saved=doc.kind==='stage'?
-    await W.api('/api/core/stage',{body:{id,title,script:data,rev:0,version:0,cast:[]}}):
+    await W.api('/api/core/stage',{body:{id,title,...(data.cues?globalThis.YWStage.splitProduction(data):{script:data}),rev:0,version:0,cast:[]}}):
     await W.api('/api/core/files',{body:{op:'create',id,title,kind:'text',text:data.lines.join('\n')}});
   s.guard(n);
   if(saved?.id!==id||saved?.rev!==1)throw fault('file_changed');
@@ -85,6 +87,13 @@ export function parts(doc){
   for(const [i,a] of d.scenes.entries()){
     const head=label('場景',i),items=[
       title(head,'scene.'+i,a.title,60),title(t('舞台背景'),'set.'+i,a.set,0,choices(sets))];
+    const cue=d.cues?.[a.id];
+    if(cue){
+      for(const {field,label,options} of groups())
+        items.push(title(label,'cue.'+i+'.'+field,cue[field],0,options));
+      for(const [j,r] of d.roles.entries())
+        items.push(title(label('角色',j)+' · '+r.name,'figure.'+i+'.'+j,cue.figures[r.id],0,models()));
+    }
     for(const [j,c] of a.lines.entries()){
       const k=i+'.'+j;
       items.push(title(label('說話者',j),'role.'+k,c.role,0,roles),title(label('情緒',j),'feeling.'+k,c.feeling,0,choices(moods)),
@@ -94,7 +103,9 @@ export function parts(doc){
       items.push(title(label('分支選項',j),'caption.'+i+'.'+j,c.caption,72),
         title(label('前往場景',j),'to.'+i+'.'+j,c.to,0,scenes));
     }
-    blocks.push(block(head,items,t(a.exit==='choose'?'分支選項':a.exit==='end'?'在此結局':'接下一幕')));
+    const section=block(head,items,t(a.exit==='choose'?'分支選項':a.exit==='end'?'在此結局':'接下一幕'));
+    if(cue)section.proof=i;
+    blocks.push(section);
   }
   return blocks;
 }

@@ -226,6 +226,7 @@ test('direction edits preserve progress. Revision, capacity, deletion and older 
   files.commitScript({id,title:'舊客戶端',rev:6,text:JSON.stringify(story())},()=>true);
   const stale=play.read(id);
   assert(stale.detached);assert.deepEqual(stale.visual,[]);
+  assert.throws(()=>play.festival(request.id,true),/book_changed/);
   assert.throws(()=>play.save({...request,rev:7,version:stale.position.version}),/book_changed/);
   const ok=play.save({...request,rev:7,version:stale.position.version,resetBook:true});
   assert.equal(ok.rev,8);assert(!ok.detached);
@@ -340,4 +341,46 @@ test('a full-length book can be reimported with eight illustrated actors on all 
   const edition=YWStage.portable(script,visual);
   assert(length(edition)>160*1024);
   assert.deepEqual(YWStage.unpack(JSON.stringify(edition)),{script,visual});
+});
+
+test('an explicit production shares only built-ins and keeps private reference IDs, photos, roles and bookmarks on this device',t=>{
+  const {play,request,state}=fixture(t);
+  const art={id:'hidden_backdrop',hash:'d'.repeat(64),mt:100};
+  const original={...YWStage.visual('a'),art,air:'rain',light:'warm',sound:'chimes',frame:'left',
+    figures:[{role:'B',figure:'post'}]};
+  play.save({...request,visual:[original]});
+  const plain=play.festival(request.id);
+  assert.deepEqual(plain.script,YWStage.projection(request.script));
+  const film=play.festival(request.id,true),c=film.script.cues;
+  assert.deepEqual(c.s1,{air:'rain',light:'warm',frame:'left',sound:'chimes',tone:'glass',figures:{r1:'none',r2:'post'}});
+  assert.deepEqual(c.s3.figures,{r1:'none',r2:'none'});
+  assert.doesNotMatch(JSON.stringify(film),/private-name|secret-role|守燈人|舊友|hidden_backdrop|ddddd|cast|slots|position|art":\{/);
+  const data=YWStage.splitProduction(JSON.parse(JSON.stringify(film.script)));
+  assert.deepEqual(data.script,plain.script);
+  assert.deepEqual(data.visual,[{...original,id:'s1',art:null,figures:[{role:'r2',figure:'post'}]}]);
+  const copy=play.save({...request,...data,id:randomUUID(),cast:[],title:'另存的作品'});
+  assert.deepEqual(play.festival(copy.id,true).script,film.script);
+  assert.deepEqual(play.read(request.id).visual,[original]);
+  assert.equal(play.read(request.id).cast[0].cid,casting.cid);
+  state.live=false;
+  assert.throws(()=>play.festival(request.id,true),/profile_changed/);
+});
+test('sharing, receiving or replaying directions cannot introduce another role, scene, private file, URL or extra key',()=>{
+  const film=YWStage.production(story(),[]);
+  for(const change of [
+    d=>delete d.cues.s1,d=>d.cues.s1.air=null,d=>d.cues.s2.light='https://example.invalid',
+    d=>d.cues.s2.figures.r3='cat',d=>delete d.cues.s1.figures.r1,d=>d.cues.s3.figures.r1='guest_id',
+    d=>d.cues.s2.art=null,d=>d.cues.s1.sound='clip.mp3',d=>d.cues.s1.tone='glow',
+    d=>d.cues.s1.frame=[],d=>d.cues.s1.figures.r1=null,d=>d.cues.s1.foo='private',
+    d=>d.cues.s4=d.cues.s2,d=>d.roles[0].part='notes',d=>d.roles[0].cid='character',
+    d=>d.cues.s1.figures=JSON.parse('{"r1":"none","r2":"none","__proto__":"none"}')
+  ]){
+    const bad=structuredClone(film);change(bad);
+    assert.throws(()=>YWStage.splitProduction(bad));
+  }
+  assert.deepEqual(YWStage.splitProduction(film).visual,[]);
+  const solo=story();solo.roles=[];solo.scenes[0].lines=[line()];
+  const silent=YWStage.production(solo,[{...YWStage.visual('b'),sound:'chimes'}]);
+  assert.deepEqual(silent.cues.s2.figures,{});
+  assert.equal(YWStage.splitProduction(silent).visual[0].sound,'chimes');
 });

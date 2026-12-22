@@ -7,9 +7,9 @@
  *    還有另一位同名的角色就不刪（論壇只認名字）。
  * 2. 這台裝置裡的朋友圈（localStorage「warmth.moments」）：TA 的動態、留言、按讚、通知、分組，一起拿掉，
  *    桌面小工具讀的也是這一份，所以不用等打開朋友圈。
- * 3. 鍵名裡帶著 TA 編號的本機資料（各頁替 TA 存的設定）。
+ * 3. 依角色完整編號存放的本機設定，不比對帳號或其他角色的部分名稱。
  *
- * window.YWCharGone(id, name, { dup })：後端呼叫；window.YWCharGone.flush()：手動補刪論壇。
+ * window.YWCharGone(id, name, { dup, ownsSlot })：後端呼叫；window.YWCharGone.flush()：手動補刪論壇。
  */
 (function () {
   'use strict';
@@ -18,7 +18,7 @@
   var QKEY = 'warmth.chargone.forum', MAX_AGE = 30 * 864e5;
   // 朋友圈設計稿內建的角色代號（os/adapters.js 的 slotKey 用同一套）
   var SLOT = { '沈硯': 'yan', '江逾白': 'bai', '顧聞舟': 'zhou', '玄': 'xuan', '喬安': 'qiao' };
-  function slotKey(id, name) { return SLOT[name] || ('c' + String(id).replace(/[^\w]/g, '').slice(-12)); }
+  function slotKey(id, name) { return Object.prototype.hasOwnProperty.call(SLOT,name) ? SLOT[name] : ('c' + String(id).replace(/[^\w]/g, '').slice(-12)); }
 
   function lsGet(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 空間不夠就算了 */ } }
@@ -114,19 +114,42 @@
     lsSet('warmth.moments', m);
   }
 
-  // ---------- 3. 鍵名帶著 TA 編號的本機資料 ----------
+  // ---------- 3. 只清除這位角色的設定 ----------
   function pruneKeys(id) {
     id = String(id || '');
-    if (id.length < 6) return;   // 太短的編號可能撞到別的鍵，不動
-    var ks = [];
-    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(id) >= 0) ks.push(k); } } catch (e) { return; }
-    ks.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) { /* 略過 */ } });
+    if (!id) return;
+    // Local storage also holds the active account, offline install markers,
+    // per-room settings and other characters. An id can be a prefix of
+    // another id. Let the identity wrapper scope these exact keys.
+    var keys = [
+      'warmth.aff.',
+      'warmth.together.', 'warmth.chat.look.character.', 'warmth.state.ev.',
+      'warmth.mem.eyes.', 'warmth.mem.meta.'
+    ].map(function (prefix) { return prefix + id; });
+    try { keys.push('warmth.local.wake.v1.' + encodeURIComponent(id)); } catch (e) { /* invalid imported id */ }
+    // Older bond keys have overlapping names ("chk.x" may itself
+    // be a role id). Delete only unambiguous preferences.
+    var db = W.YWVecMemApp && W.YWVecMemApp.db;
+    try {
+      if (db) {
+        var ids = new Set(db.all('SELECT id FROM characters').map(function (row) { return row.id; }));
+        if (!/^(chk|inv)\./.test(id) || !ids.has(id.slice(4))) keys.push('warmth.bond.' + id);
+        if (!ids.has('chk.' + id)) keys.push('warmth.bond.chk.' + id);
+        if (!ids.has('inv.' + id)) keys.push('warmth.bond.inv.' + id);
+        // Chat wallpapers use the same shortened id regardless of name.
+        var slot = slotKey(id, '');
+        if (localStorage.getItem('warmth.chat.wallimg.' + slot) !== null &&
+            !Array.from(ids).some(function (other) { return slotKey(other,'') === slot; }))
+          keys.push('warmth.chat.wallimg.' + slot);
+      }
+    } catch (e) { /* keep ambiguous keys */ }
+    keys.forEach(function (key) { try { localStorage.removeItem(key); } catch (e) { /* 略過 */ } });
   }
 
   function gone(id, name, opt) {
     name = String(name || '').trim();
     opt = opt || {};
-    try { pruneMoments(slotKey(id, name)); } catch (e) { console.warn('[char-gone] moments', e); }
+    try { if (opt.ownsSlot !== false) pruneMoments(slotKey(id, name)); } catch (e) { console.warn('[char-gone] moments', e); }
     try { pruneKeys(id); } catch (e) { /* 略過 */ }
     if (name && !opt.dup) {
       name = name.slice(0, 24);
@@ -135,8 +158,25 @@
       lsSet(QKEY, q);
       setTimeout(flush, 300);
     }
-    try { W.dispatchEvent(new CustomEvent('yw-char-gone', { detail: { id: String(id), name: name } })); } catch (e) { /* 略過 */ }
+    try { W.dispatchEvent(new CustomEvent('yw-char-gone', { detail: { id: String(id), name: name, ownsSlot: opt.ownsSlot !== false } })); } catch (e) { /* 略過 */ }
   }
+  // The legacy timeline identifies the first visible role per slot.
+  // Resolve that owner BEFORE deleting any rows, in the same order as
+  // /api/characters and moments-live.applyChars. No private data is read.
+  gone.ownsSlot = function (db,id) {
+    try {
+      var roles = db.all("SELECT id,name FROM characters WHERE kind <> 'npc' ORDER BY pinned DESC, kind = 'official', created_at");
+      var seen = new Set();
+      for (var i = 0; i < roles.length; i++) {
+        var role = roles[i];
+        if (!role.id || !role.name) continue;
+        var key = slotKey(role.id,role.name);
+        if (role.id === id) return !seen.has(key);
+        seen.add(key);
+      }
+    } catch (e) { /* preserve a slot whose owner cannot be checked */ }
+    return false;
+  };
   gone.flush = flush;
   gone.pending = function () { return queue().map(function (x) { return x.name; }); };
   gone.slotKey = slotKey;

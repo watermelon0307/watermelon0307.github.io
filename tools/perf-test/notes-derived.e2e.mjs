@@ -75,21 +75,33 @@ await withNotes({width,count:6,privacy:true},async({frame,page,home,launch})=>{
   const copy=(await db()).notes[0];
   assert.ok(copy.lock&&copy.id!==summary.id&&copy.id!=='probe_1');
   assert.equal(copy.blocks[0].v,'不出現在預覽 1');
-  // The real timer may fire after the editor is hidden. Deliver this callback
-  // deterministically while locked, then after opening a different menu.
+  // Local rules run on the same turn. No stale text or classification
+  // action from the protected note survives a hide or a note switch.
   await frame.evaluate(()=>{
     const e=WOS.instance(),original=e.later.bind(e);
-    window.jobs=[];
-    e.later=(fn,ms)=>ms===820?window.jobs.push(fn):original(fn,ms);
+    window.fakeWaits=0;
+    e.later=(fn,ms)=>ms===820?++window.fakeWaits:original(fn,ms);
   });
-  await preview();
+  await button('WARMTH AI 整理').click();
+  assert.equal(await button('選段請 AI 或角色幫忙').count(),0);
+  assert.equal(await button('關鍵字分類').count(),0);
+  await button('摘要重點').click();
+  assert.deepEqual(await frame.evaluate(()=>[window.fakeWaits,WOS.instance().state.ai.ph]),[0,'preview']);
   await hide();
-  await frame.evaluate(()=>window.jobs[0]());
+  assert.deepEqual(await frame.evaluate(()=>[WOS.instance().state.ai,WOS.instance().state.aiSel]),[null,null]);
   await clean();
   await frame.evaluate(()=>WOS.instance().openNote('probe_0'));
   await button('WARMTH AI 整理').click();
-  await frame.evaluate(()=>window.jobs[0]());
+  await button('選段請 AI 或角色幫忙').waitFor();
   assert.equal(await frame.evaluate(()=>WOS.instance().state.ai.ph),'menu');
+  await button('摘要重點').click();
+  await button('插入下方').waitFor();
+  assert.equal(await button('取代原文').count(),0);
+  assert.equal(await frame.evaluate(()=>{
+    const editor=WOS.instance(),before=JSON.stringify(editor.note().blocks);
+    editor.aiApply('replace');
+    return JSON.stringify(editor.note().blocks)===before&&editor.note().blocks.some(b=>b.ref==='probe_1');
+  }),true);
   await frame.locator('[role=dialog][aria-label="WARMTH AI"] button[aria-label="關閉"]').click();
   await button('更多').click();
   await button('存成版型').click();
@@ -118,5 +130,5 @@ await withNotes({width,count:6,privacy:true},async({frame,page,home,launch})=>{
   assert.equal(after.tpls.length,1);
   assert.ok(after.notes.find(n=>n.id===copy.id)?.lock);
   assert.ok(after.notes.find(n=>n.id==='probe_1')?.lock);
-  console.log('Summary, private and ordinary templates, background timer, cancellation and removal passed at',width);
+  console.log('Summary, private and ordinary templates, immediate local processing, cancellation and removal passed at',width);
 });

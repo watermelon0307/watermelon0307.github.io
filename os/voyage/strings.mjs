@@ -1,11 +1,12 @@
 // Traditional Chinese is the canonical key. Translations are loaded with voyage only.
 const rows=`
+新霓市・群組同行|新霓市・群组同行|新霓市・グループでお出かけ|신예시 · 그룹 동행|Neon City · Group outing
 渡星群島|渡星群岛|星渡り諸島|별나루 군도|Starferry Isles
 管理已刪除世界線留下的手帳|管理已删除世界线留下的手帐|削除した世界線の手帳を管理|삭제한 세계선의 수첩 관리|Manage journals from deleted worldlines
 已刪除的世界線|已删除的世界线|削除した世界線|삭제한 세계선|Deleted worldlines
-只列出已刪除的夢。永久移除後，手帳、印章和小屋都無法復原。備份和另存的檔案不受影響。|只列出已删除的梦。永久移除后，手帐、印章和小屋都无法恢复。备份和另存的文件不受影响。|削除した夢のみ表示します。手帳、スタンプ、部屋を消すと復元できません。バックアップや別に保存したファイルには影響しません。|삭제한 꿈만 표시해요. 수첩, 도장, 집을 영구 삭제하면 복구할 수 없어요. 백업과 별도 저장한 파일은 유지돼요.|Only deleted dreams are listed. Removing a journal permanently deletes its stamps and room. Backups and separate files are kept.
+只列出已刪除的夢。永久移除後，手帳、印章、小屋和海岸線進度都無法復原。備份和另存的檔案不受影響。|只列出已删除的梦。永久移除后，手帐、印章、小屋和海岸线进度都无法恢复。备份和另存的文件不受影响。|削除した夢のみ表示します。手帳、スタンプ、部屋、海岸線の記録を消すと復元できません。バックアップや別に保存したファイルには影響しません。|삭제한 꿈만 표시해요. 수첩, 도장, 집과 해안선 진행 기록을 영구 삭제하면 복구할 수 없어요. 백업과 별도 저장한 파일은 유지돼요.|Only deleted dreams are listed. Removing a journal permanently deletes its stamps, room and Coast progress. Backups and separate files are kept.
 永久移除|永久移除|完全に削除|영구 삭제|Delete forever
-確定永久移除這本手帳、印章與小屋？|确定永久移除这本手帐、印章和小屋？|この手帳、スタンプ、部屋を完全に削除しますか？|이 수첩, 도장과 집을 영구 삭제할까요?|Permanently delete this journal, its stamps and its room?
+確定永久移除這本手帳、印章、小屋與海岸線進度？|确定永久移除这本手帐、印章、小屋和海岸线进度？|この手帳、スタンプ、部屋、海岸線の記録を完全に削除しますか？|이 수첩, 도장, 집과 해안선 진행 기록을 영구 삭제할까요?|Permanently delete this journal, its stamps, room and Coast progress?
 已移除手帳。|已移除手帐。|手帳を削除しました。|수첩을 삭제했어요.|Journal deleted.
 已載入較新的存檔。|已载入较新的存档。|新しいセーブを読み込みました。|최근 저장한 내용을 불러왔어요.|The newer save is loaded.
 其他視窗已修改這則短記。以下是已儲存的版本。|其他窗口已修改这则短记。以下是已保存的版本。|別のウィンドウでメモが変更されました。以下は保存済みの内容です。|다른 창에서 메모를 수정했어요. 아래는 저장된 내용이에요.|Another window changed this note. The saved version is below.
@@ -62,7 +63,7 @@ const rows=`
 旅行是事先編寫的互動故事。只在你做選擇時前進，不會呼叫模型或扣除虹幣。|旅行是事先编写的互动故事。只在你做选择时前进，不会呼叫模型或扣除虹币。|旅は書き下ろしの物語です。選択した時だけ進み、モデルや虹コインを使いません。|미리 쓴 이야기를 선택으로 진행해요. 모델 호출이나 무지개 코인 사용은 없어요.|These original stories move forward when you make a choice. They use no model calls or Rainbow Coins.
 手帳跟著目前身分的完整存檔。每條線的印章和小屋都獨立，封存後可從夢境恢復。|手账跟着目前身份的完整存档。每条线的印章和小屋都独立，封存后可从梦境恢复。|手帳は現在のプロフィールの完全なセーブに入ります。スタンプと小屋は世界線ごとに独立し、アーカイブした線は夢で戻せます。|수첩은 현재 프로필의 전체 저장에 포함돼요. 세계선마다 도장과 집이 따로 있고 보관한 세계선은 꿈에서 복원해요.|Your full profile save includes this journal. Stamps and cottages belong to each worldline. Restore archived lines in Dreams.
 從其他世界帶回的印章保留兩分鐘。選定世界線並確認後才收藏。|从其他世界带回的印章保留两分钟。选定世界线并确认后才收藏。|他の世界のスタンプは2分間保留します。世界線を選んで確認すると保存されます。|다른 세계에서 받은 도장은 2분간 보류돼요. 세계선을 고르고 확인해야 저장돼요.|Visiting stamps wait for two minutes. Select a worldline and confirm to keep one.
-多人世界與 VR 實機支援仍在開發中。|多人世界与 VR 实机支援仍在开发中。|マルチプレイの世界とVR実機対応は開発中です。|멀티플레이 세계와 VR 기기 지원은 개발 중이에요.|Multiplayer worlds and VR device support are in development.
+多人同行需要連線。大型常駐城市與 VR 實機支援仍在開發中。|多人同行需要联网。大型常驻城市与 VR 实机支持仍在开发中。|グループでのお出かけはオンライン専用です。常設の大都市とVR実機対応は開発中です。|그룹 동행에는 인터넷 연결이 필요해요. 상시 대도시와 VR 기기 지원은 개발 중이에요.|Group outings require a connection. Persistent cities and VR device support are in development.
 移除這枚印章的短記？|移除这枚印章的短记？|このスタンプのメモを削除しますか？|이 도장의 메모를 지울까요?|Remove this stamp’s note?
 只會另存下方文字。分享前請檢查短記，檔案副本不會隨著手帳修改。|只会另存下方文字。分享前请检查短记，文件副本不会随着手账修改。|下記の文章だけ保存します。共有前に内容を確認してください。手帳を編集してもコピーは変わりません。|아래 글만 저장해요. 공유 전 내용을 확인하세요. 수첩을 고쳐도 사본은 바뀌지 않아요.|Only the text below will be saved. Review it before sharing. Editing the journal won’t change this copy.
 已另存到檔案|已另存到文件|ファイルに保存しました|파일에 저장했어요|Saved to Files
@@ -262,7 +263,11 @@ const rows=`
 不顯示|不显示|非表示|숨김|Hide
 新霓市|新霓市|新霓市|신니시|Neon City
 3D 房間|3D 房间|3Dルーム|3D 방|3D room
-從像素城市帶回一枚行政區章。|从像素城市带回一枚行政区章。|ピクセルの街から区のスタンプを持ち帰った。|픽셀 도시에서 지구 도장을 가져왔어요.|You brought a district stamp from the pixel city.
+從新霓市帶回一枚行政區章。|从新霓市带回一枚行政区章。|ネオンシティから区のスタンプを持ち帰った。|네온시에서 지구 도장을 가져왔어요.|You brought a district stamp from Neon City.
+新霓市海岸線|新霓市海岸线|ネオンシティ海岸線|네온시 해안선|Neon City Coast
+搭環線電車，走訪六區，接下城市委託。|搭环线电车，走访六区，接下城市委托。|環状線に乗って六つの街を巡り、依頼に挑戦。|순환 열차로 여섯 지구를 여행하며 의뢰를 맡아 보세요.|Ride the loop, explore six districts and take on local jobs.
+城市存檔無法辨識，請先備份並更新餘溫。|城市存档无法辨识，请先备份并更新余温。|街の記録を読めません。バックアップしてからアプリを更新してください。|도시 기록을 읽을 수 없어요. 먼저 백업한 뒤 앱을 업데이트하세요.|Unrecognized city save. Back up your data before updating WARMTH.
+無法載入海岸線。請檢查連線或重新下載離線資源。|无法加载海岸线。请检查连接或重新下载离线资源。|海岸線を開けません。接続を確認するか、オフライン用データを再取得してください。|해안선을 열 수 없어요. 연결을 확인하거나 오프라인 자료를 다시 받아 주세요.|Unable to open the Coast. Check the connection or download offline files again.
 從立體房間帶回一枚主題章。|从立体房间带回一枚主题章。|立体ルームからテーマスタンプを持ち帰った。|입체 방에서 테마 도장을 가져왔어요.|You brought a theme stamp from a 3D room.
 路線|路线|路線|경로|Routes
 集章冊|集章册|スタンプ帳|도장첩|Stamps

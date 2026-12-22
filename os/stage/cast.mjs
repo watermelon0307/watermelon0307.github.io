@@ -2,9 +2,17 @@
 // tools, memories, future scenes, other character cards or private casts.
 const require=(test,code='role_permission')=>{if (!test)throw Error(code);};
 
+export function assigned(p,a) {
+  return !!a && a.id===p.cid && a.name===p.name && a.createdAt===p.created &&
+    (Object.hasOwn(p,'actorKey') ? a.actorKey===p.actorKey : !a.requiresKey);
+}
+function actorGuard(p) {
+  return {created:p.created,...(Object.hasOwn(p,'actorKey')?{actorKey:p.actorKey}:{})};
+}
 export async function identity(W,p,style=false,signal) {
-  const a=await W.api('/api/core/stage/actors/'+encodeURIComponent(p.cid)+(style?'?style=1':''),{signal});
-  require(a.id===p.cid&&a.name===p.name&&a.createdAt===p.created);
+  const route='/api/core/stage/actors/'+encodeURIComponent(p.cid)+'/review'+(style?'?style=1':'');
+  const a=await W.api(route,{signal,body:{name:p.name,...actorGuard(p)}});
+  require(assigned(p,a));
   return a;
 }
 export function prompt(script,scene,index,style,locale) {
@@ -34,7 +42,7 @@ export async function proposal(W,p,signal) {
   return {route,excerpt:a.excerpt};
 }
 
-export async function generate({W,p,proposal,content,signal,current}) {
+export async function generate({W,p,proposal,content,signal,current,distinctRoutes=false}) {
   const verify=()=>require(!signal.aborted&&current(),'position_changed');
   async function recheck(){
     verify();
@@ -45,7 +53,8 @@ export async function generate({W,p,proposal,content,signal,current}) {
   await recheck();
   const expectedRoute=proposal.route;
   const result=await W.api('/api/ai/design',{signal,body:{
-    characterId:p.cid,expectedRoleName:p.name,stageActor:{created:p.created},expectedRoute,
+    characterId:p.cid,expectedRoleName:p.name,stageActor:actorGuard(p),expectedRoute,
+    ...(distinctRoutes?{distinctRoutes:true}:{}),
     fast:true,maxTokens:300,timeoutMs:48000,system:content.system,prompt:content.prompt
   }});
   await recheck();

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#283849">
+<meta name="description" content="從自己帶進真人群組的角色回覆更正稱呼和口吻，核對同名成員、復原及試句。">
+<title>餘溫｜更正稱呼與口吻 · 真人群組角色</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#e4eaf3;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#283849;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#28576a}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e9edf7;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#menu">選回覆</a><a href="#start">核對人</a><a href="#draft">改稱呼</a><a href="#review">看差異</a><a href="#saved">復原</a><a href="#try">試一句</a>
+</div></nav>
+<main>
+<section id="menu">
+<header><span>餘溫　真人群聊</span><span>01 / 06</span></header>
+<h1>角色把人叫錯了？</h1>
+<p>在<b>聯機好友 → 真人群組</b>，長按自己帶來的角色回覆，選<b>更正稱呼與口吻</b>。電腦可按右鍵。</p>
+<figure><img src="warmth-correction/menu.png" width="390" height="844" alt="兩位小文各帶了一個阿澄，選取由你帶來的阿澄回覆，選單第一項可更正稱呼與口吻。"></figure>
+<p class="note">示範群和台詞來自隔離測試。須全員同意，使用本機角色仍在群內的新回覆。不能修改別人帶來的 AI。</p>
+<footer><span>更正稱呼與口吻 · 手機操作圖</span><a href="#start">辨認提問者</a></footer>
+</section>
+<section id="start">
+<header><span>餘溫　真人群聊</span><span>02 / 06</span></header>
+<h2>兩個小文，哪位問的？</h2>
+<p>這次對方用<b>只請這位回覆</b>點名。系統依提問紀錄選中<b>小文（成員2）</b>。先看一下是否選對人。</p>
+<figure><img src="warmth-correction/start.png" width="390" height="844" alt="原回覆下方顯示小文（成員2）為點名者，目前的稱呼是小文。"></figure>
+<p class="note">一般接話不猜對象。原問題已撤回時也請自己選。可以指定自己、另一位成員或別人帶來的角色。</p>
+<footer><span>更正稱呼與口吻 · 手機操作圖</span><a href="#draft">改稱呼</a></footer>
+</section>
+<section id="draft">
+<header><span>餘溫　真人群聊</span><span>03 / 06</span></header>
+<h2>讓阿澄改叫「文姐」</h2>
+<p>在<b>關係與稱呼</b>寫「手作社學姊，叫對方『文姐』」。如果也想調語氣，往下填<b>說話口吻</b>。</p>
+<figure><img src="warmth-correction/draft.png" width="390" height="844" alt="選中提問者並填好新稱呼和口吻，底部有取消和核對更正按鈕。"></figure>
+<p class="note">稱呼只改選中的一位。口吻會影響這個角色在本群的回覆。只填可在群裡提起的內容，留白會清除該欄。</p>
+<footer><span>更正稱呼與口吻 · 手機操作圖</span><a href="#review">看前後差異</a></footer>
+</section>
+<section id="review">
+<header><span>餘溫　真人群聊</span><span>04 / 06</span></header>
+<h2>先看改了什麼</h2>
+<p>按<b>核對更正</b>看改動前後的差異。確認對象和內容後按<b>確認儲存</b>。選錯人可返回修改。</p>
+<figure><img src="warmth-correction/review.png" width="390" height="844" alt="核對面板顯示原本的關係與稱呼、群內口吻及修改後的文字。"></figure>
+<p class="note">開啟後兩分鐘內完成核對。角色、設定或授權改變時要重新開啟。儲存不發群訊息，也不會使用模型額度。</p>
+<footer><span>更正稱呼與口吻 · 手機操作圖</span><a href="#saved">儲存與復原</a></footer>
+</section>
+<section id="saved">
+<header><span>餘溫　真人群聊</span><span>05 / 06</span></header>
+<h2>只改這台裝置</h2>
+<p>更正會用在這台裝置的下次回話。要撤銷，在此頁兩分鐘內按<b>復原這次</b>。也可以按<b>先試一句</b>。</p>
+<figure><img src="warmth-correction/saved.png" width="390" height="844" alt="顯示阿澄稱呼文姐的新設定，並提供試句、復原這次和完成按鈕。"></figure>
+<p class="note">離開本頁後回角色卡修改。已有離線代答時，須到「群內人設與關係」明確同步才會更新。原群聊及私聊不變。</p>
+<footer><span>更正稱呼與口吻 · 手機操作圖</span><a href="#try">試試新稱呼</a></footer>
+</section>
+<section id="try">
+<header><span>餘溫　真人群聊</span><span>06 / 06</span></header>
+<h2>自己寫一句，先私下試</h2>
+<p>試句已選好對象，請自己寫一句話。按<b>核對內容</b>查看模型會讀到什麼。確認送出後才會使用模型。</p>
+<figure><img src="warmth-correction/try.png" width="390" height="844" alt="試句對象是小文（成員2）。畫面填入自己撰寫的稱呼問題，世界書未勾選。"></figure>
+<p class="note">試句只在這台裝置顯示。使用所選模型的額度或費率。模型可能用錯稱呼，仍可回角色卡調整。</p>
+<footer><span>更正稱呼與口吻 · 手機操作圖</span><a href="warmth-practice.html">看試句說明</a></footer>
+</section>
+</main>
+</body>
+</html>

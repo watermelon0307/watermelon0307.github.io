@@ -133,3 +133,53 @@
 #sd .sd-rt input { font-size: 16px; }
 @media (max-height: 520px) { #sd .sd-sheet { max-height: 98%; } }
 @media (prefers-reduced-motion: reduce) { .sd-wait i { animation: none; } }
+
+/* The weekday picker reuses Schedule's sheet and theme tokens. */
+#sd .sd-acts { gap:8px; flex-wrap:wrap }
+#sd #sd-week[hidden] { display:none }
+#sd .sd-acts:has(#sd-week:not([hidden])) .wk-btn-ghost { padding-inline:14px; min-width:0 }
+#sd [data-week-stage] :where(.sd-week-options label,.sd-week-day,.sd-week-rows li) {
+  display:flex; align-items:center; gap:8px; min-height:44px; color:var(--wk-ink);
+  font:500 14px/1.45 var(--wk-sans); font-variant-numeric:tabular-nums;
+}
+.sd-week-list { display:grid; margin:10px 0 12px }
+#sd button.sd-week-day { width:100%; background:none; text-align:left; padding:10px 0; border:0; border-bottom:1px solid var(--wk-line,rgba(120,140,160,.22)) }
+.sd-week-day b { flex:none }
+#sd .sd-rt input[type=date] { width:min(185px,75%); text-align:start; padding-inline:10px }
+#sd [data-week-stage=dates] h3 { margin:20px 0 4px; font-size:15px }
+#sd [data-week-action=once] { width:100%; min-height:44px; margin:12px 0 }
+#sd [data-week-stage] [hidden] { display:none }
+.sd-week-day :is(small,span),.sd-week-rows small { font-size:13px; color:var(--wk-ink-2) }
+.sd-week-day small,.sd-week-rows small { flex:none; margin-inline-start:auto }
+.sd-week-field { border:0; margin:10px 0 0; padding:0; min-width:0 }
+.sd-week-field legend,.sd-week-summary { font:600 15px/1.45 var(--wk-sans); overflow-wrap:anywhere }
+.sd-week-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-top:8px }
+.sd-week-options.days { grid-template-columns:repeat(4,minmax(0,1fr)) }
+#sd .sd-week-options label { justify-content:center; cursor:pointer; gap:6px; border-radius:12px; background:var(--wk-surface-2); padding:3px }
+#sd .sd-week-options input { width:16px; height:16px; min-height:0; flex:none; margin:0; appearance:auto; accent-color:var(--wk-accent,currentColor) }
+#sd .sd-week-options label:has(:checked) { box-shadow:inset 0 0 0 1.5px var(--wk-accent,currentColor) }
+#sd .sd-week-rows { list-style:none; margin:10px 0; padding:4px 12px; border-radius:16px; background:var(--wk-surface-2) }
+.sd-week-rows time { font-weight:600; min-width:48px }
+.sd-week-rows span { overflow-wrap:anywhere }
+#sd [data-week-stage] :is(.sd-week-alert:not(:empty),.sd-p + .sd-p,.sd-week-summary + .sd-p) { margin-top:9px }
+#sd [data-week-stage] .sd-week-alert:not(:empty) { padding:9px 12px; background:var(--wk-surface-2); border-radius:12px; color:var(--wk-ink) }
+#sd [data-week-stage] .sd-link { display:block; margin:4px auto 0 }
+@media (max-width:355px) {
+  #sd [data-week-stage] { padding-inline:16px }
+  #sd .sd-week-options label { font-size:13px; gap:4px }
+  #sd .sd-week-options.days { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  #sd .sd-acts { padding-inline:12px }
+}
+
+/* Within a schedule review, only the optional time check has event rows. */
+#sd [data-week-stage] .sd-week-check { margin:10px 0 4px; width:100%; min-height:44px; background:var(--wk-surface-2); border-radius:12px }
+#sd .sd-week-events { list-style:none; margin:6px 0 12px; padding:0 }
+#sd .sd-week-events li { display:grid; grid-template-columns:auto 1fr; align-items:baseline; gap:4px 10px; padding:12px 0; border-bottom:1px solid var(--wk-line,rgba(120,140,160,.22)); font:500 14px/1.45 var(--wk-sans) }
+#sd .sd-week-events b { font-weight:600 }
+#sd .sd-week-events [data-impact="new"] b { color:var(--wk-accent,currentColor) }
+#sd .sd-week-events time { text-align:end; font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+#sd .sd-week-events small { grid-column:1/-1; font-size:13px; color:var(--wk-ink-2) }
+@media(max-width:355px) {
+  #sd .sd-week-events li { grid-template-columns:1fr }
+  #sd .sd-week-events time { text-align:start }
+}

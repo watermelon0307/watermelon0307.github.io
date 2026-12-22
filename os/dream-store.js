@@ -4,6 +4,7 @@
  * 資料：localStorage「warmth.dream.v1」（每個身分各一份：yw-idn.js 自動加前綴；雲端存檔會一起帶走）
  *   { v:1,
  *     dreams:[{ id, cid, cname, at, upd, title, wall, level, len, demo,
+ *               roleStamp:{ v, born, revision, profile }（新線與重新授權時核對原角色、帳號與身分）,
  *               world:{ tpl, name, desc, me, ta, open, style },
  *               msgs:[{ id, r:'u'|'a', t, at, demo（示範模式的內建句）, alt（上一個版本）, alts:[其他版本，新→舊] }],
  *               from:{ id, n }（從哪個夢的第幾句分出來的分支）, seen（上次換到這條世界線的時間；只給清單標「上次在這裡」，不算活動）,
@@ -13,7 +14,7 @@
  *               mhist:[{ saga, rel, at }]（換掉之前的經歷與關係，新→舊，最多 MEMO_HIST 份）,
  *               persona:{ ver, verName, mix, mixName, at }（這條線的 TA 用哪個性格版本／人格調配：'chat'＝跟著聊天、'none'＝不用人格調配、其他＝那個版本或槽的 id） }],
  *     other:[讀不懂的舊項目，原樣留著],
- *     mem:{ 角色id:[{ id, at, name, me, ta, gist, turns }] }（TA 隱約記得的夢，最多 3 個、14 天內） }
+ *     mem:{ 角色id:[{ id, at, name, me, ta, gist, turns, lineAt, wakeAt, roleStamp }] }（TA 隱約記得的夢，最多 3 個、14 天內） }
  * 封存：localStorage「warmth.dream.archive.v1」＝{ v:1, dreams:[同上，多一個 arc＝封存的時間] }（同一個身分、也跟雲端存檔走）
  * 讀不懂的存檔（JSON 壞掉）在覆寫前先原樣搬到「warmth.dream.broken.v1」。
  *
@@ -45,7 +46,13 @@
   }
   function LS() {
     var a = ADB();
-    if (a) { try { if (a.where() === 'db') return a.storage; } catch (e) { /* 資料庫讀不到：照舊 localStorage（where() 會記原因） */ } }
+    // The old browser copy may still contain a revoked permission.
+    // Use it only after the host positively identifies it as authoritative.
+    if (a) {
+      var mode=a.where();
+      if (mode==='db') return a.storage;
+      if (mode!=='ls') throw Error('無法核對夢境存檔');
+    }
     return root.localStorage;
   }
   function okDream(d) { return !!(d && d.id && d.cid && d.world && Array.isArray(d.msgs)); }
@@ -95,6 +102,34 @@
     try { LS().setItem(KEY, JSON.stringify(db)); } catch (e) { var r = fail(e, db); r.over = o.over; r.count = o.count; r.long = o.long; return r; }
     return { ok: true, over: o.over, count: o.count, long: o.long, quota: false, error: '', db: db };
   }
+  // A failed save is an exportable draft, never permission to overwrite a
+  // newer grant, a different role or a more recent story on manual retry.
+  function prepareRetry(pending) {
+    try {
+      if (!pending) return null;
+      var host=ADB(), store=LS(), owners=Array.from(new Set(pending.dreams.map(function(d){return d.cid;})));
+      function epoch() {
+        var key=host?.retryKey?.();
+        if (key===null || (host?.roleScope && !key)) return null;
+        return JSON.stringify([key,owners.map(scope)]);
+      }
+      var token=epoch(), main=store.getItem(KEY), archive=store.getItem(AKEY);
+      if (!token) return null;
+      return function () {
+        var stale={ok:false,error:'stale'};
+        try {
+          if (host!==ADB() || store!==LS() || token!==epoch() || main!==store.getItem(KEY) ||
+              archive!==store.getItem(AKEY)) return stale;
+          var before=parse(main).v?.mem||{}, after=pending.mem||{};
+          var result=save(pending);
+          if (result.ok) new Set(Object.keys(before).concat(Object.keys(after))).forEach(function(cid){
+            if (JSON.stringify(before[cid])!==JSON.stringify(after[cid]))changed(cid);
+          });
+          return result;
+        } catch (e) { return stale; }
+      };
+    } catch (e) { return null; }
+  }
   function status(db) { return overOf(db ? clean(db) : load()); }
   function newId(p) { return (p || 'dr_') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function clip(s, n) { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n) + '…' : s; }
@@ -127,6 +162,7 @@
     ar.dreams = moved.map(function (d) { return uniq(d, have); }).concat(ar.dreams);
     var r = both({ k: AKEY, v: JSON.stringify(ar), old: a0.v }, { k: KEY, v: JSON.stringify(db), old: m0.v });
     if (r) { r.moved = 0; return r; }
+    new Set(moved.map(function(d){return d.cid;})).forEach(changed);
     var o = overOf(db);
     return { ok: true, moved: moved.length, over: o.over, count: o.count };
   }
@@ -146,6 +182,7 @@
     db.dreams.sort(function (a, b) { return (b.upd || b.at) - (a.upd || a.at); });
     var r = both({ k: KEY, v: JSON.stringify(db), old: m0.v }, { k: AKEY, v: ar.dreams.length ? JSON.stringify(ar) : null, old: a0.v });
     if (r) { r.moved = 0; return r; }
+    new Set(moved.map(function(d){return d.cid;})).forEach(changed);
     var o = overOf(db);
     return { ok: true, moved: moved.length, over: o.over, count: o.count };
   }
@@ -184,7 +221,8 @@
   // 回傳 { cid, count, lines:[{ id, name, tpl, kind, n, upd, seen, from, depth, … }], cur（上次在哪一條）, archived（封存了幾條） }
   function lines(cid, db) {
     db = db ? clean(db) : load();
-    var mine = db.dreams.filter(function (d) { return d.cid === cid; }), has = {}, kids = {}, roots = [], out = [], seen = {};
+    var owner=scope(cid), own=function(d){return d.cid===cid && sameRole(d.roleStamp,owner,d.at);};
+    var mine = db.dreams.filter(own), has = Object.create(null), kids = Object.create(null), roots = [], out = [], seen = Object.create(null);
     mine.forEach(function (d) { has[d.id] = 1; });
     mine.forEach(function (d) { var p = d.from && d.from.id; if (p && has[p] && p !== d.id) (kids[p] = kids[p] || []).push(d); else roots.push(d); });
     var by = function (a, b) { return act(b) - act(a); };
@@ -194,14 +232,15 @@
     mine.slice().sort(by).forEach(function (d) { walk(d, 0); });   // 分支互相指來指去（雲端合併等）：一條都不漏
     var cur = null;
     out.forEach(function (l) { if (!cur || Math.max(l.seen, l.upd) > Math.max(cur.seen, cur.upd)) cur = l; });
-    var arc = 0; try { arc = loadArchive().dreams.filter(function (d) { return d.cid === cid; }).length; } catch (e) { arc = 0; }
+    var arc = 0; try { arc = loadArchive().dreams.filter(own).length; } catch (e) { arc = 0; }
     return { cid: cid, count: out.length, lines: out, cur: cur, archived: arc };
   }
   // 有世界線的角色（「我的夢」上方的角色列）：[{ cid, cname, count, upd }]，最近有動的在前
   function cast(db) {
     db = db ? clean(db) : load();
-    var m = {}, list = [];
+    var m = Object.create(null), list = [];
     db.dreams.forEach(function (d) {
+      if (!linked(d)) return;
       var x = m[d.cid]; if (!x) { x = m[d.cid] = { cid: d.cid, cname: String(d.cname || ''), count: 0, upd: 0 }; list.push(x); }
       x.count++; if (act(d) >= x.upd) { x.upd = act(d); if (d.cname) x.cname = String(d.cname); }
     });
@@ -210,7 +249,7 @@
   // 換到這條線：只記「上次在這條」（seen），不改 upd、不動任何一句；存不進去（空間滿了）也照樣能打開，只是下次不會記得
   function mark(id) {
     var db = load(), d = db.dreams.filter(function (x) { return x.id === id; })[0];
-    if (!d) return { ok: false, quota: false, error: 'gone' };
+    if (!d || !linked(d)) return { ok: false, quota: false, error: 'gone' };
     return save(db, d);
   }
   function markSeen(db, d) {
@@ -253,7 +292,7 @@
       if (v && String(v.text || '').length > lim[keys[i]]) return { ok: false, quota: false, error: 'long', field: keys[i], max: lim[keys[i]], n: String(v.text).length };
     }
     var db = load(), d = findIn(db, id);
-    if (!d) return { ok: false, quota: false, error: health || 'gone' };
+    if (!d || !linked(d)) return { ok: false, quota: false, error: health || 'gone' };
     var now = Date.now(), old = { saga: memoPart(d.saga, SAGA_MAX), rel: memoPart(d.rel, REL_MAX) }, changed = false, moved = false;
     keys.forEach(function (k) {
       var v = patch[k], nv = v && String(v.text || '').trim() ? { text: String(v.text).trim(), upto: Math.max(0, Math.min(d.msgs.length, +v.upto || 0)), at: now, by: v.by === 'user' ? 'user' : 'ai' } : null;
@@ -279,7 +318,7 @@
   // 換回第 k 份舊版本：現在這份放回舊版本裡（不丟）
   function undoMemo(id, k) {
     var db = load(), d = findIn(db, id);
-    if (!d) return { ok: false, quota: false, error: health || 'gone' };
+    if (!d || !linked(d)) return { ok: false, quota: false, error: health || 'gone' };
     var h = Array.isArray(d.mhist) ? d.mhist.slice() : [], pick = h[k];
     if (!pick) return { ok: false, quota: false, error: 'gone' };
     h.splice(k, 1);
@@ -294,7 +333,7 @@
   // 這條線的 TA 用哪個人格：p＝{ ver, verName, mix, mixName }（ver：'chat' 或性格版本 id；mix：'chat'／'none' 或人格調配槽 id）
   function setPersona(id, p) {
     var db = load(), d = findIn(db, id);
-    if (!d) return { ok: false, quota: false, error: health || 'gone' };
+    if (!d || !linked(d)) return { ok: false, quota: false, error: health || 'gone' };
     var s = function (v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n); };
     d.persona = { ver: s(p && p.ver, 40) || 'chat', verName: s(p && p.verName, 24), mix: s(p && p.mix, 40) || 'none', mixName: s(p && p.mixName, 24), at: Date.now() };
     d.upd = Date.now();
@@ -332,31 +371,159 @@
     });
   }
 
-  // 醒來時勾了「讓 TA 隱約記得」：記一筆（同一個夢只留一筆）。示範模式寫的小記不記
-  function remember(d, gist) {
-    if (!d || (d.woke && d.woke.demo)) return { ok: false, quota: false, error: 'demo' };
-    var db = load(), cid = d.cid, list = (db.mem[cid] || []).filter(function (m) { return m.id !== d.id; });
-    list.unshift({ id: d.id, at: Date.now(), name: clip(d.world.name, 20), me: clip(d.world.me, 40), ta: clip(d.world.ta, 40), gist: clip(gist, 160), turns: 0 });
-    db.mem[cid] = list.slice(0, KEEP);
-    return save(db);
+  // A dream is owned by its save, not by whichever character reuses
+  // its old id. Standalone archives have no live profile to attach to.
+  function scope(id) {
+    try {
+      var a = ADB();
+      if (a && typeof a.roleScope === 'function') return a.roleScope(id) || null;
+      if (root.YWVecMemApp || (root.top && root.top.YWVecMemApp)) return null;
+      return undefined;
+    } catch (e) { return null; }
   }
-  function forget(cid, id) {
-    var db = load(); if (!db.mem[cid]) return { ok: true };
-    db.mem[cid] = db.mem[cid].filter(function (m) { return m.id !== id; });
-    if (!db.mem[cid].length) delete db.mem[cid];
-    return save(db);
+  function sameRole(stamp, owner, at) {
+    if (owner === undefined) return true;
+    if (!owner) return false;
+    if (stamp === undefined) return !owner.revision && Number.isSafeInteger(at) && at >= owner.born;
+    return !!(stamp && stamp.v === 1 && stamp.profile === owner.profile &&
+      stamp.born === owner.born && stamp.revision === owner.revision);
   }
-  function remembered(cid, id) { return (load().mem[cid] || []).some(function (m) { return m.id === id; }); }
+  function linked(d, character) {
+    if (!d || !d.cid) return false;
+    var owner = scope(d.cid);
+    if (character && (character.id !== d.cid || (owner && character.createdAt !== owner.born))) return false;
+    return sameRole(d.roleStamp,owner,d.at);
+  }
+  function attach(d, character) {
+    if (!d || character?.id !== d.cid) return false;
+    var owner = scope(d.cid);
+    if (owner === undefined) return true;
+    if (!owner || character.createdAt !== owner.born ||
+        (d.roleStamp!==undefined && !sameRole(d.roleStamp,owner,d.at))) return false;
+    d.roleStamp = owner;
+    return true;
+  }
+  function fragments(db,cid) {
+    return Object.prototype.hasOwnProperty.call(db.mem,cid) && Array.isArray(db.mem[cid]) ? db.mem[cid] : [];
+  }
+  function putFragments(db,cid,list) {
+    if (list.length) Object.defineProperty(db.mem,cid,{configurable:true,enumerable:true,writable:true,value:list});
+    else delete db.mem[cid];
+  }
+  function activeFragment(db,cid,m,owner,now) {
+    if (!m || typeof m.id !== 'string' || !Number.isSafeInteger(m.at) || m.at>now ||
+        now-m.at>=DAYS*86400000 || m.gist===DEMO_GIST || !sameRole(m.roleStamp,owner,m.at)) return false;
+    if (owner===undefined) return true;
+    // Only the matching live line can supply the grant. Resuming the same
+    // story moves the approved wake-up note to wakes, without copying it.
+    var matches=db.dreams.filter(function (d) { return d.id===m.id; });
+    return sourceMatches(cid,m,owner,matches.length===1 && matches[0]);
+  }
+  function sourceMatches(cid,m,owner,d) {
+    if (!d || d.cid!==cid || !sameRole(d.roleStamp,owner,d.at) || !d.world ||
+        clip(d.world.name,20)!==m.name || clip(d.world.me,40)!==m.me || clip(d.world.ta,40)!==m.ta ||
+        (m.lineAt!==undefined && d.at!==m.lineAt)) return false;
+    var note=d.woke || (Array.isArray(d.wakes) && d.wakes[d.wakes.length-1]);
+    return !!(note && !note.demo && (!d.woke || note.keep===true) &&
+      (m.wakeAt===undefined || note.at===m.wakeAt) && clip(note.ta||note.text,160)===m.gist);
+  }
+  // Shared validation for the permission sheet and chat. No prompt
+  // counter or seen time is changed while reviewing permissions.
+  function grantStatus(cid,m,owner,row,now) {
+    if (!owner || !m || !m.id || !Number.isSafeInteger(m.at) || m.gist===DEMO_GIST ||
+        !sameRole(m.roleStamp,owner,m.at) || !sourceMatches(cid,m,owner,row?.d)) return 'unmatched';
+    if (m.at>now) return 'clock';
+    if (now-m.at>=DAYS*86400000) return 'expired';
+    return row.archived ? 'archived' : 'ready';
+  }
+  // Stage the source's keep flag and the exact fragment together. Callers
+  // commit this copy once, so a failed write never changes just one side.
+  function stageShare(db,d,enable) {
+    if (!d || !d.cid || !d.id || !db.dreams.includes(d)) return false;
+    var cid=d.cid, list=fragments(db,cid).filter(function(m){return m && m.id!==d.id;});
+    if (enable) {
+      var owner=scope(cid);
+      if (!sameRole(d.roleStamp,owner,d.at) || !d.woke || d.woke.demo || !d.world) return false;
+      var entry={id:d.id,at:Date.now(),name:clip(d.world.name,20),me:clip(d.world.me,40),ta:clip(d.world.ta,40),
+        gist:clip(d.woke.ta||d.woke.text,160),turns:0,grant:newId('dg_'),lineAt:d.at,wakeAt:d.woke.at};
+      if (!entry.gist || entry.gist===DEMO_GIST) return false;
+      if (owner) entry.roleStamp=d.roleStamp=owner;
+      list.unshift(entry);
+    }
+    if (d.woke) d.woke.keep=!!enable;
+    putFragments(db,cid,list.slice(0,KEEP));
+    return true;
+  }
+  function changed(cid) {
+    try { ADB()?.revokeMemory?.(cid); } catch (e) { /* commit already completed */ }
+  }
+  function setKeep(d,enable) {
+    if (!d || !d.woke || (enable && d.woke.demo)) return {ok:false,error:'demo'};
+    var db=load(), item=db.dreams.find(function(x){return x.id===d.id;});
+    if (health || !item || item.cid!==d.cid || item.at!==d.at || JSON.stringify(item.roleStamp)!==JSON.stringify(d.roleStamp) ||
+        JSON.stringify(item.woke)!==JSON.stringify(d.woke) ||
+        !stageShare(db,item,enable)) return {ok:false,error:'stale'};
+    item.upd=Date.now();
+    var result=save(db);
+    if (result.ok) changed(d.cid);
+    return result;
+  }
+  function remember(d) { return setKeep(d,true); }
+  function forget(cid,id) {
+    var db=load();
+    if (health) return {ok:false,error:health};
+    if (!fragments(db,cid).some(function(m){return m && m.id===id;})) return {ok:true};
+    var d=db.dreams.find(function(x){return x.id===id && x.cid===cid;});
+    if (d) stageShare(db,d,false);
+    else putFragments(db,cid,fragments(db,cid).filter(function(m){return m && m.id!==id;}));
+    var result=save(db);
+    if (result.ok) changed(cid);
+    return result;
+  }
+  function shares(cid) {
+    try {
+      var slice=ADB()?.shareSlice?.(cid);
+      if (slice!==undefined) return slice;
+      var db=load();
+      return health ? null : db;
+    } catch (e) { return null; }
+  }
+  function remembered(cid,id) {
+    var owner=scope(cid), db=owner!==null && shares(cid);
+    return !!db && fragments(db,cid).some(function(m){return m && m.id===id && activeFragment(db,cid,m,owner,Date.now());});
+  }
 
-  // ---------- 給主線聊天的提示（外殼的 Vi.actionNote 每次回覆前呼叫） ----------
+  // ---------- 給主線聊天的提示（限已核對的一對一主線） ----------
   function ago(t) { var h = Math.max(1, Math.round((Date.now() - t) / 3600000)); return h < 20 ? '昨晚' : h < 48 ? '前幾天' : Math.round(h / 24) + ' 天前'; }
-  function note(character) {
-    var id = character && (character.id || character);
-    if (!id || typeof id !== 'string') return '';
-    var db = load(), list = (db.mem[id] || []).filter(function (m) { return Date.now() - m.at < DAYS * 86400000; });
-    if (!list.length) { if (db.mem[id]) { delete db.mem[id]; save(db); } return ''; }
-    var use = list.filter(function (m) { return m.gist !== DEMO_GIST; });   // 舊版示範模式的固定句留在存檔裡，但不注入
-    if (!use.length) return '';
+  // A chat may wait for other context or a model slot. Re-check the selected
+  // grants at dispatch, continuation and save boundaries, excluding only
+  // the soft mention counter. A later re-share is a different permission.
+  function selection(character) {
+    var id=character && (character.id || character);
+    if (!id || typeof id!=='string') return null;
+    var owner=scope(id);
+    if (owner && ADB()?.promptAllowed?.(id)===false) return null;
+    if (owner===null || (typeof character==='object' && (!owner || character.createdAt!==owner.born))) return null;
+    var db=shares(id), now=Date.now();
+    if (!db) return null;
+    var list=fragments(db,id);
+    if (list.length>KEEP || new Set(list.map(function(m){return m && m.id;})).size!==list.length) return null;
+    var use=list.filter(function(m){return activeFragment(db,id,m,owner,now);}).slice(0,2);
+    if (!use.length) return null;
+    var key=JSON.stringify([owner,use.map(function(m){return [m.id,m.at,m.grant,m.lineAt,m.wakeAt,m.name,m.me,m.ta,m.gist];})]);
+    return {db:db,use:use,key:key};
+  }
+  function countUse(pick) {
+    var use=pick.use,db=pick.db;
+    if (!use.some(function(m){return (m.turns||0)<3;})) return true;
+    if (typeof db.advance==='function') return db.advance(use.map(function(m){return m.id;}));
+    use.forEach(function(m){m.turns=Math.min(3,(Number(m.turns)||0)+1);});
+    return save(db).ok;
+  }
+  function prompt(character,immediate) {
+    var pick=selection(character);
+    if (!pick) return null;
+    var use=pick.use,key=pick.key;
     var t = '\n【隱約記得的夢】你最近做過' + (use.length > 1 ? '幾個' : '一個') + '和對方有關的夢。夢不是真的發生過的事，你只記得零碎的片段和感覺，細節很模糊：';
     var fresh = false;
     use.slice(0, 2).forEach(function (m) {
@@ -366,17 +533,32 @@
     t += fresh
       ? '\n可以在聊天自然的時候提一下（例如「我好像夢到你了…」），照你的個性說，提一次就好，不要硬塞進每一句；對方問起再多說一點，但不要把夢裡的身分或事情當成現實。'
       : '\n平常不用主動提；對方聊到夢、或問起時，可以說你好像夢過，記得的只有片段。';
-    use.forEach(function (m) { m.turns = (m.turns || 0) + 1; });
-    db.mem[id] = list; save(db);
-    return t;
+    // Synchronous consumers have no gap between verification and use.
+    if (immediate) return countUse(pick) ? {text:t} : null;
+    var counted=false;
+    return {text:t,
+      until:Math.min.apply(null,use.map(function(m){return m.at+DAYS*86400000;})),
+      current:function(dispatch){
+        var freshPick=selection(character);
+        if (!freshPick || freshPick.key!==key) return false;
+        if (dispatch && !counted) {
+          if (!countUse(freshPick)) return false;
+          counted=true;
+        }
+        return true;
+      }};
+  }
+  function note(character) {
+    var grant=prompt(character,true);
+    return grant ? grant.text : '';
   }
 
   // ---------- 存在哪：資料庫或 localStorage（index.app.js 的 ywDreamStore） ----------
-  function where() { var a = ADB(); if (!a) return 'ls'; try { return a.where(); } catch (e) { return 'ls'; } }
+  function where() { var a = ADB(); if (!a) return 'ls'; try { return a.where(); } catch (e) { return 'unknown'; } }
   function info() {
     var a = ADB();
     if (!a) return { where: 'ls', err: '', moved: null, stay: false, db: null, local: null, none: true };
-    try { return a.info(); } catch (e) { return { where: 'ls', err: '讀不到資料庫：' + String(e && e.message || e).slice(0, 80), moved: null, stay: false, db: null, local: null }; }
+    try { return a.info(); } catch (e) { return { where: 'unknown', err: '讀不到資料庫：' + String(e && e.message || e).slice(0, 80), moved: null, stay: false, db: null, local: null }; }
   }
   function call(name, arg) {
     var a = ADB();
@@ -387,9 +569,10 @@
   // 搬家前那一份的原文（給「先存成檔案」）：{ main, archive }，讀不到＝null
   function localRaw() { try { var L = root.localStorage; return { main: L.getItem(KEY), archive: L.getItem(AKEY) }; } catch (e) { return null; } }
 
-  root.YWDream = { v: 1, KEY: KEY, AKEY: AKEY, BKEY: BKEY, MAXD: MAXD, MAXM: MAXM, load: load, save: save, status: status, health: function () { return health; }, newId: newId, clip: clip,
+  root.YWDream = { v: 1, KEY: KEY, AKEY: AKEY, BKEY: BKEY, MAXD: MAXD, MAXM: MAXM, load: load, save: save, prepareRetry: prepareRetry, status: status, health: function () { return health; }, newId: newId, clip: clip,
     loadArchive: loadArchive, archive: archive, oldest: oldest, restore: restore, dropArchived: dropArchived, exportData: exportData,
-    fit: fit, ask: ask, remember: remember, forget: forget, remembered: remembered, note: note,
+    linked: linked, attach: attach, grantStatus: grantStatus, shareDays:DAYS, stageShare: stageShare, setKeep: setKeep, changed: changed,
+    fit: fit, ask: ask, remember: remember, forget: forget, remembered: remembered, note: note, prompt: prompt,
     KINDS: KINDS, lines: lines, cast: cast, mark: mark,
     SAGA_MAX: SAGA_MAX, REL_MAX: REL_MAX, MEMO_HIST: MEMO_HIST, memoOf: memoOf, setMemo: setMemo, undoMemo: undoMemo, setPersona: setPersona,
     where: where, info: info, move: move, storage: LS, localRaw: localRaw,

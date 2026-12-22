@@ -13,12 +13,15 @@ function section(a,b){
 const timers=new Map();
 let serial=0;
 const api=vm.createContext({
-  AbortController,DOMException,
+  AbortController,DOMException,E7:new WeakMap(),
   setTimeout(fn,ms){timers.set(++serial,{fn,ms});return serial;},
   clearTimeout(id){timers.delete(id);},
   Ye:day=>day, zA:(_,id)=>({id,data:{}}),st:JSON.parse
 });
 vm.runInContext(section('const ywGate =','// A conversation can have more than one provider')+
+  section('function Go(e) {','const ywKinOff =')+
+  section('function ywSessionOwner(){','\n}')+'\n}\n'+
+  section('function ywBurstCurrent(e) {','function ywBurstWaiting(')+
   section('const VZ = new WeakMap();','function BNA(')+';globalThis.gate=ywGate;globalThis.isPriority=ywPri;',api);
 const {gate,Wo}=api;
 const service='local-one', other='local-two';
@@ -103,7 +106,16 @@ assert.deepEqual(Object.keys(gate.n),[]);
 assert.deepEqual(Object.keys(gate.q),[]);
 assert.equal(api.isPriority({purpose:'task'}),false);
 assert.equal(api.isPriority({purpose:'chat'}),true);
-console.log('✓ day requests share a single reservation, retain cancellation, stay isolated and release their queue');
+const late=Wo(app,'actor-after-reset',day,{live:true});
+api.UhA(app);
+await assert.rejects(late,{scheduleStatus:409});
+assert.equal(rows.has('actor-after-reset'),false);
+api.ywLock={writable:()=>false};
+await assert.rejects(Wo(app,'actor-read-only',day,{live:true}),{scheduleStatus:409});
+assert.equal(rows.has('actor-read-only'),false);
+assert.deepEqual(writes,['actor-a','actor-b']);
+assert.equal(timers.size,0);
+console.log('✓ day requests share a single reservation, retain cancellation, check the writable save and release their queue');
 
 // ── L3（2026-12-17）：「TA 現在在做什麼」只有一個來源 ──
 // /inner（CyA）的 schedule、/schedule 的 now、主畫面 peek 的 sim 都從同一份存好的行程和生活模擬來，切出真的函式在 vm 裡跑。
@@ -119,7 +131,7 @@ console.log('✓ day requests share a single reservation, retain cancellation, s
     assert.ok(from>=0,'找不到 '+head);
     return src.slice(from,src.indexOf('\n',from));
   }
-  const names=['Fs','Ye','Bg','p7','fg','gJ','ywDayRaw','ywDayRows','ywDayPublic','ywDayError','ywDayRevision','ywDayGuard',
+  const names=['Fs','Ye','Bg','p7','fg','gJ','ES','lJ','WhA','FF','ywDayRaw','ywDayRows','ywDayPublic','ywDayError','ywDayRevision','ywDayGuard',
     'ywSchedView','ywNowSched','ywNowSchedSafe','ywNowSim','hAA','bn','CyA'];
   const NOW=new Date(2026,11,17,10,30), TODAY='2026-12-17', T=NOW.getTime();
   const daily=new Map(), inner=new Map();
@@ -129,7 +141,7 @@ console.log('✓ day requests share a single reservation, retain cancellation, s
     Lo:{createHash:()=>({update:(s)=>({digest:()=>'h'+String(s).length})})},
     st:(s,d)=>{try{return JSON.parse(s);}catch{return d;}},
     zA:(_,id)=>id==='gone' ? null : {id,name:'測試',kind:'custom',data:{}},
-    ba:()=>allowed,
+    ba:()=>allowed,uS:()=>undefined,
     hc:(ch)=>ch.kind!=='npc',
     Hm:(_,id)=>inner.get(id) ?? null,
     _m:(s)=>s ? JSON.parse(s) : null,
@@ -141,7 +153,7 @@ console.log('✓ day requests share a single reservation, retain cancellation, s
       now:T,t:{life:{actions:{walk:{label:'散步',emoji:''}},energyMax:10,needMax:1},interests:{},dream:{}},ch:{id:'a',data:{}},sleep:()=>({presence:'free'})}} : null,
     Dg:()=>TODAY, LS:()=>[], Ym:[], Tm:()=>false, n$:()=>false, _F:'夢', TwA:'',
   });
-  vm.runInContext(names.map(fnSrc).join('\n')+'\n'+constLine('const ywNowSimMaxMs')+'\n'+constLine('const nZ = ')+
+  vm.runInContext(names.map(fnSrc).join('\n')+'\n'+constLine('const y3 = ')+ '\n'+constLine('const ywNowSimMaxMs')+'\n'+constLine('const nZ = ')+
     '\nglobalThis.out={ywSchedView,ywNowSched,ywNowSim,CyA};',box);
   const {ywSchedView,ywNowSched,ywNowSim,CyA}=box.out;
   const tuning={inner:{life:{actions:{walk:{label:'散步',emoji:'🚶'},rest:{label:'休息',emoji:''}}}}};
@@ -162,6 +174,7 @@ console.log('✓ day requests share a single reservation, retain cancellation, s
   const view=await ywSchedView(app,'a',lock,'',null,{peek:true});
   const row=view.today.find(r=>r.time===view.now);
   assert.equal(view.now,'09:00');
+  assert.equal(view.resting,false);
   const want={time:row.time,activity:row.activity,place:row.place,busy:row.busy};
   assert.deepEqual({...ywNowSched(app,ch('a'))},want);
   assert.deepEqual({...(await CyA(app,'a')).schedule},want);
@@ -174,7 +187,7 @@ console.log('✓ day requests share a single reservation, retain cancellation, s
   // 2. 關係還沒到（/schedule locked）：三個地方都沒有
   allowed=false;
   const locked=await ywSchedView(app,'a',lock,'',null,{peek:true});
-  assert.ok(locked.locked); assert.equal(locked.now,null); assert.equal(locked.sim,null);
+  assert.ok(locked.locked); assert.equal(locked.now,null); assert.equal(locked.resting,null); assert.equal(locked.sim,null);
   assert.equal(ywNowSched(app,ch('a')),null);
   assert.equal((await CyA(app,'a')).schedule,null);
   allowed=true;

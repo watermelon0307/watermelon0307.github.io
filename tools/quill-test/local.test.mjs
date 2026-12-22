@@ -108,6 +108,35 @@ test('a lost receipt never causes an implicit second offer, including after relo
   assert.equal((await s.retry()).id,key);
   assert.equal(calls.filter(([k])=>k==='studio_offer').length,1);
 });
+test('a lost media acknowledgement leaves a nonce only, even before suspension',async t=>{
+  let found=false;
+  const {s,calls,db}=await setup(t,async name=>{
+    if(name==='studio_lookup')return found?{...ack,received:true}:{received:false};
+    throw fault('NET');
+  });
+  await assert.rejects(s.send('sample',{p_id:key,p_op:'post',p_bytes:'PRIVATE_CLIP'}),/NET/);
+  const nonce=calls[0][1].p_nonce;
+  assert.deepEqual(s.pending,{nonce});
+  assert(!JSON.stringify([...db.data]).includes('PRIVATE'));
+  await assert.rejects(s.retry(),/NO_RECEIPT/);
+  assert.deepEqual(s.pending,{nonce});
+  found=true;
+  assert.equal((await s.lookup()).id,key);
+  assert.equal(calls.filter(([k])=>k==='studio_sample').length,1);
+  assert.equal(db.data.size,0);
+});
+test('suspend discards media and an obsolete result cannot reopen a preview',async t=>{
+  let release;
+  const {s,calls}=await setup(t,()=>new Promise(r=>{release=r;}));
+  const wait=s.send('sample',{p_id:key,p_bytes:'PRIVATE_CLIP'});
+  assert.equal(s.pending.args.p_bytes,'PRIVATE_CLIP');
+  s.pause();
+  assert.deepEqual(s.pending,{nonce:calls[0][1].p_nonce});
+  release(ack);
+  await assert.rejects(wait,/RETIRED/);
+  assert.equal(s.data,null);
+  assert(!s.pending.args);
+});
 test('a retry checks for completion and keeps the original confirmed command',async t=>{
   let attempts=0;
   const {s,calls}=await setup(t,async name=>{
@@ -150,4 +179,26 @@ test('fresh server acknowledgement required before creating a personal copy',asy
   await assert.rejects(m.save(W,s,doc,uuid(),'測試'),/CHANGED/);
   await assert.rejects(m.save(W,s,doc,uuid(),'測試'),/ACCESS/);
   assert(!s.data&&!s.pending);
+});
+
+test('shared direction controls are enumerated, require a fresh opt-in, and never negotiate a silent downgrade',async t=>{
+  const {s}=await setup(t,()=>({v:1,people:[friend]}));
+  const stage=script(),row={kind:'stage',id:key,rev:1,title:'城市',script:stage};
+  const body=YWStage.production(stage,[{...YWStage.visual('s1'),air:'leaves',sound:'surf'}]);
+  const calls=[];
+  const W={api:async url=>{calls.push(url);return url.endsWith('?cues=1')?{...row,script:body}:row;}};
+  const plain=await m.read(W,key),directed=await m.read(W,key,true);
+  const all=m.fields(directed);
+  assert.equal([...all.keys()].filter(k=>/^(cue|figure)\./.test(k)).length,18);
+  assert(!m.fields(plain).has('cue.0.sound'));
+  assert.equal(m.proposal(directed,all.get('cue.0.sound'),'breeze').p_new,'breeze');
+  assert.equal(m.proposal(directed,all.get('figure.0.0'),'bell').p_old,'none');
+  assert.throws(()=>m.proposal(directed,all.get('cue.0.air'),'snow;url(data:...)'),/FIELD/);
+  assert.deepEqual(m.invitation(directed,friend,row.title).p_body,body);
+  await m.recheck(W,s,directed,friend);
+  assert.deepEqual(calls,[m.sourceBase+'/'+key,m.sourceBase+'/'+key+'?cues=1',m.sourceBase+'/'+key+'?cues=1']);
+  body.cues.s1.sound='chimes';
+  await assert.rejects(m.recheck(W,s,directed,friend),/file_changed/);
+  await assert.rejects(m.read({api:async()=>row},key,true),/file_changed/);
+  await assert.rejects(m.read({api:async()=>({...row,script:body})},key),/file_changed/);
 });

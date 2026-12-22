@@ -14,6 +14,9 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { DatabaseSync } from 'node:sqlite';
 import { A } from './angel-test-db.mjs';
+import { createHash } from 'node:crypto';
+import { openFinder } from '../../os/finder/catalog.mjs';
+import assert from 'node:assert/strict';
 
 const ROOT = new URL('../../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
@@ -444,11 +447,84 @@ try {
     const doneUid = `pl_daily-${L(12, 18, 7, 30)}@yuwen`;
     ok(oldU.length > 10 && oldU.filter((u) => u !== doneUid).every((u) => newU.has(u)), `舊匯出的 ${oldU.length} 筆 UID 新的都有（已經訂閱的手機不會整批重建）`, oldU.filter((u) => !newU.has(u)));
     ok(oldU.includes(doneUid) && !newU.has(doneUid), '唯一的差別：那天已經打過卡的計畫，新的不再跳提醒');
+    const privateId='td_note_restore_'+'a'.repeat(40);
+    seed(db,'todos',{id:privateId,title:'舊版待辦副本',note:'私人筆記',due_at:L(12,18,10),created_by:'user',created_at:L(12,1)});
+    const personal=all(e,{from:F.Ye(a),to:F.Ye(b),src:Q.src.join(','),open:true});
+    ok(ids(personal).includes('todo:'+privateId),'個人行事曆可以看見取回的待辦日期');
+    eq(F.ywLifeCalIcs(e),ics,'舊版待辦副本即使保留日期，也不改變自動訂閱內容');
     // 沒有 YWTaPhone（腳本沒載入）：API 回 503、.ics 回 null（路由回 503），不會回一份少東西的行事曆
     const keep = S.YWTaPhone;
     S.YWTaPhone = undefined;
     eq([cal(e).status, F.ywLifeCalIcs(e)], [503, null], 'yw-taphone.js 沒載入：503，不給少東西的行事曆');
     S.YWTaPhone = keep;
+  }
+
+  section('七天的預覽按天取前十二筆，完整筆數與其他分頁互不影響');
+  {
+    const db=mkDb(), e=env(db), call=q=>F.ywLifeCalRoute(e,{req:{query:()=>q},json:(body,status=200)=>({body,status})});
+    const add=(id,day)=>seed(db,'todos',{id,title:'野餐',due_at:L(12,day,8),created_by:'user',created_at:L(12,1)});
+    for(let i=0;i<3027;i++)add('td_a'+String(i).padStart(4,'0'),17);
+    add('td_z',23);
+    const args={from:'2026-12-17',to:'2026-12-23',src:'todo',limit:'300'};
+    const w=call({...args,summary:'week'}).body;
+    eq([w.total,w.items.length,w.next,w.items[11].id,w.items[12].id],[3028,13,null,'todo:td_a0011','todo:td_z'],'第一天 3027 筆，第七天仍有預覽');
+    eq(w.dayCounts,{'2026-12-17':3027,'2026-12-23':1},'每天都有正確總數');
+    const page=call({...args,summary:'counts'}).body;
+    eq([page.total,page.items.length,page.dayCounts,!!page.next],[3028,300,w.dayCounts,true],'整週筆數能和原本的分頁並用');
+    const ordinary=call({...args,finder:true,dayCounts:true,weekPreview:true,all:'1'}).body;
+    eq([ordinary.items.length,ordinary.dayCounts,ordinary.next],[300,undefined,page.next],'一般請求不能取用搜尋專用的全量資料');
+    eq(call({...args,summary:'week',after:page.next}).status,400,'週預覽不可搭配其他分頁');
+    eq(call({...args,summary:'week',to:'2026-12-24'}).status,400,'週預覽最多七天');
+    eq(F.ywLifeCalendar(e,{...args,all:true}).items.length,3000,'匯出上限不受影響');
+    eq(F.ywLifeCalendar(e,{...args,finder:true}).items.at(-1).id,'todo:td_z','內部搜尋先比對再切頁');
+    const host={db,
+      calendar:({from,to,src})=>cal(e,{from,to,src,carry:true,finder:true}),
+      agendaRevision:()=>revision,current:()=>alive,clock:()=>clock++,
+      fold:s=>s.normalize('NFKC').toLowerCase(),token:()=>String(++id).padStart(40,'0'),
+      hash:s=>createHash('sha256').update(s).digest('hex'),yield:async()=>{yields++}
+    };
+    let revision=0,alive=true,clock=1,id=0,yields=0;
+    const find=openFinder(host), request={op:'agenda',q:'',from:args.from,to:args.to,source:'all'};
+    const pageOf=(options={},signal)=>find({...request,...options},signal);
+    const open=ticket=>find({op:'agenda-open',ticket});
+    const first=await pageOf(),second=await pageOf({after:first.more}),prev=await pageOf({after:second.back});
+    eq([first.total,first.items.length,first.start,second.start,prev.start],[3028,12,0,12,0],'按標題之前就能逐頁查看日期範圍');
+    ok(yields>0,'長清單分段比對、主動讓出畫面');
+    ok(!/td_a|td_z|"ref"|"note"|"id"/.test(JSON.stringify(first)),'搜尋結果不帶待辦識別、備註或存檔欄位');
+    eq((await open(first.items[0].ticket)).ref.todo,'td_a0000','核對有效票據後只交出原件連結');
+    await assert.rejects(pageOf({after:first.more,q:'新'}),{status:409});
+    await assert.rejects(pageOf({after:first.more,source:'todo'}),{status:409});
+    await assert.rejects(pageOf({after:first.more,to:'2026-12-22'}),{status:409});
+    for(const invalid of [{from:'x'},{from:'2026-02-29',to:'2026-03-01'},{to:'2026-12-16'},{to:'2027-01-17'},
+      {from:'1900-02-29',to:'1900-03-03'},{q:[]},{q:'x'.repeat(97)},{source:'schedule'},{source:'todo,schedule'}])
+      await assert.rejects(pageOf(invalid),{status:400});
+    ok(true,'拒絕無效日期、超過 31 天、私人日程與混用查詢的游標');
+    eq((await pageOf({from:'2028-02-29',to:'2028-03-30'})).total,0,'閏日可查，跨月共 31 天');
+    db.raw.prepare('UPDATE todos SET title=?, note=? WHERE id=?').run('海風 ＡＢＣ','私密會議筆記','td_z');
+    const scope={from:args.to,to:args.to,src:['todo']};
+    const narrow=F.ywLifeCalendar(e,{...scope,finder:true}).items[0];
+    ok(!Object.hasOwn(narrow,'note')&&!Object.hasOwn(narrow,'charName'),'內部搜尋也不保留私人備註與角色姓名');
+    eq([F.ywLifeCalendar(e,{...scope,weekPreview:true}).items[0].note,F.ywLifeCalendar(e,scope).items[0].note],
+      ['','私密會議筆記'],'週預覽略過待辦備註，單日原件完整');
+    const hit=await pageOf({q:'abc',source:'todo'});
+    eq([hit.total,hit.items[0].date,hit.items[0].title,hit.more],[1,'2026-12-23','海風 ＡＢＣ',null],'第 3028 筆可用半形標題找到，原標題不變');
+    eq((await pageOf({q:'私密'})).total,0,'備註不參與比對');
+    db.raw.prepare('DELETE FROM todos WHERE id=?').run('td_z');
+    await assert.rejects(open(hit.items[0].ticket),{status:409});
+    await find({op:'release',batch:first.batch});
+    await assert.rejects(open(first.items[0].ticket),{status:409});
+    revision++;
+    await assert.rejects(open(second.items[0].ticket),{status:409});
+    eq((await find({op:'check',tokens:[second.review]})).current,false,'換版或刪除後舊結果不可操作');
+    const controller=new AbortController();
+    host.yield=async()=>controller.abort();
+    await assert.rejects(pageOf({},controller.signal),{status:409});
+    host.yield=async()=>{revision++};
+    await assert.rejects(pageOf(),{status:409});
+    alive=false;
+    await assert.rejects(pageOf(),{status:409});
+    ok(true,'取消、資料變動或更換帳號時沒有殘留結果');
+    db.raw.close();
   }
 
   section('路由接好了');

@@ -5,7 +5,7 @@
    - TA 傳來的訊息（後端 message 事件；同一段聊天疊成一則，寫「還有 N 則」）。「通知預覽」選「只顯示名字」時不記內容。
      你正在看那段聊天時不記；在聊天裡讀過（後端的未讀歸零）就自動拿掉，跟 iPhone 一樣。
    - TA 打來的電話（call 事件）：打開時向 /api/calls/:id 確認，接了、拒接的拿掉，沒接的寫「未接來電」。
-   - TA 在聊天裡幫你加的待辦（後端 refresh todos 事件 → GET /api/todos，只算 TA 建的、這台裝置開始記錄之後的）。
+   - TA 在聊天裡幫你加的待辦（關閉預覽不儲存標題、時間，完成或刪除後移除。後端 refresh todos 事件 → POST /api/todos/query，只算 TA 建的、這台裝置開始記錄之後的）。
    - 計時器時間到（靈動島的計時器，時鐘不在畫面上時）。
    「訊息通知」關掉時不記訊息、來電、待辦（設定 › 通知與聲音）。
    存在 localStorage「warmth.local.notify.v1」＝{ v:1, list:[…], dropped, todoAt }：
@@ -89,7 +89,10 @@
     if (!S || prefs().preview === "full") return false;
     let changed = false;
     for (const e of S.list) if (e.kind === "msg" && !e.priv) { e.text = GENERIC[e.mk] || GENERIC.text; e.priv = true; changed = true; }
-    if (changed) save();
+    for(const e of S.list) if(e.kind==="todo" && (!e.priv || e.title || e.due)){
+      e.title="";e.due=null;e.priv=true;changed=true;
+    }
+    if (changed) save(true);
     return changed;
   }
   function add(rec) {
@@ -194,19 +197,51 @@
     if (e && e.st === "ringing") { e.st = "missed"; save(); emit(); }
   }
   // TA 在聊天裡加的待辦：只看「這台裝置開始記錄之後」建立、而且不是你自己建的
-  let todoAsk = null;
+  let todoAsk = null, todoDirty = false;
+  // Two actions can create different tasks during the same millisecond.
+  // Keep the boundary ids in this session only, including dismissed cards.
+  let edgeAt = 0;
+  const edgeIds = new Set();
   function checkTodos() {
-    if (todoAsk || !current()) return todoAsk;
-    load();
-    todoAsk = window.fetch("/api/todos", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
-      if (!j || !Array.isArray(j.todos) || !current()) return;
-      const fresh = j.todos.filter((t) => t && t.createdBy && t.createdBy !== "user" && Number(t.createdAt) > S.todoAt && !t.doneAt)
-        .sort((a, b) => a.createdAt - b.createdAt);
-      if (!fresh.length) return;
-      S.todoAt = Math.max(S.todoAt, ...fresh.map((t) => Number(t.createdAt)));
-      if (!prefs().notify) { save(); return; }
-      for (const t of fresh) named(add({ kind: "todo", key: "todo:" + t.id, todoId: String(t.id), charId: String(t.createdBy), title: String(t.title || "").slice(0, 60), due: t.dueAt == null ? null : Number(t.dueAt), at: Number(t.createdAt) }));
-    }).catch(() => {}).finally(() => { todoAsk = null; });
+    if (!current()) return;
+    if (todoAsk) { todoDirty=true; return todoAsk; }
+    const owner=load(), options=prefs(), since=owner.todoAt;
+    const tracked=owner.list.filter(e=>e.kind==="todo").map(e=>e.todoId)
+      .filter(id=>typeof id==="string" && id.length>0 && id.length<=100 && !/[\p{Cc}\p{Cs}]/u.test(id));
+    const preview=options.notify && options.preview==="full";
+    const inclusive=since===edgeAt && edgeIds.size>0 && edgeIds.size<CAP;
+    todoAsk = window.fetch("/api/todos/query", { method:"POST",cache:"no-store",headers:{"content-type":"application/json"},
+      body:JSON.stringify({view:"notify",since,tracked,preview,inclusive}) }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (!j || !Array.isArray(j.todos) || !Array.isArray(j.visible) || !current()) return;
+      if (S!==owner || since!==S.todoAt) { todoDirty=true; return; }
+      const now=prefs(), full=preview && now.preview==="full";
+      const visible=new Map(j.visible.map(t=>[t.id,t]));
+      let changed=false;
+      S.list=S.list.filter(e=>{
+        if(e.kind!=="todo" || !tracked.includes(e.todoId))return true;
+        const item=visible.get(e.todoId);
+        if(!item || item.createdBy!==e.charId || item.createdAt!==e.at){ changed=true; return false; }
+        if(full && !e.priv) {
+          const title=String(item.title||"").slice(0,60), due=item.dueAt??null;
+          if(e.title!==title || e.due!==due){e.title=title;e.due=due;changed=true;}
+        }
+        return true;
+      });
+      if(changed){save();emit();}
+      const fresh = j.todos.filter(t=>t?.createdBy && t.createdBy!=="user" && !t.doneAt &&
+        (t.createdAt>since || inclusive && t.createdAt===since && !edgeIds.has(t.id)))
+        .sort((a,b)=>a.createdAt-b.createdAt);
+      if(!fresh.length)return;
+      S.todoAt=fresh[fresh.length-1].createdAt;
+      if(edgeAt!==S.todoAt){edgeAt=S.todoAt;edgeIds.clear();}
+      for(const t of fresh)if(t.createdAt===edgeAt)edgeIds.add(t.id);
+      if(!options.notify || !now.notify){save();return;}
+      for(const t of fresh)named(add({kind:"todo",key:"todo:"+t.id,todoId:String(t.id),charId:String(t.createdBy),
+        priv:!full,title:full?String(t.title||"").slice(0,60):"",due:full?t.dueAt??null:null,at:t.createdAt}));
+    }).catch(() => {}).finally(() => {
+      todoAsk = null;
+      if(todoDirty && current()){todoDirty=false;checkTodos();}
+    });
     return todoAsk;
   }
   function onEvent(ev) {
@@ -692,6 +727,7 @@
     try { window.WarmthIsland?.hush?.(); } catch { /* 靈動島沒載入 */ }
     load();
     scrub();
+    if(S.list.some(e=>e.kind==="todo"))checkTodos();
     if (!openNow) {
       openNow = true;
       fresh = new Set();
@@ -788,6 +824,7 @@
     new MutationObserver(() => { if (openNow && (html.classList.contains("wos-legacy") || html.classList.contains("wos-boot"))) close(true); })
       .observe(html, { attributes: true, attributeFilter: ["class"] });
     // 別的畫面改了「通知與聲音」：控制中心、內容預覽跟著變
+    window.addEventListener("yw:notify-privacy",()=>{ if(current() && scrub() && openNow)paint(); });
     window.addEventListener("storage", (e) => {
       if (!e.key || /warmth\.settings$/.test(e.key)) { scrub(); if (openNow) paint(); }
       if (e.key && /warmth\.local\.notify\.v1$/.test(e.key) && !saveT) { S = null; load(); emit(); }   // 同一個身分的另一個分頁記了新的

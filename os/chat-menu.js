@@ -582,7 +582,7 @@
         R.map(function (r, i) { return '<button type="button" class="xm-chip" data-xm="r" data-v="' + r[0] + '"' + (i === 0 ? ' data-first' : '') + '>' + r[1] + '</button>'; }).join('') + '</div>' +
         '<label class="xm-fld"><span>補充（選填）</span><input type="text" maxlength="200" data-in="note"></label>', '檢舉', function (k, b) {
           if (k !== 'r') return;
-          var why = b.getAttribute('data-v'), lab = b.textContent, note = (sheet && sheet.querySelector('[data-in="note"]') || {}).value || '';
+          var lab = b.textContent, note = (sheet && sheet.querySelector('[data-in="note"]') || {}).value || '';
           closeSheet();
           var requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
           var payload = { requestId: requestId, kind: 'report', title: '檢舉 AI 回覆：' + lab, page: 'Main',
@@ -603,7 +603,7 @@
             }
             after(reportOwner ? '下次用同一帳號開啟回報頁會補送。' : '已存在這台裝置，請登入後到「我的回報」確認補送。');
           }
-          if (m.sid) api('/api/messages/' + encodeURIComponent(m.sid) + '/ooc', { body: { reason: 'other', note: '［檢舉］' + why + (note ? '：' + note : '') } }).catch(function () {});
+          // 檢舉只進入回報流程。不要把檢舉備註再交給角色模型或觸發重寫。
           var after = function (msg) {
             if (!m.sid) { flash(msg); return; }
             confirmSheet(msg, '要不要順便把這則回覆從聊天裡刪掉？刪了就找不回來。', '刪除這則', true, function () {
@@ -616,13 +616,13 @@
     }
     function ooc(m, mid) {
       var R = [['too_warm', '太熱情'], ['too_cold', '太冷'], ['wrong_voice', '不會這樣說話'], ['other', '其他']];
-      openSheet('<div class="xm-peek"><b>這句不像 TA？</b><p>選一個原因，TA 之後會照你的回饋調整（不會改掉這一則）。</p></div><div class="xm-chips">' +
+      openSheet('<div class="xm-peek"><b>這句不像 TA？</b><p>選擇原因後，模型會在這段對話重新生成回覆，可能使用額度。補充只在這段對話使用，請避免填入個資。</p></div><div class="xm-chips">' +
         R.map(function (r, i) { return '<button type="button" class="xm-chip" data-xm="r" data-v="' + r[0] + '"' + (i === 0 ? ' data-first' : '') + '>' + r[1] + '</button>'; }).join('') + '</div>' +
         '<label class="xm-fld"><span>補充（選填）</span><input type="text" maxlength="120" data-in="note" placeholder="例如：TA 平常不會用這麼多驚嘆號"></label>', '不像 TA', function (k, b) {
           if (k !== 'r') return;
           var note = (sheet && sheet.querySelector('[data-in="note"]') || {}).value || '';
           closeSheet();
-          api('/api/messages/' + mid + '/ooc', { body: { reason: b.getAttribute('data-v'), note: note } }).then(function () { flash('記下了，謝謝你的回饋'); }, function (e) { flash(e.message); });
+          api('/api/messages/' + mid + '/ooc', { body: { reason: b.getAttribute('data-v'), note: note } }).then(function () { flash('已記在這段對話'); }, function (e) { flash(e.message); });
         });
     }
     function edit(m, mid) {

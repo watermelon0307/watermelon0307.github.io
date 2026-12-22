@@ -8,7 +8,7 @@ import {config,player} from './story.mjs';
 import {release} from './picture.mjs';
 import {sample} from './sample.mjs';
 import {draw} from './figures.mjs';
-import {generate,prompt,proposal} from './cast.mjs';
+import {assigned as sameActor,generate,prompt,proposal} from './cast.mjs';
 
 const W=window.WOS,D=window.YWStage,A=window.YWAvatars;
 const $=q=>document.querySelector(q),desk=$('#desk'),dialog=$('dialog'),sheet=$('#sheet');
@@ -33,6 +33,16 @@ function renderPerson(scene,cue,role){
   set($('#person'),draw(model,cue.feeling,role.name));
 }
 function endScene(){theater.clear();book.clear();}
+// A device voice was selected for this performer. Do not silently
+// transfer it to an unassigned stage name or to a replacement actor.
+function reviewVoices(next,actors=s.actors) {
+  for(const role of s.voices.keys()){
+    const before=getCast(role),after=next.find(p=>p.role===role);
+    if(!before&&!after)continue;
+    const who=after&&actors.find(a=>a.id===after.cid);
+    if(!before||!after||!who?.voice||!sameActor(before,who)||!sameActor(after,who))s.voices.delete(role);
+  }
+}
 let timer=0,modal=null,scratch='',initialized=false;
 const check=(ok,code='position_changed')=>{if(!ok) throw Error(code);};
 const fresh=gen=>gen===s.generation&&current();
@@ -125,9 +135,11 @@ function paint({top=false,focus=''}={}) {
   book.rendered();
   desk.scrollTop=top?0:y;
   if(s.busy)controls(true);
-  if (focus)requestAnimationFrame(()=>{
-    const el=$(focus);
-    if (!live()||!el)return;
+  // Only the original field may receive the deferred focus. A quick
+  // tap on a different input or a redraw must win over our suggestion.
+  const el=focus&&desk.querySelector(focus);
+  if (el)requestAnimationFrame(()=>{
+    if (!live()||s.busy||dialog.open||!desk.contains(el)||document.activeElement!==document.body)return;
     el.scrollIntoView({block:'nearest'});
     el.focus({preventScroll:true});
   });
@@ -189,7 +201,7 @@ async function library(cursor=s.cursor,q=s.q) {
 async function roster(row) {
   const actors=(await W.api(base+'/actors')).map((a,i)=>({...a,no:i+1}));
   const closet=new Map();
-  const cast=row.cast.filter(p=>actors.some(a=>a.id===p.cid&&p.created===a.createdAt&&p.name===a.name));
+  const cast=row.cast.filter(p=>actors.some(a=>sameActor(p,a)));
   await Promise.all(cast.map(async p=>{
     try {closet.set(p.cid,(await A.looks(p.cid)).items);}
     catch {closet.set(p.cid,[]);}
@@ -245,6 +257,7 @@ async function save(copy=false) {
   const next=await W.api(base,{body});
   if(!fresh(gen))return;
   clearScratch();
+  reviewVoices(next.cast);
   s.row=next;s.dirty=false;s.pending=null;s.original=JSON.stringify(next.script);
   paint();
   notify(v.message('saved'));
@@ -284,6 +297,7 @@ async function step(action,choice,detail={}) {
   if(!fresh(gen)||s.row!==row)return;
   s.pending=null;
   const missing=result.cast.length<row.cast.length;
+  reviewVoices(result.cast);
   row.position=result.position;row.cast=result.cast;row.slots=result.slots||[];
   if(action!=='erase')s.mode='show';
   paint({top:true});
@@ -300,7 +314,8 @@ function voice(){
   const {l,assigned}=currentLine();
   const unavailable=assigned&&!actor(assigned.cid)?.voice;
   $('#voice').hidden=!!unavailable;
-  if (!unavailable)set($('#voice'),v.voice(s.voices.get(l.role)||''));
+  if (unavailable)$('#voice').replaceChildren();
+  else set($('#voice'),v.voice(s.voices.get(l.role)||''));
 }
 function perform() {
   const {scene,l,role,assigned,p}=currentLine();
@@ -321,6 +336,7 @@ async function resume(){
   if(!fresh(gen))return;
   check(row.rev===s.row.rev,'file_changed');
   check(row.position.started&&!row.position.finished&&!row.issue);
+  reviewVoices(row.cast);
   s.mode='show';s.row=row;
   paint({top:true});
   if(row.missing)notify(v.message('missing_cast'),true);
@@ -415,7 +431,7 @@ async function change(field) {
     const updated=row.cast.filter(p=>p.role!==r.id);
     if(a){
       check(!updated.some(p=>p.cid===val),'bad_cast');
-      updated.push({role:r.id,cid:a.id,name:a.name,created:a.createdAt,look:''});
+      updated.push({role:r.id,cid:a.id,name:a.name,created:a.createdAt,actorKey:a.actorKey,look:''});
       if(!s.closets.has(a.id)) {
         let looks=[];
         try {looks=(await A.looks(a.id)).items;} catch {notify(v.message('lookMissing'),true);}
@@ -558,6 +574,7 @@ function refresh() {
     const items=await roster(row);
     if(!fresh(gen))return;
     const missing=row.cast.length!==items.cast.length;
+    reviewVoices(items.cast,items.actors);
     s.actors=items.actors;s.closets=items.closets;row.cast=items.cast;
     paint();
     if (missing)notify(v.message('missing_cast'),true);

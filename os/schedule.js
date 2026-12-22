@@ -89,6 +89,22 @@
     } catch { /* 行程仍可用，保留名字縮寫。 */ }
     finally { if (ctrl===avatars) avatars=null; }
   }
+  // A list position is a display aid only. Filtering the strip never
+  // renumbers namesakes or changes the id used in the route.
+  function labelNamesakes() {
+    const key=c=>String(c.name||'').normalize('NFKC').trim().toLocaleLowerCase();
+    const counts=new Map(), order=new Map();
+    for(const c of chars){
+      const k=key(c);
+      counts.set(k,(counts.get(k)||0)+1);
+    }
+    for(const c of chars){
+      const k=key(c), n=(order.get(k)||0)+1;
+      order.set(k,n);
+      c.rank=counts.get(k)>1?n:0;
+    }
+  }
+  function displayName(c) { return c?.rank ? (c.name||'TA')+'（'+c.rank+'）' : c?.name||'TA'; }
   function renderChars(focusIndex) {
     const box = $('sd-chars');
     box.hidden = chars.length < 2;
@@ -108,7 +124,8 @@
       const on=c.id === id;
       return '<button type="button" role="tab" class="sd-char' + (on ? ' on' : '') +
         '" aria-selected="' + on + '" aria-setsize="'+n+'" aria-posinset="'+(lo+i+1)+'" tabindex="'+(c.id===roving?'0':'-1')+
-        '" data-id="' + esc(c.id) + '" title="'+esc(c.name)+'">' + avatar(c, 'sd-av') + '<span>' + esc(c.name) + '</span></button>';
+        '" data-id="' + esc(c.id) + '" title="'+esc(displayName(c))+'" aria-label="'+esc(displayName(c))+'">' + avatar(c, 'sd-av') +
+        '<span>' + (c.rank?'<b>'+c.rank+' · </b>':'') + esc(c.name) + '</span></button>';
     }).join('')+spacer(n-hi) : '<span class="sd-none" role="status">找不到符合的角色</span>';
     if (focus) box.scrollLeft = left;
     const target=focus ? visible[focusIndex]?.id : inside;
@@ -142,7 +159,9 @@
     pending=false;
     if (!quiet) { data = null; renderLoading('正在讀取行程…'); }
     try {
-      const d=await api(path(t.id)+'/schedule',{signal:t.ctrl.signal});
+      const query=quiet && peekAfterWeek ? '?peek=1' : '';
+      peekAfterWeek=false;
+      const d=await api(path(t.id)+'/schedule'+query,{signal:t.ctrl.signal});
       if (!current(t)) return;
       if (d?.id!==t.id) throw new Error('角色資料不符，請重新讀取');
       finish(t);
@@ -199,9 +218,9 @@
     $('sd-routine').disabled=!!d.locked || working();
     const char=charById(id);
     if (char && (char.name!==d.name || char.kind!==d.kind)) {
-      char.name=d.name; char.kind=d.kind; filterChars(false);
+      char.name=d.name; char.kind=d.kind; labelNamesakes(); filterChars(false);
     }
-    var name = d.name || 'TA';
+    var name = char ? displayName(char) : d.name || 'TA';
     document.title = name + ' 的一天';
     var seg = $('sd-day').querySelectorAll('[data-day]');
     for (var i = 0; i < seg.length; i++) { var on = seg[i].getAttribute('data-day') === day; seg[i].setAttribute('aria-selected', String(on)); seg[i].classList.toggle('on', on); }
@@ -209,7 +228,7 @@
 
     // 上面那張「現在」
     var now = $('sd-now');
-    const currentKey=JSON.stringify([d.id,d.name,d.clock,d.now,d.locked,d.revisions?.today,d.ai,d.timezone,busyOn()]);
+    const currentKey=JSON.stringify([d.id,d.name,d.clock,d.now,d.resting,d.locked,d.revisions?.today,d.ai,d.timezone,busyOn()]);
     if (now._dayKey!==currentKey) {
       now._dayKey=currentKey;
       if (d.locked) {
@@ -218,7 +237,7 @@
         var ci = curIndex(d.today), it = ci >= 0 ? d.today[ci] : null;
         var away = d.timezone && Math.abs(mins(d.clock) - mins(localClock())) > 30 ? '（' + name + ' 那邊）' : '';
         if (it) {
-          now.innerHTML = '<div class="sd-now-k"><span>現在 ' + esc(d.clock) + esc(away) + '</span>' + (it.busy ? '<em class="sd-busy">' + busyTag(true) + '</em>' : '<em class="sd-free">' + (busyOn() ? '有空，回得比較快' : '有空') + '</em>') + '</div>' +
+          now.innerHTML = '<div class="sd-now-k"><span>現在 ' + esc(d.clock) + esc(away) + '</span>' + (d.resting ? '<em class="sd-busy">休息時段</em>' : it.busy ? '<em class="sd-busy">' + busyTag(true) + '</em>' : '<em class="sd-free">' + (busyOn() ? '有空，回得比較快' : '有空') + '</em>') + '</div>' +
             '<div class="sd-now-m">' + avatar({ name: name, avatar: d.avatar }, 'sd-av sd-av-l') + '<div><b>' + esc(it.activity) + '</b>' +
             '<span>' + (it.place ? IC.pin + esc(it.place) : '') + (it.mood ? '<i class="sd-mood">' + esc(it.mood) + '</i>' : '') + '</span></div></div>';
         } else {
@@ -260,9 +279,22 @@
     // 按鈕與說明
     var acts = $('sd-acts'), rb = $('sd-regen');
     acts.hidden = !!d.locked;
+    const week=$('sd-week');
+    if(week){
+      week.hidden=!editable();
+      week.disabled=working() || active?.kind==='busy';
+      week.textContent='每週作息'+(d.weekly?.count?' · '+d.weekly.count+' 天':'');
+    }
     renderReply();
     rb.querySelector('span').textContent = working() ? '停止安排' : day === 'today' ? '重新安排今天' : d.tomorrow ? '重新安排明天' : '先幫 TA 排明天';
-    $('sd-foot').textContent = d.locked ? '' : d.sources?.[day]==='fallback' ? '這次無法取得 AI 行程，暫時按角色的職業與作息安排。可以稍後再重排。' : d.ai && d.sources?.[day]==='local'
+    const label=weekLabel(day), single=!!d.once?.[day];
+    if (label && !working()) rb.querySelector('span').textContent=(day==='today'||d.tomorrow?'重排':'安排')+(day==='today'?'今天':'明天')+' · '+(single?'單日':'')+label;
+    $('sd-foot').textContent = d.locked ? '' :
+      d.sources?.[day]==='once'?'這份行程依當時指定的單日作息在本機安排。修改或取消作息後，要重新安排才會替換這一天。':
+      single?'這天有單日作息，會優先依'+label+'在本機安排。已排好的行程要另外重排才會改變。':
+      d.sources?.[day]==='weekly'?'這份行程依當時指定的每週作息在本機安排。修改作息後，要重新安排才會替換這一天。':
+      label?'這一天指定為'+label+'。下次安排會使用每週作息，不會呼叫模型。':
+      d.sources?.[day]==='fallback' ? '這次無法取得 AI 行程，暫時按角色的職業與作息安排。可以稍後再重排。' : d.ai && d.sources?.[day]==='local'
       ? '這份行程是依照角色的職業與作息安排的。可以使用目前的 AI 服務重新安排。' : !d.ai
       ? '現在沒有接上 AI：行程照職業的範本排。到「設定 → AI 服務」接上之後，' + name + ' 會照自己的性格排一天。'
       : '行程每天排一次，聊天時 ' + name + ' 會照著說自己在做什麼' + (busyOn() ? '；忙的時段回覆會晚一點。' : '。') + (d.routine ? '有固定作息：' + d.routine.wake + ' 起床、' + d.routine.sleep + ' 睡覺。' : '');
@@ -345,10 +377,59 @@
     if (working()) { $('sd-cancel').click(); return; }
     if (!data || data.locked || !valid()) return;
     var which = day, name = data.name || 'TA';
+    const label=weekLabel(which);
+    const dateLabel=which==='today'?'今天':'明天';
+    const existing=!!(data[which]?.length||data.unreadable?.[which]);
+    if(label || ['weekly','once'].includes(data.sources?.[which])){
+      const info=label?'將按'+(data.once?.[which]?'單日':'每週')+'作息的「'+label+'」在本機安排，不會使用模型。':
+        '這天已恢復原作息。重新安排將使用'+(data.ai?'目前的模型，可能產生用量。':'職業與固定作息。');
+      return openSheet('regen',(existing?'重新安排':'安排')+dateLabel+'？',
+        '<p class="sd-p">'+esc(name)+' '+dateLabel+esc(info)+(existing?'這天已存的整份行程會被替換。':'')+'</p>'+
+        '<div class="sd-btns"><button type="button" class="wk-btn-ghost" data-k="close">先不要</button><button type="button" class="wk-btn" data-k="regen" data-day="'+which+'">'+(existing?'確認重排':'確認安排')+'</button></div>');
+    }
     if (which === 'tomorrow' && !data.tomorrow && !data.unreadable?.tomorrow) { regen('tomorrow'); return; }
     openSheet('regen', which === 'today' ? '重新安排今天？' : '重新安排明天？',
       '<p class="sd-p">' + esc(name) + (which === 'today' ? ' 今天' : ' 明天') + '的行程會整份重排：在哪裡、心情、什麼時候忙都可能不一樣。已經聊過的內容不會改。' + (data.ai ? '' : '<br>（現在沒有接上 AI，重排還是照範本，結果會差不多。）') + '</p>' +
       '<div class="sd-btns"><button type="button" class="wk-btn-ghost" data-k="close">先不要</button><button type="button" class="wk-btn" data-k="regen" data-day="' + which + '">重新安排</button></div>');
+  }
+
+  /* ───────── 每週作息 ───────── */
+  let weekly=null, weekSequence=0, peekAfterWeek=false;
+  async function openWeek() {
+    if (sheet || !editable() || !foreground() || !id || (active && active.kind!=='refresh')) return;
+    if (active?.kind==='refresh') cancel();
+    const sequence=++weekSequence, actor=id;
+    const current=()=>sequence===weekSequence && valid() && sheet==='week' && id===actor && editable();
+    openSheet('week','每週作息','<p class="sd-p" role="status">正在載入作息…</p>');
+    // Leaving the editor must not generate a new day just to refresh a label.
+    peekAfterWeek=true;
+    pending=true;
+    try {
+      const mod=await import(new URL('schedule-week.mjs',document.baseURI).href);
+      if(!current())return;
+      weekly=mod.open({
+        root:$('sd-sheet-b'),heading:$('sd-sheet-t'),id:actor,name:displayName(charById(actor)),routine:data.routine,
+        valid:current,api,foreground,context:data.weekContext,focusDate:day==='tomorrow'?data.tomorrowDate:data.date,
+        done:()=>{if(current())closeSheet();},
+        changed:()=>{if(current())pending=true;},
+        denied:()=>{
+          if(!current())return;
+          closeSheet(); data=null;
+          renderError('現在無法修改這位角色的每週作息，請重新讀取。');
+        }
+      });
+    }catch{
+      if(current()){
+        closeSheet();
+        notice('每週作息未能載入，請重新連線後再試。',true);
+      }
+    }
+  }
+  function backSheet() {
+    return weekly?.back() || closeSheet();
+  }
+  function weekLabel(which) {
+    return {rest:'休息日',study:'上課日',work:'工作日'}[data?.once?.[which] || data?.weekly?.[which]] || '';
   }
 
   /* ───────── 固定作息 ───────── */
@@ -385,6 +466,7 @@
     ).join('');
     openSheet('routine','固定作息',
       '<p class="sd-p">開啟後，'+esc(name)+' 會從下次排行程起，依照這五個時間安排一天。關閉時會依職業和性格自動安排。</p>'+
+      (data.weekContext ? '<p class="sd-p">有單日或每週作息時，會先用單日作息，再用每週作息。</p>' : '')+
       '<div class="sd-row"><div><b>固定作息</b><span>'+(on?'已開啟':'自動安排')+'</span></div><button type="button" class="wk-switch" id="sd-rt-on" role="switch" aria-checked="'+on+'" aria-label="固定作息"'+(can?'':' disabled')+'></button></div>'+
       '<div class="sd-rts" id="sd-rts"'+(on?'':' hidden')+'>'+rows+'</div>'+
       '<p id="sd-form-error" class="sd-p" role="status">'+esc(feedback)+'</p>'+
@@ -414,7 +496,8 @@
       lsSet('warmth.char.rev',JSON.stringify({id:t.id,t:Date.now()}));
       data.routine=rt;
       render();
-      openSheet('afterRt','作息存好了','<p class="sd-p">從下一次排行程開始照'+(rt?'新的作息':'職業自動安排')+'。要現在就讓 '+esc(data.name || 'TA')+' 重新安排今天嗎？</p>'+
+      openSheet('afterRt','作息存好了','<p class="sd-p">從下一次排行程開始照'+(rt?'新的作息':'職業自動安排')+'。'+
+        (data.weekContext?'單日與每週作息仍會優先使用。':'')+'要現在就讓 '+esc(data.name || 'TA')+' 重新安排今天嗎？</p>'+
         '<div class="sd-btns"><button type="button" class="wk-btn-ghost" data-k="close">先不用</button><button type="button" class="wk-btn" data-k="regen" data-day="today">重新安排今天</button></div>');
     } catch (e) {
       if (!finish(t)) return;
@@ -448,6 +531,11 @@
   }
   function closeSheet() {
     if (!sheet) return false;
+    if (sheet==='week') {
+      ++weekSequence;
+      weekly?.stop(); weekly=null;
+      $('sd-sheet-t').removeAttribute('tabindex');
+    }
     if (active?.kind==='save') { cancel(); pending=true; }
     sheet=null;
     $('sd-sheet').inert=true;
@@ -467,7 +555,7 @@
     if (!x || !valid() || !charById(x) || (x===id && data)) return;
     closeSheet();
     cancel();
-    id=x; day='today'; lsSet(LAST,id);
+    peekAfterWeek=false; id=x; day='today'; lsSet(LAST,id);
     $('sd-scroll').scrollTop=0;
     if (follow) { $('sd-find').value=''; filterChars(true); }
     else renderChars();
@@ -489,6 +577,7 @@
       if (!finish(t)) return;
       chars=(Array.isArray(list)?list:[]).filter(c=>c?.id && c.kind!=='npc');
       byId=new Map(chars.map(c=>[c.id,c]));
+      labelNamesakes();
       $('sd-search').hidden=chars.length<12;
       if (!chars.length) { id=''; filterChars(false); renderError('還沒有角色。先到「聊天」認識一位角色吧。'); return; }
       const preferred=takeTarget() || want || lsGet(LAST);
@@ -499,12 +588,13 @@
     }
   }
 
-  $('sd-back').addEventListener('click',()=>{ if (!closeSheet()) { cancel(); if(W?.back) W.back(); else history.back(); } });
+  $('sd-back').addEventListener('click',()=>{ if (!backSheet()) { cancel(); if(W?.back) W.back(); else history.back(); } });
+  $('sd-week')?.addEventListener('click',openWeek);
   $('sd-routine').addEventListener('click',openRoutine);
   $('sd-regen').addEventListener('click',askRegen);
   $('sd-scroll').addEventListener('click',e=>{ if (e.target.closest('#sd-busy-on:not([disabled])')) saveBusy(); });
-  $('sd-scrim').addEventListener('click',closeSheet);
-  $('sd-sheet-x').addEventListener('click',closeSheet);
+  $('sd-scrim').addEventListener('click',backSheet);
+  $('sd-sheet-x').addEventListener('click',backSheet);
   $('sd-retry').addEventListener('click',()=>data ? load() : start(id));
   $('sd-cancel').addEventListener('click',()=>{
     if (!active) return;
@@ -567,10 +657,10 @@
       closeSheet(); load();
     }
   });
-  document.addEventListener('keydown',e=>{ if (e.key==='Escape' && !e.isComposing && closeSheet()) e.preventDefault(); });
+  document.addEventListener('keydown',e=>{ if (e.key==='Escape' && !e.isComposing && backSheet()) e.preventDefault(); });
   if (W) {
     const prev=W.handleBack;
-    W.handleBack=()=>closeSheet() || (prev ? prev.call(W) : false);
+    W.handleBack=()=>backSheet() || (prev ? prev.call(W) : false);
   }
   function queueUpdate() {
     clearTimeout(refresh);
@@ -586,6 +676,7 @@
     },60025-Date.now()%60000);
   }
   function suspend() {
+    weekly?.hideActivities('離開畫面後已收起活動時段，可重新比對。');
     clearTimeout(minute); clearTimeout(refresh);
     if (frame) cancelAnimationFrame(frame);
     frame=0; range='';
@@ -603,6 +694,7 @@
     } else if (data && !active && !sheet) { pending=true; queueUpdate(); }
   }
   function stop() {
+    if(sheet==='week') closeSheet();
     suspend(); cancel();
     clearTimeout(sheetTimer); resizer?.disconnect();
   }
@@ -614,9 +706,21 @@
   window.addEventListener('wos:discard',()=>{ retired=true; stop(); });
   window.addEventListener('pagehide',e=>{ if (e.persisted) suspend(); else { retired=true; stop(); } });
   window.addEventListener('pageshow',e=>{ if (e.persisted) resume(); });
+  W?.listenHost?.('yw:phone-permission',event=>{
+    if (!event.detail || event.detail===id) weekly?.hideActivities();
+  });
   W?.on?.(event=>{
+    if (weekly && ((event?.type==='schedule' && event.characterId===id) ||
+        (event?.type==='refresh' && /^(?:an:|characters|social|feed|life:|privacy|pause|proactive|relationship:)/.test(event.scope||''))))
+      weekly.hideActivities();
     const relevant=(event?.type==='schedule' && event.characterId===id) ||
       (event?.type==='refresh' && (event.scope==='all' || event.scope==='relationship:'+id));
+    if (sheet==='week' && relevant && event?.type==='refresh') {
+      closeSheet();
+      data=null;
+      renderError('角色或授權已改變，請重新核對。');
+      return;
+    }
     if (relevant && valid() && !active) {
       pending=true; queueUpdate();
     }

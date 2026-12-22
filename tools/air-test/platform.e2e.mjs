@@ -1,0 +1,108 @@
+// The two newest MP3s have the same byte length. Check that an offline
+// listener cannot accidentally pair the wrong recording with the script.
+import assert from 'node:assert/strict';
+import {stat} from 'node:fs/promises';
+import {localBrowser} from '../check/browser-fixture.mjs';
+import {width,viewport,second,third,storyServer,inspect,waitPosition} from './story-fixture.mjs';
+import {platform} from '../../os/air/letters.mjs';
+const service=storyServer();
+const {browser,page,srv,base}=await localBrowser(viewport,[],service);
+const errors=[];
+page.on('pageerror',e=>errors.push(e.message));
+const q=s=>page.locator(s),tap=k=>q('[data-story="'+k+'"]').tap();
+const active=id=>q('[data-episode="'+id+'"] [data-mark="0"]:enabled').waitFor({timeout:12800});
+const state=()=>page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).map(k=>[k,localStorage.getItem(k)])));
+const edge=()=>q('.af-story input[type=range]').evaluate(slider=>{
+  slider.value='190400';
+  for(const event of ['input','change'])slider.dispatchEvent(new Event(event,{bubbles:true}));
+});
+const advance=async id=>{
+  await edge();
+  await q('audio').evaluate(a=>{window.priorPlayer=a;});
+  await tap('play');
+  await active(id);await waitPosition(page,.07);
+  assert.equal(await q('audio').count(),1);
+  assert(await page.evaluate(()=>!priorPlayer.isConnected&&priorPlayer.paused&&!priorPlayer.hasAttribute('src')));
+  assert.equal(await q('audio').evaluate(a=>a.playbackRate),1.3);
+  await tap('play');
+};
+try{
+  await page.goto(base+'/docs/angel-fm-platform.html');
+  await active('tide3');
+  assert.equal(await q('h1').textContent(),platform.title);
+  assert.equal(await q('[data-cue]').count(),42);
+  assert.deepEqual(await q('[data-role]').allTextContents(),platform.cues.map(c=>c.role));
+  assert.equal(await q('[data-role=音效]').count(),12);
+  assert.equal(await q('[data-chain],[data-through]').count(),0);
+  assert.equal(await q('[data-edition=tide2]').count(),1);
+  assert.equal(await q('[data-subtitles]').getAttribute('href'),'angel-fm-platform.srt');
+  assert((await q('[data-download]').getAttribute('href')).endsWith('/os/air/platform.mp3'));
+  assert.deepEqual(await state(),{});
+  assert.equal(service.requests.length,0);
+  await inspect(page,page,'platform');
+  const overlap=await q('.af-letter').evaluate(el=>{
+    const range=document.createRange();range.selectNodeContents(el.querySelector('h1'));
+    return range.getBoundingClientRect().right-el.querySelector('svg').getBoundingClientRect().left;
+  });
+  assert(overlap<=8,'stamp overlap '+overlap);
+  const file=q('input[type=file]');
+  assert.equal((await stat(second)).size,(await stat(third)).size);
+  await file.setInputFiles(second);
+  await q('[data-problem]:visible').waitFor();
+  assert.equal(await q('audio').getAttribute('src'),null);
+  await file.setInputFiles(third);
+  await q('[data-source]').getByText(/正在使用你選的本機/).waitFor();
+  await q('[data-cue="41"]').tap();
+  await waitPosition(page,platform.cues[41].from/1000);
+  await q('[data-cue="41"][aria-current=true]').waitFor();
+  assert.equal(await q('[data-words]').textContent(),platform.cues[41].text);
+  await tap('mini');
+  await q('[data-mark="22"]').tap();
+  await q('[data-mark="22"][aria-pressed=true]').waitFor();
+  await tap('pin');await q('[data-story=recall]').waitFor();
+  const saved=await state();
+  assert.deepEqual(Object.keys(saved),['warmth:fm:public:tide3']);
+  const record=JSON.parse(saved['warmth:fm:public:tide3']);
+  assert.deepEqual(record.marks,[22]);
+  assert(record.point>=platform.cues[41].from);
+  await tap('filter');assert.equal(await q('[data-cue]:visible [data-role=音效]').count(),1);
+  await inspect(page,page,'platform-fx');
+  await q('[data-edition=tide2]').tap();await active('tide2');
+  assert(!await q('[data-chain]').isChecked());
+  await q('[data-edition=tide1]').tap();await active('tide1');
+  assert.equal(service.requests.length,0);
+  const chain=q('[data-chain]'),more=q('[data-through]');
+  assert(!await more.isVisible());
+  await chain.check();await more.check();
+  await chain.uncheck();
+  assert(!await more.isVisible()&&!await more.isChecked());
+  await chain.check();await more.check();
+  await page.evaluate(()=>{
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+  });
+  assert(!await chain.isChecked()&&!await more.isChecked()&&!await more.isVisible());
+  await chain.check();await more.check();
+  await q('[data-speed]').selectOption('1.3');
+  await inspect(page,page,'series-through');
+  assert.equal(service.requests.length,0);
+  await advance('tide2');
+  assert(await chain.isChecked());
+  assert.equal(await more.count(),0);
+  assert.deepEqual([...new Set(service.editions)],['tide1','tide2']);
+  await advance('tide3');
+  assert(page.url().endsWith('/angel-fm-platform.html'));
+  assert.equal(await chain.count(),0);
+  assert.equal(await q('[data-mark="22"]').getAttribute('aria-pressed'),'true');
+  assert.deepEqual([...new Set(service.editions)],['tide1','tide2','tide3']);
+  await edge();await tap('play');
+  await q('[data-words]').getByText('本集播畢。').waitFor({timeout:8500});
+  assert.deepEqual(await state(),saved);
+  await page.reload();await active('tide3');
+  await tap('recall');await waitPosition(page,record.point/1000-.1);await tap('play');
+  assert.deepEqual(errors,[]);
+  console.log('Platform',width,'42 accessible cues, SFX bookmark, wrong MP3, private file, double opt-in, two natural transitions, restore.');
+}catch(e){
+  console.log('At',await q('h1').textContent({timeout:350}).catch(()=>'-'),await q('[data-problem]').textContent({timeout:350}).catch(()=>'-'),errors,service.editions.slice(-8));
+  throw e;
+}finally{await browser.close();srv.close();}

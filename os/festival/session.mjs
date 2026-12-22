@@ -1,5 +1,6 @@
 // One foreground session, one wake queue and one server-confirmed cursor.
 // A pulse carries no script. It can only request a fresh authorised read.
+import {validAir,validRequests} from './rill.mjs';
 import {uuid} from '../shared/uuid.mjs';
 import {WakeQueue,serverTime,serverAnchor} from '../shared/live.mjs';
 
@@ -7,7 +8,7 @@ export const fault=code=>Object.assign(new Error(code),{code});
 const key=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
 const card=x=>typeof x?.title==='string'&&typeof x.summary==='string'&&/^\d+$/.test(x.id)&&/^[a-f0-9]{64}$/.test(x.sha);
 const listed=x=>key(x?.id)&&card(x.work)&&Number.isInteger(x.rev)&&['planned','live','ended','cancelled'].includes(x.phase);
-const validCounts=x=>Array.isArray(x?.marks)&&x.marks.length===4&&Array.isArray(x?.votes)&&x.votes.length===6&&
+const validCounts=x=>(x?.requests==null||validRequests(x.requests))&&Array.isArray(x?.marks)&&x.marks.length===4&&Array.isArray(x?.votes)&&x.votes.length===6&&
   [...x.marks,...x.votes].every(n=>Number.isSafeInteger(n)&&n>=0);
 const acknowledged=(method,args,x)=>{
   if(method==='review')return args.p_op==='withdraw'?x.withdrawn===true:x.ok===true;
@@ -26,7 +27,7 @@ export function combine(old,next,id,after){
     (next.phase==='live'&&!validCounts(next.totals))||
     next.frames.length!==next.pos-after||!Number.isFinite(Date.parse(next.now)))throw fault('NET');
   for(const [i,x] of next.frames.entries()){
-    if((x?.counts!=null&&!validCounts(x.counts))||x?.pos!==after+i+1||typeof x.text!=='string'||typeof x.speaker!=='string'||
+    if(x?.pos!==after+i+1||!validAir(x)||(x.counts!=null&&!validCounts(x.counts))||typeof x.text!=='string'||typeof x.speaker!=='string'||
       !['twilight','library','coast','sky','station','plain'].includes(x.set)||
       !Number.isInteger(x.slot)||x.slot<0||x.slot>8||!Array.isArray(x.choices)||x.choices.length>6||
       !['line','choose','end','next'].includes(x.exit)||!x.choices.every(c=>typeof c==='string'))throw fault('NET');

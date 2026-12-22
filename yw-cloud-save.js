@@ -50,6 +50,7 @@
   const LANGS = ['zh-Hant', 'zh-Hans', 'ja', 'ko', 'en'];
   const T = {
     recheck: ['剛才的核對後，資料或設定已變更。請重新確認版本，本次沒有取代任何存檔。', '刚才核对后，数据或设置已更改。请重新确认版本，本次没有替换任何存档。', '確認後にデータまたは設定が変わりました。もう一度確認してください。セーブは置き換えていません。', '확인한 뒤 데이터나 설정이 바뀌었습니다. 버전을 다시 확인하세요. 저장본을 바꾸지 않았습니다.', 'Data or settings changed after review. Check the versions again. No save was replaced.'],
+    compareNotes: ['比較備忘錄','比较备忘录','メモを比較','메모 비교','Compare notes'],
     compare: ['比較文字檔與待辦', '比较文本文件和待办', '文書とタスクを比較', '문서 및 할 일 비교', 'Compare text files and tasks'],
     added: ['整份同步已暫停。請先核對兩邊的其他內容，需要時可選「先不要」。', '整份同步已暂停。请先核对两边的其他内容，需要时可选「先不要」。', '同期を一時停止しました。両方の他の内容を確認してから続けてください。', '동기화가 일시 중지되었습니다. 양쪽의 다른 내용도 확인한 후 진행하세요.', 'Sync is on hold. Check the rest of both saves before continuing. You can decide later.'],
     title: ['雲端存檔', '云端存档', 'クラウドセーブ', '클라우드 저장', 'Cloud save'],
@@ -85,7 +86,7 @@
     b_local: ['保留這台的，蓋掉雲端', '保留这台的，盖掉云端', 'この端末を残してクラウドを上書き', '이 기기를 유지하고 클라우드 덮어쓰기', 'Keep this device, overwrite cloud'],
     ch_first: ['這個帳號在雲端有存檔', '这个账号在云端有存档', 'このアカウントのセーブが見つかりました', '이 계정의 클라우드 저장본이 있습니다', 'This account has a cloud save'],
     ch_conf: ['兩邊都有新的內容', '两边都有新的内容', '両方に新しい内容があります', '양쪽 모두 새로운 내용이 있습니다', 'Both sides have new changes'],
-    ch_fresh: ['這台看起來還沒開始用，建議用雲端的存檔。', '这台看起来还没开始用，建议用云端的存档。', 'この端末はまだ使い始めていないようです。クラウドのセーブをおすすめします。', '이 기기는 아직 사용 전인 것 같습니다. 클라우드 저장본을 권장합니다.', 'This device looks new. Using the cloud save is recommended.'],
+    ch_fresh: ['上方數量只計算角色和對話。這台可能還有筆記、待辦或檔案，請先比對。', '上方数量只统计角色和对话。这台可能还有笔记、待办或文件，请先比较。', '件数はキャラと会話のみです。この端末のメモ、タスク、ファイルも確認してください。', '표시된 수는 캐릭터와 대화만 포함합니다. 이 기기의 메모, 할 일, 파일도 먼저 확인하세요.', 'Counts only include characters and chats. Check for notes, tasks and files on this device before choosing.'],
     ch_safe: ['被換掉的那一份會先留在這台，可以復原。', '被换掉的那一份会先留在这台，可以恢复。', '置き換えられるデータはこの端末に一時保存され、元に戻せます。', '교체되는 데이터는 이 기기에 임시 보관되어 되돌릴 수 있습니다.', 'The replaced copy is kept on this device so you can undo.'],
     cf_pull: ['這台現在的資料會換成雲端的那一份。', '这台现在的数据会换成云端的那一份。', 'この端末のデータがクラウドのセーブに置き換わります。', '이 기기의 데이터가 클라우드 저장본으로 교체됩니다.', 'Data on this device will be replaced by the cloud save.'],
     cf_local: ['雲端的存檔會被這台的資料蓋掉。', '云端的存档会被这台的数据盖掉。', 'クラウドのセーブがこの端末のデータで上書きされます。', '클라우드 저장본이 이 기기의 데이터로 덮어써집니다.', 'The cloud save will be overwritten by this device.'],
@@ -110,6 +111,15 @@
     e_undo: ['無法保存還原前的副本。請檢查裝置可用空間後重試。', '无法保存还原前的副本。请检查设备可用空间后重试。', '復元前のコピーを保存できません。空き容量を確認してください。', '복원 전 사본을 저장할 수 없습니다. 저장 공간을 확인해 주세요.', 'Could not save a recovery copy. Check device storage and try again.'],
     e_gen: ['請稍後再試', '请稍后再试', 'しばらくしてからお試しください', '잠시 후 다시 시도해 주세요', 'Please try again later'],
     b_hist: ['找回以前的存檔', '找回以前的存档', '以前のセーブを取り戻す', '이전 저장본 되찾기', 'Recover an earlier save'],
+    ch_absent: ['雲端目前只剩舊版本','云端目前只剩旧版本','クラウドには以前の版のみあります','클라우드에는 이전 버전만 남았습니다','Only earlier saves remain'],
+    b_create: ['用這台建立新存檔','用这台创建新存档','この端末から新規保存','이 기기로 새 저장본 만들기','Create from this device'],
+    b_stop: ['關閉自動同步','关闭自动同步','自動同期をオフ','자동 동기화 끄기','Turn off automatic sync'],
+    n_absent: ['個人副本留在這台。若想繼續同步，可以另行建立雲端存檔。','个人副本保留在本机。要继续同步，可以另建云端存档。','コピーは端末に残ります。同期する場合は新しいセーブを作成できます。','사본은 이 기기에 남습니다. 동기화하려면 새 저장본을 만들 수 있습니다.','Your copies stay on this device. To resume sync, you can create a new cloud save.'],
+    cf_create: ['要將這台目前的角色、聊天、記憶和設定一起存到雲端，並恢復自動同步嗎？如果另一台先建立了存檔，會請你重新選擇。','要把这台当前的角色、聊天、记忆和设置一起存到云端，并恢复自动同步吗？如果另一台先创建了存档，会请你重新选择。','端末のキャラクター、チャット、記憶と設定をクラウドに保存して、自動同期を再開しますか？別の端末が先に保存した場合はもう一度確認します。','이 기기의 캐릭터, 대화, 기억과 설정을 클라우드에 저장하고 자동 동기화를 다시 시작할까요? 다른 기기에서 먼저 저장하면 다시 확인합니다.','Save the characters, chats, memories and settings on this device to the cloud and resume automatic sync? If another device saves first, you will be asked to review it.'],
+    h_choose: ['挑選項目會保留現有資料。挑選文字檔與待辦時，會下載新舊兩版資料庫在本機比對。整份還原會替換這台裝置的資料。','挑选项目会保留现有数据。挑选文本文件和待办时，会下载新旧两版数据库在本机比对。整份恢复会替换这台设备上的资料。','個別に選ぶと今のデータが残ります。文書とタスクの選択時は新旧のデータベースをダウンロードして端末で比較します。全体の復元はこの端末の内容を置き換えます。','항목을 선택하면 현재 자료를 유지합니다. 문서와 할 일은 최신 및 이전 데이터베이스를 내려받아 이 기기에서 비교합니다. 전체 복원은 이 기기의 데이터를 교체합니다.','Pick items to keep your work. For files and tasks, both the latest and older databases are downloaded for comparison on this device. Restoring a full save replaces local data.'],
+    h_items: ['挑選文字檔與待辦','挑选文本文件和待办','文書とタスクを選ぶ','문서 및 할 일 선택','Choose files and tasks'],
+    h_notes: ['挑選備忘錄','挑选备忘录','メモを選ぶ','메모 선택','Choose notes'],
+    h_all: ['整份還原','整份恢复','全体を復元','전체 복원','Restore full save'],
     h_lead: ['雲端會保留以前的存檔版本。挑一份換回這台；有角色的版本會標出來。', '云端会保留以前的存档版本。挑一份换回这台；有角色的版本会标出来。', 'クラウドには以前のセーブが残っています。この端末に戻したいものを選んでください。キャラがいる版は目立たせています。', '클라우드에 이전 저장본이 보관되어 있습니다. 이 기기로 되돌릴 것을 고르세요. 캐릭터가 있는 버전은 강조됩니다.', 'The cloud keeps earlier versions of your save. Pick one to bring back to this device; versions with characters are highlighted.'],
     h_load: ['正在讀取以前的存檔…', '正在读取以前的存档…', '以前のセーブを読み込み中…', '이전 저장본을 불러오는 중…', 'Loading earlier saves…'],
     h_none: ['還沒有以前的版本。之後每次雲端存檔被換掉或刪掉，都會先留一份在這裡。', '还没有以前的版本。之后每次云端存档被换掉或删掉，都会先留一份在这里。', '以前の版はまだありません。今後クラウドのセーブが置き換えられたり削除されたりするたびに、ここに残ります。', '아직 이전 버전이 없습니다. 앞으로 클라우드 저장본이 교체되거나 삭제될 때마다 여기에 남습니다.', 'No earlier versions yet. From now on, each time the cloud save is replaced or deleted, a copy is kept here.'],
@@ -797,11 +807,11 @@
       if (epoch === sessionEpoch && S.uid === uid && identity === scope() && isOn()) run(reason);
     }, Math.max(0, delay));
   }
-  function schedule(ms) {
+  function schedule(ms, reason = 'edit') {
     if (!isOn() || S.state === 'unavailable' || (heldForReview() && S.pending)) return;
     const now = Date.now(); if (!firstDirty) firstDirty = now;
     if (retryAt > now) { wake('retry', retryAt - now); return; }
-    wake('auto', now - firstDirty > 45000 ? 0 : ms);
+    wake(reason, now - firstDirty > 45000 ? 0 : ms);
   }
   let edits = 0;
   function changed(ms) {
@@ -862,7 +872,12 @@
       overlay(false);
       if (busy !== mine) return;
       busy = null;
-      if (again) { again = false; schedule(5000); }
+      if (again) {
+        const reason = again;
+        again = false;
+        if (reason !== 'edit' || dirty) schedule(5000, reason);
+        else firstDirty = 0;
+      }
     });
     busy = mine;
     return mine;
@@ -872,7 +887,17 @@
     // navigating away. Boot or an explicit recheck will refresh the head.
     if (comparison || (heldForReview() && S.pending &&
         !['boot','manual','open'].includes(reason))) return busy || Promise.resolve();
-    if (busy) { again = true; return busy; }
+    // A snapshot flush can itself report a local write. Once acknowledge()
+    // covers that exact generation and its settings, the delayed edit timer
+    // has no work. Do not start a second upload for an unrelated UI change.
+    // New writes and settings changed in flight stay dirty. Explicit checks
+    // and network retries take precedence, even during a slow upload.
+    if (reason === 'edit' && !dirty) { firstDirty = 0; return busy || Promise.resolve(); }
+    if (busy) {
+      if (reason !== 'edit') again = 'auto';
+      else if (!again) again = 'edit';
+      return busy;
+    }
     const wait = (reason === 'manual' ? throttledUntil : retryAt) - Date.now();
     if (wait > 0 && isOn()) { wake('retry', wait); return Promise.resolve(); }
     firstDirty = 0;
@@ -946,8 +971,7 @@
     if (!isOn()) { set('off'); if (reason === 'boot') return offer(meta); return; }
     const r = rec(), cloudRev = meta ? Number(meta.rev) : 0;
     if (heldForReview()) {
-      if (!meta) { lsDel(K_ON); set('off'); toast(t('tp_stop')); return; }
-      return choose('conflict',meta,await snapshot(),reason);
+      return choose(meta?'conflict':'missing',meta,await snapshot(),reason);
     }
     if (!r) {
       if (!meta) return push(0, null, opt);
@@ -1268,7 +1292,8 @@
     '#ywcl .b.pri{background:var(--wk-btn,#AFC6DD);color:var(--wk-btn-ink,#1F3650);box-shadow:var(--wk-btn-shadow,none);border-radius:var(--wk-btn-r,16px)}' +
     '#ywcl .b.dan{color:var(--wk-bad,#C2564B)}#ywcl .b.txt{background:none;min-height:42px;color:var(--wk-ink-2,#5A6878);font-weight:500}' +
     '#ywcl .b:focus-visible,#ywcl .sw:focus-visible,#ywclt button:focus-visible{outline:2px solid var(--wk-acc,#557DA6);outline-offset:2px}' +
-    '#ywcl .hv{display:block;width:100%;margin-top:8px;padding:11px 16px;border:0;border-radius:16px;text-align:left;font:inherit;color:inherit;background:var(--wk-surface-2,rgba(30,42,56,.05));cursor:pointer;-webkit-tap-highlight-color:transparent}#ywcl .hv:active{transform:scale(.98)}' +
+    '#ywcl .hv-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#ywcl .hv-actions .b{flex:1 1 104px;min-width:0;min-height:44px;padding:6px 9px;font-family:inherit;font-weight:600;font-size:14px}' +
+    '#ywcl .hv{display:block;box-sizing:border-box;overflow-wrap:anywhere;width:100%;margin-top:8px;padding:11px 16px;border:0;border-radius:16px;text-align:left;font:inherit;color:inherit;background:var(--wk-surface-2,rgba(30,42,56,.05));-webkit-tap-highlight-color:transparent}#ywcl .hv:active{transform:scale(.98)}' +
     '#ywcl .hv b{display:block;font-size:14.5px;font-weight:600;font-variant-numeric:tabular-nums}#ywcl .hv small{display:block;margin-top:2px;font-size:12.5px;color:var(--wk-ink-2,#5A6878);font-variant-numeric:tabular-nums}' +
     '#ywcl .hv.g{box-shadow:inset 0 0 0 2px var(--wk-acc-fill,#7FA3C9)}#ywcl .hv em{float:right;font-style:normal;font-size:12px;font-weight:600;color:var(--wk-acc,#557DA6)}#ywcl .hv:focus-visible{outline:2px solid var(--wk-acc,#557DA6);outline-offset:2px}' +
     '#ywcl .nt{margin-top:14px;font-size:12.5px;line-height:1.6;color:var(--wk-ink-3,#7C8896)}' +
@@ -1291,7 +1316,7 @@
     document.body.appendChild(root); document.body.appendChild(ov); document.body.appendChild(tst);
     root.addEventListener('click', onClick);
     tst.addEventListener('click', onClick);
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && V && V.mode !== 'choose') close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !e.defaultPrevented && !comparison && V && V.mode !== 'choose') close(); });
   }
   function overlay(on, pct) {
     if (!on) { if (ov) ov.classList.remove('on'); return; }
@@ -1315,6 +1340,11 @@
     const btn = function (a, n, cls, dis) { return '<button type="button" class="b ' + (cls || '') + '" data-a="' + a + '"' + (dis ? ' disabled' : '') + '>' + esc(n) + '</button>'; };
     if (V.mode === 'confirm') {
       h += '<h2>' + esc(V.title) + '</h2><p>' + esc(V.body) + '</p>' + (V.safe ? '<p>' + esc(t('ch_safe')) + '</p>' : '') + '<div class="bs">' + btn('yes', V.yes || t('b_ok'), V.danger ? 'dan' : 'pri') + btn('back', t('b_cancel'), 'txt') + '</div>';
+    } else if (V.mode === 'choose' && V.kind==='missing') {
+      h += '<h2>'+esc(t('ch_absent'))+'</h2><p>'+esc(t('n_absent'))+'</p>'+
+        (V.recheck?'<p role="alert" data-review-changed>'+esc(t('recheck'))+'</p>':'')+
+        '<div class="bs">'+btn('create-local',t('b_create'),'pri')+btn('hist',t('b_hist'))+
+        (isOn()?btn('toggle',t('b_stop')):'')+btn('later',t('b_later'),'txt')+'</div>';
     } else if (V.mode === 'choose') {
       h += '<h2>' + esc(t(V.kind === 'conflict' ? 'ch_conf' : 'ch_first')) + '</h2>' +
         '<div class="cd"><b>' + esc(t('c_info')) + '</b><span>' + cloudLine(V.cloud) + '</span></div>' +
@@ -1322,14 +1352,19 @@
         (V.recheck ? '<p role="alert" data-review-changed>' + esc(t('recheck')) + '</p>' : '') +
         (V.kind !== 'conflict' && V.local && V.local.fresh ? '<p>' + esc(t('ch_fresh')) + '</p>' : '') +
         (heldForReview() ? '<p>' + esc(t('added')) + '</p>' : '') +
-        '<div class="bs">' + (canCompare() ? btn('compare', t('compare'), 'pri', !!comparison) : '') +
-        btn('use-cloud', t('b_cloud'), canCompare() ? '' : 'pri') + btn('use-local', t('b_local')) + (localEmpty(V.local) ? btn('hist', t('b_hist')) : '') + btn('later', t('b_later'), 'txt') + '</div><div class="nt">' + esc(t('ch_safe')) + '</div>';
+        '<div class="bs">' + (canCompare() ? btn('compare', t('compare'), 'pri', !!comparison) + btn('compare-notes', t('compareNotes'), '', !!comparison) : '') +
+        btn('use-cloud', t('b_cloud'), canCompare() ? '' : 'pri') + btn('use-local', t('b_local')) + btn('hist', t('b_hist')) + btn('later', t('b_later'), 'txt') + '</div><div class="nt">' + esc(t('ch_safe')) + '</div>';
     } else if (V.mode === 'hist') {
-      h += '<h2>' + esc(t('b_hist')) + '</h2><p>' + esc(V.err || (V.items ? (V.items.length ? t('h_lead') : t('h_none')) : t('h_load'))) + '</p>';
+      const notes=canUseHistory();
+      h += '<h2>' + esc(t('b_hist')) + '</h2><p>' + esc(V.err || (V.items ? (V.items.length ? t(notes?'h_choose':'h_lead') : t('h_none')) : t('h_load'))) + '</p>';
       (V.items || []).forEach(function (x, i) {
         const good = (Number(x.summary && x.summary.chars) || 0) > 0;
-        h += '<button type="button" class="hv' + (good ? ' g' : '') + '" data-a="hist-pick" data-i="' + i + '">' + (good ? '<em>' + esc(t('h_good')) + '</em>' : '') +
-          '<b>' + esc(fmtTime(x.created_at)) + '</b><small>' + esc(x.device_name || t('unknown')) + ' · ' + esc(t('counts', { c: (x.summary && x.summary.chars) || 0, v: (x.summary && x.summary.convs) || 0 })) + ' · ' + fmtSize(x.size) + '</small></button>';
+        const label = fmtTime(x.created_at) + ' · r' + x.rev;
+        const pick=(id,word,css)=>'<button type="button" class="b '+css+'" data-a="'+id+'" data-i="'+i+'" aria-label="'+esc(t(word)+' · '+label)+'"'+(comparison?' disabled':'')+'>'+esc(t(word))+'</button>';
+        h += '<div class="hv'+(good?' g':'')+'">'+(good?'<em>'+esc(t('h_good'))+'</em>':'')+
+          '<b>'+esc(label)+'</b><small><bdi>'+esc(x.device_name || t('unknown'))+'</bdi> · '+
+          esc(t('counts', {c:x.summary?.chars||0,v:x.summary?.convs||0}))+' · '+fmtSize(x.size)+'</small>'+
+          '<div class="hv-actions">'+(notes?pick('hist-notes','h_notes','pri')+pick('hist-items','h_items',''):'')+pick('hist-pick','h_all','')+'</div></div>';
       });
       h += '<div class="bs">' + btn(V.prev ? 'back' : 'close', t(V.prev ? 'b_cancel' : 'b_close'), 'txt') + '</div>';
     } else if (V.mode === 'enable') {
@@ -1352,9 +1387,16 @@
   function confirmStep(o) {
     if (!isOn() && o.sync) o.body += ' ' + t('n_enable') + ' ' + t('n_priv');
     o.mode = 'confirm'; o.prev = V; V = o; paint(); }
-  function canCompare() {
+  function comparisonReady() {
     return !!(W.HTMLDialogElement?.prototype?.showModal && local()?.mergeAccess && S.uid &&
-      W.YWIdn?.account === S.uid && W.YWIdn?.isCurrent?.() && V?.mode === 'choose' &&
+      W.YWIdn?.account === S.uid && W.YWIdn?.isCurrent?.());
+  }
+  function canUseHistory() {
+    return !!(V?.mode==='hist' && V.uid===S.uid && V.epoch===sessionEpoch &&
+      V.identity===scope() && comparisonReady());
+  }
+  function canCompare() {
+    return !!(comparisonReady() && V?.mode === 'choose' &&
       V.cloud?.scope === scope() && V.cloud.revision_guard === 1 && V.cloud.updated_at);
   }
   function stopComparison() {
@@ -1362,94 +1404,230 @@
     if (!old) return;
     comparison=null;
     old.transfer?.abort();
+    old.release?.();
     old.sheet?.dispose();
   }
-  async function compareCloud() {
-    if (comparison || !canCompare())return;
+  async function compareCloud(notes=false,earlier=null) {
+    const available=()=>earlier ? canUseHistory() && V.items?.includes(earlier) : canCompare();
+    if (comparison || !available())return;
     const prior=V, L=local(), access=L.mergeAccess();
     if (!access?.current()) { toast(t('e_stale')); return; }
     const ticket=comparison={};
     const epoch=sessionEpoch,uid=S.uid,identity=scope();
     paint();
-    let meta=prior.cloud,preview=null,receipt=null,waiting=false,committed=false;
+    let archiveHead=null,meta=prior.cloud,preview=null,receipt=null,waiting=false,committed=false;
+    function clearPreview(){preview?.release?.();preview=null;}
     function back() {
       if (ticket!==comparison)return;
       stopComparison();
       if (V===prior) {
-        if (S.pending?.mode==='choose')V=S.pending;
+        if ((!earlier||(committed&&isOn())) && S.pending?.mode==='choose')V=S.pending;
         paint();
-        root.querySelector('[data-a=compare]')?.focus({preventScroll:true});
+        const trigger=earlier && V===prior?'[data-a='+(notes?'hist-notes':'hist-items')+'][data-i="'+V.items.indexOf(earlier)+'"]':
+          notes?'[data-a=compare-notes]':'[data-a=compare]';
+        root.querySelector(trigger)?.focus({preventScroll:true});
       }
     }
     function check() {
       assertSession(epoch);
       if (S.uid!==uid || scope()!==identity || !access.current() ||
-          L!==local() || !canCompare())throw mkErr('SAVE_AUTH');
+          L!==local() || !available())throw mkErr('SAVE_AUTH');
       if (comparison!==ticket || V!==prior)throw mkErr('SAVE_SKIP');
       assertReceipt(receipt);
     }
-    async function download(refresh) {
-      preview=null;
-      receipt=lsGet(K_REC);
-      check();
-      if (refresh) {
-        const newer=await latest(identity);
-        check();
-        if (!newer || newer.revision_guard!==1) throw mkErr('SAVE_GONE');
-        meta=newer;
-        await choose('conflict',meta,await snapshot(),'manual');
-        check();
-      }
-      const full=await rpc('warmth_save_get',{p_scope:identity});
-      check();
-      if (!sameVersion(full,meta))throw mkErr('SAVE_STALE');
-      checkVersion(full);
-      if (!Array.isArray(full.manifest?.files))throw mkErr('SAVE_CORRUPT');
+    // The notebook path reads settings only. File and task comparisons
+    // read just this profile's main SQLite part. Neither fetches attachments.
+    async function readPart(full) {
+      if(!Array.isArray(full.manifest?.files))throw mkErr('SAVE_CORRUPT');
       const {m}=await inspectManifest(full);
       check();
-      const f=m.files.find(f=>f.p===access.key);
-      if (!m.ls || !m.sig || !f || !f.n || !f.p.startsWith('sqlite:'))throw mkErr('SAVE_OLD');
-      if (f.n>64*1024*1024)throw mkErr('SAVE_MERGE_LIMIT');
-      if (f.z&&!CAN_GZ)throw mkErr('SAVE_OLD');
+      const f=notes?m.ls:m.files.find(f=>f.p===access.key);
+      if(!m.ls || !m.sig || !f || !f.n || (!notes && !f.p.startsWith('sqlite:')))throw mkErr('SAVE_OLD');
+      if(f.n>(notes?24:64)*1024*1024)throw mkErr('SAVE_MERGE_LIMIT');
+      if(f.z&&!CAN_GZ)throw mkErr('SAVE_OLD');
       let bytes=await stGet(uid+'/'+identity+'/b/'+f.h+(f.z?'.gz':''));
       check();
       if(f.z)bytes=await unpackFile(bytes,f.n,check);
       if(bytes.byteLength!==f.n || await sha(bytes)!==f.h)throw mkErr('SAVE_CORRUPT');
       check();
-      const plan=await access.open(bytes,full.rev);
-      await verifyHead();
+      if(!notes)return bytes;
+      let data;
+      try {data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}
+      catch {throw mkErr('SAVE_CORRUPT');}
+      if(!data || typeof data!=='object' || Array.isArray(data) || !Object.values(data).every(v=>typeof v==='string'))
+        throw mkErr('SAVE_CORRUPT');
+      return Object.hasOwn(data,'warmth.notes') ? data['warmth.notes'] : null;
+    }
+    async function compareBook(book,rev,currentCloud) {
+      const [lib]=await Promise.all([import('./yw-cloud-notes.mjs'),import('./os/notes-merge.js')]);
+      check();
+      const name='warmth.notes';
+      const key=physicalKey(name);
+      const read=()=>readSetting(key);
+      const host={hash:value=>sha(enc(value)),now:()=>Date.now(),valid:W.WarmthNoteMerge?.valid,
+        current(){check();return !document.hidden && physicalKey(name)===key;},
+        read,
+        write(value){
+          check();
+          if(document.hidden || !heldForReview() || physicalKey(name)!==key)throw mkErr('SAVE_STALE');
+          if(!lsSet(key,value))throw mkErr('SAVE_LOCAL');
+          // A later readback or refresh failure must retain the review hold.
+          committed=true;
+          if(read()!==value)throw mkErr('SAVE_LOCAL');
+        }
+      };
+      if(!host.valid)throw mkErr('SAVE_OLD');
+      return lib.compareNotes(host,book,rev,currentCloud);
+    }
+    // Keep the new pending choice and review hold. Opening a copy never
+    // accepts either whole save. Pass an opaque identifier, scoped to this tab.
+    let copiedId;
+    function visit() {
+      if (!notes || !committed || !copiedId || comparison!==ticket)return;
+      try {
+        check();
+        if (document.hidden || !heldForReview() || S.pending?.mode!=='choose')throw mkErr('SAVE_STALE');
+      } catch { back(); return; }
+      try { W.sessionStorage.setItem('warmth.notes.open',JSON.stringify({id:copiedId,at:Date.now()})); }
+      catch { /* Notes also supports browsing the list directly. */ }
+      back();
+      decideLater();
+      W.WarmthOS.nav('Notes.dc.html');
+    }
+    if(notes||earlier){
+      const hidden=()=>{if(document.hidden && !committed)back();};
+      const changed=event=>{
+        if(!preview || committed || comparison!==ticket || !ticket.sheet)return;
+        if(event.key==null || event.key==='warmth.notes' || event.key.endsWith(':warmth.notes')){
+          if(!preview.current()){
+            clearPreview();
+            ticket.sheet.fail('SAVE_STALE');
+          }
+        }
+      };
+      const unwatch=notes?null:access.watchHistory?.(()=>{
+        if(!waiting && !committed && comparison===ticket && ticket.sheet && preview){
+          clearPreview();
+          ticket.sheet.fail('SAVE_STALE');
+        }
+      });
+      if(notes)W.addEventListener('storage',changed);
+      document.addEventListener('visibilitychange',hidden);
+      W.addEventListener('pagehide',back);
+      ticket.release=()=>{
+        unwatch?.();
+        clearPreview();
+        W.removeEventListener('storage',changed);
+        document.removeEventListener('visibilitychange',hidden);
+        W.removeEventListener('pagehide',back);
+      };
+    }
+    async function download(refresh) {
+      clearPreview();
+      receipt=lsGet(K_REC);
+      check();
+      if (refresh || earlier) {
+        const newer=await latest(identity);
+        check();
+        if (earlier && !notes && !newer)throw mkErr('SAVE_CURRENT_REQUIRED');
+        if (!earlier && !newer)throw mkErr('SAVE_GONE');
+        if (newer && newer.revision_guard!==1)throw mkErr(earlier?'SAVE_CURRENT_REQUIRED':'SAVE_GONE');
+        meta=newer;
+        if(!earlier) {
+          await choose('conflict',meta,await snapshot(),'manual');
+          check();
+        }
+      }
+      let source,full;
+      archiveHead=null;
+      if(meta){
+        full=await rpc('warmth_save_get',{p_scope:identity});
+        check();
+        if(!sameVersion(full,meta))throw mkErr('SAVE_STALE');
+        checkVersion(full);
+      }
+      if(earlier){
+        const {verifyHistoryList,verifyHistoryRow}=await import('./yw-cloud-notes.mjs');
+        check();
+        async function readArchive(row){
+          const record=await rpc('warmth_save_history_get',{p_id:row.id});
+          check();
+          verifyHistoryRow(record,row,identity);
+          return record;
+        }
+        source=await readArchive(earlier);
+        // A deleted head can leave historical saves. The server returns
+        // them newest first. Use the last retained settings as the privacy
+        // boundary and pin the absence of a current head for every approval.
+        if(!meta){
+          const rows=await rpc('warmth_save_history_list',{p_scope:identity});
+          check();
+          verifyHistoryList(rows,earlier);
+          archiveHead=rows[0];
+          verifyHistoryList(rows,archiveHead);
+          full=archiveHead.id===earlier.id ? source : await readArchive(archiveHead);
+        }
+      }else source=full;
+      let plan;
+      if(earlier&&!notes){
+        if(typeof access.fromHistory!=='function')throw mkErr('SAVE_OLD');
+        plan=await access.fromHistory(()=>readPart(full),()=>readPart(source),source.rev);
+      } else {
+        const part=await readPart(source);
+        plan=notes?await compareBook(part,source.rev,
+          earlier?(source===full ? part : await readPart(full)):undefined):
+          await access.open(part,source.rev);
+      }
+      try {
+        await verifyHead();
+        if((notes||earlier) && !plan.current())throw mkErr('SAVE_STALE');
+      } catch (error) { plan.release?.(); throw error; }
       preview=plan;
-      ticket.sheet.show({entries:plan.entries,same:plan.same,skipped:plan.skipped,
-        name:meta.device_name||t('unknown'),version:meta.rev,at:fmtTime(meta.updated_at)});
+      ticket.sheet.show({entries:plan.entries,same:plan.same,skipped:plan.skipped,tree:plan.tree,
+        name:source.device_name||t('unknown'),version:source.rev,at:fmtTime(source.updated_at)});
     }
     async function verifyHead() {
       check();
+      if(earlier){
+        const {verifyHistoryList,historyMatches}=await import('./yw-cloud-notes.mjs');
+        check();
+        const list=await rpc('warmth_save_history_list',{p_scope:identity});
+        check();
+        verifyHistoryList(list,earlier);
+        if(archiveHead && !historyMatches(list[0],archiveHead))throw mkErr('SAVE_STALE');
+      }
       const live=await latest(identity);
       check();
-      if (!sameVersion(live,meta) || live.revision_guard!==1)throw mkErr('SAVE_STALE');
+      if (archiveHead) {
+        if (live || meta)throw mkErr('SAVE_STALE');
+        return;
+      }
+      if(!sameVersion(live,meta) || live.revision_guard!==1)throw mkErr('SAVE_STALE');
     }
-    async function add(selected) {
+    async function add(selected,tree,dates) {
       check();
       if (!preview || committed)throw mkErr('SAVE_STALE');
       await L.flush();
       await verifyHead();
+      if(notes && !preview?.current())throw mkErr('SAVE_STALE');
       const held=heldForReview();
       if (!held && (!lsSet(K_REVIEW,reviewOwner()) || !heldForReview()))throw mkErr('SAVE_LOCAL');
       let result;
       try {
-        result=preview.apply(selected);
+        result=preview.apply(selected,tree,dates);
         committed=true;
       } catch(error) {
-        if(!held)lsDel(K_REVIEW);
+        if(!committed && !held)lsDel(K_REVIEW);
         throw error;
       }
-      preview=null;
+      clearPreview();
       // A browser storage failure can occur after SQLite committed in RAM.
       // Never report durable success or offer a blind replay in that state.
       const snap=await snapshot();
       check();
-      await choose('conflict',meta,snap,'manual');
+      await choose(archiveHead?'missing':'conflict',meta,snap,'manual');
       check();
+      copiedId=result.firstId;
       ticket.sheet.done(result);
     }
     function action(run,writing=false) {
@@ -1465,7 +1643,7 @@
         catch(error) {
           if (comparison!==ticket)return;
           if (error?.code==='SAVE_AUTH')throw error;
-          preview=null;
+          clearPreview();
           ticket.sheet.fail(committed?'unconfirmed':error?.code||error?.message);
         } finally {
           ticket.transfer=null;
@@ -1481,13 +1659,20 @@
     try {
       const {openChoice}=await import('./yw-cloud-choice.mjs');
       if(ticket!==comparison)return;
-      ticket.sheet=openChoice({lang:lang(),back,
+      ticket.sheet=openChoice({lang:lang(),back,notes,earlier:!!earlier,syncOn:isOn(),
+        visit:notes&&typeof W.WarmthOS?.nav==='function'?visit:null,
         retry:()=>action(()=>download(true)),
-        apply:selected=>action(()=>add(selected),true)});
+        apply:(selected,tree,dates)=>action(()=>add(selected,tree,dates),true)});
       action(()=>download(false));
     } catch {
       if (ticket===comparison) { back(); toast(t('e_gen')); }
     }
+  }
+  function decideLater() {
+    lsSet(K_ASK, S.uid);
+    S.snooze = true;
+    if (V && V.mode === 'choose') { S.pending = V; set(isOn() ? 'wait' : 'off'); }
+    close();
   }
   function onClick(e) {
     const el = e.target.closest ? e.target.closest('[data-a]') : null; if (!el) return;
@@ -1501,13 +1686,21 @@
     if (a === 'enable') { close(); enable(); return; }
     if (a === 'sync') { run('manual', { force: true }); return; }
     if (a === 'compare') return compareCloud();
+    if (a === 'compare-notes') return compareCloud(true);
     if (a === 'resolve') { if (S.pending) show(S.pending); return; }
-    if (a === 'later') { lsSet(K_ASK, S.uid); S.snooze = true; if (V && V.mode === 'choose') { S.pending = V; set(isOn() ? 'wait' : 'off'); } close(); return; }
+    if (a === 'later') return decideLater();
+    if (a==='create-local' && V?.kind==='missing' && heldForReview()) {
+      return confirmStep({title:t('b_create'),body:t('cf_create'),yes:t('b_create'),sync:true,run:confirmVersion('new')});
+    }
     if (a === 'use-cloud' || a === 'pull') return confirmStep({ title: t('b_cloud'), body: t('cf_pull'), safe: true, yes: t('b_cloud'), sync: true, run: confirmVersion('cloud') });
     if (a === 'use-local') { const v = V; return confirmStep({ title: t('b_local'), body: t('cf_local') + (v && localEmpty(v.local) && cloudHas(v.cloud) ? ' ' + t('cf_empty') : ''), yes: t('b_local'), sync: true, run: confirmVersion('local') }); }
     if (a === 'hist') return histView(true);
-    if (a === 'hist-pick') {
-      const x = V && V.items && V.items[Number(el.getAttribute('data-i'))]; if (!x) return;
+    if (a === 'hist-notes' || a === 'hist-items' || a === 'hist-pick') {
+      if (V?.mode!=='hist' || V.uid!==S.uid || V.epoch!==sessionEpoch || V.identity!==scope())return;
+      const index=Number(el.getAttribute('data-i'));
+      const x=V.items?.[index];
+      if(!x || !Number.isSafeInteger(index) || !Number.isSafeInteger(x.id) || x.id<1)return;
+      if(a==='hist-notes'||a==='hist-items')return compareCloud(a==='hist-notes',x);
       return confirmStep({ title: t('b_hist'), body: t('cf_hist', { t: fmtTime(x.created_at) }), safe: true, yes: t('b_hist'), sync: true, run: confirmVersion('history', x.id) });
     }
     if (a === 'del') {
@@ -1548,6 +1741,15 @@
         assertReceipt(expected.receipt);
         const matches = expected.sig ? expected.sig === snap.sig :
           expected.settings === settingsSignature(snap.lsObj);
+        if (action==='new') {
+          if(!heldForReview())throw mkErr('SAVE_STALE');
+          const live=await latest(snap.identity);
+          assertOwner(snap);
+          if(live || snap.generation!==expected.generation || !matches || edits!==snap.generation ||
+             settingsSignature(lsExport())!==settingsSignature(snap.lsObj))
+            return choose(live?'conflict':'missing',live,await snapshot(),'manual',true);
+          return push(0,snap);
+        }
         if (snap.generation !== expected.generation || !matches) {
           if (hid) return histView(true);
           return choose('conflict',meta,snap,'manual',true);
@@ -1561,7 +1763,8 @@
     const epoch = sessionEpoch;
     return summary().then(function (sum) {
       assertSession(epoch);
-      const {manifest, ...metadata} = cloud;
+      const {manifest, ...info} = cloud || {};
+      const metadata=cloud?info:null;
       S.cloud = metadata;
       const v = { mode: 'choose', kind, recheck, cloud: metadata, local: sum, basis: localVersion(snap) };
       S.pending = v; set(isOn() ? 'wait' : 'off');
@@ -1570,7 +1773,7 @@
       if (S.snooze) return;
       if (reason === 'boot') return show(v);
       S.snooze = true;                                           // 用到一半才發現：先用一條提示，不突然擋住畫面
-      toast(t(kind === 'conflict' ? 'ch_conf' : 'ch_first'), { a: 't-res', n: t('b_ok'), pri: true, stay: true });
+      toast(t(kind==='missing'?'ch_absent':kind === 'conflict' ? 'ch_conf' : 'ch_first'), { a: 't-res', n: t('b_ok'), pri: true, stay: true });
     });
   }
   // 還沒開啟：雲端已經有這個帳號的存檔 → 直接問要不要拿回來；沒有 → 問一次要不要開啟
@@ -1598,14 +1801,19 @@
   // 找回以前的存檔：列出伺服器保留的舊版本（back＝從雲端存檔面板點進來，可以按「取消」回去）
   async function histView(back) {
     const epoch = sessionEpoch;
-    const v = { mode: 'hist', prev: back && V ? V : null };
+    const v = { mode: 'hist', prev: back && V ? V : null, identity:scope(), epoch };
     if (V) { V = v; paint(); } else show(v);
     const done = function (o) { Object.assign(v, o); if (V === v) paint(); };
     if (!SB) return done({ err: t('na_body') });
     const uid = uidOf(await token());
     if (epoch !== sessionEpoch || !uid || (S.uid && S.uid !== uid)) return done({ err: t('h_login') });
     S.uid = uid;
-    try { const a = await rpc('warmth_save_history_list', { p_scope: scope() }); done({ items: Array.isArray(a) ? a : [] }); }
+    try {
+      const a=await rpc('warmth_save_history_list',{p_scope:v.identity});
+      if(epoch!==sessionEpoch || S.uid!==uid || v.identity!==scope())return done({err:t('h_login')});
+      if(!Array.isArray(a) || a.some(x=>!x||!Number.isSafeInteger(x.id)||x.id<1 ||!Number.isSafeInteger(x.rev)||x.rev<1))return done({err:t('e_bad')});
+      done({items:a,uid});
+    }
     catch (e) { done({ err: e && e.code === 'SAVE_UNAVAILABLE' ? t('h_old') : e && e.code === 'SAVE_NET' ? t('e_net') : e && e.code === 'SAVE_AUTH' ? t('h_login') : t('e_gen') }); }
   }
   // 最近一份有角色的舊版本（沒登入、伺服器還沒更新、沒有 → null）：給「這台沒有角色」的提示用

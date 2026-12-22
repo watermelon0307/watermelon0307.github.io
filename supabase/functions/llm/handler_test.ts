@@ -1366,6 +1366,25 @@ console.log("串流與 JSON 斷線、取消、分段及結算失敗通過");
   }
   console.log("Flow Studio billing guards and settlement passed");
 }
+// A user-approved arrangement can select each real route once, with
+// exactly the same multi quota category and a single reservation.
+for(const fallback of [false,true]){
+  const {call,calls,ups}=upSetup({
+    up:{first:{status:503,body:"busy"},second:OK("score")},
+    env:{WARMTH_MODEL_BASIC:"first",WARMTH_MODEL_FALLBACK:fallback?"first,second":"first"}
+  });
+  const r=await call("POST","/v1/chat/completions",{
+    messages:[{role:"user",content:"Score a scene."}],max_tokens:200,
+    warmth:{p:"task",k:"persona",id:"manual-score",distinct:true}
+  });
+  assert.deepEqual(ups.map(x=>x.model),fallback?["first","second"]:["first"]);
+  assert.equal(r.ok,fallback);
+  assert.equal(r.headers.get("x-should-retry"),fallback?null:"false");
+  const reservations=calls.filter(x=>x.fn==="warmth_consume2");
+  assert.equal(reservations.length,1);
+  assert.equal(reservations[0].args.p_cat,"multi");
+  assert.equal(calls.filter(x=>x.fn==="warmth_refund").length,fallback?0:1);
+}
 // Group turns must not use the same slow upstream as its own fallback.
 // A real second route remains eligible under a single charge.
 for (const fallback of [false,true]) {
@@ -1486,7 +1505,7 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     const status = await call("GET", "/");
     assert.equal(status.status, 200);
     const health: any = await status.json();
-    assert.ok(health.ok && health.v >= 15, "公開版本可識別已更新的群聊代答");
+    assert.ok(health.ok && health.v >= 22, "公開版本可識別已更新的群聊代答");
   }
   {
     const { call, calls } = setup();
@@ -1634,7 +1653,16 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     assert.deepEqual(await (await call("POST","/link/away",away)).json(),{skip:true});
     assert.deepEqual(calls.map(x=>x.fn),["warmth_link__away_claim","warmth_link__away_release"]);
   }
+  {
+    const {call,calls}=setup({rpc:{
+      warmth_link__away_claim:()=>claimed({lines:[{who:'小文',bot:false,id:41,to_me:false,text:'阿澈，我找另一位。'}]}),
+      warmth_link__away_release:()=>null
+    }});
+    assert.deepEqual(await (await call('POST','/link/away',away)).json(),{skip:true});
+    assert.deepEqual(calls.map(x=>x.fn),['warmth_link__away_claim','warmth_link__away_release']);
+  }
   for (const [key,target] of [['host','小夏（成員2）（群主）'],['next','小夏（成員2）（群主）'],
+      ['selected','阿原（其他成員）'],['elsewhere','小夏（成員2）（群主）'],
       ['guest','小雪（AI 角色）'],['quote','阿原（其他成員）'],['owner','小夏（帶你來的人）']]){
     const trigger={who:'小夏',host:true,seat:2,bot:false,text:'阿澈，你帶星圖嗎？',id:41,tie:'天文社學長'};
     const guest={who:'小雪',by:'阿原',seat:3,bot:true,text:'我有帶望遠鏡。',id:42,tie:'攝影搭檔'};
@@ -1643,6 +1671,8 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
       {who:'小夏',bot:false,owner:true,seat:1,text:'我先回家畫圖。',id:39},
       key==='guest'?{...guest,id:41,text:'阿澈，星圖呢？'}:trigger,
       ...(key==='guest'?[]:[guest]),
+      key==='selected'?{who:'阿原',seat:3,bot:false,id:43,text:'帶什麼？',to_me:true}:
+      key==='elsewhere'?{who:'阿原',seat:3,bot:false,id:43,text:'阿澈，找另一位。',reply:38,to_me:false}:
       key==='next'?{...trigger,id:43,text:'還有望遠鏡。'}:key==='owner'?
         {who:'小夏',bot:false,owner:true,seat:1,text:'阿澈，天黑了嗎？',id:43}:
         {who:'阿原',seat:3,bot:false,text:'我是主人。',id:43,reply:key==='quote'?38:undefined}
@@ -1667,7 +1697,204 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     assert.ok(sys.includes('這次的對象是「'+target+'」'));
     if(key==='quote')assert.match(turn,/引用阿澈（你自己）「等天黑。」/);
     if(key==='next')assert.match(turn,/剛剛說的「還有望遠鏡。」/);
+    if(key==='selected')assert.match(turn,/剛剛說的「帶什麼？」/);
+    if(key==='elsewhere')assert.match(turn,/剛剛說的「阿澈，你帶星圖嗎？」/);
     assert.equal(result.msg.body,key==='owner'?'主人，星圖在我這裡。':'星圖在我這裡。');
   }
+  for (const urgent of [false,true]) {
+    const lines=[
+      {who:'小宇',seat:2,bot:false,text:'最早那張'+('黑白星圖'.repeat(22))+'標記叫白鷺',id:22,tie:'負責製圖的夥伴'},
+      ...Array.from({length:17},(_,i)=>({who:i===0?'小安':'小禾',seat:i===0?5:6,bot:false,id:23+i,
+        text:'活動記錄 '+i+' '+('今晚雲層很薄，能見度很好。'.repeat(20)),tie:i===0?'只在舊話題的設定':'同班同學'})),
+      {who:'小原',seat:3,bot:false,id:40,text:'今晚想去看星星。'},
+      {who:'小原',seat:3,bot:false,id:41,text:urgent?'阿澈，我最近不想活了':'阿澈，那張圖的標記叫什麼？',
+        reply:22,tie:'天文社學弟'}
+    ];
+    let prompt='';
+    const {call,calls}=setup({rpc:{
+      warmth_link__away_claim:()=>claimed({lines,seen:41,owner_tie:'帶你進社的人'}),
+      warmth_consume2:()=>({ok:true,src:'day',used:3,month:3,pack:0}),
+      warmth_link__away_post:a=>({msg:{id:42,kind:'bot',body:a.p_body}})
+    },upstream:r=>{
+      prompt=r.messages.map((m:any)=>m.content).join('\n');
+      return Response.json({choices:[{message:{role:'assistant',content:urgent?'你現在安全嗎？':'那個標記叫白鷺。'}}]});
+    }});
+    const response=await call('POST','/link/away',away);
+    assert.equal(response.status,200);
+    assert.equal(calls.filter(x=>x.fn==='warmth_consume2').length,1);
+    assert.equal(calls.find(x=>x.fn==='warmth_link__away_post')?.args.p_seen,41);
+    for (const label of ['標記叫白鷺','負責製圖的夥伴','帶你進社的人','天文社學弟','今晚想去看星星。']) {
+      assert.ok(prompt.includes(label),label);
+    }
+    assert.equal(prompt.includes('只在舊話題的設定'),urgent);
+    assert.equal(prompt.includes('活動記錄 0 '),urgent);
+    assert.equal(prompt.includes('【略去部分訊息】'),!urgent);
+    if(!urgent)assert.ok(Array.from(prompt).length<2100, String(prompt.length));
+  }
+  for (const mode of ['side','cited','urgent','ordinary']) {
+    const lines=[
+      {who:'阿澈',seat:1,self:true,bot:true,id:36,to_me:false,text:'我之前畫了張草稿。'},
+      {who:'大林',seat:6,bot:false,id:37,text:'桌上有一壺茶。'},
+      {who:'小文',seat:2,bot:false,id:38,to_me:false,text:'盆栽怎麼了？',tie:'植物社學長'},
+      {who:'小雪',seat:3,bot:true,by:'小何',id:39,to_me:false,text:'仙人掌開花了。',tie:'一起種花的同學'},
+      {who:'小文',seat:4,bot:false,id:41,text:mode==='urgent'?'阿澈，我最近不想活了':'阿澈，想畫什麼？',
+        tie:'天文社新同學',reply:mode==='cited'?39:undefined,to_me:mode==='ordinary'?undefined:true}
+    ];
+    let prompt='';
+    const {call,calls}=setup({rpc:{
+      warmth_link__away_claim:()=>claimed({lines,seen:41,owner_tie:'帶你入社的同桌'}),
+      warmth_consume2:()=>({ok:true,src:'day',used:2,month:2,pack:0}),
+      warmth_link__away_post:a=>({msg:{id:42,kind:'bot',body:a.p_body}})
+    },upstream:r=>{
+      prompt=r.messages.map((m:any)=>m.content).join('\n');
+      return Response.json({choices:[{message:{role:'assistant',content:mode==='urgent'?'你現在安全嗎？':'想畫星空。'}}]});
+    }});
+    const response=await call('POST','/link/away',away);
+    assert.equal(response.status,200);
+    const posted=calls.filter(x=>x.fn==='warmth_link__away_post');
+    assert.equal(posted.length,1);
+    assert.equal(posted[0].args.p_seen,41);
+    assert.equal(calls.filter(x=>x.fn==='warmth_consume2').length,1);
+    assert.match(prompt,/桌上有一壺茶。/);
+    assert.match(prompt,/小文（成員4）.*天文社新同學/);
+    assert.match(prompt,/我之前畫了張草稿。/);
+    assert.doesNotMatch(prompt,/（另一段問答）：我之前畫了張草稿/);
+    for(const term of ['仙人掌','一起種花的同學'])assert.equal(prompt.includes(term),mode!=='side',mode);
+    for(const term of ['盆栽','植物社學長'])assert.equal(prompt.includes(term),mode==='urgent'||mode==='ordinary',mode);
+    assert.equal(prompt.includes('略過其他角色的點名問答'),mode==='side'||mode==='cited',mode);
+  }
+  for (const mode of ['reply','uncited','invalid']) {
+    const book_parts={base:'週六集合。',topics:[
+      {keys:['社刊','雜誌'],body:'本期叫遠洋。'},
+      {keys:['海報'],body:'主題是潮汐。'},
+      {keys:['花店'],body:'只在花園見面。'}
+    ]};
+    const book='週六集合。\n\n【話題｜社刊、雜誌】\n本期叫遠洋。\n\n【話題｜海報】\n主題是潮汐。\n\n【話題｜花店】\n只在花園見面。';
+    const lines=[
+      {id:39,bot:false,who:'阿原',text:'我在花店。'},
+      {id:40,bot:false,who:'小何',text:'海報印好了嗎？'},
+      {id:41,bot:false,who:'阿原',text:'阿澈，有雜誌嗎？',to_me:true,reply:mode==='reply'?40:undefined}
+    ];
+    let prompt='';
+    const {call,calls}=setup({rpc:{
+      warmth_link__away_claim:()=>claimed({lines,seen:41,book:mode==='invalid'?'不一致':book,book_parts}),
+      warmth_consume2:()=>({ok:true,src:'day',used:2,month:2,pack:0}),
+      warmth_link__away_release:()=>true,
+      warmth_link__away_post:a=>({msg:{id:42,kind:'bot',body:a.p_body}})
+    },upstream:r=>{
+      prompt=r.messages.map((m:any)=>m.content).join('\n');
+      return Response.json({choices:[{message:{role:'assistant',content:'我有一本。'}}]});
+    }});
+    const result=await call('POST','/link/away',away);
+    if(mode==='invalid'){
+      assert.equal(result.status,409);
+      assert.deepEqual(calls.map(c=>c.fn),['warmth_link__away_claim','warmth_link__away_release']);
+      assert.equal(prompt,'');
+      continue;
+    }
+    assert.equal(result.status,200);
+    assert.match(prompt,/週六集合。/);
+    assert.match(prompt,/本期叫遠洋。/);
+    assert.equal(prompt.includes('主題是潮汐。'),mode==='reply');
+    assert.doesNotMatch(prompt,/只在花園見面。/);
+    assert.equal(calls.filter(c=>c.fn==='warmth_link__away_post').length,1);
+  }
   console.log("聯機群代說通過，保留輪序、辨別角色與邀請人、完成即核對送出，冒名不送並退回額度");
+}
+
+{
+  // The service role may persist a public release only after identity,
+  // digest, rights, capabilities, content screening and opt-in agree.
+  const {kit,release}=await import("../_shared/app-release.mjs");
+  const uid="11111111-2222-3333-4444-555555555555";
+  const key=await release.newKey(),issuer=await release.issuer(uid);
+  const program={schema:"warmth.app",schemaVersion:1,name:"雪花簿",author:"北風",
+    sdk:{id:"app.example.snow",version:"1.0.0",api:1,permissions:["notes.propose"]},html:"<p>第一場雪</p>"};
+  const signed=await release.sign(program,issuer,"original",key);
+  const post={...signed,operation:kit.random(),confirm:true};
+  const {pin}=signed.seal,id="193";
+  let sent:any={id,...signed};
+  const {call,calls,raw}=setup({rpc:{
+    warmth_sdk_catalog:a=>({issuer,items:[],next:null}),
+    warmth_sdk_submit:a=>({pin,status:"pending",duplicate:false,id}),
+    warmth_sdk_fetch:a=>sent,
+    warmth_sdk_withdraw:a=>({id,withdrawn:true})
+  }});
+  const send=(operation:string,body:any)=>call("POST","/market/sdk/"+operation,body);
+  const query={mine:false,query:"",before:null};
+  assert.equal((await raw("POST","/market/sdk/catalog",{},JSON.stringify(query))).status,401);
+  for(const patch of [{p_user:uid},{mine:0},{query:"x".repeat(65)},{before:1},{before:"-1"}])
+    assert.equal((await send("catalog",{...query,...patch})).status,400);
+  assert.equal((await send("catalog",query)).status,200);
+  assert.deepEqual(calls.shift(),{fn:"warmth_sdk_catalog",args:{p_user:uid,p_mine:false,p_query:"",p_before:null}});
+  for(const change of [{confirm:false},{p_user:uid},{operation:""},{seal:{...signed.seal,rights:"licensed"}},
+    {pkg:{...program,author:"其他人"}},{pkg:{...program,sdk:{...program.sdk,permissions:[]}}},
+    await release.sign(program,await release.issuer("different"),"licensed",key)])
+    assert.equal((await send("submit",{...post,...change})).status,400);
+  const external=await release.sign({...program,html:'<script src="https://example.test/app.js"></script>'},issuer,"original",key);
+  assert.equal((await send("submit",{...post,...external})).status,400);
+  assert.equal(calls.length,0);
+  assert.equal((await send("submit",post)).status,200);
+  assert.deepEqual(calls.shift(),{fn:"warmth_sdk_submit",args:{p_user:uid,p_source:kit.serialize(program),
+    p_operation:post.operation,p_confirm:true,p_seal:signed.seal}});
+  assert.equal((await send("fetch",{id,pin})).status,200);
+  assert.deepEqual(calls.shift(),{fn:"warmth_sdk_fetch",args:{p_user:uid,p_id:id,p_pin:pin}});
+  sent={...sent,pkg:{...sent.pkg,html:"changed"}};
+  assert.equal((await send("fetch",{id,pin})).status,400);
+  calls.length=0;
+  assert.equal((await send("withdraw",{id,pin})).status,400);
+  assert.equal((await send("withdraw",{id,pin,confirm:false})).status,400);
+  assert.equal((await send("withdraw",{id,pin,confirm:true})).status,200);
+  assert.deepEqual(calls,[{fn:"warmth_sdk_withdraw",args:{p_user:uid,p_id:id,p_pin:pin,p_confirm:true}}]);
+  console.log("✓ authenticated SDK releases, integrity, content, consent and protected delivery");
+  {
+  const session=()=>{
+    const {call,calls,raw}=setup({rpc:{
+      warmth_sdk_station:a=>({issuer,app:a.p_app}),
+      warmth_sdk_handoff:a=>({state:a.p_step,nonce:a.p_record.nonce,duplicate:false}),
+      warmth_sdk_fetch:a=>sent
+    }});
+    return {calls,raw,send:(verb:string,body:any)=>call("POST","/market/sdk/"+verb,body)};
+  };
+  const {calls,raw,send}=session();
+  const H=release.handoff,newKey=await release.newKey(),app=program.sdk.id;
+  const request=await H.endorse({format:H.protocol,issuer,app,version:"1.0.0",seq:1,nonce:kit.random(),
+    previous:signed.seal.key,replacement:await release.publicKey(newKey),expires:1867200432},"request",newKey);
+  const approval=await H.endorse(request,"approval",key);
+  const activation=await H.endorse(approval,"activation",newKey);
+  for(const name of ["station","handoff"])
+    assert.equal((await raw("POST","/market/sdk/"+name,{},JSON.stringify({app}))).status,401);
+  for(const item of [{app,uid},{app:42},{app:"not an app"},{id:app},{}])
+    assert.equal((await send("station",item)).status,400);
+  assert.equal((await send("station",{app})).status,200);
+  assert.deepEqual(calls.shift(),{fn:"warmth_sdk_station",args:{p_user:uid,p_app:app}});
+  for(const [step,record] of Object.entries({request,approval,activation,cancel:{nonce:request.nonce}})) {
+    const {send,calls}=session();
+    const offer={app,step,record,confirm:true};
+    for (const patch of [{confirm:false},{uid},{step:"write"},{record:{}},{record:{...record,secret:uid}}])
+      assert.equal((await send("handoff",{...offer,...patch})).status,400);
+    if(step!=="cancel"){
+      for(const patch of [{issuer:await release.issuer("other")},{app:app+"x"},{approval:"0".repeat(128)},
+          {nonce:kit.random()},{request:approval.approval},{expires:1867200420},{extra:0}])
+        assert.equal((await send("handoff",{...offer,record:{...record,...patch}})).status,400);
+    }
+    assert.equal(calls.length,0);
+    assert.equal((await send("handoff",offer)).status,200);
+    assert.deepEqual(calls.shift(),{fn:"warmth_sdk_handoff",args:{p_user:uid,p_app:app,p_step:step,p_record:record,p_confirm:true}});
+  }
+  const newer=await release.sign({...program,sdk:{...program.sdk,version:"1.0.1"}},issuer,"original",newKey);
+  sent={id,...newer,history:[activation]};
+  const after={id,pin:newer.seal.pin};
+  const ok=await send("fetch",after);
+  assert.equal(ok.status,200);assert.deepEqual(await ok.json(),sent);
+  for(const history of [[approval],[{...activation,app:"another.app.demo"}],null,[{...activation,activation:request.request}]]){
+    sent={...sent,history};
+    assert.equal((await send("fetch",after)).status,400);
+  }
+  const burst=session();
+  for(let i=0;i<30;i++)assert.equal((await burst.send("station",{app})).status,200);
+  assert.equal((await burst.send("handoff",{step:"request",app,record:request,confirm:true})).status,429);
+  assert.equal(burst.calls.length,30);
+  console.log("✓ authenticated per-app handoffs, required confirmations, signatures, historical delivery, burst cap");
+  }
 }

@@ -1,4 +1,6 @@
 import {h} from '../shared/markup.mjs';
+import {optIn,hint} from '../stage/cues.mjs';
+import {proof} from '../stage/showcase.mjs';
 import {parts,display,fields} from './document.mjs';
 import {t,lang} from './strings.mjs';
 
@@ -14,6 +16,11 @@ const peer=p=>p.remark?p.remark+' · '+(p.name??p.peer):p.name??p.peer;
 const sign=name=>h`<bdi>${name}</bdi>`;
 const badge=(d)=>h`<span class="by">${sign(peer(d))}</span>`;
 const errors={
+  TAKE_DEVICE:'裝置無法錄製或播放，請檢查權限，也可以選擇檔案。',
+  TAKE_SHORT:'請至少錄製半秒鐘。',TAKE_FILE:'無法讀取，請選擇此瀏覽器可播放的短檔案。',
+  TAKE_REVIEW:'請先播放試錄再送出。',TAKE_RIGHTS:'請先核對內容和分享權。',
+  LINK_STUDIO_OPTIN:'試錄授權已變更，請重新核對。',LINK_STUDIO_TAKEN:'請先撤回自己的上一段試錄。',
+  LINK_STUDIO_AUTHOR:'只能撤回自己的試錄。',LINK_STUDIO_MARKS:'每段最多八個標記。',
   NET:'連線中斷，請檢查網路後再試。',HTTP:'伺服器暫時無法回應。',LOGIN:'請先登入 WARMTH 雲端帳號。',
   AUTH:'帳號已切換，請重新開啟。',MISSING:'雲端服務尚未開通。',LINK_TOO_BIG:'內容過大，請分成較小的稿件。',
   LINK_STUDIO_ACCESS:'請核對好友關係與邀請。雙方須開啟私聊和邀請，且原邀請仍然有效。',
@@ -81,6 +88,9 @@ export function home(signed){
     <section class="card"><b class="eyebrow">02　/　DUET</b><h2>${t('來自好友')}</h2>
       <p>${t('每次只邀請一人。好友接受後可以閱讀、提案、核准和另存共同稿。')}</p>
       <div class="row">${btn('desk','收到的邀請','inbox')}${btn('friends','真人好友')}</div></section>
+    <section class="card"><b class="eyebrow">03　/　CUT</b><h2>${t('個人剪接台')}</h2>
+      <p>${t('剪接你自己的影片、照片與聲音。加入字幕和配樂，在本機匯出。')}</p>
+      <div class="row">${primary('reel','開啟剪接台')}</div></section>
   </div>
   <p class="hint">${t('合作需要雲端帳號。稿件不會自動公開或交給 AI，原稿與個人備註保留在本機。')}</p>`;
 }
@@ -119,7 +129,8 @@ const describe=(f,v=f.value)=>h`<div class="words" dir="auto">${display(f,v)}</d
 function book(doc,write=false,index=0){
   const sections=parts(doc),set=sections[index]||sections[0];
   const mark=path=>doc.changes?.some(e=>e.path===path);
-  const render=b=>h`<div class="lines">${b.items.map(f=>write?h`<button type="button" class="field" data-act="edit" data-id="${f.path}">
+  const render=b=>h`<div class="lines">
+    ${b.proof!=null&&proof(b.proof)}${b.items.map(f=>write?h`<button type="button" class="field" data-act="edit" data-id="${f.path}">
     <span class="spread"><small>${f.label} ${mark(f.path)&&chip('待核對')}</small><span aria-hidden="true">✎</span></span>
     ${describe(f)}</button>`:h`<div class="field"><small>${f.label}</small>${describe(f)}</div>`)}
     ${b.exit&&h`<p class="hint">●　${b.exit}</p>`}</div>`;
@@ -134,7 +145,9 @@ function book(doc,write=false,index=0){
   </section>`;
 }
 export const preview=(d,signed)=>h`<div class="row">${chip(file(d.kind))}<small>v${d.rev}</small></div>
-  <h3>${sign(d.title)}</h3><p>${t(d.kind==='text'?'只會分享文字，換行統一為一個分段。':'只會分享舞台名、台詞、情緒、場景與選項。')}</p>${book(d)}
+  <h3>${sign(d.title)}</h3>
+  ${d.kind==='stage'&&optIn(!!d.body.cues)}
+  ${!d.body.cues&&h`<p>${t(d.kind==='text'?'只會分享文字，換行統一為一個分段。':'只會分享舞台名、台詞、情緒、場景與選項。')}</p>`}${book(d)}
   <div class="row">${signed?primary('peers','選擇好友'):primary('account','登入雲端帳號')}</div>`;
 export const selectFriend=(people,selected)=>h`<p>${t('每次只邀請一人。好友接受後可以閱讀、提案、核准和另存共同稿。')}</p>
   ${!people.length&&h`<p>${t('找不到可邀請的好友。請核對私聊和邀請設定。')}</p>${btn('friends','真人好友')}`}
@@ -146,7 +159,7 @@ export function invitation(doc,p){
     <p class="accent">${t('不要分享個資、聯絡資料、外部連結或未取得授權的作品。')}</p>
     <form data-form="offer">
       <label>${t('共同稿名稱')}<input name="title" maxlength="60" required value="${Array.from(doc.title).slice(0,60).join('')}"></label>
-      ${book(doc)}${explain()}
+      ${doc.body.cues&&h`<small>${hint()}</small>`}${book(doc)}${explain()}
       <div class="spread">${badge(p)}<small>${p.id.slice(0,8)}</small></div>
       <label class="check"><input type="checkbox" name="ok" required><span>${t('我有分享權，已核對稿件與收件人。')}</span></label>
       <div class="row">${btn('peers','選擇好友')}${submit('送出好友邀請')}</div>
@@ -187,6 +200,10 @@ export function room(d,tab,index,log,tgt){
     ${d.phase==='offer'&&h`<p>${t(d.host?'對方接受邀請後才能讀取共同稿。':'接受後，雙方都能查看、提案與另存。請只接受熟悉的好友邀請。')}</p>
       <div class="row">${d.host?btn('end','取消邀請'):[btn('decline','拒絕'),primary('join','接受邀請')]}</div>`}
     ${!active&&d.phase!=='offer'&&h`<p>${t('這份合作已無法存取，另存的個人副本仍然保留。')}</p>`}
+    ${active&&(d.samples?h`<div class="spread takes-entry">
+      <div class="row">${btn('takes','雙人試錄','','glass')}${btn('joint','共同剪接','','glass')}</div>
+      <small>${d.samples.mode==='off'?(d.samples.peer==='off'?t('需雙方同意'):t('對方已選擇分享範圍')):t('片段')+' · '+d.samples.items.length+' / 2'}</small>
+    </div>`:h`<small>${t('雙人試錄開發中')}</small>`)}
     ${active&&h`<div class="row tabs">${[['draft','共同稿'],['changes','待核對'],['history','修改紀錄']].map(([key,k])=>
       btn('tab',t(k)+(key==='changes'?' · '+d.changes.length:''),key,tab===key?'selected':''))}</div>`}
   </section>

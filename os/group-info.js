@@ -33,6 +33,7 @@
       (c.members.length > 7 ? '<button type="button" class="g-imore" data-g="i-members">查看全部 ' + (c.members.length + 1) + ' 位成員' + ico(I.chev) + '</button>' : '<button type="button" class="g-imore" data-g="i-members">管理成員、群暱稱與頭銜' + ico(I.chev) + '</button>') + '</div>';
     h += sec('群組資料');
     h += '<div class="g-icard">' + row('i-name', '群聊名稱', esc(c.title || '')) + row('i-look', '群頭像與封面', s.cover && s.cover.image ? '自訂封面' : '主題漸層') + row('i-intro', '群簡介與標籤', esc(s.intro || '還沒有簡介')) +
+      row('i-ties',esc(WarmthI18n.t('group.new.ties')),String(s.roomTies?.length||0))+
       row('ann', '群公告', anns ? anns + ' 篇' : '還沒有公告') + row('i-rules', '群規', esc(s.rules ? String(s.rules).slice(0, 26) : '還沒有群規')) + row('i-invite', '群號與邀請', 'No. ' + esc(G.groupNo(c))) + '</div>';
     h += sec('群組空間');
     h += '<div class="g-icard">' + row('i-album', '群相冊', albumItems().length + ' 張') + row('i-files', '群文件', '存在這台裝置') + row('i-acts', '群活動', (s.activities || []).length + ' 個') +
@@ -266,11 +267,18 @@
     });
   }
   const distilling=new Set();
-  function distill() {
+  async function distill() {
     if (S.mock) { G.toast('整理群組記憶要用 AI，先到「設定 → AI 服務」設定'); return; }
     const c=g();
     if (!c || distilling.has(c.id)) return;
-    const entries=st(c).groupMemory||[], revision=JSON.stringify(entries), seal=st(c).sealAt;
+    let audience=c;
+    if(st(c).joinedAt){
+      try{audience=(await G.groupTurns()).sharedHistory(c,c.members);}
+      catch{G.toast('暫時無法核對群組成員，請重試');return;}
+      if(g()!==c||distilling.has(c.id))return;
+    }
+    const entries=st(c).groupMemory||[], revision=JSON.stringify(entries), seal=st(audience).sealAt;
+    const scope=JSON.stringify([c.members,st(c).joinedAt,st(c).sealAt]);
     if (entries.length>=200) { G.toast('群組記憶已滿，請先整理記憶'); return; }
     const eligible=m=>(m.kind==='text'||m.kind==='voice') && !m.deletedAt && !m.meta?.recalled &&
       !m.meta?.visit && !m.meta?.noMem && !m.meta?.error && (!seal || m.createdAt>seal);
@@ -280,11 +288,11 @@
     if (!lines) { G.toast('還沒有可以整理的聊天'); return; }
     G.toast('整理中…');
     distilling.add(c.id);
-    var have = entries.filter(x=>x && !x.pending && !x.private && !x.archived && !x.deleted &&
+    var have = (st(audience).groupMemory||[]).filter(x=>x && !x.pending && !x.private && !x.archived && !x.deleted &&
       ((!x.mid && x.src!=='message') || original.has(x.mid))).map(x=>x.text).slice(-40).join('\n');
     return G.api('/api/ai/design', { body: { system: '你是群組記憶整理員。從群組聊天紀錄找出值得這個群長期記住的事，分類：shared（共同經歷）、slang（群內用語、梗、暱稱）、consensus（群組共識、共同決定）、relation（成員之間的關係變化）、knowledge（成員分享的資訊）、milestone（群組大事）。只記確實發生、被說出來的事，不要推測心理或貼標籤；一條一句、繁體中文、40 字內；最多 6 條；已經記過的不要重複。只輸出 JSON 陣列：[{"kind":"shared","text":"..."}]', prompt: '群組：「' + (c.title || '') + '」\n已經記住的：\n' + (have || '（無）') + '\n\n最近的聊天：\n' + lines.slice(-3600), maxTokens: 900 } }).then(function (r) {
       if (g()?.id!==c.id) return;
-      if (revision!==JSON.stringify(st(g()).groupMemory||[]) || seal!==st(g()).sealAt ||
+      if (revision!==JSON.stringify(st(g()).groupMemory||[]) || scope!==JSON.stringify([g().members,st(g()).joinedAt,st(g()).sealAt]) ||
           S.msgs.filter(m=>eligible(m)&&original.has(m.id)&&original.get(m.id)===m.content).length!==original.size) {
         G.toast('聊天或群組記憶已變更，請重新整理'); return;
       }
@@ -348,24 +356,31 @@
         if (g().members.length <= 2) { G.toast('群組至少要 2 位角色'); return; }
         G.closeSheet();
         var left = g().members.filter(function (x) { return x !== id; });
-        G.saveSettings({}, { members: left }).then(function () { G.addHistory(ch.name + ' 離開了群組'); G.toast(ch.name + ' 已移出群組'); keepRender(); });
+        updateMembers(g(),left,ch.name+' 已移出群組');
       }
     });
   };
+  async function updateMembers(room,members,success){
+    const here=()=>g()?.id===room.id&&S.view!=='retired';
+    try{
+      G.toast(WarmthI18n.t('group.new.updating'));
+      await G.saveSettings({}, {members},room);
+      if(here()){G.toast(success);keepRender();}
+    }catch(err){
+      if(!here())return;
+      G.toast(err.status===409?WarmthI18n.t('group.new.stale'):WarmthI18n.t('group.new.unconfirmed'));
+      try{await G.loadAll();if(here())keepRender();}catch{}
+    }
+  }
   function addMembers() {
     var c = g(), rest = S.chars.filter(function (x) { return c.members.indexOf(x.id) < 0; }), pick = [];
-    G.sheet(G.sheetHead('邀請角色', rest.length ? '選幾位加進來' : '所有角色都已經在群裡了') + '<div class="g-sbody"><div class="g-plist">' + rest.map(function (x) { return '<button type="button" class="g-prow" data-sx="p" data-id="' + esc(x.id) + '" aria-pressed="false"><i class="ck">' + ico('M5 12.5l4.5 4.5L19 7.5') + '</i>' + G.av(x, 40) + '<span><b>' + esc(x.name) + '</b></span></button>'; }).join('') + '</div><button type="button" class="g-btn p g-wide" data-sx="ok"' + (rest.length ? '' : ' disabled') + '>邀請</button></div>', '邀請角色', function (k, b) {
+    G.sheet(G.sheetHead('邀請角色', rest.length ? '選幾位加進來' : WarmthI18n.t('group.new.none')) + '<div class="g-sbody"><p class="g-note">'+esc(WarmthI18n.t('group.new.history'))+'</p><div class="g-plist">' + rest.map(function (x) { return '<button type="button" class="g-prow" data-sx="p" data-id="' + esc(x.id) + '" aria-pressed="false"><i class="ck">' + ico('M5 12.5l4.5 4.5L19 7.5') + '</i>' + G.av(x, 40) + '<span><b>' + esc(x.name) + '</b></span></button>'; }).join('') + '</div><button type="button" class="g-btn p g-wide" data-sx="ok"' + (rest.length ? '' : ' disabled') + '>邀請</button></div>', '邀請角色', function (k, b) {
       if (k === 'p') { var id = b.getAttribute('data-id'), i = pick.indexOf(id); if (i >= 0) pick.splice(i, 1); else pick.push(id); b.setAttribute('aria-pressed', String(i < 0)); return; }
       if (k === 'ok') {
         if (!pick.length) { G.toast('選一位以上'); return; }
         if (c.members.length + pick.length > 12) { G.toast('群組最多 12 位角色'); return; }
         G.closeSheet();
-        G.saveSettings({}, { members: c.members.concat(pick) }).then(function () {
-          var names = pick.map(G.realName).join('、');
-          G.addHistory(names + ' 加入了群組');
-          G.groupEvent(names + ' 剛被拉進群組。新成員打個招呼，其他人歡迎一下。', '你邀請了 ' + names + ' 加入群組');
-          G.toast('已邀請 ' + names); keepRender();
-        });
+        updateMembers(c,c.members.concat(pick),'已邀請 '+pick.map(G.realName).join('、'));
       }
     });
   }
@@ -465,6 +480,7 @@
     if (a === 'i-name') textSheet('群聊名稱', '可以用 Emoji 和特殊符號', c.title, 24, 1, function (v) { if (!v) return; var old = c.title; save({}, '已改名', { title: v }).then(function () { G.addHistory('群名從「' + old + '」改成「' + v + '」'); }); });
     else if (a === 'i-look') look();
     else if (a === 'i-intro') introTags();
+    else if (a === 'i-ties') G.editTies();
     else if (a === 'i-rules') textSheet('群規', '所有成員都會遵守', st(c).rules, 300, 4, function (v) { save({ rules: v }, '已更新群規'); });
     else if (a === 'i-invite') invite();
     else if (a === 'i-album') album();

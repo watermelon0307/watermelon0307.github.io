@@ -1,6 +1,7 @@
 // Device-only adapters. Return the selected fields, never a complete profile,
 // an Academy lesson, writing exercise, quiz answer, wallet or other role data.
 import { check } from './graph.mjs'
+import { calendarRange } from './calendar-access.mjs'
 
 export const languages = {
   ja: '日文',
@@ -117,7 +118,10 @@ export function scopePolicy(type, cfg, graph) {
     check(Number.isSafeInteger(cfg.limit) && cfg.limit >= 1 && cfg.limit <= 100, '單字筆數需為 1–100')
     return '讀取個人單字本最近 ' + cfg.limit + ' 筆單字與解釋'
   }
-  return type === 'theme'
-    ? '讀取 WARMTH OS 目前的系統配色名稱'
-    : '讀取餘溫帳號的 iCalendar 日曆文件，可能含不同角色的日程'
+  if (type === 'calendar') {
+    calendarRange(cfg)
+    return '只把這次勾選的標題和時間寫入工作流與本機執行紀錄。不附備註、提醒或角色私人日程。'
+  }
+  check(type === 'theme', '不支援的資料來源')
+  return '讀取 WARMTH OS 目前的系統配色名稱'
 }

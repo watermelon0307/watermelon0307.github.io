@@ -1,0 +1,22 @@
+{
+  "version": "1.2.0",
+  "title": "潮線郵局",
+  "chapters": [
+    {
+      "startTime": 0,
+      "title": "雨巷散步"
+    },
+    {
+      "startTime": 48,
+      "title": "第一班晨車"
+    },
+    {
+      "startTime": 96,
+      "title": "潮池倒影"
+    },
+    {
+      "startTime": 144,
+      "title": "海岸訊號"
+    }
+  ]
+}

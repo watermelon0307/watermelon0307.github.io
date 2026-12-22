@@ -1,5 +1,6 @@
 // Isolated local Supabase and independent mobile browsers.
 import assert from 'node:assert/strict';
+import {checkAtlas} from './atlas.e2e.mjs';
 import {chooseRelay,assertRelay} from '../voice-route-test/check.mjs';
 import {join} from 'node:path';
 import {openPeer,running,sleep,account} from '../link-test/isolated.mjs';
@@ -200,6 +201,7 @@ try {
     await a.tap('close');
     console.log('WebRTC sent and received audio RTP on both peers, mute and leave');
   }
+  await checkAtlas({a,b,state,game,shot,eventually});
   await b.p.evaluate(()=>window.disconnectFriends());
   await a.tap('tab','director');
   await a.tap('checkpoint');
@@ -228,6 +230,7 @@ try {
   await b.act('new').waitFor();
   assert.equal(await b.el('.pawn,.gridmap,.event').count(),0);
   assert.equal((await state()).consent,false);
+  if(b.checkPhoto)await b.checkPhoto();
   for(const u of [a,b])assert.equal(u.errors,0);
   console.log('Revocation purged former member UI and reset model grants');
 } catch(err) {

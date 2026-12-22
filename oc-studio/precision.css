@@ -1,0 +1,302 @@
+/* Fit tracking controls to the width of the dock, independently of page zoom. */
+#capturePanel {
+  container: tracking / inline-size;
+}
+#captureTitle {
+  gap: 6px;
+}
+#captureTitle button {
+  margin-left: 0;
+}
+#captureTitle #precisionToggle {
+  font-size: 12px;
+  letter-spacing: 0;
+  gap: 4px;
+  padding: 0 8px;
+  height: 30px;
+  border: 1px solid var(--border);
+  background: var(--field);
+  color: var(--soft);
+  margin-left: auto;
+}
+#precisionToggle svg {
+  width: 15px;
+  height: 15px;
+}
+#captureTitle #precisionToggle[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--active);
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  opacity: 1;
+}
+#precisionExample {
+  margin: 0 0 10px;
+  color: var(--accent);
+  font-size: 13px;
+}
+#capturePanel[data-precision='true'] #demoThumb {
+  background-image: url('art/star-motion.webp?v=1');
+}
+#capturePanel[data-precision='true'] #demoName {
+  font-size: 17px;
+  letter-spacing: 0;
+}
+#capturePanel[data-precision='true'] #motionModes {
+  grid-template-columns: 1fr 1fr 1.15fr 1fr;
+}
+#capturePanel[data-precision='true'] #motionModes button {
+  gap: 3px;
+  white-space: nowrap;
+}
+#capturePanel[data-mode='body'] #expressionIcon {
+  height: 68%;
+}
+#bodyOverlay {
+  pointer-events: none;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  filter: drop-shadow(0 1px 2px #0b022ec9);
+}
+#bodyOverlay path {
+  vector-effect: non-scaling-stroke;
+  stroke: #8ee6d4;
+  stroke-width: 2;
+  stroke-linecap: round;
+  fill: none;
+}
+#bodyOverlay path:nth-child(n + 3) {
+  stroke: #ddc4ff;
+}
+#bodyOverlay path:nth-child(even) {
+  stroke-width: 5;
+}
+#capturePanel.noFace :is(#signalMeters, #expressionIcon),
+#capturePanel.noHands :is(#handMeters, #handOverlay, #handHint),
+#capturePanel:not([data-mode='body']) #bodyOverlay,
+#cameraMonitor.hasPose :is(#handHint, #expressionIcon) {
+  display: none;
+}
+#bodyReadings {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+#bodyReadings span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#bodyReadings span::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: 1px solid;
+  border-radius: 50%;
+}
+#bodyReadings [data-state='all'] {
+  color: #82dbc1;
+}
+.light #bodyReadings [data-state='all'] {
+  color: #166852;
+}
+#bodyReadings [data-state='all']::before {
+  background: currentColor;
+}
+#bodyReadings [data-state='partial'] {
+  color: var(--warn);
+}
+#bodyReadings [data-state='partial']::before {
+  background: linear-gradient(to right, currentColor 50%, transparent 50%);
+}
+#steadyRange {
+  margin-bottom: 7px;
+}
+.poseSelector {
+  display: flex;
+  align-items: center;
+  color: var(--soft);
+  font-size: 13px;
+  margin-block: 14px;
+}
+.poseSelector select {
+  margin-left: auto;
+  max-width: 65%;
+}
+#precisionReadout {
+  display: flex;
+  margin-top: 10px;
+  font-size: 12px;
+  gap: 6px;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+  justify-content: space-between;
+}
+#precisionReadout b {
+  font-weight: 500;
+}
+#trackingFPS {
+  color: var(--accent);
+}
+#capturePanel #pipelineStats {
+  white-space: pre-line;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+.precisionLive #snapshot {
+  display: none;
+}
+.viewportTop #recordMotion {
+  width: auto;
+  gap: 6px;
+  padding-inline: 10px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#recordMotion:not(:disabled) svg {
+  color: #ffabb4;
+}
+#recordMotion[aria-pressed='true'] {
+  background: #762c45;
+  border-color: #ffa8ba9c;
+  color: #fff;
+}
+@container tracking (max-width:368px) {
+  #captureHeading span {
+    display: none;
+  }
+  [data-precision='true'] #motionModes svg {
+    display: none;
+  }
+}
+@container tracking (max-width:320px) {
+  #captureTitle > svg {
+    display: none;
+  }
+  #captureTitle {
+    gap: 5px;
+  }
+  #captureTitle #precisionToggle {
+    padding-inline: 6px;
+  }
+  #captureSwitch svg {
+    display: none;
+  }
+  #captureTitle #captureSwitch {
+    font-size: 12px;
+  }
+  #demoModel {
+    gap: 10px;
+  }
+}
+@container tracking (max-width:282px) {
+  #precisionToggle svg {
+    display: none;
+  }
+  #captureState {
+    font-size: 11px;
+    gap: 4px;
+  }
+  #capturePanel #demoName {
+    font-size: 15px;
+  }
+}
+@media (min-width: 761px) and (min-height: 611px) {
+  #capturePanel[data-mode='body'] #cameraMonitor {
+    height: clamp(124px, 19dvh, 200px);
+  }
+  #capturePanel[data-mode='body'] :is(#captureTuning, #captureMonitor) {
+    padding-block: 14px;
+  }
+  #capturePanel[data-mode='body'] #captureSupport {
+    margin-top: 10px;
+  }
+}
+@media (max-width: 760px), (max-height: 610px) {
+  #capturePanel[data-precision='true'] #captureReadings {
+    gap: 9px;
+  }
+  #capturePanel[data-mode='body'] #cameraMonitor {
+    height: 119px;
+  }
+  #bodyReadings {
+    font-size: 11px;
+    justify-content: space-between;
+  }
+  #bodyReadings span {
+    gap: 3px;
+  }
+  #precisionReadout {
+    font-size: 11px;
+    margin-top: 5px;
+  }
+  #capturePanel[data-mode='body'].running #captureSupport {
+    display: none;
+  }
+  #capturePanel[data-mode='body'] #readouts {
+    gap: 8px;
+  }
+  #capturePanel[data-mode='body'] #captureSupport {
+    font-size: 11px;
+    margin-top: 5px;
+  }
+  #bodyOverlay path {
+    stroke-width: 1.5px;
+  }
+  #bodyOverlay path:nth-child(even) {
+    stroke-width: 3.5px;
+  }
+}
+@media (max-height: 610px), (max-width: 355px) {
+  #capturePanel[data-mode='body'] #cameraMonitor {
+    height: 97px;
+  }
+  #capturePanel[data-mode='body'] #readouts {
+    gap: 6px;
+  }
+  #capturePanel[data-mode='body'] #signalMeters {
+    gap: 6px;
+  }
+  #precisionReadout {
+    margin-top: 3px;
+  }
+}
+@media (max-height: 690px) and (max-width: 760px), (max-height: 435px) {
+  #capturePanel[data-precision='true'].running #motionModes {
+    display: none;
+  }
+  #capturePanel[data-mode='body'] #captureSupport {
+    display: none;
+  }
+  #capturePanel[data-mode='body'] #captureMessage {
+    font-size: 11px;
+  }
+}
+@container port (max-width:405px) {
+  .precisionLive #tag {
+    display: none;
+  }
+  .precisionLive #name {
+    max-width: 20cqw;
+  }
+  .viewportTop #recordMotion {
+    font-size: 12px;
+    gap: 4px;
+    padding-inline: 7px;
+  }
+}
+@container port (max-width:337px) {
+  .precisionLive #title {
+    display: none;
+  }
+}
+/* Avoid recompositing blurred surfaces on each captured frame. */
+main.precisionLive :is(.viewportTop button, #title, .tools, .views, #proDock.floating) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}

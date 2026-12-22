@@ -1,0 +1,133 @@
+/* ANGEL FM · 時刻電台 */
+.af-dial {
+  --fd-card:#fffcf6; --fd-ink:#163c42; --fd-muted:#4b6667; --fd-accent:#126163;
+  --fd-line:#d8e1da; --fd-soft:#e8f0e9; --fd-sun:#ffca91; --fd-sky:#22605e;
+  --fd-night:#112f39; --fd-stars:#f7fae9;
+  font: 400 15px/1.55 system-ui,-apple-system,"PingFang TC",sans-serif;
+  letter-spacing: .01em;
+  color: var(--fd-ink);
+  overflow-wrap:anywhere;
+  max-width: 530px;
+  margin: 0 auto;
+  text-align:left;
+  -webkit-tap-highlight-color:transparent;
+}
+.af-dial[data-station=tide] { --fd-sky:#405976; --fd-sun:#f8b6ac; --fd-night:#1c2c48; --fd-accent:#3e5479; }
+.af-dial [hidden] { display:none!important; }
+.af-dial *, .af-dial *::after, .af-dial *::before { box-sizing:border-box; min-width:0; }
+.af-dial :is(h2,h3,ol,p,small) { padding:0; margin:0; }
+.af-dial :is(button,summary,select,input,textarea) {
+  color:inherit; font:inherit; min-height:46px; box-shadow:none;
+  border-radius:14px; border:1px solid var(--fd-line); background:var(--fd-card);
+  touch-action:manipulation; accent-color:var(--fd-accent);
+}
+.af-dial :is(button,summary,select) { display:flex; align-items:center; justify-content:center; padding:8px 12px; font-weight:650; cursor:pointer; }
+.af-dial :is(button,summary,select,input,textarea):focus-visible { outline:3px solid var(--fd-accent); outline-offset:3px; }
+.af-dial button:active { filter:brightness(.94); }
+.af-dial .fd-selector { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 12px; }
+.af-dial .fd-selector button { flex-direction:column; align-items:start; gap:3px; text-align:left; border-radius:17px; padding:10px 13px 11px; }
+.af-dial .fd-selector button span { color:var(--fd-muted); font:600 11px/1.55 ui-monospace,monospace; letter-spacing:.08em; }
+.af-dial .fd-selector button[aria-pressed=true] { background:var(--fd-accent); color:white; border-color:transparent; }
+.af-dial .fd-selector button[aria-pressed=true] span { color:var(--fd-stars); }
+.af-dial .fd-screen {
+  color:var(--fd-stars); padding:20px 18px 17px;
+  border-radius:24px 24px 0 0;
+  background:radial-gradient(ellipse at 85% -30%,var(--fd-sky) 0%,transparent 79%),var(--fd-night);
+}
+.af-dial .fd-top, .af-dial h3 { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; }
+.af-dial .fd-top b, .af-dial .fd-top time { font:bold 14px/1.5 ui-monospace,"SFMono-Regular",monospace; letter-spacing:.14em; }
+.af-dial .fd-top i { font-style:normal; color:var(--fd-sun); }
+.af-dial time { font:normal 13px/1.3 ui-monospace,monospace; font-variant-numeric:tabular-nums; }
+.af-dial .fd-face {
+  height:50px; margin:16px 0 12px; position:relative;
+  border-block:1px solid #e7efe649;
+  background:
+    repeating-linear-gradient(90deg,#c3e7e2a0 0 1px,transparent 1px 10%) 0 50%/100% 65% no-repeat,
+    repeating-linear-gradient(90deg,#c1e0d586 0 1px,transparent 1px 2%) 0 50%/100% 22% no-repeat;
+}
+.af-dial .fd-face span {
+  position:absolute; left:26%; top:-1px; bottom:-1px; width:3px; border-radius:2px; background:var(--fd-sun);
+  box-shadow:0 0 13px 1px #ffc78657;
+}
+.af-dial[data-station=tide] .fd-face span { left:74%; }
+.af-dial .fd-face span::before { content:""; position:absolute; left:-4px; top:-1px; border-width:8px 5px; border-style:solid; border-color:var(--fd-sun) transparent transparent; }
+.af-dial .fd-status { font-size:13px; color:var(--fd-sun); display:flex; gap:8px; align-items:center; font-variant-numeric:tabular-nums; }
+.af-dial .fd-status i { border:1px solid currentColor; width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+.af-dial[data-state=playing] .fd-status i { background:currentColor; }
+.af-dial .fd-screen h2 { font:600 26px/1.46 ui-serif,"Songti TC",serif; letter-spacing:.045em; color:inherit; margin:3px 0; }
+.af-dial .fd-screen p { font-size:13px; line-height:1.6; color:inherit; }
+.af-dial .fd-progress { display:grid; grid-template-columns:max-content 1fr max-content; align-items:center; gap:10px; margin-top:16px; }
+.af-dial .fd-progress progress { width:100%; height:4px; overflow:hidden; border-radius:10px; border:0; appearance:none; background:#ffffff40; accent-color:var(--fd-sun); }
+.af-dial .fd-progress progress::-webkit-progress-bar { background:transparent; }
+.af-dial .fd-progress progress::-webkit-progress-value { background:var(--fd-sun); }
+.af-dial .fd-progress progress::-moz-progress-bar { background:var(--fd-sun); }
+.af-dial .fd-screen [data-dial-caption] { padding:13px 0 0; margin-top:13px; border-top:1px solid #ffffff35; font-size:16px; min-height:4em; }
+.af-dial :is(.fd-panel,.fd-list,.fd-link) { border:1px solid var(--fd-line); border-radius:20px; padding:16px; background:var(--fd-card); }
+.af-dial .fd-panel { border-top:0; border-radius:0 0 24px 24px; padding-bottom:8px; }
+.af-dial p,.af-dial small,.af-dial [data-dial-status] { font-size:13px; line-height:1.6; color:var(--fd-muted); }
+.af-dial [data-dial-status] { margin:4px 0 10px; color:var(--fd-accent); }
+.af-dial .fd-actions { display:grid; grid-template-columns: 1.2fr 1fr; gap:8px; margin-top:14px; }
+.af-dial .fd-actions button { padding-inline:7px; min-height:50px; }
+.af-dial [data-dial-toggle] { background:var(--fd-accent); color:white; border:0; }
+.af-dial .fd-second { display:flex; flex-wrap:wrap; justify-content:space-between; }
+.af-dial .fd-second button { font-size:14px; padding:6px 4px; border:0; background:transparent; color:var(--fd-accent); }
+.af-dial .fd-settings { border-top:1px solid var(--fd-line); padding:7px 0; }
+.af-dial label { display:flex; gap:12px; align-items:center; justify-content:space-between; font-weight:550; font-size:14px; }
+.af-dial input[type=range] { flex:1 1 30%; margin:0; background:transparent; border:0; max-width:100%; padding:0; }
+.af-dial output { font-size:13px; font-variant-numeric:tabular-nums; text-align:right; min-width:39px; }
+.af-dial .fd-settings select {
+  font-size:16px; border-radius:12px; max-width:62%;
+  -webkit-appearance:none; appearance:none; color:var(--fd-ink); background-color:var(--fd-card);
+  padding:8px 32px 8px 12px; line-height:1.3;
+  background-image:linear-gradient(45deg,transparent 49%,currentColor 51%),linear-gradient(135deg,currentColor 49%,transparent 51%);
+  background-size:6px 6px; background-repeat:no-repeat; background-position:calc(100% - 17px) center,calc(100% - 11px) center;
+}
+@media(forced-colors:active){
+  .af-dial .fd-settings select { appearance:auto; background-image:none; padding-right:4px; }
+}
+.af-dial .fd-settings small { display:block; margin-top:8px; font-variant-numeric:tabular-nums; text-align:right; }
+.af-dial :is(.fd-list,.fd-link) { margin-top:12px; }
+.af-dial .fd-list ol { margin:10px 0; list-style:none; }
+.af-dial .fd-list h3 { font-size:17px; }
+.af-dial .fd-list h3 span { font-weight:400; font-size:13px; color:var(--fd-muted); }
+.af-dial .fd-list li { display:grid; grid-template-columns:max-content 1fr max-content; align-items:center; padding:10px 4px; font-size:14px; gap:10px; min-height:44px; }
+.af-dial .fd-list li+li { border-top:1px solid var(--fd-line); }
+.af-dial .fd-list li[aria-current] { background:var(--fd-soft); color:var(--fd-accent); border-radius:9px; }
+.af-dial .fd-list li[aria-current]+li { border:0; }
+.af-dial .fd-list time { font-size:12px; }
+.af-dial .fd-link { padding-block:7px; }
+.af-dial .fd-link summary { display:list-item; text-align:start; padding:12px 3px; border:0; }
+.af-dial textarea { display:block; color:var(--fd-ink); font-size:16px; resize:vertical; margin:10px 0; padding:10px; width:100%; }
+.af-dial .fd-link small { display:block; margin:8px 0; }
+@media(prefers-color-scheme:dark){
+  .af-dial { --fd-card:#17333a; --fd-ink:#f5f4ed; --fd-muted:#c0d4d2; --fd-line:#3d595d; --fd-soft:#273f46; --fd-accent:#97d6c9; color-scheme:dark; }
+  .af-dial[data-station=tide] { --fd-accent:#bacff6; --fd-soft:#293d56; --fd-card:#192e43; --fd-line:#40546b; }
+  .af-dial :is(.fd-selector button[aria-pressed=true],.fd-selector button[aria-pressed=true] span,[data-dial-toggle]) { color:#112b37; }
+}
+
+.af-dial [data-dial-ride] { width:100%; margin:0 0 9px; color:var(--fd-accent); padding-inline:8px; }
+.af-dial [data-dial-receipt] { display:block; margin:0 0 10px; }
+#wos-fm.fd-window {
+  width:min(94vw,450px); max-width:none; margin:auto; padding:0 12px 12px; height:fit-content;
+  max-height:min(93vh,780px); max-height:min(93dvh,780px); overflow:auto; overscroll-behavior:contain;
+  background:var(--wk-surface-solid,#fbfcf4); color:var(--wk-ink,#193a40);
+  border:0; border-radius:22px; box-shadow:0 16px 50px #10283335;
+  font:400 15px/1.5 var(--wk-sans,system-ui,sans-serif);
+}
+#wos-fm.fd-window::backdrop { background:#0e282d78; }
+#wos-fm.fd-window>header {
+  position:sticky; z-index:2; top:0; padding:9px 0; background:inherit;
+  display:flex; gap:6px; align-items:center; justify-content:space-between; flex-wrap:wrap;
+}
+#wos-fm.fd-window>header b { font-size:14px; margin-right:auto; }
+#wos-fm.fd-window>header button {
+  color:inherit; background:var(--wk-surface-2,#e8efed); border:0; min-height:44px; border-radius:12px;
+  font:inherit; padding:5px 12px; touch-action:manipulation; cursor:pointer;
+}
+#wos-fm.fd-window>header button:focus-visible { outline:3px solid currentColor; }
+#wos-fm.fd-window>p { margin:0 2px 9px; font-size:13px; }
+#wos-fm.fd-window .fd-face { display:none; }
+#wos-fm.fd-window .fd-top { margin-bottom:10px; }
+#wos-fm.fd-window .fd-screen { padding-top:14px; }
+#wos-fm.fd-window .fd-screen h2 { font-size:22px; }
+#wos-fm.fd-window .fd-selector button { padding-inline:10px; }

@@ -203,7 +203,7 @@
     }
     if (a.kind === "music") {
       const s = a.st.song || {};
-      return { w: 200, sig: (s.songId || s.name) + ":" + !!a.st.playing, label: `正在播放：${s.name || ""}，點一下打開播放器`, html: `<div class="isl-v isl-c" style="width:200px"><span class="isl-lead">${safeImg(s.cover) ? `<img class="isl-cv" alt="" src="${esc(s.cover)}">` : `<span class="isl-pink">${I.note}</span>`}</span><span class="isl-mid"></span><span class="isl-trail">${eq(a.st.playing)}</span></div>` };
+      return { w: 200, sig: (s.songId || s.name) + ":" + !!a.st.playing, label: `${a.st.playing ? "正在播放" : "暫停中"}：${s.name || ""}，點一下打開播放器`, html: `<div class="isl-v isl-c" style="width:200px"><span class="isl-lead">${safeImg(s.cover) ? `<img class="isl-cv" alt="" src="${esc(s.cover)}">` : `<span class="isl-pink">${I.note}</span>`}</span><span class="isl-mid"></span><span class="isl-trail">${eq(a.st.playing)}</span></div>` };
     }
     if (a.kind === "timer") {
       return { w: 200, sig: "t" + !!a.paused, label: `計時器 ${fmtLeft(a)}，點一下打開時鐘`, html: `<div class="isl-v isl-c" style="width:200px"><span class="isl-lead" data-k="ring">${ring(timerLeft(a) / (a.total || 1))}</span><span class="isl-mid"></span><span class="isl-trail isl-orange" data-k="left">${fmtLeft(a)}</span></div>` };
@@ -252,9 +252,9 @@
     if (a.kind === "music") {
       const s = a.st.song || {}, caps = a.caps || [], O = OS();
       const ctl = caps.length ? `<div class="isl-ctl">${caps.indexOf("prev") >= 0 ? `<button type="button" class="isl-btn" data-a="m-prev" aria-label="上一首">${I.prev}</button>` : ""}${caps.indexOf("toggle") >= 0 ? `<button type="button" class="isl-btn main" data-a="m-toggle" aria-label="${a.st.playing ? "暫停" : "播放"}">${a.st.playing ? I.pause : I.play}</button>` : ""}${caps.indexOf("next") >= 0 ? `<button type="button" class="isl-btn" data-a="m-next" aria-label="下一首">${I.next}</button>` : ""}</div>` : "";
-      const together = O && O.music && O.music.state.together ? `和 ${esc(O.music.state.together)} 一起聽` : "網易雲 · 雲端播放器";
-      return { w, h: caps.length ? 172 : 128, r: 44, sig: "me" + (s.songId || s.name) + a.st.playing + caps.join(), label: `${s.name || ""}，${s.artist || ""}`, html:
-        `<div class="isl-v isl-e" style="width:${w}px"><div class="isl-top">${safeImg(s.cover) ? `<img class="isl-cv" alt="" src="${esc(s.cover)}">` : `<span class="isl-cv" aria-hidden="true"></span>`}<span class="isl-txt"><small>${together}</small><b>${esc(s.name || "")}</b><small>${esc(s.artist || "")}</small></span><button type="button" class="isl-pill" data-a="m-open">打開</button>${O && O.music && O.music.carrying ? `<button type="button" class="isl-pill red" data-a="m-stop" aria-label="停止播放">停止</button>` : ""}</div>` +
+      const together = a.st.radio ? "ANGEL FM" : O && O.music && O.music.state.together ? `和 ${esc(O.music.state.together)} 一起聽` : "網易雲 · 雲端播放器";
+      return { w, h: caps.length ? 172 : 128, r: 44, sig: "me" + (a.st.radio || (s.songId || s.name) + a.st.playing) + caps.join(), label: `${a.st.radio ? "隨行收聽，" : ""}${s.name || ""}，${s.artist || ""}`, html:
+        `<div class="isl-v isl-e" style="width:${w}px"><div class="isl-top">${safeImg(s.cover) ? `<img class="isl-cv" alt="" src="${esc(s.cover)}">` : `<span class="isl-cv" aria-hidden="true"></span>`}<span class="isl-txt"><small>${together}</small><b data-k="title">${esc(s.name || "")}</b><small>${esc(s.artist || "")}</small></span><button type="button" class="isl-pill" data-a="m-open">打開</button>${O && O.music && O.music.carrying ? `<button type="button" class="isl-pill red" data-a="m-stop" aria-label="停止播放">停止</button>` : ""}</div>` +
         `<div class="isl-prog"><span data-k="at">${fmt(a.st.at || 0)}</span><span class="isl-bar"><i data-k="bar" style="width:${pct(a.st.at, a.st.duration)}%"></i></span><span data-k="rest">-${fmt(Math.max(0, (a.st.duration || 0) - (a.st.at || 0)))}</span></div>` +
         ctl + `</div>` };
     }
@@ -387,6 +387,16 @@
       if (fg) fg.setAttribute("stroke-dashoffset", (100 * (1 - Math.max(0, Math.min(1, timerLeft(a) / (a.total || 1))))).toFixed(1));
     }
     if (a.kind === "music") {
+      // Preserve focus and pointer targets during pause and chapter changes.
+      if (a.st.radio && v.type === "exp") {
+        set("title", a.st.song?.name || "");
+        const toggle = el.querySelector('[data-a="m-toggle"]');
+        const label = a.st.playing ? "暫停" : "播放";
+        if (toggle && toggle.getAttribute("aria-label") !== label) {
+          toggle.setAttribute("aria-label", label);
+          toggle.innerHTML = a.st.playing ? I.pause : I.play;
+        }
+      }
       set("at", fmt(a.st.at || 0));
       set("rest", "-" + fmt(Math.max(0, (a.st.duration || 0) - (a.st.at || 0))));
       const bar = el.querySelector('[data-k="bar"]');
@@ -419,7 +429,7 @@
     const t = acts.get("timer");
     if (t && !t.paused && timerLeft(t) <= 0) timerDone(t);
     const mu = acts.get("music");
-    if (mu && !mu.st.playing && musicPausedAt && Date.now() - musicPausedAt > 5 * 60000) acts.delete("music");
+    if (mu && !mu.st.radio && !mu.st.playing && musicPausedAt && Date.now() - musicPausedAt > 5 * 60000) acts.delete("music");
     // 麥克風／相機停用了就熄燈
     let changed = false;
     for (const m of [...media]) if (m.track.readyState === "ended") { media.delete(m); changed = true; }
@@ -745,7 +755,7 @@
     if (!st.song) { if (acts.delete("music")) render(); musicPausedAt = 0; return; }
     if (st.playing) musicPausedAt = 0;
     else if (!musicPausedAt) musicPausedAt = Date.now();
-    if (!st.playing && Date.now() - musicPausedAt > 5 * 60000) { if (acts.delete("music")) render(); return; }
+    if (!st.radio && !st.playing && Date.now() - musicPausedAt > 5 * 60000) { if (acts.delete("music")) render(); return; }
     let a = acts.get("music");
     if (!a) { a = { id: "music", kind: "music", pri: 50, since: Date.now(), tap: () => { const M = OS() && OS().music; M && M.open(); } }; acts.set("music", a); }
     a.st = st;
@@ -1052,8 +1062,12 @@
     new MutationObserver(() => {
       const lg = html.classList.contains("wos-legacy");
       if (wasLegacy && !lg && [...acts.values()].some((a) => a.kind === "call")) poll();
+      // Desktop transitions and theme updates can change the document
+      // class list while a finger is moving to an FM control. Keep the
+      // same target until an actual mode change or a user dismissal.
+      const radio = expandedId === "music" && acts.get("music")?.st?.radio;
+      if (!lg && (!radio || wasLegacy || !canShow())) collapse();
       wasLegacy = lg;
-      if (!lg) collapse();
       render();
     }).observe(html, { attributes: true, attributeFilter: ["class"] });
     matchMedia("(prefers-reduced-motion: reduce)").addEventListener?.("change", place);

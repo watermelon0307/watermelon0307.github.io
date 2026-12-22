@@ -17,7 +17,7 @@
 .sdk h3{font-size:16px}
 .sdk small{color:var(--muted);font-size:13px;display:block}
 .sdk .kicker{font:bold 11px/1.3 ui-monospace,monospace;letter-spacing:.118em}
-.sdk :is(button,input,textarea),#ma .sdk button{
+.sdk :is(button,input,textarea,select),#ma .sdk button{
   min-height:43px;max-width:100%;border-radius:13px;border:1px solid var(--line);background:var(--paper);
   color:var(--ink);font:inherit;line-height:1.35;padding:9px 12px;touch-action:manipulation}
 .sdk :is(button,summary),#ma .sdk button{font-weight:650;cursor:pointer}
@@ -39,13 +39,14 @@
 .sdk pre{max-height:46vh;overflow:auto}
 .sdk pre:empty{display:none}
 .sdk .code{direction:ltr;unicode-bidi:isolate;text-align:start}
-.sdk :is(input:not([type=checkbox]),textarea){width:100%;font-size:16px;display:block;margin-top:5px}
+.sdk :is(input:not([type=checkbox]):not([type=radio]),textarea,select){width:100%;font-size:16px;display:block;margin-top:5px}
 .sdk input[type=checkbox]{width:20px;min-height:20px;height:20px;flex:none;accent-color:var(--indigo)}
 .sdk input[type=color]{padding:5px}
 .sdk .check{display:flex;gap:10px;align-items:center;cursor:pointer}
 .sdk legend,.sdk label{font-weight:550}
 .sdk legend{padding:4px 0}
 .sdk fieldset{border:none}
+.sdk input[type=radio]{min-height:22px;width:22px;flex-shrink:0;accent-color:var(--indigo)}
 .sdk .trio{display:grid;grid-template-columns:1.3fr 1fr 1fr;align-items:end;gap:8px}
 .sdk .name{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .sdk .name .pill{margin-left:auto}
@@ -100,3 +101,14 @@
    original sizing of older hand-authored App Lab pages. */
 #ma.wos-fit.sdk-active{transform:none!important;width:100vw!important;height:100vh!important}
 @supports(height:100dvh){#ma.wos-fit.sdk-active{height:100dvh!important}}
+#developer .sdk-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+
+.sdk .key-print code,.sdk .key-upgrade code{display:block;white-space:normal;word-break:break-all;font-size:13px}
+.sdk .key-upgrade{background:var(--tint);border-radius:14px;padding:14px}
+.sdk .pairing{padding:14px 12px;border-radius:16px;text-align:center;background:var(--ink)}
+.sdk .pairing small{color:#d5e4ff}
+.sdk .pairing code{display:block;margin-top:5px;color:white;background:transparent;font-size:clamp(15px,5vw,23px);font-weight:750}
+.sdk .exchange #key-code{font:600 17px/1.35 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em}
+.sdk .exchange p[role=status]{font-weight:700;color:var(--good)}
+.sdk[aria-busy="false"] .exchange .key-busy{display:none}
+.sdk .exchange .key-busy{position:sticky;top:0;z-index:2;color:var(--ink);background:var(--tint);padding:10px 14px;border-radius:12px}

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {randomUUID} from 'node:crypto';
 const {webkit,chromium}=createRequire(import.meta.url)('playwright');
-const base='http://127.0.0.1:27555';
+const base=process.env.LOCAL_WEB_URL||'http://127.0.0.1:27555';
+assert.match(base,/^http:\/\/127\.0\.0\.1:\d+$/);
 const url=process.env.LOCAL_SUPABASE_URL;
 assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(url));
 const apikey=process.env.LOCAL_ANON_KEY;
@@ -11,7 +12,7 @@ assert.ok(apikey,'Run with a disposable local stack');
 const headers={apikey,'Content-Type':'application/json'};
 const running=[];
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function account(nick) {
+async function account(nick,{allowSecondSession=false}={}) {
   const credentials={email:randomUUID()+'@example.com',password:randomUUID()};
   const res=await fetch(url+'/auth/v1/signup',{method:'POST',headers,
     body:JSON.stringify({...credentials,data:{nick}})});
@@ -25,15 +26,27 @@ async function account(nick) {
     else assert.ok(r.ok,name+' '+j?.message+' '+j?.details);
     return j;
   }
-  return {session,rpc,me:await rpc('hello',{p_nick:nick})};
+  const me=await rpc('hello',{p_nick:nick});
+  if(!allowSecondSession)return {session,rpc,me};
+  async function signInAgain(){
+    const response=await fetch(url+'/auth/v1/token?grant_type=password',{method:'POST',headers,
+      redirect:'error',body:JSON.stringify(credentials)});
+    assert.ok(response.ok,'Second loopback login failed');
+    const other=await response.json();
+    assert.ok(other.access_token&&other.access_token!==session.access_token);
+    assert.equal(other.user.id,session.user.id);
+    return {session:other,me};
+  }
+  return {session,rpc,me,signInAgain};
 }
-async function openPeer(a,width) {
-  const isSafari=process.env.TABLE_WEBKIT==='1'&&width===390;
+async function openPeer(a,width,{opaqueFrame=false,offlineShell=false,exactViewport=false}={}) {
+  const isSafari=process.env.TABLE_WEBKIT==='1'&&(width===390||exactViewport);
+  if(offlineShell)assert(opaqueFrame&&!isSafari,'Use a loopback-only Chromium for service worker scenarios');
   const browser=isSafari ? await webkit.launch({}) : await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--allow-loopback-in-peer-connection','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--proxy-server=http://127.0.0.1:2','--proxy-bypass-list=127.0.0.1','--disable-background-networking']});
   console.log(isSafari?'WebKit':'Chromium',browser.version(),width);
   running.push(browser);
   browser.on("disconnected",()=>console.log('mobile browser disconnected',width));
-  const ctx=await browser.newContext({isMobile:width<700,hasTouch:true,viewport:{width,height:844},serviceWorkers:'block',locale:'zh-TW'});
+  const ctx=await browser.newContext({isMobile:width<700,hasTouch:true,viewport:{width,height:844},serviceWorkers:opaqueFrame?'allow':'block',locale:'zh-TW'});
   const p=await ctx.newPage();a.errors=0;p.on('pageerror',()=>a.errors++);
   p.on('close',()=>console.log('mobile page closed',width));
   p.on('crash',()=>console.log('mobile page crashed',width));
@@ -51,7 +64,14 @@ async function openPeer(a,width) {
   }));
   await ctx.route('**/*',route=>{
     const path=route.request().url();
-    return path.startsWith(base+'/') || path.startsWith(url+'/') ? route.continue() : route.abort();
+    // The Playwright blocker reads navigator.serviceWorker in opaque child
+    // frames. Deny script delivery here instead, before any worker can run.
+    if(opaqueFrame&&!offlineShell&&path.startsWith(base+'/')&&new URL(path).pathname==='/sw.js')
+      return route.fulfill({status:404,body:''});
+    // WebKit can route same-origin Blob URLs through the request filter.
+    // Permit only this local page's memory-backed objects, never external hosts.
+    return path.startsWith(base+'/') || path.startsWith(url+'/') || path.startsWith('blob:'+base+'/')
+      ? route.continue() : route.abort();
   });
   await p.addInitScript(({url,apikey,session,turnKey})=>{
     if (!location.origin.startsWith('http://127.0.0.1:')) return;

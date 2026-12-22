@@ -641,6 +641,10 @@
     var c = columns(db, 'an_events');
     if (c.indexOf('community') < 0) addColumn(db, 'an_events', 'community', 'TEXT');
     if (c.indexOf('ends_at') < 0) addColumn(db, 'an_events', 'ends_at', 'INTEGER');
+    if (c.indexOf('prior_event') < 0) {
+      addColumn(db,'an_events','prior_event','TEXT');
+      db.raw.exec('CREATE INDEX IF NOT EXISTS idx_an_events_prior ON an_events(prior_event) WHERE prior_event IS NOT NULL;');
+    }
     if (c.indexOf('starts_at') < 0) addColumn(db, 'an_events', 'starts_at', 'INTEGER');
     if (c.indexOf('ver') < 0) addColumn(db, 'an_events', 'ver', 'INTEGER DEFAULT 1');
     return db;
@@ -755,7 +759,11 @@
     if (db.get('SELECT 1 FROM an_events WHERE id=?',id) || db.get('SELECT 1 FROM an_world WHERE day=?',day))return null;
     const key=previous?worldNext(previous):'square';
     const [level,topic,,body,left,right]=WORLD_SCENES[key];
-    const start=Math.ceil((now+WORLD_GRACE)/WORLD_GRACE)*WORLD_GRACE, end=start+2*H;
+    // Give at least thirty real minutes, then align with the observer's
+    // local :00 / :30, including UTC+05:45 and repeated hours in autumn.
+    const first=now+WORLD_GRACE, at=new Date(first);
+    const remainder=first-at.getTimezoneOffset()*60000;
+    const start=first+((WORLD_GRACE-remainder%WORLD_GRACE)%WORLD_GRACE), end=start+2*H;
     const title=worldTitle(key,start);
     const info={event:id,day,scene:key,level,topic,left_label:left,right_label:right,starts_at:start,ends_at:end,opened_at:now,ref:post,title,body};
     db.run("INSERT INTO an_events(id,title,body,src,ref,actors,spread,created_at,starts_at,ends_at,ver) VALUES(?,?,?,'city',?,'[]',1,?,?,?,1)",
@@ -929,7 +937,12 @@
     const c=db.getSetting(K.cfg,null);
     if((!c?.participate && !c?.worldActors) || !hasTable(db,'an_rsvp'))return;
     const where=id ? ' AND account=?' : '', filter=club ? ' AND community=?' : '';
-    qr(db,"UPDATE an_rsvp SET updated_at=? WHERE account<>'me' AND state='yes' AND updated_at<?"+where+
+    // A committed visit is not pending. Re-dating its RSVP when the owner
+    // adjusts proactive settings would make the visit precede its own consent.
+    const pending=hasTable(db,'an_visits') ?
+      " AND NOT EXISTS(SELECT 1 FROM an_visits v WHERE v.event=an_rsvp.event AND v.ver=an_rsvp.ver "+
+      "AND v.account=an_rsvp.account AND v.source='rule')" : '';
+    qr(db,"UPDATE an_rsvp SET updated_at=? WHERE account<>'me' AND state='yes' AND updated_at<?"+where+pending+
       " AND event IN (SELECT id FROM an_events WHERE starts_at>? AND spread<>2"+filter+")",
       [at,at,...(id?[id]:[]),at-MAX_EVENT,...(club?[club]:[])]);
   }
@@ -941,6 +954,220 @@
     "WHERE e.src='city' AND e.ver=1 AND e.spread<>2 AND r.updated_at>=w.opened_at "+
     "AND NOT EXISTS(SELECT 1 FROM an_blocks b WHERE b.target=a.id) ";
   const WORLD_FROM=WORLD_HISTORY+" AND w.resolved_at IS NULL ";
+  // A private suggestion never creates a post, RSVP, job or invitation.
+  // Persist only the chosen start and duration through write/reschedule.
+  // The short-lived ticket is local to the current database and session.
+  const slotTickets=new WeakMap(), SLOT=30*60000, SLOT_TTL=5*60000;
+  function slotError(error='共同空檔已變更，請重新找時間或改用手動輸入。',status=409) {
+    return {error,status,field:'slot'};
+  }
+  // Dates identify a particular local day, never a relative offset that
+  // could silently target another day after a clock change or a retry.
+  function slotPeriod(now,day,chosen,size) {
+    const lead=new Date(now+10*60000), local=new Date(now);
+    const next=lead.getTime()-(lead.getMinutes()%30)*60000-lead.getSeconds()*1000-lead.getMilliseconds()+SLOT;
+    let start=next,lower=now+1,limit=now+DAY;
+    if(day!==undefined){
+      if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day))
+        return slotError('請從接下來一週選一天。',400);
+      const [y,m,d]=day.split('-').map(Number);
+      const morning=new Date(y,m-1,d);
+      if(!Number.isFinite(+morning) || morning.getDate()!==d || morning.getMonth()!==m-1 ||
+          morning.getFullYear()!==y || +morning<=now ||
+          +morning>+new Date(local.getFullYear(),local.getMonth(),local.getDate()+7))
+        return slotError('日期已變更，請重新從接下來一週選一天。',409);
+      // Local midnight to local midnight, including 23 and 25-hour days.
+      lower=+morning;
+      start=Math.max(next,lower);
+      limit=+new Date(y,m-1,d+1);
+    }
+    const first=chosen??start,count=chosen===undefined?Math.floor((limit-first)/SLOT):size;
+    if(!Number.isSafeInteger(first) || first<lower ||
+        first+count*SLOT>limit || count<size || count>50)return slotError();
+    return {first,count};
+  }
+  // A role that has reached its rolling limit cannot attend at the
+  // proposed start. Only count confirmed visits in the current grant,
+  // with independent permission for city events. Do not expose reasons.
+  function limitSlots(D,c,actors,first,now) {
+    const cap=VISIT_CAP[c.freq]||0;
+    if(!cap || first>=now+DAY || !hasTable(D.db,'an_visits'))return;
+    const db=D.db,byId=new Map(actors.map(a=>[a.id,a]));
+    const check=(world,since,base)=>{
+      const allowedIds=actors.filter(a=>!world||allowed(D,a.source,'world')).map(a=>a.id);
+      if(!allowedIds.length || !(since>0 && since<=now))return;
+      const rows=db.all("SELECT v.account AS id,v.arrived_at AS at FROM an_visits v JOIN ("+
+        'SELECT a.id,e.id AS event,e.ver,e.starts_at,r.updated_at'+base+'AND a.id IN ('+allowedIds.map(()=>'?').join(',')+')) ok '+
+        "ON v.account=ok.id AND v.event=ok.event AND v.ver=ok.ver WHERE v.source='rule' AND v.arrived_at>? AND v.arrived_at>=? "+
+        'AND v.arrived_at>=ok.updated_at AND v.arrived_at>=ok.starts_at AND v.until_at>v.arrived_at AND v.until_at<=? ORDER BY v.arrived_at DESC LIMIT 65',
+        ...allowedIds,first-DAY,since,now);
+      if(rows.length>64)return false;
+      for(const r of rows){
+        const person=byId.get(r.id);
+        if(r.at>=person.born)(person.visits ||= []).push(r.at);
+      }
+    };
+    if(check(false,c.participateSince,EVENT_FROM+AGREED)===false ||
+        (worldRoles(D,c) && hasTable(db,'an_world') && check(true,c.worldSince,WORLD_HISTORY)===false))
+      return slotError('活動紀錄太多，請先核對行事曆。');
+    for(const a of actors)if(a.visits?.length>=cap){
+      const until=a.visits.sort((x,y)=>y-x)[cap-1]+DAY;
+      a.cells.fill(0,0,Math.max(0,Math.ceil((until-first)/SLOT)));
+    }
+  }
+  // A reunion is based on committed visits. The request names one event,
+  // never a list of characters. A fresh opt-in does not reopen old visits.
+  function returners(D,club,again,mine,c,now) {
+    const db=D.db;
+    if(!again || typeof again.id!=='string'|| !again.id || again.id.length>128 ||
+       !Number.isSafeInteger(again.ver) || again.ver<1)
+      return slotError('請重新選擇上次活動。',400);
+    const e=db.get("SELECT e.*,p.basis FROM an_events e JOIN an_posts p ON e.ref=p.id AND p.event=e.id "+
+      "AND p.community=e.community AND p.author='me' AND p.vis='public' AND p.deleted=0 "+
+      "WHERE e.id=? AND e.community=? AND e.src='user' AND e.ver=?",again.id,club,again.ver);
+    const win=e && eventWindow(e,now);
+    if(!e || !organizer(e) || win.phase!=='finished' || mine.joined>e.created_at || J(e.basis,{})?.crisis ||
+       !hasTable(db,'an_visits'))
+      return slotError('上次活動已變更，請重新選擇已結束的活動。');
+    if(columns(db,'an_events').includes('prior_event') &&
+       db.get("SELECT 1 FROM an_events WHERE prior_event=? AND community=? AND src='user' AND spread<>2 LIMIT 1",e.id,club))
+      return slotError('已經約好下一場了，請回活動頁確認。');
+    const people=db.all("SELECT v.account AS id,v.arrived_at AS at FROM an_visits v JOIN ("+
+      "SELECT a.id,e.id AS event,e.ver,r.updated_at"+EVENT_FROM+AGREED+"AND e.id=? AND e.ver=? AND e.community=?) ok "+
+      "ON v.account=ok.id AND v.event=ok.event AND v.ver=ok.ver WHERE v.source='rule' "+
+      "AND v.arrived_at>=ok.updated_at AND v.arrived_at>=? AND v.until_at>v.arrived_at AND v.until_at<=? "+
+      "ORDER BY v.arrived_at,v.account LIMIT 64",e.id,e.ver,club,Math.max(e.starts_at,c.participateSince),win.endsAt);
+    return new Map(people.map(a=>[a.id,a.at]));
+  }
+  function clubWindow(D,id,p,chosen) {
+    const db=D.db, now=D.now(), c=cfg(db);
+    if(!Number.isSafeInteger(now) || now<=0 || now>864e13-10*DAY ||
+       typeof D.clubHours!=='function' || !participating(D,c))
+      return slotError('請先在 ANGEL.NET 設定允許角色參與社團活動，並確認沒有暫停或進入安靜時段。',403);
+    if(typeof id!=='string' || !id || id.length>128 || !p || typeof p!=='object' || Array.isArray(p) ||
+       !DURATIONS.includes(p.durationMin))return slotError('請確認社團與活動長度。',400);
+    const mine=db.get("SELECT m.created_at AS joined,c.created_at AS opened FROM an_members m "+
+      "JOIN an_communities c ON c.id=m.community AND c.archived_at IS NULL WHERE m.community=? AND m.account='me'",id);
+    if(!mine)return slotError('請先確認社團仍開放且你仍在社團內。',403);
+    const duration=p.durationMin, size=duration/30;
+    if(p.again!==undefined && (p.event!==undefined || p.ver!==undefined))
+      return slotError('改時間和再約一場請分開操作。',400);
+    const past=p.again===undefined?null:returners(D,id,p.again,mine,c,now);
+    if(past?.error)return past;
+    let exclude='',oldStart=0;
+    if (p.event!==undefined || p.ver!==undefined) {
+      if(typeof p.event!=='string' || !p.event || p.event.length>128 || !Number.isSafeInteger(p.ver))
+        return slotError('請重新打開要改期的活動。',400);
+      const old=db.get("SELECT e.* FROM an_events e JOIN an_posts p ON e.ref=p.id AND p.event=e.id AND p.community=e.community "+
+        "AND p.author='me' AND p.vis='public' AND p.deleted=0 WHERE e.id=? AND e.community=? AND e.src='user'",p.event,id);
+      const view=old && eventWindow(old,now);
+      if(!old || p.ver!==old.ver || view.phase!=='upcoming' || view.durationMin!==duration)
+        return slotError('活動狀態或時間已變更，請重新打開活動。');
+      exclude=p.event;
+      oldStart=old.starts_at;
+    }
+    const period=slotPeriod(now,p.day,chosen,size);
+    if(period.error)return period;
+    const {first,count}=period;
+    const end=first+count*SLOT;
+    // Only active self-owned members can supply a calendar. No client
+    // supplied actor IDs, borrowed phones or unconfirmed friendships.
+    const roster=db.all("SELECT a.id,a.ai,a.active,a.mine,m.created_at AS joined FROM an_members m "+
+      "JOIN an_accounts a ON m.account=a.id AND a.kind IN ('char','official') AND a.active=1 AND a.ai=1 AND a.mine=1 "+
+      "WHERE m.community=? AND NOT EXISTS(SELECT 1 FROM an_blocks b WHERE b.target=a.id) ORDER BY m.created_at,a.id LIMIT 64",id);
+    const actors=[],zones=new Map();
+    for(const a of roster){
+      if(actors.length===12)break;
+      if((past && (!past.has(a.id) || past.get(a.id)<a.joined)) || !allowed(D,a,'event'))continue;
+      const data=D.clubHours(a.id,first,count,zones,past?.get(a.id));
+      if(past && data?.born>past.get(a.id))continue;
+      if(!data || !Number.isSafeInteger(data.born) || data.cells?.length!==count)continue;
+      const cells=Array.from(data.cells,n=>n===2?2:n===1?1:0);
+      actors.push({id:a.id,joined:a.joined,born:data.born,cells,source:a});
+    }
+    if(actors.length<2)return slotError(past?'要有至少兩位上次到場的角色仍允許參與。也可以改發一般活動。':'至少要有兩位允許社團活動、行程可用的自有角色，仍可手動輸入時間。',403);
+    const limit=limitSlots(D,c,actors,first,now);
+    if(limit)return limit;
+    const free=new Uint8Array(count).fill(1);
+    for(let i=0;i<count;i++) {
+      const at=first+i*SLOT, d=new Date(at);
+      // datetime-local cannot represent a repeated clock time uniquely.
+      if (+new Date(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours(),d.getMinutes())!==at) free[i]=0;
+      if(c.quiet?.on)for(let n=0;n<30;n++)if(quietNow(c,at+n*60000)){free[i]=0;break;}
+    }
+    const limits="AND e.id<>? AND e.starts_at>? AND e.starts_at<? ";
+    const args=[exclude,first-MAX_EVENT,end];
+    const overlap=(grid,r)=>{
+      const finish=eventWindow(r,now).endsAt;
+      if(finish>first)grid.fill(0,Math.max(0,Math.floor((r.starts_at-first)/SLOT)),Math.ceil((finish-first)/SLOT));
+    };
+    // Avoid the organiser's existing events in other active clubs too.
+    const booked=db.all("SELECT e.starts_at,e.ends_at FROM an_events e JOIN an_posts p ON p.id=e.ref AND p.event=e.id "+
+      "AND p.author='me' AND p.deleted=0 AND p.vis='public' JOIN an_communities c ON c.id=e.community AND c.archived_at IS NULL "+
+      "JOIN an_members u ON u.community=c.id AND u.account='me' WHERE e.src='user' AND e.spread<>2 "+limits+"LIMIT 257",...args);
+    if(booked.length>256)return slotError('這段時間的活動太多，請先核對行事曆。');
+    for(const row of booked)overlap(free,row);
+    if(worldRoles(D,c) && hasTable(db,'an_world')) {
+      const byId=new Map(actors.filter(a=>allowed(D,a.source,'world')).map(a=>[a.id,a]));
+      const marks=Array(byId.size).fill('?').join(',');
+      const rows=byId.size?db.all('SELECT a.id,e.starts_at,e.ends_at'+WORLD_FROM+limits+'AND r.updated_at BETWEEN ? AND ? AND a.id IN ('+marks+') LIMIT 257',
+        ...args,c.worldSince,now,...byId.keys()):[];
+      if(rows.length>256)return slotError('這段時間的活動太多，請先核對行事曆。');
+      for(const r of rows)overlap(byId.get(r.id).cells,r);
+    }
+    const result=[];
+    for(let i=0;i+size<=count;i++) {
+      const start=first+i*SLOT;
+      if(start===oldStart || free.subarray(i,i+size).includes(0))continue;
+      // Do not suggest a stretch that jumps or repeats a local hour.
+      if(new Date(start).getTimezoneOffset()!==new Date(start+duration*60000).getTimezoneOffset())continue;
+      const match=[];
+      let estimated=false;
+      for(const a of actors) {
+        const range=a.cells.slice(i,i+size);
+        if(range.includes(0))continue;
+        if(range.includes(1))estimated=true;
+        match.push([a.id,a.born,a.joined,past?.get(a.id)]);
+      }
+      if(match.length<2)continue;
+      const signature=JSON.stringify([id,mine.opened,mine.joined,c.participateSince,exclude,p.ver,p.day,p.again?.id,p.again?.ver,duration,start,match,estimated]);
+      result.push({startsAt:start,available:match.length,estimated,signature});
+    }
+    if(!current(D))return slotError();
+    return {now,result};
+  }
+  function clubSlots(D,id,p) {
+    const scan=clubWindow(D,id,p);
+    if(scan.error)return scan;
+    const {now,result}=scan, db=D.db;
+    // Most available members first, then saved schedules, then earlier dates.
+    result.sort((a,b)=>b.available-a.available || Number(a.estimated)-Number(b.estimated) || a.startsAt-b.startsAt);
+    const slots=[],tickets=slotTickets.get(db)||new Map(),wall=Date.now();
+    const stale=t=>now<t.at || now-t.at>=SLOT_TTL || wall<t.wall || wall-t.wall>=SLOT_TTL;
+    for(const [key,t] of tickets)if(stale(t))tickets.delete(key);
+    for(const {startsAt,available,estimated,signature} of result) {
+      if(slots.some(s=>Math.abs(s.startsAt-startsAt)<p.durationMin*60000))continue;
+      const ticket=D.id('slot_');
+      tickets.set(ticket,{at:now,wall,signature,current:D.current,day:p.day});
+      slots.push({startsAt,available,estimated,ticket});
+      if(slots.length===3)break;
+    }
+    while(tickets.size>48)tickets.delete(tickets.keys().next().value);
+    slotTickets.set(db,tickets);
+    return {slots,durationMin:p.durationMin,ttlMs:SLOT_TTL,...(p.day?{day:p.day}:{}),...(p.again?{returning:true}:{})};
+  }
+  // Run in the same SQLite transaction as the ordinary post or reschedule.
+  // A repeated successful request may still retrieve its original receipt.
+  function checkSlot(D,id,p,start,token) {
+    if(token===undefined)return p.again===undefined?null:slotError('請先比對上次到場角色的空檔。');
+    const now=D.now(),wall=Date.now();
+    const stale=()=>p.again ? slotError('上次到場的成員或空檔已變更，請重新查詢或改發一般活動。') : slotError();
+    const proof=typeof token==='string' && slotTickets.get(D.db)?.get(token);
+    if(!proof || !Number.isSafeInteger(start) || now<proof.at || now-proof.at>=SLOT_TTL ||
+       wall<proof.wall || wall-proof.wall>=SLOT_TTL || !current(proof))return stale();
+    const scan=clubWindow(D,id,{...p,day:proof.day},start);
+    return scan.result?.[0]?.signature===proof.signature ? null : stale();
+  }
   // Shared by the private character calendar and authorized read views.
   // The reply itself, other members and invitation IDs never leave here.
   // Arrivals become history only after the simulated step is committed.
@@ -954,11 +1181,14 @@
     if(!a)return items;
     function read(world,since,base){
       if(!(since>0 && since<=now) || !allowed(D,a,world?'world':'event'))return;
-      const rows=db.all('SELECT e.title,e.starts_at,e.ends_at,e.spread,p.basis,r.updated_at,'+
+      // A quiet-hours edit can move the authorization boundary between
+      // acceptance and attendance. Only a committed visit may cross it.
+      const rows=db.all('SELECT * FROM (SELECT e.title,e.starts_at,e.ends_at,e.spread,p.basis,r.updated_at,e.id,'+
         "(SELECT v.arrived_at FROM an_visits v WHERE v.account=a.id AND v.event=e.id AND v.ver=e.ver AND v.source='rule' "+
         "AND v.arrived_at>=MAX(?,r.updated_at,e.starts_at) AND v.until_at>v.arrived_at AND v.until_at<=?) AS arrived"+
-        base+" AND a.id=? AND e.starts_at>=? AND e.starts_at<? AND r.updated_at BETWEEN ? AND ? ORDER BY e.starts_at,e.id LIMIT 128",
-        since,now,id,from-MAX_EVENT,to,since,now);
+        base+" AND a.id=? AND e.starts_at>=? AND e.starts_at<? AND r.updated_at BETWEEN 1 AND ?) "+
+        "WHERE updated_at>=? OR arrived IS NOT NULL ORDER BY starts_at,id LIMIT 128",
+        since,now,id,from-MAX_EVENT,to,now,since);
       for(const r of rows){
         const win=eventWindow(r,now), done=r.arrived!=null, at=Number(done?r.arrived:r.starts_at);
         if(!win.endsAt || !(at>=from && at<to && at<win.endsAt) || !done && now>=win.endsAt || J(r.basis,{})?.crisis)continue;
@@ -969,6 +1199,150 @@
     if(c.participate) read(false,c.participateSince,EVENT_FROM+AGREED);
     if(c.world && c.worldActors && hasTable(db,'an_world')) read(true,c.worldSince,WORLD_HISTORY);
     return items.sort((a,b)=>a.at-b.at);
+  }
+  // An explicit check in the schedule editor needs only time windows.
+  // Never return the title, post, other participants, reason or an event id.
+  // Existing membership/version rules and consent dates also apply here.
+  function roleCommitments(D,id,from,to,born) {
+    if (!id || typeof D?.current!=='function' || !current(D) ||
+        typeof D.allowed!=='function' || D.canCompare?.(id)!==true ||
+        !Number.isSafeInteger(from) || !Number.isSafeInteger(to) || !(to>from) ||
+        !Number.isSafeInteger(born) || to-from>40*DAY) return null;
+    const db=D.db, now=D.now(), c=cfg(db), items=[], sources=[];
+    if (c.freq==='off' || !hasTable(db,'an_rsvp') || !hasTable(db,'an_accounts'))return null;
+    const a=db.get("SELECT id,mine,active,ai FROM an_accounts WHERE id=? AND mine=1 AND ai=1 AND active=1 "+
+      "AND NOT EXISTS(SELECT 1 FROM an_blocks WHERE target=?)",id,id);
+    if(!a)return null;
+    function read(source,since,base) {
+      if(!(since>0 && since<=now) || !allowed(D,a,source==='world'?'world':'event'))return;
+      sources.push(source);
+      // One sentinel row distinguishes an oversized result from no conflict.
+      // Ongoing or past events are outside this upcoming-only view.
+      const rows=db.all('SELECT e.starts_at,e.ends_at,e.spread,p.basis'+base+
+        " AND a.id=? AND e.starts_at>=? AND e.starts_at<? AND r.updated_at BETWEEN ? AND ? "+
+        "AND length(trim(e.title))>0 ORDER BY e.starts_at,e.id LIMIT 129",
+        id,Math.max(now,from),to,Math.max(since,born,1),now);
+      if (rows.length>128)return false;
+      for (const row of rows) {
+        const win=eventWindow(row,now);
+        if (win.endsAt && !J(row.basis,{})?.crisis)
+          items.push({start:row.starts_at,end:win.endsAt,source});
+      }
+      return items.length<=128;
+    }
+    if ((c.participate && read('club',c.participateSince,EVENT_FROM+AGREED)===false) ||
+        (c.world && c.worldActors && hasTable(db,'an_world') && read('world',c.worldSince,WORLD_FROM)===false))
+      return {overflow:true};
+    if (!sources.length || !current(D) || D.canCompare(id)!==true)return null;
+    return {sources,items:items.sort((a,b)=>a.start-b.start||a.end-b.end)};
+  }
+  // 生命檔案的社交足跡只投影已結束的模擬出席。報名、同一場露面和關係分數均不能證明相遇。
+  // 對方也要能從自己那一邊通過相同的授權、表態、入社與出席查核。查不到對方時只顯示本人的活動。
+  function roleOutings(D,id,refs,meetings) {
+    const empty=()=>({sources:[],items:[]});
+    if(!id || typeof D?.current!=='function' || !current(D) || typeof D.allowed!=='function' ||
+        typeof D.outing!=='function')return empty();
+    const db=D.db,c=cfg(db),now=D.now(),from=now-30*DAY;
+    if(!Number.isSafeInteger(now) || c.freq==='off' || !(c.participate || c.worldActors))return empty();
+    // A GET against an old archive must neither migrate nor invent permission.
+    const tables=new Set(db.all("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'an!_%' ESCAPE '!'").map(r=>r.name));
+    if(!['an_visits','an_rsvp','an_events','an_accounts','an_posts','an_blocks'].every(t=>tables.has(t)))return empty();
+    const save=new Map(),sources=[],rows=[];
+    function grant(who) {
+      if(save.has(who))return save.get(who);
+      const a=db.get("SELECT id,mine,active,ai FROM an_accounts WHERE id=? AND mine=1 AND ai=1 AND active=1 "+
+        "AND kind IN ('char','official') AND NOT EXISTS(SELECT 1 FROM an_blocks WHERE target=?)",who,who);
+      const g=a && D.outing(who);
+      const info=g && typeof g.name==='string' && g.name.trim() ? {a,g,checks:new Map()} : null;
+      save.set(who,info);
+      return info;
+    }
+    function permits(x,kind) {
+      if(!x)return false;
+      if(!x.checks.has(kind))x.checks.set(kind,allowed(D,x.a,kind));
+      return x.checks.get(kind);
+    }
+    function valid(x,at,end) {
+      return Number.isSafeInteger(x?.g?.since) && x.g.since>0 && x.g.since<=at &&
+        Number.isSafeInteger(at) && Number.isSafeInteger(end) && at>=from && end<=now && end>at &&
+        !x.g.hidden?.has(at);
+    }
+    const self=grant(id);
+    if(!self)return empty();
+    function read(source,since,base) {
+      const kind=source==='world'?'world':'event';
+      if(!(since>0 && since<=now) || !permits(self,kind))return;
+      sources.push(source);
+      if(!(self.g.since>0 && self.g.since<=now))return;
+      // The event cap is three per rolling day across both sources. Bound reads
+      // even for malformed imports and resolve only the two parties per visit.
+      const list=db.all("WITH mine AS (SELECT event,ver,account,peer,arrived_at,until_at FROM an_visits "+
+        "WHERE account=? AND source='rule' AND arrived_at>=? AND until_at>arrived_at AND until_at<=? "+
+        "ORDER BY arrived_at DESC,event LIMIT 96), "+
+        "ok AS (SELECT a.id AS who,e.id AS ev,e.ver,e.title,e.starts_at,e.ends_at,e.spread,p.id AS post_id,p.basis,"+
+        (source==='club'?'c':'w')+".topic AS topic,r.updated_at"+base+
+        " AND NOT EXISTS(SELECT 1 FROM an_blocks b WHERE b.target=p.author) AND p.kind<>'story' "+
+        "AND e.id IN (SELECT event FROM mine) AND (a.id=? OR a.id IN (SELECT peer FROM mine)) "+
+        "AND r.updated_at BETWEEN 1 AND ?) "+
+        "SELECT x.*,v.arrived_at,v.until_at,y.who AS other,y.updated_at AS accepted,z.arrived_at AS other_at,z.until_at AS other_end "+
+        "FROM mine v JOIN ok x ON x.ev=v.event AND x.ver=v.ver AND x.who=v.account "+
+        "LEFT JOIN an_visits z ON z.event=v.event AND z.ver=v.ver AND z.account=v.peer AND z.peer=v.account "+
+        "AND z.account<>v.account AND z.source='rule' AND z.arrived_at<v.until_at AND z.until_at>v.arrived_at "+
+        "LEFT JOIN ok y ON y.ev=z.event AND y.ver=z.ver AND y.who=z.account",
+        id,Math.max(from,since,self.g.since),now,id,now);
+      for(const r of list) {
+        const at=r.arrived_at,until=r.until_at,end=eventWindow(r,now).endsAt;
+        const title=typeof r.title==='string'?r.title.trim().slice(0,80):'';
+        const basis=J(r.basis,null);
+        if(!title || !end || !valid(self,at,until) || !Number.isSafeInteger(r.updated_at) ||
+            at<Math.max(r.starts_at,r.updated_at) || until>end || !basis || typeof basis!=='object' ||
+            Array.isArray(basis) || basis.crisis)continue;
+        const item={at,title,source},other=r.other && grant(r.other);
+        const bothFrom=Math.min(at,r.other_at);
+        if(other && valid(other,r.other_at,r.other_end) && r.other_end<=end && Number.isSafeInteger(r.accepted) &&
+            r.other_at>=Math.max(r.starts_at,r.accepted) && bothFrom>=Math.max(self.g.since,other.g.since,since) &&
+            permits(other,kind))item.peer=r.other;
+        // Only internal phone checks get the symmetric pair evidence. A subject
+        // is always a fixed taxonomy label. Never send event or community text.
+        if(item.peer && meetings && self.g.version && other.g.version){
+          const ordered=[[id,at,until,self.g.version],[r.other,r.other_at,r.other_end,other.g.version]];
+          if(id>r.other)ordered.reverse();
+          const tag=interestOf(r.topic);
+          const topic=isTopic(tag)?topicName(tag):(source==='club'?'社團交流':'城市文化');
+          const proof=String(Math.max(at,r.other_at)).padStart(16,'0')+JSON.stringify([r.ev,r.ver,bothFrom]);
+          meetings.set(item,{peer:r.other,proof,topic,source,
+            key:JSON.stringify([source,since,r.ev,r.ver,r.post_id,topic,ordered])});
+        }
+        // Only the in-memory confirmation can map a tapped row to its original post.
+        refs?.set(item,JSON.stringify([r.post_id,r.ev,r.ver,at,title]));
+        rows.push(item);
+      }
+    }
+    if(c.participate && ['an_members','an_communities','an_comments'].every(t=>tables.has(t)))
+      read('club',c.participateSince,EVENT_FROM+AGREED);
+    if(c.worldActors && tables.has('an_world'))read('world',c.worldSince,WORLD_HISTORY);
+    if(!current(D) || now>D.now())return empty();
+    // Only visible people affect local name badges and encounter counts.
+    // Neither character IDs nor stable cross-view pseudonyms leave the database.
+    rows.sort((a,b)=>a.at-b.at);
+    const totals=new Map(),names=new Map(),counts=new Map(),peers=new Map();
+    for(const {peer} of rows)if(peer && !names.has(peer)){
+      const name=save.get(peer).g.name.trim().slice(0,80);
+      names.set(peer,name);
+      totals.set(name,(totals.get(name)||0)+1);
+    }
+    for(const r of rows)if(r.peer) {
+      const name=names.get(r.peer);
+      if(!peers.has(r.peer)) {
+        const n=(counts.get(name)||0)+1;
+        counts.set(name,n);
+        peers.set(r.peer,{name,ordinal:totals.get(name)>1 || name===self.g.name?n:0,meeting:0});
+      }
+      const p=peers.get(r.peer);
+      ++p.meeting;
+      r.peer={...p};
+    }
+    return {sources,items:rows.reverse()};
   }
   function plansFor(D,id,from,to) {
     const db=D.db, c=cfg(db), now=D.now(), club=participating(D,c), city=worldRoles(D,c);
@@ -1011,6 +1385,31 @@
     };
   }
 
+  // A receipt may be older than the current page of outings. Resolve a
+  // single committed visit with its original RSVP. Never consult peers,
+  // private schedules, models or the current list of recommended posts.
+  function visitSource(D,id,ref,world){
+    if(!id || typeof ref!=='string' || typeof world!=='boolean' ||
+        typeof D?.current!=='function' || typeof D.allowed!=='function' || !current(D))return null;
+    const split=ref.lastIndexOf(':'),ver=Number(ref.slice(split+1));
+    if(split<1 || !Number.isSafeInteger(ver) || ver<1 || String(ver)!==ref.slice(split+1))return null;
+    const db=D.db, now=D.now(), c=cfg(db),since=world?c.worldSince:c.participateSince;
+    if(!Number.isSafeInteger(now) || c.freq==='off' || !(since>0 && since<=now) ||
+        !(world?c.world && c.worldActors:c.participate))return null;
+    const event=ref.slice(0,split);
+    const row=db.get("SELECT a.id,a.active,a.ai,a.mine,e.starts_at,e.ends_at,e.spread,p.id AS post,p.basis,r.updated_at "+
+      (world?WORLD_HISTORY:EVENT_FROM+AGREED)+
+      " AND a.id=? AND e.id=? AND e.ver=? AND p.kind<>'story' AND NOT EXISTS(SELECT 1 FROM an_blocks b WHERE b.target=p.author)",
+      id,event,ver);
+    if(!row || !row.post || !allowed(D,row,world?'world':'event'))return null;
+    const v=db.get("SELECT arrived_at,until_at FROM an_visits WHERE account=? AND event=? AND ver=? AND source='rule'",id,event,ver);
+    const at=v?.arrived_at,end=v?.until_at,until=eventWindow(row,now).endsAt,basis=J(row.basis,null);
+    if(!basis || typeof basis!=='object' || Array.isArray(basis) || basis.crisis || !until ||
+        !Number.isSafeInteger(at) || !Number.isSafeInteger(end) || end<=at || end>Math.min(now,until) ||
+        !Number.isSafeInteger(row.updated_at) || row.updated_at<=0 ||
+        at<Math.max(since,row.updated_at,row.starts_at,now-30*DAY) || !current(D))return null;
+    return {post:row.post,at};
+  }
   function acceptedAt(D,id,visit) {
     const {at,until,ver}=visit,db=D.db,c=cfg(db),now=D.now(),city=String(visit.id).startsWith('ev_city_');
     if (!(city ? worldRoles(D,c) && hasTable(db,'an_world') : participating(D,c)) ||
@@ -1085,6 +1484,30 @@
   }
   var RSVP_LABEL = { yes: '會到', maybe: '還不確定', no: '不能來', said: '留言了，沒說來不來' };
   // 同一社團一次查完成員、貼文、各版表態及到場紀錄。30 個活動和 1 個活動使用相同查詢次數。
+  // A link contains only the two public posts. Look both up again on
+  // every read, including when one occurrence is outside the 30-card list.
+  function clubSeries(db,cm,events,views,me,now) {
+    if(!cm || cm.archived_at || !me || !events.some(e=>e.prior_event || e.starts_at<=now))return;
+    const byId=new Map(views.map(e=>[e.id,e])),ids=[...byId.keys()],keys=ids.map(()=>'?').join(',');
+    const rows=db.all(
+      'SELECT a.id AS earlier,a.title AS first_title,a.starts_at AS first_time,a.ends_at,a.ref AS first_post,'+
+      'b.id AS later,b.title AS last_title,b.starts_at AS last_time,b.ref AS last_post,b.created_at AS made '+
+      'FROM an_events b JOIN an_events a ON a.id=b.prior_event AND a.community=b.community AND a.id<>b.id '+
+      "JOIN an_posts p ON p.id=a.ref AND p.community=a.community AND p.event=a.id AND p.author='me' AND p.vis='public' AND p.deleted=0 "+
+      "JOIN an_posts q ON q.id=b.ref AND q.community=b.community AND q.event=b.id AND q.author='me' AND q.vis='public' AND q.deleted=0 "+
+      "WHERE a.community=? AND a.src='user' AND b.src='user' AND a.spread<>2 AND b.spread<>2 AND a.created_at>=? "+
+      'AND a.starts_at<b.starts_at AND (a.id IN ('+keys+') OR b.id IN ('+keys+')) ORDER BY b.created_at,b.id LIMIT 61',
+      cm.id,me.joined,...ids,...ids);
+    if(rows.length>60)return;
+    for(const r of rows) {
+      const time=eventWindow({starts_at:r.first_time,ends_at:r.ends_at},now);
+      if(time.phase!=='finished' || time.endsAt>r.made || r.made>now)continue;
+      const previous=byId.get(r.earlier),next=byId.get(r.later);
+      if(previous && !previous.following)
+        previous.following={id:r.later,post:r.last_post,title:r.last_title,startsAt:r.last_time};
+      if(next)next.previous={id:r.earlier,post:r.first_post,title:r.first_title,startsAt:r.first_time};
+    }
+  }
   function eventViews(db,events,now) {
     if (!events.length)return [];
     const community=events[0].community;
@@ -1102,7 +1525,9 @@
       const a=acc.get(v.account);
       if (a && (v.account===ME || (a.mine && a.joined<=v.arrived_at && acc.get(ME)?.joined<=v.arrived_at)))visits.get(v.event).push(v);
     }
-    return events.map(e=>eventView(e,now,cm,acc,mem,posts.get(e.ref),rsvps.get(e.id),visits.get(e.id)));
+    const views=events.map(e=>eventView(e,now,cm,acc,mem,posts.get(e.ref),rsvps.get(e.id),visits.get(e.id)));
+    clubSeries(db,cm,events,views,acc.get(ME),now);
+    return views;
   }
   function eventView(e,now,cm,acc,mem,post,rows,visits) {
     const cur=Number(e.ver)||1,windowInfo=eventWindow(e,now);
@@ -1157,6 +1582,8 @@
     if (e.starts_at!=null && e.starts_at<=now) return {error:'這場活動已開始，不能改期',status:409};
     if (e.community && !isMember(db,e.community,ME))return {error:'你已離開這個社團',status:403};
     const duration=eventWindow(e,now).durationMin||60;
+    const conflict=checkSlot(D,e.community,{event:id,ver:cur,durationMin:duration},s.at,p.slot);
+    if(conflict)return conflict;
     db.run('UPDATE an_events SET starts_at = ?, ends_at = ?, ver = ? WHERE id = ?', s.at,s.at+duration*60000,cur + 1, id);
     putRsvp(db, id, ME, { told: cur + 1 }, now);   // 改的人是你：你自己不用再收一次通知
     review(db);
@@ -1448,15 +1875,19 @@
     }
     const world=c.worldActors && c.worldSince>0 && permit(actor,'world') ? c.worldSince : null;
     const club=(!phone || (c.participate && c.participateSince>0)) && permit(actor,'event') ? (phone?c.participateSince:0) : null;
-    function pairs(ids) {
+    function pairs(ids,evidence=false) {
       if(ids && !ids.length || phone && world==null && club==null)return new Map();
       // 聚合後每位只取一列，舊版關係的計數包含事後撤下的活動，但這些活動不能成為可見依據。
       const marks=ids ? ' AND v.peer IN ('+ids.map(()=>'?').join(',')+')' : '';
+      // Only internal phone authorizations need the exact shared occurrence. The
+      // public directory continues to project just a display name and a reason.
+      // Both directions build the same key, even when arrival times differ.
+      const when=evidence?"printf('%016d',MAX(v.arrived_at,z.arrived_at))||json_array(v.event,v.ver,MIN(v.arrived_at,z.arrived_at))":"v.arrived_at";
       const rows=qa(db,"SELECT v.peer,COUNT(*) AS n,"+
         "MAX(CASE WHEN p.id IS NOT NULL AND z.account IS NOT NULL AND MAX(z.until_at,v.until_at)<=? AND e.src='city' "+
-        "AND MIN(v.arrived_at,z.arrived_at)>=? THEN v.arrived_at END) AS city,"+
+        "AND MIN(v.arrived_at,z.arrived_at)>=? THEN "+when+" END) AS city,"+
         "MAX(CASE WHEN p.id IS NOT NULL AND z.account IS NOT NULL AND MAX(z.until_at,v.until_at)<=? AND e.src='user' "+
-        "AND MIN(v.arrived_at,z.arrived_at)>=MAX(?,m.created_at,u.created_at,f.created_at) THEN v.arrived_at END) AS club "+
+        "AND MIN(v.arrived_at,z.arrived_at)>=MAX(?,m.created_at,u.created_at,f.created_at) THEN "+when+" END) AS club "+
         "FROM an_visits v LEFT JOIN an_events e ON e.id=v.event AND e.ver=v.ver AND e.spread<>2 "+
         "LEFT JOIN an_posts p ON p.id=e.ref AND p.event=e.id AND p.vis='public' AND p.deleted=0 "+PEER_JOIN+
         "WHERE v.account=? AND v.peer IS NOT NULL "+marks+" GROUP BY v.peer "+
@@ -1466,6 +1897,10 @@
     }
     function visible(r,a) {
       return (r?.city && permit(a,'world')) || (r?.club && permit(a,'event'));
+    }
+    function proof(r,a) {
+      const choices=[r?.city && permit(a,'world') && r.city,r?.club && permit(a,'event') && r.club];
+      return choices.filter(v=>typeof v==='string' && /^\d{16}\[/.test(v)).sort().pop() || '';
     }
     function ties(rows,acc) {
       const evidence=pairs(rows.filter(mayBeMeeting).map(t=>t.b));
@@ -1504,11 +1939,11 @@
           note:'「'+clip(e.title,40)+'」'+(decision?' · '+clip(r.note,30):'')};
       };
     }
-    return {pairs,visible,ties,journal};
+    return {pairs,visible,ties,journal,proof};
   }
   // 手機端只取曾確實相遇的角色鍵，再由手機檢查雙方的通訊設定。
   // 不用 migrate 或 sync，尚未啟用 ANGEL.NET 的舊存檔只會得到空清單。
-  function phonePeers(D,id) {
+  function phonePeers(D,id,evidence=false) {
     const db=D.db;
     if(typeof D.current!=='function' || !current(D) || typeof D.allowed!=='function')return [];
     const tables=db.get("SELECT COUNT(*) n FROM sqlite_master WHERE type='table' AND name IN "+
@@ -1517,11 +1952,12 @@
     const actor=db.get("SELECT id,ai,mine,active FROM an_accounts WHERE id=? AND active=1 AND ai=1 AND mine=1 "+
       "AND NOT EXISTS(SELECT 1 FROM an_blocks WHERE target=?)",id,id);
     if(!actor)return [];
-    const context=encounterView(D,actor,Object.create(null),true),rows=context.pairs();
+    const context=encounterView(D,actor,Object.create(null),true),rows=context.pairs(null,evidence);
     if(!rows.size)return [];
     const peers=qa(db,"SELECT id,ai,mine,active FROM an_accounts a WHERE id IN ("+Array(rows.size).fill('?').join(',')+
       ") AND active=1 AND ai=1 AND mine=1 AND NOT EXISTS(SELECT 1 FROM an_blocks b WHERE b.target=a.id)",[...rows.keys()]);
     const permitted=new Map(peers.map(a=>[a.id,a]));
+    if(evidence)return [...rows].map(([id,r])=>({id,proof:context.proof(r,permitted.get(id))})).filter(r=>r.proof);
     return [...rows.keys()].filter(k=>context.visible(rows.get(k),permitted.get(k)));
   }
   function account(D, id) {
@@ -2045,6 +2481,8 @@
     if (!text) return { error: '寫點什麼再發布' };
     var vis = /^(public|friends|private)$/.test(body.vis) ? body.vis : c.vis, kind = 'post', ref = null, community = null, ev = null, starts = null;
     // K2：活動可以指定社團（要是成員、沒封存），社團活動一定要有開始時間；一般活動的開始時間選填
+    if (body.again!==undefined && (!body.event || !body.community || !body.again || typeof body.again.id!=='string' ||
+        !Number.isSafeInteger(body.again.ver) || body.vis!=='public'))return slotError('請確認要再約一場的社團與活動。',400);
     if (body.event && (body.quote || (body.vis && body.vis !== 'public'))) return { error:'活動需要明確選擇公開，且不能引用貼文。',status:400 };
     if (body.event && body.startsAt != null && body.startsAt !== '') { var sv = evStart(body.startsAt, now); if (sv.error) return sv; starts = sv.at; }
     if (body.event && body.community && starts == null) return { error: '社團活動要寫開始時間', field: 'startsAt', status: 400 };
@@ -2068,10 +2506,10 @@
     if (token) {
       var old = db.get('SELECT * FROM an_posts WHERE id=?', id);
       if (old) {
-        var event = old.event && db.get('SELECT title, starts_at, ends_at FROM an_events WHERE id=?', old.event);
+        var event = old.event && db.get('SELECT title, starts_at, ends_at, prior_event FROM an_events WHERE id=?', old.event);
         if (old.deleted || old.author!==ME || old.text!==text || old.ref!==ref || old.community!==community ||
             old.vis!==(body.event?'public':vis) || !!old.event!==!!body.event ||
-            (body.event && (!event || event.title!==clip(body.title || text,40) || (event.starts_at == null ? null : Number(event.starts_at))!==starts ||
+            (body.event && (!event || (event.prior_event??null)!==(body.again?.id??null) || event.title!==clip(body.title || text,40) || (event.starts_at == null ? null : Number(event.starts_at))!==starts ||
               (starts!=null && eventWindow(event,now).durationMin!==duration))))
           return {error:'這份草稿已有不同的發布紀錄，請先核對動態。',status:409};
         return {id:id,event:old.event,crisis:J(old.basis,{}).crisis && D.crisis ? D.crisis(text) : '',duplicate:true};
@@ -2080,9 +2518,11 @@
     if (community && !db.get("SELECT 1 FROM an_members WHERE community=? AND account='me'",community))
       return {error:'你已不在這個社群，請重新選擇發布位置。',status:403};
     if (body.event) {
+      const conflict=checkSlot(D,community,{durationMin:duration,again:body.again},starts,body.slot);
+      if(conflict)return conflict;
       var title = clip(body.title || text, 40);
       ev = D.id('ev_');
-      db.run("INSERT INTO an_events(id, title, body, src, ref, actors, spread, created_at, community, starts_at, ends_at, ver) VALUES(?,?,?,'user',?,?,0,?,?,?,?,1)", ev, title, clip(text, EVT.body), id, JSON.stringify([ME]), now, community, starts, starts==null ? null : starts+duration*60000);
+      db.run("INSERT INTO an_events(id, title, body, src, ref, actors, spread, created_at, community, starts_at, ends_at, ver, prior_event) VALUES(?,?,?,'user',?,?,0,?,?,?,?,1,?)", ev, title, clip(text, EVT.body), id, JSON.stringify([ME]), now, community, starts, starts==null ? null : starts+duration*60000,body.again?.id??null);
       if (starts != null) putRsvp(db, ev, ME, { state: 'yes', gen: 'user', ver: 1, told: 1 }, now);   // 發起人預設「會到」（你自己的表態，可以改）
       vis = 'public';
     }
@@ -3087,7 +3527,7 @@
     sync: sync, tick: tick, review: review, recast: recast, home: home, feed: feed, stories: stories, post: post, account: account, people: people, notes: notes, readNotes: readNotes,
     events: events, communities: communities, community: community, join: join, write: write,
     // 社團活動（K2）：開始時間、你的表態、改時間（版本）、改期通知、開始前提醒；遷移步驟 an:mig:events
-    eventWindow, checkIn, plansFor, roleAgenda, recordVisits, changedPermission, planInvitations:decideEvents,
+    eventWindow, checkIn, clubSlots, plansFor, roleAgenda, roleCommitments, roleOutings, visitSource, recordVisits, changedPermission, planInvitations:decideEvents,
     advanceWorld, chooseWorld,
     event: eventOf, rsvp: rsvp, reschedule: reschedule, eventNotices: eventNotices, eventReminders: eventReminders, tellEvent: tellEvent, REMIND_LEAD: REMIND_LEAD, RSVP_AHEAD: RSVP_AHEAD,
     // 社團（K1）：你建立的社團（建立、編輯、邀請角色、封存／恢復）；遷移步驟 an:mig:clubs

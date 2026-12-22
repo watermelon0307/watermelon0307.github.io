@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import {tour,wk} from './company-fixture.mjs';
+import {jobs} from '../../os/city/tide-work.mjs';
+import {survey} from './company-survey.mjs';
+await tour(async(a,b)=>{
+  const meter=survey(b),{inspect,issues}=meter;
+  const flat=async u=>{
+    if(await u.root.getAttribute('data-mode')==='3d')await u.tap('mode');
+    await u.get('#coast[data-mode=flat]').waitFor();
+  };
+  await flat(a);await flat(b);
+  await b.dock('rail');await b.panel('harbor');await inspect('embark');
+  await b.panel('embark');await b.get('#coast[data-region=islands][data-mode]').waitFor();
+  await flat(b);await b.count(1);await inspect('hud');
+  await a.dock('rail');await a.panel('harbor');await a.panel('embark');await b.count(2);
+  await b.tap('help');await inspect('instructions');await b.panel('close');
+  await b.dock('crew');await inspect('island-roster');await b.panel('close');
+  await b.dock('rail');await inspect('departures');await b.panel('line',2);await inspect('sailing');
+  await b.panel('back');await b.panel('return');await inspect('return');await b.panel('close');
+
+  const j=jobs[1];
+  await b.dock('jobs');await inspect('projects');await b.panel('job',j.id);await inspect('offer');
+  await b.panel('walk',j.source.id);await b.at(j.source.at);
+  await b.dock('jobs');await b.panel('job',j.id);await b.panel('survey');
+  await b.panel('tile',0);await inspect('survey');
+  assert.equal(await b.cmd('tile',0).innerText(),'→');
+  await b.panel('tile',2);await b.panel('tile',2);await b.panel('submit-repair');
+  await b.cmd('unlight').waitFor();await inspect('waiting');
+  await b.panel('unlight');await b.get('#city-sheet').waitFor({state:'hidden'});
+  await a.dock('jobs');await a.panel('job',j.id);await a.panel('walk',j.source.id);await a.at(j.source.at);
+  await a.dock('jobs');await a.panel('job',j.id);await a.panel('survey');
+  for(const i of [0,2,2])await a.panel('tile',i);
+  await a.panel('submit-repair');
+  await b.get('#city-status [data-city=job]').waitFor();
+  await inspect('hud');
+  await b.dock('jobs');await inspect('jobs-with-signal');await b.panel('job',j.id);
+  await b.panel('walk',j.target.id);await b.at(j.target.at);
+  await b.tap('job',j.id);await inspect('ready');
+  await b.panel('receive');await b.panel('chart',13);await inspect('repair');
+  assert.equal(await b.get('#city-sheet [data-cell=route]').count(),2);
+  await a.panel('unlight');
+  await b.get('#city-puzzle').waitFor({state:'detached'});await inspect('withdrawn');
+  assert(a.logs.some(r=>r.op==='renew'));
+  assert.equal(meter.count,480);
+  console.log(wk?'WebKit':'Chromium',meter.count,'island panel states');
+  for(const issue of issues.slice(0,12))console.log(JSON.stringify(issue));
+  assert.equal(issues.length,0);
+},{link:false});

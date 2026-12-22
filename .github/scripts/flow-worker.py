@@ -66,3 +66,31 @@ if operation in ("deploy", "verify"):
             raise SystemExit("Clock workflow failed")
     else:
         raise SystemExit("Clock workflow not confirmed")
+
+# The scheduler's database invocation ends before the HTTP worker can
+# return a result. Count only the minute ticks here. The separate verify
+# operation is the end-to-end check.
+if operation == "status":
+    from datetime import datetime
+
+    rows = query(Path("supabase/sql/flow-clock-health.sql").read_text())
+    if len(rows) != 1:
+        raise SystemExit("Expected one Flow scheduler job")
+    sample = rows[0]
+    report = {}
+    for key in ("begin_utc", "end_exclusive_utc"):
+        value = sample.get(key)
+        try:
+            report[key] = datetime.strptime(value, "%Y-%m-%d %H:%M").strftime("%Y-%m-%d %H:%M")
+        except (ValueError, TypeError):
+            raise SystemExit("Unexpected scheduler window") from None
+    for key in ("minutes", "good_minutes", "unobserved_minutes", "repeated_minutes",
+                "unsuccessful_runs", "longest_without_success", "p95_start_offset_ms",
+                "p95_run_ms", "max_run_ms"):
+        value = sample.get(key)
+        if not ((type(value) is int and value >= 0) or (value is None and key.endswith("_ms"))):
+            raise SystemExit("Unexpected scheduler metric")
+        report[key] = value
+    if report["minutes"] != 720:
+        raise SystemExit("Unexpected scheduler coverage")
+    print("Flow minute ticks only (not task completion)", json.dumps(report, sort_keys=True))

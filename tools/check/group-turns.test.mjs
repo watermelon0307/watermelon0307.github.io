@@ -1,3 +1,4 @@
+import './group-start.test.mjs';
 import {groupFacts} from '../../os/group-turns.mjs';
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';

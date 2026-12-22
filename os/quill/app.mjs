@@ -1,5 +1,6 @@
 import {h,set} from '../shared/markup.mjs';
 import {uuid} from '../shared/uuid.mjs';
+import {rehearsal} from '../stage/showcase.mjs';
 import {Quill,takeLink,fault} from './session.mjs';
 import {t,lang} from './strings.mjs';
 import * as v from './views.mjs';
@@ -12,6 +13,7 @@ const current=()=>W.isCurrentProfile()&&owner===W.draftOwner();
 let store;
 try{store=sessionStorage;}catch{}
 const s=new Quill(L,current,changed,store);
+s.onProjection=d=>modal?.joint?.refresh(d);
 const signed=()=>{
   if(!s.user)return false;
   try{
@@ -22,7 +24,24 @@ const signed=()=>{
 const listing=(filter='desk',stack=[null])=>({filter,stack,before:stack.at(-1)});
 const room=(id,history=false,stack=[null])=>({id,history,stack,before:stack.at(-1)});
 let task=false,started=false,modal=null,draft=null,local=null,part=0,tab='draft',from=null;
-let linked=null,timer,headerKey;
+let linked=null,timer,headerKey,reel;
+function endReel(){
+  if(!reel)return;
+  reel.close();reel=null;headerKey='';
+}
+async function openReel(){
+  if(reel||s.target||local||modal)return;
+  if(s.pending)throw fault('PENDING');
+  const epoch=s.epoch;
+  const {desk}=await import('./reel-desk.mjs');
+  s.guard(epoch);
+  reel=desk({owner,active:()=>s.active(),leave:()=>{
+    endReel();draw();status();scroll.scrollTop=0;
+    main.querySelector('[data-act="reel"]')?.focus({preventScroll:true});
+  },top:$('#top'),main,scroll,W});
+  scroll.scrollTop=0;
+}
+const sample=rehearsal(()=>s.active(),warn);
 function notice(msg=''){
   const n=$('#notice');
   clearTimeout(timer);
@@ -43,6 +62,9 @@ function status(){
   set(p,p.hidden?null:v.pending(s.pending));
 }
 function close(){
+  modal?.booth?.stop();
+  modal?.joint?.stop();
+  sample.stop();
   if(sheet.open)sheet.close();
   sheet.replaceChildren();modal=null;
 }
@@ -81,7 +103,8 @@ function canDrop(){
   draft=null;return true;
 }
 function draw(){
-  if(!s.active())return;
+  if(!s.active()||reel)return;
+  if(!modal)sample.stop();
   document.documentElement.lang=lang();
   document.title=t('雙人創作室')+' · ANGEL Studio';
   const head=v.header(!!s.target||!!local,!!s.target);
@@ -98,7 +121,7 @@ function draw(){
 }
 function changed(event){
   if(event==='closed'){
-    close();notice();draft=local=from=linked=null;
+    endReel();close();notice();draft=local=from=linked=null;
     headerKey='';set($('#top'),v.btn('back','返回'));
     set(main,h`<p class="hint">${v.message({code:'AUTH'})}</p>`);status();
     return;
@@ -109,7 +132,12 @@ function changed(event){
   }else if(event==='state'&&s.target?.id){
     const d=activeDoc();
     if(d.phase!=='open')draft=null;
-    if(modal?.doc?.id===d.id&&modal.doc.tick!==d.tick){
+    if(modal?.joint){
+      if(d.phase!=='open')close();
+    }else if(modal?.booth){
+      if(modal.booth.refresh(d))modal.doc=d;
+      else {close();notice(v.message({code:'LINK_STUDIO_CHANGED'}));}
+    }else if(modal?.doc?.id===d.id&&modal.doc.tick!==d.tick){
       close();notice(v.message({code:'LINK_STUDIO_CHANGED'}));
     }
     if(!s.pending&&draft&&draft.id===d.id&&(!modal||draft.rev!==d.revision))edit();
@@ -126,7 +154,7 @@ async function run(action){
     if(s.active()&&e.code!=='RETIRED'){
       if(s.pending&&modal)close();
       if(e.code==='LINK_STUDIO_CONFLICT'||e.code==='LINK_STUDIO_CHANGED')s.wake(0);
-      warn(v.message(e));
+      warn(modal?.joint?.fail(e)||v.message(e));
     }
   }finally{
     task=false;status();
@@ -151,8 +179,8 @@ async function sources(query='',stack=[0]){
   if(s.target)await s.open(null);
   close();draft=null;local={...data,query,stack};draw();scroll.scrollTop=0;
 }
-async function preview(id){
-  const n=s.epoch,doc=await m.read(W,id);
+async function preview(id,include=false){
+  const n=s.epoch,doc=await m.read(W,id,include);
   s.guard(n);
   dialog('preview','本機預覽',v.preview(doc,signed()),{doc});
 }
@@ -226,8 +254,95 @@ async function submit(type,values){
       ${v.btn('files','虛擬檔案')}${doc.kind==='stage'&&v.primary('open-stage','分鏡劇場')}</div>`,{file:r.id});
   }
 }
+async function openJoint(){
+  if(s.pending)throw fault('PENDING');
+  const original=activeDoc(),n=s.epoch;
+  if(original.phase!=='open')throw fault('LINK_STUDIO_CHANGED');
+  const {createJoint}=await import('./joint-desk.mjs');
+  s.guard(n);
+  const doc=valid(original);
+  dialog('joint','共同剪接',h`<section id="joint" class="reel-stack">
+    <div data-head class="reel-stack"></div><p role="status" data-feedback hidden></p>
+    <div data-body class="reel-stack"><p>${t('處理中…')}</p></div></section>`,{doc});
+  const ticket=modal;
+  const active=()=>s.active()&&modal===ticket;
+  const expire=()=>{
+    if(active()){close();notice(t('共同剪接已結束或授權已變動。'));}
+  };
+  ticket.joint=createJoint($('#joint'),{
+    owner,active,expire,check:valid,message:v.message,
+    fail:e=>{
+      if(!active())return;
+      if(s.denied(e)){s.revoke();return;}
+      const msg=ticket.joint.fail(e);close();notice(msg);s.wake(0);
+    },
+    run:action=>run(async()=>{
+      if(!active())return;
+      const bar=$('#warning');
+      if(bar)bar.hidden=true;
+      const el=$('#joint');
+      el.setAttribute('aria-busy','true');
+      try{await action();}finally{if(active())el.removeAttribute('aria-busy');}
+    }),
+    reread:()=>s.wake(100),
+    read:(d,known)=>s.rpc('cut_view',{p_id:d.id,p_me:s.me,p_tick:d.tick,p_known:known}),
+    publish:async(d,state,op,body,check)=>{
+      const result=await s.send('cut',{p_id:d.id,p_tick:d.tick,p_token:op==='patch'?state.live.id:state.token,p_op:op,p_body:body},check);
+      if(!active())return;
+      if(op==='revoke')close();
+      else ticket.joint.acknowledge(op);
+      if(s.reading)await s.reading;
+      s.guard(n);
+      await s.refresh();
+      if(!s.active()||s.data?.tick<result.tick)throw fault('LINK_STUDIO_CHANGED');
+      if(!modal)notice(t('操作已確認。'));
+    }
+  });
+  await ticket.joint.refresh(doc);
+}
+async function openBooth(){
+  if(s.pending)throw fault('PENDING');
+  const doc=activeDoc(),n=s.epoch;
+  if(doc.phase!=='open'||!doc.samples)throw fault('MISSING');
+  const {createDesk}=await import('./take-desk.mjs');
+  s.guard(n);
+  const d=valid(doc);
+  const expire=()=>{close();notice(v.message({code:'LINK_STUDIO_OPTIN'}));s.wake(0);};
+  if(d.due!=null&&d.due<=performance.now())return expire();
+  dialog('takes','雙人試錄',h`<section id="booth"></section>`,{doc:d});
+  const ticket=modal;
+  const permit=target=>{
+    const now=valid(target);
+    if(!now.samples||now.samples.until!==target.samples.until||now.samples.mode!==target.samples.mode||
+        now.due!=null&&now.due<=performance.now())throw fault('LINK_STUDIO_OPTIN');
+  };
+  const fail=e=>{
+    if(modal!==ticket||!s.active()||e?.code==='RETIRED')return;
+    if(s.denied(e)){s.revoke();return;}
+    if(['LINK_STUDIO_CHANGED','LINK_STUDIO_OPTIN'].includes(e?.code))s.wake(0);
+    warn(v.message(e));
+  };
+  ticket.booth=createDesk($('#booth'),d,{
+    active:()=>s.active()&&modal===ticket,check:permit,expire,fail,
+    clear:()=>{const message=$('#warning');if(message)message.hidden=true;},
+    listen:(record,clip)=>s.rpc('listen',{p_id:record.id,p_me:s.me,p_tick:record.tick,p_clip:clip}),
+    publish:(record,op,body,media)=>run(async()=>{
+      permit(record);
+      const result=await s.send('sample',{p_id:record.id,p_tick:record.tick,p_until:record.samples.until,
+        p_op:op,p_body:body,p_bytes:media},()=>permit(record));
+      const inside=modal===ticket;
+      await applied(result);
+      if(inside&&s.active()&&!s.error&&s.data?.id===record.id&&s.data.phase==='open'&&s.data.tick>=result.tick){
+        await openBooth();
+      }
+    })
+  });
+}
 async function back(){
   if(modal){
+    if(modal.joint?.back())return;
+    if(modal.joint?.hasDraft()&&!window.confirm(t('放棄尚未送出的修改？')))return;
+    if(modal.booth?.hasDraft()&&!window.confirm(t('放棄未送出的試錄？')))return;
     if(modal.type==='proposal')return edit();
     if(canDrop())close();
     return;
@@ -250,6 +365,9 @@ async function act(a,k,b){
   }
   if(a==='stage')return W.go('Stage.html',b);
   if(a==='friends')return W.go('Link.html',b);
+  if(a==='takes')return openBooth();
+  if(a==='joint')return openJoint();
+  if(a==='reel')return openReel();
   if(a==='files')return W.go('Files.html',b);
   if(a==='account')return W.go('Account',b);
   if(a==='open-stage'&&modal?.type==='saved'){
@@ -272,6 +390,9 @@ async function act(a,k,b){
   }
   if(a==='local')return sources();
   if(a==='preview')return preview(k);
+  if(a==='directions'&&modal?.type==='preview')return preview(modal.doc.id,!modal.doc.body.cues);
+  if(['proof','proofLine','ambience'].includes(a))
+    return sample.click(b,modal?.doc?.body??s.data?.body);
   if(a==='peers')return peers(modal.doc);
   if(a==='friend')return invite(modal.doc,modal.people.find(x=>x.id===k));
   if(a==='prev'||a==='next')return page(a==='next');
@@ -310,11 +431,15 @@ async function act(a,k,b){
     return applied(await s.send('act',{p_id:doc.id,p_op:op,p_tick:doc.tick,p_edit:c?.id||null},()=>valid(doc)));
   }
 }
+root.addEventListener('toggle',e=>{
+  if(e.target.tagName==='DETAILS'&&!e.target.open&&e.target.querySelector('.cue-sample:not([hidden])'))sample.stop();
+},true);
 root.addEventListener('click',e=>{
   const b=e.target.closest('button[data-act]');
   if(!b)return;
   e.preventDefault();
   if(!s.alive){if(b.dataset.act==='back')W.back();return;}
+  if(['takes','joint'].includes(b.dataset.act)&&!e.isTrusted)return;
   run(()=>act(b.dataset.act,b.dataset.id,b));
 });
 root.addEventListener('input',e=>{
@@ -331,6 +456,7 @@ root.addEventListener('submit',e=>{
 sheet.addEventListener('cancel',e=>{e.preventDefault();run(back);});
 W.hasBack=()=>true;
 W.handleBack=()=>{
+  if(reel){reel.back();return true;}
   if(!s.alive||!modal&&!task&&!local&&!s.target)return false;
   run(back);return true;
 };
@@ -342,7 +468,8 @@ async function launch(){
 }
 function pause(){
   if(!s.enabled)return;
-  s.pause();close();notice();main.replaceChildren();
+  reel?.pause();s.pause();close();notice();
+  if(!reel)main.replaceChildren();
   // Unsaved edits stay in memory only until a new authorised projection
   // arrives. Never restore private markup from the back/forward cache.
   status();
@@ -350,7 +477,9 @@ function pause(){
 function resume(){
   if(!s.alive||s.enabled)return;
   try{
-    s.resume();draw();status();
+    s.resume();
+    if(reel){reel.resume();status();return;}
+    draw();status();
     if(!started){started=true;run(launch);}
     else if(local)run(()=>sources(local.query,local.stack));
   }catch{s.close();}
@@ -363,6 +492,7 @@ window.addEventListener('online',()=>s.wake(0));
 window.addEventListener('offline',()=>{if(s.enabled&&s.target){pause();resume();}});
 document.addEventListener('warmth:lang',()=>{
   if(!s.active())return;
+  if(reel){document.documentElement.lang=lang();reel.translate();return;}
   draw();status();
   if(modal?.type==='edit'&&draft)edit();
 });

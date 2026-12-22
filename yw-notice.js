@@ -130,9 +130,18 @@
   // 有沒看過的才自動跳（登入後；同一次開啟只跳一次）。
   // 不看時間硬跳：開機遮罩、開場動畫還在，或畫面還在忙著載入（主執行緒卡住）時跳出來，按鈕會點不動。
   // 等外殼開好、開場播完、主畫面露出來，而且畫面連續幾次都跟得上才跳；主畫面出來後最多再等 MAX_WAIT（裝置一直很忙也不會永遠不跳）。
-  var MAX_WAIT = 15000, clear0 = 0, calm = 0;
+  var MAX_WAIT = 15000, clear0 = 0, calm = 0, deferred = null;
+  // A request can finish after the user has already opened a chat.
+  // Defer only unsolicited notices. Settings can always open them.
+  function insideApp() {
+    var os = window.WarmthOS;
+    if (!os) return false;
+    if (os.legacy || os.depth > 0 || (os.visible && os.current && os.homePage && os.current !== os.homePage)) return true;
+    return !!document.querySelector('.wos-moving,.wos-slash');
+  }
   function blocked() {
     var h = document.documentElement.classList;
+    if (insideApp() || (window.YWTutorial && window.YWTutorial.running)) return true;
     if (h.contains('wos-boot') || h.contains('wos-dreaming')) return true;          // 開機遮罩、開場動畫
     if (document.getElementById('wos-splash') || document.getElementById('ywlock') || document.querySelector('.wos-opening.front, .yid-gate')) return true;   // ywlock：另一個分頁開著的說明卡
     if (document.querySelector('#ywcl.on,#ywclo.on')) return true;
@@ -146,14 +155,16 @@
   function auto() {
     try { if (sessionStorage.getItem('warmth.notice.shown')) return; } catch (e) { /* 略過 */ }
     if (!signedIn() || document.hidden) { calm = 0; setTimeout(auto, 2000); return; }
-    if (blocked()) { calm = 0; clear0 = 0; setTimeout(auto, 600); return; }
+    if (blocked()) { calm = 0; clear0 = 0; setTimeout(auto, insideApp() ? 2400 : 600); return; }
     if (!clear0) clear0 = Date.now();
     probe(function (late) {
       calm = late < 90 ? calm + 1 : 0;
       if (calm < 4 && Date.now() - clear0 < MAX_WAIT) { auto(); return; }
       if (blocked()) { auto(); return; }
-      all().then(function (d) {
-        if (blocked() || !signedIn() || document.hidden) { auto(); return; }
+      (deferred ? Promise.resolve(deferred) : all()).then(function (d) {
+        if (!signedIn()) { deferred = null; auto(); return; }
+        if (blocked() || document.hidden) { deferred = d; auto(); return; }
+        deferred = null;
         var s = seen(), n = d.notice.concat(d.update).filter(function (x) { return s.indexOf(x.id) < 0; }).length;
         try { sessionStorage.setItem('warmth.notice.shown', '1'); } catch (e) { /* 略過 */ }
         if (n && !document.getElementById('ywn')) open(null,d);

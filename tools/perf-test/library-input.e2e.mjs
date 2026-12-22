@@ -71,7 +71,24 @@ async function verify(touch) {
     const activate=loc=>touch?loc.tap():loc.click();
     await activate(open);
     assert.ok(await search.evaluate(e=>document.activeElement!==e));
-    await activate(home.locator('.hl-close'));
+    const close=home.locator('.hl-close');
+    // A finger down during opening must land on the same control on release.
+    // Seek actual transitions, including on slow renderers, without a sleep.
+    const target=await close.evaluate(el=>{
+      const pane=el.closest('.hl-pane');
+      const animations=pane.getAnimations();
+      for (const a of animations) {a.pause();a.currentTime=0;}
+      const box=el.getBoundingClientRect();
+      const x=box.left+box.width/2,y=box.bottom-3;
+      const down=document.elementFromPoint(x,y)===el;
+      for (const a of animations) a.finish();
+      const up=document.elementFromPoint(x,y)===el;
+      return {down,up,large:el.offsetHeight>=44 && el.offsetWidth>=44};
+    });
+    assert.deepEqual(target,{down:true,up:true,large:true});
+    await activate(close);
+    assert.equal(await open.getAttribute('aria-expanded'),'false');
+    assert.equal(await home.locator('.hl-pane').evaluate(e=>e.inert),true);
     await activate(open);
     await activate(item('notes'));
     await opened('Notes');

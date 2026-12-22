@@ -125,10 +125,10 @@
         if (inst.state.who !== key || inst.state.view !== 'chat') return;
         const id = inst.__live?.convOf?.[key]?.id;
         let canScroll = unstick();
-        const active = () => inst.state.who === key && inst.state.view === 'chat' &&
+        const active = () => (!o.here || o.here()) && inst.state.who === key && inst.state.view === 'chat' &&
           id === inst.__live?.convOf?.[key]?.id && W.isCurrentProfile?.() !== false &&
           (typeof canScroll !== 'function' || canScroll());
-        function preview() { if (active()) peek(sid, id, active); }
+        function preview() { if (active()) peek(sid, id, active, o.original); }
         var go = function (m, tries) {
           setTimeout(function () {
             if (!active()) return;
@@ -146,26 +146,65 @@
         if (hit) { if (hit.from === 'sys' && hit.recalled) { flash('原訊息已撤回'); return; } go(hit); return; }
         if (!inst.__loadUntil) { preview(); return; }
         flash('往前找原訊息…');
-        inst.__loadUntil(key, sid, 40, active).then(function (ok) {
+        inst.__loadUntil(key, sid, o.original ? 3 : 40, active).then(function (ok) {
           if (!active()) return;
           const m = findSid(key, sid);
           if (ok && m) go(m); else preview();
         }, preview);
       }
       // 聊天室裡找不到（很久以前、或在別的版本裡）：直接讀那一則給你看
-      function peek(sid, id, active) {
-        api('/api/messages/' + encodeURIComponent(sid)).then(function (r) {
+      // A private Home preview must not outlive its source or the visible
+      // conversation. The sheet already aborts searchRequest on any close.
+      function reviewOriginal(el,ticket,active) {
+        const controller=new AbortController(),signal=controller.signal;
+        el.searchRequest=controller;
+        let timer;
+        function dismiss(){
+          if(signal.aborted)return;
+          X.closeSheet();
+          el.remove();
+        }
+        const visible=W.onVisibility(show=>{ if(!show)dismiss(); });
+        const stop=()=>{clearTimeout(timer);visible();};
+        if(signal.aborted)stop();
+        else signal.addEventListener('abort',stop,{once:true});
+        async function check(){
+          if(signal.aborted)return false;
+          clearTimeout(timer);
+          try{
+            const state=await api('/api/core/find',{body:{op:'check',tokens:[ticket]},signal});
+            if(signal.aborted)return false;
+            if(active()&&state.current){
+              clearTimeout(timer);
+              timer=setTimeout(check,1500);
+              return true;
+            }
+          }catch{}
+          if(!signal.aborted){
+            dismiss();
+            flash(window.WarmthI18n?.t('find.expired')||'結果已變動，請重新搜尋。');
+          }
+          return false;
+        }
+        timer=setTimeout(check,1500);
+        return check;
+      }
+      function peek(sid, id, active, original) {
+        (original ? original() : api('/api/messages/' + encodeURIComponent(sid))).then(function (r) {
           if (!active()) return;
           if (r && (!id || r.conversationId !== id)) { flash('找不到目前對話中的原訊息'); return; }
           if (!r || r.gone) { flash(r && r.gone === 'recalled' ? '原訊息已撤回' : '原訊息已刪除'); return; }
           var ch = X.chOf(inst.state.who);
-          X.openSheet('<div class="xm-peek"><b>' + esc(nameOf(r.sender, ch)) + ' · ' + esc(full(r.createdAt)) + '</b><p class="xo-long">' + esc(r.text || r.content || '') + '</p></div>' +
-            '<p class="xm-note">這則不在目前的聊天畫面裡（可能是另一個回覆版本，或比較久以前）。</p>' +
-            '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">關閉</button><button type="button" class="xm-btn" data-xm="cp">複製</button><button type="button" class="xm-btn p" data-xm="q">引用</button></div>', '原訊息', function (k) {
+          let review;
+          const view=X.openSheet('<div class="xm-peek"><b>' + esc(nameOf(r.sender, ch)) + ' · ' + esc(full(r.createdAt)) + '</b><p class="xo-long">' + esc(r.text || r.content || '') + '</p></div>' +
+            '<p class="xm-note">'+(original?'已從這段對話找回原文。':'這則不在目前的聊天畫面裡（可能是另一個回覆版本，或比較久以前）。')+'</p>' +
+            '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">關閉</button><button type="button" class="xm-btn" data-xm="cp">複製</button><button type="button" class="xm-btn p" data-xm="q">引用</button></div>', '原訊息', async function (k) {
+              if(review&&!(await review()))return;
               if (!active()) { X.closeSheet(); return; }
               if (k === 'cp') { X.closeSheet(); X.copyText(r.text || r.content || ''); }
               if (k === 'q') { X.closeSheet(); inst.setState({ replyTo: { text: String(r.text || '').slice(0, 120), who: nameOf(r.sender, ch) === '你' ? '自己' : nameOf(r.sender, ch), sid: r.id, sender: r.sender === 'user' ? 'user' : 'npc', full: r.text } }); focusDraft(); }
             });
+          if(original)review=reviewOriginal(view,r.review,active);
         }, function (e) { if (active()) flash('找不到原訊息：' + (e && e.message || '')); });
       }
       function multiPeek(m) {
@@ -609,6 +648,57 @@
         upto: function (c) { upto(c); },
         shot: function (c) { startMulti({ who: c.who, m: c.m, shot: true }); }
       };
+
+      // The quote navigator and chat scroll scripts are part of the
+      // offline shell. Optional profile tools may not be cached at all.
+      let sequence=0;
+      async function visitMessage(request) {
+        const owner=W.draftOwner(),current=++sequence;
+        const active=()=>current===sequence && W.draftOwner()===owner && !document.hidden;
+        const stop=()=>{ if(active())flash(window.WarmthI18n?.t('find.expired')||'結果已變動，請重新搜尋。'); };
+        // Text drafts belong to the room. In-progress edits, quotes, calls
+        // and multi-selection do not survive a room change, so leave them in place.
+        function editing(){
+          const held=inst.state.call||inst.state.prof||inst.state.replyTo||multiOn()||X.sheet?.();
+          if(held)flash(window.WarmthI18n?.t('find.editing')||'請先完成或關閉原本的編輯。');
+          return !!held;
+        }
+        try {
+          if(editing())return;
+          if(!inst.__live?.keyOfConv) return stop();
+          await inst.__live.reload();
+          if(!active())return;
+          const {id,mid,review}=await W.findIntent.resolve(request);
+          if(!active())return;
+          if(editing())return;
+          const key=inst.__live?.keyOfConv?.[id];
+          if(!key || !inst.__openConv?.(id))return stop();
+          const here=()=>active()&&inst.state.view==='chat' && inst.state.who===key && inst.__live?.convOf?.[key]?.id===id;
+          // Wait for the actual view commit. A cold open can resolve data first,
+          // then overwrite the explicit jump with the saved reading position.
+          const ready=()=>here()&&W.chatScroll?.readyFor?.(key);
+          for(let i=0;i<40;i++){
+            if(!active())return;
+            if(ready())break;
+            if(inst.state.view==='chat'&&inst.state.who!==key&&i>1)return;
+            await new Promise(resolve=>setTimeout(resolve,75));
+          }
+          if(!ready())return stop();
+          await inst.__threadReady?.(key);
+          if(!here())return;
+          const source=full=>W.api('/api/core/find',{body:{op:'source',token:review,full}});
+          const fresh=await source(false);
+          if(!here()||editing())return;
+          if(fresh.id!==id||fresh.mid!==mid)return stop();
+          jump(mid,{who:key,here,original:()=>source(true)});
+        } catch {stop();}
+      }
+
+      W.onVisibility?.(visible=>{
+        if(!visible){++sequence;return;}
+        const request=W.findIntent?.take();
+        if(request)visitMessage(request);
+      });
 
       // ================= 教學事件：送出、引用、編輯、表情 =================
       var origSend = inst.send;

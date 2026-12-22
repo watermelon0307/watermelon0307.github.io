@@ -376,8 +376,9 @@ async function partUI() {
   await fr.click('[data-b="ai"]'); await sleep(900);
   v = await view(p);
   const priv = await fr.evaluate(() => { try { return JSON.parse(localStorage.getItem('warmth.settings') || '{}').priv; } catch (e) { return 'x'; } });
-  ok(v.aiChats === false && priv === false, '「角色之間會私下聊天」關掉：真正的開關和設定頁那一列一起改', { ai: v.aiChats, priv });
+  ok(v.aiChats === true && priv === true, '「角色之間會私下聊天」預設關閉，主動開啟才同步設定頁', { ai: v.aiChats, priv });
   await fr.click('[data-b="ai"]'); await sleep(700);
+  ok((await view(p)).aiChats === false, '關閉角色之間的對話後，後端也要停下');
   await fr.evaluate(() => { const el = document.querySelector('.pv-view'); el.scrollTop = el.scrollHeight; }); await sleep(300);
   await shot(p, 'proactive-coverage');
 

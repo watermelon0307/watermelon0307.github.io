@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <script src="../yw-idn.js"></script>
+    <script src="../os/avatar-store.js" defer></script>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#17171e" />
+    <title>OC Studio 3D · 餘溫角色工坊</title>
+    <link rel="icon" href="logo.svg" />
+    <link rel="preload" href="art/front.webp" as="image" />
+    <link rel="preload" href="art/moon.webp" as="image" />
+    <link rel="stylesheet" href="studio.css?v=2.1" />
+    <link rel="stylesheet" href="viewport.css" />
+    <link rel="stylesheet" href="responsive.css" />
+    <link rel="stylesheet" href="capture.css?v=3.1" />
+    <link rel="stylesheet" href="precision.css?v=1" />
+    <link rel="stylesheet" href="face-pro.css?v=2" />
+    <link rel="modulepreload" href="gateway.js" />
+    <script type="module" src="studio.min.js?v=6.3.0"></script>
+  </head>
+  <body>
+    <header>
+      <h1 class="brand" aria-label="OC Studio 3D 餘溫角色工坊">
+        <img src="logo.svg" alt="" /><span>OC STUDIO</span><b>3D</b>
+      </h1>
+      <nav aria-label="工作區">
+        <button class="active" id="createTab" aria-controls="creation">
+          <i data-i="sparkles"></i><span>創作生成</span>
+        </button>
+        <button id="editTab" aria-controls="editor"><i data-i="box"></i><span>角色編輯</span></button>
+        <button id="assets" aria-haspopup="dialog"><i data-i="layers"></i><span>我的資產</span></button>
+      </nav>
+      <div class="utilities">
+        <button
+          id="labLaunch"
+          title="FACE STUDIO PRO · 高精度面捕"
+          aria-label="高精度面捕工作台"
+          aria-pressed="false"
+        >
+          <i data-i="scan-face"></i><span>面捕</span><b>PRO</b>
+        </button>
+        <button id="wallet" title="虹幣錢包">
+          <img class="gem" src="gem.svg" alt="" /><span>虹幣錢包</span>
+        </button>
+        <button class="icon" id="theme" title="切換主題"><i data-i="sun"></i></button>
+        <button class="icon" id="help" title="使用說明"><i data-i="circle-help"></i></button>
+      </div>
+    </header>
+    <main>
+      <aside class="left" id="workbench" aria-label="創作工具">
+        <div class="sheetHead">
+          <b id="sheetTitle">創作生成</b>
+          <button class="icon end" id="closeLeft" title="收合創作工具"><i data-i="x"></i></button>
+        </div>
+        <div id="creation" class="panel">
+          <div class="scroll">
+            <section>
+              <h2>
+                <i data-i="image"></i>角色參考圖<button class="end" id="sample" title="使用夜羽範例立繪">
+                  <i data-i="images"></i>使用範例
+                </button>
+              </h2>
+              <div class="tabs" id="modes" role="group" aria-label="參考圖模式">
+                <button class="active">單張立繪</button><button>三視圖</button><button>多角度</button>
+              </div>
+              <div id="uploads"></div>
+              <div id="analysis" hidden></div>
+              <button class="textAction" id="directModel">
+                <i data-i="file-box"></i>匯入現有的 VRM 或 GLB<i data-i="arrow-up-right"></i>
+              </button>
+            </section>
+            <section>
+              <h2>
+                <i data-i="sliders-horizontal"></i>生成設定
+                <button class="end status" id="engineStatus" title="查看生成服務狀態" aria-haspopup="dialog">
+                  <b></b><span>檢查中</span>
+                </button>
+                <button class="icon" id="resetConfig" title="還原生成設定">
+                  <i data-i="rotate-ccw"></i>
+                </button>
+              </h2>
+              <div class="row">
+                <label for="engine">生成引擎</label>
+                <div class="select">
+                  <i data-i="boxes"></i
+                  ><select id="engine">
+                    <option value="tripo">Tripo AI</option>
+                    <option value="meshy">Meshy</option>
+                    <option value="hunyuan">Hunyuan3D</option></select
+                  ><i data-i="chevron-down"></i>
+                </div>
+              </div>
+              <p id="draftNote" hidden>
+                自架 CPU · 實驗性幾何草稿<br />限透明或已去背的單張立繪，輸出頂點色
+                GLB。可能有模糊、破面、零件黏連與比例偏差，不含貼圖與綁定。結果僅供檢視，請勿當作完成角色。
+              </p>
+              <div class="row spec">
+                生成規格<button class="icon small" id="specInfo" title="規格與費用說明">
+                  <i data-i="info"></i>
+                </button>
+                <small class="end"><i data-i="lock-keyhole"></i>僅供試算</small>
+              </div>
+              <div id="tiers" role="group" aria-label="生成規格"></div>
+              <div class="row format">
+                <label for="format">匯出格式</label>
+                <div class="select">
+                  <i data-i="file-box"></i
+                  ><select id="format">
+                    <option>GLB</option>
+                    <option>GLTF</option>
+                    <option>OBJ</option>
+                    <option>FBX</option>
+                    <option>VRM</option></select
+                  ><i data-i="chevron-down"></i>
+                </div>
+              </div>
+            </section>
+            <section id="extras">
+              <h2>
+                <button id="toggleExtras" aria-controls="addons">
+                  <i data-i="list-plus"></i>額外選項<small id="optionCount"></small
+                  ><i data-i="chevron-down"></i></button
+                ><button class="icon end" id="copy" title="複製生成配置"><i data-i="copy"></i></button>
+              </h2>
+              <div id="addons"></div>
+            </section>
+          </div>
+          <div class="checkout">
+            <button id="quote">
+              預估費用 <i data-i="info"></i><img class="gem end" src="gem.svg" alt="" /><strong
+                aria-live="polite"
+                id="total"
+              ></strong
+              >虹幣
+            </button>
+            <button class="primary" id="generate"><i data-i="sparkles"></i>生成 3D 模型</button>
+          </div>
+        </div>
+        <div id="editor" class="panel" hidden>
+          <div id="modelSections" role="group" aria-label="跳至編輯工具" hidden>
+            <button data-section="modelPanel">模型</button>
+            <button data-section="parts">材質</button>
+            <button data-section="morphs">表情</button>
+            <button data-section="skeleton">姿勢</button>
+            <button data-section="animation">動作</button>
+          </div>
+          <div class="scroll">
+            <section id="modelPanel">
+              <h2><i data-i="box"></i>角色模型</h2>
+              <button class="wide" id="import">
+                <i data-i="file-box"></i><b>匯入 GLB / VRM</b>
+                <small>也支援 glTF、FBX 與貼圖 · 共 300 MB</small>
+              </button>
+              <button class="wide" id="singleImport">
+                <i data-i="file-up"></i>改用單檔選取 <small>VRM / ZIP</small>
+              </button>
+              <p id="vrmHelp">若 .vrm 呈灰色，請在「檔案」下載後長按模型，選「壓縮」，再匯入產生的 ZIP。</p>
+              <button class="wide" id="browseModels"><i data-i="layers"></i>從我的資產開啟</button>
+              <button class="wide" id="editCapture" aria-controls="capturePanel">
+                <i data-i="scan-face"></i>臉部與手部動捕
+              </button>
+              <button class="wide" id="editPro">
+                <i data-i="audio-lines"></i>高精度面捕 · Face Studio Pro
+              </button>
+              <div id="vrmExample">
+                <div class="row">
+                  <button class="textAction" id="testVRM"><i data-i="box"></i>試開星芋 VRM</button>
+                  <a href="./art/star-taro.vrm" download="Star-Taro.vrm">下載範例 ↗</a>
+                </div>
+              </div>
+              <div id="metadata" hidden></div>
+              <div id="modelTools" hidden>
+                <div class="tabs" id="shading">
+                  <button class="active">原材質</button><button>三渲二</button><button>線框</button>
+                </div>
+                <label class="row">輪廓描邊<input type="checkbox" id="outline" /></label>
+                <button class="wide" id="addAvatar" hidden>將原檔加入餘溫「我的 VRM」</button>
+                <button class="wide" id="restore"><i data-i="undo-2"></i>還原載入時的狀態</button>
+              </div>
+            </section>
+            <section id="parts" hidden></section>
+            <section id="morphs" hidden></section>
+            <section id="skeleton" hidden></section>
+            <section id="animation" hidden></section>
+            <section id="limits">
+              <h2><i data-i="sliders-horizontal"></i>編輯工具</h2>
+              <div class="capabilities">
+                <div><i data-i="layers"></i>部件與材質<small>顯示、配色與表面質感</small></div>
+                <div><i data-i="smile"></i>表情與形態<small>需模型內含形態鍵</small></div>
+                <div><i data-i="bone"></i>骨骼姿勢<small>需已綁定的骨架</small></div>
+                <div><i data-i="activity"></i>動作與時間軸<small>需內嵌動畫片段</small></div>
+              </div>
+              <p>匯入後依模型內容開放對應工具。編輯與匯出可在本機完成，無需連接生成服務。</p>
+              <p>局部 AI 重新生成與自動換裝尚未開放。</p>
+            </section>
+          </div>
+          <div class="checkout" id="editActions" hidden>
+            <button class="wide" id="save"><i data-i="save"></i>儲存新版本</button>
+            <button class="primary" id="export"><i data-i="download"></i>匯出模型</button>
+          </div>
+        </div>
+      </aside>
+      <aside id="capturePanel" aria-labelledby="captureTitle" hidden>
+        <h2 id="captureTitle">
+          <i data-i="scan-face"></i><span id="captureHeading"><span>即時</span>動捕</span>
+          <span id="captureState" role="status">未開啟</span>
+          <button id="precisionToggle" aria-pressed="false" title="切換高精度動捕，可追蹤身體及錄製角色動作">
+            <i data-i="scan-line"></i>高精度
+          </button>
+          <button
+            id="captureSwitch"
+            class="end textAction"
+            aria-controls="captureTuning"
+            aria-expanded="false"
+            hidden
+          >
+            <i data-i="sliders-horizontal"></i><span>設定</span>
+          </button>
+          <button class="end icon" id="closeCapture" title="關閉動捕及攝影機"><i data-i="x"></i></button>
+        </h2>
+        <div id="motionModes" role="group" aria-label="動捕模式" hidden>
+          <button data-mode="face"><i data-i="scan-face"></i>臉部</button>
+          <button data-mode="hands"><i data-i="hand"></i>雙手</button>
+          <button data-mode="both"><i data-i="person-standing"></i>臉＋手</button>
+          <button data-mode="body" hidden><i data-i="person-standing"></i><span>全身</span></button>
+        </div>
+        <div class="scroll" id="captureOptions">
+          <section id="chooseModel">
+            <p id="captureGuide"></p>
+            <button id="demoModel">
+              <span id="demoThumb" aria-hidden="true"></span>
+              <span
+                ><small id="demoFeature">臉部與雙手範例</small><b id="demoName">星芋</b
+                ><span>載入範例角色 <i data-i="arrow-up-right"></i></span
+              ></span>
+            </button>
+            <button class="wide" id="proExample">
+              <i data-i="scan-face"></i>試用高精度面捕<i data-i="arrow-up-right"></i>
+            </button>
+            <button class="wide" id="precisionExample">
+              <i data-i="person-standing"></i>試用高精度全身動捕<i data-i="arrow-up-right"></i>
+            </button>
+            <div class="captureButtons">
+              <button class="wide" id="captureImport"><i data-i="file-box"></i>匯入模型</button>
+              <button class="wide" id="captureLibrary"><i data-i="layers"></i>我的資產</button>
+            </div>
+            <p>
+              支援 VRM 0.x / 1.0、GLB、glTF、FBX。動捕依角色已有的骨骼和表情連動。開啟高精度後可錄下角色動作。
+            </p>
+          </section>
+          <section id="captureMonitor" hidden>
+            <div id="captureReadings">
+              <div id="cameraMonitor">
+                <video
+                  id="cameraInput"
+                  muted
+                  playsinline
+                  disablepictureinpicture
+                  aria-label="本機鏡頭預覽"
+                ></video>
+                <svg id="expressionIcon" viewBox="0 0 128 104" aria-hidden="true">
+                  <path
+                    opacity=".48"
+                    d="M17 27V14Q17 9 22 9H35 M93 9H106Q111 9 111 14V27 M17 77V90Q17 95 22 95H35 M93 95H106Q111 95 111 90V77"
+                  />
+                  <g id="signalHead">
+                    <path
+                      d="M64 12Q30 12 32 45L35 64Q40 79 56 89Q64 94 72 89Q88 79 93 64L96 45Q98 12 64 12Z"
+                      fill="#bca8ff12"
+                    />
+                    <path
+                      opacity=".3"
+                      stroke-dasharray="2 4"
+                      d="M64 13V91M33 51Q64 62 95 51M40 24L64 32L88 24M36 62L53 73L64 87L75 73L92 62M32 44L45 29L64 14L83 29L96 44"
+                    />
+                    <path id="signalBrows" d="M41 38Q47 35 54 38M74 38Q81 35 87 38" />
+                    <g stroke-width="2.5">
+                      <path id="signalEyeL" d="M41 48Q48 40 55 48Q48 53 41 48Z" />
+                      <path id="signalEyeR" d="M73 48Q80 40 87 48Q80 53 73 48Z" />
+                      <path id="signalMouth" d="M54 70Q64 74 74 70" />
+                    </g>
+                    <path d="M64 50L61 59L65 60" />
+                  </g>
+                </svg>
+                <div id="handHint" aria-hidden="true"><i data-i="hand"></i><i data-i="hand"></i></div>
+                <canvas id="faceOverlay" hidden aria-label="本機臉部特徵點"></canvas>
+                <svg id="bodyOverlay" viewBox="0 0 640 480" aria-hidden="true">
+                  <path />
+                  <path />
+                  <path />
+                  <path />
+                </svg>
+                <svg id="handOverlay" viewBox="0 0 640 480" aria-hidden="true">
+                  <g id="bonesRight">
+                    <path />
+                    <path />
+                  </g>
+                  <g id="bonesLeft">
+                    <path />
+                    <path />
+                  </g>
+                </svg>
+                <button class="icon" id="showCamera" title="顯示本機鏡頭預覽" aria-pressed="false" hidden>
+                  <i data-i="eye"></i>
+                </button>
+              </div>
+              <div id="readouts">
+                <div id="bodyReadings" aria-label="身體追蹤" hidden>
+                  <span id="torsoState">軀幹</span><span id="armState">手臂</span
+                  ><span id="legState">下身</span>
+                </div>
+                <div id="signalMeters" aria-label="即時表情數值"></div>
+                <div
+                  id="handMeters"
+                  role="group"
+                  aria-label="角色手勢與五指伸展程度"
+                  title="由左至右顯示拇指、食指、中指、無名指和小指的伸展程度"
+                >
+                  <div id="handRight">
+                    <span>右手</span><b>等待</b>
+                    <div aria-hidden="true"></div>
+                  </div>
+                  <div id="handLeft">
+                    <span>左手</span><b>等待</b>
+                    <div aria-hidden="true"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div id="captureSupport"></div>
+            <div id="precisionReadout" hidden>
+              <b id="sourceSize"></b><span id="trackingFPS"></span><span id="latency"></span>
+            </div>
+          </section>
+          <section id="captureTuning" hidden>
+            <h2><i data-i="sliders-horizontal"></i>追蹤設定</h2>
+            <div id="steadyRange" hidden></div>
+            <div id="captureRanges"></div>
+            <div id="handRanges"></div>
+            <div class="trackingSwitches">
+              <label class="row">鏡像動作<input type="checkbox" checked id="captureMirror" /></label>
+              <label class="row" id="headTracking"
+                >頭部跟隨<input type="checkbox" checked id="captureHead"
+              /></label>
+              <label class="row" id="armTracking"
+                >手臂跟隨<input type="checkbox" checked id="captureArms"
+              /></label>
+            </div>
+            <div id="bodySettings" hidden>
+              <div class="trackingSwitches">
+                <label class="row" id="torsoTracking"
+                  >軀幹跟隨<input type="checkbox" id="captureTorso" checked
+                /></label>
+                <label class="row" id="legTracking"
+                  >下身跟隨<input type="checkbox" id="captureLegs" checked
+                /></label>
+              </div>
+              <label class="poseSelector"
+                >姿勢模型
+                <select id="poseModel">
+                  <option value="full">均衡 · Full</option>
+                  <option value="heavy">精細 · Heavy</option>
+                </select>
+              </label>
+            </div>
+            <details id="precisionHelp" hidden>
+              <summary>高精度設定與訊號</summary>
+              <p id="pipelineStats"></p>
+              <p>
+                優先請求 1080p、60
+                fps，實際依裝置而定。監看列顯示影像尺寸、最慢一路的追蹤幀率與處理時間。提高穩定度可減少抖動，降低則能更快反應。
+              </p>
+              <p>
+                全身模式請讓肩、肘、腕和腿部入鏡。精細模型較吃效能。單鏡頭會估算深度，遮住的關節會漸漸回到原姿勢。
+              </p>
+              <p>
+                「錄動作」只保留角色骨骼和表情，最長 30 秒。完成後可在時間軸回放、儲存版本。GLB
+                角色可連同動作匯出編輯版。直接離開動捕會捨棄未完成的片段。
+              </p>
+            </details>
+            <details id="faceMapping">
+              <summary>自訂表情對應</summary>
+              <label for="faceTarget">模型表情</label>
+              <select id="faceTarget"></select>
+              <label for="faceSource">連動動作</label>
+              <select id="faceSource"></select>
+              <button class="wide" id="clearMapping"><i data-i="undo-2"></i>還原自動對應</button>
+              <p>先選模型表情，再指定要連動的動作。可在角色編輯儲存新版本以保留對應。</p>
+            </details>
+            <details id="handMapping">
+              <summary>自訂手部骨骼</summary>
+              <label for="handSlot">動作關節</label>
+              <select id="handSlot"></select>
+              <label for="handBone">模型骨骼</label>
+              <select id="handBone"></select>
+              <button class="wide" id="clearHands"><i data-i="undo-2"></i>還原手部對應</button>
+              <p>
+                方向以角色自身為準。有手腕可轉動手掌，有指骨才能彎曲手指。全身或上身模式會追蹤肩肘，其他模式依手腕位置估算手肘。儲存新版本即可保留對應。
+              </p>
+            </details>
+            <details id="bodyMapping" hidden>
+              <summary>自訂身體骨骼</summary>
+              <label for="bodySlot">動作關節</label
+              ><select id="bodySlot"></select>
+              <label for="bodyBone">模型骨骼</label
+              ><select id="bodyBone"></select>
+              <button class="wide" id="clearBody"><i data-i="undo-2"></i>還原身體對應</button>
+              <p>
+                依角色自身的左右指定。手臂請在「自訂手部骨骼」設定。四肢需要相連的上下關節。手部與頭部對應優先。
+              </p>
+            </details>
+          </section>
+        </div>
+        <div id="captureActions" hidden>
+          <p id="captureMessage" role="status"></p>
+          <div class="captureButtons">
+            <button class="primary" id="startCapture"><i data-i="video"></i>開啟攝影機</button>
+            <button class="wide" id="stopCapture" hidden><i data-i="square"></i>停止</button>
+            <button class="wide" id="calibrate" title="正視鏡頭並保持自然表情，再按下校準" hidden>
+              <i data-i="focus"></i>校準
+            </button>
+            <button class="primary" id="freezeFace" hidden><i data-i="snowflake"></i>定格表情</button>
+          </div>
+        </div>
+      </aside>
+      <div id="viewport" role="region" aria-label="角色預覽">
+        <canvas id="environment" aria-hidden="true"></canvas>
+        <canvas id="stage" aria-hidden="true"></canvas>
+        <div id="surface">
+          <img id="figure" draggable="false" src="art/front.webp" alt="夜羽範例角色立繪" />
+        </div>
+        <div class="viewportTop">
+          <button class="icon" id="leftToggle" title="收合或展開創作工具" aria-controls="workbench">
+            <i data-i="panel-left"></i>
+          </button>
+          <div id="title" aria-live="polite"><span id="name">夜羽</span><span id="tag">範例立繪</span></div>
+          <button
+            class="end"
+            id="faceCapture"
+            title="即時動捕 · 臉部、雙手與全身"
+            aria-expanded="false"
+            aria-controls="capturePanel"
+          >
+            <i data-i="scan-face"></i><span>動捕</span>
+          </button>
+          <button id="dockSwitch" title="切換專業控制台" aria-controls="proDock" aria-expanded="false" hidden>
+            <i data-i="sliders-horizontal"></i><span>控制台</span>
+          </button>
+          <button id="snapshot" title="拍攝與下載圖片 (P)"><i data-i="camera"></i><span>拍攝</span></button>
+          <button
+            id="recordMotion"
+            aria-pressed="false"
+            title="錄下角色動作，最多 30 秒，不存攝影機影像"
+            hidden
+          >
+            <i data-i="circle-dot"></i><span>錄動作</span>
+          </button>
+          <button class="icon" id="expand" title="專注模式 (F)"><i data-i="maximize"></i></button>
+          <button id="rightToggle" title="收合或展開場景設定" aria-controls="inspector">
+            <i data-i="panel-right"></i><span>場景設定</span>
+          </button>
+        </div>
+        <div class="tools" role="group" aria-label="預覽工具">
+          <button class="icon active" id="orbit" title="切換視角 / 旋轉 (R)">
+            <i data-i="rotate-3d"></i>
+          </button>
+          <button class="icon" id="hand" title="平移 (H)"><i data-i="hand"></i></button>
+          <hr />
+          <button class="icon" id="zoomIn" title="放大 (+)"><i data-i="plus"></i></button>
+          <button id="zoomValue" title="重設縮放">100%</button>
+          <button class="icon" id="zoomOut" title="縮小 (-)"><i data-i="minus"></i></button>
+          <hr />
+          <button class="icon" id="portraitFocus" title="面部特寫 (C)"><i data-i="scan-face"></i></button>
+          <button class="icon" id="fit" title="重設視角 (0)"><i data-i="scan"></i></button>
+        </div>
+        <div class="views">
+          <button id="prev" class="icon" title="上一視角"><i data-i="chevron-left"></i></button>
+          <div id="angles" role="group" aria-label="角色視角"></div>
+          <button id="next" class="icon" title="下一視角"><i data-i="chevron-right"></i></button>
+        </div>
+        <canvas id="axis" width="144" height="144" aria-label="方向軸"></canvas>
+        <div id="busy" role="status" hidden></div>
+        <button id="exitBroadcast" title="離開輸出 (Esc)" hidden><i data-i="minimize"></i>退出輸出</button>
+      </div>
+      <section id="scope" aria-label="即時追蹤與效能" hidden>
+        <div class="scopeSelect">
+          <label for="scopeKey"><i data-i="activity"></i>訊號波形</label
+          ><select id="scopeKey"></select>
+        </div>
+        <div class="scopeChart">
+          <div><span id="scopeIn">輸入 —</span><span id="scopeOut">輸出 —</span><small>5 s</small></div>
+          <canvas id="scopeTrace" aria-label="最近五秒的輸入和輸出曲線"></canvas>
+        </div>
+        <div class="scopeStats">
+          <span title="最近的角色畫面渲染頻率">渲染 <b id="renderRate">—</b></span>
+          <span title="面部追蹤結果接收頻率">面捕 <b id="faceRate">—</b></span>
+          <span title="影格送出到提交角色畫面的平均時間，未含鏡頭曝光及顯示器"
+            >處理 <b id="faceDelay">—</b></span
+          >
+        </div>
+      </section>
+      <aside id="proDock" aria-label="Face Studio Pro 專業面捕控制台" hidden></aside>
+      <aside class="right" id="inspector" aria-label="場景設定">
+        <div class="sheetHead">
+          <div class="tabs" id="sceneTabs" role="group" aria-label="場景工具">
+            <button>面部特寫</button><button>光照</button><button>背景</button>
+          </div>
+          <button class="icon end" id="closeRight" title="收合場景設定"><i data-i="x"></i></button>
+        </div>
+        <div class="scroll">
+          <section id="detailPanel">
+            <h2>
+              <i data-i="scan-face"></i>面部特寫<button
+                id="faceFocus"
+                class="end textAction"
+                title="切換全身與特寫 (C)"
+              >
+                <i data-i="expand"></i><span>放大</span>
+              </button>
+            </h2>
+            <div id="face" title="拖曳調整特寫位置">
+              <img src="art/front.webp" alt="面部參考" draggable="false" />
+            </div>
+          </section>
+          <section id="lightPanel">
+            <h2>
+              <i data-i="sun"></i>場景光照<button class="icon end" id="resetLight" title="還原場景光照">
+                <i data-i="rotate-ccw"></i>
+              </button>
+            </h2>
+            <div id="lights" role="group" aria-label="光照預設">
+              <button class="active"><b></b>棚拍</button><button><b></b>日光</button
+              ><button><b></b>夜晚</button><button><b></b>舞台</button>
+            </div>
+            <div id="ranges"></div>
+          </section>
+          <section id="backgroundPanel" class="selected">
+            <h2>
+              <i data-i="mountain"></i>場景背景
+              <button class="icon end" id="resetScene" title="還原背景與展示台">
+                <i data-i="rotate-ccw"></i>
+              </button>
+            </h2>
+            <div id="scenes" role="group" aria-label="場景預設">
+              <button><img src="art/moon.webp" alt="" />月夜</button>
+              <button><img src="art/dusk.webp" alt="" />夕景</button>
+              <button><img src="art/snow.webp" alt="" />雪湖</button>
+              <button><b></b>攝影棚</button>
+            </div>
+            <div id="swatches" role="group" aria-label="攝影棚底色"></div>
+            <div class="switches">
+              <label class="row"
+                ><i data-i="grid-2x2"></i>地面網格<input id="showGrid" type="checkbox"
+              /></label>
+              <label class="row"
+                ><i data-i="blend"></i>角色陰影<input id="showShadow" type="checkbox" checked
+              /></label>
+              <label class="row"
+                ><i data-i="disc-3"></i>展示台<input id="showStage" type="checkbox" checked
+              /></label>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </main>
+    <footer>
+      <button id="tasks" aria-haspopup="dialog">
+        <i data-i="list-checks"></i><span>生成任務</span> <b id="count">0</b><i data-i="chevron-up"></i>
+      </button>
+      <button id="service" class="status" aria-haspopup="dialog"><b></b><span>檢查服務中</span></button>
+      <span class="guide"><i data-i="mouse"></i>拖曳切換視角<i data-i="arrow-up-down"></i>滾輪縮放</span>
+      <button id="keys" class="end"><i data-i="keyboard"></i>快捷鍵</button>
+    </footer>
+    <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden />
+    <!-- iOS Files can grey out VRM models when an extension filter is present.
+         Check the selected file's contents inside the local model loader. -->
+    <input type="file" id="modelFile" multiple hidden />
+    <input type="file" id="singleModelFile" hidden />
+    <dialog aria-labelledby="dialogTitle">
+      <div class="modalTitle">
+        <h2 id="dialogTitle"></h2>
+        <button id="close" class="icon end" title="關閉"><i data-i="x"></i></button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

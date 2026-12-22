@@ -1,6 +1,7 @@
 import {TableSession,fault,uuid} from './session.mjs';
 import {h,set,t,lang,tool,btn,area,input,select,label,submit,download,current,attrs} from './ui.mjs';
 import * as views from './views.mjs';
+import {gridKeys} from './atlas.mjs';
 
 const W=window.WOS, L=window.WarmthLink, $=q=>document.querySelector(q);
 const root=$('#table'), head=$('#head'), stage=$('#stage'), view=$('#view'), tabs=$('#tabs');
@@ -8,7 +9,7 @@ const status=$('#status'), notice=$('#notice'), sheet=$('#sheet');
 const s=new TableSession(L,notify,()=>W.isCurrentProfile());
 let tab='party',mode='',chosen=0,count=24,working=false,noticeTimer,voice=null,reader=null;
 let work=null,workshop=null,modal=null,cardSources=null,ai=null,aiStop=null,snapshot=null;
-let loading='',remember=null;
+let loading='',remember=null,atlasEditor=null,privacyEpoch=0;
 let draftNote=null,actorBindings=new Map();
 const live=()=>s.alive&&(s.enabled||!!work);
 const textError=e=>(lang().startsWith('zh') && /^LINK_TABLE_/.test(e?.code) && e.message!==e.code && e.message?.slice(0,160))||({
@@ -72,6 +73,7 @@ function invalidate() {
   ai=null;
 }
 function closeModal() {
+  if (modal?.kind==='postcard') URL.revokeObjectURL(modal.url);
   if (modal?.kind==='voice'&&voice?.call?.pending) voice.leave();
   invalidate();
   if (sheet.open) sheet.close();
@@ -89,6 +91,49 @@ function dialog(kind,text,body,data={}) {
   sheet.scrollTop=0;
   $('#sheetBody :is(input:not([type=hidden]),textarea,select)')?.focus({preventScroll:true});
   drawStatus();
+}
+function drawChart(reset=false) {
+  if(modal?.kind!=='atlas'||!s.game)return;
+  const body=$('#sheetBody'),active=document.activeElement;
+  const top=sheet.scrollTop,scroll=body.querySelector('.map-scroll'),left=scroll?.scrollLeft;
+  set(body,atlasEditor.editorBody(modal.editor,s.game));
+  const board=body.querySelector('.map-scroll');
+  if(!reset&&board&&left)board.scrollLeft=left;
+  const next=reset?null:active?.name==='brush'?body.querySelector('[name=brush]'):
+    [...body.querySelectorAll('button[data-act]')].find(b=>b.dataset.act===active?.dataset?.act&&b.dataset.id===active.dataset.id);
+  (next&&!next.disabled?next:reset?body.querySelector('button:enabled'):null)?.focus({preventScroll:true});
+  sheet.scrollTop=reset?0:top;
+}
+function dismiss() {
+  if(modal?.kind==='atlas'&&!s.pending&&!modal.editor.leave()){drawChart(true);return;}
+  closeModal();
+}
+async function openChart(g,prior=null) {
+  if(!g?.host||g.atlasVersion!==1||g.phase==='finished'||s.stale)throw fault('LINK_TABLE_STALE');
+  const epoch=privacyEpoch;
+  const [editor,d]=await Promise.all([atlasEditor||import('./atlas-editor.mjs'),s.call('director',{p_game:g.game})]);
+  if(epoch!==privacyEpoch||!s.enabled||!s.alive||prior&&prior!==modal?.editor)return;
+  if(s.stale||!s.game?.host||s.game.game!==g.game||d.game!==g.game||d.atlasVersion!==1||
+    s.game.rev!==d.rev||g.rev!==d.rev)throw fault('LINK_TABLE_STALE');
+  atlasEditor=editor;
+  if(prior){prior.update(d);modal.rev=d.rev;drawChart(true);return;}
+  const draft=new editor.ChartDraft(d);
+  dialog('atlas',t('編輯地圖'),editor.editorBody(draft,g),{editor:draft});
+}
+function actChart(key,id,event) {
+  const editor=modal?.editor,g=s.game;
+  if(!editor||!live()||working||s.pending||s.stale||!event.isTrusted)return;
+  if(key==='mapDiscard'){closeModal();return;}
+  if(key==='mapRefresh')return run(()=>openChart(g,editor));
+  if(!editor.valid(g))return;
+  if(key==='mapApply'){
+    const payload=editor.payload(g);
+    if(payload)return run(()=>write('chart',payload,g));
+    return;
+  }
+  const pane=editor.pane;
+  editor.step(key,id,g);
+  drawChart(pane!==editor.pane);
 }
 function confirmAction(title,text,proceed,ok=t('確認')) {
   dialog('confirm',title,h`<p class="reading">${text}</p>
@@ -144,7 +189,7 @@ function paint(reset=false) {
   if (!s.alive) return;
   document.documentElement.lang=lang();
   document.title=(work?t('模組工坊'):t('好友戰役'))+' · WARMTH TABLE';
-  const scroll=stage.scrollTop;
+  const scroll=stage.scrollTop,left=reset?0:view.querySelector('.map-scroll')?.scrollLeft;
   const folds=reset?[]:[...view.querySelectorAll('details[open][data-fold]')].map(el=>el.dataset.fold);
   const focused=view.contains(document.activeElement)?document.activeElement.dataset:null;
   nav();
@@ -159,6 +204,7 @@ function paint(reset=false) {
   else {
     if (focused?.act) [...view.querySelectorAll('button[data-act]')].find(el=>
       el.dataset.act===focused.act&&el.dataset.id===focused.id)?.focus({preventScroll:true});
+    if(left&&view.querySelector('.map-scroll'))view.querySelector('.map-scroll').scrollLeft=left;
     stage.scrollTop=scroll;
   }
   drawStatus();
@@ -192,9 +238,10 @@ function wipe() {
   view.replaceChildren();
 }
 function privacyPause() {
+  privacyEpoch++;
   voice?.leave();
   reader?.cancel();
-  if (aiStop || ['secrets','models','draft','perform','roster','voice','invite','archive'].includes(modal?.kind)) {
+  if (aiStop || ['atlas','save','postcard','secrets','models','draft','perform','roster','voice','invite','archive'].includes(modal?.kind)) {
     closeModal();
     return true;
   }
@@ -238,6 +285,10 @@ function notify(type,value) {
     if (g.phase!=='active') mode='';
     if (g.phase==='finished'||value&&g.history.some(e=>e.rev>value.rev&&['kick','join','leave'].includes(e.op)))
       voice?.leave();
+    if (modal?.kind==='atlas' && modal.rev!==g.rev) {
+      if (!g.host||g.phase==='finished'||g.game!==modal.game) closeModal();
+      else drawChart(true);
+    }
     if (modal && (modal.rev!==g.rev || !g.readyAI && (aiStop||modal.kind==='perform'))) {
       if (aiStop || ['secrets','perform','models','draft','roster','confirm','cell','check','invite','npc','act','finish'].includes(modal.kind)) {
         closeModal();
@@ -424,7 +475,7 @@ function confirmStop() {
 }
 async function back() {
   if (!s.alive) { W.back(); return; }
-  if (modal) { closeModal(); return; }
+  if (modal) { dismiss(); return; }
   if (work) {
     if (workshop.back(work)) return;
     work=null;
@@ -524,8 +575,44 @@ async function action(key,id,el) {
     count+=24; paint(); return;
   }
   if (key==='save') {
-    snapshot=await s.call('save',{p_game:g.game,p_at:n});
+    const epoch=privacyEpoch;
+    const data=await s.call('save',{p_game:g.game,p_at:n});
+    if(!live()||epoch!==privacyEpoch||s.stale||s.game?.game!==g.game)return;
+    snapshot=data;
     dialog('save',snapshot.label,views.snapshot(snapshot)); return;
+  }
+  if (key==='postcard'&&snapshot?.data?.board?.atlas&&modal?.kind==='save') {
+    const prior=modal,save=snapshot;
+    const {postcard}=await import('./postcard.mjs');
+    const blob=await postcard(save);
+    if(!live()||s.stale||prior!==modal||save!==snapshot)return;
+    const url=URL.createObjectURL(blob);
+    try {
+      const preview=new Image();
+      preview.src=url;
+      await preview.decode();
+      if(preview.naturalWidth!==1600||preview.naturalHeight!==1280)throw fault('FILE');
+    } catch { URL.revokeObjectURL(url);throw fault('FILE'); }
+    if(!live()||s.stale||prior!==modal||save!==snapshot){URL.revokeObjectURL(url);return;}
+    dialog('postcard',t('戰役紀念圖'),h`<img class="postcard" src="${url}" alt="${t('戰術地圖')}">
+      <small>${t('圓形編號為隊員，菱形為人物，金點為調查點，星形為全團標記。')}</small>
+      <p>${t('只存這張圖到一般相簿，不含姓名或發言。離團後仍會保留，啟用雲端相簿後可隨相簿備份。')}</p>
+      <div class="row">${btn('close',t('取消'))}${btn('collectCard',t('確認存入相簿'),'primary')}</div>`,
+      {save,blob,url,id:uuid()});
+    return;
+  }
+  if (key==='collectCard'&&modal?.kind==='postcard') {
+    const record=modal;
+    await import('../album-store.js');
+    if(!live()||s.stale||modal!==record)return;
+    const check=await s.call('save',{p_game:record.game,p_at:record.save.rev});
+    if(!live()||s.stale||modal!==record||JSON.stringify(check.data)!==JSON.stringify(record.save.data))throw fault('LINK_TABLE_STALE');
+    s.check();
+    try {
+      await window.WarmthAlbum.add(record.blob,{id:record.id,name:'WARMTH TABLE · '+t('戰役紀念圖'),src:'table'});
+    } catch { throw fault('LOST'); }
+    if(live()&&modal===record){closeModal();show(t('已存入一般相簿。'));}
+    return;
   }
   if (key==='archive'&&snapshot) {
     const save=snapshot;
@@ -548,6 +635,7 @@ async function action(key,id,el) {
     const route=(key==='travel'?g.scene.exits:g.scene.finales).find(x=>x.i===n);
     return confirmAction(route.label,key==='travel'?t('確定帶領全團前往下一幕？'):t('選定結局後將封存本團。'),()=>write(key,{i:n},g));
   }
+  if (key==='atlas') return openChart(g);
   if (key==='secrets') {
     const d=await s.call('director',{p_game:g.game});
     if (s.game?.rev!==d.rev || g.rev!==d.rev) throw fault('LINK_TABLE_STALE');
@@ -621,7 +709,13 @@ root.addEventListener('click',e=>{
   e.preventDefault();
   const {act,id=''}=el.dataset;
   if (act==='modules'&&!working&&live()&&!work?.doc&&!modal&&!s.target) { W.go('Modules.html',el); return; }
-  if (act==='close') { closeModal(); return; }
+  if (act==='close') { dismiss(); return; }
+  if (act==='zoomGrid'&&!working) {
+    root.classList.toggle('map-large');
+    return;
+  }
+  if (modal?.kind==='atlas'&&act.startsWith('map'))return actChart(act,id,e);
+  if (act==='collectCard'&&!e.isTrusted) return;
   if (act==='mute') return voice?.mute();
   if (act==='leaveVoice') { voice?.leave(); return; }
   if (!s.alive) { if (act==='back') W.back(); return; }
@@ -645,13 +739,21 @@ root.addEventListener('change',e=>{
   const el=e.target;
   if (!live()) return;
   if (work) { run(()=>workshop.change(work,el));return; }
+  if (el.name==='brush'&&modal?.kind==='atlas') {
+    const draft=modal.editor;
+    if(!working&&!s.pending&&draft.valid(s.game)&&draft.pane==='draw'){
+      draft.brush=el.value;drawChart();
+    }
+    return;
+  }
   if (el.name==='story'&&modal?.modules) set($('#blurb'),views.blurb(modal.modules[el.value]));
   if (el.name==='source'&&cardSources) source(el.form);
   if (el.name==='actor'&&modal?.choices)
     el.form.elements.namedItem('style').value=modal.choices.find(c=>c.id===el.value)?.excerpt||'';
 });
-sheet.addEventListener('cancel',e=>{e.preventDefault();closeModal();});
+sheet.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
 document.addEventListener('warmth:lang',()=>paint());
+document.addEventListener('keydown',gridKeys);
 document.addEventListener('keydown',e=>{
   if (e.key==='Escape'&&!sheet.open&&!e.defaultPrevented) {e.preventDefault();run(back);}
 });
@@ -665,7 +767,7 @@ window.addEventListener('online',()=>s.plan(0));
 const previousBack=W.handleBack;
 W.handleBack=()=>{
   if (s.alive && (modal||work||s.target||s.pending||working)) {
-    if (modal) closeModal();
+    if (modal) dismiss();
     else if (!working) run(back);
     return true;
   }

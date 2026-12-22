@@ -117,9 +117,17 @@ try{
   assert.equal(await state(),J(newer));
   assert.equal(await field(),'未存的內容');
   assert.match(await local('note'),/另一個視窗/);
+  // A debounced save may be followed by blur and pagehide before
+  // the user reads the message. None should erase the conflict reason.
+  await local('blur');
+  await local('hide');
+  assert.match(await local('note'),/另一個視窗/);
+  assert.equal(await field(),'未存的內容');
+  assert.equal(await state(),J(newer));
   await change({...newer,layout:{hidden:['mood','files']}});
   assert.equal(await field(),'未存的內容');
   await local('blur');
+  assert.match(await local('note'),/另一個視窗/);
   assert.equal((await value()).scratch,newer.scratch);
   pass('分頁同時改隨手記，已存內容不被取代，未存的文字仍在原分頁');
   const held=key+'.draft';

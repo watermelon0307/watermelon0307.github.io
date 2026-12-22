@@ -1,3 +1,4 @@
+import {tickKitchen} from './kitchen-view.mjs';
 import {h,set} from '../shared/markup.mjs';
 import {t,lang} from './strings.mjs';
 import {PlaySession,takeLink,fault} from './session.mjs';
@@ -18,6 +19,10 @@ const error=e=>({
   MISSING:t('目前的伺服器尚未開放雙人遊戲。'),
   PENDING:t('請先核對上一筆操作。'),
   LINK_FORBIDDEN:t('需要雙方允許私聊和好友邀請。'),
+  KITCHEN_MISSING:t('這個伺服器還沒開放潮汐食堂，沒有傳送邀請。'),
+  LINK_PLAY_HEAT:t('配菜還在煮，請稍候。'),
+  LINK_PLAY_USE:t('先把鍋裡的配菜裝入便當。'),
+  LINK_PLAY_DISH:t('配菜或空位已經改變，請核對便當。'),
   LINK_PLAY_ACCESS:t('目前無法存取這個房間，請核對好友和邀請設定。'),
   LINK_PLAY_INPUT:t('請重新核對遊戲與操作位置。'),
   LINK_PLAY_OPEN:t('這位好友已有同款遊戲，請從我的房間繼續。'),
@@ -69,8 +74,14 @@ function status(){
 }
 function timers(){
   clearTimeout(clockTimer);
-  if(!local()||page!=='room'||s.game?.phase!=='active'||s.game.mode!=='bake')return;
+  if(!local()||page!=='room'||s.game?.phase!=='active')return;
   const now=s.time();
+  if(s.game.mode==='kitchen'){
+    const next=tickKitchen(main,now,s.stale||!!s.pending);
+    if(Number.isFinite(next))clockTimer=setTimeout(timers,next);
+    return;
+  }
+  if(s.game.mode!=='bake')return;
   let delay=Infinity;
   for(const oven of main.querySelectorAll('[data-due]')){
     const ms=Number(oven.dataset.due)-now;
@@ -85,7 +96,7 @@ function paint(reset=false){
   if(!s.alive)return;
   document.documentElement.lang=lang();document.title=t('遊戲中心')+' · WARMTH PLAY';
   const before=document.activeElement;
-  const ref=!reset&&before?.dataset?.act?[before.dataset.act,before.dataset.id,before.dataset.op]:null;
+  const ref=!reset&&before?.dataset?.act?[before.dataset.act,before.dataset.id,before.dataset.op,before.dataset.choice]:null;
   set(topbar,ui.header(page,!!s.me));
   if(page==='home')set(main,ui.home(friend&&ui.label(friend),!!s.me));
   else if(!s.loaded||withdrawn)set(main,s.stale&&!withdrawn?ui.errorPane(error(fault('NET'))):
@@ -102,7 +113,7 @@ function paint(reset=false){
   if(reset){scroll.scrollTop=0;if(!modal)main.focus({preventScroll:true});}
   else if(ref&&!modal){
     const match=Array.from(root.querySelectorAll('button[data-act]')).find(b=>!b.disabled&&
-      b.dataset.act===ref[0]&&b.dataset.id===ref[1]&&b.dataset.op===ref[2]);
+      b.dataset.act===ref[0]&&b.dataset.id===ref[1]&&b.dataset.op===ref[2]&&b.dataset.choice===ref[3]);
     match?.focus({preventScroll:true});
   }
   status();timers();
@@ -184,7 +195,7 @@ async function start(next){
 }
 async function pick(mode,layout){
   if(s.pending)throw fault('PENDING');
-  const list=await s.peers();
+  const list=await s.peers(mode);
   const current=list.find(p=>p.id===friend?.id);
   if(current&&!duplicate(list,current))return confirmPeer(current,mode,layout);
   dialog('people',t('選擇好友'),ui.people(list,friend?.id),{mode,layout,list});
@@ -194,7 +205,7 @@ function confirmPeer(friend,mode,layout){
   dialog('invite',title(mode),ui.confirmation(selection),selection);
 }
 async function invite(d){
-  const list=await s.peers();
+  const list=await s.peers(d.mode);
   const found=list.find(p=>p.id===d.friend.id);
   if(!found||ui.label(found)!==ui.label(d.friend)||duplicate(list,found)){
     dialog('people',t('選擇好友'),ui.people(list,null),{mode:d.mode,layout:d.layout,list});
@@ -279,7 +290,7 @@ async function perform(a,id,b){
     case 'approve-retry':{
       const q=invitation;
       if(!q||s.pending?.name!=='offer'){dismiss();return;}
-      const list=await s.peers();
+      const list=await s.peers(q.mode);
       const p=list.find(p=>p.id===q.friend.id);
       if(!p||ui.label(p)!==ui.label(q.friend)||duplicate(list,p))throw fault('LINK_PLAY_CONFIRM');
       if(modal!==d||!s.pending)return;

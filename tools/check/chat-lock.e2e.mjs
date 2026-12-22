@@ -129,6 +129,13 @@ try {
   await waitLock();
   await page.setViewportSize({width:320,height:568});
   await q('申請解鎖').click();
+  await page.waitForFunction(()=>{
+    const form=document.querySelector('.ywp-break.on'),ask=form?.querySelector('[data-k=ask]');
+    if(!ask)return false;
+    const r=ask.getBoundingClientRect(),footer=form.querySelector('.ywp-break-exit').getBoundingClientRect();
+    return r.height>=44&&r.bottom<=footer.top+1&&footer.bottom<=innerHeight+1&&
+      document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===ask;
+  });
   await page.evaluate(()=>{testBreak.reply='wait';});
   await q('送出申請').click();
   await page.waitForFunction(()=>testBreak.resume);

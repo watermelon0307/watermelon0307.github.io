@@ -137,3 +137,61 @@ test('unknown or malformed policy fails closed; old history expires; no orphan p
   assert.throws(()=>post('a',D+1),/invalid_event/);
   assert.throws(()=>post(''),/invalid_event/);
 });
+
+test('visit reference is internal, authorized, time-bounded and revision-specific',t=>{
+  const {policy,bus,post,env,db}=fixture(t);
+  policy('life');policy('social');
+  const life=post('a');
+  assert.throws(()=>bus.visit(life.id,1),/unavailable/);
+  for(const topic of ['club.visit','world.visit']){
+    const ref='event:special:4',original=env.now,actor='a';
+    const {id}=bus.post(topic,{actor,ref});
+    const view=()=>bus.visit(id,1);
+    assert.deepEqual(view(),{actor,topic,ref});
+    assert.ok(!JSON.stringify(bus.list()).includes(ref));
+    assert.ok(!JSON.stringify(bus.history(id)).includes(ref));
+    env.now-=1;
+    for(const run of [view,()=>bus.history(id),()=>bus.dispatch(id,1,'deliver')])assert.throws(run,/unavailable/);
+    env.now=original+30*D+1;
+    assert.throws(view,/unavailable/);
+    env.now=original;
+    env.deny.add(actor);
+    assert.throws(view,/unavailable/);
+    env.deny.clear();
+    bus.dispatch(id,1,'defer');
+    assert.throws(view,/revision/);
+    assert.deepEqual(bus.visit(id,2),{actor,topic,ref});
+    assert.equal(db.get("SELECT count(*) n FROM core_audit WHERE event_id=?",id).n,2);
+    policy('social',false);policy('social');
+    assert.throws(()=>bus.visit(id,2),/unavailable/);
+  }
+});
+
+test('a workspace selection opens the exact delivery across ties and pages, never replays, and rechecks visibility',t=>{
+  const {db,bus,post,env,policy}=fixture(t);
+  policy('life');
+  const first=post('a'), second=post('b');
+  bus.drain();
+  for(let n=0;n<40;n++)post('n',180000,'ref'+n);
+  assert.equal(bus.list().items.some(r=>r.id===second.id),false);
+  let s;
+  const pick=()=>bus.latest(row=>{s=row;});
+  assert.deepEqual(pick(),{topic:'life.day',at:env.now});
+  assert.equal(s.id,second.id);
+  assert.equal(bus.focus(s).items[0].id,second.id);
+  assert.deepEqual(bus.focus(s).items.map(r=>r.id),[second.id,first.id]);
+  const old=s;
+  bus.dispatch(second.id,2,'replay');bus.drain();
+  assert.throws(()=>bus.focus(old),/revision/);
+  pick();
+  assert.throws(()=>bus.focus({...s,at:s.at-1}),/revision/);
+  env.deny.add('b');
+  assert.throws(()=>bus.focus(s),/unavailable/);
+  pick();
+  assert.equal(s.id,first.id);
+  assert.equal(bus.focus(s).items[0].id,first.id);
+  assert.equal(db.get('SELECT count(*) n FROM core_activity').n,2);
+  assert.equal(db.get("SELECT count(*) n FROM core_audit WHERE op='replay'").n,1);
+  policy('life',false);
+  assert.throws(()=>bus.focus(s),/unavailable/);
+});

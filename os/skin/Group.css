@@ -105,3 +105,8 @@ html.wk:not(.wk-night) #groot .g-msg:not(.me) .g-bub { background: var(--wk-surf
 html.wk #groot .g-chosen-i i { background: var(--wk-surface-solid); color: var(--wk-ink-2); box-shadow: 0 0 0 1px var(--wk-line-2); }
 /* 成員名字各自的顏色是給深色底挑的粉彩：淺色色調下往墨色壓深一半，仍分得出誰是誰（夜色不變） */
 html.wk:not(.wk-night) #groot :is(.g-name, .g-title-b) { color: color-mix(in srgb, var(--nc, var(--wk-sel-ink)) 50%, var(--wk-ink)); }
+
+/* 關係表單和下層的角色名稱要能分辨，包含未支援背景模糊的瀏覽器。 */
+html.wk #groot .g-scard.g-ties { background: var(--wk-bg); }
+html.wk #groot .g-ties select { background-color: var(--wk-well); color: var(--wk-ink); }
+html.wk #groot .g-ties .g-note { color: var(--wk-ink-2); }
