@@ -209,6 +209,7 @@
       }
       surfOn.forEach(function (k) { if (!(k in out)) de.style.removeProperty(k); });
       surfOn = Object.keys(out);
+      if (de.toggleAttribute) de.toggleAttribute('data-wos-acc', '--wk-acc' in out);   // 主畫面自己的主色（os/skin/Home.css）也跟著換
       surfOn.forEach(function (k) { if (de.style.getPropertyValue(k) !== out[k]) de.style.setProperty(k, out[k]); });
     }
     function apply() {

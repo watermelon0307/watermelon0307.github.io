@@ -86,7 +86,7 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"dabd836efd167578e78d6773157751512ac5139981a9708b20bde0bae4715197"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",127078,"d0e51999fb94a1e03ea45e789480df55d88abc65d3ba255a7713d0b2811d7d83"],
+  ["os/bridge.js",127227,"d4f33ca04f55594e12b4999de6b9a57ca70262b49f312ddf48e4d7ba138b5937"],
   ["os/bridge.css",26294,"48b47d5cb4684a210d87597646bed5ac0e6c4c0092b78b811e7cc9ae711b28b3"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
@@ -496,7 +496,7 @@ const STARTUP_COPIES = [
   ["os/fx.css",4018,"d6114bb96e80d82d7f4d9b045dfcac610251f50165820ebc34088cf9443a43dd"],
   ["os/fx.js",23175,"a5819ad65650423dd9f813121e047ca8d4d0076c3528718cd96a5ecb866b8a1a"],
   ["os/vn.css",65414,"643c58712a458e549fae87cef0fa7dffbe28232e937ed83426bca9ae62032dce"],
-  ["os/tutorial.json",24335,"d95dbb6db1fdfa4247abdc068bf66e7bfe66ac514a3582bdcfec3a42785c5657"],
+  ["os/tutorial.json",25022,"a3f24bd4f6c58504df74cca7bbc4963067f04e35b81f56c1ec5a3294ea6cf64d"],
   ["yw-hans.js",38638,"db9d251f44eb5e42784d6040fddd961a2c0d91c49de5874174d88e42fe50be83"],
   ["os/chat-sing.css",11638,"60ec1638311ee3b8701c01d310c765a4b991c9df91f38746ae40ec9cfddadf4e"],
   ["os/chat-sing.js",31069,"206239a7f9f7ef997d2285d98a99dda6a91ab503599f4b3facf4688aea07b73e"],
@@ -624,7 +624,7 @@ const REOPEN = [
   "os/skin/kit.css", "os/skin/Home.css", "os/skin/Main.css", "os/icons.js", "os/adapters.js", "os/i18n.js",
   "os/vecmem.js", "os/home-chat.js", "os/home-library.js", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/home-sticky.js", "os/tone-text.js", "os/chat-search.js", "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-err.js",
   "os/language-prefs.js", "os/chat-styles.js", "os/chat-styles.css", "os/chat-locale.css",
-  "os/look-kit.js", "os/chat-look.js", "os/chat-look.css", "os/character-theme.js", "os/character-theme.css", "os/wall-lib.js", "os/chat-err.css",
+  "os/chat-look.js", "os/chat-look.css", "os/character-theme.js", "os/character-theme.css", "os/wall-lib.js", "os/chat-err.css",
   "os/chat-live.css", "os/chat-live.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-menu.js", "os/chat-menu.css",
   "os/chat-styles-art.css", "os/chat-taisho.css", "os/chat-taisho.js", "os/skin/aero.css", "os/skin/motion.js"
 ].map(p => new URL(p, SCOPE).href);

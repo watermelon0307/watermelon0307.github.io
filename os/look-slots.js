@@ -254,7 +254,7 @@
   function shareSheet() {
     var r = encode(); if (!r.ok) { toast(r.msg); return; }
     var $ = openSheet('<h2>我的美化碼</h2><p>貼給朋友，對方就能換成一樣的配色、氣泡、圖示和字體。裡面沒有你的聊天、角色或帳號。</p><textarea readonly aria-label="美化碼"></textarea><p class="ls-msg"></p><div class="ls-act"><button type="button" data-a="close">關閉</button><button type="button" class="p">複製</button></div>', '我的美化碼'), ta = $('textarea');
-    ta.value = r.code; if (r.photo) $('.ls-msg').textContent = '你用了照片當背景。照片不會放進美化碼，對方會維持自己的桌布。';
+    ta.value = r.code; if (r.photo) $('.ls-msg').textContent = '你的桌布或聊天背景是圖片，放不進美化碼，對方那邊會維持自己的。';
     $('.p').onclick = function (e) { var b = e.currentTarget, ok = function () { b.textContent = '已複製'; }, no = function () { ta.focus(); ta.select(); var y = false; try { y = document.execCommand('copy'); } catch (x) { y = false; } if (y) ok(); else $('.ls-msg').textContent = '這個瀏覽器不讓自動複製，請長按上面的文字複製。'; }; try { navigator.clipboard.writeText(r.code).then(ok, no); } catch (x) { no(); } };
   }
   function pasteSheet() {

@@ -1094,7 +1094,12 @@ class Component extends DCLogic {
     const want = this.linkOf(this.takeIntent() || String(window.location.hash || '').slice(1));
     if (want) { patch.mode = want.mode; if (want.mode === 'creator') patch.ctab = want.tab; else patch.qtab = want.tab; if (want.tab === 'icon') patch.toolIc = true; if (want.tab === 'kbd') patch.toolKb = true; }
     // 工作室已經開著（停在背景）時又被別的畫面叫出來：不會重新載入，所以在回到前景、網址變了、或別的畫面寫了 warmth.studio.open 的時候再看一次
-    this._onLink = () => { const w = this.linkOf(this.takeIntent()); if (w) this.openLink(w); };
+    this._onLink = () => {
+      // 沒有改到一半的東西時，外觀在別處換過（市場、方案、美化碼）就讀回來，不要停在舊的
+      const now = this.state.applied || this._base;
+      if (!this.state.dnOn && JSON.stringify(this.state.tok) === now && this.ls() && this.ls().getItem('warmth.tokens')) this.reTok();
+      const w = this.linkOf(this.takeIntent()); if (w) this.openLink(w);
+    };
     this._onHash = () => { const w = this.linkOf(String(window.location.hash || '').slice(1)); if (w) this.openLink(w); };
     this._onTool = (e) => {
       const d = e && e.data; if (!d || !d.wosTool || e.origin !== window.location.origin) return;
