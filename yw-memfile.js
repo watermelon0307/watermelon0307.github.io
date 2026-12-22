@@ -181,7 +181,7 @@
     var m = KEEP.exec(t);
     if (!m || !m[0]) return null;
     // 只看請求前後那一小段，整句別的地方有「不會」不影響
-    if (NOTKEEP.test(t.slice(Math.max(0, m.index - 6), m.index + m[0].length + 2))) return null;
+    if (NOTKEEP.test(t.slice(Math.max(0, m.index - 6), m.index + m[0].length + 2).replace(/[幫帮替]我/g, ''))) return null;
     return { content: tidy(t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)) };
   }
   function tidy(s) {
@@ -358,6 +358,8 @@
       e.db.run('UPDATE mem_file SET scope=? WHERE id=?', JSON.stringify(json(r.scope, []).filter(function (x) { return x !== cid; })), r.id);
     });
     e.db.run('UPDATE mem_file SET by_character=NULL WHERE by_character=?', cid);
+    var j = e.db.getSetting(SUM_KEY, null);
+    if (j && j.cid === cid) e.db.run('DELETE FROM settings WHERE key=?', SUM_KEY);
   }
 
   // ═════════ 給聊天、通話用 ═════════
@@ -503,6 +505,25 @@
     return out;
   }
 
+  // ═════════ 記憶總結做到哪裡 ═════════
+  // 一次一份工作，存在本機資料庫（跟著存檔走、清除資料時一起清掉），關掉再打開可以接著做。
+  var SUM_KEY = 'memsum.job', SUM_MAX = 400000;
+  async function sumJob(e, D, c, how, body) {
+    if (how === 'GET') {
+      var j = e.db.getSetting(SUM_KEY, null), conv = j && D.conv(e, j.room);
+      return c.json({ job: j && conv && conv.type === 'direct' ? j : null });
+    }
+    if (how === 'DELETE') e.db.run('DELETE FROM settings WHERE key=?', SUM_KEY);
+    else if (how === 'PUT') {
+      var x = body.job;
+      if (!x || typeof x !== 'object' || x.v !== 1 || typeof x.id !== 'string' || typeof x.room !== 'string' || !Array.isArray(x.batches) || x.batches.length > 40) return c.json({ error: '資料格式不對' }, 400);
+      if (JSON.stringify(x).length > SUM_MAX) return c.json({ error: '這份草稿太大了，先存掉一部分' }, 413);
+      if (!D.conv(e, x.room)) return c.json({ error: '這段聊天已經不在了' }, 404);
+      e.db.setSetting(SUM_KEY, x);
+    } else return c.json({ error: 'not found' }, 404);
+    return (await D.flush(e)) ? c.json({ ok: true }) : c.json({ code: 'MEMFILE_SAVE', error: '進度還沒存進這台裝置，先不要關掉頁面' }, 507);
+  }
+
   // ═════════ /api/memfile ═════════
   function overview(e, D) {
     var list = all(e), max = maxOf(e), by = {};
@@ -518,13 +539,14 @@
     if (!body || typeof body !== 'object') return c.json({ error: '資料格式不對' }, 400);
     var r, id = path[0];
     if (how === 'GET' && !id) return c.json(overview(e, D));
+    if (id === 'sum') return sumJob(e, D, c, how, body);
     if (how === 'GET' && path[1] === 'log') return (r = history(e, id)) ? c.json(r) : c.json({ error: '這一條已經清掉了' }, 404);
     if (how === 'GET') return c.json({ error: 'not found' }, 404);
     if (how === 'PUT' && id === 'settings') {
       if (body.budget !== undefined) { if (BUDGETS.indexOf(body.budget) < 0) return c.json({ error: '沒有這個字數' }, 400); e.db.setSetting('memfile.budget', body.budget); }
       if (body.ask !== undefined) { if (typeof body.ask !== 'boolean') return c.json({ error: '資料格式不對' }, 400); e.db.setSetting('memfile.ask', body.ask); }
       r = {};
-    } else if (how === 'POST' && !id) r = add(e, D, body, typeof body.opId === 'string' && /^[\w-]{8,64}$/.test(body.opId) ? { id: 'mf_' + body.opId } : {});
+    } else if (how === 'POST' && !id) r = add(e, D, body, Object.assign(body.from === 'sum' ? { source: 'sum' } : {}, typeof body.opId === 'string' && /^[\w-]{8,64}$/.test(body.opId) ? { id: 'mf_' + body.opId } : {}));
     else if (how === 'POST' && id === 'card' && path[1]) r = answer(e, D, path[1], body);
     else if (how === 'PUT' && id) r = edit(e, D, id, body);
     else if (how === 'DELETE' && id) r = c.req.query('hard') === '1' ? purge(e, D, id) : remove(e, D, id);
