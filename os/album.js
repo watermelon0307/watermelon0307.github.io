@@ -521,7 +521,8 @@
       '<div class="h2"><b>匯入</b></div><div class="sys gl">' +
       mrow('import', '從裝置加入', 'JPG、PNG、WEBP、HEIC、GIF、AVIF、MP4、MOV', 'import', '#6FB4FF', '#3B5BB8') +
       mrow('impCam', '相機膠卷', '把餘溫相機拍的照片收進來', 'cam', '#8FD6C3', '#2F7A6A') +
-      mrow('impChat', '聊天圖片', '聊天裡你傳的、TA 傳的圖片（TA 傳的標成 AI 生成）', 'chat', '#62B6F0', '#2D5F95') +
+      (AU ? '<div class="row" style="--c1:#8FA8F0;--c2:#3F4F95"><span class="ico">' + ic('spark') + '</span><span class="t"><b>自動收</b><small data-auto-sub>' + esc(autoSub()) + '</small></span><button class="sw" role="switch" data-auto-sw aria-checked="' + !!(S.AU && S.AU.on) + '" data-a="autoTog" aria-label="自動收進相簿"></button></div>' : '') +
+      mrow('impChat', '補收以前的圖', '聊天圖片、AI 畫的圖，不限最近 100 則', 'chat', '#62B6F0', '#2D5F95') +
       mrow('impClock', '時鐘懷錶照片', '懷錶裡放的五張照片', 'clock', '#CDB58A', '#7A6030') + '</div>' +
       '<div class="h2"><b>整理</b></div><div class="sys gl">' +
       mrow('batch', '批次管理', '多選、移動、複製、刪除、匯出', 'sel', '#AEC8F5', '#4A5F8E') +
@@ -1019,8 +1020,11 @@
     })();
   }
   function hostFetch(u, o) { if (W && W.host && W.host.fetch) return Promise.resolve(W.host.fetch(u, o)); return fetch(u, o); }
-  function have(origin) { return S.P.some(function (p) { return p.origin === origin; }); }
-  function impCamera() {
+  // 連上鎖的私密照片一起比對（S.P 上鎖時不含私密的）；不然同一張會又收一份公開的
+  function have(origin) { return S.P.some(function (p) { return p.origin === origin; }) || !!(S.origins && S.origins.has(origin)); }
+  function knowAll() { return DB.all().then(function (rows) { S.origins = new Set(rows.map(function (p) { return p.origin; }).filter(Boolean)); }); }
+  async function impCamera() {
+    await knowAll();
     var roll = []; try { roll = JSON.parse(localStorage.getItem('warmth.camera.roll') || '[]') || []; } catch (e) { roll = []; }
     roll = roll.filter(function (x) { return x && /^\/uploads\//.test(x.url) && !have('cam:' + x.url); });
     if (!roll.length) { toast('相機膠卷裡沒有新照片'); return; }
@@ -1035,7 +1039,8 @@
       });
     }, Promise.resolve()).then(function () { toast('收進 ' + ok + ' 張相機照片'); });
   }
-  function impClock() {
+  async function impClock() {
+    await knowAll();
     var l = []; try { l = JSON.parse(localStorage.getItem('warmth.clock.photos.v1') || '[]') || []; } catch (e) { l = []; }
     l = l.filter(function (x) { return x && typeof x.src === 'string' && /^data:image\//.test(x.src); });
     if (!l.length) { toast('時鐘的懷錶裡還沒有照片'); return; }
@@ -1047,52 +1052,79 @@
       });
     }, Promise.resolve()).then(function () { toast(ok ? '收進 ' + ok + ' 張懷錶照片' : '懷錶照片都已經在相簿裡了'); });
   }
-  function upPaths(m) {
-    var out = [], RE = /^\/uploads\/[\w.-]+$/;
-    function scan(v, d) {
-      if (d > 3 || v == null) return;
-      if (typeof v === 'string') { if (RE.test(v)) out.push(v); return; }
-      if (Array.isArray(v)) { v.forEach(function (x) { scan(x, d + 1); }); return; }
-      if (typeof v === 'object') Object.keys(v).forEach(function (k) { if (!/avatar|sticker|voice|audio/i.test(k)) scan(v[k], d + 1); });
-    }
-    if (/sticker|voice|audio/.test(m.kind || '')) return out;
-    scan(m.meta, 0);
-    if (/image|photo/.test(m.kind || '') && RE.test(m.content)) out.push(m.content);
-    return out;
+  // ---------- 聊天圖片、AI 畫的圖：自動收、補收（os/album-auto.js） ----------
+  var AU = window.WarmthAlbumAuto;
+  function autoText(r) {
+    return (r.got ? '收進 ' + r.got + ' 張' : '沒有新的圖片') + (r.lost ? '，' + r.lost + ' 張的原檔已經不在了' : '') + (r.bad ? '，' + r.bad + ' 張沒讀到，下次再試' : '') + (r.full ? '。裝置空間不夠，先停下來了' : '');
   }
-  function impChat() {
-    if (!(W && W.live)) { toast('從 WARMTH 主畫面打開相簿才拿得到聊天圖片'); return; }
-    toast('讀取聊天…');
-    Promise.all([W.api('/api/conversations'), W.api('/api/characters').catch(function () { return []; })]).then(function (rs) {
-      var conv = (rs[0] || []).filter(function (c) { return c && c.id; }), chs = {};
-      (rs[1] || []).forEach(function (c) { if (c && c.id) chs[c.id] = c; });
-      var found = [];
-      return conv.reduce(function (pr, c) {
-        return pr.then(function () {
-          return W.api('/api/conversations/' + encodeURIComponent(c.id) + '/messages?limit=100').then(function (ms) {
-            (ms || []).forEach(function (m) {
-              upPaths(m).forEach(function (u) {
-                if (have('chat:' + u) || found.some(function (f) { return f.u === u; })) return;
-                var mine = m.sender === 'user' || m.sender === 'me';
-                var ch = mine ? (c.type === 'direct' && chs[c.members && c.members[0]]) : chs[m.sender] || (c.type === 'direct' && chs[c.members && c.members[0]]);
-                found.push({ u: u, at: m.createdAt, mine: mine, ch: ch, conv: c.title || (ch && ch.name) || '' });
-              });
-            });
-          }, function () { /* 略過 */ });
-        });
-      }, Promise.resolve()).then(function () { return found; });
-    }).then(function (found) {
-      if (!found.length) { toast('聊天裡沒有新的圖片'); return; }
-      toast('收進 ' + found.length + ' 張聊天圖片…');
-      var ok = 0;
-      return found.reduce(function (pr, f) {
-        return pr.then(function () {
-          return hostFetch(f.u).then(function (r) { if (!r || !r.ok) throw new Error('x'); return r.blob(); }).then(function (b) {
-            return DB.add(b, { at: f.at, src: 'chat', origin: 'chat:' + f.u, kind: ['chat'], ai: !f.mine, chars: f.ch ? [{ id: String(f.ch.id), name: f.ch.name }] : [], name: (f.mine ? '我傳給 ' : '') + f.conv, note: '' });
-          }).then(function () { ok++; }, function () { /* 略過 */ });
-        });
-      }, Promise.resolve()).then(function () { toast('收進 ' + ok + ' 張聊天圖片'); });
-    }, function (e) { toast(e && e.message ? e.message : '讀不到聊天'); });
+  function autoPaint(s) {
+    S.AU = s;
+    $$('[data-auto-sub]').forEach(function (e) { e.textContent = autoSub(); });
+    $$('[data-auto-sw]').forEach(function (e) { e.setAttribute('aria-checked', String(!!s.on)); });
+  }
+  function autoSub() {
+    var s = S.AU;
+    if (!s || !s.on) return '關著。新的聊天圖片、AI 畫的圖不會自己進來';
+    return '開著。打開相簿時收：' + [s.chat && '聊天圖片', s.drawn && 'AI 畫的圖'].filter(Boolean).join('、');
+  }
+  async function autoRun(quiet) {
+    if (!AU || !(W && W.live) || AU.busy()) return;
+    try {
+      var s = await AU.state(); autoPaint(s);
+      if (!s.on || document.hidden || privacyGate) return;
+      var r = await AU.run({ stopped: function () { return document.hidden || !S.AU.on; } });
+      if (r.got || r.full) toast('自動' + autoText(r)); else if (!quiet) toast(autoText(r));
+    } catch (e) { if (!quiet) toast(e && e.message ? e.message : '讀不到聊天'); }
+  }
+  async function autoToggle() {
+    if (!AU || !(W && W.live)) { toast('從 WARMTH 主畫面打開相簿才能設定'); return; }
+    var s = await AU.state();
+    if (s.on) {
+      if (!await confirmBox('關掉自動收？', '之後的新圖不會自己進相簿。已經收進來的都留著。', '關掉')) return;
+      autoPaint(await AU.set({ on: false })); toast('自動收關掉了'); return;
+    }
+    var box = sheet('<h3>自動收進相簿</h3><p class="lead">打開之後，每次進相簿就把新的圖另存一份進來。聊天裡的原圖不會動。</p>' +
+      '<label class="row au-ck"><input type="checkbox" data-k="chat"' + (s.chat ? ' checked' : '') + '><span class="t"><b>聊天圖片</b><small>你傳的、TA 傳的。TA 傳的會標「AI」</small></span></label>' +
+      '<label class="row au-ck"><input type="checkbox" data-k="drawn"' + (s.drawn ? ' checked' : '') + '><span class="t"><b>AI 畫的圖</b><small>TA 拍的照片，一律標「AI」</small></span></label>' +
+      '<ul class="au-n"><li>放在一般相簿。不想被看到的，自己移到私密相冊；移過去的不會又冒出來一張。</li><li>貼圖、語音、頭像、給 TA 看過就刪的螢幕畫面都不收。</li><li>你刪掉的不會再收回來。</li>' +
+      '<li>會多佔這台裝置的空間' + (S.PR.cloud ? '，也會跟著雲端相簿備份' : '') + '。</li></ul>' +
+      '<div class="btns"><button class="pill" data-x="0">先不要</button><button class="pill pri" data-x="1">打開</button></div>', { focus: false });
+    box.el.addEventListener('click', async function (e) {
+      var b = e.target.closest('[data-x]'); if (!b) return;
+      if (b.getAttribute('data-x') === '0') { box.close(); return; }
+      var c = $('[data-k=chat]', box.el).checked, d = $('[data-k=drawn]', box.el).checked;
+      if (!c && !d) { toast('至少選一種'); return; }
+      try { autoPaint(await AU.set({ on: true, chat: c, drawn: d })); } catch (x) { saveError(x); return; }
+      box.close(); toast('打開了，之後的新圖會收進來', { n: '以前的也收', go: impChat });
+    });
+  }
+  async function impChat() {
+    if (!AU || !(W && W.live)) { toast('從 WARMTH 主畫面打開相簿才拿得到聊天圖片'); return; }
+    var st = 'ask', halt = false, back = false;
+    var box = sheet('<h3>把以前的圖收進來</h3><div data-b></div>', { focus: false, onClose: function () { halt = true; } }), at = $('[data-b]', box.el);
+    function ask() {
+      st = 'ask';
+      at.innerHTML = '<p class="lead">從最新的聊天一路往回找，多久以前的都算。TA 傳的、TA 拍的會標「AI」。收過的不會重複' + (S.PR.cloud ? '；你開著雲端相簿，收進來的也會備份上去' : '') + '。</p>' +
+        '<div class="btns"><button class="pill" data-x="no">先不要</button><button class="pill pri" data-x="go">開始收</button></div>';
+    }
+    async function go() {
+      st = 'run'; halt = false;
+      at.innerHTML = '<p class="lead" role="status" aria-live="polite" data-p>正在找…</p><div class="btns"><button class="pill" data-x="stop">停下來</button></div>';
+      var r, err = '';
+      try { r = await AU.run({ all: true, back: back, chat: true, drawn: true, stopped: function () { return halt; }, progress: function (x) { var p = $('[data-p]', at); if (p) p.textContent = '已經收進 ' + x.got + ' 張，看過 ' + x.looked + ' 則有圖的訊息'; } }); }
+      catch (e) { err = e && e.message ? e.message : '讀不到聊天'; }
+      if (!box.el.isConnected) { if (r && r.got) toast(autoText(r)); return; }
+      st = 'done';
+      at.innerHTML = '<p class="lead" role="status">' + esc(err || (r.stopped ? '停下來了。已經' + (r.got ? '收進 ' + r.got + ' 張，都留著' : '看過一部分，還沒收到圖') + '。' : autoText(r) + '。')) + '</p>' +
+        (r && r.gone && !back ? '<p class="muted" style="font-size:13px;line-height:1.6;margin:0 2px 12px">有 ' + r.gone + ' 張是你以前從相簿刪掉的，這次沒有收。</p>' : '') +
+        '<div class="btns">' + (r && r.gone && !back ? '<button class="pill" data-x="back">也收回來</button>' : err || r.stopped || r.bad ? '<button class="pill" data-x="go">再試一次</button>' : '') + '<button class="pill pri" data-x="no">好</button></div>';
+    }
+    box.el.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-x]'); if (!b) return;
+      var x = b.getAttribute('data-x');
+      if (x === 'no') box.close(); else if (x === 'stop') halt = true; else if (st !== 'run') { back = x === 'back'; go(); }
+    });
+    ask();
   }
 
   // ---------- 角色自己拍的照片（後端 ai_photos；用使用者在「AI 設定 → 生圖」填的服務，只拍景物、不拍人臉） ----------
@@ -1106,7 +1138,7 @@
     if (!(W && W.live)) { toast('從 WARMTH 主畫面打開相簿才拿得到 TA 的照片'); return; }
     var c = charOf(id) || { id: id, name: 'TA' };
     toast('讀取 ' + c.name + ' 的照片…');
-    W.api('/api/characters/' + encodeURIComponent(id) + '/photos').then(function (l) {
+    knowAll().then(function () { return W.api('/api/characters/' + encodeURIComponent(id) + '/photos'); }).then(function (l) {
       l = (Array.isArray(l) ? l : []).filter(function (x) { return x && x.url && !have('chat:' + x.url); });
       if (!l.length) { toast(c.name + ' 沒有新的照片'); return; }
       var ok = 0;
@@ -1900,7 +1932,7 @@
       var ids = CTX[ctx] || [id]; openViewer(ids, ids.indexOf(id));
     },
     import: function (b) { importPick({ album: b.getAttribute('data-album') || '', kind: b.getAttribute('data-kind') || '', char: b.getAttribute('data-char') || '', priv: !!b.getAttribute('data-priv') }); },
-    impCam: impCamera, impChat: impChat, impClock: impClock,
+    impCam: impCamera, impChat: impChat, impClock: impClock, autoTog: autoToggle,
     cloudToggle: async function(){
       try{
         if(!S.PR.cloud)return await syncAlbum(true);
@@ -2371,12 +2403,14 @@
       return;
     }
     if (CL) { CL.onChange(function () { cloudPaint(); }); CL.auto(); }
+    setTimeout(function () { autoRun(true); }, 1200);
     // 照片頁只讀照片本身的標記。角色清單晚到時，保留圖片、按鈕和鍵盤焦點。
     loadChars().then(function () { if (S.CH.length && S.tab !== 'photos') renderTab(S.tab); });
     // 網址帶 #ai／#import／#album=… 直接打開
     var h = location.hash.slice(1);
     if (h === 'ai') aiSheet(); else if (h === 'import') importPick(); else if (/^album=/.test(h)) push('album:' + h.slice(6));
   }
+  if (W && W.onVisibility) { var auT = 0; W.onVisibility(function (on) { clearTimeout(auT); if (on && S.ready) auT = setTimeout(function () { autoRun(true); }, 1200); }); }
   var initial = loadAlbum(false);
   if (W && W.hold) W.hold(initial);
 })();

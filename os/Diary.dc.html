@@ -10,6 +10,7 @@
 <script src="bridge.js" data-page="Diary"></script>
 <script src="adapters.js"></script>
 <script src="lib/dc-runtime.js"></script>
+<script src="diary-vault.js"></script><!-- 密碼日記本的加密 -->
 <script src="ime/ime.js"></script><!-- 內建輸入法（注音、拼音、手寫、日文、韓文）：共用一份，接在下面的 KB_IME 那一行 -->
 </head>
 <body>
@@ -167,6 +168,17 @@ body{margin:0}
 .sub{font-size:12px;color:rgba(230,210,225,.65);text-align:center;margin-top:4px}
 .acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px}
 .acts>*{height:62px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:11px;font-weight:700;position:relative;overflow:hidden;cursor:pointer}
+.vlt{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin-top:8px;padding:9px 14px;border-radius:18px;text-align:left}
+.vlt>span{flex:1;min-width:0}
+.vlt b{display:block;font-size:14px;font-weight:700}
+.vlt small{display:block;margin-top:2px;font-size:12px;line-height:1.45;color:var(--wk-ink-2,rgba(230,210,225,.75))}
+.vnote{margin:10px 0 0;padding:12px 14px;border-radius:14px;background:var(--wk-surface-2,rgba(255,255,255,.07));font-size:13px;line-height:1.65;color:var(--wk-ink-2,rgba(240,225,235,.82))}
+.vnote b{color:var(--wk-ink,#FFF4FA)}
+.vnote ul{margin:6px 0 0;padding:0 0 0 18px}
+.vnote li{margin-top:4px}
+.vack{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin-top:6px;font-size:14px;font-weight:600;text-align:left}
+.vack i{flex:none;width:22px;height:22px;border-radius:7px;border:1.6px solid var(--wk-ink-3,rgba(255,255,255,.5));display:flex;align-items:center;justify-content:center;color:transparent}
+.vack[aria-checked="true"] i{background:var(--wk-btn,#FF4F9A);border-color:transparent;color:var(--wk-btn-ink,#fff)}
 .acts input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .shelfg{display:grid;grid-template-columns:1fr 1fr;gap:26px 14px;margin-top:22px;padding-bottom:10px}
 .slot{position:relative;padding-top:6px}
@@ -218,7 +230,7 @@ body{margin:0}
 .rings i{display:block;width:34px;height:12px;border-radius:7px;background:linear-gradient(180deg,#F4F4F8,#A8A8B8 55%,#E8E8F0);box-shadow:0 2px 3px rgba(0,0,0,.45),inset 0 1px 0 #fff}
 .stitch{position:absolute;left:40px;top:10px;bottom:10px;width:2px;background:repeating-linear-gradient(180deg,rgba(120,80,60,.55) 0 7px,rgba(0,0,0,0) 7px 12px);z-index:6;pointer-events:none}
 .band{position:absolute;left:330px;top:0;bottom:0;width:10px;border-radius:3px;z-index:7;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2),2px 0 4px rgba(0,0,0,.3);pointer-events:none}
-.rbn{position:absolute;right:30px;top:-8px;width:12px;height:520px;border-radius:0 0 2px 2px;clip-path:polygon(0 0,100% 0,100% 100%,50% 96%,0 100%);z-index:7;pointer-events:none;box-shadow:inset -2px 0 0 rgba(0,0,0,.15)}
+.rbn{position:absolute;left:348px;top:-8px;width:12px;height:520px;border-radius:0 0 2px 2px;clip-path:polygon(0 0,100% 0,100% 100%,50% 96%,0 100%);z-index:7;pointer-events:none;box-shadow:inset -2px 0 0 rgba(0,0,0,.15)}
 .chm{position:absolute;left:4px;top:-2px;width:28px;height:28px;z-index:8;pointer-events:none;filter:drop-shadow(0 3px 2px rgba(0,0,0,.45));animation:sway 3.5s ease-in-out infinite;transform-origin:50% 0}
 @keyframes sway{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
 .surf{position:absolute;inset:0;touch-action:none;overflow:hidden;border-radius:2px 12px 12px 2px}
@@ -445,13 +457,14 @@ body{margin:0}
       <button class="gl" sc-camel-on-click="{{sh.mood}}"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"></path></svg>心情月曆</button>
       <label class="gl"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"></path></svg>匯入專案<input type="file" accept=".json,application/json" sc-camel-on-change="{{sh.onImp}}" aria-label="匯入手帳專案檔"></label>
     </div>
+    <button class="vlt gl" sc-camel-on-click="{{sh.newVault}}"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4M12 15v2"></path></svg><span><b>新的密碼日記本</b><small>6 位數密碼，內容加密存放，所有 AI 都讀不到</small></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 6l6 6-6 6"></path></svg></button>
     <div class="lab labc" style="margin-top: 22px"><span>我的收藏書架</span><span class="wk-num">{{sh.cnt}} 本</span></div>
     <sc-if value="{{sh.smp.on}}" hint-placeholder-val="{{false}}"><div class="dsmp gl" role="group" aria-label="範例手帳"><span style="flex: 1; min-width: 0"><b>{{sh.smp.t}}</b>{{sh.smp.d}}</span><button class="btn" sc-camel-on-click="{{sh.smp.go}}">清除範例</button></div></sc-if>
     <div class="shelfg">
       <sc-for list="{{sh.books}}" as="x" hint-placeholder-count="4"><div class="slot">
         <button class="{{x.cls}}" sc-camel-on-click="{{x.go}}" aria-label="{{x.lbl}}">
           <span class="pg"></span>
-          <span class="cv" style="background: {{x.cover}}; color: {{x.ink}}; font-family: {{x.font}}"><span class="sp"></span><span class="lbl"></span><span class="tt">{{x.title}}</span><span class="ct">{{x.cat}}</span><sc-if value="{{x.locked}}" hint-placeholder-val="{{false}}"><span class="lk"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4"></path></svg></span></sc-if></span>
+          <span class="cv" style="background: {{x.cover}}; color: {{x.ink}}; font-family: {{x.font}}"><span class="sp"></span><span class="lbl"></span><span class="tt">{{x.title}}</span><span class="ct">{{x.cat}}</span><sc-if value="{{x.locked}}" hint-placeholder-val="{{false}}"><span class="lk" title="{{x.lkT}}"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4"></path></svg></span></sc-if></span>
           <span class="rb" style="background: {{x.ribbon}}"></span>
           <svg class="chm" sc-camel-view-box="0 0 24 24" aria-hidden="true"><path sc-camel-d="{{x.charm}}" fill="{{x.acc}}" stroke="#fff" stroke-width="1.4" paint-order="stroke"></path></svg>
         </button>
@@ -580,7 +593,7 @@ body{margin:0}
     <div class="hs ns" data-wk-capsule="di-imp" style="margin-top: 10px"><sc-for list="{{s2.imps}}" as="x" hint-placeholder-count="5"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
     <sc-for list="{{s2.impList}}" as="x" hint-placeholder-count="2"><button class="imp" sc-camel-on-click="{{x.go}}"><span style="flex: 1; min-width: 0"><b>{{x.title}}</b><small>{{x.sub}}</small></span><small style="flex: none">{{x.line}}</small></button></sc-for>
     <sc-if value="{{s2.noImp}}" hint-placeholder-val="{{false}}"><div class="note">{{s2.noImpT}}</div><sc-if value="{{s2.impMusic}}" hint-placeholder-val="{{false}}"><a class="btn" href="Music.dc.html" style="margin-top: 10px; height: 44px">打開音樂</a></sc-if></sc-if></div></sc-if>
-  <sc-if value="{{s2.export}}" hint-placeholder-val="{{false}}"><div class="sheet" role="dialog" aria-label="匯出與備份"><div class="grab"></div><div class="sht">匯出與備份</div><div class="shs">PNG 只是一張圖片；可編輯的專案檔會完整保存圖層、筆跡、物件位置與素材，之後可以重新匯入繼續編輯。</div>
+  <sc-if value="{{s2.export}}" hint-placeholder-val="{{false}}"><div class="sheet" role="dialog" aria-label="匯出與備份"><div class="grab"></div><div class="sht">匯出與備份</div><div class="shs">PNG 只是一張圖片；可編輯的專案檔會完整保存圖層、筆跡、物件位置與素材，之後可以重新匯入繼續編輯。</div><sc-if value="{{s2.expV}}" hint-placeholder-val="{{false}}"><div class="vnote" style="margin-bottom: 6px">匯出的圖片和專案檔<b>沒有加密</b>，拿到檔案的人都看得到內容。</div></sc-if>
     <button class="sact" sc-camel-on-click="{{s2.png}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4M15 9h.01"></path></svg><span style="flex: 1">匯出這一頁為 PNG</span></button>
     <button class="sact" sc-camel-on-click="{{s2.json}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M5 3h11l3 3v15H5zM8 3v5h7M8 21v-7h8v7"></path></svg><span style="flex: 1">下載可編輯的手帳專案檔</span></button>
     <button class="sact" sc-camel-on-click="{{s2.saveV}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2"></path></svg><span style="flex: 1">存成一個版本</span></button>
@@ -593,9 +606,10 @@ body{margin:0}
     <button class="sact" sc-camel-on-click="{{s2.deco}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M5 4h10l4 4v12H5zM15 4v4h4M9 13a1 1 0 1 0 0-.01M14 16c-1 1-3 1-4 0"></path></svg><span style="flex: 1">點綴：在空白角落建議幾張主題貼紙</span></button></div></sc-if>
   <sc-if value="{{s2.bmenu}}" hint-placeholder-val="{{false}}"><div class="sheet" role="dialog" aria-label="手帳選項"><div class="grab"></div><div class="sht">{{s2.bm.title}}</div>
     <sc-if value="{{s2.bm.inBook}}" hint-placeholder-val="{{false}}"><button class="sact" sc-camel-on-click="{{s2.bm.exp}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M5 3h11l3 3v15H5zM8 3v5h7M8 21v-7h8v7"></path></svg><span style="flex: 1">匯出與備份</span></button><button class="sact" sc-camel-on-click="{{s2.bm.mood}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"></path></svg><span style="flex: 1">心情月曆</span></button></sc-if>
+    <sc-if value="{{s2.bm.canLock}}" hint-placeholder-val="{{false}}"><button class="sact" sc-camel-on-click="{{s2.bm.lock}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4M12 15v2"></path></svg><span style="flex: 1">現在鎖上</span></button></sc-if>
     <sc-if value="{{isShelf}}" hint-placeholder-val="{{true}}"><button class="sact" sc-camel-on-click="{{s2.bm.open}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5"></path></svg><span style="flex: 1">打開</span></button></sc-if>
-    <button class="sact" sc-camel-on-click="{{s2.bm.cover}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3"></path></svg><span style="flex: 1">編輯封面與設定</span></button>
-    <button class="sact" sc-camel-on-click="{{s2.bm.dup}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 9h11v11H9zM5 15H4V4h11v1"></path></svg><span style="flex: 1">複製這本手帳</span></button>
+    <button class="sact" sc-camel-on-click="{{s2.bm.cover}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3"></path></svg><span style="flex: 1">{{s2.bm.coverT}}</span></button>
+    <sc-if value="{{s2.bm.canDup}}" hint-placeholder-val="{{true}}"><button class="sact" sc-camel-on-click="{{s2.bm.dup}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 9h11v11H9zM5 15H4V4h11v1"></path></svg><span style="flex: 1">複製這本手帳</span></button></sc-if>
     <button class="sact dan" sc-camel-on-click="{{s2.bm.del}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg><span style="flex: 1">刪除</span></button></div></sc-if>
   <sc-if value="{{s2.cover}}" hint-placeholder-val="{{false}}"><div class="sheet tall" role="dialog" aria-label="封面工作室"><div class="grab"></div><div class="sht">封面工作室</div>
     <div class="cvp" style="background: {{s2.cv.prev.bg}}; color: {{s2.cv.prev.ink}}; font-family: {{s2.cv.prev.font}}; margin-top: 12px"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: 14px; background: linear-gradient(90deg, rgba(0,0,0,.3), rgba(255,255,255,.12) 60%, rgba(0,0,0,.18))"></span><span style="position: absolute; left: 22px; right: 14px; top: 22px; bottom: 50px; border-radius: 10px; border: 1.5px dashed rgba(255,255,255,.6)"></span><b style="position: absolute; left: 30px; right: 18px; top: 36px; font-size: 18px; line-height: 1.3">{{s2.cv.prev.title}}</b><small style="position: absolute; left: 30px; right: 18px; bottom: 20px; font-size: 11px; letter-spacing: .1em; opacity: .8">{{s2.cv.prev.sub}}</small><span style="position: absolute; right: 26px; top: -4px; width: 10px; height: 230px; background: {{s2.cv.prev.ribbon}}; clip-path: polygon(0 0,100% 0,100% 100%,50% 94%,0 100%)"></span><svg sc-camel-view-box="0 0 24 24" width="28" height="28" style="position: absolute; left: -2px; top: 70px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.4))" aria-hidden="true"><path sc-camel-d="{{s2.cv.prev.charm}}" fill="#fff" stroke="rgba(0,0,0,.2)" stroke-width=".8"></path></svg></div>
@@ -605,10 +619,17 @@ body{margin:0}
     <div class="lab">吊飾</div><div class="hs ns" data-wk-capsule="di-charm"><sc-for list="{{s2.cv.charms}}" as="x" hint-placeholder-count="10"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}" aria-label="吊飾"><svg width="16" height="16" sc-camel-view-box="0 0 24 24" aria-hidden="true"><path sc-camel-d="{{x.p}}" fill="currentColor"></path></svg></button></sc-for></div>
     <div class="lab">裝訂</div><div class="hs ns" data-wk-capsule="di-bind"><sc-for list="{{s2.cv.binds}}" as="x" hint-placeholder-count="3"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div>
     <sc-if value="{{s2.cv.isNew}}" hint-placeholder-val="{{true}}"><div class="lab">第一頁模板</div><div class="hs ns" data-wk-capsule="di-tpl" style="flex-wrap: wrap"><sc-for list="{{s2.cv.tpls}}" as="x" hint-placeholder-count="10"><button class="chip" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-for></div></sc-if>
-    <div class="trow" style="margin-top: 10px"><span>私人手帳<small>打開前要輸入 4 位數字密碼（只是隱私遮罩，存在這台裝置）</small></span><button class="tg" role="switch" aria-checked="{{s2.cv.priv}}" sc-camel-on-click="{{s2.cv.togPriv}}" aria-label="私人手帳"></button></div>
-    <sc-if value="{{s2.cv.isPriv}}" hint-placeholder-val="{{false}}"><input class="tin" value="{{s2.cv.pin}}" sc-camel-on-input="{{s2.cv.onPin}}" placeholder="4 位數字密碼" inputmode="numeric" aria-label="密碼"></sc-if>
-    <button class="btn pri" sc-camel-on-click="{{s2.cv.save}}" style="width: 100%; margin-top: 14px">儲存</button></div></sc-if>
-  <sc-if value="{{s2.pin}}" hint-placeholder-val="{{false}}"><div class="sheet" role="dialog" aria-label="輸入密碼"><div class="grab"></div><div class="sht" style="text-align: center">《{{s2.pinFor}}》</div><div class="shs" style="text-align: center">這是私人手帳，請輸入密碼</div><sc-if value="{{s2.pinSmp}}" hint-placeholder-val="{{false}}"><div class="shs" style="text-align: center">這本是 App 附的範例，密碼是 0000</div></sc-if>
+    <div class="trow" style="margin-top: 10px"><span>密碼日記本<small>6 位數密碼，內容加密存放，所有 AI 都讀不到</small></span><button class="tg" role="switch" aria-checked="{{s2.cv.priv}}" sc-camel-on-click="{{s2.cv.togPriv}}" aria-label="密碼日記本"></button></div>
+    <sc-if value="{{s2.cv.off}}" hint-placeholder-val="{{false}}"><div class="vnote">儲存後就沒有密碼了，內容會恢復成沒有加密的樣子。</div></sc-if>
+    <sc-if value="{{s2.cv.keep}}" hint-placeholder-val="{{false}}"><div class="vnote">{{s2.cv.keepT}}</div><button class="btn" sc-camel-on-click="{{s2.cv.chg}}" style="width: 100%; height: 44px; margin-top: 8px">{{s2.cv.chgT}}</button></sc-if>
+    <sc-if value="{{s2.cv.set}}" hint-placeholder-val="{{false}}">
+      <input class="tin" type="password" value="{{s2.cv.p1}}" sc-camel-on-input="{{s2.cv.onP1}}" placeholder="設定 6 位數密碼" inputmode="numeric" sc-camel-auto-complete="new-password" sc-camel-max-length="6" aria-label="6 位數密碼" style="height: 46px; margin-top: 8px; font-size: 16px">
+      <input class="tin" type="password" value="{{s2.cv.p2}}" sc-camel-on-input="{{s2.cv.onP2}}" placeholder="再輸入一次" inputmode="numeric" sc-camel-auto-complete="new-password" sc-camel-max-length="6" aria-label="再輸入一次密碼" style="height: 46px; margin-top: 8px; font-size: 16px">
+      <div class="vnote"><b>設定之前先知道</b><ul><li><b>忘記密碼就救不回來。</b>密碼不會存在任何地方，沒有重設，也沒有後門。</li><li>每一頁都用這組密碼加密。角色、助理、記憶和搜尋都讀不到，備份檔和雲端存檔裡也是加密的。</li><li>書名、封面、分類、頁數會露在書架上，別把秘密寫在書名。</li><li>6 位數擋得住旁人和所有 AI，擋不住拿到你整份資料、專門花時間硬試的人。</li></ul></div>
+      <button class="vack" role="checkbox" aria-checked="{{s2.cv.ack}}" sc-camel-on-click="{{s2.cv.togAck}}"><i><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></i><span>我知道忘記密碼就救不回來</span></button>
+    </sc-if>
+    <button class="btn pri" sc-camel-on-click="{{s2.cv.save}}" style="width: 100%; margin-top: 14px" disabled="{{s2.cv.busy}}">{{s2.cv.saveT}}</button></div></sc-if>
+  <sc-if value="{{s2.pin}}" hint-placeholder-val="{{false}}"><div class="sheet" role="dialog" aria-label="輸入密碼"><div class="grab"></div><div class="sht" style="text-align: center">《{{s2.pinFor}}》</div><div class="shs" style="text-align: center" aria-live="polite">{{s2.pinHint}}</div><sc-if value="{{s2.pinSmp}}" hint-placeholder-val="{{false}}"><div class="shs" style="text-align: center">這本是 App 附的範例，密碼是 0000</div></sc-if>
     <div class="pin"><sc-for list="{{s2.pinDots}}" as="x" hint-placeholder-count="4"><i aria-pressed="{{x.on}}"></i></sc-for></div>
     <div class="pad"><sc-for list="{{s2.keys}}" as="x" hint-placeholder-count="12"><sc-if value="{{x.blank}}" hint-placeholder-val="{{false}}"><span></span></sc-if><sc-if value="{{x.real}}" hint-placeholder-val="{{true}}"><button sc-camel-on-click="{{x.go}}">{{x.n}}</button></sc-if></sc-for></div></div></sc-if>
   <sc-if value="{{s2.props}}" hint-placeholder-val="{{false}}"><div class="sheet" role="dialog" aria-label="物件屬性"><div class="grab"></div><div class="sht">{{s2.pr.n}}</div>
@@ -632,7 +653,7 @@ body{margin:0}
     <div class="g3" style="margin-top: 12px"><sc-for list="{{md.pick.moods}}" as="x" hint-placeholder-count="6"><button class="tile" aria-pressed="{{x.on}}" sc-camel-on-click="{{x.go}}" style="gap: 8px; font-size: 13px; font-weight: 800"><i style="width: 14px; height: 14px; border-radius: 50%; background: {{x.c}}"></i>{{x.n}}</button></sc-for></div>
     <input class="tin" style="margin-top: 10px" value="{{md.pick.note}}" sc-camel-on-input="{{md.pick.onNote}}" placeholder="想記下的一句話（可留空）" aria-label="心情備註">
     <div style="display: flex; gap: 8px; margin-top: 12px"><button class="btn" sc-camel-on-click="{{md.pick.clear}}">清除</button><span style="flex: 1"></span><button class="btn pri" sc-camel-on-click="{{md.pick.save}}">記下</button></div></div></sc-if>
-  <sc-if value="{{cf.on}}" hint-placeholder-val="{{false}}"><div class="shbk" style="z-index: 89" sc-camel-on-click="{{cf.no}}"></div><div class="cfb" role="alertdialog" aria-label="確認"><div style="font-size: 14px; line-height: 1.65">{{cf.text}}</div><div style="display: flex; gap: 8px; margin-top: 16px"><button class="btn" sc-camel-on-click="{{cf.no}}" style="flex: 1">取消</button><button class="btn dan" sc-camel-on-click="{{cf.ok}}" style="flex: 1">確定</button></div></div></sc-if>
+  <sc-if value="{{cf.on}}" hint-placeholder-val="{{false}}"><div class="shbk" style="z-index: 89" sc-camel-on-click="{{cf.no}}"></div><div class="cfb" role="alertdialog" aria-label="確認"><div style="font-size: 14px; line-height: 1.65">{{cf.text}}</div><div style="display: flex; gap: 8px; margin-top: 16px"><button class="btn" sc-camel-on-click="{{cf.no}}" style="flex: 1">取消</button><button class="{{cf.cls}}" sc-camel-on-click="{{cf.ok}}" style="flex: 1">{{cf.yes}}</button></div></div></sc-if>
   <div role="status" aria-live="polite" class="toast" style="opacity: {{toast.op}}; transform: translateX(-50%) translateY({{toast.y}}px)">{{toast.t}}</div>
 
 <sc-if value="{{kb.on}}" hint-placeholder-val="{{false}}"><div id="kbroot" class="{{kb.cls}}" data-no-press="" role="group" aria-label="WARMTH 鍵盤 · {{kb.name}}" style="height: {{kb.h}}px; background: {{kb.base}}; color: {{kb.ink}}; font-family: {{kb.font}}">
@@ -766,7 +787,7 @@ class Component extends DCLogic {
   KB_DEF = { v: 1, skin: 'midnight', ov: {}, app: {}, mine: [], fx: true, snd: true, pet: true, vib: false, vol: 55, low: false, rm: false, learn: true, hand: '', tools: { clip: 1, kao: 1, phr: 1, skin: 1, nat: 1 }, auto: false, autoDay: 'pearl', autoNight: 'midnight', recent: [], fav: [], clips: [], phrases: null, hist: [] };
   kbLoad() { let c = null; try { c = JSON.parse(window.localStorage.getItem('warmth.kb') || 'null'); } catch (e) {} return Object.assign({}, this.KB_DEF, c && c.v === 1 ? c : {}); }
   kbSave(c) { try { window.localStorage.setItem('warmth.kb', JSON.stringify(c)); } catch (e) {} }
-  kbCfg(patch) { this.setState((s) => { const kbc = Object.assign({}, s.kbc, patch); this.kbSave(kbc); return { kbc }; }); }
+  kbCfg(patch) { this.setState((s) => { const kbc = Object.assign({}, s.kbc, patch); this.kbSave(kbc._learn === undefined ? kbc : Object.assign({}, kbc, { learn: kbc._learn, _learn: undefined })); return { kbc }; }); }
   kbSkinId(app) { const c = this.state.kbc || {}; if (app && c.app && c.app[app] && this.kbHas(c.app[app])) return c.app[app]; if (c.auto) { const h = new Date().getHours(); return h >= 7 && h < 19 ? c.autoDay : c.autoNight; } return c.skin; }
   kbHas(id) { return this.KB_SKINS.some((x) => x[0] === id) || ((this.state.kbc || this.KB_DEF || {}).mine || []).some((x) => x.id === id); }
   kbRow(id) {
@@ -888,8 +909,8 @@ class Component extends DCLogic {
   kbNative(on) { this.setState((s) => ({ kb: Object.assign({}, s.kb, { native: on, panel: '' }) })); if (on) setTimeout(() => { try { const el = document.getElementById(this.KB_INPUT || 'kbnat'); if (el) el.focus(); } catch (e) {} }, 60); }
   kbKao(t) { this.kbIns(t); const recent = [t].concat(((this.state.kbc || this.KB_DEF || {}).recent || []).filter((x) => x !== t)).slice(0, 12); this.kbCfg({ recent, lastKao: t }); }
   kbFav() { const c = this.state.kbc, t = c.lastKao; if (!t) return; const fav = (c.fav || []).indexOf(t) >= 0 ? c.fav.filter((x) => x !== t) : [t].concat(c.fav || []).slice(0, 24); this.kbCfg({ fav }); }
-  kbClipAdd() { const t = (this.kbGet().t || '').trim(); if (!t) return; const clips = [t].concat(((this.state.kbc || this.KB_DEF || {}).clips || []).filter((x) => x !== t)).slice(0, 12); this.kbCfg({ clips }); if (this.toastMsg) this.toastMsg('已存入鍵盤剪貼簿'); }
-  kbPhraseAdd() { const t = (this.kbGet().t || '').trim(); if (!t) return; const ph = (this.state.kbc || this.KB_DEF || {}).phrases || this.KB_PHRASES.slice(); if (ph.indexOf(t) < 0) this.kbCfg({ phrases: [t].concat(ph).slice(0, 20) }); if (this.toastMsg) this.toastMsg('已加入常用語'); }
+  kbClipAdd() { if (this.vaultOpen()) { this.toastMsg('密碼日記本裡的字不會存進鍵盤'); return; } const t = (this.kbGet().t || '').trim(); if (!t) return; const clips = [t].concat(((this.state.kbc || this.KB_DEF || {}).clips || []).filter((x) => x !== t)).slice(0, 12); this.kbCfg({ clips }); if (this.toastMsg) this.toastMsg('已存入鍵盤剪貼簿'); }
+  kbPhraseAdd() { if (this.vaultOpen()) { this.toastMsg('密碼日記本裡的字不會存進鍵盤'); return; } const t = (this.kbGet().t || '').trim(); if (!t) return; const ph = (this.state.kbc || this.KB_DEF || {}).phrases || this.KB_PHRASES.slice(); if (ph.indexOf(t) < 0) this.kbCfg({ phrases: [t].concat(ph).slice(0, 20) }); if (this.toastMsg) this.toastMsg('已加入常用語'); }
   kbPetTap() { this.kbPetSet('tap', 900); }
   kbVals(app, W, opts) {
     const s = this.state, k = s.kb, c = s.kbc || this.KB_DEF || {}, o = opts || {}, sk = this.kbSkin(o.id || this.kbSkinId(app)), rows = this.kbLayout(), WW = W || 390, hand = c.hand === 'l' || c.hand === 'r' ? c.hand : '', Wk = hand ? Math.round(WW * 0.84) : WW, off = hand === 'r' ? WW - Wk : 0, geo = this.kbGeo(rows, sk, Wk);
@@ -937,7 +958,7 @@ class Component extends DCLogic {
     ['gothic', '復古哥德', 'repeating-linear-gradient(45deg,rgba(255,255,255,.03) 0 2px,rgba(255,255,255,0) 2px 6px),linear-gradient(160deg,#2A1A22,#0E080C)', '#7A2A3A', '#E8D0B0', '#C8A060', "'Noto Serif TC',serif", 'vintage', 'cross'],
     ['pixel', '像素藝術', 'linear-gradient(rgba(255,255,255,.08) 2px,rgba(0,0,0,0) 2px) 0 0/8px 8px,linear-gradient(90deg,rgba(255,255,255,.08) 2px,rgba(0,0,0,0) 2px) 0 0/8px 8px,linear-gradient(160deg,#3A3A8A,#1A1A4A)', '#FF6FAF', '#FFFFFF', '#FF6FAF', "'Silkscreen',monospace", 'cotton', 'pxheart']
   ];
-  CATS = ['生活日記', '心情記錄', '私人手帳', '夢境收藏', '旅行相冊', '學習筆記', '音樂收藏', '城市探索'];
+  CATS = ['密碼日記本', '生活日記', '心情記錄', '私人手帳', '夢境收藏', '旅行相冊', '學習筆記', '音樂收藏', '城市探索'];
   // 紙張 [id, 名稱, 背景, 預設參數 {rough, absorb, trans, gloss, soft, emboss, age}]
   PAPERS = [
     ['washi', '日式和紙', 'radial-gradient(rgba(140,120,90,.06) 1px,rgba(0,0,0,0) 1.4px) 0 0/5px 5px,repeating-linear-gradient(83deg,rgba(150,130,100,.05) 0 1px,rgba(0,0,0,0) 1px 9px),#FBF7EE', { rough: 35, absorb: 55, trans: 12, gloss: 5, soft: 70, emboss: 0, age: 5 }],
@@ -996,7 +1017,7 @@ class Component extends DCLogic {
   SEALS = [['#B0283A', '酒紅'], ['#C89A3A', '金色'], ['#2A3A6A', '深藍'], ['#E890B0', '粉紅'], ['#3A6A4A', '墨綠']];
   FONTS = [["'LXGW WenKai TC','Zen Maru Gothic',serif", '手寫楷'], ["'Zen Maru Gothic',sans-serif", '圓體'], ["'Noto Serif TC',serif", '明體'], ["'Caveat',cursive", 'Caveat'], ["'Cormorant Garamond',serif", '古典'], ["'Silkscreen',monospace", '像素']];
   MOODS = [['calm', '平靜', '#9DAEDB'], ['happy', '開心', '#FFC98A'], ['miss', '想念', '#DDA1B7'], ['tired', '疲憊', '#A0A6BC'], ['spark', '雀躍', '#A8E0A0'], ['blue', '低落', '#7F9AD0']];
-  TPLS = [['blank', '空白頁'], ['daily', '生活日記'], ['week', '週間計畫'], ['mood', '心情記錄'], ['travel', '旅行相冊'], ['music', '音樂收藏'], ['city', '城市探索'], ['dream', '夢境日記'], ['ootd', '穿搭手帳'], ['study', '學習筆記']];
+  TPLS = [['write', '長文日記'], ['blank', '空白頁'], ['daily', '生活日記'], ['week', '週間計畫'], ['mood', '心情記錄'], ['travel', '旅行相冊'], ['music', '音樂收藏'], ['city', '城市探索'], ['dream', '夢境日記'], ['ootd', '穿搭手帳'], ['study', '學習筆記']];
   // ================= WARMTH Sweet Diary · state, books, pages, items =================
   timers = [];
   KB_INPUT = 'kbnat';
@@ -1012,13 +1033,101 @@ class Component extends DCLogic {
   lsGet(k) { try { const l = this.ls(); return l ? JSON.parse(l.getItem(k) || 'null') : null; } catch (e) { return null; } }
   toastMsg(t) { this.setState({ toast: t }); clearTimeout(this._tt); this._tt = this.later(2300, () => this.setState({ toast: null })); }
   uid(p) { this._u = (this._u || 0) + 1; return (p || 'i') + Date.now().toString(36) + this._u; }
-  componentDidMount() { this._clk = setInterval(() => this.setState({ now: Date.now() }), 60000); }
-  componentWillUnmount() { clearInterval(this._clk); this.timers.forEach(clearTimeout); clearTimeout(this._kbpt); clearTimeout(this._kbslp); }
+  componentDidMount() {
+    this._clk = setInterval(() => this.setState({ now: Date.now() }), 60000);
+    this._vis = () => this.onHide(document.hidden);
+    document.addEventListener('visibilitychange', this._vis);
+    const W = window.WOS;
+    if (W && W.onVisibility) this._offVis = W.onVisibility((on) => this.onHide(!on || document.hidden));
+    if (W && W.onOwnerChange) W.onOwnerChange(() => { this._vk = {}; this.setState((s) => ({ view: 'shelf', bid: '', sheet: '', cv: null, txt: '', hist: {}, fut: {}, data: this.shut(s.data) })); });
+    this.later(400, () => this.hashOldPins());
+  }
+  // 在書架上解開（改封面）又沒有真的打開：關掉那張單子就鎖回去
+  componentDidUpdate() { const s = this.state; if (this._rlk || s.view === 'book' || s.sheet || s.cf || s.opening || !Object.keys(this._vk).length) return; this._rlk = this.later(1200, () => { this._rlk = 0; const n = this.state; if (n.view !== 'book' && !n.sheet && !n.cf && !n.opening) Object.keys(this._vk).forEach((id) => this.lockBook(id, true)); }); }
+  componentWillUnmount() { document.removeEventListener('visibilitychange', this._vis); if (typeof this._offVis === 'function') this._offVis(); this._vk = {}; this.markPrivate(false); clearInterval(this._clk); this.timers.forEach(clearTimeout); clearTimeout(this._kbpt); clearTimeout(this._kbslp); }
   // ---------- persistence ----------
   loadData() { const sv = this.lsGet('warmth.diary'); if (sv && sv.v === 1 && Array.isArray(sv.books)) return this.markLegacySamples(Object.assign({ moods: {}, favs: [] }, sv)); return this.seed(); }
-  persist() {
-    clearTimeout(this._svT); this.setState({ saved: 'saving' });
-    this._svT = this.later(600, () => { try { const l = this.ls(); if (l) l.setItem('warmth.diary', JSON.stringify(this.state.data)); this.setState({ saved: 'saved' }); } catch (e) { this.setState({ saved: 'full' }); this.toastMsg('裝置空間不夠，這次的變更沒存到（照片太多時容易發生）'); } });
+  persist() { clearTimeout(this._svT); this.setState({ saved: 'saving' }); this._svT = this.later(600, () => { this.flush(); }); }
+  // 寫進這台裝置。有打開的密碼日記本時先加密再寫（一次一個，照順序）；其他時候跟以前一樣馬上寫
+  flush() {
+    clearTimeout(this._svT);
+    if (!this._svBusy && !this.state.data.books.some((b) => b.vault && this._vk[b.id])) return Promise.resolve(this.writeOut(this.state.data));
+    this._svBusy = (this._svBusy || 0) + 1;
+    this._svQ = (this._svQ || Promise.resolve()).then(async () => {
+      try { return this.writeOut(await this.sealed(this.state.data)); }
+      catch (e) { this.setState({ saved: 'full' }); this.toastMsg('加密沒有成功，這次的變更還沒存。先別關，再改一下會重試'); return false; }
+      finally { this._svBusy--; }
+    });
+    return this._svQ;
+  }
+  // 最後一道：這次解開過、手上又沒有金鑰的，只准帶著密文出去，解開的內容不能寫進硬碟
+  _seen = {};
+  shut(d) { const bare = (b) => b.vault && !this._vk[b.id] && this._seen[b.id] && ((b.pages || []).length || (b.versions || []).length); return d.books.some(bare) ? Object.assign({}, d, { books: d.books.map((b) => (bare(b) ? Object.assign({}, b, { pages: [], versions: [] }) : b)) }) : d; }
+  writeOut(d) {
+    d = this.shut(d);
+    try { const l = this.ls(); if (l) l.setItem('warmth.diary', JSON.stringify(d)); this.setState({ saved: 'saved' }); return true; } catch (e) { this.setState({ saved: 'full' }); this.toastMsg('裝置空間不夠，這次的變更沒存到（照片太多時容易發生）'); return false; }
+  }
+  // ---------- 密碼日記本（os/diary-vault.js） ----------
+  //   book.vault＝密文；pages、versions 在硬碟上永遠是空的，np 記頁數給書架用。
+  //   打開時才解到這一頁的記憶體（this._vk＝金鑰和上次加密的那一份），回書架、離開超過一分鐘就鎖上丟掉。
+  //   舊版程式看到的是一本打不開的私人手帳，原樣留著，不會寫壞。
+  _vk = {};
+  vaultOpen() { const b = this.state && this.state.view === 'book' ? this.book() : null; return !!(b && b.vault); }
+  async sealed(d) {
+    const books = [];
+    for (const b of d.books) {
+      const k = b.vault && this._vk[b.id];
+      if (!k) { books.push(b); continue; }
+      if (!k.out || k.pages !== b.pages || k.vers !== b.versions) { const pages = b.pages, vers = b.versions, out = await window.WarmthDiaryVault.seal(k.k, { pages, versions: vers || [] }); k.out = out; k.pages = pages; k.vers = vers; }
+      books.push(Object.assign({}, b, { pages: [], versions: [], pin: '', np: b.pages.length, vault: k.out }));
+    }
+    return Object.assign({}, d, { books });
+  }
+  markPrivate(on) { try { document.documentElement.toggleAttribute('data-yw-private', !!on); } catch (e) { /* 略過 */ } }   // yw-screen.js：開著的時候不讓 TA 看這個畫面
+  async lockBook(id, quiet) {
+    if (!this._vk[id] || this._locking) return;
+    this._locking = true;
+    try {
+      if (this.state.kbT) this.doneText();
+      if (this.state.cv && this.state.cv.id === id) this.setState({ sheet: '', cv: null });   // 設定那張單子一起收，免得拿鎖上的空殼去存
+      if (this.state.view === 'book' && this.state.bid === id) this.setState({ view: 'shelf', bid: '', sel: [], sheet: '', cv: null, cf: null, tool: 'hand', kbT: '', kb: Object.assign({}, this.state.kb, { on: false }) });
+      await new Promise((ok) => setTimeout(ok, 30));   // 等這次的 setState 落地
+      const ok = await this.flush(), k = this._vk[id], b = this.book(id);
+      if (!k || !b) { delete this._vk[id]; return; }
+      if (!k.out || k.pages !== b.pages) return;   // 還沒加密成功：不丟，免得把你寫的弄丟
+      const drop = (o) => { const r = {}; Object.keys(o).forEach((x) => { if (x.indexOf(id + ':') !== 0) r[x] = o[x]; }); return r; }, un = Object.assign({}, this.state.unlocked); delete un[id];
+      const out = k.out, np = b.pages.length;
+      this.setState((s) => ({ unlocked: un, txt: '', hist: drop(s.hist), fut: drop(s.fut), data: Object.assign({}, s.data, { books: s.data.books.map((x) => (x.id === id ? Object.assign({}, x, { pages: [], versions: [], np, vault: out }) : x)) }) }));
+      delete this._vk[id];
+      if (!quiet) this.toastMsg(ok ? '鎖好了' : '鎖好了，但裝置空間不夠，這次的變更沒存到');
+    } finally { this._locking = false; this.kbLoud(); this.markPrivate(Object.keys(this._vk).length > 0); }
+  }
+  onHide(hidden) {
+    const open = Object.keys(this._vk);
+    clearTimeout(this._lkT);
+    if (hidden) { if (open.length) { this._hidAt = this._hidAt || Date.now(); this.flush(); this._lkT = setTimeout(() => open.forEach((id) => this.lockBook(id, true)), 60000); } return; }
+    const away = this._hidAt ? Date.now() - this._hidAt : 0; this._hidAt = 0;
+    if (open.length && away > 60000) { open.forEach((id) => this.lockBook(id, true)); this.toastMsg('離開了一陣子，密碼日記本已經鎖上'); }
+  }
+  kbHush(kbc) { return !kbc || kbc._learn !== undefined ? kbc : Object.assign({}, kbc, { _learn: kbc.learn !== false, learn: false }); }   // 開著的時候鍵盤不學裡面的字，鎖上再恢復
+  kbLoud() { if (!Object.keys(this._vk).length) this.setState((s) => (s.kbc && s.kbc._learn !== undefined ? { kbc: Object.assign({}, s.kbc, { learn: s.kbc._learn, _learn: undefined }) } : {})); }
+  vaultReady(id, k, data) {   // 解開了：放進記憶體
+    const b = this.book(id); if (!b) return;
+    const left = Array.isArray(b.pages) ? b.pages : [], pages = left.length ? data.pages.concat(left) : data.pages;   // 理論上硬碟那份是空的；萬一有就接在後面，不丟
+    this._seen[id] = true;
+    this._vk[id] = left.length ? { k } : { k, out: b.vault, pages, vers: data.versions };
+    this.markPrivate(true);
+    this.setState((s) => ({ unlocked: Object.assign({}, s.unlocked, { [id]: true }), kbc: this.kbHush(s.kbc), data: Object.assign({}, s.data, { books: s.data.books.map((x) => (x.id === id ? Object.assign({}, x, { pages, versions: data.versions }) : x)) }) }));
+  }
+  // 以前的 4 位數密碼是明文存的：換成加鹽的雜湊，密碼照舊能開。這台不能算雜湊時先不動，不會害你打不開
+  async hashOldPins() {
+    const V = window.WarmthDiaryVault; if (!V || !V.ready) return;
+    const todo = this.state.data.books.filter((b) => b.priv && !b.vault && /^\d{4}$/.test(b.pin || '') && !this.isSample(b, true)); if (!todo.length) return;
+    try {
+      const got = {}; for (const b of todo) { const h = await V.pinHash(b.pin); if (await V.pinOk(b.pin, h)) got[b.id] = [b.pin, h]; }
+      this.setState((s) => ({ data: Object.assign({}, s.data, { books: s.data.books.map((b) => (got[b.id] && b.pin === got[b.id][0] ? Object.assign({}, b, { pin: '', pinh: got[b.id][1] }) : b)) }) }));
+      this.persist();
+    } catch (e) { /* 下次打開再試 */ }
   }
   setData(fn) { this.setState((s) => ({ data: fn(s.data) })); this.persist(); }
   book(id) { return this.state.data.books.find((b) => b.id === (id || this.state.bid)); }
@@ -1035,6 +1144,7 @@ class Component extends DCLogic {
     const A = t[5], F = "'LXGW WenKai TC','Zen Maru Gothic',serif", T = (o) => this.I('text', Object.assign({ w: 260, h: 30, t: '', font: F, fs: 15, c: '#3A2E2A', align: 'left' }, o));
     const S = (sk, x, y, o) => this.I('stk', Object.assign({ x, y, w: 44, h: 44, sk, c: A, mat: 'puffy' }, o)), TP = (x, y, w, r, o) => this.I('tape', Object.assign({ x, y, w, h: 22, r, pat: 'stripe', c: '#FFB8D0' }, o));
     const PH = (x, y, w, h, o) => this.I('photo', Object.assign({ x, y, w, h, src: '', frame: 'polaroid', zoom: 100, px: 50, py: 50, cap: '' }, o));
+    if (tpl === 'write') return [T({ x: 170, y: 34, w: 280, t: this.dateStr(), fs: 17 }), T({ x: 170, y: 258, w: 280, h: 390, t: '', fs: 14.5, long: true })];
     if (tpl === 'daily') return [T({ x: 150, y: 34, t: this.dateStr(), fs: 18, w: 240 }), S('sparkle', 300, 36, { w: 30, h: 30, c: '#E8C060', mat: 'holo' }), T({ x: 170, y: 76, t: '今天的天氣：　　 心情：', fs: 13, c: '#7A6A60' }), PH(250, 190, 118, 132, { r: 4, cap: '今天的一張照片' }), TP(250, 124, 70, -8), T({ x: 100, y: 190, t: '今天發生的事……', w: 160, h: 120, fs: 14 }), S('bow', 60, 420, { w: 46, h: 46 })];
     if (tpl === 'week') return ['一', '二', '三', '四', '五', '六', '日'].map((d, i) => T({ x: 170, y: 70 + i * 56, t: '星期' + d + '　', w: 300, h: 26, fs: 14 })).concat([T({ x: 170, y: 26, t: '本週計畫', fs: 20, align: 'center', font: "'Noto Serif TC',serif" }), TP(70, 28, 64, -6, { pat: 'gingham', c: '#B9E0D0' })]);
     if (tpl === 'mood') return [T({ x: 170, y: 30, t: '心情記錄', fs: 20, align: 'center' }), T({ x: 170, y: 70, t: '今天的心情顏色是……', fs: 13, c: '#7A6A60', align: 'center' }), S('heart', 90, 160, { w: 60, h: 60, c: '#FFC98A', mat: 'jelly' }), S('cloud', 170, 150, { w: 70, h: 70, c: '#9DAEDB', mat: 'jelly' }), S('star', 250, 160, { w: 60, h: 60, c: '#DDA1B7', mat: 'jelly' }), T({ x: 170, y: 300, t: '想對自己說：', w: 280, h: 120 })];
@@ -1111,25 +1221,73 @@ class Component extends DCLogic {
   // ---------- shelf ----------
   openBook(id) {
     const b = this.book(id); if (!b) return;
-    if (b.priv && !this.state.unlocked[id]) { this.setState({ sheet: 'pin', arg: id, pin: '' }); return; }
+    if (b.vault ? !this._vk[id] : b.priv && !this.state.unlocked[id]) { this._pinNext = 'open'; this.setState({ sheet: 'pin', arg: id, pin: '' }); return; }
     this.setState({ opening: id }); this.later(this.state.data.rm ? 0 : 650, () => { this.setState({ view: 'book', bid: id, pg: Math.min(b.pg || 0, b.pages.length - 1), opening: '', tool: 'hand', sel: [], sheet: '' }); this.setData((d) => Object.assign({}, d, { books: d.books.map((x) => (x.id === id ? Object.assign({}, x, { opened: Date.now() }) : x)) })); this.schedPaint(); });
   }
-  pinKey(k) {
-    const s = this.state; if (k === 'del') { this.setState({ pin: s.pin.slice(0, -1) }); return; }
-    const pin = (s.pin + k).slice(0, 4); this.setState({ pin });
-    if (pin.length === 4) { const b = this.book(s.arg); if (b && b.pin === pin) { this.setState({ unlocked: Object.assign({}, s.unlocked, { [b.id]: true }), sheet: '', pin: '' }); this.later(50, () => this.openBook(b.id)); } else { this.toastMsg('密碼不對'); this.later(300, () => this.setState({ pin: '' })); } }
+  pinLen() { const b = this.book(this.state.arg); return b && b.vault ? 6 : 4; }
+  async pinKey(k) {
+    const s = this.state, n = this.pinLen(); if (s.pinBusy) return;
+    if (k === 'del') { this.setState({ pin: s.pin.slice(0, -1) }); return; }
+    const wait = Math.ceil(((this._pinWait || 0) - Date.now()) / 1000);
+    if (wait > 0) { this.toastMsg('錯太多次了，' + wait + ' 秒後再試'); return; }
+    const pin = (s.pin + k).slice(0, n); this.setState({ pin }); if (pin.length < n) return;
+    const b = this.book(s.arg), V = window.WarmthDiaryVault; if (!b) return;
+    this.setState({ pinBusy: true });
+    let ok = false, msg = '密碼不對';
+    try {
+      if (b.vault) { const r = await V.open(pin, b.vault); ok = this.state.arg === b.id && this.state.sheet === 'pin'; if (!ok) return; this.vaultReady(b.id, r.k, r.data); }
+      else if (b.pinh) ok = await V.pinOk(pin, b.pinh);
+      else ok = b.pin === pin;
+    } catch (e) { if (e && e.code !== 'wrong') msg = String(e.message || '打不開，再試一次'); }
+    finally { this.setState({ pinBusy: false }); }
+    if (!ok) { this._pinBad = (this._pinBad || 0) + 1; if (this._pinBad % 5 === 0) this._pinWait = Date.now() + 30000; this.toastMsg(msg); this.later(300, () => this.setState({ pin: '' })); return; }
+    this._pinBad = 0; const next = this._pinNext; this._pinNext = 'open';
+    this.setState({ unlocked: Object.assign({}, this.state.unlocked, { [b.id]: true }), sheet: '', pin: '' });
+    this.later(50, () => {
+      if (next === 'cover') { this.setState({ sheet: 'cover', cv: this.coverDraft(b.id) }); return; }
+      this.openBook(b.id);
+      // 舊的 4 位數：第一次打開後問一次要不要升級（之後在「編輯封面與設定」裡隨時可以）
+      if (!b.vault && !b.upAsked && V && V.ready && !this.isSample(b)) this.later(900, () => { if (this.state.bid !== b.id) return; this.setData((d) => Object.assign({}, d, { books: d.books.map((x) => (x.id === b.id ? Object.assign({}, x, { upAsked: true }) : x)) })); this.setState({ cf: { text: '這本用的是舊的 4 位數密碼，只擋住畫面，內容沒有加密。要換成 6 位數密碼，把內容也一起加密嗎？', yes: '去設定', ok: true, go: () => this.setState({ cf: null, sheet: 'cover', cv: Object.assign(this.coverDraft(b.id), { chg: true }) }) } }); });
+    });
   }
-  closeBook() { const b = this.book(); if (b) this.setData((d) => Object.assign({}, d, { books: d.books.map((x) => (x.id === b.id ? Object.assign({}, x, { pg: this.state.pg }) : x)) })); this.setState({ view: 'shelf', bid: '', sel: [], sheet: '', tool: 'hand', kbT: '', kb: Object.assign({}, this.state.kb, { on: false }) }); }
-  coverDraft(id) { const b = id ? this.book(id) : null; return b ? { id: b.id, title: b.title, sub: b.sub || '', theme: b.theme, cat: b.cat, charm: b.charm, ribbon: b.ribbon, bind: b.bind, priv: !!b.priv, pin: b.pin || '', tpl: 'daily' } : { id: '', title: '', sub: '', theme: 'strawberry', cat: '生活日記', charm: 'berry', ribbon: '#FF7FA8', bind: 'ring', priv: false, pin: '', tpl: 'daily' }; }
-  saveCover() {
+  closeBook() { const b = this.book(); if (b) this.setData((d) => Object.assign({}, d, { books: d.books.map((x) => (x.id === b.id ? Object.assign({}, x, { pg: this.state.pg }) : x)) })); this.setState({ view: 'shelf', bid: '', sel: [], sheet: '', tool: 'hand', kbT: '', kb: Object.assign({}, this.state.kb, { on: false }) }); if (b && this._vk[b.id]) this.lockBook(b.id); }
+  coverDraft(id) { const b = id ? this.book(id) : null; return b ? { id: b.id, title: b.title, sub: b.sub || '', theme: b.theme, cat: b.cat, charm: b.charm, ribbon: b.ribbon, bind: b.bind, priv: !!b.priv, was: b.vault ? 'vault' : b.priv ? 'old' : '', p1: '', p2: '', ack: false, chg: false, tpl: 'daily' } : { id: '', title: '', sub: '', theme: 'strawberry', cat: '生活日記', charm: 'berry', ribbon: '#FF7FA8', bind: 'ring', priv: false, was: '', p1: '', p2: '', ack: false, chg: false, tpl: 'daily' }; }
+  newVault() { this.setState({ sheet: 'cover', cv: Object.assign(this.coverDraft(''), { cat: '密碼日記本', theme: 'jirai', charm: 'cross', ribbon: this.thm('jirai')[5], priv: true, tpl: 'write' }) }); }
+  async saveCover() {
     const cv = this.state.cv; if (!cv) return; const title = cv.title.trim().slice(0, 16) || this.thm(cv.theme)[1] + '手帳';
-    if (cv.priv && !/^\d{4}$/.test(cv.pin)) { this.toastMsg('私人手帳需要 4 位數字密碼'); return; }
-    if (cv.id) { this.setData((d) => Object.assign({}, d, { books: d.books.map((b) => (b.id === cv.id ? Object.assign({}, b, { title, sub: cv.sub, theme: cv.theme, cat: cv.cat, charm: cv.charm, ribbon: cv.ribbon, bind: cv.bind, priv: cv.priv, pin: cv.priv ? cv.pin : '' }) : b)) })); this.setState({ sheet: '', cv: null }); this.toastMsg('封面已更新'); return cv.id; }
-    const id = this.uid('b'), b = { id, title, sub: cv.sub, theme: cv.theme, cat: cv.cat, charm: cv.charm, ribbon: cv.ribbon, bind: cv.bind, priv: cv.priv, pin: cv.priv ? cv.pin : '', pages: [this.newPage(cv.tpl, cv.theme)], pg: 0, created: Date.now(), opened: Date.now(), versions: [] };
-    this.setData((d) => Object.assign({}, d, { books: [b].concat(d.books) })); this.setState({ sheet: '', cv: null, unlocked: Object.assign({}, this.state.unlocked, { [id]: true }) }); this.toastMsg('新手帳「' + title + '」做好了');
+    const V = window.WarmthDiaryVault, setNew = cv.priv && (!cv.was || cv.chg);
+    if (cv.busy) return;
+    if (setNew) {
+      const no = !V || !V.ready ? '這個瀏覽器不能加密，換新一點的版本再試' : !/^\d{6}$/.test(cv.p1) ? '密碼要剛好 6 位數字' : V.weak(cv.p1) ? '這組太好猜了，換一組' : cv.p1 !== cv.p2 ? '兩次輸入的密碼不一樣' : !cv.ack ? '請先勾選「我知道忘記密碼就救不回來」' : '';
+      if (no) { this.toastMsg(no); return; }
+    }
+    const meta = { title, sub: cv.sub, theme: cv.theme, cat: cv.cat, charm: cv.charm, ribbon: cv.ribbon, bind: cv.bind, priv: cv.priv };
+    let k = null;
+    if (setNew) { this.setState({ cv: Object.assign({}, cv, { busy: true }) }); try { k = await V.derive(cv.p1); } catch (e) { this.setState({ cv: Object.assign({}, cv, { busy: false }) }); this.toastMsg(String((e && e.message) || '加密沒有成功')); return; } }
+    const id = cv.id || this.uid('b'), old = cv.id ? this.book(cv.id) : null, oldK = this._vk[id];
+    if (cv.id && !old) return;
+    // 放太久自動鎖上了：手上沒有內容，這時候換密碼或取消密碼會把整本變成空的
+    if (old && old.vault && !oldK) { this.setState({ sheet: '', cv: null }); this.toastMsg('這本已經自動鎖上，沒有改動。打開後再改一次'); return; }
+    const b = old ? Object.assign({}, old, meta) : Object.assign({ id, pages: [this.newPage(cv.tpl, cv.theme)], pg: 0, created: Date.now(), opened: Date.now(), versions: [], pin: '' }, meta);
+    if (setNew) {
+      // 先加密、再自己解開一次對過，才換掉原本那份
+      try { const out = await V.seal(k, { pages: b.pages, versions: b.versions || [] }), back = await V.read(k, out); if (JSON.stringify(back.pages) !== JSON.stringify(b.pages)) throw new Error('加密後對不上，沒有改動'); b.vault = out; b.versions = b.versions || []; this._seen[id] = true; this._vk[id] = { k, out, pages: b.pages, vers: b.versions }; }
+      catch (e) { this.setState({ cv: Object.assign({}, cv, { busy: false }) }); this.toastMsg(String((e && e.message) || '加密沒有成功')); return; }
+      b.pin = ''; delete b.pinh; b.np = b.pages.length;
+    } else if (!cv.priv) { delete b.vault; delete b.pinh; delete b.np; b.pin = ''; if (cv.was === 'vault') delete this._vk[id]; }
+    this.setState((s) => ({ data: Object.assign({}, s.data, { books: old ? s.data.books.map((x) => (x.id === id ? b : x)) : [b].concat(s.data.books) }), sheet: '', cv: null, kbc: this._vk[id] ? this.kbHush(s.kbc) : s.kbc, unlocked: Object.assign({}, s.unlocked, { [id]: true }) }));
+    this.kbLoud(); this.markPrivate(Object.keys(this._vk).length > 0);
+    await new Promise((ok) => setTimeout(ok, 30));
+    if (await this.flush() === false && old && (setNew || cv.was === 'vault')) {   // 沒寫進去（空間不夠）：退回原本那份，硬碟上的沒有動過
+      if (oldK) this._vk[id] = oldK; else delete this._vk[id];
+      this.setState((s) => ({ data: Object.assign({}, s.data, { books: s.data.books.map((x) => (x.id === id ? old : x)) }) })); this.toastMsg('裝置空間不夠，密碼沒有改成'); return;
+    }
+    if (setNew && old && cv.was !== 'vault') this.setState({ cf: { text: '「' + title + '」已經加密。以前下載的備份檔和舊的雲端存檔裡，可能還有加密前的內容，介意的話自己刪掉。', yes: '知道了', ok: true, go: () => this.setState({ cf: null }) } });
+    else this.toastMsg(old ? (setNew ? '密碼換好了' : cv.was === 'vault' && !cv.priv ? '已取消密碼，內容恢復成沒有加密' : '封面已更新') : '新手帳「' + title + '」做好了');
+    if (!old && k && this.state.view !== 'book') this.openBook(id);
     return id;
   }
-  dupBook(id) { const b = this.book(id); if (!b) return; const c = JSON.parse(JSON.stringify(b)); c.id = this.uid('b'); c.title = (b.title + ' 副本').slice(0, 16); c.versions = []; delete c.sample; this.setData((d) => Object.assign({}, d, { books: [c].concat(d.books) })); this.setState({ sheet: '' }); this.toastMsg('已複製手帳'); }
+  dupBook(id) { const b = this.book(id); if (!b) return; const c = JSON.parse(JSON.stringify(b)); c.id = this.uid('b'); c.title = (b.title + ' 副本').slice(0, 16); c.versions = []; delete c.sample; if (b.vault) { c.pages = []; if (this._vk[b.id]) { this.toastMsg('先回書架鎖上，再複製'); return; } } this.setData((d) => Object.assign({}, d, { books: [c].concat(d.books) })); this.setState({ sheet: '' }); this.toastMsg('已複製手帳'); }
   delBook(id) { this.setData((d) => Object.assign({}, d, { books: d.books.filter((b) => b.id !== id) })); this.setState({ sheet: '', cf: null }); this.toastMsg('已刪除手帳'); }
   // ---------- pages ----------
   updPage(fn, noHist) {
@@ -1185,9 +1343,10 @@ class Component extends DCLogic {
   // ---------- text editing (WARMTH keyboard or native IME) ----------
   editText(id) { const it = this.item(id); if (!it) return; this.pushHist(); this.setState({ kbT: id, sel: [id], sheet: 'text', txt: it.t, kb: Object.assign({}, this.state.kb, { on: !this.state.kb.native, panel: '' }) }); }
   kbGet() { const it = this.item(this.state.kbT); const t = it ? it.t : ''; return { t, c: this._tc == null || this._tc > t.length ? t.length : this._tc }; }
-  kbPut(t, cur) { const id = this.state.kbT; if (!id) return; this._tc = cur; this.updItems([id], () => ({ t: String(t).slice(0, 300) }), true); }
+  kbPut(t, cur) { const id = this.state.kbT; if (!id) return; this._tc = cur; this.updItems([id], () => ({ t: String(t).slice(0, this.txCap()) }), true); }
   kbReturn() { this.kbIns('\n'); }
-  onNative(e) { const v = String((e && e.target && e.target.value) || '').slice(0, 300); this._tc = v.length; this.updItems([this.state.kbT], () => ({ t: v }), true); }
+  txCap() { const it = this.item(this.state.kbT); return it && it.long ? 600 : 300; }
+  onNative(e) { const v = String((e && e.target && e.target.value) || '').slice(0, this.txCap()); this._tc = v.length; this.updItems([this.state.kbT], () => ({ t: v }), true); }
   doneText() { const it = this.item(this.state.kbT); if (it && !it.t.trim()) this.updPage((p) => Object.assign({}, p, { items: p.items.filter((x) => x.id !== it.id) }), true); this.setState({ kbT: '', sheet: '', kb: Object.assign({}, this.state.kb, { on: false, panel: '' }) }); this._tc = null; }
   // ---------- imports (explicitly chosen by the player) ----------
   importList(kind) {
@@ -1213,7 +1372,7 @@ class Component extends DCLogic {
   // ---------- versions, backup ----------
   saveVersion() { const b = this.book(); if (!b) return; const v = { at: Date.now(), n: b.pages.length, pages: JSON.stringify(b.pages) }; this.setData((d) => Object.assign({}, d, { books: d.books.map((x) => (x.id === b.id ? Object.assign({}, x, { versions: [v].concat(x.versions || []).slice(0, 6) }) : x)) })); this.toastMsg('已存成版本'); }
   restoreVersion(i) { const b = this.book(); if (!b || !b.versions[i]) return; const pages = JSON.parse(b.versions[i].pages); this.setData((d) => Object.assign({}, d, { books: d.books.map((x) => (x.id === b.id ? Object.assign({}, x, { pages }) : x)) })); this.setState({ pg: 0, sheet: '', cf: null, hist: {}, fut: {} }); this.schedPaint(); this.toastMsg('已恢復到這個版本'); }
-  exportJson() { const b = this.book(); if (!b) return ''; return JSON.stringify({ format: 'warmth-diary', v: 1, book: Object.assign({}, b, { versions: [], pin: '' }) }); }
+  exportJson() { const b = this.book(); if (!b) return ''; return JSON.stringify({ format: 'warmth-diary', v: 1, book: Object.assign({}, b, { versions: [], pin: '', pinh: undefined, vault: undefined, np: undefined, upAsked: undefined, priv: false }) }); }
   download(name, href) { try { const a = document.createElement('a'); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove(); return true; } catch (e) { return false; } }
   dlJson() { const t = this.exportJson(); if (!t) return; let ok = false; try { const blob = new Blob([t], { type: 'application/json' }); ok = this.download((this.book().title || 'diary') + '.warmth-diary.json', URL.createObjectURL(blob)); } catch (e) {} this.toastMsg(ok ? '已下載可編輯的手帳專案檔' : '下載失敗'); }
   importJson(txt) {
@@ -1487,8 +1646,8 @@ class Component extends DCLogic {
     const out = { rootCls: 'DD' + (d.cfg && d.cfg.rm ? ' rm' : '') + (d.cfg && d.cfg.low ? ' low' : ''), isShelf: s.view === 'shelf', isBook: s.view === 'book' && !!b, isMood: s.view === 'mood', kb,
       rootMove: (e) => { this.kbMove(e); }, rootUp: () => { this.kbUp(); } };
     // ---------- shelf ----------
-    out.sh = { books: d.books.map((x) => { const t = this.thm(x.theme), pr = x.pages.length ? Math.round(((x.pg || 0) + 1) / x.pages.length * 100) : 0; return { id: x.id, title: x.title, cat: x.cat, n: x.cat + '　' + x.pages.length + ' 頁', prog: pr, cover: t[2], spine: t[3], ink: t[4], acc: t[5], font: t[6], charm: this.SK[x.charm] || this.SK.heart, ribbon: x.ribbon || t[5], priv: !!x.priv, smp: this.isSample(x), lbl: '打開《' + x.title + '》' + (this.isSample(x) ? '（範例）' : ''), locked: !!x.priv && !s.unlocked[x.id], cls: 'bk3' + (s.opening === x.id ? ' open' : ''), go: () => this.openBook(x.id), menu: () => this.setState({ sheet: 'bmenu', arg: x.id }) }; }),
-      newBook: () => this.setState({ sheet: 'cover', cv: this.coverDraft('') }), lib: () => this.setState({ sheet: 'lib' }), mood: () => { const n = new Date(s.now); this.setState({ view: 'mood', mm: { y: n.getFullYear(), m: n.getMonth() } }); }, onImp: (e) => this.onImportFile(e), cnt: d.books.length, smp: (() => { const n = d.books.filter((x) => this.isSample(x)).length; return { on: n > 0, t: '有 ' + n + ' 本是 App 附的範例', d: '標著「範例」。改過的算你的，不會被清掉。', go: () => this.clearSamples() }; })() };
+    out.sh = { books: d.books.map((x) => { const t = this.thm(x.theme), np = x.vault && !this._vk[x.id] ? x.np || 0 : x.pages.length, pr = np ? Math.min(100, Math.round(((x.pg || 0) + 1) / np * 100)) : 0; return { id: x.id, title: x.title, cat: x.cat, n: x.cat + '　' + np + ' 頁', prog: pr, cover: t[2], spine: t[3], ink: t[4], acc: t[5], font: t[6], charm: this.SK[x.charm] || this.SK.heart, ribbon: x.ribbon || t[5], priv: !!x.priv, smp: this.isSample(x), lbl: '打開《' + x.title + '》' + (this.isSample(x) ? '（範例）' : ''), locked: x.vault ? !this._vk[x.id] : !!x.priv && !s.unlocked[x.id], lkT: x.vault ? '內容已加密' : '4 位數密碼', cls: 'bk3' + (s.opening === x.id ? ' open' : ''), go: () => this.openBook(x.id), menu: () => this.setState({ sheet: 'bmenu', arg: x.id }) }; }),
+      newVault: () => this.newVault(), newBook: () => this.setState({ sheet: 'cover', cv: this.coverDraft('') }), lib: () => this.setState({ sheet: 'lib' }), mood: () => { const n = new Date(s.now); this.setState({ view: 'mood', mm: { y: n.getFullYear(), m: n.getMonth() } }); }, onImp: (e) => this.onImportFile(e), cnt: d.books.length, smp: (() => { const n = d.books.filter((x) => this.isSample(x)).length; return { on: n > 0, t: '有 ' + n + ' 本是 App 附的範例', d: '標著「範例」。改過的算你的，不會被清掉。', go: () => this.clearSamples() }; })() };
     // ---------- book ----------
     const T = b ? this.thm(b.theme) : this.THM[0], pa = p ? this.paper(p.paper) : this.PAPERS[0], items = p ? p.items : [], sel = s.sel;
     const hk = this.hkey(), canU = (s.hist[hk] || []).length > 0, canR = (s.fut[hk] || []).length > 0;
@@ -1562,20 +1721,22 @@ class Component extends DCLogic {
       // helper
       tidy: () => this.helperPropose('tidy'), deco: () => this.helperPropose('deco'),
       // book menu
-      bm: { title: bm.title, open: () => { this.setState({ sheet: '' }); this.openBook(bm.id); }, cover: () => this.setState({ sheet: 'cover', cv: this.coverDraft(bm.id) }), dup: () => this.dupBook(bm.id), del: () => this.setState({ cf: { text: '刪除手帳「' + bm.title + '」？所有頁面都會刪除，無法復原。', go: () => this.delBook(bm.id) } }), inBook: s.view === 'book', mood: () => { const n = new Date(s.now); this.closeBook(); this.setState({ view: 'mood', mm: { y: n.getFullYear(), m: n.getMonth() } }); }, exp: () => this.setState({ sheet: 'export' }) },
+      bm: { title: bm.title, open: () => { this.setState({ sheet: '' }); this.openBook(bm.id); }, cover: () => { if (bm.priv && !(bm.vault ? this._vk[bm.id] : s.unlocked[bm.id])) { this._pinNext = 'cover'; this.setState({ sheet: 'pin', arg: bm.id, pin: '' }); return; } this.setState({ sheet: 'cover', cv: this.coverDraft(bm.id) }); }, coverT: bm.priv ? '編輯封面與密碼' : '編輯封面與設定', canLock: !!(bm.vault && this._vk[bm.id]), lock: () => { this.setState({ sheet: '' }); this.lockBook(bm.id); }, canDup: !bm.vault && (!bm.priv || !!s.unlocked[bm.id]), dup: () => this.dupBook(bm.id), del: () => this.setState({ cf: { text: '刪除手帳「' + bm.title + '」？所有頁面都會刪除，無法復原。', go: () => this.delBook(bm.id) } }), inBook: s.view === 'book', mood: () => { const n = new Date(s.now); this.closeBook(); this.setState({ view: 'mood', mm: { y: n.getFullYear(), m: n.getMonth() } }); }, exp: () => this.setState({ sheet: 'export' }) },
       // cover studio
       cv: { title: cv.title, onT: (e) => this.setState({ cv: Object.assign({}, this.state.cv, { title: String((e && e.target && e.target.value) || '').slice(0, 16) }) }), sub: cv.sub, onS: (e) => this.setState({ cv: Object.assign({}, this.state.cv, { sub: String((e && e.target && e.target.value) || '').slice(0, 20) }) }), isNew: !cv.id,
         themes: this.THM.map((t) => ({ n: t[1], bg: t[2], on: String(cv.theme === t[0]), go: () => this.setState({ cv: Object.assign({}, this.state.cv, { theme: t[0], charm: t[8], ribbon: t[5] }) }) })), cats: this.CATS.map((c) => ({ n: c, on: String(cv.cat === c), go: () => this.setState({ cv: Object.assign({}, this.state.cv, { cat: c }) }) })),
         charms: ['berry', 'bear', 'bunny', 'cross', 'moon', 'pearl', 'wing', 'star', 'heart', 'bow'].map((k) => ({ p: this.SK[k], on: String(cv.charm === k), go: () => this.setState({ cv: Object.assign({}, this.state.cv, { charm: k }) }) })), binds: [['ring', '線圈'], ['stitch', '縫線'], ['band', '鬆緊帶']].map((x) => ({ n: x[1], on: String(cv.bind === x[0]), go: () => this.setState({ cv: Object.assign({}, this.state.cv, { bind: x[0] }) }) })),
-        tpls: this.TPLS.map((x) => ({ n: x[1], on: String(cv.tpl === x[0]), go: () => this.setState({ cv: Object.assign({}, this.state.cv, { tpl: x[0] }) }) })), priv: String(!!cv.priv), togPriv: () => this.setState({ cv: Object.assign({}, this.state.cv, { priv: !this.state.cv.priv }) }), isPriv: !!cv.priv, pin: cv.pin, onPin: (e) => this.setState({ cv: Object.assign({}, this.state.cv, { pin: String((e && e.target && e.target.value) || '').replace(/\D/g, '').slice(0, 4) }) }),
+        tpls: this.TPLS.map((x) => ({ n: x[1], on: String(cv.tpl === x[0]), go: () => this.setState({ cv: Object.assign({}, this.state.cv, { tpl: x[0] }) }) })), priv: String(!!cv.priv), togPriv: () => this.setState({ cv: Object.assign({}, this.state.cv, { priv: !this.state.cv.priv, chg: false }) }),
+        off: !cv.priv && !!cv.was, keep: !!cv.priv && !!cv.was && !cv.chg, set: !!cv.priv && (!cv.was || !!cv.chg), keepT: cv.was === 'vault' ? '這本已經加密。換密碼時會用新密碼重新加密整本。' : '這本用的是舊的 4 位數密碼：只擋住畫面，內容沒有加密。4 位數密碼可以照舊使用。', chgT: cv.was === 'vault' ? '換密碼' : '換成 6 位數密碼並加密內容', chg: () => this.setState({ cv: Object.assign({}, this.state.cv, { chg: true, p1: '', p2: '', ack: false }) }),
+        p1: cv.p1 || '', p2: cv.p2 || '', onP1: (e) => this.setState({ cv: Object.assign({}, this.state.cv, { p1: String((e && e.target && e.target.value) || '').replace(/\D/g, '').slice(0, 6) }) }), onP2: (e) => this.setState({ cv: Object.assign({}, this.state.cv, { p2: String((e && e.target && e.target.value) || '').replace(/\D/g, '').slice(0, 6) }) }), ack: String(!!cv.ack), togAck: () => this.setState({ cv: Object.assign({}, this.state.cv, { ack: !this.state.cv.ack }) }), busy: !!cv.busy, saveT: cv.busy ? '加密中…' : '儲存',
         prev: { bg: cvT[2], spine: cvT[3], ink: cvT[4], font: cvT[6], title: cv.title || cvT[1] + '手帳', sub: cv.sub || cv.cat, charm: this.SK[cv.charm] || this.SK.heart, ribbon: cv.ribbon || cvT[5] }, save: () => this.saveCover() },
       // pin pad
-      pinDots: [0, 1, 2, 3].map((i) => ({ on: String(i < s.pin.length) })), keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map((k) => ({ k, real: !!k, n: k === 'del' ? '⌫' : k, blank: !k, go: () => (k ? this.pinKey(k) : null) })), pinFor: (this.book(s.arg) || { title: '' }).title, pinSmp: this.isSample(this.book(s.arg)),
+      expV: !!(b && b.vault), pinHint: s.pinBusy ? '核對中…' : (this.book(s.arg) || {}).vault ? '輸入 6 位數密碼。忘記的話沒有辦法救回來' : '輸入 4 位數密碼', pinDots: Array.from({ length: this.pinLen() }, (_, i) => i).map((i) => ({ on: String(i < s.pin.length) })), keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map((k) => ({ k, real: !!k, n: k === 'del' ? '⌫' : k, blank: !k, go: () => (k ? this.pinKey(k) : null) })), pinFor: (this.book(s.arg) || { title: '' }).title, pinSmp: this.isSample(this.book(s.arg)),
       // properties of the selected item
       pr: one ? this.propVals(one) : this.propVals(null),
       // text editor
       tx: (() => { const it = this.item(s.kbT) || { t: '', font: '', fs: 15, c: '#3A2E2A', align: 'left' }; return { native: !!s.kb.native, t: it.t, onNat: (e) => this.onNative(e), back: () => this.kbNative(false), fonts: this.FONTS.map((f) => ({ n: f[1], ff: f[0], on: String(it.font === f[0]), go: () => this.updItems([s.kbT], () => ({ font: f[0] }), true) })), sizes: [12, 14, 16, 18, 22, 28].map((z) => ({ n: z, on: String(it.fs === z), go: () => this.updItems([s.kbT], () => ({ fs: z }), true) })), cols: this.COLORS.slice(0, 12).map((c) => ({ c, on: String(it.c === c), go: () => this.updItems([s.kbT], () => ({ c }), true) })), aligns: [['left', '靠左'], ['center', '置中']].map((x) => ({ n: x[1], on: String((it.align || 'left') === x[0]), go: () => this.updItems([s.kbT], () => ({ align: x[0] }), true) })), done: () => this.doneText(), useNative: () => this.kbNative(true) }; })() },
-      cf: { on: !!s.cf, text: s.cf ? s.cf.text : '', ok: () => { const f = s.cf && s.cf.go; this.setState({ cf: null }); if (f) f(); }, no: () => this.setState({ cf: null }) }, toast: { t: s.toast || '', op: s.toast ? 1 : 0, y: s.toast ? 0 : -10 } };
+      cf: { on: !!s.cf, text: s.cf ? s.cf.text : '', yes: (s.cf && s.cf.yes) || '確定', cls: 'btn ' + (s.cf && s.cf.ok ? 'pri' : 'dan'), ok: () => { const f = s.cf && s.cf.go; this.setState({ cf: null }); if (f) f(); }, no: () => this.setState({ cf: null }) }, toast: { t: s.toast || '', op: s.toast ? 1 : 0, y: s.toast ? 0 : -10 } };
   }
   propVals(it) {
     const s = this.state, U = (k, co) => (e) => this.updSel({ [k]: +((e && e.target && e.target.value) || 0) }, co);

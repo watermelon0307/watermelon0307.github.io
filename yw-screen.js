@@ -384,11 +384,22 @@
     }).filter((l) => l.box);
   }
 
+  /* 密碼日記本打開的時候（os/Diary.dc.html 在 <html> 標 data-yw-private）一律不截畫面 */
+  function privateOpen(win = window, depth = 0) {
+    try {
+      if (win.document.documentElement.hasAttribute("data-yw-private")) return true;
+      if (depth > 3) return false;
+      for (const f of win.document.querySelectorAll("iframe")) if (f.contentWindow && privateOpen(f.contentWindow, depth + 1)) return true;
+    } catch { /* 別的來源的頁面讀不到，也不是手帳 */ }
+    return false;
+  }
+
   async function snapshot(opts) {
     opts = opts || {};
     const when = opts.when === "latest" ? "latest" : "beforeApp";
     const maxSide = Math.max(480, Math.min(2000, Number(opts.maxSide) || 1280));
     if (S.mode !== "live") throw err("not-live", "還沒有開始讓 TA 看");
+    if (privateOpen()) return { excluded: true, private: true, app: null, at: Date.now() };
     let shot;
     if (S.source === "native") {
       const r = await native().snapshot({ when, maxSide, quality: 72 });
@@ -931,7 +942,7 @@
         return;
       }
       if (shot && shot.excluded) {
-        h += '<div class="yw-scr-pv yw-scr-empty">' + SCREEN + "<b>這個畫面不給看</b><small>「" + esc(appName(shot.app) || "這個 App") + "」在排除名單裡，畫面已經丟掉了。</small></div>";
+        h += '<div class="yw-scr-pv yw-scr-empty">' + SCREEN + "<b>這個畫面不給看</b><small>" + (shot.private ? "密碼日記本還開著，這時候不會截畫面。先把它鎖上。" : "「" + esc(appName(shot.app) || "這個 App") + "」在排除名單裡，畫面已經丟掉了。") + "</small></div>";
         h += '<div class="yw-scr-row"><button type="button" class="yw-scr-b2" data-s="stop">停止</button><button type="button" class="yw-scr-b1" data-s="again" data-focus>' + (live ? "重新取一張" : "換一張") + "</button></div>";
       } else if (shot) {
         h += '<div class="yw-scr-pv"><img alt="要給 TA 看的畫面（就是要傳出去的樣子）" src="' + esc(shot.url) + '"></div>';

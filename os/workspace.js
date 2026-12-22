@@ -662,7 +662,7 @@
     const books = dy.books || [];
     const isSample = (b) => typeof b.sample === 'string';
     html += '<div class="ws-file"><button type="button" class="ws-file-h" data-go="Diary.dc.html"><span class="ws-file-i">' + svg('book') + '</span><span><b>手帳</b><small>' + esc(dy.err ? dy.err : dy.books == null ? '還沒打開過手帳' : books.length ? books.length + ' 本' : '還沒有手帳') + '</small></span>' + svg('right') + '</button>';
-    if (books.length) html += '<ul class="ws-file-l">' + books.slice(0, 3).map((b) => '<li><button type="button" data-go="Diary.dc.html"><span>' + esc(b.priv ? '上鎖的手帳' : String(b.title || '沒有名字的手帳')) + '</span>' + (isSample(b) ? tag('範例', 'sample') : '<time>' + esc((Array.isArray(b.pages) ? b.pages.length : 0) + ' 頁') + '</time>') + '</button></li>').join('') + '</ul>';
+    if (books.length) html += '<ul class="ws-file-l">' + books.slice(0, 3).map((b) => '<li><button type="button" data-go="Diary.dc.html"><span>' + esc(b.vault ? '密碼日記本' : b.priv ? '上鎖的手帳' : String(b.title || '沒有名字的手帳')) + '</span>' + (isSample(b) ? tag('範例', 'sample') : '<time>' + esc(b.vault ? '已加密' : (Array.isArray(b.pages) ? b.pages.length : 0) + ' 頁') + '</time>') + '</button></li>').join('') + '</ul>';
     html += '</div>';
     // 相簿
     const al = S.album;
