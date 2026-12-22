@@ -43,6 +43,7 @@ export async function verify(page,reboot){
   const dlg=page.locator('#ywcm')
   assert.equal(await dlg.locator('input:checked').count(),0)
   await dlg.locator('summary').click()
+  await dlg.locator('details[open] .copy').nth(1).waitFor()
   assert.deepEqual(await dlg.locator('.copy').allTextContents(),['等天晴再出門。','先去書店。'])
   assert.doesNotMatch(await dlg.textContent(),/這行不帶走|回家再看|略過私密內容/)
   const click=name=>dlg.locator('[data-do="'+name+'"]').click()

@@ -259,6 +259,7 @@ async function checkLanguages(d,initial){
     await row.waitFor()
     assert.equal(await sheet.getAttribute('lang'),lang)
     await row.locator('summary').click()
+    await row.locator('details[open] .copy').nth(1).waitFor()
     assert.deepEqual(await row.locator('.copy').allTextContents(),[previous,local])
     await row.getByRole('checkbox').check()
     for(const stage of ['compare','confirm']){
