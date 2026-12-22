@@ -298,12 +298,53 @@ export function compare(host,remote,rev,history=null) {
   const local=list(db,hash,true);
   const flat=plan(local,other,rev,hash,false,history);
   const nested=!history&&other.dirs.size?plan(local,other,rev,hash,true):null;
+  return review(host,rev,flat,nested,history,tree=>{
+    if(history)historySchema(db);
+    return plan(list(db,hash,true),other,rev,hash,tree,history);
+  });
+}
+
+// A selected historical excerpt becomes a new ordinary text file. Share
+// the transaction, naming rules, receipt and limits of the file picker.
+// No reading of unrelated local task notes or file contents is required.
+export function reviewExcerpts(host,rev,rows){
+  const {db,hash}=host;
+  check(Number.isSafeInteger(rev)&&rev>0);
+  check(host.current(),'SAVE_STALE');
+  function build(){
+    const names=[],taken=new Set(),seen=new Set(),entries=[];
+    if(has(db,'os_documents')){
+      bound(db,'os_documents',['id','parent','title','removed'],'');
+      for(const r of db.all("SELECT id,parent,title_key,removed FROM os_documents")){
+        taken.add(r.id);
+        if(r.parent===''&&r.removed===null)names.push(r.title_key);
+      }
+    }
+    if(has(db,'os_merge_receipts')){
+      const items=db.all("SELECT stamp FROM os_merge_receipts WHERE category='excerpt' LIMIT 20001");
+      check(items.length<=20000,'SAVE_MERGE_LIMIT');
+      for(const row of items)seen.add(row.stamp);
+    }
+    const name=namePool(names,100,rev);
+    let same=0;
+    for(const row of rows()){
+      const {remote,local,stamp}=row;
+      const id='copy_'+stamp.slice(0,40);
+      if(seen.has(stamp)||taken.has(id)){same++;continue;}
+      taken.add(id);
+      entries.push({kind:'text',id,stamp,title:name(row.name),remote,local,conflict:true,branch:[]});
+    }
+    return {entries,same,skipped:0};
+  }
+  return review(host,rev,build(),null,true,build,true);
+}
+function review(host,rev,flat,nested,history,refresh,excerpts=false) {
+  const {db,hash}=host;
   const sig=signature(flat,hash);
   const treeSig=nested?.entries.some(r=>r.branch.length)?signature(nested,hash):null;
   let used=false;
   function recheck(tree) {
-    if(history)historySchema(db);
-    const fresh=plan(list(db,hash,true),other,rev,hash,tree,history);
+    const fresh=refresh(tree);
     check(signature(fresh,hash)===(tree?treeSig:sig),'SAVE_STALE');
     return fresh;
   }
@@ -314,7 +355,7 @@ export function compare(host,remote,rev,history=null) {
   function apply(stamps,tree=false,dates=false) {
     check(!used&&host.current()&&(tree===false||tree===true&&treeSig),'SAVE_STALE');
     check(Array.isArray(stamps)&&stamps.length>0&&stamps.length<=50&&new Set(stamps).size===stamps.length,'SAVE_MERGE_LIMIT');
-    check(dates===false||history&&dates===true,'SAVE_STALE');
+    check(dates===false||history&&!excerpts&&dates===true,'SAVE_STALE');
     const fresh=recheck(tree);
     const wanted=new Set(stamps);
     const picked=fresh.entries.filter(r=>wanted.has(r.stamp));
@@ -339,7 +380,7 @@ export function compare(host,remote,rev,history=null) {
       for(const row of picked) {
         const {remote:r,id,title}=row;
         check(host.current(),'SAVE_STALE');
-        record(r.stamp,r.kind,id);
+        record(r.stamp,excerpts?'excerpt':r.kind,id);
         if(r.kind==='text'){
           host.file({op:'create',id,title,kind:'text',parent:row.branch.at(-1)?.id||'',text:r.text});
           files++;
