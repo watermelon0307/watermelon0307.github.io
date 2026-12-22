@@ -281,7 +281,8 @@ const isles=process.env.OFFLINE_ISLES==='1'?await import('./offline-isles.mjs'):
 const voyage=process.env.OFFLINE_VOYAGE==='1'?await import('./offline-voyage.mjs'):null;
 const play=process.env.OFFLINE_PLAY==='1'?await import('./offline-play.mjs'):null;
 const table=process.env.OFFLINE_TABLE==='1'?await import('./offline-table.mjs'):null;
-const todoEditor=process.env.OFFLINE_TODOS==='1';
+const calendarImport=process.env.OFFLINE_ICS==='1'?await import('./calendar-import-browser.mjs'):null;
+const todoEditor=!!calendarImport||process.env.OFFLINE_TODOS==='1';
 const workspace=todoEditor||process.env.OFFLINE_WORKSPACE==='1'?await import('./offline-workspace.mjs'):null;
 const roleApps=process.env.OFFLINE_ROLES==='1'?await import('./offline-roles.mjs'):null;
 const applications=process.env.OFFLINE_APPS==='1'?await import('./offline-apps.mjs'):null;
@@ -598,7 +599,12 @@ async function checkChat(expected) {
           }
           pass('斷網時核對行程與待辦，匯出選取項目及備註，舊選取不可重用');
         }
+        if(calendarImport)await calendarImport.offlineImport(page);
         await boot(build);
+        if(calendarImport){
+          await calendarImport.restoredImport(page);
+          pass('斷網匯入勾選行程，關閉並重開後只保留一份私人待辦');
+        }
         const tasks=await page.evaluate(async()=>{
           const response=await fetch('/api/todos');
           const list=(await response.json()).todos;
@@ -1257,7 +1263,8 @@ try {
   if(workspace){
     if(todoEditor){
       const files=['yw-todo.js','os/todo-core.js','os/todo-editor.css'];
-      if(process.env.OFFLINE_AGENDA==='1')files.push('os/agenda-browser.mjs');
+      if(calendarImport)files.push('os/agenda-ics.mjs','os/agenda-import.mjs','os/agenda-import-panel.mjs');
+      if(process.env.OFFLINE_AGENDA==='1'||calendarImport)files.push('os/agenda-browser.mjs');
       if(process.env.OFFLINE_CALENDAR==='1')files.push('os/agenda-sheet.mjs','os/agenda-export.mjs','os/flow/calendar-file.mjs');
       for(const file of files){
         drop=file;

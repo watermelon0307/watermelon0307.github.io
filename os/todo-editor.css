@@ -97,3 +97,54 @@ dialog.yw-agenda { width:min(530px,calc(100vw - 20px)); --ag-tap:max(44px,calc(4
   .yw-agenda .ag-dates input { margin:0 }
 }
 @media(max-width:295px) { .yw-agenda .ag-dates .ag-field { display:block } }
+
+/* Reuse the calendar sheet and its scaled touch targets inside both hosts. */
+.yw-import .ci-body,.yw-import .ci-list {
+  display:grid; gap:12px; grid-template-columns:minmax(0,1fr); min-width:0;
+}
+.yw-import .ci-list { gap:7px }
+.yw-import .ci-day,.yw-import .ci-filter {
+  display:grid; gap:8px; align-items:end; grid-template-columns:minmax(0,1fr) fit-content(44%);
+}
+.yw-import .ci-filter { grid-template-columns:minmax(0,1fr) minmax(0,41%) }
+.yw-import .ci-filter :is(input,select) { margin:0 }
+.yw-import .ci-day input { appearance:none; font-variant-numeric:tabular-nums }
+.yw-import .ci-count { scroll-margin-block:8px; font-variant-numeric:tabular-nums }
+.yw-import .ci-card {
+  display:block; border:1px solid var(--wk-line,#dbe1e9); border-radius:14px;
+  background:var(--wk-surface-2,#f4f7fb); color:var(--wk-ink,#27313d);
+}
+.yw-import label.ci-card { cursor:pointer }
+.yw-import .ci-line { display:flex; align-items:center; gap:8px; padding:10px 12px }
+.yw-import label.ci-card .ci-line { padding-inline-start:4px }
+.yw-import label.ci-card:has(input:checked) {
+  border-color:var(--wk-acc,#476887); background:var(--wk-acc-soft,#edf4ff);
+}
+.yw-import .ci-line input[type=checkbox] {
+  flex:none; width:var(--ag-tap); height:var(--ag-tap); padding:0; margin:0;
+  appearance:none; background:none; border:none; display:grid; place-items:center; cursor:pointer;
+}
+.yw-import .ci-line input[type=checkbox]::before {
+  content:''; display:block; width:21px; height:21px; box-sizing:border-box; border-radius:6px;
+  border:1.5px solid var(--wk-ink-2,#5d6b7b); background:var(--wk-surface-solid,#fff); grid-area:1/1;
+}
+.yw-import .ci-line input[type=checkbox]:checked::before {
+  background:var(--wk-ink,#27313d); border-color:var(--wk-ink,#27313d);
+}
+.yw-import .ci-line input[type=checkbox]:checked::after {
+  content:''; display:block; width:5px; height:10px; grid-area:1/1;
+  border:solid var(--wk-surface-solid,#fff); border-width:0 2px 2px 0;
+  transform:translateY(-1px) rotate(45deg);
+}
+.yw-import .ci-line time,.yw-import .ci-line small {
+  display:block; width:100%; font:400 13px/1.5 var(--wk-sans,system-ui); overflow-wrap:anywhere;
+}
+.yw-import .ci-line time { font-variant-numeric:tabular-nums }
+.yw-import .ci-note:not(.ag-bad) { color:var(--wk-ink-2,#5d6b7b) }
+.yw-import .ci-body .ag-bad { color:var(--wk-bad,#a83332) }
+.yw-import .ci-actions {
+  position:sticky; bottom:0; padding:7px 0; z-index:1;
+  background:var(--wk-surface-solid,#fff);
+}
+@media(max-height:405px) { .yw-import .ci-actions { position:static } }
+@media(max-width:345px) { .yw-import .ci-day,.yw-import .ci-filter { grid-template-columns:minmax(0,1fr) } }

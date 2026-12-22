@@ -49,6 +49,32 @@ export function openAgenda(W,scope,refresh){
   const from=input(range,'from','date'),to=input(range,'to','date')
   const quick=make(form,'div','ag-options')
   for(const type of dates)button(quick,type,()=>rangeOf(preset(type)))
+  const importButton=button(quick,'import',async()=>{
+    if(!alive()||importButton.disabled)return
+    importButton.disabled=true
+    importButton.setAttribute('aria-busy','true')
+    importButton.textContent=t('loading')
+    try{
+      const {openImport}=await import('./agenda-import-panel.mjs')
+      if(!alive())return
+      const prior=from.value&&to.value&&from.value<=to.value?{from:from.value,to:to.value}:scope
+      close()
+      openImport(W,{
+        back:()=>openAgenda(W,prior,refresh),
+        saved:at=>{
+          refresh?.()
+          const when=day(new Date(at))
+          openAgenda(W,{from:when,to:when},refresh)
+        },
+      })
+    }catch{
+      if(current())W.toast(I.t('ics.retry'))
+    }finally{
+      importButton.disabled=false
+      importButton.removeAttribute('aria-busy')
+      importButton.textContent=I.t('ics.open')
+    }
+  },I.t('ics.open'))
   const keyword=input(form,'keyword','search')
   keyword.maxLength=96
   keyword.spellcheck=false
