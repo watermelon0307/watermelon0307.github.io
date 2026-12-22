@@ -171,15 +171,45 @@ jobs:
           track: internal
           status: draft
 
+  # Only pass presence flags to the quick check. No checkout or key material
+  # on Linux. A missing setting fails the upload request, while the Mac can
+  # still validate an unsigned store archive from the same commit.
+  ios_settings:
+    name: TestFlight 簽署設定
+    if: inputs.platform != 'android' && inputs.upload_testflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions: {}
+    steps:
+      - name: 確認 Apple 設定是否齊全
+        env:
+          HAS_TEAM: ${{ secrets.APPLE_TEAM_ID != '' }}
+          HAS_KEY: ${{ secrets.ASC_KEY_ID != '' }}
+          HAS_ISSUER: ${{ secrets.ASC_ISSUER_ID != '' }}
+          HAS_P8: ${{ secrets.ASC_KEY_P8_BASE64 != '' }}
+        run: |
+          missing=()
+          if [[ "$HAS_TEAM" != "true" ]]; then missing+=(APPLE_TEAM_ID); fi
+          if [[ "$HAS_KEY" != "true" ]]; then missing+=(ASC_KEY_ID); fi
+          if [[ "$HAS_ISSUER" != "true" ]]; then missing+=(ASC_ISSUER_ID); fi
+          if [[ "$HAS_P8" != "true" ]]; then missing+=(ASC_KEY_P8_BASE64); fi
+          if (( ${#missing[@]} )); then
+            message="未上傳 TestFlight。請在 Actions Secrets 補齊 ${missing[*]}。本次僅檢查未簽署的商店版封存。"
+            echo "::error::$message"
+            echo "$message" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
   ios:
-    name: iOS（TestFlight）
-    if: ${{ inputs.platform != 'android' }}
+    needs: ios_settings
+    name: ${{ inputs.upload_testflight && needs.ios_settings.result == 'success' && 'iOS（TestFlight）' || 'iOS（未簽署封存驗證）' }}
+    if: ${{ !cancelled() && inputs.platform != 'android' }}
     runs-on: xcode-27
     timeout-minutes: 75
     env:
       VERSION: ${{ inputs.version_name }}
       BUILD: ${{ inputs.ios_build || format('{0}.{1}', github.run_number, github.run_attempt) }}
-      UPLOAD: ${{ inputs.upload_testflight }}
+      UPLOAD: ${{ inputs.upload_testflight && needs.ios_settings.result == 'success' }}
     steps:
       - name: 核對版本號與 Xcode
         run: |
@@ -190,7 +220,7 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-version
 
       - name: 上傳前檢查簽署設定
-        if: inputs.upload_testflight
+        if: env.UPLOAD == 'true'
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           KID: ${{ secrets.ASC_KEY_ID }}
@@ -221,7 +251,7 @@ jobs:
           python3 scripts/testflight_check.py
 
       - name: 暫存 Apple 簽署金鑰
-        if: inputs.upload_testflight
+        if: env.UPLOAD == 'true'
         env:
           P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
           KID: ${{ secrets.ASC_KEY_ID }}
@@ -234,9 +264,9 @@ jobs:
       - name: 封存 Release
         working-directory: native/ios/App
         env:
-          TEAM: ${{ inputs.upload_testflight && secrets.APPLE_TEAM_ID || '' }}
-          KID: ${{ inputs.upload_testflight && secrets.ASC_KEY_ID || '' }}
-          ISS: ${{ inputs.upload_testflight && secrets.ASC_ISSUER_ID || '' }}
+          TEAM: ${{ env.UPLOAD == 'true' && secrets.APPLE_TEAM_ID || '' }}
+          KID: ${{ env.UPLOAD == 'true' && secrets.ASC_KEY_ID || '' }}
+          ISS: ${{ env.UPLOAD == 'true' && secrets.ASC_ISSUER_ID || '' }}
         run: |
           if [[ "$UPLOAD" == "true" ]]; then
             signing=(-allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KID.p8"
@@ -260,7 +290,7 @@ jobs:
           fi
 
       - name: 上傳至 App Store Connect 的 TestFlight
-        if: inputs.upload_testflight
+        if: env.UPLOAD == 'true'
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           KID: ${{ secrets.ASC_KEY_ID }}
@@ -287,5 +317,5 @@ jobs:
           echo "iOS $VERSION ($BUILD) 已交給 App Store Connect 處理。僅限內部測試 $INTERNAL。請在 TestFlight 核對處理狀態與測試群組。" >> "$GITHUB_STEP_SUMMARY"
 
       - name: 清除暫存金鑰
-        if: always() && inputs.upload_testflight
+        if: always() && env.UPLOAD == 'true'
         run: rm -rf "$RUNNER_TEMP/asc"
