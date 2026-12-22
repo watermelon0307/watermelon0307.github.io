@@ -210,7 +210,7 @@
         return { xCardCls: 'xp-bond xp-couple xp-b-' + cs, xCardIc: IC.heart, xCardArt: '', xCardT: '情侶空間邀請', xCardS: cs === 'pending' ? '存回憶、換情頭 ›' : cs === 'accepted' ? '空間開好了 ›' : cs === 'declined' ? '你說想再想想' : '這封邀請過期了',
           xCardF: cs === 'pending' ? '去看看' : cs === 'accepted' ? '已答應' : cs === 'declined' ? '再想想' : '已過期', xCardAria: nm + ' 邀請你一起建立情侶空間，' + (cs === 'pending' ? '點一下打開情侶空間回應' : cs === 'accepted' ? '你已經答應了，點一下打開情侶空間' : cs === 'declined' ? '你說再想想' : '邀請已過期') };
       }
-      if (k === 'location') return { xCardCls: 'xp-loc', xCardIc: IC.pin, xCardArt: '', xCardT: cd.place || '位置', xCardS: cd.note || nm + ' 傳來的位置', xCardF: '位置', xCardAria: '位置：' + (cd.place || '') };
+      if (k === 'location') return { xCardCls: 'xp-loc', xCardIc: IC.pin, xCardArt: '', xCardT: cd.place || '位置', xCardS: cd.note || (cd.by === 'user' ? '你傳的位置' : nm + ' 傳來的位置'), xCardF: '位置', xCardAria: '位置：' + (cd.place || '') };
       if (k === 'order') {   // 以前的外賣訊息：沒送到的也不會再送了（過了預計時間就當作送到）
         var done = cd.status === 'delivered' || (+cd.deliverAt > 0 && +cd.deliverAt <= Date.now());
         return { xCardCls: 'xp-order', xCardIc: IC.bag, xCardArt: '', xCardT: done ? '外賣已送達' : cd.by === 'user' ? '你幫 TA 點了外賣' : nm + ' 幫你點了外賣', xCardS: (cd.items || []).join('、') || cd.content || '', xCardF: done ? '趁熱吃' : cd.deliverAt ? '預計 ' + hm(cd.deliverAt) + ' 送達' : '配送中', xCardAria: '外賣：' + (cd.items || []).join('、') };
@@ -440,7 +440,7 @@
         if (DYT && DYT.open) DYT.open({ items: cd.items || [], cid: (dch && dch.id) || who, convId: (dcn && (dcn.id || dcn)) || '', name: nameOf(who), avatar: (dch && dch.avatar) || '' });
         else flash('一起刷抖音要在餘溫裡打開');
       }
-      else if (cd.kind === 'location') flash(nameOf(who) + ' 在「' + (cd.place || '') + '」' + (cd.note ? '：' + cd.note : ''));
+      else if (cd.kind === 'location') flash((cd.by === 'user' ? '你' : nameOf(who)) + ' 在「' + (cd.place || '') + '」' + (cd.note ? '：' + cd.note : ''));
       else if (cd.kind === 'remind') flash((cd.kind === 'call' ? '到時候會打電話給你' : '到時候會提醒你') + (cd.note ? '：' + cd.note : ''));
     }
 

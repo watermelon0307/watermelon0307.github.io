@@ -24,7 +24,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","Casebook","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Isles","Knowledge","Ledger","LiarManor","Library","LifeFile","Link","MCP","Manor","Market","Memory","Modules","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","Casebook","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Isles","Knowledge","Ledger","LiarManor","Library","LifeFile","Link","MCP","Manor","Market","Memory","Modules","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -90,6 +90,7 @@
   NAMES.Casebook = "霧港調查社";
   NAMES.Isles = "渡星群島";
   NAMES.Voyage = "旅途手帳";
+  NAMES.Travel = "旅行";   // 旅行（os/Travel.html）：地球儀、TA 自己去或一起去的旅行與遊記、只存這台裝置的行跡；模組在 os/travel/
   NAMES.DrawParty = "傳話遊戲";   // 傳話遊戲 DRAW PARTY（os/DrawParty.html，在應用市場取得，也從桌遊俱樂部的遊戲目錄進去）：畫畫傳話十二種玩法＋你畫我猜；和 AI 角色在這台裝置上玩，或用房間碼和真人朋友聯機（os/dp-online.js，伺服器 supabase/migrations/*_warmth_link_party.sql）
   NAMES.HeartPanic = "大心臟";   // 桌遊俱樂部・大心臟 HEART PANIC（os/HeartPanic.html，從桌遊俱樂部的遊戲目錄進去）：規則 os/heart-engine.js、AI os/heart-ai.js，存檔 localStorage warmth.heart.*
   NAMES.Hop = "兔兔跳跳";   // 兔兔跳跳（os/Hop.html，從應用市場取得）：按住蓄力、放開就跳的 3D 休閒小遊戲；規則 os/hop-engine.js、畫面 os/hop-scene.js、介面 os/hop.js，存檔 localStorage warmth.hop.v1
@@ -1114,6 +1115,7 @@
     Knowledge: { a: "#A9D8DF", b: "#3454A1", d: "M9 5.5a3 3 0 1 1 -6 0 3 3 0 1 1 6 0ZM21 12a3 3 0 1 1 -6 0 3 3 0 1 1 6 0ZM11 18.5a3 3 0 1 1 -6 0 3 3 0 1 1 6 0ZM8.6 7l6.8 3.5M10.5 17l5-3.5M6.5 8.5l1 7" },
     Casebook: { a: "#4FA0A3", b: "#15324D", d: "M17.5 10a7 7 0 1 0-14 0 7 7 0 0 0 14 0Zm-2 5 6 6M7 11l3-3h4" },
     Isles: { a: "#93D1C4", b: "#1B6171", d: "M12 3v12H3l9-12Zm3 4v8h6l-6-8ZM3 18h18l-3 3H6l-3-3Z" },
+    Travel: { a: "#F3D9BE", b: "#3E6C86", d: "M12 4a8 8 0 1 0 5.6 13.7M12 4c-2.3 2.3-3.4 4.9-3.4 8s1.1 5.7 3.4 8M4.3 9.3h8.4M4.3 14.7h9.2M12 4c1 1 1.8 2.1 2.4 3.2M20.5 6.2l-6.2 6.1 2 .8.8 2.1z" },
     Voyage: { a: "#A8E1DC", b: "#3B789B", d: "M7 4.5H5.5C4.1 4.5 3 5.6 3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2.5 2.5 0 0 0-2.5-2.5H17M8 20V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v16M11 11l1-2 1 2-1 2-1-2Z" },
     Play: { a: "#DDF1D4", b: "#225E51", d: "M8 5h8c2.4 0 3.8 2 4.6 5l1.3 6a3 3 0 0 1-5.1 2.7L14.3 16H9.7l-2.5 2.7A3 3 0 0 1 2.1 16l1.3-6C4 7 5.6 5 8 5ZM6.5 10.5h4m-2-2v4M15 11.5h.12M17.3 9h.12" },
     DrawParty: { a: "#FBE6E3", b: "#B8634D", d: "M4.5 4h9a2 2 0 0 1 2 2v4.5a2 2 0 0 1-2 2H9.2L6 15.2v-2.7H4.5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM6.6 8.3h.01M9 8.3h.01M11.4 8.3h.01M19.4 9.6l1.9 1.9-7.6 7.6-2.7.8.8-2.7zM17.9 11.1l1.9 1.9" },

@@ -2236,6 +2236,7 @@
           } catch (er) {}
           try { top.indexedDB.deleteDatabase('anima'); } catch (er) {}
           try { top.indexedDB.deleteDatabase('warmth-chat-video'); } catch (er) {}   // 聊天裡傳過的影片本體（chat-pics.js）
+          try { top.indexedDB.deleteDatabase('warmth-travel'); } catch (er) {}   // 行跡的照片（os/travel/steps.mjs）
           setTimeout(function () { top.location.reload(); }, 300);
         }).catch(function (er) { W.toast('沒有清除成功：' + (er && er.message || '請再試一次')); });
       };
@@ -4037,6 +4038,7 @@
 
   // 螢幕感知（screen-chat.js）：加號面板「給 TA 看畫面」；畫面與傳送在外殼的 yw-screen.js（docs/app/screen-sense.md）
   W.adapt('Main', function () { if (LIVE) loadScript('screen-chat.js'); });
+  W.adapt('Main', function () { if (LIVE) loadScript('chat-travel.js'); });   // 加號面板「位置」（行跡；os/chat-travel.js）
 
   // 朋友圈：聊天主題也有朋友圈的版本，跟著消息列表的主題一起換
   W.adapt('Moments', function () {

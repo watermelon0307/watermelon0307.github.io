@@ -1594,3 +1594,11 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 ## 餘溫原創角色頭像
 
 沈硯、江逾白、顧聞舟、沈凜、夏棠、朝倉湊、真田律、伊澤星也、雨宮岬、容曜、孟懷瑾、阮霽、杜蘅、岑朔、艾瑟蘭、赫爾、凌遙、陸刻及韓瑞俊的 WebP 頭像依各自原創外貌設定，以 OpenAI 圖像工具生成，作為《餘溫》的人物插畫。原有 SVG 字標保留供舊版使用。
+
+## Natural Earth（旅行頁的海岸線與城市座標）
+
+- 來源：[Natural Earth](https://www.naturalearthdata.com/)，資料檔取自 [nvkelso/natural-earth-vector](https://github.com/nvkelso/natural-earth-vector) `v5.1.2` 的 `geojson/`：`ne_110m_land`、`ne_50m_land`、`ne_50m_lakes`、`ne_10m_populated_places`。查核日期：2026-12-22。
+- 授權：公有領域（[Terms of Use](https://www.naturalearthdata.com/about/terms-of-use/)：可自由使用、修改、散布，不要求署名）。
+- 用在：`os/travel/land-110.mjs`、`os/travel/land-50.mjs`（海岸線與大湖，重新取樣後以差分編碼壓縮）、`os/travel/places.mjs`（城市名與大概座標）。由 `tools/travel/build-map.py` 產生；城市名另外整理過繁體用字與錯置的名稱，並手動補上約 100 個旅遊地點的座標。
+- 沒有使用國界資料。地球儀的著色程式、五款樣式與紀念卡都是餘溫自己畫的。
+- 產生繁簡對照時用了 `opencc-python-reimplemented`（Apache-2.0），只在產生資料時執行，不隨網站發布。
