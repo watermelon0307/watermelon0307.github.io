@@ -111,16 +111,50 @@ export function defaults(now) {
   const next = () => localMinute(day.setDate(day.getDate() + 1))
   return { title: '', starts: [next(), next()], minutes: 60 }
 }
-export function draft(input, now) {
-  const title = input.title.trim()
-  check(line(title), '請填寫四十字以內的單行活動名稱。')
+// Only numeric scheduling data crosses the local review endpoint. Keep
+// the name out and allow the user to decide on it after comparing dates.
+export function proposedTimes(input, now) {
   check(durations.includes(input.minutes), '請選擇活動長度。')
   const starts = input.starts.map(minute).sort((a, b) => a - b)
   check(starts.every(Number.isFinite), '請填完整的日期和有效的當地時間。')
   check(new Set(starts).size === starts.length, '這裡有重複的時間，請改成不同時段。')
   check(times(starts), '請填二到六個時段，分鐘選 00、05、10 等五的倍數。')
-  check(starts[0] >= now + 300000 && starts.at(-1) <= now + 90 * 86400000, '時段須在五分鐘後至九十天內。')
-  return { title, starts, minutes: input.minutes }
+  check(inWindow(starts, now), '時段須在五分鐘後至九十天內。')
+  return { starts, minutes: input.minutes }
+}
+const inWindow = (starts, now) => starts[0] >= now + 300000 && starts.at(-1) <= now + 90 * 86400000
+export function draft(input, now) {
+  const title = input.title.trim()
+  check(line(title), '請填寫四十字以內的單行活動名稱。')
+  return { title, ...proposedTimes(input, now) }
+}
+
+// At most six original options plus seven alternatives each in one
+// calendar read. A datetime-local field must round-trip the exact instant.
+// The next day keeps the same wall time, even across offset transitions.
+export const isProposal = (starts, minutes) =>
+  times(starts) && durations.includes(minutes) && starts.every(time => minute(localMinute(time)) === time)
+export function optionsFor(starts, minutes, now) {
+  if (!isProposal(starts, minutes) || !inWindow(starts, now)) return null
+  const original = new Set(starts)
+  const result = []
+  for (const start of starts) {
+    const value = localMinute(start)
+    const candidates = []
+    const include = (time) => {
+      if (inWindow([time], now) && !original.has(time) && minute(localMinute(time)) === time)
+        candidates.push(time)
+    }
+    for (const offset of [30, -30, 60, -60, 90, -90]) {
+      const time = start + offset * 60000
+      if (localMinute(time).slice(0, 10) === value.slice(0, 10)) include(time)
+    }
+    const tomorrow = new Date(start)
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    if (localMinute(+tomorrow).slice(11) === value.slice(11)) include(+tomorrow)
+    result.push(candidates)
+  }
+  return result
 }
 export function phase(item, now) {
   if (item.ends <= now) return 'ended'

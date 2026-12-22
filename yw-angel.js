@@ -1039,7 +1039,7 @@
       "ORDER BY v.arrived_at,v.account LIMIT 64",e.id,e.ver,club,Math.max(e.starts_at,c.participateSince),win.endsAt);
     return new Map(people.map(a=>[a.id,a.at]));
   }
-  function clubWindow(D,id,p,chosen) {
+  function clubWindow(D,id,p,chosen,calendar) {
     const db=D.db, now=D.now(), c=cfg(db);
     if(!Number.isSafeInteger(now) || now<=0 || now>864e13-10*DAY ||
        typeof D.clubHours!=='function' || !participating(D,c))
@@ -1134,10 +1134,28 @@
       result.push({startsAt:start,available:match.length,estimated,signature});
     }
     if(!current(D))return slotError();
+    if(calendar && result.length){
+      // Filter *before* taking the three best options. The private
+      // reader only returns flags. Never expose rejected times or
+      // save calendar data with an event, a post or its receipt.
+      let flags;
+      try { flags=calendar(result.map(r=>r.startsAt),duration,exclude); } catch {}
+      if(!current(D)||!Array.isArray(flags)||flags.length!==result.length ||
+        !result.every((_,i)=>typeof flags[i]?.busy==='boolean'&&typeof flags[i]?.allDay==='boolean'))
+        return slotError('目前無法完整比對餘溫行事曆，請重新查詢。');
+      for(let i=result.length-1;i>=0;i--){
+        if(flags[i].busy)result.splice(i,1);
+        else result[i].allDay=flags[i].allDay;
+      }
+    }
     return {now,result};
   }
-  function clubSlots(D,id,p) {
-    const scan=clubWindow(D,id,p);
+  function clubSlots(D,id,p,calendar) {
+    if(p?.personal!==undefined && typeof p.personal!=='boolean')
+      return slotError('請確認是否比對個人行事曆。',400);
+    if(p?.personal!==true)calendar=undefined;
+    else if(typeof calendar!=='function')return slotError('目前無法完整比對餘溫行事曆，請重新查詢。');
+    const scan=clubWindow(D,id,p,undefined,calendar);
     if(scan.error)return scan;
     const {now,result}=scan, db=D.db;
     // Most available members first, then saved schedules, then earlier dates.
@@ -1145,16 +1163,16 @@
     const slots=[],tickets=slotTickets.get(db)||new Map(),wall=Date.now();
     const stale=t=>now<t.at || now-t.at>=SLOT_TTL || wall<t.wall || wall-t.wall>=SLOT_TTL;
     for(const [key,t] of tickets)if(stale(t))tickets.delete(key);
-    for(const {startsAt,available,estimated,signature} of result) {
+    for(const {startsAt,available,estimated,signature,allDay} of result) {
       if(slots.some(s=>Math.abs(s.startsAt-startsAt)<p.durationMin*60000))continue;
       const ticket=D.id('slot_');
-      tickets.set(ticket,{at:now,wall,signature,current:D.current,day:p.day});
-      slots.push({startsAt,available,estimated,ticket});
+      tickets.set(ticket,{at:now,wall,signature,current:D.current,day:p.day,calendar,allDay});
+      slots.push({startsAt,available,estimated,ticket,...(calendar?{allDay}:{})});
       if(slots.length===3)break;
     }
     while(tickets.size>48)tickets.delete(tickets.keys().next().value);
     slotTickets.set(db,tickets);
-    return {slots,durationMin:p.durationMin,ttlMs:SLOT_TTL,...(p.day?{day:p.day}:{}),...(p.again?{returning:true}:{})};
+    return {slots,durationMin:p.durationMin,ttlMs:SLOT_TTL,...(calendar?{personal:true}:{}),...(p.day?{day:p.day}:{}),...(p.again?{returning:true}:{})};
   }
   // Run in the same SQLite transaction as the ordinary post or reschedule.
   // A repeated successful request may still retrieve its original receipt.
@@ -1165,8 +1183,9 @@
     const proof=typeof token==='string' && slotTickets.get(D.db)?.get(token);
     if(!proof || !Number.isSafeInteger(start) || now<proof.at || now-proof.at>=SLOT_TTL ||
        wall<proof.wall || wall-proof.wall>=SLOT_TTL || !current(proof))return stale();
-    const scan=clubWindow(D,id,{...p,day:proof.day},start);
-    return scan.result?.[0]?.signature===proof.signature ? null : stale();
+    const scan=clubWindow(D,id,{...p,day:proof.day},start,proof.calendar);
+    const matched=scan.result?.[0];
+    return matched && matched.signature===proof.signature && matched.allDay===proof.allDay ? null : stale();
   }
   // Shared by the private character calendar and authorized read views.
   // The reply itself, other members and invitation IDs never leave here.
