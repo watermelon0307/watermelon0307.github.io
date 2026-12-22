@@ -229,9 +229,25 @@
     var label = sheetWrap.querySelector('[data-rendered]');
     if (label && SC) label.textContent = SC.flat ? '使用輕量畫面。兩種畫面的落點與分數相同。' : '使用 3D 畫面。裝置發熱時可改用輕量畫面。';
   }
-  async function createScene(flat) {
+  // Let the browser reject a very slow software context before downloading
+  // three.js or compiling any shaders. The actual scene reuses this canvas.
+  // An explicit 3D choice still tries all WebGL implementations.
+  function acceleratedCanvas() {
+    var candidate = canvas.cloneNode(false);
+    try {
+      var gl = candidate.getContext('webgl2', {
+        alpha:true, antialias:ST.set.quality !== 'low', failIfMajorPerformanceCaveat:true
+      });
+      if (gl) return candidate;
+    } catch (ignore) { /* WebGL may be unavailable in a WebView. */ }
+    return null;
+  }
+  function releaseCanvas(c) {
+    try { c.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext(); } catch (ignore) {}
+  }
+  async function createScene(flat, prepared) {
     var mod = flat ? await import('./hop-flat.js') : await import('./hop-scene.js?v=20261222-mobile4');
-    var fresh = canvas.cloneNode(false);
+    var fresh = prepared || canvas.cloneNode(false);
     fresh.removeAttribute('id');
     fresh.style.visibility = 'hidden';
     canvas.after(fresh);
@@ -265,14 +281,24 @@
   async function boot(lost) {
     if (BOOT.busy) return;
     var flat = !!(lost || preferFlat()), retry = BOOT.tries > 0;
-    if (SC && !!SC.flat === flat) { updateDisplay(); return; }
+    var prepared = null;
+    if (!flat && display === 'auto') {
+      prepared = acceleratedCanvas();
+      if (!prepared) flat = true;
+    }
+    if (SC && !!SC.flat === flat) {
+      // Switching an existing 3D game back to Auto needs no replacement.
+      if (prepared) releaseCanvas(prepared);
+      updateDisplay(); return;
+    }
     BOOT.busy = true; BOOT.tries++;
     var selector = sheetWrap.querySelector('[data-local=display]');
     if (selector) selector.disabled = true;
     try {
       var fallback = !!lost;
-      try { await createScene(flat); }
+      try { await createScene(flat, prepared); }
       catch (err) {
+        if (prepared) releaseCanvas(prepared);
         if (flat) throw err;
         fallback = true;
         if (!SC || !SC.flat) await createScene(true);
@@ -296,8 +322,11 @@
   var lastTs = 0, pausedFrame = false;
   function loop(ts) {
     requestAnimationFrame(loop);
+    if (document.hidden || !GM || AWAY.park || AWAY.cover) { lastTs = 0; return; }
+    // Limit idle work on high-refresh displays. Every active input and
+    // jump still uses the full animation cadence.
+    if (SC.flat && GM.match && GM.match.attract && lastTs && ts - lastTs < 32) return;
     var dt = lastTs ? (ts - lastTs) / 1000 : 1 / 60; lastTs = ts;
-    if (document.hidden || !GM || AWAY.park || AWAY.cover) return;
     // 暫停後只補最後一幀，旋轉螢幕時再重畫。
     if (GM.match && GM.match.paused) {
       if (pausedFrame) return;

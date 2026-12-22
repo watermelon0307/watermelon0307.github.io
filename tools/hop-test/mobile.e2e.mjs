@@ -20,7 +20,47 @@ const display=async text=>{
   await p.selectOption('[data-local=display]',text);
   await p.waitForFunction(t=>document.querySelector('#hop').dataset.renderer===t && !document.querySelector('[data-local=display]').disabled,text,{timeout:35000});
 };
+// A device can expose WebGL2 but flag a severe performance caveat. Auto
+// should bypass the large 3D module. The manual 3D override stays available.
+async function lowPowerCheck(){
+  const sample=await p.context().newPage();
+  const downloads=[];
+  sample.setDefaultTimeout(30000);
+  sample.on('pageerror',e=>errors.push(e.message));
+  sample.on('request',r=>{
+    const file=new URL(r.url()).pathname;
+    if(/\/(?:hop-scene|three\.min)\.js$/.test(file))downloads.push(file);
+  });
+  try {
+    await sample.addInitScript(()=>{
+      const original=HTMLCanvasElement.prototype.getContext;
+      window.checks=0;
+      HTMLCanvasElement.prototype.getContext=function(type,opts){
+        if(type==='webgl2'&&opts?.failIfMajorPerformanceCaveat){window.checks++;return null;}
+        return original.apply(this,arguments);
+      };
+    });
+    await sample.goto(base+'/os/Hop.html');
+    await sample.waitForFunction(()=>window.__hop?.S?.flat);
+    assert.deepEqual(downloads,[]);
+    assert.equal(await sample.evaluate(()=>checks),1);
+    await sample.locator('.hop-top [data-a=settings]').tap();
+    const pick=sample.locator('[data-local=display]');
+    assert.equal(await pick.inputValue(),'auto');
+    if(!flat){
+      await pick.selectOption('3d');
+      await sample.waitForFunction(()=>!!__hop.S.renderer);
+      assert(downloads.some(path=>path.endsWith('/three.min.js')));
+      await pick.selectOption('auto');
+      await sample.waitForFunction(()=>__hop.S.flat);
+      assert.equal(await sample.evaluate(()=>checks),2);
+      assert.equal(await sample.locator('#hopc').count(),1);
+    }
+    console.log('✓ 裝置回報 3D 過慢時自動使用輕量畫面，不預載 3D 資源');
+  } finally {await sample.close()}
+}
 try{
+  await lowPowerCheck();
   if(kit)await p.addInitScript(()=>localStorage.setItem('warmth.local.hop.display','flat'));
   await p.emulateMedia({reducedMotion:'reduce'});
   await p.goto(base+'/os/Hop.html');
