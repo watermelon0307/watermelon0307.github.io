@@ -1131,7 +1131,7 @@
     { k: 'trace', zh: '記憶來源追溯', sub: '在每段記憶旁顯示它是從哪一句話、什麼時候記下的。' }
   ];
   function recallHint(n) {
-    return n ? '只想起跟你剛說的話有關的，最多 ' + n + ' 條；沒有相關的就不提。' : '由 ' + esc(S.ch.name) + ' 看情況，偶爾會像人一樣忽然想起一件舊事。';
+    return n ? '只想起跟你剛說的話有關的，最多 ' + n + ' 條；沒有相關的就不提。' : '由 ' + esc(S.ch.name) + ' 看情況，最多 3 條，偶爾會像人一樣忽然想起一件舊事。';
   }
   function unreadCount() { return S.active.filter(unread).length; }
   VIEWS.control = function () {

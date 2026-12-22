@@ -227,3 +227,5 @@ html.wk #mroot .mm-shore + .mm-core { margin-top: 14px; }
 html.wk #mroot .mm-rcb { background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); border-radius: var(--wk-r-sm); }
 html.wk #mroot :is(#me-scope, #mm-recall .mm-seg) .mm-chip { height: 40px; border-radius: 20px; }
 html.wk #mroot .mm-revbar { margin-bottom: 14px; padding: 14px 16px; }
+/* 「誰看得到」上面那句：白天的面板是白的，要有底色才看得出是一塊 */
+html.wk #mroot .mm-st + .mm-quote { background: var(--wk-surface-2); box-shadow: none; }

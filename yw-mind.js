@@ -546,9 +546,11 @@
   }
   // 一條回憶在提示詞裡的樣子。過去式的（已經改變或已經有結果）會標出來；兩週以前寫的狀態改說「當時」，免得把舊狀態當成現在。
   function memLine(m, now, prefix) {
-    var at = num(m.createdAt, now), old = now - at > 14 * DAY, st = str(m.state).trim();
+    // 一條就是一行：內容裡的換行收成空格，不會被看成提示詞裡的另一段
+    var flat = function (x) { return str(x).replace(/\s+/g, ' ').trim(); };
+    var at = num(m.createdAt, now), old = now - at > 14 * DAY, st = flat(m.state);
     var tail = m.resolved ? '（過去的事了）' : st ? (old ? '（當時：' + st + '）' : '（現在：' + st + '）') : '';
-    return '- ' + (prefix || '') + '[' + stamp(at, now) + '] ' + str(m.content) + (m.image ? '（附圖' + (m.imageName ? '「' + str(m.imageName) + '」' : '') + '）' : '') + tail;
+    return '- ' + (prefix || '') + '[' + stamp(at, now) + '] ' + flat(m.content) + (m.image ? '（附圖' + (m.imageName ? '「' + flat(m.imageName) + '」' : '') + '）' : '') + tail;
   }
 
   // ---- 秘密：密碼、金鑰、卡號、身分證號不寫進記憶；精確地址和電話只留路名 ----

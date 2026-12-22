@@ -55,9 +55,9 @@ try {
       'bulk'+i,'mira',K[i%4],['那天在河堤散步到路燈亮起來','喜歡把書的封面朝外放','說好下次一起去看海','靈感來的時候會寫在便條紙上'][i%4]+'（'+(i+1)+'）',1+i%5,now-(3+i*1.3)*D);
     // 聊天時留下的「想起了什麼」
     db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES('q1','room_mira','user','text','芒果今天又躲進衣櫃了','{}',?)",now-36e5);
-    const T=['上週日第一次幫芒果洗澡，牠全程瞪著人，洗完躲進衣櫃裡一個下午才肯出來。','喜歡下雨天去有落地窗的咖啡店坐一下午。'];
+    const T=['上週日第一次幫芒果洗澡，牠全程瞪著人，洗完躲進衣櫃裡一個下午才肯出來。','喜歡下雨天去有落地窗的咖啡店坐一下午。','對方怕家裡的貓打翻花瓶'];
     db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES('t1','room_mira','mira','thinking','想到牠上次洗澡',?,?)",
-      JSON.stringify({mems:T,memIds:{[T[0]]:'m1',[T[1]]:'m3'},memWhy:{[T[0]]:'標籤對上了「芒果」；7 天內剛寫'}}),now-36e5+4000);
+      JSON.stringify({mems:T,memIds:{[T[0]]:'m1',[T[1]]:'m3'},memWhy:{[T[0]]:'標籤對上了「芒果」、7 天內剛寫',[T[2]]:'諾爾那邊分享的、你提到「芒果」'}}),now-36e5+4000);
     sessionStorage.setItem('warmth.memory.char','mira');
   });
   const see=e=>{ let p=e.parentElement; while(p&&!(/auto|scroll/.test(getComputedStyle(p).overflowY)&&p.scrollHeight>p.clientHeight))p=p.parentElement;
@@ -87,12 +87,14 @@ try {
   assert.ok(await wide()<=0,'沒有左右捲動'); ok('海岸線');
 
   // ---- V4 最近想起的
-  assert.match(await $('.mm-rcb').first().textContent(),/想起 2 條/);
+  assert.match(await $('.mm-rcb').first().textContent(),/想起 3 條/);
   await $('.mm-rcb').first().evaluate(see); await shot('02b-最近想起的');
   await tap('.mm-rcb'); await wait(()=>document.querySelector('.mm-rcl'));
   const rs=await $('.mm-rcl').textContent();
-  assert.match(rs,/標籤對上了「芒果」；7 天內剛寫/); assert.match(rs,/沒有留下原因/);
+  assert.match(rs,/標籤對上了「芒果」、7 天內剛寫/); assert.match(rs,/沒有留下原因/);
   assert.match(await $('.mm-rcsaid').textContent(),/芒果今天又躲進衣櫃了/);
+  // 別的角色分享的那一條不在這間記憶館：不放按了會失敗的按鈕
+  assert.equal(await $('.mm-rcl li').nth(2).locator('button').count(),0); assert.match(await $('.mm-rcl li').nth(2).textContent(),/不能在這裡標/);
   await shot('03-想起了哪幾條');
   if(!only){
     await $('[data-m="rc-stale"]').first().click(); await wait(()=>document.querySelector('[data-m="rc-undo"]'));

@@ -161,8 +161,8 @@
     if (rc.cid !== S.cid || (!rc.list && !rc.err)) return '<p class="mm-rcn">讀取中…</p>';
     if (rc.err) return '<p class="mm-rcn">暫時讀不到。<button class="mm-link" data-m="rc-again">再試一次</button></p>';
     if (!rc.list.length) return '<p class="mm-rcn">' + (rc.on ? '還沒有紀錄。' + name + ' 聊天時想起了什麼，會照時間留在這裡。' : '聊天設定裡的「思路」關著，所以沒有留下想起了什麼的紀錄；' + name + ' 還是會想起來。') + '</p>';
-    return '<div class="mm-rcs">' + rc.list.map(function (r, i) {
-      return '<button class="mm-rcb" data-m="rc-open" data-v="' + i + '"><b>' + esc(when(r.at)) + '</b><small>想起 ' + r.items.length + ' 條</small></button>';
+    return '<div class="mm-rcs">' + rc.list.map(function (r) {
+      return '<button class="mm-rcb" data-m="rc-open" data-v="' + esc(r.id) + '"><b>' + esc(when(r.at)) + '</b><small>想起 ' + r.items.length + ' 條</small></button>';
     }).join('') + '</div>' + (rc.on ? '' : '<p class="mm-rcn">「思路」已經關掉，新的不會再留下。</p>');
   }
   function recalls() { return '<div class="mm-secthead"><h2>最近想起的</h2></div><div class="mm-rc" id="mrc">' + body() + '</div>'; }
@@ -176,29 +176,31 @@
       rc = { cid: cid, list: r.list.filter(function (x) { return x && x.items && x.items.length; }), on: r.on !== false, err: false }; fill();
     }).catch(function () { if (me !== turn || cid !== S.cid) return; if (!rc.list) { rc.err = true; fill(); } });
   }
-  function sheet(i) {
-    var r = rc.list && rc.list[i]; if (!r) return;
+  // 用那一輪的編號找，不用順序：打開的時候剛好多了一輪，也不會標到別條
+  function sheet(id) {
+    var r = (rc.list || []).filter(function (x) { return x.id === id; })[0]; if (!r) return;
     MM.openSheet('<div class="mm-sk">' + esc(when(r.at)) + '</div><p class="mm-st">' + esc(S.ch.name) + ' 想起了 ' + r.items.length + ' 條</p>' + (r.said ? '<p class="mm-rcsaid">你那時說：「' + esc(r.said) + '」</p>' : '') +
       '<ul class="mm-rcl">' + r.items.map(function (x, n) {
-        var m = x.memoryId && MM.byId(x.memoryId), here = m && MM.status(m) !== 'history', key = ' data-id="' + i + '" data-v="' + n;
+        var m = x.memoryId && MM.byId(x.memoryId), here = m && MM.status(m) !== 'history', key = ' data-id="' + esc(r.id) + '" data-v="' + n;
         return '<li>' + (x.title ? '<b>' + esc(x.title) + '</b>' : '') + '<p>' + esc(x.text) + '</p><small>' + (x.why ? '為什麼想起：' + esc(x.why) : '這一筆比較早，沒有留下原因') + '</small>' +
           (x.mark ? '<div class="mk"><span class="mm-tag arch">' + (x.mark === 'stale' ? '過時了' : '跟這句無關') + '</span><em>' + (x.mark === 'stale' ? '已經收回，不會再提' : '七天內先不主動想起') + '</em><button class="mm-btn" data-m="rc-undo"' + key + '">復原</button></div>'
+            : !x.memoryId ? '<div class="mk"><em>' + esc(S.ch.name) + ' 的記憶館裡沒有這一條，所以不能在這裡標</em></div>'
             : '<div class="mk"><button class="mm-btn" data-m="rc-stale"' + key + '">過時了</button><button class="mm-btn" data-m="rc-miss"' + key + '">跟這句無關</button>' + (here ? '<button class="mm-btn" data-m="mem" data-id="' + esc(m.id) + '">看這段記憶</button>' : '') + '</div>') + '</li>';
       }).join('') + '</ul><p class="mm-scopehint">過時了：收回這條記憶，' + esc(S.ch.name) + ' 不會再提，在封存庫拿得回來。跟這句無關：記憶留著，七天內先不主動想起。</p>', '那時想起的記憶');
     MM.setCtx({ recall: r.id });
   }
   function mark(b, verdict) {
-    var i = +b.getAttribute('data-id'), r = rc.list && rc.list[i], x = r && r.items[+b.getAttribute('data-v')], cid = S.cid; if (!x || b.disabled) return;
+    var id = b.getAttribute('data-id'), r = (rc.list || []).filter(function (x) { return x.id === id; })[0], x = r && r.items[+b.getAttribute('data-v')], cid = S.cid; if (!x || b.disabled) return;
     b.disabled = true;
     MM.api('/api/messages/' + encodeURIComponent(r.id) + '/mem-mark', { body: { text: x.text, verdict: verdict } }).then(function (a) {
       if (cid !== S.cid) return;
       x.mark = (a && a.mark) || ''; MM.toast(verdict === 'undo' ? '復原了' : verdict === 'stale' ? '收回了，不會再提' : '記下了，先不主動想起');
-      if (MM.ctx().recall === r.id) sheet(i);
+      if (MM.ctx().recall === r.id) sheet(r.id);
       MM.reload();
     }, function (e) { b.disabled = false; MM.toast('沒有標成功' + (e && e.message ? '：' + e.message : '')); });
   }
   function act(a, b) {
-    if (a === 'rc-open') sheet(+b.getAttribute('data-v'));
+    if (a === 'rc-open') sheet(b.getAttribute('data-v'));
     else if (a === 'rc-again') { rc.err = false; fill(); loadRecalls(); }
     else if (a === 'rc-stale' || a === 'rc-miss' || a === 'rc-undo') mark(b, a.slice(3));
     else return false;
