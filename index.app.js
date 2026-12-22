@@ -42885,7 +42885,7 @@ ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.c
         // 隨機變語音的那一則避開有引用號的（語音條上沒有地方放來源）
         const ywVt = te.filter((vA) => !vA.meta.refs?.length);
         for (const vA of ywRV ? te : ywSg.length ? ywSg : ywVt.length ? [ywVt.reduce((VA, DA) => DA.content.length > VA.content.length ? DA : VA)] : []) {
-          const Ae = { ...vA.meta, durationSec: ywVF && ywVF.has(vA.content) ? ywVF.secs(vA.content) : Math.max(2, Math.round([...vA.content].length / 4)), ...ywRV ? { asked: true } : {}, ...ywSg.includes(vA) ? { sing: true } : {} };
+          const Ae = { ...vA.meta, durationSec: ywVF && ywVF.has(vA.content) ? ywVF.secs(vA.content) : Math.max(2, Math.round([...vA.content.replace(/\[\[[^\]]*\]\]/g, "")].length / 4)), ...ywRV ? { asked: true } : {}, ...ywSg.includes(vA) ? { sing: true } : {} };
           e.db.run("UPDATE messages SET kind = 'voice', meta = ? WHERE id = ?", JSON.stringify(Ae), vA.id);
           const Fe = { ...vA, kind: "voice", meta: Ae };
           e.bus.publish({ type: "message_update", message: Fe }), EA(Fe);

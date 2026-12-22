@@ -457,7 +457,7 @@
   }
   function tableHTML(rows, sheet) {
     function show(v, r, c) { if (!sheet || !r) return inline(runs(v)); var f = formula(rows, r, c); return f ? '<span title="=' + esc(f.f) + '">' + esc(String(f.v)) + '</span>' : esc(v); }
-    return '<div class="dw-scroll" tabindex="0" role="group" aria-label="表格"><table><thead><tr>' + rows[0].map(function (c) { return '<th>' + inline(runs(c)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    return '<div class="dw-scroll" tabindex="0" role="group" aria-label="表格"><table><thead><tr>' + rows[0].map(function (c, j) { return '<th' + (rows[1] && number(rows[1][j]) !== null ? ' class="n"' : '') + '>' + inline(runs(c)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       rows.slice(1, 301).map(function (r, i) { return '<tr>' + r.map(function (c, j) { return '<td' + (number(c) !== null || FORM.test(String(c).trim()) ? ' class="n"' : '') + '>' + show(c, i + 1, j) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' + (rows.length > 301 ? '<p class="dw-more">還有 ' + (rows.length - 301) + ' 列，下載後看得到全部</p>' : '');
   }
   function preview(type, src) {
