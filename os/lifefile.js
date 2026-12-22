@@ -85,6 +85,18 @@
   }
 
   /* ───────── 讀資料 ───────── */
+  // A profile can finish loading after a correction in another open
+  // window. Check before applying the first page and every continuation.
+  let historyEpoch=0;
+  async function readLife(id,q,options){
+    for(let attempt=0;attempt<2;attempt++){
+      const epoch=historyEpoch;
+      const result=await api(lifeUrl(id,q),options);
+      if(!valid() || options?.signal?.aborted)throw new DOMException('Closed','AbortError');
+      if(epoch===historyEpoch)return result;
+    }
+    throw new Error('生活紀錄剛有變更，請重新讀取。');
+  }
   function lifeUrl(id, q) { return '/api/characters/' + enc(id) + '/life' + (q ? '?' + q : ''); }
   // tab：要先打開哪一頁（story／growth／exp／aims／dreams）；換了角色、沒指定就從「人生故事」開始
   async function load(id, quiet, tab) {
@@ -94,7 +106,7 @@
     if (!keep) { S.d = null; S.ex = null; S.gfp = null; S.open = {}; S.draft = null; renderLoading(); }
     notice('');
     try {
-      const d = await api(lifeUrl(id, 'limit=' + PAGE), { signal: ctrl.signal });
+      const d = await readLife(id, 'limit=' + PAGE, { signal: ctrl.signal });
       if (my !== seq || !valid()) return;
       if (!d || d.id !== id) throw new Error('角色資料不符，請重新讀取');
       job = null;
@@ -157,21 +169,41 @@
 
   const GAUGES = { mood:'心情',energy:'精力',focus:'專注力',social:'社交意願',satisfaction:'生活滿足感',stress:'壓力' };
   const CAUSES = { instruction:'指定安排',schedule:'日程',energy:'補充精力',fatigue:'休息',need:'日常需求',mood:'心境',interest:'興趣',goal:'個人目標',weather:'城市天氣',event:'活動' };
-  function soulCurve(series) {
-    if (series.length < 2) return '';
-    // 時間橫軸固定為 24 小時，取樣中斷時斷線，不補點。
-    const last = series[series.length-1].at;
-    let path = '', prev = 0;
+  const lifeText = (key,base) => window.WarmthI18n?.t('soul.'+key,base) || base;
+  function soulCurve(series, through) {
+    if (!series.length) return '';
+    const latest=series[series.length-1];
+    // The axis ends at read time. A missing or filtered tail stays
+    // blank, rather than moving the last available observation to now.
+    const end = Number.isFinite(through) ? through : latest.at;
+    let path = '', dots='', prev = 0;
     for (const s of series) {
-      const x = 235 - 230 * (last - s.at) / 864e5, y = 31 - .26*s.mood;
-      path += (prev && s.at - prev <= 3600000 ? 'L' : 'M') + x.toFixed(2) + ' ' + y.toFixed(2);
+      const x = (235 - 230 * (end - s.at) / 864e5).toFixed(2), y = (31 - .26*s.mood).toFixed(2);
+      path += (prev && s.at - prev <= 3600000 ? 'L' : 'M') + x + ' ' + y;
+      dots += '<circle cx="'+x+'" cy="'+y+'" r="1.75"/>';
       prev = s.at;
     }
-    const text = series.map(s=>md(s.at)+' '+hm(s.at)+' '+s.mood+'%').join('，');
-    return '<ul class="lf-spark"><li><span class="lf-sp-n">24 小時心情</span>' +
-      '<span class="lf-sp-w" role="img" aria-label="'+esc(text)+'"><svg class="lf-sp" viewBox="0 0 240 36" preserveAspectRatio="none" aria-hidden="true">' +
-      '<path class="base" vector-effect="non-scaling-stroke" d="M5 31H235"/><path class="ln" vector-effect="non-scaling-stroke" d="'+path+'"/></svg></span>' +
-      '<b class="wk-num">'+Number(series[series.length-1].mood)+'%</b></li></ul>';
+    const stamp = t => {
+      const d = dt(t);
+      return d.getFullYear()+'/'+p2(d.getMonth()+1)+'/'+p2(d.getDate())+' '+hm(t);
+    };
+    const title = esc(lifeText('sampleToday','近 24 小時心情'));
+    const label = esc(lifeText('samples','查看取樣紀錄（{n}）').replace('{n}',series.length));
+    const role = esc(lifeText('sampleRole','TA 當時'));
+    const note = esc(lifeText('sampleNote','由新到舊，先列你的裝置時間。有記下當時的時差，才附上 TA 的時間。空白時段沒有取樣。'));
+    function offset(n) {
+      const v=Math.abs(n);
+      return 'UTC'+(n<0?'−':'+')+Math.floor(v/60)+(v%60?':'+p2(v%60):'');
+    }
+    const rows = series.slice().reverse().map(({at,mood,role:r})=>{
+      const other=r && Number.isInteger(r.offset) ? '<small>'+role+' '+esc(r.day.replace(/-/g,'/'))+' '+esc(r.clock)+' '+offset(r.offset)+'</small>' : '';
+      return '<div><dt><time datetime="'+esc(iso(at))+'">'+esc(stamp(at))+' '+offset(-dt(at).getTimezoneOffset())+'</time>'+other+'</dt><dd>'+Number(mood)+'%</dd></div>';
+    });
+    return '<ul class="lf-spark"><li><span class="lf-sp-n">'+title+'</span>'+
+      '<span class="lf-sp-w"><svg class="lf-sp" viewBox="0 0 240 36" preserveAspectRatio="none" aria-hidden="true">'+
+      '<path class="base" vector-effect="non-scaling-stroke" d="M5 31H235"/><path class="ln" vector-effect="non-scaling-stroke" d="'+path+'"/>'+dots+'</svg></span>'+
+      '<b class="wk-num">'+Number(latest.mood)+'%</b></li></ul>'+
+      '<details class="lf-week lf-readings" data-part="readings"><summary>'+label+'</summary><p class="lf-note">'+note+'</p><dl tabindex="0" aria-label="'+title+'">'+rows.join('')+'</dl></details>';
   }
   function soulWeek(s) {
     if (!s.days?.length) return '';
@@ -200,10 +232,11 @@
     }
     const note = { locked:'行程尚未開放，生活狀態保密。', paused:'自主生活已暫停。', pending:'尚未有近期的模擬紀錄。' }[s.status];
     if (note) return '<p class="lf-note">'+note+'</p>';
-    if (!s.metrics || !s.activity) return '';
+    if (!s.metrics || (!s.activity && !s.filtered)) return '';
     const h = (s.history || []).slice().reverse(), last = h[0];
-    const motive = last && last.action===s.activity.action && s.asOf-last.at<=3600000 ? CAUSES[last.reason] : '';
-    const title = '模擬活動 · '+s.activity.label+(motive?'（'+motive+'）':'')+' · '+hm(s.asOf);
+    const motive = s.activity && last && last.action===s.activity.action && s.asOf-last.at<=3600000 ? CAUSES[last.reason] : '';
+    const title = (s.activity ? '模擬活動 · '+s.activity.label+(motive?'（'+motive+'）':'') : lifeText('liveValues','目前的模擬數值'))+' · '+hm(s.asOf);
+    const filtered = s.filtered ? '<p class="lf-note" data-history-filter>'+esc(lifeText('removedDay','有生活經歷已拿掉。相關日期的軌跡、心情取樣和平均值已收起。即時數值仍依目前的模擬狀態顯示。'))+'</p>' : '';
     const meters = Object.keys(GAUGES).filter(k=>Number.isFinite(s.metrics[k]))
       .map(k=>meter({name:GAUGES[k],value:s.metrics[k],percent:true})).join('');
     const state = s.state;
@@ -214,7 +247,7 @@
       '<div class="lf-acts"><button type="button" class="lf-link" data-a="soul-schedule">生活日程</button>'+
       '<button type="button" class="lf-link" data-a="soul-phone">手機與日記</button>'+
       '<button type="button" class="lf-link" data-a="soul-relation">關係與成長</button></div>'+
-      '<ul class="lf-meters">'+meters+'</ul>'+(mood ? '<p class="lf-note">'+esc(mood)+'</p>' : '')+soulCurve(s.curve || [])+
+      '<ul class="lf-meters">'+meters+'</ul>'+(mood ? '<p class="lf-note">'+esc(mood)+'</p>' : '')+filtered+soulCurve(s.curve || [],s.curveThrough)+
       soulWeek(s)+(h.length ? '<details data-part="trail"><summary>近 24 小時生活軌跡</summary><ol>'+h.map(x=>'<li>'+esc(md(x.at)+' '+hm(x.at)+' · '+x.label+' · '+(CAUSES[x.reason]||'日常需求'))+'</li>').join('')+'</ol></details>' : '')+'</details>';
   }
   let soulRevision = 0, soulQueued = false;
@@ -234,9 +267,16 @@
         const r = await api(lifeUrl(id,'view=soul'));
         if (!valid() || data!==S.d || rev!==soulRevision || id!==S.id || r?.id!==id || box!==$('lf-soul')) return;
         const open=new Set(Array.from(box.querySelectorAll('details[open]'),x=>x.dataset.part));
+        const oldList=box.querySelector('.lf-readings dl');
+        const listTop=oldList?.scrollTop||0, listFocus=oldList && document.activeElement===oldList;
         data.soul=r.soul;
         box.innerHTML=soulHtml(data.soul);
         box.querySelectorAll('details').forEach(x=>{x.open=open.has(x.dataset.part);});
+        const newList=box.querySelector('.lf-readings dl');
+        if(newList && open.has('readings')){
+          newList.scrollTop=listTop;
+          if(listFocus)newList.focus({preventScroll:true});
+        }
       } catch { if (id===S.id && rev===soulRevision) S.stale=true; }
     });
   }
@@ -432,7 +472,7 @@
     const id = S.id, my = seq;
     S.gfp = { loading: true, items: [] };
     try {
-      const d = await api(lifeUrl(id, 'kinds=growth&limit=20'));
+      const d = await readLife(id, 'kinds=growth&limit=20');
       if (my !== seq || S.id !== id) return;
       S.gfp = { loading: false, items: (d && d.experiences && d.experiences.items) || [] };
     } catch (e) {
@@ -507,7 +547,7 @@
     paintEx();
     try {
       const q = 'limit=' + PAGE + (ex.next ? '&before=' + enc(ex.next) : '') + (ex.kind ? '&kinds=' + enc(ex.kind) : '');
-      const d = await api(lifeUrl(id, q));
+      const d = await readLife(id, q);
       if (my !== seq || S.ex !== ex || S.id !== id) return;
       const page = (d && d.experiences) || { items: [], next: null }, seen = new Set(ex.items.map((x) => x.id));
       page.items.forEach((x) => { if (!seen.has(x.id)) ex.items.push(x); });
@@ -885,6 +925,7 @@
     }
     if (!s.wrong) return h + '<p class="lf-so-p">內容不對、沒有發生過？可以把這筆從生命檔案拿掉，也可以寫下正確的是什麼。</p><div class="lf-acts"><button type="button" class="wk-btn-ghost lf-sm" data-a="src-wrong">這段不對</button></div>';
     return h + '<div class="lf-ask"><label class="lf-lbl" for="lf-wrong-in">哪裡不對？（可以不寫）</label><textarea id="lf-wrong-in" class="wk-input lf-ta" data-in="note" rows="3" maxlength="300" placeholder="例如：那天是去山上，不是海邊">' + esc(s.note) + '</textarea>' +
+      (x.kind==='life'?'<p class="lf-foot" data-hide-day>'+esc(lifeText('hideDay','這筆是生活經歷。相關日期的生活回顧、軌跡和心情取樣也會收起，平均值會重新計算。復原該日所有拿掉的生活經歷後，仍在保存期內的紀錄會再顯示。'))+'</p>':'')+
       '<p class="lf-foot">按「拿掉這筆」之後，這筆不會再出現在生命檔案裡；足跡本身不會刪，隨時可以在「拿掉的經歷」復原。寫了哪裡不對的話，會存成一則你寫的記憶，TA 之後聊天會照這個記。</p>' +
       '<div class="lf-acts lf-draft-acts"><button type="button" class="wk-btn" data-a="src-hide"' + (s.busy ? ' disabled' : '') + '>' + (s.busy === 'hide' ? '正在拿掉…' : '拿掉這筆') + '</button><button type="button" class="wk-btn-ghost" data-a="src-wrong-no"' + (s.busy ? ' disabled' : '') + '>取消</button></div></div>';
   }
@@ -1466,6 +1507,21 @@
     if(social && socialLive(social))socialLoad('refresh');
   });
   if (W && W.on) W.on((ev) => {
+    if(ev?.type==='refresh' && typeof ev.scope==='string' && ev.scope.startsWith('life:history:')){
+      historyEpoch++;
+      if(!S.id || ev.scope!=='life:history:'+S.id)return;
+      updateSoul(true);
+      if(!S.d || ['hide','unhide'].includes(S.src?.busy) || S.hid?.busy)return;
+      // Refresh another window's open list too. No experience data or
+      // correction text is sent on the event bus.
+      S.stale=true;
+      S.d.experiences={items:[],counts:{},next:null,total:0,hidden:0};
+      S.ex={kind:'',items:[],next:null,loading:true,err:''};
+      S.gfp=null;
+      if(S.tab==='exp'||S.tab==='growth')renderPanel(true);
+      if(!parked && !covered && !document.hidden && !job)load(S.id,true);
+      return;
+    }
     if (!ev || !S.id) return;
     if(social && !social.writing && (ev.type==='autonomy' || ev.type==='refresh' &&
         /^(?:an:|all$|characters|relationship:|social|feed|life:(outings|share|calendar)|privacy|pause|proactive)/.test(ev.scope||''))) {
