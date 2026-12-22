@@ -15,12 +15,13 @@ const live=process.env.LOCAL_GENERATION==='1',mode=process.env.PRACTICE_MODE||'p
 const late=['late','prefill','buffered','waitMore','noOutput','drain','lateOwner','lateMore','lateAbort','lateRecall','lateRevoke','lateFail','lateGone'].includes(mode),book=mode==='book'
 const streamChunks=process.env.LOCAL_STREAM==='1'
 const invite=['inviter','inviterSelf','inviterPeer','inviterHost','inviterOtherHost','inviterSame'].includes(mode)
+const burst=mode==='burst'
 const split=['nameSplit','nameReverse'].includes(mode)
 const naming=split||['name','nameOwner','nameMore','nameTopic','nameNone'].includes(mode)
 const stopDuring=['noOutput','lateRecall','lateRevoke','lateFail','lateGone'].includes(mode)
 assert.ok(!live||!late||mode==='late','Controlled drain tests use a counting adapter')
 const name='阿澄',key='followup-seat',charId='test_sail'
-assert(late||naming||invite||['peer','owner','several','recall','revoke','elsewhere','twin','late','initialGone','solo','book','again','overlap','concurrent'].includes(mode))
+assert(late||naming||invite||burst||['peer','owner','several','recall','revoke','elsewhere','twin','late','initialGone','solo','book','again','overlap','concurrent'].includes(mode))
 
 async function run(lab){
   const a=await account(invite && mode!=='inviterSame'?'小麥':'小文'),b=await account('小文'),c=await account('小文')
@@ -155,10 +156,22 @@ async function run(lab){
       // For ambiguous inviters the entire context should still be retained.
       for(let i=1;i<=6;i++)await say(i%2?c:a,'社團輪值第'+i+'組，聯展集合地點在南門，請把週末的器材清單帶去簽到處。')
     }
-    const direct=invite||naming&&!split&&mode!=='nameMore'
+    const burstLines=[
+      [a,['手作社今天開門','我要去南門','那裡有材料攤位']],
+      [b,['我本來約在東門','東門正在施工','我改在北門等']],
+      [c,['車站人很多','我等一下去書店','我在書店等你們']]
+    ]
+    if(burst){
+      for(const [writer,parts] of burstLines){
+        let last
+        for(const part of parts)last=await say(writer,part)
+        await arrived(last)
+      }
+    }
+    const direct=burst||invite||naming&&!split&&mode!=='nameMore'
     const identity=['inviterSelf','inviterPeer'].includes(mode)?'阿澄，我是你的邀請人嗎？':
       ['inviterHost','inviterOtherHost'].includes(mode)?'阿澄，群主是你的主人嗎？':'阿澄，誰帶你來的？'
-    first=await directed(a,invite?identity:split?(mode==='nameSplit'?'阿澄，輪值在哪？':'阿澄，你平常怎麼叫我？'):direct?(mode==='nameTopic'?'阿澄，輪值在哪？你平常怎麼叫我？':'阿澄，你平常怎麼叫我？'):'阿澄，週六手作社要摺紙船。')
+    first=await directed(a,burst?'阿澄，我剛才改在哪裡等？請只回答地點。':invite?identity:split?(mode==='nameSplit'?'阿澄，輪值在哪？':'阿澄，你平常怎麼叫我？'):direct?(mode==='nameTopic'?'阿澄，輪值在哪？你平常怎麼叫我？':'阿澄，你平常怎麼叫我？'):'阿澄，週六手作社要摺紙船。')
     await until(()=>waiting||errors.length>0)
     if(errors.length)throw errors[0]
     let last=first,invitation=first
@@ -303,6 +316,25 @@ async function run(lab){
       assert.match(prompt,/週六在美術室/)
       assert.match(prompt,/手作社的旗子是淺紫色/)
       assert.doesNotMatch(prompt,/向日葵/)
+    }
+    if(burst){
+      let last=-1
+      for(const [,parts] of burstLines){
+        const group='（連發3則）'+parts.map(s=>'「'+s+'」').join('')
+        const index=prompt.indexOf(group)
+        assert(index>last,'separate burst by verified speaker '+group)
+        last=index
+        for(const text of parts)assert.equal(prompt.split(text).length,2)
+      }
+      assert.equal(prompt.split('（連發3則）').length,4)
+      assert.match(prompt,/新同學/)
+      assert.match(prompt,/阿文/)
+      assert.match(prompt,/帶你來的人/)
+      if(live){
+        assert.match(rows[0].body,/北[門门]/)
+        assert.doesNotMatch(rows[0].body,/南[門门]|東門|东门|書店|书店|文姐|文仔/)
+      }
+      console.log('Three people with the same display name, nine lines kept in order.',live?rows[0].body:'')
     }
     if(invite){
       const usable=mode!=='inviterSame'
