@@ -69,7 +69,7 @@
       const type=known(row.topic)&&topics[row.topic];
       if (!type || !p.allowed[type.source] || !validId(row.ref) ||
           (type.actor ? !validId(row.actor) : row.actor!=='')) return false;
-      try { return host.current()===true && host.allowed(row.topic,row.actor,row.ref,onVisit)===true; }
+      try { return host.current()===true && host.allowed(row.topic,row.actor,row.ref,onVisit,row.created_at)===true; }
       catch { return false; }
     }
     function forget(where,...args) {
@@ -104,7 +104,7 @@
       const at=assertCurrent();
       if (!known(topic) || !validId(ref) || (topics[topic].actor ? !validId(actor) : actor!=='') ||
           !Number.isSafeInteger(delay) || delay<0 || delay>DAY) throw problem(400,'invalid_event');
-      if (!permitted({topic,actor,ref},policy())) return null;
+      if (!permitted({topic,actor,ref,created_at:at},policy())) return null;
       return db.tx(()=>{
         const prior=db.get('SELECT id FROM core_events WHERE topic=? AND actor=? AND ref=?',topic,actor,ref);
         if(prior) return {id:prior.id,duplicate:true};
@@ -197,7 +197,16 @@
       return {delivered:deliveries.length,failed,stopped};
     }
     function list({before=null,source=null,limit=30}={}) {
-      const at=assertCurrent(),p=policy(),items=[];
+      const at=assertCurrent(),p=policy(),items=[],calendars=new Map();
+      function dayOf(r){
+        if(r.topic!=='life.day'||r.status==='cancelled'||!/^\d{4}-\d\d-\d\d$/.test(r.ref))return {};
+        if(!calendars.has(r.actor)){
+          let days;
+          try{days=host.lifeDays?.(r.actor,at);}catch{/* retain the original receipt only */}
+          calendars.set(r.actor,days);
+        }
+        return calendars.get(r.actor)?.has(r.ref)?{day:r.ref}:{};
+      }
       if ((source!==null && !sources.includes(source)) || (before!==null && (!Number.isSafeInteger(before)||before<1)) ||
           !Number.isSafeInteger(limit)||limit<1||limit>50)throw problem(400,'filter');
       const allowed=Object.keys(topics).filter(t=>p.allowed[topics[t].source] && (!source||topics[t].source===source));
@@ -216,6 +225,7 @@
         if (!permitted(r,p,visit ? t=>{if(validTime(t) && t<=r.created_at)visitedAt=t;} : undefined)) continue;
         items.push({id:r.id,topic:r.topic,revision:r.revision,status:r.status,attempts:r.attempts,
           ...(visitedAt ? {visitedAt} : {}),
+          ...dayOf(r),
           createdAt:r.created_at,dueAt:r.due_at,deliveredAt:r.delivered_at,
           actor:topics[r.topic].actor ? r.actor : null,
           label:topics[r.topic].actor ? String(host.name?.(r.actor)||'').slice(0,48) : ''});
@@ -228,7 +238,7 @@
     function latest(selected) {
       const at=assertCurrent(),p=policy();
       if (!sources.some(k=>p.allowed[k]))return null;
-      const rows=db.all(`SELECT e.id,e.revision,e.topic,e.actor,e.ref,a.delivered_at
+      const rows=db.all(`SELECT e.id,e.revision,e.topic,e.actor,e.ref,e.created_at,a.delivered_at
         FROM core_activity a JOIN core_events e ON e.id=a.event_id
         WHERE a.delivered_at<=? AND e.created_at BETWEEN ? AND ? AND e.status='done'
         ORDER BY a.delivered_at DESC,a.event_id DESC LIMIT 24`,at,at-TTL,at);
@@ -271,6 +281,13 @@
       if(r.revision!==revision)throw problem(409,'revision');
       return {actor:r.actor,ref:r.ref,createdAt:r.created_at};
     }
+    function lifeDay(id,revision) {
+      const r=visible(id);
+      if(r.topic!=='life.day'||r.status==='cancelled'||!/^\d{4}-\d\d-\d\d$/.test(r.ref))
+        throw problem(404,'unavailable');
+      if(r.revision!==revision)throw problem(409,'revision');
+      return {actor:r.actor,day:r.ref,createdAt:r.created_at};
+    }
     function history(id){
       visible(id);
       return db.all('SELECT at,op,revision FROM core_audit WHERE event_id=? ORDER BY revision',id);
@@ -281,7 +298,7 @@
       db.tx(()=>forget('actor=?',actor));
       wake(true);
     }
-    return Object.freeze({post,drain,list,latest,history,configure,dispatch,revoke,visit,focus,memory});
+    return Object.freeze({post,drain,list,latest,history,configure,dispatch,revoke,visit,focus,memory,lifeDay});
   }
   const api=Object.freeze({open,topics,sources});
   if (typeof module==='object' && module.exports)module.exports=api;

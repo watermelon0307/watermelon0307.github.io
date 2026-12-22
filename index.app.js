@@ -29629,11 +29629,17 @@ function I0A(e, A, t, i, n) {
   let C = { ...e, needs: { ...e.needs } };
   const B = [];
   let c = 0;
+  // A local midnight or repeated hour belongs to the character's
+  // calendar. Reuse the formatter for all completed steps in this pass.
+  const clocks=t.captureDay ? new Map() : null;
   for (let p = 0; p < g; p++) {
-    const y = I + p * s, S = Dg(y, t.timeZone);
+    const y = I + p * s;
+    let wall=null;
+    if(clocks)try{wall=Fs(new Date(y),t.timeZone,clocks,true);}catch{/* old invalid timezone */}
+    const S = wall ? wall.toISOString().slice(0,10) : Dg(y, t.timeZone);
     S !== C.day && (C = { ...C, day: S, footprintsToday: 0, copyToday: 0 }), C.hold && y >= C.hold.until && (C = { ...C, hold: null });
-    const b = Fs(new Date(y), t.timeZone).getHours(), L = l0A(C, { now: y, moment: t.at(y), plan:t.plan, hour: b, dims: t.dims }, i, n), x = v$(C, L.action, i, t.recoverMul ?? 1);
-    C = x.state, c += x.mood, B.push({ at: y, action: L.action, reason: L.reason, energy: C.energy, mood: x.mood, ...(t.captureDay ? {day:S} : {}), ...(L.visit ? { visit:L.visit } : {}) });
+    const b = wall ? wall.getUTCHours() : Fs(new Date(y), t.timeZone).getHours(), L = l0A(C, { now: y, moment: t.at(y), plan:t.plan, hour: b, dims: t.dims }, i, n), x = v$(C, L.action, i, t.recoverMul ?? 1);
+    C = x.state, c += x.mood, B.push({ at: y, action: L.action, reason: L.reason, energy: C.energy, mood: x.mood, ...(t.captureDay ? {day:S} : {}), ...(wall ? {offset:Math.round((wall.getTime()-y)/60000),span:i.stepMin} : {}), ...(L.visit ? { visit:L.visit } : {}) });
   }
   const E = r === g ? e.doing : null, d = R$(B, { day: e.day, footprints: e.footprintsToday, copy: e.copyToday, continuing: E }, t.timeZone, i), f = C.day === e.day, m = d.filter((p) => p.day === C.day);
   return C = { ...C, steppedAt: e.steppedAt + r * s, footprintsToday: (f ? e.footprintsToday : 0) + m.length, copyToday: (f ? e.copyToday : 0) + m.filter((p) => p.copy).length }, { state: C, steps: B, moodImpulse: gf(c, -i.moodCap, i.moodCap), footprints: d };
@@ -30543,10 +30549,19 @@ function YwA(e, A, t, i) {
   return g && n.push(`${s$(`昨晚做了一個夢：${g.dream}`)}（這只是夢，不是真的發生過的事；要寫就寫成「夢到」，不要寫成真的）`), n;
 }
 const jJ = 6e4, PD = 60 * jJ, TwA = "心裡好像還擱著一件事，沒有完全放下。", eZ = { conflict: "和對方吵的那一架", loss: "對方讓我失望的那件事", slighted: "被對方晾在一邊的那件事" };
+// A save from a faster device may already contain completed steps.
+// vS normalises future times for read-only projections. Never commit
+// that projection over a valid timeline, or repeat its local work.
+function ywSoulAhead(raw,now) {
+  const life=raw?.life,at=life?.steppedAt;
+  return Number.isSafeInteger(at)&&at>now&&at<864e13&&g0A(life)?at:0;
+}
 function OwA(e, A) {
   const t = zA(e.db, A);
   if (!t || !hc(t)) return null;
-  const i = e.data.tuning.inner, n = e.now().getTime(), s = Hm(e, A), a = _m(s), r = !a || typeof a != "object" || Array.isArray(a), g = r ? e.db.get("SELECT MAX(date) d FROM daily WHERE kind = 'diary' AND ref = ?", A)?.d ?? "" : "", I = vS(a, n, { timeZone: t.data.timezone, likes: t.data.likes, latestDiaryDate: g }, i);
+  const i = e.data.tuning.inner, n = e.now().getTime(), s = Hm(e, A), a = _m(s);
+  if(ywSoulAhead(a,n))return null;
+  const r = !a || typeof a != "object" || Array.isArray(a), g = r ? e.db.get("SELECT MAX(date) d FROM daily WHERE kind = 'diary' AND ref = ?", A)?.d ?? "" : "", I = vS(a, n, { timeZone: t.data.timezone, likes: t.data.likes, latestDiaryDate: g }, i);
   let C = null;
   const B = () => {
     if (!C) {
@@ -30623,6 +30638,10 @@ function WwA(e) {
       today:I.state.day, since:g.moodSince, state:t.data.emotion?.showMood===false ? null : agenda.observed()
     });
   }
+  if(I.steps.length && agenda.captureDay) {
+    const previous=new Map((g.week||[]).map(row=>[row.day,row.through]));
+    e.completedDays=(I.state.week||[]).filter(row=>row.through>(previous.get(row.day)||0)).map(row=>row.day);
+  }
   i.life = I.state, e.lifeSteps = I.steps.length, I.moodImpulse !== 0 && e.impulses.push(I.moodImpulse), iAA(e, I.footprints, e.sched()), vwA(e, g, I.steps, e.sched()), RwA(e), I.steps.length && xwA(e), UwA(e), (e.fresh || a.steps > 0) && _wA(e), n - i.cursor >= r && (i.cursor = n);
 }
 function KwA(e) {
@@ -30664,7 +30683,7 @@ function qwA(e, A) {
     t.bus.publish({type:"refresh",scope:"an:events"});
   } else if (r!==A) P$(t,i.id,r,n);
   if (e.lifeSteps>0 && globalThis.YWCoreEvents) {
-    ywCorePost(t,'life.day',a.life.day,i.id);
+    for(const day of e.completedDays??[a.life.day])ywCorePost(t,'life.day',day,i.id);
     for(const v of e.visits||[]) ywCorePost(t,v.world?'world.visit':'club.visit',v.id+':'+v.ver,i.id);
   }
   for (const g of e.impulses) Y3(t, i.id, { valence: g });
@@ -30988,6 +31007,40 @@ function ywSoulPermission(e, ch) {
   if (!ywInitOf(e, ch).ok || !ywRelOf(e, ch).proactive) return "off";
   return "running";
 }
+// Build the set on demand, once per permitted character per event page.
+// Use only the local calendar and retained steps. No post, thought or
+// experience text goes into the event log or a new storage bucket.
+function ywSoulAvailableDays(e,ch,raw,now) {
+  const soul=globalThis.YWLivingSoul,life=raw?.life;
+  if(!ch || !soul || !g0A(life) || !Number.isSafeInteger(ch.createdAt) ||
+      !Number.isSafeInteger(raw.bornAt)||raw.bornAt<ch.createdAt||raw.bornAt>now||
+      !Number.isSafeInteger(life.steppedAt)||life.steppedAt>now)return null;
+  const formats=new Map(),actor=ch.id;
+  const date=at=>Fs(new Date(at),ch.data.timezone,formats,true).toISOString().slice(0,10);
+  let today;
+  try{today=date(now);}catch{return null;}
+  const candidates=soul.days(life.week,life.steppedAt,life.day);
+  const days=new Set(soul.days(candidates,now,today)
+    .filter(d=>d.through>ch.createdAt&&now-d.through<7*864e5).map(d=>d.day));
+  if(!days.size)return null;
+  // A hidden experience must not be identifiable again from its time,
+  // neighbours or aggregate. Do not try to subtract an unknown interval.
+  const ids=ywLifeHidden(e,actor).map(r=>r.id);
+  if(ids.length){
+    const hidden=e.db.all("SELECT created_at FROM footprints WHERE character_id=? AND kind='life' AND "+
+      "id IN (SELECT value FROM json_each(?))",actor,JSON.stringify(ids));
+    const recorded=new Map(soul.trail(life.trail,life.steppedAt).map(x=>[x.at,x.offset]));
+    for(const row of hidden){
+      const at=row.created_at;
+      if(!Number.isSafeInteger(at))return null;
+      const original=recorded.get(at);
+      if(Number.isInteger(original))days.delete(new Date(at+original*60000).toISOString().slice(0,10));
+      try{days.delete(date(at));}catch{return null;}
+      if(Array.isArray(raw.lifeLog))for(const log of raw.lifeLog)if(log?.at===at)days.delete(log.day);
+    }
+  }
+  return days.size?{days,today}:null;
+}
 function ywSoulView(e, ch, stored) {
   const soul = globalThis.YWLivingSoul;
   if (!soul) return null;
@@ -30996,10 +31049,18 @@ function ywSoulView(e, ch, stored) {
   if (status !== "running") return soul.snapshot({ status });
   const raw = stored === undefined ? _m(Hm(e,ch.id)) : stored;
   if (!g0A(raw?.life)) return soul.snapshot({ status:"pending" });
+  const until=ywSoulAhead(raw,e.now().getTime());
+  if(until)return {...soul.snapshot({status:"clock"}),until};
   const tu = e.data.tuning, showMood = ch.data.emotion?.showMood !== false;
   const mood = showMood ? mc(e, ch.id)?.state : null;
-  return soul.snapshot({ status, life:raw.life, mood, showMood, now:e.now().getTime(), dims:ywDimsN(ch.data.dims),
+  const snapshot=soul.snapshot({ status, life:raw.life, mood, showMood, now:e.now().getTime(), dims:ywDimsN(ch.data.dims),
     base:ywEmoBaseOf(ch.data,tu.emotion) || { v:tu.emotion.valence.baseline }, names:tu.inner.life.actions });
+  if(snapshot.days?.length){
+    const available=ywSoulAvailableDays(e,ch,raw,e.now().getTime())?.days;
+    snapshot.days=snapshot.days.filter(row=>available?.has(row.day));
+    if(snapshot.days.length)snapshot.born=ch.createdAt;
+  }
+  return snapshot;
 }
 // 生命檔案只在本人開啟抽屜時讀取。授權隨這份角色存檔，確認碼只存於本次連線。
 // 這個設定永遠不授予角色手機、發文、模型或現實工具權限。
@@ -46761,6 +46822,7 @@ async function LY(e,A,active) {
     const check=role=>(!active || active()) && ywSoulPermission(e,role)==="running" && ywDayCharacter(role)===signature;
     // 以角色為單位合併同時抵達的背景整理。撤權先取消目前的讀者，手動排作息的其他讀者不受影響。
     return await ywBackgroundWrite(e,A,["soul","daily"],check,async (signal,current)=>{
+      if(ywSoulAhead(_m(Hm(e,A)),e.now().getTime()))return;
       if (iZ(e,A)) await Wo(e,A,Mg(e,A),{ signal }).catch(()=>{});
       if (!current()) return;
       await RS(e,A);
@@ -49900,7 +49962,7 @@ function ywCoreMemoryExpiry(meta,ref,createdAt) {
   if(value==null||value===0)return null;
   return Number.isSafeInteger(value)&&value>0?value:-1;
 }
-function ywCoreAllowed(e,topic,id,ref,onVisit) {
+function ywCoreAllowed(e,topic,id,ref,onVisit,createdAt) {
   if (topic==='agenda.change') return true;
   if (topic==='journey.stamp')return ywWorldTrips(e,ywCoreHandle(e)).visible(id,ref);
   if (topic==='file.change'||topic==='table.saved'||topic==='stage.saved'||topic==='stage.finished') {
@@ -49918,7 +49980,7 @@ function ywCoreAllowed(e,topic,id,ref,onVisit) {
     return !!row && (expiry===null || expiry>Date.now()) && Of(row.kind) && (row.kind!=='preference' || prefs.prefs);
   }
   if (ywSoulPermission(e,ch)!=='running' || pi(ch) && !QS('schedule',bg(e,ch,true,false).stage,true)) return false;
-  if (topic==='life.day') return true;
+  if (topic==='life.day') return Number.isSafeInteger(ch.createdAt) && ch.createdAt<=createdAt;
   const visit=ywCoreVisit(e,topic,id,ref,ch);
   if(visit)onVisit?.(visit.at);
   return !!visit;
@@ -50020,6 +50082,44 @@ function ywCoreMemoryReview(e,h,id,b,signal) {
   if(op==='take')return {...issue('destination',30000),actor};
   return {actor,id:ref,content:m.content,state:m.state||'',kind:m.kind,importance:m.importance,createdAt:m.created_at};
 }
+// One private projection shared by the event log and LifeFile. Read the
+// existing weekly totals and the short activity trace. Never run a tick,
+// fetch prose, hydrate a conversation or generate a replacement schedule.
+function ywCoreSoulDay(e,h,b,signal) {
+  const fail=status=>{throw Object.assign(new Error('unavailable'),{status});};
+  const live=()=>!signal?.aborted && !globalThis.document?.hidden && h.current() &&
+    globalThis.YWIdn?.isCurrent?.()!==false;
+  if(!live())return fail(409);
+  const receipt=Object.hasOwn(b,'event'),checking=Object.hasOwn(b,'stamp');
+  const keys=receipt?['event','revision']:['actor','born','day'];
+  if(checking)keys.push('stamp');
+  if(Object.keys(b).length!==keys.length||keys.some(k=>!Object.hasOwn(b,k))||
+      checking&&(typeof b.stamp!=='string'||!/^[0-9a-f]{64}$/.test(b.stamp)))return fail(400);
+  if(receipt){
+    if(!Number.isSafeInteger(b.event)||b.event<1||!Number.isSafeInteger(b.revision)||b.revision<1)return fail(400);
+  }else if(typeof b.actor!=='string'||!b.actor||b.actor.length>256||!Number.isSafeInteger(b.born)||
+           typeof b.day!=='string'||!/^\d{4}-\d\d-\d\d$/.test(b.day))return fail(400);
+  const {actor,day,createdAt}=receipt?h.events.lifeDay(b.event,b.revision):b;
+  const ch=zA(e.db,actor),now=e.now().getTime();
+  if(!ch||!Number.isSafeInteger(ch.createdAt)||ch.createdAt>now||
+     (receipt?ch.createdAt>createdAt:ch.createdAt!==b.born)||
+     !ywCoreAllowed(e,'life.day',actor,day,null,now))return fail(404);
+  const raw=_m(Hm(e,actor)),calendar=ywSoulAvailableDays(e,ch,raw,now);
+  if(!calendar?.days.has(day))return fail(404);
+  const report=globalThis.YWLivingSoul?.dayReview?.({
+    life:raw.life,day,today:calendar.today,now,born:ch.createdAt,showMood:ch.data.emotion?.showMood!==false
+  });
+  if(!report)return fail(404);
+  const label=String(ch.name||'').slice(0,48);
+  const stamp=Lo.createHash('sha256').update(JSON.stringify([
+    h.dayKey??=Lo.randomBytes(20).toString('hex'),actor,ch.createdAt,raw.bornAt,day,label,
+    receipt?b.event:null,receipt?b.revision:null,report
+  ])).digest('hex');
+  if(!live()||checking&&b.stamp!==stamp)return fail(409);
+  if(checking)return {current:true};
+  const {through,...data}=report;
+  return {label,stamp,...data};
+}
 function ywCoreHandle(e) {
   const api=globalThis.YWCoreEvents;
   if (!api || !e?.db || !ywBurstCurrent(e) || gF || ywRestoreTransaction) return null;
@@ -50031,10 +50131,11 @@ function ywCoreHandle(e) {
     !gF && !ywRestoreTransaction && ywBurstCurrent(e);
   const refresh=scope=>source.bus.publish({type:'refresh',scope});
   const events=api.open({db:e.db,current,now:()=>source.now().getTime(),
-    allowed:(t,id,ref,onVisit)=>ywCoreAllowed(source,t,id,ref,onVisit),
+    allowed:(t,id,ref,onVisit,createdAt)=>ywCoreAllowed(source,t,id,ref,onVisit,createdAt),
     name:id=>zA(e.db,id)?.name,
+    lifeDays:(id,now)=>ywSoulAvailableDays(source,zA(e.db,id),_m(Hm(e,id)),now)?.days,
     changed:privateChange=>{
-      if(privateChange && h){h.visits.clear();h.preview=null;h.memoryReceipts?.clear();}
+      if(privateChange && h){h.visits.clear();h.preview=null;h.dayKey=null;h.memoryReceipts?.clear();}
       refresh(privateChange?'core:privacy':'core:changes');
     },
     delivered:ev=>source.bus.publish({type:'core',topic:ev.topic,receipt:ev.id})
@@ -50706,6 +50807,10 @@ function ywCoreApp(e) {
     return h.events.list({source:c.req.query('source')||null,before:before?Number(before):null});
   }));
   api.get('/api/core/events/:id',run((c,h)=>({log:h.events.history(Number(c.req.param('id')))})));
+  api.post('/api/core/soul-day',run((c,h,b)=>{
+    c.header('Cache-Control','private, no-store');
+    return ywCoreSoulDay(A,h,b,c.req.raw.signal);
+  }));
   api.post('/api/core/events/:id/memory',run((c,h,b)=>{
     c.header('Cache-Control','private, no-store');
     return ywCoreMemoryReview(A,h,Number(c.req.param('id')),b,c.req.raw.signal);
