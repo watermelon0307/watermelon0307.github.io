@@ -212,7 +212,7 @@ async function boot(expected) {
   }
   if(offline && process.env.OFFLINE_PICKER==='1'){
     const files=['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-save.js','yw-files.js','os/shared/markup.mjs'];
-    if(expected===build)files.push('yw-cloud-text.mjs','yw-cloud-notes.mjs','os/notes/book.mjs');
+    if(expected===build)files.push('yw-cloud-text.mjs','yw-cloud-memory.mjs','yw-cloud-notes.mjs','os/notes/book.mjs');
     const found=await page.evaluate(async({files,expected})=>{
       const cache=await caches.open('yw-shell-'+expected);
       const hashes={};
@@ -225,6 +225,7 @@ async function boot(expected) {
       if(files.some(f=>!hashes[f]))return hashes;
       const {openChoice}=await import('/yw-cloud-choice.mjs');
       const {compare}=await import('/yw-cloud-merge.mjs');
+      if(files.includes('yw-cloud-memory.mjs') && typeof (await import('/yw-cloud-memory.mjs')).compareMemories!=='function')return {};
       if(files.includes('yw-cloud-text.mjs') && typeof (await import('/yw-cloud-text.mjs')).compareMessages!=='function')return {};
       if(files.includes('yw-cloud-notes.mjs') && typeof (await import('/yw-cloud-notes.mjs')).compareNotes!=='function')return {};
       if(typeof openChoice!=='function'||typeof compare!=='function'||typeof window.YWFiles?.open!=='function')return {};
@@ -777,6 +778,12 @@ async function checkChat(expected) {
     if (process.env.OFFLINE_SHOT && expected===build) await page.screenshot({path:process.env.OFFLINE_SHOT,animations:'disabled'});
     if (process.env.OFFLINE_SEND==='1' && expected===build) await sendWhileOffline(chat);
     if (checkNotes && expected===build) await verifyNotes();
+    if (process.env.OFFLINE_MANUAL_MEMORY==='1' && expected===build) {
+      const {verify}=await import('./offline-history-messages.mjs');
+      report.manualMemory=await verify(page,()=>boot(build),true);
+      pass('斷網核對手寫記憶的前後版本與舊版鎖定設定。冷啟動後保留更正與一份舊文副本');
+      await openOfflineChat();
+    }
     if (process.env.OFFLINE_LETTERS==='1' && expected===build) {
       const {verify}=await import('./offline-history-messages.mjs');
       report.letters=await verify(page,()=>boot(build));
@@ -1512,7 +1519,7 @@ try {
     pass('角色、模型與群聊更新分別中斷，舊版 '+roomFiles.length+' 份資源保持不變，另測 '+trialFiles.length+' 份試句、群世界書、代答核對、更正和揪團檔案');
   }
   if(process.env.OFFLINE_PICKER==='1'){
-    for(const file of ['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-text.mjs','yw-cloud-notes.mjs','os/notes/book.mjs',...(checkNotes?noteTools:[])]){
+    for(const file of ['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-text.mjs','yw-cloud-memory.mjs','yw-cloud-notes.mjs','os/notes/book.mjs',...(checkNotes?noteTools:[])]){
       drop=file;
       assert.equal(await update(),'redundant',file+' 缺檔不可啟用半套更新');
       assert.equal((await shell(build)).files,0);

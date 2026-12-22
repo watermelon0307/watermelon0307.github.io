@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import {createAccount,withDevices} from './live-devices.mjs'
 
 const mode=process.argv[2]||'copy'
+const memories=process.argv.includes('--memories')
+const entry=memories?'hist-memories':'hist-messages'
 const name='小嵐'
 const previous='傍晚出發，沿著河岸往南走。'
 const local='明天從車站步行去看展覽。'
@@ -16,7 +18,12 @@ const api=async(d,path,body,method='POST')=>d.page.evaluate(async({path,body,met
 },{path,body,method})
 const add=async(d,room,text,as='user')=>
   (await api(d,'conversations/'+room+'/insert',{as,text})).message.id
-const change=(d,id,text,opts={})=>api(d,'messages/'+id,{text,...opts},'PUT')
+const change=(d,id,text,opts={})=>memories?api(d,'memories/'+id,{content:text},'PUT'):api(d,'messages/'+id,{text,...opts},'PUT')
+const handwrite=(d,actor,text)=>api(d,'characters/'+actor+'/memories',{content:text,kind:'fact',source:'user'})
+const lock=(d,cid,id,field='locks')=>d.page.evaluate(({cid,id,field})=>{
+  localStorage.setItem('warmth.mem.meta.'+cid,JSON.stringify({[field]:{[id]:field==='locks'?true:Date.now()+86400000}}))
+},{cid,id,field})
+const remove=(d,id)=>api(d,(memories?'memories/':'messages/')+id,{},'DELETE')
 const enabled=d=>d.page.evaluate(async()=>{await YWCloud.enable();return YWCloud.status().state})
 const disable=d=>d.page.evaluate(()=>YWCloud.disable())
 const save=async(d,prior=0)=>{
@@ -39,6 +46,7 @@ const read=d=>d.page.evaluate(()=>{
   return {
     files:rows('os_documents','id,kind,title,parent,body,rev,removed'),
     chats:rows('messages','id,content,meta,conversation_id,sender,created_at,deleted_at'),
+    memories:rows('memories','id,character_id,content,kind,state,source,retracted_at,superseded_by'),
     receipt:localStorage.getItem('warmth.cloud.sync'),review:!!localStorage.getItem('warmth.cloud.review')
   }
 })
@@ -47,7 +55,7 @@ const downloads=d=>d.requests.filter(r=>r.method==='GET'&&r.path.includes('/stor
 const dialog=d=>d.page.locator('#ywcm')
 const action=(d,key)=>dialog(d).locator('[data-do="'+key+'"]').click()
 let revision
-const button=d=>d.page.locator('#ywcl.in [data-a=hist-messages][aria-label$=" · r'+revision+'"]')
+const button=d=>d.page.locator('#ywcl.in [data-a='+entry+'][aria-label$=" · r'+revision+'"]')
 async function receive(d){
   assert.equal(await enabled(d),'wait')
   const before=await d.page.evaluate(()=>performance.timeOrigin)
@@ -82,7 +90,7 @@ async function review(d){
   const sheet=dialog(d)
   await sheet.locator('#ywcm-count,[role=alert]').first().waitFor({state:'attached'})
   if(await sheet.locator('[role=alert]').count())throw Error(await sheet.innerText())
-  assert.equal(downloads(d)-before,2)
+  assert.equal(downloads(d)-before,memories?4:2)
   assert.ok((await sheet.locator('header').innerText()).includes('舊版 · r'+revision+' ·'))
   assert.equal(await sheet.locator('input:checked,[data-do=tree],[data-dates],script,img').count(),0)
   assert.ok(await sheet.evaluate(n=>n.scrollWidth<=n.clientWidth+1))
@@ -106,7 +114,7 @@ async function select(d){
   await d.shot('letters-diff')
   await action(d,'review')
   await sheet.locator('[data-do=add]').waitFor()
-  assert.match(await sheet.innerText(),/檔案可被搜尋/)
+  assert.match(await sheet.innerText(),memories?/角色記憶維持原狀/:/檔案可被搜尋/)
   assert.ok(await sheet.evaluate(n=>n.scrollWidth<=n.clientWidth+1))
   await d.shot('letters-confirm')
 }
@@ -122,16 +130,18 @@ async function copy(d,initial){
   assert.equal(after.receipt,initial.receipt)
   assert.equal(after.review,true)
   assert.deepEqual(after.chats,initial.chats)
+  assert.deepEqual(after.memories,initial.memories)
   assert.deepEqual(after.files.slice(0,-1),initial.files)
   const file=after.files.at(-1)
   assert.match(file.id,/^copy_/)
   assert.equal(file.body,previous)
-  assert.match(file.title,/^Message \d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}\.txt$/)
+  assert.ok(file.title.startsWith(memories?'Memory ':'Message '))
+  assert.match(file.title,/^(Memory|Message) \d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}\.txt$/)
   assert.equal(file.parent,'')
   assert.deepEqual(writes(d),[])
   await action(d,'back')
   await button(d).waitFor()
-  assert.equal(await d.page.evaluate(()=>document.activeElement?.dataset.a),'hist-messages')
+  assert.equal(await d.page.evaluate(()=>document.activeElement?.dataset.a),entry)
   await d.page.reload({waitUntil:'domcontentloaded'})
   await d.ready()
   assert.deepEqual(await read(d),after)
@@ -142,7 +152,7 @@ async function copy(d,initial){
   console.log('✓ opted-in old text survives reload, no duplicate or upload, no change to the conversation')
 }
 
-async function stale(a,b,initial,id){
+async function stale(a,b,initial,id,cloudId,cid){
   const sheet=dialog(b)
   const block=Promise.withResolvers(),release=Promise.withResolvers()
   if(mode==='during'){
@@ -163,12 +173,16 @@ async function stale(a,b,initial,id){
     }
   }else if(mode==='cloud'){
     const rev=(await a.status()).cloud.rev
-    await api(a,'messages/'+id,{},'DELETE')
+    await remove(a,cloudId)
     await a.page.evaluate(()=>YWCloud.syncNow())
     await a.page.waitForFunction(r=>YWCloud.status().cloud?.rev>r,rev,{timeout:36000})
     await action(b,'add')
   }else if(mode==='edit'){
     await change(b,id,'新的計畫')
+  }else if(memories&&['lock','policy','expiry'].includes(mode)){
+    await lock(b,cid,id,mode==='expiry'?'exp':'locks')
+    if(mode==='lock')await action(b,'add')
+    else await b.page.evaluate(()=>dispatchEvent(new Event('warmth:memory-policy')))
   }else throw Error('Unknown case')
   const alert=sheet.getByRole('alert')
   await alert.waitFor()
@@ -222,6 +236,7 @@ async function interrupted(b,initial){
   const after=await read(b)
   assert.equal(after.review,true)
   assert.deepEqual(after.chats,initial.chats)
+  assert.deepEqual(after.memories,initial.memories)
   assert.equal(after.files.length,initial.files.length+1)
   assert.equal(after.files.at(-1).body,previous)
   assert.deepEqual(writes(b),[])
@@ -235,6 +250,7 @@ async function held(a,b,initial){
   await b.page.locator('#ywcl.in [data-a=compare]').waitFor()
   const after=await read(b)
   assert.deepEqual(after.chats,initial.chats)
+  assert.deepEqual(after.memories,initial.memories)
   assert.equal(after.review,true)
   assert.equal(after.receipt,initial.receipt)
   assert.equal(after.files.length,initial.files.length+1)
@@ -298,15 +314,18 @@ await withDevices(async open=>{
   assert.ok(room&&character.id)
   await api(a,'core/files',{op:'create',kind:'text',id:'keep_existing_file',title:'展覽',text:'原有資料'})
   let id
-  if(mode==='typed'){
+  if(memories){
+    id=(await handwrite(a,character.id,previous)).id
+  }else if(mode==='typed'){
     await api(a,'conversations/'+room,{settings:{burst:'manual'}},'PUT')
     const message=await api(a,'conversations/'+room+'/messages',{text:previous,operationId:'typed_private_message_00001'})
     id=message.id
     assert.equal(message.content,previous)
   }else id=await add(a,room,previous)
   assert.ok(id)
-  const privateId=await add(a,room,hidden)
-  const gone=await add(a,room,hidden+'第二段')
+  const privateId=memories?(await handwrite(a,character.id,hidden)).id:await add(a,room,hidden)
+  const gone=memories?(await handwrite(a,character.id,hidden+'第二段')).id:await add(a,room,hidden+'第二段')
+  if(memories)await lock(a,character.id,privateId,'exp')
   await add(a,room,'角色日記',character.id)
   await flush(a)
   revision=await save(a)
@@ -316,13 +335,19 @@ await withDevices(async open=>{
   if(phone)await b.page.setViewportSize(mode==='small'?{width:320,height:568}:{width:390,height:844})
   await receive(b)
   b.requests.length=0
-  assert.equal((await read(b)).chats.find(m=>m.id===id).content,previous)
-  await change(b,id,local)
+  assert.equal((await read(b))[memories?'memories':'chats'].find(m=>m.id===id).content,previous)
+  const here=await change(b,id,local)
   await change(b,privateId,'新路線',{whisper:'不可見的悄悄話'})
   await change(b,gone,'確認時間')
   await flush(b)
-  await change(a,id,latest)
-  await api(a,'messages/'+gone,{},'DELETE')
+  const there=await change(a,id,latest)
+  await remove(a,gone)
+  if(memories){
+    assert(here.id&&here.id!==id&&there.id&&there.id!==id)
+    // Only the older settings restrict this one, independently of
+    // the newest copy and this browser.
+    for(const d of [a,b])await d.page.evaluate(cid=>localStorage.removeItem('warmth.mem.meta.'+cid),character.id)
+  }
   await flush(a)
   await save(a,revision)
   const initial=await read(b)
@@ -333,7 +358,7 @@ await withDevices(async open=>{
     const release=Promise.withResolvers(),reached=Promise.withResolvers(),closed=Promise.withResolvers()
     let count=0
     b.intercept=async(route,path)=>{
-      if(route.request().method()!=='GET'||!path.includes('/object/authenticated/')||++count!==2)return false
+      if(route.request().method()!=='GET'||!path.includes('/object/authenticated/')||++count!==(memories?4:2))return false
       const response=await route.fetch()
       reached.resolve()
       await release.promise
@@ -360,7 +385,7 @@ await withDevices(async open=>{
     return
   }
   await select(b)
-  if(['during','cloud','edit'].includes(mode))return stale(a,b,initial,id)
+  if(['during','cloud','edit','lock','policy','expiry'].includes(mode))return stale(a,b,initial,memories?here.id:id,memories?there.id:id,character.id)
   if(mode==='offline')return interrupted(b,initial)
   if(mode==='sync')return held(a,b,initial)
   assert.ok(['copy','desktop','small','typed'].includes(mode))
