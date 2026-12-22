@@ -31605,15 +31605,59 @@ function ywSoulPermission(e, ch) {
   if (!ywInitOf(e, ch).ok || !ywRelOf(e, ch).proactive) return "off";
   return "running";
 }
+// One filter for the profile, day view and event list. A hidden life
+// experience affects the whole recorded day. Aggregates do not retain
+// enough information to subtract exactly one experience.
+function ywSoulHiddenDays(e,ch,raw) {
+  const ids=ywLifeHidden(e,ch.id).map(x=>x.id);
+  if(!ids.length)return null;
+  const hidden=e.db.all("SELECT created_at FROM footprints WHERE character_id=? AND kind='life' AND "+
+    "id IN (SELECT value FROM json_each(?))",ch.id,JSON.stringify(ids));
+  if(!hidden.length)return null;
+  const reject={day:()=>true,at:()=>true};
+  const soul=globalThis.YWLivingSoul,life=raw.life,formats=new Map();
+  const blocked=new Set(), dates=new Map(), recorded=new Map();
+  const trail=soul.trail(life.trail,life.steppedAt);
+  for(const step of trail)if(Number.isInteger(step.offset))recorded.set(step.at,step.offset);
+  const logs=new Map();
+  if(Array.isArray(raw.lifeLog))for(const item of raw.lifeLog){
+    if(!Number.isSafeInteger(item?.at)||typeof item.day!=="string")continue;
+    if(!logs.has(item.at))logs.set(item.at,new Set());
+    logs.get(item.at).add(item.day);
+  }
+  function daysAt(at){
+    if(dates.has(at))return dates.get(at);
+    if(!Number.isSafeInteger(at))throw Error("Invalid life step");
+    const current=Fs(new Date(at),ch.data.timezone,formats,true).toISOString().slice(0,10);
+    const days=new Set([current,...(logs.get(at)||[])]);
+    // An emotional sample can belong inside a recorded step. Only use
+    // an offset actually observed in that interval, never extrapolate.
+    const offset=recorded.get(at)??trail.find(x=>x.at<at && at<x.at+x.span*60000)?.offset;
+    if(Number.isInteger(offset))days.add(new Date(at+offset*60000).toISOString().slice(0,10));
+    dates.set(at,days);
+    return days;
+  }
+  try{
+    for(const {created_at:at} of hidden)for(const day of daysAt(at))blocked.add(day);
+  }catch{return reject;}
+  return {
+    day:day=>blocked.has(day),
+    at:at=>{
+      try{for(const day of daysAt(at))if(blocked.has(day))return true;}
+      catch{return true;}
+      return false;
+    }
+  };
+}
 // Build the set on demand, once per permitted character per event page.
 // Use only the local calendar and retained steps. No post, thought or
 // experience text goes into the event log or a new storage bucket.
-function ywSoulAvailableDays(e,ch,raw,now) {
+function ywSoulAvailableDays(e,ch,raw,now,hidden) {
   const soul=globalThis.YWLivingSoul,life=raw?.life;
   if(!ch || !soul || !g0A(life) || !Number.isSafeInteger(ch.createdAt) ||
       !Number.isSafeInteger(raw.bornAt)||raw.bornAt<ch.createdAt||raw.bornAt>now||
       !Number.isSafeInteger(life.steppedAt)||life.steppedAt>now)return null;
-  const formats=new Map(),actor=ch.id;
+  const formats=new Map();
   const date=at=>Fs(new Date(at),ch.data.timezone,formats,true).toISOString().slice(0,10);
   let today;
   try{today=date(now);}catch{return null;}
@@ -31621,22 +31665,8 @@ function ywSoulAvailableDays(e,ch,raw,now) {
   const days=new Set(soul.days(candidates,now,today)
     .filter(d=>d.through>ch.createdAt&&now-d.through<7*864e5).map(d=>d.day));
   if(!days.size)return null;
-  // A hidden experience must not be identifiable again from its time,
-  // neighbours or aggregate. Do not try to subtract an unknown interval.
-  const ids=ywLifeHidden(e,actor).map(r=>r.id);
-  if(ids.length){
-    const hidden=e.db.all("SELECT created_at FROM footprints WHERE character_id=? AND kind='life' AND "+
-      "id IN (SELECT value FROM json_each(?))",actor,JSON.stringify(ids));
-    const recorded=new Map(soul.trail(life.trail,life.steppedAt).map(x=>[x.at,x.offset]));
-    for(const row of hidden){
-      const at=row.created_at;
-      if(!Number.isSafeInteger(at))return null;
-      const original=recorded.get(at);
-      if(Number.isInteger(original))days.delete(new Date(at+original*60000).toISOString().slice(0,10));
-      try{days.delete(date(at));}catch{return null;}
-      if(Array.isArray(raw.lifeLog))for(const log of raw.lifeLog)if(log?.at===at)days.delete(log.day);
-    }
-  }
+  if(hidden===undefined)hidden=ywSoulHiddenDays(e,ch,raw);
+  if(hidden)for(const day of days)if(hidden.day(day))days.delete(day);
   return days.size?{days,today}:null;
 }
 function ywSoulView(e, ch, stored) {
@@ -31651,10 +31681,15 @@ function ywSoulView(e, ch, stored) {
   if(until)return {...soul.snapshot({status:"clock"}),until};
   const tu = e.data.tuning, showMood = ch.data.emotion?.showMood !== false;
   const mood = showMood ? mc(e, ch.id)?.state : null;
-  const snapshot=soul.snapshot({ status, life:raw.life, mood, showMood, now:e.now().getTime(), dims:ywDimsN(ch.data.dims),
-    base:ywEmoBaseOf(ch.data,tu.emotion) || { v:tu.emotion.valence.baseline }, names:tu.inner.life.actions });
+  const now=e.now().getTime(),hidden=ywSoulHiddenDays(e,ch,raw);
+  const available=ywSoulAvailableDays(e,ch,raw,now,hidden)?.days;
+  // Do not render hidden records if a partially updated client is
+  // still using the old simulation module.
+  if(hidden && !soul.visibleSnapshot)return soul.snapshot({status:"pending"});
+  const snapshot=(soul.visibleSnapshot || soul.snapshot)({ status, life:raw.life, mood, showMood, now, dims:ywDimsN(ch.data.dims),
+    base:ywEmoBaseOf(ch.data,tu.emotion) || { v:tu.emotion.valence.baseline }, names:tu.inner.life.actions },
+    {hidden,days:available||new Set()});
   if(snapshot.days?.length){
-    const available=ywSoulAvailableDays(e,ch,raw,e.now().getTime())?.days;
     snapshot.days=snapshot.days.filter(row=>available?.has(row.day));
     if(snapshot.days.length)snapshot.born=ch.createdAt;
   }
@@ -31685,9 +31720,13 @@ function ywOutingIdentity(e,id) {
   }
   return {name:ch.name,since,version,hidden};
 }
-function ywOutingChanged(e) {
+function ywOutingChanged(e,historyActor) {
   ywTpReview(e);
-  try { if(ywBurstCurrent(e))e.bus?.publish({type:"refresh",scope:"life:outings"}); }
+  try {
+    if(!ywBurstCurrent(e))return;
+    if(historyActor)e.bus?.publish({type:"refresh",scope:"life:history:"+historyActor});
+    e.bus?.publish({type:"refresh",scope:"life:outings"});
+  }
   catch { /* 設定已提交 */ }
 }
 async function ywOutingRoute(e,c,operation="read") {
@@ -39096,8 +39135,32 @@ function ywTpCalendar(A, id, q) {
   if (pv.locked) return [{ locked: true, privacy: pv }, 200];
   const tr = wi(A, ch);
   if (pi(ch) && !ba(A, id, "schedule")) return [{ gate: { feature: "schedule", hint: mQ("schedule", tr) } }, 200];
-  const today = Ye(Mg(A, id)), mq = String(q("month") || ""), month = TP.monthOf(mq) ? mq : today.slice(0, 7), mo = TP.monthOf(month);
-  const from = TP.addDays(mo.first, -1), to = TP.addDays(mo.last, 1), share = TP.shareOf(A.db.getSetting(ywLifeShareKey, null));
+  const compare = q("clock") === "role", zone = ch.data.timezone || null;
+  const formats = new Map(), pad = n => String(n).padStart(2, "0");
+  // Store no zone names, raw instants, location or contact detail in
+  // a calendar row. Both civil dates come from the same UTC minute.
+  const stamp = ms => {
+    const minute = Math.floor(ms / 60000) * 60000, actual = new Date(minute);
+    const role = Fs(actual, zone, formats, true);
+    const wall = { date:role.toISOString().slice(0,10), time:role.toISOString().slice(11,16) };
+    if (compare) wall.clock = {
+      date:Ye(actual), time:pad(actual.getHours()) + ":" + pad(actual.getMinutes()),
+      here:-actual.getTimezoneOffset(), there:Math.round((role.getTime() - minute) / 60000)
+    };
+    return wall;
+  };
+  const now = A.now().getTime();
+  let roleDay;
+  try { roleDay = stamp(now).date; }
+  catch {
+    if (compare) return [{error:"無法辨識角色的時區，請先確認角色設定。"},409];
+  }
+  const today = roleDay || Ye(Mg(A, id)), mq = String(q("month") || ""), month = TP.monthOf(mq) ? mq : today.slice(0, 7), mo = TP.monthOf(month);
+  // UTC+14 and UTC-12 can be two civil days apart.
+  const padDays = compare ? 2 : 1;
+  const from = month === "1900-01" ? mo.first : TP.addDays(mo.first, -padDays);
+  const to = month === "2999-12" ? mo.last : TP.addDays(mo.last, padDays);
+  const share = TP.shareOf(A.db.getSetting(ywLifeShareKey, null));
   const life = ywLifeCalendar(A, { from, to, char: id, all: true });
   if (life.error) return [{ error: life.error }, life.status];
   const mine = ywLifeCalendar(A, { from, to, omitNoteTasks: true, src: share.todos ? "todo,birthday" : "birthday", all: true });
@@ -39112,19 +39175,23 @@ function ywTpCalendar(A, id, q) {
     couple = null;
   }
   const diary = { shown: !dl.locked && dOpen, why: dl.locked ? "privacy" : dOpen ? "" : "stage", hint: !dl.locked && !dOpen ? mQ("diary", tr) : "" };
+  // A temporary diary grant also controls the calendar's per-day marker.
+  // Send only the deadline needed to clear that visibility on expiry.
+  if (diary.shown && dl.enabled && Number.isSafeInteger(dl.until)) diary.until = dl.until;
   const r = TP.calendar(A.db, {
     id, month, today, convId: conv, name: ch.name, track: tr,
     life: { items: life.items.filter((it) => !it.ref?.couple).concat(own), notes: life.notes },   // 情侶空間的日子由 couple 給，不重複
     // Only the unlocked phone gets this role's filtered event list. Do not
     // add these rows to the player's calendar or any external ICS export.
     social: globalThis.YWAngel?.roleAgenda ? (from,to)=>globalThis.YWAngel.roleAgenda(ywEventBridge(A),id,from,to) : null,
-    socialLocal: ms=>Fs(new Date(ms),ch.data.timezone),
+    socialClock: roleDay ? stamp : null,
+    clock: compare ? stamp : null,
     scene: (sid) => { const s = SQ(A, sid); return s ? cu(s, tr).name : ""; },
     // 認識（在一起）第 N 天跟 os/bond.js 一樣；紀念的角色不算「認識」的日子
     met: memo || !ch.createdAt ? "" : Ye(new Date(Number(ch.createdAt))), together: !memo && /^\d{4}-\d{2}-\d{2}$/.test(tq) && tq >= "1950-01-01" && tq <= Ye(A.now()) ? tq : "",
     couple, diary
   });
-  return [{ ...r, today, conversationId: conv, diary, share: { todos: share.todos, saved: share.saved }, truncated: !!(life.next || mine.next), ai: A.llm.get({ characterId: id }).name !== "mock" }, 200];
+  return [{ ...r, ...(compare ? {clock:"role"} : {}), today, conversationId: conv, diary, share: { todos: share.todos, saved: share.saved }, truncated: !!(life.next || mine.next), ai: A.llm.get({ characterId: id }).name !== "mock" }, 200];
 }
 function ywTpExtraRow(e, A, t) {
   const o = viA(e, A.id, t);
@@ -40954,15 +41021,34 @@ function ywLifeCalHm(s) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(s ?? "").trim());
   return m && +m[1] < 24 && +m[2] < 60 ? [+m[1], +m[2]] : null;
 }
-// TA 那邊（時區 tz）某天幾點幾分 → 真的時間點（毫秒）。Fs 的反向：先猜、再用那個時間點的時差修正一次（夏令時間交界也對）
-function ywLifeCalWall(date, time, tz) {
+// A role's wall time is independent of the device's timezone. On a
+// backward transition, use the earlier instant. In a gap there is no
+// match. Do not invent another appointment an hour later.
+function ywLifeCalWall(date, time, tz, formats = new Map()) {
   const d = ywLifeCalYmd(date), hm = ywLifeCalHm(time);
   if (!d || !hm) return null;
-  const wall = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hm[0], hm[1]).getTime();
-  if (!tz) return wall;
-  let t = wall;
-  for (let i = 0; i < 2; i++) t = wall - (Fs(new Date(t), tz).getTime() - t);
-  return t;
+  const fields = [d.getFullYear(), d.getMonth(), d.getDate(), hm[0], hm[1]];
+  const wall = Date.UTC(...fields);
+  const usingDevice = () => {
+    const local = new Date(...fields);
+    return Fs(local, null, null, true).getTime() === wall ? local.getTime() : null;
+  };
+  if (!tz) return usingDevice();
+  const clock = at => Fs(new Date(at), tz, formats, true).getTime();
+  try {
+    const before = wall - 864e5, after = wall + 864e5;
+    const offsets = new Set([clock(before) - before, clock(after) - after]);
+    let at = null;
+    for (const offset of offsets) {
+      const candidate = wall - offset;
+      if (clock(candidate) === wall && (at === null || candidate < at)) at = candidate;
+    }
+    return at;
+  } catch {
+    // Older profiles may contain an unknown timezone. Keep their
+    // existing device-local behaviour in the ordinary calendar.
+    return usingDevice();
+  }
 }
 // 活動（src 'event'）的掛勾：ANGEL 的公共事件和社團活動（an_events 有 starts_at 的；K2 的 an:mig:events 加上這欄），以及群聊的群活動（有開始時間的）。
 // 沒有 starts_at 的舊資料庫回 []。社團活動只列你現在還是成員的社團（退社了就不在你的行事曆），note 寫社團名稱和你的表態。
@@ -41200,8 +41286,11 @@ function ywLifeCalendar(e, q = {}) {
   // 沒接上 AI 時的範本行程不列（TA 的手機同一套 ywTpSchedSrc 判斷），notes 說那天是範本。TA 的內心話（inner）不給。
   if (want("schedule")) {
     const a = new Date(f), b = new Date(t);
-    a.setDate(a.getDate() - 1);
-    b.setDate(b.getDate() + 1);   // TA 跟你時區不同：前後多讀一天，換算成你的日期再篩
+    // A single device day can include a schedule from two civil days
+    // earlier or later (UTC-12 to UTC+14). Filter after conversion.
+    a.setDate(a.getDate() - 2);
+    b.setDate(b.getDate() + 2);
+    const scheduleClocks = new Map();
     for (const ch of chars) {
       if (pi(ch) && !QS("schedule", bg(e, ch, true, false).stage, true)) {
         notes.push({ src: "schedule", char: ch.id, charName: ch.name, why: "gate", text: mQ("schedule", wi(e, ch)) });
@@ -41216,7 +41305,11 @@ function ywLifeCalendar(e, q = {}) {
           if (r.date >= from && r.date <= to) notes.push({ src: "schedule", char: ch.id, charName: ch.name, date: r.date, why: "template", text: "這天的行程是沒接上 AI 時的範本，不列出" });
           continue;
         }
-        const list = ywDayPublic(rows).map((x) => ({ ...x, at: ywLifeCalWall(r.date, x.time, tz) })).filter((x) => x.at != null).sort((x, y) => x.at - y.at);
+        const entries = ywDayPublic(rows).map(x => ({ ...x, at: ywLifeCalWall(r.date, x.time, tz, scheduleClocks) }));
+        const list = entries.filter(x => x.at != null).sort((x, y) => x.at - y.at);
+        if (list.length < entries.length && r.date >= from && r.date <= to)
+          notes.push({ src:"schedule", char:ch.id, charName:ch.name, date:r.date, why:"clock",
+            text:"這天有無法換算的當地時刻，原行程已保留，行事曆略過該時段。" });
         list.forEach((x, i) => put({ id: `schedule:${ch.id}:${r.date}:${i}`, src: "schedule", gen: source==="ai"?"ai":"data", title: String(x.activity).slice(0, 80), note: x.place,
           at: x.at, end: list[i + 1]?.at ?? null, who: ch.id, char: ch.id, ref: { schedule: ch.id, date: r.date, ...(source==="ai"?{}:{[source]:true}) },
           local: tz ? { date: r.date, time: x.time, tz } : null }));
@@ -56717,7 +56810,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     if (!E) return c.json({ error: "not found" }, 404);
     try {
       const r = ywLifeHide(A, E.id, b.fp, b.note);
-      if(r.ok && !r.already)ywOutingChanged(A);
+      if(r.ok && !r.already)ywOutingChanged(A,E.id);
       return r.status ? c.json({ error: r.error }, r.status) : c.json(r);
     } catch (d) {
       if (d instanceof ZE) return c.json({ error: d.message }, 400);
@@ -56727,7 +56820,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const E = zA(A.db, c.req.param("id")), b = await c.req.json().catch(() => null) ?? {};
     if(!E)return c.json({error:"not found"},404);
     const r=ywLifeUnhide(A,E.id,String(b.fp ?? ""));
-    if(r.ok && !r.already)ywOutingChanged(A);
+    if(r.ok && !r.already)ywOutingChanged(A,E.id);
     return c.json(r);
   }), i.post("/api/characters/:id/self/:version/veto", async (c) => {
     const E = c.req.param("id");

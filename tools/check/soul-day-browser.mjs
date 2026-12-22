@@ -218,6 +218,10 @@ export async function verifyOffline(page,reboot,profile=true){
     await file.locator('[data-part=now] > summary').click()
     await file.locator('[data-part=week] > summary').click()
     assert.equal(await inspect(file,file.locator('[data-a=soul-review][data-day="'+info.day+'"]')),actual)
+    if(process.env.OFFLINE_READINGS==='1'){
+      const {readingsOffline}=await import('./soul-readings.mjs')
+      await readingsOffline(page,file,actor,reboot,info.now)
+    }
   }else{
     const log=await frame(page,'Universe',true)
     assert.equal(await inspect(log,review(log,entry)),actual)
