@@ -850,6 +850,13 @@
       var s = inst.state || {};
       var on = !!(W.live && s.view === 'chat' && (inst.__generating?.(s.who) || (s.typing && s.typing === s.who)));
       if (stopBtn.hidden === on) stopBtn.hidden = !on;
+      if (!on) return;
+      // 貼著訊息區的下緣：輸入列比較高的排版、表情面板或鍵盤打開時都不會壓到
+      var list = root.querySelector('.cr-room .cr-list'), h = root.getBoundingClientRect(), k = (h.height / root.offsetHeight) || 1;
+      if (!list) return;
+      var y = list.getBoundingClientRect().bottom, chips = root.querySelector('.cr-room .cr-chips'), c = chips && chips.getBoundingClientRect();
+      if (c && c.height) y = Math.min(y, c.top);   // 訊息區延伸到輸入列後面的排版（照片主題）：以快捷膠囊的上緣為準
+      var b = Math.max(8, Math.round((h.bottom - y) / k + 10)) + 'px'; if (stopBtn.style.bottom !== b) stopBtn.style.bottom = b;
     }, 250);
 
     // ============================================================

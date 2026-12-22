@@ -348,7 +348,7 @@ html[data-chat-kit="scene"] .tp-ov input::placeholder { color: var(--s-ink3); }
 html[data-chat-kit="scene"] .tp-grab { background: rgb(var(--s-t) / .26); }
 html[data-chat-kit="scene"] .tp-ov :is(.tp-txt, .tp-sec b, .tp-ed h3, .tp-form textarea, .tp-ed textarea), html[data-chat-kit="scene"] .tp-bar :is(.tx b, .tx span, .hd) { color: var(--s-ink); }
 html[data-chat-kit="scene"] .tp-ov :is(.tp-search, .tp-tabs, .tp-chips button, .tp-ibtn, .tp-sec button, .tp-tags span, .tp-tags span.hot, .tp-card.rec, .tp-card, .tp-more, .tp-pill, .tp-form) { background: rgb(var(--s-t) / .07); box-shadow: none; }
-html[data-chat-kit="scene"] .tp-ov :is(.tp-tabs button[aria-selected="true"], .tp-chips button[aria-pressed="true"], .tp-acts button.go, .tp-pill.go), html[data-chat-kit="scene"] .tp-bar button.go { background: var(--s-go); color: var(--s-go-ink); box-shadow: none; }
+html[data-chat-kit="scene"] .tp-ov :is(.tp-tabs button[aria-selected="true"], .tp-chips button[aria-pressed="true"], .tp-acts button.go, .tp-pill.go), html[data-chat-kit="scene"] .tp-bar button.go, html[data-chat-kit="scene"] .cr-room .stkt button[aria-selected="true"] { background: var(--s-go); color: var(--s-go-ink); box-shadow: none; }
 html[data-chat-kit="scene"] .yw-newmsg { z-index: 11; margin-bottom: 34px; }
 html[data-chat-kit="scene"] .yw-newmsg:not(.has) { background: var(--s-cap-solid); color: var(--s-cap-ink); box-shadow: var(--s-edge), var(--c-float); }
 

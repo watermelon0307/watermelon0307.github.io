@@ -15,7 +15,7 @@
 /* 三道聲波（播放時一道一道亮起來） */
 .xp-vw { position: relative; width: 18px; height: 18px; flex: none; }
 .xp-vw b { position: absolute; left: 0; top: 50%; border: 2.2px solid currentColor; border-color: transparent currentColor transparent transparent; border-radius: 50%; transform: translateY(-50%); }
-.xp-vw b:nth-child(1) { width: 6px; height: 6px; left: -2px; border-width: 3px; border-color: transparent transparent transparent transparent; background: currentColor; }
+.xp-vw b:nth-child(1) { width: 6px; height: 6px; left: -2px; border-width: 3px; border-color: transparent transparent transparent transparent; background: currentColor; background-clip: padding-box; }
 .xp-vw b:nth-child(2) { width: 12px; height: 12px; left: -4px; }
 .xp-vw b:nth-child(3) { width: 20px; height: 20px; left: -6px; }
 .xp-voice.xp-me .xp-vw { transform: scaleX(-1); }

@@ -204,8 +204,9 @@ async function run() {
 
   // ---- 00 思考中的流光 ----
   await mf.evaluate(() => { const I = WOS.instance(); I.setState({ typing: I.state.who }); }); await sleep(700);
-  const shim = await mf.evaluate(() => { const b = document.querySelector('.cr-typing .cr-tybub'); if (!b) return null; const c = getComputedStyle(b, '::after'); return { anim: c.animationName, over: getComputedStyle(b).overflow }; });
-  ok(shim && shim.anim === 'xl-shim' && shim.over === 'hidden', 'TA 輸入中的泡泡有一道流光掃過', shim);
+  const shim = await mf.evaluate(() => { const b = document.querySelector('.cr-typing .cr-tybub'); if (!b) return null; const c = getComputedStyle(b, '::after'); return { anim: c.animationName, over: getComputedStyle(b).overflow, dots: [...b.children].some((x) => getComputedStyle(x).animationName !== 'none') }; });
+  // 自己畫泡泡尾巴或外框的排版（照片主題、聖堂、掌機）不能把超出的部分裁掉，也可以只用跳動的點
+  ok(shim && (shim.anim === 'xl-shim' && shim.over === 'hidden' || ['curtain', 'snow', 'street', 'grove', 'chapel', 'pocket'].includes(process.env.CHAT_STYLE) && (shim.anim === 'xl-shim' || shim.dots)), 'TA 輸入中的泡泡有一道流光掃過', shim);
   await shot(p, 'typing-shimmer');
   await mf.evaluate(() => WOS.instance().setState({ typing: null })); await sleep(200);
 

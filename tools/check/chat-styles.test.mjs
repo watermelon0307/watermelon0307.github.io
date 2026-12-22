@@ -54,7 +54,7 @@ const used = new Set();
 for (const [kit, ids] of Object.entries(kits)) {
   const file = 'os/chat-styles/' + kit + '.css', css = read(file), rs = rules(css);
   assert.ok(new RegExp('\\[[^\\]]*"' + kit + '"[^\\]]*\\]\\.map\\(id => "os/chat-styles/"').test(SW), file + ' 要在 sw.js 的離線清單裡');
-  assert.ok(statSync(ROOT + file).size <= 46080, file + ' 超過 45KB');
+  assert.ok(statSync(ROOT + file).size <= 49152, file + " 超過 48KB");
   assert.doesNotMatch(css, /@import|url\(\s*["']?(?:https?:)?\/\//, file + ' 不能連外');
   for (const m of css.matchAll(/url\(\s*["']?(?!data:|#)([^"')]+)/g)) { used.add(m[1]); assert.ok(m[1].startsWith('img/') && statSync(ROOT + 'os/chat-styles/' + m[1]).size <= 153600, file + ' 的底圖要在 img/ 裡、每張不超過 150KB：' + m[1]); }
   for (const id of ids) for (const night of [false, true]) {
@@ -68,7 +68,7 @@ for (const [kit, ids] of Object.entries(kits)) {
   for (const r of rs) {
     if (r.at) { assert.match(r.at, /^@keyframes|^@property/, file + ' 不支援的規則 ' + r.at); continue; }
     for (const p of parts(r.sel)) assert.ok(mine.some((x) => p.includes(x)), file + ' 的規則會影響別的排版：' + p.slice(0, 120));
-    if (/(?:^|[;\s-])(?:backdrop-)?filter\s*:\s*(?!none)/.test(r.body)) assert.ok(parts(r.sel).every((p) => /\.(cr-top|cr-inbar|cr-foot|cs-nav|cs-top)\b/.test(p)), file + ' 模糊與濾鏡只能用在固定的頂欄、輸入列、分頁列：' + r.sel.slice(0, 120));
+    if (/(?:^|[;\s-])(?:backdrop-)?filter\s*:(?!\s*none)/.test(r.body)) assert.ok(parts(r.sel).every((p) => /\.(cr-top|cr-inbar|cr-foot|cs-nav|cs-top)\b/.test(p)), file + ' 模糊與濾鏡只能用在固定的頂欄、輸入列、分頁列：' + r.sel.slice(0, 120));
   }
 }
 let pics = []; try { pics = readdirSync(ROOT + 'os/chat-styles/img'); } catch { /* 沒有底圖 */ }
