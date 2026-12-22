@@ -35,4 +35,23 @@ const li = S.addList('夜裡聽'); S.addTo(li.id, { id: 5, t: '歌' }, 'me');
 ok(S.addTo(li.id, { id: 5, t: '歌' }).same && S.read().lists[0].songs.length === 1, '同一首不會加兩次');
 store['warmth.music.shelf.v1'] = '{"v":9}'; const w = S.like({ id: 6, t: '歌' }, true);
 ok(!w.ok && store['warmth.music.shelf.v1'] === '{"v":9}', '讀不懂的收藏不會被蓋掉', w);
+
+console.log('\n琴譜與琴聲（os/nocturne.js）');
+const N = req(ROOT + '/os/nocturne.js'), good = (n) => ({ title: '路燈', key: 'D minor', meter: '4/4', bpm: 72, words: '慢慢聽', bars: Array.from({ length: n }, (_, i) => ({ r: i % 2 ? 'A4:1 D5:0.5 E5:0.5 F5:2' : 'F5:1.5 E5:0.5 D5:1 r:1', l: 'D3:0.5 A3:0.5 D4:1 F3+A3:2', w: i % 2 ? '還亮著' : '' })) });
+const P = N.parse(good(8), { by: 'c1', byName: '沈嶼' });
+ok(P.ok && P.score.fifths === -1 && P.score.bars.length === 8 && P.score.bars.every((b) => ['r', 'l'].every((h) => b[h].reduce((x, n) => x + n.d, 0) === 4)), '好的譜讀得懂，每小節剛好滿拍');
+ok(N.valid(JSON.parse(JSON.stringify(P.score))), '存下來再讀還是同一種格式');
+const cut = good(8); cut.bars[0].r = 'F5:3 E5:3'; cut.bars[1].l = 'D3:1'; const C2 = N.parse(cut);
+ok(C2.ok && C2.score.bars[0].r.reduce((x, n) => x + n.d, 0) === 4 && C2.score.bars[1].l.reduce((x, n) => x + n.d, 0) === 4, '一兩個小節多了少了會補齊');
+const bad = good(8); bad.bars.forEach((b) => { b.r = 'do:1 re:1 mi:1 fa:1'; }); ok(!N.parse(bad).ok && !N.parse({ bars: [] }).ok && !N.parse(null).ok && !N.parse({ bars: good(8).bars.map(() => ({ r: 'r:4', l: 'r:4' })) }).ok, '看不懂、空的、沒有音的都退回，不硬彈');
+ok(N.parse(Object.assign(good(8), { title: '<img onerror=1>'.repeat(9), bars: good(200).bars })).score.bars.length === 40, '太長的收在 40 小節');
+ok(N.pitch('Bb3').midi === 58 && N.pitch('C4').step === 28 && N.pitch('H2') === null, '音名換算');
+const tm = N.times(P.score); ok(Math.abs(tm[1] - tm[0] - 60 / 72 * 4) < 1e-6 && N.at(P.score, tm, tm[2] + 0.1).bar === 2 && N.at(P.score, tm, 0).bar === -1, '時間對得到小節');
+const one = N.parse({ key: 'C', meter: '3/4', bpm: 60, bars: Array.from({ length: 4 }, () => ({ r: 'A4:3', l: 'A2:3' })) }).score, snd = N.render(one, { sr: 16000 });
+const power = (x, f, a, z) => { let c = 0, s = 0; for (let i = a; i < z; i++) { c += x[i] * Math.cos(2 * Math.PI * f * i / 16000); s += x[i] * Math.sin(2 * Math.PI * f * i / 16000); } return Math.hypot(c, s) / (z - a); };
+ok(power(snd.R, 440, 8000, 24000) > power(snd.R, 466, 8000, 24000) * 8 && snd.L.every((v) => Number.isFinite(v)), '彈 A4 真的是 440Hz，沒有壞值');
+const same = N.render(one, { sr: 16000 }); ok(same.L.every((v, i) => v === snd.L[i]), '同一份譜每次聽都一樣');
+const W2 = new DataView(N.wav(snd)); ok(W2.getUint32(0) === 0x52494646 && W2.byteLength === 44 + snd.L.length * 4, 'WAV 檔頭正確');
+const mx = N.mix(N.render(one, { sr: 16000 }), [{ at: 1, pcm: new Float32Array(1600).fill(0.5) }]); ok(mx.L[16000 + 800] - snd.L[16000 + 800] > 0.4 && mx.L[100] === snd.L[100], '清唱疊在對的時間');
+
 process.exitCode = report() ? 1 : 0;

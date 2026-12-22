@@ -359,7 +359,7 @@
     get open(){return S.open},get playing(){return S.playing},get current(){return currentTrack()},get ownerId(){return ownerId},
     get tracks(){return S.tracks.map(track=>({...track}))},
     // TA 唱的歌存進私人歌單（yw-sing.js 呼叫）
-    saveSongTrack:async(o)=>{const now=Date.now();const t={id:"tr_sg_"+now.toString(36)+Math.random().toString(36).slice(2,6),name:String(o.name||"TA 唱的歌").slice(0,40),artist:String(o.artist||"TA"),source:"sing",blob:o.blob,lyricsText:o.lyricsText||"",duration:o.duration||0,characterId:o.characterId||"",favorite:true,createdAt:now};await idbPut(t);await refreshTracks();return t;},
+    saveSongTrack:async(o)=>{const now=Date.now();const t={id:"tr_sg_"+now.toString(36)+Math.random().toString(36).slice(2,6),name:String(o.name||"TA 唱的歌").slice(0,40),artist:String(o.artist||"TA"),source:o.source==="piano"?"piano":"sing",blob:o.blob,lyricsText:o.lyricsText||"",duration:o.duration||0,characterId:o.characterId||"",favorite:true,createdAt:now};await idbPut(t);await refreshTracks();return t;},
     audioEl:audio,playTrack,refreshTracks,toggleFavorite,importFiles,   // importFiles：音樂 App 的「本機」分頁（os/music-local.js）選檔後交過來存
     currentChatId:()=>chatId(),back:backToChat,openPanel:(tab,opts)=>open(tab,opts),openVoiceSettings:(hash)=>goVoiceSettings(hash||""),
     readOutputSpectrum:()=>{if(!analyser||!freqData)return null;analyser.getByteFrequencyData(freqData);return new Uint8Array(freqData);}
