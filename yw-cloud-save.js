@@ -807,11 +807,11 @@
       if (epoch === sessionEpoch && S.uid === uid && identity === scope() && isOn()) run(reason);
     }, Math.max(0, delay));
   }
-  function schedule(ms) {
+  function schedule(ms, reason = 'edit') {
     if (!isOn() || S.state === 'unavailable' || (heldForReview() && S.pending)) return;
     const now = Date.now(); if (!firstDirty) firstDirty = now;
     if (retryAt > now) { wake('retry', retryAt - now); return; }
-    wake('auto', now - firstDirty > 45000 ? 0 : ms);
+    wake(reason, now - firstDirty > 45000 ? 0 : ms);
   }
   let edits = 0;
   function changed(ms) {
@@ -872,7 +872,12 @@
       overlay(false);
       if (busy !== mine) return;
       busy = null;
-      if (again) { again = false; schedule(5000); }
+      if (again) {
+        const reason = again;
+        again = false;
+        if (reason !== 'edit' || dirty) schedule(5000, reason);
+        else firstDirty = 0;
+      }
     });
     busy = mine;
     return mine;
@@ -882,7 +887,17 @@
     // navigating away. Boot or an explicit recheck will refresh the head.
     if (comparison || (heldForReview() && S.pending &&
         !['boot','manual','open'].includes(reason))) return busy || Promise.resolve();
-    if (busy) { again = true; return busy; }
+    // A snapshot flush can itself report a local write. Once acknowledge()
+    // covers that exact generation and its settings, the delayed edit timer
+    // has no work. Do not start a second upload for an unrelated UI change.
+    // New writes and settings changed in flight stay dirty. Explicit checks
+    // and network retries take precedence, even during a slow upload.
+    if (reason === 'edit' && !dirty) { firstDirty = 0; return busy || Promise.resolve(); }
+    if (busy) {
+      if (reason !== 'edit') again = 'auto';
+      else if (!again) again = 'edit';
+      return busy;
+    }
     const wait = (reason === 'manual' ? throttledUntil : retryAt) - Date.now();
     if (wait > 0 && isOn()) { wake('retry', wait); return Promise.resolve(); }
     firstDirty = 0;
