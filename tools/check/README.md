@@ -550,4 +550,5 @@ node tools/check/mobile-release.mjs --ios --webkit
 
 - 預設用 Chromium 測試網站，包括論壇與商店的網頁購買介面。加上 `--webkit` 可改用 WebKit。
 - `--ios` 會先核對打包內容，使用 `native/ios/App/App/public/` 開啟主畫面、錢包、登入、帳號接續、手機 MCP 和七款遊戲。打包後變更原始碼時，請重新同步再測。
+- 只測換機可以執行 `node tools/cloud-save-test/account-transfer.e2e.mjs`。三組隔離的瀏覽器資料共用本機模擬服務，從手機上傳，再用平板取回。會在遊戲內核對地產、兩組手牌、狼人殺目標、圓桌隊伍、測試用跳躍分數及畫室筆跡，並確認第三台裝置離線或登出時不會覆寫存檔。
 - WebKit 的觸控網頁測試無法代替 iOS 原生測試。模擬器啟動、TestFlight 簽署與真機的網路授權、裝置權限等驗收方式見[內部測試說明](../../docs/store/testflight.md)。

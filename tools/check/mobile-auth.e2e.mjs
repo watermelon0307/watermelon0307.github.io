@@ -51,7 +51,7 @@ async function launchRoutes() {
   }
   console.log('✓ Native startup handles signed-out, saved and legacy sessions, blocked storage and invalid local records');
 }
-async function open(platform,external,shell=false) {
+async function open(platform,external,{shell=false,account=false}={}) {
   const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,locale:'zh-TW',
     reducedMotion:'reduce',serviceWorkers:'block'});
   const p=await ctx.newPage();
@@ -94,9 +94,31 @@ async function open(platform,external,shell=false) {
       trace.token.push([b.auth_code,!!b.code_verifier]);
       return r.fulfill({json:session});
     }
-    if(u.pathname==='/auth/v1/user')return r.fulfill({json:user});
+    if(u.pathname==='/auth/v1/user'){
+      const linked=account&&trace.token.some(([code,pkce])=>code==='google-link'&&pkce);
+      return r.fulfill({json:linked?{...user,identities:[{provider:'google'}]}:user});
+    }
     return r.continue();
   });
+  if(account){
+    // Linking is initiated from the signed-in account page. The intro
+    // would redirect the WebView as soon as it detected a valid session.
+    const home=base+'/test-session';
+    await ctx.route(home,r=>r.fulfill({contentType:'text/html',body:
+      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="margin:0">'}));
+    await p.goto(home);
+    await p.addScriptTag({url:base+'/yowen-supabase.js'});
+    await p.evaluate(s=>{
+      localStorage.setItem('yowen_supabase_auth_v1',JSON.stringify({...s,expires_at:Date.now()/1000+3600}));
+      const provider=YowenSupabaseAuth.create(YOWEN_AUTH_CONFIG);
+      window.YowenID={provider:()=>provider,mode:'supabase',status:()=>({signedIn:true})};
+      const frame=document.createElement('iframe');
+      frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0';
+      frame.src='/os/Account.dc.html';
+      document.body.append(frame);
+    },session);
+    return {ctx,p,trace,home,settings:p.frameLocator('iframe').first()};
+  }
   // Exercise both the native launch document and a direct shell reload.
   // A directory URL would route back to the shell under Capacitor.
   const gate=base+'/intro/index.html?next=%2F';
@@ -204,7 +226,7 @@ async function run(){
   assert.equal(await a.p.evaluate(()=>WARMTH_INTRO.provider.storedSession()?.user?.id),user.id);
   await a.ctx.close();
   console.log('✓ iOS PKCE, callbacks, cancellation, duplicate event and listener cleanup');
-  const apple=await open('ios',{email:true,apple:true,google:false},true);
+  const apple=await open('ios',{email:true,apple:true,google:false},{shell:true});
   await apple.agree();
   const signInWithApple=apple.p.locator('[data-provider=apple]');
   assert.ok(!await apple.social.isVisible());
@@ -227,32 +249,28 @@ async function run(){
   assert.deepEqual(apple.trace.token,[['apple-test',true]]);
   await apple.ctx.close();
   console.log('✓ iOS Apple sign-in, denial, private error redaction and retry');
-  const link=await open('ios',{email:true,google:true,apple:true});
-  await link.p.evaluate(s=>localStorage.setItem('yowen_supabase_auth_v1',JSON.stringify({...s,expires_at:Date.now()/1000+3600})),session);
-  const failure=await link.p.evaluate(()=>WARMTH_INTRO.provider.linkGoogle().catch(e=>e.kind));
-  assert.equal(failure,'off');
+  const link=await open('ios',{email:true,google:true,apple:true},{account:true});
+  const google=link.settings.locator('[data-a=google]');
+  await google.tap();
+  await link.settings.locator('#actoast').filter({hasText:'連結 Google 還沒開放'}).waitFor();
+  assert.equal(await link.p.evaluate(()=>YowenID.provider().storedSession()?.user?.id),user.id);
   assert.equal(link.trace.link?.authenticated,true);
   assert.equal(link.trace.link.url.searchParams.get('redirect_to'),deepLink);
   assert.ok(link.trace.link.url.searchParams.get('code_challenge'));
   assert.equal(await link.p.evaluate(()=>mock.opened),'');
   link.trace.allowLink=true;
-  await link.p.evaluate(()=>{mock.linking=WARMTH_INTRO.provider.linkGoogle().then(x=>x.account.id,e=>e.kind)});
+  await google.tap();
   await link.p.waitForFunction(()=>mock.opened);
   assert.equal(new URL(await link.p.evaluate(()=>mock.opened)).origin,'https://accounts.google.com');
-  // This fixture invokes the account API directly on the signed-out gate.
-  // Its cross-tab SIGNED_IN listener can legitimately navigate immediately.
-  // Check both IDs in the same callback, then verify persistence independently.
-  const verified=await link.p.evaluate(async url=>{
-    mock.events.get('appUrlOpen')({url:url+'?code=google-link'});
-    const id=await mock.linking;
-    return [id,WARMTH_INTRO.provider.storedSession()?.user?.id];
-  },deepLink);
-  assert.deepEqual(verified,[user.id,user.id]);
+  await link.p.evaluate(url=>mock.events.get('appUrlOpen')({url:url+'?code=google-link'}),deepLink);
+  await google.filter({hasText:'已連結'}).waitFor();
+  assert.equal(await link.p.evaluate(()=>YowenID.provider().storedSession()?.user?.id),user.id);
+  assert.deepEqual(await link.p.evaluate(()=>[mock.closed,mock.events.size]),[1,0]);
   assert.deepEqual(link.trace.token,[['google-link',true]]);
+  await google.tap();
+  assert.equal(await link.p.evaluate(()=>mock.events.size),0);
   const peer=await link.ctx.newPage();
-  const check=base+'/test-session';
-  await peer.route(check,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Session</title>'}));
-  await peer.goto(check);
+  await peer.goto(link.home);
   assert.equal(await peer.evaluate(()=>JSON.parse(localStorage.getItem('yowen_supabase_auth_v1'))?.user?.id),user.id);
   await link.ctx.close();
   console.log('✓ Existing account links Google without changing the user ID. Disabled linking preserves the account.');
