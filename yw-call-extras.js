@@ -353,6 +353,7 @@
     if (ro) ro.disconnect(); if (mo) mo.disconnect(); ro = mo = null;
     cancelAnimationFrame(D.raf); D.raf = 0; D.list = []; D.box = null; D.wait = D.now = null; D.mood = "";
     if (C.el) {
+      if (window.YWGifts && C.el.querySelector(".ywgs,.ywg")) window.YWGifts.halt();
       C.el.removeEventListener("click", onClick);
       C.el.querySelectorAll(".yx-see,.yx-dm,.yx-tray,.yx-snap,.yx-tip,.yx-flash,.yx-cam,.yx-give,.ywgs,.ywg").forEach((n) => n.remove());
       C.el.classList.remove("yx-video", "yx-danmu");

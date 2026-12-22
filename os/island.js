@@ -219,7 +219,7 @@
     const c = who(a.characterId), w = WIDE();
     let muted = false;
     try { const R = window.YWRing; muted = !!(R && R.inDnd() && R.settings().dndSilent && R.settings().inOn && !(a.callKind === "wake" || a.callKind === "reminder" || a.callKind === "plan")); } catch { muted = false; }
-    const sub = muted ? "勿擾中，已靜音" : (a.video ? "視訊來電" : a.reason || "WARMTH 語音通話");
+    const sub = muted ? (a.video ? "靜音視訊" : "勿擾中，已靜音") : (a.video ? "視訊來電" : a.reason || "WARMTH 語音通話");
     return { w, h: 78, r: 39, sig: "big" + c.name + c.avatar + (muted ? "m" : "") + (a.video ? "v" : ""), label: `${c.name || "TA"} ${a.video ? "視訊來電" : "來電"}${muted ? "（勿擾中，已靜音）" : ""}`, html:
       `<div class="isl-v isl-x" style="width:${w}px">${avatar(c, true)}<span class="isl-txt"><small>${esc(sub)}</small><b>${esc(c.name || "來電")}</b></span>` +
       `<span class="isl-acts${a.video ? " three" : ""}"><button type="button" class="isl-btn red" data-a="decline" aria-label="拒絕">${I.hang}</button><button type="button" class="isl-btn green" data-a="answer" aria-label="${a.video ? "只用語音接聽" : "接聽"}">${I.phone}</button>${a.video ? `<button type="button" class="isl-btn green" data-a="answerVideo" aria-label="開鏡頭接聽">${camIcon()}</button>` : ""}</span></div>` };

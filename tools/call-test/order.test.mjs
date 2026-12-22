@@ -23,7 +23,8 @@ const context={
 };
 const calls=runInNewContext([
   between('function ou(e, A) {','async function Kf('),
-  between('async function pAA(e, A) {','function ywCallRules('),
+  between('/** 接起來的第一句（不是串流）','function ywCallRules('),
+  between('/** 你拍的還沒送出去的照片','/** 通話留影：'),
   between('function ywCallSay(c, e, A, E) {','async function SAA('),
   '({get:ou,save:ru,accept:wAA,say:yAA,stream:ywCallSay,end:DAA,decline:bAA})'
 ].join('\n'),context);

@@ -405,5 +405,5 @@
     return me;
   }
 
-  window.YWGifts = { sheet: sheet, opId: opId, price: price, ids: Object.keys(ART), has: function (id) { return !!ART[id]; }, ms: function (id) { return ART[id] ? ART[id].ms : 0; }, still: still, play: play, draw: function (id, c, w, h, t) { if (ART[id]) ART[id].draw(c, w, h, t); }, get playing() { return !!cur; } };
+  window.YWGifts = { /* 離開通話：動畫、底板馬上停，不在看不到的地方繼續跑 */ halt: function () { if (shown) shown.close(); if (cur) cur.stop(); }, sheet: sheet, opId: opId, price: price, ids: Object.keys(ART), has: function (id) { return !!ART[id]; }, ms: function (id) { return ART[id] ? ART[id].ms : 0; }, still: still, play: play, draw: function (id, c, w, h, t) { if (ART[id]) ART[id].draw(c, w, h, t); }, get playing() { return !!cur; } };
 })();

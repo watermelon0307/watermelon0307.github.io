@@ -65,7 +65,7 @@ try {
   ok(ring && ring.video === true && ring.status === 'ringing', '這通是視訊', ring);
   await until(() => p.$('[data-a="answerVideo"]')); await sleep(900);
   const isl = await until(() => p.evaluate(() => { const b = document.querySelector('[data-a="answerVideo"]'); return b ? {t: b.closest('.isl-v').innerText, n: b.closest('.isl-acts').querySelectorAll('button').length, w: b.offsetWidth} : null; }));
-  ok(isl && /視訊來電/.test(isl.t) && isl.n === 3 && isl.w >= 40, '靈動島：拒絕、只用語音、開鏡頭三個選擇', isl);
+  ok(isl && /視訊來電|靜音視訊/.test(isl.t) && isl.n === 3 && isl.w >= 40, '靈動島：看得出是視訊（勿擾時段也是），拒絕、只用語音、開鏡頭三個選擇', isl);
   await shot('ring-island');
   await p.evaluate((id) => WarmthOS.openApp('#/call/' + id), ring.id);
   const inv = await until(() => p.evaluate(() => { const c = document.querySelector('#root .call'); return c && /視訊接聽/.test(c.innerText) ? c.innerText : null; }));

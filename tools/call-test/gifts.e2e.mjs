@@ -144,8 +144,11 @@ try {
   ok(!(await msgs()).some((x) => /整夜的天燈/.test(x.content)), '通話裡送的不會在聊天另外冒出一則');
   await until(async () => !(await p.$('.ywg')), 60);
   const quick = await api('/api/life/gift-live', {giftId: 'umbrella', characterId: zh.id, callId: ring.id, note: '帶著', opId: 'test-op-quick-01'});   // TA 還沒聽到就掛斷
+  await p.evaluate(() => { const g = window.YWGifts; g.play('lanterns', {host: document.querySelector('#root .call'), title: '整夜的天燈'}); }); await sleep(500);
+  const on1 = await p.evaluate(() => window.YWGifts.playing);
   await btn('^掛斷$'); const done = await until(async () => { const r = await callNow(ring.id); return r.status === 'ended' ? r : null; }); await sleep(700);
   ok(quick.status === 200 && done && done.transcript.filter((l) => /雨天的傘/.test(l.text) && /帶著/.test(l.text)).length === 1 && done.transcript.filter((l) => /整夜的天燈/.test(l.text)).length === 1, '剛送出就掛斷：這份禮物一樣留在通話紀錄', done && done.transcript.slice(-3));
+  ok(on1 && await p.evaluate(() => !window.YWGifts.playing && !document.querySelector('.ywg') && !window.ywCam?.on), '動畫演到一半就掛斷：動畫馬上停');
   ok((await api('/api/life/gift-live', {giftId: 'lamp', characterId: zh.id, callId: ring.id, opId: 'test-op-late-01'})).status === 409, '掛掉之後不能再往那通電話送');
 
   console.log('\n減少動態');
