@@ -181,9 +181,9 @@ const TABLE_BUNDLE = [
 ];
 const TRPG_BUNDLE = ["os/TrpgClub.html", "os/trpg.css", "os/trpg.js", "os/trpg-modules.js",
   "os/trpg-rules.js", "os/trpg-gm.js", "os/trpg-scenes.js"];
-// Only migrate the weekly editor for people who opened TA's schedule.
 // 禮物商城：打開那一頁、或在聊天與通話裡按「送禮物」才載，不進安裝清單
 const GIFTS_BUNDLE = ["os/Gifts.html", "os/gifts.css", "os/gifts.js", "yw-gifts-live.js"];
+// Only migrate the weekly editor for people who opened TA's schedule.
 const SCHEDULE_BUNDLE = ["os/Schedule.html", "os/schedule.css?v=20261221impact", "os/schedule.js?v=20261221impact", "os/schedule-week.mjs", "os/skin/Schedule.css"];
 const LIFE_BUNDLE = ["os/LifeFile.html", "os/lifefile.css?v=20261221topic", "os/lifefile.js?v=20261221find", "os/skin/LifeFile.css"];
 const TA_PHONE_BUNDLE = ["os/TaPhone.html", "os/ta-phone.css", "os/ta-phone.js", "os/skin/TaPhone.css"];

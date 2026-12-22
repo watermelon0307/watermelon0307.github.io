@@ -15,14 +15,14 @@
   if (window.YWCallExtra) return;
   const ls = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
   const put = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* 存不了就只有這次有效 */ } };
-  const opt = { see: () => ls("yw_call_see") !== "off", snap: () => ls("yw_call_snap") === "on", danmu: () => ls("yw_call_danmu") !== "off", sub: () => { const v = ls("yw_call_sub"); return v === "zh" || v === "orig" ? v : "both"; } };
+  const opt = { see: () => window.ywSeeOff !== true && ls("yw_call_see") !== "off", snap: () => ls("yw_call_snap") === "on", danmu: () => ls("yw_call_danmu") !== "off", sub: () => { const v = ls("yw_call_sub"); return v === "zh" || v === "orig" ? v : "both"; } };
   const calm = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches || ls("warmth.lowpower") === "1"; } catch { return false; } };
   const make = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
   const svg = (d, w) => '<svg aria-hidden="true" viewBox="0 0 24 24" width="' + (w || 18) + '" height="' + (w || 18) + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>";
   const I = {
     eye: '<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
     off: '<path d="M4 4l16 16M9.6 6.2A9.6 9.6 0 0 1 12 5.8c6 0 9.5 6.2 9.5 6.2a16 16 0 0 1-3 3.6M6.4 7.8A15.6 15.6 0 0 0 2.5 12S6 18.2 12 18.2c1.4 0 2.7-.3 3.8-.9M10.2 10.2a2.6 2.6 0 0 0 3.6 3.6"/>',
-    cam: '<path d="M4 8.2h3.2L8.8 6h6.4l1.6 2.2H20v10.3H4z"/><circle cx="12" cy="13" r="3.3"/>',
+    shutter: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.4" fill="currentColor" stroke="none"/>',
     x: '<path d="M7 7l10 10M17 7L7 17"/>',
     gift: '<path d="M4.5 11h15v9h-15zM3.5 7.5h17V11h-17zM12 7.5V20M12 7.5C9.6 7.5 7.4 6.6 7.4 4.9 7.4 3.7 8.3 3 9.3 3 11 3 12 5.2 12 7.5zM12 7.5c2.4 0 4.6-.9 4.6-2.6 0-1.2-.9-1.9-1.9-1.9C13 3 12 5.2 12 7.5z"/>',
   };
@@ -60,7 +60,7 @@
   const SEE = { on: ["TA 看得到", "TA 看得到你。點一下關掉，之後一張畫面都不會傳"], off: ["TA 看不到", "TA 看不到你，沒有傳任何畫面。點一下打開"], blind: ["TA 看不到", "TA 用的模型看不了圖片，所以看不到你。點一下看說明"], pause: ["畫面暫停", "相機被系統暫停了，TA 現在看不到你"] };
   function askVision() {
     const id = C.chId; if (!id) return;
-    api("/api/characters/" + encodeURIComponent(id) + "/sees").then((r) => { if (C.chId === id) { C.vision = r.vision !== false; paint(); } }, () => { /* 問不到就照開關顯示 */ });
+    api("/api/characters/" + encodeURIComponent(id) + "/sees").then((r) => { if (C.chId === id) { C.vision = r.vision !== false; paint(); if (C.shots.length) tray(); } }, () => { /* 問不到就照開關顯示 */ });
   }
   function toggleSee() {
     const now = sight();
@@ -69,11 +69,12 @@
       tip("TA 用的 AI 模型看不了圖片，所以看不到你的畫面。到「設定 → AI 模型」換一個看得懂圖片的模型就可以", 6000); return;
     }
     const on = !opt.see(); C.blindTold = false;
-    put("yw_call_see", on ? null : "off"); paint();
-    tip(on ? "TA 看得到你了：你每說一句，會傳一張當下的畫面給 TA 用的 AI 模型" : "關掉了：鏡頭只有你自己看得到，不會傳任何畫面", 4200);
+    put("yw_call_see", on ? null : "off"); window.ywSeeOff = !on && ls("yw_call_see") !== "off"; paint();   // 空間滿了存不下：這次先記在記憶體，關了就一定不傳
+    tip(on ? "TA 看得到你了：每次輪到 TA 說話，會傳一張當下的畫面給 TA 用的 AI 模型" : "關掉了：鏡頭只有你自己看得到，不會傳任何畫面", 4200);
   }
 
   // ---------- 留影 ----------
+  const SEND_MAX = 4;   // 跟後端一次送給模型的張數一樣（OJ 的 ywSh.slice(-4)）：每一張都真的給 TA 看到
   function grab() {
     const v = C.el && C.el.querySelector("video.self-view");
     if (!v || !v.videoWidth || v.readyState < 2 || v.hasAttribute("data-paused")) return Promise.reject(new Error("現在沒有畫面可以拍"));
@@ -94,8 +95,15 @@
   const toAlbum = (s, who) => album().then((A) => A.add(s.blob, { at: Date.now(), kind: ["chat"], src: "chat", origin: "chat:" + s.url, ai: false, chars: who.chId ? [{ id: who.chId, name: who.name }] : [], name: s.by === "char" ? who.name + " 在視訊時幫我拍的" : "和 " + who.name + " 視訊時拍的", note: "通話留影" }));
   /** 相簿那一張也刪掉（不管是這次拍的還是以前的） */
   const offAlbum = (url) => album().then((A) => A.all().then((l) => { const ids = l.filter((p) => p.origin === "chat:" + url).map((p) => p.id); return ids.length ? Promise.resolve(A.trash(ids)).then(() => A.destroy(ids)) : 0; }));
+  /** 滿了：寫在照片旁邊那一行，不用浮在上面的提示（矮的螢幕會蓋住拿掉照片的 ✕） */
+  function full() {
+    const t = "一次最多給 TA 看 " + SEND_MAX + " 張。先說一句話送出去，或拿掉一張再拍", n = C.el && C.el.querySelector(".yx-tray p");
+    if (!n) return tip(t);
+    n.setAttribute("role", "status"); n.textContent = t; n.classList.remove("say"); void n.offsetWidth; n.classList.add("say"); layout();
+  }
   async function shoot(by) {
     if (C.busy || !C.id) return null;
+    if (by === "user" && C.shots.length >= SEND_MAX) { full(); return null; }
     C.busy = true; paint();
     const id = C.id, who = { chId: C.chId, name: C.name || "TA" };
     try {
@@ -123,18 +131,29 @@
   async function snapMine() {
     const s = await shoot("user"); if (!s) return;
     if (C.id !== s.callId) { URL.revokeObjectURL(s.src); return; }
-    C.shots.push(s); tray(true);
+    if (!C.shots.some((x) => x.url === s.url)) C.shots.push(s); tray(true);
   }
   function drop(s) {
-    return api("/api/calls/" + encodeURIComponent(s.callId) + "/shot/delete", { url: s.url }).then(() => { offAlbum(s.url).catch(() => { /* 相簿打不開：紀錄那份已經刪了 */ }); URL.revokeObjectURL(s.src); });
+    return api("/api/calls/" + encodeURIComponent(s.callId) + "/shot/delete", { url: s.url }).then(() => { offAlbum(s.url).catch(() => tip("這通的紀錄刪掉了；相簿那張沒有刪成功，到相簿再刪一次")); free(s); });
   }
+  /** 通話縮小再回來、或重新整理：拍了還沒送出去的照片再擺出來。不擺的話，它會在你看不到的時候跟著下一句送出去 */
+  function waiting() {
+    const id = C.id;
+    api("/api/calls/" + encodeURIComponent(id)).then((c) => {
+      if (C.id !== id || !C.el || !c || c.status !== "active") return;
+      const had = new Set(C.shots.map((s) => s.url)), more = (Array.isArray(c.shots) ? c.shots : []).filter((x) => x.st === "wait" && x.by === "user" && !had.has(x.url));
+      if (!more.length) return;
+      C.shots = more.map((x) => ({ url: x.url, by: "user", src: x.url, callId: id })).concat(C.shots); if (C.vision === null) askVision(); tray();
+    }, () => { /* 讀不到就照舊 */ });
+  }
+  const free = (s) => { if (/^blob:/.test(s.src)) URL.revokeObjectURL(s.src); };
   /** 還沒送出去的照片：疊在按鍵上方，可以拿掉 */
   function tray(fresh) {
     if (!C.el) return;
     const host = C.el.querySelector(".ctrls"); if (!host) return;
     let e = host.querySelector(".yx-tray");
     const l = C.shots;
-    if (!l.length || !C.on) { if (e) e.remove(); layout(); return; }
+    if (!l.length) { if (e) e.remove(); layout(); return; }
     if (!e) { e = make("div", "yx-tray"); host.appendChild(e); }
     const see = sight() === "on" || sight() === "pause";
     e.innerHTML = '<div class="yx-pics">' + l.map((s, i) => '<span class="yx-pic' + (fresh && i === l.length - 1 ? " new" : "") + '"><img alt="剛拍的照片" src="' + s.src + '"><button type="button" data-yx="drop" data-i="' + i + '" aria-label="不要這張，刪掉">' + svg(I.x, 14) + "</button></span>").join("") + "</div>" +
@@ -170,11 +189,12 @@
       document.head.appendChild(s);
     }));
   }
+  const told = new Set();   // 已經交給 TA 的禮物：重送拿到同一份結果時不說第二次；第一次沒收到回覆的，這次補說
   function give() {
     const id = C.id, chId = C.chId, name = C.name || "TA"; if (!id || !chId) return;
     gifts().then((G) => {
       if (C.id !== id || !C.el) return;
-      G.sheet({ host: C.el, dark: true, name, characterId: chId, callId: id, onSent: (r) => { if (C.id === id && r.say && !r.again) window.YWCall.gift(r.say); } });
+      G.sheet({ host: C.el, dark: true, name, characterId: chId, callId: id, onSent: (r) => { if (C.id === id && r.say && !told.has(r.entry.id)) { told.add(r.entry.id); window.YWCall.gift(r.say); } } });
     }, (e) => tip(e.message));
   }
 
@@ -194,10 +214,11 @@
     D.list.push(B); if (D.list.length > 12) D.list.shift().el.remove();
     run(); return B;
   }
-  function run() { if (!D.raf && D.box && !document.hidden) { D.last = 0; D.raf = requestAnimationFrame(step); } }
+  const away = () => document.hidden || !!(window.YWCall && window.YWCall.viewHidden);   // 通話縮小、切到別的 App：不動
+  function run() { if (!D.raf && D.box && !away()) { D.last = 0; D.raf = requestAnimationFrame(step); } }
   function step(t) {
     D.raf = 0;
-    if (!D.box || !D.box.isConnected) return;
+    if (!D.box || !D.box.isConnected || away()) return;
     const dt = Math.min(.05, D.last ? (t - D.last) / 1000 : .016), H = D.box.clientHeight || 1, still = calm(); D.last = t;
     let floor = 0;
     if (still) {
@@ -238,11 +259,10 @@
   }
   function onTalk(e) {
     const d = e.detail || {}; if (d.id !== C.id) return;
+    if (d.who === "user" && C.shots.length) { C.shots.forEach((s) => setTimeout(() => free(s), 4000)); C.shots = []; tray(); }   // 後端已經把等著的照片附在這一句上了
     if (!C.on) { if (d.who === "char" && d.it) D.now = { it: d.it, at: Date.now() }; else if (d.who === "user") D.now = null; return; }
     if (d.who === "snap") { snapByTa(); return; }
     if (d.who === "user") {
-      // 後端已經把等著的照片附在這一句上了
-      if (C.shots.length) { C.shots.forEach((s) => setTimeout(() => URL.revokeObjectURL(s.src), 4000)); C.shots = []; tray(); }
       if (d.text) say({ me: true, text: d.text }); return;
     }
     if (!opt.danmu()) return;
@@ -270,7 +290,7 @@
     dm.style.top = Math.round(Math.min(head, from - 150)) + "px";
     if (calm()) run();
   }
-  const KEY = '<button type="button" class="cbtn yx-cam" data-yx="shot"><span class="c">' + svg(I.cam, 26) + "</span><em>拍一張</em></button>";
+  const KEY = '<button type="button" class="cbtn yx-cam" data-yx="shot"><span class="c">' + svg(I.shutter, 28) + "</span><em>拍一張</em></button>";
   const GIVE = '<button type="button" class="cbtn yx-give" data-yx="gift" aria-label="送 TA 一份禮物"><span class="c">' + svg(I.gift, 26) + "</span><em>送禮</em></button>";
   function paint() {
     const el = C.el; if (!el) return;
@@ -278,7 +298,7 @@
     if (on !== C.on) {
       C.on = on; el.classList.toggle("yx-video", on);
       if (on) { askVision(); }
-      else { el.querySelectorAll(".yx-see,.yx-dm,.yx-tray,.yx-snap,.yx-flash").forEach((n) => n.remove()); D.box = null; D.list = []; }
+      else { el.querySelectorAll(".yx-see,.yx-dm,.yx-snap,.yx-flash").forEach((n) => n.remove()); D.box = null; D.list = []; }
     }
     // 掛斷那一排：左邊是相機鍵（鏡頭沒開就空著，掛斷鍵不會跑掉）
     const rows = el.querySelectorAll(".ctrls>.row3"), row = rows[rows.length - 1];
@@ -323,6 +343,7 @@
       mo = new MutationObserver((l) => { if (l.some((m) => m.type === "attributes" ? m.target.matches && m.target.matches("video.self-view") : [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeType === 1 && (/self-view|row3|typebox|ctrls|subs/.test(n.className))))) paint(); });
       mo.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-paused"] });
       el.addEventListener("click", onClick);
+      waiting();
     }
     if (s.charId && s.charId !== C.chId) { C.chId = s.charId; C.vision = null; if (C.on) askVision(); }
     const h = el.querySelector(".top h2"); if (h && h.textContent !== "…") C.name = h.textContent;
@@ -336,14 +357,14 @@
       C.el.querySelectorAll(".yx-see,.yx-dm,.yx-tray,.yx-snap,.yx-tip,.yx-flash,.yx-cam,.yx-give,.ywgs,.ywg").forEach((n) => n.remove());
       C.el.classList.remove("yx-video", "yx-danmu");
     }
-    C.shots.forEach((s) => URL.revokeObjectURL(s.src));
+    C.shots.forEach(free);
     Object.assign(C, { el: null, id: "", chId: "", name: "", vision: null, shots: [], busy: false, on: false, blindTold: false });
   }
   document.addEventListener("yw:call-view", view);
-  document.addEventListener("yw:call-visibility", () => { if (!document.hidden) run(); });
+  document.addEventListener("yw:call-visibility", run);
   document.addEventListener("yw:call-talk", onTalk);
   document.addEventListener("yw:call-end", reset);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) run(); });
+  document.addEventListener("visibilitychange", run);
   window.addEventListener("storage", (e) => { if (C.el && (!e.key || /yw_call_(see|snap|danmu|sub)$/.test(e.key))) paint(); });
   window.YWCallExtra = { get state() { return { id: C.id, on: C.on, sight: C.on ? sight() : "", shots: C.shots.length, bubbles: D.list.map((b) => ({ me: b.me, t: b.el.innerText, y: b.y })) }; }, view, tip, forget: offAlbum };
   view();

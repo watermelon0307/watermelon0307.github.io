@@ -205,9 +205,12 @@
     return lines.map(function (l) { return '[sings] ' + l; }).join('\n');
   }
 
+  // 模型有時把〔開心〕、〔輕笑〕自己放一行：接到下一行前面，不然會變成一則空的訊息
+  var ALONE = new RegExp('(^|\\n)((?:[ \\t]*(?:' + FX.source + '|' + MOOD.source + '))+)[ \\t]*\\n+', 'g');
+  function glue(s) { return String(s || '').replace(ALONE, '$1$2'); }
   /** 串流分則：唱的段落還沒寫完（有〔唱〕還沒有〔/唱〕）就先不切；寫完了，段落裡的換行換成「／」 */
   function nl(buf) {
-    var s = String(buf || '');
+    var s = glue(buf);
     for (var guard = 0; guard < 20; guard++) {
       var i = s.indexOf('\n');
       if (i < 0) return { s: s, i: -1 };
@@ -222,7 +225,7 @@
   }
   /** 整段一次處理：每個寫完的唱的段落裡的換行都換成「／」 */
   function join(buf) {
-    var s = String(buf || ''), out = '', guard = 0;
+    var s = glue(buf), out = '', guard = 0;
     while (guard++ < 40) {
       var o = s.search(OPEN);
       if (o < 0) return out + s;

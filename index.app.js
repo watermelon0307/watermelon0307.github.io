@@ -26383,7 +26383,7 @@ function R7(e, A, t = v7, i = false) {
 }
 const _fA = /(叫|喊|吵|打給)我?(起床|起來|醒)|叫醒|morning ?call|起床|叫我起/i, WfA = /提醒我|記得提醒|叫我記得|別讓我忘|不要讓我忘|到時候(叫|喊|提醒)我|記得叫我|打給我|打電話給我|提醒一下我|记得提醒|叫我记得|别让我忘|不要让我忘|到时候(叫|喊|提醒)我|记得叫我|打给我|打电话给我/;
 // 「打給我／打個電話給我／給我打電話／打過來」（簡繁都收）：有說時間就到時候打，沒說時間就現在打；「不要打給我」不算
-const ywCallRe = /打(個|个|一?通)?(電話|电话)?(給|给)我|(給|给)我打(個|个|一?通)?(電話|电话)?|打(電話|电话)?過來|打(電話|电话)?过来|call ?me/i, ywVideoRe = /打(個|个|一?通)?(視訊|视频|視頻)(電話|电话)?(給|给)我|(給|给)我打(個|个|一?通)?(視訊|视频|視頻)|(視訊|视频|視頻)(電話|电话)?打(給我|给我|過來|过来)|(開|开)(個|个)?(視訊|视频|視頻)(給|给)我/, ywCallNo = /(不要|不用|別|别|不准|不許|不许|沒叫你|没叫你)(再)?(打|來電|来电)|[?？]\s*$|嗎\s*$|吗\s*$/;
+const ywCallRe = /打(個|个|一?通)?(電話|电话)?(給|给)我|(給|给)我打(個|个|一?通)?(電話|电话)?|打(電話|电话)?過來|打(電話|电话)?过来|call ?me/i, ywVideoRe = /打(個|个|一?通)?(視訊|视频|視頻)(電話|电话)?(給|给)我|(給|给)我打(個|个|一?通)?(視訊|视频|視頻)|(視訊|视频|視頻)(電話|电话)?打(給我|给我|過來|过来)|打(個|个|一?通)?(視訊|视频|視頻)(電話|电话)?(過來|过来)|(開|开)(個|个)?(視訊|视频|視頻)(給|给)我/, ywCallNo = /(不要|不用|別|别|不准|不許|不许|沒叫你|没叫你)(再)?(打|來電|来电)|[?？]\s*$|嗎\s*$|吗\s*$/;
 function KfA(e, A, t) {
   const yc = (ywCallRe.test(e) || ywVideoRe.test(e)) && !ywCallNo.test(e), yv = ywVideoRe.test(e) ? { video: true } : {};
   const i = R7(e, A, v7, true);
@@ -31707,7 +31707,7 @@ async function yAA(e, A, t, signal) {
   const i = ou(e, A);
   if (!i || i.status !== "active" || signal?.aborted) return "";
   i.transcript.push({ who: "user", text: t.slice(0, 1e3) });
-  ywShotAttach(i, i.transcript[i.transcript.length - 1]);
+  ywShotAttach(e, i, i.transcript[i.transcript.length - 1]);
   ywCallMark(e, i, t);
   i.replySeq = (Number(i.replySeq) || 0) + 1;
   ru(e, i);
@@ -31830,17 +31830,17 @@ function ywCallSay(c, e, A, E) {
     }
     if (typeof E.heard == "string") {
       const h = E.heard.trim(), l = i.transcript[i.transcript.length - 1];
-      l && l.who === "char" ? h ? l.text = h + "——" : i.transcript.pop() : h && i.transcript.push({ who: "char", text: h + "——" });
+      l && l.who === "char" ? h ? l.text = h + "——" : l.shots ? l.text = "（幫你拍了一張）" : i.transcript.pop() : h && i.transcript.push({ who: "char", text: h + "——" });
     }
     const Y = globalThis.YWTurn, idle = Y ? Math.max(0, Math.round(Number(E.idle) || 0)) : 0, bye = idle && typeof E.bye == "string" ? E.bye : "", t = idle ? "" : String(E.text ?? "").slice(0, 1e3);
     let ywKeep = null;
     if (!idle) {
       if (E.join) {
         const l = i.transcript[i.transcript.length - 1];
-        l && l.who === "user" && (ywKeep = (i.transcript.pop().shots || []).map((x) => x.url));
+        l && l.who === "user" && (ywKeep = i.transcript.pop().shots || []);
       }
       i.transcript.push({ who: "user", text: t });
-      ywShotAttach(i, i.transcript[i.transcript.length - 1], ywKeep);
+      ywShotAttach(e, i, i.transcript[i.transcript.length - 1], ywKeep);
       ywCallMark(e, i, t);
     }
     // 快速插話、掛斷或延遲的供應商回應不得以舊的整份通話覆寫最新紀錄。
@@ -31909,6 +31909,8 @@ async function DAA(e, A) {
     rest.forEach((x) => { x.st = "kept"; });
     rest.length && t.transcript.push({ who: "user", text: "（拍了一張照片）", shots: rest.map((x) => ({ url: x.url, by: "user" })) });
   }
+  // 送了禮物、TA 還沒聽到就掛斷：這份禮物一樣寫進紀錄，不會憑空不見
+  (t.gifts || []).forEach((x) => { x.say && !t.transcript.some((l) => l.who === "user" && l.text.includes(x.say)) && t.transcript.push({ who: "user", text: x.say }); });
   t.status = "ended", t.endedAt = e.now().getTime(), ru(e, t), TJ(e, t);
   ywCallTurns.get(e.db)?.get(A)?.cancel();
   const i = Math.max(1, Math.round((t.endedAt - (t.startedAt ?? t.endedAt)) / 1e3)), n = Rt(e, t.characterId);
@@ -31951,18 +31953,19 @@ async function OJ(e, A, t, ywO) {
 ` + B.text : g.push({ role: c, content: B.text });
   }
   g[g.length - 1].role !== "user" && g.push({ role: "user", content: "（對方沉默了一下）" });
+  let ywGot = new Set();
   ywO?.note && (g[g.length - 1] = { role: "user", content: g[g.length - 1].content + ywO.note });
   {
-    const ywK = globalThis.ywCam, ywLs = A.transcript[A.transcript.length - 1], ywSh = t && ywLs?.who === "user" && Array.isArray(ywLs.shots) ? ywLs.shots : [];
+    const ywK = globalThis.ywCam, ywSh = [];
+    // 上一句帶著照片、但回覆沒回來（斷線、TA 還沒開口就被打斷）：那幾張跟這一句一起再給一次
+    if (t) for (let k = A.transcript.length - 1; k >= 0 && A.transcript[k].who === "user"; k--) ywSh.unshift(...(A.transcript[k].shots || []).filter((x) => k === A.transcript.length - 1 || x.sent && !x.seen));
     let ywSee = null, ywPic = [];
-    if (ywSh.length && ywSeeOn() && e.llm.get({ characterId: A.characterId }).vision) ywPic = ywSh.slice(-2).map((x) => atA(e, x.url)).filter(Boolean);
+    if (ywSh.length && ywSeeOn() && e.llm.get({ characterId: A.characterId }).vision) ywPic = ywSh.filter((x) => !x.own).slice(-4).map((x) => { const y = atA(e, x.url); return y && { ...y, url: x.url }; }).filter(Boolean), ywGot = new Set(ywPic.map((x) => x.url));
     try {
       ywSee = ywPic.length ? null : ywCamFrame(e, A, ywK);
     } catch {
     }
     if (ywSh.length && ywPic.length) {
-      ywSh.forEach((x) => { x.seen = 1; });
-      ru(e, A);
       g[g.length - 1] = { role: "user", content: [...ywPic.map((x) => ({ type: "image", mime: x.mime, data: x.data })), { type: "text", text: g[g.length - 1].content + "\n（上面是對方剛剛在視訊時按相機拍下來給你看的照片。回應這張照片，看不清楚就別亂猜。）" }] };
     } else if (ywSh.length) g[g.length - 1] = { role: "user", content: g[g.length - 1].content + "\n（對方剛剛拍了一張照片留在這通電話裡，但你看不到內容。對方問起就老實說看不到，不要假裝看過。）" };
     else if (ywSee) g[g.length - 1] = { role: "user", content: [{ type: "image", mime: ywSee.mime, data: ywSee.data }, { type: "text", text: g[g.length - 1].content + "\n（對方開著鏡頭，上面那張是對方這一刻的畫面。可以自然地提一句你看到的，不用每句都提；看不清楚就別亂猜。）" }] };
@@ -31971,6 +31974,13 @@ async function OJ(e, A, t, ywO) {
   const ywRs = ywRecallRows(e, i.id), ywKeep = ywResident(ywRs);
   const I = e.now(), C = y$({ now: I, weekday: SJ[I.getDay()], activity: await Cc(e, i.id, true), resident: ywKeep.text, memories: Gm(e, i.id, `${t ?? ""} ${a}`, 4, { rows: ywRs.filter((m) => !ywKeep.ids.has(m.id)), cap: ywMP(e, i.id).recallMax, total: ywRecallTop }), facts: QJ(e, i.id), careHints: CiA(e, i.id) });
   if (ywO?.cut || ywO?.ac?.signal.aborted) return "";
+  const ywLm = g[g.length - 1];
+  if (Array.isArray(ywLm.content) && !ywSeeOn()) {
+    // 準備的這段時間裡你把「讓 TA 看見我」關掉了：圖拿掉，只留文字
+    ywGot = new Set();
+    g[g.length - 1] = { role: "user", content: ywLm.content.filter((x) => x.type === "text").map((x) => x.text).join("\n").replace(/\n（(?:上面是對方剛剛在視訊時|對方開著鏡頭，上面那張)[^（）]*）$/, "") + "\n（對方剛把「讓 TA 看見我」關掉了，你現在看不到畫面。不用主動提，也不要描述畫面。）" };
+  }
+  ywGot.size && ywShotMark(e, A.id, ywGot, "sent");   // 要送出去了就先記著：就算沒等到回覆，也不能寫成「只留給你自己」
   try {
     const ywB = new Set(globalThis.__ywGen || []), ywP = e.llm.get({ characterId: A.characterId }).stream({ system: s + ywCallRules(e, i, ywO, A), context: C, messages: g, maxTokens: 320, fast: true, signal: ywO?.ac?.signal, purpose: "chat", mock: { nl: ywNL.code(i), kind: "call", name: i.name, catchphrases: i.data.speech.catchphrases, emojis: [], callUser: i.data.speech.callUser || n.nickname, lastUser: t ?? "", extra: { opening: !t, callKind: A.kind } } }, ywO?.on), ywM = [...globalThis.__ywGen || []].filter((a10) => !ywB.has(a10));
     ywO && (ywO.abort = () => {
@@ -31987,6 +31997,7 @@ async function OJ(e, A, t, ywO) {
     }, ywO.cut && ywO.abort());
     const ywR = await ywP;
     ywO && (ywO.raw = ywR);
+    ywGot.size && String(ywR ?? "").trim() && !ywO?.cut && !ywO?.ac?.signal.aborted && ywShotMark(e, A.id, ywGot, "seen");   // 回覆真的完整回來了，才記成「TA 看過」
     return ywCallClean(ywNL.paren ? ywNL.paren(ywR, i, false, true) : ywR) || ywNL.alt(i, "嗯，我在。", "here");
   } catch (B) {
     ywO && (ywO.err = 1);
@@ -31994,12 +32005,13 @@ async function OJ(e, A, t, ywO) {
   }
 }
 /* 視訊的「讓 TA 看見我」「TA 可以抓拍」（畫面在 yw-call-extras.js，開關存在這台裝置）。
-   關掉「讓 TA 看見我」：鏡頭畫面和你按相機拍的照片都不送給模型，一張都不送。 */
-const ywSeeOn = () => globalThis.localStorage?.getItem("yw_call_see") !== "off", ywSnapOn = () => ywSeeOn() && globalThis.localStorage?.getItem("yw_call_snap") === "on";
+   關掉「讓 TA 看見我」：鏡頭畫面和你按相機拍的照片都不送給模型，一張都不送。
+   ywSeeOff：裝置存不下設定（空間滿了）時，這次先記在記憶體裡，關了就是關了。 */
+const ywSeeOn = () => globalThis.ywSeeOff !== true && globalThis.localStorage?.getItem("yw_call_see") !== "off", ywSnapOn = () => ywSeeOn() && globalThis.localStorage?.getItem("yw_call_snap") === "on";
 const YW_SHOT_MAX = 24, YW_SNAP_MAX = 3, YW_SNAP_GAP = 6e4;
 function ywCamLive(A) {
   const K = globalThis.ywCam;
-  return !!K && K.on && K.id === A.id && K.track?.readyState !== "ended";
+  return !!K && K.on && K.id === A.id && K.track?.readyState !== "ended" && !globalThis.YWCall?.viewHidden;
 }
 function ywShots(i) {
   return Array.isArray(i.shots) ? i.shots : i.shots = [];
@@ -32011,12 +32023,21 @@ function ywSnapMay(e, i) {
   return mine.length < YW_SNAP_MAX && !mine.some((x) => e.now().getTime() - x.at < YW_SNAP_GAP);
 }
 const YW_SNAP_RULE = "\n\n## 幫對方拍一張\n對方開著鏡頭，也答應你可以抓拍。真的看到值得留下來的一刻（對方笑了、給你看東西、換了造型）才拍：在回覆最後單獨一行寫 [[snap]]，畫面會留成一張照片，對方看得到、也可以刪掉。平常不要拍，不要每次都拍，也不要嘴上說拍了卻沒寫這個標記。這個標記不會被唸出來。";
-/** 你拍的還沒送出去的照片，附在這一句上（隨下一句送出） */
-function ywShotAttach(i, line, keep) {
-  const wait = (i.shots || []).filter((x) => x.by === "user" && x.st === "wait"), urls = [...keep || [], ...wait.map((x) => x.url)];
-  if (!urls.length) return;
+/** 在通話紀錄的照片上記一筆：sent＝傳給模型過；seen＝TA 看了而且回了話 */
+function ywShotMark(e, id, urls, key) {
+  const i = ou(e, id);
+  if (!i) return;
+  i.transcript.forEach((l) => l.who === "user" && (l.shots || []).forEach((x) => urls.has(x.url) && (x[key] = 1)));
+  ru(e, i);
+}
+/** 你拍的還沒送出去的照片，附在這一句上（隨下一句送出）。說這句話的時候 TA 看不到（你關了、或模型看不了圖片）：記成 own，
+    之後就算打開也不會補送——畫面上當時寫的是「只留給你自己」 */
+function ywShotAttach(e, i, line, keep) {
+  const wait = (i.shots || []).filter((x) => x.by === "user" && x.st === "wait"), had = keep || [];
+  if (!wait.length && !had.length) return;
+  const own = !ywSeeOn() || !e.llm.get({ characterId: i.characterId }).vision;
   wait.forEach((x) => { x.st = "sent"; });
-  line.shots = [...new Set(urls)].map((url) => ({ url, by: "user" }));
+  line.shots = [...had, ...wait.filter((x) => !had.some((y) => y.url === x.url)).map((x) => ({ url: x.url, by: "user", ...own ? { own: 1 } : {} }))];
 }
 /** 通話留影：畫面已經先把照片傳到 /api/upload，這裡記在這通電話上 */
 function ywCallShot(e, A, E) {
@@ -32070,7 +32091,7 @@ function ywCallShotDel(e, A, url) {
 }
 function ywCamFrame(e, A, K) {
   if (!ywSeeOn()) return null;
-  if (!K || !K.on || K.id !== A.id || K.track?.readyState === "ended") return null;
+  if (!K || !ywCamLive(A)) return null;   // 通話縮小或切到別的 App：你看不到「TA 看得到」的標示，就不看
   if (!e.llm.get({ characterId: A.characterId }).vision) return null;
   const v = document.querySelector("video.self-view");
   if (!v || !v.videoWidth || v.readyState < 2 || v.hasAttribute("data-paused")) return null;
@@ -44311,6 +44332,7 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "", wh2 = "", xm2 
   let E = null;
   if (a.type === "direct") {
     const m = KfA(t, e.now(), e.data.tuning.reminders);
+    m?.video && B.data?.proactiveVideoOff && delete m.video;   // 這位不打視訊：說好的也是語音，別答應打視訊
     m && ($t(e, "reminder", m.at.getTime(), { kind: m.kind, callKind: m.callKind || "", ...m.video ? { video: true } : {}, reason: m.reason, label: m.label, eventAt: m.eventAt.getTime(), sourceMessageId: C.id }, B.id), E = m, c.push(`${m.reason}：你會在 ${jF(m.at, e.now())} ${m.kind === "call" ? (m.callKind === "ask" ? m.video ? "打視訊給對方（你答應了，系統會幫你撥出去；回覆裡可以說馬上打）" : "打電話給對方（你答應了，系統會幫你撥出去；回覆裡可以說馬上打）" : "打電話叫醒對方") : "傳訊息提醒對方"}`));
   }
   let d = "";
@@ -46945,9 +46967,10 @@ function ywLiveGive(e, body) {
     Wi(e, s.id, "order", "收到你送的禮物", g.name);
     const out = { ok: true, gift: { ...g }, entry, points, balance: mi(e) };
     if (call) {
-      (call.gifts ||= []).push({ id: g.id, name: g.name, note, at: e.now().getTime() });
+      const say = `（送了你一份禮物「${g.name}」：${g.desc.replace(/TA/g, "你")}${note ? `。附了一句話：「${note}」` : ""}）`;
+      (call.gifts ||= []).push({ id: g.id, name: g.name, note, at: e.now().getTime(), say });
       ru(e, call);
-      return { ...out, say: `（送了你一份禮物「${g.name}」：${g.desc.replace(/TA/g, "你")}${note ? `。附了一句話：「${note}」` : ""}）` };
+      return { ...out, say };
     }
     const c = Rt(e, s.id), m = Et(e, { conversationId: c.id, sender: "user", kind: "action", content: `送了禮物：${g.name}${note ? `｜${note}` : ""}`, meta: { action: { type: "gift", item: g.name, desc: g.desc, price: g.price, note, by: "user", category: YW_LIVE_CAT, live: g.id, tier: g.tier } } });
     later.push(() => ki(e, s.id, `對方送了你一份禮物：${g.name}（${g.desc.replace(/TA/g, "你")}）。${said}你剛剛親眼看到它在你面前${{ lamp: "亮起來", stars: "一顆一顆裝滿、亮起來", umbrella: "撐開，雨變成了花瓣", letter: "拆開、長出花來", lanterns: "一盞一盞升上夜空" }[g.id]}。依你的性格回應，不要像客服道謝。`).catch((x) => console.error("[gift]", x)));
@@ -60404,7 +60427,7 @@ function pTA() {
     const IA = _A.get().boot?.conversations.find((V) => V.type === "direct" && V.members[0] === n?.characterId);
     t(IA ? `/chat/${IA.id}` : "/", { replace: true });
   }, hA = (IA) => `${String(Math.floor(IA / 60)).padStart(2, "0")}:${String(IA % 60).padStart(2, "0")}`, mA = n?.status;
-  return o.jsxs("div", { ref: window.YWCall?.view, className: ("call " + (window.YWCharacterTheme?.className(n?.characterId) || "")).trim(), children: [o.jsx("div", { className: `blur-bg ${q?.avatar ? "" : "mono"}`, style: q?.avatar ? { backgroundImage: `url(${q.avatar})` } : void 0 }), c && o.jsx("video", { ref: x, className: "self-view", autoPlay: true, playsInline: true, muted: true }), c && o.jsxs("div", { className: "self-note", "aria-live": "polite", children: [o.jsx("span", { children: "相機被系統" }), o.jsx("span", { children: "暫停了" })] }), o.jsxs("div", { className: "top", children: [o.jsx("div", { className: mA === "ringing" ? "pulse" : "", style: { display: "inline-block" }, children: o.jsx(Xi, { ch: q, size: 108 }) }), o.jsx("h2", { children: q?.name ?? "…" }), o.jsxs("div", { className: "st", children: [mA === "ringing" && (n?.kind === "wake" ? n.video ? "打視訊叫你起床…" : "打來叫你起床…" : n?.video ? "邀請你視訊通話…" : "邀請你語音通話…"), mA === "active" && (b ? "對方正在說話…" : hA(y)), (mA === "ended" || mA === "declined") && "通話已結束", mA === "missed" && "未接來電"] })] }), mA === "active" && o.jsxs("div", { className: "subs", "aria-live": "polite", children: [o.jsx("div", { children: a }), g && o.jsxs("div", { className: "me", children: ["你：", g] })] }), o.jsxs("div", { className: "ctrls", children: [mA === "ringing" && o.jsxs(o.Fragment, { children: [o.jsxs("div", { className: "row3", style: { marginBottom: 34 }, children: [o.jsxs("div", { className: "cbtn", children: [o.jsx("span", { className: "c", children: o.jsx(o8, { size: 24 }) }), "麥克風（已關閉）"] }), o.jsxs("div", { className: "cbtn", children: [o.jsx("span", { className: "c", children: o.jsx(i8, { size: 24 }) }), "鏡頭（已關閉）"] })] }), o.jsxs("div", { className: "row3", children: [o.jsxs("button", { className: "cbtn", onClick: CA, children: [o.jsx("span", { className: "c red", children: o.jsx(tG, { size: 28 }) }), "拒接"] }), o.jsxs("button", { className: "cbtn", onClick: () => { try { sessionStorage.removeItem("yw.call.video"); } catch {} W(); }, children: [o.jsx("span", { className: "c green", children: o.jsx(vE, { size: 28 }) }), n?.video ? "語音接聽" : "接聽"] }), n?.video && o.jsxs("button", { className: "cbtn", onClick: () => { try { sessionStorage.setItem("yw.call.video", String(e)); } catch {} W(); }, children: [o.jsx("span", { className: "c green", children: o.jsx(i8, { size: 26 }) }), "視訊接聽"] })] })] }), mA === "active" && o.jsxs(o.Fragment, { children: [d && o.jsxs("form", { className: "typebox", onSubmit: (IA) => {
+  return o.jsxs("div", { ref: window.YWCall?.view, className: ("call " + (window.YWCharacterTheme?.className(n?.characterId) || "")).trim(), children: [o.jsx("div", { className: `blur-bg ${q?.avatar ? "" : "mono"}`, style: q?.avatar ? { backgroundImage: `url(${q.avatar})` } : void 0 }), c && o.jsx("video", { ref: x, className: "self-view", autoPlay: true, playsInline: true, muted: true }), c && o.jsxs("div", { className: "self-note", "aria-live": "polite", children: [o.jsx("span", { children: "相機被系統" }), o.jsx("span", { children: "暫停了" })] }), o.jsxs("div", { className: "top", children: [o.jsx("div", { className: mA === "ringing" ? "pulse" : "", style: { display: "inline-block" }, children: o.jsx(Xi, { ch: q, size: 108 }) }), o.jsx("h2", { children: q?.name ?? "…" }), o.jsxs("div", { className: "st", children: [mA === "ringing" && (n?.kind === "wake" ? n.video ? "打視訊叫你起床…" : "打來叫你起床…" : n?.video ? "邀請你視訊通話…" : "邀請你語音通話…"), mA === "active" && (b ? "對方正在說話…" : hA(y)), (mA === "ended" || mA === "declined") && "通話已結束", mA === "missed" && "未接來電"] })] }), mA === "active" && o.jsxs("div", { className: "subs", "aria-live": "polite", children: [o.jsx("div", { children: a }), g && o.jsxs("div", { className: "me", children: ["你：", g] })] }), o.jsxs("div", { className: "ctrls", children: [mA === "ringing" && o.jsxs(o.Fragment, { children: [o.jsxs("div", { className: "row3", style: { marginBottom: 34 }, children: [o.jsxs("div", { className: "cbtn", children: [o.jsx("span", { className: "c", children: o.jsx(o8, { size: 24 }) }), "麥克風（已關閉）"] }), o.jsxs("div", { className: "cbtn", children: [o.jsx("span", { className: "c", children: o.jsx(i8, { size: 24 }) }), "鏡頭（已關閉）"] })] }), o.jsxs("div", { className: "row3", children: [o.jsxs("button", { className: "cbtn", onClick: CA, children: [o.jsx("span", { className: "c red", children: o.jsx(tG, { size: 28 }) }), "拒接"] }), o.jsxs("button", { className: "cbtn", onClick: () => { try { sessionStorage.removeItem("yw.call.video"); } catch {} W(); }, children: [o.jsx("span", { className: "c green", children: o.jsx(vE, { size: 28 }) }), n?.video ? "語音接聽" : "接聽"] }), n?.video && o.jsxs("button", { className: "cbtn", onClick: () => { try { sessionStorage.setItem("yw.call.video", String(e)); } catch {} W(); }, children: [o.jsx("span", { className: "c green", children: o.jsxs("svg", { "aria-hidden": true, width: 28, height: 28, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", children: [o.jsx("rect", { x: 2, y: 6, width: 14, height: 12, rx: 2.4 }), o.jsx("path", { d: "m16 10.6 6-3.2v9.2l-6-3.2" })] }) }), "視訊接聽"] })] })] }), mA === "active" && o.jsxs(o.Fragment, { children: [d && o.jsxs("form", { className: "typebox", onSubmit: (IA) => {
     IA.preventDefault(), _(m), p("");
   }, children: [o.jsx("input", { autoFocus: true, value: m, onChange: (IA) => p(IA.target.value), placeholder: "打字跟 TA 說…" }), o.jsx("button", { className: "cbtn", type: "submit", "aria-label": "送出", children: o.jsx("span", { className: "c", style: { width: 42, height: 42 }, children: o.jsx(CaA, { size: 18 }) }) })] }), o.jsxs("div", { className: "row3", children: [o.jsxs("button", { className: "cbtn", onClick: nA, children: [o.jsx("span", { className: `c ${C ? "on" : ""}`, children: C ? o.jsx(raA, { size: 24 }) : o.jsx(o8, { size: 24 }) }), C ? "麥克風開" : "麥克風關"] }), o.jsxs("button", { className: "cbtn", onClick: () => f((IA) => !IA), children: [o.jsx("span", { className: `c ${d ? "on" : ""}`, children: o.jsx(MJA, { size: 24 }) }), "打字"] }), o.jsxs("button", { className: "cbtn", onClick: rA, children: [o.jsx("span", { className: `c ${c ? "on" : ""}`, children: c ? o.jsx(Db, { size: 24 }) : o.jsx(i8, { size: 24 }) }), c ? "鏡頭開" : "鏡頭關"] })] }), o.jsx("div", { className: "row3", style: { marginTop: 26 }, children: o.jsxs("button", { className: "cbtn", onClick: CA, children: [o.jsx("span", { className: "c red", children: o.jsx(tG, { size: 28 }) }), "掛斷"] }) })] }), (mA === "ended" || mA === "missed" || mA === "declined") && o.jsx("div", { className: "row3", children: o.jsxs("button", { className: "cbtn", onClick: BA, children: [o.jsx("span", { className: "c", children: o.jsx(pr, { size: 26 }) }), "回到聊天"] }) })] })] });
 }

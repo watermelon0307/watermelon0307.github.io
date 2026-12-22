@@ -80,6 +80,7 @@
 .isl-acts { display: flex; gap: 12px; flex: none; }
 .isl-acts.three { gap: 8px; }
 .isl-acts.three .isl-btn { width: 44px; height: 44px; }
+@media (max-width: 359px) { .isl-acts.three { gap: 5px; } .isl-acts.three .isl-btn { width: 40px; height: 40px; } }
 .isl-btn { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; transition: transform .2s var(--isl-ease), filter .2s; }
 .isl-btn:active { transform: scale(.9); filter: brightness(.9); }
 .isl-btn svg { width: 22px; height: 22px; }

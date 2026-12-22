@@ -158,7 +158,7 @@
   // ---------------------------------------------------------------- 事件 → 紀錄
   function textOf(m) {
     const meta = m.meta || {};
-    let t = String(meta.sub || m.content || "").replace(/\[\[[^\]]*\]\]/g, "").replace(/\s+/g, " ").trim();
+    let t = String(meta.sub || (window.YWVfx ? window.YWVfx.display(m.content) : m.content) || "").replace(/\[\[[^\]]*\]\]/g, "").replace(/\s+/g, " ").trim();
     if (m.kind === "voice") { const vt = meta.sub || meta.transcript; t = "語音訊息" + (vt ? "：" + String(vt) : ""); }
     else if (m.kind === "image") t = "傳了一張圖片" + (meta.caption ? "：" + String(meta.caption) : "");
     else if (m.kind === "sticker") t = "傳了貼圖" + (meta.name ? "「" + String(meta.name) + "」" : "");

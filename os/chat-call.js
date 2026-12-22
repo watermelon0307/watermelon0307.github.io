@@ -105,13 +105,13 @@
         if (!s.text && !s.sub && !pics.length) return '';
         return '<div class="kc-l ' + (me ? 'kc-lme' : 'kc-lta') + '"><span>' + (me ? '你' : nm) + '</span><p>' + esc(s.text || s.sub) + '</p>' + (s.text && s.sub ? '<small>' + esc(s.sub) + '</small>' : '') +
           pics.map(function (p) {
-            var cap = p.by === 'char' ? nm + '幫你拍的' : p.seen ? '你給 ' + nm + ' 看的' : '只留給你自己';
+            var cap = p.by === 'char' ? nm + '幫你拍的' : p.seen ? '你給 ' + nm + ' 看的' : p.sent ? '傳給 ' + nm + ' 了，但回應沒說完' : '只留給你自己';
             return '<figure class="kc-shot"><button type="button" data-xm="pic" data-v="' + esc(p.url) + '" aria-label="看大圖：' + cap + '"><img alt="" src="' + esc(p.url) + '"></button><figcaption>' + cap + '</figcaption>' +
               '<button type="button" class="kc-sdel" data-xm="shotdel" data-v="' + esc(p.url) + '" aria-label="刪掉這張照片">' + ico(IC.bin) + '<span>刪掉</span></button></figure>';
           }).join('') + '</div>';
       }).join('');
     }
-    // 視訊時拍的照片（yw-call-extras.js）：[{ url, by: 'user'｜'char', seen（TA 真的看過） }]
+    // 視訊時拍的照片（yw-call-extras.js）：[{ url, by: 'user'｜'char', seen（TA 看了也回了話）, sent（傳出去過） }]
     function shotsOf(l) { return l && Array.isArray(l.shots) ? l.shots.filter(function (p) { return p && /^\/uploads\/[\w.-]+$/.test(String(p.url || '')); }) : []; }
     function dropShot(rec, lines, b, redraw) {
       var url = b.getAttribute('data-v');

@@ -219,7 +219,7 @@
     const c = who(a.characterId), w = WIDE();
     let muted = false;
     try { const R = window.YWRing; muted = !!(R && R.inDnd() && R.settings().dndSilent && R.settings().inOn && !(a.callKind === "wake" || a.callKind === "reminder" || a.callKind === "plan")); } catch { muted = false; }
-    const sub = muted ? "勿擾中，已靜音" : (a.video ? "邀請你視訊通話" : a.reason || "WARMTH 語音通話");
+    const sub = muted ? "勿擾中，已靜音" : (a.video ? "視訊來電" : a.reason || "WARMTH 語音通話");
     return { w, h: 78, r: 39, sig: "big" + c.name + c.avatar + (muted ? "m" : "") + (a.video ? "v" : ""), label: `${c.name || "TA"} ${a.video ? "視訊來電" : "來電"}${muted ? "（勿擾中，已靜音）" : ""}`, html:
       `<div class="isl-v isl-x" style="width:${w}px">${avatar(c, true)}<span class="isl-txt"><small>${esc(sub)}</small><b>${esc(c.name || "來電")}</b></span>` +
       `<span class="isl-acts${a.video ? " three" : ""}"><button type="button" class="isl-btn red" data-a="decline" aria-label="拒絕">${I.hang}</button><button type="button" class="isl-btn green" data-a="answer" aria-label="${a.video ? "只用語音接聽" : "接聽"}">${I.phone}</button>${a.video ? `<button type="button" class="isl-btn green" data-a="answerVideo" aria-label="開鏡頭接聽">${camIcon()}</button>` : ""}</span></div>` };
@@ -733,7 +733,7 @@
       return;
     }
     if (document.hidden || viewingConv() === m.conversationId) return;
-    let text = String(meta.sub || m.content || "").replace(/\[\[[^\]]*\]\]/g, "").trim();   // 只說原文的角色：通知顯示中文字幕
+    let text = String(meta.sub || (window.YWVfx ? window.YWVfx.display(m.content) : m.content) || "").replace(/\[\[[^\]]*\]\]/g, "").trim();   // 〔開心〕這類語氣記號不給人看；只說原文的角色：通知顯示中文字幕
     if (m.kind === "voice") { const vt = meta.sub || meta.transcript; text = "語音訊息" + (vt ? "：" + String(vt) : ""); }
     else if (m.kind === "image") text = "傳了一張圖片" + (meta.caption ? "：" + String(meta.caption) : "");
     else if (m.kind === "sticker") text = "傳了貼圖" + (meta.name ? "「" + String(meta.name) + "」" : "");

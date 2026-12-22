@@ -142,7 +142,10 @@ try {
   const rec = await until(async () => { const r = await callNow(ring.id); return r.transcript.some((l) => /好亮/.test(l.text)) ? r : null; }, 120);
   ok(rec && rec.gifts.length === 1 && rec.transcript.filter((l) => /整夜的天燈/.test(l.text)).length === 1, '通話紀錄裡有這份禮物，只送一次，TA 接著說話', rec && rec.transcript.slice(-3));
   ok(!(await msgs()).some((x) => /整夜的天燈/.test(x.content)), '通話裡送的不會在聊天另外冒出一則');
-  await until(async () => !(await p.$('.ywg')), 60); await btn('^掛斷$'); await sleep(900);
+  await until(async () => !(await p.$('.ywg')), 60);
+  const quick = await api('/api/life/gift-live', {giftId: 'umbrella', characterId: zh.id, callId: ring.id, note: '帶著', opId: 'test-op-quick-01'});   // TA 還沒聽到就掛斷
+  await btn('^掛斷$'); const done = await until(async () => { const r = await callNow(ring.id); return r.status === 'ended' ? r : null; }); await sleep(700);
+  ok(quick.status === 200 && done && done.transcript.filter((l) => /雨天的傘/.test(l.text) && /帶著/.test(l.text)).length === 1 && done.transcript.filter((l) => /整夜的天燈/.test(l.text)).length === 1, '剛送出就掛斷：這份禮物一樣留在通話紀錄', done && done.transcript.slice(-3));
   ok((await api('/api/life/gift-live', {giftId: 'lamp', characterId: zh.id, callId: ring.id, opId: 'test-op-late-01'})).status === 409, '掛掉之後不能再往那通電話送');
 
   console.log('\n減少動態');
@@ -150,6 +153,17 @@ try {
   await p.evaluate(() => window.YWGifts.play('letter', {title: '會開花的信'})); await sleep(400);
   const h = () => p.evaluate(() => { const c = document.querySelector('.ywg canvas'); return c.toDataURL().length; }), h1 = await h(); await sleep(700);
   ok(h1 === await h(), '系統開了減少動態：直接是完成的樣子，不會動');
+
+  console.log('\n重開之後、沒接 AI');
+  const i0 = (await inv()).length, m0 = await bal(); await sleep(2500); await boot();
+  ok((await inv()).length === i0 && (await bal()) === m0 && (await callNow(ring.id)).transcript.some((l) => /雨天的傘/.test(l.text)), '重新打開：禮物、餘額、通話紀錄都在', [i0, (await inv()).length, m0, await bal()]);
+  const re = await api('/api/life/mall/buy', buy);
+  ok(re.status === 200 && re.body.again === true && (await bal()) === m0 && (await inv()).length === i0, '重開之後同一個編號再送：還是不會多扣一次', re);
+  for (const v of [(await api('/api/providers')).body].flatMap((x) => Array.isArray(x) ? x : x?.providers || x?.items || [])) await api('/api/providers/' + v.id, null, 'DELETE');
+  const n0 = (await msgs()).length, off = await api('/api/life/gift-live', {giftId: 'letter', characterId: zh.id, opId: 'test-op-noai-01'}); await sleep(2500);
+  const after = (await msgs()).slice(n0);
+  ok(off.status === 200 && after.some((x) => /會開花的信/.test(x.content)) && (await inv()).length === i0 + 1, '沒接 AI：禮物照樣送到、留在聊天和我的物品', [off, after.map((x) => [x.sender, x.kind, x.content.slice(0, 60)])]);
+  console.log('    沒接 AI 時聊天裡：' + JSON.stringify(after.map((x) => [x.sender === 'user' ? '你' : 'TA', x.kind, x.content.slice(0, 60)])));
   ok(!errs.length, '沒有程式錯誤', errs.slice(0, 4));
 } catch (e) { bad.push('測試中斷：' + (e && e.message)); console.error(e); await shot('crash').catch(() => {}); }
 await browser.close(); srv.close();

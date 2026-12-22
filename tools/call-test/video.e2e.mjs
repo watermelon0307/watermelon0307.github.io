@@ -14,7 +14,7 @@ const ok = (c, label, detail) => { if (c) { pass++; console.log('  ✓ ' + label
 const until = async (fn, n) => { for (let i = 0; i < (n || 60); i++) { const v = await fn(); if (v) return v; await sleep(200); } return null; };
 
 const {base, browser, context, page: p, srv} = await localBrowser({width: W, height: H}, ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']);
-const HOST = 'llm.video.invalid', LLM = {calls: [], replies: []};
+const HOST = 'llm.video.invalid', LLM = {calls: [], replies: [], slow: 0};
 const cors = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*'};
 await context.route('**/' + HOST + '/**', async (route) => {
   const req = route.request();
@@ -25,6 +25,7 @@ await context.route('**/' + HOST + '/**', async (route) => {
   const imgs = JSON.stringify(m).split('"image_url"').length - 1, t = typeof last.content === 'string' ? last.content : JSON.stringify(last.content);
   const json = !!b.response_format;
   LLM.calls.push({sys, t, imgs: Math.round(imgs / 2) || (imgs ? 1 : 0), raw: imgs, stream: !!b.stream});
+  if (LLM.slow && b.stream) await sleep(LLM.slow);
   const hit = [...LLM.replies].reverse().find((r) => t.includes(r[0])), text = json ? '{}' : hit ? hit[1] : '嗯，我在。';
   if (b.stream) return route.fulfill({status: 200, headers: {'content-type': 'text/event-stream; charset=utf-8', ...cors}, body: 'data: ' + JSON.stringify({id: 'x', object: 'chat.completion.chunk', model: b.model, choices: [{index: 0, delta: {content: text}, finish_reason: null}]}) + '\n\ndata: ' + JSON.stringify({id: 'x', object: 'chat.completion.chunk', model: b.model, choices: [{index: 0, delta: {}, finish_reason: 'stop'}]}) + '\n\ndata: [DONE]\n\n'});
   return route.fulfill({status: 200, headers: {'content-type': 'application/json', ...cors}, body: JSON.stringify({id: 'x', object: 'chat.completion', model: b.model, choices: [{index: 0, message: {role: 'assistant', content: text}, finish_reason: 'stop'}]})});
@@ -64,7 +65,7 @@ try {
   ok(ring && ring.video === true && ring.status === 'ringing', '這通是視訊', ring);
   await until(() => p.$('[data-a="answerVideo"]')); await sleep(900);
   const isl = await until(() => p.evaluate(() => { const b = document.querySelector('[data-a="answerVideo"]'); return b ? {t: b.closest('.isl-v').innerText, n: b.closest('.isl-acts').querySelectorAll('button').length, w: b.offsetWidth} : null; }));
-  ok(isl && /視訊/.test(isl.t) && isl.n === 3 && isl.w >= 40, '靈動島：拒絕、只用語音、開鏡頭三個選擇', isl);
+  ok(isl && /視訊來電/.test(isl.t) && isl.n === 3 && isl.w >= 40, '靈動島：拒絕、只用語音、開鏡頭三個選擇', isl);
   await shot('ring-island');
   await p.evaluate((id) => WarmthOS.openApp('#/call/' + id), ring.id);
   const inv = await until(() => p.evaluate(() => { const c = document.querySelector('#root .call'); return c && /視訊接聽/.test(c.innerText) ? c.innerText : null; }));
@@ -143,6 +144,69 @@ try {
   const alb = await p.evaluate(() => window.WarmthAlbum.all().then((l) => l.map((x) => [x.origin, x.name])));
   ok(alb.length === 1 && /視訊時拍的/.test(alb[0][1]), '相簿只剩留著的那一張', alb);
 
+  // ---------- TA 剛拍完就被打斷：照片不會跟著那句話不見 ----------
+  await sleep(300);
+  await p.evaluate(async (id) => { const r = await fetch('/api/calls/' + id); const c = await r.json(); return c; }, ring.id);
+  const up = await p.evaluate(async (id) => { const c = document.createElement('canvas'); c.width = 40; c.height = 40; const b = await new Promise((r) => c.toBlob(r, 'image/jpeg')); const f = new FormData(); f.append('file', new File([b], 'x.jpg', {type: 'image/jpeg'})); return (await (await fetch('/api/upload', {method: 'POST', body: f})).json()).url; }, ring.id);
+  await p.evaluate(() => { const n = Date.now; window.__now = n; Date.now = () => n() + 7e4; });      // 離上一張夠久才拍得了
+  const cs = await api('/api/calls/' + ring.id + '/shot', {url: up, by: 'char'});
+  await p.evaluate(() => { Date.now = window.__now; });
+  ok(cs.status === 200, '（準備）TA 又拍了一張', cs);
+  await p.evaluate(async (id) => { const r = await fetch('/api/calls/' + id + '/say', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({stream: true, text: '等等', heard: ''})}); await r.text(); }, ring.id);
+  rec = await callNow(ring.id);
+  ok(rec.transcript.some((l) => (l.shots || []).some((x) => x.url === up)), 'TA 拍完那句還沒唸就被打斷：照片還在紀錄裡', rec.transcript.slice(-4));
+  await api('/api/calls/' + ring.id + '/shot/delete', {url: up});
+
+  // ---------- 通話縮小 ----------
+  await p.click('.yx-cam'); await until(async () => (await X()).shots === 1);
+  const mini = await p.evaluate(() => { const b = [...document.querySelectorAll('.wos-pill, .wos-pill button')].find((x) => /縮小/.test(x.innerText)); if (b) b.click(); return !!b; });
+  ok(mini && await until(() => p.evaluate(() => window.YWCall.viewHidden)), '縮小通話：看不到通話畫面了'); LLM.calls.length = 0;
+  await p.evaluate(async (id) => { const r = await fetch('/api/calls/' + id + '/say', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({stream: true, idle: 1})}); await r.text(); }, ring.id);
+  ok(LLM.calls.length > 0 && LLM.calls.every((x) => x.raw === 0) && !/\[\[snap\]\]/.test(LLM.calls[0].sys), '縮小的時候看不到「TA 看得到」的標示：一張畫面都不傳，也不能抓拍', LLM.calls.map((x) => [x.raw, x.t.slice(-80)]));
+  const b0 = (await X()).bubbles.map((b) => b.y); await sleep(700); ok(JSON.stringify(b0) === JSON.stringify((await X()).bubbles.map((b) => b.y)), '縮小的時候彈幕不動（不耗電）', b0);
+  await p.evaluate((id) => WarmthOS.openApp('#/call/' + id), ring.id);
+  ok(await until(() => p.evaluate(() => !window.YWCall.viewHidden)) && await until(async () => (await X()).shots === 1) && await p.$('.yx-tray .yx-pic'), '回到通話：還沒送的照片還擺在那裡，可以拿掉', await X());
+  if (!(await X()).on) { await btn('鏡頭關'); await until(async () => (await X()).on); }
+  await sleep(400); await shot('back');
+  // 重新掛上通話畫面（例如切身分頁、重新整理）：等著的照片從資料再擺出來
+  await p.evaluate(() => { const v = window.YWCall.viewNode; document.dispatchEvent(new Event('yw:call-end')); window.YWCallExtra.view(); return !!v; });
+  ok(await until(async () => (await X()).shots === 1), '畫面重掛：等著的照片會再擺出來，不會偷偷跟著送出去', await X());
+  for (let i = 0; i < 3; i++) { await p.click('.yx-cam'); await until(async () => (await X()).shots === i + 2); }
+  await p.click('.yx-cam'); await sleep(500);
+  ok((await X()).shots === 4 && await p.evaluate(() => /一次最多給 TA 看 4 張/.test(document.querySelector('.yx-tray p')?.innerText || '')), '一次最多四張，滿了會說'); await shot('tray-full');
+  LLM.calls.length = 0; await say('這四張你都看看');
+  c = await until(() => LLM.calls.find((x) => x.t.includes('這四張')));
+  ok(c && c.raw === (c.t.split('"image_url"').length - 1) && (c.t.match(/data:image/g) || []).length === 4, '四張都真的送給 TA', c && [c.raw, c.t.length]);
+  ln = await until(async () => { const l = (await callNow(ring.id)).transcript.find((x) => /這四張/.test(x.text)); return l && l.shots.every((x) => x.seen) ? l : null; });
+  ok(ln && ln.shots.length === 4, 'TA 回了之後才記成「看過」', ln);
+  for (const x of (ln ? ln.shots : [])) { await api('/api/calls/' + ring.id + '/shot/delete', {url: x.url}); await p.evaluate((u) => window.YWCallExtra.forget(u), x.url); }
+
+  // ---------- 沒等到回覆、關著的時候拍的 ----------
+  const mk = (id) => p.evaluate(async (id) => { const c = document.createElement('canvas'); c.width = 60; c.height = 80; c.getContext('2d').fillRect(0, 0, 60, 80); const b = await new Promise((r) => c.toBlob(r, 'image/jpeg')); const f = new FormData(); f.append('file', new File([b], 'x.jpg', {type: 'image/jpeg'})); const u = (await (await fetch('/api/upload', {method: 'POST', body: f})).json()).url; await fetch('/api/calls/' + id + '/shot', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({url: u, by: 'user'})}); return u; }, id);
+  const raw = (text, ms) => p.evaluate(async ([id, text, ms]) => { const a = new AbortController(); if (ms) setTimeout(() => a.abort(), ms); try { const r = await fetch('/api/calls/' + id + '/say', {method: 'POST', signal: a.signal, headers: {'content-type': 'application/json'}, body: JSON.stringify({stream: true, text, night: false})}); await r.text(); } catch { /* 中斷 */ } }, [ring.id, text, ms || 0]);
+  const pics = (c) => c ? (c.t.match(/data:image/g) || []).length : -1, find = (s) => until(() => LLM.calls.find((x) => x.t.includes(s)), 20);
+  const shotsOf = async (re) => (await callNow(ring.id)).transcript.filter((l) => l.who === 'user' && re.test(l.text)).flatMap((l) => l.shots || []);
+  let u1 = await mk(ring.id); LLM.slow = 2500; LLM.calls.length = 0;
+  await raw('斷線那句', 900); await find('斷線那句'); await sleep(300);
+  let sh = await shotsOf(/斷線那句/);
+  ok(sh.length === 1 && sh[0].sent && !sh[0].seen, '傳出去了但沒等到回覆：紀錄照實記「傳過」，不會說只留給自己', sh);
+  LLM.slow = 0; await sleep(2600); LLM.calls.length = 0; await raw('剛剛斷掉了');
+  ok(pics(await find('剛剛斷掉了')) === 1, '下一句再把那張一起給 TA', LLM.calls.map(pics));
+  sh = await shotsOf(/斷線那句/); ok(sh[0] && sh[0].seen, 'TA 這次看到了，才記成看過', sh);
+  await p.evaluate(() => localStorage.setItem('yw_call_see', 'off')); const u2 = await mk(ring.id); LLM.slow = 2500; LLM.calls.length = 0;
+  await raw('關著拍的', 900); await find('關著拍的'); LLM.slow = 0; await sleep(2600);
+  await p.evaluate(() => localStorage.removeItem('yw_call_see')); await sleep(200);
+  await p.evaluate(async (id) => { const r = await fetch('/api/calls/' + id + '/say', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({stream: true, text: '關著拍的，後來又打開', join: 1})}); await r.text(); }, ring.id);
+  sh = await shotsOf(/後來又打開/);
+  ok(sh.length === 1 && sh[0].own && !sh[0].sent && !sh[0].seen && LLM.calls.every((x) => pics(x) < 2), '關著的時候說的那句帶的照片：之後打開也不會補送', [sh, LLM.calls.map(pics)]);
+  for (const u of [u1, u2]) await api('/api/calls/' + ring.id + '/shot/delete', {url: u});
+  // 裝置空間滿了、設定存不進去：關掉還是要真的關掉
+  await p.evaluate(() => { const s = Storage.prototype.setItem; window.__set = s; Storage.prototype.setItem = function (k) { if (k === 'yw_call_see') throw new DOMException('full', 'QuotaExceededError'); return s.apply(this, arguments); }; });
+  await p.click('.yx-see'); await sleep(200); LLM.calls.length = 0; await raw('存不進去');
+  ok((await X()).sight === 'off' && pics(await find('存不進去')) === 0, '空間滿了、設定存不下：關掉還是一張都不傳', [await X(), LLM.calls.map(pics)]);
+  await p.evaluate(() => { Storage.prototype.setItem = window.__set; }); await p.click('.yx-see'); await sleep(300);
+  ok((await X()).sight === 'on', '再打開照常'); await sleep(300);
+
   // ---------- 掛斷之後的紀錄 ----------
   await p.click('.yx-cam'); await until(async () => (await X()).shots === 1);
   await btn('^掛斷$');
@@ -191,6 +255,15 @@ try {
   const r2 = (await api('/api/characters/' + zh.id + '/call-me', {video: true})).body;
   ok(put.status === 200 && pv.videoOff === true && r2 && !r2.video, '關掉之後，TA 打來一律是語音', [put.status, pv.videoOff, r2]);
   await api('/api/calls/' + r2.id + '/decline', {});
+  const zc = (await api('/api/conversations')).body.find((x) => x.type === 'direct' && x.members[0] === zh.id).id;
+  LLM.calls.length = 0; await api('/api/conversations/' + zc + '/messages', {text: '打視訊過來'});
+  const ask = await until(() => LLM.calls.find((x) => (x.sys + x.t).includes('打電話給對方（你答應了') || (x.sys + x.t).includes('打視訊給對方（你答應了')), 80);
+  ok(ask && !/打視訊給對方（你答應了/.test(ask.sys + ask.t), '關掉之後請 TA 打視訊：TA 只會答應打電話，不會說了做不到', ask && ask.t.slice(-200));
+  LLM.replies.push(['回覆前提醒', '〔心疼〕\n快進來。\n我去煮薑茶']); await sleep(1200);
+  await api('/api/conversations/' + zc + '/messages', {text: '外面好冷'});
+  await until(async () => { const l = (await api('/api/conversations/' + zc + '/messages?limit=8')).body.filter((m) => m.sender === zh.id && /快進來|薑茶|心疼/.test(m.content)); return l.some((m) => /薑茶/.test(m.content)); }, 100); await sleep(1500);
+  const now = (await api('/api/conversations/' + zc + '/messages?limit=8')).body.filter((m) => m.sender === zh.id && /快進來|薑茶|心疼/.test(m.content));
+  ok(now.length === 2 && now.every((m) => m.content.replace(/〔[^〕]*〕/g, '').trim() && (m.kind === 'voice' || !/[〔〕]/.test(m.content))), '聊天：情緒語氣自己放一行也不會變成空的一則，文字訊息看不到標記', [now.map((m) => [m.kind, m.content]), (await api('/api/conversations/' + zc + '/messages?limit=8')).body.map((m) => [m.sender, m.kind, m.content.slice(0, 40)]), LLM.calls.slice(-3).map((x) => x.t.slice(-80))]);
   ok(!errs.length, '沒有程式錯誤', errs.slice(0, 4));
 } catch (e) { bad.push('測試中斷：' + (e && e.message)); console.error(e); await shot('crash').catch(() => {}); }
 await browser.close(); srv.close();
