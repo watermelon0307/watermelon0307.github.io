@@ -15,13 +15,14 @@ assert.match(base||'',/^http:\/\/127\.0\.0\.1:\d+$/);
 const mode=process.argv[2]||'live';
 const invite=mode==='inviter-away'||mode==='host-away';
 const bursts=mode==='burst-away';
+const bond=mode==='bond-away';
 const split=mode==='split-away';
 const mixed=split||mode==='mixed-away';
 const naming=mixed||mode==='name-away';
-assert.ok(invite||naming||bursts||['live','away','long','long-away'].includes(mode));
+assert.ok(invite||naming||bursts||bond||['live','away','long','long-away'].includes(mode));
 const long=mode.startsWith('long');
 await withLocalEdge(async lab=>{
-  const host=await account(bursts?'小文':'小夏'),owner=await account(invite?'小禾':'小文'),peer=await account('小文');
+  const host=await account(bursts||bond?'小文':'小夏'),owner=await account(invite?'小禾':'小文'),peer=await account('小文');
   for(const other of [owner,peer]){
     await host.rpc('request',{p_code:other.me.code});
     const r=await other.rpc('requests');
@@ -77,10 +78,18 @@ await withLocalEdge(async lab=>{
     const all=system+'\n'+user;
     for(const id of [room,owner.me.id,peer.me.id,host.me.id,epoch,key])assert.ok(!all.includes(id));
     assert.equal(user.split(text).length,2,'exactly one copy of the active statement');
-    assert.ok(system.includes(persona)&&system.includes(style)&&system.includes(tie));
+    assert.ok(system.includes(persona)&&system.includes(style)&&(bond?system.includes('新同學')&&system.includes('阿文'):system.includes(tie)));
     assert.match(system,/一律全年齡/);
     assert.doesNotMatch(all,/PRIVATE|【親情設定】|【風格偏好】|51[～\-–]300/);
     assert.ok(!all.includes('是使用者的家人'),'do not pull an unrelated private namesake into a room');
+    if(bond){
+      assert.match(system,/現在不在/);
+      assert.match(system,/小文（成員\d+）/);
+      assert.match(user,/親口說你們的關係/);
+      assert.match(system,/對方不是你的邀請人。你們是新同學/);
+      assert(!all.includes(tie));
+      assert.doesNotMatch(all,/輪值|文姐|夏社長|搭檔|社團社長/);
+    }
     if(bursts){
       let prev=-1;
       for(const [,parts] of burstLines){
@@ -147,10 +156,10 @@ await withLocalEdge(async lab=>{
       return r.json();
     }
     await owner.rpc('guest_alive',{p_rooms:[room]});
-    if(naming||invite)for(let i=1;i<=6;i++)await say(i%2?owner:host,'聯展輪值第'+i+'組，'+(mixed?'週六集合地點在圖書館，':'')+'下午提早到會場布置手作社攤位。');
+    if(naming||invite||bond)for(let i=1;i<=6;i++)await say(i%2?owner:host,'聯展輪值第'+i+'組，'+(mixed?'週六集合地點在圖書館，':'')+'下午提早到會場布置手作社攤位。');
     if(bursts)for(const [who,parts] of burstLines)for(const part of parts)await say(who,part);
-    const text=bursts?'阿澄，我剛才改在哪裡等？請只回答地點。':invite?(mode==='host-away'?'阿澄，群主是你的邀請人嗎？':'阿澄，誰帶你來的？'):split?'阿澄，週六在哪集合？':mixed?'阿澄，你怎麼叫我？週六在哪集合？':naming?'阿澄，你平常怎麼叫我？':long?question:'阿澄，手作社今天要用彩紙做什麼？';
-    const msg=bursts||naming||invite?await peer.rpc('direct_guest',{...args,p_owner:owner.me.id,p_key:key,p_body:text,p_epoch:epoch,p_client_id:randomUUID()}):
+    const text=bond?'阿澄，我們是什麼關係？':bursts?'阿澄，我剛才改在哪裡等？請只回答地點。':invite?(mode==='host-away'?'阿澄，群主是你的邀請人嗎？':'阿澄，誰帶你來的？'):split?'阿澄，週六在哪集合？':mixed?'阿澄，你怎麼叫我？週六在哪集合？':naming?'阿澄，你平常怎麼叫我？':long?question:'阿澄，手作社今天要用彩紙做什麼？';
+    const msg=bond||bursts||naming||invite?await peer.rpc('direct_guest',{...args,p_owner:owner.me.id,p_key:key,p_body:text,p_epoch:epoch,p_client_id:randomUUID()}):
       await say(peer,text,await seed());
     if(split)await say(peer,'補充一下，你平常怎麼叫我？');
     const wait=await speak(peer,msg);
@@ -166,7 +175,8 @@ await withLocalEdge(async lab=>{
     assert.equal(sent.length,1,'one real model reply should reach the room');
     assert.equal(concurrent.filter(x=>x.skip).length,1);
     if(bursts)assert.doesNotMatch(sent[0].msg.body,/南[門门]|[東东][門门]|[書书]店|文姐|夏社長/u);
-    assert.match(sent[0].msg.body,bursts?/北[門门]/u:invite?/小禾/u:naming?/阿文/u:long?/晨[霧雾]/u:/[紙纸船摺折]/u);
+    if(bond)assert.doesNotMatch(sent[0].msg.body,/文姐|夏社長|搭檔|社團社長|主人|群主|叫|稱呼|喊/u);
+    assert.match(sent[0].msg.body,bond?/新同[學学]/u:bursts?/北[門门]/u:invite?/小禾/u:naming?/阿文/u:long?/晨[霧雾]/u:/[紙纸船摺折]/u);
     if(mixed){
       const posted=sent[0].msg.body;
       assert.equal(posted.split('阿文').length,2);
