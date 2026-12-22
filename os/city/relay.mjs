@@ -79,6 +79,7 @@ export function crew(d,now){
   const where=at=>sea?t(islandNear(at)?.name||areas[islandAt(at)].name):placeName(at);
   return {title:'同行旅人',body:h`<div class="ct-row"><b>${d.players.length} / 8</b>
     <small>${t('結束時間')} · ${format(d.until)}</small></div>
+    ${d.meet?h`<div class="ct-actions">${chip('stations','六站會合','','','seal')}</div>`:''}
     <div class="ct-list">${d.players.map((p,i)=>h`<div class="ct-item">
       <canvas class="ct-peer" data-portrait="${i}" aria-hidden="true"></canvas>
       <span class="grow"><b>${p.name}${p.id===d.me?' · '+t('自己'):''}</b>
@@ -99,6 +100,7 @@ export function info(d,group){
     <p>${t('點街道移動，或從地圖選目的地。鍵盤可用方向鍵、M 地圖、J 接力。')}</p>
     <p>${t('一人在起點發出圖案，另一人在終點依規則重排。兩人都要留在現場。')}</p>
     <p>${t('訊號最多保留九十秒。移動或離開會收回訊號。')}</p>
+    ${d.meet?h`<p>${t('打開同行旅人，選六站會合。兩位旅人可以在同一座車站集章。')}</p>`:''}
     ${d.harbor?h`<p>${t('各站可轉乘渡船。只有同一張地圖上的人看得見彼此。')}</p>`:''}
     <small>${t('離開後不再分享位置。關閉或切到背景會離場。斷線最遲四十秒後失效。')}</small>`,
     actions:[chip('jobs','接力','','strong','work'),chip('crew','同行旅人','','','person')]};
