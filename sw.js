@@ -389,7 +389,7 @@ const SHELL_LIST = [
   "theme-studio/materials/webgl-renderer.mjs", "theme-studio/materials/scheduler.mjs", "theme-studio/materials/quality.mjs", "theme-studio/materials/svg-adapter.mjs",
   "theme-studio/materials/shaders.mjs", ...WALLPAPER_FILES, "theme-studio/studio.css",
   "theme-studio/art-editor.mjs", "theme-studio/art-panels.mjs", "theme-studio/art-strings.mjs", "theme-studio/art.css",
-  "os/island.css", "os/island.js", "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js", "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css", "os/remote-link.js", "os/phone-agent.js", "os/PhoneAgent.html", "os/phone-agent-page.js", "os/remote-page.js", "os/phone-theme.css", "os/pet.js", "os/ost.js",
+  "os/island.css", "os/island.js", "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js", "os/music-mini.js", "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css", "os/remote-link.js", "os/phone-agent.js", "os/PhoneAgent.html", "os/phone-agent-page.js", "os/remote-page.js", "os/phone-theme.css", "os/pet.js", "os/ost.js",
   // 開場（App 裡的那一份）
   "os/Abyss.html", "os/abyss-bridge.js", "os/abyss-render.js?v=20261216a", "os/crystal-boot.js?v=20261216a",
   // 主畫面
@@ -424,7 +424,7 @@ const SHELL_LIST = [
   // 內建輸入法的程式（很小）；詞庫與筆畫資料不在這裡——第一次選到那個輸入法才下載，由 os/ime/ime.js 自己存在 yw-ime-data
   "os/diary-vault.js", "os/ja-reading.js", "os/ime/ime.js", "os/ime/zh.js", "os/ime/ja.js", "os/ime/ko.js", "os/ime/hw.js", "os/ime/hw-worker.js",
   ...FLOW_BUNDLE, "os/mcp-vault.js",
-  ...IDENTITY_BUNDLE, ...CONNECT_BUNDLE, "os/didi.js", "os/connect-mobile.js", "os/connect.css", "os/connect.js", "os/mcp.js", "os/mcp-cards.js", "os/mcp-agent.js", "os/cline.example.json", "os/music-src.js", "os/music-spotify.js", "os/douyin-together.js", "os/MCP.html",   // 萬物互聯（MCP 工作台；MCP.html 只剩轉址）
+  ...IDENTITY_BUNDLE, ...CONNECT_BUNDLE, "os/didi.js", "os/connect-mobile.js", "os/connect.css", "os/connect.js", "os/mcp.js", "os/mcp-cards.js", "os/mcp-agent.js", "os/cline.example.json", "os/music-src.js", "os/music-shelf.js", "os/music-feel.js", "os/music-local.js", "os/music-spotify.js", "os/douyin-together.js", "os/MCP.html",   // 萬物互聯（MCP 工作台；MCP.html 只剩轉址）
   "os/Creator.html", "os/creator.css", "os/creator.js", "os/market-settle.js",   // 創作者收益（創作者商城分潤）
   // 個人頁的徽章（新人見面禮送的紀念徽章）
   "os/badge.js",
@@ -603,7 +603,7 @@ const CORE_APP = new URL("index.app.js", SCOPE).href;
 const REOPEN = [
   ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, "os/phone-theme.css", "os/weather-bottle/home-widget.js", "os/ost.js",
   "yw-percept-collect.js", "yw-device-android.js", "yw-device-ios.js", "yw-device-iphone.js",
-  "os/island.css", "os/island.js", "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js",
+  "os/island.css", "os/island.js", "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js", "os/music-mini.js",
   "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css",
   "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "yw-save-worker.js", "offline.html",
   // 已儲存的鬧鐘由主程式檢查，即使這台裝置從沒開過時鐘也要能執行。

@@ -3058,7 +3058,7 @@ class Component extends DCLogic {
     this.setState({ pip: (d.x + 54 > 195 ? 1 : 0) + (d.y + 78 > 330 ? 2 : 0), pipD: null });
   };
   npRead() { let np = null; try { np = JSON.parse(window.localStorage.getItem('warmth.np') || 'null'); } catch (e) { np = null; } if (np && typeof np !== 'object') np = null; if (JSON.stringify(np) !== JSON.stringify(this.state.np || null)) this.setState({ np }); }
-  npVals() { const s = this.state, np = s.np, age = np ? s.now - (np.at || 0) : 1e12, fresh = !!(np && np.t && age < 3 * 3600000 && (np.playing || age < 20 * 60000)), W = np && np.with ? this.WHO[np.with] : null; return { on: fresh && !s.edit && !s.fo, t: np && np.t ? String(np.t) : '', a: np ? (W ? '和' + W.who + '一起聽' : String(np.a || '')) + (np.playing ? '' : ' · 已暫停') : '', ps: np && np.playing ? 'running' : 'paused', lbl: np && np.t ? '正在播放：' + np.t + '，打開音樂' : '', c: W ? W.color : '#9D8CFF' }; }
+  npVals() { const s = this.state, np = s.np, age = np ? s.now - (np.at || 0) : 1e12, fresh = !!(np && np.t && age < 3 * 3600000 && (np.playing || age < 20 * 60000)), W = np && np.with ? this.WHO[np.with] : null; let mini = 'island'; try { mini = (window.top.WarmthMini && window.top.WarmthMini.mode()) || 'island'; } catch (e) { mini = 'island'; } return { on: fresh && !s.edit && !s.fo && mini === 'island', t: np && np.t ? String(np.t) : '', a: np ? (W ? '和' + W.who + '一起聽' : String(np.a || '')) + (np.playing ? '' : ' · 已暫停') : '', ps: np && np.playing ? 'running' : 'paused', lbl: np && np.t ? '正在播放：' + np.t + '，打開音樂' : '', c: W ? W.color : '#9D8CFF' }; }
   renderVals() { const o = this.renderVals0(); o.np = this.npVals(); return o; }
   renderVals0() {
     const s = this.state, d = new Date(s.now), W = this.WHO, IC = this.ICO, c = s.call, A = this.A;

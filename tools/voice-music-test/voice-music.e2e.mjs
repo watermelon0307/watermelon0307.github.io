@@ -308,7 +308,7 @@ async function music(ctx0, r0) {
   const fr = await page(p, 'Music.dc.html');
   await fr.waitForSelector('.wos-ncm .nsrc', { timeout: 15000 }).catch(async (e) => { console.log('  卡片：', await fr.evaluate(() => { const c = document.querySelector('.wos-ncm'); return c ? c.outerHTML.slice(0, 600) : '沒有 .wos-ncm；' + !!(window.WOS && WOS.host && WOS.host.music) + ' ' + !!window.WarmthMusicSrc; })); throw e; });
   const tabs = await fr.$$eval('.wos-ncm .nsrc [data-src]', (a) => a.map((b) => ({ v: b.getAttribute('data-src'), t: b.textContent, on: b.getAttribute('aria-selected') })));
-  ok(tabs.map((t) => t.v).join() === 'netease,spotify,qq' && tabs[0].on === 'true' && /還不能直接播/.test(tabs[2].t), '上方切換「網易雲音樂｜Spotify｜QQ 音樂」（QQ 那顆寫著還不能直接播）', tabs);
+  ok(tabs.map((t) => t.v).join() === 'netease,local,spotify,qq' && tabs[0].on === 'true' && /還不能直接播/.test(tabs[3].t), '上方切換「網易雲音樂｜本機｜Spotify｜QQ 音樂」（QQ 那顆寫著還不能直接播）', tabs);
   await fr.click('.wos-ncm [data-src="qq"]'); await sleep(300);
   const qq = await fr.evaluate(() => { const c = document.querySelector('.wos-ncm'); return { why: (c.querySelector('.nwhy') || {}).textContent || '', ta: !!c.querySelector('.nqq textarea'), ntab: !!c.querySelector('.ntab'), saved: localStorage.getItem('warmth.music.src') }; });
   ok(/沒有開放/.test(qq.why) && qq.ta && !qq.ntab && qq.saved === 'qq', 'QQ 音樂：照實說沒有對外的播放介面，不假裝能登入；改成貼分享文字', qq);

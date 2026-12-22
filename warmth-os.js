@@ -3594,7 +3594,7 @@
       if (carry && !carry.remote) carryStop();
       carry = { remote: info.remote, together: String(info.together || "").slice(0, 40), page: info.page || "Music.dc.html", duration: Number(info.duration) || 0 };
       state = { song: songOf(info.song || {}), at: Number(info.at) || 0, duration: carry.duration, playing: info.playing !== false };
-      caps = ["toggle"];
+      caps = ["toggle", "next", "prev"].filter((c) => typeof info.remote[c] === "function");
       build(); emit();
       return true;
     }
@@ -3606,9 +3606,9 @@
       emit();
     }
     function carryStart(info) {
-      if (carry?.radio && info && (typeof info.remote?.toggle === "function" || /^https?:\/\//.test(info.src))) stopRadio();
+      if (carry?.radio && info && (typeof info.remote?.toggle === "function" || /^(https?:\/\/|blob:)/.test(info.src))) stopRadio();
       if (info && info.remote && typeof info.remote.toggle === "function") return carryRemote(info);
-      if (!info || typeof info.src !== "string" || !/^https?:\/\//.test(info.src)) return false;
+      if (!info || typeof info.src !== "string" || !/^(https?:\/\/|blob:)/.test(info.src)) return false;   // blob：「本機」的歌（os/music-local.js 在這一層建立的位址，頁面關掉也還在）
       if (frame2) return false;   // 自己的雲端播放器正在用：不搶
       const a = carryEl();
       const so = info.song || {};
@@ -3761,6 +3761,7 @@
       mpill.hidden = true;
       mpill.addEventListener("click", () => show());
       document.body.appendChild(mpill);
+      pillPut = window.WarmthMini?.dragPill(mpill, positionStop) || null;
       const stop = document.createElement("button");
       stop.id = "wos-mstop"; stop.type = "button"; stop.hidden = true;
       stop.setAttribute("aria-label", "停止播放");
@@ -3769,23 +3770,25 @@
       document.body.appendChild(stop);
     }
     // timeupdate 只改變進度，不應重建封面、重啟旋轉動畫或觸發版面測量。
-    let lastPill = "", positionFrame = 0;
+    let lastPill = "", positionFrame = 0, pillPut = null;
     function positionStop() {
       if (positionFrame || !mpill || mpill.hidden || !carry) return;
       positionFrame = requestAnimationFrame(() => {
         positionFrame = 0;
         const stop = document.getElementById("wos-mstop");
         if (!stop || stop.hidden) return;
-        const left = Math.round(mpill.getBoundingClientRect().right + 6) + "px";
+        // 膠囊可以拖（os/music-mini.js）：停止鍵跟著走，靠右邊時換到膠囊左側
+        const r = mpill.getBoundingClientRect(), left = Math.round(r.right + 50 > window.innerWidth ? r.left - 50 : r.right + 6) + "px", top = Math.round(r.top + r.height / 2 - 22) + "px";
         if (stop.style.left !== left) stop.style.left = left;
+        if (stop.style.top !== top) { stop.style.top = top; stop.style.bottom = "auto"; }
       });
     }
     window.addEventListener("resize", positionStop);
     function renderPill() {
       if (!mpill) return;
       const s = state.song;
-      const hidden = open || !s || !(frame2 || carry) || !!(window.WarmthIsland && window.WarmthIsland.showsMusic());
-      if (mpill.hidden !== hidden) mpill.hidden = hidden;
+      const hidden = open || !s || !(frame2 || carry) || window.WarmthMini?.mode() === "deck" || !!(window.WarmthIsland && window.WarmthIsland.showsMusic());
+      if (mpill.hidden !== hidden) { mpill.hidden = hidden; if (!hidden && pillPut) requestAnimationFrame(pillPut); }
       const stop = document.getElementById("wos-mstop"), hideStop = hidden || !carry;
       if (stop && stop.hidden !== hideStop) { stop.hidden = hideStop; positionStop(); }
       if (!s) {
@@ -3856,8 +3859,8 @@
     function quit() { stopRadio(); if (frame2) { frame2.remove(); frame2 = null; } caps = []; state = { song: null, at: 0, duration: 0, playing: false }; minimize(); emit(); }
     function control(cmd) {
       if (carry && !frame2) {
-        if (cmd !== "toggle") return false;
-        if (carry.remote) { try { carry.remote.toggle(); } catch { /* 略過 */ } return true; }
+        if (cmd !== "toggle" && caps.indexOf(cmd) < 0) return false;
+        if (carry.remote) { try { carry.remote[cmd](); } catch { /* 略過 */ } return true; }
         const a = carryEl();
         if (a.paused || a.ended) { if (a.ended) { try { a.currentTime = 0; } catch { /* 略過 */ } carry.ended = false; } const p = a.play(); if (p && p.catch) p.catch(() => {}); } else a.pause();
         return true;
@@ -3987,6 +3990,7 @@
       carry: carryStart, carryUpdate, takeBack: carryTake, stopCarry: carryStop, unlock: carryUnlock,
       get carrying() { return !!carry; },
       get caps() { return caps.slice(); },
+      repaint: renderPill,   // 換了顯示方式（os/music-mini.js）：膠囊重新判斷要不要出現
       open: show, setup: () => show("setup"), minimize, quit, share: shareFlow, control,
       // 內建的雲端音樂（ncm_web 公開播放器，網易雲 App 掃碼登入）：還沒連自己的播放器時用這個
       cloud: openCloud,

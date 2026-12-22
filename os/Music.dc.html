@@ -9,6 +9,7 @@
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Music"></script>
 <script src="ncm-client.js"></script><!-- 共用的網易雲用戶端（window.YWNcmClient）：adapters.js 的網易雲卡片和播放都經過它 -->
+<script src="music-shelf.js"></script><script src="music-feel.js"></script><script src="music-local.js"></script><!-- 本機的歌、餘溫自己的紅心與歌單、離線量節奏 -->
 <script src="adapters.js"></script>
 <script src="i18n.js"></script>
 <script src="music-lyrics.js"></script><!-- 歌詞模型、歌詞清單、沉浸歌詞（music-3d.js 的歌詞面板也用它） -->
@@ -2814,7 +2815,7 @@ class Component extends DCLogic {
       openPlayer: () => this.setState({ open: true }), closePlayer: () => this.setState({ open: false }),
       toggle: () => { if (!so) { this.play(this.state.queue[0] || 1, this.state.queue); return; } this.setState({ playing: !this.state.playing }); },
       nextBtn: () => this.next(false), prev: () => this.prev(),
-      like: () => { if (!so) return; this.setState({ liked: Object.assign({}, s.liked, { [so.id]: !liked }) }); this.flash(liked ? '已從喜歡的音樂移除' : '已加入喜歡的音樂'); },
+      like: () => { if (!so) return; const why = this.onLike ? this.onLike(so, !liked) : ''; if (why) { this.flash(why); return; } this.setState({ liked: Object.assign({}, s.liked, { [so.id]: !liked }) }); this.flash(liked ? '已從喜歡的音樂移除' : '已加入喜歡的音樂'); },
       cycRepeat: () => { const r = (s.repeat + 1) % 2; this.setState({ repeat: r }); this.flash(r ? '單曲循環' : '列表循環'); },
       cycShuffle: () => { this.setState({ shuffle: !s.shuffle }); this.flash(s.shuffle ? '依序播放' : '隨機播放'); },
       onSeek: (e) => { if (!so) return; this.setState({ pos: (Number(e.target.value) / 1000) * so.d }); }, seekOn: () => this.setState({ seeking: true }), seekOff: () => this.setState({ seeking: false }),
