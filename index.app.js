@@ -38494,8 +38494,32 @@ function ywTpCalendar(A, id, q) {
   if (pv.locked) return [{ locked: true, privacy: pv }, 200];
   const tr = wi(A, ch);
   if (pi(ch) && !ba(A, id, "schedule")) return [{ gate: { feature: "schedule", hint: mQ("schedule", tr) } }, 200];
-  const today = Ye(Mg(A, id)), mq = String(q("month") || ""), month = TP.monthOf(mq) ? mq : today.slice(0, 7), mo = TP.monthOf(month);
-  const from = TP.addDays(mo.first, -1), to = TP.addDays(mo.last, 1), share = TP.shareOf(A.db.getSetting(ywLifeShareKey, null));
+  const compare = q("clock") === "role", zone = ch.data.timezone || null;
+  const formats = new Map(), pad = n => String(n).padStart(2, "0");
+  // Store no zone names, raw instants, location or contact detail in
+  // a calendar row. Both civil dates come from the same UTC minute.
+  const stamp = ms => {
+    const minute = Math.floor(ms / 60000) * 60000, actual = new Date(minute);
+    const role = Fs(actual, zone, formats, true);
+    const wall = { date:role.toISOString().slice(0,10), time:role.toISOString().slice(11,16) };
+    if (compare) wall.clock = {
+      date:Ye(actual), time:pad(actual.getHours()) + ":" + pad(actual.getMinutes()),
+      here:-actual.getTimezoneOffset(), there:Math.round((role.getTime() - minute) / 60000)
+    };
+    return wall;
+  };
+  const now = A.now().getTime();
+  let roleDay;
+  try { roleDay = stamp(now).date; }
+  catch {
+    if (compare) return [{error:"無法辨識角色的時區，請先確認角色設定。"},409];
+  }
+  const today = roleDay || Ye(Mg(A, id)), mq = String(q("month") || ""), month = TP.monthOf(mq) ? mq : today.slice(0, 7), mo = TP.monthOf(month);
+  // UTC+14 and UTC-12 can be two civil days apart.
+  const padDays = compare ? 2 : 1;
+  const from = month === "1900-01" ? mo.first : TP.addDays(mo.first, -padDays);
+  const to = month === "2999-12" ? mo.last : TP.addDays(mo.last, padDays);
+  const share = TP.shareOf(A.db.getSetting(ywLifeShareKey, null));
   const life = ywLifeCalendar(A, { from, to, char: id, all: true });
   if (life.error) return [{ error: life.error }, life.status];
   const mine = ywLifeCalendar(A, { from, to, omitNoteTasks: true, src: share.todos ? "todo,birthday" : "birthday", all: true });
@@ -38510,19 +38534,23 @@ function ywTpCalendar(A, id, q) {
     couple = null;
   }
   const diary = { shown: !dl.locked && dOpen, why: dl.locked ? "privacy" : dOpen ? "" : "stage", hint: !dl.locked && !dOpen ? mQ("diary", tr) : "" };
+  // A temporary diary grant also controls the calendar's per-day marker.
+  // Send only the deadline needed to clear that visibility on expiry.
+  if (diary.shown && dl.enabled && Number.isSafeInteger(dl.until)) diary.until = dl.until;
   const r = TP.calendar(A.db, {
     id, month, today, convId: conv, name: ch.name, track: tr,
     life: { items: life.items.concat(own), notes: life.notes },
     // Only the unlocked phone gets this role's filtered event list. Do not
     // add these rows to the player's calendar or any external ICS export.
     social: globalThis.YWAngel?.roleAgenda ? (from,to)=>globalThis.YWAngel.roleAgenda(ywEventBridge(A),id,from,to) : null,
-    socialLocal: ms=>Fs(new Date(ms),ch.data.timezone),
+    socialClock: roleDay ? stamp : null,
+    clock: compare ? stamp : null,
     scene: (sid) => { const s = SQ(A, sid); return s ? cu(s, tr).name : ""; },
     // 認識（在一起）第 N 天跟 os/bond.js 一樣；紀念的角色不算「認識」的日子
     met: memo || !ch.createdAt ? "" : Ye(new Date(Number(ch.createdAt))), together: !memo && /^\d{4}-\d{2}-\d{2}$/.test(tq) && tq >= "1950-01-01" && tq <= Ye(A.now()) ? tq : "",
     couple, diary
   });
-  return [{ ...r, today, conversationId: conv, diary, share: { todos: share.todos, saved: share.saved }, truncated: !!(life.next || mine.next), ai: A.llm.get({ characterId: id }).name !== "mock" }, 200];
+  return [{ ...r, ...(compare ? {clock:"role"} : {}), today, conversationId: conv, diary, share: { todos: share.todos, saved: share.saved }, truncated: !!(life.next || mine.next), ai: A.llm.get({ characterId: id }).name !== "mock" }, 200];
 }
 function ywTpExtraRow(e, A, t) {
   const o = viA(e, A.id, t);
@@ -40334,15 +40362,34 @@ function ywLifeCalHm(s) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(s ?? "").trim());
   return m && +m[1] < 24 && +m[2] < 60 ? [+m[1], +m[2]] : null;
 }
-// TA 那邊（時區 tz）某天幾點幾分 → 真的時間點（毫秒）。Fs 的反向：先猜、再用那個時間點的時差修正一次（夏令時間交界也對）
-function ywLifeCalWall(date, time, tz) {
+// A role's wall time is independent of the device's timezone. On a
+// backward transition, use the earlier instant. In a gap there is no
+// match. Do not invent another appointment an hour later.
+function ywLifeCalWall(date, time, tz, formats = new Map()) {
   const d = ywLifeCalYmd(date), hm = ywLifeCalHm(time);
   if (!d || !hm) return null;
-  const wall = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hm[0], hm[1]).getTime();
-  if (!tz) return wall;
-  let t = wall;
-  for (let i = 0; i < 2; i++) t = wall - (Fs(new Date(t), tz).getTime() - t);
-  return t;
+  const fields = [d.getFullYear(), d.getMonth(), d.getDate(), hm[0], hm[1]];
+  const wall = Date.UTC(...fields);
+  const usingDevice = () => {
+    const local = new Date(...fields);
+    return Fs(local, null, null, true).getTime() === wall ? local.getTime() : null;
+  };
+  if (!tz) return usingDevice();
+  const clock = at => Fs(new Date(at), tz, formats, true).getTime();
+  try {
+    const before = wall - 864e5, after = wall + 864e5;
+    const offsets = new Set([clock(before) - before, clock(after) - after]);
+    let at = null;
+    for (const offset of offsets) {
+      const candidate = wall - offset;
+      if (clock(candidate) === wall && (at === null || candidate < at)) at = candidate;
+    }
+    return at;
+  } catch {
+    // Older profiles may contain an unknown timezone. Keep their
+    // existing device-local behaviour in the ordinary calendar.
+    return usingDevice();
+  }
 }
 // 活動（src 'event'）的掛勾：ANGEL 的公共事件和社團活動（an_events 有 starts_at 的；K2 的 an:mig:events 加上這欄），以及群聊的群活動（有開始時間的）。
 // 沒有 starts_at 的舊資料庫回 []。社團活動只列你現在還是成員的社團（退社了就不在你的行事曆），note 寫社團名稱和你的表態。
@@ -40580,8 +40627,11 @@ function ywLifeCalendar(e, q = {}) {
   // 沒接上 AI 時的範本行程不列（TA 的手機同一套 ywTpSchedSrc 判斷），notes 說那天是範本。TA 的內心話（inner）不給。
   if (want("schedule")) {
     const a = new Date(f), b = new Date(t);
-    a.setDate(a.getDate() - 1);
-    b.setDate(b.getDate() + 1);   // TA 跟你時區不同：前後多讀一天，換算成你的日期再篩
+    // A single device day can include a schedule from two civil days
+    // earlier or later (UTC-12 to UTC+14). Filter after conversion.
+    a.setDate(a.getDate() - 2);
+    b.setDate(b.getDate() + 2);
+    const scheduleClocks = new Map();
     for (const ch of chars) {
       if (pi(ch) && !QS("schedule", bg(e, ch, true, false).stage, true)) {
         notes.push({ src: "schedule", char: ch.id, charName: ch.name, why: "gate", text: mQ("schedule", wi(e, ch)) });
@@ -40596,7 +40646,11 @@ function ywLifeCalendar(e, q = {}) {
           if (r.date >= from && r.date <= to) notes.push({ src: "schedule", char: ch.id, charName: ch.name, date: r.date, why: "template", text: "這天的行程是沒接上 AI 時的範本，不列出" });
           continue;
         }
-        const list = ywDayPublic(rows).map((x) => ({ ...x, at: ywLifeCalWall(r.date, x.time, tz) })).filter((x) => x.at != null).sort((x, y) => x.at - y.at);
+        const entries = ywDayPublic(rows).map(x => ({ ...x, at: ywLifeCalWall(r.date, x.time, tz, scheduleClocks) }));
+        const list = entries.filter(x => x.at != null).sort((x, y) => x.at - y.at);
+        if (list.length < entries.length && r.date >= from && r.date <= to)
+          notes.push({ src:"schedule", char:ch.id, charName:ch.name, date:r.date, why:"clock",
+            text:"這天有無法換算的當地時刻，原行程已保留，行事曆略過該時段。" });
         list.forEach((x, i) => put({ id: `schedule:${ch.id}:${r.date}:${i}`, src: "schedule", gen: source==="ai"?"ai":"data", title: String(x.activity).slice(0, 80), note: x.place,
           at: x.at, end: list[i + 1]?.at ?? null, who: ch.id, char: ch.id, ref: { schedule: ch.id, date: r.date, ...(source==="ai"?{}:{[source]:true}) },
           local: tz ? { date: r.date, time: x.time, tz } : null }));
